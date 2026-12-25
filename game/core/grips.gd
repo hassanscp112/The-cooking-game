@@ -106,6 +106,18 @@ static func round_it(at: Vector3, along: Vector3, r: float, d: Vector3, side: fl
 	return fist_at(u * way, w.normalized(), lean_for(u * way, d), side, at, r)
 
 
+## is this place on a stick of the thing?
+static func on_handle(card: Dictionary, p: Vector3) -> bool:
+	return card.get("solid", []).any(func(s: Dictionary) -> bool: return s.has("bar") and p.distance_to(Geometry3D.get_closest_point_to_segment(p, s.bar, s.to)) < 0.015)
+
+
+## how a second hand holds the same handle there
+static func beside(card: Dictionary, on: Vector3, side: float, arm: Vector3) -> Transform3D:
+	var g := handle(card, on)
+	var u := (g.to - g.bar as Vector3).normalized() * 0.005
+	return _held({bar = on - u, to = on + u, r = g.r}, tip(card, g), side, on, arm.normalized(), Vector3.UP)
+
+
 ## how slanted the handle lies best when the arm goes off to `d`
 static func lean_for(t: Vector3, d: Vector3) -> float:
 	return _lean(acos(clampf(t.dot(d), -1.0, 1.0)) - PI / 2)

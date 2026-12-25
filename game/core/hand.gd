@@ -119,7 +119,7 @@ func shift(to: Transform3D, secs: float) -> void:
 		_bar = {}
 		fingers.wrap(held.shapes(), to)
 	elif bar == _bar:                                          # still round this handle: at most a bit further along it
-		_on_to = Geometry3D.get_closest_point_to_segment(_in_card(to * Fingers.hollow(_bar.r)), _bar.bar, _bar.to)
+		_on_to = _along(_in_card(to * Fingers.hollow(_bar.r)))
 	else:
 		_take_bar(to)
 		_regrip(held.drawn().affine_inverse() * shown)
@@ -150,7 +150,7 @@ func _take_bar(g: Transform3D) -> void:
 	_end = Grips.tip(held.card, _bar)
 	var turn := held.handle_turn().basis.inverse()
 	var u := (_bar.to - _bar.bar as Vector3).normalized()
-	_on = Geometry3D.get_closest_point_to_segment(_in_card(g * Fingers.hollow(_bar.r)), _bar.bar, _bar.to)
+	_on = _along(_in_card(g * Fingers.hollow(_bar.r)))
 	_on_to = _on
 	var x := turn * g.basis.x
 	var z := turn * g.basis.z
@@ -162,6 +162,30 @@ func _take_bar(g: Transform3D) -> void:
 	_regrip(g)
 	_calm = 0.0
 	_look = 0.0
+
+
+## where its fist is round the handle, in the thing's space
+func fist_on() -> Vector3:
+	return held.handle_turn() * _on_to if held else Vector3.ZERO
+
+
+## a place on the same handle, so many metres on from this hand towards the end that works. null: there is no handle in it
+func beside(gap: float) -> Variant:
+	if _bar.is_empty() or _bar.has("mug") or _bar.has("loop") or _bar.has("cup"):
+		return null
+	return held.handle_turn() * (_on_to + (_bar.to - _bar.bar as Vector3).normalized() * gap * (_end if _end != 0.0 else 1.0))
+
+
+## the end of the stretch of handle its card gives for this hand: 1 the one nearer to the end that works, -1 the other
+func far_end(way: float) -> Vector3:
+	return held.handle_turn() * (_bar.to if way * (_end if _end != 0.0 else 1.0) > 0.0 else _bar.bar)
+
+
+## Where on the handle's line this place is. A second hand may hold a tool further along than its card says for one
+func _along(p: Vector3) -> Vector3:
+	var u := (_bar.to - _bar.bar as Vector3).normalized()
+	var on: Vector3 = _bar.bar + u * (p - _bar.bar as Vector3).dot(u)
+	return on if on.distance_to(p) < 0.03 and not _bar.has("cup") else Geometry3D.get_closest_point_to_segment(p, _bar.bar, _bar.to)
 
 
 ## lets go a little and closes again, from one hold of the handle to another

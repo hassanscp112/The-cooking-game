@@ -94,6 +94,7 @@ var _place_ok := false
 var _foot := {}
 var _ready := 0.0
 var _left := 0.0                 # how much the left hand helps
+var _joined := 0                 # frames until the free hand lets go of the handle again, see both()
 var _bare := false               # this job is done with an empty hand
 
 
@@ -690,7 +691,7 @@ func _turned(p: Vector3, flat: bool) -> Basis:
 	var it := hand().held
 	var g := hand().use
 	var deg: Vector3 = it.card.get("lay" if flat else "carry", Vector3.ZERO)
-	if cook.kitchen.ask("pours", it):                        # with something liquid in it, it stays level
+	if state == POUR or cook.kitchen.ask("pours", it):       # with something liquid in it, it stays level, and until it is put upright again
 		deg = Vector3.ZERO
 	var own := Basis.from_euler(deg * PI / 180.0)
 	if it.card.has("two"):                                   # held with both hands it stays square to you
@@ -1130,8 +1131,40 @@ func _leave_ladle() -> void:
 
 # ---------------------------------------------------------------- the left hand helps where it can
 
+## A job with a long handle calls this from hover() and frame(): the free hand takes hold of the same handle too, `gap` metres from the first towards the
+## end that works, or behind it when `gap` is negative: then its arm is not before your eyes. The first hand makes room for it if it has to.
+## It comes along when the first hand slides, and lets go by itself when the job no longer calls
+func both(gap := 0.24) -> void:
+	var it := hand().held
+	var o := other()
+	if it == null or o.held and o.held != it:
+		return
+	var on: Variant = hand().beside(gap)
+	if on == null:
+		return
+	if not Grips.on_handle(it.card, on):
+		var room: Vector3 = hand().far_end(-signf(gap))
+		if room.distance_to(hand().fist_on()) > 0.02:
+			cook.kitchen.shift(hand(), Grips.beside(it.card, room, hand().side, it.global_basis.inverse() * _arm(it.global_transform * room, hand().side)), 0.20)
+		return
+	_joined = 3
+	if o.held and o.fist_on().distance_to(on) < 0.05:
+		return
+	var g := Grips.beside(it.card, on, o.side, it.global_basis.inverse() * _arm(it.global_transform * on, o.side))
+	if o.held:
+		cook.kitchen.shift(o, g, 0.20)
+	else:
+		o.grip = g
+		o.aim = it.global_transform * g
+		cook.kitchen.grab(o, it, g)
+
+
 func _left_hand(dt: float) -> void:
 	var o := other()
+	if _joined > 0:
+		_joined -= 1
+		if _joined == 0:
+			_let_go_left()
 	var help: Item = null
 	if state == STIR or state == POUR:
 		help = _vessel
