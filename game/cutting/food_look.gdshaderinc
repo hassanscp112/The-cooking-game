@@ -1,0 +1,160 @@
+// How every food looks, whole, cut, or chopped small (with DICED), see food.gdshader
+#include "res://cooking/browning.gdshaderinc"
+
+uniform sampler2D paint : source_color, filter_nearest, repeat_disable;     // upper half: skin. Below left: the inside
+uniform vec3 spine[16];                 // the middle of the food and its width, from one end to the other
+uniform vec2 ends = vec2(0.0, 1.0);
+uniform vec2 wide = vec2(1.0);          // not round: wider this way, flatter that way
+uniform bool lies = false;              // the spine runs along Z, not up
+uniform bool profile = false;           // the inside is a picture of the middle, by distance from the axis and height
+uniform float leaf = 9.0;               // green stalk from here on
+uniform float dots = 128.0;             // how wide the picture of the inside is
+uniform float juice = 0.3;
+
+uniform vec3 middle = vec3(0.0);        // this piece's own zero point in the whole food
+uniform float cooked = 0.0;             // 0 raw .. 1 done
+uniform vec3 done_tint : source_color = vec3(0.86, 0.72, 0.46);
+uniform float browns = 0.0;             // 0: done is a deeper raw colour .. 1: the raw colour is gone, dark and light parts get their own
+uniform vec3 done_dark : source_color = vec3(0.36, 0.22, 0.14);
+uniform vec3 done_light : source_color = vec3(0.80, 0.66, 0.50);
+uniform float over = 0.0;               // 0: just done .. 1: cooked far too long
+uniform vec3 over_tint : source_color = vec3(0.97, 0.95, 0.90);
+uniform float over_pale = 0.45;         // how much of its colour is gone by then
+uniform float over_lift = 1.12;         // and how light the rest is
+uniform bool seared = false;            // it has been in a pan or over a fire: each side of its box is as brown as it got there
+uniform mat3 sides = mat3(1.0);         // how that box lies in it
+uniform vec3 brown_to = vec3(0.0);      // the sides that look along the box's axes
+uniform vec3 brown_from = vec3(0.0);    // and the other three
+uniform float wet = 0.0;
+uniform vec3 warmth = vec3(0.40, 0.205, 0.085);                                // light in the shade. The night's own is blue, and blue fat looks like tin
+// a cut that is being made: everything above the blade's edge gives way to its side
+uniform vec4 blade = vec4(0.0);         // normal of the cut, pointing to this piece's side; w: where the cut is
+uniform vec4 edge = vec4(0.0);          // the way up from the edge; w: how high the edge is
+uniform float gape = 0.0;               // metres for every metre above the edge
+uniform float gape_most = 0.004;
+
+uniform float lit = 0.0;                // what you aim at catches light
+uniform vec4 mark = vec4(0.0);          // where the next cut will go: normal, and where along it
+
+varying vec3 place;
+varying vec3 way;
+
+#ifdef DICED
+// Chopped smaller: many chips in one mesh, see Dice. UV2.x is the row a chip belongs to, CUSTOM0 where it was in the slice
+const int ROWS = 64;
+uniform vec4 heart[ROWS];               // middle of each row, in the slice
+uniform vec4 to_p[ROWS];                // where that is now, and how the row is turned
+uniform vec4 to_q[ROWS];
+uniform vec4 from_p[ROWS];              // and where it comes from
+uniform vec4 from_q[ROWS];
+uniform float way_there = 1.0;          // 0: still there .. 1: all have arrived
+uniform float hop = 0.0;                // how high they jump on the way
+uniform mat3 grown = mat3(1.0);         // back from the shape it was pressed into to the one it grew in
+uniform vec3 core = vec3(0.0);          // the middle of all chips
+uniform float apart = 0.0;              // 0: they lie together .. 1: each has gone its own way
+uniform float far = 0.05;               // how far, metres
+uniform float rows = 64.0;              // how many there are
+uniform vec4 wall = vec4(0.0, 0.0, 9.0, 0.0);      // inside this circle: x and z in the world, how wide. w: how much they bob
+varying vec3 own;                       // in the space of the whole thing
+
+vec3 turned(vec4 q, vec3 v) {
+	return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v);
+}
+
+void chip(inout vec3 v, inout vec3 n, mat4 model, int r) {
+	float k = fract(float(r) * 0.6180340);
+	float t = smoothstep(0.0, 1.0, clamp(way_there * 1.5 - k * 0.5, 0.0, 1.0));
+	vec4 q = from_q[r];
+	q = normalize(mix(q, to_q[r] * (dot(q, to_q[r]) < 0.0 ? -1.0 : 1.0), t));
+	vec3 at = mix(from_p[r].xyz, to_p[r].xyz, t);
+	mat3 m = mat3(normalize(model[0].xyz), normalize(model[1].xyz), normalize(model[2].xyz));
+	vec3 off = m * (at - core);                             // from here on as it is in the world
+	off.y += hop * 4.0 * t * (1.0 - t) * (0.6 + 0.8 * k);
+	if (apart > 0.0) {
+		float a = float(r) * 2.3999632 + k * 0.8 + wall.w * sin(TIME * 0.23 + k * 40.0) * 0.35;
+		float w = sqrt((float(r) + 0.5) / rows) * far * (0.85 + 0.3 * fract(k * 7.3));
+		vec3 goal = vec3(cos(a) * w, off.y * 0.25, sin(a) * w);
+		vec3 mid = (model * vec4(core, 1.0)).xyz;
+		vec2 p = mid.xz + goal.xz - wall.xy;
+		float most = max(wall.z - heart[r].w - 0.002, 0.001);
+		p *= min(1.0, most / max(length(p), 0.0001)) * (length(p) > most ? 0.75 + 0.25 * k : 1.0);
+		goal.xz = p + wall.xy - mid.xz;
+		goal.y += wall.w * 0.0022 * sin(TIME * (1.3 + k) + k * 50.0);
+		off = mix(off, goal, apart);
+	}
+	v = core + off * m + turned(q, v - heart[r].xyz);
+	n = turned(q, n);
+}
+#endif
+
+void vertex() {
+#ifdef DICED
+	place = grown * CUSTOM0.xyz + middle;
+	chip(VERTEX, NORMAL, MODEL_MATRIX, int(UV2.x + 0.5));
+	own = VERTEX;
+#else
+	place = VERTEX + middle;
+#endif
+	way = NORMAL;
+	VERTEX *= 1.0 - 0.05 * over;                            // soft and slumped: its edges are not straight any more
+	VERTEX += (sin(place.yzx * 260.0 + place.zxy * 170.0) + 0.6 * sin(place.zxy * 610.0)) * 0.0011 * over;
+	if (gape != 0.0) {
+		float up = max(dot(place, edge.xyz) - edge.w, 0.0);
+		VERTEX += blade.xyz * min(up * gape, gape_most);
+	}
+}
+
+vec3 inside(vec3 p) {
+	vec2 q = lies ? p.xy : p.xz;
+	float along = lies ? p.z : p.y;
+	float t = clamp((along - ends.x) / (ends.y - ends.x), 0.0, 1.0) * 15.0;
+	int i = int(min(t, 14.0));
+	vec3 s = mix(spine[i], spine[i + 1], t - float(i));
+	vec2 r = (q - s.xy) / (s.z * wide);
+	vec2 at;
+	if (profile) {
+		at = vec2(length(r), clamp((0.062 - p.y / 1.28) / 0.064, 0.0, 1.0)) * 0.98 + 0.01;
+		at *= dots;
+	} else {
+		r *= 1.0 + 0.035 * sin(along * 200.0) + 0.02 * sin(along * 480.0 + 1.0);       // nothing grows perfectly straight
+		at = clamp(r / 1.06 * 0.5 + 0.5, 0.01, 0.99) * dots;
+	}
+	return texture(paint, (at + vec2(0.0, 128.0)) / 256.0).rgb;
+}
+
+void fragment() {
+	vec3 c;
+	float shine = wet;
+	if (UV.x < -0.5) {
+		c = lies && place.z > leaf ? texture(paint, vec2(0.62, 0.62)).rgb * 1.3 : inside(place);
+		shine = max(shine, juice);
+	} else {
+		c = texture(paint, UV).rgb;
+	}
+	vec3 done = mix(done_dark, done_light, smoothstep(0.02, 0.70, dot(c, vec3(0.45, 0.35, 0.20))));
+	c = mix(c, mix(c * done_tint, done * (UV.x < -0.5 ? 1.1 : 1.0), browns), cooked);
+	c = mix(c, mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * over_lift, over_pale) * over_tint, over);
+	if (seared) {
+		vec3 q = normalize(way) * sides;                      // seen from its box
+		vec3 much = q * q;
+		float b = dot(much, mix(brown_from, brown_to, step(vec3(0.0), q)));
+		vec3 spot = floor(place * 260.0);                     // it browns in specks, and first on its ridges
+		float grain = fract(sin(dot(spot, vec3(12.99, 78.23, 37.72))) * 43758.55) * 0.55 + dot(c, vec3(0.3, 0.5, 0.2)) * 0.45;
+		c = browned(c, b, grain);
+		shine = max(shine * (1.0 - smoothstep(0.05, 0.4, b)), glaze(b, wet) * 0.8);
+	}
+	if (dot(mark.xyz, mark.xyz) > 0.1) {
+#ifdef DICED
+		float off = dot(own, mark.xyz) - mark.w;
+#else
+		float off = dot(place, mark.xyz) - mark.w;
+#endif
+		float line = 1.0 - smoothstep(0.75, 1.35, abs(off) / max(fwidth(off), 0.0002));      // a dot or two of the picture wide, near or far
+		c = mix(c, vec3(1.0, 0.90, 0.68), line * 0.8);
+	}
+	EMISSION = (c * vec3(1.0, 0.88, 0.70) + 0.03) * 0.34 * lit;
+	ALBEDO = c * (1.0 - 0.18 * wet);
+	SPECULAR = 0.5 * shine * (1.0 - 0.7 * browns);           // meat: a broad white shine on a slab makes it look pale pink like ham, and that must never be in here
+	ROUGHNESS = 0.42;
+	IRRADIANCE = vec4(warmth, 1.0);
+}

@@ -88,9 +88,11 @@ const ALL := {
 	honey = {tastes = {sweet = 45.0, fragrant = 3.0}, fills = 1.0, gives = 1.0, flows = true},
 	tamarind = {tastes = {sour = 26.0, sweet = 10.0}, fills = 0.5, gives = 1.0, flows = true},
 	tomato_paste = {tastes = {savoury = 9.0, sour = 8.0, sweet = 6.0}, fills = 0.6, gives = 1.0, flows = true},
-	sour_red = {tastes = {sour = 4.5, sweet = 2.5, savoury = 1.5, salt = 0.7}, fat = 0.8, fills = 0.3, wet = 92.0, gives = 1.0, flows = true},      # tomato, pomegranate molasses, lemon: what dolma cooks in
-	starch = {fills = 0.1, wet = 98.0, gives = 1.0, flows = true},                                                                          # milky water off the rice
 	pomegranate_molasses = {tastes = {sour = 26.0, sweet = 22.0}, fills = 0.6, gives = 1.0, flows = true},
+	amba = {tastes = {salt = 2.5, sour = 14.0, spicy = 4.0, fragrant = 6.0}, fills = 0.4, gives = 1.0, flows = true},      # sour mango with turmeric
+	masgouf_sauce = {tastes = {salt = 0.8, savoury = 5.0, sour = 4.0, sweet = 3.0, fragrant = 1.0}, fat = 6.0, fills = 0.5, gives = 1.0, flows = true},
+	sour_red = {tastes = {salt = 0.9, sour = 6.0, sweet = 3.0, savoury = 3.0}, fat = 0.3, fills = 0.3, wet = 85.0, gives = 1.0, flows = true},      # tomato, pomegranate molasses, lemon
+	starch = {fills = 0.3, wet = 99.0, gives = 1.0, flows = true},                                                      # what washes off rice
 	# ---- sprinkled. So little of it is used that it needs no cooking
 	salt = {tastes = {salt = 100.0}, fills = 0.0, gives = 1.0},
 	sugar = {tastes = {sweet = 50.0}, fills = 0.5, gives = 1.0},

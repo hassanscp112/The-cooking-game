@@ -37,6 +37,9 @@ static func _static_init() -> void:
 	ALL.merge(Plugs.lines("foods"))
 
 
+const LOOK := preload("res://cutting/food.gdshader")
+const DICED := preload("res://cutting/diced.gdshader")
+
 static var _whole := {}
 static var _look := {}
 
@@ -61,7 +64,7 @@ static func look(kind: String) -> ShaderMaterial:
 		var f: Dictionary = ALL[kind]
 		var s: Dictionary = FoodShapes.ALL[kind] if FoodShapes.ALL.has(kind) else Plugs.lines("shapes")[kind]
 		var m := ShaderMaterial.new()
-		m.shader = preload("res://cutting/food.gdshader")
+		m.shader = LOOK
 		m.set_shader_parameter("paint", load(f.get("paint", "res://assets/food/%s.png" % kind)))
 		m.set_shader_parameter("spine", PackedVector3Array(s.spine))
 		m.set_shader_parameter("ends", Vector2(s.from, s.to))
