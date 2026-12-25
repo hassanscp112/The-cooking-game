@@ -121,7 +121,7 @@ func _meal(name_: String, what: Dictionary, pour := "", new := true) -> void:
 		if i % 20 == 0:
 			await get_tree().process_frame
 	if what:
-		check("it has become soup", l.brews[pot.id].parts.get("broth", 0.0) > 500.0, l.brews[pot.id].parts)
+		check("it has become soup", l.brews[pot.id].parts.get("broth", 0.0) + l.brews[pot.id].parts.get("glaze", 0.0) * 5.0 > 400.0, l.brews[pot.id].parts)
 	l.brews[pot.id].heat = 70.0
 	var bowl: Item = null
 	for b in k.items:

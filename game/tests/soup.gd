@@ -661,7 +661,7 @@ func _the_bucket() -> void:
 	var home := b.global_position
 	check("the bucket stands on the ground by the water", absf(home.y - Clearing.high(Vector2(home.x, home.z))) < 0.02 and b.global_basis.y.y > 0.99, home)
 	check("and near it", l.water_at(Vector3(home.x - 0.5, 0, home.z - 0.7)) > -INF, home)
-	await stand(0.65, -3.0)
+	await stand(0.45, -2.30)
 	k.my_cook().yaw = 0.0
 	await pick(b, Vector3(0, 0.1, 0))
 	await wait(0.5)
@@ -748,6 +748,7 @@ func _water_in_soup() -> void:
 
 ## a big gulp out of a pot, with what swims in there
 func _dipping_out() -> void:
+	thing("ladle").global_position += Vector3(0.55, 0.0, 0.95)       # out of the way of the bowl
 	var big := thing("cauldron")
 	var pot := thing("pot")
 	for way: Array in [["bowl", pot], ["bucket", big], ["jug", big], ["pot", big]]:
@@ -755,7 +756,7 @@ func _dipping_out() -> void:
 		var from: Item = way[1]
 		await stand(0.0)
 		if v is Bucket:
-			await stand(0.65, -3.0)
+			await stand(0.45, -2.30)
 		await pick(v, {bowl = Vector3(0, 0.04, 0), bucket = Vector3(0, 0.1, 0), jug = Vector3(0, 0.1, 0), pot = Vector3(0.15, 0.1, 0)}[way[0]])
 		l.brews[v.id].take(99999.0)
 		l.brews[v.id].bits.clear()

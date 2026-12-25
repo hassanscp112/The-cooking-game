@@ -108,7 +108,7 @@ func _ready() -> void:
 
 ## it waits beside the place where you dip it
 func _bucket_place() -> Transform3D:
-	var p := Vector2(1.45, -2.85)
+	var p := Vector2(0.77, -2.93)                            # beside the way to the stream; the butcher's block begins at 0.94
 	return Transform3D(Basis(Vector3.UP, 0.5), Vector3(p.x, Clearing.high(p) + 0.004, p.y))
 
 
@@ -1132,6 +1132,11 @@ func _land(from: Item, at: Vector3, speed: Vector3, ml: float) -> void:
 		_last_tint[from.id] = brews[from.id].tint()
 	var c: Color = _last_colour.get(from.id, WATER)
 	var strong := clampf(ml / Stream.BEAT / 200.0, 0.1, 1.6)
+	for p in kitchen.parts:                                  # a pizza, a roast: what is poured over them stays there
+		if p.has_method("catches") and p.catches(from, at, ml, c):
+			if _rng.randf() < 0.3:
+				drops.splash(at + Vector3.UP * 0.012, c, 0.12 * strong, 0.012)
+			return
 	if u.has("item"):
 		fell[u.item.id] = speed.y * speed.y / 19.6
 	if u.has("pool"):
