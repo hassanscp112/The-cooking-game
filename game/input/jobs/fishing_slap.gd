@@ -29,6 +29,7 @@ func begin(_on: Item, _at: Vector3) -> void:
 	_to = 0.0
 	_shown = 0.0
 	_fast = 0.0
+	_again = 0.0
 	_look = f._mate.head + Vector3.DOWN * 0.25 if f._mate else f.cook.head + f.cook.facing() * Vector3.FORWARD
 
 
@@ -52,7 +53,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 				var side := turn.x * signf(_fast)
 				var hard := clampf(absf(_fast) * 0.45, 1.6, 4.6) * clampf(0.7 + _fish.mass * 0.15, 0.7, 1.3)
 				c.kitchen.shove(o, Vector2(side.x, side.z) * hard)
-				_fish.fishing.tell("slap", [_fish.id])
+				_fish.fishing.tell("slap", [_fish.id, o.peer])
 				Sfx.buzz(35)
 	return Transform3D(Basis(Vector3.UP, -_shown * 0.7) * f._turned(p, true), p)
 

@@ -10,7 +10,7 @@ func tests() -> Array[Callable]:
 	if n == null:                                            # see `node` in animals/part.gd
 		print("whole animals stay out of this version")
 		return []
-	return [_all_there, _carried, _roasts, _apart, _another, _side_by_side, _birds]
+	return [_all_there, _carried, _roasts, _apart, _another, _side_by_side, _birds, _dropped, _big_fish]
 
 
 func one(kind: String) -> Animal:
@@ -280,3 +280,72 @@ func _birds() -> void:
 	for l in a.limbs:
 		var b := l.by_crust()
 		check("%s is done and not burnt" % l.kind, b[0] > 0.7 and b[0] < 1.4 and b[2] < 0.10, b)
+
+
+## on the open ground it must not fight with its own legs
+func _dropped() -> void:
+	k.tidy()
+	await wait(0.3)
+	for kind: String in ["sheep", "hen"]:
+		var a := one(kind)
+		a.shelve(false)
+		a.global_transform = Transform3D(Basis(), Vector3(-20, 0.6, -3))
+		var spun := 0.0
+		var t := 0.0
+		while t < 1.9:
+			await wait(0.1)
+			t += 0.1
+			if t > 1.0:
+				spun = maxf(spun, a.angular_velocity.length() + a.linear_velocity.length())
+		check("%s that somebody drops lies still" % kind, spun < 0.3, spun)
+	await wait(3.0)
+	var s := one("sheep")
+	check("and waits there for somebody to pick it up", s.global_position.distance_to(Vector3(-20, 0, -3)) < 1.0, s.global_position)
+	await wait(60.0)
+	check("forgotten there, it is back on the cart after a while", s.global_position.distance_to(n.cart.global_position) < 1.5, s.global_position)
+	k.tidy()
+	await wait(0.3)
+
+
+## the giant of the pond without its kettle: too long for one hand, right for the bench, the cleaver and the spit
+func _big_fish() -> void:
+	var a := n._bring("mangar", range(5).map(func(_i: int) -> int: return k.new_id()), Transform3D(Basis(), Vector3(-5.2, 0.3, 5.9)))
+	a.shelve(false)
+	await wait(3.5)
+	check("no head, and all in one skin", a.left_on() == 4 and not a.plan.any(func(p: Dictionary) -> bool: return "head" in p.name) and a.kilos() > 25.0, a.kilos())
+	check("it stays where somebody left it", Vector2(a.global_position.x, a.global_position.z).distance_to(Vector2(-5.2, 5.9)) < 0.5, a.global_position)
+	c.place = Vector2(-5.0, 5.0)
+	await wait(0.2)
+	await press(a.global_position)
+	await wait(1.2)
+	check("both arms take it", c.hands[0].held == a and c.hands[1].held == a, c.hands[0].held)
+	await stand(-5.0, 4.75, Vector3(-5.2, 0.05, 6.1))
+	await click()
+	await wait(1.5)
+	check("a click on the ground lays it down there", c.hands[0].held == null and a.global_position.distance_to(Vector3(-5.2, 0.1, 6.1)) < 1.0 and a.global_position.y < 0.4, [f.job, a.global_position])
+	check("on its side", absf(a.global_basis.x.y) > 0.9, a.global_basis.x)
+	await wait(40.0)
+	check("and nothing takes it away", is_instance_valid(a) and a.global_position.distance_to(Vector3(-5.2, 0.1, 6.1)) < 1.0, "")
+	await stand(-5.0, 4.95, a.global_position)
+	await click()
+	await wait(1.2)
+	check("and both arms take it again", c.hands[0].held == a and c.hands[1].held == a, c.hands[0].held)
+	await stand(-5.62, 4.46, n.bench.to_global(Vector3(0, AnimalBench.TOP, 0)))
+	await wait(0.4)
+	await click()
+	await wait(1.4)
+	check("on the bench it lies on its side", absf(a.global_basis.x.y) > 0.95 and n.bench.gap(Vector2(a.global_position.x, a.global_position.z)) <= 0.0, [a.global_basis.x, a.global_position])
+	n.taken(a)
+	await hang(a)
+	n.spit().speed = 0.0
+	roast(230.0, 0.6)
+	for l in a.limbs:
+		var b := l.by_crust()
+		check("%s is done and not burnt" % l.kind, b[0] > 0.7 and b[0] < 1.25 and b[2] < 0.10, b)
+	k.get_node("Cuts").take_off(a.limbs[3])
+	await wait(1.8)
+	check("its tail comes off over the fire", a.left_on() == 3 and not k.items.filter(func(i: Item) -> bool: return i.kind == "mangar_tail").is_empty(), a.left_on())
+	check("and tastes of carp", Larder.SAME.get("mangar_tail") == "carp", Larder.SAME.get("mangar_tail"))
+	k.tidy()
+	await wait(1.0)
+	check("starting over, it is gone", one("mangar") == null and n.all.size() == 7, n.all.size())

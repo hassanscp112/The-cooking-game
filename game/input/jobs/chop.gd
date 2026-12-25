@@ -425,14 +425,12 @@ func work_at() -> Vector3:
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	var n := _blade.cross(Vector3.UP)
 	var go := f.cook.facing() * Vector3(drag.x, 0, drag.y) * (FINGER if f.by_finger else MOUSE)
-	if _phase < 0.2 or _phase > 0.8:                             # one hard push along the blade and not to and fro: away with all of it
-		var first := _leaving(go, dt, PUSH * 1.5, 1.8, false)
-		if first:
-			_pressed = false
-			return _away_with(first, dt)
-	else:
-		_push += go.dot(_blade)
-		_slide += go.dot(n)
+	if not _pressed:
+		go = Vector3.ZERO
+	_down = _phase >= 0.2 and _phase <= 0.8
+	var first := _leaving(go, dt, PUSH * 1.5, 1.8, false)         # one hard push along the blade and not to and fro: away with all of it
+	if first:
+		return _away_with(first, dt)
 	_rate = lerpf(_rate, go.length() / maxf(dt, 0.001), 1.0 - exp(-dt * 5.0))
 	if go.length() > 0.0001:
 		_against = _against + dt if go.dot(n) * _dir < 0.0 else 0.0
@@ -603,10 +601,6 @@ func _pose() -> Transform3D:
 	var b := Basis(x, z.cross(x), z) * own
 	var c := (e[0] as Vector3).lerp(e[1], 0.62)
 	return Transform3D(b, Vector3(_at.x, _high, _at.z) - b * c)
-
-
-func busy() -> bool:
-	return false
 
 
 func end(_moved: float, _seconds: float) -> void:

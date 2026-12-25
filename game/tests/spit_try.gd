@@ -28,6 +28,19 @@ func _do(c: String) -> void:
 					a.global_transform = an()._over_bar(a, float(w[2]) if w.size() > 2 else 0.0)
 					an().put_down(a)
 					break
+		"fresh":                                             # fresh KIND X Y Z: one more, not from the cart, as when the giant of the pond has lost its kettle
+			var ids := range(5).map(func(_i: int) -> int: return main.kitchen.new_id())
+			var one := an()._bring(w[1], ids, Transform3D(Basis(), Vector3(float(w[2]), float(w[3]), float(w[4]))))
+			one.shelve(false)
+		"loose":                                             # loose KIND X Y Z: it falls there
+			var it := thing(w[1])
+			it.shelve(false)
+			it.global_transform = Transform3D(Basis(), Vector3(float(w[2]), float(w[3]), float(w[4])))
+		"lies":                                              # lies KIND S: where it is, for so long
+			var it := thing(w[1])
+			for i in int(float(w[2]) * 5.0):
+				print("LIES %.2v tilt %.2f %s fast %.2f shelved %s frozen %s boss %d layer %d mask %d" % [it.global_position, it.global_basis.x.y, it.global_basis.z.snappedf(0.01), it.linear_velocity.length(), it.shelved, it.freeze, it.boss, it.collision_layer, it.collision_mask])
+				await get_tree().create_timer(0.2).timeout
 		"hangall":                                           # all four birds
 			for k: String in ["hen -0.6", "duck -0.2", "hen 0.2", "duck 0.6"]:
 				await _do("hang " + k)

@@ -14,7 +14,8 @@ func tests() -> Array[Callable]:
 func rooms() -> Array:
 	var out := []
 	for body: Node in k.find_children("*", "StaticBody3D", true, false) + (k.items as Array):
-		if body is Item and (body.inside or body.holders or body.global_position.y < 0.98) or String(body.name) == "Tray_Body":
+		if body is Item and (body.inside or body.holders or body.global_position.y < 0.98) or String(body.name) == "Tray_Body" \
+				or str(k.get_path_to(body)).begins_with("Cat/"):      # the kitten goes where it likes and finds its own room
 			continue
 		for s: Node in body.get_children():
 			if s is CollisionShape3D and s.shape and not s.disabled:

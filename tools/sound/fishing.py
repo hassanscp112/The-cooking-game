@@ -36,3 +36,10 @@ for name, p, at, long, loud, low, high, swell in CUTS:
     m = int(len(a) * .5)
     a[-m:] *= np.linspace(1, 0, m) ** 1.6
     write(name, a * 10 ** (loud / 20) / np.abs(a).max())
+
+# something heavy dragged over grass and leaves: a steady passage laid over its own end, so it goes round without a seam
+a, n = read("leaves_rustle/117884", 5.0, 2.9, 90, 4200), int(.4 * SR)
+w = np.linspace(0, 1, n)
+a[:n] = a[:n] * np.sqrt(w) + a[-n:] * np.sqrt(1 - w)
+a = a[:-n]
+write("fish_drag", a * 10 ** (-9 / 20) / np.abs(a).max())

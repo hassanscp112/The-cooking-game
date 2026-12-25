@@ -10,7 +10,7 @@ Travelers come down the road, lay a slip with a wish on the counter, eat what a 
 | `kids.gd` | children: their wishes, their drawings, what they don't like, their answers, what they pay |
 | `meal.gd` | what a dish is called and when two are the same one |
 | `evening.gd` | who comes when, slips, pay, pages, the end of the day, begin and save. The host decides, `_all` tells everybody |
-| `purse.gd` | coins and the jar. `papers.gd`, `paper.gd`: slips and the one before your eyes |
+| `purse.gd` | coins and the jar. Put down where no coin gets to it (at the road), the jar is back on the counter after 4 seconds; beside the cart it stays. `papers.gd`, `paper.gd`: slips and the one before your eyes |
 | `gifts.gd` | bundles: brought, paid, cut loose, carried, set up. `cozy.gd`: cushions, lanterns, cloths, mittens |
 | `saved.gd` | the save on the host's device, old carts, pages one takes home from a friend's cart |
 | `../input/jobs/evening_*.gd` | the hands: sweep coins, tip the jar, cut the rope, set down a bundle, turn a lantern down |
