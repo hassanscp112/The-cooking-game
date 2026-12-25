@@ -102,6 +102,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `ui/` everything one reads or presses. The start is a place in the world: `title.gd` lets the words swim in the big pot (the real soup, in a brew of its own), rolled out of dough by `letters.gd`, while two travelers watch what you point at; choosing COOK flies into the cook's eyes. All menus are one slate held up in two mittens, `board.gd`: a page is one short function there, a line on it is `chalk.gd`. `menu.gd` brings mouse, finger, keys and controller to both. `hud.gd` is what lies on the glass while cooking: the dot, a small moving picture until you have done a movement once (`HandJob.motion()` says which), friends' names, a phone's buttons. `marks.gd` holds all small pictures as dots, `settings.gd` what a player has set (`Settings.hear` tells whoever wants to know). Nothing is explained in sentences. The first menu is kept in `../archive/first-menu/`. Friends on Steam (`Net.pals`): "Invite" on the pause slate, and when one of them asks for you a line at the top while you cook, "Go to ..." on the slate; `main.follow(where)` saves and shuts the own cart first.
 - `notebook/` the dishes somebody loved. `hung_book.gd` is the closed book on the column at the cooks' right and the page that flies to it. When a traveler asks for one of its dishes again (`page_asked` on a slip) it hangs open there, with one to three small pictures of everything that went in (`Meal.rough`); `notebook.gd` the open one in both hands (a page of the slate, `board.gd`), `sketch.gd` draws every dish from what was really in it: a new food is one line in its `FOODS`. The pages themselves belong to the evening (`pages`, `rename`, `pages_changed`).
 - `evening/` one day at the cart: slips, judging, coins, what travelers bring, the end of the day, the save. It has a README of its own.
+- **The start.** `core/reader.gd` runs first and reads pictures and models in on the other cores. `core/warm.gd` then lets the graphics card prepare every paint (shader) before somebody sees it: the menu only waits for what stands in the title picture, the rest follows behind it, and who begins to cook before that waits only for what this cart needs. `core/paints.gd` says how each paint is used and what the engine calls it; **after a change to a shader run `bash tests/paints.sh`**, or that paint costs time again at the first start (nothing breaks). So that day and night need the same paints, no lamp is ever hidden, only made weak (`look/night.gd`). The game writes how long it took into its log and `pace.txt`: `start: the menu after ...`.
 - `sound/`, `world/` as named.
 
 Content rule for everything: no magic, no cross shapes (not even by accident), nothing haram (pork, alcohol, gambling, religious signs). Look at each new part for it before it goes in.
@@ -296,9 +297,12 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://horse/tests/run.tscn   # our horse, what it eats, travelers who bring one
     horse/tests/two.sh                                       # three players see the same horses
     godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a"   # plays by itself and takes pictures
+    tests/firsts.sh                                          # plays an evening with an empty store: which picture stands still because a paint was not prepared
     godot res://tests/menu_play.tscn -- OUT_DIR "word JOIN; press; release; wait 1; shot a"   # the same with the start and the menus
 
 ## Build
+First `bash tests/paints.sh` (a minute, needs xvfb, libegl1, libgles2 and libegl-mesa0) if a shader changed since the last one, and commit `core/paints.gd`.
+
     godot --headless --export-release Windows build/CookingHands.exe
     godot --headless --export-release Android build/CookingHands.apk
 

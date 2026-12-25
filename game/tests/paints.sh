@@ -19,7 +19,8 @@ python3 - "$T" <<'P'
 import collections, glob, os, re, sys
 t = sys.argv[1]; file = "core/paints.gd"; s = open(file).read()
 for k in ("gl", "gles"):
-	names = sorted(os.path.basename(f)[:40] for f in glob.glob(f"{t}/{k}/godot/app_userdata/*/shader_cache/SceneShaderGLES3/*/*.cache"))
+	names = sorted(os.path.basename(f)[:40] for f in glob.glob(f"{t}/{k}/godot/app_userdata/*/shader_cache/SceneShaderGLES3/*/*.cache")
+		if os.path.getsize(f) > 28)                          # 28: only laid there by core/reader.gd, nothing was painted with it
 	assert names, "nothing was drawn for " + k
 	s = re.sub(r'\t%s = "[0-9a-f]*"' % k, '\t%s = "%s"' % (k, "".join(names)), s)
 	print(k, len(names))
