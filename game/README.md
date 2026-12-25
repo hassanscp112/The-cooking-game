@@ -9,7 +9,8 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Take a thing | aim the dot at it and click. The crates never run out | tap it |
 | Put it down, drop it in, cover with it | aim and click | tap the place |
 | Pour, stir | aim at the vessel, hold and move | hold on the vessel and move |
-| Knead | aim at the dough with an empty hand, hold and move | hold on the dough and move |
+| Knead | aim at the dough with an empty hand, hold, push away and pull back: the edge comes along and is folded over | the same on the dough |
+| Roll out | take the pin, hold it over the dough and move to and fro | the same |
 | Chop | knife in the hand: aim at the food, hold, and move along it. Slow is thin, fast is thick. A click is one cut, the wheel turns the knife | hold on the food and move; a second finger turns the knife |
 | Sweep pieces up | knife or empty hand: press beside or on the pieces and swipe over them. A click takes the ones close by | swipe over them, or tap |
 | Tip them in | aim at the pot and click, or go on over the pot without letting go. The same with the whole cutting board | tap the pot |
@@ -21,11 +22,12 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Throw what you hold | aim far away and click; the dot grows when it will land in a pot or a friend's hands | tap there |
 | Catch | an empty hand does it by itself | the same |
 | Shove a friend | aim at them with an empty hand and click | tap them |
-| Menu | Esc | three lines |
+| Menu | Esc | three lines, or the phone's back |
+| In the menus | point and click, or arrows and Enter, or a controller | tap |
 
 The hand finds its own way: it reaches, closes and places by itself, and the player only drives one simple motion at a time. The first controls, where the mouse moved the hand directly, were too hard. They are kept in `../archive/hands-v1/`.
 
-Together: one player presses Start cooking. The others pick that kitchen from the list on the same Wi-Fi, or type its code of six digits from anywhere. How that works and what a build needs for it: `../tools/online/README.md`.
+Together: one player chooses COOK. The others choose JOIN and pick that kitchen from the list on the same Wi-Fi, or type its code of six digits from anywhere (it stands on the slate, Esc). How that works and what a build needs for it: `../tools/online/README.md`.
 
 ## How it is built
 - `core/` the kitchen. A hand is only a place in space (`Hand.aim`) and how hard it closes (`Hand.squeeze`). Mouse, finger, network and later a VR controller all set just those two.
@@ -34,17 +36,18 @@ Together: one player presses Start cooking. The others pick that kitchen from th
 - `core/stride.gd` how a cook gets around: speed, slide, jump, bumping, how much the hands feel of it. All numbers stand at the top. The view itself never shakes.
 - `input/jobs/` one file per hand motion that is more than pour, stir or knead (see `input/hand_job.gd`). Bigger pieces of the kitchen (soup, cuts) are nodes of their own, see `PARTS` in `core/kitchen.gd`.
 - `core/item.gd` a held thing is exactly where the hand is and pushes nothing. What lies in a held vessel travels along as its cargo and slides out over the lip when it is tipped far enough.
-- `cutting/` food that is really cut. `lump.gd` is a closed mesh cut by a plane, `food.gd` the thing made of it, `cuts.gd` watches where a knife really is, whoever moves it, and `heap.gd` is a pile of pieces on a knife or in a hand. Numbers of new pieces start at 1000, so ask `kitchen.thing(id)`. Only the cut and the pile are told to friends, never shapes.
+- `cutting/` food that is really cut. `lump.gd` is a closed mesh cut by a plane, `food.gd` the thing made of it, `cuts.gd` watches where a knife really is, whoever moves it, and `heap.gd` is a pile of pieces on a knife or in a hand. Numbers of new pieces start at 1000, so ask `kitchen.thing(id)`. Only the cut and the pile are told to friends, never shapes. A food with a `back` in `foods.gd` opens when the knife is meant for its back (`Cuts.along_back`, asked by both jobs); while it opens say `food.leave_alone()` every frame, then `Cuts.turn_into(food, kind)` makes it the other food for everybody.
 - `pantry/` what never runs out: `pantry.gd` the crates (the host says when a new one comes up), `slate.gd` the slate with a line for every different meal served. New crates and chalk pictures come out of a `part.gd`, like everything else.
 - `cooking/` the rules all food shares, whoever cooks it. `larder.gd` one line per ingredient (tastes, cooking time, fat), `flavour.gd` how it tastes together, `browning.gd` and `heat.gd` fire, `morsels.gd` what each piece has been through (done, browned, salted), `dish.gd` the one summary of a bowl, plate, skewer or glass for whoever judges it.
 - `core/plugs.gd` how a new piece of the kitchen (tea, a grill ...) comes in without changing shared files: a folder of its own with a `part.gd` that names its node, cards, foods and liquids. Its hand motions are files in `input/jobs/` called after it.
 - Things can come and go at any time: `Kitchen.make`, `Kitchen.vanish`. Never keep an Item, keep its number and ask `kitchen.thing(id)`. Scraps and whatever came out of a crate are gone when they lie on the ground, everything else hops home.
 - `core/cards.gd` one card per thing: weight, simple shape, where a hand can hold it.
-- `core/dough.gd` dough that keeps its shape and its amount.
+- `dough/` flour, dough, bread and noodles: `dough.gd` is dough that keeps its shape and its amount, `bakery.gd` its tools, `input/jobs/knead.gd` and `roll_out.gd` the hands.
 - `core/net.gd` finding and joining: the same Wi-Fi and the internet at once. `core/doors.gd` makes one network of both, `core/far.gd` is Epic's service. `Net.code` is the code for friends far away, `Net.join(text)` takes a code, a Wi-Fi number or a kitchen from the list.
 - `look/` the picture, taken over from the Scrapshift look kit: 360 lines, ink lines, colour steps. `scan.gdshader` is for everything that never moves (the camp fire is worked out inside it), `world.gdshader` for what moves.
 - `day/` the clock, and who is heard in the forest (see Day and night below).
-- `ui/` start sign, small moving pictures for pour, stir and knead, menu, speed check. `sound/`, `world/` as named.
+- `ui/` everything one reads or presses. The start is a place in the world: `title.gd` lets the words swim in the big pot (the real soup, in a brew of its own), rolled out of dough by `letters.gd`, while two travelers watch what you point at; choosing COOK flies into the cook's eyes. All menus are one slate held up in two mittens, `board.gd`: a page is one short function there, a line on it is `chalk.gd`. `menu.gd` brings mouse, finger, keys and controller to both. `hud.gd` is what lies on the glass while cooking: the dot, a small moving picture until you have done a movement once (`HandJob.motion()` says which), friends' names, a phone's buttons. `marks.gd` holds all small pictures as dots, `settings.gd` what a player has set (`Settings.hear` tells whoever wants to know). Nothing is explained in sentences. The first menu is kept in `../archive/first-menu/`.
+- `sound/`, `world/` as named.
 
 Content rule for everything: no magic, no cross shapes (not even by accident), nothing haram (pork, alcohol, gambling, religious signs). Look at each new part for it before it goes in.
 
@@ -57,9 +60,15 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 |---|---|---|
 | -1.70 to -1.32 | below 0.25 | tea (being built) |
 | -1.46 to -1.14 | 0.29 to 0.55 | the slate |
-| -1.1 to -0.7 | all | bread basket, dough |
-| -0.6 to -0.2 | -0.75 to -0.2 | the board and the knife |
+| -1.18 to -0.94 | -0.50 to -0.24 | the dough |
+| -0.90 to -0.62 | -0.74 to -0.34 | the knives (their rest is being built) |
+| -1.12 to -0.7 | -0.15 to 0.35 | rolling pin and bread basket |
+| -0.80 to -0.24 | -0.22 to 0.16 | free, to put down what you cut. Only tests lay a few vegetables there (`Kitchen.loose`), in the game they come out of the crates |
+| -0.6 to -0.2 | -0.75 to -0.2 | the board |
 | -0.2 to 0.2 | -0.45 to 0 | coals with the pot |
+| 0.10 to 0.24 | -0.57 to -0.44 | the salt cellar |
+| -0.13 to -0.08 | -0.70 to -0.44 | the tasting spoon |
+| -0.03 to 0.46 | -0.72 to -0.58 | the ladle |
 | 0.3 to 0.7 | -0.1 to 0.3 | two jugs |
 | 0.3 to 0.7 | -0.5 to -0.2 | two bowls |
 | 0.75 to 1.35 | 0.3 to 0.5 | three more bowls |
@@ -75,15 +84,15 @@ You cook looking to +z (fire, travelers, road), so +x is at your left. Who belon
 | Where | What |
 |---|---|
 | the counter | board, pot, pan and manqal side by side, tea at your right end |
-| behind you, `back_right` and `back_left` | rice and dolma with the clay stove at its end; mortar and cold food. Between them the way to the stream stays free |
+| behind you, `back_right` and `back_left` | rice and dolma with the clay stove at its outer end; mortar and cold food. They are turned to the fire and you work at their far side: over your food you see the cart, your friends, the fire and the travelers. Between them the way to the stream stays free |
 | at your left, `end_left`, then towards the fire | flour and dough, the tannour, the oven, the split wood both of them and the camp fire burn |
-| at your right, `end_right` | the pantry; behind it our horse |
+| at your right, `end_right` | the pantry; towards the fire the big pot and the spit for whole animals and lying shawarma; behind them our horse |
 | round the fire | the hanging pot, fish at your left, the roast at your right, raked embers on your side |
-| by the road | chopping block and long wood at your right, the two gifts beside the way in, a traveler's horse at your left |
+| by the road | chopping block and long wood at your right, the two gifts beside the way in, the upright shawarma tower and a traveler's horse at your left |
 
 A station that isn't bought yet is not there, and nothing else moves when it comes.
 
-A table is 1.44 x 0.72 m and 88 cm high, one model for all. A part asks for it with `kitchen.bring_table("back_right")` on every player's PC, at the start or in a running game; a friend who joins late gets it too. You stand between it and the cart. It is dark there in the evening: bring a small lamp.
+A table is 1.44 x 0.72 m and 88 cm high, one model for all. A part asks for it with `kitchen.bring_table("back_right")` on every player's PC, at the start or in a running game; a friend who joins late gets it too. Every table's own -z is the side you work at, `Places.stand("back_right")` says where that is: between the table and the cart at the two ends, on the far side at the two behind you. One gets at them from all sides. It is dark there in the evening: bring a small lamp.
 
 Never use `Kitchen.TOP` and `Kitchen.TABLE` for a place that may be on another table: ask `kitchen.top_at(p)`, `table_at(p)` (its `mine()`, `out()`, `nearest()`, `gap()`), `table_gap(p)`.
 Its model is made by `../tools/table/make.py`.
@@ -93,18 +102,25 @@ Its model is made by `../tools/table/make.py`.
     godot --headless --fixed-fps 60 res://tests/run.tscn -- _pouring _fingers     # only some of them
     CookingHands.exe -- practice 300                         # a finished build plays by itself for 300 seconds, then closes
     godot --headless --fixed-fps 60 res://tests/moving.tscn  # running, jumping, throwing, catching, shoving, also by finger
-    godot --headless --fixed-fps 60 res://tests/pantry.tscn  # the crates, starting over, friends who come late
+    godot --headless --fixed-fps 60 res://tests/menu.tscn    # the start, the slate, the settings, and that no small picture has a cross in it
+    godot --headless --fixed-fps 60 res://tests/pantry.tscn  # the crates, new ingredients in a running game, tasting, starting over, friends who come late
     godot --headless --fixed-fps 60 res://tests/tables.tscn  # the tables beside the cart: putting down, walking round, cutting
     godot --headless --fixed-fps 60 res://tests/taste.tscn   # salt, tastes, cooking times, what a piece remembers, the summary of a dish
     godot --headless --fixed-fps 60 res://tests/evening.tscn # five meals from plain water to a traveler's bowl and onto the slate
     godot --headless --fixed-fps 60 res://tests/day.tscn     # the clock, the light of all hours, who is heard, is the sun's picture still right
     tests/day_two.sh                                         # two players have the same hour
     tests/fun_two.sh                                         # two players throw to each other, shove and jump
+    tests/taste_two.sh                                       # one tastes, the other sees the face in their hood; new ingredients come for both
     godot --headless --fixed-fps 60 res://tests/cutting.tscn # cuts, pieces, what they weigh
+    godot --headless --fixed-fps 60 res://travelers/tests/run.tscn              # the travelers and how friends see a cook move: 267 checks. `-- _legs _faces` only these
+    godot --headless --fixed-fps 60 res://travelers/tests/run.tscn -- _real_soup    # 10 more with the real soup, always alone
     tests/cut_two.sh                                         # three players: cutting, sweeping, tipping, one comes late
     tests/far_two.sh                                         # three players, over a pretended bad internet and Wi-Fi at once
     tests/two.sh                                             # two players, then compares their tables
+    godot --headless --fixed-fps 60 res://dough/tests/run.tscn   # kneading, rolling, folding, also by finger, and what it costs
+    dough/tests/two.sh                                       # two players on one dough
     godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a"   # plays by itself and takes pictures
+    godot res://tests/menu_play.tscn -- OUT_DIR "word JOIN; press; release; wait 1; shot a"   # the same with the start and the menus
 
 ## Build
     godot --headless --export-release Windows build/CookingHands.exe
@@ -113,7 +129,7 @@ Its model is made by `../tools/table/make.py`.
 Android needs `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `_USER` and `_PASSWORD`. Always sign with the same key, or phones refuse the update. Keys never go into this repository.
 
 ## Pictures and models
-Everything in `assets/` is made by the scripts in `tools/art/`. The tiles in `assets/scans` come from CC0 photo scans through `scans.py`; their sources are in `assets/scans/SOURCES.md`. The cart comes from `art/cart/`. Fonts: Grenze Gotisch and Alegreya Sans, both under the SIL Open Font License 1.1.
+Everything in `assets/` is made by the scripts in `tools/art/`. The tiles in `assets/scans` come from CC0 photo scans through `scans.py`; their sources are in `assets/scans/SOURCES.md`. The cart comes from `art/cart/`. Fonts: Almendra on the slate and Jacquard 24 for the name of the game, both under the SIL Open Font License 1.1.
 
 ### The roadside camp
 Where the fire, the logs, the road and the trees stand is written in `tools/art/place/layout.json`, in metres: the cart in the middle, its long side along x, the road at +z. Change a number and run

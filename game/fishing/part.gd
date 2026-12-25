@@ -11,6 +11,7 @@ const ROD := {model = "Rod", file = TACKLE, own = "res://fishing/rod.gd", mass =
 
 var title := "Fishing"
 var node := "res://fishing/fishing.gd"
+var sounds := "res://fishing/sound/"
 var cards := {
 	rod = ROD,
 	hazel_stick = {model = "Stick", file = TACKLE, own = "res://fishing/hazel_stick.gd", mass = 0.6, sound = "wood", two = true, solid = ROD.solid, grips = ROD.grips},

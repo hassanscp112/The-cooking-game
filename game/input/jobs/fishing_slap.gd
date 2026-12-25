@@ -58,4 +58,4 @@ func work_at() -> Vector3:
 
 
 func near() -> float:
-	return 9.0
+	return FishingRod.upright(f, work_at())

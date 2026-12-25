@@ -693,3 +693,8 @@ func _show(dt: float) -> void:
 static func _upright(up: Vector3) -> Basis:
 	var x := up.cross(Vector3.BACK if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
 	return Basis(x, up, x.cross(up))
+
+
+## for a job's near(): so far away as it is now, so the cook neither leans in nor steps back
+static func upright(f: FlatHands, at: Vector3) -> float:
+	return maxf(0.5, Vector2(at.x, at.z).distance_to(f.cook.place))

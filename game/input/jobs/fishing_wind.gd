@@ -54,7 +54,9 @@ func frame(_dt: float, drag: Vector2) -> Transform3D:
 
 
 ## the left one lower down, round the stick
-func left() -> Variant:
+func left(_dt: float) -> Variant:
+	f.other().mood = "steady"
+	f.other().reach_to = null
 	var low := {bar = Vector3(0, 0, AT + 0.20), to = Vector3(0, 0, AT + 0.28), r = 0.013, back = Vector3(1.0, 0.2, 0), diag = 24.0}
 	return _rod.home * Grips._place(low, -1.0, Vector3(0, 0, AT + 0.24), _rod.home.basis.inverse() * (f.cook.head - _rod.home.origin))
 

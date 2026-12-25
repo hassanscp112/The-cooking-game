@@ -11,6 +11,10 @@ extends Node
 
 const TELL := 0.5                # seconds between two bundles to the friends
 const STEP := 0.25               # the pots are looked at this often
+const THIN := 25.0               # millilitres: with less than this in it the bottom of a pot is dry
+const HOTTEST := 0.86            # iron on a full fire, the same as in the frying pan
+const WARMS := 0.055             # a second
+const COOLS := 0.012
 const DRY_FROM := 1.0            # done over fire it begins to dry
 const NEWS := Vector4(0.03, 0.03, 5.0, 1.5)      # so much more done, brown, warm and full is worth telling
 const SLOW := Vector4(0.15, 0.10, 20.0, 1.5)     # in a pot everybody works it out alike, that has to be told only now and then
@@ -22,6 +26,9 @@ var _new := {}                   # what the friends have not heard of
 var _tell := 0.0
 var _step := 0.0
 var _shown := {}                 # number -> how done it looks
+var _tanned := {}                # and how brown
+var _iron := {}                  # number of a pot without soup -> how hot its bottom is, 0 to 1
+var _stirred := {}               # number of a pot -> when somebody last stirred in it
 
 
 static func at(k: Kitchen) -> Morsels:
@@ -30,6 +37,9 @@ static func at(k: Kitchen) -> Morsels:
 
 func _ready() -> void:
 	kitchen.child_entered_tree.connect(_new_piece)
+	kitchen.stirred.connect(func(v: Item, _by: Item, turn: float) -> void:
+		if absf(turn) > 0.4:
+			_stirred[v.id] = now)
 
 
 ## what is known of it. Ask as often as you like, a raw one costs nothing
@@ -173,8 +183,9 @@ func _in_pots(dt: float) -> void:
 	var soups := kitchen.get_node_or_null("Liquids") as Liquids
 	if soups == null:
 		return
+	var dry := _dry_pots(soups, dt)
 	for it in kitchen.items:
-		if not it.afloat or it.inside == null or not soups.brews.has(it.inside.id) or not it.card.get("food", false):
+		if not it.afloat or it.inside == null or not soups.brews.has(it.inside.id) or dry.has(it.inside.id) or not it.card.get("food", false):
 			continue                                         # a live fish in a bucket is no food yet
 		var b: Brew = soups.brews[it.inside.id]
 		var hot := Larder.boils(b.heat)
@@ -188,8 +199,47 @@ func _in_pots(dt: float) -> void:
 		_look(it, m, SLOW)
 
 
+## A pot with nothing in it, or only oil, is a pan with a high rim: what lies on its bottom browns, and burns if nobody stirs.
+## As soon as there is soup again it can't. Gives back the numbers of these pots
+func _dry_pots(soups: Liquids, dt: float) -> Dictionary:
+	var out := {}
+	for v in kitchen.items:
+		if not soups.brews.has(v.id) or v.kind == "ladle":
+			continue
+		var fire := soups.embers.under(v)
+		for p in kitchen.parts:
+			if p.has_method("heat_under"):
+				fire = maxf(fire, p.heat_under(v))
+		var was: float = _iron.get(v.id, 0.0)
+		if fire <= 0.0 and was <= 0.0:
+			continue
+		var b: Brew = soups.brews[v.id]
+		if b.amount() - b.parts.get("oil", 0.0) - b.parts.get("dihn", 0.0) > THIN:
+			_iron[v.id] = minf(was, 0.30)                    # no hotter than boiling
+			continue
+		out[v.id] = true
+		_iron[v.id] = move_toward(was, fire * HOTTEST, dt * (WARMS if fire * HOTTEST > was else COOLS))
+		if not kitchen.host() or _iron[v.id] < 0.2:
+			continue
+		var oil := smoothstep(2.0, 12.0, b.amount())
+		var calm := smoothstep(4.0, 9.0, now - float(_stirred.get(v.id, -99.0)))
+		for it in kitchen.items:
+			if it.card.get("food", false) and it.holders.is_empty() and (it.afloat and it.inside == v or not it.afloat and (it.inside == null or it.inside == v) and kitchen._lies_in(v, it)):
+				var l := Larder.line(it.kind)
+				roast(it, _iron[v.id] * (0.66 + 0.10 * calm + 0.03 * oil), dt, "pan", 0.0, 0.25 if l.tastes.get("sweet", 0.0) >= 3.0 else 0.0)
+	return out
+
+
 func _show(it: Item) -> void:
-	var d := of(it).done
+	var m := of(it)
+	if m.brown > 0.0 and m.how in ["pan", "pot"] and it.has_method("set_brown") and absf(m.brown - float(_tanned.get(it.id, 0.0))) > 0.01:
+		if not kitchen.parts.any(func(k: Node) -> bool: return k.has_method("in_pan") and k.in_pan(it.id) >= 0):      # the pan paints each side by itself
+			_tanned[it.id] = m.brown
+			var sides := PackedFloat32Array()
+			sides.resize(6)
+			sides.fill(m.brown)
+			it.call("set_brown", sides)
+	var d := m.done
 	if absf(d - float(_shown.get(it.id, 0.0))) < 0.01:
 		return
 	_shown[it.id] = d
@@ -222,6 +272,7 @@ func _say() -> void:
 		if kitchen.thing(id) == null:
 			all.erase(id)
 			_shown.erase(id)
+			_tanned.erase(id)
 	var out := {}
 	for id: int in _new:
 		if all.has(id):
@@ -251,10 +302,14 @@ func pack() -> Dictionary:
 func unpack(what: Dictionary) -> void:
 	all.clear()
 	_shown.clear()
+	_tanned.clear()
+	_iron.clear()
 	_hear(what)
 	for it in kitchen.items:
 		if it.has_method("set_cooked") and not all.has(it.id):
 			it.call("set_cooked", 0.0)
+			if it.has_method("set_brown"):
+				it.call("set_brown", PackedFloat32Array([0, 0, 0, 0, 0, 0]))
 
 
 func tidy() -> void:

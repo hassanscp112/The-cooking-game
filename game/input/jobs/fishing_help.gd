@@ -62,7 +62,9 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	return _waist(1.0)
 
 
-func left() -> Variant:
+func left(_dt: float) -> Variant:
+	f.other().mood = "steady"
+	f.other().reach_to = null
 	return _waist(-1.0) if _there() else null
 
 
@@ -81,7 +83,7 @@ func work_at() -> Vector3:
 
 
 func near() -> float:
-	return 9.0
+	return FishingRod.upright(f, work_at())
 
 
 func end(_moved: float, _seconds: float) -> void:
