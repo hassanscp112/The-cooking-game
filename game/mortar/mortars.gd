@@ -16,7 +16,7 @@ const TELL := 3.0                                            # and at least this
 
 ## what stands where on its table: x to the right, z towards the cook, seen from the middle; and turned by
 const PLACES := [
-	["stone_mortar", Vector2(-0.02, 0.13), 0.5], ["stone_pestle", Vector2(0.17, 0.26), 0.0], ["mixing_bowl", Vector2(0.38, 0.15), 0.0], ["mixing_spoon", Vector2(0.33, 0.325), 1.3],
+	["stone_mortar", Vector2(-0.02, 0.13), 0.5], ["stone_pestle", Vector2(0.17, 0.26), 0.0], ["mixing_bowl", Vector2(0.38, 0.15), 0.0], ["mixing_spoon", Vector2(0.27, 0.318), 2.05],
 	["flat_plate", Vector2(-0.48, 0.18), 0.0], ["flat_plate", Vector2(-0.48, 0.18), 0.4],
 	["spice_bowl", Vector2(-0.655, -0.275), 0.0], ["spice_bowl", Vector2(-0.555, -0.285), 1.0], ["spice_bowl", Vector2(-0.455, -0.275), 2.0], ["spice_bowl", Vector2(-0.355, -0.285), 3.0], ["spice_bowl", Vector2(-0.255, -0.275), 4.0],
 	["spice_bowl", Vector2(-0.645, -0.175), 5.0], ["spice_bowl", Vector2(-0.545, -0.185), 6.0], ["spice_bowl", Vector2(-0.445, -0.175), 7.0], ["spice_bowl", Vector2(-0.345, -0.185), 8.0], ["spice_bowl", Vector2(-0.245, -0.175), 9.0],
@@ -47,7 +47,7 @@ var _rng := RandomNumberGenerator.new()
 var _poured := {}                                            # [bowl, vessel] -> grains since the last message
 var _tell := 0.0
 var _worked := {}                                            # number of a vessel -> seconds since I last did something in it, and since I told
-var _rubbed := {}                                            # number of a vessel -> places the pestle came through since the last message
+var _rubbed := {}                                            # number of a vessel -> [what, places it came through since the last message]
 
 
 func _ready() -> void:
@@ -297,6 +297,45 @@ func _way(from: Vector3, to: Item, out: Vector3) -> Vector3:
 	return Vector3(goal.x - from.x, 0, goal.z - from.z) / t
 
 
+## Something soft slides out over the low lip, so many millilitres. The player at this PC tips it
+func slide(v: Item, to: Item, ml: float) -> void:
+	var seed_ := _rng.randi() & 0xffff
+	_slide(v, to, ml, seed_, true)
+	worked(v)
+	if to and beds.has(to.id):
+		worked(to)
+	if _friends():
+		_hear_slide.rpc(v.id, to.id if to else -1, ml, seed_)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _hear_slide(from: int, to: int, ml: float, seed_: int) -> void:
+	if beds.has(from) and ml > 0.0 and ml < 200.0:
+		_slide(kitchen.thing(from), kitchen.thing(to), ml, seed_, false)
+
+
+func _slide(v: Item, to: Item, ml: float, seed_: int, mine: bool) -> void:
+	var m := bed(v)
+	var l := _lip(v)
+	var inv := v.global_transform.affine_inverse()
+	var edge := inv * (l[0] as Vector3)
+	var got := m.scoop(ml, Vector2(edge.x, edge.z).limit_length(m.reach * 0.80))
+	if got.is_empty():
+		return
+	_rng.seed = seed_
+	var side: Vector3 = (l[1] as Vector3).cross(Vector3.UP)
+	var from: Vector3 = l[0] + side * _rng.randf_range(-0.30, 0.30) * m.reach
+	if mine and to and not beds.has(to.id):
+		loads.into_soup(to, got)
+	var g := loads.as_lump(got)
+	if g:
+		g.b = Basis.from_euler(Vector3(_rng.randf(), _rng.randf(), _rng.randf()) * TAU)
+		g.spin = Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()) * 3.0
+		crumbs.fly(g, from, _way(from, to, l[1]), bed(to) if bed(to) else to)
+		if _rng.randf() < 0.5:
+			Sfx.play("squish" if got.wet > Loads.DRY else "shake", from, 0.25, 1.0)
+
+
 ## from here straight into there
 func toward(from: Vector3, at: Vector3) -> Vector3:
 	var t := sqrt(2.0 * maxf(0.015, from.y - at.y) / 9.8)
@@ -376,36 +415,52 @@ func _hear_strike(id: int, p: Vector2, force: float, seed_: int) -> void:
 		_strike(kitchen.thing(id), p.limit_length(beds[id].reach), clampf(force, 0.0, 2.0), seed_)
 
 
+enum { RUB, FOLD, SPREAD }                                   # what goes through it: the pestle, the spoon, the back of the spoon
+
 ## the foot is pulled along the bottom
 func rub(v: Item, from: Vector2, to: Vector2, force: float) -> void:
-	_rub(v, from, to, force, 7)
-	_worked[v.id] = [0.0, _since(v)]
+	draw(v, from, to, RUB, force)
+
+
+## Something is pulled through it by the player at this PC, in the vessel's own space
+func draw(v: Item, from: Vector2, to: Vector2, how: int, force := 1.0) -> void:
+	_draw(v, from, to, how, force)
+	worked(v)
 	if _friends():
+		if _rubbed.has(v.id) and _rubbed[v.id][0] != how:
+			_send_rubs()
 		if not _rubbed.has(v.id):
-			_rubbed[v.id] = PackedVector2Array([from])
-		_rubbed[v.id].append(to)
+			_rubbed[v.id] = [how, PackedVector2Array([from])]
+		_rubbed[v.id][1].append(to)
 
 
-func _rub(v: Item, from: Vector2, to: Vector2, force: float, seed_: int) -> void:
-	var heard := bed(v).rub(from, to, force, seed_)
-	if heard.crack > 0.3:
-		Sfx.play("nut", v.global_transform * Vector3(to.x, 0.04, to.y), 0.15, 1.5)
+func _draw(v: Item, from: Vector2, to: Vector2, how: int, force: float) -> void:
+	var m := bed(v)
+	match how:
+		SPREAD:
+			m.spread(from, to, 0.62)
+		FOLD:
+			m.fold(from, to, 7)
+		_:
+			var heard := m.rub(from, to, force, 7)
+			if heard.crack > 0.3:
+				Sfx.play("nut", v.global_transform * Vector3(to.x, 0.04, to.y), 0.15, 1.5)
 
 
 func _send_rubs() -> void:
 	for id: int in _rubbed:
 		if _friends():
-			_hear_rub.rpc(id, _rubbed[id])
+			_hear_rub.rpc(id, _rubbed[id][0], _rubbed[id][1])
 	_rubbed.clear()
 
 
 @rpc("any_peer", "reliable", "call_remote", 4)
-func _hear_rub(id: int, way: PackedVector2Array) -> void:
+func _hear_rub(id: int, how: int, way: PackedVector2Array) -> void:
 	if not beds.has(id) or way.size() > 64:
 		return
 	for k in way.size() - 1:
 		if way[k].is_finite() and way[k + 1].is_finite():
-			_rub(kitchen.thing(id), way[k].limit_length(beds[id].reach), way[k + 1].limit_length(beds[id].reach), 1.0, 7)
+			_draw(kitchen.thing(id), way[k].limit_length(beds[id].reach), way[k + 1].limit_length(beds[id].reach), how, 1.0)
 
 
 # ---------------------------------------------------------------- every frame

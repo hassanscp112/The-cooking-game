@@ -321,6 +321,12 @@ jug('Small_Jug', [(0, 0), (.0260, 0), (.0300, .004), (.0400, .020), (.0440, .038
     [(.0365, .0860), (.0335, .0835), (.0312, .075), (.0328, .067), (.0385, .054), (.0405, .038), (.0365, .020), (.0250, .008), (0, .0065)],
     [(.034, .078), (.052, .081), (.066, .070), (.066, .052), (.055, .038), (.040, .030)], .20)
 
+# ------------------------------------------------------------ what two fingers hold of a powder. Nobody sees it, the powder itself is drawn over it
+m = Mesh()
+P, s = lathe([(0, 0), (.0060, 0), (.0070, .004), (0, .0075)], 5)
+m.grid(P, band(P, s, 192, 320, 64, 128), True)
+m.save(g, 'Pinch')
+
 os.makedirs(OUT, exist_ok=True)
 g.save(f'{OUT}/mortar.glb')
 Image.fromarray((sheet * 255 + .5).astype(np.uint8)).save(f'{OUT}/mortar.png', optimize=True)

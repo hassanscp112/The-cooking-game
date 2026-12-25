@@ -189,6 +189,7 @@ func _shape(l: Load) -> void:
 	var r: float = WIDE[l.kind] * clampf(pow(ml / (12.0 if l.kind == "mixing_spoon" else 1.5), 0.33), 0.35, 1.0)
 	l.lump.size = Vector2(r, clampf(2.0 * ml * 1e-6 / (PI * r * r), 0.0015, r * 0.95))
 	l.lump.p = PLACES[l.kind]
+	l.lump.b = Basis().scaled(Vector3(1.0, 1.0, 1.35)) if l.kind == "mixing_spoon" else Basis()      # as long as the spoon is
 
 
 func _empty(id: int) -> void:

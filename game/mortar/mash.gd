@@ -7,12 +7,12 @@ extends MeshInstance3D
 ## The colour lies in a small picture on top of it that is smeared along with every movement.
 ## Everything here is in the vessel's own space, metres. Amounts are grams, water and oil millilitres.
 
-const N := 27                                                # columns across
 const DOTS := 48                                             # dots of the colour picture across
 const CALM := 10                                             # so many frames without moving, and a piece sleeps
 const MOST := 130                                            # single pieces in one vessel
 const FOOT := 0.0305                                         # the pestle's foot, half as wide
 
+var N := 27                                                  # columns across, more on a plate: there one sees every mark of the spoon
 var vessel: Item
 var crumbs: Crumbs
 var grains: Array[Crumbs.Grain] = []
@@ -34,6 +34,7 @@ var ground := PackedFloat32Array()
 var _in := PackedByteArray()
 var _spots := PackedInt32Array()                             # columns inside the wall
 var _beside := PackedInt32Array()                            # outside, inside, outside, inside ...
+var _outside := PackedInt32Array()
 var _floor := PackedFloat32Array()                           # by distance from the middle
 var _rise := PackedFloat32Array()
 var _brim := 0.1
@@ -46,13 +47,12 @@ var _next := 0
 var _slant := false                                          # by turns to the sides and across, or every heap gets corners
 var _tall: ImageTexture
 var _tint: ImageTexture
-var _tall_img: Image
 var _mat: ShaderMaterial
 var _rng := RandomNumberGenerator.new()
 var _down := Vector3.DOWN
 var _beat := 0
 
-static var _net: ArrayMesh
+static var _nets := {}                                       # columns across -> the net
 
 
 func _init(v: Item, c: Crumbs) -> void:
@@ -62,6 +62,7 @@ func _init(v: Item, c: Crumbs) -> void:
 	var w := Hollow.of(v)
 	reach = w.brim.x
 	_brim = w.brim.y
+	N = 39 if v.kind == "flat_plate" else 27
 	cell = 2.0 * reach / (N - 1)
 	for i in 34:
 		_floor.append(w.floor_at(reach * minf(i, 32) / 32.0))
@@ -77,6 +78,8 @@ func _init(v: Item, c: Crumbs) -> void:
 		ground[i] = w.floor_at(minf(p.length(), reach))
 		if _in[i]:
 			_spots.append(i)
+		else:
+			_outside.append(i)
 	for i in N * N:
 		if _in[i] == 0 and _at(i).length() < reach + cell * 1.6:
 			var best := -1
@@ -211,7 +214,7 @@ func lay(x: float, z: float, ml: float, c: Color, wide := 0.0) -> void:
 			_dye[i] = c.r
 			_dye[i + 1] = c.g
 			_dye[i + 2] = c.b
-	var r := maxf(maxf(cell * 1.45, wide), pow(ml * 1e-6, 1.0 / 3.0) * 0.95)
+	var r := maxf(maxf(cell * 1.45, wide), pow(ml * 1e-6, 1.0 / 3.0) * 1.15)
 	var far := Vector2(x, z).length()
 	if far > reach - r * 0.6 and far > 0.0:                  # not into the wall
 		var k := maxf(0.0, reach - r * 0.6) / far
@@ -221,6 +224,7 @@ func lay(x: float, z: float, ml: float, c: Color, wide := 0.0) -> void:
 	var sum := 0.0
 	var was := 0.0
 	for q in range(0, spots.size(), 2):
+		spots[q + 1] = sqrt(spots[q + 1])                    # a round mound, not a spike
 		sum += spots[q + 1]
 		was += h[int(spots[q])] * spots[q + 1]
 	if sum <= 0.0:
@@ -295,10 +299,10 @@ func _slope() -> Vector2:
 	var w := wetness()
 	if _fresh > 0.0 and w > 0.2:                             # just poured: it still runs
 		var s := smoothstep(0.0, 0.6, _fresh)
-		return Vector2(lerpf(lerpf(1.5, 0.03, smoothstep(0.34, 0.86, w)), 0.20, s), lerpf(0.08, 0.24, s))
+		return Vector2(lerpf(lerpf(0.90, 0.03, smoothstep(0.36, 0.86, w)), 0.20, s), lerpf(0.08, 0.24, s))
 	if w < 0.24:
 		return Vector2(lerpf(0.42, 1.2, smoothstep(0.12, 0.24, w)), 0.22)
-	return Vector2(lerpf(1.5, 0.03, smoothstep(0.34, 0.86, w)), lerpf(0.05, 0.22, smoothstep(0.5, 0.9, w)))
+	return Vector2(lerpf(0.90, 0.03, smoothstep(0.36, 0.86, w)), lerpf(0.10, 0.22, smoothstep(0.5, 0.9, w)))
 
 
 ## a few columns in every frame, so that it never costs much
@@ -309,7 +313,7 @@ func _settle() -> void:
 	var limit := s.x * cell * (1.41 if _slant else 1.0)
 	var k := s.y
 	var lean := Vector2(_down.x, _down.z) / maxf(0.25, -_down.y) * cell
-	var many := mini(170 if _fresh <= 0.0 else 420, _run)
+	var many := mini((170 if _fresh <= 0.0 else 420) if N < 30 else 420, _run)
 	_run -= many
 	var moved := 0.0
 	var last := _spots.size()
@@ -866,7 +870,7 @@ func dust(x: float, z: float, mix: Dictionary, c: Color, fine_: float, seed_: in
 		var ml := 0.0
 		for k: String in mix:
 			ml += float(mix[k]) * Crush.room(k)
-		lay(x, z, ml, c, 0.014)
+		lay(x, z, ml, c, 0.027)                              # so thin that one sees single grains
 		return
 	_rng.seed = seed_
 	for i in clampi(int(g * 90.0), 5, 44):
@@ -1037,7 +1041,7 @@ func _exit_tree() -> void:
 # ---------------------------------------------------------------- how it looks
 
 func _dress(w: Hollow) -> void:
-	if _net == null:
+	if not _nets.has(N):
 		var p := PackedVector3Array()
 		var uv := PackedVector2Array()
 		var ix := PackedInt32Array()
@@ -1055,13 +1059,12 @@ func _dress(w: Hollow) -> void:
 		a[Mesh.ARRAY_VERTEX] = p
 		a[Mesh.ARRAY_TEX_UV] = uv
 		a[Mesh.ARRAY_INDEX] = ix
-		_net = ArrayMesh.new()
-		_net.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	mesh = _net
+		_nets[N] = ArrayMesh.new()
+		_nets[N].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	mesh = _nets[N]
 	custom_aabb = AABB(Vector3(-reach, 0, -reach), Vector3(reach * 2, _brim + 0.05, reach * 2))
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_tall_img = Image.create(N, N, false, Image.FORMAT_RGBF)
-	_tall = ImageTexture.create_from_image(_tall_img)
+	_tall = ImageTexture.create_from_image(Image.create(N, N, false, Image.FORMAT_RGBH))
 	_tint = ImageTexture.create_from_image(Image.create(DOTS, DOTS, false, Image.FORMAT_RGB8))
 	_mat = ShaderMaterial.new()
 	_mat.shader = preload("res://mortar/mash.gdshader")
@@ -1069,6 +1072,7 @@ func _dress(w: Hollow) -> void:
 	_mat.set_shader_parameter("tint", _tint)
 	_mat.set_shader_parameter("skins", preload("res://mortar/art/skins.png"))
 	_mat.set_shader_parameter("reach", reach)
+	_mat.set_shader_parameter("across", float(N))
 	var wall := PackedFloat32Array()                         # how wide the vessel is at sixteen heights
 	for k in 16:
 		wall.append(w.at(lerpf(w.bottom, _brim, k / 15.0)))
@@ -1082,23 +1086,25 @@ func _show() -> void:
 	if _dirty:
 		_dirty = false
 		var any := false
-		var s := PackedFloat32Array()                        # how high, how thick
+		var s := PackedFloat32Array()                        # how high, how thick, how thick the pool. In millimetres: the picture keeps only half numbers
 		s.resize(N * N * 3)
-		s.fill(-1.0)
 		for i in _spots:
 			var t := h[i]
 			var o := pool[i]
 			any = any or t + o > 0.0002
-			s[i * 3] = ground[i] + t + o - 0.0006 + minf(t + o, 0.0012) * 0.5
-			s[i * 3 + 1] = t
-			s[i * 3 + 2] = o
+			s[i * 3] = (ground[i] + t + o - 0.0006 + minf(t + o, 0.0012) * 0.5) * 1000.0
+			s[i * 3 + 1] = t * 1000.0
+			s[i * 3 + 2] = o * 1000.0
+		for i in _outside:
+			s[i * 3] = ground[i] * 1000.0
 		for q in range(0, _beside.size(), 2):
 			for k in 3:
 				s[_beside[q] * 3 + k] = s[_beside[q + 1] * 3 + k]
 		visible = any
 		if any:
-			_tall_img.set_data(N, N, false, Image.FORMAT_RGBF, s.to_byte_array())
-			_tall.update(_tall_img)
+			var img := Image.create_from_data(N, N, false, Image.FORMAT_RGBF, s.to_byte_array())
+			img.convert(Image.FORMAT_RGBH)
+			_tall.update(img)
 			var w := wetness()
 			_mat.set_shader_parameter("wet", smoothstep(0.16, 0.42, w))
 			_mat.set_shader_parameter("runny", smoothstep(0.5, 0.85, w))

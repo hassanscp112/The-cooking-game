@@ -1,10 +1,11 @@
 // Powder, crumbs, paste: the top of what lies in a vessel. Its height is a small picture, its colour another one.
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_back;
-uniform sampler2D tall : filter_nearest, repeat_disable;
+uniform sampler2D tall : filter_linear, repeat_disable;       // how high, how thick, how thick the pool on it, millimetres
 uniform sampler2D tint : source_color, filter_linear, repeat_disable;
 uniform sampler2D skins : filter_nearest_mipmap, repeat_disable;
 uniform float reach = 0.1;
+uniform float across = 27.0;
 uniform float wall[16];
 uniform vec2 heights = vec2(0.0, 0.1);
 uniform float wet = 0.0;
@@ -16,25 +17,22 @@ uniform vec3 film : source_color = vec3(0.7, 0.5, 0.1);       // what lies on to
 uniform float veil = 0.5;                                    // and how much it hides
 #include "res://liquid/wet.gdshaderinc"
 varying vec3 at;
-varying vec3 n_;
+varying mat3 turn;
 varying vec2 on;
-varying float thick;
 varying float low;
-varying float pool;
 
-float high(ivec2 i, float mid) {
-	float y = texelFetch(tall, clamp(i, ivec2(0), ivec2(26)), 0).r;
-	return y < -0.5 ? mid : y;
+float high(vec2 i) {
+	return texture(tall, (i + 0.5) / across).r * 0.001;
 }
 
 void vertex() {
-	ivec2 i = ivec2(UV + 0.5);
-	float y = high(i, heights.x);
-	float step_ = 2.0 * reach / 26.0;
-	float l = high(i - ivec2(1, 0), y);
-	float r = high(i + ivec2(1, 0), y);
-	float u = high(i - ivec2(0, 1), y);
-	float d = high(i + ivec2(0, 1), y);
+	vec2 i = UV;
+	float y = high(i);
+	float step_ = 2.0 * reach / (across - 1.0);
+	float l = high(i - vec2(1.0, 0.0));
+	float r = high(i + vec2(1.0, 0.0));
+	float u = high(i - vec2(0.0, 1.0));
+	float d = high(i + vec2(0.0, 1.0));
 	NORMAL = normalize(vec3(l - r, 1.5 * step_, u - d));
 	low = clamp(((l + r + u + d) * 0.25 - y) / step_ * 2.2, -0.5, 1.0);
 	vec2 p = VERTEX.xz * reach;
@@ -47,10 +45,8 @@ void vertex() {
 	}
 	VERTEX = vec3(p.x, y, p.y);
 	on = p / reach;
-	thick = texelFetch(tall, clamp(i, ivec2(0), ivec2(26)), 0).g;
-	pool = texelFetch(tall, clamp(i, ivec2(0), ivec2(26)), 0).b;
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	n_ = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	turn = mat3(MODEL_MATRIX);
 }
 
 float skin(vec2 p, vec2 tile) {
@@ -58,22 +54,43 @@ float skin(vec2 p, vec2 tile) {
 }
 
 void fragment() {
+	// four looks around the place: round edges and soft slopes, however coarse the net is
+	vec2 uv = (on * 0.5 + 0.5) * ((across - 1.0) / across) + 0.5 / across;
+	float e = 0.62 / across;
+	vec3 a = texture(tall, uv + vec2(-e, -e)).rgb;
+	vec3 b = texture(tall, uv + vec2(e, -e)).rgb;
+	vec3 c1 = texture(tall, uv + vec2(-e, e)).rgb;
+	vec3 d = texture(tall, uv + vec2(e, e)).rgb;
+	vec3 all = (a + b + c1 + d) * 0.00025;
+	float thick = all.g;
+	float pool = all.b;
+	vec3 slope = vec3((a.r + c1.r) - (b.r + d.r), 0.0, (a.r + b.r) - (c1.r + d.r)) * 0.0005;
+	slope.y = 1.24 / across * 2.0 * reach * 0.80;
 	vec2 p = on * reach / 0.075;
 	float crumbs = skin(p, vec2(2.0, 1.0));
 	float even = mix(0.12 + 0.88 * skin(p * 1.4, vec2(1.0, 1.0)), skin(p, vec2(3.0, 1.0)), wet);
 	float g = mix(even, crumbs, coarse * 0.85);
-	if (thick + pool * 2.0 < 0.00015 + mix(0.0011, 0.0006, wet) * (1.0 - crumbs)) {      // thin places are only a scattering
+	if (thick + pool * 2.0 < mix(0.00015, 0.0013, wet * (1.0 - 0.6 * runny)) + mix(0.0011, 0.0007, wet) * (1.0 - crumbs)) {      // thin places are only a scattering
 		discard;
 	}
-	vec3 c = texture(tint, on * 0.5 + 0.5).rgb * (0.30 + 0.80 * g);
-	c *= 1.0 - 0.45 * low;                                     // hollows are darker, ridges lighter
+	float calm = wet * (1.0 - 0.75 * coarse);                    // a smooth paste is one colour, its shape is what one looks at
+	vec3 c = texture(tint, on * 0.5 + 0.5).rgb * mix(0.30 + 0.80 * g, 0.74 + 0.26 * g, calm);
+	float w = 2.6 / across;                                      // what stands around it takes its light away
+	vec2 f1 = texture(tall, uv + vec2(w, w * 0.4)).rg;
+	vec2 f2 = texture(tall, uv + vec2(-w * 0.4, w)).rg;
+	vec2 f3 = texture(tall, uv - vec2(w, w * 0.4)).rg;
+	vec2 f4 = texture(tall, uv + vec2(w * 0.4, -w)).rg;
+	vec4 up = vec4(f1.r, f2.r, f3.r, f4.r) - (a.r + b.r + c1.r + d.r) * 0.25;
+	up = mix(min(up, vec4(0.0)), up, smoothstep(vec4(0.5), vec4(2.0), vec4(f1.g, f2.g, f3.g, f4.g)));       // the bare wall doesn't count
+	float deep_ = dot(up, vec4(0.25)) * 0.001 / (w * 2.0 * reach);
+	c *= clamp(1.0 - 1.5 * deep_ - 0.25 * low, 0.42, 1.22);    // hollows are darker, ridges lighter
 	c *= 1.0 - speck * step(skin(p * 1.7 + 0.37, vec2(1.0, 1.0)), 0.77);
 	float o = smoothstep(0.0002, 0.0009, pool);                  // the edge of a pool, and what is below it shows through
 	vec3 deep = film * mix(1.0, 0.72, smoothstep(0.001, 0.008, pool));
 	c = mix(c, mix(c * mix(vec3(1.0), film * 1.5, 0.75), deep, clamp(veil + pool * 60.0, 0.0, 0.92)), o);
 	vec3 dx = dFdx(at);
 	vec3 dy = dFdy(at);
-	vec3 n = normalize(n_);
+	vec3 n = normalize(turn * normalize(slope));
 	float bump = (0.0016 * coarse + 0.0004) * g * (1.0 - o);
 	vec3 r1 = cross(dy, n);
 	vec3 r2 = cross(n, dx);

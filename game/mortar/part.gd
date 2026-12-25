@@ -30,6 +30,8 @@ var cards := {
 	deep_bowl = {model = "Deep_Bowl", file = FILE, mass = 0.35, sound = "clay", bare = true,
 		solid = [{wall = [[0.034, 0.0108], [0.055, 0.0192], [0.076, 0.056]], thick = 0.007, floor = 0.010}],
 		grips = [{rim = 0.077, y = 0.040}]},
+	pinch = {model = "Pinch", file = FILE, mass = 0.004, sound = "", solid = [{ball = Vector3(0, 0.004, 0), r = 0.007}],
+		grips = [{ball = Vector3(0, 0.004, 0), r = 0.008}]},
 	lemon_jug = _jug("lemon_juice", 240.0, 45.0),
 	tahini_jug = _jug("tahini", 270.0, 24.0),
 	yogurt_jug = _jug("yogurt", 270.0, 32.0),
