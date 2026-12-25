@@ -38,6 +38,8 @@ var _rest := Vector2(0, 1)       # and where it will, once everybody has let go
 var _yaw := 0.0
 var _deep := 0.45                # how high the bowl is held
 var _tell := 0.0
+var _hush := 1.0
+var _was_held := 0.0
 
 
 func _init() -> void:
@@ -187,6 +189,13 @@ func _process(dt: float) -> void:
 		a.since += dt
 		if a.age > OLD or not kitchen.cooks.has(who):
 			_gone(who)
+	_hush -= dt
+	if pulls and _was_held == 0.0:                           # it gives a creak when somebody leans on it, and a knock when it falls back on the rim
+		Sfx.play("creak", pot.global_position + Vector3(_over.x, 0.9, _over.y), 0.30, 0.8)
+	elif held < 0.12 and _was_held >= 0.12:
+		_hush = 0.0
+		_bump(0.45, Vector3(_over.x * EDGE, 0.32, _over.y * EDGE))
+	_was_held = held
 	var f := _soup()
 	var wide := _liquids().tops[pot.id].wide as float if f else 0.5
 	var steps := maxi(1, ceili(dt * 90.0))
@@ -222,8 +231,16 @@ func _move(h: float, f: Flow, wide: float) -> void:
 	var out := p.normalized()
 	var room := ROOM - NEARER * maxf(0.0, out.dot(lean)) * held
 	if p.length() > room:                                    # along the wall
+		_bump(u.dot(out), Vector3(p.x, 0.10, p.y))
 		p = out * room
 		u -= out * maxf(0.0, u.dot(out))
+
+
+## wood against copper. Always the same few cuts of real recordings, see assets/sound/SOURCES.md
+func _bump(hard: float, at: Vector3) -> void:
+	if hard > 0.22 and _hush <= 0.0:
+		_hush = 0.45
+		Sfx.hit("wood", "copper", pot.global_position + at + Vector3.UP * 0.45, clampf(hard * 0.7, 0.1, 0.6), 3.0)
 
 
 ## the shaft goes from the bowl to the hands, or over the rim

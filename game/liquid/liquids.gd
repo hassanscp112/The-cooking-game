@@ -1149,7 +1149,7 @@ func _dip(l: Item, dt: float) -> void:
 		flows[v.id].push(top.spot(p), Vector2(vel.x, vel.z) / top.wide, dt, l.id)
 		var quick := Vector2(vel.x, vel.z).length()
 		if quick > 0.04:
-			sounds.keep("stir", v.id, p, clampf(quick * 0.9, 0.0, 0.8), clampf(0.78 + quick * 0.28, 0.75, 1.15))
+			sounds.keep("stir", v.id, p, clampf(quick * 0.9, 0.0, 0.8), clampf(0.78 + quick * 0.28, 0.75, 1.15) * float(l.card.get("deep", 1.0)))
 	# under: it gives back what it had. Out again: it comes up full
 	var in_soup: bool = v != null and p.y + 0.010 < top.high
 	if in_soup and not _dipped.has(l.id):
