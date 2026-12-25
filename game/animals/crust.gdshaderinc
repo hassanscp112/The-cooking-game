@@ -1,5 +1,6 @@
 // What the fire did to a part of an animal, place by place: see crust.gd. Comes in through cutting/food_look.gdshaderinc, after its spine and ends.
 uniform sampler2D crust : filter_linear, repeat_enable;      // round it and along it. r: brown / 1.25, g: wet, b: how deep it is done / 0.12 m
+uniform float cuts[32];                                      // how brown each cut face got since the knife went through, by the number in its uv.y
 uniform float fire = 0.0;                                    // it hangs over embers right now: 0 to 1
 
 // b in metres; a: how deep this place lies under the skin, metres

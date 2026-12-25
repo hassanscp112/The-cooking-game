@@ -44,7 +44,7 @@ static func home(kind: String) -> Transform3D:
 static func right_for(food: Food) -> String:
 	if food.traits.get("sheets", false) and food.volume() > BIG and not food.on_body:
 		return "long_knife"
-	return "cleaver" if food.on_body or food.traits.has("bone") and food.volume() > BIG else "knife"
+	return "cleaver" if food.on_body and not food.on_body is RoastHook or food.traits.has("bone") and food.volume() > BIG else "knife"
 
 
 ## The long knife that lies at the spit and the butcher's second knife are others: they belong there. Below 7000 is the counter's own

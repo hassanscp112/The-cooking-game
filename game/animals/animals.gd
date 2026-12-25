@@ -31,7 +31,7 @@ var _looks := 0.0
 var _drip := 0.0
 var _hands := -1.0                           # when the free hand has caught something
 var _bar := StaticBody3D.new()               # thicker than the bar, so that one can mean it with an animal in hand. Only a look can find it, and only then
-var _loose: Array[Limb] = []                 # what came off: none of it falls from the bench
+var care: LimbCare                           # what came off: none of it falls from the bench
 
 
 ## the animals on the bar as the spit knows them
@@ -66,7 +66,8 @@ func _ready() -> void:
 	var cuts := kitchen.get_node_or_null("Cuts")
 	if cuts:
 		cuts.off_body.connect(_came_off)
-	kitchen.child_entered_tree.connect(_new_piece)
+	care = LimbCare.new(kitchen)
+	kitchen.child_entered_tree.connect(care.fresh)
 	var thick := CollisionShape3D.new()
 	thick.shape = BoxShape3D.new()
 	thick.shape.size = Vector3(2.0, 0.34, 0.30)
@@ -269,6 +270,9 @@ func _bar_for(it: Item) -> float:
 
 ## a hand has let go of it here
 func put_down(a: Animal) -> void:
+	var cord := Roast.at(kitchen)
+	if cord and cord.put_down(a):
+		return
 	var s := spit()
 	var to := a.global_transform
 	if s:
@@ -334,6 +338,9 @@ func _clear() -> bool:
 ## somebody has it in both hands
 func taken(a: Animal) -> void:
 	a.skin.visible = false
+	var cord := Roast.at(kitchen)
+	if cord:
+		cord.taken(a)
 	if a.seat_on == null:
 		return
 	var seat := a.seat_on
@@ -373,14 +380,8 @@ func on_spit() -> Animal:
 # ------------------------------------------------------------ over the fire
 
 func _physics_process(dt: float) -> void:
-	for i in range(_loose.size() - 1, -1, -1):
-		var l: Variant = _loose[i]
-		if not is_instance_valid(l) or l.is_queued_for_deletion():
-			_loose.remove_at(i)
-		elif l.homing > 0.0:
-			l.home_in(dt)
-		elif not l.freeze and l.mine() and l.holders.is_empty() and not l.sleeping:
-			_keep(l)
+	for l in care.move(dt):
+		_keep(l)
 
 
 ## a shoulder that rolls over the edge of the bench thinks better of it
@@ -468,7 +469,7 @@ func _roast(dt: float) -> void:
 		if _judge > JUDGE / parts.size():
 			_judge = 0.0
 			if l.crust.touched:
-				_say_done(l)
+				l.judged()
 
 
 func _cook(a: Animal, l: Limb, s: Spit, secs: float) -> void:
@@ -495,17 +496,6 @@ func _cook(a: Animal, l: Limb, s: Spit, secs: float) -> void:
 		s.drip(at_ * n.row[randi() % RoastCrust.ALONG] + Vector3.DOWN * 0.08)
 
 
-## the kitchen's own rules for food hear how done and brown it is. Only the host says it
-func _say_done(l: Limb) -> void:
-	var m := Morsels.at(kitchen)
-	if m == null:
-		return
-	var by := l.by_crust()
-	var more := maxf(0.0, m.of(l).done - l.had) if not l.on_body else 0.0
-	l.had = by[0]
-	m.tell(l, {done = by[0] + more, brown = by[1], black = by[2], how = "spit", heat = 30.0 + 55.0 * minf(1.0, by[0])})
-
-
 @rpc("authority", "unreliable_ordered", "call_remote", 5)
 func _say_crust(id: int, b: PackedByteArray) -> void:
 	var l := kitchen.thing(id) as Limb
@@ -521,7 +511,7 @@ func _came_off(body: Item, part: Food, piece: Food) -> void:
 	if a == null or not part is Limb:
 		return
 	(piece as Limb).set_fire(0.0)
-	_loose.append(piece)
+	care.loose.append(piece)
 	var i := a.limbs.find(part)
 	var mine := piece.mine()
 	if piece == part and i >= 0:
@@ -536,17 +526,11 @@ func _came_off(body: Item, part: Food, piece: Food) -> void:
 					if is_instance_valid(l) and l.on_body == a:
 						cuts.take_off.call_deferred(l)
 	if kitchen.host():
-		_later.call_deferred(part, piece)
-	if mine and a.seat_on:
+		care.later.call_deferred(part, piece)
+	if mine and a.seat_on and not (Roast.at(kitchen) and Roast.at(kitchen).falls(a, piece)):
 		_catch(piece, a)
 	if a.left_on() == 0:
 		_empty(a)
-
-
-func _later(part: Food, piece: Food) -> void:
-	for l: Variant in [part, piece]:
-		if is_instance_valid(l) and l is Limb and l.crust.touched:
-			_say_done(l)
 
 
 ## nothing hangs on it any more
@@ -597,42 +581,16 @@ func _free_end(but: Item) -> float:
 	return best
 
 
-## a piece that was cut from another has its own place in the crust, so it is as done as it is there
-func _new_piece(n: Node) -> void:
-	if n is Limb and n.root != n.id:
-		_loose.append(n)
-		if kitchen.host():
-			_after_cut.call_deferred(n)
-
-
-func _after_cut(n: Limb) -> void:
-	if not is_instance_valid(n) or not n.crust.touched:
-		return
-	_say_done(n)
-	for it in kitchen.items:
-		if it is Limb and it.root == n.root and it != n and it.on_body == null and it.crust == n.crust:
-			_say_done(it)
-
-
 # ------------------------------------------------------------ friends who come later, and the start
 
 func pack() -> Dictionary:
-	var out := {animals = [], crusts = []}
+	var out := {animals = [], crusts = care.pack()}
 	for a in all:
 		if is_instance_valid(a) and not a.is_queued_for_deletion():
 			var ids := []
 			for l in a.limbs:
 				ids.append(l.id if is_instance_valid(l) and l.on_body == a else -1)
-			out.animals.append([a.kind, a.id, ids, a.shelved, Transform3D(a.seat_on.basis, Vector3(0, 0, a.slide)) if a.seat_on else null])
-	var seen: Array[RoastCrust] = []
-	for it in kitchen.items:
-		if it is Limb and it.crust.touched:
-			var i := seen.find(it.crust)
-			if i < 0:
-				seen.append(it.crust)
-				out.crusts.append([it.crust.pack(), []])
-				i = seen.size() - 1
-			out.crusts[i][1].append(it.id)
+			out.animals.append([a.kind, a.id, ids, a.shelved, Transform3D(a.seat_on.basis, Vector3(0, 0, a.slide)) if a in turning() else null])
 	return out
 
 
@@ -656,20 +614,13 @@ func unpack(w: Dictionary) -> void:
 			_put_on(a, 0.0, false, {a.id: n[4].origin.z})
 			if a.seat_on:
 				a.seat_on.transform = n[4]
-	for n: Array in w.crusts:
-		var c := RoastCrust.new()
-		c.unpack(n[0])
-		for id: int in n[1]:
-			var l := kitchen.thing(id) as Limb
-			if l:
-				l.take_crust(c)
-				l.had = l.by_crust()[0]
+	care.unpack(w.crusts)
 
 
 ## starting over: raw ones lie on the cart, each in its place. Only the host is asked
 func tidy() -> void:
 	for it in kitchen.items.duplicate():
-		if it is Limb and it.on_body == null:
+		if it is Limb and it.on_body == null and not it.shelved:      # one that hangs beside the camp fire is not mine
 			kitchen.vanish(it)
 	var seen := []
 	for a: Variant in all.duplicate():
@@ -683,7 +634,7 @@ func tidy() -> void:
 			if is_instance_valid(l) and l.on_body == a:
 				kitchen.vanish(l)
 		kitchen.vanish(a)
-	_loose.clear()
+	care.loose.clear()
 	for i in AnimalCart.SLOTS.size():
 		if not i in seen:
 			_gone[i] = 0.0

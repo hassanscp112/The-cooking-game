@@ -273,6 +273,9 @@ void fragment() {
 		float patch = sin(m.x) * sin(m.y + 0.7) + 0.6 * sin(m.z * 1.7 + m.x);                // and here it ran down in more fat than there
 		float grain = fract(sin(dot(spot, vec3(6235.2, 37550.4, 18105.6))) * 43758.55) * 0.45 + dot(c, vec3(0.3, 0.5, 0.2)) * 0.55;
 		float b = roast.r * (1.0 - smoothstep(0.0005, 0.0045, roast.a));
+		if (UV.x < -0.5) {
+			b = max(b, cuts[int(clamp(UV.y + 0.5, 0.0, 31.0))]);
+		}
 		float skin = UV.x < -0.5 ? 0.0 : smoothstep(0.10, 0.40, b);
 		b += (blotch * 0.7 + 0.07 * patch) * smoothstep(0.03, 0.40, b);
 		c = browned(c, b, grain);

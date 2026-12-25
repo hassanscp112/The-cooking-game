@@ -674,6 +674,8 @@ func _finish(s: Slit) -> void:
 
 ## Where a part meets its animal is in Foods, `joint`: {at, out}, in the part's own space. Nothing said: where its zero point is
 func _keeps_over(food: Food, dir: Vector3, d: float) -> bool:
+	if food.on_body.has_method("keeps"):                    # it hangs on a string: what the string is round stays
+		return food.on_body.keeps(food, dir, d)
 	return dir.dot(food.traits.get("joint", {}).get("at", Vector3.ZERO)) > d
 
 
