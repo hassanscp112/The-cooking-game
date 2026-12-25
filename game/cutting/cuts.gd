@@ -494,6 +494,10 @@ func _hear(s: Slit, heel: Vector3, tip: Vector3) -> void:
 			if s.deep >= float(t.snap) and s.heard < float(t.snap):
 				Sfx.play("knife_crack", at, 0.55, 0.78 if deep else 1.0)
 				Sfx.buzz(14 if deep else 9)
+		"hollow":                                           # through one wall, and through the other
+			if s.heard == 0.0 or s.deep >= 0.62 and s.heard < 0.62:
+				Sfx.play("knife_crisp", at, 0.55, 0.92 if s.heard == 0.0 else 1.10)
+				Sfx.buzz(6)
 		"soft":
 			if s.heard == 0.0:
 				Sfx.play("knife_soft", at, 0.6)
