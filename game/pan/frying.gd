@@ -120,6 +120,7 @@ func _look() -> void:
 			var m := iron().duplicate() as ShaderMaterial
 			if it.card.has("paint"):
 				m.set_shader_parameter("paint", load(it.card.paint))
+			m.set_shader_parameter("shine", it.card.get("shine", 1.0))
 			m.set_shader_parameter("edge", Vector2(i.t.plain + 0.007, maxf(i.t.plain + 0.010, i.t.brim.x - 0.023)))
 			it.skin.material_override = m
 	for id: int in pans.keys():
@@ -162,8 +163,14 @@ func eats(thing: Item) -> Dictionary:
 
 
 func seat(v: Item, at: Vector3) -> Vector3:
-	var near := Vector2(at.x - PanCoals.AT.x, at.z - PanCoals.AT.z).length() < PanCoals.WIDE + 0.12
-	return PanCoals.AT if v.kind == PAN and near else at
+	var mid := coals.global_position
+	return mid if v.kind == PAN and Vector2(at.x - mid.x, at.z - mid.z).length() < PanCoals.WIDE + 0.12 else at
+
+
+## a station was moved with this pan on it, see Burgers.stand_at(): what lies in it comes along and doesn't slide
+func carried(pan: Item) -> void:
+	if pans.has(pan.id):
+		(pans[pan.id] as Tumble).carried(pan.global_transform)
 
 
 ## how hot the iron is at this place, 0 to 1, for whatever lies on it and browns by itself. 0 where there is no pan

@@ -836,7 +836,7 @@ func _do(c: String) -> void:
 				"turn": main.kitchen.get_node("Bakery").breads.tell_turn(b, Vector2(float(w[3]), float(w[4])), 0.0, 1)
 				"soak": b.soak(b.global_position + Vector3(float(w[3]), float(w[4]), float(w[5])), float(w[6]), Color(0.42, 0.10, 0.03))
 				"make": print("BREAD ", main.kitchen.make("flatbread", main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, float(w[6]) if w.size() > 6 else 0.0), Vector3(float(w[3]), float(w[4]), float(w[5])))).id)
-		"iron":                                             # iron HEAT: the plate on the manqal is this hot now
+		"iron":                                             # iron HEAT: the burger plate is this hot now
 			var plate: Item = main.kitchen.items.filter(func(i): return i.kind == "iron_plate")[0]
 			main.kitchen.get_node("Frying").irons[plate.id].heat = float(w[1])
 			print("PLATE ", plate.id, " ", plate.global_position)
