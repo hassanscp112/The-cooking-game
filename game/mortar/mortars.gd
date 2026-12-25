@@ -613,12 +613,14 @@ func _toss(v: Item, m: Mash, from: Vector2, to: Vector2) -> void:
 			continue
 		some += 1
 		if o.mine() and not o.freeze and o.linear_velocity.y < 0.25:
-			var back := -q / m.reach                          # never over the rim
-			var go := Vector2(way.x * 0.22 + back.x * 0.30, way.y * 0.22 + back.y * 0.30)
+			var up := _rng.randf_range(0.45, 0.85) * lerpf(1.0, 0.6, smoothstep(0.5, 0.9, p.y / m._brim))
+			var air := up / 4.9                               # seconds until it is back at this height: by then it is over the middle again, never over the rim
+			var go := ((q + way * 0.22 * air).limit_length(m.reach * 0.5) - q) / air
+			go = go.limit_length(0.55)
 			o.sleeping = false
 			o.quiet = 0.0
 			o._clack = _rng.randf_range(0.3, 1.2)            # most of them land without a sound: a dozen at once are a din
-			o.linear_velocity = v.global_basis * Vector3(go.x, _rng.randf_range(0.45, 0.85), go.y)
+			o.linear_velocity = v.global_basis * Vector3(go.x, up, go.y)
 			o.angular_velocity = Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()) * 7.0
 		_dress(o, m, far)
 	if some:
