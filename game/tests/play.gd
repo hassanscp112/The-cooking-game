@@ -155,16 +155,31 @@ func _do(c: String) -> void:
 			main.go(w[1])
 		"found":
 			print("found ", Net.found, " own ", Net._own())
-		"joinfound":
-			while Net.found.is_empty():
+		"friends":
+			print("FRIENDS ", w[1], " ", Net.pals.friends(), " may invite ", Net.pals.can_invite(), " list ", Net.found.keys().map(func(k: String) -> String: return "%s %s %d" % [k.get_slice(":", 0), Net.found[k].name, Net.found[k].cooks]))
+		"invite":                                               # invite ID: on the pretended Steam
+			while not Net.pals.can_invite():
 				await get_tree().process_frame
-			main.go(Net.found.keys()[0])
+			print("INVITED ", Net.pals.invite(int(w[1])))
+		"sayyes":                                               # waits for an invitation and accepts it in Steam's window
+			var ask: Array = await Net.invited
+			print("ASKED by ", ask[0])
+			Net.pals.asked.emit(int(ask[1].get_slice(":", 1)))
+		"joinfound":
+			var mine := func() -> Array: return Net.found.keys().filter(func(k: String) -> bool: return w.size() < 2 or Net.found[k].name == " ".join(w.slice(1)))
+			while mine.call().is_empty():                    # joinfound NAME: that one, else the first
+				await get_tree().process_frame
+			main.go(mine.call()[0])
 		"joinsign":                                             # types the code of the first kitchen on the pretended internet
 			while DirAccess.get_files_at(OS.get_environment("COOKING_SIGNS")).is_empty():
 				await get_tree().process_frame
 			main.go(DirAccess.get_files_at(OS.get_environment("COOKING_SIGNS"))[0])
 		"deaf":                                                 # deaf 1: the internet is cut, without anybody saying goodbye
-			Net.far.peer.deaf = w[1] == "1"
+			var p: RoughPeer = Net.far.peer if "peer" in Net.far and Net.far.peer else Net.pals._api.peer
+			p.deaf = w[1] == "1"
+		"untilout":                                              # until the connection is noticed to be gone
+			while Net.online:
+				await get_tree().process_frame
 		"untilcode":
 			while Net.code == "":
 				await get_tree().process_frame

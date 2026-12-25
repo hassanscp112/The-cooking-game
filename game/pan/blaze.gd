@@ -24,7 +24,7 @@ var _choked := {}
 var _mm := _flames(CARDS, Vector2(26, 30))
 var _big := _flames(3, Vector2(62, 92))      # the huge one has its own, so that its dots are as fine as all others
 var _light := OmniLight3D.new()
-var _wisps := Steam.new()
+var _wisps := Wisps.new()
 var _t := 0.0
 
 

@@ -500,7 +500,7 @@ func _smack_now(p: Patty, hard: float, lost: float) -> void:
 
 
 var _rings := []                 # [place, seconds, how strong, how wide]: steam that shoots out from under the iron
-var _cloud := Steam.new()
+var _cloud := Wisps.new()
 
 
 func _enter_tree() -> void:

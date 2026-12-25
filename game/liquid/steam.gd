@@ -1,4 +1,5 @@
-class_name Steam
+class_name Wisps
+## (called Wisps because the Steam add-on brings a class of its own named Steam)
 extends MultiMeshInstance3D
 ## All steam of the kitchen in one go. Every hot vessel gets its share of the cards.
 

@@ -18,10 +18,14 @@ var _mode := TRANSFER_MODE_RELIABLE
 
 static func around(p: MultiplayerPeer) -> RoughPeer:
 	var r := RoughPeer.new()
-	r.inner = p
-	p.peer_connected.connect(func(id: int) -> void: r.peer_connected.emit(id))
-	p.peer_disconnected.connect(func(id: int) -> void: r.peer_disconnected.emit(id))
+	r.around_this(p)
 	return r
+
+
+func around_this(p: MultiplayerPeer) -> void:
+	inner = p
+	p.peer_connected.connect(func(id: int) -> void: peer_connected.emit(id))
+	p.peer_disconnected.connect(func(id: int) -> void: peer_disconnected.emit(id))
 
 
 func _poll() -> void:

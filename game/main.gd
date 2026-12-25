@@ -61,6 +61,8 @@ func _ready() -> void:
 		i.view = view
 	touch.hud = hud
 	hud.go.connect(go)
+	hud.follow.connect(follow)
+	Net.invited.connect(hud.called)
 	hud.leave.connect(leave)
 	hud.check.connect(speed_check)
 	hud.turn_back.connect(turn_back)
@@ -69,6 +71,7 @@ func _ready() -> void:
 	Net.joined.connect(_joined)
 	Net.failed.connect(_failed)
 	Net.lost.connect(_lost)
+	Net.asked.connect(_asked)
 	Net.found_changed.connect(func() -> void: hud.kitchens(Net.found))
 	kitchen.cooks_changed.connect(_company)
 	hud.board.turned.connect(_capture)
@@ -78,6 +81,8 @@ func _ready() -> void:
 	pace.kitchen = kitchen
 	add_child(pace)
 	_warm_up()
+	if lively and Net.pals.called():                         # Steam started the game to bring this player to a friend
+		_asked(Pals.WAY + str(Net.pals.called()))
 	var words := OS.get_cmdline_user_args()
 	if words.size() == 2 and words[0] == "practice":
 		practising = true
@@ -91,6 +96,7 @@ func _ready() -> void:
 ## draws everything once that is otherwise drawn for the first time in the middle of cooking, behind a dark cover
 var _warm := false
 var prepare := false             # paint everything once before it opens, although this is a test
+var hasty := false               # don't, although it is the real game: for pictures of the menus
 
 
 func warming() -> bool:
@@ -123,7 +129,7 @@ func _warm_up() -> void:
 			hands.append(f)
 	var w := Warm.new()                                      # and every kind of paint there is
 	w.air = place.night.air()
-	w.all = lively or prepare                                # a test doesn't wait for that
+	w.all = lively and not hasty or prepare                  # a test doesn't wait for that
 	add_child(w)
 	var bar := ColorRect.new()                               # only where it takes a while: the first start after a new version
 	bar.color = Color(0.86, 0.45, 0.13)
@@ -204,6 +210,22 @@ func go(where: String) -> void:
 	hud.note("Knocking ...")
 	hud.knocking(true)
 	Net.join(where)
+
+
+## said yes in Steam's own window
+func _asked(where: String) -> void:
+	if where == Net.address and (Net.online or Net._knock > 0.0):
+		return
+	while warming():
+		await get_tree().process_frame
+	follow(where)
+
+
+## To a friend who asked, from wherever one is: one's own cart is saved and shut first
+func follow(where: String) -> void:
+	if cooking:
+		await leave()
+	go(where)
 
 
 ## never mind
