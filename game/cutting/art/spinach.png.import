@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b5t57xq5xx44g"
-path="res://.godot/imported/d.png-f5615a4f54de07e2dc00301afafd7068.ctex"
+uid="uid://caqfwsxakkrda"
+path="res://.godot/imported/spinach.png-d25dcb1a25ed7923e14c96d041c30d1f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://shots/vegA/d.png"
-dest_files=["res://.godot/imported/d.png-f5615a4f54de07e2dc00301afafd7068.ctex"]
+source_file="res://cutting/art/spinach.png"
+dest_files=["res://.godot/imported/spinach.png-d25dcb1a25ed7923e14c96d041c30d1f.ctex"]
 
 [params]
 

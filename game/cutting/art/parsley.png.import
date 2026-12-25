@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://eivdwlavxe3w"
-path="res://.godot/imported/b.png-fc2fe836766f7738575a8273a671cc53.ctex"
+uid="uid://eo5lasapmpec"
+path="res://.godot/imported/parsley.png-162d37a819a2a458d1836d0633936a38.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://shots/vegA/b.png"
-dest_files=["res://.godot/imported/b.png-fc2fe836766f7738575a8273a671cc53.ctex"]
+source_file="res://cutting/art/parsley.png"
+dest_files=["res://.godot/imported/parsley.png-162d37a819a2a458d1836d0633936a38.ctex"]
 
 [params]
 

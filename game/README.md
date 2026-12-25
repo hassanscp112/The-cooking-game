@@ -43,9 +43,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `core/stride.gd` how a cook gets around: speed, slide, jump, bumping, how much the hands feel of it. All numbers stand at the top. The view itself never shakes.
 - `input/jobs/` one file per hand motion that is more than pour, stir or knead (see `input/hand_job.gd`). Bigger pieces of the kitchen (soup, cuts) are nodes of their own, see `PARTS` in `core/kitchen.gd`.
 - `core/item.gd` a held thing is exactly where the hand is and pushes nothing. What lies in a held vessel travels along as its cargo and slides out over the lip when it is tipped far enough.
-- `cutting/` food that is really cut. `lump.gd` is a closed mesh cut by a plane, `food.gd` the thing made of it, `cuts.gd` watches where a knife really is, whoever moves it, and `heap.gd` is a pile of pieces on a knife or in a hand. Numbers of new pieces start at 1000, so ask `kitchen.thing(id)`. Only the cut and the pile are told to friends, never shapes. A food with a `back` in `foods.gd` opens when the knife is meant for its back (`Cuts.along_back`, asked by both jobs); while it opens say `food.leave_alone()` every frame, then `Cuts.turn_into(food, kind)` makes it the other food for everybody.
-- `cutting/` food that is really cut. `lump.gd` is a closed mesh cut by a plane, `food.gd` the thing made of it, `cuts.gd` watches where a knife really is, whoever moves it, and `heap.gd` is a pile of pieces on a knife or in a hand. Numbers of new pieces start at 1000, so ask `kitchen.thing(id)`. Only the cut and the pile are told to friends, never shapes.
-- `cutting/` food that is really cut. `lump.gd` is a closed mesh cut by a plane, `food.gd` the thing made of it, `cuts.gd` watches where a knife really is, whoever moves it, and `heap.gd` is a pile of pieces on a knife or in a hand. Numbers of new pieces start at 1000, so ask `kitchen.thing(id)`. Only the cut and the pile are told to friends, never shapes. `part.gd` has the newer foods and what each does under the knife (`foods.gd` explains every word); garlic is smacked with the flat of the blade (`input/jobs/smash.gd`, `flakes.gd` is the paper that flies).
+- `cutting/` food that is really cut. `lump.gd` is a closed mesh cut by a plane, `food.gd` the thing made of it, `cuts.gd` watches where a knife really is, whoever moves it, and `heap.gd` is a pile of pieces on a knife or in a hand. Numbers of new pieces start at 1000, so ask `kitchen.thing(id)`. Only the cut and the pile are told to friends, never shapes. `part.gd` has the newer foods and what each does under the knife (`foods.gd` explains every word); garlic is smacked with the flat of the blade (`input/jobs/smash.gd`, `flakes.gd` is the paper that flies). A bunch of leaves (`leaves`) never lies there in slices: what is cut off falls into a loose heap at once (`Mincer.fall_apart`), every leaf and stem a chip of its own. A leg with `off_bone` in `foods.gd` is opened along its bone (`input/jobs/bone_out.gd`, `boning.gd` rolls the halves apart in the shader and then makes two pieces and a bone of them for everybody); what is marked `never` is bone, the blade only knocks on it. A food with a `back` in `foods.gd` opens when the knife is meant for its back (`Cuts.along_back`, asked by both jobs); while it opens say `food.leave_alone()` every frame, then `Cuts.turn_into(food, kind)` makes it the other food for everybody.
 - `tools/` the three knives and their rest: `rest.gd` says which one is right for which food (`right_for`), a click on the food or on the rest changes them. The kitchen knife (`input/jobs/cut.gd`, and `chop.gd` for a pile that gets smaller and smaller: `cutting/mincer.gd`), the cleaver for limbs and big bones (`cleave.gd`; a limb is a food with `on_body`, `joint` and `bone`), the long knife for big boneless meat (`slice_meat.gd`; raw sheets flip on to a stack for the spit, `cutting/sheets.gd`).
 - `pantry/` what never runs out: `pantry.gd` the crates (the host says when a new one comes up), `slate.gd` the slate with a line for every different meal served. New crates and chalk pictures come out of a `part.gd`, like everything else.
 - `cooking/` the rules all food shares, whoever cooks it. `larder.gd` one line per ingredient (tastes, cooking time, fat), `flavour.gd` how it tastes together, `browning.gd` and `heat.gd` fire, `morsels.gd` what each piece has been through (done, browned, salted), `dish.gd` the one summary of a bowl, plate, skewer or glass for whoever judges it.
@@ -91,13 +89,13 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 37000 | pan and eggs |
 | 38000 to 38799 | rice and dolma |
 | 38800 | seafood (the narrow irons from 38830) |
-| 38800 | seafood |
 | 38900 to 38919 | noodles: the long sticks, the big bowls, the spring onions |
 | 39000 | dough |
-| 39600 to 39799 | cruets, bowls and jars of the pantry |
+| 39500 to 39599 | axe, saws, barrow, baskets of the forest |
+| 39600 to 39699 | the coin jar, bundles by the road and what comes out of them |
+| 39700 to 39799 | cruets, bowls, jars and sacks of the pantry |
 | 39800 | crock and ladle of the pizza shelf |
 | 39850 | oven |
-| 39900 | axe, rake, wood |
 | 40000 and up | what never runs out in its crate |
 
 ### Who stands where on the counter
@@ -115,10 +113,10 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | -0.2 to 0.2 | -0.45 to 0 | coals with the pot |
 | 0.10 to 0.24 | -0.57 to -0.44 | the salt cellar |
 | -0.13 to -0.08 | -0.70 to -0.44 | the tasting spoon |
-| 0.3 to 0.7 | -0.1 to 0.3 | two jugs |
+| 0.35 to 0.6 | -0.05 to 0.2 | the jug of cream |
 | 0.22 to 0.62 | -0.52 to -0.10 | coals with the frying pan, its handle towards you |
 | -0.06 to 0.12 | -0.7 to -0.5 | a bowl, in front of the pot |
-| 0.64 to 0.81 | -0.07 to 0.11 | the bowl of walnuts, beside the jugs |
+| 0.64 to 0.81 | -0.1 to 0.1 | the bowl of walnuts, behind the manqal, beside the jug |
 | 0.75 to 1.35 | 0.3 to 0.5 | three more bowls |
 | 0.70 to 1.50 | -0.72 to -0.25 | the manqal. The four big crates stand in the pantry |
 | 1.55 to 1.66 | -0.14 to -0.02 | the clay jar with four narrow irons for shrimps and chunks |
@@ -177,16 +175,18 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://tests/cutting.tscn # cuts, pieces, what they weigh
     godot --headless --fixed-fps 60 res://travelers/tests/run.tscn              # the travelers and how friends see a cook move. `-- _legs _faces` only these
     godot --headless --fixed-fps 60 res://travelers/tests/run.tscn -- _real_soup    # with the real soup, always alone
+    godot --headless --fixed-fps 60 res://stations/tests/run.tscn   # the bodies of the side stations: heights, solid shapes, feet, lanterns, cost
     godot --headless --fixed-fps 60 res://tests/soup.tscn    # everything liquid: colours, boiling away, sticking, grains, eggs, cream, frying in a dry pot. `-- _cream_splits` only this
     tests/soup_two.sh                                        # three players at one pot, one comes late; tests/stew_two.sh: eggs, split cream, pieces that fall apart; tests/slop_two.sh: spilling
     tests/taste_two.sh                                       # one tastes, both see the pictures in the steam; new ingredients come for both
-    godot --headless --fixed-fps 60 res://stations/tests/run.tscn   # the bodies of the side stations: heights, solid shapes, feet, lanterns, cost
     godot --headless --fixed-fps 60 res://tests/mortar.tscn  # crushing at 60, 30 and 18 pictures a second, pastes, sauces that split, salads, sprinkling; `-- _salad` only some
     tests/mortar_two.sh                                      # three players at one mortar with two pestles, one comes late
     godot res://tests/mortar_play.tscn -- OUT_DIR "start; stand; mortar chickpea 60; wait 1; pound 20; into stone_mortar; shot a"   # as play.tscn, with words for the mortar (top of its file)
     godot --headless --fixed-fps 60 res://tests/tools.tscn   # the three knives: changing them, limbs off an animal, sheets off a big piece, hollow food
     godot --headless --fixed-fps 60 res://tests/foods.tscn   # foods the knife does something of its own to: garlic is smashed
     tests/garlic_two.sh                                      # three players and a smashed bulb of garlic
+    tests/leaves_two.sh                                      # three players, a bunch of spinach chopped into the pot
+    tests/bone_two.sh                                        # three players, a chicken leg taken off its bone
     tests/tools_two.sh                                       # three players: a leg comes off, one changes tools, one comes late
     tests/cut_two.sh                                         # three players: cutting, sweeping, tipping, one comes late
     tests/far_two.sh                                         # three players, over a pretended bad internet and Wi-Fi at once

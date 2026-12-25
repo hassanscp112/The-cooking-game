@@ -404,7 +404,7 @@ class Leaves:
         for f in faces:
             for x in f:
                 near[x] |= set(f) - {x}
-        own = mid[:, 1].copy()
+        own = np.maximum(mid[:, 1], .0010)
         y = np.maximum(own, self.under(mid) + gap)
         for _ in range(stiff):                                                 # stiff: no sharp folds, and never through what is below
             y = np.maximum(.5 * y + .5 * np.array([y[list(q)].mean() for q in near]), np.maximum(self.under(mid) + gap, y - .0015))
@@ -499,14 +499,14 @@ def spinach():
     r = np.random.default_rng(12)
     b = Leaves()
     U = np.array([0, .07, .20, .38, .58, .78, .92, 1.0])
-    W = np.array([0, .25, .385, .385, .30, .185, .085, 0])
+    W = np.array([0, .26, .385, .400, .345, .240, .125, 0])
     order = [(-34, .070, .9), (28, .072, 1.0), (-4, .078, 1.0), (46, .058, .85), (-52, .056, .9), (14, .074, 1.05), (-20, .070, 1.0), (36, .060, .9), (2, .064, .95)]
     for i, (ang, long, much) in enumerate(order):
         a = np.radians(ang + r.uniform(-3, 3))
         go, side = np.array([np.sin(a), 0, -np.cos(a)]), np.array([np.cos(a), 0, np.sin(a)])
         base = np.array([np.sin(a) * .016 + r.uniform(-.003, .003), 0, .020 + r.uniform(-.007, .007)])
         end = np.array([((i % 5) - 2) * .0040 + r.uniform(-.0007, .0007), .0034 + (i // 5) * .0052 + (i % 2) * .0012, .073 + r.uniform(-.004, .005)])
-        lift = .004 + i * .0012
+        lift = .0022 + i * .0012
         bend = r.uniform(-.25, .25)
         mid, tuck, thick, uv, faces = [], r.uniform(-1, 1), [], [], []
         ph = r.uniform(0, 6, 3)
@@ -515,7 +515,7 @@ def spinach():
             hump = lift + .010 * np.sin(u * np.pi * .9) * much
             for s in ((0,) if w == 0 else (-1, 0, 1)):
                 rim = abs(s)
-                mid.append(c + side * s * w * long * much * (1 + .07 * np.sin(u * 17 + ph[0] + s)) + np.array([0, hump + rim * (.0042 * np.sin(u * 11 + ph[1] + s * 1.3) + .0025), 0]))
+                mid.append(c + side * s * w * long * much * (1 + .07 * np.sin(u * 17 + ph[0] + s)) + np.array([0, hump + rim * (.0040 * np.sin(u * 11 + ph[1] + s * 1.3) - .0030), 0]))
                 thick.append(.0 if rim or w == 0 else .0030 - .0012 * u)
                 uv.append((.25 + s * .237, .492 - u * .484))
         rows = [[0]] + [[1 + 3 * k + q for q in range(3)] for k in range(6)] + [[19]]
@@ -532,7 +532,7 @@ def spinach():
         knee = (tip + end) / 2 + [0, .003, 0]
         stem_of(b, ends_in(curve(tip, knee, end, 4)), .0014, .0024)
     g, c = leaf_skin('leaves_ivy', (.03, .345, .42, .70), '#1f3415', '#4d6b2b', 45)
-    c = mix(c, hexc('#93a862'), L3(step(1.0, 2.6, g) * .75))
+    c = mix(c, hexc('#869c58'), L3(step(1.0, 2.6, g) * .55))
     under = mix(hexc('#3f5a2c'), hexc('#7c9356'), L3(step(-2, 2.2, g)))
     bunch('Spinach', b, (c, under[:, ::-1]), ('#6f8a45', '#a3b273', '#a8788a'), ('#4e6a2e', '#6f8c43'))
 
@@ -548,7 +548,7 @@ def parsley():
     for i, (ang, out) in enumerate(order):
         a0 = np.radians(ang + r.uniform(-3, 3))
         go = np.array([np.sin(a0), 0, -np.cos(a0)])
-        node = np.array([0, 0, .012]) + go * out * .55 + [0, .004 + .0010 * i, 0]
+        node = np.array([0, 0, .012]) + go * out * .55 + [0, .003 + .0010 * i, 0]
         end = np.array([((i % 5) - 2) * .0030 + r.uniform(-.0005, .0005), .0024 + (i // 5) * .0036 + (i % 2) * .0008, .074 + r.uniform(-.004, .006)])
         low = 1.0
         for turn_, big in ((-62, .82), (64, .80), (r.uniform(-6, 6), 1.0)):
@@ -558,7 +558,7 @@ def parsley():
             q = rim * [1, 1] * long
             at = node + g * .002
             far = np.hypot(rim[:, 0], rim[:, 1])
-            mid = at + q[:, :1] * s + q[:, 1:] * g + np.stack([0 * far, .0055 * np.sin(far * 2.4) - .0030 * np.abs(rim[:, 0]) * 2 + r.uniform(-.0012, .0012, k), 0 * far], 1)
+            mid = at + q[:, :1] * s + q[:, 1:] * g + np.stack([0 * far, .0055 * np.sin(far * 2.4) - .0050 * np.abs(rim[:, 0]) * 2 - .0025 * (far > .9) + r.uniform(-.0012, .0012, k), 0 * far], 1)
             c = at + g * long * .46 + [0, .0062, 0]
             mid = np.concatenate([mid, [c]])
             faces = np.array([(k, j, (j + 1) % k) for j in range(k)])
@@ -574,7 +574,155 @@ def parsley():
     bunch('Parsley', b, (c, under[:, ::-1]), ('#6d8d3c', '#9cb364', '#8fa060'), ('#557831', '#7a9a48'))
 
 
-for food in (pepper, marinated_beef, marinated_chicken, garlic, spinach, parsley):
+# ------------------------------------------------------------ chicken leg: lying on its thick end and its knuckle, the bone along Z. Three shapes in
+# one: the whole leg, the meat alone with the room the bone leaves in it, and the bare bone. The same places on the sheet for all of them
+LEG = [(-6.36, 0), (-6.36, .66), (-6.24, .96), (-6.16, 1.42), (-5.86, 2.06), (-5.20, 2.66), (-4.25, 3.02), (-3.05, 3.12), (-1.75, 2.92), (-.45, 2.45), (.75, 1.90),
+       (1.85, 1.38), (2.75, 1.04), (3.45, .90), (3.88, .94), (4.02, .74), (4.06, .56), (4.80, .54), (5.36, .70), (5.80, .96), (6.20, .98), (6.50, .70), (6.60, 0)]     # along, how thick: centimetres
+FIRST, LAST = 2, 15                                                             # from here to there it is meat
+BONE = [(-6.36, 0), (-6.36, .66), (-6.20, .98), (-5.75, 1.08), (-5.10, .86), (-4.20, .60), (-2.00, .52), (1.00, .50), (4.06, .54), (4.80, .54), (5.36, .70), (5.80, .96), (6.20, .98), (6.50, .70), (6.60, 0)]
+LEAN = .235                                                                    # the bone goes down so much for every centimetre
+high = lambda z: 2.30 - LEAN * z
+
+
+def knuckles(a, z):
+    """both ends of a bone have two round heads"""
+    return 1 + .13 * np.cos(2 * a) * (step(4.9, 5.7, z) + step(-4.9, -5.6, z))
+
+
+def leg_form(a, z):
+    meat = step(-6.2, -5.6, z) * step(3.6, 2.2, z)
+    return knuckles(a, z) + meat * (.045 * np.sin(2 * a + .5) + .035 * np.sin(3 * a + z * .5 + 1) + .012 * np.sin(5 * a + z)) - meat * .10 * np.maximum(0, -np.sin(a)) ** 3
+
+
+def cloud(shape, seed, wide, tall=None):
+    """soft spots without any pattern, closed all round"""
+    q = ndimage.gaussian_filter(np.random.default_rng(seed).normal(size=shape), (tall or wide, wide), mode='wrap')
+    return (q - q.mean()) / q.std()
+
+
+def bone_skin(T, A, seed, dark='#a8956e', light='#ddcfa8'):
+    """smooth and dry, a little stained, with fine pores"""
+    pore = at(fine('mortar_wall-smeared', 8), A * 70, T * 260)
+    pore = (pore - pore.mean()) / pore.std()
+    c = mix(hexc(dark), hexc(light), L3(step(-2.2, 1.0, cloud(T.shape, seed, 26, 20) * .7 + cloud(T.shape, seed + 1, 7, 9) * .45 + pore * .22)))
+    return mix(c, hexc('#7d6640'), L3(step(1.5, 2.6, -pore + .5 * cloud(T.shape, seed + 2, 9)) * .55))
+
+
+def chicken():
+    K = 16
+    a = turn(K)
+    ring = lambda z, r: (np.array([0, high(z), z]) / 100, [1, 0, 0], [0, 1, 0], r * leg_form(a, z) / 100)
+    b = Body([ring(z, r) for z, r in LEG], K)
+    low = b.v[:, 1].min()
+    b.v[:, 1] -= low
+    w = b.w.reshape(-1, K + 1)[:, 0]
+    T, A = around()
+    z = np.interp(T, w, [q[0] for q in LEG])
+    # skin: pale yellow, pimpled like a lemon's, thin where the dark meat shows through
+    pimple = fine('food_lemon-skin', 9, crop=(.43, .44, .66, .67))
+    p = at(pimple, A * 512 / np.pi, z * 52)
+    p = (p - p.mean()) / p.std()
+    big = cloud(T.shape, 11, 38, 22)
+    c = mix(hexc('#a87e58'), hexc('#e2c79c'), L3(step(-2.1, 1.7, np.clip(p, -1.6, 1.6) * .38 + big * .72)))
+    c = mix(c, hexc('#c48666'), L3(step(.2, 1.9, cloud(T.shape, 12, 46, 26)) * step(-5.8, -4, z) * step(2.5, 0, z) * .55))
+    c = mix(c, c * [.80, .70, .60], L3(step(2.6, 3.8, z) * .35))                 # drawn together round the bone
+    c = mix(c, hexc('#a86a4c'), L3(step(3.86, 3.98, z) + step(-6.10, -6.20, z)))   # the raw edge
+    c = mix(c, bone_skin(T, A, 3), L3(np.clip(step(4.0, 4.05, z) + step(-6.20, -6.26, z), 0, 1)))
+    # inside: light, a little warm, long soft threads; the skin all round. The bone is drawn by the shader, everywhere as thick as it is
+    X, Y, s, ang = raster()
+    hide = even(lum(read(folder('leather_cracked'))), 14)
+    grain = even(lum(read(folder('wood_oiled-dark'))), 9)
+    v = at(hide, 300 + X * 230, 500 + Y * 230) / hide.std()
+    f = at(grain, 200 + (X * .8 + Y * .6) * 90, 300 + (Y * .8 - X * .6) * 330) / grain.std()
+    k = mix(hexc('#a9674a'), hexc('#d59b74'), L3(step(-1.8, 1.7, f * .6 + v * .55)))
+    seam = np.exp(-((np.hypot(X - .75, Y + .95) - .95 - .03 * np.sin(ang * 7)) / .020) ** 2) + np.exp(-((np.hypot(X + 1.0, Y - .75) - .85 - .03 * np.sin(ang * 6)) / .018) ** 2)
+    k = mix(k, hexc('#dcb586'), L3(np.clip(seam, 0, 1) * .55 * step(.95, .8, s)))
+    k = mix(k, k * [.78, .62, .56], L3(step(.36, .22, s) * .55))                   # darker along the bone
+    k = mix(k, hexc('#d9b87f'), L3(step(.925, .955, s)))
+    k = mix(k, hexc('#a87a4a'), L3(step(.985, 1.0, s) * .7))
+    zs = np.linspace(-6.36, 6.60, 16)
+    spine = [np.array([0, high(q) / 100 - low, max(np.interp(q, [e[0] for e in LEG[1:-1]], [e[1] for e in LEG[1:-1]]), .70) / 100]) for q in zs]
+    line = lambda q: 'Vector3(0, %.4f, %.4f)' % ((high(q) / 100 - low) * BIG, q / 100 * BIG)
+    write('Chicken', b, size(c, S, S // 2), size(k, 128, 128), (-.0636, .0660, spine))
+    print('\tbone = [%s, %s, %.4f]' % (line(-6.3), line(6.5), .0053 * BIG))
+    # the meat alone: outside the same skin, then back through the room the bone was in
+    room = [(3.96, .60), (1.0, .555), (-2.0, .575), (-4.2, .66), (-5.10, .93), (-5.75, 1.15), (-6.16, 1.00)]
+    P, N, U = [], [], []
+    ring_of = lambda q, r, g: np.stack([np.cos(a) * r * g(a, q), high(q) + np.sin(a) * r * g(a, q) - low * 100, np.full(K, q)], 1) / 100
+    for i in range(FIRST, LAST + 1):
+        P.append(ring_of(*LEG[i], leg_form))
+        N.append(b.n.reshape(-1, K + 1, 3)[i, :K])
+        U.append(np.stack([(np.arange(K + 1) / K * (S - 1) + .5) / S, np.full(K + 1, (w[i] * (S / 2 - 3) + 1.5) / S)], -1))
+    for q, r in room:
+        P.append(ring_of(q, r, knuckles))
+        N.append(np.stack([-np.cos(a), -np.sin(a), 0 * a], 1))
+        U.append(np.tile([-1.0, 0.0], (K + 1, 1)))
+    v_, n_, u_, t_ = [], [], [], []
+    m = len(P)
+    for i in range(m):                                                               # it closes in both ways, like a ring
+        j = (i + 1) % m
+        inside_ = i >= LAST - FIRST
+        for h in range(K):
+            g = (h + 1) % K
+            quad = [(i, h, h), (i, g, h + 1), (j, h, h), (j, g, h + 1)]
+            o = len(v_)
+            for ri, hi, ui in quad:
+                v_.append(P[ri][hi]); u_.append([-1.0, 0.0] if inside_ else U[ri][ui]); n_.append(N[max(ri, LAST - FIRST + 1) if inside_ and ri <= LAST - FIRST and ri else ri][hi])
+            t_ += [(o, o + 1, o + 3), (o, o + 3, o + 2)]
+    meat = Body([(np.zeros(3), [1, 0, 0], [0, 1, 0], np.ones(3) * r) for r in (0, 1, 0)], 3)
+    meat.v, meat.n, meat.t, sheet_uv = np.array(v_), np.array(n_), np.array(t_), np.array(u_)
+    q = meat.v[meat.t]
+    if np.einsum('ij,ij->i', q[:, 0], np.cross(q[:, 1], q[:, 2])).sum() < 0:
+        meat.t = meat.t[:, ::-1]
+    meat.v = np.round(meat.v * BIG, 6)
+    q = meat.v[meat.t]
+    print('meat alone: %d triangles, %.0f cm3' % (len(meat.t), np.einsum('ij,ij->i', q[:, 0], np.cross(q[:, 1], q[:, 2])).sum() / 6 * 1e6))
+    glb.add('Chicken_Meat', meat.v, meat.n, sheet_uv, meat.t, mat)
+    # the bare bone, level: it lies on its four knuckles
+    bare = Body([(np.array([0, 0, q]) / 100, [1, 0, 0], [0, 1, 0], r * knuckles(turn(12), q) / 100) for q, r in BONE], 12)
+    down = bare.v[:, 1].min()
+    bare.v[:, 1] -= down
+    c = bone_skin(T, A, 3)
+    qz = np.interp(T, bare.w.reshape(-1, 13)[:, 0], [e[0] for e in BONE])
+    c = mix(c, hexc('#a5815c'), L3(np.clip(step(-4.6, -5.6, qz) + step(5.0, 5.8, qz), 0, 1) * (.35 + .25 * np.sin(A * 3 + qz * 4))))      # gristle on its ends
+    write('Chicken_Bone', bare, size(c, S, S // 2), size(mix(hexc('#cdbb90'), hexc('#7d4a34'), L3(step(.62, .50, raster()[2]))), 128, 128),
+          (-.0636, .0660, [np.array([0, -down, max(np.interp(q, [e[0] for e in BONE[1:-1]], [e[1] for e in BONE[1:-1]]), .5) / 100]) for q in zs]))
+    turn_ = np.arctan(LEAN)
+    print('\tbone_at = Transform3D(Basis(Vector3.RIGHT, %.5f), Vector3(0, %.5f, %.5f))' % (turn_, ((high(0) / 100 - low) + down * np.cos(turn_)) * BIG, down * np.sin(turn_) * BIG))
+
+
+# ------------------------------------------------------------ a marrow bone: sawn off at one end, two round heads at the other. No knife goes through it
+def bone():
+    prof = [(-5.0, 0), (-5.0, 1.92), (-4.85, 2.0), (-3.6, 1.80), (-1.8, 1.62), (0, 1.62), (1.5, 1.84), (2.7, 2.36), (3.7, 2.86), (4.5, 2.84), (5.1, 2.30), (5.42, 1.30), (5.5, 0)]
+    K = 16
+    a = turn(K)
+
+    def form(z):
+        two = step(1.2, 4.2, z)
+        return (1 + .20 * two * np.cos(2 * a) - .10 * two * np.maximum(0, np.sin(a)) ** 2) * (1 + .03 * np.sin(3 * a + z) + .02 * np.sin(5 * a + 1))
+    b = Body([(np.array([0, .25 * step(-1, 4, z), z]) / 100, [1, 0, 0], [0, .92, 0], r * form(z) / 100) for z, r in prof], K)
+    low = b.v[:, 1].min()
+    b.v[:, 1] -= low
+    T, A = around()
+    z = np.interp(T, b.w.reshape(-1, K + 1)[:, 0], [q[0] for q in prof])
+    c = bone_skin(T, A, 7)
+    spot = cloud(T.shape, 23, 16, 10)
+    c = mix(c, hexc('#7c4a34'), L3(step(.3, 2.0, spot + .7 * np.sin(A * 2 + z)) * step(4.4, 2.0, z) * .5))         # shreds that were left on it
+    c = mix(c, hexc('#b9ab8c'), L3(step(3.2, 4.4, z) * .75))                                               # smooth gristle over the heads
+    X, Y, s, ang = raster()
+    v = cloud(X.shape, 21, 9) * .6 + cloud(X.shape, 22, 3.5) * .5
+    rim = .60 + .02 * np.sin(ang * 3 + 1) + .012 * np.sin(ang * 5)
+    k = mix(hexc('#ad9a70'), hexc('#ddcfa8'), L3(step(-1.6, 1.4, v * .5 + (s - .8) * 5)))
+    marrow = mix(hexc('#b07a4e'), hexc('#dcb084'), L3(step(-1.6, 1.6, v)))
+    k = mix(k, hexc('#8a5a3c'), L3(step(rim + .10, rim, s) * .8))
+    k = mix(k, marrow, L3(step(rim + .02, rim - .02, s)))
+    zs = np.linspace(-5, 5.5, 16)
+    spine = [np.array([0, .25 * step(-1, 4, q) / 100 - low, np.interp(q, [e[0] for e in prof[1:-1]], [e[1] for e in prof[1:-1]]) / 100]) for q in zs]
+    b.cut_ends(ends=(0,))
+    write('Bone', b, size(c, S, S // 2), size(k, 128, 128), (-.05, .055, spine))
+
+
+for food in (pepper, marinated_beef, marinated_chicken, garlic, spinach, parsley, chicken, bone):
     food()
 glb.save(os.path.join(OUT, 'foods.glb'))
 print('\n'.join(notes))

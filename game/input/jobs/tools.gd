@@ -7,6 +7,7 @@ extends HandJob
 
 var _to: Item                    # the one to take next, or null
 var _on := false
+var _soon := false
 var _far := false
 
 
@@ -55,11 +56,17 @@ func frame(_dt: float, _drag: Vector2) -> Transform3D:
 	var now := held.global_transform if held else f.hand().aim
 	if _on:
 		_on = false
-		if held:
-			_rest().put_back(f, _to)
-		elif is_instance_valid(_to):
-			f._start_take(_to)
+		_soon = true
+		_swap.call_deferred()                                     # after this frame: the hand is on no other way then and starts softly
 	return now
+
+
+func _swap() -> void:
+	_soon = false
+	if f.hand().held:
+		_rest().put_back(f, _to)
+	elif is_instance_valid(_to):
+		f._start_take(_to)
 
 
 func work_at() -> Vector3:
@@ -72,4 +79,4 @@ func near() -> float:
 
 ## the hands have taken over: they put it down and take the other one by themselves
 func busy() -> bool:
-	return f.state != f.WORK
+	return _soon or f.state != f.WORK

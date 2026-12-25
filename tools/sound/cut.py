@@ -119,6 +119,7 @@ PART = {
     'cutting': dict(
         PLACES={
             'garlic': ('paper/164806', [(2.405, 2.74), (4.155, 4.42), (5.78, 6.08), (12.555, 12.88)], -25, dict(low=160, start=.002)),
+            'bone': ('antlers_sticks/277585', [(.040, .19), (.713, .86), (1.422, 1.57), (1.611, 1.75)], -26, dict(low=250, high=7000, start=.001)),
         }),
     'burger': dict(
         HITS={

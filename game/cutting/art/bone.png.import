@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://gej75mb7ty8m"
-path="res://.godot/imported/f.png-c8fa4f0a444b6db91260611d924d3898.ctex"
+uid="uid://bdagda7vcr7c8"
+path="res://.godot/imported/bone.png-36bae1c5081ead498c40710f83deace8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://shots/vegB/f.png"
-dest_files=["res://.godot/imported/f.png-c8fa4f0a444b6db91260611d924d3898.ctex"]
+source_file="res://cutting/art/bone.png"
+dest_files=["res://.godot/imported/bone.png-36bae1c5081ead498c40710f83deace8.ctex"]
 
 [params]
 

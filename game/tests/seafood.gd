@@ -282,6 +282,7 @@ func _threading() -> void:
 	await click()
 	await wait(0.9)
 	check("a click takes one", sea().threads.on.get(got.id, []).size() == 1, sea().threads.on.get(got.id, []).size())
+	await aim(cr + Vector3.UP * 0.05)                          # so close by, one looks for them again
 	f.grip = true
 	await wait(2.4)
 	f.grip = false

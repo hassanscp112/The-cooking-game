@@ -84,7 +84,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if _direct and not full:
 		best = o if o else h.near(hit.position, TINY)
 		if not h.slice(best):
-			if o:                                              # a thick piece: that is for the blade
+			if o and not o.traits.get("never", false):         # a thick piece: that is for the blade
 				return null
 			_direct = false                                    # but beside it, on the board, the knife sweeps
 	_aim = hit.position

@@ -7,7 +7,7 @@ extends Node3D
 ## The host looks after the heat and what the food gives away, and now and then says how much is really in everything.
 
 const START := {pot = [{water = 6400.0}, 86.0],              # every meal on the cart starts fresh (Hassan). The coals have been warming it
-	cauldron = [{"broth": 17000.0, "~salt": 136.0, "#carrot": 40, "#potato": 44, "#meat": 38, "#green": 32}, 97.0], jug = [{cream = 3060.0}, 18.0], jug_2 = [{beet = 3060.0}, 18.0]}
+	cauldron = [{"broth": 17000.0, "~salt": 136.0, "#carrot": 40, "#potato": 44, "#meat": 38, "#green": 32}, 97.0], jug = [{cream = 3060.0}, 18.0]}
 const LOOK := {pot = Vector3(0.23, 0.085, 0.035), cauldron = Vector3(0.055, 0.045, 0.04), bowl = Vector3(0.16, 0.10, 0.06), jug = Vector3(0.045, 0.095, 0.060), ladle = Vector3(0.10, 0.06, 0.03), bucket = Vector3(0.25, 0.115, 0.048)}
 const MOST := {ladle = 230.0, bowl = 300.0, jug = 330.0, pot = 900.0, cauldron = 1200.0, bucket = 1100.0}      # millilitres a second
 const TELL := 0.1
@@ -107,11 +107,6 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_look_round()
 	_fill()
-	var jugs := kitchen.items.filter(func(i: Item) -> bool: return i.kind == "jug")
-	if jugs.size() > 1:                                      # the darker one is the beetroot
-		var m: ShaderMaterial = jugs[1].skin.material_override.duplicate()
-		m.set_shader_parameter("tint", Color(0.66, 0.50, 0.46))
-		jugs[1].skin.material_override = m
 
 
 ## it waits beside the place where you dip it
@@ -151,7 +146,7 @@ func _forget(id: int) -> void:
 	for m: Dictionary in [tops, flows, streams, _bubbles, crusts]:
 		if m.has(id) and is_instance_valid(m[id]):           # the crust sits on the vessel and goes with it
 			m[id].queue_free()
-	for m: Dictionary in [brews, tops, flows, streams, _bubbles, _rate, _dipped, _spoon, _calm, _loose, _drip, _under, _runs_off, _wet_with, _in_pot, _was_wet, _gush, _stood, _own, _owed, _over, _over_there, _last_colour, _last_tint, _fell_at, _rolls, fell, crusts]:
+	for m: Dictionary in [brews, tops, flows, streams, _bubbles, _rate, _dipped, _spoon, _calm, _loose, _drip, _under, _runs_off, _wet_with, _in_pot, _was_wet, _gush, _stood, _own, _owed, _over, _over_there, _last_colour, _last_tint, _fell_at, fell, _rolls, crusts]:
 		m.erase(id)
 	slop.forget(id)
 	iron.forget(id)
@@ -1650,7 +1645,8 @@ func _who_swims() -> void:
 		var r := v.wide() + 0.05
 		for o in loose:
 			var p := o.global_position
-			if p.y > top.high + 0.004 or absf(p.x - v.global_position.x) > r or absf(p.z - v.global_position.z) > r or not kitchen._lies_in(v, o):
+			if p.y > top.high + 0.10 or absf(p.x - v.global_position.x) > r or absf(p.z - v.global_position.z) > r \
+					or p.y > top.high + 0.004 and not _stands_in(o, top.high, v.wide() * 2.0) or not kitchen._lies_in(v, o):
 				continue
 			if o.card.get("food", false) and not o is Dough:
 				_plop(o, v.id)
@@ -1666,6 +1662,18 @@ func _who_swims() -> void:
 			kitchen.thing(id).gravity_scale = 1.0
 			_apart(kitchen.thing(id), false)
 	_bobs = now
+
+
+## a big steak that came to rest leaning on the wall, its lower end in the soup, slides in as well. A whole carp is too long for that
+func _stands_in(o: Item, high: float, room: float) -> bool:
+	if not o is Food or o is Dough or o.linear_velocity.length_squared() > 0.01:
+		return false
+	var lump: Lump = o.lump
+	for side: Vector3 in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
+		var s := lump.along(side)
+		if s.y - s.x > room:
+			return false
+	return o.global_position.y + lump.along(o.global_basis.inverse() * Vector3.UP).x < high - 0.012
 
 
 func _plop(o: Item, home: int) -> void:

@@ -6,7 +6,7 @@ extends Node3D
 ## A thing one can strew out of says so on its card:
 ##   dry     what it is, a line in cooking/larder.gd: "salt", "sugar", "tea" ...
 ##   grain   how it looks: "crystal", "powder", "leaf", "pod" or "sliver"
-##   pinch   grams a second
+##   pinch   grams a second. A whole pot of soup gets up to four times that: nobody wants to stand there salting for half a minute
 ##   dust    its colour, if it isn't white
 ## A vessel whose content changes (a mortar) says it by its part of the kitchen instead:
 ##   strews(held) -> {} or {dry = "cumin" or {cumin = 3.0, salt = 1.0}, grain = .., pinch = .., dust = .., left = grams}
@@ -125,7 +125,7 @@ func _process(dt: float) -> void:
 
 
 func _trickle(it: Item, what: Dictionary, dt: float) -> void:
-	var g := minf(rate(it, what) * dt, float(what.get("left", INF)))
+	var g := rate(it, what) * dt
 	if g <= 0.0:
 		return
 	falls[it.id] = 0.0
@@ -135,6 +135,7 @@ func _trickle(it: Item, what: Dictionary, dt: float) -> void:
 	var out := it.global_basis.y
 	out = Vector3(out.x, 0, out.z).normalized() * 0.10
 	var land := _under(lip + out * 0.12, it)
+	g = minf(g * _handful(land.item), float(what.get("left", INF)))
 	var grain: String = what.get("grain", "crystal")
 	var look: Array = LOOKS[grain]
 	var n: float = float(_due.get(it.id, _rng.randf())) + g * look[1]
@@ -168,6 +169,11 @@ func _trickle(it: Item, what: Dictionary, dt: float) -> void:
 			_bag[k] = [on.id, kind, 0.0, Vector3.ZERO]
 		_bag[k][2] += g * float(mix[kind]) / maxf(all, 0.001)
 		_bag[k][3] = Vector3(lip.x + out.x * 0.12, land.y, lip.z + out.z * 0.12)
+
+
+func _handful(on: Item) -> float:
+	var soups := kitchen.get_node_or_null("Liquids") as Liquids
+	return clampf(soups.brews[on.id].amount() / 1200.0, 1.0, 4.0) if on and soups and soups.brews.has(on.id) else 1.0
 
 
 ## what is under this place: {y, item: a thing or null, gone: it sinks in there and isn't seen any more}

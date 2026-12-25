@@ -10,6 +10,7 @@ const LIGHT_UP := [18.45, 18.62]                             # when each lantern
 const PUT_OUT := [6.35, 6.22]
 
 static var out := 0.0                                        # 1: a cook has put the lanterns out, one after the other. evening/evening.gd turns it
+static var sunny := 0.0                                      # how strongly the sun, or the moon, falls on small things near your eyes
 static var first := 0                                        # which one goes first
 static var people := PackedVector4Array()                    # who throws a shade: feet on the ground (x, y, z) and how tall. day/day.gd keeps it
 var lanterns: Array = []                                     # where flames hang, the first one lights the table
@@ -267,3 +268,4 @@ func _process(dt: float) -> void:
 		_out = lerpf(_out, want, 1.0 - exp(-4.0 * dt))
 	high.light_energy = high.get_meta("full", 0.0) * lerpf(0.30, 1.0, _out)
 	high.visible = high.light_energy > 0.01
+	sunny = high.light_energy

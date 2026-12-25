@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cndehy64jtwth"
-path="res://.godot/imported/h.png-b82dc594005ba7e511a72b2539e290f1.ctex"
+uid="uid://db4ws7j44mbnx"
+path="res://.godot/imported/chicken.png-f9bdc7d069190f2eb619ab4af21028b9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://shots/vegB/h.png"
-dest_files=["res://.godot/imported/h.png-b82dc594005ba7e511a72b2539e290f1.ctex"]
+source_file="res://cutting/art/chicken.png"
+dest_files=["res://.godot/imported/chicken.png-f9bdc7d069190f2eb619ab4af21028b9.ctex"]
 
 [params]
 

@@ -66,7 +66,7 @@ static var KINDS := {
 const FOLDS := {honey = 1.0, tahini = 0.8, pomegranate_molasses = 0.7, date_syrup = 0.9, mush = 0.6}
 
 static func _static_init() -> void:
-	Plugs.add_to(KINDS, "drinks")
+	Plugs.add_to(KINDS, "drinks", true)               # whoever brings a liquid knows best how it looks
 
 
 var parts := {}                  # kind -> millilitres

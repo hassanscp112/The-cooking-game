@@ -38,9 +38,7 @@ const MILK := 0.10               # a little of it stays milky
 ## eggs
 const SETS := 62.0               # degrees: hotter than this a raw one sets
 const RIBBONS := 1.0             # seconds until what is stirred in has become ribbons
-## what falls to pieces when it is stirred and has cooked longer than this (see Morsel.done: 1 is just right), and into what
-const FALLS := {tomato = 1.15, carp = 1.05, pumpkin = 1.30, onion = 1.45, potato = 1.35, zucchini = 1.4, aubergine = 1.4, carrot = 1.75, beetroot = 1.8, meat = 1.6, lamb = 1.6, chicken = 1.6}
-const CRUMBS := {meat = "beef"}
+## what falls to pieces when it is stirred and has cooked far too long: `falls` in the Larder says when
 const LEAST := 7.0               # grams: a piece this small does not fall in two, it crumbles
 const MANY := 24.0               # with more pieces than this in one soup bigger ones crumble, too: a phone has to draw all of them
 
@@ -67,8 +65,8 @@ func step(dt: float) -> void:
 			if all:
 				_drink(o, home, all, dt)
 	_heaps()
-	for v in l._vessels:
-		var b: Brew = l.brews.get(v.id)
+	for v: Variant in l._vessels:                              # what is thrown away in this very moment still stands in the list
+		var b: Brew = l.brews.get(v.id) if is_instance_valid(v) else null
 		if b and b.amount() >= 1.0 and not v.card.has("pool"):
 			_swell(v, b, dt)
 			_split(v, b, dt)
@@ -80,7 +78,7 @@ func step(dt: float) -> void:
 
 
 static func name_of(o: Item) -> String:
-	return "bread" if o.kind.begins_with("loaf") else "egg_white" if o.kind == "soft_egg" else o.kind
+	return "egg_white" if o.kind == "soft_egg" else o.kind if Brew.KINDS.has(o.kind) else String(Larder.SAME.get(o.kind, o.kind))
 
 
 ## its juice, bit by bit until it is done; from then on it falls apart
@@ -231,7 +229,11 @@ func _swell(v: Item, b: Brew, dt: float) -> void:
 			if Brew.KINDS.has(food):
 				l.turn(v, "water", food, g * JUICE * minf(more, 1.0 - done))
 		elif done > 1.05 and not food in ["lump", "egg_white", "egg_yolk"]:
-			l.turn(v, key, food if Brew.KINDS.has(food) else "mush", g * (1.0 - exp(-dt * hot / BREAKS / float(line.lasts) * 1.5)))
+			var gone := g * (1.0 - exp(-dt * hot / BREAKS / float(line.lasts) * 1.5))
+			var tasty := minf(gone, gone * (1.0 - float(line.gives)) / Larder.grams_in(food)) if Brew.KINDS.has(food) else 0.0      # most of its taste is in the soup already
+			l.turn(v, key, food, tasty)
+			l.turn(v, key, "mush", (gone - tasty) * 0.5)
+			l.turn(v, key, "water", (gone - tasty) * 0.5)
 
 
 ## Sour or boiled too hard, cream falls into white flakes and thin whey
@@ -279,14 +281,15 @@ func _fall_apart(v: Item, b: Brew, all: Morsels, dt: float) -> void:
 	var some := l.bits.of_things(v.id)
 	for id in some:
 		var o := l.kitchen.thing(id) as Food
-		if o == null or not FALLS.has(o.kind) or all.of(o).done < float(FALLS[o.kind]) or l._rng.randf() > 0.35 + f.wild:
+		var falls: float = Larder.line(o.kind).falls if o else 0.0
+		if falls <= 0.0 or all.of(o).done < falls or l._rng.randf() > 0.35 + f.wild:
 			continue
 		_next[v.id] = 0.6 / clampf(f.wild * 2.0, 0.6, 2.0)
 		if all.grams(o) > LEAST * maxf(1.0, pow(some.size() / MANY, 3.0)) and l.halve(o, v):
 			return
 		var m := all.of(o)
 		var g := all.grams(o)
-		var kind: String = "%" + str(CRUMBS.get(o.kind, o.kind))
+		var kind: String = "%" + str(Larder.SAME.get(o.kind, o.kind)).trim_prefix("marinated_")
 		var what := {kind: g * 0.75, kind + ".d": g * 0.75 * m.done, "mush": g * 0.25 * (1.0 if MUSH.has(o.kind) else 0.4)}
 		Flavour.add(what, _melted(m.tastes))
 		Flavour.add(what, m.soaked)

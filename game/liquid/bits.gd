@@ -473,6 +473,7 @@ func _swim(v: Item, mine: Array, dt: float, wild: bool) -> void:
 	var wet := top.visible
 	var seen: bool = wet or liquids.brews[v.id].amount() <= 0.5        # not in a ladle that is under the soup
 	var high := top.high
+	var warm := top.warmth
 	var bobs := 0.0012 * (0.4 + top.alive * 2.2)
 	var c: Color = f.shown if f else liquids.brews[v.id].colour()
 	var shades := _shade.instance_count
@@ -538,7 +539,7 @@ func _swim(v: Item, mine: Array, dt: float, wild: bool) -> void:
 					size *= 1.0 - b.sink
 				mm.set_instance_transform(b.row, Transform3D((Basis(Vector3.UP, b.yaw) * b.lean).scaled(Vector3(size, size, size)), at) if seen else NONE)
 				mm.set_instance_color(b.row, c)
-				mm.set_instance_custom_data(b.row, Color(level, 0, 0, 0))
+				mm.set_instance_custom_data(b.row, Color(level, 0, warm, 0))
 			if wet and level > -size and level < size * 1.2:
 				if b.dark < 0:
 					if _darks.size() >= shades:

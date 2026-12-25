@@ -292,7 +292,8 @@ func _ladle_to_bowl() -> void:
 func _jug_to_pot() -> void:
 	await stand(-0.2)
 	var pot := thing("pot")
-	var jug := thing("jug", 1)
+	var jug := thing("jug")
+	l.brews[jug.id] = Brew.new({beet = 3060.0}, 18.0)         # something one can see
 	var had := ml(pot)
 	var gold: Color = l.brews[pot.id].colour()
 	var before := all_of_it()
@@ -303,7 +304,7 @@ func _jug_to_pot() -> void:
 	await wait(0.4)
 	await drag(Vector2(0, 0.42), 0.5)
 	await wait(1.5)
-	check("beetroot runs into the pot", ml(pot) > had + 100.0, ml(pot) - had)
+	check("it runs into the pot", ml(pot) > had + 100.0, ml(pot) - had)
 	check("and all of it", absf(all_of_it() - before) < 1.0, all_of_it() - before)
 	check("the soup turns red", l.brews[pot.id].colour().g < gold.g * 0.9, l.brews[pot.id].colour())
 	await drag(Vector2(0, -0.6), 0.3)
@@ -449,8 +450,7 @@ func _own_pieces() -> void:
 	check("where they lie in the soup", there.all(func(i: int) -> bool: return k.thing(i).global_position.distance_to(bowl.global_position) < 0.11), there.map(func(i: int) -> Vector3: return k.thing(i).global_position - bowl.global_position))
 	check("whoever eats it tastes carrot", l.taste(bowl).pieces.get("carrot", 0) == up.size() and l.taste(bowl).parts.has("carrot"), l.taste(bowl))
 	k.release(k.flat.hand())
-	ladle.global_transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3(0.8, Kitchen.TOP + 0.08, 0.1))      # out of the way: let go of here it may fall across the bowl
-	ladle.reset_physics_interpolation()
+	OnTable.ladle(k, 0.08)                                         # out of the way: let go of here it may fall across the bowl
 	await wait(0.4)
 	# carried, the pieces go along
 	aside()
@@ -958,7 +958,7 @@ func _the_bucket() -> void:
 	var home := b.global_position
 	check("the bucket stands on the ground by the water", absf(home.y - Clearing.high(Vector2(home.x, home.z))) < 0.02 and b.global_basis.y.y > 0.99, home)
 	check("and near it", l.water_at(Vector3(home.x - 0.5, 0, home.z - 0.7)) > -INF, home)
-	await stand(0.65, -3.0)
+	await stand(0.45, -2.30)
 	k.my_cook().yaw = 0.0
 	await pick(b, Vector3(0, 0.1, 0))
 	await wait(0.5)
@@ -1045,6 +1045,7 @@ func _water_in_soup() -> void:
 
 ## a big gulp out of a pot, with what swims in there
 func _dipping_out() -> void:
+	thing("ladle").global_position += Vector3(0.55, 0.0, 0.95)       # out of the way of the bowl
 	var big := thing("cauldron")
 	var pot := thing("pot")
 	for way: Array in [["bowl", pot], ["bucket", big], ["jug", big], ["pot", big]]:
@@ -1052,7 +1053,7 @@ func _dipping_out() -> void:
 		var from: Item = way[1]
 		await stand(0.0)
 		if v is Bucket:
-			await stand(0.65, -3.0)
+			await stand(0.45, -2.30)
 		aside()
 		await pick(v, {bowl = Vector3(0, 0.04, 0), bucket = Vector3(0, 0.1, 0), jug = Vector3(0, 0.1, 0), pot = Vector3(0.15, 0.1, 0)}[way[0]])
 		l.brews[v.id].take(99999.0)

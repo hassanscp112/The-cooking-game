@@ -22,6 +22,7 @@ var crest := Vector2.RIGHT       # where a wave stands at the wall
 var lift := 0.0                  # 1: it reaches the rim, more: it goes over
 var _burst := 1.0                # a wave on its way over: 0 it begins, 1 it is gone
 var alive := 0.0
+var warmth := 0.0                # what the camp fire gives to all that swims in it
 var boil := 0.0
 var _swing := Vector2.ZERO
 var _last := Vector3.INF
@@ -186,7 +187,11 @@ func place(it: Item, hollow: Hollow, ml: float, dt: float) -> void:
 	_both("lip", lip)
 	var to_fire := Vector2(middle.x - Clearing.FIRE.x, middle.z - Clearing.FIRE.z).length()
 	mat.set_shader_parameter("shine", lerpf(0.15, 1.0, maxf(smoothstep(4.0, 1.4, Vector2(middle.x, middle.z).length()), smoothstep(3.4, 1.0, to_fire))))
-	_both("warmth", 0.34 * Clearing.fire_power() / (1.0 + to_fire * to_fire * 0.16) * smoothstep(9.0, 4.0, to_fire))
+	warmth = 0.34 * Clearing.fire_power() / (1.0 + to_fire * to_fire * 0.16) * smoothstep(9.0, 4.0, to_fire)
+	_both("warmth", warmth)
+	warmth *= lerpf(2.3, 1.0, smoothstep(0.0, 0.30, Night.sunny))      # solid things have no light of their own: at night the fire is all they get
+	if swarm:
+		swarm.mat.set_shader_parameter("warmth", warmth)
 	_both("flare", clampf((hollow.at(minf(t.y + 0.02, hollow.brim.y)) - hollow.at(maxf(t.y - 0.02, hollow.bottom))) / 0.04, -1.0, 1.5) if tip < 0.1 else 0.0)
 	var along := it.global_basis * low
 	along.y = 0.0

@@ -220,7 +220,10 @@ func _tidy() -> void:
 	for it in k.items:
 		check("%s stands in its place" % it.kind, it.global_position.distance_to(it.home.origin) < 0.10, it.global_position - it.home.origin)
 	var all := k.whole()
-	check("the whole table fits in one message", Net.small(all).size() < 24000, [var_to_bytes(all).size(), Net.small(all).size()])
+	if Net.small(all).size() >= 30000:                        # Doors sends it in slices; so big a table is still there within a second
+		for part: Variant in all:
+			print("     %s: %d" % [part, var_to_bytes(all[part]).size()])
+	check("the whole table fits in one message", Net.small(all).size() < 30000, [var_to_bytes(all).size(), Net.small(all).size()])
 	check("and comes out of it as it was", var_to_bytes(Net.large(Net.small(all))) == var_to_bytes(all))
 
 

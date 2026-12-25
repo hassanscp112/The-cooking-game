@@ -45,6 +45,7 @@ var heap: Heap                            # many pieces carried at once
 var stains: Stains                        # what juicy ones leave on the board
 var mincer: Mincer                        # chops slices smaller
 var sheets: Sheets                        # big thin ones off the long knife, for shawarma
+var boning: Boning                        # takes the bone out of a leg
 var flakes: Flakes                        # and dry paper that flies when a bulb of garlic bursts
 var _retold := false                      # what happened before I came: it is done again without any noise
 var last := 0                             # when a cut of mine went through, milliseconds
@@ -104,6 +105,11 @@ func _ready() -> void:
 	sheets.kitchen = kitchen
 	sheets.cuts = self
 	add_child(sheets)
+	boning = Boning.new()
+	boning.name = "Boning"
+	boning.kitchen = kitchen
+	boning.cuts = self
+	add_child(boning)
 	flakes = Flakes.new()
 	flakes.name = "Flakes"
 	flakes.kitchen = kitchen
@@ -353,6 +359,8 @@ func part(food: Food, side: Vector3, at: Vector3) -> Food:
 	var piece := _split(food, dir, d, id, over, kitchen.me(), parts)
 	if kitchen.linked() and kitchen.multiplayer.get_peers():
 		_hear_cut.rpc(food.id, food.cuts, dir, d, id, over)
+	if food.traits.get("leaves", false):
+		mincer.fall_apart(food, piece)
 	through.emit(food, piece)
 	return piece
 
@@ -360,7 +368,7 @@ func part(food: Food, side: Vector3, at: Vector3) -> Food:
 ## The knife is on its way down and will go through here. The sums for that are done meanwhile, on another core,
 ## so that a slow phone does not stop for them when the blade arrives
 func prepare(food: Food, n: Vector3, at: Vector3) -> void:
-	if slits.has(food.id) or food.holders or food.ops:
+	if slits.has(food.id) or food.holders or food.ops or food.traits.get("never", false):
 		return
 	var dir := food.side_into_whole(n)
 	var r := Ready.new()
@@ -446,7 +454,7 @@ func _under(heel: Vector3, tip: Vector3) -> Array[Food]:
 ## the edge goes into a food: work out both halves now, show them as one piece that opens behind the blade
 func _bite(food: Food, knife: Transform3D, heel: Vector3, tip: Vector3) -> void:
 	_skid[food.id] = true
-	if food.holders or food.left_alone() or food.volume() < (Food.LEAST if _count() < MOST else 4.0e-6):
+	if food.holders or food.left_alone() or food.traits.get("never", false) or food.volume() < (Food.LEAST if _count() < MOST else 4.0e-6):
 		return
 	var slicing := food in _meant_for and food.ops.is_empty() and _count() < MOST      # the last stub of a food gives real slices too
 	if mincer.small(food) and not slicing:
@@ -564,6 +572,9 @@ func _hear(s: Slit, heel: Vector3, tip: Vector3) -> void:
 			if s.heard == 0.0 or s.deep >= 0.62 and s.heard < 0.62:
 				Sfx.play("knife_crisp", at, 0.55, 0.92 if s.heard == 0.0 else 1.10)
 				Sfx.buzz(6)
+		"leaf":                                             # one leaf after the other
+			if int(s.deep * 4.0) > int(s.heard * 4.0) or s.heard == 0.0:
+				Sfx.play("knife_leaf", at, 0.5, 0.92 + s.deep * 0.25)
 		"soft":
 			if s.heard == 0.0:
 				Sfx.play("knife_soft", at, 0.6)
@@ -642,6 +653,10 @@ func _finish(s: Slit) -> void:
 	_skid[piece.id] = true
 	if food.on_body:
 		_came_off(food.on_body, food, piece)
+	elif food.traits.get("leaves", false):
+		var out := food.side_from_whole(s.dir if not over else -s.dir)
+		piece.linear_velocity = Vector3(out.x, 0, out.z) * 0.22
+		mincer.fall_apart(food, piece)
 	else:
 		_fall(food, piece, s.dir if not over else -s.dir)
 	_part_ways(food)
@@ -798,12 +813,13 @@ func _split(food: Food, dir: Vector3, d: float, id: int, over: bool, who: int, p
 
 
 ## a new piece with this shape, right where it was in the food
-func _sprout(food: Food, l: Lump, id: int, who: int) -> Food:
-	var piece := food.sprout()
+## `kind`: if it is something else that comes out of it, like a bone
+func _sprout(food: Food, l: Lump, id: int, who: int, kind := "") -> Food:
+	var piece := food.sprout() if kind == "" else Food.new()
 	piece.lump = l
 	piece.form = food.form
 	piece.root = food.root
-	piece.setup(food.kind, id, food.global_transform * Transform3D(Basis(), food.form * (l.middle - food.mid)), kitchen)
+	piece.setup(kind if kind else food.kind, id, food.global_transform * Transform3D(Basis(), food.form * (l.middle - food.mid)), kitchen)
 	kitchen.add_item(piece)
 	piece.set_boss(who)
 	piece.reset_physics_interpolation()
@@ -940,7 +956,7 @@ func pack() -> Array:
 	_numbers.clear()
 	for s: Array in _story:
 		_numbers[s[3]] = true
-		if s.size() == 8 and s[7] is String and s[7] == "apart":
+		if s.size() == 8 and s[7] is String and (s[7] == "apart" or s[7] == "bone"):
 			for i: int in s[1]:
 				_numbers[i] = true
 	return _story.duplicate(true)
@@ -971,6 +987,9 @@ func unpack(story: Array) -> void:
 			_press(food, s[1], s[2])
 		elif s[7] == "apart":
 			_apart(food, s[1], 1)
+		elif s[7] == "bone":
+			if boning.can(food):
+				boning.apart(food, s[1], 1)
 		elif s[7] == "off":
 			_story.append(s)
 			if food.on_body:
