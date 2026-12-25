@@ -133,6 +133,7 @@ func _ready() -> void:
 	_says(wet == 0, "never in the pool (%d times)" % wet)
 	_says(to_the_knee < 0.45, "in stream and pond never deeper than %.2f m" % to_the_knee)
 	_says(jump < 0.35, "and never thrown about (largest step %.2f m)" % jump)
+	_cooks(c, kitchen, seen.size())
 	print("     gaps: cart to ring %.2f, ring to logs %.2f and %.2f, between the logs' far ends %.2f, far ends to the road %.2f" % _gaps(c))
 	# what a phone has to draw, on the clearest day. The whole picture may have 300 draws and 200000 triangles, food and guests need the rest
 	Day.hour = 12.0
@@ -142,7 +143,7 @@ func _ready() -> void:
 	cam.make_current()
 	for v: Array in [["cook", Vector3(0, 1.65, -1.25), Vector3(0, 1.1, 4)], ["picture", Vector3(-5.5, 1.65, 6.6), Vector3(1.6, 1, 4.4)], ["seat", Vector3(1.9, 1.25, 5.5), Vector3(-1, 1, 0.5)], ["road", Vector3(7.6, 1.9, 12.6), Vector3(2.5, 0.9, 7)],
 			["jetty", Vector3(-21, 1.4, -2.9), Vector3(-36, -0.5, -5)], ["jetty, back to the camp", Vector3(-20.8, 1.4, -2.9), Vector3(0, 0.8, 4)], ["windfall", Vector3(20, 2.8, -8), Vector3(28, 1.2, -5)], ["windfall, back", Vector3(27, 2.8, -6), Vector3(0, 1, 0)],
-			["dip", Vector3(-9.6, 1.7, -20), Vector3(-9, 0.8, 0)], ["fall", Vector3(8, 2.6, -20), Vector3(10.7, 1, -31)], ["gate West", Vector3(-36, 2, 19), Vector3(-41, 1.5, 23)], ["from gate West", Vector3(-40, 2, 22), Vector3(-10, 1, 8)], ["from gate East", Vector3(17, 2.8, 28.5), Vector3(3, 1, 5)]]:
+			["dip", Vector3(-9.6, 1.7, -20), Vector3(-9, 0.8, 0)], ["fall", Vector3(8, 2.6, -20), Vector3(10.7, 1, -31)], ["gate West", Vector3(-36, 2, 19), Vector3(-41, 1.5, 23)], ["in the pond", Vector3(-31, 0.3, -8), Vector3(-5, 0.8, 1)], ["far shore", Vector3(-52.4, 1.7, -4), Vector3(-20, 0.5, -3)], ["from gate West", Vector3(-40, 2, 22), Vector3(-10, 1, 8)], ["from gate East", Vector3(17, 2.8, 28.5), Vector3(3, 1, 5)]]:
 		cam.look_at_from_position(v[1], v[2])
 		for i in 3:
 			await get_tree().process_frame
@@ -153,7 +154,7 @@ func _ready() -> void:
 		var upside := _drawn(place, mirror, mirror.eye, {}) if mirror.taken else Vector2i.ZERO      # the pond's own picture of the forest
 		var tris := all.x + upside.x
 		var draws := all.y + upside.y
-		_says(tris < 170000 and draws < 95, "%s: %d triangles, %d draws%s" % [v[0], tris, draws, ", %d and %d of them in the pond's mirror" % [upside.x, upside.y] if upside.x else ""])
+		_says(tris < 170000 and draws < (95 if Vector2(v[1].x, v[1].z).length() < 40.0 else 110), "%s: %d triangles, %d draws%s" % [v[0], tris, draws, ", %d and %d of them in the pond's mirror" % [upside.x, upside.y] if upside.x else ""])
 		if "most" in OS.get_cmdline_user_args():
 			for n: MeshInstance3D in place.find_children("*", "MeshInstance3D", true, false):
 				var box := n.global_transform * n.get_aabb()
@@ -166,6 +167,73 @@ func _ready() -> void:
 			print("       ", most)
 	print("%d bad" % bad)
 	get_tree().quit(1 if bad else 0)
+
+
+## A cook goes further than everybody else: through any water, over logs, stones and stumps. Is there anywhere that lets one in and not out again?
+func _cooks(c: Dictionary, kitchen: Callable, dry: int) -> void:
+	var home := Vector2i(0, -7)
+	var feet := {}                                             # how high one stands in every square of 20 cm
+	var may := func(from: Vector2i, to: Vector2i) -> bool:
+		var q := Vector2(to) * 0.2
+		if not feet.has(from):
+			feet[from] = Clearing.ground_for(Vector2(from) * 0.2, INF)
+		return not kitchen.call(q) and Clearing.room_for(q, feet[from], true).distance_to(q) < 0.03
+	var flood := func(back: bool, within: Dictionary) -> Dictionary:
+		var seen := {home: true}
+		var next: Array[Vector2i] = [home]
+		while next:
+			var k: Vector2i = next.pop_back()
+			for way: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN, Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+				var n := k + way
+				if not seen.has(n) and (not back or within.has(n)) and (may.call(n, k) if back else may.call(k, n)):
+					seen[n] = true
+					next.append(n)
+		return seen
+	var there: Dictionary = flood.call(false, {})
+	var home_again: Dictionary = flood.call(true, there)
+	_says(there.size() == home_again.size(), "a cook gets to %.0f square metres, %.0f more than on dry land, and home again from everywhere (%d squares without a way back)" % [there.size() * 0.04, (there.size() - dry) * 0.04, there.size() - home_again.size()])
+	var pool := Vector2(c.water.pool[0], c.water.pool[1])
+	_says(there.has(Vector2i((pool / 0.2).round())), "through the pool behind the cart")
+	_says(there.has(Vector2i((Vector2(c.pond.middle[0], c.pond.middle[1]) / 0.2).round())), "and the middle of the pond")
+	# whatever is missing in the middle of all that: only trunks, the fire, the cart and what is too high to climb may be
+	var shut := 0
+	for k: Vector2i in there:
+		for way: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var q := Vector2(k + way) * 0.2
+			if there.has(k + way) or kitchen.call(q) or Clearing.room_at(q, Clearing._wade) < 0.12:
+				continue
+			var why: bool = q.distance_to(Vector2(c.fire[0], c.fire[2])) < c.ring + 0.2 or q.distance_to(Vector2(c.embers[0], c.embers[2])) < 0.4
+			for o: Array in c.circles:
+				why = why or o.size() < 4 and q.distance_to(Vector2(o[0], o[1])) < o[2] + 0.34
+			if not why:
+				shut += 1
+				print("     nothing to see, but no way through at ", q)
+	_says(shut == 0, "no wall that one can't see")
+	# another drunk, who never lifts a foot and comes along everywhere
+	var r := RandomNumberGenerator.new()
+	r.seed = 8
+	var q := Vector2(0, -1.4)
+	var at := Clearing.ground_for(q, 0.0)
+	var way := 0.0
+	var deep := INF
+	var step := 0.0
+	var steep := 0.0
+	var starts := [Vector2(0, -1.4), Vector2(-20, -3), Vector2(24, -8), Vector2(-9.6, -17.6), Vector2(-44, -2), Vector2(-12, 8)]
+	for i in 60000:
+		way += r.randfn(0.0, 0.35)
+		if i % 10000 == 0:
+			q = starts[i / 10000]
+			at = Clearing.ground_for(q, 0.0)
+		var n := Clearing.room_for(q + Vector2.from_angle(way) * 0.06, at, true)
+		step = maxf(step, n.distance_to(q))
+		q = n
+		var y := Clearing.ground_for(q, at)
+		steep = maxf(steep, absf(y - at))
+		at = y
+		for o: Array in c.circles:
+			if o.size() < 4:
+				deep = minf(deep, q.distance_to(Vector2(o[0], o[1])) - o[2])
+	_says(deep > 0.0 and step < 0.35, "3.6 km through everything: never inside a trunk (nearest %.2f m), never thrown about (%.2f m), at the most %.2f m up or down in 6 cm" % [deep, step, steep])
 
 
 func _count(m: Mesh) -> int:

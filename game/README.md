@@ -162,22 +162,22 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | -0.85 to 0.80 | 0.38 to 0.64 | keep it free: here the travelers take their bowls, put the empty ones back and lay down their coins |
 
 ### Who stands where round the cart
-All of it is in `core/places.gd`: four tables, everything on the ground, everything round the fire. Use `Places.at("oven")` and `kitchen.bring_table("end_left")`, never numbers of your own, so that one line moves a station. `tests/places.tscn` measures the ways between them: two cooks work back to back and a third runs between them, everybody gets everywhere, nothing hides the fire and the travelers from the counter. Hassan's words: "properly place them around the cart".
+All of it is in `core/places.gd`: four tables, everything on the ground, everything round the fire. Use `Places.at("oven")` and `kitchen.bring_table("end_left")`, never numbers of your own, so that one line moves a station. `tests/places.tscn` measures the ways between them: from every place at the counter a straight line ends where you work, a friend passes behind whoever works, everybody gets everywhere, nothing hides the fire and the travelers from the counter. Hassan's words: "properly place them around the cart", and after playing 0.11: "The cart place is too crowded, i need space to move and traverse between the cooking stations, also make them intuitive, i dont want to leave the cart and go to another station then i have to go around". Of three plans Hassan picked "Same idea, even more space".
 
 You cook looking to +z (fire, travelers, road), so +x is at your left. Who belongs together stands together:
 
 | Where | What |
 |---|---|
 | the counter | board, pot, pan and manqal side by side, tea at your right end |
-| behind you, `back_right` and `back_left` | rice and dolma with the clay stove at its outer end; mortar and cold food. They are turned to the fire and you work at their far side: over your food you see the cart, your friends, the fire and the travelers. Between them the way to the stream stays free |
-| at your left, `end_left`, then towards the fire | flour and dough, the tannour, the oven, the split wood both of them and the camp fire burn |
-| at your right, `end_right` | the pantry; towards the fire the big pot and the spit for whole animals and lying shawarma; behind them our horse |
+| behind you | nothing. The ground between the counter and the stream stays empty, 2.4 m and more |
+| at your left, one bow from the stream to the road | mortar and cold food with its crates (`back_left`), the butcher's block (`block`) at the end of the table for flour and dough (`end_left`), the tannour, the oven, the split wood both of them and the camp fire burn |
+| at your right, the same way | rice and dolma with the clay stove at its outer end (`back_right`), the pantry (`end_right`) with buns and sausage beside it; towards the fire the big pot and the spit for whole animals and lying shawarma; behind them our horse |
 | round the fire | the hanging pot, fish at your left, the roast at your right, raked embers on your side |
 | by the road | chopping block and long wood at your right, the two gifts beside the way in, the upright shawarma tower and a traveler's horse at your left |
 
 A station that isn't bought yet is not there, and nothing else moves when it comes.
 
-A table is 1.44 x 0.72 m and 88 cm high, and each of the four has a body of its own: a stump, a trough, a clay hearth, a shelf wagon, see `stations/README.md`. A part asks for it with `kitchen.bring_table("back_right")` on every player's PC, at the start or in a running game; a friend who joins late gets it too. Every table's own -z is the side you work at, `Places.stand("back_right")` says where that is: between the table and the cart at the two ends, on the far side at the two behind you. One gets at them from all sides. Each brings its own small lantern, lit at dusk; for tannour and oven there is one on a post, `Stations.bring_post(kitchen)`.
+A table is 1.44 x 0.72 m and 88 cm high, and each of the four has a body of its own: a stump, a trough, a clay hearth, a shelf wagon, see `stations/README.md`. A part asks for it with `kitchen.bring_table("back_right")` on every player's PC, at the start or in a running game; a friend who joins late gets it too. Every table's own -z is the side you work at, `Places.stand("back_right")` says where that is: always on the side you come from. Mortar and rice are turned so that the fire stays at the edge of your picture while you work there. What stands on the ground beside a table is said by that table's own middle and turn (`by` in `pantry/pantry.gd`), so it moves along. Each brings its own small lantern, lit at dusk; for tannour and oven there is one on a post, `Stations.bring_post(kitchen)`.
 
 Never use `Kitchen.TOP` and `Kitchen.TABLE` for a place that may be on another table: ask `kitchen.top_at(p)`, `table_at(p)` (its `mine()`, `out()`, `nearest()`, `gap()`), `table_gap(p)`.
 The bodies are made by `../tools/stations/make.py`, the plain table for a spot without one by `../tools/table/make.py`.
@@ -213,6 +213,7 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     tests/burger_two.sh                                      # three players: one smashes, one carries and shakes a pile, one comes late
     tests/day_two.sh                                         # two players have the same hour
     tests/fun_two.sh                                         # two players throw to each other, shove and jump
+    tests/wade_two.sh                                        # two players in the pool, in the big pond and up on a log see each other in the same place; what falls into the pond comes back
     godot --headless --fixed-fps 60 res://tests/bigpot.tscn  # the big pot: stirring with both hands, by finger, with friends, filling bowls from it
     tests/bigpot_two.sh                                      # two players at one ladle
     godot --headless --fixed-fps 60 res://tests/cutting.tscn # cuts, pieces, what they weigh
@@ -313,13 +314,15 @@ What stands still gets the sky, the sun and the fire from `look/evening.gdshader
 - The pond's water is `look/pond.gdshader` on the mesh `Pond`. It is not see-through: what lies under it is drawn on it, from `pond.png` (depth, weeds, stones; made by `tools/art/place/pond_map.py`), so nothing under the surface shows by itself. What stands round it is a second small picture from below, `world/mirror.gd`: plain trees that only the mirror sees, the shore, the reeds, the jetty and the sky. It is only taken while one stands within 15 m of the shore and looks there, on phones every second frame and smaller (`weak` behind the script of `tests/play.tscn` shows that on a PC). **Whoever wants to be seen in the water calls `Mirror.shows(node)`.** The wind, the glitter under sun and moon and the rings of small fish run by themselves; `touched(place, strength)` draws a ring there.
 - Mist on the pond (`look/mist.gdshader`) follows `mist` in `look/hours.gd` and is not drawn on a clear hour. Lily pads, flowers and leaves on the water drift by the blue of their corner colour, see `look/leaf.gdshader`. A water lily has twenty petals, never four or five; the tree on the island leans, because upright and mirrored it would draw a sign with the reeds.
 - `tests/film_pond.tscn` films it at five hours.
-- What stops players is always a thing one sees: rock wall, steep bank, deep water, a closed gate. `Clearing.room_at(xz)` says how many metres are left to it.
+- A cook walks over anything: through every water, no deeper than the waist (`WAIST` in `world/clearing.gd`), and up over logs, stones and stumps no higher than `CLIMB`, all without a jump. In water and on logs they are slower (`Clearing.pace`). Only trunks, tables, stations, the fire, rock wall, steep bank and a closed gate stop them, always a thing one sees.
+- So there are two questions. `Clearing.room_for(to, feet, true)` and `kitchen.way_for(from, to, feet)` are for a cook on foot, `ground_for(xz, feet)` says how high they stand there. Travelers, horses, cats and the barrow ask `room_for(to)` as before and stay out of water and off logs; `Clearing.room_at(xz)` says how many metres are left to that. A low round thing in `camp().circles` has its top as the fourth number, a trunk has none.
+- A friend in the pond is mirrored like the shore. What is under the water must not stand before the mirror's eye: `travelers/traveler.gdshader` ends the legs at the surface for it.
 - `Clearing.high(xz)`: where things lie. `bed(xz)`: where feet stand, they wade. `water_at(xz)`: how high the water stands, `-INF` where it is dry. `camp().gather`: places with checked spots, `camp().pond`, `.jetty`, `.bank`, `.gates`, `.wood`, `.embers`.
 - `stations` in `layout.json` are the places round the cart for tables, stoves, oven and horses, with the same numbers as `core/places.gd`. The ground there is level, and roots, stones, ferns and standing water keep 0.9 m away. When a place moves in one file, move it in the other and build again.
 - The road's gates: `clearing.gates["East"].open` from 0 to 1, two leaves that swing out of the land (`world/gate.gd`). Behind them the road goes on round a bend (`road_on`), so somebody who leaves is out of sight before the road ends. To look at it: `gate East 1` in `tests/play.tscn`.
 - What a weak phone can draw is not many triangles but few things, so the land is joined (`tools/art/place/join.py`): `Ground` (24 m squares), `Land` (rock, road, big roots, fallen trunks, gate posts), `Near` and `Low` (small stones, roots, ferns, only seen from nearby; 16 m squares), and the camp itself as one piece, `Logs`. Each corner says in its second texture place which tiles it wears, all from one pile (`tiles.png`, `look/land.gdshader`). A new shape goes into one of them in `build.py` with `wears(first, second, third)`; only what moves or is taken away in the game stays on its own.
 - Trees (`world/trees.gd`): three shapes in three finenesses and the old oak are ten crowds of trunks and ten of leaves. Just before each picture they are filled with the trees the camera sees, each as fine as it is near (`ends`). A second camera needs its own `Trees`, as the pond's mirror has.
-- The place with the cart is at most 90 draws and 170,000 triangles, `tests/walk.tscn` complains above that; with the word `most` it says what they are. `tests/same.tscn` takes the same 19 pictures before and after a change that nobody should see, `tools/art/place/same.py` compares them.
+- The place with the cart is at most 95 draws and 170,000 triangles near the kitchen, 110 draws from the pond's far shore, where nothing else is in the picture; `tests/walk.tscn` complains above that; with the word `most` it says what they are. `tests/same.tscn` takes the same 19 pictures before and after a change that nobody should see, `tools/art/place/same.py` compares them.
 - Things are only drawn as far as the mist of the hour lets one see (`MIST` in `world/clearing.gd`). `Clearing.all_near = true` before `Clearing.new()` shows everything (plans, the sun's pictures).
 - The sun outside the 17 m of `sun.png` is worked out from `crowns.png`: shade is where a crown stands between a place and the sun.
 - A gate is upright poles without a bar, all fallen trunks lie the same way, reeds stand in two sheets one behind the other: see the content rule.
@@ -327,7 +330,8 @@ What stands still gets the sky, the sun and the fire from `look/evening.gdshader
 
     godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a" plain     # the grey version, with grey figures for size
     godot res://tests/plan.tscn -- OUT.png 18.2 3.2 plain                    # seen from above
-    godot res://tests/walk.tscn                                              # reach, gaps, solid things, triangles
+    godot res://tests/walk.tscn                                              # reach, gaps, solid things, triangles; where a cook gets to and home again, and that nothing unseen stops them
+    godot --write-movie OUT.avi --fixed-fps 30 --resolution 1280x720 res://tests/film_wade.tscn -- pool logs pond      # a walk through the pool, over the logs, a friend in the pond
 
 ### The soup tripod
 

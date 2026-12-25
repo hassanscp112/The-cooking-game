@@ -34,6 +34,7 @@ const MORNING := ["carrot", "onion", "mushroom", "meat", "salt", "spoon"]      #
 ##      peas = {thing = "pea_sack", tail = Vector3(-0.1, 0.2, 30), also = ["scoop"]}}     or on the low back of the wagon: x and z from its middle, turned.
 ##                                                                      `also`: what comes along with it, a line of its own
 ##      figs = {at = Vector3(-3.4, 0.9, 90), under = 3},                on top of so many empty crates on the ground
+##      dill = {by = "back_left", at = Vector3(1.3, 0.2, 0), under = 3},     the same beside a table of core/places.gd: `at` is by its middle and turn, and moves with it
 ## `floor`: how high it stands, the counter if there is nothing. `own`: a script that extends Pantry.Crate and makes its body and its look itself in build(), like the reed basket of the carp
 const CRATES := [
 	["carrot", Vector2(0, 3), [[-0.035, 0.108, -0.010, 0, 14, 0], [0.050, 0.110, 0.006, 0, 172, 0]]],
@@ -97,6 +98,10 @@ static func lines() -> Dictionary:
 			if l.has("thing") and not Cards.all.has(l.thing) or not l.has("thing") and not Foods.has(kind):
 				_lines.erase(kind)                           # nobody has made it yet
 				continue
+			if l.has("by"):
+				var by: Array = Places.TABLES[l.by]
+				var on: Vector2 = by[0] + Vector2(l.at.x, l.at.y).rotated(-by[1])
+				l.at = Vector3(on.x, on.y, l.at.z + rad_to_deg(by[1]))
 			if l.has("rack"):
 				l.stands = on_rack(l.rack, l.get("turn", 0.0))
 			elif l.has("tail"):

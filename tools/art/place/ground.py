@@ -204,7 +204,7 @@ def wet(p):
     out = np.maximum(out, cart * step(.44, .62, small) * .9)
     fire = np.hypot(p[:, 0] - at.FIRE[0], p[:, 1] - at.FIRE[2])
     trod = kinds(p)[:, 1] < .5
-    logs = np.min([np.abs(np.hypot(*(p - (at.log_ends(i)[0] + at.log_ends(i)[1])[[0, 2]] / 2).T)) for i in range(2)], 0)
+    logs = np.min([np.abs(np.hypot(*(p - (at.log_ends(i)[0] + at.log_ends(i)[1])[[0, 2]] / 2).T)) for i in range(len(at.L['logs']))], 0)
     out = np.maximum(out, .85 * step(.63, .73, at.N3.fbm(q, 1.2, 2)) * trod * step(1.25, 1.9, fire) * step(.5, .9, logs) * step(.7, 1.3, np.hypot(np.maximum(np.abs(p[:, 0]) - 1.72, 0), np.maximum(np.abs(p[:, 1]) - .74, 0))))
     rim = at.brim(p)[0]
     out = np.where(rim < .9, np.maximum(out * step(.2, .9, rim), .42 * step(.42, .05, rim)), out)                 # damp earth round the stream, the water there has its own shape

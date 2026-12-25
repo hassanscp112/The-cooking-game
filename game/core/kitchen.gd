@@ -433,12 +433,22 @@ func floor_at(p: Vector2, feet: float) -> float:
 	return maxf(Clearing.bed(p), Clearing.log_top(p, feet))
 
 
+## the same for a cook on foot: through water, no deeper than the waist, and over anything low, with a soft way up instead of a step
+func ground_for(p: Vector2, feet: float) -> float:
+	return Clearing.ground_for(p, feet)
+
+
+## where a cook on foot ends up who wants to go there: through any water, over logs, stones and stumps. Hassan: "i should walk over anything"
+func way_for(from: Vector2, to: Vector2, feet: float) -> Vector2:
+	return room_for(from, to, feet, true)
+
+
 ## where a cook ends up who wants to go there. `feet`: how high they are
-func room_for(_from: Vector2, to: Vector2, feet := -INF) -> Vector2:
+func room_for(_from: Vector2, to: Vector2, feet := -INF, afoot := false) -> Vector2:
 	var q := to
 	for t in tables:                                   # keep out of the cart, slide along it
 		q = t.room_for(q, 0.30)
-	q = Clearing.room_for(q, feet)
+	q = Clearing.room_for(q, feet, afoot)
 	for b in blocks:
 		var d := q - Vector2(b.x, b.y)
 		if d.length() < b.z:
