@@ -63,6 +63,13 @@ uniform vec4 mark = vec4(0.0);          // where the next cut will go: normal, a
 
 varying vec3 place;
 varying vec3 way;
+#ifdef LOAF
+uniform sampler2D dough_paint : source_color, filter_linear_mipmap, repeat_enable;
+#define DOUGH_PAINT dough_paint
+#include "res://dough/dough.gdshaderinc"
+#include "res://dough/crust_look.gdshaderinc"
+#include "res://dough/crumb_look.gdshaderinc"
+#endif
 #ifdef CRUST
 #include "res://animals/crust.gdshaderinc"
 #endif
@@ -214,6 +221,16 @@ vec3 inside(vec3 p) {
 void fragment() {
 	vec3 c;
 	float shine = wet;
+#ifdef LOAF
+	vec3 skin_way = normalize(way);
+	if (UV.x < -0.5) {
+		c = bread_inside(place, shine);
+	} else {
+		c = bread_skin(place, skin_way, shine, wet);
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(skin_way - normalize(way), 0.0)).xyz);
+		c *= rounded((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
+	}
+#else
 	if (UV.x < -0.5) {
 		c = lies && place.z > leaf ? PAINT(vec2(0.62, 0.62)).rgb * 1.3 : inside(place);
 		shine = max(shine, juice);
@@ -224,6 +241,7 @@ void fragment() {
 		c = PAINT(peeled ? vec2(0.512 + 0.476 * fract(UV.x * 5.0), 0.512 + 0.948 * UV.y) : UV).rgb;
 		shine = max(shine, peeled ? 0.35 : 0.0);
 	}
+#endif
 	vec3 done = mix(done_dark, done_light, smoothstep(0.02, 0.70, dot(c, vec3(0.45, 0.35, 0.20))));
 	float much = cooked;
 #ifdef CRUST
@@ -326,9 +344,15 @@ void fragment() {
 #endif
 	SPECULAR = 0.5 * shine * (1.0 - 0.7 * browns);           // meat: a broad white shine on a slab makes it look pale pink like ham, and that must never be in here
 	ROUGHNESS = 0.42;
+#ifdef LOAF
+	SPECULAR = shine;                                        // as the dough it was, see dough/shaped.gdshader
+	ROUGHNESS = 0.50;
+#endif
 #ifdef CRUST
 	SPECULAR = max(SPECULAR, crisp);                         // crisp skin that drips with fat may shine as much as it likes
 	ROUGHNESS = mix(0.42, 0.30, crisp);
 #endif
+#ifndef LOAF
 	IRRADIANCE = vec4(warmth, 1.0);
+#endif
 }

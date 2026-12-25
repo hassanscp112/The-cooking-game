@@ -38,6 +38,7 @@ class Slit:
 	var quiet := 0.0
 	var sheet := -1                       # which half is a thin sheet that folds over, see sheets.gd
 	var up := Vector3.UP                  # away from the edge, in the whole vegetable
+	var from := Vector3.UP                # where the blade came from, in the world
 	var limp := 0.0
 
 var kitchen: Kitchen
@@ -420,14 +421,25 @@ func _ready_cut(food: Food, dir: Vector3, d: float) -> Ready:
 ## With mouse or finger the knife also moves by itself, to where you aim. That never cuts: only a chop does, and only these foods.
 ## `on`: which way the hand goes on. What is left on that side stays where it is, the slice falls to the other
 ## `n` and `at`: the cut itself, where the fine line showed it. It lands exactly there, also when the arm is a little behind on a slow phone
+## `from`: where the blade comes from, if it isn't above, see go_in()
 ## `sure`: they are cut right there even if the blade misses their simple body, which is a little smaller than their picture: a thin slice off the side
-func mean_it(foods: Array[Food], on := Vector3.ZERO, n := Vector3.ZERO, at := Vector3.ZERO, sure := false) -> void:
+func mean_it(foods: Array[Food], on := Vector3.ZERO, n := Vector3.ZERO, at := Vector3.ZERO, from := Vector3.UP, sure := false) -> void:
 	_meant_sure = sure
 	_meant = Engine.get_process_frames()
 	_meant_for = foods
 	_meant_on = on
 	_meant_n = n
 	_meant_at = at
+	_meant_from = from
+
+
+## The knife goes into it from the side, as a bun is opened. Everything after that is the same as in any other cut: it opens behind the blade, and is
+## two when the edge comes out over there. mean_it() has to be said before, and in every frame until then
+func go_in(food: Food, knife: Item) -> void:
+	if not slits.has(food.id):
+		var e := edge_of(knife)
+		_tool = knife.kind
+		_bite(food, knife.global_transform, knife.global_transform * (e[0] as Vector3), knife.global_transform * (e[1] as Vector3))
 
 
 ## a new stroke: what the last one went through can be cut again
@@ -441,6 +453,7 @@ var _meant_for: Array[Food] = []
 var _meant_on := Vector3.ZERO
 var _meant_n := Vector3.ZERO
 var _meant_at := Vector3.ZERO
+var _meant_from := Vector3.UP
 
 
 ## the foods the edge touches
@@ -491,6 +504,7 @@ func _bite(food: Food, knife: Transform3D, heel: Vector3, tip: Vector3) -> void:
 	s.dir = dir
 	s.d = d
 	s.parts = parts
+	s.from = _meant_from if kitchen.flat else Vector3.UP
 	for l: PackedVector3Array in parts.loops:
 		s.rim.append_array(l)
 	var small := 1 if parts.over.volume >= parts.under.volume else 0
@@ -548,7 +562,7 @@ func _deeper(s: Slit, heel: Vector3, tip: Vector3) -> void:
 	var a := s.food.into_whole(heel)
 	var b := s.food.into_whole(tip)
 	var up := s.dir.cross(b - a).normalized()
-	if up.dot(s.food.into_whole(heel + Vector3.UP) - a) < 0.0:
+	if up.dot(s.food.into_whole(heel + s.from) - a) < 0.0:
 		up = -up
 	var at := up.dot(a)
 	var lo := INF
@@ -568,7 +582,7 @@ func _deeper(s: Slit, heel: Vector3, tip: Vector3) -> void:
 		s.limp = Sheets.bend(s.deep, hi - at)
 		s.paints[s.sheet].set_shader_parameter("limp", s.limp)
 	_hear(s, heel, tip)
-	if at < lo + minf(TOUCH, (hi - lo) * 0.5) or (heel.y + tip.y) * 0.5 < s.ground + 0.0016:
+	if at < lo + minf(TOUCH, (hi - lo) * 0.5) or s.from == Vector3.UP and (heel.y + tip.y) * 0.5 < s.ground + 0.0016:
 		_finish(s)
 
 

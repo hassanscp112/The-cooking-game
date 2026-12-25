@@ -6,7 +6,7 @@ extends Node
 ## from the lowest piece, which goes over the net like any other thing.
 
 const MOST := 60                 # pieces in one pile, for slow phones
-const SOFT := {bun_bottom = 0.20, bun_top = 0.16, loaf_1 = 0.12, loaf_2 = 0.12, patty = 0.07, cheese_block = 0.10, egg = 0.22, mushroom = 0.10}
+const SOFT := {bun_bottom = 0.20, bun_top = 0.16, loaf_1 = 0.12, loaf_2 = 0.12, loaf = 0.12, patty = 0.07, cheese_block = 0.10, egg = 0.22, mushroom = 0.10}
 const DOME := {bun_top = 0.62, bun_bottom = 0.0}
 
 var kitchen: Kitchen

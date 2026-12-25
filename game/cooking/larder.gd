@@ -90,6 +90,7 @@ const ALL := {
 	bread = {tastes = {salt = 1.0, sweet = 0.8}, fat = 1.0, fills = 2.5, soaks = 220.0, gives = 0.6},
 	flatbread = {tastes = {salt = 1.0, sweet = 0.6}, fat = 1.0, fills = 2.5, soaks = 120.0},
 	dough = {tastes = {sweet = 0.6}, raw = {bitter = 1.0}, secs = 45.0, lasts = 3.0, wet = 35.0, fills = 2.5, soaks = 20.0},
+	dumpling = {tastes = {sweet = 0.6}, raw = {bitter = 1.0}, secs = 30.0, lasts = 2.4, wet = 40.0, fills = 2.6, soaks = 25.0, gives = 0.3},      # what its dough was made of counts, see Dumpling.mix
 	noodles = {tastes = {sweet = 0.4}, raw = {bitter = 0.6}, secs = 35.0, lasts = 1.6, fills = 2.8, soaks = 80.0},
 	# ---- nuts, seeds
 	walnut = {tastes = {bitter = 3.0, savoury = 2.0, fragrant = 1.0}, secs = 60.0, lasts = 20.0, fat = 62.0, fills = 2.5, gives = 0.4},
@@ -141,7 +142,7 @@ const ALL := {
 }
 
 ## what is called differently somewhere in the game. Parts add theirs: `var same := {veal_leg = "beef"}` in their part.gd
-static var SAME := {meat = "beef", chicken_bone = "bone", loaf_1 = "bread", loaf_2 = "bread", bun_top = "bread", bun_bottom = "bread", cheese_block = "melting_cheese", beet = "beetroot", green = "parsley", falafel_crumb = "falafel", carp_open = "carp", bunni = "carp", small_fish = "carp"}
+static var SAME := {meat = "beef", chicken_bone = "bone", loaf_1 = "bread", loaf_2 = "bread", loaf = "bread", bun_top = "bread", bun_bottom = "bread", cheese_block = "melting_cheese", beet = "beetroot", green = "parsley", falafel_crumb = "falafel", carp_open = "carp", bunni = "carp", small_fish = "carp"}
 
 static var _lines := {}
 
