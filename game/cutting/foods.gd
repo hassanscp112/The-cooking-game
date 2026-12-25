@@ -23,6 +23,7 @@ class_name Foods
 ## hollow    true: it has a room inside, so a cut can leave more than two pieces. See Cuts._part_ways
 ## smash     true: it is several pieces grown side by side in one skin, each a closed body of the model, like garlic. The flat of the knife bursts it
 ##           and then crushes them, see Cuts.smash. Its picture has a second skin, below right, for a piece out of its paper
+## leaves    true: a bunch, every leaf and every stem a thin closed body of its own. What is cut off falls into a loose heap at once
 ## stain     the colour it leaves on the board
 ## leaf      from here on along the spine a cut shows the green of its stalk; dots: how wide its picture of the inside is
 ## paint     its picture, if it isn't assets/food/KIND.png
