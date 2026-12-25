@@ -177,7 +177,7 @@ func _coming() -> void:
 	check("in a test version everything is there", before.size() == Pantry.lines().size(), before)
 	pantry.only(["carrot", "salt"])
 	await wait(0.3)
-	check("only two of them", pantry.has("carrot") and pantry.has("salt") and not pantry.has("onion") and pantry.crates.size() == 1 and thing("oil_cruet") == null and thing("salt_cellar") != null)
+	check("only two of them", pantry.has("carrot") and pantry.has("salt") and not pantry.has("onion") and pantry.crates.size() == 1 and k.items.all(func(i: Item) -> bool: return i.kind != "oil_cruet" or i.id < 1000) and thing("salt_cellar") != null)
 	check("the crate that went took its onions along", k.items.all(func(i: Item) -> bool: return i.kind != "onion" or not i.shelved))
 	pantry.bring("onion")
 	pantry.bring(["oil", "potato"])

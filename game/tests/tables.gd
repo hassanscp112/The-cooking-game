@@ -37,6 +37,9 @@ func at_table(t: Table, q: Vector2, side := 1.0) -> Vector3:
 func _putting() -> void:
 	for spot: String in ["back_right", "back_left"]:
 		var t := k.bring_table(spot)
+		for o: Item in k.items.duplicate():                  # whatever another part keeps there makes room
+			if t.gap(Vector2(o.global_position.x, o.global_position.z)) == 0.0:
+				k.vanish(o)
 		for kind: String in ["onion", "bowl", "pot"]:
 			var it := thing(kind)
 			await take(it)
