@@ -233,6 +233,7 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     tests/tools_two.sh                                       # three players: a leg comes off, one changes tools, one comes late
     tests/cut_two.sh                                         # three players: cutting, sweeping, tipping, one comes late
     tests/far_two.sh                                         # three players, over a pretended bad internet and Wi-Fi at once
+    tests/epic_real.sh                                       # three players over Epic's real service, needs the keys
     tests/steam_two.sh                                       # three players, on a pretended Steam and Wi-Fi at once
     godot --headless --fixed-fps 60 res://cat/tests/cat.tscn # the kitten: comes along, makes room, is petted and fed, naps
     cat/tests/cat_two.sh                                     # three players see the same kitten, one comes late
