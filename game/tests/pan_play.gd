@@ -84,6 +84,17 @@ func _do(line: String) -> void:
 			k.get_node("Liquids").fill(InPan.pan(k), {water = float(w[1])}, 20.0)
 		"sliced":                                            # cut WHAT THICK HALVES
 			InPan.fill(k, InPan.cut(k, InPan.whole(k, w[1])[0], float(w[2]) * 0.001, int(w[3])))
+		"chopped":                                           # chopped WHAT THICK GRID (mm) [HOW MANY SLICES]
+			var some := InPan.chopped(k, InPan.whole(k, w[1])[0], float(w[2]) * 0.001, float(w[3]) * 0.001)
+			InPan.fill(k, some.slice(0, int(w[4])) if w.size() > 4 else some)
+			print("CHIPS ", some.map(func(o: Food) -> int: return o.dice.chips.size()), " triangles ", some.map(func(o: Food) -> int: return o.skin.mesh.surface_get_array_len(0) / 3))
+		"take":                                              # take KIND: into the hand, wherever it lies
+			var it := thing(w[1])
+			var at: Vector3 = it.global_transform * f_grip(it)
+			await _look(func() -> Vector3: return at, 0.5)
+			await super._do("click")
+			await super._do("wait 0.9")
+			print("TOOK ", k.flat.hand().held)
 		"at":                                                # at KIND [DX DY DZ] [S]: looks at the first one of these
 			var o: Item = k.items.filter(func(x: Item) -> bool: return x.kind == w[1] and x.holders.is_empty())[0]
 			var off := Vector3(float(w[2]), float(w[3]), float(w[4])) if w.size() > 4 else Vector3.UP * 0.01
@@ -123,3 +134,8 @@ func turn_all() -> void:
 		var t: Tumble = _fry().pans[id]
 		for b in t.bits.duplicate():
 			t.turn_over(b, Vector3.RIGHT)
+
+
+func f_grip(it: Item) -> Vector3:
+	var g: Dictionary = it.card.grips[0]
+	return (g.bar + g.to) * 0.5 if g.has("bar") else g.get("ball", Vector3.ZERO)

@@ -27,7 +27,8 @@ func _ready() -> void:
 	for c: Callable in [_falls_in, _flick, _hard, _one_big, _shake, _click_takes_it, _tips_out, _by_finger, _costs, _fries, _too_full, _sticks, _oil_stands, _pours, _told,
 			_turner_turns, _turner_pushes, _turner_lifts,
 			_egg_cracks, _egg_sets, _egg_cold, _egg_turned, _egg_slides_out, _eggs_share, _egg_scrambled, _egg_beaten, _egg_dropped, _egg_nest,
-			_falafel_shaped, _falafel_fries, _falafel_falls_apart, _falafel_cut]:
+			_falafel_shaped, _falafel_fries, _falafel_falls_apart, _falafel_cut,
+			_chopped_spreads, _chopped_golden, _chopped_mince, _chopped_out]:
 		if only and String(c.get_method()) not in only:
 			continue
 		await _fresh()
@@ -978,3 +979,92 @@ func _falafel_cut() -> void:
 	if half:
 		check("both halves know what they are made of", half.mix == o.mix and half.tone == o.tone)
 		check("and each is half as heavy", absf(half.mass - o.mass) < 0.002 and absf(half.mass + o.mass - 0.025) < 0.004, [half.mass, o.mass])
+
+
+# ---------------------------------------------------------------- chopped food
+
+func _onion(n: int) -> void:
+	InPan.fill(k, InPan.chopped(k, InPan.whole(k, "onion")[0], 0.007, 0.006).slice(4, 4 + n))
+	await wait(1.6)
+
+
+func _chopped_spreads() -> void:
+	await hot(0.3)
+	await _onion(8)
+	check("eight heaps are in the pan", t.bits.size() == 8, t.bits.size())
+	check("they fall apart by themselves", t.bits.all(func(b: Tumble.Bit) -> bool: return b.loose > 0.95), t.bits[0].loose)
+	var sum := 0.0
+	for b in t.bits:
+		sum += (t.now.affine_inverse() * b.at.origin).length() / 8.0
+	check("and lie next to each other, not in one heap", t.bits.filter(func(b: Tumble.Bit) -> bool: return b.under).size() < 4 and sum > 0.035, sum)
+	var m: ShaderMaterial = k.thing(t.bits[-1].id).skin.material_override
+	check("every chip for itself", m.shader == PanChips.LOOK and float(m.get_shader_parameter("count")) > 60.0, m.get_shader_parameter("count"))
+	var c := fry.chips.all[t.bits[0].id] as PanChips.Loose
+	var was := c.stirred
+	var r := await flick(0.24, 0.12)
+	check("tossed they fly and mix", r.high > 0.05 and c.stirred > was + 1.0, "%s %.1f" % [r, c.stirred - was])
+	await wait(0.6)
+	check("and come down again, all of them", t.bits.size() == 8 and c.fly == 0.0, t.bits.size())
+
+
+## the same over a real fire: water boils away, the iron gets colder and hotter. Quicker than the clock
+func on_fire(secs: float, fire: float) -> void:
+	var i: Skillet = fry.irons[pan.id]
+	for n in int(secs / 0.05):
+		fry._run_eggs(pan, i, t.speed, 0.05)
+		i.warm(fire, 0.05)
+		i.cook(0.05, fry.sears, k, fry._show)
+	await get_tree().process_frame
+
+
+func _chopped_golden() -> void:
+	await hot(0.62, 20.0)
+	await _onion(8)
+	var s := func() -> Array: return t.bits.map(func(b: Tumble.Bit) -> Skillet.Sear: return fry.sears[b.id])
+	var of := func(what: String) -> String: return str(s.call().map(func(x: Skillet.Sear) -> float: return snappedf(x.average() if what == "brown" else x.get(what), 0.01)))
+	var secs := 0.0
+	var clear := 0.0
+	while secs < 90.0 and s.call().any(func(x: Skillet.Sear) -> bool: return x.average() < 0.30):
+		await on_fire(2.0, 0.85)
+		secs += 2.0
+		if clear == 0.0 and s.call().all(func(x: Skillet.Sear) -> bool: return x.done > 0.8):
+			clear = secs
+			check("first it only gets soft and clear", s.call().all(func(x: Skillet.Sear) -> bool: return x.average() < 0.12), of.call("brown"))
+		if int(secs) % 12 == 0:
+			await flick(0.24, 0.12)
+	check("then golden, in less than a minute", secs > 18.0 and secs < 50.0, "clear %.0f s, golden %.0f s %s heat %.2f" % [clear, secs, of.call("brown"), fry.irons[pan.id].heat])
+	check("everywhere alike", s.call().all(func(x: Skillet.Sear) -> bool: return x.average() < 0.60), of.call("brown"))
+	check("it has shrunk", k.thing(t.bits[0].id).shrunk < 0.80, k.thing(t.bits[0].id).shrunk)
+	var more := 0.0
+	while more < 60.0 and s.call().all(func(x: Skillet.Sear) -> bool: return x.average() < 0.85):
+		await on_fire(1.0, 0.85)
+		more += 1.0
+	check("there is time to take it off before it is burnt", more > 6.0 and more < 40.0, "%.0f s heat %.2f" % [more, fry.irons[pan.id].heat])
+
+
+func _chopped_mince() -> void:
+	await hot(0.6, 10.0)
+	InPan.fill(k, InPan.chopped(k, InPan.whole(k, "meat")[0], 0.009, 0.005).slice(4, 8))
+	await wait(1.6)
+	check("raw mince holds together", t.bits.all(func(b: Tumble.Bit) -> bool: return b.loose < 0.35), t.bits.map(func(b: Tumble.Bit) -> float: return snappedf(b.loose, 0.01)))
+	await take(thing("pan_turner"))
+	await look()
+	f.grip = true
+	await wait(0.3)
+	for i in 6:
+		await move(Vector2(0.22 if i % 2 else -0.22, 0.08 if i % 3 else -0.08), 0.35)
+	f.grip = false
+	await wait(0.5)
+	check("the turner breaks it up", t.bits.filter(func(b: Tumble.Bit) -> bool: return b.loose > 0.8).size() >= 3, t.bits.map(func(b: Tumble.Bit) -> float: return snappedf(b.loose, 0.01)))
+	check("nothing is lost", t.bits.size() == 4, t.bits.size())
+
+
+func _chopped_out() -> void:
+	await hot(0.3)
+	await _onion(5)
+	var o := k.thing(t.bits[0].id) as Food
+	fry._free(t, o.id)
+	o.global_position += Vector3(0.0, 0.4, 0.5)
+	await wait(0.1)
+	var m: ShaderMaterial = o.skin.material_override
+	check("out of the pan it is a heap like any other", m.shader == Foods.DICED and not fry.chips.all.has(o.id))

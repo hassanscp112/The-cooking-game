@@ -25,6 +25,8 @@ uniform bool seared = false;            // it has been in a pan or over a fire: 
 uniform mat3 sides = mat3(1.0);         // how that box lies in it
 uniform vec3 brown_to = vec3(0.0);      // the sides that look along the box's axes
 uniform vec3 brown_from = vec3(0.0);    // and the other three
+uniform float shrink = 1.0;             // its water has gone: so much smaller
+uniform vec4 coat : source_color = vec4(0.0);      // a sauce that sticks to it, and how much
 uniform float wet = 0.0;
 uniform vec3 warmth = vec3(0.40, 0.205, 0.085);                                // light in the shade. The night's own is blue, and blue fat looks like tin
 // a cut that is being made: everything above the blade's edge gives way to its side
@@ -85,15 +87,24 @@ void chip(inout vec3 v, inout vec3 n, mat4 model, int r) {
 	v = core + off * m + turned(q, v - heart[r].xyz);
 	n = turned(q, n);
 }
+#ifdef IN_PAN
+#include "res://pan/chips.gdshaderinc"
+#endif
 #endif
 
 void vertex() {
 #ifdef DICED
 	place = grown * CUSTOM0.xyz + middle;
+#ifdef IN_PAN
+	chip_in_pan(VERTEX, NORMAL, MODEL_MATRIX, int(UV2.x + 0.5), CUSTOM1);
+	luck = luck_of(CUSTOM1.w);
+#else
 	chip(VERTEX, NORMAL, MODEL_MATRIX, int(UV2.x + 0.5));
+#endif
 	own = VERTEX;
 #else
 	place = VERTEX + middle;
+	VERTEX *= shrink;
 #endif
 	way = NORMAL;
 	VERTEX *= 1.0 - 0.05 * over;                            // soft and slumped: its edges are not straight any more
@@ -138,11 +149,15 @@ void fragment() {
 		vec3 q = normalize(way) * sides;                      // seen from its box
 		vec3 much = q * q;
 		float b = dot(much, mix(brown_from, brown_to, step(vec3(0.0), q)));
+#ifdef IN_PAN
+		b = mix(b, dot(brown_from + brown_to, vec3(1.0 / 6.0)), 0.4 * apart) * mix(1.0, luck, apart);
+#endif
 		vec3 spot = floor(place * 260.0);                     // it browns in specks, and first on its ridges
 		float grain = fract(sin(dot(spot, vec3(12.99, 78.23, 37.72))) * 43758.55) * 0.55 + dot(c, vec3(0.3, 0.5, 0.2)) * 0.45;
 		c = browned(c, b, grain);
 		shine = max(shine * (1.0 - smoothstep(0.05, 0.4, b)), glaze(b, wet) * 0.8);
 	}
+	c = mix(c, coat.rgb * (0.7 + 0.6 * dot(c, vec3(0.3, 0.5, 0.2))), coat.a);
 	if (dot(mark.xyz, mark.xyz) > 0.1) {
 #ifdef DICED
 		float off = dot(own, mark.xyz) - mark.w;

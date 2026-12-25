@@ -19,6 +19,7 @@ var tossing := {}                # number of the pan -> who is tossing it
 var sounds := PanSounds.new()
 var shards := Shards.new()
 var falafels := Falafels.new()
+var chips := PanChips.new()
 var _steam := Steam.new()
 var _smoke := Steam.new()
 var _tell := 0.0
@@ -163,7 +164,7 @@ func pack() -> Dictionary:
 	var out := {irons = {}, lies = {}, sears = {}, stores = stores.map(func(s: PanStore) -> Array: return s.pack())}
 	for id: int in pans:
 		var i: Skillet = irons[id]
-		out.irons[id] = [i.heat, i.juice, i.greased, i.crusts]
+		out.irons[id] = [i.heat, i.juice, i.greased, i.crusts, i.sauce]
 		out.lies[id] = _how_it_lies(id)
 	for id: int in sears:
 		out.sears[id] = [sears[id].brown, sears[id].wet, sears[id].done]
@@ -181,6 +182,7 @@ func unpack(w: Dictionary) -> void:
 			i.juice = w.irons[id][1]
 			i.greased = w.irons[id][2]
 			i.crusts.assign(w.irons[id][3])
+			i.sauce = w.irons[id][4]
 	for id: int in w.sears:
 		var s := Skillet.Sear.new()
 		s.brown = w.sears[id][0]
@@ -215,9 +217,11 @@ func _empty() -> void:
 		for b: Tumble.Bit in pans[id].bits.duplicate():
 			_free(pans[id], b.id)
 		irons[id].juice = 0.0
+		irons[id].sauce = 0.0
 		irons[id].greased = 0.40
 		irons[id].crusts.clear()
 	sears.clear()
+	chips.all.clear()
 
 
 # ---------------------------------------------------------------- in and out
@@ -228,7 +232,7 @@ static func box_of(o: Item) -> Array:
 		return o.box()
 	if o is Food:
 		var b: Array = o.box()
-		return [b[0], Transform3D(b[1], o.lump.middle - o.mid)]
+		return [b[0], Transform3D(b[1], o.heart())]
 	var a := o.skin.mesh.get_aabb()
 	return [a.size * 0.5, Transform3D(Basis(), a.get_center())]
 
@@ -255,6 +259,8 @@ func _take_in(pan: Item, o: Item, v: Vector3, w: Vector3) -> void:
 func _free(t: Tumble, id: int) -> void:
 	t.drop(id)
 	var o := kitchen.thing(id)
+	if o is Food:
+		chips.leave(o)
 	if o:
 		o.afloat = false
 		o.by_spoon = false
@@ -406,6 +412,8 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array, smoky: Array) -> void:
 				o.afloat = false
 				o.by_spoon = false
 				o.settle()
+				if o is Food:
+					chips.leave(o)
 			t.drop(t.bits[i].id)
 	if t.bits.is_empty() and not t.awake:
 		t.frame(pan.drawn(), dt)
@@ -422,6 +430,7 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array, smoky: Array) -> void:
 	t.frame(pan.drawn(), dt)
 	for b in t.bits:
 		kitchen.thing(b.id).global_transform = t.place(b).orthonormalized()
+	chips.frame(pan, iron_, sears, dt)
 	if pan.mine():
 		if t.flown and _others():
 			_hear_flown.rpc(pan.id, _throw(t, t.flown))
@@ -620,6 +629,9 @@ func _scrape(pan: Item, i: Skillet, k: Array, dt: float) -> void:
 	sounds.keep("scrape", pan.id, pan.global_position, clampf(v.length() * 0.8, 0.08, 0.42), clampf(1.15 + v.length() * 0.25, 1.1, 1.5))
 	var l: Vector3 = i.t.now.affine_inverse() * (k[0] as Transform3D).origin
 	i.scrape(l, 0.040, v.length() * dt * 0.10)
+	for b in i.t.bits:
+		if (b.at.origin - (k[0] as Transform3D).origin).length() < b.flat + 0.045:
+			chips.stir(b.id, v.length() * dt)
 	for b in i.t.bits:                                        # through an egg that is still soft
 		var e := kitchen.thing(b.id) as Egg
 		if e and e.landed and e.mid < 0.75:
@@ -1112,22 +1124,21 @@ func _look_after_splats(dt: float) -> void:
 ## the film of fat, the oil that stands in it, and what has burnt on
 func _wet_iron(pan: Item, i: Skillet, was: Vector3, dt: float) -> void:
 	var b := i.brew
-	var ml := (b.amount() if b else 0.0) + i.juice
+	var ml := (b.amount() if b else 0.0) + i.juice + i.sauce * 0.7
 	i.pool.frame(pan.drawn(), ml, (i.t.speed - was) / maxf(dt, 0.001) * (1.0 if tossing.has(pan.id) else 0.25), dt)
 	if i.pool.visible:
 		var wet := i.water() / maxf(ml, 0.01)
-		var c := b.colour() if b and b.amount() > 0.5 else JUICE
+		var c := b.colour() if b and b.amount() > 0.5 else i.juice_is
 		if b and i.juice > 0.0:
-			c = c.lerp(JUICE, i.juice / ml * 0.8)
+			c = c.lerp(i.juice_is, i.juice / ml * 0.8)
+		if i.sauce > 0.5:
+			c = c.lerp(i.sauce_is, clampf(i.sauce * 1.6 / ml, 0.0, 0.95))
 		i.pool.look(c, lerpf(0.10, 0.45, wet), smoothstep(0.45, 0.75, i.heat) * (1.0 - wet), i.fizz, wet)
 	var m: ShaderMaterial = pan.skin.material_override
 	m.set_shader_parameter("fat", 0.25 + 0.75 * i.greased)
 	var spots := PackedVector4Array(i.crusts)
 	spots.resize(Skillet.CRUSTS)
 	m.set_shader_parameter("crusts", spots)
-
-
-const JUICE := Color(0.66, 0.50, 0.30)
 
 
 ## oil that is too hot, and what burns

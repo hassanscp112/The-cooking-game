@@ -46,6 +46,7 @@ class Bit:
 	var swims := false                  # the oil carries it
 	var light := 1.12                   # how well: under 1 it sinks
 	var wet := false                    # a raw egg: it lies where it lies, nothing pushes it and it pushes nothing
+	var loose := 0.0                    # chopped: 1 when every chip lies on its own
 	var over_blade := 0.0               # seconds in which the turner slides under it instead of pushing it
 
 var wall: Array = []             # the inside of the pan: [radius, height] from the bottom to the rim
@@ -71,6 +72,7 @@ var _quiet := 0.0                # seconds since the pan moved or something came
 var _idle := 0.0                 # seconds since the pan moved
 var _since := 0.0
 var _fresh := true
+var _full := 0.0                 # how much of the floor is covered
 var _pv := Vector3.ZERO          # the pan's speed one step ago
 var _pw := Vector3.ZERO
 var _rng := RandomNumberGenerator.new()
@@ -545,6 +547,9 @@ func _crowd(up: Vector3, dt: float) -> void:
 	var n := bits.size()
 	if n < 2:
 		return
+	_full = 0.0
+	for b in bits:
+		_full += b.flat * b.flat / (plain * plain)
 	var cells := {}
 	var org := now.origin
 	var bx := now.basis.x
@@ -592,7 +597,11 @@ func _apart(a: Bit, b: Bit, up: Vector3, dt: float) -> void:
 	if climb <= 0.0 or part <= 0.0:
 		return
 	var free := a.air > 0.06 and b.air > 0.06
-	if climb < part * 0.8 and not free:
+	if a.loose > 0.5 and b.loose > 0.5 and not free and _full < 1.35:      # chips fill the gaps instead of making a heap
+		var m := minf(part, 0.006) * 0.11
+		a.at.origin -= ways * m
+		b.at.origin += ways * m
+	elif climb < part * 0.8 and not free:
 		var top := b if y > 0.0 or y == 0.0 and b.id > a.id else a
 		var low := a if top == b else b
 		var over := up if top == b else -up
