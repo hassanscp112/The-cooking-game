@@ -1003,13 +1003,23 @@ func bit_lands(at: Vector3, u: Dictionary) -> void:
 	sounds.shot("plop" if u.has("surface") else "drip", at, 0.22, 1.35)
 
 
+## which vessel it runs into: the first one whose opening it falls through on its way down, also one that somebody holds in the air
 func _goes_to(lip: Vector3, speed: Vector3, from: Item) -> int:
-	var p := lip
-	var u := under(p, from)
-	for i in 2:                                              # where it will be when it is that far down
-		var t := sqrt(maxf(p.y - float(u.y), 0.0) / 4.9)
-		u = under(lip + Vector3(speed.x, 0, speed.z) * t, from)
-	return u.item.id if u.has("item") else -1
+	under(lip, from)                                         # so that _open is up to date
+	var soon := INF
+	var to := -1
+	for o: Array in _open:
+		var v: Item = o[3]
+		if v == from or lip.y < v.global_position.y - 0.02:
+			continue
+		var fall := maxf(0.0, lip.y - v.global_position.y - Hollow.of(v).brim.y)
+		var t := (speed.y + sqrt(speed.y * speed.y + 19.6 * fall)) / 9.8 if fall > 0.0 else 0.0
+		var x: float = lip.x + speed.x * t - o[0]
+		var z: float = lip.z + speed.z * t - o[1]
+		if t < soon and x * x + z * z < o[2]:
+			soon = t
+			to = v.id
+	return to
 
 
 ## the last of it: single drops from the lip
