@@ -47,6 +47,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `look/` the picture, taken over from the Scrapshift look kit: 360 lines, ink lines, colour steps. `scan.gdshader` is for everything that never moves (the camp fire is worked out inside it), `world.gdshader` for what moves.
 - `day/` the clock, and who is heard in the forest (see Day and night below).
 - `ui/` everything one reads or presses. The start is a place in the world: `title.gd` lets the words swim in the big pot (the real soup, in a brew of its own), rolled out of dough by `letters.gd`, while two travelers watch what you point at; choosing COOK flies into the cook's eyes. All menus are one slate held up in two mittens, `board.gd`: a page is one short function there, a line on it is `chalk.gd`. `menu.gd` brings mouse, finger, keys and controller to both. `hud.gd` is what lies on the glass while cooking: the dot, a small moving picture until you have done a movement once (`HandJob.motion()` says which), friends' names, a phone's buttons. `marks.gd` holds all small pictures as dots, `settings.gd` what a player has set (`Settings.hear` tells whoever wants to know). Nothing is explained in sentences. The first menu is kept in `../archive/first-menu/`.
+- `notebook/` the dishes somebody loved. `hung_book.gd` is the closed book on the column at the cooks' right and the page that flies to it, `notebook.gd` the open one in both hands (a page of the slate, `board.gd`), `sketch.gd` draws every dish from what was really in it: a new food is one line in its `FOODS`. The pages themselves belong to the evening (`pages`, `rename`, `pages_changed`).
 - `sound/`, `world/` as named.
 
 Content rule for everything: no magic, no cross shapes (not even by accident), nothing haram (pork, alcohol, gambling, religious signs). Look at each new part for it before it goes in.
@@ -99,6 +100,7 @@ Its model is made by `../tools/table/make.py`.
     godot --headless --fixed-fps 60 res://tests/run.tscn -- _pouring _fingers     # only some of them
     CookingHands.exe -- practice 300                         # a finished build plays by itself for 300 seconds, then closes
     godot --headless --fixed-fps 60 res://tests/moving.tscn  # running, jumping, throwing, catching, shoving, also by finger
+    godot --headless --fixed-fps 60 res://tests/book.tscn    # the notebook: every drawing (no crosses), the page that flies, turning, naming, by mouse, finger and stick
     godot --headless --fixed-fps 60 res://tests/menu.tscn    # the start, the slate, the settings, and that no small picture has a cross in it
     godot --headless --fixed-fps 60 res://tests/pantry.tscn  # the crates, new ingredients in a running game, tasting, starting over, friends who come late
     godot --headless --fixed-fps 60 res://tests/tables.tscn  # the tables beside the cart: putting down, walking round, cutting

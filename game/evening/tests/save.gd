@@ -35,6 +35,7 @@ func _go_on() -> void:
 	e._due_for = [4, 1]                                      # nobody else comes in between
 	e._due = PackedFloat32Array()
 	e.coins = 128
+	e.pages = [{key = "soup:pot:beef", name = "Old Coat", dish = {what = "soup"}, by = "door", day = 2}]
 	e.last = "soup:pot:beef"
 	var n := await come("sleeper", {say = "Soft, please.", want = {heat = Worth.WARM}})
 	await until(func() -> bool: return e.papers.has(n), 60.0)
@@ -55,13 +56,14 @@ func _go_on() -> void:
 	print("       whole() %.1f ms, writing %.1f ms, %d bytes" % [(t1 - t0) / 1000.0, (Time.get_ticks_usec() - t1) / 1000.0, FileAccess.get_file_as_bytes(Saved.dir + Saved.NAME).size()])
 	main.to_front()
 	await wait(0.3)
-	check("it is saved when one stops", Saved.about() == {day = 4, coins = 128, everything = true}, Saved.about())
+	check("it is saved when one stops", Saved.about() == {day = 4, coins = 128}, Saved.about())
 	check("nobody sits there any more", g.who.is_empty() and e.papers._slips.values().all(func(s: Dictionary) -> bool: return s.away > 0.0) and not e.open)
 	e.coins = 3
 	l.brews[pot.id].parts = {water = 100.0}
 	await wait(1.0)
 	await start_again()
 	check("the coins are back", e.coins == 128 and e.purse.shown == 128, [e.coins, e.purse.shown])
+	check("the notebook", e.pages.size() == 1 and e.pages[0].name == "Old Coat", e.pages)
 	check("the day and the hour", Day.number == 4 and absf(Day.hour - 17.0) < 0.5, [Day.number, Day.hour])
 	check("the soup in the pot", absf(l.brews[thing("pot").id].parts.get("carrot", 0.0) - soup_was.carrot) < 20.0, [l.brews[thing("pot").id].parts, soup_was])
 	check("the knife where it lay", thing("knife").global_position.distance_to(Vector3(0.9, 1.02, -0.2)) < 0.2, thing("knife").global_position)
@@ -117,7 +119,7 @@ func _a_new_cart() -> void:
 	await start_again()
 	var old := Saved.old()
 	check("and can be found there", old.size() >= 1 and old[0].coins == 50, old)
-	check("a new one begins at nothing", e.coins == 0 and Day.number == 1 and absf(Day.hour - Day.FIRST) < 0.1 and e.last == "", [e.coins, Day.number, Day.hour])
+	check("a new one begins at nothing", e.coins == 0 and e.pages.is_empty() and Day.number == 1 and absf(Day.hour - Day.FIRST) < 0.1 and e.last == "", [e.coins, Day.number, Day.hour])
 
 
 func _the_old_one_again() -> void:
@@ -142,7 +144,7 @@ func _on_a_friends_table() -> void:
 	k.my_id = 1
 	e.coins = 999
 	e.stop()
-	check("a friend's coins are not mine", Saved.about() == {day = 1, coins = 7, everything = true}, Saved.about())
+	check("a friend's coins are not mine", Saved.about() == {day = 1, coins = 7}, Saved.about())
 
 
 func _clean_up() -> void:

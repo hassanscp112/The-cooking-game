@@ -200,7 +200,7 @@ func _stop_and_go_on() -> void:
 	var want := [y.slots[0].id, y.slots[1].id]
 	main.to_front()
 	await wait(0.3)
-	check("the front page knows it", Saved.about().everything == false and Saved.about().coins == 3, Saved.about())
+	check("the front page knows it", Saved.about().coins == 3, Saved.about())
 	await start_again()
 	_nobody()
 	check("the same two wait, half paid", y.slots[0].get("id") == want[0] and y.slots[0].paid == 4 and y.slots[1].get("id") == want[1] and y.slots[1].paid == 2, y.slots)

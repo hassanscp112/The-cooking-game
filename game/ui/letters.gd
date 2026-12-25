@@ -25,10 +25,16 @@ static func _strokes(c: String) -> Array:
 		"G": return [bow.call(0.45, 0.5, 0.34, 0.39, 55, 330) + [Vector2(0.76, 0.46)], [Vector2(0.76, 0.46), Vector2(0.62, 0.47), Vector2(0.50, 0.46)]]
 		"Q": return [bow.call(0.46, 0.5, 0.35, 0.39, 90, 450, 16), [Vector2(0.52, 0.30), Vector2(0.66, 0.18), Vector2(0.84, 0.04)]]
 		"U": return [[Vector2(0.12, 0.90), Vector2(0.12, 0.6), Vector2(0.12, 0.40)] + bow.call(0.38, 0.38, 0.26, 0.28, 180, 360, 9) + [Vector2(0.64, 0.42), Vector2(0.64, 0.6), Vector2(0.64, 0.90)]]
+		"A": return [[Vector2(0.10, 0.10), Vector2(0.26, 0.5), Vector2(0.41, 0.90)], [Vector2(0.41, 0.90), Vector2(0.56, 0.5), Vector2(0.72, 0.10)], [Vector2(0.23, 0.33), Vector2(0.41, 0.34), Vector2(0.60, 0.33)]]
+		"B": return [[Vector2(0.12, 0.90), Vector2(0.11, 0.5), Vector2(0.12, 0.10)], [Vector2(0.14, 0.89)] + bow.call(0.34, 0.70, 0.21, 0.19, 90, -90, 7) + [Vector2(0.14, 0.51)], [Vector2(0.16, 0.51)] + bow.call(0.36, 0.305, 0.25, 0.205, 90, -90, 7) + [Vector2(0.14, 0.10)]]
+		"R": return [[Vector2(0.12, 0.90), Vector2(0.11, 0.5), Vector2(0.12, 0.10)], [Vector2(0.14, 0.89)] + bow.call(0.35, 0.68, 0.23, 0.21, 90, -90, 7) + [Vector2(0.14, 0.47)], [Vector2(0.34, 0.45), Vector2(0.50, 0.28), Vector2(0.64, 0.10)]]
+		"W": return [[Vector2(0.10, 0.90), Vector2(0.18, 0.5), Vector2(0.27, 0.12)], [Vector2(0.27, 0.12), Vector2(0.38, 0.40), Vector2(0.49, 0.68)], [Vector2(0.49, 0.68), Vector2(0.60, 0.40), Vector2(0.71, 0.12)], [Vector2(0.71, 0.12), Vector2(0.80, 0.5), Vector2(0.88, 0.90)]]
 	return []
 
 
 static func wide(c: String) -> float:
+	if c == " ":
+		return 0.36
 	var most := 0.0
 	for s: Array in _strokes(c):
 		for p: Vector2 in s:

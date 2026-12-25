@@ -28,7 +28,7 @@ static func there() -> bool:
 
 static func about() -> Dictionary:
 	var c: Dictionary = read().get("cart", {})
-	return _in_short(c)
+	return {} if c.is_empty() else {day = c.get("day", 1), coins = c.get("coins", 0)}
 
 
 static func _in_short(c: Dictionary) -> Dictionary:
@@ -124,3 +124,32 @@ static func take_back(file: String) -> bool:
 		return false
 	_lay_aside()
 	return DirAccess.rename_absolute(from, dir + NAME) == OK
+
+
+# ------------------------------------------------------------ pages from a friend's cart
+
+const FRIENDS := "friends.save"
+
+
+## A dish one helped with at somebody else's cart: it waits here until one's own cart opens again. A new name for it counts too
+static func bring_home(page: Dictionary) -> void:
+	var all := _from_friends().filter(func(p: Dictionary) -> bool: return p.key != page.key)
+	all.append(page)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
+	var f := FileAccess.open(dir + FRIENDS, FileAccess.WRITE)
+	if f:
+		f.store_var(all)
+
+
+## they are in the notebook from now on, so they are only given once
+static func from_friends() -> Array:
+	var all := _from_friends()
+	if all:
+		DirAccess.remove_absolute(dir + FRIENDS)
+	return all
+
+
+static func _from_friends() -> Array:
+	var f := FileAccess.open(dir + FRIENDS, FileAccess.READ) if FileAccess.file_exists(dir + FRIENDS) else null
+	var all: Variant = f.get_var() if f and f.get_length() > 4 else null
+	return (all as Array).filter(func(p: Variant) -> bool: return p is Dictionary and p.has_all(["key", "name", "dish", "by", "day"])) if all is Array else []

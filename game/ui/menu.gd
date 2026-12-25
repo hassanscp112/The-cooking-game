@@ -20,8 +20,21 @@ func words() -> Array[String]:
 	return out
 
 
+## after COOK, if there is a cart one can go on with
+func _which_cart() -> void:
+	_keys = _keys and title.over != ""
+	title.turn_over(["GO ON", "NEW CART", "BACK"] as Array[String])
+	hud.cart(Saved.about())
+
+
+func _first_words() -> void:
+	title.turn_over(words())
+	hud.cart({})
+
+
 func open() -> void:
 	_busy = false
+	hud.cart({})
 	_pressed = ""
 	title.open(words())
 	_pointer(true)
@@ -53,7 +66,7 @@ func _process(_dt: float) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if not title.on or title.flying():
+	if not title.on or title.flying() or title.turning():
 		return
 	if hud.board.open():
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not hud.board.covers(e.position):
@@ -108,8 +121,17 @@ func choose(w: String) -> void:
 		return
 	title.dunk(w)
 	match w:
-		"COOK":
+		"COOK" when Saved.there():
+			_which_cart()
+		"BACK":
+			_first_words()
+		"COOK", "GO ON", "NEW CART":
 			_busy = true
+			hud.cart({})
+			if w == "NEW CART":
+				Saved.start_new()                            # the old one is laid aside
+			elif w == "GO ON":
+				Saved.go_on()
 			await get_tree().create_timer(0.30).timeout
 			start.emit()
 		"JOIN":
@@ -126,5 +148,8 @@ func choose(w: String) -> void:
 func back() -> bool:
 	if hud.board.open():
 		hud.board.back()
+		return true
+	if title.on and not _busy and "GO ON" in title.words and not title.turning():
+		_first_words()
 		return true
 	return false
