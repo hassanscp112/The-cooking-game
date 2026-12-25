@@ -261,8 +261,13 @@ func _into_the_bucket() -> void:
 	await look_at(pail.global_position + Vector3.UP * 0.2)
 	await wait(1.6)
 	check("over a bucket one can drop it", f.job == "drop", f.job)
-	var by := Vector2(it.global_position.x - pail.global_position.x, it.global_position.z - pail.global_position.z).length()
-	check("it waits right above it", by < 0.45 and it.global_position.y > pail.global_position.y, [by, it.global_position.y - pail.global_position.y])
+	var by := INF
+	var t := 0.0
+	while t < 4.0 and by > 0.3:                              # it swings over and gets calm there
+		await wait(0.2)
+		t += 0.2
+		by = Vector2(it.global_position.x - pail.global_position.x, it.global_position.z - pail.global_position.z).length()
+	check("it waits right above it", by < 0.45 and it.global_position.y > pail.global_position.y, [by, it.global_position.y - pail.global_position.y, t])
 	await click()
 	await wait(1.6)
 	check("a click and it is in", it.pail == pail and r.state == FishingRod.AIR, [it.pail, r.state])
@@ -328,8 +333,26 @@ func _old_one_alone() -> void:
 
 
 func _bait() -> void:
-	var likes: Dictionary = Fishing.LIKES if "LIKES" in Fishing else {}
-	check("the bowl takes what the kitchen has", pond.bowl is BaitBowl, likes)
+	var b := pond.bowl
+	b.put("", 0, Color.WHITE)
+	c.place = Vector2(b.global_position.x + 0.5, b.global_position.z + 0.5)
+	await wait(0.2)
+	var it := k.make("mushroom", k.new_id(), Transform3D(Basis(), c.head + c.facing() * Vector3(0.2, -0.4, -0.5)))
+	it.set_boss(k.me())
+	f._spot = Vector3.INF
+	f._start_take(it)
+	await wait(0.8)
+	await look_at(b.global_position + Vector3.UP * 0.05)
+	check("with food over the bowl", f.job == "bait", f.job)
+	await click()
+	await wait(2.5)
+	check("it is crumbs in there", b.left == BaitBowl.MOST and b.group == "green" and k.thing(it.id if is_instance_valid(it) else -1) == null, [b.left, b.group])
+	var r: FishingRod = await rod_in_hand()
+	await on_the_jetty()
+	r.bait = ""
+	var was := b.left
+	await cast()
+	check("a new hood takes a pinch by itself", r.bait == "green" and b.left == was - 1, [r.state, r.bait, b.left, was])
 
 
 func _out_of_a_stick() -> void:

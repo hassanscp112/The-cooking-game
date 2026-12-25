@@ -271,10 +271,11 @@ func _loose(dt: float) -> void:
 	var far := 1.0 if way != Vector3.ZERO else 0.35
 	if way == Vector3.ZERO:
 		way = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized()
+	var wild := minf(0.5 + _ground * 0.06, 2.4)               # whoever lies there for long also tries round the corner
 	_burst = maxf(_burst, 0.35)
 	sleeping = false
 	quiet = 0.0
-	linear_velocity = (way.rotated(Vector3.UP, randf_range(-0.5, 0.5)) * randf_range(0.7, 1.4) * far + Vector3.UP * randf_range(1.5, 2.5) * lerpf(0.5, 1.0, far)) * sqrt(maxf(life, 0.15))
+	linear_velocity = (way.rotated(Vector3.UP, randf_range(-wild, wild)) * randf_range(0.7, 1.4) * far + Vector3.UP * randf_range(1.5, 2.5) * lerpf(0.5, 1.0, far)) * sqrt(maxf(life, 0.15))
 	angular_velocity = Vector3(randf_range(-7, 7), randf_range(-4, 4), randf_range(-7, 7)) * life
 	Sfx.play("flop", p, (0.35 + 0.35 * minf(1.0, long)) * life, 1.25 - 0.45 * minf(1.0, long))
 
