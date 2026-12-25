@@ -497,7 +497,7 @@ func _move_bits() -> void:
 
 ## the next ones it takes: from the top of the heap. The same on every device
 func _pick(share: float) -> void:
-	var there := bowl.cargo.filter(func(o: Item) -> bool: return is_instance_valid(o) and o.skin.visible)
+	var there := bowl.cargo.filter(func(o: Item) -> bool: return is_instance_valid(o) and o.skin.visible and not o.has_method("eaten_to"))      # what gets smaller by itself is eaten bit by bit
 	there.sort_custom(func(a: Item, b: Item) -> bool: return a.seat.origin.y > b.seat.origin.y + 0.004 or (absf(a.seat.origin.y - b.seat.origin.y) <= 0.004 and a.id < b.id))
 	_bits.assign(there.slice(0, clampi(ceili(there.size() * share), 1, 6)))
 	if _bits.is_empty() and (_heap or not Ware.holds(bowl)):

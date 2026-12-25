@@ -215,25 +215,30 @@ static func spit(t: Traveler, run: int) -> bool:
 
 
 ## has eaten what it wanted. Half: shows once more why. The cook may have looked elsewhere the first time
+## the face it has at the end
+static func last(t: Traveler) -> String:
+	return {half = t.why, bounce = "delighted"}.get(t.eats, "pleased")
+
+
 static func ends(t: Traveler, eats: String, why: String, run: int) -> bool:
 	t.see(_cook(t))
 	match eats:
 		"half":
-			t._show(why)
+			t._show(last(t))
 			for i in 6:
 				t.tilt = Vector3(-0.10, 0.24 if i % 2 else -0.24, 0)
 				if not await t.rest(0.24, run): return false
 			t.shrug = Vector2(0.05, 0.05)
 			if not await t.rest(0.5, run): return false
 		"bounce":
-			t._show("delighted")
+			t._show(last(t))
 			t._hear("rustle", t.puppet.joint("chest"), 1.0)
 			for i in 6:
 				t.tilt = Vector3(0.10, 0, 0.26 if i % 2 else -0.26)
 				t.lean = Vector3(-0.04, 0, 0.12 if i % 2 else -0.12)
 				if not await t.rest(0.22, run): return false
 		_:
-			t._show("pleased")
+			t._show(last(t))
 			t.tilt = Vector3(-0.24, 0, 0)
 			if not await t.rest(0.40, run): return false
 			t.tilt = Vector3(0.06, 0, 0)
