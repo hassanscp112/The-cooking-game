@@ -12,6 +12,7 @@ var _body := CollisionShape3D.new()
 func _dress() -> void:
 	card = Cards.all[kind].duplicate(true)
 	skin = meat
+	meat.least = 0.0
 	add_child(meat)
 	_box.margin = 0.002
 	_body.shape = _box

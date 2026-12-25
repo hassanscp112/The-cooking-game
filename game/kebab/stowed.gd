@@ -4,6 +4,7 @@ extends RefCounted
 ## They bump into nothing, the pointer means what they sit on, and friends only have to hear when one comes on and when it leaves.
 
 const HOP := 0.16                # seconds a piece takes to its place
+const CORNER := 0.0145           # half a small piece from corner to corner
 
 var base: Item
 var all: Array[Dictionary] = []  # {id, it: the thing or null, seat, from, t: 0..1, long: how much of the iron it takes}
@@ -71,8 +72,9 @@ func clear() -> void:
 		drop(e.id)
 
 
-## one drawn frame. `at`: where the one that carries them is drawn
-func carry(dt: float, at: Transform3D) -> void:
+## one drawn frame. `at`: where the one that carries them is drawn. `press`: so far are they
+## pressed together to a roll along Z, `core` wide and high
+func carry(dt: float, at: Transform3D, press := 0.0, core := Vector2.ZERO) -> void:
 	for i in range(all.size() - 1, -1, -1):
 		var e := all[i]
 		if not is_instance_valid(e.it):
@@ -91,7 +93,17 @@ func carry(dt: float, at: Transform3D) -> void:
 		if e.t < 1.0:
 			e.t = minf(1.0, e.t + dt / HOP)
 			seat = (e.from as Transform3D).interpolate_with(seat, smoothstep(0.0, 1.0, e.t))
+		if press > 0.0 and not it is Kebab:
+			seat.origin = seat.origin.lerp(_pressed(seat.origin, core), press)
 		it.global_transform = (at * seat).orthonormalized()
+
+
+## the place in the roll nearest to this one: flat above and below, round at both sides
+static func _pressed(p: Vector3, core: Vector2) -> Vector3:
+	var r := core.y * 0.5
+	var x := clampf(p.x, r - core.x * 0.5, core.x * 0.5 - r) if core.x > core.y else 0.0
+	var d := Vector2(p.x - x, p.y - r).limit_length(maxf(r - CORNER, 0.001))
+	return Vector3(x + d.x, r + d.y, p.z)
 
 
 func pack() -> Array:

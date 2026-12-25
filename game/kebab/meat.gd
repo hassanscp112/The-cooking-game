@@ -35,6 +35,7 @@ var black := 0.0                 # how much of it burns black
 var warm := Morsel.AIR           # degrees when it was last over a fire
 var warm_at := 0.0               # and when that was, see Morsels.now
 var mix := Mix.new()
+var least := 0.0012              # where there is no meat the net hides in the iron. Off its iron: 0, or it shows as a thin wire
 var squeezes := 0                # friends compare this
 
 var paint := ShaderMaterial.new()
@@ -349,10 +350,14 @@ func cook(dt: float, below: PackedFloat32Array, fire: Vector3) -> PackedFloat32A
 	var drops := PackedFloat32Array()
 	var most := 0.0
 	var rich := mix.fat()
+	var areas := PackedFloat32Array()
 	for r in CR:
-		var area := (a[r * 3] + a[r * 3 + 1] + a[r * 3 + 2]) / 3.0 / GOOD
+		areas.append((a[r * 3] + a[r * 3 + 1] + a[r * 3 + 2]) / 3.0 / GOOD)
+	for r in CR:
+		var area := areas[r]
 		if area < 0.08 or below[r] <= 0.02:
 			continue
+		area = maxf(area, 0.85 * maxf(areas[maxi(r - 1, 0)], areas[mini(r + 1, CR - 1)]))      # the round ends of a thick piece are no thin meat: it is all one, and juicy
 		var h := below[r]
 		most = maxf(most, h)
 		done[r] = minf(2.0, done[r] + dt * COOKS * h * mean / pow(maxf(area, 0.3), 1.15) * (1.0 if done[r] < 1.0 else 0.42 * lerpf(1.7, 0.7, smoothstep(0.08, 0.28, rich))))
@@ -360,7 +365,7 @@ func cook(dt: float, below: PackedFloat32Array, fire: Vector3) -> PackedFloat32A
 		for k in CK:
 			heats[r * CK + k] = h * seen[k]
 		# fat melts, runs down and drips
-		var melts := smoothstep(0.12, 0.45, done[r]) * (1.0 - smoothstep(1.1, 2.0, done[r])) * rich * area * h
+		var melts := smoothstep(0.12, 0.45, done[r]) * (1.0 - smoothstep(1.1, 2.0, done[r])) * rich * areas[r] * h
 		for k in CK:
 			var o := r * CK + k
 			fat[o] = clampf(fat[o] + dt * (melts * 1.1 - fat[o] * 0.10), 0.0, 1.0)
@@ -603,7 +608,7 @@ func _draw_shape() -> void:
 		var area := a[i] * (1.0 - 0.20 * smoothstep(0.1, 1.0, d) - 0.16 * smoothstep(1.0, 2.0, d))     # it shrinks
 		if area < GOOD * 0.03:
 			for k in SPOKES:
-				data[(k * RINGS + i) * 2] = 0.0012
+				data[(k * RINGS + i) * 2] = least
 			continue
 		var boxy := clampf(flat[i] - 1.1, 0.0, 1.0) * BOXY                # squeezed flat it has shoulders; a handful is round
 		var w := sqrt(area * flat[i] / PI) * (1.0 - 0.09 * boxy)
@@ -615,7 +620,7 @@ func _draw_shape() -> void:
 			var x2 := x * x
 			var y2 := y * y
 			var o := (k * RINGS + i) * 2
-			data[o] = maxf(0.0012, lerpf(1.0 / sqrt(x2 + y2), 1.0 / sqrt(sqrt(x2 * x2 + y2 * y2)), boxy) + (dent[i * SPOKES + k] + _rough[i * SPOKES + k]) * soft)
+			data[o] = maxf(least, lerpf(1.0 / sqrt(x2 + y2), 1.0 / sqrt(sqrt(x2 * x2 + y2 * y2)), boxy) + (dent[i * SPOKES + k] + _rough[i * SPOKES + k]) * soft)
 			data[o + 1] = hang[i]
 	_shape.set_data(RINGS, SPOKES, false, Image.FORMAT_RGF, data.to_byte_array())
 	_shape_tex.update(_shape)
