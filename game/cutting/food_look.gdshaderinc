@@ -25,6 +25,8 @@ uniform bool seared = false;            // it has been in a pan or over a fire: 
 uniform mat3 sides = mat3(1.0);         // how that box lies in it
 uniform vec3 brown_to = vec3(0.0);      // the sides that look along the box's axes
 uniform vec3 brown_from = vec3(0.0);    // and the other three
+uniform vec3 box_mid = vec3(0.0);       // the middle of that box, from this piece's own zero
+uniform vec3 box_half = vec3(1.0);
 uniform float wet = 0.0;
 uniform vec3 warmth = vec3(0.40, 0.205, 0.085);                                // light in the shade. The night's own is blue, and blue fat looks like tin
 // a cut that is being made: everything above the blade's edge gives way to its side
@@ -138,9 +140,16 @@ void fragment() {
 		vec3 q = normalize(way) * sides;                      // seen from its box
 		vec3 much = q * q;
 		float b = dot(much, mix(brown_from, brown_to, step(vec3(0.0), q)));
-		vec3 spot = floor(place * 260.0);                     // it browns in specks, and first on its ridges
-		float grain = fract(sin(dot(spot, vec3(12.99, 78.23, 37.72))) * 43758.55) * 0.55 + dot(c, vec3(0.3, 0.5, 0.2)) * 0.45;
+		vec3 spot = floor(place * 480.0) / 480.0;             // it browns in blotches and specks, a cube on its edges first, a skin blackens in blisters
+		vec3 w = spot * vec3(330.0, 350.0, 310.0) + 1.7 * sin(spot.zxy * vec3(210.0, 190.0, 230.0));
+		float blotch = 0.18 * (sin(w.x) + sin(w.y + 1.0) + sin(w.z + 2.0));
+		vec3 e = abs((place - middle - box_mid) * sides) / box_half;
+		float rim = UV.x < -0.5 ? smoothstep(0.55, 1.0, max(min(e.x, e.y), min(max(e.x, e.y), e.z))) : 0.0;
+		b += (blotch * (UV.x < -0.5 ? 0.45 : 0.75) + 0.22 * rim) * smoothstep(0.03, 0.40, b);
+		float grain = fract(sin(dot(spot, vec3(6235.2, 37550.4, 18105.6))) * 43758.55);
+		grain = grain * 0.45 + dot(c, vec3(0.3, 0.5, 0.2)) * 0.55;
 		c = browned(c, b, grain);
+		c += vec3(0.050, 0.043, 0.038) * smoothstep(0.90, 1.10, b) * (1.0 - smoothstep(0.0, 0.40, abs(blotch))) * (0.3 + 1.4 * grain);     // coal is grey where it cracks
 		shine = max(shine * (1.0 - smoothstep(0.05, 0.4, b)), glaze(b, wet) * 0.8);
 	}
 	if (dot(mark.xyz, mark.xyz) > 0.1) {

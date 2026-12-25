@@ -7,6 +7,7 @@ extends Node3D
 ## the basin by itself is the host's business. Its place and size: "block" in core/places.gd
 
 const SHELF := 0.94                       # two crates stand on it
+const RACK := 3                           # so many skewers lie on the irons in front of the crates
 const BASIN := Vector2(0.150, 0.130)      # at your right, close to you; left of it is room to chop
 const LAMP := Vector3(-0.285, 1.286, -0.43)      # in the block's own space, see LAMP in tools/art/kebab_block.py
 const BITE := 75.0e-6                     # cubic metres: a piece up to this size falls to crumbs under one chop
@@ -62,6 +63,11 @@ func _ready() -> void:
 func place(q: Vector2, turned := 0.0, up := 0.0) -> Transform3D:
 	var p := out(q)
 	return Transform3D(Basis(Vector3.UP, turn + deg_to_rad(turned)), Vector3(p.x, table.top + 0.002 + up, p.y))
+
+
+## the i-th skewer on the rack, its broad side to the cook, its handle at their right
+func rack(i: int) -> Transform3D:
+	return global_transform * Transform3D(Basis(Vector3.UP, Vector3.BACK, Vector3.RIGHT), Vector3(0.171, 0.971 + 0.034 * i, -0.334))
 
 
 func out(q: Vector2) -> Vector2:

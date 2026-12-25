@@ -25,6 +25,7 @@ var coals := Coals.new()
 var slots := []                  # eight of {id, roll, goal, wait, again}: who lies there and how far it is turned round
 var covered := 0                 # a bit for every place that something lies over, a plate for burgers: no skewer with meat goes there
 var butcher := Butcher.new()     # the block behind you, where the meat is made
+var irons := Irons.new()         # tomatoes, onions and lumps of meat on the skewers
 var _body := Trough.new()
 var _t := 0.0
 var _next := 0
@@ -66,6 +67,10 @@ func _ready() -> void:
 	butcher.name = "Butcher"
 	butcher.kitchen = kitchen
 	add_child(butcher)
+	irons.name = "Irons"
+	irons.kitchen = kitchen
+	irons.manqal = self
+	add_child(irons)
 	_bring()
 
 
@@ -82,10 +87,25 @@ func _bring() -> void:
 	kitchen.make("knife", FIRST + KNIFE, butcher.place(Vector2(0.09, -0.235), 0.0, 0.014) * Transform3D(Basis(Vector3.UP, 1.42) * Basis(Vector3.BACK, PI / 2), Vector3.ZERO))
 	for i in PLACES:
 		kitchen.make("skewer", FIRST + SKEWER + i, place_of(i))
-		_lay(FIRST + SKEWER + i, i, 0.0)
+		_put_away(i)
 	kitchen.make("fan", FIRST + FAN, Transform3D(Basis(Vector3.UP, 0.0) * Basis(Vector3.RIGHT, PI / 2 - 0.05), Vector3(1.50, 1.36, -0.712))).shelve(true)
 	kitchen.make("charcoal", FIRST + CHARCOAL, t.call(1.60, -0.33, 20))
 	kitchen.make("brand", FIRST + BRAND, Brand.in_fire()).shelve(true)
+
+
+## a bare skewer where it belongs: the first ones across the trough, the rest on the rack over the block, so that there is room for whatever else is grilled
+func _put_away(i: int) -> void:
+	var it := kitchen.thing(FIRST + SKEWER + i)
+	if i < PLACES - Butcher.RACK:
+		_lay(it.id, i, 0.0)
+	else:
+		var was := slot_of(it.id)
+		if was >= 0:
+			slots[was].id = -1
+		it.home = butcher.rack(i - PLACES + Butcher.RACK)
+		it.global_transform = it.home
+		it.reset_physics_interpolation()
+		it.shelve(true)
 
 
 ## a good mixture, for tests
@@ -185,7 +205,7 @@ func _lay(id: int, slot: int, roll: float) -> void:
 	var it := kitchen.thing(id)
 	if it == null:
 		return
-	var meat: bool = it is Skewer and not it.meat.bare()
+	var meat: bool = it is Skewer and not it.bare()
 	if slots[slot].id >= 0 and slots[slot].id != id or meat and covered >> slot & 1:
 		slot = free_slot(slot_x(slot), meat)
 	if slot < 0:
@@ -194,6 +214,8 @@ func _lay(id: int, slot: int, roll: float) -> void:
 	if was >= 0:
 		slots[was].id = -1
 	slots[slot] = {id = id, roll = roll, goal = roll, wait = true, again = 0.0}
+	if it.shelved:
+		it.shelve(false)
 	if it is Skewer:
 		it.meat.still = 0.0
 
@@ -259,6 +281,8 @@ func _process(dt: float) -> void:
 		_t -= COOK_STEP / PLACES
 		_next = (_next + 1) % PLACES
 		_cook(COOK_STEP, _next)
+		if _next == 0:
+			irons.in_coals(COOK_STEP)
 	_fall(dt)
 	_smokes(dt)
 	if kitchen.host() and _friends():
@@ -271,7 +295,11 @@ func _process(dt: float) -> void:
 ## everything with meat on it that is near a fire, on the manqal, in a hand or on the way. `only`: just those whose number ends like this
 func _cook(dt: float, only := -1) -> void:
 	for it in kitchen.items:
-		if not it is Skewer or only >= 0 and it.id % PLACES != only or it.meat.bare():
+		if not it is Skewer or only >= 0 and it.id % PLACES != only:
+			continue
+		if it.pieces.all:
+			irons.roast(it, dt)
+		if it.meat.bare():
 			continue
 		var m: Meat = it.meat
 		var t := it.global_transform
@@ -360,6 +388,11 @@ func _smokes(dt: float) -> void:
 	var loud := 0.0
 	for i in PLACES:
 		var it := kitchen.thing(slots[i].id) as Skewer if slots[i].id >= 0 else null
+		if it and it.pieces.all:
+			var h := irons.hot(it)
+			if h.x > 0.2:
+				loud += h.x * 0.6
+				from.append([it.global_transform * Vector3(0, 0.03, -lerpf(Meat.START, it.end(), 0.25 + 0.5 * fmod(i * 0.618, 1.0))), 0.07, clampf(h.x * 0.35 + 0.4 * h.y, 0.0, 1.0)])
 		if it and it.meat.hot > 0.2 and not it.meat.bare():
 			loud += it.meat.hot
 			var s := it.meat.span()
@@ -512,7 +545,7 @@ func pack() -> Array:
 	var who := []
 	for s: Dictionary in slots:
 		who.append([s.id, s.goal])
-	return [here, coals.pack(), who]
+	return [here, coals.pack(), who, irons.pack()]
 
 
 func unpack(w: Array) -> void:
@@ -520,6 +553,7 @@ func unpack(w: Array) -> void:
 	coals.unpack(w[1])
 	for i in PLACES:
 		slots[i] = {id = w[2][i][0], roll = w[2][i][1], goal = w[2][i][1], wait = true, again = 0.0}
+	irons.unpack(w[3])
 
 
 ## everything as at the start; only the host is asked
@@ -532,12 +566,14 @@ func tidy() -> void:
 @rpc("authority", "reliable", "call_remote", 4)
 func _fresh() -> void:
 	butcher.tidy()
+	irons.tidy()
 	coals.empty()
 	for i in PLACES:
 		var it := kitchen.thing(FIRST + SKEWER + i) as Skewer
 		if it and it.holders.is_empty():
 			it.meat.clear()
-			_lay(it.id, i, 0.0)
+			it.pieces.clear()
+			_put_away(i)
 	var b := kitchen.thing(FIRST + BASIN) as Basin
 	if b:
 		b.fill_with(Mix.new({}))
