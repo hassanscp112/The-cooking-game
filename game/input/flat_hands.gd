@@ -616,6 +616,11 @@ func _start_take(it: Item) -> void:
 		var inv := it.global_transform.affine_inverse()
 		var p := it.global_position
 		o.grip = it.easy_grip(o.side, inv * (p - cook.facing().x * it.wide()), inv.basis * _arm(p, o.side))
+		if o.grip.origin.distance_to(hand().grip.origin) < 0.10 and it.card.grips.size() > 1:      # a pole that points away from you: one behind the other
+			var mids: Array = it.card.grips.filter(func(g: Dictionary) -> bool: return g.has("bar")).map(func(g: Dictionary) -> Vector3: return (g.bar + g.to) * 0.5)
+			mids.sort_custom(func(m: Vector3, n: Vector3) -> bool: return m.distance_to(hand().grip.origin) > n.distance_to(hand().grip.origin))
+			if mids:
+				o.grip = it.easy_grip(o.side, mids[0], inv.basis * _arm(p, o.side))
 		o.reach_to = it
 		_long = maxf(_long, 0.26)
 
@@ -750,7 +755,11 @@ func _in_hand(dt: float) -> Transform3D:
 				var by := 1.0 - smoothstep(0.03, 0.16, near.distance_to(c) - o.wide())
 				p.y += maxf(0.0, cook.kitchen.rim_of(o) + 0.03 - minf(tip.y, butt.y - 0.02)) * by
 	# the middle of what you see goes there, not the thing's own zero point
-	return Transform3D(b, p - b * _middle(it))
+	p -= b * _middle(it)
+	if not it.card.has("two"):                                # a long thing is held at its end: no hand goes back behind the body for that
+		var z := cook.facing().z
+		p -= z * maxf(0.0, (p + b * hand().use.origin - cook.head).dot(z) + 0.30)
+	return Transform3D(b, p)
 
 
 ## how high the things stand that it is held over
