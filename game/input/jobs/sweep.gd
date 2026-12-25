@@ -36,10 +36,16 @@ var _fetch := false              # short press: it goes on by itself
 var _spent := 0.0
 var _dwell := 0.0
 var _hiss := 0.0
+var _touch: Food                 # what the player points at, if it is a food and not the board
+var _peel := false               # it was a click on an empty peel: then only peels come along, otherwise none
 
 
 func _heap() -> Heap:
 	return f.cook.kitchen.get_node("Cuts").heap
+
+
+func _husk(o: Food) -> bool:
+	return o.traits.get("husk", false)
 
 
 func title() -> String:
@@ -80,11 +86,14 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	var best := h.near(hit.position, FAR if held.kind == "knife" else HAND)
 	if best == null:
 		return null
+	_touch = o
+	if o and _husk(o):
+		best = o
 	_direct = o != null or h.near(hit.position, TINY) != null
 	if _direct and not full:
 		best = o if o else h.near(hit.position, TINY)
 		if not h.slice(best):
-			if o and not o.traits.get("never", false):         # a thick piece: that is for the blade
+			if o and not h.whole(o):                           # a thick piece: that is for the blade
 				return null
 			_direct = false                                    # but beside it, on the board, the knife sweeps
 	_aim = hit.position
@@ -183,6 +192,7 @@ func begin(on: Item, at: Vector3) -> void:
 	_at = at
 	_was = at
 	_want = at
+	_peel = _husk(_on) and (_bare or _touch == _on or not _heap().any_near(at, FAR, false))
 	_feel(0.0)
 	_state = SWEEP
 	if _bare:
@@ -279,6 +289,10 @@ func _sweep(dt: float) -> Transform3D:
 	if low and v == null:
 		var got := 0
 		for o in k.items.duplicate():
+			if o is Food and _husk(o) != _peel:
+				if _husk(o) and absf(o.global_position.y - _high) < 0.12:
+					_shove(o, dt)
+				continue
 			if o is Food and absf(o.global_position.y - _high) < 0.16 and _gap(o) < (0.045 if o.ops else 0.004 if _knife() else 0.012) and heap.loose(o) and k.vessel_at(o.global_position, o) == null:
 				if heap.add(it, o):
 					got += 1
@@ -294,12 +308,28 @@ func _sweep(dt: float) -> Transform3D:
 	return _pose(0.0)
 
 
+## an empty peel in the way isn't taken along, it gets pushed aside: ahead by the tip, or along by the side of the blade
+func _shove(o: Food, dt: float) -> void:
+	var heap := _heap()
+	if _gap(o) > 0.006 or not heap.loose(o) or f.cook.kitchen.vessel_at(o.global_position, o):
+		return
+	var d := o.global_position - _at
+	d.y = 0.0
+	var go := (_at - _was) / maxf(dt, 0.001)
+	go.y = 0.0
+	var ahead := d.dot(_blade) > 0.05 if _knife() else false
+	go = _blade * maxf(0.30, go.dot(_blade)) if ahead or go.length() < 0.05 else go.normalized() * maxf(0.30, go.length())
+	f.cook.kitchen.claim(o)
+	o.sleeping = false
+	o.linear_velocity = Vector3(go.x, minf(o.linear_velocity.y, 0.0), go.z).limit_length(1.2)
+
+
 ## the nearest piece that is left, from one to the next
 func _go_and_fetch(heap: Heap) -> void:
 	var best: Food = null
 	var near := INF
 	for o in f.cook.kitchen.items:
-		if o is Food and absf(o.global_position.y - _high) < 0.12:
+		if o is Food and absf(o.global_position.y - _high) < 0.12 and _husk(o) == _peel:
 			var d := Vector2(o.global_position.x - _at.x, o.global_position.z - _at.z).length()
 			if d < near and d < FETCH + (o.reach() - 0.025) * 0.6 and heap.loose(o) and f.cook.kitchen.vessel_at(o.global_position, o) == null:
 				near = d

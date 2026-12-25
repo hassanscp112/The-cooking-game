@@ -574,6 +574,67 @@ def parsley():
     bunch('Parsley', b, (c, under[:, ::-1]), ('#6d8d3c', '#9cb364', '#8fa060'), ('#557831', '#7a9a48'))
 
 
+# dill: threads instead of leaves. A feather is a zigzag of thin points: each one's foot is the next piece of the rib they stand on, so a whole
+# feather hangs together. They stand left and right by turns, never across from each other
+def dill():
+    r = np.random.default_rng(21)
+    b = Leaves()
+
+    def feather(at, go, long, many, up):
+        side = np.cross([0, 1, 0], go)
+        p, sag = np.array(at, float), 0.0
+        first = r.integers(2)
+        v, t, uv = [], [], []
+        hue = r.uniform(.10, .40)
+        step_ = long / (many + 1.2)
+        for j in range(many + 1):
+            u = j / many
+            last = j == many
+            sgn = 1 if (j + first) % 2 else -1
+            q = p + go * step_ * (1.0 - .35 * u) + [0, (up - .0035 * u) * .5, 0]
+            much = long * (.62 - .34 * u) * r.uniform(.86, 1.12)
+            lean = np.radians(r.uniform(38, 54)) if not last else 0
+            d = go * np.cos(lean) + side * np.sin(lean) * sgn
+            tip = (p + q) / 2 + d * (much if not last else long * .34) + [0, r.uniform(-.0035, .0030) - .10 * much, 0]
+            mid = (p + q) / 2 + [0, .0023, 0] - d * .0004
+            four = np.array([p, q, mid, tip])
+            four[:, 1] = np.maximum(four[:, 1], .0008)
+            v.append(four)
+            f = np.array([(0, 2, 1), (0, 3, 2), (1, 2, 3), (0, 1, 3)])
+            if np.einsum('ij,ij->', four[f[:, 0]], np.cross(four[f[:, 1]], four[f[:, 2]])) < 0:
+                f = f[:, ::-1]
+            t.append(f + 4 * j)
+            x = hue + r.uniform(-.05, .05)
+            uv.append(np.array([(x - .03, .46), (x + .03, .46), (x, .46), (x, .46 - .40 * r.uniform(.75, 1.1))]))
+            p = q
+        v, t, uv = np.concatenate(v), np.concatenate(t), np.concatenate(uv)
+        v[:, 1] += max(0.0, (b.under(v, 1) + .0004 - v[:, 1]).max() * .55)
+        b.put(v, t, uv)
+        b.cover(v, t)
+
+    order = [(-30, .080), (26, .084), (-7, .092), (45, .066), (-48, .064), (11, .088), (-19, .076), (33, .070)][:7]
+    for i, (ang, out) in enumerate(order):
+        a0 = np.radians(ang + r.uniform(-3, 3))
+        go = np.array([np.sin(a0), 0, -np.cos(a0)])
+        end = np.array([((i % 4) - 1.5) * .0030 + r.uniform(-.0005, .0005), .0024 + (i // 4) * .0036 + (i % 2) * .0008, .074 + r.uniform(-.005, .006)])
+        base = np.array([0, .0030 + .0016 * i, .020])
+        bend = np.cross([0, 1, 0], go) * r.uniform(-.012, .012)
+        top = base + go * out * .80 + [0, .004, 0]
+        line = lambda u: base * (1 - u) + top * u + bend * np.sin(u * np.pi) + np.array([0, .0045 * np.sin(u * np.pi), 0])
+        path = [line(u) for u in (.86, .45, 0)] + [(base + end) / 2 + [0, .0015, 0], end]
+        stem_of(b, ends_in(path), .0008, .0018, 3)
+        flip = r.integers(2)
+        for j, (u, much) in enumerate(((.12, 1.0), (.34, 1.05), (.55, .86), (.74, .66))):
+            sgn = 1 if (j + flip) % 2 else -1
+            a = a0 + sgn * np.radians(r.uniform(44, 58))
+            feather(line(u), np.array([np.sin(a), 0, -np.cos(a)]), .036 * much * r.uniform(.92, 1.08), 5, .0022)
+        feather(line(.86), go, .027, 5, .0010)
+    g, c = leaf_skin('plant_fern', (.145, .16, .23, .52), '#2f4a24', '#7f9c4a', 10)
+    u = np.linspace(1, 0, 127)[:, None]                                          # 0 at the foot, 1 at the tip: paler and yellower out there
+    c = mix(mix(c, hexc('#33502b'), L3((1 - u) * .45 * np.ones(127))), hexc('#a3b860'), L3(step(.45, 1.0, u) * .50 * np.ones(127)))
+    bunch('Dill', b, (c, c[:, ::-1]), ('#6a8a40', '#96ae62', '#8c9c60'), ('#4f7233', '#77994a'))
+
+
 # ------------------------------------------------------------ chicken leg: lying on its thick end and its knuckle, the bone along Z. Three shapes in
 # one: the whole leg, the meat alone with the room the bone leaves in it, and the bare bone. The same places on the sheet for all of them
 LEG = [(-6.36, 0), (-6.36, .66), (-6.24, .96), (-6.16, 1.42), (-5.86, 2.06), (-5.20, 2.66), (-4.25, 3.02), (-3.05, 3.12), (-1.75, 2.92), (-.45, 2.45), (.75, 1.90),
@@ -722,7 +783,7 @@ def bone():
     write('Bone', b, size(c, S, S // 2), size(k, 128, 128), (-.05, .055, spine))
 
 
-for food in (pepper, marinated_beef, marinated_chicken, garlic, spinach, parsley, chicken, bone):
+for food in (pepper, marinated_beef, marinated_chicken, garlic, spinach, parsley, dill, chicken, bone):
     food()
 glb.save(os.path.join(OUT, 'foods.glb'))
 print('\n'.join(notes))

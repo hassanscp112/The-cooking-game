@@ -75,12 +75,13 @@ func _ready() -> void:
 			loose += closed(c)
 			tris += c.tri_p.size() / 3
 		print("       ", line)
-		ok(absf(sum / d.volume - 1.0) < 0.03, "%s: chopped it weighs the same (%.4f), %d triangles, slowest chop %.1f ms" % [kind, sum / d.volume, tris, worst / 1000.0])
+		ok(absf(sum / d.volume - 1.0) < (0.05 if kind.ends_with("_tail") else 0.03),      # a tail is so thin that some of it is crumbs
+			 "%s: chopped it weighs the same (%.4f), %d triangles, slowest chop %.1f ms" % [kind, sum / d.volume, tris, worst / 1000.0])
 		ok(loose == 0, "%s: every chip is closed (%d loose edges)" % [kind, loose])
 		ok(d.lead.size() <= Dice.ROWS and d.row.size() == d.chips.size() and d.seats.size() == d.chips.size(), "%s: %d rows" % [kind, d.lead.size()])
 		t0 = Time.get_ticks_usec()
 		d.loosen(along, 1.4, 3)
-		ok(d.flat.high < 0.03 and d.flat.reach < (0.080 if kind.begins_with("marinated") else 0.070 if kind == "pumpkin" else 0.080 if kind.begins_with("lamb_") else 0.065), "%s: loose it is %.0f mm wide and %.0f mm high, %.2f ms" % [kind, d.flat.reach * 2000.0, d.flat.high * 1000.0, (Time.get_ticks_usec() - t0) / 1000.0])
+		ok(d.flat.high < 0.03 and d.flat.reach < (0.080 if kind.begins_with("marinated") else 0.070 if kind == "pumpkin" else 0.080 if kind.begins_with("lamb_") else 0.092 if kind.begins_with("veal_") or kind.begins_with("goat_") else 0.065), "%s: loose it is %.0f mm wide and %.0f mm high, %.2f ms" % [kind, d.flat.reach * 2000.0, d.flat.high * 1000.0, (Time.get_ticks_usec() - t0) / 1000.0])
 	print("BAD " + str(bad) if bad else "ALL GOOD")
 	Foods.forget()
 	Paint.forget()

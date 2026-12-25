@@ -51,12 +51,17 @@ func loose(it: Item) -> bool:
 
 ## the same, without asking where it is. What is still being cut keeps the number of the whole vegetable
 func bit(o: Food) -> bool:
-	return o.cuts + int(o.root != o.id) > 0 and (o.volume() <= BIT or o.root != o.id and o.volume() <= CHUNK)
+	return o.seeds or o.cuts + int(o.root != o.id) > 0 and (o.volume() <= BIT or o.root != o.id and o.volume() <= CHUNK)
 
 
 ## so thin or small that nobody would think of slicing it any further
 func slice(o: Food) -> bool:
-	return bit(o) and (o.volume() <= BIT or o.thin() < 0.026) and not o.traits.get("never", false)
+	return bit(o) and (o.volume() <= BIT or o.thin() < 0.026) and not whole(o)
+
+
+## a loose bit that no blade goes through: an empty peel, single seeds
+func whole(o: Food) -> bool:
+	return o.seeds or o.traits.get("never", false)
 
 
 ## what is left of a food when the rest of it is in slices: too thick for one, too little to go on slicing. It is chopped with them
@@ -74,6 +79,12 @@ func near(p: Vector3, far: float) -> Food:
 				far = d
 				best = it
 	return best if best and kitchen.vessel_at(best.global_position, best) == null else null
+
+
+## is there a loose piece that is an empty peel, or that isn't
+func any_near(p: Vector3, far: float, husk: bool) -> bool:
+	return kitchen.items.any(func(it: Item) -> bool: return it is Food and it.traits.get("husk", false) == husk and absf(it.global_position.y - p.y) < 0.12 and loose(it) \
+			and Vector2(it.global_position.x - p.x, it.global_position.z - p.z).length() - it.reach() * 0.75 < far)
 
 
 func loaded(it: Item) -> bool:
