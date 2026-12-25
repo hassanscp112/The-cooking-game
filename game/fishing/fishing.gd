@@ -149,6 +149,11 @@ func _stand() -> void:
 	m.material_override = Paint.mat("res://fishing/art/tackle.png")
 	m.name = "Stand"
 	add_child(m)
+	var twin := m.duplicate() as MeshInstance3D              # and what the water shows of it
+	twin.mesh = Mirror.above(m.mesh, level)
+	twin.layers = Mirror.LAYER
+	twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(twin)
 
 
 ## Where hazel grows (whatever is in the group "hazel"), the first rod is there from the start and the others are made by hand.

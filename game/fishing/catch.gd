@@ -65,6 +65,7 @@ func _dress() -> void:
 	add_child(hood)
 	for m in [skin, hood]:
 		m.extra_cull_margin = 0.2
+		Mirror.shows(m)
 
 
 ## whose hood it is in

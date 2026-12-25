@@ -74,6 +74,7 @@ func _dress() -> void:
 	wrap.material_override = Paint.mat("res://fishing/art/tackle.png")
 	wrap.position.z = -0.80
 	add_child(wrap)
+	Mirror.shows(self)
 	make(wound)
 
 
