@@ -74,6 +74,13 @@ static func ahead(card: Dictionary, use: Transform3D, own: Basis, side: float) -
 	return INWARDS * side - atan2(-way.x, -way.z)
 
 
+## For a job that moves a tool over something: where the near end of its handle points, along the ground whose normal is `n`. A fist holds a stick across
+## the arm, never in line with it, so this is a good way off from `arm` (from the hand to the shoulder), outwards
+static func butt(arm: Vector3, n: Vector3, side: float) -> Vector3:
+	var flat := arm - n * arm.dot(n)
+	return flat.normalized().rotated(n, INWARDS * side) if flat.length() > 0.001 else n.cross(Vector3(0.3, 0.5, 0.8)).normalized()
+
+
 ## how the hand is turned: the thumb points along `t`, the wrist lies towards `w` (at right angles to it), the handle leans in it by `lean`
 static func fist(t: Vector3, w: Vector3, lean: float, side: float) -> Basis:
 	var y := t.cross(w) * side
@@ -85,6 +92,18 @@ static func fist(t: Vector3, w: Vector3, lean: float, side: float) -> Basis:
 static func fist_at(t: Vector3, w: Vector3, lean: float, side: float, c: Vector3, r: float) -> Transform3D:
 	var b := fist(t, w, lean, side)
 	return Transform3D(b, c - b * Fingers.hollow(r))
+
+
+## A fist round anything round that is no card's handle, in the world: a rim, a pole, a rope, somebody's sleeve. `d` goes from the hand to its elbow
+static func round_it(at: Vector3, along: Vector3, r: float, d: Vector3, side: float, thumb := 0.0) -> Transform3D:
+	var u := along.normalized()
+	var way := 1.0
+	if strain(-u, d, Vector3.UP, side) - thumb * 0.4 < strain(u, d, Vector3.UP, side) + thumb * 0.4:      # thumb: the way it points already
+		way = -1.0
+	var w := d - u * d.dot(u)
+	if w.length() < 0.1:
+		w += u.cross(Vector3(0.3, 0.8, 0.5)) * 0.1
+	return fist_at(u * way, w.normalized(), lean_for(u * way, d), side, at, r)
 
 
 ## how slanted the handle lies best when the arm goes off to `d`

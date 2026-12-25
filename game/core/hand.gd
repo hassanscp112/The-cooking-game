@@ -236,6 +236,17 @@ func _floor() -> float:
 	return table.top if table.gap(p) < 0.03 else 0.0
 
 
+## For an empty hand that holds on to something which is no Item, or steadies it: the rim of a ring, a pole, a rope. `at` and `along` in the world, `r` how
+## thick. Sets its mood and gives back where the hand has to be, for example what a job's left() returns
+func clasp(at: Vector3, along: Vector3, r := 0.012) -> Transform3D:
+	var was := aim.basis.x.dot(along) * -side if mood == "steady" and push > 0.0 else 0.0
+	mood = "steady"
+	reach_to = null
+	push = r * 10.0                                            # friends hear of it this way
+	var d := (cook.shoulder(side) - at + cook.facing() * Vector3(side * 0.12, -0.22, 0.10)).normalized()
+	return Grips.round_it(at, along, r, d, side, signf(was) if absf(was) > 0.1 else 0.0)
+
+
 func let_go() -> void:
 	_gave = held if cook.runner else null
 	_gave_t = 0.25
@@ -316,6 +327,8 @@ func _empty_fingers() -> void:
 					_fit = fingers.want.duplicate()
 				for i in 15:
 					fingers.want[i] = _fit[i]
+			elif push > 0.0:                                   # see clasp()
+				fingers.fist(push * 0.1, 0.15)
 			else:
 				fingers.pose(0.35, 0.4, 0.42, 0.45, 0.5, 0.04)
 		_:
