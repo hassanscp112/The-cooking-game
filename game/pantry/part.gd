@@ -74,8 +74,8 @@ var shapes := {
 
 ## rack: Vector2(column from the left, step from the front)
 var crates := {
-	salt = {thing = "salt_cellar", at = Places.spot("salt"), floor = 1.0 + Places.tray_floor()},      # both on the tray before the pot
-	spoon = {thing = "tasting_spoon", at = Places.spot("spoon"), floor = 1.0 + Places.tray_floor()},
+	salt = {thing = "salt_cellar", counter = "salt", floor = 1.0 + Places.tray_floor()},      # both on the tray before the pot
+	spoon = {thing = "tasting_spoon", counter = "spoon", floor = 1.0 + Places.tray_floor()},
 	garlic = {rack = Vector2(0, 0)},
 	lemon = {rack = Vector2(1, 0)},
 	parsley = {rack = Vector2(2, 0)},

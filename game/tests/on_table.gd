@@ -19,11 +19,6 @@ static func before() -> void:
 
 ## where the loose vegetables lay then
 static func loose(k: Kitchen) -> void:
-	for it in k.items:                                       # these two know their place from before the test began
-		var name: String = {salt_cellar = "salt", tasting_spoon = "spoon"}.get(it.kind, "")
-		if name:
-			it.home = Places.on_counter(name, 0.002)
-			k.go_home(it)
 	var at := {carrot = [Vector3(-0.42, -0.46, 0.034), Vector3(-0.64, 0.02, 0), Vector3(-0.62, 0.12, 0)], onion = [Vector3(-0.62, -0.18, 0), Vector3(-0.54, -0.12, 0)], meat = [Vector3(-0.78, -0.12, 0)]}
 	for it in k.items:
 		if at.get(it.kind, []) and it.id < 1000:

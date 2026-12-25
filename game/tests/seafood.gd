@@ -3,6 +3,10 @@ extends "res://tests/moving.gd"
 ## (the hands and the walking come from tests/moving.gd)
 
 
+func _enter_tree() -> void:
+	OnTable.before()                                         # these checks were written for the cart's table as it was
+
+
 func tests() -> Array[Callable]:
 	return [_opening, _in_the_ring, _fire, _forgotten, _brushing, _on_embers, _lemon, _onion, _eating, _threading, _grilling, _stripping, _from_afar, _by_finger, _late_friend, _starting_over]
 

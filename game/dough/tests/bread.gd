@@ -2,6 +2,10 @@ extends "res://dough/tests/run.gd"
 ## The flat bread: the pile, how it lies, hangs and wraps, what is in it, and what friends are sent. No screen needed.
 
 
+func _enter_tree() -> void:
+	OnTable.before()                                         # these checks were written for the cart's table as it was
+
+
 func tests() -> Array:
 	return [_pile, _shapes, _wraps, _hangs, _holds, _stains, _late, _whirls, _whirls_by_finger, _bakes, _late_from_the_iron, _costs]
 

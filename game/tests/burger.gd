@@ -11,6 +11,10 @@ var bad := 0
 var good := 0
 
 
+func _enter_tree() -> void:
+	OnTable.before()                                         # these checks were written for the cart's table as it was
+
+
 func _ready() -> void:
 	get_tree().root.add_child.call_deferred(main)
 	await wait(0.2)
