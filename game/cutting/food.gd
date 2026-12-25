@@ -34,6 +34,7 @@ var _still_until := 0            # see keep_still(), milliseconds
 var _alone_until := 0            # see leave_alone(), milliseconds
 var _pinned := false
 var _marked := false
+var _grown := false               # no knife has been through me: only asked for what can be smashed
 
 
 func _exit_tree() -> void:
@@ -225,6 +226,9 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 	skin.material_override = _paint
 	skin.transform = Transform3D(form, Vector3.ZERO)
 	var is_whole := l == Foods.whole(kind) and form == Basis()
+	if traits.get("smash", false):
+		_grown = not Array(l.uv).any(func(q: Vector2) -> bool: return q.x < -0.5)
+		_paint.set_shader_parameter("peeled", l != Foods.whole(kind))
 	_pts = l.hull(at)
 	if form != Basis():
 		for i in _pts.size():
@@ -255,6 +259,11 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 		center_of_mass = heart()
 	angular_damp = _calm()
 	quiet = 0.0
+
+
+## The flat of a knife can smash me: a whole bulb of garlic, or a whole clove. See Cuts.smash()
+func smashes() -> bool:
+	return _grown and form == Basis() and ops.is_empty()
 
 
 # ------------------------------------------------------------ chopped smaller

@@ -81,7 +81,7 @@ func blade() -> String:
 
 ## what is too much for this tool is another one's work. tools.gd changes it then
 func takes(food: Food) -> bool:
-	return ToolRest.right_for(food) == "knife"
+	return ToolRest.right_for(food) == "knife" and not food.smashes()      # that one is asked first, see smash.gd
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
