@@ -295,8 +295,8 @@ func home_for(it: Item, hit: Dictionary) -> Variant:
 
 ## a whole one that was laid back
 func _take_back(c: Crate) -> void:
-	for it in kitchen.items:
-		if it.kind == c.kind and it is Food and not it.shelved and it.holders.is_empty() and it.inside == null and it.carrier == null and not it.afloat \
+	for it: Item in kitchen.of(c.kind):
+		if it is Food and not it.shelved and it.holders.is_empty() and it.inside == null and it.carrier == null and not it.afloat \
 				and it.cuts == 0 and it.root == it.id and it.quiet > 0.3 and c.over(it.global_position):
 			kitchen.vanish(it, true)
 			return

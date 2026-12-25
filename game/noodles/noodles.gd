@@ -364,8 +364,8 @@ func _lift(b: NoodleBundle, id: int, s: Item, grams: float, who: int) -> void:
 
 ## the noodles in this vessel, or null
 func in_it(v: Item) -> NoodleBundle:
-	for it in kitchen.items:
-		if it is NoodleBundle and it.on == v.id and it.on != 0:
+	for it: NoodleBundle in kitchen.every(NoodleBundle):
+		if it.on == v.id and it.on != 0:
 			return it
 	return null
 

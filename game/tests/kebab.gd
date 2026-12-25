@@ -750,7 +750,7 @@ func _grabbing() -> void:
 		return
 	var m := part()
 	var w := m.wraps
-	k.vanish(thing("bowl", 1))
+	no_bowl_at(Vector3(-0.03, Kitchen.TOP, -0.58))
 	var bread: Item = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(-0.03, Kitchen.TOP + 0.004, -0.58)))
 	m.coals.settled()
 	full(5)

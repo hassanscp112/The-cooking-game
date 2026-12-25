@@ -198,6 +198,14 @@ func settle() -> void:
 	collision_layer = 0 if afloat and by_spoon else CARRIED if led else LAYER
 	collision_mask = 0 if led else 1 | LAYER
 	var still := led or shelved or not mine()
+	var way_ := RigidBody3D.FREEZE_MODE_STATIC if shelved else RigidBody3D.FREEZE_MODE_KINEMATIC      # what nobody took yet costs the physics nothing
+	if freeze_mode != way_ and not _own_freeze():
+		freeze_mode = way_
+	if shelved and _dozes():
+		quiet = 9.0
+		set_physics_process(false)
+	elif not is_physics_processing():
+		set_physics_process(true)
 	if freeze != still:
 		freeze = still
 		if not still:
@@ -210,6 +218,16 @@ func settle() -> void:
 	if physics_interpolation_mode != way:
 		physics_interpolation_mode = way
 		reset_physics_interpolation()
+
+
+## in its crate it has nothing to do at all
+func _dozes() -> bool:
+	return false
+
+
+## a slice says itself how it is held fast, see cutting/food.gd
+func _own_freeze() -> bool:
+	return false
 
 
 ## thrown

@@ -1637,7 +1637,7 @@ func _who_swims() -> void:
 		elif not o.afloat:
 			_go(id, _swims[id])
 	var loose: Array[Item] = []
-	for o in kitchen.items:
+	for o: Item in kitchen.free_ones():
 		if o.holders.is_empty() and o.inside == null and not o.freeze and not brews.has(o.id) and not o.card.has("covers"):
 			loose.append(o)
 	var now := {}

@@ -142,9 +142,7 @@ func _process(dt: float) -> void:
 
 ## The small pot on the kettle closes it, and goes where the kettle goes: a hand on its lid keeps it there, also while the kettle pours
 func _sits_on() -> void:
-	for v in kitchen.items:
-		if v.kind != "kettle":
-			continue
+	for v: Item in kitchen.of("kettle"):
 		var on: Item = null
 		for id: int in lids:
 			var q := kitchen.thing(id)
