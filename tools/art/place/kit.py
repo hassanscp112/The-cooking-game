@@ -7,9 +7,11 @@ import numpy as np
 from scipy.spatial import ConvexHull
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import thin
 from sdfkit import Glb, Noise, step  # noqa: F401  (used by the other files here)
 
 UP = np.array([0., 1., 0.])
+dug_in = [0]                                                  # how many faces nobody will ever see
 
 
 def unit(v):
@@ -36,13 +38,30 @@ class Shape:
     def count(self):
         return sum(len(x) for x in self.v) // 3
 
-    def put(self, glb, name, mat, wears=None):
-        """wears: what the whole shape is made of, see join.wears"""
-        store(glb, name, mat, *(np.concatenate(x) for x in (self.v, self.u, self.c)), None if wears is None else np.tile(np.asarray(wears, float), (3 * self.count(), 1)))
+    def dug_in(self, high):
+        """without the faces that lie in the earth, where nobody ever sees them. high(xz): the ground"""
+        if not self.v:
+            return self
+        v, u, c = (np.concatenate(x) for x in (self.v, self.u, self.c))
+        t = v.reshape(-1, 3, 3)
+        spots = np.concatenate([t, (t + np.roll(t, 1, 1)) / 2, t.mean(1, keepdims=True)], 1)       # corners, edges and the middle
+        y = high(spots.reshape(-1, 3)[:, [0, 2]]).reshape(spots.shape[:2])
+        see = np.repeat(~(spots[:, :, 1] < y - .02).all(1), 3)
+        s = Shape()
+        s.v, s.u, s.c = [v[see]], [u[see]], [c[see]]
+        dug_in[0] += int((~see).sum() // 3)
+        return s
+
+    def put(self, glb, name, mat, wears=None, **far):
+        """wears: what the whole shape is made of, see join.wears. far: see store"""
+        store(glb, name, mat, *(np.concatenate(x) for x in (self.v, self.u, self.c)), None if wears is None else np.tile(np.asarray(wears, float), (3 * self.count(), 1)), **far)
 
 
-def store(glb, name, mat, v, u, c, w=None):
-    """corners that are the same are stored once; the game makes every face flat by itself"""
+def store(glb, name, mat, v, u, c, w=None, far=(), edge=None, itself=None, few=None):
+    """corners that are the same are stored once; the game makes every face flat by itself.
+    far: the same once more for each of these numbers, with corners that may be so many metres off, called NAME_L1, NAME_L2 ... see world/fineness.gd
+    edge(v): corners that must not move, because another piece goes on there. itself: (how much may the shape itself be off, from which height on).
+    few: the triangles of which only every second pair is drawn in the last of `far` (fallen leaves that lie on top of each other)"""
     n = np.cross(v[1::3] - v[0::3], v[2::3] - v[0::3])
     keep = np.repeat(np.linalg.norm(n, axis=1) > 1e-8, 3)
     v, u, c, n = v[keep], u[keep], c[keep], np.repeat(n, 3, 0)[keep]
@@ -51,8 +70,27 @@ def store(glb, name, mat, v, u, c, w=None):
     back = back.reshape(-1)
     smooth = np.zeros((len(first), 3))
     np.add.at(smooth, back, n)
-    glb.add(name, v[first], unit(smooth), u[first], back.reshape(-1, 3), mat, colours=c[first], uv2=None if w is None else w[keep][first])
-    print('%-14s %6d triangles %6d corners' % (name, len(v) // 3, len(first)))
+    v, n, u, c, t, w = v[first], unit(smooth), u[first], c[first], back.reshape(-1, 3), None if w is None else w[keep][first]
+    many = [len(t)]
+    if itself is not None:
+        low = np.zeros(len(v), bool)
+        low[t[(v[t][:, :, 1] < itself[1]).any(1)]] = True
+        t = thin.thinner(v, u, c, t, itself[0], low)
+        many.append(len(t))
+    t0, *all_ = thin.used(t, v, n, u, c, w)
+    glb.add(name, all_[0], all_[1], all_[2], t0, mat, colours=all_[3], uv2=all_[4])
+    hold = None if edge is None else edge(v)
+    for k, off in enumerate(far):
+        less = t
+        if few is not None and k == len(far) - 1:
+            flat = few(w[t[:, 0]])
+            less = t[~flat | ((np.cumsum(flat) - 1) // 2 % 2 == 0)]
+        less = thin.thinner(v, u, c, less, off, hold)
+        many.append(len(less))
+        if len(less):
+            less, *all_ = thin.used(less, v, n, u, c, w)
+            glb.add('%s_L%d' % (name, k + 1), all_[0], all_[1], all_[2], less, mat, colours=all_[3], uv2=all_[4])
+    print('%-14s %6d corners, triangles %s' % (name, len(v), ' '.join(map(str, many))))
 
 
 def curve(points, gap):
