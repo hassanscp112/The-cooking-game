@@ -91,8 +91,8 @@ var crates := {
 	chicken = {rack = Vector2(0, 2)},
 	bone = {rack = Vector2(1, 2)},
 	pepper = {rack = Vector2(2, 2)},
-	marinated_beef = {rack = Vector2(2.87, 2), bare = [[0.0, 0.0, 12.0]]},
-	marinated_chicken = {rack = Vector2(3.61, 2), bare = [[0.0, 0.0, 12.0]]},
+	marinated_beef = {rack = Vector2(2.96, 2), bare = [[0.0, 0.036, 0.0]]},
+	marinated_chicken = {rack = Vector2(3.91, 2), bare = [[0.0, 0.036, 0.0]]},
 	# the low back of the wagon
 	lentils = {thing = "lentil_sack", tail = Vector3(-0.090, -0.112, 20), also = ["sack_scoop"]},
 	peas = {thing = "pea_sack", tail = Vector3(-0.090, 0.084, 130), also = ["sack_scoop"]},

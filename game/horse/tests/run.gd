@@ -123,7 +123,7 @@ func _visit(kind: String) -> void:
 		secs += 1.0 / 60.0
 	seen.parked = h.position.distance_to(Places.at("guest_horse").origin)
 	check("%s: its horse is at its place" % kind, s.visit.stage == "here" and seen.parked < 0.12 and absf(wrapf(h.yaw - s.visit.facing(), -PI, PI)) < 0.05, "after %.1f s, %.2f m off" % [secs, seen.parked])
-	check("and in the way", k.blocks.size() == blocks + 4)
+	check("and in the way", k.blocks.size() == blocks + 3)
 	while t.state != "waiting" and secs < 60.0:
 		await get_tree().process_frame
 		secs += 1.0 / 60.0

@@ -1122,7 +1122,7 @@ func _in_hand(dt: float, h: Hand) -> Transform3D:
 ## Ways to make room, tried one after the other: so much of the way back to the chest, so much higher, so far the long end is put up, so much back beside you.
 ## The first is how it is carried anyway
 const ASIDE: Array[Vector4] = [Vector4(), Vector4(0.35, 0, 0, 0), Vector4(0, 0.16, 0, 0), Vector4(0.65, 0.04, 0, 0), Vector4(0.35, 0.22, 0, 0), Vector4(0, 0.06, 0, 0.22), Vector4(0.25, 0.10, 0.9, 0),
-	Vector4(0.55, 0.12, 1.35, 0), Vector4(0.80, 0.22, 1.35, 0), Vector4(0.65, 0.34, 0, 0), Vector4(0, 0.20, 0, 0.36)]
+	Vector4(0.55, 0.12, 1.35, 0), Vector4(0.80, 0.22, 1.35, 0), Vector4(0.65, 0.34, 0, 0), Vector4(0, 0.20, 0, 0.36), Vector4(0.95, 0.06, 0, 0)]
 const EASE := 0.07               # seconds: it goes over into the other way, it doesn't jump
 const NEAR := 0.018              # metres it keeps away
 
@@ -1139,13 +1139,13 @@ func _clear_of(dt: float, h: Hand, t: Transform3D) -> Transform3D:
 	k.since += dt
 	var best := k.aside
 	var least := _touches(h, _aside(h, t, ASIDE[k.aside]), go)
-	if least > 0 or k.aside > 0 and k.since > 0.12:           # it is in something, or it looks now and then whether it may go back
+	if least > 0 or k.aside > 0 and k.since > 0.25:           # it is in something, or it looks now and then whether it may go back
 		k.since = 0.0
-		var until := ASIDE.size() if least > 0 else k.aside
+		var until := ASIDE.size() if least > 0 else 1             # back all the way or not at all: in between it would swing through what it avoids
 		for i in until:
 			if i == k.aside or level and ASIDE[i].z > 0.0:
 				continue
-			var n := _touches(h, _aside(h, t, ASIDE[i]), go)
+			var n := _touches(h, _aside(h, t, ASIDE[i]), go, 0.05 if i < k.aside and least == 0 else 0.0)      # back only when there is plenty of room, or it would go to and fro
 			if n < least or n == 0 and i < best:
 				least = n
 				best = i
@@ -1180,10 +1180,10 @@ func _aside(h: Hand, t: Transform3D, w: Vector4) -> Transform3D:
 
 
 ## how many of its outlines are in something solid there. The hand counts too
-func _touches(h: Hand, t: Transform3D, go: Vector3) -> int:
+func _touches(h: Hand, t: Transform3D, go: Vector3, more := 0.0) -> int:
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.collision_mask = 1 if h.held or h == hand() else 1 | 2        # the hand that has nothing to do doesn't hang in a sack either
-	q.margin = NEAR
+	q.margin = NEAR + more
 	var n := 0
 	if h.held:
 		for s: Array in _rests[h.number].foot.shapes:
@@ -1199,6 +1199,16 @@ func _touches(h: Hand, t: Transform3D, go: Vector3) -> int:
 	q.transform = Transform3D(Basis(), (t * h.use if h.held else t) * Vector3(0, -0.01, -0.03) + go)
 	if _space().intersect_shape(q, 1):
 		n += 1
+	var at := q.transform.origin
+	var tip := t * h.held.shapes_middle() * 2.0 - t * h.use.origin if h.held else at      # about where its other end is
+	var far := (tip if tip.distance_squared_to(cook.head) > at.distance_squared_to(cook.head) else at) + go
+	var from := cook.place + Vector2(cook.facing().x.x, cook.facing().x.z) * h.side * 0.12       # the arm too: the whole way from your shoulder
+	for part: Node in cook.kitchen.who("people"):             # travelers have no body the physics knows
+		for p: Vector3 in part.people():
+			var on := Vector2(p.x, p.y)
+			if on.distance_squared_to(cook.place) < 2.6 and minf(at.y, tip.y) < 1.7 \
+					and Geometry2D.get_closest_point_to_segment(on, from, Vector2(far.x, far.z)).distance_to(on) < p.z * 0.40 + more:
+				n += 1
 	return n
 
 

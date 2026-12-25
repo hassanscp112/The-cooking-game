@@ -68,27 +68,16 @@ func stays(h: Horse) -> void:
 	for z: float in [-0.45, 0.10, 0.62]:
 		var p := h.position + Basis(Vector3.UP, h.yaw) * Vector3(0, 0, z)
 		_minds[h].blocks.append(Vector3(p.x, p.z, 0.46))
-	_minds[h].blocks.append(_head_room(h))
 	kitchen.blocks.append_array(_minds[h].blocks)
 
 
-## nor puts their own head into its hood: this one goes along when it looks round. The last of its blocks
-func _head_room(h: Horse) -> Vector3:
-	var p := h.global_transform * h.bones.carried("head", Vector3(0, 1.45, -1.06))
-	return Vector3(p.x, p.z, HEAD)
-
-
-func _head_moves(h: Horse) -> void:
-	var its: Array[Vector3] = _minds[h].blocks
-	if its.is_empty():
-		return
-	var now := _head_room(h)
-	if now.distance_squared_to(its[-1]) < 0.0001:
-		return
-	var n := kitchen.blocks.find(its[-1])
-	if n >= 0:
-		kitchen.blocks[n] = now
-		its[-1] = now
+## nor puts their own head into its hood, wherever it looks: x, z and how far one keeps away, see core/stride.gd
+func people() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for h: Horse in _minds:
+		var p := h.global_transform * h.bones.carried("head", Vector3(0, 1.45, -1.06))
+		out.append(Vector3(p.x, p.z, HEAD))
+	return out
 
 
 func goes(h: Horse) -> void:
@@ -143,7 +132,6 @@ func _think(h: Horse, m: Mind, dt: float) -> void:
 	if h.speed > 0.1:
 		m.at = Callable()
 		return
-	_head_moves(h)
 	var mouth := h.mouth()
 	var near: Cook = null
 	for c: Cook in kitchen.cooks.values():
