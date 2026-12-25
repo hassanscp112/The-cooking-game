@@ -12,6 +12,8 @@ const MOUTH := 0.215
 const MOST := 160                                            # coins to be seen at once
 const TAG := Vector2i(48, 34)
 const FAR := 3.2                                             # from the heap to the jar: farther than that nobody sweeps
+const COUNTER := 1.0                                         # coins lie on the counter so far to the left and to the right
+const ALONE := 4.0                                           # so many seconds it stands where no coin gets to it, then it is back on the counter
 
 var kitchen: Kitchen
 var jar: Item
@@ -102,6 +104,20 @@ func by(p: Vector3) -> bool:
 	return Vector2(p.x - at.x, p.z - at.z).length() < FAR
 
 
+## Down at the road no coin gets to it. Other things stay where a cook puts them down, but this one comes back, or nobody could take the coins
+func _back(dt: float) -> void:
+	var lost := jar.mine() and jar.holders.is_empty() and jar.carrier == null and jar.inside == null and not jar.shelved and not jar.freeze \
+		and _way.is_empty() and not (by(Vector3(-COUNTER, 0, 0.6)) and by(Vector3(COUNTER, 0, 0.6)))
+	_alone = _alone + dt if lost else 0.0
+	if _alone > ALONE:
+		_alone = 0.0
+		jar.sleeping = false
+		kitchen.go_home(jar)
+
+
+var _alone := 0.0
+
+
 ## what one swipe takes: this heap and those on the way to the jar
 func along(id: int) -> PackedInt32Array:
 	var out := PackedInt32Array([id])
@@ -166,6 +182,7 @@ func clear() -> void:
 func _process(dt: float) -> void:
 	if not is_instance_valid(jar) or not jar.is_inside_tree():
 		return
+	_back(dt)
 	_nod = maxf(0.0, _nod - dt * 5.0)
 	jar.skin.rotation.x = 0.03 * sin(_nod * 9.0) * _nod
 	var now := jar.drawn()
