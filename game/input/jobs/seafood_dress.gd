@@ -94,10 +94,14 @@ func help() -> Item:
 	return _bowl
 
 
-func left() -> Dictionary:
+func left(_dt: float) -> Variant:
 	if _stand == null:
-		return {}
-	return {at = _stand.rim_hold(f, -1.0), mood = "press", push = 0.0, within = maxf(0.05, 0.28 - _t)}
+		return null
+	var o := f.other()
+	o.reach_to = null
+	o.mood = "press"
+	o.push = 0.0
+	return _stand.rim_hold(f, -1.0)
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:

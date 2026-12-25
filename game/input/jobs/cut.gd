@@ -57,6 +57,10 @@ func title() -> String:
 	return "cut"
 
 
+func motion() -> String:
+	return "side"
+
+
 func _cuts() -> Node:
 	return f.cook.kitchen.get_node_or_null("Cuts")
 
@@ -131,7 +135,7 @@ func _place(food: Food, p: Vector3) -> void:
 	var n := _blade.cross(Vector3.UP)
 	var span := food.span(n)
 	var least := 0.0025 if food.beside(p) < 0.004 else minf(0.008, (span.y - span.x) * 0.3)      # missed the end: a slice you can see, not a shaving
-	var c := food.global_transform * (food.lump.middle - food.mid)
+	var c := food.global_transform * food.heart()
 	_at = n * clampf(p.dot(n), span.x + least, span.y - least) + _blade * c.dot(_blade)
 
 
@@ -139,7 +143,7 @@ func _place(food: Food, p: Vector3) -> void:
 func _find_place(food: Food) -> void:
 	_place(food, _aim)
 	_feel(food)
-	var c := food.global_transform * (food.lump.middle - food.mid)
+	var c := food.global_transform * food.heart()
 	var n := _blade.cross(Vector3.UP)
 	for k in 6:
 		if _top > _floor + 0.003:
@@ -383,7 +387,7 @@ func _start(prey: Array[Food]) -> void:
 ## sideways after the player. Along the blade it stays over the middle of the food, so nobody has to aim that way
 func _glide(dt: float, much: float) -> void:
 	var to := _want
-	var c := _food.global_transform * (_food.lump.middle - _food.mid)
+	var c := _food.global_transform * _food.heart()
 	var off := (to - c).dot(_blade)
 	if absf(off) < 0.09:
 		to += _blade * (clampf(off, -0.025, 0.025) - off)

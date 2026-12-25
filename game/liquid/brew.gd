@@ -4,6 +4,7 @@ extends RefCounted
 ## Colour, thickness and fat follow from the mix. A new liquid is one more line in KINDS.
 ##
 ## colour  what it looks like on its own, sRGB
+## thin    and in a thin stream, if that is different
 ## tint    how strongly it colours the rest (beetroot colours a whole pot, water nothing)
 ## thick   0 water ... 1 porridge
 ## fat     golden eyes on the surface
@@ -36,6 +37,7 @@ var melted := {}                 # "~salt", "~sweet": grams of whatever has diss
 var heat := 20.0                 # degrees
 var _sum := -1.0
 var _colour := Color.BLACK
+var _thin := Color.BLACK
 var _thick := 0.0
 var _fat := 0.0
 var _cloud := 0.0
@@ -73,6 +75,12 @@ func colour() -> Color:
 	return _colour
 
 
+## the same in a thin stream, where light comes through: strong tea is nearly black in the pot and golden brown on its way down
+func thin() -> Color:
+	_know()
+	return _thin
+
+
 func thick() -> float:
 	_know()
 	return _thick
@@ -95,6 +103,7 @@ func _know() -> void:
 	var w := 0.0
 	var veil := 0.0
 	var c := Vector3.ZERO
+	var c2 := Vector3.ZERO
 	_thick = 0.0
 	_fat = 0.0
 	_cloud = 0.0
@@ -107,6 +116,8 @@ func _know() -> void:
 		var col: Color = card.colour
 		# colours mix like paint, not like light: red and cream give a warm pink, never grey
 		c += Vector3(log(col.r + 0.02), log(col.g + 0.02), log(col.b + 0.02)) * t
+		col = card.get("thin", col)
+		c2 += Vector3(log(col.r + 0.02), log(col.g + 0.02), log(col.b + 0.02)) * t
 		_thick += ml * float(card.thick)
 		_fat += ml * float(card.fat)
 		var dims := t if k != "water" else ml * 0.5             # water has no colour of its own, but it lets one see further down
@@ -114,6 +125,8 @@ func _know() -> void:
 		_cloud += dims * float(card.cloud)
 	if w > 0.0:
 		c /= w
+		c2 /= w
+		_thin = Color(exp(c2.x) - 0.02, exp(c2.y) - 0.02, exp(c2.z) - 0.02)
 		_cloud /= veil
 		_colour = Color(exp(c.x) - 0.02, exp(c.y) - 0.02, exp(c.z) - 0.02)
 	if _sum > 0.0:

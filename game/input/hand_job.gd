@@ -12,6 +12,12 @@ func title() -> String:
 	return ""
 
 
+## how the player moves while pressing, for the little moving picture: "down", "up", "side", "out" (to both sides), "fro" (away and back), "round",
+## or "" if nothing has to be shown
+func motion() -> String:
+	return ""
+
+
 ## what it would work on when the player presses here with `held` in the hand (null: an empty hand), or null if it doesn't fit.
 ## `hit`: what the pointer finds (collider, position, normal), may be empty
 func fits(_held: Item, _hit: Dictionary) -> Item:
@@ -28,10 +34,9 @@ func help() -> Item:
 	return null
 
 
-## Where the left hand is while this runs, if it does something of its own: {at = its place in the world, mood = one of Hand.MOODS, push = 0..1,
-## within = seconds until it is there}. Empty: it helps to hold still what help() says, or rests
-func left() -> Dictionary:
-	return {}
+## or where the job wants the left hand itself, in the world, for work that takes two: a place, or null. Its mood is the job's business then
+func left(_dt: float) -> Variant:
+	return null
 
 
 func begin(_on: Item, _at: Vector3) -> void:

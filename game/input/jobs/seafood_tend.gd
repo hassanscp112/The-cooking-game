@@ -70,8 +70,12 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	return _stand.rim_hold(f, 1.0)
 
 
-func left() -> Dictionary:
-	return {at = _stand.rim_hold(f, -1.0), mood = "press", push = 0.0, within = maxf(0.05, 0.30 - _t)}
+func left(_dt: float) -> Variant:
+	var o := f.other()
+	o.reach_to = null
+	o.mood = "press"
+	o.push = 0.0
+	return _stand.rim_hold(f, -1.0)
 
 
 func end(moved: float, seconds: float) -> void:
