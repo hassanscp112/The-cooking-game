@@ -230,7 +230,7 @@ func _start() -> void:
 	var d := _d as Dough
 	var salt: float = d.mix.get("~salt", 0.0)
 	f._bare = true                                           # the lump is gone from the hand, and the work goes on
-	n.say("pull", [id, d.id, [1, 0.17, d.amount() * 1.15e6, salt, clampf(d.floury * 0.5 + 0.15, 0.0, 1.0), 1.0, 0.0, 0.0, k.me(), 0, NoodleBundle.ROLLED]])
+	n.say("pull", [id, d.id, [1, 0.17, d.grams(), salt, clampf(d.floury * 0.5 + 0.15, 0.0, 1.0), 1.0, 0.0, 0.0, k.me(), 0, NoodleBundle.ROLLED]])
 	_b = k.thing(id)
 	f.over = _b
 	_d = null

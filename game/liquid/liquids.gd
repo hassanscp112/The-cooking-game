@@ -720,6 +720,8 @@ func _tell_moves() -> void:
 	_slopped.clear()
 	_quiet.clear()
 	_whole += TELL
+	if not kitchen.host():                                    # what cooked here before you came to a friend is nobody's business
+		_turned.clear()
 	if fmod(_whole, 0.5) < TELL * 0.9 or _whole > 3.0:
 		for k: Array in _turned:
 			_changed = true

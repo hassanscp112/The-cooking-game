@@ -12,6 +12,7 @@ var garnish := BowlGreens.new()
 var _in_water := {}              # number of a raw egg -> seconds it has been in hot water
 var _look_at := 0.0
 const STICKS := 38900            # their number, and the bowls' behind it: see Numbers in README.md
+const LONG := Vector2(1.365, 0.41)      # where the tips of the sticks lie: beside the bowls, along the skewers, never across anything
 const SCALLIONS := Vector2(1.57, -0.11)
 const BOWLS := [Vector3(1.56, 0.16, 0.4), Vector3(1.55, 0.44, 2.1)]      # x, z, turned
 var toppings := Toppings.new()
@@ -24,7 +25,7 @@ func _ready() -> void:
 	for i in 2:
 		_floured.append(Floured.new())
 		add_child(_floured[-1])
-	kitchen.make("noodle_sticks", STICKS, Transform3D(Basis(Vector3.UP, PI / 2 + 0.06), Vector3(0.40, Kitchen.TOP + 0.009, -0.665)))
+	kitchen.make("noodle_sticks", STICKS, Transform3D(Basis(Vector3.UP, PI - 0.05), Vector3(LONG.x, Kitchen.TOP + 0.009, LONG.y)))
 	for i in BOWLS.size():
 		var b: Vector3 = BOWLS[i]
 		kitchen.make("noodle_bowl", STICKS + 1 + i, Transform3D(Basis(Vector3.UP, b.z), Vector3(b.x, Kitchen.TOP + 0.002, b.y)))
@@ -81,6 +82,7 @@ func _physics_process(dt: float) -> void:
 	var all := Morsels.at(kitchen)
 	if soups == null or all == null:
 		return
+	_milk(soups, step)
 	for it in kitchen.items.duplicate():
 		var raw: bool = it.kind == "egg"
 		if not raw and not (it is BoiledEgg and it.shell > 0.0) or it.shelved or it.holders:
@@ -101,6 +103,24 @@ func _physics_process(dt: float) -> void:
 			var id := kitchen.new_id()
 			say("egg", [id, at_])
 			all.tell(kitchen.thing(id), {done = BoiledEgg.WHITE_SET, how = "pot", mix = {egg_white = 60.0, egg_yolk = 33.0}, heat = 90.0})
+
+
+const MILKY := 0.30              # millilitres that a gram of noodles gives to the water until it is done
+var _gave := {}                  # number of a bundle -> millilitres so far
+
+## what washes off the noodles makes their water milky
+func _milk(soups: Liquids, step: float) -> void:
+	for b in kitchen.items:
+		if not b is NoodleBundle or not b.on or b.out < 14.0 and b._how == "sticks" or not Brew.KINDS.has("starch"):
+			continue
+		var v := kitchen.thing(b.on)
+		if v == null or not soups.brews.has(v.id) or v.round_part() <= Toppings.WIDEST:
+			continue
+		var most: float = b.grams * MILKY * minf(b.cooked, 1.6)
+		var more := minf(most - float(_gave.get(b.id, 0.0)), 6.0 * step)
+		if more > 0.5:
+			_gave[b.id] = float(_gave.get(b.id, 0.0)) + more
+			soups.turn(v, "water", "starch", more)
 
 
 ## 0..1: how strongly the soup cooks what lies in it here
@@ -413,6 +433,8 @@ func eats(thing: Item) -> Dictionary:
 
 ## everything starts afresh. What lay on the noodles is loose then, and the pantry clears it away
 func tidy() -> void:
+	_gave.clear()
+	_in_water.clear()
 	for b in kitchen.items.duplicate():
 		if b is NoodleBundle:
 			kitchen.vanish(b)
