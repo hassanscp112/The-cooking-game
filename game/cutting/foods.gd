@@ -58,6 +58,7 @@ static func look(kind: String) -> ShaderMaterial:
 		m.set_shader_parameter("lies", f.axis == 2)
 		m.set_shader_parameter("profile", s.get("profile", false))
 		m.set_shader_parameter("wide", s.get("wide", Vector2.ONE))
+		m.set_shader_parameter("tall", s.get("tall", 1.28))
 		m.set_shader_parameter("juice", f.juice)
 		m.set_shader_parameter("leaf", f.get("leaf", 9.0))
 		m.set_shader_parameter("browns", f.get("browns", 0.0))

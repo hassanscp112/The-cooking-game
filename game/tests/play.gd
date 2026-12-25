@@ -250,6 +250,13 @@ func _do(c: String) -> void:
 			for it in main.kitchen.items:
 				if it is Hung:
 					print("SWING ", (it.lean * Hung.LONG).snapped(Vector2.ONE * 0.001), " fast ", snappedf(it.speed.length() * Hung.LONG, 0.01), " in it ", main.kitchen.riders(it).map(func(o: Item) -> String: return "%s %s" % [o.kind, (o.global_position - it.global_position).snapped(Vector3.ONE * 0.01)]))
+		"make":                                             # make KIND X Y Z [DEGREES]: one more thing
+			main.kitchen.make(w[1], main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, deg_to_rad(float(w[5]) if w.size() > 5 else 0.0)), Vector3(float(w[2]), float(w[3]), float(w[4]))))
+		"skin":                                             # skin PART MODEL PICTURE X Y Z [DEGREES] [TILT]: only a shape to look at
+			var sk := Paint.part("res://" + w[2], w[1])
+			sk.material_override = Paint.mat("res://" + w[3])
+			main.add_child(sk)
+			sk.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(float(w[7]) if w.size() > 7 else 0.0)) * Basis(Vector3.RIGHT, deg_to_rad(float(w[8]) if w.size() > 8 else 0.0)), Vector3(float(w[4]), float(w[5]), float(w[6])))
 		"burn":                                             # burn S: the fire is that much later
 			for i in int(float(w[1]) * 4.0):
 				main.kitchen.get_node("Fire").camp.burn(0.25)
