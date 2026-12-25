@@ -333,7 +333,7 @@ func _frying() -> void:
 ## the plan's way: raked out, the loaves in, the door in front. Its colour comes from how hot the dome was when one closed it
 func _bread() -> void:
 	var seen := {}
-	for hot: float in [0.55, 0.85, 1.0]:
+	for hot: float in [0.38, 0.85, 1.0]:
 		fire(0.4, 0.3, hot)
 		o.hearth.wood.clear()
 		o.hearth._build()
@@ -360,7 +360,7 @@ func _bread() -> void:
 		await wait(0.1)
 	check("a loaf behind the door in the falling oven is done in a minute or two", seen[0.85][0] > 15.0 and seen[0.85][0] < 100.0, seen)
 	check("golden and not burnt", seen[0.85][1].x > 0.26 and seen[0.85][1].x < 0.6 and seen[0.85][1].y < 0.05, seen[0.85][1])
-	check("out of a cooler oven it is paler, out of a hotter one darker, not coal", seen[0.55][1].x < seen[0.85][1].x - 0.08 and seen[1.0][1].x > seen[0.85][1].x + 0.05 and seen[1.0][1].y < 0.15, [seen[0.55][1], seen[1.0][1]])
+	check("out of a cooler oven it is paler, out of a hotter one darker, not coal", seen[0.38][1].x < seen[0.85][1].x - 0.08 and seen[1.0][1].x > seen[0.85][1].x + 0.05 and seen[1.0][1].y < 0.15, [seen[0.38][1], seen[1.0][1]])
 	check("its own steam was in there", seen[0.85][2] > 0.2, seen[0.85][2])
 	check("another one after it still gets done", seen[0.85][3] > 0.7, seen[0.85][3])
 

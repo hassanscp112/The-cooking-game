@@ -111,6 +111,12 @@ func _do(c: String) -> void:
 			b.look()
 			b.shelve(true)
 			b.global_position = o.spot(b.global_position, 0.09)
+		"loaves":                                           # what every bread is like just now
+			for it in k.items:
+				if it is Loaf or it is ShapedDough:
+					var f: LoafForm = it.build if it is Loaf else it.form
+					print("SEE bread %s %d long %.3f half %s low %.2f cap %.3f flat %.2f skin %.2f heart %.2f rise %.2f brown %s scale %s" % [it.kind, it.id, f.long, f.half.snappedf(0.001), f.low, f.cap, f.flat,
+							it.baking.skin, it.baking.heart, it.baking.rise, Array(it.baking.brown).map(func(x: float) -> float: return snappedf(x, 0.01)), it.global_basis.get_scale().snappedf(0.001)])
 		"known":                                            # no more pictures about how to move
 			for n in ["take", "pour", "put", "hot", "turn", "rake", "feed", "open", "slice", "pull"]:
 				k.flat.done[n] = true

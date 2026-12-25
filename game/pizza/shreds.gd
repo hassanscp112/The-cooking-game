@@ -96,8 +96,14 @@ static func heap(wide: float, high: float, many: int, seed_ := 4, piece: ArrayMe
 		nn.append_array(Transform3D(w.basis.orthonormalized(), Vector3.ZERO) * (src[Mesh.ARRAY_NORMAL] as PackedVector3Array))
 		for k: Vector2 in src[Mesh.ARRAY_TEX_UV]:
 			uv.append(LIGHT + k * 0.05 if piece == null else k)
-		for k: int in src[Mesh.ARRAY_INDEX]:
-			t.append(k + base)
+		var of: PackedInt32Array = src[Mesh.ARRAY_INDEX]
+		for k in range(0, of.size(), 3):                         # nobody sees what looks down, or lies in the mound
+			var a_ := base + of[k]
+			var b_ := base + of[k + 1]
+			var c_ := base + of[k + 2]
+			var mid := (p[a_] + p[b_] + p[c_]) / 3.0
+			if nn[a_].y + nn[b_].y + nn[c_].y > -0.75 and mid.y > up.call(Vector2(mid.x, mid.z)) - 0.0012:
+				t.append_array([a_, b_, c_])
 	var out := []
 	out.resize(Mesh.ARRAY_MAX)
 	out[Mesh.ARRAY_VERTEX] = p

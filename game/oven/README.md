@@ -25,9 +25,10 @@ There is no meter. The soot in the dome burns off as it gets hot, the embers in 
 - `burns`: the flames, from the shared wood fire (`fire/hearth.gd`, one rule for all fires). They sink within seconds of the wood.
 - `hot`: what the clay has stored, 0 to 1. `HEATS` a second up, `COOLS` down, `KEEPS` behind the door. After the flames sink it bakes for about three minutes.
 - `heat_at(place, facing)`: the floor from below, the dome from above, the fire from its side. Everything that browns asks `Heat.at`.
-- Behind the door the fire gets hardly any air (`CHOKED`): the flames sink, the wood waits, the heat stays. `_even()` makes a cool oven better and a very
-  hot one gentler, and `CLOSED` is the hot air on every side. So the crust gets its colour from how hot the dome was when one shut it:
-  a 260 g loaf is done after 62 s at 0.55 (pale, 0.15), 47 s at 0.85 (golden, 0.50), 42 s at 1.0 (dark, 0.68). `tests/oven.tscn` holds these.
+- Behind the door the fire gets hardly any air (`CHOKED`): the flames sink, the wood waits, the heat stays, and it is alike on every side (`_even()`, `CLOSED`).
+- Bread needs no door. With three logs burning, `hot` stays at about 0.8, and there bread is golden when it is done and burnt after twice that time, open or shut
+  (`COLOURS` in `dough/crusting.gd`): a bun 30 s, a loaf 50 s. Open, the side near the flames gets darker; shut, it is even and quicker.
+  Under about 0.6 open, or 0.45 shut, it stays pale: more wood. At 1.0 it is dark when it is done. `dough/tests/loaves.tscn` and `tests/oven.tscn` hold these.
 - `steam()`: what bread gives off, what boils in there, and poured water. The door keeps it. `dough/loaves.gd` asks for it: a skin that stays soft for longer.
 
 ## For other parts

@@ -10,6 +10,7 @@ const SETS := 0.085              # a second at full heat: dough gets a skin
 const THROUGH := 0.115           # and a bun is baked through, 5.5 cm high
 const PACE := 2.0                # bread browns so much faster than what lies in a pan: hot air is all around it
 const EVEN := 0.75               # and its crust leads some of the heat on
+const COLOURS := 0.30            # in a middling heat it colours about as fast as it bakes: golden when it is done, burnt after twice the time
 const THICK := 0.055
 const FIRM := 0.55               # its middle is so far: it won't change its shape any more, and a knife goes through it
 const DONE := 0.92               # less than this and there is dough in it
@@ -56,8 +57,9 @@ func step(kitchen: Kitchen, at: Transform3D, form: LoafForm, dt: float, sweet :=
 		sum += h / AROUND
 		for j in ALONG:
 			heats[j * AROUND + i] = h * ends[j] / maxf(mean, 0.01) * (1.0 + 0.09 * sin(i * 2.4 + j * 1.9)) * 1.16
+	var gentle := maxf(0.0, (0.3 + 0.7 * pow(COLOURS * maxf(sum - 0.1, 0.0), 0.667)) * smoothstep(0.18, 0.28, sum) - sum * 1.16)
 	for i in heats.size():
-		heats[i] = clampf(lerpf(heats[i], sum * 1.16, EVEN), 0.0, 1.0)
+		heats[i] = clampf(lerpf(heats[i], sum * 1.16, EVEN) + gentle, 0.0, 1.0)
 	hot = sum
 	skin = minf(1.0, skin + SETS * maxf(hot - 0.1, 0.0) * dt * (1.0 - 0.45 * steam))
 	heart = minf(MOST, heart + THROUGH * maxf(hot - 0.1, 0.0) * dt * clampf(pow(THICK / (2.0 * form.half.y), 1.35), 0.35, 2.6))
