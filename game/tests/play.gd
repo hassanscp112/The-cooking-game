@@ -386,7 +386,7 @@ func _do(c: String) -> void:
 					print("HANDFUL %d grams %d pieces %d at %.2f %.2f %.2f" % [it.id, it.grams(), it.pile.strips.size(), it.global_position.x, it.global_position.y, it.global_position.z])
 				if it is Flatbread and it.filling:
 					var bu: Bundle = main.kitchen.get_node("Shawarma")._bundles.get(it.id)
-					print("WRAP %d grams %d pieces %d shut %.2f high %.3f" % [it.id, Bundle.grams_in(it), bu.pile.strips.size() if bu else -1, it.roll.w, it.roll.z])
+					print("WRAP %d grams %d pieces %d shut %.2f high %.3f topped %d with %d" % [it.id, Bundle.grams_in(it), bu.pile.strips.size() if bu else -1, it.roll.w, it.roll.z, bu._bits.size() if bu else 0, it.filling.size()])
 		"coals":                                            # coals settled|full|empty: the manqal as after ten minutes, or filled but cold
 			var co: Coals = main.kitchen.get_node("Manqal").coals
 			if w[1] == "empty":

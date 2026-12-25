@@ -37,6 +37,7 @@ var _taken := [0.0, 0.0, 0.0, 0.0]
 var _beside := {}                            # what stands round the spit and the tower -> that one: point there to put something back
 var _next := STACKS
 var _less := {}                              # and the same for its pan
+var _rests: Array[Transform3D] = []          # where the long knives lie: at the spit, at the tower
 var _odd := {}                               # seat -> seconds it has not been like the host's
 var _ribbons := {}                           # who shaves -> Ribbon
 
@@ -189,7 +190,8 @@ func fresh_roll(n: int, mix: int, seconds: float) -> void:
 
 
 func _knife(i: int, by: Turner, rest: Transform3D) -> void:
-	kitchen.make("long_knife", FIRST + i, by.global_transform * rest).shelve(true)
+	_rests.append(by.global_transform * rest)
+	kitchen.make("long_knife", FIRST + i, _rests[-1]).shelve(true)
 
 
 func _seat(on: Turner) -> Seat:
@@ -311,10 +313,13 @@ func is_mine(it: Item) -> bool:
 	return it.kind == "long_knife" and it.id >= FIRST and it.id < FIRST + 100
 
 
-## where a thing of mine belongs, for somebody who points there
-func home_of(it: Item, at: Vector3) -> Transform3D:
+## Where a thing of mine belongs, for somebody who points there. Either knife may lie at the spit and at the tower, but only one at each. Null: nowhere here
+func home_of(it: Item, at: Vector3) -> Variant:
 	if not it is Slices:
-		return it.home
+		for r in _rests:
+			if r.origin.distance_to(at) < 1.9 and not kitchen.items.any(func(o: Item) -> bool: return o != it and is_mine(o) and o.holders.is_empty() and o.global_position.distance_to(r.origin) < 0.12):
+				return r
+		return null
 	var kinds := (it as Slices).kinds
 	var best := 0
 	for i in STUMPS.size():
@@ -331,6 +336,7 @@ func laid(it: Item, h: Hand) -> void:
 		kitchen.vanish(it, true)
 		return
 	Sfx.play("iron", it.global_position, 0.3)
+	it.home = it.global_transform
 	kitchen.release(h)
 
 
