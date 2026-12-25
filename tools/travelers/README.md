@@ -88,4 +88,5 @@ Checks: `-- _slip_and_coins _how_much _asleep _gates _low_fire _something_big _h
 
 ## Not decided or not there yet
 - Travelers walk through each other if two want the same spot.
-- Speed: five on their logs take about 1.0 ms of script a frame on the cloud machine. Never measured on a phone.
+- Speed, on the cloud machine: moving one takes about 0.16 ms of script a frame, looking for food about 0.9 ms for all of them together (2026-12-25, with 217 things in the kitchen). `kitchen.riders`, and with it `food_in`, goes through all things: never call it for every traveler in every frame. Never measured on a phone.
+- No wrist bends further than `Puppet.BENDS`; the checks say which pose asks for more.

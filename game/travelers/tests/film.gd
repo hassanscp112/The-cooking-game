@@ -7,6 +7,7 @@ extends Node
 ## thing KIND [X Z] glass, tray, plate, skewer or something real like loaf_1, on the counter       tray [N]  a cook brings N glasses over
 ## judge FACE EATS COINS [minds]   somebody takes orders and says how the food is: judge salty half 3 (eats: spits, half, all, bounce)
 ## gifts YAW KIND ID ...   they stand in a row, each with that bundle from evening/worth.gd on its back
+## rice [GRAMS KIND]   cooked rice on a real plate, on the counter
 ## fish [DONE BROWN]   a grilled carp on the big tray by the fire, when game/seafood/ is here
 ## brings ID       somebody comes with that bundle from evening/worth.gd on its back
 ## scene NAME / cut   from here to there it is drawn: for films made with --write-movie
@@ -192,6 +193,11 @@ func _do(c: String) -> void:
 				_tea(real[0])
 			else:
 				_tea(Stand.add(main.kitchen, w[1], at))
+		"rice":                                         # rice [GRAMS KIND]: cooked rice on a real plate, on the counter
+			var kind := w[2] if w.size() > 2 else "plate"
+			await _do("thing " + kind)
+			var on: Item = main.kitchen.items.filter(func(it: Item) -> bool: return it.kind == kind)[0]
+			Grains.at(main.kitchen)._arrive(on.id, Lot.handful({rice = float(w[1]) if w.size() > 1 else 90.0}, {drunk = 1.5 * float(w[1] if w.size() > 1 else "90"), done = 1.0, starch = 0.15, loose = 0.8, heat = 70.0}), Vector2.ZERO, 0.05)
 		"tray":
 			var tray := _some("tray", Vector3(0.0, 1.003, -0.30))
 			var glasses := main.kitchen.items.filter(func(it: Item) -> bool: return it.kind == "glass")
