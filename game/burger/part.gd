@@ -16,7 +16,7 @@ var dishes := {burger = {coins = 8, word = "a burger", names = ["Stack", "Bun", 
 	drip = {say = "It should drip on my knees.", want = {what = ["burger"], has = ["melting_cheese"]}, foods = ["melting_cheese"], no = "My knees are dry."},
 	high = {say = "As high as it goes.", want = {what = ["burger"], grams = [440.0, 99999.0]}, from = 3, no = "I could see over it."},
 }}}
-var gift := {id = "burger", price = 60, look = "Crate", say = "An iron plate. I sat on it.", stands = Vector3(0.83, 1.203, -0.485), makes = ["burger"], foods = ["bun_bottom", "cheese_block"], after = "manqal"}
+var gift := {id = "burger", price = 60, look = "Crate", say = "An iron plate. I sat on it.", stands = Vector3(0.83, 1.203, -0.485), makes = ["burger"], foods = ["bun_bottom", "cheese_block"], after = ["manqal", "pan"]}
 
 var cards := {
 	iron_plate = {model = "Plate", file = IRON, paint = PAINT, mass = 6.0, sound = "iron", hangs = true, pool = true, fries = true, most = 120.0,
