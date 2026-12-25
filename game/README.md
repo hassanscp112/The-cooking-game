@@ -161,22 +161,22 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | -0.85 to 0.80 | 0.38 to 0.72 | keep it free: here the travelers take their bowls, put the empty ones back and lay down their slips and coins |
 
 ### Who stands where round the cart
-All of it is in `core/places.gd`: four tables, everything on the ground, everything round the fire. Use `Places.at("oven")` and `kitchen.bring_table("end_left")`, never numbers of your own, so that one line moves a station. `tests/places.tscn` measures the ways between them: two cooks work back to back and a third runs between them, everybody gets everywhere, nothing hides the fire and the travelers from the counter. Hassan's words: "properly place them around the cart".
+All of it is in `core/places.gd`: four tables, everything on the ground, everything round the fire. Use `Places.at("oven")` and `kitchen.bring_table("end_left")`, never numbers of your own, so that one line moves a station. `tests/places.tscn` measures the ways between them: from every place at the counter a straight line ends where you work, a friend passes behind whoever works, everybody gets everywhere, nothing hides the fire and the travelers from the counter. Hassan's words: "properly place them around the cart", and after playing 0.11: "The cart place is too crowded, i need space to move and traverse between the cooking stations, also make them intuitive, i dont want to leave the cart and go to another station then i have to go around". Of three plans Hassan picked "Same idea, even more space".
 
 You cook looking to +z (fire, travelers, road), so +x is at your left. Who belongs together stands together:
 
 | Where | What |
 |---|---|
 | the counter | board, pot, pan and manqal side by side, tea at your right end |
-| behind you, `back_right` and `back_left` | rice and dolma with the clay stove at its outer end; mortar and cold food. They are turned to the fire and you work at their far side: over your food you see the cart, your friends, the fire and the travelers. Between them the way to the stream stays free |
-| at your left, `end_left`, then towards the fire | flour and dough, the tannour, the oven, the split wood both of them and the camp fire burn |
-| at your right, `end_right` | the pantry; towards the fire the big pot and the spit for whole animals and lying shawarma; behind them our horse |
+| behind you | nothing. The ground between the counter and the stream stays empty, 2.4 m and more |
+| at your left, one bow from the stream to the road | mortar and cold food with its crates (`back_left`), the butcher's block (`block`) at the end of the table for flour and dough (`end_left`), the tannour, the oven, the split wood both of them and the camp fire burn |
+| at your right, the same way | rice and dolma with the clay stove at its outer end (`back_right`), the pantry (`end_right`) with buns and sausage beside it; towards the fire the big pot and the spit for whole animals and lying shawarma; behind them our horse |
 | round the fire | the hanging pot, fish at your left, the roast at your right, raked embers on your side |
 | by the road | chopping block and long wood at your right, the two gifts beside the way in, the upright shawarma tower and a traveler's horse at your left |
 
 A station that isn't bought yet is not there, and nothing else moves when it comes.
 
-A table is 1.44 x 0.72 m and 88 cm high, and each of the four has a body of its own: a stump, a trough, a clay hearth, a shelf wagon, see `stations/README.md`. A part asks for it with `kitchen.bring_table("back_right")` on every player's PC, at the start or in a running game; a friend who joins late gets it too. Every table's own -z is the side you work at, `Places.stand("back_right")` says where that is: between the table and the cart at the two ends, on the far side at the two behind you. One gets at them from all sides. Each brings its own small lantern, lit at dusk; for tannour and oven there is one on a post, `Stations.bring_post(kitchen)`.
+A table is 1.44 x 0.72 m and 88 cm high, and each of the four has a body of its own: a stump, a trough, a clay hearth, a shelf wagon, see `stations/README.md`. A part asks for it with `kitchen.bring_table("back_right")` on every player's PC, at the start or in a running game; a friend who joins late gets it too. Every table's own -z is the side you work at, `Places.stand("back_right")` says where that is: always on the side you come from. Mortar and rice are turned so that the fire stays at the edge of your picture while you work there. What stands on the ground beside a table is said by that table's own middle and turn (`by` in `pantry/pantry.gd`), so it moves along. Each brings its own small lantern, lit at dusk; for tannour and oven there is one on a post, `Stations.bring_post(kitchen)`.
 
 Never use `Kitchen.TOP` and `Kitchen.TABLE` for a place that may be on another table: ask `kitchen.top_at(p)`, `table_at(p)` (its `mine()`, `out()`, `nearest()`, `gap()`), `table_gap(p)`.
 The bodies are made by `../tools/stations/make.py`, the plain table for a spot without one by `../tools/table/make.py`.

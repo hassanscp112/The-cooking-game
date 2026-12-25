@@ -15,7 +15,7 @@ func _says(ok: bool, what: String) -> void:
 
 
 ## how far a place is from the nearest station, table or thing of the camp; `but`: this one doesn't count
-func _gap(p: Vector2, but := "") -> float:
+func _gap(p: Vector2, but := "nothing") -> float:
 	var near := INF
 	for t in tables:
 		if t.spot != but:
@@ -63,10 +63,11 @@ func _ready() -> void:
 		_says(ok, "table %s stands on free, dry, level ground" % t.spot)
 	# the lanes: how wide it is between the cart and what stands round it
 	var cart := tables[0]
-	for l: Array in [["behind the cooks, at the left", Vector2(2.4, -0.74), Vector2(0, -1), 1.62], ["behind the cooks, at the right", Vector2(-1.4, -0.74), Vector2(0, -1), 1.62], ["at the left end", Vector2(1.72, -0.4), Vector2(1, 0), 1.14], ["at the right end", Vector2(-1.72, -0.4), Vector2(-1, 0), 1.14],
-			["before the cart", Vector2(-0.4, 0.74), Vector2(0, 1), 1.62], ["before the oven's mouth", Vector2(2.2, 2.2), Vector2(1, 0), 0.5]]:
+	for l: Array in [["behind the cooks, at the left", Vector2(1.5, -0.74), Vector2(0, -1), 2.4], ["behind the cooks", Vector2(-0.4, -0.74), Vector2(0, -1), 2.4], ["behind the cooks, at the right", Vector2(-1.5, -0.74), Vector2(0, -1), 2.4],
+			["at the left end", Vector2(1.72, -0.4), Vector2(1, 0), 2.0], ["at the right end", Vector2(-1.72, -0.4), Vector2(-1, 0), 2.0], ["at the left end, in front", Vector2(1.72, 0.7), Vector2(1, 0), 2.0], ["at the right end, in front", Vector2(-1.72, 0.7), Vector2(-1, 0), 2.0],
+			["before the cart", Vector2(-0.4, 0.74), Vector2(0, 1), 1.62], ["before the oven's mouth", Vector2(3.0, 3.2), Vector2(1, 0), 0.5]]:
 		var d := 0.02
-		while d < 4.0 and _gap(l[1] + l[2] * d, "") > 0.0 and Clearing.room_for(l[1] + l[2] * d).distance_to(l[1] + l[2] * d) < 0.03 or d < 0.03:
+		while d < 4.0 and _gap(l[1] + l[2] * d) > 0.0 and Clearing.room_for(l[1] + l[2] * d).distance_to(l[1] + l[2] * d) < 0.03 or d < 0.03:
 			d += 0.02
 		_says(d >= l[3], "%s: %.2f m wide, %.2f are needed" % [l[0], d, l[3]])
 	# one stands well at everything, and a friend passes behind
@@ -79,8 +80,8 @@ func _ready() -> void:
 	for t in tables.slice(1):
 		var c := Places.stand(t.spot)
 		_says(_gap(c) >= FEET - 0.02 and Clearing.room_for(c).distance_to(c) < 0.03 and Clearing.water_at(c) == -INF, "room for the cook at table %s, %.2f m from anything" % [t.spot, _gap(c)])
-	var end := tables[1]
-	_says(end.spot == "back_right" and end.mine(Places.GROUND.stove.at).distance_to(Vector2(-1.16, 0.06)) < 0.03, "the stove goes with its table: %s" % end.mine(Places.GROUND.stove.at))
+	var end: Table = tables.filter(func(t: Table) -> bool: return t.spot == "back_right")[0]
+	_says(end.mine(Places.GROUND.stove.at).distance_to(Vector2(-1.16, 0.06)) < 0.03, "the stove goes with its table: %s" % end.mine(Places.GROUND.stove.at))
 	# flood: where feet get to, 10 cm at a time
 	var seen := {}
 	var open: Array = [Vector2i(0, -12)]
@@ -95,7 +96,7 @@ func _ready() -> void:
 			if not seen.has(n) and (Vector2(n) * 0.1).length() < 12.0 and step.call(Vector2(n) * 0.1):
 				seen[n] = 1
 				open.append(n)
-	var goals := {"the stream": Vector2(0.65, -3.2), "the road": Vector2(0.4, 10.6), "the way to the pond": Vector2(-6.6, 3.4), "the way to the forest": Vector2(3.9, -2.6)}
+	var goals := {"the stream": Vector2(0.65, -3.2), "the road": Vector2(0.4, 10.6), "the way to the pond": Vector2(-6.6, 3.4), "the way to the forest": Vector2(3.2, -3.7)}
 	for s: Dictionary in Clearing.camp().seats:
 		goals["the seat at %.1f %.1f" % [s.at[0], s.at[2]]] = Vector2(s.stand[0], s.stand[2])
 	for g: String in Places.GROUND:
@@ -115,6 +116,12 @@ func _ready() -> void:
 	for w: Array in [["board", "end_right"], ["pot", "end_right"], ["board", "back_right"], ["back_right", "stove"], ["pan", "back_left"], ["manqal", "end_left"], ["end_left", "tannour"], ["end_left", "oven"], ["oven", "split_wood"], ["fire", "split_wood"], ["tea", "stream"], ["pot", "stream"], ["fire", "chopping"], ["pot", "fire"], ["tannour", "tower"], ["end_right", "spit"], ["end_right", "big_pot"], ["fire", "big_pot"], ["big_pot", "spit"], ["horse", "end_right"]]:
 		var m := _way(at[w[0]], at[w[1]], step)
 		_says(m < 9.0, "%s to %s: %.1f m, %.1f s" % [w[0], w[1], m, m / Stride.RUN])
+	# "i dont want to leave the cart and go to another station then i have to go around": from every place at the counter a straight line ends where you work
+	for x: float in [-1.4, -0.7, 0.0, 0.5, 1.1]:
+		for t in tables.slice(1):
+			var from := Vector2(x, -1.12)
+			var m := _way(from, Places.stand(t.spot), step)
+			_says(m < from.distance_to(Places.stand(t.spot)) * 1.15 + 0.1 and m < 7.0, "from the counter at x %.1f straight to %s: %.1f m, as the crow flies %.1f" % [x, t.spot, m, from.distance_to(Places.stand(t.spot))])
 	# what the cook sees: from every place at the counter to every seat and the fire
 	var hides := {}
 	for x: float in [-1.4, -0.7, 0.0, 0.5, 1.1]:

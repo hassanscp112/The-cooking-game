@@ -8,8 +8,8 @@ extends Node3D
 ## believes that a cook has something for it. lazy: 0 to 1. home: where it likes to sleep. likes: more than others do, or less, see CampCat._something_else()
 const WHO := {
 	Smoke = {body = "cat", fur = "smoke", voice = 0.80, long = 1.0, quick = 1.0, slow = 1.6, lazy = 0.5, home = Vector2(-0.6, 6.7), likes = {warm = 1.8, guest = 1.2}},      # the mother
-	Pepper = {body = "cat", fur = "pepper", voice = 0.74, long = 1.0, quick = 1.08, slow = 0.8, lazy = 0.3, home = Vector2(-4.7, 0.9), likes = {roam = 1.8, cook = 1.6, hunt = 2.2, warm = 0.7}},
-	Sesame = {body = "cat", fur = "sesame", voice = 0.88, long = 1.0, quick = 0.95, slow = 2.4, lazy = 0.7, home = Vector2(5.2, 1.6), likes = {log = 2.6, water = 1.8, cook = 0.6}},
+	Pepper = {body = "cat", fur = "pepper", voice = 0.74, long = 1.0, quick = 1.08, slow = 0.8, lazy = 0.3, home = Vector2(-2.9, 1.3), likes = {roam = 1.8, cook = 1.6, hunt = 2.2, warm = 0.7}},
+	Sesame = {body = "cat", fur = "sesame", voice = 0.88, long = 1.0, quick = 0.95, slow = 2.4, lazy = 0.7, home = Vector2(6.1, 1.0), likes = {log = 2.6, water = 1.8, cook = 0.6}},
 	Cumin = {body = "peg", fur = "cumin", voice = 0.62, long = 1.0, quick = 0.82, slow = 2.0, lazy = 0.85, home = Vector2(3.6, 6.9), likes = {warm = 2.2, guest = 2.0, nap = 1.6, roam = 0.4, log = 0.3, hunt = 0.0}},      # the old one
 	Saffron = {body = "kitten", fur = "saffron", voice = 1.06, long = 0.5, quick = 1.35, slow = 1.0, lazy = 0.45, home = Vector2(-0.6, 6.7), likes = {mother = 3.0, hunt = 2.5, log = 0.0, water = 0.4, roam = 0.6}},
 	Ash = {body = "kitten", fur = "ash", voice = 1.16, long = 0.5, quick = 1.35, slow = 1.4, lazy = 0.55, home = Vector2(-0.6, 6.7), likes = {mother = 4.0, hunt = 1.6, log = 0.0, water = 0.4, roam = 0.5}},
