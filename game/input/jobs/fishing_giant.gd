@@ -216,7 +216,11 @@ func _shoulder_to_shoulder() -> float:
 	var row := _g.pulling.keys().filter(func(who: int) -> bool: return who == f.cook.peer or _g.pulling[who] > 0.0 and f.cook.kitchen.cooks.has(who))
 	if row.size() < 2 or not f.cook.peer in row:
 		return 0.0
-	row.sort()
+	var cooks := f.cook.kitchen.cooks
+	var along := func(who: int) -> float: return (cooks[who] as Cook).place.dot(_across())
+	row.sort_custom(func(a: int, b: int) -> bool:                # each on the side where they came from
+		var d: float = along.call(a) - along.call(b)
+		return d < 0.0 if absf(d) > 0.08 else a < b)
 	return (row.find(f.cook.peer) - (row.size() - 1) * 0.5) * 0.46
 
 

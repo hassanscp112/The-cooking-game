@@ -14,7 +14,7 @@ play old a "start; port; until 2; bait cooked; rod 0; jetty 0.5; wait .3; cast; 
 play old b "wait 1; meet; until 2; wait 4; jetty 2.6; hold 30; cook; wait 0.4; cook; pond" &
 play alone a "start; bait cooked; rod 0; jetty 0.5; wait .3; cook; cast; near 3; fish 25; down; drag 0 .35 .12; land 15; cook; pond" &
 wait
-play slap a "start; port; until 2; go -10 -3; wait 9; cook; pond" &
+play slap a "start; port; until 2; go -12.6 -2.6; wait 9; cook; pond" &
 play slap b "wait 1; meet; until 2; wait 2; beside 1.2; wait .2; have catch_big; wait 1; beside 1.2; wait .3; cook; slap; cook; wait 1; cook; pond" &
 play fling a "start; port; until 2; bait dough; rod 0; jetty 0.4; wait .3; cast; near 2; fish 25; lift; wait .4; pond; wait .4; pond; wait 1.5; pond" &
 play fling b "wait 1; meet; until 2; wait 2; jetty 2.4; look 0 0.5; wait .3; catch 25; pond" &

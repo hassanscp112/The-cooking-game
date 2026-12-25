@@ -321,6 +321,23 @@ func _slaps() -> void:
 	f.grip = false
 	await wait(0.6)
 	check("slap", told("slap") == 1, told("slap"))
+	check("a carp only pushes", mate._sits <= 0.0, mate._sits)
+	k.vanish(it)
+	it = k.make("catch_grand", k.new_id(), Transform3D(Basis(), c.head + c.facing() * Vector3(0, -0.4, -0.6)))
+	it.fishing = pond
+	it.set_boss(k.me())
+	it.life = 0.1
+	f._start_take(it)
+	await wait(1.0)
+	mate.place = c.place + Vector2(ahead.x, ahead.z)
+	mate.head = Vector3(mate.place.x, c.head.y, mate.place.y)
+	await look_at(mate.head + Vector3.DOWN * 0.2)
+	f.grip = true
+	await drag(0.1, 0, 0.15)
+	await drag(-0.6, 0, 0.2)
+	f.grip = false
+	await wait(0.2)
+	check("and with the big one they land on their backside", told("slap") == 2 and mate._sits > 0.0, [told("slap"), mate._sits])
 	k.drop_cook(77)
 
 

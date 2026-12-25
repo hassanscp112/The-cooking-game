@@ -103,8 +103,8 @@ func _do(c: String) -> void:
 			r._tip_v = Vector3.UP * 5.0
 			r._lift(part.shoal.size_of(r.number))
 			f.grip = false
-		"tire":                                             # what is on the line has hardly any strength left
-			part.rods[nr].fresh = 0.31
+		"tire":                                             # tire [MUCH]: what is on the line has hardly any strength left, or so much
+			part.rods[nr].fresh = float(w[1]) if w.size() > 1 else 0.31
 		"catch":                                            # catch S: wait with empty hands until something flies into them
 			var me := main.kitchen.my_cook()
 			var t := 0.0
@@ -231,6 +231,11 @@ func _do(c: String) -> void:
 					s.at = Vector2(part.rods[nr].float_at.x - 3.0, part.rods[nr].float_at.z)
 					s.mode = Shoal.ROAM
 					s.shy = 0.0
+		"wake":                                             # wake LIFE: the giant on the grass has so much strength again
+			for g in main.kitchen.items:
+				if g is Giant:
+					g.life = float(w[1])
+					g._next = 0.8
 		"lively":                                           # for pictures: the giant never gets tired here, and throws nobody off
 			get_tree().process_frame.connect(func() -> void:
 				for g in main.kitchen.items:
