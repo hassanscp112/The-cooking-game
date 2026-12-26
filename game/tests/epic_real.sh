@@ -2,11 +2,14 @@
 # Three players over Epic's real service, each a guest of its own. Needs internet and the keys (tools/online/get.sh).
 #   tests/epic_real.sh together   they come with the code, a dough is pressed, the lumps are compared; a wrong code is refused. Half a minute
 #   tests/epic_real.sh sleep      a friend stands still for 11 s like a sleeping phone and comes back by themselves. Two minutes
+#   tests/epic_real.sh early      a friend with an empty shader cache types the code the moment the menu is there: everything is drawn, needs xvfb.
+#                                 Two and a half minutes without a graphics card, so only when asked for by name
 cd "$(dirname "$0")/.."
 [ -f online/keys.cfg ] || { echo "no keys here, see tools/online/README.md"; exit 1; }
 if [ -z "$1" ]; then for t in together sleep; do "tests/$(basename "$0")" $t || exit 1; done; exit 0; fi
 T=$(mktemp -d)
-play() { H="$T/home_$2"; mkdir -p "$H"; exec timeout 110 env HOME="$H" XDG_DATA_HOME="$H/d" XDG_CONFIG_HOME="$H/c" XDG_CACHE_HOME="$H/k" godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
+own() { H="$T/home_$1"; mkdir -p "$H"; exec timeout ${LONG:-110} env HOME="$H" XDG_DATA_HOME="$H/d" XDG_CONFIG_HOME="$H/c" XDG_CACHE_HOME="$H/k" "${@:2}" > "$T/$1" 2>&1; }
+play() { own "$2" godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1"; }
 bad() { echo "$1: $2"; grep -hE "^NET|^SUM|LINE CUT|SCRIPT ERROR|\[ERROR\]" "$T"/? | cut -c1-200; rm -r "$T"; exit 1; }
 need() { grep -qE "$2" "$T/$1" || bad "$1" "should say: $2"; }
 code() { for i in $(seq 60); do c=$(grep -oE "^NET code .* code [0-9]{6}" "$T/a" 2>/dev/null | grep -oE "[0-9]{6}$"); [ -n "$c" ] && return; sleep .5; done; bad a "no code from Epic"; }
@@ -38,6 +41,17 @@ sleep)
 	kill -STOP $g; sleep 11; kill -CONT $g
 	wait
 	need b "LINE CUT"; need a "NET 1 .*cooks 2 .*far1"; need b "NET 1 .*online true .*cooks 2"
+	;;
+early)
+	export LONG=240
+	play "start; untilcode; net code; until 2; meet in 2; go 3.87 0.15; on dough .4 0 .03 0; down; wait .5; drag .1 .05 .4; drag -.1 0 .3; up; wait .5; meet put 2; wait 2; sum; net e; meet end 2" a &
+	code
+	own b xvfb-run -a -s "-screen 0 1280x720x24" godot --resolution 640x360 res://tests/epic_early.tscn -- "$T" "early; join $c; until 2; painted; meet in 2; meet put 2; wait 2; sum; net e; meet end 2" &
+	wait
+	grep -h "^STEP" "$T/b"
+	need b "^EARLY [1-9]"; need a "presses [1-9]"; need b "presses [1-9]"; need b "STEP in the kitchen .*this cart 0"; need b "NET e .*online true .*cooks 2"; need a "NET e hosting true .*cooks 2.*far1"
+	grep -q "LINE CUT" "$T/b" && bad b "the line was cut"
+	[ "$(grep -ohE "presses [0-9]+" "$T/a" "$T/b" | sort -u | wc -l)" = 1 ] || bad all "the dough is different"
 	;;
 esac
 grep -hE "SCRIPT ERROR" "$T"/? && bad all "errors"
