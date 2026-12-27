@@ -80,7 +80,7 @@ func _bare_hand() -> void:
 
 func _wear() -> void:
 	var t := k.thing(Gather.TRUGS[0]) as Trug
-	check("two baskets hang at the cart", g.trugs().size() == 2 and t.hooked and not g.free_hook(0) and not g.free_hook(1))
+	check("two baskets hang at the cart, two at the pantry", g.trugs().size() == 4 and t.hooked and not g.free_hook(0) and not g.free_hook(1))
 	if f.hand().held:                                        # straight into the hanging basket
 		await stand(t.global_position, 0.75, Vector2(0.6, -1))
 		await look(t.global_position + Vector3.UP * 0.12)
@@ -477,7 +477,7 @@ func left_of(it: Item) -> float:
 func _over_again() -> void:
 	k.tidy()
 	await wait(0.5)
-	check("starting over: both baskets hang there empty", g.trugs().size() == 2 and g.trugs().all(func(t: Trug) -> bool: return t.hooked and t.things.is_empty()))
+	check("starting over: all baskets hang there empty", g.trugs().size() == 4 and g.trugs().all(func(t: Trug) -> bool: return t.hooked and t.things.is_empty()))
 	check("and everything grows again", left_in(patch("mint")) == patch("mint").plants.size())
 
 
