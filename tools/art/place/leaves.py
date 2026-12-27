@@ -385,6 +385,21 @@ def wild_green(have):
     return out
 
 
+def on_the_banks(have):
+    """and between the steep banks behind the east gate, where everybody walks by on the way to the next land"""
+    g = np.random.default_rng(23)
+    q = at._at + g.random((900, 2)) @ np.array([[6.6, 0.], [0., 9.6]]) @ np.stack([at._way, [-at._way[1], at._way[0]]]) + at._way * -.3 - np.array([-at._way[1], at._way[0]]) * 4.8
+    d = np.abs(at.road.at(q)[1])
+    want = .9 * step(at.HALF + .30, at.HALF + .45, d) * (.25 + .75 * step(4.6, 2.2, d)) * (at.near_trunk(q) > 1.1)
+    want = want * ~((at.past(q) < .9) & (d < 3.9))                        # the gate swings there
+    out = []
+    for i in np.flatnonzero(g.random(len(q)) < want):
+        size = .55 + .55 * g.random()
+        if all(np.hypot(q[i][0] - x, q[i][1] - z) > .62 * (size + s) for _, x, z, s, _ in have + out):
+            out.append(('Fern' if g.random() < .7 else 'Bush', q[i][0], q[i][1], size, g.random() * 6.28))
+    return out
+
+
 def drifts(q):
     """what floats moves a little to and fro, neighbours nearly together (look/leaf.gdshader): never 0, that means it lies on land"""
     return .2 + .7 * float(at.N1.fbm(at.lift(np.array([q]), 71.), .10, 2)[0])
