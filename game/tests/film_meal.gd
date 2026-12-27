@@ -82,3 +82,12 @@ func walk_to(p: Vector2, secs := 8.0) -> float:
 	f.walk = Vector2.ZERO
 	await wait(0.15)
 	return t
+
+
+## A take that is lost because one click went beside it would cost ten minutes: it tries again
+func press(p: Vector3, after := 1.0) -> void:
+	var empty := f.hand().held == null
+	await super(p, after)
+	if empty and f.hand().held == null:
+		print("AGAIN at %.2v: %s over %s" % [p, f.job, f.over])
+		await super(p + Vector3(0.02, 0.0, 0.0), after)

@@ -133,7 +133,8 @@ func _ladle() -> void:
 		var l := k.thing(Counter.FIRST + 2 + i)
 		check("a ladle stands in the pot", l in k.riders(p) and l.global_basis.y.y > 0.3, [l.global_position - p.global_position])
 		var grip: Vector3 = l.global_transform * Vector3(0, 0.38, 0.336)
-		await stand(p.global_position.x, -1.05, grip)
+		var from := Vector2(p.global_position.x, -1.05) if i == 0 else Vector2(p.global_position.x, p.global_position.z).move_toward(Places.stand("stoves"), 0.75)
+		await stand(from.x, from.y, grip)
 		for n in 3:                                          # while the head leans over the table
 			await wait(0.4)
 			f.look_to(l.global_transform * Vector3(0, 0.38, 0.336))
@@ -160,6 +161,7 @@ func _piles() -> void:
 	var low := thing("bowl", 4)                             # the one at the travelers' side
 	var top := k.make("bowl", k.new_id(), Transform3D(Basis(Vector3.UP, 1.0), low.global_position + Vector3.UP * 0.040))
 	await wait(1.5)
+	var stood := low.global_position.y
 	var d := top.global_position - low.global_position
 	check("a bowl stands in a bowl", Vector2(d.x, d.z).length() < 0.012 and d.y > 0.01 and d.y < 0.05 and top.global_basis.y.y > 0.995, [d, top.global_basis.y.y])
 	await stand(minf(low.global_position.x, 1.10), -1.10, top.global_position + Vector3(0, 0.05, 0))
@@ -167,7 +169,7 @@ func _piles() -> void:
 	await wait(0.4)
 	await click()
 	await wait(0.7)
-	check("the hand takes the upper one", f.hand().held == top and low.global_position.y < 1.02, [f.hand().held, low.global_position])
+	check("the hand takes the upper one", f.hand().held == top and low.global_position.y < stood + 0.003, [f.hand().held, low.global_position])
 	k.release(f.hand())
 	await wait(0.3)
 	k.remove_item(top.id)

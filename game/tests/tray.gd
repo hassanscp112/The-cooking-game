@@ -247,8 +247,8 @@ func _over_the_fire(from: Vector2) -> void:
 	print("  held at %v and %v" % [f.hand().use.origin, f.other().use.origin])
 	var big: Item = k.of("cauldron")[0]
 	var c := big.global_position
-	k.my_cook().place = Vector2(c.x - 0.15, c.z - 0.80)
-	k.my_cook().yaw = PI
+	k.my_cook().place = Vector2(c.x + 0.15, c.z + 0.80)
+	k.my_cook().yaw = 0.0
 	await wait(0.8)
 	wrists("on the way")
 	trace = OS.has_environment("TRACE")
@@ -304,8 +304,9 @@ func _empty_over_a_pot() -> void:
 		if v == pot:
 			await lift()
 		var c := v.global_position
-		k.my_cook().place = Vector2(c.x - 0.15, c.z - 0.80)
-		k.my_cook().yaw = PI
+		var far := -0.80 if v == pot else 0.80               # the tripod's free side is towards the counter
+		k.my_cook().place = Vector2(c.x + 0.1875 * far, c.z + far)
+		k.my_cook().yaw = PI if v == pot else 0.0
 		await wait(0.8)
 		await look(Vector3(c.x, k.rim_of(v) - 0.05, c.z))
 		f.grip = true

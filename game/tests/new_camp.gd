@@ -67,7 +67,12 @@ func _meal() -> void:
 	check("the knife pushes it all onto the tray", on >= cut.size() - 2, "%d of %d, %s" % [on, cut.size(), f.job])
 	await press(ToolRest.stand * Vector3(-0.10, 0.04, -0.08), 1.0)
 	check("the knife is back on its rest", f.hand().held == null, f.hand().held)
-	await press(tray.global_transform * Vector3(0.12, 0.02, 0.10), 1.6)
+	var edge := Vector3.ZERO                                  # where no slice lies
+	for q: Vector3 in [Vector3(0.21, 0.02, 0.13), Vector3(0.21, 0.02, -0.13), Vector3(-0.21, 0.02, 0.13), Vector3(-0.21, 0.02, -0.13), Vector3(0.21, 0.02, 0), Vector3(-0.21, 0.02, 0)]:
+		var room := cut.filter(func(o: Variant) -> bool: return is_instance_valid(o)).map(func(o: Item) -> float: return o.global_position.distance_to(tray.global_transform * q)).min() as float
+		if edge == Vector3.ZERO or room > edge.y:
+			edge = Vector3(q.x, room, q.z)
+	await press(tray.global_transform * Vector3(edge.x, 0.02, edge.z), 1.6)
 	check("the tray is in both hands", tray.holders.size() == 2, tray.holders.size())
 	t = await walk_to(Vector2(1.6, -4.4)) + await walk_to(Vector2(0.05, -4.72))
 	check("to the tripod with it", c.place.distance_to(Vector2(0.05, -4.72)) < 0.30, "%.1f s, %v" % [t, c.place])

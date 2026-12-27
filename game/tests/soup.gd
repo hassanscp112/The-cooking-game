@@ -971,8 +971,8 @@ func _the_bucket() -> void:
 	var b := thing("bucket")
 	var home := b.global_position
 	check("the bucket stands on the ground by the water", absf(home.y - Clearing.high(Vector2(home.x, home.z))) < 0.02 and b.global_basis.y.y > 0.99, home)
-	check("and near it", l.water_at(Vector3(home.x - 0.5, 0, home.z - 0.7)) > -INF, home)
-	await stand(0.45, -2.30)
+	check("and near it", Vector2(home.x, home.z).distance_to(Places.ground("trough").at) < 1.6, home)
+	await stand(home.x, home.z + 0.65)
 	k.my_cook().yaw = 0.0
 	await pick(b, Vector3(0, 0.1, 0))
 	await wait(0.5)
@@ -982,9 +982,9 @@ func _the_bucket() -> void:
 	check("which lies in the hand over it", palm.y - up.origin.y > 0.15 and Vector2(palm.x - up.origin.x, palm.z - up.origin.z).length() < 0.06, palm - up.origin)
 	await _dip_it(b)
 	check("a click on the water fills it", ml(b) > Hollow.of(b).room * 0.9 and l.brews[b.id].parts.keys() == ["water"], [ml(b), Hollow.of(b).room])
-	check("and it comes out upright", b.global_basis.y.y > 0.97 and b.global_position.y - b.deep() > l.water_at(Vector3(0.65, 0, -3.95)), [b.global_basis.y.y, b.global_position.y])
+	check("and it comes out upright", b.global_basis.y.y > 0.97 and b.global_position.y - b.deep() > WaterTrough.TOP, [b.global_basis.y.y, b.global_position.y])
 	var had := ml(b)
-	k.my_cook().place = Vector2(0.65, -2.2)
+	k.my_cook().place = Vector2(-1.8, -7.6)
 	await wait(1.0)
 	k.my_cook().place = OnTable.by("fire", Vector2(0, 3.0))
 	await wait(1.0)
@@ -1003,21 +1003,21 @@ func _the_bucket() -> void:
 	check("and cools it", l.brews[big.id].heat < warm - 2.0, [warm, l.brews[big.id].heat])
 	k.flat.grip = false
 	await wait(0.6)
-	await look_at_place(func() -> Vector3: return Vector3(0.9, 0.05, 2.6))
+	await look_at_place(func() -> Vector3: return OnTable.beside("fire", Vector3(0.9, 0.05, 2.6)))
 	await click()
 	await wait(0.8)
 	check("it can be put on the ground anywhere", held() == null and b.global_position.y < 0.15 and b.global_basis.y.y > 0.97, [held(), b.global_transform])
 	await wait(2.5)
-	check("and stays there", Vector2(b.global_position.x - 0.9, b.global_position.z - 2.6).length() < 0.5, b.global_position)
+	check("and stays there", Vector2(b.global_position.x, b.global_position.z).distance_to(OnTable.by("fire", Vector2(0.9, 2.6))) < 0.5, b.global_position)
 
 
-## goes to the pool with what is in the hand, and clicks on the water
+## goes to the trough with what is in the hand, and clicks on the water
 func _dip_it(_v: Item) -> void:
 	var c := k.my_cook()
-	c.place = Vector2(0.65, -3.28)
+	c.place = Places.ground("trough").cook
 	c.yaw = 0.0
 	await wait(0.3)
-	await look_at_place(func() -> Vector3: return Vector3(0.65, l.water_at(Vector3(0.65, 0, -3.95)), -3.95))
+	await look_at_place(func() -> Vector3: return Places.at("trough") * Vector3(0, WaterTrough.TOP, 0))
 	await click()
 	await wait(3.6)
 

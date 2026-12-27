@@ -158,14 +158,15 @@ func _full() -> void:
 
 
 ## places on the cook's side of the counter, the ones with most room first
+## where most room is on the table for cutting: only there one empties a basket
 func bare_table() -> Array:
 	var all := []
-	for i in 29:
-		for z: float in [-0.60, -0.50, -0.40]:
-			var p := Vector3(-1.40 + i * 0.10, Kitchen.TOP, z)
-			var room := 1.5 - absf(p.x)
+	for i in 13:
+		for off: float in [-0.20, -0.10, 0.0]:
+			var p := Places.on_table("cutting", -0.60 + i * 0.10, off, Kitchen.TOP)
+			var room := 0.80 - absf(-0.60 + i * 0.10)
 			for it in k.items:
-				if absf(it.global_position.y - Kitchen.TOP) < 0.3:
+				if it.kind != "board" and absf(it.global_position.y - Kitchen.TOP) < 0.3:
 					room = minf(room, Vector2(it.global_position.x - p.x, it.global_position.z - p.z).length() - it.wide())
 			all.append([room, p])
 	all.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
@@ -176,7 +177,7 @@ func _tip() -> void:
 	var t := mine()
 	var kinds := t.things.map(func(e: Dictionary) -> String: return e.kind)
 	for p: Vector3 in bare_table().slice(0, 12):             # coals or a slate may stand there
-		k.my_cook().place = Vector2(p.x, -1.2)
+		k.my_cook().place = Vector2(p.x, p.z).move_toward(Places.stand("cutting"), 0.62)
 		await look(p)
 		if f.job == "pour":
 			break
@@ -288,7 +289,7 @@ func _ground() -> void:
 func _swap() -> void:
 	var t := k.thing(Gather.TRUGS[0]) as Trug
 	var u := k.thing(Gather.TRUGS[1]) as Trug
-	await stand(u.global_position, 0.8, Vector2(-0.6, -1))
+	await stand(u.global_position, 0.8, Vector2(1, -0.2))
 	await look(u.global_position + Vector3.UP * 0.05)
 	await press()
 	await wait(0.7)
