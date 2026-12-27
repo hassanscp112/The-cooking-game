@@ -37,8 +37,9 @@ static func hangs(it: Item) -> bool:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	if _busy:
-		return _it if is_instance_valid(_it) else null
+	if _busy and is_instance_valid(_it):
+		return _it
+	_busy = false
 	var t := _tannour()
 	if held == null or t == null or not t.meant(hit) or not hangs(held):
 		return null
