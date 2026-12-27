@@ -54,7 +54,7 @@ var foods := {
 	dill = {axis = 2, hard = 0.002, skins = 0, snap = 1.0, glide = 1.1, saw = false, opens = 0.03, falls = 0.5, out = Color(0.40, 0.50, 0.24), juice = 0.12, density = 3300.0, spray = 0.0, sound = "leaf", leaves = true, scrap = 0.25,
 		paint = "res://cutting/art/dill.png", done = Color(0.88, 0.74, 0.50), pale = 0.25, tint = Color(0.94, 0.84, 0.52), lift = 0.85},
 	chicken = {axis = 2, hard = 0.004, skins = 1, snap = 1.0, glide = 0.35, saw = false, opens = 0.12, falls = 0.5, out = Color(0.86, 0.74, 0.46), juice = 0.55, density = 1050.0, spray = 0.0, sound = "meat",
-		paint = "res://cutting/art/chicken.png", browns = 0.85, dark = Color(0.36, 0.18, 0.07), light = Color(0.86, 0.62, 0.36), pale = 0.30, tint = Color(0.98, 0.90, 0.74),
+		paint = "res://cutting/art/chicken.png", browns = 1.0, fibres = 0.90, dark = Color(0.54, 0.41, 0.26), light = Color(0.88, 0.80, 0.62), pale = 0.30, tint = Color(0.98, 0.90, 0.74),
 		bone = [Vector3(0, 0.0485, -0.0806), Vector3(0, 0.0100, 0.0832), 0.0068], off_bone = {meat = "Chicken_Meat", bone = "chicken_bone", at = Transform3D(Basis(Vector3.RIGHT, 0.23081), Vector3(0, 0.01785, -0.00275))}},
 	chicken_bone = {axis = 2, hard = 0.0, skins = 0, snap = 1.0, glide = 0.0, saw = false, opens = 0.0, falls = 0.0, out = Color(0.90, 0.82, 0.60), juice = 0.1, density = 1200.0, spray = 0.0, sound = "bone", never = true,
 		paint = "res://cutting/art/chicken_bone.png", done = Color(0.98, 0.94, 0.84), pale = 0.4, tint = Color(1.0, 0.97, 0.88)},
@@ -69,7 +69,7 @@ var foods := {
 	pomegranate_rind = {axis = 2, hard = 0.0, skins = 0, snap = 1.0, glide = 0.0, saw = false, opens = 0.0, falls = 0.8, out = Color(0.60, 0.42, 0.20), juice = 0.05, density = 620.0, spray = 0.0, sound = "soft", never = true, husk = true,
 		paint = "res://cutting/art/pomegranate_rind.png", done = Color(0.86, 0.78, 0.60), pale = 0.35, tint = Color(0.86, 0.72, 0.52)},
 	marinated_beef = {axis = 2, hard = 0.004, skins = 0, snap = 1.0, glide = 0.10, saw = true, opens = 0.16, falls = 0.45, out = Color(0.62, 0.38, 0.26), juice = 0.60, density = 1050.0, spray = 0.0, sound = "meat", sheets = true,
-		paint = "res://cutting/art/marinated_beef.png", browns = 1.0, dark = Color(0.27, 0.125, 0.06), light = Color(0.63, 0.44, 0.27)},
+		paint = "res://cutting/art/marinated_beef.png", browns = 1.0, fibres = 1.0, dark = Color(0.22, 0.135, 0.090), light = Color(0.48, 0.36, 0.25)},
 	marinated_chicken = {axis = 2, hard = 0.004, skins = 0, snap = 1.0, glide = 0.10, saw = true, opens = 0.16, falls = 0.45, out = Color(0.78, 0.60, 0.30), juice = 0.50, density = 1050.0, spray = 0.0, sound = "meat", sheets = true,
 		paint = "res://cutting/art/marinated_chicken.png", browns = 1.0, dark = Color(0.42, 0.22, 0.08), light = Color(0.80, 0.64, 0.42)},
 }

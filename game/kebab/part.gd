@@ -36,7 +36,7 @@ var cards := {
 
 ## how they take the knife, see cutting/foods.gd
 var foods := {
-	lamb = {paint = "res://kebab/lamb.png", axis = 2, hard = 0.004, skins = 0, snap = 1.0, glide = 0.14, saw = true, opens = 0.16, falls = 0.45, out = Color(0.62, 0.38, 0.26), juice = 0.70, density = 1050.0, spray = 0.0, sound = "meat", browns = 1.0, dark = Color(0.27, 0.125, 0.06), light = Color(0.68, 0.44, 0.25)},
+	lamb = {paint = "res://kebab/lamb.png", axis = 2, hard = 0.004, skins = 0, snap = 1.0, glide = 0.14, saw = true, opens = 0.16, falls = 0.45, out = Color(0.62, 0.38, 0.26), juice = 0.70, density = 1050.0, spray = 0.0, sound = "meat", browns = 1.0, fibres = 1.0, dark = Color(0.23, 0.145, 0.100), light = Color(0.49, 0.37, 0.27)},
 	tail_fat = {paint = "res://kebab/tail_fat.png", axis = 2, hard = 0.002, skins = 0, snap = 1.0, glide = 0.45, saw = false, opens = 0.10, falls = 0.55, out = Color(0.86, 0.72, 0.42), juice = 0.45, density = 940.0, spray = 0.0, sound = "soft", browns = 0.8, dark = Color(0.40, 0.21, 0.08), light = Color(0.83, 0.62, 0.32)},
 }
 ## made by tools/art/kebab_food.py
