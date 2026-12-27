@@ -108,6 +108,11 @@ func frame(_dt: float, _drag: Vector2) -> Transform3D:
 	return Transform3D()
 
 
+## Asked before every frame(): what it works on is gone, a friend ate it or carried it off. Then it is over at once
+func lost() -> bool:
+	return false
+
+
 ## where the head looks and leans to while this runs
 func work_at() -> Vector3:
 	return Vector3.ZERO
@@ -147,6 +152,14 @@ func end(_moved: float, _seconds: float) -> void:
 ## Asked after end(): true while it still finishes something by itself, for a second at most. Until then the hand stays at it
 func busy() -> bool:
 	return false
+
+
+## What it was still doing by itself after a click (its `_busy` or `_self`) is over: the hand leads no longer, or has something else in it now.
+## All jobs are told, so none has to ask in fits() whether what it gets is still the thing it began with
+func forget() -> void:
+	for own: StringName in [&"_busy", &"_self"]:
+		if get(own) is bool:
+			set(own, false)
 
 
 ## Asked when it is over: a click that meant "take this" gives it back here, and the empty hand takes it

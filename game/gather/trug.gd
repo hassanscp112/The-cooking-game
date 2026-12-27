@@ -235,6 +235,13 @@ func hangs_at(at: Transform3D) -> void:
 			global_transform = at
 
 
+## It stands on something that moves, like the balance in a shop, and goes along with it
+func ride_on(was: Transform3D, now: Transform3D) -> void:
+	_to = (now * was.affine_inverse() * _to).orthonormalized()
+	if _t >= 9.0:
+		global_transform = _to
+
+
 ## Somebody tips it out: its rim is here, and so far over
 func tip_at(at: Transform3D, still := 0.35) -> void:
 	_held_at = at

@@ -14,8 +14,8 @@ enum { WAIT, FILL, DONE }
 
 var _g: Gather
 var _p: Pantry
-var _on: Pantry.Crate
-var _it: Item
+var _on: Variant                 # the crate, and the one on top of it: both may be gone by now
+var _it: Variant
 var _aim := Vector3.ZERO
 var _see := Vector3.ZERO
 var _from := Vector3.ZERO        # where you pressed
@@ -25,7 +25,7 @@ var _next := 0.0
 var _moved := 0.0
 var _got := 0
 var _left := false
-var _trug: Trug
+var _trug: Variant
 var _full := 0.0
 
 
@@ -94,7 +94,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 				h.mood = "reach"
 				h.reach_to = _it
 				h.near = 0.4 * _t / STAY
-				var to := _it.global_transform * _it.easy_grip(h.side, _it.global_transform.affine_inverse() * _aim, _it.global_basis.inverse() * f._arm(_aim, h.side))
+				var to: Transform3D = _it.global_transform * _it.easy_grip(h.side, _it.global_transform.affine_inverse() * _aim, _it.global_basis.inverse() * f._arm(_aim, h.side))
 				return Transform3D(to.basis, to.origin + Vector3.UP * 0.05)
 			return h.held.global_transform if h.held else h.aim
 		FILL:
@@ -186,13 +186,22 @@ func _one() -> void:
 	_take.call_deferred(_it)
 
 
-func _take(it: Item) -> void:
+func _take(it: Variant) -> void:
 	if not is_instance_valid(it) or it.holders:
 		return
 	if f.hand().held == null:
 		f._start_take(it)
 	elif f._could_take(it):
 		f._take_too(it)
+
+
+func lost() -> bool:
+	return not is_instance_valid(_on)
+
+
+## the hand has something else to do now
+func forget() -> void:
+	_state = DONE
 
 
 func pace() -> float:

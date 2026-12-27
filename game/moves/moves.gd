@@ -219,7 +219,7 @@ func lift(station: String) -> Lifted:
 				all.append(t)
 	for p in kitchen.who("station_takes"):
 		all.append_array(p.station_takes(station))
-	for n: Node3D in all:
+	for n: Variant in all:
 		if is_instance_valid(n) and not u.nodes.has(n):
 			u.nodes[n] = inv * n.global_transform
 	for b in kitchen.blocks.duplicate():
@@ -255,7 +255,7 @@ func pose(station: String, to: Transform3D) -> void:
 	if u == null or to.is_equal_approx(u.now):
 		return
 	u.now = to
-	for n: Node3D in u.nodes:
+	for n: Variant in u.nodes:
 		if is_instance_valid(n):
 			n.global_transform = to * u.nodes[n]
 			n.reset_physics_interpolation()
@@ -264,7 +264,7 @@ func pose(station: String, to: Transform3D) -> void:
 		var q: Vector3 = to * Vector3(t[1].x, 0, t[1].y)
 		t[0].at = Vector2(q.x, q.z)
 		t[0].turn = turn + t[2]
-	for it: Item in u.shelved:
+	for it: Variant in u.shelved:
 		if is_instance_valid(it) and it.shelved:
 			it.global_transform = to * u.shelved[it]
 			it.reset_physics_interpolation()
@@ -279,15 +279,15 @@ func put(station: String, to: Transform3D, stood := {}) -> void:
 	var u := lift(station)
 	var by := to * u.base.affine_inverse()
 	pose(station, to)
-	for it: Item in stood:
+	for it: Variant in stood:                                # one of them may be eaten by now
 		if is_instance_valid(it) and it.holders.is_empty() and it.inside == null:
 			it.global_transform = to * stood[it]
 			it._goal = it.global_transform
 			it.reset_physics_interpolation()
-	for it: Item in u.homes:
+	for it: Variant in u.homes:
 		if is_instance_valid(it):
 			it.home = to * u.homes[it]
-	for it: Item in u.shelved:
+	for it: Variant in u.shelved:
 		if is_instance_valid(it) and it.shelved:
 			it._goal = it.global_transform
 	for p: Array in kitchen._laid:

@@ -137,14 +137,14 @@ func _set_bowls(spot: Callable) -> void:
 	var home := where.affine_inverse()
 	var wood := SurfaceTool.new()
 	var clay := SurfaceTool.new()
-	wood.append_from(Paint.part("res://pizza/toppings.glb", "Shelf").mesh, 0, Transform3D())
+	wood.append_from(Paint.mesh("res://pizza/toppings.glb", "Shelf"), 0, Transform3D())
 	var x := -0.018
 	for kind: String in Strewn.KINDS:
 		if Strewn.KINDS[kind].part == "":
 			continue
 		var stands: Transform3D = spot.call(x, 0.070, x * 7.0)
 		var at_ := home * stands
-		clay.append_from(Paint.part("res://pizza/pizza.glb", "Crock").mesh, 0, at_ * Transform3D(Basis().scaled(Vector3.ONE * BOWL), Vector3.ZERO))
+		clay.append_from(Paint.mesh("res://pizza/pizza.glb", "Crock"), 0, at_ * Transform3D(Basis().scaled(Vector3.ONE * BOWL), Vector3.ZERO))
 		wood.append_from(Shreds.heap(0.054, 0.016, Strewn.KINDS[kind].heap, 5, Strewn.shape(kind), Strewn.shade(kind)), 0, at_ * Transform3D(Basis(), Vector3(0, 0.041, 0)))
 		_tub(kind, stands, 0.064, 0.054, 0.052)
 		x += 0.133
@@ -268,7 +268,7 @@ func _physics_process(dt: float) -> void:
 			if not o.freeze and not o.afloat and o.mine() and edible(o):
 				_touch_down(o)
 	for id: int in all.keys():
-		var p: Pizza = all[id]
+		var p: Variant = all[id]
 		if not is_instance_valid(p) or kitchen.thing(id) == null:
 			all.erase(id)
 			continue

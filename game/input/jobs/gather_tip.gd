@@ -6,7 +6,7 @@ const BACK := 0.34               # so long the hands stay on it after that, seco
 const EDGE := 0.26               # so far from the edge of the table the heap lands: what rolls still stays up there
 
 var _g: Gather
-var _on: Trug
+var _on: Variant                 # the basket, it may be gone by now
 var _aim := Vector3.ZERO
 var _t := 0.0
 var _wait := 0.0
@@ -91,5 +91,9 @@ func left(_dt: float) -> Variant:
 	return f.other().clasp(_held * Vector3(-0.118, 0.012, 0.03), _held.basis.z, 0.014)
 
 
+func lost() -> bool:
+	return not is_instance_valid(_on)
+
+
 func busy() -> bool:
-	return _back < BACK and _t < 6.0
+	return is_instance_valid(_on) and _back < BACK and _t < 6.0

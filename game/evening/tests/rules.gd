@@ -106,10 +106,11 @@ func _faces() -> void:
 	for g: Dictionary in Worth.gifts():
 		if Gifts.there(g):
 			brought.append_array(g.get("foods", []))
+	brought.append_array(Worth.WARES.keys())
 	for k: String in brought.duplicate():
 		brought.append_array(Pantry.lines().get(k, {}).get("also", []))
 	var never := Pantry.lines().keys().filter(func(k: String) -> bool: return k not in brought)
-	check("and every food in the pantry is brought by somebody, one day", never.is_empty(), never)
+	check("and every food in the pantry is in a shop, or brought by somebody, one day", never.is_empty(), never)
 	print("       in no group: ", Larder.ALL.keys().filter(func(k: String) -> bool: return not Judge.GROUPS.values().any(func(g: Array) -> bool: return k in g)))
 	for k: String in Judge.BAD:
 		check("a line for %s" % k, Judge.BAD[k].size() > 0)
@@ -380,7 +381,7 @@ func _words() -> void:
 	for m: Dictionary in Kids.MINDS + Kids.OWN.kid_egg:
 		all.append_array(m.say)
 	all.append_array(Kids.YES + Kids.SAME + Kids.LOVED + Kids.HOT + Kids.AFTER.values())
-	all.append_array(Judge.YES + Judge.LOVED + Judge.HOT + Judge.AGAIN + Judge.RICHER + Wishes.HEARD)
+	all.append_array(Judge.YES + Judge.CUT + Judge.LOVED + Judge.HOT + Judge.AGAIN + Judge.RICHER + Wishes.HEARD)
 	for lines: Array in Wishes.BACK.values():
 		all.append_array(lines)
 	for k: String in Judge.TASTES:

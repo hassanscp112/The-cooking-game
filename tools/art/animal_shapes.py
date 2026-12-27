@@ -58,7 +58,7 @@ class Sheep:
     ROUND = 0.                                               # and less again on the round of the hind leg, where the meat lies open
     TAIL_FAT = 3.
     TAIL_IN = True                                           # its root sits in the rump. Else it only lies on it, on one side: the other side is the same turned round
-    FLESH, TALLOW = ('#74352b', '#a05a48'), ('#d9ccb2', '#fbf5e6')      # dark and light of the meat, and of the fat on it
+    FLESH, TALLOW = ('#5e1f19', '#8a392d'), ('#d9ccb2', '#fbf5e6')      # dark and light of the meat, and of the fat on it
     SEAM = 2.4                                               # so far the shade reaches into a fold
     ROOM = .62                                               # the empty chest is no black hole
 
@@ -219,13 +219,13 @@ class Sheep:
             k = s.rib(p)
             low = step(8.6, 6.2, y)
             low = low * (1 - step(3.6, 1.8, x) * step(5, 6.5, y))      # they fade out before they reach the backbone
-            f = f + low * (1.0 * k - .16)                    # every rib pale, the meat between them dark
+            f = f + low * (1.15 * k - .60)                   # every rib pale, the meat between them dark and wider than they are: white stripes with a little red between them are bacon
             within = step(.1, .5, -(n[:, 0] * np.sign(p[:, 0]) * x / 10 + n[:, 1] * (y + 2) / 12) / np.maximum(np.hypot(x / 10, (y + 2) / 12), .05))
-            f = f * (1 - within) + within * (.02 + .75 * k)  # and from within one sees them too
+            f = f * (1 - within) + within * (-.52 + .75 * k)  # and from within one sees them too
             bone = bone * (1 - within)
         return f - np.maximum(s.LEAN, s.RED.get(part, 0.)) * (1 - bone), bone
 
-    RED = dict(shoulder=.62, leg=.50, neck=.34)              # single in a hand they have to be meat at first sight: dark red with streaks of fat
+    RED = dict(shoulder=.62, leg=.50, neck=.34, ribs=.45)              # single in a hand they have to be meat at first sight: dark red with streaks of fat
 
     def bare(s, p, pts):
         """1 where the bone looks out of the end of a shank, the meat ends there in a ragged line"""
@@ -328,7 +328,7 @@ class Goat(Sheep):
     RUMP = [(0, 4.6, 22, 3.2), (0, 4.4, 31, 3.6), (0, 2.6, 36.0, 3.4), (0, -4.0, 36.4, 3.2)]
     LEAN, ROUND, TAIL_FAT = .62, .5, -.45
     ROOT = .8
-    FLESH, TALLOW = ('#66291f', '#924a3a'), ('#d8cfba', '#f8f1e2')
+    FLESH, TALLOW = ('#571b15', '#823327'), ('#d8cfba', '#f8f1e2')
     CORDS = [(-45.0, [(0, 2.9, 4.3)]), (44.5, [])]
     PLAN = dict(Sheep.PLAN,
         neck=dict(at=(0, .6, -35.5), z=(0, .0, -1), lo=(-9, -14, -53), hi=(9, 11, -32), tris=300, joint=(0, 0, -35.5), out=(0, 0, -1), bone=[(0, 2.2, -36), (0, 3.2, -47)]),
@@ -361,7 +361,7 @@ class Calf(Sheep):
     RIBS = 11
     LEAN, ROUND, TAIL_FAT = .50, .5, -.35
     ROOT = .7
-    FLESH, TALLOW = ('#6e2b22', '#9a4d3c'), ('#d8c694', '#f3e6bf')
+    FLESH, TALLOW = ('#631f19', '#8e372c'), ('#d8c694', '#f3e6bf')
     TAIL_IN = False
     CORDS = [(-42.0, [(0, 1.6, 6.1)]), (45.0, [])]
     PLAN = dict(Sheep.PLAN,

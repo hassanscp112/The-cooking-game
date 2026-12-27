@@ -689,17 +689,23 @@ def build(f, folder):
         dots -= .03
         assert dots > .8, 'too much cloth for one picture'
     now['dots'] = dots
-    VV, TT, o = [], [], 0
-    for q in parts:
-        if getattr(q, 'mesh', None):                        # may be taken off in the game: leaves no shadow on what is under it
-            continue
-        v, t = fine(q) if q.net is not None else (q.v, q.t)
-        VV.append(v), TT.append(t + o)
-        o += len(v)
-    sky = Sky(np.concatenate(VV), np.concatenate(TT))
+    alone = all(getattr(q, 'mesh', None) for q in parts)    # nobody wears any of it: loose things, each for itself, without bones
+
+    def around(these):
+        VV, TT, o = [], [], 0
+        for q in these:
+            v, t = fine(q) if q.net is not None else (q.v, q.t)
+            VV.append(v), TT.append(t + o)
+            o += len(v)
+        return Sky(np.concatenate(VV), np.concatenate(TT))
+    if alone:
+        skies = {name: around([q for q in parts if q.mesh == name]) for name in {q.mesh for q in parts}}
+    else:                                                   # what has a mesh of its own may be taken off in the game: leaves no shadow on what is under it
+        body = around([q for q in parts if not getattr(q, 'mesh', None)])
     im = np.zeros((SIZE, SIZE, 3)) + .2
     groups = {}                                             # a part with a name of its own (`mesh`) becomes a mesh of its own
     for q in parts:
+        sky = skies[q.mesh] if alone else body
         out, o = groups.setdefault(getattr(q, 'mesh', None) or f.name.capitalize(), ([[] for _ in range(7)], [0]))
         m, n, t = split(q.v, q.t, q.crease)
         src = getattr(q, 'like', q)
@@ -713,7 +719,7 @@ def build(f, folder):
                 s = max(w, h)
                 at = dict(p=q.v[m], n=n, u=q.uv[m][:, 0], v=q.uv[m][:, 1], **{k: a[m] for k, a in q.at.items()})
 
-                def paint(a, q=q):
+                def paint(a, q=q, sky=sky):
                     nn = a['n'] / np.maximum(np.linalg.norm(a['n'], axis=1, keepdims=True), 1e-9)
                     relief = 1.
                     if q.net is not None:
@@ -738,11 +744,11 @@ def build(f, folder):
             a.append(b)
         o[0] += len(m)
     G = Glb()
-    skin = G.skeleton(f.names, f.parents, [f.where[b] * .01 * f.size for b in f.names])
+    skin = None if alone else G.skeleton(f.names, f.parents, [f.where[b] * .01 * f.size for b in f.names])
     paint = G.material(f.name)
     for name, (out, _) in groups.items():
         v, n, uv, t, k, w, g = [np.concatenate(a) for a in out]
-        G.add(name, v, n, uv, t, paint, skin, k, w, colours=g)
+        G.add(name, v, n, uv, t, paint, *(() if alone else (skin, k, w)), colours=g)
     G.save(os.path.join(folder, f.name + '.glb'))
     picture(os.path.join(folder, f.name + '.png'), im)
     if '--parts' in sys.argv:
@@ -753,14 +759,14 @@ def build(f, folder):
     print('%s: %s triangles, %d points, %d bones, %.2f dots a cm, %.2f m high' % (f.name, ' + '.join(map(str, size.values())), sum(o[0] for _, o in groups.values()), len(f.names), dots, high))
 
 
-def peek(folder, name, path, size=(300, 520), angles=(25, 90, 180, 300), zoom=1., high=None):
-    """a quick look from a few sides without the game"""
+def peek(folder, name, path, size=(300, 520), angles=(25, 90, 180, 300), zoom=1., high=None, mesh=0):
+    """a quick look from a few sides without the game. mesh: which one of the file"""
     import json, struct
     b = open(os.path.join(folder, name + '.glb'), 'rb').read()
     k = struct.unpack('<I', b[12:16])[0]
     j = json.loads(b[20:20 + k])
     raw = b[28 + k:]
-    pr = j['meshes'][0]['primitives'][0]
+    pr = j['meshes'][mesh]['primitives'][0]
 
     def get(i, ty, c):
         a = j['accessors'][i]

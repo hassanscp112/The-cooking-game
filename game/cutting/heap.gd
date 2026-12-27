@@ -323,7 +323,7 @@ func _tell() -> void:
 	for id: int in _new:
 		var ids := PackedInt32Array()
 		var seats: Array[Transform3D] = []
-		for o: Item in _new[id]:
+		for o: Variant in _new[id]:
 			if is_instance_valid(o) and o.inside:
 				ids.append(o.id)
 				seats.append(_hops[o.id][1] if _hops.has(o.id) else o.seat)

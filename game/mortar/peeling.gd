@@ -254,7 +254,7 @@ func _show(food: Food, far: float, falls: bool) -> void:
 
 func _forget(id: int) -> void:
 	if views.has(id):
-		var v: View = views[id]
+		var v: Variant = views[id]
 		views.erase(id)
 		if is_instance_valid(v):
 			for o: MeshInstance3D in v.strips + [v.hat] as Array[MeshInstance3D]:

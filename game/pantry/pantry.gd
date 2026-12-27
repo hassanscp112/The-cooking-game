@@ -36,6 +36,8 @@ const MORNING := ["carrot", "onion", "mushroom", "meat", "salt", "spoon"]      #
 ##                                                                      `also`: what comes along with it, a line of its own
 ##      figs = {at = Vector3(-3.4, 0.9, 90), under = 3},                on top of so many empty crates on the ground
 ##      dill = {by = "back_left", at = Vector3(1.3, 0.2, 0), under = 3},     the same beside a table of core/places.gd: `at` is by its middle and turn, and moves with it
+##      lamb = {at = ..., floor = 0.94, needs = "Manqal", without = {by = "end_right", at = Vector3(1.31, 0.22, 0), under = 3}}    its shelf belongs to that
+##                                                                      piece of the kitchen: as long as the cooks don't have it, it stands somewhere else
 ## `floor`: how high it stands, the counter if there is nothing. `own`: a script that extends Pantry.Crate and makes its body and its look itself in build(), like the reed basket of the carp
 const CRATES := [
 	["carrot", Vector2(0, 3), [[-0.035, 0.108, -0.010, 0, 14, 0], [0.050, 0.110, 0.006, 0, 172, 0]]],
@@ -75,6 +77,8 @@ class Crate:
 	var kitchen: Kitchen
 	var block := Vector3.INF                 # on the ground: nobody walks through it
 	var by := ""                             # the table it stands at
+	var needs := ""                          # the piece of the kitchen whose shelf it is
+	var without := false                     # and that one isn't here
 
 	func gives(p: Vector3) -> Item:
 		var best: Item = null
@@ -108,21 +112,30 @@ static func lines() -> Dictionary:
 			if l.has("thing") and not Cards.all.has(l.thing) or not l.has("thing") and not Foods.has(kind):
 				_lines.erase(kind)                           # nobody has made it yet
 				continue
-			if l.has("by"):
-				var by := Places.line(l.by)
-				var on: Vector2 = by[0] + Vector2(l.at.x, l.at.y).rotated(-by[1])
-				l.at = Vector3(on.x, on.y, l.at.z + rad_to_deg(by[1]))
-			if l.has("rack"):
-				l.stands = on_rack(l.rack, l.get("turn", 0.0))
-			elif l.has("tail"):
-				l.stands = on_tail(l.tail, l.get("floor", TAIL.y))
-			elif l.has("under"):
-				l.stands = Transform3D(Basis(Vector3.UP, deg_to_rad(l.at.z)), Vector3(l.at.x, Clearing.high(Vector2(l.at.x, l.at.y)) + l.under * EMPTY, l.at.y))
-			else:
-				var at: Vector3 = Places.spot(l.counter) if l.has("counter") else l.at
-				l.stands = Transform3D(Basis(Vector3.UP, deg_to_rad(at.z)), Vector3(at.x, l.get("floor", Kitchen.TOP), at.y))
-			_lines[kind] = l
+			if l.has("without"):
+				var other: Dictionary = l.duplicate()
+				for k: String in ["at", "floor", "without"]:
+					other.erase(k)
+				l.other = _stands(other.merged(l.without, true))
+			_lines[kind] = _stands(l)
 	return _lines
+
+
+static func _stands(l: Dictionary) -> Dictionary:
+	if l.has("by"):
+		var by := Places.line(l.by)
+		var on: Vector2 = by[0] + Vector2(l.at.x, l.at.y).rotated(-by[1])
+		l.at = Vector3(on.x, on.y, l.at.z + rad_to_deg(by[1]))
+	if l.has("rack"):
+		l.stands = on_rack(l.rack, l.get("turn", 0.0))
+	elif l.has("tail"):
+		l.stands = on_tail(l.tail, l.get("floor", TAIL.y))
+	elif l.has("under"):
+		l.stands = Transform3D(Basis(Vector3.UP, deg_to_rad(l.at.z)), Vector3(l.at.x, Clearing.high(Vector2(l.at.x, l.at.y)) + l.under * EMPTY, l.at.y))
+	else:
+		var at: Vector3 = Places.spot(l.counter) if l.has("counter") else l.at
+		l.stands = Transform3D(Basis(Vector3.UP, deg_to_rad(at.z)), Vector3(at.x, l.get("floor", Kitchen.TOP), at.y))
+	return l
 
 
 ## a place on the rack: column 0 to 4 from the left, as you stand between it and the cart, step 0 to 2. In between is fine too. Step 3: big ones, 0 to 3
@@ -243,8 +256,33 @@ func _take_away(kind: String, number: int) -> void:
 			c.queue_free()
 
 
+## Its shelf came, or went: it moves there by itself, on every device, and what lies in it comes along
+func _on_its_shelf(c: Crate) -> void:
+	var ids := c.ids.duplicate()
+	var gone := c.gone.duplicate()
+	crates.erase(c)
+	c.name = "Old"
+	c.queue_free()
+	_new_crate(c.kind, lines()[c.kind])
+	var now: Crate = crates[-1]
+	for i in mini(ids.size(), now.ids.size()):
+		now.ids[i] = ids[i]
+		now.gone[i] = gone[i]
+		var it := kitchen.thing(ids[i])
+		if it and it.shelved and it.holders.is_empty():
+			it.global_transform = now.places[i]
+			it.home = now.places[i]
+			it.reset_physics_interpolation()
+
+
 func _new_crate(kind: String, l: Dictionary) -> void:
+	var needs: String = l.get("needs", "")
+	var without := needs != "" and not kitchen.has_node(needs)
+	if without:
+		l = l.other
 	var b: Crate = load(l.own).new() if l.has("own") else Crate.new()
+	b.needs = needs
+	b.without = without
 	b.name = "Crate_" + kind
 	b.kitchen = kitchen
 	b.kind = kind
@@ -282,9 +320,13 @@ func _new_crate(kind: String, l: Dictionary) -> void:
 # ------------------------------------------------------------ the host
 
 func _physics_process(dt: float) -> void:
+	var step := Engine.get_physics_frames()
+	if step % 10 == 0:
+		for c in crates.duplicate():
+			if c.needs and c.without == kitchen.has_node(c.needs):
+				_on_its_shelf(c)
 	if not kitchen.host():
 		return
-	var step := Engine.get_physics_frames()
 	var ask := step % ASKS == 0
 	for n in crates.size():
 		var c := crates[n]

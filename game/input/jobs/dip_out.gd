@@ -39,6 +39,8 @@ func _as_good_as_empty(l: Liquids, it: Item) -> bool:
 func _lean(it: Item, pot: Item, high: float) -> float:
 	var h := Hollow.of(it)
 	var p := Hollow.of(pot)
+	if h == null or p == null:
+		return -1.0
 	var level := high - pot.global_position.y
 	var deep := level - p.bottom - 0.006
 	var wide := INF

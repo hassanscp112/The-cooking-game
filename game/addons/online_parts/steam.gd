@@ -18,7 +18,7 @@ func _supports_platform(p: EditorExportPlatform) -> bool:
 
 
 func _get_export_options_overrides(p: EditorExportPlatform) -> Dictionary:
-	return {"custom_template/release": ProjectSettings.globalize_path(HERE + "godot.exe")} if _there(p) else {}
+	return {"custom_template/release": ProjectSettings.globalize_path(HERE + "godot.exe"), "custom_template/debug": ProjectSettings.globalize_path(HERE + "godot_debug.exe")} if _there(p) else {}
 
 
 func _export_begin(_features: PackedStringArray, _debug: bool, _path: String, _flags: int) -> void:

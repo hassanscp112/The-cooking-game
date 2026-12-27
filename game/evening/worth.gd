@@ -48,42 +48,65 @@ const MILD := [0.0, 0.9]                  # grams of salt in 100
 ##   things  [kind, x, z, degrees, how much higher (a pile)] on the counter       cozy    only nice to look at, see cozy.gd
 ##   at      where it is set up: see PLACES in gifts.gd
 ##   after   not before that one, or those
+##   shop    a shop of the village sells it, or all that is in it (see WARES below): travelers don't bring it any more. Bought, it is the same gift
+##   brought what came along with it as long as travelers brought it. Now the butcher has that
 ##   gone    nobody brings it any more, but older saves know it. Its line stays: the numbers of all things in crates are counted from here
 ## A cook earns about 60 coins on the first day and 150 to 250 later on: something small every few meals, something big about once a day.
 const GIFTS := [
-	{id = "sack_1", price = 5, look = "Sack", foods = ["black_pepper", "garlic", "potato", "oil"], at = "pantry", say = "Garlic, pepper, potatoes, oil. My eyes are still wet."},
-	{id = "tea", price = 20, look = "Kettle", parts = ["Tea"], makes = ["tea"], at = "tea", say = "A kettle and glasses. Too quiet for me alone."},
-	{id = "bowls", price = 8, look = "Crate", things = [["bowl", 1.255, -0.02, 40, 0.028], ["bowl", 1.255, 0.17, 100, 0.028], ["bowl", 1.255, 0.36, 200, 0.028]], at = "bowls", say = "Three more bowls. One of them wobbles."},
-	{id = "mortar", price = 40, look = "Mortar", parts = ["Mortars"], makes = ["cold"], at = "mortar", say = "A mortar. It is heavier than I am."},
-	{id = "sack_2", price = 12, look = "Sack", foods = ["spinach", "parsley", "lemon"], at = "pantry", say = "Something green, and lemons. I ate one like an apple."},
+	{id = "sack_1", shop = true, price = 5, look = "Sack", foods = ["black_pepper", "garlic", "potato", "oil"], at = "pantry", say = "Garlic, pepper, potatoes, oil. My eyes are still wet."},
+	{id = "tea", shop = true, price = 20, look = "Kettle", parts = ["Tea"], makes = ["tea"], at = "tea", say = "A kettle and glasses. Too quiet for me alone."},
+	{id = "bowls", shop = true, price = 8, look = "Crate", things = [["bowl", 1.255, -0.02, 40, 0.028], ["bowl", 1.255, 0.17, 100, 0.028], ["bowl", 1.255, 0.36, 200, 0.028]], at = "bowls", say = "Three more bowls. One of them wobbles."},
+	{id = "mortar", shop = true, price = 40, look = "Mortar", parts = ["Mortars"], makes = ["cold"], at = "mortar", say = "A mortar. It is heavier than I am."},
+	{id = "sack_2", shop = true, price = 12, look = "Sack", foods = ["spinach", "parsley", "lemon"], at = "pantry", say = "Something green, and lemons. I ate one like an apple."},
 	{id = "cushions", price = 15, look = "Crate", cozy = true, at = "logs", say = "Cushions. The log is hard."},
-	{id = "manqal", price = 70, look = "Manqal", parts = ["Manqal"], makes = ["kebab"], foods = ["lamb", "tail_fat"], at = "manqal", say = "A manqal, for kebab. You need to fan it."},
-	{id = "pan", price = 80, look = "Pan", parts = ["Frying"], makes = ["fried"], at = "pan", say = "A pan, and eggs. None of them hatched."},
-	{id = "sack_3", price = 18, look = "Sack", foods = ["lentils", "rice", "peas", "turmeric"], at = "pantry", say = "Lentils, rice, peas. I counted them on the way."},
+	{id = "sack_8", price = 18, look = "Sack", foods = ["aubergine", "dill", "pomegranate"], at = "pantry", say = "A purple one. And knock on the red ones, they rattle."},
+	{id = "manqal", shop = true, price = 70, look = "Manqal", parts = ["Manqal"], makes = ["kebab"], brought = ["lamb", "tail_fat"], at = "manqal", say = "A manqal, for kebab. You need to fan it."},
+	{id = "pan", shop = true, price = 80, look = "Pan", parts = ["Frying"], makes = ["fried"], at = "pan", say = "A pan, and eggs. None of them hatched."},
+	{id = "sack_3", shop = true, price = 18, look = "Sack", foods = ["lentils", "rice", "peas", "turmeric"], at = "pantry", say = "Lentils, rice, peas. I counted them on the way."},
 	{id = "lanterns", price = 25, look = "Crate", cozy = true, at = "lanterns", say = "Two lanterns. The third one is mine."},
-	{id = "flour", price = 110, look = "Flour", parts = ["Bakery"], makes = ["bread"], foods = ["flour"], at = "flour", say = "Flour. Do not sneeze."},
+	{id = "flour", shop = true, price = 110, look = "Flour", parts = ["Bakery"], makes = ["bread"], foods = ["flour"], at = "flour", say = "Flour. Do not sneeze."},
 	{id = "board", price = 12, gone = true, things = [["board", 0.05, 0.20, 90], ["knife", -0.32, 0.30, 180]]},
-	{id = "bowls_2", price = 20, look = "Crate", things = [["bowl", 1.065, 0.36, 70, 0.028], ["bowl", 1.255, -0.02, 10, 0.053], ["bowl", 1.255, 0.17, 130, 0.053], ["bowl", 1.255, 0.36, 250, 0.053]], at = "bowls", say = "Four more bowls. The rain washed them."},
-	{id = "sack_4", price = 22, look = "Sack", foods = ["tomato", "beetroot", "chili", "pepper"], at = "pantry", say = "Everything red I could find."},
-	{id = "sack_7", price = 24, look = "Sack", foods = ["cucumber", "aubergine", "dill", "pomegranate"], at = "pantry", say = "Cucumbers, and a purple one. Knock on the red ones, they rattle."},
+	{id = "bowls_2", shop = true, price = 20, look = "Crate", things = [["bowl", 1.065, 0.36, 70, 0.028], ["bowl", 1.255, -0.02, 10, 0.053], ["bowl", 1.255, 0.17, 130, 0.053], ["bowl", 1.255, 0.36, 250, 0.053]], at = "bowls", say = "Four more bowls. The rain washed them."},
+	{id = "sack_4", shop = true, price = 22, look = "Sack", foods = ["tomato", "beetroot", "chili", "pepper"], at = "pantry", say = "Everything red I could find."},
+	{id = "sack_7", shop = true, price = 24, look = "Sack", foods = ["cucumber", "aubergine", "dill", "pomegranate"], at = "pantry", say = "Cucumbers, and a purple one. Knock on the red ones, they rattle."},
 	{id = "tannour", price = 150, look = "Oven", parts = ["Tannour"], makes = ["bread"], at = "tannour", after = "flour", say = "A clay oven. Bread sticks to its wall. So did I."},
 	{id = "saj", price = 180, look = "Saj", parts = ["Saj"], makes = ["bread"], at = "saj", after = "flour", say = "A bread iron. I wore it as a hat."},
-	{id = "rice", price = 190, look = "Rice", parts = ["Dolma"], makes = ["rice", "dolma"], at = "rice", say = "Rice, and the widest pot I ever carried."},
+	{id = "rice", price = 190, look = "Rice", parts = ["Dolma"], makes = ["rice", "dolma"], foods = ["rice"], at = "rice", say = "Rice, and the widest pot I ever carried."},
 	{id = "cloths", price = 30, look = "Crate", cozy = true, at = "cloth", say = "A cloth for your cart. It was my curtain."},
 	{id = "masgouf", price = 220, look = "Masgouf", parts = ["Seafood"], makes = ["masgouf"], foods = ["carp", "shrimp"], at = "masgouf", say = "An iron ring and a tray, for a whole big fish."},
-	{id = "sack_5", price = 30, look = "Sack", foods = ["chicken", "bone"], at = "pantry", say = "Chicken, and bones. A cat followed me the whole way."},
+	{id = "sack_5", shop = true, price = 30, look = "Sack", foods = ["chicken", "bone"], at = "pantry", say = "Chicken, and bones. A cat followed me the whole way."},
 	{id = "roast", price = 250, look = "Spit", parts = ["Roast"], makes = ["roast"], at = "roast", say = "A pole, a cord and a leg of lamb. Give it a spin."},
 	{id = "mittens", price = 35, look = "Crate", cozy = true, at = "mittens", say = "Mittens, a colour for each of you. I only have one hand left."},
-	{id = "sack_6", price = 35, look = "Sack", foods = ["pumpkin", "honey", "flour"], at = "pantry", say = "A pumpkin and honey. The bees know where I live."},
+	{id = "sack_6", shop = true, price = 35, look = "Sack", foods = ["pumpkin", "honey", "flour"], at = "pantry", say = "A pumpkin and honey. The bees know where I live."},
 	{id = "oven", price = 360, look = "Oven", parts = ["Oven", "Pizzas"], makes = ["pizza", "bread"], foods = ["sujuk"], at = "oven", after = "flour", say = "An oven. My back wants to talk to you."},
 ]
 
 
 static func gift(id: String) -> Dictionary:
+	if id.begins_with(BOUGHT):                               # a food from a shop, see WARES
+		var w: Dictionary = WARES.get(id.trim_prefix(BOUGHT), {})
+		return {id = id, price = w.price, foods = [id.trim_prefix(BOUGHT)]} if w and not w.has("gift") else {}
 	for g: Dictionary in gifts():
 		if g.id == id:
 			return g
 	return {}
+
+
+## What the shops of the small village sell, see market/. More places will come, and more shops: then a gift moves in there, `shop = true`. A food is bought once, and then its crate at the cart is always full: it is kept as "food_garlic"
+## beside the gifts. `gift`: a station or a crate from the list above; it waits at the cart, tied up and paid. The price never changes.
+## The order of places: the beginnings here, the rest in a larger village, a town and the capital
+const BOUGHT := "food_"
+const WARES := {
+	garlic = {shop = "grocery", price = 2}, potato = {shop = "grocery", price = 2}, black_pepper = {shop = "grocery", price = 2}, oil = {shop = "grocery", price = 3},
+	spinach = {shop = "grocery", price = 4}, parsley = {shop = "grocery", price = 4}, lemon = {shop = "grocery", price = 4}, turmeric = {shop = "grocery", price = 4},
+	lentils = {shop = "grocery", price = 5}, peas = {shop = "grocery", price = 5}, beetroot = {shop = "grocery", price = 5}, chili = {shop = "grocery", price = 5},
+	tomato = {shop = "grocery", price = 6}, pepper = {shop = "grocery", price = 6}, cucumber = {shop = "grocery", price = 6},
+	flour = {shop = "grocery", price = 8}, pumpkin = {shop = "grocery", price = 10}, honey = {shop = "grocery", price = 12},
+	tail_fat = {shop = "butcher", price = 6}, bone = {shop = "butcher", price = 8}, lamb = {shop = "butcher", price = 12}, chicken = {shop = "butcher", price = 14},
+	bowls = {shop = "gear", price = 8, gift = "bowls"}, bowls_2 = {shop = "gear", price = 20, gift = "bowls_2"},
+	tea = {shop = "gear", price = 20, gift = "tea"}, mortar = {shop = "gear", price = 40, gift = "mortar"}, manqal = {shop = "gear", price = 60, gift = "manqal"},
+	pan = {shop = "gear", price = 80, gift = "pan"}, flour_table = {shop = "gear", price = 110, gift = "flour"},
+}
 
 
 ## these, and what other folders bring by themselves: `var gift := {id = "saw", price = 10, look = "Crate", ...}` in their part.gd
@@ -102,6 +125,26 @@ static func gifts() -> Array:
 
 
 static var _gifts := []
+
+
+## Today's cut: the one thing at the butcher's that is used up. One piece a day, always in this order, so one can plan for it. The foods are made
+## in animals/part.gd. A good dish with enough of it in it pays CUT_PAYS more; one piece is enough for a full pot
+const CUTS := [["cut_hen", 10], ["cut_lamb_ribs", 14], ["cut_duck", 12], ["cut_veal_shoulder", 16], ["cut_lamb_leg", 20], ["cut_goat_shoulder", 12], ["cut_goat_leg", 16]]
+const CUT_PAYS := 2
+const CUT_SHARE := 0.05                   # how much of the piece has to be in 100 g, see Larder.line()
+
+
+## which one it is on this day of the game
+static func cut_of(day: int) -> String:
+	return CUTS[posmod(day - 1, CUTS.size())][0]
+
+
+## what a shop knows about one of its wares, {} if no shop has it
+static func ware(id: String) -> Dictionary:
+	for c: Array in CUTS:
+		if c[0] == id:
+			return {shop = "butcher", price = c[1], cut = true}
+	return WARES.get(id, {})
 
 
 static func price(what: String) -> int:
