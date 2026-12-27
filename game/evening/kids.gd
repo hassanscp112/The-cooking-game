@@ -68,7 +68,7 @@ const NO := {
 }
 const BAD := {
 	raw = ["It moved!", "It is still alive."], burnt = ["It is all black."], salt = ["Bah! Sea!"],
-	hard = ["Too hard. I have six teeth.", "It bit back."], black = ["Black bits. No."], mush = ["Mush."], water = ["That is water."], bland = ["It tastes of nothing."],
+	hard = ["Too hard. I have six teeth.", "It bit back."], black = ["Black bits. No."], mush = ["Mush."], dry = ["Chewy. Chewy. Chewy."], water = ["That is water."], bland = ["It tastes of nothing."],
 	salty = ["Too salty.", "Water! Water!"], cold = ["Cold. Bah.", "It is cold."], warm = ["I wanted it cold."], muddy = ["It tastes of everything."],
 	sour = ["Sour! Sour!"], spicy = ["It bit me!"], bitter = ["Bleh."], sweet = ["Sweet."], fatty = ["Slippery."], smoky = ["It tastes of fire."], little = ["Where is the rest?"], minds = ["No."],
 }

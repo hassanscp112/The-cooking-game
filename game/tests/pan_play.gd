@@ -97,9 +97,9 @@ func _do(line: String) -> void:
 		"water":
 			k.get_node("Liquids").fill(InPan.pan(k), {water = float(w[1])}, 20.0)
 		"sliced":                                            # cut WHAT THICK HALVES
-			InPan.fill(k, InPan.cut(k, InPan.whole(k, w[1])[0], float(w[2]) * 0.001, int(w[3])))
+			InPan.fill(k, InPan.cut(k, _one(w[1]), float(w[2]) * 0.001, int(w[3])))
 		"chopped":                                           # chopped WHAT THICK GRID (mm) [HOW MANY SLICES]
-			var some := InPan.chopped(k, InPan.whole(k, w[1])[0], float(w[2]) * 0.001, float(w[3]) * 0.001)
+			var some := InPan.chopped(k, _one(w[1]), float(w[2]) * 0.001, float(w[3]) * 0.001)
 			InPan.fill(k, some.slice(0, int(w[4])) if w.size() > 4 else some)
 			print("CHIPS ", some.map(func(o: Food) -> int: return o.dice.chips.size()), " triangles ", some.map(func(o: Food) -> int: return o.skin.mesh.surface_get_array_len(0) / 3))
 		"take":                                              # take KIND: into the hand, wherever it lies
@@ -154,6 +154,14 @@ func _do(line: String) -> void:
 			await super._do("up")
 		_:
 			await super._do(line)
+
+
+## a whole one: from the table, or a new one if none lies there
+func _one(kind: String) -> Food:
+	var there := InPan.whole(main.kitchen, kind)
+	if there:
+		return there[0]
+	return main.kitchen.make(kind, main.kitchen.new_id(), Transform3D(Basis(), Vector3(0.0, Kitchen.TOP + 0.6, -0.1))) as Food
 
 
 func _state(at: String) -> void:

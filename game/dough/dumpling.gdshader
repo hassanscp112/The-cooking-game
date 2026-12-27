@@ -63,7 +63,7 @@ void fragment() {
 	vec3 n = normalize(way);
 	vec4 p = laid(place, n, 7.0);
 	vec4 fine = laid(place.zxy, n.zxy, 16.0);
-	vec3 raw = dough_skin(p, kneaded, 0.30, 0.6) * 1.18;
+	vec3 raw = dough_skin(p, kneaded, 0.30, 0.6);
 	float grain = clamp(0.5 + (p.a - 0.5) * 0.9 + (fine.a - 0.5) * 0.9, 0.0, 1.0);
 	vec3 boiled = vec3(0.90, 0.715, 0.435) * (0.92 + 0.13 * grain);           // done: lighter, a little like wax
 	vec3 c = mix(raw, boiled, smoothstep(0.1, 0.95, cooked));

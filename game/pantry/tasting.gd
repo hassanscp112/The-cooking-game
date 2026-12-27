@@ -31,7 +31,7 @@ static func face_for(d: Dictionary) -> String:
 			return "burnt"
 		"salt":
 			return "salty"
-	if d.raw > 0.34:
+	if d.raw > Worth.RAW:
 		return "hard"
 	match d.word:
 		"good":

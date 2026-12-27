@@ -16,6 +16,9 @@ var crust := 0.0                 # how brown the bottom layer is: that is the to
 var heat := 16.0
 var dry := 0.0                   # seconds without any sauce over the fire
 var boil := 0.0                  # how hard it boils right now: the lid rattles
+var sauce := 0.0                 # how high it stands between them, over the vessel's zero
+var dye := Color(0.6, 0.2, 0.08)      # and its colour
+var plate := false               # the clay plate lies on it: everything under it is flat, and the sauce comes up only along the wall
 var _grown := 0.0                # how thick a piece was on average when they were last laid
 var changed := true
 var cake := false                # turned over: it stands by itself
@@ -59,25 +62,24 @@ func _cell(x: float, z: float) -> int:
 
 
 ## how high it would lie there: on what it touches, not on every tip
-func rest(p: Vector2, yaw: float, s: Vector2) -> float:
+## `soft`: it is squeezed in where it doesn't quite fit
+func rest(p: Vector2, yaw: float, s: Vector2, wide := 0.0, soft := 2) -> float:
+	wide = maxf(wide, s.y)
 	var along := Vector2(cos(yaw), -sin(yaw))
 	var side := Vector2(-along.y, along.x)
-	var top := [low, low, low]
+	var all := PackedFloat32Array()
 	for i in 5:
 		for k in 3:
-			var q := p + along * s.x * (i - 2) * 0.42 + side * s.y * (k - 1) * 0.62
-			var h := _h[_cell(q.x, q.y)]
-			if h > top[0]:
-				top = [h, top[0], top[1]]
-			elif h > top[1]:
-				top = [top[0], h, top[1]]
-			elif h > top[2]:
-				top[2] = h
-	return top[2]
+			var q := p + along * s.x * (i - 2) * 0.42 + side * wide * (k - 1) * 0.62
+			all.append(_h[_cell(q.x, q.y)])
+	all.sort()
+	return all[14 - soft]
 
 
 ## the best free place for it near there, as close to its neighbours as it goes: a transform in the vessel
 func place(w: Wrap, near: Vector2, salt := 0.0) -> Transform3D:
+	if w.kind == "rib":
+		return _place_rib(w, near, salt)
 	var s := size(w)
 	var out := sqrt(maxf(r * r - s.x * s.x, 0.0001)) - s.y - 0.001        # it lies along the wall
 	var best := Vector3(0, 0, 0)
@@ -90,7 +92,8 @@ func place(w: Wrap, near: Vector2, salt := 0.0) -> Transform3D:
 		tries.append(Vector3(cos(a0) * ro, sin(a0) * ro, -a0 - PI / 2.0))
 		ro -= s.y * 2.02
 		ring += 1
-	tries.append(Vector3(0, 0, salt * PI))
+	for k: float in [0.0, -s.y, s.y]:                        # and the hole that every ring leaves in the middle
+		tries.append(Vector3(cos(salt * PI) * k, sin(salt * PI) * k, PI / 2.0 - salt * PI))
 	for i in range(maxi(0, what.size() - 34), what.size()):
 		var t := at[i].origin
 		var pr := Vector2(t.x, t.z).length()
@@ -107,8 +110,8 @@ func place(w: Wrap, near: Vector2, salt := 0.0) -> Transform3D:
 		if inner > s.y * 0.8:
 			tries.append(Vector3(cos(a) * inner, sin(a) * inner, -a - PI / 2.0))
 	for t in tries:
-		var h := rest(Vector2(t.x, t.y), t.z, s)
-		var cost := (h - low) * 7.0 + Vector2(t.x, t.y).distance_to(near) + (out - Vector2(t.x, t.y).length()) * 0.45      # from the outside in, layer by layer
+		var h := rest(Vector2(t.x, t.y), t.z, s, 0.0, 2 if Vector2(t.x, t.y).length() > s.y * 2.5 else 6)
+		var cost := (h - low) * 9.0 + Vector2(t.x, t.y).distance_to(near) + (out - Vector2(t.x, t.y).length()) * 0.45      # from the outside in, layer by layer
 		if cost < least:
 			least = cost
 			best = Vector3(t.x, h, t.y)
@@ -121,6 +124,34 @@ func place(w: Wrap, near: Vector2, salt := 0.0) -> Transform3D:
 
 
 var _yaw := 0.0
+
+
+## Chops go on the floor like the petals of a flower: the meat in the middle, the bones outwards, each a little over the last one. Turned
+## over they are the heart of the dish. Seven to a ring, so that four of them never stand square to each other
+func _place_rib(w: Wrap, near: Vector2, salt: float) -> Transform3D:
+	var s := size(w)
+	var ro := maxf(minf(RIB_OUT, r - s.x * 1.25), 0.02)
+	var a0 := atan2(near.y, near.x) if near.length() > 0.01 else salt * TAU
+	for i in what.size():
+		if what[i].kind == "rib":
+			var a := atan2(at[i].origin.z, at[i].origin.x)
+			a0 = a + roundf(angle_difference(a, a0) / (TAU / 7.0)) * TAU / 7.0
+			break
+	var best := Vector2(0, low)
+	var least := INF
+	for i in 7:
+		var a := a0 + TAU / 7.0 * i
+		var h := rest(Vector2(cos(a), sin(a)) * ro, RIB_TURN - a, s, w.wide())
+		var cost := (h - low) * 6.0 + (Vector2(cos(a), sin(a)) * ro).distance_to(near)
+		if cost < least:
+			least = cost
+			best = Vector2(a, h)
+	_yaw = RIB_TURN - best.x
+	return Transform3D(Basis(Vector3.UP, _yaw + (salt - 0.5) * 0.10) * Basis(Vector3.RIGHT, 0.16), Vector3(cos(best.x) * ro, best.y + s.y * 0.96, sin(best.x) * ro))
+
+
+const RIB_TURN := 0.30           # so far from pointing right out of the middle
+const RIB_OUT := 0.062
 
 
 ## it lies there now
@@ -141,10 +172,26 @@ func _raise(w: Wrap, t: Transform3D) -> void:
 	for i in 13:
 		for k in 5:
 			var off := (k - 2) * 0.42
-			var q := Vector2(t.origin.x, t.origin.z) + along * s.x * (i - 6) / 6.3 + side * s.y * off
+			var q := Vector2(t.origin.x, t.origin.z) + along * s.x * (i - 6) / 6.3 + side * w.wide() * off
 			if q.length() < r:
 				var c := _cell(q.x, q.y)
 				_h[c] = maxf(_h[c], t.origin.y + s.y * sqrt(maxf(0.0, 1.0 - off * off)) * 0.94)
+
+
+## some were taken away: where the others come to lie now. Nothing goes up, and what still lies on something stays
+func settled() -> Array[Transform3D]:
+	var to := at.duplicate()
+	var order := range(what.size())
+	order.sort_custom(func(a: int, b: int) -> bool: return at[a].origin.y - size(what[a]).y < at[b].origin.y - size(what[b]).y)
+	_ground()
+	for i: int in order:
+		var s := size(what[i])
+		var x := at[i].basis.x
+		var y := rest(Vector2(at[i].origin.x, at[i].origin.z), atan2(-x.z, x.x), s, what[i].wide(), 0) + s.y * 0.94
+		if y < at[i].origin.y - 0.004:
+			to[i].origin.y = y
+		_raise(what[i], to[i])
+	return to
 
 
 func heights() -> void:
@@ -240,6 +287,14 @@ func top() -> float:
 	return t
 
 
+## the highest one's back, to the millimetre
+func tips() -> float:
+	var t := low
+	for i in at.size():
+		t = maxf(t, at[i].origin.y + size(what[i]).y * (1.0 + 0.16 * what[i].burst))
+	return t
+
+
 func high_at(x: float, z: float) -> float:
 	return _h[_cell(x, z)]
 
@@ -261,7 +316,7 @@ func ml() -> float:
 	var v := 0.0
 	for w in what:
 		var s := size(w)
-		v += PI * s.y * s.y * s.x * 1.8e6
+		v += PI * s.y * w.wide() * s.x * 1.8e6
 	return v
 
 
@@ -283,6 +338,20 @@ func press(much: float) -> void:
 	for i in _h.size():
 		_h[i] = low + (_h[i] - low) * k
 	changed = true
+
+
+## something flat and heavy lies on it: whatever stands out goes down as far as the others
+func flatten() -> void:
+	var flat := low + maxf(ml() * 1e-6 / (PI * r * r) / 0.70, 0.016)      # by how much there is, so it comes to rest
+	var some := false
+	for i in at.size():
+		var over := at[i].origin.y + size(what[i]).y - flat
+		if over > 0.0004:
+			at[i].origin.y = maxf(at[i].origin.y - over, low + size(what[i]).y)
+			some = true
+	if some:
+		heights()
+		changed = true
 
 
 # ---------------------------------------------------------------- turned over
@@ -330,9 +399,9 @@ func heap_up(them: Array[Wrap], seed_: int, wide: float) -> void:
 		var s := size(w)
 		var d := maxf(wide - s.y - 0.004, 0.0) * sqrt(rng.randf()) * 0.85
 		var yaw := rng.randf() * TAU
-		var y := rest(Vector2(cos(a), sin(a)) * d, yaw, s)
+		var y := rest(Vector2(cos(a), sin(a)) * d, yaw, s, w.wide())
 		what.append(w)
-		at.append(Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, rng.randf_range(-0.12, 0.12)) * Basis(Vector3.RIGHT, rng.randf() * TAU), Vector3(cos(a) * d, y + s.y * 0.94, sin(a) * d)))
+		at.append(Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, rng.randf_range(-0.12, 0.12)) * Basis(Vector3.RIGHT, _spin(w, rng.randf())), Vector3(cos(a) * d, y + s.y * 0.94, sin(a) * d)))
 		_raise(w, at[-1])
 	changed = true
 
@@ -350,24 +419,32 @@ func serve_up(them: Array[Wrap], yaw: float) -> void:
 		var tries: Array[float] = [0.0]
 		for i in what.size():
 			var d := Vector2(at[i].origin.x, at[i].origin.z).dot(side)
-			var o := size(what[i]).y
-			tries.append_array([d - o - s.y, d + o + s.y, d - o, d + o, d])
+			var o := what[i].wide()
+			tries.append_array([d - o - w.wide(), d + o + w.wide(), d - o, d + o, d])
 		var best := 0.0
 		var least := INF
 		var y := low
 		for d in tries:
-			if absf(d) > maxf(wide * 0.93 - s.y * 0.8, 0.001):
+			if absf(d) > maxf(wide * 0.93 - w.wide() * 0.8, 0.001):
 				continue
-			var h := rest(side * d, yaw, s)
+			var h := rest(side * d, yaw, s, w.wide())
 			if h + absf(d) * 0.12 < least:
 				least = h + absf(d) * 0.12
 				best = d
 				y = h
 		var own := fposmod(w.seed * 7.31, 1.0) - 0.5
 		what.append(w)
-		at.append(Transform3D(Basis(Vector3.UP, yaw + own * 0.22) * Basis(Vector3.RIGHT, own * 0.8), Vector3(side.x * best, y + s.y * 0.94, side.y * best)))
+		at.append(Transform3D(Basis(Vector3.UP, yaw + own * 0.22) * Basis(Vector3.RIGHT, own * (0.2 if w.kind == "rib" else 0.8)), Vector3(side.x * best, y + s.y * 0.94, side.y * best)))
 		_raise(w, at[-1])
 	changed = true
+
+
+## how it has rolled: a round thing any way, a chop falls on one of its two sides
+static func _spin(w: Wrap, x: float) -> float:
+	return x * TAU if w.kind != "rib" else (PI if x > 0.5 else 0.0) + (x - 0.5) * 0.3
+
+
+const SETTLES := 0.20
 
 
 ## Where every piece ends up: [new places, how it gets there]. The same number gives the same mess everywhere. `wide`: how far the tray goes
@@ -390,11 +467,11 @@ func fall(q: float, seed_: int, wide: float) -> Array[Transform3D]:
 			var d := rng.randf_range(r + s.y, maxf(wide - s.y, r + s.y + 0.01))
 			if bad > 0.75 and rng.randf() < 0.12:
 				d = wide + 0.04
-			out.append(Transform3D(Basis(Vector3.UP, -a - PI / 2.0 + rng.randf_range(-0.5, 0.5)) * Basis(Vector3.RIGHT, rng.randf() * TAU), Vector3(cos(a) * d, low + s.y * 0.95 + rng.randf() * s.y * 1.2 * bad, sin(a) * d)))
+			out.append(Transform3D(Basis(Vector3.UP, -a - PI / 2.0 + rng.randf_range(-0.5, 0.5)) * Basis(Vector3.RIGHT, _spin(what[i], rng.randf())), Vector3(cos(a) * d, low + s.y * 0.95 + rng.randf() * s.y * 1.2 * bad, sin(a) * d)))
 			continue
 		var sink := 1.0 - 0.30 * bad * y                      # the rest leans and sags
 		var p := Vector3(t.origin.x, low + (t.origin.y - low) * sink, t.origin.z) + lean * (t.origin.y - low)
-		p += Vector3(t.origin.x, 0, t.origin.z) * bad * 0.22 * (1.0 - y)
+		p += Vector3(t.origin.x, 0, t.origin.z) * (bad * 0.22 + SETTLES * (0.6 + 0.8 * rng.randf())) * (1.0 - y)      # even a good one settles into a mound
 		var tip := Basis(Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(), rng.randf_range(0.0, 0.5) * bad)
 		out.append(Transform3D(tip * t.basis, p))
 	return out

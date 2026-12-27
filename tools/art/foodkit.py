@@ -54,6 +54,68 @@ def round_disc(c, d, px, keep=.965):
     return size(pick(c, d[0] + np.cos(a) * r, d[1] + np.sin(a) * r), px, px)
 
 
+# ------------------------------------------------------------ beef, cut across its grain
+def curve(X, Y, points, wide):
+    """1 on a soft crooked line through these points, thinner towards both ends, so it never quite reaches anything"""
+    q = np.array(points, float)
+    t = np.linspace(0, len(q) - 1, 90)
+    line = np.stack([ndimage.map_coordinates(q[:, k], [t], order=3, mode='nearest') for k in range(2)], -1)
+    d = np.hypot(X[..., None] - line[:, 0], Y[..., None] - line[:, 1])
+    i = d.argmin(-1)
+    f = i / (len(line) - 1)
+    w = wide * np.clip(np.minimum(f, 1 - f) * 5, .12, 1) ** .7
+    return step(1.25, .55, d.min(-1) / w)
+
+
+def beef_cut(X, Y, seams, seed, streaks=16):
+    """a cut through beef: bundles of brown red meat, each a bit different, thin seams of fat between them, and in the meat a few short streaks.
+    No dots: with dots it looked like cut fruit. No two seams may meet or cross.   seams: [points, how wide]"""
+    r = np.random.default_rng(seed)
+    hide, wood = lum(read(folder('leather_cracked'))), lum(read(folder('leather_wrinkled')))
+    get = lambda q, x, y: ndimage.map_coordinates(q, [y % q.shape[0], x % q.shape[1]], order=1, mode='grid-wrap')
+    rough = lambda q, k, f=1.2: (lambda e: e / e.std())(ndimage.gaussian_filter(q, f, mode='wrap') - ndimage.gaussian_filter(q, k, mode='wrap'))
+    bent = rough(hide, 50, 9)
+    x, y = X + .020 * get(bent, X * 200 + 300, Y * 200 + 300), Y + .020 * get(bent, X * 200 + 800, Y * 200 + 100)
+    lines = [np.asarray(q, float) for q, _ in seams]
+    # the bundles: which side of every seam a place lies on, softly
+    tone = np.zeros(X.shape)
+    for q, _ in seams:
+        a, b = np.asarray(q[0], float), np.asarray(q[-1], float)
+        n = np.array([-(b - a)[1], (b - a)[0]]) / np.linalg.norm(b - a)
+        off = (x - np.interp(.5, [0, 1], [a[0], b[0]])) * n[0] + (y - (a[1] + b[1]) / 2) * n[1]
+        tone += r.choice([-1, 1]) * .55 * np.tanh(off / .10)
+    soft = ndimage.gaussian_filter(hide, 40, mode='wrap')
+    tone += (get(soft, 500 + X * 260, 420 + Y * 260) - soft.mean()) / soft.std() * .35
+    # its grain, seen from the end: small bundles of fibres, darker between them
+    grain = get(rough(wood, 10), X * 230 + 690, Y * 230 + 640)      # beside the fold in that scan
+    c = mix(hexc('#451610'), hexc('#7d2c20'), L3_(step(-1.6, 1.6, tone + .42 * grain)))
+    fat = np.zeros(X.shape)
+    for q, w in seams:
+        fat = np.maximum(fat, curve(x, y, q, w))
+    # short streaks, all lying about the same way, away from the seams and from each other
+    mine = np.concatenate([np.stack([np.interp(np.linspace(0, len(q) - 1, 30), range(len(q)), q[:, k]) for k in range(2)], -1) for q in lines])
+    done = 0
+    for _ in range(4000):
+        if done == streaks:
+            break
+        m = r.uniform(-.92, .92, 2)
+        long = r.uniform(.12, .28)
+        if np.hypot(*m) > .84 or np.hypot(*(mine - m).T).min() < long * .5 + .05:
+            continue
+        w = .75 + .5 * np.sin(m[0] * 2.2 + m[1] * 1.4 + seed) + r.normal() * .12
+        way = np.array([np.cos(w), np.sin(w)])
+        side = np.array([-way[1], way[0]]) * long * r.uniform(-.25, .25)
+        line = [m - way * long / 2, m + side, m + way * long / 2]
+        fat = np.maximum(fat, curve(x, y, line, r.uniform(.010, .016)) * r.uniform(.25, .55))
+        mine = np.concatenate([mine, np.array(line)])
+        done += 1
+    c = mix(c, mix(hexc('#a8583f'), hexc('#d3ac80'), L3_(step(.4, 1, fat))), L3_(fat * .9))
+    return c, tone, grain
+
+
+L3_ = lambda q: np.asarray(q)[..., None]
+
+
 # ------------------------------------------------------------ shapes: rings along a line, always closed
 class Body:
     """rings: list of (centre 3, right 3, up 3, radius of every spoke). First and last ring shrink to a point"""

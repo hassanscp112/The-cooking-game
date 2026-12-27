@@ -89,11 +89,11 @@ func _ready() -> void:
 	hearth.lick = Vector3(0.07, -0.02, 0.13)
 	hearth.means = func(p: Vector3) -> bool: return not shut() and (inside(p) or before(p))
 	_heap()
-	_light.light_color = Color("ff8a3c")                      # what comes out of the mouth: on the peel, the hands, the cook's front
+	_light.light_color = Color("ff8a3c")                      # on the bread in there, and out of the mouth on the peel, the hands, the cook's front
 	_light.omni_range = 1.5
 	_light.omni_attenuation = 1.2
 	_light.light_cull_mask = 1
-	_light.position = Vector3(0.0, 0.58, 1.02)
+	_light.position = Vector3(0.06, 0.30, 0.34)
 	room.add_child(_light)
 	kitchen.blocks.append(Vector3(position.x, position.z, 0.85))
 	_make_solid()
@@ -193,7 +193,7 @@ func steam() -> float:
 ## how much of the fire's own light falls on what stands there
 func glow_at(place: Vector3) -> float:
 	var p := room.to_local(place)
-	return burns * smoothstep(0.62, 0.34, p.z) if absf(p.x) < 0.5 and p.z > -0.5 and p.y > -0.05 and p.y < 0.4 else 0.0
+	return minf(1.0, 0.75 * burns + 0.40 * hot) * smoothstep(0.62, 0.34, p.z) if absf(p.x) < 0.5 and p.z > -0.5 and p.y > -0.05 and p.y < 0.4 else 0.0
 
 
 func _make_solid() -> void:
@@ -287,6 +287,13 @@ func let_off(p: Peel, d: Item, to: Transform3D, stays: bool) -> void:
 	_lie(d, d.global_transform, to, stays)
 	if kitchen.linked():
 		_say_off.rpc(d.id, to, stays)
+
+
+## out of a hand: it comes to lie right there on the floor of the oven
+func lay(d: Item, to: Transform3D) -> void:
+	_lie(d, d.global_transform, to, true)
+	if kitchen.linked():
+		_say_off.rpc(d.id, to, true)
 
 
 func _lie(d: Item, from: Transform3D, to: Transform3D, stays: bool) -> void:
@@ -597,13 +604,17 @@ func home_for(it: Item, hit: Dictionary) -> Variant:
 
 
 func pack() -> Dictionary:
-	return {hot = hot, ash = ash, glow = glow, steam = _vapour_}
+	return {hot = hot, ash = ash, glow = glow, steam = _vapour_, lying = lying().map(func(it: Item) -> int: return it.id)}
 
 
 func unpack(w: Dictionary) -> void:
 	hot = clampf(w.get("hot", 0.8), 0.0, 1.0)
 	ash = clampf(w.get("ash", 0.3), 0.0, 1.0)
 	glow = clampf(w.get("glow", 0.2), 0.0, 1.0)
+	for id: Variant in w.get("lying", []):                       # without this the peel wouldn't know them, and they could be pushed about
+		var it := kitchen.thing(id) if id is int else null
+		if Peel.carries(it) and it.holders.is_empty():
+			it.shelve(true)
 	_vapour_ = clampf(w.get("steam", 0.0), 0.0, 1.0)
 
 

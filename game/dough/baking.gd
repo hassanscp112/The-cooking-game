@@ -43,6 +43,7 @@ func step(side: int, heats: PackedFloat32Array, dt: float) -> float:
 	var less := PackedFloat32Array()
 	less.resize(CELLS)
 	var w2: PackedFloat32Array = wet[1 - side]
+	var b: PackedFloat32Array = spot[side]
 	for i in CELLS:
 		var h := heats[i]
 		if h <= 0.02:
@@ -53,9 +54,9 @@ func step(side: int, heats: PackedFloat32Array, dt: float) -> float:
 		var set_ := SETS * maxf(h - 0.15, 0.0) * dt
 		d[i] = minf(1.0, d[i] + set_)
 		o[i] = minf(1.0, o[i] + set_ * THROUGH)
-		less[i] = h * (BETWEEN + 0.46 * smoothstep(0.75, 1.15, spot[side][i]))
+		less[i] = h * (BETWEEN + 0.46 * smoothstep(0.75, 1.15, b[i]))
 		w2[i] = maxf(0.0, w2[i] - Browning.DRIES * h * THROUGH * dt)
-		heats[i] = minf(h * 1.32, 1.0)
+		heats[i] = Crusting.kinder(minf(h * 1.32, 1.0), b[i])
 	done[side] = d
 	done[1 - side] = o
 	wet[1 - side] = w2

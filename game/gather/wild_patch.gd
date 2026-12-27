@@ -9,17 +9,17 @@ extends Node3D
 ## wild    what it looks like while it grows, if that isn't what one has in the hand
 ## high    how high the hand takes it, metres
 const GROWS := {
-	chanterelle = {many = [3, 5], apart = 0.095, size = [0.78, 1.12], tilt = 0.20, sink = 0.006, mound = true, high = 0.030},
-	penny_bun = {many = [1, 2], apart = 0.135, size = [0.80, 1.06], tilt = 0.12, sink = 0.012, mound = true, high = 0.040},
-	mushroom = {many = [3, 5], apart = 0.105, size = [0.80, 1.10], tilt = 0.14, sink = 0.006, mound = true, high = 0.035},
-	mint = {many = [4, 6], apart = 0.15, size = [0.95, 1.30], tilt = 0.14, sink = 0.0, wild = "Wild_Mint", high = 0.050},
-	thyme = {many = [3, 5], apart = 0.16, size = [0.95, 1.30], tilt = 0.10, sink = 0.0, wild = "Wild_Thyme", high = 0.030},
-	wild_garlic = {many = [4, 7], apart = 0.15, size = [0.90, 1.20], tilt = 0.10, sink = 0.0, wild = "Wild_Wild_Garlic", high = 0.045},
-	sorrel = {many = [3, 5], apart = 0.18, size = [0.95, 1.25], tilt = 0.10, sink = 0.0, wild = "Wild_Sorrel", high = 0.045},
-	oyster_mushroom = {many = [1, 1], apart = 0.0, size = [0.95, 1.30], tilt = 0.10, sink = 0.0, high = 0.0},
+	chanterelle = {many = [4, 6], apart = 0.125, size = [1.05, 1.60], tilt = 0.20, sink = 0.006, mound = true, high = 0.030},
+	penny_bun = {many = [2, 3], apart = 0.150, size = [1.00, 1.45], tilt = 0.12, sink = 0.012, mound = true, high = 0.040},
+	mushroom = {many = [3, 5], apart = 0.120, size = [1.00, 1.40], tilt = 0.14, sink = 0.006, mound = true, high = 0.035},
+	mint = {many = [5, 7], apart = 0.17, size = [1.45, 2.00], tilt = 0.14, sink = 0.0, wild = "Wild_Mint", high = 0.050},
+	thyme = {many = [4, 6], apart = 0.17, size = [1.30, 1.70], tilt = 0.10, sink = 0.0, wild = "Wild_Thyme", high = 0.030},
+	wild_garlic = {many = [5, 7], apart = 0.16, size = [1.20, 1.55], tilt = 0.10, sink = 0.0, wild = "Wild_Wild_Garlic", high = 0.045},
+	sorrel = {many = [4, 6], apart = 0.18, size = [1.15, 1.50], tilt = 0.10, sink = 0.0, wild = "Wild_Sorrel", high = 0.045},
+	oyster_mushroom = {many = [1, 1], apart = 0.0, size = [1.60, 2.10], tilt = 0.10, sink = 0.0, high = 0.0},
 	truffle = {many = [1, 1], apart = 0.0, size = [0.95, 1.15], tilt = 0.0, sink = 0.026, high = 0.034},
 	sumac = {many = [6, 6], apart = 0.0, size = [0.92, 1.12], tilt = 0.0, sink = 0.0, high = 0.05},
-	walnut = {many = [2, 3], apart = 0.11, size = [1.25, 1.40], tilt = 0.8, sink = 0.004, high = 0.016},
+	walnut = {many = [3, 4], apart = 0.13, size = [1.60, 1.90], tilt = 0.8, sink = 0.004, high = 0.016},
 }
 const SHARE := 0.7               # so many of the good spots are taken each morning
 const RARE := {truffle = 0.3, walnut = 0.35}
