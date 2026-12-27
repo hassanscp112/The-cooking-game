@@ -4,9 +4,13 @@ extends Node
 ## shop WHICH      a counter with a keeper: grocery, butcher, gear              tell WHAT [ID]   what the shop would tell it
 ## cam X Y Z TX TY TZ FOV   seen from the counter's middle, +z is where one buys       cook X Z   the cook stands there
 ## shot NAME       one picture          every SECS N NAME   N of them, in one sheet        hour H        quick     the habit begins at once
-## wait SECS       film FPS    every frame from now on is kept, see --write-movie     live KIND   one of the others, see villagers.gd
+## wait SECS       film FPS    every frame from now on is kept, see --write-movie     
+## village         everybody lives in the real village now (needs game/village/), the keepers in their shops        who KIND     from now on this one is meant
+## on ANGLE HIGH FAR [FOV]     the camera goes along with it, ANGLE degrees round from its front        ago SECS      the clock of the day goes on so much
 
-const AT := Vector3(0, 0, 9.4)
+const LAND := "res://village/village_land.gd"
+var AT := Vector3(0, 0, 9.4)
+var _follow := []
 var main: Main
 var out := ""
 var shop: Node3D
@@ -85,7 +89,29 @@ func _do(c: String) -> void:
 				keeper.callv(w[1], [w[2]])
 			else:
 				keeper.call(w[1])
+		"village":
+			main.kitchen.get_node("Day").running = true
+			var all := Villagers.move_in(_land(), main.kitchen)
+			await get_tree().process_frame
+			var inside: Node = main.find_child("Village", true, false)
+			for which: String in ["grocery", "butcher", "gear"]:
+				if inside and inside.shops.has(which):
+					Keeper.for_shop(which, inside.shops[which], main.kitchen)
+			keeper = all.get_child(0)
+		"who":
+			for v in Villager.everybody:
+				if v.kind == w[1]:
+					keeper = v
+		"on":
+			_follow = [float(w[1]), float(w[2]), float(w[3]), float(w[4]) if w.size() > 4 else 36.0]
+			await _do("cam 0 0 0 0 0 -1 34")
+			_goes_along()
+		"ago":
+			var day: Node = main.kitchen.get_node("Day")
+			day._on(float(w[1]) * Day.pace_at(Day.hour))
 		"cam":
+			if w[1] != "0" or w[6] != "-1":
+				_follow = []
 			main.set_process(false)
 			main.title_cam.fov = float(w[7])
 			main.title_cam.make_current()
@@ -105,6 +131,8 @@ func _do(c: String) -> void:
 			(await _picture()).save_png(out.path_join(w[1] + ".png"))
 		"turn":                                                          # turn NAME HIGH FAR: this moment from four sides
 			var sheet: Image
+			var went := _follow
+			_follow = []
 			for i in 4:
 				var a := keeper.yaw + PI + deg_to_rad([-25.0, 65.0, 165.0, -80.0][i])
 				var mid := keeper.global_position + Vector3(0, float(w[2]), 0)
@@ -116,6 +144,7 @@ func _do(c: String) -> void:
 					sheet = Image.create(cut.size.x * 4, cut.size.y, false, Image.FORMAT_RGB8)
 				sheet.blit_rect(im, cut, Vector2i(i * cut.size.x, 0))
 			sheet.save_png(out.path_join(w[1] + ".png"))
+			_follow = went
 		"until":                                                         # until TEXT: waits until that is true for the keeper, a Godot expression
 			var e := Expression.new()
 			e.parse(" ".join(w.slice(1)))
@@ -136,6 +165,25 @@ func _do(c: String) -> void:
 				sheet.blit_rect(im, cut, Vector2i(i % wide * cut.size.x, i / wide * cut.size.y))
 			sheet.resize(sheet.get_width() / 2, sheet.get_height() / 2, Image.INTERPOLATE_LANCZOS)
 			sheet.save_png(out.path_join(w[3] + ".png"))
+
+
+static func _land() -> Dictionary:
+	var w: Dictionary = (load(LAND).info() as Dictionary).duplicate(true)
+	if w.seats[0].at[0] < 67.0:                                              # the first grey village had it in a roof
+		w.seats[0] = {at = [67.9, 3.15, 34.5], face = 0.3, high = 0.45}
+	return w
+
+
+func _process(_dt: float) -> void:
+	if _follow and is_instance_valid(keeper):
+		_goes_along()
+
+
+func _goes_along() -> void:
+	var a := keeper.yaw + PI + deg_to_rad(_follow[0])
+	var mid := Vector3(keeper.spot.x, keeper.global_position.y + _follow[1], keeper.spot.z)
+	main.title_cam.fov = _follow[3]
+	main.title_cam.look_at_from_position(mid + Vector3(sin(a), 0.25, cos(a)) * float(_follow[2]), mid)
 
 
 func _picture() -> Image:

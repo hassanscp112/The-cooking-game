@@ -169,7 +169,7 @@ func _is_glad(run: int) -> void:
 
 ## it closes its little door to a slit
 func _short(run: int) -> void:
-	door_to = 0.80
+	door_to = 0.62
 	_hear("creak", puppet.joint("head"), 0.4)
 	await super(run)
 	door_to = 0.0
