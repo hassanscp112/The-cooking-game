@@ -20,6 +20,7 @@ class_name Crush
 ## spills  another kind that falls out of it when it opens: [kind, how many]
 ## green   a herb: chopped, it falls apart into loose leaves that lie everywhere, see Mortars._scatter(). Pounded for too long it gets dark and bitter
 ## cracks  bread: crisp pieces break when they are tossed, until the dressing has made them soft
+## coats   cut pieces of it fall into curved coats when a salad is tossed: {size, one, inside}, as above, and how the outer (colour) and the inner ones (pale) look
 ## loose   the same for anything else that comes as one heap of many small bodies: the seeds of a pomegranate
 
 static var KINDS := {
@@ -49,7 +50,8 @@ static var KINDS := {
 	tahini = {shape = "lump", size = Vector2(0.006, 0.004), skin = 7, colour = Color("cdb283"), inside = Color("cdb283"), hard = 0.1, into = [], hop = 0.0, water = 0.02, oil = 0.56, dense = 1.0, one = 1.0},
 	yogurt = {shape = "lump", size = Vector2(0.006, 0.004), skin = 7, colour = Color("f2e8cf"), inside = Color("f2e8cf"), hard = 0.1, into = [], hop = 0.0, water = 0.62, oil = 0.04, dense = 1.0, one = 1.0},
 	# ---- cut food that goes into the mortar
-	onion = {shape = "lump", size = Vector2(0.0085, 0.0062), skin = 0, colour = Color("e3d3b6"), inside = Color("e6dcc6"), hard = 0.9, into = [["lump", 2, 0.66], ["lump", 2, 0.6]], hop = 0.1, flat = 0.6, water = 0.85, oil = 0.0, dense = 1.0, one = 1.2},
+	onion = {shape = "lump", size = Vector2(0.0085, 0.0062), skin = 0, colour = Color("e3d3b6"), inside = Color("e6dcc6"), hard = 0.9, into = [["lump", 2, 0.66], ["lump", 2, 0.6]], hop = 0.1, flat = 0.6, water = 0.85, oil = 0.0, dense = 1.0, one = 1.2,
+		coats = {size = Vector2(0.0235, 0.0046), colour = Color("86324a"), inside = Color("efe4ce"), pale = Color("ae8482"), one = 5.0}},
 	carrot = {shape = "lump", size = Vector2(0.0085, 0.0065), skin = 3, colour = Color("d2691e"), inside = Color("df8232"), hard = 1.6, into = [["shard", 3, 0.62], ["shard", 2, 0.6]], hop = 0.5, water = 0.80, oil = 0.0, dense = 1.0, one = 1.2},
 	cucumber = {shape = "lump", size = Vector2(0.0090, 0.0066), skin = 0, colour = Color("3d5a22"), inside = Color("cbd39c"), hard = 0.7, into = [["lump", 2, 0.66], ["lump", 2, 0.6]], hop = 0.1, flat = 0.5, water = 0.88, oil = 0.0, dense = 1.0, one = 1.3},
 	aubergine = {shape = "lump", size = Vector2(0.0095, 0.0070), skin = 0, colour = Color("2c1a2a"), inside = Color("cfc497"), hard = 0.9, into = [["lump", 2, 0.66], ["lump", 2, 0.6]], hop = 0.0, flat = 0.5, water = 0.62, oil = 0.0, dense = 1.0, one = 1.3},

@@ -653,6 +653,30 @@ func _pulp(kind: String, grams: float, at: Vector3) -> void:
 			a += _rng.randfn() * 0.22 + 0.06
 
 
+## A cut piece of onion that the spoon turned over: it falls into the coats it is made of
+func unfold(kind: String, grams: float, at: Vector3, done: float, n: int, seed_: int) -> void:
+	changes += 1
+	_rng.seed = seed_
+	var c: Dictionary = Crush.KINDS[kind].coats
+	var had := float(parts().get(kind, 0.0))
+	cooked[kind] = lerpf(float(cooked.get(kind, done)), done, grams / maxf(had + grams, 0.01))
+	n = clampi(n, 1, maxi(MOST - 6 - grains.size(), 3))
+	var each := grams / n
+	var tone := Color.WHITE.lerp(Color(0.84, 0.66, 0.40), clampf(done, 0.0, 1.0))
+	for k in n:
+		var big := clampf(pow(each / float(c.one), 1.0 / 3.0), 0.6, 1.25)
+		var g := crumbs.make(kind, "petal", Vector2(c.size.x * _rng.randf_range(0.65, 1.15), c.size.y * _rng.randf_range(0.85, 1.25)) * big, each)
+		var a := k * 2.39996 + _rng.randf()
+		var d := 0.010 + 0.016 * sqrt((k + _rng.randf()) / n)
+		g.b = Basis.from_euler(Vector3(_rng.randfn() * 0.35, _rng.randf() * TAU, 0.0)) * Basis(Vector3.BACK, PI * 0.5 * _rng.randi_range(-1, 2) + _rng.randfn() * 0.3)      # on their sides, on their backs, as bridges
+		g.colour = ((c.colour as Color).lerp(c.pale, _rng.randf() * 0.3) if k % 5 < 2 else (c.pale as Color).lerp(Color(0.76, 0.70, 0.60), _rng.randf())) * tone
+		g.inside = (c.inside as Color).darkened(_rng.randf() * 0.08) * tone
+		g.step = 1
+		g.wet = 0.7
+		crumbs.paint(g)
+		take_in(g, at + Vector3(cos(a) * d, 0.004 * (k % 3), sin(a) * d), Vector3(cos(a), 0.0, sin(a)) * _rng.randf_range(0.08, 0.26) + Vector3.UP * _rng.randf_range(0.25, 0.6))
+
+
 ## A heap of chopped herbs or of seeds came to rest here: `n` single ones lie all about, wherever it is their place to lie
 func scatter(kind: String, grams: float, at: Vector3, done: float, n: int, seed_: int) -> void:
 	changes += 1
