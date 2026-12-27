@@ -261,7 +261,7 @@ func _do(c: String) -> void:
 			while main.kitchen.cooks.size() != int(w[1]):
 				await get_tree().process_frame
 		"meet":                                             # meet NAME COOKS: goes on when so many players have come to this word, for scripts on one machine
-			FileAccess.open(out.path_join("meet_%s_%d" % [w[1], multiplayer.get_unique_id()]), FileAccess.WRITE).close()
+			FileAccess.open(out.path_join("meet_%s_%d" % [w[1], OS.get_process_id()]), FileAccess.WRITE).close()
 			while Array(DirAccess.get_files_at(out)).filter(func(n: String) -> bool: return n.begins_with("meet_%s_" % w[1])).size() < int(w[2]):
 				await get_tree().create_timer(0.05).timeout
 		"follow":                                           # follow DIR: from now on as slow as the player whose --write-movie fills DIR (f.png), both with the same --fixed-fps. So friends move at the right speed in a film

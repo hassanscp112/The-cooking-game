@@ -139,9 +139,10 @@ def onion():
         cloud /= cloud.std()
         p = mix(hexc('#6d2f4e'), hexc('#a8708a'), step(-1.8, 1.8, ln * .9 + cloud * .8)[..., None])
         p = mix(p, hexc('#d9b8bd'), (step(1.0, 2.2, ln) * .6)[..., None])
-        p = mix(p, hexc('#e3d6bf'), (step(.34, .05, yy + .02 * ln) * .85)[..., None])                 # white towards the root
-        p = mix(p, hexc('#7b5f3d'), (step(.045, .015, yy) * .9)[..., None])
-        p = mix(p, hexc('#cdc59a'), (step(.74, .95, yy + .02 * ln) * .75)[..., None])                 # and greenish at the neck
+        p = mix(p, hexc('#5f2743'), (step(.40, .10, yy + .05 * ln) * .75)[..., None])                 # darker towards the root, the veins run together there:
+        p = mix(p, hexc('#d3b3b4'), (step(.9, 1.8, ln) * step(.40, .15, yy) * .55)[..., None])          # a pale smooth end with a dot in it looked like skin
+        p = mix(p, hexc('#a99a6a'), (step(.13, .05, yy + .035 * ln) * .85)[..., None])                # the root itself is a ragged greenish star
+        p = mix(p, hexc('#8f9a5a'), (step(.74, .95, yy + .06 * ln) * .75)[..., None])                 # and green at the neck
         sheet[130:130 + n, 130:130 + n] = p
         return sheet
     b.touch = touch
