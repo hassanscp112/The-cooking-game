@@ -829,7 +829,10 @@ func _moved() -> void:
 	check("the sumac stands on the board", absf(sumac.global_position.y - m.board.top) < 0.02 and m.board.gap(Vector2(sumac.global_position.x, sumac.global_position.z)) == 0.0, m.to_local(sumac.global_position))
 	check("and belongs there", sumac.home.origin.distance_to(sumac.global_position) < 0.03, sumac.home.origin)
 	check("the charcoal is on the shelf", absf(m.to_local(coal.global_position).y - Manqal.SHELF) < 0.03, m.to_local(coal.global_position))
-	check("the heat went with it", m.heat_at(m.global_transform * Vector3(0.3, 0.2, 0)) > 0.3 and m.heat_at(old * Vector3(0.75, 0.2, 0)) == 0.0, m.heat_at(old * Vector3(0.75, 0.2, 0)))
+	var end := old * Vector3(0.75, 0.2, 0)                     # where it doesn't stand any more: the end it moved away from
+	if end.distance_to(m.global_position) < (old * Vector3(-0.75, 0.2, 0)).distance_to(m.global_position):
+		end = old * Vector3(-0.75, 0.2, 0)
+	check("the heat went with it", m.heat_at(m.global_transform * Vector3(0.3, 0.2, 0)) > 0.3 and m.heat_at(end) == 0.0, m.heat_at(end))
 	check("nobody walks through it, and nothing stays behind", k.blocks.size() == blocks and k.tables.count(m.board) == 1, [k.blocks.size(), blocks])
 	await at_manqal(m.place_of(m.slot_of(Manqal.iron(1))) * Vector3(0, 0, -0.1))
 	check("one works at it as before", f.job == "turn", f.job)
