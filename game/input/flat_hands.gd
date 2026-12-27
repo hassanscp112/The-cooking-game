@@ -40,6 +40,7 @@ var walk := Vector2.ZERO
 var sprint := false
 var hop := false                 # jump: set once, it goes back by itself
 var swap := false                # the other hand leads: set once, it goes back by itself
+var back := false                # what you hold goes back to its place: set once, it goes back by itself
 var hurl := false:               # the throwing button is down
 	set(v):
 		_hurled = _hurled or (v and not hurl)
@@ -236,6 +237,9 @@ func frame(dt: float) -> void:
 		_swap()
 		h = hand()
 	swap = false
+	if back and state != TAKING:                             # pressed too early: as soon as it is in the hand
+		back = false
+		_put_away()
 	if _hurled and state != TAKING:                          # pressed too early: as soon as it is in the hand
 		_hurled = false
 		_wind_up()
@@ -1568,6 +1572,43 @@ func _let_down() -> void:
 			_start_put()
 		_:
 			_go(CARRY)
+
+
+## Back to where it belongs: by hand if that is in reach, else it goes there by itself. What has no place, or is a meal by now, comes to stand
+## on the nearest free spot
+func _put_away() -> void:
+	var it := hand().held
+	if it is Haul:
+		(it as Haul).no()
+		return
+	if state not in [CARRY, OUT] or it == null:
+		return
+	_job = null
+	done.back = true
+	_place_for = Vector3.INF
+	var to: Variant = Homeward.place(it, cook.head, _outline(it))
+	if to != null and _near(to.origin):
+		_place = to
+		_place_ok = true
+		_start_put()
+	elif to != null:
+		_let_go_left()
+		cook.kitchen.release(hand())
+		hand().squeeze = 0.0
+		Homeward.at(cook.kitchen).send(it, to)
+		_threw = it
+		_threw_t = 0.0
+		_go(FREE)
+	else:
+		_hit = {}
+		_spot = _ahead()
+		_find_place(true)
+		if _place_ok:
+			_start_put()
+		else:
+			_to = cook.head + v_out(Vector3(0, -0.6, -0.9))
+			_in = false
+			_throw()
 
 
 func _start_put() -> void:
