@@ -171,6 +171,8 @@ func _do(c: String) -> void:
 					heap.append(pc)
 					if main.kitchen.linked() and main.kitchen.multiplayer.get_peers():
 						cuts._hear_cut.rpc(f.id, f.cuts, axis, d, pc.id, true)
+			for o: Food in heap.duplicate():                      # a mushroom's stalk is not in one piece with its rim
+				heap.append_array(main.kitchen.get_node("Cuts")._part_ways(o).slice(1))
 			var up := maxf(Kitchen.TOP, pot.global_position.y) + 0.5
 			for i in heap.size():
 				for t in 12:                                     # up first, then across: on the friends' tables it must not go through the pot's wall

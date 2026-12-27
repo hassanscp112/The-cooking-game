@@ -548,7 +548,7 @@ func _look(b: Bit, mine: Array, f: Flow, wide: float, calm: float, soft: float, 
 		if l < far * far * 0.80 and o.thing:                     # not through each other: the smaller one lies on the bigger one
 			b.blocked = b.blocked or l < far * far * 0.5
 			if b.long < o.long or b.long == o.long and b.seed_ < o.seed_:
-				b.heaps = maxf(b.heaps, (o.ride + o.heap + o.flat + b.flat - b.ride) * smoothstep(0.80, 0.62, l / (far * far)))
+				b.heaps = maxf(b.heaps, minf(o.ride + o.heap + o.flat + b.flat - b.ride, 0.035) * smoothstep(0.80, 0.62, l / (far * far)) * smoothstep(0.018, 0.012, b.flat))      # only slices: a whole onion is no boat's cargo, it pushes the other aside
 		if l < far * far * 3.2:
 			l = sqrt(l)
 			d = d / l if l > 0.001 else Vector2.from_angle(b.seed_)
@@ -686,11 +686,16 @@ func _settle(b: Bit, o: Item) -> void:
 	var up := 0
 	if o is Food and (o as Food).lump and not (o as Food).dice:
 		var l: Lump = (o as Food).lump
-		var sides := [false, false]
-		for i in l.uv.size():
-			if l.uv[i].x < -0.5 and absf(l.n[i].dot(axis)) > 0.9:
-				sides[0 if l.n[i].dot(axis) > 0.0 else 1] = true
-		up = int(sides[0]) - int(sides[1])
+		var cut := Vector2.ZERO                                  # how much of it is a cut face, above and below
+		for i in range(0, l.t.size(), 3):
+			var a := l.t[i]
+			if l.uv[a].x < -0.5:
+				var way_ := l.n[a].dot(axis)
+				if absf(way_) > 0.9:
+					cut[0 if way_ > 0.0 else 1] += (l.p[l.t[i + 1]] - l.p[a]).cross(l.p[l.t[i + 2]] - l.p[a]).length() * 0.5
+		if (cut.x > 0.0) != (cut.y > 0.0):                         # a mushroom's cap has only its stalk and its rim there: that one keeps its round side up
+			var broad := maxf(cut.x, cut.y) > 1.8 * half.x * half.y * half.z / half[half.min_axis_index()]
+			up = 1 if (cut.x > 0.0) == broad else -1
 	var way := b.lean * axis
 	way *= signf(way.y) if up == 0 and way.y != 0.0 else -1.0 if up < 0 else 1.0
 	b.stand = b.lean
