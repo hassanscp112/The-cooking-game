@@ -3,8 +3,8 @@ extends Node3D
 ## Everybody of the village who isn't behind a counter. One call moves them in:
 ##   Villagers.move_in(places, kitchen)       under the kitchen, so that cooks walk round them (people())
 ## `places` is village.json (VillageLand.info()). A place in it is {at: [x, y, z], face}: +z turned by `face` is where one looks. Used of it are
-##   seats     the first one is the knitter's            raking   where the leaves lie, [x, y, z]
-##   loops     "round the houses": the lane, closed. The children run on it
+##   seats     the first one is the knitter's, on the one with the name "view" the raker rests in the afternoon            raking   where the leaves lie, [x, y, z]
+##   loops     "children": where they run, closed; if there is none, "round the houses"
 ##   water     where the carrier kneels, and the level of the water              doors    before each door, looking at it
 ## Whatever is missing, its villager stays away.
 
@@ -26,9 +26,11 @@ static func move_in(places: Dictionary, kitchen_: Kitchen) -> Villagers:
 
 func _moves_in(w: Dictionary) -> void:
 	var lane := PackedVector2Array()
-	for p: Array in (w.get("loops", {}) as Dictionary).get("round the houses", []):
+	var loops: Dictionary = w.get("loops", {})
+	for p: Array in loops.get("children", loops.get("round the houses", [])):
 		lane.append(Vector2(p[0], p[2]))
 	var doors := _doors(w)
+	Lanes.covers(_reach(w, lane))
 	if w.get("seats"):
 		var s := _spot(w.seats[0])
 		var k := Knitter.new(511)
@@ -39,6 +41,10 @@ func _moves_in(w: Dictionary) -> void:
 		var r := Raker.new(512)
 		_settle(r, "raker", doors)
 		r.rakes_at(Vector3(w.raking[0], w.raking[1], w.raking[2]), 0.0)
+		for p: Dictionary in w.get("seats", []):
+			if p.get("name") == "view":
+				var s := _spot(p)
+				r.rests_on(s.origin, Body.yaw_to(-s.basis.z), p.high)
 		r.begin()
 	if w.has("water"):
 		var c := Carrier.new(513)
@@ -59,6 +65,19 @@ func _moves_in(w: Dictionary) -> void:
 			if doors.has(name_):
 				at_home.append(doors[name_])
 		chase.plays(lane, at_home, kitchen)
+
+
+## everything they walk to
+static func _reach(w: Dictionary, lane: PackedVector2Array) -> Rect2:
+	var at := Array(lane)
+	for p: Dictionary in (w.get("doors", {}) as Dictionary).values() + w.get("seats", []) + ([w.water] if w.has("water") else []):
+		at.append(Vector2(p.at[0], p.at[2]))
+	if w.has("raking"):
+		at.append(Vector2(w.raking[0], w.raking[2]))
+	var out := Rect2(at[0], Vector2.ZERO) if at else Rect2()
+	for p: Vector2 in at:
+		out = out.expand(p)
+	return out
 
 
 func _settle(v: Neighbour, kind: String, doors: Dictionary) -> void:

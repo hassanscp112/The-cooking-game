@@ -142,7 +142,7 @@ func lies_at(p: Vector3) -> void:
 
 func _process(dt: float) -> void:
 	var eyes := get_viewport().get_camera_3d()
-	hoop.visible = eyes == null or eyes.global_position.distance_to(hoop.global_position) < Villager.HIDES * (1.0 + Night.open)
+	hoop.visible = eyes == null or eyes.global_position.distance_to(hoop.global_position) < Villager.sight()
 	if playing and (both[0].inside or both[1].inside):
 		stops()
 	if not playing and both[0].waits and both[1].waits and posmod(int(now().x), 2) == _gather and now().y < 0.6:
@@ -201,10 +201,15 @@ class Kid extends Neighbour:
 		tired = 0.2
 		hurry = 1.0
 
+	func _goes_with(who: Villager) -> bool:
+		return who == chase.both[1 - me]
+
 	func _drives_it(n: float) -> bool:
 		return posmod(int(n), 2) == me
 
 	func _is_there_already() -> void:
+		if not visible and chase.both[1 - me].visible:                      # the other one is still in sight: it stays with it
+			return
 		chase.begins()
 		var w := chase.now()
 		var d := chase.half() * w.x + minf(w.y * SPEED, chase.half())

@@ -3,13 +3,19 @@ extends Neighbour
 ## Brings water from the brook to the houses, one bucket at a time. The other bucket, the one with the hole, it wears. Half of the water gets lost
 ## on the way anyhow, and it wonders every time where it went.
 
-const TRIP := 130.0                        # seconds from one bucket to the next: everybody sees it on the same trip
+const ON_THE_SPOT := 24.0                  # of that at the water and before the door
+const HEAVY := 0.62                        # so much slower with a full bucket,
+const RESTS := 1.25                        # and so much longer with all the setting down
+const STRIDE := 1.4                        # metres a second at a pace of 1, measured
 const FULL := 0.225                        # so high the water stands in it,
 const EMPTY := 0.03
 const HANDLE_UP := 0.364                   # the handle above the bucket's bottom
 
+var trips: Array[float] = []               # seconds for the way to each house, back, and all that belongs to it: everybody sees it on the same trip
 var water := Vector3.ZERO                  # the water's surface where it is fetched
 var houses: Array[Transform3D] = []        # before their doors, -Z looks at the door
+var _way_there: Curve3D                    # to the house of this round
+var _way_of := -1.0
 var _full := 0.0                           # 0 empty .. 1
 var _face_of_it: MeshInstance3D            # the water in the bucket
 var _rocks := Soft.new(Vector2.ZERO, 1.3, 0.16)
@@ -42,29 +48,60 @@ func fetches(from: Vector3, facing: float, surface: float, to: Array[Transform3D
 	_face_of_it.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	b.add_child(_face_of_it)
 	_was = global_position
+	for h in houses:
+		var far := h.origin.distance_to(home) * 1.3
+		trips.append(ON_THE_SPOT + _secs_empty(far) + _secs_full(far))
+
+
+func _secs_empty(far: float) -> float:
+	return far / (_light() * STRIDE)
+
+
+func _secs_full(far: float) -> float:
+	return _secs_empty(far) / HEAVY * RESTS
+
+
+## which bucket of water this is, and how many seconds ago it began
+func now() -> Vector2:
+	var all := 0.0
+	for t in trips:
+		all += t
+	if all <= 0.0:
+		return Vector2.ZERO
+	var secs := Villager.clock()
+	var n := floorf(secs / all)
+	secs -= n * all
+	for i in trips.size():
+		if secs < trips[i]:
+			return Vector2(n * trips.size() + i, secs)
+		secs -= trips[i]
+	return Vector2((n + 1.0) * trips.size(), 0.0)
 
 
 ## the clock says how far it is on its way
 func _is_there_already() -> void:
-	var r := Villager.round_of(TRIP)
-	var way := Lanes.way(home, _house().origin)
-	var c := Curve3D.new()
-	c.add_point(home)
-	for p: Vector3 in way:
-		c.add_point(p)
-	var share := clampf((r.y - 0.08) / 0.38, 0.0, 1.0)
-	_full = 1.0 - 0.7 * share if r.y > 0.08 else 0.0
-	if r.y > 0.55:
-		share = clampf(1.0 - (r.y - 0.55) / 0.35, 0.0, 1.0)
+	var r := now()
+	if r.x != _way_of:
+		_way_of = r.x
+		_way_there = Curve3D.new()
+		_way_there.add_point(home)
+		for p: Vector3 in Lanes.way(home, _house().origin):
+			_way_there.add_point(p)
+	var l := _way_there.get_baked_length()
+	var t := r.y
+	var there := _secs_full(l)
+	var share := clampf((t - 12.0) / there, 0.0, 1.0)
+	_full = 1.0 - 0.7 * share if t > 12.0 else 0.0
+	if t > there + 19.0:
+		share = clampf(1.0 - (t - there - 19.0) / _secs_empty(l), 0.0, 1.0)
 		_full = 0.0
-	var l := c.get_baked_length()
-	var p := c.sample_baked(l * share)
-	var q := c.sample_baked(minf(l, l * share + 0.3))
-	stand_at(p, Body.yaw_to(q - p) if q.distance_to(p) > 0.01 else home_yaw)
+	var p := _way_there.sample_baked(l * share)
+	var q := _way_there.sample_baked(minf(l, l * share + 0.3))
+	stand_at(p, Body.yaw_to(q - p) if q.distance_to(p) > 0.01 and share > 0.0 else home_yaw)
 
 
 func _house() -> Transform3D:
-	return houses[posmod(int(Villager.round_of(TRIP).x), houses.size())] if houses else Transform3D(Basis(), home + Vector3(6, 0, 0))
+	return houses[posmod(int(now().x), houses.size())] if houses else Transform3D(Basis(), home + Vector3(6, 0, 0))
 
 
 # ------------------------------------------------------------ the bucket
@@ -131,21 +168,21 @@ func _loaded(on: bool) -> void:
 # ------------------------------------------------------------ one trip
 
 func _day(run: int) -> void:
-	var now := Villager.round_of(TRIP)
+	var r := now()
 	var to := _house()
 	if things.bucket.on != RIGHT:
 		if not await _lifts(run): return
-	if _full <= 0.12 and now.y > 0.12:                                   # this one is over: back, and wait for the next
+	if _full <= 0.12 and r.y > trips[posmod(int(r.x), trips.size())] * 0.35:   # this one is over: back, and wait for the next
 		_loaded(false)
 		pace = _light()
 		if not await _goes_to(home, home_yaw, run): return
-		if not await _waits_for_next(now.x, run): return
+		if not await _waits_for_next(r.x, run): return
 		return
 	if _full <= 0.12:
 		if not await _goes_to(home, home_yaw, run): return
 		if not await _dips(run): return
 	_loaded(true)
-	pace = _light() * 0.62
+	pace = _light() * HEAVY
 	walk(way_to(to.origin), Body.yaw_to(-to.basis.z))
 	var next := 9.0
 	while walking():
@@ -177,7 +214,7 @@ func _goes_to(p: Vector3, facing: float, run: int) -> bool:
 
 func _waits_for_next(round_: float, run: int) -> bool:
 	see(null)
-	while Villager.round_of(TRIP).x == round_ and _is_day():
+	while now().x == round_ and _is_day():
 		match _luck.randi() % 3:
 			0:                                                           # somebody in there wears a bucket, too
 				see(water)
