@@ -1531,6 +1531,10 @@ func _clear_of(dt: float, h: Hand, t: Transform3D) -> Transform3D:
 	var ahead := cook.stride.v * 0.10                        # where you will be when the hand has got there
 	var go := Vector3(ahead.x, 0, ahead.y)
 	k.since += dt
+	if _lift_for > 0.0 and it and it.card.has("ends"):        # on its way over a ladle: where it is going stays as it is
+		k.since = 0.0
+		k.gives = k.gives.lerp(ASIDE[k.aside], 1.0 - exp(-dt / EASE))
+		return _aside(h, t, k.gives)
 	var best := k.aside
 	var least := _touches(h, _aside(h, t, ASIDE[k.aside]), go)
 	if least > 0 or k.aside > 0 and k.since > 0.25:           # it is in something, or it looks now and then whether it may go back
@@ -1604,6 +1608,14 @@ func _touches(h: Hand, t: Transform3D, go: Vector3, more := 0.0) -> int:
 				q.transform.origin = grip_ + (shoulder - grip_).normalized() * along + go
 				if _space().intersect_shape(q, 1):
 					n += 1
+			if g.shown.origin.distance_to(grip_) < 0.6:          # and where the forearm really is: under the tray it goes down and outwards first
+				for along: float in [0.08, 0.17]:
+					q.transform.origin = grip_ + g.shown.basis.z.normalized() * along + go
+					if _space().intersect_shape(q, 1):
+						n += 1
+			q.transform.origin = grip_ + cook.facing() * Vector3(g.side * 0.12, 0.0, 0.03) + go      # or will be, once it hangs at rest there: elbow out
+			if _space().intersect_shape(q, 1):
+				n += 1
 	var tip := t * h.held.shapes_middle() * 2.0 - t * h.use.origin if h.held else at      # about where its other end is
 	var far := (tip if tip.distance_squared_to(cook.head) > at.distance_squared_to(cook.head) else at) + go
 	var from := cook.place + Vector2(cook.facing().x.x, cook.facing().x.z) * h.side * 0.12       # the arm too: the whole way from your shoulder
@@ -1648,8 +1660,65 @@ func _carry(dt: float, goal: Transform3D, time: float, loose := false) -> void:
 	var h := hand()
 	h.squeeze = 1.0
 	h.reach_to = null
+	if h.held.card.has("ends"):
+		var past := _over_what_sticks_out(dt, h.held, goal)
+		time = maxf(time, 0.55) if past != goal else time     # calmly: faster it shoots past and comes back into the ladle
+		goal = past
 	_r.follow(f.affine_inverse() * goal, time, dt, loose)
 	_place_hands(_swing(f * _r.x, h.side))
+
+
+var _lift := 0.0                 # so much higher a tray is taken past a ladle that leans in a pot, and how much longer that counts, seconds
+var _lift_for := 0.0
+var _lift_from := Transform3D()  # where that began
+
+## A tray on its way to `goal` with a ladle between: first up, then across, then down again. Else the ladle would go through your arm
+func _over_what_sticks_out(dt: float, it: Item, goal: Transform3D) -> Transform3D:
+	var now := it.global_transform.orthonormalized()
+	var way := goal.origin - now.origin
+	_lift_for -= dt
+	if Vector2(way.x, way.z).length() > 0.06 and way.length() < 1.2:
+		for up: float in [0.0, 0.08, 0.14, 0.20, 0.26]:
+			var free := true
+			for i in 10:                                       # close enough together that no handle fits between two of them
+				var along := 0.08 + 0.095 * i
+				var t := now.interpolate_with(goal, along)
+				t.origin.y = lerpf(now.origin.y, goal.origin.y, along) if up == 0.0 else maxf(now.origin.y, goal.origin.y) + up
+				if _on_a_ladle(it, t):
+					free = false
+					break
+			if free or up == 0.26:
+				if up > 0.0:
+					if _lift_for <= 0.0:                          # said once for each way
+						_lift = maxf(now.origin.y, goal.origin.y) + up
+						_lift_from = now
+					_lift_for = 0.08
+				break
+	if _lift_for <= 0.0:
+		return goal
+	var t := goal
+	t.origin.y = _lift
+	if now.origin.y < _lift - 0.03:                           # not across before it is high enough
+		t.origin.x = _lift_from.origin.x                      # where it was, not where it is: a goal that runs along with the hand makes it overshoot
+		t.origin.z = _lift_from.origin.z
+	return t
+
+
+func _on_a_ladle(it: Item, t: Transform3D) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.collision_mask = Item.CARRIED
+	q.exclude = _own()
+	q.margin = 0.03
+	if _palm == null:
+		_palm = SphereShape3D.new()
+		_palm.radius = 0.05
+	q.shape = _palm
+	for g: Hand in [hand(), other()]:
+		for along: float in [0.0, 0.08, 0.17]:
+			q.transform = Transform3D(Basis(), t * g.use.origin + g.shown.basis.z.normalized() * along)
+			if _space().intersect_shape(q, 1):
+				return true
+	return false
 
 
 ## Your body's weight in the hands: they lag when you start, swing when you stop and bob with your steps. A full bowl leans, and slops

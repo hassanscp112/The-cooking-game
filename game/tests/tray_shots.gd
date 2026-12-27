@@ -36,8 +36,7 @@ func shot(title: String, side := 0) -> void:
 
 func over_fire() -> Vector3:
 	var c: Vector3 = k.of("cauldron")[0].global_position
-	k.my_cook().place = Vector2(c.x - 0.15, c.z - 0.80)
-	k.my_cook().yaw = PI
+	before(k.of("cauldron")[0], Vector2(-0.15, -0.80))
 	return c + Vector3.UP * 0.30
 
 
@@ -75,6 +74,10 @@ func _tip() -> void:
 	await wait(0.45)
 	await shot("g_all_of_it")
 	await shot("g_all_of_it_left", 1)
+	while f._job and f._job.busy():
+		await get_tree().physics_frame
+	await wait(0.17)
+	await shot("g_over_the_ladle")
 	await wait(2.5)
 	await shot("h_afterwards")
 

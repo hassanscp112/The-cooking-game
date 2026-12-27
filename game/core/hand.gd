@@ -794,19 +794,28 @@ var _feel := 0.0
 static var _ball: SphereShape3D
 
 
-## what it costs that the arm goes through a post, a crate or a stove this way
+static var _tube: CapsuleShape3D
+
+## what it costs that the arm goes through a post, a crate or a stove this way: as thick as its sleeve is, not only its middle
 func _through(wr: Vector3, e: Vector3, s: Vector3) -> float:
-	var space := cook.get_world_3d().direct_space_state
-	var cost := 0.0
-	var q := PhysicsRayQueryParameters3D.create(wr, e, 1)
-	q.hit_from_inside = true
-	if space.intersect_ray(q):
-		cost += 2.0
-	q.from = e
-	q.to = e.lerp(s, 0.8)
-	if space.intersect_ray(q):
-		cost += 1.2
-	return cost
+	return 2.0 * float(_tube_hits(wr.lerp(e, 0.15), e)) + 1.6 * float(_tube_hits(e, e.lerp(s, 0.8)))
+
+
+func _tube_hits(a: Vector3, b: Vector3) -> bool:
+	if _tube == null:
+		_tube = CapsuleShape3D.new()
+		_tube.radius = THICK
+	var long := a.distance_to(b)
+	if long < 0.02:
+		return false
+	_tube.height = long + THICK * 2.0
+	var y := (b - a) / long
+	var x := y.cross(Vector3.UP if absf(y.y) < 0.9 else Vector3.RIGHT).normalized()
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _tube
+	q.collision_mask = 1
+	q.transform = Transform3D(Basis(x, y, x.cross(y)), (a + b) * 0.5)
+	return not cook.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
 ## how deep this place of the sleeve would be in a table, or in what stands there
