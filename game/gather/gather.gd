@@ -22,7 +22,12 @@ const HERE := [
 const NAMES := {"dip": "chanterelle", "garlic": "wild_garlic"}       # what the map calls it
 const TRUNK := {at = Vector2(-10.9, 7.9), spots = [Vector3(-9.6, 9.0, 0), Vector3(-9.95, 8.6, 0), Vector3(-10.3, 8.25, 0), Vector3(-10.7, 7.9, 0), Vector3(-11.05, 7.5, 0), Vector3(-11.4, 7.1, 0)]}      # the big fallen trunk beside the camp
 
-const LIFT := {"Wild_Mint": 0.85, "Wild_Wild_Garlic": 0.85, "Wild_Sorrel": 0.60, "Sumac_Bush": 0.85, "Clods": 0.62, "Mound": 0.50}
+const LIFT := {"Wild_Mint": 1.05, "Wild_Wild_Garlic": 0.95, "Wild_Sorrel": 0.75, "Wild_Thyme": 1.25, "Sumac_Bush": 0.85, "Clods": 0.62, "Mound": 0.62}
+
+const TONE := {"Wild_Mint": Vector3(1.60, 1.12, 0.80), "Wild_Wild_Garlic": Vector3(1.35, 1.0, 0.78), "Wild_Sorrel": Vector3(1.40, 1.0, 0.78)}
+
+## the light in the shade on what grows. Chanterelles are yellow, so that none is taken for a fallen maple leaf
+const WARM := {"chanterelle": Vector3(1.02, 0.86, 0.40), "penny_bun": Vector3(0.62, 0.49, 0.30)}
 
 ## on the trunks the storm has blown over
 const STORM := {at = Vector2(24.4, -6.0), spots = [Vector3(21.9, -7.9, 0), Vector3(22.9, -7.3, 0), Vector3(25.8, -5.3, 0), Vector3(26.9, -6.0, 0), Vector3(23.0, -3.7, 0), Vector3(24.6, -2.6, 0), Vector3(26.8, -2.6, 0)]}
@@ -50,7 +55,7 @@ static func model(kind: String, grows := false) -> Dictionary:
 		if not _models.has(k):
 			_models[k] = model(kind).duplicate()
 			_models[k].mat = _models[k].mat.duplicate()
-			_models[k].mat.set_shader_parameter("warmth", Vector3(0.80, 0.56, 0.24))
+			_models[k].mat.set_shader_parameter("warmth", WARM.get(kind, Vector3(0.80, 0.56, 0.24)))
 		return _models[k]
 	if not _models.has(kind):
 		var card: Dictionary = Cards.all[kind]
@@ -73,6 +78,7 @@ static func wild(part: String, kind: String) -> Dictionary:
 		s.set_shader_parameter("sway", 0.0 if part in ["Mound", "Clods"] else 0.02 if kind == "" else 0.06)
 		s.set_shader_parameter("leafy", 0.0 if part == "Clods" else 0.4 if part == "Mound" else 1.0)
 		s.set_shader_parameter("lift", LIFT.get(part, 1.0))
+		s.set_shader_parameter("tone", TONE.get(part, Vector3.ONE))
 		s.set_shader_parameter("bark_from", 0.5 if part.begins_with("Hazel") else 2.0)
 		_models[part] = {mesh = shape(part), mat = s, mid = Vector3(0, 0.055, 0)}
 	return _models[part]
