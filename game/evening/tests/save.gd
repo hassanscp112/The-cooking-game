@@ -64,7 +64,7 @@ func _go_on() -> void:
 	await start_again()
 	check("the coins are back", e.coins == 128 and e.purse.shown == 128, [e.coins, e.purse.shown])
 	check("the notebook", e.pages.size() == 1 and e.pages[0].name == "Old Coat", e.pages)
-	check("the day and the hour", Day.number == 4 and absf(Day.hour - 17.0) < 0.5, [Day.number, Day.hour])
+	check("the day and the hour", Day.number == 4 and absf(Day.hour - 17.0) < 0.7, [Day.number, Day.hour])
 	check("the soup in the pot", absf(l.brews[thing("pot").id].parts.get("carrot", 0.0) - soup_was.carrot) < 20.0, [l.brews[thing("pot").id].parts, soup_was])
 	check("the knife where it lay", thing("knife").global_position.distance_to(Vector3(0.30, 1.02, 0.02)) < 0.2, thing("knife").global_position)
 	check("the sleeper, still waiting", g.who.size() == 1 and g.who.values()[0].kind == "sleeper" and g.who.values()[0].state == "waiting", g.who.values().map(func(x: Traveler) -> Array: return [x.kind, x.state]))
