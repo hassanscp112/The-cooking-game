@@ -1,0 +1,439 @@
+class_name Journey
+extends Acts
+## The journey (Hassan, 2026-12-27: "the player starts with a cart ... only having the basic stuff for soup, a tripod and the ability to build campfire",
+## "the cooking cart will not be available from the beginning"). The same camp and the same cooking as the endless game, but another cart.
+##   Journey.on         is this a journey? False in the endless game: then nothing in this folder does anything
+##   sets_out(kept)     the host begins one: from the first morning, or, with another version of the game, from what was kept
+##   over()             back to the menu: everything is as in the endless game again
+## A friend, or a saved table of the same version, gets here through unpack_first(), before everything else is laid out.
+
+const TAIL := "tail"                         # the back board of the cart, as a table
+const TAIL_AT := Vector2(-1.98, -0.17)
+const AWAY := Vector3(200.0, -20.0, 0.0)     # what doesn't come along has to be somewhere
+const LAMPS := [Vector3(-1.66, 1.93, 0.36), Vector3(1.66, 1.93, 0.36)]      # on two poles at the front corners
+const GONE := [1, 2, 4, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 6011, 6012, 6013, 6014, 39861]      # the second pots and boards, cream, bread, nuts: they are for later
+const TABLES := ["cutting", "stoves", "end_right"]
+const ROOM := 10                             # so many crates go on the open cart
+
+static var on := false
+
+var cart: OpenCart
+var fire: CampFire
+static var _fire: CampFire                    # the same, for whoever only asks whether it burns
+var _tail: Table
+var _body: StaticBody3D
+var _poles: Node3D
+var _hidden: Array[Node3D] = []
+var _asleep: Array[CollisionShape3D] = []
+var _laid := []                              # how the endless table is laid
+var _firsts := {}                            # and where its pieces stand
+var _slate := Transform3D()
+var _lamps := {}
+
+
+func evening() -> Evening:
+	return kitchen.get_node_or_null("Evening") as Evening
+
+
+func pantry() -> Pantry:
+	return kitchen.get_node("Pantry") as Pantry
+
+
+func land() -> Clearing:
+	for n in kitchen.get_parent().get_children():
+		if n is Clearing:
+			return n
+	return null
+
+
+# ------------------------------------------------------------ it begins, and is over
+
+func sets_out(w: Dictionary) -> void:
+	_dress()
+	_lay(true)
+	pantry().set_out(_stands)
+	unpack(w)
+	if fire.burns:                                           # it burned when one stopped
+		fire._hearth().start()
+	else:
+		fire._hearth().wood.clear()
+		if fire.kindled:
+			for t in CampFire.timbers():
+				fire._hearth().add(t)
+		fire._hearth()._build()
+	var ladle := kitchen.thing(5)
+	if ladle:
+		ladle.global_transform = ladle.home
+		ladle.reset_physics_interpolation()
+
+
+func over() -> void:
+	if not on:
+		return
+	_undress()
+	var e := evening()
+	if e:
+		e._become(e._fresh)
+		e._send_home()
+
+
+func keep() -> Dictionary:
+	return pack()
+
+
+func kept(_w: Dictionary) -> void:
+	pass                                                     # sets_out() and unpack() have done it
+
+
+func pack() -> Dictionary:
+	return {on = on, fire = fire.pack()} if on else {on = false}
+
+
+func unpack_first(w: Dictionary) -> void:
+	if w.get("on", false) == on:
+		return
+	if on:
+		_undress()
+	else:
+		_dress()
+		_lay(false)
+		pantry().set_out(_stands)
+
+
+func unpack(w: Dictionary) -> void:
+	if on and fire:
+		fire.unpack(w.get("fire", {}))
+		_ladle()
+
+
+# ------------------------------------------------------------ the other cart
+
+func _dress() -> void:
+	on = true
+	var t := kitchen.tables[0]
+	t.at = Vector2(OpenCart.PARKED.origin.x, OpenCart.PARKED.origin.z)
+	t.half = OpenCart.HALF
+	_laid = kitchen._laid.map(func(p: Array) -> Array: return p.duplicate())
+	cart = OpenCart.new()
+	cart.transform = OpenCart.PARKED
+	add_child(cart)
+	_body = StaticBody3D.new()
+	_body.name = "Solid_Open_Cart"
+	_body.collision_layer = 1
+	_body.collision_mask = 0
+	_body.physics_material_override = PhysicsMaterial.new()
+	_body.physics_material_override.friction = 0.8
+	_body.transform = OpenCart.PARKED
+	OpenCart.solid(_body)
+	add_child(_body)
+	_tail = Table.new()
+	_tail.spot = TAIL
+	_tail.name = "Table_tail"
+	_tail.at = TAIL_AT
+	_tail.half = OpenCart.TAIL
+	_tail.top = OpenCart.TOP
+	_tail.turn = PI * 0.5
+	kitchen.add_child(_tail)
+	kitchen.tables.append(_tail)
+	_poles = Node3D.new()
+	_poles.name = "Poles"
+	var g := Grey.new()
+	for l: Vector3 in LAMPS:
+		var s := signf(l.x)
+		g.rod(Vector3(l.x, 0.45, l.z), Vector3(l.x, 2.22, l.z), 0.022, 0.32)
+		g.rod(Vector3(l.x, 2.20, l.z), Vector3(l.x - s * 0.10, 2.20, l.z), 0.014, 0.28)
+		g.rod(Vector3(l.x, 2.20, l.z), l + Vector3(0, 0.10, 0), 0.006, 0.2, 4)
+		for y: float in [-0.10, 0.10]:
+			g.box(l + Vector3(0, y, 0), Vector3(0.060, 0.012, 0.060), 0.18)
+		for k in 4:
+			var c := Vector3(0.05 if k % 2 else -0.05, 0, 0.05 if k > 1 else -0.05)
+			g.rod(l + c + Vector3(0, -0.10, 0), l + c + Vector3(0, 0.10, 0), 0.006, 0.18, 4)
+	for p: Array in [[Vector3(1.55, 1.0, -0.28), 0.50], [Vector3(1.55, 1.0, 0.28), 0.50], [HungBook.AT * Vector3(1, 0, 1) + Vector3(-0.045, 1.0, -0.02), HungBook.AT.y - 0.94]]:      # what the baskets and the book hang on
+		g.rod(p[0], p[0] + Vector3.UP * p[1], 0.024, 0.33)
+	g.show_on(_poles)
+	add_child(_poles)
+	var here := land()
+	if here:
+		for n: String in ["Cart", "Lanterns", "Lantern_Glow"]:
+			if here.has_node(n):
+				_hidden.append(here.get_node(n))
+		for n in _hidden:
+			n.visible = false
+		var s: Dictionary = ThinCart.info().solid.rest
+		var many: int = s.boxes.size() + s.hulls.size() + s.rods.size() + 1
+		for c: CollisionShape3D in here.get_node("Solid_Cart").get_children() + here.get_node("Solid").get_children().slice(0, many):
+			c.disabled = true
+			_asleep.append(c)
+	fire = CampFire.new()
+	fire.name = "CampFire"
+	fire.journey = self
+	_fire = fire
+	add_child(fire)
+	_light(LAMPS)
+	var slate := kitchen.get_node_or_null("Slate") as Node3D
+	if slate:
+		_slate = slate.transform
+		slate.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-1.63, 1.30, 0.36))
+
+
+func _undress() -> void:
+	carry(Transform3D.IDENTITY)
+	on = false
+	fire.leave()
+	remove_child(fire)
+	fire.queue_free()
+	fire = null
+	_fire = null
+	pantry().set_out(Callable())
+	for n: Node in [cart, _body, _poles, _tail]:
+		n.get_parent().remove_child(n)
+		n.queue_free()
+	kitchen.tables.erase(_tail)
+	var t := kitchen.tables[0]
+	t.at = Vector2.ZERO
+	t.half = Kitchen.TABLE
+	for n in _hidden:
+		n.visible = true
+	for c in _asleep:
+		c.disabled = false
+	_hidden.clear()
+	_asleep.clear()
+	_light(Clearing.LAMPS.slice(0, 2))
+	var slate := kitchen.get_node_or_null("Slate") as Node3D
+	if slate:
+		slate.transform = _slate
+	kitchen._laid = _laid
+	var counter := _pieces()
+	for piece: String in _firsts:
+		counter._first[piece] = _firsts[piece]
+		if counter.here(piece):
+			counter.put(piece, _firsts[piece])
+	_firsts.clear()
+	var e := evening()
+	for i: Array in e._fresh.get("items", []) if e else []:
+		if kitchen.thing(i[0]):
+			kitchen.thing(i[0]).home = i[5]
+
+
+func _light(at: Array) -> void:
+	Clearing.LANTERNS.assign(at)
+	var here := land()
+	for i in here.night._hung.size() if here else 0:
+		here.night._hung[i].position = at[i]
+	if here:
+		here.night.key.look_at_from_position(Vector3(clampf(at[0].x, -0.78, 0.78), 2.15, 0.25), Vector3(-0.05, 0.9, 0.02), Vector3.RIGHT)
+		if here.water:
+			here.water._m.set_shader_parameter("lamps", PackedVector3Array(at))
+	var i := 0
+	for n in evening().get_children() if evening() else []:
+		if n is Evening.Lamp:                                # four of them: two and two at the same place are fine
+			n.position = at[i % 2] if on else Clearing.LAMPS[i]
+			i += 1
+
+
+func _pieces() -> OnCart:
+	return (kitchen.get_node("Moves") as Moves).cart
+
+
+## What the cooks have, and where. `all`: it is a new table, and everything goes there now; otherwise only where it belongs is said
+func _lay(all: bool) -> void:
+	var counter := _pieces()
+	for id: int in GONE:
+		kitchen.remove_item(id)
+	for p: Array in kitchen._laid.duplicate():
+		if p[1] in GONE or p[0] in ["carrot", "onion", "mushroom", "meat"]:
+			kitchen.remove_item(p[1])
+			kitchen._laid.erase(p)
+	for piece: String in ["pot", "pot_2", "rest"]:
+		if counter.here(piece):
+			_firsts[piece] = counter.first(piece)
+			var to := on_tail(-0.30, 0.10) if piece == "rest" else Transform3D(Basis(), AWAY + Vector3(0, 0, 3.0 if piece == "pot_2" else 0.0))
+			counter.put(piece, to)
+			counter._first[piece] = to
+	for spot: String in TABLES:
+		kitchen.take_table(spot)
+	for l: Array in [[0, on_tail(0.20, -0.13, PI * 0.5)], [3, Places.on_counter("jug", 0.002)], [6, Transform3D(Basis(), Vector3(1.14, 1.002, -0.02))], [39860, Transform3D(Basis(), Vector3(0.66, 1.002, -0.13))]]:
+		var it := kitchen.thing(l[0])
+		if it == null:
+			continue
+		it.home = l[1]
+		for p: Array in kitchen._laid:
+			if p[1] == l[0]:
+				p[2] = l[1]
+		if all:
+			it.global_transform = l[1]
+			it.reset_physics_interpolation()
+
+
+## a place on the back board: so far to the left of who works there, so far away from them
+func on_tail(side: float, off: float, turn := 0.0) -> Transform3D:
+	var p := TAIL_AT + Vector2(side, off).rotated(-PI * 0.5)
+	return Transform3D(Basis(Vector3.UP, PI * 0.5 + turn), Vector3(p.x, OpenCart.TOP + (0.0 if side < 0.0 else 0.002), p.y))
+
+
+# ------------------------------------------------------------ the fire, see campfire.gd
+
+## does anybody come? Not to a cold camp
+static func warm() -> bool:
+	return not on or is_instance_valid(_fire) and _fire.burns
+
+
+## as long as there is no pot over the fire its ladle lies on the cart
+func _ladle() -> void:
+	var it := kitchen.thing(5)
+	if it == null:
+		return
+	var there := fire.up
+	it.home = _in_pot(it) if there else Transform3D(Basis(Vector3.UP, 0.12) * Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(-1.10, OpenCart.TOP + 0.052, 0.0))
+
+
+func _in_pot(it: Item) -> Transform3D:
+	var pot := (kitchen.get_node("Tripod") as Tripod).pot
+	return pot.global_transform * pot.leaning(it, Vector3(1, 0, 0.8).normalized())
+
+
+func _may_load(_who: int, what: String, _id: int, _at: Transform3D) -> bool:
+	return CampFire.HEAPS.has(what)
+
+
+func _do_load(who: int, what: String, id: int, at: Transform3D) -> void:
+	var it := kitchen.make("stone_load" if what == "stones" else "kindling_load", id, at) as JourneyLoad
+	it.set_boss(who)
+	it.comes_from(fire._heaps[what].global_transform)
+
+
+func _may_lay(_who: int, id: int) -> bool:
+	return kitchen.thing(id) is JourneyLoad and fire.can_lay((kitchen.thing(id) as JourneyLoad).what())
+
+
+func _do_lay(who: int, id: int) -> void:
+	if not _may_lay(who, id):
+		return
+	var it := kitchen.thing(id) as JourneyLoad
+	fire.lay(it.what(), it.skin.global_transform)
+	kitchen.remove_item(id)
+
+
+func _do_push(_who: int, much: float) -> void:
+	if fire.can_push():
+		fire.push(much)
+
+
+func _do_strike(_who: int, much: float, at: Vector3) -> void:
+	fire.strike(clampf(much, 0.0, 1.0), at)
+
+
+func _do_blow(_who: int, much: float) -> void:
+	fire.blow(clampf(much, 0.0, 0.5))
+
+
+func _do_poles(_who: int, much: float) -> void:
+	if fire.can_open():
+		fire.open(much)
+
+
+func _process(dt: float) -> void:
+	if not on:
+		return
+	if fire.up != _was_up:
+		_was_up = fire.up
+		_ladle()
+	_hint(dt)
+
+
+var _was_up := false
+var _step := -1                              # how far the fire was when we last looked
+var _idle := 0.0                             # and how long nothing has gone on since
+
+
+## The first fire: only somebody who stands there and doesn't know gets a line. The little picture of the motion says the rest
+func _hint(dt: float) -> void:
+	var step := 9 if fire.burns and fire.up else fire.stones + int(fire.kindled) * 3 + int(fire.burns) * 3
+	if step != _step:
+		_idle = 0.0
+		_step = step
+	var was := _idle
+	_idle += dt
+	var late := 3.0 if step == 0 else 9.0
+	if was >= late or _idle < late or not kitchen.my_cook() or kitchen.my_cook().hands.any(func(h: Hand) -> bool: return h.held is JourneyLoad):
+		return
+	var main := kitchen.get_parent()
+	if step < 9 and "hud" in main:
+		main.hud.toast("The camp is cold. Stones, leaves and wood lie around it." if step < 3 else ("Two stones, a few sparks, a long breath." if not fire.burns else "The poles are still on the ground."), 6.0)
+
+
+# ------------------------------------------------------------ on the road
+
+## The cart with everything on it, moved by `pose` from where it stands parked. IDENTITY: it is parked again, and all is as it was.
+## The travel part calls it every frame while it rolls. What lies on it is held fast until then; what stands beside it stays behind
+func carry(pose: Transform3D) -> void:
+	if not on or pose == Transform3D.IDENTITY and _rides.is_empty():
+		return
+	if _rides.is_empty():
+		_rides = _riders()
+	for r: Array in _rides:
+		if is_instance_valid(r[0]):
+			(r[0] as Node3D).global_transform = pose * (r[1] as Transform3D)
+	if pose == Transform3D.IDENTITY:
+		for r: Array in _rides:
+			if is_instance_valid(r[0]):
+				if r[0] is Item:
+					r[0].on_the_road = false
+					r[0].settle()
+				else:
+					r[0].physics_interpolation_mode = r[2]
+				(r[0] as Node3D).reset_physics_interpolation()
+		_rides.clear()
+
+
+func rolls() -> bool:
+	return not _rides.is_empty()
+
+
+var _rides: Array[Array] = []                # [node, where it is when parked]
+
+
+func _riders() -> Array[Array]:
+	var out: Array[Array] = []
+	var all: Array[Node] = [cart, _body, _poles, kitchen.get_node_or_null("Slate")]
+	for n in kitchen.find_children("*", "HungBook", true, false):
+		all.append(n)
+	var here := land()
+	if here:
+		all.append_array(here.night._hung)
+	for n in evening().get_children() if evening() else []:
+		if n is Evening.Lamp:
+			all.append(n)
+	for c in pantry().crates:
+		if _aboard(c.global_position):
+			all.append(c)
+	for n in all:
+		if n is Node3D and not out.any(func(r: Array) -> bool: return r[0] == n):
+			out.append([n, (n as Node3D).global_transform, n.physics_interpolation_mode])
+			n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # drawn exactly where it is put, every frame
+	for it in kitchen.items:
+		if it.holders.is_empty() and _aboard(it.global_position):
+			out.append([it, it.global_transform])
+			it.on_the_road = true
+			it.settle()
+	return out
+
+
+static func _aboard(p: Vector3) -> bool:
+	return p.y > OpenCart.TOP - 0.45 and p.y < 2.6 and absf(p.z - OpenCart.PARKED.origin.z) < 0.95 and absf(p.x) < 2.35
+
+
+# ------------------------------------------------------------ what it carries
+
+func room() -> int:
+	return ROOM
+
+
+## for the pantry: where its n-th crate stands
+func _stands(n: int) -> Dictionary:
+	var places := cart.places()
+	if n < mini(room(), places.size()):
+		return {stands = cart.transform * places[n]}
+	n -= room()                                              # no room left: it waits beside the cart, on an empty crate
+	var p := Vector2(2.35 + 0.42 * (n % 3), -1.15 - 0.36 * (n / 3))
+	return {under = 1, stands = Transform3D(Basis(Vector3.UP, 0.12 * sin(n * 2.1)), Vector3(p.x, Clearing.high(p) + Pantry.EMPTY, p.y))}

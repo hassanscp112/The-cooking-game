@@ -1,0 +1,92 @@
+extends "res://evening/tests/save.gd"
+## A journey begins, is saved, goes on, and leaves the endless game as it was:
+##   godot --headless --fixed-fps 60 res://journey/tests/set_out.tscn
+var j: Journey
+
+func tests() -> Array[Callable]:
+	super()
+	return [_endless, _sets_out, _goes_on, _endless_again, _clean_up]
+
+
+var _was := {}
+func _look() -> Dictionary:
+	var out := {}
+	for it in k.items:
+		if it.id < 40000 and not it is Haul:
+			out[it.id] = [it.kind, it.home.origin.snappedf(0.01)]
+	return {items = out, tables = _by_name(), laid = k._laid.size(), crates = (k.get_node("Pantry") as Pantry).crates.map(func(q: Pantry.Crate) -> Array: return [q.kind, q.position.snappedf(0.001)])}
+
+
+func _by_name() -> Dictionary:
+	var out := {}
+	for t in k.tables:
+		out[t.spot] = [t.at, t.half]
+	return out
+
+
+func _endless() -> void:
+	j = k.get_node("Journey")
+	Saved.start_new(false)
+	main.to_front()
+	await wait(0.2)
+	await start_again()
+	await wait(1.0)
+	check("the endless game has the cooking cart", not Journey.on and k.tables[0].half == Kitchen.TABLE)
+	_was = _look()
+
+
+func _sets_out() -> void:
+	main.to_front()
+	Saved.start_new(false, true)
+	await wait(0.2)
+	await start_again()
+	await wait(1.0)
+	check("a journey", Journey.on and k.tables[0].half == OpenCart.HALF)
+	check("no stoves, no shelf wagon, but a back board", k.tables.map(func(t: Table) -> String: return t.spot).all(func(s: String) -> bool: return s in ["", "tray_stand", "tail"] or s.begins_with("shop")), k.tables.map(func(t: Table) -> String: return t.spot))
+	check("one pot, over the fire", k.of("pot").is_empty() and k.of("cauldron").size() == 1)
+	var board := thing("board")
+	check("the board lies on the back board", board.global_position.distance_to(board.home.origin) < 0.03 and k.table_at(Vector2(board.global_position.x, board.global_position.z)).spot == "tail", [board.global_position, board.home.origin])
+	for it in k.items:
+		if it.id < 39000 and not it.shelved and it.kind != "bucket" and it.kind != "ladle" and it.kind != "cauldron":
+			check("%s %d lies still" % [it.kind, it.id], it.global_position.distance_to(it.home.origin) < 0.03 and it.global_position.y > 0.9, [it.global_position, it.home.origin])
+	var p: Pantry = k.get_node("Pantry")
+	check("four crates on the cart", p.crates.size() == 4 and p.crates.all(func(q: Pantry.Crate) -> bool: return absf(q.position.y - 1.0) < 0.001 and k.tables[0].gap(Vector2(q.position.x, q.position.z)) == 0.0), p.crates.map(func(q: Pantry.Crate) -> Vector3: return q.position))
+	check("with something in them", p.crates.all(func(q: Pantry.Crate) -> bool: return q.gives(q.position) != null and q.gives(q.position).global_position.distance_to(q.position) < 0.25))
+
+
+func _goes_on() -> void:
+	e.coins = 12
+	var was := _look()
+	main.to_front()
+	await wait(0.3)
+	check("in the menu the pot hangs over the fire", not Journey.on and k.of("cauldron").size() == 1)
+	await start_again()
+	await wait(0.5)
+	check("it goes on as a journey", Journey.on and e.coins == 12)
+	check("everything as it was", _look() == was, [_look(), was])
+	main.to_front()
+	await wait(0.2)
+	var w := Saved.read()
+	w.game = "older"
+	w.whole = {nonsense = true}
+	Saved.write(w)
+	await start_again()
+	await wait(0.5)
+	check("another version of the game: still a journey", Journey.on and e.coins == 12 and _look() == was)
+
+
+func _endless_again() -> void:
+	main.to_front()
+	Saved.start_new(false)
+	await wait(0.2)
+	await start_again()
+	await wait(1.0)
+	var now := _look()
+	for what: String in now:
+		check("the endless game is as before: " + what, now[what] == _was[what], _differ(now[what], _was[what]))
+
+
+func _differ(a: Variant, b: Variant) -> Variant:
+	if a is Dictionary:
+		return a.keys().filter(func(x: Variant) -> bool: return a[x] != b.get(x)).map(func(x: Variant) -> Array: return [x, a[x], b.get(x)]) + b.keys().filter(func(x: Variant) -> bool: return not a.has(x))
+	return [a, b]

@@ -57,6 +57,10 @@ const HEAPS := {
 static var everything := true
 static var not_yet := []                     # kinds that are being built: the real game leaves them out at the start, see main.gd. Tests have them
 static var _lines := {}
+## Out on a journey there is no wagon with shelves: on_road.call(n) says where the n-th crate stands, {stands = Transform3D, under = empty crates below it}.
+## See journey/journey.gd. Not valid: everything stands as its line says
+static var on_road := Callable()
+var stood: Array[String] = []                # which crate stands at which of those places, "" is free
 
 var kitchen: Kitchen
 var crates: Array[Crate] = []
@@ -173,6 +177,8 @@ func _stock_all() -> void:
 	for c in crates:
 		for i in c.places.size():
 			if kitchen.thing(c.ids[i]) == null or not kitchen.thing(c.ids[i]).shelved:
+				while kitchen.by_id.has(_next):
+					_next += 1
 				_put(c, i, _next, false)
 				_next += 1
 
@@ -213,6 +219,15 @@ func _set_up(kinds: PackedStringArray) -> void:
 	var want := PackedStringArray(all.keys().filter(func(k: String) -> bool: return k in kinds))
 	if want == _here:
 		return
+	for i in stood.size():
+		if not stood[i] in want:
+			stood[i] = ""
+	for k: String in want if on_road.is_valid() else PackedStringArray():
+		if takes_room(k) and not k in stood:
+			if "" in stood:
+				stood[stood.find("")] = k
+			else:
+				stood.append(k)
 	for i in all.size():
 		var kind: String = all.keys()[i]
 		if kind in _here and not kind in want:
@@ -220,11 +235,55 @@ func _set_up(kinds: PackedStringArray) -> void:
 		elif kind in want and not kind in _here:
 			if all[kind].has("thing"):
 				if kitchen.thing(THINGS + i) == null:
-					kitchen.make(all[kind].thing, THINGS + i, all[kind].stands)
+					kitchen.make(all[kind].thing, THINGS + i, line_of(kind).stands)
 			else:
-				_new_crate(kind, all[kind])
+				_new_crate(kind, line_of(kind))
 	_here = want
 	_build_rack()
+
+
+## a crate, and not only a cruet that has its place on the counter
+static func takes_room(kind: String) -> bool:
+	var l: Dictionary = lines()[kind]
+	return not l.has("thing") or not l.has("at") and not l.has("counter")
+
+
+## where and how it stands, here and now
+func line_of(kind: String) -> Dictionary:
+	var l: Dictionary = lines()[kind]
+	if not on_road.is_valid() or not kind in stood:
+		return l
+	l = l.duplicate()
+	for k: String in ["rack", "tail", "by", "under", "needs", "without", "counter", "floor"]:
+		l.erase(k)
+	l.merge(on_road.call(stood.find(kind)), true)
+	return l
+
+
+## the places on the road are other ones now: every crate goes there with what lies in it
+func stand_again() -> void:
+	for c in crates.duplicate():
+		if c.kind in stood and c.position.distance_to(line_of(c.kind).stands.origin) > 0.001:
+			_on_its_shelf(c)
+	for i in lines().size():
+		var kind: String = lines().keys()[i]
+		var it := kitchen.thing(THINGS + i)
+		if it and kind in stood and it.home.origin.distance_to(line_of(kind).stands.origin) > 0.001:
+			if it.holders.is_empty() and it.global_position.distance_to(it.home.origin) < 0.05:
+				it.global_transform = line_of(kind).stands
+				it.reset_physics_interpolation()
+			it.home = line_of(kind).stands
+
+
+## Everything goes and comes again, elsewhere: a journey begins, or is over. The host fills them
+func set_out(way: Callable) -> void:
+	var had := _here
+	_set_up(PackedStringArray())
+	stood.clear()
+	on_road = way
+	_set_up(had)
+	if kitchen.host():
+		_stock_all()
 
 
 ## what goes along when a cook moves a station, see moves/: its crates, and the steps on the shelf wagon
@@ -263,7 +322,7 @@ func _on_its_shelf(c: Crate) -> void:
 	crates.erase(c)
 	c.name = "Old"
 	c.queue_free()
-	_new_crate(c.kind, lines()[c.kind])
+	_new_crate(c.kind, line_of(c.kind))
 	var now: Crate = crates[-1]
 	for i in mini(ids.size(), now.ids.size()):
 		now.ids[i] = ids[i]
@@ -470,13 +529,16 @@ func _put(c: Crate, i: int, id: int, rises: bool) -> void:
 # ------------------------------------------------------------ friends who come later, and starting over
 
 func pack() -> Dictionary:
-	var out := {here = _here}
+	var out := {here = _here, stood = stood.duplicate()}
 	for c in crates:
 		out[c.kind] = c.ids.duplicate()
 	return out
 
 
 func unpack(w: Dictionary) -> void:
+	if w.get("stood", []) != Array(stood):
+		_set_up(PackedStringArray())
+		stood.assign(w.get("stood", []))
 	_set_up(w.here)
 	for c in crates:
 		var ids: Array = w.get(c.kind, [])
@@ -618,7 +680,7 @@ func _build_rack() -> void:
 		_rack = null
 	var all := lines()
 	var on := Array(_here).filter(func(k: String) -> bool: return all[k].has("rack"))
-	if on.is_empty():
+	if on.is_empty() or on_road.is_valid():
 		return
 	var t := kitchen.bring_table(SPOT)
 	_rack = StaticBody3D.new()
