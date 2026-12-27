@@ -10,6 +10,7 @@ var practising := false          # it plays by itself and leaves the mouse alone
 var mouse := MouseInput.new()
 var touch := TouchInput.new()
 var hud := Hud.new()
+var smell := Smell.new()
 var title_cam := Camera3D.new()
 var title := Title.new()         # the start: the pot at the camp fire, see ui/title.gd
 var menu := Menu.new()
@@ -57,6 +58,9 @@ func _ready() -> void:
 	menu.view = view
 	add_child(menu)
 	menu.start.connect(start)
+	smell.kitchen = kitchen
+	hud.smell = smell
+	add_child(smell)
 	add_child(mouse)
 	add_child(touch)
 	for i in [mouse, touch]:
@@ -377,6 +381,8 @@ func _button(b: String) -> void:
 	match b:
 		"menu":
 			hud.show_pause(true)
+		"orders":
+			hud.orders.turn()
 
 
 func _input(e: InputEvent) -> void:
@@ -386,6 +392,9 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and e.physical_keycode == KEY_F3:
 		_show_speed = not _show_speed
 		hud.speed("")
+	elif e is InputEventKey and e.physical_keycode == KEY_TAB and not e.echo and cooking and not hud.paused() and not title.on:
+		hud.orders.key(e.pressed)
+		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.device != InputEvent.DEVICE_ID_EMULATION and cooking and not hud.paused() and not title.on and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		hud.touch = false
 		hud.cooking(true)
@@ -413,6 +422,10 @@ func _notification(what: int) -> void:
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
 			touch.forget()
 			mouse.forget()
+			if what == NOTIFICATION_APPLICATION_FOCUS_OUT and Settings.now.hush:
+				AudioServer.set_bus_mute(0, true)
+		NOTIFICATION_APPLICATION_FOCUS_IN:
+			AudioServer.set_bus_mute(0, false)
 
 
 func _process(dt: float) -> void:
@@ -436,6 +449,7 @@ func _hints() -> void:
 	var f := kitchen.flat
 	if f == null or hud.paused() or _check:
 		hud.aim("", false)
+		hud.named("")
 		return
 	var what := ""
 	if f.working():
@@ -446,6 +460,8 @@ func _hints() -> void:
 	if way == "" and f._job and f._job.title() == what:
 		way = f._job.motion()
 	hud.aim(what, not f.done.has(what), f.working(), way)
+	var see := f.over if f.state in [FlatHands.FREE, FlatHands.CARRY] and is_instance_valid(f.over) and f.over != f.hand().held else null
+	hud.named(Names.of(see) if Settings.now.names else "")
 	hud.hands(f.hand().held != null and f.state != FlatHands.TAKING, f.done, not f.hand().held is Haul)
 
 

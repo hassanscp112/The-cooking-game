@@ -168,6 +168,26 @@ func cook(net: Spots, dt: float, heats: PackedFloat32Array, down: Vector3, bare:
 	Browning.step(brown, wet, _spreads, dt * SLOW, sugar)
 
 
+## The same with hot air and hot clay all round, as in the oven: `heats` says for every place how hot it is there. `browns`: how fast its skin browns, beside
+## how fast it does over embers
+func bake(heats: PackedFloat32Array, dt: float, inwards: float, browns: float) -> void:
+	dt *= haste
+	hot = 0.0
+	for i in PLACES:
+		_heat[i] = heats[i]
+		hot = maxf(hot, heats[i])
+	if hot <= 0.02:
+		return
+	touched = true
+	_spread(dt, inwards)
+	var sugar := PackedFloat32Array()
+	if sweet > 0.02:
+		sugar.resize(PLACES)
+		for i in PLACES:
+			sugar[i] = coat[i] * sweet
+	Browning.step(brown, wet, _spreads, dt * browns, sugar)
+
+
 ## Something runs over it or is brushed on, this many millilitres round a place of the part (in its own space), about `r` metres wide.
 ## What is thin or fat only makes it wet, and wet skin takes its time; the rest stays on. `stays`: how much of it does, 0 to 1
 func moisten(net: Spots, at: Vector3, r: float, ml: float, colour: Color, stays: float, sugary: float) -> void:

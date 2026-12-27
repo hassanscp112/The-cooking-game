@@ -360,7 +360,7 @@ func _friends_plate() -> void:
 func _cups() -> void:
 	await to(0.6, 2.2, SKY)
 	var a := await give("bowl")
-	var o := await friend(Vector2(0.6, 3.3))
+	var o := await friend(Vector2(0.6, 3.5))      # not in my way: whoever stands isn't pushed aside any more
 	var b := k.make("bowl", k.new_id(), Transform3D(Basis(), Vector3(0.6, 1.2, 2.9)))
 	hold(o.hands[0], b)
 	o.news.aim[0] = Transform3D(Basis(), Vector3(0.6, 1.2, 2.95)) * o.hands[0].grip

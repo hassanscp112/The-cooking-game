@@ -243,7 +243,7 @@ func _look_after(dt: float) -> void:
 
 func _exit_tree() -> void:
 	for who: int in seats:
-		var c: Cook = kitchen.cooks.get(who)
+		var c: Variant = kitchen.cooks.get(who)
 		if is_instance_valid(c) and _mine(c):
 			c.sits = Callable()
 			c.gets_out = Callable()

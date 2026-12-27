@@ -343,6 +343,7 @@ func having(word: String) -> Array:
 
 
 func _changed() -> void:
+	comings += 1
 	_lists.clear()
 	_said.clear()
 	_loose_at = -1
@@ -393,6 +394,9 @@ func who(can: StringName) -> Array:
 	return _who[can]
 
 
+## Counts every thing that comes or goes. Whoever keeps a list of things asks this, not how many there are:
+## one gone and one new in the same moment is the same number, and the list holds something that is gone
+var comings := 0
 var _lists := {}
 var _said := {}
 var _loose: Array[Item] = []
@@ -882,7 +886,7 @@ func hands_news(c: Cook) -> PackedByteArray:
 	for h in c.hands:
 		_put_place(b, h.aim)
 		b.put_u8(int(clampf(h.squeeze, 0, 1) * 15) | int(clampf(h.push, 0, 1) * 15) << 4)
-		b.put_u8(Hand.MOODS.find("busy" if flat and flat.busy(h) else h.mood))
+		b.put_u8(Hand.MOODS.find("busy" if flat and flat.busy(h) else h.mood) | (128 if c.stride.walks() else 0))
 	return b.data_array
 
 
@@ -901,13 +905,15 @@ func _hear_hands(data: PackedByteArray) -> void:
 static func read_hands(data: PackedByteArray) -> Dictionary:
 	var b := StreamPeerBuffer.new()
 	b.data_array = data
-	var n := {head = Vector3(b.get_float(), b.get_float(), b.get_float()), yaw = b.get_half(), pitch = b.get_half(), air = b.get_half(), aim = [], squeeze = [], push = [], mood = []}
+	var n := {head = Vector3(b.get_float(), b.get_float(), b.get_float()), yaw = b.get_half(), pitch = b.get_half(), air = b.get_half(), aim = [], squeeze = [], push = [], mood = [], walks = false}
 	for k in 2:
 		n.aim.append(_get_place(b))
 		var s := b.get_u8()
 		n.squeeze.append((s & 15) / 15.0)
 		n.push.append((s >> 4) / 15.0)
-		n.mood.append(clampi(b.get_u8(), 0, Hand.MOODS.size() - 1))
+		var m := b.get_u8()
+		n.walks = m > 127                                    # with its own feet, not pushed by somebody
+		n.mood.append(clampi(m & 127, 0, Hand.MOODS.size() - 1))
 	return n
 
 

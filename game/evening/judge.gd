@@ -32,6 +32,7 @@ const NO := {
 	fatty = ["A bit dry."], fatty_much = ["It is swimming in fat."],
 	colour = ["That is not the color.", "I asked for %s."], has = ["Where is the %s?", "I see no %s."], none = ["There is %s in it."],
 	what = ["That is not %s."], how = ["That is not how I meant it."], most = ["I counted more things."], least = ["That is all that's in it?"],
+	broth = ["That is not what I meant by broth.", "Something else was in that pot."], creamy = ["It isn't white. It never really boiled."],
 	soft = ["I am still chewing."], cool = ["I wanted it cold."], like = ["That is not the one.", "Good memories taste different."],
 }
 ## and these are for what is wrong with it, whatever they wanted
@@ -205,6 +206,13 @@ static func misses(d: Dictionary, want: Dictionary) -> String:
 			"least":
 				if Meal.foods(d).size() < w:
 					return k
+			"broth":                                         # what the water was made into: most of it one of these, see liquid/broths.gd
+				if d.has("broth"):
+					var of := 0.0
+					for kind: String in w:
+						of += float(d.broth.get(kind, 0.0))
+					if of < 0.55:
+						return k
 			"soft":
 				if d.get("raw", 0.0) > 0.08:
 					return k

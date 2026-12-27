@@ -14,6 +14,11 @@ const USUAL := {
 	calm = false,                # 30 pictures a second: the battery lasts longer (phones)
 	buttons = 5.0,               # 1 to 10, how big the buttons on the glass are (phones)
 	left = false,                # the stick on the right (phones)
+	names = true,                # the word under the dot: what you look at (computers)
+	smell = true,                # a sign at the edge of the picture when food burns where you don't look
+	works_on = false,            # the hand works on after you let go of the button, until the next click (computers)
+	flip = false,                # up is down
+	hush = false,                # no sound while another window is in front (computers)
 	name = "",                   # what friends read over your head, "": the device's own name
 }
 static var now := USUAL.duplicate()
@@ -72,6 +77,10 @@ static func loud(v: float) -> float:
 ## how much faster than usual the head turns
 static func turn() -> float:
 	return pow(2.0, (float(now.look) - 5.0) / 2.5)
+
+
+static func way() -> Vector2:
+	return Vector2(1.0, -1.0 if now.flip else 1.0)
 
 
 static func light() -> float:

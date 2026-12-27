@@ -50,6 +50,8 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		var it := hit.collider as Item
 		while it and it.inside:                                  # a piece in the pan means the pan
 			it = it.inside
+		if it is Food and it.on_body:                          # a leg means its chicken
+			it = it.on_body
 		if it == null or Peel.carries(it) or not _o.inside(it.global_position) or not it.holders.is_empty() or it.carrier:
 			return null
 		_takes = true

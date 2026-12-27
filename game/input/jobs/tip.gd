@@ -263,7 +263,7 @@ func _out_of_the_hand(it: Item, dt: float) -> void:
 	_lean = minf(2.3, _lean + dt * (6.5 if _lean < 0.6 else lerpf(6.5, 3.4, _all / Heap.MOST)))
 	var due := clampf((_lean - 0.65) / 1.35, 0.0, 1.0) * (_all + 1.0)
 	while _order and _all - _order.size() < due - 0.5:
-		var o: Item = _order.pop_front()
+		var o: Variant = _order.pop_front()
 		if is_instance_valid(o) and o.inside == it:
 			_heap().drop(o, _fall(o, Vector3.DOWN * 0.2), _v)
 	if _lean >= 2.0 and _order.is_empty():
