@@ -22,9 +22,8 @@ func fits_place(held: Item, hit: Dictionary) -> bool:
 	_seat = -1
 	var t := _travel()
 	if t == null:
-		no_place = not Travel.on
 		return false
-	if hit.is_empty() or hit.collider != t.cart.solid or held and held.card.has("two") or f.cook.air > 0.02 or f.cook._sits > 0.0:
+	if t.standing == 1 or hit.is_empty() or not t.is_cart(hit.collider) or held and held.card.has("two") or f.cook.air > 0.02 or f.cook._sits > 0.0:
 		return false
 	if f.cook.sits.is_valid() and not t._mine(f.cook):
 		return false
@@ -54,7 +53,7 @@ func work_at() -> Vector3:
 	var t := _travel()
 	if t == null or not t.seats.has(f.cook.peer):
 		return f.cook.head - f.cook.gaze().z * 0.5
-	return t.cart.spot("Seat_%d" % (t.seats[f.cook.peer] + 1)) * Vector3(0, Cook.SITS - 0.35, -2.5)
+	return t.seat_at(t.seats[f.cook.peer]) * Vector3(0, Cook.SITS - 0.35, -2.5)
 
 
 func busy() -> bool:

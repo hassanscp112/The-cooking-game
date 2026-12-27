@@ -1,6 +1,6 @@
 extends HandJob
 ## With the reins in your hands: a flick, and the horse walks; another one, and it trots. Pull them to you, and it goes slower, then stands.
-## A click is a flick. The view stays where you look, see travel/travel.gd
+## Asked before all others (a_), or a flick would pet the horse. A click is a flick. The view stays where you look, see travel/travel.gd
 
 const FLICK := 0.05              # how far it has to go, 1 = the height of the picture
 const PULL := 0.09
@@ -30,11 +30,10 @@ func glass() -> String:
 func fits_place(held: Item, hit: Dictionary) -> bool:
 	var t := _travel()
 	if t == null:
-		no_place = not Travel.on
 		return false
-	if held or t.driver() != f.cook.peer or not f.cook.gets_out.is_valid() or hit and hit.collider == t.cart.solid and t.seat_near(hit.position, f.cook.peer) > 0:
+	if held or t.driver() != f.cook.peer or not f.cook.gets_out.is_valid() or hit and t.is_cart(hit.collider) and t.seat_near(hit.position, f.cook.peer) > 0:
 		return false
-	return angle_difference(f.cook.yaw, t.cart.spot("Seat_1").basis.get_euler().y) < 1.2
+	return angle_difference(f.cook.yaw, t.seat_at(0).basis.get_euler().y) < 1.2
 
 
 func begin(_on: Item, _at: Vector3) -> void:

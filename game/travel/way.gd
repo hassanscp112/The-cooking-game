@@ -44,10 +44,10 @@ func dir(s: float) -> Vector2:
 	return (at(s + 0.3) - at(s - 0.3)).normalized()
 
 
-## From the camp's left edge onto the road, through the east gate, over the roofed bridge and up the village street to the meadow above it.
+## From where the cart stands as a kitchen, past the camp's left edge onto the road, through the east gate, over the roofed bridge and up the village street to the meadow above it.
 ## Only land that was there already
 static func to_the_meadow() -> TravelWay:
-	var p := PackedVector2Array([Vector2(8.7, -1.6), Vector2(8.7, 11.0)])
+	var p := PackedVector2Array([Vector2(-2.6, -0.17), Vector2(4.4, -0.17), Vector2(6.4, 1.2), Vector2(7.9, 3.8), Vector2(8.6, 7.0), Vector2(8.7, 11.0)])
 	for q: Array in Clearing.camp().road:
 		if q[1] > 16.8 and q[0] > 9.0 and VillageLand.ahead(Vector2(q[0], q[1])) < 0.5:
 			p.append(Vector2(q[0], q[1]))

@@ -275,7 +275,7 @@ func on_tail(side: float, off: float, turn := 0.0) -> Transform3D:
 
 ## does anybody come? Not to a cold camp
 static func warm() -> bool:
-	return not on or is_instance_valid(_fire) and _fire.burns
+	return not on or is_instance_valid(_fire) and _fire.burns and not _fire.packed
 
 
 ## as long as there is no pot over the fire its ladle lies on the cart
@@ -284,7 +284,16 @@ func _ladle() -> void:
 	if it == null:
 		return
 	var there := fire.up
+	var leans := not there and it.holders.is_empty() and (it.inside is Hung or it.global_position.distance_to(fire.global_position) < 1.6 or it.global_position.y < -5.0)
 	it.home = _in_pot(it) if there else Transform3D(Basis(Vector3.UP, 0.12) * Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(-1.10, OpenCart.TOP + 0.052, 0.0))
+	if leans:                                                # the pot goes away with the cart, its ladle lies down on it
+		if it.inside is Hung:
+			it.inside.cargo.erase(it)
+			(it.inside as Hung)._rest.erase(it.id)
+			it.inside = null
+			it.settle()
+		it.global_transform = it.home
+		it.reset_physics_interpolation()
 
 
 func _in_pot(it: Item) -> Transform3D:
@@ -366,11 +375,11 @@ func _hint(dt: float) -> void:
 
 ## The cart with everything on it, moved by `pose` from where it stands parked. IDENTITY: it is parked again, and all is as it was.
 ## The travel part calls it every frame while it rolls. What lies on it is held fast until then; what stands beside it stays behind
-func carry(pose: Transform3D) -> void:
+func carry(pose: Transform3D, late := false) -> void:
 	if not on or pose == Transform3D.IDENTITY and _rides.is_empty():
 		return
 	if _rides.is_empty():
-		_rides = _riders()
+		_rides = _riders(pose if late else Transform3D.IDENTITY)
 	for r: Array in _rides:
 		if is_instance_valid(r[0]):
 			(r[0] as Node3D).global_transform = pose * (r[1] as Transform3D)
@@ -393,7 +402,8 @@ func rolls() -> bool:
 var _rides: Array[Array] = []                # [node, where it is when parked]
 
 
-func _riders() -> Array[Array]:
+## `pose`: where the things are already when we first hear of them (`late`: we came while it was on the road)
+func _riders(pose: Transform3D) -> Array[Array]:
 	var out: Array[Array] = []
 	var all: Array[Node] = [cart, _body, _poles, kitchen.get_node_or_null("Slate")]
 	for n in kitchen.find_children("*", "HungBook", true, false):
@@ -411,9 +421,12 @@ func _riders() -> Array[Array]:
 		if n is Node3D and not out.any(func(r: Array) -> bool: return r[0] == n):
 			out.append([n, (n as Node3D).global_transform, n.physics_interpolation_mode])
 			n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # drawn exactly where it is put, every frame
+	var back := pose.affine_inverse()
 	for it in kitchen.items:
-		if it.holders.is_empty() and _aboard(it.global_position):
-			out.append([it, it.global_transform])
+		var parked := it.global_transform
+		parked = back * parked
+		if it.holders.is_empty() and _aboard(parked.origin):
+			out.append([it, parked])
 			it.on_the_road = true
 			it.settle()
 	return out

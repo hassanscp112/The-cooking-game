@@ -27,6 +27,7 @@ var blown := 0.0                             # 0..1: and how much of it has beco
 var burns := false
 var poles := 0.0                             # 0: a bundle on the ground, 1: the tripod
 var up := false                              # the pot hangs
+var packed := false                          # poles and pot are with the cart, see travel/travel.gd: nothing of them is here
 var closes := 0.0                            # how far the last stone is in
 var flints := Node3D.new()                   # the two stones in somebody's hands
 
@@ -267,7 +268,7 @@ func can_strike() -> bool:
 
 
 func can_open() -> bool:
-	return stones > 0 and not up
+	return stones > 0 and not up and not packed
 
 
 ## is this place in the ring, or right beside it?
@@ -375,6 +376,13 @@ func open(much: float) -> void:
 	poles = clampf(maxf(poles, much), 0.0, 1.0)
 
 
+## the tripod goes with the cart, or comes back from it and stands
+func pack_up(away: bool) -> void:
+	packed = away
+	poles = 0.0 if away else 1.0
+	at_once()
+
+
 # ------------------------------------------------------------ how it looks
 
 ## no more flying: as it is
@@ -416,17 +424,17 @@ func _show() -> void:
 		_ring[i].transform = ring_place(i)
 	_leaves.visible = kindled and not burns
 	_heaps.stones.visible = true
-	_bundle.get_child(0).disabled = up
+	_bundle.get_child(0).disabled = up or packed
 	for m in _rods:
-		m.visible = not up
-	_pot.visible = not up
+		m.visible = not up and not packed
+	_pot.visible = not up and not packed
 
 
 func _process(dt: float) -> void:
 	_fly(dt)
 	_glitter(dt)
 	_hearth().closed = stones == 0
-	if not up:
+	if not up and not packed:
 		var was := _poles_now
 		_poles_now = move_toward(_poles_now, poles, dt * maxf(0.4, absf(poles - _poles_now) * 9.0))
 		if _poles_now >= 1.0 and was < 1.0:
@@ -533,7 +541,7 @@ func _glows() -> Array:
 
 
 func pack() -> Dictionary:
-	return {stones = stones, kindled = kindled, glow = glow, blown = blown, burns = burns, poles = poles}
+	return {stones = stones, kindled = kindled, glow = glow, blown = blown, burns = burns, poles = poles, packed = packed}
 
 
 func unpack(w: Dictionary) -> void:
@@ -544,4 +552,5 @@ func unpack(w: Dictionary) -> void:
 	blown = w.get("blown", 0.0)
 	burns = w.get("burns", false)
 	poles = 1.0 if w.get("poles", 0.0) >= 1.0 else 0.0
+	packed = w.get("packed", false)
 	at_once()

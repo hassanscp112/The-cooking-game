@@ -34,7 +34,6 @@ static func off(hands: FlatHands, p: Vector3) -> float:
 func fits_place(held: Item, _hit: Dictionary) -> bool:
 	var t := _travel()
 	if t == null:
-		no_place = not Travel.on
 		return false
 	if held or f.cook.sits.is_valid() or not t._may_wedge(f.cook.peer, not t.wedged) or t.wedged and t.standing == 1:
 		return false

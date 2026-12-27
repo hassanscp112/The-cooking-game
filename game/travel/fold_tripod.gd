@@ -1,14 +1,15 @@
 class_name FoldTripod
 extends Node3D
 ## The tripod that travels: three poles tied at one end. Twist them and it opens like an umbrella, then its chain runs down and the pot goes on
-## the hook. Zero is on the ground in its middle. `open`: 0 a bundle, 1 it stands.
+## the hook. Zero is on the ground in its middle. `open`: 0 a bundle, 1 it stands, exactly like the real one over the fire (tripod/tripod.gd), which
+## takes over then.
 
-const LONG := 2.16               # a pole from its foot to where all are tied
-const PAST := 0.24               # and so much more above that
-const FOOT := 1.05
+const LONG := 2.259              # a pole from its foot to where all are tied
+const PAST := 0.14               # and so much more above that
+const FOOT := Tripod.FOOT
 const SLIM := 0.075              # how far the feet are apart in the bundle
 const TWIST := 2.1               # radians it goes round while it opens
-const CHAIN := 0.95
+const CHAIN := 0.92
 const LINKS := 13
 
 var open := 0.0
@@ -19,7 +20,7 @@ var _knot := Node3D.new()
 var _sway := Soft.new(Vector2.ZERO, 0.75, 0.16)      # how the chain hangs: it swings twice and is still
 
 
-func _init(cart: OpenCart) -> void:
+func _init(wood: Planks) -> void:
 	name = "FoldTripod"
 	for i in 3:
 		var l := Node3D.new()
@@ -31,14 +32,14 @@ func _init(cart: OpenCart) -> void:
 		c.height = LONG + PAST
 		c.radial_segments = 7
 		c.rings = 1
-		cart.put(l, c, Vector3(0, (LONG + PAST) / 2, 0), [0.62, 0.78, 0.70][i])
+		wood.put(l, c, Vector3(0, (LONG + PAST) / 2, 0), [0.62, 0.78, 0.70][i])
 	add_child(_knot)
 	var rope := CylinderMesh.new()                           # goes round and round, never across
 	rope.top_radius = 0.085
 	rope.bottom_radius = 0.085
 	rope.height = 0.10
 	rope.radial_segments = 9
-	cart.put(_knot, rope, Vector3.ZERO, 1.25)
+	wood.put(_knot, rope, Vector3.ZERO, 1.25)
 	for i in LINKS:
 		var t := TorusMesh.new()
 		t.inner_radius = 0.011
@@ -48,7 +49,12 @@ func _init(cart: OpenCart) -> void:
 		var n := Node3D.new()
 		add_child(n)
 		_links.append(n)
-		cart.put(n, t, Vector3.ZERO, 0.30).rotation = Vector3(PI / 2, 0, 0) if i % 2 else Vector3(PI / 2, PI / 2, 0)
+		wood.put(n, t, Vector3.ZERO, 0.30).rotation = Vector3(PI / 2, 0, 0) if i % 2 else Vector3(PI / 2, PI / 2, 0)
+
+
+## which way leg `i` goes when it stands, as seen from above
+static func angle(i: int) -> float:
+	return PI - deg_to_rad(Tripod.TURN[i])
 
 
 func high() -> float:
@@ -68,7 +74,7 @@ func _process(dt: float) -> void:
 	var top := Vector3(0, high(), 0)
 	var foot := lerpf(SLIM, FOOT, open)
 	for i in 3:
-		var a := TAU * i / 3.0 + TWIST * (open - 1.0)
+		var a := angle(i) + TWIST * (open - 1.0)
 		var p := Vector3(sin(a), 0, cos(a)) * foot
 		var y := (top - p).normalized()
 		var z := (Vector3(cos(a), 0, -sin(a))).cross(y).normalized()
