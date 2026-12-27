@@ -268,7 +268,7 @@ func _physics_process(dt: float) -> void:
 			if not o.freeze and not o.afloat and o.mine() and edible(o):
 				_touch_down(o)
 	for id: int in all.keys():
-		var p: Pizza = all[id]
+		var p: Variant = all[id]
 		if not is_instance_valid(p) or kitchen.thing(id) == null:
 			all.erase(id)
 			continue

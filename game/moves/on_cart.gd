@@ -148,10 +148,10 @@ func pose(piece: String, to: Transform3D) -> void:
 	for p in kitchen.who("counter_piece_at"):
 		if p.counter_pieces().has(piece):
 			p.counter_piece_at(piece, to)
-	for n: Node3D in u.nodes:
+	for n: Variant in u.nodes:
 		if is_instance_valid(n):
 			n.global_transform = to * u.nodes[n]
-	for it: Item in u.shelved:
+	for it: Variant in u.shelved:
 		if is_instance_valid(it) and it.shelved:
 			it.global_transform = to * u.shelved[it]
 			it.reset_physics_interpolation()
@@ -165,18 +165,18 @@ func put(piece: String, to: Transform3D, stood := {}) -> void:
 			stood[it] = inv * it.global_transform
 	var u := lift(piece)
 	pose(piece, to)
-	for it: Item in stood:
+	for it: Variant in stood:
 		if is_instance_valid(it) and it.holders.is_empty() and it.inside == null:
 			it.global_transform = to * stood[it]
 			it._goal = it.global_transform
 			it.reset_physics_interpolation()
-	for it: Item in u.homes:
+	for it: Variant in u.homes:
 		if is_instance_valid(it):
 			it.home = to * u.homes[it]
 	for p: Array in kitchen._laid:
 		if u.laid.has(p[1]):
 			p[2] = to * u.laid[p[1]]
-	for it: Item in u.shelved:
+	for it: Variant in u.shelved:
 		if is_instance_valid(it) and it.shelved:
 			it._goal = it.global_transform
 	up.erase(piece)
@@ -348,7 +348,7 @@ func _go_on(dt: float) -> void:
 		now.origin.z -= s[4] * smoothstep(0.0, 0.32, t) * (1.0 - smoothstep(0.70, 1.0, t))
 		now.origin.y += ARCH * smoothstep(0.12, 0.36, t) * (1.0 - smoothstep(0.70, 0.96, t))
 		pose(piece, now)
-		for it: Item in s[3]:
+		for it: Variant in s[3]:
 			if is_instance_valid(it) and it.holders.is_empty() and it.inside == null:
 				it.freeze = true
 				it.collision_layer = Item.CARRIED            # it pushes nothing on its way

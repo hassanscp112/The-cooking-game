@@ -658,7 +658,7 @@ func _on_spits(t: Traveler) -> void:
 
 func _on_swallowed(bits: Array) -> void:
 	if _boss():
-		for o: Item in bits:
+		for o: Variant in bits:
 			if is_instance_valid(o):
 				kitchen.vanish(o)
 
@@ -726,7 +726,7 @@ func _bitten(id: int, share: float) -> void:
 ## where they are, x and z, how far a cook keeps away from their middle, and how high the top of the hood is: core/stride.gd, input/flat_hands.gd
 func people() -> PackedVector4Array:
 	var out := PackedVector4Array()
-	for t: Traveler in who.values():
+	for t: Variant in who.values():
 		if is_instance_valid(t) and t.visible:
 			out.append(Vector4(t.global_position.x, t.global_position.z, 0.54, t.top()))
 	return out

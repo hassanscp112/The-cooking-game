@@ -19,6 +19,28 @@ func old_table() -> bool:
 	return false
 
 
+var _sick := {}
+
+
+## a place that is no number any more spreads from one thing to the next, and to friends: who had it first?
+func _process(dt: float) -> void:
+	super(dt)
+	if k == null or _sick.size() > 6:
+		return
+	for it: Item in k.items:
+		if is_instance_valid(it) and not _sick.has(it.id) and not (it.global_transform.is_finite() and it.linear_velocity.is_finite() and it._goal.is_finite()):
+			_sick[it.id] = true
+			print("NOT A NUMBER: %s %d %s goal %s v %s, held %s, inside %s, mine %s, shelved %s, freeze %s, dt %s" % [it.kind, it.id, it.global_transform, it._goal, it.linear_velocity, it.holders.map(func(h: Hand) -> int: return h.cook.peer), it.inside, it.mine(), it.shelved, it.freeze, dt])
+	for who: Cook in k.cooks.values():
+		if not _sick.has(who) and not (who.head.is_finite() and who.place.is_finite()):
+			_sick[who] = true
+			print("NOT A NUMBER: cook %d %s %s" % [who.peer, who.head, who.place])
+		for h in who.hands:
+			if not _sick.has(h) and not (h.aim.is_finite() and h.shown.is_finite() and h.grip.is_finite()):
+				_sick[h] = true
+				print("NOT A NUMBER: hand %d of %d, aim %s shown %s grip %s" % [h.number, who.peer, h.aim, h.shown, h.grip])
+
+
 func arg(name_: String, or_: String) -> String:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with(name_ + "="):

@@ -164,7 +164,7 @@ static func take_along(p: Pizza) -> Array:
 	var all := Morsels.at(p.dough.kitchen)
 	for id: int in p.laid:
 		var l: Array = p.laid[id]
-		var o: Item = l[0]
+		var o: Variant = l[0]
 		if not is_instance_valid(o) or o.skin.mesh == null:
 			continue
 		var src: Array = o.skin.mesh.surface_get_arrays(0)
