@@ -141,7 +141,7 @@ func _swaps_too_early() -> void:
 	check("and fills by itself", k.flat._job._busy and k.flat._posing)
 	await swap()
 	var on := k.flat.jobs.filter(func(j: HandJob) -> bool: return j.get("_busy") is bool and j._busy).map(func(j: HandJob) -> String: return j.title())
-	check("with the onion leading nothing goes on", left() == bowl and right() == thing("onion") and on.is_empty() and not k.flat._posing, [k.flat.job, right(), left(), on, k.flat._posing])
+	check("with the onion leading nothing goes on", k.flat.second() == bowl and k.flat.hand().held == thing("onion") and on.is_empty() and not k.flat._posing, [k.flat.job, k.flat.hand().held, on, k.flat._posing])
 
 
 func _put_both() -> void:
