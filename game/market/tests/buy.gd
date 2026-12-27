@@ -363,6 +363,9 @@ func _todays_cut() -> void:
 	check("there is only one of it", k.items.filter(func(o: Item) -> bool: return o.kind == it.kind).size() == 1)
 	await onto_tray()
 	check("it is weighed", s.on_tray == ["cut_lamb_leg"] and s.sum() == 20, s.on_tray)
+	var lay := it.global_position
+	await wait(3.0)
+	check("round as it is, it stays there", it.global_position.distance_to(lay) < 0.05 and s.on_tray == ["cut_lamb_leg"], it.global_position - lay)
 	await press_purse()
 	await click()
 	await until(func() -> bool: return s.on_tray.is_empty(), 5.0)

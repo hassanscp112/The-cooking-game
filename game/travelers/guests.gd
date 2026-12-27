@@ -312,6 +312,8 @@ func food_in(b: Item) -> Dictionary:
 		return {} if Ware.eaten(b) > 0.95 or b.card.solid[0].has("wall") else {amount = 1.0 - Ware.eaten(b), parts = {b.kind: 1.0}, alone = true}
 	var parts: Dictionary = out.get("parts", {}).duplicate()
 	for o in kitchen.riders(b) if b.cargo.is_empty() else b.cargo:
+		if o.card.solid[0].has("wall"):                      # a bowl in a bowl is a pile of clean dishes and no meal
+			continue
 		parts[o.kind] = parts.get(o.kind, 0.0) + 0.2
 	if parts:
 		out.parts = parts
