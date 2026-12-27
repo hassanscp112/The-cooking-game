@@ -93,9 +93,11 @@ func _physics_process(dt: float) -> void:
 			if it.kind == "ladle":
 				_ladles.append({it = it, held = false, t = -1.0})
 	for l: Dictionary in _ladles:
-		var it: Item = l.it
-		if not is_instance_valid(it):
+		var there: Variant = l.it
+		if not is_instance_valid(there):                     # one ladle gone and one new in the same moment
+			_ladles_of = -1
 			continue
+		var it: Item = there
 		if it.holders:
 			l.held = true
 			l.t = -1.0

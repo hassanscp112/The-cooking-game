@@ -290,6 +290,9 @@ func _physics_process(dt: float) -> void:
 		angular_velocity = Vector3.ZERO
 		global_transform = home
 		return
+	var fast := mass < 0.1 or linear_velocity.length_squared() > 6.0      # thrown hard it would be through the thin ground between two steps
+	if fast != continuous_cd:
+		continuous_cd = fast
 	quiet = quiet + dt if linear_velocity.length_squared() < 0.0004 and angular_velocity.length_squared() < 0.01 else 0.0
 	if global_position.distance_squared_to(home.origin) > 0.09 and near_ground(global_position):      # on the ground: anybody can pick it up again. Forgotten there, it comes back
 		_lost += dt

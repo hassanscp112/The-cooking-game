@@ -503,8 +503,9 @@ func shut(it: Item) -> bool:
 
 
 func _show(it: Item, l: Lot, dt: float, far: float) -> void:
-	var v: HeapView = views.get(it.id)
-	if v == null or not is_instance_valid(v):
+	var there: Variant = views.get(it.id)
+	var v: HeapView = there if is_instance_valid(there) else null
+	if v == null:
 		v = HeapView.new(l.heap)
 		it.add_child(v)
 		views[it.id] = v

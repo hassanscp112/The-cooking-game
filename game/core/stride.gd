@@ -50,6 +50,11 @@ func shoved(push: Vector2) -> void:
 		standing = false
 
 
+## with my own feet, not only pushed aside
+func walks() -> bool:
+	return v.length() > 0.4
+
+
 ## one drawn frame. `way`: where you want to go, seen from your body, length 0..1
 func frame(c: Cook, way: Vector2, sprint: bool, dt: float) -> void:
 	if dt <= 0.0:
@@ -93,6 +98,8 @@ func _friends(c: Cook, to: Vector2, dt: float) -> Vector2:
 		var d := to - o.place
 		var far := d.length()
 		if far >= WIDE * 2.0:
+			continue
+		if not walks() and not o.news.get("walks", false) and c.peer < o.peer:        # both only stand: one of them stays. Each sees the other a moment late, and if both gave way they could run off together
 			continue
 		var away := d / far if far > 0.01 else Vector2.from_angle(float(c.seat) * 2.0)
 		var closing := -v.dot(away)
