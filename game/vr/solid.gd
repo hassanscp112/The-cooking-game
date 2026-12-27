@@ -13,6 +13,7 @@ const TRIES := 5                 # so often it slides on in one go
 const EASY := 0.30               # kilos: up to this a thing flies ahead of a hand,
 const HEAVY := 3.5               # and from this on it doesn't stir
 const WEDGED := 0.005            # metres: a thing that is deeper in another one than that when it is taken comes out of there first
+const PARTING := 0.25            # seconds: so long what one has just let go of isn't touched by that hand again, or it would knock down its own throw
 const DEEP := 0.004              # metres: less than this is only a touch
 
 var number := 0
@@ -20,7 +21,8 @@ var at := Transform3D()          # where it has got to
 var free: Array[RID] = []        # what it was in when this began: it has to come out of that first
 var touched := []                # what it has met this frame: {what, body, by, theirs, n, at, fast}
 var took := 0                    # microseconds, for the test
-var tests := 0
+var _gave: Array[RID] = []       # what it has just let go of,
+var _since := 0.0                # and how long ago
 var thin := false                # it is a blade
 var _hit := false                # the last step touched something
 var _space: PhysicsDirectSpaceState3D
@@ -139,7 +141,6 @@ func _stand() -> void:
 func go(to: Transform3D, skip: Array[RID], dt: float, push := 1.0) -> Transform3D:
 	var began := Time.get_ticks_usec()
 	_dt = maxf(dt, 0.001)
-	tests = 0
 	touched.clear()
 	_spent.clear()
 	PhysicsServer3D.body_set_collision_mask(_mover, 1 | Item.LAYER | HANDS)
@@ -170,8 +171,6 @@ func go(to: Transform3D, skip: Array[RID], dt: float, push := 1.0) -> Transform3
 	_come_free()
 	_way = [was, at, _dt]
 	took = Time.get_ticks_usec() - began
-	if OS.has_environment("SLOW_GO") and took > 1500:
-		print("slow %d us, %d tests, %d steps, %d parts, %d touched, now %.4f deep %.4f %s" % [took, tests, n, _parts.size(), touched.size(), now, deep, touched.map(func(t: Dictionary) -> String: return t.what.name if t.what else "hand")])
 	return at
 
 
@@ -179,7 +178,6 @@ func go(to: Transform3D, skip: Array[RID], dt: float, push := 1.0) -> Transform3
 func _depth(here: Transform3D) -> float:
 	_p.from = here
 	_p.motion = Vector3.ZERO
-	tests += 1
 	if not PhysicsServer3D.body_test_motion(_mover, _p, _r):
 		return 0.0
 	var d := 0.0
@@ -195,7 +193,6 @@ func _slide(q: Transform3D, way: Vector3, to: Transform3D, push: float) -> Trans
 		_p.motion = rest
 		var hit := PhysicsServer3D.body_test_motion(_mover, _p, _r)
 		_hit = hit
-		tests += 1
 		q.origin += _r.get_travel()
 		if not hit:
 			break
@@ -284,18 +281,20 @@ func _shove(it: Item, way: Vector3, far: float, push: float, speed: Vector3) -> 
 
 ## From here on everything counts that it is in right now only once it has come out of it: a carrot between carrots, a handle one has just let go of.
 ## Only the other hand always counts: `theirs` is what that one holds
-func begin(bodies: Array[RID], theirs: RID) -> void:
+func begin(bodies: Array[RID], theirs: RID, racked: bool) -> void:
 	for b in free:
 		_meets(b, true)
 	free.assign(bodies)
-	for i in _parts.size():                                    # what it only lies on goes on counting, and lifts fingers that closed round a board on a table. The rack a knife sticks in doesn't
+	_gave.assign(bodies)
+	_since = 0.0
+	for i in _parts.size():                                    # what it only lies on goes on counting, and lifts fingers that closed round a board on a table. The rack a knife sticks in (`racked`) doesn't
 		PhysicsServer3D.body_set_shape_disabled(_mover, i, _parts[i][2] != THING)
 	for i in 5:
 		fits(at, free)
 		var more := false
 		for c in _r.get_collision_count():
 			var b := _r.get_collider_rid(c)
-			if _r.get_collision_depth(c) > (WEDGED if _r.get_collider(c) is Item else 0.008) and b not in free and (b == theirs or not _is_hand(b)):
+			if _r.get_collision_depth(c) > WEDGED and b not in free and (b == theirs or racked or _r.get_collider(c) is Item) and not (_is_hand(b) and b != theirs):
 				free.append(b)
 				more = true
 		if not more:
@@ -312,11 +311,12 @@ static func _is_hand(b: RID) -> bool:
 
 
 func _come_free() -> void:
+	_since += _dt
 	if free.is_empty():
 		return
 	var still := _in(1 | Item.LAYER | HANDS)
 	for b in free.duplicate():
-		if not still.has(b):
+		if not still.has(b) and (_since > PARTING or b not in _gave):
 			free.erase(b)
 			_meets(b, true)
 

@@ -36,6 +36,7 @@ class One:
 	var arm: VrArm
 	var begin := false               # it holds something else than a moment ago
 	var gave: Array[RID] = []        # what it has just let go of
+	var racked := false              # it has just drawn a knife out of the rack
 	var met := {}                    # body -> when it last touched it
 	var closed := false
 	var since := 9.0                 # seconds since it closed
@@ -214,6 +215,7 @@ func _take(o: One, it: Item) -> void:
 	var h := o.hand
 	var other := ones[1 - h.number]
 	var now := it.drawn()
+	o.racked = it.shelved
 	if other.hand.held == it and not it.card.has("two"):     # from one hand into the other
 		_k().release(other.hand)
 		other.way.clear()
@@ -365,7 +367,8 @@ func _dress(o: One, parts: Array, thing := []) -> void:
 		o.begin = false
 		if o.hand.held == null or o.hand.held.holders.size() < 2:
 			o.solid.at = o.at
-		o.solid.begin(o.gave, ones[1 - o.hand.number].solid.walls()[1])
+		o.solid.begin(o.gave, ones[1 - o.hand.number].solid.walls()[1], o.racked)
+		o.racked = false
 		o.gave.clear()
 
 

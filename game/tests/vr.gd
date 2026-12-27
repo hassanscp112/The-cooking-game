@@ -61,6 +61,8 @@ func _process(_dt: float) -> void:
 		var d := o.solid.deep_here(main.me.work._not_in_the_way(o))
 		if d > 0.004:
 			over[n] += 1
+			if d > 0.012 and OS.has_environment("DEEP"):
+				print("deep %d hand %d %.0f mm in %s, holds %s, at %.2v real %.2v free %d began %s" % [frames, n, d * 1000.0, o.solid.deepest, o.hand.held.name if o.hand.held else "-", o.at.origin, o.real.origin, o.solid.free.size(), o.hand._shift])
 		if d > deep[n]:
 			deep[n] = d
 			deep_in[n] = o.solid.deepest
@@ -165,6 +167,25 @@ func _do(w: PackedStringArray) -> void:
 			var end := [_now(0).translated(v.call(1)), _now(1).translated(v.call(1))]
 			_move(1, end[1], float(w[4]))
 			await _move(0, end[0], float(w[4]))
+		"throw":                                                 # hand N moves with X Y Z metres a second for S seconds and opens on the way
+			var from_ := _now(int(w[1]))
+			var gone := 0.0
+			while gone < float(w[5]):
+				await get_tree().process_frame
+				gone += get_process_delta_time()
+				_put(int(w[1]), from_.translated(v.call(2) * gone))
+				if gone > float(w[5]) * 0.8:
+					src.sides[int(w[1])].closed = 0.0
+		"set":                                                   # set 25 continuous_cd 0
+			_thing(w[1]).set(w[2], str_to_var(w[3]))
+			print("%s of %s is %s, %.3f kg" % [w[2], w[1], _thing(w[1]).get(w[2]), _thing(w[1]).mass])
+		"path":                                                  # where thing N is, ten times a second for S seconds, and how high the ground is there
+			for i in int(float(w[2]) * 10.0):
+				await get_tree().create_timer(0.1).timeout
+				var it := _thing(w[1])
+				var ray := PhysicsRayQueryParameters3D.create(it.global_position + Vector3(0, 3, 0), it.global_position - Vector3(0, 6, 0), 1)
+				var hit := main.me.get_world_3d().direct_space_state.intersect_ray(ray)
+				print("path %.2v v %.1v mask %d layer %d, ground %s" % [it.global_position, it.linear_velocity, it.collision_mask, it.collision_layer, "%.2f %s" % [hit.position.y, hit.collider.name] if hit else "none"])
 		"tilt":
 			var t := _now(int(w[1]))
 			await _move(int(w[1]), Transform3D(Basis((v.call(2) as Vector3).normalized(), deg_to_rad(float(w[5]))) * t.basis, t.origin), float(w[6]) if w.size() > 6 else 0.5)

@@ -14,6 +14,7 @@ func _process(dt: float) -> void:
 	for it in items:
 		if it.collision_mask == 1 | Item.LAYER:
 			it.collision_mask |= VrSolid.GUARD
+			it.continuous_cd = true                            # a mushroom thrown down fell through the ground
 
 
 ## The board's corner lies under the tool rest: a hand that goes through everything never noticed. Here it couldn't be lifted, so it lies this much beside it
@@ -39,6 +40,21 @@ func _aside(it: Item, laid: Array) -> void:
 	it.home.origin += ASIDE
 	it.global_transform.origin += ASIDE
 	it.reset_physics_interpolation()
+
+
+## What was forgotten on the ground comes back to its place, but not into your arms: it waits until they are gone
+func go_home(it: Item) -> void:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.collision_mask = VrSolid.HANDS
+	q.margin = 0.03
+	for c in it.get_children():
+		if c is CollisionShape3D and c.shape:
+			q.shape = c.shape
+			q.transform = it.home.translated(Vector3(0, 0.12, 0)) * (c as CollisionShape3D).transform
+			if get_world_3d().direct_space_state.intersect_shape(q, 1):
+				it._lost = it.stays() - 0.5
+				return
+	super(it)
 
 
 func bring_part(title: String) -> Node:
