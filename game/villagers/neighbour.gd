@@ -16,6 +16,7 @@ var door_yaw := 0.0                        # looking at it
 var inside := false
 var busy := false                          # has no eyes for anybody
 var _seen := true
+var _away := 0.0
 var _nods := 2.0
 var _glances := 0.0
 
@@ -46,6 +47,12 @@ func _process(dt: float) -> void:
 	if visible and not _seen:                                            # it was far away and stood still all the time: where is it by now?
 		begin()
 	_seen = visible
+	if not visible and not inside:                                       # nobody is near. But where would it be by now? Somebody could be near there
+		_away -= dt
+		if _away <= 0.0:
+			_away = 1.0
+			if _is_day():
+				_is_there_already()
 	if inside:
 		visible = false
 	elif visible:

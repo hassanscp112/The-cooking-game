@@ -92,11 +92,6 @@ func _do(c: String) -> void:
 		"village":
 			main.kitchen.get_node("Day").running = true
 			var all := Villagers.move_in(_land(), main.kitchen)
-			await get_tree().process_frame
-			var inside: Node = main.find_child("Village", true, false)
-			for which: String in ["grocery", "butcher", "gear"]:
-				if inside and inside.shops.has(which):
-					Keeper.for_shop(which, inside.shops[which], main.kitchen)
 			keeper = all.get_child(0)
 		"who":
 			for v in Villager.everybody:
@@ -168,10 +163,7 @@ func _do(c: String) -> void:
 
 
 static func _land() -> Dictionary:
-	var w: Dictionary = (load(LAND).info() as Dictionary).duplicate(true)
-	if w.seats[0].at[0] < 67.0:                                              # the first grey village had it in a roof
-		w.seats[0] = {at = [67.9, 3.15, 34.5], face = 0.3, high = 0.45}
-	return w
+	return load(LAND).info()
 
 
 func _process(_dt: float) -> void:

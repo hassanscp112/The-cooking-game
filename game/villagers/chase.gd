@@ -205,6 +205,8 @@ class Kid extends Neighbour:
 		return posmod(int(n), 2) == me
 
 	func _is_there_already() -> void:
+		if not visible and chase.both[1 - me].visible:                      # the other one is still in sight: it stays with it
+			return
 		chase.begins()
 		var w := chase.now()
 		var d := chase.half() * w.x + minf(w.y * SPEED, chase.half())
