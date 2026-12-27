@@ -885,7 +885,7 @@ func _do(c: String) -> void:
 				if it is Rolls:
 					print("ROLLS ", it.id, " ", it.wraps.size())
 				elif it is RollBoard:
-					print("BOARD ", it.id, " ", it.leaves(), " ", it.filled(), " ", snappedf(it.goal, 0.01))
+					print("BOARD ", it.id, " ", it.leaves(), " ", it.filled(), " ", ",".join(it.goal.map(func(g: float) -> String: return "%.2f" % g)))
 			var mg := Grains.at(main.kitchen)
 			for id: int in mg.lots:
 				if mg.lots[id].heap.ml > 5.0 and main.kitchen.thing(id) and not main.kitchen.thing(id).card.get("refills", false):
