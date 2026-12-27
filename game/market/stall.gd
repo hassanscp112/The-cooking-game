@@ -302,12 +302,12 @@ func _todays() -> void:
 	wares.erase(_cut)
 	_cut = c
 	if c:
-		wares[c] = _best * _lying(c)
+		wares[c] = _best * lying(c)
 	_draw_slates()
 
 
 ## its middle over the middle of the place, its long side along it
-static func _lying(id: String) -> Transform3D:
+static func lying(id: String) -> Transform3D:
 	var card: Dictionary = Cards.all[id]
 	var b := Basis.from_euler(card.get("lay", Vector3.ZERO) * PI / 180.0)
 	var box := Foods.skin(id).get_aabb()
@@ -411,7 +411,7 @@ func _nobody_steals() -> void:
 func _clear_away() -> void:
 	for it: Item in kitchen.items.duplicate():               # what is paid and forgotten is brought to the cart
 		if it is Food and it.kind.begins_with("cut_") and it.holders.is_empty() and it.inside == null and Vector2(it.global_position.x, it.global_position.z).distance_to(centre) < wide + LOST:
-			kitchen.go_home(it)
+			market.brings_home(it)
 	for id: String in wares:
 		for it: Item in _about(id):
 			if it.holders.is_empty() and not it is Trug:

@@ -13,7 +13,7 @@ var ear := StandInShop.Listens.new()
 func tests() -> Array[Callable]:
 	super()
 	m = k.get_node("Market")
-	return [_every_ware, _full_shelves, _by_hand, _basket, _not_enough, _with_the_jar, _nobody_steals, _friend_later, _a_station, _sets_it_up, _todays_cut, _cut_in_the_basket, _in_a_pot, _nobody_at_the_cart, _saved, _hours, _everybody_gone]
+	return [_every_ware, _full_shelves, _by_hand, _basket, _not_enough, _with_the_jar, _nobody_steals, _friend_later, _a_station, _sets_it_up, _todays_cut, _cut_in_the_basket, _every_cut_lies_still, _in_a_pot, _nobody_at_the_cart, _saved, _hours, _everybody_gone]
 
 
 func opens(shop: String) -> void:
@@ -390,7 +390,34 @@ func _todays_cut() -> void:
 	k.release(f.hand())
 	await wait(0.5)
 	await stand(0.0, 2.0, Vector3(0, 1, 0))
-	check("who forgets it in the shop finds it at the cart", await until(func() -> bool: return is_instance_valid(mine[0]) and mine[0].global_position.distance_to(m.cut_home(mine[0].kind).origin) < 0.3, Stall.LEAVES + 6.0), mine[0].global_position if is_instance_valid(mine[0]) else "gone")
+	check("who forgets it in the shop finds it at the cart", await until(func() -> bool: return is_instance_valid(mine[0]) and mine[0].global_position.distance_to(mine[0].home.origin) < 0.15 and mine[0].home.origin.length() < 2.0, Stall.LEAVES + 6.0), mine[0].global_position if is_instance_valid(mine[0]) else "gone")
+
+
+## each on its own board, and there it stays. A leg may turn onto its flat side
+func _lie_still(kinds: Array) -> bool:
+	var were := {}
+	for i: Item in k.items:
+		if i.kind in kinds:
+			were[i] = i.global_transform
+	await wait(2.5)
+	var boards := k.items.filter(func(i: Item) -> bool: return i.kind == "board")
+	var used := []
+	for i: Item in were:
+		var on := boards.filter(func(b: Item) -> bool: return Vector2(b.global_position.x - i.global_position.x, b.global_position.z - i.global_position.z).length() < 0.12)
+		if on.is_empty() or on[0] in used or i.linear_velocity.length() > 0.05:
+			print("ROLLED ", i.kind, " ", i.global_position, " ", were[i].origin)
+			return false
+		used.append(on[0])
+	return were.size() == kinds.size()
+
+
+func _every_cut_lies_still() -> void:
+	for c_: Array in Worth.CUTS:
+		for i: Item in k.items.duplicate():
+			if i.kind.begins_with("cut_"):
+				k.remove_item(i.id)
+		m.hands_over(c_[0], k.new_id(), m.cut_home(c_[0]))
+		check("%s lies still on the board" % c_[0], await _lie_still([c_[0]]))
 
 
 func _cut_in_the_basket() -> void:
@@ -425,6 +452,7 @@ func _cut_in_the_basket() -> void:
 	t.things.clear()
 	m.kept(had)
 	await wait(0.2)
+	check("they lie on two boards and not on each other", await _lie_still(["cut_lamb_leg", "cut_hen"]))
 	check("and a newer game lays them at the cart", m.keep().cuts.size() == 2 and k.items.filter(func(i: Item) -> bool: return i.kind.begins_with("cut_")).all(func(i: Item) -> bool: return i.global_position.length() < 2.0), m.keep())
 
 

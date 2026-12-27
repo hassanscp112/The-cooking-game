@@ -16,13 +16,14 @@ func _ready() -> void:
 	k = main.kitchen
 	e = k.get_node("Evening")
 	e.on = true
+	Saved.start_new(false)                                   # an empty cart: only soup
 	main.start()
+	(k.get_node("Guests") as Guests).coming = true
+	await frames(20)
 	c = k.my_cook()
 	f = k.flat
 	m = k.get_node("Market")
 	(k.get_node("Guests") as Guests).crowd.on = false
-	e.gifts.everything = false
-	(k.get_node("Pantry") as Pantry).only(["carrot", "onion"])
 	coins(140)
 	await frames(30)
 	hour(15.5)
@@ -112,7 +113,7 @@ func grocery() -> void:
 	await enter("grocery", -1.9, 2.4)
 	rolls("grocery", true)
 	await steps(spot(-1.4, 0.7), there(-2.5, 0.75, -0.2), 1.8)
-	for id: String in beside("tomato", 3):
+	for id: String in beside("tomato", 2):
 		await steps(spot(-1.55, 0.35), lying(id), 0.7)
 		await frames(4)
 		await press()
@@ -218,10 +219,12 @@ func home() -> void:
 	var p := k.get_node("Pantry") as Pantry
 	if not p.has("tomato"):
 		p.bring(["tomato", "garlic"])
-	await put(-2.6, -0.9, Vector2(-4.6, -0.3), -0.3)
+	await put(-1.9, -1.1, Vector2(-4.6, -0.3), -0.3)
 	rolls("home", true)
-	await eyes(Vector3(-4.6, 0.9, -0.3), 0.5, 2.0)
-	var cut := k.items.filter(func(it: Item) -> bool: return it.kind.begins_with("cut_"))
+	await steps(Vector2(-3.1, -0.75), Vector3(-4.6, 0.85, -0.3), 1.4)
+	await frames(40)
+	var cut := k.items.filter(func(it: Item) -> bool: return it.kind.begins_with("cut_") and it.global_position.length() < 7.0)
+	print("AT HOME ", cut.map(func(it: Item) -> String: return it.kind))
 	if cut:
 		await steps(Vector2(cut[0].global_position.x - 0.1, -0.95), cut[0].global_position, 1.6)
 		await frames(50)
