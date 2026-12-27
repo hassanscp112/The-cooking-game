@@ -10,9 +10,9 @@ const TYRE := 0.42
 const HALF := 0.62               # its body is half so wide, the wheels stand outside
 const FLOOR := 0.74
 const BENCH := 1.04
-const SPOTS := {Seat_1 = [Vector3(1.12, BENCH, -0.31), -90.0], Seat_2 = [Vector3(1.12, BENCH, 0.31), -90.0],
-	Seat_3 = [Vector3(-1.36, FLOOR, -0.30), 90.0], Seat_4 = [Vector3(-1.36, FLOOR, 0.30), 90.0],
-	Reins = [Vector3(1.40, 1.05, -0.31), 0.0], Pull = [Vector3(1.62, 0.62, 0), 0.0], Wedge = [Vector3(-AXLES - TYRE * 0.94, 0.0, 0.74), 0.0]}
+const SPOTS := {Seat_1 = [Vector3(1.12, BENCH, -0.37), -90.0], Seat_2 = [Vector3(1.12, BENCH, 0.37), -90.0],
+	Seat_3 = [Vector3(-1.36, FLOOR, -0.34), 90.0], Seat_4 = [Vector3(-1.36, FLOOR, 0.34), 90.0],
+	Reins = [Vector3(1.40, 1.05, -0.37), 0.0], Pull = [Vector3(1.62, 0.62, 0), 0.0], Wedge = [Vector3(-AXLES - TYRE * 0.94, 0.0, 0.74), 0.0]}
 
 var wheels: Array[Node3D] = []
 var shafts := Node3D.new()
@@ -31,7 +31,7 @@ func _init(night: Night) -> void:
 	box(self, Vector3(2.74, 0.07, HALF * 2), Vector3(-0.13, FLOOR - 0.035, 0), 0.95, true)
 	for z: float in [-1, 1]:                                  # low sides of two boards each
 		box(self, Vector3(2.30, 0.13, 0.035), Vector3(-0.10, FLOOR + 0.075, z * (HALF - 0.02)), 0.80, true)
-		box(self, Vector3(2.30, 0.12, 0.035), Vector3(-0.10, FLOOR + 0.215, z * (HALF - 0.02)), 0.95, true)
+		box(self, Vector3(2.30, 0.12, 0.035), Vector3(-0.10, FLOOR + 0.198, z * (HALF - 0.02)), 0.95, true)
 		box(self, Vector3(2.9, 0.10, 0.08), Vector3(-0.05, FLOOR - 0.12, z * 0.36), 0.60)
 		for x: float in [-1.22, 0.96]:
 			box(self, Vector3(0.06, 0.36, 0.05), Vector3(x, FLOOR + 0.13, z * (HALF + 0.015)), 0.62)
@@ -48,7 +48,7 @@ func _init(night: Night) -> void:
 				box(w, Vector3(0.56, 0.05, 0.10), Vector3(0, h, 0), 0.62)
 	for x: float in [-AXLES, AXLES]:
 		box(self, Vector3(0.09, 0.09, 1.44), Vector3(x, TYRE, 0), 0.50)
-	box(self, Vector3(0.36, 0.05, 1.30), Vector3(1.10, BENCH - 0.025, 0), 0.95, true)      # the bench, and the board for the feet
+	box(self, Vector3(0.36, 0.05, 1.46), Vector3(1.10, BENCH - 0.025, 0), 0.95, true)      # the bench, and the board for the feet
 	box(self, Vector3(0.05, 0.28, 1.20), Vector3(1.00, FLOOR + 0.13, 0), 0.70)
 	box(self, Vector3(0.40, 0.04, 1.10), Vector3(1.46, BENCH - 0.58, 0), 0.85)
 	shafts.name = "Shafts"

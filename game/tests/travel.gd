@@ -61,7 +61,7 @@ func pull(way: Vector2, s: float, after := 0.0) -> void:
 	f.grip = true
 	await frames(2)
 	if f._job == null or f.state != FlatHands.WORK:
-		print("NOTHING to do here: state %d, hit %s" % [f.state, f._hit.get("collider")])
+		print("NOTHING to do here: state %d, hit %s at %s, seats %s, air %.3f, lift %s %s %s" % [f.state, f._hit.get("collider"), f._hit.get("position"), t.seats, c.air, f.cook.gets_out.is_valid(), [t.wedged, t.standing, t.spread, t.hung, t._lift, t.poles.open, t.poles.chain, t._pot_t, t.gait, f._t], [c.place, t._wedge_node.global_position, load("res://input/jobs/travel_wedge.gd").off(f, t._wedge_node.global_position), f.other().held, f.hand().held]])
 	var n := int(s * fps())
 	for i in n:
 		f.drag = way / n
@@ -71,13 +71,29 @@ func pull(way: Vector2, s: float, after := 0.0) -> void:
 	await frames(2)
 
 
-func go_to(x: float, z: float, side := false) -> void:
-	var p := t._pose * Vector3(x, 0, z)
-	await walk([Vector2(p.x, p.z)])
+## goes to this place, seen from the cart, round its corners, and looks at what it is about on the way
+func go_to(x: float, z: float, at := Vector3.INF, more: Array = []) -> void:
+	for w: Vector2 in more + [Vector2(x, z)]:
+		var p := t._pose * Vector3(w.x, 0, w.y)
+		var goal := Vector2(p.x, p.z)
+		var n := 0
+		while c.place.distance_to(goal) > (0.10 if w == Vector2(x, z) else 0.4) and n < 8 * fps():
+			n += 1
+			var d := goal - c.place
+			var to := at if at != Vector3.INF else Vector3(p.x, c.head.y - 0.6, p.z)
+			var e := to - c.head
+			var k_ := 1.0 - exp(-4.5 * get_process_delta_time())
+			if Vector2(e.x, e.z).length() > 0.5:
+				c.yaw = lerp_angle(c.yaw, atan2(-e.x, -e.z), k_)
+				c.pitch = lerpf(c.pitch, atan2(e.y, Vector2(e.x, e.z).length()), k_)
+			var way := c.facing().inverse() * Vector3(d.x, 0, d.y)
+			f.walk = Vector2(way.x, way.z).normalized() * clampf(d.length() * 2.0, 0.18, 0.62)
+			await get_tree().process_frame
+	f.walk = Vector2.ZERO
 
 
 func fold_up() -> void:
-	await go_to(-3.6, 1.25)
+	await go_to(-3.6, 1.25, t.poles.to_global(Vector3(0, 1.4, 0)))
 	await see(t.poles.to_global(Vector3(0, 1.5, 0)))
 	await pull(Vector2(-0.34, 0), 0.9, 3.4)
 	await secs(1.0)
@@ -89,7 +105,7 @@ func set_up() -> void:
 
 
 func wedge(down: bool) -> void:
-	await go_to(-2.35, 1.0)
+	await go_to(-2.35, 1.0, t._wedge_node.global_position)
 	await see(t._wedge_node.global_position)
 	await pull(Vector2(0, -0.22 if down else 0.22), 0.45, 0.35)
 	await secs(0.5)
@@ -121,7 +137,7 @@ func check_all() -> void:
 	check("the tripod lies on the cart", t.standing == 0 and t._lift == 0.0 and not t.hung, [t.standing, t._lift, t.spread, t.hung])
 	await wedge(false)
 	check("the wedge is out", not t.wedged)
-	await go_to(1.1, -1.35)
+	await go_to(1.1, -1.35, t.cart.spot("Seat_1").origin, [Vector2(-2.6, -1.4)])
 	await see(t.cart.spot("Seat_1").origin)
 	await pull(Vector2.ZERO, 0.1)
 	await secs(1.2)
@@ -142,7 +158,7 @@ func check_all() -> void:
 	check("hopped off while it rolls", t.seats.is_empty())
 	await secs(2.5)
 	check("it waits for me", t.v == 0.0, t.v)
-	await go_to(1.1, -1.35)
+	await go_to(1.1, -1.35, t.cart.spot("Seat_1").origin, [Vector2(-2.6, -1.4)])
 	await see(t.cart.spot("Seat_1").origin)
 	await pull(Vector2.ZERO, 0.1)
 	await secs(1.0)
@@ -185,5 +201,171 @@ func check_all() -> void:
 
 
 func _round_to_wedge() -> void:
-	await go_to(-2.5, -1.6)
+	await go_to(-2.6, 0.0, t._wedge_node.global_position, [Vector2(-2.4, -1.5)])
 	await wedge(true)
+
+
+# ------------------------------------------------------------ films
+
+var cam: Camera3D
+
+
+## from outside: the player's own picture rests, a friend's body stands in for the cook
+func _outside() -> void:
+	cam = main.title_cam
+	main.set_process(false)
+	cam.make_current()
+	main.view.use_camera(cam)
+	cam.fov = 52
+
+
+func _packed(at: float) -> void:
+	t.wedged = false
+	t.standing = 0
+	t.spread = 0.0
+	t.hung = false
+	t._wedge = 0.0
+	t._lift = 0.0
+	t._pot_t = 0.0
+	t.poles.open = 0.0
+	t.poles.chain = 0.0
+	t.s = at
+	var p := t.way.at(at + Travel.HORSE)
+	t.horse.stand_at(Vector3(p.x, 0, p.y), t.horse.yaw)
+
+
+func _on_seat(n: int) -> void:
+	t._do_sit(1, n)
+	c.yaw = t.cart.spot("Seat_%d" % (n + 1)).basis.get_euler().y
+	c.pitch = -0.12
+	await secs(1.0)
+
+
+## out of the cook's own eyes: folding up the tripod, the wedge, up onto the bench
+func pack() -> void:
+	await put(8.0, -5.2, Vector2(8.7, -2.0), -0.1)
+	roll(true)
+	await secs(0.5)
+	await fold_up()
+	await wedge(false)
+	await go_to(1.1, -1.35, t.cart.spot("Seat_1").origin, [Vector2(-2.6, -1.4)])
+	await see(t.cart.spot("Seat_1").origin)
+	await pull(Vector2.ZERO, 0.1)
+	await secs(1.2)
+	await see(c.head + t.cart.global_basis.x * 4.0 + Vector3.DOWN * 0.8)
+	await pull(Vector2(0, -0.1), 0.25)
+	await secs(3.0)
+	roll(false)
+
+
+func ride() -> void:
+	_packed(28.0)
+	await _on_seat(0)
+	t.gait = 2
+	t.v = Travel.TROT
+	roll(true)
+	await secs(4.0)
+	await see(c.head + t.cart.global_basis.x * 3.0 + t.cart.global_basis.z * 4.0, 1.2)
+	await secs(1.5)
+	await see(c.head + t.cart.global_basis.x * 4.0 + Vector3.DOWN * 0.6, 1.2)
+	await secs(3.0)
+	roll(false)
+
+
+## the last metres, then the kitchen is set up on the meadow
+func unpack() -> void:
+	_packed(t.way.long - 14.0)
+	await _on_seat(0)
+	t.gait = 2
+	t.v = Travel.TROT
+	roll(true)
+	while t.place == "camp":
+		await get_tree().process_frame
+	await secs(0.8)
+	f.walk = Vector2(0, -1)
+	await secs(0.2)
+	f.walk = Vector2.ZERO
+	await go_to(-1.0, -1.9)
+	await _round_to_wedge()
+	await go_to(-0.9, -1.5)
+	await see(t.poles.to_global(Vector3(0, 1.1, 0)))
+	await pull(Vector2.ZERO, 1.5)
+	await pull(Vector2(0.4, 0), 0.9, 1.2)
+	await secs(2.2)
+	roll(false)
+
+
+## the whole train from the side, with four cooks on it
+func outside() -> void:
+	hour(17.6)
+	_packed(118.0)
+	await _train([Vector3(1.5, 1.7, -6.5), Vector3(5.5, 1.5, -5.5)], 9.0)
+
+
+func bridge() -> void:
+	_packed(70.0)
+	await _train([Vector3(7.5, 1.9, -2.2), Vector3(7.0, 1.7, 2.0)], 7.0)
+
+
+func _train(eyes: Array, long: float) -> void:
+	for n in 3:
+		var o := k.add_cook(70 + n, n + 1, "")
+		o.place = c.place
+		t._do_sit(70 + n, n)
+		o.yaw = t.cart.spot("Seat_%d" % (n + 1)).basis.get_euler().y
+	c.place = Vector2(-12, 6)
+	_outside()
+	t.gait = 2
+	t.v = Travel.TROT
+	t.act("rein", [2])
+	var n := int(long * fps())
+	await secs(1.0)
+	roll(true)
+	var eye := Vector3.INF
+	for i in n:
+		var e := smoothstep(0.0, 1.0, float(i) / n)
+		var p := t._pose.origin + t.cart.global_basis.x * 1.4
+		for who in [70, 71, 72]:
+			var o: Cook = k.cooks[who]
+			o.yaw = t.cart.spot("Seat_%d" % (t.seats[who] + 1)).basis.get_euler().y + 0.4 * sin(i * 0.02 + who)
+		var flat := Basis(Vector3.UP, atan2(-t._pose.basis.x.z, t._pose.basis.x.x))
+		var to := p + flat * (eyes[0] as Vector3).lerp(eyes[1], e)
+		eye = to if eye == Vector3.INF else eye.lerp(to, 0.12)
+		cam.look_at_from_position(eye, p + Vector3.UP * 0.9)
+		await get_tree().process_frame
+	roll(false)
+	for who in [70, 71, 72]:
+		k.drop_cook(who)
+
+
+## single pictures from outside, for looking closely: pictures DIR is where OUT says
+func pictures() -> void:
+	var dir := OS.get_environment("OUT")
+	hour(16.0)
+	c.place = Vector2(-12, 6)
+	_outside()
+	await secs(0.5)
+	await _snap(dir + "/camp.png", Vector3(-3.6, 1.7, 5.2), Vector3(-1.6, 0.9, 0))
+	await _snap(dir + "/wedge.png", Vector3(-2.3, 0.7, 2.0), Vector3(-1.1, 0.35, 0.7))
+	await _snap(dir + "/front.png", Vector3(5.6, 1.9, 3.6), Vector3(1.4, 0.9, 0))
+	_packed(t.way.long - 5.05)
+	t.place = "meadow"
+	for n in 4:
+		k.add_cook(70 + n, n + 1, "")
+		k.cooks[70 + n].place = c.place
+		t._do_sit(70 + n, n)
+		k.cooks[70 + n].yaw = t.cart.spot("Seat_%d" % (n + 1)).basis.get_euler().y
+	await secs(1.5)
+	await _snap(dir + "/seated.png", Vector3(3.4, 2.1, -3.4), Vector3(0.9, 1.2, 0))
+	await _snap(dir + "/back.png", Vector3(-4.6, 1.8, -2.4), Vector3(-0.6, 1.0, 0))
+	await _snap(dir + "/far.png", Vector3(1.0, 2.2, 8.5), Vector3(0.8, 1.0, 0))
+
+
+func _snap(file: String, from: Vector3, to: Vector3) -> void:
+	cam.look_at_from_position(t._pose * from, t._pose * to)
+	await frames(3)
+	RenderingServer.render_loop_enabled = true
+	for i in 3:
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(file)
+	RenderingServer.render_loop_enabled = false

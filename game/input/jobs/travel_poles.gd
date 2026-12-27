@@ -100,31 +100,44 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 			if t._pot_t <= 0.0 and t.poles.chain <= 0.0 and t.poles.open <= 0.02:
 				t.act("stand", [0])
 				_what = LIFT
-	var p := _hold(t)
-	return f.hand().clasp(p[0], p[1], 0.045)
+	var p := _hold(t, f.hand().side)
+	return f.hand().clasp(p[0], p[1], 0.036)
 
 
 const LIFT_LATER := 7
 
 
+## the hands keep hold of it while it swings over
+func pace() -> float:
+	return lerpf(0.24, 0.0, smoothstep(0.10, 0.45, _long))
+
+
 func left(_dt: float) -> Variant:
-	var p := _hold(_travel(), -0.24)
-	return f.other().clasp(p[0], p[1], 0.045)
+	var p := _hold(_travel(), f.other().side)
+	return [f.other().clasp(p[0], p[1], 0.036), pace()]
 
 
-## where a hand has it: about as high as your chest, on the side towards you
-func _hold(t: Travel, down := 0.0) -> Array:
+## Where a hand has it. While it is a bundle one is over the other; when it opens, each has a leg of its own and they go apart
+func _hold(t: Travel, side: float) -> Array:
 	var g := t.poles.global_transform
+	var lying := g * Vector3(0, FoldTripod.LONG * 0.5 - 0.30 * side, 0)
 	var y := g.basis.y
-	if t._lift < 0.5:
-		var p := g * Vector3(0, FoldTripod.LONG * 0.5 + down * 1.6, 0)
-		return [p, y]
-	var to := Vector3(f.cook.place.x, 0, f.cook.place.y) - Vector3(g.origin.x, 0, g.origin.z)
-	var high := minf(1.32 + down, t.poles.high() * 0.72)
-	var out := lerpf(0.05, 0.09, t.poles.open)
-	if t.poles.open > 0.25:                                  # up where they are still close together
-		high = t.poles.high() - 0.16 + down * 0.4
-	return [g.origin + Vector3.UP * high + to.normalized() * out, y]
+	if t._lift < 0.5 and t.poles.open <= 0.0:
+		return [lying, y]
+	var right := f.cook.facing().x
+	var best := -1
+	var most := -INF
+	for i in 3:                                              # the leg that comes to stand on this side
+		var a := TAU * i / 3.0
+		var d := g.basis * Vector3(sin(a), 0, cos(a))
+		var much := d.dot(right) * side + d.dot(f.cook.facing().z) * 0.4
+		if much > most:
+			most = much
+			best = i
+	var leg := g * t.poles._legs[best].transform
+	var on := leg * Vector3(0, lerpf(1.22 + 0.10 * side, 1.30, t.poles.open), 0)
+	var e := smoothstep(0.5, 0.95, t._lift)
+	return [lying.lerp(on, e), y.slerp(leg.basis.y, e).normalized()]
 
 
 ## you go with it: beside the cart, or before the tripod
@@ -145,7 +158,7 @@ func work_at() -> Vector3:
 	var t := _travel()
 	if t._lift < 0.5:
 		return t.poles.global_transform * Vector3(0, FoldTripod.LONG * 0.5, 0)
-	return t.poles.global_position + Vector3.UP * lerpf(1.35, 1.45, t.poles.open)
+	return t.poles.global_position + Vector3.UP * lerpf(1.35, 1.12, t.poles.open)
 
 
 func near() -> float:
