@@ -23,17 +23,21 @@ var ink: ShaderMaterial                                      # the outlines, so 
 var now := {}                                                # this hour's row of look/hours.gd
 var _hung: Array[OmniLight3D] = []
 var _lit: Array[ShaderMaterial] = []
+var _spots := {}                                             # those of them that stand in another place with its own pictures of the shade: material -> that place
 var _burns := []                                             # [material, what, how much, which lantern or -1]
 var _air := Environment.new()
 var _sky := ShaderMaterial.new()
 var _shafts := ShaderMaterial.new()
 var _beams := MeshInstance3D.new()
 var _map: Texture2D = load("res://assets/place/sun.png")
-var _seen: Image                                             # the same, for asking here
-var _crowns: Image                                           # the trees from above, for the land beyond the camp
+var _images := {}                                            # that and the trees from above, for asking here; the village has its own of both
 var _wait := 0.0
 var _slow := 0.0                                             # seconds this phone has been too slow
 var _out := 1.0                                              # how much sun there is where the eye is
+var _in := 0.0                                               # 1: it is in a house
+const FURTHER := Vector2(2.4, 4.6)                           # in open land the haze begins so much later, and is all there so much later
+static var open := 0.0                                       # 1: the eye is in open land, 0: in the wood, where the camp lies
+var _eye := Vector3.INF                                      # where it was last
 
 
 ## the air of the camp, for whoever wants to paint something in it elsewhere
@@ -42,10 +46,19 @@ func air() -> Environment:
 
 
 ## a material that includes look/evening.gdshaderinc: it is lit from here from now on
-func lit(m: ShaderMaterial) -> void:
+## `spot`: it stands somewhere else, with pictures of the shade and a sheet of tree crowns of its own (see Village.SPOT)
+func lit(m: ShaderMaterial, spot := {}) -> void:
 	m.set_shader_parameter("fire_at", fire_at + Vector3(0, FIRE_HEIGHT, 0))
 	m.set_shader_parameter("sun_map", _map)
 	m.set_shader_parameter("crowns", load("res://assets/place/crowns.png"))
+	if spot:
+		_spots[m] = spot
+		m.set_shader_parameter("sun_middle", Vector4(spot.middle.x, spot.middle.z, spot.reach.x, spot.reach.y))
+		if ResourceLoader.exists(spot.map):
+			m.set_shader_parameter("sun_map", load(spot.map))
+		if ResourceLoader.exists(spot.crowns):
+			m.set_shader_parameter("crowns", load(spot.crowns))
+			m.set_shader_parameter("crowns_at", spot.crowns_at)
 	_lit.append(m)
 	if now:
 		_dress(m)
@@ -63,12 +76,8 @@ static func lamp(i: int, hour: float) -> float:
 
 
 func _ready() -> void:
-	_seen = _map.get_image()
-	if _seen.is_compressed():
-		_seen.decompress()
-	_crowns = load("res://assets/place/crowns.png").get_image()
-	if _crowns.is_compressed():
-		_crowns.decompress()
+	for file: String in ["res://assets/place/sun.png", "res://assets/place/crowns.png"]:
+		_asked(file)
 	var we := WorldEnvironment.new()
 	_air.background_mode = Environment.BG_COLOR
 	_air.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -83,6 +92,8 @@ func _ready() -> void:
 	add_child(we)
 	_sky.shader = preload("res://look/sky.gdshader")
 	_sky.set_shader_parameter("grit", load("res://assets/scans/moss.png"))
+	if ResourceLoader.exists("res://assets/village/horizon.png"):
+		_sky.set_shader_parameter("horizon", load("res://assets/village/horizon.png"))
 	_sheet(MeshInstance3D.new(), _sky)
 	_shafts.shader = preload("res://look/shafts.gdshader")
 	_shafts.set_shader_parameter("sun_map", _map)
@@ -133,29 +144,49 @@ func _sheet(n: MeshInstance3D, m: ShaderMaterial) -> void:
 
 ## how much of the sun or the moon reaches a place now, 0 to 1
 func sun_at(p: Vector3) -> float:
-	var off := smoothstep(14.5, 16.8, maxf(absf(p.x), absf(p.z - Sun.MIDDLE.z)))
-	return lerpf(_near_sun(p) if off < 1.0 else 0.0, _far_sun(p) if off > 0.0 else 0.0, off)
+	var spot := _spot_of(p)
+	var mid: Vector3 = spot.get("middle", Sun.MIDDLE)
+	var reach: Vector2 = spot.get("reach", Sun.REACH)
+	var off := smoothstep(0.853, 0.988, maxf(absf(p.x - mid.x) / reach.x, absf(p.z - mid.z) / reach.y))
+	return lerpf(_near_sun(p, spot) if off < 1.0 else 0.0, _far_sun(p, spot) if off > 0.0 else 0.0, off)
+
+
+## behind the east gate the village's own pictures say it, those with its roofs in them
+func _spot_of(p: Vector3) -> Dictionary:
+	return Village.SPOT if VillageLand.has(Vector2(p.x, p.z)) and ResourceLoader.exists(Village.SPOT.map) else {}
+
+
+func _asked(file: String) -> Image:
+	if not _images.has(file):
+		var i: Image = load(file).get_image()
+		if i.is_compressed():
+			i.decompress()
+		_images[file] = i
+	return _images[file]
 
 
 ## out in the forest, the same as sun_sees() in look/evening.gdshaderinc does it
-func _far_sun(p: Vector3) -> float:
+func _far_sun(p: Vector3, spot := {}) -> float:
+	var crowns := _asked(spot.get("crowns", "res://assets/place/crowns.png"))
+	var at: Vector4 = spot.get("crowns_at", Vector4(-62.0, -46.0, 104.0, 104.0))
 	var to: Vector3 = now.to
 	var q := Vector2(p.x, p.z) + Vector2(to.x, to.z) / maxf(to.y, 0.20) * maxf(6.5 - p.y, 0.0)
-	var i := Vector2i((q - Vector2(-62.0, -46.0)) / 104.0 * _crowns.get_width())
-	if i.x < 0 or i.y < 0 or i.x >= _crowns.get_width() or i.y >= _crowns.get_height():
+	var i := Vector2i((q - Vector2(at.x, at.y)) / at.z * crowns.get_width())
+	if i.x < 0 or i.y < 0 or i.x >= crowns.get_width() or i.y >= crowns.get_height():
 		return 1.0
-	return smoothstep(0.44, 0.56, _crowns.get_pixelv(i).r)
+	return smoothstep(0.44, 0.56, crowns.get_pixelv(i).r)
 
 
-func _near_sun(p: Vector3) -> float:
+func _near_sun(p: Vector3, spot := {}) -> float:
+	var seen := _asked(spot.get("map", "res://assets/place/sun.png"))
 	var b := Sun.between(Hours.way(Day.hour))
 	var out := 0.0
 	for k in 2:
-		var q := Sun.into(int(b[k])) * p
+		var q := Sun.into(int(b[k]), spot) * p
 		if q.x < 0.0 or q.x >= 1.0 or q.y < 0.0 or q.y >= 1.0:
 			return 0.3
-		var c := (Sun.cell(int(b[k])) + Vector2(q.x, 1.0 - q.y)) * Vector2(Sun.DOTS)
-		out += (1.0 if _seen.get_pixelv(Vector2i(c)).r <= q.z else 0.0) * (b.z if k else 1.0 - b.z)
+		var c := (Sun.cell(int(b[k])) + Vector2(q.x, 1.0 - q.y)) * float(seen.get_width()) / Sun.SIDE
+		out += (1.0 if seen.get_pixelv(Vector2i(c)).r <= q.z else 0.0) * (b.z if k else 1.0 - b.z)
 	return out
 
 
@@ -170,7 +201,8 @@ func show_hour() -> void:
 	now.to = to
 	now.light = now.sun * free
 	now.glow *= free
-	now.maps = [Sun.into(int(b.x)), Sun.into(int(b.y))]
+	now.steps = Vector2i(int(b.x), int(b.y))
+	now.maps = [Sun.into(now.steps.x), Sun.into(now.steps.y)]
 	now.cells = Vector4(Sun.cell(int(b.x)).x, Sun.cell(int(b.x)).y, Sun.cell(int(b.y)).x, Sun.cell(int(b.y)).y)
 	now.mix = b.z
 	now.thin = Vector3(now.air.r, now.air.g, now.air.b)
@@ -178,7 +210,8 @@ func show_hour() -> void:
 		_dress(m)
 	_air.background_color = now.air
 	_air.fog_light_color = now.air
-	_air.fog_depth_end = now.far
+	_air.fog_depth_begin = 6.0 * (1.0 + FURTHER.x * open)
+	_air.fog_depth_end = now.far * (1.0 + FURTHER.y * open)
 	_air.ambient_light_color = now.near
 	_air.ambient_light_energy = now.near_power
 	var day := Hours.day(h)
@@ -186,6 +219,9 @@ func show_hour() -> void:
 		s.set_shader_parameter("sun_to", to)
 	_sky.set_shader_parameter("air", now.thin)
 	_sky.set_shader_parameter("air_glow", now.glow)
+	_sky.set_shader_parameter("open", open)
+	_sky.set_shader_parameter("sun_light", now.light)
+	_sky.set_shader_parameter("lamp_power", lamp(0, h))
 	_sky.set_shader_parameter("top", now.top)
 	_sky.set_shader_parameter("cloud", now.cloud)
 	_sky.set_shader_parameter("disc", Vector3(1.0, 0.86, 0.62) * minf(now.sun.length(), 1.4) if day else Vector3(0.80, 0.86, 0.84) * smoothstep(0.0, 0.3, now.sun.length()))
@@ -201,8 +237,8 @@ func show_hour() -> void:
 	_shafts.set_shader_parameter("sun_mix", now.mix)
 	_shafts.set_shader_parameter("beams", beams)
 	if ink:
-		ink.set_shader_parameter("fade_start", lerpf(8.0, 3.0, now.mist))
-		ink.set_shader_parameter("fade_end", lerpf(13.0, 6.0, now.mist))
+		ink.set_shader_parameter("fade_start", lerpf(8.0, 3.0, now.mist) * (1.0 + open))
+		ink.set_shader_parameter("fade_end", lerpf(13.0, 6.0, now.mist) * (1.0 + 1.5 * open))
 	key.light_color = now.key
 	key.light_energy = now.key_power * (1.0 - 0.75 * out * (1.0 - smoothstep(4.6, 6.0, h) * (1.0 - smoothstep(17.5, 18.5, h))))
 	for i in _hung.size():
@@ -216,6 +252,22 @@ func show_hour() -> void:
 	high.light_color = Color(warm.x / strong, warm.y / strong, warm.z / strong)
 	high.set_meta("full", strong * 0.36)
 	high.look_at_from_position(to * 5.0, Vector3.ZERO, Vector3.UP)
+
+
+## one walks out of the wood, and the land opens
+func _looks_out(dt: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var p := cam.global_position
+	var want := VillageLand.open_at(Vector2(p.x, p.z))
+	var was := open
+	open = want if p.distance_to(_eye) > 4.0 else lerpf(open, want, 1.0 - exp(-3.0 * dt))
+	if absf(open - want) < 0.002:
+		open = want
+	if p.distance_to(_eye) > 4.0 and open != was:
+		_wait = 0.0
+	_eye = p
 
 
 ## noon for good and no mist at all, for a look from high above
@@ -233,17 +285,22 @@ func _dress(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("sky_down", now.down)
 	m.set_shader_parameter("sun_to", now.to)
 	m.set_shader_parameter("sun_light", now.light)
-	m.set_shader_parameter("sun_a", now.maps[0])
-	m.set_shader_parameter("sun_b", now.maps[1])
+	var maps: Array = now.maps
+	if _spots.has(m):
+		maps = [Sun.into(now.steps.x, _spots[m]), Sun.into(now.steps.y, _spots[m])]
+	m.set_shader_parameter("sun_a", maps[0])
+	m.set_shader_parameter("sun_b", maps[1])
 	m.set_shader_parameter("sun_cells", now.cells)
 	m.set_shader_parameter("sun_mix", now.mix)
 	m.set_shader_parameter("air", now.thin)
 	m.set_shader_parameter("air_glow", now.glow)
-	m.set_shader_parameter("haze", Vector4(_air.fog_depth_begin, now.far, _air.fog_depth_curve, now.mist))
+	m.set_shader_parameter("haze", Vector4(6.0, now.far, _air.fog_depth_curve, now.mist))
+	m.set_shader_parameter("open_land", Vector4(FURTHER.x * open, FURTHER.y * open, VillageLand.OPENS.x, VillageLand.OPENS.y))
 	m.set_shader_parameter("lamp_power", lamp(0, Day.hour))
 
 
 func _process(dt: float) -> void:
+	_looks_out(dt)
 	_wait -= dt
 	if _wait <= 0.0:
 		_wait = EVERY
@@ -269,7 +326,8 @@ func _process(dt: float) -> void:
 		var ahead := -eye.global_basis.z
 		var want := (sun_at(p) + sun_at(p + ahead * 0.5 + Vector3.DOWN * 0.4) + sun_at(p + ahead * 1.2 + Vector3.DOWN * 0.7)) / 3.0
 		_out = lerpf(_out, want, 1.0 - exp(-4.0 * dt))
-	high.light_energy = high.get_meta("full", 0.0) * lerpf(0.30, 1.0, _out)
+		_in = lerpf(_in, 1.0 if VillageLand.indoors(p) else 0.0, 1.0 - exp(-4.0 * dt))
+	high.light_energy = high.get_meta("full", 0.0) * lerpf(lerpf(0.30, 0.05, _in), 1.0, _out)
 	if high.light_energy < 0.01:
 		high.light_energy = 0.0
 	sunny = high.light_energy

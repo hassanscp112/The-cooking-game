@@ -36,7 +36,7 @@ static func eaten_as(kind: String) -> String:
 
 static func shape(kind: String) -> ArrayMesh:
 	if not _shapes.has(kind):
-		_shapes[kind] = Shreds.one() if KINDS[kind].part == "" else Paint.part("res://pizza/toppings.glb", KINDS[kind].part).mesh
+		_shapes[kind] = Shreds.one() if KINDS[kind].part == "" else Paint.mesh("res://pizza/toppings.glb", KINDS[kind].part)
 	return _shapes[kind]
 
 

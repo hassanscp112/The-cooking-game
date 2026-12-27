@@ -33,6 +33,8 @@ parts, drawn in one skin (`_whole` in its files) until the cleaver has been at i
 - The spit belongs to `spit/`, the roll of shawarma moves to the lower board of the bench while an animal hangs (`Shawarma.put_away`).
 - While somebody carries an animal, the bar is easier to point at (`_bar`), only on their own device.
 - "hen", not "chicken": a card with that name is the drumstick of the frying pan. Its meat is `chicken_breast` and so on.
+- What the village's butcher sells for a day (`CUTS` in part.gd, `cut_hen` and so on) are the same parts under names of their own. A bird is all of it in one piece there: `whole_hen.gd` puts its
+  parts together, `_around()` tells the paint how thick it is, so that a cut face shows meat and only a thin skin.
 - `straw.png` is made from the scan reed_thatch (Poly Haven, CC0) by `tools/art/animals_cart.py`.
 - Tests: `tests/animals.tscn`, `tests/spit_two.sh` (three players, needs the port for itself), pictures and films with `tests/spit_try.tscn`.
 

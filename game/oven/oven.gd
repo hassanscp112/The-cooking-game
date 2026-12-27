@@ -556,7 +556,7 @@ func _count_steam(dt: float) -> void:
 	_burnt = maxf(_burnt, roaster.burnt)
 	var soups := kitchen.get_node_or_null("Liquids") as Liquids
 	if soups:
-		for v: Item in soups._vessels:
+		for v: Variant in soups._vessels:
 			if is_instance_valid(v) and v.holders.is_empty() and inside(v.global_position):
 				_wet += soups.boils(v) * 0.8
 	_wet = minf(_wet, 1.5)

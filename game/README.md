@@ -105,6 +105,8 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `ui/` everything one reads or presses. The start is a place in the world: `title.gd` lets the words swim in the big pot (the real soup, in a brew of its own), rolled out of dough by `letters.gd`, while two travelers watch what you point at; choosing COOK flies into the cook's eyes. All menus are one slate held up in two mittens, `board.gd`: a page is one short function there, a line on it is `chalk.gd`. `menu.gd` brings mouse, finger, keys and controller to both. `hud.gd` is what lies on the glass while cooking: the dot, a small moving picture until you have done a movement once (`HandJob.motion()` says which), friends' names, a phone's buttons. `marks.gd` holds all small pictures as dots, `settings.gd` what a player has set (`Settings.hear` tells whoever wants to know). Nothing is explained in sentences. The first menu is kept in `../archive/first-menu/`. Friends on Steam (`Net.pals`): "Invite" on the pause slate, and when one of them asks for you a line at the top while you cook, "Go to ..." on the slate; `main.follow(where)` saves and shuts the own cart first.
 - `notebook/` the dishes somebody loved. `hung_book.gd` is the closed book on the column at the cooks' right and the page that flies to it. When a traveler asks for one of its dishes again (`page_asked` on a slip) it hangs open there, with one to three small pictures of everything that went in (`Meal.rough`); `notebook.gd` the open one in both hands (a page of the slate, `board.gd`), `sketch.gd` draws every dish from what was really in it: a new food is one line in its `FOODS`. The pages themselves belong to the evening (`pages`, `rename`, `pages_changed`).
 - `evening/` one day at the cart: slips, judging, coins, what travelers bring, the end of the day, the save. It has a README of its own.
+- `market/` buying in the village: shelves, balance, purse, prices. It has a README of its own.
+- `world/clearing.gd`: `Clearing.high(place)` is the ground. The village lies on a hill: never take a `y` for a height, ask `Item.near_ground(place, up)`.
 - **The start.** `core/reader.gd` runs first and reads pictures and models in on the other cores. `core/warm.gd` then lets the graphics card prepare every paint (shader) before somebody sees it: the menu only waits for what stands in the title picture, the rest follows behind it, and who begins to cook before that waits only for what this cart needs. `core/paints.gd` says how each paint is used and what the engine calls it; **after a change to a shader run `bash tests/paints.sh`**, or that paint costs time again at the first start (nothing breaks). So that day and night need the same paints, no lamp is ever hidden, only made weak (`look/night.gd`). The game writes how long it took into its log and `pace.txt`: `start: the menu after ...`.
 - `sound/`, `world/` as named.
 
@@ -124,6 +126,7 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 35500 to 35999 | shawarma, and the wheels of the spit and the tower |
 | 36000 | kebab. The irons are 36001 to 36008 and 36020 to 36023, ask `Manqal.iron(i)` |
 | 36100 | the iron plate and the smashing iron |
+| 36200 to 36999 | what lies on the shelves of the village's shops, see `market/README.md` |
 | 37000 to 37999 | frying pan: eggs from 37000, butter from 37200, turner 37997, falafel maker 37998, pan 37999 |
 | 38000 to 38799 | rice and dolma |
 | 38800 to 38899 | seafood (the narrow irons from 38830) |
@@ -217,6 +220,7 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://labels/tests/run.tscn      # the labels cut into stations, jugs and sacks: has each its own, does it look at the cook. How to add one: labels/README.md
     tests/stations_two.sh; tests/counter_two.sh              # three players see it, one comes late, one leaves with it in their hands
     godot --headless --fixed-fps 60 res://tests/book.tscn    # the notebook: every drawing (no crosses), the page that flies, turning, naming, by mouse, finger and stick
+    godot --headless --fixed-fps 60 res://market/tests/village.tscn  # one of everything bought by hand in the village; the other tests of the shops: market/README.md
     tests/book_two.sh                                        # a traveler asks for a dish again: the book hangs open at it for both cooks
     godot --headless --fixed-fps 60 res://tests/menu.tscn    # the start, the slate, the settings, and that no small picture has a cross in it
     tests/called_two.sh                                      # a friend asks somebody over who cooks at their own cart: they arrive, and that cart is saved
@@ -317,13 +321,25 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://horse/tests/run.tscn   # our horse, what it eats, travelers who bring one
     horse/tests/two.sh                                       # three players see the same horses
     godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a"   # plays by itself and takes pictures
+    tests/monkey.sh 420 13 21                                # senseless players: press, swap, throw and walk at the wrong moment, the same way for the same number. Every SCRIPT ERROR is a fault. `tests/monkey_two.sh 330 13`: three in one game
+    godot --headless --fixed-fps 60 res://tests/leftovers.tscn   # what is never put away: a shape that is left over crashes the finished game while it closes
     tests/firsts.sh                                          # plays an evening with an empty store: which picture stands still because a paint was not prepared
     godot res://tests/menu_play.tscn -- OUT_DIR "word JOIN; press; release; wait 1; shot a"   # the same with the start and the menus
+
+## What crashes the finished game
+A release build has no safety net. Where the editor writes SCRIPT ERROR and goes on, the finished game is gone without a word: a loop over or `.size()` of a list taken from null, a call on null or on something that was freed, a missing key used as a list, a whole number divided by 0. So:
+
+- What may be gone by now (a held thing, what a hand points at, what lies in a vessel) is read as `Variant` and asked with `is_instance_valid` first. A typed variable, a typed loop and a typed parameter already refuse a freed thing. `Hollow.of(it)` is null for everything that holds nothing.
+- Between two frames the other hand's thing can come to the front (Q), a friend can take the vessel, a day can end. A hand job hears of it: `forget()` is called on every job when the leading hand or its thing changes, `lost()` ends the job at once when what it works on is gone. A job that remembers more than `_busy` and `_self` has a `forget()` of its own.
+- A place that is not a number spreads from the hands to every friend: `Glide.lost(at, who)` throws it away and says so in the log.
+- `Paint.part()` gives a body that you hang somewhere. Only its shape: `Paint.mesh()`.
+
+The PC version is exported with `--export-debug`: Godot's debug template has the net, writes the fault with its line into the log (`%APPDATA%/Godot/app_userdata/`, folder of the game, `logs`) and plays on. It costs about a tenth more computing time. The phone version is a release build, for the weak phone.
 
 ## Build
 First `bash tests/paints.sh` (a minute, needs xvfb, libegl1, libgles2 and libegl-mesa0) if a shader changed since the last one, and commit `core/paints.gd`.
 
-    godot --headless --export-release Windows build/CookingHands.exe
+    godot --headless --export-debug Windows build/CookingHands.exe
     godot --headless --export-release Android build/CookingHands.apk
 
 Android needs `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `_USER` and `_PASSWORD`. Always sign with the same key, or phones refuse the update. Keys never go into this repository.
@@ -365,6 +381,7 @@ What stands still gets the sky, the sun and the fire from `look/evening.gdshader
 - `Clearing.high(xz)`: where things lie. `bed(xz)`: where feet stand, they wade. `water_at(xz)`: how high the water stands, `-INF` where it is dry. `camp().gather`: places with checked spots, `camp().pond`, `.jetty`, `.bank`, `.gates`, `.wood`, `.embers`.
 - `stations` in `layout.json` are the places round the cart for tables, stoves, oven and horses, with the same numbers as `core/places.gd`. The ground there is level, and roots, stones, ferns and standing water keep 0.9 m away. When a place moves in one file, move it in the other and build again.
 - The road's gates: `clearing.gates["East"].open` from 0 to 1, two leaves that swing out of the land (`world/gate.gd`). Behind them the road goes on round a bend (`road_on`), so somebody who leaves is out of sight before the road ends. To look at it: `gate East 1` in `tests/play.tscn`.
+- Behind the East gate the village begins (`game/village/`). `beyond` in `layout.json` says where: 6 m past the gate this ground ends in one straight edge (`Shape.cut` in `kit.py`), whose points are in `camp().seam`. The next land begins with the very same points and holds them in every fineness, as `build.py` does here, or one sees through between the two. The paving goes on to 8 m, `camp().road` runs on along the street. **So this land needs the village:** without it one looks at the end of the ground through the open gate. Whoever moves the gate, the road there or the ground's shape near it builds the camp first, then the village.
 - What a weak phone can draw is not many triangles but few things, so the land is joined (`tools/art/place/join.py`): `Ground` (24 m squares), `Land` (rock, road, big roots, fallen trunks, gate posts), `Near` and `Low` (small stones, roots, ferns, only seen from nearby; 16 m squares), and the camp itself as one piece, `Logs`. Each corner says in its second texture place which tiles it wears, all from one pile (`tiles.png`, `look/land.gdshader`). A new shape goes into one of them in `build.py` with `wears(first, second, third)`; only what moves or is taken away in the game stays on its own.
 - Roots (`roots` in `tools/art/place/trees.py`) are no pipes but low backs whose two sides end in the ground wherever it goes, so they cannot hang over a slope. They leave the trunk where it bulges, some fork, and their tips go under. A pale tree's root has moss as its first tile and the bark as its second: on so bright a bark no moss holds otherwise, and it shines like bone at noon. A trunk goes more than 2 m into the earth, or it hangs in the air on a steep bank.
 - Everything of the land is there in two to four finenesses, `Land_8_9`, `Land_8_9_L1`, `Land_8_9_L2`: `tools/art/place/thin.py` leaves out corners, none more than so many centimetres off (the numbers behind each `put` in `build.py`), and `world/fineness.gd` shows the plainer one where that is less than a dot of the 360 lines (`FROM`, metres to the nearest corner of a square). What lies in the earth, like the underside of a root, is left out for good (`dug_in` in `kit.py`). The engine makes no plainer shapes of its own here (`generate_lods` is off in `place.glb.import`): they are too coarse, and with them it counts a whole crowd as one tree.
@@ -379,6 +396,29 @@ What stands still gets the sky, the sun and the fire from `look/evening.gdshader
     godot res://tests/plan.tscn -- OUT.png 18.2 3.2 plain                    # seen from above
     godot res://tests/walk.tscn                                              # reach, gaps, solid things, triangles; where a cook gets to and home again, and that nothing unseen stops them
     godot --write-movie OUT.avi --fixed-fps 30 --resolution 1280x720 res://tests/film_wade.tscn -- pool logs pond      # a walk through the pool, over the logs, a friend in the pond
+
+### The first village
+Out through the camp's East gate, over a crest and a roofed bridge, a street round a green with a bread oven: butcher, grocery, cooking gear. A path over a hill is the second way home, and the road ends at an unfinished bridge, for the bigger places to come. `tools/art/village/layout.json` says where all of it stands, in the world's metres. Change a number and run
+
+    cd tools/art/village && python3 build.py ../../../game/assets/village      # then import, and take the sun's pictures again
+
+`plan.py` there is the ground and where feet may go, `shapes.py` the straw roofs (`Hood`) and walls, `craft.py` everything one can carry or lean on (barrels, baskets, sacks, ladders, strings of onions), `houses.py` one function for each house, `things.py` bridge, oven, water, gardens, washing lines, hay and the rock of the ravine, `plants.py` leaves and flowers, `sky.py` how much sky a corner sees and where moss, rain and soot have been. `QUICK=1` in front of it takes a rougher shade. It writes `village.glb`, `crowns.png` and `village.json` (doors, seats, counters, water; all with `at`, and `face` as rotation.y).
+- `village/village.gd` draws it and hangs the rooms of `shops/` into the shops' houses, `village/village_land.gd` answers for feet: `has(place)` is this side of the gate, `info()` all numbers.
+- Every roof is a hood pulled low over a door, none is like another. Posts end inside straw and rails, beams never stand over each other: no crosses.
+- In the wood the mist stands as close as ever. Out of it the land opens (`VillageLand.OPENS`, `Night.open`): the haze begins and ends further away, by where the eye is and by where the thing is that it looks at, so the camp stays hidden in its wood and costs nothing from here.
+- Three kinds of far: the land and the houses in squares with plainer shapes for further away (`NAME_L1`, `NAME_L2`, see `world/fineness.gd`), the hills around as one light mesh (`Hills`), and mountains, sea and capital as a painted band in `look/sky.gdshader` (`horizon.py`).
+- `world.json` is the sketch of the whole land, `worldmap.py OUT.png` draws it. Only the camp and this village exist.
+- All of it has one paint, `village/village.gdshader`, with one pile of photo tiles (`assets/village/tiles.png`, order in `TILES` of `shapes.py`). A corner carries up to three tiles in UV2 (`wears(a, b, c)`), and its colour says: light, how much of the second, how much of the third, light of the lanterns. A dye is written behind the tile: `cloth:ochre`. UV2 is kept in 16 bits, so no number there may grow past about 1000.
+- Plants are cards with a paint of their own (`village/grass.gdshader`), smoke is one crowd of puffs (`village/smoke.gdshader`), brook and channel wear `look/stream.gdshader`.
+- Lamps, windows, shutters and the shops' smoke follow `Market.hours(shop)`; the other hearths have their hours in `COOKING` in `village/village.gd`. What one hears is in `village/sounds.gd`, cut by `tools/sound/village.py`.
+- What hangs at head height has a stop under it, else one walks with the head in it; `village_walk` looks for that.
+- At most 151,000 triangles and 158 draws, asked from 27 places along the road, the lane and the hill, villagers and shops included. What the camp's kitchen has is not drawn from here, and nothing of the village from the camp.
+
+    godot --headless --fixed-fps 60 res://tests/village_walk.tscn -- OUT.json                      # every door, seat and counter on foot, with times
+    game/tests/village_two.sh OUT.json                                                             # two cooks run there, buy garlic together and run home. Alone on the machine
+    godot --fixed-fps 60 res://tests/film_village.tscn -- OUT.json go                               # the real game: run there and home, the gate opens and shuts
+    godot --fixed-fps 60 res://tests/film_village.tscn -- OUT.json stills DIR "name HOUR X Z TO_X TO_Z PITCH"   # as a cook sees it, and what it costs to draw
+    godot res://tests/village_look.tscn -- DIR "hour 14; clear; cam X Y Z TX TY TZ FOV; shot name"       # from anywhere
 
 ### The soup tripod
 

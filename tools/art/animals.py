@@ -69,7 +69,7 @@ def coat(a, sk, name, p, n, dark):
         return c
     on, d, bone, rim = (*cut, 1.15, 2.9)[:4]
     w = sk.tri(sk.veins, p, n, 14)
-    m = mix(hexc('#7e3a30'), hexc('#a85c4a'), L3(step(-1.7, 1.7, w)))
+    m = mix(hexc('#6a211b'), hexc('#933b2f'), L3(step(-1.7, 1.7, w)))
     m = mix(m, hexc('#efe4cb'), L3(step(rim, rim + .35, d + .25 * np.tanh(w))))      # a rim of fat all round
     return mix(c, bone_in(m, d, bone, name in ('leg', 'shoulder') and not hasattr(a, 'BREAST')), L3(on))
 
@@ -79,12 +79,12 @@ def disc(n=256, k=1.06):
     return x, y, np.hypot(x, y)
 
 
-def flesh_in(sk, X, Y, scale=230, lift=0., red=('#8a4037', '#bb6c5a')):
+def flesh_in(sk, X, Y, scale=230, lift=0., red=('#74241f', '#9c3f34')):
     at = lambda q, a, b: ndimage.map_coordinates(q, [b % 1024, a % 1024], order=1, mode='grid-wrap')
     v = at(sk.veins, 300 + X * scale, 420 + Y * scale)
     g = at(sk.fold, 90 + X * scale, 700 + Y * scale)
     c = mix(hexc(red[0]), hexc(red[1]), L3(step(-1.7, 1.7, g * .7 + v * .35 + lift)))
-    fat = mix(hexc('#c99f78'), hexc('#ead3aa'), L3(step(-1.5, 1.5, v)))
+    fat = mix(hexc('#d2bc98'), hexc('#efe2c6'), L3(step(-1.5, 1.5, v)))
     return c, fat, v
 
 
@@ -101,7 +101,7 @@ def bone_in(c, d, r, sawn=False):
 def inside(kind, sk, info):
     X, Y, s = disc()
     bird = kind in BIRDS and 'bird' in info
-    c, fat, v = flesh_in(sk, X, Y, red=('#cb9c7c', '#e2bf9e') if bird else ('#8a4037', '#bb6c5a'))
+    c, fat, v = flesh_in(sk, X, Y, red=('#cb9c7c', '#e2bf9e') if bird else ('#74241f', '#9c3f34'))
     if bird:                                                 # pale, long fibres, one round bone, its yellow skin all round
         c = mix(c, fat, L3(step(1.2, 2.4, v + .5 * np.sin(X * 5 + 3 * np.sin(Y * 3))) * .5))
         c = mix(c, hexc('#ecd08a'), L3(step(.90, .97, s + .02 * v)))

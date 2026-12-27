@@ -22,7 +22,18 @@ var _step := 0                   # 0 new goal, 1 seen once, 2 on the way
 var _left := 0.0
 
 
+## A place that is no place (something divided by nothing, or one that was never found) would stay in here for good, spread to what the hand
+## touches and from there to all friends. So nobody goes there, and the log says who asked for it
+static func lost(at: Transform3D, who: String) -> bool:
+	if at.is_finite():
+		return false
+	push_error("no place for %s: %s" % [who, at])
+	return true
+
+
 func set_to(at: Transform3D) -> void:
+	if lost(at, "a hand"):
+		return
 	x = at.orthonormalized()
 	v = Vector3.ZERO
 	w = Vector3.ZERO
@@ -38,7 +49,7 @@ func turn_to() -> void:
 
 ## be there in `left` seconds
 func reach(goal: Transform3D, left: float, dt: float) -> void:
-	if dt <= 0.0:
+	if dt <= 0.0 or lost(goal, "a hand on its way"):
 		return
 	goal = goal.orthonormalized()
 	if _step == 0:                                             # one frame just on as before, to see how the goal moves
@@ -82,7 +93,7 @@ func reach(goal: Transform3D, left: float, dt: float) -> void:
 
 ## `time`: seconds until it is there, or as good as there when it is `loose`
 func follow(goal: Transform3D, time: float, dt: float, loose := false) -> void:
-	if dt <= 0.0:
+	if dt <= 0.0 or lost(goal, "a hand that follows"):
 		return
 	if loose:
 		_run_after(goal.orthonormalized(), time, dt)

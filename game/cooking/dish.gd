@@ -18,6 +18,7 @@ class_name Dish
 ##     biggest   centimetres of the biggest piece
 ##     dry       0 juicy to 1
 ##     fills     how filling, 0 to 3
+##     cut       units in 100 g of today's cut from the butcher, see Larder.line(). Only for the pay
 ##     bad       "" or why nobody can eat it: raw, burnt, salt
 ##     parts     a plate with several foods: the same for each of them
 ##
@@ -192,7 +193,7 @@ static func sum(said: Dictionary) -> Dictionary:
 		taste = met, muddy = mud, word = Flavour.first_word(met, mud),
 		lumps = clampf(brew.grams_of("lump") / maxf(grams, 1.0) * 20.0, 0.0, 1.0) if brew else 0.0,
 		broth = stock, creamy = brew.creaminess() if brew else 0.0,
-		kinds = kinds, biggest = big * 100.0, dry = dry / maxf(solid, 1.0), fills = fills / grams, bad = "", parts = [],
+		kinds = kinds, biggest = big * 100.0, dry = dry / maxf(solid, 1.0), fills = fills / grams, cut = float(tastes.get("cut", 0.0)) * 100.0 / grams, bad = "", parts = [],
 	}
 	out.colour.a = 1.0
 	for k: String in said:
@@ -215,15 +216,15 @@ static func plate(parts: Array) -> Dictionary:
 			most = p.grams
 			for k: String in ["what", "how", "cool"]:
 				out[k] = p[k]
-	for k: String in ["heat", "thick", "cloud", "raw", "right", "over", "burnt", "muddy", "dry", "fills"]:
+	for k: String in ["heat", "thick", "cloud", "raw", "right", "over", "burnt", "muddy", "dry", "fills", "cut"]:
 		out[k] = 0.0
 	out.taste = {}
 	out.kinds = {}
 	var c := Vector3.ZERO
 	for p: Dictionary in parts:
 		var w: float = p.grams / grams
-		for k: String in ["heat", "thick", "cloud", "raw", "right", "over", "burnt", "muddy", "dry", "fills"]:
-			out[k] += float(p[k]) * w
+		for k: String in ["heat", "thick", "cloud", "raw", "right", "over", "burnt", "muddy", "dry", "fills", "cut"]:
+			out[k] += float(p.get(k, 0.0)) * w
 		Flavour.add(out.taste, p.taste, w)
 		Flavour.add(out.kinds, p.kinds, w)
 		c += Vector3(p.colour.r, p.colour.g, p.colour.b) * w

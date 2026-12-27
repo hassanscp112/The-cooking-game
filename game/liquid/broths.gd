@@ -53,7 +53,7 @@ static func rich(kind: String) -> float:
 static func juice(kind: String) -> String:
 	if Brew.KINDS.has(kind):
 		return kind
-	if kind.begins_with("duck_"):                            # for the larder it is a chicken
+	if kind.begins_with("duck_") or kind == "cut_duck":      # for the larder it is a chicken
 		return "duck"
 	var food: String = Larder.SAME.get(kind, kind)
 	food = JUICE.get(food, food)
@@ -69,7 +69,7 @@ static func line(kind: String) -> Dictionary:
 		if ALL.has(like):
 			l.merge(ALL[like], true)
 		else:
-			var own: Color = Brew.KINDS[kind].colour
+			var own: Color = Brew.KINDS.get(kind, PLAIN).colour
 			l.merge({colour = PLAIN.colour.lerp(own, 0.45), deep = PLAIN.deep.lerp(own * 0.6, 0.45), cloud = 0.40, fat = 0.1, thick = 0.10, white = 0.0}, true)
 		l.make_read_only()
 		_lines[kind] = l

@@ -76,6 +76,7 @@ func _ready() -> void:
 ## Whoever comes in builds the whole kitchen first, and a weak phone stands still for seconds while it does. Nobody hangs up on them then
 func _patient(line: ENetPacketPeer) -> void:
 	line.set_timeout(0, 15000, 25000)
+	line.throttle_configure(5000, 32, 0)                     # else, whenever one machine stumbles, half a second of steps is dropped on purpose and the friend stands still. It tells the other side too
 	await get_tree().create_timer(20.0).timeout
 	if line.get_state() == ENetPacketPeer.STATE_CONNECTED:
 		line.set_timeout(0, 2500, 6000)

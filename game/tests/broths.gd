@@ -34,6 +34,8 @@ func _every_food() -> void:
 	check("the soup knows the juice of every food", none.is_empty(), none)
 	check("a cow's leg makes beef broth, a goat's lamb's", Broths.line(Broths.juice("veal_leg")).name == "beef" and Broths.line(Broths.juice("goat_leg")).name == "lamb")
 	check("and a duck's its own", Broths.line(Broths.juice("duck_leg")).name == "duck" and Broths.line(Broths.juice("chicken_leg")).name == "chicken")
+	check("the butcher's cut of the day makes the broth of its animal", Broths.line(Broths.juice("cut_duck")).name == "duck" and Broths.line(Broths.juice("cut_hen")).name == "chicken"
+			and Broths.line(Broths.juice("cut_veal_shoulder")).name == "beef" and Broths.line(Broths.juice("cut_lamb_ribs")).name == "lamb" and Broths.line(Broths.juice("cut_goat_leg")).name == "lamb")
 	check("the bone of a chicken is a bone", Broths.line(Broths.juice("chicken_bone")).name == "bone")
 	check("every fish makes fish broth", ["carp", "carp_open", "bunni", "shabbout", "small_fish", "mangar_loin"].all(func(f: String) -> bool: return Broths.line(Broths.juice(f)).name == "fish"))
 	check("and every mushroom its own", ["mushroom", "chanterelle", "penny_bun", "oyster_mushroom", "truffle"].all(func(f: String) -> bool: return Broths.line(Broths.juice(f)).name == "mushroom"))

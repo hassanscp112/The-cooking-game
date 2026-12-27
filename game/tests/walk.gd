@@ -14,7 +14,7 @@ func _ready() -> void:
 	var place := Clearing.new()
 	add_child(place)
 	var c := Clearing.camp()
-	var kitchen := func(q: Vector2) -> bool: return absf(q.x) < 1.72 + 0.25 and absf(q.y) < 0.74 + 0.25
+	var kitchen := func(q: Vector2) -> bool: return absf(q.x) < 1.72 + 0.25 and absf(q.y) < 0.74 + 0.25 or VillageLand.has(q)      # the village behind the gate has tests/village_walk.gd
 	for s: Dictionary in c.seats:
 		var at := Vector2(s.stand[0], s.stand[2])
 		var free := Clearing.room_for(at)
@@ -112,6 +112,8 @@ func _ready() -> void:
 		if i % 10000 == 0:
 			q = Clearing.room_for(starts[i / 10000])
 		var n := Clearing.room_for(q + Vector2.from_angle(way) * 0.06)
+		if n.distance_to(q) > maxf(jump, 0.35):
+			print('     thrown from ', q, ' to ', n)
 		jump = maxf(jump, n.distance_to(q))
 		q = n
 		to_the_knee = maxf(to_the_knee, Clearing.high(q) - Clearing.bed(q))
@@ -225,6 +227,8 @@ func _cooks(c: Dictionary, kitchen: Callable, dry: int) -> void:
 			q = starts[i / 10000]
 			at = Clearing.ground_for(q, 0.0)
 		var n := Clearing.room_for(q + Vector2.from_angle(way) * 0.06, at, true)
+		if n.distance_to(q) > maxf(step, 0.35):
+			print('     thrown from ', q, ' to ', n)
 		step = maxf(step, n.distance_to(q))
 		q = n
 		var y := Clearing.ground_for(q, at)

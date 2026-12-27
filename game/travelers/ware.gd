@@ -139,7 +139,7 @@ static func holds(it: Item) -> bool:
 
 ## nothing in it that the fingers take whole: it is empty, a heap, or things that get smaller by themselves, like a kebab
 static func no_pieces(it: Item) -> bool:
-	return it.cargo.all(func(o: Item) -> bool: return not is_instance_valid(o) or o.has_method("eaten_to"))
+	return it.cargo.all(func(o: Variant) -> bool: return not is_instance_valid(o) or o.has_method("eaten_to"))
 
 
 ## A heap on a plate gets smaller. What it looks like then is the thing's own to know, eaten_to(share), or that of the part of the

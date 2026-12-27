@@ -150,7 +150,8 @@ func _process(dt: float) -> void:
 
 ## as many as keep the cooks busy, see travelers/crowd.gd
 func _arrivals(g: Guests, dt: float) -> void:
-	if dark or _free_spot() < 0 or not g.crowd.comes(dt, today.meals):      # nobody comes to a dark cart
+	var market := kitchen.get_node_or_null("Market") as Market
+	if dark or market and market.nobody_at_the_cart() or _free_spot() < 0 or not g.crowd.comes(dt, today.meals):      # nobody comes to a dark cart, or to one without a cook
 		return
 	var place := gifts.room()                                # and maybe it brings something. The first one only wants to eat
 	var id := gifts.next_one() if place >= 0 and (today.meals > 0 or Day.number > 1) else ""
@@ -180,7 +181,10 @@ func can() -> Dictionary:
 		for kind: String in Pantry.lines():
 			if pantry.has(kind):
 				foods[Larder.SAME.get(kind, kind)] = true
+	var market := kitchen.get_node_or_null("Market") as Market
 	for it in kitchen.items:
+		if market and market.strange(it):                    # it lies in a shop, and nobody has bought it
+			continue
 		if Foods.has(it.kind) or Larder.has(it.kind) or it.kind == "egg":      # an egg in its shell isn't in the larder: only what is in it
 			foods[Larder.SAME.get(it.kind, it.kind)] = true
 	var soup := kitchen.get_node_or_null("Liquids") as Liquids
@@ -704,6 +708,9 @@ func begin() -> void:
 	dark = false
 	gifts.begin(c.get("gifts", {}), same)
 	coins = c.get("coins", 0) + (0 if purse.heaps else c.get("lying", 0)) + (0 if same else gifts.back)
+	var market := kitchen.get_node_or_null("Market") as Market
+	if market:                                               # those in the bowl of a shop count as the cooks', and here they lie in it again
+		coins -= market.inside()
 	today = c.get("today", {meals = 0, coins = 0}).duplicate()
 	_chalk()
 	recent.assign(c.get("recent", []))
@@ -752,6 +759,9 @@ func _send_home() -> void:
 
 func to_keep() -> Dictionary:
 	var c := {day = _clock[1], hour = _clock[0], coins = coins, today = today.duplicate(), last = last, recent = Array(recent.duplicate()), pages = _all_pages(), gifts = gifts.keep(), parts = {}}
+	var market := kitchen.get_node_or_null("Market") as Market
+	if market:
+		c.coins += market.inside()
 	for id: int in purse.heaps:                              # with another version of the game the table is a new one: these are in the jar then
 		c.lying = c.get("lying", 0) + purse.heaps[id][1]
 	for p in kitchen.parts:

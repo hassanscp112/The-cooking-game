@@ -236,6 +236,11 @@ func frame(dt: float) -> void:
 		_swap()
 		h = hand()
 	swap = false
+	if state == WORK and _job.lost():
+		_job.forget()
+		_job = null
+		_meet = null
+		_go(CARRY if h.held else FREE)
 	if _hurled and state != TAKING:                          # pressed too early: as soon as it is in the hand
 		_hurled = false
 		_wind_up()
@@ -536,10 +541,22 @@ func _touch(what: Object) -> void:
 		what.aimed(true)
 
 
+var _seen_with: Item             # what the jobs were asked with the last time
+var _seen_lead := 0
+
+
 ## what is under the pointer, and what would pressing do
 func _see() -> void:
+	if working():
+		_seen_with = hand().held                               # a job may change that itself, and go on with it
+		_seen_lead = lead
 	if working() or state == TAKING or state == PUTTING:
 		return
+	if hand().held != _seen_with or lead != _seen_lead:        # swapped, taken away, eaten: nothing goes on with the wrong thing in the hand
+		_seen_with = hand().held
+		_seen_lead = lead
+		for j in jobs:
+			j.forget()
 	over = null
 	job = ""
 	_spot = Vector3.INF
@@ -1436,6 +1453,8 @@ func _swing(t: Transform3D, side: float) -> Transform3D:
 func _place_hands(t: Transform3D) -> void:
 	var h := hand()
 	t = t.orthonormalized()
+	if Glide.lost(t, h.held.kind if h.held else "the hand"):
+		return
 	h.aim = t * h.grip
 	if other().held == h.held:
 		other().aim = t * other().grip

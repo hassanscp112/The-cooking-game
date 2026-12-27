@@ -38,6 +38,8 @@ func _ready() -> void:
 	kitchen.view = view
 	world.add_child(kitchen)
 	Net.kitchen = kitchen
+	if VillageLand.there():
+		Villagers.move_in(VillageLand.info(), kitchen)
 	Sfx.move_in(world)
 	title_cam.fov = Title.FOV
 	title_cam.far = 70

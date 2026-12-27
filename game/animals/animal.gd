@@ -202,6 +202,24 @@ static func one_piece(what: String) -> ArrayMesh:
 	return m
 
 
+## All its parts as one body that a knife can cut anywhere, the birds of the butcher in the village. Each part is closed by itself, so every cut has its
+## face; where two of them meet, they lie in each other
+static func in_one(what: String) -> Lump:
+	var out := Lump.new()
+	for p: Dictionary in Animals.plan(what):
+		var sheet: Vector4 = Foods.ALL[p.kind].sheet
+		var l := Foods.whole(p.kind)
+		var from := out.p.size()
+		for i in l.p.size():
+			out.p.append(p.at * l.p[i])
+			out.n.append(p.at.basis * l.n[i])
+			out.uv.append(l.uv[i] if l.uv[i].x < -0.5 else Vector2(sheet.x, sheet.y) + l.uv[i] * Vector2(sheet.z, sheet.w))
+		for i in l.t:
+			out.t.append(from + i)
+	out.weigh()
+	return out
+
+
 static func _look_of(part: String) -> ShaderMaterial:
 	var look := Foods.look(part)
 	look.shader = Limb.LOOK

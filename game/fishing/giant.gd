@@ -59,7 +59,7 @@ func one_of_many() -> bool:
 
 
 func hauled() -> bool:
-	return ends.any(func(e: GiantEnd) -> bool: return is_instance_valid(e) and not e.holders.is_empty())
+	return ends.any(func(e: Variant) -> bool: return is_instance_valid(e) and not e.holders.is_empty())
 
 
 ## the ends go with it

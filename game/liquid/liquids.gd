@@ -1914,6 +1914,8 @@ func _hear_juice(vessel: int, id: int, kind: String, ml: float) -> void:
 		_given[id] = minf(float(_given.get(id, 1.0)) + ml / (o.mass * float(Stew.MUSH.get(Stew.name_of(o), 100.0))), 2.0)
 		return
 	_given[id] = minf(float(_given.get(id, 0.0)) + ml / (o.mass * JUICE), 1.0)
+	if o.kind.begins_with("cut_"):                         # of today's cut the soup has as much as the meat in it
+		brews[vessel].add({"~cut": Larder.cut_in(o.kind, ml / JUICE) * float(Larder.line(o.kind).gives)}, brews[vessel].heat)
 	brews[vessel].enrich(ml * RICH * Broths.rich(kind))
 	_show_done(id)
 	if flows.has(vessel):

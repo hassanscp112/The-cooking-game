@@ -50,6 +50,7 @@ const LOVED := ["I didn't ask for that. I should have.", "Not what I said. Bette
 const AGAIN := ["That is the one.", "Just like last time.", "I knew the way back here.", "Yes. I would know it in the dark."]
 const RICHER := ["There is something new in it. Leave it in.", "Better than last time. How?", "You changed it. Good."]
 const HOT := ["Hot! Hot. Good.", "It bit me. I like it."]
+const CUT := ["Where did you get this meat?", "Somebody went to the village for me.", "This meat. I will dream of it.", "The butcher likes you."]      # today's cut is in it
 const FIRES := ["coals", "pan", "fireside", "spit", "oven", "stick"]
 const LOUD := ["sour", "spicy", "bitter", "sweet", "fatty", "smoky"]
 ## the face for what is wrong, see travelers/face.gd
@@ -121,6 +122,11 @@ static func judge(dish: Dictionary, wish: Dictionary, who := "") -> Dictionary:
 		out.coins = ceili(full * 0.5)
 		out.eats = "all"
 		out.face = "pleased"
+	if out.good and dish.get("cut", 0.0) >= Worth.CUT_SHARE:
+		out.coins += ceili(Worth.CUT_PAYS * 0.5) if kid else Worth.CUT_PAYS
+		out.cut = true
+		if out.asked and not kid and out.face == "delighted" and wish.get("want", {}).get("like", {}).is_empty():
+			out.line = _pick(CUT, dish)
 	if wrong:                                                # what is wrong with it says more than what they wanted
 		out.why = wrong
 		out.face = no_kid.get("face", LOOKS.get(wrong, "unsure"))
