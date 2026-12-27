@@ -451,7 +451,7 @@ def roof(detail=True):
     if C['cart'] == 'thin':              # the posts are taller under the steeper roof, so the lanterns hang on short rods, where they hung before
         for lx in (-.78, .78):
             for s in (-1, 1):
-                f.lathe([(.020, 0), (.020, -.004), (.007, -.010), (.0065, -LAMP_ROD - .004), (0, -LAMP_ROD - .004)], 8, (lx, s * py, pt + .001), Z, 'iron', False)
+                f.lathe([(.020, 0), (.020, .004), (.007, .010), (.0065, LAMP_ROD + .004), (0, LAMP_ROD + .004)], 8, (lx, s * py, pt + .001), -Z, 'iron', False)
     # bent rafters fan out under the cloth
     def rafter(face, a, w=.042, t=.046, t0=.0):
         # above the plate and below it they stand beside each other, never in one line across it: that would be a row of crosses
