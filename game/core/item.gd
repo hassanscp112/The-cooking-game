@@ -153,12 +153,20 @@ func set_boss(who: int) -> void:
 
 func hold_changed() -> void:
 	laid = false
+	_eased = -1
+	if holders.is_empty() and mine() and card.get("dips", false):
+		for o in kitchen.items:                              # let go in a pot: a hand holds it a little into the wall, and it would jump out
+			if o != self and card.get("mass", 1.0) < o.mass and o.global_transform.affine_inverse() * global_position == (o.global_transform.affine_inverse() * global_position).clamp(Vector3(-0.3, -0.05, -0.3), Vector3(0.3, 0.4, 0.3)) and o.card.has("solid") and o.card.solid[0].has("wall"):
+				_eased = 0
 	quiet = 0.0
 	kitchen.shades.back(self)
 	if holders.is_empty() or not mine():
 		empty_out()
 	settle()
 
+
+const EASED := 36                # pictures of physics
+var _eased := -1                 # so many of them since it was let go in a pot, -1: it moves as it likes
 
 var afloat := false              # it swims in the soup it is inside of: Liquids moves it, everywhere alike, nobody has to tell
 var by_spoon := false            # and it is so small that only a ladle gets it out again: a hand points through it at the soup
@@ -521,6 +529,13 @@ func _pushes(o: Item, fast: float) -> bool:
 
 
 func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
+	if _eased >= 0:
+		if _eased == 0 and st.linear_velocity.length() > 0.8:      # thrown
+			_eased = -1
+	if _eased >= 0:
+		st.linear_velocity = st.linear_velocity.limit_length(0.30)
+		st.angular_velocity = st.angular_velocity.limit_length(2.0)
+		_eased = _eased + 1 if _eased < EASED else -1
 	# the harder the hit, the louder
 	var bump := (st.linear_velocity - _last_v).length()
 	var pace_now := maxf(_last_v.length(), st.linear_velocity.length())

@@ -133,7 +133,7 @@ func _ladle() -> void:
 		var l := k.thing(Counter.FIRST + 2 + i)
 		check("a ladle stands in the pot", l in k.riders(p) and l.global_basis.y.y > 0.3, [l.global_position - p.global_position])
 		var grip: Vector3 = l.global_transform * Vector3(0, 0.38, 0.336)
-		var from := Vector2(p.global_position.x, -1.05) if i == 0 else Vector2(p.global_position.x, p.global_position.z).move_toward(Places.stand("stoves"), 0.75)
+		var from := Vector2(p.global_position.x, -1.05) if i == 0 else Vector2(p.global_position.x, p.global_position.z) + Vector2(0, -0.91).rotated(-Places.line("stoves")[1])
 		await stand(from.x, from.y, grip)
 		for n in 3:                                          # while the head leans over the table
 			await wait(0.4)

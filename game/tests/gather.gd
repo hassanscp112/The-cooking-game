@@ -440,7 +440,7 @@ func _strew() -> void:
 	k.my_cook().place = Vector2(0.0, -1.1)
 	var tilts := {}
 	for what: String in ["thyme", "sumac", "mint"]:
-		var one := k.make(what, k.new_id(), Transform3D(Basis(), Vector3(-0.25, Kitchen.TOP + 0.06, -0.62)))
+		var one := k.make(what, k.new_id(), Transform3D(Basis(), Vector3(-0.25, Kitchen.TOP + 0.06, -0.20)))
 		await wait(0.5)
 		await look(one.global_position)
 		await press()
