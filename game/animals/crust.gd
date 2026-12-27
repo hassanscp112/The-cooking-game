@@ -35,6 +35,7 @@ class Spots:
 	var row := PackedVector3Array()          # the middle of each row
 	var thick := PackedFloat32Array()        # and how far the nearest skin is from there
 	var thin := 1.0
+	var most := 0.0                          # and that where it is thickest
 
 	func _init(p: Dictionary) -> void:
 		lies = int(p.axis) == 2
@@ -55,6 +56,7 @@ class Spots:
 			var along := lerpf(ends.x, ends.y, t)
 			row.append(Vector3(s.x, s.y, along) if lies else Vector3(s.x, along, s.y))
 			thick.append(s.z * thin)
+			most = maxf(most, s.z * thin)
 
 	func at_spine(t: float) -> Vector3:
 		var f := clampf(t, 0.0, 1.0) * 15.0

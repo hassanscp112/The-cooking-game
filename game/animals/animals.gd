@@ -13,6 +13,7 @@ const MOST := 12                             # so many there may be at once
 const STEP := 0.12                           # each part looks at the fire this often, one after the other
 const TELL := 0.25
 const JUDGE := 0.5
+const THICK := 0.088                         # metres: a part thicker than this still gets done in the same time, a whole back is no log of wood
 const TURN := Basis(Vector3.UP, PI)
 
 var kitchen: Kitchen
@@ -507,7 +508,7 @@ func _cook(a: Animal, l: Limb, s: Spit, secs: float) -> void:
 		heats[j] = sqrt(s.rises(p))       # hot air fills the place between the embers and all of it: a thin loin is not left out
 	for j in range(1, RoastCrust.ALONG, 2):
 		heats[j] = (heats[j - 1] + heats[mini(j + 1, RoastCrust.ALONG - 2)]) * 0.5
-	l.crust.cook(n, secs, heats, down, func(i: int) -> bool: return not is_instance_valid(a.limbs[i]) or a.limbs[i].on_body != a, 1.0, (s.axle.global_basis.z * at_.basis).normalized())
+	l.crust.cook(n, secs, heats, down, func(i: int) -> bool: return not is_instance_valid(a.limbs[i]) or a.limbs[i].on_body != a, maxf(1.0, n.most / THICK), (s.axle.global_basis.z * at_.basis).normalized())
 	l.crust.show()
 	l.set_fire(l.crust.hot)
 	a.fire = maxf(l.crust.hot, a.fire - 0.02)

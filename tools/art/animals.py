@@ -312,6 +312,8 @@ def build(a, glb, mat, sk):
                 d['bone'] = [flip(own(V(*w)) / 100) for w in q['bone']]
             done['parts'].append(d)
             print('%-11s %4d triangles, %4d points, %5.0f cm3, %s to %s' % (me, len(t2), len(v2), vol * 1e6, (v2.min(0) * 100).round(1), (v2.max(0) * 100).round(1)))
+    if not a.ALIVE:
+        core(a, glb, mat, sheet, low, high, bird=sheets is BIRDS)
     picture(os.path.join(OUT, a.name + '.png'), sheet)
     if a.ALIVE:
         alive(a, glb, mat, sk, low, high)
@@ -319,6 +321,20 @@ def build(a, glb, mat, sk):
     with open(os.path.join(OUT, a.name + '.json'), 'w') as f:
         json.dump(done, f, separators=(',', ':'))
     print(a.name, 'weighs %.1f kg' % sum(p['volume'] * 1050 for p in done['parts']))
+
+
+def core(a, glb, mat, sheet, low, high, bird):
+    """what one sees between two parts of a whole raw one: not the straw behind it, but more of it, in the shade. Plain, from one spot of the picture"""
+    deep = .4 if bird else 1.4
+    f = lambda p: a.whole(p) + deep
+    v, t = closed(f, low - .8, high + .8, .35 if bird else .6, 110 if bird else 300)
+    n = normals_of(f, v)
+    if np.einsum('ij,ij->i', v[t][:, 0], np.cross(v[t][:, 1], v[t][:, 2])).sum() < 0:
+        t = t[:, ::-1]
+    y, x = next((y, x) for y in range(504, -1, -8) for x in range(sheet.shape[1] - 8, -1, -8) if not sheet[y:y + 8, x:x + 8].any())      # nobody else's
+    sheet[y:y + 8, x:x + 8] = (hexc(a.TALLOW[0]) * .7 + hexc(a.FLESH[0]) * .3) * .74
+    glb.add(a.name.title() + '_core', v / 100, n, np.tile([(x + 4) / sheet.shape[1], (y + 4) / 512], (len(v), 1)), t, mat)
+    print('core %d triangles' % len(t))
 
 
 def alive(a, glb, mat, sk, low, high):

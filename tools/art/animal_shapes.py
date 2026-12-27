@@ -198,7 +198,8 @@ class Sheep:
             return smax(s.tail(p), -(smin(hull(p), np.minimum(s.leg(p), s.leg(mirrored(p))), 2.) + s.ROOT), .3)
 
         def limb(p):                                         # the leg where it lies along the flank: it doesn't reach into the body
-            return smax(s.leg(p), -(hull(p) + 1.2), .4)
+            d = s.leg(p)
+            return smax(np.maximum(d, (d - hull(p)) * .7), -(hull(p) + 1.2), .4)      # nor lies it just under the skin of the belly: that skin would be too thin to be there
 
         def leg(p):
             behind = np.maximum(smax(s.leg(p), c['saddle'] - s.along(p), .25), -p[..., 0])
@@ -206,21 +207,25 @@ class Sheep:
             return smax(d, -(s.tail(p) - .01), .3)
 
         def shoulder(p):
-            return smax(s.arm(p), -(hull(p) + 1.4), .3)
+            d = s.arm(p)
+            return smax(np.maximum(d, (d - hull(p)) * .7), -(hull(p) + 1.4), .3)
+
+        def chest(p):                                        # with the root of the neck on it: without, the ribs begin lower than the neck ends
+            return smin(hull(p), tube(p, s.NECK, 3.), 2.5)
 
         def neck(p):
-            d = smin(hull(p), tube(p, s.NECK, 3.), 2.5)
+            d = chest(p)
             d = smax(smax(d, s.along(p) - c['neck'], .25), s.NECK_END - p[..., 2], .25)
-            return smax(d, -np.minimum(s.arm(p), s.arm(mirrored(p))), .3)
+            return smax(d, -np.minimum(shoulder(p), shoulder(mirrored(p))), .3)      # not all of the arm: what of it lies deep in the body is neck, or there is a hole
 
         def saddle(p):
             d = smax(hull(p), np.maximum(c['ribs'] - s.along(p), s.along(p) - c['saddle']), .25)
             return smax(d, -np.minimum(limb(p), limb(mirrored(p))), .3)
 
         def ribs(p):
-            d = smax(hull(p), np.maximum(c['neck'] - s.along(p), s.along(p) - c['ribs']), .25)
+            d = smax(chest(p), np.maximum(c['neck'] - s.along(p), s.along(p) - c['ribs']), .25)
             d = np.maximum(d, -p[..., 0])
-            d = smax(d, -(hull(p) + s.wall(p)), .5)
+            d = smax(d, -(chest(p) + s.wall(p)), .5)
             return smax(d, -np.minimum(shoulder(p), limb(p)), .3)
         return dict(neck=(neck, False), shoulder=(shoulder, True), ribs=(ribs, True), saddle=(saddle, False), leg=(leg, True), tail=(pad, False))
 
