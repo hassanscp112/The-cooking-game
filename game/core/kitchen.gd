@@ -1157,6 +1157,9 @@ func become(w: Dictionary) -> void:
 	my_id = multiplayer.get_unique_id()
 	if w.has("titles"):
 		only_parts(w.titles)
+	for p in parts.duplicate():                              # what decides how everything else stands: a journey or not
+		if p.has_method("unpack_first"):
+			p.unpack_first(w.get("parts", {}).get(p.name, {}))
 	for t in tables.slice(1):
 		if Table.SPOTS.has(t.spot) and t.spot not in w.get("tables", []):      # any other belongs to its station
 			take_table(t.spot)

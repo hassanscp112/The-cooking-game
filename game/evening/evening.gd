@@ -714,6 +714,9 @@ func begin() -> void:
 	on = true
 	dark = false
 	gifts.begin(c.get("gifts", {}), same)
+	var journey := kitchen.get_node_or_null("Journey") as Journey
+	if journey and (c.get("parts", {}).has("Journey") if c else Saved.journey) and not same:
+		journey.sets_out(c.get("parts", {}).get("Journey", {}))
 	coins = c.get("coins", 0) + (0 if purse.heaps else c.get("lying", 0)) + (0 if same else gifts.back)
 	var market := kitchen.get_node_or_null("Market") as Market
 	if market:                                               # those in the bowl of a shop count as the cooks', and here they lie in it again
@@ -775,7 +778,7 @@ func to_keep() -> Dictionary:
 	for id: int in purse.heaps:                              # with another version of the game the table is a new one: these are in the jar then
 		c.lying = c.get("lying", 0) + purse.heaps[id][1]
 	for p in kitchen.parts:
-		if p != self and p.has_method("keep"):
+		if p != self and p.has_method("keep") and not (p is Journey and not Journey.on):
 			c.parts[str(p.name)] = p.keep()
 	return c
 

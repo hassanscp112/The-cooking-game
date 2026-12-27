@@ -154,9 +154,10 @@ func _do(c: String) -> void:
 			main.start()
 			if OS.has_environment("OLD_TABLE"):
 				OnTable.loose(main.kitchen)
-		"newcart":                                          # instead of start: the real first morning, with nothing but what one starts with (newcart full: with everything)
+		"newcart":                                          # instead of start: the real first morning, with nothing but what one starts with (newcart full: with everything; newcart journey: an open cart)
 			Saved.dir = "user://test_%d/" % OS.get_process_id()
-			Saved.everything = w.size() > 1
+			Saved.everything = w.size() > 1 and w[1] != "journey"
+			Saved.journey = w.size() > 1 and w[1] == "journey"
 			main.start()
 			main.kitchen.get_node("Evening").begin()
 			main.kitchen.get_node("Guests").coming = true

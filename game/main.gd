@@ -235,6 +235,9 @@ func to_front() -> void:
 	var e: Evening = kitchen.get_node_or_null("Evening")
 	if e and e.open:                                         # it writes down how everything is, before the words swim in the soup
 		e.stop()
+	var journey: Journey = kitchen.get_node_or_null("Journey")
+	if journey:                                              # the words swim in the pot over the fire, so there has to be one
+		journey.over()
 	kitchen.clear_cooks()
 	hud.cooking(false)
 	var g := kitchen.get_node_or_null("Guests")

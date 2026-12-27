@@ -1,0 +1,150 @@
+class_name OpenCart
+extends Node3D
+## The first cart of a journey, in grey: a flat bed on four wheels, sides that fold down, a back board that becomes the cutting table.
+## Its zero is on the ground in the middle between the wheels, +x is where the horse goes. Whoever moves it moves this node.
+##   Wheel_1 .. Wheel_4   zero on the axle, they turn round z          Shafts   zero at the hinge
+##   Side_l, Side_r, Tail zero at the hinge                            Seat_1 .. Seat_4, Reins, Pull, Wedge   empty: where something belongs
+##   parked(1.0)          1: it stands and is a kitchen, 0: everything folded up for the road
+##   sag(0.7)             how full it is: the wheels lean out, and a pan hangs from it and swings
+##   places()             where things lie on it, by itself
+
+const TOP := 1.0                             # like every other place one works at, see Kitchen.TOP
+const HALF := Vector2(1.60, 0.58)
+const PARKED := Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.17))      # so that its front edge is where the travelers' slips hang
+const TAIL := Vector2(0.50, 0.34)            # half of the back board: along it, and how far it reaches out
+const WHEEL := 0.42
+const AXLES := 0.98
+const TRACK := 0.69
+
+## where crates stand on it: x and z by the middle of the bed. The first four belong to what a journey begins with
+const CRATES: Array[Vector2] = [Vector2(-0.87, -0.39), Vector2(-0.52, -0.39), Vector2(-0.17, -0.39), Vector2(0.18, -0.39),
+	Vector2(0.53, -0.39), Vector2(0.88, -0.39), Vector2(1.23, -0.39), Vector2(-0.87, 0.02), Vector2(-0.52, 0.02), Vector2(-0.17, 0.02)]
+
+var wheels: Array[Node3D] = []
+var _pan := Node3D.new()
+var _full := 0.0
+var _t := 0.0
+
+
+func _init() -> void:
+	name = "Open_Cart"
+	var g := Grey.new()
+	for i in 6:                                              # the bed, six boards
+		g.box(Vector3(0, TOP - 0.03, -HALF.y + HALF.y / 6.0 * (2 * i + 1)), Vector3(HALF.x, 0.03, HALF.y / 6.0 - 0.004), 0.40 + 0.035 * sin(i * 2.4))
+	for z: float in [-0.36, 0.36]:
+		g.box(Vector3(0, TOP - 0.12, z), Vector3(HALF.x - 0.05, 0.06, 0.045), 0.30)
+	for x: float in [-AXLES, AXLES]:
+		g.box(Vector3(x, 0.63, 0), Vector3(0.07, 0.21, 0.40), 0.27)
+		g.rod(Vector3(x, WHEEL, -TRACK), Vector3(x, WHEEL, TRACK), 0.035, 0.22)
+	g.show_on(self, "Bed")
+	for i in 4:
+		var w := Node3D.new()
+		w.name = "Wheel_%d" % (i + 1)
+		w.position = Vector3(AXLES if i < 2 else -AXLES, WHEEL, TRACK if i % 2 else -TRACK)
+		var q := Grey.new()
+		q.wheel(WHEEL, 0.035, 0.34)
+		q.show_on(w)
+		add_child(w)
+		wheels.append(w)
+	for s: float in [-1.0, 1.0]:
+		var side := Node3D.new()
+		side.name = "Side_l" if s < 0.0 else "Side_r"
+		side.position = Vector3(0, TOP - 0.02, s * (HALF.y + 0.018))
+		var q := Grey.new()
+		for i in 2:
+			q.box(Vector3(0, 0.075 + 0.145 * i, 0), Vector3(HALF.x - 0.02, 0.068, 0.013), 0.37 + 0.04 * i)
+		for x: float in [-1.2, 0.0, 1.2]:
+			q.box(Vector3(x, 0.14, s * 0.022), Vector3(0.03, 0.14, 0.010), 0.29)
+		q.show_on(side)
+		add_child(side)
+	var tail := Node3D.new()                                 # standing up it closes the cart, lying it is the table for the knife
+	tail.name = "Tail"
+	tail.position = Vector3(-HALF.x - 0.04, TOP - 0.03, 0)
+	var q := Grey.new()
+	for i in 4:
+		q.box(Vector3(0, TAIL.y * 0.25 * (2 * i + 1), 0), Vector3(0.03, TAIL.y * 0.25 - 0.004, TAIL.x), 0.42 + 0.03 * sin(i * 2.0 + 1.0))
+	q.show_on(tail)
+	add_child(tail)
+	var legs := Node3D.new()                                 # they swing out from under the board
+	legs.name = "Legs"
+	legs.position = Vector3(0.03, TAIL.y * 2.0 - 0.05, 0)
+	q = Grey.new()
+	for z: float in [-0.40, 0.40]:
+		q.rod(Vector3(0, 0, z), Vector3(-TOP + 0.06, 0, z), 0.024, 0.30)
+	q.show_on(legs)
+	tail.add_child(legs)
+	var shafts := Node3D.new()
+	shafts.name = "Shafts"
+	shafts.position = Vector3(HALF.x, 0.80, 0)
+	q = Grey.new()
+	for z: float in [-0.36, 0.36]:
+		q.rod(Vector3(0, 0, z), Vector3(2.0, 0.0, z), 0.034, 0.33, 8, 0.024)
+	q.box(Vector3(0.12, 0, 0), Vector3(0.035, 0.03, 0.42), 0.28)
+	q.show_on(shafts)
+	add_child(shafts)
+	for m: Array in [["Seat_1", Vector3(1.32, TOP, 0.26)], ["Seat_2", Vector3(1.32, TOP, -0.26)], ["Seat_3", Vector3(-1.32, TOP, 0.26)], ["Seat_4", Vector3(-1.32, TOP, -0.26)],
+			["Reins", Vector3(1.62, TOP + 0.10, 0.10)], ["Pull", Vector3(3.55, 0.95, 0)], ["Wedge", Vector3(-AXLES - WHEEL * 0.8, 0.0, TRACK)]]:
+		var n := Node3D.new()
+		n.name = m[0]
+		n.position = m[1]
+		add_child(n)
+	_pan.name = "Pan"
+	_pan.position = Vector3(1.40, TOP - 0.10, HALF.y - 0.06)
+	q = Grey.new()
+	q.rod(Vector3(0, 0, 0), Vector3(0, -0.20, 0), 0.010, 0.16)
+	q.rod(Vector3(0, -0.29, -0.018), Vector3(0, -0.29, 0.018), 0.11, 0.18, 12)
+	q.show_on(_pan)
+	_pan.visible = false
+	add_child(_pan)
+	parked(1.0)
+
+
+func parked(k: float) -> void:
+	get_node("Side_l").rotation.x = -PI * 0.985 * k
+	get_node("Side_r").rotation.x = PI * 0.985 * k
+	get_node("Tail").rotation.z = PI * 0.5 * k
+	get_node("Tail/Legs").rotation.z = lerpf(PI * 0.5, 0.0, k)
+	get_node("Shafts").rotation.z = lerpf(0.0, -asin(0.72 / 2.0), k)
+
+
+## 0: light, 1: as full as it can be, more: too full
+func sag(full: float) -> void:
+	_full = full
+
+
+func _process(dt: float) -> void:
+	_t += dt
+	var f := smoothstep(0.35, 1.0, _full) + maxf(0.0, _full - 1.0) * 0.8
+	for i in 4:
+		var s := 1.0 if i % 2 else -1.0
+		wheels[i].rotation.x = lerp_angle(wheels[i].rotation.x, -s * 0.17 * minf(f, 1.5), 1.0 - exp(-4.0 * dt))
+	_pan.visible = _full > 0.78
+	_pan.rotation.x = 0.10 * sin(_t * 1.7) * sin(_t * 0.31)
+
+
+func places() -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	for p in CRATES:
+		out.append(Transform3D(Basis(), Vector3(p.x, TOP, p.y)))
+	return out
+
+
+## its solid shapes: the bed that things lie on, and what is under it
+static func solid(on: StaticBody3D) -> void:
+	for b: Array in [[Vector3(0, TOP - 0.03, 0), Vector3(HALF.x, 0.03, HALF.y)], [Vector3(0, 0.62, 0), Vector3(HALF.x - 0.05, 0.30, 0.42)]]:
+		var s := BoxShape3D.new()
+		s.size = b[1] * 2.0
+		s.margin = 0.004
+		var c := CollisionShape3D.new()
+		c.shape = s
+		c.position = b[0]
+		on.add_child(c)
+	for x: float in [-AXLES, AXLES]:
+		for z: float in [-TRACK, TRACK]:
+			var s := CylinderShape3D.new()
+			s.radius = WHEEL
+			s.height = 0.08
+			var c := CollisionShape3D.new()
+			c.shape = s
+			c.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(x, WHEEL, z))
+			on.add_child(c)
