@@ -74,7 +74,7 @@ static func cell(label: String) -> Array:
 func _ready() -> void:
 	kitchen.child_entered_tree.connect(func(n: Node) -> void:
 		if n is Item:
-			_thing.call_deferred(n))
+			_new.call_deferred(n.get_instance_id()))         # one that is gone again by then can't be handed on
 	for it: Item in kitchen.by_id.values():
 		_thing(it)
 	_stations()
@@ -135,8 +135,12 @@ static func _slab(spit: Turner) -> void:
 	m.name = "Label"
 
 
+func _new(id: int) -> void:
+	_thing(instance_from_id(id) as Item)
+
+
 func _thing(it: Item) -> void:
-	if is_instance_valid(it) and it.skin and it.skin.layers:
+	if it and it.skin and it.skin.layers:
 		var l := _line(it)
 		if l:
 			put(it.skin, l[0], _turned(l), "%s %d" % [it.kind, l[2]])
