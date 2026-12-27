@@ -111,11 +111,12 @@ func _day(run: int) -> void:
 ## can anybody on this device see somebody who stands there?
 func _unseen(at: Vector3) -> bool:
 	var eyes := get_viewport().get_camera_3d()
+	at.y = _ground(at)                                                   # a door says how high it lies, a place on the way does not
 	if eyes == null or eyes.global_position.distance_to(at) > SHY:
 		return true
 	for high: float in [0.1, 1.0, 1.9]:
 		for side: float in [-0.5, 0.5]:
-			if eyes.is_position_in_frustum(at + Vector3(0, _ground(at) + high, 0) + eyes.global_basis.x * side):
+			if eyes.is_position_in_frustum(at + Vector3(0, high, 0) + eyes.global_basis.x * side):
 				return false
 	return true
 

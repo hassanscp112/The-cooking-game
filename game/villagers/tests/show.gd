@@ -8,6 +8,7 @@ extends Node
 ## village         those who live in the real village, and the day goes on        who KIND     from now on this one is meant
 ## on ANGLE HIGH FAR [FOV]     the camera goes along with it, ANGLE degrees round from its front        soft     it does that softly
 ## stays           the camera stays where it is now and only turns after it        off DEGREES SECS    the camera looks away so far        ago SECS      the clock of the day goes on so much
+## says TEXT       prints a Godot expression about the one who is meant
 
 var AT := Vector3(0, 0, 9.4)
 var _follow := []
@@ -140,6 +141,10 @@ func _do(c: String) -> void:
 		"quick":
 			keeper._luck.seed = int(w[1]) if w.size() > 1 else 1
 			keeper.beat += 60.0
+		"says":                                                          # says TEXT: what that is for the one who is meant, printed
+			var e := Expression.new()
+			e.parse(" ".join(w.slice(1)))
+			print("%.2f h  %s" % [Day.hour, e.execute([], keeper)])
 		"wait":
 			await get_tree().create_timer(float(w[1])).timeout
 		"shot":
