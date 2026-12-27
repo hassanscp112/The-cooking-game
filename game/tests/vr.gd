@@ -3,6 +3,7 @@ extends Node
 ##   godot res://tests/vr.tscn -- OUT_DIR "head 0 1.62 -1.1 180 -40; hand 0 -0.4 1.2 -0.5 0 0.3 1 0 1 -0.3 0.3; close 0; shot a"
 ## All places in the world. head X Y Z YAW PITCH [S], hand N X Y Z (where the thumb points) (where the wrist is) [S], to N X Y Z [S] (the same turn),
 ## at N THING DX DY DZ (thumb) (wrist) [S]: seen from a thing, close N, open N, wait S, shot NAME, say, tilt N AX AY AZ DEG [S], stir N VESSEL R TURNS S,
+## mad S SEED EVERY: both hands go anywhere, take and throw anything, with a dump every so many seconds; dump NAME: the shapes for tools/clip/find.py, clip: how deep a hand and what it holds was in anything since the last time,
 ## push N X Y Z S, stick N X Y S, cam X Y Z TX TY TZ FOV, mycam, kind NAME: where they are
 
 class Fake extends VrSource:
@@ -40,6 +41,30 @@ func _ready() -> void:
 	get_tree().quit()
 
 
+var deep := [0.0, 0.0]
+var deep_in := ["", ""]
+var over := [0, 0]
+var spent := [0.0, 0.0]
+var slowest := [0, 0]
+var frames := 0
+
+## every frame, after everything has moved: is a hand, an arm or what it holds in anything?
+func _process(_dt: float) -> void:
+	if main == null or main.me == null or main.me.work == null or main.me.work.ones.is_empty():
+		return
+	frames += 1
+	for n in 2:
+		var o: VrHands.One = main.me.work.ones[n]
+		spent[n] += o.solid.took
+		slowest[n] = maxi(slowest[n], o.solid.took)
+		var d := o.solid.deep_here(main.me.work._not_in_the_way(o))
+		if d > 0.004:
+			over[n] += 1
+		if d > deep[n]:
+			deep[n] = d
+			deep_in[n] = o.solid.deepest
+
+
 ## a controller held like that, both ways in the world
 static func grip(p: Vector3, thumb: Vector3, wrist: Vector3) -> Transform3D:
 	var z := -thumb.normalized()
@@ -65,6 +90,44 @@ func _move(n: int, to: Transform3D, secs: float) -> void:
 		_put(n, Transform3D(Basis(from.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), e)), from.origin.lerp(to.origin, e)))
 	_put(n, to)
 	await get_tree().process_frame
+
+
+## nobody has to be careful in a headset
+func _mad(secs: float, seed_: int, every: float) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_
+	var t := 0.0
+	var last := 0.0
+	var count := 0
+	var legs := [{t = 0.0, long = 0.0}, {t = 0.0, long = 0.0}]
+	while t < secs:
+		await get_tree().process_frame
+		var dt := get_process_delta_time()
+		t += dt
+		for n in 2:
+			var l: Dictionary = legs[n]
+			l.t += dt
+			if l.t >= l.long:
+				l.t = 0.0
+				l.long = r.randf_range(0.12, 0.9)
+				l.from = _now(n)
+				var side := 1.0 if n == 0 else -1.0
+				var head: Vector3 = main.me.head
+				var at := head + main.me.facing() * Vector3(side * r.randf_range(-0.15, 0.5), r.randf_range(-0.80, -0.10), r.randf_range(-0.62, -0.15))
+				if r.randf() < 0.55:                           # after a thing
+					var near: Array = main.kitchen.items.filter(func(it: Item) -> bool: return it.global_position.distance_to(head) < 0.95)
+					if near:
+						at = near[r.randi() % near.size()].global_position + Vector3(0, r.randf_range(-0.03, 0.06), 0)
+				var b := Basis(Vector3.UP, main.me.yaw + r.randf_range(-0.9, 0.9)) * Basis(Vector3.RIGHT, r.randf_range(-1.3, 0.5)) * Basis(Vector3.BACK, r.randf_range(-1.2, 1.2))
+				l.to = Transform3D(b, at)
+				if r.randf() < 0.45:
+					src.sides[n].closed = 1.0 - src.sides[n].closed
+			var e := smoothstep(0.0, 1.0, minf(l.t / l.long, 1.0))
+			_put(n, (l.from as Transform3D).interpolate_with(l.to, e))
+		if t - last > every:
+			last = t
+			count += 1
+			ClipShapes.dump(main, out.path_join("mad%d_%02d.clip" % [seed_, count]), 1.6)
 
 
 func _thing(w: String) -> Item:
@@ -149,6 +212,19 @@ func _do(w: PackedStringArray) -> void:
 					print("   it is at %.3v, up %.2v, carries %d" % [h.held.global_position, h.held.global_basis.y, h.held.cargo.size()])
 			src.felt = [0.0, 0.0]
 			print("   head %.2v yaw %.0f, things %d, cuts %d" % [main.me.head, rad_to_deg(main.me.yaw), k.items.size(), k.get_node("Cuts").made])
+		"mad":
+			await _mad(float(w[1]), int(w[2]), float(w[3]))
+		"dump":
+			ClipShapes.dump(main, out.path_join(w[1] + ".clip"), 1.6)
+		"clip":
+			for n in 2:
+				print("hand %d: at most %.1f mm in %s, %d frames of %d over 4 mm, usual %.0f us, most %d us" % [n, deep[n] * 1000.0, deep_in[n], over[n], frames, spent[n] / maxf(frames, 1), slowest[n]])
+			print("   other ways %d" % main.me.work.others_ways)
+			deep = [0.0, 0.0]
+			over = [0, 0]
+			spent = [0.0, 0.0]
+			slowest = [0, 0]
+			frames = 0
 		"soup":                                                  # how much is in it, and what lies or swims in it
 			var l: Node = k.get_node("Liquids")
 			var it := _thing(w[1])

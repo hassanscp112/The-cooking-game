@@ -126,6 +126,11 @@ func shoulder(side: float) -> Vector3:
 	return head + facing() * Basis(Vector3.RIGHT, minf(0.0, pitch + STEEP)) * Vector3(side * 0.24, -0.33, 0.05)
 
 
+## which way the forearm of a hand that moves itself leaves the wrist, in the world. Only a cook with real hands knows
+func forearm(_h: Hand, _dt: float) -> Vector3:
+	return facing().z
+
+
 ## the direction that faces the table from here
 func table_yaw() -> float:
 	var t := kitchen.table_at(place)
