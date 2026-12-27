@@ -271,6 +271,19 @@ func day(part: String) -> void:
 			late.queue_free()
 			late = null
 	print(part)
+	if part == "evening":                                                # nobody vanishes at the door while one looks at it
+		var eyes := Camera3D.new()
+		eyes.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(eyes)
+		eyes.make_current()
+		for n: Neighbour in who:
+			var foot := Vector3(n.door.x, n._ground(n.door), n.door.z)
+			var from := foot + Vector3(0, 1.6, 0) - Body.dir(n.door_yaw) * 4.0
+			eyes.look_at_from_position(from, foot + Vector3(0, 0.9, 0))
+			var looks := n._unseen(n.door)
+			eyes.look_at_from_position(from, from - Body.dir(n.door_yaw))
+			ok(not looks and n._unseen(n.door), "%s waits at the door until one looks away" % n.kind)
+		eyes.queue_free()
 	if part == "rest":
 		ok(sat > 80.0, "the raker sat %.0f s on the bench with the view" % sat)
 	for n: Neighbour in who:

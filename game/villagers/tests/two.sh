@@ -8,7 +8,7 @@ play host & play friend & wait
 grep -hE "SCRIPT ERROR|at: .*villagers" "$T"/*.log | sort | uniq -c | head
 python3 - "$T" <<'P'
 import sys
-FAR = dict(knitter=0.3, raker=0.3, carrier=9.0, kid_lamb=2.5, kid_sprout=2.5)      # the carrier rests where it likes, but is on the same way
+FAR = dict(knitter=0.3, raker=0.3, carrier=9.0, kid_lamb=0.6, kid_sprout=0.6)      # the carrier rests where it likes, but is on the same way
 def book(n):
     out = {}
     for l in open(sys.argv[1] + "/" + n):
@@ -19,9 +19,13 @@ a, b = book("host"), book("friend"); bad = 0
 for who, far in FAR.items():
     apart = []
     for t, x, z, home in b.get(who, []):
-        u = min(a.get(who, [(0, 0, 0, "")]), key=lambda s: abs(s[0] - t))
-        if abs(u[0] - t) < 0.01: apart.append((((x - u[1]) ** 2 + (z - u[2]) ** 2) ** .5, home == u[3]))
-    apart = apart[6:]                                                    # the first three seconds: the clock has just come
+        h = a.get(who, [])
+        i = next((i for i in range(1, len(h)) if h[i][0] >= t), 0)
+        if not i: continue
+        k = (t - h[i - 1][0]) / (h[i][0] - h[i - 1][0])                     # where it was for the host at that very moment, between two looks
+        ux, uz = (h[i - 1][j] + (h[i][j] - h[i - 1][j]) * k for j in (1, 2))
+        apart.append((((x - ux) ** 2 + (z - uz) ** 2) ** .5, home in (h[i - 1][3], h[i][3])))
+    apart = apart[20:]                                                   # the first ten seconds: the clock has just come, and whoever runs catches up
     ok = len(apart) > 20 and max(d for d, _ in apart) < far and all(s for _, s in apart)
     bad += not ok
     print("%s %-10s %d looks at the same moment, at most %.2f m apart" % ("ok " if ok else "BAD", who, len(apart), max([d for d, _ in apart] or [-1])))
