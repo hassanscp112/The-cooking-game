@@ -1,0 +1,106 @@
+class_name Village
+extends Node3D
+## The first village: one street that climbs from a roofed bridge to the gear maker, houses that wear their straw like hoods. Behind the camp's east gate,
+## in the same world. Everything stands where tools/art/village/layout.json says; build.py there makes village.glb (shapes) and village.json (numbers).
+## This is the grey version: shapes and distances only.
+
+const GREYS := [0.36, 0.50, 0.34, 0.27, 0.17, 0.38, 0.25, 0.19, 0.13, 0.30, 0.46, 0.60, 0.22, 0.27, 0.42, 0.42]      # straw, plaster, field stone, wood, beam, cobble, earth, grass, iron, copper, cloth, glow, bark, moss, pale, stone
+## where its own pictures of the sun's shade lie, see look/sun.gd and tests/bake_sun.gd
+static var SPOT := {middle = Vector3(73.0, 0.0, 43.0), reach = Vector2(29.0, 20.0), tall = 14.0, map = "res://assets/village/sun.png", crowns = "res://assets/village/crowns.png", crowns_at = Vector4(8.0, 0.0, 104.0, 104.0)}
+var night: Night
+var shapes := {}                                             # the camp's trees
+var shops := {}                                              # name -> its inside, from game/shops/
+var _paint := ShaderMaterial.new()
+
+
+func _ready() -> void:
+	name = "Village"
+	var pile := Texture2DArray.new()
+	pile.create_from_images(GREYS.map(Clearing._grey))
+	_paint.shader = preload("res://village/village.gdshader")
+	_paint.set_shader_parameter("tiles", pile)
+	night.lit(_paint, SPOT)
+	var place: Node = (load("res://assets/village/village.glb") as PackedScene).instantiate()
+	var skin := PackedVector3Array()
+	_insides()
+	for n: MeshInstance3D in place.get_children():
+		if shops.has(String(n.name).trim_prefix("Floor_")):       # stood in for the inside until it was there
+			continue
+		var one := MeshInstance3D.new()
+		one.name = n.name
+		one.mesh = n.mesh
+		one.material_override = _paint
+		one.layers = 2
+		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var size := n.mesh.get_aabb().size
+		Clearing._seen_from(one, 0.0, Clearing.MIST + Vector2(size.x, size.z).length() * 0.5)
+		add_child(one)
+		if not String(n.name).begins_with("Brook"):
+			skin.append_array(n.mesh.get_faces())
+	place.free()
+	_solid(skin)
+	_trees()
+
+
+## the shops' insides hang in their houses. Only the ones nearby are there to see: they are small and full
+func _insides() -> void:
+	const FROM := "res://shops/shops.gd"
+	if not ResourceLoader.exists(FROM):
+		return
+	for h: Dictionary in VillageLand.info().houses:
+		if h.get("shop", false):
+			var one: Node3D = load(FROM).make(h.name)
+			one.transform = VillageLand.house(h)
+			add_child(one)
+			shops[h.name] = one
+
+
+const SEEN := 24.0                                           # metres
+var _look := 0.0
+
+
+func _process(dt: float) -> void:
+	_look -= dt
+	if _look > 0.0 or shops.is_empty():
+		return
+	_look = 0.25
+	var eye := get_viewport().get_camera_3d()
+	for one: Node3D in shops.values():
+		one.visible = eye == null or Clearing.all_near or eye.global_position.distance_to(one.global_position) < SEEN + (2.0 if one.visible else 0.0)
+
+
+func _solid(skin: PackedVector3Array) -> void:
+	var b := StaticBody3D.new()
+	b.name = "Solid_Village"
+	b.collision_layer = 1
+	b.collision_mask = 0
+	var s := ConcavePolygonShape3D.new()
+	s.set_faces(skin)
+	var c := CollisionShape3D.new()
+	c.shape = s
+	b.add_child(c)
+	add_child(b)
+
+
+func _trees() -> void:
+	var all := []
+	for t: Array in VillageLand.info().trees:
+		all.append([int(t[0]), Clearing._stands(t), 0, 0.0])
+	var trees := Trees.new()
+	trees.name = "Trees"
+	trees.far = Clearing.MIST + 2.0
+	add_child(trees)
+	trees.plant(all, shapes, _bark(), null, 2)
+	if Clearing.all_near:
+		trees.show_all()
+		return
+	trees.eye = func() -> Camera3D: return get_viewport().get_camera_3d()
+
+
+func _bark() -> ShaderMaterial:
+	var m: ShaderMaterial = _paint.duplicate()
+	var pile := Texture2DArray.new()
+	pile.create_from_images(Clearing.GREY_PILE.map(Clearing._grey))
+	m.set_shader_parameter("tiles", pile)
+	night.lit(m, SPOT)
+	return m

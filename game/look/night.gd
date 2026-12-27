@@ -23,6 +23,7 @@ var ink: ShaderMaterial                                      # the outlines, so 
 var now := {}                                                # this hour's row of look/hours.gd
 var _hung: Array[OmniLight3D] = []
 var _lit: Array[ShaderMaterial] = []
+var _spots := {}                                             # those of them that stand in another place with its own pictures of the shade: material -> that place
 var _burns := []                                             # [material, what, how much, which lantern or -1]
 var _air := Environment.new()
 var _sky := ShaderMaterial.new()
@@ -42,10 +43,19 @@ func air() -> Environment:
 
 
 ## a material that includes look/evening.gdshaderinc: it is lit from here from now on
-func lit(m: ShaderMaterial) -> void:
+## `spot`: it stands somewhere else, with pictures of the shade and a sheet of tree crowns of its own (see Village.SPOT)
+func lit(m: ShaderMaterial, spot := {}) -> void:
 	m.set_shader_parameter("fire_at", fire_at + Vector3(0, FIRE_HEIGHT, 0))
 	m.set_shader_parameter("sun_map", _map)
 	m.set_shader_parameter("crowns", load("res://assets/place/crowns.png"))
+	if spot:
+		_spots[m] = spot
+		m.set_shader_parameter("sun_middle", Vector4(spot.middle.x, spot.middle.z, spot.reach.x, spot.reach.y))
+		if ResourceLoader.exists(spot.map):
+			m.set_shader_parameter("sun_map", load(spot.map))
+		if ResourceLoader.exists(spot.crowns):
+			m.set_shader_parameter("crowns", load(spot.crowns))
+			m.set_shader_parameter("crowns_at", spot.crowns_at)
 	_lit.append(m)
 	if now:
 		_dress(m)
@@ -170,7 +180,8 @@ func show_hour() -> void:
 	now.to = to
 	now.light = now.sun * free
 	now.glow *= free
-	now.maps = [Sun.into(int(b.x)), Sun.into(int(b.y))]
+	now.steps = Vector2i(int(b.x), int(b.y))
+	now.maps = [Sun.into(now.steps.x), Sun.into(now.steps.y)]
 	now.cells = Vector4(Sun.cell(int(b.x)).x, Sun.cell(int(b.x)).y, Sun.cell(int(b.y)).x, Sun.cell(int(b.y)).y)
 	now.mix = b.z
 	now.thin = Vector3(now.air.r, now.air.g, now.air.b)
@@ -233,8 +244,11 @@ func _dress(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("sky_down", now.down)
 	m.set_shader_parameter("sun_to", now.to)
 	m.set_shader_parameter("sun_light", now.light)
-	m.set_shader_parameter("sun_a", now.maps[0])
-	m.set_shader_parameter("sun_b", now.maps[1])
+	var maps: Array = now.maps
+	if _spots.has(m):
+		maps = [Sun.into(now.steps.x, _spots[m]), Sun.into(now.steps.y, _spots[m])]
+	m.set_shader_parameter("sun_a", maps[0])
+	m.set_shader_parameter("sun_b", maps[1])
 	m.set_shader_parameter("sun_cells", now.cells)
 	m.set_shader_parameter("sun_mix", now.mix)
 	m.set_shader_parameter("air", now.thin)
