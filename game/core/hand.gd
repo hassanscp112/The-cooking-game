@@ -165,6 +165,7 @@ func hold(it: Item, g: Transform3D, fast := 0.0) -> void:
 	catch_in = CATCH
 	_ways[1] = Quaternion()
 	_went = 0.0
+	_give = 0.0
 	_roll = Quaternion()
 	_sort = -1
 	reach_to = null
@@ -174,7 +175,7 @@ func hold(it: Item, g: Transform3D, fast := 0.0) -> void:
 		fingers.wrap(it.shapes(), g)
 
 
-## Takes hold of the same thing in another way, without letting go of it. `turns`: the hand stays where it is, and the thing turns in it
+## Takes hold of the same thing in another way, without letting go of it. `turns`: the hand stays where it is, and the thing turns in it. `to` is seen from its handle, if that turns
 func shift(to: Transform3D, secs: float, turns := false) -> void:
 	if held == null or to.is_equal_approx(use):
 		return
@@ -186,7 +187,7 @@ func shift(to: Transform3D, secs: float, turns := false) -> void:
 		_roll = Quaternion()
 		_shift = 0.0
 		_shift_long = maxf(secs, 0.05)
-		_take_bar(to)
+		_take_bar(_hold())
 		_grab = 1.0
 		if _bar.is_empty():
 			fingers.speed = 14.0
@@ -196,37 +197,42 @@ func shift(to: Transform3D, secs: float, turns := false) -> void:
 	_shift = 0.0
 	_shift_long = maxf(secs, 0.05)
 	fingers.speed = 12.0
-	var bar := Grips.handle(held.card, _in_card(to * Fingers.hollow(0.013)))
+	var bar := Grips.handle(held.card, to * Fingers.hollow(0.013))
 	if bar.is_empty():
 		_bar = {}
 		fingers.wrap(held.shapes(), to)
 	elif bar == _bar:                                          # still round this handle: at most a bit further along it
-		_on_to = _along(_in_card(to * Fingers.hollow(_bar.r)))
+		_on_to = _along(to * Fingers.hollow(_bar.r))
 	else:
-		_take_bar(to)
+		_take_bar(_hold())
 		_regrip(held.drawn().affine_inverse() * shown)
 
 
 func shifting(dt: float) -> void:
 	if held and _shift < 1.0:
 		_shift = minf(1.0, _shift + dt / _shift_long)
-		grip = use
+		grip = _hold()
 		if _shift < 1.0 and _turns:                            # seen from the hand: the thing turns, and its middle comes straight to where it will be
 			var e := smoothstep(0.0, 1.0, _shift)
 			var from := _grip_from.affine_inverse()
-			var to := use.affine_inverse()
+			var to := grip.affine_inverse()
 			var mid := held.shapes_middle()
 			var b := Basis(from.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), e))
 			grip = Transform3D(b, (from * mid).lerp(to * mid, e) - b * mid).affine_inverse()
 		elif _shift < 1.0:                                     # round the thing, not through it
 			var e := smoothstep(0.0, 1.0, _shift)
-			var b := Basis(_grip_from.basis.get_rotation_quaternion().slerp(use.basis.get_rotation_quaternion(), e))
-			grip = Transform3D(b, (_grip_from * PALM).lerp(use * PALM, e) - b * PALM)
+			var b := Basis(_grip_from.basis.get_rotation_quaternion().slerp(grip.basis.get_rotation_quaternion(), e))
+			grip = Transform3D(b, (_grip_from * PALM).lerp(grip * PALM, e) - b * PALM)
 
 
 ## The grip whoever moves the thing should put this hand at. While the thing turns in the hand, the hand is already where it will be
 func leads() -> Transform3D:
-	return use if turning() else grip
+	return _hold() if turning() else grip
+
+
+## a bucket's handle turns, and the hand with it
+func _hold() -> Transform3D:
+	return held.handle_turn() * use
 
 
 func turning() -> bool:
@@ -237,7 +243,7 @@ func turning() -> bool:
 func turned() -> void:
 	if turning():
 		_shift = 1.0
-		grip = use
+		grip = _hold()
 
 
 # ---------------------------------------------------------------- the fist

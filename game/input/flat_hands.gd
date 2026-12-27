@@ -293,6 +293,8 @@ func frame(dt: float) -> void:
 		WORK:
 			var goal := _job.frame(dt, drag)
 			var pace := _job.pace()
+			if h.held and h.turning() and h.aim and goal.is_equal_approx(h.held.global_transform):      # "it stays where it is", while it turns in the hand: then the hand stays
+				goal = h.aim * h.leads().affine_inverse()
 			if h.held and pace <= 0.0:                         # exactly there
 				if h.held != _was_held[lead]:                    # it has just been taken: from now on this stands for it
 					_was_held[lead] = h.held
@@ -1363,6 +1365,10 @@ func _match_grip() -> void:
 		var h := hand()
 		if top:
 			var at := Transform3D(_turned(_spot if _spot != Vector3.INF else it.global_position, true), it.global_position)
+			if job == "put" and _spot != Vector3.INF:
+				_find_place()
+				if _place_ok:                                       # it may lie its own way there, like a ladle on the rest
+					at = Transform3D(_place.basis, at.origin)
 			_turns_in_hand(h, _from_top(h, at), 0.26)
 		else:
 			_turns_in_hand(h, _held_ready(it, h.use, h.side), 0.30)
@@ -1752,7 +1758,10 @@ func _hold_out(dt: float) -> void:
 	if job != "pour" and job != "stir":
 		_dwell = 0.0
 	if _fresh and _moved < 0.07:                               # only just taken: it comes up a little, so you feel that you have it
-		goal = Transform3D(goal.basis, goal.origin.lerp(_in_hand(dt, hand()).origin, 0.25))
+		var ready := _in_hand(dt, hand())
+		goal = Transform3D(ready.basis, goal.origin.lerp(ready.origin, 0.25))
+	elif not _on_top and not it.card.has("two"):               # it is still turning into the hand: then it turns once more, for the place where it goes
+		goal.basis = _in_hand(dt, hand()).basis
 	if it is Dough and job == "put":
 		goal.origin.y += it.hangs() * 0.6
 	goal.origin.y += minf(0.10, (cook.global_frame() * _r.x).origin.distance_to(goal.origin) * 0.30)       # over things, not through them
@@ -2148,7 +2157,7 @@ func both(gap := 0.24) -> void:
 		if room.distance_to(hand().fist_on()) > 0.02:
 			cook.kitchen.shift(hand(), Grips.beside(it.card, room, hand().side, it.global_basis.inverse() * _arm(it.global_transform * room, hand().side)), 0.20)
 		return
-	_joined = 3
+	joins()
 	if o.held and o.fist_on().distance_to(on) < 0.05:
 		return
 	var g := Grips.beside(it.card, on, o.side, it.global_basis.inverse() * _arm(it.global_transform * on, o.side))
@@ -2158,6 +2167,11 @@ func both(gap := 0.24) -> void:
 		o.grip = g
 		o.aim = it.global_transform * g
 		cook.kitchen.grab(o, it, g)
+
+
+## the free hand holds on to the tool too. Say it in every frame it should: after that it lets go by itself
+func joins() -> void:
+	_joined = 3
 
 
 func _steady_grip(it: Item) -> Transform3D:

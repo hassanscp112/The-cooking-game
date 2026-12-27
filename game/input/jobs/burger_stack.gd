@@ -17,6 +17,9 @@ var _over := true
 var _seen := Vector2.INF
 var _blade: HandJob              # the turner knows how a turner is held
 var _last := Transform3D()
+var _lay: Tower.Layer            # how it comes to lie there
+var _lay_on := 0
+var _asked := 0
 
 
 func _towers() -> Towers:
@@ -94,7 +97,12 @@ func _pose(high: float) -> Transform3D:
 		var s := tower.shift(tower.high)
 		p += Vector3(s[0].x, 0, s[0].y)
 	if _towers().can_lie(held):
-		var l := t.layer(held, up.basis)
+		var now := Engine.get_process_frames()
+		if _lay == null or _lay.id != held.id or _lay_on != _on.id or now - _asked > 3:      # once: asked again while it turns, the answer would turn along
+			_lay = t.layer(held, up.basis)
+			_lay_on = _on.id
+		_asked = now
+		var l := _lay
 		_last = up * Transform3D(l.turn, p + Vector3.UP * l.half.y - l.turn * l.mid)
 	else:
 		if _blade == null:
