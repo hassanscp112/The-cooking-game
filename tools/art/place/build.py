@@ -35,7 +35,8 @@ earth = join.Joined('Ground', 24, 6)                         # in squares, so th
 land = join.Joined('Land', 16, 12)                           # seen as far as the mist lets pass
 near = join.Joined('Near', 16, 12)                           # small things, only seen from nearby
 low = join.Joined('Low', 16, 12)                             # what grows low and the fallen leaves out in the forest
-BARK, PALE, STONE = wears('bark', 'moss', 'moss'), wears('pale', 'moss', 'moss'), wears('stone', 'moss', 'moss')
+BARK, STONE = wears('bark', 'moss', 'moss'), wears('stone', 'moss', 'moss')
+ROOT, PALE_ROOT = wears('bark', 'moss', 'mud'), wears('moss', 'pale', 'mud')
 
 # ------------------------------------------------------------ ground and its height map
 parts, high, bed, earth_at = ground.ground()                    # the last: the earth one sees, under stones and water
@@ -85,8 +86,8 @@ under = Shape()
 for i, t in enumerate(at.TREES):
     if not t['kind'].startswith(('Far', 'Wild')) and np.hypot(t['at'][0], t['at'][1] - 6) < 15:
         k = t['kind']
-        trees.roots(under, t['at'], 0. if k == 'Oak' else t['turn'], t['size'], wide[k], creep[k], lambda q: high(q), 900 + i, at.seen, lambda q: np.minimum(at.brim(q)[0], at.station(q) - .84))
-land.add(under.dug_in(earth_at), BARK)
+        trees.roots(under, t['at'], t['y'], 0. if k == 'Oak' else t['turn'], t['size'], wide[k], creep[k], lambda q: high(q), 900 + i, at.seen, lambda q: np.minimum(at.brim(q)[0], at.station(q) - .84))
+land.add(under.dug_in(earth_at), ROOT)
 out_there = {}
 for i, t in enumerate(at.TREES):                                       # and shorter ones for every other tree one can walk up to
     k = t['kind']
@@ -94,9 +95,9 @@ for i, t in enumerate(at.TREES):                                       # and sho
         continue
     like = 'Oak' if k == 'Walnut' else 'Near_' + k[-1]
     pale = 'Pale_' if k.startswith('Wild') and np.hypot(t['at'][0] - at.L['pale_trees'][0], t['at'][1] - at.L['pale_trees'][1]) < at.L['pale_trees'][2] else ''
-    trees.roots(out_there.setdefault(pale + wild.square(t['at']), Shape()), t['at'], t['turn'], t['size'], wide[like], creep[like][:7 if k == 'Walnut' else 5], lambda q: high(q), 1900 + i, lambda p: np.zeros(len(p)), lambda q: np.minimum(at.brim(q)[0], at.pond(q) + .3), k != 'Walnut', 9)
+    trees.roots(out_there.setdefault(pale + wild.square(t['at']), Shape()), t['at'], t['y'], t['turn'], t['size'], wide[like], creep[like], lambda q: high(q), 1900 + i, lambda p: np.zeros(len(p)), lambda q: np.minimum(at.brim(q)[0], at.pond(q) + .3), k != 'Walnut', pale != '')
 for n, s in out_there.items():
-    near.add(s.dug_in(earth_at), PALE if n.startswith('Pale') else BARK)
+    near.add(s.dug_in(earth_at), PALE_ROOT if n.startswith('Pale') else ROOT)
 
 # ------------------------------------------------------------ the old road and the stream
 for k, s in enumerate(paving.road()):
