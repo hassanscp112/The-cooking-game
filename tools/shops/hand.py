@@ -218,7 +218,7 @@ class Bag:
 
     def rope(self, a, b, sag=0., r=.012, seg=6, tile='rope', n=4):
         a, b = np.asarray(a, float), np.asarray(b, float)
-        t = np.linspace(0, 1, seg + 1)[:, None]
+        t = np.linspace(0, 1, (seg if sag else min(seg, 2)) + 1)[:, None]
         self.tube(a + (b - a) * t - UP * sag * 4 * t * (1 - t), r, n, tile)
 
     # ------------------------------------------------------------ flat shapes with an outline
