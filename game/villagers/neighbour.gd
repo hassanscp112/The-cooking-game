@@ -7,6 +7,7 @@ extends Villager
 ## Turn away for a moment, and they are gone.
 
 const SHY := 18.0                          # metres: who is farther away doesn't count
+const JUMP := 0.12                         # hours, about five seconds
 const NODS := 14.0                         # seconds between two greetings
 
 var out_at := 6.4                          # from this hour on it is out,
@@ -18,6 +19,7 @@ var busy := false                          # has no eyes for anybody
 var _yard: Node3D                          # what lies about at the place where it works
 var _seen := true
 var _away := 0.0
+var _hour := Day.number * 24.0 + Day.hour
 var _nods := 2.0
 var _glances := 0.0
 
@@ -63,7 +65,10 @@ func _process(dt: float) -> void:
 	if _yard:
 		var eyes := get_viewport().get_camera_3d()
 		_yard.visible = eyes == null or eyes.global_position.distance_to(home) < HIDES
-	if visible and not _seen:                                            # it was far away and stood still all the time: where is it by now?
+	var hour := Day.number * 24.0 + Day.hour
+	var jumped := absf(hour - _hour) > JUMP                              # the clock was set: a friend came, or the night is over
+	_hour = hour
+	if jumped or visible and not _seen:                                  # or it was far away and stood still all the time: where is it by now?
 		begin()
 	_seen = visible
 	if not visible and not inside:                                       # nobody is near. But where would it be by now? Somebody could be near there

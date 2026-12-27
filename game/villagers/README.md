@@ -9,8 +9,9 @@ sent. Where the carrier and the children are follows from the clock of the day, 
 | `keeper.gd` | a shopkeeper: what the shop tells it, one act after the other |
 | `grocer.gd` `butcher.gd` `gear_seller.gd` | what each does when nobody buys, and how it is glad |
 | `neighbour.gd` | who has no shop: out from morning to evening, greets, goes home. Nobody ever sees one go in: with a hand on the door it waits until you look away |
-| `knitter.gd` `raker.gd` `carrier.gd` `chase.gd` | crochets by the oven, rakes leaves, brings water, two children and a hoop |
+| `knitter.gd` `raker.gd` `carrier.gd` `chase.gd` | crochets by the oven, rakes leaves and rests on the bench with the view, brings water, two children and a hoop |
 | `villagers.gd` | moves them all in |
+| `lanes.gd` | the way from one place to another, round the houses, from `Clearing.room_at()`. No numbers of the village in there |
 | `things.gd` | what they hold: `village_things.glb`, made by `tools/travelers/village/things.py`. The butcher's cleaver and the water bucket are the game's own |
 
 ## A shopkeeper behind its counter
@@ -28,7 +29,10 @@ Whatever it does for itself it drops as soon as it is told something.
 with `people()`, so cooks walk round everybody, the shopkeepers too.
 
 - On the lane everybody keeps to the right, the children run left of the middle.
-- Farther than `HIDES` from the eyes they are neither drawn nor moved. When you come near again they are where the clock says.
+- Farther than `HIDES` from the eyes they are neither drawn nor moved. When you come near again they are where the clock says. So they are when the clock
+  is set (a friend came, the night is over).
+- What lies about at somebody's place (the heap of leaves, the basket) goes through `leaves_out()`, then it stays there at night.
+- The two children only run while both are where the clock says. If one falls behind, both come together at the start of a round and wait for the next.
 - Somebody new: a class that `extends Neighbour`, its day in `_day(run)`, and after every `await` a look at whether it is still `run`.
 - A thing in a fist: zero in the middle of the grip, +Y out at the thumb's side, -Z where the knuckles look. If a wrist has to bend too far, turn the thing
   in the fist (`_round()` of the grocer, `_across()` of the raker), not the hand.
@@ -37,4 +41,6 @@ with `people()`, so cooks walk round everybody, the shopkeepers too.
 
     godot --fixed-fps 30 --path game res://villagers/tests/show.tscn -- OUT "hour 11; shop butcher; cam 0 1.6 2 0 1.2 0 40; wait 3; tell paid; every 0.3 12 a"
     godot --fixed-fps 30 --path game res://villagers/tests/show.tscn -- OUT "hour 12; village; who raker; on 20 1.0 3.6; wait 2; turn a 0.9 3; every 1 12 b"
-    godot --headless --fixed-fps 30 --path game res://villagers/tests/run.tscn -- grocery       # also: butcher, gear, morning, afternoon, evening
+    godot --headless --fixed-fps 30 --path game res://villagers/tests/run.tscn -- grocery       # also: butcher, gear, morning, afternoon, rest, evening, far
+    game/villagers/tests/two.sh                                                                 # two players, the second one comes later. Alone on the machine
+    BUY="grocery honey 30" godot --write-movie OUT.avi --fixed-fps 30 --path game res://villagers/tests/film_buys.tscn       # buying, the way the player sees it
