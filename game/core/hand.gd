@@ -572,8 +572,22 @@ func _elbow_room(dt: float) -> void:
 		goal = (a * _best.x + b * _best.y + by_itself * _best.z).normalized()
 	else:
 		_cost.fill(-1.0)
-	var now := (face * _go).slerp(goal, 1.0 - exp(-dt * (14.0 if idle else 9.0))) if (face * _go).dot(goal) > -0.99 else goal
+	_unseen = 0.13 if cook.local and _out_of_sight(w) else _unseen - dt      # it comes in from below: as it belongs there, not as it hung a moment ago
+	var now := (face * _go).slerp(goal, 1.0 - exp(-dt * (90.0 if _unseen > 0.0 else 14.0 if idle else 9.0))) if (face * _go).dot(goal) > -0.99 else goal
 	_go = (face.inverse() * _over(w, now.normalized())).normalized()
+
+
+## nothing of glove, cuff and elbow was in the picture until now
+func _out_of_sight(w: Vector3) -> bool:
+	var eye := cook.gaze().inverse()
+	for p: Vector3 in [shown.origin, w, elbow]:
+		var q := eye * (p - cook.head)
+		if q.z < -0.05 and absf(q.x / q.z) < 1.15 and absf(q.y / q.z) < 0.72:
+			return false
+	return true
+
+
+var _unseen := 0.0
 
 
 ## what a way for the forearm costs
