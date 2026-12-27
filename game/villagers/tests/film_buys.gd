@@ -104,6 +104,12 @@ func _film() -> void:
 	await wait(0.35)
 	f.look_to(face.call())
 	await glide(purse, face.call(), 0.5)
+	var hung: Node3D = s.root.hung.get(id) if a[0] == "gear" else null
+	if hung:                                                             # and up there it comes down
+		await wait(1.5)
+		await glide(purse, (hung.global_position * 0.6 + face.call() * 0.4), 0.7)
+		await wait(2.0)
+		await glide(purse, face.call(), 0.7)
 	await wait(4.2 if a.size() < 4 else float(a[3]))
 	cut()
 	print("       %s: %d coins left, on the tray %s" % [id, e.coins, s.on_tray])

@@ -29,7 +29,7 @@ Whatever it does for itself it drops as soon as it is told something.
 with `people()`, so cooks walk round everybody, the shopkeepers too.
 
 - On the lane everybody keeps to the right, the children run left of the middle.
-- Farther than `HIDES` from the eyes they are neither drawn nor moved. When you come near again they are where the clock says. So they are when the clock
+- Farther than `sight()` from the eyes they are neither drawn nor moved. When you come near again they are where the clock says. So they are when the clock
   is set (a friend came, the night is over).
 - What lies about at somebody's place (the heap of leaves, the basket) goes through `leaves_out()`, then it stays there at night.
 - The two children only run while both are where the clock says. If one falls behind, both come together at the start of a round and wait for the next.

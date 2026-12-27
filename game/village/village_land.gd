@@ -3,6 +3,7 @@ class_name VillageLand
 ## says yes to, so a cook, a traveler or a dropped onion needs to know nothing about it. The numbers come from tools/art/village/build.py.
 
 const FILE := "res://assets/village/village.json"
+const OPENS := Vector2(38.0, 54.0)                           # over these x the wood ends, and from there on one sees far
 static var _info := {}
 static var _gate := Vector2.ZERO
 static var _out := Vector2.ZERO
@@ -11,6 +12,7 @@ static var _mm := PackedByteArray()
 static var _wet := PackedByteArray()
 static var _may := PackedByteArray()
 static var _near := {}                                       # squares of the land: the low walls and fences in each
+static var _rooms := []                                      # the shops: from the world into each, and how far its walls are
 
 
 static func there() -> bool:
@@ -31,6 +33,7 @@ static func info() -> Dictionary:
 		for h: Dictionary in _info.houses:
 			if h.get("shop", false):
 				_furnish(h)
+				_rooms.append([house(h).affine_inverse(), Vector2(h.inside[0], h.inside[1]) * 0.5 + Vector2.ONE * 0.1])
 		for r: Array in _info.circles:
 			_file(Vector4(r[0], r[1], r[2], r[3] if r.size() > 3 else INF), Rect2(r[0], r[1], 0, 0).grow(r[2] + Clearing.SHOULDER + 0.1))
 	return _info
@@ -86,10 +89,26 @@ static func ahead(p: Vector2) -> float:
 
 ## whether this place is one of the village's: everything past the gate, and the last step before it, where the camp's own table ends
 static func has(p: Vector2) -> bool:
-	if p.x < 14.0 or p.y < 20.0 or info().is_empty():
+	if p.x < 14.0 or p.y < 20.0 and p.x < 40.0 or info().is_empty():
 		return false
 	var d := (p - _gate).dot(_out)
 	return d > 0.0 or d > _ours and absf((p - _gate).cross(_out)) < 1.9
+
+
+## 0: in the wood, 1: in open land
+static func open_at(p: Vector2) -> float:
+	return smoothstep(OPENS.x, OPENS.y, p.x) if has(p) else 0.0
+
+
+## whether this is in one of the shops, under its roof
+static func indoors(p: Vector3) -> bool:
+	if not has(Vector2(p.x, p.z)):
+		return false
+	for r: Array in _rooms:
+		var q: Vector3 = r[0] * p
+		if absf(q.x) < r[1].x and absf(q.z) < r[1].y and q.y > -0.5 and q.y < 5.5:
+			return true
+	return false
 
 
 static func _cells(p: Vector2, t: Dictionary) -> Vector4:
@@ -98,7 +117,15 @@ static func _cells(p: Vector2, t: Dictionary) -> Vector4:
 	return Vector4(int(w) * int(t.wide) + int(u), int(t.wide), fposmod(u, 1.0), fposmod(w, 1.0))
 
 
+## up to the line where the two lands meet it is as high as the camp says, for up to there one sees the camp's ground
 static func high(p: Vector2) -> float:
+	var past := ahead(p) - float(_info.seam)
+	if past < -0.5:
+		return Clearing._look(p, false)
+	return lerpf(Clearing._look(p, false), _high(p), clampf(past + 0.5, 0.0, 1.0)) if past < 0.5 else _high(p)
+
+
+static func _high(p: Vector2) -> float:
 	var c := _cells(p, info().ground)
 	var i := int(c.x)
 	var j := i + int(c.y)
@@ -142,7 +169,7 @@ static func cut(mesh: Mesh) -> Mesh:
 	for i in 8:
 		var e := box.get_endpoint(i)
 		most = maxf(most, ahead(Vector2(e.x, e.z)))
-	if most < seam or box.end.x < 14.0 or box.end.z < 20.0:
+	if most < seam or box.end.x < 14.0 or box.end.z < 20.0:      # the camp's own land ends before x 40
 		return mesh
 	var out := ArrayMesh.new()
 	for s in mesh.get_surface_count():

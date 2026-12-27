@@ -7,6 +7,7 @@ render_mode diffuse_lambert, specular_disabled, cull_back;
 uniform sampler2DArray tiles : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
 uniform float lamp_power = 0.0;
 uniform float ragged = 1.6;
+uniform float lit = 1.0;                     // 0 for the trees: they have the camp's tiles and know nothing of these lanterns
 const float GLOW = 11.0;                     // the tile of what shines by itself
 varying vec3 at;
 varying flat vec4 wears;
@@ -30,9 +31,9 @@ void fragment() {
 	col = mix(col, c, step(0.5, COLOR.b - bite * ragged * step(0.01, COLOR.b)));
 	ALBEDO = col * COLOR.r;
 	vec3 left = past_people(at);
-	float shines = step(abs(wears.x - GLOW), 0.5);
+	float shines = step(abs(wears.x - GLOW), 0.5) * lit;
 	vec3 warm = vec3(1.0, 0.60, 0.28);
-	EMISSION = col * (COLOR.r * left.x * from_sky(face) + mix(0.35, 1.0, COLOR.r) * left.y * from_sun(at, face) + warm * (2.6 * COLOR.a * lamp_power));
+	EMISSION = col * (COLOR.r * left.x * from_sky(face) + mix(0.35, 1.0, COLOR.r) * left.y * from_sun(at, face) + warm * (2.6 * COLOR.a * lamp_power * lit));
 	EMISSION = mix(EMISSION, mix(col * 0.35, warm * 1.25, lamp_power), shines);
 	FOG = air_to(at, CAMERA_POSITION_WORLD);
 }

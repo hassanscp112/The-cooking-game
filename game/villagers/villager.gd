@@ -44,6 +44,11 @@ func lives_at(place: Vector3, facing: float) -> void:
 	stand_at(place, facing)
 
 
+## out in the open one sees further than in the forest
+static func sight() -> float:
+	return HIDES * (1.0 + Night.open)
+
+
 func _enter_tree() -> void:
 	everybody.append(self)
 
@@ -57,7 +62,7 @@ func _process(dt: float) -> void:
 		return
 	var eyes := get_viewport().get_camera_3d()
 	var off := eyes.global_position.distance_to(global_position) if eyes else 0.0
-	visible = off < HIDES
+	visible = off < sight()
 	_far = off > CALMER
 	if not visible:
 		return

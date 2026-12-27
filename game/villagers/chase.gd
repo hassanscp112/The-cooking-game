@@ -142,7 +142,7 @@ func lies_at(p: Vector3) -> void:
 
 func _process(dt: float) -> void:
 	var eyes := get_viewport().get_camera_3d()
-	hoop.visible = eyes == null or eyes.global_position.distance_to(hoop.global_position) < Villager.HIDES
+	hoop.visible = eyes == null or eyes.global_position.distance_to(hoop.global_position) < Villager.sight()
 	if playing and (both[0].inside or both[1].inside):
 		stops()
 	if not playing and both[0].waits and both[1].waits and posmod(int(now().x), 2) == _gather and now().y < 0.6:

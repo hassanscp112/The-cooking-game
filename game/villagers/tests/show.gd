@@ -5,11 +5,10 @@ extends Node
 ## cam X Y Z TX TY TZ FOV   seen from the counter's middle, +z is where one buys       cook X Z   the cook stands there
 ## shot NAME       one picture          every SECS N NAME   N of them, in one sheet        hour H        quick     the habit begins at once
 ## wait SECS       roll, cut    what is between them is drawn for a film (--write-movie); they print the frame they come at     
-## village         everybody lives in the real village now (needs game/village/), the keepers in their shops        who KIND     from now on this one is meant
+## village         those who live in the real village, and the day goes on        who KIND     from now on this one is meant
 ## on ANGLE HIGH FAR [FOV]     the camera goes along with it, ANGLE degrees round from its front        soft     it does that softly
 ## stays           the camera stays where it is now and only turns after it        off DEGREES SECS    the camera looks away so far        ago SECS      the clock of the day goes on so much
 
-const LAND := "res://village/village_land.gd"
 var AT := Vector3(0, 0, 9.4)
 var _follow := []
 var _soft := INF                           # the camera comes after its turning, slowly
@@ -96,7 +95,7 @@ func _do(c: String) -> void:
 				keeper.call(w[1])
 		"village":
 			main.kitchen.get_node("Day").running = true
-			var all := Villagers.move_in(_land(), main.kitchen)
+			var all := main.kitchen.get_node("Villagers") as Villagers
 			keeper = all.get_child(0)
 		"who":
 			for v in Villager.everybody:
@@ -181,13 +180,6 @@ func _do(c: String) -> void:
 				sheet.blit_rect(im, cut, Vector2i(i % wide * cut.size.x, i / wide * cut.size.y))
 			sheet.resize(sheet.get_width() / 2, sheet.get_height() / 2, Image.INTERPOLATE_LANCZOS)
 			sheet.save_png(out.path_join(w[3] + ".png"))
-
-
-static func _land() -> Dictionary:
-	var w: Dictionary = (load(LAND).info() as Dictionary).duplicate(true)
-	if not w.seats.any(func(p: Dictionary) -> bool: return p.get("name") == "view"):        # no bench with a view yet
-		w.seats[3].name = "view"
-	return w
 
 
 func _process(dt: float) -> void:

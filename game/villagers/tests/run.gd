@@ -171,7 +171,7 @@ const LAND := "res://village/village_land.gd"
 func _moves_in() -> Villagers:
 	var v := Villagers.new()
 	add_child(v)
-	v._moves_in(Show.new()._land())
+	v._moves_in(load(LAND).info())
 	return v
 
 

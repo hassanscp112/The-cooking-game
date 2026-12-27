@@ -3,6 +3,7 @@ Writes village.glb (shapes) and village.json (where things stand, how high the g
 import base64
 import json
 import os
+import subprocess
 import sys
 import time
 
@@ -12,7 +13,8 @@ import houses
 import plan as at
 import things
 from kit import Glb, Shape, mat4, step, store
-from shapes import Pile, slab, wears
+from houses import up3
+from shapes import ONE, Pile, quad, slab, wears
 
 OUT = sys.argv[1]
 os.makedirs(OUT, exist_ok=True)
@@ -66,6 +68,9 @@ def warm(v):
     return np.clip(out, 0, 1)
 
 
+FAR = dict(House=(.07, .24), Street=(.05, .15), Bridge=(.07, .24), Oven=(.07, .24), Hay=(.07, .24), Way=(.07, .24), Things=(.07, .24))      # plainer shapes for further away, see kit.store and world/fineness.gd
+
+
 def store_all():
     for name, pile, m in parts:
         v, u, c, w = [], [], [], []
@@ -76,16 +81,23 @@ def store_all():
             v.append(a if m is None else a @ m[:3, :3].T + m[:3, 3]), u.append(np.concatenate(s.u)), c.append(np.concatenate(s.c)), w.append(np.tile(np.array(WEAR.get(stuff) or wears(stuff), float), (len(a), 1)))
         v, u, c, w = (np.concatenate(x) for x in (v, u, c, w))
         c[:, 3] = warm(v)
-        store(g, name, mat, v, u, c, w)
+        far = FAR.get(name.split('_')[0], ())
+        if name != 'Things':
+            store(g, name, mat, v, u, c, w, far=far)
+            continue
+        sq = np.repeat(np.floor(v.reshape(-1, 3, 3).mean(1)[:, [0, 2]] / 32.).astype(int), 3, 0)      # in squares, so that what is behind one's back is not drawn
+        for k in np.unique(sq, axis=0):
+            of = (sq == k).all(1)
+            store(g, 'Things_%d_%d' % tuple(k), mat, v[of], u[of], c[of], w[of], far=far)
 
 
-def in_squares(name, s, wear, size=24.):
+def in_squares(name, s, wear, size=24., far=()):
     v, u, c = (np.concatenate(x) for x in (s.v, s.u, s.c))
     c[:, 3] = warm(v)
     sq = np.floor(v.reshape(-1, 3, 3).mean(1)[:, [0, 2]] / size).astype(int)
     for k in np.unique(sq, axis=0):
         of = np.repeat((sq == k).all(1), 3)
-        store(g, '%s_%d_%d' % (name, *k), mat, v[of], u[of], c[of], np.tile(np.array(wear, float), (of.sum(), 1)))
+        store(g, '%s_%d_%d' % (name, *k), mat, v[of], u[of], c[of], np.tile(np.array(wear, float), (of.sum(), 1)), far=far, edge=lambda p: (np.abs(p[:, [0, 2]] / size - np.round(p[:, [0, 2]] / size)) * size < 1.6).any(1))
 
 
 for i, s in enumerate(things.cobbles()):
@@ -96,6 +108,13 @@ for n, h in at.HOUSES.items():
     turn = np.radians(h['turn'])
     m = mat4(h['at'][0], h['high'], h['at'][1], turn)
     put('House_' + n, houses.ALL[n](h), m)
+    if h.get('shop'):                                              # what one sees in its doors and windows from so far away that its inside is not drawn
+        p = Pile()
+        w, d = np.array(h['inside']) / 2 + h['wall'] * .55
+        for o in h['openings']:
+            f = {'front': lambda x, y: up3(x, y, d), 'back': lambda x, y: up3(x, y, -d), 'right': lambda x, y: up3(w, y, x), 'left': lambda x, y: up3(-w, y, x)}[o['side']]
+            quad(p['glow'], [f(o['from'], o['low']), f(o['to'], o['low']), f(o['to'], o['high']), f(o['from'], o['high'])], [[0, 0]] * 4, ONE, f(0, 0) * [1, 0, 1])
+        put('Plug_' + n, p, m)
     if h.get('shop'):                                              # nobody sees this floor, but what falls down in a shop lies on it
         p = Pile()
         w, d = np.array(h['inside']) / 2 + h['wall'] * .98
@@ -107,28 +126,30 @@ o = at.L['oven']
 put('Oven', things.oven(), mat4(o['at'][0], o['high'], o['at'][1], np.radians(o['turn'])))
 o = at.L['hay']
 put('Hay', things.hay(), mat4(o['at'][0], o['high'], o['at'][1], np.radians(o['turn'])))
-put('Way_On', things.far_gate())
+put('Way_On', things.unfinished())
 p = Pile()
 bars += things.channel(p)
 things.risers(p), things.lines(p)
 bars += things.gardens(p)
-for line, tall, seed in (([[63.2, 45.8], [64.8, 47.6], [66.6, 49.4]], .8, 1), ([[56.6, 41.8], [58.4, 41.4]], .6, 2), ([[77.6, 46.6], [77.8, 49.6]], .8, 3), ([[81.0, 35.4], [79.8, 33.8], [79.5, 32.4]], .9, 4), ([[86.6, 47.6], [88.4, 50.4]], .7, 5)):
-    bars += things.dry_wall(p['field'], line, tall, seed)
+for i, (tall, *line) in enumerate(at.L['walls']):
+    bars += things.dry_wall(p['field'], line, tall, i + 1)
 things.yard_things(p)
 put('Things', p)
 p = Pile()
 p.of['iron'] = things.brook_skin()
 put('Brook', p)
 store_all()
-in_squares('Ground', things.ground(), WEAR['grass'])
+in_squares('Ground', things.ground(), WEAR['grass'], far=(.06, .22))
+in_squares('Hills', things.hills(), WEAR['grass'], 200.)
 g.save(os.path.join(OUT, 'village.glb'))
+subprocess.run([sys.executable, os.path.join(at.HERE, 'horizon.py'), os.path.join(OUT, 'horizon.png')], check=True)
 at.crowns().save(os.path.join(OUT, 'crowns.png'), optimize=True)
 
 # ------------------------------------------------------------ what the game has to know
 r3 = lambda v: [round(float(x), 3) for x in v]
 b64 = lambda a: base64.b64encode(a.tobytes()).decode()
-CELL, LO = .25, (10., 20.)
-n = 392, 192
+CELL, LO = .25, (12., 2.)
+n = 640, 440                                                   # up to (172, 112)
 x, z = np.meshgrid(LO[0] + CELL * np.arange(n[0]), LO[1] + CELL * np.arange(n[1]))
 q = np.stack([x.ravel(), z.ravel()], 1)
 top = at.height(q)
@@ -152,8 +173,12 @@ for n, x in DOOR.items():
     h = at.HOUSES[n]
     q = at.outof(h['at'], h['turn'], [[x, (h['round'] if 'round' in h else h['inside'][1] / 2) + h['wall'] + .55]])[0]
     doors[n] = dict(at=yy(q), face=round(np.radians(h['turn'] + 180), 3))
-info = dict(gate=r3(at.GATE['at']), out=r3(at.GATE['out']), ours=at.OURS, seam=at.SEAM, level=at.WET, ground=ground, walk=walk, houses=hs, bars=[dict(a=r3(a), b=r3(b), r=r) for a, b, r in bars], circles=[r3([t[1], t[3], .62 * t[5]]) for t in at.TREES if at.bounds([[t[1], t[3]]])[0] < 2.5] + [r3(e) for e in rounds], trees=[[t[0], *r3(t[1:6]), 0] for t in at.TREES],
-            seats=[dict(at=yy(s), face=round(np.radians(s[2]), 3), high=s[3]) for s in at.L['seats']], loops={k: [yy(p) for p in l] for k, l in at.L['loops'].items()}, raking=yy(at.L['raking']), doors=doors, water=dict(at=yy(at.L['dip']['at']), face=round(np.radians(at.L['dip']['turn']), 3), level=at.WET),
+O = at.L['oven']
+marks = dict(bridge=((at._a + at._b) / 2, .4), oven=(at.outof(O['at'], O['turn'], [[0, O['r'] + 1.0]])[0], .5), lane=(at.lane.point(at.lane.s[-1] * .45), .5), steps=(at.steps.point(at.steps.s[-1] * .5), .5),
+             ford=(at.FORD[1][:2], .4), lookout=(at.hill.point(at.hill.at([[89.4, 18.4]])[0][0]), .5))
+marks['end of the road'] = (at.road.point(float(at.road.at([[153.0, 79.6]])[0][0])), .8)
+info = dict(marks={k: yy(q) + [r] for k, (q, r) in ((k, (np.ravel(q), r)) for k, (q, r) in marks.items())}, crowns_at=[at.CROWNS[0], at.CROWNS[1], at.CROWNS[2], at.CROWNS[2]], gate=r3(at.GATE['at']), out=r3(at.GATE['out']), ours=at.OURS, seam=at.SEAM, level=at.WET, ground=ground, walk=walk, houses=hs, bars=[dict(a=r3(a), b=r3(b), r=r) for a, b, r in bars], circles=[r3([t[1], t[3], .62 * t[5]]) for t in at.TREES if at.bounds([[t[1], t[3]]])[0] < 2.5 and at.ahead([[t[1], t[3]]])[0] > -1] + [r3(e) for e in rounds], trees=[[t[0], *r3(t[1:6]), 0] for t in at.TREES],
+            seats=[dict(at=yy(s), face=round(np.radians(s[2]), 3), high=s[3]) for s in at.L['seats']] + [dict(name='view', at=yy(s), face=round(np.radians(s[2]), 3), high=s[3]) for s in at.L['view']], loops={k: [yy(p) for p in l] for k, l in at.L['loops'].items()}, raking=yy(at.L['raking']), doors=doors, water=dict(at=yy(at.L['dip']['at']), face=round(np.radians(at.L['dip']['turn']), 3), level=at.WET),
             road=[r3([*p]) for p in at.road.point(np.arange(0, at.road.s[-1], .8))], oven=r3([at.L['oven']['at'][0], at.L['oven']['high'], at.L['oven']['at'][1]]))
 json.dump(info, open(os.path.join(OUT, 'village.json'), 'w'), separators=(',', ':'))
 print('%.1f s' % (time.time() - t0))

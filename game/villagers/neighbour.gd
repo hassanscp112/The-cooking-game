@@ -64,7 +64,7 @@ func _process(dt: float) -> void:
 	super(dt)
 	if _yard:
 		var eyes := get_viewport().get_camera_3d()
-		_yard.visible = eyes == null or eyes.global_position.distance_to(home) < HIDES
+		_yard.visible = eyes == null or eyes.global_position.distance_to(home) < sight()
 	var hour := Day.number * 24.0 + Day.hour
 	var jumped := absf(hour - _hour) > JUMP                              # the clock was set: a friend came, or the night is over
 	_hour = hour
