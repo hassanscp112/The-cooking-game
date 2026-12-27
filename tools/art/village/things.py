@@ -377,7 +377,12 @@ def brook_skin():
 
 
 def yard_things(p):
-    """a few lanterns where no house gives light: on the lane, and a bench under the leaves"""
+    """a few lanterns where no house gives light, and blocks to sit on"""
+    for i in (0, 3):                                                 # the other two seats are the oven's shelf and the sleeper's bench
+        x, z, turn, tall = at.L['seats'][i]
+        y = high(x, z)
+        tube(p['bark'], [up3(x, y + k, z) for k in (-.1, .1, tall)], [.25, .23, .24], 9, 2., plain, .05, 90 + i, start=[1, 0, 0], close=True)
+        p.stops.append([up3(x, 0, z), .24, y + tall])
     for x, z in ((74.2, 51.6), (63.6, 47.4), (83.2, 48.2)):
         y = high(x, z)
         p.stops.append([up3(x, 0, z), .10, None])

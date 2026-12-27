@@ -54,6 +54,7 @@ func _insides() -> void:
 			var one: Node3D = load(FROM).make(h.name)
 			one.transform = VillageLand.house(h)
 			add_child(one)
+			one.lit(night)
 			shops[h.name] = one
 
 

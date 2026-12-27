@@ -77,22 +77,68 @@ func go(_more: Array) -> void:
 	print("the gate afterwards: %.2f" % gate.open)
 
 
-## the film for Hassan: from the road before the gate up to the gear maker, a look into each shop, home by the garden lane
+## the film for Hassan: on the road out through the gate, over the bridge, up the street with a look into each shop, home by the garden lane
 func film(more: Array) -> void:
 	hour(float(more[0]) if more else 16.0)
 	var v := VillageLand.info()
 	var gate := Vector2(v.gate[0], v.gate[2])
-	var road := _points("grocery at the counter", 5).filter(func(p: Vector2) -> bool: return VillageLand.ahead(p) > -7.0)
-	await put(road[0].x, road[0].y, gate, -0.06)
-	await frames(40)
+	var out := Vector2(v.out[0], v.out[2])
+	match more[1]:                                             # each part can be filmed by itself, several at once
+		"way":
+			await put(gate.x - out.x * 7.0, gate.y - out.y * 7.0, gate, -0.05)
+		"grocery":
+			await put(_house("butcher", Vector2(-1.8, 4.6)).x, _house("butcher", Vector2(-1.8, 4.6)).y, _road(v, 41.0, 51.0)[1], -0.03)
+		"gear":
+			await put(_house("grocery", Vector2(-2.2, 4.4)).x, _house("grocery", Vector2(-2.2, 4.4)).y, _road(v, 55.0, 75.0)[1], -0.03)
+		"lane":
+			await put(_house("gear", Vector2(-0.6, 7.0)).x, _house("gear", Vector2(-0.6, 7.0)).y, Vector2(v.loops["round the houses"][8][0], v.loops["round the houses"][8][2]), -0.03)
+	await frames(60)
 	roll(true)
-	await walk(road.slice(0, -1), false, -0.06)
-	await _look(_house("grocery", Vector2(0.4, -1.6)), 2.2)
-	await _look(_house("grocery", Vector2(-2.9, 0.6)), 1.6)
-	var on := [_house("grocery", Vector2(-2.15, 3.6))] + _between("grocery in the door", "gear at the counter")
-	await walk(on, false, -0.05)
-	await _look(_house("gear", Vector2(0.5, -3.0)), 2.6)
+	for part: String in more.slice(1):
+		await call("_" + part, v)
 	roll(false)
+
+
+func _road(v: Dictionary, from_: float, to_: float, off := 0.0) -> Array:
+	var out := []
+	for i in range(int(from_ / 0.8), int(to_ / 0.8), 2):
+		var a := Vector2(v.road[i][0], v.road[i][1])
+		var b := Vector2(v.road[i + 1][0], v.road[i + 1][1])
+		out.append(a + (b - a).orthogonal().normalized() * off)
+	return out
+
+
+func _way(v: Dictionary) -> void:
+	var gate := Vector2(v.gate[0], v.gate[2])
+	var out := Vector2(v.out[0], v.out[2])
+	await walk([gate, gate + out * 4.0] + _road(v, 1.0, 38.0), false, -0.03)
+
+
+func _butcher(_v: Dictionary) -> void:
+	await walk([_house("butcher", Vector2(-1.55, 3.9)), _house("butcher", Vector2(-1.55, 1.3))], false, -0.05)
+	await _look(_house("butcher", Vector2(0.9, -1.0)), 2.6, -0.16)
+	await walk([_house("butcher", Vector2(-1.55, 3.0)), _house("butcher", Vector2(-1.8, 4.6))], false, -0.05)
+
+
+func _grocery(v: Dictionary) -> void:
+	await walk(_road(v, 41.0, 51.0), false, -0.02)
+	await walk([_house("grocery", Vector2(-2.15, 4.0)), _house("grocery", Vector2(-2.0, 1.5))], false, -0.05)
+	await _look(_house("grocery", Vector2(1.2, -1.2)), 2.6, -0.10)
+	await walk([_house("grocery", Vector2(-2.15, 3.2)), _house("grocery", Vector2(-2.2, 4.4))], false, -0.03)
+
+
+func _gear(v: Dictionary) -> void:
+	await walk(_road(v, 55.0, 75.0), false, -0.02)
+	await walk([_house("gear", Vector2(-0.9, 5.6)), _house("gear", Vector2(-0.9, 2.2))], false, -0.02)
+	await _look(_house("gear", Vector2(1.4, -3.0)), 3.0, -0.02)
+	await walk([_house("gear", Vector2(-0.9, 4.0)), _house("gear", Vector2(-0.6, 7.0))], false, -0.03)
+
+
+func _lane(v: Dictionary) -> void:
+	var l := []
+	for p: Array in v.loops["round the houses"].slice(8):
+		l.append(Vector2(p[0], p[2]))
+	await walk(l, false, -0.04)
 
 
 func _house(n: String, p: Vector2) -> Vector2:
@@ -101,17 +147,6 @@ func _house(n: String, p: Vector2) -> Vector2:
 			var q := VillageLand.house(h) * Vector3(p.x, 0, p.y)
 			return Vector2(q.x, q.z)
 	return Vector2.ZERO
-
-
-## the part of the way to `b` that comes after the place nearest to where the way to `a` ends
-func _between(a: String, b: String) -> Array:
-	var end := Vector2(ways[a][-1][0], ways[a][-1][1])
-	var w := _points(b, 5)
-	var k := 0
-	for i in w.size():
-		if w[i].distance_to(end) < w[k].distance_to(end):
-			k = i
-	return w.slice(k + 1)
 
 
 ## stands and turns the head there
