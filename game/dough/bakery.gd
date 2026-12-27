@@ -61,7 +61,28 @@ func eats(it: Item) -> Dictionary:
 	return sticks.eats(it) if it is BreadStick else loaves.eats(it) if it is Loaf else breads.eats(it)
 
 
+## what goes along when a cook moves the flour table, see moves/
+func station_takes(station: String) -> Array:
+	return [pot, sticks.jar, dust] if station == "flour" else []
+
+
+func station_moved(station: String, by: Transform3D) -> void:
+	if station == "flour":
+		for c: Pantry.Crate in [pot, sticks.jar]:
+			for i in c.places.size():
+				c.places[i] = by * c.places[i]
+
+
 ## the leaven pot stands fast. What is taken out of it comes up again
+## the pile of flat breads can be moved on the cart's table (moves/on_cart.gd)
+func counter_pieces() -> Dictionary:
+	return {breads = {at = breads.pile.global_transform, half = Vector2(Flatbread.HALF.x, Flatbread.HALF.y) * 0.95, high = Breads.LIES * 0.0098, body = breads.pile}} if breads else {}
+
+
+func counter_piece_at(_piece: String, to: Transform3D) -> void:
+	breads.lies_at(to)
+
+
 func _put_up_pot(at: Transform3D) -> void:
 	pot = Pantry.Crate.new()
 	pot.kitchen = kitchen
@@ -395,7 +416,7 @@ func cover(cloth: Cloth, what: Item) -> void:
 @rpc("any_peer", "reliable", "call_remote", 4)
 func _say_cover(id: int, what: int) -> void:
 	var on := kitchen.thing(what) if what else null
-	if kitchen.thing(id) is Cloth and (on == null or on is Dough or takes(on)):
+	if kitchen.thing(id) is Cloth and (on == null or on is Dough or on is ShapedDough or takes(on)):
 		(kitchen.thing(id) as Cloth).lay(on)
 
 
@@ -404,10 +425,15 @@ func _look_at_cloths() -> void:
 	for it in kitchen.items:
 		if it is Cloth and it.over:
 			under[it.over] = true
+			for beside: Item in it.also:
+				if is_instance_valid(beside):
+					under[beside.id] = true
 	for it in kitchen.items:
 		if it is Dough:
 			var v := trough_under(it) if under else null
 			it.cover = 1.0 if under.has(it.id) or v and under.has(v.id) else 0.0
+		elif it is ShapedDough:
+			it.cover = 1.0 if under.has(it.id) else 0.0
 
 
 ## Small things that lie on a dough when it is folded go into it: chopped herbs, onion, a piece of leaven beside them. Only the host decides

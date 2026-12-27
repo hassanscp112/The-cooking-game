@@ -8,7 +8,7 @@ var title := "BigPot"
 var node := "res://bigpot/bigpot.gd"
 
 ## what the travelers leave for so many coins, see evening/gifts.gd
-var gift := {id = "bigpot", price = 90, look = "Rice", makes = ["soup"], stands = Vector3(Places.GROUND.big_pot.at.x, 0.5, Places.GROUND.big_pot.at.y), say = "A pot for forty. I slept in it."}
+var gift := {id = "bigpot", station = "big_pot", price = 90, look = "Rice", makes = ["soup"], stands = Vector3(Places.GROUND.big_pot.at.x, 0.5, Places.GROUND.big_pot.at.y), say = "A pot for forty. I slept in it."}
 
 ## more      how much of what it looks it holds. It looks like three hundred litres; nobody could ever fill that
 ## dots      how fine the moving picture on the soup is

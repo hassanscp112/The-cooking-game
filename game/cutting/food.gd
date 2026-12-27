@@ -171,8 +171,28 @@ func _follow_body() -> void:
 	global_transform = (on_body.drawn() * on_at).orthonormalized()
 
 
+var _flies := false              # it falls or rolls, and a friend's computer moves it
+
+## What a friend drops goes through everything here until it lies: their computer already knows what it bounces off. Here it would be a
+## thing nobody can stop, and a handful of slices on their way into a pot threw the ladle out of it and shook the pot
+func hear(at: Transform3D, v: Vector3) -> void:
+	super.hear(at, v)
+	if v.length_squared() > 0.09 and not mine():
+		_fly(true)
+
+
+func _fly(yes: bool) -> void:
+	if _flies != yes:
+		_flies = yes
+		settle()
+
+
 func settle() -> void:
 	super.settle()
+	if _flies and (mine() or on_body):                       # what was hung up somewhere doesn't fly any more, or a friend's brush went through the roast
+		_flies = false
+	if _flies and collision_layer == LAYER:
+		collision_layer = 0
 	if on_body:                                              # drawn where the animal is, every frame, and nothing pushes it
 		shelved = true
 		freeze = true
@@ -189,6 +209,8 @@ func _physics_process(dt: float) -> void:
 		freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 		settle()
 	super._physics_process(dt)
+	if _flies and (_goal_v.length_squared() < 0.04 or _goal_age > 0.3) and global_position.distance_squared_to(_goal.origin) < 1e-5:      # it lies, here too
+		_fly(false)
 	if inside and inside.piled:                              # the others know where it sits: it needs no messages
 		quiet = 1.0
 
@@ -247,6 +269,10 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 	var is_whole := l == Foods.whole(kind) and form == Basis()
 	if traits.get("smash", false):
 		_grown = not Array(l.uv).any(func(q: Vector2) -> bool: return q.x < -0.5)
+		_paint.set_shader_parameter("peeled", l != Foods.whole(kind))
+	if traits.has("sinks"):
+		_paint.set_shader_parameter("sinks", traits.sinks if is_whole else 0.0)          # its cut faces would not come along
+	if traits.get("paper", false):
 		_paint.set_shader_parameter("peeled", l != Foods.whole(kind))
 	_pts = l.hull(at)
 	if form != Basis():

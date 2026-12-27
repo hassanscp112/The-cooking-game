@@ -27,6 +27,9 @@ func add(it: Item) -> void:
 		var n := MultiMeshInstance3D.new()
 		n.multimesh = row.mm
 		n.material_override = it.skin.material_override
+		if Labels.THINGS.has(it.kind):                       # the jugs look alike: each has its own word on it
+			row.mm.use_custom_data = true
+			n.material_override = Labels.many(it)
 		add_child(n)
 		_rows[mesh] = row
 	it.skin.layers = 0
@@ -43,6 +46,9 @@ func _process(_dt: float) -> void:
 		if row.last.size() != row.things.size():
 			row.mm.instance_count = row.things.size()        # forgets where they were
 			row.last.resize(row.things.size())
+			if row.mm.use_custom_data:
+				for i in row.things.size():
+					row.mm.set_instance_custom_data(i, Labels.which(row.things[i]))
 			row.last.fill(Transform3D(Basis(), Vector3.INF))
 		for i in row.things.size():
 			var it := row.things[i]

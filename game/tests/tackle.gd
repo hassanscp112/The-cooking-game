@@ -119,6 +119,36 @@ func _ready() -> void:
 	_put(TACKLE, "Helmet", t, Transform3D(Basis(Vector3.UP, PI + 0.3) * Basis(Vector3.RIGHT, 0.2), Vector3(0.62, 0.40, 0)))
 	cam.look_at_from_position(Vector3(0.12, 0.75, 1.9), Vector3(0.12, 0.48, 0))
 	await _shot(out + "/helmet.png")
+	for n in w.get_children():
+		if n is MeshInstance3D and n != fl:
+			n.queue_free()
+	_fish("Large", 0.62, Catch.FIT.catch_grand, Color("5d6f7a"), Transform3D(flat, Vector3(0.05, 0.05, 0.25)), 0.4)
+	_fish("Large", 0.62, Catch.FIT.catch_grand, Color("8a8f4c"), Transform3D(side, Vector3(0.05, 0.12, -0.15)))
+	cam.look_at_from_position(Vector3(0.0, 0.75, 1.25), Vector3(0.0, 0.05, 0))
+	await _shot(out + "/shabbout.png")
+	for n in w.get_children():
+		if n is MeshInstance3D and n != fl:
+			n.queue_free()
+	var big := MeshInstance3D.new()                          # the giant, by itself and with its kettle, from every side
+	big.mesh = Animal.one_piece("mangar")
+	big.material_override = _mat("res://animals/mangar_whole.png")
+	var turn := Node3D.new()
+	w.add_child(turn)
+	turn.add_child(big)
+	var hat := Paint.part(TACKLE, "Cauldron")
+	hat.material_override = t
+	hat.position.z = -Giant.FRONT
+	turn.add_child(hat)
+	turn.transform = Transform3D(side, Vector3(0, 0.30, 0))
+	for v: Array in [["side", Vector3(-0.2, 0.6, 2.6)], ["far", Vector3(0.2, 0.6, -2.6)], ["front", Vector3(-2.2, 0.55, 0.25)], ["front_low", Vector3(-1.9, 0.30, 0.02)], ["back", Vector3(2.4, 0.55, 0.15)], ["top", Vector3(0.0, 2.9, 0.02)], ["kettle", Vector3(-1.25, 0.85, 0.95)]]:
+		cam.look_at_from_position(v[1], Vector3(-0.6 if v[0] == "kettle" else -0.05, 0.28, 0))
+		await _shot(out + "/giant_%s.png" % v[0])
+	turn.transform = Transform3D(flat, Vector3(0, 0.09, 0))
+	cam.look_at_from_position(Vector3(-1.1, 1.15, 1.9), Vector3(-0.05, 0.05, 0))
+	await _shot(out + "/giant_lying.png")
+	hat.position = Vector3(-0.25, 0.0, -Giant.FRONT - 0.35)
+	cam.look_at_from_position(Vector3(-2.0, 0.75, 0.9), Vector3(-0.6, 0.05, 0))
+	await _shot(out + "/giant_open.png")
 	get_tree().quit()
 
 

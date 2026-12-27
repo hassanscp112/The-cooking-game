@@ -18,6 +18,8 @@ class_name Places
 ##   - every table's own -z, where you work, lies on the side you come from: a straight line from the counter ends where you stand
 ##   - both ends of the cart are 2 m wide, so that a friend passes behind somebody who works
 ## A station that isn't bought yet is not there at all, and nothing else moves when it comes.
+## Players may put a station somewhere else, see moves/. TABLES and GROUND are where everything stands in the beginning; where it stands now say line(),
+## ground(), at(), stand() and on_table(), so ask those and never the lists themselves.
 ## tests/places.tscn measures all of this. The same numbers stand in `stations` in tools/art/place/layout.json, where the ground is made level for them.
 
 ## tables: middle, turned by (radians round Y). All are 1.44 x 0.72 m, see table.gd. Each table's own -z is the side you stand at, see stand().
@@ -56,8 +58,8 @@ const GROUND := {
 ## round the camp fire: degrees seen from its middle, 0 is towards the cart and 90 at the cook's left, and how far out
 const FIRE := {
 	fish_1 = [70.0, 0.98], fish_2 = [99.0, 0.98], fish_3 = [128.0, 0.98],
-	roast = [326.4, 0.777],                               # where the meat hangs when nobody has moved the pole
-	roast_pole = [299.1, 2.09],                           # and where that pole stands
+	roast = [305.0, 0.970],                               # where the meat hangs when nobody has moved the pole
+	roast_pole = [283.3, 2.30],                           # and where that pole stands
 }
 ## The cart's own table: x and z of the middle, and how many degrees it is turned. x from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the
 ## travelers'). Hassan: "orginize the starting table of the cart better", "add another pot in the table so we can cook multiple stuff".
@@ -68,7 +70,7 @@ const FIRE := {
 const COUNTER := {
 	board = Vector3(-0.40, -0.49, 90), board_2 = Vector3(-1.12, -0.49, 4),
 	pot = Vector3(0.0, -0.22, 0), pot_2 = Vector3(-0.76, -0.08, 8), lid = Vector3(-0.38, 0.17, 0),
-	jug = Vector3(-1.10, 0.02, 160), jug_2 = Vector3(-1.27, 0.09, 200),
+	jug = Vector3(-1.078, 0.05, 125), jug_2 = Vector3(-1.250, -0.005, 123),
 	tray = Vector3(0.150, -0.630, 0), salt = Vector3(0.045, -0.595, 0), butter = Vector3(0.270, -0.595, 126), spoon = Vector3(0.150, -0.702, 90),
 	eggs = Vector3(0.680, -0.080, 29), falafel = Vector3(0.590, 0.030, 132),
 	basket = Vector3(0.36, 0.185, 0), walnuts = Vector3(0.700, 0.120, 0), breads = Vector3(0.970, 0.095, 97),
@@ -80,6 +82,44 @@ const TRAY_FLOOR := 0.010                    # so much higher stands what is on 
 const EMBERS := Rect2(0.41, 2.92, 0.50, 0.36)
 
 
+static var now := {}                         # what players have moved: a name in TABLES or GROUND -> its line there, as it is now
+static var times := 0                        # counts every change, for whoever keeps a net of ways
+
+
+## a line of TABLES, as it is now
+static func line(table: String) -> Array:
+	return now.get(table, TABLES[table])
+
+
+## a line of GROUND, as it is now
+static func ground(what: String) -> Dictionary:
+	return now.get(what, GROUND[what])
+
+
+## Where one of them stands from now on: x, z and radians. Where one stands to work at it goes along
+static func put(what: String, on: Vector2, turn: float) -> void:
+	times += 1
+	if TABLES.has(what):
+		var l: Array = TABLES[what].duplicate()
+		l[0] = on
+		l[1] = turn
+		now[what] = l
+		return
+	var g: Dictionary = GROUND[what].duplicate()
+	for who: String in ["cook", "helper"]:
+		if g.has(who):
+			g[who] = on + (g[who] - g.at).rotated(deg_to_rad(g.turn) - turn)
+	g.at = on
+	g.turn = rad_to_deg(turn)
+	now[what] = g
+
+
+## everything where it was in the beginning. Only for a kitchen that isn't built yet
+static func forget() -> void:
+	now.clear()
+	times += 1
+
+
 ## two tables that touch on purpose
 static func side_by_side(a: String, b: String) -> bool:
 	return TABLES.get(a, []).size() > 3 and TABLES[a][3] == b or TABLES.get(b, []).size() > 3 and TABLES[b][3] == a
@@ -87,18 +127,20 @@ static func side_by_side(a: String, b: String) -> bool:
 
 ## where one stands to work at a table, on the ground plan
 static func stand(table: String) -> Vector2:
-	return TABLES[table][0] + Vector2(0, -0.72).rotated(-TABLES[table][1])
+	var l := line(table)
+	return l[0] + Vector2(0, -0.72).rotated(-l[1])
 
 
 ## a place on a table, in the table's own directions: `side` along it, `off` away from you, at this height
 static func on_table(table: String, side: float, off: float, high := 0.89) -> Vector3:
-	var p: Vector2 = TABLES[table][0] + Vector2(side, off).rotated(-TABLES[table][1])
+	var l := line(table)
+	var p: Vector2 = l[0] + Vector2(side, off).rotated(-l[1])
 	return Vector3(p.x, high, p.y)
 
 
 ## a station's place in the world, on the ground
 static func at(what: String) -> Transform3D:
-	var g: Dictionary = GROUND[what]
+	var g := ground(what)
 	return Transform3D(Basis(Vector3.UP, deg_to_rad(g.turn)), Vector3(g.at.x, Clearing.high(g.at), g.at.y))
 
 
@@ -128,7 +170,8 @@ static func by_fire(what: String) -> Vector2:
 
 ## does nothing of the kitchen stand here, bought or not yet? `round`: with so much room about it
 static func bare(p: Vector2, round := 0.0) -> bool:
-	for t: Array in TABLES.values():
+	for n: String in TABLES:
+		var t := line(n)
 		var half: Vector2 = t[2] if t.size() > 2 else Vector2(0.72, 0.36)
 		if (((p - t[0]).rotated(t[1])).abs() - half).max(Vector2.ZERO).length() < round:
 			return false
@@ -140,7 +183,7 @@ static func bare(p: Vector2, round := 0.0) -> bool:
 
 ## how far this place is from what stands there, 0 inside
 static func gap(what: String, p: Vector2) -> float:
-	var g: Dictionary = GROUND[what]
+	var g := ground(what)
 	var q: Vector2 = (p - g.at).rotated(deg_to_rad(g.turn))
 	if g.has("round"):
 		return maxf(0.0, q.length() - g.round)

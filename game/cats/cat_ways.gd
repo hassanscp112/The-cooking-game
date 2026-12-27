@@ -33,7 +33,13 @@ func _init(k: Kitchen) -> void:
 	space = k.get_world_3d().direct_space_state
 	lay(FROM, Vector2i((TO - FROM) / CELL) + Vector2i.ONE, CELL)
 	_read_land()
-	for g: Dictionary in Places.GROUND.values():
+	_keep_free()
+
+
+func _keep_free() -> void:
+	_keep.clear()
+	for what: String in Places.GROUND:
+		var g := Places.ground(what)
 		for who: String in ["cook", "helper"]:
 			if g.has(who):
 				_keep.append(g[who])
@@ -96,8 +102,10 @@ func _at(i: int) -> Vector2i:
 
 ## a few squares in every physics step; and all anew when a station has come or gone
 func look() -> void:
-	var many := kitchen.blocks.size() * 100 + kitchen.tables.size()
+	var many := kitchen.blocks.size() * 100 + kitchen.tables.size() + Places.times * 1000000      # a player has moved a station
 	if many != _known:
+		if _known >= 0 and many / 1000000 != _known / 1000000:
+			_keep_free()
 		_known = many
 		_rounds = 0
 		_turn = 0

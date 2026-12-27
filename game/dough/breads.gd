@@ -5,6 +5,7 @@ extends Node
 
 static var PILE := Places.on_counter("breads")      # long side along the counter, beside the bread basket and near everything that goes into a bread
 const LIES := 5                  # breads in the pile that nobody can take, only the one on top
+const TOP := Transform3D(Basis(Vector3(0.995004, 0, -0.099833), Vector3.UP, Vector3(0.099833, 0, 0.995004)), Vector3(0.004, LIES * 0.0098 + 0.012, 0.003))      # there lies the one that can be taken
 const AGAIN := 1.2               # seconds until the next one lies on top
 const BEAT := 0.2                # seconds between two sums about baking
 const FLAT := 0.018              # no thicker than this, and a dough on hot iron becomes a bread
@@ -32,7 +33,7 @@ func set_up(in_bakery: Bakery, first: int) -> void:
 	pile.collision_layer = 1
 	pile.collision_mask = 0
 	pile.transform = PILE
-	pile.places.append(PILE * Transform3D(Basis(Vector3.UP, 0.10), Vector3(0.004, LIES * 0.0098 + 0.012, 0.003)))
+	pile.places.append(PILE * TOP)
 	pile.ids.append(first)
 	pile.gone.append(0.0)
 	pile.add_child(_below())
@@ -51,11 +52,17 @@ func set_up(in_bakery: Bakery, first: int) -> void:
 	add_child(_smoke)
 
 
+## the pile lies there from now on
+func lies_at(to: Transform3D) -> void:
+	pile.global_transform = to
+	pile.places[0] = to * TOP
+
+
 ## the ones beneath: one still net, so that the whole pile costs one draw
 func _below() -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var one := Flatbread.make_net(Flatbread.ready_rim())
+	var one := Flatbread.make_net(Flatbread.ready_rim(), 13, 12)
 	for i in LIES:
 		st.append_from(one, 0, Transform3D(Basis(Vector3.UP, [0.0, 0.13, -0.09, 0.05, PI + 0.10][i % 5]), Vector3(0.004 * sin(i * 2.3), 0, 0.005 * cos(i * 1.7))))
 	var m := MeshInstance3D.new()

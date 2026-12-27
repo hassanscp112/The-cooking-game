@@ -4,8 +4,10 @@ extends Item
 ## when a cook pulls the hood off, the front comes off with it.
 ## It hangs and flaps on the line, slips out of hands, and hops back to the water if one lets it lie on the jetty.
 
-const FIT := {catch_small = Vector3(0.32, 0.25, 0.42), catch_middle = Vector3(0.62, 0.52, 0.72), catch_big = Vector3.ONE, catch_old = Vector3.ONE}      # the hood on each
-const FOODS := {catch_small = "small_fish", catch_middle = "bunni", catch_big = "carp", catch_old = "carp"}      # what is left without it: the seafood part's
+const FIT := {catch_small = Vector3(0.32, 0.25, 0.42), catch_middle = Vector3(0.62, 0.52, 0.72), catch_big = Vector3.ONE, catch_old = Vector3.ONE, catch_grand = Vector3(1.12, 0.92, 1.30), catch_giant = Vector3.ONE}      # the hood on each
+const FOODS := {catch_small = "small_fish", catch_middle = "bunni", catch_big = "carp", catch_old = "carp", catch_grand = "shabbout", catch_giant = "mangar_front"}      # what is left without it: the seafood part's
+const HATS := {catch_old = "Helmet", catch_giant = "Cauldron"}                   # who has something else on its head, and what it hangs by
+const LOOPS := {catch_old = Vector3(0.010, -0.004, -0.285), catch_giant = Vector3(0.004, 0.0, -0.288)}
 const HOODS := [Color("a0523c"), Color("8a8f4c"), Color("a98a4c"), Color("5d6f7a")]
 static var _felts := {}
 
@@ -29,7 +31,7 @@ var _held_for := 0.0
 var _hop := 0.6                  # seconds until it hops again
 var _ground := 0.0               # seconds nobody came for it
 
-const SLIPS := {catch_small = INF, catch_middle = 5.0, catch_big = 4.0, catch_old = 3.0}      # seconds two mittens can hold it while it is lively
+const SLIPS := {catch_small = INF, catch_middle = 5.0, catch_big = 4.0, catch_old = 3.0, catch_grand = 3.5, catch_giant = INF}      # seconds two mittens can hold it while it is lively
 
 
 ## felt, not wet skin
@@ -55,7 +57,7 @@ func _dress() -> void:
 	_m.set_shader_parameter("body_long", long / much.z)
 	_m.set_shader_parameter("tint", Color(0.72, 0.70, 0.60) if kind == "catch_old" else Color.WHITE)
 	skin.material_override = _m
-	hood = Paint.part("res://fishing/art/tackle.glb", "Helmet" if kind == "catch_old" else "Hood_Shut")
+	hood = Paint.part("res://fishing/art/tackle.glb", HATS.get(kind, "Hood_Shut"))
 	_hm = felt(Color.WHITE).duplicate()
 	_hm.set_shader_parameter("along", -long * 0.5 / fit.z)
 	_hm.set_shader_parameter("body_long", long / fit.z)
@@ -71,7 +73,7 @@ func _dress() -> void:
 ## whose hood it is in
 func wear(which: int) -> void:
 	hue = which
-	_hm.set_shader_parameter("tint", Color.WHITE if kind == "catch_old" else HOODS[which])
+	_hm.set_shader_parameter("tint", Color.WHITE if HATS.has(kind) else HOODS[which])
 
 
 var hue := 0
@@ -79,7 +81,7 @@ var hue := 0
 
 ## where the line is tied, in the fish's own space
 func loop() -> Vector3:
-	return hood.transform * (Vector3(0.010, -0.004, -0.285) if kind == "catch_old" else FishingRod.LOOP)
+	return hood.transform * (LOOPS.get(kind, FishingRod.LOOP) as Vector3)
 
 
 ## there is something for the kitchen under this hood
@@ -248,7 +250,7 @@ func _loose(dt: float) -> void:
 		linear_velocity = Vector3.UP
 	if linear_velocity.y < 0.5:                              # into a bucket, also one that somebody holds under it
 		var v := kitchen.vessel_at(p, self, 0.05)
-		if v and absf(p.y - kitchen.rim_of(v)) < 0.16 and fishing.takes_fish(v):
+		if v and absf(p.y - kitchen.rim_of(v)) < 0.16 and fishing.takes_fish(v, self):
 			fishing.put_in(self, v)
 			return
 		if v and p.y < kitchen.rim_of(v) and life > 0.1:       # any other pot is too small for it, or too hot: out again

@@ -30,6 +30,7 @@ var _squash := Soft.new(0.0, 2.9, 0.42)                   # shorter and wider, o
 var _bob := Soft.new(Vector2.ZERO, 2.3, 0.48)             # the head lags behind and nods
 var _spin := Soft.new(0.0, 2.2, 0.35)                     # the shoulders after a throw
 var _down := 0.0                           # 1: it sits on the ground, its legs straight out, see Cook.sit
+var _deep := 0.0                           # metres its head is lower than bending over a table brings it: it goes down on its haunches for what lies on the ground
 var _new := true
 var _nods := 0.0                           # 1: it chews
 
@@ -66,8 +67,9 @@ func follow(dt: float) -> void:
 		return
 	sitting = 0.0
 	log_under = {}
+	twist = 0.0
 	_down = move_toward(_down, 1.0 if cook._sits > 0.0 else 0.0, dt * (5.0 if cook._sits > 0.0 else 2.6))
-	_soles = cook.head.y - EYES + 0.05 + 0.80 * _down
+	_soles = cook.head.y - EYES + 0.05 + 0.80 * _down + _deep
 	var high := _ground(Vector3(cook.head.x, 0, cook.head.z))
 	var was_air := air
 	# read off its head, which never jumps from one height to another; what it tells about being in the air only settles small doubts
@@ -75,7 +77,8 @@ func follow(dt: float) -> void:
 	air = maxf(0.0, over_it) if cook.air > 0.02 or over_it > 0.12 else 0.0
 	# bending over the table takes the head forward and a little down: the feet stay where they are
 	_over = lerpf(_over, clampf(-over_it / 0.12, 0.0, BENDS), 1.0 - exp(-12.0 * dt))
-	var at := Vector3(cook.head.x, 0, cook.head.z) - dir(cook.yaw) * _over
+	_deep = lerpf(_deep, clampf(-over_it - 0.12, 0.0, 1.05) if _down == 0.0 and cook.air <= 0.02 else 0.0, 1.0 - exp(-10.0 * dt))
+	var at := Vector3(cook.head.x, 0, cook.head.z) - dir(cook.yaw) * (_over + _crouch().z)
 	if _new or at.distance_to(feet) > 1.6:
 		if _new:
 			sitting = 0.0                                                  # out of the wheelbarrow
@@ -145,8 +148,14 @@ func _perch(on: Transform3D, dt: float) -> void:
 	sitting = 1.0
 	log_under = cook.on_log
 	var look := clampf(angle_difference(yaw, cook.yaw), -1.35, 1.35)
-	puppet.hips = Transform3D(Basis(Vector3.UP, look * 0.12) * Basis(Vector3.RIGHT, 0.10), Vector3(0, seat + bottom, behind))
-	puppet.back = Vector3(-0.13 + 0.016 * sin(_t * 1.7), look * 0.38, 0.02 * sin(_t * 0.8))
+	var across := 0.0                                                      # who hands something to a neighbour with the far arm turns their shoulders
+	for s in 2:
+		if cook.hands[s].held:
+			var to := basis.inverse() * (cook.hands[s].shown.origin - at)
+			across += clampf(-to.x * Puppet.SIGN[s] - 0.10, 0.0, 0.5) * Puppet.SIGN[s]
+	puppet.hips = Transform3D(Basis(Vector3.UP, look * 0.12 + across * 0.4) * Basis(Vector3.RIGHT, 0.10), Vector3(0, seat + bottom, behind))
+	puppet.back = Vector3(-0.13 + 0.016 * sin(_t * 1.7), clampf(look * 0.38 + across * 0.6, -0.65, 0.65), 0.02 * sin(_t * 0.8))
+	twist = puppet.hips.basis.get_euler().y + puppet.back.y
 	puppet.shrug = [0.0, 0.0]
 	puppet.neck = Basis(Vector3.UP, look * 0.62) * Basis(Vector3.RIGHT, clampf(cook.pitch * 0.75, -0.9, 0.6) + _chew())
 	puppet.bones.scale = Vector3.ONE
@@ -161,6 +170,15 @@ func _perch(on: Transform3D, dt: float) -> void:
 			h.aim = Transform3D(_hand_turn(basis * Vector3(-k * 0.22, -0.32, -1), basis * Vector3(-k * 0.15, -1, 0.2)), knee)
 		puppet.hand[s] = Transform3D(Basis(), (transform * puppet.bones.transform).affine_inverse() * h.shown.origin)
 		puppet.elbow[s] = Vector3(k * 0.45, -1.0, 0.05)
+		if h.elbow != Vector3.ZERO:                                        # its own arms are not seen, only the cape lies on them: it goes part of the way with the arm one sees, or it slips off the shoulder
+			var root: Vector3 = puppet.place[puppet.at["arm_" + Puppet.SIDES[s]]]
+			var to := ((transform * puppet.bones.transform).affine_inverse() * h.elbow - root).normalized()
+			var chest: Basis = puppet.turn[puppet.at.chest]
+			var hangs := Vector3(k * 0.30, -0.95, 0.0)
+			to = chest.inverse() * to
+			to.z = minf(to.z, 0.0)                                        # nor behind it: there the tunic comes through
+			var on_arm := hangs.lerp(to, lerpf(1.0, 0.55, smoothstep(0.3, 1.1, hangs.angle_to(to))))
+			puppet.hand[s].origin = root + chest * on_arm.normalized() * puppet.arm_length() * 0.97
 	puppet.limbs(dt)
 
 
@@ -264,22 +282,24 @@ func frame(dt: float) -> void:
 	var turn := all * Basis.from_euler(Vector3(-0.06 * run, 0.14 * cos(ph) * beat, 0.11 * sin(ph - 0.4) * sways))
 	if air <= 0.03:
 		hip.y = clampf(_highest(hip, turn), minf(hip.y, rest_hip.y * lerpf(0.84, 0.62, _skid)), hip.y)      # a foot that is left behind comes off the ground
+	var low := _crouch()
+	hip += Vector3(0, -low.x, 0.30 * low.x)
 	if _down > 0.0:
 		hip = hip.lerp(Vector3(rest_hip.x, 0.17, rest_hip.z), _down)
 		turn = Basis(Vector3.RIGHT, 0.30 * _down) * turn
 	puppet.hips = Transform3D(turn, hip)
 
 	# back: the shoulders turn against the hips, and stay with the eyes
-	var twist := clampf(angle_difference(yaw, _gaze.x), -1.2, 1.2)
+	var glance := clampf(angle_difference(yaw, _gaze.x), -1.2, 1.2)
 	var throws: float = _spin.follow(0.0, dt)
-	var b: Vector3 = _back.follow(Vector3(-(0.03 + 0.08 * run + 0.09 * flat_out + 2.0 * _over) + 0.18 * _skid, twist * 0.55 - 0.20 * cos(ph) * beat + throws, -0.5 * knock.x - 0.09 * sin(ph) * sways), dt)
+	var b: Vector3 = _back.follow(Vector3(-(0.03 + 0.08 * run + 0.09 * flat_out + 2.0 * _over) - low.y + 0.18 * _skid, glance * 0.55 - 0.20 * cos(ph) * beat + throws, -0.5 * knock.x - 0.09 * sin(ph) * sways), dt)
 	puppet.back = b + Vector3(0.016 * sin(_t * 1.9) * (1.0 - run), 0, 0.02 * sin(_t * 0.9) * (1.0 - run))
 	puppet.shrug = [0.03 * flat_out + 0.05 * flying, 0.03 * flat_out + 0.05 * flying]
 
 	# the head: where it looks, plus a nod that comes too late
 	var bob: Vector2 = _bob.follow(Vector2(-pull.x, pull.z) * 0.012 * FUNK, dt)
 	bob = bob.limit_length(0.30)
-	var g := Vector3(clampf(_gaze.y * 0.75, -0.9, 0.6) + _chew() - bob.y - 0.10 * sways * cos(2.0 * ph + 0.6), twist, -bob.x + 0.5 * knock.x + 0.12 * sin(ph + 0.5) * sways)
+	var g := Vector3(clampf(_gaze.y * 0.75, -0.9, 0.6) + _chew() - bob.y - 0.10 * sways * cos(2.0 * ph + 0.6), glance, -bob.x + 0.5 * knock.x + 0.12 * sin(ph + 0.5) * sways)
 	puppet.neck = Basis(Vector3.UP, g.y) * Basis(Vector3.RIGHT, g.x) * Basis(Vector3.BACK, g.z)
 
 	# longer on its way up, shorter when it comes down
@@ -300,6 +320,17 @@ func _sit_down() -> void:
 		var to := Transform3D(Basis(Vector3.UP, -Puppet.SIGN[s] * 0.25) * Basis(Vector3.RIGHT, 1.15), Vector3(Puppet.SIGN[s] * 0.20, 0.09, -0.70 * legs))
 		var f: Transform3D = puppet.foot[s]
 		puppet.foot[s] = Transform3D(Basis(f.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), _down)), f.origin.lerp(to.origin, _down) + Vector3.UP * 0.12 * sin(PI * _down))
+
+
+## how it gets its head so low: metres the hips go down, radians the back bends for the rest, and metres the head is then before the feet
+func _crouch() -> Vector3:
+	if _deep < 0.002:
+		return Vector3.ZERO
+	var hip: float = puppet.rest[puppet.at.hips].y
+	var sinks := minf(_deep * 0.80, hip - 0.28)
+	var tall := EYES - hip
+	var bends := acos(clampf(1.0 - (_deep - sinks) / tall, 0.15, 1.0))
+	return Vector3(sinks, bends, maxf(0.0, tall * sin(bends) - 0.30 * sinks))
 
 
 func _carry_over() -> float:
@@ -405,6 +436,8 @@ func _arm(n: int, dt: float) -> void:
 	var a := _t * 13.0 + n * PI
 	d = d.lerp(Vector3(k * 0.62, sin(a), -cos(a)), round_and_round)
 	var chest := puppet.turn[puppet.at.chest]
+	if _deep > 0.05:                                                       # down on its haunches they hang before its knees
+		chest = Basis(chest.get_rotation_quaternion().slerp(Quaternion(Vector3.RIGHT, 0.45), smoothstep(0.05, 0.4, _deep)))
 	var out := (basis * chest * d).normalized()
 	var root := shoulder(k)
 	var bent := lerpf(lerpf(0.96, 0.86, goes), 0.70 - 0.05 * ahead, pumps)

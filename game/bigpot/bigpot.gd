@@ -60,6 +60,14 @@ func _ready() -> void:
 		kitchen.ready.connect(_light, CONNECT_ONE_SHOT)       # the fires come after this part
 
 
+## a cook has moved it, see moves/
+func station_moved(station: String, _by: Transform3D) -> void:
+	if station == "big_pot":
+		for m in _metal:
+			m.set_shader_parameter("hearth_at", global_transform * Vector3(0, 0.12, 0.04))
+		ladle.calm()
+
+
 func _bring(kind: String, id: int, at: Transform3D) -> Item:
 	return kitchen.thing(id) if kitchen.thing(id) else kitchen.make(kind, id, at)
 

@@ -201,8 +201,8 @@ def strip(s, box, spine, side, wide, shade, see=1., sway=1.):
     s.mesh(v, np.concatenate([np.stack([i, i + 1, i + n], 1), np.stack([i + 1, i + n + 1, i + n], 1)]), m, np.concatenate([c, c]))
 
 
-def boughs(twigs, seed, fine):
-    """leaves for one tree: at every end of a limb a few sprays that hang out and down"""
+def boughs(twigs, seed, fine, plain=False):
+    """leaves for one tree: at every end of a limb a few sprays that hang out and down. plain: the very same sprays, but none is bent"""
     s, g = Shape(), np.random.default_rng(seed)
     for p, d, big in twigs:
         for k in range((1, 2, 3)[fine]):
@@ -225,7 +225,10 @@ def boughs(twigs, seed, fine):
             wide = L * .82                                             # near trees: two bands that hang down left and right of the twig like a roof, so it has
             for m, fall in ((1, .42 + .3 * abs(roll)), (-1, .95)):       # a body from every side. They only meet at the top: two bands through each other look like a cross from the end
                 hang = side * m * np.cos(fall) - np.array([0, np.sin(fall), 0])
-                strip(s, box, line + [0, wide * .22, 0] + hang * wide / 2, hang, wide, dark * np.linspace(.62, 1., len(t)) * (1 if m > 0 else .82))
+                band = line + [0, wide * .22, 0] + hang * wide / 2
+                if plain:                                              # straight through the middle of the bend, so it is nowhere far off
+                    band = band[[0, 2]] + (band[1] - (band[0] + band[2]) / 2) / 2
+                strip(s, box, band, hang, wide, dark * np.linspace(.62, 1., len(band)) * (1 if m > 0 else .82))
     return s
 
 

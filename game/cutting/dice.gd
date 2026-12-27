@@ -438,14 +438,9 @@ static func cut(c: Chip, n: Vector3, d: float) -> Array[Chip]:
 	else:                                                    # dents, holes or several islands
 		var x := n.cross(Vector3.UP if absf(n.y) < 0.8 else Vector3.RIGHT).normalized()
 		var y := n.cross(x)
-		var turned: Array[PackedVector3Array] = []
-		for l in loops:
-			var q := l.duplicate()
-			q.reverse()
-			turned.append(q)
 		for k in 2:
 			var l := Lump.new()
-			l._close(turned, x, y, n if k else -n, k == 1)
+			l._close(loops, x, y, n if k else -n, k == 1)
 			for i in range(0, l.t.size(), 3):
 				_lid(b if k else a, PackedVector3Array([l.p[l.t[i]], l.p[l.t[i + 1]], l.p[l.t[i + 2]]]), n if k else -n)
 	for q: Chip in [a, b]:
@@ -730,6 +725,16 @@ static func _thinnest(c: Chip) -> Array:
 				least = hi - lo
 				best = m
 		from += k
+	if least > 0.012 and least < INF:                         # crumbs off a bumpy rim are one chip far apart: none of its faces says how flat it lies
+		for m: Vector3 in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
+			var lo := INF
+			var hi := -INF
+			for q in c.p:
+				lo = minf(lo, q.dot(m))
+				hi = maxf(hi, q.dot(m))
+			if hi - lo < least:
+				least = hi - lo
+				best = m
 	if least == INF:
 		least = pow(c.volume, 1.0 / 3.0)
 	return [best, least * 0.5, sqrt(c.volume / maxf(least, 0.0004)) * 0.56]

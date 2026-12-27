@@ -3,12 +3,13 @@
 # turns the bread over, the third comes when it is nearly done. In the end all three see the same bread.
 #   dough/tests/two_bread.sh      (needs `godot` on the path; about 45 seconds)
 cd "$(dirname "$0")/../.."
+export OLD_TABLE=1        # the places on the table of version 0.11
 T=$(mktemp -d)
 play() { timeout 80 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 HOT="coals settled; iron 0.85"
-play "start; wait .5; lay 36101 0.2 1.0 0.3; sheet 4.84 .89 .48 210 .095; until 2; wait 1; go 4.14 0.48; to 4.84 .92 0.48 .3; click; wait .9; to 9 1.45 -.42 .5; wait .1; down; wait .4; circle 6 .75; circle 6 .75; circle 6 .75; doughs; circle 6 .75; circle 6 .75; circle 6 .75; up; wait 2; doughs; wait 3; $HOT; go .84 -1.12; to .80 1.215 -.485 .4; click; wait 6.6; baked; wait 5.0; baked; until 3; wait 6; baked; wait 2.0" a &
+play "start; wait .5; lay 36101 0.2 1.0 0.3; sheet 4.84 .89 .48 210 .095; until 2; wait 1; go 4.14 0.48; to 4.84 .92 0.48 .3; click; wait .9; to 9 1.45 -.42 .5; wait .1; down; wait .4; circle 6 .75; circle 6 .75; circle 6 .75; doughs; circle 6 .75; circle 6 .75; circle 6 .75; up; wait 2; doughs; wait 3; $HOT; go .80 -1.12; to 1.0 1.215 -.485 .4; click; wait 6.6; baked; wait 5.0; baked; until 3; wait 6; baked; wait 2.0" a &
 sleep 0.5
-play "wait 3; join 127.0.0.1; until 2; lay 36101 0.2 1.0 0.3; wait .4; go 1.3 -1.12; wait 4.6; doughs; wait 4.4; doughs; wait 2.4; $HOT; wait 6.9; baked; to .80 1.215 -.485 .4; wait .3; down; wait .2; drag 0 -.05 .25; drag 0 -.16 .5; up; wait 2.9; baked; until 3; wait 6; baked; wait 1" b &
+play "wait 3; join 127.0.0.1; until 2; lay 36101 0.2 1.0 0.3; wait .4; go 1.27 -1.12; wait 4.6; doughs; wait 4.4; doughs; wait 2.4; $HOT; wait 6.9; baked; to 1.02 1.122 -.44 .4; wait .3; down; wait .2; drag 0 -.05 .25; drag 0 -.16 .5; up; wait 2.9; baked; until 3; wait 6; baked; wait 1" b &
 sleep 28
 play "wait .5; join 127.0.0.1; until 3; wait 6; baked; wait .5" c &
 wait

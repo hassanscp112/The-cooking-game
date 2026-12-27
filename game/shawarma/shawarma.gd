@@ -163,6 +163,29 @@ func _exit_tree() -> void:
 		kitchen.blocks.erase(b)
 
 
+## the stumps with the meat are a part of spit and tower when a cook moves those, see moves/: [x and z, how wide]
+func station_reaches(station: String) -> Array:
+	var out := []
+	for i in STUMPS.size():
+		if STUMPS[i][0].to_lower() == station and kitchen.has_node(STUMPS[i][0]):
+			var p := _stump(i).origin
+			out.append([Vector2(p.x, p.z), 0.19])
+	return out
+
+
+func station_moved(station: String, by: Transform3D) -> void:
+	if station in ["spit", "tower"]:
+		for i in _rests.size():
+			var was: Vector3 = _rests[i].origin
+			if was.distance_to(by.affine_inverse() * (kitchen.get_node(station.capitalize()) as Node3D).global_position) < 1.9:
+				_rests[i] = by * _rests[i]
+		_blocks.clear()
+		for i in STUMPS.size():
+			if kitchen.has_node(STUMPS[i][0]):
+				var p := _stump(i).origin
+				_blocks.append(Vector3(p.x, p.z, 0.30))
+
+
 ## spit and tower have to stand first
 func _begin() -> void:
 	if not is_inside_tree():

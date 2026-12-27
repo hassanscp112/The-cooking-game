@@ -9,7 +9,7 @@ var _fast := false
 
 func _process(dt: float) -> void:
 	super(dt)
-	if _follow and main.kitchen.my_cook():
+	if _tells and main.kitchen.my_cook():
 		var f := main.kitchen.flat
 		var now := "%s %s over %s, right %s, left %s, lead %d" % [FlatHands.WORDS[f.state], f.job, f.over, main.kitchen.my_cook().hands[0].held, main.kitchen.my_cook().hands[1].held, f.lead]
 		if now != _said:
@@ -20,7 +20,7 @@ func _process(dt: float) -> void:
 
 
 var _shooting := false
-var _follow := false             # follow: says what the hands do whenever it changes
+var _tells := false             # follow: says what the hands do whenever it changes
 var _said := ""
 
 
@@ -58,10 +58,15 @@ func _do(c: String) -> void:
 					Noodles.at(main.kitchen).say("into", [it.id, thing("noodle_bowl#" + w[1]).id])
 		"judge":                                            # judge N: what noodle_bowl#N is worth
 			print("JUDGE ", Dish.of(main.kitchen, thing("noodle_bowl#" + w[1])))
-		"slices":                                           # slices KIND N X Z DONE [FROM TO]: a new one is cut into N, the pieces lie from X Z on to the right. FROM TO: only this part of it, 0..1
+		"slices":                                           # slices KIND N X Z DONE [FROM TO] (KIND also fillet: half a leg of chicken without its bone): a new one is cut into N, the pieces lie from X Z on to the right. FROM TO: only this part of it, 0..1
 			var at := Vector2(float(w[3]), float(w[4]))
-			var fd: Food = main.kitchen.make(w[1], main.kitchen.new_id(), Transform3D(Basis(), Vector3(at.x, 3.0, at.y)))
+			var fd: Food = main.kitchen.make("chicken" if w[1] == "fillet" else w[1], main.kitchen.new_id(), Transform3D(Basis(), Vector3(at.x, 3.0, at.y)))
 			fd.freeze = true
+			if w[1] == "fillet":                                 # a leg without its bone, one half of it
+				var pair := PackedInt32Array([main.kitchen.new_id(), main.kitchen.new_id()])
+				main.kitchen.get_node("Cuts").boning.apart(fd, pair, main.kitchen.me())
+				main.kitchen.vanish(main.kitchen.thing(pair[0]))
+				main.kitchen.vanish(main.kitchen.thing(pair[1]))
 			var axis := Vector3.UP if Foods.ALL[fd.kind].axis == 1 else Vector3.BACK
 			var span: Vector2 = fd.lump.along(axis)
 			var lo := float(w[6]) if w.size() > 7 else 0.0
@@ -122,7 +127,7 @@ func _do(c: String) -> void:
 				eye.global_transform = from.interpolate_with(to, k)
 				eye.fov = lerpf(wide, float(w[8]), k)
 		"follow":
-			_follow = not _follow
+			_tells = not _tells
 		"ramen":                                            # ramen SECONDS: at that time (as in `date +%s`), all of it in one line, to compare players
 			while Time.get_unix_time_from_system() < float(w[1]):
 				await get_tree().process_frame

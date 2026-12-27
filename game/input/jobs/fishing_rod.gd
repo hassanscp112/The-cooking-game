@@ -53,7 +53,7 @@ func _drop_at(hit: Dictionary) -> Array:
 	var c := f.cook
 	if hit:
 		var v: Item = hit.collider if hit.collider is Bucket else c.kitchen.vessel_at(hit.position, rod, 0.12)
-		if v and rod.fishing.takes_fish(v):
+		if v and rod.fishing.takes_fish(v, rod.catch):
 			return [Vector3(v.global_position.x, c.kitchen.rim_of(v) + 0.05, v.global_position.z), v]
 		if hit.normal.y > 0.6 and not hit.collider is Item and c.head.distance_to(hit.position) < 3.0:
 			return [hit.position + Vector3.UP * 0.12, null]

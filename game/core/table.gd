@@ -30,7 +30,7 @@ static func cart() -> Table:
 static func on(place: String) -> Table:
 	var t := Table.new()
 	t.spot = place
-	var line: Array = SPOTS[place]
+	var line := Places.line(place)
 	t.at = line[0]
 	t.turn = line[1]
 	if line.size() > 2:

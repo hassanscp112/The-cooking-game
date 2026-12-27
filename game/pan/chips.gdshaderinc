@@ -55,7 +55,7 @@ void chip_in_pan(inout vec3 v, inout vec3 n, mat4 model, int r, vec4 own_mid) {
 		p.xz *= most / l;
 		l = most;
 	}
-	float rests = iron_at(l) + grit + on_top * (1.0 - smoothstep(0.35, 1.0, out_));
+	float rests = iron_at(l) + grit * shrink + on_top * (1.0 - smoothstep(0.35, 1.0, out_));
 	float flies = c.y - low + grit + fly * (j - 0.38) * 0.75;
 	p.y = length(c.xz) < most + 0.02 ? max(rests, mix(rests, flies, smoothstep(0.0, 0.05, fly))) : flies;
 	vec3 off = mix(lump, pan[3].xyz + b * p - mid, apart);

@@ -56,7 +56,7 @@ void fragment() {
 	float kind = pick < of_.b ? 2.0 : pick < of_.b + of_.g ? 1.0 : 0.0;
 	vec3 raw;
 	vec3 done;
-	meat_of(kind, own, g, raw, done);
+	meat_of(kind, own, g, 1.0, raw, done);
 	float dome = 1.0 - pow(abs(f * 2.0 - 1.0), 3.0);
 	float high = 0.55 * dome + 0.45 * g.r;
 	float side = crisp > 0.5 ? 1.0 - 0.55 * smoothstep(0.55, 1.0, edge) : 0.0;

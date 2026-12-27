@@ -282,7 +282,15 @@ func _goes_on(dt: float) -> void:
 		"leaps":
 			if not a.kit.walking() and not b.kit.walking():
 				var to := b.kit.at()
-				var land := to + (a.kit.at() - to).normalized().rotated(_luck.randf_range(-0.6, 0.6)) * 0.17
+				var from := (a.kit.at() - to).normalized().rotated(_luck.randf_range(-0.6, 0.6)) * 0.17
+				var land := Vector2.INF
+				for turn: float in [0.0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4]:      # not into the log behind the other one
+					if ways.clear(to + from.rotated(turn)) and is_finite(a._turned(to + from.rotated(turn), 0.0, NAN)):
+						land = to + from.rotated(turn)
+						break
+				if land == Vector2.INF:
+					_ends()
+					return
 				a._tell(a._say_jump, [land, 0.13, "idle", CampCat._towards(land, to), a.kit.position, false])
 				a.feel("happy", 2.0)
 				_play.step = "lands"
@@ -306,7 +314,7 @@ func _ends() -> void:
 			c.plan = ""
 			c.stays = _luck.randf_range(6.0, 25.0)
 			if not c.kit.walking():
-				c._tell(c._say_be, ["sit"])
+				c.sits_down()
 			c._wait("sit")
 	_play = {}
 	_next_game = _luck.randf_range(25.0, 70.0)

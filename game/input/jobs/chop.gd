@@ -259,6 +259,72 @@ func _keep_on(p: Vector3) -> Vector3:
 	return k.table_at(Vector2(p.x, p.z)).keep(p, r)
 
 
+## Beside what else lies there, the half that isn't chopped for example, never in it: the shortest way out of all of them
+func _beside(p: Vector3) -> Vector3:
+	var mine := PackedVector2Array()
+	var beyond := PackedFloat32Array()                          # so far the ends of its chips look out
+	var turn := Basis(Vector3.UP, _angle)
+	for i in _pile.size():
+		var out := 0.003
+		if _pile[i].dice and _pile[i].dice.wide:
+			var all := Array(_pile[i].dice.wide)
+			all.sort()
+			out += float(all[all.size() * 9 / 10]) * (0.85 if _pile[i].is_heap() else 0.2) + (0.12 * _pile[i].wide() if _pile[i].is_heap() else 0.0)
+		for q in _pile[i]._pts:
+			var v := turn * (_seat[i] * q)
+			mine.append(Vector2(v.x, v.z))
+			beyond.append(out)
+	var base: Item = _cuts().stains._under(_pile[0])
+	var high := _floor + _pile_high()
+	var there: Array[PackedVector2Array] = []
+	for it in f.cook.kitchen.items:
+		if it == base or it.holders or it.inside or it.carrier or it.afloat or it is Food and it in _pile or _flat(it.global_position - p).length() > 0.30:
+			continue
+		var o := PackedVector2Array()
+		if it is Food:
+			var low := INF
+			for q: Vector3 in it._pts:
+				var v: Vector3 = it.global_transform * q
+				low = minf(low, v.y)
+				o.append(Vector2(v.x, v.z))
+			if low > high or it.top() < _floor + 0.002:
+				continue
+		elif absf(it.global_position.y - _floor) < 0.05:
+			for k in 8:
+				o.append(Vector2(it.global_position.x, it.global_position.z) + Vector2.from_angle(TAU * k / 8.0) * it.wide())
+		if o:
+			there.append(o)
+	var to := p
+	for round in 4:
+		var clear := true
+		for o in there:
+			var least := INF
+			var way := Vector2.ZERO
+			for k in 24:                                       # so far it would have to go this way
+				var d := Vector2.from_angle(TAU * k / 24.0)
+				var far := -INF
+				var near_ := INF
+				for q in o:
+					far = maxf(far, q.dot(d))
+				for i in mine.size():
+					near_ = minf(near_, mine[i].dot(d) - beyond[i])
+				var by := far - near_ - Vector2(to.x, to.z).dot(d)
+				if by <= 0.0:                                  # they don't touch
+					least = 0.0
+					break
+				var end := to + Vector3(d.x, 0, d.y) * by
+				var cost := by + _flat(_keep_on(end) - end).length() * 3.0      # not over the edge of the board
+				if cost < least:
+					least = cost
+					way = d * by
+			if least > 0.0:
+				clear = false
+				to += Vector3(way.x, 0, way.y)
+		if clear:
+			break
+	return p + (to - p).limit_length(0.16)
+
+
 func _measure() -> void:
 	var n := _blade.cross(Vector3.UP)
 	var turn := Basis(Vector3.UP, _angle)
@@ -282,7 +348,7 @@ func _set_off(secs: float, lift: float) -> void:
 	_long = secs
 	_lift = lift
 	_measure()
-	_mid = _keep_on(_mid)
+	_mid = _keep_on(_beside(_keep_on(_mid)))
 	_mid.y = _floor
 	Sfx.play("slide", _mid, 0.35, 1.25)
 
@@ -425,14 +491,12 @@ func work_at() -> Vector3:
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	var n := _blade.cross(Vector3.UP)
 	var go := f.cook.facing() * Vector3(drag.x, 0, drag.y) * (FINGER if f.by_finger else MOUSE)
-	if _phase < 0.2 or _phase > 0.8:                             # one hard push along the blade and not to and fro: away with all of it
-		var first := _leaving(go, dt, PUSH * 1.5, 1.8, false)
-		if first:
-			_pressed = false
-			return _away_with(first, dt)
-	else:
-		_push += go.dot(_blade)
-		_slide += go.dot(n)
+	if not _pressed:
+		go = Vector3.ZERO
+	_down = _phase >= 0.2 and _phase <= 0.8
+	var first := _leaving(go, dt, PUSH * 1.5, 1.8, false)         # one hard push along the blade and not to and fro: away with all of it
+	if first:
+		return _away_with(first, dt)
 	_rate = lerpf(_rate, go.length() / maxf(dt, 0.001), 1.0 - exp(-dt * 5.0))
 	if go.length() > 0.0001:
 		_against = _against + dt if go.dot(n) * _dir < 0.0 else 0.0
@@ -603,10 +667,6 @@ func _pose() -> Transform3D:
 	var b := Basis(x, z.cross(x), z) * own
 	var c := (e[0] as Vector3).lerp(e[1], 0.62)
 	return Transform3D(b, Vector3(_at.x, _high, _at.z) - b * c)
-
-
-func busy() -> bool:
-	return false
 
 
 func end(_moved: float, _seconds: float) -> void:

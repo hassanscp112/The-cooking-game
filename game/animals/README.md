@@ -15,6 +15,20 @@ for, up to four birds. Raw or roasted, the cleaver takes them apart, and every p
 `python3 tools/art/animals.py SCANS game/animals NAME`, about ten seconds; `... SCANS x look OUT NAME` gives quick pictures from seven sides. Look at both its ends and
 from above before you show it. It must be an animal from every side: legs folded under it, no head, no joint square to the backbone, no two pale dots side by side.
 
+**A fish** has `fish = true` in `SPECIES` and never lies on the cart: `mangar` comes out of the pond (`fishing/giant.gd`), without its head. It is one straight body in four
+parts, drawn in one skin (`_whole` in its files) until the cleaver has been at it. Both arms go under it (`grips` in part.gd), on the bench and on the ground it lies on its side
+(`flat`, `lay`), it stays where somebody left it and never vanishes. Its cuts show one round bone and nothing in pairs: looked at from the front, two fins beside a cut are eyes.
+
+- **Shapes that were wrong**: a long low body with a tail behind it was a crocodile from the side. So: deep and short, the legs folded in under it, the neck cut flat.
+- **Every single part must look decent and like meat by itself**, raw and roasted, on the board and in the hand, also from the front:
+  `beast_play.tscn` with `slab lamb_shoulder; on 6960; click` and `roasted 6960 0.46`. Raw is dark red with streaks of fat, never one pale round thing. What went wrong:
+  a shoulder like a round pale club (now `BLADE`, a flat broad blade, and `flat()`, the straight cut above it), a round red disc with a ring at the end of a pale neck
+  (birds have `FLAP`, skin folded under), a short stump of a tail between two halves (`TAIL_IN = False` hangs a long thin one to one side), pale fields beside a tail
+  (`RUMP` runs the backbone down to it in one line), pale knobs on a shank like toes (`sawn` cuts the bone off flat). `flesh()` says where a part was cut and is red.
+- The parts of a raw one are drawn over a core (`one_piece()` in animal.gd): without it one looked in through the gaps between them.
+- `crust.gd`: what looks along the bar never turns to the embers, but gets `ENDS` of their heat, or tail and neck stay raw. `THICK` in animals.gd: no part takes longer
+  than one this thick.
+- An animal that is dropped ignores its own legs (`_hang` in animals.gd), or the two throw each other about.
 - Numbers: 39300 and ten for each place on the cart, 39390 the cleaver in the bench. Later ones get theirs from the host.
 - The spit belongs to `spit/`, the roll of shawarma moves to the lower board of the bench while an animal hangs (`Shawarma.put_away`).
 - While somebody carries an animal, the bar is easier to point at (`_bar`), only on their own device.

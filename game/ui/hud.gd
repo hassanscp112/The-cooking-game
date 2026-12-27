@@ -376,15 +376,15 @@ func thrown() -> void:
 
 
 ## what is in your hands: with something in them there are two things to do with it, and nobody guesses the second one. A small picture of
-## the button and a word, until you have done each once
-func hands(full: bool, done: Dictionary) -> void:
-	if full != _full:
-		_full = full
+## the button and a word, until you have done each once. A station can only be put down
+func hands(full: bool, done: Dictionary, throws := true) -> void:
+	if (full and throws) != _full:
+		_full = full and throws
 		_glass.queue_redraw()
 	var now := []
 	if full:
 		for w: Array in [["put", "Put down"], ["hurl", "Throw"]]:
-			if not done.has(w[0]) and float(_told.get(w[0], 0.0)) < 40.0:
+			if not done.has(w[0]) and (throws or w[0] != "hurl") and float(_told.get(w[0], 0.0)) < 40.0:
 				now.append(w)
 	if now != _tell:
 		_tell = now
@@ -527,6 +527,14 @@ func _draw_aim() -> void:
 				for i in 2:
 					dots.append(Vector2(s * (74 + i * 13), 0))
 				tips.append([Vector2(s * 124, 0), Vector2(s, 0)])
+		"hold":                                             # stay on it: dots go round until it comes up
+			for i in 14:
+				if t * 1.35 > i / 14.0:
+					dots.append(Vector2.from_angle(TAU * i / 14.0 - PI / 2) * 62.0)
+		"wheel":
+			tips.append([Vector2(0, -78), Vector2.UP])
+			tips.append([Vector2(0, 78), Vector2.DOWN])
+			dots.append(Vector2(0, -20.0 + 14.0 * sin(t * TAU)))
 		"side", "left":
 			var m := -1.0 if _way == "left" else 1.0
 			way = Vector2(m * lerpf(-46, 46, smoothstep(0.1, 0.8, t)), 0)
@@ -545,6 +553,8 @@ func _draw_aim() -> void:
 				var half := along.abs() * 3.0 + along.orthogonal().abs() * (3.0 + i * 5.0) + Vector2(ink, ink)
 				_aim.draw_rect(Rect2((q - half).round(), half * 2.0), INK if ink else CARROT)
 	_inked_on(_aim, "finger" if touch else "mouse", at + way, 4.0)
+	if _way == "wheel" and not touch:
+		_aim.draw_rect(Rect2((at + dots[0]).round() - Vector2(4, 7), Vector2(8, 14)), CARROT)
 
 
 ## a chalk picture with a dark line round it, to stand on anything

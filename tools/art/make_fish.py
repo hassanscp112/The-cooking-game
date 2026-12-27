@@ -1,8 +1,8 @@
-"""The fish of the game: three sizes, headless and cleaned, and the big carp in two halves that fold open for masgouf.
+"""The fish of the game: four sizes, headless and cleaned, and the big carp in two halves that fold open for masgouf.
     python make_fish.py SCANS_DIR OUT_DIR
 
 The long side lies along z, the back is up, the tail at +z, the middle at zero. No fish has a head: the front end is a flat cut.
-  Fish_Small, Fish_Middle, Fish_Big   one closed skin each, for the knife and for the water. uv.x -1 is a cut face
+  Fish_Small, _Middle, _Big, _Large   one closed skin each, for the knife and for the water. uv.x -1 is a cut face
   Carp_Open                           what Carp_Fold is at the end: lying flat, for the knife to go on cutting
   Carp_Fold                           Fish_Big again, cut along the back: two halves with their insides.
                                       seafood/fold.gdshaderinc unfolds it; COLOR says how (r inner depth, g which half, b hinge height, a shade)
@@ -54,7 +54,12 @@ FISH = dict(
     Small=dict(long=.140, tail=.034, high=curve([(0, .027), (.18, .030), (.40, .030), (.60, .026), (.80, .018), (1, .0125)]),
                wide=curve([(0, .0085), (.2, .0100), (.42, .0095), (.62, .0074), (.82, .0042), (1, .0024)]),
                low=curve([(0, .002), (.22, .0), (.5, .0015), (.7, .0050), (.88, .0085), (1, .0095)]), fork=.6,
-               dorsal=(.42, .60, .011), scales=4.6, back='#242d2b', side='#6d7772', belly='#acafa4', fin='#56543f'))
+               dorsal=(.42, .60, .011), scales=4.6, back='#242d2b', side='#6d7772', belly='#acafa4', fin='#56543f'),
+    # the shabbout: long and strong, silver with a breath of gold, large scales. The last one, or the dice of the others would fall another way
+    Large=dict(long=.620, tail=.138, high=curve([(0, .124), (.13, .146), (.32, .154), (.52, .137), (.72, .102), (.88, .068), (1, .058)]),
+               wide=curve([(0, .041), (.15, .049), (.36, .050), (.56, .041), (.76, .026), (.90, .0150), (1, .0095)]),
+               low=curve([(0, .010), (.18, .001), (.40, .0), (.60, .011), (.80, .029), (1, .044)]), fork=.62,
+               dorsal=(.36, .58, .050), scales=17.0, back='#2a2d24', side='#857d5c', belly='#c2b994', fin='#6a4c30'))
 RINGS = np.array([0, .035, .10, .18, .27, .36, .45, .54, .62, .70, .775, .845, .91, .96, 1.0])
 K = 8                                                      # places from back to belly, on one side
 

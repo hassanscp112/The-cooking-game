@@ -13,7 +13,7 @@ func _ready() -> void:
 	var c := k.my_cook()
 	var seen := {}
 	for it in k.items:
-		if seen.has(it.kind) or it is Dough:
+		if seen.has(it.kind) or it is Dough or it is Haul:
 			continue
 		seen[it.kind] = true
 		var line := ""

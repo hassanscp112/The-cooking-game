@@ -3,9 +3,10 @@
 # somewhere else, and a third player comes when it is done. Then the three tables have to be the same.
 #   tests/sheets_two.sh            (needs `godot` on the path; about 30 seconds)
 cd "$(dirname "$0")/.."
+export OLD_TABLE=1        # the places on the table of version 0.11
 T=$(mktemp -d)
 play() { timeout 70 godot --headless --max-fps 60 res://tests/beast_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
-play "start; slab marinated_beef; until 2; wait 2; on long_knife .3; click; wait .9; on marinated_beef .3 -.09 .05 0; wait .5; down; wait 4; up; wait 6; until 3; wait 4; foods; tools; wait 3" a &
+play "start; slab marinated_beef; until 2; wait 2; on 6960 .3 -.09 .05 0; wait .5; down; wait 4.6; up; wait 6; until 3; wait 4; foods; tools; wait 3" a &
 sleep 0.5
 play "slab marinated_beef; wait 1; join 127.0.0.1; until 2; go -.10 -1.05; wait 9; to -.45 1.05 -.17 .4; wait .3; click; wait 1; to -.45 1 .18 .4; wait .3; click; until 3; wait 5; foods; tools; wait 3" b &
 sleep 0.5

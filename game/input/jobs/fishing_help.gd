@@ -1,5 +1,6 @@
 extends HandJob
-## A friend has something big on the line: take them round the waist with both hands and pull along, down towards you.
+## A friend has something big on the line: take them round the waist with both hands and pull along, down towards you. Whoever comes later holds on to the
+## last one in the row.
 
 var rod: FishingRod
 var _mate: Cook
@@ -24,10 +25,11 @@ func fits(held: Item, _hit: Dictionary) -> Item:
 	var o := f._friend(1.7)
 	if o == null:
 		return null
-	for h in o.hands:
-		if h.held is FishingRod and h.held.state == FishingRod.FISH:
-			rod = h.held
-			_mate = o
+	var part: Fishing = f.cook.kitchen.get_node_or_null("Fishing")
+	for r in part.rods if part else ([] as Array[FishingRod]):
+		if r.state == FishingRod.FISH and r.holders and (r.holders[0].cook == o or o.peer in r.crew):
+			rod = r
+			_mate = r.mate_of(f.cook.peer)
 			return rod
 	return null
 
@@ -39,12 +41,15 @@ func walks() -> bool:
 func begin(_what: Item, _at: Vector3) -> void:
 	_on = true
 	_pull = 0.25
-	rod.fishing.tell("hold_on", [rod.id, f.cook.peer])
+	rod.fishing.hold_on(rod, true)
 	Sfx.play("grab", _mate.head + Vector3.DOWN * 0.6, 0.8)
 
 
 func _there() -> bool:
-	return is_instance_valid(_mate) and is_instance_valid(rod) and rod.state == FishingRod.FISH
+	if not is_instance_valid(rod) or rod.state != FishingRod.FISH:
+		return false
+	_mate = rod.mate_of(f.cook.peer)                         # somebody before you may have let go
+	return is_instance_valid(_mate) and _mate != f.cook
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
@@ -59,7 +64,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	var stand := _mate.place + Vector2.from_angle(turn) * lerpf(now.length(), far, 1.0 - exp(-9.0 * dt))
 	if rod.fishing.on_jetty(_mate.place):
 		stand = rod.fishing.behind_on_jetty(_mate.place, stand, far)
-	c.place = c.place.lerp(c.kitchen.room_for(c.place, stand, c.stride.feet), 1.0 - exp(-18.0 * dt))
+	c.place = c.place.lerp(c.kitchen.way_for(c.place, stand, c.stride.feet), 1.0 - exp(-18.0 * dt))
 	c.stride.v = Vector2.ZERO                                         # they hold on, nobody is pushed off the planks
 	rod.fishing.pull_along(rod, _pull)
 	f.hand().mood = "steady"
@@ -94,4 +99,4 @@ func end(_moved: float, _seconds: float) -> void:
 	_on = false
 	f.hand().mood = "rest"
 	if is_instance_valid(rod):
-		rod.fishing.tell("hold_on", [rod.id, 0])
+		rod.fishing.hold_on(rod, false)

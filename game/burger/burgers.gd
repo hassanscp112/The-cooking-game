@@ -45,6 +45,15 @@ func stand_at(t: Transform3D) -> void:
 	griddle.global_transform = t
 
 
+## it can be moved on the cart's table, see moves/on_cart.gd
+func counter_pieces() -> Dictionary:
+	return {burgers = {at = griddle.global_transform, half = Vector2(0.272, 0.213), off = Vector2(-0.082, -0.026), high = Griddle.HIGH, body = griddle.body}}
+
+
+func counter_piece_at(_piece: String, to: Transform3D) -> void:
+	stand_at(to)
+
+
 func heat_at(place: Vector3, facing := Vector3.ZERO) -> float:
 	return griddle.at(place, facing)
 

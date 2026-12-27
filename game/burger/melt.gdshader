@@ -28,6 +28,17 @@ float wild(float a) {
 	return 0.5 + 0.5 * (0.45 * sin(a * 5.0 + seed) + 0.35 * sin(a * 9.0 - seed * 2.1) + 0.20 * sin(a * 14.0 + seed * 0.7));
 }
 
+float speck(vec2 q) {
+	return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float cloud(vec2 q) {
+	vec2 i = floor(q);
+	vec2 u = fract(q);
+	u = u * u * (3.0 - 2.0 * u);
+	return mix(mix(speck(i), speck(i + vec2(1.0, 0.0)), u.x), mix(speck(i + vec2(0.0, 1.0)), speck(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+
 // How far what it lies on reaches that way
 float edge_at(vec2 way) {
 	vec2 w = way.x * rag_way.xy + way.y * rag_way.zw;
@@ -133,15 +144,24 @@ void vertex() {
 
 void fragment() {
 	vec3 raw = textureLod(paint, q_ * 0.20 + vec2(0.25 + seed * 0.08, 0.25), 0.0).rgb;
-	vec3 plain = vec3(0.82, 0.46, 0.085);
 	float soft = smoothstep(0.05, 0.6, melt);
-	vec3 c = mix(raw, plain * (0.90 + 0.20 * raw.g), soft * 0.8);
-	c = mix(c, vec3(0.90, 0.56, 0.13), soft * 0.35 * smoothstep(0.0, 0.016, hang));      // thin where it hangs: light comes through
+	vec2 m = place_.xy * 95.0 + seed * 3.0;
+	float cloudy = cloud(m) * 0.6 + cloud(m * 2.7) * 0.4;                                // it runs thick in one place and thin in the next
+	float over = smoothstep(-0.004, 0.003, hang) * (1.0 - smoothstep(0.003, 0.016, hang));      // thinnest where it bends over the edge: the meat looks through
+	float thin = clamp(1.25 * (0.52 - cloudy) + 0.55 * over, 0.0, 1.0) * soft * soft;
+	float rim = 1.0 - smoothstep(0.72, 1.0, place_.z);                                   // its own edge has dried
+	vec3 c = mix(raw, vec3(0.690, 0.485, 0.155) * (0.80 + 0.36 * cloudy + 0.12 * raw.g), soft * 0.85);
+	c = mix(c, vec3(0.500, 0.275, 0.060), thin * 0.62);
+	c = mix(c, vec3(0.700, 0.510, 0.205), soft * 0.55 * smoothstep(0.010, 0.022, hang));      // the drops are fat and pale again
+	c *= mix(vec3(1.0), vec3(0.80, 0.70, 0.56), rim * mix(0.35, 0.80, soft));
+	float blister = smoothstep(0.80, 1.0, cloud(m * 2.2 + 17.0)) * smoothstep(0.55, 1.0, melt) * (1.0 - smoothstep(0.0, 0.008, hang));
 	float b = brown * smoothstep(drop * 0.8, drop + 0.004, hang);
+	c = mix(c, vec3(0.400, 0.210, 0.055), blister * 0.50);
 	c = browned(c, b, raw.r);
 	ALBEDO = c;
-	SPECULAR = mix(0.18, 0.62, soft);
-	ROUGHNESS = mix(0.72, 0.26, soft);
+	float oil = smoothstep(0.62, 0.78, cloud(m * 3.3 - 9.0)) * soft;                       // fat stands on it in small pools, only those shine
+	SPECULAR = mix(0.15, 0.24, soft) + 0.42 * oil;
+	ROUGHNESS = mix(mix(0.72, 0.46, soft), 0.24, oil);
 	NORMAL = normalize(NORMAL);
 	float lies = smoothstep(0.02, 0.7, melt) * (1.0 - smoothstep(0.0, 0.006, hang)) * smoothstep(0.75, 1.0, place_.z);
 	if (lies > 0.0) {                                                           // the little hills, for every pixel: its corners are far apart

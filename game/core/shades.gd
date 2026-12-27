@@ -6,6 +6,7 @@ extends Node
 const FLAT := 0.034              # metres. A knife, a spoon, a leaf, a plate; a carrot still has one
 const TINY := 0.056              # and so long at most: a walnut, a clove
 const FAR := 2.1                 # metres from under the lamp: past both ends of the counter, and the tables behind the cook
+const SPECK := 100.0             # so many times its own length away a thing is only three pixels long: nobody sees it from there on, and it isn't drawn
 const AT_ONCE := 12              # looked at in one frame, so everybody has their turn twice in a second
 
 var kitchen: Kitchen
@@ -26,6 +27,8 @@ func _process(_dt: float) -> void:
 func _look_at(it: Item) -> void:
 	var at := it.global_transform
 	var calm: bool = _seen.has(it.id) and _seen[it.id].is_equal_approx(at)
+	if not _seen.has(it.id) or _seen[it.id].origin.distance_squared_to(at.origin) > 0.0025:      # new, or somewhere else: perhaps cut meanwhile
+		_speck(it)
 	_seen[it.id] = at
 	var off := it.holders.is_empty() and (it.inside != null and it.inside.is_vessel() or calm and (_far(at.origin) or _flat(it)))
 	if off == _off.has(it.id):
@@ -68,3 +71,9 @@ func _flat(it: Item) -> bool:
 		return false
 	var size := (Transform3D(it.skin.global_basis) * it.skin.get_aabb()).size
 	return size.y < FLAT or size[size.max_axis_index()] < TINY
+
+
+func _speck(it: Item) -> void:
+	if it.skin and it.skin.mesh:
+		var size := it.skin.get_aabb().size * it.skin.global_basis.get_scale()
+		it.skin.visibility_range_end = maxf(size[size.max_axis_index()] * SPECK, 3.0)

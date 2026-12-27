@@ -18,6 +18,7 @@ func _ready() -> void:
 	g = k.get_node("Guests")
 	s = k.get_node("Stable")
 	g.coming = false
+	g.next_kids = []                                         # whoever has children by the hand brings no horse
 	var only := OS.get_cmdline_user_args()
 	for t: Callable in [_ours, _food, _visits, _late_friend, _lost]:
 		if only.is_empty() or String(t.get_method()) in only:

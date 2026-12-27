@@ -7,7 +7,7 @@ static func here() -> LowTable:
 	var t := LowTable.new()
 	t.spot = "low"
 	t.name = "Table_low"
-	var g: Dictionary = Places.GROUND.low_table           # x to its end next to the cart, z away from the fire
+	var g := Places.ground("low_table")           # x to its end next to the cart, z away from the fire
 	t.at = g.at
 	t.turn = deg_to_rad(g.turn)
 	t.half = g.half

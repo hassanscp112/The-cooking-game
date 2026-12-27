@@ -34,7 +34,6 @@ class Bit:
 	var level := 0.0             # the soup's height where it is
 	var lift := 0.0              # how much of that is waves
 	var row := -1                # its place in the picture of its kind, -1: no room there
-	var dark := -1               # and that of its shade
 	var close: Array[Bit] = []   # those next to it, looked up now and then
 	var ride := 0.0              # how far its middle is above the soup, metres
 	var flat := 0.0              # and above the bottom, where it lies
@@ -47,6 +46,9 @@ class Bit:
 	var under := false           # no room at the top, it waits further down
 	var dive := 0.0              # it fell in: how far it is from where it will float, metres
 	var dive_v := 0.0
+	var heap := 0.0              # it lies on another one: so much higher, metres
+	var heaps := 0.0             # and how high it should
+	var blocked := false         # it wants to come up, but something swims right over it
 
 
 var liquids: Node3D
@@ -56,9 +58,7 @@ var _in := {}                    # home -> those who are there
 var _flying: Array[Bit] = []
 var _lying: Array[Bit] = []      # on the table or the ground
 var _rows: Array = [[], [], [], []]      # who stands where in the picture. Only those who moved are written anew
-var _darks: Array[Bit] = []
 var _mm: Array[MultiMesh] = []
-var _shade := MultiMesh.new()
 var _beat := 0
 var _rng := RandomNumberGenerator.new()
 
@@ -74,14 +74,6 @@ func _init() -> void:
 		mm.instance_count = MANY
 		mm.visible_instance_count = 0
 		_mm.append(mm)
-	var dark := ShaderMaterial.new()
-	dark.shader = preload("res://liquid/shade.gdshader")
-	dark.render_priority = 101
-	var q := PlaneMesh.new()
-	q.size = Vector2(2, 2)
-	_shade = _many(q, dark)
-	_shade.instance_count = MANY * 2
-	_shade.visible_instance_count = 0
 
 
 func _many(m: Mesh, mat: Material) -> MultiMesh:
@@ -216,10 +208,8 @@ func clear() -> void:
 	_flying.clear()
 	_lying.clear()
 	_rows = [[], [], [], []]
-	_darks.clear()
 	for m in _mm:
 		m.visible_instance_count = 0
-	_shade.visible_instance_count = 0
 
 
 func _exit_tree() -> void:
@@ -260,7 +250,6 @@ func _gone(b: Bit) -> void:
 	_lying.erase(b)
 	all.erase(b)
 	b.close.clear()
-	_no_shade(b)
 	if b.row >= 0:                                           # the last one takes its place
 		var r: Array = _rows[b.kind]
 		var last: Bit = r.pop_back()
@@ -273,19 +262,6 @@ func _gone(b: Bit) -> void:
 			r[b.row] = last
 		mm.visible_instance_count = r.size()
 		b.row = -1
-
-
-func _no_shade(b: Bit) -> void:
-	if b.dark < 0:
-		return
-	var last: Bit = _darks.pop_back()
-	if last != b:
-		_shade.set_instance_transform(b.dark, _shade.get_instance_transform(last.dark))
-		_shade.set_instance_color(b.dark, _shade.get_instance_color(last.dark))
-		last.dark = b.dark
-		_darks[b.dark] = last
-	_shade.visible_instance_count = _darks.size()
-	b.dark = -1
 
 
 ## which kinds a ladle takes along that comes up here: those next to it
@@ -340,7 +316,6 @@ func move(from: Item, to: int, what: Dictionary, at: Vector3, speed := Vector3.I
 			else:
 				one.falls = true
 				_flying.append(one)
-				_no_shade(one)
 				var wild := 0.03 + (0.22 * maxf(0.0, speed.length() - 0.5) if speed != Vector3.INF else 0.0)      # thrown out they scatter
 				one.speed = (speed if speed != Vector3.INF else Vector3.ZERO) * _rng.randf_range(0.8, 1.15) + Vector3(_rng.randfn(0, wild), _rng.randf_range(0.0, 0.08), _rng.randfn(0, wild))
 				var eye := get_viewport().get_camera_3d() if is_inside_tree() else null
@@ -476,7 +451,7 @@ func _swim(v: Item, mine: Array, dt: float, wild: bool) -> void:
 	var warm := top.warmth
 	var bobs := 0.0012 * (0.4 + top.alive * 2.2)
 	var c: Color = f.shown if f else liquids.brews[v.id].colour()
-	var shades := _shade.instance_count
+	var laid := PackedVector4Array()
 	if _beat % 6 == 0 and not things.is_empty():
 		_take_turns(mine, wide, dt * 6.0)
 	for i in n:
@@ -509,10 +484,12 @@ func _swim(v: Item, mine: Array, dt: float, wild: bool) -> void:
 		b.yaw += b.spin * dt
 		if b.leaving or b.under:
 			b.sink = minf(b.sink + dt * 1.6, 1.0)
-		elif b.sink > 0.0:
+		elif b.sink > 0.0 and not (b.blocked and b.sink > 0.9):
 			b.sink = maxf(b.sink - dt * 0.9, 0.0)
 		b.level = lerpf(b.level, b.lift, up)
-		var y := high + b.level + b.ride + sin(t * 1.9 + b.seed_) * bobs - b.sink * b.down
+		b.heap = lerpf(b.heap, b.heaps, up * 0.5)
+		var bob := sin(t * 1.9 + b.seed_) * bobs
+		var y := high + b.level + b.ride + b.heap + bob - b.sink * b.down
 		if b.thing:
 			b.dive_v += (-b.dive * 110.0 - b.dive_v * 7.0) * dt
 			b.dive += b.dive_v * dt
@@ -541,17 +518,8 @@ func _swim(v: Item, mine: Array, dt: float, wild: bool) -> void:
 				mm.set_instance_color(b.row, c)
 				mm.set_instance_custom_data(b.row, Color(level, 0, warm, 0))
 			if wet and level > -size and level < size * 1.2:
-				if b.dark < 0:
-					if _darks.size() >= shades:
-						continue
-					b.dark = _darks.size()
-					_darks.append(b)
-					_shade.visible_instance_count = _darks.size()
-				var w := size * 1.60
-				_shade.set_instance_transform(b.dark, Transform3D(Basis(Vector3(w, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, w)), Vector3(at.x, y + level + 0.0012, at.z)))
-				_shade.set_instance_color(b.dark, Color(c.r, c.g, c.b, 0.62 * (1.0 - b.sink)))
-			elif b.dark >= 0:
-				_no_shade(b)
+				laid.append(Vector4(p.x, p.y, size * (1.0 - b.sink) / wide, (b.level + bob) / wide))      # the soup goes up and down with it, or it would wash over a slice
+	top.lay(laid)
 
 
 ## where it wants to go: along with the soup, and out of the others' way
@@ -569,12 +537,18 @@ func _look(b: Bit, mine: Array, f: Flow, wide: float, calm: float, soft: float, 
 		for o: Bit in mine:
 			if o != b and p.distance_squared_to(o.p) < reach:
 				b.close.append(o)
+	b.heaps = 0.0
+	b.blocked = false
 	for o in b.close:
 		if o.falls or o.sink > 0.6 or o.home != home:
 			continue
 		var d := p - o.p
 		var far := (b.size + o.size) * 0.92 / wide
 		var l := d.length_squared()
+		if l < far * far * 0.80 and o.thing:                     # not through each other: the smaller one lies on the bigger one
+			b.blocked = b.blocked or l < far * far * 0.5
+			if b.long < o.long or b.long == o.long and b.seed_ < o.seed_:
+				b.heaps = maxf(b.heaps, minf(o.ride + o.heap + o.flat + b.flat - b.ride, 0.035) * smoothstep(0.80, 0.62, l / (far * far)) * smoothstep(0.018, 0.012, b.flat))      # only slices: a whole onion is no boat's cargo, it pushes the other aside
 		if l < far * far * 3.2:
 			l = sqrt(l)
 			d = d / l if l > 0.001 else Vector2.from_angle(b.seed_)
@@ -671,7 +645,6 @@ func adopt(o: Item, home: int, falls := false, at := Vector3.ZERO, speed := Vect
 	else:
 		_in[b.home].erase(b)
 		_flying.erase(b)
-		_no_shade(b)
 	_move_in(b, home)
 	var pot := liquids.kitchen.thing(home) as Item
 	o.by_spoon = b.little or pot == null or Hollow.of(pot).brim.x < 0.1      # who reaches for a bowl means the bowl
@@ -705,13 +678,32 @@ func _measure(b: Bit, o: Item) -> void:
 	b.down = b.flat * 2.0 + 0.030
 
 
-## and how it will lie: its thin side up or down, whichever is nearer
+## and how it will lie: its thin side up or down, whichever is nearer. An end piece turns its cut side up, there it looks best
 func _settle(b: Bit, o: Item) -> void:
-	var turn: Basis = o.call("box")[1] if o.has_method("box") else Basis()
+	var turn: Basis = (o.call("box")[1] if o.has_method("box") else Basis()).orthonormalized()
 	var half: Vector3 = o.call("box")[0] if o.has_method("box") else o.skin.mesh.get_aabb().size * 0.5
-	var way := (b.lean * turn.orthonormalized())[half.min_axis_index()]
-	b.stand = Basis(Quaternion(way, Vector3.UP * (1.0 if way.y >= 0.0 else -1.0))) * b.lean if absf(way.y) < 0.9999 else b.lean
-	var most := 0.10 + 0.25 * smoothstep(0.4, 0.9, b.flat / b.size)      # a slice lies flat, a cube any way it likes
+	var axis := turn[half.min_axis_index()]
+	var up := 0
+	if o is Food and (o as Food).lump and not (o as Food).dice:
+		var l: Lump = (o as Food).lump
+		var cut := Vector2.ZERO                                  # how much of it is a cut face, above and below
+		for i in range(0, l.t.size(), 3):
+			var a := l.t[i]
+			if l.uv[a].x < -0.5:
+				var way_ := l.n[a].dot(axis)
+				if absf(way_) > 0.9:
+					cut[0 if way_ > 0.0 else 1] += (l.p[l.t[i + 1]] - l.p[a]).cross(l.p[l.t[i + 2]] - l.p[a]).length() * 0.5
+		if (cut.x > 0.0) != (cut.y > 0.0):                         # a mushroom's cap has only its stalk and its rim there: that one keeps its round side up
+			var broad := maxf(cut.x, cut.y) > 1.8 * half.x * half.y * half.z / half[half.min_axis_index()]
+			up = 1 if (cut.x > 0.0) == broad else -1
+	var way := b.lean * axis
+	way *= signf(way.y) if up == 0 and way.y != 0.0 else -1.0 if up < 0 else 1.0
+	b.stand = b.lean
+	if way.y < -0.999:
+		b.stand = Basis(Vector3.RIGHT, PI) * b.lean
+	elif way.y < 0.9999:
+		b.stand = Basis(Quaternion(way, Vector3.UP)) * b.lean
+	var most := minf(0.10 + 0.25 * smoothstep(0.4, 0.9, b.flat / b.size), (b.flat * 0.30 + 0.0008) / b.long)      # a slice lies flat, or half of it would be under water; a cube any way it likes
 	b.stand = (Basis.from_euler(Vector3(_rng.randf_range(-most, most), 0, _rng.randf_range(-most, most))) * b.stand).orthonormalized()
 
 
@@ -745,7 +737,6 @@ func let_go(id: int) -> void:
 	_in[b.home].erase(b)
 	_flying.erase(b)
 	b.close.clear()
-	_no_shade(b)
 
 
 ## this vessel is gone

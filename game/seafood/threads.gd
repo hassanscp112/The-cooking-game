@@ -8,7 +8,7 @@ extends Node3D
 
 const FIRST := 38830                     # numbers of the irons
 const MANY := 4
-const JAR := Vector3(1.605, Kitchen.TOP, -0.080)
+const JAR := Vector3(1.605, Kitchen.TOP, -0.080)      # where it stands at first
 const STARTS := 0.030                    # metres from the handle to the first piece
 const ENDS := 0.425                      # and to the end of the last one
 const WIDEST := 0.105                    # a longer piece doesn't stay on it
@@ -78,12 +78,12 @@ func _ready() -> void:
 
 
 ## its place in the jar: tip down in the sand, leaning to its rim
-static func stands(i: int) -> Transform3D:
+func stands(i: int) -> Transform3D:
 	var a := i * TAU / MANY + 0.6 + 0.25 * (i % 2)
 	var out := Vector3(cos(a), 0, sin(a))
 	var up := (Vector3.UP + out * (0.11 + 0.03 * i)).normalized()                      # from the tip to the handle: its +z
 	var x := up.cross(Vector3(0, 0, 1)).normalized()
-	return Transform3D(Basis(x, up.cross(x), up), JAR + Vector3(0, 0.085, 0) + out * 0.004 + up * 0.46)
+	return jar.transform * Transform3D(Basis(x, up.cross(x), up), Vector3(0, 0.085, 0) + out * 0.004 + up * 0.46)
 
 
 func home_for(it: Item, hit: Dictionary) -> Variant:

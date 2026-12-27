@@ -333,7 +333,7 @@ func _leafy(kind: String) -> ShaderMaterial:
 
 
 ## the land as tools/art/place/build.py joined it: Ground, Land, Near and Low in big squares (Near and Low are small things, only seen from nearby),
-## the camp itself (Logs, Litter), and what moves or is wet on its own
+## the camp itself (Logs), and what moves or is wet on its own. NAME_L1, NAME_L2 ...: the same with fewer corners, for further away
 func _forest() -> void:
 	var place: Node = (load("res://assets/place/place.glb") as PackedScene).instantiate()
 	var land := _worn()
@@ -341,6 +341,11 @@ func _forest() -> void:
 	var low := _leafy("Green")
 	var reeds := _leafy("Reeds")
 	var shapes := {}
+	var plainer := {}
+	for n: Node3D in place.get_children():
+		if String(n.name).get_slice("_L", 1).is_valid_int():
+			(plainer.get_or_add(String(n.name).get_slice("_L", 0), []) as Array).append((n as MeshInstance3D).mesh)
+	var fineness := Fineness.new()
 	for n: Node3D in place.get_children():
 		var kind := String(n.name)
 		var first := kind.get_slice("_", 0)
@@ -348,7 +353,9 @@ func _forest() -> void:
 		if first in ["Tree", "Leaves", "Lamp"]:
 			shapes[kind] = mesh
 			continue
-		if plain and first in ["Low", "Litter", "Reeds"]:
+		if kind.get_slice("_L", 1).is_valid_int():
+			continue
+		if plain and first in ["Low", "Reeds"]:
 			continue
 		if kind == "Water" or kind == "Pond":
 			if water == null:
@@ -381,7 +388,7 @@ func _forest() -> void:
 				one.material_override = reeds
 				_seen_from(one, 0.0, MIST + 12.0)
 			_:                                               # gone in the mist too, once one stands at a gate
-				one.material_override = low if first == "Litter" else land
+				one.material_override = land
 				_seen_from(one, 0.0, MIST + half)
 		if first == "Gate":
 			_gate(one)
@@ -393,7 +400,10 @@ func _forest() -> void:
 			dry.layers = Mirror.LAYER
 		elif _by_the_pond(kind, mesh):
 			Mirror.shows(one)
+		if plainer.has(kind) and not all_near:
+			fineness.add(one, plainer[kind])
 	place.free()
+	add_child(fineness)
 	_trees(shapes, land, null if plain else _leafy("Leaves"))
 	for g: Dictionary in camp().gates:
 		for l: Array in g.lamps:
@@ -449,6 +459,7 @@ static func _seen_from(n: GeometryInstance3D, from: float, to: float) -> void:
 
 ## what the mist of this hour has swallowed is not drawn: on a grey morning the forest ends sooner than at noon
 var _far := MIST
+var _pond := Rect2()                                         # where the pond is, and its shore
 var trees := Trees.new()
 
 
@@ -456,10 +467,17 @@ func _process(_dt: float) -> void:
 	if water:
 		water.clear_up(float(night.now.get("mist", 0.0)))
 	var far := minf(ceilf(float(night.now.get("far", MIST))), MIST)
+	var eye := get_viewport().get_camera_3d()
+	if eye and _pond.size == Vector2.ZERO:
+		var rim: Array = camp().pond.outline
+		_pond = Rect2(Vector2(rim[0][0], rim[0][1]), Vector2.ZERO)
+		for p: Array in rim:
+			_pond = _pond.expand(Vector2(p[0], p[1]))
+		_pond = _pond.grow(8.0)
+	trees.far = far + (9.0 if eye and _pond.has_point(Vector2(eye.global_position.x, eye.global_position.z)) else 2.0)      # over the pond one sees the sky, and trees that are nothing but mist still stand out against it
 	if far == _far:
 		return
 	_far = far
-	trees.far = far + 9.0
 	for n: GeometryInstance3D in get_tree().get_nodes_in_group("in_the_mist"):
 		n.visibility_range_end = far + float(n.get_meta("past"))
 
@@ -479,7 +497,7 @@ func _trees(shapes: Dictionary, bark: Material, leaves: Material) -> void:
 		if rim.any(func(p: Array) -> bool: return Vector2(t[1] - p[0], t[3] - p[1]).length() < 12.0):
 			shore.append([clampi(int(t[0]), 0, 2), _stands(t), 0, 0.0])
 	trees.name = "Trees"
-	trees.far = MIST + 9.0
+	trees.far = MIST + 2.0
 	trees.plant(all, shapes, bark, leaves, 2)
 	add_child(trees)
 	if all_near:
@@ -488,7 +506,7 @@ func _trees(shapes: Dictionary, bark: Material, leaves: Material) -> void:
 	trees.eye = func() -> Camera3D: return get_viewport().get_camera_3d()
 	var below := Trees.new()
 	below.name = "Trees_In_The_Pond"
-	below.ends = [[0.0, 0.0]]
+	below.ends = [[0.0, 0.0, 0.0]]
 	below.plant(shore, shapes, bark, leaves, Mirror.LAYER, "Far")
 	below.eye = func() -> Camera3D: return water.mirror.eye if water and water.mirror.taken else null
 	add_child(below)

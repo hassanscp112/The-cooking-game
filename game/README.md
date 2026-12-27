@@ -21,7 +21,10 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Bake it | take the peel to the breads and press: those that lie together come along, a press on another one adds it. Then press in the oven, and press there again to take them out. Close to the flames they get dark | the same |
 | Open a bun | the knife at its side, not over its back: hold and move to and fro. It is a lid and a floor, and anything can lie between them | the same |
 | Bake bread | lay a thin sheet on the hot iron plate; with an empty hand hold its edge and push away to turn it over; click takes it off | the same |
-| Chop | knife in the hand: aim at the food, hold, and move along it. Slow is thin, fast is thick. A click is one cut, the wheel turns the knife | hold on the food and move; a second finger turns the knife |
+| Chop | hold the button on a vegetable that lies on a board: the right knife comes by itself, the other hand holds the food and turns it across if it lies the wrong way. Move sideways along it, slow is thin, fast is thick. A click with the knife in the hand is one cut, the wheel turns the knife | hold on the food and move; a second finger turns the knife |
+| And into the pot | go on holding and push away from you: every slice goes along, into the pot that lies that way | the same |
+| Take the next food with the knife in the hand | click on it: the other hand takes it, a click on the board lays it there | tap |
+| Put the knife away | click on the bare table, on an empty board, on the ground or on the rest | tap there |
 | Knock a pomegranate empty | cut it, then click on a half | tap on a half |
 | Sweep pieces up | knife or empty hand: press beside or on the pieces and swipe over them. A click takes the ones close by | swipe over them, or tap |
 | Tip them in | aim at the pot and click, or go on over the pot without letting go. The same with the whole cutting board | tap the pot |
@@ -37,6 +40,7 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Take a handful of minced meat | click on the meat in the basin with an empty hand. With the ball in your hand press on the meat again for more. The basin itself is taken by its rim | tap the meat |
 | Smash a burger | the smashing iron over a ball on the plate or in the pan, hold and pull down. The faster, the more lace | hold on it and pull down |
 | Pile food up | hold any food over any other food and click. A click on a finished pile (a bun on top) takes all of it, holding takes it apart from the top | tap |
+| Move a station, or a pot with its fire | aim at its side, hold for half a second: both hands lift it with all that is on it. Walk, the wheel turns it, a click sets it down where the chalk line is pale. On the cart's table it goes where you look; set down on another piece the two change places | the same with a finger; a second finger turns it |
 | Feed or stroke a horse | hold a carrot or bread out to its mouth; with an empty hand hold and move over it | the same |
 | Shove a friend | aim at them with an empty hand and click | tap them |
 | Sit on a log | aim at a log and click, also with something in your hand; a step or a jump and you are up again | tap it |
@@ -46,6 +50,7 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Fish | take a rod, stand on the jetty, look at the water: hold, pull back, flick forward. When the float goes under, hold and pull. Let go when the rod creaks and the fish runs | the same with a finger; a finger that only wanders looks around |
 | With a fish on the line | aim at the bucket or the ground and click | tap there |
 | Pull a hood off | at a table, empty hand: hold on the hood and pull. A click only takes the fish | the same |
+| The giant on the grass | empty hands: hold on it to lie down on it until it is calm. Then a click takes its kettle or its tail and you drag it along, another click lets go. Hold on the kettle and pull again and again: it comes off | the same |
 | Pet a cat | aim at it with an empty hand, click or hold and move | tap it, or hold and move |
 | Feed a cat | hold a small piece of meat, fish or cheese, aim at it and click | tap it |
 | Menu | Esc | three lines, or the phone's back |
@@ -67,7 +72,8 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `cutting/` food that is really cut. `lump.gd` is a closed mesh cut by a plane, `food.gd` the thing made of it, `cuts.gd` watches where a knife really is, whoever moves it, and `heap.gd` is a pile of pieces on a knife or in a hand. Numbers of new pieces start at 1000, so ask `kitchen.thing(id)`. Only the cut and the pile are told to friends, never shapes. `part.gd` has the newer foods and what each does under the knife (`foods.gd` explains every word); garlic is smacked with the flat of the blade (`input/jobs/smash.gd`, `flakes.gd` is the paper that flies). A bunch of leaves (`leaves`) never lies there in slices: what is cut off falls into a loose heap at once (`Mincer.fall_apart`), every leaf and stem a chip of its own. A leg with `off_bone` in `foods.gd` is opened along its bone (`input/jobs/bone_out.gd`, `boning.gd` rolls the halves apart in the shader and then makes two pieces and a bone of them for everybody); what is marked `never` is bone, the blade only knocks on it. A pomegranate that is cut open is knocked empty (`input/jobs/knock.gd`, `knocking.gd`): the piece keeps its number and becomes its seeds (`food.seeds`), the empty peel is a new `pomegranate_rind`. A swipe leaves everything marked `husk` lying. A food with a `back` in `foods.gd` opens when the knife is meant for its back (`Cuts.along_back`, asked by both jobs); while it opens say `food.leave_alone()` every frame, then `Cuts.turn_into(food, kind)` makes it the other food for everybody.
 - `spit/`, `tower/` what turns meat before embers. `turner.gd` is the same for both: a bar, a wheel to push, one load at a time (`put_on`, `take_off`), embers that ask nobody. A load is any Node3D; `heavy()`, `wide()` and `turned()` if it wants to say so.
 - `shawarma/` one roll of slices, one knife, one code for the lying and the standing one; a `Seat` says where a roll is. `roll.gd` is its shape and how brown every place is, `strips.gd` and `pile.gd` what was shaved off, `slices.gd` the stacks, `shavings.gd` a handful. `wrap_filling.gd` draws the meat in a flatbread, `topping.gd` puts pickles, onion and sauce on it (jobs `shawarma_fill`, `_strew`, `_sauce`). `put_away(at)` lays the lying roll beside the spit when something else goes on it, `put_back()` or an empty hand brings it back. An entry in a bread with `dish = [what, how]` says what the bread is called with it.
-- `tools/` the knives and their rest: `rest.gd` says which one is right for which food (`right_for`), a click on the food or on the rest changes them. There are four kitchen knives, so that four cooks can cut at once; every tool has its own notch by its number (`home_of`), and with a kitchen knife in the hand a click on any other one puts yours back. The kitchen knife (`input/jobs/cut.gd`, and `chop.gd` for a pile that gets smaller and smaller: `cutting/mincer.gd`), the cleaver for limbs and big bones (`cleave.gd`; a limb is a food with `on_body`, `joint` and `bone`), the long knife for big boneless meat (`slice_meat.gd`; raw sheets flip on to a stack for the spit, `cutting/sheets.gd`).
+- `tools/` the knives and their rest: `rest.gd` says which one is right for which food (`right_for`), a click on the food or on the rest changes them. There are four kitchen knives, so that four cooks can cut at once; every tool has its own notch by its number (`home_of`), and with a kitchen knife in the hand a click on any other one puts yours back. An empty hand that stays 0.2 s on an uncut food on a board gets the right tool by itself (`input/jobs/knife_comes.gd`); a short click takes the food. A push away of 13 cm sends the slices into the pot in that direction (`_leaving` in `cut.gd` and `chop.gd`, the way there is `sweep.gd`). The kitchen knife (`input/jobs/cut.gd`, and `chop.gd` for a pile that gets smaller and smaller: `cutting/mincer.gd`), the cleaver for limbs and big bones (`cleave.gd`; a limb is a food with `on_body`, `joint` and `bone`), the long knife for big boneless meat (`slice_meat.gd`; raw sheets flip on to a stack for the spit, `cutting/sheets.gd`).
+- `counter/` what the cart's own table has twice: the second pot on coals of its own, the second board, a ladle in each pot, and the tray for salt, butter and spoon. Where all of it stands: `COUNTER` in `core/places.gd`.
 - `pantry/` what never runs out, on the shelf wagon at your right. `pantry.gd` the crates: one line per food says where it stands (`rack` on a step, `tail` at the wagon's end or on the ground beside it, `thing` for a bowl, jar or sack with a scoop; every word is explained at its top), and the host says when a new one comes up. `savour.gd` is what the tasting spoon's steam draws, `tasting.gd` who tastes. `slate.gd` the slate with a line for every different meal served. New crates and chalk pictures come out of a `part.gd`, like everything else.
 - `cooking/` the rules all food shares, whoever cooks it. `larder.gd` one line per ingredient (tastes, cooking time, fat), `flavour.gd` how it tastes together, `browning.gd` and `heat.gd` fire, `morsels.gd` what each piece has been through (done, browned, salted), `dish.gd` the one summary of a bowl, plate, skewer or glass for whoever judges it.
 - `kebab/` the manqal, the butcher's block behind it, soft meat round an iron, pieces on an iron, and whatever lies in a bread. How it hangs together and what others may use: its `README.md`.
@@ -76,11 +82,11 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `core/cards.gd` one card per thing: weight, simple shape, where a hand can hold it.
 - `mortar/` crushing, spices, pastes, salads. `crush.gd` one line per thing that can be crushed; `crumbs.gd` every loose piece, drawn in one go; `mash.gd` what lies in a mortar, bowl or plate: its pieces, and a small height map of what is soft already, so that a pestle or a spoon really pushes it; `mortars.gd` the station: who hits what, the bowls that never run out, what friends are told (hits and circles, and now and then the whole truth by whoever worked last); `loads.gd` a pinch, a spoonful, powder on food; `coat.gd` what sticks to pestle and spoon; `served.gd` plates a traveler can eat from; `rows.gd` draws all its bowls and jugs in one go. Other parts ask `Mortars.mix_of(vessel)` and `take(vessel, grams)`. Its things have the numbers 300 to 325. New sounds: `../tools/sound/mortar.py`.
 - `dough/` flour, dough, bread and noodles, all on the table `end_left`. `dough.gd` is dough that keeps its shape and its amount, `batch.gd` flour and water in the wooden trough until they are dough, `bakery.gd` the tools, the leaven pot and what friends are told, `bin.gd` the heap of flour that never ends, `dust.gd` flour on the board, `cloth.gd` the cloth over a resting dough. `flatbread.gd` is a baked flatbread that hangs, bends and wraps things (what others may call stands at its top), `breads.gd` the pile of them on the counter, `baking.gd` what happens to a sheet on hot iron. A thin sheet that is folded keeps its layers (`plies`); `noodle_cuts.gd` lets the knife slice it, `ribbons.gd` are the strips as they still lie folded, and shaken up they are a bundle of `noodles/`. A small dough rolled with empty hands is a `shaped_dough.gd` (a round net of its own: rope, ball, flat again); `sticks.gd` winds it on a `bread_stick.gd`, bakes it over the camp fire and plants it there. `dumpling.gd` is a bit pinched off into a soup. The hands: `input/jobs/knead.gd`, `roll_out.gd` and `dough_*.gd`. Breads for the oven: `shaped_dough.gd` is dough that hands have rolled, `loaf_form.gd` its body in seven numbers, `crusting.gd` what the heat does to it, `loaf.gd` the bread it becomes, food for every knife, `loaves.gd` all of them together; its skin and crumb are worked out in `crust_look.gdshaderinc` and `crumb_look.gdshaderinc`, the same before and after, so that nobody sees one become the other.
-- `fishing/` the pond: rods, hoods, fish that are alive, the old carp in its helmet (see Fishing below).
+- `fishing/` the pond: rods, hoods, fish that are alive, the old carp in its helmet, the giant in its kettle (see Fishing below).
 - `stations/` the bodies and lanterns of the four side stations: `stations.gd`, and what the parts that work there may count on in its `README.md`.
 - `cat/` the camp's kitten, always on the counter beside whoever petted or fed it last, and what all cats share. `cat_soul.gd` is what every cat feels, sees and eats (every device for itself; new meat or fish: a word of its name in `LIKES`), `kitten.gd` the three bodies and how they get from one pose to the next, `cat.gd` where on the counter the kitten goes (only the host decides), `cat_paths.gd` where it fits. They never have a living face: where one would be it is black with white lines, like in the travelers' hoods (`assets/cat/faces.png`, drawn by `../tools/cats/faces.py`).
 - `cats/` the six cats that roam round the camp. `cats.gd` says who they are (`WHO`: body, fur, voice, what each one likes) and what they know together, `camp_cat.gd` what one does with its day (`_goes_warm`, `_goes_log`, `_goes_cook` ...: a new thing to do is one such function and a weight in `_something_else`), `cat_ways.gd` where on the ground they can walk and may sit. New stations need nothing for them: they ask the solid shapes, `kitchen.blocks` and `kitchen.tables`, and never sit where `Places` says a cook stands. However one rests, its body lies over its own place (`lies` in `Kitten.BREEDS`), and it turns until all of it has room there (`CatWays.fits`).
-- `yum/` cooks eat and sit on the logs. `yum.gd` says where on a log there is room (never on a traveler's own seat unless nothing else is near, never nearer than half a metre) and what everybody sees and hears of a bite; the host decides who sits. Others ask `cook_near(place, far)`. The motions are `input/jobs/yum_eat.gd` and `yum_bench.gd`, named so that they are asked last: any real work with the same thing goes first. How food is eaten is the travelers' own rule (`eaten` on a card, `travelers/ware.gd`): what they can eat, cooks can. A new food needs nothing for it, except `eaten_to(share)` if it has a shape of its own. Whoever sits: `Cook.on_log`; their body: `_perch` in `travelers/runner.gd`.
+- `yum/` cooks eat and sit on the logs. `yum.gd` says where on a log there is room (never on a traveler's own seat unless nothing else is near, never nearer than half a metre) and what everybody sees and hears of a bite; the host decides who sits. Others ask `cook_near(place, far)`. The motions are `input/jobs/yum_eat.gd` and `yum_bench.gd`, named so that they are asked last: any real work with the same thing goes first. Except on a log: there dinner is for eating, `a_yum_seat.gd` is asked first, and a hungry traveler only takes what you turn to them with (`_for_them` in `travelers/guests.gd`). A bitten bread gets a face of crumb with marks of teeth: `torn = true` in `travelers/ware.gd`, see `travelers/torn.gd`. How food is eaten is the travelers' own rule (`eaten` on a card, `travelers/ware.gd`): what they can eat, cooks can. A new food needs nothing for it, except `eaten_to(share)` if it has a shape of its own. Whoever sits: `Cook.on_log`; their body: `_perch` in `travelers/runner.gd`.
 - `tea/` Iraqi tea: `tea.gd` the coals, the leaves, the sugar and the teapot that boils over, `glass_look.gd` the tea in one glass (strong at the bottom, weak on top, foam from a high pour, mint leaves that swim in it). Hands: `input/jobs/tea_pour.gd`, `input/row.gd` goes from glass to glass.
 - `burger/` smash burgers and piles of anything on anything, see `burger/README.md`.
 - `pan/` frying: the pan that is tossed by hand, oil, eggs, falafel, chopped fillings, butter, fire and the lid against it. It has a README of its own. Any iron plate fries when its card says `fries` (the burger's does).
@@ -98,6 +104,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `ui/` everything one reads or presses. The start is a place in the world: `title.gd` lets the words swim in the big pot (the real soup, in a brew of its own), rolled out of dough by `letters.gd`, while two travelers watch what you point at; choosing COOK flies into the cook's eyes. All menus are one slate held up in two mittens, `board.gd`: a page is one short function there, a line on it is `chalk.gd`. `menu.gd` brings mouse, finger, keys and controller to both. `hud.gd` is what lies on the glass while cooking: the dot, a small moving picture until you have done a movement once (`HandJob.motion()` says which), friends' names, a phone's buttons. `marks.gd` holds all small pictures as dots, `settings.gd` what a player has set (`Settings.hear` tells whoever wants to know). Nothing is explained in sentences. The first menu is kept in `../archive/first-menu/`. Friends on Steam (`Net.pals`): "Invite" on the pause slate, and when one of them asks for you a line at the top while you cook, "Go to ..." on the slate; `main.follow(where)` saves and shuts the own cart first.
 - `notebook/` the dishes somebody loved. `hung_book.gd` is the closed book on the column at the cooks' right and the page that flies to it. When a traveler asks for one of its dishes again (`page_asked` on a slip) it hangs open there, with one to three small pictures of everything that went in (`Meal.rough`); `notebook.gd` the open one in both hands (a page of the slate, `board.gd`), `sketch.gd` draws every dish from what was really in it: a new food is one line in its `FOODS`. The pages themselves belong to the evening (`pages`, `rename`, `pages_changed`).
 - `evening/` one day at the cart: slips, judging, coins, what travelers bring, the end of the day, the save. It has a README of its own.
+- **The start.** `core/reader.gd` runs first and reads pictures and models in on the other cores. `core/warm.gd` then lets the graphics card prepare every paint (shader) before somebody sees it: the menu only waits for what stands in the title picture, the rest follows behind it, and who begins to cook before that waits only for what this cart needs. `core/paints.gd` says how each paint is used and what the engine calls it; **after a change to a shader run `bash tests/paints.sh`**, or that paint costs time again at the first start (nothing breaks). So that day and night need the same paints, no lamp is ever hidden, only made weak (`look/night.gd`). The game writes how long it took into its log and `pace.txt`: `start: the menu after ...`.
 - `sound/`, `world/` as named.
 
 Content rule for everything: no magic, no cross shapes (not even by accident), nothing haram (pork, alcohol, gambling, religious signs). Look at each new part for it before it goes in.
@@ -109,7 +116,7 @@ Every thing has a number, the same for everybody. What stands there from the sta
 
 | Numbers | Whose |
 |---|---|
-| 0 to 6899 | what lies on the counter at the start (300 to 325 mortar and cold food, 6001 the cleaver, 6002 the long knife, 6003 to 6005 three more kitchen knives) |
+| 0 to 6899 | what lies on the counter at the start (300 to 325 mortar and cold food, 6001 the cleaver, 6002 the long knife, 6003 to 6005 three more kitchen knives, 6011 to 6014 the second board, the second pot and the ladles of both pots) |
 | 6900 to 6909 | fishing |
 | 7000 to 34999 | new things, 7000 for each of the four players |
 | 35000 | tea |
@@ -130,43 +137,50 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 39810, 39811 | crock and ladle of the pizza shelf |
 | 39850, 39851 | the oven's peel and its door |
 | 39855, 39856 | the tannour's cushion and hook |
+| 39900 to 39999 | what both hands hold of a station (from 39950: of a piece on the cart's table) that is carried, see `moves/README.md` |
 | 40000 and up | what never runs out in its crate |
 
 ### Who stands where on the counter
-x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side). Write your place in here when you take one.
+x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side). Every place is a line of `COUNTER` in `core/places.gd`: ask `Places.on_counter("salt", up)`, never write a number of your own. Hassan's words: "orginize the starting table of the cart better" and "add another pot in the table so we can cook multiple stuff". `counter/` brings the second pot with its coals and ladle, the second board and the tray, and `counter/tests/run.tscn` measures the table: nothing stands in anything else, all of it is within reach, and both boards are cleared into a pot. Which pots have coals under them: `Embers.BEDS`.
+
+From your right end to your left one, in front:
 
 | x | z | What |
 |---|---|---|
-| -1.70 to -1.32 | below 0.25 | tea: coals, kettle and teapot, six glasses on a tray, leaves, sugar and spices |
-| -1.46 to -1.14 | 0.29 to 0.55 | the slate |
-| -0.92 to -0.60 | -0.755 to -0.31 | the rest: four kitchen knives, one for each cook, the long knife and the cleaver (`tools/rest.gd`; `AT` moves all of it) |
-| -1.29 to -0.94 | -0.60 to -0.32 | the pile of flatbreads |
-| -1.12 to -0.7 | -0.15 to 0.35 | bread basket |
-| -0.80 to -0.24 | -0.22 to 0.16 | free, to put down what you cut. Only tests lay a few vegetables there (`Kitchen.loose`), in the game they come out of the crates |
-| -0.6 to -0.2 | -0.75 to -0.2 | the board |
-| -0.2 to 0.2 | -0.45 to 0 | coals with the pot |
-| 0.10 to 0.24 | -0.57 to -0.44 | the salt cellar |
-| -0.13 to -0.08 | -0.70 to -0.44 | the tasting spoon |
-| 0.35 to 0.6 | -0.05 to 0.2 | the jug of cream |
-| 0.22 to 0.62 | -0.52 to -0.10 | coals with the frying pan, its handle towards you |
-| 0.53 to 0.62 | -0.55 to -0.36 | the pan's turner |
-| 0.55 to 0.71 | -0.15 to 0.01 | the nest with eggs |
-| 0.26 to 0.33 | -0.56 to -0.49 | the falafel maker, standing on its cup |
-| 0.25 to 0.36 | -0.68 to -0.57 | the pot of clarified butter |
-| -0.06 to 0.12 | -0.7 to -0.5 | a bowl, in front of the pot |
-| 0.64 to 0.81 | -0.1 to 0.1 | the bowl of walnuts, beside the jug |
-| 0.75 to 1.35 | 0.3 to 0.5 | three more bowls |
+| -1.70 to -1.28 | below 0.25 | tea: coals, kettle and teapot, six glasses on a tray, leaves, sugar and spices |
+| -1.29 to -0.94 | -0.73 to -0.14 | the second board |
+| -0.92 to -0.60 | -0.77 to -0.27 | the rest between both boards: four kitchen knives, one for each cook, the long knife and the cleaver (`tools/rest.gd`; `AT` moves all of it) |
+| -0.63 to -0.06 | -0.64 to -0.33 | the first board |
+| -0.02 to 0.29 | -0.73 to -0.53 | one tray with all that is strewn: the tasting spoon, salt, clarified butter |
+| -0.21 to 0.21 | -0.43 to 0 | coals with the first pot, its ladle in it |
+| 0.22 to 0.62 | -0.73 to -0.10 | coals with the frying pan, its handle towards you, the turner beside it |
 | 0.63 to 1.23 | -0.72 to -0.24 | the burgers' drum of coals with the iron plate, and at its right a ledge with the smashing iron (`burger/griddle.gd`) |
 | 1.23 to 1.45 | -0.72 to -0.24 | keep it free: here the burgers are piled up |
+
+Behind that:
+
+| x | z | What |
+|---|---|---|
+| -1.45 to -0.98 | -0.12 to 0.23 | the two jugs |
+| -0.99 to -0.53 | -0.28 to 0.12 | coals with the second pot, its ladle in it |
+| -0.56 to -0.20 | -0.22 to 0.35 | free, to put down what you cut, and the pot's lid behind it. Only tests lay a few vegetables there (`Kitchen.loose`), in the game they come out of the crates |
+| 0.10 to 0.62 | -0.03 to 0.40 | the bread basket |
+| 0.54 to 0.80 | -0.15 to 0.21 | falafel maker, the nest with eggs, the bowl of walnuts |
+| 0.77 to 1.17 | -0.08 to 0.26 | the pile of flatbreads |
+| 0.94 to 1.37 | -0.14 to 0.48 | the bowls, in piles that stay within your reach (`evening/worth.gd`: a fifth number is how high one stands) |
+| 1.35 to 1.40 | 0.00 to 0.42 | the long sticks for noodles, beside the big bowls |
+| 1.39 to 1.53 | -0.14 to 0.00 | the dish of spring onions |
+| 1.41 to 1.70 | 0.03 to 0.58 | the two big bowls for noodles |
 | 1.55 to 1.66 | -0.14 to -0.02 | the clay jar with four narrow irons for shrimps and chunks |
-| 1.44 to 1.68 | 0.05 to 0.56 | the two big bowls for noodles |
-| 1.40 to 1.52 | -0.13 to -0.01 | the dish of spring onions, between the big bowls and the jar with the irons |
-| 1.32 to 1.41 | 0.00 to 0.42 | the long sticks for noodles, beside the big bowls |
-| 0.36 to 0.44 | -0.70 to -0.63 | the long sticks for noodles, beside the ladle |
+| -1.46 to -1.14 | 0.29 to 0.55 | the slate |
 | -1.06 to -0.88 | 0.50 to 0.68 | the jar for coins |
-| 1.26 at the start | -0.03 | the kitten. It has no place of its own: it sits wherever it is free, hides nothing and makes room, so don't plan round it |
+| -0.06 at the start | 0.25 | the kitten, between the pot's lid and the bread basket. That is its favourite place, because one sees it there from everywhere; please leave a round place of 25 cm free there. It sits wherever it is free, hides nothing and makes room, so don't plan round it otherwise |
 | -0.89 to 0.88 | 0.66 to 0.74 | the wooden rail for up to ten slips, `Evening.SPOTS`. Nothing tall right behind it, or nobody can read them. `kitchen.strips`: hands put nothing down there |
 | -0.85 to 0.80 | 0.38 to 0.64 | keep it free: here the travelers take their bowls, put the empty ones back and lay down their coins |
+
+This is how it is laid in a new game. Players move ten pieces of it themselves: both pots and the pan with their fires, the burgers' plate, tea, the rest, the tray, eggs, flat bread and the jar of irons. So ask where a thing is now, see `moves/README.md`.
+
+Your arm reaches 1.62 m from your eyes. What stands further back can't be taken. Checks that were written for the table of 0.11 lay it that way with `OnTable.before()` (`tests/on_table.gd`); new ones don't.
 
 ### Who stands where round the cart
 All of it is in `core/places.gd`: four tables, everything on the ground, everything round the fire. Use `Places.at("oven")` and `kitchen.bring_table("end_left")`, never numbers of your own, so that one line moves a station. `tests/places.tscn` measures the ways between them: from every place at the counter a straight line ends where you work, a friend passes behind whoever works, everybody gets everywhere, nothing hides the fire and the travelers from the counter. Hassan's words: "properly place them around the cart", and after playing 0.11: "The cart place is too crowded, i need space to move and traverse between the cooking stations, also make them intuitive, i dont want to leave the cart and go to another station then i have to go around". Of three plans Hassan picked "Same idea, even more space".
@@ -175,7 +189,7 @@ You cook looking to +z (fire, travelers, road), so +x is at your left. Who belon
 
 | Where | What |
 |---|---|
-| the counter | board, pot, pan and the burgers' plate side by side, tea at your right end |
+| the counter | two boards with the knives between them, two pots, pan and the burgers' plate side by side, tea at your right end |
 | before the cart, between counter and fire | the manqal on its own legs, for two or three cooks side by side. Its board for bread and sumac is at their right, next to the counter |
 | behind you | nothing. The ground between the counter and the stream stays empty, 2.4 m and more |
 | at your left, one bow from the stream to the road | mortar and cold food with its crates (`back_left`), the butcher's block (`block`) at the end of the table for flour and dough (`end_left`), the tannour, the oven, the split wood both of them and the camp fire burn |
@@ -184,6 +198,8 @@ You cook looking to +z (fire, travelers, road), so +x is at your left. Who belon
 | by the road | chopping block and long wood at your right, the two gifts beside the way in, the upright shawarma tower and a traveler's horse at your left |
 
 A station that isn't bought yet is not there, and nothing else moves when it comes.
+
+Players carry fifteen of the stations wherever they like, so this is only the beginning: `Places` always says where a station stands now. `moves/README.md` says what a part has to do for that.
 
 A table is 1.44 x 0.72 m and 88 cm high, and each of the four has a body of its own: a stump, a trough, a clay hearth, a shelf wagon, see `stations/README.md`. A part asks for it with `kitchen.bring_table("back_right")` on every player's PC, at the start or in a running game; a friend who joins late gets it too. Every table's own -z is the side you work at, `Places.stand("back_right")` says where that is: always on the side you come from. Mortar and rice are turned so that the fire stays at the edge of your picture while you work there. What stands on the ground beside a table is said by that table's own middle and turn (`by` in `pantry/pantry.gd`), so it moves along. Each brings its own small lantern, lit at dusk; for tannour and oven there is one on a post, `Stations.bring_post(kitchen)`.
 
@@ -195,6 +211,9 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://tests/run.tscn -- _pouring _fingers     # only some of them
     CookingHands.exe -- practice 300                         # a finished build plays by itself for 300 seconds, then closes
     godot --headless --fixed-fps 60 res://tests/moving.tscn  # running, jumping, throwing, catching, shoving, also by finger
+    godot --headless --fixed-fps 60 res://tests/stations_move.tscn    # stations that players carry about; res://tests/counter_move.tscn: the same on the cart's table
+    godot --headless --fixed-fps 60 res://labels/tests/run.tscn      # the labels cut into stations, jugs and sacks: has each its own, does it look at the cook. How to add one: labels/README.md
+    tests/stations_two.sh; tests/counter_two.sh              # three players see it, one comes late, one leaves with it in their hands
     godot --headless --fixed-fps 60 res://tests/book.tscn    # the notebook: every drawing (no crosses), the page that flies, turning, naming, by mouse, finger and stick
     tests/book_two.sh                                        # a traveler asks for a dish again: the book hangs open at it for both cooks
     godot --headless --fixed-fps 60 res://tests/menu.tscn    # the start, the slate, the settings, and that no small picture has a cross in it
@@ -213,7 +232,8 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     tests/tea_two.sh                                         # three players at one tea corner, one comes late
     tests/hands_sheet.sh check                               # every tool in the hand, every frame: no arm in a table, no twisted wrist, no jump. `check "fan rod"` only these
     tests/hands_sheet.sh OUT_DIR "fan rod"                   # the same as pictures: from the cook's eyes and from both sides. Also "walk fan" and "left fan"
-    godot --headless --fixed-fps 60 res://tests/in_view.tscn -- check   # do your own arms stand before your eyes? Full hands over the counter, the end table and a bread that lies this way and that. `check all`: everything
+    godot --headless --fixed-fps 60 res://tests/in_view.tscn -- check   # do your own arms stand before your eyes? Full hands over the counter, the end table and a bread that lies this way and that. `check all`: everything. Also: is an idle hand seen down to its palm or not at all? (`check idle`: only that)
+    tests/arms.sh                                            # how much of the picture your own arms cover in 14 kinds of work, about a minute. `tests/arms.sh knife mortar`: only these. 0.13 had 8.3 %, slimmer sleeves 6.3 %
     godot --headless --fixed-fps 60 res://tests/clip_walk.tscn -- check axe pot all   # walks along every station: does something go through something? Without names: the usual loads
     godot --headless --fixed-fps 60 res://tests/clip_people.tscn -- check axe        # walks straight at travelers and the horse: nobody's head or tool goes into them
     godot res://tests/fist.tscn -- OUT.png                   # the fist round every thickness, both hands
@@ -240,15 +260,18 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot res://tests/mortar_play.tscn -- OUT_DIR "start; stand; mortar chickpea 60; wait 1; pound 20; into stone_mortar; shot a"   # as play.tscn, with words for the mortar (top of its file)
     godot --headless --fixed-fps 60 res://tests/tools.tscn   # the three knives: changing them, limbs off an animal, sheets off a big piece, hollow food
     godot --headless --fixed-fps 60 res://tests/foods.tscn   # foods the knife does something of its own to: garlic is smashed
+    xvfb-run -a -s "-screen 0 1600x1000x24" godot --rendering-method gl_compatibility --resolution 1600x1000 res://tests/cut_faces.tscn -- OUT [kinds] [0..2]   # every food cut in 14 ways, large. Look for crosses here after painting a new one
     tests/garlic_two.sh                                      # three players and a smashed bulb of garlic
     tests/leaves_two.sh                                      # three players, a bunch of spinach chopped into the pot
     tests/bone_two.sh                                        # three players, a chicken leg taken off its bone
     tests/tools_two.sh                                       # three players: a leg comes off, one changes tools, one comes late
+    tests/knives_three.sh                                    # three players, each with a knife of their own, two boards, two pots
     tests/cut_two.sh                                         # three players: cutting, sweeping, tipping, one comes late
     tests/far_two.sh                                         # three players, over a pretended bad internet and Wi-Fi at once
     tests/epic_real.sh                                       # three players over Epic's real service, needs the keys
     tests/steam_two.sh                                       # three players, on a pretended Steam and Wi-Fi at once
     godot --headless --fixed-fps 60 res://cat/tests/cat.tscn # the kitten: comes along, makes room, is petted and fed, naps
+    godot --headless --fixed-fps 60 res://cat/tests/map.tscn -- _map 0 1.1 # a map in letters of where it could sit, for a cook who stands there
     cat/tests/cat_two.sh                                     # three players see the same kitten, one comes late
     godot --headless --fixed-fps 60 res://cats/tests/cats.tscn # the cats round the camp: petted, fed, up on a log, out of your way; MINUTES=10 before it for a longer life
     godot --headless --fixed-fps 60 res://cats/tests/ways.tscn # a map of where they can walk, in letters
@@ -268,6 +291,7 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     dough/tests/two_noodles.sh                               # three players slice one sheet and shake the strips up
     godot --headless --fixed-fps 60 res://dough/tests/sticks.tscn # the rope, winding it, browning, planting, eating; dumplings pinched off and boiled
     godot --headless --fixed-fps 60 res://dough/tests/loaves.tscn # breads for the oven: shaping, slits, several on the peel, baking, opening, slicing, toast, a late friend
+    godot --headless --fixed-fps 60 res://dough/tests/times.tscn  # how long every bread is good before it burns, in the oven, on the iron, on a stick
     dough/tests/two_loaves.sh                                # four players: one cuts slits and slices, one bakes, two come late
     dough/tests/two_sticks.sh                                # three players: one bakes on a stick, one pinches dumplings and turns the stick, one comes late
     dough/tests/two.sh                                       # two players on one dough
@@ -283,16 +307,19 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://tests/shawarma.tscn    # the roll, shaving, pressing, a handful, the tower, also by finger
     tests/shawarma_two.sh                                    # three players shave, take a handful, one comes late
     godot --headless --fixed-fps 60 res://tests/shawarma_hands.tscn -- check    # the hands in every step of a wrap: 0 faults. A folder instead of `check` gives pictures
-    godot --headless --fixed-fps 60 res://fishing/tests/run.tscn # casting, bites, the bucket, the hood, the old carp alone, bait, a new rod, also by finger
+    godot --headless --fixed-fps 60 res://fishing/tests/run.tscn # casting, bites, the bucket, the hood, the old carp and the giant alone, on the grass, dragged, through water, the kettle, bait, a new rod, also by finger. Names behind -- run only those
     tests/pond_two.sh                                        # three players at the pond, one comes late (run it alone)
-    PARTS="old alone slap fling" tests/pond_friends.sh       # two cooks and the old carp, one cook alone with it, a slap, a big fish flung to a friend
+    PARTS="old alone slap fling carry kettle" tests/pond_friends.sh   # two cooks and the old carp, one cook alone with it, a slap, a big fish flung to a friend, two carry the giant, two pull its kettle off
     godot res://tests/tackle.tscn -- OUT_DIR                 # hoods, fish, float, bowl and helmet close up
     godot --headless --fixed-fps 60 res://horse/tests/run.tscn   # our horse, what it eats, travelers who bring one
     horse/tests/two.sh                                       # three players see the same horses
     godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a"   # plays by itself and takes pictures
+    tests/firsts.sh                                          # plays an evening with an empty store: which picture stands still because a paint was not prepared
     godot res://tests/menu_play.tscn -- OUT_DIR "word JOIN; press; release; wait 1; shot a"   # the same with the start and the menus
 
 ## Build
+First `bash tests/paints.sh` (a minute, needs xvfb, libegl1, libgles2 and libegl-mesa0) if a shader changed since the last one, and commit `core/paints.gd`.
+
     godot --headless --export-release Windows build/CookingHands.exe
     godot --headless --export-release Android build/CookingHands.apk
 
@@ -304,7 +331,7 @@ Everything in `assets/` is made by the scripts in `tools/art/`. The tiles in `as
 ### The kitten
 `CATS=FOLDER python3 tools/cats/bare.py SCANS game/assets/cat black` makes `kitten.glb` and `kitten.png` from the kitten of Hassan's Scrapshift, whose original files stay out of this public repository (project files, `cats/from-scrapshift/1_tiny_kitten`). Its fur, bones and clips are as they were, only the screen is gone. The other words instead of `black`, and the heads of `tools/cats/kitten.py` (a jug, a loaf), are ideas that were not taken; the loaf is Hassan's second choice. Its sounds: `assets/sound/SOURCES.md`.
 
-In the game it is `cat/`: `cat.gd` decides where it goes and what it feels, `cat_paths.gd` knows where it fits. It asks the solid shapes, so a new station needs nothing for it; only leave it one round place of 25 cm on the counter. It keeps away from the front of whatever you can take and from where pot or jugs would hide it. What shuts it in, it leaps over (42 cm at most); a place no walk leads to, it walks up to and jumps in.
+In the game it is `cat/`: `cat.gd` decides where it goes and what it feels, `cat_paths.gd` knows where it fits. It asks the solid shapes, so a new station needs nothing for it; only leave it one round place of 25 cm on the counter. It keeps away from the front of whatever you can take and from where pot or jugs would hide it. It stays out of what is kept free in the table above: `SERVED`, `PILE` and `CHOPS` in `cat.gd`, the last two measured from the iron plate and from every board, so they move along. It sits where you see its face, but lies down only where you see all of it: behind the pot it gets up for that and naps at the end of the counter. What shuts it in, it leaps over (42 cm at most); a place no walk leads to, it walks up to and jumps in. `cat/tests/map.tscn` draws in letters where it could sit.
 
 ### The cats round the camp
 Two grown bodies, `cat.glb` and `peg.glb` (with a carved wooden leg), and six furs on them and on the kitten's body. `CATS=FOLDER python3 tools/cats/camp.py cat|peg game/assets/cat/BODY.glb` makes a body from the grown cats of Hassan's Scrapshift (their original files stay in the project files too, `cats/from-scrapshift/`): no screen, a black face like the kitten's, a larger head, a third of the triangles, and clips of their own for lying down, sleeping curled up and getting up (`tools/cats/poses.py`). `python3 tools/cats/coats.py SCANS game/assets/cat [NAME ...]` paints the furs; a new one is a function there and a line in `COATS`. Then a line in `Cats.WHO`, and it lives here. One look at a body from all sides: `res://cat/tests/turn.tscn`; pictures and films: `res://cats/tests/film.tscn` (words at the top of `film.gd`).
@@ -316,7 +343,7 @@ Where the fire, the logs, the road and the trees stand is written in `tools/art/
 
     cd tools/art/place && python3 build.py /mnt/project-files/cc0/scans ../../../game/assets/place
 
-It takes 40 seconds and writes the shapes (`place.glb`), maps of the ground (`map.png` round the camp, `map_wide.png` for the whole land: mud, leaves, moss, and what the fire sees), the tree crowns from above (`crowns.png`), where water stands (`wet.png`), the sheets of leaves and reeds (`leaves.png`, `reeds.png`, only with `--leaves`) and the numbers the game needs (`camp.json`). Afterwards import, then take the sun's pictures again (see Day and night). `world/clearing.gd` puts it together. Others ask it: `Clearing.camp().seats`, `.path_in`, `.road`, `Clearing.high(xz)`, `Clearing.room_for(xz)`, `Clearing.FIRE`, `Clearing.fire_power()`.
+It takes a minute, needs `pip install meshoptimizer==0.2.30a0`, and writes the shapes (`place.glb`), maps of the ground (`map.png` round the camp, `map_wide.png` for the whole land: mud, leaves, moss, and what the fire sees), the tree crowns from above (`crowns.png`), where water stands (`wet.png`), the sheets of leaves and reeds (`leaves.png`, `reeds.png`, only with `--leaves`) and the numbers the game needs (`camp.json`). Afterwards import, then take the sun's pictures again (see Day and night). `world/clearing.gd` puts it together. Others ask it: `Clearing.camp().seats`, `.path_in`, `.road`, `Clearing.high(xz)`, `Clearing.room_for(xz)`, `Clearing.FIRE`, `Clearing.fire_power()`.
 
 Content rule for the place: no magic, no statues, no cross shapes, not even by accident. So branches grow up and outward and never straight across from each other, a spray of leaves is two bands that hang like a roof and never two bands through each other, a log has one stub at each end. Look at new things from the end and from above.
 
@@ -335,8 +362,10 @@ What stands still gets the sky, the sun and the fire from `look/evening.gdshader
 - `stations` in `layout.json` are the places round the cart for tables, stoves, oven and horses, with the same numbers as `core/places.gd`. The ground there is level, and roots, stones, ferns and standing water keep 0.9 m away. When a place moves in one file, move it in the other and build again.
 - The road's gates: `clearing.gates["East"].open` from 0 to 1, two leaves that swing out of the land (`world/gate.gd`). Behind them the road goes on round a bend (`road_on`), so somebody who leaves is out of sight before the road ends. To look at it: `gate East 1` in `tests/play.tscn`.
 - What a weak phone can draw is not many triangles but few things, so the land is joined (`tools/art/place/join.py`): `Ground` (24 m squares), `Land` (rock, road, big roots, fallen trunks, gate posts), `Near` and `Low` (small stones, roots, ferns, only seen from nearby; 16 m squares), and the camp itself as one piece, `Logs`. Each corner says in its second texture place which tiles it wears, all from one pile (`tiles.png`, `look/land.gdshader`). A new shape goes into one of them in `build.py` with `wears(first, second, third)`; only what moves or is taken away in the game stays on its own.
-- Trees (`world/trees.gd`): three shapes in three finenesses and the old oak are ten crowds of trunks and ten of leaves. Just before each picture they are filled with the trees the camera sees, each as fine as it is near (`ends`). A second camera needs its own `Trees`, as the pond's mirror has.
-- The place with the cart is at most 95 draws and 170,000 triangles near the kitchen, 110 draws from the pond's far shore, where nothing else is in the picture; `tests/walk.tscn` complains above that; with the word `most` it says what they are. `tests/same.tscn` takes the same 19 pictures before and after a change that nobody should see, `tools/art/place/same.py` compares them.
+- Roots (`roots` in `tools/art/place/trees.py`) are no pipes but low backs whose two sides end in the ground wherever it goes, so they cannot hang over a slope. They leave the trunk where it bulges, some fork, and their tips go under. A pale tree's root has moss as its first tile and the bark as its second: on so bright a bark no moss holds otherwise, and it shines like bone at noon. A trunk goes more than 2 m into the earth, or it hangs in the air on a steep bank.
+- Everything of the land is there in two to four finenesses, `Land_8_9`, `Land_8_9_L1`, `Land_8_9_L2`: `tools/art/place/thin.py` leaves out corners, none more than so many centimetres off (the numbers behind each `put` in `build.py`), and `world/fineness.gd` shows the plainer one where that is less than a dot of the 360 lines (`FROM`, metres to the nearest corner of a square). What lies in the earth, like the underside of a root, is left out for good (`dug_in` in `kit.py`). The engine makes no plainer shapes of its own here (`generate_lods` is off in `place.glb.import`): they are too coarse, and with them it counts a whole crowd as one tree.
+- Trees (`world/trees.gd`): three shapes and the old oak, each Near, Fair and Mid (the same trunk with fewer and fewer corners; Mid has leaves that are not bent), and the three once more as much simpler ones for Far. Just before each picture the crowds are filled with the trees the camera sees, each as fine as it is near (`ends`). A second camera needs its own `Trees`, as the pond's mirror has. Trees behind the closed mist are only drawn beside the pond, where they stand out against the sky.
+- The place with the cart is at most 95 draws and 130,000 triangles near the kitchen (from the counter 66 and 108,000), 110 draws from the pond's far shore, where nothing else is in the picture; `tests/walk.tscn` complains above that; with the word `most` it says what they are. `tests/same.tscn` takes the same 20 pictures before and after a change that nobody should see and says with `whose` what weighs how much, `tools/art/place/same.py` compares them.
 - Things are only drawn as far as the mist of the hour lets one see (`MIST` in `world/clearing.gd`). `Clearing.all_near = true` before `Clearing.new()` shows everything (plans, the sun's pictures).
 - The sun outside the 17 m of `sun.png` is worked out from `crowns.png`: shade is where a crown stands between a place and the sun.
 - A gate is upright poles without a bar, all fallen trunks lie the same way, reeds stand in two sheets one behind the other: see the content rule.
@@ -356,16 +385,21 @@ What stands still gets the sky, the sun and the fire from `look/evening.gdshader
 
 ### The big pot
 A part of its own in `bigpot/`: a copper pot on a ring of stones with its own fire, too heavy to lift, and a ladle as long as a cook, stirred with both hands. It holds 26 litres of water at the start and is bought as a gift (`gift` in `part.gd`). It can come and go in a running game.
-- How it feels: aim at it, hold and go round, by mouse or finger. The water is heavy: it takes a few rounds to get going, then it carries the ladle along. Up to four cooks take the ladle together, and it goes faster. Let go, the ladle leans aside by itself so that bowls get at the soup. A bowl, bucket or small ladle fills with one click.
+- How it feels: aim at it, hold and go round, by mouse or finger. The water is heavy: it takes a few rounds to get going, then it carries the ladle along. Up to four cooks take the ladle together, and it goes faster. Let go, the ladle leans aside by itself so that bowls get at the soup. A bowl, bucket or small ladle fills with one click, the glove stays above the soup (`_dry` in `input/jobs/dip_out.gd`).
+- Pressing on a piece that swims there stirs too; only a short click fishes it out.
+- The ladle stands steep and beside the head, the hands high, so that one sees the soup: `HIGH`, `UPRIGHT`, `BESIDE` in `ladle.gd`. Where the hands sit for one to four cooks: `_along`.
 - `bigpot.gd` the place and its fire, `pot.gd` the pot, `ladle.gd` how the ladle moves, sounds and who pulls it, `input/jobs/bigpot_stir.gd` the cook's hands. Every cook sends only their own pull; the one who has pulled longest says where the ladle is.
 - Words on a card that came with it, free for any other vessel: `more` how much of its looks a vessel really holds, `dots` how fine the soup's moving picture is, `heavy_soup` how slowly the soup starts to turn and comes to rest. For a ladle: `dips` it works in the soup without being carried, `deep` the pitch of its stirring sound.
 - Shapes and pictures: `python3 tools/art/bigpot.py SCANS game/bigpot` from the repo root. `HOLDS`, the inside line, must be the same as `holds` in `part.gd`. The first ring of the wall in `solid` starts below the floor's edge on purpose, or bowls find a gap there.
 - It adds 9 draws, 7,000 to 8,000 triangles and 1 MB of pictures.
-- Tests: `tests/bigpot.tscn`, `tests/bigpot_two.sh`. Films: `tests/bigpot_play.tscn`, its words stand at its top. With puppets as friends (`mate`, `pulls`) one can film from outside.
+- Tests: `tests/bigpot.tscn`, `tests/bigpot_two.sh`. Films: `tests/bigpot_play.tscn`, its words stand at its top. `feast onion=6 carrot=8`, then `boil 300`, makes a soup of real pieces. With puppets as friends (`mate`, `pulls`) one can film from outside.
 ### Fishing
 No fish ever shows a face. In the water it is a shadow with a tail (`shoal.gd`). It pushes its head into a little felt hood that hangs on the line where others have a hook, and the hood stays on until a cook pulls it off at a table: head and front come off with it, and what is left is a food of the seafood part.
 - `fishing.gd` the pond and everything one player tells the others: `tell(what, [...])` runs the same step on every device. `rod.gd` the rod, from the throw to the fish in the air; `line.gd` its line; `catch.gd` a fish out of the water; `bait_bowl.gd`, `hazel_stick.gd`, `used_hood.gd`. The hands are `input/jobs/fishing_*.gd`. Things that stand there have the numbers 6900 to 6909.
-- What bites comes from bait, hour and quiet, never from a draw: `LIKES`, `HOURS`, `SORTS` in `fishing.gd`. Any food in the bowl on the stump is bait. Food somebody has cooked well brings the old carp, and only two cooks get that one out: the second holds the first one round the waist.
+- What bites comes from bait, hour and quiet, never from a draw: `LIKES`, `HOURS`, `SORTS` in `fishing.gd`. Any food in the bowl on the stump is bait. Food somebody has cooked well brings the old carp, herbs and mushrooms the shabbout of 75 cm, a fish or a piece of one the giant. Old carp and giant pull you along until friends hold on to you, one behind the other; whoever is alone in the forest only needs longer.
+- The giant (`giant.gd`, card `catch_giant`) is a mangar of nearly two metres with an old copper kettle on its head. There is only one (`LIVE` in `shoal.gd`), and now and then it takes a little fish from your line (`greed`). Pulled out, it always comes down on dry ground (`Fishing.landing`), throws over whoever stands beside it, and works its way back to the water until it is calm (`life`, `CALM`): lying on it helps. Its two ends are things of their own (`giant_end.gd`, one hand job for all of it: `input/jobs/fishing_giant.gd`), so one cook drags it and two carry it, through water too. Let go of in the water it is gone. Two friends pull the kettle off faster than one (`pulls`). What is left is the species `mangar` of `animals/`; without that part in the kitchen it falls into its four pieces.
+- A slap with a fish pushes a friend, with one longer than half a metre they sit down.
+- Whoever wades scares the fish round them (`_noise`).
 - How hard and how long each fish fights: `PUSH`, `TOW`, `LASTS` in `rod.gd`.
 - More rods: a `hazel_stick` (`kitchen.make`) in an empty fork, and three times round it with the cord. While nothing in the group "hazel" grows in the forest, all four rods are there from the start.
 - Who gives the pond: `water_at`, `touched` and the group "water" of `world/`, the jetty from `Clearing.camp()`. Rods, line, trunk and fish call `Mirror.shows`.

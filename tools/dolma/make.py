@@ -89,7 +89,8 @@ p.lathe(prof, 40, p.at, Z, 'clay', True, seed=.62, grain='round')
 # ---------------------------------------------------------------- the wide pot, straight sides, and its lid tied into a cloth
 p = new('Wide_Pot', 2)
 prof = [(0, 0), (.150, 0), (.164, .005), (.169, .018), (.170, .090), (.170, .158), (.174, .164), (.183, .167), (.184, .173), (.176, .176), (.163, .172), (.1605, .160), (.1595, .090), (.158, .022), (.150, .0115), (0, .010)]
-p.lathe(prof, 44, p.at, Z, 'copper', True, seed=.7)
+p.lathe(prof[:11], 44, p.at, Z, 'sooty', True, seed=.7)            # black from the fire outside, tinned inside
+p.lathe(prof[10:], 44, p.at, Z, 'tin', True, seed=.7)
 p.lathe([(.1685, .118), (.1735, .121), (.1735, .129), (.1685, .132)], 44, p.at, Z, 'brass', True)
 for s in (-1, 1):
     a = p.at
@@ -120,7 +121,8 @@ p.ring(p.at + v3(0, 0, .0785), Z, .0215, .0042, 16, 5, 'rope')
 # ---------------------------------------------------------------- the big tray
 p = new('Big_Tray', 4)
 prof = [(0, .001), (.225, 0), (.236, .002), (.262, .020), (.274, .026), (.278, .029), (.275, .032), (.262, .0265), (.234, .0075), (.222, .0055), (.219, .0070), (.210, .0070), (.207, .0052), (0, .0050)]
-p.lathe(prof, 52, p.at, Z, 'copper', True, seed=.21, grain='planar')
+p.lathe(prof[:7], 52, p.at, Z, 'copper', True, seed=.21)
+p.lathe(prof[6:], 52, p.at, Z, 'tin', True, seed=.21, grain='planar')     # tinned: food shines on it, and nobody takes it for the pot
 
 # ---------------------------------------------------------------- a plate that keeps everything down in the pot
 p = new('Weight', 5)
@@ -249,6 +251,7 @@ mid = [p.at + (q - p.at) * v3(.45, .45, 1) for q in rim]
 V = rim + mid + [p.at + Z * .7185]
 p.add(V, [[i, (i + 1) % 40, 40 + (i + 1) % 40, 40 + i] for i in range(40)] + [[40 + i, 40 + (i + 1) % 40, 80] for i in range(40)], [[(0, 0)] * 4] * 40 + [[(0, 0)] * 3] * 40, 'rings', None, False, .5)
 
-own = {'burlap': shop.scan_mat('burlap', 'cloth_burlap-open', .30, (1.02, .84, .62), .75, .70, relief=.3), 'linen': shop.scan_mat('linen', 'cloth_linen', .20, (.80, .70, .55), 0., .70),
+own = {'tin': shop.scan_mat('tin', 'copper_pot-stained', .95, (1.12, 1.07, .97), .22, .55, relief=.30, middle=(.25, .25), crop=(.03, .60, .43, .98)), 'sooty': shop.scan_mat('sooty', 'copper_pot-stained', .30, (.40, .32, .27), .70, .7, relief=.4, crop=(.03, .60, .43, .98)),
+       'burlap': shop.scan_mat('burlap', 'cloth_burlap-open', .30, (1.02, .84, .62), .75, .70, relief=.3), 'linen': shop.scan_mat('linen', 'cloth_linen', .20, (.80, .70, .55), 0., .70),
        'bark': shop.scan_mat('bark', 'bark_dark-rough', .62, (.80, .70, .60), .8, .6, relief=.4), 'rings': shop.scan_mat('rings', 'wood_end-grain-cracked', .56, (.80, .64, .46), .8, .5, relief=.3, middle=(.51, .52))}
 shop.make(parts, sys.argv[2], 1024, sys.argv[1], own)

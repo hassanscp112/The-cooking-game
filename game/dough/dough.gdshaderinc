@@ -1,20 +1,21 @@
 // What dough looks like, the same for a finished lump (dough.gdshader) and for the crumbs in the trough (batch.gdshader): one turns into the other.
 const vec3 FLOUR = vec3(0.80, 0.755, 0.66);
-const vec3 SMOOTH = vec3(0.62, 0.505, 0.335);           // worked dough: one even, warm, pale colour
+const vec3 SMOOTH = vec3(0.755, 0.655, 0.490);          // worked dough: one even, warm cream, clearly paler than any wood it lies on
 
 // p: its picture, alpha is how high its lumps stand. up: how much it faces the sky
 vec3 dough_skin(vec4 p, float kneaded, float flour, float up) {
 	float rough = 1.0 - kneaded;
 	vec3 c = p.rgb;
-	c = mix(c, SMOOTH * (0.86 + 0.30 * dot(c, vec3(0.333))), 0.25 + 0.62 * kneaded);
+	c = mix(c, SMOOTH * (0.85 + 0.36 * dot(c, vec3(0.333))), 0.35 + 0.60 * kneaded);
 	c *= 1.0 - 0.30 * rough * (1.0 - smoothstep(0.10, 0.55, p.a));                                  // clefts between the lumps
-	return mix(c, FLOUR, flour * smoothstep(0.50, 0.72, p.a) * (0.35 + 0.35 * up));
+	float veil = mix(smoothstep(0.50, 0.72, p.a), 0.40 + 0.30 * smoothstep(0.35, 0.80, p.a), 0.85 * kneaded);      // on lumps it sits in patches, on a smooth skin as one thin veil
+	return mix(c, FLOUR, flour * veil * (0.35 + 0.35 * up));
 }
 
 // Under a roof the light comes from everywhere alike, and a round thing looks flat. So the sides of dough, and what of it looks down, are a bit darker.
 // up: how much that place looks to the sky, -1..1
 vec3 rounded(float up) {
-	return mix(vec3(0.47, 0.41, 0.36), vec3(1.0), smoothstep(-0.55, 0.88, up));
+	return mix(vec3(0.45, 0.39, 0.34), vec3(1.0), pow(clamp((up + 0.45) / 1.43, 0.0, 1.0), 1.7));
 }
 
 // single bits of something, some 5 mm apart: 1 on one of them

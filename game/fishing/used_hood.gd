@@ -7,7 +7,7 @@ var _old := 0.0
 
 func _dress() -> void:
 	super()
-	if card.model == "Helmet":
+	if not one_of_many():
 		skin.material_override = Paint.mat("res://fishing/art/tackle.png")
 	else:
 		wear(id % Catch.HOODS.size())
@@ -16,7 +16,7 @@ func _dress() -> void:
 
 func wear(which: int) -> void:
 	hue = which
-	if card.model != "Helmet":
+	if one_of_many():
 		skin.material_override = Catch.felt(Catch.HOODS[which])
 
 
@@ -34,11 +34,11 @@ func unpack(b: PackedByteArray) -> void:
 ## on the ground it is gone for good after a while; on the table it may lie as a pot cloth
 func _physics_process(dt: float) -> void:
 	super(dt)
-	if mine() and card.model != "Helmet" and holders.is_empty() and inside == null:
+	if mine() and one_of_many() and holders.is_empty() and inside == null:
 		_old += dt
 		if _old > 45.0:
 			kitchen.vanish(self)
 
 
 func one_of_many() -> bool:
-	return card.model != "Helmet"
+	return card.model == "Hood_Shut"                         # helmet and kettle are too good to lose

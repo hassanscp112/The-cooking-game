@@ -2,7 +2,8 @@
    python tools/art/fishing.py SCANS_DIR game/fishing/art
 Metres, Y up. The rod points along -Z, its butt at +Z, zero is where the right hand holds it. A hood points its tip along -Z, zero is where the
 fish's front end sits in it, so a hood and a fish that look the same way need no moving. One picture for all, 512 x 512.
-The fork, the stump and the bowl stand at the jetty's foot with their feet at y = 0. The helmet belongs to one very old carp, a metre long."""
+The fork, the stump and the bowl stand at the jetty's foot with their feet at y = 0. The helmet belongs to one very old carp, a metre long,
+the cauldron to the giant of the Tigris: it has put its head in there as a fish does with the hoods, and never got it out again."""
 import os
 import sys
 
@@ -21,7 +22,7 @@ lerp = lambda a, b, t: np.asarray(a, float) * (1 - t) + np.asarray(b, float) * t
 noise = Noise(5)
 # where each thing lives in the picture: x0, y0, x1, y1
 AT = dict(rod=(0, 0, 256, 48), hood=(0, 48, 144, 192), inner=(144, 48, 208, 112), float=(144, 112, 208, 176), cord=(208, 48, 256, 80), willow=(208, 80, 256, 112), bead=(208, 112, 256, 144), weed=(0, 192, 64, 256), leaf=(160, 192, 224, 256), crumbs=(64, 192, 128, 256),
-          bark=(256, 0, 512, 128), top=(256, 128, 384, 256), wood=(384, 128, 512, 256), helmet=(0, 256, 256, 448), dark=(128, 192, 160, 224))
+          bark=(256, 0, 512, 128), top=(256, 128, 384, 256), wood=(384, 128, 512, 256), helmet=(0, 256, 256, 448), dark=(128, 192, 160, 224), copper=(256, 256, 512, 480), rag=(224, 192, 256, 256))
 sheet = np.zeros((S, S, 3))
 glb = Glb()
 mat = glb.material('Tackle')
@@ -380,6 +381,50 @@ c = np.where((np.abs(v - place(.128)) < .008)[..., None], c * .5, c)
 riv = np.hypot(((u * 16) % 1 - .5) / 16 * .95, (v - place(.107)) * .5) < .0085
 c = np.where(riv[..., None], hexc('#8d8676') * base[..., None] * 1.1, c)
 put('helmet', c)
+
+# ------------------------------------------------------------ the giant's cauldron: a camp kettle of beaten copper, green with age, squeezed narrow by a big neck.
+# Zero is where the front of the fish sits in it. Its bow hangs forward over the bottom: there your line is tied, and there one takes hold and pulls
+C_ = [(.150, .121, .166, .004), (.140, .127, .172, .004), (.122, .112, .157, .003), (.092, .110, .155, .002, 0, 0, .010), (.050, .124, .170, 0, 0, 0, .020), (-.010, .136, .184, -.002, 0, .002, .026), (-.070, .138, .186, -.004, 0, .003, .030),
+      (-.125, .128, .173, -.005, 0, .004, .034), (-.168, .106, .144, -.004, 0, .005, .030), (-.196, .072, .098, -.003, 0, .005, .02), (-.208, .034, .046, -.002, 0, .005)]
+h = Loft()
+h.skin([ring(*r) for r in C_] + [np.tile([.005, -.002, -.211], (K, 1))], 'copper')
+h.skin([ring(r[0] - .001, r[1] * k, r[2] * k, r[3]) for r, k in zip(C_[:6], (.95, .93, .93, .93, .80, .70))] + [np.tile([0, 0, C_[6][0]], (K, 1))], 'dark', flip=True)
+h.tube([ring(*C_[1])[i] for i in range(K)], .0085, 'copper', 5, True)
+bow = [[.004 + .010 * np.sin(b * 2), np.sin(b) * .196 + .002, .064 - np.cos(b) * .352] for b in np.linspace(-1.50, 1.50, 15)]      # from an eye above over the bottom to an eye below
+h.tube(bow, .0085, 'helmet', 5)
+for y in (.180, -.176):                                                 # the eyes it hangs in
+    h.tube([[np.cos(b) * .004, y + np.sin(b) * .017, .060 + np.cos(b) * .017] for b in np.arange(7) / 7 * 2 * np.pi], .0070, 'copper', 4, True)
+for i in range(11):                                                     # what is stuffed in round its neck: old wet cloth and weed
+    b = i / 11 * 2 * np.pi + .25 * np.sin(i * 5.)
+    q = np.array([np.sin(b) * .104, np.cos(b) * .150 + .003, .128])
+    out_ = np.array([np.sin(b), np.cos(b), 0])
+    l = .030 + .022 * (.5 + .5 * np.sin(i * 7.3))
+    h.tube([q - [0, 0, .03], q + out_ * .006 + [0, 0, l * .5], q - out_ * .004 + [.004 * np.sin(i), -.010, l]], [.021, .018, .005], 'rag', 4)
+for b, l, w in ((.7, .30, .012), (1.5, .17, .010), (2.3, .24, .011), (3.5, .13, .009), (4.3, .33, .012), (5.4, .20, .010)):      # waterweed
+    p = np.array([np.sin(b) * .122, np.cos(b) * .168, .140])
+    h.tube([p, p * [1.10, 1.06, 1] + [0, 0, l * .35], p * [.98, 1.0, 1] + [.012, 0, l * .7], p * [1.02, 1.03, 1] + [0, 0, l]], [w, w, w * .8, w * .3], 'weed', 3)
+h.write('Cauldron')
+u, v = grid('copper')
+a = (u - .5) * 2 * np.pi
+beaten = small(grade(read(folder('copper_pot-stained'), (.03, .60, .43, .98)), .82, .66, (1.10, .84, .66)), T)
+c = pick(beaten, np.abs(u * 2 - 1) * 1.0, v * 1.0)                      # there and back again, so it closes where it meets itself
+cell = 15.                                                              # hammer marks, in rows that are shifted
+row = np.floor(v * 13)
+hx, hy = (u * cell + .5 * (row % 2)) % 1 - .5, (v * 13) % 1 - .5
+mark = np.hypot(hx, hy)
+c = c * (1.07 - .17 * step(.12, .62, mark) + .10 * np.exp(-(((hx + .16) ** 2 + (hy + .16) ** 2) / .018)))[..., None]
+soot = step(.50, .92, v + .22 * (noise.fbm(np.stack([np.cos(a) * 2, np.sin(a) * 2, v * 6], -1), 1., 3) - .5))      # it hung over many fires
+c = lerp(c, hexc('#1d1713') * (.7 + .6 * noise(np.stack([np.cos(a) * 9, np.sin(a) * 9, v * 22], -1)))[..., None], soot[..., None] * .72)
+f_ = noise.fbm(np.stack([np.cos(a) * 2.4 + 9, np.sin(a) * 2.4, v * 5], -1), 1., 4)
+green = step(.44, .72, f_ + .16 * step(.20, .05, v) + .10 * step(.35, .62, mark))
+c = lerp(c, np.stack([.17 + .08 * f_, .27 + .12 * f_, .22 + .10 * f_], -1), green[..., None] * .72)
+run_ = step(.62, .80, noise(np.stack([np.cos(a) * 7, np.sin(a) * 7, 0 * u], -1))) * step(.65, .25, v)      # green tears down from its rim
+c = lerp(c, hexc('#5f8574') * .82, run_[..., None] * .45)
+c = np.where((np.abs(v - .115) < .010)[..., None], c * .5, c)           # shade under the lip
+put('copper', c)
+u, v = grid('rag')
+put('rag', pick(rope, u * .6, v * .8) * [.60, .58, .46] * (.55 + .6 * noise(np.stack([u * 5, v * 14, 0 * u], -1)))[..., None])
+
 if __name__ == "__main__":
     glb.save(os.path.join(OUT, 'tackle.glb'))
     picture(os.path.join(OUT, "tackle.png"), sheet)

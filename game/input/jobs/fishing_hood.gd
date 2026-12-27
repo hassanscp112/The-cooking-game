@@ -24,7 +24,7 @@ func motion() -> String:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	if held or hit.is_empty() or not hit.collider is Catch:
+	if held or hit.is_empty() or not hit.collider is Catch or hit.collider is Giant:
 		return null
 	var c: Catch = hit.collider
 	if not c.hooded or not c.opens() or c.inside or c.holders or c.global_position.y < 0.6 and c.life > 0.3 and c.kind != "catch_old":

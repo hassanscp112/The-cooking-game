@@ -22,10 +22,13 @@ const SLIDES := 0.215            # so far the door goes up
 var _bed := ShaderMaterial.new()
 var _light := OmniLight3D.new()
 var _door: MeshInstance3D
+var _stands: Node3D              # the stove, and the step for the tray
+var _step: Node3D
 var _t := 0.0
 var packs := {}                  # vessel id -> Pack: what is packed in the pot, and the cake on the tray
 var flips := {}                  # pot id -> PotFlip: the tray lies on it, or it lies on the tray
 var _views := {}                 # vessel id -> PackView
+var _bed_top := {}               # and how high the rolls were when that was made
 var _beds := {}                  # vessel id -> what other things lie on in there
 
 
@@ -38,6 +41,17 @@ func _ready() -> void:
 	_build_stove()
 	_build_bench()
 	_lay()
+
+
+## what of this station goes along when a cook moves it, see moves/
+func station_takes(station: String) -> Array:
+	return [_stands, _step] if station == "rice" else []
+
+
+func station_moved(station: String, _by: Transform3D) -> void:
+	if station == "rice":
+		STOVE = stove.at
+		BENCH = bench.at
 
 
 func _small_table(at: Vector2, half: float, top: float, turn: float) -> Table:
@@ -63,14 +77,14 @@ func _lay() -> void:
 		["filling_bowl", on.call(0.115, 0.170)],
 		["water_jar", on.call(0.345, 0.215, 60)],
 		["veg_basket", on.call(0.590, 0.025)],
-		["pot_weight", on.call(-0.580, -0.205)],
-		["rib_dish", on.call(-0.580, -0.205, 0, 0.018)],
+		["pot_weight", on.call(0.616, -0.243, 30, 0.067)],         # on the wooden plates: it is used before they are
+		["rib_dish", on.call(-0.580, -0.205)],
 		["roll_board", on.call(-0.085, -0.185, 180)],
 		["leaf_dish", on.call(0.392, -0.195)],
 		["sauce_jug", on.call(0.600, 0.252, 50)],
 		["saffron_cup", on.call(-0.385, -0.010)],
 		["wide_pot", Transform3D(Basis(Vector3.UP, stove.turn), Vector3(STOVE.x, SEAT + 0.002, STOVE.y))],
-		["cloth_lid", Transform3D(Basis(Vector3.UP, stove.turn), Vector3(STOVE.x, SEAT + 0.154, STOVE.y))],
+		["cloth_lid", Transform3D(Basis(Vector3.UP, bench.turn), Vector3(BENCH.x, BENCH_TOP + 0.012, BENCH.y))],         # on the tray: so the pot stands open
 		["big_tray", Transform3D(Basis(Vector3.UP, bench.turn), Vector3(BENCH.x, BENCH_TOP + 0.002, BENCH.y))],
 		["turner", on.call(0.375, 0.000, -90)],
 		["plate", on.call(0.622, -0.235, 40)],
@@ -86,6 +100,7 @@ func _build_stove() -> void:
 	var at := Transform3D(Basis(Vector3.UP, stove.turn), Vector3(STOVE.x, 0, STOVE.y))
 	var root := Node3D.new()
 	root.name = "Stove"
+	_stands = root
 	root.transform = at
 	add_child(root)
 	var body := Paint.part("res://dolma/kit.glb", "Stove")
@@ -129,6 +144,7 @@ func _build_bench() -> void:
 	var m := Node3D.new() if ResourceLoader.exists("res://stations/part.gd") else Paint.part("res://dolma/kit.glb", "Stump")      # the clay body has a step for the tray
 	if m is MeshInstance3D:
 		m.material_override = Paint.mat("res://dolma/kit.png")
+	_step = m
 	m.transform = Transform3D(Basis(Vector3.UP, bench.turn), Vector3(BENCH.x, 0, BENCH.y))
 	add_child(m)
 	var solid := StaticBody3D.new()
@@ -267,6 +283,19 @@ func _pot_does(v: Item, what: String, a: Array) -> void:
 		"serve":                                             # [onto which thing, the pieces' own numbers, which way they lie there]
 			if a.size() == 3 and a[0] is int and a[1] is PackedFloat32Array and a[2] is float and is_finite(a[2]) and kitchen.thing(a[0]):
 				_serve(v, kitchen.thing(a[0]), a[1], a[2])
+		"eat":                                               # [the piece's own number]
+			var from: Pack = packs.get(v.id)
+			var one := from.find(a[0]) if from and a.size() == 1 and a[0] is float else -1
+			if one >= 0:
+				from.what.remove_at(one)
+				from.at.remove_at(one)
+				from.heights()
+				from.changed = true
+				if from.empty():
+					_forget(v.id)
+				else:
+					_views[v.id].tumbles(from.settled(), 0.4)
+					_bedding(v)
 		"press":
 			if a.size() == 1 and a[0] is float and packs.has(v.id):
 				packs[v.id].press(clampf(a[0], 0.0, 0.3))
@@ -306,7 +335,7 @@ func _pot_does(v: Item, what: String, a: Array) -> void:
 		"lift":                                              # [metres, who]
 			if flips.has(v.id) and flips[v.id].turned and a.size() == 2 and a[0] is float and is_finite(a[0]):
 				var f: PotFlip = flips[v.id]
-				f.goal_up = clampf(a[0], 0.0, 0.30)
+				f.goal_up = clampf(a[0], 0.0, PotFlip.TOP)
 				f.who = int(a[1])
 				f.heard = 0.0
 		"spill":                                             # [where they go: a tray, a plate or -1, a number for the mess, how many]
@@ -513,21 +542,23 @@ func handful(v: Item) -> Node3D:
 	var p: Pack = packs.get(v.id)
 	if p == null or p.empty():
 		return null
-	var w: Wrap = p.what.back()
-	var box := AABB(Vector3.ONE * -0.1, Vector3.ONE * 0.2)
-	if w.rolled():
-		var s := WrapsView.new(1, true)
-		s.dress(w.fill)
-		s.put(0, Transform3D(Basis(), Vector3(0, -w.girth(), Wrap.LONG * w.scale())), w, 1.0 + w.tight)
-		s.count(1)
-		s.room(box)
-		return s
-	var c := VegView.new(1, true)
-	c.dress(w.fill)
-	c.put(0, Transform3D(), w)
-	c.count(1)
-	c.room(box)
-	return c
+	return PackView.one(p.what.back())
+
+
+## several sit round the big tray and take one after another with their fingers, see travelers/feast.gd
+func fish_on(tray: Item) -> PackView:
+	return _views[tray.id] if tray and tray.card.get("takes_flip", false) and packs.has(tray.id) and _views.has(tray.id) and not _on_pot(tray) else null
+
+
+func _on_pot(tray: Item) -> bool:
+	return flips.values().any(func(f: PotFlip) -> bool: return f.tray == tray.id)
+
+
+## the host says so, everybody sees it
+func bite(food: PackView, place: Vector2, _wide: float) -> void:
+	var i := food.pack.next(place, 0.08)
+	if i >= 0 and food.get_parent() is Item:
+		tell_pot(food.get_parent(), "eat", [food.pack.what[i].seed])
 
 
 # ---------------------------------------------------------------- cooking
@@ -544,11 +575,27 @@ func _cooks(dt: float) -> void:
 		if v == null or p.empty() or flips.has(id):
 			continue
 		var was := p.top()
-		DolmaCooking.step(p, v, _soup(), _heat(v), lid_on(v) != null, weight_on(v), dt)
-		if absf(p.top() - was) > 0.0005:
+		var plate := weight_on(v)
+		if plate and v.mine() and not p.cake and p.pressed < 0.6 and p.what[0].skin < 0.4:       # the plate does what two hands would do
+			tell_pot(v, "press", [0.09])
+		DolmaCooking.step(p, v, _soup(), _heat(v), lid_on(v) != null, plate, dt)
+		p.plate = plate
+		if plate and not p.cake:
+			p.flatten()
+		if absf(p.top() - float(_bed_top.get(id, was))) > 0.0005:
+			var up := p.top() - float(_bed_top.get(id, was))
 			_bedding(v)
 			for it in kitchen.riders(v):
+				if up > 0.0 and it.mine():                   # they lift what lies on them, asleep or not
+					it.global_position.y += up
 				it.sleeping = false
+		if plate:                                            # it came to rest between them, or they swelled: it lies on the highest
+			var w := _weight(v)
+			var under := v.global_position.y + p.tips() - w.global_position.y
+			if under > 0.0004 and w.mine() and w.holders.is_empty():
+				w.global_position.y += minf(under, dt * 0.15)
+				w.linear_velocity = Vector3.ZERO
+				w.sleeping = false
 	_truth += dt
 	if _truth > 2.0 and kitchen.host() and kitchen.linked() and not multiplayer.get_peers().is_empty():
 		_truth = 0.0
@@ -572,10 +619,14 @@ func _heat(v: Item) -> float:
 
 ## the clay plate lies on top of it and keeps everything down
 func weight_on(v: Item) -> bool:
+	return _weight(v) != null
+
+
+func _weight(v: Item) -> Item:
 	for it in kitchen.items:
 		if it.kind == "pot_weight" and Vector2(it.global_position.x - v.global_position.x, it.global_position.z - v.global_position.z).length() < 0.05 and absf(it.global_position.y - v.global_position.y - 0.08) < 0.09:
-			return true
-	return false
+			return it
+	return null
 
 
 ## the lid of a pot that boils hard dances
@@ -612,6 +663,7 @@ func _opens(f: PotFlip, q: float, seed_: int, fast: float) -> void:
 		return
 	var p: Pack = packs[f.tray]
 	var w := Grains.inside(tray)
+	_puff[f.tray] = 2.6
 	_sticks(f, p, seed_)
 	_views[f.tray].tumbles(p.fall(q, seed_, float(w[-1][0]) - 0.010), fast)
 	_bedding(tray)
@@ -661,6 +713,8 @@ func _flipping(dt: float) -> void:
 			for it: Item in [pot, tray]:
 				if it and it.shelved:
 					it.shelve(false)
+					it.hear(it.global_transform, Vector3.ZERO)      # friends last heard of it before it was turned: it stays as they see it now,
+					it.quiet = 0.0                                  # and whoever has it says so once more
 			continue
 		var was := f.a
 		f.frame(dt)
@@ -713,7 +767,8 @@ func _bedding(v: Item) -> void:
 		c.shape.margin = 0.002
 		v.add_child(c)
 		_beds[v.id] = c
-	var tall := maxf(p.level() - p.low, 0.012)
+	var tall := maxf((p.tips() if weight_on(v) else p.level()) - p.low, 0.012)
+	_bed_top[v.id] = p.top()
 	c.disabled = false
 	c.shape.radius = p.r - 0.004
 	c.shape.height = tall
@@ -732,6 +787,7 @@ func displaces(v: Item) -> Vector2:
 	return known[0]
 
 
+var _puff := {}                  # tray id -> seconds a cloud still comes out from under the pot
 var _takes := {}                 # vessel id -> [how much room, whose, of how many, when]
 
 
@@ -793,6 +849,7 @@ func _forget(id: int) -> void:
 	packs.erase(id)
 	_meals.erase(id)
 	_takes.erase(id)
+	_bed_top.erase(id)
 	if _views.has(id) and is_instance_valid(_views[id]):
 		_views[id].queue_free()
 	_views.erase(id)
@@ -834,8 +891,14 @@ func _process(dt: float) -> void:
 		_views[id].visible = not shut
 		if not shut and packs.has(id) and not packs[id].empty() and Grains.at(kitchen):
 			var s := DolmaCooking.steams(packs[id])
+			if _puff.has(id):                                # the pot has just come off it
+				_puff[id] -= dt
+				for k in 3:
+					Grains.at(kitchen).steams_there(v.global_transform * Vector3(cos(_t * 7.0 + k * 2.1) * packs[id].r, _views[id].level() * (0.3 + 0.35 * k), sin(_t * 7.0 + k * 2.1) * packs[id].r), packs[id].r * 0.7, 2.6 * smoothstep(40.0, 80.0, packs[id].heat) * smoothstep(0.0, 0.7, _puff[id]))
+				if _puff[id] <= 0.0:
+					_puff.erase(id)
 			if s > 0.05:
-				Grains.at(kitchen).steams_there(v.global_transform * Vector3(0, _views[id].level(), 0), packs[id].r * 0.7, s * 0.7)
+				Grains.at(kitchen).steams_there(v.global_transform * Vector3(0, _views[id].level(), 0), packs[id].r * 0.8, s * (0.8 + 0.7 * packs[id].boil))
 		_views[id].frame(dt, not shut and eye != null and eye.global_position.distance_to(v.global_position) < 6.0)
 
 

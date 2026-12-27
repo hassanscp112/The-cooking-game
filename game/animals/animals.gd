@@ -13,6 +13,7 @@ const MOST := 12                             # so many there may be at once
 const STEP := 0.12                           # each part looks at the fire this often, one after the other
 const TELL := 0.25
 const JUDGE := 0.5
+const THICK := 0.088                         # metres: a part thicker than this still gets done in the same time, a whole back is no log of wood
 const TURN := Basis(Vector3.UP, PI)
 
 var kitchen: Kitchen
@@ -140,10 +141,13 @@ func _bring(kind: String, ids: Array, at_: Transform3D, gone := []) -> Animal:
 func _hang(a: Animal, i: int, l: Limb) -> void:
 	a.limbs[i] = l
 	l.sit_on(a, (a.plan[i].at as Transform3D) * Transform3D(Basis(), l.form * l.mid))
+	a.add_collision_exception_with(l)                        # or it fights with its own legs as soon as it lies on the open ground
 	l.process_priority = 0
 
 
 func _on_bench(it: Item) -> Transform3D:
+	if it.card.has("flat"):                                  # a fish on its side
+		return bench.global_transform * Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, PI * 0.5), Vector3(0, AnimalBench.TOP + float(it.card.flat) - 0.012, 0.0))
 	return bench.global_transform * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, AnimalBench.TOP + float(it.card.low) - 0.018, 0.0))
 
 
@@ -504,7 +508,7 @@ func _cook(a: Animal, l: Limb, s: Spit, secs: float) -> void:
 		heats[j] = sqrt(s.rises(p))       # hot air fills the place between the embers and all of it: a thin loin is not left out
 	for j in range(1, RoastCrust.ALONG, 2):
 		heats[j] = (heats[j - 1] + heats[mini(j + 1, RoastCrust.ALONG - 2)]) * 0.5
-	l.crust.cook(n, secs, heats, down, func(i: int) -> bool: return not is_instance_valid(a.limbs[i]) or a.limbs[i].on_body != a)
+	l.crust.cook(n, secs, heats, down, func(i: int) -> bool: return not is_instance_valid(a.limbs[i]) or a.limbs[i].on_body != a, maxf(1.0, n.most / THICK), (s.axle.global_basis.z * at_.basis).normalized())
 	l.crust.show()
 	l.set_fire(l.crust.hot)
 	a.fire = maxf(l.crust.hot, a.fire - 0.02)

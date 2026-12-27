@@ -169,9 +169,6 @@ func _step_to_it(dt: float) -> Transform3D:
 	if c.place.distance_to(Vector2(to.x, to.z)) < 0.05 or _t > 1.6 or c.place.distance_to(was) < 0.001 and _t > 0.3 and c.place.distance_to(Vector2(to.x, to.z)) < 0.5:
 		_over = true
 		h.mood = "rest"
-		var ga := c.kitchen.get_node_or_null("Gather") as Gather
-		if ga:
-			ga.hands_free()
 		f.over = null
 		c.yaw = lerp_angle(c.yaw, atan2(z.x, z.z), 1.0)
 		for o in c.hands:

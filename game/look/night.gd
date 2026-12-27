@@ -8,6 +8,7 @@ const FIRE_HEIGHT := 0.6
 const EVERY := 0.1                                           # the hours move slowly: the colours are only worked out so often, in seconds
 const LIGHT_UP := [18.45, 18.62]                             # when each lantern is lit at dusk, and when it goes out in the morning
 const PUT_OUT := [6.35, 6.22]
+const AWAY := 5.2                                            # so far from the first lantern nobody sees the shades it throws on the table any more
 
 static var out := 0.0                                        # 1: a cook has put the lanterns out, one after the other. evening/evening.gd turns it
 static var sunny := 0.0                                      # how strongly the sun, or the moon, falls on small things near your eyes
@@ -106,7 +107,7 @@ func _ready() -> void:
 		l.position = lanterns[i]
 		add_child(l)
 		_hung.append(l)
-	high.light_cull_mask = 1
+	high.light_cull_mask = 1                                 # never hidden, however weak it is: every paint would need a second kind for that
 	add_child(high)
 	fire.light_color = Color("ff9348")
 	fire.omni_range = 8.0
@@ -206,7 +207,8 @@ func show_hour() -> void:
 	key.light_energy = now.key_power * (1.0 - 0.75 * out * (1.0 - smoothstep(4.6, 6.0, h) * (1.0 - smoothstep(17.5, 18.5, h))))
 	for i in _hung.size():
 		_hung[i].light_energy = (0.5 if i else 0.28) * lamp(i, h)
-		_hung[i].visible = _hung[i].light_energy > 0.01
+		if _hung[i].light_energy < 0.01:                      # never hidden: without it every paint would have to be prepared once more, see core/warm.gd
+			_hung[i].light_energy = 0.0
 	for f: Array in _burns:
 		f[0].set_shader_parameter(f[1], f[2] * (lamp(f[3], h) if f[3] >= 0 else clampf((now.fire - 0.42) / 0.44, 0.0, 1.0) * Clearing.fire_glow()))
 	var warm: Vector3 = now.light
@@ -263,9 +265,19 @@ func _process(dt: float) -> void:
 	var eye := get_viewport().get_camera_3d()
 	if eye:
 		var p := eye.global_position
+		_shades(p.distance_to(key.global_position))
 		var ahead := -eye.global_basis.z
 		var want := (sun_at(p) + sun_at(p + ahead * 0.5 + Vector3.DOWN * 0.4) + sun_at(p + ahead * 1.2 + Vector3.DOWN * 0.7)) / 3.0
 		_out = lerpf(_out, want, 1.0 - exp(-4.0 * dt))
 	high.light_energy = high.get_meta("full", 0.0) * lerpf(0.30, 1.0, _out)
-	high.visible = high.light_energy > 0.01
+	if high.light_energy < 0.01:
+		high.light_energy = 0.0
 	sunny = high.light_energy
+
+
+## The first lantern draws everything in its light a second time, for its shades: sixty things and more, as soon as one of them stirs, and the kitten
+## always does. From further away it throws none. It stays a light with shades, so the graphics card needs no other paint for it
+func _shades(far: float) -> void:
+	var none := far > (AWAY - 0.5 if key.shadow_caster_mask == 0 else AWAY)
+	if none != (key.shadow_caster_mask == 0):
+		key.shadow_caster_mask = 0 if none else 0xFFFFFFFF

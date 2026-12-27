@@ -29,7 +29,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if _m == null:                                           # an empty cart has none yet
 		return null
 	var p := _m.spot(hit)
-	if p == Vector3.INF or hit.collider is Item and not hit.collider is Skewer:
+	if p == Vector3.INF or _m.side(hit) or hit.collider is Item and not hit.collider is Skewer:
 		return null
 	var best := -1
 	for i in Manqal.PLACES:

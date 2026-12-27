@@ -12,7 +12,7 @@ func title() -> String:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	if held == null or hit.is_empty() or not hit.collider is KittenBody:
+	if held == null or held.card.has("two") or hit.is_empty() or not hit.collider is KittenBody:      # nobody holds two metres of fish out to a kitten
 		return null
 	_cat = hit.collider.soul
 	return held if _cat.tasty(held) else null

@@ -136,6 +136,13 @@ static func avoid(blocks: Array[Vector3], tables: Array[Table] = []) -> void:
 		_grid = null
 
 
+## a station stands somewhere else now: look at all of it again
+static func forget() -> void:
+	_circles.clear()
+	_bars.clear()
+	_grid = null
+
+
 static func open(p: Vector2, room := ROOM) -> bool:
 	_read()
 	for c in _circles:

@@ -3,6 +3,7 @@
 # bowl and the long sticks, lifts a portion out and lays a boiled egg on it, the host strews spring onions. A third comes when it is all done.
 # Then all three must have the same noodles, the same things on them and as many spring onions.     noodles/tests/two.sh   (about a minute, needs the port for itself)
 cd "$(dirname "$0")/../.."
+export OLD_TABLE=1        # the places on the table of version 0.11
 T=$(mktemp -d)
 END=$(($(date +%s) + ${1:-62}))
 play() { timeout 100 godot --headless --max-fps 60 res://noodles/tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }

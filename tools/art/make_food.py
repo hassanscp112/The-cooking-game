@@ -120,14 +120,32 @@ def onion():
     i = np.clip(np.searchsorted(edge, s.ravel(), side='right').reshape(s.shape) - 1, 0, 7)
     e0, e1 = edge[i], edge[np.minimum(i + 1, 8)]
     q = (s - e0) / (e1 - e0)
-    flesh = mix(hexc('#d9dba0'), hexc('#f3ead9'), step(.15, .6, s)[..., None])
+    flesh = mix(hexc('#dcdfae'), hexc('#f4eee2'), step(.10, .45, s)[..., None])
     c = flesh * (1 - .10 * step(.55, 1, q) - .03 * step(.3, 0, q))[..., None]                         # each coat is a little darker towards its outer side
-    c = mix(c, hexc('#b96a86'), (np.exp(-((1 - q) * (e1 - e0) / .016) ** 2) * step(.12, .5, s) * .85)[..., None])
+    c = mix(c, hexc('#c79aae'), (np.exp(-((1 - q) * (e1 - e0) / .034) ** 2) * step(.12, .5, s) * .60)[..., None])     # a violet breath on every coat,
+    c = mix(c, hexc('#8a3f63'), (np.exp(-((1 - q) * (e1 - e0) / .013) ** 2) * step(.12, .5, s) * .90)[..., None])     # and a thin line where the next begins
     c = mix(c, hexc('#8f8f5c'), (np.exp(-((1 - q) * (e1 - e0) / .012) ** 2) * step(.5, .1, s) * .6)[..., None])
     c = mix(c, hexc('#fffaf0'), (np.exp(-(q * (e1 - e0) / .020) ** 2) * .55 * (i > 0))[..., None])
     c = c * np.clip(.45 + .55 * gr, .75, 1.12)[..., None]
-    paper = grade(read(folder('food_onion'), (.66, .52, .80, .80), 64), 1.1, .9, (1.1, .8, .75)).mean((0, 1))
-    c = mix(c, paper, step(.955, .972, s)[..., None])
+    c = mix(c, hexc('#7c3a58'), step(.940, .965, s)[..., None])                     # its brown paper is off before the knife is through
+
+    def touch(sheet):
+        # out of its paper: violet and smooth, fine pale veins from the root to the neck. Five times round, like a clove of garlic
+        n = 124
+        yy, xx = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 1, n, endpoint=False), indexing='ij')
+        ln = ndimage.gaussian_filter(np.random.default_rng(12).normal(size=(n, n)), (30, .7), mode='wrap')
+        ln /= ln.std()
+        cloud = ndimage.gaussian_filter(np.random.default_rng(4).normal(size=(n, n)), (16, 9), mode='wrap')
+        cloud /= cloud.std()
+        p = mix(hexc('#6d2f4e'), hexc('#a8708a'), step(-1.8, 1.8, ln * .9 + cloud * .8)[..., None])
+        p = mix(p, hexc('#d9b8bd'), (step(1.0, 2.2, ln) * .6)[..., None])
+        p = mix(p, hexc('#5f2743'), (step(.40, .10, yy + .05 * ln) * .75)[..., None])                 # darker towards the root, the veins run together there:
+        p = mix(p, hexc('#d3b3b4'), (step(.9, 1.8, ln) * step(.40, .15, yy) * .55)[..., None])          # a pale smooth end with a dot in it looked like skin
+        p = mix(p, hexc('#a99a6a'), (step(.13, .05, yy + .035 * ln) * .85)[..., None])                # the root itself is a ragged greenish star
+        p = mix(p, hexc('#8f9a5a'), (step(.74, .95, yy + .06 * ln) * .75)[..., None])                 # and green at the neck
+        sheet[130:130 + n, 130:130 + n] = p
+        return sheet
+    b.touch = touch
     write('Onion', b, skin, size(c, n, n), spine)
 
 
@@ -229,23 +247,23 @@ def meat():
     fibre = even(lum(wood), 9)
     pick1 = lambda q, x, y: ndimage.map_coordinates(q, [y % 1024, x % 1024], order=1, mode='grid-wrap')
 
+    SEAMS = [([(-.86, -.46), (-.44, -.34), (-.14, .00), (-.22, .44), (-.12, .86)], .036), ([(.02, -.92), (.16, -.52), (.18, -.14), (.44, .10), (.74, .16)], .030)]
+    fat_edge = lambda a: step(.74, .97, np.cos(a - 1.36))                      # how much fat lies here, 0..1: a strip on top, so that from every side one sees meat
+
     def beef(tone, vein):
-        flesh = mix(hexc('#3d0a0b'), hexc('#84241e'), step(-1.6, 1.6, tone)[..., None])
+        flesh = mix(hexc('#431510'), hexc('#7d2c20'), step(-1.6, 1.6, tone)[..., None])
         return mix(flesh, mix(hexc('#b0604a'), hexc('#dcb48a'), step(.5, 1, vein)[..., None]), (vein * .85)[..., None])
-    # the cut face
+    # the cut face: three muscles, and a broad edge of fat on one side
     n = 512
     Y, X = np.meshgrid(np.linspace(-1.06, 1.06, n), np.linspace(-1.06, 1.06, n), indexing='ij')
     s, a = np.hypot(X, Y), np.arctan2(Y, X)
-    x, y = 690 + X * 135 + 14 * np.sin(Y * 2.4 + .6), 600 + Y * 135
-    v = pick1(veins, x, y) / veins.std()
-    tone = (pick1(soft, x, y) - soft.mean()) / soft.std() * .7 + pick1(even(lum(hide), 5), x, y) / veins.std() * .5
-    seam = np.exp(-((X * .8 + Y * .35 - .12 - .22 * np.sin(Y * 2.6)) / .022) ** 2) * step(-.75, -.45, Y) * step(-1.2, 1.4, ndimage.gaussian_filter(v, 5) * 4)       # one crooked line where two muscles meet
-    vein = np.clip(np.maximum(step(.7, 2.6, ndimage.gaussian_filter(v, 1.6)), seam * .8), 0, 1)
-    inside = beef(tone, vein) * [.80, .70, .70]
-    rim = 1.10 - .25 * step(.90, .985, np.cos(a - side))                      # a thin edge of fat on one side, nothing on the others
-    lard = step(-.012, .012, s - rim)
-    inside = mix(inside, inside * .62, step(.86, .97, s)[..., None] * (1 - lard)[..., None])                          # the outside has gone darker
-    inside = mix(inside, mix(hexc('#c08a5e'), hexc('#e2c797'), step(-2, 2, v)[..., None]), lard[..., None])
+    v = pick1(veins, 690 + X * 135, 600 + Y * 135) / veins.std()
+    inside, _, _ = beef_cut(X, Y, SEAMS, 5)
+    rim = 1.12 - .30 * fat_edge(a) + .5 * (1 - fat_edge(a)) ** 3 + .018 * np.sin(a * 9 + 1) + .012 * np.sin(a * 17)      # nothing on the other sides
+    lard = step(-.014, .014, s - rim)
+    inside = mix(inside, inside * .66, (step(.88, .99, s) * (1 - fat_edge(a)))[..., None])                            # the outside has gone darker
+    inside = mix(inside, inside * .72, (np.exp(-((s - rim + .03) / .03) ** 2) * fat_edge(a) * .7)[..., None])
+    inside = mix(inside, mix(hexc('#c9ab86'), hexc('#e6d6b8'), step(-2, 2, v)[..., None]), lard[..., None])
     # the outside: the grain runs along it
     H, W = 256, 512
     T, U = np.meshgrid((np.arange(H) + .5) / H, np.arange(W) / W, indexing='ij')
@@ -254,8 +272,8 @@ def meat():
     grain = pick1(fibre, T * 420 + 100, U * 1024 + turned) / fibre.std()      # the wood's grain lies along its x
     v = pick1(veins, U * 1024 + 30 * np.sin(T * 6), T * 300 + 300) / veins.std()
     skin = beef(grain * .75 + (pick1(soft, U * 1024, T * 500) - soft.mean()) / soft.std() * .5, step(2.0, 4.2, ndimage.gaussian_filter(v, (1.6, .8), mode='wrap')) * .8) * .84
-    band = cap(A, T + .012 * np.sin(A * 23) + .02 * np.tanh(grain))
-    tallow = mix(hexc('#b98a5c'), hexc('#dcc090'), step(-2.2, 2.2, v + grain * .5)[..., None])
+    band = step(.40, .62, fat_edge(A + .16 * np.sin(T * 7 + 1) + .06 * np.sin(T * 19)) + .10 * np.tanh(grain))
+    tallow = mix(hexc('#b89470'), hexc('#dccaaa'), step(-2.2, 2.2, v + grain * .5)[..., None])
     skin = mix(skin, tallow, band[..., None] * .95)
     line = np.exp(-((band - .45) / .25) ** 2)
     skin = mix(skin, skin * hexc('#a8503c'), (line * .5)[..., None])

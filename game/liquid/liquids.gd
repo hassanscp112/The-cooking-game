@@ -94,6 +94,18 @@ var _open_at := -1
 var _rng := RandomNumberGenerator.new()
 
 
+## the fires under the pots can be moved, see moves/on_cart.gd
+func counter_pieces() -> Dictionary:
+	var out := {}
+	for i in embers.beds.size():
+		out[["pot", "pot_2"][i]] = {at = embers.beds[i].transform, round = Embers.WIDE, high = Embers.TALL, body = embers.beds[i].get_node("Body")}
+	return out
+
+
+func counter_piece_at(piece: String, to: Transform3D) -> void:
+	embers.stands(["pot", "pot_2"].find(piece), to)
+
+
 func _ready() -> void:
 	embers = Embers.new()
 	add_child(embers)
@@ -1722,7 +1734,10 @@ func _who_swims() -> void:
 				loose[k] = [o]
 	var now := {}
 	for v in _vessels:
-		if not is_instance_valid(v) or v.card.has("dips") or v.holders or not wet(v) or not tops.has(v.id):
+		if not is_instance_valid(v) or v.card.has("dips") or v.holders or not tops.has(v.id):
+			continue
+		var dry := not wet(v)
+		if dry and v.wide() < 0.10:                          # no ladle stands in a bowl
 			continue
 		var top: Surface = tops[v.id]
 		var r := v.wide() + 0.05
@@ -1736,6 +1751,15 @@ func _who_swims() -> void:
 					near.append_array(loose[Vector2i(kx, kz)])
 		for o in near:
 			var p := o.global_position
+			if (dry or p.y > top.high) and o is Food and not _slipping.has(o.id) and Vector2(p.x - mid.x, p.z - mid.y).length() < v.round_part():      # it must not end up dry on the ladle that stands in there
+				var lies := _on_ladle(o)
+				if lies or not dry:
+					_slipping[o.id] = true
+					_apart(o, true)
+				if lies:
+					o.sleeping = false
+			if dry:
+				continue
 			if p.y > top.high + 0.10 or absf(p.x - v.global_position.x) > r or absf(p.z - v.global_position.z) > r \
 					or p.y > top.high + 0.004 and not _stands_in(o, top.high, v.wide() * 2.0) or not kitchen._lies_in(v, o):
 				continue
@@ -1753,6 +1777,25 @@ func _who_swims() -> void:
 			kitchen.thing(id).gravity_scale = 1.0
 			_apart(kitchen.thing(id), false)
 	_bobs = now
+	for id: int in _slipping.keys():
+		var o := kitchen.thing(id)
+		if o == null or not o.afloat and (o.holders or o.sleeping):      # it went somewhere else
+			_slipping.erase(id)
+			if o:
+				_apart(o, false)
+
+
+var _slipping := {}                                       # food on its way down into a pot
+
+
+## it came to rest on a ladle that stands in a pot
+func _on_ladle(o: Item) -> bool:
+	for l in _vessels:
+		if l.card.has("dips") and l.holders.is_empty():
+			var d := o.global_position - l.global_position
+			if d.y > 0.0 and d.y < 0.10 and Vector2(d.x, d.z).length() < l.wide() + 0.02:
+				return true
+	return false
 
 
 ## a big steak that came to rest leaning on the wall, its lower end in the soup, slides in as well. A whole carp is too long for that

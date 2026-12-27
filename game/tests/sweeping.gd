@@ -42,7 +42,7 @@ func _ready() -> void:
 
 
 func _all() -> Array:
-	return [_chop_sweep_tip, _click_does_it, _in_one_go, _empty_hand, _whole_board, _beef, _walking_off, _lay_down, _along_the_back, _by_finger, _squashed, _smaller, _thick_end, _click_on_heap]
+	return [_chop_sweep_tip, _click_does_it, _in_one_go, _empty_hand, _whole_board, _beef, _walking_off, _lay_down, _along_the_back, _by_finger, _squashed, _smaller, _thick_end, _beside_a_half, _click_on_heap, _lies_wrong]
 
 
 func wait(s: float) -> void:
@@ -226,6 +226,10 @@ func _whole_board() -> void:
 
 func _beef() -> void:
 	var m := thing("meat")
+	(thing("carrot") as Food).global_position += Vector3(0, 0, 9)
+	m.fly(Vector3.ZERO, Vector3.ZERO)
+	m.global_transform = Transform3D(Basis(Vector3.UP, PI / 2), thing("board").global_position + Vector3(0, 0.05, 0))
+	await wait(0.6)
 	await click(thing("knife").global_position)
 	await wait(0.8)
 	await look(m.global_transform * Vector3(0, 0.03, -0.07))
@@ -478,6 +482,54 @@ func _smaller() -> void:
 	check("and one click tips it into the pot", inside(all, pot) >= up, inside(all, pot))
 
 
+## half an onion is chopped and the other half stays lying beside it: no chip looks out of that one
+func _beside_a_half() -> void:
+	var c := thing("carrot") as Food
+	var board := thing("board")
+	c.fly(Vector3.ZERO, Vector3.ZERO)
+	c.global_position += Vector3(0, 0, 9)                     # out of the way until the next check
+	var o := thing("onion") as Food
+	o.global_transform = Transform3D(Basis(Vector3.UP, PI / 2), board.global_position + Vector3(0, 0.056, 0))
+	await wait(1.0)
+	var cuts: Node = k.get_node("Cuts")
+	var span := o.span(Vector3.LEFT)
+	for i in 9:                                              # slices from the end that is on the cook's right, up to the middle
+		cuts.part(o, Vector3.LEFT, Vector3.LEFT * (lerpf(span.y, (span.x + span.y) * 0.5, (i + 1) / 9.0) - o.global_position.dot(Vector3.LEFT)) + o.global_position)
+	await wait(0.8)
+	await click(thing("knife").global_position)
+	await wait(0.8)
+	var most: float = slices(o.id).map(func(q: Food) -> float: return -q.span(Vector3.LEFT).x).max()
+	o.global_position.x += most + 0.004 + o.span(Vector3.LEFT).y              # the half lies close beside them
+	await wait(0.3)
+	await look(slices(o.id)[4].global_position)
+	f.grip = true
+	await wait(0.3)
+	for i in 10:
+		await swipe(0.15 * (-1 if i % 2 else 1), 0.4)
+	f.grip = false
+	await wait(1.0)
+	var all: Array = slices(o.id) + [o]
+	var big: Food = all.reduce(func(a: Food, b: Food) -> Food: return a if a.volume() > b.volume() else b)
+	var chopped := all.filter(func(a: Food) -> bool: return a != big and a.dice != null)
+	check("half of the onion is chopped, the other isn't", chopped.size() > 2 and big.dice == null and big.volume() > 60e-6, "%d, %.0f ml left" % [chopped.size(), big.volume() * 1e6])
+	var into := 0
+	for a: Food in chopped:
+		for i in a.dice.chips.size():
+			var way: Transform3D = big.global_transform.affine_inverse() * a.global_transform * a.dice.seats[i]
+			if Array(a.dice.chips[i].tri_p).any(func(q: Vector3) -> bool: return _within(big, way * q)):
+				into += 1
+	check("no chip is in the half beside them", into == 0, into)
+
+
+## is a place inside a piece: a line from there goes out through its skin an odd number of times
+func _within(o: Food, at: Vector3) -> bool:
+	var out := 0
+	for i in range(0, o.lump.t.size(), 3):
+		if Geometry3D.ray_intersects_triangle(at + o.mid, Vector3(0.31, 0.83, 0.47), o.lump.p[o.lump.t[i]], o.lump.p[o.lump.t[i + 1]], o.lump.p[o.lump.t[i + 2]]) != null:
+			out += 1
+	return out % 2 == 1
+
+
 ## what is left of the carrot is too thick for a slice: it is chopped with the others all the same, nobody has to see to it
 func _thick_end() -> void:
 	for it in k.items.duplicate():                           # what another test has left on the board
@@ -535,3 +587,24 @@ func _click_on_heap() -> void:
 func _spread(all: Array) -> float:
 	var m: Vector3 = all.reduce(func(sum: Vector3, o: Food) -> Vector3: return sum + o.global_transform * o.heart(), Vector3.ZERO) / all.size()
 	return all.map(func(o: Food) -> float: return (o.global_transform * o.heart()).distance_to(m)).max()
+
+
+## A carrot lies there pointing at you, and slices of the food before beside it. Pressing and going to the side still cuts it all the way
+func _lies_wrong() -> void:
+	var s := await chop()
+	var on := Vector3(-0.40, Kitchen.TOP + 0.045, -0.47)
+	var p := k.make("carrot", k.new_id(), Transform3D(Basis(Vector3.UP, -0.10), on)) as Food
+	for i in 3:
+		var o: Food = s[i]
+		o.global_position = on + Vector3([0.055, 0.05, -0.055][i], 0.0, [0.0, 0.03, -0.01][i])
+		o.linear_velocity = Vector3.ZERO
+		o.reset_physics_interpolation()
+	await wait(0.6)
+	await look(p.global_transform * Vector3(0, 0.02, -0.07))
+	f.grip = true
+	await wait(0.8)
+	await swipe(-0.45, 2.0)
+	f.grip = false
+	await wait(0.5)
+	check("a carrot that points at you is turned and cut all along, slices beside it or not", slices(p.id).size() >= 4, slices(p.id).size())
+	check("and nothing jumped off the board", s.all(func(o: Food) -> bool: return is_instance_valid(o) and absf(o.global_position.y - on.y) < 0.06 and Vector2(o.global_position.x + 0.40, o.global_position.z + 0.49).length() < 0.30), s.map(func(o: Food) -> Vector3: return o.global_position.snappedf(0.01)))
