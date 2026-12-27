@@ -47,8 +47,9 @@ void fragment() {
 	back.y = abs(back.y);
 	// what stands above the water: mist low down, dark leaves overhead, trunks in between
 	float way = atan(back.x, back.z);
-	float trunk = step(0.52, sin(way * 13.0) * 0.5 + 0.5 + (n1 - 0.2) * 0.5) * smoothstep(0.9, 0.3, back.y);
-	vec3 shine = (air * mix(1.45, 0.78, smoothstep(0.10, 0.90, back.y)) + air_glow * pow(max(dot(back, sun_to), 0.0), 5.0) * 0.6) * mix(1.0, 0.60, trunk);
+	float trunk = smoothstep(0.40, 0.72, sin(way * 13.0) * 0.5 + 0.5 + (n1 - 0.2) * 1.1) * smoothstep(0.9, 0.3, back.y);
+	vec3 shine = (air * mix(1.45, 0.78, smoothstep(0.10, 0.90, back.y)) + air_glow * pow(max(dot(back, sun_to), 0.0), 5.0) * 0.6) * mix(1.0, 0.72, trunk);
+	shine *= 1.0 + (texture(grit, vec2(f.x * 2.6, f.y * 0.10 - TIME * 0.11)).g - 0.22) * 1.5 * (1.0 - calm);      // threads that run with it
 	shine += fire_light * vec3(0.10, 0.09, 0.055) * streak_of(back, fire_at - at, 26.0) * COLOR.a;
 	for (int i = 0; i < 2; i++) {
 		shine += vec3(1.0, 0.58, 0.20) * step(0.30, streak_of(back, lamps[i] - at, 34.0) * 2.2 + (n1 - 0.22) * 1.2) * 0.62 * smoothstep(9.0, 3.0, length(lamps[i] - at)) * lamp_power;
@@ -61,10 +62,11 @@ void fragment() {
 	stones *= mix(vec3(0.80, 0.88, 0.76), vec3(0.16, 0.24, 0.23), smoothstep(0.05, 0.85, deep));
 	stones *= from_sky(vec3(0.0, 1.0, 0.0)) + from_sun(at, vec3(0.0, 1.0, 0.0)) + from_fire(at, vec3(0.0, 1.0, 0.0), COLOR.a, 0.0);
 	float along = pow(1.0 - clamp(dot(-look, up), 0.0, 1.0), 1.4);
-	vec3 col = mix(stones, shine, clamp(0.26 + 0.90 * along, 0.0, 1.0)) * mix(0.55, 1.0, COLOR.r);
+	float skin = smoothstep(0.0, 0.30, deep + (n1 - 0.22) * 0.25);        // towards the bank it thins out and only wets the stones
+	vec3 col = mix(stones, shine, clamp(0.26 + 0.90 * along, 0.0, 1.0) * mix(0.18, 1.0, skin)) * mix(0.55, 1.0, COLOR.r);
 	// white water: where it falls, in thin lines where it runs, a broken line along the rim, and on the rings
 	float white = step(0.315, n1 + foam * 0.105) * step(0.05, foam) + step(0.33, n1) * mix(0.35, 0.16, calm);
-	white = max(white, 0.40 * step(deep, 0.045 + n2 * 0.10));
+	white = max(white, 0.40 * step(0.335, n1 + 0.10 * smoothstep(0.16, 0.0, deep)) * step(deep, 0.16));
 	white = max(white, 0.34 * step(0.34, crest + (n1 - 0.24) * 2.6) * step(0.02, crest));
 	vec3 pale = (air * 1.75 + vec3(0.05) * min(1.0, air.g * 12.0)) + from_fire(at, vec3(0.0, 1.0, 0.0), COLOR.a, 0.0) * 0.35;
 	ALBEDO = mix(col, pale, clamp(white, 0.0, 1.0) * 0.8);
