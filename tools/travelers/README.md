@@ -51,6 +51,7 @@ Five that stay (Hassan's "yes", 2026-12-24): `wanderer.py` (giant spoon on the b
 Six grown-ups and two children who live there: `grocer.py` (vegetables took root in its sack), `butcher.py` (wears a fleece so that the sheep don't get suspicious), `stove.py` (sells stoves and has tried them all on), `raker.py` (a heap of leaves with somebody in it), `carrier.py` (wears the bucket that has a hole), `knitter.py` (took the cosy off its own teapot), `children.py ... lamb|sprout`.
 - `python3 village/grocer.py ../../game/assets/travelers/` builds one in 5 to 30 seconds. `--parts` says what every part costs. A quick look from four sides goes to `/tmp/s/NAME.png` (make that folder first).
 - What they share is in `village/people.py`: aprons, leaves, wool, knitting, clogs, what dangles from a belt. The rest is `hooded/common.py`.
+- What they hold (watering can, whetstone, mallet, dented pan, crochet hook, wool basket, rake, bucket, hoop, stick) is one file: `python3 village/things.py OUT_DIR/` makes `village_things.glb` and `.png`; the game takes its parts by name in `game/villagers/things.gd`.
 - In `Figure.KINDS` they say `village = true`: they never come along the road as guests.
 - `stove_door` is a bone of its own, drawn open; `hang_ear_R/_L`, `hang_a` to `hang_d` and `tip` swing by themselves.
 - Neckcloths take `dip`: so much lower in front, or they look into the hood.

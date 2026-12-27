@@ -17,6 +17,7 @@ const LAST := 36999
 const OPENS := 6.0                                           # the hours of the shops
 const SHUTS := 21.0
 const MOVES := 0.35                                          # so long the shutters take, in hours
+const WOOD := 0.038                                          # the top of a cutting board over its zero, and a hair
 const MODEL := "res://market/art/market.glb"
 const PAINT := "res://market/art/market.png"
 
@@ -229,13 +230,32 @@ func hands_over(kind: String, id: int, at: Transform3D) -> void:
 		kitchen.make(kind, id, at).home = cut_home(kind)
 
 
-## Where one goes that somebody forgot, in the shop or on the way: onto the second cutting board, wherever that is. Nobody loses what is paid
+## Where one goes that somebody forgot, in the shop or on the way: onto the second cutting board, wherever that is, along it and right on the wood, for a
+## round hen that falls rolls off. If another one lies there, onto the first board. Nobody loses what is paid
 func cut_home(kind: String) -> Transform3D:
-	var at := Vector3(0.62, Kitchen.TOP, 0.28)
+	var spots: Array[Transform3D] = []
 	for it in kitchen.items:
 		if it.kind == "board" and it.holders.is_empty():
-			at = it.global_position
-	return Transform3D(Basis(Vector3.UP, 0.5) * Basis.from_euler((Cards.all[kind].get("lay", Vector3.ZERO) as Vector3) * PI / 180.0), at + Vector3(0, 0.12, 0))
+			spots.push_front(Transform3D(Basis(Vector3.UP, it.global_rotation.y + PI * 0.5), it.global_position + Vector3.UP * WOOD))
+	if spots.is_empty():
+		spots.append(Transform3D(Basis(), Vector3(0.62, Kitchen.TOP + 0.004, 0.28)))
+	var free := spots.filter(func(t: Transform3D) -> bool: return not _taken(t.origin))
+	return (free[0] if free else spots[0].translated(Vector3.UP * 0.2)) * Stall.lying(kind)
+
+
+func _taken(p: Vector3) -> bool:
+	return kitchen.items.any(func(it: Item) -> bool: return it is Food and it.kind.begins_with("cut_") and it.global_position.distance_to(p) < 0.24)
+
+
+## whoever has it: it lies there and doesn't roll
+func brings_home(it: Item) -> void:
+	it.home = cut_home(it.kind)
+	it.global_transform = it.home
+	it.linear_velocity = Vector3.ZERO
+	it.angular_velocity = Vector3.ZERO
+	it.reset_physics_interpolation()
+	it.sleeping = true
+	Sfx.play("soft", it.home.origin, 0.5)
 
 
 ## what is unpaid and leaves the shop hops back: out of a basket, or a thing by itself
