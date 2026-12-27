@@ -9,6 +9,7 @@ const GREYS := [0.36, 0.50, 0.34, 0.27, 0.17, 0.38, 0.25, 0.19, 0.13, 0.30, 0.46
 static var SPOT := {middle = Vector3(107.0, 0.0, 53.0), reach = Vector2(48.0, 36.0), tall = 17.0, dots = Vector2i(768, 768), map = "res://assets/village/sun.png", crowns = "res://assets/village/crowns.png", crowns_at = Vector4(8.0, -32.0, 180.0, 180.0)}
 const FROM := {"Ground": [16.0, 48.0], "": [20.0, 62.0]}     # metres: from there on a piece wears its plainer shape, and then its plainest (world/fineness.gd)
 const LENS := 360.0                                          # so far the eye reaches in open land
+static var grey := true                                      # until Hassan has said yes to the shapes. REAL=1 in front of a test shows the photo tiles already
 var night: Night
 var shapes := {}                                             # the camp's trees
 var shops := {}                                              # name -> its inside, from game/shops/
@@ -24,10 +25,13 @@ var _folk := []
 
 func _ready() -> void:
 	name = "Village"
-	var pile := Texture2DArray.new()
-	pile.create_from_images(GREYS.map(Clearing._grey))
 	_paint.shader = preload("res://village/village.gdshader")
-	_paint.set_shader_parameter("tiles", pile)
+	if grey and not OS.has_environment("REAL"):
+		var pile := Texture2DArray.new()
+		pile.create_from_images(GREYS.map(Clearing._grey))
+		_paint.set_shader_parameter("tiles", pile)
+	else:
+		_paint.set_shader_parameter("tiles", load("res://assets/village/tiles.png"))
 	night.lit(_paint, SPOT)
 	var place: Node = (load("res://assets/village/village.glb") as PackedScene).instantiate()
 	var skin := PackedVector3Array()
