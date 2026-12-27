@@ -29,11 +29,11 @@ void fragment() {
 	float bite = sqrt(dot(a, GREY)) - 0.38;
 	vec3 col = mix(a, b, step(0.5, COLOR.g - bite * ragged * step(0.01, COLOR.g)));
 	col = mix(col, c, step(0.5, COLOR.b - bite * ragged * step(0.01, COLOR.b)));
-	ALBEDO = col * COLOR.r;
 	vec3 left = past_people(at);
 	float shines = step(abs(wears.x - GLOW), 0.5) * lit;
 	vec3 warm = vec3(1.0, 0.60, 0.28);
 	EMISSION = col * (COLOR.r * left.x * from_sky(face) + mix(0.35, 1.0, COLOR.r) * left.y * from_sun(at, face) + warm * (2.6 * COLOR.a * lamp_power * lit));
-	EMISSION = mix(EMISSION, mix(col * 0.35, warm * 1.25, lamp_power), shines);
+	EMISSION = mix(EMISSION, mix(EMISSION * vec3(0.20, 0.19, 0.15), warm * 1.25, lamp_power), shines);      // by day old glass, smoky and dark
+	ALBEDO = col * COLOR.r * mix(vec3(1.0), vec3(0.20, 0.19, 0.15), shines);
 	FOG = air_to(at, CAMERA_POSITION_WORLD);
 }

@@ -44,3 +44,5 @@ with `people()`, so cooks walk round everybody, the shopkeepers too.
     godot --headless --fixed-fps 30 --path game res://villagers/tests/run.tscn -- grocery       # also: butcher, gear, morning, afternoon, rest, evening, far
     game/villagers/tests/two.sh                                                                 # two players, the second one comes later. Alone on the machine
     BUY="grocery honey 30" godot --write-movie OUT.avi --fixed-fps 30 --path game res://villagers/tests/film_buys.tscn       # buying, the way the player sees it
+
+What they cost, measured in the grey village at noon from three places: 8 to 11 draws and 4,500 to 7,500 triangles, of a limit of 300 and 200,000 for everything (`cost NAME` in show.tscn).

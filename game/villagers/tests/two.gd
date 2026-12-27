@@ -19,6 +19,8 @@ func _ready() -> void:
 		await get_tree().create_timer(6.0).timeout                      # until then its own clock runs, a different day
 		main.go("127.0.0.1")
 	(main.kitchen.get_node("Day") as Day).running = true
+	await get_tree().create_timer(0.5).timeout
+	main.kitchen.my_cook().place = Vector2(100.0, 37.0)                  # among them: from far away they only change their place once a second
 	var ended := 44.0 if a[1] == "host" else 34.0
 	while ended > 0.0:
 		await get_tree().create_timer(0.5).timeout

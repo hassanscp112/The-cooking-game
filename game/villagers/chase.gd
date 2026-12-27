@@ -138,6 +138,7 @@ func lies_at(p: Vector3) -> void:
 	by = null
 	_place = Vector3(p.x, Clearing.high(Vector2(p.x, p.z)), p.z)
 	_tilt = PI / 2
+	hoop.global_transform = _stands()                                    # at once: with both of them out of sight nothing below moves it
 
 
 func _process(dt: float) -> void:

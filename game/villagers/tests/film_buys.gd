@@ -107,7 +107,9 @@ func _film() -> void:
 	var hung: Node3D = s.root.hung.get(id) if a[0] == "gear" else null
 	if hung:                                                             # and up there it comes down
 		await wait(1.5)
-		await glide(purse, (hung.global_position * 0.6 + face.call() * 0.4), 0.7)
+		var shape := hung.find_children("*", "MeshInstance3D", true, false)
+		var body: MeshInstance3D = hung if hung is MeshInstance3D else shape[0]
+		await glide(purse, body.global_transform * body.mesh.get_aabb().get_center() - Vector3(0, 0.25, 0), 0.7)
 		await wait(2.0)
 		await glide(purse, face.call(), 0.7)
 	await wait(4.2 if a.size() < 4 else float(a[3]))
