@@ -1,0 +1,42 @@
+{
+ "note": "The first village, in metres of the same world as the camp: [x, z], x to the east, z to the south. One street climbs from the roofed bridge over the brook, past the butcher, the grocery and the bread oven, to the gear maker at the top; a garden lane leads back down behind the houses, and between grocery and washer a stepped passage joins the two. Move things here, then run build.py.",
+ "frame": "A house's own frame: zero on the floor in the middle of the inside, +z out of the front door, +x to the right for somebody who stands in the street and looks at the front. turn is rotation.y in degrees. inside: along x, along z. high: the floor above the world's zero, level with the threshold. openings: side, from and to along the wall in that frame, low and high above the floor.",
+ "road_half": 1.5,
+ "road": [[22.6, 37.2], [24.6, 41.2], [27.8, 45.2], [32.4, 47.8], [37.6, 48.9], [43.4, 48.3], [49.8, 46.9], [53.6, 45.6], [57.6, 44.9], [61.4, 43.0], [64.6, 39.6], [68.6, 37.0], [74.4, 35.9], [80.2, 37.0], [84.6, 40.2], [86.6, 44.6], [89.0, 49.4], [93.6, 52.6], [99.0, 53.6], [105.0, 52.0]],
+ "road_high_note": "how high the road lies: [metres along it from its first point, height]",
+ "road_high": [[0, 1.19], [18, 1.05], [23, 1.35], [31, 1.35], [36, 1.20], [41, 1.40], [47, 2.05], [52, 2.75], [57, 3.10], [63, 3.40], [69, 4.30], [73, 4.95], [77, 5.20], [84, 5.25], [92, 5.7], [104, 6.4]],
+ "bridge": {"from": [43.3, 48.35], "to": [49.9, 46.85], "wide": 2.7},
+ "lane": {"wide": 1.9, "line": [[86.0, 45.0], [84.8, 48.8], [80.6, 52.0], [74.6, 53.2], [68.0, 52.2], [62.8, 49.6], [59.8, 46.2]], "high": [[0, 5.2], [5, 4.6], [12, 3.7], [20, 2.75], [28, 1.95], [34, 1.55], [38, 1.45]]},
+ "steps": {"wide": 1.7, "line": [[72.6, 37.4], [74.2, 40.6], [75.6, 44.0], [76.2, 48.2], [76.2, 52.4]], "high": [[0, 3.2], [5, 3.2], [9.5, 3.55], [13, 3.3], [16, 3.0]]},
+ "brook": {"half": 1.1, "level": -0.15, "line": [[53.0, 22.0], [50.0, 28.0], [47.2, 34.0], [46.2, 41.0], [46.7, 47.6], [47.6, 52.0], [50.2, 55.8], [55.0, 58.2], [61.0, 60.2], [68.0, 63.4], [75.0, 68.0]]},
+ "places": [
+  {"name": "foot", "at": [56.6, 45.6], "half": [4.0, 2.4], "turn": 10, "high": 1.40},
+  {"name": "oven", "at": [70.4, 35.0], "half": [4.8, 3.6], "turn": 5, "high": 3.15},
+  {"name": "yard", "at": [87.4, 42.6], "half": [3.8, 5.4], "turn": 0, "high": 5.20}
+ ],
+ "houses": [
+  {"name": "butcher", "shop": true, "at": [54.2, 51.6], "turn": 183, "inside": [5.4, 4.6], "wall": 0.45, "walls_high": 2.6, "high": 1.40,
+   "openings": [{"side": "front", "kind": "door", "from": -2.3, "to": -0.8, "low": 0, "high": 2.35}, {"side": "front", "kind": "hatch", "from": 0.2, "to": 2.0, "low": 0.9, "high": 2.1},
+    {"side": "left", "kind": "water", "from": -1.75, "to": -1.35, "low": 0.55, "high": 0.95}, {"side": "right", "kind": "water", "from": -1.75, "to": -1.35, "low": 0.35, "high": 0.75}],
+   "keeper": [0.2, -1.55, 0]},
+  {"name": "grocery", "shop": true, "at": [69.2, 43.8], "turn": 213, "inside": [6.4, 5.0], "wall": 0.30, "walls_high": 2.6, "high": 2.95,
+   "openings": [{"side": "front", "kind": "door", "from": -2.9, "to": -1.4, "low": 0, "high": 2.35}, {"side": "front", "kind": "hatch", "from": -0.4, "to": 2.0, "low": 0.9, "high": 2.1}],
+   "tree": [2.45, -1.75, 0.35], "keeper": [-0.8, -1.7, 0]},
+  {"name": "gear", "shop": true, "at": [94.6, 42.4], "turn": 270, "inside": [9.0, 7.0], "wall": 0.30, "walls_high": 3.4, "ridge": 5.6, "high": 5.25,
+   "openings": [{"side": "front", "kind": "gate", "from": -2.4, "to": 0.6, "low": 0, "high": 2.8}, {"side": "front", "kind": "hatch", "from": 1.8, "to": 3.6, "low": 0.9, "high": 2.1}],
+   "keeper": [1.6, -2.55, 0]},
+  {"name": "keeper", "what": "the bridge keeper's narrow house, tall and leaning over the road", "at": [51.7, 40.3], "turn": -8, "inside": [3.8, 3.8], "wall": 0.30, "walls_high": 4.6, "high": 1.45},
+  {"name": "sleeper", "what": "long and low, its straw pulled down over its eyes", "at": [60.4, 36.4], "turn": 45, "inside": [8.0, 4.2], "wall": 0.30, "walls_high": 1.9, "high": 2.30},
+  {"name": "bees", "what": "the beekeeper's round house, itself a straw hive", "at": [76.8, 29.6], "turn": -8, "round": 2.7, "inside": [5.4, 5.4], "wall": 0.35, "walls_high": 2.0, "high": 3.75},
+  {"name": "two", "what": "two neighbours under one roof, one half combed and one half shaggy", "at": [86.0, 32.0], "turn": -28, "inside": [8.4, 4.4], "wall": 0.30, "walls_high": 2.4, "high": 4.90},
+  {"name": "washer", "what": "washes the village's hoods, they dry on lines behind the house", "at": [80.8, 43.4], "turn": 170, "inside": [4.4, 4.2], "wall": 0.30, "walls_high": 2.5, "high": 4.25}
+ ],
+ "oven": {"at": [69.6, 31.6], "turn": 5, "r": 1.55, "high": 3.15},
+ "hay": {"at": [81.4, 56.4], "turn": -12, "size": [4.6, 3.6], "high": 3.4},
+ "way_on": {"note": "the road to the bigger places. A gate like the camp's, shut until there are any", "at": [94.4, 52.9]},
+ "bounds": [[20.4, 30.9, 2.8], [24.6, 34.4, 2.6], [28.6, 39.4, 2.4], [33.4, 42.4, 2.2], [38.4, 43.2, 2.0], [42.4, 41.0, 1.6], [43.8, 36.0, 1.8], [46.0, 31.0, 2.4], [51.0, 31.0, 2.4], [53.6, 33.4, 2.2], [58.4, 31.0, 2.6], [64.6, 28.4, 3.0], [70.0, 27.2, 3.2], [76.0, 25.0, 3.2], [82.6, 25.6, 3.4], [90.0, 27.8, 3.4], [93.0, 33.0, 3.4], [94.6, 36.4, 3.2], [100.6, 36.8, 3.0], [101.0, 48.4, 2.6], [97.6, 50.2, 2.6], [96.2, 55.6, 2.4], [91.4, 55.8, 2.0], [87.4, 59.4, 1.6], [80.0, 61.2, 1.4], [73.0, 60.6, 1.2], [68.4, 61.4, 1.2], [62.0, 63.6, 1.6], [54.0, 61.4, 2.0], [47.8, 58.2, 2.2], [44.0, 53.6, 2.0], [40.0, 52.8, 2.0], [35.0, 52.4, 2.0], [29.6, 50.2, 2.2], [25.0, 46.4, 2.4], [21.4, 41.4, 2.6], [18.4, 36.2, 2.8], [16.8, 32.4, 2.8]],
+ "people_note": "for the shopkeepers' thread: seats as [x, z, turn in degrees, height of the seat], loops as places one after the other, tree: where leaves fall and get raked",
+ "seats": [[66.2, 34.2, 60, 0.45], [71.6, 30.4, -30, 0.45], [62.6, 40.6, 45, 0.45], [58.2, 47.9, 180, 0.45]],
+ "loops": {"round the houses": [[57.0, 45.4], [61.6, 42.8], [65.0, 39.2], [69.0, 36.4], [74.4, 35.8], [80.2, 37.0], [84.6, 40.4], [86.0, 44.6], [84.6, 48.8], [80.6, 52.0], [74.6, 53.2], [68.0, 52.2], [62.8, 49.6], [59.8, 46.4]], "short": [[69.8, 35.6], [73.0, 37.6], [74.4, 41.0], [75.6, 44.4], [76.2, 48.4], [75.8, 52.6], [68.0, 52.2], [62.8, 49.6], [59.8, 46.4], [61.6, 42.8], [65.0, 39.2]]},
+ "raking": [70.6, 49.8]
+}
