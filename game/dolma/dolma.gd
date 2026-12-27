@@ -28,6 +28,7 @@ var _t := 0.0
 var packs := {}                  # vessel id -> Pack: what is packed in the pot, and the cake on the tray
 var flips := {}                  # pot id -> PotFlip: the tray lies on it, or it lies on the tray
 var _views := {}                 # vessel id -> PackView
+var _bed_top := {}               # and how high the rolls were when that was made
 var _beds := {}                  # vessel id -> what other things lie on in there
 
 
@@ -293,6 +294,7 @@ func _pot_does(v: Item, what: String, a: Array) -> void:
 				if from.empty():
 					_forget(v.id)
 				else:
+					_views[v.id].tumbles(from.settled(), 0.4)
 					_bedding(v)
 		"press":
 			if a.size() == 1 and a[0] is float and packs.has(v.id):
@@ -580,9 +582,12 @@ func _cooks(dt: float) -> void:
 		p.plate = plate
 		if plate and not p.cake:
 			p.flatten()
-		if absf(p.top() - was) > 0.0005:
+		if absf(p.top() - float(_bed_top.get(id, was))) > 0.0005:
+			var up := p.top() - float(_bed_top.get(id, was))
 			_bedding(v)
 			for it in kitchen.riders(v):
+				if up > 0.0 and it.mine():                   # they lift what lies on them, asleep or not
+					it.global_position.y += up
 				it.sleeping = false
 	_truth += dt
 	if _truth > 2.0 and kitchen.host() and kitchen.linked() and not multiplayer.get_peers().is_empty():
@@ -750,6 +755,7 @@ func _bedding(v: Item) -> void:
 		v.add_child(c)
 		_beds[v.id] = c
 	var tall := maxf((p.top() if weight_on(v) else p.level()) - p.low, 0.012)
+	_bed_top[v.id] = p.top()
 	c.disabled = false
 	c.shape.radius = p.r - 0.004
 	c.shape.height = tall
@@ -830,6 +836,7 @@ func _forget(id: int) -> void:
 	packs.erase(id)
 	_meals.erase(id)
 	_takes.erase(id)
+	_bed_top.erase(id)
 	if _views.has(id) and is_instance_valid(_views[id]):
 		_views[id].queue_free()
 	_views.erase(id)

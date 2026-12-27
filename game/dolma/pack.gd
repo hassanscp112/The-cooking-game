@@ -178,6 +178,22 @@ func _raise(w: Wrap, t: Transform3D) -> void:
 				_h[c] = maxf(_h[c], t.origin.y + s.y * sqrt(maxf(0.0, 1.0 - off * off)) * 0.94)
 
 
+## some were taken away: where the others come to lie now. Nothing goes up, and what still lies on something stays
+func settled() -> Array[Transform3D]:
+	var to := at.duplicate()
+	var order := range(what.size())
+	order.sort_custom(func(a: int, b: int) -> bool: return at[a].origin.y - size(what[a]).y < at[b].origin.y - size(what[b]).y)
+	_ground()
+	for i: int in order:
+		var s := size(what[i])
+		var x := at[i].basis.x
+		var y := rest(Vector2(at[i].origin.x, at[i].origin.z), atan2(-x.z, x.x), s, what[i].wide(), 0) + s.y * 0.94
+		if y < at[i].origin.y - 0.004:
+			to[i].origin.y = y
+		_raise(what[i], to[i])
+	return to
+
+
 func heights() -> void:
 	_ground()
 	for i in what.size():

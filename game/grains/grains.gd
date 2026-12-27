@@ -372,7 +372,10 @@ func _washes(it: Item, l: Lot, where: Vector2, way: Vector2, len: float) -> void
 	var ml := off * l.grains() * 0.22
 	_soup.turn(it, "water", "starch", ml)
 	if f and off > 0.002:
-		f.drop(where / wide * 0.95 + Vector2(_rng.randf_range(-0.1, 0.1), _rng.randf_range(-0.1, 0.1)), _rng.randf_range(0.10, 0.22), Color(0.93, 0.92, 0.87), clampf(off * 14.0, 0.15, 0.8))
+		var white := Color(0.97, 0.94, 0.86)
+		f.drop(where / wide * 0.95 + Vector2(_rng.randf_range(-0.1, 0.1), _rng.randf_range(-0.1, 0.1)), _rng.randf_range(0.10, 0.22), white, clampf(off * 14.0, 0.15, 0.8))
+		for k in 2:                                          # and all of it gets cloudy
+			f.drop(Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(0.2, 0.9), _rng.randf_range(0.35, 0.60), white, clampf(off * 16.0, 0.12, 0.55))
 		f.goal = b.colour()
 
 

@@ -8,7 +8,7 @@ var soup: Liquids
 
 
 func tests() -> Array[Callable]:
-	return [_rolling, _by_clicks, _vegetables, _packing, _cooking_dolma, _burning, _washing, _cooking_rice, _turning_rice, _turning_dolma, _serving, _saffron, _late_friend, _with_a_finger]
+	return [_rolling, _by_clicks, _vegetables, _packing, _cooking_dolma, _burning, _washing, _cooking_rice, _turning_rice, _turning_dolma, _sharing, _under_the_plate, _serving, _saffron, _late_friend, _with_a_finger]
 
 
 func find() -> void:
@@ -64,6 +64,11 @@ func what() -> Array:
 
 func lid_off() -> void:
 	thing("cloth_lid").global_transform = Transform3D(Basis(), Vector3(0.0, Kitchen.TOP + 0.05, 0.55))
+
+
+func lid_on() -> void:
+	var pot := thing("wide_pot")
+	thing("cloth_lid").global_transform = pot.global_transform * Transform3D(Basis(), Vector3(0, DolmaStation._rim(pot) + 0.001, 0))
 
 
 func board() -> RollBoard:
@@ -297,6 +302,7 @@ func _cooking_rice() -> void:
 	var pot := thing("wide_pot")
 	g._arrive(pot.id, Lot.handful({rice = 700.0}, {starch = 0.2}), Vector2.ZERO, 0.13)
 	soup.fill(pot, {water = 1150.0}, 20.0)
+	lid_on()
 	d.goal = 0.75
 	await wait(0.5)
 	var l := g.lot(pot)
@@ -377,6 +383,83 @@ func _turning_dolma() -> void:
 	check("and none is left in the pot", not d.packs.has(thing("wide_pot").id) or d.packs[thing("wide_pot").id].empty())
 
 
+## several travelers eat from the big tray: the host takes one roll after another off it, or fingers full of rice
+func _sharing() -> void:
+	await again()
+	var tray := thing("big_tray")
+	check("an empty tray is nothing to sit round", Feast.food(k, tray) == null)
+	packed(20)
+	var fl := PotFlip.new()
+	fl.pot = thing("wide_pot").id
+	fl.tray = tray.id
+	fl.base = thing("wide_pot").global_transform
+	fl.high = DolmaStation._rim(thing("wide_pot"))
+	d._turned_over(fl)
+	d._opens(fl, 0.95, 7, 0.4)
+	thing("cloth_lid").global_position = Vector3(0.0, Kitchen.TOP + 0.05, 0.55)
+	await wait(1.5)
+	check("cooked dolma on it is", Feast.ready(k, tray), Dish.of(k, tray))
+	var food := Feast.food(k, tray)
+	var side := tray.global_position + Vector3(0.6, 0, 0)
+	for i in 20:
+		var p: Vector2 = food.next_bite(side)
+		if i == 0:
+			check("the first one is on the eater's own side", p.x > 0.02, p)
+			var bit: Node3D = food.mouthful(p)
+			check("a roll is what the fingers bring up", bit is WrapsView, bit)
+			bit.free()
+		Feast.part(k, tray).bite(food, p, Feast.WIDE)
+		await wait(0.05)
+		if i == 9:
+			check("half of them are left", absf(food.left() - 0.5) < 0.01, food.left())
+			check("and nothing hangs in the air", _hangs(d.packs[tray.id]) < 0.03, _hangs(d.packs[tray.id]))
+	check("they eat until the tray is empty", Feast.food(k, tray) == null and not d.packs.has(tray.id))
+	g._arrive(tray.id, Lot.handful({rice = 400.0}, {starch = 0.2, done = 1.0, drunk = 500.0, heat = 70.0}), Vector2.ZERO, 0.12)
+	await wait(1.0)
+	food = Feast.food(k, tray)
+	check("rice works the same way", food is HeapView, food)
+	var was := g.lot(tray).heap.ml
+	for i in 5:
+		Feast.part(k, tray).bite(food, food.next_bite(side), Feast.WIDE)
+		await wait(0.05)
+	check("every handful is gone from it", absf(was - g.lot(tray).heap.ml - 5.0 * Grains.FINGERS) < 25.0, [was, g.lot(tray).heap.ml])
+
+
+## how far the worst piece is over whatever is under it
+func _hangs(p: Pack) -> float:
+	var worst := 0.0
+	for i in p.what.size():
+		var under := p.low
+		for j in p.what.size():
+			if j != i and p.at[j].origin.y < p.at[i].origin.y and Vector2(p.at[j].origin.x - p.at[i].origin.x, p.at[j].origin.z - p.at[i].origin.z).length() < 0.055:
+				under = maxf(under, p.at[j].origin.y + Pack.size(p.what[j]).y)
+		worst = maxf(worst, p.at[i].origin.y - Pack.size(p.what[i]).y - under)
+	return worst
+
+
+## the clay plate goes onto the rolls: nothing sticks through it, and it stays there while they swell
+func _under_the_plate() -> void:
+	await again()
+	lid_off()
+	var pot := thing("wide_pot")
+	var p := packed(34, 0.0)
+	soup.fill(pot, {sour_red = 900.0}, 90.0)
+	await wait(0.3)
+	var plate := thing("pot_weight")
+	plate.global_transform = pot.global_transform * Transform3D(Basis(), Vector3(0, p.top() + 0.01, 0))
+	d.goal = 0.8
+	await wait(1.5)
+	check("the plate lies on them", d.weight_on(pot))
+	var under := func() -> float: return plate.global_position.y - pot.global_position.y - p.top()
+	check("and nothing sticks through it", under.call() > -0.003, under.call())
+	Engine.time_scale = 4.0
+	await wait(30.0)
+	Engine.time_scale = 1.0
+	await wait(0.6)
+	check("also when they have swollen", under.call() > -0.004 and d.weight_on(pot), [under.call(), p.top()])
+	check("and all of them are done together", p.done() > 0.3, p.done())
+
+
 func _serving() -> void:
 	await _turning_dolma()
 	var pot := thing("wide_pot")
@@ -389,6 +472,8 @@ func _serving() -> void:
 	check("and goes down where the tray stood", f.hand().held == null and Vector2(pot.global_position.x, pot.global_position.z).distance_to(d.BENCH) < 0.1, [what(), pot.global_position])
 	var tray := thing("big_tray")
 	var t: Pack = d.packs[tray.id]
+	thing("pot_weight").global_transform = Transform3D(Basis(), Vector3(0.3, Kitchen.TOP + 0.05, 0.55))      # it lies on the plates until a pot needs it
+	await wait(0.3)
 	await by(0.65, -0.72, thing("plate", 3))
 	await click()
 	await wait(0.8)
