@@ -1,4 +1,4 @@
-"""For buying in the village: the small leather purse, the slate for prices, and a plain wooden tag for a station that has no carved one.
+"""For buying in the village: the small leather purse, the slate for prices, a plain wooden tag for a station, and the cloth that closes a honey pot.
    python3 tools/art/market.py SCANS_DIR game/market/art
 Shapes in centimetres, saved in metres, Y up. The purse stands on the ground, its mouth on top. Slate and tag: their middle is zero, their faces look along Z, and what stands
 on a slate can be read from both sides (its picture is drawn in the game, see Stall.chalk)."""
@@ -129,6 +129,37 @@ sheet[S:S + 32, :32] = cloth
 cuv = np.stack([(1 + np.clip(cu[:, 0], 0, 1) * 30) / (S * 2), (S + 1 + (cu[:, 1] % 1.0) * 30) / (S * 2)], -1)
 g.add('Pouch', np.concatenate([v, cv]) / 100, np.concatenate([n, normals(cv, ct)]), np.concatenate([uv * S / (S * 2), cuv]), np.concatenate([idx, ct + len(v)]), 0)
 print('Pouch', len(idx) + len(ct))
+
+
+def cloth(p):
+    """tied over the rim of the honey pot, zero is the ground the pot stands on"""
+    x, y, z = p[..., 0], p[..., 1], p[..., 2]
+    a, r = np.arctan2(z, x), np.hypot(x, z)
+    skirt = 5.35 + 1.5 * np.clip((9.9 - y) / 1.6, 0, 1) ** 1.3 * (1 + .16 * np.cos(a * 11 + .6)) - .22 * np.exp(-((y - 10.0) / .35) ** 2)
+    top = 11.35 + .45 * np.clip(1 - (r / 5.2) ** 2, 0, 1) + .12 * np.cos(a * 5 + 2.) * np.clip(r / 5., 0, 1)
+    f = np.maximum(r - skirt, y - top)
+    f = np.maximum(f, 8.35 + .25 * np.cos(a * 11 + .6) - y)
+    return np.maximum(f, -np.maximum(r - skirt + .35, y - top + .5))
+
+
+cv2, ct2 = mesh(cloth, (-8, 7.5, -8), (8, 12.6, 8), .2, 520)
+cn2 = normals_of(cloth, cv2, .1)
+m, idx, uv = unwrap(cv2, ct2, 2, 96)
+cv2, cn2 = cv2[m], cn2[m]
+ao = occlusion(cloth, cv2, cn2, 1.2)
+linen = scans.Scan(os.path.join(SCANS, 'cloth_linen'), .8, .86, (1.10, .96, .74), size=192)
+twine = lambda p: np.exp(-((p[:, 1] - 10.0) / .32) ** 2)
+
+
+def paint_cloth(at):
+    c = linen.on(at['p'], at['n'], 1 / 12.) * (.42 + .58 * at['ao'])[:, None]
+    k = np.clip(twine(at['p']) * 1.4, 0, 1)[:, None]
+    return c * (1 - k) + k * V3(.30, .21, .12) * (.8 + .4 * N.fbm(at['p'] * 3.1, 1., 2))[:, None]
+
+
+sheet[S:S + 96, S:S + 96] = bake(96, uv, idx, dict(p=cv2, n=cn2, ao=ao), paint_cloth)
+g.add('Cloth', cv2 / 100, cn2, (uv * 96 + S) / (S * 2), idx, 0)
+print('Cloth', len(idx))
 
 
 def board(name, w, h, d, face, edge, corner=0.):

@@ -23,6 +23,7 @@ const PAINT := "res://market/art/market.png"
 var kitchen: Kitchen
 var stalls := {}                                             # name -> Stall
 var _next := FIRST
+var _told := {}                                              # what is known of shops this device hasn't opened yet
 var _asked := 0                                              # coins the host hasn't answered yet
 
 
@@ -46,7 +47,9 @@ static func _cards() -> void:
 			var c: Dictionary = Cards.all[line.thing].duplicate()
 			for k: String in ["dry", "holds", "filled", "refills", "spout", "most"]:      # they are closed: what is in them comes out at the cart
 				c.erase(k)
-			if not c.get("two", false) and id != "honey":     # and small ones fit into the basket
+			if id == "honey":
+				c.own = "res://market/honey.gd"
+			elif not c.get("two", false):                     # and small ones fit into the basket
 				c.trug = true
 			Cards.all[kind] = c
 
@@ -96,6 +99,9 @@ func open_stall(shop: String, root: Node3D, keeper: Object = null) -> Stall:
 	s.keeper = keeper
 	stalls[shop] = s
 	add_child(s)
+	if _told.has(shop):                                      # somebody has already said how it is there
+		s.unpack(_told[shop])
+		_told.erase(shop)
 	return s
 
 
@@ -272,6 +278,9 @@ func pack() -> Dictionary:
 
 func unpack(w: Dictionary) -> void:
 	_asked = 0
+	_told = {}
 	for shop: String in w:
 		if stalls.has(shop):
 			stalls[shop].unpack(w[shop])
+		else:
+			_told[shop] = w[shop]
