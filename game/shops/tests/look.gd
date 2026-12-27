@@ -62,6 +62,7 @@ func _ready() -> void:
 			cam.fov = c[6]
 			var h: Transform3D = shops[what].global_transform
 			cam.look_at_from_position(h * Vector3(c[0], c[1], c[2]), h * Vector3(c[3], c[4], c[5]))
+			await get_tree().create_timer(0.6 if there else 0.01).timeout      # the village looks only now and then how near one is, before it shows a room
 			await get_tree().process_frame
 			for i in 3:
 				RenderingServer.force_draw(false)
