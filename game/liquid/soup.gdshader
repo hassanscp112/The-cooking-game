@@ -54,12 +54,18 @@ void vertex() {
 	const float STEP_ = 0.03;
 	vec2 g = vec2(high(p + vec2(STEP_, 0.0)) - h, high(p + vec2(0.0, STEP_)) - h) / STEP_;
 	g -= p * edge * 0.9 * (1.0 - thick * 0.5);                 // it creeps up the wall a little
-	for (int i = 0; i < laid_count; i++) {                      // it lies still on what it carries: small waves don't wash over a slice
+	float still = 0.0;                                          // it lies still on what it carries: small waves don't wash over a slice
+	vec2 there = vec2(0.0);                                     // between two of them the nearer one says how high
+	for (int i = 0; i < laid_count; i++) {
 		vec2 d = (p - laid[i].xy) / max(laid[i].z, 0.001);
-		float on = 1.0 - smoothstep(1.2, 2.8, dot(d, d));
-		h = mix(h, laid[i].w, on);
-		g *= 1.0 - on;
+		float q = dot(d, d);
+		float on = 1.0 - smoothstep(1.2, 2.8, q);
+		still = max(still, on);
+		q = q * q + 0.02;
+		there += vec2(laid[i].w, 1.0) * on / (q * q);
 	}
+	h = mix(h, there.x / max(there.y, 0.0001), still);
+	g *= 1.0 - still;
 	h = min(h, mix(0.5, lip, smoothstep(0.55, 0.93, length(p))));
 	VERTEX.y = h + edge * min(0.018, lip * 0.3);
 	VERTEX.xz *= 1.0 + clamp(h, -0.4, 0.4) * flare;             // up the wall there is more room, down there is less
@@ -190,5 +196,7 @@ void light() {
 	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * clamp(d * 0.75 + 0.25, 0.0, 1.0) / PI;
 	vec3 h = normalize(LIGHT + VIEW);
 	float moon = LIGHT_IS_DIRECTIONAL ? 1.0 : 0.0;             // as wide as the lantern's its blue light would make a bowl of soup grey
-	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * pow(max(dot(NORMAL, h), 0.0), mix(60.0, 500.0, moon)) * vec3(0.13, 0.12, 0.15);
+	// narrow, and warm on what is not clear: a wide white one lay on the soup like milk
+	float milky = smoothstep(0.12, 0.42, cloud);
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * pow(max(dot(NORMAL, h), 0.0), mix(mix(90.0, 260.0, milky), 500.0, moon)) * mix(vec3(0.13, 0.12, 0.15), vec3(0.17, 0.13, 0.085), milky);
 }

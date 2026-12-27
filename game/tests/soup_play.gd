@@ -60,6 +60,12 @@ func _do(c: String) -> void:
 			for o in main.kitchen.items:
 				if o.kind == w[1]:
 					Morsels.at(main.kitchen).tell(o, {done = float(w[2])})
+		"swims":                                            # how every piece swims: how deep, how slanted, and how high the soup stands there
+			var by: Liquids = main.kitchen.get_node("Liquids")
+			for b in by.bits.things.values():
+				var top: Surface = by.tops.get(b.home)
+				if top and not b.falls:
+					print("SWIMS %d %s p %.2f %.2f size %.3f level %.4f sink %.2f dive %.4f heap %.4f flat %.4f slant %.2f" % [b.thing.id, b.thing.kind, b.p.x, b.p.y, b.size / top.wide, b.level, b.sink, b.dive, b.heap, b.flat, b.lean.y.angle_to(Vector3.UP)])
 		"lies":                                             # where every piece of food lies in the pot, and how far the wall is there
 			var pot := thing("pot")
 			var h := Hollow.of(pot)

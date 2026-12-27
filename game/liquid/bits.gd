@@ -488,7 +488,8 @@ func _swim(v: Item, mine: Array, dt: float, wild: bool) -> void:
 			b.sink = maxf(b.sink - dt * 0.9, 0.0)
 		b.level = lerpf(b.level, b.lift, up)
 		b.heap = lerpf(b.heap, b.heaps, up * 0.5)
-		var y := high + b.level + b.ride + b.heap + sin(t * 1.9 + b.seed_) * bobs - b.sink * b.down
+		var bob := sin(t * 1.9 + b.seed_) * bobs
+		var y := high + b.level + b.ride + b.heap + bob - b.sink * b.down
 		if b.thing:
 			b.dive_v += (-b.dive * 110.0 - b.dive_v * 7.0) * dt
 			b.dive += b.dive_v * dt
@@ -517,7 +518,7 @@ func _swim(v: Item, mine: Array, dt: float, wild: bool) -> void:
 				mm.set_instance_color(b.row, c)
 				mm.set_instance_custom_data(b.row, Color(level, 0, warm, 0))
 			if wet and level > -size and level < size * 1.2:
-				laid.append(Vector4(p.x, p.y, size * (1.0 - b.sink) / wide, b.level / wide))
+				laid.append(Vector4(p.x, p.y, size * (1.0 - b.sink) / wide, (b.level + bob) / wide))      # the soup goes up and down with it, or it would wash over a slice
 	top.lay(laid)
 
 
