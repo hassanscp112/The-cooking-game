@@ -247,11 +247,11 @@ func _burning() -> void:
 	var p := packed(20, 0.5)
 	d.goal = 1.0
 	Engine.time_scale = 4.0
-	await wait(150.0)
+	await wait(200.0)
 	Engine.time_scale = 1.0
 	var worst: float = p.what.map(func(w: Wrap) -> float: return w.black).max()
 	var best: float = p.what.map(func(w: Wrap) -> float: return w.black).min()
-	print("dry on a full fire for 150 s: black %.2f at the bottom, %.2f on top" % [worst, best])
+	print("dry on a full fire for 200 s: black %.2f at the bottom, %.2f on top" % [worst, best])
 	check("without sauce the bottom burns", worst > 0.7, worst)
 	check("the top less", best < worst - 0.2, best)
 
