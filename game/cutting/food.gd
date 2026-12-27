@@ -189,7 +189,7 @@ func _fly(yes: bool) -> void:
 
 func settle() -> void:
 	super.settle()
-	if _flies and mine():
+	if _flies and (mine() or on_body):                       # what was hung up somewhere doesn't fly any more, or a friend's brush went through the roast
 		_flies = false
 	if _flies and collision_layer == LAYER:
 		collision_layer = 0
