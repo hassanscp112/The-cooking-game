@@ -43,6 +43,7 @@ class One:
 	var lean := STICK
 	var thick := 0.013
 	var pot: Item                    # what the ladle is in
+	var astray := 0.0                # seconds: so long your hand is somewhere else than in that pot
 	var picks := 0.0
 
 var cook: VrCook
@@ -274,14 +275,14 @@ func _fits(o: One, it: Item, g: Transform3D) -> Transform3D:
 
 # ---------------------------------------------------------------- going there without going through anything
 
-## where it would like to be: where your own hand is. What held it up lets go softly, it doesn't snap back
-func _wish(o: One, dt: float) -> Transform3D:
-	return Transform3D(o.real.basis, o.real.origin + o.lag * exp(-dt * AGAIN))
+## What held it up lets go softly, it doesn't snap back
+func _wish(o: One, want: Transform3D, dt: float) -> Transform3D:
+	return Transform3D(want.basis, want.origin + o.lag * exp(-dt * AGAIN)) if o.lag.length_squared() > 0.000001 else want
 
 
 func _empty(o: One, dt: float) -> void:
 	_dress(o, o.arm.hand(o.hand, o.at, false))
-	o.hand.aim = _go(o, _wish(o, dt), dt, SLOW if o.near and not o.closed else 1.0)
+	o.hand.aim = _go(o, o.real, dt, SLOW if o.near and not o.closed else 1.0)
 
 
 func _hold(o: One, dt: float) -> void:
@@ -290,11 +291,11 @@ func _hold(o: One, dt: float) -> void:
 	if h._bar:
 		h.fingers.fist(o.thick, clampf(o.lean, 0.0, Grips.LEAN))
 	var back := h.grip.affine_inverse()
-	var want := (_wish(o, dt) * back).orthonormalized()
+	var want := (o.real * back).orthonormalized()
 	if it.kind in _cuts().BLADES:
 		want = _blade(it, want)
 	elif it.kind == "ladle":
-		want = _in_the_pot(o, it, want)
+		want = _in_the_pot(o, it, want, dt)
 	var own := o.arm.hand(h, o.at, not h._bar.is_empty())
 	var thing := _shapes_of(it)
 	_dress(o, own + _placed(thing[0], back), own + _placed(thing[1], back) if thing[0] != thing[1] else [])
@@ -322,7 +323,7 @@ func _both(it: Item, dt: float) -> void:
 	p.begin = false
 	p.solid.dress([])
 	_dress(o, thing[0] + own, thing[1] + own)
-	var got := o.solid.go(Transform3D(to.basis, to.origin + o.lag * exp(-dt * AGAIN)), _not_in_the_way(o), dt)
+	var got := o.solid.go(_wish(o, to, dt), _not_in_the_way(o), dt)
 	o.lag = got.origin - to.origin
 	_feel(o)
 	for q in [o, p]:
@@ -348,12 +349,12 @@ func _dress(o: One, parts: Array, walls := []) -> void:
 
 func _go(o: One, to: Transform3D, dt: float, push := 1.0) -> Transform3D:
 	var skip := _not_in_the_way(o)
-	o.at = o.solid.go(to, skip, dt, push)
+	o.at = o.solid.go(_wish(o, to, dt), skip, dt, push)
 	_feel(o)
-	o.held_up = o.held_up + dt if o.at.origin.distance_to(to.origin) > LOST * 0.5 and o.at.origin.distance_to(o.real.origin) > LOST else 0.0
+	o.held_up = o.held_up + dt if o.at.origin.distance_to(to.origin) > LOST else 0.0
 	if o.held_up > LONG:
-		_another_way(o, Transform3D(to.basis, o.real.origin + to.origin - _wish(o, dt).origin), skip, dt)
-	o.lag = o.at.origin - o.real.origin
+		_another_way(o, to, skip, dt)
+	o.lag = o.at.origin - to.origin
 	return o.at
 
 
@@ -548,8 +549,10 @@ func _blade(it: Item, at: Transform3D) -> Transform3D:
 
 
 ## The bowl of a ladle that went in over the rim stays inside until it is lifted out over it again, and its stick leans on the rim, not through it
-func _in_the_pot(o: One, it: Item, at: Transform3D) -> Transform3D:
+func _in_the_pot(o: One, it: Item, at: Transform3D, dt: float) -> Transform3D:
 	var p := at.origin
+	var leans := 1.0 - clampf(at.basis.y.y, -1.0, 1.0) ** 2        # held slanted, its lowest place is the side of the bowl
+	var low := sqrt((it.deep() ** 2) * (1.0 - leans) + (it.round_part() ** 2) * leans)
 	if not is_instance_valid(o.pot):
 		o.pot = null
 	if o.pot == null and o.hand._shift >= 1.0:                 # while it still turns into the fist it goes nowhere
@@ -574,9 +577,11 @@ func _in_the_pot(o: One, it: Item, at: Transform3D) -> Transform3D:
 			wide = lerpf(wall[i][0], wall[i + 1][0], clampf((deep - float(wall[i][1])) / maxf(0.001, float(wall[i + 1][1]) - float(wall[i][1])), 0.0, 1.0))
 	var room := maxf(0.01, wide - it.round_part() - 0.004)
 	var off := Vector2(p.x - c.x, p.z - c.z).limit_length(room)
-	var q := Vector3(c.x + off.x, maxf(p.y, c.y + float(v.card.solid[0].floor) + it.deep() + 0.004), c.z + off.y)
-	if q.distance_to(p) > ASTRAY and it.global_position.distance_to(q) > 0.01 and o.held_up > LONG * 0.5:      # you are long somewhere else
+	var q := Vector3(c.x + off.x, maxf(p.y, c.y + float(v.card.solid[0].floor) + low + 0.004), c.z + off.y)
+	o.astray = o.astray + dt if Vector2(q.x - p.x, q.z - p.z).length() > ASTRAY else 0.0
+	if o.astray > LONG * 0.5:                                    # you are long somewhere else
 		o.pot = null
+		o.astray = 0.0
 		return at
 	at.origin = q
 	var s := _stick(it.card)

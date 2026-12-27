@@ -3,7 +3,7 @@ extends Node
 ##   godot res://tests/vr.tscn -- OUT_DIR "head 0 1.62 -1.1 180 -40; hand 0 -0.4 1.2 -0.5 0 0.3 1 0 1 -0.3 0.3; close 0; shot a"
 ## All places in the world. head X Y Z YAW PITCH [S], hand N X Y Z (where the thumb points) (where the wrist is) [S], to N X Y Z [S] (the same turn),
 ## at N THING DX DY DZ (thumb) (wrist) [S]: seen from a thing, close N, open N, wait S, shot NAME, say, tilt N AX AY AZ DEG [S], stir N VESSEL R TURNS S,
-## mad S SEED EVERY: both hands go anywhere, take and throw anything, with a dump every so many seconds; dump NAME: the shapes for tools/clip/find.py, clip: how deep a hand and what it holds was in anything since the last time,
+## mad S SEED EVERY: both hands go anywhere, take and throw anything, with a dump every so many seconds; trace N: every frame of a hand, dump NAME: the shapes for tools/clip/find.py, clip: how deep a hand and what it holds was in anything since the last time,
 ## push N X Y Z S, stick N X Y S, cam X Y Z TX TY TZ FOV, mycam, kind NAME: where they are
 
 class Fake extends VrSource:
@@ -47,6 +47,7 @@ var over := [0, 0]
 var spent := [0.0, 0.0]
 var slowest := [0, 0]
 var frames := 0
+var tracing := -1
 
 ## every frame, after everything has moved: is a hand, an arm or what it holds in anything?
 func _process(_dt: float) -> void:
@@ -63,6 +64,11 @@ func _process(_dt: float) -> void:
 		if d > deep[n]:
 			deep[n] = d
 			deep_in[n] = o.solid.deepest
+		if n == tracing:
+			var met := []
+			for t: Dictionary in o.solid.touched:
+				met.append("%s %s n(%.2f %.2f %.2f)" % [["hand", "arm", "thing"][t.by], t.what.name if t.what else "other", t.n.x, t.n.y, t.n.z])
+			print("%d at %.3v real %.3v up %.2v free %d  %s" % [frames, o.at.origin, o.real.origin, o.at.basis.y, o.solid.free.size(), ", ".join(met)])
 
 
 ## a controller held like that, both ways in the world
@@ -214,6 +220,8 @@ func _do(w: PackedStringArray) -> void:
 			print("   head %.2v yaw %.0f, things %d, cuts %d" % [main.me.head, rad_to_deg(main.me.yaw), k.items.size(), k.get_node("Cuts").made])
 		"mad":
 			await _mad(float(w[1]), int(w[2]), float(w[3]))
+		"trace":                                                 # every frame of hand N is written down. trace -1: no more
+			tracing = int(w[1])
 		"dump":
 			ClipShapes.dump(main, out.path_join(w[1] + ".clip"), 1.6)
 		"clip":

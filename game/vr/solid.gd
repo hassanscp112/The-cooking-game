@@ -253,7 +253,11 @@ func begin(bodies: Array[RID] = []) -> void:
 	for b: RID in _in(Item.LAYER | HANDS):
 		if b not in free:
 			free.append(b)
-	fits(at, [])                                               # a table it only lies on goes on counting. The rack a knife sticks in doesn't
+	for i in _parts.size():                                    # a table it only lies on goes on counting, and lifts fingers that closed round a board on it. The rack a knife sticks in doesn't
+		PhysicsServer3D.body_set_shape_disabled(_mover, i, _parts[i][2] != THING)
+	fits(at, [])
+	for i in _parts.size():
+		PhysicsServer3D.body_set_shape_disabled(_mover, i, false)
 	for c in _r.get_collision_count():
 		var b := _r.get_collider_rid(c)
 		if _r.get_collision_depth(c) > 0.008 and b not in free:

@@ -8,6 +8,31 @@ const WITH := ["Tripod", "Liquids", "Cuts", "Pantry", "Slate", "Foods", "Soup th
 var source: VrSource
 
 
+## The board's corner lies under the tool rest: a hand that goes through everything never noticed. Here it couldn't be lifted, so it lies this much beside it
+const ASIDE := Vector3(0.028, 0, 0)
+
+
+func _lay_table() -> void:
+	super()
+	var board: Item = of("board")[0]
+	var on: Vector3 = board.card.tray
+	for p: Array in _laid:
+		var it := thing(p[1])
+		var q := board.global_transform.affine_inverse() * it.global_position
+		if it != board and absf(q.x) < on.x and absf(q.z) < on.z and q.y > 0.0 and q.y < 0.10:
+			_aside(it, p)
+	for p: Array in _laid:
+		if thing(p[1]) == board:
+			_aside(board, p)
+
+
+func _aside(it: Item, laid: Array) -> void:
+	laid[2] = (laid[2] as Transform3D).translated(ASIDE)
+	it.home.origin += ASIDE
+	it.global_transform.origin += ASIDE
+	it.reset_physics_interpolation()
+
+
 func bring_part(title: String) -> Node:
 	return super(title) if title in WITH else null
 
