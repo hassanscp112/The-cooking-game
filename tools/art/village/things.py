@@ -75,12 +75,12 @@ def oven():
 
 
 def hay():
-    """a cap of straw on four poles that is let down as the hay below gets less"""
+    """a cap of straw on four poles that end inside the straw: a pole that stood out above would cross it"""
     p = Pile()
     w, d = np.array(at.L['hay']['size']) / 2
     for x in (-w, w):
         for z in (-d, d):
-            post(p['beam'], up3(x, -.5, z), up3(x * .98, 4.5, z * .98), .11, int(x * 5 + z * 11) + 70)
+            post(p['beam'], up3(x, -.5, z), up3(x * .98, 2.78, z * .98), .11, int(x * 5 + z * 11) + 70)
     an = np.linspace(0, 2 * np.pi, 13)[:-1]
     def P(u, v):                                                     # four sides that run up into one tip
         a = u * 2 * np.pi
@@ -237,7 +237,7 @@ def wattle(p, line, tall, seed):
     y = at.height(q, feet=False)
     n = unit(np.stack([-np.gradient(q[:, 1]), np.gradient(q[:, 0])], 1))
     for i in range(len(xs)):
-        post(p['bark'], up3(q[i, 0], y[i] - .2, q[i, 1]), up3(q[i, 0], y[i] + tall + .06, q[i, 1]), .035, int(g.integers(1e6)), 5)
+        post(p['bark'], up3(q[i, 0], y[i] - .2, q[i, 1]), up3(q[i, 0], y[i] + tall - .05, q[i, 1]), .035, int(g.integers(1e6)), 5)
     for r in range(4):                                               # four fat bands that wind round the stakes, first to one side, then to the other
         off = np.array([(-1) ** (i + r) * .05 for i in range(len(xs))])
         path = np.stack([q[:, 0] + n[:, 0] * off, y + .08 + (r + .5) * (tall - .08) / 4, q[:, 1] + n[:, 1] * off], 1)

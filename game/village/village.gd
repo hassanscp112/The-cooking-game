@@ -71,7 +71,7 @@ func _people() -> void:
 	add_child(s)
 	var v := VillageLand.info()
 	for h: Dictionary in v.houses:
-		if h.get("shop", false):
+		if h.get("shop", false) and not ResourceLoader.exists("res://market/market.gd"):      # there the real keepers stand
 			var at := VillageLand.house(h) * Vector3(h.keeper[0], 0, h.keeper[1])
 			s._body(at, deg_to_rad(h.turn + h.keeper[2]), 0.0)
 	for seat: Dictionary in v.seats:
@@ -137,5 +137,6 @@ func _bark() -> ShaderMaterial:
 	var pile := Texture2DArray.new()
 	pile.create_from_images(Clearing.GREY_PILE.map(Clearing._grey))
 	m.set_shader_parameter("tiles", pile)
+	m.set_shader_parameter("lit", 0.0)
 	night.lit(m, SPOT)
 	return m
