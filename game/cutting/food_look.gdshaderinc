@@ -284,7 +284,7 @@ vec3 beef_done(vec3 p, vec3 raw, float cut) {
 	float speck = fract(sin(dot(q, vec3(12989.0, 78233.0, 37719.0))) * 43.758);
 	float light_ = mix(0.22 + mix(1.1, 2.8, red) * (l - 0.22), mix(0.62 + 0.38 * one - 0.50 * seam * one, 0.16 + 0.66 * one * one - 0.34 * seam, red) + 0.14 * (speck - 0.5), cut);
 	vec3 lean = mix(done_dark, done_light, clamp(light_, 0.0, 1.0));
-	lean = mix(lean, done_dark * (0.34 + 1.8 * l), (1.0 - smoothstep(0.26, 0.40, l)) * 0.9 * (1.0 - red));        // where the marinade sat, it is still dark
+	lean = mix(lean * clamp(l / 0.60, 0.80, 1.10), raw * vec3(1.00, 1.03, 1.00) + vec3(0.03, 0.02, 0.0), (1.0 - smoothstep(0.40, 0.60, raw.b / max(raw.r, 0.02))) * (1.0 - red));        // the marinade keeps its yellow red
 	return mix(lean, vec3(0.70, 0.60, 0.43) * (0.90 + 0.14 * speck), fat * 0.96);
 }
 
