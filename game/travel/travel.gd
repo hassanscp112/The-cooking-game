@@ -453,7 +453,7 @@ func _do_wedge(_who: int, down: bool) -> void:
 
 
 func _may_stand(_who: int, up: int) -> bool:
-	return up != standing and not moving and stands_here() and (up == 0 and spread < 0.05 and not hung or up == 1 and wedged)
+	return up != standing and not moving and stands_here() and not journey.roofed() and (up == 0 and spread < 0.05 and not hung or up == 1 and wedged)
 
 
 func _do_stand(_who: int, up: int) -> void:
