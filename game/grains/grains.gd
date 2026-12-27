@@ -22,7 +22,7 @@ var lots := {}                   # item id -> Lot
 var views := {}                  # item id -> HeapView
 var rain := GrainRain.new()
 var steam := Wisps.new()
-var _known := Vector2i(-1, -1)
+var _known := -1
 var _open: Array[Item] = []      # whatever can hold something
 var _was_up := {}                # item id -> which way was up, seen from it
 var _falling := []               # [seconds left, to, handful, place in it, how wide]
@@ -101,10 +101,9 @@ var _rooms := {}
 # ---------------------------------------------------------------- things come and go
 
 func _look_round() -> void:
-	var now := Vector2i(kitchen.items.size(), kitchen.items[-1].id if kitchen.items else -1)
-	if _known == now:
+	if _known == kitchen.comings:
 		return
-	_known = now
+	_known = kitchen.comings
 	_open.clear()
 	for it in kitchen.items:
 		if not inside(it).is_empty():

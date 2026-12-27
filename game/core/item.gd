@@ -290,7 +290,8 @@ func _physics_process(dt: float) -> void:
 		angular_velocity = Vector3.ZERO
 		global_transform = home
 		return
-	var fast := mass < 0.1 or linear_velocity.length_squared() > 6.0      # thrown hard it would be through the thin ground between two steps
+	# thrown hard it would be through the thin ground between two steps. On its way home (Homeward) it goes through everything, and would only push its neighbours
+	var fast := collision_mask != 0 and (mass < 0.1 or linear_velocity.length_squared() > 6.0)
 	if fast != continuous_cd:
 		continuous_cd = fast
 	quiet = quiet + dt if linear_velocity.length_squared() < 0.0004 and angular_velocity.length_squared() < 0.01 else 0.0

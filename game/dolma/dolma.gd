@@ -904,11 +904,8 @@ func _process(dt: float) -> void:
 
 ## the lids and the pots among all things there are. Asked for every vessel and every frame, so it is only looked up when things come or go
 func _of_mine() -> Dictionary:
-	var many := kitchen.items.size()
-	if many == 0:
-		return {covers = [], packs = []}
-	if many != _mine.get("many", -1) or _mine.last != kitchen.items[-1] or _t - float(_mine.at) > 1.0:
-		_mine = {many = many, last = kitchen.items[-1], at = _t,
+	if _mine.get("many", -1) != kitchen.comings or _t - float(_mine.at) > 1.0:
+		_mine = {many = kitchen.comings, at = _t,
 				covers = kitchen.having("covers"), packs = kitchen.having("packs").filter(func(it: Item) -> bool: return it.card.packs)}
 	return _mine
 

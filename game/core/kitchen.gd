@@ -334,6 +334,7 @@ func having(word: String) -> Array:
 
 
 func _changed() -> void:
+	comings += 1
 	_lists.clear()
 	_said.clear()
 	_loose_at = -1
@@ -384,6 +385,9 @@ func who(can: StringName) -> Array:
 	return _who[can]
 
 
+## Counts every thing that comes or goes. Whoever keeps a list of things asks this, not how many there are:
+## one gone and one new in the same moment is the same number, and the list holds something that is gone
+var comings := 0
 var _lists := {}
 var _said := {}
 var _loose: Array[Item] = []

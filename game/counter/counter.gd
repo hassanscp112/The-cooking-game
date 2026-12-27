@@ -86,8 +86,8 @@ static func across(arm: Vector3) -> Transform3D:
 
 ## Whoever lets go of a ladle over a pot finds it lying across again
 func _physics_process(dt: float) -> void:
-	if _ladles_of != kitchen.items.size():
-		_ladles_of = kitchen.items.size()
+	if _ladles_of != kitchen.comings:
+		_ladles_of = kitchen.comings
 		_ladles.clear()
 		for it in kitchen.items:
 			if it.kind == "ladle":

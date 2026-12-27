@@ -39,7 +39,7 @@ var bits := Bits.new()
 var embers: Embers
 var sounds := LiquidSounds.new()
 var _vessels: Array[Item] = []
-var _known := Vector2i(-1, -1)      # how many things there are, and the newest
+var _known := -1                     # Kitchen.comings
 var _fires := []                 # whatever else warms a pot: it has heat_under(vessel) -> 0..1. Open coals may also have high(place): how high they lie on the table,
 # and wetted(place, millilitres): true if that fell onto them
 var _solids := []                # whatever stands in a pot like stones: it has displaces(vessel) -> Vector2(millilitres, how high it reaches above the pot's zero)
@@ -144,16 +144,15 @@ func _bucket_place() -> Transform3D:
 
 ## a station has gone, and with it perhaps a fire: nobody may ask that one any more, see Kitchen.drop_part()
 func look_again() -> void:
-	_known = Vector2i(-1, -1)
+	_known = -1
 	_look_round()
 
 
 ## new things on the table?
 func _look_round() -> void:
-	var now := Vector2i(kitchen.items.size(), kitchen.items[-1].id if kitchen.items else -1)
-	if _known == now:
+	if _known == kitchen.comings:
 		return
-	_known = now
+	_known = kitchen.comings
 	_fires = kitchen.get_children().filter(func(n: Node) -> bool: return n.has_method("heat_under"))
 	_solids = kitchen.get_children().filter(func(n: Node) -> bool: return n.has_method("displaces"))
 	_vessels.clear()
