@@ -405,9 +405,75 @@ def ground():
     v, t = _skin(q, y, 6.)
     rag = .8 * (at.N1.fbm(at.lift(q, 5.), .8, 3) - .5) + .3 * (at.N2.fbm(at.lift(q, 5.), 2.4, 2) - .5)
     wet = 1 - step(.1, .9, at.water(q) + rag)
-    rock = step(-2.6, -4.2, y)                                        # down in the ravine
     s = Shape()
-    s.mesh(v, t, q / 2., np.stack([np.ones(len(q)), np.maximum.reduce([_trod(q, rag), wet, rock]), 0 * y, 0 * y], 1))
+    s.mesh(v, t, np.stack([q[:, 1], q[:, 0] + y], 1) / 2., _wears(q, y, np.maximum(_trod(q, rag), wet), rag))
+    return s
+
+
+# (the picture lies on the ground along z and along x plus the height, so that no slope pulls it long)
+def steep(q):
+    e = .35
+    f = lambda a, b: at.height(q + [a, b], feet=False)
+    return np.hypot(f(e, 0) - f(-e, 0), f(0, e) - f(0, -e)) / (2 * e)
+
+
+def _wears(q, y, trod, rag):
+    """the corner colours of the meadow: light and dark patches, bare earth where it is trodden or steep, moss under the trees and along the water"""
+    n = lambda k, scale, many: at.N1.fbm(at.lift(q, k), scale, many) - .5
+    light = np.clip(.90 + .62 * n(41., .055, 3) + .30 * n(43., .5, 2), .66, 1.)
+    slope = steep(q)
+    fell = step(.75, 1.25, slope + .5 * rag)
+    thin = np.clip(.16 + 1.5 * n(47., .16, 3), 0, .40)                # here and there the earth looks through
+    d, i = cKDTree(TRUNKS[:, :2]).query(q)
+    under = 1 - step(.5, 2.6, d / TRUNKS[i, 2] + 1.6 * rag)
+    damp = (1 - step(.4, 2.4, at.water(q) + 1.2 * rag)) * .8
+    moss = np.maximum.reduce([under * .9, damp, np.clip(1.9 * n(53., .10, 3) - .05, 0, .62)]) * (1 - .8 * trod) * (1 - fell)
+    return np.stack([light, np.maximum.reduce([trod, fell, thin]), moss, 0 * y], 1)
+
+
+TRUNKS = np.array([[t[1], t[3], t[5]] for t in at.TREES])
+
+
+def tufts():
+    """tall grass where nobody mows and nobody walks: at walls, fences, trunks and in clumps on the meadow. Every tuft is a few blades that lean outwards"""
+    g = np.random.default_rng(77)
+    n = 26000
+    q = np.stack([g.uniform(40, 158, n), g.uniform(4, 102, n)], 1)
+    q = q[at.bounds(q) < 9.]
+    rag = .8 * (at.N1.fbm(at.lift(q, 5.), .8, 3) - .5)
+    lines = [np.array(l[1:], float) for l in at.L['fences'] + at.L['walls']]
+    pts = np.concatenate([np.concatenate([a + (b - a) * np.linspace(0, 1, max(int(np.hypot(*(b - a)) / .4), 2))[:, None] for a, b in zip(l, l[1:])]) for l in lines])
+    edge = np.min([cKDTree(pts).query(q)[0] - .1] + [np.abs(cKDTree(TRUNKS[:, :2]).query(q)[0] - .75)] + [at.of_house(q, h) - .25 for h in at.L['houses']], 0)
+    near = 1 - step(.15, .75, edge)
+    clump = step(.53, .66, at.N2.fbm(at.lift(q, 71.), .14, 3))
+    how = np.maximum(near, clump * .75 + .035)
+    how *= step(.45, .1, _trod(q, rag)) * step(.3, .9, at.water(q)) * step(1.3, .8, steep(q)) * (np.abs(at.ravine.at(q)[1]) > at.L['ravine']['half'] + 2.)
+    for h in at.L['houses']:
+        how *= at.of_house(q, h) > .16
+    for b in at.L['beds']:
+        how *= np.hypot(*(q - np.array(b[:2])).T) > b[2] / 2 + .2
+    ok = (g.random(len(q)) < how) & (np.hypot(*(q - at.L['oven']['at']).T) > at.L['oven']['r'] + 1.4) & (at.box(q, at.L['hay']['at'], np.array(at.L['hay']['size']) / 2, at.L['hay']['turn']) > .1)
+    q, near = q[ok], near[ok]
+    y = at.height(q, feet=False)
+    s = {k: Shape() for k in ('grass', 'straw')}
+    for (x, z), h, nr in zip(q, y, near):
+        dry = g.random() < .34
+        many = 4 if g.random() < .6 else 5
+        tall = (.20 + .22 * g.random() ** 1.5) * (1 + .7 * nr * g.random()) * (1.15 if dry else 1.)
+        a0 = g.random() * 6.283
+        p, u, c = [], [], []
+        for k in range(many):
+            a = a0 + k * 6.283 / many + g.normal() * .3
+            o = np.array([np.cos(a), 0, np.sin(a)])
+            w = np.array([-o[2], 0, o[0]]) * (.022 + .016 * g.random())
+            foot = np.array([x, h - .04, z]) + o * .04
+            tip = foot + o * tall * (.25 + .5 * g.random()) + [0, tall * (.75 + .4 * g.random()), 0]
+            p += [foot - w, foot + w, tip]
+            v0 = g.random()
+            u += [[v0, 0], [v0 + .04, 0], [v0 + .02, -tall / 2]]
+            c += [[.55, 0, 0, 0], [.55, 0, 0, 0], [1., 1., 0, 0]]
+        s['straw' if dry else 'grass'].mesh(np.array(p), np.arange(len(p)).reshape(-1, 3), np.array(u), np.array(c))
+    print('tufts', len(q))
     return s
 
 
@@ -447,7 +513,7 @@ def hills():
     t = t[at.bounds(m) > at_edge(m) - 6.5]
     d = np.abs(f.at(q)[1])
     s = Shape()
-    s.mesh(v, t, q / 4., np.stack([np.ones(len(q)), (1 - step(1.4, 2.4, d)) * (f.at(q)[0] > .1), 0 * y, 0 * y], 1))
+    s.mesh(v, t, np.stack([q[:, 1], q[:, 0] + y], 1) / 2., _wears(q, y, (1 - step(1.4, 2.4, d)) * (f.at(q)[0] > .1), 0 * y))
     return s
 
 
