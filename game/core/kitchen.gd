@@ -287,7 +287,24 @@ func remove_item(id: int) -> void:
 	by_id.erase(id)
 	_still.erase(id)
 	shades.forget(id)
+	it.tree_exited.connect(_orphans.call_deferred, CONNECT_ONE_SHOT)
 	it.queue_free()
+
+
+## Whatever still counts as lying in a thing that is gone now: until the end of its last picture somebody may have put it in.
+## Everybody asks `it.inside is ...`, and with something gone in there a release build stops without a word
+func _orphans() -> void:
+	for o: Item in items:
+		if typeof(o.inside) == TYPE_OBJECT and not is_instance_valid(o.inside):      # `== null` is true for what is gone as well
+			o.inside = null
+			o.afloat = false
+			o.settle()
+		if typeof(o.carrier) == TYPE_OBJECT and not is_instance_valid(o.carrier):
+			o.carrier = null
+			o.settle()
+		if o is Food and typeof(o.on_body) == TYPE_OBJECT and not is_instance_valid(o.on_body):
+			o.on_body = null
+			o.settle()
 
 
 ## the thing with this number, or null
@@ -542,7 +559,8 @@ func vessel_at(p: Vector3, but: Item, more := 0.0) -> Item:
 
 
 func rim_of(o: Item) -> float:
-	return o.global_position.y + float(o.card.solid[0].wall[-1][1])
+	var first: Dictionary = o.card.solid[0]
+	return o.global_position.y + (float(first.wall[-1][1]) if first.has("wall") else 0.08)      # a cruet has no rim: a hand's breadth over it
 
 
 # ---------------------------------------------------------------- every frame

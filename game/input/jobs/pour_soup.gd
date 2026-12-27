@@ -66,6 +66,10 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	return _over(_shown.x)
 
 
+func lost() -> bool:
+	return typeof(_on) == TYPE_OBJECT and not is_instance_valid(_on)
+
+
 func end(_moved: float, _seconds: float) -> void:
 	_stop = 0.0
 
