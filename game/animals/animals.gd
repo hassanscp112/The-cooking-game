@@ -507,7 +507,7 @@ func _cook(a: Animal, l: Limb, s: Spit, secs: float) -> void:
 		heats[j] = sqrt(s.rises(p))       # hot air fills the place between the embers and all of it: a thin loin is not left out
 	for j in range(1, RoastCrust.ALONG, 2):
 		heats[j] = (heats[j - 1] + heats[mini(j + 1, RoastCrust.ALONG - 2)]) * 0.5
-	l.crust.cook(n, secs, heats, down, func(i: int) -> bool: return not is_instance_valid(a.limbs[i]) or a.limbs[i].on_body != a)
+	l.crust.cook(n, secs, heats, down, func(i: int) -> bool: return not is_instance_valid(a.limbs[i]) or a.limbs[i].on_body != a, 1.0, (s.axle.global_basis.z * at_.basis).normalized())
 	l.crust.show()
 	l.set_fire(l.crust.hot)
 	a.fire = maxf(l.crust.hot, a.fire - 0.02)

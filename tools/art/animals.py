@@ -158,22 +158,24 @@ def closed(f, lo, hi, cell, tris):
     me = bpy.data.meshes.new('m')
     me.from_pydata((v + lo).tolist(), [], t.tolist())
     me.update()
-    ob = bpy.data.objects.new('m', me)
-    bpy.context.collection.objects.link(ob)
-    d = ob.modifiers.new('d', 'DECIMATE')
-    d.ratio = tris / len(t)
-    d.use_collapse_triangulate = True
-    e = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
-    v = np.array([x.co[:] for x in e.vertices])
-    t = np.array([x.vertices[:] for x in e.polygons])
-    bpy.data.objects.remove(ob)
+    for much in (1, .985, 1.015, .97, 1.03, .955, 1.045):    # once in a while it pinches a fold shut and leaves an open edge: then a few triangles more or less
+        ob = bpy.data.objects.new('m', me)
+        bpy.context.collection.objects.link(ob)
+        d = ob.modifiers.new('d', 'DECIMATE')
+        d.ratio = tris * much / len(t)
+        d.use_collapse_triangulate = True
+        e = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+        w = np.array([x.co[:] for x in e.vertices])
+        q = np.array([x.vertices[:] for x in e.polygons])
+        bpy.data.objects.remove(ob)
+        edge = np.sort(np.concatenate([q[:, [0, 1]], q[:, [1, 2]], q[:, [2, 0]]]), axis=1)
+        if (np.unique(edge, axis=0, return_counts=True)[1] == 2).all():
+            break
+    else:
+        print('  NOT CLOSED: does it reach the end of its box?')
     for _ in range(3):                                       # settle back on the true surface
-        v = v - normals_of(f, v) * np.clip(f(v), -.4, .4)[:, None]
-    edge = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), axis=1)
-    many = np.unique(edge, axis=0, return_counts=True)[1]
-    if (many != 2).any():
-        print('  NOT CLOSED: %d edges' % (many != 2).sum())
-    return v, t
+        w = w - normals_of(f, w) * np.clip(f(w), -.4, .4)[:, None]
+    return w, q
 
 
 def frame(z, up=(0, 1, 0)):
