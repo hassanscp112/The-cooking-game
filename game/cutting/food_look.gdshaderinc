@@ -309,6 +309,7 @@ void fragment() {
 	vec3 done = mix(done_dark, done_light, smoothstep(0.02, 0.70, dot(c, vec3(0.45, 0.35, 0.20))));
 	if (fibres > 0.0) {
 		done = mix(done, beef_done(place, c, UV.x < -0.5 ? 1.0 : 0.0), fibres);
+		done *= mix(vec3(1.0), vec3(0.92, 0.74, 0.50), step(-0.5, UV.x) * step(0.85, fibres) * step(fibres, 0.95));      // the skin round a leg of chicken is golden, its meat is pale
 	}
 	float much = cooked;
 #ifdef CRUST
@@ -412,7 +413,7 @@ void fragment() {
 #endif
 #endif
 	EMISSION = (c * vec3(1.0, 0.88, 0.70) + 0.03) * 0.34 * lit;
-	ALBEDO = c * (1.0 - 0.18 * wet);
+	ALBEDO = c * mix(vec3(1.0), mix(vec3(0.82), vec3(0.96, 0.91, 0.82), browns * smoothstep(0.22, 0.52, dot(c, vec3(0.3, 0.5, 0.2)))), wet);      // pale meat in a broth turns golden, not grey
 #ifdef CRUST
 	EMISSION += c * vec3(2.6, 0.85, 0.22) * fire * smoothstep(0.1, 0.9, -(INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);       // the embers light it from below
 #endif
