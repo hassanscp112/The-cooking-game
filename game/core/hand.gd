@@ -239,7 +239,7 @@ func fist_on() -> Vector3:
 
 ## a place on the same handle, so many metres on from this hand towards the end that works. null: there is no handle in it
 func beside(gap: float) -> Variant:
-	if _bar.is_empty() or _bar.has("mug") or _bar.has("loop") or _bar.has("cup"):
+	if _bar.is_empty() or _bar.has("mug") or _bar.has("loop") or _bar.has("rail") or _bar.has("cup"):
 		return null
 	return held.handle_turn() * (_on_to + (_bar.to - _bar.bar as Vector3).normalized() * gap * (_end if _end != 0.0 else 1.0))
 
@@ -386,7 +386,7 @@ func _part_way(which: int, from: Basis, to: Basis, k: float) -> Basis:
 
 ## what it takes before it turns round on the handle. Two hands under a full pot stay as they are
 func _firm() -> float:
-	return 1.8 if _bar.has("loop") else 0.3
+	return 1.8 if _bar.has("loop") else 0.8 if _bar.has("rail") else 0.3
 
 
 ## how high the table is that it works over, or the ground
@@ -634,7 +634,7 @@ func _price(wr: Vector3, d: Vector3, s: Vector3, by_itself: Vector3, table: Tabl
 		if _end != 0.0:                                         # a tool is held from above, not from below
 			cost += 0.5 * maxf(0.0, 0.2 - t.cross((d - t * d.dot(t)).normalized()).y * side)
 		cost += minf(Grips.strain(t, d, up, side) + Grips.wrong(t, one, Vector3.UP), Grips.strain(-t, d, up, side) + Grips.wrong(-t, -one, Vector3.UP) + (INF if sure else _firm()))
-		if _bar.has("mug") or _bar.has("loop"):                 # its handle lets the hand in from one side only: the elbow goes there
+		if _bar.has("mug") or _bar.has("loop") or _bar.has("rail"):                 # its handle lets the hand in from one side only: the elbow goes there
 			var all := held.drawn().basis * held.handle_turn().basis
 			var flat := d - t * d.dot(t)
 			if flat.length() > 0.02:

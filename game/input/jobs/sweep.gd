@@ -47,6 +47,7 @@ var _dwell := 0.0
 var _hiss := 0.0
 var _touch: Food                 # what the player points at, if it is a food and not the board
 var _peel := false               # it was a click on an empty peel: then only peels come along, otherwise none
+var _tray: Item                  # the stroke began on this tray: it takes from there, it brings nothing there
 var _into: Item                  # everything goes in there afterwards, or null
 var _plan: Array[Vector3] = []   # the long stroke through all of them
 var _idle := 0.0                 # seconds since it last got one
@@ -96,10 +97,10 @@ func _for_pot(v: Item) -> Food:
 	var least := INF
 	for it in f.cook.kitchen.items:
 		var o := it as Food
-		if o == null or not h.loose(o) or _husk(o) or o.afloat:
+		if o == null or not h.loose(o) or _husk(o) or o.afloat or Heap.takes(v) and Heap.lies_on(o, v):
 			continue
 		var d := Vector2(o.global_position.x - v.global_position.x, o.global_position.z - v.global_position.z).length()
-		if d > INTO or absf(o.global_position.y - v.global_position.y) > 0.25 or not f._near(o.global_position):
+		if d > INTO + (0.20 if Heap.takes(v) else 0.0) or absf(o.global_position.y - v.global_position.y) > 0.25 or not f._near(o.global_position):
 			continue
 		d = Vector2(o.global_position.x - f.cook.place.x, o.global_position.z - f.cook.place.y).length()
 		if _slicer and o.root == _slicer._root:
@@ -133,9 +134,9 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	var pot: Item = null
 	if held.kind == "knife" and not full:                      # a click on a pot, and all you have cut goes in there
 		pot = hit.collider as Item
-		if pot == null or not pot.is_vessel():
+		if pot == null or not pot.is_vessel() and not Heap.takes(pot):
 			pot = f.cook.kitchen.vessel_at(hit.position, held)
-		if pot and pot != held and Heap.pot(pot) and pot.holders.is_empty() and f._near(pot.global_position):
+		if pot and pot != held and Heap.goal(pot) and f._near(pot.global_position):
 			_on = _for_pot(pot)
 			if _on:
 				_into = pot
@@ -143,6 +144,9 @@ func fits(held: Item, hit: Dictionary) -> Item:
 				_aim = _on.global_position
 				_touch = null
 				return pot
+	var tray := h.tray_at(hit.position) if full else null
+	if tray and tray != _tray:                                # what you have goes on there. Unless you are just taking things off it
+		return null
 	if held.kind != "knife" and not full or f.cook.kitchen.vessel_at(hit.position, held) or ToolRest.meant(hit) and not full:
 		return null
 	if o and not h.bit(o):                                   # something to cut
@@ -237,6 +241,7 @@ func hover(dt: float) -> Variant:
 	if _knife() and not _heap().loaded(f.hand().held):         # it waits out of the way, or your arm would lie over all of them. They light up instead
 		var first := _on if _into else f.over as Food
 		_peel = _touch != null and _husk(_touch)
+		_tray = _heap().tray_at(first.global_position) if first else null
 		if Engine.get_process_frames() % 10 == 0 or _shine.is_empty() or first and not first in _shine:
 			_shine = _trail(first.global_position if first else _aim, FETCH, 0.02) if first else [] as Array[Food]
 		_heap().get_parent().glow(_shine.filter(func(o: Variant) -> bool: return is_instance_valid(o)) as Array[Food])
@@ -294,6 +299,7 @@ func begin(on: Item, at: Vector3) -> void:
 	_want = at
 	_peel = _husk(_on) and (_bare or _touch == _on or not _heap().any_near(at, FAR, false))
 	_feel(0.0)
+	_tray = _heap().tray_at(Vector3(_at.x, _high, _at.z))
 	_state = SWEEP
 	if _bare:
 		_state = REACH
@@ -399,17 +405,18 @@ func _sweep(dt: float) -> Transform3D:
 	var step := (_want - _at) * (1.0 - exp(-20.0 * dt))
 	_at += Vector3(step.x, 0, step.z).limit_length(1.6 * dt)
 	var v := k.vessel_at(Vector3(_at.x, k.top_at(Vector2(_at.x, _at.z)) + 0.3, _at.z), it)
-	if v and Heap.pot(v) and heap.loaded(it) and _tip:                        # on over the pot without letting go: in with it
+	var on := v if v else _tray_at(_at)
+	if on and (Heap.pot(on) or on != v) and heap.loaded(it) and _tip:                        # on over the pot without letting go: in with it
 		_dwell += dt
 		if _dwell > 0.10:
-			return _tip_into(v)
+			return _tip_into(on)
 	else:
 		_dwell = 0.0
 	_feel(dt)
 	if v:
 		_clear = maxf(_clear, k.rim_of(v) - _high + 0.03)
 	# down on the board: what it passes hops on
-	if low and v == null:
+	if low and on == null:
 		var got := 0
 		for o in k.items.duplicate():
 			if o is Food and _husk(o) != _peel:
@@ -449,6 +456,12 @@ func _shove(o: Food, dt: float) -> void:
 	o.linear_velocity = Vector3(go.x, minf(o.linear_velocity.y, 0.0), go.z).limit_length(1.2)
 
 
+## the tray under the knife or the hand that things can be laid on now, or null. Not the one they are just taken from
+func _tray_at(p: Vector3) -> Item:
+	var t := _heap().tray_at(Vector3(p.x, _high, p.z))
+	return t if t != _tray else null
+
+
 func _tip_into(v: Item) -> Transform3D:
 	_into = null
 	_fetch = false
@@ -479,7 +492,10 @@ func _find_nub() -> void:
 
 
 func _takes(o: Food) -> bool:
-	return _heap().loose(o) or o == _nub and _heap().stub(o)
+	if not (_heap().loose(o) or o == _nub and _heap().stub(o)):
+		return false
+	var on := _heap().tray_at(o.global_position)              # what lies on a tray already stays there
+	return on == null or on == _tray
 
 
 func _start_fetching() -> void:
@@ -615,7 +631,7 @@ func _sent_to() -> Item:
 	if way.length() < 0.02:
 		return null
 	for v in f.cook.kitchen.items:
-		if Heap.pot(v) and v.holders.is_empty() and v.inside == null and f._near(v.global_position):
+		if Heap.goal(v) and v != _tray and f._near(v.global_position):
 			var d := Vector2(v.global_position.x - _from.x, v.global_position.z - _from.z)
 			var off := absf(d.angle_to(way))
 			if d.length() - v.round_part() < PUSHED and off < 1.1:
@@ -632,7 +648,7 @@ func pot_that_way(from: Vector3, way: Vector3, far: float) -> Item:
 	var least := INF
 	var go := Vector2(way.x, way.z).normalized()
 	for v in f.cook.kitchen.items:
-		if Heap.pot(v) and v.holders.is_empty() and v.inside == null and f._near(v.global_position):
+		if Heap.goal(v) and v != _tray and f._near(v.global_position):
 			var d := Vector2(v.global_position.x - from.x, v.global_position.z - from.z)
 			var off := absf(d.angle_to(go))
 			if d.length() - v.round_part() < far and off < 0.6 + atan(v.round_part() / maxf(d.length(), 0.01)):

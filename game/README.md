@@ -32,6 +32,7 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Use both hands | with something in one hand take a second thing: the other hand does it. Q changes which hand you move. Pot in one hand and glass in the other: hold and pour, the glass comes under the stream by itself | tap; a tap on what the other hand holds changes them |
 | Give it to a traveler | aim at the traveler with the food in your hand and click | tap the traveler |
 | Drag and drop | hold, move, let go | the same |
+| Shop in the pantry | a click takes one. Hold on a crate: a basket comes onto your arm from the wagon and one after the other hops in; move over other crates and they come too. With the full basket click on the table or on a cutting board: all of it lies there | the same with a finger |
 | Run | WASD | stick, lower left |
 | Sprint | Shift | push the stick out over its ring |
 | Jump | Space | the arrow, lower right |
@@ -97,7 +98,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `core/net.gd` finding and joining: the same Wi-Fi, the internet and Steam at once. `core/doors.gd` makes one network of them, `core/far.gd` is Epic's service, `core/pals.gd` Steam (PC only). `Net.code` is the code for friends far away, `Net.join(text)` takes a code, a Wi-Fi number or a kitchen from the list.
 - `fire/` every wood fire. `hearth.gd` is one fire: which pieces lie in it, how they burn, `flame` and `embers` from 0 to 1. The one rule: thin wood gives high flames and is soon gone, thick wood burns long and leaves many embers; it never goes out and never falls under 0.3. `fire.gd` is the kitchen's piece for all of them: `Fire.light(self, "oven", place)` makes another one (`wide` 1.5 under a big pot), `heat_under(vessel)` and `on_patch(place)` are for the embers raked out beside the camp fire, `gift(from)` is a traveler's present of wood.
 - `wood/` `timber.gd` is one piece of wood of any shape: it splits along any line and knows its weight and thickness. `woods.gd` the block, the axe, the stacks, trunks, saws and everything the network has to know about them; `barrow.gd` the wheelbarrow (level and calm on purpose, it never falls over; `Cook.sits` is somebody riding in it; its shape is `tools/art/barrow.py`); `packer.gd` puts pieces side by side, never across. Hands: `input/jobs/wood_*.gd`, `ember_rake.gd`. Stacks nobody has touched send nothing to a friend who comes late.
-- `gather/` what grows in the forest and the basket. `gather.gd` lets it grow again every morning (`Day.dawned`), always at the checked places in `camp().gather`; `trug.gd` the basket on the left arm. Anything goes into it whose card says `trug = true`. `hazel.gd` the bush by the pond; it only gives rods when some part has a `hazel_stick`. Hands: `input/jobs/gather_*.gd`. A job says with `glass()` what a finger does that comes down while it could begin: "hand", "look" or "pull".
+- `gather/` what grows in the forest and the basket. `gather.gd` lets it grow again every morning (`Day.dawned`), always at the checked places in `camp().gather`; `trug.gd` the basket on the left arm. Anything goes into it whose card says `trug = true`. `hazel.gd` the bush by the pond; it only gives rods when some part has a `hazel_stick`. Hands: `input/jobs/gather_*.gd`. A job says with `glass()` what a finger does that comes down while it could begin: "hand", "look" or "pull". Four baskets: two hang on the cart, two on the pantry's wagon (`TRUGS`, `PANTRY`); an empty one that somebody took from the wagon and left lying hangs there again after a while. Filling it from the crates: `input/jobs/gather_crate.gd`, `stock` in `gather.gd`.
 - `horse/` our horse and the ones that travelers bring, see `../tools/horse/README.md`.
 - `look/` the picture, taken over from the Scrapshift look kit: 360 lines, ink lines, colour steps. `land.gdshader` and `ground.gdshader` are for the land, `scan.gdshader` for everything else that never moves (the camp fire is worked out inside them), `world.gdshader` for what moves.
 - `day/` the clock, and who is heard in the forest (see Day and night below).
@@ -140,6 +141,7 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 39810, 39811 | crock and ladle of the pizza shelf |
 | 39850, 39851 | the oven's peel and its door |
 | 39855, 39856 | the tannour's cushion and hook |
+| 39860 to 39869 | the trays, see `tray/README.md` |
 | 39900 to 39999 | what both hands hold of a station (from 39950: of a piece on the cart's table) that is carried, see `moves/README.md` |
 | 40000 and up | what never runs out in its crate |
 
@@ -306,6 +308,9 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://tests/bringing.tscn    # sticks, trunks, both saws, the wheelbarrow. Long: several at once, each with a few of its names after --
     tests/forest_four.sh                                     # four players in the forest: baskets, wood, fire, the wheelbarrow, one comes late
     tests/forest_fingers.sh                                  # the same work by finger
+    godot --headless --fixed-fps 60 res://tests/shopping.tscn # a basket full out of the pantry, every crate, tipping it out
+    tests/shopping_fingers.sh                                # the same by finger
+    tests/shopping_four.sh                                   # four players shop together, one comes late
     dough/tests/two_flour.sh                                 # two players mix, cut, cover and take leaven
     dough/tests/two_bread.sh                                 # three players whirl, bake and turn one bread
     godot --headless --fixed-fps 60 res://dough/tests/hands.tscn -- check   # every motion with dough: arm in the table, wrists, jumps; without check it makes pictures

@@ -532,7 +532,7 @@ func riders(it: Item) -> Array[Item]:
 	if not it.card.solid[0].has("wall") and not it.card.has("tray"):
 		return out
 	var first: Dictionary = it.card.solid[0]
-	var far: float = float(first.wall[-1][0]) + float(first.wall[-1][1]) + 0.06 if first.has("wall") else (it.card.tray as Vector3).length() + 0.07
+	var far: float = float(first.wall[-1][0]) + float(first.wall[-1][1]) + 0.06 if first.has("wall") else (it.card.tray as Vector3).length() + float(it.card.get("heaped", 0.07))
 	var at := it.global_position
 	far *= far
 	for o in items:
@@ -551,7 +551,8 @@ func _lies_in(it: Item, o: Item) -> bool:
 		var lean := 0.02 if o.card.solid[-1].has("bar") else 0.0      # a ladle that lies across it, its bowl on the rim
 		return Vector2(p.x, p.z).length() < float(w[0]) + lean and p.y > -0.01 and p.y < float(w[1]) + 0.05 + lean
 	var t: Vector3 = it.card.tray
-	return absf(p.x) < t.x and absf(p.z) < t.z and p.y > t.y - 0.01 and p.y < t.y + 0.06
+	var lip := 0.012 if it.card.has("heaped") else 0.0         # what leans on the edge of a tray comes along
+	return absf(p.x) < t.x + lip and absf(p.z) < t.z + lip and p.y > t.y - 0.01 and p.y < t.y + float(it.card.get("heaped", 0.06))
 
 
 ## the vessel whose opening this point is over (or in), if any. Of two that stand in each other the upper one
