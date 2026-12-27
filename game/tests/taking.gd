@@ -7,6 +7,7 @@ extends "res://tests/hands_sheet.gd"
 ##   godot --headless --fixed-fps 60 res://tests/taking.tscn -- check pot jug knife    only these
 ##   godot res://tests/taking.tscn -- OUT_DIR pot jug                                  also pictures: one row for each way it lay, from the first moment to the last
 ##   ... =3        only the way it lies when it is turned by 3 x 45 degrees        ... left, right      only with this hand        ... say      one line for each        ... trace      every frame
+##   ... down      the pictures show how it is put down
 ## The game ends with the number of faults
 
 const PLACES := [Vector2(0.05, -0.52), Vector2(0.38, -0.50), Vector2(-0.33, -0.50), Vector2(0.05, -0.20)]      # on the counter, seen from behind it: near, to both sides, further off
@@ -21,6 +22,7 @@ const AROUND := 0.80             # so far behind the middle of a thing may it ta
 var _ways := []
 var _sides := [0, 1]
 var _say_all := false
+var _down := false                  # pictures of how it is put down, not of how it is taken
 var _row: Array[Image] = []
 var _rows: Array[Image] = []
 
@@ -42,6 +44,8 @@ func _ready() -> void:
 	_say_all = "say" in a
 	trace = "trace" in a
 	a.erase("trace")
+	_down = "down" in a
+	a.erase("down")
 	a.erase("say")
 	if "left" in a:
 		_sides = [1]
@@ -196,8 +200,9 @@ func _one(kind: String, way: int, side: int, at: Vector2) -> Dictionary:
 				got.palm = 1.0
 			if since > 0.3:
 				got.bend = maxf(got.bend, rad_to_deg(h.shown.basis.z.angle_to(c.facing() * h._go)))
-	if not check:
+	if not check and not _down:
 		_shelve("%s %d%s" % [kind, way, "RL"[side]])
+	_row.clear()
 	if h.held != it:
 		k.vanish(it)
 		return {}
@@ -231,7 +236,11 @@ func _one(kind: String, way: int, side: int, at: Vector2) -> Dictionary:
 			f._place_ok = true
 			f._start_put()
 		var was_so := last.shown
+		var due := 0.40 if drags else 0.0
 		while last.held == it and t < 1.0:
+			if _down and t >= due and _row.size() < 8:
+				_snap()
+				due += 0.06
 			was_so = last.shown
 			if drags and t > 0.5 and f.state == FlatHands.OUT:
 				if f.job != "put":
@@ -248,6 +257,8 @@ func _one(kind: String, way: int, side: int, at: Vector2) -> Dictionary:
 				got.fast = maxf(got.fast, step / get_process_delta_time())
 			if trace:
 				print("    put %.2f state %d turned %.0f, fingers %.2v, back of the hand %.2v, at %.2v, the thing is %.0f mm off, thumb %.0f grab %.2f turning %s" % [t, f.state, step, c.facing().inverse() * -last.shown.basis.z, c.facing().inverse() * last.shown.basis.y, c.facing().inverse() * (last.shown.origin - c.head), it.drawn().origin.distance_to(lay.origin) * 1000.0, last._thumb, last._grab, last.turning()])
+		if _down:
+			_shelve("%s %d%s put down" % [kind, way, "RL"[side]])
 		var at_end := _hold_is(last, it, mid, was_so)
 		got.put_faces = at_end.faces
 		got.put_twist = at_end.twist

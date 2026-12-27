@@ -122,6 +122,8 @@ func use_grip(side: float, was: Transform3D, arm: Vector3) -> Transform3D:
 		return Grips.under(card, side, was.origin, arm)
 	if Grips.handle(card, was.origin):
 		return Grips.best(card, side, was.origin, arm)
+	if card.has("ends"):                                       # off the table the hands go under its edge
+		return Grips.beneath(card, side, was.origin, arm)
 	return was
 
 
@@ -439,6 +441,18 @@ func _over_lip(p: Vector3, o: Item) -> bool:
 	return absf(p.x) > t.x or absf(p.z) > t.z
 
 
+## what lay on top of the food comes down flat onto the wood once that is gone
+func _sinks(o: Item, dt: float) -> void:
+	var up := o.seat.basis * (o.home.basis.inverse() * Vector3.UP).normalized()
+	var axis := up.cross(Vector3.UP)
+	var b := o.seat.basis
+	if axis.length() > 0.001:
+		b = (Basis(axis.normalized(), up.angle_to(Vector3.UP)) * b).orthonormalized()
+	var y: float = card.tray.y + ShapeMath.far(o.card.solid, b.inverse() * Vector3.DOWN) + 0.001
+	var s := 1.0 - exp(-14.0 * dt)
+	o.seat = Transform3D(o.seat.basis.slerp(b, s).orthonormalized(), Vector3(o.seat.origin.x, lerpf(o.seat.origin.y, y, s), o.seat.origin.z))
+
+
 func _tip_out(dt: float) -> void:
 	var tilt := global_basis.y.angle_to(Vector3.UP)
 	var dir := _low()
@@ -453,10 +467,15 @@ func _tip_out(dt: float) -> void:
 		if absf(pull) < 3.4 and absf(o._slide) < 0.02:       # it sticks a little before it goes
 			pull = 0.0
 			o._slide = 0.0
+		if card.has("takes") and not o is Food:              # the cook's thumb keeps a knife or a spoon on the tray
+			o._slide = 0.0
+			if not order.any(func(q: Item) -> bool: return q is Food):
+				_sinks(o, dt)
+			continue
 		o._slide = clampf(o._slide + pull * 0.45 * dt, -0.5, 0.75)
 		for j in i:                                          # nobody overtakes the one in front
 			var a: Item = order[j]
-			if a in gone:
+			if a in gone or card.has("takes") and not a is Food:
 				continue
 			var gap := (a.seat.origin + dir * a._slid) - p
 			var ahead := gap.dot(dir)

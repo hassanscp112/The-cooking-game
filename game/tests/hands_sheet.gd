@@ -254,10 +254,14 @@ func _sheet(k: String) -> void:
 		await _lay_ready(k)
 	var here: Vector2 = OPEN.get(k, Vector2(0.0, -1.12))
 	await _stand(here, PI, -0.62)
-	_begin(k + " carried")
+	if not OPEN.has(k):                                        # that one isn't lifted from a table: its own job takes it
+		_begin(k + " carried")
 	if not await _hold(k):
 		print("HANDS %s could not be taken" % k)
 		return
+	if OPEN.has(k):
+		await get_tree().create_timer(1.0).timeout
+		_begin(k + " carried")
 	if k == "aubergine":                                         # black and soft from the embers, or there is nothing to peel
 		var o := main.kitchen.flat.hand().held as Food
 		main.kitchen.get_node("Mortars").cinders.sear(o).brown.fill(1.05)

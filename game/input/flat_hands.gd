@@ -688,6 +688,17 @@ func _see() -> void:
 		var q := t.nearest(Vector2(p.x, p.z))
 		if q.distance_to(Vector2(p.x, p.z)) < 0.35:
 			_spot = Vector3(q.x, t.top, q.y)
+	_not_under = Vector3.ZERO
+	if held.card.has("takes"):                               # an empty tray over a pot: it goes down on your side of it, not through it to the far side
+		var pot := cook.kitchen.vessel_at(_spot, held, 0.03)
+		if pot:
+			var c := Vector2(pot.global_position.x, pot.global_position.z)
+			_not_under = Vector3(c.x, pot.round_part() + 0.15, c.y)
+			c = c.move_toward(cook.place, minf(pot.round_part() + held.wide() + 0.05, c.distance_to(cook.place)))
+			_spot = Vector3(c.x, maxf(pot.global_position.y, Clearing.high(c)), c.y)
+			for by in cook.kitchen.tables:                   # or on the stand that is there for it
+				if by.spot == TrayStand.SPOT and by.at.distance_to(Vector2(_not_under.x, _not_under.z)) < 2.0 and _near(Vector3(by.at.x, by.top, by.at.y)):
+					_spot = Vector3(by.at.x, by.top, by.at.y)
 
 
 ## a ladle that lies across its pot: with salt, a spoon or an onion in your hand you mean the pot under it
@@ -714,7 +725,7 @@ func _see_vessel(held: Item, it: Item, p: Vector3) -> bool:
 	var wide := v.round_part()
 	if held.card.get("covers", "") == v.kind or v.card.get("lid", "") == held.kind:      # a teapot goes onto its kettle, even full
 		job = "cover"
-	elif cook.kitchen.ask("pours", held) and not (held.kind == "ladle" and wide > 0.1) or held.cargo.any(func(o: Item) -> bool: return minf(o.wide(), o.round_part()) < wide * 0.9) and not held.card.has("covers") and (held.card.has("tray") or held.card.solid[0].has("wall")):
+	elif cook.kitchen.ask("pours", held) and not (held.kind == "ladle" and wide > 0.1) or held.cargo.any(func(o: Item) -> bool: return minf(o.wide(), o.round_part()) < wide * 0.9) and not held.card.has("covers") and not (held.card.has("takes") and (held.cargo.any(func(o: Item) -> bool: return o.is_vessel()) or not held.cargo.any(func(o: Item) -> bool: return o is Food))) and (held.card.has("tray") or held.card.solid[0].has("wall")):
 		job = "pour"
 	elif held.kind == "ladle" and wide > 0.1:
 		job = "stir"
@@ -1094,15 +1105,22 @@ func _both_come_to(it: Item) -> Array:
 	var across := cook.facing().x
 	var win := []
 	var least := INF
-	for i in 8:
-		var turn := (1 if i % 2 else -1) * ceilf(i * 0.5) * PI / 4.0      # the smallest turns first
+	var turns := range(8).map(func(i: int) -> float: return (1 if i % 2 else -1) * ceilf(i * 0.5) * PI / 4.0)      # the smallest first
+	var dear := 0.12
+	if it.card.grips.any(func(g: Dictionary) -> bool: return g.has("edge")):      # a board or a tray: straight before you or as it lies, never by its corners
+		var x := t.basis.inverse() * across
+		var off := wrapf(atan2(-x.z, x.x), -PI / 4.0, PI / 4.0)
+		var quarter := PI / 2.0 * (1.0 if off > 0.0 else -1.0)
+		turns = [0.0, off, off - quarter, off + quarter]
+		dear = 1.0 if it.card.has("ends") else 0.6
+	for turn: float in turns:
 		var b := Basis(Vector3.UP, turn) * t.basis
 		var as_ := Transform3D(b, mid - b * it.shapes_middle())
 		var got := []
-		var cost := 0.12 * absf(turn)
+		var cost := dear * absf(turn)
 		for h in cook.hands:
 			var arm := _arm(mid + across * h.side * minf(it.wide(), 0.25), h.side)
-			var g := it.easy_grip(h.side, as_.affine_inverse() * (mid + across * h.side * it.wide()), b.inverse() * arm, as_)
+			var g := it.easy_grip(h.side, _at_side(it, h.side, as_), b.inverse() * arm, as_)
 			cost += _awkward(as_ * g, h.side, mid, arm)
 			got.append(g)
 		var line: Vector3 = b * (got[0].origin - got[1].origin)
@@ -1124,6 +1142,16 @@ static func _awkward(at_: Transform3D, side: float, mid: Vector3, arm: Vector3) 
 	var back := (at_ * Hand.PALM - mid).dot(-to)              # behind the thing, seen from you
 	var over_ := -at_.basis.y.dot(Vector3.UP.cross(to)) * side      # the thumb turned down and the palm outwards
 	return maxf(0.0, at_.basis.z.angle_to(arm) - 0.70) / 0.5 + 2.0 * maxf(0.0, over_ - 0.45) + 2.0 * maxf(0.0, -at_.basis.y.dot(to) - 0.25) + maxf(0.0, back - 0.035) / 0.06
+
+
+## Where a hand at this side of you takes hold of something for both hands, in its own space. A card with `ends` (half its length and depth, to where the
+## hands go) has four sides: always two that lie opposite each other, however you stand to it, and the hands meet in no corner
+func _at_side(it: Item, side: float, t: Transform3D) -> Vector3:
+	var way := t.basis.inverse() * cook.facing().x * side
+	if not it.card.has("ends"):
+		return it.shapes_middle() + way * it.wide()
+	var ends: Vector2 = it.card.ends
+	return Vector3(signf(way.x) * ends.x, 0.03, 0) if absf(way.x) * 1.7 > absf(way.z) else Vector3(0, 0.02, signf(way.z) * ends.y)
 
 
 const TUCK := Vector3(0, -0.06, 0.24)
@@ -1542,14 +1570,16 @@ func _aside(h: Hand, t: Transform3D, w: Vector4) -> Transform3D:
 ## how many of its outlines are in something solid there. The hand counts too
 func _touches(h: Hand, t: Transform3D, go: Vector3, more := 0.0) -> int:
 	var q := PhysicsShapeQueryParameters3D.new()
-	q.collision_mask = 1 if h.held or h == hand() else 1 | 2        # the hand that has nothing to do doesn't hang in a sack either
+	q.collision_mask = 1 | Item.LAYER | Item.CARRIED if h.held and h.held.card.has("ends") else 1 if h.held or h == hand() else 1 | Item.LAYER        # the hand that has nothing to do doesn't hang in a sack either, and a tray draws back from the ladle in a pot
 	q.margin = NEAR + more
 	var n := 0
+	var own := _own()
 	if h.held:
 		for s: Array in _rests[h.number].foot.shapes:
 			q.shape = s[0]
 			q.transform = t * (s[1] as Transform3D)
 			q.transform.origin += go
+			q.exclude = own
 			if _space().intersect_shape(q, 1):
 				n += 1
 	if _palm == null:
@@ -1560,6 +1590,14 @@ func _touches(h: Hand, t: Transform3D, go: Vector3, more := 0.0) -> int:
 	if _space().intersect_shape(q, 1):
 		n += 1
 	var at := q.transform.origin
+	if h.held and h.held.card.has("ends"):                   # both hands and both wrists of whoever carries a tray
+		for g: Hand in [hand(), other()]:
+			var grip_ := t * g.use.origin
+			var shoulder := cook.head + cook.facing() * Vector3(g.side * 0.19, -0.26, 0.0)
+			for along: float in [0.0, 0.10]:
+				q.transform.origin = grip_ + (shoulder - grip_).normalized() * along + go
+				if _space().intersect_shape(q, 1):
+					n += 1
 	var tip := t * h.held.shapes_middle() * 2.0 - t * h.use.origin if h.held else at      # about where its other end is
 	var far := (tip if tip.distance_squared_to(cook.head) > at.distance_squared_to(cook.head) else at) + go
 	var from := cook.place + Vector2(cook.facing().x.x, cook.facing().x.z) * h.side * 0.12       # the arm too: the whole way from your shoulder
@@ -1831,6 +1869,9 @@ func _outline(it: Item) -> Array:
 	return out
 
 
+var _not_under := Vector3.ZERO                               # x and z of a pot, y: this far around it no tray is laid on the ground
+
+
 ## the nearest place to where you point with room for it, so nothing ever gets pushed around
 ## `anywhere`: there has to be one now. No room there: where it came from, any other place on this table, the next table, the ground beside you
 func _find_place(anywhere := false) -> void:
@@ -1913,6 +1954,8 @@ func _on_ground(want: Vector3) -> void:
 	for k in 90:
 		var at_ := Vector2(want.x, want.z) + Vector2.from_angle(k * 2.39996) * 0.055 * sqrt(k)
 		var feet := at_.distance_to(cook.place)
+		if at_.distance_to(Vector2(_not_under.x, _not_under.z)) < _not_under.y:
+			continue
 		if feet > REACH or feet < 0.24 + wide or cook.kitchen.table_gap(at_) < wide * 0.8:
 			continue
 		var ray := PhysicsRayQueryParameters3D.create(Vector3(at_.x, want.y + 0.35, at_.y), Vector3(at_.x, want.y - 0.5, at_.y), 1 | Item.LAYER, own)
@@ -1945,7 +1988,9 @@ func _on_table(on: Table, want: Vector3, any_way := false) -> void:
 	q.motion = Vector3.DOWN * 0.40
 	_place_ok = false
 	var ways := []                                            # how it may lie: a long ladle finds room sooner if it may turn
-	for turn: float in ([0.0, 0.45, -0.45, 0.9, -0.9, 1.4] if it.kind == "ladle" or it.card.has("spout") or it.card.get("turns", false) or it.card.get("any_way", false) else [PI / 2, 0.8, -0.8] if any_way else [0.0]):
+	var x := _turned(_spot, true).x                          # a tray may lie straight along the table's sides, or it wouldn't fit on a small one
+	var straight := wrapf(on.turn - atan2(-x.z, x.x), -PI / 4.0, PI / 4.0)
+	for turn: float in ([0.0, straight] if it.card.has("takes") and not any_way else [straight, straight + PI / 2] if it.card.has("takes") else [0.0, 0.45, -0.45, 0.9, -0.9, 1.4] if it.kind == "ladle" or it.card.has("spout") or it.card.get("turns", false) or it.card.get("any_way", false) else [PI / 2, 0.8, -0.8] if any_way else [0.0]):
 		var b := Basis(Vector3.UP, turn) * _turned(_spot, true)
 		ways.append([b, -_reaches(b, Vector3.DOWN), low + Vector2(_reaches(b, -way.x), _reaches(b, -way.z)),      # all of it on the table
 			high - Vector2(_reaches(b, way.x), _reaches(b, way.z)),
