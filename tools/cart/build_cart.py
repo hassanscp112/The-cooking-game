@@ -7,6 +7,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import scene as S
+import config
 import base
 import kit
 import bake
@@ -44,8 +45,10 @@ if __name__ == '__main__':
     ap.add_argument('--reuse', default='', help='groups whose pictures are already painted')
     ap.add_argument('--big', default='', help='groups painted at double size')
     ap.add_argument('--photo', default='', help='folder with the tiles of photo/make_tiles.py: paints from photo scans instead of drawn noise')
+    ap.add_argument('--cart', default='wide', help='wide or thin, see config.py')
     ap.add_argument('--roof', default='', help='straw, wood or cloth; otherwise what config.py says')
     a = ap.parse_args()
+    config.use(a.cart)
     if a.roof:
         base.C['roof'] = a.roof
     os.makedirs(a.out, exist_ok=True)
@@ -61,6 +64,8 @@ if __name__ == '__main__':
             continue
         print('group', g, flush=True)
         o = [x for n, x in {**obs, **kobs}.items() if group_of(n) == g]
+        if not o:
+            continue
         res = a.res * (2 if g in a.big.split(',') else 1)
         alone = g in ('Stove', 'Kit', 'Wheels')
         for k in kobs.values():

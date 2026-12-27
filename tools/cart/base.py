@@ -7,6 +7,7 @@ import roofs
 
 X, Y, Z = v3(1, 0, 0), v3(0, 1, 0), v3(0, 0, 1)
 parts = []
+LAMP_ROD = .120
 
 
 def new(name, pivot=(0, 0, 0), group='Base'):
@@ -69,7 +70,7 @@ def wheel(name, R, spokes, detail=True):
         path = [lerp(p0, p1, t) for t in (0, .28, .34, .62, .93, 1)]
         p.sweep(path, prof, up=np.cross(d, Y), mat='oak', scale=sc, cap=0, tone=RNG.uniform(.3, .75))
     # hub
-    L = .115
+    L = C['hub']
     k = hub
     prof = [(0, -L * .95), (k * .70, -L * .95), (k * .76, -L * .88), (k * .80, -L * .62), (k * .88, -L * .52), (k * 1.0, -L * .34),
             (k * 1.04, -L * .05), (k * 1.02, L * .26), (k * .90, L * .42), (k * .80, L * .52), (k * .78, L * .74), (k * .72, L * .98), (k * .66, L * 1.04), (0, L * 1.04)]
@@ -78,10 +79,11 @@ def wheel(name, R, spokes, detail=True):
         p.lathe([(k * r * .9, y - h / 2), (k * r * 1.07, y - h / 2), (k * r * 1.09, y - h / 4), (k * r * 1.09, y + h / 4), (k * r * 1.07, y + h / 2), (k * r * .9, y + h / 2)],
                 18, (0, 0, 0), Y, 'iron', True)
     # axle end, washer and linch pin
-    e = L * 1.04
-    p.lathe([(k * .50, e - .003), (k * .50, e + .006), (k * .34, e + .008), (.0215, e + .008), (.0215, e + .040), (.017, e + .045), (0, e + .045)], 10, (0, 0, 0), Y, 'iron', False)
-    p.board((0, e + .024, .012), (0, e + .024, .040), .010, .010, X, 'iron', .002)      # sticks out on one side only: through the axle it draws a cross
-    p.ring((0, e + .024, .046), X, .009, .0028, 8, 4)
+    e, ax = L * 1.04, C['axle_out']
+    p.lathe([(k * .50, e - .003), (k * .50, e + .006), (k * .34, e + .008), (.0215, e + .008), (.0215, e + ax - .005), (.017, e + ax), (0, e + ax)], 10, (0, 0, 0), Y, 'iron', False)
+    if ax > .04:
+        p.board((0, e + .024, .012), (0, e + .024, .040), .010, .010, X, 'iron', .002)      # sticks out on one side only: through the axle it draws a cross
+        p.ring((0, e + .024, .046), X, .009, .0028, 8, 4)
     return p
 
 
@@ -139,12 +141,12 @@ def body(detail=True):
         f.board((x, -e, ztop - .022), (x, e, ztop - .022), .062, .044, Z, 'dark', .007, 4)
         for s in (-1, 1):
             # curved bracket under the overhang
-            if abs(x) > 1.0:
+            if abs(x) > 1.0 or C['mid_y']:
                 continue
             pts = [(0, 0)] + [(0, -.19)] + [(.02 + .17 * (1 - math.cos(t)), -.19 + .165 * math.sin(t)) for t in np.linspace(0.05, math.pi / 2, 6)] + [(.20, 0)]
             f.prism(pts, .045, (x, s * (by + .002), ztop - .044), Y * s, Z, 'dark', .005)
     for s in (-1, 1):
-        for y in (-.27, .27):
+        for y in (-C['end_bracket'], C['end_bracket']):
             pts = [(0, 0), (0, -.15), (.015, -.15)] + [(.015 + .13 * (1 - math.cos(t)), -.15 + .125 * math.sin(t)) for t in np.linspace(0.1, math.pi / 2, 6)] + [(.16, 0)]
             f.prism(pts, .045, (s * (bx + .002), y, ztop), X * s, Z, 'dark', .005)
     if detail:
@@ -178,10 +180,15 @@ def body(detail=True):
     lo, hi = z0 + .108, ztop - .068
     yp = by - .040
     p = new('Panel_Front', (0, -by, z0))
-    planks(p, sl + .043, sr - .043, lo, hi, yp, -1, 6)
+    if not C['mid_y']:
+        planks(p, sl + .043, sr - .043, lo, hi, yp, -1, 6)
     planks(p, -bx + .088, sl - .043, lo, hi, yp, -1, 6)
     planks(p, sr + .043, bx - .088, lo, hi, yp, -1, 8)
-    p.board((-bx + .08, -(by - .062), (lo + hi) / 2), (bx - .08, -(by - .062), (lo + hi) / 2), hi - lo + .02, .012, -Y, 'dark', .001)
+    for i, (a, b) in enumerate([(-bx + .08, sl - .020), (sr + .020, bx - .08)] if C['mid_y'] else [(-bx + .08, bx - .08)]):      # its back; none across the thin cart's shelf
+        keep = RNG.getstate()
+        p.board((a, -(by - .062), (lo + hi) / 2), (b, -(by - .062), (lo + hi) / 2), hi - lo + .02, .012, -Y, 'dark', .001)
+        if i:
+            RNG.setstate(keep)           # so that everything after it stays as it was
     p = new('Panel_Back', (0, by, z0))
     p.board((-bx + .08, by - .062, (lo + .700) / 2), (sl - .02, by - .062, (lo + .700) / 2), .700 - lo + .01, .012, Y, 'dark', .001)
     p.board((sr + .02, by - .062, (lo + hi) / 2), (bx - .08, by - .062, (lo + hi) / 2), hi - lo + .02, .012, Y, 'dark', .001)
@@ -190,7 +197,7 @@ def body(detail=True):
     p.board((-bx + .088, by - .036, .714), (sl - .043, by - .036, .714), .062, .028, Z, 'dark', .004)
     for s, nm in ((-1, 'Panel_End_Left'), (1, 'Panel_End_Right')):
         p = new(nm, (s * bx, 0, z0))
-        n = 7
+        n = C['end_boards']
         ws = np.array([RNG.uniform(.8, 1.2) for _ in range(n)])
         ws = ws / ws.sum() * (2 * by - .152)
         y = -by + .076
@@ -206,9 +213,14 @@ def body(detail=True):
             p.ring((s * (bx + .012), 0, z0 + .040), Y, .030, .0055, 12, 6)
             p.lathe([(.022, 0), (.020, .006), (.009, .010), (.009, .020), (0, .022)], 8, (s * (bx - .002), 0, z0 + .068), X * s, 'iron', False)
 
+    if C['cart'] == 'thin':              # two eyes at the back end: what rolls behind the cart is tied to them
+        for y in (-by + .035, by - .035):
+            p.lathe([(.026, 0), (.024, .006), (.011, .010), (.011, .024), (0, .026)], 8, (bx - .003, y, .600), X, 'iron', False)
+            p.ring((bx + .014, y, .574), Y, .030, .0060, 12, 6)
+
     # inside: floor and the two partitions that make the cook's shelf
     p = new('Body_Floor', (0, 0, z0))
-    n = 7
+    n = C['floor_boards']
     for i in range(n):
         w = (2 * by - .20) / n
         y = -by + .10 + w * (i + .5)
@@ -219,11 +231,14 @@ def body(detail=True):
             z = z0 + .12 + h * (i + .5)
             p.board((x, -by + .06, z), (x, by - .08, z), h - .003, .020, X, 'oak', .003, tone=RNG.uniform(.3, .6))
 
+    if C['mid_y']:
+        cupboard(planks, lo, hi, ztop, detail)
+
     # drawer on the cook's side, over the small wheel
     a, b = -bx + .092, sl - .047
     zc0, zc1 = .732, ztop - .074
     d = new('Drawer', ((a + b) / 2, by, (zc0 + zc1) / 2))
-    depth = .52
+    depth = C['drawer']
     d.board((a, by - .034, (zc0 + zc1) / 2), (b, by - .034, (zc0 + zc1) / 2), zc1 - zc0, .026, Y, 'ochre', .006, 3, .0006, tone=.55)
     for xx in (a + .02, b - .02):
         d.board((xx, by - .048, (zc0 + zc1) / 2 - .008), (xx, by - depth, (zc0 + zc1) / 2 - .008), zc1 - zc0 - .035, .014, X, 'oak', .002)
@@ -239,18 +254,40 @@ def body(detail=True):
                 d.nail((xx, by - .021, z), Y, .0075, .004, 5)
 
 
+def cupboard(planks, lo, hi, ztop, detail):
+    """Between the wheels the thin body is as deep as the counter lets it be: boarded towards the travelers, an open shelf towards the cook."""
+    by, my, z0 = C['body_y'], C['mid_y'], C['body_z0']
+    a, b = C['stud_l'] - .0425, C['stud_r'] + .0425
+    f = new('Body_Cupboard', (0, 0, z0))
+    for s in (-1, 1):
+        f.board((a, s * (my - .035), z0 + .055), (b, s * (my - .035), z0 + .055), .070, .11, Z, 'dark', .010, 4, .0015, tone=.5)
+        f.board((a, s * (my - .030), ztop - .035), (b, s * (my - .030), ztop - .035), .060, .07, Z, 'dark', .008, 4, .001, tone=.55)
+        for x in (a + .0375, b - .0375):
+            f.board((x, s * (my - .030), z0 + .112), (x, s * (my - .030), ztop - .071), .075, .060, Y * s, 'dark', .009, 2, .001, tone=RNG.uniform(.4, .65))
+        for x in (a + .012, b - .012):       # its short sides, next to the wheels
+            f.board((x, s * (by - .03 + my - .06) / 2, z0 + .02), (x, s * (by - .03 + my - .06) / 2, ztop - .002), my - .06 - by + .03, .022, X, 'ochre', .003, tone=RNG.uniform(.35, .7))
+        w = my - .065 - by + .10
+        f.board((a + .02, s * (my - .065 - w / 2), z0 + .107), (b - .02, s * (my - .065 - w / 2), z0 + .107), w, .022, Z, 'oak', .004, 5, .001, tone=RNG.uniform(.3, .6))
+        if detail:
+            for x in (a + .0375, b - .0375):
+                for z in (z0 + .055, ztop - .035):
+                    f.nail((x, s * (my + .001), z), Y * s, .013, .008, 6)
+    planks(f, a + .076, b - .076, lo, hi, my - .034, -1, 6)
+    f.board((a + .07, -(my - .056), (lo + hi) / 2), (b - .07, -(my - .056), (lo + hi) / 2), hi - lo + .02, .012, -Y, 'dark', .001)
+
+
 def undercarriage(detail=True):
     p = new('Undercarriage', (0, 0, C['body_z0']))
     for R, x in ((C['big_r'], C['big_x']), (C['small_r'], C['small_x'])):
-        e = C['wheel_y'] - .115
+        e = C['wheel_y'] - C['hub']
         p.board((x, -e - .01, R), (x, e + .01, R), .095, .095, Z, 'dark', .012, 2, .001, tone=.4)
         if R < C['body_z0']:
             for s in (-1, 1):
-                p.board((x - .17, s * .42, C['body_z0'] - .012), (x + .17, s * .42, C['body_z0'] - .012), .10, .05, Z, 'dark', .010)
+                p.board((x - .17, s * (C['body_y'] - .05), C['body_z0'] - .012), (x + .17, s * (C['body_y'] - .05), C['body_z0'] - .012), .10, .05, Z, 'dark', .010)
         for s in (-1, 1):
-            p.lathe([(.055, 0), (.055, .012), (.040, .020), (.030, .022), (.030, .06)], 10, (x, s * (e - .005), R), Y * s, 'iron', False)
+            p.lathe([(.055, 0), (.055, .012), (.040, .020), (.030, .022), (.030, .06 * min(1, C['hub'] / .115))], 10, (x, s * (e - .005), R), Y * s, 'iron', False)
             if R < C['body_z0'] and detail:
-                p.strap([(x - .062, s * .40, C['body_z0'] + .03), (x - .056, s * .40, R - .052), (x + .056, s * .40, R - .052), (x + .062, s * .40, C['body_z0'] + .03)], .030, .006, Y)
+                p.strap([(x + q, s * (C['body_y'] - .07), z) for q, z in ((-.062, C['body_z0'] + .03), (-.056, R - .052), (.056, R - .052), (.062, C['body_z0'] + .03))], .030, .006, Y)
     # long centre beam and two diagonals under the floor
     z = C['body_z0'] + .02
     p.board((-1.40, 0, z), (1.40, 0, z), .10, .08, Z, 'dark', .010, 4, .001)
@@ -354,8 +391,7 @@ def post(i, sx, sy, detail=True):
         for d in (X, -X, Y, -Y):
             p.nail(v3(x, y, h + .028) + d * (b - .001), d, .009, .006, 6)
     # curved knees up to the beams
-    r = .52
-    for (d, sg) in ((X, -sx), (Y, -sy)):
+    for (d, sg, r) in ((X, -sx, .52), (Y, -sy, C['knee_y'])):
         d = d * sg
         path = []
         for t in np.linspace(0, math.pi / 2, 7):
@@ -409,9 +445,13 @@ def roof(detail=True):
         x = s * C['ridge_x']
         f.board((x, 0, bz + .06), (x, 0, C['ridge_z'] - .01), .075, .075, Y, 'oak', .012)
         for q in (-1, 1):
-            f.board((x, q * .34, bz + .055), (x, q * .03, bz + .30), .045, .045, X, 'oak', .007)
+            f.board((x, q * C['king_foot'], bz + .055), (x, q * .03, bz + .30), .045, .045, X, 'oak', .007)
         f.board((x - s * .03, 0, bz + .20), (x - s * .30, 0, C['ridge_z'] - .10), .045, .045, Y, 'oak', .007)
     f.board((-C['ridge_x'], 0, C['ridge_z'] - .062), (C['ridge_x'], 0, C['ridge_z'] - .062), .060, .085, Z, 'dark', .010, 4, .001)
+    if C['cart'] == 'thin':              # the posts are taller under the steeper roof, so the lanterns hang on short rods, where they hung before
+        for lx in (-.78, .78):
+            for s in (-1, 1):
+                f.lathe([(.020, 0), (.020, -.004), (.007, -.010), (.0065, -LAMP_ROD - .004), (0, -LAMP_ROD - .004)], 8, (lx, s * py, pt + .001), Z, 'iron', False)
     # bent rafters fan out under the cloth
     def rafter(face, a, w=.042, t=.046, t0=.0):
         # above the plate and below it they stand beside each other, never in one line across it: that would be a row of crosses
@@ -530,20 +570,20 @@ def finials(rise):
 
 def handles(detail=True):
     p = new('Push_Handles', (-C['body_x'], 0, .74))
-    bx = C['body_x']
+    bx, hy, ht, bar = C['body_x'], C['handle_y'], C['handle_tip'], C['handle_bar']
     for s in (-1, 1):
-        path = [(-bx + .02, s * .36, .700), (-bx - .16, s * .36, .715), (-bx - .36, s * .355, .765), (-bx - .54, s * .345, .842), (-bx - .70, s * .335, .900), (-bx - .84, s * .33, .920)]
+        path = [(-bx + .02, s * hy, .700), (-bx - .16, s * hy, .715), (-bx - .36, s * lerp(hy, ht, 1 / 6), .765), (-bx - .54, s * lerp(hy, ht, .5), .842), (-bx - .70, s * lerp(hy, ht, 5 / 6), .900), (-bx - .84, s * ht, .920)]
         p.sweep(path, ngon(1, 8, rot=math.pi / 8), Z, 'oak', scale=lambda t: (lerp(.034, .024, t), lerp(.034, .024, t)), cap=.004, jit=.0008, smooth=False, tone=.55)
         # iron holder on the body
-        p.strap([(-bx - .004, s * .36, .600), (-bx - .004, s * .36, .800)], .075, .008, X * -1)
-        p.ring((-bx - .030, s * .36, .702), X, .036, .007, 12, 4)
-        p.ring((-bx - .10, s * .36, .710), X, .0345, .006, 12, 4)
+        p.strap([(-bx - .004, s * hy, .600), (-bx - .004, s * hy, .800)], .075, .008, X * -1)
+        p.ring((-bx - .030, s * hy, .702), X, .036, .007, 12, 4)
+        p.ring((-bx - .10, s * hy, .710), X, .0345, .006, 12, 4)
         if detail:
             for z in (.62, .642, .762, .784):
-                p.nail((-bx - .008, s * .36 + (.018 if z in (.62, .784) else -.018), z), -X, .008)
+                p.nail((-bx - .008, s * hy + (.018 if z in (.62, .784) else -.018), z), -X, .008)
         # knob
-        p.lathe([(.022, 0), (.028, .008), (.032, .022), (.026, .036), (0, .042)], 8, (-bx - .835, s * .33, .920), (-1, 0, .12), 'oak', True)
-    p.sweep([(-bx - .76, -.36, .912), (-bx - .76, 0, .914), (-bx - .76, .36, .912)], ngon(.021, 8), Z, 'oak', cap=.004)
+        p.lathe([(.022, 0), (.028, .008), (.032, .022), (.026, .036), (0, .042)], 8, (-bx - .835, s * ht, .920), (-1, 0, .12), 'oak', True)
+    p.sweep([(-bx - .76, -bar, .912), (-bx - .76, 0, .914), (-bx - .76, bar, .912)], ngon(.021, 8), Z, 'oak', cap=.004)
     # leather grip wound round the bar
     for i in range(15):
         y = -.17 + i * .0243

@@ -30,10 +30,11 @@ def underside(p, pt, mat, rows):
             hi, lo = [pt(face, s, a, UNDER) for s in (-1, 1)], [pt(face, s, b, UNDER + lap) for s in (-1, 1)]
             nx = [pt(face, s, b, UNDER) for s in (-1, 1)]
             V = [hi[0], hi[1], lo[1], lo[0]]
-            wd = (b - a) * SLOPE
+            sl = C['slopes'][face % 2]
+            wd = (b - a) * sl
             al = [(-L(a), 0), (L(a), 0), (L(b), wd), (-L(b), wd)]
             if mat == 'thatch':
-                al = [(y + a * SLOPE, x + 7 * face) for x, y in al]
+                al = [(y + a * sl, x + 7 * face) for x, y in al]
             raw(p, V, [[0, 1, 2, 3]], [al], mat, seed=.31 if mat == 'thatch' else RNG.random(), tone=.25 if mat == 'thatch' else RNG.uniform(.2, .7))
             if lap:
                 raw(p, [lo[0], lo[1], nx[1], nx[0]], [[0, 1, 2, 3]], [[(-L(b), 0), (L(b), 0), (L(b), lap), (-L(b), lap)]], mat, seed=.5, tone=.3)
@@ -72,11 +73,12 @@ def band(p, A, B, m0, m1, seed, tone, end=False, smooth=True, flip=False):
     """Fills between a coarse line A (every third point) and a ragged line B below it. m0, m1: metres along the straw."""
     V, F, UV = list(A) + list(B), [], []
     n = len(A)
+    fit = [q / SLOPE for q in C['slopes']]
 
     def uv(k, f):
         q, low = V[k % n + (n if k >= n else 0)], k >= n
         al = ALONG[int(f)] if f == int(f) else unit(ALONG[int(f)] + ALONG[(int(f) + 1) % 4])
-        return ((float(np.dot(q, al)) + 9 * f, float(q[2])) if end else (m1 if low else m0, float(np.dot(q, al)) + 9 * f))
+        return ((float(np.dot(q, al)) + 9 * f, float(q[2])) if end else ((m1 if low else m0) * fit[int(f) % 2], float(np.dot(q, al)) + 9 * f))
     for c, i0 in enumerate(COARSE):
         i1 = COARSE[(c + 1) % len(COARSE)]
         run = [i0]
