@@ -8,10 +8,10 @@ var pot: Item
 
 
 func _all() -> Array:
-	return [_push_onto_it, _click_and_carry, _by_hand, _board_onto_it, _hold_and_stop, _bowls, _end_on, _by_a_finger, _set_down_and_take, _tripod]
+	return [_push_onto_it, _click_and_carry, _by_hand, _board_onto_it, _hold_and_stop, _bowls, _end_on, _by_a_finger, _set_down_and_take, _tripod, _tripod_end_on, _knife_stays, _empty_over_a_pot]
 
 
-## on the cart in front of the cook, the first pot stays where it is
+## on the cart at the cook's left, and their hearth, where the pan and the burgers are taken away
 func lay() -> void:
 	tray = k.of("carry_tray")[0]
 	pot = thing("pot")
@@ -19,8 +19,19 @@ func lay() -> void:
 		var p := it.global_position
 		if it != pot and it != tray and it.holders.is_empty() and p.x > 0.0 and p.x < 1.7 and absf(p.z) < 0.74 and p.y > 0.95 and p.y < 1.4:
 			k.remove_item(it.id)
-	put(tray, Vector3(0.40, 1.002, -0.54))
+	for p in ["Pan", "Burger"]:
+		if k.has_node(p):
+			k.drop_part(p)
+	for z: float in [-0.42, -0.35]:
+		for i in 4:
+			var q := PhysicsRayQueryParameters3D.create(Vector3(0.45, 1.4, z), Vector3(0.45, 1.01, z), 1)
+			var hit := k.get_world_3d().direct_space_state.intersect_ray(q)
+			if hit:
+				print("  away with ", hit.collider.get_path())
+				hit.collider.free()
+	put(tray, Vector3(0.56, 1.002, -0.52))
 	await wait(0.3)
+	check("the tray lies flat", tray.global_basis.y.y > 0.9999, tray.global_position)
 
 
 func put(it: Item, p: Vector3, turn := 0.0) -> void:
@@ -70,6 +81,7 @@ func _click_and_carry() -> void:
 	var n := on_it(s)
 	await lift()
 	check("both hands have it", f.hand().held == tray and f.other().held == tray, f.job)
+	square()
 	check("with all of it", tray.cargo.size() >= n, "%d of %d" % [tray.cargo.size(), n])
 	k.my_cook().place = Vector2(0.1, -1.5)
 	for i in 2:
@@ -79,6 +91,8 @@ func _click_and_carry() -> void:
 	f.walk = Vector2.ZERO
 	f.sprint = false
 	check("nothing falls off when one runs", tray.cargo.size() >= n, tray.cargo.size())
+	square()
+	wrists("carrying and running")
 	k.my_cook().place = Vector2(0.0, -1.10)
 	await wait(0.6)
 	await click(pot.global_position + Vector3.UP * 0.1)
@@ -88,9 +102,19 @@ func _click_and_carry() -> void:
 		if is_instance_valid(o) and k.vessel_at(o.global_position, o) != pot:
 			print("  outside: %v from the pot, inside %s" % [o.global_position - pot.global_position, o.inside])
 	check("the tray is still in both hands, level", f.hand().held == tray and tray.global_basis.y.y > 0.98)
-	await click(Vector3(0.40, 1.0, -0.50))
+	wrists("tipping into the low pot")
+	await click(Vector3(0.56, 1.0, -0.50))
 	await wait(1.0)
+	wrists("putting it down")
 	check("and is put down", tray.holders.is_empty() and tray.global_position.y > 0.95 and tray.global_position.y < 1.2, tray.global_position)
+
+
+## held with both hands it lies straight before the cook, the right hand at the right
+func square() -> void:
+	var c := k.my_cook()
+	var line := c.hands[0].shown.origin - c.hands[1].shown.origin
+	var way := c.facing().inverse() * line
+	check("it lies straight before the cook, each hand at its own side", absf(way.z) < 0.12 and way.x > 0.3, "%v, right at %v, left at %v" % [way, c.hands[0].use.origin, c.hands[1].use.origin])
 
 
 func _by_hand() -> void:
@@ -148,6 +172,8 @@ func _bowls() -> void:
 		var w: Item = k.make("bowl", k.new_id(), tray.global_transform * Transform3D(Basis(), Vector3(-0.089 + 0.178 * (i % 2), 0.018, -0.087 + 0.174 * (i / 2))))
 		b.append(w)
 	await wait(0.5)
+	k.my_cook().place = Vector2(0.56, -1.15)                 # from the side the handle hides behind a bowl
+	await wait(0.3)
 	await lift()
 	check("four bowls ride on it", b.all(func(o: Item) -> bool: return o.inside == tray), tray.cargo.size())
 	k.my_cook().place = Vector2(0.0, -1.10)
@@ -165,8 +191,8 @@ func _bowls() -> void:
 ## it lies with a short end to the cook: hands at both long sides, no arm goes round it
 func _end_on() -> void:
 	await lay()
-	put(tray, Vector3(0.15, 1.002, -0.46), PI / 2)
-	k.my_cook().place = Vector2(0.15, -1.15)
+	put(tray, Vector3(0.56, 1.002, -0.46), PI / 2)
+	k.my_cook().place = Vector2(0.56, -1.15)
 	await wait(0.4)
 	await click(tray.global_transform * Vector3(0.0, 0.02, 0.183))
 	await wait(0.7)
@@ -176,6 +202,7 @@ func _end_on() -> void:
 	var o := f.other().use.origin
 	check("at its long sides", absf(a.z) > 0.12 and absf(o.z) > 0.12, "%v %v" % [a, o])
 	check("each hand on its own side", (tray.global_basis * (a - o)).dot(x) * f.hand().side > 0.2)
+	square()
 
 
 func _by_a_finger() -> void:
@@ -200,14 +227,106 @@ func _set_down_and_take() -> void:
 
 ## the big pot over the fire, where all of this is for
 func _tripod() -> void:
+	await _over_the_fire(Vector2(0.56, -1.15))
+
+
+## the same, but the tray was taken at its long sides
+func _tripod_end_on() -> void:
+	await _over_the_fire(Vector2.ZERO)
+
+
+func _over_the_fire(from: Vector2) -> void:
 	var s := await full()
 	var n := on_it(s)
+	if from == Vector2.ZERO:
+		k.my_cook().place = Vector2(-0.35, -0.95)
+	else:
+		k.my_cook().place = from
+	await wait(0.3)
 	await lift()
+	print("  held at %v and %v" % [f.hand().use.origin, f.other().use.origin])
 	var big: Item = k.of("cauldron")[0]
 	var c := big.global_position
 	k.my_cook().place = Vector2(c.x - 0.15, c.z - 0.80)
 	k.my_cook().yaw = PI
 	await wait(0.8)
+	wrists("on the way")
+	trace = OS.has_environment("TRACE")
 	await click(c + Vector3.UP * 0.30)
 	await wait(4.5)
+	trace = false
+	wrists("over the fire")
 	check("into the pot on the tripod with one click", inside(s, big) >= n and tray.cargo.is_empty(), "%d of %d, left %d, %s" % [inside(s, big), n, tray.cargo.size(), f.job])
+
+
+## a knife that lies on it doesn't go into the soup with the carrots
+func _knife_stays() -> void:
+	var s := await full()
+	var n := on_it(s)
+	var knife := thing("knife")
+	put(knife, tray.global_transform * Vector3(0.0, 0.06, -0.02), PI / 2)
+	await wait(0.6)
+	await lift()
+	for o in s:
+		if is_instance_valid(o) and o.inside != tray:
+			print("  not taken along: %v" % (tray.global_transform.affine_inverse() * o.global_position))
+	check("the knife comes along", knife.inside == tray)
+	k.my_cook().place = Vector2(0.0, -1.10)
+	await wait(0.6)
+	await click(pot.global_position + Vector3.UP * 0.1)
+	await wait(4.0)
+	check("the food is in the pot, the knife still on the tray", inside(s, pot) >= n - 1 and knife.inside == tray, "%d of %d, %s" % [inside(s, pot), n, tray.cargo.size()])
+	check("and that is over", f.job != "tip" and f.state != f.WORK, f.job)
+
+
+## a click with nothing on it lays it down on this side of the pot, and it never goes through the pot
+func _empty_over_a_pot() -> void:
+	await lay()
+	await lift()
+	for v: Item in [k.of("cauldron")[0], pot]:
+		if v == pot:
+			await lift()
+		var c := v.global_position
+		k.my_cook().place = Vector2(c.x - 0.15, c.z - 0.80)
+		k.my_cook().yaw = PI
+		await wait(0.8)
+		await look(Vector3(c.x, k.rim_of(v) - 0.05, c.z))
+		f.grip = true
+		var worst := INF
+		for i in 60:
+			if i == 6:
+				f.grip = false
+			await get_tree().physics_frame
+			var q := tray.global_transform.affine_inverse() * Vector3(c.x, tray.global_position.y, c.z)
+			if tray.global_position.y < k.rim_of(v) - 0.02 and tray.global_position.y > c.y - 0.05:
+				worst = minf(worst, Vector2(maxf(0.0, absf(q.x) - 0.236), maxf(0.0, absf(q.z) - 0.19)).length() - v.round_part())
+		check("an empty tray over the %s goes down beside it" % v.kind, f.hand().held == null and worst > -0.02, [f.job, worst, tray.global_position, c])
+
+
+# ---------------------------------------------------------------- the hands, every frame
+
+var _bent := {}                              # hand -> [seconds bent too far, the worst]
+var trace := false
+
+
+func _process(dt: float) -> void:
+	if tray == null or not is_instance_valid(tray) or tray.holders.is_empty() or k == null or k.my_cook() == null:
+		return
+	var c := k.my_cook()
+	for h in c.hands:
+		if h.held != tray:
+			continue
+		var b: Array = _bent.get_or_add(h.number, [0.0, 0.0])
+		var bend := rad_to_deg(h.shown.basis.z.angle_to(c.facing() * h._go))
+		b[0] = b[0] + dt if bend > 70.0 else 0.0
+		if b[0] > 0.3 or bend <= 70.0:                          # it may on the way from one hold to another
+			b[1] = maxf(b[1], bend)
+		if trace and Engine.get_process_frames() % 6 == 0:
+			var i := c.facing().inverse()
+			print("  %s bend %.0f grab %.2f thumb %.0f fist %s wrist %.2v arm %.2v at %.2v" % [h.name, bend, h._grab, h._thumb, not h._bar.is_empty(), i * h.shown.basis.z, h._go, i * (h.shown.origin - c.head)])
+
+
+func wrists(when: String) -> void:
+	var w := _bent.values().map(func(b: Array) -> float: return snappedf(b[1], 1.0))
+	check("no wrist is bent too far " + when, w.all(func(x: float) -> bool: return x <= 70.0), w)
+	_bent.clear()

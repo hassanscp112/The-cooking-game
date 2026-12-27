@@ -687,6 +687,14 @@ func _see() -> void:
 		var q := t.nearest(Vector2(p.x, p.z))
 		if q.distance_to(Vector2(p.x, p.z)) < 0.35:
 			_spot = Vector3(q.x, t.top, q.y)
+	_not_under = Vector3.ZERO
+	if held.card.has("takes"):                               # an empty tray over a pot: it goes down on your side of it, not through it to the far side
+		var pot := cook.kitchen.vessel_at(_spot, held, 0.03)
+		if pot:
+			var c := Vector2(pot.global_position.x, pot.global_position.z)
+			_not_under = Vector3(c.x, pot.round_part() + 0.15, c.y)
+			c = c.move_toward(cook.place, minf(pot.round_part() + held.wide(), c.distance_to(cook.place)))
+			_spot = Vector3(c.x, maxf(pot.global_position.y, Clearing.high(c)), c.y)
 
 
 ## a ladle that lies across its pot: with salt, a spoon or an onion in your hand you mean the pot under it
@@ -996,9 +1004,20 @@ func _choose_grip(h: Hand, it: Item) -> void:
 	var inv := it.global_transform.affine_inverse()
 	var p := it.global_position
 	if it.card.has("two"):
-		h.grip = it.easy_grip(h.side, inv * (p + cook.facing().x * h.side * it.wide()), inv.basis * _arm(p, h.side))
+		h.grip = it.easy_grip(h.side, _at_side(it, h.side), inv.basis * _arm(p, h.side))
 	else:
 		h.grip = it.easy_grip(h.side, inv * _spot if _spot != Vector3.INF else Vector3.ZERO, inv.basis * _arm(p, h.side))
+
+
+## Where a hand at this side of you takes hold of something for both hands, in its own space. A card with `ends` (half its length and depth, to where the
+## hands go) has four sides: always two that lie opposite each other, however you stand to it, and the hands meet in no corner
+func _at_side(it: Item, side: float) -> Vector3:
+	var inv := it.global_transform.affine_inverse()
+	if not it.card.has("ends"):
+		return inv * (it.global_position + cook.facing().x * side * it.wide())
+	var way := inv.basis * cook.facing().x * side
+	var ends: Vector2 = it.card.ends
+	return Vector3(signf(way.x) * ends.x, 0.03, 0) if absf(way.x) * 1.7 > absf(way.z) else Vector3(0, 0.02, signf(way.z) * ends.y)
 
 
 const TUCK := Vector3(0, -0.06, 0.24)
@@ -1056,7 +1075,7 @@ func _start_take(it: Item) -> void:
 		var o := other()
 		var inv := it.global_transform.affine_inverse()
 		var p := it.global_position
-		o.grip = it.easy_grip(o.side, inv * (p - cook.facing().x * it.wide()), inv.basis * _arm(p, o.side))
+		o.grip = it.easy_grip(o.side, _at_side(it, o.side), inv.basis * _arm(p, o.side))
 		if o.grip.origin.distance_to(hand().grip.origin) < 0.10 and it.card.grips.size() > 1:      # a pole that points away from you: one behind the other
 			var mids: Array = it.card.grips.filter(func(g: Dictionary) -> bool: return g.has("bar")).map(func(g: Dictionary) -> Vector3: return (g.bar + g.to) * 0.5)
 			mids.sort_custom(func(m: Vector3, n: Vector3) -> bool: return m.distance_to(hand().grip.origin) > n.distance_to(hand().grip.origin))
@@ -1373,14 +1392,16 @@ func _aside(h: Hand, t: Transform3D, w: Vector4) -> Transform3D:
 ## how many of its outlines are in something solid there. The hand counts too
 func _touches(h: Hand, t: Transform3D, go: Vector3, more := 0.0) -> int:
 	var q := PhysicsShapeQueryParameters3D.new()
-	q.collision_mask = 1 if h.held or h == hand() else 1 | 2        # the hand that has nothing to do doesn't hang in a sack either
+	q.collision_mask = 1 if h.held and not h.held.card.has("ends") or h.held == null and h == hand() else 1 | 2        # the hand that has nothing to do doesn't hang in a sack either, and a tray draws back from the ladle in a pot
 	q.margin = NEAR + more
 	var n := 0
+	var own := _own()
 	if h.held:
 		for s: Array in _rests[h.number].foot.shapes:
 			q.shape = s[0]
 			q.transform = t * (s[1] as Transform3D)
 			q.transform.origin += go
+			q.exclude = own
 			if _space().intersect_shape(q, 1):
 				n += 1
 	if _palm == null:
@@ -1655,6 +1676,9 @@ func _outline(it: Item) -> Array:
 	return out
 
 
+var _not_under := Vector3.ZERO                               # x and z of a pot, y: this far around it no tray is laid on the ground
+
+
 ## the nearest place to where you point with room for it, so nothing ever gets pushed around
 ## `anywhere`: there has to be one now. No room there: where it came from, any other place on this table, the next table, the ground beside you
 func _find_place(anywhere := false) -> void:
@@ -1737,6 +1761,8 @@ func _on_ground(want: Vector3) -> void:
 	for k in 90:
 		var at_ := Vector2(want.x, want.z) + Vector2.from_angle(k * 2.39996) * 0.055 * sqrt(k)
 		var feet := at_.distance_to(cook.place)
+		if at_.distance_to(Vector2(_not_under.x, _not_under.z)) < _not_under.y:
+			continue
 		if feet > REACH or feet < 0.24 + wide or cook.kitchen.table_gap(at_) < wide * 0.8:
 			continue
 		var ray := PhysicsRayQueryParameters3D.create(Vector3(at_.x, want.y + 0.35, at_.y), Vector3(at_.x, want.y - 0.5, at_.y), 1 | Item.LAYER, own)

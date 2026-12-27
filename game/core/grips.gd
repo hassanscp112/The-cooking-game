@@ -32,6 +32,8 @@ static func handle(card: Dictionary, near: Vector3) -> Dictionary:
 			if d < least:
 				least = d
 				win = b
+	if win and card.has("ends") and _far_any(card, near) < least - 0.05:      # a tray's edge, far from its handles: that hand is flat, no fist
+		return {}
 	return win
 
 
@@ -46,7 +48,7 @@ static func _bar(g: Dictionary) -> Dictionary:
 
 ## Which end of the handle the thing's work is at: 1 beyond `to`, -1 beyond `bar`, 0 neither
 static func tip(card: Dictionary, g: Dictionary) -> float:
-	if g.has("mug") or g.has("loop") or g.has("cup") or not card.has("solid"):
+	if g.has("mug") or g.has("loop") or g.has("rail") or g.has("cup") or not card.has("solid"):
 		return 0.0
 	var key := "%s%v" % [card.get("model", ""), g.bar]
 	if not _tips.has(key):
@@ -208,7 +210,7 @@ static func _held(g: Dictionary, end: float, side: float, near: Vector3, a: Vect
 ## which way a jug's or a pot's handle stands out
 static func _stands_out(g: Dictionary) -> Vector3:
 	var m: Vector3 = (g.bar + g.to) * 0.5
-	return Vector3(m.x, 0, m.z).normalized() if g.has("mug") or g.has("loop") else Vector3.ZERO
+	return Vector3(m.x, 0, m.z).normalized() if g.has("mug") or g.has("loop") or g.has("rail") else Vector3.ZERO
 
 
 ## Rolled round the handle no further than its thing lets the hand: the arm comes from outside, the fingers go through between the two
@@ -218,6 +220,8 @@ static func keep_out(g: Dictionary, t: Vector3, w: Vector3, side: float) -> Vect
 		return w
 	out = (out - t * out.dot(t)).normalized()
 	var off := atan2(t.dot(out.cross(w)), out.dot(w)) * side       # 0: the arm goes straight away from it. Up to PI/2: the knuckles are outside
+	if g.has("rail"):                                              # beside a tray: only fingers fit between handle and wood, the back of the hand is always outside
+		return out.rotated(t, clampf(off, -1.75, 0.35) * side)
 	return out.rotated(t, clampf(off, -0.5, 1.9) * side)
 
 
@@ -312,6 +316,15 @@ static func _place(g: Dictionary, s: float, near: Vector3, arm: Vector3) -> Tran
 		p.x = clampf(p.x, -h.x + 0.04, h.x - 0.04)
 	var z := (n + flat * 0.5).normalized()
 	return _at(Basis(Vector3.UP.cross(z), Vector3.UP, z), p - n * 0.035, Vector3(0, -0.0185, -0.048))
+
+
+## Flat under the edge that is nearest: the palm looks up, the fingers point to the middle. The other hold is for lifting it off a table
+static func beneath(card: Dictionary, side: float, near: Vector3, arm: Vector3) -> Transform3D:
+	var h: Vector2 = card.ends
+	var n := Vector3(signf(near.x), 0, 0) if absf(near.x) / h.x > absf(near.z) / h.y else Vector3(0, 0, signf(near.z))
+	var c := Vector3(n.x * (card.grips[-1].edge as Vector2).x, 0, clampf(near.z, -0.05, 0.05)) if n.x != 0.0 else Vector3(clampf(near.x, -0.05, 0.05), 0, n.z * h.y)
+	var z := (n + Vector3(arm.x, 0, arm.z).normalized() * 0.4).normalized()
+	return _at(Basis(Vector3.DOWN.cross(z), Vector3.DOWN, z), c - n * 0.045, Vector3(0, -0.020, -0.030))
 
 
 static func _at(b: Basis, c: Vector3, palm_spot: Vector3) -> Transform3D:

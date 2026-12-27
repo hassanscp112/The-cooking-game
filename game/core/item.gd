@@ -122,6 +122,8 @@ func use_grip(side: float, was: Transform3D, arm: Vector3) -> Transform3D:
 		return Grips.under(card, side, was.origin, arm)
 	if Grips.handle(card, was.origin):
 		return Grips.best(card, side, was.origin, arm)
+	if card.has("ends"):                                       # off the table the hands go under its edge
+		return Grips.beneath(card, side, was.origin, arm)
 	return was
 
 
@@ -453,10 +455,13 @@ func _tip_out(dt: float) -> void:
 		if absf(pull) < 3.4 and absf(o._slide) < 0.02:       # it sticks a little before it goes
 			pull = 0.0
 			o._slide = 0.0
+		if card.has("takes") and not o is Food:              # the cook's thumb keeps a knife or a spoon on the tray
+			o._slide = 0.0
+			continue
 		o._slide = clampf(o._slide + pull * 0.45 * dt, -0.5, 0.75)
 		for j in i:                                          # nobody overtakes the one in front
 			var a: Item = order[j]
-			if a in gone:
+			if a in gone or card.has("takes") and not a is Food:
 				continue
 			var gap := (a.seat.origin + dir * a._slid) - p
 			var ahead := gap.dot(dir)

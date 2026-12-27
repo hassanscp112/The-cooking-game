@@ -36,7 +36,11 @@ func title() -> String:
 
 
 func _board(it: Item) -> bool:
-	return it.card.has("tray") and it.cargo and not it.cargo.any(func(o: Item) -> bool: return o.is_vessel())      # nobody tips a tray of full glasses, or soup and onions together
+	return it.card.has("tray") and it.cargo and (not it.card.has("takes") or _food_on(it)) and not it.cargo.any(func(o: Item) -> bool: return o.is_vessel())      # nobody tips a tray of full glasses, or soup and onions together
+
+
+static func _food_on(it: Item) -> bool:                      # else there is nothing to tip: a knife stays on the tray
+	return it.cargo.any(func(o: Item) -> bool: return o is Food or not it.card.has("takes"))
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
@@ -127,13 +131,15 @@ func _pose() -> Transform3D:
 func _over_near_edge(it: Item) -> Transform3D:
 	var to := f.cook.facing().z
 	var level := f._turned(_middle(), true)
-	var edge := level.x if level.x.dot(to) > 0.0 else -level.x
+	var hands := f.hand().use.origin - f.other().use.origin      # the edge between your hands: a tray may be held at its ends or at its sides
+	var edge := level.z if it.card.has("ends") and absf(hands.x) > absf(hands.z) else level.x
+	edge = edge if edge.dot(to) > 0.0 else -edge
 	level = Basis(Vector3.UP, edge.signed_angle_to(to, Vector3.UP) * 0.7) * level      # its long edge almost straight in front of you
 	var lean := 0.25 + _lean
 	var b := Basis(Vector3.UP.cross(to).normalized(), lean) * level
 	var half: Vector3 = it.card.tray
 	var lip := absf(to.dot(level.x)) * half.x + absf(to.dot(level.z)) * half.z
-	var back := 0.05 if _flat() else _v.round_part() * 0.25
+	var back := 0.05 if _flat() else _v.round_part() * 0.25      # behind the bow a big pot hangs from
 	return Transform3D(b, _middle() + Vector3.UP * 0.05 - to * back - b * (level.inverse() * to * lip + Vector3.UP * half.y))
 
 
@@ -207,7 +213,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 					o._slide = minf(o._slide, SLOW)
 			else:
 				_lean = minf(1.12, _lean + dt * (1.5 + maxf(0.0, drag.y) * 10.0))
-		if it.cargo.is_empty():
+		if not _food_on(it):
 			_rest += dt                                        # it stays up there until you have seen them fall in
 		if it.cargo.size() < _left:
 			_left = it.cargo.size()
