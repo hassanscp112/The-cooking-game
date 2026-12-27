@@ -36,6 +36,7 @@ const LOOKS := {
 
 var kitchen: Kitchen
 var falls := {}                  # item id -> seconds since something fell out of it, for the ear
+var _over := {}                  # item id -> seconds since it was over a bowl or pot
 var _grains := []                # [place, speed, basis, size, colour, end, item, age, spin]
 var _due := {}                   # item id -> parts of a grain that are still to come
 var _bag := {}                   # Vector2i(held, target) -> [what, grams, place]
@@ -118,6 +119,10 @@ func _process(dt: float) -> void:
 		falls[id] += dt
 		if falls[id] > 1.0:
 			falls.erase(id)
+	for id: int in _over.keys():
+		_over[id] += dt
+		if _over[id] > 0.4:
+			_over.erase(id)
 	_tell += dt
 	if _tell >= TELL:
 		_tell = 0.0
@@ -129,13 +134,18 @@ func _trickle(it: Item, what: Dictionary, dt: float) -> void:
 	var g := rate(it, what) * dt
 	if g <= 0.0:
 		return
-	falls[it.id] = 0.0
 	var lip := lip_of(it)
-	var leafy: bool = what.get("grain", "crystal") in ["leaf", "pod"]
-	Sfx.hold("strew %d" % it.id, "leaf_fall" if leafy else "sugar_fall", lip, clampf(0.25 + g / dt * 0.05, 0.0, 0.7), 1.0)
 	var out := it.global_basis.y
 	out = Vector3(out.x, 0, out.z).normalized() * 0.10
 	var land := _under(lip + out * 0.12, it)
+	var ring := _ring(land.item, lip + out * 0.12)
+	if ring.z > 0.0:
+		_over[it.id] = 0.0
+	elif _over.has(it.id):                                   # the hand is on its way back from a bowl and not quite upright yet: nothing falls beside it
+		return
+	falls[it.id] = 0.0
+	var leafy: bool = what.get("grain", "crystal") in ["leaf", "pod"]
+	Sfx.hold("strew %d" % it.id, "leaf_fall" if leafy else "sugar_fall", lip, clampf(0.25 + g / dt * 0.05, 0.0, 0.7), 1.0)
 	var into := _washed(land.item)
 	g = minf(g, float(what.left)) if "left" in what else g * _handful(into)      # a bunch of mint is soon gone as it is
 	var grain: String = what.get("grain", "crystal")
@@ -148,7 +158,8 @@ func _trickle(it: Item, what: Dictionary, dt: float) -> void:
 		n -= 1.0
 		var side := Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)) * float(look[3])
 		var shade := _rng.randf_range(0.78, 1.10)
-		_grains.append([lip + Vector3(_rng.randf_range(-1, 1), _rng.randf(), _rng.randf_range(-1, 1)) * 0.006, out + side, Basis.from_euler(Vector3(_rng.randf() * TAU, _rng.randf() * TAU, 0)),
+		var from := lip + Vector3(_rng.randf_range(-1, 1), _rng.randf(), _rng.randf_range(-1, 1)) * 0.006
+		_grains.append([from, _inside(from, out + side, land.y, ring), Basis.from_euler(Vector3(_rng.randf() * TAU, _rng.randf() * TAU, 0)),
 			(look[0] as Vector3) * _rng.randf_range(0.75, 1.2), Color(colour.r * shade, colour.g * shade, colour.b * shade), land.y, land.item, 0.0, Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * float(look[2]), land.gone])
 	_due[it.id] = n
 	if _grains.size() > MANY:
@@ -171,6 +182,34 @@ func _trickle(it: Item, what: Dictionary, dt: float) -> void:
 			_bag[k] = [on.id, kind, 0.0, Vector3.ZERO]
 		_bag[k][2] += g * float(mix[kind]) / maxf(all, 0.001)
 		_bag[k][3] = Vector3(lip.x + out.x * 0.12, land.y, lip.z + out.z * 0.12)
+
+
+## the vessel it falls into: its middle in the world and how far from there a grain may land. Vector3(x, z, how far), 0: anywhere
+func _ring(on: Item, land: Vector3) -> Vector3:
+	var v := on.inside if on and on.inside else on
+	var h := Hollow.of(v) if v and v.is_vessel() else null
+	if h == null:
+		return Vector3.ZERO
+	var c := v.drawn().origin
+	var r := h.brim.x - 0.010
+	return Vector3(c.x, c.z, r) if Vector2(land.x - c.x, land.z - c.z).length() < r else Vector3.ZERO
+
+
+## so fast it starts that it lands within that ring: nothing you strew over the middle of a bowl ends up beside it
+static func _inside(from: Vector3, speed: Vector3, down: float, ring: Vector3) -> Vector3:
+	if ring.z <= 0.0 or from.y <= down:
+		return speed
+	var t := sqrt(2.0 * (from.y - down) / 9.8)
+	var goal := Vector2(from.x + speed.x * t - ring.x, from.z + speed.z * t - ring.y)
+	if goal.length() > ring.z:
+		goal = goal.normalized() * ring.z * _rng_share(goal)
+		return Vector3((goal.x + ring.x - from.x) / t, speed.y, (goal.y + ring.y - from.z) / t)
+	return speed
+
+
+## not all on one line along the rim
+static func _rng_share(goal: Vector2) -> float:
+	return 0.80 + 0.20 * absf(sin(goal.x * 9137.0 + goal.y * 5431.0))
 
 
 ## what falls on a piece that swims in the soup is washed off it at once: the soup gets it, or a big bone would keep the salt of the whole pot
