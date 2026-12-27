@@ -8,7 +8,7 @@ var soup: Liquids
 
 
 func tests() -> Array[Callable]:
-	return [_rolling, _by_clicks, _vegetables, _packing, _cooking_dolma, _burning, _washing, _cooking_rice, _turning_rice, _turning_dolma, _serving, _saffron, _late_friend, _with_a_finger]
+	return [_rolling, _by_clicks, _vegetables, _packing, _cooking_dolma, _burning, _washing, _cooking_rice, _turning_rice, _turning_dolma, _sharing, _under_the_plate, _serving, _saffron, _late_friend, _with_a_finger]
 
 
 func find() -> void:
@@ -66,6 +66,11 @@ func lid_off() -> void:
 	thing("cloth_lid").global_transform = Transform3D(Basis(), Vector3(0.0, Kitchen.TOP + 0.05, 0.55))
 
 
+func lid_on() -> void:
+	var pot := thing("wide_pot")
+	thing("cloth_lid").global_transform = pot.global_transform * Transform3D(Basis(), Vector3(0, DolmaStation._rim(pot) + 0.001, 0))
+
+
 func board() -> RollBoard:
 	return thing("roll_board") as RollBoard
 
@@ -116,13 +121,18 @@ func _rolling() -> void:
 	await wait(0.2)
 	check("then it says roll", f.job == "roll", f.job)
 	await press()
-	await pull(0.0, -0.20, 0.35)
-	var s := b.s
+	await pull(0.0, -0.06, 0.25)
 	await wait(0.2)
-	check("half pushed is half rolled", s > 0.1 and s < 0.95 and f.hand().held == null, s)
-	await pull(0.0, -0.45, 0.6)
+	var s := b.s.duplicate()
+	check("half a push is half a leaf, and only the first", s[0] > 0.1 and s[0] < 0.95 and s.slice(1).max() < 0.01 and f.hand().held == null, s)
 	await press(false)
-	await wait(1.2)
+	await wait(0.6)
+	check("let go, the hands finish that one, and the others wait", b.s[0] >= 1.0 and b.s[1] < 0.01 and f.hand().held == null, b.s)
+	await press()
+	await pull(0.0, -0.70, 0.7)
+	check("a long push goes on with the next ones, one after the other", b.goal[1] > 0.5 and b.goal[4] < 0.01, b.goal)
+	await press(false)
+	await wait(3.6)
 	var r := f.hand().held as Rolls
 	check("pushed through, and the row is in your hand", r != null and r.wraps.size() == 5, r.wraps.size() if r else f.state)
 	if r:
@@ -138,7 +148,7 @@ func _by_clicks() -> void:
 		await wait(0.2)
 		check("a click does the whole row: " + what, f.job == what, f.job)
 		await click()
-		await wait(2.0)
+		await wait(2.0 if what != "roll" else 4.2)
 	var r := f.hand().held as Rolls
 	check("three clicks, five rolls in the hand", r != null and r.wraps.size() == 5, f.hand().held)
 	for i in 2:
@@ -146,7 +156,7 @@ func _by_clicks() -> void:
 			f.look_to(b.global_position)
 			await wait(0.2)
 			await click()
-			await wait(2.0)
+			await wait(2.0 if n < 2 else 4.2)
 	r = f.hand().held as Rolls
 	check("and the next rows come on top of them", r != null and r.wraps.size() == 15, r.wraps.size() if r else 0)
 
@@ -175,7 +185,7 @@ func _vegetables() -> void:
 	await wait(0.2)
 	check("then closed", f.job == "close", f.job)
 	await click()
-	await wait(2.0)
+	await wait(4.2)
 	var r := f.hand().held as Rolls
 	check("and in the hand", r != null and r.wraps.size() == 5 and r.wraps[0].cup(), f.hand().held)
 
@@ -242,11 +252,11 @@ func _burning() -> void:
 	var p := packed(20, 0.5)
 	d.goal = 1.0
 	Engine.time_scale = 4.0
-	await wait(150.0)
+	await wait(200.0)
 	Engine.time_scale = 1.0
 	var worst: float = p.what.map(func(w: Wrap) -> float: return w.black).max()
 	var best: float = p.what.map(func(w: Wrap) -> float: return w.black).min()
-	print("dry on a full fire for 150 s: black %.2f at the bottom, %.2f on top" % [worst, best])
+	print("dry on a full fire for 200 s: black %.2f at the bottom, %.2f on top" % [worst, best])
 	check("without sauce the bottom burns", worst > 0.7, worst)
 	check("the top less", best < worst - 0.2, best)
 
@@ -297,6 +307,7 @@ func _cooking_rice() -> void:
 	var pot := thing("wide_pot")
 	g._arrive(pot.id, Lot.handful({rice = 700.0}, {starch = 0.2}), Vector2.ZERO, 0.13)
 	soup.fill(pot, {water = 1150.0}, 20.0)
+	lid_on()
 	d.goal = 0.75
 	await wait(0.5)
 	var l := g.lot(pot)
@@ -377,6 +388,83 @@ func _turning_dolma() -> void:
 	check("and none is left in the pot", not d.packs.has(thing("wide_pot").id) or d.packs[thing("wide_pot").id].empty())
 
 
+## several travelers eat from the big tray: the host takes one roll after another off it, or fingers full of rice
+func _sharing() -> void:
+	await again()
+	var tray := thing("big_tray")
+	check("an empty tray is nothing to sit round", Feast.food(k, tray) == null)
+	packed(20)
+	var fl := PotFlip.new()
+	fl.pot = thing("wide_pot").id
+	fl.tray = tray.id
+	fl.base = thing("wide_pot").global_transform
+	fl.high = DolmaStation._rim(thing("wide_pot"))
+	d._turned_over(fl)
+	d._opens(fl, 0.95, 7, 0.4)
+	thing("cloth_lid").global_position = Vector3(0.0, Kitchen.TOP + 0.05, 0.55)
+	await wait(1.5)
+	check("cooked dolma on it is", Feast.ready(k, tray), Dish.of(k, tray))
+	var food := Feast.food(k, tray)
+	var side := tray.global_position + Vector3(0.6, 0, 0)
+	for i in 20:
+		var p: Vector2 = food.next_bite(side)
+		if i == 0:
+			check("the first one is on the eater's own side", p.x > 0.02, p)
+			var bit: Node3D = food.mouthful(p)
+			check("a roll is what the fingers bring up", bit is WrapsView, bit)
+			bit.free()
+		Feast.part(k, tray).bite(food, p, Feast.WIDE)
+		await wait(0.05)
+		if i == 9:
+			check("half of them are left", absf(food.left() - 0.5) < 0.01, food.left())
+			check("and nothing hangs in the air", _hangs(d.packs[tray.id]) < 0.03, _hangs(d.packs[tray.id]))
+	check("they eat until the tray is empty", Feast.food(k, tray) == null and not d.packs.has(tray.id))
+	g._arrive(tray.id, Lot.handful({rice = 400.0}, {starch = 0.2, done = 1.0, drunk = 500.0, heat = 70.0}), Vector2.ZERO, 0.12)
+	await wait(1.0)
+	food = Feast.food(k, tray)
+	check("rice works the same way", food is HeapView, food)
+	var was := g.lot(tray).heap.ml
+	for i in 5:
+		Feast.part(k, tray).bite(food, food.next_bite(side), Feast.WIDE)
+		await wait(0.05)
+	check("every handful is gone from it", absf(was - g.lot(tray).heap.ml - 5.0 * Grains.FINGERS) < 25.0, [was, g.lot(tray).heap.ml])
+
+
+## how far the worst piece is over whatever is under it
+func _hangs(p: Pack) -> float:
+	var worst := 0.0
+	for i in p.what.size():
+		var under := p.low
+		for j in p.what.size():
+			if j != i and p.at[j].origin.y < p.at[i].origin.y and Vector2(p.at[j].origin.x - p.at[i].origin.x, p.at[j].origin.z - p.at[i].origin.z).length() < 0.055:
+				under = maxf(under, p.at[j].origin.y + Pack.size(p.what[j]).y)
+		worst = maxf(worst, p.at[i].origin.y - Pack.size(p.what[i]).y - under)
+	return worst
+
+
+## the clay plate goes onto the rolls: nothing sticks through it, and it stays there while they swell
+func _under_the_plate() -> void:
+	await again()
+	lid_off()
+	var pot := thing("wide_pot")
+	var p := packed(34, 0.0)
+	soup.fill(pot, {sour_red = 900.0}, 90.0)
+	await wait(0.3)
+	var plate := thing("pot_weight")
+	plate.global_transform = pot.global_transform * Transform3D(Basis(), Vector3(0, p.top() + 0.01, 0))
+	d.goal = 0.8
+	await wait(1.5)
+	check("the plate lies on them", d.weight_on(pot))
+	var under := func() -> float: return plate.global_position.y - pot.global_position.y - p.top()
+	check("and nothing sticks through it", under.call() > -0.003, under.call())
+	Engine.time_scale = 4.0
+	await wait(30.0)
+	Engine.time_scale = 1.0
+	await wait(0.6)
+	check("also when they have swollen", under.call() > -0.004 and d.weight_on(pot), [under.call(), p.top()])
+	check("and all of them are done together", p.done() > 0.3, p.done())
+
+
 func _serving() -> void:
 	await _turning_dolma()
 	var pot := thing("wide_pot")
@@ -389,6 +477,8 @@ func _serving() -> void:
 	check("and goes down where the tray stood", f.hand().held == null and Vector2(pot.global_position.x, pot.global_position.z).distance_to(d.BENCH) < 0.1, [what(), pot.global_position])
 	var tray := thing("big_tray")
 	var t: Pack = d.packs[tray.id]
+	thing("pot_weight").global_transform = Transform3D(Basis(), Vector3(0.3, Kitchen.TOP + 0.05, 0.55))      # it lies on the plates until a pot needs it
+	await wait(0.3)
 	await by(0.65, -0.72, thing("plate", 3))
 	await click()
 	await wait(0.8)
@@ -481,7 +571,7 @@ func _with_a_finger() -> void:
 		else:
 			await _drag(2, at, at + Vector2(0.62, 0) * high, 0.9)
 		_finger(2, at, -1)
-		await wait(1.4)
+		await wait(1.4 if what != "roll" else 3.6)
 	var r := f.hand().held as Rolls
 	check("three swipes of a finger, five rolls in the hand", r != null and r.wraps.size() == 5, r.wraps.size() if r else -1)
 	main.hud.touch = false

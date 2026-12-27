@@ -9,6 +9,7 @@ const MEAT := 36.0
 const RICE := 44.0               # until the rice has drunk what it needs
 const DRINKS := 1.5              # grams of sauce for a gram of rice
 const BY_ITSELF := 0.42          # so far the rice gets with the juice of meat and onion alone
+const JUICY := 220.0             # seconds until what lies raw in a pot without sauce has lost its own juice
 const STEAMED := 0.80            # and so far in the steam under a lid
 const SURGE := 0.022             # metres the boiling sauce comes up between them
 const HOLDS := 70.0              # millilitres a leaf can hold when the rice is done; more, and it opens
@@ -21,7 +22,8 @@ static func step(p: Pack, v: Item, soup: Liquids, fire: float, lid: bool, weight
 		p.heat = lerpf(p.heat, b.heat, 1.0 - exp(-dt / clampf(p.ml() / 500.0, 1.0, 6.0)))
 		p.dry = 0.0
 	else:
-		p.dry += dt
+		if p.heat > 88.0:
+			p.dry += dt
 		if fire > 0.02:
 			p.heat = move_toward(p.heat, 101.0, dt * fire * 3.2 * clampf(1500.0 / maxf(p.ml(), 100.0), 0.6, 4.0))
 		else:
@@ -32,6 +34,9 @@ static func step(p: Pack, v: Item, soup: Liquids, fire: float, lid: bool, weight
 		p.rested += dt
 	elif fire >= 0.05:
 		p.rested = 0.0
+	if b and sauce > 1.0:
+		p.sauce = v_level(v, soup, sauce) + SURGE * 0.4 * p.boil
+		p.dye = b.colour()
 	if p.cake or hot <= 0.0 and sauce < 1.0:
 		return
 	var level := v_level(v, soup, sauce) + (SURGE * p.boil if sauce > 1.0 else 0.0)
@@ -76,8 +81,9 @@ static func step(p: Pack, v: Item, soup: Liquids, fire: float, lid: bool, weight
 		GrainCooking._boils_away(soup, v, (1.1 if lid else 7.0) * minf(fire, 1.0) * dt)
 	# the bottom layer browns once it is dry down there, and burns: that is the top of the cake later
 	if sauce < 60.0 and fire > 0.05 and p.heat > 88.0:
-		var wet := clampf(1.0 - p.dry / 5.0, 0.0, 1.0) if sauce < 25.0 else 0.75
-		p.crust = Browning.brown(p.crust, lerpf(0.33, 0.86, clampf(fire, 0.0, 1.0)), wet, dt, 0.3)
+		var raw := 1.0 - smoothstep(0.6, 1.0, p.done())      # raw meat and onions lie in their own juice for minutes: time enough to roll the next leaves
+		var wet := clampf(1.0 - p.dry / lerpf(5.0, JUICY, raw), 0.0, 1.0) if sauce < 25.0 else 0.75
+		p.crust = Browning.brown(p.crust, lerpf(0.33, 0.86, clampf(fire, 0.0, 1.0)), wet, dt * lerpf(1.0, 0.5, raw), 0.3)
 		p.stuck = maxf(p.stuck, smoothstep(0.75, 1.15, p.crust))
 		for i in p.what.size():
 			var by := p.at[i].origin.y - Pack.size(p.what[i]).y - p.low

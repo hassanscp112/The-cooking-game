@@ -53,7 +53,15 @@ func _do(c: String) -> void:
 					out_.breads[str(it.id)] = [o.mean(o.done, 1), o.mean(o.spot, 1), o.mean(o.ground, 1), p.x, p.y, p.z, it.grams, it.half.x, it.thick]
 				elif it is Dough and it.global_position.y > 0.7:
 					out_.doughs.append(it.id)
+			var o_: Oven = k.get_node("Oven")
+			out_.oven = {}
+			for it in o_.lying():
+				var p := o_.room.to_local(it.global_position)
+				out_.oven[str(it.id)] = [p.x, p.y, p.z]
 			print("SAME %s %s" % [w[1], JSON.stringify(out_)])
+		"ospot":                                            # ospot X Y Z S: looks at a place in the oven
+			var in_ := Vector3(float(w[1]), float(w[2]), float(w[3]))
+			await _look(func() -> Vector3: return k.get_node("Oven").room.to_global(in_), float(w[4]) if w.size() > 4 else 0.35)
 		"bakes":
 			Tannour.haste = float(w[1])
 		"tan":

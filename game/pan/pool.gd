@@ -5,6 +5,7 @@ extends MeshInstance3D
 
 const RINGS := 11
 const SPOKES := 30
+const MOST := 0.95               # it never leans more than this, metres a metre
 const FIZZ := 20                 # so many pieces of food can bubble in it at once
 static var _nets := {}
 
@@ -19,6 +20,10 @@ var _area := PackedFloat32Array()     # and how much of it each stands for, squa
 var _was := Vector4(-1, 0, 0, 0)
 var _fizz := PackedVector4Array()
 var _ring := Vector4(0, 0, 9, 0)
+var _trail := Vector3.ZERO       # leans x and z, y: how high. It stays behind when the oil runs off
+var _dome := Vector2.ZERO        # how high it piles up in the middle, metres, and how fast
+var _roll := Vector2.ZERO        # one wave from side to side
+var _roll_way := Vector2.RIGHT
 
 
 func _init(t: Tumble) -> void:
@@ -52,9 +57,9 @@ func _init(t: Tumble) -> void:
 		from = to
 
 
-## hammered iron is never quite flat
+## hammered iron is never quite flat. Only a little, or a spoonful of oil lies on it in spots like a leopard's
 static func _floor(t: Tumble, x: float, z: float) -> Vector3:
-	return Vector3(x, t.ground(sqrt(x * x + z * z)).x + 0.00035 * (sin(x * 95.0 + 1.3) * sin(z * 88.0) + 0.6 * sin(x * 53.0 - z * 61.0)), z)
+	return Vector3(x, t.ground(sqrt(x * x + z * z)).x + 0.00006 * (sin(x * 95.0 + 1.3) * sin(z * 88.0) + 0.6 * sin(x * 53.0 - z * 61.0)), z)
 
 
 static func _net(t: Tumble) -> ArrayMesh:
@@ -109,24 +114,51 @@ func frame(pan: Transform3D, now_ml: float, push: Vector3, dt: float) -> void:
 	visible = ml >= 0.5
 	_ring.z += dt
 	if not visible:
+		_been = false
 		return
 	var want := (Vector3.UP * 9.8 + push.limit_length(14.0)) * pan.basis
-	want = want.normalized() if want.y > 1.0 else Vector3(want.x, 1.0, want.z).normalized()
-	var goal := Vector2(want.x, want.z) / want.y
+	var weighs := clampf(want.y / 9.8, 0.0, 1.5)              # while the pan drops away under it, nothing pulls it anywhere: it drifts on
+	var goal := (Vector2(want.x, want.z) / maxf(want.y, 4.0)).limit_length(1.0)
 	var now := Vector2(up.x, up.z) / up.y
 	var slow := 1.0 - 0.6 * (1.0 - smoothstep(4.0, 60.0, ml))      # a film creeps, a finger of it swings
 	for k in 2:
-		_v += ((goal - now) * 210.0 * slow - _v * 11.0) * dt * 0.5
+		_v += ((goal - now) * 125.0 * slow * weighs - _v * 8.0) * dt * 0.5
 		now += _v * dt * 0.5
-	now = now.limit_length(1.6)
+		if now.length() > MOST:                                # as far up the wall as it gets: it turns round
+			now = now.limit_length(MOST)
+			_v -= now.normalized() * maxf(0.0, _v.dot(now.normalized())) * 1.25
 	up = Vector3(now.x, 1.0, now.y).normalized()
 	var is_ := Vector4(ml, now.x, now.y, 0)
 	if absf(ml - _was.x) > 0.2 or absf(now.x - _was.y) > 0.0004 or absf(now.y - _was.z) > 0.0004:
 		_was = is_
 		_stand(now)
 	global_transform = pan
-	mat.set_shader_parameter("level", Vector3(now.x, high, now.y))
+	_waves(goal - now, push.y, minf(1.0, ml / 25.0), dt)
+	var there := Vector3(now.x, high, now.y)
+	var back := 1.0 - exp(-dt * (30.0 if not _been else 1.3))
+	_been = true
+	_trail = _trail.lerp(there, back)
+	mat.set_shader_parameter("level", there)
+	mat.set_shader_parameter("trail", _trail)
+	mat.set_shader_parameter("swell", Vector4(_dome.x, _roll.x, _roll_way.x, _roll_way.y))
 	mat.set_shader_parameter("ring", _ring)
+
+
+var _been := false
+
+
+## what a flat level can't show: thrown up it piles up in the middle and falls back, and a push sends one wave across
+func _waves(off: Vector2, up_: float, full: float, dt: float) -> void:
+	dt = minf(dt, 0.05)
+	if off.length() > 0.12:
+		var way := off.normalized()
+		_roll_way = way if _roll_way.dot(way) < 0.0 and absf(_roll.x) < 0.0004 else _roll_way.lerp(way * signf(_roll_way.dot(way) + 0.001), minf(1.0, dt * 9.0)).normalized()
+	for k in 2:
+		var d := dt * 0.5
+		_dome.y += (-up_ * 0.055 * full - _dome.x * 420.0 - _dome.y * 7.5) * d
+		_dome.x = clampf(_dome.x + _dome.y * d, -0.007 * full, 0.010 * full)
+		_roll.y += (off.dot(_roll_way) * 0.95 * full - _roll.x * 620.0 - _roll.y * 6.5) * d
+		_roll.x = clampf(_roll.x + _roll.y * d, -0.005 * full, 0.005 * full)
 
 
 ## how high it has to stand so that all of it finds room
@@ -155,8 +187,9 @@ func _stand(lean: Vector2) -> void:
 
 
 ## colour, how much one sees through it, how hot (0 still, 1 shimmers) and what bubbles: [x, z, radius, how strongly], in the pan
-func look(c: Color, cloud: float, hot: float, fizz: Array[Vector4], water: float, specks := 0.0) -> void:
+func look(c: Color, cloud: float, hot: float, fizz: Array[Vector4], water: float, specks := 0.0, sauce := 0.0) -> void:
 	mat.set_shader_parameter("specks", specks)
+	mat.set_shader_parameter("sauce", sauce)
 	mat.set_shader_parameter("tint", c)
 	mat.set_shader_parameter("cloud", cloud)
 	mat.set_shader_parameter("hot", hot)

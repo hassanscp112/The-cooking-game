@@ -488,6 +488,7 @@ func flake_colour(p: Vector2) -> Color:
 	var c := Color(1.0, 0.92, 0.76).lerp(Color(0.72, 0.42, 0.16), clampf(b * 0.6, 0.0, 1.0)).lerp(Color(0.08, 0.05, 0.03), smoothstep(0.85, 1.1, b))
 	if coat:
 		c = c.lerp(coat.colour(p), 0.42 * smoothstep(0.2, 1.2, coat.high(p) * 1000.0))
+		c = c.lerp(Color(0.30, 0.12, 0.05), 0.45 * coat.film[Coat.dot(p)])
 	return c
 
 
@@ -521,8 +522,8 @@ var with_sauce := true
 func unpack(data: PackedByteArray) -> void:
 	if data.is_empty():
 		return
-	var d := data.decompress_dynamic(2 + N * 10 + Coat.W * Coat.H * 6, FileAccess.COMPRESSION_DEFLATE)
-	if d.size() == 2 + N * 10 + Coat.W * Coat.H * 6:
+	var d := data.decompress_dynamic(2 + N * 10 + Coat.BYTES, FileAccess.COMPRESSION_DEFLATE)
+	if d.size() == 2 + N * 10 + Coat.BYTES:
 		coated().unpack(d.slice(2 + N * 10))
 	elif d.size() != 2 + N * 10:
 		return

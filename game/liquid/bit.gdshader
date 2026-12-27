@@ -25,7 +25,7 @@ void fragment() {
 	vec3 n = normalize(n_);
 	vec3 c = texture(skin, UV).rgb;
 	float wet = 1.0 - smoothstep(0.0, 0.010, over);            // the soup creeps up on it: no hard line between the two
-	c = mix(c, c * soup * 2.2, 0.30 + 0.25 * wet);             // a coat of soup
+	c = mix(c, c * max(soup * 2.2, vec3(0.34)), 0.30 + 0.25 * wet);             // a coat of soup. A dark one must not make coal of it
 	c = mix(soup * 0.80, c, smoothstep(-0.0015, 0.0055, over));
 	vec4 m = mirror(n, v, 1.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);

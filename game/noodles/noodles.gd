@@ -409,6 +409,11 @@ func strewn(on: Item, what: String, grams: float, place: Vector3) -> bool:
 	return true
 
 
+## garnish.gd draws them where they lie, so the falling ones needn't stay
+func keeps(on: Item, what: String) -> bool:
+	return BowlGreens.shows(what) and toppings.takes(on.inside if on.afloat and on.inside else on)
+
+
 # ---------------------------------------------------------------- for whoever judges it, see cooking/dish.gd
 
 func eats(thing: Item) -> Dictionary:

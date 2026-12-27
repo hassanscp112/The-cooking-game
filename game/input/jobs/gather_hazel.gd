@@ -40,7 +40,6 @@ func begin(_on: Item, _at: Vector3) -> void:
 	_pull = 0.0
 	_over = false
 	_creaked = false
-	_g.hands_free()
 	var p := _g.hazel.stands(_i).origin
 	_way = Vector3(f.cook.place.x - p.x, 0, f.cook.place.y - p.z).normalized()
 

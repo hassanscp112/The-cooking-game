@@ -502,7 +502,7 @@ func _touches(piece: String, to: Transform3D, layer: int, less: float, without :
 			own.append(it.get_rid())
 	q.exclude = own
 	var space := kitchen.get_world_3d().direct_space_state
-	var out := space.intersect_shape(q, 24).map(func(d: Dictionary) -> Object: return d.collider)
+	var out := space.intersect_shape(q, 160).map(func(d: Dictionary) -> Object: return d.collider)      # it counts every little body of a thing: six glasses are more than 24
 	var inv: Transform3D = (up[piece].now if up.has(piece) else l.at).affine_inverse()
 	for it in its:
 		if it.kind == "ladle":                               # its long handle finds its way
@@ -511,7 +511,7 @@ func _touches(piece: String, to: Transform3D, layer: int, less: float, without :
 			if n is CollisionShape3D and n.shape:
 				q.shape = n.shape
 				q.transform = to * (it.seat if h.holders else inv * it.global_transform) * n.transform
-				for d in space.intersect_shape(q, 12):
+				for d in space.intersect_shape(q, 64):
 					if not d.collider in out:
 						out.append(d.collider)
 	return out

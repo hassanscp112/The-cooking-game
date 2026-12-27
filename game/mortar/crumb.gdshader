@@ -34,12 +34,12 @@ void fragment() {
 	vec3 n = normalize(n_);
 	vec3 c = mix(skin * (0.35 + 0.75 * g), inner * (0.55 + 0.60 * g), b);
 	c *= 1.0 - 0.74 * step(0.5, ink);                          // flat things bring their own dark edge
-	c *= 1.0 - 1.1 * ink * step(ink, 0.45);                   // leaves below other leaves
+	c *= 1.0 - 1.1 * max(ink, 0.0) * step(ink, 0.45);                   // leaves below other leaves
 	c *= 0.74 + 0.32 * smoothstep(-0.5, 0.9, n.y);             // it lies among others: less light from below
 	vec3 v = normalize(CAMERA_POSITION_WORLD - at);
 	float face = dot(n, v);
 	float turn = length(vec2(dFdx(face), dFdy(face)));         // how far it turns away within one pixel
-	float line = (1.0 - smoothstep(0.7, 1.6, face / max(turn, 0.001))) * (1.0 - smoothstep(0.22, 0.45, turn)) * step(0.02, turn);
+	float line = (1.0 - smoothstep(0.7, 1.6, face / max(turn, 0.001))) * (1.0 - smoothstep(0.22, 0.45, turn)) * step(0.02, turn) * step(-0.5, ink);      // less than 0: a thin bent thing, that has its own edge
 	vec4 m = mirror(n, v, wet);
 	ALBEDO = c * (1.0 - 0.22 * wet) * (1.0 - 0.72 * line);
 	EMISSION = vec3(1.0, 0.72, 0.42) * (m.x * 0.34 + m.y * 0.05) * (1.0 - line);

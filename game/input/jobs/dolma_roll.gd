@@ -1,14 +1,17 @@
 extends HandJob
 ## What to do with leaves on the board: a swipe to the side lays filling along the row, slowly a thick finger of it, quickly a thin one.
-## Pushing away from you rolls all of them up, as far as you push; further and they get firm. A short click does what comes next.
-## Vegetables are filled the same way; the push puts their caps on and presses the filling down.
+## Pushing away from you rolls them, one after the other from left to right: a short push is one leaf, a long one goes on with the next and the
+## next. A short click does what comes next, for the whole row. Vegetables are filled the same way; the push puts their caps on, one by one.
 
 const FETCH := 0.30              # seconds into the bowl and out again
 const RATE := 185.0              # millilitres a second fall out of the hand
 const HAND := 330.0              # and so many fit into it
 const CLICK := 0.60              # metres a second, if it goes by itself
-const FIRM := 0.22               # how firm a click rolls
-const PUSH := 4.8                # a push as high as the picture is so many times round
+const FIRM := 0.20               # so firm each one gets when it is rolled to its end
+const PUSH := 8.5                # a push as high as the picture is so many leaves
+const HOP := 0.15                # seconds from one to the next
+const PACE := 1.30               # leaves a second for the first one, slow enough to see it close; with every one the hands get quicker
+const QUICKER := 0.36
 
 enum { WAIT, FILL, ROLL }
 
@@ -25,8 +28,12 @@ var _left := 0.0                 # millilitres of it that are left
 var _slot := -1
 var _due := 0.0                  # what the leaf under the hand gets and nobody has been told yet
 var _pull := Vector2.ZERO        # how the press began
-var _s := 0.0                    # how far it is rolled, and how far it should be
+var _todo: Array[int] = []       # the leaves that wait to be rolled when the press began
+var _pos := 0.0                  # how many of them are done, and how many should be
 var _want := 0.0
+var _hop := 9.0                  # seconds since the hands left the last one
+var _last := -1                  # and which it was
+var _done := 0.0                 # seconds since the whole row is closed
 var _tell := 0.0
 var _creak := 0.0
 var _r := Transform3D()
@@ -55,7 +62,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	_bowl = _d.filling_for(b)
 	var q := b.global_transform.affine_inverse() * (hit.position as Vector3)
 	var under: Wrap = b.wraps[RollBoard.slot_at(q.x)]
-	_next = ROLL if b.filled() > 0 and (b.goal > 0.02 or b.filled() == b.leaves() or under and under.ml() > 0.0 or _bowl == null) else FILL
+	_next = ROLL if b.filled() > 0 and (b.begun() or b.filled() == b.leaves() or under and under.ml() > 0.0 or _bowl == null) else FILL
 	if _next == FILL and _bowl == null:
 		return null
 	_on = b
@@ -71,8 +78,11 @@ func begin(on: Item, _at: Vector3) -> void:
 	_slot = -1
 	_due = 0.0
 	_pull = Vector2.ZERO
-	_s = _on.goal
-	_want = _s
+	_todo = _on.loose(_side())
+	_pos = clampf(_on.goal[_todo[0]] / (1.0 + FIRM), 0.0, 0.95) if _todo else 0.0
+	_want = _pos
+	_hop = 9.0
+	_last = -1
 	_tell = 0.0
 	_state = FILL if _next == FILL else WAIT
 	_row.start(RollBoard.STEP * 4.0 + 0.14, 0.95)
@@ -90,7 +100,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 			_state = ROLL
 			_t = 0.0
 			drag = _pull
-		elif absf(_pull.x) > 0.04 and _on.goal < 0.05 and _bowl:
+		elif absf(_pull.x) > 0.04 and not _on.begun() and _bowl:
 			_state = FILL
 			_t = 0.0
 			drag = _pull
@@ -183,37 +193,66 @@ func _end_fill() -> void:
 # ---------------------------------------------------------------- rolling
 
 func _roll(dt: float, drag: Vector2) -> Transform3D:
-	var see := f.cook.facing()
 	var h := f.hand()
-	var ahead := 1.0 if _on.global_basis.z.dot(see.z) > 0.0 else -1.0
+	var ahead := 1.0 if _on.global_basis.z.dot(f.cook.facing().z) > 0.0 else -1.0
+	_hop += dt
+	_done = _done + dt if _state == ROLL and _pos >= _todo.size() - 0.001 else 0.0
 	if _state == ROLL:
 		if not _auto:
-			_want = clampf(_want - drag.y * ahead * (PUSH if _want < 1.0 else PUSH * 0.5), 0.0, 1.4)
-		if _t > 0.16:                                        # the hands have to be there first
-			_s = move_toward(_s, _want, dt * 2.6)
-		if absf(_s - _on.goal) > 0.002:
-			_creak += absf(_s - _on.goal)
-			if _creak > 0.30:
-				_creak = 0.0
-				Sfx.play("roll", _on.global_position, 0.6)
-				Sfx.buzz(8)
-			_tell -= dt
-			_on.goal = _s
-			_on.worked = 0.0
-			_on.worker = f.cook.peer
-			if _tell <= 0.0:
-				_tell = 0.09
-				_d.tell(_on, "roll", [_s])
+			_want = clampf(_want - drag.y * ahead * PUSH, _pos, _todo.size())
+		if _t > 0.16 and _hop > HOP and _pos < _todo.size():                    # the hands have to be there first
+			var k := int(_pos)
+			var i := _todo[k]
+			var quick := PACE + QUICKER * k
+			if not _auto and _want < k + 1.0:                # this one goes as fast as you push it
+				quick = 3.0
+			_pos = minf(move_toward(_pos, _want, dt * quick), k + 1.0)
+			var s := (_pos - k) * (1.0 + FIRM)
+			if absf(s - _on.goal[i]) > 0.002:
+				_creak += absf(s - _on.goal[i])
+				if _creak > 0.30:
+					_creak = 0.0
+					Sfx.play("roll", _on.global_transform * RollBoard.slot(i), 0.5)
+					Sfx.buzz(6)
+				_tell -= dt
+				_on.worked = 0.0
+				_on.worker = f.cook.peer
+				if _pos >= k + 1.0:                          # closed: on to the next one
+					_d.tell(_on, "roll", [i, 1.0 + FIRM])
+					_tell = 0.0
+					_last = i
+					_hop = 0.0 if k + 1 < _todo.size() else 9.0
+					Sfx.buzz(12)
+				else:
+					_on.goal[i] = s
+					if _tell <= 0.0:
+						_tell = 0.09
+						_d.tell(_on, "roll", [i, s])
 	h.mood = "press"
-	h.push = 0.35 + 0.5 * clampf(_s - 0.9, 0.0, 0.5)
-	var top := RollBoard.TOP + _on.thick()
+	var now := _todo[mini(int(_pos), _todo.size() - 1)] if _todo else 2
+	h.push = 0.35 + 0.5 * clampf(_on.goal[now] - 0.9, 0.0, 0.5)
+	var at := _at(now)
+	if _hop < HOP:                                           # over what is done to the next one
+		var e := smoothstep(0.0, HOP, _hop)
+		at = _at(_last).lerp(at, e) + Vector3.UP * 0.028 * sin(PI * e)
+	var see := f.cook.facing()
 	var lean := see * Basis(Vector3.RIGHT, -0.12)
-	var row := _on.global_position + _on.global_basis.z * (_on.front() + 0.004) + see.z * 0.050 + Vector3.UP * (top + 0.024)
-	_r = Transform3D(lean * Basis(Vector3.UP, 0.10), row + see.x * 0.135)
-	_l = Transform3D(lean * Basis(Vector3.UP, -0.10), row - see.x * 0.135)
-	if f.second():                                           # the other one is full: this one does it from the middle, going to and fro a little
-		_r.origin = row + see.x * 0.05 * sin(_s * 5.0)
+	_r = Transform3D(lean * Basis(Vector3.UP, TURNED), at + see.x * BESIDE)
+	_l = Transform3D(lean * Basis(Vector3.UP, -TURNED), at - see.x * BESIDE)
+	if f.second():                                           # the other one is full: this one does it alone
+		_r = Transform3D(lean * Basis(Vector3.UP, TURNED), at + see.x * 0.070)
 	return _r
+
+
+const BESIDE := 0.110            # a hand at each end of it, so far from its middle: between them one sees it close
+const TURNED := 0.80             # and so far turned towards each other
+
+
+## behind this one, where the hands push it
+func _at(i: int) -> Vector3:
+	var see := f.cook.facing()
+	return _on.global_position + _on.global_basis.x * RollBoard.slot(i).x + _on.global_basis.z * (_on.front(i) + 0.004) + see.z * (0.068 + 0.045 * (1.0 - smoothstep(0.0, 0.35, _on.goal[i]))) \
+			+ Vector3.UP * ((RollBoard.TOP + _on.thick(i)) * 0.6 + 0.026)
 
 
 func left(_dt: float) -> Variant:
@@ -227,11 +266,19 @@ func left(_dt: float) -> Variant:
 
 
 func work_at() -> Vector3:
-	return _on.global_position + f.cook.facing().z * -0.03
+	var at := _on.global_position + f.cook.facing().z * -0.03
+	if _state == ROLL and _pos < _todo.size():               # your eyes go along with the one in your hands
+		at += _on.global_basis.x * RollBoard.slot(_todo[int(_pos)]).x * 0.28
+	return at
 
 
 func near() -> float:
-	return 0.44
+	return 0.33 if _state == ROLL and _pos < _todo.size() else 0.40
+
+
+## down on a knee: one wants to see it from near
+func low() -> float:
+	return 0.46 if _state == ROLL and _pos < _todo.size() else 0.40
 
 
 func end(moved: float, seconds: float) -> void:
@@ -248,14 +295,14 @@ func end(moved: float, seconds: float) -> void:
 				_state = ROLL
 				_t = 0.0
 				_auto = true
-				_want = 1.0 + FIRM
+				_want = _todo.size()
 		ROLL:
-			_auto = _want > 0.45                             # a good push finishes it, no firmer than one pushed
-			if _auto:
-				_want = maxf(_want, 1.0)
-			else:
-				_d.tell(_on, "roll", [_s])
+			if _want - floorf(_want) > 0.30:                 # more than begun: the hands finish it
+				_want = ceilf(_want)
+			_auto = _pos < _want - 0.001 or _pos >= _todo.size()
+			if not _auto:
 				f.hand().push = 0.0
+				f.hand().mood = "rest"
 
 
 func busy() -> bool:
@@ -266,9 +313,15 @@ func busy() -> bool:
 			return true
 		_end_fill()
 		return false
-	if _s < _want - 0.001:
+	if _pos < _want - 0.001:
 		return true
-	_finish()
+	if _pos >= _todo.size() - 0.001 and _done < 0.22:        # one look over the row before you take it
+		return true
+	if _pos >= _todo.size() - 0.001:
+		_finish()
+	else:                                                    # some are still open: they wait for the next push
+		f.hand().push = 0.0
+		f.hand().mood = "rest"
 	return false
 
 
@@ -278,10 +331,10 @@ func _finish() -> void:
 	f.hand().mood = "rest"
 	var has := f.other().held as Rolls
 	if has and has.wraps.size() + _on.filled() <= Rolls.MOST:
-		_d.tell(_on, "done", [has.id, clampf(_s - 1.0, 0.0, 0.4)])
+		_d.tell(_on, "done", [has.id])
 		return
 	var id := f.cook.kitchen.new_id()
-	_d.tell(_on, "done", [id, clampf(_s - 1.0, 0.0, 0.4)])
+	_d.tell(_on, "done", [id])
 	var it := f.cook.kitchen.thing(id)
 	if it:
 		it.set_boss(f.cook.kitchen.me())

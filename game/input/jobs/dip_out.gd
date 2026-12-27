@@ -1,6 +1,9 @@
 extends "res://input/jobs/fetch.gd"
 ## A big gulp out of a pot: an empty bowl, a jug or the bucket goes right into the soup with one click and comes up full.
 ## The hanging pot can't be lifted, so this is also how it is emptied.
+## The soup boils: it goes in over its far edge and stays tipped until it is full, so that your glove is always above the soup.
+
+const GLOVE := 0.050             # so far over the soup the middle of the hand stays, metres
 
 var _pot: Item
 
@@ -62,11 +65,24 @@ func _lean(it: Item, pot: Item, high: float) -> float:
 	return -1.0
 
 
+## how far it has to lean at least for the hand on it to stay out of the soup while its lip is under, radians
+func _dry(it: Item) -> float:
+	var h := Hollow.of(it)
+	var to := (f._turned(_at, true).inverse() * f.cook.facing() * _way()).normalized()
+	var hand := f.hand().use.origin - to * h.brim.x - Vector3.UP * h.brim.y      # seen from its lip
+	for i in 27:
+		var t := i * 0.05
+		if hand.y * cos(t) - hand.dot(to) * sin(t) - DEEP - 0.012 > GLOVE:
+			return t
+	return 0.0                                               # held where no tipping helps
+
+
 func begin(_on: Item, _where: Vector3) -> void:
 	if _busy:
 		return
 	var l: Liquids = f.cook.kitchen.get_node("Liquids")
 	var h := Hollow.of(f.hand().held)
+	_least = maxf(_least, _dry(f.hand().held))
 	_steep = clampf(_least + 0.25, 0.75, 1.45)
 	_over = f.cook.kitchen.rim_of(_pot) - l.tops[_pot.id].high + 0.05
 	_at = _pot.global_position
@@ -91,9 +107,12 @@ func _pose(dt: float) -> Transform3D:
 		_at.y = l.tops[_pot.id].high                         # it sinks while this one fills
 		var lean := _lean(f.hand().held, _pot, _at.y)
 		if _done == 0.0 and lean >= 0.0:
+			lean = maxf(lean, _dry(f.hand().held))
 			_least = lean
 			_steep = maxf(_steep, minf(lean + 0.1, 1.45))
-	return super(dt)
+	var t := super(dt)
+	t.origin.y += maxf(0.0, _at.y + GLOVE * 0.8 - (t * f.hand().use.origin).y) * smoothstep(0.0, 0.1, _done)      # it comes upright only as fast as it comes up
+	return t
 
 
 ## or it got nothing more for a while: the pot is empty

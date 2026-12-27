@@ -74,7 +74,8 @@ def apron(a):
     return worn(c, a, .3, 66, .26)
 
 
-f.wear(P, False, 9, 9, apron, lambda X: f.w_trunk(X, .6), hem='bottom sides', tight=.35)
+# as the tunic, only higher over the thighs: with the same numbers both lie at one height when a cook sits, and the tunic comes through
+f.wear(P, False, 9, 9, apron, lambda X: f.w_trunk(X, .3, 12.5), hem='bottom sides', tight=.35)
 
 # its string: round the body and tied in the back
 everything = np.concatenate([P.reshape(-1, 3), net.reshape(-1, 3)])
@@ -94,15 +95,7 @@ def w_string(X):
 
 f.put(made(bits, 56, w_string, lambda a: LINEN * .92 * photo('linen', a['p'][:, 0], a['p'][:, 1], 30), crease=50))
 
-# in the pocket: a wooden spoon, for one also a bunch of thyme
-zp = -f.on(np.array([[4, yp, -30.]]), 0.)[0][2]
-bits = [(*tube([V3(4.6, yp - .8, -zp - .6), V3(5.0, yp + 3, -zp - 1.2), V3(6.0, yp + 8, -zp - 1.9)], [.85, .8, .9], 5), 0)]
-v, t_, o = spun([(.05, -3.6), (2.0, -2.8), (2.7, 0), (1.9, 2.8), (.05, 3.6)], 7)
-bits.append((v * [1, 1.15, .42] + V3(6.4, yp + 11, -zp - 2.2), t_, 0))
-for i in range(5 if N % 2 == 0 else 0):
-    x = -7.5 + 1.1 * i
-    bits.append((*tube([V3(-5.4, yp - .8, -zp - .6), V3(x * .9, yp + 4, -zp - 1.2), V3(x * 1.05 + .8 * rand(i, 3.), yp + 8 + 2.5 * rand(i, 1.), -zp - 1.9)], [.4, .9, .35], 3), 1))
-f.put(made(bits, 64, lambda X: f.w_trunk(np.stack([X[:, 0] * 0 + 5, np.minimum(X[:, 1], yp), X[:, 2] * 0 - zp], 1), .6), lambda a: pick(a['id'] > .5, hexc('#58633a') * photo('moss', a['p'][:, 0], a['p'][:, 1], 14), wood(a['p'], WOOD)), crease=45))
+# Nothing sticks out of the pocket: there was a wooden spoon, but on somebody who sits it stood up out of the lap.
 
 # ------------------------------------------------------------ what dangles at the hip
 h0 = w['hang_a']

@@ -19,6 +19,7 @@ void vertex() {
 void fragment() {
 	vec3 c = texture(paint, UV).rgb * COLOR.r;
 	float inside = step(0.5, COLOR.g);
+	c *= 1.0 + 0.55 * inside * (1.0 - smoothstep(edge.x - 0.015, edge.y, r));      // the black floor must not be a hole
 	float wood = step(0.5, COLOR.b);
 	float film = fat * inside * (1.0 - smoothstep(edge.x, edge.y, r));
 	float stuck = 0.0;
@@ -33,8 +34,8 @@ void fragment() {
 	film *= 1.0 - stuck * 0.7;
 	c = mix(c, mix(vec3(0.20, 0.075, 0.020), vec3(0.008, 0.006, 0.005), smoothstep(0.35, 0.95, black)), stuck);
 	ALBEDO = mix(c, c * 0.72 + vec3(0.020, 0.012, 0.003), film);
-	ROUGHNESS = mix(mix(0.62, 0.85, wood), mix(0.55, 0.28, shine), film);
+	ROUGHNESS = mix(mix(0.62, 0.85, wood), mix(0.55, 0.38, shine), film);
 	METALLIC = 0.0;
-	SPECULAR = mix(mix(0.22, 0.1, wood), mix(0.24, 0.36, shine), film);
+	SPECULAR = mix(mix(0.22, 0.1, wood), mix(0.24, 0.27, shine), film);
 	IRRADIANCE = vec4(warmth, 1.0);
 }

@@ -523,7 +523,8 @@ func _lies_in(it: Item, o: Item) -> bool:
 	var first: Dictionary = it.card.solid[0]
 	if first.has("wall"):
 		var w: Array = first.wall[-1]
-		return Vector2(p.x, p.z).length() < float(w[0]) and p.y > -0.01 and p.y < float(w[1]) + 0.05
+		var lean := 0.02 if o.card.solid[-1].has("bar") else 0.0      # a ladle that lies across it, its bowl on the rim
+		return Vector2(p.x, p.z).length() < float(w[0]) + lean and p.y > -0.01 and p.y < float(w[1]) + 0.05 + lean
 	var t: Vector3 = it.card.tray
 	return absf(p.x) < t.x and absf(p.z) < t.z and p.y > t.y - 0.01 and p.y < t.y + 0.06
 

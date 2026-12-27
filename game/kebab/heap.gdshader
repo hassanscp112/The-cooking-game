@@ -98,8 +98,8 @@ void fragment() {
 	float hy = textureLod(relief, at + vec2(0.0, e), 0.0).r - textureLod(relief, at - vec2(0.0, e), 0.0).r;
 	vec3 n = FRONT_FACING ? NORMAL : -NORMAL;
 	NORMAL = normalize(n - (VIEW_MATRIX * MODEL_MATRIX * vec4(hx, 0.0, hy, 0.0)).xyz * mix(0.75, 0.40, worked));
-	float shine = max(mix(0.35, 1.0, worked), wet);               // kneaded meat is sticky and shines all over
-	SPECULAR = 0.75 * shine;
-	ROUGHNESS = mix(0.42, 0.26, shine);
+	float shine = max(mix(0.18, 0.42, worked), wet);              // kneaded meat is sticky: it glistens strand by strand, it is no jelly
+	SPECULAR = 0.60 * shine * smoothstep(0.40, 0.90, high);
+	ROUGHNESS = mix(0.52, 0.40, shine);
 	IRRADIANCE = vec4(warmth, 1.0);
 }

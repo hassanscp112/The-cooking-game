@@ -36,7 +36,7 @@ for when in ("one", "two"):
             if k.startswith("ring"): d = max(abs(o[k][0] - first[k][0]), abs(o[k][1] - first[k][1]), min(abs(o[k][2] - first[k][2]), 6.2832 - abs(o[k][2] - first[k][2])))
             if d > .06: bad += 1; print("different at", n, when, k, "\n   ", first[k], "\n   ", o[k])
 last = t[0]["two"]
-if not (last.get("fish7002", [1])[0] < .95 and last["fish7002"][4] > 0.01): bad += 1; print("nobody brushed or ate", last.get("fish7002"))
+if not (last.get("fish7002", [1])[0] < .95 and last["fish7002"][4] > 0.01 and last["fish7002"][6] > 0.005): bad += 1; print("nobody brushed or ate", last.get("fish7002"))
 if sum(k.startswith("iron") for k in last) != 3: bad += 1; print("not three on the iron", list(last))
 print("%d things compared, %d differ" % (len(last), bad))
 sys.exit(1 if bad else 0)

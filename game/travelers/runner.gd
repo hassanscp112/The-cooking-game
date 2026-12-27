@@ -67,6 +67,7 @@ func follow(dt: float) -> void:
 		return
 	sitting = 0.0
 	log_under = {}
+	twist = 0.0
 	_down = move_toward(_down, 1.0 if cook._sits > 0.0 else 0.0, dt * (5.0 if cook._sits > 0.0 else 2.6))
 	_soles = cook.head.y - EYES + 0.05 + 0.80 * _down + _deep
 	var high := _ground(Vector3(cook.head.x, 0, cook.head.z))
@@ -147,8 +148,14 @@ func _perch(on: Transform3D, dt: float) -> void:
 	sitting = 1.0
 	log_under = cook.on_log
 	var look := clampf(angle_difference(yaw, cook.yaw), -1.35, 1.35)
-	puppet.hips = Transform3D(Basis(Vector3.UP, look * 0.12) * Basis(Vector3.RIGHT, 0.10), Vector3(0, seat + bottom, behind))
-	puppet.back = Vector3(-0.13 + 0.016 * sin(_t * 1.7), look * 0.38, 0.02 * sin(_t * 0.8))
+	var across := 0.0                                                      # who hands something to a neighbour with the far arm turns their shoulders
+	for s in 2:
+		if cook.hands[s].held:
+			var to := basis.inverse() * (cook.hands[s].shown.origin - at)
+			across += clampf(-to.x * Puppet.SIGN[s] - 0.10, 0.0, 0.5) * Puppet.SIGN[s]
+	puppet.hips = Transform3D(Basis(Vector3.UP, look * 0.12 + across * 0.4) * Basis(Vector3.RIGHT, 0.10), Vector3(0, seat + bottom, behind))
+	puppet.back = Vector3(-0.13 + 0.016 * sin(_t * 1.7), clampf(look * 0.38 + across * 0.6, -0.65, 0.65), 0.02 * sin(_t * 0.8))
+	twist = puppet.hips.basis.get_euler().y + puppet.back.y
 	puppet.shrug = [0.0, 0.0]
 	puppet.neck = Basis(Vector3.UP, look * 0.62) * Basis(Vector3.RIGHT, clampf(cook.pitch * 0.75, -0.9, 0.6) + _chew())
 	puppet.bones.scale = Vector3.ONE
@@ -163,6 +170,15 @@ func _perch(on: Transform3D, dt: float) -> void:
 			h.aim = Transform3D(_hand_turn(basis * Vector3(-k * 0.22, -0.32, -1), basis * Vector3(-k * 0.15, -1, 0.2)), knee)
 		puppet.hand[s] = Transform3D(Basis(), (transform * puppet.bones.transform).affine_inverse() * h.shown.origin)
 		puppet.elbow[s] = Vector3(k * 0.45, -1.0, 0.05)
+		if h.elbow != Vector3.ZERO:                                        # its own arms are not seen, only the cape lies on them: it goes part of the way with the arm one sees, or it slips off the shoulder
+			var root: Vector3 = puppet.place[puppet.at["arm_" + Puppet.SIDES[s]]]
+			var to := ((transform * puppet.bones.transform).affine_inverse() * h.elbow - root).normalized()
+			var chest: Basis = puppet.turn[puppet.at.chest]
+			var hangs := Vector3(k * 0.30, -0.95, 0.0)
+			to = chest.inverse() * to
+			to.z = minf(to.z, 0.0)                                        # nor behind it: there the tunic comes through
+			var on_arm := hangs.lerp(to, lerpf(1.0, 0.55, smoothstep(0.3, 1.1, hangs.angle_to(to))))
+			puppet.hand[s].origin = root + chest * on_arm.normalized() * puppet.arm_length() * 0.97
 	puppet.limbs(dt)
 
 
@@ -274,16 +290,16 @@ func frame(dt: float) -> void:
 	puppet.hips = Transform3D(turn, hip)
 
 	# back: the shoulders turn against the hips, and stay with the eyes
-	var twist := clampf(angle_difference(yaw, _gaze.x), -1.2, 1.2)
+	var glance := clampf(angle_difference(yaw, _gaze.x), -1.2, 1.2)
 	var throws: float = _spin.follow(0.0, dt)
-	var b: Vector3 = _back.follow(Vector3(-(0.03 + 0.08 * run + 0.09 * flat_out + 2.0 * _over) - low.y + 0.18 * _skid, twist * 0.55 - 0.20 * cos(ph) * beat + throws, -0.5 * knock.x - 0.09 * sin(ph) * sways), dt)
+	var b: Vector3 = _back.follow(Vector3(-(0.03 + 0.08 * run + 0.09 * flat_out + 2.0 * _over) - low.y + 0.18 * _skid, glance * 0.55 - 0.20 * cos(ph) * beat + throws, -0.5 * knock.x - 0.09 * sin(ph) * sways), dt)
 	puppet.back = b + Vector3(0.016 * sin(_t * 1.9) * (1.0 - run), 0, 0.02 * sin(_t * 0.9) * (1.0 - run))
 	puppet.shrug = [0.03 * flat_out + 0.05 * flying, 0.03 * flat_out + 0.05 * flying]
 
 	# the head: where it looks, plus a nod that comes too late
 	var bob: Vector2 = _bob.follow(Vector2(-pull.x, pull.z) * 0.012 * FUNK, dt)
 	bob = bob.limit_length(0.30)
-	var g := Vector3(clampf(_gaze.y * 0.75, -0.9, 0.6) + _chew() - bob.y - 0.10 * sways * cos(2.0 * ph + 0.6), twist, -bob.x + 0.5 * knock.x + 0.12 * sin(ph + 0.5) * sways)
+	var g := Vector3(clampf(_gaze.y * 0.75, -0.9, 0.6) + _chew() - bob.y - 0.10 * sways * cos(2.0 * ph + 0.6), glance, -bob.x + 0.5 * knock.x + 0.12 * sin(ph + 0.5) * sways)
 	puppet.neck = Basis(Vector3.UP, g.y) * Basis(Vector3.RIGHT, g.x) * Basis(Vector3.BACK, g.z)
 
 	# longer on its way up, shorter when it comes down

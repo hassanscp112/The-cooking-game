@@ -56,9 +56,9 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		return null
 	if hit.collider == b:                                    # a free place on it
 		var q := b.global_transform.affine_inverse() * (hit.position as Vector3)
-		if b.wraps[RollBoard.slot_at(q.x)] != null or b.goal > 0.02:
+		if b.wraps[RollBoard.slot_at(q.x)] != null or b.begun():
 			return null
-	elif b.leaves() == RollBoard.MANY or b.goal > 0.02:
+	elif b.leaves() == RollBoard.MANY or b.begun():
 		return null
 	_dish = _own if _own else hit.collider if from != "" else _d.leaves_for(b, "leaf_dish" if _what == "leaf" else "veg_basket")
 	if _dish == null or not f.cook.kitchen.riders(b).is_empty():
@@ -127,7 +127,12 @@ func work_at() -> Vector3:
 
 
 func near() -> float:
-	return 0.44
+	return 0.40
+
+
+## down on a knee: one wants to see it from near
+func low() -> float:
+	return 0.36
 
 
 func end(moved: float, seconds: float) -> void:

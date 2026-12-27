@@ -1,8 +1,9 @@
 // The dough of a pizza with its sauce and its molten cheese. It has two shapes, raw and risen, and goes from one to the other place by place.
 shader_type spatial;
-render_mode diffuse_lambert_wrap, specular_schlick_ggx, cull_back;
+render_mode diffuse_lambert_wrap, specular_schlick_ggx, cull_disabled;
 
 #include "pizza.gdshaderinc"
+#include "res://dough/dough.gdshaderinc"
 uniform sampler2D hue : source_color, filter_linear, repeat_disable;  // the sauce
 uniform sampler2D paint : source_color, filter_linear_mipmap, repeat_enable;     // raw dough, as in dough/dough.gdshader
 uniform float kneaded = 1.0;
@@ -89,8 +90,7 @@ void fragment() {
 
 	// dough: pale and floury, then golden, darkest where it stands up highest and in its blisters
 	vec4 lump = texture(paint, wrap * 1.75);
-	vec3 raw = mix(lump.rgb, vec3(dot(lump.rgb, vec3(0.333))) * vec3(1.13, 1.0, 0.78), 0.35 * kneaded);
-	raw = mix(raw, vec3(0.80, 0.755, 0.66), flour * smoothstep(0.50, 0.72, lump.a) * 0.70);
+	vec3 raw = dough_skin(lump, kneaded, flour, 1.0 - side);
 	vec3 bread = vec3(0.80, 0.59, 0.33) * (0.80 + 0.40 * g.g);
 	vec3 col = mix(raw, bread, smoothstep(0.05, 0.8, s.b));
 	float leopard = texture(spots, wrap * 3.3 + 0.37).g;
@@ -136,16 +136,20 @@ void fragment() {
 		col = crumb(UV, UV2, COLOR.r, COLOR.g, brown, melt, c);
 		white = 0.0;
 		red = 0.0;
-	} else if (part < 0.85) {                                                                         // its underside: brown spots from the hot stone
-		col = browned(vec3(0.72, 0.53, 0.30) * (0.85 + 0.3 * g.g), brown * (0.45 + 0.9 * smoothstep(0.45, 0.8, texture(spots, UV * 7.0).b)), g.g);
+	} else if (part < 0.85 || !FRONT_FACING) {                                                        // its underside: brown spots from the hot stone. A whole one has none, one looks into its top
+		white = 0.0;
+		red = 0.0;
+		slope = vec2(0.0);
+		col = s.b < 0.05 ? raw : browned(vec3(0.72, 0.53, 0.30) * (0.85 + 0.3 * g.g), brown * (0.45 + 0.9 * smoothstep(0.45, 0.8, texture(spots, UV * 7.0).b)), g.g);
 	}
 	col = knifed(col, at);
 	vec3 n = normalize(normalize(up) - vec3(slope.x, 0.0, slope.y) * 1.5 * (1.0 - side));
 	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(n, 0.0)).xyz);
+	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 	vec3 face = normalize((MODEL_MATRIX * vec4(n, 0.0)).xyz);
 	float shine = max(white * (0.35 + 0.65 * smoothstep(0.2, 0.7, melt)), red * mix(0.8, 0.45, melt));
-	EMISSION = col * oven_light(at, face, TIME) + vec3(1.0, 0.66, 0.34) * oven_glint(at, face, CAMERA_POSITION_WORLD) * shine * 0.7;
-	ALBEDO = col * mix(1.0, 0.25, min(1.0, burns * 1.2));
+	EMISSION = col * (oven_light(at, face, TIME) + hot_clay(face) * 0.30) + vec3(1.0, 0.66, 0.34) * oven_glint(at, face, CAMERA_POSITION_WORLD) * shine * 0.7;
+	ALBEDO = by_the_fire(col);
 	SPECULAR = max(0.25 * (1.0 - s.b), 0.35 * shine);
 	ROUGHNESS = mix(0.55, 0.38, max(shine, s.b));
 	IRRADIANCE = vec4(0.36, 0.24, 0.14, min(1.0, burns * 4.0));                          // in the oven its own light, outside the evening's

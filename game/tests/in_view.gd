@@ -36,6 +36,7 @@ static func above(h: Hand) -> float:
 ## how much of the picture this arm covers, from the wrist to the shoulder
 static func covers(h: Hand) -> float:
 	var arm := bones(h)
+	var thick: Array = h.sleeve
 	var cam := h.cook.camera
 	var eye := cam.global_transform.affine_inverse()
 	var p := [eye * arm[0], eye * arm[1], eye * arm[2]]
@@ -44,7 +45,7 @@ static func covers(h: Hand) -> float:
 	var box := Rect2i(0, 0, ACROSS, DOWN)                       # only where it can be
 	if p.all(func(q: Vector3) -> bool: return q.z < -0.12):
 		var on := p.map(func(q: Vector3) -> Rect2:
-			var r := 0.055 / (-q.z - 0.05)
+			var r := 0.066 / maxf(0.02, -q.z - 0.05)
 			return Rect2(q.x / -q.z - r, -q.y / -q.z - r, r * 2.0, r * 2.0))
 		var all: Rect2 = on[0].merge(on[1]).merge(on[2])
 		var half := Vector2(t * 16.0 / 9.0, t)
@@ -56,7 +57,7 @@ static func covers(h: Hand) -> float:
 			var ray := Vector3(((x + 0.5) / ACROSS * 2.0 - 1.0) * t * 16.0 / 9.0, (1.0 - (y + 0.5) / DOWN * 2.0) * t, -1.0) * 2.0
 			for i in 2:
 				var q := Geometry3D.get_closest_points_between_segments(ray * 0.04, ray, p[i], p[i + 1])
-				if q[0].distance_to(q[1]) < 0.047:
+				if q[0].distance_to(q[1]) < lerpf(thick[i], thick[i + 1], q[1].distance_to(p[i]) / maxf(0.01, p[i].distance_to(p[i + 1]))):
 					n += 1
 					break
 	return n / float(ACROSS * DOWN)
@@ -104,12 +105,36 @@ func _ready() -> void:
 		_far = [0.40, 0.86]
 		_aside = [-0.45, 0.45]
 	for load: String in LOADS if "all" in a else a if a else USUAL:
-		if load != "bread":
+		if load not in ["bread", "idle"]:
 			await _load(load)
 	if a.is_empty() or "all" in a or "bread" in a:
 		await _over_bread()
+	if a.is_empty() or "all" in a or "idle" in a:
+		await _idle_hands()
 	print("ARMS CHECKED: %d faults" % _faults)
 	get_tree().quit(mini(_faults, 100))
+
+
+## An idle hand is seen down to its palm, or not at all: fingertips alone at the lower edge look like something lost there
+func _idle_hands() -> void:
+	var c := main.kitchen.my_cook()
+	for at: Array in [[Vector2(-0.05, -1.12), PI], [Vector2(0.2, 1.12), 0.0], [Vector2(1.2, 7.0), 0.4], [Places.stand("end_left"), PI / 2]]:
+		var bad := ""
+		await _stand(at[0], at[1], -0.2)
+		for i in 26:
+			c.pitch = -0.2 - i * 0.05
+			for n in 45:
+				await get_tree().process_frame
+			for h in c.hands:
+				var eye := c.camera.global_transform.affine_inverse()
+				var low := tan(deg_to_rad(c.camera.fov) * 0.5)
+				var tip := eye * (h.shown * Vector3(0, 0, -0.10))
+				var palm := eye * (h.shown * Vector3(0, 0, 0.0))
+				if h.held == null and h.mood == "rest" and tip.z < -0.05 and tip.y / -tip.z > -low + 0.02 and (palm.z > -0.05 or palm.y / -palm.z < -low):
+					bad += " %s %.2f" % [h.name, c.pitch]
+		_faults += int(bad != "")
+		if bad or trace:
+			print("%s fingertips alone at %.1v, hand and pitch:%s" % ["FAULT" if bad else "HANDS", at[0], bad])
 
 
 ## Food is turned as it shall lie on the bread, whichever way that lies. The hand that holds it must not be turned round with it

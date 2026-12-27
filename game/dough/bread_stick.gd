@@ -25,6 +25,8 @@ var spin := 0.0                  # fingers turn it: so far round it is in the ha
 var foot := Transform3D()        # where it stands, if it does
 var _soft := 0.0                 # the spin a friend told, on its way
 var _mat: ShaderMaterial
+var _glow := 0.0
+var _blaze := Vector3.ZERO
 var _bread: MeshInstance3D
 var _aimed := false
 
@@ -158,15 +160,19 @@ func bake(dt: float) -> void:
 		return
 	var mean := maxf((near_tip + near_hand) * 0.5, 0.01)
 	var sum := 0.0
+	var from := Vector3.ZERO                                 # which way the fire is, from it
 	var r := wide_there()
 	for i in ShapedDough.AROUND:
 		var o := t.basis * out_(i).rotated(Vector3.BACK, spin)
 		var h := Heat.at(kitchen, there + o * r, o)
 		sum += h
+		from += o * h
 		hottest = maxf(hottest, h)
 		for j in ShapedDough.ALONG:
-			heats[j * ShapedDough.AROUND + i] = minf(1.0, h * lerpf(near_tip, near_hand, j / (ShapedDough.ALONG - 1.0)) / mean * (1.0 + 0.10 * sin(i * 2.4 + j * 1.9)))
+			var n := j * ShapedDough.AROUND + i
+			heats[n] = Crusting.kinder(minf(1.0, h * lerpf(near_tip, near_hand, j / (ShapedDough.ALONG - 1.0)) / mean * (1.0 + 0.10 * sin(i * 2.4 + j * 1.9))), brown[n])
 	hot = sum / ShapedDough.AROUND
+	_blaze = there + (from.normalized() if from.length() > 0.02 * sum else Vector3.DOWN) * 0.20
 	Browning.step(brown, wet, heats, dt)
 	done = minf(1.4, done + THROUGH * maxf(hot - 0.06, 0.0) * dt * clampf(0.0095 / float(dough.half), 0.5, 1.5))
 	show_baking()
@@ -198,6 +204,11 @@ func shapes() -> Array:
 
 
 func _process(dt: float) -> void:
+	var glow := smoothstep(0.03, 0.5, hot) * 0.70            # the fire shines on it
+	if absf(glow - _glow) > 0.002 or glow > 0.0:
+		_glow = lerpf(_glow, glow, 1.0 - exp(-5.0 * dt)) if glow > 0.0 or _glow > 0.004 else 0.0
+		_mat.set_shader_parameter("burns", _glow)
+		_mat.set_shader_parameter("blaze", _blaze)
 	if _soft != 0.0:                                         # what a friend's fingers do
 		var by := _soft * (1.0 - exp(-12.0 * dt))
 		var rest := _soft - by

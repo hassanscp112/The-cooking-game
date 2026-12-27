@@ -65,7 +65,7 @@ func _stroked(tool: SauceTool, c: Carp, from: Vector2, to: Vector2, some: float)
 	var hue := tool.hue
 	var pulpy := tool.pulpy
 	var what := tool.give(some)
-	var thin := 0.0                                          # tamarind is a glaze: it draws into the meat and browns with it
+	var thin := 0.0                                          # tamarind is a glaze: it lies on the meat like varnish and browns with it
 	var clear_ := 0.0
 	for k: String in what:
 		if k == "tamarind":
@@ -77,6 +77,7 @@ func _stroked(tool: SauceTool, c: Carp, from: Vector2, to: Vector2, some: float)
 		for i in many:
 			var p := from.lerp(to, (i + 1.0) / many)
 			c.strew("tamarind", c.global_transform * c.flat_spot(p), thin / many * 1.05, r * 1.35)
+		c.coated().varnish(from, to, thin, r, streaks)
 	if clear_ > 0.0:
 		c.moisten(to, r * 1.5)
 	c.coated().stroke(from, to, maxf(0.0, some - thin - clear_), hue, pulpy, r, streaks)
@@ -127,6 +128,8 @@ func takes_pour(from: Item, place: Vector3, ml: float, hue: Color) -> bool:
 	var stays := ml * smoothstep(0.12, 0.55, body) * (1.0 - smoothstep(90.0, 220.0, c.coated().much()))
 	if stays > 0.05:
 		c.coated().pour(q, stays, hue, pulpy)
+	if what.has("tamarind"):                               # and leaves its dark film
+		c.coated().soak(q, what.tamarind)
 	if ml - stays > 0.5:                                     # what is thin runs off again
 		c.moisten(q, 0.05)
 	c.changed = true

@@ -2,7 +2,7 @@ extends "res://tests/play.gd"
 ## Plays like play.gd, and knows a few words more about fish:
 ##   stand N FAR DEGREES    an open, flat, seasoned carp stands on stakes N (0, 1, 2)
 ##   carp X Y Z             an open flat carp lies there
-##   coat KIND [TOOL]      every open carp has this sauce on it
+##   coat KIND [TOOL [half]]  every open carp has this sauce on it, or only one half of it
 ##   lay [N]                an open carp lies on the embers, or the one from ring N
 ##   done X BROWN           every open carp is cooked and browned so far
 ##   eat SHARE              so much of every open carp is eaten
@@ -37,12 +37,17 @@ func _do(c: String) -> void:
 				if it is Carp and it.opened():
 					var k: Dictionary = Brew.KINDS[w[1]]
 					var tool: Dictionary = Cards.all[w[2] if w.size() > 2 else "sauce_spoon"]
-					for j in 6:
+					for j in 3 if w.size() > 3 else 6:
 						var x := (j + 0.5) / 6.0 * 2.0 - 1.0
 						var last := Vector2(x * Carp.along(Carp.HIGH, 0.03), 0.01)
 						for i in 14:
 							var y := (i + 1.0) / 15.0
 							var p := Vector2(x * Carp.along(Carp.HIGH, y) * 0.95 + 0.006 * sin(i * 1.7 + j), y * Coat.LONG)
+							if w[1] == "tamarind":
+								it.strew("tamarind", it.global_transform * it.flat_spot(p), 0.25, 0.03)
+								it.coated().varnish(last, p, float(tool.coat) * 2.0 * float(tool.wide) * last.distance_to(p) * 1000.0, tool.wide, 1.0)
+								last = p
+								continue
 							it.coated().stroke(last, p, float(tool.coat) * 2.0 * float(tool.wide) * last.distance_to(p) * 1000.0 * 0.85, k.colour, k.get("pulp", 0.0), tool.wide, 0.0 if tool.has("scoops") else 1.0)
 							last = p
 					it.changed = true
@@ -148,7 +153,7 @@ func _do(c: String) -> void:
 			var all := {}
 			for it in main.kitchen.items:
 				if it is Carp and it.opened():
-					all["fish%d" % it.id] = [it.left(), Carp.mean(it.brown[0]), Carp.mean(it.brown[1]), Carp.mean(it.done), Carp.mean(it.tamarind), it.coat.much() / 20.0 if it.coat else 0.0, it.global_position.x, it.global_position.y, it.global_position.z]
+					all["fish%d" % it.id] = [it.left(), Carp.mean(it.brown[0]), Carp.mean(it.brown[1]), Carp.mean(it.done), Carp.mean(it.tamarind), it.coat.much() / 20.0 if it.coat else 0.0, Carp.mean(it.coat.film) if it.coat else 0.0, it.global_position.x, it.global_position.y, it.global_position.z]
 				if it.kind == "lemon":
 					all["lemon%d" % it.id] = [_sea().juice(it) / 100.0]
 			for i in _sea().stands.size():

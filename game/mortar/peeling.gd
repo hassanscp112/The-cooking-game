@@ -10,6 +10,7 @@ const BLACK := 0.45              # so much of its skin has to be burnt
 const SOFT := 0.80               # and so done it has to be
 const BOW := 24.0                # how the strip winds back while it is pulled, radians a metre
 const TELL := 0.08
+const FULL := 1.16               # the soft inside is so much higher as long as it is in its skin
 const LIES := 7.0                # seconds that strips lie about
 
 var kitchen: Kitchen
@@ -72,7 +73,9 @@ class View:
 			begins[k] = Vector3(s.x, s.y, from) + out[k] * s.z * 0.55
 			var one := MeshInstance3D.new()
 			one.mesh = _strip(l, parts[k], f.mid)
-			var bare := m.duplicate() as ShaderMaterial         # some of the soft inside sticks to it
+			var bare := m.duplicate() as ShaderMaterial         # the back of the skin: brown, and some of the soft inside sticks to it
+			bare.set_shader_parameter("coat", Color(0.25, 0.17, 0.10, 0.66))
+			bare.set_shader_parameter("sinks", 0.0)
 			one.set_surface_override_material(0, skin.duplicate())
 			one.set_surface_override_material(1, bare)
 			for i in 2:
@@ -80,6 +83,8 @@ class View:
 				var side := _at(spine, shape, lerpf(from, to, 0.5))
 				w.set_shader_parameter("blade", Vector4(out[k].x, out[k].y, 0.0, out[k].dot(side) + side.z))
 				w.set_shader_parameter("edge", Vector4(0, 0, -1, -from))
+				if i == 0:
+					w.set_shader_parameter("sinks", 0.0045)      # the soft inside must not look through it
 			strips.append(one)
 			add_child(one)
 		hat.mesh = _strip(l, parts[STRIPS], f.mid)
@@ -141,7 +146,10 @@ class View:
 		var s := off(STRIPS)
 		hat.position = Vector3(0.004, 0.010, 0.085) * s * s
 		hat.visible = s < 1.0
-		flesh.position = Vector3(0, 0.0082, 0) * (1.0 - clampf(far / STRIPS, 0.0, 1.0)) - food.mid
+		var free := clampf(far / STRIPS, 0.0, 1.0)            # as long as it is in its skin it can't lie down flat
+		var high := lerpf(FULL, 1.0, free * free)
+		var form := Vector3(lerpf(0.88, 1.0, free * free), high, 1.0)
+		flesh.transform = Transform3D(Basis.from_scale(form), Vector3(0, 0.0082, 0) * (1.0 - free) - food.mid * form)
 		flesh.visible = far > 0.0
 
 	## where the free end of a strip is now, and which way its edge runs, in my own space
@@ -275,10 +283,10 @@ func _drop(food: Food, v: View, k: int) -> void:
 	var at := whole * one.transform
 	n.global_transform = at
 	var o: Vector3 = v.out[k] if k < STRIPS else Vector3.UP
-	var yaw := randf() * TAU
+	var yaw := atan2(food.global_basis.z.x, food.global_basis.z.z) + (randf_range(-0.30, 0.30) if k < STRIPS else randf() * TAU)      # side by side, never one across the other
 	var c := Vector3(0, 0.035, lerpf(v.from, v.to, 0.55)) + o * 0.03 if k < STRIPS else Vector3(0.006, 0.030, 0.075)
 	var from := whole * (c - food.mid)
-	var side := food.global_basis.x * (-0.10 if k % 2 else 0.10) * randf_range(0.8, 1.3) - food.global_basis.z * randf_range(-0.03, 0.06)
+	var side: Vector3 = food.global_basis.x * float([0.045, -0.050, 0.088, -0.095, 0.130, -0.14][k]) * randf_range(0.92, 1.08) - food.global_basis.z * randf_range(-0.03, 0.04)
 	side.y = 0.0
 	var lands := from + side
 	var t := kitchen.table_at(Vector2(from.x, from.z))
@@ -286,14 +294,46 @@ func _drop(food: Food, v: View, k: int) -> void:
 	for i in 8:                                              # not over the edge
 		if t.gap(Vector2(lands.x, lands.z) + (Vector2(lands.x, lands.z) - mid).normalized() * 0.10) > 0.0:
 			lands += Vector3(mid.x - lands.x, 0.0, mid.y - lands.z).normalized() * 0.03
+	if k == STRIPS:
+		lands = _free_place(food, t, lands)
 	lands.y = kitchen.top_at(Vector2(lands.x, lands.z)) + (0.014 if k < STRIPS else 0.016)
-	var turned := Basis(Vector3.UP, yaw) * Basis(Quaternion(o, (Vector3.DOWN if k < STRIPS else Vector3.UP) + Vector3(0.001, 0, 0.002)))
+	var up := Vector3.DOWN if k % 3 == 1 else Vector3.UP      # most of them lie with their black side up
+	var along := Vector3(sin(yaw), 0.0, cos(yaw))
+	var turned := Basis(up, along, up.cross(along)) * Basis(o, Vector3.BACK, o.cross(Vector3.BACK)).transposed()
 	_rest.append({node = n, t = 0.0, from = at, mid = c - food.mid, at = from, to = lands, turn = turned, strip = k < STRIPS})
 	while _rest.size() > 14:
 		_bare(_rest[0].node)
 		(_rest[0].node as Node).queue_free()
 		_rest.remove_at(0)
 	Sfx.play("peel", from, 0.5, randf_range(0.92, 1.1))
+
+
+## the stalk lies by itself: across a strip of skin it would look like something else
+func _free_place(food: Food, t: Table, otherwise: Vector3) -> Vector3:
+	var best := 0.0
+	var out := otherwise
+	var mid := t.out(Vector2.ZERO)
+	for far: float in [0.15, 0.20, 0.25]:
+		for i in 12:
+			var q := food.global_position + Vector3(far, 0.0, 0.0).rotated(Vector3.UP, i * TAU / 12.0)
+			q.y = otherwise.y
+			var flat := Vector2(q.x, q.z)
+			if t.gap(flat + (flat - mid).normalized() * 0.05) > 0.0:
+				continue
+			var free := 0.11
+			for r: Dictionary in _rest:
+				var half: Vector3 = (r.turn as Basis) * Vector3.BACK * (0.085 if r.strip else 0.0)
+				half.y = 0.0
+				var at := Vector3(r.to.x, q.y, r.to.z)
+				free = minf(free, Geometry3D.get_closest_point_to_segment(q, at - half, at + half).distance_to(q) - 0.02)
+			for o in kitchen.items:
+				if o != food and o.is_inside_tree() and o.skin.mesh and o.global_position.distance_to(q) < 0.4:
+					var its := o.global_transform * o.skin.mesh.get_aabb().get_center()
+					free = minf(free, Vector2(its.x, its.z).distance_to(flat) - o.wide())
+			if free > best + 0.004:
+				best = free
+				out = q
+	return out
 
 
 func _process(dt: float) -> void:
