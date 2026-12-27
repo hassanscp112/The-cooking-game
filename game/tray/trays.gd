@@ -10,11 +10,21 @@ var kitchen: Kitchen
 
 
 func _ready() -> void:
+	if Places.TABLES.has(TrayStand.SPOT) and not kitchen.tables.any(func(t: Table) -> bool: return t.spot == TrayStand.SPOT):
+		var line := Places.line(TrayStand.SPOT)
+		stand(line[0], line[1])
 	for i in MANY:
 		var at := home(i)
 		if at != Transform3D() and not kitchen.by_id.has(FIRST + i):
 			kitchen._laid.append(["carry_tray", FIRST + i, at])
 			kitchen.make("carry_tray", FIRST + i, at)
+
+
+func stand(at: Vector2, turned: float) -> TrayStand:
+	var t := TrayStand.here(at, turned)
+	kitchen.add_child(t)
+	kitchen.tables.append(t)
+	return t
 
 
 ## Where they wait: `tray_1` and `tray_2` of the plan in core/places.gd, if it has them. The first camp, with its deep cart, has room for one only, on the

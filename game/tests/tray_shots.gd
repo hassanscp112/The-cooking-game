@@ -19,7 +19,7 @@ func _ready() -> void:
 	heap = k.get_node("Cuts").heap
 	await wait(0.8)
 	RenderingServer.render_loop_enabled = false
-	for t: Callable in [_carry, _tip, _tip_sides, _end, _lay_on, _full]:
+	for t: Callable in [_carry, _tip, _tip_sides, _end, _lay_on, _full, _by_the_stand]:
 		if only == "" or only == String(t.get_method()):
 			await t.call()
 			break
@@ -142,9 +142,8 @@ func _full() -> void:
 		await swipe(-0.45, 2.2)
 		f.grip = false
 		await wait(0.6)
-		for n in 2:
-			await click(tray.global_transform * spots[i])
-			await wait(2.2)
+		await click(tray.global_transform * spots[i])         # one click: a second one would take them up again
+		await wait(2.6)
 		print("%s: %d pieces, %d on the tray" % [kind, slices(o.id).size(), k.items.filter(func(q: Item) -> bool: return Heap.lies_on(q, tray)).size()])
 		if is_instance_valid(o) and not Heap.lies_on(o, tray):
 			k.remove_item(o.id)
@@ -165,3 +164,20 @@ func _full() -> void:
 	await wait(4.0)
 	print("left on it: ", tray.cargo.size())
 	await shot("o_soup")
+
+
+## the stand beside the tripod, with a full tray on it
+func _by_the_stand() -> void:
+	await full()
+	await lift()
+	var c: Vector3 = k.of("cauldron")[0].global_position
+	var t: TrayStand = k.get_node("Trays").stand(Vector2(c.x + 0.95, c.z - 0.46), PI / 2)
+	k.my_cook().place = Vector2(c.x + 0.15, c.z - 1.25)
+	k.my_cook().yaw = PI
+	await wait(0.6)
+	await look(Vector3(t.at.x, 0.45, t.at.y))
+	await shot("r_stand_before")
+	await click(Vector3(t.at.x, t.top, t.at.y))
+	await wait(1.0)
+	await look(Vector3(t.at.x, 0.45, t.at.y))
+	await shot("s_stand")

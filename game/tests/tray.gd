@@ -8,7 +8,7 @@ var pot: Item
 
 
 func _all() -> Array:
-	return [_push_onto_it, _click_and_carry, _by_hand, _board_onto_it, _hold_and_stop, _bowls, _end_on, _by_a_finger, _set_down_and_take, _tripod, _tripod_end_on, _knife_stays, _empty_over_a_pot]
+	return [_push_onto_it, _click_and_carry, _by_hand, _board_onto_it, _hold_and_stop, _bowls, _end_on, _by_a_finger, _set_down_and_take, _tripod, _tripod_end_on, _knife_stays, _empty_over_a_pot, _stand, _basket]
 
 
 ## on the cart at the cook's left, and their hearth, where the pan and the burgers are taken away
@@ -97,7 +97,7 @@ func _click_and_carry() -> void:
 	await wait(0.6)
 	await click(pot.global_position + Vector3.UP * 0.1)
 	await wait(4.0)
-	check("one click and everything is in the pot", inside(s, pot) >= n and tray.cargo.is_empty(), "%d of %d, left %d" % [inside(s, pot), n, tray.cargo.size()])
+	check("one click and everything is in the pot", inside(s, pot) >= n and not tray.cargo.any(func(o: Item) -> bool: return o is Food), "%d of %d, left %d" % [inside(s, pot), n, tray.cargo.size()])
 	for o: Item in s:
 		if is_instance_valid(o) and k.vessel_at(o.global_position, o) != pot:
 			print("  outside: %v from the pot, inside %s" % [o.global_position - pot.global_position, o.inside])
@@ -256,7 +256,21 @@ func _over_the_fire(from: Vector2) -> void:
 	await wait(4.5)
 	trace = false
 	wrists("over the fire")
-	check("into the pot on the tripod with one click", inside(s, big) >= n and tray.cargo.is_empty(), "%d of %d, left %d, %s" % [inside(s, big), n, tray.cargo.size(), f.job])
+	var ladle: Item = null
+	for o: Item in k.of("ladle") + k.of("big_ladle"):
+		if ladle == null or o.global_position.distance_to(c) < ladle.global_position.distance_to(c):
+			ladle = o
+	var room := INF
+	print("  ladle %.2v to %.2v, job %s state %d rests %s" % [ladle.global_position, ladle.global_transform * Vector3(0, 0.515, 0.434), f.job, f.state, f._rests.map(func(r: Variant) -> String: return "%d %d %.2v" % [r.aside, r.stuck, Vector3(r.gives.x, r.gives.y, r.gives.w)])])
+	for h in k.my_cook().hands:
+		print("  %s at %.2v wrist way %.2v: %.3f" % [h.name, h.shown.origin, h.shown.basis.z, ShapeMath.distance(ladle.card.solid, ladle.global_transform.affine_inverse() * h.shown.origin)])
+		for z: float in [-0.05, 0.0, 0.05, 0.10, 0.18]:
+			room = minf(room, ShapeMath.distance(ladle.card.solid, ladle.global_transform.affine_inverse() * (h.shown * Vector3(0, 0, z))) - 0.035)
+	for q: float in [-0.09, 0.0, 0.09]:
+		for x: float in [-0.236, 0.236]:
+			room = minf(room, ShapeMath.distance(ladle.card.solid, ladle.global_transform.affine_inverse() * (tray.global_transform * Vector3(x, 0.044, q))) - 0.0135)
+	check("neither a hand nor the tray is in the ladle", room > 0.0, "%s %.3f" % [ladle.kind, room])
+	check("into the pot on the tripod with one click", inside(s, big) >= n and not tray.cargo.any(func(o: Item) -> bool: return o is Food), "%d of %d, left %d, %s" % [inside(s, big), n, tray.cargo.size(), f.job])
 
 
 ## a knife that lies on it doesn't go into the soup with the carrots
@@ -264,7 +278,9 @@ func _knife_stays() -> void:
 	var s := await full()
 	var n := on_it(s)
 	var knife := thing("knife")
+	var lay_ := knife.home
 	put(knife, tray.global_transform * Vector3(0.0, 0.06, -0.02), PI / 2)
+	knife.home = lay_
 	await wait(0.6)
 	await lift()
 	for o in s:
@@ -276,6 +292,7 @@ func _knife_stays() -> void:
 	await click(pot.global_position + Vector3.UP * 0.1)
 	await wait(4.0)
 	check("the food is in the pot, the knife still on the tray", inside(s, pot) >= n - 1 and knife.inside == tray, "%d of %d, %s" % [inside(s, pot), n, tray.cargo.size()])
+	check("and lies flat on the wood", absf((tray.global_basis.y).dot(knife.global_basis * (knife.home.basis.inverse() * Vector3.UP))) > 0.99 and (tray.global_transform.affine_inverse() * knife.global_position).y < 0.05, tray.global_transform.affine_inverse() * knife.global_position)
 	check("and that is over", f.job != "tip" and f.state != f.WORK, f.job)
 
 
@@ -301,6 +318,52 @@ func _empty_over_a_pot() -> void:
 			if tray.global_position.y < k.rim_of(v) - 0.02 and tray.global_position.y > c.y - 0.05:
 				worst = minf(worst, Vector2(maxf(0.0, absf(q.x) - 0.236), maxf(0.0, absf(q.z) - 0.19)).length() - v.round_part())
 		check("an empty tray over the %s goes down beside it" % v.kind, f.hand().held == null and worst > -0.02, [f.job, worst, tray.global_position, c])
+
+
+## the stand beside the tripod: a click on the pot with an empty tray sets it down there, and a full one goes there where one points
+func _stand() -> void:
+	var s := await full()
+	var n := on_it(s)
+	await lift()
+	var c: Vector3 = k.of("cauldron")[0].global_position
+	var t: TrayStand = k.get_node("Trays").stand(Vector2(c.x + 0.95, c.z - 0.46), PI / 2)
+	k.my_cook().place = Vector2(c.x, c.z - 0.86)
+	k.my_cook().yaw = PI
+	await wait(0.6)
+	await click(Vector3(t.at.x, t.top, t.at.y))
+	await wait(1.0)
+	var p := tray.global_position
+	check("a full tray stands on it", f.hand().held == null and absf(p.y - t.top) < 0.01 and t.gap(Vector2(p.x, p.z)) <= 0.0 and on_it(s) >= n, [p, on_it(s)])
+	await click(tray.global_transform * Vector3(0, 0.02, -0.18))
+	await wait(0.7)
+	check("and is taken up again", f.hand().held == tray, f.job)
+	await click(c + Vector3.UP * 0.30)
+	await wait(4.5)
+	await click(c + Vector3.UP * 0.30)
+	await wait(1.2)
+	p = tray.global_position
+	check("tipped out, the next click on the pot sets it down there", f.hand().held == null and absf(p.y - t.top) < 0.01, [p, f.job])
+
+
+## the pantry basket empties onto it, all of it with one click
+func _basket() -> void:
+	await lay()
+	var g: Gather = k.get_node("Gather")
+	k.my_cook().place = Vector2(0.40, -1.15)
+	var b := g.trugs()[0]
+	b.wear(k.me())
+	for i in 9:
+		g.act("stock", [b.id, ["onion", "carrot", "tomato"][i % 3], i, PackedByteArray()])
+		await wait(0.15)
+	await wait(1.0)
+	var n := b.things.size()
+	check("nine things in the basket", n == 9, n)
+	var had := k.items.duplicate()
+	await click(tray.global_transform * Vector3(0, 0.02, 0))
+	await wait(3.5)
+	var out := k.items.filter(func(o: Item) -> bool: return not o in had)
+	check("one click empties it onto the tray", b.things.is_empty() and on_it(out) >= n - 2, "%d of %d on it" % [on_it(out), out.size()])
+	check("and the rest lies on the table", out.all(func(o: Item) -> bool: return o.global_position.y > 0.95))
 
 
 # ---------------------------------------------------------------- the hands, every frame

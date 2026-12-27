@@ -1,7 +1,7 @@
 """The tray that carries what was cut or cooked: three worn planks in a dark frame, open enough at its long sides for everything to slide off, a round
 handle at each short end.
    python tools/art/tray.py SCANS_DIR game/tray
-Writes tray.glb (Carry_Tray) and tray.png, 128 x 128. Metres, Y up; zero is the middle of its foot, -Z a long side, the handles are at -X and +X.
+Writes tray.glb (Carry_Tray) and tray.png, and stand.glb (Tray_Stand), where one is set down beside the tripod, and stand.png; both 128 x 128. Metres, Y up; zero is the middle of its foot, -Z a long side, the handles are at -X and +X.
 The numbers here stand on its card in game/tray/part.gd too: change both. Nothing on it may form a cross: the joints of the planks run all along."""
 import math
 import os
@@ -184,3 +184,70 @@ v = np.array(V_)
 g.add('Carry_Tray', v, np.array(N_), np.array(U_), np.arange(len(v)).reshape(-1, 3), 0)
 print(len(v) // 3, 'triangles', v.min(0).round(3), v.max(0).round(3))
 g.save(os.path.join(OUT, 'tray.glb'))
+
+
+# ------------------------------------------------------------ the stand beside the tripod: a thick split slab on four splayed legs. No bars between them: they would cross
+SX, SZ, TOP, THICK = .300, .230, .75, .062
+SLAB, RIND, LEG, CUT = (0, 0, 128, 76), (0, 76, 128, 90), (0, 90, 88, 128), (88, 90, 128, 128)
+sheet = np.zeros((S, S, 3))
+g = .55 * even(fit(rough[60:660], 128, 76)) + .45 * np.vstack([fibres(128, 38, 101, 4., 60.), fibres(128, 38, 107, 4., 60.)])
+c = ramp(.10 + .78 * g, '#1f140c', '#402817', '#5f4027', '#7d5936', '#96714a')
+yy, xx = np.mgrid[:76, :128]
+q = np.hypot((xx - 62) / 50., (yy - 37) / 30.)                                     # rubbed pale where trays are pushed on and off
+c *= (1 + .22 * np.clip(1.15 - q, 0, .6) / .6)[..., None]
+for x0, y0, l_, d in ((8, 21, 44, .10), (74, 50, 48, -.07), (92, 12, 30, .05)):    # dry splits, all along the grain
+    for t in range(l_):
+        y = int(y0 + t * d + 1.2 * math.sin(t * .35))
+        c[y, x0 + t] *= .38
+        c[y + 1, x0 + t] *= 1.12
+sheet[:76] = c
+g = .5 * even(fit(rough[880:1000], 128, 14)) + .5 * fibres(128, 14, 131)
+sheet[76:90] = ramp(.06 + .74 * g, '#150e09', '#2c1c11', '#472e1b', '#634428') * np.interp(np.arange(14), [0, 1, 3, 11, 13], [1.45, 1.2, 1., .8, .5])[:, None, None]
+g = .5 * even(fit(rough[420:860, 100:1000], 88, 38)) + .5 * fibres(88, 38, 151, 3., 50.)
+sheet[90:, :88] = ramp(.08 + .76 * g, '#170f09', '#322013', '#4e3420', '#6c4b2d')
+sheet[90:, 88:] = fit(sawn(small(grade(scan('wood_end-grain-cracked', (.05, .07, .97, .92)), .62, .55, (1.10, .92, .72)))), 40, 38)
+picture(os.path.join(OUT, 'stand.png'), sheet)
+
+for a in (V_, N_, U_):
+    a.clear()
+r = np.random.default_rng(4)
+ring = []
+for x, z in ((-1, -.72), (-.93, -.97), (-.45, -1), (.10, -.985), (.62, -1), (.94, -.96), (1, -.66), (.985, 0), (1, .70), (.92, .97), (.40, 1), (-.20, .985), (-.70, 1), (-.95, .95), (-1, .60), (-.985, -.05)):
+    ring.append((x * SX, z * SZ))
+n = len(ring)
+flat = lambda p: on(SLAB, (p[0] / SX + 1) / 2, (p[1] / SZ + 1) / 2)
+inner = [(x * .975, z * .968) for x, z in ring]                                    # its edge is worn round
+face([(x, TOP, z) for x, z in inner], [flat(p) for p in inner], (0, 1, 0))
+low = [(x * (.93 + .03 * r.uniform()), z * (.90 + .04 * r.uniform())) for x, z in ring]
+face([(x, TOP - THICK, z) for x, z in low], [flat(p) for p in low], (0, -1, 0))
+run = np.cumsum([0] + [math.dist(ring[i], ring[(i + 1) % n]) for i in range(n)])
+for i in range(n):
+    j = (i + 1) % n
+    o = ((ring[i][0] + ring[j][0]), 0., (ring[i][1] + ring[j][1]))
+    long_ = lambda k: (run[k] / .64) % 1.
+    u0 = long_(i)
+    u1 = u0 + (run[i + 1] - run[i]) / .64
+    if u1 > 1:
+        u0, u1 = 1 - (u1 - u0), 1.
+    a, b = ring[i], ring[j]
+    face([(inner[i][0], TOP, inner[i][1]), (inner[j][0], TOP, inner[j][1]), (b[0], TOP - .008, b[1]), (a[0], TOP - .008, a[1])], [on(RIND, u0, 0), on(RIND, u1, 0), on(RIND, u1, .16), on(RIND, u0, .16)], (o[0], .3, o[2]))
+    face([(a[0], TOP - .008, a[1]), (b[0], TOP - .008, b[1]), (low[j][0], TOP - THICK, low[j][1]), (low[i][0], TOP - THICK, low[i][1])], [on(RIND, u0, .16), on(RIND, u1, .16), on(RIND, u1, 1), on(RIND, u0, 1)], o)
+for sx in (-1, 1):
+    for sz in (-1, 1):                                                             # a leg, thicker below its shoulder, a little crooked, no two alike
+        foot = np.array([sx * (.248 + r.uniform(-.008, .008)), 0., sz * (.186 + r.uniform(-.006, .006))])
+        head = np.array([sx * .205, TOP - THICK + .004, sz * .140])
+        knee = foot * .45 + head * .55 + np.array([r.uniform(-.008, .008), 0., r.uniform(-.006, .006)])
+        turn = r.uniform(0, 1.)
+        rows = [(foot, .027), (knee, .031), (head, .034)]
+        k = 7
+        for (p0, r0), (p1, r1), v0, v1 in zip(rows, rows[1:], (1., .5), (.5, 0.)):
+            for i in range(k):
+                a0, a1 = turn + math.tau * i / k, turn + math.tau * (i + 1) / k
+                d0, d1 = np.array([math.cos(a0), 0., math.sin(a0)]), np.array([math.cos(a1), 0., math.sin(a1)])
+                face([p0 + d0 * r0, p0 + d1 * r0, p1 + d1 * r1, p1 + d0 * r1], [on(LEG, v0, i / k), on(LEG, v0, (i + 1) / k), on(LEG, v1, (i + 1) / k), on(LEG, v1, i / k)], d0 + d1, [d0, d1, d1, d0])
+g = Glb()
+g.j['materials'] = [dict(name='Stand')]
+v = np.array(V_)
+g.add('Tray_Stand', v, np.array(N_), np.array(U_), np.arange(len(v)).reshape(-1, 3), 0)
+print(len(v) // 3, 'triangles', v.min(0).round(3), v.max(0).round(3))
+g.save(os.path.join(OUT, 'stand.glb'))
