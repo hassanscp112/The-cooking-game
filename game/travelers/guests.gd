@@ -393,7 +393,7 @@ func _hand_over(n: int) -> bool:
 	var out := t.wants_at()
 	var best: Item = null
 	for it in kitchen.items:
-		if it.holders:
+		if it.holders and _for_them(it, t):
 			for o: Item in _of(it):
 				var far := o.global_position.distance_to(out)
 				if far < SEE_IT and (best == null or far < best.global_position.distance_to(out)) and _for(t, o):
@@ -412,6 +412,15 @@ func _hand_over(n: int) -> bool:
 		_meals[n] = {bowl = best.id}
 		_all(_accept, [n, best.id])
 	return true
+
+
+## a cook beside them on the log has dinner of their own on their knees. It is only for somebody else when the cook looks at them with it
+func _for_them(it: Item, t: Traveler) -> bool:
+	var c: Cook = it.holders[0].cook
+	if c.on_log.is_empty():
+		return true
+	var to := t.global_position - c.head
+	return absf(angle_difference(c.yaw, atan2(-to.x, -to.z))) < 0.45
 
 
 func _held_still(it: Item) -> bool:
