@@ -80,6 +80,7 @@ var _l: Glide:                   # and the other one's
 var _with := 0                   # the hand whose thing fits what you point at
 var _meet: Variant = null        # where the other hand holds what you pour into: a place in the world, or null
 var _l_does := ""                # what the left hand is on its way to
+var _lure_age := 0.0
 var _lure := Glide.new()         # how far the empty hand leans towards what you look at
 var _on_top := true              # the hand has it from above, as when picking up
 var _long := 0.3                 # seconds this reach or this putting down takes
@@ -949,8 +950,11 @@ func _idle(dt: float) -> void:
 	var rest := _clear_of(dt, h, _tucked(h, cook.rest_place(0, smoothstep(0.0, 1.0, _ready)), _ready))
 	var f := cook.global_frame().affine_inverse()
 	var lure := Transform3D()
+	_lure_age += dt
 	if over and job == "take" and hover:
-		_choose_grip(h, over)
+		if h.reach_to != over or _lure_age > 0.25:               # not every frame anew: a phone would feel it
+			_lure_age = 0.0
+			_choose_grip(h, over)
 		h.reach_to = over
 		h.mood = "reach"
 		h.near = 0.0
@@ -994,11 +998,132 @@ func _tucked(h: Hand, t: Transform3D, ready: float) -> Transform3D:
 
 func _choose_grip(h: Hand, it: Item) -> void:
 	var inv := it.global_transform.affine_inverse()
-	var p := it.global_position
-	if it.card.has("two"):
-		h.grip = it.easy_grip(h.side, inv * (p + cook.facing().x * h.side * it.wide()), inv.basis * _arm(p, h.side))
-	else:
-		h.grip = it.easy_grip(h.side, inv * _spot if _spot != Vector3.INF else Vector3.ZERO, inv.basis * _arm(p, h.side))
+	if not it.card.has("two"):
+		var hand_at := _comes_to(h, it)
+		h.grip = inv * hand_at[0]
+		h.use = hand_at[1]
+		return
+	var both_ := _both_come_to(it)
+	for o in cook.hands:
+		o.grip = inv * both_[o.number][0]
+		o.use = both_[o.number][1]
+	_as_if = both_[2]
+
+
+## How a hand takes this from where you stand: [its place in the world, how it holds the thing from then on]. It goes there the short way and closes on the
+## near side, turned as an arm is turned. If the thing lies wrong for that, its handle behind it or its blade towards you, then the thing turns into the
+## hand while that lifts it. The hand never goes round the thing.
+func _comes_to(h: Hand, it: Item, t := it.global_transform, near := _spot) -> Array:
+	var mid := t * it.shapes_middle()
+	var arm := _arm(mid, h.side)
+	var to := Vector3(arm.x, 0, arm.z).normalized()
+	if near == Vector3.INF:
+		near = mid
+	var g := it.easy_grip(h.side, t.affine_inverse() * near, t.basis.inverse() * arm, t)
+	var win := t * g
+	var least := _awkward(win, h.side, mid, arm)
+	if least > 0.0:                                            # perhaps by its other handle, or the near rim
+		var g2 := it.easy_grip(h.side, t.affine_inverse() * (mid + to * it.wide()), t.basis.inverse() * arm, t)
+		var cost := _awkward(t * g2, h.side, mid, arm)
+		if cost < least - 0.05:
+			g = g2
+			win = t * g
+			least = cost
+	for i in 4:                                                # or turned as you carry it: round its handle, where that is within easy reach, or else round its middle
+		if least < 0.25:
+			break
+		var b := _lies(it, g, h.side, mid, true)
+		var on := it.shapes_middle() if i % 2 else g * Hand.PALM
+		var as_ := Transform3D(b, t * on - b * on)
+		var g2 := it.easy_grip(h.side, as_.affine_inverse() * (near if i % 2 else t * on), b.inverse() * arm, as_)
+		var there := as_ * g2
+		if i % 2:
+			var far := Vector3(there.origin.x - mid.x, 0, there.origin.z - mid.z)
+			there.origin -= far - far.limit_length(0.26)          # the end of something long comes to you, you don't step back for it
+			there.origin += _onto(it, t, there * Hand.PALM)           # and the hand closes on it, not on the air beside it
+		var cost := _awkward(there, h.side, mid, arm) + (0.15 if i % 2 else 0.05)
+		if cost < least:
+			g = g2
+			win = there
+			least = cost
+	return [win, _held_ready(it, g, h.side)]
+
+
+## How a hand with this side has the thing once it carries it, if it has it about by `g`. How the thing hangs then depends on the hand and the other
+## way round, so both ways to hold a stick are tried to the end, or the fist finds out in the air that it wants to turn round
+func _held_ready(it: Item, g: Transform3D, side: float) -> Transform3D:
+	var p := cook.head + cook.facing() * Vector3(0.22 * side, -0.38, -0.40)
+	var arm := _arm(p, side)
+	var inv := _lies(it, g, side, p, false).inverse()
+	var on := it.use_grip(side, g, inv * arm)
+	var win := on
+	var least := INF
+	for one: float in [1.0, -1.0]:
+		var so := inv
+		var way := Grips.thumbed(it.card, on, side, so * arm, so * Vector3.UP, one)
+		if way.is_empty():
+			break
+		for i in 2:
+			so = _lies(it, way[0], side, p, false).inverse()
+			way = Grips.thumbed(it.card, way[0], side, so * arm, so * Vector3.UP, one)
+		var cost := cook.hands[0 if side > 0.0 else 1].ease(p + arm.normalized() * 0.07, so.inverse() * way[1], way[2])
+		if cost < least:
+			least = cost
+			win = way[0]
+	return win
+
+
+## from this place in the world the way to where it touches the thing, lying as `t`
+static func _onto(it: Item, t: Transform3D, from: Vector3) -> Vector3:
+	var inv := t.affine_inverse()
+	var p := inv * from
+	for i in 4:
+		var d := ShapeMath.distance(it.shapes(), p) - 0.025
+		if d < 0.005 or d > 0.5:
+			break
+		var up := Vector3(ShapeMath.distance(it.shapes(), p + Vector3(0.002, 0, 0)), ShapeMath.distance(it.shapes(), p + Vector3(0, 0.002, 0)), ShapeMath.distance(it.shapes(), p + Vector3(0, 0, 0.002))) - Vector3.ONE * (d + 0.025)
+		p -= up.normalized() * d
+	return t * p - from
+
+
+## The same for both hands: [the right one's, the left one's, how the thing lies for that]. One comes from each side, and something long that points away
+## from you turns until it is square to you
+func _both_come_to(it: Item) -> Array:
+	var t := it.global_transform
+	var mid := t * it.shapes_middle()
+	var across := cook.facing().x
+	var win := []
+	var least := INF
+	for i in 8:
+		var turn := (1 if i % 2 else -1) * ceilf(i * 0.5) * PI / 4.0      # the smallest turns first
+		var b := Basis(Vector3.UP, turn) * t.basis
+		var as_ := Transform3D(b, mid - b * it.shapes_middle())
+		var got := []
+		var cost := 0.12 * absf(turn)
+		for h in cook.hands:
+			var arm := _arm(mid + across * h.side * minf(it.wide(), 0.25), h.side)
+			var g := it.easy_grip(h.side, as_.affine_inverse() * (mid + across * h.side * it.wide()), b.inverse() * arm, as_)
+			cost += _awkward(as_ * g, h.side, mid, arm)
+			got.append(g)
+		var line: Vector3 = b * (got[0].origin - got[1].origin)
+		cost += 4.0 * maxf(0.0, 0.10 - line.length()) / 0.10 + 2.0 * maxf(0.0, 0.5 - line.normalized().dot(across))
+		if cost < least - 0.02:
+			least = cost
+			win = [[as_ * got[0], got[0]], [as_ * got[1], got[1]], as_]
+		if least < 0.25:
+			break
+	return win
+
+
+var _as_if := Transform3D()
+
+
+## How awkward it is to take hold there, 0: anybody would. `mid`: the middle of the thing, `arm`: from there to the shoulder
+static func _awkward(at_: Transform3D, side: float, mid: Vector3, arm: Vector3) -> float:
+	var to := Vector3(arm.x, 0, arm.z).normalized()
+	var back := (at_ * Hand.PALM - mid).dot(-to)              # behind the thing, seen from you
+	var over_ := -at_.basis.y.dot(Vector3.UP.cross(to)) * side      # the thumb turned down and the palm outwards
+	return maxf(0.0, at_.basis.z.angle_to(arm) - 0.70) / 0.5 + 2.0 * maxf(0.0, over_ - 0.45) + 2.0 * maxf(0.0, -at_.basis.y.dot(to) - 0.25) + maxf(0.0, back - 0.035) / 0.06
 
 
 const TUCK := Vector3(0, -0.06, 0.24)
@@ -1054,14 +1179,6 @@ func _start_take(it: Item) -> void:
 	_long = clampf(0.11 + hand().aim.origin.distance_to(it.global_transform * hand().grip.origin) * 0.34, 0.15, 0.30)
 	if it.card.has("two"):
 		var o := other()
-		var inv := it.global_transform.affine_inverse()
-		var p := it.global_position
-		o.grip = it.easy_grip(o.side, inv * (p - cook.facing().x * it.wide()), inv.basis * _arm(p, o.side))
-		if o.grip.origin.distance_to(hand().grip.origin) < 0.10 and it.card.grips.size() > 1:      # a pole that points away from you: one behind the other
-			var mids: Array = it.card.grips.filter(func(g: Dictionary) -> bool: return g.has("bar")).map(func(g: Dictionary) -> Vector3: return (g.bar + g.to) * 0.5)
-			mids.sort_custom(func(m: Vector3, n: Vector3) -> bool: return m.distance_to(hand().grip.origin) > n.distance_to(hand().grip.origin))
-			if mids:
-				o.grip = it.easy_grip(o.side, mids[0], inv.basis * _arm(p, o.side))
 		o.reach_to = it
 		_long = maxf(_long, 0.26)
 
@@ -1082,15 +1199,27 @@ func _take(dt: float) -> void:
 	if _t < _long:
 		return
 	h.aim = it.global_transform * h.grip
+	var turns := h.use
+	var secs := lerpf(0.12, 0.26, minf(1.0, h.grip.basis.get_rotation_quaternion().angle_to(turns.basis.get_rotation_quaternion()) / PI))
 	cook.kitchen.grab(h, it, h.grip)
 	if h.held != it:
 		_go(FREE)
 		return
-	if it.card.has("two"):
+	_was_held[lead] = it                                      # from here on the hand leads, and the thing turns into it
+	_rests[lead].fresh = true
+	_felt = 0.0
+	_on_top = it.card.has("two")
+	if _on_top:
 		var o := other()
+		var too := o.use
 		o.aim = it.global_transform * o.grip
 		cook.kitchen.grab(o, it, o.grip)
-	_on_top = true
+		cook.kitchen.shift(o, too, secs, true)
+		_was_held[1 - lead] = it
+		_r.set_to(f.affine_inverse() * _as_if)
+	else:
+		_r.set_to(f.affine_inverse() * (h.aim * turns.affine_inverse()))
+	cook.kitchen.shift(h, turns, secs, true)
 	_place_for = Vector3.INF
 	_foot = {}
 	_dwell = 0.0
@@ -1131,19 +1260,27 @@ func _pass() -> void:
 	var it := a.held
 	var back := b.held
 	var from := a.aim
-	for h: Array in [[b, it]] + ([[a, back]] if back else []):
+	var starts := {}
+	for h: Array in [[b, it, a.use]] + ([[a, back, b.use]] if back else []):
 		var to: Hand = h[0]
 		var o: Item = h[1]
-		var inv := o.global_transform.affine_inverse()
-		var arm := inv.basis * _arm(o.global_position, to.side)
-		var g := o.use_grip(to.side, o.easy_grip(to.side, inv * to.aim.origin, arm), arm)
+		var was: Transform3D = h[2]
+		var p := o.global_position
+		var as_ := _lies(o, was, to.side, p, false)
+		var g := _held_ready(o, o.easy_grip(to.side, was.origin, as_.inverse() * _arm(p, to.side), Transform3D(as_, p)), to.side)
+		var hand_at := (_lies(o, g, to.side, p, false) * g.basis).orthonormalized()      # as this hand is going to carry it
+		var meets := Transform3D(hand_at, to.aim.origin.lerp(o.global_transform * was.origin, 0.5))      # they meet half-way, and it turns into the hand that takes it
 		to.catch_in = 0.22
-		cook.kitchen.grab(to, o, g)
+		cook.kitchen.grab(to, o, o.global_transform.affine_inverse() * meets)
+		cook.kitchen.shift(to, g, 0.22, true)
+		starts[to.number] = meets * g.affine_inverse()
 	if back == null:
 		cook.kitchen.release(a)
 	_ways.reverse()
 	_rests.reverse()
 	_was_held.reverse()
+	for n: int in starts:
+		_ways[n].set_to(cook.global_frame().affine_inverse() * starts[n])
 	if back == null:
 		_ways[a.number].set_to(cook.global_frame().affine_inverse() * from)
 
@@ -1187,11 +1324,20 @@ func met() -> bool:
 ## Things are picked up and put down with the hand on top and a straight arm. In between they are held the way they are used
 func _match_grip() -> void:
 	var it := hand().held
-	var top := it == null or state == PUTTING or state == OUT and job in ["put", "drop", "cover"]
+	if it and hand().turning():
+		return
+	var top := it == null or state == PUTTING or state == OUT and job in ["put", "drop", "cover"] and not (_fresh and _moved < 0.07)
 	if top == _on_top:
 		return
 	_on_top = top
-	if it and not top:
+	if it and not it.card.has("two"):
+		var h := hand()
+		if top:
+			var at := Transform3D(_turned(_spot if _spot != Vector3.INF else it.global_position, true), it.global_position)
+			_turns_in_hand(h, _from_top(h, at), 0.26)
+		else:
+			_turns_in_hand(h, _held_ready(it, h.use, h.side), 0.30)
+	elif it and not top:
 		var b := _turned(it.global_position, false)
 		for h in cook.hands:
 			if h.held == it:
@@ -1200,47 +1346,67 @@ func _match_grip() -> void:
 		_grip_from_top(_place if state == PUTTING else it.global_transform, 0.30)
 
 
+## From now on this hand has its thing in another way: the hand goes where it would be then, the short way, and the thing turns in it meanwhile
+func _turns_in_hand(h: Hand, use: Transform3D, secs: float) -> void:
+	h.aim = h.shown
+	_r.moved_to(cook.global_frame().affine_inverse() * h.shown * use.affine_inverse())
+	cook.kitchen.shift(h, use, secs, true)
+
+
 func _grip_from_top(at: Transform3D, secs: float) -> void:
-	var it := hand().held
 	for h in cook.hands:
-		if h.held == it:
-			var near := h.use.origin
-			if it.card.has("palm"):
-				near = it.shapes_middle()
-			cook.kitchen.shift(h, it.easy_grip(h.side, near, at.basis.inverse() * _arm(at.origin, h.side), at), secs)
+		if h.held == hand().held:
+			cook.kitchen.shift(h, _from_top(h, at), secs)
+
+
+## how this hand has it when it lies like this, or is about to
+func _from_top(h: Hand, at: Transform3D) -> Transform3D:
+	var it := h.held
+	var near := it.shapes_middle() if it.card.has("palm") else h.use.origin
+	var arm := at.basis.inverse() * _arm(at.origin, h.side)
+	var g := it.easy_grip(h.side, near, arm, at)
+	if Grips.handle(it.card, g * Fingers.hollow(0.013)) and not it.card.has("two") and g.basis.x.dot(h.use.basis.x) < -0.3:       # not with the thumb at the other end, if it can be helped
+		var g2 := Grips.easy(it.card, h.side, near, arm, at.basis.inverse() * Vector3.UP, -h.use.basis.x * h.side)
+		if _awkward(at * g2, h.side, at * it.shapes_middle(), _arm(at.origin, h.side)) < 0.6:
+			return g2
+	return g
 
 
 # ---------------------------------------------------------------- in the hand
 
 ## how it lies in the hand here: turned so that the wrist points along your arm
 func _turned(p: Vector3, flat: bool, h := hand()) -> Basis:
-	var it := h.held
-	var g := h.use
+	return _lies(h.held, h.use, h.side, p, flat, state == POUR and h == hand())
+
+
+## the same for a hand with this side that has it by `g`, or is going to
+func _lies(it: Item, g: Transform3D, side: float, p: Vector3, flat: bool, level := false) -> Basis:
 	var deg: Vector3 = it.card.get("lay" if flat else "carry", Vector3.ZERO)
-	if h.side < 0.0 and not flat:                            # the left hand is the right one in a mirror
+	if side < 0.0 and not flat:                              # the left hand is the right one in a mirror
 		deg *= Vector3(1, -1, -1)
-	if state == POUR and h == hand() or cook.kitchen.ask("pours", it):       # with something liquid in it, it stays level, and until it is put upright again
+	if level or cook.kitchen.ask("pours", it):               # with something liquid in it, it stays level, and until it is put upright again
 		deg = Vector3.ZERO
 	var own := Basis.from_euler(deg * PI / 180.0)
 	if it.card.has("two"):                                   # held with both hands it stays square to you
 		var line := own * (g.origin - other().use.origin)
 		var across := cook.facing().x
 		return Basis(Vector3.UP, atan2(across.x, across.z) - atan2(line.x, line.z)) * own
-	var ahead := Grips.ahead(it.card, g, own, h.side)
+	var ahead := Grips.ahead(it.card, g, own, side, flat)
 	if not is_nan(ahead):
 		return Basis(Vector3.UP, cook.yaw + ahead) * own
 	if it.card.has("points"):
 		var way := float(it.card.points)
-		if h.side < 0.0:                                     # its handle to the left instead of to the right
-			var out := own * g.origin
+		if side < 0.0:                                       # its handle to the left instead of to the right
+			var bar := Grips.handle(it.card, g * Fingers.hollow(0.013))
+			var out := own * ((bar.bar + bar.to as Vector3) * 0.5 if bar else g.origin)
 			way = -way - 2.0 * atan2(out.x, out.z)
 		return Basis(Vector3.UP, cook.yaw + way) * own
-	var arm := _arm(p, h.side)
+	var arm := _arm(p, side)
 	var wrist := own * g.basis.z
 	if Vector2(wrist.x, wrist.z).length() > 0.2:
 		own = Basis(Vector3.UP, atan2(arm.x, arm.z) - atan2(wrist.x, wrist.z)) * own
 	if not flat and it.card.has("palm"):                     # the hand turns over, so you see what you have
-		own = Basis((own * g.basis.z).normalized(), deg_to_rad(float(it.card.palm))) * own
+		own = Basis((own * g.basis.z).normalized(), deg_to_rad(float(it.card.palm)) * side) * own
 	return own
 
 
@@ -1351,7 +1517,7 @@ func _clear_of(dt: float, h: Hand, t: Transform3D) -> Transform3D:
 
 ## something is in the way: then the hand is quicker than it likes to be
 func _soon(h: Hand, time: float) -> float:
-	return minf(time, 0.15) if _rests[h.number].hurry > 0.0 else time
+	return minf(time, 0.26 if h.turning() else 0.15) if _rests[h.number].hurry > 0.0 else time      # not while it is turning what it just took: that would be a jerk
 
 
 func _aside(h: Hand, t: Transform3D, w: Vector4) -> Transform3D:
@@ -1453,9 +1619,9 @@ func _place_hands(t: Transform3D) -> void:
 	t = t.orthonormalized()
 	if Glide.lost(t, h.held.kind if h.held else "the hand"):
 		return
-	h.aim = t * h.grip
+	h.aim = t * h.leads()
 	if other().held == h.held:
-		other().aim = t * other().grip
+		other().aim = t * other().leads()
 
 
 func _start_job() -> void:
@@ -1596,7 +1762,13 @@ func _start_put() -> void:
 	_arch = minf(0.11, far * 0.30)
 	_go(PUTTING)
 	_on_top = true
-	_grip_from_top(_place, _long * 0.85)
+	var h := hand()
+	if h.held.card.has("two"):
+		_grip_from_top(_place, _long * 0.85)
+		return
+	# As it was taken, only backwards: if it has to lie the wrong way round for your arm, it turns in the hand on the way down, not the hand round it
+	var near := _place * (h.held.shapes_middle() if h.held.card.has("palm") else h.use * Hand.PALM)
+	_turns_in_hand(h, _place.affine_inverse() * _comes_to(h, h.held, _place, near)[0], _long * 1.05)
 
 
 func _put(dt: float) -> void:
@@ -1609,6 +1781,7 @@ func _put(dt: float) -> void:
 	_place_hands(_swing(f * _r.x, hand().side))
 	if _t >= _long:
 		_place_hands(_place)
+		hand().turned()
 		var it := hand().held
 		it.follow(0.0)
 		_let_go_left()
@@ -1946,7 +2119,7 @@ func _steady_grip(it: Item) -> Transform3D:
 	return it.easy_grip(-1.0, inv * (p + side * it.wide()), inv.basis * _arm(p, -1.0))
 
 
-## Only where its neighbours leave room for a fist. Decided once each time, so it doesn't come and go
+## Only where its neighbours leave room for a fist, and where the arm can get at it without bending round. Decided once each time, so it doesn't come and go
 func _room_beside(it: Item) -> bool:
 	if _beside.get("of") != it or _l_does != "help %d" % it.id and _beside.free:
 		var q := PhysicsShapeQueryParameters3D.new()
@@ -1956,7 +2129,9 @@ func _room_beside(it: Item) -> bool:
 		q.transform.origin = it.global_transform * _steady_grip(it) * Vector3(0, -0.01, -0.03)
 		q.collision_mask = 1 | 2
 		q.exclude = [it.get_rid()]
-		_beside = {of = it, free = _space().intersect_shape(q, 1).is_empty()}
+		var p := it.global_position
+		var easy := _awkward(it.global_transform * _steady_grip(it), -1.0, p, _arm(p, -1.0)) < 0.5       # a handle that stands wrong for it: then it rests
+		_beside = {of = it, free = easy and _space().intersect_shape(q, 1).is_empty()}
 	return _beside.free
 
 
@@ -1977,7 +2152,7 @@ func _left_hand(dt: float) -> void:
 	var f := cook.global_frame()
 	for h: Hand in cook.hands:
 		h.wide = move_toward(h.wide, _job.elbows() if state == WORK else 0.0, dt * 5.0)
-		h.sure = state == WORK and _job.sure() or h.held != null and _rests[h.number].aside > 0      # nor while it only makes room for a moment
+		h.sure = state == WORK and _job.sure() or h.held != null and (_rests[h.number].aside > 0 or h == hand() and _on_top)      # nor while it only makes room for a moment, or is about to put it down
 	if o.held and o.held == hand().held:
 		_l.set_to(f.affine_inverse() * o.aim)
 		_l_does = "hold"
@@ -1993,7 +2168,7 @@ func _left_hand(dt: float) -> void:
 			_l.follow(f.affine_inverse() * _meet, 0.32, dt)
 		else:
 			_l.follow(f.affine_inverse() * _in_hand(dt, o), _soon(o, 0.34), dt, true)
-		o.aim = _swing(f * _l.x, o.side).orthonormalized() * o.grip
+		o.aim = _swing(f * _l.x, o.side).orthonormalized() * o.leads()
 		return
 	if help == null:
 		_beside = {}

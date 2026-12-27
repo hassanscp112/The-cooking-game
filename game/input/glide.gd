@@ -42,6 +42,14 @@ func set_to(at: Transform3D) -> void:
 	_aw = Vector3.ZERO
 
 
+## the same movement goes on, only measured from somewhere else on the thing
+func moved_to(at: Transform3D) -> void:
+	if lost(at, "a hand"):
+		return
+	x = at.orthonormalized()
+	turn_to()
+
+
 ## the goal is a different one from now on
 func turn_to() -> void:
 	_step = 0
