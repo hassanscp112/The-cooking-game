@@ -10,6 +10,7 @@ var _on: Trug
 var _aim := Vector3.ZERO
 var _t := 0.0
 var _wait := 0.0
+var _most := 0                   # so many were in it
 var _back := 0.0                 # seconds since the last thing rolled out
 var _side := Vector3.RIGHT
 var _held := Transform3D()
@@ -47,6 +48,7 @@ func _board(it: Item) -> bool:
 func begin(_o: Item, _at: Vector3) -> void:
 	_t = 0.0
 	_back = 0.0
+	_most = _on.things.size()
 	_wait = 0.24
 	_side = f.cook.facing().x * -1.0
 
@@ -63,7 +65,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
 	var k := f.cook.kitchen
 	_aim += f.cook.facing() * Vector3(drag.x, 0, drag.y) * 0.8
-	_aim = k.table_at(Vector2(_aim.x, _aim.z)).keep(_aim, EDGE)
+	_aim = k.table_at(Vector2(_aim.x, _aim.z)).keep(_aim, EDGE + 0.05 * clampf((_most - 8) / 10.0, 0.0, 1.0))      # a big heap needs more room around it
 	if _on.things.is_empty():                                  # empty: both hands lift it off and turn it back a little
 		_back += dt
 	var off := smoothstep(0.05, BACK, _back)
@@ -79,7 +81,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		else:
 			var from := Transform3D(Basis(Vector3.UP, randf() * TAU) * (e.turn as Basis), _aim + Vector3(randf_range(-0.09, 0.09), 0.17, randf_range(-0.07, 0.07)))
 			from.origin -= from.basis * (Gather.model(e.kind).mid as Vector3)
-			_g.act("take_out", [_on.id, e.kind, e.data, k.new_id(), from, -_side * randf_range(0.05, 0.35) + Vector3(0, -0.3, randf_range(-0.08, 0.08))])
+			_g.act("take_out", [_on.id, e.kind, e.data, k.new_id(), from, -_side * randf_range(0.0, 0.16) + Vector3(0, -0.3, randf_range(-0.05, 0.05))])
 	_held = at
 	return f.hand().clasp(at * Vector3(-0.108, 0.300, 0), at.basis * Vector3(0.35, 0.94, 0), 0.012)
 

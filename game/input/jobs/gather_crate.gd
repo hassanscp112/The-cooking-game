@@ -145,7 +145,7 @@ func _fill(dt: float, drag: Vector2) -> Transform3D:
 	var c := _p.crate_near(_aim, ROUND, f.cook.place)
 	if _aim.distance_to(_from) < 0.05:                       # what you pressed on, also where it hangs over its neighbour
 		c = _on
-	if c and c != _on and Trug.likes(_p.first_in(c), f.cook.kitchen):
+	if c and c != _on and _p.first_in(c) and Trug.likes(_p.first_in(c), f.cook.kitchen) and not _p.first_in(c).card.has("two"):
 		_on = c
 		_next = maxf(_next, 0.05)
 	elif c != _on:

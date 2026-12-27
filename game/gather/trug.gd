@@ -230,6 +230,7 @@ func lay(to: Transform3D, on_hook: bool, which := -1) -> void:
 func hangs_at(at: Transform3D) -> void:
 	if not _to.is_equal_approx(at):
 		_to = at
+		_goal = at
 		if _t >= 9.0:
 			global_transform = at
 
@@ -358,7 +359,7 @@ func unpack(data: PackedByteArray) -> void:
 		if Cards.all.has(e[0]):
 			add(e[0], e[1])
 	hooked = w[1]
-	hook = w[3]
+	hook = w[3] if w.size() > 3 else (get_parent().get_node("Gather") as Gather).hook_at(global_position) if hooked else -1      # a game saved before the pantry had baskets
 	worn = w[0]
 	_t = 9.0
 	_to = global_transform

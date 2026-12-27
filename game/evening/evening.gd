@@ -736,6 +736,9 @@ func _become(whole: Dictionary) -> void:
 	w.holds = []
 	w.items = w.items.map(func(i: Array) -> Array:
 		return [i[0], i[5], 1, i[3], i[4], i[5]] if held.has(i[0]) else [i[0], i[1], i[2] if i[2] == Guests.NOBODY else 1, i[3], i[4], i[5]])
+	for i: Array in _fresh.get("items", []):                 # saved before the pantry had baskets of its own: they hang there all the same
+		if i[0] in Gather.TRUGS and not w.items.any(func(o: Array) -> bool: return o[0] == i[0]):
+			w.items.append(i)
 	kitchen.become(w)
 
 

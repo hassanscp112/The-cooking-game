@@ -7,7 +7,7 @@ var g: Gather
 func tests() -> Array[Callable]:
 	pantry = k.get_node("Pantry")
 	g = k.get_node("Gather")
-	return [_hangs, _click, _hold, _more, _over_the_crates, _held_first, _put_back, _with_a_knife, _full, _tips, _dragged, _every_crate, _goes_home, _goes_along, _later]
+	return [_hangs, _click, _hold, _more, _over_the_crates, _held_first, _put_back, _with_a_knife, _full, _tips, _dragged, _every_crate, _goes_home, _goes_along, _later, _old_save, _not_the_big_meat, _all_stays_up]
 
 
 func mine() -> Trug:
@@ -262,3 +262,62 @@ func _later() -> void:
 	t.hooked = false
 	t.unpack(data)
 	check("a late friend sees it on the same hook", t.hooked and t.hook == 2)
+
+
+func _old_save() -> void:
+	await afresh()
+	var e := k.get_node("Evening")
+	e._fresh = k.whole()
+	var w := k.whole()
+	w.items = w.items.filter(func(i: Array) -> bool: return i[0] not in [Gather.TRUGS[2], Gather.TRUGS[3]])
+	e._become(w)
+	await wait(0.5)
+	check("a game saved before there were baskets here gets them", g.trugs().size() == 4 and g.trugs().all(func(t: Trug) -> bool: return t.hooked), g.trugs().size())
+
+
+func _not_the_big_meat() -> void:
+	await afresh()
+	await in_front(crate("pepper"))
+	f.grip = true
+	await wait(0.6)
+	f._job._aim = crate("marinated_beef").places[0].origin
+	await wait(1.0)
+	f.grip = false
+	await wait(0.6)
+	check("what takes two arms stays out of the basket, also when the hand passes over it", mine() and kinds(mine()).has("pepper") and not kinds(mine()).has("marinated_beef"), kinds(mine()) if mine() else null)
+
+
+## A full basket of round things over the board at the front, again and again: nothing rolls off the table
+func _all_stays_up() -> void:
+	var fell := 0
+	var on: Item = null
+	for b: Item in k.of("board"):
+		if on == null or b.global_position.distance_to(Vector3(0.4, 1, -0.4)) < on.global_position.distance_to(Vector3(0.4, 1, -0.4)):
+			on = b
+	for it in k.items.duplicate():                           # the carrot that waits for the knife there
+		if it.kind == "carrot" and not it.shelved and it.global_position.distance_to(on.global_position) < 0.3:
+			k.remove_item(it.id)
+	for i in 8:
+		await afresh()
+		var t := k.thing(Gather.TRUGS[2]) as Trug
+		t.wear(1)
+		for j in 24:
+			var kind: String = ["tomato", "beetroot", "onion", "lemon"][j % 4]
+			if t.room(kind):
+				t.add(kind)
+		var were := k.items.duplicate()
+		await stand(on.global_position.x, -1.1, on.global_position)
+		f.look_to(on.global_transform * Vector3(0.05 if i % 2 else -0.05, 0.035, 0.0))
+		await wait(0.4)
+		if f.job != "pour":
+			check("(over the board)", false, [f.job, f._hit.get("collider")])
+			return
+		await click()
+		await wait(4.5)
+		for it in k.items.duplicate():
+			if it not in were:
+				if it.global_position.y < Kitchen.TOP - 0.1:
+					fell += 1
+				k.remove_item(it.id)
+	print("      off the table: ", fell)
+	check("eight full baskets, and nothing rolls off the table", fell == 0, fell)

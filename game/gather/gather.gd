@@ -294,7 +294,7 @@ func trug_for(who: int, kind: String) -> Trug:
 
 ## the hooks on the wagon go where it goes, and the baskets with them
 func station_takes(station: String) -> Array:
-	return hooks.slice(HOOKS.size()) if station == "pantry" else []
+	return hooks.slice(HOOKS.size()) + trugs().filter(func(t: Trug) -> bool: return t.hooked and t.hook >= HOOKS.size()) if station == "pantry" else []
 
 
 ## The plant you look at: [patch, number], or [-1, -1]. `far`: no further away than this
@@ -556,10 +556,10 @@ func _may_wear(who: int, id: int) -> bool:
 func _do_lay(_who: int, id: int, at: Transform3D, on_hook: bool) -> void:
 	var t := kitchen.thing(id) as Trug
 	if t:
-		t.lay(at, on_hook, _hook_at(at.origin) if on_hook else -1)
+		t.lay(at, on_hook, hook_at(at.origin) if on_hook else -1)
 
 
-func _hook_at(p: Vector3) -> int:
+func hook_at(p: Vector3) -> int:
 	var best := 0
 	for i in hooks.size():
 		if hung(i).origin.distance_to(p) < hung(best).origin.distance_to(p):
@@ -612,7 +612,10 @@ func _do_take_out(who: int, id: int, kind: String, data: PackedByteArray, new: i
 	var it := _real(who, kind, data, new, at)
 	if v != Vector3.ZERO:
 		if who == kitchen.me():
-			it.fly(v, Vector3(randf_range(-4, 4), randf_range(-2, 2), randf_range(-4, 4)))
+			it.fly(v, Vector3(randf_range(-2, 2), randf_range(-2, 2), randf_range(-2, 2)))
+			var was := it.angular_damp                       # it comes out of a heap and goes into one: a tomato doesn't roll away over the table by itself
+			it.angular_damp = 9.0
+			it.create_tween().tween_callback(func() -> void: it.angular_damp = was).set_delay(2.5)
 		else:
 			var p := at.origin
 			p.y = kitchen.top_at(Vector2(p.x, p.z)) + 0.015
