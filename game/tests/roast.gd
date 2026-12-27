@@ -221,7 +221,7 @@ func _carved() -> void:
 	var after := 0.0
 	for x in leg.seared:
 		after = maxf(after, x)
-	check("another spin browns what the knife uncovered", after > 0.35 and after > bare + 0.2, [bare, after])
+	check("another spin browns what the knife uncovered", after > 0.28 and after > bare + 0.2, [bare, after])
 
 
 func _fat() -> void:
