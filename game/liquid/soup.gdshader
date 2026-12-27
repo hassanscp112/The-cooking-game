@@ -1,7 +1,7 @@
 // The top of a soup. The big shapes (the hollow a stirred pot gets, the wave at the ladle, rings, boiling) lift the net,
 // the small ones come out of the moving colour picture. One lantern is mirrored in it wherever you stand: that is what makes it look wet.
 shader_type spatial;
-render_mode cull_back, specular_disabled;
+render_mode cull_back, specular_disabled, shadows_disabled;    // the lantern's shadow has coarse steps, on a moving top they looked like torn paper
 
 uniform sampler2D dye : filter_linear, repeat_disable;      // rgb: colour, a: grain
 uniform float dot_size = 0.0078125;
@@ -135,7 +135,8 @@ void fragment() {
 		float ground = down / max(-t.y, 0.05);
 		float way = min(wall, ground);
 		vec2 h = q + t.xz * way;
-		float side = step(wall, ground);
+		float mist = 0.02 + 0.45 * smoothstep(0.08, 0.30, cloud);              // where the wall meets the bottom: a line in water, no line in a young broth
+		float side = smoothstep(-mist, mist, (ground - wall) / wide);
 		float gap = mix(abs(fract(dot(h, boards) / 0.046) - 0.5), abs(fract(atan(h.y * boards.x - h.x * boards.y, dot(h, boards)) / TAU * staves) - 0.5), side);
 		vec3 under = pot * mix(1.0, 1.0 - 0.65 * smoothstep(0.40, 0.48, gap), step(0.5, staves));
 		float turned = abs(fract(length(h) / 0.017) - 0.5) * 2.0;      // no boards: the rings from turning it
@@ -162,6 +163,7 @@ void fragment() {
 		col = mix(col, mix(through, lit, stain), clear);
 	}
 	vec4 m = mirror(n, v, 1.0 - 0.6 * stiff);
+	m.x = mix(m.x, smoothstep(0.86, 1.0, m.y), 0.85 * (1.0 - clear));      // in what is not clear its light is soft: with a hard edge it looked like a torn piece of paper
 	float sky = 0.0;
 	if (clear > 0.01) {                                         // and the lantern lies in it, broken up by every little wave, with a thin line of light where it creeps up the wall
 		vec2 away = normalize(at.xz - CAMERA_POSITION_WORLD.xz + vec2(1e-4));

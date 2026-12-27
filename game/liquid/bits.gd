@@ -678,12 +678,26 @@ func _measure(b: Bit, o: Item) -> void:
 	b.down = b.flat * 2.0 + 0.030
 
 
-## and how it will lie: its thin side up or down, whichever is nearer
+## and how it will lie: its thin side up or down, whichever is nearer. An end piece turns its cut side up, there it looks best
 func _settle(b: Bit, o: Item) -> void:
-	var turn: Basis = o.call("box")[1] if o.has_method("box") else Basis()
+	var turn: Basis = (o.call("box")[1] if o.has_method("box") else Basis()).orthonormalized()
 	var half: Vector3 = o.call("box")[0] if o.has_method("box") else o.skin.mesh.get_aabb().size * 0.5
-	var way := (b.lean * turn.orthonormalized())[half.min_axis_index()]
-	b.stand = Basis(Quaternion(way, Vector3.UP * (1.0 if way.y >= 0.0 else -1.0))) * b.lean if absf(way.y) < 0.9999 else b.lean
+	var axis := turn[half.min_axis_index()]
+	var up := 0
+	if o is Food and (o as Food).lump and not (o as Food).dice:
+		var l: Lump = (o as Food).lump
+		var sides := [false, false]
+		for i in l.uv.size():
+			if l.uv[i].x < -0.5 and absf(l.n[i].dot(axis)) > 0.9:
+				sides[0 if l.n[i].dot(axis) > 0.0 else 1] = true
+		up = int(sides[0]) - int(sides[1])
+	var way := b.lean * axis
+	way *= signf(way.y) if up == 0 and way.y != 0.0 else -1.0 if up < 0 else 1.0
+	b.stand = b.lean
+	if way.y < -0.999:
+		b.stand = Basis(Vector3.RIGHT, PI) * b.lean
+	elif way.y < 0.9999:
+		b.stand = Basis(Quaternion(way, Vector3.UP)) * b.lean
 	var most := minf(0.10 + 0.25 * smoothstep(0.4, 0.9, b.flat / b.size), (b.flat * 0.30 + 0.0008) / b.long)      # a slice lies flat, or half of it would be under water; a cube any way it likes
 	b.stand = (Basis.from_euler(Vector3(_rng.randf_range(-most, most), 0, _rng.randf_range(-most, most))) * b.stand).orthonormalized()
 
