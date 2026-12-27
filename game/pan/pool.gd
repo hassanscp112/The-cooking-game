@@ -57,9 +57,9 @@ func _init(t: Tumble) -> void:
 		from = to
 
 
-## hammered iron is never quite flat
+## hammered iron is never quite flat. A wide plate is hammered finer, or a spoonful of oil would lie on it in spots like a leopard's
 static func _floor(t: Tumble, x: float, z: float) -> Vector3:
-	return Vector3(x, t.ground(sqrt(x * x + z * z)).x + 0.00016 * (sin(x * 95.0 + 1.3) * sin(z * 88.0) + 0.6 * sin(x * 53.0 - z * 61.0)), z)
+	return Vector3(x, t.ground(sqrt(x * x + z * z)).x + (0.00006 if t.wall[1][0] > 0.125 else 0.00016) * (sin(x * 95.0 + 1.3) * sin(z * 88.0) + 0.6 * sin(x * 53.0 - z * 61.0)), z)
 
 
 static func _net(t: Tumble) -> ArrayMesh:

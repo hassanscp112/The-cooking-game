@@ -46,7 +46,7 @@ float ground(vec2 q) {
 	for (int i = 1; i < 8; i++) {
 		y = mix(y, mix(wall[i - 1].y, wall[i].y, clamp((r - wall[i - 1].x) / max(wall[i].x - wall[i - 1].x, 0.0001), 0.0, 1.0)), step(wall[i - 1].x, r));
 	}
-	return y + 0.00016 * (sin(q.x * 95.0 + 1.3) * sin(q.y * 88.0) + 0.6 * sin(q.x * 53.0 - q.y * 61.0));
+	return y + (wall[1].x > 0.125 ? 0.00006 : 0.00016) * (sin(q.x * 95.0 + 1.3) * sin(q.y * 88.0) + 0.6 * sin(q.x * 53.0 - q.y * 61.0));
 }
 
 /// the dents of the hammer. xy: which way the iron falls there, z: 0 in the middle of one .. 1 on the ridge to the next, w: its number
@@ -175,7 +175,10 @@ void fragment() {
 	lamp *= 1.0 - 0.7 * clamp(foam, 0.0, 1.0);
 	// what is over the pan lies in it upside down: a bright band across the far half, with a wavy border
 	float a_ = dot(p, away) + (0.0042 * sin(dot(p, side) * 80.0 + TIME * 0.9) + 0.0016 * sin(dot(p, side) * 210.0 - TIME * 1.3)) * rough + (wave.x + wave.y) * 0.08 + dot(lean, away) * 0.10;
-	float sky = smoothstep(0.012, 0.016, a_) * (1.0 - smoothstep(0.052, 0.066, a_)) * (1.0 - 0.8 * clamp(foam, 0.0, 1.0)) * (1.0 - 0.6 * milky);
+	float wide = smoothstep(0.11, 0.14, wall[1].x);                    // on a flat plate as wide as a tray that border would be a line from side to side: there it comes softly and in patches
+	float patch_ = 0.62 + 0.38 * sin(p.x * 41.0 + sin(p.y * 33.0) * 1.6 + TIME * 0.22) * sin(p.y * 47.0 - sin(p.x * 29.0) * 1.4);
+	streak *= 1.0 - 0.6 * wide;
+	float sky = mix(smoothstep(0.012, 0.016, a_) * (1.0 - smoothstep(0.052, 0.066, a_)), smoothstep(-0.09, 0.11, a_) * patch_ * 0.9, wide) * (1.0 - 0.8 * clamp(foam, 0.0, 1.0)) * (1.0 - 0.6 * milky);
 	float edge_ = rim * (0.35 + 0.65 * smoothstep(-0.2, 0.9, dot(normalize(p + vec2(1e-5)), away)));
 	float light = lamp * 1.05 + glow_ * 0.10 * (1.0 - milky) + sky * (0.13 + 0.10 * gold) + m.y * m.y * 0.03 + m.z * 0.05 + edge_ * 0.34 + streak * 0.20 + shine * 0.10;
 	EMISSION = mix(vec3(1.0, 0.70, 0.36), vec3(1.0, 0.86, 0.62), clamp(lamp, 0.0, 1.0)) * light + col * vec3(1.0, 0.90, 0.70) * 0.14;
