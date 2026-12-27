@@ -105,10 +105,12 @@ func weighs() -> void:
 
 func coin() -> void:
 	_glance = 1.1
+	_more = MORE
 	nod(0.35)
 
 
 func paid() -> void:
+	_more = 0.0
 	_todo.clear()
 	_act(_is_paid)
 
@@ -119,6 +121,7 @@ func short() -> void:
 
 
 func back() -> void:
+	_more = 0.0
 	if _todo.is_empty():
 		_act(_coughs)
 
@@ -186,10 +189,16 @@ func _customer() -> Variant:
 
 
 var _glance := 0.0
+const MORE := 1.3                          # seconds it waits for the next coin
+var _more := 0.0
 
 
 func _process(dt: float) -> void:
 	_glance = maxf(0.0, _glance - dt)
+	if _more > 0.0:                                                      # the last coin fell a while ago, and it isn't paid
+		_more -= dt
+		if _more <= 0.0 and not closed:
+			short()
 	super(dt)
 	_hangs_rope()
 

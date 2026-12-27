@@ -4,13 +4,17 @@ extends Node
 ## shop WHICH      a counter with a keeper: grocery, butcher, gear              tell WHAT [ID]   what the shop would tell it
 ## cam X Y Z TX TY TZ FOV   seen from the counter's middle, +z is where one buys       cook X Z   the cook stands there
 ## shot NAME       one picture          every SECS N NAME   N of them, in one sheet        hour H        quick     the habit begins at once
-## wait SECS       film FPS    every frame from now on is kept, see --write-movie     
-## village         everybody lives in the real village now (needs game/village/), the keepers in their shops        who KIND     from now on this one is meant
-## on ANGLE HIGH FAR [FOV]     the camera goes along with it, ANGLE degrees round from its front        ago SECS      the clock of the day goes on so much
+## wait SECS       roll, cut    what is between them is drawn for a film (--write-movie); they print the frame they come at     
+## village         those who live in the real village, and the day goes on        who KIND     from now on this one is meant
+## on ANGLE HIGH FAR [FOV]     the camera goes along with it, ANGLE degrees round from its front        soft     it does that softly
+## stays           the camera stays where it is now and only turns after it        off DEGREES SECS    the camera looks away so far        ago SECS      the clock of the day goes on so much
 
-const LAND := "res://village/village_land.gd"
 var AT := Vector3(0, 0, 9.4)
 var _follow := []
+var _soft := INF                           # the camera comes after its turning, slowly
+var _mid := Vector3.INF
+var _stays := false
+var _off := 0.0
 var main: Main
 var out := ""
 var shop: Node3D
@@ -31,7 +35,7 @@ func _ready() -> void:
 		g.crowd.on = false
 	for i in 20:
 		await get_tree().process_frame
-	RenderingServer.render_loop_enabled = OS.has_feature("movie")            # only what is kept is drawn. Needs --fixed-fps
+	RenderingServer.render_loop_enabled = false                              # only what is kept is drawn. Needs --fixed-fps
 	for c in a[1].split(";"):
 		await _do(c.strip_edges())
 	get_tree().quit()
@@ -92,20 +96,31 @@ func _do(c: String) -> void:
 		"village":
 			main.kitchen.get_node("Day").running = true
 			var all := main.kitchen.get_node("Villagers") as Villagers
-			await get_tree().process_frame
-			var inside: Node = main.find_child("Village", true, false)
-			for which: String in ["grocery", "butcher", "gear"]:
-				if inside and inside.shops.has(which):
-					Keeper.for_shop(which, inside.shops[which], main.kitchen)
 			keeper = all.get_child(0)
 		"who":
 			for v in Villager.everybody:
 				if v.kind == w[1]:
 					keeper = v
 		"on":
+			_soft = INF
+			_stays = false
+			_mid = Vector3.INF
 			_follow = [float(w[1]), float(w[2]), float(w[3]), float(w[4]) if w.size() > 4 else 36.0]
 			await _do("cam 0 0 0 0 0 -1 34")
 			_goes_along()
+		"roll", "cut":
+			RenderingServer.render_loop_enabled = w[0] == "roll"
+			print(w[0].to_upper(), " ", Engine.get_process_frames())
+		"soft":
+			_soft = keeper.yaw
+			_mid = Vector3.INF
+			_stays = false
+		"stays":
+			_stays = true
+		"off":
+			var t := create_tween().set_trans(Tween.TRANS_SINE)
+			t.tween_property(self, "_off", deg_to_rad(float(w[1])), float(w[2]))
+			await t.finished
 		"ago":
 			var day: Node = main.kitchen.get_node("Day")
 			day._on(float(w[1]) * Day.pace_at(Day.hour))
@@ -167,23 +182,25 @@ func _do(c: String) -> void:
 			sheet.save_png(out.path_join(w[3] + ".png"))
 
 
-static func _land() -> Dictionary:
-	var w: Dictionary = (load(LAND).info() as Dictionary).duplicate(true)
-	if w.seats[0].at[0] < 67.0:                                              # the first grey village had it in a roof
-		w.seats[0] = {at = [67.9, 3.15, 34.5], face = 0.3, high = 0.45}
-	return w
-
-
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	if _follow and is_instance_valid(keeper):
-		_goes_along()
+		_goes_along(dt)
 
 
-func _goes_along() -> void:
-	var a := keeper.yaw + PI + deg_to_rad(_follow[0])
-	var mid := Vector3(keeper.spot.x, keeper.global_position.y + _follow[1], keeper.spot.z)
-	main.title_cam.fov = _follow[3]
-	main.title_cam.look_at_from_position(mid + Vector3(sin(a), 0.25, cos(a)) * float(_follow[2]), mid)
+func _goes_along(dt := 0.0) -> void:
+	var to := Vector3(keeper.spot.x, keeper.global_position.y + _follow[1], keeper.spot.z)
+	var yaw := keeper.yaw
+	if _soft != INF:
+		_soft = lerp_angle(_soft, yaw, 1.0 - exp(-dt * 0.8))
+		yaw = _soft
+	_mid = to if _mid == Vector3.INF or _soft == INF and not _stays else _mid.lerp(to, 1.0 - exp(-dt * 5.0))
+	var cam := main.title_cam
+	cam.fov = _follow[3]
+	if not _stays:
+		var a := yaw + PI + deg_to_rad(_follow[0])
+		cam.position = _mid + Vector3(sin(a), 0.25, cos(a)) * float(_follow[2])
+	cam.look_at_from_position(cam.position, _mid)
+	cam.rotate_y(_off)
 
 
 func _picture() -> Image:

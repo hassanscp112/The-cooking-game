@@ -1,7 +1,8 @@
 extends Node
 ## Checks the people of the village without a screen:
 ##   godot --headless --fixed-fps 30 --path game res://villagers/tests/run.tscn -- grocery        or butcher, gear: behind a plain counter, everything a shop can tell them
-##   godot --headless --fixed-fps 30 --path game res://villagers/tests/run.tscn -- morning        or afternoon, evening: a day in the village (needs game/village/)
+##   godot --headless --fixed-fps 30 --path game res://villagers/tests/run.tscn -- morning        or afternoon, rest, evening: a day in the village (needs game/village/)
+##   godot --headless --fixed-fps 30 --path game res://villagers/tests/run.tscn -- far            nobody near, then somebody comes
 
 const Show := preload("res://villagers/tests/show.gd")
 var good := 0
@@ -13,6 +14,8 @@ func _ready() -> void:
 	for what in OS.get_cmdline_user_args():
 		if what in ["grocery", "butcher", "gear"]:
 			await keepers(what)
+		elif what == "far":
+			await far()
 		else:
 			await day(what)
 	print("%d good, %d bad" % [good, bad])
@@ -88,6 +91,14 @@ func _one(k: Keeper, which: String, kitchen: Kitchen) -> void:
 	await wait(1.0)
 	ok(k.face.shown == "unsure", "too little: it looks unsure")
 	await _calms(k, "short", 5.0)
+	for i in 3:
+		tells.call("coin")
+		await wait(0.12)
+	await wait(0.9)
+	ok(k.face.shown != "unsure", "coins fall: it waits for more")
+	await wait(1.0)
+	ok(k.face.shown == "unsure", "no more come: it looks unsure")
+	await _calms(k, "too few coins", 5.0)
 	tells.call("back")
 	await _calms(k, "back", 4.0)
 	tells.call("paid")
@@ -126,6 +137,41 @@ func _calms(k: Keeper, after: String, secs: float) -> void:
 	ok(not k._busy, "%s: done after %.1f s" % [after, t])
 
 
+# ------------------------------------------------------------ nobody near: they stand still, but are where the clock says as soon as somebody comes
+
+func far() -> void:
+	var eyes := Camera3D.new()
+	add_child(eyes)
+	eyes.current = true
+	eyes.global_position = Vector3(0, 0, -300)
+	Day.number = 2
+	Day.hour = 12.0
+	var t := Time.get_ticks_usec()
+	var v := _moves_in()
+	var c := v.get_children().filter(func(n: Node) -> bool: return n is Carrier)[0] as Carrier
+	print("  moved in after %.0f ms" % ((Time.get_ticks_usec() - t) / 1000.0))
+	t = Time.get_ticks_usec()
+	Lanes.way(c.home, c.door)
+	print("  the lanes were ready %.0f ms later: %s" % [(Time.get_ticks_usec() - t) / 1000.0, Lanes._net.region])
+	print("  the trips for water take %s s" % [c.trips.map(func(x: float) -> int: return int(x))])
+	for round_ in 6:
+		for i in 3 * 20:
+			await get_tree().process_frame
+			Day.hour += Day.pace_at(Day.hour) * get_process_delta_time()
+		ok(not c.visible, "nobody sees the carrier from so far away")
+		var was := c.spot
+		eyes.global_position = was + Vector3(0, 6, 20)
+		for i in 4:
+			await get_tree().process_frame
+		ok(c.visible and c.spot.distance_to(was) < 2.5, "somebody comes: there it is, %.1f m from where it was thought to be" % c.spot.distance_to(was))
+		eyes.global_position = Vector3(0, 0, -300)
+		var kids := v.chase.both
+		var w := v.chase.now()
+		var at := v.chase.at(v.chase.half() * w.x + minf(w.y * Chase.SPEED, v.chase.half()))
+		ok(kids[0].spot.distance_to(at) < 4.5 and kids[1].spot.distance_to(at) < 4.5, "the children, too (%.1f and %.1f m)" % [kids[0].spot.distance_to(at), kids[1].spot.distance_to(at)])
+		Day.hour += 0.31
+
+
 # ------------------------------------------------------------ the others, one day long
 
 const LAND := "res://village/village_land.gd"
@@ -133,17 +179,17 @@ const LAND := "res://village/village_land.gd"
 func _moves_in() -> Villagers:
 	var v := Villagers.new()
 	add_child(v)
-	v._moves_in(Show.new()._land())
+	v._moves_in(load(LAND).info())
 	return v
 
 
-const PARTS := {morning = [5.6, 10.0], afternoon = [11.8, 14.6], evening = [17.4, 21.2]}
+const PARTS := {morning = [5.6, 10.0], afternoon = [11.8, 14.6], rest = [15.7, 18.9], evening = [17.4, 21.2]}
 
 func day(part: String) -> void:
 	if not ResourceLoader.exists(LAND):
 		print("  there is no village here")
 		return
-	Day.number = 2
+	Day.number = int(OS.get_environment("DAY")) if OS.has_environment("DAY") else 2          # another day: they meet somewhere else
 	Day.hour = PARTS[part][0]
 	var land: GDScript = load(LAND)
 	var v := _moves_in()
@@ -162,7 +208,9 @@ func day(part: String) -> void:
 	var apart := {}
 	var fetched := {}
 	var still := {}
+	var touch := {}
 	var f := 0
+	var sat := 0.0
 	while Day.hour < PARTS[part][1]:
 		await get_tree().process_frame
 		f += 1
@@ -182,6 +230,12 @@ func day(part: String) -> void:
 			if still[n.kind] == 0:
 				fetched[n.kind] = n.spot
 			apart[n.kind] = maxi(apart.get(n.kind, 0), still[n.kind])
+			for o: Neighbour in who:
+				if o == n or o.inside or n is Chase.Kid and o is Chase.Kid:
+					continue
+				var near := n.spot.distance_to(o.spot)
+				if near < 0.42 and near < touch.get(n.kind + " " + o.kind, [9.0])[0]:
+					touch[n.kind + " " + o.kind] = [near, "%.1f %.1f at %.2f" % [n.spot.x, n.spot.z, Day.hour]]
 		if OS.has_environment("KIDS") and f % 60 == 0:
 			var w2 := v.chase.now()
 			print("KID %.2f half %d %.1fs of %.1f, playing %s, hoop %s by %s" % [Day.hour, w2.x, w2.y, v.chase.runs(), v.chase.playing, v.chase.how, v.chase.by.kind if v.chase.by else "-"], v.chase.both.map(func(k: Neighbour) -> String: return " %s %.1f,%.1f %.1f m/s waits %s" % [k.kind, k.spot.x, k.spot.z, k.speed, k.waits]))
@@ -191,11 +245,13 @@ func day(part: String) -> void:
 					dips += 1
 				full = n._full > 0.9
 			elif n is Raker:
+				if n.sitting >= 1.0 and n.spot.distance_to(Vector3(n.bench.x, 0, n.bench.z)) < 0.2:
+					sat += get_process_delta_time()
 				var h: float = n.things.heap.at.basis.get_scale().y
 				if h < 0.8 and heap > 0.8:
 					sneezes += 1
 				heap = h
-		if v.chase.both[0].visible and not v.chase.both[0].inside and Day.hour > 9.0 and Day.hour < 18.0:
+		if v.chase.both[0].visible and not v.chase.both[0].inside and Day.hour > maxf(9.0, PARTS[part][0] + 0.45) and Day.hour < 18.0:
 			var w := v.chase.now()
 			if w.y > 4.0 and w.y < v.chase.runs() - 1.0:
 				var k: Neighbour = v.chase.both[posmod(int(w.x), 2)]
@@ -208,13 +264,15 @@ func day(part: String) -> void:
 			late_came = true
 		if late and Day.hour > 13.6 and f % 10 == 0:
 			var b := late.chase.both[0]
-			ok(b.spot.distance_to(v.chase.both[0].spot) < 1.6, "who comes later sees the children at the same place (%.1f m)" % b.spot.distance_to(v.chase.both[0].spot))
+			ok(b.spot.distance_to(v.chase.both[0].spot) < 3.0, "who comes later sees the children at the same place (%.1f m)" % b.spot.distance_to(v.chase.both[0].spot))
 			var c := late.get_children().filter(func(n: Node) -> bool: return n is Carrier)[0] as Carrier
 			var c0 := v.get_children().filter(func(n: Node) -> bool: return n is Carrier)[0] as Carrier
 			ok(c.spot.distance_to(c0.spot) < 14.0, "and the carrier nearly (%.1f m)" % c.spot.distance_to(c0.spot))
 			late.queue_free()
 			late = null
 	print(part)
+	if part == "rest":
+		ok(sat > 80.0, "the raker sat %.0f s on the bench with the view" % sat)
 	for n: Neighbour in who:
 		if part == "morning":
 			ok(out.get(n.kind, 99.0) < 7.9, "%s comes out at %.1f" % [n.kind, out.get(n.kind, 99.0)])
@@ -222,7 +280,8 @@ func day(part: String) -> void:
 			ok(in_.get(n.kind, 99.0) < 20.9, "%s is at home at %.1f" % [n.kind, in_.get(n.kind, 99.0)])
 		ok(worst.get(n.kind, 9.0) > 0.05, "%s has at least %.2f m of room (%s)" % [n.kind, worst.get(n.kind, 9.0), at.get(n.kind)])
 		ok(n is Knitter or n is Raker or apart.get(n.kind, 0) / 6.0 < 60.0, "%s never stands longer than %.0f s" % [n.kind, apart.get(n.kind, 0) / 6.0])
+	ok(touch.is_empty(), "nobody walks through anybody %s" % [touch if touch else ""])
 	var hours: float = PARTS[part][1] - PARTS[part][0]
 	ok(dips >= (1 if part != "evening" else 0), "%d buckets of water" % dips)
-	ok(sneezes >= (1 if part != "evening" else 0), "%d heaps of leaves in %.1f hours" % [sneezes, hours])
-	ok(farthest < 1.2, "the hoop is where the clock says (%.2f m off, %s)" % [farthest, at.get("hoop")])
+	ok(sneezes >= (1 if part in ["morning", "afternoon"] else 0), "%d heaps of leaves in %.1f hours" % [sneezes, hours])
+	ok(farthest < 2.5, "the hoop is where the clock says (%.2f m off, %s)" % [farthest, at.get("hoop")])

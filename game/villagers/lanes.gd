@@ -1,33 +1,54 @@
 class_name Lanes
 ## How somebody of the village gets from one place to another on foot: round the houses, rather in the middle of a lane than along a wall, and on its
-## right side where there is room for two. Worked out once from Clearing.room_at().
+## right side where there is room for two. Worked out once from Clearing.room_at(), beside the game: covers() begins it, whoever asks first waits.
 
 const CELL := 0.5
 const BODY := 0.22                         # metres: closer to a wall nobody goes, unless the way ends there
 const EASY := 0.9                          # with so much room on both sides it is as good as in the middle
 const RIGHT := 0.50                        # so far beside the middle
+const AROUND := 8.0                        # metres round the places they go to
 static var _net: AStarGrid2D
+static var _where := Rect2(40, 24, 66, 40)
+static var _work := -1
+
+
+## all the places they go to lie in there
+static func covers(where: Rect2) -> void:
+	if _net and _where.encloses(where):
+		return
+	if _work >= 0:
+		WorkerThreadPool.wait_for_task_completion(_work)
+	_net = null
+	_where = where.grow(AROUND)
+	_work = WorkerThreadPool.add_task(_makes)
 
 
 static func _made() -> AStarGrid2D:
+	if _work >= 0:
+		WorkerThreadPool.wait_for_task_completion(_work)
+		_work = -1
 	if _net == null:
-		var size := Rect2i(int(60.0 / CELL), int(12.0 / CELL), int(92.0 / CELL), int(74.0 / CELL))      # from the bridge to the ravine, from the hill to the fields
-		_net = AStarGrid2D.new()
-		_net.region = size
-		_net.cell_size = Vector2(CELL, CELL)
-		_net.offset = Vector2(CELL, CELL) * 0.5
-		_net.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-		_net.update()
-		for x in range(size.position.x, size.end.x):
-			for y in range(size.position.y, size.end.y):
-				var c := Vector2i(x, y)
-				var room := Clearing.room_at(_net.get_point_position(c))
-				if room < BODY:
-					_net.set_point_solid(c)
-				else:
-					_net.set_point_weight_scale(c, 1.0 + 3.0 * (1.0 - clampf(room / EASY, 0.0, 1.0)))
-		_shuts_pockets()
+		_makes()
 	return _net
+
+
+static func _makes() -> void:
+	var size := Rect2i(Vector2i((_where.position / CELL).floor()), Vector2i((_where.size / CELL).ceil()))
+	_net = AStarGrid2D.new()
+	_net.region = size
+	_net.cell_size = Vector2(CELL, CELL)
+	_net.offset = Vector2(CELL, CELL) * 0.5
+	_net.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_net.update()
+	for x in range(size.position.x, size.end.x):
+		for y in range(size.position.y, size.end.y):
+			var c := Vector2i(x, y)
+			var room := Clearing.room_at(_net.get_point_position(c))
+			if room < BODY:
+				_net.set_point_solid(c)
+			else:
+				_net.set_point_weight_scale(c, 1.0 + 3.0 * (1.0 - clampf(room / EASY, 0.0, 1.0)))
+	_shuts_pockets()
 
 
 ## a corner behind a porch that nobody gets out of is no place to begin from: only what hangs together with the most of the village stays open

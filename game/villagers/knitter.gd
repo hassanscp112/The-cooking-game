@@ -22,7 +22,7 @@ func sits_at(seat_: Vector3, facing: float, high: float) -> void:
 	has("hook", VillageThings.part("Hook"), RIGHT)
 	var side := Basis(Vector3.UP, facing) * Vector3(0.50, 0, -0.06)
 	var on := seat_ + side
-	basket = has("basket", VillageThings.part("Basket"), PUT, Transform3D(Basis(Vector3.UP, facing - 0.35), Vector3(on.x, Clearing.high(Vector2(on.x, on.z)), on.z)))
+	basket = leaves_out("basket", VillageThings.part("Basket"), Transform3D(Basis(Vector3.UP, facing - 0.35), Vector3(on.x, Clearing.high(Vector2(on.x, on.z)), on.z)))
 	for i in 2:
 		var w := MeshInstance3D.new()
 		w.mesh = _strand()
