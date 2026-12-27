@@ -71,7 +71,7 @@ var foods := {
 	marinated_beef = {axis = 2, hard = 0.004, skins = 0, snap = 1.0, glide = 0.10, saw = true, opens = 0.16, falls = 0.45, out = Color(0.62, 0.38, 0.26), juice = 0.60, density = 1050.0, spray = 0.0, sound = "meat", sheets = true,
 		paint = "res://cutting/art/marinated_beef.png", browns = 1.0, fibres = 1.0, dark = Color(0.22, 0.135, 0.090), light = Color(0.48, 0.36, 0.25)},
 	marinated_chicken = {axis = 2, hard = 0.004, skins = 0, snap = 1.0, glide = 0.10, saw = true, opens = 0.16, falls = 0.45, out = Color(0.78, 0.60, 0.30), juice = 0.50, density = 1050.0, spray = 0.0, sound = "meat", sheets = true,
-		paint = "res://cutting/art/marinated_chicken.png", browns = 1.0, fibres = 0.80, gloss = 0.22, dark = Color(0.36, 0.25, 0.16), light = Color(0.66, 0.57, 0.43)},
+		paint = "res://cutting/art/marinated_chicken.png", browns = 1.0, fibres = 0.80, gloss = 0.22, dark = Color(0.32, 0.23, 0.14), light = Color(0.70, 0.62, 0.48)},
 }
 
 ## its picture on the slate, seven dots by seven, nothing like a cross
