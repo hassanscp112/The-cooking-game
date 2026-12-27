@@ -190,12 +190,13 @@ func _in_pots(dt: float) -> void:
 		return
 	var dry := _dry_pots(soups, dt)
 	for it in kitchen.items:
-		if not it.afloat or it.inside == null or not soups.brews.has(it.inside.id) or dry.has(it.inside.id) or it.inside.card.has("pool"):      # a frying pan tells by itself
+		var body := _body(it)
+		if not body.afloat or it is Animal or body.inside == null or not soups.brews.has(body.inside.id) or dry.has(body.inside.id) or body.inside.card.has("pool"):      # a frying pan tells by itself
 			continue
-		var b: Brew = soups.brews[it.inside.id]
+		var b: Brew = soups.brews[body.inside.id]
 		if it is Catch:                                      # a live fish in a bucket is no food yet
 			continue
-		var hot := Larder.boils(b.heat) * float(it.inside.card.get("gentle", 1.0))
+		var hot := Larder.boils(b.heat) * float(body.inside.card.get("gentle", 1.0))
 		if hot <= 0.0 and b.heat < Morsel.AIR + 5.0:
 			continue
 		var m := _own(it)
@@ -204,6 +205,11 @@ func _in_pots(dt: float) -> void:
 		m.gave = maxf(m.gave, float(Larder.line(it.kind).gives) * clampf(m.done, 0.0, 1.0))
 		m.set_heat(lerpf(m.heat(now), b.heat, 1.0 - exp(-dt / 6.0)), now)
 		_look(it, m, SLOW)
+
+
+## what lies there: a leg that is still on its chicken lies where that does
+static func _body(it: Item) -> Item:
+	return it.on_body if it is Food and is_instance_valid(it.on_body) else it
 
 
 ## A pot with nothing in it, or only oil, is a pan with a high rim: what lies on its bottom browns, and burns if nobody stirs.
@@ -231,7 +237,8 @@ func _dry_pots(soups: Liquids, dt: float) -> Dictionary:
 		var oil := smoothstep(2.0, 12.0, b.amount())
 		var calm := smoothstep(4.0, 9.0, now - float(_stirred.get(v.id, -99.0)))
 		for it in kitchen.items:
-			if it.card.get("food", false) and it.holders.is_empty() and (it.afloat and it.inside == v or not it.afloat and (it.inside == null or it.inside == v) and kitchen._lies_in(v, it)):
+			var o := _body(it)
+			if it.card.get("food", false) and o.holders.is_empty() and (o.afloat and o.inside == v or not o.afloat and (o.inside == null or o.inside == v) and kitchen._lies_in(v, o)):
 				var l := Larder.line(it.kind)
 				roast(it, _iron[v.id] * (0.62 + 0.09 * calm + 0.03 * oil), dt, "pan", 0.0, 0.25 if l.tastes.get("sweet", 0.0) >= 3.0 else 0.0)
 	return out
@@ -239,7 +246,7 @@ func _dry_pots(soups: Liquids, dt: float) -> Dictionary:
 
 func _show(it: Item) -> void:
 	var m := of(it)
-	if m.brown > 0.0 and m.how in ["pan", "pot"] and it.has_method("set_brown") and absf(m.brown - float(_tanned.get(it.id, 0.0))) > 0.01:
+	if m.brown > 0.0 and m.how in ["pan", "pot", "oven"] and not (it is Limb and m.how == "oven") and it.has_method("set_brown") and absf(m.brown - float(_tanned.get(it.id, 0.0))) > 0.01:
 		if not kitchen.parts.any(func(k: Node) -> bool: return k.has_method("in_pan") and k.in_pan(it.id) >= 0):      # the pan paints each side by itself
 			_tanned[it.id] = m.brown
 			var sides := PackedFloat32Array()

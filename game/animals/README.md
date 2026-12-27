@@ -35,3 +35,14 @@ parts, drawn in one skin (`_whole` in its files) until the cleaver has been at i
 - "hen", not "chicken": a card with that name is the drumstick of the frying pan. Its meat is `chicken_breast` and so on.
 - `straw.png` is made from the scan reed_thatch (Poly Haven, CC0) by `tools/art/animals_cart.py`.
 - Tests: `tests/animals.tscn`, `tests/spit_two.sh` (three players, needs the port for itself), pictures and films with `tests/spit_try.tscn`.
+
+## In the pot and in the oven
+
+- `in_pot.gd` says which animal fits which pot: chicken and duck in the hanging pot, chicken in the pots of the counter, sheep, goat and calf only in the big one. Let go over the
+  opening, it sinks in (`put_down`). It counts as one piece of soup (`swims_as()`, asked by `liquid/bits.gd`), each part cooks and gives its juice by itself, and the soup rises.
+  In a dry pot it lies on the bottom and burns there; water poured on lifts it. Overdone and stirred, parts come off and stay in the soup.
+- Boiled is `soft()`, roasted is the crust: a boiled one can be browned afterwards.
+- **From above, only what is out of the water is seen.** A bird floats breast up with its shanks down (two shanks alone looked like fingers), a sheep high and level (only its back
+  looked like a fish). A boiled bird is yellow (`BROTHY` in limb.gd), never the colour of skin.
+- In the oven: `oven/roaster.gd`.
+- Tests: `tests/whole.tscn`, `tests/whole_two.sh` (three players, alone), pictures with `tests/whole_try.tscn`.

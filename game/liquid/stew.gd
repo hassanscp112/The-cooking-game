@@ -12,6 +12,8 @@ const AT_ONCE := 15.0            # seconds in which something that comes in frie
 ## millilitres of thickening in a kilo of food that has cooked to pieces
 const MUSH := {potato = 200.0, pumpkin = 150.0, lentils = 260.0, rice = 240.0, peas = 120.0, bread = 300.0, tomato = 60.0, carrot = 40.0, onion = 50.0, carp = 60.0, zucchini = 60.0, aubergine = 80.0, aubergine_flesh = 120.0}
 
+const BROTH := {beef = "meat", lamb_ribs = "lamb"}      # what the soup calls the juice of these
+
 ## sticking
 const STICKS := Vector2(0.42, 0.85)      # so thick it begins to, and so thick it does it fast
 const BITES := Vector2(0.35, 0.90)       # over a gentle fire nothing burns, over a fierce one it does
@@ -61,6 +63,10 @@ func step(dt: float) -> void:
 		var o := l.kitchen.thing(id)
 		var home: int = l._swims[id]
 		if o and home >= 0 and l.brews.has(home) and l.brews[home].amount() >= Liquids.WET:
+			if o is Animal:
+				for l in (o as Animal).here():
+					_give(l, home, all, dt)
+				continue
 			_give(o, home, all, dt)
 			if all:
 				_drink(o, home, all, dt)
@@ -98,7 +104,8 @@ func _give(o: Item, home: int, all: Morsels, dt: float) -> void:
 		if done > had + 0.1:
 			secs = minf(secs, AT_ONCE)
 		var most := o.mass * Liquids.JUICE
-		_tell(home, o.id, food if Brew.KINDS.has(food) else "food", minf(1.0 - had, dt / secs * strong) * most)
+		var juice: String = BROTH.get(food, food)
+		_tell(home, o.id, juice if Brew.KINDS.has(juice) else "food", minf(1.0 - had, dt / secs * strong) * most)
 	elif MUSH.has(food) and done > had:
 		_tell(home, o.id, "mush", (minf(done, 2.0) - had) * o.mass * float(MUSH[food]))
 
@@ -282,6 +289,14 @@ func _fall_apart(v: Item, b: Brew, all: Morsels, dt: float) -> void:
 		return
 	var some := l.bits.of_things(v.id)
 	for id in some:
+		var a := l.kitchen.thing(id) as Animal
+		if a:                                                   # its legs come off the bone, the soup has them one by one
+			var soft := a.here().filter(func(p: Limb) -> bool: return all.of(p).done >= maxf(float(Larder.line(p.kind).falls), 1.3))
+			if soft and l._rng.randf() < 0.3 + f.wild:
+				_next[v.id] = 0.8
+				l.kitchen.get_node("Cuts").take_off(soft[l._rng.randi() % soft.size()])
+				return
+			continue
 		var o := l.kitchen.thing(id) as Food
 		var falls: float = Larder.line(o.kind).falls if o else 0.0
 		if falls <= 0.0 or all.of(o).done < falls or l._rng.randf() > 0.35 + f.wild:
