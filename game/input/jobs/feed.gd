@@ -3,6 +3,8 @@ extends HandJob
 
 const LONG := 0.62               # so far your arm goes
 const TOO_LONG := 1.20           # metres
+const THROUGH := 0.09            # its mouth is so far under the edge of the hood
+const HANGS := 0.07              # and the cloth so far off its head
 const FIST := 0.09               # so far your fingers stand out
 
 var _horse: Horse
@@ -45,7 +47,12 @@ func _before(mouth: Vector3) -> Vector3:
 			var box: AABB = c.shape.get_debug_mesh().get_aabb()
 			far = maxf(far, (t * box.get_support((t.basis.inverse() * way).normalized())).dot(way))
 	far += 0.0 if it.kind in Stable.LIKES else Stable.CAREFUL
-	return from + way * clampf(to.length() - far, 0.28 - (b * h.use.origin).dot(way), LONG + h.grip.origin.length())      # your hand is no nearer to you with a long pan
+	var long := to.length()
+	var q := PhysicsRayQueryParameters3D.create(from, mouth, 1)
+	var hit := f._space().intersect_ray(q)
+	if hit and hit.collider is HorseBody and from.distance_to(hit.position) < long - THROUGH:      # you stand beside it: only as far as its hood hangs, not through it
+		long = from.distance_to(hit.position) - HANGS
+	return from + way * clampf(long - far, 0.28 - (b * h.use.origin).dot(way), LONG + h.grip.origin.length())      # your hand is no nearer to you with a long pan
 
 
 func frame(dt: float, _drag: Vector2) -> Transform3D:
