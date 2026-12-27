@@ -7,6 +7,7 @@ const E := 0.2
 var bad := 0
 var seen := {}                                                # square -> how many 4 cm steps to it
 var from := {}
+var ways := {}
 
 
 func _says(ok: bool, what: String) -> void:
@@ -16,6 +17,8 @@ func _says(ok: bool, what: String) -> void:
 
 func _free(q: Vector2) -> bool:
 	if absf(q.x) < 1.72 + 0.3 and absf(q.y) < 0.74 + 0.3:
+		return false
+	if VillageLand.has(q) and Clearing.water_at(q) > -INF:       # a cook may wade through the brook, but the way asked for here is the dry one
 		return false
 	return Clearing.room_for(q, Clearing.ground_for(q, Clearing.high(q)), true).distance_to(q) < 0.03
 
@@ -78,7 +81,7 @@ func _ready() -> void:
 	_feet_and_heads()
 	var a := OS.get_cmdline_user_args()
 	if a.size():
-		FileAccess.open(a[0], FileAccess.WRITE).store_string(JSON.stringify(told))
+		FileAccess.open(a[0], FileAccess.WRITE).store_string(JSON.stringify({told = told, ways = ways}))
 	print("all good" if bad == 0 else "%d BAD" % bad)
 	get_tree().quit(mini(bad, 1))
 
@@ -125,6 +128,7 @@ func _run(k: Vector2i, told: Dictionary, g: String) -> Array:
 		if secs >= 120.0:
 			_says(false, "%s: stuck at %s on the way to %s, feet at %.2f, ground %.2f, room %.2f" % [g, q, way[i], feet, Clearing.high(q), Clearing.room_at(q)])
 	told[g] = [long, out[0], out[1]]
+	ways[g] = Array(way).map(func(p: Vector2) -> Array: return [snappedf(p.x, 0.01), snappedf(p.y, 0.01)])
 	return told[g]
 
 

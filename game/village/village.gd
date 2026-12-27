@@ -23,6 +23,7 @@ func _ready() -> void:
 	var place: Node = (load("res://assets/village/village.glb") as PackedScene).instantiate()
 	var skin := PackedVector3Array()
 	_insides()
+	_people()
 	for n: MeshInstance3D in place.get_children():
 		if n.name.begins_with("Floor_"):                          # only to stand and lie on
 			skin.append_array(n.mesh.get_faces())
@@ -54,6 +55,37 @@ func _insides() -> void:
 			one.transform = VillageLand.house(h)
 			add_child(one)
 			shops[h.name] = one
+
+
+## grey figures for size, until the people of game/villagers/ live here
+func _people() -> void:
+	if ResourceLoader.exists("res://villagers/villagers.gd"):
+		return
+	var s := StandIns.new()
+	s.name = "Grey_People"
+	s._grey.shader = preload("res://look/scan.gdshader")
+	for t in 3:
+		s._grey.set_shader_parameter("tile_" + "abc"[t], ImageTexture.create_from_image(Clearing._grey(0.27)))
+	night.lit(s._grey, SPOT)
+	add_child(s)
+	var v := VillageLand.info()
+	for h: Dictionary in v.houses:
+		if h.get("shop", false):
+			var at := VillageLand.house(h) * Vector3(h.keeper[0], 0, h.keeper[1])
+			s._body(at, deg_to_rad(h.turn + h.keeper[2]), 0.0)
+	for seat: Dictionary in v.seats:
+		s._body(Vector3(seat.at[0], seat.at[1], seat.at[2]), seat.face, seat.high)
+	for d: String in ["washer", "bees"]:
+		var at: Array = v.doors[d].at
+		s._body(Vector3(at[0], at[1], at[2]), v.doors[d].face + PI, 0.0)
+	for l: String in v.loops:                                # one on each loop; two of them are children
+		var a := Vector3(v.loops[l][2][0], v.loops[l][2][1], v.loops[l][2][2])
+		var b := Vector3(v.loops[l][3][0], v.loops[l][3][1], v.loops[l][3][2])
+		s._body(a, atan2(b.x - a.x, b.z - a.z), 0.0)
+		if l == v.loops.keys()[0]:
+			for k in 2:
+				s._body(a.lerp(b, 0.35 + 0.25 * k) + Vector3(0.3 * k, 0, 0.4), atan2(b.x - a.x, b.z - a.z), 0.0)
+				(s.get_child(-1) as Node3D).scale = Vector3.ONE * 0.62
 
 
 const SEEN := 24.0                                           # metres

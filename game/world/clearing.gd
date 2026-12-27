@@ -106,7 +106,11 @@ static func _look(p: Vector2, wet: bool) -> float:
 ## the top of a log under these feet, if they are high enough to stand on it, or -INF
 static func log_top(p: Vector2, feet: float) -> float:
 	var best := -INF
-	for b: Dictionary in VillageLand.things(p) if VillageLand.has(p) else camp().bars:
+	for b: Variant in VillageLand.things(p) if VillageLand.has(p) else camp().bars:
+		if b is Vector4:                                       # a round one: a basin, a tub
+			if b.w < INF and p.distance_to(Vector2(b.x, b.y)) < b.z + 0.09 and feet > b.w - STEP:
+				best = maxf(best, b.w)
+			continue
 		var t := _along(b, p)
 		var top := lerpf(b.a[1], b.b[1], t.x) + float(b.r)
 		if t.y < b.r + 0.09 and feet > top - STEP:
