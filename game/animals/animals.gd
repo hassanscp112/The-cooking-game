@@ -229,17 +229,31 @@ func room_at(it: Item, x: float) -> float:
 	return squeezed(it, x).get(it.id, 9.0)
 
 
-## number of each animal on the bar -> where along it, with this one among them. A large one wants to hang in the middle. {}: they don't fit
+## number of each animal on the bar -> where along it, with this one among them. A large one wants to hang in the middle. {}: they don't fit.
+## It goes between those two where it hangs nearest to x, so that asking again with the answer gives the same answer
 func squeezed(it: Item, x: float) -> Dictionary:
 	var s := spit()
-	var line := [[0.0 if it.card.has("two") else x, it]]
+	var mine := [0.0 if it.card.has("two") else x, it]
+	var others := []
 	if s.load_ == _mount and _mount:
 		for a in turning():
 			if a != it:
-				line.append([a.slide, a])
+				others.append([a.slide, a])
 	elif not s.is_free() and kitchen.get_node_or_null("Shawarma") == null:
 		return {}
-	line.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	others.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var best := {}
+	for i in others.size() + 1:
+		var line := others.duplicate(true)
+		line.insert(i, mine.duplicate())
+		var out := _in_a_row(line)
+		if out and (best.is_empty() or absf(out[it.id] - mine[0]) < absf(best[it.id] - mine[0]) - 0.0001):
+			best = out
+	return best
+
+
+## these in this order, each as near as can be to where it wants to be
+func _in_a_row(line: Array) -> Dictionary:
 	var gap := func(i: int) -> float: return line[i][1].card.long + line[i + 1][1].card.long + 0.012
 	for i in line.size() - 1:
 		line[i + 1][0] = maxf(line[i + 1][0], line[i][0] + gap.call(i))
