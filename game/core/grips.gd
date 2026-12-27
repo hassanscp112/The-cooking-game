@@ -160,7 +160,7 @@ static func best(card: Dictionary, side: float, near: Vector3, arm: Vector3) -> 
 			least = d
 			win = g
 	var b := _bar(win) if not card.has("palm") else {}
-	return _held(b, tip(card, b), side, near, arm.normalized(), Vector3.UP) if b else _place(win, side, near, arm)
+	return _held(b, tip(card, b), side, near, arm.normalized(), Vector3.UP) if b else _place(win, side, near, arm, card.has("ends"))
 
 
 ## The same question for picking something up from where it lies: the hand comes from above and the arm stays straight.
@@ -287,7 +287,8 @@ static func _far(g: Dictionary, p: Vector3) -> float:
 	return 0.0
 
 
-static func _place(g: Dictionary, s: float, near: Vector3, arm: Vector3) -> Transform3D:
+## `asked`: at just that edge, because the other hand is at the one across from it
+static func _place(g: Dictionary, s: float, near: Vector3, arm: Vector3, asked := false) -> Transform3D:
 	var flat := Vector3(arm.x, 0, arm.z).normalized()
 	if flat.is_zero_approx():
 		flat = Vector3.BACK
@@ -328,9 +329,9 @@ static func _place(g: Dictionary, s: float, near: Vector3, arm: Vector3) -> Tran
 	var n := Vector3.ZERO
 	var least := INF
 	for m: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:      # the nearest edge, better one on your side
-		if m.dot(flat) < -0.35:                                    # not the far one
+		if m.dot(flat) < -0.35 and not asked:                      # not the far one
 			continue
-		var d := absf(m.x) * h.x + absf(m.z) * h.y - m.dot(p) - 0.12 * m.dot(flat)
+		var d := absf(m.x) * h.x + absf(m.z) * h.y - m.dot(p) - (0.0 if asked else 0.12 * m.dot(flat))
 		if d < least:
 			least = d
 			n = m
