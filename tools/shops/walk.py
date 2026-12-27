@@ -36,3 +36,12 @@ for n in sys.argv[1:] or ['grocery', 'butcher', 'gear']:
             a = np.hypot(X - p[0], Z - p[2])[seen].min()
             if a > .85:
                 print('   %-18s %.2f m away' % (k, a))
+    for k, (p, _) in sorted(j['marks'].items()):                  # and does a hand get at it, or is it inside something solid?
+        for s in j['solid'] if k.startswith(('ware_', 'tray', 'bowl', 'purse', 'tag_')) else []:
+            x, z = p[0] - s[1][0], p[2] - s[1][2]
+            if s[0] == 'box':
+                c, q = np.cos(s[3]), np.sin(s[3])
+                x, z = c * x - q * z, q * x + c * z
+            half = s[2][1] if s[0] == 'box' else s[3]
+            if (abs(x) < s[2][0] and abs(z) < s[2][2] if s[0] == 'box' else np.hypot(x, z) < s[2]) and s[1][1] - half - .3 < p[1] < s[1][1] + half - .005:
+                print('   %-18s lies %.3f m deep in something solid' % (k, s[1][1] + half - p[1]))
