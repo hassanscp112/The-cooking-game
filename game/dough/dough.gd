@@ -1586,9 +1586,9 @@ func _process(dt: float) -> void:
 	if _deep > 0.0:
 		_deep = maxf(0.0, _deep - dt * 1.5)
 		_mat.set_shader_parameter("low", _deep * _deep * (3.0 if shelved else 1.0))
-	var want := 1.0 if holders else 0.0
+	var want := clampf(global_basis.y.y, 0.0, 1.0) if holders else 0.0       # held upright before the wall of the tannour it doesn't hang towards it
 	if absf(_sag - want) > 0.001:
-		_sag = lerpf(_sag, want, 1.0 - exp(-6.0 * dt))
+		_sag = lerpf(_sag, want, 1.0 - exp(-(18.0 if holders and want < _sag else 6.0) * dt))
 		if holders:
 			_mat.set_shader_parameter("held_at", _held_at())
 	if holders or _lies_on > 0.0 or _sag > 0.01:

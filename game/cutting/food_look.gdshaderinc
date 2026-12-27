@@ -352,11 +352,11 @@ void fragment() {
 			b = max(b, cuts[int(clamp(UV.y + 0.5, 0.0, 31.0))]);
 		}
 		float skin = UV.x < -0.5 ? 0.0 : smoothstep(0.10, 0.40, b);
-		b += (blotch * 0.7 + 0.07 * patch) * smoothstep(0.03, 0.40, b);
+		b += (blotch * 0.36 + 0.045 * patch) * smoothstep(0.03, 0.40, b);                 // an even gold with darker places. More of it, and the skin is dark scales
 		c = browned(c, b, grain);
 		c += vec3(0.050, 0.043, 0.038) * smoothstep(0.92, 1.12, b) * (1.0 - smoothstep(0.0, 0.40, abs(blotch))) * (0.3 + 1.4 * grain);
 		vec3 rough = cos(w) * vec3(0.8, 1.0, 0.9);                                          // blistered skin: each blister has its own small light
-		NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(rough, 0.0)).xyz * 0.20 * skin);
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(rough, 0.0)).xyz * 0.12 * skin);
 		crisp = skin * (1.0 - smoothstep(0.75, 1.0, b)) * (0.55 + 0.45 * grain);
 		shine = max(shine * (1.0 - smoothstep(0.05, 0.4, b)), glaze(b, roast.g * 0.4) * (UV.x < -0.5 ? 0.4 : 1.0));
 	}
@@ -401,7 +401,7 @@ void fragment() {
 	EMISSION = (c * vec3(1.0, 0.88, 0.70) + 0.03) * 0.34 * lit;
 	ALBEDO = c * (1.0 - 0.18 * wet);
 #ifdef CRUST
-	EMISSION += c * vec3(2.6, 0.85, 0.22) * fire * smoothstep(0.1, 0.9, -(INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);       // the embers light it from below
+	EMISSION += c * vec3(2.3, 1.0, 0.36) * fire * smoothstep(0.1 - fire_round, 0.9, dot((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, fire_way));       // the embers light it from below, a camp fire from its side
 #endif
 	SPECULAR = 0.5 * shine * (1.0 - 0.7 * browns);           // meat: a broad white shine on a slab makes it look pale pink like ham, and that must never be in here
 	ROUGHNESS = 0.42;

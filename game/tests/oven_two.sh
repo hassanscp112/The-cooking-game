@@ -39,7 +39,7 @@ for when in ("one", "two", "three", "four"):
             for i in set(a[what]) & set(o[what]):
                 if any(abs(x - y) > z for x, y, z in zip(a[what][i], o[what][i], e)): bad.append("%s, %s: %s %s is %s, not %s" % (when, n, what, i, o[what][i], a[what][i]))
 one, two, four = (t[0].get(x) or {} for x in ("one", "two", "four"))
-if len(one.get("things", {})) != 1: bad.append("the pot never got into the oven")
+if "1" not in one.get("things", {}): bad.append("the pot never got into the oven")
 if one.get("wood", 0) != 4: bad.append("no wood came in")
 if one.get("embers", 1) > .85 or one.get("glow", 0) < .4: bad.append("nothing was raked out")
 if not two.get("shut"): bad.append("nobody shut the door")

@@ -148,7 +148,7 @@ void fragment() {
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 	vec3 face = normalize((MODEL_MATRIX * vec4(n, 0.0)).xyz);
 	float shine = max(white * (0.35 + 0.65 * smoothstep(0.2, 0.7, melt)), red * mix(0.8, 0.45, melt));
-	EMISSION = col * (oven_light(at, face, TIME) + hot_clay(face) * 0.45) + vec3(1.0, 0.66, 0.34) * oven_glint(at, face, CAMERA_POSITION_WORLD) * shine * 0.7;
+	EMISSION = col * (oven_light(at, face, TIME) + hot_clay(face) * 0.30) + vec3(1.0, 0.66, 0.34) * oven_glint(at, face, CAMERA_POSITION_WORLD) * shine * 0.7;
 	ALBEDO = by_the_fire(col);
 	SPECULAR = max(0.25 * (1.0 - s.b), 0.35 * shine);
 	ROUGHNESS = mix(0.55, 0.38, max(shine, s.b));

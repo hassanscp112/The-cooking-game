@@ -104,9 +104,10 @@ static func _by_the_legs(parts: Array, plan: Array) -> Array:
 			var s: Array = parts[i].spine
 			var step: float = (parts[i].ends[1] - parts[i].ends[0]) / 15.0
 			var spots := []
-			for n: int in [11, 13]:
+			var near := 11 if parts[i].name.begins_with("shoulder") else 7      # the hind legs are folded forward: further up, or both hands meet under the belly
+			for n: int in [near, near + 2]:
 				spots.append(plan[i].at * Vector3(s[n][0], s[n][1], parts[i].ends[0] + step * n))
-			out.append({bar = spots[1], to = spots[0], r = s[12][2]})
+			out.append({bar = spots[1], to = spots[0], r = s[near + 1][2]})
 	return out
 
 

@@ -7,7 +7,7 @@ vec3 oven_light(vec3 at, vec3 face, float t) {
 	float d2 = dot(to, to);
 	float nl = clamp(dot(face, normalize(to + vec3(0.0, 0.06, 0.0))) * 0.75 + 0.25, 0.0, 1.0);
 	float flick = 0.90 + 0.07 * sin(t * 7.0) + 0.05 * sin(t * 17.0);
-	return vec3(1.0, 0.60, 0.30) * burns * flick * (nl * 0.17 / (0.045 + d2) + 0.32);
+	return vec3(1.0, 0.68, 0.40) * burns * flick * (nl * 0.20 / (0.055 + d2) + 0.62);
 }
 
 // the fire mirrored in what is wet
@@ -17,7 +17,7 @@ float oven_glint(vec3 at, vec3 face, vec3 eye) {
 
 // the hot clay all round lights what the fire doesn't see. A pizza lies low and needs little of it
 vec3 hot_clay(vec3 face) {
-	return vec3(1.0, 0.66, 0.33) * burns * (1.45 + 0.55 * face.y);
+	return vec3(1.0, 0.66, 0.33) * burns * (1.15 + 0.50 * face.y);
 }
 
 // a loaf stands up high: one sees mostly its shady side

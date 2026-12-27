@@ -38,7 +38,7 @@ void fragment() {
 	vec3 c = mix(vec3(0.90, 0.72, 0.36), vec3(0.92, 0.79, 0.49), own) * (0.92 + 0.16 * texture(grain, UV + own).a);
 	c = mix(c, vec3(0.88, 0.68, 0.38), gone);
 	vec3 face = mat3(INV_VIEW_MATRIX) * NORMAL;
-	EMISSION = c * (oven_light(at, face, TIME) + hot_clay(face) * 0.45);
+	EMISSION = c * (oven_light(at, face, TIME) + hot_clay(face) * 0.30);
 	c *= mix(0.55, 1.0, smoothstep(-0.2, 0.8, face_up));
 	ALPHA = 1.0;
 	ALBEDO = c * mix(1.0, 0.25, min(1.0, burns * 1.2));
