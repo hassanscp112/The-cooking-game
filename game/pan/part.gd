@@ -40,5 +40,5 @@ var shapes := {
 var drinks := {
 	egg_white = {colour = Color(0.82, 0.76, 0.56), tint = 0.35, thick = 0.55, fat = 0.1, cloud = 0.35},
 	egg_yolk = {colour = Color(0.92, 0.50, 0.05), tint = 2.4, thick = 0.60, fat = 0.3, cloud = 0.80},
-	dihn = {colour = Color(0.97, 0.70, 0.19), tint = 1.0, thick = 0.15, fat = 1.0, cloud = 0.25},      # clarified butter, melted
+	dihn = {colour = Color(0.97, 0.75, 0.20), tint = 1.0, thick = 0.15, fat = 1.0, cloud = 0.25},      # clarified butter, melted
 }

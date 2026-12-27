@@ -12,6 +12,9 @@ uniform float packed = 0.0;             // 1: raw minced meat, all in one lump
 uniform mat3 heap = mat3(1.0);          // how that lies in the food: its middle axis points up
 uniform vec3 lump_size = vec3(0.03, 0.02, 0.03);      // how wide and high it is
 uniform float count = 64.0;             // how many chips there are
+uniform vec4 flesh : source_color = vec4(0.0);      // so small, a picture of its inside is only noise: one clear colour instead, and how much of it
+uniform float bare = 0.0;               // 1: it was peeled, no scraps of dry skin in the pan
+uniform vec3 petal = vec3(1.0);         // an onion comes apart in thin layers, that is no cube
 varying flat float luck;                // some get more heat than others
 
 float iron_at(float r) {
@@ -26,6 +29,12 @@ float iron_at(float r) {
 vec4 spun(vec3 axis, float a, vec4 q) {
 	vec4 s = vec4(axis * sin(a * 0.5), cos(a * 0.5));
 	return vec4(s.w * q.xyz + q.w * s.xyz + cross(s.xyz, q.xyz), s.w * q.w - dot(s.xyz, q.xyz));
+}
+
+// skin: 1 where it is the outside of the vegetable
+vec3 chip_colour(vec3 c, float skin) {
+	c = mix(c, flesh.rgb * (0.94 + 0.26 * fract(luck * 7.31)) * mix(0.82, 1.10, smoothstep(0.10, 0.45, flesh.g)), flesh.a * mix(1.0, bare, skin));
+	return c;
 }
 
 float luck_of(float i) {
@@ -61,6 +70,6 @@ void chip_in_pan(inout vec3 v, inout vec3 n, mat4 model, int r, vec4 own_mid) {
 	vec3 off = mix(lump, pan[3].xyz + b * p - mid, apart);
 	vec3 axis = normalize(vec3(k - 0.5, j - 0.45, fract(k * 5.3) - 0.5));
 	vec4 q = spun(axis, stirred * (1.0 + 2.0 * k) * apart, to_q[r]);
-	v = core + off * m + turned(q, v - own_mid.xyz) * shrink;
+	v = core + off * m + turned(q, (v - own_mid.xyz) * mix(vec3(1.0), petal, apart)) * shrink;
 	n = turned(q, n);
 }

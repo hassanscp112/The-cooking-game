@@ -298,6 +298,9 @@ void fragment() {
 		shine = max(shine, peeled ? 0.35 : gloss);
 	}
 #endif
+#ifdef IN_PAN
+	c = chip_colour(c, step(-0.5, UV.x));
+#endif
 	vec3 done = mix(done_dark, done_light, smoothstep(0.02, 0.70, dot(c, vec3(0.45, 0.35, 0.20))));
 	float much = cooked;
 #ifdef CRUST
@@ -413,7 +416,9 @@ void fragment() {
 	SPECULAR = max(SPECULAR, crisp);                         // crisp skin that drips with fat may shine as much as it likes
 	ROUGHNESS = mix(0.42, 0.30, crisp);
 #endif
-#ifndef LOAF
+#ifdef IN_PAN
+	IRRADIANCE = vec4(warmth * vec3(1.45, 1.55, 1.7), 1.0);      // they shade each other less than a big piece does
+#elif !defined(LOAF)
 	IRRADIANCE = vec4(warmth, 1.0);
 #endif
 }
