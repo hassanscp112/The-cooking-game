@@ -302,8 +302,9 @@ def bees(h):
     lantern(p, up3(.98, 1.95, R + .22), .8)
     p.stops.append([up3(-R - .97, .6, .8), up3(-R - .1, .6, 2.6), .28])
     slab(p['wood'], up3(-R - .55, .62, 1.7), [.5, .07, 2.4], .45)     # a bank with three real hives
+    for x, z in ((-R - .72, 1.33), (-R - .38, 2.05)):                # its legs stand between the hives, never under one: with the board that would draw a cross
+        slab(p['wood'], up3(x, .3, z), [.40, .60, .34], .45)
     for k, (x, z) in enumerate(((-R - .85, .95), (-R - .55, 1.7), (-R - .2, 2.4))):
-        slab(p['wood'], up3(x, .3, z), [.34, .60, .12], .45)
         pts = [(.24, .66), (.27, .80), (.25, .94), (.20, 1.06), (.10, 1.16)]
         tube(p['straw'], [up3(x, y_, z) for _, y_ in pts], [q_ for q_, _ in pts], 9, 2., c, .02, 30 + k, start=[1, 0, 0], close=True)
     return p

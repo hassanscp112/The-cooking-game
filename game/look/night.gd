@@ -30,11 +30,11 @@ var _sky := ShaderMaterial.new()
 var _shafts := ShaderMaterial.new()
 var _beams := MeshInstance3D.new()
 var _map: Texture2D = load("res://assets/place/sun.png")
-var _seen: Image                                             # the same, for asking here
-var _crowns: Image                                           # the trees from above, for the land beyond the camp
+var _images := {}                                            # that and the trees from above, for asking here; the village has its own of both
 var _wait := 0.0
 var _slow := 0.0                                             # seconds this phone has been too slow
 var _out := 1.0                                              # how much sun there is where the eye is
+var _in := 0.0                                               # 1: it is in a house
 
 
 ## the air of the camp, for whoever wants to paint something in it elsewhere
@@ -73,12 +73,8 @@ static func lamp(i: int, hour: float) -> float:
 
 
 func _ready() -> void:
-	_seen = _map.get_image()
-	if _seen.is_compressed():
-		_seen.decompress()
-	_crowns = load("res://assets/place/crowns.png").get_image()
-	if _crowns.is_compressed():
-		_crowns.decompress()
+	for file: String in ["res://assets/place/sun.png", "res://assets/place/crowns.png"]:
+		_asked(file)
 	var we := WorldEnvironment.new()
 	_air.background_mode = Environment.BG_COLOR
 	_air.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -143,29 +139,49 @@ func _sheet(n: MeshInstance3D, m: ShaderMaterial) -> void:
 
 ## how much of the sun or the moon reaches a place now, 0 to 1
 func sun_at(p: Vector3) -> float:
-	var off := smoothstep(14.5, 16.8, maxf(absf(p.x), absf(p.z - Sun.MIDDLE.z)))
-	return lerpf(_near_sun(p) if off < 1.0 else 0.0, _far_sun(p) if off > 0.0 else 0.0, off)
+	var spot := _spot_of(p)
+	var mid: Vector3 = spot.get("middle", Sun.MIDDLE)
+	var reach: Vector2 = spot.get("reach", Sun.REACH)
+	var off := smoothstep(0.853, 0.988, maxf(absf(p.x - mid.x) / reach.x, absf(p.z - mid.z) / reach.y))
+	return lerpf(_near_sun(p, spot) if off < 1.0 else 0.0, _far_sun(p, spot) if off > 0.0 else 0.0, off)
+
+
+## behind the east gate the village's own pictures say it, those with its roofs in them
+func _spot_of(p: Vector3) -> Dictionary:
+	return Village.SPOT if VillageLand.has(Vector2(p.x, p.z)) and ResourceLoader.exists(Village.SPOT.map) else {}
+
+
+func _asked(file: String) -> Image:
+	if not _images.has(file):
+		var i: Image = load(file).get_image()
+		if i.is_compressed():
+			i.decompress()
+		_images[file] = i
+	return _images[file]
 
 
 ## out in the forest, the same as sun_sees() in look/evening.gdshaderinc does it
-func _far_sun(p: Vector3) -> float:
+func _far_sun(p: Vector3, spot := {}) -> float:
+	var crowns := _asked(spot.get("crowns", "res://assets/place/crowns.png"))
+	var at: Vector4 = spot.get("crowns_at", Vector4(-62.0, -46.0, 104.0, 104.0))
 	var to: Vector3 = now.to
 	var q := Vector2(p.x, p.z) + Vector2(to.x, to.z) / maxf(to.y, 0.20) * maxf(6.5 - p.y, 0.0)
-	var i := Vector2i((q - Vector2(-62.0, -46.0)) / 104.0 * _crowns.get_width())
-	if i.x < 0 or i.y < 0 or i.x >= _crowns.get_width() or i.y >= _crowns.get_height():
+	var i := Vector2i((q - Vector2(at.x, at.y)) / at.z * crowns.get_width())
+	if i.x < 0 or i.y < 0 or i.x >= crowns.get_width() or i.y >= crowns.get_height():
 		return 1.0
-	return smoothstep(0.44, 0.56, _crowns.get_pixelv(i).r)
+	return smoothstep(0.44, 0.56, crowns.get_pixelv(i).r)
 
 
-func _near_sun(p: Vector3) -> float:
+func _near_sun(p: Vector3, spot := {}) -> float:
+	var seen := _asked(spot.get("map", "res://assets/place/sun.png"))
 	var b := Sun.between(Hours.way(Day.hour))
 	var out := 0.0
 	for k in 2:
-		var q := Sun.into(int(b[k])) * p
+		var q := Sun.into(int(b[k]), spot) * p
 		if q.x < 0.0 or q.x >= 1.0 or q.y < 0.0 or q.y >= 1.0:
 			return 0.3
 		var c := (Sun.cell(int(b[k])) + Vector2(q.x, 1.0 - q.y)) * Vector2(Sun.DOTS)
-		out += (1.0 if _seen.get_pixelv(Vector2i(c)).r <= q.z else 0.0) * (b.z if k else 1.0 - b.z)
+		out += (1.0 if seen.get_pixelv(Vector2i(c)).r <= q.z else 0.0) * (b.z if k else 1.0 - b.z)
 	return out
 
 
@@ -283,7 +299,8 @@ func _process(dt: float) -> void:
 		var ahead := -eye.global_basis.z
 		var want := (sun_at(p) + sun_at(p + ahead * 0.5 + Vector3.DOWN * 0.4) + sun_at(p + ahead * 1.2 + Vector3.DOWN * 0.7)) / 3.0
 		_out = lerpf(_out, want, 1.0 - exp(-4.0 * dt))
-	high.light_energy = high.get_meta("full", 0.0) * lerpf(0.30, 1.0, _out)
+		_in = lerpf(_in, 1.0 if VillageLand.indoors(p) else 0.0, 1.0 - exp(-4.0 * dt))
+	high.light_energy = high.get_meta("full", 0.0) * lerpf(lerpf(0.30, 0.05, _in), 1.0, _out)
 	if high.light_energy < 0.01:
 		high.light_energy = 0.0
 	sunny = high.light_energy

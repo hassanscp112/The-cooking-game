@@ -11,6 +11,7 @@ static var _mm := PackedByteArray()
 static var _wet := PackedByteArray()
 static var _may := PackedByteArray()
 static var _near := {}                                       # squares of the land: the low walls and fences in each
+static var _rooms := []                                      # the shops: from the world into each, and how far its walls are
 
 
 static func there() -> bool:
@@ -31,6 +32,7 @@ static func info() -> Dictionary:
 		for h: Dictionary in _info.houses:
 			if h.get("shop", false):
 				_furnish(h)
+				_rooms.append([house(h).affine_inverse(), Vector2(h.inside[0], h.inside[1]) * 0.5 + Vector2.ONE * 0.1])
 		for r: Array in _info.circles:
 			_file(Vector4(r[0], r[1], r[2], r[3] if r.size() > 3 else INF), Rect2(r[0], r[1], 0, 0).grow(r[2] + Clearing.SHOULDER + 0.1))
 	return _info
@@ -90,6 +92,17 @@ static func has(p: Vector2) -> bool:
 		return false
 	var d := (p - _gate).dot(_out)
 	return d > 0.0 or d > _ours and absf((p - _gate).cross(_out)) < 1.9
+
+
+## whether this is in one of the shops, under its roof
+static func indoors(p: Vector3) -> bool:
+	if not has(Vector2(p.x, p.z)):
+		return false
+	for r: Array in _rooms:
+		var q: Vector3 = r[0] * p
+		if absf(q.x) < r[1].x and absf(q.z) < r[1].y and q.y > -0.5 and q.y < 5.5:
+			return true
+	return false
 
 
 static func _cells(p: Vector2, t: Dictionary) -> Vector4:
