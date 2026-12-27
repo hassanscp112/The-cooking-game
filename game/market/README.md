@@ -23,7 +23,7 @@ Players walk into a shop, take a thing off the shelf, lay it on the low balance 
 - A station: `gift = "<id>"` in its line, and `tag_<id>`, `rope_<id>`, `price_<id>` in the room. Travelers stop bringing it by themselves.
 - Another place later on (larger village, town, capital): open its shops with `open_stall`. Give a gift `shop = true` when it moves into one.
 - Never: a price that changes with time, something drawn by lot, something owed.
-- The village lies on a hill. Ask `Clearing.over(place)` how high something is over the ground, never its `y`.
+- The village lies on a hill. Ask `Item.near_ground(place, up)` whether something lies on the ground, never its `y`.
 
 ## Tests
 

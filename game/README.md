@@ -105,7 +105,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `notebook/` the dishes somebody loved. `hung_book.gd` is the closed book on the column at the cooks' right and the page that flies to it. When a traveler asks for one of its dishes again (`page_asked` on a slip) it hangs open there, with one to three small pictures of everything that went in (`Meal.rough`); `notebook.gd` the open one in both hands (a page of the slate, `board.gd`), `sketch.gd` draws every dish from what was really in it: a new food is one line in its `FOODS`. The pages themselves belong to the evening (`pages`, `rename`, `pages_changed`).
 - `evening/` one day at the cart: slips, judging, coins, what travelers bring, the end of the day, the save. It has a README of its own.
 - `market/` buying in the village: shelves, balance, purse, prices. It has a README of its own.
-- `world/clearing.gd`: `Clearing.high(place)` is the ground, `Clearing.over(place)` how high something is over it. The village lies on a hill: never take a `y` for a height.
+- `world/clearing.gd`: `Clearing.high(place)` is the ground. The village lies on a hill: never take a `y` for a height, ask `Item.near_ground(place, up)`.
 - **The start.** `core/reader.gd` runs first and reads pictures and models in on the other cores. `core/warm.gd` then lets the graphics card prepare every paint (shader) before somebody sees it: the menu only waits for what stands in the title picture, the rest follows behind it, and who begins to cook before that waits only for what this cart needs. `core/paints.gd` says how each paint is used and what the engine calls it; **after a change to a shader run `bash tests/paints.sh`**, or that paint costs time again at the first start (nothing breaks). So that day and night need the same paints, no lamp is ever hidden, only made weak (`look/night.gd`). The game writes how long it took into its log and `pace.txt`: `start: the menu after ...`.
 - `sound/`, `world/` as named.
 
@@ -388,13 +388,17 @@ Out through the camp's East gate, over a crest and a roofed bridge, a street rou
 
     cd tools/art/village && python3 build.py ../../../game/assets/village      # then import, and take the sun's pictures again
 
-`plan.py` there is the ground and where feet may go, `shapes.py` the straw roofs (`Hood`) and walls, `houses.py` one function for each house, `things.py` bridge, oven, water, fences, hay. It writes `village.glb`, `crowns.png` and `village.json` (doors, seats, counters, water; all with `at`, and `face` as rotation.y).
+`plan.py` there is the ground and where feet may go, `shapes.py` the straw roofs (`Hood`) and walls, `craft.py` everything one can carry or lean on (barrels, baskets, sacks, ladders, strings of onions), `houses.py` one function for each house, `things.py` bridge, oven, water, gardens, washing lines, hay and the rock of the ravine, `plants.py` leaves and flowers, `sky.py` how much sky a corner sees and where moss, rain and soot have been. `QUICK=1` in front of it takes a rougher shade. It writes `village.glb`, `crowns.png` and `village.json` (doors, seats, counters, water; all with `at`, and `face` as rotation.y).
 - `village/village.gd` draws it and hangs the rooms of `shops/` into the shops' houses, `village/village_land.gd` answers for feet: `has(place)` is this side of the gate, `info()` all numbers.
 - Every roof is a hood pulled low over a door, none is like another. Posts end inside straw and rails, beams never stand over each other: no crosses.
 - In the wood the mist stands as close as ever. Out of it the land opens (`VillageLand.OPENS`, `Night.open`): the haze begins and ends further away, by where the eye is and by where the thing is that it looks at, so the camp stays hidden in its wood and costs nothing from here.
 - Three kinds of far: the land and the houses in squares with plainer shapes for further away (`NAME_L1`, `NAME_L2`, see `world/fineness.gd`), the hills around as one light mesh (`Hills`), and mountains, sea and capital as a painted band in `look/sky.gdshader` (`horizon.py`).
 - `world.json` is the sketch of the whole land, `worldmap.py OUT.png` draws it. Only the camp and this village exist.
-- At most 119,000 triangles and 119 draws, asked from eleven places in and around the village.
+- All of it has one paint, `village/village.gdshader`, with one pile of photo tiles (`assets/village/tiles.png`, order in `TILES` of `shapes.py`). A corner carries up to three tiles in UV2 (`wears(a, b, c)`), and its colour says: light, how much of the second, how much of the third, light of the lanterns. A dye is written behind the tile: `cloth:ochre`. UV2 is kept in 16 bits, so no number there may grow past about 1000.
+- Plants are cards with a paint of their own (`village/grass.gdshader`), smoke is one crowd of puffs (`village/smoke.gdshader`), brook and channel wear `look/stream.gdshader`.
+- Lamps, windows, shutters and the shops' smoke follow `Market.hours(shop)`; the other hearths have their hours in `COOKING` in `village/village.gd`. What one hears is in `village/sounds.gd`, cut by `tools/sound/village.py`.
+- What hangs at head height has a stop under it, else one walks with the head in it; `village_walk` looks for that.
+- At most LOAD, asked from the places in the still pictures. What the camp's kitchen has is not drawn from here, and nothing of the village from the camp.
 
     godot --headless --fixed-fps 60 res://tests/village_walk.tscn -- OUT.json                      # every door, seat and counter on foot, with times
     game/tests/village_two.sh OUT.json                                                             # two cooks run there, buy garlic together and run home. Alone on the machine

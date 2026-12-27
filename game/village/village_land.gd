@@ -159,33 +159,3 @@ static func room_at(p: Vector2) -> float:
 	var i := int(c.x)
 	var j := i + int(c.y)
 	return lerpf(lerpf(_may.decode_s8(i), _may.decode_s8(i + 1), c.z), lerpf(_may.decode_s8(j), _may.decode_s8(j + 1), c.z), c.w) * float(info().walk.unit)
-
-
-## a shape of the camp without what lies past the line where this land begins
-static func cut(mesh: Mesh) -> Mesh:
-	var box := mesh.get_aabb()
-	var seam: float = info().seam
-	var most := -INF
-	for i in 8:
-		var e := box.get_endpoint(i)
-		most = maxf(most, ahead(Vector2(e.x, e.z)))
-	if most < seam or box.end.x < 14.0 or box.end.z < 20.0:      # the camp's own land ends before x 40
-		return mesh
-	var out := ArrayMesh.new()
-	for s in mesh.get_surface_count():
-		var a := mesh.surface_get_arrays(s)
-		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-		var past := PackedByteArray()
-		past.resize(v.size())
-		for i in v.size():
-			past[i] = int(ahead(Vector2(v[i].x, v[i].z)) > seam)
-		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-		var kept := PackedInt32Array()
-		for i in range(0, ix.size(), 3):
-			if past[ix[i]] + past[ix[i + 1]] + past[ix[i + 2]] < 3:
-				kept.append_array(ix.slice(i, i + 3))
-		if kept.is_empty():
-			continue
-		a[Mesh.ARRAY_INDEX] = kept
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	return out

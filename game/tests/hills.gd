@@ -2,7 +2,7 @@ extends "res://tests/soup.gd"
 ## The ground outside the camp is up to a few metres higher. Whatever works on the camp's ground has to work there too:
 ##   godot --headless --fixed-fps 60 res://tests/hills.tscn
 
-const HILLS: Array[Vector2] = [Vector2(20.5, 4.5), Vector2(4.5, -20.5), Vector2(2.0, 8.2)]      # the last one is level ground, for comparison
+const HILLS: Array[Vector2] = [Vector2(20.5, 4.5), Vector2(4.5, -20.5), Vector2(94.0, 30.0), Vector2(118.0, 46.0), Vector2(2.0, 8.2)]      # the last one is level ground, for comparison
 
 
 func _ready() -> void:

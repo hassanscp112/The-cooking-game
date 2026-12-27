@@ -78,12 +78,6 @@ static func high(p: Vector2) -> float:
 	return _look(p, false)
 
 
-## So high over the ground is this: the camp lies at about 0, the village on its hill. For everything that asks "is it on the ground?"
-static func over(p: Vector3) -> float:
-	var q := Vector2(p.x, p.z)
-	return p.y - VillageLand.high(q) if VillageLand.has(q) else p.y
-
-
 ## how high feet stand: the same, but in the stream and at the pond's shore they go to the bottom
 static func bed(p: Vector2) -> float:
 	if VillageLand.has(p):
@@ -375,10 +369,6 @@ func _forest() -> void:
 	var reeds := _leafy("Reeds")
 	var shapes := _shapes
 	var plainer := {}
-	if VillageLand.there():                                  # its land goes on where this one is cut off
-		for n: MeshInstance3D in place.get_children():
-			if String(n.name).get_slice("_", 0) in ["Ground", "Land", "Near", "Low"]:
-				n.mesh = VillageLand.cut(n.mesh)
 	for n: Node3D in place.get_children():
 		if String(n.name).get_slice("_L", 1).is_valid_int():
 			(plainer.get_or_add(String(n.name).get_slice("_L", 0), []) as Array).append((n as MeshInstance3D).mesh)
@@ -531,8 +521,6 @@ func _trees(shapes: Dictionary, bark: Material, leaves: Material) -> void:
 	var rim: Array = camp().pond.outline
 	var shore := []                                          # those one sees upside down in the pond: once more, in their plainest shape and only for the mirror
 	for t: Array in camp().trees:
-		if VillageLand.has(Vector2(t[1], t[3])):
-			continue
 		all.append([int(t[0]), _stands(t), int(t[6] == 1), float(t[6] == 2)])
 		if rim.any(func(p: Array) -> bool: return Vector2(t[1] - p[0], t[3] - p[1]).length() < 12.0):
 			shore.append([clampi(int(t[0]), 0, 2), _stands(t), 0, 0.0])

@@ -36,7 +36,9 @@ Line, lift = camp.Line, camp.lift
 road, lane, steps, brook, hill, ravine = (Line(curve(L[k] if k == 'road' else L[k]['line'], .2)) for k in ('road', 'lane', 'steps', 'brook', 'hill', 'ravine'))
 HALF, WET = L['road_half'], L['brook']['level']
 BOUNDS = camp._ring(L['bounds'])
-GATE = next(g for g in json.load(open(os.path.join(HERE, '../../../game/assets/place/camp.json')))['gates'] if g['name'] == 'East')
+_camp = json.load(open(os.path.join(HERE, '../../../game/assets/place/camp.json')))
+GATE = next(g for g in _camp['gates'] if g['name'] == 'East')
+EDGE = np.array(_camp['seam'])                                 # the last points of the camp's ground, x, height, z: this land begins with the same ones, so there is neither a gap nor an overlap
 GATE_AT, OUT = np.array(GATE['at'])[[0, 2]], np.array(GATE['out'])[[0, 2]]
 SEAM = 6.                                                      # so many metres behind the gate the camp's ground ends and this one begins
 OURS = -1.2                                                    # and from here on feet ask the village's tables

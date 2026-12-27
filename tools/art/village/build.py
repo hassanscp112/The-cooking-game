@@ -8,6 +8,7 @@ import sys
 import time
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 import houses
 import plan as at
@@ -153,7 +154,7 @@ def in_squares(name, s, wear, size=24., far=()):
     for k in np.unique(sq, axis=0):
         of = np.repeat((sq == k).all(1), 3)
         w = np.repeat(wear(v[of].reshape(-1, 3, 3).mean(1)), 3, 0) if callable(wear) else np.tile(np.array(wear, float), (of.sum(), 1))
-        store(g, '%s_%d_%d' % (name, *k), mat, v[of], u[of], c[of], w, far=far, edge=lambda p: (np.abs(p[:, [0, 2]] / size - np.round(p[:, [0, 2]] / size)) * size < 1.6).any(1))
+        store(g, '%s_%d_%d' % (name, *k), mat, v[of], u[of], c[of], w, far=far, edge=lambda p: (np.abs(p[:, [0, 2]] / size - np.round(p[:, [0, 2]] / size)) * size < 1.6).any(1) | (cKDTree(at.EDGE).query(p)[0] < .002))
 
 
 for i, s in enumerate(things.cobbles()):
@@ -200,6 +201,7 @@ bars += things.gardens(p)
 for i, (tall, *line) in enumerate(at.L['walls']):
     bars += things.dry_wall(p['field'], line, tall, i + 1)
 things.yard_things(p)
+things.cliffs(p['stone'])
 put('Things', p)
 p = Pile()
 p.of['iron'] = things.brook_skin()
@@ -207,9 +209,8 @@ put('Brook', p)
 earth, far_land = things.ground(), things.hills()
 over = sky.Sky(np.concatenate([q for name, pile, m in parts if not name.startswith(('Plug', 'Floor', 'Brook')) for q in world(pile, m)] + earth.v))
 store_all()
-meadow = lambda m: np.where(((np.abs(at.ravine.at(m[:, [0, 2]])[1]) < at.L['ravine']['half'] + 5.) & (m[:, 1] < 4.6) & (m[:, 0] > 150))[:, None], np.array(wears('grass', 'stone', 'moss'), float), np.array(wearing('grass'), float))      # the walls of the ravine are rock
-in_squares('Ground', earth, meadow, far=(.06, .22))
-in_squares('Hills', far_land, meadow, 200.)
+in_squares('Ground', earth, wearing('grass'), far=(.06, .22))
+in_squares('Hills', far_land, wearing('grass'), 200.)
 p = Pile()
 p.of.update(things.tufts())
 for k, v, u, c in blades:
