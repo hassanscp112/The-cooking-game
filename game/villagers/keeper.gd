@@ -105,10 +105,12 @@ func weighs() -> void:
 
 func coin() -> void:
 	_glance = 1.1
+	_more = MORE
 	nod(0.35)
 
 
 func paid() -> void:
+	_more = 0.0
 	_todo.clear()
 	_act(_is_paid)
 
@@ -119,6 +121,7 @@ func short() -> void:
 
 
 func back() -> void:
+	_more = 0.0
 	if _todo.is_empty():
 		_act(_coughs)
 
