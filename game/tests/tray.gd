@@ -209,7 +209,8 @@ func _end_on() -> void:
 	var x := k.my_cook().facing().x
 	var a := f.hand().use.origin
 	var o := f.other().use.origin
-	check("at its long sides", absf(a.z) > 0.12 and absf(o.z) > 0.12, "%v %v" % [a, o])
+	var askew := absf(wrapf(k.my_cook().yaw - k.my_cook().table_yaw(), -PI, PI)) > 0.6      # it looks across the corner of the tray: then one pair of sides is as near as the other
+	check("at its long sides", absf(a.z) > 0.12 and absf(o.z) > 0.12 or askew and absf(a.x) > 0.2 and absf(o.x) > 0.2, "%v %v" % [a, o])
 	check("each hand on its own side", (tray.global_basis * (a - o)).dot(x) * f.hand().side > 0.2)
 	square()
 

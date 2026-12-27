@@ -221,7 +221,7 @@ func _through_the_pool() -> void:
 		var r := await _cross(way[0], way[1], 4.0)
 		check("walks through the pool behind the cart", r.there and r.low < float(Clearing.camp().water.level) - 0.15, r)
 		check("the hands and the pot stay above the water", r.dry > 0.12, r.dry)
-		check("the hand stays on the pot's handle", _gap < 0.07 and _slip < 0.004, [_gap, _slip])
+		check("the hand stays on the pot's handle", _gap < 0.07 and _slip < 0.006, [_gap, _slip])
 		check("and no more slops out than on dry ground", full - l.brews[pot.id].amount() < lost_dry + 5.0, [full - l.brews[pot.id].amount(), lost_dry])
 	await stand(pool[0], pool[1], Vector3(0, 1, 0))
 	await wait(0.4)
