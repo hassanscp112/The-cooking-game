@@ -156,3 +156,18 @@ func _look(to: Vector2, secs: float, pitch := -0.12) -> void:
 		c.yaw = lerp_angle(c.yaw, atan2(-d.x, -d.y), 0.06)
 		c.pitch = lerpf(c.pitch, pitch, 0.06)
 		await get_tree().process_frame
+
+
+## pictures as a player sees them: stills OUT_DIR "name hour x z to_x to_z pitch" ...
+func stills(more: Array) -> void:
+	for s: String in more.slice(1):
+		var w := s.split(" ", false)
+		hour(float(w[1]))
+		await put(float(w[2]), float(w[3]), Vector2(float(w[4]), float(w[5])), float(w[6]))
+		RenderingServer.render_loop_enabled = true
+		for i in 4:
+			await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(more[0].path_join(w[0] + ".png"))
+		print("LOAD %s: %d draws, %d triangles" % [w[0], RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+		RenderingServer.render_loop_enabled = false

@@ -137,5 +137,6 @@ func _bark() -> ShaderMaterial:
 	var pile := Texture2DArray.new()
 	pile.create_from_images(Clearing.GREY_PILE.map(Clearing._grey))
 	m.set_shader_parameter("tiles", pile)
+	m.set_shader_parameter("lit", 0.0)
 	night.lit(m, SPOT)
 	return m
