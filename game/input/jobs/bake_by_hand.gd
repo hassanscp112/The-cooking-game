@@ -24,6 +24,10 @@ func title() -> String:
 	return "put"
 
 
+func knows_its_way() -> bool:
+	return f.state == f.WORK
+
+
 func either() -> bool:
 	return false
 

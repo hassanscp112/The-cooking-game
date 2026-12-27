@@ -81,6 +81,10 @@ func title() -> String:
 	return "away" if _shows_way() else "cut"
 
 
+func needs_room() -> bool:
+	return true
+
+
 func motion() -> String:
 	return "up" if _shows_way() else "side"
 
