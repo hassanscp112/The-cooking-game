@@ -12,6 +12,7 @@ uniform mat4 sun_a;                                          // the picture take
 uniform mat4 sun_b;
 uniform vec4 sun_cells = vec4(0.0);
 uniform float sun_mix = 0.0;
+uniform vec4 sun_middle = vec4(0.0, 4.0, 17.0, 17.0);         // what those pictures cover: the middle (x and z) and how far from there, Sun.MIDDLE and Sun.REACH
 uniform sampler2D crowns : filter_linear, repeat_disable, hint_default_white;      // the trees from above, for the land beyond those pictures
 uniform vec4 crowns_at = vec4(-62.0, -46.0, 104.0, 104.0);   // where that begins (x and z) and how wide it is
 uniform vec3 air = vec3(0.05, 0.09, 0.10);                   // far things turn into this
@@ -54,7 +55,8 @@ float _sun_sees(mat4 into, vec2 cell, vec3 at) {
 /// how much of the sun or the moon reaches this place, 0 to 1. The leaves up there move a little
 float sun_sees(vec3 at) {
 	at += vec3(sin(TIME * 0.8 + at.x * 0.6), 0.0, sin(TIME * 0.63 + at.z * 0.7 + 1.0)) * 0.035;
-	float off = smoothstep(14.5, 16.8, max(abs(at.x), abs(at.z - 4.0)));      // Sun.MIDDLE and Sun.REACH: out there nobody took pictures
+	vec2 out_ = abs(at.xz - sun_middle.xy) / sun_middle.zw;
+	float off = smoothstep(0.853, 0.988, max(out_.x, out_.y));                  // out there nobody took pictures
 	float much = 0.0;
 	if (off < 1.0) {
 		much = mix(_sun_sees(sun_a, sun_cells.xy, at), _sun_sees(sun_b, sun_cells.zw, at), sun_mix);
