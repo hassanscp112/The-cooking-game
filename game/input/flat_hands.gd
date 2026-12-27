@@ -571,7 +571,7 @@ func _see() -> void:
 	var tool: bool = it != null and _could_take(it) and not it.is_vessel() and not it is Food and it.card.grips.any(func(g: Dictionary) -> bool: return g.has("bar"))
 	if tool and held:                                        # with a full hand you mean the pot, unless you point at the handle above its rim
 		var stands := cook.kitchen.vessel_at(_hit.position, it)
-		tool = stands == null or stands == held or _hit.position.y > cook.kitchen.rim_of(stands)
+		tool = stands == null or stands == held or _hit.position.y > cook.kitchen.rim_of(stands) and (held.is_vessel() or not _lies_flat(it))
 	var both: Array[int] = [lead]
 	if second():
 		both.append(1 - lead)
@@ -670,6 +670,11 @@ func _see() -> void:
 		var q := t.nearest(Vector2(p.x, p.z))
 		if q.distance_to(Vector2(p.x, p.z)) < 0.35:
 			_spot = Vector3(q.x, t.top, q.y)
+
+
+## a ladle that lies across its pot: with salt, a spoon or an onion in your hand you mean the pot under it
+static func _lies_flat(it: Item) -> bool:
+	return it.card.grips.any(func(g: Dictionary) -> bool: return g.has("bar") and absf((it.global_basis * (g.to - g.bar)).normalized().y) < 0.4)
 
 
 ## what is under the point when this one isn't there. Nothing if that is out of reach
