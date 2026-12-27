@@ -167,6 +167,18 @@ func _do(w: PackedStringArray) -> void:
 			var end := [_now(0).translated(v.call(1)), _now(1).translated(v.call(1))]
 			_move(1, end[1], float(w[4]))
 			await _move(0, end[0], float(w[4]))
+		"roll":                                                  # both hands turn about the middle between them: axis, degrees, seconds
+			var r0 := _now(0)
+			var r1 := _now(1)
+			var mid := (r0.origin + r1.origin) * 0.5
+			var t2 := 0.0
+			while t2 < float(w[5]):
+				await get_tree().process_frame
+				t2 = minf(t2 + get_process_delta_time(), float(w[5]))
+				var b := Basis((v.call(1) as Vector3).normalized(), deg_to_rad(float(w[4])) * smoothstep(0.0, 1.0, t2 / float(w[5])))
+				var by := Transform3D(b, mid - b * mid)
+				_put(0, by * r0)
+				_put(1, by * r1)
 		"throw":                                                 # hand N moves with X Y Z metres a second for S seconds and opens on the way
 			var from_ := _now(int(w[1]))
 			var gone := 0.0

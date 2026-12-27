@@ -3,7 +3,7 @@ extends Kitchen
 ## The same kitchen with a cook who has real hands. `flat` stays empty: nothing here needs a pointer.
 
 ## The pieces of the camp this small test has. The others are never built, so the headset has less to draw
-const WITH := ["Tripod", "Liquids", "Cuts", "Pantry", "Slate", "Foods", "Soup things", "Morsels", "Counter", "Fire", "Tools", "Labels", "Day", "Woods", "Stations", "Strew"]
+const WITH := ["Tripod", "Liquids", "Cuts", "Pantry", "Slate", "Foods", "Soup things", "Morsels", "Counter", "Fire", "Tools", "Labels", "Day", "Woods", "Stations", "Strew", "Trays"]
 
 var source: VrSource
 

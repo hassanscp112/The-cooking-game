@@ -21,6 +21,7 @@ const DOWN := 0.12               # so far above a table letting go still means p
 const SWEEP := 0.045             # what lies this near to the palm comes along with the first piece
 const MOST := 14                 # so many small pieces in one hand
 const AGAIN := 22.0              # how quickly a hand that was held up comes back to yours
+const TILTS := 0.21              # radians
 const LOST := 0.26               # metres: held up further away than this,
 const LONG := 0.30               # for so many seconds, it looks for another way
 const LEANS := Vector2(0.02, 0.07)      # metres: an open hand rests on a thing, and only pushes it away when yours goes on so much further
@@ -31,6 +32,7 @@ class One:
 	var at := Transform3D()          # where the one in the game is
 	var lag := Vector3.ZERO          # so far it was held up last time
 	var twist := Quaternion()        # and turned like that against yours
+	var level := Transform3D()       # held by both: how it lay when the second hand came, against what the two hands say
 	var gripped := Transform3D()     # how it held its thing last time, in the space of that
 	var goal := Transform3D()        # where what it holds wants to be
 	var held_up := 0.0               # seconds
@@ -356,6 +358,12 @@ func _both(it: Item, dt: float) -> void:
 		if q.hand._bar:
 			q.hand.fingers.fist(q.thick, clampf(q.lean, 0.0, Grips.LEAN))
 	var to := it.wanted().orthonormalized()
+	if o.begin or p.begin:                                    # two hands are never quite equally high: what lay level on the table stays level in them
+		o.level = to.affine_inverse() * it.global_transform.orthonormalized()
+		var off := o.level.basis.get_rotation_quaternion()
+		o.level.basis = Basis(Quaternion().slerp(off, minf(1.0, TILTS / maxf(off.get_angle(), 0.001))))
+		o.level.origin = o.level.origin.limit_length(0.06)
+	to = to * o.level
 	var own: Array = _placed(o.arm.hand(o.hand, o.at, true), o.hand.grip) + _placed(p.arm.hand(p.hand, p.at, true), p.hand.grip)
 	var thing := _shapes_of(it)
 	if o.begin or p.begin:
