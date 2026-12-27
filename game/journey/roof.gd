@@ -102,6 +102,7 @@ func sail(k: float) -> void:
 	var edge := -0.63 - 6.7 * far
 	var thick := 0.035 + 0.075 * sqrt(1.0 - far)             # what is not out is on the roll
 	var end := _on_sail(far, 0.0)
+	var low := 0.25 * (1.0 - smoothstep(0.0, 0.3, k))        # on the road the roll lies beside the roof, not on it: the village's bridge is only 2.45 m high there
 	if far > 0.02:
 		var rows := []
 		for i in 8:
@@ -111,14 +112,14 @@ func sail(k: float) -> void:
 			rows.append(row)
 		g.sheet(rows, 0.58)
 	if far < 1.0:
-		var y := end.y + thick * 0.4
+		var y := end.y + thick * 0.4 - low
 		g.rod(Vector3(-1.62, y, edge - 0.02), Vector3(1.62, y, edge - 0.02), thick, 0.56, 9)
 	var tight := smoothstep(0.85, 1.0, k)                    # the poles stand and the ropes hold
 	var ground := global_transform.affine_inverse() if is_inside_tree() else Transform3D.IDENTITY
 	for s: float in [-1.0, 1.0]:
 		var top := Vector3(s * 1.70, 2.30, -7.32)
 		var foot := _floor(ground, Vector3(s * 1.92, 0, -7.55))
-		var lies := [Vector3(s * 1.45, 2.30, -0.78 - 0.07 * (s + 1.0)), Vector3(-s * 0.85, 2.30, -0.78 - 0.07 * (s + 1.0))]      # side by side along the roll
+		var lies := [Vector3(s * 1.45, 2.02, -0.78 - 0.07 * (s + 1.0)), Vector3(-s * 0.85, 2.02, -0.78 - 0.07 * (s + 1.0))]      # side by side along the roll
 		var held := [Vector3(s * 1.70, lerpf(end.y + 0.1, 2.30, far), edge), Vector3(s * 1.70 - s * 0.6, end.y - 0.4, edge - 0.6)]
 		var in_hand := smoothstep(0.0, 0.3, k)
 		var a: Vector3 = (lies[0] as Vector3).lerp(held[0], in_hand).lerp(top, tight)

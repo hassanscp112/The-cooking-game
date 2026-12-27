@@ -16,6 +16,11 @@ func _do(line: String) -> void:
 		"burning":
 			main.kitchen.get_node("Guests").coming = false
 			(main.kitchen.get_node("Journey") as Journey).fire.unpack({stones = 2, kindled = true, burns = true, poles = 1.0})
+			if w.size() > 1:                                     # burning roof: and the cloth roof is there
+				var j := main.kitchen.get_node("Journey") as Journey
+				j.roof = Journey.DONE
+				j.unpack(j.pack())
+				t.sail_to = j.sail
 		"ahead":
 			t.s = float(w[1])
 		"travel":
@@ -26,7 +31,7 @@ func _do(line: String) -> void:
 			for id: int in [0, 3, 5, 6]:                         # board, jug, ladle, bowl
 				var it: Item = main.kitchen.thing(id)
 				things[str(id)] = [snappedf(it.global_position.x, 0.001), snappedf(it.global_position.y, 0.001), snappedf(it.global_position.z, 0.001)] if it else []
-			print("TRAVEL ", JSON.stringify({at = w[1], s = snappedf(t.s, 0.001), v = snappedf(t.v, 0.01), gait = t.gait, place = t.place, wedged = t.wedged, standing = t.standing, hung = t.hung,
+			print("TRAVEL ", JSON.stringify({at = w[1], s = snappedf(t.s, 0.001), v = snappedf(t.v, 0.01), gait = t.gait, place = t.place, wedged = t.wedged, standing = t.standing, hung = t.hung, sail = snappedf(t.journey.sail, 0.01) if t.journey else -1.0, roof = t.journey.roofed() if t.journey else false,
 				open = snappedf(t.poles.open, 0.01), pot = snappedf(t._pot_t, 0.01), horse = [snappedf(t.horse.position.x, 0.01), snappedf(t.horse.position.z, 0.01)], cooks = cooks, things = things, clock = Time.get_unix_time_from_system()}))
 		_:
 			await super(line)

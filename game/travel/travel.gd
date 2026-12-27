@@ -29,6 +29,7 @@ const POT := Vector3(-1.97, 0.36, 0)           # and the pot: its foot. It hangs
 const BENCH := 0.97                            # the board for two that slides out over the shafts
 const SEAT := [[Vector3(2.12, BENCH, -0.35), -90.0], [Vector3(2.12, BENCH, 0.35), -90.0], [Vector3(-0.45, 1.0, 0.42), 180.0], [Vector3(-1.15, 1.0, 0.42), 180.0]]
 const WEDGE := Vector3(-0.98 - 0.42 * 0.94, 0.0, -0.69)
+const ROPE := Vector3(0.95, 2.02, -0.74)       # the rope of the cloth roof: where it comes down
 const COMES := [Vector3(-6.2, 0, 1.9), Vector3(1.2, 0, 2.3), Vector3(3.0, 0, 1.0)]      # how the horse walks round the cart into its shafts, seen from the cart
 
 static var moving := false
@@ -55,6 +56,9 @@ var _pot_t := 1.0                # the same for the pot
 var _pot: Node3D
 var _wedge_node: MeshInstance3D
 var _bench: Node3D
+var sail_to := 1.0               # where the sail is going, as it was told; journey.sail is where it is
+var tug := 0.0                   # how far my hand has pulled the rope
+var _rope: MeshInstance3D
 var _fold := 0.0                 # 0 a kitchen, 1 ready for the road
 var _yoke := 0.0                 # how far the shafts are up at the horse
 var _way_of_tables := []         # where the cart's two tables were
@@ -113,6 +117,14 @@ func _dress() -> void:
 	b.add_child(bs)
 	_bench.add_child(b)
 	cart.add_child(_bench)
+	var rope := CylinderMesh.new()
+	rope.top_radius = 0.011
+	rope.bottom_radius = 0.014
+	rope.height = 1.0
+	rope.radial_segments = 6
+	rope.rings = 1
+	_rope = wood.put(self, rope, Vector3.ZERO, 1.3)
+	sail_to = journey.sail
 	for side: float in [-1.0, 1.0]:
 		var r := Rope.new()
 		r.long = 2.35
@@ -160,7 +172,7 @@ func _undress() -> void:
 	if is_instance_valid(horse):
 		_horse_home()
 		horse.reset_physics_interpolation()
-	for n: Node in [poles, _pot, _wedge_node, _bench] + _reins:
+	for n: Node in [poles, _pot, _wedge_node, _bench, _rope] + _reins:
 		if is_instance_valid(n):
 			n.queue_free()
 	_reins.clear()
@@ -310,7 +322,7 @@ func _tables(back: bool) -> void:
 # ------------------------------------------------------------ driving
 
 func ready_to_go() -> bool:
-	return not wedged and standing == 0 and not hung and _lift <= 0.0 and _wedge <= 0.0 and harnessed() and place == "camp"
+	return not sail_out() and not wedged and standing == 0 and not hung and _lift <= 0.0 and _wedge <= 0.0 and harnessed() and place == "camp"
 
 
 func driver() -> int:
@@ -453,13 +465,34 @@ func _do_wedge(_who: int, down: bool) -> void:
 
 
 func _may_stand(_who: int, up: int) -> bool:
-	return up != standing and not moving and stands_here() and not journey.roofed() and (up == 0 and spread < 0.05 and not hung or up == 1 and wedged)
+	return up != standing and not moving and stands_here() and not sail_out() and (up == 0 and spread < 0.05 and not hung or up == 1 and wedged)
 
 
 func _do_stand(_who: int, up: int) -> void:
 	standing = up
 	spread = 0.0
 	Sfx.play("wood", _pose * LIES, 0.7)
+
+
+## does the sail still reach over the fire?
+func sail_out() -> bool:
+	return journey.roofed() and (journey.sail > 0.0 or sail_to > 0.0)
+
+
+## only over a tripod that stands: poles and sail never cross
+func _may_sail(_who: int, much: float) -> bool:
+	return journey.roofed() and not moving and gait == 0 and wedged and standing == 1 and _lift >= 1.0 and spread >= 1.0 and much >= 0.0 and much <= 1.0
+
+
+func _do_sail(_who: int, much: float) -> void:
+	if (much > 0.5) != (sail_to > 0.5):
+		Sfx.play("creak", rope_at(0.0), 0.5)
+	sail_to = much
+
+
+## the rope one pulls the sail with, 0 up at the roof, 1 its end
+func rope_at(k: float) -> Vector3:
+	return cart.global_transform * ROPE + Vector3.DOWN * k * (0.72 + 0.34 * tug)
 
 
 func _may_open(_who: int, much: float) -> bool:
@@ -489,6 +522,12 @@ func _unfold(dt: float) -> void:
 	_fold = move_toward(_fold, float(road and _lift < 0.6), dt / 0.55)
 	if had > 0.0 and had < 1.0 and _fold in [0.0, 1.0]:
 		Sfx.play("wood_knock", _pose * Vector3(1.7, 0.9, 0), 0.8)
+	if journey.roofed() and journey.sail != sail_to:
+		var had_sail := journey.sail
+		journey.sail = move_toward(had_sail, sail_to, dt / 0.8)
+		Sfx.hold("travel_sail", "leather", cart.global_position + Vector3.UP * 2.2, 0.4, 2.0)
+		if journey.sail == 0.0 or journey.sail == 1.0:
+			Sfx.play("rope" if journey.sail == 0.0 else "thud", cart.global_transform * Vector3(0, 2.0, -0.8), 0.7)
 	_yoke = move_toward(_yoke, float(harnessed()), dt / 0.5)
 	_lift = move_toward(_lift, float(standing), dt / CARRY)
 	var was := poles.open
@@ -567,6 +606,8 @@ func _place_all(dt: float) -> void:
 		if c and seats.has(c.peer) and _mine(c):
 			c.yaw += angle_difference(_was_yaw, yaw)
 	_was_yaw = yaw
+	_rope.visible = journey.roofed()
+	_rope.global_transform = Transform3D(Basis.from_scale(Vector3(1, rope_at(0.0).distance_to(rope_at(1.0)), 1)), rope_at(0.5))
 	_place_wedge()
 	_place_poles()
 	_place_pot()
@@ -809,7 +850,7 @@ func _exit_tree() -> void:
 
 
 func pack() -> Dictionary:
-	return {seats = seats.duplicate(), s = s, v = v, gait = gait, place = place, wedged = wedged, standing = standing, spread = spread, hung = hung}
+	return {seats = seats.duplicate(), s = s, v = v, gait = gait, place = place, wedged = wedged, standing = standing, spread = spread, hung = hung, sail_to = sail_to}
 
 
 func unpack(w: Dictionary) -> void:
@@ -834,6 +875,9 @@ func unpack(w: Dictionary) -> void:
 	_pot_t = float(hung)
 	_fold = float(standing == 0 or not home() and not wedged)
 	_fresh = true
+	sail_to = w.get("sail_to", 1.0)
+	if journey.roofed():
+		journey.sail = sail_to
 	_late = not home() and not journey.rolls()
 	if standing == 0 or not home():
 		_harness()

@@ -28,9 +28,12 @@ func _ready() -> void:
 	var j := k.get_node("Journey") as Journey
 	j.fire.unpack({stones = 2, kindled = true, burns = true, poles = 1.0})      # the first evening is over
 	await frames(10)
+	if "roof" in OS.get_cmdline_user_args():
+		await _roof()
 	hour(16.0)
 	var words := Array(OS.get_cmdline_user_args())
 	words.erase("journey")
+	words.erase("roof")
 	if words[0] == "check":
 		await check_all()
 		print("TRAVEL %d wrong" % bad)
@@ -102,6 +105,8 @@ func go_to(x: float, z: float, at := Vector3.INF, more: Array = []) -> void:
 
 func fold_up() -> void:
 	var leg := t.poles._legs[2].global_transform * Vector3(0, 1.35, 0)
+	if t.journey.roofed():
+		await sail()
 	await go_to(0.2, -3.9, leg)
 	await see(leg)
 	await pull(Vector2(-0.34, 0), 0.9, 4.6)
@@ -111,6 +116,22 @@ func fold_up() -> void:
 func set_up() -> void:
 	await see(t.poles.to_global(Vector3(0, 1.1, 0)), 0.6)
 	await pull(Vector2.ZERO, 2.8)
+
+
+## the rope of the cloth roof
+func sail() -> void:
+	await go_to(0.95, -1.75, t.rope_at(0.8))
+	await see(t.rope_at(0.8))
+	await pull(Vector2(0, 0.36), 1.0, 0.3)
+	await secs(1.2)
+
+
+## with the cloth roof up: `roof` as a word more
+func _roof() -> void:
+	t.journey.roof = Journey.DONE
+	t.journey.unpack(t.journey.pack())
+	t.sail_to = t.journey.sail
+	await frames(5)
 
 
 func wedge(down: bool) -> void:
@@ -150,6 +171,7 @@ func check_all() -> void:
 		if Journey._aboard(it.global_position):
 			lay[it] = (k.get_node("Journey") as Journey).cart.global_transform.affine_inverse() * it.global_transform
 	await fold_up()
+	check("the sail is rolled up", not t.sail_out(), [t.journey.roofed(), t.journey.sail])
 	check("the tripod lies on the cart", t.standing == 0 and t._lift == 0.0 and not t.hung, [t.standing, t._lift, t.spread, t.hung])
 	await wedge(false)
 	check("the wedge is out", not t.wedged)
@@ -226,7 +248,48 @@ func check_all() -> void:
 	await secs(2.0)
 	check("the tripod stands and the pot hangs", t.standing == 1 and t.hung and t._pot_t == 1.0, [t.standing, t.spread, t.hung, t._pot_t])
 	check("the pot hangs on the new hook, the soup still in it", absf(brew.call() - soup) < 0.06 * soup and Vector2(pot.global_position.x - t.spot().x, pot.global_position.z - t.spot().z).length() < 0.1, [soup, brew.call(), pot.global_position, t.spot()])
+	if t.journey.roofed():
+		await sail()
+		check("the sail is over the new fire", t.journey.sail == 1.0, t.journey.sail)
 	print("all of it: %.0f s of computing" % ((Time.get_ticks_msec() - from) / 1000.0))
+
+
+## how much room is over the cloth roof under everything the road passes: `under roof` instead of check
+func under() -> void:
+	var p := t.way.at(84.0)
+	_packed(84.0)
+	await secs(0.5)
+	var solid: Array = []
+	for m: MeshInstance3D in main.find_children("*", "MeshInstance3D", true, false):
+		if m.mesh == null or m.skin or t.journey.is_ancestor_of(m) or t.is_ancestor_of(m):
+			continue
+		if not ["Bridge", "Things", "House", "Gate"].any(func(w: String) -> bool: return String(m.name).begins_with(w)):
+			continue
+		var box := m.global_transform * m.mesh.get_aabb()
+		if box.end.y > Clearing.high(p) + 1.5 and box.position.x < 110 and box.end.x > 60 and box.size.y > 0.2:
+			solid.append([m, m.mesh.generate_triangle_mesh()])
+	print("   %d shapes near the bridge" % solid.size())
+	var roof := t.journey._roof
+	var worst := [INF]
+	for i in 100:
+		t.s = 80.0 + i * 0.3
+		await get_tree().process_frame
+		for r: MeshInstance3D in roof.find_children("*", "MeshInstance3D", true, false):
+			if r.mesh == null or not r.is_visible_in_tree():
+				continue
+			var q := r.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array
+			for n in range(0, q.size(), 7):
+				var w := r.global_transform * q[n]
+				if q[n].y < 1.9:
+					continue
+				for o: Array in solid:
+					var back := (o[0] as Node3D).global_transform.affine_inverse()
+					var hit: Dictionary = (o[1] as TriangleMesh).intersect_ray(back * (w - Vector3.UP * 0.5), (back.basis * Vector3.UP).normalized())
+					if hit:
+						var gap: float = ((o[0] as Node3D).global_transform * (hit.position as Vector3)).y - w.y
+						if gap < worst[0]:
+							worst = [gap, t.s, o[0].name, q[n], r.name]
+	check("the roof fits under everything", worst[0] > 0.02, worst)
 
 
 func _round_to_wedge() -> void:
@@ -249,6 +312,8 @@ func _outside() -> void:
 
 func _packed(at: float) -> void:
 	t.wedged = false
+	t.sail_to = 0.0
+	t.journey.sail = 0.0
 	t.standing = 0
 	t._fold = 1.0
 	t._yoke = 1.0
@@ -322,6 +387,10 @@ func unpack() -> void:
 	await pull(Vector2.ZERO, 2.8)
 	await pull(Vector2(0.4, 0), 0.9, 1.2)
 	await secs(2.2)
+	if t.journey.roofed():
+		await sail()
+		await see(t.poles.to_global(Vector3(0, 1.4, 0)))
+		await secs(1.0)
 	roll(false)
 
 
