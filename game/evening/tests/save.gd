@@ -75,7 +75,7 @@ func _go_on() -> void:
 	check("what the door had", e.last == {what = "soup", kinds = {water = 0.8, beef = 0.2}})
 	check("and what is on the slip still counts", e.slips[m].want == {heat = Worth.WARM}, e.slips[m])
 	var x: float = Evening.SPOTS[e.slips[m].spot]
-	var b := bowl_at(2, x, Places.front("served"))
+	var b := bowl_at(2, x, Places.front("bowls"))
 	soup(b)
 	check("and it still wants to eat, and says something", await until(func() -> bool: return e.slips.get(m, {}).has("verdict"), 40.0) and e.slips[m].verdict.good, e.slips.get(m))
 

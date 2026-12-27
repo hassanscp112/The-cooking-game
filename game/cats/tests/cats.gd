@@ -147,7 +147,7 @@ func _begs() -> void:
 	for c_ in all.cats:
 		hold(c_, Vector2(-6.0 + all.cats.find(c_), 9.6), 0.0)
 	var c_ := cat("Pepper")
-	hold(c_, Vector2(-1.5, 7.6), 0.0)                      # not where a log lies
+	hold(c_, Vector2(-0.6, 8.0), 0.0)                      # not where a log lies
 	c_.full = 0.0
 	c_.stays = 0.0
 	await stand(0.0, -1.10, Vector3(0, 1, -0.3))
