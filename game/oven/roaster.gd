@@ -54,14 +54,14 @@ static func lies(it: Item) -> Dictionary:
 	var b := Basis()
 	if it.card.has("lay"):
 		b = Basis.from_euler((it.card.lay as Vector3) * PI / 180.0)
-	elif f.lump != Foods.whole(f.kind):                      # a piece lies on its broad side, a cut face up if it has one there
+	elif it is Limb or f.lump != Foods.whole(f.kind):        # a piece lies on its broad side, a cut face up if it has one there; a whole leg with its skin up
 		var half: Vector3 = f.box()[0]
 		var turn := (f.box()[1] as Basis).orthonormalized()
 		var up := turn[half.min_axis_index()]
 		var long := turn[half.max_axis_index()]
 		if half.min_axis_index() == half.max_axis_index():
 			long = turn[(half.min_axis_index() + 1) % 3]
-		if it is Limb and (it as Limb).cut_side().dot(up) < 0.0:
+		if it is Limb and ((it as Limb).cut_side().dot(up) < 0.0) != (f.lump == Foods.whole(f.kind)):
 			up = -up
 		b = Basis(up.cross(long), up, long).transposed()
 	var lo := Vector3.INF

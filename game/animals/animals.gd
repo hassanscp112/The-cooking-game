@@ -601,6 +601,8 @@ func _came_off(body: Item, part: Food, piece: Food) -> void:
 	if a == null or not part is Limb:
 		return
 	(piece as Limb).set_fire(0.0)
+	part.skin.visible = true                                    # it may have been folded into the one mesh of a raw animal
+	piece.skin.visible = true
 	care.loose.append(piece)
 	var i := a.limbs.find(part)
 	var mine := piece.mine()
