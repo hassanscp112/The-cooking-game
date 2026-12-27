@@ -13,7 +13,7 @@ var ear := StandInShop.Listens.new()
 func tests() -> Array[Callable]:
 	super()
 	m = k.get_node("Market")
-	return [_every_ware, _full_shelves, _by_hand, _basket, _not_enough, _with_the_jar, _nobody_steals, _friend_later, _a_station, _sets_it_up, _nobody_at_the_cart, _saved, _hours, _everybody_gone]
+	return [_every_ware, _full_shelves, _by_hand, _basket, _not_enough, _with_the_jar, _nobody_steals, _friend_later, _a_station, _sets_it_up, _todays_cut, _cut_in_the_basket, _in_a_pot, _nobody_at_the_cart, _saved, _hours, _everybody_gone]
 
 
 func opens(shop: String) -> void:
@@ -79,7 +79,17 @@ func _every_ware() -> void:
 		else:
 			check("%s: a crate at the cart" % id, Pantry.lines().has(id))
 	print("       everything together: %d coins" % sum)
-	check("what is bought and what is given is not the same yet", y().next_one() == "sack_1", y().next_one())
+	check("travelers bring none of it", y().next_one() == "cushions", y().next_one())
+	var both := []
+	for one: Dictionary in Worth.gifts():
+		if not one.has("shop") and not one.has("gone") and not one.has("parts"):
+			both.append_array(one.get("foods", []).filter(func(f: String) -> bool: return Worth.WARES.has(f)))
+	check("no food is in a shop and in a traveler's sack", both.is_empty(), both)
+	for c_: Array in Worth.CUTS:
+		var kind: String = c_[0]
+		check("%s: a food that is cut and cooked like any other" % kind, Foods.has(kind) and Larder.has(kind) and Cards.all.has("ware_" + kind) and Foods.whole(kind).volume > 1e-4, [Foods.has(kind), Larder.has(kind)])
+		var all: Dictionary = Flavour.of(kind, Cards.all[kind].mass * 1000.0)
+		check("  all of it brings ten units", absf(all.cut - 10.0) < 0.1, all)
 
 
 func y() -> Gifts:
@@ -320,6 +330,116 @@ func _sets_it_up() -> void:
 	check("the hand would cut the rope", f.job in ["cut", "untie", "rope"], f.job)
 	await click()
 	check("the rope is off", await until(func() -> bool: return y().slots[i].get("how", "") == "loose", 4.0), y().slots[i])
+
+
+## the days go round and one piece lies on the best place
+func _todays_cut() -> void:
+	var day: Day = k.get_node("Day")
+	day.set_to(12.0, 1)
+	day.running = false
+	await opens("butcher")
+	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
+	await until(func() -> bool: return on_shelf("cut_hen") != null, 3.0)
+	check("on the first day it is a hen", s._cut == "cut_hen" and m.cut() == "cut_hen" and on_shelf("cut_hen") != null, [s._cut, s.stock])
+	var seen := []
+	for d in range(1, 9):
+		day.set_to(12.0, d)
+		await until(func() -> bool: return on_shelf(Worth.cut_of(d)) != null, 3.0)
+		var it := on_shelf(Worth.cut_of(d))
+		seen.append(it.kind.trim_prefix("ware_cut_") if it else "")
+		var b := it.global_transform * it.skin.mesh.get_aabb()
+		var lies := s._best.origin
+		check("day %d: %s lies on its place" % [d, seen[-1]], absf(b.position.y - lies.y) < 0.004 and Vector2(b.get_center().x - lies.x, b.get_center().z - lies.z).length() < 0.02, [b, lies])
+		print("       %s: %.2f x %.2f x %.2f m, %.1f kg" % [seen[-1], b.size.x, b.size.y, b.size.z, it.mass])
+		check("  and only that one", k.items.filter(func(o: Item) -> bool: return o.kind.begins_with("ware_cut_")).size() == 1)
+	check("seven days, then again", seen.slice(0, 7).all(func(n: String) -> bool: return seen.count(n) == (2 if n == "hen" else 1)) and seen[7] == seen[0], seen)
+	day.set_to(12.0, 5)
+	await until(func() -> bool: return on_shelf("cut_lamb_leg") != null, 3.0)
+	has_coins(50)
+	var it := await grab("cut_lamb_leg")
+	check("a leg of lamb in the hand", f.hand().held == it and it.kind == "ware_cut_lamb_leg", f.hand().held)
+	check("the slate says 20", s._slates.cut[2] == "20", s._slates.cut[2])
+	await wait(1.5)
+	check("there is only one of it", k.items.filter(func(o: Item) -> bool: return o.kind == it.kind).size() == 1)
+	await onto_tray()
+	check("it is weighed", s.on_tray == ["cut_lamb_leg"] and s.sum() == 20, s.on_tray)
+	await press_purse()
+	await click()
+	await until(func() -> bool: return s.on_tray.is_empty(), 5.0)
+	await wait(0.3)
+	var mine := k.items.filter(func(o: Item) -> bool: return o.kind == "cut_lamb_leg")
+	check("paid: now it is food, on the same place", mine.size() == 1 and mine[0] is Limb and s.over_tray(mine[0].global_position) and e.coins == 30, [mine, e.coins])
+	check("the best place is empty for today, and so is its slate", m.cut() == "" and s._slates.cut[2] == "", s._slates.cut[2])
+	await wait(1.6)
+	check("nobody puts another one there", on_shelf("cut_lamb_leg") == null and s.on_tray.is_empty(), s.stock)
+	check("the shop doesn't count it any more", not m.strange(mine[0]))
+	await at(mine[0].global_position, 0.1, 0.05)
+	await click()
+	await wait(0.6)
+	check("one can take it", f.hand().held == mine[0], f.hand().held)
+	await stand(AT.x, AT.y + 6.0, Vector3(AT.x, 1.0, AT.y + 9.0))
+	await wait(1.0)
+	check("and walk away with it", f.hand().held == mine[0])
+	day.set_to(12.0, 6)
+	await wait(0.2)
+	check("also the next day", f.hand().held == mine[0] and m.cut() == "cut_goat_shoulder", m.cut())
+	await stand(AT.x, AT.y + 1.0, Vector3(AT.x, 1.0, AT.y))
+	k.release(f.hand())
+	await wait(0.5)
+	await stand(0.0, 2.0, Vector3(0, 1, 0))
+	check("who forgets it in the shop finds it at the cart", await until(func() -> bool: return is_instance_valid(mine[0]) and mine[0].global_position.distance_to(Market.cut_home().origin) < 0.3, Stall.LEAVES + 6.0), mine[0].global_position if is_instance_valid(mine[0]) else "gone")
+
+
+func _cut_in_the_basket() -> void:
+	var day: Day = k.get_node("Day")
+	day.set_to(12.0, 8)
+	has_coins(40)
+	var t: Trug = k.items.filter(func(i: Item) -> bool: return i is Trug)[0]
+	t.things.clear()
+	await wear()
+	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
+	await until(func() -> bool: return on_shelf("cut_hen") != null, 4.0)
+	await wait(0.4)
+	await grab("cut_hen")
+	check("a whole hen hops into the basket", t.things.map(func(d: Dictionary) -> String: return d.kind) == ["ware_cut_hen"], [t.things, f.hand().held])
+	await onto_tray()
+	await until(func() -> bool: return s.on_tray == ["cut_hen"], 3.0)
+	check("the basket on the balance", s.on_tray == ["cut_hen"], s.on_tray)
+	m.pay(s, 10)
+	await until(func() -> bool: return s.on_tray.is_empty(), 3.0)
+	check("paid, it is a hen for the pot", t.things.map(func(d: Dictionary) -> String: return d.kind) == ["cut_hen"] and e.coins == 30, [t.things, e.coins])
+	await at(t.global_position + Vector3.UP * 0.33, 0.1, 0.05)
+	await click()
+	await wait(0.8)
+	await stand(AT.x, AT.y + 6.0, Vector3(AT.x, 1.0, AT.y + 9.0))
+	await wait(1.0)
+	check("nobody takes it back on the way", t.things.size() == 1, t.things)
+	check("the save knows both pieces", m.keep() == {sold = 8, cuts = ["cut_lamb_leg", "cut_hen"]} or m.keep() == {sold = 8, cuts = ["cut_hen", "cut_lamb_leg"]}, m.keep())
+	var had := m.keep()
+	for i: Item in k.items.duplicate():
+		if i.kind == "cut_lamb_leg":
+			k.remove_item(i.id)
+	t.things.clear()
+	m.kept(had)
+	await wait(0.2)
+	check("and a newer game lays them at the cart", m.keep().cuts.size() == 2 and k.items.filter(func(i: Item) -> bool: return i.kind.begins_with("cut_")).all(func(i: Item) -> bool: return i.global_position.length() < 2.0), m.keep())
+
+
+## it is cooked like other meat, and whoever likes it pays more
+func _in_a_pot() -> void:
+	var soup := {what = "soup", how = "pot", grams = 420.0, heat = 65.0, cool = false, thick = 0.2, cloud = 0.3, colour = Color(0.6, 0.4, 0.2), raw = 0.0, right = 1.0, over = 0.0, burnt = 0.0, muddy = 0.0, word = "good",
+		taste = {salt = 0.8, sweet = 1.0, savoury = 1.0}, lumps = 0.0, kinds = {broth = 0.6, carrot = 0.2, lamb = 0.2}, biggest = 2.0, dry = 0.0, fills = 0.8, bad = "", parts = []}
+	var plain := Judge.judge(soup, {})
+	var with := Judge.judge(soup.merged({cut = 0.2}), {})
+	check("a good dish with it pays two more", with.coins == plain.coins + 2 and plain.coins == Worth.PRICE.soup, [plain.coins, with.coins])
+	check("and they say so", with.line in Judge.CUT, with.line)
+	check("a thin slice in a big pot doesn't", Judge.judge(soup.merged({cut = 0.01}), {}).coins == plain.coins)
+	check("nor when it isn't good", Judge.judge(soup.merged({cut = 0.2, burnt = 0.5}, true), {}).coins == Judge.judge(soup.merged({burnt = 0.5}, true), {}).coins)
+	check("a child pays one more", Judge.judge(soup.merged({cut = 0.2}), {}, "kid_pot").coins == Judge.judge(soup, {}, "kid_pot").coins + 1)
+	var pot := k.thing(k.items.filter(func(i: Item) -> bool: return i.kind == "pot")[0].id)
+	var soups: Liquids = k.get_node("Liquids")
+	var b: Brew = soups.brews[pot.id]
+	print("       in the pot: ", b.parts, " ", b.melted)
 
 
 func _nobody_at_the_cart() -> void:

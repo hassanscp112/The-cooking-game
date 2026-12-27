@@ -62,15 +62,25 @@ static func big(g: Dictionary) -> bool:
 	return g.has("parts") or g.has("foods")
 
 
-## the next thing somebody brings, "" if everything is there
+## the next thing somebody brings, "" if everything is there. What a shop sells the cooks get themselves
 func next_one() -> String:
 	for g: Dictionary in Worth.gifts():
-		if g.id in owned or slots.any(func(s: Dictionary) -> bool: return s.get("id", "") == g.id) or everything and big(g):
+		if g.has("shop") or _known(g) or g.id in owned or slots.any(func(s: Dictionary) -> bool: return s.get("id", "") == g.id) or everything and big(g):
 			continue
 		var after: Variant = g.get("after", [])
 		if there(g) and (everything or (after if after is Array else [after]).all(func(a: String) -> bool: return a in owned or not there(Worth.gift(a)))):
 			return g.id
 	return ""
+
+
+## a sack with nothing in it that isn't here already, or on its way: another one brought it, or a shop had it
+func _known(g: Dictionary) -> bool:
+	if g.has("parts") or not g.has("foods"):
+		return false
+	var here := []
+	for id: String in owned + slots.map(func(s: Dictionary) -> String: return s.get("id", "")):
+		here.append_array(Worth.gift(id).get("foods", []))
+	return g.foods.all(func(k: String) -> bool: return k in here)
 
 
 ## an empty place by the road, -1 if both are taken
@@ -599,8 +609,17 @@ func _set_up(i: int, at: Transform3D, ids: PackedInt32Array) -> void:
 	if id not in owned:
 		owned.append(id)
 	_unwrap(at, g.get("look", "Crate"))
+	if i < BY_ROAD and g.has("brought"):                     # an older cart: a traveler had it with everything
+		_as_brought(g)
+		g = g.merged({foods = g.get("foods", []) + g.brought}, true)
 	give(g, ids)
 	came.emit(id)
+
+
+func _as_brought(g: Dictionary) -> void:
+	for k: String in g.get("brought", []):
+		if Worth.BOUGHT + k not in owned:
+			owned.append(Worth.BOUGHT + k)
 
 
 ## what it is, from now on part of the cart
@@ -671,6 +690,13 @@ func begin(c: Dictionary, laid: bool) -> void:
 		clear()
 		everything = c.get("everything", Saved.everything)
 		owned.assign(c.get("owned", []))
+		if not c.has("shops"):                               # from before there were shops: it keeps all it has
+			for id: String in owned.duplicate():
+				_as_brought(Worth.gift(id))
+		if everything:                                       # and a full cart has all they sell, its bowls too
+			for g: Dictionary in Worth.gifts():
+				if g.has("shop") and not big(g) and g.id not in owned and not c.get("slots", []).any(func(s: Array) -> bool: return s and s[0] == g.id):
+					owned.append(g.id)
 		var titles := kitchen_titles()
 		kitchen.only_parts(titles)
 		var pantry := kitchen.get_node_or_null("Pantry") as Pantry
@@ -715,7 +741,7 @@ func kitchen_titles() -> Array:
 
 ## `coming`: with those that are still on somebody's back; when the cart begins again without its travelers they stand by the road
 func keep(coming := false) -> Dictionary:
-	return {everything = everything, owned = Array(owned.duplicate()), slots = slots.map(func(s: Dictionary) -> Array: return [s.id, s.paid, "waits" if s.how == "comes" and not coming else s.how, s.by] if s else [])}
+	return {everything = everything, shops = true, owned = Array(owned.duplicate()), slots = slots.map(func(s: Dictionary) -> Array: return [s.id, s.paid, "waits" if s.how == "comes" and not coming else s.how, s.by] if s else [])}
 
 
 func _put_back(list: Array) -> void:

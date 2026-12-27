@@ -54,6 +54,10 @@ static func build(k: Kitchen, shop: String, at: Vector3, yaw: float) -> StandInS
 		var tag: bool = Worth.WARES[ids[i]].has("gift")
 		n.call(("tag_" if tag else "ware_") + ids[i], Vector3(x, y + (0.06 if tag else 0.0), z), Basis(Vector3.UP, -side * PI / 2))
 		n.call("price_" + ids[i], Vector3(x - side * 0.15, y - 0.05, z), Basis(Vector3.UP, -side * PI / 2))
+	if shop == "butcher":
+		r._board(Vector3(-1.45, 0.78, 0.45), Vector3(0.20, 0.02, 0.32))
+		n.call("ware_cut", Vector3(-1.45, 0.80, 0.45), Basis(Vector3.UP, PI / 2))
+		n.call("price_cut", Vector3(-1.26, 0.75, 0.45), Basis(Vector3.UP, PI / 2))
 	return r
 
 

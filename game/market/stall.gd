@@ -3,6 +3,7 @@ extends Node3D
 ## One shop: its shelves, the balance on its counter, and who is told about it. Made by Market.open_stall() from the empty nodes in `root`:
 ##   ware_<id>   how the top one of these lies, on the shelf        price_<id>  where its small slate goes
 ##   tag_<id>    the same for a station: there hangs its wooden tag  rope_<id>   where the station itself hangs, its middle
+##   ware_cut, price_cut    only at the butcher's: the best place, for today's cut
 ##   plank       what turns, round its own z                         tray, bowl  on the plank: goods on one side, coins on the other
 ##   slate       what is still missing                               keeper      where it stands, looking at whoever buys       door
 ##   purse       where the cooks' purse lies while one of them is in the shop, on the counter; without it: beside the tray
@@ -62,6 +63,8 @@ var _pouch_t := 0.0                                          # 0 upright .. 1 up
 var _none := false                                           # it is empty
 var _lies := Transform3D()                                   # where it lies
 var _have := []                                             # its little tag: picture, texture, what stands on it
+var _best := Transform3D()                                   # where today's cut lies
+var _cut := ""                                               # and which one it is
 var _dish := AnimatableBody3D.new()                          # one can point at the bowl
 
 
@@ -84,7 +87,10 @@ func _ready() -> void:
 	var spots: Array[Vector2] = []
 	for n: Node in root.find_children("*", "Node3D", true, false):
 		var id := str(n.name).trim_prefix("ware_").trim_prefix("tag_")
-		if id != str(n.name) and Worth.WARES.get(id, {}).get("shop", "") == shop:
+		if str(n.name) == "ware_cut":
+			_best = (n as Node3D).global_transform.orthonormalized()
+			spots.append(Vector2(_best.origin.x, _best.origin.z))
+		elif id != str(n.name) and Worth.WARES.get(id, {}).get("shop", "") == shop:
 			wares[id] = (n as Node3D).global_transform.orthonormalized()
 			spots.append(Vector2(wares[id].origin.x, wares[id].origin.z))
 		elif str(n.name) in ["door", "keeper", "tray"]:
@@ -101,10 +107,14 @@ func _ready() -> void:
 		_side = signf(_plank.to_local(_tray.global_position).x) if _tray and _plank.to_local(_tray.global_position).x else 1.0
 	if _tray:
 		_counter()
+	_todays()
 	for id: String in wares:
 		var at := root.find_child("price_" + id, true, false) as Node3D
 		if at:
 			_slates[id] = _slate(at, 0.7)
+	var best := root.find_child("price_cut", true, false) as Node3D
+	if best:
+		_slates.cut = _slate(best, 0.8)
 	var sum := root.find_child("slate", true, false) as Node3D
 	if sum:
 		_slates[""] = _slate(sum, 1.0)
@@ -243,13 +253,14 @@ func bowl_at() -> Vector3:
 ## what of this shop such a thing is, "" if nothing
 func ware_of(kind: String) -> String:
 	var id := kind.trim_prefix("ware_")
-	return id if wares.has(id) and Market.kind_of(id) == kind else ""
+	return id if (wares.has(id) or Worth.ware(id).has("cut") and Worth.ware(id).shop == shop) and Market.kind_of(id) == kind else ""
 
 
 # ------------------------------------------------------------ the host looks after it
 
 func _physics_process(_dt: float) -> void:
 	_turn_plank()
+	_todays()
 	if not kitchen.host() or (Engine.get_physics_frames() + get_index()) % ASKS != 0:
 		return
 	var dt := ASKS / float(Engine.physics_ticks_per_second)
@@ -265,14 +276,43 @@ func _physics_process(_dt: float) -> void:
 		_clear_away()
 
 
+## A new day, a new piece on the best place. Every device does that by itself
+func _todays() -> void:
+	var c := Worth.cut_of(Day.number) if _best != Transform3D() else ""
+	if c == _cut:
+		return
+	if kitchen.thing(stock.get(_cut, -1)) and kitchen.thing(stock[_cut]).shelved:
+		kitchen.remove_item(stock[_cut])
+	stock.erase(_cut)
+	wares.erase(_cut)
+	_cut = c
+	if c:
+		wares[c] = _best * _lying(c)
+	_draw_slates()
+
+
+## its middle over the middle of the place, its long side along it
+static func _lying(id: String) -> Transform3D:
+	var card: Dictionary = Cards.all[id]
+	var b := Basis.from_euler(card.get("lay", Vector3.ZERO) * PI / 180.0)
+	var box := Foods.skin(id).get_aabb()
+	var now := Transform3D(b, Vector3.ZERO) * box
+	if now.size.z > now.size.x:
+		b = Basis(Vector3.UP, PI * 0.5) * b
+		now = Transform3D(b, Vector3.ZERO) * box
+	return Transform3D(b, -Vector3(now.get_center().x, now.position.y, now.get_center().z))
+
+
 func _fill(dt: float) -> void:
 	for id: String in wares:
+		if id == _cut and id != market.cut():                # it is sold: come back tomorrow
+			continue
 		var it := kitchen.thing(stock.get(id, -1))
 		if it and it.shelved:
 			_gone[id] = 0.0
 			continue
 		_gone[id] = _gone.get(id, SOON) + dt
-		if _gone[id] >= SOON and _about(id).size() < LOOSE:
+		if _gone[id] >= SOON and _about(id).size() < (LOOSE if id != _cut else 1):
 			_gone[id] = 0.0
 			market.all(market.puts, [shop, id, market.number()])
 
@@ -280,7 +320,7 @@ func _fill(dt: float) -> void:
 ## those of one ware that somebody has taken from the shelf
 func _about(id: String) -> Array:
 	var kind := Market.kind_of(id)
-	return kitchen.items.filter(func(it: Item) -> bool: return it.kind == kind and not it.shelved and Vector2(it.global_position.x, it.global_position.z).distance_to(centre) < wide + LOST)
+	return kitchen.items.filter(func(it: Item) -> bool: return (it.kind == kind and not it.shelved or id == _cut and it is Trug and it.things.any(func(e: Dictionary) -> bool: return e.kind == kind)) and Vector2(it.global_position.x, it.global_position.z).distance_to(centre) < wide + LOST)
 
 
 func _weigh() -> void:
@@ -319,11 +359,13 @@ func take(n: int) -> void:
 func _sell() -> void:
 	var ids := on_tray.duplicate()
 	for id: String in ids:
-		if Worth.WARES[id].has("gift"):
-			market.gifts().deliver(Worth.WARES[id].gift)
+		if Worth.ware(id).has("gift"):
+			market.gifts().deliver(Worth.ware(id).gift)
 	market.all(market.sold, [shop, ids])
 	for it: Item in kitchen.items.duplicate():               # the keeper takes tags and jars: what they stand for is at the cart
 		if it.holders.is_empty() and it.kind.begins_with("ware_") and ware_of(it.kind) in ids and over_tray(it.global_position):
+			if Worth.ware(ware_of(it.kind)).has("cut"):
+				market.all(market.hands_over, [ware_of(it.kind), kitchen.new_id(), it.global_transform])
 			kitchen.vanish(it, true)
 
 
@@ -348,9 +390,12 @@ func _nobody_steals() -> void:
 
 ## Nobody is here any more: what lies about goes, and the shelves are only for the eye
 func _clear_away() -> void:
+	for it: Item in kitchen.items.duplicate():               # what is paid and forgotten is brought to the cart
+		if it is Food and it.kind.begins_with("cut_") and it.holders.is_empty() and it.inside == null and Vector2(it.global_position.x, it.global_position.z).distance_to(centre) < wide + LOST:
+			kitchen.go_home(it)
 	for id: String in wares:
 		for it: Item in _about(id):
-			if it.holders.is_empty():
+			if it.holders.is_empty() and not it is Trug:
 				kitchen.vanish(it)
 		if kitchen.thing(stock.get(id, -1)):
 			kitchen.vanish(kitchen.thing(stock[id]))
@@ -396,12 +441,13 @@ func on_sold(ids: Array) -> void:
 		if it is Trug and it.worn == 0 and over_tray(it.global_position):
 			for id: String in ids:
 				while Market.kind_of(id).begins_with("ware_") and it.pop(Market.kind_of(id)):
-					pass
+					if Worth.ware(id).has("cut"):
+						it.add(id)
 	_draw_slates()
 	Sfx.play("coins", bowl_at(), 0.6)
 	tell("paid")
 	for id: String in ids:
-		if Worth.WARES[id].has("gift"):
+		if Worth.ware(id).has("gift"):
 			tell("lets_down", [id])
 
 
@@ -570,7 +616,7 @@ func _slate(at: Node3D, big: float) -> Array:
 func _draw_slates() -> void:
 	for id: String in _slates:
 		var s: Array = _slates[id]
-		var say := ("" if sum() == 0 else str(left())) if id == "" else "have" if market.has(id) else str(Market.price(id))
+		var say := ("" if sum() == 0 else str(left())) if id == "" else (str(Market.price(_cut)) if market.cut() else "") if id == "cut" else "have" if market.has(id) else str(Market.price(id))
 		if s[2] == say:
 			continue
 		s[2] = say

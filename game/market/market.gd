@@ -25,6 +25,7 @@ var stalls := {}                                             # name -> Stall
 var _next := FIRST
 var _told := {}                                              # what is known of shops this device hasn't opened yet
 var _asked := 0                                              # coins the host hasn't answered yet
+var _cut_sold := 0                                           # the day on which the last one was sold
 
 
 func _init() -> void:
@@ -52,6 +53,14 @@ static func _cards() -> void:
 			elif not c.get("two", false):                     # and small ones fit into the basket
 				c.trug = true
 			Cards.all[kind] = c
+	for c: Array in Worth.CUTS:
+		if Cards.all.has(c[0]) and not Cards.all.has("ware_" + c[0]):
+			var it: Dictionary = Cards.all[c[0]].duplicate()
+			it.own = "res://market/cut.gd"
+			it.trug = true
+			it.erase("food")
+			it.erase("goes_in")
+			Cards.all["ware_" + c[0]] = it
 
 
 ## how this one lies on the shelf: a food as itself, everything else as its own thing
@@ -60,14 +69,14 @@ static func kind_of(id: String) -> String:
 
 
 static func price(id: String) -> int:
-	return Worth.WARES.get(id, {}).get("price", 0)
+	return Worth.ware(id).get("price", 0)
 
 
 ## do the cooks have it already? Then it costs nothing any more
 func has(id: String) -> bool:
-	var w: Dictionary = Worth.WARES.get(id, {})
+	var w := Worth.ware(id)
 	var g := gifts()
-	if w.is_empty() or g == null:
+	if w.is_empty() or g == null or w.has("cut"):            # that one is bought again and again
 		return false
 	if not w.has("gift"):
 		var p := kitchen.get_node_or_null("Pantry") as Pantry
@@ -78,6 +87,11 @@ func has(id: String) -> bool:
 ## is this from a shop, and not paid?
 func strange(it: Item) -> bool:
 	return it.id >= FIRST and it.id <= LAST and not has(it.kind.trim_prefix("ware_"))
+
+
+## What the butcher has today and nobody has bought yet, "" if it is gone
+func cut() -> String:
+	return Worth.cut_of(Day.number) if _cut_sold != Day.number else ""
 
 
 func evening() -> Evening:
@@ -184,13 +198,27 @@ func paid(shop: String, n: int, all_in: int, left: int) -> void:
 func sold(shop: String, ids: Array) -> void:
 	var g := gifts()
 	for id: String in ids:
-		if g and not Worth.WARES[id].has("gift"):
+		if Worth.ware(id).has("cut"):
+			_cut_sold = Day.number
+		elif g and not Worth.ware(id).has("gift"):
 			if Worth.BOUGHT + id not in g.owned:
 				g.owned.append(Worth.BOUGHT + id)
 			g.give(Worth.gift(Worth.BOUGHT + id), PackedInt32Array())
 		bought.emit(id)
 	if stalls.has(shop):
 		stalls[shop].on_sold(ids)
+
+
+## The keeper hands it over: from now on it is food like any other. In the basket it is that by itself, see Stall.on_sold()
+@rpc("authority", "reliable")
+func hands_over(kind: String, id: int, at: Transform3D) -> void:
+	if kitchen.thing(id) == null:
+		kitchen.make(kind, id, at).home = cut_home()
+
+
+## Where one goes that somebody forgot, in the shop or on the way: onto the counter of the cart. Nobody loses what is paid
+static func cut_home() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, 0.5), Vector3(0.62, Kitchen.TOP + 0.10, 0.28))
 
 
 ## what is unpaid and leaves the shop hops back: out of a basket, or a thing by itself
@@ -267,10 +295,34 @@ func inside() -> int:
 	return stalls.values().reduce(func(n: int, s: Stall) -> int: return n + s.inside, 0)
 
 
+# ------------------------------------------------------------ the save: a piece one didn't cook keeps until one does, also with another version of the game
+
+func keep() -> Dictionary:
+	var cuts := []
+	for it in kitchen.items:
+		if it is Food and it.kind.begins_with("cut_") and it.cuts == 0 and it.root == it.id:
+			cuts.append(it.kind)
+		elif it is Trug:
+			for e: Dictionary in it.things:
+				if (e.kind as String).begins_with("cut_"):
+					cuts.append(e.kind)
+	return {sold = _cut_sold, cuts = cuts}
+
+
+func kept(w: Dictionary) -> void:
+	_cut_sold = int(w.get("sold", 0))
+	var here: Array = keep().cuts
+	for kind: String in w.get("cuts", []):
+		if kind in here:
+			here.erase(kind)
+		elif Cards.all.has(kind):
+			hands_over(kind, kitchen.new_id(), cut_home())
+
+
 # ------------------------------------------------------------ friends who come later. What lies on the shelves are things like all others
 
 func pack() -> Dictionary:
-	var out := {}
+	var out := {"" = _cut_sold}
 	for shop: String in stalls:
 		out[shop] = stalls[shop].pack()
 	return out
@@ -279,7 +331,10 @@ func pack() -> Dictionary:
 func unpack(w: Dictionary) -> void:
 	_asked = 0
 	_told = {}
+	_cut_sold = w.get("", 0)
 	for shop: String in w:
+		if shop == "":
+			continue
 		if stalls.has(shop):
 			stalls[shop].unpack(w[shop])
 		else:

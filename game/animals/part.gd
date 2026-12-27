@@ -24,6 +24,9 @@ const SPECIES := {
 	mangar = {meat = "mangar", tastes = {all = "carp"}, holds = {middle = ["front"], loin = ["tail"]}, look = FISH, fish = true},
 }
 const DIR := "res://animals/"
+## What the butcher of the village has for one day, see CUTS in evening/worth.gd: the same parts under a name of their own, so that one still knows it
+## in the soup (cooking/larder.gd). A bird is all of it in one piece: `grows` puts its parts together, and a knife goes through it anywhere
+const CUTS := {cut_hen = "hen", cut_lamb_ribs = "lamb_ribs", cut_duck = "duck", cut_veal_shoulder = "veal_shoulder", cut_lamb_leg = "lamb_leg", cut_goat_shoulder = "goat_shoulder", cut_goat_leg = "goat_leg"}
 
 var cards := {}
 var foods := {}
@@ -34,6 +37,8 @@ var same := {}                                               # for the larder: t
 func _init() -> void:
 	for s: String in SPECIES:
 		_read(s, SPECIES[s])
+	for k: String in CUTS:
+		_cut(k)
 
 
 func _read(s: String, about: Dictionary) -> void:
@@ -94,6 +99,27 @@ func _read(s: String, about: Dictionary) -> void:
 		var s15: Array = file.parts[1].spine[14]
 		end = plan[1].at * Vector3(s15[0], s15[1], file.parts[1].ends[1])
 		cards[s].grips = [{bar = Vector3(0, end.y, hi.z - 0.002), to = Vector3(0, end.y, hi.z - 0.046), r = 0.018, back = Vector3(0, 1, 0), diag = 10.0}]
+
+
+func _cut(k: String) -> void:
+	var of: String = CUTS[k]
+	if not SPECIES.has(of):
+		cards[k] = cards[of].duplicate()
+		foods[k] = foods[of].duplicate()
+		shapes[k] = shapes[of]
+		same[k] = same[of]
+		return
+	var bird: Dictionary = cards[of]
+	var body: String = SPECIES[of].meat + "_breast"
+	cards[k] = cards[body].duplicate()
+	cards[k].erase("own")
+	cards[k].merge({mass = bird.mass, solid = bird.solid, grips = bird.grips, trug = true}, true)
+	foods[k] = foods[body].duplicate()
+	for w: String in ["net", "sheet", "bone", "joint"]:
+		foods[k].erase(w)
+	foods[k].grows = DIR + "whole_%s.gd" % of
+	shapes[k] = shapes[body]
+	same[k] = same[body]
 
 
 ## a whole one is carried by its legs, one hand in front and one behind: where a shank is thin enough for a fist
