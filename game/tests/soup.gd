@@ -371,7 +371,7 @@ func _pieces() -> void:
 	var top: float = l.tops[pot.id].high
 	for f in heap:
 		var mid := f.global_transform * f.skin.mesh.get_aabb().get_center()
-		check("a piece of %s swims" % f.kind, inside(f, pot) and absf(mid.y - top) < 0.04, [f.id, mid.y - top, f.global_position - pot.global_position])
+		check("a piece of %s swims" % f.kind, inside(f, pot) and absf(mid.y - top) < 0.04, [f.id, mid.y - top, f.global_position - pot.global_position, f.afloat, f.sleeping, l.bits.things[f.id].heap if l.bits.things.has(f.id) else -1.0, l.bits.things[f.id].ride if l.bits.things.has(f.id) else -1.0])
 	await wait(6.0)
 	for kind: String in ["mushroom", "meat"]:
 		check("%s gives its own colour away" % kind, l.brews[pot.id].parts.has(kind), l.brews[pot.id].parts)

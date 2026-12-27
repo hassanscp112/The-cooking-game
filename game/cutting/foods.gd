@@ -43,13 +43,14 @@ class_name Foods
 
 static var ALL := {
 	carrot = {axis = 2, hard = 0.010, skins = 0, snap = 0.34, glide = 0.8, saw = false, opens = 0.10, falls = 1.0, out = Color(0.95, 0.55, 0.18), juice = 0.30, density = 1020.0, spray = 0.10, wet = Color(0.98, 0.62, 0.25), sound = "carrot", leaf = 0.0845, dots = 96.0},
-	onion = {axis = 1, paper = true, hard = 0.004, skins = 7, snap = 1.0, glide = 0.9, saw = false, opens = 0.07, falls = 0.8, out = Color(0.93, 0.86, 0.62), juice = 0.55, density = 960.0, spray = 0.22, wet = Color(0.95, 0.93, 0.80), sound = "onion"},
-	mushroom = {axis = 1, hard = 0.0, skins = 0, snap = 1.0, glide = 1.25, saw = false, opens = 0.05, falls = 0.7, out = Color(0.55, 0.40, 0.25), juice = 0.08, density = 700.0, spray = 0.0, sound = "soft", browns = 0.6, dark = Color(0.27, 0.15, 0.07), light = Color(0.70, 0.49, 0.27), dots = 96.0},
+	onion = {axis = 1, paper = true, hard = 0.004, skins = 7, snap = 1.0, glide = 0.9, saw = false, opens = 0.07, falls = 0.8, out = Color(0.93, 0.86, 0.62), juice = 0.55, density = 960.0, spray = 0.22, wet = Color(0.95, 0.93, 0.80), sound = "onion",
+		browns = 0.36, dark = Color(0.60, 0.34, 0.15), light = Color(0.95, 0.80, 0.47)},
+	mushroom = {axis = 1, hard = 0.0, skins = 0, snap = 1.0, glide = 1.25, saw = false, opens = 0.05, falls = 0.7, out = Color(0.55, 0.40, 0.25), juice = 0.08, density = 700.0, spray = 0.0, sound = "soft", hollow = true, browns = 0.6, dark = Color(0.27, 0.15, 0.07), light = Color(0.70, 0.49, 0.27), dots = 96.0},
 	potato = {axis = 2, hard = 0.007, skins = 0, snap = 0.86, glide = 0.62, saw = false, opens = 0.06, falls = 0.8, out = Color(0.88, 0.82, 0.60), juice = 0.42, density = 1080.0, spray = 0.05, wet = Color(0.93, 0.90, 0.76), sound = "dense",
 		done = Color(0.98, 0.91, 0.70), pale = 0.35, tint = Color(1.0, 0.97, 0.84)},
 	beetroot = {axis = 2, hard = 0.016, skins = 0, snap = 0.55, glide = 0.50, saw = false, opens = 0.09, falls = 0.9, out = Color(0.52, 0.04, 0.14), juice = 0.60, density = 1060.0, spray = 0.16, wet = Color(0.50, 0.03, 0.13), sound = "hard",
 		stain = Color(0.36, 0.015, 0.075), leaf = 0.0375, done = Color(0.86, 0.66, 0.74), pale = 0.62, lift = 3.2, tint = Color(1.0, 0.72, 0.70)},
-	meat = {axis = 2, hard = 0.004, skins = 0, snap = 1.0, glide = 0.10, saw = true, opens = 0.16, falls = 0.45, out = Color(0.62, 0.38, 0.26), juice = 0.70, density = 1050.0, spray = 0.0, sound = "meat", browns = 1.0, dark = Color(0.27, 0.125, 0.06), light = Color(0.66, 0.40, 0.21)},
+	meat = {axis = 2, hard = 0.004, skins = 0, snap = 1.0, glide = 0.10, saw = true, opens = 0.16, falls = 0.45, out = Color(0.62, 0.38, 0.26), juice = 0.70, density = 1050.0, spray = 0.0, sound = "meat", browns = 1.0, fibres = 1.0, dark = Color(0.22, 0.140, 0.100), light = Color(0.47, 0.355, 0.265)},
 }
 
 static func _static_init() -> void:
@@ -112,6 +113,7 @@ static func look(kind: String, cut := false) -> ShaderMaterial:
 		if f.has("browns"):
 			m.set_shader_parameter("done_dark", f.dark)
 			m.set_shader_parameter("done_light", f.light)
+			m.set_shader_parameter("fibres", f.get("fibres", 0.0))
 		m.set_shader_parameter("gloss", f.get("gloss", 0.0))
 		m.set_shader_parameter("seedy", f.get("seedy", 0.0))
 		m.set_shader_parameter("sinks", f.get("sinks", 0.0))

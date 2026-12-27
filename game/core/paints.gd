@@ -54,7 +54,6 @@ const USED := {
 	"liquid/coals.gdshader": [2, 6],
 	"liquid/crust.gdshader": [2, 6],
 	"liquid/drop.gdshader": [7],
-	"liquid/shade.gdshader": [7],
 	"liquid/soft_egg.gdshader": [14],
 	"liquid/soup.gdshader": [0, 2, 4, 6],
 	"liquid/spot.gdshader": [2, 6, 7],
