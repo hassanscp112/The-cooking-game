@@ -85,7 +85,7 @@ def make(name, quick, glb):
     k = seen(p, b)
     v, uv, c, w, tri = corners(p[k], u[k], bl[k], t[k], s[k], l[k])
     can = k.sum()
-    v, uv, c, w, tri = thin(v, uv, c, w, tri, .009, np.isin(t[k][:, 0], (WOOL, ROPE)))
+    v, uv, c, w, tri = thin(v, uv, c, w, tri, .009, np.isin(t[k][:, 0], (WOOL, ROPE)) | np.isin(s[k], list(getattr(b, 'fine', ()))))
     n = np.zeros_like(v) + [0, 1, 0]
     glb.add(name, v, n, uv, tri, glb.material('room'), colours=c, uv2=w)
     if b.water is not None:                                    # it moves, so it is a piece of its own

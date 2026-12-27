@@ -10,7 +10,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAME = os.path.join(HERE, '..', '..', 'game')
-F, C, P, K, A = 'assets/food/%s', 'cutting/art/%s', 'pantry/art/%s', 'kebab/%s', 'animals/%s'
+F, C, P, K = 'assets/food/%s', 'cutting/art/%s', 'pantry/art/%s', 'kebab/%s'
 FOODS = {
     'carrot': (F % 'food.glb', 'Carrot', F % 'carrot.png', 40, 128), 'onion': (F % 'food.glb', 'Onion', F % 'onion.png', 42, 128),
     'mushroom': (F % 'food.glb', 'Mushroom', F % 'mushroom.png', 40, 128), 'potato': (F % 'food.glb', 'Potato', F % 'potato.png', 34, 128),
@@ -23,7 +23,6 @@ FOODS = {
     'lamb': (K % 'food.glb', 'Lamb', K % 'lamb.png', 90, 128), 'tail_fat': (K % 'food.glb', 'Tail_Fat', K % 'tail_fat.png', 70, 128),
     'chicken': (C % 'foods.glb', 'Chicken', C % 'chicken.png', 100, 128), 'bone': (C % 'foods.glb', 'Bone', C % 'bone.png', 66, 128),
     'meat': (F % 'food.glb', 'Meat', F % 'meat.png', 100, 128),
-    'sheep_leg': (A % 'sheep.glb', 'Sheep_leg', A % 'sheep.png', 170, 256), 'sheep_ribs': (A % 'sheep.glb', 'Sheep_ribs', A % 'sheep.png', 200, 256),
 }
 _kept = {}
 
@@ -148,7 +147,8 @@ def model(name):
 
 def tiles():
     """small tiles packed on pictures of 256 x 256. -> (pictures, name -> (picture, x, y, width) in 0..1)"""
-    pages, where, free = [], {}, []
+    import meat
+    pages, where, free = [meat.page()], {}, []                 # the first page belongs to what hangs at the butcher's
     for name, (file, mesh, paint, many, dots) in sorted(FOODS.items(), key=lambda x: -x[1][4]):
         lo, hi = model(name)[3]
         same = next((n for n in where if FOODS[n][2] == paint and np.allclose(where[n][4], lo, atol=.02) and np.allclose(where[n][5], hi, atol=.02)), None)
@@ -164,8 +164,11 @@ def tiles():
         g = (np.arange(n * 3) + .5) / (n * 3)
         X, Y = ((lo[0] + (hi[0] - lo[0]) * g) * W).astype(int) % W, ((lo[1] + (hi[1] - lo[1]) * g) * H).astype(int) % H
         c = big[Y][:, X].reshape(n, 3, n, 3, 3).mean((1, 3))
+        if name == 'tail_fat':                                 # a red streak in it would make bacon of it
+            pink = np.clip((c[..., :1] - c[..., 1:2] - 16) / 8, 0, 1)
+            c = c * (1 - pink) + np.array([198, 184, 160.]) * pink
         c = np.pad(np.asarray(c, float) / 255, ((2, 2), (2, 2), (0, 0)), 'edge')
-        if not free or dots == 256:
+        if not free:
             pages.append(np.zeros((256, 256, 3)))
             spots = [(len(pages) - 1, x, y) for y in range(0, 256, dots) for x in range(0, 256, dots)]
             free = spots + free

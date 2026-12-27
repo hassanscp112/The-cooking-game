@@ -20,7 +20,7 @@ street. A second argument `true` gives the grey version. Walls, roof and door le
 
 ## How it is made: `tools/shops/`
 
-`rooms.py` says where everything stands, `camp.py` carves the camp, `hand.py` and `parts.py` are the tools for it, `foods.py` brings the game's own foods with fewer triangles.
+`rooms.py` says where everything stands, `camp.py` carves the camp, `hand.py` and `parts.py` are the tools for it, `foods.py` brings the game's own foods with fewer triangles, `meat.py` makes what hangs on the butcher's rail (the sheep's own pieces read as bacon from the counter).
 
     python3 tiles.py /mnt/project-files/cc0/scans ../../game/shops/tiles.png     # only after changing a material or a food
     python3 piles.py grocery                                                    # only after changing or moving a heap: lets the food fall

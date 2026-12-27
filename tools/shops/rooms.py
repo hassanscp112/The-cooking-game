@@ -12,6 +12,7 @@ import numpy as np
 
 import camp
 import foods
+import meat
 
 from hand import SOFT, TAU, UP, Bag, Noise, place, step, unit, v3
 from light import Door, Lamp
@@ -436,7 +437,7 @@ def _butcher():
     b.lathe([(.196, 0), (.212, .02), (.208, .058), (.19, .070), (.001, .068)], 16, (-.42, .975, -.735), 'warm', .02, squash=(1.45, 1.))
     b.mark('ware_cut', (-.42, 1.044, -.735), 0)
     b.mark('price_cut', (-.42, .80, z1 + .035), 0)
-    b.mark('boats', (0, .905, zc), 0)                          # small boats of bark go along with the brook: this is how a parcel gets to the other end
+    b.mark('boats', (0, .905, zc), 0)                          # small boats of bark go along with the brook: this is how a cut gets to the other end
     # ---- in front, on the floor: bones in a basket, for soup
     b.basket((1.78, 0, .42), .26, .30, 13, flare=1.14)
     b.drum((1.78, .15, .42), .26, .15)
@@ -456,9 +457,11 @@ def _butcher():
     b.tube([(-2.2, yr, zr), (-.8, yr + .01, zr), (.8, yr, zr), (2.2, yr + .008, zr)], .016, 6, 'iron')
     for x in (-1.95, 0, 1.95):
         b.tube(b.bend([(x, yr + .24, -d - .01), (x, yr + .20, zr - .10), (x, yr + .03, zr - .01), (x, yr - .02, zr)], 2), .013, 5, 'iron')
+    before = Bag.count[0]
     for k, (x, l) in enumerate(((-1.62, .10), (-1.20, .10), (-.52, .10), (-.18, .10), (.55, .10), (.95, .10), (1.42, .10))):
-        b.tube(b.bend([(x, yr + .022, zr - .012), (x, yr + .020, zr + .016), (x, yr - .05, zr + .018), (x, yr - .05 - l, zr + .004), (x, yr - .08 - l, zr - .02), (x, yr - .055 - l, zr - .04)], 2), .0055, 4, 'iron')
+        b.tube(b.bend([(x, yr + .012, zr - .012), (x, yr + .011, zr + .016), (x, yr - .05, zr + .018), (x, yr - .05 - l, zr + .004), (x, yr - .08 - l, zr - .02), (x, yr - .055 - l, zr - .04)], 2), .0085, 4, 'iron')
         b.mark('hook_%d' % k, (x, yr - .075 - l, zr - .012), 0)
+    b.fine = range(before + 1, Bag.count[0] + 1)               # so thin that they would be lost when the shapes are made simpler
     n = 25                                                     # behind it a cloth dyed blue, so that the meat hangs before something clean
     X, Y = np.linspace(-2.28, .26, n), np.array([1.96, 1.72, 1.36, 1.02])
     fold = np.array([.35, .8, 1., 1.15])[:, None] * (.030 * np.sin(X * 11 + .8 * np.sin(X * 3))[None] + .012 * np.sin(X * 27)[None]) + .055
@@ -484,8 +487,8 @@ def _butcher():
     b.stop((1.10, .23, d - .30), (.75, .235, .15))
     b.heap((1.36, .455, d - .30), .36, .185, .055, 'linen', 5, 12, 3, .035, flat=.6)       # with a fleece on it
     # what hangs on the rail: legs and ribs of lamb, a string of garlic between them, bay leaves
-    for k, kind, t in ((0, 'sheep_leg', .55), (1, 'sheep_ribs', -1.35), (3, 'sheep_leg', 2.6), (5, 'sheep_ribs', 1.75)):
-        hang(b, kind, b.marks['hook_%d' % k][0] + UP * .03, t, 1.3)
+    for k, piece, t, lean in ((0, meat.leg(1, .40), -.25, .04), (1, meat.rack(2, 7, .33, .35), .22, -.03), (3, meat.leg(5, .37, -1), .30, -.03), (5, meat.rack(6, 5, .31, .27, -1), -.20, .04)):
+        b.take(piece, place(b.marks['hook_%d' % k][0] + UP * (.055 if k in (1, 5) else .012), t, 0, lean))
     braid(b, b.marks['hook_2'][0] + UP * .02, .52, 'garlic', .032, 11, 3)
     bundle(b, b.marks['hook_4'][0] - UP * .05, .34, .10, 'leaf', 3)
     bundle(b, b.marks['hook_6'][0] - UP * .05, .30, .10, 'moss', 4)
@@ -516,18 +519,8 @@ def _butcher():
     return b
 
 
-def hang(b, kind, at, turn, size=1.):
-    """a piece of meat on a hook: its thin end (its own +z) goes up"""
-    v = foods.model(kind)[0]
-    m = place((0, 0, 0), turn) @ place((0, 0, 0), 0, -math.pi / 2, 0, size)
-    p = v @ m[:3, :3].T
-    top = p[p[:, 1] > p[:, 1].max() - .05].mean(0)
-    m[:3, 3] = np.asarray(at) - top + UP * -.01
-    foods.into(b, kind, m)
-
-
 def boat(b, at, long, turn, laden=True):
-    """a walnut-brown boat cut from one piece of bark, a parcel in it"""
+    """a walnut-brown boat cut from one piece of bark, a piece of beef on leaves in it"""
     s = Bag(int(b.r.integers(1e6)))
     n = 7
     x = np.linspace(-1, 1, n)
@@ -539,8 +532,13 @@ def boat(b, at, long, turn, laden=True):
     g = s.group()
     s.grid(P, U, 'bark', g, flip=False), s.grid(P * [.94, 1, .84] + [0, .006, 0], U, 'warm', g, flip=True)
     if laden:
-        s.plank((-long * .24, .022, 0), (long * .24, .022, 0), long * .30, .045, UP, 'linen', 2, .012, .004, .10)
-        s.ring(np.stack([np.zeros(8), .024 + np.sin(np.linspace(0, TAU, 9)[:-1]) * .026, np.cos(np.linspace(0, TAU, 9)[:-1]) * long * .165], 1), .003, 4, 'rope')
+        for a, x in ((.35, -.05), (1.9, -.10), (3.3, .06), (4.6, .08), (5.7, .02)):
+            d = v3(math.cos(a), .34, math.sin(a) * .8)
+            leaf(s, v3(x * long, .008, 0), d, UP, long * .40, long * .26)
+        p = foods.model('meat')[0]
+        k = long * .54 / np.ptp(p, axis=0).max()
+        mid = (p.min(0) + p.max(0)) / 2
+        foods.into(s, 'meat', place((0, .032, 0), 1.45) @ place(-mid * k, 0, 0, 0, k))
     b.take(s, place(at, turn))
 
 
