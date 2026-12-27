@@ -6,6 +6,7 @@ extends Node3D
 const MOODS := ["rest", "press", "reach", "fist", "steady", "squeeze", "busy"]      # busy: a friend's, loose fingers like at rest, but it works. See FlatHands.busy()
 const CATCH := 0.10              # seconds a hand takes to settle on what it grabs
 const LEAVE := 0.24              # and to come away from what it held
+const STAYS := 0.25              # seconds
 const LEANS := 0.40              # radians a full cup may lean while it turns in the hand
 const PALM := Vector3(0, -0.045, -0.030)      # about where the middle of a held thing is, seen from the hand
 const WRIST := Vector3(0, 0, 0.054)
@@ -66,6 +67,7 @@ var _grab := 1.0                 # 0..1 the way from one hold of the handle to a
 var _was_so := Transform3D()     # and the one before
 var _ways := [Quaternion(), Quaternion()]      # see _part_way
 var _calm := 0.0                 # seconds since it last changed
+var _since := INF                # when it began to be easier the other way round
 var _so := Transform3D()         # how it is held now, as you see it: `grip` is only what the kitchen reckons with
 var _go := Vector3.BACK          # which way the forearm leaves the wrist, seen from the cook
 var _tries: Array[Vector3] = []  # other ways it could go
@@ -250,6 +252,8 @@ func _keep_level(dt: float) -> void:
 
 ## something falls or runs out of it when it is tipped
 func _spills() -> bool:
+	if Basis.from_euler(held.card.get("lay", Vector3.ZERO) * PI / 180.0).y.y < 0.8:      # it lies on its side anyway
+		return false
 	return held.card.has("dry") or not held.cargo.is_empty() or held.kitchen.ask("pours", held) or held.kitchen.ask("strews", held)
 
 
@@ -301,6 +305,7 @@ func _take_bar(g: Transform3D) -> void:
 	_so = g
 	_regrip(g)
 	_calm = 0.0
+	_since = INF
 	_look = 0.0
 
 
@@ -346,9 +351,15 @@ func _fist(dt: float, at: Transform3D) -> Transform3D:
 	var t := (all * u * _thumb).normalized()
 	var one := _thumb * _end
 	_calm += dt
-	if not sure and _grab >= 1.0 and _beat == 0 and Grips.strain(-t, d, s, side) + Grips.wrong(-t, -one, Vector3.UP) + maxf(_firm(), 0.45 if _calm > 1.2 else 1.6) < Grips.strain(t, d, s, side) + Grips.wrong(t, one, Vector3.UP):      # round the other way it is far easier
+	if not sure and _grab >= 1.0 and _beat == 0:
+		if Grips.strain(-t, d, s, side) + Grips.wrong(-t, -one, Vector3.UP) + maxf(_firm(), 0.45 if _calm > 1.2 else 1.6) >= Grips.strain(t, d, s, side) + Grips.wrong(t, one, Vector3.UP):
+			_since = INF
+		elif _since == INF:                                    # round the other way it is far easier
+			_since = _calm
+	if _calm - _since > STAYS and not sure:                    # and that stays so: a hand on its way to somewhere doesn't let go for a moment and turn round
 		_regrip(_so)
 		_calm = 0.0
+		_since = INF
 		_thumb = -_thumb
 		t = -t
 	var w := (all * _w).normalized()
