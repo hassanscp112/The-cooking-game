@@ -336,7 +336,7 @@ static func _place(g: Dictionary, s: float, near: Vector3, arm: Vector3) -> Tran
 	else:
 		p.z = h.y * n.z
 		p.x = clampf(p.x, -h.x + 0.04, h.x - 0.04)
-	var z := (n + flat * 0.9).normalized()
+	var z := (n + flat * 0.75).normalized()
 	return _at(Basis(Vector3.UP.cross(z), Vector3.UP, z), p - n * 0.035, Vector3(0, -0.0185, -0.048))
 
 

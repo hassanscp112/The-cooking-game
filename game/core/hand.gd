@@ -322,7 +322,8 @@ func _fist(dt: float, at: Transform3D) -> Transform3D:
 	var low := smoothstep(0.075, 0.03, (at * (turn * _on)).y - _floor())         # close over the table it comes from above
 	var flat := d - t * d.dot(t)
 	if _bar.has("loop"):                                       # an arm in line with the loop says nothing about how the hand lies round it: from outside
-		flat += (all * Grips.stands_out(_bar)).normalized() * Grips.ELBOWS
+		var out := (all * Grips.stands_out(_bar)).normalized()
+		flat += out * Grips.ELBOWS * smoothstep(1.50, 1.15, out.angle_to(d))      # but no further than a wrist goes: with a tipped pot the hand rolls after the arm
 		flat -= t * flat.dot(t)
 	var to := flat + above * lerpf(0.25 * smoothstep(-0.30, 0.0, flat.dot(above)), 0.70, low)      # but not against the arm
 	if to.length() > 0.08:
@@ -354,6 +355,24 @@ func _fist(dt: float, at: Transform3D) -> Transform3D:
 const FREE := 0.75               # radians it may point past the shoulder before it does
 
 func _beside_it(dt: float, at: Transform3D) -> Transform3D:
+	return _gives(dt, _round(dt, at))
+
+
+## A job tips it further than a wrist goes: then the hand turns a bit where it touches the thing, as a palm at a pot does
+func _gives(dt: float, g: Transform3D) -> Transform3D:
+	var d := cook.facing() * _go
+	var axis := g.basis.z.cross(d)
+	_give = lerpf(_give, clampf(g.basis.z.angle_to(d) - 0.95, 0.0, 0.60), 1.0 - exp(-dt * 10.0))
+	if _give < 0.001 or axis.length() < 0.05:
+		return g
+	var b := Basis(axis.normalized(), _give) * g.basis
+	return Transform3D(b, g * PALM - b * PALM)
+
+
+var _give := 0.0
+
+
+func _round(dt: float, at: Transform3D) -> Transform3D:
 	var plain := at * grip
 	if _sort < 0:
 		_sort = _how_round()

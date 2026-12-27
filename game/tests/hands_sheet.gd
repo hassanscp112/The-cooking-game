@@ -56,7 +56,7 @@ func _process(dt: float) -> void:
 		w[3] = w[3] + dt if bend > BENDS else 0.0
 		if trace and bend > BENDS:
 			print("TRACE %s %s: %.0f deg, hand %.2v from the head, held at %.2v, wrist %.2v, forearm %.2v" % [_now, h.name, bend, c.facing().inverse() * (h.shown.origin - c.head), h.held.drawn().affine_inverse() * h.shown.origin if h.held else Vector3.ZERO, c.facing().inverse() * h.shown.basis.z, h._go])
-		var over := rad_to_deg(h.shown.basis.z.angle_to(c.shoulder(h.side) - h.shown * Hand.WRIST)) if h.held or h.mood != "rest" else 0.0
+		var over := rad_to_deg(h.shown.basis.z.angle_to(c.shoulder(h.side) - h.shown * Hand.WRIST)) if h.held or h.mood not in ["rest", "reach"] else 0.0        # how it reaches: tests/taking.gd
 		w[6] = w[6] + dt if over > ROUND else 0.0
 		if over <= ROUND or w[6] > 0.12:
 			w[7] = maxf(w[7], over)

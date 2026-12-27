@@ -1233,6 +1233,7 @@ func _lead_with(n: int) -> void:
 	if lead == n:
 		return
 	lead = n
+	_on_top = hand().held == null                              # what waited in that hand it has the way it is carried
 	_l_does = ""
 	_r.turn_to()
 	_l.turn_to()
@@ -1348,6 +1349,8 @@ func _match_grip() -> void:
 
 ## From now on this hand has its thing in another way: the hand goes where it would be then, the short way, and the thing turns in it meanwhile
 func _turns_in_hand(h: Hand, use: Transform3D, secs: float) -> void:
+	if use.is_equal_approx(h.use):
+		return
 	h.aim = h.shown
 	_r.moved_to(cook.global_frame().affine_inverse() * h.shown * use.affine_inverse())
 	cook.kitchen.shift(h, use, secs, true)
