@@ -58,7 +58,7 @@ func _process(dt: float) -> void:
 		w[3] = w[3] + dt if bend > BENDS else 0.0
 		if trace and bend > BENDS:
 			print("TRACE %s %s: %.0f deg, hand %.2v from the head, held at %.2v, wrist %.2v, forearm %.2v" % [_now, h.name, bend, c.facing().inverse() * (h.shown.origin - c.head), h.held.drawn().affine_inverse() * h.shown.origin if h.held else Vector3.ZERO, c.facing().inverse() * h.shown.basis.z, h._go])
-		var over := rad_to_deg(h.shown.basis.z.angle_to(c.shoulder(h.side) - h.shown * Hand.WRIST)) if (h.held or h.mood not in ["rest", "reach"]) and h.shown.origin.distance_to(c.head) > 0.34 else 0.0        # how it reaches: tests/taking.gd. At the mouth the elbow is in front
+		var over := rad_to_deg(h.shown.basis.z.angle_to(c.shoulder(h.side) - h.shown * Hand.WRIST)) if (h.held or h.mood not in ["rest", "reach"]) and h.shown.origin.distance_to(c.head) > 0.34 and (c.facing().inverse() * (h.shown.origin - c.head)).z < 0.0 else 0.0        # how it reaches: tests/taking.gd. At the mouth the elbow is in front, and a long pole drawn back past the hip has it behind
 		var most: float = SEEN.get(_now.get_slice(" ", 1), ROUND)
 		w[6] = w[6] + dt if over > most else 0.0
 		if over <= most or w[6] > 0.12:

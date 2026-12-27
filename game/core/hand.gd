@@ -356,7 +356,7 @@ func _fist(dt: float, at: Transform3D) -> Transform3D:
 			_since = INF
 		elif _since == INF:                                    # round the other way it is far easier
 			_since = _calm
-	if _calm - _since > STAYS and not sure:                    # and that stays so: a hand on its way to somewhere doesn't let go for a moment and turn round
+	if _calm - _since >= (STAYS if _calm < 0.9 else 0.0) and not sure:      # and stays so: a hand that has only just taken hold and is still on its way doesn't let go for a moment and turn round
 		_regrip(_so)
 		_calm = 0.0
 		_since = INF

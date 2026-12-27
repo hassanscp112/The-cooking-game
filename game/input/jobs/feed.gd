@@ -2,6 +2,7 @@ extends HandJob
 ## Holds what is in your hand out to a horse. If it likes it, it is gone. If not, you hear about it.
 
 const LONG := 0.62               # so far your arm goes
+const TOO_LONG := 1.20           # metres
 const FIST := 0.09               # so far your fingers stand out
 
 var _horse: Horse
@@ -17,7 +18,7 @@ func title() -> String:
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held == null or hit.is_empty() or not hit.collider is HorseBody:
 		return null
-	if held is GiantEnd or held.card.get("long", 0.0) > 0.5:       # nobody holds a fish as long as an arm into its hood
+	if held is GiantEnd or held.card.has("ends") or held.card.get("long", 0.0) > 0.5 or held.skin.mesh and held.skin.mesh.get_aabb().get_longest_axis_size() > TOO_LONG:       # nobody holds a fish as long as an arm into its hood, or a pole or a board
 		return null
 	_horse = hit.collider.horse
 	return held
