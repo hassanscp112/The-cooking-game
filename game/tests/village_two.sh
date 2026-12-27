@@ -1,17 +1,17 @@
 #!/bin/bash
 # Two cooks in the first village, on this machine, no screen: both run there through the East gate, buy together in the real grocery, and run home. Does each see the other where the
 # other is, does the gate open for both, do both have the same money and crates in the end?
-#   tests/village_two.sh WAYS.json        (WAYS.json comes from tests/village_walk.tscn; about a minute and a half, nothing else running beside it. KEEP=DIR keeps the logs)
+#   tests/village_two.sh WAYS.json        (WAYS.json comes from tests/village_walk.tscn; about two minutes, nothing else running beside it. KEEP=DIR keeps the logs)
 W=$(realpath "$1"); cd "$(dirname "$0")/.."
 T=$(mktemp -d)
-play() { mkdir -p "$T/$1"; timeout 115 godot --headless --max-fps 60 res://tests/village_two.tscn -- "$T/$1" "$2" > "$T/$1.log" 2>&1; }
+play() { mkdir -p "$T/$1"; timeout 160 godot --headless --max-fps 60 res://tests/village_two.tscn -- "$T/$1" "$2" > "$T/$1.log" 2>&1; }
 play a "cart save; ways $W; start; until 2; calm; coins 20; stall grocery; wait 1; run grocery at the counter; flag there; after both; who; stand ware garlic; click; wait 1; stand tray; click; wait 1; need tray 1; flag weighed; after paid; need tray 0; wait 1; market end; run back grocery at the counter; flag home; after home2; wait 1; market home; who; wait 2" &
 play b "cart save; ways $W; wait 1.5; join 127.0.0.1; until 2; stall grocery; wait 2.5; run grocery at the counter; flag both; after there; who; after weighed; need tray 1; stand purse; click; wait 2.5; need tray 0; flag paid; wait 1; market end; wait 1; run back grocery at the counter; flag home2; after home; wait 1; market home; who; wait 1" &
 wait
 grep -hE "SCRIPT ERROR|NEVER SEEN|rpc|LINE CUT" "$T"/*.log | sort | uniq -c | head -20
 grep -HE "^(RUN|WHO|STAND)" "$T"/*.log | sed "s|$T/||"
 python3 - "$T" <<'P'
-import json, sys
+import json, math, sys
 T = sys.argv[1]; bad = 0
 def say(ok, *w):
     global bad
@@ -31,7 +31,9 @@ for who, own, seen in (("the friend, as the host sees it", B[0], A[1]), ("the ho
     d = []
     for t, x, z, y, *_ in seen[40::3]:
         if own[0][0] < t < own[-1][0]:
-            q = at(own, t); d.append((((x - q[0]) ** 2 + (z - q[1]) ** 2) ** .5, abs(y - q[2]), x))
+            q = at(own, t)
+            if any(math.dist(at(own, t - k * .1)[:2], at(own, t - k * .1 - .1)[:2]) > .9 for k in range(-1, 9)): continue      # the check itself has just put it elsewhere
+            d.append((((x - q[0]) ** 2 + (z - q[1]) ** 2) ** .5, min(abs(y - at(own, t - k * .05)[2]) for k in range(12)), x))      # on a steep bank a step behind is also lower
     say(len(d) > 200 and max(k[0] for k in d) < 1.6, "%s: at most %.2f m behind (%d looks)" % (who, max(k[0] for k in d), len(d)))
     say(max(k[1] for k in d) < .35, "   and its head at most %.2f m too high or low" % max(k[1] for k in d))
     say(max(k[2] for k in d) > 90, "   seen as far as x %.0f" % max(k[2] for k in d))

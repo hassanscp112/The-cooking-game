@@ -50,6 +50,11 @@ func _do(line: String) -> void:
 				way.append(Vector2(p[0], p[1]))
 			if back:
 				way.reverse()
+			if not back:                                          # between the counter and the road stand stations and guests: from the free ground before the camp
+				while way[0].y < 9.0:
+					way.pop_front()
+				if c.place.distance_to(way[0]) > 6.0:
+					await super("go %f %f" % [way[0].x + float(c.seat) * 0.9, way[0].y])
 			var near := 0
 			for i in way.size():
 				if c.place.distance_to(way[i]) < c.place.distance_to(way[near]):

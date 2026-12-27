@@ -390,6 +390,7 @@ Out through the camp's East gate, over a crest and a roofed bridge, a street rou
 - At most 119,000 triangles and 119 draws, asked from eleven places in and around the village.
 
     godot --headless --fixed-fps 60 res://tests/village_walk.tscn -- OUT.json                      # every door, seat and counter on foot, with times
+    game/tests/village_two.sh OUT.json                                                             # two cooks run there, buy garlic together and run home. Alone on the machine
     godot --fixed-fps 60 res://tests/film_village.tscn -- OUT.json go                               # the real game: run there and home, the gate opens and shuts
     godot --fixed-fps 60 res://tests/film_village.tscn -- OUT.json stills DIR "name HOUR X Z TO_X TO_Z PITCH"   # as a cook sees it, and what it costs to draw
     godot res://tests/village_look.tscn -- DIR "hour 14; clear; cam X Y Z TX TY TZ FOV; shot name"       # from anywhere

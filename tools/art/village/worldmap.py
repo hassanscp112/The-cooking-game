@@ -85,8 +85,10 @@ brook = curve([[20, -150], [40, -60], [58, 2], [63, 47], [75, 76], [122, 93], [1
 for r, w in ((river, 15), (river2, 19), (brook, 6)):
     ink(r, w + 5), ink(r, w, (120, 142, 140))
 a = np.linspace(0, 2 * np.pi, 60)[:-1]
+pond = np.stack([-34 + (17 + 1.6 * np.sin(2 * a + .6)) * np.cos(a), -4.5 + (12 + 1.2 * np.cos(3 * a)) * np.sin(a)], 1)      # where the camp's fish live
 lake = np.stack([462 + (84 + 9 * np.sin(3 * a)) * np.cos(a), 270 + (44 + 6 * np.cos(2 * a + 1)) * np.sin(a)], 1)
-fill(lake, (112, 136, 136, 255)), ink(lake, 4, close=True)
+for w in (lake, pond):
+    fill(w, (112, 136, 136, 255)), ink(w, 4, close=True)
 for q in ((430, 262), (478, 284), (500, 256), (455, 246)):
     ink([[q[0] + t, q[1] + 2.4 * np.sin(t / 3.6)] for t in np.linspace(-11, 11, 11)], 2, (62, 84, 92, 170))
 
