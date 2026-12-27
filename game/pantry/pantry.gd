@@ -269,7 +269,7 @@ func stand_again() -> void:
 		var kind: String = lines().keys()[i]
 		var it := kitchen.thing(THINGS + i)
 		if it and kind in stood and it.home.origin.distance_to(line_of(kind).stands.origin) > 0.001:
-			if it.holders.is_empty() and it.global_position.distance_to(it.home.origin) < 0.05:
+			if it.holders.is_empty() and it.global_position.distance_to(it.home.origin) < 0.3:
 				it.global_transform = line_of(kind).stands
 				it.reset_physics_interpolation()
 			it.home = line_of(kind).stands

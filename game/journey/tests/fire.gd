@@ -101,11 +101,20 @@ func _push() -> void:
 	var out := (p - j.fire.global_position).normalized()
 	await at(p, Vector2(p.x + out.x * 0.8, p.z + out.z * 0.8))
 	check("the last one can be pushed", job() == "journey_push.gd", job())
-	await hold(0.05)
-	await wait(0.4)
+	f.grip = true
+	await wait(0.3)
+	await drag(Vector2(0, -0.22), 0.3)
+	f.grip = false
+	await wait(0.1)
 	await shot("5_push")
 	await calm()
-	check("a click closes the ring", j.fire.stones == 2 and j.fire.closes == 1.0, j.fire.closes)
+	check("half a push closes the ring", j.fire.stones == 2 and j.fire.closes == 1.0, j.fire.closes)
+	j.fire.stones = 1
+	j.fire.closes = 0.0
+	await at(p, c.place)
+	await hold(0.05)
+	await calm()
+	check("a click does it too", j.fire.stones == 2 and j.fire.closes == 1.0, j.fire.closes)
 
 
 func _wood() -> void:

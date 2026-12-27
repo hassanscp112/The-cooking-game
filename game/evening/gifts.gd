@@ -47,7 +47,7 @@ static func shapes() -> Dictionary:
 
 ## can it come at all in this version of the game?
 static func there(g: Dictionary) -> bool:
-	if g.has("gone"):
+	if g.has("gone") or g.get("journey", false) and not Journey.on:
 		return false
 	for p: String in g.get("parts", []):
 		if not Plugs.all().any(func(q: RefCounted) -> bool: return str(q.get("title")) == p and q.get("node") and ResourceLoader.exists(q.node)):
@@ -64,6 +64,8 @@ static func big(g: Dictionary) -> bool:
 
 ## the next thing somebody brings, "" if everything is there. What a shop sells the cooks get themselves
 func next_one() -> String:
+	if Journey.on:
+		return (kitchen.get_node("Journey") as Journey).next_gift(self)
 	for g: Dictionary in Worth.gifts():
 		if g.has("shop") or _known(g) or g.id in owned or slots.any(func(s: Dictionary) -> bool: return s.get("id", "") == g.id) or everything and big(g):
 			continue
@@ -277,6 +279,9 @@ func _show(i: int) -> void:
 	var rope := Paint.part(MODEL, look + "_Rope")
 	rope.material_override = Paint.mat("res://assets/scans/rope.png", 0.0, Color(1.5, 1.3, 1.0))
 	n.add_child(rope)
+	if Worth.gift(slots[i].id).get("toy", false):            # only the small one, it needs no rope
+		m.visible = false
+		rope.visible = false
 	_shown[i] = {node = n, skin = m, rope = rope}
 
 
@@ -286,6 +291,10 @@ func _bowl_and_sign(i: int) -> void:
 	var b: Array = shapes()[look].bowl
 	var bowl := Paint.part(Cards.KIT, "Soup_Bowl")
 	bowl.material_override = Paint.mat(Cards.KIT_PAINT)
+	if Worth.gift(slots[i].id).get("toy", false):            # the coins go into what they are for
+		bowl.free()
+		bowl = JourneyRoof.toy()
+		b = [0.0, 0.085, 0.0]
 	bowl.position = Vector3(b[0], b[1], b[2])
 	if i < BY_ROAD:
 		n.add_child(bowl)
@@ -475,6 +484,14 @@ func _paid(i: int, all: int, jar: int, n: int) -> void:
 	evening.purse.pay(n, bowl_at(i) + Vector3.UP * 0.03, jar)
 	_write(i)
 	_tell_bowls()
+	if Worth.gift(slots[i].id).get("toy", false) and left(i) == 0 and slots[i].id not in owned:      # nothing to carry: it is built in the night
+		var id: String = slots[i].id
+		owned.append(id)
+		(kitchen.get_node("Journey") as Journey).ordered(id)
+		await get_tree().create_timer(1.6).timeout
+		if slots[i].get("id", "") == id:
+			Sfx.play("puff", spot(i).origin, 0.6)
+			_take_away(i)
 
 
 func _write(i: int) -> void:
@@ -486,7 +503,7 @@ func _write(i: int) -> void:
 # ------------------------------------------------------------ the rope
 
 func paid(i: int) -> bool:
-	return slots[i].get("how", "") == "waits" and left(i) == 0
+	return slots[i].get("how", "") == "waits" and left(i) == 0 and not Worth.gift(slots[i].id).get("toy", false)
 
 
 ## a cook's hand or knife went through the knot
@@ -751,7 +768,7 @@ func _put_back(list: Array) -> void:
 	for i in mini(list.size(), slots.size()):
 		if list[i] and Worth.gift(list[i][0]).has("gone"):
 			back += int(list[i][1])
-		if list[i].is_empty() or Worth.gift(list[i][0]).is_empty() or not there(Worth.gift(list[i][0])):
+		if list[i].is_empty() or list[i][0] in owned or Worth.gift(list[i][0]).is_empty() or not there(Worth.gift(list[i][0])):
 			continue
 		slots[i] = {id = list[i][0], paid = list[i][1], how = list[i][2], by = list[i][3], late = 0.0}
 		_show(i)

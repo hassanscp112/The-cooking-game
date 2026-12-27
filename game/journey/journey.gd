@@ -86,7 +86,7 @@ func kept(_w: Dictionary) -> void:
 
 
 func pack() -> Dictionary:
-	return {on = on, fire = fire.pack()} if on else {on = false}
+	return {on = on, fire = fire.pack(), roof = roof, roof_day = roof_day, pulled = pulled} if on else {on = false}
 
 
 func unpack_first(w: Dictionary) -> void:
@@ -104,6 +104,10 @@ func unpack(w: Dictionary) -> void:
 	if on and fire:
 		fire.unpack(w.get("fire", {}))
 		_ladle()
+		roof = w.get("roof", NONE)
+		roof_day = w.get("roof_day", 0)
+		pulled = w.get("pulled", 0.0)
+		_raise()
 
 
 # ------------------------------------------------------------ the other cart
@@ -169,6 +173,10 @@ func _dress() -> void:
 	fire.journey = self
 	_fire = fire
 	add_child(fire)
+	_rain = JourneyRain.new()
+	_rain.name = "Rain"
+	_rain.journey = self
+	add_child(_rain)
 	_light(LAMPS)
 	var slate := kitchen.get_node_or_null("Slate") as Node3D
 	if slate:
@@ -184,6 +192,14 @@ func _undress() -> void:
 	fire.queue_free()
 	fire = null
 	_fire = null
+	remove_child(_rain)
+	_rain.queue_free()
+	roof = NONE
+	_raise()
+	for n in _straw:
+		n.queue_free()
+	_straw.clear()
+	_stuff = -1
 	pantry().set_out(Callable())
 	for n: Node in [cart, _body, _poles, _tail]:
 		n.get_parent().remove_child(n)
@@ -348,6 +364,8 @@ func _process(dt: float) -> void:
 		_was_up = fire.up
 		_ladle()
 	_hint(dt)
+	_night(dt)
+	_load(dt)
 
 
 var _was_up := false
@@ -405,7 +423,7 @@ var _rides: Array[Array] = []                # [node, where it is when parked]
 ## `pose`: where the things are already when we first hear of them (`late`: we came while it was on the road)
 func _riders(pose: Transform3D) -> Array[Array]:
 	var out: Array[Array] = []
-	var all: Array[Node] = [cart, _body, _poles, kitchen.get_node_or_null("Slate")]
+	var all: Array[Node] = [cart, _body, _poles, _roof, kitchen.get_node_or_null("Slate")]
 	for n in kitchen.find_children("*", "HungBook", true, false):
 		all.append(n)
 	var here := land()
@@ -433,20 +451,197 @@ func _riders(pose: Transform3D) -> Array[Array]:
 
 
 static func _aboard(p: Vector3) -> bool:
-	return p.y > OpenCart.TOP - 0.45 and p.y < 2.6 and absf(p.z - OpenCart.PARKED.origin.z) < 0.95 and absf(p.x) < 2.35
+	return p.y > OpenCart.TOP - 0.45 and p.y < 2.6 and absf(p.z - OpenCart.PARKED.origin.z) < 0.95 and p.x > -2.35 and p.x < 2.55
 
 
 # ------------------------------------------------------------ what it carries
 
 func room() -> int:
-	return ROOM
+	return maxi(0, all_room() - stuff())
+
+
+## with all that is on it: the first cart has ten places, its roof brings six more
+func all_room() -> int:
+	return ROOM + (JourneyRoof.places().size() if roofed() else 0)
+
+
+## what the stations take that ride along
+func stuff() -> int:
+	var n := 0
+	for part: String in STUFF:
+		if kitchen.has_node(part):
+			n += STUFF[part]
+	return n
+
+
+func _places() -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	for p in cart.places():
+		out.append(cart.transform * p)
+	if roofed():
+		out.append_array(JourneyRoof.places())
+	return out
+
+
+## how full it is, and one sees it: the wheels lean, a pan dangles, and what doesn't fit waits beside it
+func _load(dt: float) -> void:
+	_look_in -= dt
+	if _look_in > 0.0 or rolls():
+		return
+	_look_in = 0.5
+	var key := stuff() * 100 + all_room()
+	if key != _stuff:
+		_stuff = key
+		pantry().stand_again()
+		for n in _straw:
+			n.queue_free()
+		_straw.clear()
+		var at := _places()
+		for i in range(room(), at.size()):                       # packed in straw
+			var g := Grey.new()
+			g.box(Vector3(0, 0.11, 0), Vector3(0.155, 0.11, 0.17), 0.46)
+			for k in 9:
+				g.leaf(Transform3D(Basis.from_euler(Vector3(0.6 * sin(k * 2.0), k * 1.9, 0.5)), Vector3(0.11 * sin(k * 2.3), 0.225, 0.12 * cos(k * 1.7))), 0.05, 0.62)
+			var n := Node3D.new()
+			n.name = "Straw_%d" % i
+			g.show_on(n)
+			n.transform = at[i]
+			add_child(n)
+			_straw.append(n)
+	var on_it := pantry().stood.size()
+	cart.sag(float(on_it + stuff()) / all_room())
+	var too_many := on_it > room()
+	if too_many and not _said_full and "hud" in kitchen.get_parent():
+		kitchen.get_parent().hud.toast("The cart is full. What doesn't fit waits beside it.", 6.0)
+	_said_full = too_many
+
+
+const STUFF := {Tea = 1, Mortars = 1, Frying = 1, Manqal = 2, Bakery = 2, Dolma = 2, Seafood = 2}
+var _straw: Array[Node3D] = []
+var _stuff := -1
+var _look_in := 0.0
+var _said_full := false
+
+
+# ------------------------------------------------------------ the cloth roof, see roof.gd
+
+enum {NONE, ORDERED, COVERED, DONE}
+var roof := NONE
+var roof_day := 0                            # the day it was paid
+var pulled := 0.0                            # how far the cloth is off
+var _rain: JourneyRain
+var _roof: JourneyRoof
+var _cloth: StaticBody3D
+var _knock := 0.2
+var _knocks := 0
+
+
+func roofed() -> bool:
+	return on and roof == DONE
+
+
+func covered() -> bool:
+	return on and roof == COVERED
+
+
+## what rain doesn't reach
+func dry() -> Array:
+	return JourneyRoof.SAIL if roofed() else [Vector4.ZERO, Vector4.ZERO]
+
+
+## What the next traveler has on its back. The roof as soon as one has been rained on, and until then a place stays free for it
+func next_gift(g: Gifts) -> String:
+	if roof == NONE and JourneyRain.known(Day.number, Day.hour):
+		return "roof" if g.slot_of("roof") < 0 else ""
+	if g.slots.slice(0, Gifts.BY_ROAD).any(func(s: Dictionary) -> bool: return not s.is_empty()):
+		return ""
+	for id: String in ["cushions", "sack_8", "mittens"]:
+		if id not in g.owned and g.slot_of(id) < 0:
+			return id
+	return ""
+
+
+## it is paid. Everywhere
+func ordered(what: String) -> void:
+	if what == "roof" and roof == NONE:
+		roof = ORDERED
+		roof_day = Day.number
+		if "hud" in kitchen.get_parent():
+			kitchen.get_parent().hud.toast("Paid. The wagon builder works at night.", 6.0)
+
+
+## hammering in the dark, and in the morning a cloth lies over it
+func _night(dt: float) -> void:
+	if roof != ORDERED:
+		return
+	if kitchen.host() and Day.number > roof_day:             # the clocks of friends may run a little behind
+		act("finished", [])
+	elif Day.part() == "night":
+		_knock -= dt
+		if _knock < 0.0:
+			_knocks = (_knocks + 1) % 5
+			_knock = 0.42 if _knocks else randf_range(1.6, 4.0)
+			Sfx.play("wood_knock", Vector3(1.2, 1.4, 0.4), 0.9, randf_range(0.80, 0.90))
+
+
+func _may_finished(who: int) -> bool:
+	return who == 1
+
+
+func _do_finished(_who: int) -> void:
+	if roof == ORDERED:
+		roof = COVERED
+		pulled = 0.0
+		_raise()
+
+
+func _raise() -> void:
+	if _roof:
+		_roof.queue_free()
+		_roof = null
+	if _cloth:
+		_cloth.queue_free()
+		_cloth = null
+	if roof < COVERED:
+		return
+	_roof = JourneyRoof.new()
+	add_child(_roof)
+	_roof.pull(pulled if roof == COVERED else 1.0)
+	if roof == COVERED:                                      # thin all round, so that nothing under it is pushed away
+		_cloth = StaticBody3D.new()
+		_cloth.name = "Cloth"
+		_cloth.collision_layer = 1
+		_cloth.collision_mask = 0
+		_cloth.set_meta("cover", true)
+		for b: Array in [[Vector3(0.32, 1.45, -1.16), Vector3(4.5, 1.8, 0.02)], [Vector3(0.32, 1.45, 0.84), Vector3(4.5, 1.8, 0.02)], [Vector3(-1.95, 1.45, -0.16), Vector3(0.02, 1.8, 1.9)], [Vector3(2.60, 1.45, -0.16), Vector3(0.02, 1.8, 1.9)], [Vector3(0.32, 2.6, -0.16), Vector3(4.5, 0.02, 1.9)]]:
+			var c := CollisionShape3D.new()
+			var x := BoxShape3D.new()
+			x.size = b[1]
+			c.shape = x
+			c.position = b[0]
+			_cloth.add_child(c)
+		add_child(_cloth)
+
+
+func _do_cover(_who: int, much: float) -> void:
+	if roof != COVERED:
+		return
+	pulled = minf(1.0, pulled + clampf(much, 0.0, 0.5))
+	Sfx.play("rustle", Vector3(0, 1.8, -0.6), 0.5, 0.75)
+	_roof.pull(pulled)
+	if pulled >= 1.0:
+		roof = DONE
+		_raise()
+		_look_in = 0.0
+		Sfx.play("whoosh", Vector3(0, 1.8, 0), 0.9, 0.8)
+		Sfx.play("puff", Vector3(0, 1.8, 0), 0.8)
+		Sfx.buzz(50)
 
 
 ## for the pantry: where its n-th crate stands
 func _stands(n: int) -> Dictionary:
-	var places := cart.places()
-	if n < mini(room(), places.size()):
-		return {stands = cart.transform * places[n]}
+	if n < room():
+		return {stands = _places()[n]}
 	n -= room()                                              # no room left: it waits beside the cart, on an empty crate
-	var p := Vector2(2.35 + 0.42 * (n % 3), -1.15 - 0.36 * (n / 3))
+	var p := Vector2(2.35 + 0.42 * (n % 3), -1.25 - 0.36 * (n / 3))
 	return {under = 1, stands = Transform3D(Basis(Vector3.UP, 0.12 * sin(n * 2.1)), Vector3(p.x, Clearing.high(p) + Pantry.EMPTY, p.y))}

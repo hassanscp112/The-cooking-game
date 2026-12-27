@@ -126,10 +126,11 @@ func _ready() -> void:
 				var f := sqrt(r.randf()) * 0.62
 				var a := r.randf_range(0.0, TAU)
 				g.leaf(Transform3D(Basis.from_euler(Vector3(r.randf_range(-0.5, 0.5), r.randf_range(0, TAU), r.randf_range(-0.5, 0.5))), Vector3(cos(a) * f, 0.02 + 0.22 * (1.0 - f / 0.62) * r.randf_range(0.6, 1.0), sin(a) * f)), r.randf_range(0.04, 0.065), r.randf_range(0.36, 0.62))
-			for i in 7:
-				var a := i * 1.1
-				var d := Vector3(cos(a), 0.10 * sin(i * 2.0), sin(a)) * 0.42
-				g.rod(Vector3(0.1 * sin(i * 3.0), 0.17, 0.1 * cos(i * 2.0)) - d, Vector3(0.1 * sin(i * 3.0), 0.17, 0.1 * cos(i * 2.0)) + d, 0.022 + 0.014 * (i % 3), 0.26, 6)
+			for i in 7:                                      # side by side, a little askew: two sticks may never lie as a cross
+				var a := 0.5 + 0.22 * sin(i * 2.3)
+				var d := Vector3(cos(a), 0.10 * sin(i * 2.0), sin(a)) * (0.34 + 0.04 * (i % 3))
+				var m := Vector3(-sin(0.5), 0.0, cos(0.5)) * (i - 3) * 0.115 + Vector3(0.05 * sin(i * 3.0), 0.21 - 0.022 * absf(i - 3), 0.05 * cos(i * 2.0))
+				g.rod(m - d, m + d, 0.022 + 0.014 * (i % 3), 0.26, 6)
 		g.show_on(b)
 		var c := CollisionShape3D.new()
 		var s := CylinderShape3D.new()
@@ -291,6 +292,8 @@ func lay(what: String, from: Transform3D) -> void:
 				_ring[i].visible = true
 				Sfx.play("stone", global_position, 0.8, randf_range(0.8, 1.1)), i * 0.075, 2.0)
 	else:
+		if stones == 1:                                      # whoever comes with the wood shoves it in with a foot
+			push(1.0)
 		kindled = true
 		_leaves.scale = Vector3.ONE * 0.05
 		var n := 0

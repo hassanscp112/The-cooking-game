@@ -37,6 +37,8 @@ const ALL := {
 	cream = {say = "Cream. More cream than you think is right.", want = {has = ["cream"], colour = ["white", "yellow", "red"]}, foods = ["cream"], by = ["sleeper"]},
 	road = {say = "Dark, like the road behind me.", want = {colour = ["dark", "brown"]}, foods = ["dark"], from = 3},
 	fog = {say = "So hot that it fogs up my hood.", want = {heat = Worth.STEAMING}},
+	wet_hood = {say = "Hot, please. There is rain in my hood.", want = {heat = Worth.STEAMING}, by = ["the rain"], only = true},
+	wet_socks = {say = "The hotter the better. I am wet down to my socks.", want = {heat = Worth.STEAMING}, by = ["the rain"], only = true},
 	tongue = {say = "Only warm. My tongue is still angry with the last soup.", want = {heat = Worth.LUKEWARM}, from = 2},
 	sleep = {say = "Something soft. I am nearly asleep.", want = {soft = true, biggest = Worth.SOFT_PIECE}, by = ["sleeper"], only = true},
 	dip = {say = "Soup, and something to dip in it.", want = {has = ["bread"], what = ["soup"]}, foods = ["bread"], by = ["nest"]},
@@ -148,6 +150,9 @@ static func pick(who: String, can: Dictionary, r: RandomNumberGenerator) -> Dict
 	var known := _known(who, can, r)
 	if known:
 		return known
+	if can.get("rain", false) and r.randf() < 0.6:           # everybody wants the same in the rain
+		var wet: String = ["wet_hood", "wet_socks", "fog"][r.randi() % 3]
+		return {id = wet, say = ALL[wet].say, want = ALL[wet].want}
 	var many := 1
 	if day >= Worth.TWO_FROM and r.randf() < 0.45:
 		many = 3 if day >= Worth.THREE_FROM and r.randf() < 0.4 else 2

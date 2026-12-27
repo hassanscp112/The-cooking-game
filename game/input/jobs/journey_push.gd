@@ -24,7 +24,7 @@ func fits_place(held: Item, hit: Dictionary) -> bool:
 	if not Journey.on or held or hit.is_empty():
 		return false
 	_j = f.cook.kitchen.get_node("Journey")
-	return _j.fire.can_push() and _j.fire.here(hit.position, 0.25) and f._near(_j.fire.to_global(_j.fire.ring_place(CampFire.LAST).origin).lerp(Vector3(f.cook.place.x, 0, f.cook.place.y), 0.25))
+	return _j.fire.can_push() and _j.fire.here(hit.position, 0.25) and Vector2(work_at().x - f.cook.place.x, work_at().z - f.cook.place.y).length() < 1.35 and f._near(_j.fire.to_global(_j.fire.ring_place(CampFire.LAST).origin).lerp(Vector3(f.cook.place.x, 0, f.cook.place.y), 0.25))
 
 
 func begin(_on: Item, _at: Vector3) -> void:
@@ -49,7 +49,7 @@ func low() -> float:
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
 	if _t > 0.2:
-		_much = minf(1.0, _much + drag.length() * 1.6 + (dt * 2.2 if _clicked else 0.0))
+		_much = minf(1.0, _much + drag.length() * 2.6 + (dt * 2.2 if _clicked else 0.0))
 	if _much - _told > 0.12 or _much >= 1.0 and _told < 1.0:
 		_told = _much
 		_j.act("push", [_much])
@@ -65,9 +65,10 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	return Transform3D(Basis(x, z.cross(x), z), at - way * 0.17 + Vector3.UP * 0.10)
 
 
-## a click does it too
+## a click does it too, and more than half way it goes the rest by itself: nobody may be left with a gap as thin as a hair
 func end(moved: float, _seconds: float) -> void:
-	_clicked = moved < 0.03
+	_clicked = moved < 0.03 or _much > 0.4
+	_t = minf(_t, 0.3)
 	f.hand().squeeze = 0.0
 
 

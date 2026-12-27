@@ -44,6 +44,7 @@ var air := 1.0                               # 0..1: behind a shut door the flam
 var number := 0
 var lick := Vector3.ZERO                      # a small one: so much nearer to whoever looks in the flames come up, or the arch of an oven hides them
 var cold := false                            # nobody has lit it yet: it has neither flames nor embers. Only on a journey, see journey/campfire.gd
+var wet := 0.0                               # 0..1: rain falls into it. The flames duck, and never go out
 var closed := false                          # and as long as there is no ring of stones nobody lays wood here
 var flame := 1.0
 var embers := 1.0
@@ -193,7 +194,7 @@ func burn(dt: float) -> void:
 		if b.fall >= 1.0:
 			wood.erase(b)
 	embers = clampf(embers + (red - (embers - LOW) / STAY) * dt, LOW, 1.0)
-	flame = move_toward(flame, clampf(sum, LOW, 1.0) * lerpf(0.25, 1.0, air), dt * 0.12)
+	flame = move_toward(flame, maxf(minf(LOW, sum), clampf(sum, LOW, 1.0) * lerpf(0.25, 1.0, air) * lerpf(1.0, 0.55, wet)), dt * 0.12) if wet > 0.0 else move_toward(flame, clampf(sum, LOW, 1.0) * lerpf(0.25, 1.0, air), dt * 0.12)
 
 
 ## for friends: what really burns here

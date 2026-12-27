@@ -8,6 +8,8 @@ A mode of its own beside the endless game. `Journey.on` says which one it is; wi
 | `open_cart.gd` | the first cart, still grey |
 | `campfire.gd` | the fire built by hand: ring, leaves and wood, sparks, breath, tripod |
 | `load.gd` | both arms full of stones, or of leaves and wood |
+| `rain.gd` | when it rains, which follows from day and hour alone, and what that does to the fire |
+| `roof.gd` | the cloth roof, its rack, the cloth over it in the morning, the toy wagon |
 | `grey.gd` | boxes, rods, stones and leaves for the grey version |
 
 The hands are in `input/jobs/journey_*.gd`.
@@ -16,4 +18,4 @@ The hands are in `input/jobs/journey_*.gd`.
 
 **The fire:** `Journey.warm()` is false until it burns; nobody comes to a cold camp. `Hearth.cold` keeps a fire from having flames, `Hearth.closed` keeps wood out of it.
 
-Checks: `journey/tests/set_out.tscn`, `words.tscn`, `fire.tscn` (with `SHOTS=DIR` and a screen it saves a picture of every step).
+Checks: `journey/tests/set_out.tscn`, `words.tscn`, `fire.tscn`, `roof.tscn` (these two with `SHOTS=DIR` and a screen save a picture of every step), `first_day.tscn` (real guests, says how many coins that makes), `four.sh` (four cooks, two of them late).
