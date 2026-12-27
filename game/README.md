@@ -104,6 +104,8 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `ui/` everything one reads or presses. The start is a place in the world: `title.gd` lets the words swim in the big pot (the real soup, in a brew of its own), rolled out of dough by `letters.gd`, while two travelers watch what you point at; choosing COOK flies into the cook's eyes. All menus are one slate held up in two mittens, `board.gd`: a page is one short function there, a line on it is `chalk.gd`. `menu.gd` brings mouse, finger, keys and controller to both. `hud.gd` is what lies on the glass while cooking: the dot, a small moving picture until you have done a movement once (`HandJob.motion()` says which), friends' names, a phone's buttons. `marks.gd` holds all small pictures as dots, `settings.gd` what a player has set (`Settings.hear` tells whoever wants to know). Nothing is explained in sentences. The first menu is kept in `../archive/first-menu/`. Friends on Steam (`Net.pals`): "Invite" on the pause slate, and when one of them asks for you a line at the top while you cook, "Go to ..." on the slate; `main.follow(where)` saves and shuts the own cart first.
 - `notebook/` the dishes somebody loved. `hung_book.gd` is the closed book on the column at the cooks' right and the page that flies to it. When a traveler asks for one of its dishes again (`page_asked` on a slip) it hangs open there, with one to three small pictures of everything that went in (`Meal.rough`); `notebook.gd` the open one in both hands (a page of the slate, `board.gd`), `sketch.gd` draws every dish from what was really in it: a new food is one line in its `FOODS`. The pages themselves belong to the evening (`pages`, `rename`, `pages_changed`).
 - `evening/` one day at the cart: slips, judging, coins, what travelers bring, the end of the day, the save. It has a README of its own.
+- `market/` buying in the village: shelves, balance, purse, prices. It has a README of its own.
+- `world/clearing.gd`: `Clearing.high(place)` is the ground, `Clearing.over(place)` how high something is over it. The village lies on a hill: never take a `y` for a height.
 - **The start.** `core/reader.gd` runs first and reads pictures and models in on the other cores. `core/warm.gd` then lets the graphics card prepare every paint (shader) before somebody sees it: the menu only waits for what stands in the title picture, the rest follows behind it, and who begins to cook before that waits only for what this cart needs. `core/paints.gd` says how each paint is used and what the engine calls it; **after a change to a shader run `bash tests/paints.sh`**, or that paint costs time again at the first start (nothing breaks). So that day and night need the same paints, no lamp is ever hidden, only made weak (`look/night.gd`). The game writes how long it took into its log and `pace.txt`: `start: the menu after ...`.
 - `sound/`, `world/` as named.
 
@@ -123,6 +125,7 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 35500 to 35999 | shawarma, and the wheels of the spit and the tower |
 | 36000 | kebab. The irons are 36001 to 36008 and 36020 to 36023, ask `Manqal.iron(i)` |
 | 36100 | the iron plate and the smashing iron |
+| 36200 to 36999 | what lies on the shelves of the village's shops, see `market/README.md` |
 | 37000 to 37999 | frying pan: eggs from 37000, butter from 37200, turner 37997, falafel maker 37998, pan 37999 |
 | 38000 to 38799 | rice and dolma |
 | 38800 to 38899 | seafood (the narrow irons from 38830) |
@@ -215,6 +218,7 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://labels/tests/run.tscn      # the labels cut into stations, jugs and sacks: has each its own, does it look at the cook. How to add one: labels/README.md
     tests/stations_two.sh; tests/counter_two.sh              # three players see it, one comes late, one leaves with it in their hands
     godot --headless --fixed-fps 60 res://tests/book.tscn    # the notebook: every drawing (no crosses), the page that flies, turning, naming, by mouse, finger and stick
+    godot --headless --fixed-fps 60 res://market/tests/village.tscn  # one of everything bought by hand in the village; the other tests of the shops: market/README.md
     tests/book_two.sh                                        # a traveler asks for a dish again: the book hangs open at it for both cooks
     godot --headless --fixed-fps 60 res://tests/menu.tscn    # the start, the slate, the settings, and that no small picture has a cross in it
     tests/called_two.sh                                      # a friend asks somebody over who cooks at their own cart: they arrive, and that cart is saved
