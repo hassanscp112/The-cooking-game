@@ -15,6 +15,7 @@ uniform bool lies = false;              // the spine runs along Z, not up
 uniform bool profile = false;           // the inside is a picture of the middle, by distance from the axis and height
 uniform float leaf = 9.0;               // green stalk from here on
 uniform float dots = 128.0;             // how wide the picture of the inside is
+uniform float in_width = 1.0;              // a picture that others share the width of: so much of it is this one's
 uniform float juice = 0.3;
 uniform int rooms = 0;                  // what is inside is not a picture but built in all three directions, so a cut looks right whichever way it goes:
                                         // 1 pomegranate, 2 tomato, 3 lemon, 4 pumpkin, 5 cucumber. 6: a carrot, its picture with a core. See rooms.gdshaderinc
@@ -263,7 +264,7 @@ vec3 inside(vec3 p) {
 		r *= 1.0 + 0.035 * sin(along * 200.0) + 0.02 * sin(along * 480.0 + 1.0);       // nothing grows perfectly straight
 		at = clamp(r / 1.06 * 0.5 + 0.5, 0.01, 0.99) * dots;
 	}
-	vec3 c = PAINT((at + vec2(0.0, 128.0)) / 256.0).rgb;
+	vec3 c = PAINT((at * vec2(in_width, 1.0) + vec2(0.0, 128.0)) / 256.0).rgb;
 	return rooms == 6 ? cored(c, r, p) : c;
 }
 

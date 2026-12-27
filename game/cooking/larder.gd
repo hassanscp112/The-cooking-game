@@ -185,6 +185,11 @@ static func line(kind: String) -> Dictionary:
 	return _lines[name_]
 
 
+## how much of today's cut so many kilos of it are: all of it is ten
+static func cut_in(kind: String, kilos: float) -> float:
+	return float(line(kind).tastes.get("cut", 0.0)) * kilos * 10.0
+
+
 ## seconds until a piece this thick (metres) is done in boiling soup
 static func time(kind: String, thick: float) -> float:
 	return float(line(kind).secs) * clampf(thick / 0.015, 0.35, 1.7)      # nobody waits longer for a whole chunk

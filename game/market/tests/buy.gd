@@ -390,7 +390,7 @@ func _todays_cut() -> void:
 	k.release(f.hand())
 	await wait(0.5)
 	await stand(0.0, 2.0, Vector3(0, 1, 0))
-	check("who forgets it in the shop finds it at the cart", await until(func() -> bool: return is_instance_valid(mine[0]) and mine[0].global_position.distance_to(Market.cut_home().origin) < 0.3, Stall.LEAVES + 6.0), mine[0].global_position if is_instance_valid(mine[0]) else "gone")
+	check("who forgets it in the shop finds it at the cart", await until(func() -> bool: return is_instance_valid(mine[0]) and mine[0].global_position.distance_to(m.cut_home(mine[0].kind).origin) < 0.3, Stall.LEAVES + 6.0), mine[0].global_position if is_instance_valid(mine[0]) else "gone")
 
 
 func _cut_in_the_basket() -> void:
