@@ -3,6 +3,8 @@ import math
 
 import numpy as np
 
+import foods
+
 from hand import SOFT, TAU, UP, Bag, place, step, unit, v3
 
 
@@ -103,7 +105,7 @@ def lantern(b, at, size=1., hang=None, tile='iron'):
     """horn round a flame, between three upright bars and two plates. at: the flame. hang: how far up its chain or rope goes"""
     at = np.asarray(at, float)
     s = size
-    b.lathe([(.040 * s, -.075 * s), (.058 * s, -.05 * s), (.066 * s, .0), (.058 * s, .055 * s), (.040 * s, .08 * s)], 9, at, 'glow', 0, .3)
+    b.lathe([(.040 * s, -.075 * s), (.058 * s, -.05 * s), (.066 * s, .0), (.058 * s, .055 * s), (.040 * s, .08 * s)], 9, at, 'horn', 0, .3)
     b.lathe([(.001, -.100 * s), (.050 * s, -.098 * s), (.074 * s, -.080 * s), (.074 * s, -.070 * s), (.001, -.066 * s)], 9, at, tile, 0, .3)
     b.lathe([(.001, .070 * s), (.078 * s, .074 * s), (.082 * s, .086 * s), (.040 * s, .135 * s), (.018 * s, .150 * s), (.001, .152 * s)], 9, at, tile, 0, .3)
     for k in range(3):
@@ -117,7 +119,7 @@ def lantern(b, at, size=1., hang=None, tile='iron'):
     b.marks.setdefault('lamp_%d' % sum(k.startswith('lamp_') for k in b.marks), (at, 0.))
 
 
-def seesaw(b, at, turn, top):
+def seesaw(b, at, turn, top, purse=(.14, 0, .235)):
     """The balance: a plank over half a log, a tray at one end and a bowl at the other. Only log and marks are in the room, the plank is a thing of
     its own (`plank_part`) because it moves. at: the middle of its foot on the counter, turn: its +z looks at the customer, +x is the bowl's side"""
     m = place(np.asarray(at, float) + UP * top, turn)
@@ -136,6 +138,7 @@ def seesaw(b, at, turn, top):
     b.mark('plank', m[:3, :3] @ v3(0, .062, 0) + m[:3, 3], math.degrees(turn))
     b.mark('tray', m[:3, :3] @ v3(-.36, .098, 0) + m[:3, 3], math.degrees(turn))
     b.mark('bowl', m[:3, :3] @ v3(.40, .096, 0) + m[:3, 3], math.degrees(turn))
+    b.mark('purse', m[:3, :3] @ v3(*purse) + m[:3, 3], math.degrees(turn))                 # in front, where whoever pays stands
 
 
 def plank_part():
@@ -161,6 +164,14 @@ def braid(b, at, long, what, r, n, seed=0):
         y = -long * (.22 + .78 * k / (n - 1))
         d = r * r_.uniform(.88, 1.12)
         o = v3(math.cos(a), 0, math.sin(a)) * d * .85
+        if what in ('onion', 'garlic'):                                    # these hang near: real ones, their necks up into the plait
+            m = np.eye(4)
+            y_ = unit(UP * 1.2 - o / d * .55)
+            x_ = unit(np.cross(y_, v3(math.sin(k * 1.7), .1, math.cos(k * 1.7))))
+            m[:3, :3] = np.stack([x_, y_, np.cross(x_, y_)], 1) * d / (.036 if what == 'onion' else .030)
+            m[:3, 3] = at + o + UP * y
+            foods.into(b, what, m)
+            continue
         b.lathe([(.001, -d * .8), (d * .92, -d * .30), (d * .80, d * .50), (d * .12, d * 1.15)], 6, at + o + UP * y, what, .04, axis=unit(UP * 1.2 - o / d * .55), squash=(1, 1))
 
 

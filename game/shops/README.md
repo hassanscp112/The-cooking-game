@@ -1,0 +1,34 @@
+# The insides of the village's three shops
+
+`Shops.make("grocery")`, `"butcher"` or `"gear"` gives one node, `Inside_<name>`, with everything from the inner wall face inwards: walls, floor, roof, goods, lanterns,
+collision and the empty marks others need. Its zero is on the floor in the middle, +z goes out of the front door, +x is right for somebody who looks at the front from the
+street. A second argument `true` gives the grey version. Walls, roof and door leaves outside belong to the village.
+
+| mark | what it is for |
+|---|---|
+| `keeper` `door` `counter` `work` `tool` `slate` `purse` | where the keeper stands, works and puts a tool down; free places on the counter |
+| `plank`, on it `tray` and `bowl` | the balance: `plank` turns round its own z |
+| `ware_<id>` `price_<id>` | where the topmost piece lies, where its price goes. The topmost piece of a heap is not in the room: `about.tops[id]` says how it lies |
+| `rope_<id>` `tag_<id>` | barn: where a station hangs, where its wooden tag goes |
+| `mini_<id>` `camp` | barn: the small station on the table with the carved camp |
+
+- `lit(night)`: once, when the shop is hung into the world. Without it the room has no haze and always the same hour.
+- `owned(id, yes)`: yes, the station is gone from its ropes and stands small on the carved camp; no, it hangs there. Call it on every device when the shop opens and
+  whenever it changes. `lower(id, k)` lets one down on its ropes, k from 0 to 1.
+- `paint` has `lamps`, `embers` and `open` (0: door and hatch shut, no daylight), each 0 to 1.
+- The butcher's bark boats go by the clock, nothing is sent.
+
+## How it is made: `tools/shops/`
+
+`rooms.py` says where everything stands, `camp.py` carves the camp, `hand.py` and `parts.py` are the tools for it, `foods.py` brings the game's own foods with fewer triangles.
+
+    python3 tiles.py /mnt/project-files/cc0/scans ../../game/shops/tiles.png     # only after changing a material or a food
+    python3 piles.py grocery                                                    # only after changing or moving a heap: lets the food fall
+    python3 make.py grocery butcher gear [--quick]                              # shape and light, 10 s each
+    python3 walk.py                                                             # can one walk to everything?
+    godot --headless --import                                                   # in game/
+    shops/tests/look.sh OUT 17.6 real grocery butcher:door                      # pictures; `there` in place of `real`: in their houses in the village
+
+- One shop is one mesh and one paint: the light of lamps, day and embers is worked out beforehand and lies in the corners, `room.gdshader` only says how strong each is now.
+- The `.import` files need `meshes/force_disable_compression=true`, or the numbers of the tiles come out wrong.
+- No cross anywhere: nothing upright runs on over a rail or a board, odd numbers of spokes, no string tied crosswise.

@@ -277,7 +277,7 @@ class Bag:
         a = np.asarray(at, float) + [h * .84 * slump[0], h * .84, h * .84 * slump[1]]
         self.heap(a, r * .84, r * .84, heap, inside, seed, n, 4, .012, pit)
 
-    def basket(self, at, r, h, n=12, tile='wicker', flare=1.18, squash=(1., 1.), turn=0., rim=.018, rows=3, floor=.02, handle=None):
+    def basket(self, at, r, h, n=12, tile='wicker', flare=1.18, squash=(1., 1.), turn=0., rim=.018, rows=2, floor=.02, handle=None):
         """woven, with a rope of willow as its rim"""
         w = .012
         out = [(r / flare * .96, 0), (r / flare, .01)] + [(r / flare + (r - r / flare) * k / rows, .01 + (h - .01) * k / rows) for k in range(1, rows + 1)]
@@ -285,7 +285,7 @@ class Bag:
         self.lathe(out + ins, n, at, tile, .012, turn, squash)
         an = np.linspace(0, TAU, n + 1) + turn
         ring = np.stack([np.cos(an) * (r - w / 2) * squash[0], 0 * an + h, -np.sin(an) * (r - w / 2) * squash[1]], -1) + np.asarray(at, float)
-        self.ring(ring[:-1], rim, 5, tile)
+        self.ring(ring[:-1], rim, 4, tile)
         if handle:
             t = np.linspace(0, math.pi, 9)
             c, s = math.cos(turn), math.sin(turn)
@@ -345,7 +345,7 @@ class Bag:
         """a clay jar with a real mouth"""
         t = .012
         p = [(foot * r, 0), (.86 * r, h * .18), (r, h * .42), (.92 * r, h * .64), (.70 * r, h * .80), (neck * r, h * .88), (mouth * r, h), (mouth * r - t, h), (neck * r - t, h * .88)]
-        p += [(neck * r - t, h * .86), (.001, h * .86)] if full is None else []
+        p = p[:7] if lid else p + [(neck * r - t, h * .86), (.001, h * .86)] if full is None else p      # nobody looks in under a lid
         self.lathe(p, n, at, tile, wob, turn)
         at = np.asarray(at, float)
         if full:

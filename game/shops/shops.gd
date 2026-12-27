@@ -22,6 +22,7 @@ const HANG := {
 	flour_table = {of = [[STATIONS + ".glb", STATIONS + ".png", [["Trough", Vector3(-0.13, 0.07, 0), Vector3.ZERO]]]],
 		ties = [Vector3(-0.80, 0.70, 0.24), Vector3(-0.80, 0.70, -0.24), Vector3(0.56, 0.70, 0.24), Vector3(0.56, 0.70, -0.24)]},
 }
+const LANDING := 0.15                                        # how high a landing of straw is
 const BOATS := 3                                             # parcels that travel along the butcher's brook
 const RUNS := 0.085                                          # how fast, metres in a second
 
@@ -39,6 +40,13 @@ static func make(what: String, plain := false) -> Shops:
 	s.name = "Inside_" + what
 	s._build(plain)
 	return s
+
+
+## gives the room and the brook their daylight, their haze and their hour. Whoever hangs a shop into the world calls it once
+func lit(night: Night) -> void:
+	night.lit(paint)
+	if _water:
+		night.lit(_water)
 
 
 static func _model(what: String, part: String) -> Mesh:
@@ -69,6 +77,10 @@ func _build(plain: bool) -> void:
 		_brook(plain)
 	if kind == "gear":
 		_hang(plain)
+		for id: String in HANG:
+			_skin(self, _model("parts", "Mini_" + id), "Mini_" + id)
+			get_child(-1).transform = marks["mini_" + id].transform
+			get_child(-1).hide()
 	for k: String in marks:
 		if k in ["tray", "bowl"]:
 			marks[k].transform = plank.transform.affine_inverse() * marks[k].transform
@@ -79,7 +91,7 @@ func _build(plain: bool) -> void:
 	for l: Dictionary in about.lamps:
 		var o := OmniLight3D.new()
 		o.light_color = Color("ff9f52") if l.kind == "lamp" else Color("ff5a1c")
-		o.light_energy = 0.95 * l.power
+		o.light_energy = 1.9 * l.power
 		o.omni_range = 4.5
 		o.omni_attenuation = 1.3
 		o.position = _v(l.at)
@@ -167,7 +179,7 @@ func _hang(plain: bool) -> void:
 	rope.rings = 0
 	_ropes.transform_format = MultiMesh.TRANSFORM_3D
 	_ropes.mesh = rope
-	var all: Array[Transform3D] = []
+	var all := 0
 	for id: String in HANG:
 		var h: Dictionary = HANG[id]
 		var n := Node3D.new()
@@ -182,18 +194,12 @@ func _hang(plain: bool) -> void:
 		add_child(n)
 		hung[id] = n
 		_tied[id] = []
-		for t: Vector3 in h.get("ties", []):
-			var a: Vector3 = n.transform * t
-			var b: Vector3 = _v(about.marks["beam_" + id][0])
-			b.x += (a.x - b.x) * 0.72
-			b.z += (a.z - b.z) * 0.35
-			var y := (b - a).normalized()
-			var x := y.cross(Vector3.FORWARD).normalized()
-			_tied[id].append(all.size())
-			all.append(Transform3D(Basis(x, y * a.distance_to(b), x.cross(y)), (a + b) * 0.5))
-	_ropes.instance_count = all.size()
-	for i in all.size():
-		_ropes.set_instance_transform(i, all[i])
+		for t in h.get("ties", []):
+			_tied[id].append(all)
+			all += 1
+	_ropes.instance_count = all
+	for id: String in HANG:
+		lower(id, 0.0)
 	var o := MultiMeshInstance3D.new()
 	o.name = "Ropes"
 	o.multimesh = _ropes
@@ -202,11 +208,50 @@ func _hang(plain: bool) -> void:
 	add_child(o)
 
 
-## a station has been bought: it is gone from its ropes
+## Has a station been bought? Then it is gone from its ropes, and on the table with the carved camp a small one stands where it goes. If not, it hangs
+## there and the small one is not to be seen. Call it on every device when the shop opens and whenever it changes
+func owned(id: String, yes: bool) -> void:
+	if not hung.has(id):
+		return
+	hung[id].visible = not yes
+	get_node("Mini_" + id).visible = yes
+	lower(id, 0.0)
+
+
 func sold(id: String) -> void:
-	hung[id].hide()
+	owned(id, true)
+
+
+## Lets a station down: 0 it hangs, 1 it stands on its landing, and its ropes grow with it. Tea and pan stand on swinging boards: they come down to
+## the edge of theirs, to be lifted off
+func lower(id: String, k: float) -> void:
+	if not hung.has(id):
+		return
+	var n: Node3D = hung[id]
+	var from: Transform3D = marks["rope_" + id].transform
+	var deep: float = HANG[id].get("lands", 0.0)
+	# hand over hand: three pulls, and it swings a little while it travels
+	var go := clampf(k, 0.0, 1.0)
+	go = clampf(go - sin(go * TAU * 3.0) / (TAU * 3.0) * 0.9, 0.0, 1.0)
+	n.transform = from
+	if HANG[id].has("ties"):
+		n.position.y -= go * (from.origin.y - LANDING - deep)
+		n.rotate_object_local(Vector3.BACK, 0.02 * sin(k * TAU * 2.0) * sin(k * PI))
 	for i: int in _tied[id]:
-		_ropes.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3.ZERO))
+		_ropes.set_instance_transform(i, _rope(id, i) if n.visible else Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3.ZERO))
+
+
+## where rope number i of a station goes now: from its place on the beam to where it is tied
+func _rope(id: String, i: int) -> Transform3D:
+	var tie: Vector3 = HANG[id].ties[i - _tied[id][0]]
+	var up: Vector3 = _v(about.marks["beam_" + id][0])
+	var home: Vector3 = marks["rope_" + id].transform * tie
+	up.x += (home.x - up.x) * 0.72
+	up.z += (home.z - up.z) * 0.35
+	var a: Vector3 = hung[id].transform * tie
+	var y := (up - a).normalized()
+	var x := y.cross(Vector3.FORWARD).normalized()
+	return Transform3D(Basis(x, y * a.distance_to(up), x.cross(y)), (a + up) * 0.5)
 
 
 ## several meshes of one file in one piece, so they are one thing to draw

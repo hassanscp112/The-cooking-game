@@ -11,6 +11,8 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, '..', 'art'), os.path.join(HERE, '..', 'art', 'place')]
+import camp
+import foods
 import light
 import parts
 import rooms
@@ -20,7 +22,7 @@ from thin import thinner, used
 from tiles import METRES, NAMES
 
 OUT = os.path.join(HERE, '..', '..', 'game', 'shops')
-GLOW, COAL = NAMES.index('glow'), NAMES.index('coal')
+GLOW, COAL, HORN, WOOL, ROPE = (NAMES.index(q) for q in ('glow', 'coal', 'horn', 'wool', 'rope'))
 squeeze = lambda x: np.sqrt(np.clip(x, 0, 4) / 4)
 
 
@@ -36,9 +38,13 @@ def corners(p, u, b, t, s, l):
     return P[first], U[first], c[first], np.stack([np.repeat(tiles, 3)[first].astype(float), e[first]], 1), one.reshape(n, 3)
 
 
-def thin(v, u, c, w, t, off):
+def thin(v, u, c, w, t, off, small=None):
+    """small: which triangles belong to something so fine that it would fall flat; they stay as they are"""
     a = np.concatenate([c, w[:, 1:]], 1)
-    t = thinner(v, u * .5, a * [.40, .28, .30, .30, .40], t, off, crumbs=False)
+    keep = t[:0] if small is None else t[small]
+    t = thinner(v, u * .5, a * [.40, .28, .30, .30, .40], t if small is None else t[~small], off, crumbs=False)
+    t = np.concatenate([np.asarray(t).reshape(-1, 3), keep])
+    t = foods.real(v, t)
     t, v, u, c, w = used(t, v, u, c, w)
     return v, u, c, w, t
 
@@ -52,7 +58,7 @@ def make(name, quick, glb):
     l = light.shine(p, u, t, bl, s, b.lamps, b.doors, 24 if quick else 128, 1 if quick else 3)
     k = t[:, 0] == GLOW
     day = k & (np.array([name == 'gear'] * len(k)) & (np.linalg.norm(p.max(1) - p.min(1), axis=1) > .3))
-    l[k] = (.075, 0, .16)                                         # a lantern's horn
+    l[t[:, 0] == HORN] = (.16, 0, 0)                              # a lantern's horn
     l[day] = (0, .8, 0)                                       # the day behind the cracks of the barn
     if 'embers' in b.marks:
         e = b.marks['embers'][0]
@@ -63,7 +69,7 @@ def make(name, quick, glb):
     k = seen(p, b)
     v, uv, c, w, tri = corners(p[k], u[k], bl[k], t[k], s[k], l[k])
     can = k.sum()
-    v, uv, c, w, tri = thin(v, uv, c, w, tri, .009)
+    v, uv, c, w, tri = thin(v, uv, c, w, tri, .009, np.isin(t[k][:, 0], (WOOL, ROPE if name == 'grocery' else WOOL)))
     n = np.zeros_like(v) + [0, 1, 0]
     glb.add(name, v, n, uv, tri, glb.material('room'), colours=c, uv2=w)
     if b.water is not None:                                    # it moves, so it is a piece of its own
@@ -118,7 +124,7 @@ def part(name, b, glb):
     f /= np.linalg.norm(f, axis=1, keepdims=True)
     up = .42 + .40 * f[:, 1] + .12 * f[:, 0]
     l = np.zeros((len(p), 3, 3))
-    l[..., 0], l[..., 1] = up[:, None] * .28, up[:, None] * .12
+    l[..., 0], l[..., 1] = up[:, None] * .15, up[:, None] * .10
     v, uv, c, w, tri = corners(p, u, bl, t, s, l)
     v, uv, c, w, tri = thin(v, uv, c, w, tri, .002)
     glb.add(name, v, np.zeros_like(v) + [0, 1, 0], uv, tri, glb.material('room'), colours=c, uv2=w)
@@ -139,4 +145,6 @@ if __name__ == '__main__':
         q = Bag(3 + k)
         rooms.boat(q, (0, 0, 0), (.21, .18)[k], 0, k == 0)
         part('Boat_%d' % k, q, g)
+    for k in camp.MINI:
+        part('Mini_' + k, camp.mini(k), g)
     g.save(os.path.join(OUT, 'parts.glb'))
