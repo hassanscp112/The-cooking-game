@@ -338,17 +338,17 @@ func _throwing() -> void:
 		check("the %s lands in the pot" % it.kind, by < pot.round_part(), [by, it.global_position, pot.global_position])
 	var o := thing("carrot", 2)
 	await take(o)
-	await stand(0, 1.4, Vector3(-1.5, 0.0, 3.2))
+	await stand(0, 1.4, Vector3(-2.3, 0.0, 2.3))          # past the stand of the trays
 	await click()
 	await wait(1.0)
-	check("on the ground where you aimed", Vector2(o.global_position.x + 1.5, o.global_position.z - 3.2).length() < 2.2 and o.global_position.y < 0.3, o.global_position)
+	check("on the ground where you aimed", Vector2(o.global_position.x + 2.3, o.global_position.z - 2.3).length() < 2.2 and o.global_position.y < 0.3, o.global_position)
 	await wait(6.0)
 	check("and there it stays", o.global_position.y < 0.3, o.global_position)
 	await stand(o.global_position.x, o.global_position.z - 1.0, o.global_position)
 	await click()
 	await wait(0.6)
 	check("one can pick it up again", f.hand().held == o, f.hand().held)
-	await stand(0, 1.4, Vector3(-1.5, 0.0, 3.2))
+	await stand(0, 1.4, Vector3(-2.3, 0.0, 2.3))          # past the stand of the trays
 	await click()
 	await wait(1.5)
 	o._lost = o.stays() - 0.2

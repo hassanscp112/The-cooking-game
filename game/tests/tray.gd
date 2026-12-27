@@ -14,7 +14,14 @@ func _all() -> Array:
 ## on the cart at the cook's left, and their hearth, where the pan and the burgers are taken away
 func lay() -> void:
 	tray = k.of("carry_tray")[0]
+	f.at = main.view.view.size * 0.5 if f.at is Vector2 else f.at      # every check starts with the same look
+	f.look = Vector2.ZERO
+	k.my_cook().pitch = 0.0
 	pot = thing("pot")
+	for t in k.tables.slice(1):                              # the stand comes back in its own check, close to the fire
+		if t is TrayStand:
+			k.tables.erase(t)
+			t.free()
 	for it: Item in k.items.duplicate():
 		var p := it.global_position
 		if it != pot and it != tray and it.holders.is_empty() and p.x > 0.0 and p.x < 1.7 and absf(p.z) < 0.74 and p.y > 0.95 and p.y < 1.4:
@@ -193,6 +200,8 @@ func _end_on() -> void:
 	await lay()
 	put(tray, Vector3(0.56, 1.002, -0.46), PI / 2)
 	k.my_cook().place = Vector2(0.56, -1.15)
+	k.my_cook().yaw = k.my_cook().table_yaw()
+	f.look = Vector2.ZERO
 	await wait(0.4)
 	await click(tray.global_transform * Vector3(0.0, 0.02, 0.183))
 	await wait(0.7)
@@ -261,6 +270,7 @@ func _over_the_fire(from: Vector2) -> void:
 		if ladle == null or o.global_position.distance_to(c) < ladle.global_position.distance_to(c):
 			ladle = o
 	var room := INF
+	print("  layer %d frozen %s inside %s" % [ladle.collision_layer, ladle.freeze, ladle.inside])
 	print("  ladle %.2v to %.2v, job %s state %d rests %s" % [ladle.global_position, ladle.global_transform * Vector3(0, 0.515, 0.434), f.job, f.state, f._rests.map(func(r: Variant) -> String: return "%d %d %.2v" % [r.aside, r.stuck, Vector3(r.gives.x, r.gives.y, r.gives.w)])])
 	for h in k.my_cook().hands:
 		print("  %s at %.2v wrist way %.2v: %.3f" % [h.name, h.shown.origin, h.shown.basis.z, ShapeMath.distance(ladle.card.solid, ladle.global_transform.affine_inverse() * h.shown.origin)])
