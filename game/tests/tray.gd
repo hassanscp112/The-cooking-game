@@ -1,0 +1,213 @@
+extends "res://tests/sweeping.gd"
+## The tray: cut food goes onto it in one go, it is carried with all of it, and it goes into the pot in one go:
+##   godot --headless --fixed-fps 60 res://tests/tray.tscn [-- _name of a check ...]
+## The tray is laid beside the board on the cart for this, where the bowls and the first pot are cleared away.
+
+var tray: Item
+var pot: Item
+
+
+func _all() -> Array:
+	return [_push_onto_it, _click_and_carry, _by_hand, _board_onto_it, _hold_and_stop, _bowls, _end_on, _by_a_finger, _set_down_and_take, _tripod]
+
+
+## on the cart in front of the cook, the first pot stays where it is
+func lay() -> void:
+	tray = k.of("carry_tray")[0]
+	pot = thing("pot")
+	for it: Item in k.items.duplicate():
+		var p := it.global_position
+		if it != pot and it != tray and it.holders.is_empty() and p.x > 0.0 and p.x < 1.7 and absf(p.z) < 0.74 and p.y > 0.95 and p.y < 1.4:
+			k.remove_item(it.id)
+	put(tray, Vector3(0.40, 1.002, -0.54))
+	await wait(0.3)
+
+
+func put(it: Item, p: Vector3, turn := 0.0) -> void:
+	k.claim(it)
+	it.global_transform = Transform3D(Basis(Vector3.UP, turn), p)
+	it.home = it.global_transform
+	it.linear_velocity = Vector3.ZERO
+	it.reset_physics_interpolation()
+
+
+func on_it(what: Array) -> int:
+	return what.filter(func(o: Item) -> bool: return is_instance_valid(o) and (o.inside == tray or o.inside == null and Heap.lies_on(o, tray))).size()
+
+
+func _push_onto_it() -> void:
+	await lay()
+	k.my_cook().place = Vector2(0.0, -1.10)
+	var s := await chop()
+	await click(tray.global_transform * Vector3(0, 0.02, 0))
+	await wait(3.0)
+	check("the knife clicks on the tray: all that was cut lies on it", on_it(s) >= s.size() - 1, "%d of %d" % [on_it(s), s.size()])
+	check("nothing beside it", s.filter(func(o: Item) -> bool: return o.global_position.y < 0.9).is_empty())
+	await click(tray.global_transform * Vector3(0.1, 0.02, 0.1))
+	await wait(1.5)
+	check("a second click on them takes them up again", f.hand().held.cargo.size() + on_it(s) >= s.size() - 1 and f.hand().held.cargo.size() > 4, f.hand().held.cargo.size())
+
+
+func full() -> Array:
+	await lay()
+	k.my_cook().place = Vector2(0.0, -1.10)
+	var s := await chop()
+	await click(tray.global_transform * Vector3(0, 0.02, 0))
+	await wait(3.0)
+	k.release(f.hand())
+	await wait(0.6)
+	return s
+
+
+## takes hold of the tray at the end that is nearer
+func lift() -> void:
+	await click(tray.global_transform * Vector3(0.236, 0.05, 0))
+	await wait(0.7)
+
+
+func _click_and_carry() -> void:
+	var s := await full()
+	var n := on_it(s)
+	await lift()
+	check("both hands have it", f.hand().held == tray and f.other().held == tray, f.job)
+	check("with all of it", tray.cargo.size() >= n, "%d of %d" % [tray.cargo.size(), n])
+	k.my_cook().place = Vector2(0.1, -1.5)
+	for i in 2:
+		f.walk = Vector2(1, -0.4) * (1 if i else -1)
+		f.sprint = true
+		await wait(0.7)
+	f.walk = Vector2.ZERO
+	f.sprint = false
+	check("nothing falls off when one runs", tray.cargo.size() >= n, tray.cargo.size())
+	k.my_cook().place = Vector2(0.0, -1.10)
+	await wait(0.6)
+	await click(pot.global_position + Vector3.UP * 0.1)
+	await wait(4.0)
+	check("one click and everything is in the pot", inside(s, pot) >= n and tray.cargo.is_empty(), "%d of %d, left %d" % [inside(s, pot), n, tray.cargo.size()])
+	for o: Item in s:
+		if is_instance_valid(o) and k.vessel_at(o.global_position, o) != pot:
+			print("  outside: %v from the pot, inside %s" % [o.global_position - pot.global_position, o.inside])
+	check("the tray is still in both hands, level", f.hand().held == tray and tray.global_basis.y.y > 0.98)
+	await click(Vector3(0.40, 1.0, -0.50))
+	await wait(1.0)
+	check("and is put down", tray.holders.is_empty() and tray.global_position.y > 0.95 and tray.global_position.y < 1.2, tray.global_position)
+
+
+func _by_hand() -> void:
+	await lay()
+	var s := await chop()
+	k.release(f.hand())
+	await wait(0.6)
+	var pile: Array = s.filter(func(o: Item) -> bool: return heap.loose(o))
+	await click(pile[pile.size() / 2].global_position)
+	await wait(2.0)
+	var h := f.hand().held
+	var n := 1 + h.cargo.size() if h else 0
+	check("a hand full of slices", n > 3, n)
+	await click(tray.global_transform * Vector3(-0.08, 0.02, 0.0))
+	await wait(1.8)
+	check("goes onto the tray at once", on_it(s) >= n and f.hand().held == null, "%d of %d" % [on_it(s), n])
+
+
+func _board_onto_it() -> void:
+	await lay()
+	var s := await chop()
+	k.release(f.hand())
+	await wait(0.6)
+	var board := thing("board")
+	await click(board.global_transform * Vector3(0, 0.018, 0.31))
+	await wait(0.8)
+	var n := board.cargo.size()
+	check("the board is up with all of it", f.hand().held == board and n > 4, n)
+	await click(tray.global_transform * Vector3(0, 0.02, 0))
+	await wait(4.0)
+	check("tipped onto the tray", board.cargo.is_empty() and on_it(s) >= n - 2, "%d of %d, left %d" % [on_it(s), n, board.cargo.size()])
+
+
+func _hold_and_stop() -> void:
+	var s := await full()
+	await lift()
+	var n := tray.cargo.size()
+	k.my_cook().place = Vector2(0.0, -1.10)
+	await wait(0.5)
+	await look(pot.global_position + Vector3.UP * 0.1)
+	f.grip = true
+	var t := 0.0
+	while tray.cargo.size() > n * 0.6 and t < 5.0:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	f.grip = false
+	await wait(1.5)
+	check("let go half way: the rest stays", tray.cargo.size() > 1 and tray.cargo.size() < n and s.size() > 0, "%d of %d" % [tray.cargo.size(), n])
+
+
+func _bowls() -> void:
+	await lay()
+	var b: Array[Item] = []
+	for i in 4:
+		var w: Item = k.make("bowl", k.new_id(), tray.global_transform * Transform3D(Basis(), Vector3(-0.089 + 0.178 * (i % 2), 0.018, -0.087 + 0.174 * (i / 2))))
+		b.append(w)
+	await wait(0.5)
+	await lift()
+	check("four bowls ride on it", b.all(func(o: Item) -> bool: return o.inside == tray), tray.cargo.size())
+	k.my_cook().place = Vector2(0.0, -1.10)
+	await wait(0.5)
+	await click(pot.global_position + Vector3.UP * 0.1)
+	await wait(1.5)
+	check("and no click pours bowls into a pot", b.all(func(o: Item) -> bool: return o.inside == tray or Heap.lies_on(o, tray)), f.job)
+	if f.hand().held:
+		k.release(f.other())
+		k.release(f.hand())
+	for o in b:
+		k.remove_item(o.id)
+
+
+## it lies with a short end to the cook: hands at both long sides, no arm goes round it
+func _end_on() -> void:
+	await lay()
+	put(tray, Vector3(0.15, 1.002, -0.46), PI / 2)
+	k.my_cook().place = Vector2(0.15, -1.15)
+	await wait(0.4)
+	await click(tray.global_transform * Vector3(0.0, 0.02, 0.183))
+	await wait(0.7)
+	check("taken end on", f.hand().held == tray and f.other().held == tray)
+	var x := k.my_cook().facing().x
+	var a := f.hand().use.origin
+	var o := f.other().use.origin
+	check("at its long sides", absf(a.z) > 0.12 and absf(o.z) > 0.12, "%v %v" % [a, o])
+	check("each hand on its own side", (tray.global_basis * (a - o)).dot(x) * f.hand().side > 0.2)
+
+
+func _by_a_finger() -> void:
+	await lay()
+	var s := await chop()
+	await look(tray.global_position)
+	await tap(tray.global_transform * Vector3(0, 0.02, 0))
+	await wait(3.0)
+	check("a tap on the tray does it too", on_it(s) >= s.size() - 1, "%d of %d" % [on_it(s), s.size()])
+
+
+## at the bench: the tray stands beside the pot, and the knife fetches what is on it. A hand too
+func _set_down_and_take() -> void:
+	var s := await full()
+	var n := on_it(s)
+	await click(thing("knife").global_position)
+	await wait(0.8)
+	await click(pot.global_position + Vector3.UP * 0.1)
+	await wait(3.5)
+	check("a click on the pot with the knife fetches it from the tray", inside(s, pot) >= n - 2, "%d of %d" % [inside(s, pot), n])
+
+
+## the big pot over the fire, where all of this is for
+func _tripod() -> void:
+	var s := await full()
+	var n := on_it(s)
+	await lift()
+	var big: Item = k.of("cauldron")[0]
+	var c := big.global_position
+	k.my_cook().place = Vector2(c.x - 0.15, c.z - 0.80)
+	k.my_cook().yaw = PI
+	await wait(0.8)
+	await click(c + Vector3.UP * 0.30)
+	await wait(4.5)
+	check("into the pot on the tripod with one click", inside(s, big) >= n and tray.cargo.is_empty(), "%d of %d, left %d, %s" % [inside(s, big), n, tray.cargo.size(), f.job])

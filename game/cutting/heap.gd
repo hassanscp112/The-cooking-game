@@ -48,6 +48,33 @@ static func pot(v: Item) -> bool:
 	return v.is_vessel() and v.round_part() > 0.06 and not v.has_meta("shut")
 
 
+## A tray that stands there for what is cut: whatever is swept, tipped or shaken into a pot goes onto this one as well
+static func takes(v: Item) -> bool:
+	return v != null and v.card.has("takes") and v.global_basis.y.y > 0.95
+
+
+## a pot or such a tray, that nobody has in their hands
+static func goal(v: Item) -> bool:
+	return v != null and (pot(v) or takes(v)) and v.holders.is_empty() and v.inside == null and v.carrier == null
+
+
+## does this thing lie on that tray?
+static func lies_on(o: Item, v: Item) -> bool:
+	var p := v.global_transform.affine_inverse() * o.global_position
+	var t: Vector3 = v.card.tray
+	return absf(p.x) < t.x + 0.012 and absf(p.z) < t.z + 0.012 and p.y > 0.0 and p.y < float(v.card.get("heaped", 0.06)) + t.y
+
+
+## the tray that takes things under this place, or null
+func tray_at(p: Vector3) -> Item:
+	for v in kitchen.items:
+		if v.card.has("takes") and goal(v):
+			var q := v.global_transform.affine_inverse() * p
+			if absf(q.x) < 0.19 and absf(q.z) < 0.19 and q.y > -0.02 and q.y < 0.40:
+				return v
+	return null
+
+
 func used(v: Item) -> void:
 	last_pot = v
 	last_at = Time.get_ticks_msec()
