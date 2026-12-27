@@ -390,7 +390,7 @@ func _fist(dt: float, at: Transform3D) -> Transform3D:
 const FREE := 0.75               # radians it may point past the shoulder before it does
 
 func _beside_it(dt: float, at: Transform3D) -> Transform3D:
-	return _gives(dt, _round(dt, at))
+	return _gives(dt, _about(dt, at))
 
 
 ## A job tips it further than a wrist goes: then the hand turns a bit where it touches the thing, as a palm at a pot does
@@ -407,7 +407,7 @@ func _gives(dt: float, g: Transform3D) -> Transform3D:
 var _give := 0.0
 
 
-func _round(dt: float, at: Transform3D) -> Transform3D:
+func _about(dt: float, at: Transform3D) -> Transform3D:
 	var plain := at * grip
 	if _sort < 0:
 		_sort = _how_round()
