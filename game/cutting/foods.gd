@@ -42,7 +42,8 @@ class_name Foods
 
 static var ALL := {
 	carrot = {axis = 2, hard = 0.010, skins = 0, snap = 0.34, glide = 0.8, saw = false, opens = 0.10, falls = 1.0, out = Color(0.95, 0.55, 0.18), juice = 0.30, density = 1020.0, spray = 0.10, wet = Color(0.98, 0.62, 0.25), sound = "carrot", leaf = 0.0845, dots = 96.0},
-	onion = {axis = 1, paper = true, hard = 0.004, skins = 7, snap = 1.0, glide = 0.9, saw = false, opens = 0.07, falls = 0.8, out = Color(0.93, 0.86, 0.62), juice = 0.55, density = 960.0, spray = 0.22, wet = Color(0.95, 0.93, 0.80), sound = "onion"},
+	onion = {axis = 1, paper = true, hard = 0.004, skins = 7, snap = 1.0, glide = 0.9, saw = false, opens = 0.07, falls = 0.8, out = Color(0.93, 0.86, 0.62), juice = 0.55, density = 960.0, spray = 0.22, wet = Color(0.95, 0.93, 0.80), sound = "onion",
+		browns = 0.36, dark = Color(0.60, 0.34, 0.15), light = Color(0.95, 0.80, 0.47)},
 	mushroom = {axis = 1, hard = 0.0, skins = 0, snap = 1.0, glide = 1.25, saw = false, opens = 0.05, falls = 0.7, out = Color(0.55, 0.40, 0.25), juice = 0.08, density = 700.0, spray = 0.0, sound = "soft", browns = 0.6, dark = Color(0.27, 0.15, 0.07), light = Color(0.70, 0.49, 0.27), dots = 96.0},
 	potato = {axis = 2, hard = 0.007, skins = 0, snap = 0.86, glide = 0.62, saw = false, opens = 0.06, falls = 0.8, out = Color(0.88, 0.82, 0.60), juice = 0.42, density = 1080.0, spray = 0.05, wet = Color(0.93, 0.90, 0.76), sound = "dense",
 		done = Color(0.98, 0.91, 0.70), pale = 0.35, tint = Color(1.0, 0.97, 0.84)},

@@ -21,6 +21,8 @@ uniform float staves = 0.0;             // a wooden vessel: so many boards round
 uniform vec2 boards = vec2(1.0, 0.0);   // and which way the ones in its bottom lie
 uniform vec4 eyes[16];                  // x, y, size, 0: golden eyes of fat
 uniform int eye_count = 0;
+uniform vec4 laid[32];                  // what swims in it: x, y, how wide, and how high the top stands there
+uniform int laid_count = 0;
 uniform float golden = 0.0;             // there is real oil on it, not only what broth has
 uniform float thick = 0.2;
 uniform vec3 lamp : source_color = vec3(1.0, 0.72, 0.42);
@@ -52,6 +54,12 @@ void vertex() {
 	const float STEP_ = 0.03;
 	vec2 g = vec2(high(p + vec2(STEP_, 0.0)) - h, high(p + vec2(0.0, STEP_)) - h) / STEP_;
 	g -= p * edge * 0.9 * (1.0 - thick * 0.5);                 // it creeps up the wall a little
+	for (int i = 0; i < laid_count; i++) {                      // it lies still on what it carries: small waves don't wash over a slice
+		vec2 d = (p - laid[i].xy) / max(laid[i].z, 0.001);
+		float on = 1.0 - smoothstep(1.2, 2.8, dot(d, d));
+		h = mix(h, laid[i].w, on);
+		g *= 1.0 - on;
+	}
 	h = min(h, mix(0.5, lip, smoothstep(0.55, 0.93, length(p))));
 	VERTEX.y = h + edge * min(0.018, lip * 0.3);
 	VERTEX.xz *= 1.0 + clamp(h, -0.4, 0.4) * flare;             // up the wall there is more room, down there is less
@@ -161,10 +169,16 @@ void fragment() {
 		// the evening sky lies on the far half of it, with a wobbling edge
 		sky = clear * (1.0 - 0.75 * stain) * (1.0 - oily) * (0.25 + 0.75 * smoothstep(-0.05, 0.05, dot(p, normalize(away - side * 0.5)) - 0.30 + wave.x * 3.0 + wave.y * 2.0));
 	}
+	float dim = 1.0;                                            // and it is darker right beside it: without that it seems to lie on top
+	for (int i = 0; i < laid_count; i++) {
+		vec2 d = (p - laid[i].xy) / max(laid[i].z * 1.6, 0.001);
+		float in_ = clamp(1.0 - length(d), 0.0, 1.0);
+		dim *= 1.0 - 0.62 * in_ * in_ * (3.0 - 2.0 * in_);
+	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	ALBEDO = clamp(col * mix(vec3(0.90, 0.86, 0.84), vec3(1.0), clear), 0.0, 1.0);   // room for the light on it: too bright, and red turns yellow, yellow green
+	ALBEDO = mix(vec3(0.42, 0.30, 0.20), vec3(1.0), dim) * clamp(col * mix(vec3(0.90, 0.86, 0.84), vec3(1.0), clear), 0.0, 1.0);   // room for the light on it: too bright, and red turns yellow, yellow green
 	float sheen = m.y * m.y;                                    // one broad soft light that lies over the whole top, and a little hard one in its middle
-	EMISSION = mix(vec3(1.0, 0.68, 0.44), lamp, clear) * shine * (m.x * (mix(0.08, 0.60, clear) + 0.34 * m.z) + sheen * mix(0.16, 0.03, clear) * (0.30 + 1.3 * m.z) + m.z * 0.10) + sky * vec3(0.034, 0.082, 0.096) + col * vec3(1.0, 0.92, 0.80) * (0.05 + 0.04 * (1.0 - shine) + warmth);
+	EMISSION = (0.25 + 0.75 * dim) * (mix(vec3(1.0, 0.68, 0.44), lamp, clear) * shine * (m.x * (mix(0.08, 0.60, clear) + 0.34 * m.z) + sheen * mix(0.16, 0.03, clear) * (0.30 + 1.3 * m.z) + m.z * 0.10) + sky * vec3(0.034, 0.082, 0.096) + col * vec3(1.0, 0.92, 0.80) * (0.05 + 0.04 * (1.0 - shine) + warmth));
 }
 
 void light() {
