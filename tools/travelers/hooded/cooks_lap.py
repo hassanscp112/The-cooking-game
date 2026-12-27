@@ -1,5 +1,6 @@
 """Puts two later decisions of cooks.py into the finished cooks without building them again (that takes 13 GB of memory and changes every
-garment a little): the apron lies over the tunic when a cook sits, and nothing sticks out of its pocket.
+garment a little): the apron lies over the tunic when a cook sits, and nothing sticks out of its pocket. And a third one that only is here:
+what lies under the cape and the cloak is marked, see UNDER.
     python3 hooded/cooks_lap.py ../../game/assets/travelers/        once; a second time changes nothing"""
 import json
 import os
@@ -20,6 +21,10 @@ from tailor import *  # noqa
 KIND = {5126: '<f4', 5123: '<u2', 5125: '<u4', 5121: 'u1'}
 WIDE = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}
 
+# Above the belt these count as so much further away than they are, metres, so that what lies over them wins however the cook bends
+# (green of the vertex colour, read by travelers/traveler.gdshader: 0.4 m at 1, and only below 0.25)
+UNDER = {'tunic': .08, 'apron': .04, 'cloak': .025}
+
 for n in range(4):
     path = os.path.join(FOLDER, 'cook_%d.glb' % n)
     b = bytearray(open(path, 'rb').read())
@@ -38,15 +43,25 @@ for n in range(4):
     w = np.unique(np.round(P, 5), axis=0, return_inverse=True)[1].ravel()
     e = np.concatenate([w[tri[:, :2]], w[tri[:, 1:]]])
     piece = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(w.max() + 1,) * 2))[1][w]
-    apron, gone = [], []
+    apron, gone, under = [], [], {}
     for c in np.unique(piece[tri[:, 0]]):
         q = P[piece == c]
         lo, hi = q.min(0), q.max(0)
         if lo[1] < .66 and hi[1] > 1.2 and hi[2] < -.05 and hi[0] - lo[0] > .3:
             apron.append(c)
+            under[c] = 'apron', 1.07
+        elif lo[1] < .66 and 1.35 < hi[1] < 1.45:
+            under[c] = 'tunic', 1.07
+        elif .98 < lo[1] < 1.04 and hi[1] < 1.35 and hi[2] > .15:
+            under[c] = 'cloak', 1.16
         elif lo[1] > .85 and hi[1] < 1.06 and hi[2] < -.11 and max(-lo[0], hi[0]) < .11:
             gone.append(c)
-    assert len(apron) == 1, apron
+    assert len(apron) == 1 and sorted(k for k, _ in under.values()) == ['apron', 'cloak', 'tunic'], (apron, under)
+    C = get(p['attributes']['COLOR_0'])
+    assert C.dtype == np.uint8, C.dtype
+    for c, (kind, y) in under.items():
+        m = piece == c
+        C[m, 1] = np.round(255 * UNDER[kind] / .4 * np.clip((P[m, 1] - y) / .07, 0, 1))
     f = Folk('cook_%d' % n, leg=1.18, trunk=.94, head=(0, 4, 0), skull=.78, cloak=(94.4 + 39 * .94, 94.4 + 28 * .94, 94.4 + 17 * .94),
              extra=[('tip', 'head', V3(0, 180, 0)), ('hang_a', 'hips', V3(17, 107, 0))])
     names = [j['nodes'][i]['name'] for i in j['skins'][0]['joints']]

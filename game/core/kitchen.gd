@@ -837,35 +837,43 @@ func _say_boss(id: int, who: int) -> void:
 # ---------------------------------------------------------------- telling each other where things are
 
 func _tell_hands() -> void:
-	var c := my_cook()
-	if c == null:
-		return
+	if my_cook():
+		_hear_hands.rpc(hands_news(my_cook()))
+
+
+func hands_news(c: Cook) -> PackedByteArray:
 	var b := StreamPeerBuffer.new()
-	for f in [c.head.x, c.head.y, c.head.z, c.yaw, c.pitch, c.air]:
+	for f in [c.head.x, c.head.y, c.head.z]:                 # whole numbers of 4 bytes: half ones jump by 6 cm out in the village
+		b.put_float(f)
+	for f in [wrapf(c.yaw, -PI, PI), c.pitch, c.air]:        # who turns round and round has a bigger and bigger yaw
 		b.put_half(f)
 	for h in c.hands:
 		_put_place(b, h.aim)
 		b.put_u8(int(clampf(h.squeeze, 0, 1) * 15) | int(clampf(h.push, 0, 1) * 15) << 4)
 		b.put_u8(Hand.MOODS.find("busy" if flat and flat.busy(h) else h.mood))
-	_hear_hands.rpc(b.data_array)
+	return b.data_array
 
 
 @rpc("any_peer", "unreliable_ordered", "call_remote", 1)
 func _hear_hands(data: PackedByteArray) -> void:
 	var c: Cook = cooks.get(multiplayer.get_remote_sender_id())
-	if c == null or data.size() != 12 + 2 * 22:
+	if c == null or data.size() != 18 + 2 * 22:
 		return
+	c.news = read_hands(data)
+	c.news_age = 0.0
+
+
+static func read_hands(data: PackedByteArray) -> Dictionary:
 	var b := StreamPeerBuffer.new()
 	b.data_array = data
-	var n := {head = Vector3(b.get_half(), b.get_half(), b.get_half()), yaw = b.get_half(), pitch = b.get_half(), air = b.get_half(), aim = [], squeeze = [], push = [], mood = []}
+	var n := {head = Vector3(b.get_float(), b.get_float(), b.get_float()), yaw = b.get_half(), pitch = b.get_half(), air = b.get_half(), aim = [], squeeze = [], push = [], mood = []}
 	for k in 2:
 		n.aim.append(_get_place(b))
 		var s := b.get_u8()
 		n.squeeze.append((s & 15) / 15.0)
 		n.push.append((s >> 4) / 15.0)
 		n.mood.append(clampi(b.get_u8(), 0, Hand.MOODS.size() - 1))
-	c.news = n
-	c.news_age = 0.0
+	return n
 
 
 func _put_place(b: StreamPeerBuffer, t: Transform3D) -> void:
@@ -877,7 +885,7 @@ func _put_place(b: StreamPeerBuffer, t: Transform3D) -> void:
 		b.put_half(f)
 
 
-func _get_place(b: StreamPeerBuffer) -> Transform3D:
+static func _get_place(b: StreamPeerBuffer) -> Transform3D:
 	var o := Vector3(b.get_float(), b.get_float(), b.get_float())
 	var q := Quaternion(b.get_half(), b.get_half(), b.get_half(), b.get_half())
 	return Transform3D(Basis(q.normalized()) if q.length_squared() > 0.1 else Basis(), o)

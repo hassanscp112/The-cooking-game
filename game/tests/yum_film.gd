@@ -65,6 +65,12 @@ func _do(c: String) -> void:
 		"body":
 			_body = Runner.wear(me, int(w[1]) if w.size() > 1 else 0)
 			me.runner = _body                                      # as on a friend's screen: the arms begin at this body, not at your own eyes
+			me.sleeve.shader = preload("res://travelers/sleeve.gdshader")
+			for h: Hand in me.hands:
+				var skin := h._model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+				var there := (load(h._model.scene_file_path) as PackedScene).instantiate()
+				skin.mesh = Hand._covered((there.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh)
+				there.free()
 			me.camera.visible = false
 		"hold_me":
 			_put(me.hands[0], _make(w[1]))

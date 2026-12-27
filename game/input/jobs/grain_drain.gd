@@ -26,7 +26,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if held == null or _g == null or not (_g.ml(held) > 20.0 or _d and _d.packs.has(held.id) and not _d.packs[held.id].empty()):
 		return null
 	var l := f.cook.kitchen.get_node_or_null("Liquids") as Liquids
-	if hit.is_empty() or hit.collider is Item or hit.normal.y < 0.6 or hit.position.y > 0.4 or l == null:
+	if hit.is_empty() or hit.collider is Item or hit.normal.y < 0.6 or not Item.near_ground(hit.position, 0.4) or l == null:
 		return null
 	var feet := Vector2(f.cook.place.x, f.cook.place.y)
 	var way := Vector2(hit.position.x, hit.position.z) - feet
