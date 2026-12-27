@@ -4,7 +4,7 @@ extends RefCounted
 ## Only the walking and the rope; what the horse has in its head is the stable's business.
 
 const BEHIND := 2.95                               # the middle of the horse behind its traveler, metres
-const FULL := 4.6                                 # so near its place it leaves the road
+const FULL := 6.4                                 # so near its place it leaves the road: before the last bend, or it would have to turn round between the logs
 const ROPE := 2.8
 const FAST := 3.2                                 # it can keep up with anybody
 

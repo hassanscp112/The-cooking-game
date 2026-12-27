@@ -2,7 +2,7 @@ extends "res://evening/tests/save.gd"
 ## Buying in the village by hand, in a shop made of boards (stand_in.gd):
 ##   godot --headless --fixed-fps 60 res://market/tests/buy.tscn
 
-const AT := Vector2(-5.5, -32)
+const AT := Vector2(-15, -27)
 
 var m: Market
 var s: Stall
