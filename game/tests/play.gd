@@ -357,6 +357,39 @@ func _do(c: String) -> void:
 				await get_tree().process_frame
 			f.hurl = false
 			await get_tree().process_frame
+		"home":                                             # what I hold goes back to its place
+			f.back = true
+			await get_tree().process_frame
+		"own":                                              # own NAME: it is in my hand
+			var it := thing(w[1])
+			var h := f.hand()
+			it.shelve(false)
+			main.kitchen.grab(h, it, it.easy_grip(h.side, Vector3.ZERO, Vector3.BACK))
+		"seen":                                             # seen NAME S: how high it flies in that time
+			var top := 0.0
+			var until := Time.get_ticks_msec() + int(float(w[2]) * 1000.0)
+			while Time.get_ticks_msec() < until:
+				top = maxf(top, thing(w[1]).global_position.y)
+				await get_tree().process_frame
+			print("SEEN %.2f" % top)
+		"ease":                                             # how far knife and salt are from their places, and whether I smell something
+			print("EASE knife %.3f salt %.3f smells %d" % [thing("knife").global_position.distance_to(ToolRest.home_of(thing("knife")).origin), thing("salt_cellar").global_position.distance_to(thing("salt_cellar").home.origin), main.smell.found.size()])
+		"slips":                                            # slips N: so many slips stand in the rail, though nobody has come
+			var ev: Evening = main.kitchen.get_node("Evening")
+			var say := ["Something hot, please", "Fish, but not a dry one", "Anything with bread", "Tea. Strong.", "A soup like my mother's", "Meat! A lot", "Not too salty this time", "Something green", "Whatever smells so good", "Rice"]
+			var who := ["wanderer", "lantern", "sleeper", "door", "nest"]
+			for i in int(w[1]):
+				ev._slip(900 + i, say[i], who[i % 5], i)
+				ev.papers.lay(900 + i, ev.slip_place(900 + i))
+		"orders":                                           # all of them before my eyes, and away again
+			main.hud.orders.turn()
+		"scorch":                                           # scorch NAME TO: it gets darker, up to there, a little every moment
+			for i in 12:
+				Morsels.at(main.kitchen).tell(thing(w[1]), {brown = lerpf(0.6, float(w[2]), i / 11.0), black = 0.0, done = 1.0})
+				await get_tree().create_timer(0.2).timeout
+		"page":                                             # page NAME: this page of the slate
+			main.hud.board.show_page(w[1], main.hud.board._cam if main.hud.board._cam else main.kitchen.my_cook().camera)
+			await get_tree().create_timer(0.8).timeout
 		"swap":                                             # the other hand leads
 			f.swap = true
 			await get_tree().process_frame

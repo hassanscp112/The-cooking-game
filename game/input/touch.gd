@@ -60,7 +60,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			_far = maxf(_far, e.position.distance_to(_from) / view.size.y)
 			if _far > STILL:                                      # the first bit of the way counts too, or the picture sticks before it turns
 				var by: Vector2 = e.relative if was > STILL else e.position - _from
-				flat.look += by / view.size.y * TURN * Settings.turn()
+				flat.look += by * Settings.way() / view.size.y * TURN * Settings.turn()
 
 
 func _pulls(to: Vector2) -> bool:
@@ -80,6 +80,10 @@ func _down(i: int, p: Vector2) -> void:
 		flat.by_finger = false                                       # it goes to the middle of the picture
 		flat.hurl = true
 		hud.thrown()
+		return
+	if hud.can_throw() and p.distance_to(hud.away_at()) < hud.jump_wide() * 0.95:
+		flat.back = true
+		hud.put_away()
 		return
 	if p.distance_to(hud.jump_at()) < hud.jump_wide() * 1.35:
 		flat.hop = true

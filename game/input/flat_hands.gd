@@ -40,6 +40,8 @@ var walk := Vector2.ZERO
 var sprint := false
 var hop := false                 # jump: set once, it goes back by itself
 var swap := false                # the other hand leads: set once, it goes back by itself
+var back := false                # what you hold goes back to its place: set once, it goes back by itself
+var _back_t := 0.0               # so long it has been waiting for that
 var hurl := false:               # the throwing button is down
 	set(v):
 		_hurled = _hurled or (v and not hurl)
@@ -241,6 +243,18 @@ func frame(dt: float) -> void:
 		_job = null
 		_meet = null
 		_go(CARRY if h.held else FREE)
+	if not back:
+		_back_t = 0.0
+	elif state in [FREE, CARRY, OUT]:
+		back = false
+		_put_away()
+		if state == FREE and other().held:                   # that hand is empty now: the one that still has something leads
+			_lead_with(1 - lead)
+			_go(CARRY)
+		h = hand()
+	else:                                                    # pressed too early: as soon as it is in the hand, or this work is over
+		_back_t += dt
+		back = _back_t < 1.0
 	if _hurled and state != TAKING:                          # pressed too early: as soon as it is in the hand
 		_hurled = false
 		_wind_up()
@@ -1152,7 +1166,7 @@ func _pass() -> void:
 
 ## what you hold can be poured into what the other hand holds, or the other way round: [the job, the hand that pours]
 func _pair() -> Array:
-	if second() == null:
+	if second() == null or hand().held == null:
 		return []
 	for n in 2:
 		for j in jobs:
@@ -1591,6 +1605,43 @@ func _let_down() -> void:
 			_start_put()
 		_:
 			_go(CARRY)
+
+
+## Back to where it belongs: by hand if that is in reach, else it goes there by itself. What has no place, or is a meal by now, comes to stand
+## on the nearest free spot
+func _put_away() -> void:
+	var it := hand().held
+	if it is Haul:
+		(it as Haul).no()
+		return
+	if state not in [CARRY, OUT] or it == null:
+		return
+	_job = null
+	done.back = true
+	_place_for = Vector3.INF
+	var to: Variant = Homeward.place(it, cook.head, _outline(it))
+	if to != null and _near(to.origin):
+		_place = to
+		_place_ok = true
+		_start_put()
+	elif to != null:
+		_let_go_left()
+		cook.kitchen.release(hand())
+		hand().squeeze = 0.0
+		Homeward.at(cook.kitchen).send(it, to)
+		_threw = it
+		_threw_t = 0.0
+		_go(FREE)
+	else:
+		_hit = {}
+		_spot = _ahead()
+		_find_place(true)
+		if _place_ok:
+			_start_put()
+		else:
+			_to = cook.head + v_out(Vector3(0, -0.6, -0.9))
+			_in = false
+			_throw()
 
 
 func _start_put() -> void:
