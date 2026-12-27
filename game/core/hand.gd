@@ -606,7 +606,7 @@ func _elbow_room(dt: float) -> void:
 		_cost.fill(-1.0)
 	_unseen = 0.13 if cook.local and _out_of_sight(w) else _unseen - dt      # it comes in from below: as it belongs there, not as it hung a moment ago
 	var now := (face * _go).slerp(goal, 1.0 - exp(-dt * (90.0 if _unseen > 0.0 else 14.0 if idle else 9.0))) if (face * _go).dot(goal) > -0.99 else goal
-	_go = (face.inverse() * _over(w, now.normalized())).normalized()
+	_go = (face.inverse() * _round(w, _over(w, now.normalized()), s, dt)).normalized()
 
 
 ## nothing of glove, cuff and elbow was in the picture until now
@@ -692,6 +692,54 @@ func _is_tight(w: Vector3) -> bool:
 var _tight := false
 var _feel := 0.0
 static var _ball: SphereShape3D
+
+
+## The last word about the arm: not through anything solid. Is it in something this way, then it goes the nearest way that is free, at once;
+## back it comes calmly
+func _round(w: Vector3, d: Vector3, s: Vector3, dt: float) -> Vector3:
+	wedged = maxf(0.0, wedged - dt)
+	if not _tight and _dodge == Vector3.ZERO or cook.runner or not cook.local:
+		return d
+	var face := cook.facing()
+	if _dodge != Vector3.ZERO:                                 # out of the way a moment ago: back only as far as there is room
+		var from := face * _dodge
+		var back := from.slerp(d, 1.0 - exp(-dt * 7.0)).normalized() if from.dot(d) > -0.99 else d
+		if back.dot(d) > 0.9995:
+			back = d
+			_dodge = Vector3.ZERO
+		if not _blocked(w, back, s):
+			if _dodge != Vector3.ZERO:
+				_dodge = face.inverse() * back
+			return back
+		d = from if not _blocked(w, from, s) else d
+	if not _blocked(w, d, s):
+		_dodge = Vector3.ZERO if _dodge == Vector3.ZERO else face.inverse() * d
+		return d
+	var a := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
+	for off: float in [0.15, 0.3, 0.5, 0.75, 1.05, 1.4]:
+		var least := INF
+		var best := d
+		for i in 10:
+			var way := d.rotated(a.rotated(d, TAU * i / 10.0), off)
+			var far := (w + way * FORE).distance_to(s)
+			if far > UPPER * 1.25 or far < 0.05 or far >= least:      # the upper arm has to reach it
+				continue
+			if not _blocked(w, way, s):
+				least = far
+				best = way
+		if least < INF:
+			_dodge = face.inverse() * best
+			return best
+	wedged = 0.5
+	return d
+
+
+func _blocked(w: Vector3, d: Vector3, s: Vector3) -> bool:
+	return _through(w, w + d * FORE, s) > 0.0
+
+
+var _dodge := Vector3.ZERO
+var wedged := 0.0                # seconds: just now there was no way at all for the arm, so the hand has to come back
 
 
 ## what it costs that the arm goes through a post, a crate or a stove this way

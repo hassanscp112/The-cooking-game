@@ -116,6 +116,8 @@ var _place_ok := false
 var _foot := {}
 var _ready := 0.0
 var _left := 0.0                 # how much the left hand helps
+var _spin := 0.0                 # how fast you turn round, radians a second
+var _yaw := 0.0
 var _joined := 0                 # frames until the free hand lets go of the handle again, see both()
 var _bare := false               # this job is done with an empty hand
 
@@ -132,6 +134,12 @@ class Rest:
 	var since := 0.0             # seconds since it could have gone back
 	var foot := {}               # simple outlines of what it holds, see _outline()
 	var top := Vector2(Kitchen.TOP, 0.0)       # how high that table is
+	var off := Vector4()         # how it is held back at the very end, measured like ASIDE: see _kept_out()
+	var sure := false            # it has been free since it was taken or put to work: from now on it can't go into anything
+	var held_in := 0.0           # seconds it has not been
+	var was := Vector3.INF       # where the hand was a frame ago, seen from you
+	var seen := -1               # the frame that was asked last
+	var last: Item = null        # and what it held then
 
 
 func _init() -> void:
@@ -246,6 +254,8 @@ func frame(dt: float) -> void:
 		_wind_up()
 	_see()
 	_flying()
+	_spin = lerpf(_spin, angle_difference(_yaw, cook.yaw) / maxf(dt, 0.001), 1.0 - exp(-dt * 40.0))
+	_yaw = cook.yaw
 	_felt = move_toward(_felt, 1.0 if state in [FREE, CARRY, OUT] and not _posing else 0.0, dt * 8.0)
 	match state:
 		FREE:
@@ -972,6 +982,8 @@ func _idle(dt: float) -> void:
 			time = 0.13
 	_r.follow(Transform3D(_lure.x.basis * goal.basis, goal.origin + _lure.x.origin), _soon(h, time), dt)
 	h.aim = _swing(cook.global_frame() * _r.x, 1.0)
+	if h.reach_to == null:
+		h.aim = _kept_out(dt, h, h.aim)
 
 
 ## A hand that hangs down comes into the picture when you look down, and would first show its fingertips alone at the lower edge,
@@ -1349,6 +1361,203 @@ func _clear_of(dt: float, h: Hand, t: Transform3D) -> Transform3D:
 	return _aside(h, t, k.gives)
 
 
+## Ways out, measured like ASIDE: to the chest, straight up, to the chest with the long end up, beside you
+const OUT_OF: Array[Vector4] = [Vector4(1.0, 0.05, 0, 0), Vector4(0, 0.40, 0, 0), Vector4(0.85, 0.20, 1.35, 0), Vector4(0.30, 0.10, 0, 0.42)]
+const COMES_BACK := 2.2          # of the way in a second
+const HOP := 0.11                # metres a hand may go in one picture because of this
+const AHEAD := 0.09              # seconds it looks ahead, so that it can go calmly
+
+## The last word, when everything else has moved the hand: whatever you do, it stops at the wall. _clear_of() sees to it that this is rarely needed.
+## It sees a wall coming, also when you turn round, and is out of the way by then. Only if that was too late it goes at once
+func _kept_out(dt: float, h: Hand, t: Transform3D) -> Transform3D:
+	var k := _rests[h.number]
+	if h.held and k.foot.get("of") != h.held:
+		k.foot = {of = h.held, shapes = _outline(h.held)}
+	if h.held and not k.foot.has("skin"):
+		k.foot.skin = _skin_of(h.held)
+	var now := Engine.get_process_frames()
+	if k.seen != now - 1 or k.last != h.held:                  # just taken, or it was at work: it may still be among other things, or in a pot
+		k.sure = false
+		k.held_in = 0.0
+		k.off = Vector4()
+		k.was = Vector3.INF
+	k.seen = now
+	k.last = h.held
+	if not k.sure:
+		if not _inside(h, _aside(h, t, k.off)):
+			k.sure = true
+		else:
+			k.held_in += dt
+			if k.held_in > 0.35:                                 # out of there, but calmly
+				k.off = _nearer(k.off, _way_out(h, t), 4.0 * dt)
+			k.was = Vector3.INF
+			return _aside(h, t, k.off)
+	var go := _going()
+	var off: Vector4 = _nearer(k.off, OUT_OF[0] * 0.8, 3.0 * dt) if h.wedged > 0.49 else k.off if h.wedged > 0.0 else _nearer(k.off, Vector4(), COMES_BACK * dt)
+	if go != Transform3D() and _inside(h, go * _aside(h, t, off)):
+		off = k.off
+		if _inside(h, go * _aside(h, t, off)):
+			off = _nearer(off, _way_out(h, t, go), 10.0 * dt)
+	if _inside(h, _aside(h, t, off)):
+		if k.off != off and not _inside(h, _aside(h, t, k.off)):
+			off = k.off
+		else:
+			var out := _way_out(h, t)
+			for part: float in [0.25, 0.5, 0.75, 1.0]:
+				off = k.off.lerp(out, part)
+				if part == 1.0 or not _inside(h, _aside(h, t, off)):
+					break
+	k.off = off
+	# the last frame's place, seen from you: over a hand's breadth in one picture would be a jump. Better a finger in a post for a fiftieth of a second
+	var f := cook.global_frame()
+	var at := _aside(h, t, off)
+	var on := f.affine_inverse() * (at * h.use.origin if h.held else at.origin)
+	var hop := on.distance_to(k.was) if k.was != Vector3.INF else 0.0
+	if hop > HOP and off != Vector4():
+		var to := f * k.was.lerp(on, HOP / hop)
+		at.origin += to - (at * h.use.origin if h.held else at.origin)
+		on = k.was.lerp(on, HOP / hop)
+	k.was = on
+	return at
+
+
+static func _nearer(a: Vector4, b: Vector4, most: float) -> Vector4:
+	var far := a.distance_to(b)
+	return b if far <= most else a + (b - a) / far * most
+
+
+## how everything about you will have moved in a moment, if you go on walking and turning as you do
+func _going() -> Transform3D:
+	var v := cook.stride.v * AHEAD
+	var spin := clampf(_spin * AHEAD, -0.7, 0.7)
+	if v.length() < 0.004 and absf(spin) < 0.01:
+		return Transform3D()
+	var on := Vector3(cook.place.x, 0, cook.place.y)
+	return Transform3D(Basis(Vector3.UP, spin), on + Vector3(v.x, 0, v.y) - Basis(Vector3.UP, spin) * on)
+
+
+## the shortest way out of whatever it is in
+func _way_out(h: Hand, t: Transform3D, go := Transform3D()) -> Vector4:
+	var level := h.held == null or h.held.card.has("two") or h.held.is_vessel() or not h.held.cargo.is_empty() or cook.kitchen.ask("pours", h.held)
+	var was := _rests[h.number].off
+	var best := OUT_OF[0]
+	var least := INF
+	for w: Vector4 in OUT_OF:
+		if level and w.z > 0.0:
+			continue
+		var s := 0.0
+		while s < 1.0:
+			s = minf(s + 0.125, 1.0)
+			if not _inside(h, go * _aside(h, t, w * s)):
+				var a := s - 0.125
+				for turn in 3:
+					var m := (a + s) * 0.5
+					if _inside(h, go * _aside(h, t, w * m)):
+						a = m
+					else:
+						s = m
+				var far := (w * s).distance_to(was) + s * 0.3            # not over to another way without need
+				if far < least:
+					least = far
+					best = w * s
+				break
+	return best
+
+
+## does the thing or the hand itself go into anything there?
+func _inside(h: Hand, t: Transform3D) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.collision_mask = 1 | Item.LAYER
+	q.margin = 0.010
+	var mine: Array[RID] = []
+	for o in cook.hands:
+		if o.held:
+			mine.append(o.held.get_rid())
+			for c in o.held.cargo:
+				if is_instance_valid(c):
+					mine.append(c.get_rid())
+	q.exclude = mine
+	if h.held:
+		for s: Array in _rests[h.number].foot.skin:
+			q.shape = s[0]
+			q.transform = t * (s[1] as Transform3D)
+			if _space().intersect_shape(q, 1):
+				return true
+	if _fist == null:
+		_fist = CapsuleShape3D.new()
+		_fist.radius = 0.034
+		_fist.height = 0.17
+	q.shape = _fist
+	q.transform = (t * h.use if h.held else t) * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, -0.01, -0.025))
+	if _space().intersect_shape(q, 1):
+		return true
+	var at := q.transform.origin
+	var tip := t * h.held.shapes_middle() * 2.0 - t * h.use.origin if h.held else at
+	for part: Node in cook.kitchen.who("people"):
+		for p: Vector4 in part.people():
+			var on := Vector2(p.x, p.y)
+			if on.distance_squared_to(cook.place) < 2.6 and minf(at.y, tip.y) < p.w + 0.03 \
+					and Geometry2D.get_closest_point_to_segment(on, Vector2(at.x, at.z), Vector2(tip.x, tip.z)).distance_to(on) < p.z * 0.36:
+				return true
+	return false
+
+
+var _fist: CapsuleShape3D
+static var _skins := {}
+
+
+## What a tool really looks like, in six pieces along it: the simple outline it falls and lies with leaves out a blade's corner or a curved handle
+func _skin_of(it: Item) -> Array:
+	var m := it.skin.mesh
+	if it.card.solid[0].has("wall") or not m is ArrayMesh or it is Dough or it.skin.transform != Transform3D():
+		return _outline(it)
+	if _skins.has(m):
+		return _skins[m]
+	var v := m.get_faces()
+	if v.is_empty() or v.size() > 60000:
+		return _outline(it)
+	var box := m.get_aabb()
+	var way := box.size.max_axis_index()
+	var bits: Array[PackedVector3Array] = []
+	const BITS := 6
+	for i in BITS:
+		bits.append(PackedVector3Array())
+	var slab := func(p: Vector3) -> int: return clampi(int((p[way] - box.position[way]) / box.size[way] * BITS), 0, BITS - 1)
+	for i in v.size():
+		var a := v[i]
+		var b := v[i + 1 if i % 3 < 2 else i - 2]
+		var from: int = slab.call(a)
+		var to: int = slab.call(b)
+		bits[from].append(a)
+		for n in range(mini(from, to), maxi(from, to)):          # an edge that goes on into the next piece is cut where they meet
+			var c := a.lerp(b, (box.position[way] + box.size[way] * (n + 1) / BITS - a[way]) / (b[way] - a[way]))
+			bits[n].append(c)
+			bits[n + 1].append(c)
+	var out := []
+	for b in bits:
+		if b.size() < 4:
+			continue
+		var few := {}
+		for i in 40:                                             # the outermost point in each of many directions is all a hull needs
+			var y := 1.0 - 2.0 * (i + 0.5) / 40.0
+			var d := Vector3(cos(i * 2.39996) * sqrt(1.0 - y * y), y, sin(i * 2.39996) * sqrt(1.0 - y * y))
+			var most := -INF
+			var best := b[0]
+			for p in b:
+				var on := p.dot(d)
+				if on > most:
+					most = on
+					best = p
+			few[best] = true
+		if few.size() < 4:
+			continue
+		var hull := ConvexPolygonShape3D.new()
+		hull.points = PackedVector3Array(few.keys())
+		out.append([hull, Transform3D()])
+	_skins[m] = out if not out.is_empty() else _outline(it)
+	return _skins[m]
+
+
 ## something is in the way: then the hand is quicker than it likes to be
 func _soon(h: Hand, time: float) -> float:
 	return minf(time, 0.15) if _rests[h.number].hurry > 0.0 else time
@@ -1436,7 +1645,8 @@ func _carry(dt: float, goal: Transform3D, time: float, loose := false) -> void:
 	h.squeeze = 1.0
 	h.reach_to = null
 	_r.follow(f.affine_inverse() * goal, time, dt, loose)
-	_place_hands(_swing(f * _r.x, h.side))
+	var t := _swing(f * _r.x, h.side)
+	_place_hands(_kept_out(dt, h, t) if state == CARRY and not _posing or state == HURL else t)
 
 
 ## Your body's weight in the hands: they lag when you start, swing when you stop and bob with your steps. A full bowl leans, and slops
@@ -1993,7 +2203,8 @@ func _left_hand(dt: float) -> void:
 			_l.follow(f.affine_inverse() * _meet, 0.32, dt)
 		else:
 			_l.follow(f.affine_inverse() * _in_hand(dt, o), _soon(o, 0.34), dt, true)
-		o.aim = _swing(f * _l.x, o.side).orthonormalized() * o.grip
+		var t := _swing(f * _l.x, o.side).orthonormalized()
+		o.aim = (t if there else _kept_out(dt, o, t)) * o.grip
 		return
 	if help == null:
 		_beside = {}
@@ -2035,4 +2246,4 @@ func _left_hand(dt: float) -> void:
 		_l.reach(f.affine_inverse() * goal, _long - _t + dt, dt)
 	else:
 		_l.follow(f.affine_inverse() * goal, 0.28 if does == "work" else _soon(o, 0.60), dt)
-	o.aim = _swing(f * _l.x, o.side) if does == "rest" else f * _l.x
+	o.aim = _kept_out(dt, o, _swing(f * _l.x, o.side)) if does == "rest" else f * _l.x

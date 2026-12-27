@@ -3,12 +3,17 @@ extends "res://tests/hands_sheet.gd"
 ## whether the thing, the hands or your own eyes are inside something solid.
 ##   godot --headless --fixed-fps 60 res://tests/clip_walk.tscn -- check                      the usual loads, a minute
 ##   godot --headless --fixed-fps 60 res://tests/clip_walk.tscn -- check ladle rod all        only these; all: every station is there
+##   ... fast                                                                                 running, and looking about in jerks
 ##   ... trace                                                                                says where
 ## Ends with an error when something is inside for more than MOST of the time
 
 const LOADS := ["", "ladle", "knife", "bowl", "carrot", "pot", "axe", "rod", "peel", "skewer"]
-const MOST := 0.03              # a corner that brushes a crate for a moment is not worth a jump of the hand
+const MOST := 0.004             # a corner that brushes a crate for a moment is not worth a jump of the hand
 
+var fast := false
+var _was := [Vector3.ZERO, Vector3.ZERO]
+var _hops := 0                   # how often a hand jumped, seen from the cook: over 9 cm from one picture to the next
+var _hop := 0.0
 var _all := 0
 var _in := {}
 
@@ -31,6 +36,8 @@ func _ready() -> void:
 	main.mouse.set_process(false)
 	trace = "trace" in a
 	a.erase("trace")
+	fast = "fast" in a
+	a.erase("fast")
 	if "all" in a:
 		for p in Plugs.all():
 			if p.get("node"):
@@ -65,6 +72,8 @@ func _walk_all(k: String) -> bool:
 	var f := main.kitchen.flat
 	_all = 0
 	_in.clear()
+	_hops = 0
+	_hop = 0.0
 	await _stand(Vector2(0.0, -1.5), PI, -0.3)
 	if k and not await _hold(k):
 		print("CLIP %s could not be taken" % k)
@@ -75,17 +84,36 @@ func _walk_all(k: String) -> bool:
 		var from: Vector2 = w[0]
 		var to: Vector2 = w[1]
 		var long := maxf(from.distance_to(to), 0.4)
-		c.place = main.kitchen.room_for(from, from)
+		c.stride.feet = Clearing.bed(from)
+		if main.kitchen.way_for(from, from, c.stride.feet).distance_to(from) > 0.35:      # nobody can stand there: a wall, a shelf
+			continue
+		c.place = main.kitchen.way_for(from, from, c.stride.feet)
+		c.stride.v = Vector2.ZERO
 		var frames := int(long / 1.9 * 60.0) + 15
 		for i in frames:
-			var s := maxf(0.0, float(i - 14) / (frames - 14))
 			n += 1
-			c.place = main.kitchen.room_for(c.place, from.lerp(to, s))
-			c.yaw += 0.045 * sin(n * 0.021) + 0.02
-			c.pitch = -0.45 + 0.55 * sin(n * 0.043)
+			if fast:
+				c.yaw += 0.16 * (1.0 if (n / 45) % 2 == 0 else -1.0) if (n / 9) % 2 == 0 else 0.0
+				c.pitch = lerpf(c.pitch, -0.45 + 0.65 * sin(floorf(n / 30.0) * 2.1), 0.25)
+			else:
+				c.yaw += 0.045 * sin(n * 0.021) + 0.02
+				c.pitch = -0.45 + 0.55 * sin(n * 0.043)
+			var way := (to - c.place).limit_length(1.0) * ((1.0 if fast else 0.75) if i > 14 else 0.0)       # on its own feet, as a player walks: against a wall it stops
+			var l := c.facing().inverse() * Vector3(way.x, 0, way.y)
+			f.walk = Vector2(l.x, l.z)
 			await get_tree().process_frame
+			for h in c.hands:
+				var own := c.global_frame().affine_inverse() * h.shown.origin
+				var hop := own.distance_to(_was[h.number])
+				_was[h.number] = own
+				if i > 14:
+					_hop = maxf(_hop, hop)
+					_hops += int(hop > 0.09)
+					if trace and hop > 0.09:
+						print("HOP %.2f hand %d, head %.2v" % [hop, h.number, c.head], " off %s gives %.1v at %.2v" % [f._rests[h.number].off, f._rests[h.number].gives, own])
 			if i % 3 == 2 and i > 14:                              # it was put here, the hands need a moment
 				_measure(k, it)
+		f.walk = Vector2.ZERO
 	if k:
 		await _away()
 	var t := ""
@@ -94,7 +122,7 @@ func _walk_all(k: String) -> bool:
 		var e: Array = _in[what]
 		t += "  %s %.1f %% of the time, worst %.0f %% of it, in %s;" % [what, 100.0 * e[0] / _all, 100.0 * e[1], e[2]]
 		bad = bad or float(e[0]) / _all > MOST
-	print("%s %-10s %d looks.%s" % ["BAD " if bad else "ok  ", k if k else "(empty)", _all, t])
+	print("%s %-10s %d looks. A hand jumped %d times, at most %.2f m.%s" % ["BAD " if bad else "ok  ", k if k else "(empty)", _all, _hops, _hop, t])
 	return bad
 
 
@@ -106,12 +134,14 @@ func _measure(k: String, it: Item) -> void:
 		var v := _corners(it.skin.mesh)
 		for p in v:
 			pts.append(it.skin.global_transform * p)
-		_count("thing", pts, 0.02)
+		_count("thing", pts, 0.0)
+		_count("thing in things", pts, 0.0, 2, it)
 	for h in c.hands:
 		var pts := PackedVector3Array()
 		for z: float in [-0.10, -0.06, -0.02, 0.02, 0.05]:
 			pts.append(h.shown * Vector3(0, -0.01, z))
 		_count("hand", pts, 0.0)
+		_count("hand in things", pts, 0.0, 2, h.held)
 		pts.clear()
 		for i in 7:
 			pts.append((h.shown * Hand.WRIST).lerp(h.elbow, i / 6.0))
@@ -130,15 +160,22 @@ func _measure(k: String, it: Item) -> void:
 	_count("body", body, 0.0)
 
 
-func _count(what: String, pts: PackedVector3Array, more: float) -> void:
+func _count(what: String, pts: PackedVector3Array, more: float, mask := 1, own: Item = null) -> void:
 	var space := main.kitchen.get_world_3d().direct_space_state
 	var n := 0
 	var who := ""
 	var q := PhysicsPointQueryParameters3D.new()
-	q.collision_mask = 1
+	q.collision_mask = mask
+	if own:
+		q.exclude = [own.get_rid()] + own.cargo.map(func(o: Item) -> RID: return o.get_rid())
 	for p in pts:
 		q.position = p
-		var hit := space.intersect_point(q, 1)
+		var hit := space.intersect_point(q, 4).filter(func(e: Dictionary) -> bool: return not _shell(e))
+		if hit.is_empty():                                     # a wall is only a skin: a point is in it or not, "behind" it means nothing
+			_dot.transform.origin = p
+			_dot.collision_mask = mask
+			_dot.exclude = q.exclude
+			hit = space.intersect_shape(_dot, 4).filter(_shell)
 		if hit:
 			n += 1
 			if who == "":
@@ -153,6 +190,21 @@ func _count(what: String, pts: PackedVector3Array, more: float) -> void:
 			e[2] = "%s at %.2v" % [who, main.kitchen.my_cook().head]
 		if trace:
 			print("TRACE %s %.0f %% in %s, head %.2v yaw %.2f pitch %.2f" % [what, share * 100.0, who, main.kitchen.my_cook().head, main.kitchen.my_cook().yaw, main.kitchen.my_cook().pitch], " ways ", main.kitchen.flat._rests.map(func(r: FlatHands.Rest) -> String: return "%d:%d" % [r.aside, r.stuck]))
+
+
+var _dot := _new_dot()
+
+
+func _new_dot() -> PhysicsShapeQueryParameters3D:
+	var d := PhysicsShapeQueryParameters3D.new()
+	d.shape = SphereShape3D.new()
+	d.shape.radius = 0.006
+	return d
+
+
+## one of the houses and the cart: triangles, not something with an inside
+func _shell(e: Dictionary) -> bool:
+	return PhysicsServer3D.shape_get_type(PhysicsServer3D.body_get_shape(e.rid, e.shape)) == PhysicsServer3D.SHAPE_CONCAVE_POLYGON
 
 
 var _seen := {}
