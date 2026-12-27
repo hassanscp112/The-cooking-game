@@ -23,6 +23,8 @@ var _place := Vector3.ZERO                 # its lowest point, on the ground
 var _to := 1.0                             # it falls to this side
 var _t := 0.0
 var _rings := 0.0
+var playing := false
+var _gather := -1
 
 
 ## `doors`: two of them, where the children are at home
@@ -43,7 +45,6 @@ func plays(line: PackedVector2Array, doors: Array[Transform3D], kitchen: Kitchen
 		k.kitchen = kitchen
 		k.chase = self
 		k.me = i
-		k.lane = line
 		k.out_at = 7.5
 		k.in_at = 18.6
 		if i < doors.size():
@@ -52,6 +53,7 @@ func plays(line: PackedVector2Array, doors: Array[Transform3D], kitchen: Kitchen
 		both.append(k)
 		add_child(k)
 		k.has("stick", VillageThings.part("Stick"), Villager.RIGHT)
+	lies_at(at(0.0))
 	for k in both:
 		k.begin()
 
@@ -69,6 +71,33 @@ func now() -> Vector2:
 	var long := runs() + PAUSE
 	var r := Villager.round_of(long)
 	return Vector2(r.x, r.y * long)
+
+
+## where they come together before they begin: at the start of the even halves or of the odd ones (whoever drives those brings the hoop)
+func gathers() -> int:
+	if _gather < 0:
+		var far := [0.0, 0.0]
+		for i in 2:
+			for k in both:
+				far[i] += k.spot.distance_to(at(half() * i))
+		_gather = 0 if far[0] <= far[1] else 1
+	return _gather
+
+
+func begins() -> void:
+	playing = true
+	_gather = -1
+
+
+## one of them is not where it should be: the other one stops too, and they come together again
+func stops() -> void:
+	playing = false
+	if how == "rolls":
+		lets_go()
+	elif how == "held":
+		how = "lies"
+		_tilt = PI / 2
+		by = null
 
 
 ## a little to the left of the middle: everybody else walks on the right
@@ -112,8 +141,13 @@ func lies_at(p: Vector3) -> void:
 
 
 func _process(dt: float) -> void:
-	hoop.visible = both[0].visible or both[1].visible
-	if not hoop.visible:
+	var eyes := get_viewport().get_camera_3d()
+	hoop.visible = eyes == null or eyes.global_position.distance_to(hoop.global_position) < Villager.HIDES
+	if playing and (both[0].inside or both[1].inside):
+		stops()
+	if not playing and both[0].waits and both[1].waits and posmod(int(now().x), 2) == _gather and now().y < 0.6:
+		begins()
+	if not both[0].visible and not both[1].visible:
 		return
 	match how:
 		"rolls":
@@ -160,6 +194,7 @@ func stands_up(k: Kid, share: float) -> void:
 class Kid extends Neighbour:
 	var chase: Chase
 	var me := 0
+	var waits := false                     # it stands ready for the next round
 
 	func dress(figure: Skeleton3D, kind_: String) -> void:
 		super(figure, kind_)
@@ -170,6 +205,7 @@ class Kid extends Neighbour:
 		return posmod(int(n), 2) == me
 
 	func _is_there_already() -> void:
+		chase.begins()
 		var w := chase.now()
 		var d := chase.half() * w.x + minf(w.y * SPEED, chase.half())
 		if not _drives_it(w.x):
@@ -178,14 +214,53 @@ class Kid extends Neighbour:
 		stand_at(p, Body.yaw_to(chase.at(d + 0.4) - p))
 		if _drives_it(w.x):
 			chase.lies_at(chase.at(d + 0.8))
+			if w.y < chase.runs() - 2.0:                                    # in the middle of it: it has the hoop already
+				chase.how = "held"
+				chase.by = self
 
 	func new_run() -> int:
 		led = Callable()
 		busy = false
+		waits = false
 		return super()
 
+	## in the morning, or after something kept one of them: not across the houses after the clock, but to where a round begins, and wait there
+	func _gathers(run: int) -> void:
+		var g := chase.gathers()
+		var from := chase.half() * g
+		var start := chase.at(from - (0.6 if g == me else 1.8))
+		led = func() -> float: return minf(2.2, 0.5 + left_to_go() * 1.5)
+		if g == me and chase.how == "lies" and chase._place.distance_to(start) > 3.0:
+			if _unseen(chase._place) and _unseen(start):
+				chase.lies_at(chase.at(from))
+			else:
+				if not await _picks_up(run): return
+				chase.drives(self)
+				hands[0].go(_at_hoop, 0.3)
+				walk(way_to(start))
+				var there := await _until(func() -> bool: return left_to_go() < 0.7 or chase.playing, run)
+				if chase.by == self:
+					chase.lets_go()
+				if not there: return
+				hangs(0, 0.4)
+		walk(way_to(start), Body.yaw_to(chase.at(from + 1.0) - start))
+		if not await _until(func() -> bool: return not walking() or chase.playing or not _is_day(), run): return
+		led = Callable()
+		if g == me and not chase.playing:
+			if not await _until(func() -> bool: return chase.how == "lies" or chase.playing or not _is_day(), run): return
+			if chase.how == "lies" and not await _picks_up(run): return
+		waits = true
+		await _until(func() -> bool: return chase.playing or not _is_day(), run)
+		waits = false
+
 	func _day(run: int) -> void:
+		if not chase.playing:
+			await _gathers(run)
+			return
 		var w := chase.now()
+		if spot.distance_to(chase.at(chase.half() * w.x + minf(w.y * SPEED, chase.half()))) > 9.0:
+			chase.stops()
+			return
 		var mine_ := _drives_it(w.x)
 		close = Vector2(0.95, 0.3)
 		if w.y < chase.runs() - 2.0:
@@ -203,6 +278,12 @@ class Kid extends Neighbour:
 		else:
 			await _caught(w.x, run)
 
+	## how far round it is itself, in the half `n`: that is where it goes on, however far ahead the clock is
+	func _here(n: float) -> float:
+		var from := chase.half() * n
+		var d := fposmod(chase.way.get_closest_offset(Vector3(spot.x, 0, spot.z)) - from, chase.way.get_baked_length())
+		return from + (0.0 if d > chase.half() * 1.5 else minf(d, chase.half()))
+
 	func _left(n: float) -> float:
 		var w := chase.now()
 		return (chase.runs() - w.y) * SPEED if w.x == n else 0.0
@@ -212,7 +293,7 @@ class Kid extends Neighbour:
 		chase.drives(self)
 		hands[0].go(_at_hoop, 0.3)
 		var end := chase.half() * (n + 1.0)
-		walk(chase.from_to(end - _left(n) + 1.5, end))
+		walk(chase.from_to(_here(n) + 1.5, end))
 		led = func() -> float: return clampf(SPEED + (left_to_go() - _left(n)) * 0.8, 0.5, 3.6)
 		if not await _until(func() -> bool: return left_to_go() < 0.7, run):
 			chase.lets_go()
@@ -233,7 +314,7 @@ class Kid extends Neighbour:
 		var other := chase.both[1 - me]
 		if not await _until(func() -> bool: return other.walking() or chase.now().x != n, run): return false
 		var end := chase.half() * (n + 1.0)
-		walk(chase.from_to(end - _left(n), end - 0.62))
+		walk(chase.from_to(_here(n) + 1.0, end - 0.62))
 		led = func() -> float:
 			if not other.walking():
 				return 1.6
@@ -309,12 +390,15 @@ class Kid extends Neighbour:
 
 	func _picks_up(run: int) -> bool:
 		if chase.how == "held" and chase.by == self:
-			return true
+			if Vector2(spot.x - chase._place.x, spot.z - chase._place.z).length() < 1.5 or not visible:
+				return true
+			chase.how = "lies"
 		var to := chase._place
 		var d := to - spot
 		d.y = 0.0
 		var ahead := Body.yaw_to(chase.at(chase.way.get_closest_offset(Vector3(to.x, 0, to.z)) + 1.0) - Vector3(to.x, 0, to.z))
-		walk([Vector3(to.x, 0, to.z) - Body.dir(ahead) * 0.55 - Basis(Vector3.UP, ahead).x * 0.20], ahead)
+		var beside := Vector3(to.x, 0, to.z) - Body.dir(ahead) * 0.55 - Basis(Vector3.UP, ahead).x * 0.20
+		walk([beside] if d.length() < 3.0 else way_to(beside), ahead)
 		see(func() -> Vector3: return chase._place)
 		if not await _arrived(run): return false
 		chase._yaw = yaw

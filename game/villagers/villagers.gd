@@ -4,11 +4,11 @@ extends Node3D
 ##   Villagers.move_in(places, kitchen)       under the kitchen, so that cooks walk round them (people())
 ## `places` is village.json (VillageLand.info()). A place in it is {at: [x, y, z], face}: +z turned by `face` is where one looks. Used of it are
 ##   seats     the first one is the knitter's            raking   where the leaves lie, [x, y, z]
-##   loops     "round the houses": the lane, closed. The children run on it, everybody else goes home on it
+##   loops     "round the houses": the lane, closed. The children run on it
 ##   water     where the carrier kneels, and the level of the water              doors    before each door, looking at it
 ## Whatever is missing, its villager stays away.
 
-const LIVES := {knitter = "bees", raker = "washer", carrier = "keeper"}      # who is at home where
+const LIVES := {knitter = "sleeper", raker = "washer", carrier = "keeper"}      # who is at home where
 
 var kitchen: Kitchen
 var chase: Chase
@@ -32,21 +32,22 @@ func _moves_in(w: Dictionary) -> void:
 	if w.get("seats"):
 		var s := _spot(w.seats[0])
 		var k := Knitter.new(511)
-		_settle(k, "knitter", lane, doors)
+		_settle(k, "knitter", doors)
 		k.sits_at(s.origin, Body.yaw_to(-s.basis.z), w.seats[0].high)
 		k.begin()
 	if w.has("raking"):
 		var r := Raker.new(512)
-		_settle(r, "raker", lane, doors)
+		_settle(r, "raker", doors)
 		r.rakes_at(Vector3(w.raking[0], w.raking[1], w.raking[2]), 0.0)
 		r.begin()
 	if w.has("water"):
 		var c := Carrier.new(513)
 		var to: Array[Transform3D] = []
 		for name_: String in doors:
-			if name_ not in ["butcher", "grocery", "gear", LIVES.carrier]:
+			var p: Vector3 = doors[name_].origin
+			if name_ not in ["butcher", "grocery", "gear", LIVES.carrier] and Clearing.room_at(Vector2(p.x, p.z)) > 0.0:
 				to.append(doors[name_])
-		_settle(c, "carrier", lane, doors)
+		_settle(c, "carrier", doors)
 		var s := _spot(w.water)
 		c.fetches(s.origin, Body.yaw_to(-s.basis.z), w.water.level, to)
 		c.begin()
@@ -60,10 +61,9 @@ func _moves_in(w: Dictionary) -> void:
 		chase.plays(lane, at_home, kitchen)
 
 
-func _settle(v: Neighbour, kind: String, lane: PackedVector2Array, doors: Dictionary) -> void:
+func _settle(v: Neighbour, kind: String, doors: Dictionary) -> void:
 	v.dress(Figure.build(kind), kind)
 	v.kitchen = kitchen
-	v.lane = lane
 	var at_home: Variant = doors.get(LIVES[kind])
 	if at_home != null:
 		v.door = (at_home as Transform3D).origin

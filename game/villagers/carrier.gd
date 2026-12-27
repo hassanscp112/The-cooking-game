@@ -47,7 +47,7 @@ func fetches(from: Vector3, facing: float, surface: float, to: Array[Transform3D
 ## the clock says how far it is on its way
 func _is_there_already() -> void:
 	var r := Villager.round_of(TRIP)
-	var way := Neighbour.road(lane, home, _house().origin)
+	var way := Lanes.way(home, _house().origin)
 	var c := Curve3D.new()
 	c.add_point(home)
 	for p: Vector3 in way:

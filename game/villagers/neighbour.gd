@@ -7,12 +7,10 @@ extends Villager
 ## Turn away for a moment, and they are gone.
 
 const SHY := 18.0                          # metres: who is farther away doesn't count
-const RIGHT_OF := 0.50                      # metres beside the middle of the lane
 const NODS := 14.0                         # seconds between two greetings
 
 var out_at := 6.4                          # from this hour on it is out,
 var in_at := 19.5                          # until this one
-var lane := PackedVector2Array()           # the way round the village that everybody takes, closed
 var door := Vector3.INF                    # where it stands before its own door,
 var door_yaw := 0.0                        # looking at it
 var inside := false
@@ -120,54 +118,8 @@ func _on_door(s: int) -> Transform3D:
 	return grip(s, arm_root(s) + Vector3(0.02, -0.26, -puppet.arm_length() * 0.74), Vector3(-0.15, 0.85, -0.5), Vector3(0, 0.1, -1))
 
 
-# ------------------------------------------------------------ ways through the village
-
-## along the lane, the shorter way round, and only the last bit straight
 func way_to(goal: Vector3) -> Array:
-	var all := Neighbour.road(lane, spot, goal)
-	var out := []
-	for i in all.size() - 1:                                             # on the right, there the children don't run into anybody
-		var d: Vector3 = (all[i + 1] - (all[i - 1] if i > 0 else spot)) * Vector3(1, 0, 1)
-		out.append(all[i] + Vector3(-d.z, 0, d.x).normalized() * RIGHT_OF)
-	return out + [goal]
-
-
-static func road(line: PackedVector2Array, from: Vector3, to: Vector3) -> Array:
-	var a := Vector2(from.x, from.z)
-	var b := Vector2(to.x, to.z)
-	if line.size() < 3 or a.distance_to(b) < 4.0:
-		return [to]
-	var i := _nearest(line, a)
-	var j := _nearest(line, b)
-	var n := line.size()
-	var ahead := 0.0                                                     # from i up to j, and the other way round
-	var all := 0.0
-	for k in n:
-		var l := line[k].distance_to(line[(k + 1) % n])
-		all += l
-		if posmod(k - i, n) < posmod(j - i, n):
-			ahead += l
-	var step := 1 if ahead <= all * 0.5 else -1
-	var out := []
-	var k := i
-	while true:
-		out.append(Vector3(line[k].x, 0, line[k].y))
-		if k == j:
-			break
-		k = posmod(k + step, n)
-	if out.size() > 1 and a.distance_to(line[posmod(i + step, n)]) < line[i].distance_to(line[posmod(i + step, n)]):
-		out.pop_front()                                                  # that one lies behind it already
-	if out.size() > 1 and b.distance_to(line[posmod(j - step, n)]) < line[j].distance_to(line[posmod(j - step, n)]):
-		out.pop_back()
-	return out + [to]
-
-
-static func _nearest(line: PackedVector2Array, p: Vector2) -> int:
-	var best := 0
-	for i in line.size():
-		if line[i].distance_squared_to(p) < line[best].distance_squared_to(p):
-			best = i
-	return best
+	return Lanes.way(spot, goal)
 
 
 # ------------------------------------------------------------ good day
