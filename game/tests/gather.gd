@@ -356,9 +356,12 @@ func _beside() -> void:
 	c.pitch = -1.3
 	await wait(1.2)
 	var free: float = side.call()
-	var p := tw.at[Twigs.EACH + 1].origin
-	await go(Vector2(p.x, p.z + 0.5))
-	await look(p)
+	for i in 5:                                              # a mushroom may stand in the first ones
+		var p := tw.at[i * Twigs.EACH + 1].origin
+		await go(Vector2(p.x, p.z + 0.5))
+		await look(p)
+		if f.over == tw.knob:
+			break
 	await wait(0.8)
 	var stick: float = side.call()
 	check("it waits at your side while you look at sticks", stick < -0.25 and free > stick + 0.1, [free, stick])
@@ -437,10 +440,10 @@ func _hazel() -> void:
 
 
 func _strew() -> void:
-	k.my_cook().place = Vector2(0.0, -1.1)
+	k.my_cook().place = Vector2(-0.95, -0.85)
 	var tilts := {}
 	for what: String in ["thyme", "sumac", "mint"]:
-		var one := k.make(what, k.new_id(), Transform3D(Basis(), Vector3(-0.25, Kitchen.TOP + 0.06, -0.20)))
+		var one := k.make(what, k.new_id(), Transform3D(Basis(), Vector3(-0.95, Kitchen.TOP + 0.06, -0.10)))
 		await wait(0.5)
 		await look(one.global_position)
 		await press()

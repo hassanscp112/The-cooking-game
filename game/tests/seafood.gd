@@ -462,7 +462,7 @@ func _by_finger() -> void:
 	i = f.hand().held as ThinSkewer
 	check("a tap takes an iron out of the jar", i != null, f.hand().held)
 	if i:
-		await stand(0.45, -3.2, cr + Vector3.UP * 0.05)
+		await stand(Places.ground("shrimp").cook.x, Places.ground("shrimp").cook.y, cr + Vector3.UP * 0.05)
 		await stroke(cr + Vector3.UP * 0.06, Vector2.ZERO, 2.0)
 		await wait(0.6)
 		var n: int = sea().threads.on.get(i.id, []).size()

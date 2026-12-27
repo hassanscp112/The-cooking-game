@@ -46,7 +46,7 @@ func setup(k: String, number: int, at: Transform3D, in_kitchen: Kitchen) -> void
 		center_of_mass = card.heavy
 	collision_layer = LAYER
 	collision_mask = 1 | LAYER
-	continuous_cd = mass < 0.1
+	continuous_cd = true                                     # a rod or a spoon that falls from a hand is through the ground between two pictures
 	contact_monitor = true
 	max_contacts_reported = 4
 	can_sleep = true
