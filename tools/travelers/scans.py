@@ -31,6 +31,7 @@ USE = dict(
     peel=('wood_paint-peeling-mixed', 256, .0, .5, .7, 1.5, False),
     wicker=('wicker_basket', 256, .3, .7, .8, 1.2, False),
     flour=('food_flour-close', 256, .4, .8, 1., 1.4, False),
+    autumn=('leaves_maple-autumn', 256, .7, .6, .7, 1.1, False),
 )
 
 
