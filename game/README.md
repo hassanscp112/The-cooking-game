@@ -231,7 +231,8 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     tests/tea_two.sh                                         # three players at one tea corner, one comes late
     tests/hands_sheet.sh check                               # every tool in the hand, every frame: no arm in a table, no twisted wrist, no jump. `check "fan rod"` only these
     tests/hands_sheet.sh OUT_DIR "fan rod"                   # the same as pictures: from the cook's eyes and from both sides. Also "walk fan" and "left fan"
-    godot --headless --fixed-fps 60 res://tests/in_view.tscn -- check   # do your own arms stand before your eyes? Full hands over the counter, the end table and a bread that lies this way and that. `check all`: everything
+    godot --headless --fixed-fps 60 res://tests/in_view.tscn -- check   # do your own arms stand before your eyes? Full hands over the counter, the end table and a bread that lies this way and that. `check all`: everything. Also: is an idle hand seen down to its palm or not at all? (`check idle`: only that)
+    tests/arms.sh                                            # how much of the picture your own arms cover in 14 kinds of work, about a minute. `tests/arms.sh knife mortar`: only these. 0.13 had 8.3 %, slimmer sleeves 6.3 %
     godot --headless --fixed-fps 60 res://tests/clip_walk.tscn -- check axe pot all   # walks along every station: does something go through something? Without names: the usual loads
     godot --headless --fixed-fps 60 res://tests/clip_people.tscn -- check axe        # walks straight at travelers and the horse: nobody's head or tool goes into them
     godot res://tests/fist.tscn -- OUT.png                   # the fist round every thickness, both hands
