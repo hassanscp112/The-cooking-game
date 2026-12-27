@@ -294,6 +294,8 @@ func _drop(food: Food, v: View, k: int) -> void:
 	for i in 8:                                              # not over the edge
 		if t.gap(Vector2(lands.x, lands.z) + (Vector2(lands.x, lands.z) - mid).normalized() * 0.10) > 0.0:
 			lands += Vector3(mid.x - lands.x, 0.0, mid.y - lands.z).normalized() * 0.03
+	if k == STRIPS:
+		lands = _free_place(food, t, lands)
 	lands.y = kitchen.top_at(Vector2(lands.x, lands.z)) + (0.014 if k < STRIPS else 0.016)
 	var up := Vector3.DOWN if k % 3 == 1 else Vector3.UP      # most of them lie with their black side up
 	var along := Vector3(sin(yaw), 0.0, cos(yaw))
@@ -304,6 +306,34 @@ func _drop(food: Food, v: View, k: int) -> void:
 		(_rest[0].node as Node).queue_free()
 		_rest.remove_at(0)
 	Sfx.play("peel", from, 0.5, randf_range(0.92, 1.1))
+
+
+## the stalk lies by itself: across a strip of skin it would look like something else
+func _free_place(food: Food, t: Table, otherwise: Vector3) -> Vector3:
+	var best := 0.0
+	var out := otherwise
+	var mid := t.out(Vector2.ZERO)
+	for far: float in [0.15, 0.20, 0.25]:
+		for i in 12:
+			var q := food.global_position + Vector3(far, 0.0, 0.0).rotated(Vector3.UP, i * TAU / 12.0)
+			q.y = otherwise.y
+			var flat := Vector2(q.x, q.z)
+			if t.gap(flat + (flat - mid).normalized() * 0.05) > 0.0:
+				continue
+			var free := 0.11
+			for r: Dictionary in _rest:
+				var half: Vector3 = (r.turn as Basis) * Vector3.BACK * (0.085 if r.strip else 0.0)
+				half.y = 0.0
+				var at := Vector3(r.to.x, q.y, r.to.z)
+				free = minf(free, Geometry3D.get_closest_point_to_segment(q, at - half, at + half).distance_to(q) - 0.02)
+			for o in kitchen.items:
+				if o != food and o.is_inside_tree() and o.skin.mesh and o.global_position.distance_to(q) < 0.4:
+					var its := o.global_transform * o.skin.mesh.get_aabb().get_center()
+					free = minf(free, Vector2(its.x, its.z).distance_to(flat) - o.wide())
+			if free > best + 0.004:
+				best = free
+				out = q
+	return out
 
 
 func _process(dt: float) -> void:
