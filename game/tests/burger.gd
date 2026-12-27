@@ -280,6 +280,10 @@ func _smash() -> void:
 	check("it stays on the plate", not b.lies(p).is_empty(), b.lies(p))
 	var high := p.high
 	await look(func() -> Vector3: return p.global_position + Vector3.UP * 0.01)
+	await wait(0.4)
+	var eye := f.cook.camera
+	var gap := eye.unproject_position(hold().global_position).distance_to(eye.unproject_position(p.global_position)) / eye.unproject_position(p.global_position).distance_to(eye.unproject_position(p.global_position + eye.global_basis.x * (p.broad + 0.055)))
+	check("the iron is out of the way, so one sees the meat", gap > 1.0, gap)
 	f.grip = true
 	await wait(0.15)
 	await pull(0.5, 0.3)
