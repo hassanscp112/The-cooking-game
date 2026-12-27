@@ -11,6 +11,7 @@ var kitchen: Kitchen
 var _beat := 0.0
 var _tell := {}                  # number -> seconds since friends heard of it
 var _hot := {}                   # number -> [place, how wide, how hot, how wet, how much of it burns], for steam and smoke
+var _lit := {}                   # what the oven's fire shines on
 var _white := Wisps.new()
 var _smoke := Wisps.new()
 
@@ -32,6 +33,25 @@ func _process(dt: float) -> void:
 		_bake(_beat)
 		_beat = 0.0
 	_vapour(dt)
+	_firelight()
+
+
+## bread in the oven glows like everything else in there
+func _firelight() -> void:
+	var o := kitchen.get_node_or_null("Oven") as Oven
+	if o == null:
+		return
+	for kind: String in ["shaped_dough", Loaf.KIND]:
+		for it in kitchen.of(kind):
+			var burns := o.glow_at(it.global_position + Vector3.UP * 0.02) if it.is_visible_in_tree() else 0.0
+			if burns > 0.0 or _lit.has(it.id):
+				var m: ShaderMaterial = (it as Loaf)._paint if it is Loaf else (it as ShapedDough)._mat
+				m.set_shader_parameter("burns", burns)
+				m.set_shader_parameter("blaze", o.room.to_global(Oven.BLAZE))
+				if burns > 0.0:
+					_lit[it.id] = true
+				else:
+					_lit.erase(it.id)
 
 
 ## honey, sugar and milk make a crust brown sooner

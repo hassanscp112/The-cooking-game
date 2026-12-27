@@ -726,6 +726,8 @@ func _from_the_tray() -> void:
 func _real_soup() -> void:
 	var real: Node = k.get_node("Liquids")
 	var b := bowl()
+	real.brews[b.id] = Brew.new({"broth": Hollow.of(b).room * 0.04}, 90.0)
+	check("a few drops from the bowl beside it are no meal", g.food_in(b).is_empty(), g.food_in(b))
 	for degrees: float in [60.0, 97.0]:
 		real.brews[b.id] = Brew.new({"broth": Hollow.of(b).room * 0.6, "onion": Hollow.of(b).room * 0.1}, degrees)
 		put(b, Vector3(0.3, 1.003, 0.47))

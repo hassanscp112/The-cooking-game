@@ -19,6 +19,7 @@ class_name Foods
 ## sound     how it sounds, see Cuts._hear
 ## back      only for what opens along its back (a whole fish): {line: the back from end to end, in the model, spine along Z and back up;
 ##           deep: how far below it a pointer still means the back, metres; opens: the food it becomes}. See Cuts.along_back
+## burnt     a picture of its skin when it is black, for the same places as its paint, a: how wet. sinks: so far it falls in then, metres
 ## peels     the food that is left when its burnt skin is pulled off, see input/jobs/mortar_peel.gd
 ## joint     a part of an animal: {at: the place in its own space where it meets the body, out: the way from there into the part}. See Cuts.take_off
 ## bone      [from, to, radius], the line its bone runs along: a blade knocks on it, slows for a moment and goes through. Big ones are for the cleaver.
@@ -122,6 +123,11 @@ static func look(kind: String, cut := false) -> ShaderMaterial:
 				wide = maxf(wide, v.z)
 			m.set_shader_parameter("rooms", ROOMS.find(f.rooms) + 1)
 			m.set_shader_parameter("room_size", Vector3(wide, (s.to - s.from) * 0.5, (s.to + s.from) * 0.5))
+		m.set_shader_parameter("seedy", f.get("seedy", 0.0))
+		m.set_shader_parameter("sinks", f.get("sinks", 0.0))
+		if f.has("burnt"):
+			m.set_shader_parameter("chars", true)
+			m.set_shader_parameter("burnt", load(f.burnt))
 		if f.get("bone", []).size() > 2:
 			m.set_shader_parameter("bone_from", Vector4(f.bone[0].x, f.bone[0].y, f.bone[0].z, f.bone[2]))
 			m.set_shader_parameter("bone_to", f.bone[1])

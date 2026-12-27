@@ -23,6 +23,7 @@ const PUT_Z := 0.47
 
 const FAMILY := 0.28                                     # so many of the grown-ups bring a child along, if there is room for one
 const TWO := 0.35                                        # and so many of those bring two, when there are cooks enough
+const SPLASH := 0.08                                     # a vessel less full than this isn't served: something ran in there while its neighbour was filled
 enum {GOES, STAYS_ON, RESTS}                             # what somebody does after its meal: see _done
 
 var seats := Paths.seats()
@@ -292,8 +293,13 @@ func _keep_bowls() -> void:
 
 func food_in(b: Item) -> Dictionary:
 	var out := _wet_in(b).duplicate()
+	var drops: bool = out.get("amount", 1.0) < SPLASH
+	if drops:
+		out = {}
 	if out.is_empty() and b.cargo.is_empty() and kitchen.riders(b).is_empty():
 		var dish := {} if Ware.eaten(b) > 0.95 else Dish.of(kitchen, b)          # rice, dolma: not things of their own, their part knows of them
+		if drops and dish.get("what", "") == "soup":
+			return {}
 		if dish:
 			return {amount = 1.0 - Ware.eaten(b), parts = dish.kinds, alone = true}
 		return {} if Ware.eaten(b) > 0.95 or b.card.solid[0].has("wall") else {amount = 1.0 - Ware.eaten(b), parts = {b.kind: 1.0}, alone = true}
@@ -393,7 +399,7 @@ func _hand_over(n: int) -> bool:
 	var out := t.wants_at()
 	var best: Item = null
 	for it in kitchen.items:
-		if it.holders:
+		if it.holders and _for_them(it, t):
 			for o: Item in _of(it):
 				var far := o.global_position.distance_to(out)
 				if far < SEE_IT and (best == null or far < best.global_position.distance_to(out)) and _for(t, o):
@@ -412,6 +418,15 @@ func _hand_over(n: int) -> bool:
 		_meals[n] = {bowl = best.id}
 		_all(_accept, [n, best.id])
 	return true
+
+
+## a cook beside them on the log has dinner of their own on their knees. It is only for somebody else when the cook looks at them with it
+func _for_them(it: Item, t: Traveler) -> bool:
+	var c: Cook = it.holders[0].cook
+	if c.on_log.is_empty():
+		return true
+	var to := t.global_position - c.head
+	return absf(angle_difference(c.yaw, atan2(-to.x, -to.z))) < 0.45
 
 
 func _held_still(it: Item) -> bool:

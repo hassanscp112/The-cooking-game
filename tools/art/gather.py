@@ -453,8 +453,8 @@ def sorrel():
     thread(b, (0, .012, .046), .0054, SPOT_BOX)
     b.spot = STRAW()
     w = Many()
-    for i in range(6):
-        a = i * 2.05 + .3
+    for i in range(7):                                                                  # seven all the way round: a full rosette, and never four that point like a cross
+        a = i * 2 * math.pi * 2 / 7 + .3
         out = np.array([math.cos(a), 0, math.sin(a)])
         up = .055 + .012 * (i % 3)
         p = out * .034 + [0, up, 0]

@@ -154,6 +154,12 @@ func _do(c: String) -> void:
 			main.start()
 			if OS.has_environment("OLD_TABLE"):
 				OnTable.loose(main.kitchen)
+		"newcart":                                          # instead of start: the real first morning, with nothing but what one starts with (newcart full: with everything)
+			Saved.dir = "user://test_%d/" % OS.get_process_id()
+			Saved.everything = w.size() > 1
+			main.start()
+			main.kitchen.get_node("Evening").begin()
+			main.kitchen.get_node("Guests").coming = true
 		"sum":                                              # one line per device, to compare tables
 			var t := ""
 			for it in main.kitchen.items:
@@ -730,12 +736,14 @@ func _do(c: String) -> void:
 				var pk: Pack = DolmaStation.at(main.kitchen).packs[id]
 				var br: Brew = (main.kitchen.get_node("Liquids") as Liquids).brews.get(id)
 				var mean := func(k: String) -> float: return snappedf(pk.what.reduce(func(a: float, r: Wrap) -> float: return a + float(r.get(k)), 0.0) / maxi(pk.what.size(), 1), 0.01)
-				print("SAY ", main.kitchen.thing(id).kind, " n ", pk.what.size(), " heat ", roundi(pk.heat), " skin ", mean.call("skin"), " rice ", mean.call("done"), " meat ", mean.call("meat"), " drunk ", mean.call("drunk"), " burst ", mean.call("burst"), " black ", mean.call("black"), " crust ", snappedf(pk.crust, 0.01), " stuck ", snappedf(pk.stuck, 0.01), " top ", snappedf(pk.top(), 0.001), " rested ", roundi(pk.rested), " sauce ", roundi(br.amount()) if br else 0, " at ", roundi(br.heat) if br else 0)
+				print("SAY ", main.kitchen.thing(id).kind, " n ", pk.what.size(), " heat ", roundi(pk.heat), " skin ", mean.call("skin"), " rice ", mean.call("done"), " meat ", mean.call("meat"), " drunk ", mean.call("drunk"), " burst ", mean.call("burst"), " black ", mean.call("black"), " crust ", snappedf(pk.crust, 0.01), " stuck ", snappedf(pk.stuck, 0.01), " top ", snappedf(pk.top(), 0.001), " rested ", roundi(pk.rested), " tips ", range(pk.what.size()).reduce(func(a: float, i: int) -> float: return maxf(a, snappedf(pk.at[i].origin.y + Pack.size(pk.what[i]).y, 0.0001)), 0.0), " plate ", main.kitchen.riders(main.kitchen.thing(id)).map(func(o: Item) -> float: return snappedf(main.kitchen.thing(id).to_local(o.global_position).y, 0.0001)), " sauce ", roundi(br.amount()) if br else 0, " at ", roundi(br.heat) if br else 0)
 		"rest":                                             # rest S: the pot has been standing off the fire for so long, pressed
 			for pk: Pack in DolmaStation.at(main.kitchen).packs.values():
 				pk.rested = float(w[1])
 				pk.press(0.3)
 				pk.press(0.3)
+				if w.size() > 2:                             # rest S HEAT
+					pk.heat = float(w[2])
 		"cake", "turnover":                                 # cake N Q: so many cooked rolls lie on the big tray, turned over this well. turnover Q: whatever is packed
 			if w[0] == "cake":
 				await _do("pack %s 0.2 1" % w[1])
@@ -913,14 +921,14 @@ func _do(c: String) -> void:
 					print("SWING ", (it.lean * Hung.LONG).snapped(Vector2.ONE * 0.001), " fast ", snappedf(it.speed.length() * Hung.LONG, 0.01), " lift ", snappedf(it.lift, 0.001), " in it ", main.kitchen.riders(it).map(func(o: Item) -> String: return "%s %s" % [o.kind, (o.global_position - it.global_position).snapped(Vector3.ONE * 0.01)]))
 		"make":                                             # make KIND X Y Z [DEGREES]: one more thing
 			main.kitchen.make(w[1], main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, deg_to_rad(float(w[5]) if w.size() > 5 else 0.0)), Vector3(float(w[2]), float(w[3]), float(w[4]))))
-		"find":                                             # find KIND [NUMBER] [S]: goes to what grows in the forest and looks at it
+		"find":                                             # find KIND [NUMBER] [S] [FAR]: goes to what grows in the forest and looks at it, FAR metres away
 			var ga: Gather = main.kitchen.get_node("Gather")
 			for wp in ga.patches:
 				if wp.kind == w[1]:
 					var n := int(w[2]) if w.size() > 2 else 0
 					var pl := wp.middle(n)
 					var me := main.kitchen.my_cook()
-					var from := (Vector2(0.5, 3.0) - Vector2(pl.x, pl.z)).normalized() * 0.95
+					var from := (Vector2(0.5, 3.0) - Vector2(pl.x, pl.z)).normalized() * (float(w[4]) if w.size() > 4 else 0.95)
 					me.place = main.kitchen.room_for(me.place, Vector2(pl.x, pl.z) + from)
 					await _look(func() -> Vector3: return pl, float(w[3]) if w.size() > 3 else 0.5)
 					break

@@ -1058,7 +1058,7 @@ func _becomes_one() -> void:
 		_hold(laid[id][0])
 	var c := dough.card.duplicate()
 	c.palm = 14.0
-	c.grips = [{ball = Vector3(0, 0.010, 0), r = 0.010}]
+	c.grips = Dough.TRAY.grips
 	dough.card = c
 
 

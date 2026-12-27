@@ -58,8 +58,8 @@ const GROUND := {
 ## round the camp fire: degrees seen from its middle, 0 is towards the cart and 90 at the cook's left, and how far out
 const FIRE := {
 	fish_1 = [70.0, 0.98], fish_2 = [99.0, 0.98], fish_3 = [128.0, 0.98],
-	roast = [326.4, 0.777],                               # where the meat hangs when nobody has moved the pole
-	roast_pole = [299.1, 2.09],                           # and where that pole stands
+	roast = [305.0, 0.970],                               # where the meat hangs when nobody has moved the pole
+	roast_pole = [283.3, 2.30],                           # and where that pole stands
 }
 ## The cart's own table: x and z of the middle, and how many degrees it is turned. x from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the
 ## travelers'). Hassan: "orginize the starting table of the cart better", "add another pot in the table so we can cook multiple stuff".
@@ -70,7 +70,7 @@ const FIRE := {
 const COUNTER := {
 	board = Vector3(-0.40, -0.49, 90), board_2 = Vector3(-1.12, -0.49, 4),
 	pot = Vector3(0.0, -0.22, 0), pot_2 = Vector3(-0.76, -0.08, 8), lid = Vector3(-0.38, 0.17, 0),
-	jug = Vector3(-1.10, 0.02, 160), jug_2 = Vector3(-1.27, 0.09, 200),
+	jug = Vector3(-1.078, 0.05, 125), jug_2 = Vector3(-1.250, -0.005, 123),
 	tray = Vector3(0.150, -0.630, 0), salt = Vector3(0.045, -0.595, 0), butter = Vector3(0.270, -0.595, 126), spoon = Vector3(0.150, -0.702, 90),
 	eggs = Vector3(0.680, -0.080, 29), falafel = Vector3(0.590, 0.030, 132),
 	basket = Vector3(0.36, 0.185, 0), walnuts = Vector3(0.700, 0.120, 0), breads = Vector3(0.970, 0.095, 97),

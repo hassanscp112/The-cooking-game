@@ -356,15 +356,15 @@ def cheese():
     r = np.random.default_rng(2)
     X, Y, _, _ = raster(1.06, 256)
     n = P_.N1(np.stack([X * .8 + 3, 0 * X, Y * .8], -1), 2.)
-    k = mix(hexc('#d98d1e'), hexc('#eeac35'), L3(np.clip(n, 0, 1)))
+    k = mix(hexc('#c4943a'), hexc('#e4bd62'), L3(np.clip(n, 0, 1)))
     for _ in range(17):                                            # small eyes, scattered, no two alike
         x, y, w = r.uniform(-.88, .88), r.uniform(-.88, .88), r.uniform(.018, .055)
         d = np.hypot(X - x, (Y - y) * r.uniform(.8, 1.25)) / w
-        k = mix(k, hexc('#a86412'), L3(step(1.15, .8, d)))
-        k = mix(k, hexc('#f4c25a'), L3(step(.35, .0, np.hypot(X - x, Y - y - w * 1.05) / w) * .7))
+        k = mix(k, hexc('#86622a'), L3(step(1.15, .8, d)))
+        k = mix(k, hexc('#e6ca88'), L3(step(.35, .0, np.hypot(X - x, Y - y - w * 1.05) / w) * .7))
     t, an = around(256, 512)
     m = P_.N2(np.stack([np.cos(an) * 1.4, t * 3., np.sin(an) * 1.4], -1), 2.4)
-    c = mix(hexc('#bf7417'), hexc('#e09a2a'), L3(np.clip(.15 + .9 * m, 0, 1)))
+    c = mix(hexc('#9c6d2a'), hexc('#c99a46'), L3(np.clip(.15 + .9 * m, 0, 1)))
     write('Cheese', b, size(c, S, S // 2), size(k, 128, 128), (-L / 2, L / 2, [np.array([0, W, W])] * 16), '')
 
 

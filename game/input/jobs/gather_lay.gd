@@ -29,7 +29,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if i >= 0 and _g.free_hook(i):
 		_to = _g.hung(i)
 		_hook = true
-	elif hit.collider is StaticBody3D and hit.normal.y > 0.75 and p.y - Clearing.high(Vector2(p.x, p.z)) < 0.3 and f._near(p) and Clearing.water_at(Vector2(p.x, p.z)) < p.y - 0.02 and _g.plant_near(p, 0.5, f.cook.place)[0] < 0:
+	elif hit.collider is StaticBody3D and hit.normal.y > 0.75 and p.y - Clearing.high(Vector2(p.x, p.z)) < 0.3 and f._near(p) and Clearing.water_at(Vector2(p.x, p.z)) < p.y - 0.02 and _g.plant_near(p, 0.5, f.cook.place)[0] < 0 and not _g.on_floor(p, 0.30, f.cook.place):
 		var yaw := f.cook.yaw + 0.5
 		_to = Transform3D(Basis(Vector3.UP, yaw), p)
 		for k in 6:                                          # on the highest ground under its edge

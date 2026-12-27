@@ -596,6 +596,16 @@ func _see() -> void:
 				job = j.title()
 				_spot = _hit.position if _hit else on.global_position if on else cook.head + cook.facing() * Vector3(0, -0.4, -1.0)
 				return
+	if tool and held:                                        # the handle of a ladle lies before the meat you want to salt: you mean the meat
+		var past := _behind(it)
+		if past and past.collider is Food:
+			for j in jobs:
+				if j.title() == "strew" and j.fits(held, past):
+					_job = j
+					over = past.collider
+					job = "strew"
+					_spot = past.position
+					return
 	if one_free():                                           # your other hand still has something, and the free one can do this
 		for j in jobs:
 			var on := j.fits(null, _hit) if j.spare(held) else null
@@ -1013,6 +1023,7 @@ func _fills(a: Item, b: Item) -> bool:
 
 func _start_take(it: Item) -> void:
 	over = it
+	it.remove_meta("aside")
 	_spot = it.global_position if _spot == Vector3.INF else _spot
 	_pick_spot = _spot
 	_choose_grip(hand(), it)
@@ -1222,7 +1233,11 @@ func _in_hand(dt: float, h: Hand) -> Transform3D:
 		spot += Vector3(0.025, -0.030, 0.015)
 	if it.card.has("two"):
 		spot = it.card.get("spot", Vector3(0.0, -0.38, -0.60))
-	elif it is Dough:
+		if it.has_meta("aside"):                             # just lifted off some food: beside you, until you walk away with it
+			spot = Vector3(0.42, -0.42, -0.46)
+			if cook.position.distance_to(it.get_meta("aside")) > 0.35:
+				it.remove_meta("aside")
+	elif it is Dough and it.limp():
 		spot = Vector3(0.12, -0.16, -0.52)
 	elif it.has_method("drops") and it.drops() > 0.0:        # something hangs down from it: higher up, or nobody sees it
 		spot = Vector3(0.14, -0.235 + it.drops() * 0.7, -0.56)
@@ -1844,6 +1859,11 @@ func _do_stir(dt: float) -> void:
 ## it leans on the rim with its bowl on the bottom of the other side
 func _leave_ladle() -> void:
 	var it := hand().held
+	var home: Variant = cook.kitchen.home_for(it, _hit)
+	if home != null:                                           # it has a way of its own to stand in there
+		_place = home
+		_start_put()
+		return
 	var c := _vessel.global_position
 	var arm := _arm(c, 1.0)
 	arm.y = 0.0

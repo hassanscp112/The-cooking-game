@@ -9,7 +9,7 @@ var mo: Mortars
 func tests() -> Array[Callable]:
 	mo = k.get_node("Mortars")
 	seed(7)
-	return [_there, _nothing_sinks, _nothing_is_lost, _pepper, _hummus, _seizes, _garlic_sauce, _falafel, _too_long, _full, _salad, _by_hand, _a_pinch, _with_the_spoon, _tipping, _eaten, _dirty_tools, _packed, _both_tell, _scattered, _nuts, _embers, _peeled, _strings, _bread, _loaf, _groats, _in_their_boxes]
+	return [_there, _nothing_sinks, _nothing_is_lost, _pepper, _hummus, _seizes, _garlic_sauce, _falafel, _too_long, _full, _salad, _coats, _by_hand, _a_pinch, _with_the_spoon, _tipping, _eaten, _dirty_tools, _packed, _both_tell, _scattered, _nuts, _embers, _peeled, _strings, _bread, _loaf, _groats, _in_their_boxes]
 
 
 func bed(it: Item) -> Mash:
@@ -327,6 +327,42 @@ func _salad() -> void:
 	check("fresh it is crisp, after minutes limp", d.get("limp", 0.0) < 0.05 and _later(v, 400.0) > 0.2, _later(v, 400.0))
 	for b in bits:
 		k.vanish(b)
+	wipe()
+
+
+## a cut onion falls into its coats while the salad is tossed, and nothing of it is lost
+func _coats() -> void:
+	var v := thing("mixing_bowl")
+	var whole := k.make("onion", k.new_id(), Transform3D(Basis(), v.global_position + Vector3.UP * 0.4)) as Food
+	whole.freeze = true
+	var grams := whole.mass * 1000.0
+	var bits: Array[Food] = [whole]
+	for side: Vector3 in [Vector3.RIGHT, Vector3.BACK, Vector3(1, 0, 1).normalized()]:
+		for o: Food in bits.duplicate():
+			var pc: Food = k.get_node("Cuts").part(o, o.global_basis.inverse() * side, o.global_transform * o.heart())
+			if pc:
+				bits.append(pc)
+	grams = 0.0
+	for o in bits:
+		grams += o.mass * 1000.0
+	for n in bits.size():
+		bits[n].freeze = false
+		bits[n].global_position = v.global_position + Vector3(cos(n * 2.4) * 0.04, 0.06 + 0.02 * n, sin(n * 2.4) * 0.04)
+	await wait(1.6)
+	var m := mo.bed(v)
+	await grind(10, Mortars.FOLD, v)
+	await wait(1.0)
+	var coats := m.grains.filter(func(g: Crumbs.Crumb) -> bool: return Crumbs.SHAPES[g.shape] == "petal")
+	check("the tossed onion falls into its coats", bits.size() > 4 and coats.size() >= 8, [bits.size(), coats.size()])
+	var left := 0.0
+	for o in bits:
+		if is_instance_valid(o) and k.thing(o.id) == o:
+			left += o.mass * 1000.0
+	var now: float = left + float(m.parts().get("onion", 0.0))
+	check("and none of it is lost", absf(now - grams) < grams * 0.03, [grams, left, m.parts()])
+	for o in bits:
+		if is_instance_valid(o) and k.thing(o.id) == o:
+			k.vanish(o)
 	wipe()
 
 

@@ -67,13 +67,19 @@ void vertex() {
 	float n = ways.x;
 	float deep = ways.y * (part == 3.0 ? 0.0 : part == 4.0 ? 0.8 : 1.0);
 	float wave = cos(a * n + mine * 0.6);
-	float dent = 0.025 * COLOR.r * sin(a * 4.0 + at.x * 90.0 + mine * 30.0) * (part == 0.0 ? 1.0 : 0.0);      // boiled, it gets soft and uneven
+	float soft = k < 4 && part == 0.0 ? COLOR.r : 0.0;     // boiled, it gets slack: dents, and wrinkles along it
+	float dent = soft * (0.040 * sin(a * 2.0 + at.x * 70.0 + mine * 30.0) + 0.016 * sin(a * 7.0 + mine * 50.0 + at.x * 25.0));
 	float r = at.y * (1.0 + deep * wave + dent);
-	float slope = -deep * n * sin(a * n + mine * 0.6);
+	float slope = -deep * n * sin(a * n + mine * 0.6) + soft * 0.16 * cos(a * 7.0 + mine * 50.0 + at.x * 25.0);
 	if (k == 1 && part == 2.0 && row <= CAP + 1) {         // an aubergine's cap ends in five points
 		at.x -= 0.0045 * (0.4 + cos(a * 5.0)) * (row == CAP ? 1.0 : 0.3);
 	}
 	vec2 out_ = vec2(cos(a), sin(a));
+	if (k == 4) {                                          // a chop has two flat sides and a blunt edge
+		ways.z = part == 0.0 ? ways.z : 0.8;
+		out_ = part == 0.0 ? sign(out_) * pow(abs(out_), vec2(0.45, 0.75)) : out_;
+		slope = 0.0;
+	}
 	vec2 side = vec2(-out_.y, out_.x);
 	vec2 across = normalize(out_ - side * slope);
 	vec3 p = vec3(at.x, out_ * r);
@@ -86,7 +92,20 @@ void vertex() {
 	if (part == 2.0 || part == 3.0) {                      // the cap flies off, turns over in the air and lies down behind
 		float off = INSTANCE_CUSTOM.x;
 		float base = texelFetch(shapes, ivec2(CAP, k), 0).x;
-		p.x += lift * (1.0 - off) * step(0.0, INSTANCE_CUSTOM.y);
+		p.x += lift * 0.45 * (1.0 - off) * step(0.0, INSTANCE_CUSTOM.y);
+		if (off < 0.001 && full > 0.8) {                   // and the rice pushes it up at one side
+			float t = 0.75 * smoothstep(0.85, 1.6, full);
+			vec2 to = vec2(cos(mine * 40.0), sin(mine * 40.0));
+			float h = dot(p.yz, to) + hole.w;
+			float x = p.x - hole.y;
+			vec2 q = vec2(x * cos(t) + h * sin(t), -x * sin(t) + h * cos(t));
+			p.x = q.x + hole.y;
+			p.yz += to * (q.y - h);
+			vec2 m = vec2(nn.x, dot(nn.yz, to));
+			vec2 m2 = vec2(m.x * cos(t) + m.y * sin(t), -m.x * sin(t) + m.y * cos(t));
+			nn.x = m2.x;
+			nn.yz += to * (m2.y - m.y);
+		}
 		if (off > 0.001) {
 			float t = off * 6.28318;
 			float low = texelFetch(shapes, ivec2(0, k), 0).x;
@@ -112,13 +131,14 @@ void vertex() {
 
 void fragment() {
 	vec3 c;
-	float spot = fract(sin(dot(floor(UV * vec2(40.0, 20.0)), vec2(12.99, 78.23)) + mine * 40.0) * 43758.5);
+	float spot = fract(sin(dot(floor(UV * vec2(96.0, 48.0)), vec2(12.99, 78.23)) + mine * 40.0) * 43758.5);
+	spot = 0.35 * spot + 0.325 + 0.2 * sin(UV.x * 18.85 + mine * 30.0) * sin(UV.y * 9.0 + mine * 17.0) + 0.12 * sin(UV.x * 43.98 + UV.y * 21.0);      // in patches, not like a chessboard
 	if (part > 3.5) {
 		c = stuffed(disc * 0.30 + vec2(mine * 7.0, mine * 3.0), vec4(ripe, ripe, max(state.r - 1.0, 0.0), state.a));
 	} else {
 		vec2 uv;
 		if (part < 0.5) {
-			uv = vec2(fract(UV.x + mine) * 0.5, tile * TILE + (0.985 - 0.97 * UV.y) * TILE);
+			uv = vec2(fract(UV.x + (tile > 3.5 && tile < 4.5 ? 0.0 : mine)) * 0.5, tile * TILE + (0.985 - 0.97 * UV.y) * TILE);
 		} else if (part > 2.5) {
 			uv = vec2(UV.x * 0.5, 7.0 * TILE + (0.9 - 0.8 * UV.y) * TILE);
 		} else {
@@ -128,7 +148,7 @@ void fragment() {
 		c *= part > 0.5 && part < 1.5 ? 1.0 : mix(0.86, 1.14, mine);
 		vec3 end = c * done + vec3(0.010, 0.006, 0.0);
 		if (tile > 3.5 && tile < 4.5) {                    // meat turns brown, its fat and the bone stay pale
-			end = dot(c, vec3(0.45, 0.35, 0.20)) * vec3(1.15, 0.78, 0.50) + vec3(0.012, 0.004, 0.0);
+			end = dot(c, vec3(0.45, 0.35, 0.20)) * vec3(1.42, 0.86, 0.50) + vec3(0.020, 0.006, 0.0);
 		}
 		c = mix(c, end, clamp(state.r, 0.0, 1.0));
 		c = mix(c, c * vec3(1.10, 0.66, 0.45) + vec3(0.022, 0.001, 0.0), state.a * 0.35);

@@ -9,7 +9,7 @@ class_name Dish
 ##     thick, cloud    0 to 1, and colour
 ##     raw, right, over, burnt    shares of the food by weight, together 1
 ##     taste     salt in grams in 100 g, everything else as strongly as one feels it (1: clearly there), see Flavour
-##     muddy     0 to 1: too many tastes, none of them leads
+##     muddy     0 to 1: too many things in it with too many tastes, none of them leads
 ##     word      the first thing somebody would say: good, bland, salty, sour, bitter, spicy, sweet, fatty, smoky, muddy
 ##     lumps     0 smooth to 1: flour that nobody stirred in
 ##     kinds     {carrot = share by weight ...}, also what is only left of it in the soup
@@ -26,7 +26,7 @@ class_name Dish
 
 const SAFE := 0.6                # meat, fish and egg less done than this are raw
 const DONE := 0.8                # from here on it is as it should be
-const OVER := 1.45               # and up to here
+const OVER := 1.45               # and up to here, if long cooking harms it at all: see "stews" in the Larder
 const RISK := 4.0                # grams of raw meat nobody would swallow
 const SPOILT := 1.0 / 3.0        # more than this part burnt
 const BY_HOW := {pot = "soup", coals = "kebab", pan = "fried", spit = "roast", oven = "roast", fireside = "masgouf", stick = "bread", none = "cold"}
@@ -114,7 +114,7 @@ static func sum(said: Dictionary) -> Dictionary:
 			var with := g + brew.water_in(k)
 			grams += g - Brew.room_of("%" + k, g)
 			solid += with
-			shares["burnt" if k == "burnt" else "raw" if done < DONE and l.secs > 0.0 else "over" if done > OVER else "right"] += with
+			shares["burnt" if k == "burnt" else "raw" if done < DONE and l.secs > 0.0 else "over" if done > OVER and _spoils(l, true) else "right"] += with
 			if l.risky and done < SAFE:
 				risky += g
 			_more(kinds, "flour" if k == "lump" else k, with)
@@ -137,9 +137,9 @@ static func sum(said: Dictionary) -> Dictionary:
 		var black := clampf(b.black, 0.0, 1.0)
 		var is_done := "right"
 		if l.secs > 0.0 or b.mix:
-			if b.done < DONE and not (l.fresh and b.how == "" and brew == null):
+			if b.done < DONE and not (l.fresh and brew == null):      # what one can eat raw may be half done, too, but not in a hot soup
 				is_done = "raw"
-			elif b.done > OVER:
+			elif b.done > OVER and _spoils(l, brew != null or b.how == "pot" and not Grain.ALL.has(b.kind)):      # rice that nobody took off the fire is no soup
 				is_done = "over"
 		shares.burnt += g * black
 		shares[is_done] += g * (1.0 - black)
@@ -166,12 +166,14 @@ static func sum(said: Dictionary) -> Dictionary:
 	var how: String = said.get("how", _most(hows, "none"))
 	var feels := Flavour.feel(tastes, grams)
 	var met := Flavour.together(feels)
+	var friends := kinds.keys().filter(func(k: String) -> bool: return k not in ["water", "broth", "oil"] and kinds[k] >= 0.01).size()
+	var mud := Flavour.muddy(feels) * smoothstep(3.0, 6.0, friends)      # four things that belong together are a dish, however much each of them tastes
 	var out := {
 		what = BY_HOW.get(how, "cold"), how = how, grams = grams, heat = warm / grams, cool = false,
 		thick = clampf(brew.thick(), 0.0, 1.0) if brew else 0.0, cloud = brew.cloud() if brew else 0.0,
 		colour = brew.colour() if brew and not brew.empty() else Color(c.x, c.y, c.z) / maxf(solid, 1.0),
 		raw = shares.raw, right = shares.right, over = shares.over, burnt = shares.burnt,
-		taste = met, muddy = Flavour.muddy(feels), word = Flavour.first_word(met, Flavour.muddy(feels)),
+		taste = met, muddy = mud, word = Flavour.first_word(met, mud),
 		lumps = clampf(brew.grams_of("lump") / maxf(grams, 1.0) * 20.0, 0.0, 1.0) if brew else 0.0,
 		kinds = kinds, biggest = big * 100.0, dry = dry / maxf(solid, 1.0), fills = fills / grams, bad = "", parts = [],
 	}
@@ -216,6 +218,11 @@ static func plate(parts: Array) -> Dictionary:
 	out.word = Flavour.first_word(out.taste, out.muddy)
 	out.parts = parts
 	return out
+
+
+## cooked far too long, it isn't good any more
+static func _spoils(l: Dictionary, wet: bool) -> bool:
+	return l.stews == "" or l.stews == "soup" and not wet
 
 
 static func _taste_of(b: Dictionary, grams: float, done: float) -> Dictionary:

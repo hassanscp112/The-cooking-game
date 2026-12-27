@@ -54,7 +54,7 @@ func _putting() -> void:
 		for o: Item in k.items.duplicate():                  # whatever another part keeps there makes room
 			if t.gap(Vector2(o.global_position.x, o.global_position.z)) == 0.0:
 				k.vanish(o)
-		for kind: String in ["onion", "bowl", "pot"]:
+		for kind: String in ["mushroom", "bowl", "pot"]:
 			var it := thing(kind, 1 if kind == "bowl" else 0)          # the first bowl stands behind the manqal
 			await take(it)
 			var to: Vector3 = await at_table(t, Vector2(-0.2, 0.05))
