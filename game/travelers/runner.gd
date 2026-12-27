@@ -147,8 +147,13 @@ func _perch(on: Transform3D, dt: float) -> void:
 	sitting = 1.0
 	log_under = cook.on_log
 	var look := clampf(angle_difference(yaw, cook.yaw), -1.35, 1.35)
-	puppet.hips = Transform3D(Basis(Vector3.UP, look * 0.12) * Basis(Vector3.RIGHT, 0.10), Vector3(0, seat + bottom, behind))
-	puppet.back = Vector3(-0.13 + 0.016 * sin(_t * 1.7), look * 0.38, 0.02 * sin(_t * 0.8))
+	var across := 0.0                                                      # who hands something to a neighbour with the far arm turns their shoulders
+	for s in 2:
+		if cook.hands[s].held:
+			var to := basis.inverse() * (cook.hands[s].shown.origin - at)
+			across += clampf(-to.x * Puppet.SIGN[s] - 0.10, 0.0, 0.5) * Puppet.SIGN[s]
+	puppet.hips = Transform3D(Basis(Vector3.UP, look * 0.12 + across * 0.4) * Basis(Vector3.RIGHT, 0.10), Vector3(0, seat + bottom, behind))
+	puppet.back = Vector3(-0.13 + 0.016 * sin(_t * 1.7), clampf(look * 0.38 + across * 0.6, -0.65, 0.65), 0.02 * sin(_t * 0.8))
 	puppet.shrug = [0.0, 0.0]
 	puppet.neck = Basis(Vector3.UP, look * 0.62) * Basis(Vector3.RIGHT, clampf(cook.pitch * 0.75, -0.9, 0.6) + _chew())
 	puppet.bones.scale = Vector3.ONE
@@ -163,6 +168,11 @@ func _perch(on: Transform3D, dt: float) -> void:
 			h.aim = Transform3D(_hand_turn(basis * Vector3(-k * 0.22, -0.32, -1), basis * Vector3(-k * 0.15, -1, 0.2)), knee)
 		puppet.hand[s] = Transform3D(Basis(), (transform * puppet.bones.transform).affine_inverse() * h.shown.origin)
 		puppet.elbow[s] = Vector3(k * 0.45, -1.0, 0.05)
+		if h.elbow != Vector3.ZERO:                                        # its own arms are not seen, only the cape lies on them: it goes part of the way with the arm one sees, or it slips off the shoulder
+			var root: Vector3 = puppet.place[puppet.at["arm_" + Puppet.SIDES[s]]]
+			var to := ((transform * puppet.bones.transform).affine_inverse() * h.elbow - root).normalized()
+			var hangs := puppet.turn[puppet.at.chest] * Vector3(k * 0.30, -0.95, 0.0)
+			puppet.hand[s].origin = root + hangs.lerp(to, lerpf(1.0, 0.55, smoothstep(0.3, 1.1, hangs.angle_to(to)))).normalized() * puppet.arm_length() * 0.97
 	puppet.limbs(dt)
 
 
