@@ -67,11 +67,11 @@ def coat(a, sk, name, p, n, dark):
     cut = a.raw(name, p, n)
     if cut is None:
         return c
-    on, d = cut
+    on, d, bone, rim = (*cut, 1.15, 2.9)[:4]
     w = sk.tri(sk.veins, p, n, 14)
     m = mix(hexc('#7e3a30'), hexc('#a85c4a'), L3(step(-1.7, 1.7, w)))
-    m = mix(m, hexc('#efe4cb'), L3(step(2.9, 3.5, d + .25 * np.tanh(w))))      # a rim of fat all round
-    return mix(c, bone_in(m, d, 1.15), L3(on)) 
+    m = mix(m, hexc('#efe4cb'), L3(step(rim, rim + .35, d + .25 * np.tanh(w))))      # a rim of fat all round
+    return mix(c, bone_in(m, d, bone, name in ('leg', 'shoulder') and not hasattr(a, 'BREAST')), L3(on))
 
 
 def disc(n=256, k=1.06):
@@ -88,10 +88,12 @@ def flesh_in(sk, X, Y, scale=230, lift=0., red=('#8a4037', '#bb6c5a')):
     return c, fat, v
 
 
-def bone_in(c, d, r):
-    """one round bone: d how far from its middle, r its radius. A pale ring, dark marrow"""
+def bone_in(c, d, r, sawn=False):
+    """one round bone: d how far from its middle, r its radius. A pale ring, dark marrow. The sawn end of a shank is nearly all pale: red in a ring it looks at you"""
     c = mix(c, hexc('#74332a'), L3(step(r * 1.45, r * 1.05, d) * .5))
     c = mix(c, hexc('#e2cfa6'), L3(step(r * 1.08, r * .96, d)))
+    if sawn:
+        return mix(c, hexc('#b58e63'), L3(step(r * .50, r * .28, d)))
     c = mix(c, hexc('#9c5a3c'), L3(step(r * .62, r * .50, d)))
     return mix(c, hexc('#7a3226'), L3(step(r * .40, r * .1, d) * .7))
 
@@ -99,7 +101,7 @@ def bone_in(c, d, r):
 def inside(kind, sk, info):
     X, Y, s = disc()
     bird = kind in BIRDS and 'bird' in info
-    c, fat, v = flesh_in(sk, X, Y, red=('#c08a68', '#dcb089') if bird else ('#8a4037', '#bb6c5a'))
+    c, fat, v = flesh_in(sk, X, Y, red=('#cb9c7c', '#e2bf9e') if bird else ('#8a4037', '#bb6c5a'))
     if bird:                                                 # pale, long fibres, one round bone, its yellow skin all round
         c = mix(c, fat, L3(step(1.2, 2.4, v + .5 * np.sin(X * 5 + 3 * np.sin(Y * 3))) * .5))
         c = mix(c, hexc('#ecd08a'), L3(step(.90, .97, s + .02 * v)))
@@ -213,10 +215,14 @@ def build(a, glb, mat, sk):
         for h in a.CUTS.values():
             off = a.along(v) - h
             v[:, 2] -= np.where(np.abs(off) < .28, off, 0)
+        face = a.flat(name)                                  # and one that was cut off straight has a sharp edge there
+        if face:
+            off = (v - face[0]) @ face[1]
+            v -= np.where(np.abs(off) < .45, off, 0)[:, None] * face[1]
         for sd in ((1, -1) if two else (1,)):
             low, high = np.minimum(low, (v * [sd, 1, 1]).min(0)), np.maximum(high, (v * [sd, 1, 1]).max(0))
         n = normals_of(f, v)
-        others = [(i, g) for i, (m, sd, g) in enumerate(every) if not (m == name and sd == 1)]
+        others = [(i, g) for i, (m, sd, g) in enumerate(every) if not (m == name and sd == 1) and not (m == 'tail' and not a.TAIL_IN)]
         # triangles that look at a neighbour are cut flesh
         mid = v[t].mean(1)
         gap = np.array([g(mid) for _, g in others])
@@ -226,6 +232,11 @@ def build(a, glb, mat, sk):
         up_ /= np.maximum(np.linalg.norm(up_, axis=1, keepdims=True), 1e-9)
         cut = (gap.min(0) < .30) & (np.einsum('ij,ij->i', way, up_) < -.45)
         cut |= (a.whole(mid) < -1.9 * min(1, a.SEAM / 2.4)) & ~a.room(name, mid)     # deep in the body, but not the wall of its empty chest
+        own_ = a.flesh(name, mid, up_)
+        cut = cut if own_ is None else own_
+        if face:
+            on = np.abs((v - face[0]) @ face[1]) < .01
+            cut = np.where(on[t].all(1), True, cut & ~((up_ @ face[1] > .2) & (a.whole(mid) > -.6)))      # no crumbs of it on the outside beside that edge
         m, idx, uv = unwrap(v, t[~cut], 4 if sw > 200 else 3, sw)
         P, N = v[m], n[m]
         U = np.stack([uv[:, 0], uv[:, 1] * .5], -1)
@@ -253,6 +264,8 @@ def build(a, glb, mat, sk):
         occ[on] = occlusion(whole, P[on], N[on], a.SEAM)
         if name == 'ribs':                                   # the empty chest is no black hole
             occ = np.maximum(occ, a.ROOM)
+        if name == 'shoulder':                               # its rims lie in the body, one sees them only when it is off: no shade of the body on them
+            occ = np.maximum(occ, .82 * step(-.2, -.6, whole(P)))
         skin = bake((sw, sw), uv, idx[(U[idx][:, :, 0] > -.5).all(1)], dict(p=P, n=N, o=occ), paint)
         # its own space, metres
         own = lambda p: (p - o) @ B

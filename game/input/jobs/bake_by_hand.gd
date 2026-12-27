@@ -5,6 +5,7 @@ extends HandJob
 
 const BEFORE := 0.78             # so far from the middle of the oven its rim waits, metres
 const OVER := 0.045              # so high over the floor it goes in
+const PALM := 0.062              # so much higher if it lies on the open hand: that must not go into the clay. The last bit it drops
 const WIDEST := 0.215
 
 enum { WAY, IN, DOWN }
@@ -15,6 +16,7 @@ var _r := 0.1
 var _to := Vector3.ZERO
 var _part := WAY
 var _t := 0.0
+var _up := 0.0
 var _busy := false
 
 
@@ -57,6 +59,7 @@ func begin(_on: Item, _at: Vector3) -> void:
 	_busy = true
 	_part = WAY
 	_t = 0.0
+	_up = PALM if (f._turned(_to, true) * f.hand().use.origin).y < -0.004 else 0.0
 	f._let_go_left()
 
 
@@ -98,16 +101,16 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 		WAY:
 			if _t > 0.24:
 				_go(IN)
-			return Transform3D(b, _way(0.0, OVER))
+			return Transform3D(b, _way(0.0, OVER + _up))
 		IN:
 			if _t > 0.36:
 				_go(DOWN)
-			return Transform3D(b, _way(smoothstep(0.0, 0.34, _t), OVER))
+			return Transform3D(b, _way(smoothstep(0.0, 0.34, _t), OVER + _up))
 	if _t > 0.14:
 		var k := f.cook.kitchen
 		_stop()
 		_lay.call_deferred(_it, k, Transform3D(Basis(Vector3.UP, _it.global_basis.get_euler().y), _to + Vector3.UP * 0.001))
-	return Transform3D(b, _way(1.0, 0.003 + OVER * smoothstep(0.13, 0.0, _t)))
+	return Transform3D(b, _way(1.0, 0.003 + _up + OVER * smoothstep(0.13, 0.0, _t)))
 
 
 func _go(part: int) -> void:
