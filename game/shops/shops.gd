@@ -69,6 +69,10 @@ func _build(plain: bool) -> void:
 		_brook(plain)
 	if kind == "gear":
 		_hang(plain)
+		for id: String in HANG:
+			_skin(self, _model("parts", "Mini_" + id), "Mini_" + id)
+			get_child(-1).transform = marks["mini_" + id].transform
+			get_child(-1).hide()
 	for k: String in marks:
 		if k in ["tray", "bowl"]:
 			marks[k].transform = plank.transform.affine_inverse() * marks[k].transform
@@ -79,7 +83,7 @@ func _build(plain: bool) -> void:
 	for l: Dictionary in about.lamps:
 		var o := OmniLight3D.new()
 		o.light_color = Color("ff9f52") if l.kind == "lamp" else Color("ff5a1c")
-		o.light_energy = 0.95 * l.power
+		o.light_energy = 1.9 * l.power
 		o.omni_range = 4.5
 		o.omni_attenuation = 1.3
 		o.position = _v(l.at)
@@ -202,9 +206,13 @@ func _hang(plain: bool) -> void:
 	add_child(o)
 
 
-## a station has been bought: it is gone from its ropes
+## A station has been bought: it is gone from its ropes, and on the table with the carved camp a small one stands where it goes. Call it on every
+## device, also for those the cooks have already when they come in
 func sold(id: String) -> void:
+	if not hung.has(id):
+		return
 	hung[id].hide()
+	get_node("Mini_" + id).show()
 	for i: int in _tied[id]:
 		_ropes.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3.ZERO))
 

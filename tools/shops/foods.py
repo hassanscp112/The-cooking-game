@@ -12,18 +12,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 GAME = os.path.join(HERE, '..', '..', 'game')
 F, C, P, K, A = 'assets/food/%s', 'cutting/art/%s', 'pantry/art/%s', 'kebab/%s', 'animals/%s'
 FOODS = {
-    'carrot': (F % 'food.glb', 'Carrot', F % 'carrot.png', 70, 128), 'onion': (F % 'food.glb', 'Onion', F % 'onion.png', 70, 128),
-    'mushroom': (F % 'food.glb', 'Mushroom', F % 'mushroom.png', 70, 128), 'potato': (F % 'food.glb', 'Potato', F % 'potato.png', 56, 128),
-    'beetroot': (F % 'food.glb', 'Beetroot', F % 'beetroot.png', 72, 128),
-    'pepper': (C % 'foods.glb', 'Pepper', C % 'pepper.png', 130, 128), 'garlic': (C % 'foods.glb', 'Garlic', C % 'garlic.png', 70, 128),
-    'spinach': (C % 'foods.glb', 'Spinach', C % 'spinach.png', 150, 128), 'parsley': (C % 'foods.glb', 'Parsley', C % 'parsley.png', 170, 128),
-    'cucumber': (C % 'salad.glb', 'Cucumber', C % 'cucumber.png', 56, 128),
-    'tomato': (P % 'foods.glb', 'Tomato', P % 'tomato.png', 76, 128), 'lemon': (P % 'foods.glb', 'Lemon', P % 'lemon.png', 64, 128),
-    'chili': (P % 'foods.glb', 'Chili', P % 'chili.png', 44, 128), 'pumpkin': (P % 'foods.glb', 'Pumpkin', P % 'pumpkin.png', 170, 128),
-    'lamb': (K % 'food.glb', 'Lamb', K % 'lamb.png', 110, 128), 'tail_fat': (K % 'food.glb', 'Tail_Fat', K % 'tail_fat.png', 90, 128),
-    'chicken': (C % 'foods.glb', 'Chicken', C % 'chicken.png', 120, 128), 'bone': (C % 'foods.glb', 'Bone', C % 'bone.png', 90, 128),
-    'meat': (F % 'food.glb', 'Meat', F % 'meat.png', 120, 128),
-    'sheep_leg': (A % 'sheep.glb', 'Sheep_leg', A % 'sheep.png', 190, 256), 'sheep_ribs': (A % 'sheep.glb', 'Sheep_ribs', A % 'sheep.png', 220, 256),
+    'carrot': (F % 'food.glb', 'Carrot', F % 'carrot.png', 40, 128), 'onion': (F % 'food.glb', 'Onion', F % 'onion.png', 42, 128),
+    'mushroom': (F % 'food.glb', 'Mushroom', F % 'mushroom.png', 40, 128), 'potato': (F % 'food.glb', 'Potato', F % 'potato.png', 34, 128),
+    'beetroot': (F % 'food.glb', 'Beetroot', F % 'beetroot.png', 42, 128),
+    'pepper': (C % 'foods.glb', 'Pepper', C % 'pepper.png', 80, 128), 'garlic': (C % 'foods.glb', 'Garlic', C % 'garlic.png', 46, 128),
+    'spinach': (C % 'foods.glb', 'Spinach', C % 'spinach.png', 84, 128), 'parsley': (C % 'foods.glb', 'Parsley', C % 'parsley.png', 92, 128),
+    'cucumber': (C % 'salad.glb', 'Cucumber', C % 'cucumber.png', 32, 128),
+    'tomato': (P % 'foods.glb', 'Tomato', P % 'tomato.png', 40, 128), 'lemon': (P % 'foods.glb', 'Lemon', P % 'lemon.png', 34, 128),
+    'chili': (P % 'foods.glb', 'Chili', P % 'chili.png', 24, 128), 'pumpkin': (P % 'foods.glb', 'Pumpkin', P % 'pumpkin.png', 104, 128),
+    'lamb': (K % 'food.glb', 'Lamb', K % 'lamb.png', 90, 128), 'tail_fat': (K % 'food.glb', 'Tail_Fat', K % 'tail_fat.png', 70, 128),
+    'chicken': (C % 'foods.glb', 'Chicken', C % 'chicken.png', 100, 128), 'bone': (C % 'foods.glb', 'Bone', C % 'bone.png', 66, 128),
+    'meat': (F % 'food.glb', 'Meat', F % 'meat.png', 100, 128),
+    'sheep_leg': (A % 'sheep.glb', 'Sheep_leg', A % 'sheep.png', 170, 256), 'sheep_ribs': (A % 'sheep.glb', 'Sheep_ribs', A % 'sheep.png', 200, 256),
 }
 _kept = {}
 
@@ -68,6 +68,54 @@ def outside(v, t):
     return t[see]
 
 
+def real(v, t):
+    """where two edges of the paint meet, a corner that has moved leaves triangles behind that have no area any more"""
+    p = v[t]
+    return t[np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1) > 2e-7]
+
+
+def rounder(v, u, t, many, paint=True):
+    """for full round things: fewer triangles by their shape alone, then every triangle looks up on the old skin which paint it wears. So the lines where
+    the paint is cut open hold no corners fast, as they do in `thinner`"""
+    import meshoptimizer as mo
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from trimesh.triangles import closest_point, points_to_barycentric
+    _, first, w = np.unique(np.round(v * 2e4).astype(np.int64), axis=0, return_index=True, return_inverse=True)
+    V, T = v[first].astype(np.float32), w.reshape(-1)[t].astype(np.uint32)
+    T = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 2] != T[:, 0])]
+    out = np.empty(T.size, np.uint32)
+    n = mo.simplify(out, np.ascontiguousarray(T.reshape(-1)), np.ascontiguousarray(V), target_index_count=many * 3, target_error=1.)
+    new = real(V.astype(float), out[:n].reshape(-1, 3).astype(int))
+    if not paint:
+        k, w = np.unique(new, return_inverse=True)
+        return V[k].astype(float), None, w.reshape(-1, 3)
+    k = len(v)
+    field = connected_components(coo_matrix((np.ones(len(t) * 2), (np.r_[t[:, 0], t[:, 1]], np.r_[t[:, 1], t[:, 2]])), (k, k)), False)[1][t[:, 0]]
+    old = v[t]
+    face = np.cross(old[:, 1] - old[:, 0], old[:, 2] - old[:, 0])
+    face /= np.maximum(np.linalg.norm(face, axis=1, keepdims=True), 1e-12)
+
+    def near(p, which):
+        q = closest_point(old[which], np.repeat(p[None], which.sum(), 0))
+        return np.linalg.norm(q - p, axis=1), q
+    P, U = [], []
+    for a in new:
+        p = V[a].astype(float)
+        f = np.cross(p[1] - p[0], p[2] - p[0])
+        d = near(p.mean(0), np.ones(len(old), bool))[0] + .02 * (1 - face @ (f / np.linalg.norm(f)))
+        mine = field == field[np.argmin(d)]
+        i = np.nonzero(mine)[0]
+        for c in p:
+            d, q = near(c, mine)
+            j = np.argmin(d)
+            b = np.nan_to_num(points_to_barycentric(old[i[j]][None], q[j][None])[0], nan=1 / 3)
+            P.append(c), U.append(b @ u[t[i[j]]])
+    P, U = np.array(P), np.array(U)
+    _, first, w = np.unique(np.round(np.c_[P * 1e5, U * 2048]).astype(np.int64), axis=0, return_index=True, return_inverse=True)
+    return P[first], U[first], w.reshape(-1, 3)
+
+
 def model(name):
     """corners, places on its own small tile (0 to 1), triangles"""
     if name in _kept:
@@ -83,10 +131,13 @@ def model(name):
     lo, hi = u.min(0), u.max(0)
     size = np.linalg.norm(np.ptp(v, axis=0))
     un = (u - lo) / (hi - lo)
-    _, w = np.unique(np.round(v * 1e5).astype(np.int64), axis=0, return_inverse=True)
+    if name not in ('spinach', 'parsley', 'carrot'):
+        v, un, t = rounder(v, un, t, many)
+        _kept[name] = v, un, t, (lo, hi)
+        return _kept[name]
     best = t
-    for off in np.geomspace(.002, .30, 34) * size:             # as many as allowed, not one more
-        got = thinner(v, un * .10, np.zeros((len(v), 1)), t, off, crumbs=True)
+    for off in np.geomspace(.002, .30, 60) * size:             # as many as allowed, not one more
+        got = real(v, thinner(v, un * .10, np.zeros((len(v), 1)), t, off, crumbs=True))
         best = got
         if len(got) <= many:
             break
