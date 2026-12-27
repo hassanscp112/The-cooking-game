@@ -702,6 +702,8 @@ func _flipping(dt: float) -> void:
 			for it: Item in [pot, tray]:
 				if it and it.shelved:
 					it.shelve(false)
+					it.hear(it.global_transform, Vector3.ZERO)      # friends last heard of it before it was turned: it stays as they see it now,
+					it.quiet = 0.0                                  # and whoever has it says so once more
 			continue
 		var was := f.a
 		f.frame(dt)

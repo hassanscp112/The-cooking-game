@@ -76,6 +76,16 @@ def vine(pic, k):
 
 for n in range(2):
     out[:, n * N:(n + 1) * N] = vine(out[:, n * N:(n + 1) * N], n)
+def bleed(a):
+    """leaf colour also outside the outline and over dark holes at it, or the leaf gets a black rim and black spots from far away"""
+    good = ndimage.binary_erosion(a[..., 3] > .5, iterations=2) & (a[..., :3].sum(2) > .45)
+    i = ndimage.distance_transform_edt(~good, return_distances=False, return_indices=True)
+    a[..., :3] = a[..., :3][i[0], i[1]]
+    return a
+
+
+for n in range(2):
+    out[:, n * N:(n + 1) * N] = bleed(out[:, n * N:(n + 1) * N])
 old = Image.open(sys.argv[1]).convert('RGBA')                 # the onion shells stay
 if old.width >= N * 4:
     out = np.concatenate([out, np.asarray(old, float)[:, N * 2:N * 4] / 255], 1)
