@@ -18,6 +18,8 @@ const ROOM := 10                             # so many crates go on the open car
 static var on := false
 
 var cart: OpenCart
+var fire: CampFire
+static var _fire: CampFire                    # the same, for whoever only asks whether it burns
 var _tail: Table
 var _body: StaticBody3D
 var _poles: Node3D
@@ -51,6 +53,18 @@ func sets_out(w: Dictionary) -> void:
 	_lay(true)
 	pantry().set_out(_stands)
 	unpack(w)
+	if fire.burns:                                           # it burned when one stopped
+		fire._hearth().start()
+	else:
+		fire._hearth().wood.clear()
+		if fire.kindled:
+			for t in CampFire.timbers():
+				fire._hearth().add(t)
+		fire._hearth()._build()
+	var ladle := kitchen.thing(5)
+	if ladle:
+		ladle.global_transform = ladle.home
+		ladle.reset_physics_interpolation()
 
 
 func over() -> void:
@@ -72,7 +86,7 @@ func kept(_w: Dictionary) -> void:
 
 
 func pack() -> Dictionary:
-	return {on = on}
+	return {on = on, fire = fire.pack()} if on else {on = false}
 
 
 func unpack_first(w: Dictionary) -> void:
@@ -86,8 +100,10 @@ func unpack_first(w: Dictionary) -> void:
 		pantry().set_out(_stands)
 
 
-func unpack(_w: Dictionary) -> void:
-	pass
+func unpack(w: Dictionary) -> void:
+	if on and fire:
+		fire.unpack(w.get("fire", {}))
+		_ladle()
 
 
 # ------------------------------------------------------------ the other cart
@@ -148,6 +164,11 @@ func _dress() -> void:
 		for c: CollisionShape3D in here.get_node("Solid_Cart").get_children() + here.get_node("Solid").get_children().slice(0, many):
 			c.disabled = true
 			_asleep.append(c)
+	fire = CampFire.new()
+	fire.name = "CampFire"
+	fire.journey = self
+	_fire = fire
+	add_child(fire)
 	_light(LAMPS)
 	var slate := kitchen.get_node_or_null("Slate") as Node3D
 	if slate:
@@ -156,7 +177,13 @@ func _dress() -> void:
 
 
 func _undress() -> void:
+	carry(Transform3D.IDENTITY)
 	on = false
+	fire.leave()
+	remove_child(fire)
+	fire.queue_free()
+	fire = null
+	_fire = null
 	pantry().set_out(Callable())
 	for n: Node in [cart, _body, _poles, _tail]:
 		n.get_parent().remove_child(n)
@@ -242,6 +269,158 @@ func _lay(all: bool) -> void:
 func on_tail(side: float, off: float, turn := 0.0) -> Transform3D:
 	var p := TAIL_AT + Vector2(side, off).rotated(-PI * 0.5)
 	return Transform3D(Basis(Vector3.UP, PI * 0.5 + turn), Vector3(p.x, OpenCart.TOP + (0.0 if side < 0.0 else 0.002), p.y))
+
+
+# ------------------------------------------------------------ the fire, see campfire.gd
+
+## does anybody come? Not to a cold camp
+static func warm() -> bool:
+	return not on or is_instance_valid(_fire) and _fire.burns
+
+
+## as long as there is no pot over the fire its ladle lies on the cart
+func _ladle() -> void:
+	var it := kitchen.thing(5)
+	if it == null:
+		return
+	var there := fire.up
+	it.home = _in_pot(it) if there else Transform3D(Basis(Vector3.UP, 0.12) * Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(-1.10, OpenCart.TOP + 0.052, 0.0))
+
+
+func _in_pot(it: Item) -> Transform3D:
+	var pot := (kitchen.get_node("Tripod") as Tripod).pot
+	return pot.global_transform * pot.leaning(it, Vector3(1, 0, 0.8).normalized())
+
+
+func _may_load(_who: int, what: String, _id: int, _at: Transform3D) -> bool:
+	return CampFire.HEAPS.has(what)
+
+
+func _do_load(who: int, what: String, id: int, at: Transform3D) -> void:
+	var it := kitchen.make("stone_load" if what == "stones" else "kindling_load", id, at) as JourneyLoad
+	it.set_boss(who)
+	it.comes_from(fire._heaps[what].global_transform)
+
+
+func _may_lay(_who: int, id: int) -> bool:
+	return kitchen.thing(id) is JourneyLoad and fire.can_lay((kitchen.thing(id) as JourneyLoad).what())
+
+
+func _do_lay(who: int, id: int) -> void:
+	if not _may_lay(who, id):
+		return
+	var it := kitchen.thing(id) as JourneyLoad
+	fire.lay(it.what(), it.skin.global_transform)
+	kitchen.remove_item(id)
+
+
+func _do_push(_who: int, much: float) -> void:
+	if fire.can_push():
+		fire.push(much)
+
+
+func _do_strike(_who: int, much: float, at: Vector3) -> void:
+	fire.strike(clampf(much, 0.0, 1.0), at)
+
+
+func _do_blow(_who: int, much: float) -> void:
+	fire.blow(clampf(much, 0.0, 0.5))
+
+
+func _do_poles(_who: int, much: float) -> void:
+	if fire.can_open():
+		fire.open(much)
+
+
+func _process(dt: float) -> void:
+	if not on:
+		return
+	if fire.up != _was_up:
+		_was_up = fire.up
+		_ladle()
+	_hint(dt)
+
+
+var _was_up := false
+var _step := -1                              # how far the fire was when we last looked
+var _idle := 0.0                             # and how long nothing has gone on since
+
+
+## The first fire: only somebody who stands there and doesn't know gets a line. The little picture of the motion says the rest
+func _hint(dt: float) -> void:
+	var step := 9 if fire.burns and fire.up else fire.stones + int(fire.kindled) * 3 + int(fire.burns) * 3
+	if step != _step:
+		_idle = 0.0
+		_step = step
+	var was := _idle
+	_idle += dt
+	var late := 3.0 if step == 0 else 9.0
+	if was >= late or _idle < late or not kitchen.my_cook() or kitchen.my_cook().hands.any(func(h: Hand) -> bool: return h.held is JourneyLoad):
+		return
+	var main := kitchen.get_parent()
+	if step < 9 and "hud" in main:
+		main.hud.toast("The camp is cold. Stones, leaves and wood lie around it." if step < 3 else ("Two stones, a few sparks, a long breath." if not fire.burns else "The poles are still on the ground."), 6.0)
+
+
+# ------------------------------------------------------------ on the road
+
+## The cart with everything on it, moved by `pose` from where it stands parked. IDENTITY: it is parked again, and all is as it was.
+## The travel part calls it every frame while it rolls. What lies on it is held fast until then; what stands beside it stays behind
+func carry(pose: Transform3D) -> void:
+	if not on or pose == Transform3D.IDENTITY and _rides.is_empty():
+		return
+	if _rides.is_empty():
+		_rides = _riders()
+	for r: Array in _rides:
+		if is_instance_valid(r[0]):
+			(r[0] as Node3D).global_transform = pose * (r[1] as Transform3D)
+	if pose == Transform3D.IDENTITY:
+		for r: Array in _rides:
+			if is_instance_valid(r[0]):
+				if r[0] is Item:
+					r[0].on_the_road = false
+					r[0].settle()
+				else:
+					r[0].physics_interpolation_mode = r[2]
+				(r[0] as Node3D).reset_physics_interpolation()
+		_rides.clear()
+
+
+func rolls() -> bool:
+	return not _rides.is_empty()
+
+
+var _rides: Array[Array] = []                # [node, where it is when parked]
+
+
+func _riders() -> Array[Array]:
+	var out: Array[Array] = []
+	var all: Array[Node] = [cart, _body, _poles, kitchen.get_node_or_null("Slate")]
+	for n in kitchen.find_children("*", "HungBook", true, false):
+		all.append(n)
+	var here := land()
+	if here:
+		all.append_array(here.night._hung)
+	for n in evening().get_children() if evening() else []:
+		if n is Evening.Lamp:
+			all.append(n)
+	for c in pantry().crates:
+		if _aboard(c.global_position):
+			all.append(c)
+	for n in all:
+		if n is Node3D and not out.any(func(r: Array) -> bool: return r[0] == n):
+			out.append([n, (n as Node3D).global_transform, n.physics_interpolation_mode])
+			n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # drawn exactly where it is put, every frame
+	for it in kitchen.items:
+		if it.holders.is_empty() and _aboard(it.global_position):
+			out.append([it, it.global_transform])
+			it.on_the_road = true
+			it.settle()
+	return out
+
+
+static func _aboard(p: Vector3) -> bool:
+	return p.y > OpenCart.TOP - 0.45 and p.y < 2.6 and absf(p.z - OpenCart.PARKED.origin.z) < 0.95 and absf(p.x) < 2.35
 
 
 # ------------------------------------------------------------ what it carries

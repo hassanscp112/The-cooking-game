@@ -4,3 +4,8 @@ extends RefCounted
 
 var title := "Journey"
 var node := "res://journey/journey.gd"
+const ARMS := [{bar = Vector3(0.17, 0.0, -0.02), to = Vector3(0.08, 0.0, -0.02), r = 0.012, back = Vector3(0, -1, 0), diag = 0.0}, {bar = Vector3(-0.17, 0.0, -0.02), to = Vector3(-0.08, 0.0, -0.02), r = 0.012, back = Vector3(0, -1, 0), diag = 0.0}]
+var cards := {
+	stone_load = {own = "res://journey/load.gd", mass = 6.0, sound = "stone", two = true, solid = [{box = Vector3(0, 0.15, 0), half = Vector3(0.23, 0.15, 0.13)}], grips = ARMS},
+	kindling_load = {own = "res://journey/load.gd", mass = 4.0, sound = "wood", two = true, solid = [{box = Vector3(0, 0.15, 0), half = Vector3(0.20, 0.15, 0.17)}], grips = ARMS},
+}

@@ -158,7 +158,7 @@ func _process(dt: float) -> void:
 ## as many as keep the cooks busy, see travelers/crowd.gd
 func _arrivals(g: Guests, dt: float) -> void:
 	var market := kitchen.get_node_or_null("Market") as Market
-	if dark or market and market.nobody_at_the_cart() or _free_spot() < 0 or not g.crowd.comes(dt, today.meals):      # nobody comes to a dark cart, or to one without a cook
+	if dark or not Journey.warm() or market and market.nobody_at_the_cart() or _free_spot() < 0 or not g.crowd.comes(dt, today.meals):      # nobody comes to a dark cart, or to one without a cook
 		return
 	var place := gifts.room()                                # and maybe it brings something. The first one only wants to eat
 	var id := gifts.next_one() if place >= 0 and (today.meals > 0 or Day.number > 1) else ""

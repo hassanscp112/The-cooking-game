@@ -100,3 +100,35 @@ func show_on(node: Node3D, title := "Grey") -> MeshInstance3D:
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(m)
 	return m
+
+
+## a stone: nothing about it is quite round
+func rock(at: Vector3, r: float, number: int, how: float) -> void:
+	var g := RandomNumberGenerator.new()
+	g.seed = 77 + number
+	var rings := []
+	for k in 3:
+		var ring := []
+		for i in 7:
+			var a := TAU * (i + 0.5 * k) / 7.0
+			var w: float = r * [0.72, 1.0, 0.62][k] * g.randf_range(0.82, 1.14)
+			ring.append(at + Vector3(cos(a) * w, r * [-0.52, -0.02, 0.50][k] * g.randf_range(0.8, 1.15), sin(a) * w * 0.88))
+		rings.append(ring)
+	for k in 2:
+		for i in 7:
+			var j := (i + 1) % 7
+			_face([rings[k][i], rings[k][j], rings[k + 1][i]], how * g.randf_range(0.85, 1.12))
+			_face([rings[k][j], rings[k + 1][j], rings[k + 1][i]], how * g.randf_range(0.85, 1.12))
+	var top: Array = rings[2]
+	_face(top, how * 1.15)
+	var low: Array = rings[0].duplicate()
+	low.reverse()
+	_face(low, how * 0.7)
+
+
+## a dry leaf, curled a little
+func leaf(at: Transform3D, s: float, how: float) -> void:
+	var p := [at * Vector3(-s, 0, 0), at * Vector3(-0.2 * s, 0.25 * s, 0.55 * s), at * Vector3(s, 0.1 * s, 0), at * Vector3(-0.2 * s, 0.25 * s, -0.55 * s)]
+	_face(p, how)
+	p.reverse()
+	_face(p, how * 0.8)

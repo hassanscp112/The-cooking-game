@@ -131,6 +131,8 @@ func _process(dt: float) -> void:
 		if is_instance_valid(h):
 			h.burn(dt)
 	patch = maxf(LEAST, patch - (patch - LEAST * 0.6) / STAYS * dt)
+	if camp.cold:
+		patch = 0.0
 	Clearing.fire = Vector2(camp.flame, camp.embers)
 	_slide(dt)
 	_look -= dt
@@ -378,7 +380,7 @@ func _may_fresh(who: int) -> bool:
 func _do_fresh(_who: int) -> void:
 	patch = 0.75
 	for h in hearths:
-		if is_instance_valid(h):
+		if is_instance_valid(h) and not h.cold:              # tidying up lights nothing that nobody has lit
 			h.start()
 
 
