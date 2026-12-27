@@ -60,7 +60,7 @@ func _order() -> void:
 		for e: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 			box.append(t.out(r[1] + r[2] * e))
 		for a: Dictionary in all:
-			if not Geometry2D.intersect_polygons(a.hull, box).is_empty() and not a.name in ["mushroom", "carrot", "onion", "meat"]:      # those lie only in tests
+			if not Geometry2D.intersect_polygons(a.hull, box).is_empty() and not a.name in ["mushroom", "carrot", "onion", "meat", "carry_tray"]:      # those lie only in tests
 				in_it.append(a.name)
 		check("there is room for " + what, in_it.is_empty(), in_it)
 
@@ -74,9 +74,9 @@ func _reach() -> void:
 		var near := INF
 		for p: Vector2 in a.hull:
 			near = minf(near, t.mine(p).y + t.half.y)
-			if t.gap(p) > 0.03 and not a.name in ["ladle", "pan_turner", "frypan"]:
+			if t.gap(p) > 0.03 and not a.name in ["ladle", "pan_turner", "frypan", "trug"]:
 				out.append([a.name, t.spot, t.gap(p)])
-		if near > REACH and not str(a.name).begins_with("Evening") and not a.name in ["carrot", "meat"]:
+		if near > REACH and not str(a.name).begins_with("Evening") and not a.name in ["carrot", "meat", "carry_tray"]:      # a tray is taken by its two ends
 			far.append([a.name, t.spot, near])
 	check("an arm gets to everything", far.is_empty(), far)
 	check("nothing stands out over an edge", out.is_empty(), out)

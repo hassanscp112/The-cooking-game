@@ -113,4 +113,4 @@ func _ready() -> void:
 ## what the pictures were taken of
 static func made_of() -> Dictionary:
 	return {place = FileAccess.get_md5("res://assets/place/place.glb"), leaves = FileAccess.get_md5("res://assets/place/leaves.png"),
-		cart = FileAccess.get_md5("res://assets/cart/cart.glb"), way = [Sun.STEPS, Sun.HIGHEST, Sun.DOWN.x, Sun.REACH.x, Sun.REACH.y]}
+		cart = FileAccess.get_md5("res://assets/cart/thin.glb"), middle = Sun.MIDDLE.z, way = [Sun.STEPS, Sun.HIGHEST, Sun.DOWN.x, Sun.REACH.x, Sun.REACH.y]}
