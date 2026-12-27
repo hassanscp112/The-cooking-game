@@ -163,7 +163,10 @@ func _do(c: String) -> void:
 
 
 static func _land() -> Dictionary:
-	return load(LAND).info()
+	var w: Dictionary = (load(LAND).info() as Dictionary).duplicate(true)
+	if not w.seats.any(func(p: Dictionary) -> bool: return p.get("name") == "view"):        # no bench with a view yet
+		w.seats[3].name = "view"
+	return w
 
 
 func _process(_dt: float) -> void:

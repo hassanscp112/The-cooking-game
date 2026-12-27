@@ -15,6 +15,7 @@ var door := Vector3.INF                    # where it stands before its own door
 var door_yaw := 0.0                        # looking at it
 var inside := false
 var busy := false                          # has no eyes for anybody
+var _yard: Node3D                          # what lies about at the place where it works
 var _seen := true
 var _away := 0.0
 var _nods := 2.0
@@ -24,6 +25,21 @@ var _glances := 0.0
 func dress(figure: Skeleton3D, kind_: String) -> void:
 	super(figure, kind_)
 	ground = func(p: Vector3) -> float: return Clearing.high(Vector2(p.x, p.z))
+
+
+## something of it that lies out there all night, and also when it is somewhere else itself
+func leaves_out(name_: String, node: Node3D, at: Transform3D) -> Node3D:
+	_out_there(node)
+	has(name_, node, PUT, at)
+	node.global_transform = at
+	return node
+
+
+func _out_there(node: Node3D) -> void:
+	if _yard == null:
+		_yard = Node3D.new()
+		get_parent().add_child(_yard)
+	_yard.add_child(node)
 
 
 func begin() -> void:
@@ -44,6 +60,9 @@ func _is_there_already() -> void:
 
 func _process(dt: float) -> void:
 	super(dt)
+	if _yard:
+		var eyes := get_viewport().get_camera_3d()
+		_yard.visible = eyes == null or eyes.global_position.distance_to(home) < HIDES
 	if visible and not _seen:                                            # it was far away and stood still all the time: where is it by now?
 		begin()
 	_seen = visible

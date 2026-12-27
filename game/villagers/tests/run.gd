@@ -1,7 +1,7 @@
 extends Node
 ## Checks the people of the village without a screen:
 ##   godot --headless --fixed-fps 30 --path game res://villagers/tests/run.tscn -- grocery        or butcher, gear: behind a plain counter, everything a shop can tell them
-##   godot --headless --fixed-fps 30 --path game res://villagers/tests/run.tscn -- morning        or afternoon, evening: a day in the village (needs game/village/)
+##   godot --headless --fixed-fps 30 --path game res://villagers/tests/run.tscn -- morning        or afternoon, rest, evening: a day in the village (needs game/village/)
 ##   godot --headless --fixed-fps 30 --path game res://villagers/tests/run.tscn -- far            nobody near, then somebody comes
 
 const Show := preload("res://villagers/tests/show.gd")
@@ -175,7 +175,7 @@ func _moves_in() -> Villagers:
 	return v
 
 
-const PARTS := {morning = [5.6, 10.0], afternoon = [11.8, 14.6], evening = [17.4, 21.2]}
+const PARTS := {morning = [5.6, 10.0], afternoon = [11.8, 14.6], rest = [15.7, 18.9], evening = [17.4, 21.2]}
 
 func day(part: String) -> void:
 	if not ResourceLoader.exists(LAND):
@@ -201,6 +201,7 @@ func day(part: String) -> void:
 	var fetched := {}
 	var still := {}
 	var f := 0
+	var sat := 0.0
 	while Day.hour < PARTS[part][1]:
 		await get_tree().process_frame
 		f += 1
@@ -229,11 +230,13 @@ func day(part: String) -> void:
 					dips += 1
 				full = n._full > 0.9
 			elif n is Raker:
+				if n.sitting >= 1.0 and n.spot.distance_to(Vector3(n.bench.x, 0, n.bench.z)) < 0.2:
+					sat += get_process_delta_time()
 				var h: float = n.things.heap.at.basis.get_scale().y
 				if h < 0.8 and heap > 0.8:
 					sneezes += 1
 				heap = h
-		if v.chase.both[0].visible and not v.chase.both[0].inside and Day.hour > 9.0 and Day.hour < 18.0:
+		if v.chase.both[0].visible and not v.chase.both[0].inside and Day.hour > maxf(9.0, PARTS[part][0] + 0.45) and Day.hour < 18.0:
 			var w := v.chase.now()
 			if w.y > 4.0 and w.y < v.chase.runs() - 1.0:
 				var k: Neighbour = v.chase.both[posmod(int(w.x), 2)]
@@ -253,6 +256,8 @@ func day(part: String) -> void:
 			late.queue_free()
 			late = null
 	print(part)
+	if part == "rest":
+		ok(sat > 80.0, "the raker sat %.0f s on the bench with the view" % sat)
 	for n: Neighbour in who:
 		if part == "morning":
 			ok(out.get(n.kind, 99.0) < 7.9, "%s comes out at %.1f" % [n.kind, out.get(n.kind, 99.0)])
@@ -262,5 +267,5 @@ func day(part: String) -> void:
 		ok(n is Knitter or n is Raker or apart.get(n.kind, 0) / 6.0 < 45.0, "%s never stands longer than %.0f s" % [n.kind, apart.get(n.kind, 0) / 6.0])
 	var hours: float = PARTS[part][1] - PARTS[part][0]
 	ok(dips >= (1 if part != "evening" else 0), "%d buckets of water" % dips)
-	ok(sneezes >= (1 if part != "evening" else 0), "%d heaps of leaves in %.1f hours" % [sneezes, hours])
+	ok(sneezes >= (1 if part in ["morning", "afternoon"] else 0), "%d heaps of leaves in %.1f hours" % [sneezes, hours])
 	ok(farthest < 1.2, "the hoop is where the clock says (%.2f m off, %s)" % [farthest, at.get("hoop")])

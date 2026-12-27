@@ -3,7 +3,7 @@ extends Node3D
 ## Everybody of the village who isn't behind a counter. One call moves them in:
 ##   Villagers.move_in(places, kitchen)       under the kitchen, so that cooks walk round them (people())
 ## `places` is village.json (VillageLand.info()). A place in it is {at: [x, y, z], face}: +z turned by `face` is where one looks. Used of it are
-##   seats     the first one is the knitter's            raking   where the leaves lie, [x, y, z]
+##   seats     the first one is the knitter's, on the one with the name "view" the raker rests in the afternoon            raking   where the leaves lie, [x, y, z]
 ##   loops     "children": where they run, closed; if there is none, "round the houses"
 ##   water     where the carrier kneels, and the level of the water              doors    before each door, looking at it
 ## Whatever is missing, its villager stays away.
@@ -41,6 +41,10 @@ func _moves_in(w: Dictionary) -> void:
 		var r := Raker.new(512)
 		_settle(r, "raker", doors)
 		r.rakes_at(Vector3(w.raking[0], w.raking[1], w.raking[2]), 0.0)
+		for p: Dictionary in w.get("seats", []):
+			if p.get("name") == "view":
+				var s := _spot(p)
+				r.rests_on(s.origin, Body.yaw_to(-s.basis.z), p.high)
 		r.begin()
 	if w.has("water"):
 		var c := Carrier.new(513)
