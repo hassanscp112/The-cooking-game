@@ -1,6 +1,7 @@
 // The skin and the inside of bread, from raw to burnt, by place: the same for a dough that lies in the oven (shaped.gdshader) and for the bread it
 // becomes (loaf.gdshader). Its shape is that of dough/loaf_form.gd. Before this come dough.gdshaderinc, browning.gdshaderinc and
 // DOUGH_PAINT, the picture of dough.
+#include "res://oven/firelight.gdshaderinc"
 uniform float long_ = 0.10;              // metres from end to end
 uniform vec2 half_ = vec2(0.024, 0.024); // in its middle: half as wide, half as high as it is
 uniform float low = 0.5;                 // how high its widest place is: 0.5 it is round, less and it has settled

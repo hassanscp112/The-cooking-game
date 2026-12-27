@@ -87,7 +87,7 @@ void fragment() {
 	c = knifed(c, at);
 	vec3 face = mat3(INV_VIEW_MATRIX) * NORMAL;
 	float shine = max(juice * (cut ? 1.0 : 0.4), smoothstep(0.2, 0.7, now.y) * 0.8);
-	EMISSION = c * oven_light(at, face, TIME) + vec3(1.0, 0.66, 0.34) * oven_glint(at, face, CAMERA_POSITION_WORLD) * shine * 0.5;
+	EMISSION = c * (oven_light(at, face, TIME) + hot_clay(face) * 0.45) + vec3(1.0, 0.66, 0.34) * oven_glint(at, face, CAMERA_POSITION_WORLD) * shine * 0.5;
 	ALBEDO = c * mix(1.0, 0.25, min(1.0, burns * 1.2)) * mix(0.72, 1.0, smoothstep(0.0, 0.45, high));
 	SPECULAR = 0.4 * shine * (1.0 - 0.7 * browns);
 	ROUGHNESS = 0.42;

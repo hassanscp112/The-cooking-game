@@ -7,6 +7,8 @@ extends "res://tests/play.gd"
 ##   ocam X Y Z TX TY TZ FOV                             like cam, seen from the oven's floor
 ##   lapse PICTURES EVERY                                a film in which time runs: one picture of so many
 ##   fried X Z                                           a smashed patty straight from the iron
+##   ripe X Z GRAMS LONG BROWN                           a bread out of the oven, 0.1 pale, 0.3 golden, 0.6 dark
+##   lump X Z GRAMS KNEADED FLOURY                       a piece of dough on the table that has been worked so far, 0 to 1
 ##   breads                                              how the breads are, one line each
 
 
@@ -33,6 +35,14 @@ func _do(c: String) -> void:
 				s.opened = 1.0
 			s.fit()
 			s.look()
+		"ripe":
+			main.kitchen.get_node("Bakery").loaves.ready_made(Vector3(float(w[1]), 0.885, float(w[2])), float(w[3]), float(w[4]), 0.9, 1.0, float(w[5]), 20.0, {slits = ShapedDough.score("slant", 3), opened = 1.0} if float(w[3]) > 200.0 else {})
+		"lump":
+			await super("bit %s 0.89 %s %s" % [w[1], w[2], w[3]])
+			var d := main.kitchen.items.filter(func(i: Item) -> bool: return i is Dough).back() as Dough
+			d.kneaded = float(w[4])
+			d.floury = float(w[5])
+			d._dirty = true
 		"oven":
 			var o: Oven = main.kitchen.get_node("Oven")
 			o.hot = float(w[1])
