@@ -287,6 +287,14 @@ func top() -> float:
 	return t
 
 
+## the highest one's back, to the millimetre
+func tips() -> float:
+	var t := low
+	for i in at.size():
+		t = maxf(t, at[i].origin.y + size(what[i]).y * (1.0 + 0.16 * what[i].burst))
+	return t
+
+
 func high_at(x: float, z: float) -> float:
 	return _h[_cell(x, z)]
 

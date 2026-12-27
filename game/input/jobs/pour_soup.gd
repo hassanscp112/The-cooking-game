@@ -78,6 +78,11 @@ func work_at() -> Vector3:
 	return _on.global_position + Vector3.UP * 0.13
 
 
+## a pot whose card says `bends`: there one wants to see from near where it runs
+func low() -> float:
+	return float(_on.card.get("bends", 0.0))
+
+
 ## it runs out over this place on the ground, at this height; Vector3.INF: over what it is poured into
 func _over(tip: float, place := Vector3.INF) -> Transform3D:
 	var it := f.hand().held

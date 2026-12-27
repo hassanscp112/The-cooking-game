@@ -273,4 +273,22 @@ static func rests(t: Traveler, s: int) -> Transform3D:
 	if s == 0 and t.feast.low:
 		return t.on_thigh(0)
 	var k: float = Puppet.SIGN[s]
-	return t.grip(s, Vector3(k * 0.20 * t.puppet.small, _top(t) + 0.030 * t.puppet.small, -t.feast.edge + 0.055 * t.puppet.small), Vector3(-k * 0.30, -0.10, -1.0), Vector3(-k * 0.1, -1.0, 0.1))
+	var at := Vector3(k * 0.20 * t.puppet.small, _top(t) + 0.030 * t.puppet.small, -t.feast.edge + 0.055 * t.puppet.small)
+	if not _room(t, s, at):
+		return t.on_thigh(s) if t.feast.low else t.hang(s)
+	return t.grip(s, at, Vector3(-k * 0.30, -0.10, -1.0), Vector3(-k * 0.1, -1.0, 0.1))
+
+
+## nothing stands where that hand wants to lie: nobody leans on somebody else's plate. Looked at twice a second
+static func _room(t: Traveler, s: int, at: Vector3) -> bool:
+	var seen: Array = t.feast.get_or_add("room", [[-1000, true], [-1000, true]])[s]
+	var now := Time.get_ticks_msec()
+	if now - int(seen[0]) > 500:
+		seen[0] = now
+		seen[1] = true
+		var p := t.global_transform * at
+		for it: Item in (t.feast.tray as Item).kitchen.items if is_instance_valid(t.feast.tray) else []:
+			if it != t.feast.tray and it.holders.is_empty() and absf(it.global_position.y - p.y) < 0.20 and Vector2(it.global_position.x - p.x, it.global_position.z - p.z).length() < it.round_part() + 0.055:
+				seen[1] = false
+				break
+	return seen[1]

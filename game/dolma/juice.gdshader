@@ -17,7 +17,7 @@ void fragment() {
 	vec2 p = floor(at * 700.0) / 700.0;
 	float a = atan(p.y, p.x);
 	float d = length(p);
-	float far = reach * (1.0 + 0.09 * sin(a * 3.0 + mine) + 0.06 * sin(a * 7.0 + mine * 2.3) + 0.03 * sin(a * 13.0 - mine * 4.0));
+	float far = reach * (1.0 + 0.055 * sin(a * 3.0 + mine) + 0.030 * sin(a * 5.0 + mine * 2.3) + 0.012 * sin(a * 11.0 - mine * 4.0));
 	far = min(far, edge);
 	if (d > far) {
 		discard;

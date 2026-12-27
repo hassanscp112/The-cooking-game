@@ -21,7 +21,7 @@ var cards := {
 	filling_bowl = {own = THING, model = "Wash_Bowl", file = FILE, paint = PAINT, scale = 0.82, mass = 1.0, sound = "copper", two = true, holds = BOWL, tint = Color(0.86, 0.70, 0.60),
 		grains = {rice = 760.0, lamb = 780.0, onion = 240.0, parsley = 48.0, dill = 30.0, tomato_paste = 72.0, pomegranate_molasses = 40.0, "~salt" = 17.0}, layered = true,
 		solid = [{wall = BOWL, thick = 0.010, floor = 0.018}], grips = [{rim = 0.176, y = 0.085}]},
-	wide_pot = {own = THING, model = "Wide_Pot", packs = true, most = 900.0, scale = 0.84, file = FILE, paint = PAINT, mass = 3.0, sound = "copper", two = true, holds = [[0.150, 0.0115], [0.158, 0.022], [0.1595, 0.090], [0.1605, 0.172]],
+	wide_pot = {own = THING, model = "Wide_Pot", packs = true, bends = 0.26, most = 900.0, scale = 0.84, file = FILE, paint = PAINT, mass = 3.0, sound = "copper", two = true, holds = [[0.150, 0.0115], [0.158, 0.022], [0.1595, 0.090], [0.1605, 0.172]],
 		solid = [{wall = [[0.150, 0.012], [0.159, 0.030], [0.1605, 0.172]], thick = 0.010, floor = 0.011}, {bar = Vector3(0.220, 0.113, -0.026), to = Vector3(0.220, 0.113, 0.026), r = 0.0095}, {bar = Vector3(-0.220, 0.113, -0.026), to = Vector3(-0.220, 0.113, 0.026), r = 0.0095}],
 		grips = [{bar = Vector3(0.220, 0.113, 0.020), to = Vector3(0.220, 0.113, -0.020), r = 0.0095, loop = true, diag = 34.0}, {bar = Vector3(-0.220, 0.113, 0.020), to = Vector3(-0.220, 0.113, -0.020), r = 0.0095, loop = true, diag = 34.0}]},
 	cloth_lid = {own = THING, model = "Cloth_Lid", scale = 0.84, file = FILE, paint = PAINT, mass = 0.7, sound = "soft", covers = "wide_pot",

@@ -589,6 +589,13 @@ func _cooks(dt: float) -> void:
 				if up > 0.0 and it.mine():                   # they lift what lies on them, asleep or not
 					it.global_position.y += up
 				it.sleeping = false
+		if plate:                                            # it came to rest between them, or they swelled: it lies on the highest
+			var w := _weight(v)
+			var under := v.global_position.y + p.tips() - w.global_position.y
+			if under > 0.0004 and w.mine() and w.holders.is_empty():
+				w.global_position.y += minf(under, dt * 0.15)
+				w.linear_velocity = Vector3.ZERO
+				w.sleeping = false
 	_truth += dt
 	if _truth > 2.0 and kitchen.host() and kitchen.linked() and not multiplayer.get_peers().is_empty():
 		_truth = 0.0
@@ -612,10 +619,14 @@ func _heat(v: Item) -> float:
 
 ## the clay plate lies on top of it and keeps everything down
 func weight_on(v: Item) -> bool:
+	return _weight(v) != null
+
+
+func _weight(v: Item) -> Item:
 	for it in kitchen.items:
 		if it.kind == "pot_weight" and Vector2(it.global_position.x - v.global_position.x, it.global_position.z - v.global_position.z).length() < 0.05 and absf(it.global_position.y - v.global_position.y - 0.08) < 0.09:
-			return true
-	return false
+			return it
+	return null
 
 
 ## the lid of a pot that boils hard dances
@@ -756,7 +767,7 @@ func _bedding(v: Item) -> void:
 		c.shape.margin = 0.002
 		v.add_child(c)
 		_beds[v.id] = c
-	var tall := maxf((p.top() if weight_on(v) else p.level()) - p.low, 0.012)
+	var tall := maxf((p.tips() if weight_on(v) else p.level()) - p.low, 0.012)
 	_bed_top[v.id] = p.top()
 	c.disabled = false
 	c.shape.radius = p.r - 0.004
