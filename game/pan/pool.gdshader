@@ -141,7 +141,7 @@ void fragment() {
 	vec3 below = vec3(0.060, 0.030, 0.013) * (1.0 + 1.1 * side_light) * (1.0 - 0.25 * dent.z);
 	// deep gold is a yellow, thin gold on black iron must stay amber, or it turns olive
 	float gold = 1.0 - exp(-deep * 190.0);
-	vec3 amber = c * mix(vec3(1.12, 0.98, 0.7), vec3(1.10, 1.30, 1.6), gold);
+	vec3 amber = c * mix(vec3(1.12, 1.02, 0.7), vec3(1.10, 1.30, 1.6), gold);
 	float much = 1.0 - exp(-deep * mix(48.0, 300.0, max(cloud * water + cloud * 0.4, sauce)));
 	vec3 clear = below * mix(vec3(1.0), vec3(1.5, 1.0, 0.4), gold) + amber * (0.36 + 0.60 * gold) * (1.0 + (0.42 * side_light - 0.16 * dent.z) * (1.0 - 0.6 * gold)) + amber * glint * 0.05 * (1.0 - 0.7 * smoothstep(0.004, 0.015, deep));
 	float milky = clamp(max(max(water, sauce), cloud * 1.2 - 0.12), 0.0, 1.0);      // water, juice and sauce are not clear
