@@ -22,7 +22,7 @@ const APART := Vector3(-3.55, 0, 0)     # where the tripod stands, seen from the
 const DOWN := 0.42               # seconds until you sit, like on a log
 const REACH := 2.7
 const SEATS := 4
-const CARRY := 1.25              # seconds the poles need from the cart to their place
+const CARRY := 1.45              # seconds the poles need from the cart to their place
 const LIES := Vector3(-0.15, 0.93, 0.44)       # the bundle on the cart: its middle
 const POT := Vector3(0.35, 0.73, -0.22)        # and the pot: its foot
 

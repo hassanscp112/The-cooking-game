@@ -101,7 +101,7 @@ func fold_up() -> void:
 
 func set_up() -> void:
 	await see(t.poles.to_global(Vector3(0, 1.1, 0)), 0.6)
-	await pull(Vector2.ZERO, 1.55)
+	await pull(Vector2.ZERO, 1.75)
 
 
 func wedge(down: bool) -> void:
@@ -193,7 +193,7 @@ func check_all() -> void:
 	check("the wedge is under the wheel", t.wedged)
 	await go_to(-0.9, 1.5)
 	await see(t.poles.to_global(Vector3(0, 1.1, 0)))
-	await pull(Vector2.ZERO, 1.5)
+	await pull(Vector2.ZERO, 1.75)
 	await pull(Vector2(0.4, 0), 0.8, 1.0) if t.spread < 1.0 else await secs(0.1)
 	await secs(2.0)
 	check("the tripod stands and the pot hangs", t.standing == 1 and t.hung and t._pot_t == 1.0, [t.standing, t.spread, t.hung, t._pot_t])
@@ -289,7 +289,7 @@ func unpack() -> void:
 	await _round_to_wedge()
 	await go_to(-0.9, -1.5)
 	await see(t.poles.to_global(Vector3(0, 1.1, 0)))
-	await pull(Vector2.ZERO, 1.5)
+	await pull(Vector2.ZERO, 1.75)
 	await pull(Vector2(0.4, 0), 0.9, 1.2)
 	await secs(2.2)
 	roll(false)

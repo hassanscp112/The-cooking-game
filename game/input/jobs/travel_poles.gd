@@ -120,8 +120,11 @@ func left(_dt: float) -> Variant:
 ## Where a hand has it. While it is a bundle one is over the other; when it opens, each has a leg of its own and they go apart
 func _hold(t: Travel, side: float) -> Array:
 	var g := t.poles.global_transform
-	var lying := g * Vector3(0, FoldTripod.LONG * 0.5 - 0.30 * side, 0)
 	var y := g.basis.y
+	var chest := f.cook.head + f.cook.facing() * Vector3(0, -0.40, -0.35)
+	var mid := clampf((chest - g.origin).dot(y), 0.45, FoldTripod.LONG - 0.35)      # where you can reach it best, and never one arm over the other
+	var to_right := signf(t.cart.global_basis.x.dot(f.cook.facing().x))
+	var lying := g * Vector3(0, mid + 0.22 * side * to_right, 0)
 	if t._lift < 0.5 and t.poles.open <= 0.0:
 		return [lying, y]
 	var right := f.cook.facing().x
@@ -149,7 +152,7 @@ func _step(dt: float, t: Travel) -> void:
 	if t._lift < 0.5:
 		goal = t.cart.global_transform * Vector3(-1.2, 0, 1.45 * (1.0 if side.dot(t.cart.global_basis.z) > 0.0 else -1.0))
 	var g := Vector2(goal.x, goal.z)
-	c.place = c.kitchen.room_for(c.place, c.place.move_toward(g, dt * 2.6 * smoothstep(0.0, 0.25, _long)), c.stride.feet)
+	c.place = c.kitchen.room_for(c.place, c.place.move_toward(g, dt * 3.4 * smoothstep(0.0, 0.25, _long)), c.stride.feet)
 	c.stride.v = Vector2.ZERO
 	c.stride.feet = lerpf(c.stride.feet, Clearing.high(c.place), 1.0 - exp(-12.0 * dt))
 
