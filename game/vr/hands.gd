@@ -30,6 +30,8 @@ class One:
 	var real := Transform3D()        # where your own hand is
 	var at := Transform3D()          # where the one in the game is
 	var lag := Vector3.ZERO          # so far it was held up last time
+	var twist := Quaternion()        # and turned like that against yours
+	var gripped := Transform3D()     # how it held its thing last time, in the space of that
 	var goal := Transform3D()        # where what it holds wants to be
 	var held_up := 0.0               # seconds
 	var solid: VrSolid
@@ -229,6 +231,7 @@ func _take(o: One, it: Item) -> void:
 		return
 	var g := now.affine_inverse() * o.at
 	_k().grab(h, it, g)
+	o.gripped = g
 	o.begin = true
 	if _at_edge(it, g):
 		h._bar = {}
@@ -297,7 +300,19 @@ func _fits(o: One, it: Item, g: Transform3D) -> Transform3D:
 
 ## What held it up lets go softly, it doesn't snap back
 func _wish(o: One, want: Transform3D, dt: float) -> Transform3D:
-	return Transform3D(want.basis, want.origin + o.lag * exp(-dt * AGAIN)) if o.lag.length_squared() > 0.000001 else want
+	var k := exp(-dt * AGAIN)
+	if o.twist.get_angle() > 0.01:
+		want.basis = Basis(want.basis.get_rotation_quaternion() * Quaternion().slerp(o.twist, k))
+	if o.lag.length_squared() > 0.000001:
+		want.origin += o.lag * k
+	return want
+
+
+static func _behind(o: One, to: Transform3D) -> void:
+	o.lag = o.at.origin - to.origin
+	o.twist = (to.basis.get_rotation_quaternion().inverse() * o.at.basis.get_rotation_quaternion()).normalized()
+	if o.twist.w < 0.0:
+		o.twist = -o.twist
 
 
 func _empty(o: One, dt: float) -> void:
@@ -317,6 +332,12 @@ func _hold(o: One, dt: float) -> void:
 	elif it.kind == "ladle":
 		want = _in_the_pot(o, it, want, dt)
 	o.goal = want
+	if not h.grip.is_equal_approx(o.gripped):                 # just taken: the hand turns until the thing lies well in the fist, and then both go to where your hand is, as far as there is room.
+		o.at = (o.at * o.gripped.affine_inverse() * h.grip).orthonormalized()      # Turning the thing in the hand would swing a ladle through the table it lies on
+		o.solid.at = o.at
+		o.solid.touches()
+		o.gripped = h.grip
+		_behind(o, want * h.grip)
 	var own := o.arm.hand(h, o.at, not h._bar.is_empty())
 	var thing := _shapes_of(it)
 	_dress(o, own + _placed(thing[0], back), _placed(thing[1], back) if thing[0] != thing[1] else [])
@@ -340,17 +361,20 @@ func _both(it: Item, dt: float) -> void:
 	if o.begin or p.begin:
 		o.solid.at = it.global_transform
 		o.lag = Vector3.ZERO
+		o.twist = Quaternion()
 		o.begin = true
 	p.begin = false
 	p.solid.dress([])
 	_dress(o, thing[0] + own, thing[1])
 	var got := o.solid.go(_wish(o, to, dt), _not_in_the_way(o), dt)
 	o.lag = got.origin - to.origin
+	o.twist = Quaternion()
 	_feel(o)
 	for q in [o, p]:
 		q.at = got * q.hand.grip
 		q.hand.aim = q.at
 		_remember(q, got)
+		q.gripped = q.hand.grip
 	p.lag = p.at.origin - p.real.origin
 
 
@@ -379,7 +403,7 @@ func _go(o: One, to: Transform3D, dt: float, push := 1.0) -> Transform3D:
 	o.held_up = o.held_up + dt if o.at.origin.distance_to(to.origin) > LOST else 0.0
 	if o.held_up > LONG:
 		_another_way(o, to, skip, dt)
-	o.lag = o.at.origin - to.origin
+	_behind(o, to)
 	return o.at
 
 
@@ -716,6 +740,7 @@ func _leave(o: One) -> void:
 		o.gave.assign([it.get_rid()])
 		rest.hand.use = rest.hand.grip
 		rest.hand._shift = 1.0
+		rest.gripped = rest.hand.grip
 		rest.way.clear()
 		return
 	o.begin = true

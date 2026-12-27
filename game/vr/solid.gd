@@ -12,6 +12,7 @@ const FINE := 0.012              # and so far if it is a blade itself
 const TRIES := 5                 # so often it slides on in one go
 const EASY := 0.30               # kilos: up to this a thing flies ahead of a hand,
 const HEAVY := 3.5               # and from this on it doesn't stir
+const ROW := 4                   # so many things in a row give way together
 const WEDGED := 0.005            # metres: a thing that is deeper in another one than that when it is taken comes out of there first
 const PARTING := 0.25            # seconds: so long what one has just let go of isn't touched by that hand again, or it would knock down its own throw
 const DEEP := 0.004              # metres: less than this is only a touch
@@ -130,6 +131,11 @@ func jump(to: Transform3D) -> void:
 	_stand()
 
 
+## something about it has changed: look how deep it is in things
+func touches() -> void:
+	_hit = true
+
+
 func _stand() -> void:
 	PhysicsServer3D.body_set_state(_wall, PhysicsServer3D.BODY_STATE_TRANSFORM, at)
 	PhysicsServer3D.body_set_state(_held, PhysicsServer3D.BODY_STATE_TRANSFORM, at)
@@ -164,8 +170,12 @@ func go(to: Transform3D, skip: Array[RID], dt: float, push := 1.0) -> Transform3
 			break
 		at.origin += _r.get_travel()                            # out of it again, a little more each time
 		now = _depth(at)
-	if now > maxf(DEEP, deep):                                  # wedged in between two things: it stays where it was
+	if now > maxf(DEEP, deep):                                  # no room to turn like that: then only going there, and wedged in between two things it stays where it was
 		at = was
+		if a.angle_to(b) > 0.01:
+			at = _slide(was, (to.origin - was.origin).limit_length(FAR), to, push)
+			if _hit and _depth(at) > maxf(DEEP, deep):
+				at = was
 	PhysicsServer3D.body_set_collision_mask(_mover, 0)
 	_stand()
 	_come_free()
@@ -244,8 +254,8 @@ func _speed(own: Vector3) -> Vector3:
 	return ((_way[1] as Transform3D) * own - (_way[0] as Transform3D) * own) / float(_way[2])
 
 
-## A loose thing makes way, if there is room behind it. The heavier, the slower
-func _shove(it: Item, way: Vector3, far: float, push: float, speed: Vector3) -> bool:
+## A loose thing makes way, if there is room behind it, and what lies behind it does so first: slices in a row. The heavier, the slower
+func _shove(it: Item, way: Vector3, far: float, push: float, speed: Vector3, row := 0) -> bool:
 	if it.freeze or not it.mine() or it.mass >= HEAVY or push <= 0.0:
 		return false
 	var d := way
@@ -261,7 +271,13 @@ func _shove(it: Item, way: Vector3, far: float, push: float, speed: Vector3) -> 
 		return false
 	_q.from = it.global_transform
 	_q.motion = d * far
-	PhysicsServer3D.body_test_motion(it.get_rid(), _q, _s)
+	if PhysicsServer3D.body_test_motion(it.get_rid(), _q, _s) and row < ROW:
+		var next := _s.get_collider() as Item
+		var left := far - _s.get_travel().dot(d)
+		if next and left > 0.0002 and _shove(next, d, left, push, speed, row + 1):
+			_q.from = it.global_transform
+			_q.motion = d * far
+			PhysicsServer3D.body_test_motion(it.get_rid(), _q, _s)
 	var go_ := _s.get_travel()
 	if go_.dot(d) < 0.0002:
 		return false
