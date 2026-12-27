@@ -18,7 +18,7 @@ const PORT := 47800
 const SHOUT := 47790
 const TRIES := 4
 const MOST := 4
-const VERSION := "hands-12"
+const VERSION := "hands-13"
 const DIGITS := 6                    # a number this long is a code for the internet, shorter ones are Wi-Fi numbers
 const PATIENCE := 15.0               # seconds until a friend far away counts as not answering
 
@@ -76,6 +76,7 @@ func _ready() -> void:
 ## Whoever comes in builds the whole kitchen first, and a weak phone stands still for seconds while it does. Nobody hangs up on them then
 func _patient(line: ENetPacketPeer) -> void:
 	line.set_timeout(0, 15000, 25000)
+	line.throttle_configure(5000, 32, 0)                     # else, whenever one machine stumbles, half a second of steps is dropped on purpose and the friend stands still. It tells the other side too
 	await get_tree().create_timer(20.0).timeout
 	if line.get_state() == ENetPacketPeer.STATE_CONNECTED:
 		line.set_timeout(0, 2500, 6000)
@@ -259,7 +260,8 @@ func search(on: bool) -> void:
 
 func _process(dt: float) -> void:
 	var now := Time.get_ticks_msec()
-	if online and _awake > 0 and now - _awake > 4000 and now > _settled:         # the phone slept: don't wait to find out, go back in
+	var nap := (Doors.QUIET - 2.0) * 1000.0 if multiplayer.multiplayer_peer is Doors else 4000.0      # the internet doors wait longer for a friend than the Wi-Fi
+	if online and _awake > 0 and now - _awake > nap and now > _settled:          # the phone slept: don't wait to find out, go back in
 		_on_cut()
 	_awake = now
 	_answer()

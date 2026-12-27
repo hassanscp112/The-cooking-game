@@ -541,7 +541,7 @@ func _move_bits() -> void:
 
 ## the next ones it takes: from the top of the heap. The same on every device
 func _pick(share: float) -> void:
-	var there := bowl.cargo.filter(func(o: Item) -> bool: return is_instance_valid(o) and o.skin.visible and not o.has_method("eaten_to"))      # what gets smaller by itself is eaten bit by bit
+	var there := bowl.cargo.filter(func(o: Variant) -> bool: return is_instance_valid(o) and o.skin.visible and not o.has_method("eaten_to"))      # what gets smaller by itself is eaten bit by bit
 	there.sort_custom(func(a: Item, b: Item) -> bool: return a.seat.origin.y > b.seat.origin.y + 0.004 or (absf(a.seat.origin.y - b.seat.origin.y) <= 0.004 and a.id < b.id))
 	_bits.assign(there.slice(0, clampi(ceili(there.size() * share), 1, 6)))
 	if _bits.is_empty() and (_heap or not Ware.holds(bowl)):
@@ -725,7 +725,7 @@ func _let_go() -> void:
 	_holding = false
 	_bits_gone(false)
 	if is_instance_valid(bowl) and is_instance_valid(_saucer):      # everything where it belongs, whoever has it now
-		for p: Node3D in [_saucer, _spoon]:
+		for p: Variant in [_saucer, _spoon]:
 			if is_instance_valid(p):
 				p.global_transform = bowl.global_transform * Ware.rest(bowl, p)
 	bowl = null
@@ -834,7 +834,7 @@ func _with_kids(points: Array, run: int) -> bool:
 
 
 func here() -> Array:
-	return kids.filter(func(k: Traveler) -> bool: return is_instance_valid(k))
+	return kids.filter(func(k: Variant) -> bool: return is_instance_valid(k))
 
 
 func take_hands() -> void:
@@ -1723,7 +1723,7 @@ func eat_up() -> void:
 		left -= ware.sips[i]
 		if i < sipped:                                                 # a friend who came later: that is down already
 			continue
-		if how == "scoop" and not _heap and Ware.holds(bowl) and bowl.cargo.all(func(o: Item) -> bool: return not is_instance_valid(o) or not o.skin.visible):
+		if how == "scoop" and not _heap and Ware.holds(bowl) and bowl.cargo.all(func(o: Variant) -> bool: return not is_instance_valid(o) or not o.skin.visible):
 			break                                                       # one onion in a bowl is gone after a bite
 		if not await _idle(_luck.randf_range(ware.pause.x, ware.pause.y) * (0.5 if brisk else 1.0), run): return
 		if glass:

@@ -13,6 +13,11 @@ uniform float stars = 0.0;
 uniform float turned = 0.0;                                  // how far the sky has gone round, in radians
 uniform float drift = 0.0;                                   // and the clouds
 uniform sampler2D grit : filter_linear_mipmap, repeat_enable;       // a scan, its spots tear the clouds
+uniform sampler2D horizon : filter_nearest, repeat_enable, hint_default_transparent;      // the far land all around, tools/art/village/horizon.py: how far (r), which way it faces (g), lights (b), there (a)
+uniform float open = 0.0;                                    // 1: one stands in open land and sees it
+uniform vec3 sun_light = vec3(0.0);
+uniform float lamp_power = 0.0;
+const vec2 BAND = vec2(-0.0698, 0.3142);                     // from where to where it reaches up, in radians: -4 and 18 degrees
 
 const float DOT = 0.0042;                                    // one dot of the sky, in radians
 
@@ -73,5 +78,18 @@ void fragment() {
 		col = mix(col, max(col, face), round_);                  // while it is still under the horizon it is no dark ball
 	}
 	col = mix(col, lit, thick * 0.88);
+	// mountains, hills, the sea and the capital: too far away for shapes, so they are painted
+	if (open > 0.0) {
+		float up = (asin(clamp(way.y, -1.0, 1.0)) - BAND.x) / (BAND.y - BAND.x);
+		if (up < 1.0) {
+			vec4 land = textureLod(horizon, vec2(atan(way.z, way.x) / TAU, 1.0 - max(up, 0.003)), 0.0);
+			vec3 mist = min(low, vec3(1.0));
+			float side_ = dot(normalize(vec2(-way.z, way.x)), sun_to.xz) * (land.g * 2.0 - 1.0);      // slopes that look to the sun are lighter
+			vec3 slope = mist * mix(0.40, 0.90, land.r) * (1.0 + 0.40 * side_ * (1.0 - 0.7 * land.r)) + sun_light * 0.022 * max(side_, 0.0);
+			slope = mix(mist, slope, 0.25 + 0.75 * smoothstep(0.12, 0.30, up));      // its feet stand in the haze
+			slope = mix(slope, vec3(1.0, 0.62, 0.30), step(0.5, land.b) * lamp_power * 0.85);
+			col = mix(col, slope, step(0.5, land.a) * open);
+		}
+	}
 	ALBEDO = col;
 }

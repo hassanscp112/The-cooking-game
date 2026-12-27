@@ -27,7 +27,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if held or hit.is_empty() or not hit.collider is Catch or hit.collider is Giant:
 		return null
 	var c: Catch = hit.collider
-	if not c.hooded or not c.opens() or c.inside or c.holders or c.global_position.y < 0.6 and c.life > 0.3 and c.kind != "catch_old":
+	if not c.hooded or not c.opens() or c.inside or c.holders or c.life > 0.3 and c.kind != "catch_old" and Item.near_ground(c.global_position):
 		return null                                          # on the bank it is much too lively for that
 	fish = c
 	return c

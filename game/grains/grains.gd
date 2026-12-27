@@ -561,13 +561,13 @@ func _runs_out(it: Item, l: Lot, dt: float) -> void:
 	var wide := minf(l.heap.rim.x * 0.30, 0.035)
 	if h.get("done", 0.0) > 0.5:                             # it falls apart on its way, if it was washed
 		h.loose = maxf(h.loose, 0.85 * (1.0 - 0.7 * float(h.starch)))
-	var to: Item = _aims[it.id][0] if _aims.has(it.id) else null
+	var to: Variant = _aims[it.id][0] if _aims.has(it.id) else null
 	if is_instance_valid(to) and to.round_part() < 0.12:     # nobody has to hit a plate exactly
 		var r: float = inside(to)[-1][0]
 		var w := lots[to.id].heap.high_at(0, 0) as float if lots.has(to.id) else float(inside(to)[0][1])
 		var t := sqrt(maxf(lip.y - to.global_position.y - w, 0.005) / 4.9)
 		var a := Time.get_ticks_msec() * 0.0053
-		var way := (to.global_position + Vector3(cos(a), 0, sin(a * 1.31)) * r * 0.28 - lip) / t
+		var way: Vector3 = (to.global_position + Vector3(cos(a), 0, sin(a * 1.31)) * r * 0.28 - lip) / t
 		v = Vector3(way.x, 0, way.z).limit_length(1.1)
 		wide = maxf(wide, r * 0.50)
 	drop(it.id, h, lip, v, at_lip, wide)

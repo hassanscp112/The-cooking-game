@@ -287,7 +287,24 @@ func remove_item(id: int) -> void:
 	by_id.erase(id)
 	_still.erase(id)
 	shades.forget(id)
+	it.tree_exited.connect(_orphans.call_deferred, CONNECT_ONE_SHOT)
 	it.queue_free()
+
+
+## Whatever still counts as lying in a thing that is gone now: until the end of its last picture somebody may have put it in.
+## Everybody asks `it.inside is ...`, and with something gone in there a release build stops without a word
+func _orphans() -> void:
+	for o: Item in items:
+		if typeof(o.inside) == TYPE_OBJECT and not is_instance_valid(o.inside):      # `== null` is true for what is gone as well
+			o.inside = null
+			o.afloat = false
+			o.settle()
+		if typeof(o.carrier) == TYPE_OBJECT and not is_instance_valid(o.carrier):
+			o.carrier = null
+			o.settle()
+		if o is Food and typeof(o.on_body) == TYPE_OBJECT and not is_instance_valid(o.on_body):
+			o.on_body = null
+			o.settle()
 
 
 ## the thing with this number, or null
@@ -542,7 +559,8 @@ func vessel_at(p: Vector3, but: Item, more := 0.0) -> Item:
 
 
 func rim_of(o: Item) -> float:
-	return o.global_position.y + float(o.card.solid[0].wall[-1][1])
+	var first: Dictionary = o.card.solid[0]
+	return o.global_position.y + (float(first.wall[-1][1]) if first.has("wall") else 0.08)      # a cruet has no rim: a hand's breadth over it
 
 
 # ---------------------------------------------------------------- every frame
@@ -655,6 +673,8 @@ func _say_out(id: int) -> void:
 # ---------------------------------------------------------------- holding
 
 func grab(h: Hand, it: Item, g: Transform3D) -> void:
+	if Glide.lost(g, "the hand on " + it.kind):
+		g = it.easy_grip(h.side, Vector3.ZERO, Vector3.BACK)
 	_hold(me(), h.number, it.id, g)
 	Sfx.play("grab", it.global_position, 0.5)
 	Sfx.buzz(18)
@@ -666,6 +686,8 @@ func grab(h: Hand, it: Item, g: Transform3D) -> void:
 
 ## the hand takes another grip on what it already holds
 func shift(h: Hand, g: Transform3D, secs: float) -> void:
+	if Glide.lost(g, "the hand that wanders"):
+		return
 	if h.held == null or g.is_equal_approx(h.use):
 		return
 	h.shift(g, secs)
@@ -678,7 +700,7 @@ func shift(h: Hand, g: Transform3D, secs: float) -> void:
 @rpc("any_peer", "reliable")
 func _ask_shift(n: int, g: Transform3D, secs: float) -> void:
 	var who := multiplayer.get_remote_sender_id()
-	if host() and cooks.has(who) and n >= 0 and n <= 1:
+	if host() and cooks.has(who) and n >= 0 and n <= 1 and g.is_finite():
 		cooks[who].hands[n].shift(g, secs)
 		_say_shift.rpc(who, n, g, secs)
 
@@ -837,35 +859,46 @@ func _say_boss(id: int, who: int) -> void:
 # ---------------------------------------------------------------- telling each other where things are
 
 func _tell_hands() -> void:
-	var c := my_cook()
-	if c == null:
-		return
+	if my_cook():
+		_hear_hands.rpc(hands_news(my_cook()))
+
+
+func hands_news(c: Cook) -> PackedByteArray:
 	var b := StreamPeerBuffer.new()
-	for f in [c.head.x, c.head.y, c.head.z, c.yaw, c.pitch, c.air]:
+	for f in [c.head.x, c.head.y, c.head.z]:                 # whole numbers of 4 bytes: half ones jump by 6 cm out in the village
+		b.put_float(f)
+	for f in [wrapf(c.yaw, -PI, PI), c.pitch, c.air]:        # who turns round and round has a bigger and bigger yaw
 		b.put_half(f)
 	for h in c.hands:
 		_put_place(b, h.aim)
 		b.put_u8(int(clampf(h.squeeze, 0, 1) * 15) | int(clampf(h.push, 0, 1) * 15) << 4)
 		b.put_u8(Hand.MOODS.find("busy" if flat and flat.busy(h) else h.mood))
-	_hear_hands.rpc(b.data_array)
+	return b.data_array
 
 
 @rpc("any_peer", "unreliable_ordered", "call_remote", 1)
 func _hear_hands(data: PackedByteArray) -> void:
 	var c: Cook = cooks.get(multiplayer.get_remote_sender_id())
-	if c == null or data.size() != 12 + 2 * 22:
+	if c == null or data.size() != 18 + 2 * 22:
 		return
+	var n := read_hands(data)
+	if not n.head.is_finite() or Glide.lost(n.aim[0], "a friend's hand") or Glide.lost(n.aim[1], "a friend's hand"):
+		return
+	c.news = n
+	c.news_age = 0.0
+
+
+static func read_hands(data: PackedByteArray) -> Dictionary:
 	var b := StreamPeerBuffer.new()
 	b.data_array = data
-	var n := {head = Vector3(b.get_half(), b.get_half(), b.get_half()), yaw = b.get_half(), pitch = b.get_half(), air = b.get_half(), aim = [], squeeze = [], push = [], mood = []}
+	var n := {head = Vector3(b.get_float(), b.get_float(), b.get_float()), yaw = b.get_half(), pitch = b.get_half(), air = b.get_half(), aim = [], squeeze = [], push = [], mood = []}
 	for k in 2:
 		n.aim.append(_get_place(b))
 		var s := b.get_u8()
 		n.squeeze.append((s & 15) / 15.0)
 		n.push.append((s >> 4) / 15.0)
 		n.mood.append(clampi(b.get_u8(), 0, Hand.MOODS.size() - 1))
-	c.news = n
-	c.news_age = 0.0
+	return n
 
 
 func _put_place(b: StreamPeerBuffer, t: Transform3D) -> void:
@@ -877,7 +910,7 @@ func _put_place(b: StreamPeerBuffer, t: Transform3D) -> void:
 		b.put_half(f)
 
 
-func _get_place(b: StreamPeerBuffer) -> Transform3D:
+static func _get_place(b: StreamPeerBuffer) -> Transform3D:
 	var o := Vector3(b.get_float(), b.get_float(), b.get_float())
 	var q := Quaternion(b.get_half(), b.get_half(), b.get_half(), b.get_half())
 	return Transform3D(Basis(q.normalized()) if q.length_squared() > 0.1 else Basis(), o)
@@ -931,7 +964,7 @@ func _read_items(data: PackedByteArray, who: int) -> void:
 		var t := _get_place(b)
 		var vel := Vector3(b.get_half(), b.get_half(), b.get_half())
 		var it := thing(id)
-		if it and it.boss == who:                          # only the one who has it may move it
+		if it and it.boss == who and vel.is_finite() and not Glide.lost(t, it.kind + " from a friend"):      # only the one who has it may move it
 			it.hear(t, vel)
 			heard.append(it)
 	for it in heard:
@@ -1084,7 +1117,7 @@ func toss(h: Hand, v: Vector3, spin: Vector3) -> void:
 	var with := it.cargo.duplicate() + it.train.duplicate()
 	release(h)
 	it.fly(v, spin)
-	for o: Item in with:                                       # what lay on it flies too, each piece its own way
+	for o: Variant in with:                                     # what lay on it flies too, each piece its own way
 		if is_instance_valid(o) and o.mine() and o.holders.is_empty() and o.inside == null:
 			o.fly(v * randf_range(0.80, 1.02) + Vector3(randf_range(-0.4, 0.4), randf_range(0.0, 0.5), randf_range(-0.4, 0.4)), Vector3(randf_range(-9, 9), 0, randf_range(-9, 9)))
 	Sfx.play("grab", it.global_position, 0.7, 0.8)

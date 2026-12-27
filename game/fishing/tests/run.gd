@@ -190,6 +190,9 @@ func _stands() -> void:
 	check("on dry land one lets go of it", f.job == "put", f.job)
 	await click()
 	await wait(5.0)
+	check("it lies there on the ground", c.hands[0].held == null and Item.near_ground(r.global_position, 0.2) and not Item.near_ground(r.global_position, -0.05), r.global_position)
+	r._lost = 1000.0                                         # forgotten there
+	await wait(0.5)
 	check("and it finds its way home", c.hands[0].held == null and r.global_position.distance_to(r.home.origin) < 0.3, r.global_position)
 
 
@@ -459,7 +462,7 @@ func _dragged() -> void:
 
 ## the throwing button: the big one goes a few metres and lies there, the giant only slips out of the hands
 func _hurled() -> void:
-	c.place = Vector2(-9.0, -1.0)
+	c.place = Vector2(-3.0, 8.6)                             # along the road: no tree in its way
 	await wait(0.2)
 	var it: Catch = k.make("catch_grand", k.new_id(), Transform3D(Basis(), c.head + c.facing() * Vector3(0, -0.4, -0.6)))
 	it.fishing = pond
@@ -467,17 +470,19 @@ func _hurled() -> void:
 	it.life = 0.0
 	f._start_take(it)
 	await wait(1.2)
-	await look_at(Vector3(c.place.x - 3.0, c.head.y - 0.2, c.place.y + 5.2))      # dry all the way: in water it would swim off
+	await look_at(Vector3(c.place.x + 6.0, c.head.y - 0.2, c.place.y))      # dry all the way: in water it would swim off
 	var from := it.global_position
 	f.hurl = true
 	await wait(0.5)
 	check("the arm waits, drawn back", c.hands[f.lead].held == it and f.state == FlatHands.HURL, f.state)
 	f.hurl = false
 	var high := 0.0
+	var far := 0.0                                           # to where it comes down. On the stones of the road it slides on
 	for i in 25:
 		await wait(0.1)
 		high = maxf(high, it.global_position.y - from.y)
-	var far := Vector2(it.global_position.x - from.x, it.global_position.z - from.z).length()
+		if far == 0.0 and it.global_position.y - Clearing.high(Vector2(it.global_position.x, it.global_position.z)) < 0.40:
+			far = Vector2(it.global_position.x - from.x, it.global_position.z - from.z).length()
 	check("the big one flies a few metres", it.holders.is_empty() and far > 1.8 and far < 6.5, [far, high, from, it.global_position])
 	check("and lies on the ground", it.global_position.y < Clearing.high(Vector2(it.global_position.x, it.global_position.z)) + 0.3, it.global_position)
 	k.vanish(it)

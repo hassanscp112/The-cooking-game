@@ -46,8 +46,11 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	_what = NOTHING
 	if held or hit.is_empty() or f.cook.sits.is_valid():           # nor from the back of a horse or from a log
 		return null
-	var g: Giant = hit.collider.fish if hit.collider is GiantEnd else hit.collider as Giant
-	if g == null or g.flung > 0.0 or g.ends.size() < 2 or Vector2(hit.position.x, hit.position.z).distance_to(f.cook.place) > 2.0:
+	var there: Variant = hit.collider.fish if hit.collider is GiantEnd else hit.collider          # an end can be there a moment longer than its fish
+	if not is_instance_valid(there) or not there is Giant:
+		return null
+	var g: Giant = there
+	if g.flung > 0.0 or g.ends.size() < 2 or Vector2(hit.position.x, hit.position.z).distance_to(f.cook.place) > 2.0:
 		return null
 	_g = g
 	_at = g.to_local(hit.position).z

@@ -11,8 +11,8 @@ var _all := []                                               # each: [node, its 
 var _from := Vector3.INF
 
 
-func add(n: MeshInstance3D, plainer: Array) -> void:
-	_all.append([n, n.global_transform * n.get_aabb() if n.is_inside_tree() else n.transform * n.get_aabb(), [n.mesh] + plainer, FROM[String(n.name).get_slice("_", 0)], 0])
+func add(n: MeshInstance3D, plainer: Array, from := []) -> void:
+	_all.append([n, n.global_transform * n.get_aabb() if n.is_inside_tree() else n.transform * n.get_aabb(), [n.mesh] + plainer, from if from else FROM[String(n.name).get_slice("_", 0)], 0])
 
 
 func _enter_tree() -> void:
