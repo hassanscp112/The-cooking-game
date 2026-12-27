@@ -285,7 +285,7 @@ func turning() -> bool:
 ## where each word swims: [middle, size of a letter, how strongly the line is bent round the pot]
 func _lines() -> Dictionary:
 	if "ENDLESS" in words:
-		return {"JOURNEY": [Vector2(-0.004, 0.096), 0.084, 0.0], "ENDLESS": [Vector2(-0.004, -0.030), 0.080, 0.0], "BACK": [Vector2(-0.020, -0.160), 0.058, 0.0]}
+		return {"JOURNEY": [Vector2(-0.004, 0.112), 0.084, 0.0], "ENDLESS": [Vector2(-0.004, -0.034), 0.080, 0.0], "BACK": [Vector2(-0.020, -0.160), 0.058, 0.0]}
 	if "FULL CART" in words:
 		return {"EMPTY CART": [Vector2(-0.004, 0.096), 0.064, 0.0], "FULL CART": [Vector2(-0.004, -0.026), 0.074, 0.0], "BACK": [Vector2(-0.020, -0.160), 0.058, 0.0]}
 	if "OLD CARTS" in words:

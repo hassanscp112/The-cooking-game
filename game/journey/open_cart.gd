@@ -12,7 +12,7 @@ const TOP := 1.0                             # like every other place one works 
 const HALF := Vector2(1.60, 0.58)
 const PARKED := Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.17))      # so that its front edge is where the travelers' slips hang
 const TAIL := Vector2(0.50, 0.34)            # half of the back board: along it, and how far it reaches out
-const WHEEL := 0.42
+const WHEEL := 0.42                          # half as high as a wheel
 const AXLES := 0.98
 const TRACK := 0.69
 
