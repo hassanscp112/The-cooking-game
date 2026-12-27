@@ -30,6 +30,7 @@ class One:
 	var real := Transform3D()        # where your own hand is
 	var at := Transform3D()          # where the one in the game is
 	var lag := Vector3.ZERO          # so far it was held up last time
+	var goal := Transform3D()        # where what it holds wants to be
 	var held_up := 0.0               # seconds
 	var solid: VrSolid
 	var arm: VrArm
@@ -296,6 +297,7 @@ func _hold(o: One, dt: float) -> void:
 		want = _blade(it, want)
 	elif it.kind == "ladle":
 		want = _in_the_pot(o, it, want, dt)
+	o.goal = want
 	var own := o.arm.hand(h, o.at, not h._bar.is_empty())
 	var thing := _shapes_of(it)
 	_dress(o, own + _placed(thing[0], back), own + _placed(thing[1], back) if thing[0] != thing[1] else [])
@@ -418,7 +420,7 @@ func _cuts_into(o: One, knife: Item, f: Food) -> bool:
 		return false
 	var e: Array = _cuts().edge_of(knife)
 	var mid := ((e[0] as Vector3) + (e[1] as Vector3)) * 0.5
-	var goes := (o.real * o.hand.grip.affine_inverse()) * mid - knife.global_transform * mid
+	var goes := o.goal * mid - knife.global_transform * mid
 	return goes.length() < 0.002 or goes.dot(-knife.global_basis.y) > goes.length() * 0.35 or goes.y > 0.0
 
 
@@ -428,13 +430,16 @@ func _shapes_of(it: Item) -> Array:
 		return VrArm.thing(it)
 	if not _blades.has(it.kind):
 		var out := []
+		var e: Array = _cuts().edge_of(it)
+		var edge := maxf((e[0] as Vector3).y, (e[1] as Vector3).y) + 0.0022
 		for q: Array in VrArm.thing(it)[0]:
 			var b := q[0] as BoxShape3D
-			if b:
+			var low := edge - ((q[1] as Transform3D).origin.y - b.size.y * 0.5) if b else 0.0
+			if b and low > 0.0:
 				var c := BoxShape3D.new()
-				c.size = b.size - Vector3(0, 0.007, 0)
+				c.size = b.size - Vector3(0, low, 0)
 				c.margin = 0.001
-				out.append([c, (q[1] as Transform3D).translated_local(Vector3(0, 0.0035, 0)), q[2]])
+				out.append([c, (q[1] as Transform3D).translated_local(Vector3(0, low * 0.5, 0)), q[2]])
 			else:
 				out.append(q)
 		_blades[it.kind] = out

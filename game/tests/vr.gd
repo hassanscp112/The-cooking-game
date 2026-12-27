@@ -2,7 +2,7 @@ extends Node
 ## Plays the VR test without a headset: a script moves head and controllers, as a headset would, and takes pictures.
 ##   godot res://tests/vr.tscn -- OUT_DIR "head 0 1.62 -1.1 180 -40; hand 0 -0.4 1.2 -0.5 0 0.3 1 0 1 -0.3 0.3; close 0; shot a"
 ## All places in the world. head X Y Z YAW PITCH [S], hand N X Y Z (where the thumb points) (where the wrist is) [S], to N X Y Z [S] (the same turn),
-## at N THING DX DY DZ (thumb) (wrist) [S]: seen from a thing, close N, open N, wait S, shot NAME, say, tilt N AX AY AZ DEG [S], stir N VESSEL R TURNS S,
+## at N THING DX DY DZ (thumb) (wrist) [S]: seen from a thing, close N, open N, wait S, shot NAME, say, both X Y Z S: both hands go that far at once, tilt N AX AY AZ DEG [S], stir N VESSEL R TURNS S,
 ## mad S SEED EVERY: both hands go anywhere, take and throw anything, with a dump every so many seconds; trace N: every frame of a hand, dump NAME: the shapes for tools/clip/find.py, clip: how deep a hand and what it holds was in anything since the last time,
 ## push N X Y Z S, stick N X Y S, cam X Y Z TX TY TZ FOV, mycam, kind NAME: where they are
 
@@ -68,7 +68,7 @@ func _process(_dt: float) -> void:
 			var met := []
 			for t: Dictionary in o.solid.touched:
 				met.append("%s %s n(%.2f %.2f %.2f)" % [["hand", "arm", "thing"][t.by], t.what.name if t.what else "other", t.n.x, t.n.y, t.n.z])
-			print("%d at %.3v real %.3v up %.2v free %d  %s" % [frames, o.at.origin, o.real.origin, o.at.basis.y, o.solid.free.size(), ", ".join(met)])
+			print("%d at %.3v real %.3v up %.2v free %d  slits %s skid %s %s" % [frames, o.at.origin, o.real.origin, o.at.basis.y, o.solid.free.size(), main.kitchen.get_node("Cuts").slits.keys(), main.kitchen.get_node("Cuts")._skid.keys(), ", ".join(met)])
 
 
 ## a controller held like that, both ways in the world
@@ -158,6 +158,10 @@ func _do(w: PackedStringArray) -> void:
 			await _move(int(w[1]), Transform3D(_now(int(w[1])).basis, v.call(2)), float(w[5]) if w.size() > 5 else 0.3)
 		"by":
 			await _move(int(w[1]), Transform3D(_now(int(w[1])).basis, _now(int(w[1])).origin + v.call(2)), float(w[5]) if w.size() > 5 else 0.3)
+		"both":                                                  # both hands at once by X Y Z in S seconds
+			var end := [_now(0).translated(v.call(1)), _now(1).translated(v.call(1))]
+			_move(1, end[1], float(w[4]))
+			await _move(0, end[0], float(w[4]))
 		"tilt":
 			var t := _now(int(w[1]))
 			await _move(int(w[1]), Transform3D(Basis((v.call(2) as Vector3).normalized(), deg_to_rad(float(w[5]))) * t.basis, t.origin), float(w[6]) if w.size() > 6 else 0.5)

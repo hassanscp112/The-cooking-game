@@ -29,6 +29,7 @@ var _q := PhysicsTestMotionParameters3D.new()
 var _s := PhysicsTestMotionResult3D.new()
 var _spent := {}                 # how far a thing was pushed this frame already
 var _dt := 0.011
+var _way := [Transform3D(), Transform3D(), 0.011]      # its last way: from where, to where, in how many seconds
 
 enum {HAND, ARM, THING}
 
@@ -108,6 +109,7 @@ static func _size(s: Shape3D) -> float:
 ## it is somewhere else, without having gone there
 func jump(to: Transform3D) -> void:
 	at = to
+	_way = [at, at, 0.011]
 	PhysicsServer3D.body_set_state(_wall, PhysicsServer3D.BODY_STATE_TRANSFORM, at)
 
 
@@ -144,6 +146,7 @@ func go(to: Transform3D, skip: Array[RID], dt: float, push := 1.0) -> Transform3
 	PhysicsServer3D.body_set_collision_mask(_mover, 0)
 	PhysicsServer3D.body_set_state(_wall, PhysicsServer3D.BODY_STATE_TRANSFORM, at)
 	_come_free()
+	_way = [was, at, _dt]
 	took = Time.get_ticks_usec() - began
 	return at
 
@@ -183,7 +186,7 @@ func _slide(q: Transform3D, way: Vector3, to: Transform3D, push: float) -> Trans
 			_note(what, _r.get_collider_rid(c), c, normal, on, q, to)
 			if into <= 0.00005:
 				continue
-			if what is Item and _shove(what, -normal, into, push):
+			if what is Item and _shove(what, -normal, into, push, _speed(q.affine_inverse() * on)):
 				gave = true
 			else:
 				sides.append(normal)
@@ -212,8 +215,13 @@ func _note(what: Object, body: RID, c: int, normal: Vector3, on: Vector3, q: Tra
 	touched.append({what = what, body = body, by = by, theirs = _r.get_collider_shape(c), n = normal, at = on, fast = fast})
 
 
+## how quick this place of it was a moment ago, metres a second
+func _speed(own: Vector3) -> Vector3:
+	return ((_way[1] as Transform3D) * own - (_way[0] as Transform3D) * own) / float(_way[2])
+
+
 ## A loose thing makes way, if there is room behind it. The heavier, the slower
-func _shove(it: Item, way: Vector3, far: float, push: float) -> bool:
+func _shove(it: Item, way: Vector3, far: float, push: float, speed: Vector3) -> bool:
 	if it.freeze or not it.mine() or it.mass >= HEAVY or push <= 0.0:
 		return false
 	var d := way
@@ -238,7 +246,7 @@ func _shove(it: Item, way: Vector3, far: float, push: float) -> bool:
 	it.reset_physics_interpolation()
 	it.sleeping = false
 	it.quiet = 0.0
-	var v := minf(float(_spent[it.id]) / _dt, 1.6)
+	var v := minf(float(_spent[it.id]) / _dt, clampf(speed.dot(d) + 0.10, 0.10, 1.6))      # no faster than it came: two halves only make room for the blade between them
 	var has := it.linear_velocity.dot(d)
 	if has < v:
 		it.linear_velocity += d * (v - has)
