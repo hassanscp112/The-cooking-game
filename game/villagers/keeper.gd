@@ -50,7 +50,11 @@ static func for_shop(which: String, nodes: Node3D, kitchen_: Kitchen, number_ :=
 
 func _settle() -> void:
 	var at := _node("keeper")
-	lives_at(at.global_position, at.global_basis.get_euler().y)
+	var facing := at.global_basis.get_euler().y
+	var plank := _node("bowl")
+	if plank and (plank.global_position - at.global_position).dot(-at.global_basis.z) < 0.0:      # it always looks over its counter, whichever way the node was turned
+		facing += PI
+	lives_at(at.global_position, facing)
 	ground = func(_p: Vector3) -> float: return at.global_position.y
 	stand_at(home, home_yaw)
 	for w: Array in [["tray", "tray"], ["bowl", "coins"], ["work", "work"]]:

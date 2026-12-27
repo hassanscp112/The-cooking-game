@@ -105,6 +105,8 @@ func _cut(k: String) -> void:
 	var of: String = CUTS[k]
 	if not SPECIES.has(of):
 		cards[k] = cards[of].duplicate()
+		if not cards[k].has("lay"):                              # a leg lies on its flat side, on the butcher's board and on yours
+			cards[k].lay = Vector3(0, 0, 90)
 		foods[k] = foods[of].duplicate()
 		shapes[k] = shapes[of]
 		same[k] = same[of]
