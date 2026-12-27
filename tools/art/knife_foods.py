@@ -223,21 +223,10 @@ ENDS = [(0, 0), (0, .42), (.012, .66), (.045, .84), (.11, .95), (.20, 1.0), (.34
 
 def marinated_beef():
     form = lambda a, t: 1 + wob(a, (2, .035, t * 2 + .4), (3, .040, 1 + t * 2), (5, .014, t * 5))
-    hide = lum(read(folder('leather_cracked')))
-    veins, soft = even(hide, 14), ndimage.gaussian_filter(hide, 26, mode='wrap')
 
     def inside(X, Y, s, w):
-        x, y = 640 + X * 240 + 26 * np.sin(Y * 2.4 + .6), 600 + Y * 190
-        v = at(veins, x, y) / veins.std()
-        tone = (at(soft, x, y) - soft.mean()) / soft.std() * .7 + at(even(hide, 5), x, y) / veins.std() * .5
-        c = mix(hexc('#450d0c'), hexc('#8a2a20'), L3(step(-1.7, 1.6, tone)))
-        # three muscles that grow together: two crooked lines of fat that never meet
-        l1 = np.exp(-((X + .30 - .16 * np.sin(Y * 2.7 + .5)) / .024) ** 2) * step(-.95, -.7, Y)
-        l2 = np.exp(-((Y * .8 - .16 - .10 * np.sin(X * 4 + 1)) / .022) ** 2) * step(.0, .16, X)
-        line = np.maximum(l1, l2) * step(-1.3, 1.0, ndimage.gaussian_filter(v, 5) * 4)
-        vein = np.clip(np.maximum(step(.7, 2.5, ndimage.gaussian_filter(v, 1.7)), line * .9), 0, 1)
-        c = mix(c, mix(hexc('#b0604a'), hexc('#dcb48a'), L3(step(.5, 1, vein))), L3(vein * .85))
-        c = c * [.80, .70, .70]
+        # three muscles that grow together: the seams between them stay far from each other
+        c, _, _ = beef_cut(X, Y, [([(-.80, -.40), (-.40, -.20), (-.36, .24), (-.06, .82)], .030), ([(.00, -.84), (.26, -.40), (.24, .04), (.74, .36)], .027)], 11, 20)
         c = mix(c, hexc('#36130b'), L3(step(.80, .95, s) * .80))                            # so deep the marinade went in
         return mix(c, hexc('#4e2212'), L3(step(.95, .99, s)))
 
