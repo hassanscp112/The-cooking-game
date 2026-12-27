@@ -1,12 +1,13 @@
 # Labels cut into stations and containers
 
-Hassan: "in world labels like a carved on the wood not a ui label", for "Stations and look-alike containers". Each one is a small picture and one short word. The picture carries the meaning: at 360 lines a small word can only be read from close by. Food and tools that everybody recognises have none.
+Hassan: "in world labels like a carved on the wood not a ui label", for "Stations and look-alike containers". And: "one texture, not the carved area a different texture", so a label never brings a board, a peeled patch or any other surface with it. Each one is a small picture and one short word. The picture carries the meaning: at 360 lines a small word can only be read from close by. Food and tools that everybody recognises have none.
 
 A label is no thing and no mesh. The shader of the thing itself looks at `look/carved.gdshaderinc` and darkens what is cut away, so it costs no draw, fits every bulge, and goes wherever the thing goes: carried, moved, seen by friends.
 
 | material | how | where |
 |---|---|---|
-| bark | a piece of bark is gone, the picture is cut into the pale wood | mortar, mince, shawarma, kebab |
+| wood and bark | cut in with a knife, dark down in the cut | mortar, shawarma, kebab |
+| dark old bark | cut through to the pale wood | mince |
 | old boards | burnt in with a hot iron | pantry, meat, cut, fish |
 | floury board | cut in, and flour has settled in the cuts | dough |
 | wet clay | pressed in with a thumb | dolma, bread, pizza, lemon, tahini, yogurt, honey |
