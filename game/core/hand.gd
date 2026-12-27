@@ -10,6 +10,8 @@ const PALM := Vector3(0, -0.045, -0.030)      # about where the middle of a held
 const WRIST := Vector3(0, 0, 0.054)
 const FORE := 0.276              # wrist to elbow, metres
 const UPPER := 0.31
+const CUFF := 0.142              # so far behind the middle of the hand the cuff ends and the sleeve begins
+const SLIM := [0.044, 0.034, 0.034]            # `sleeve` of your own arms
 
 var cook: Cook
 var side := 1.0                  # 1 right, -1 left
@@ -31,7 +33,9 @@ var tied: Item                   # a friend's hand on something heavy that isn't
 var fingers: Fingers
 var shown := Transform3D()
 var elbow := Vector3.ZERO       # where its arm bends, in the world
+var sleeve := [0.044, 0.051, 0.064]            # half as wide as it is at the cuff, the elbow and the shoulder
 
+static var _slims := {}
 var _model: Node3D
 var _sk: Skeleton3D
 var _wrist := 0
@@ -90,10 +94,34 @@ func setup(c: Cook, n: int) -> void:
 	_wrist = _sk.find_bone("Wrist")
 	_palm = _sk.find_bone("Palm")
 	_elbow = _sk.find_bone("Elbow")
-	for m in _model.find_children("*", "MeshInstance3D", true, false):
+	for m: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
 		m.extra_cull_margin = 0.5
+		if cook.local:
+			m.mesh = _slim(m.mesh)
+			sleeve = SLIM
 	fingers = Fingers.new(side)
 	fingers.attach(_sk)
+
+
+## Your own sleeves are close to your eyes, where a friend's would hide the work. So behind the cuff yours are slimmer.
+## They must not go on behind the shoulder: the idle arm's end would stick up into the picture
+static func _slim(mesh: Mesh) -> Mesh:
+	if _slims.has(mesh):
+		return _slims[mesh]
+	var all := mesh.surface_get_arrays(0)
+	var at: PackedVector3Array = all[Mesh.ARRAY_VERTEX]
+	for i in at.size():
+		var z := at[i].z
+		if z > CUFF:
+			var elbow_ := WRIST.z + FORE
+			var is_ := remap(z, CUFF, elbow_, 0.039, 0.050) if z < elbow_ else remap(z, elbow_, elbow_ + UPPER, 0.050, 0.066)
+			var to := remap(z, CUFF, elbow_, 0.037, SLIM[1]) if z < elbow_ else remap(z, elbow_, elbow_ + UPPER, SLIM[1], SLIM[2])
+			at[i] = Vector3(at[i].x * to / is_, at[i].y * to / is_, z)
+	all[Mesh.ARRAY_VERTEX] = at
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all)
+	_slims[mesh] = out
+	return out
 
 
 func hold(it: Item, g: Transform3D, fast := 0.0) -> void:
