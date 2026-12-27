@@ -1408,7 +1408,7 @@ func _kept_out(dt: float, h: Hand, t: Transform3D) -> Transform3D:
 	if go != Transform3D() and _inside(h, go * _aside(h, t, off)):
 		off = k.off
 		if _inside(h, go * _aside(h, t, off)):
-			off = _nearer(off, _way_out(h, t, go), 10.0 * dt)
+			off = _nearer(off, _way_out(h, t, go), 7.0 * dt)
 	if _inside(h, _aside(h, t, off)):
 		if k.off != off and not _inside(h, _aside(h, t, k.off)):
 			off = k.off
@@ -1424,10 +1424,11 @@ func _kept_out(dt: float, h: Hand, t: Transform3D) -> Transform3D:
 	var at := _aside(h, t, off)
 	var on := f.affine_inverse() * (at * h.use.origin if h.held else at.origin)
 	var hop := on.distance_to(k.was) if k.was != Vector3.INF else 0.0
-	if hop > HOP and off != Vector4() and k.was.length() < 1.5:
-		var to := f * k.was.lerp(on, HOP / hop)
+	var far := HOP if _t > 0.35 else HOP * 0.4                    # just taken: it has only now come into the fist
+	if hop > far and off != Vector4() and k.was.length() < 1.5:
+		var to := f * k.was.lerp(on, far / hop)
 		at.origin += to - (at * h.use.origin if h.held else at.origin)
-		on = k.was.lerp(on, HOP / hop)
+		on = k.was.lerp(on, far / hop)
 	k.was = on
 	return at
 
@@ -1435,7 +1436,7 @@ func _kept_out(dt: float, h: Hand, t: Transform3D) -> Transform3D:
 ## At work it may touch what it works on, and only that. A table's edge, a post or a jug beside it pushes the hand away by as much as it is in there.
 ## `h`: the hand; `t`: where the thing in it, or the bare hand, would be
 func _pushed(dt: float, h: Hand, t: Transform3D, part := 1.0) -> Transform3D:
-	if _job and state == WORK and _job.knows_its_way():
+	if _job and _job.knows_its_way():
 		return t
 	var k := _rests[h.number]
 	var may: Array[RID] = []
@@ -1448,7 +1449,7 @@ func _pushed(dt: float, h: Hand, t: Transform3D, part := 1.0) -> Transform3D:
 		if is_instance_valid(o) and o is Item:
 			may.append(o.get_rid())
 	var body: Variant = _begun_at if state == WORK else _hit.get("collider")      # a rake goes into the ashes, a saw into the trunk
-	if is_instance_valid(body) and body is CollisionObject3D and not body is Item and not String(body.name).begins_with("Solid_"):
+	if is_instance_valid(body) and body is CollisionObject3D and not String(body.name).begins_with("Solid_"):
 		may.append(body.get_rid())
 	if h.held and k.foot.get("of") != h.held:
 		k.foot = {of = h.held, shapes = _outline(h.held)}
@@ -1492,7 +1493,7 @@ func _pushed(dt: float, h: Hand, t: Transform3D, part := 1.0) -> Transform3D:
 	by = by.limit_length(PUSH)
 	var on := cook.global_frame().basis
 	var now: Vector3 = on * k.push
-	now = now.lerp(by, 1.0 - exp(-dt * (75.0 if by.length() > now.length() else 9.0)))
+	now = now.move_toward(now.lerp(by, 1.0 - exp(-dt * (75.0 if by.length() > now.length() else 9.0))), 1.3 * dt)      # a push, not a jerk: the thing has to stay in the fist
 	k.push = on.inverse() * now
 	return Transform3D(t.basis, t.origin + now * part)
 

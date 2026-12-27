@@ -39,7 +39,7 @@ func title() -> String:
 
 
 func knows_its_way() -> bool:
-	return true
+	return f.state == f.WORK
 
 
 ## how the player moves, for the little moving picture: away and back

@@ -36,6 +36,11 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	return held
 
 
+## down between the banks: begin() has looked for a place where it fits
+func knows_its_way() -> bool:
+	return _busy
+
+
 ## the nearest place to where you point that a kneeling cook reaches
 func begin(_on: Item, at: Vector3) -> void:
 	if _busy:

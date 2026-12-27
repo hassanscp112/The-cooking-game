@@ -25,7 +25,7 @@ func title() -> String:
 
 
 func knows_its_way() -> bool:
-	return true
+	return f.state == f.WORK
 
 
 func either() -> bool:
