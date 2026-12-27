@@ -53,5 +53,5 @@ func end(moved: float, seconds: float) -> void:
 		f.lay_at = _spot
 		return
 	for j in f.jobs:
-		if j.title() == "put":
+		if j.get_script().resource_path.ends_with("/set_down.gd"):      # many jobs are called "put"
 			j.begin(f.hand().held, _spot)

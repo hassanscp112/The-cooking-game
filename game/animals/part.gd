@@ -153,6 +153,9 @@ static func _grips(p: Dictionary) -> Array:
 	var s: Array = p.spine
 	var end: float = p.ends[1]
 	var long := end - float(p.ends[0])
+	if p.name.begins_with("shoulder"):                         # folded, it is short: exactly where it is thin
+		var step := long / 15.0
+		return [{bar = Vector3(s[14][0], s[14][1], end - step), to = Vector3(s[11][0], s[11][1], end - step * 4.0), r = maxf(s[12][2], 0.02), back = Vector3(0, 1, 0), diag = 10.0}]
 	if long > 0.33 and int(p.axis) == 2:
 		return [{bar = Vector3(s[14][0], s[14][1], end - 0.035), to = Vector3(s[11][0], s[11][1], end - 0.135), r = maxf(s[13][2], 0.02), back = Vector3(0, 1, 0), diag = 10.0}]
 	if long < 0.20 and p.name.trim_suffix("_b") == "leg":
@@ -160,4 +163,4 @@ static func _grips(p: Dictionary) -> Array:
 	if int(p.axis) == 1:                                       # a side of ribs by its backbone
 		return [{bar = Vector3(s[14][0], end - 0.030, -0.075), to = Vector3(s[14][0], end - 0.030, 0.075), r = 0.028}]
 	var mid := Vector3(s[8][0], s[8][1], lerpf(p.ends[0], end, 0.5))
-	return [{ball = mid, r = clampf(s[8][2] * minf(p.wide[0], p.wide[1]), 0.013, 0.105)}]
+	return [{ball = mid, r = clampf(s[8][2] * minf(p.wide[0], p.wide[1]), 0.013, 0.112)}]
