@@ -9,6 +9,7 @@ const GREYS := [0.36, 0.50, 0.34, 0.27, 0.17, 0.38, 0.25, 0.19, 0.13, 0.30, 0.46
 static var SPOT := {middle = Vector3(107.0, 0.0, 53.0), reach = Vector2(48.0, 36.0), tall = 17.0, dots = Vector2i(768, 768), map = "res://assets/village/sun.png", crowns = "res://assets/village/crowns.png", crowns_at = Vector4(8.0, -32.0, 180.0, 180.0)}
 const FROM := {"Ground": [16.0, 48.0], "": [20.0, 62.0]}     # metres: from there on a piece wears its plainer shape, and then its plainest (world/fineness.gd)
 const LENS := 360.0                                          # so far the eye reaches in open land
+static var grey := true                                      # until Hassan has said yes to the shapes. REAL=1 in front of a test shows the photo tiles already
 var night: Night
 var shapes := {}                                             # the camp's trees
 var shops := {}                                              # name -> its inside, from game/shops/
@@ -16,17 +17,21 @@ var bark: Material                                           # and what they wea
 var leaves: Material
 var trees := Trees.new()
 var _paint := ShaderMaterial.new()
-var _wide := []                                              # [a piece, half as wide as it is]: what the mist has swallowed is not drawn
+var _pieces := []                                            # [a piece, its box, and all corners of a hill]: what the mist has swallowed is not drawn
 var _plugs := {}                                             # name of a shop -> what one sees in its doors while its inside is not drawn
 var _far := 0.0
+var _folk := []
 
 
 func _ready() -> void:
 	name = "Village"
-	var pile := Texture2DArray.new()
-	pile.create_from_images(GREYS.map(Clearing._grey))
 	_paint.shader = preload("res://village/village.gdshader")
-	_paint.set_shader_parameter("tiles", pile)
+	if grey and not OS.has_environment("REAL"):
+		var pile := Texture2DArray.new()
+		pile.create_from_images(GREYS.map(Clearing._grey))
+		_paint.set_shader_parameter("tiles", pile)
+	else:
+		_paint.set_shader_parameter("tiles", load("res://assets/village/tiles.png"))
 	night.lit(_paint, SPOT)
 	var place: Node = (load("res://assets/village/village.glb") as PackedScene).instantiate()
 	var skin := PackedVector3Array()
@@ -51,11 +56,10 @@ func _ready() -> void:
 		one.layers = 2
 		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(one)
-		var size := n.mesh.get_aabb().size
-		_wide.append([one, Vector2(size.x, size.z).length() * 0.5])
 		if first == "Plug":
 			_plugs[String(n.name).get_slice("_", 1)] = one
 			continue
+		_pieces.append([one, one.transform * n.mesh.get_aabb(), n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if first == "Hills" else PackedVector3Array()])
 		if plainer.has(String(n.name)) and not Clearing.all_near:
 			fineness.add(one, plainer[String(n.name)], FROM.get(first, FROM[""]))
 		if first not in ["Brook", "Hills"]:
@@ -125,18 +129,35 @@ func _process(dt: float) -> void:
 	var far: float = night.now.get("far", Clearing.MIST) * (1.0 + Night.FURTHER.y * Night.open) + 1.0
 	if absf(far - _far) > 0.5:
 		_far = far
-		for w: Array in _wide:
-			(w[0] as GeometryInstance3D).visibility_range_end = far + w[1]
 		trees.far = far + 2.0
+		for g: Variant in _folk:                             # what belongs to the people of the village: from inside the wood nobody sees it
+			if is_instance_valid(g):
+				g.visibility_range_end = 100.0 if Night.open > 0.0 else Clearing.MIST + 2.0
 	_look -= dt
 	if _look > 0.0:
 		return
 	_look = 0.25
+	var at := eye.global_position
+	for p: Array in _pieces:                                 # asked is the nearest edge
+		var box: AABB = p[1]
+		(p[0] as Node3D).visible = at.distance_to(at.clamp(box.position, box.end)) < far + 2.0 and (Night.open > 0.0 or p[2].is_empty() or _nears(p[2], at, far + 2.0))
 	for n: String in shops:
 		var one: Node3D = shops[n]
-		one.visible = eye.global_position.distance_to(one.global_position) < SEEN + (2.0 if one.visible else 0.0)
+		var way := at.distance_to(one.global_position)
+		one.visible = way < SEEN + (2.0 if one.visible else 0.0)
 		if _plugs.has(n):
-			_plugs[n].visible = not one.visible
+			_plugs[n].visible = not one.visible and way < far + 8.0
+
+
+## a square of the hills is so wide that its box reaches over the cart: in the wood, where one doesn't see far, its corners are asked
+const HALF := 15.0                                           # metres: no point of it is further from its nearest corner than this
+
+
+func _nears(corners: PackedVector3Array, at: Vector3, far: float) -> bool:
+	for p in corners:
+		if p.distance_squared_to(at) < far * far + HALF * HALF:
+			return true
+	return false
 
 
 ## From out here one sees far, but nobody needs to draw the kitchen for it: the wood stands before it. What comes into the game later than the land
@@ -144,7 +165,10 @@ func _process(dt: float) -> void:
 func _not_from_afar(n: Node) -> void:
 	var g := n as GeometryInstance3D
 	if g and g.visibility_range_end == 0.0 and g.get_viewport() == get_viewport() and g.extra_cull_margin < 100.0 and not is_ancestor_of(g):
-		g.visibility_range_end = 100.0 if String(g.get_path()).contains("/Villagers/") else Clearing.MIST + 2.0
+		g.visibility_range_end = Clearing.MIST + 2.0
+		if String(g.get_path()).contains("/Villagers/"):
+			_folk.append(g)
+			_far = 0.0
 
 
 func _solid(skin: PackedVector3Array) -> void:
