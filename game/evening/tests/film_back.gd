@@ -13,6 +13,8 @@ func story() -> void:
 	b.global_transform = Transform3D(Basis(), Vector3(0.62, Kitchen.TOP + 0.002, -0.52))
 	l.brews[b.id] = Brew.new({water = 250.0, broth = 60.0, beet = 90.0, onion = 40.0, carrot = 20.0, cream = 12.0}, 66.0)
 	l.brews[b.id].melted["~salt"] = 3.3
+	for v in k.items.filter(func(i: Item) -> bool: return i.kind == "pot" and i != e.side.the_pot()):      # the pots it was cooked in
+		l.brews[v.id] = Brew.new({water = 2600.0, broth = 620.0, beet = 930.0, onion = 410.0, carrot = 200.0, cream = 125.0}, 96.0)
 	await wait(0.4)
 	var dish := Dish.of(k, b)
 	print("the dish ", Meal.key(dish), " ", dish.get("colour"), " ", Judge.fault(dish))
