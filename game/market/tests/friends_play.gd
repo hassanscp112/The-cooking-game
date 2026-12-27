@@ -1,16 +1,16 @@
 extends "res://evening/tests/friends_play.gd"
 ## One of up to four cooks in the check friends.sh in this folder. More commands than in evening/tests/friends_play.gd:
-##   shop NAME        the shop of boards stands there, on this device                 basket N       the basket with this number is on my back
-##   aim WHAT [ID]    looks at it: ware ID, tray, purse, trug (its handle)            in WHERE       stands in the shop: left, right, middle
+##   shop NAME        from now on it is about this shop of the village                basket N       the basket with this number is on my back
+##   aim WHAT [ID]    looks at it: ware ID, tray, purse, trug (its handle)            near WHAT [ID] stands where a hand gets at it and nobody else stands, and looks at it
+##   door             stands in the street in front of the shop
 ##   need WHAT [ID]   ware ID (it lies on the shelf), tray N (so many are weighed), has ID, inside N, mine N (coins)
 ##   market WORD      one line about the shop, to compare the devices
 
-const AT := Vector2(0, -20)
+var _shop := ""
 
 
 func _stall() -> Stall:
-	var m: Market = main.kitchen.get_node("Market")
-	return m.stalls.values()[0] if m.stalls else null
+	return (main.kitchen.get_node("Market") as Market).stalls.get(_shop)
 
 
 func _sees(w: PackedStringArray) -> bool:
@@ -44,18 +44,51 @@ func _place(w: PackedStringArray) -> Vector3:
 	return super(w)
 
 
+## a click would mean this
+func _means(w: PackedStringArray) -> bool:
+	var f := main.kitchen.flat
+	var s := _stall()
+	match w[1]:
+		"ware":
+			return f.over != null and f.over.id == s.stock.get(w[2], -1)
+		"tray":
+			return f._hit and s.over_tray(f._hit.position)
+		"purse":
+			return f.job == "pay"
+	return f.over != null and f.over == s.basket()
+
+
 func _do(c: String) -> void:
 	var w := c.split(" ", false)
 	var k := main.kitchen
 	match w[0] if w else "":
 		"shop":
-			var r := StandInShop.build(k, w[1], Vector3(AT.x, Clearing.high(AT), AT.y), 0.0)
-			(k.get_node("Market") as Market).open_stall(w[1], r)
+			_shop = w[1]
 		"basket":
 			k.get_node("Gather").act("wear", [int(w[1])])
-		"in":
-			var at: Vector2 = {left = Vector2(-0.45, 0.35), right = Vector2(0.45, 0.35), middle = Vector2(0.1, 0.05), back = Vector2(0.75, 0.1), side = Vector2(-0.65, 0.05)}[w[1]]
-			await super("go %f %f" % [AT.x + at.x, AT.y + at.y])
+		"door":
+			var d: Node3D = _stall().root.find_child("door", true, false)
+			var to := Vector2(d.global_position.x, d.global_position.z)
+			to += (to - _stall().centre).normalized() * 3.5 + Vector2(randf_range(-0.5, 0.5), 0)
+			k.my_cook().place = to
+			k.my_cook().stride.feet = Clearing.high(to)
+		"near":
+			var s := _stall()
+			for ring: float in [0.75, 0.95, 1.15, 0.85, 1.05]:
+				for i in 16:
+					var p := _place(w)
+					var q := Vector2(p.x, p.z) + Vector2.from_angle(TAU * i / 16.0) * ring
+					var me := k.my_cook()
+					if Clearing.room_for(q, Clearing.high(q), true).distance_to(q) > 0.03 or q.distance_to(s.centre) > minf(s.wide, Vector2(p.x, p.z).distance_to(s.centre) + 0.3) \
+							or k.cooks.values().any(func(c: Cook) -> bool: return c != me and c.place.distance_to(q) < 0.6):
+						continue
+					me.place = q
+					me.stride.feet = Clearing.high(q)
+					await _look(_place.bind(w), 0.15)
+					if _means(w):
+						print("NEAR %s from %s" % [" ".join(w.slice(1)), q])
+						return
+			print("NEVER SEEN: ", c)
 		"market":
 			var s := _stall()
 			var stock := s.stock.duplicate()
