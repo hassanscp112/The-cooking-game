@@ -1424,7 +1424,7 @@ func _kept_out(dt: float, h: Hand, t: Transform3D) -> Transform3D:
 	var at := _aside(h, t, off)
 	var on := f.affine_inverse() * (at * h.use.origin if h.held else at.origin)
 	var hop := on.distance_to(k.was) if k.was != Vector3.INF else 0.0
-	if hop > HOP and off != Vector4():
+	if hop > HOP and off != Vector4() and k.was.length() < 1.5:
 		var to := f * k.was.lerp(on, HOP / hop)
 		at.origin += to - (at * h.use.origin if h.held else at.origin)
 		on = k.was.lerp(on, HOP / hop)
@@ -1435,12 +1435,19 @@ func _kept_out(dt: float, h: Hand, t: Transform3D) -> Transform3D:
 ## At work it may touch what it works on, and only that. A table's edge, a post or a jug beside it pushes the hand away by as much as it is in there.
 ## `h`: the hand; `t`: where the thing in it, or the bare hand, would be
 func _pushed(dt: float, h: Hand, t: Transform3D, part := 1.0) -> Transform3D:
+	if _job and state == WORK and _job.knows_its_way():
+		return t
 	var k := _rests[h.number]
 	var may: Array[RID] = []
-	for o: Item in [h.held, hand().held, other().held, over, _vessel if is_instance_valid(_vessel) else null, _job.help() if _job else null, h.reach_to as Item]:
-		if is_instance_valid(o):
+	var with: Array = [h.held, hand().held, other().held]
+	with.append(over)
+	with.append(_vessel)
+	with.append(_job.help() if _job else null)
+	with.append(h.reach_to)
+	for o: Variant in with:                                      # some of it may just have been eaten
+		if is_instance_valid(o) and o is Item:
 			may.append(o.get_rid())
-	var body: Object = _begun_at if state == WORK else _hit.get("collider")      # a rake goes into the ashes, a saw into the trunk
+	var body: Variant = _begun_at if state == WORK else _hit.get("collider")      # a rake goes into the ashes, a saw into the trunk
 	if is_instance_valid(body) and body is CollisionObject3D and not body is Item and not String(body.name).begins_with("Solid_"):
 		may.append(body.get_rid())
 	if h.held and k.foot.get("of") != h.held:
@@ -1497,7 +1504,7 @@ func _in_the_way(it: Item) -> bool:
 
 const PUSH := 0.12               # metres at most
 var _thin: CapsuleShape3D
-var _begun_at: Object            # the station the work began on
+var _begun_at: Variant           # the station the work began on
 
 
 static func _nearer(a: Vector4, b: Vector4, most: float) -> Vector4:

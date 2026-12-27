@@ -139,6 +139,11 @@ func needs_room() -> bool:
 	return false
 
 
+## true: it goes through a mouth hardly wider than what you hold, and knows its way in there: nobody pushes the hand aside
+func knows_its_way() -> bool:
+	return false
+
+
 ## Seconds the hand takes to follow what frame() says. 0: it is there at once, for a job that eases its own movement, like the jerk
 ## that throws the food in a pan
 func pace() -> float:

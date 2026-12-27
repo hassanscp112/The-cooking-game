@@ -46,6 +46,10 @@ func title() -> String:
 	return "knead"
 
 
+func knows_its_way() -> bool:
+	return true
+
+
 func motion() -> String:
 	return "fro"
 

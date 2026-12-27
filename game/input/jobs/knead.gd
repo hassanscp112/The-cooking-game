@@ -38,6 +38,10 @@ func title() -> String:
 	return "knead"
 
 
+func knows_its_way() -> bool:
+	return true
+
+
 ## how the player moves, for the little moving picture: away and back
 func motion() -> String:
 	return "fro"

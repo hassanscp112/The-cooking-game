@@ -17,8 +17,8 @@ func _process(_dt: float) -> void:
 	_n += 1
 	if _n % 2 == 0:
 		var f := main.kitchen.flat
-		for o: Item in [f.over, f.hand().held, f.other().held]:                  # what is being worked on: a knife is in the carrot
-			if o:
+		for o: Variant in [f.over, f.hand().held, f.other().held]:                  # what is being worked on: a knife is in the carrot
+			if is_instance_valid(o):
 				for i: Item in [o] + o.cargo:
 					if i.get_rid() not in _skip:
 						_skip.append(i.get_rid())
