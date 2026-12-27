@@ -1556,7 +1556,7 @@ func _show() -> void:
 			if over:
 				var b := Brew.new(over)
 				var oily := float(over.get("oil", 0.0)) / maxf(_sum(over), 0.001)       # green gold, and one sees the food through it
-				_mat.set_shader_parameter("film", b.colour().lerp(Color(0.76, 0.66, 0.13), oily))
+				_mat.set_shader_parameter("film", b.colour().lerp(Color(0.80, 0.60, 0.11), oily))
 				_mat.set_shader_parameter("veil", lerpf(0.35 + 0.65 * b.cloud(), 0.34, oily))
 			_mat.set_shader_parameter("coarse", clampf(1.0 - mill + (0.5 if raw else 0.0) + 0.75 * stiff + 0.6 * split, 0.0, 1.0))
 			_mat.set_shader_parameter("greasy", clampf((oil() + _oil_of()) / maxf(_sum(fine), 1.0) * 2.0 * (1.0 - stiff) * (1.0 - 0.7 * whipped()), 0.0, 1.0))
