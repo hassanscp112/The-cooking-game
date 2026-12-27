@@ -17,6 +17,8 @@ var chain: Node3D
 var lean := Vector2.ZERO         # how far it swings, radians, towards +X and +Z
 var speed := Vector2.ZERO
 var pull := Vector2.INF          # a hand holds it out here (radians), INF: nobody does
+var rides := Callable()          # while it isn't on its chain: gives the place where it is, see travel/travel.gd
+var _rode := false
 var lift := 0.0                  # how much higher it hangs than in the middle link, metres
 var _lift_to := 0.0
 var _lift_v := 0.0
@@ -134,6 +136,16 @@ func _bent(l: Vector2) -> Basis:
 
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
+	if rides.is_valid():
+		global_transform = rides.call()
+		lean = Vector2.ZERO
+		speed = Vector2.ZERO
+		collision_layer = 0                              # it pushes nothing off the cart
+		_rode = true
+		return
+	if _rode:
+		_rode = false
+		settle()
 	var push := _ladles(dt)
 	var steps := maxi(1, ceili(dt * 120.0))
 	var h := dt / steps

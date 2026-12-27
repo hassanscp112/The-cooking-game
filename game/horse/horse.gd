@@ -31,6 +31,7 @@ var bones: HorseBones
 var pace := 1.25                                  # metres a second
 var ground := func(_p: Vector3) -> float: return 0.0
 var watch := Callable()                           # gives the place it looks at, or null
+var led := Callable()                             # something else says where it is while this is there: led(dt) sets position, yaw, speed and _turning. See travel/travel.gd
 var nose := Callable()                            # gives the place its nose wants to be at, or null
 var low := 0.0                                    # how low it carries its head: 0 as usual, 1 at the height of a table, 2 at its hooves
 var quiet := 0.0                                  # 1: asleep
@@ -241,6 +242,9 @@ func _ahead(far: float) -> Vector3:
 
 
 func _travel(dt: float) -> void:
+	if led.is_valid():
+		led.call(dt)
+		return
 	var want := 0.0
 	var turn_to := 0.0
 	if _path:
