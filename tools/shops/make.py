@@ -22,7 +22,7 @@ from thin import thinner, used
 from tiles import METRES, NAMES
 
 OUT = os.path.join(HERE, '..', '..', 'game', 'shops')
-GLOW, COAL, HORN = NAMES.index('glow'), NAMES.index('coal'), NAMES.index('horn')
+GLOW, COAL, HORN, WOOL, ROPE = (NAMES.index(q) for q in ('glow', 'coal', 'horn', 'wool', 'rope'))
 squeeze = lambda x: np.sqrt(np.clip(x, 0, 4) / 4)
 
 
@@ -38,9 +38,12 @@ def corners(p, u, b, t, s, l):
     return P[first], U[first], c[first], np.stack([np.repeat(tiles, 3)[first].astype(float), e[first]], 1), one.reshape(n, 3)
 
 
-def thin(v, u, c, w, t, off):
+def thin(v, u, c, w, t, off, small=None):
+    """small: which triangles belong to something so fine that it would fall flat; they stay as they are"""
     a = np.concatenate([c, w[:, 1:]], 1)
-    t = thinner(v, u * .5, a * [.40, .28, .30, .30, .40], t, off, crumbs=False)
+    keep = t[:0] if small is None else t[small]
+    t = thinner(v, u * .5, a * [.40, .28, .30, .30, .40], t if small is None else t[~small], off, crumbs=False)
+    t = np.concatenate([np.asarray(t).reshape(-1, 3), keep])
     t = foods.real(v, t)
     t, v, u, c, w = used(t, v, u, c, w)
     return v, u, c, w, t
@@ -66,7 +69,7 @@ def make(name, quick, glb):
     k = seen(p, b)
     v, uv, c, w, tri = corners(p[k], u[k], bl[k], t[k], s[k], l[k])
     can = k.sum()
-    v, uv, c, w, tri = thin(v, uv, c, w, tri, .009)
+    v, uv, c, w, tri = thin(v, uv, c, w, tri, .009, np.isin(t[k][:, 0], (WOOL, ROPE if name == 'grocery' else WOOL)))
     n = np.zeros_like(v) + [0, 1, 0]
     glb.add(name, v, n, uv, tri, glb.material('room'), colours=c, uv2=w)
     if b.water is not None:                                    # it moves, so it is a piece of its own
