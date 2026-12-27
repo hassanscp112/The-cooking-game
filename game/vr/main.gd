@@ -10,6 +10,7 @@ var me: VrCook
 
 
 func _init() -> void:
+	Vulkan.mix_as_before()
 	kitchen.free()
 	kitchen = VrKitchen.new()
 
@@ -18,6 +19,9 @@ func _ready() -> void:
 	(kitchen as VrKitchen).source = source
 	lively = false
 	super()
+	if source is Glasses:                                     # its picture has two layers, one for each eye: a window can't show that
+		view.texture = null
+		view.hide()
 	Net.search(false)
 
 

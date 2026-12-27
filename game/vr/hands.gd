@@ -15,6 +15,7 @@ const THROW := 1.5               # metres a second: faster than this it flies
 const LEVEL := 0.42              # radians: tilted less than this it is put down upright
 const UPRIGHT := 0.21            # radians: so far off a blade still cuts straight down
 const ASTRAY := 0.16             # metres: further than this no pot keeps a ladle from your hand
+const HOME := 0.10               # so near to where it belongs it goes there by itself
 const DOWN := 0.12               # so far above a table letting go still means putting down
 const SWEEP := 0.045             # what lies this near to the palm comes along with the first piece
 const MOST := 14                 # so many small pieces in one hand
@@ -414,6 +415,18 @@ func _fall(it: Item, at: Transform3D) -> float:
 	return 0.0
 
 
+## near enough to where it belongs: the board beside the knives, a knife in its slot. There it fits to the millimetre
+func _home(it: Item, at: Transform3D) -> bool:
+	if it is Food or it.deep() > 0.0 or it.home.origin == Vector3.ZERO or at.origin.distance_to(it.home.origin) > HOME:
+		return false
+	if it.kind not in _cuts().BLADES and at.basis.get_rotation_quaternion().angle_to(it.home.basis.get_rotation_quaternion()) > LEVEL:
+		return false
+	for other in _k().items:
+		if other != it and other not in it.cargo and other.global_position.distance_to(it.home.origin) < 0.03:
+			return false
+	return true
+
+
 func _leave(o: One) -> void:
 	var h := o.hand
 	var it := h.held
@@ -433,8 +446,11 @@ func _leave(o: One) -> void:
 		cook.source.buzz(h.number, 0.3)
 		return
 	var at := it.global_transform
-	var placed := false
-	if not it is Food and it.deep() == 0.0 and it.kind not in _cuts().BLADES:      # those just fall over onto their side
+	var placed := _home(it, at)
+	if placed:
+		at = it.home
+		it.global_transform = at
+	elif not it is Food and it.deep() == 0.0 and it.kind not in _cuts().BLADES:      # those just fall over onto their side
 		var tilt := at.basis.y.angle_to(Vector3.UP)
 		if tilt < LEVEL and tilt > 0.001:
 			at.basis = Basis(Quaternion(at.basis.y, Vector3.UP)) * at.basis

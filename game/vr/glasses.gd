@@ -3,8 +3,9 @@ extends VrSource
 ## The headset itself, through OpenXR: the picture for both eyes goes into the small picture's own SubViewport, which the flat game scales up instead.
 
 const NAMES := ["right_hand", "left_hand"]
-## how fine the picture is: so big are its dots, as a share of what the headset asks for. The first two have square dots, like the flat game
-const LOOKS := [[0.50, true], [0.34, true], [1.0, false]]
+## how fine the picture is, in lines from top to bottom for each eye. The first has dots as big to the eye as the flat game's on a screen on the
+## table. 0: as fine as the headset can, without dots
+const LOOKS := [1050, 1550, 700, 0]
 
 var xr: OpenXRInterface
 var room := XROrigin3D.new()
@@ -44,15 +45,20 @@ func start(view: SubViewport, world: Node3D) -> bool:
 		sticks.append(c)
 	world.add_child(room)
 	view.use_xr = true
-	choose(0)
+	var words := OS.get_cmdline_user_args()                   # -- look 2: begin with that one
+	choose(int(words[1]) if words.size() == 2 and words[0] == "look" else 0)
 	return true
 
 
 func choose(i: int) -> void:
 	look = i % LOOKS.size()
-	_view.scaling_3d_mode = Viewport.SCALING_3D_MODE_NEAREST if LOOKS[look][1] else Viewport.SCALING_3D_MODE_BILINEAR
-	_view.scaling_3d_scale = LOOKS[look][0]
-	_view.msaa_3d = Viewport.MSAA_DISABLED if LOOKS[look][1] else Viewport.MSAA_2X
+	if not Vulkan.here():                                      # drawn small, OpenGL shows nothing at all to two eyes
+		return
+	var lines: int = LOOKS[look]
+	var full := xr.get_render_target_size().y
+	_view.scaling_3d_mode = Viewport.SCALING_3D_MODE_NEAREST if lines else Viewport.SCALING_3D_MODE_BILINEAR
+	_view.scaling_3d_scale = clampf(lines / full, 0.1, 1.0) if lines and full > 0.0 else 1.0
+	_view.msaa_3d = Viewport.MSAA_DISABLED if lines else Viewport.MSAA_2X
 
 
 func read() -> void:
