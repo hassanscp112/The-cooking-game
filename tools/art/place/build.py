@@ -40,14 +40,16 @@ ROOT, PALE_ROOT = wears('bark', 'moss', 'mud'), wears('moss', 'pale', 'mud')
 
 # ------------------------------------------------------------ ground and its height map
 parts, high, bed, earth_at = ground.ground()                    # the last: the earth one sees, under stones and water
+seam = {}
 for n, s in parts.items():
-    s = s.only(lambda t: (at.past(t.reshape(-1, 3)[:, [0, 2]]).reshape(-1, 3) < at.BEYOND['ground']).any(1))      # from there on lies the next land
+    s, edge = s.cut(lambda p: at.past(p[:, [0, 2]]) - at.BEYOND['ground'])      # from there on lies the next land, and it begins with the same points
+    seam |= {tuple(round(float(x), 5) for x in p): 0 for p in edge}
     if not s.v:
         continue
     v = np.concatenate(s.v)[:, [0, 2]]
     fine = (v.min(0) + .8 >= ground.MAP[:2]).all() and (v.max(0) - .8 <= np.add(ground.MAP[:2], ground.MAP[2])).all()
     earth.add(s, [0 if fine else 1, 0])                      # which of the two maps says what lies there
-earth.put(g, mat['Ground'], (.005, .025, .05))               # the first of these is what one sees before one's feet; as it is, things only lie on it
+earth.put(g, mat['Ground'], (.005, .025, .05), hold=lambda v: np.abs(at.past(v[:, [0, 2]]) - at.BEYOND['ground']) < .001)               # the first of these is what one sees before one's feet; as it is, things only lie on it
 ground.ground_map(high).save(os.path.join(OUT, 'map.png'), optimize=True)
 ground.wet_map().save(os.path.join(OUT, 'wet.png'), optimize=True)
 ground.wide_map().save(os.path.join(OUT, 'map_wide.png'), optimize=True)
@@ -138,8 +140,9 @@ land.put(g, mat['Bark'], (.03, .06)), near.put(g, mat['Bark'], (.03,))
 # ------------------------------------------------------------ what grows low and what has fallen
 grown = leaves.green_places()
 grown += leaves.wild_green(grown)
+more = leaves.on_the_banks(grown)
 plants = {(what, k): getattr(leaves, what.lower())(80 + k) for what in ('Fern', 'Bush') for k in range(3)}
-for i, (what, x, z, size, turn) in enumerate(grown):
+for i, (what, x, z, size, turn) in enumerate(grown + more):
     if at.past([[x, z]])[0] > at.BEYOND['ground']:
         continue
     s = Shape()
@@ -200,7 +203,7 @@ info = dict(
     fire=r3(at.FIRE), ring=at.RING, seats=seats, embers=r3(at.EMBERS), wood=at.L['wood'], path_in=[r3([x, 0, z]) for x, z in curve(at.L['path_in'], .8)],
     road=[r3([*p]) for p in line], road_half=at.HALF,
     track=[r3([*p]) for p in at.track.point(np.arange(.5, at.track.s[-1], .8))], track_half=at.TRACK_HALF,
-    map=list(ground.MAP), map_wide=list(ground.WIDE), clearing=[r3([p[0], max(p[1], at.DIP[2])]) for p in at.CLEARING[::2]], trees=stand, walk=may, wade=wade, gates=gates, gather=wild.spots(far, grown), **wild.facts(), circles=circles, bars=bars, water=water.facts(),
+    map=list(ground.MAP), map_wide=list(ground.WIDE), clearing=[r3([p[0], max(p[1], at.DIP[2])]) for p in at.CLEARING[::2]], trees=stand, walk=may, wade=wade, gates=gates, gather=wild.spots(far, grown), **wild.facts(), circles=circles, seam=sorted(map(list, seam), key=lambda p: p[0] * at._way[1] - p[2] * at._way[0]), bars=bars, water=water.facts(),
     ground=wild.table(high, bed, (-24., -14.), .25, (177, 177)), ground_wide=wild.table(high, bed, (-66., -46.), .5, (217, 189)))
 json.dump(info, open(os.path.join(OUT, 'camp.json'), 'w'), separators=(',', ':'))
 print('%d ferns and bushes, %d faces left out because they lie in the earth' % (len(grown), kit.dug_in[0]))

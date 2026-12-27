@@ -67,6 +67,12 @@ GATES = sorted(float(at.road.at([g['near']])[0][0]) for g in at.L['gates'])
 LONG = 13.                                      # so long is one piece of the road that gets drawn or not
 
 
+def ask(what, p, otherwise=False):
+    """another land that paves with this file has a layout of its own, which need not know everything"""
+    f = getattr(at, what, None)
+    return f(np.atleast_2d(p))[0] if f else otherwise
+
+
 def road():
     """the road in pieces: the camp's, and as many as it takes to both gates and a little further"""
     out = []
@@ -98,6 +104,8 @@ def road():
             yy, ss = y[i0:i0 + n], see[i0:i0 + n]
             i0 += n
             c = w.mean(0)
+            if ask('banks', c):                               # between the steep banks at the east gate a stone stays flat and the bank lies over its edge
+                yy = np.minimum(yy, yy.min() + .04)
             tip = (w - c) @ (g.normal(size=2) * .035)
             wheel = min(abs(abs(m[1]) - at.WHEEL) / .22, 1)
             top = np.stack([w[:, 0], yy.mean() + (yy - yy.mean()) * .7 + tip + g.normal() * .008 - .012 * (g.random() < .15), w[:, 1]], 1)
@@ -105,7 +113,7 @@ def road():
             shade = np.clip(.66 + .30 * g.random() + .08 * (1 - wheel), 0, 1)
             moss = np.clip(step(.52, .66, green[i]) * .55 + .45 * edge * (g.random() < .6), 0, 1) * wheel
             mud = .42 * (g.random() < .16) + .30 * edge * (g.random() < .5)
-            if at.past([c])[0] < at.BEYOND['stones']:
+            if at.past([c])[0] < at.BEYOND['stones']:                # from there on lie the next land's
                 slab(s, top, top - [0, .085, 0], .035, 700 + i + 1000 * part, shade, mud, moss, ss)
         kerb(s, s0, s1, 91 + part)
         out.append(s)
@@ -129,10 +137,12 @@ def kerb(s, s0, s1, seed=91):
             q = m + np.array([[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]]) * [long, thick] * (1 + .16 * g.normal(size=(4, 2)))
             w = world(q)
             y = at.height(w).mean()
+            if ask('banks', p):
+                y = min(y, float(at.height(world(np.array([[m[0], side * (at.HALF - .25)]])))[0]) + .02)
             lean = (q[:, 1] - m[1]) * g.normal() * .25 + (q[:, 0] - m[0]) * g.normal() * .07
             top = np.stack([w[:, 0], y + high + lean, w[:, 1]], 1)
             low = top - [0, high + .12, 0]
             see = at.seen(top + [0, .02, 0])
             shade, moss = .74 + .24 * g.random(), .35 + .5 * (g.random() < .4)
-            if at.past(p)[0] < at.BEYOND['stones']:
+            if ask('past', p, -99) < getattr(at, 'BEYOND', {}).get('stones', 0):
                 slab(s, top, low, .03, 1900 + int(x * 10), shade, 0., moss, see)

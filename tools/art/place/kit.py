@@ -62,6 +62,34 @@ class Shape:
                 s.v, s.u, s.c = [v[k]], [u[k]], [c[k]]
         return s
 
+    def cut(self, far):
+        """cuts off what lies on the far side of a straight edge. far(corners (n, 3)) -> metres past it, -90 and less: does not count, such a triangle stays whole.
+        Also gives the points on the edge, so that whoever goes on from there can begin with the same ones"""
+        s, edge = Shape(), []
+        if not self.v:
+            return s, edge
+        x = np.concatenate([np.concatenate(k) for k in (self.v, self.u, self.c)], 1).reshape(-1, 3, sum(k[0].shape[1] for k in (self.v, self.u, self.c)))
+        d = far(x[:, :, :3].reshape(-1, 3)).reshape(-1, 3)
+        whole = (d <= 0).all(1) | ((d < -90).any(1) & (d <= 0).any(1))
+        out = [x[whole]]
+        for t, e in zip(x[~whole & (d < 0).any(1)], d[~whole & (d < 0).any(1)]):
+            ring = []
+            for i in range(3):
+                a, b, da, db = t[i], t[(i + 1) % 3], e[i], e[(i + 1) % 3]
+                if da <= 0:
+                    ring.append(a)
+                if (da < 0) != (db < 0) and da != 0 and db != 0:
+                    if tuple(a[:3]) > tuple(b[:3]):                # the neighbour must get exactly the same point
+                        a, b, da, db = b, a, db, da
+                    ring.append(a + (b - a) * (da / (da - db)))
+                    edge.append(ring[-1][:3])
+            out.append(np.stack([[ring[0], ring[i], ring[i + 1]] for i in range(1, len(ring) - 1)]))
+        x = np.concatenate(out).reshape(-1, x.shape[2])
+        if len(x):
+            n = np.cumsum([self.v[0].shape[1], self.u[0].shape[1]])
+            s.v, s.u, s.c = [x[:, :n[0]]], [x[:, n[0]:n[1]]], [x[:, n[1]:]]
+        return s, edge
+
     def put(self, glb, name, mat, wears=None, **far):
         """wears: what the whole shape is made of, see join.wears. far: see store"""
         store(glb, name, mat, *(np.concatenate(x) for x in (self.v, self.u, self.c)), None if wears is None else np.tile(np.asarray(wears, float), (3 * self.count(), 1)), **far)

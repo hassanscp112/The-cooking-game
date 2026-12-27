@@ -98,6 +98,11 @@ def past(q):
     return np.where((q[:, 0] > 9.) & ((q[:, 1] > 20.) | (q[:, 0] > 40.)), (q - _at) @ _way, -99.)
 
 
+def banks(q):
+    """where the road runs between the steep banks behind that gate"""
+    return past(q) > -3
+
+
 _edge = cKDTree(CLEARING)
 
 

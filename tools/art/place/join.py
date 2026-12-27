@@ -38,7 +38,8 @@ class Joined:
         v = np.concatenate(s.v)
         self.v.append(v), self.u.append(np.concatenate(s.u)), self.c.append(np.concatenate(s.c)), self.w.append(np.tile(np.asarray(w, float), (len(v), 1)))
 
-    def put(self, glb, mat, far=(), few=None):
+    def put(self, glb, mat, far=(), few=None, hold=lambda v: False):
+        """hold(corners): these too stay where they are, however plain the piece gets"""
         v, u, c, w = (np.concatenate(x) for x in (self.v, self.u, self.c, self.w))
         if not self.size:
             return store(glb, self.name, mat, v, u, c, w, far)
@@ -50,4 +51,4 @@ class Joined:
             whose[p] = k if whose.get(p, k) == k else -1
         for i, k in enumerate(squares):
             of = np.repeat(mine.reshape(-1) == i, 3)
-            store(glb, '%s_%d_%d' % (self.name, *(k + 9)), mat, v[of], u[of], c[of], w[of], far, lambda v: np.array([whose.get(p) == -1 for p in spot(v)]), few=few)
+            store(glb, '%s_%d_%d' % (self.name, *(k + 9)), mat, v[of], u[of], c[of], w[of], far, lambda v: np.array([whose.get(p) == -1 for p in spot(v)]) | hold(v), few=few)
