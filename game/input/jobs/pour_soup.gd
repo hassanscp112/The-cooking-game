@@ -101,9 +101,9 @@ func _over(tip: float, place := Vector3.INF) -> Transform3D:
 		if it.kind == "jug":                                 # its handle stays behind
 			level = Basis(Vector3.UP, f.cook.yaw - 0.40)
 			to = level * Vector3.LEFT
-	if place != Vector3.INF and it.card.has("two"):          # onto the ground: more to the side, where you see it fly
-		to = see * Vector3(-0.92, 0, -0.39)
-		level = Basis(Vector3.UP, 0.32) * level
+	if place != Vector3.INF and it.card.has("two"):          # onto the ground: forward and to your left, so that you see it fly and neither arm lies across the picture
+		to = see * Vector3(-0.64, 0, -0.76)
+		level = Basis(Vector3.UP, -0.35) * level
 	to = to.normalized()
 	var b := Basis(Vector3.UP.cross(to).normalized(), tip) * level
 	var lip := b * (level.inverse() * to * brim.x + Vector3.UP * brim.y)

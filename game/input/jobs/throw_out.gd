@@ -32,11 +32,12 @@ func fits(held: Item, hit: Dictionary) -> Item:
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
-	_tip = clampf(_tip + drag.y * 4.4 + dt * 2.6 * smoothstep(0.10, 0.45, _t), 0.0, 1.5 if f.hand().held.kind == "ladle" else 2.1)
+	var two := f.hand().held.card.has("two")
+	_tip = clampf(_tip + drag.y * 4.4 + dt * 2.6 * smoothstep(0.10, 0.45, _t), 0.0, 1.5 if f.hand().held.kind == "ladle" else 1.8 if two else 2.1)
 	_shown = Glide.ease_to(_shown.x, _shown.y, _tip, 0.12, dt)
 	f.cook.kitchen.get_node("Liquids").hurry(f.hand().held, 0.25)
-	var two := f.hand().held.card.has("two")                  # to your right, and it flies past in front of you
-	return _over(_shown.x, _spot + Vector3.UP * HIGH + f.cook.facing() * (Vector3(0.27, 0, 0.12) if two else Vector3(0.10, 0, 0)))
+	var off := Vector3(0.22, 0, 0.12) if two else Vector3(0.10, 0, 0)      # to your right, and it flies past in front of you
+	return _over(_shown.x, _spot + Vector3.UP * HIGH + f.cook.facing() * off)
 
 
 func work_at() -> Vector3:
