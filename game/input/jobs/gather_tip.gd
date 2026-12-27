@@ -24,7 +24,7 @@ func glass() -> String:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	if held or hit.is_empty() or hit.collider is Item or hit.collider is Pantry.Crate:
+	if held or hit.is_empty() or hit.collider is Item and not _board(hit.collider) or hit.collider is Pantry.Crate:
 		return null
 	_g = f.cook.kitchen.get_node_or_null("Gather")
 	var t := _g.trug_of(f.cook.kitchen.me()) if _g else null
@@ -32,11 +32,16 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		return null
 	var p: Vector3 = hit.position
 	var on := f.cook.kitchen.table_at(Vector2(p.x, p.z))
-	if hit.normal.y < 0.8 or absf(p.y - on.top) > 0.02 or on.gap(Vector2(p.x, p.z)) > 0.0:
+	if hit.normal.y < 0.8 or absf(p.y - on.top) > (0.02 if not hit.collider is Item else 0.06) or on.gap(Vector2(p.x, p.z)) > 0.0:
 		return null
 	_on = t
 	_aim = p
 	return t
+
+
+## straight onto a cutting board, where it will be cut
+func _board(it: Item) -> bool:
+	return it.kind == "board" and it.holders.is_empty() and it.inside == null and it.carrier == null
 
 
 func begin(_o: Item, _at: Vector3) -> void:

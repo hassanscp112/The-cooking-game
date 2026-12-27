@@ -84,6 +84,13 @@ class Crate:
 				best = it
 		return best
 
+	## how high the heap in it is, in the world
+	func top() -> float:
+		var high := global_position.y + half.y * 2.0
+		for p in places:
+			high = maxf(high, p.origin.y)
+		return high
+
 	## inside of it, a little above its rim too
 	func over(p: Vector3) -> bool:
 		var q := global_transform.affine_inverse() * p
@@ -308,6 +315,77 @@ func _number() -> int:
 	return _next
 
 
+## the crate this is, or in which it lies
+func crate_of(what: Object) -> Crate:
+	if what is Crate:
+		return what
+	if what is Item and what.shelved:
+		for c in crates:
+			if what.id in c.ids:
+				return c
+	return null
+
+
+## the crate over or beside which this place is, seen from above, no further than `round_` from its wood
+func crate_near(p: Vector3, round_: float, feet: Vector2) -> Crate:
+	var best: Crate = null
+	var near := round_
+	for c in crates:
+		if Vector2(c.global_position.x, c.global_position.z).distance_to(feet) > FlatHands.REACH + 0.1:
+			continue
+		var q := c.global_transform.affine_inverse() * p
+		var d := (Vector2(q.x, q.z).abs() - Vector2(c.half.x, c.half.z)).max(Vector2.ZERO).length() + 0.02 * Vector2(q.x / c.half.x, q.z / c.half.z).length()
+		if d < near:
+			near = d
+			best = c
+	return best
+
+
+## this place, but never farther than that from the nearest crate
+func keep_near(p: Vector3, round_: float, feet: Vector2) -> Vector3:
+	var c := crate_near(p, INF, feet)
+	if c == null:
+		return p
+	var q := c.global_transform.affine_inverse() * p
+	var room := Vector2(c.half.x, c.half.z)
+	var on := Vector2(q.x, q.z)
+	var edge := on.clamp(-room, room)
+	on = edge + (on - edge).limit_length(round_ * 0.9)
+	var out := c.global_transform * Vector3(on.x, 0, on.y)
+	return Vector3(out.x, p.y, out.z)
+
+
+## how one of these looks and what is known about it, also while nothing real lies on the heap
+func first_in(c: Crate) -> Item:
+	for id in c.ids:
+		if kitchen.thing(id):
+			return kitchen.thing(id)
+	return null
+
+
+## One of them goes away into a basket: the heap is as full as before, and the next one comes up in its place. The `n`th in a row, so they take
+## turns. Gives back where it lay
+func dips(kind: String, n: int) -> Transform3D:
+	for c in crates:
+		if c.kind == kind:
+			var i := n % c.places.size()
+			var it := kitchen.thing(c.ids[i])
+			if it and it.shelved:
+				_rise(it)
+			return c.places[i]
+	return Transform3D(Basis(), Vector3.INF)
+
+
+func _rise(it: Item) -> void:
+	var was: Tween = it.get_meta("rises") if it.has_meta("rises") else null
+	if was and was.is_valid():
+		was.kill()
+	it.skin.position = it.global_basis.inverse() * Vector3.DOWN * 0.075
+	var t := it.create_tween()
+	it.set_meta("rises", t)
+	t.tween_property(it.skin, "position", Vector3.ZERO, RISES).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
 ## pointing at the crate it came from means back into it, wherever there is room or not
 func home_for(it: Item, hit: Dictionary) -> Variant:
 	var c := hit.get("collider") as Crate
@@ -343,9 +421,7 @@ func _put(c: Crate, i: int, id: int, rises: bool) -> void:
 	it.shelve(true)
 	c.ids[i] = id
 	if rises:
-		it.skin.position = it.global_basis.inverse() * Vector3.DOWN * 0.075
-		var t := it.create_tween()
-		t.tween_property(it.skin, "position", Vector3.ZERO, RISES).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_rise(it)
 		Sfx.play("put", c.places[i].origin, 0.25, 1.2)
 
 
