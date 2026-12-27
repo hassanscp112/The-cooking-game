@@ -381,4 +381,4 @@ func _packed() -> void:
 
 ## written for the wide counter with pan and burgers on it
 func _early() -> void:
-	OnTable.before()
+	OnTable.wide()

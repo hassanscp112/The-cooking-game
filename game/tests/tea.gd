@@ -7,7 +7,7 @@ var t: Tea
 
 
 func _ready() -> void:
-	OnTable.before()
+	OnTable.wide()
 	get_tree().root.add_child.call_deferred(main)
 	await wait(0.2)
 	k = main.kitchen
