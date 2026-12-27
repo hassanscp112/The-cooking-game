@@ -16,6 +16,7 @@ class_name Ware
 ##               saucer = true: it stands on a saucer that stays in the left hand. The saucer and a spoon on it are nodes in the thing,
 ##               called "saucer" and "spoon"; without them it is held with both hands
 ##   bite        from, to: the two ends, the first bite is at `from`. Left out: the ends of its longest side.
+##               torn = true: a bread, with a face of crumb and marks of teeth where it is bitten, see torn.gd. Otherwise
 ##               inside: a place in its picture (UV) with the colour of its inside. A thing with a function eaten_to(share) does its own biting
 ##   scoop       high, wide: how high the food lies, and how wide the plate is.   lump: the colour of what the fingers bring up. Pieces that
 ##               lie on it are taken one by one, but a piece with eaten_to(share), like a kebab, stays there and gets smaller: its part's
@@ -34,11 +35,12 @@ const WAYS := {
 const KINDS := {
 	"bowl": {how = "sip"},
 	"glass": {how = "sip", high = 0.095, wide = 0.029, saucer = true, first = 0.18, tip = 0.45, sips = [0.16, 0.16, 0.17, 0.17, 0.22], tips = [0.55, 0.65, 0.75, 0.85, 1.0], pause = Vector2(10.0, 15.0), loud = 0.32},
-	"loaf_1": {how = "bite", sound = "crust", inside = Vector2(0.3696, 0.0171)},
-	"loaf_2": {how = "bite", sound = "crust", inside = Vector2(0.3696, 0.0171)},
+	"loaf_1": {how = "bite", sound = "crust", inside = Vector2(0.3696, 0.0171), torn = true},
+	"loaf_2": {how = "bite", sound = "crust", inside = Vector2(0.3696, 0.0171), torn = true},
 }
 
 static var _ends := {}
+static var _look: ShaderMaterial           # of the inside of a bread
 
 
 ## can it be given to a traveler at all?
@@ -160,8 +162,14 @@ static func bite_off(it: Item, share: float) -> void:
 	if not it.has_meta("whole"):
 		it.set_meta("whole", it.skin.mesh)
 	var whole: Mesh = it.get_meta("whole")
+	var face := it.skin.get_node_or_null("Face") as MeshInstance3D
 	if share <= 0.0:
 		it.skin.mesh = whole
+		if face:
+			face.mesh = null
+		return
+	if of(it).has("torn") and not _piled(it):
+		_tear(it, whole, face, share)
 		return
 	var s := shape(it)
 	var to_skin := it.skin.transform.affine_inverse()
@@ -202,3 +210,40 @@ static func bite_off(it: Item, share: float) -> void:
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 		out.surface_set_material(k, whole.surface_get_material(k))
 	it.skin.mesh = out
+
+
+## it is the lowest of a pile: one bite goes through all of it, along the same line (burger/burgers.gd, eaten_from)
+static func _piled(it: Item) -> bool:
+	var b := it.kitchen.get_node_or_null("Burger") if it.kitchen else null
+	return b != null and b.towers.all.has(it.id)
+
+
+static func _tear(it: Item, whole: Mesh, face: MeshInstance3D, share: float) -> void:
+	var s := shape(it)
+	var i := it.skin.transform.affine_inverse()
+	var t := Torn.new()
+	t.from = i * (s.from as Vector3)
+	var along: Vector3 = i * (s.to as Vector3) - t.from
+	t.way = along.normalized()
+	t.side = (i.basis * t.way.cross(s.up)).normalized()
+	t.up = t.side.cross(t.way).normalized()
+	t.deep = along.length() * share
+	t.turn = fposmod(share * 2.7, 1.0)
+	var box := whole.get_aabb()
+	t.high = absf(box.size.dot(t.up.abs())) * 0.5
+	t.middle = (box.get_center() - t.from).dot(t.up)
+	var two := t.meshes(whole)
+	it.skin.mesh = two[0]
+	if face == null:
+		face = MeshInstance3D.new()
+		face.name = "Face"
+		face.material_override = _crumb()
+		it.skin.add_child(face)
+	face.mesh = two[1]
+
+
+static func _crumb() -> ShaderMaterial:
+	if _look == null:
+		_look = ShaderMaterial.new()
+		_look.shader = preload("res://travelers/crumb.gdshader")
+	return _look
