@@ -6,6 +6,7 @@ extends Node3D
 const MOODS := ["rest", "press", "reach", "fist", "steady", "squeeze", "busy"]      # busy: a friend's, loose fingers like at rest, but it works. See FlatHands.busy()
 const CATCH := 0.10              # seconds a hand takes to settle on what it grabs
 const LEAVE := 0.24              # and to come away from what it held
+const LEANS := 0.40              # radians a full cup may lean while it turns in the hand
 const PALM := Vector3(0, -0.045, -0.030)      # about where the middle of a held thing is, seen from the hand
 const WRIST := Vector3(0, 0, 0.054)
 const FORE := 0.276              # wrist to elbow, metres
@@ -50,6 +51,8 @@ var _grip_from := Transform3D()
 var _shift := 1.0
 var _turns := false              # the thing turns in the hand, see shift()
 var _shift_long := 0.3
+var _leant := 0.0                # how far it leant when that began
+var _level := 0.0                # so long it is still kept from tipping over while it turns
 var _fit := PackedFloat32Array()
 var _fit_key := ""
 var _bar := {}                   # the handle it has closed round, see Grips.handle
@@ -187,6 +190,8 @@ func shift(to: Transform3D, secs: float, turns := false) -> void:
 		_roll = Quaternion()
 		_shift = 0.0
 		_shift_long = maxf(secs, 0.05)
+		_leant = held.drawn().basis.y.angle_to(Vector3.UP)
+		_level = 0.9 if _leant < 0.9 and _spills() else 0.0
 		_take_bar(_hold())
 		_grab = 1.0
 		if _bar.is_empty():
@@ -209,20 +214,43 @@ func shift(to: Transform3D, secs: float, turns := false) -> void:
 
 
 func shifting(dt: float) -> void:
-	if held and _shift < 1.0:
-		_shift = minf(1.0, _shift + dt / _shift_long)
-		grip = _hold()
-		if _shift < 1.0 and _turns:                            # seen from the hand: the thing turns, and its middle comes straight to where it will be
-			var e := smoothstep(0.0, 1.0, _shift)
-			var from := _grip_from.affine_inverse()
-			var to := grip.affine_inverse()
-			var mid := held.shapes_middle()
-			var b := Basis(from.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), e))
-			grip = Transform3D(b, (from * mid).lerp(to * mid, e) - b * mid).affine_inverse()
-		elif _shift < 1.0:                                     # round the thing, not through it
-			var e := smoothstep(0.0, 1.0, _shift)
-			var b := Basis(_grip_from.basis.get_rotation_quaternion().slerp(grip.basis.get_rotation_quaternion(), e))
-			grip = Transform3D(b, (_grip_from * PALM).lerp(grip * PALM, e) - b * PALM)
+	if held == null or _shift >= 1.0 and _level <= 0.0:
+		return
+	_shift = minf(1.0, _shift + dt / _shift_long)
+	grip = _hold()
+	if _shift < 1.0 and _turns:                                # seen from the hand: the thing turns, and its middle comes straight to where it will be
+		var e := smoothstep(0.0, 1.0, _shift)
+		var from := _grip_from.affine_inverse()
+		var to := grip.affine_inverse()
+		var mid := held.shapes_middle()
+		var b := Basis(from.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), e))
+		grip = Transform3D(b, (from * mid).lerp(to * mid, e) - b * mid).affine_inverse()
+	elif _shift < 1.0:                                         # round the thing, not through it
+		var e := smoothstep(0.0, 1.0, _shift)
+		var b := Basis(_grip_from.basis.get_rotation_quaternion().slerp(grip.basis.get_rotation_quaternion(), e))
+		grip = Transform3D(b, (_grip_from * PALM).lerp(grip * PALM, e) - b * PALM)
+	if _level > 0.0 and aim:
+		_keep_level(dt)
+
+
+## hand and thing turn at the same time, and between two ways of standing upright it would lean far over: a bunch of mint would lose its leaves, a cup its tea
+func _keep_level(dt: float) -> void:
+	_level -= dt
+	var t: Transform3D = aim * grip.affine_inverse()
+	var off := t.basis.y.angle_to(Vector3.UP)
+	var most := lerpf(maxf(LEANS, _leant), LEANS, _shift)
+	if off < most:
+		if _shift >= 1.0:
+			_level = 0.0
+		return
+	var r := Basis(t.basis.y.cross(Vector3.UP).normalized(), off - most)
+	var p: Vector3 = aim * PALM
+	grip = Transform3D(r * t.basis, p + r * (t.origin - p)).affine_inverse() * aim
+
+
+## something falls or runs out of it when it is tipped
+func _spills() -> bool:
+	return held.card.has("dry") or not held.cargo.is_empty() or held.kitchen.ask("pours", held) or held.kitchen.ask("strews", held)
 
 
 ## The grip whoever moves the thing should put this hand at. While the thing turns in the hand, the hand is already where it will be
@@ -241,8 +269,9 @@ func turning() -> bool:
 
 ## it is where it was going to turn to, now
 func turned() -> void:
-	if turning():
+	if turning() or _level > 0.0:
 		_shift = 1.0
+		_level = 0.0
 		grip = _hold()
 
 
