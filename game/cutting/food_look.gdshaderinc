@@ -29,6 +29,7 @@ uniform vec3 done_tint : source_color = vec3(0.86, 0.72, 0.46);
 uniform float browns = 0.0;             // 0: done is a deeper raw colour .. 1: the raw colour is gone, dark and light parts get their own
 uniform vec3 done_dark : source_color = vec3(0.36, 0.22, 0.14);
 uniform vec3 done_light : source_color = vec3(0.80, 0.66, 0.50);
+uniform float fibres = 0.0;             // cooked meat: bundles of fibres with dark seams between them. 1: beef and lamb, there the fat stays pale. Less: chicken, no fat
 uniform float over = 0.0;               // 0: just done .. 1: cooked far too long
 uniform vec3 over_tint : source_color = vec3(0.97, 0.95, 0.90);
 uniform float over_pale = 0.45;         // how much of its colour is gone by then
@@ -202,9 +203,9 @@ vec3 egg_inside(vec3 p) {
 	float t = yolk_t(p);
 	vec3 spot = floor(p * 900.0);
 	float grain = fract(sin(dot(spot, vec3(12.99, 78.23, 37.72))) * 43758.55);
-	vec3 white = mix(vec3(0.80, 0.745, 0.64), vec3(0.86, 0.81, 0.71), smoothstep(1.0, 1.5, t));
-	vec3 set = mix(vec3(0.85, 0.50, 0.10), vec3(0.93, 0.62, 0.19), grain);
-	vec3 jam = mix(vec3(0.66, 0.15, 0.0), vec3(0.80, 0.26, 0.004), smoothstep(0.0, 0.9, t));
+	vec3 white = mix(vec3(0.660, 0.653, 0.622), vec3(0.720, 0.713, 0.685), smoothstep(1.0, 1.5, t));      // cooler than it is: every light here is a flame
+	vec3 set = mix(vec3(0.74, 0.49, 0.12), vec3(0.82, 0.59, 0.20), grain);
+	vec3 jam = mix(vec3(0.66, 0.285, 0.012), vec3(0.75, 0.375, 0.030), smoothstep(0.0, 0.9, t));
 	vec3 y = mix(set, jam, yolk_soft(p));
 	y = mix(y, vec3(0.36, 0.36, 0.22), smoothstep(0.90, 0.99, t) * over * 0.8);      // boiled for ever: a grey edge
 	return mix(y, white, smoothstep(0.985, 1.015, t));
@@ -274,6 +275,39 @@ vec3 inside(vec3 p) {
 	return PAINT((at + vec2(0.0, 128.0)) / 256.0).rgb;
 }
 
+// Beef that is done. raw: its raw colour here, that tells lean from fat; cut: a cut face, there you see the ends of its bundles
+vec3 beef_done(vec3 p, vec3 raw, float cut) {
+	float l = dot(raw, vec3(0.45, 0.35, 0.20));
+	float red = step(0.95, fibres);
+	float fat = smoothstep(0.19, 0.36, l) * red;
+	vec3 q = floor(p * 1300.0) / 1300.0;
+	vec2 w = lies ? q.xy : q.xz;
+	float along = lies ? q.z : q.y;
+	w += 0.0026 * vec2(sin(w.y * 95.0 + along * 40.0), sin(w.x * 80.0 + along * 30.0)) + 0.0006 * sin(w.yx * 420.0);
+	w = vec2(w.x + 0.45 * w.y, w.y - 0.45 * w.x) / mix(vec2(0.0150, 0.0040), vec2(0.0125, 0.0024), red);           // longer than thick, all lying the same way
+	vec2 base = floor(w);
+	float a = 9.0;
+	float b = 9.0;
+	float one = 0.0;
+	for (int i = 0; i < 9; i++) {
+		vec2 c = base + vec2(float(i % 3), float(i / 3)) - 1.0;
+		vec2 h = fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))) * 43758.55);
+		float d = length(c + 0.15 + 0.7 * h - w);
+		if (d < a) {
+			b = a;
+			a = d;
+			one = h.x;
+		} else if (d < b) {
+			b = d;
+		}
+	}
+	float seam = 1.0 - smoothstep(0.04, 0.26, b - a);
+	float speck = fract(sin(dot(q, vec3(12989.0, 78233.0, 37719.0))) * 43.758);
+	float light_ = mix(0.22, mix(0.62 + 0.38 * one - 0.50 * seam * one, 0.16 + 0.66 * one * one - 0.34 * seam, red) + 0.14 * (speck - 0.5), cut);
+	vec3 lean = mix(done_dark, done_light, clamp(light_, 0.0, 1.0));
+	return mix(lean, vec3(0.70, 0.60, 0.43) * (0.90 + 0.14 * speck), fat * 0.96);
+}
+
 void fragment() {
 	vec3 c;
 	float shine = wet;
@@ -296,9 +330,15 @@ void fragment() {
 	} else {
 		c = PAINT(peeled ? vec2(0.512 + 0.476 * fract(UV.x * 5.0), 0.512 + 0.948 * UV.y) : UV).rgb;
 		shine = max(shine, peeled ? 0.35 : gloss);
+#ifdef YOLK
+		c *= vec3(0.96, 0.98, 1.06);
+#endif
 	}
 #endif
 	vec3 done = mix(done_dark, done_light, smoothstep(0.02, 0.70, dot(c, vec3(0.45, 0.35, 0.20))));
+	if (fibres > 0.0) {
+		done = mix(done, beef_done(place, c, UV.x < -0.5 ? 1.0 : 0.0), fibres);
+	}
 	float much = cooked;
 #ifdef CRUST
 	float glazed;
@@ -395,7 +435,9 @@ void fragment() {
 	}
 #ifndef LOAF
 #ifndef CRUST
+#ifndef YOLK
 	c *= 1.0 - 0.28 * smoothstep(0.45, 0.80, dot(c, vec3(0.3, 0.5, 0.2)));      // pale insides held up to a lantern must not turn to neon yellow
+#endif
 #endif
 #endif
 	EMISSION = (c * vec3(1.0, 0.88, 0.70) + 0.03) * 0.34 * lit;
@@ -415,5 +457,8 @@ void fragment() {
 #endif
 #ifndef LOAF
 	IRRADIANCE = vec4(warmth, 1.0);
+#endif
+#ifdef YOLK
+	IRRADIANCE = vec4(warmth * vec3(1.15, 1.75, 2.9), 1.0);   // brown light in the shade made a clean egg look like clay
 #endif
 }

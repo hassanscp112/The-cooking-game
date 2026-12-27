@@ -173,5 +173,8 @@ void light() {
 	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * clamp(d * 0.75 + 0.25, 0.0, 1.0) / PI;
 	vec3 h = normalize(LIGHT + VIEW);
 	float moon = LIGHT_IS_DIRECTIONAL ? 1.0 : 0.0;             // as wide as the lantern's its blue light would make a bowl of soup grey
-	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * pow(max(dot(NORMAL, h), 0.0), mix(60.0, 500.0, moon)) * vec3(0.13, 0.12, 0.15);
+	// in a bowl a wide light would lie over all of it, and white over brown is mauve: broth looked like wine
+	float tight = mix(120.0, 260.0, 1.0 - smoothstep(0.065, 0.12, wide));
+	vec3 tone = mix(vec3(0.13, 0.12, 0.15), vec3(0.15, 0.115, 0.065), smoothstep(0.12, 0.42, cloud));
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * pow(max(dot(NORMAL, h), 0.0), mix(tight, 500.0, moon)) * tone;
 }
