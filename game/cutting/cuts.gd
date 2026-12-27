@@ -859,6 +859,9 @@ func _split(food: Food, dir: Vector3, d: float, id: int, over: bool, who: int, p
 	var was := food.mid
 	var at := food.global_transform
 	var piece := _sprout(food, go, id, who)
+	if food.cuts == 0 and food.traits.get("paper", false) and not _retold and not food.on_body:      # its dry paper is off before the first slice falls
+		flakes.throw(at * food.heart(), food.traits, food.kind)
+		Sfx.play("garlic", at.origin, 0.35, 1.15)
 	food.cuts += 1
 	food.kept = Time.get_ticks_msec() + 1500
 	piece.kept = food.kept

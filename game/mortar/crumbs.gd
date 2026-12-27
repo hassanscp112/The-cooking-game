@@ -4,7 +4,7 @@ extends Node3D
 ## How they roll about in a vessel is in mash.gd; in the air they fly on their own here.
 ## All of one shape are one picture for the graphics card, in all vessels together. Only those that moved are written anew.
 
-const SHAPES := ["ball", "pea", "seed", "pod", "clove", "half", "shard", "lump", "flake", "shell", "leaf", "nut", "heap", "speck", "strand", "crust", "cluster", "tuft"]
+const SHAPES := ["ball", "pea", "seed", "pod", "clove", "half", "shard", "lump", "flake", "shell", "leaf", "nut", "heap", "speck", "strand", "crust", "cluster", "tuft", "petal"]
 const HEAP := 12                                             # this one is round, not long
 const MANY := 260                                            # of one shape, everywhere together
 const MANY_SPECKS := 1000
@@ -499,6 +499,30 @@ static func _tuft() -> ArrayMesh:
 			s.set_uv(one[Mesh.ARRAY_TEX_UV][i])
 			s.set_uv2(Vector2(0, 0.42 * (1.0 - up) * float(k % 3 != 0)))
 			s.add_vertex(at + b * (one[Mesh.ARRAY_VERTEX][i] * Vector3(0.36, 0.42, 0.50)))
+	return s.commit()
+
+
+## A piece out of one coat of an onion: a bent strip, outside its skin, inside white, thinner towards its ends, a dark line along its edges
+static func _petal() -> ArrayMesh:
+	var at := func(u: float, v: float, back: float) -> Vector3:
+		var w := 1.0 - 0.42 * v * v
+		var n := Vector2(5.4 * v / 5.2, 1.0).normalized()    # where it looks: along its bend, and up
+		return Vector3(u * 1.30 * w, 2.7 * (1.0 - v * v) - 1.5 - 0.30 * u * u - n.y * 0.55 * w * back, v - n.x * 0.10 * back)
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var us := [-1.0, -0.84, 0.84, 1.0]
+	for back: float in [0.0, 1.0]:
+		for i in 3:
+			for j in 6:
+				var q: Array[Vector2] = []
+				for c: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+					q.append(Vector2(us[i + c.x], (j + c.y) / 3.0 - 1.0))
+				for c: int in ([0, 1, 2, 0, 2, 3] if back == 0.0 else [0, 2, 1, 0, 3, 2]):
+					var v := q[c].y
+					s.set_normal((Vector3(q[c].x * 0.45, 1.0, 1.05 * v)).normalized() * (1.0 - 2.0 * back))
+					s.set_uv(Vector2(0.5 + q[c].x * 0.46, 0.5 + v * 0.46))
+					s.set_uv2(Vector2(back, 1.0 if i != 1 else -1.0))
+					s.add_vertex(at.call(q[c].x, v, back))
 	return s.commit()
 
 

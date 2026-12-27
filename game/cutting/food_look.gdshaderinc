@@ -40,6 +40,9 @@ uniform bool seared = false;            // it has been in a pan or over a fire: 
 uniform mat3 sides = mat3(1.0);         // how that box lies in it
 uniform vec3 brown_to = vec3(0.0);      // the sides that look along the box's axes
 uniform vec3 brown_from = vec3(0.0);    // and the other three
+uniform bool chars = false;             // its skin has a picture of its own for when it is burnt black, for the same places as `paint`. a: how wet
+uniform sampler2D burnt : source_color, filter_nearest, repeat_disable;
+uniform float sinks = 0.0;              // and then it falls in, metres: from above and from its sides, what it lies on stays
 uniform vec3 box_mid = vec3(0.0);       // the middle of that box, from this piece's own zero
 uniform vec3 box_half = vec3(1.0);
 uniform float shrink = 1.0;             // its water has gone: so much smaller
@@ -159,6 +162,12 @@ void vertex() {
 	way = NORMAL;
 	VERTEX *= 1.0 - 0.05 * over;                            // soft and slumped: its edges are not straight any more
 	VERTEX += (sin(place.yzx * 260.0 + place.zxy * 170.0) + 0.6 * sin(place.zxy * 610.0)) * 0.0011 * over;
+	if (sinks > 0.0) {
+		float soft = seared ? smoothstep(3.6, 5.4, dot(brown_to + brown_from, vec3(1.0))) : float(!chars);
+		float down = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz).y;
+		float dent = 0.62 + 0.38 * sin(place.z * 88.0 + 2.0 * sin(place.x * 90.0)) * sin(atan(place.y - 0.036, place.x) * 3.0 + place.z * 40.0);
+		VERTEX -= NORMAL * sinks * soft * dent * smoothstep(-0.75, 0.55, down);
+	}
 	if (gape != 0.0) {
 		float up = max(dot(place, edge.xyz) - edge.w, 0.0);
 		VERTEX += blade.xyz * min(up * gape, gape_most);
@@ -348,6 +357,12 @@ void fragment() {
 		c = browned(c, b, grain);
 		c += vec3(0.050, 0.043, 0.038) * smoothstep(0.90, 1.10, b) * (1.0 - smoothstep(0.0, 0.40, abs(blotch))) * (0.3 + 1.4 * grain);     // coal is grey where it cracks
 		shine = max(shine * (1.0 - smoothstep(0.05, 0.4, b)), glaze(b, wet) * 0.8);
+		if (chars && UV.x > -0.5) {
+			vec4 coal = texture(burnt, UV);
+			float all = smoothstep(0.62, 0.92, b + 0.25 * (dot(coal.rgb, vec3(0.5)) - 0.1));
+			c = mix(c, coal.rgb, all);
+			shine = max(shine, coal.a * all);
+		}
 	}
 #ifdef CRUST
 	float crisp = 0.0;

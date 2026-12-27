@@ -1,6 +1,6 @@
 class_name Flakes
 extends MultiMeshInstance3D
-## Dry paper that flies up when a bulb of garlic bursts, sails down, lies there for a moment and is gone. Everybody has their own: they are only to
+## Dry paper that flies up when a bulb of garlic bursts or an onion gets its first cut, sails down, lies there for a moment and is gone. Everybody has their own: they are only to
 ## look at. All of them are drawn at once.
 
 const MOST := 48
@@ -63,8 +63,8 @@ static func _scrap() -> ArrayMesh:
 	return m
 
 
-func throw(at: Vector3, traits: Dictionary) -> void:
-	(material_override as ShaderMaterial).set_shader_parameter("paint", load(traits.paint))
+func throw(at: Vector3, traits: Dictionary, kind := "") -> void:
+	(material_override as ShaderMaterial).set_shader_parameter("paint", load(traits.get("paint", "res://assets/food/%s.png" % kind)))
 	var ground := kitchen.top_at(Vector2(at.x, at.z))
 	for it in kitchen.items:
 		if it.kind == "board" and Vector2(it.global_position.x - at.x, it.global_position.z - at.z).length() < 0.2:
