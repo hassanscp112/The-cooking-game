@@ -11,7 +11,7 @@ const MODEL := "res://roast/roast.glb"
 const FOOT := Vector3(-1.225, 0, -0.770)     # the same numbers as in tools/art/roast.py: where the pole stands, seen from the ground under its hook
 const TIP := 1.66                            # how high the cord is tied to it
 const PEG := Vector3(-0.742, 1.240, -0.590)  # where a string hangs on its peg
-const CORD := 0.46
+const CORD := 0.38
 const BOW := -0.109                          # inside of the hook's lower bend, from the hook's own zero
 const LOOP := 0.070                          # from there down to the middle of the string round the shank
 const STRING := 0.0205                       # and how thick a shank that string was made for
@@ -20,7 +20,7 @@ const SWING := Vector2(0.0, 0.52)            # radians: the hook right beside th
 const START := 0.25
 const STIFF := 0.075                         # what the cord turns back with, for every radian it is wound
 const DRAG := 0.022
-const BESIDE := 0.87                         # the pan stands at least so far from the middle of the fire: it has to stay outside of its stones
+const BESIDE := 0.94                         # the pan stands at least so far from the middle of the fire: it has to stay outside of its stones
 const HOOK := 39280                          # numbers, see README.md in game/
 const PAN := 39281
 const BRUSH := 39283
@@ -33,11 +33,14 @@ const CRUMB := 0.008                         # what is lighter than this falls i
 const STEP := 0.12
 const TELL := 0.25
 const JUDGE := 0.5
-const SPEED := 1.15                          # it is thinner than a whole animal, and the fire is close: brown after some two and a half minutes
-const INWARDS := 0.45                        # and close to it the skin is dark before the middle is warm. That is what the pole is for
+const HOT := 1.45                             # it hangs beside the stones, and they give back what they got: so much more than the bare flames
+const SPEED := 1.30                          # it is thinner than a whole animal, and the fire is close: brown after some two and a half minutes
+const INWARDS := 0.90                        # and close to it the skin is dark before the middle is warm. That is what the pole is for
 const LINE := [Vector3(-1.276, -0.05, -0.802), Vector3(-1.068, 0.727, -0.664), Vector3(-0.79, 1.199, -0.514), Vector3(-0.46, 1.526, -0.287), Vector3(0.076, 1.66, 0.048)]      # the pole itself
 const STONE := Vector3(0.17, 0.098, -0.32)   # the flat one the brush lies on, seen from the pole's foot
 const FALLS := 0.42                          # seconds from the knife into the pan
+const GLOW := Vector2(0.5, 1.3)              # so much of the flames' light lies on its side: raw meat gets little of it, or it is as red as paint
+const LOOK := Vector2(0.70, 0.38)            # so close and so low one looks at it
 const EVEN := 0.45                           # so much of the heat goes up and down in it: its foot must not be coal when its top is golden
 
 var kitchen: Kitchen
@@ -249,6 +252,21 @@ func meant(hit: Dictionary, head: Vector3) -> bool:
 	var far := (hit.position as Vector3) - head
 	var near := Geometry3D.get_closest_points_between_segments(head, hit.position, top + Vector3.DOWN * 0.08, Vector3(top.x, minf(low + 0.03, top.y - 0.09), top.z))
 	return near[0].distance_to(near[1]) < BESIDES and (near[0] - head).length() < far.length() - 0.05
+
+
+## Who stands before it and looks at it goes closer and lower, as in the jobs that are done on it: from up there it is a thing over the ground, from here
+## it is a roast (see input/flat_hands.gd)
+func peeks(c: Cook, hit: Dictionary, already: bool) -> Dictionary:
+	if hung == null or not meant(hit, c.head):
+		return {}
+	var low := INF
+	for l in parts():
+		low = minf(low, l.low())
+	var at_ := hook.global_position
+	at_.y = lerpf(low, _bow().origin.y, 0.5)
+	if Vector2(at_.x, at_.z).distance_to(c.place) > (1.75 if already else 1.55):
+		return {}
+	return {at = at_, near = LOOK.x, low = LOOK.y}
 
 
 ## where the string goes round a part: [the place in the whole part, how thick it is there]
@@ -719,6 +737,10 @@ func speed() -> float:
 	return SPEED * (1.7 if hung is Animal else 1.0)
 
 
+static func _heat(place: Vector3, facing := Vector3.ZERO) -> float:
+	return minf(1.0, Heat.camp(place, facing) * HOT)
+
+
 func _cook(l: Limb, secs: float) -> void:
 	var n := l.net
 	var at_ := l.global_transform * Transform3D(Basis(), -(l.form * l.mid))
@@ -729,15 +751,15 @@ func _cook(l: Limb, secs: float) -> void:
 	heats.resize(RoastCrust.ALONG)
 	var mean := 0.0
 	for j in RoastCrust.ALONG:
-		heats[j] = Heat.camp(at_ * n.edge(j, down))
+		heats[j] = _heat(at_ * n.edge(j, down))
 		mean += heats[j] / RoastCrust.ALONG
 	for j in RoastCrust.ALONG:
 		heats[j] = lerpf(heats[j], mean, EVEN)
 	var whole := l.on_body as Animal
-	l.crust.cook(n, secs, heats, down, func(i: int) -> bool: return whole == null or not is_instance_valid(whole.limbs[i]) or whole.limbs[i].on_body != whole, INWARDS)
+	l.crust.cook(n, secs, heats, down, func(i: int) -> bool: return whole == null or not is_instance_valid(whole.limbs[i]) or whole.limbs[i].on_body != whole, INWARDS * (0.5 if whole else 1.0))
 	l.crust.show()
-	l.sear(secs * RoastCrust.haste, at_, Heat.camp)
-	l.set_fire(l.crust.hot * 0.6)
+	l.sear(secs * RoastCrust.haste, at_, _heat)
+	l.set_fire(l.crust.hot * lerpf(GLOW.x, GLOW.y, smoothstep(0.0, 0.3, l.crust.brown_all())), to.normalized(), 0.55)
 	# fat that has gone clear runs down and drips off where it hangs lowest
 	_fat += l.crust.hot * secs * 0.75 * smoothstep(0.06, 0.32, l.crust.brown_all())
 	if _fat > 0.6:
@@ -928,7 +950,7 @@ func _wet_pan(dt: float) -> void:
 	_tumble.now = pan.drawn()
 	_pool.frame(_tumble.now, ml, Vector3.ZERO, dt)
 	if _pool.visible:
-		_pool.look(b.colour(), 0.12, 0.35 if _pan_near() else 0.0, [] as Array[Vector4], 0.0, 0.25)
+		_pool.look(b.colour(), 0.12, 0.25 if _pan_near() else 0.0, [] as Array[Vector4], 0.0, 0.06)
 
 
 func _pan_near() -> bool:
@@ -968,11 +990,10 @@ func _drop_in(piece: Limb) -> void:
 		return
 	piece.let_go()
 	var to := _room(piece)
-	var out := piece.global_transform * piece.heart() - hook.global_position
-	out = Vector3(out.x, 0, out.z).normalized()
-	piece.home = Transform3D(Basis(Quaternion(out, Vector3.UP)) * piece.global_basis if out else piece.global_basis, to)
+	var up := (piece.global_basis * piece.cut_side()).normalized()
+	piece.home = Transform3D(Basis(Quaternion(up, Vector3.UP)) * piece.global_basis if up else piece.global_basis, to)
 	piece.fly(Vector3.ZERO, Vector3.ZERO)
-	piece.leap(to, FALLS, Vector3.ZERO, 0.03, piece.home.basis.orthonormalized())      # it turns over on the way and lands with its crust up
+	piece.leap(to, FALLS, Vector3.ZERO, 0.03, piece.home.basis.orthonormalized())      # it turns over on the way and lands flat, what the knife uncovered looks up: pink, with a brown rim
 
 
 func _room(piece: Limb) -> Vector3:

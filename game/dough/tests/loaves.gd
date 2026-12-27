@@ -417,7 +417,7 @@ func _by_the_fire() -> void:
 	var t := 0.0
 	var then := Vector2.ZERO
 	var most := 0.0
-	while t < 60.0 and it.baking.heart < 1.5:
+	while t < 120.0 and it.baking.sum_up().y < 0.13:
 		await wait(0.5)
 		t += 0.5
 		if not is_instance_valid(it) or it.is_queued_for_deletion() or k.thing(it.id) == null:

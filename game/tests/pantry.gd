@@ -114,7 +114,7 @@ func _many() -> void:
 
 func _starting_over() -> void:
 	var it: Item = await from_crate("mushroom")
-	await stand(0.0, -1.00, Vector3(0.0, 1.0, 0.30))
+	await stand(0.0, -1.00, Vector3(0.0, 1.0, 0.42))         # past the ladle that lies across the pot
 	await click()
 	await wait(1.0)
 	check("a mushroom from the crate lies on the table", is_instance_valid(it) and it.global_position.y > 0.9 and not it.shelved and it.holders.is_empty(), it)

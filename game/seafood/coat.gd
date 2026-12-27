@@ -2,26 +2,30 @@ class_name Coat
 extends RefCounted
 ## The sauce on an open carp: a map that knows for every place how many millimetres lie there and in what colour. A brush puts on a thin coat with
 ## the lines of its hairs, a spoon a thick one that is pushed along and leaves a low ridge at its side, and what is poured runs apart.
+## Tamarind is no coat but a film: it lies on the meat like dark varnish, and what is under it shows through.
 ## Places are metres in the open fish: x across from its middle, y along it from the front. Drawn by carp.gdshader.
 
 const W := 64                            # dots along the fish
 const H := 64                            # and across
 const LONG := 0.324                      # what the map covers, metres
 const WIDE := 0.330
+const BYTES := W * H * 7                 # what pack() makes
 const DX := WIDE / H
 const DY := LONG / W
+const FILM := 0.30                       # so many millimetres of tamarind are a full stroke
 const MOST := 8.0                        # millimetres for a full dot, as in fold.gdshaderinc
 
 var mm := PackedFloat32Array()
 var hue := PackedByteArray()             # r, g, b
 var pulp := PackedFloat32Array()         # 0 smooth .. 1 full of onion and tomato
 var dried := PackedFloat32Array()        # 0 just put on .. 1 dried on .. 2 burnt
+var film := PackedFloat32Array()         # tamarind, 0 none .. 1 as dark as it gets
 var changed := true
 var _tex: ImageTexture
 
 
 func _init() -> void:
-	for a: PackedFloat32Array in [mm, pulp, dried]:
+	for a: PackedFloat32Array in [mm, pulp, dried, film]:
 		a.resize(W * H)
 	hue.resize(W * H * 3)
 
@@ -49,7 +53,9 @@ func colour(p: Vector2) -> Color:
 
 ## it goes with the bite
 func scrape(p: Vector2, r: float) -> void:
-	_blot(p, r, func(i: int, k: float) -> void: mm[i] *= 1.0 - minf(1.0, k * 2.4))
+	_blot(p, r, func(i: int, k: float) -> void:
+		mm[i] *= 1.0 - minf(1.0, k * 2.4)
+		film[i] *= 1.0 - minf(1.0, k * 2.4))
 	changed = true
 
 
@@ -149,6 +155,28 @@ func stroke(from: Vector2, to: Vector2, ml: float, c: Color, how_pulpy: float, r
 	changed = true
 
 
+## Tamarind, put on with the brush or a spoon. The first stroke is dark already, with the lines of the hairs in it, and a second one fills them
+func varnish(from: Vector2, to: Vector2, ml: float, r: float, streaks: float) -> void:
+	var way := to - from
+	var far := way.length()
+	way = way / far if far > 0.0001 else Vector2(1, 0)
+	var side := way.orthogonal()
+	var steps := maxi(1, ceili(far / 0.006))
+	var some := minf(1.0, ml / (2.0 * r * maxf(far, 0.004) * 1000.0) / FILM) * minf(1.0, maxf(far, 0.004) / steps / r * 2.2)
+	for s in steps:
+		_blot(from.lerp(to, (s + 1.0) / steps), r * 1.08, func(i: int, k: float) -> void:
+			var line := (middle(i).dot(side) + 0.5) * 210.0
+			var hair := 0.5 + 0.5 * sin(line * 2.1 + 3.0 * sin(line * 0.63 + middle(i).dot(way) * 9.0))
+			film[i] += (1.0 - film[i]) * some * minf(1.0, k * 3.0) * lerpf(1.0, 0.22 + 1.0 * hair, streaks))
+	changed = true
+
+
+## and where it runs down in a stream
+func soak(p: Vector2, ml: float, r := 0.022) -> void:
+	_blot(p, r, func(i: int, k: float) -> void: film[i] += (1.0 - film[i]) * minf(1.0, ml * k * 0.9))
+	changed = true
+
+
 ## the round back of a spoon takes along what is too much, and what gives way makes a ridge beside it
 func _push(p: Vector2, way: Vector2, side: Vector2, r: float) -> void:
 	var take := {}
@@ -180,7 +208,7 @@ func bake(heat: PackedFloat32Array, dt: float) -> void:
 	changed = true
 
 
-## for the shader: two pictures over each other. Above r, g, b and how thick, below how dry and how pulpy
+## for the shader: two pictures over each other. Above r, g, b and how thick, below how dry, how pulpy and the film of tamarind
 func picture() -> ImageTexture:
 	if changed or _tex == null:
 		changed = false
@@ -195,6 +223,7 @@ func picture() -> ImageTexture:
 			k += W * H * 4
 			a[k] = clampi(int(dried[i] * 127.5), 0, 255)
 			a[k + 1] = clampi(int(pulp[i] * 255.0), 0, 255)
+			a[k + 2] = clampi(int(film[i] * 255.0), 0, 255)
 			a[k + 3] = 255
 		var im := Image.create_from_data(W, H * 2, false, Image.FORMAT_RGBA8, a)
 		if _tex == null:
@@ -206,18 +235,19 @@ func picture() -> ImageTexture:
 
 func pack() -> PackedByteArray:
 	var out := PackedByteArray()
-	out.resize(W * H * 6)
+	out.resize(BYTES)
 	for i in W * H:
 		out[i] = clampi(int(mm[i] * 18.0 + 0.5), 0, 255)
 		out[W * H + i] = clampi(int(pulp[i] * 255.0), 0, 255)
 		out[W * H * 2 + i] = clampi(int(dried[i] * 127.5), 0, 255)
 		for q in 3:
 			out[W * H * (3 + q) + i] = hue[i * 3 + q]
+		out[W * H * 6 + i] = clampi(int(film[i] * 255.0), 0, 255)
 	return out
 
 
 func unpack(d: PackedByteArray) -> void:
-	if d.size() != W * H * 6:
+	if d.size() != BYTES:
 		return
 	for i in W * H:
 		mm[i] = d[i] / 18.0
@@ -225,6 +255,7 @@ func unpack(d: PackedByteArray) -> void:
 		dried[i] = d[W * H * 2 + i] / 127.5
 		for q in 3:
 			hue[i * 3 + q] = d[W * H * (3 + q) + i]
+		film[i] = d[W * H * 6 + i] / 255.0
 	changed = true
 
 
@@ -234,4 +265,5 @@ func copy() -> Coat:
 	c.hue = hue.duplicate()
 	c.pulp = pulp.duplicate()
 	c.dried = dried.duplicate()
+	c.film = film.duplicate()
 	return c

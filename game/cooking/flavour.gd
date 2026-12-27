@@ -129,6 +129,11 @@ static func muddy(feels: Dictionary) -> float:
 	return clampf((loud.size() - 4) * 0.35 + 0.3, 0.0, 1.0) * (1.0 - smoothstep(1.4, 2.4, leads))
 
 
+## sweet things need no salt: a carrot, honey. A steak does, however sweet its brown crust is
+static func needs_salt(met: Dictionary) -> bool:
+	return met.salt < BLAND and (met.get("sweet", 0.0) < 1.5 or met.get("sweet", 0.0) <= met.get("savoury", 0.0))
+
+
 ## the one thing somebody would say after the first spoon, the worst first. "good" when there is nothing to say
 static func first_word(met: Dictionary, mud := 0.0) -> String:
 	if met.salt > TOO_SALTY:
@@ -143,6 +148,6 @@ static func first_word(met: Dictionary, mud := 0.0) -> String:
 			worst = t[0]
 	if worst != "good":
 		return worst
-	if met.salt < BLAND and met.sweet < 1.5:
+	if needs_salt(met):
 		return "bland"
 	return "muddy" if mud > MUDDY else "good"

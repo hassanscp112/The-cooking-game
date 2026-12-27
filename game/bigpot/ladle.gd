@@ -11,6 +11,9 @@ const RIM := 0.774
 const EDGE := 0.520              # the inner edge of the rim, which the shaft leans on
 const RESTS := 0.380             # how high its bowl is over the ground when it lies on the bottom
 const ASIDE := 0.55              # let go, it leans so much farther to the side, radians: out of the way of bowls and buckets
+const HIGH := 0.44               # held, the shaft goes through a place so high over the rim, before your chest,
+const UPRIGHT := 0.25            # and so far from the middle: it stands steep, you stir from above
+const BESIDE := 0.72             # to your right by so much, radians: beside your hood, and you see past it into the pot
 const PUSH := 1.9                # what one cook can do, metres a second in a second
 const SOUP := 2.8                # how hard the soup holds on to it
 const LEAD := 0.22               # pulled as hard as one can when the hands are this far ahead
@@ -270,8 +273,8 @@ func _stand(dt: float) -> void:
 	_deep = lerpf(_deep, lerpf(RESTS, want, e), 1.0 - exp(-9.0 * dt)) if dt > 0.0 else RESTS
 	var bowl := Vector3(p.x, _deep, p.y)
 	var lies := Vector3(_over.x * EDGE, RIM + THICK, _over.y * EDGE)
-	var hold := Vector2(lean.x, lean.y) * 0.46 + p * 0.55
-	var q := lies.lerp(Vector3(hold.x, RIM + 0.17, hold.y), e)
+	var hold := lean * UPRIGHT + p * 0.50
+	var q := lies.lerp(Vector3(hold.x, RIM + HIGH, hold.y), e)
 	q = _over_the_rim(bowl, q)
 	var flat := Vector2(q.x - bowl.x, q.z - bowl.z)
 	if flat.length() > 0.03:
@@ -304,10 +307,10 @@ static func _turned(from: Vector2, to: Vector2, much: float) -> Vector2:
 	return from.rotated(from.angle_to(to) * much).normalized()
 
 
-## the side of the pot where this cook holds it: a little to the right of the cook, so that the shaft doesn't end in the hood
+## the side of the pot where this cook holds it, to the right of the cook
 func _side_of(c: Cook) -> Vector2:
 	var d := Vector2(c.place.x - pot.global_position.x, c.place.y - pot.global_position.z).normalized()
-	return d.rotated(-0.36) if d != Vector2.ZERO else _over
+	return d.rotated(-BESIDE) if d != Vector2.ZERO else _over
 
 
 # ---------------------------------------------------------------- where the hands sit on the shaft
@@ -319,10 +322,10 @@ func _along(who: int, side: float) -> float:
 	var n := maxi(all.size(), 1)
 	var i := maxi(all.find(who), 0)
 	if n == 1:
-		return 0.93 if side > 0.0 else 0.61
+		return 0.87 if side > 0.0 else 0.57
 	if n == 2:
-		return 0.58 + 0.16 * i + (0.32 if side > 0.0 else 0.0)
-	return 0.60 + 0.105 * i + (0.105 * n if side > 0.0 else 0.0)
+		return 0.52 + 0.16 * i + (0.32 if side > 0.0 else 0.0)
+	return 0.50 + 0.105 * i + (0.105 * n if side > 0.0 else 0.0)
 
 
 ## a hand on the shaft, in the world: the back of it away from the middle of the cook, the thumb towards the end of the shaft
