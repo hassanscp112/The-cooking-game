@@ -6,19 +6,6 @@ func _tests() -> Array[Callable]:
 	return [_sticks, _saw, _saw_by_hand, _long_saw, _barrow, _barrow_load, _barrow_ways, _barrow_calm, _barrow_wrists, _barrow_friend, _morning, _late]
 
 
-func drop_all() -> void:
-	f.grip = false
-	for h in k.my_cook().hands:
-		if h.held:
-			k.release(h)
-	await wait(0.3)
-
-
-func go(p: Vector2) -> void:
-	k.my_cook().place = p
-	await wait(0.1)
-
-
 func _sticks() -> void:
 	var tw := w.twigs
 	check("sticks lie in the whole forest", tw.at.size() > 200, tw.at.size())
@@ -312,10 +299,10 @@ func _barrow_ways() -> void:
 	await to_barrow()
 	var c := k.my_cook()
 	check("taken", f.hand().held == b)
-	seed(5)
+	seed(int(OS.get_environment("SEED")) if OS.get_environment("SEED") else 5)
 	var bad := 0
 	var stuck := 0
-	for i in 14:
+	for i in 14:                                             # put down there from afar, its wheel may stand in a log at first: half a second to come out
 		c.place = [Vector2(0, 7.0), Vector2(-8.5, 8.8), Vector2(0.9, -2.6), Vector2(19, -5), Vector2(-3, -5)][i % 5]
 		c.yaw = randf_range(-PI, PI)
 		await wait(0.3)
@@ -326,8 +313,10 @@ func _barrow_ways() -> void:
 			c.yaw += randf_range(-0.02, 0.05)
 			await get_tree().process_frame
 			var w2 := Vector2(wheel(b).x, wheel(b).z)
-			if k.room_for(w2, w2, c.stride.feet).distance_to(w2) > 0.13 or not b.global_transform.is_finite():
+			if j > 25 and k.room_for(w2, w2, c.stride.feet).distance_to(w2) > 0.13 or not b.global_transform.is_finite():
 				bad += 1
+				if OS.get_environment("SEED"):
+					print("in there: ", i, " ", j, " wheel ", w2, " free ", k.room_for(w2, w2, c.stride.feet), " cook ", c.place)
 		stuck += int(c.place.distance_to(was) < 0.05)
 		f.walk = Vector2.ZERO
 		f.sprint = false
