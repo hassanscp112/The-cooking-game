@@ -10,9 +10,12 @@ extends Villager
 
 signal nodded
 signal gave
+signal lowers(id: String, secs: float)    # now the station comes down, in PULLS even pulls: lower() of the shop goes along
 signal down(id: String)
 
 const ROOM := 5.5                          # who is farther away than this has left
+const PULLS := 3                           # to let a station down on its rope,
+const PULLING := 1.7                       # which takes so many seconds
 const ARM := 0.97                          # of its whole length: nothing is farther
 
 var shop: Node3D
@@ -50,7 +53,11 @@ static func for_shop(which: String, nodes: Node3D, kitchen_: Kitchen, number_ :=
 
 func _settle() -> void:
 	var at := _node("keeper")
-	lives_at(at.global_position, at.global_basis.get_euler().y)
+	var facing := at.global_basis.get_euler().y
+	var plank := _node("bowl")
+	if plank and (plank.global_position - at.global_position).dot(-at.global_basis.z) < 0.0:      # it always looks over its counter, whichever way the node was turned
+		facing += PI
+	lives_at(at.global_position, facing)
 	ground = func(_p: Vector3) -> float: return at.global_position.y
 	stand_at(home, home_yaw)
 	for w: Array in [["tray", "tray"], ["bowl", "coins"], ["work", "work"]]:
@@ -61,6 +68,14 @@ func _settle() -> void:
 		tool = _node("tool").global_transform.orthonormalized()
 	if coins != Vector3.INF:
 		counter = coins.y - home.y - 0.07
+	for i in 2:
+		var r := MeshInstance3D.new()
+		r.mesh = _rope()
+		r.top_level = true
+		r.visible = false
+		r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(r)
+		_lines.append(r)
 	_unpack()
 	_live()
 
@@ -176,6 +191,7 @@ var _glance := 0.0
 func _process(dt: float) -> void:
 	_glance = maxf(0.0, _glance - dt)
 	super(dt)
+	_hangs_rope()
 
 
 # ------------------------------------------------------------ behind the counter
@@ -310,6 +326,8 @@ func _is_paid(run: int) -> void:
 		close = Vector2(0.1, 0.1)
 		lean = Vector3(0.22, 0, 0)
 	gave.emit()
+	if _todo:                                                            # and a station hangs up there, too
+		return
 	if not await rest(0.9, run): return
 	lean = Vector3(0.05, 0, 0)
 	_at_counter()
@@ -365,7 +383,7 @@ func _before_face(s: int) -> Transform3D:
 
 ## a station hangs on its rope: hand over hand, until it stands
 func _lets_down(run: int, id: String) -> void:
-	var n := shop.find_child("rope_" + id, true, false) as Node3D
+	var n := _node("rope_" + id)
 	var what := n.global_position if n else home + Vector3(0, 2.2, 0)
 	see(what)
 	_pull = 0.0
@@ -373,12 +391,25 @@ func _lets_down(run: int, id: String) -> void:
 		if _free_hand(s):
 			hands[s].go(_on_rope.bind(s), 0.4)
 	close = Vector2(0.9, 0.9)
-	if not await rest(0.5, run): return
-	for i in 5:
-		_pull += 1.0
-		_hear("leather", hands[i % 2].now.origin, 0.5)
-		nod(0.25)
-		if not await rest(0.34, run): return
+	if not await rest(0.45, run): return
+	for r in _lines:
+		r.visible = true
+	_lines_to = what
+	lowers.emit(id, PULLING)
+	var t := 0.0
+	var last := -1
+	while t < PULLING:
+		await get_tree().process_frame
+		if not is_inside_tree(): return
+		t += get_process_delta_time()
+		_pull = minf(t / PULLING, 1.0) * PULLS
+		if int(_pull) != last and _pull < PULLS:
+			last = int(_pull)
+			_hear("leather", hands[last % 2].now.origin, 0.5)
+			nod(0.25)
+	for r in _lines:
+		r.visible = false
+	_pull = 0.0
 	down.emit(id)
 	nod()
 	_show("pleased")
@@ -389,15 +420,30 @@ func _lets_down(run: int, id: String) -> void:
 
 
 var _pull := 0.0
-var _pulled := 0.0
+var _lines: Array[MeshInstance3D] = []      # the rope in its hands: up to where it hangs, and down to its feet
+var _lines_to := Vector3.ZERO
 
 
+## how far the station on its rope has come down: 0 it hangs, 1 it stands
+func how_far_down() -> float:
+	return clampf(_pull / PULLS, 0.0, 1.0)
+
+
+## one hand goes down with the rope while the other one reaches up for more
 func _on_rope(s: int) -> Transform3D:
-	_pulled = move_toward(_pulled, _pull, get_process_delta_time() * 2.4)
-	if _pull == 0.0:
-		_pulled = 0.0
-	var up := 0.5 + 0.5 * cos(PI * _pulled + PI * s)
-	return grip(s, Vector3(Puppet.SIGN[s] * 0.03 + 0.10, arm_root(s).y + lerpf(-0.18, 0.22, up), -0.30), Vector3(-Puppet.SIGN[s] * 0.5, 0.25, -0.8), Vector3(-Puppet.SIGN[s], 0.0, -0.3))
+	var up := 0.5 + 0.5 * cos(PI * _pull + PI * s)
+	return grip(s, _rope_at(lerpf(-0.22, 0.20, up)) + Vector3(Puppet.SIGN[s] * 0.045, 0, 0), Vector3(-Puppet.SIGN[s] * 0.75, 0.30, -0.6), Vector3(-Puppet.SIGN[s] * 0.6, 0.0, -0.8))
+
+
+func _rope_at(high: float) -> Vector3:
+	return Vector3(0.02, arm_root(0).y + high, -0.40)
+
+
+func _hangs_rope() -> void:
+	if _lines.is_empty() or not _lines[0].visible:
+		return
+	_span(_lines[0], _rope_at(0.24), mine(_lines_to))
+	_span(_lines[1], _rope_at(0.26), Vector3(0.05, 0.02, -0.36))
 
 
 # ------------------------------------------------------------ evening

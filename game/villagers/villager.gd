@@ -13,6 +13,7 @@ const DEEP := 0.022                        # and so far in the palm
 
 enum {PUT = -1, RIGHT, LEFT, HEAD, CHEST}   # where a thing is: put down, in a hand, on its head, before its chest
 
+static var everybody: Array[Villager] = []   # who is there, keepers too
 var kitchen: Kitchen                       # may be missing: then nobody comes and nothing drips
 var home := Vector3.ZERO                   # where it belongs, on the ground
 var home_yaw := 0.0
@@ -41,6 +42,14 @@ func lives_at(place: Vector3, facing: float) -> void:
 	home = place
 	home_yaw = facing
 	stand_at(place, facing)
+
+
+func _enter_tree() -> void:
+	everybody.append(self)
+
+
+func _exit_tree() -> void:
+	everybody.erase(self)
 
 
 func _process(dt: float) -> void:
@@ -171,9 +180,22 @@ func cook_near(far := GREETS) -> Variant:
 	return best
 
 
-## goes on in the same way on every device: which round of `long` hours it is now, and how far, 0..1
+## seconds of the game's clock since the first morning: the same on every device
+static func clock() -> float:
+	var secs := 0.0
+	var h := fposmod(Day.hour - Day.PARTS.morning[0], 24.0)
+	var whole := 0.0
+	for p: Array in Day.PARTS.values():
+		var began := fposmod(p[0] - Day.PARTS.morning[0], 24.0)
+		if h >= began:
+			secs = whole + (h - began) / Day.pace_at(p[0])
+		whole += p[1] * 60.0
+	return secs + (Day.number - 1) * whole
+
+
+## which round of so many seconds it is now, and how far it is, 0..1
 static func round_of(long: float, shift := 0.0) -> Vector2:
-	var t := (Day.number * 24.0 + Day.hour) / long + shift
+	var t := clock() / long + shift
 	return Vector2(floorf(t), t - floorf(t))
 
 
