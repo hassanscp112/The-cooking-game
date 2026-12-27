@@ -35,6 +35,14 @@ TILES = {
     'moss': ('ground_moss-and-roots', None, 2., 0, .75, .74, (.92, 1., .75)),
     'pale': ('wood_grey-raw', None, 1., 0, .5, .92, (1.08, .98, .82)),
     'stone': ('stone_blocks-worn', (.07, .29, .28, .41), 1., 0, .35, .80, (1.0, 1., .97)),
+    'green': shop.TILES['green'],
+    'blue': ('wood_paint-blue', None, 2., 1, .80, .80, (.90, .98, 1.02)),
+    'end': shop.TILES['end'],
+    'wicker': shop.TILES['wicker'],
+    'fleece': ('fur_curly', (0, 0, .6, .6), 1., 0, .55, .74, (1.02, .98, .88)),
+    'clay': shop.TILES['clay'],
+    'sack': shop.TILES['sack'],
+    'reed': ('reed_thatch', (0, .0, .5, .5), .5, 1, .4, .80, (1.22, 1.02, .68)),
 }
 
 if __name__ == '__main__':
@@ -47,7 +55,7 @@ if __name__ == '__main__':
     for i, n in enumerate(ORDER):
         print('%2d %-8s mean %3d' % (i, n, pile[i * SIZE:(i + 1) * SIZE].mean() * 255))
     if len(sys.argv) > 3:
-        s = Image.new('RGB', (4 * 516, 4 * 516))
+        s = Image.new('RGB', (4 * 516, 6 * 516))
         for i in range(len(ORDER)):
             s.paste(Image.fromarray((pile[i * SIZE:(i + 1) * SIZE] * 255).astype('uint8')).resize((512, 512), 0), (i % 4 * 516, i // 4 * 516))
         s.save(sys.argv[3], quality=92)

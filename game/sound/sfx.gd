@@ -6,7 +6,7 @@ extends Node
 
 const STUFF := ["wood", "clay", "copper", "iron", "stone", "soft", "nut", "wicker", "lid"]
 const DIR := "res://assets/sound/"
-const AROUND := ["fire", "wind", "stream"]      # what the forest does by itself: a volume of its own
+const AROUND := ["fire", "wind", "stream", "village_brook"]      # what the forest does by itself: a volume of its own
 const LIFT := 8.0                # the files are quieter than the game wants them at arm's length
 var on := true
 var _players: Array[AudioStreamPlayer3D] = []

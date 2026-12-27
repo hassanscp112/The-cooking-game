@@ -3,12 +3,39 @@ import numpy as np
 from scipy.spatial import Delaunay, cKDTree
 
 import plan as at
-from houses import along, gable, hangs, lantern, stone_channel, up3
+import plants
+from craft import basket, firewood, fleece, lid, pumpkin, rope, small, turned
+from houses import along, blades, gable, hangs, hood, lantern, stone_channel, up3
 from kit import Shape, stone, step, tube, unit
 from shapes import ONE, Hood, Pile, beam, beam_box, post, quad, sheet, slab, stack
 
 plain = lambda q, t, k: np.tile(ONE, (len(q), 1))
 high = lambda x, z: float(at.height([[x, z]])[0])
+
+
+WATER = Shape()                                                # all water that runs, one skin: look/stream.gdshader wants metres across and along, and as colour shade, depth, white water
+
+
+def runs(a, b, wide, deep=.26, foam=.05, k0=0.):
+    """a strip of water from a down to b"""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    d = b - a
+    sd = unit(np.cross(d, [0, 1., 0])) * wide / 2
+    n = max(1, int(np.linalg.norm(d) / 1.2))
+    t = np.linspace(0, 1, n + 1)
+    P = np.stack([[a + d * k + sd * s for s in (-1, 0, 1)] for k in t])
+    c = np.tile(np.array([[.9, deep * .5, foam, 0], [.95, deep, foam, 0], [.9, deep * .5, foam, 0]]), (n + 1, 1, 1))
+    uv = np.stack([np.tile(np.array([-wide / 2, 0, wide / 2]), (n + 1, 1)), np.repeat((k0 + t * np.linalg.norm(d))[:, None], 3, 1)], 2)
+    sheet(WATER, P, np.array([0, 1., 0]), uv=uv, c=c)
+
+
+def stands(m, r, deep=.5, sides=11):
+    """water in something round"""
+    a = np.linspace(0, 2 * np.pi, sides + 1)
+    e = np.stack([m[0] + r * np.cos(a), 0 * a + m[1], m[2] - r * np.sin(a)], 1)
+    for i in range(sides):
+        q = np.array([m, e[i], e[i + 1]])
+        WATER.tris([q], [q[:, [0, 2]]], [np.array([[.95, deep, .04, 0], [.7, deep * .4, .1, 0], [.7, deep * .4, .1, 0]])])
 
 
 def bridge():
@@ -34,9 +61,15 @@ def bridge():
         a, b, c = f(u, v)
         return a + n / 2, b, c
     r = Hood(P, 19, 15, .30, .06, 51)
-    r.put(p['straw']), r.hem(p['straw'], .13), r.hem(p['straw'], .13, True)
+    r.thatch(p, rows=4, seed=51, cap=.36), r.hem(p['straw'], .13), r.hem(p['straw'], .13, True)
     lantern(p, up3(n * .5, 4.55, 0), 1.15)
     hangs(p, r)
+    for x, s, dye, big in ((n * .30, 1, 'red', .62), (n * .38, 1, 'ochre', .40), (n * .62, -1, 'sage', .85)):      # lost and found: whoever finds a hood on the road hangs it up here
+        q = up3(x, y(x) + .90, s * (W - .05))
+        post(p['pale'], q + [0, 0, s * .06], q + [0, .03, -s * .07], .016, int(x * 9), 4)
+        hood(p, q + [0, .02, -s * .05], up3(1, 0, 0), big, dye, (0, 0, -s), True)
+    for x, s, wide, k in ((n - .25, 1, 1.5, 1), (.35, -1, 1.2, 2)):      # ivy climbs over the boards from outside
+        plants.climber(p['@'], plants.IVY, lambda t, q_, x=x, s=s, w=wide: up3(x + (t - 1) * w * .5 if x > 1 else x + (t + 1) * w * .5, y(x) + 1.02 - q_, s * (W + .04)), up3(0, 0, s), wide, 1.35, 40 + k)
     m = np.eye(4)
     m[:3, 0], m[:3, 2], m[:3, 3] = [at.BR_DIR[0], 0, at.BR_DIR[1]], [at.BR_SIDE[0], 0, at.BR_SIDE[1]], [at._a[0], 0, at._a[1]]
     return p, m
@@ -58,6 +91,7 @@ def oven():
         slab(p['stone'], up3(np.sin(a) * .54, .93 + np.cos(a) * .60, r - .08), [.24, .20, .46], 0., ONE, tip=-a + np.pi / 2)
     slab(p['stone'], up3(0, .86, r + .18), [1.2, .10, .55])
     p.lamps.append((up3(0, 1.3, r + .7), 2.4))
+    p.stops.extend([up3(x, 0, r + .20), .26, None] for x in (-.38, 0, .38))
     tube(p['field'], [up3(0, y, -.5) for y in (1.9, 2.6, 3.4, 4.3)], [.34, .28, .25, .27], 8, 2., plain, .08, 5)
     for a in np.radians((62, 98, 134, 170, 206, 242, 278, 314)):       # the bench: flat stones on the warm side of the wall
         if np.cos(a) > .4:
@@ -67,11 +101,51 @@ def oven():
         slab(p['field'], up3(np.sin(a) * (r + .28), .10, np.cos(a) * (r + .28)), [.36, .60, .34], a)
     w, d = 2.25, 1.75
     r_ = Hood(gable(w, d, 2.75, 1.6, 1.7, .9, .4, 1.4, .2, 0., (1.5, .15, -.5), .4, .08, .15, .1), 19, 15, .30, .06, 57)
-    r_.put(p['straw']), r_.hem(p['straw'], .13), hangs(p, r_)
+    r_.thatch(p, rows=4, seed=57, cap=.36), r_.hem(p['straw'], .13), hangs(p, r_)
+    p.smoke.append([up3(0, 4.35, -.5), 1.])
+    baking(p, r, w, d)
     for x, z in ((-w, d + .3), (w, d + .3), (-w, -d), (w, -d)):
         p.stops.append([up3(x, 0, z), .15, None])
         post(p['beam'], up3(x, -.4, z), up3(x * .97, float(r_.under(x * .97, z)) + .1, z), .12, int(x * 7 + z * 3) + 90)
     return p
+
+
+@small
+def baking(p, r, w, d):
+    """what belongs to a day of baking: loaves that cool on the sill, the long shovel, the lid of the mouth, wood for tomorrow"""
+    for k, (x, z, big, turn) in enumerate(((-.46, .20, 1., .3), (-.44, .36, .8, -.4), (.42, .22, 1.1, 1.2), (.50, .37, .75, .2))):
+        loaf(p, up3(x, .91, r + z), .13 * big, turn, k)
+    slab(p['pale'], up3(1.38, .50, r - .42), [.62, .035, .36], .75)      # and two more on a board on the warm bench
+    loaf(p, up3(1.28, .52, r - .34), .13, .4, 7), loaf(p, up3(1.50, .52, r - .54), .11, 1.5, 8)
+    a, b = up3(-1.12, .02, r + .62), up3(-.80, 1.62, r - .10)          # the shovel leans on the dome, its blade up
+    post(p['pale'], a, b, .022, 5, 5)
+    f = unit(b - a)
+    sd = unit(np.cross(f, [0, 0, 1.]))
+    o = np.cross(sd, f)
+    n = 7
+    e = [b + f * (.22 - .26 * np.cos(t)) + sd * .15 * np.sin(t) ** .7 for t in np.linspace(.02, np.pi - .02, n)]
+    e2 = [b + f * (.22 - .26 * np.cos(t)) - sd * .15 * np.sin(t) ** .7 for t in np.linspace(.02, np.pi - .02, n)]
+    for s in (-1, 1):
+        sheet(p['pale'], np.stack([np.array(e), np.array(e2)], 1) + o * s * .012, o * s)
+    turned(p['iron'], up3(.92, .0, r + .36), [(.02, 0), (.03, .01)], 6)
+    q = up3(.98, .40, r + .30)                                         # the mouth's iron lid stands on the ground beside it
+    P = np.array([[q + up3(x * .31, y_ - .10, .10 - .22 * y_) for y_ in (-.28, .30 * np.sqrt(max(1 - x * x, 0)) + .02)] for x in np.linspace(-1, 1, 9)])
+    for s in (-1, 1):
+        sheet(p['iron'], P + up3(0, 0, .015 * s), up3(0, .1, s))
+    beam(p['pale'], q + up3(-.09, .02, .135), q + up3(.09, .02, .135), .035)
+    firewood(p, up3(-w - .10, 0, -.55), 1.7, .72, .40, -np.pi / 2, 31)
+    basket(p, up3(w - .40, 0, d - .15), .27, .26, 'bread', 5, 6, .11)
+
+
+def loaf(p, m, r, turn, seed):
+    c, s_ = np.cos(turn), np.sin(turn)
+    q = Pile()
+    stone(q['plaster:onion'], up3(0, r * .55, 0), np.array([2.9, 1.35, 1.9]) * r, seed + 70, 1., None, 0., 14)
+    for k in (-1, 0, 1):                                              # three cuts side by side
+        tube(q['plaster:cream'], [up3(k * r * .55 - .02, r * 1.02, -r * .55), up3(k * r * .55, r * 1.16, 0), up3(k * r * .55 + .02, r * 1.02, r * .55)], [.006, r * .13, .006], 4, 2., plain)
+    M = np.eye(4)
+    M[:3, :3], M[:3, 3] = [[c, 0, s_], [0, 1, 0], [-s_, 0, c]], m
+    q.into(p, M)
 
 
 def hay():
@@ -90,19 +164,37 @@ def hay():
     u, v = np.meshgrid(np.linspace(0, 1, 25), np.linspace(-1, .98, 9), indexing='ij')
     out = np.stack(P(u, v), 2)
     inn = out * [.93, 1, .93] - [0, .34, 0]
-    sheet(p['straw'], out, out * [1, 0, 1] + [0, 1, 0]), sheet(p['straw'], inn, -inn * [1, 0, 1] - [0, 1, 0], c=np.tile([.6, 0, 0, 0], (25, 9, 1)))
+    sheet(p['straw'], out, out * [1, 0, 1] + [0, 1, 0])
+    for a, b in ((.36, .66), (.60, 1.0), (.03, .40)):                 # three rings of new straw over the old, each with a thick ragged edge
+        e = np.linspace(0, 1, 37)
+        jag = .035 * np.random.default_rng(int(a * 99)).normal(size=37)
+        jag[-1] = jag[0]
+        lay = lambda o, up: np.stack(P(e, 1 - 2 * np.clip(o, .01, 1.02)), 1) + [0, up, 0]
+        L = np.stack([lay(a + 0 * e, .02), lay((a + b) / 2 + 0 * e, .07), lay(b + jag, .10), lay(b + jag, -.01)], 1)
+        sheet(p['straw'], L, L * [1, 0, 1] + [0, 1, 0], c=np.stack([np.tile([.72, .95, 1., .5], (37, 1))] + [np.zeros((37, 4))] * 3, 2))
+    sheet(p['straw'], inn, -inn * [1, 0, 1] - [0, 1, 0], c=np.tile([.6, 0, 0, 0], (25, 9, 1)))
     P = np.stack([out[:, 0], inn[:, 0]], 1)
     sheet(p['straw'], P, P * [1, 0, 1])
     def P(u, v):                                                     # the heap: soft corners, it fills the space between the poles and has slumped to one side
         a = u * 2 * np.pi
         k = np.maximum(np.abs(np.cos(a)), np.abs(np.sin(a)))
         k = k * .72 + .28
-        r = np.interp(v, [0, .25, .55, .8, .95, 1.], [.90, .98, .86, .58, .25, .02])
+        r = np.interp(v, [0, .25, .55, .8, .95, 1.], [1.10, .98, .86, .60, .28, .02])
         return np.cos(a) / k * (w - .05) * r + .12 * v, np.interp(v, [0, .25, .55, .8, .95, 1.], [-.3, .7, 1.6, 2.2, 2.45, 2.5]) + .06 * np.sin(3 * a), np.sin(a) / k * (d - .05) * r
     u, v = np.meshgrid(np.linspace(0, 1, 17), np.linspace(0, 1, 9), indexing='ij')
     P = np.stack(P(u, v), 2)
-    P[1:-1] += (np.random.default_rng(4).random(P[1:-1].shape) - .5) * .12
-    sheet(p['cloth'], P, P * [1, 0, 1] + [0, .6, 0])
+    P[1:-1] += (np.random.default_rng(4).random(P[1:-1].shape) - .5) * .20
+    sheet(p['straw:cream'], P, P * [1, 0, 1] + [0, .6, 0])
+    g = np.random.default_rng(8)
+    for k in range(150):                                               # it is not combed
+        i, j = g.integers(1, 16), g.integers(1, 7)
+        m = P[i, j] + (P[i - 1, j] - P[i, j]) * g.random() + (P[i, j + 1] - P[i, j]) * g.random()
+        blades(p['~straw'], m, unit(P[i, j] * [1, 0, 1] + [0, .6, 0]), .20 + .14 * g.random(), g)
+    a, b = up3(w - .25, .0, d + .62), up3(w - .62, 1.75, d + .02)      # the fork: a branch that grew with two teeth
+    post(p['pale'], a, b, .024, 3, 5)
+    f = unit(b - a)
+    for s in (-1, 1):
+        tube(p['pale'], [b - f * .03, b + f * .16 + up3(.09 * s, 0, .02), b + f * .46 + up3(.08 * s, 0, .04)], [.022, .018, .006], 5, 2., plain)
     return p
 
 
@@ -151,9 +243,10 @@ def channel(p):
     y = at.height(q) + .02
     for a, b, ya, yb in zip(q[:-1], q[1:], y[:-1], y[1:]):
         stone_channel(p, up3(a[0], ya, a[1]), up3(b[0], yb, b[1]), .30)
+        runs(up3(b[0], yb + .015, b[1]), up3(a[0], ya + .015, a[1]), .24)
     e = q[0] + unit(q[0] - q[1]) * .55                                # the basin: round, of one stone
-    tube(p['stone'], [up3(e[0], y[0] + k, e[1]) for k in (-.5, .12, .16, .16, -.02)], [.62, .60, .56, .46, .40], 11, 2., plain, .015, 8, start=[1, 0, 0])
-    tube(p['iron'], [up3(e[0], y[0] + .08, e[1]), up3(e[0], y[0] + .085, e[1])], [.46, .01], 11, 2., plain, 0., 8, start=[1, 0, 0])
+    turned(p['stone'], up3(e[0], y[0], e[1]), [(.62, -.5), (.61, .10), (.57, .16), (.47, .16), (.42, -.06)], 11, 0., False, .015, 8)
+    stands(up3(e[0], y[0] + .075, e[1]), .46)
     p.stops.append([up3(e[0], 0, e[1]), .60, y[0] + .16])
     # the spring in the yard: a trough hewn from one stone
     s = at.road.point(np.array([s1 + 1.4]), np.array([side * (at.HALF + .55)]))[0]
@@ -163,7 +256,18 @@ def channel(p):
     ax, nx = up3(d[0], 0, d[1]), up3(-d[1], 0, d[0])
     beam_box(p['stone'], f + [0, .22, 0], ax, [0, 1, 0], nx, [1.5, .46, .80])
     p.stops.append([f - ax * .4 + [0, .07, 0], f + ax * .4 + [0, .07, 0], .38])
-    beam_box(p['iron'], f + [0, .455, 0], ax, [0, 1, 0], nx, [1.24, .02, .56])
+    beam_box(p['earth:dark'], f + [0, .44, 0], ax, [0, 1, 0], nx, [1.26, .03, .58])
+    runs(f - ax * .62 + [0, .465, 0], f + ax * .62 + [0, .465, 0], .56, .45, .0)
+    a = f + nx * .62 * np.sign(side) + [0, .86, 0]                     # where it comes from: a wooden spout in a stone
+    slab(p['field'], a + nx * .16 * np.sign(side) - [0, .42, 0], [.62, 1.25, .40], -np.arctan2(d[1], d[0]))
+    p.stops.append([a + nx * .10 * np.sign(side), .38, None])
+    for o, up, size in ((0, 0, [.16, .035]), (-.075, .05, [.03, .10]), (.075, .05, [.03, .10])):
+        beam(p['wood'], a + ax * o + [0, up, 0], a - nx * .42 * np.sign(side) + ax * o + [0, up - .03, 0], size[0], size[1])
+    q = a - nx * .43 * np.sign(side)
+    runs(a + [0, .03, 0], q + [0, .01, 0], .11, .2, .3)
+    fall = np.stack([[q + [0, .01, 0] - nx * np.sign(side) * .10 * k ** .5 - [0, .37 * k, 0] + ax * s * (.05 - .015 * k) for s in (-1, 0, 1)] for k in (0, .25, .6, 1.)])
+    for s in (-1, 1):
+        sheet(WATER, fall + nx * .004 * s, nx * s, uv=np.stack([np.tile([-.05, 0, .05], (4, 1)), np.repeat(np.array([0, .1, .25, .4])[:, None], 3, 1)], 2), c=np.tile([1., .4, .9, 0], (4, 3, 1)))
     # the water over the gardens
     h = at.HOUSES['butcher']
     w = h['inside'][0] / 2 + h['wall']
@@ -181,7 +285,7 @@ def channel(p):
         b = b + (b - a) * (.03 if k < n - 1 else 0)
         for o, tip, size in ((0, 0, [.30, .07]), (-.15, 1, [.07, .20]), (.15, 1, [.07, .20])):
             beam(p['wood'], a + sd * o + [0, .08 * tip, 0], b + sd * o + [0, .08 * tip, 0], size[0], size[1])
-        beam(p['iron'], a + [0, .10, 0], b + [0, .10, 0], .25, .01)      # water
+        runs(a + [0, .10, 0], b + [0, .10, 0], .25, .3, .1, k * 2.)
         bars.append([a, b, .2])
         if k:                                                        # a forked pole under each joint
             y_ = high(*pt[k])
@@ -247,22 +351,68 @@ def wattle(p, line, tall, seed):
     return [[up3(a[0], ya + tall - .08, a[1]), up3(b[0], yb + tall - .08, b[1]), .08] for a, b, ya, yb in zip(q[:-1:2], q[2::2] if len(q) % 2 else np.concatenate([q[2::2], q[-1:]]), y[:-1:2], y[2::2] if len(q) % 2 else np.concatenate([y[2::2], y[-1:]]))]
 
 
+BEDS = 'cabbage', 'leek', 'pumpkin', 'carrot', 'cabbage', 'leek', 'flower', 'bean', 'lavender'      # in the order of layout.json
+
+
+def bed(p, m, long, t, kind, seed):
+    """a long heap of dark earth and what grows on it"""
+    g = np.random.default_rng(seed + 200)
+    d = np.array([np.cos(t), np.sin(t)])
+    e = np.array([-d[1], d[0]])
+    x = np.linspace(-long / 2 - .1, long / 2 + .1, int(long / .5) + 2)
+    P = []
+    for i, a in enumerate(x):
+        end = min(1., (min(i, len(x) - 1 - i) + .25) / 1.)
+        row = []
+        for b, up in ((-.56, -.10), (-.40, .10), (-.14, .20), (.14, .20), (.40, .10), (.56, -.10)):
+            q = m + d * (a + .05 * g.normal()) + e * b * (.8 + .2 * end + .06 * g.normal())
+            row.append(up3(q[0], high(*q) + (up * (.9 + .25 * g.random()) if up > 0 else up) * end, q[1]))
+        P.append(row)
+    sheet(p['earth:dark'], np.array(P), np.array([0, 1., 0]))
+    n = max(1, int(round(long / 3.)))
+    for i in range(n):                                               # in pieces, each lies as the ground does there
+        a, b = (m + d * long * (k / n - .5) for k in (i, i + 1))
+        p.stops.append([up3(a[0], high(*a) - .14, a[1]), up3(b[0], high(*b) - .14, b[1]), .34])
+    place = lambda a, b: (lambda q: up3(q[0], high(*q) + .17 - .5 * abs(b) ** 2, q[1]))(m + d * a + e * b)
+    row = lambda gap: np.arange(-long / 2 + gap * .5, long / 2 - gap * .2, gap)
+    if kind == 'cabbage':
+        for i, a in enumerate(row(.60)):
+            if g.random() < .10:                                       # this one is in a soup already
+                continue
+            plants.cabbage(p, place(a, .10 * (-1) ** i) + [0, .07, 0], .19 + .06 * g.random(), seed * 50 + i)
+    elif kind == 'leek':
+        for i, a in enumerate(row(.34)):
+            plants.clump(p['@'], plants.LEEK, place(a, .10 * (-1) ** i), .42, .52 + .12 * g.random(), g.random() * 3, 2, seed * 50 + i, .5, .92)
+    elif kind == 'carrot':
+        for i, a in enumerate(row(.30)):
+            plants.clump(p['@'], plants.CARROT, place(a, .16 * (-1) ** i), .52, .40 + .1 * g.random(), g.random() * 3, 2, seed * 50 + i, .45, .9)
+            if i % 3 == 0:                                            # its shoulders look out of the earth
+                turned(p['plaster:pumpkin'], place(a + .1, .16 * (-1) ** i) - [0, .05, 0], [(.035, 0), (.042, .07), (.020, .10)], 6)
+    elif kind == 'pumpkin':
+        for i, a in enumerate(row(.55)):
+            plants.clump(p['@'], plants.PUMPKIN, place(a, .22 * (-1) ** i), .95, .46 + .14 * g.random(), g.random() * 3, 2, seed * 50 + i, .36, .72)
+        for i, a in enumerate(row(1.35)):
+            pumpkin(p, place(a, .34 * (-1) ** (i // 2)) - [0, .06, 0], .17 + .16 * g.random(), seed * 50 + i)
+    elif kind == 'bean':                                              # up on sticks that lean together in threes like tents
+        for i, a in enumerate(row(.95)):
+            top = place(a, 0) + [0, 1.75, 0]
+            for k in range(3):
+                b = 2.094 * k + i
+                post(p['pale'], place(a + .30 * np.cos(b), .30 * np.sin(b)) - [0, .1, 0], top + [.02 * np.cos(b), -.03 * k, .02 * np.sin(b)], .013, i * 3 + k, 4)
+            plants.clump(p['@'], plants.BUSH, place(a, 0), .66, 1.62, i, 3, seed * 50 + i, .5, .95, .5)
+    else:
+        what = [plants.LAVENDER] if kind == 'lavender' else [plants.POPPY, plants.DAISY]
+        for i, a in enumerate(row(.36)):
+            plants.clump(p['@'], what[i % len(what)], place(a, .14 * (-1) ** i), .72, .46 + .12 * g.random(), g.random() * 3, 2, seed * 50 + i, .45)
+
+
 def gardens(p):
     """the kitchen garden behind the grocery, the field between lane and brook, and what each house grows for itself"""
     bars, g = [], np.random.default_rng(12)
     for i, (tall, *line) in enumerate(at.L['fences']):
         bars += wattle(p, line, tall, i + 1)
-    for x, z, long, t in at.L['beds']:
-        d = np.array([np.cos(t), np.sin(t)])
-        n = max(1, int(round(long / 3.)))
-        for i in range(n):                                           # in pieces, each lies as the ground does there
-            a, b = (np.array([x, z]) + d * long * (k / n - .5) for k in (i, i + 1))
-            ya, yb = high(*a), high(*b)
-            p.stops.append([up3(a[0], ya - .10, a[1]), up3(b[0], yb - .10, b[1]), .34])
-            beam(p['earth'], up3(a[0], ya + .05, a[1]), up3(b[0], yb + .05, b[1]), .80, .28)
-        for k in range(int(long / .46)):
-            q = np.array([x, z]) + d * (-long / 2 + .3 + k * .46)
-            stone(p['moss'], up3(q[0], high(*q) + .20, q[1]), np.array([.36, .34, .36]) * (.75 + .5 * g.random()), int(g.integers(1e6)), 1., None, .1, 7)
+    for k, (x, z, long, t) in enumerate(at.L['beds']):
+        bed(p, np.array([x, z]), long, t, BEDS[k], k)
     return bars
 
 
@@ -271,27 +421,23 @@ def lines(p):
     h = at.HOUSES['washer']
     g = np.random.default_rng(6)
     d = h['inside'][1] / 2 + h['wall']
-    for x0, x1, zz in ((-1.9, -2.6, 5.2), (.3, .0, 5.7), (2.3, 2.7, 5.0)):      # so high that a cook runs under them
+    wash = (('red', .8), ('sage', 1.05), ('ochre', .55)), (('blue', 1.), ('butcher', 1.), ('brown', .9)), (('mauve', .85), ('red', .45), ('ochre', 1.05))
+    for (x0, x1, zz), hang in zip(((-1.9, -2.6, 5.2), (.3, .0, 5.7), (2.3, 2.7, 5.0)), wash):      # so high that a cook runs under them
         a, b = at.outof(h['at'], h['turn'], [[x0, -d - 2.5]])[0], at.outof(h['at'], h['turn'], [[x1, -d - zz]])[0]
-        ya, yb = high(*a) + 2.85, high(*b) + 2.80
+        ya, yb = high(*a) + 3.05, high(*b) + 3.0
         for k, (e, y) in enumerate(((a, ya), (b, yb))):
             p.stops.append([up3(e[0], 0, e[1]), .09, None])
             post(p['bark'], up3(e[0], high(*e) - .3, e[1]), up3(e[0], y + .06, e[1]), .055, 30 + int(x0 * 3) + 7 * k, 6)
         t = np.linspace(0, 1, 9)
         path = np.stack([a[0] + (b[0] - a[0]) * t, ya + (yb - ya) * t - .16 * np.sin(np.pi * t), a[1] + (b[1] - a[1]) * t], 1)
-        tube(p['cloth'], path, np.full(9, .012), 3, 2., plain)
+        tube(p['cloth:brown'], path, np.full(9, .012), 3, 2., plain)
         dr = unit(b - a)
-        for k in np.linspace(.2, .8, 3):
+        for k, (dye, s) in zip(np.linspace(.2, .8, 3), hang):
             m = np.array([np.interp(k, t, path[:, i]) for i in range(3)])
-            s = .85 + .3 * g.random()
-            f = up3(dr[0], 0, dr[1])                                 # a hood hung up by its brim: a pointed bag
-            sd = up3(-dr[1], 0, dr[0])
-            top = [m - f * .20 * s, m + f * .20 * s]
-            low = m - [0, .62 * s, 0] + sd * .05
-            for sg in (-1, 1):
-                o = sd * .05 * sg
-                quad(p['cloth'], [top[0] + o * .3, top[1] + o * .3, m + f * .17 * s - [0, .34 * s, 0] + o * 2, m - f * .17 * s - [0, .34 * s, 0] + o * 2], [[0, 0], [.2, 0], [.2, .2], [0, .2]], ONE, sd * sg)
-                quad(p['cloth'], [m - f * .17 * s - [0, .34 * s, 0] + o * 2, m + f * .17 * s - [0, .34 * s, 0] + o * 2, low, low], [[0, 0], [.2, 0], [.2, .2], [0, .2]], ONE, sd * sg)
+            if dye == 'butcher':                                       # the butcher's fleece needs twice the soap and the whole middle of the line
+                fleece(p, m, up3(dr[0], 0, dr[1]), 1.0, 1.15, 61, up3(-dr[1], 0, dr[0]))
+            else:
+                hood(p, m, up3(dr[0], 0, dr[1]), s * 1.1, dye)
 
 
 def risers(p):
@@ -299,7 +445,7 @@ def risers(p):
     o = at.L['dip']
     slab(p['stone'], up3(o['at'][0], o['high'] - .05, o['at'][1]), [1.05, .16, .90], np.radians(o['turn']))
     for i, (x, z, r) in enumerate(at.FORD):                          # and those one crosses the brook on, up at the hill path
-        tube(p['stone'], [up3(x, y, z) for y in (at.WET - .7, at.FORD_HIGH - .05, at.FORD_HIGH)], [r * 1.05, r, r * .86], 8, 2., plain, .02, 40 + i, start=[1, 0, 0], close=True)
+        turned(p['stone'], up3(x, 0, z), [(r * 1.05, at.WET - .7), (r, at.FORD_HIGH - .05), (r * .88, at.FORD_HIGH)], 9, i * .7, True, .06, 40 + i)
     s = np.arange(.3, at.steps.s[-1] - .2, .62)
     g = np.random.default_rng(9)
     for x in s:
@@ -339,10 +485,10 @@ def unfinished():
     for q in (-.18, .18):
         post(p['cloth'], m, m + up3(d[0] * q, -.55, d[1] * q), .012, 3, 3)
     tube(p['wood'], [m - [0, y, 0] for y in (.52, .56, .92, .94)], [.34, .36, .27, .02], 9, 2., plain, .02, 5, start=[1, 0, 0])
-    tube(p['bark'], [P(-1.9, .20, -1.75), P(-1.9, .20, 0), P(-1.9, .20, 1.85)], [.21, .21, .19], 8, 2., plain, .03, 70, close=True)      # a trunk for it lies across the road
+    tube(p['bark'], [P(-1.9, .20, -1.75), P(-1.9, .20, 0), P(-1.9, .20, 1.85)], [.21, .21, .19], 8, 2., plain, .03, 70, ends=p['end'])      # a trunk for it lies across the road
     p.stops.append([P(-1.9, .20, -1.7), P(-1.9, .20, 1.8), .21])
     for i, (z, y) in enumerate(((3.0, .22), (3.46, .21), (3.92, .22), (3.22, .60), (3.68, .60), (3.45, .97))):      # and more of them in a pile
-        tube(p['bark'], [P(-6.0 + .15 * (i % 2), y, z), P(-3.6, y, z), P(-1.4 - .2 * (i % 3), y, z)], [.22, .215, .20], 8, 2., plain, .03, 71 + i, close=True)
+        tube(p['bark'], [P(-6.0 + .15 * (i % 2), y, z), P(-3.6, y, z), P(-1.4 - .2 * (i % 3), y, z)], [.22, .215, .20], 8, 2., plain, .03, 71 + i, ends=p['end'])
     for z in (3.1, 3.8):
         p.stops.append([P(-5.8, .7, z), P(-1.6, .7, z), .42])
     for i in range(7):                                               # and a heap of planks beside it
@@ -386,9 +532,9 @@ def ground():
         more += [line.point(s, np.full(len(s), b)) for b in (-half - .9, -half - .15, -half * .5, half * .5, half + .15, half + .9)]
     s = np.arange(0, at.brook.s[-1], .7)
     more += [at.brook.point(s, np.full(len(s), b)) for b in (-2.2, -1.5, -1.0, -.4, .4, 1.0, 1.5, 2.2)]
-    s = np.arange(0, at.ravine.s[-1], 1.8)
+    s = np.arange(0, at.ravine.s[-1], 1.2)
     half = at.L['ravine']['half']
-    more += [at.ravine.point(s, np.full(len(s), b * k)) for b in (-1, 1) for k in (half - 1., half + .6, half + 2.2, half + 3.6, half + 4.8)]
+    more += [at.ravine.point(s, np.full(len(s), b * k)) for b in (-1, 1) for k in (half - 1., half + .6, half + 2.2, half + 3.6, half + 4.8, half + 6.2)]
     for h in at.L['houses']:
         o = np.array(h['inside']) / 2 + h['wall'] + .35
         e = np.concatenate([[[x, z] for x in np.linspace(-o[0], o[0], 12) for z in (-o[1], o[1])], [[x, z] for x in (-o[0], o[0]) for z in np.linspace(-o[1], o[1], 10)]])
@@ -424,6 +570,8 @@ def _wears(q, y, trod, rag):
     slope = steep(q)
     fell = step(.75, 1.25, slope + .5 * rag)
     thin = np.clip(.16 + 1.5 * n(47., .16, 3), 0, .40)                # here and there the earth looks through
+    wood = (1 - step(5., 24., at.ahead(q))) * (q[:, 0] < 60)            # where our land begins it is still the floor of the wood
+    thin = np.maximum(thin, wood * np.clip(.62 + 1.6 * n(48., .22, 3), 0, .95))
     d, i = cKDTree(TRUNKS[:, :2]).query(q)
     under = 1 - step(.5, 2.6, d / TRUNKS[i, 2] + 1.6 * rag)
     damp = (1 - step(.4, 2.4, at.water(q) + 1.2 * rag)) * .8
@@ -477,6 +625,76 @@ def tufts():
     return s
 
 
+def frond(s, m, out, long, seed):
+    """one leaf of a fern: it rises, bends over and looks to the ground"""
+    g = np.random.default_rng(seed)
+    b = plants.FERN[seed % 2]
+    k = np.array([0, .45, .8, 1.])
+    line = m + out * (k * long)[:, None] + np.array([0, 1., 0]) * (long * np.array([0, .42, .46, .30]))[:, None]
+    sd = np.array([-out[2], 0, out[0]]) * (.13 + .03 * g.random()) * long
+    x = b[0] + (b[2] - b[0]) * (.02 + .96 * k)
+    v = np.concatenate([[q - sd, q + sd] for q in line])
+    u = np.concatenate([[[a / plants.W, b[1] / plants.H], [a / plants.W, b[3] / plants.H]] for a in x])
+    c = np.concatenate([np.tile([f, .5 * q, 0, 0], (2, 1)) for f, q in zip((.42, .72, .92, 1.), k)])
+    s.mesh(v, np.concatenate([[[2 * i, 2 * i + 1, 2 * i + 3], [2 * i, 2 * i + 3, 2 * i + 2]] for i in range(3)]), u, c)
+
+
+def wild(out):
+    """ferns under the trees, bushes at the edges, flowers on the meadow and green along the water: what nobody planted"""
+    g, s = np.random.default_rng(303), Shape()
+    ways = lambda q: np.min([np.abs(at.road.at(q)[1]) - at.HALF, np.abs(at.lane.at(q)[1]) - .95, np.abs(at.steps.at(q)[1]) - .85, np.abs(at.hill.at(q)[1]) - .75], 0)
+    free = lambda q, d: (ways(q) > d) & (np.min([at.of_house(q, h) for h in at.L['houses']], 0) > d + .1) & (_trod(q) < .3) & (at.bounds(q) < 12.) & (np.min([at.box(q, b[:2], (b[2] / 2 + .3, .75), np.degrees(-b[3])) for b in at.L['beds']], 0) > d)
+    y = lambda q: at.height(q, feet=False)
+    # ferns
+    q = []
+    for x, z, r in TRUNKS:
+        for k in range(int(g.integers(1, 5))):
+            a, d = g.random() * 6.28, .75 * r + .35 + .9 * g.random() ** 2
+            q.append([x + d * np.cos(a), z + d * np.sin(a)])
+    q = np.array(q)
+    q = q[free(q, .25) & (at.water(q) > .4)]
+    q = q[(q[:, 0] < 70) | (g.random(len(q)) < .45)]                    # the wood is full of them, the open land is not
+    for i, ((x, z), h) in enumerate(zip(q, y(q))):
+        n, a0, big = int(g.integers(5, 8)), g.random() * 6.28, .55 + .40 * g.random()
+        for k in range(n):
+            a = a0 + 6.283 * k / n + .3 * g.normal()
+            frond(s, up3(x, h - .03, z), up3(np.cos(a), 0, np.sin(a)), big * (.8 + .35 * g.random()), 10 * i + k)
+    ferns = len(q)
+    # bushes: at fences and walls, behind houses and where the wood begins
+    lines = [np.array(l[1:], float) for l in at.L['fences'] + at.L['walls']]
+    pts = np.concatenate([np.concatenate([a + (b - a) * np.linspace(0, 1, max(int(np.hypot(*(b - a)) / 1.3), 2))[:, None] for a, b in zip(l, l[1:])]) for l in lines])
+    q = pts + g.normal(size=pts.shape) * .25 + .55 * unit(g.normal(size=pts.shape))
+    q = np.concatenate([q[g.random(len(q)) < .30], np.stack([g.uniform(40, 156, 260), g.uniform(6, 100, 260)], 1)])
+    far = at.bounds(q)
+    q = q[free(q, .55) & (at.water(q) > .9) & (np.arange(len(q)) < len(pts) * .30 + 0 * far) | free(q, 1.5) & (at.water(q) > 1.) & (far > .5) & (far < 6)]
+    keep = []
+    for m in q:                                                      # none of them in another
+        if all(np.hypot(*(m - k)) > 1.3 for k in keep):
+            keep.append(m)
+    q = np.array(keep)
+    for i, ((x, z), h) in enumerate(zip(q, y(q))):
+        big = .8 + .5 * g.random()
+        plants.clump(s, plants.BUSH, up3(x, h - .05, z), 1.35 * big, .95 * big, g.random() * 3, 3, 900 + i, .42, .92, .3)
+    bushes = len(q)
+    # flowers in swathes, each swathe of one kind
+    q = np.stack([g.uniform(42, 156, 5200), g.uniform(6, 100, 5200)], 1)
+    n = at.N1.fbm(at.lift(q, 91.), .13, 3)
+    q = q[(g.random(len(q)) < step(.50, .62, n) * .75) & free(q, .30) & (at.water(q) > .8) & (steep(q) < .8)]
+    kind = at.N2.fbm(at.lift(q, 95.), .05, 2)
+    for i, ((x, z), h, k) in enumerate(zip(q, y(q), kind)):
+        plants.clump(s, plants.POPPY if k > .52 else plants.DAISY, up3(x, h - .02, z), .55, .26 + .12 * g.random(), g.random() * 3, 2, 2000 + i, .66, 1.)
+    flowers = len(q)
+    # along the brook
+    a = np.arange(1., at.brook.s[-1] - 1, .42)
+    q = np.concatenate([at.brook.point(a + .3 * g.random(len(a)), sg * (at.L['brook']['half'] + .20 + .75 * g.random(len(a)))) for sg in (-1, 1)])
+    q = q[(g.random(len(q)) < .62) & free(q, .2) & (np.hypot(*(q - at.L['dip']['at']).T) > 1.2)]
+    for i, ((x, z), h) in enumerate(zip(q, y(q))):
+        k = g.random()
+        plants.clump(s, plants.WEED if k < .4 else plants.FLAT if k < .8 else plants.CARROT, up3(x, h - .03, z), .75, .42 + .22 * g.random(), g.random() * 3, 2, 4000 + i, .40, .85)
+    print('ferns %d, bushes %d, flowers %d, bank %d' % (ferns, bushes, flowers, len(q)))
+    out.append(('', s.v, s.u, s.c))
+
+
 def at_edge(q):
     """the wood in the west and the ravine in the east are fine a little further out"""
     q = np.atleast_2d(q)
@@ -504,6 +722,10 @@ def hills():
     s = np.arange(0, f.s[-1], 2.4)
     way = np.concatenate([f.point(s, np.full(len(s), b)) for b in (-3.4, -1.5, 1.5, 3.4)])
     way = way[at.bounds(way) > at_edge(way) - 6]
+    s = np.arange(0, at.ravine.s[-1], 1.5)                             # the rim of the ravine is a clean line, also over there
+    rim = np.concatenate([at.ravine.point(s, np.full(len(s), b * (at.L['ravine']['half'] + k))) for b in (-1, 1) for k in (-1., .6, 2.2, 3.6, 4.8, 6.5)])
+    rim = rim[at.bounds(rim) > at_edge(rim) - 6]
+    way = np.concatenate([way, rim[cKDTree(way).query(rim)[0] > .9]])
     q = np.concatenate([way, n[cKDTree(way).query(n)[0] > 3.]])
     q = q[(at.camp.bounds(q) > 20) | (at.ahead(q) > 14) | (q[:, 0] > 41)]
     lim = at.bounds(q)
@@ -517,12 +739,19 @@ def hills():
     return s
 
 
+FLOWS = 1 if at.brook.point(at.brook.s[-1])[1] > at.brook.point(0.)[1] else -1      # from the hill in the north down into the wood
+
+
 def brook_skin():
-    s = Shape()
+    s = WATER
     x = np.arange(0, at.brook.s[-1], .8)
-    P = np.stack([np.concatenate([at.brook.point(x, np.full(len(x), b))], 0) for b in (-1.7, -.6, .6, 1.7)], 1)
-    P = np.stack([P[..., 0], np.full(P.shape[:2], at.WET), P[..., 1]], 2)
-    sheet(s, P, np.array([0, 1., 0]))
+    B = np.array([-1.9, -1.2, -.6, 0., .6, 1.2, 1.9])
+    q = np.stack([at.brook.point(x, np.full(len(x), b)) for b in B], 1)
+    P = np.stack([q[..., 0], np.full(q.shape[:2], at.WET), q[..., 1]], 2)
+    deep = np.clip(-at.water(q.reshape(-1, 2)) * .62, 0, .62).reshape(q.shape[:2])
+    foam = np.max([1 - step(.5, 1.5, np.hypot(q[..., 0] - f[0], q[..., 1] - f[1])) for f in at.FORD], 0) * .8      # it breaks on the stones one crosses on
+    uv = np.stack([np.tile(B, (len(x), 1)), np.repeat(-x[:, None] if FLOWS < 0 else x[:, None], len(B), 1)], 2)
+    sheet(s, P, np.array([0, 1., 0]), uv=uv, c=np.stack([0 * deep + .95, deep, foam, 0 * deep], 2))      # as look/stream.gdshader wants it: shade, depth, white water
     return s
 
 
@@ -539,7 +768,8 @@ def yard_things(p):
     for i in (0, 3):                                                 # the other two seats are the oven's shelf and the sleeper's bench
         x, z, turn, tall = at.L['seats'][i]
         y = high(x, z)
-        tube(p['bark'], [up3(x, y + k, z) for k in (-.1, .1, tall)], [.25, .23, .24], 9, 2., plain, .05, 90 + i, start=[1, 0, 0], close=True)
+        turned(p['bark'], up3(x, y, z), [(.27, -.1), (.24, .1), (.24, tall)], 9, 0., False, .05, 90 + i)
+        lid(p['end'], up3(x, y, z), .235, tall - .005, 9)
         p.stops.append([up3(x, 0, z), .24, y + tall])
     for x, z in at.L['lamps']:
         y = high(x, z)

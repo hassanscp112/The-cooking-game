@@ -13,6 +13,21 @@ sys.path.insert(0, os.path.join(HERE, '..', 'place'))
 import layout as camp  # noqa: E402
 from kit import Noise, curve, step, unit  # noqa: E402
 
+_inside = camp.inside
+
+
+def _few(poly, q):
+    """the camp's question whether a place lies in an outline, for a handful of places at once"""
+    q = np.atleast_2d(q)
+    if len(q) > 600:
+        return _inside(poly, q)
+    a, b = np.asarray(poly)[:, None], np.roll(poly, -1, 0)[:, None]
+    c = (a[..., 1] > q[:, 1]) != (b[..., 1] > q[:, 1])
+    with np.errstate(divide='ignore', invalid='ignore'):
+        return (c & (q[:, 0] < (b[..., 0] - a[..., 0]) * (q[:, 1] - a[..., 1]) / (b[..., 1] - a[..., 1]) + a[..., 0])).sum(0) % 2 == 1
+
+
+camp.inside = _few
 L = json.load(open(os.path.join(HERE, 'layout.json')))
 N1, N2, N3 = Noise(4), Noise(21), Noise(35)
 X0, Z0, X1, Z1 = 8., -26., 188., 132.                          # the ground is made in here; further out it is only hills

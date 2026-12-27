@@ -12,7 +12,7 @@ void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	at.xz += vec2(sin(TIME * 1.1 + at.x * 0.7 + at.z * 0.4), 0.6 * sin(TIME * 0.8 + at.x * 0.3 - at.z * 0.9)) * 0.045 * COLOR.g;
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
-	wears = mod(floor(UV2.x + 0.5), 16.0);
+	wears = mod(floor(UV2.x + 0.5), 32.0);
 }
 
 void fragment() {

@@ -5,13 +5,16 @@ from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
 import plan as at
 from kit import Shape, step, tube, unit
 
-TILES = ('straw', 'plaster', 'field', 'wood', 'beam', 'cobble', 'earth', 'grass', 'iron', 'copper', 'cloth', 'glow', 'bark', 'moss', 'pale', 'stone')      # one below the other, game/village/village.gd knows them in this order
+TILES = ('straw', 'plaster', 'field', 'wood', 'beam', 'cobble', 'earth', 'grass', 'iron', 'copper', 'cloth', 'glow', 'bark', 'moss', 'pale', 'stone', 'green', 'blue', 'end', 'wicker', 'fleece', 'clay', 'sack', 'reed')      # one below the other, game/village/village.gd knows them in this order
+DYES = ('', 'red', 'ochre', 'blue', 'sage', 'pumpkin', 'cream', 'mauve', 'leaf', 'cabbage', 'onion', 'dark', 'char', 'brown', 'snow', 'room')      # what a thing is dyed or painted with, DYES in village.gdshader. room: a window, dark when its people sleep
 ONE = np.array([1., 0., 0., 0.])
+PLAIN = [False]                                                  # True: a house as one sees it from far away, without all the small things. The builder makes both
 
 
-def wears(a, b=None, c=None, how=0):
-    """three tiles: the first, the one the second corner colour brings, the one the third brings"""
-    return [TILES.index(a) + 16 * TILES.index(b or a) + 256 * TILES.index(c or a), how]
+def wears(a, b=None, c=None):
+    """three tiles: the first, the one the second corner colour brings, the one the third brings. 'cloth:red': dyed"""
+    a, _, dye = a.partition(':')
+    return [TILES.index(a) + 32 * TILES.index(b or a), DYES.index(dye) + 16 * TILES.index(c or a)]      # small numbers: the engine keeps them in 16 bits
 
 
 class Pile:
@@ -21,6 +24,8 @@ class Pile:
         self.of = {}
         self.lamps = []                                              # [place, how strong]: what gives warm light at night
         self.stops = []                                              # what feet run into: [place on its foot, radius, how high its top is or None] or a low thing one climbs over: [end, end, radius]
+        self.smoke = []                                              # [mouth of a chimney, how much]
+        self.flap = None                                             # of a shop: the lid of its hatch, see houses.flap
         self.low = []                                                # skins that hang so low that a head may meet them
 
     def __getitem__(self, stuff):
@@ -30,6 +35,7 @@ class Pile:
         for s in self.of.values():
             s.v = [how(v) for v in s.v]
         self.lamps = [(how(np.array([m]))[0], f) for m, f in self.lamps]
+        self.smoke = [[how(np.array([m]))[0], f] for m, f in self.smoke]
 
     def into(self, other, m):
         for k, s in self.of.items():
@@ -38,6 +44,7 @@ class Pile:
         other.stops += [[w(e[0]), w(e[1]), e[2]] if np.ndim(e[1]) else [w(e[0]), e[1], None if e[2] is None else e[2] + m[1, 3]] for e in self.stops]
         other.low += [v @ m[:3, :3].T + m[:3, 3] for v in self.low]
         other.lamps += [(m[:3, :3] @ q + m[:3, 3], f) for q, f in self.lamps]
+        other.smoke += [[w(q), f] for q, f in self.smoke]
 
 
 def quad(s, p, uv, c=ONE, to=None):
@@ -97,6 +104,88 @@ class Hood:
         for a, b, o in ((self.out[0], self.inn[0], self.out[1]), (self.out[-1], self.inn[-1], self.out[-2]), (self.out[:, 0], self.inn[:, 0], self.out[:, 1]), (self.out[:, -1], self.inn[:, -1], self.out[:, -2])):
             sheet(rim, np.stack([a, b], 1), np.stack([a - o, a - o], 1), c=np.tile([.86, 0, 0, 0], (len(a), 2, 1)))
 
+    def thatch(self, p, stuff='straw', rows=4, lift=.075, rag=.05, seed=0, cap=.42, fringe=(.05, .15), per=1, inside='straw', wild=0., cap_stuff=None):
+        """straw as it is laid: in courses from the eave up, the lower edge of each one thick and ragged, a cap with a scalloped edge over the ridge, and loose ends that hang from the
+        eaves. rows: courses on each side. lift: how thick an edge is. rag: how uneven. cap: half as wide, in metres. wild: how much single bundles stick out"""
+        if PLAIN[0]:
+            self.put(p[stuff])
+            return
+        from scipy.interpolate import RegularGridInterpolator
+        g = np.random.default_rng(seed + 500)
+        nu, nv = self.out.shape[:2]
+        U = np.linspace(0, 1, (nu - 1) * per + 1)
+        grid = np.linspace(0, 1, nu), np.linspace(-1, 1, nv)
+        at_, n_ = RegularGridInterpolator(grid, self.out), RegularGridInterpolator(grid, self.n)
+        long = np.linalg.norm(np.diff(self.out, axis=1), axis=2)
+        s = p[stuff]
+        soft = np.clip(np.minimum(U, 1 - U) / .04, .35, 1.)                # at both ends the courses lie flatter
+        for sg in (-1, 1):
+            half_ = nv // 2
+            l = long[:, half_:] if sg > 0 else long[:, :nv - 1 - half_][:, ::-1]
+            c = np.concatenate([np.zeros((nu, 1)), np.cumsum(l, 1)], 1)
+            L = np.interp(U, grid[0], c[:, -1])
+            mid = c[int(nu * .3)]
+            a = np.interp(np.linspace(0, mid[-1], rows + 1), mid, np.abs(grid[1][half_:]))
+            for j in range(rows):
+                jag = rag * (g.random(len(U)) * 2 - 1) / L if j < rows - 1 else 0 * U
+                fat = lift * soft * (1 + .5 * (g.random(len(U)) - .5) + wild * np.maximum(g.normal(size=len(U)), 0))
+                lo = np.clip(a[j + 1] + jag, 0, 1)
+                P, N, C, V = [], [], [], []
+                for v, o, dark in ((np.full(len(U), a[j]), .012 + 0 * U, .74), ((a[j] + lo) / 2, fat * .62, .95), (lo, fat, 1.), (lo, .004 + 0 * U, .50)):
+                    q = np.stack([U, np.clip(v, 0, 1) * sg], 1)
+                    P.append(at_(q) + n_(q) * o[:, None]), N.append(n_(q)), C.append(np.full(len(U), dark)), V.append(v * L)
+                P, N, C = np.stack(P, 1), np.stack(N, 1), np.stack(C, 1)
+                run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P[:, 2], axis=0), axis=1))])
+                uv = np.stack([np.repeat(run[:, None], 4, 1) + .37 * j, np.stack(V, 1) + .61 * j], 2) / 2.
+                sheet(s, P, N, uv=uv, c=np.stack([C, 0 * C, 0 * C, 0 * C], 2))
+                for e, o in ((0, 1), (-1, -2)):                      # the ends of the courses
+                    q = np.stack([np.full(3, U[e]), np.array([a[j], (a[j] + lo[e]) / 2, lo[e]]) * sg], 1)
+                    E = np.stack([P[e, :3], at_(q)], 1)
+                    sheet(s, E, np.stack([P[e, :3] - P[o, :3]] * 2, 1), c=np.tile([.7, 0, 0, 0], (3, 2, 1)))
+            if fringe:
+                e = (self.out[:, -1 if sg > 0 else 0] * .6 + self.inn[:, -1 if sg > 0 else 0] * .4)
+                run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(e, axis=0), axis=1))])
+                away = unit((self.out[:, -1] - self.out[:, -2]) if sg > 0 else (self.out[:, 0] - self.out[:, 1]))
+                x = 0.
+                while x < run[-1] - .1:
+                    w = .10 + .13 * g.random()
+                    q = np.stack([np.interp([x, x + w, x + w * (.55 + .4 * g.random()), x + w * .1], run, e[:, k]) for k in range(3)], 1)
+                    d = np.stack([np.interp(x, run, away[:, k]) for k in range(3)]) * .55 + [0, -.75, 0]
+                    b = (fringe[0] + (fringe[1] - fringe[0]) * g.random()) * d
+                    q[2:] += b
+                    q[2] += b * .3 * g.random()
+                    q[:2] -= d * .06
+                    t = [[x / 2, 0], [(x + w) / 2, 0], [(x + w) / 2, .1], [x / 2, .1]]
+                    c = np.array([[.62, 0, 0, 0]] * 2 + [[.98, 0, 0, 0]] * 2)
+                    quad(s, q, t, c), quad(s, q[::-1], t[::-1], c[::-1] * [.7, 1, 1, 1])
+                    x += w * (.85 + .5 * g.random())
+        if cap:
+            s = p[cap_stuff or stuff]
+            W = np.linspace(0, 1, (nu - 1) * 2 + 1)
+            L = np.interp(W, grid[0], long.sum(1) / 2)
+            c = np.minimum(cap * (1 + .30 * np.where(np.arange(len(W)) % 2, 1, -1)) / L, .72)
+            P, N, C = [], [], []
+            for v, o, dark in ((-c, .02, .5), (-c, .12, 1.), (-c * .5, .15, .96), (0 * c, .17, 1.), (c * .5, .15, .96), (c, .12, 1.), (c, .02, .5)):
+                q = np.stack([W, v], 1)
+                P.append(at_(q) + n_(q) * o), N.append(n_(q)), C.append(np.full(len(W), dark))
+            P, N, C = np.stack(P, 1), np.stack(N, 1), np.stack(C, 1)
+            sheet(s, P, N, c=np.stack([C, 0 * C, 0 * C, 0 * C], 2))
+            for e, o in ((0, 1), (-1, -2)):
+                q = np.stack([np.full(5, W[e]), np.array([-c[e], -c[e] * .5, 0, c[e] * .5, c[e]])], 1)
+                sheet(s, np.stack([P[e, 1:6], at_(q)], 1), np.stack([P[e, 1:6] - P[o, 1:6]] * 2, 1), c=np.tile([.8, 0, 0, 0], (5, 2, 1)))
+        sheet(p[inside], self.inn, -self.n, c=np.tile([.80, 0, 0, 0], (nu, nv, 1)))
+        for a, b, o in ((self.out[0], self.inn[0], self.out[1]), (self.out[-1], self.inn[-1], self.out[-2]), (self.out[:, 0], self.inn[:, 0], self.out[:, 1]), (self.out[:, -1], self.inn[:, -1], self.out[:, -2])):
+            sheet(p['reed'], np.stack([a, b], 1), np.stack([a - o, a - o], 1), c=np.tile([.86, 0, 0, 0], (len(a), 2, 1)))
+
+    def on(self, u, v, up=0.):
+        """a place on its outside, and which way is away from it there"""
+        nu, nv = self.out.shape[:2]
+        i, k = np.clip(u * (nu - 1), 0, nu - 1.001), np.clip((v + 1) / 2 * (nv - 1), 0, nv - 1.001)
+        a, b, s, t = int(i), int(k), i % 1, k % 1
+        f = lambda T: (T[a, b] * (1 - s) + T[a + 1, b] * s) * (1 - t) + (T[a, b + 1] * (1 - s) + T[a + 1, b + 1] * s) * t
+        n = unit(f(self.n))
+        return f(self.out) + n * up, n
+
     def hem(self, s, r=.15, back=False):
         """the rim of a hood is rolled and bound: a rope of straw along its opening"""
         a = (self.out[-1] + self.inn[-1]) / 2 if back else (self.out[0] + self.inn[0]) / 2
@@ -115,7 +204,7 @@ def wall(s, a, b, low, top, thick, holes=(), inner=True, tile=2., wavy=0., seed=
     cuts = sorted({0., L, *[x for h in holes for x in h[:2]]})
     xs = []
     for x0, x1 in zip(cuts[:-1], cuts[1:]):
-        k = max(1, int(np.ceil((x1 - x0) / .8)))
+        k = max(1, int(np.ceil((x1 - x0) / .62)))
         xs += list(np.linspace(x0, x1, k, endpoint=False))
     xs.append(L)
     at_ = lambda t, y, o: np.array([a[0] + d[0] * t - n[0] * o, y, a[1] + d[1] * t - n[1] * o])
@@ -134,9 +223,12 @@ def wall(s, a, b, low, top, thick, holes=(), inner=True, tile=2., wavy=0., seed=
             if min(y2 - y0, y3 - y1) < .01:
                 continue
             for o, flip in ((0., False), (thick, True)) if inner else ((0., False),):
-                p = [at_(x0, y0, o), at_(x1, y1, o), at_(x1, y3, o), at_(x0, y2, o)]
-                uv = [[x0 / tile, -y0 / tile], [x1 / tile, -y1 / tile], [x1 / tile, -y3 / tile], [x0 / tile, -y2 / tile]]
-                quad(s, p, uv, ONE if not flip else ONE * [.9, 1, 1, 1], at_(0, 0, 1.) - at_(0, 0, 0) if flip else at_(0, 0, 0) - at_(0, 0, 1.))
+                many = max(1, int(np.ceil(max(y2 - max(y0, -.1), y3 - max(y1, -.1)) / .62)))
+                for r in range(many):
+                    f = lambda a, b, r: a if r == 0 else max(a, -.1) + (b - max(a, -.1)) * r / many
+                    p = [at_(x0, f(y0, y2, r), o), at_(x1, f(y1, y3, r), o), at_(x1, f(y1, y3, r + 1), o), at_(x0, f(y0, y2, r + 1), o)]
+                    uv = [[x / tile, -q[1] / tile] for x, q in zip((x0, x1, x1, x0), p)]
+                    quad(s, p, uv, ONE if not flip else ONE * [.9, 1, 1, 1], at_(0, 0, 1.) - at_(0, 0, 0) if flip else at_(0, 0, 0) - at_(0, 0, 1.))
     for h in holes:                                               # the sides of the openings
         x0, x1, y0, y1 = h
         most = float(top(np.array([(x0 + x1) / 2]))[0])
