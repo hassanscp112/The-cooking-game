@@ -223,21 +223,10 @@ ENDS = [(0, 0), (0, .42), (.012, .66), (.045, .84), (.11, .95), (.20, 1.0), (.34
 
 def marinated_beef():
     form = lambda a, t: 1 + wob(a, (2, .035, t * 2 + .4), (3, .040, 1 + t * 2), (5, .014, t * 5))
-    hide = lum(read(folder('leather_cracked')))
-    veins, soft = even(hide, 14), ndimage.gaussian_filter(hide, 26, mode='wrap')
 
     def inside(X, Y, s, w):
-        x, y = 640 + X * 240 + 26 * np.sin(Y * 2.4 + .6), 600 + Y * 190
-        v = at(veins, x, y) / veins.std()
-        tone = (at(soft, x, y) - soft.mean()) / soft.std() * .7 + at(even(hide, 5), x, y) / veins.std() * .5
-        c = mix(hexc('#450d0c'), hexc('#8a2a20'), L3(step(-1.7, 1.6, tone)))
-        # three muscles that grow together: two crooked lines of fat that never meet
-        l1 = np.exp(-((X + .30 - .16 * np.sin(Y * 2.7 + .5)) / .024) ** 2) * step(-.95, -.7, Y)
-        l2 = np.exp(-((Y * .8 - .16 - .10 * np.sin(X * 4 + 1)) / .022) ** 2) * step(.0, .16, X)
-        line = np.maximum(l1, l2) * step(-1.3, 1.0, ndimage.gaussian_filter(v, 5) * 4)
-        vein = np.clip(np.maximum(step(.7, 2.5, ndimage.gaussian_filter(v, 1.7)), line * .9), 0, 1)
-        c = mix(c, mix(hexc('#b0604a'), hexc('#dcb48a'), L3(step(.5, 1, vein))), L3(vein * .85))
-        c = c * [.80, .70, .70]
+        # three muscles that grow together: the seams between them stay far from each other
+        c, _, _ = beef_cut(X, Y, [([(-.80, -.40), (-.40, -.20), (-.36, .24), (-.06, .82)], .030), ([(.00, -.84), (.26, -.40), (.24, .04), (.74, .36)], .027)], 11, 20)
         c = mix(c, hexc('#36130b'), L3(step(.80, .95, s) * .80))                            # so deep the marinade went in
         return mix(c, hexc('#4e2212'), L3(step(.95, .99, s)))
 
@@ -246,34 +235,75 @@ def marinated_beef():
     log('Marinated_Beef', 24, .210, .058, (1.16, .94), ENDS, form, inside, skin)
 
 
+def threads(X, Y, lean, seed, blotch=.8):
+    """light meat: fine soft fibres and short pale ends of bundles. No long dark lines, they made it look like sawn wood. lean: which way they run"""
+    grain, hide = even(lum(read(folder('wood_oiled-dark'))), 9), even(lum(read(folder('leather_cracked'))), 14)
+    v = at(hide, 300 + X * 230, 500 + Y * 230) / hide.std()
+    x, y = X + .010 * v, Y + .010 * v
+    along, over = x * np.cos(lean) + y * np.sin(lean), y * np.cos(lean) - x * np.sin(lean)
+    f = at(grain, 200 + seed * 37 + along * 70, 300 + over * 300) / grain.std()
+    ends = cloud((512, 512), seed, 11, 2.6)
+    soft = cloud((512, 512), seed + 1, 34, 22)
+    return .45 * f + .35 * v + blotch * at(soft, along * 190, over * 190), step(.9, 1.7, at(ends, along * 190, over * 190))
+
+
 def marinated_chicken():
-    """boned thighs, pressed together: every cut goes through a few of them, with marinade in between"""
+    """boned thighs, one laid over the other and pressed: every cut goes through four of them, with yellow red marinade in between. The seams run
+    side by side and never meet, so they can't make a cross. Its first picture, with short dark lines and a dark even edge, looked like sawn wood"""
     form = lambda a, t: 1 + .055 * np.abs(np.sin(a * 1.5 + t * 3.0 + .5)) + wob(a, (2, .03, t * 3 + 2), (5, .018, t * 9)) - .03
-    grain = even(lum(read(folder('wood_oiled-dark'))), 9)
-    hide = even(lum(read(folder('leather_cracked'))), 14)
-    lumps = np.array([(-.46, -.44), (.46, -.50), (.10, .16), (-.66, .40), (.44, .72)])
+    leans = np.array([.4, 2.7, .15, 2.4])
+    tones = np.array([1.0, .90, 1.05, .93])
+
+    def whose(x, y):
+        rows = np.stack([-.46 + .15 * np.sin(x * 2.3 + .4) + .03 * np.sin(x * 7 + 1), .06 + .19 * np.sin(x * 1.9 + 2.5) + .03 * np.sin(x * 6 + 3), .56 + .11 * np.sin(x * 2.6 + 4.6) + .02 * np.sin(x * 8)], -1)
+        off = y[..., None] - rows
+        return (off > 0).sum(-1), np.abs(off).min(-1), np.where(off > 0, off, 9).min(-1)
 
     def inside(X, Y, s, w):
+        hide = even(lum(read(folder('leather_cracked'))), 14)
         v = at(hide, 300 + X * 230, 500 + Y * 230) / hide.std()
-        x, y = X + .09 * np.sin(Y * 4 + 1) + .03 * np.sin(Y * 11) + .014 * v, Y + .09 * np.sin(X * 3.6) + .03 * np.sin(X * 9.3 + 2) + .014 * v
-        d = np.hypot(x[..., None] - lumps[:, 0], (y[..., None] - lumps[:, 1]) * 1.15)
-        near = np.sort(d, -1)
-        who = d.argmin(-1)
-        lean = np.array([.4, 2.1, 2.8, .9, 1.7])[who]
-        f = at(grain, 200 + (X * np.cos(lean) + Y * np.sin(lean)) * 90, 300 + (Y * np.cos(lean) - X * np.sin(lean)) * 330) / grain.std()
-        c = mix(hexc('#b87d4c'), hexc('#dcb27f'), L3(step(-1.8, 1.6, f * .7 + v * .35)))
-        c = c * L3(np.array([1.0, .88, 1.03, .92, .96])[who])
-        gap = near[..., 1] - near[..., 0]
-        tight_ = .5 + .5 * np.sin(X * 3.1 - 2.4 * np.sin(Y * 3.3) + 2.1)
-        c = mix(c, hexc('#e6c890'), L3(np.exp(-((gap - .085) / .035) ** 2) * .55 * tight_))           # a little soft fat along each
-        tight = .5 + .5 * np.sin(X * 5.1 + 1.7 * np.sin(Y * 4.3) + .6)                       # here they lie close, there the marinade fills the gap
-        c = mix(c, hexc('#96531c'), L3(step(.020 + .060 * tight, .008, gap) * np.clip(1.15 * tight, .10, .9)))
-        c = c * [.84, .76, .68]
-        c = mix(c, hexc('#a46826'), L3(step(.80, .97, s) * .85))
-        return mix(c, hexc('#824a18'), L3(step(.95, .99, s)))
+        x, y = X + .03 * np.sin(Y * 9) + .014 * v, Y + .014 * v
+        who, gap, under = whose(x, y)
+        f, ends = threads(X, Y, leans[who], 5)
+        c = mix(hexc('#92755a'), hexc('#c2ac88'), L3(step(-1.9, 1.9, f)))
+        c = mix(c, hexc('#d9c9a6'), L3(ends * .55)) * L3(tones[who])
+        c = c * L3(1 - .16 * step(.16, .0, under))                                         # each lies a little under the next
+        much = step(-1.3, 1.1, np.sin(X * 4.3 + 1.9 * np.sin(Y * 3.1) + .6) + .8 * np.sin(X * 2.1 - Y * 5 + 2))      # here they lie close, there the marinade fills the gap
+        c = mix(c, hexc('#b88746'), L3(step(.17, .01, gap) * (.22 + .50 * much)))            # it soaked into both sides
+        c = mix(c, hexc('#7d421a'), L3(step(.012 + .040 * much, .004, gap) * (.25 + .60 * much)))
+        a = np.arctan2(Y, X)
+        thin = .5 + .28 * np.sin(a * 3 + 1.2) + .22 * np.sin(a * 7 + 2 * np.sin(a * 2)) + .10 * f      # the edge: here hardly any, there it went in deep
+        c = mix(c, hexc('#bf8c48'), L3(step(.94 - .30 * thin, 1.0, s) * .90))
+        return mix(c, hexc('#7c461c'), L3(step(.985 - .055 * thin, 1.0 - .012 * thin, s) * .92))
 
     def skin(T, A):
-        return rub(T, A, hexc('#7a4416'), hexc('#b07c36'), (('#7a2a10', 420, 1.1), ('#e6c27a', 160, 1.2), ('#4a4a1c', 170, 1.1)), 9)
+        # the same thighs from outside, each folded on itself: soft bulges with creases between them, in their marinade. Its threads run round and
+        # slanting, never along: a long brown thing with long streaks is a log
+        bend = cloud(T.shape, 31, 60, 40) * .16 + .24 * np.sin(T * 8 + 1) + .02 * cloud(T.shape, 32, 7, 5)
+        who, gap, under = whose(np.cos(A + bend), np.sin(A + bend))
+        fold = np.array([.42, .60, .38, .55])[who] + .17 * np.sin(A + who * 2.1) + .07 * np.sin(A * 2 + who * 1.3) + .022 * cloud(T.shape, 41, 14, 9)
+        off = T - fold
+        gap = np.minimum(gap, np.abs(off) * 3.2)
+        under = np.minimum(under, np.where(off > 0, off * 3.2, 9))
+        open_ = step(-1.0, 1.0, cloud(T.shape, 34, 40, 30))
+        crease = step(.10, .0, gap) * (.15 + .75 * open_)
+        bulge = step(.0, .42, gap)
+        low = step(.34, .0, under) * (.4 + .6 * open_)
+        piece = who * 2 + (off > 0)
+        lean = np.array([.35, 2.7, 2.35, .2, .55, 2.9, .1, 2.5])[piece]
+        f, ends = threads(A * 1.0, T * 3.4, lean, 9)
+        flesh = mix(hexc('#94744e'), hexc('#c3a779'), L3(step(-1.9, 1.9, f)))
+        flesh = mix(flesh, hexc('#d9c69c'), L3(ends * .6))
+        sauce = mix(hexc('#70300f'), hexc('#b2672b'), L3(step(-1.9, 1.9, f + ends * .8)))
+        thin = step(.2, 1.9, cloud(T.shape, 33, 16, 12) + .4 * f + .5 * bulge)
+        c = mix(sauce, flesh, L3(.10 + .52 * thin))
+        c = c * L3((.80 + .26 * bulge) * (1 - .34 * low) * np.array([1, .92, 1.05, .95, .90, 1.04, .96, 1.02])[piece])
+        r = np.random.default_rng(9)
+        for tone, many, wide in (('#4a1a0c', 260, 1.0), ('#e0b860', 60, .9), ('#454a1c', 240, 1.2)):
+            d = np.zeros(T.shape)
+            d[r.integers(0, T.shape[0], many), r.integers(0, T.shape[1], many)] = 2 * np.pi * wide ** 2
+            c = mix(c, hexc(tone), L3(step(.25, .65, ndimage.gaussian_filter(d, wide, mode='wrap')) * .8))
+        return mix(c, hexc('#3a150a'), L3(crease * .80))
     log('Marinated_Chicken', 24, .205, .056, (1.14, .92), ENDS, form, inside, skin)
 
 
@@ -687,19 +717,17 @@ def chicken():
     c = mix(hexc('#a87e58'), hexc('#e2c79c'), L3(step(-2.1, 1.7, np.clip(p, -1.6, 1.6) * .38 + big * .72)))
     c = mix(c, hexc('#c48666'), L3(step(.2, 1.9, cloud(T.shape, 12, 46, 26)) * step(-5.8, -4, z) * step(2.5, 0, z) * .55))
     c = mix(c, c * [.80, .70, .60], L3(step(2.6, 3.8, z) * .35))                 # drawn together round the bone
-    c = mix(c, hexc('#a86a4c'), L3(step(3.86, 3.98, z) + step(-6.10, -6.20, z)))   # the raw edge
+    c = mix(c, hexc('#a67c58'), L3(step(3.86, 3.98, z) + step(-6.10, -6.20, z)))   # the raw edge
     c = mix(c, bone_skin(T, A, 3), L3(np.clip(step(4.0, 4.05, z) + step(-6.20, -6.26, z), 0, 1)))
     # inside: light, a little warm, long soft threads; the skin all round. The bone is drawn by the shader, everywhere as thick as it is
     X, Y, s, ang = raster()
-    hide = even(lum(read(folder('leather_cracked'))), 14)
-    grain = even(lum(read(folder('wood_oiled-dark'))), 9)
-    v = at(hide, 300 + X * 230, 500 + Y * 230) / hide.std()
-    f = at(grain, 200 + (X * .8 + Y * .6) * 90, 300 + (Y * .8 - X * .6) * 330) / grain.std()
-    k = mix(hexc('#a9674a'), hexc('#d59b74'), L3(step(-1.8, 1.7, f * .6 + v * .55)))
+    f, ends = threads(X, Y, .64, 2, .45)
+    k = mix(hexc('#93785a'), hexc('#c1ac86'), L3(step(-1.9, 1.9, f)))
+    k = mix(k, hexc('#d2c1a2'), L3(ends * .5))
     seam = np.exp(-((np.hypot(X - .75, Y + .95) - .95 - .03 * np.sin(ang * 7)) / .020) ** 2) + np.exp(-((np.hypot(X + 1.0, Y - .75) - .85 - .03 * np.sin(ang * 6)) / .018) ** 2)
-    k = mix(k, hexc('#dcb586'), L3(np.clip(seam, 0, 1) * .55 * step(.95, .8, s)))
-    k = mix(k, k * [.78, .62, .56], L3(step(.36, .22, s) * .55))                   # darker along the bone
-    k = mix(k, hexc('#d9b87f'), L3(step(.925, .955, s)))
+    k = mix(k, hexc('#d6c4a2'), L3(np.clip(seam, 0, 1) * .6 * step(.95, .8, s)))
+    k = mix(k, k * [.80, .67, .56], L3(step(.36, .22, s) * .55))                   # darker along the bone
+    k = mix(k, hexc('#dcbd7c'), L3(step(.905, .94, s)))
     k = mix(k, hexc('#a87a4a'), L3(step(.985, 1.0, s) * .7))
     zs = np.linspace(-6.36, 6.60, 16)
     spine = [np.array([0, high(q) / 100 - low, max(np.interp(q, [e[0] for e in LEG[1:-1]], [e[1] for e in LEG[1:-1]]), .70) / 100]) for q in zs]

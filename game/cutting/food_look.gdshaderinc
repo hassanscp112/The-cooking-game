@@ -16,7 +16,9 @@ uniform bool profile = false;           // the inside is a picture of the middle
 uniform float leaf = 9.0;               // green stalk from here on
 uniform float dots = 128.0;             // how wide the picture of the inside is
 uniform float juice = 0.3;
-uniform float seedy = 0.0;              // a pomegranate: five rooms full of seeds this big, metres. A cut looks right whichever way it goes
+uniform int rooms = 0;                  // what is inside is not a picture but built in all three directions, so a cut looks right whichever way it goes:
+                                        // 1 pomegranate, 2 tomato, 3 lemon, 4 pumpkin, 5 cucumber. 6: a carrot, its picture with a core. See rooms.gdshaderinc
+uniform vec3 room_size = vec3(1.0);     // for these: its radius, half its length, and where along the spine its middle is
 uniform float tall = 1.28;              // profile: how many times larger it is than its picture says
 uniform bool peeled = false;            // out of its paper, like a clove of garlic: its own skin is below right on the picture, five times round
 
@@ -212,44 +214,7 @@ vec3 egg_inside(vec3 p) {
 }
 #endif
 
-// Red seeds packed in five rooms with thin pale walls. r: from the spine, 1 is the skin; end: 0 in the middle .. 1 at both ends
-vec3 seeds_inside(vec3 p, vec2 r, float end) {
-	vec3 spot = floor(p * 1150.0);
-	p = spot / 1150.0;
-	float speck = fract(sin(dot(spot, vec3(12.99, 78.23, 37.72))) * 43758.55);
-	vec3 pith = mix(vec3(0.56, 0.45, 0.24), vec3(0.74, 0.62, 0.38), 0.35 + 0.4 * speck);
-	float s = length(vec2(length(r), end * end * 0.92));
-	float w = atan(r.y, r.x) - 0.3 + 0.05 * sin(p.z * 70.0) + 0.05 * sin(length(r) * 9.0);
-	float rib = abs(fract(w * 0.7957747 + 0.5) - 0.5) * 1.2566371 * length(r);       // how far from the nearest of the five
-	float room = min(min(rib - 0.036, 0.90 - s), length(r) - 0.13);
-	vec3 q = p / seedy;
-	vec3 base = floor(q);
-	float a = 9.0;
-	float b = 9.0;
-	vec3 to = vec3(0.0);
-	float which = 0.0;
-	for (int i = 0; i < 27; i++) {
-		vec3 c = base + vec3(float(i % 3), float((i / 3) % 3), float(i / 9)) - 1.0;
-		vec3 h = fract(sin(vec3(dot(c, vec3(127.1, 311.7, 74.7)), dot(c, vec3(269.5, 183.3, 246.1)), dot(c, vec3(113.5, 271.9, 124.6)))) * 43758.55);
-		vec3 d = c + 0.5 + (h - 0.5) * 0.62 - q;
-		float l = dot(d, d);
-		if (l < a) {
-			b = a;
-			a = l;
-			to = d;
-			which = h.x;
-		} else if (l < b) {
-			b = l;
-		}
-	}
-	float rim = (sqrt(b) - sqrt(a)) * 0.5;
-	vec3 red = mix(vec3(0.20, 0.006, 0.014), vec3(0.52, 0.026, 0.036), smoothstep(0.02, 0.20, rim) * (0.60 + 0.40 * which));
-	red = mix(red, vec3(0.74, 0.12, 0.11), smoothstep(0.12, 0.28, rim) * 0.7);
-	red = mix(red, vec3(0.80, 0.42, 0.34), step(length(to - vec3(0.10, -0.12, 0.05)), 0.17) * 0.75);
-	red = mix(red, vec3(0.07, 0.001, 0.006), 1.0 - smoothstep(0.015, 0.060, rim));
-	vec3 c = mix(pith, red, smoothstep(0.0, 0.022, room));
-	return mix(c, vec3(0.22, 0.014, 0.012), smoothstep(0.955, 0.975, max(length(r), s * 0.97)));
-}
+#include "res://cutting/rooms.gdshaderinc"
 
 vec3 inside(vec3 p) {
 #ifdef YOLK
@@ -261,8 +226,12 @@ vec3 inside(vec3 p) {
 	int i = int(min(t, 14.0));
 	vec3 s = mix(spine[i], spine[i + 1], t - float(i));
 	vec2 r = (q - s.xy) / (s.z * wide);
-	if (seedy > 0.0) {
-		return seeds_inside(p, r, abs(t / 7.5 - 1.0));
+	if (rooms > 0 && rooms < 6) {
+		vec2 x = (q - s.xy) / room_size.x;
+		float e = (along - room_size.z) / room_size.y;
+		float side = (1.0 - length(r)) * s.z / room_size.x;                    // how far to the skin sideways, and up or down
+		float top = max(sqrt(max(1.0 - dot(x, x), 0.0)) - abs(e), 0.0) * room_size.y / room_size.x;
+		return in_rooms(p, x, e, side * top / max(length(vec2(side, top)), 0.0001), side);
 	}
 	vec2 at;
 	if (profile) {
@@ -272,14 +241,15 @@ vec3 inside(vec3 p) {
 		r *= 1.0 + 0.035 * sin(along * 200.0) + 0.02 * sin(along * 480.0 + 1.0);       // nothing grows perfectly straight
 		at = clamp(r / 1.06 * 0.5 + 0.5, 0.01, 0.99) * dots;
 	}
-	return PAINT((at + vec2(0.0, 128.0)) / 256.0).rgb;
+	vec3 c = PAINT((at + vec2(0.0, 128.0)) / 256.0).rgb;
+	return rooms == 6 ? cored(c, r, p) : c;
 }
 
 // Beef that is done. raw: its raw colour here, that tells lean from fat; cut: a cut face, there you see the ends of its bundles
 vec3 beef_done(vec3 p, vec3 raw, float cut) {
 	float l = dot(raw, vec3(0.45, 0.35, 0.20));
 	float red = step(0.95, fibres);
-	float fat = smoothstep(0.19, 0.36, l) * red;
+	float fat = smoothstep(0.31, 0.48, raw.b / max(raw.r, 0.02)) * smoothstep(0.15, 0.30, l) * red;       // by its colour: a light place in the lean is no fat
 	vec3 q = floor(p * 1300.0) / 1300.0;
 	vec2 w = lies ? q.xy : q.xz;
 	float along = lies ? q.z : q.y;
@@ -303,8 +273,9 @@ vec3 beef_done(vec3 p, vec3 raw, float cut) {
 	}
 	float seam = 1.0 - smoothstep(0.04, 0.26, b - a);
 	float speck = fract(sin(dot(q, vec3(12989.0, 78233.0, 37719.0))) * 43.758);
-	float light_ = mix(0.22, mix(0.62 + 0.38 * one - 0.50 * seam * one, 0.16 + 0.66 * one * one - 0.34 * seam, red) + 0.14 * (speck - 0.5), cut);
+	float light_ = mix(0.22 + mix(1.1, 2.8, red) * (l - 0.22), mix(0.62 + 0.38 * one - 0.50 * seam * one, 0.16 + 0.66 * one * one - 0.34 * seam, red) + 0.14 * (speck - 0.5), cut);
 	vec3 lean = mix(done_dark, done_light, clamp(light_, 0.0, 1.0));
+	lean = mix(lean * clamp(l / 0.60, 0.80, 1.10), raw * vec3(1.00, 1.03, 1.00) + vec3(0.03, 0.02, 0.0), (1.0 - smoothstep(0.40, 0.60, raw.b / max(raw.r, 0.02))) * (1.0 - red));        // the marinade keeps its yellow red
 	return mix(lean, vec3(0.70, 0.60, 0.43) * (0.90 + 0.14 * speck), fat * 0.96);
 }
 

@@ -135,10 +135,10 @@ def beetroot():
     v = even(lum(read(folder('leather_cracked'))), 9)
     v = at(v, X * 300 + 200, Y * 300 + 500) / v.std()
     ray = at(fine('wood_oiled-dark', 12, 512), s * 170, (a / np.pi + 1) * 512)                                       # fine rays from the middle outwards
-    dark, pale = hexc('#50081c'), hexc('#a0264b')
+    dark, pale = hexc('#4a0a1f'), hexc('#7c1c3c')
     k = mix(dark, pale, L3(np.clip(step(.52, .80, f) * step(1.02, .90, f) * .95 + .10 * (v > 1.2), 0, 1)))
     k = k * L3(np.clip(.55 + .45 * ray, .7, 1.25)) * L3(np.clip(1 + .06 * v, .85, 1.2))
-    k = mix(k, hexc('#a42d52'), L3(np.exp(-(q / .05) ** 2) * .6))
+    k = mix(k, hexc('#7f2040'), L3(np.exp(-(q / .05) ** 2) * .5))
     k = mix(k, hexc('#31060f'), L3(step(.955, .985, q)))
     stalk = grade(read(folder('food_apple-skin'), (.42, .55, .52, .75), 64), .9, .85, (1.0, .62, .85))
     b.touch = lambda sheet: _patch(sheet, stalk, 131, 131, 60)

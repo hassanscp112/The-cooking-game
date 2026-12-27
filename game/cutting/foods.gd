@@ -32,7 +32,7 @@ class_name Foods
 ##           and then crushes them, see Cuts.smash. Its picture has a second skin, below right, for a piece out of its paper
 ## knock     {seeds: the model of all that is in it, each a closed body, in the same places; rind: the food that is left}. A piece of it that was cut open is
 ##           knocked empty with the flat of the knife, see Knocking. The seeds keep its name
-## gloss     how much its skin shines; seedy: its inside is five rooms full of seeds this big, metres
+## gloss     how much its skin shines; rooms: its inside is built, not painted, and looks right in every cut, see Foods.ROOMS
 ## leaves    true: a bunch, every leaf and every stem a thin closed body of its own. What is cut off falls into a loose heap at once
 ## stain     the colour it leaves on the board
 ## leaf      from here on along the spine a cut shows the green of its stalk; dots: how wide its picture of the inside is
@@ -40,7 +40,7 @@ class_name Foods
 ## grows     its script, if each of them has another shape, like a loaf: standard() there gives one that stands for all
 
 static var ALL := {
-	carrot = {axis = 2, hard = 0.010, skins = 0, snap = 0.34, glide = 0.8, saw = false, opens = 0.10, falls = 1.0, out = Color(0.95, 0.55, 0.18), juice = 0.30, density = 1020.0, spray = 0.10, wet = Color(0.98, 0.62, 0.25), sound = "carrot", leaf = 0.0845, dots = 96.0},
+	carrot = {rooms = "carrot", axis = 2, hard = 0.010, skins = 0, snap = 0.34, glide = 0.8, saw = false, opens = 0.10, falls = 1.0, out = Color(0.95, 0.55, 0.18), juice = 0.30, density = 1020.0, spray = 0.10, wet = Color(0.98, 0.62, 0.25), sound = "carrot", leaf = 0.0845, dots = 96.0},
 	onion = {axis = 1, hard = 0.004, skins = 7, snap = 1.0, glide = 0.9, saw = false, opens = 0.07, falls = 0.8, out = Color(0.93, 0.86, 0.62), juice = 0.55, density = 960.0, spray = 0.22, wet = Color(0.95, 0.93, 0.80), sound = "onion"},
 	mushroom = {axis = 1, hard = 0.0, skins = 0, snap = 1.0, glide = 1.25, saw = false, opens = 0.05, falls = 0.7, out = Color(0.55, 0.40, 0.25), juice = 0.08, density = 700.0, spray = 0.0, sound = "soft", browns = 0.6, dark = Color(0.27, 0.15, 0.07), light = Color(0.70, 0.49, 0.27), dots = 96.0},
 	potato = {axis = 2, hard = 0.007, skins = 0, snap = 0.86, glide = 0.62, saw = false, opens = 0.06, falls = 0.8, out = Color(0.88, 0.82, 0.60), juice = 0.42, density = 1080.0, spray = 0.05, wet = Color(0.93, 0.90, 0.76), sound = "dense",
@@ -56,6 +56,8 @@ static func _static_init() -> void:
 
 const LOOK := preload("res://cutting/food.gdshader")
 const DICED := preload("res://cutting/diced.gdshader")
+
+const ROOMS := ["pomegranate", "tomato", "lemon", "pumpkin", "cucumber", "carrot"]        # as they are counted in food_look.gdshaderinc
 
 static var _whole := {}
 static var _skins := {}
@@ -112,7 +114,12 @@ static func look(kind: String) -> ShaderMaterial:
 			m.set_shader_parameter("done_light", f.light)
 			m.set_shader_parameter("fibres", f.get("fibres", 0.0))
 		m.set_shader_parameter("gloss", f.get("gloss", 0.0))
-		m.set_shader_parameter("seedy", f.get("seedy", 0.0))
+		if f.has("rooms"):
+			var wide := 0.0
+			for v: Vector3 in s.spine:
+				wide = maxf(wide, v.z)
+			m.set_shader_parameter("rooms", ROOMS.find(f.rooms) + 1)
+			m.set_shader_parameter("room_size", Vector3(wide, (s.to - s.from) * 0.5, (s.to + s.from) * 0.5))
 		if f.get("bone", []).size() > 2:
 			m.set_shader_parameter("bone_from", Vector4(f.bone[0].x, f.bone[0].y, f.bone[0].z, f.bone[2]))
 			m.set_shader_parameter("bone_to", f.bone[1])
