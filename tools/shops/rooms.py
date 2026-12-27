@@ -218,8 +218,8 @@ def _grocery():
     b.pile('potato', (lowx + .02, y0 + .16, -1.70), (.17, .17), 24, round_=True)
     m = b.crate((lowx + .01, y0 + .035, -1.06), (.30, .15, .22), q, .12, 'wood')
     b.pile('tomato', (lowx + .01, y0 + .12, -1.06), (.24, .16), 30, q)
-    b.basket((lowx, y0, -.36), .27, .13, 13, flare=1.10, squash=(.92, 1.12))
-    b.pile('beetroot', (lowx, y0 + .06, -.36), (.17, .20), 17, round_=True)
+    b.basket((lowx, y0, -.36), .27, .13, 13, flare=1.10, squash=(.92, 1.12), floor=.065)
+    b.pile('beetroot', (lowx, y0 + .11, -.36), (.16, .18), 21, round_=True)
     trough(b, (lowx, y0, .52), .80, .22, q)
     b.pile('cucumber', (lowx, y0 + .10, .52), (.28, .09), 18, q, lies='x')
     # middle: lemons, peppers, garlic, chili, each in another thing
@@ -227,8 +227,8 @@ def _grocery():
     b.pile('lemon', (midx + .02, y1 + .07, -1.72), (.12, .12), 17, round_=True)
     b.crate((midx, y1 + .02, -1.16), (.24, .12, .18), q, .08, 'grey')
     b.pile('pepper', (midx, y1 + .08, -1.16), (.19, .13), 13, q)
-    b.basket((midx + .02, y1, -.58), .19, .12, 12)
-    b.pile('garlic', (midx + .02, y1 + .06, -.58), (.12, .12), 21, round_=True)
+    b.basket((midx + .02, y1, -.58), .19, .12, 12, floor=.075)
+    b.pile('garlic', (midx + .02, y1 + .11, -.58), (.12, .12), 26, round_=True)
     b.bowl((midx + .02, y1, -.06), .19, .075, 'wood', 12, .5)
     b.pile('chili', (midx + .02, y1 + .06, -.06), (.10, .11), 26, round_=True, lies='x')
     b.crate((midx, y1 + .02, .52), (.26, .12, .18), q, .08, 'wood')
@@ -279,15 +279,20 @@ def _grocery():
     zf = d
     for x, kind, rr, hh in ((-1.08, 'spinach', .19, .40), (-.62, 'parsley', .17, .34)):
         b.barrel((x, 0, zf - .30), rr, hh, 12, 'wood', full=None, hoops=(.2, .82), belly=1.04)
-        b.heap((x, hh * .82, zf - .30), rr - .03, rr - .03, .0, 'glaze', 1, 10, 1, 0)
+        b.heap((x, hh * .84, zf - .30), rr - .02, rr - .02, .045, 'leaf', 1, 10, 2, .03)
+        for i in range(30):                                    # full to the brim: leaves that hang out over the edge all round, and some that stand up
+            a, q = i * 2.399963, math.sqrt((i + .6) / 30)
+            o = v3(math.cos(a), 0, math.sin(a))
+            big = (.135, .085) if kind == 'spinach' else (.085, .060)
+            leaf(b, v3(x, hh * .84 + .045, zf - .30) + o * rr * .80 * q, o * (.35 + .9 * q) + UP * (1.1 - .75 * q) + r.normal(size=3) * .12, UP + r.normal(size=3) * .25, big[0] * r.uniform(.8, 1.15), big[1] * r.uniform(.8, 1.15), 'leaf' if r.random() < .75 else 'moss')
         b.drum((x, hh / 2, zf - .30), rr + .01, hh / 2)
-        b.pile(kind, (x, hh * .82, zf - .30), (rr * .5, rr * .5), 7, round_=True, lies='stand')
+        b.pile(kind, (x, hh * .82, zf - .30), (rr * .5, rr * .5), 7, round_=True, lies='stand', up=.135)
         b.mark('price_' + kind, (x, hh * .45, zf - .30 - rr - .02), 180)
-    b.basket((-.02, 0, zf - .44), .37, .15, 15, flare=1.12, rim=.024)
-    b.heap((-.02, .05, zf - .44), .33, .33, .02, 'straw', 1, 11, 2, .015)
-    b.drum((-.02, .08, zf - .44), .38, .08)
-    b.pile('pumpkin', (-.02, .10, zf - .44), (.22, .22), 9, round_=True)
-    b.mark('price_pumpkin', (-.02, .09, zf - .88), 180)
+    b.basket((-.02, 0, zf - .40), .31, .15, 15, flare=1.12, rim=.024)
+    b.heap((-.02, .06, zf - .40), .27, .27, .02, 'straw', 1, 11, 2, .015)
+    b.drum((-.02, .08, zf - .40), .32, .08)
+    b.pile('pumpkin', (-.02, .11, zf - .40), (.17, .17), 12, round_=True)
+    b.mark('price_pumpkin', (-.02, .09, zf - .74), 180)
 
     # ---- hung up: under limb, ties and rafters
     under = lambda q, p: v3(p[0], p[1], p[2])
@@ -435,8 +440,8 @@ def _butcher():
     # ---- in front, on the floor: bones in a basket, for soup
     b.basket((1.78, 0, .42), .26, .30, 13, flare=1.14)
     b.drum((1.78, .15, .42), .26, .15)
-    b.heap((1.78, .17, .42), .22, .22, .02, 'straw', 1, 11, 2, .015)
-    b.pile('bone', (1.78, .20, .42), (.13, .13), 9, round_=True)
+    b.heap((1.78, .20, .42), .225, .225, .02, 'straw', 1, 11, 2, .015)
+    b.pile('bone', (1.78, .24, .42), (.13, .13), 14, round_=True)
     b.mark('price_bone', (1.78, .10, .70), 0)
     # ---- behind: the block, a slice of a very old trunk with an iron band
     bx, bz = -.88, -1.55
@@ -721,8 +726,10 @@ def _gear():
     b.lathe([(.44, .68), (.46, .70), (.45, .745), (.43, .755), (.001, .752)], 15, (tx, 0, tz), 'warm', .015)
     b.lathe([(.17, 0), (.12, .06), (.08, .20), (.09, .45), (.16, .69)], 9, (tx, 0, tz), 'wood', .03)
     b.drum((tx, .377, tz), .45, .377)
-    b.mark('ware_bowls', (tx - .20, .756, tz - .06), 0), b.mark('ware_bowls_2', (tx + .16, .756, tz + .08), 0)
-    b.mark('price_bowls', (tx - .16, .756, tz - .36), 180), b.mark('price_bowls_2', (tx + .20, .756, tz - .30), 180)
+    for id_, px, pz in (('bowls', tx - .20, tz - .06), ('bowls_2', tx + .16, tz + .08)):        # the game puts the bowls there, and a tag leans on each pile
+        a = math.radians(150)
+        b.mark('pile_' + id_, (px, .756, pz), 0), b.mark('tag_' + id_, (px + math.sin(a) * .104, .756 + .056, pz + math.cos(a) * .104), 150)
+    b.mark('price_bowls', (tx - .09, .756, tz - .27), 150), b.mark('price_bowls_2', (tx + .27, .756, tz - .13), 150)
     wheel(b, (1.22, .50, d - .16), .49, 0.)
     b.barrel((4.02, 0, d - .42), .25, .70, 13, 'wood', full=None, hoops=(.12, .30, .72, .88), open_=False)
     b.drum((4.02, .35, d - .42), .28, .35)
