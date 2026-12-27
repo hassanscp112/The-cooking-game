@@ -87,6 +87,17 @@ class Line:
 
 
 road, track = Line(ROAD, len(_west)), Line(TRACK)          # counted from where the road once began, so the camp's stones stay as they are
+BEYOND = L['beyond']
+_s = float(road.at([next(g for g in L['gates'] if g['name'] == BEYOND['gate'])['near']])[0][0])
+_at, _way = road.point(_s), unit(road.point(_s + .5) - road.point(_s - .5))
+
+
+def past(q):
+    """metres past the gate behind which the next land begins. South of the camp the forest goes on as ever, there it is far below 0"""
+    q = np.atleast_2d(q)
+    return np.where((q[:, 0] > 9.) & ((q[:, 1] > 20.) | (q[:, 0] > 40.)), (q - _at) @ _way, -99.)
+
+
 _edge = cKDTree(CLEARING)
 
 

@@ -52,6 +52,16 @@ class Shape:
         dug_in[0] += int((~see).sum() // 3)
         return s
 
+    def only(self, keep):
+        """just these triangles: keep(corners (n, 3, 3)) -> n times yes or no"""
+        s = Shape()
+        if self.v:
+            v, u, c = (np.concatenate(x) for x in (self.v, self.u, self.c))
+            k = np.repeat(keep(v.reshape(-1, 3, 3)), 3)
+            if k.any():
+                s.v, s.u, s.c = [v[k]], [u[k]], [c[k]]
+        return s
+
     def put(self, glb, name, mat, wears=None, **far):
         """wears: what the whole shape is made of, see join.wears. far: see store"""
         store(glb, name, mat, *(np.concatenate(x) for x in (self.v, self.u, self.c)), None if wears is None else np.tile(np.asarray(wears, float), (3 * self.count(), 1)), **far)

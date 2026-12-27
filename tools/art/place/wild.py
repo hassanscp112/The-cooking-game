@@ -117,6 +117,8 @@ def square(q, cell=16.):
 
 def boulder(s, m, along, out, size, seed, base, green):
     """an angular block of rock: a box with broken corners, turned to face the land (`out` points away from it). base: how high its foot stands"""
+    if at.past([m[[0, 2]]])[0] > at.BEYOND['ground']:
+        return
     g = np.random.default_rng(seed)
     box = np.array([[x, y, z] for x in (-.5, .5) for y in (-.5, .5) for z in (-.5, .5)])
     q = np.repeat(box, 2, 0)
@@ -197,6 +199,8 @@ def cliff():
 
 
 def pebble(s, q, w, seed, moss=.5):
+    if at.past([q])[0] > at.BEYOND['ground']:
+        return
     y = float(at.height([q], feet=False)[0])
     g = np.random.default_rng(seed)
     near = np.hypot(q[0], q[1] - 4) < 20

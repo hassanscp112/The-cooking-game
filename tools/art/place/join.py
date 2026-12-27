@@ -33,6 +33,8 @@ class Joined:
         self.v, self.u, self.c, self.w = [], [], [], []
 
     def add(self, s, w):
+        if not s.v:
+            return
         v = np.concatenate(s.v)
         self.v.append(v), self.u.append(np.concatenate(s.u)), self.c.append(np.concatenate(s.c)), self.w.append(np.tile(np.asarray(w, float), (len(v), 1)))
 

@@ -105,7 +105,8 @@ def road():
             shade = np.clip(.66 + .30 * g.random() + .08 * (1 - wheel), 0, 1)
             moss = np.clip(step(.52, .66, green[i]) * .55 + .45 * edge * (g.random() < .6), 0, 1) * wheel
             mud = .42 * (g.random() < .16) + .30 * edge * (g.random() < .5)
-            slab(s, top, top - [0, .085, 0], .035, 700 + i + 1000 * part, shade, mud, moss, ss)
+            if at.past([c])[0] < at.BEYOND['stones']:
+                slab(s, top, top - [0, .085, 0], .035, 700 + i + 1000 * part, shade, mud, moss, ss)
         kerb(s, s0, s1, 91 + part)
         out.append(s)
     return out
@@ -132,4 +133,6 @@ def kerb(s, s0, s1, seed=91):
             top = np.stack([w[:, 0], y + high + lean, w[:, 1]], 1)
             low = top - [0, high + .12, 0]
             see = at.seen(top + [0, .02, 0])
-            slab(s, top, low, .03, 1900 + int(x * 10), .74 + .24 * g.random(), 0., .35 + .5 * (g.random() < .4), see)
+            shade, moss = .74 + .24 * g.random(), .35 + .5 * (g.random() < .4)
+            if at.past(p)[0] < at.BEYOND['stones']:
+                slab(s, top, low, .03, 1900 + int(x * 10), shade, 0., moss, see)
