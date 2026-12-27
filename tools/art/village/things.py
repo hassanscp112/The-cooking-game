@@ -80,13 +80,13 @@ def hay():
     w, d = np.array(at.L['hay']['size']) / 2
     for x in (-w, w):
         for z in (-d, d):
-            post(p['beam'], up3(x, -.5, z), up3(x * .98, 2.54, z * .98), .11, int(x * 5 + z * 11) + 70)
+            post(p['beam'], up3(x, -.5, z), up3(x * .98, 2.96, z * .98), .11, int(x * 5 + z * 11) + 70)
     an = np.linspace(0, 2 * np.pi, 13)[:-1]
     def P(u, v):                                                     # round like a hat: four flat sides would draw two crossing ridges, seen from the hill
         a = u * 2 * np.pi
         k = .80 + .06 * np.cos(2 * a)
         o = (1 - v) / 2
-        return np.cos(a) / k * (w + .60) * o ** .85, 2.45 + 2.0 * (1 - o ** 1.25) + .10 * np.cos(4 * a + np.pi) * o, np.sin(a) / k * (d + .55) * o ** .85
+        return np.cos(a) / k * (w + .60) * o ** .85, 2.92 + 1.85 * (1 - o ** 1.25) + .10 * np.cos(4 * a + np.pi) * o, np.sin(a) / k * (d + .55) * o ** .85
     u, v = np.meshgrid(np.linspace(0, 1, 25), np.linspace(-1, .98, 9), indexing='ij')
     out = np.stack(P(u, v), 2)
     inn = out * [.93, 1, .93] - [0, .34, 0]
