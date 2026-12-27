@@ -29,8 +29,9 @@ func either() -> bool:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	if _busy:
-		return _it if is_instance_valid(_it) else _o.peel
+	if _busy and is_instance_valid(_it) and is_instance_valid(_o):
+		return _it
+	_busy = false                                                  # what was in the hand is gone
 	if held == null or hit.is_empty() or held is Peel or not Peel.carries(held):
 		return null
 	_o = f.cook.kitchen.get_node_or_null("Oven") as Oven
