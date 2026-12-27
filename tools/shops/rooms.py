@@ -18,7 +18,7 @@ from light import Door, Lamp
 from parts import braid, bundle, lantern, leaf, seesaw, stones, string_of, tag, wall
 
 HOUSES = {
-    'grocery': dict(inside=(6.4, 5.0), high=2.6, ridge=4.05, door=(-2.9, -1.4, 0, 2.35), hatch=(.5, 2.9, .9, 2.1), tree=(2.45, -1.75, .35), keeper=(1.45, 1.0, -90)),
+    'grocery': dict(inside=(6.4, 5.0), high=2.6, ridge=4.15, door=(-2.9, -1.4, 0, 2.35), hatch=(.5, 2.9, .9, 2.1), tree=(2.45, -1.75, .35), keeper=(1.45, 1.0, -90)),
     'butcher': dict(inside=(5.4, 4.6), high=1.95, ridge=3.05, door=(-2.3, -.8, 0, 2.35), hatch=(.2, 2.0, .9, 2.1), keeper=(.2, -1.42, 0)),
     'gear': dict(inside=(9.0, 7.0), high=3.4, ridge=5.6, door=(-2.4, .6, 0, 2.8), hatch=(1.8, 3.6, .9, 2.1), keeper=(3.55, .8, -90)),
 }
@@ -74,31 +74,32 @@ def _grocery():
     b = Room('grocery', 11)
     w, d, h, ridge = b.w, b.d, b.h['high'], b.h['ridge']
     r = np.random.default_rng(4)
-    b.walls('plaster', 'x', .035)
+    b.walls('plaster', 'z', .035)
+    roof = lambda x: h + (ridge - h) * (1 - abs(x) / w)
     b.soil(lambda p, f, t: (feet(p, f, t, .30, .75), None), 'mud')
     # the floor: field stones, moss and earth between them
     b.quads([[(-w, -.03, d), (w, -.03, d), (w, -.03, -d), (-w, -.03, -d)]], [[(-w, d), (w, d), (w, -d), (-w, -d)]], 'mud')
     tx, tz, tr = b.h['tree']
     stones(b, -w, w, -d, d, .74, 'flag', 3, .035, 0., .05, .016, rows=False, uneven=.007, keep=lambda m: math.hypot(m[0] - tx, m[1] - tz) > .62)
-    # straw above, held by pairs of rafters. No beam runs across them
+    # straw above, held by pairs of rafters, its ridge from front to back like the big roof over it. No beam runs across them
     n = 7
     for s in (-1, 1):
-        X, T = np.meshgrid(np.linspace(-w - .05, w + .05, 13), np.concatenate([[-.05], np.linspace(0, 1, 6)]))
-        P = np.stack([X, h + (ridge - h) * T, s * d * (1 - T)], -1)
+        Z, T = np.meshgrid(np.linspace(-d - .05, d + .05, 11), np.concatenate([[-.05], np.linspace(0, 1, 7)]))
+        P = np.stack([s * w * (1 - T), h + (ridge - h) * T, Z], -1)
         P[..., 1] += .05 * SOFT(P, .5) + .02
-        b.grid(P, np.stack([X, -T * 2.9], -1), 'straw', b.group(), flip=s > 0)
-    for i in range(n):
-        x = -w + .30 + (2 * w - .60) * i / (n - 1)
+        b.grid(P, np.stack([Z, -T * 3.5], -1), 'straw', b.group(), flip=s < 0)
+    at_ = [-d + .30 + (2 * d - .60) * i / (n - 1) for i in range(n)]
+    for z in at_:
         for s in (-1, 1):
-            b.plank((x + r.uniform(-.03, .03), h - .04, s * (d + .02)), (x + r.uniform(-.02, .02), ridge - .09, s * .02), .11, .13, unit((0, 2.5, s * 1.45)), 'wood', 3, 0, -.03, .16)
-    for z in (-d + .07, d - .07):                              # the plates the rafters stand on, along the walls
-        b.plank((-w, h - .03, z), (w, h - .03, z), .15, .13, UP, 'wood', 5, .02, 0, .14)
-    ties = (-1.55, .10)
-    for x in ties:
-        b.plank((x, h - .02, -d), (x, h - .02, d), .15, .17, UP, 'wood', 5, .025, .05, .14)
+            b.plank((s * (w + .02), h - .04, z + r.uniform(-.03, .03)), (s * .02, ridge - .09, z + r.uniform(-.02, .02)), .11, .13, unit((s * (ridge - h), w, 0)), 'wood', 3, 0, -.03, .16)
+    for x in (-w + .07, w - .07):                              # the plates the rafters stand on, along the walls
+        b.plank((x, h - .03, -d), (x, h - .03, d), .15, .13, UP, 'wood', 4, .02, 0, .14)
+    ties = (at_[2], at_[5])
+    for z in ties:
+        b.plank((-w, h - .02, z), (w, h - .02, z), .15, .17, UP, 'wood', 6, .025, .05, .14)
 
     # ---- the tree
-    trunk = b.bend([(tx + .02, -.25, tz), (tx, .35, tz + .02), (tx - .06, 1.1, tz + .05), (tx - .02, 1.8, tz + .02), (tx - .12, 2.5, tz + .12), (tx - .06, 3.2, tz + .10), (tx + .02, 4.4, tz + .02)], 3)
+    trunk = b.bend([(tx + .02, -.25, tz), (tx, .35, tz + .02), (tx - .06, 1.1, tz + .05), (tx - .02, 1.8, tz + .02), (tx - .12, 2.5, tz + .12), (tx - .06, 3.0, tz + .10), (tx + .02, 3.5, tz + .02)], 3)
     k = np.linspace(0, 1, len(trunk))
     rad = np.interp(k, [0, .10, .2, .4, .6, .75, 1], [.62, .47, .37, .33, .36, .28, .22]) * tr / .35
     b.tube(trunk, rad, 11, 'bark', wob=.09, caps=False)
@@ -107,9 +108,9 @@ def _grocery():
         q = v3(-o[2], 0, o[0]) * r.uniform(-.2, .2)
         pts = b.bend([v3(tx, .34, tz) + o * .24, v3(tx, .17, tz) + o * .50, v3(tx, .055, tz) + o * .50 * (1 + l) * .55 + q, v3(tx, .02, tz) + o * (.35 + l) * .85 + q * 1.5, v3(tx, -.07, tz) + o * (.45 + l)], 3)
         b.tube(pts, np.linspace(.15, .03, len(pts)), 6, 'bark', wob=.12, caps=False, flat=1.)
-    limb = b.bend([(tx - .10, 2.02, tz + .05), (1.75, 2.32, -1.62), (1.05, 2.58, -1.40), (.25, 2.70, -1.05), (-.60, 2.78, -.98), (-1.35, 2.98, -.80), (-2.05, 3.05, -.45)], 3)
+    limb = b.bend([(tx - .10, 2.02, tz + .05), (1.75, 2.32, -1.62), (1.05, 2.58, -1.40), (.25, 2.70, -1.05), (-.60, 2.79, -.98), (-1.35, 2.88, -.80), (-2.05, 2.90, -.45)], 3)
     b.tube(limb, np.linspace(.19, .045, len(limb)), 8, 'bark', wob=.10)
-    limb2 = b.bend([(tx - .08, 2.20, tz + .10), (2.38, 2.62, -1.05), (2.25, 2.78, -.35), (1.95, 2.86, .45), (1.85, 2.98, 1.25)], 3)
+    limb2 = b.bend([(tx - .08, 2.20, tz + .10), (2.38, 2.62, -1.05), (2.25, 2.74, -.35), (2.02, 2.80, .30), (1.92, 2.90, .95)], 3)
     b.tube(limb2, np.linspace(.15, .035, len(limb2)), 7, 'bark', wob=.10)
     twigs = []
     for base, to, l in ((limb[6], (-.3, .7, .9), .8), (limb[9], (-.5, .5, -1), .75), (limb[12], (.1, .7, 1), .9), (limb[15], (-.6, .3, -.9), .7), (limb[17], (-.8, .2, .8), .6), (limb[-1], (-1, .1, .2), .5),
@@ -121,8 +122,7 @@ def _grocery():
         for _ in range(17):
             t = r.uniform(.25, 1.08)
             p = q[0] + (q[-1] - q[0]) * min(t, 1) + r.normal(size=3) * [.10, .06, .10]
-            if p[1] > h + (ridge - h) * (1 - abs(p[2]) / d) - .12:
-                p[1] = h + (ridge - h) * (1 - abs(p[2]) / d) - .14
+            p[1] = min(p[1], roof(p[0]) - .14)
             leaf(b, p, unit(q[-1] - q[0]) * .5 + r.normal(size=3) * .6 + v3(0, -.55, 0), UP + r.normal(size=3) * .3, r.uniform(.11, .17), r.uniform(.07, .10), 'leaf' if r.random() < .72 else 'amber')
     # somebody has knitted the tree a scarf
     c = trunk[7]
@@ -163,18 +163,27 @@ def _grocery():
     x, z0, z1, high = w - .20, .05, 2.25, 1.62
     b.plank((x, .02, (z0 + z1) / 2), (x, high, (z0 + z1) / 2), z1 - z0, .36, (1, 0, 0), 'dark', wob=.01)
     b.plank((x - .015, high + .02, z0 - .05), (x - .015, high + .02, z1 + .05), .44, .045, UP, 'warm', 2, .01, wob=.03)
-    rows, cols = 6, 6
+    WIDE = ([0.245, 0.156, 0.198, 0.244, 0.157],
+            [0.141, 0.148, 0.166, 0.19, 0.123, 0.119, 0.113],
+            [0.215, 0.175, 0.188, 0.255, 0.166],
+            [0.156, 0.16, 0.217, 0.166, 0.183, 0.119],
+            [0.205, 0.158, 0.261, 0.198, 0.178],
+            [0.17, 0.154, 0.139, 0.11, 0.158, 0.162, 0.107])
+    TALL = np.cumsum([0, .335, .285, .245, .225, .205, .185]) + .03      # the big ones at the bottom
+    rows = 6                                   # every row is cut up in its own way: joints that run through would draw crosses
     for i in range(rows):
+        parts = np.array(WIDE[i])
+        cols, ends = len(parts), np.concatenate([[0], np.cumsum(parts) / parts.sum()]) * (z1 - z0 - .08) + z0 + .04
         for j in range(cols):
-            y, z = .10 + (high - .14) * (i + .5) / rows, z0 + .04 + (z1 - z0 - .08) * (j + .5) / cols
-            hh, ww = (high - .14) / rows - .028, (z1 - z0 - .08) / cols - .028
-            out = .10 if (i, j) in ((3, 1), (4, 4)) else r.uniform(0, .008)
-            b.plank((x - .19 - out, y, z - ww / 2), (x - .19 - out, y, z + ww / 2), hh, .024, (-1, 0, 0), ('warm', 'wood', 'green', 'warm', 'grey')[int(r.integers(5))], wob=.03)
+            y, z = .10 + (TALL[i] + TALL[i + 1]) / 2, (ends[j] + ends[j + 1]) / 2
+            hh, ww = TALL[i + 1] - TALL[i] - .024, ends[j + 1] - ends[j] - .028
+            out = .10 if (i, j) in ((3, 1), (4, 3)) else r.uniform(0, .008)
+            b.plank((x - .19 - out, y, z - ww / 2), (x - .19 - out, y, z + ww / 2), hh, .024, (-1, 0, 0), ('wood', 'grey', 'green', 'warm', 'wood', 'grey')[int(r.integers(6))], wob=.03)
             if out > .05:
                 for s in (-1, 1):
                     b.plank((x - .18 - out, y - .01, z + s * (ww / 2 - .012)), (x - .17, y - .01, z + s * (ww / 2 - .012)), hh * .8, .012, (0, 0, 1), 'wood')
                 b.heap((x - .185 - out * .45, y + hh * .15, z), .055, ww * .42, .03, ('amber', 'flour')[j % 2], 2, 8, 2, .006)
-            b.lathe([(.016, 0), (.001, .032)], 5, (x - .200 - out, y, z), 'end', axis=(-1, 0, 0))
+            b.lathe([(.014, 0), (.026, .020), (.001, .036)], 6, (x - .200 - out, y, z), 'iron', axis=(-1, 0, 0))
     b.stop((x, high / 2, (z0 + z1) / 2), (.19, high / 2 + .02, (z1 - z0) / 2 + .04))
     for k, (rr, hh, t, z) in enumerate(((.10, .26, 'glaze', .30), (.075, .19, 'clay', .56), (.12, .22, 'glaze', .92), (.085, .28, 'clay', 1.24))):
         b.jar((x - .02, high + .043, z), rr, hh, t, 11, lid='wood' if k % 2 else 'linen')
@@ -284,14 +293,15 @@ def _grocery():
     under = lambda q, p: v3(p[0], p[1], p[2])
     braid(b, limb[8] - UP * .10, .62, 'garlic', .034, 13, 1)
     braid(b, limb[10] - UP * .08, .55, 'garlic', .032, 12, 2)
-    braid(b, (ties[1], h - .10, 2.24), .74, 'onion', .040, 12, 3)
-    string_of(b, (ties[1], h - .10, -.95), (ties[1], h - .10, .05), .26, 15, .085, .012, 'wool', 5)
-    for k, z in enumerate((-1.9, -1.55, -1.2, 1.80)):
-        bundle(b, (ties[0] + .02 * k, h - .20, z), .34 + .04 * (k % 2), .10, ('leaf', 'moss', 'leaf', 'moss')[k], k)
-    for k, z in enumerate((.55, .90, 1.72)):
-        bundle(b, (ties[1] - .02 * k, h - .19, z), .32, .10, ('moss', 'leaf', 'moss')[k], 7 + k)
+    b.tube([v3(-.32, 2.29, d + .05), v3(-.32, 2.31, d - .10), v3(-.32, 2.36, d - .21)], .021, 6, 'dark')            # onions on a peg between door and hatch
+    braid(b, (-.32, 2.31, d - .16), .74, 'onion', .040, 12, 3)
+    string_of(b, (-.95, h - .10, ties[1]), (.10, h - .10, ties[1]), .26, 13, .115, .021, 'wool', 5)
+    for k, x in enumerate((-2.55, -2.20, -1.85, -.55)):
+        bundle(b, (x, h - .20, ties[0] + .02 * k), .34 + .04 * (k % 2), .10, ('leaf', 'moss', 'leaf', 'moss')[k], k)
+    for k, x in enumerate((-2.60, 2.30, 2.62)):
+        bundle(b, (x, h - .19, ties[1] - .02 * k), .32, .10, ('moss', 'leaf', 'moss')[k], 7 + k)
     # two baskets on ropes from the limb, onions and carrots: the cart has those from the beginning
-    for p, rr, kind, many, y in ((limb[13], .21, 'onion', 9, 1.72), (limb[11], .0, None, 0, 0)):
+    for p, rr, kind, many, y in ((limb[13], .21, 'onion', 9, 1.92), (limb[11], .0, None, 0, 0)):
         if not kind:
             continue
         c = v3(p[0], y, p[2] + .10)
@@ -299,9 +309,9 @@ def _grocery():
         for a in (.4, 2.5, 4.6):
             b.rope(c + v3(math.cos(a) * rr, .13, -math.sin(a) * rr), p + UP * .04, 0, .012, 2)
         b.pile(kind, c + UP * .06, (rr * .5, rr * .5), many + 4, round_=True, ware=False)
-    lantern(b, (cx - .05, 1.98, .30), 1.25, 2.62 - 1.98)
-    lantern(b, (-1.55, 2.05, -.78), 1.1, h - .10 - 2.05)
-    lantern(b, (-1.55, 2.10, .35), 1.0, h - .10 - 2.10)
+    lantern(b, (cx - .05, 1.98, at_[3]), 1.25, roof(cx - .05) - .14 - 1.98)
+    lantern(b, (-1.20, 2.05, ties[0]), 1.1, h - .10 - 2.05)
+    lantern(b, (-1.75, 2.10, ties[1]), 1.0, h - .10 - 2.10)
     b.lamps += [Lamp(b.marks['lamp_0'][0], 1.15), Lamp(b.marks['lamp_1'][0], 1.0), Lamp(b.marks['lamp_2'][0], .75)]
     b.soil(lambda p, f, t: (None, .75 * step(1.0, .35, np.hypot(p[:, 0] - tx, p[:, 2] - tz) + .3 * SOFT(p, .3)) * step(.9, .1, p[:, 1])), None, 'moss')
     b.stop((tx, 1.3, tz), (.34, 1.3, .34), .4)

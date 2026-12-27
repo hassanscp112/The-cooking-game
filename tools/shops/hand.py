@@ -345,7 +345,7 @@ class Bag:
         """a clay jar with a real mouth"""
         t = .012
         p = [(foot * r, 0), (.86 * r, h * .18), (r, h * .42), (.92 * r, h * .64), (.70 * r, h * .80), (neck * r, h * .88), (mouth * r, h), (mouth * r - t, h), (neck * r - t, h * .88)]
-        p += [(neck * r - t, h * .86), (.001, h * .86)] if full is None else []
+        p = p[:7] if lid else p + [(neck * r - t, h * .86), (.001, h * .86)] if full is None else p      # nobody looks in under a lid
         self.lathe(p, n, at, tile, wob, turn)
         at = np.asarray(at, float)
         if full:
