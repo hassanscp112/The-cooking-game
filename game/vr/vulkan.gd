@@ -33,7 +33,16 @@ static func _shared(code: String, from: String) -> void:
 			var s := load(f) as ShaderInclude
 			_kept[f] = s
 			_shared(s.code, f)
-			s.code = _to_light(_plain(s.code))
+			s.code = _own_words(_to_light(_plain(s.code)))
+
+
+## With Vulkan the engine takes a word inside a function for the paint's own number of that name (the village has a `lit`, and so has the shade of the sun)
+static func _own_words(code: String) -> String:
+	for m in RegEx.create_from_string("(?m)^\\t+(?:float|vec[234]|int|bool|mat[34])\\s+([a-z]\\w*)\\s*=").search_all(code):
+		var w := m.get_string(1)
+		if not RegEx.create_from_string("(uniform|varying|const)[^;\\n]*\\b" + w + "\\b").search(code):
+			code = RegEx.create_from_string("(?<![.\\w])" + w + "\\b(?!\\s*\\()").sub(code, w + "_here", true)
+	return code
 
 
 ## colours stay the numbers they are in the picture
