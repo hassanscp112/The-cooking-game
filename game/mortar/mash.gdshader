@@ -21,7 +21,14 @@ varying vec3 at;
 varying mat3 turn;
 varying vec2 on;
 varying float low;
-varying vec2 rim;                                             // how high it is here, and how far from the wall
+varying float wallside;                                      // here it runs into the wall
+varying float gone;                                          // and here is only wall
+
+// how high its top is, and how thick it is there with what stands on it
+vec2 lies(vec2 uv) {
+	vec3 q = texture(tall, uv).rgb * 0.001;
+	return vec2(q.r, q.g + q.b * 2.0);
+}
 
 float high(vec2 i) {
 	return texture(tall, (i + 0.5) / across).r * 0.001;
@@ -29,7 +36,8 @@ float high(vec2 i) {
 
 void vertex() {
 	vec2 i = UV;
-	float y = high(i);
+	vec2 own = lies((i + 0.5) / across);
+	float y = own.r;
 	float step_ = 2.0 * reach / (across - 1.0);
 	float l = high(i - vec2(1.0, 0.0));
 	float r = high(i + vec2(1.0, 0.0));
@@ -37,16 +45,35 @@ void vertex() {
 	float d = high(i + vec2(0.0, 1.0));
 	NORMAL = normalize(vec3(l - r, 1.5 * step_, u - d));
 	low = clamp(((l + r + u + d) * 0.25 - y) / step_ * 2.2, -0.5, 1.0);
-	y = mix(y, (l + r + u + d) * 0.25, 0.42 * wet);                  // no corners in something soft, or the ink draws them
+	// Beside a wall it goes on level, right into the stone, and that is its edge. On an open floor it gets thin and ends, see below
+	wallside = 0.0;
+	gone = 0.0;
+	float least = mix(0.0005, 0.0018, wet);                           // what is thinner is no layer, only a smear
+	if (own.g < least) {
+		vec3 sum = vec3(0.0);
+		for (int k = 0; k < 9; k++) {
+			vec2 q = lies((i + vec2(float(k % 3), float(k / 3)) - 0.5) / across);
+			sum += vec3(q.r, 1.0, q.g) * step(least, q.g);
+		}
+		float level = sum.x / max(sum.y, 1.0);
+		if (sum.y > 0.5 && level < y - 0.0010) {
+			y = level;
+			wallside = smoothstep(1.0, 1.8, sum.z / sum.y / least);
+		} else {
+			y += 0.0007 * smoothstep(0.1, 1.0, own.g / least);
+			gone = step(0.5, wet) * step(sum.y, 0.5) * step(0.36 * step_, length(vec2(l - r, u - d)));
+		}
+	} else {
+		y = mix(y, (l + r + u + d) * 0.25, 0.42 * wet) + 0.0007;     // no corners in something soft, or the ink draws them
+	}
 	vec2 p = VERTEX.xz * reach;
 	float k = clamp((y - heights.x) / (heights.y - heights.x), 0.0, 1.0) * 15.0;
 	int a = int(min(k, 14.0));
-	float w = mix(wall[a], wall[a + 1], k - float(a)) + 0.0012;      // never through the wall
+	float w = mix(wall[a], wall[a + 1], k - float(a)) + 0.0035;      // never through the wall
 	float far = length(p);
-	if (far > w) {
+	if (far > w && own.r - own.g > y + 0.002) {                   // on a flat floor nothing is in its way, however low it lies
 		p *= w / far;
 	}
-	rim = vec2(y, w - far);
 	VERTEX = vec3(p.x, y, p.y);
 	on = p / reach;
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -68,9 +95,6 @@ void fragment() {
 	vec3 all = (a + b + c1 + d) * 0.00025;
 	float thick = all.g;
 	float pool = all.b;
-	if (rim.y < 0.004 && rim.x > all.r + 0.0022) {               // the net climbs on up the bare wall: that is not food
-		discard;
-	}
 	vec3 slope = vec3((a.r + c1.r) - (b.r + d.r), 0.0, (a.r + b.r) - (c1.r + d.r)) * 0.0005;
 	slope.y = 1.24 / across * 2.0 * reach * 0.80;
 	vec2 p = on * reach / 0.075;
@@ -94,11 +118,15 @@ void fragment() {
 		}
 		g = mix(g, 0.30 + 0.62 * one + 0.18 * even, strings);
 	}
-	if (thick + pool * 2.0 < mix(0.00015, 0.0013, wet * (1.0 - 0.6 * runny)) + mix(0.0011, 0.0007, wet) * (1.0 - crumbs)) {      // thin places are only a scattering
+	float some = thick + pool * 2.0;
+	float w0 = 2.6 / across;                                      // pushed thin between thick places, it is still a film
+	float around_ = max(min(lies(uv + vec2(w0, w0 * 0.4)).y, lies(uv - vec2(w0, w0 * 0.4)).y), min(lies(uv + vec2(-w0 * 0.4, w0)).y, lies(uv + vec2(w0 * 0.4, -w0)).y));
+	float least = mix(0.00015, 0.0013, wet * (1.0 - 0.6 * runny)) + mix(0.0011, 0.0003, wet) * (1.0 - crumbs);
+	if (gone > 0.02 || some < mix(0.00015, 0.0009, wet) || some < least * (1.0 - smoothstep(0.0, 0.35, wallside)) * (1.0 - 0.95 * wet * smoothstep(0.0016, 0.0032, around_))) {      // thin places are only a scattering
 		discard;
 	}
 	float calm = wet * (1.0 - 0.75 * max(coarse * (1.0 - strings), 0.8 * strings));                    // a smooth paste is one colour, its shape is what one looks at
-	vec3 c = texture(tint, on * 0.5 + 0.5).rgb * mix(0.30 + 0.80 * g, 0.74 + 0.26 * g, calm);
+	vec3 c = texture(tint, on * 0.5 + 0.5).rgb * mix(mix(0.30 + 0.80 * g, 0.74 + 0.26 * g, calm), 0.88, 0.75 * smoothstep(0.0002, 0.0020, pool));      // oil lies still and smooth on it
 	float w = 2.6 / across;                                      // what stands around it takes its light away
 	vec2 f1 = texture(tall, uv + vec2(w, w * 0.4)).rg;
 	vec2 f2 = texture(tall, uv + vec2(-w * 0.4, w)).rg;

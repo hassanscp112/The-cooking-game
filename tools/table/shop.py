@@ -17,18 +17,28 @@ import scene as S
 SCANS = '/mnt/project-files/cc0/scans/'
 
 
-def scan_mat(name, scan, size=.35, tint=(1, 1, 1), sat=1., dirt=.55, edge=.0, relief=.6, middle=(0, 0)):
+def scan_mat(name, scan, size=.35, tint=(1, 1, 1), sat=1., dirt=.55, edge=.0, relief=.6, middle=(0, 0), crop=None):
     """Paint straight from a photo scan that the cart doesn't have (burlap, straw ...), laid on from the nearest side, darker in the corners.
-    middle: which place of the picture (0..1) comes to lie on the thing's own middle"""
+    middle: which place of the picture (0..1) comes to lie on the thing's own middle. crop: only this part of it (left, top, right, bottom, 0..1),
+    its edges made to fit each other"""
     m = bpy.data.materials.new('paint_' + name)
     m.use_nodes = True
     t = m.node_tree
     t.nodes.clear()
     N, L = t.nodes.new, t.links.new
-    pic = np.asarray(Image.open(os.path.join(SCANS, scan, 'colour.jpg')).convert('RGB').resize((1024, 1024), Image.LANCZOS), float) / 255
+    def read(f):
+        im = Image.open(f).convert('RGB')
+        if crop:
+            im = im.crop([int(c * im.size[i % 2]) for i, c in enumerate(crop)]).resize((512, 512), Image.LANCZOS)
+            two = Image.new('RGB', (1024, 1024))
+            for i, q in enumerate((im, im.transpose(Image.FLIP_LEFT_RIGHT), im.transpose(Image.FLIP_TOP_BOTTOM), im.transpose(Image.ROTATE_180))):
+                two.paste(q, (512 * (i % 2), 512 * (i // 2)))
+            return two
+        return im.resize((1024, 1024), Image.LANCZOS)
+    pic = np.asarray(read(os.path.join(SCANS, scan, 'colour.jpg')), float) / 255
     nm = os.path.join(SCANS, scan, 'normal_gl.jpg')
     if os.path.exists(nm):
-        n = np.asarray(Image.open(nm).convert('RGB').resize((1024, 1024), Image.LANCZOS), float) / 127.5 - 1
+        n = np.asarray(read(nm), float) / 127.5 - 1
         l = np.array([-.45, .55, .7]) / np.linalg.norm([-.45, .55, .7])
         d = (n / np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-6) * l).sum(2, keepdims=True)
         pic = pic * (1 - relief + relief * np.clip(.4 + .85 * d, .3, 1.3))

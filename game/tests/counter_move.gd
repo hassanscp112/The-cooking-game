@@ -114,7 +114,7 @@ func _by_hand() -> void:
 		await look_at_table(p)
 		await wait(0.5)
 		print("   looks at ", p, " it is at ", h.global_position.snappedf(0.01), " fits '", h.fits, "'")
-		if h.fits == "" and h.on_ground(h.global_transform).origin.distance_to(base.origin) > 0.10:
+		if h.fits == "" and h.other == "" and h.on_ground(h.global_transform).origin.distance_to(base.origin) > 0.10:      # a free place, not the pot's
 			break
 	check("somewhere else it fits", h.fits == "", h.fits)
 	var on := h.on_ground(h.global_transform).origin

@@ -1,7 +1,7 @@
 extends "res://tests/soup_play.gd"
 ## soup_play.gd with friends who are only puppets, so that one can film from outside:
 ## mate N X Z (a second or third cook stands there and looks at the pot), pulls N ROUND (takes the ladle round, 0 lets go), unseen (not my own arms),
-## hold KIND#N (it is in my hand), keep SECONDS, at SECOND, ladle WORD (see below)
+## hold KIND#N (it is in my hand), feast FOOD=PIECES .. (so much of it falls into the pot, cut up), keep SECONDS, at SECOND, ladle WORD (see below)
 
 var _pulls := {}
 
@@ -62,6 +62,27 @@ func _do(c: String) -> void:
 			f._choose_grip(f.hand(), it)
 			main.kitchen.grab(f.hand(), it, f.hand().grip)
 			f._go(FlatHands.CARRY)
+		"feast":                                            # feast FOOD=PIECES ..: a new one of each is cut up and falls in, all at once. Then `boil 200` makes a soup of it
+			var pot := _ladle().pot
+			var n := 0
+			for one in w.slice(1):
+				var f: Food = main.kitchen.make(one.get_slice("=", 0), main.kitchen.new_id(), Transform3D(Basis(), pot.global_position + Vector3.UP * 1.4))
+				f.settle()
+				var axis := Vector3.UP if Foods.ALL[f.kind].axis == 1 else Vector3.BACK
+				var size: Vector2 = f.lump.along(axis)
+				var heap: Array[Food] = [f]
+				for i in range(1, int(one.get_slice("=", 1))):
+					var pc: Food = main.kitchen.get_node("Cuts")._split(f, axis, lerpf(size.x, size.y, float(i) / int(one.get_slice("=", 1))), main.kitchen.new_id(), true, main.kitchen.me())
+					if pc:
+						heap.append(pc)
+				for pc in heap:
+					var a := n * 2.4
+					pc.global_position = pot.global_position + Vector3(cos(a), 0, sin(a)) * 0.36 * sqrt(fmod(n * 0.618, 1.0)) + Vector3.UP * (0.95 + 0.012 * n)
+					pc.linear_velocity = Vector3.ZERO
+					pc.reset_physics_interpolation()
+					n += 1
+				await get_tree().physics_frame
+			await get_tree().create_timer(1.6).timeout
 		"keep":                                             # keep SECONDS: circles from now on, while the next commands go on, then lets go
 			_keep = float(w[1])
 		"at":                                               # at SECOND: waits until so late, by the computer's clock. Two games on one computer do the same then

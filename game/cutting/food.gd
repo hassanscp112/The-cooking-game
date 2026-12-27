@@ -189,7 +189,7 @@ func _fly(yes: bool) -> void:
 
 func settle() -> void:
 	super.settle()
-	if _flies and mine():
+	if _flies and (mine() or on_body):                       # what was hung up somewhere doesn't fly any more, or a friend's brush went through the roast
 		_flies = false
 	if _flies and collision_layer == LAYER:
 		collision_layer = 0
@@ -269,6 +269,10 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 	var is_whole := l == Foods.whole(kind) and form == Basis()
 	if traits.get("smash", false):
 		_grown = not Array(l.uv).any(func(q: Vector2) -> bool: return q.x < -0.5)
+		_paint.set_shader_parameter("peeled", l != Foods.whole(kind))
+	if traits.has("sinks"):
+		_paint.set_shader_parameter("sinks", traits.sinks if is_whole else 0.0)          # its cut faces would not come along
+	if traits.get("paper", false):
 		_paint.set_shader_parameter("peeled", l != Foods.whole(kind))
 	_pts = l.hull(at)
 	if form != Basis():

@@ -227,7 +227,7 @@ static func _juice_of(kind: String) -> Color:
 
 ## it gets smaller as its water goes
 func _shrink(b: Tumble.Bit, o: Food, s: Sear, to: float) -> void:
-	to = clampf(to * (1.0 - 0.45 * s.melted), 0.4, 1.0)
+	to = clampf(to * (1.0 - (0.70 if o.dice else 0.45) * s.melted), 0.22 if o.dice else 0.4, 1.0)      # chopped, hardly more than the skins are left
 	if to > s.shrunk - 0.006:
 		return
 	s.shrunk = to
@@ -247,7 +247,7 @@ func _melt(b: Tumble.Bit, o: Food, s: Sear, kind: String, dt: float) -> void:
 		if Brew.KINDS.has(kind):
 			sauce_is = Brew.KINDS[kind].colour
 	if sauce > 1.0 and (b.air < 0.05 or b.rests):
-		var much := minf(0.62, sauce / maxf(20.0, 14.0 + 4.0 * t.bits.size())) * (0.0 if MELTS.has(kind) else 1.0)
+		var much := 0.8 * s.melted if MELTS.has(kind) else minf(0.62, sauce / maxf(20.0, 14.0 + 4.0 * t.bits.size()))
 		if much > s.coat + 0.01:
 			s.coat = move_toward(s.coat, much, dt * 0.12)
 			(o.skin.material_override as ShaderMaterial).set_shader_parameter("coat", Color(sauce_is, s.coat))

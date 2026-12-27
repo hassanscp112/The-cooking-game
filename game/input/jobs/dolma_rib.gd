@@ -43,7 +43,12 @@ func work_at() -> Vector3:
 
 
 func near() -> float:
-	return 0.50
+	return 0.46
+
+
+## down on a knee: one wants to see it from near
+func low() -> float:
+	return 0.22
 
 
 func busy() -> bool:

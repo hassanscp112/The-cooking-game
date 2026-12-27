@@ -10,6 +10,11 @@ const LOOK := preload("res://pan/diced.gdshader")
 const WIDE := 1.42               # so much wider than its heap the chips lie
 const MOST := 110                # chips of one heap that are drawn in the pan, a little bigger instead. A pan full of beef had 75000 triangles, and nobody
                                  # sees the chips under the others
+const FEWEST := 7                # and never less than this
+const SEEN := Vector2(0.0072, 0.60)      # a chip in the pan looks at least this big, metres, and so much of its own size more: smaller ones are only
+                                 # a dot or two of the picture, and a pan full of dots is gravel
+const PETALS := {onion = Vector3(1.30, 0.48, 1.30)}
+const BARE := ["onion", "garlic"]        # what nobody fries in its skin
 const SOON := 2.6                # a second: how fast vegetables fall apart by themselves
 
 class Loose:
@@ -21,14 +26,16 @@ class Loose:
 	var dirty := true
 	var shrink := 1.0
 	var packed := 0.0
+	var some := MOST                    # so many chips are drawn
 
 class Lighter:
 	var dice: Dice
+	var most := MOST
 	var arrays := []
 	var task := -1
 
 	func work() -> void:
-		arrays = dice.arrays(MOST)
+		arrays = dice.arrays(most)
 
 var all := {}                    # number of a food -> Loose
 var _light := {}                 # number of a food -> Lighter, while its light mesh is being made
@@ -43,6 +50,10 @@ func of(food: Food) -> Loose:
 		var l := Loose.new()
 		l.half = food.box()[0]
 		l.grit = clampf(pow(food.lump.volume / food.dice.chips.size(), 1.0 / 3.0) * 0.42, 0.0010, 0.004)
+		var own := pow(food.lump.volume / food.dice.chips.size(), 1.0 / 3.0)
+		l.some = clampi(roundi(food.lump.volume / pow(SEEN.x + own * SEEN.y, 3.0)), FEWEST, MOST)
+		if l.some < food.dice.chips.size():
+			l.grit *= pow(float(food.dice.chips.size()) / l.some, 1.0 / 3.0)
 		l.apart = 0.0 if holds(food) else food.scattered
 		all[food.id] = l
 	return all[food.id]
@@ -82,9 +93,14 @@ func frame(pan: Item, i: Skillet, sears: Dictionary, dt: float) -> void:
 			m.set_shader_parameter("count", float(food.dice.chips.size()))
 			m.set_shader_parameter("heap", food.box()[1])
 			m.set_shader_parameter("lump_size", Vector3(l.half.x, l.half.y * 2.0, l.half.z) * Vector3(0.90, 1.0, 0.90))
+			var plain := not holds(food)
+			var colour: Color = food.traits.out
+			m.set_shader_parameter("flesh", Color(colour, 0.72 if plain else 0.0))
+			m.set_shader_parameter("bare", 1.0 if food.kind in BARE else 0.0)
+			m.set_shader_parameter("petal", PETALS.get(food.kind, Vector3.ONE))
 			food.skin.extra_cull_margin = 0.12
 			food.skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # nobody sees the shade of a crumb between crumbs
-			_lighten(food)
+			_lighten(food, l.some)
 			l.dirty = true
 		var s: Skillet.Sear = sears.get(b.id)
 		if absf(food.shrunk - l.shrink) > 0.004:
@@ -147,11 +163,12 @@ func _mix(t: Tumble, sears: Dictionary, dt: float) -> void:
 
 
 ## a mesh with fewer chips, made on another core: nothing waits for it. Out of the pan it keeps that one until it is chopped again
-func _lighten(food: Food) -> void:
-	if _light.has(food.id) or food.dice.chips.size() <= MOST:
+func _lighten(food: Food, some: int) -> void:
+	if _light.has(food.id) or food.dice.chips.size() <= some:
 		return
 	var l := Lighter.new()
 	l.dice = food.dice
+	l.most = some
 	l.task = WorkerThreadPool.add_task(l.work, false, "light chips")
 	_light[food.id] = l
 
@@ -169,7 +186,7 @@ func _lightened(kitchen: Kitchen) -> void:
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, l.arrays, [], {}, Dice.FORMAT)
 			m.custom_aabb = food.skin.mesh.custom_aabb
 			food.skin.mesh = m
-			(food.skin.material_override as ShaderMaterial).set_shader_parameter("count", float(MOST))
+			(food.skin.material_override as ShaderMaterial).set_shader_parameter("count", float(l.most))
 		return                                                  # one in a picture is enough
 
 

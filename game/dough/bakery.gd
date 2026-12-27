@@ -416,7 +416,7 @@ func cover(cloth: Cloth, what: Item) -> void:
 @rpc("any_peer", "reliable", "call_remote", 4)
 func _say_cover(id: int, what: int) -> void:
 	var on := kitchen.thing(what) if what else null
-	if kitchen.thing(id) is Cloth and (on == null or on is Dough or takes(on)):
+	if kitchen.thing(id) is Cloth and (on == null or on is Dough or on is ShapedDough or takes(on)):
 		(kitchen.thing(id) as Cloth).lay(on)
 
 
@@ -425,10 +425,15 @@ func _look_at_cloths() -> void:
 	for it in kitchen.items:
 		if it is Cloth and it.over:
 			under[it.over] = true
+			for beside: Item in it.also:
+				if is_instance_valid(beside):
+					under[beside.id] = true
 	for it in kitchen.items:
 		if it is Dough:
 			var v := trough_under(it) if under else null
 			it.cover = 1.0 if under.has(it.id) or v and under.has(v.id) else 0.0
+		elif it is ShapedDough:
+			it.cover = 1.0 if under.has(it.id) else 0.0
 
 
 ## Small things that lie on a dough when it is folded go into it: chopped herbs, onion, a piece of leaven beside them. Only the host decides

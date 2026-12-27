@@ -339,16 +339,25 @@ def weather(c, X, H, Z, N, who, kind):
     wood = is_('oak', 'pale', 'dark')
     near = ss(-.55, .72, X)                                    # thicker towards the open flour
     on = a & wood & (N[..., 1] > .6) & (H > .8)
-    wipe = noise(X * .35 + Z * .9, Z * .35 - X * .9, .05, 41)   # a hand went over it
-    thick = .62 * near - .30 + .75 * b1 + .30 * b2 + .22 * wipe - .55 * ss(.24, .37, np.abs(Z)) + .10 * b3
-    k = np.floor(np.clip(ss(-.10, .42, thick), 0, 1) * 5 + .5) / 5
-    out = np.where(on[..., None], mix(out, flour, .86 * k), out)
+    # the board is dark from years of dough and oil, so that whatever is worked on it stands out. Where hands and pin go it is wiped bare,
+    # but for thin streaks; flour stays at the rims, in the joints and beside the open flour
+    out = np.where(on[..., None], np.clip(grey(out)[..., None] * .35 + out * .65, 0, 1) * np.array([.84, .68, .525]) * (1 + .12 * b1 - .06 * b2)[..., None], out)
+    turn = .5 + .35 * np.sin(X * 3.1 + 1)                      # a hand went over it, in bows
+    A, B = X * np.cos(turn) + Z * np.sin(turn), Z * np.cos(turn) - X * np.sin(turn)
+    wipe = .6 * noise(A * .10, B, .013, 41) + .4 * noise(A * .22, B, .006, 42)
+    dots = np.random.default_rng(43).uniform(-1, 1, X.shape)   # and its rim is single grains
+    rims = np.maximum(ss(.27, .36, np.abs(Z)), ss(.60, .72, np.abs(X)))
+    joint = np.maximum(ss(.020, .004, np.abs(Z + .098)), ss(.020, .004, np.abs(Z - .107)))
+    thick = 1.05 * ss(.36, .74, X + .10 * b1) + .50 * rims + .28 * joint + .62 * wipe + .34 * b1 + .22 * b2 + .24 * dots - .40
+    k = np.floor(np.clip(ss(-.05, .95, thick), 0, 1) * 5 + .5) / 5
+    out = np.where(on[..., None], mix(out, flour, .74 * k), out)
     inside = a & wood & (X > .70) & (X < 1.05) & (H > .58) & (np.abs(Z) < .31) & ((N[..., 1] > .15) | (np.abs(N[..., 0]) > .8))
     k = ss(.90, .66, H + .05 * b1 + .03 * b2)
     out = np.where(inside[..., None], mix(out, flour * (.80 + .2 * ss(.55, .8, H))[..., None], np.clip(.35 + .65 * k, 0, 1)), out)
     side = a & wood & (N[..., 1] < .5) & ~inside & (H > .45)
     run = 1.0 * noise(U, V * .14, .024, 51) + .40 * b2 + .25 * b3
-    k = ss(.05, .5, run + .55 * near - .55 + .9 * ss(.60, .84, H) - .45)
+    word = ss(.10, .0, np.maximum(np.abs(X - .10) - .31, np.abs(H - .72) - .075)) * (Z < 0)      # DOUGH is burnt in there, see labels
+    k = ss(.05, .5, run + .55 * near - .55 + .9 * ss(.60, .84, H) - .45 - .8 * word)
     out = np.where(side[..., None], mix(out, flour, .42 * k), out)
     m = a & (N[..., 1] > .5) & (H < .8) & ~inside
     out = np.where(m[..., None], mix(out, flour, .5 * ss(.0, .4, b1 + near - .5)), out)

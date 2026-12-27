@@ -9,7 +9,7 @@ uniform sampler2D skin : source_color, filter_nearest, repeat_disable;
 uniform sampler2D inner : source_color, filter_nearest, repeat_disable;
 uniform sampler2D pulp : filter_linear, repeat_enable;                  // what a thick sauce is made of
 uniform sampler2D map : filter_nearest, repeat_disable;             // r: seams between the flakes, g: ribs and edges, b: grain
-uniform sampler2D spice : filter_linear, repeat_disable;            // r: turmeric, g: tamarind, b: coarse salt, a: herbs
+uniform sampler2D spice : filter_linear, repeat_disable;            // r: turmeric, g: tamarind as the fire counts it (what one sees is in `coat`), b: coarse salt, a: herbs
 uniform float slit = 0.0;
 uniform float flat_ = 0.0;
 uniform float curl = 0.0;
@@ -118,16 +118,21 @@ void fragment() {
 	} else {
 		c = mix(c, mix(c, vec3(light), 0.45) * vec3(0.92, 0.78, 0.58), smoothstep(0.1, 0.8, done) * 0.9);
 	}
-	float hair = floor(dot_.y * 85.0);                                  // the hairs of the brush, each with more or less on it
-	float run = dot_.x * 7.0 + chance(vec2(hair, 1.0)) * 9.0;
-	float streak = mix(chance(vec2(hair, floor(run))), chance(vec2(hair, floor(run) + 1.0)), smoothstep(0.0, 1.0, fract(run)));
 	c = mix(c, c * vec3(0.98, 0.86, 0.30) + vec3(0.02, 0.014, 0.0), s.r * (0.45 + 0.4 * m.b));
-	float sauce = clamp(s.g * (0.40 + 0.45 * streak + 0.35 * hollow), 0.0, 1.0);        // it runs into the hollows
-	c = mix(c, c * vec3(0.46, 0.24, 0.095) + vec3(0.010, 0.003, 0.0), sauce * 0.80);
 	// it browns on its ridges and blisters first, and the hollows stay pale
 	float uneven = (h.b - 0.36) * 1.15 * smoothstep(0.02, 0.32, now) * (1.0 - smoothstep(0.86, 1.15, now));
 	float b = now + (in_side ? uneven : cut ? 0.0 : uneven * 0.7) + (m.b - 0.5) * 0.22 * smoothstep(0.02, 0.35, now);
 	c = grilled(c, b);
+	// Tamarind lies on it like dark varnish: exactly where the brush went, thicker in the hollows and between the flakes, and the meat shines through
+	float film = 0.0;
+	float full = 0.0;                                                 // away from its edge
+	if (coated > 0.5 && in_side) {
+		float lay = texture(coat, on_coat(dot_) + vec2(0.0, 0.5)).b;
+		film = smoothstep(0.10, 0.62, lay * (0.86 + 0.24 * hollow + 0.20 * m.r) + (m.b - 0.5) * 0.30 * smoothstep(0.02, 0.2, lay)) * (1.0 - bare);
+		vec3 through = c * vec3(0.46, 0.19, 0.075) + vec3(0.040, 0.0125, 0.0030) * (0.45 + 1.1 * m.b);
+		full = film * smoothstep(0.50, 0.85, lay);
+		c = mix(c, through * mix(1.15, 0.72, smoothstep(0.55, 1.0, lay)), film * 0.94);
+	}
 	float coal = smoothstep(0.96, 1.16, b);                           // burnt: cracked coal, with a glow deep in the cracks as long as it is hot
 	float crack = max(m.r, smoothstep(0.62, 0.35, m.b));
 	float ashen = smoothstep(0.62, 0.86, m.b) * smoothstep(1.02, 1.22, now);   // where its grain stands up it is grey with ash
@@ -169,7 +174,7 @@ void fragment() {
 		c = mix(c, meat, torn * 0.9);
 		over *= 1.0 - torn;
 	}
-	float shine = max(glaze(b, max(wet, sauce * 0.6 * (1.0 - smoothstep(0.7, 1.0, b)))), raw_shine * (1.0 - white));
+	float shine = max(glaze(b, wet), raw_shine * (1.0 - white));
 	// fat: beads that gather, let go and run down
 	if (runs > 0.01 && now < 1.0) {
 		vec2 way = normalize(down);
@@ -184,6 +189,7 @@ void fragment() {
 		c += vec3(0.55, 0.34, 0.13) * bead * 0.8;
 		shine = max(shine, tail * 0.9);
 	}
+	shine = max(shine, film * mix(0.70, 1.0, wet));                   // it stays sticky and shiny until it burns
 	shine = max(shine, over * (0.95 - 0.7 * smoothstep(0.1, 1.0, dry)));
 	shine *= (1.0 - smoothstep(0.80, 1.02, b) * (1.0 - over)) * (0.35 + 1.0 * m.b) * (1.0 - bare);
 	if (dot(mark.xyz, mark.xyz) > 0.1) {
@@ -192,6 +198,7 @@ void fragment() {
 	}
 	// its bumps catch the light, and it stays dark between them
 	float shade = 1.0;
+	float glint = 0.0;
 	if (!fin && !cut) {
 		vec2 e = vec2(1.0 / 200.0, 0.0);
 		vec2 g;
@@ -216,10 +223,20 @@ void fragment() {
 		}
 		// a fire right in front of it makes everything flat: so what looks up is a little brighter, and what looks down darker
 		vec3 above = (VIEW_MATRIX * vec4(normalize(vec3(0.25, 1.0, 0.1)), 0.0)).xyz;
+		if (film > 0.01 || over > 0.01) {                                // what is wet has small lights on it, on the side of each line of the hairs that looks to the camp fire
+			vec2 up_ = vec2(0.5 / 64.0, 0.0);
+			vec2 wave = vec2(texture(coat, on_coat(at + up_.xy) + vec2(0.0, 0.5)).b - texture(coat, on_coat(at - up_.xy) + vec2(0.0, 0.5)).b,
+				texture(coat, on_coat(at + up_.yx) + vec2(0.0, 0.5)).b - texture(coat, on_coat(at - up_.yx) + vec2(0.0, 0.5)).b) * 1.1;
+			wave += (texture(pulp, metres * 13.0 + 0.37).ra - 0.5) * 0.50;
+			vec3 fire_ = (VIEW_MATRIX * vec4(-0.70, 0.62, 0.35, 0.0)).xyz;
+			fire_ = normalize(fire_ - NORMAL * dot(fire_, NORMAL) + 0.0001);
+			glint = smoothstep(0.11, 0.28, -dot(along_ * wave.x + across * wave.y, fire_));
+			glint *= max(full * (1.0 - smoothstep(0.75, 1.0, b)), over * 0.55 * (1.0 - smoothstep(0.1, 0.8, dry)));
+		}
 		shade *= mix(1.0, 1.0 + 0.62 * (dot(NORMAL, above) - dot(flat_way, above)), lies * (0.4 + 0.6 * cooked));
 	}
 	shade = clamp(shade, 0.12, 1.6);
-	ALBEDO = c * shade * (1.0 - 0.14 * wet);
+	ALBEDO = c * shade * (1.0 - 0.14 * wet) + vec3(0.60, 0.42, 0.28) * glint * (0.30 + 0.60 * m.b);
 	SPECULAR = 0.55 * shine;
 	ROUGHNESS = 0.34;
 	IRRADIANCE = vec4(warmth * (0.35 + 0.65 * min(shade, 1.0)), 1.0);

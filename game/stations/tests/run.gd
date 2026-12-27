@@ -109,7 +109,7 @@ func _hollow(t: Table) -> void:
 
 func _lamps(main: Main) -> void:
 	var lamps := main.kitchen.find_children("Lamp", "OmniLight3D", true, false)
-	for h: Array in [[12.0, 0, 0], [18.76, 1, 4], [22.0, 5, 5], [3.0, 5, 5], [8.0, 0, 0]]:
+	for h: Array in [[12.0, 0, 0], [18.2, 1, 4], [22.0, 5, 5], [3.0, 5, 5], [8.0, 0, 0]]:
 		main.kitchen.get_node("Day").set_to(h[0])
 		await get_tree().create_timer(0.3).timeout
 		var on := lamps.filter(func(l: OmniLight3D) -> bool: return l.visible and l.light_energy > 0.05).size()

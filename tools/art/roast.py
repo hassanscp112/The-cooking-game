@@ -152,23 +152,23 @@ def cord():
 def pan():
     """wide and low, its long handle goes to the cook (+z), away from the fire"""
     p = Part()
-    prof = [(0, .022), (.100, .022), (.145, .026), (.178, .058), (.184, .060), (.188, .055), (.156, .016), (.100, .008), (0, .008)]
+    prof = [(0, .0165), (.045, .017), (.150, .0225), (.206, .028), (.248, .066), (.255, .068), (.260, .062), (.219, .016), (.150, .008), (0, .008)]
 
     def col(P, L):
-        inside = (np.arange(len(P)) < 5)[:, None]
-        return iron(P, None, np.where(inside, .70, .95), .10 + .3 * N1(P, 9.), 0, .8)
-    lathe(p, prof[::-1], 20, col, flip=True)
+        inside = (np.arange(len(P)) < 6)[:, None]
+        return iron(P, None, np.where(inside, .46, .85), .02 + .16 * N1(P, 9.), 0, .8)
+    lathe(p, prof[::-1], 24, col, flip=True)
     for a in (.4, 2.5, 4.6):                          # three little feet
         o = V(math.cos(a), 0, math.sin(a))
-        rod(p, [o * .128 + V(0, .016, 0), o * .140 + V(0, -.012, 0)], .010, 5, rust=.2)
-    rod(p, [V(0, .036, .150), V(0, .050, .196), V(0, .070, .290)], .0095, 6, rust=.2, caps=False)
+        rod(p, [o * .186 + V(0, .016, 0), o * .200 + V(0, -.012, 0)], .010, 5, rust=.2)
+    rod(p, [V(0, .0435, .240), V(0, .055, .272), V(0, .074, .364)], .0095, 6, rust=.2, caps=False)
     return p
 
 
 def grip():
     """the wood on the pan's handle"""
     p, cut = Part(), Part()
-    line = [V(0, .066, .270), V(0, .075, .312), V(0, .092, .392), V(0, .101, .434)]
+    line = [V(0, .070, .344), V(0, .079, .386), V(0, .096, .466), V(0, .105, .508)]
     P, U = rods(line, lambda i, a: [.0125, .0138, .0135, .0148][i], 8, TILE, start=V(0, 1, 0), around=.12)
     p.grid(P, U, np.ones(P.shape[:2] + (4,)) * [.80, 0, 0, .7])
     for k, w in ((0, line[0] - line[1]), (-1, line[-1] - line[-2])):

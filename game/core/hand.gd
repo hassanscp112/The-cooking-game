@@ -10,6 +10,8 @@ const PALM := Vector3(0, -0.045, -0.030)      # about where the middle of a held
 const WRIST := Vector3(0, 0, 0.054)
 const FORE := 0.276              # wrist to elbow, metres
 const UPPER := 0.31
+const CUFF := 0.142              # so far behind the middle of the hand the cuff ends and the sleeve begins
+const SLIM := [0.044, 0.034, 0.034]            # `sleeve` of your own arms
 
 var cook: Cook
 var side := 1.0                  # 1 right, -1 left
@@ -31,7 +33,9 @@ var tied: Item                   # a friend's hand on something heavy that isn't
 var fingers: Fingers
 var shown := Transform3D()
 var elbow := Vector3.ZERO       # where its arm bends, in the world
+var sleeve := [0.044, 0.051, 0.064]            # half as wide as it is at the cuff, the elbow and the shoulder
 
+static var _slims := {}
 var _model: Node3D
 var _sk: Skeleton3D
 var _wrist := 0
@@ -90,10 +94,34 @@ func setup(c: Cook, n: int) -> void:
 	_wrist = _sk.find_bone("Wrist")
 	_palm = _sk.find_bone("Palm")
 	_elbow = _sk.find_bone("Elbow")
-	for m in _model.find_children("*", "MeshInstance3D", true, false):
+	for m: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
 		m.extra_cull_margin = 0.5
+		if cook.local:
+			m.mesh = _slim(m.mesh)
+			sleeve = SLIM
 	fingers = Fingers.new(side)
 	fingers.attach(_sk)
+
+
+## Your own sleeves are close to your eyes, where a friend's would hide the work. So behind the cuff yours are slimmer.
+## They must not go on behind the shoulder: the idle arm's end would stick up into the picture
+static func _slim(mesh: Mesh) -> Mesh:
+	if _slims.has(mesh):
+		return _slims[mesh]
+	var all := mesh.surface_get_arrays(0)
+	var at: PackedVector3Array = all[Mesh.ARRAY_VERTEX]
+	for i in at.size():
+		var z := at[i].z
+		if z > CUFF:
+			var elbow_ := WRIST.z + FORE
+			var is_ := remap(z, CUFF, elbow_, 0.039, 0.050) if z < elbow_ else remap(z, elbow_, elbow_ + UPPER, 0.050, 0.066)
+			var to := remap(z, CUFF, elbow_, 0.037, SLIM[1]) if z < elbow_ else remap(z, elbow_, elbow_ + UPPER, SLIM[1], SLIM[2])
+			at[i] = Vector3(at[i].x * to / is_, at[i].y * to / is_, z)
+	all[Mesh.ARRAY_VERTEX] = at
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all)
+	_slims[mesh] = out
+	return out
 
 
 func hold(it: Item, g: Transform3D, fast := 0.0) -> void:
@@ -544,8 +572,22 @@ func _elbow_room(dt: float) -> void:
 		goal = (a * _best.x + b * _best.y + by_itself * _best.z).normalized()
 	else:
 		_cost.fill(-1.0)
-	var now := (face * _go).slerp(goal, 1.0 - exp(-dt * (14.0 if idle else 9.0))) if (face * _go).dot(goal) > -0.99 else goal
+	_unseen = 0.13 if cook.local and _out_of_sight(w) else _unseen - dt      # it comes in from below: as it belongs there, not as it hung a moment ago
+	var now := (face * _go).slerp(goal, 1.0 - exp(-dt * (90.0 if _unseen > 0.0 else 14.0 if idle else 9.0))) if (face * _go).dot(goal) > -0.99 else goal
 	_go = (face.inverse() * _over(w, now.normalized())).normalized()
+
+
+## nothing of glove, cuff and elbow was in the picture until now
+func _out_of_sight(w: Vector3) -> bool:
+	var eye := cook.gaze().inverse()
+	for p: Vector3 in [shown.origin, w, elbow]:
+		var q := eye * (p - cook.head)
+		if q.z < -0.05 and absf(q.x / q.z) < 1.15 and absf(q.y / q.z) < 0.72:
+			return false
+	return true
+
+
+var _unseen := 0.0
 
 
 ## what a way for the forearm costs

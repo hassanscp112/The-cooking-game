@@ -23,6 +23,7 @@ const PUT_Z := 0.47
 
 const FAMILY := 0.28                                     # so many of the grown-ups bring a child along, if there is room for one
 const TWO := 0.35                                        # and so many of those bring two, when there are cooks enough
+const SPLASH := 0.08                                     # a vessel less full than this isn't served: something ran in there while its neighbour was filled
 enum {GOES, STAYS_ON, RESTS}                             # what somebody does after its meal: see _done
 
 var seats := Paths.seats()
@@ -292,8 +293,13 @@ func _keep_bowls() -> void:
 
 func food_in(b: Item) -> Dictionary:
 	var out := _wet_in(b).duplicate()
+	var drops: bool = out.get("amount", 1.0) < SPLASH
+	if drops:
+		out = {}
 	if out.is_empty() and b.cargo.is_empty() and kitchen.riders(b).is_empty():
 		var dish := {} if Ware.eaten(b) > 0.95 else Dish.of(kitchen, b)          # rice, dolma: not things of their own, their part knows of them
+		if drops and dish.get("what", "") == "soup":
+			return {}
 		if dish:
 			return {amount = 1.0 - Ware.eaten(b), parts = dish.kinds, alone = true}
 		return {} if Ware.eaten(b) > 0.95 or b.card.solid[0].has("wall") else {amount = 1.0 - Ware.eaten(b), parts = {b.kind: 1.0}, alone = true}

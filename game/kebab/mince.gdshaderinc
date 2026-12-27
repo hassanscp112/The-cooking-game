@@ -17,9 +17,12 @@ void mince_of(vec4 mix_, vec2 at, float patch_, out vec3 raw, out vec3 done, out
 	float all_fat = smoothstep(0.50, 0.80, fat);                            // a heap of nothing but fat, onions or herbs has their colour
 	float all_pale = smoothstep(0.35, 0.70, mix_.g);
 	float all_green = smoothstep(0.25, 0.60, mix_.b);
-	float deep = mix(0.52, 1.06, smoothstep(0.10, 0.85, high)) * mix(0.90, 1.10, g.g);
-	vec3 lean = mix(vec3(0.345, 0.082, 0.060), vec3(0.265, 0.046, 0.036), mix_.a);
-	lean = mix(lean, vec3(0.430, 0.175, 0.130), fat * (0.30 + 0.80 * worked));      // fat is rubbed into it
+	float deep = mix(0.50, 1.10, smoothstep(0.25, 0.95, high)) * mix(0.88, 1.12, g.g);       // dark between the strands, light on their backs
+	vec3 lean = mix(vec3(0.315, 0.126, 0.084), vec3(0.285, 0.102, 0.066), mix_.a);           // brown red. Any redder, and the lamp makes jam of it
+	lean *= mix(0.80, 1.08, smoothstep(0.10, 0.45, g.g));                                   // no two strands come from the same piece
+	lean = mix(lean, vec3(0.380, 0.200, 0.132), fat * (0.20 + 0.50 * worked));               // fat is rubbed into it
+	float pale = smoothstep(1.02 - fat * 1.5, 1.06 - fat * 1.5, g.g);                        // and whole strands of it are half fat
+	lean = mix(lean, vec3(0.520, 0.320, 0.220), pale * mix(0.62, 0.42, worked));
 	raw = mix(lean, vec3(0.74, 0.60, 0.46), all_fat);
 	raw = mix(raw, vec3(0.74, 0.70, 0.56), all_pale);
 	raw = mix(raw, vec3(0.070, 0.150, 0.026), all_green) * deep;
@@ -30,9 +33,9 @@ void mince_of(vec4 mix_, vec2 at, float patch_, out vec3 raw, out vec3 done, out
 	float chip = step(1.0 - min(mix_.g * 1.3, 0.36), g.b) * (1.0 - all_pale);
 	float leaf = step(g.a, min(mix_.b * 8.0, 0.85)) * (1.0 - all_green);
 	float lit = 0.80 + 0.25 * high;
-	raw = mix(raw, vec3(0.80, 0.665, 0.52) * lit, white * 0.92);
+	raw = mix(raw, vec3(0.60, 0.450, 0.320) * mix(0.70, 1.05, high), white * 0.72);
 	done = mix(done, vec3(0.45, 0.290, 0.165) * lit, white * 0.75);
-	raw = mix(raw, vec3(0.62, 0.52, 0.40) * lit, chip * 0.75);
+	raw = mix(raw, vec3(0.56, 0.44, 0.32) * lit, chip * 0.60);
 	done = mix(done, vec3(0.42, 0.25, 0.10) * lit, chip * 0.7);
 	raw = mix(raw, vec3(0.115, 0.265, 0.040) * lit, leaf);
 	done = mix(done, vec3(0.040, 0.050, 0.014) * lit, leaf * 0.8);
