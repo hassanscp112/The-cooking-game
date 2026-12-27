@@ -731,6 +731,41 @@ func handful(it: Item) -> Node3D:
 static var _pinch: ArrayMesh
 
 
+## Several eat from one big tray, see travelers/feast.gd. Rolls that lie on it come first, their part answers then
+func fish_on(tray: Item) -> HeapView:
+	var l := lot(tray)
+	return views.get(tray.id) if l and not l.empty() and tray.card.get("takes_flip", false) and not kitchen.ask("speaks_for", tray) else null
+
+
+const FINGERS := 42.0            # millilitres they take at a time
+
+
+func bite(food: HeapView, place: Vector2, _wide: float) -> void:
+	var it := food.get_parent() as Item
+	if it == null or lot(it) == null:
+		return
+	_eats(it, place)
+	if kitchen.linked() and not multiplayer.get_peers().is_empty():
+		_hear_eats.rpc(it.id, place)
+
+
+@rpc("authority", "reliable", "call_remote", 6)
+func _hear_eats(id: int, place: Vector2) -> void:
+	var it := kitchen.thing(id)
+	if it and lots.has(id) and place.is_finite():
+		_eats(it, place)
+
+
+func _eats(it: Item, place: Vector2) -> void:
+	var l := lot(it)
+	if l.heap.ml < FINGERS * 1.5:
+		l.clear()
+	else:
+		l.take(FINGERS, place, 0.030)
+	_fresh[it.id] = 0.0
+	_dirty[it.id] = true
+
+
 ## what something falls into that starts here and flies this way: {y, item (or none), x, z}
 func below(p: Vector3, v: Vector3, but: Item) -> Dictionary:
 	var y := kitchen.top_at(Vector2(p.x, p.z)) if kitchen.table_gap(Vector2(p.x, p.z)) < 0.01 else Clearing.high(Vector2(p.x, p.z))
@@ -763,7 +798,7 @@ static func powder(h: Dictionary) -> bool:
 
 
 ## a few colours as they are in this handful, for what flies
-func colours(h: Dictionary) -> Array:
+static func colours(h: Dictionary) -> Array:
 	var out := []
 	var s: Color = h.share
 	var t: Color = h.tint

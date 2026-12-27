@@ -16,6 +16,9 @@ var crust := 0.0                 # how brown the bottom layer is: that is the to
 var heat := 16.0
 var dry := 0.0                   # seconds without any sauce over the fire
 var boil := 0.0                  # how hard it boils right now: the lid rattles
+var sauce := 0.0                 # how high it stands between them, over the vessel's zero
+var dye := Color(0.6, 0.2, 0.08)      # and its colour
+var plate := false               # the clay plate lies on it: everything under it is flat, and the sauce comes up only along the wall
 var _grown := 0.0                # how thick a piece was on average when they were last laid
 var changed := true
 var cake := false                # turned over: it stands by itself
@@ -311,6 +314,20 @@ func press(much: float) -> void:
 	for i in _h.size():
 		_h[i] = low + (_h[i] - low) * k
 	changed = true
+
+
+## something flat and heavy lies on it: whatever stands out goes down as far as the others
+func flatten() -> void:
+	var flat := low + maxf(ml() * 1e-6 / (PI * r * r) / 0.70, 0.016)      # by how much there is, so it comes to rest
+	var some := false
+	for i in at.size():
+		var over := at[i].origin.y + size(what[i]).y - flat
+		if over > 0.0004:
+			at[i].origin.y = maxf(at[i].origin.y - over, low + size(what[i]).y)
+			some = true
+	if some:
+		heights()
+		changed = true
 
 
 # ---------------------------------------------------------------- turned over

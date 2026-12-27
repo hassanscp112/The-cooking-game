@@ -27,7 +27,7 @@ var cards := {
 	cloth_lid = {own = THING, model = "Cloth_Lid", scale = 0.84, file = FILE, paint = PAINT, mass = 0.7, sound = "soft", covers = "wide_pot",
 		solid = [{can = 0.0, to_y = 0.028, r = 0.182}, {can = 0.028, to_y = 0.060, r = 0.10}, {ball = Vector3(0, 0.108, 0), r = 0.024}, {can = 0.060, to_y = 0.095, r = 0.018}],
 		grips = [{ball = Vector3(0, 0.108, 0), r = 0.024}]},
-	big_tray = {own = THING, model = "Big_Tray", takes_flip = true, file = FILE, paint = PAINT, scale = 0.80, mass = 1.6, sound = "copper", two = true, holds = [[0.207, 0.0055], [0.234, 0.0085], [0.262, 0.0265]],
+	big_tray = {own = THING, model = "Big_Tray", takes_flip = true, eaten = {how = "share"}, file = FILE, paint = PAINT, scale = 0.80, mass = 1.6, sound = "copper", two = true, holds = [[0.207, 0.0055], [0.234, 0.0085], [0.262, 0.0265]],
 		solid = [{wall = [[0.207, 0.0055], [0.234, 0.0085], [0.262, 0.0265]], thick = 0.010, floor = 0.0055}], grips = [{rim = 0.272, y = 0.022}]},
 	pot_weight = {own = THING, model = "Weight", scale = 0.84, file = FILE, paint = PAINT, mass = 0.8, sound = "clay", solid = [{can = 0.0, to_y = 0.0165, r = 0.138}, {can = 0.0165, to_y = 0.0275, r = 0.057}], grips = [{edge = Vector2(0.115, 0.115), y = 0.009}], goes_in = true},
 	turner = {own = THING, turns = true, model = "Turner", file = FILE, paint = PAINT, mass = 0.25, sound = "copper", points = 0.25, tray = Vector3(0.040, 0.006, 0.040), carry = Vector3(18, 0, 0),
@@ -51,7 +51,7 @@ const JUG_SOLID := [{wall = [[0.044, 0.165], [0.040, 0.200], [0.042, 0.264]], th
 const JUG_GRIPS := [{bar = Vector3(0.151, 0.166, 0), to = Vector3(0.151, 0.218, 0), r = 0.010, back = Vector3(1, 0, 0), diag = 8.0, mug = true}]
 
 var drinks := {
-	sour_red = {colour = Color(0.70, 0.235, 0.065), tint = 3.0, thick = 0.16, fat = 0.3, cloud = 0.75},       # tomato, pomegranate molasses, lemon
+	sour_red = {colour = Color(0.78, 0.43, 0.18), tint = 3.0, thick = 0.16, fat = 0.3, cloud = 0.75},       # tomato, pomegranate molasses, lemon
 	saffron_water = {colour = Color(0.97, 0.66, 0.05), tint = 7.0, thick = 0.02, fat = 0.0, cloud = 0.1},     # threads that drew in hot water: streaks on white rice
 	starch = {colour = Color(0.93, 0.92, 0.87), tint = 9.0, thick = 0.10, fat = 0.0, cloud = 0.95},          # what washing takes off the rice
 }

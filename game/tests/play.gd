@@ -679,6 +679,8 @@ func _do(c: String) -> void:
 				pk.rested = float(w[1])
 				pk.press(0.3)
 				pk.press(0.3)
+				if w.size() > 2:                             # rest S HEAT
+					pk.heat = float(w[2])
 		"cake", "turnover":                                 # cake N Q: so many cooked rolls lie on the big tray, turned over this well. turnover Q: whatever is packed
 			if w[0] == "cake":
 				await _do("pack %s 0.2 1" % w[1])

@@ -991,6 +991,7 @@ func _fills(a: Item, b: Item) -> bool:
 
 func _start_take(it: Item) -> void:
 	over = it
+	it.remove_meta("aside")
 	_spot = it.global_position if _spot == Vector3.INF else _spot
 	_pick_spot = _spot
 	_choose_grip(hand(), it)
@@ -1200,6 +1201,10 @@ func _in_hand(dt: float, h: Hand) -> Transform3D:
 		spot += Vector3(0.025, -0.030, 0.015)
 	if it.card.has("two"):
 		spot = it.card.get("spot", Vector3(0.0, -0.38, -0.60))
+		if it.has_meta("aside"):                             # just lifted off some food: beside you, until you walk away with it
+			spot = Vector3(0.42, -0.42, -0.46)
+			if cook.position.distance_to(it.get_meta("aside")) > 0.35:
+				it.remove_meta("aside")
 	elif it is Dough:
 		spot = Vector3(0.12, -0.16, -0.52)
 	elif it.has_method("drops") and it.drops() > 0.0:        # something hangs down from it: higher up, or nobody sees it

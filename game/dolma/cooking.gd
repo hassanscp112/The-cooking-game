@@ -32,6 +32,9 @@ static func step(p: Pack, v: Item, soup: Liquids, fire: float, lid: bool, weight
 		p.rested += dt
 	elif fire >= 0.05:
 		p.rested = 0.0
+	if b and sauce > 1.0:
+		p.sauce = v_level(v, soup, sauce) + SURGE * 0.4 * p.boil
+		p.dye = b.colour()
 	if p.cake or hot <= 0.0 and sauce < 1.0:
 		return
 	var level := v_level(v, soup, sauce) + (SURGE * p.boil if sauce > 1.0 else 0.0)

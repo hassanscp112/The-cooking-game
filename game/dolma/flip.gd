@@ -3,6 +3,9 @@ extends RefCounted
 ## The big tray lies upside down on a pot, and both are turned over together. While that goes on nobody holds them: this says where they are,
 ## on every player's PC, and only the few numbers in here travel.
 
+const TOP := 0.34                # metres it can be lifted
+const ASIDE := 0.40              # and how far to the right of the turning cook it is then
+
 var pot := 0
 var tray := 0
 var base := Transform3D()        # where the pot stood, upright
@@ -28,6 +31,11 @@ func middle() -> Vector3:
 	return base.origin + Vector3.UP * high * 0.5
 
 
+## once it is well clear of the food the pot goes to the side while it is still lifted, so nothing hides what was under it
+func aside() -> float:
+	return ASIDE * smoothstep(0.17, TOP, up) if turned else 0.0
+
+
 ## the pot, and the tray on it
 func places() -> Array[Transform3D]:
 	var turn := Basis(axis, a)
@@ -36,7 +44,7 @@ func places() -> Array[Transform3D]:
 	var p := Transform3D(turn * base.basis, c + turn * (base.origin - middle()))
 	var b := turn * Basis(axis, PI).inverse() * base.basis
 	var t := Transform3D(b, c + turn * Vector3(0, high * 0.5 + 0.0055, 0))
-	p.origin += Vector3.UP * (up + shake)
+	p.origin += Vector3.UP * (up + shake) - axis * aside()
 	return [p, t]
 
 

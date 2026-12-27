@@ -68,6 +68,7 @@ static func picture(look: int) -> Texture2D:
 
 ## `dt`: seconds since the last time, `far`: metres to whoever looks
 func show_lot(l: Lot, dt: float, far: float) -> void:
+	_lot = l
 	var m := l.heap
 	visible = not m.empty()
 	if not visible:
@@ -279,3 +280,38 @@ static func grain(sides: int, more := 1, seed_ := 3, wide := 0.0042) -> ArrayMes
 					st.add_vertex(q[k][0])
 	st.index()
 	return st.commit()
+
+
+# ---------------------------------------------------------------- several eat from it, see travelers/feast.gd
+
+var _lot: Lot
+var _most := 1.0
+
+
+func left() -> float:
+	if _lot == null:
+		return 0.0
+	_most = maxf(_most, _lot.heap.ml)
+	return _lot.heap.ml / _most
+
+
+## the foot of the heap on that side, where one hasn't eaten down to the tray yet
+func next_bite(from: Vector3) -> Vector2:
+	var m := _lot.heap
+	var q := to_local(from)
+	var way := Vector2(q.x, q.z).normalized()
+	for turn: float in [0.0, 0.35, -0.35, 0.8, -0.8, 1.6, -1.6, 2.6]:
+		for k in 9:
+			var p := way.rotated(turn) * m.rim.x * (0.86 - 0.10 * k)
+			if m.deep_at(p.x, p.y) > 0.014:
+				return p
+	return Vector2(-1, -1)
+
+
+func flat_spot(p: Vector2) -> Vector3:
+	return Vector3(p.x, _lot.heap.high_at(p.x, p.y), p.y)
+
+
+func flake_colour(_p: Vector2) -> Color:
+	var look := _lot.mean()
+	return Grains.colours({parts = _lot.parts, share = look[0], tint = look[1], done = _lot.done})[4].linear_to_srgb()

@@ -102,7 +102,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		_a = clampf(_a + along * push, 0.0, PI)
 		_a = minf(_a, p.a + 0.9)
 	else:
-		_up = clampf(_up - drag.y * PULL, 0.0, 0.26)
+		_up = clampf(_up - drag.y * PULL * (1.0 + 0.7 * smoothstep(0.04, 0.14, _up)), 0.0, PotFlip.TOP)      # slow while it matters
 		_fast = maxf(_fast, (p.up - _was) / maxf(dt, 0.004))
 		_was = p.up
 		if p.up > 0.028 and not p.opened:
@@ -197,10 +197,11 @@ func end(moved: float, seconds: float) -> void:
 		f.hand().mood = "rest"
 		return
 	var click := moved < 0.03 and seconds < 0.25
-	_d.tell_pot(_on, "off", [])
+	var p: PotFlip = _d.flips.get(_on.id)
+	if p == null or _what != LIFT or p.up <= 0.10:           # clear of the food it stays in your hands, so nobody lets go of it
+		_d.tell_pot(_on, "off", [])
 	f.hand().push = 0.0
 	f.hand().mood = "rest"
-	var p: PotFlip = _d.flips.get(_on.id)
 	if p == null:
 		return
 	if _what == SWING and click:                             # on second thoughts: the tray comes off again
@@ -209,7 +210,13 @@ func end(moved: float, seconds: float) -> void:
 		if click:
 			_knock = 0.001
 		elif p.up > 0.10:                                    # it is off: now you have it
-			f._start_take.call_deferred(_on)
+			_keep.call_deferred()
+
+
+## it stays in your hands where it is, beside the food
+func _keep() -> void:
+	f._start_take(_on)
+	_on.set_meta("aside", f.cook.position)
 
 
 func busy() -> bool:

@@ -114,9 +114,15 @@ func level() -> float:
 
 
 var _level := -1.0
+var _simmer: Simmer              # the sauce that boils up between them
 
 
 func frame(dt: float, near: bool) -> void:
+	if _deep and near and (pack.boil > 0.05 or _simmer and not _simmer.quiet()):
+		if _simmer == null:
+			_simmer = Simmer.new(AABB(Vector3(-pack.r, 0, -pack.r), Vector3(pack.r * 2, 0.25, pack.r * 2)))
+			add_child(_simmer)
+		_simmer.frame(pack, dt)
 	if _free >= 0.0:
 		_free += dt
 		_rim += dt * _speed * 0.3
@@ -197,3 +203,52 @@ func _path(a: Transform3D, b: Transform3D, secs: float) -> Transform3D:
 	if far > 0.05 and e < 1.0:                               # it rolls over on its way
 		q = Basis(Vector3(b.origin.z - a.origin.z, 0, a.origin.x - b.origin.x).normalized(), -TAU * (1.0 - out)) * q
 	return Transform3D(q, p)
+
+
+# ---------------------------------------------------------------- several eat from it, see travelers/feast.gd
+
+var _most := 1
+
+
+func left() -> float:
+	_most = maxi(_most, pack.what.size())
+	return float(pack.what.size()) / _most
+
+
+## the next one on the side of whoever sits at `from`, as a place in the pack
+func next_bite(from: Vector3) -> Vector2:
+	var q := to_local(from)
+	var i := pack.next(Vector2(q.x, q.z).limit_length(pack.r * 0.8), 1.0)
+	return Vector2(-1, -1) if i < 0 else Vector2(pack.at[i].origin.x, pack.at[i].origin.z)
+
+
+func flat_spot(p: Vector2) -> Vector3:
+	return Vector3(p.x, pack.high_at(p.x, p.y), p.y)
+
+
+func flake_colour(_p: Vector2) -> Color:
+	return Color(0.30, 0.27, 0.10)
+
+
+## that one, for the fingers
+func mouthful(p: Vector2) -> Node3D:
+	var i := pack.next(p, 0.06)
+	return one(pack.what[i]) if i >= 0 else null
+
+
+## one piece by itself, its middle in the middle
+static func one(w: Wrap) -> Node3D:
+	var box := AABB(Vector3.ONE * -0.1, Vector3.ONE * 0.2)
+	if w.rolled():
+		var s := WrapsView.new(1, true)
+		s.dress(w.fill)
+		s.put(0, Transform3D(Basis(), Vector3(0, -w.girth(), Wrap.LONG * w.scale())), w, 1.0 + w.tight)
+		s.count(1)
+		s.room(box)
+		return s
+	var c := VegView.new(1, true)
+	c.dress(w.fill)
+	c.put(0, Transform3D(), w)
+	c.count(1)
+	c.room(box)
+	return c
