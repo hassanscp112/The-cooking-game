@@ -4,10 +4,11 @@ extends Node3D
 ## It is the real soup: the pointer stirs it, the letters drift with it and swim home. Two travelers watch what you point at.
 ## Menu (menu.gd) says where the pointer is and asks which word lies there.
 
-const EYE := Vector3(0.0, 1.30, 3.72)
-const LOOK := Vector3(0.0, 0.93, 4.30)
+const EYE := Vector3(0.0, 1.30, 0.44)     # from the middle of the cooks' fire, where the big pot hangs: a cook's place, with the counter behind you
+const LOOK := Vector3(0.0, 0.93, -0.14)
 const FOV := 74.0
 const SEATS := {1: ["lantern", "sleeper", "door"], 4: ["nest", "wanderer"]}      # who may sit where, so that both can be seen
+const BESIDE := {1: Vector2(-1.605, -1.786), 4: Vector2(1.228, -1.938)}         # and where it sits then, from the fire: only here two logs lie at the tripod, copies of those at the road
 const MOODS := {"COOK": ["delighted", "delighted"], "GO ON": ["delighted", "delighted"], "NEW CART": ["unsure", "delighted"], "OLD CARTS": ["unsure", "waiting"], "JOURNEY": ["delighted", "delighted"], "ENDLESS": ["waiting", "delighted"], "EMPTY CART": ["unsure", "waiting"], "FULL CART": ["delighted", "delighted"], "BACK": ["waiting", "unsure"], "JOIN": ["waiting", "delighted"], "SETTINGS": ["unsure", "waiting"], "QUIT": ["salty", "unsure"]}
 const FLY := 1.25                        # seconds from the pot to the cook's eyes
 const STEP := 0.72                       # how much of the letters' own width they stand apart
@@ -50,6 +51,7 @@ var _from := Transform3D()
 var _to: Camera3D
 var _there := Callable()
 var _watch: Array[Traveler] = []
+var _logs: Array[Node3D] = []            # what they sit on
 var _sat := []                           # everybody who sits there: [seat, kind]
 var _mood_t := 0.0
 var _said := ""
@@ -106,6 +108,9 @@ func close() -> void:
 			t.see(null)
 			t.wait_here()
 	_watch.clear()
+	for l in _logs:
+		l.queue_free()
+	_logs.clear()
 
 
 ## a thinner soup with only some pieces, in the colour of what is really in the pot, so that the letters have room
@@ -152,6 +157,9 @@ func _seat() -> void:
 	var g: Guests = kitchen.get_node_or_null("Guests")
 	_watch.clear()
 	_sat.clear()
+	for l in _logs:
+		l.queue_free()
+	_logs.clear()
 	if g == null:
 		return
 	var before := _from_before()
@@ -167,6 +175,8 @@ func _seat() -> void:
 			g._next += 1
 			var kinds: Array = SEATS.get(s, []).filter(func(k: String) -> bool: return k not in before.values() and not g.who.values().any(func(t: Traveler) -> bool: return t.kind == k))
 			there = g._new(n, s, before[s] if before.has(s) else kinds.pick_random() if kinds else SEATS[s][0])
+			if s in BESIDE:
+				_draws_up(there, s)
 			there.skip_to(there.seat_spot.at, there.seat_spot.face, true, "waiting")
 			there.state = "waiting"
 		if there.state != "waiting":
@@ -184,6 +194,57 @@ func _seat() -> void:
 	_said = ""
 
 
+## Its seat, with the log under it, is at the tripod: turned round, because here one looks the other way
+func _draws_up(t: Traveler, s: int) -> void:
+	var at := Vector3(Clearing.camp().seats[s].at[0], 0, Clearing.camp().seats[s].at[2])
+	var to := Vector3(Clearing.FIRE.x + BESIDE[s].x, 0, Clearing.FIRE.z + BESIDE[s].y)
+	to.y = Clearing.high(Vector2(to.x, to.z)) - Clearing.high(Vector2(at.x, at.z))
+	var by := Transform3D(Basis(), to) * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO) * Transform3D(Basis(), -at)
+	var bar: Dictionary = t.seat_spot.log
+	var o := MeshInstance3D.new()
+	o.mesh = _log(bar)
+	o.transform = by
+	add_child(o)
+	_logs.append(o)
+	var a := by * Vector3(bar.a[0], bar.a[1], bar.a[2])
+	var b := by * Vector3(bar.b[0], bar.b[1], bar.b[2])
+	t.log_under = {a = [a.x, a.y, a.z], b = [b.x, b.y, b.z], r = bar.r}
+	for what: String in ["at", "stand"]:
+		var p: Vector3 = by * (t.seat_spot[what] as Vector3)
+		t.seat_spot[what] = Vector3(p.x, (t.seat_spot[what] as Vector3).y, p.z)
+	t.seat_spot.face = wrapf(t.seat_spot.face + PI, -PI, PI)
+
+
+## one of the logs, cut out of the camp, which is all in one piece
+func _log(bar: Dictionary) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	var a := Vector3(bar.a[0], bar.a[1], bar.a[2])
+	var b := Vector3(bar.b[0], bar.b[1], bar.b[2])
+	var way := (b - a).normalized()
+	for n: Node in get_tree().root.find_children("Logs*", "MeshInstance3D", true, false):
+		var m := n as MeshInstance3D
+		if "_L" in String(m.name) or m.mesh == null:
+			continue
+		for i in m.mesh.get_surface_count():
+			var all := m.mesh.surface_get_arrays(i)
+			var p: PackedVector3Array = all[Mesh.ARRAY_VERTEX]
+			var there: Array[bool] = []
+			for q in p:
+				q = m.global_transform * q
+				var along := (q - a).dot(way)
+				there.append(along > -0.12 and along < a.distance_to(b) + 0.12 and q.distance_to(a + way * along) < float(bar.r) * 1.35)
+			var keep := PackedInt32Array()
+			var ids: PackedInt32Array = all[Mesh.ARRAY_INDEX]
+			for k in range(0, ids.size(), 3):
+				if there[ids[k]] and there[ids[k + 1]] and there[ids[k + 2]]:
+					keep.append_array([ids[k], ids[k + 1], ids[k + 2]])
+			if keep:
+				all[Mesh.ARRAY_INDEX] = keep
+				out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all)
+				out.surface_set_material(out.get_surface_count() - 1, m.material_override if m.material_override else m.get_active_material(i))
+	return out
+
+
 ## One cooks: the evening lays its own table, with its own travelers. Whoever is not one of them gets up, nods and goes down the road
 func _see_off() -> void:
 	var g: Guests = kitchen.get_node_or_null("Guests")
@@ -195,6 +256,8 @@ func _see_off() -> void:
 		var n := g._next
 		g._next += 1
 		var t := g._new(n, s[0], s[1])
+		if s[0] in BESIDE:
+			_draws_up(t, s[0])
 		t.skip_to(t.seat_spot.at, t.seat_spot.face, true, "delighted")
 		t.leave(Paths.way_out())
 	_sat.clear()
@@ -306,9 +369,13 @@ func _on_soup(at: Vector2) -> Vector2:
 	return _page(hit, top)
 
 
-## from the world to the page the words are written on, and back
+## from the ground plan to the page the words are written on, and back: x to your right, y away from you. You look away from the counter
+static func _over(p: Vector2) -> Vector2:
+	return Vector2(p.x, -p.y)
+
+
 func _page(p: Vector3, top: Surface) -> Vector2:
-	return Vector2(top.global_position.x - p.x, p.z - top.global_position.z)
+	return _over(Vector2(p.x - top.global_position.x, p.z - top.global_position.z))
 
 
 func _top() -> Surface:
@@ -355,7 +422,7 @@ func dunk(word: String) -> void:
 		if words[l.word] == word:
 			l.rise_v = -0.42
 			if top:
-				top.ring(Vector2(-l.p.x, l.p.y) / top.wide, 0.05)
+				top.ring(_over(l.p) / top.wide, 0.05)
 	if top:
 		Sfx.play("plop", top.global_position, 1.0, 0.9)
 	var pot := _pot()
@@ -387,15 +454,15 @@ func _process(dt: float) -> void:
 	if _flying > 0.0:
 		_see_off()
 	_react(dt)
-	Sfx.hold("fire", "fire", Clearing.CAMP + Vector3(0, 0.3, 0), 0.8, 2.6)
+	Sfx.hold("fire", "fire", Clearing.FIRE + Vector3(0, 0.3, 0), 0.8, 2.6)
 	Sfx.hold("wind", "wind", cam.global_position + Vector3(0, 1.5, 0), 0.8)
 
 
 func _place_camera(dt: float) -> void:
 	_aside = _aside.lerp(_aside_to, 1.0 - exp(-3.0 * dt))
 	var e := 1.0 - pow(1.0 - _in, 3.0)                       # it comes down to the pot
-	var eye := EYE + Vector3(-_aside.x * 0.035 + sin(_t * 0.31) * 0.012, -_aside.y * 0.018 + sin(_t * 0.43) * 0.008, 0.0) + Vector3(0.0, 0.16, -0.20) * (1.0 - e)
-	var at := LOOK + Vector3(-_aside.x * 0.050, -_aside.y * 0.020, 0.0)
+	var eye := Clearing.FIRE + EYE + Vector3(_aside.x * 0.035 + sin(_t * 0.31) * 0.012, -_aside.y * 0.018 + sin(_t * 0.43) * 0.008, 0.0) + Vector3(0.0, 0.16, 0.20) * (1.0 - e)
+	var at := Clearing.FIRE + LOOK + Vector3(_aside.x * 0.050, -_aside.y * 0.020, 0.0)
 	var here := Transform3D(Basis(), eye).looking_at(at)
 	if _flying > 0.0:
 		_flying = maxf(_flying - dt, 0.0)
@@ -439,7 +506,7 @@ func _swim(dt: float) -> void:
 	if stirs and _was != Vector2.INF and dt > 0.0:
 		var go := (_pointer - _was) / dt
 		if go.length() > 0.02:
-			f.push(Vector2(-_pointer.x, _pointer.y) / w, Vector2(-go.x, go.y) / w * 0.55, dt)
+			f.push(_over(_pointer) / w, _over(go) / w * 0.55, dt)
 			Sfx.hold("menu stir", "stir", top.global_position, clampf(go.length() * 0.8, 0.0, 0.55))
 		else:
 			f.leave()
@@ -452,10 +519,8 @@ func _swim(dt: float) -> void:
 	for l in _letters:
 		var mine := words[l.word] == over and not still
 		var pull := 26.0 if mine else 9.0
-		var q := Vector2(-l.p.x, l.p.y) / w
-		var with := f.at(q, true, 0.35) * w
-		with.x = -with.x
-		with = with.limit_length(0.16)
+		var q := _over(l.p) / w
+		var with := _over(f.at(q, true, 0.35) * w).limit_length(0.16)
 		var off := l.home - l.p
 		pull *= 1.0 + pow(off.length() / 0.022, 2.0)          # the farther from home, the more it wants back: one can always read it
 		l.v += (off * pull + (with * (0.35 if mine else 0.85) - l.v) * 5.0) * dt
@@ -474,8 +539,9 @@ func _swim(dt: float) -> void:
 		var flat := Basis(Vector3.LEFT, Vector3.BACK, Vector3.UP)      # the page: x to your right, y away from you, z up
 		var b := Basis(Vector3.RIGHT, -tip) * Basis(Vector3.UP, l.turn) * flat
 		b = Basis(Vector3.RIGHT, 0.05 * sin(_t * 1.3 + l.seed_ * 2.0)) * Basis(Vector3.BACK, 0.05 * sin(_t * 1.1 + l.seed_)) * b
+		b = Basis(Vector3.UP, PI) * b
 		var wide_ := l.tall * STEP
-		l.node.global_transform = Transform3D(b * Basis.from_scale(Vector3(wide_, l.tall, l.tall)), Vector3(top.global_position.x - l.p.x, y + tip * l.tall * 0.2, top.global_position.z + l.p.y))
+		l.node.global_transform = Transform3D(b * Basis.from_scale(Vector3(wide_, l.tall, l.tall)), Vector3(top.global_position.x + l.p.x, y + tip * l.tall * 0.2, top.global_position.z - l.p.y))
 	for i in _mats.size():
 		var lit: float = _mats[i].get_shader_parameter("lit") if _mats[i].get_shader_parameter("lit") != null else 0.0
 		_mats[i].set_shader_parameter("lit", move_toward(lit, 1.0 if words[i] == over and not still else 0.0, dt * 6.0))
@@ -486,13 +552,13 @@ func _swim(dt: float) -> void:
 func _make_room(w: float) -> void:
 	var soup := _soup()
 	for b: Bits.Bit in soup.bits._in.get(_pot().id, []):
-		var q := Vector2(-b.p.x, b.p.y) * w
+		var q := _over(b.p) * w
 		for l in _letters:
 			var d: Vector2 = q - l.p
 			var room: float = l.tall * 0.50 + b.size
 			var far := d.length()
 			if far < room:
-				b.p += Vector2(-d.x, d.y) / maxf(far, 0.001) * (room - far) / w * 0.25
+				b.p += _over(d) / maxf(far, 0.001) * (room - far) / w * 0.25
 
 
 # ------------------------------------------------------------ who sits there
@@ -536,7 +602,7 @@ func _react(dt: float) -> void:
 				if _pointer != Vector2.INF and _pointer.length() < 0.6:
 					t.see(_in_world(_pointer))
 				elif turn < 0.45:
-					t.see(Clearing.CAMP + Vector3(0, 0.9, 0))
+					t.see(Clearing.FIRE + Vector3(0, 0.9, 0))
 				elif turn < 0.7:
 					t.see(cam.global_position)
 				else:
@@ -546,5 +612,5 @@ func _react(dt: float) -> void:
 
 func _in_world(p: Vector2) -> Vector3:
 	if p == Vector2.INF:
-		return Clearing.CAMP + Vector3(0, 0.9, 0)
-	return Clearing.CAMP + Vector3(-p.x, 0.85, p.y)
+		return Clearing.FIRE + Vector3(0, 0.9, 0)
+	return Clearing.FIRE + Vector3(p.x, 0.85, -p.y)

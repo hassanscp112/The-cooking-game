@@ -62,6 +62,7 @@ var strips: Array[Rect2] = []                             # x and z, on a table:
 
 
 func _ready() -> void:
+	tables[0].half = TABLE                               # a check may have chosen the wide cart since this was made
 	shades.kitchen = self
 	add_child(shades)
 	for t: String in Places.TALL if Places.other.is_empty() else []:

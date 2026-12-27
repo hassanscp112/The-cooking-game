@@ -24,6 +24,37 @@ static func before() -> void:
 	Tea.coals = Places.on_counter("coals")
 
 
+## The same for the checks that were written for the wide table of 0.12 to 0.15: two pots, two boards, the tray for the salt
+static func wide() -> void:
+	before()
+	Counter.away = false
+	Places.other.merge({tray_floor = 0.010,
+		board = Vector3(-0.40, -0.49, 90), pot = Vector3(0.0, -0.22, 0), lid = Vector3(-0.38, 0.17, 0), jug = Vector3(-1.078, 0.05, 125), jug_2 = Vector3(-1.250, -0.005, 123),
+		salt = Vector3(0.045, -0.595, 0), butter = Vector3(0.270, -0.595, 126), spoon = Vector3(0.150, -0.702, 90), eggs = Vector3(0.680, -0.080, 29), falafel = Vector3(0.590, 0.030, 132),
+		basket = Vector3(0.36, 0.185, 0), walnuts = Vector3(0.700, 0.120, 0), breads = Vector3(0.970, 0.095, 97), ladle = Vector3(0.08, 0.57, 0),
+		bowl_1 = Vector3(1.255, -0.02, 30), bowl_2 = Vector3(1.255, 0.17, 80), bowl_3 = Vector3(1.255, 0.36, 10), bowl_4 = Vector3(1.065, 0.36, 140)}, true)
+	Breads.PILE = Places.on_counter("breads")
+	Embers.BEDS = [Places.on_counter("pot").origin, Places.on_counter("pot_2").origin]
+
+
+## Where the stations stood when these checks were written: x, z, degrees
+const WAS := {fire = Vector3(0, 4.16, 180), spit = Vector3(-4.45, 4.65, 127), tower = Vector3(5.00, 6.10, 75.5), animal_bench = Vector3(-6.15, 4.85, 127), low_table = Vector3(2.12, 3.62, 78.5),
+	oven = Vector3(4.95, 3.55, -68)}
+
+
+## a place beside a station as it was then -> the same place beside it where it stands now
+static func beside(what: String, p: Vector3) -> Vector3:
+	var now := Transform3D(Basis(), Vector3(Clearing.FIRE.x, 0, Clearing.FIRE.z)) if what == "fire" else Transform3D(Basis(Vector3.UP, deg_to_rad(Places.ground(what).turn)), Vector3(Places.ground(what).at.x, 0, Places.ground(what).at.y))
+	var was := Transform3D(Basis(Vector3.UP, deg_to_rad(WAS[what].z)), Vector3(WAS[what].x, 0, WAS[what].y))
+	return now * was.affine_inverse() * p
+
+
+## the same on the ground plan
+static func by(what: String, p: Vector2) -> Vector2:
+	var q := beside(what, Vector3(p.x, 0, p.y))
+	return Vector2(q.x, q.z)
+
+
 ## where the loose vegetables lay then
 static func loose(k: Kitchen) -> void:
 	var at := {carrot = [Vector3(-0.42, -0.46, 0.034), Vector3(-0.64, 0.02, 0), Vector3(-0.62, 0.12, 0)], onion = [Vector3(-0.62, -0.18, 0), Vector3(-0.54, -0.12, 0)], meat = [Vector3(-0.78, -0.12, 0)]}

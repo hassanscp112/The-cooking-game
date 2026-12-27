@@ -605,8 +605,9 @@ func _more_or_less_fire() -> void:
 	var pot := thing("pot")
 	check("it hangs in the middle, where it simmers", big.lift == 0.0 and l.fire_under(big) > Liquids.SIMMERS and l.fire_under(big) < 0.6, l.fire_under(big))
 	for way: Array in [["up", -0.6, Hung.HIGH], ["down", 1.1, Hung.LOW], ["up a little", -0.13, Hung.LOW + Hung.LINK]]:
-		await stand(0.0, 3.24)
-		k.my_cook().yaw = PI
+		var at := OnTable.by("fire", Vector2(0.0, 3.24))
+		await stand(at.x, at.y)
+		k.my_cook().yaw = 0.0
 		await look(big, Vector3(0, 0.62, 0))
 		check("by its handle one lifts it", k.flat.job == "lift", k.flat.job)
 		k.flat.grip = true
@@ -985,7 +986,7 @@ func _the_bucket() -> void:
 	var had := ml(b)
 	k.my_cook().place = Vector2(0.65, -2.2)
 	await wait(1.0)
-	k.my_cook().place = Vector2(0, 3.0)
+	k.my_cook().place = OnTable.by("fire", Vector2(0, 3.0))
 	await wait(1.0)
 	check("carried round the cart it keeps its water", ml(b) > had * 0.95, [had, ml(b)])
 	var big := thing("cauldron")

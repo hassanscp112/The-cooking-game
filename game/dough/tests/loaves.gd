@@ -411,7 +411,7 @@ func _by_the_fire() -> void:
 	var o := oven()
 	var s: ShapedDough = buns(80.0, 0.0, [Vector2.ZERO])[0]
 	s.shelve(true)
-	s.global_position = o.spot(Vector3(4.786, 1.021, 3.625), s.flat_round())
+	s.global_position = o.spot(OnTable.beside("oven", Vector3(4.786, 1.021, 3.625)), s.flat_round())
 	var place := o.room.to_local(s.global_position)
 	var it: Item = s
 	var t := 0.0

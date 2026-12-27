@@ -382,7 +382,7 @@ func _side_comes_between() -> void:
 	var flat := k.flat
 	k.flat = null
 	var h: Hand = k.my_cook().hands[0]
-	k.my_cook().place = Vector2(-1.5, 3.2)
+	k.my_cook().place = OnTable.by("fire", Vector2(-1.5, 3.2))
 	k.grab(h, b, b.easy_grip(h.side, Vector3.ZERO, Vector3(0.2 * h.side, -0.3, -1)))
 	for i in 240:                                            # a cook holds the bowl out to it at the pot
 		h.aim = Transform3D(Basis(), t.wants_at()) * h.grip

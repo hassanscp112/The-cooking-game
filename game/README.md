@@ -145,68 +145,40 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 39900 to 39999 | what both hands hold of a station (from 39950: of a piece on the cart's table) that is carried, see `moves/README.md` |
 | 40000 and up | what never runs out in its crate |
 
-### Who stands where on the counter
-x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side). Every place is a line of `COUNTER` in `core/places.gd`: ask `Places.on_counter("salt", up)`, never write a number of your own. Hassan's words: "orginize the starting table of the cart better" and "add another pot in the table so we can cook multiple stuff". `counter/` brings the second pot with its coals and ladle, the second board and the tray, and `counter/tests/run.tscn` measures the table: nothing stands in anything else, all of it is within reach, and both boards are cleared into a pot. Which pots have coals under them: `Embers.BEDS`.
-
-From your right end to your left one, in front:
-
-| x | z | What |
-|---|---|---|
-| -1.70 to -1.28 | below 0.25 | tea: coals, kettle and teapot, six glasses on a tray, leaves, sugar and spices |
-| -1.29 to -0.94 | -0.73 to -0.14 | the second board |
-| -0.92 to -0.60 | -0.77 to -0.27 | the rest between both boards: four kitchen knives, one for each cook, the long knife and the cleaver (`tools/rest.gd`; `AT` moves all of it) |
-| -0.63 to -0.06 | -0.64 to -0.33 | the first board |
-| -0.02 to 0.29 | -0.73 to -0.53 | one tray with all that is strewn: the tasting spoon, salt, clarified butter |
-| -0.21 to 0.21 | -0.43 to 0 | coals with the first pot, its ladle in it |
-| 0.22 to 0.62 | -0.73 to -0.10 | coals with the frying pan, its handle towards you, the turner beside it |
-| 0.63 to 1.23 | -0.72 to -0.24 | the burgers' drum of coals with the iron plate, and at its right a ledge with the smashing iron (`burger/griddle.gd`) |
-| 1.23 to 1.45 | -0.72 to -0.24 | keep it free: here the burgers are piled up |
-
-Behind that:
-
-| x | z | What |
-|---|---|---|
-| -1.45 to -0.98 | -0.12 to 0.23 | the two jugs |
-| -0.99 to -0.53 | -0.28 to 0.12 | coals with the second pot, its ladle in it |
-| -0.56 to -0.20 | -0.22 to 0.35 | free, to put down what you cut, and the pot's lid behind it. Only tests lay a few vegetables there (`Kitchen.loose`), in the game they come out of the crates |
-| 0.10 to 0.62 | -0.03 to 0.40 | the bread basket |
-| 0.54 to 0.80 | -0.15 to 0.21 | falafel maker, the nest with eggs, the bowl of walnuts |
-| 0.77 to 1.17 | -0.08 to 0.26 | the pile of flatbreads |
-| 0.94 to 1.37 | -0.14 to 0.48 | the bowls, in piles that stay within your reach (`evening/worth.gd`: a fifth number is how high one stands) |
-| 1.35 to 1.40 | 0.00 to 0.42 | the long sticks for noodles, beside the big bowls |
-| 1.39 to 1.53 | -0.14 to 0.00 | the dish of spring onions |
-| 1.41 to 1.70 | 0.03 to 0.58 | the two big bowls for noodles |
-| 1.55 to 1.66 | -0.14 to -0.02 | the clay jar with four narrow irons for shrimps and chunks |
-| -1.46 to -1.14 | 0.29 to 0.55 | the slate |
-| -1.06 to -0.88 | 0.50 to 0.68 | the jar for coins |
-| -0.06 at the start | 0.25 | the kitten, between the pot's lid and the bread basket. That is its favourite place, because one sees it there from everywhere; please leave a round place of 25 cm free there. It sits wherever it is free, hides nothing and makes room, so don't plan round it otherwise |
-| -0.89 to 0.88 | 0.66 to 0.74 | the wooden rail for up to ten slips, `Evening.SPOTS`. Nothing tall right behind it, or nobody can read them. `kitchen.strips`: hands put nothing down there |
-| -0.85 to 0.80 | 0.38 to 0.64 | keep it free: here the travelers take their bowls, put the empty ones back and lay down their coins |
-
-This is how it is laid in a new game. Players move ten pieces of it themselves: both pots and the pan with their fires, the burgers' plate, tea, the rest, the tray, eggs, flat bread and the jar of irons. So ask where a thing is now, see `moves/README.md`.
-
-Your arm reaches 1.62 m from your eyes. What stands further back can't be taken. Checks that were written for the table of 0.11 lay it that way with `OnTable.before()` (`tests/on_table.gd`); new ones don't.
-
-### Who stands where round the cart
-All of it is in `core/places.gd`: four tables, everything on the ground, everything round the fire. Use `Places.at("oven")` and `kitchen.bring_table("end_left")`, never numbers of your own, so that one line moves a station. `tests/places.tscn` measures the ways between them: from every place at the counter a straight line ends where you work, a friend passes behind whoever works, everybody gets everywhere, nothing hides the fire and the travelers from the counter. Hassan's words: "properly place them around the cart", and after playing 0.11: "The cart place is too crowded, i need space to move and traverse between the cooking stations, also make them intuitive, i dont want to leave the cart and go to another station then i have to go around". Of three plans Hassan picked "Same idea, even more space".
-
-You cook looking to +z (fire, travelers, road), so +x is at your left. Who belongs together stands together:
+### The camp as a restaurant
+Hassan, after trying VR: "make it like real restaurants does it, the cooking is in the back and the serving infront", "the entire thing needs to be bigger", "i want the camp side to be clear", "make the cart thinner so it becomes reachable from anywhere", "make the kitchen centered on a tripod pot at the back that only the chef uses". So:
 
 | Where | What |
 |---|---|
-| the counter | two boards with the knives between them, two pots, pan and the burgers' plate side by side, tea at your right end |
-| before the cart, between counter and fire | the manqal on its own legs, for two or three cooks side by side. Its board for bread and sumac is at their right, next to the counter |
-| behind you | nothing. The ground between the counter and the stream stays empty, 2.4 m and more |
-| at your left, one bow from the stream to the road | mortar and cold food with its crates (`back_left`), the butcher's block (`block`) at the end of the table for flour and dough (`end_left`), the tannour, the oven, the split wood both of them and the camp fire burn |
-| at your right, the same way | rice and dolma with the clay stove at its outer end (`back_right`), the pantry (`end_right`) with buns and sausage beside it; towards the fire the big pot and the spit for whole animals and lying shawarma; behind them our horse |
-| round the fire | the hanging pot, fish at your left, the roast at your right, raked embers on your side |
-| by the road | chopping block and long wood at your right, the two gifts beside the way in, the upright shawarma tower and a traveler's horse at your left |
+| in front, to the road | the counter, the travelers' own fire (`Clearing.CAMP`) with their logs, nothing else |
+| the counter, the middle of everything | serving, and one pot and the tea. Half as deep as before, so an arm reaches all of it |
+| behind it, 5.5 m | the tripod with the big pot over the cooks' fire (`Clearing.FIRE`), fish and roast on its far half, raked embers |
+| round that, a wide horseshoe | all other stations, each worked at from its inner side: pantry, rice, stoves on one side, knives, mortar, dough on the other; behind the fire the trough with water, tannour, oven, manqal, the giant pot; outside on the right the horse and the animals |
+| along the left edge | room for three wagons (`wagon_1` to `wagon_3`), a straight lane from the road |
+| 19 m behind the counter | the stream and its pool |
 
-A station that isn't bought yet is not there, and nothing else moves when it comes.
+You look to +z at the counter (fire, travelers, road), so +x is at your left. A station that isn't bought is not there and nothing else moves when it comes; the camp also has to look finished with nothing but tripod, fire and counter.
 
-Players carry fifteen of the stations wherever they like, so this is only the beginning: `Places` always says where a station stands now. `moves/README.md` says what a part has to do for that.
+**Two fires.** `FIRE` burns real wood and cooks. Whatever is about travelers, cats or seats uses `CAMP`. Travelers don't help themselves from the tripod.
 
-A table is 1.44 x 0.72 m and 88 cm high, and each of the four has a body of its own: a stump, a trough, a clay hearth, a shelf wagon, see `stations/README.md`. A part asks for it with `kitchen.bring_table("back_right")` on every player's PC, at the start or in a running game; a friend who joins late gets it too. Every table's own -z is the side you work at, `Places.stand("back_right")` says where that is: always on the side you come from. Mortar and rice are turned so that the fire stays at the edge of your picture while you work there. What stands on the ground beside a table is said by that table's own middle and turn (`by` in `pantry/pantry.gd`), so it moves along. Each brings its own small lantern, lit at dusk; for tannour and oven there is one on a post, `Stations.bring_post(kitchen)`.
+All places are in `core/places.gd`: `TABLES`, `GROUND` (what stands on the ground), `FIRE` (round the cooks' fire), `COUNTER` (what stands on a table), `FRONT` (the travelers' strip). Use `Places.at("oven")`, `Places.on_counter("salt", up)`, `Places.stand("stoves")`, `Places.front("bowls")`, never numbers of your own, so that one line moves a thing. What players have moved is in there too. `tests/places.tscn` measures the ways: everybody gets everywhere, 1.2 m between work places and 1.5 m where two pass, less than 4 m from the counter to the tripod, nothing hides the travelers. `tests/new_camp.tscn` cooks a meal there on foot, from the first cut to the bowl on the counter, and walks to every station.
+
+**What an arm reaches**, from the edge you stand at: 0.28 m bent, 0.40 straight, 0.55 with a light lean, 0.68 leaning far. On flat screen the hand gets 1.62 m from the eyes.
+
+### Who stands where on the tables
+A plain line of `COUNTER` is on the cart's counter: x from -1.72 to 1.72, z from -0.37 (your side) to 0.37 (the travelers'). A line with a table's name before it is on that one: so far along it (to your left when you work there), so far away from you. `counter/tests/run.tscn` measures it: nothing stands in anything else, all of it is within reach.
+
+| Table | From your right to your left |
+|---|---|
+| the counter | tea with its coals, a tray's place, the pot on coals with its ladle, salt, spoon and butter on one tray, a jug, the bread basket, flat bread, bowls. From z 0.12 on it belongs to the travelers: bowls, coins, and at the edge the rail with their slips. `kitchen.strips`: hands put nothing down on it |
+| `cutting` | a board, the knives' rest, a board; behind them a tray's place, walnuts and the pot's lid. A knife sweeps into the tray |
+| `stoves` | the big bowls for noodles, the second pot, the pan, the burgers' plate, and room to build them; behind them irons, falafel, eggs |
+
+`cutting` and `stoves` are as high as the counter (`Places.TALL`, 1.00 m), the other tables 0.88 m. Which pots have coals under them: `Embers.BEDS`. The kitten's favourite place is on the counter, it sits wherever 25 cm are free.
+
+Players move most of this themselves, see `moves/README.md`; the two tall tables they can't move yet. Checks that were written for the wide table of 0.11 lay it that way with `OnTable.before()`, those for the wide table of 0.12 to 0.15 with `OnTable.wide()` (`tests/on_table.gd`); both bring the wide cart's solid shapes back too. They find a place beside a station of then with `OnTable.beside("spit", p)`; new ones don't. The wide cart is kept (`assets/cart/`), the game shows the thin one (`world/thin_cart.gd`).
+
+A table is 1.44 x 0.72 m and 88 cm high, and each has a body of its own, see `stations/README.md`. A part asks for it with `kitchen.bring_table("back_right")` on every player's PC, at the start or in a running game; a friend who joins late gets it too. Every table's own -z is the side you work at, `Places.stand("back_right")` says where that is: always on the side you come from. Mortar and rice are turned so that the fire stays at the edge of your picture while you work there. What stands on the ground beside a table is said by that table's own middle and turn (`by` in `pantry/pantry.gd`), so it moves along. Each brings its own small lantern, lit at dusk; for tannour and oven there is one on a post, `Stations.bring_post(kitchen)`.
 
 Never use `Kitchen.TOP` and `Kitchen.TABLE` for a place that may be on another table: ask `kitchen.top_at(p)`, `table_at(p)` (its `mine()`, `out()`, `nearest()`, `gap()`), `table_gap(p)`.
 The bodies are made by `../tools/stations/make.py`, the plain table for a spot without one by `../tools/table/make.py`.
@@ -369,7 +341,7 @@ It takes a minute, needs `pip install meshoptimizer==0.2.30a0`, and writes the s
 
 Content rule for the place: no magic, no statues, no cross shapes, not even by accident. So branches grow up and outward and never straight across from each other, a spray of leaves is two bands that hang like a roof and never two bands through each other, a log has one stub at each end. Look at new things from the end and from above.
 
-The road's stones come from `tools/art/place/paving.py`, the stream and the pool behind the cart from `water.py` there. `world/water.gd` is the water in the game (group "water"): `water_at(place)` says how high it stands, `touched(place, strength)` draws rings. `Clearing.camp().water.dip` is the flat stone where a cook kneels. What falls into the water floats, its solid skin lies 3 cm under the surface. The stream's sound is a cut of a CC0 recording, see `assets/place/SOURCES.md`.
+The road's stones come from `tools/art/place/paving.py`, the stream and its pool far behind the cart from `water.py` there. `world/water.gd` is the water in the game (group "water", as is the trough of `stations/water_trough.gd` beside the tripod, where cooks fill their pots): `water_at(place)` says how high it stands, `touched(place, strength)` draws rings. `Clearing.camp().water.dip` is the flat stone where a cook kneels. What falls into the water floats, its solid skin lies 3 cm under the surface. The stream's sound is a cut of a CC0 recording, see `assets/place/SOURCES.md`.
 
 What stands still gets the sky, the sun and the fire from `look/evening.gdshaderinc`, not from lamps.
 
