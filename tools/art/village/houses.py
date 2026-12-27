@@ -406,9 +406,9 @@ def keeper(h):
     door(p, -.325, 1.15, 2.2, d - .18, 'wood', hole=.10)
     window(p, .95, 3.45, .8, .9, d - .15, shut=('green', 2.9, 2.5), box=[(plants.DAISY, .5, .36), (plants.POPPY, .5, .34)], seed=2)
     side_window(p, w, 1.5, -.05, .8, .9, 5)
-    for x in (-w + .09, w - .09):                                    # below the long beam only the corners, above it only over the middle of the door and beside the window: never one over the other, no crosses
+    for x in (-w + .09, w - .09):                                    # below the long beam only the corners, above it one that leans: upright over the door it would read as a cross from afar
         beam(p['beam'], up3(x, .2, d + .03), up3(x, 2.54, d + .03), .17, .09)
-    beam(p['beam'], up3(-.33, 2.70, d + .03), up3(-.33, float(r.under(-.33, d)), d + .03), .15, .09)
+    beam(p['beam'], up3(-w + .30, 2.70, d + .03), up3(-.10, float(r.under(-.10, d)) - .05, d + .03), .15, .09)
     beam(p['beam'], up3(-w, 2.62, d + .06), up3(w, 2.62, d + .06), .20, .16)
     stack(p['field'], (-w + .1, -.5), -.6, 7.4, .62, .27, 15, (.35, .1))
     p.smoke.append([up3(-w + .45, 7.4, -.4), .5])

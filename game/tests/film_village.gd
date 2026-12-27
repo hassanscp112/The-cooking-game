@@ -22,6 +22,23 @@ func _ready() -> void:
 	get_tree().quit()
 
 
+## walks there, and slower the more it has to turn: running on it would go in circles round a place close by
+func walk(points: Array, sprint := false, pitch := -0.25) -> void:
+	for i in points.size():
+		var t := 0
+		while c.place.distance_to(points[i]) > (0.9 if i < points.size() - 1 else 0.25) and t < 400:
+			t += 1
+			var d: Vector2 = points[i] - c.place
+			var off := angle_difference(c.yaw, atan2(-d.x, -d.y))
+			c.yaw += clampf(off * 0.085, -0.075, 0.075)
+			c.pitch = lerpf(c.pitch, pitch, 0.06)
+			f.walk = Vector2(0, -clampf(1.35 - absf(off) * 1.3, 0.0, 1.0))
+			f.sprint = sprint
+			await get_tree().process_frame
+	f.walk = Vector2.ZERO
+	f.sprint = false
+
+
 func _points(goal: String, every := 4) -> Array:
 	var out := []
 	var w: Array = ways[goal]
@@ -128,7 +145,7 @@ func _grocery(v: Dictionary) -> void:
 	await walk(_road(v, 62.0, 78.0), false, -0.02)
 	await walk([_house("grocery", Vector2(-2.15, 4.0)), _house("grocery", Vector2(-2.0, 1.5))], false, -0.05)
 	await _look(_house("grocery", Vector2(1.2, -1.2)), 2.6, -0.10)
-	await walk([_house("grocery", Vector2(-2.15, 3.2)), _house("grocery", Vector2(-2.2, 4.4))], false, -0.03)
+	await walk([_house("grocery", Vector2(-2.15, 3.0)), _house("grocery", Vector2(-2.2, 4.4))], false, -0.03)
 
 
 func _gear(v: Dictionary) -> void:
