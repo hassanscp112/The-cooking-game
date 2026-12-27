@@ -6,6 +6,7 @@ A test, not the VR version: the cart in the evening, two real hands, cutting, st
     godot --headless --xr-mode off -s ../tools/vr/make_actions.gd         # the buttons of every sort of controller -> vr/actions.tres
     godot --headless --xr-mode off --export-release "Windows VR" build/CookingVR.exe      # opens vr/vr.tscn by itself, with Vulkan
 
+- `vr/solid.gd` why nothing goes through anything: hand, forearm and what it holds are one body that follows the real hand by swept tests, slides, and shoves loose things. `vr/arm.gd` the elbow. A thing just taken stays where it lies, the hand turns to it, and both turn to where your hand is as soon as there is room.
 - `vr/glasses.gd` headset and controllers. `vr/hands.gd` taking, holding, putting down, throwing. `vr/cook.gd` standing, walking, turning. `vr/kitchen.gd` which parts are there.
 - The headset's picture is the small picture's own SubViewport with `use_xr`. Desktop window: only a few words, how it is going.
 - Vulkan (`mobile`), not OpenGL: in Godot 4.8 OpenGL has no depth picture for two eyes (no ink), and drawn small it stays black. `vr/vulkan.gd` turns our paints so that they look as in OpenGL.
@@ -16,5 +17,6 @@ Without a headset:
 
 - `tests/vr.tscn`: a script moves head and hands, words at the top of `tests/vr.gd`. Example:
   `xvfb-run godot --fixed-fps 60 res://tests/vr.tscn -- OUT "head -0.25 1.6 -0.95 180 -45; at 0 11 0 0 0 0.3 0.9 0.2 0 -0.2 -1; close 0; say; shot a"`
+- After a change to hands: `mad 25 SEED 1.0; clip` (wild hands, how deep they ever were in something; a few single frames over 4 mm in 1500 are usual), and `throw`, `both`, `stir`, `path`. `DEEP=1` in the environment names every fault over 12 mm. `trace 0` writes each frame of a hand.
 - `tests/eyes.tscn`: what both eyes see, side by side. Needs a copy of the project with `xr/shaders/enabled=true`.
 - Monado (`apt install monado-service`, `SIMULATED_ENABLE=1 SIMULATED_LEFT=wmr SIMULATED_RIGHT=wmr`) with `--xr-mode on --rendering-method mobile`, or the finished build with `--main-pack CookingVR.exe`: a whole simulated headset. It has Microsoft's controllers, not HP's.
