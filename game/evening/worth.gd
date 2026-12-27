@@ -80,10 +80,29 @@ const GIFTS := [
 
 
 static func gift(id: String) -> Dictionary:
+	if id.begins_with(BOUGHT):                               # a food from a shop, see WARES
+		var w: Dictionary = WARES.get(id.trim_prefix(BOUGHT), {})
+		return {id = id, price = w.price, foods = [id.trim_prefix(BOUGHT)]} if w and not w.has("gift") else {}
 	for g: Dictionary in gifts():
 		if g.id == id:
 			return g
 	return {}
+
+
+## What the shops of the village sell, see market/. A food is bought once, and then its crate at the cart is always full: it is kept as "food_garlic"
+## beside the gifts. `gift`: a station or a crate from the list above; it waits at the cart, tied up and paid. The price never changes
+const BOUGHT := "food_"
+const WARES := {
+	garlic = {shop = "grocery", price = 2}, potato = {shop = "grocery", price = 2}, black_pepper = {shop = "grocery", price = 2}, oil = {shop = "grocery", price = 3},
+	spinach = {shop = "grocery", price = 4}, parsley = {shop = "grocery", price = 4}, lemon = {shop = "grocery", price = 4}, turmeric = {shop = "grocery", price = 4},
+	lentils = {shop = "grocery", price = 5}, peas = {shop = "grocery", price = 5}, beetroot = {shop = "grocery", price = 5}, chili = {shop = "grocery", price = 5},
+	tomato = {shop = "grocery", price = 6}, pepper = {shop = "grocery", price = 6}, cucumber = {shop = "grocery", price = 6},
+	flour = {shop = "grocery", price = 8}, pumpkin = {shop = "grocery", price = 10}, honey = {shop = "grocery", price = 12},
+	tail_fat = {shop = "butcher", price = 6}, bone = {shop = "butcher", price = 8}, lamb = {shop = "butcher", price = 12}, chicken = {shop = "butcher", price = 14},
+	bowls = {shop = "gear", price = 8, gift = "bowls"}, bowls_2 = {shop = "gear", price = 20, gift = "bowls_2"},
+	tea = {shop = "gear", price = 20, gift = "tea"}, mortar = {shop = "gear", price = 40, gift = "mortar"}, manqal = {shop = "gear", price = 60, gift = "manqal"},
+	pan = {shop = "gear", price = 80, gift = "pan"}, flour_table = {shop = "gear", price = 110, gift = "flour"},
+}
 
 
 ## these, and what other folders bring by themselves: `var gift := {id = "saw", price = 10, look = "Crate", ...}` in their part.gd

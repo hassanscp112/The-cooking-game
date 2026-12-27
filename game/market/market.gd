@@ -1,0 +1,277 @@
+class_name Market
+extends Node3D
+## The shops of the village: what is on their shelves, what lies on the balance, what is paid. A piece of the kitchen, see core/plugs.gd.
+## The host decides, every device plays it by itself.
+##
+##   open_stall("grocery", root, keeper)     a shop is there: `root` holds its empty nodes, see stall.gd for their names. Every device calls it.
+##                                           `keeper` may be null; it is told what happens, see Stall.tell()
+##   close_stall("grocery")                  it is gone again
+##   hours("grocery")                        0 shut, 1 open, in between while the shutters move. For shutters, lamps and chimneys
+##   Market.price("garlic")                  what it costs. has("garlic"): the cooks have it already
+##   bought(id)                              signal, everywhere
+
+signal bought(id: String)
+
+const FIRST := 36200                                         # numbers of what lies on the shelves, see Numbers in README.md
+const LAST := 36999
+const OPENS := 6.0                                           # the hours of the shops
+const SHUTS := 21.0
+const MOVES := 0.35                                          # so long the shutters take, in hours
+const MODEL := "res://market/art/market.glb"
+const PAINT := "res://market/art/market.png"
+
+var kitchen: Kitchen
+var stalls := {}                                             # name -> Stall
+var _next := FIRST
+var _asked := 0                                              # coins the host hasn't answered yet
+
+
+func _init() -> void:
+	_cards()
+
+
+## Goods that aren't simply a food have cards of their own: a sealed cruet of oil is not the one on the pantry's rack, and a station is a wooden tag
+static func _cards() -> void:
+	for id: String in Worth.WARES:
+		var w: Dictionary = Worth.WARES[id]
+		var kind := "ware_" + id
+		if Cards.all.has(kind):
+			continue
+		if w.has("gift"):
+			Cards.all[kind] = {model = "Tag", file = MODEL, paint = PAINT, mass = 0.12, sound = "wood", trug = true,
+				solid = [{box = Vector3.ZERO, half = Vector3(0.056, 0.039, 0.008)}], grips = [{edge = Vector2(0.056, 0.008), y = 0.0}]}
+			continue
+		var line: Dictionary = Pantry.lines().get(id, {})
+		if line.has("thing"):
+			var c: Dictionary = Cards.all[line.thing].duplicate()
+			for k: String in ["dry", "holds", "filled", "refills", "spout", "most"]:      # they are closed: what is in them comes out at the cart
+				c.erase(k)
+			if not c.get("two", false) and id != "honey":     # and small ones fit into the basket
+				c.trug = true
+			Cards.all[kind] = c
+
+
+## how this one lies on the shelf: a food as itself, everything else as its own thing
+static func kind_of(id: String) -> String:
+	return "ware_" + id if Cards.all.has("ware_" + id) else id
+
+
+static func price(id: String) -> int:
+	return Worth.WARES.get(id, {}).get("price", 0)
+
+
+## do the cooks have it already? Then it costs nothing any more
+func has(id: String) -> bool:
+	var w: Dictionary = Worth.WARES.get(id, {})
+	var g := gifts()
+	if w.is_empty() or g == null:
+		return false
+	if not w.has("gift"):
+		var p := kitchen.get_node_or_null("Pantry") as Pantry
+		return p != null and p.has(id)
+	return w.gift in g.owned or g.slot_of(w.gift) >= g.BY_ROAD or g.everything and Gifts.big(Worth.gift(w.gift))
+
+
+## is this from a shop, and not paid?
+func strange(it: Item) -> bool:
+	return it.id >= FIRST and it.id <= LAST and not has(it.kind.trim_prefix("ware_"))
+
+
+func evening() -> Evening:
+	return kitchen.get_node_or_null("Evening") as Evening
+
+
+func gifts() -> Gifts:
+	return evening().gifts if evening() else null
+
+
+func open_stall(shop: String, root: Node3D, keeper: Object = null) -> Stall:
+	close_stall(shop)
+	var s := Stall.new()
+	s.name = "Stall_" + shop
+	s.market = self
+	s.kitchen = kitchen
+	s.shop = shop
+	s.root = root
+	s.keeper = keeper
+	stalls[shop] = s
+	add_child(s)
+	return s
+
+
+func close_stall(shop: String) -> void:
+	if stalls.has(shop):
+		stalls[shop].leave()
+		stalls[shop].name = "Old"
+		stalls[shop].queue_free()
+		stalls.erase(shop)
+
+
+func hours(shop: String) -> float:
+	return stalls[shop].open if stalls.has(shop) else hours_at(Day.hour)
+
+
+static func hours_at(h: float) -> float:
+	return smoothstep(OPENS - MOVES, OPENS, h) * (1.0 - smoothstep(SHUTS, SHUTS + MOVES, h))
+
+
+## All cooks are in the village: then nobody new sets off for the cart, and a trip never costs a customer
+func nobody_at_the_cart() -> bool:
+	return not stalls.is_empty() and not kitchen.cooks.is_empty() and kitchen.cooks.values().all(func(c: Cook) -> bool:
+		return stalls.values().any(func(s: Stall) -> bool: return s.centre.distance_to(c.place) < c.place.length()))
+
+
+## the stall this body or this place belongs to: its tray, or where one pays
+func stall_of(hit: Dictionary) -> Stall:
+	for s: Stall in stalls.values():
+		if hit and (s.to_pay(hit) or s.over_tray(hit.position, 0.08)):
+			return s
+	return null
+
+
+## the one that this lies on the shelf of
+func shelf_of(it: Item) -> Stall:
+	for s: Stall in stalls.values():
+		if it.shelved and s.stock.get(s.ware_of(it.kind), -1) == it.id:
+			return s
+	return null
+
+
+func number() -> int:
+	for i in LAST - FIRST + 1:
+		_next = _next + 1 if _next < LAST else FIRST
+		if not kitchen.by_id.has(_next):
+			break
+	return _next
+
+
+func all(what: Callable, args: Array) -> void:
+	what.callv(args)
+	if kitchen.linked() and multiplayer.get_peers():
+		what.rpc.callv(args)
+
+
+# ------------------------------------------------------------ what the host says to everybody. A shop somebody hasn't loaded yet hears it later, see pack()
+
+@rpc("authority", "reliable")
+func puts(shop: String, ware: String, id: int) -> void:
+	if stalls.has(shop):
+		stalls[shop].on_put(ware, id)
+
+
+@rpc("authority", "reliable")
+func lies(shop: String, ids: Array) -> void:
+	if stalls.has(shop):
+		stalls[shop].on_lies(ids)
+
+
+@rpc("authority", "reliable")
+func paid(shop: String, n: int, all_in: int, left: int) -> void:
+	if evening():
+		evening().coins = left
+		evening().purse.tell(left)
+	if stalls.has(shop):
+		stalls[shop].on_paid(n, all_in)
+
+
+@rpc("authority", "reliable")
+func sold(shop: String, ids: Array) -> void:
+	var g := gifts()
+	for id: String in ids:
+		if g and not Worth.WARES[id].has("gift"):
+			if Worth.BOUGHT + id not in g.owned:
+				g.owned.append(Worth.BOUGHT + id)
+			g.give(Worth.gift(Worth.BOUGHT + id), PackedInt32Array())
+		bought.emit(id)
+	if stalls.has(shop):
+		stalls[shop].on_sold(ids)
+
+
+## what is unpaid and leaves the shop hops back: out of a basket, or a thing by itself
+@rpc("authority", "reliable")
+func back(shop: String, trug: int, kinds: Array) -> void:
+	var t := kitchen.thing(trug) as Trug
+	for k: String in kinds if t else []:
+		while t.pop(k):
+			pass
+	if stalls.has(shop):
+		stalls[shop].on_back(t.global_position if t else Vector3.INF)
+
+
+# ------------------------------------------------------------ paying
+
+## `n` coins out of the purse into the bowl
+func pay(s: Stall, n: int) -> void:
+	if kitchen.host():
+		s.take(n)
+	elif kitchen.linked():
+		_asked += n
+		_ask_pay.rpc_id(1, s.shop, n)
+
+
+@rpc("any_peer", "reliable")
+func _ask_pay(shop: String, n: int) -> void:
+	var who := multiplayer.get_remote_sender_id()
+	if kitchen.host() and kitchen.cooks.has(who):
+		if stalls.has(shop) and n > 0:
+			stalls[shop].take(n)
+		_heard.rpc_id(who, n)
+
+
+@rpc("authority", "reliable")
+func _heard(n: int) -> void:
+	_asked = maxi(0, _asked - n)
+
+
+## coins this device may still give away, and those a shop still wants from it
+func purse() -> int:
+	return maxi(0, evening().coins - _asked) if evening() else 0
+
+
+func owing(s: Stall) -> int:
+	return maxi(0, s.left() - _asked)
+
+
+## This cook takes the purse off the counter, or puts it back. `empty`: there was nothing in it
+func lift(s: Stall, up: bool, empty := false) -> void:
+	_lifted(s.shop, kitchen.me() if up else 0, empty)
+	if kitchen.host():
+		if multiplayer.get_peers() and kitchen.linked():
+			_lifted.rpc(s.shop, kitchen.me() if up else 0, empty)
+	elif kitchen.linked():
+		_ask_lift.rpc_id(1, s.shop, up, empty)
+
+
+@rpc("any_peer", "reliable")
+func _ask_lift(shop: String, up: bool, empty: bool) -> void:
+	var who := multiplayer.get_remote_sender_id()
+	if kitchen.host() and kitchen.cooks.has(who) and stalls.has(shop) and (up or stalls[shop].payer == who):
+		_lifted(shop, who if up else 0, empty)
+		_lifted.rpc(shop, who if up else 0, empty)
+
+
+@rpc("authority", "reliable")
+func _lifted(shop: String, who: int, empty: bool) -> void:
+	if stalls.has(shop):
+		stalls[shop].on_lifted(who, empty)
+
+
+## coins in all bowls: they still belong to the cooks
+func inside() -> int:
+	return stalls.values().reduce(func(n: int, s: Stall) -> int: return n + s.inside, 0)
+
+
+# ------------------------------------------------------------ friends who come later. What lies on the shelves are things like all others
+
+func pack() -> Dictionary:
+	var out := {}
+	for shop: String in stalls:
+		out[shop] = stalls[shop].pack()
+	return out
+
+
+func unpack(w: Dictionary) -> void:
+	_asked = 0
+	for shop: String in w:
+		if stalls.has(shop):
+			stalls[shop].unpack(w[shop])

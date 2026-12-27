@@ -1,0 +1,173 @@
+"""For buying in the village: the small leather purse, the slate for prices, and a plain wooden tag for a station that has no carved one.
+   python3 tools/art/market.py SCANS_DIR game/market/art
+Shapes in centimetres, saved in metres, Y up. The purse stands on the ground, its mouth on top. Slate and tag: their middle is zero, their faces look along Z, and what stands
+on a slate can be read from both sides (its picture is drawn in the game, see Stall.chalk)."""
+import math
+import os
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import scans  # noqa: E402
+from sdfkit import Glb, Noise, bake, box, cone, ellipsoid, mesh, normals_of, occlusion, picture, smin, step, unwrap  # noqa: E402
+
+SCANS, OUT = sys.argv[1:3]
+N = Noise(5)
+V3 = lambda *a: np.array(a, float)
+S = 128
+
+
+
+def pouch(p):
+    """a full bag, drawn together under its open mouth"""
+    x, y, z = p[..., 0], p[..., 1], p[..., 2]
+    a = np.arctan2(z, x)
+    f = ellipsoid(p, (0, 4.3, 0), (4.7, 4.5, 4.2))
+    f = smin(f, cone(p, (0, 7.0, 0), (0, 9.3, 0), 2.6, 1.75), 1.4)
+    f = smin(f, cone(p, (0, 10.2, 0), (0, 11.6, 0), 1.75, 2.9), .9)
+    folds = np.cos(a * 9 + .8 * np.sin(y)) * .22 * step(5.0, 9.5, y) + .14 * np.cos(a * 5 + 1.) * step(8, 1.5, 0 * y + 6 - y)
+    f = f - folds - .5 * (N.fbm(p * V3(.35, .2, .35), 1., 3) - .5)
+    f = f + .28 * np.exp(-((y - 9.6) / .45) ** 2)                      # the cord lies in there
+    f = np.maximum(f, y - 12.2 - .35 * np.cos(a * 9))
+    hole = cone(p, (0, 10.9, 0), (0, 14.5, 0), 1.2, 3.1)               # one looks into it a little
+    return np.maximum(np.maximum(f, -hole), -y)
+
+
+g = Glb()
+g.material('Market')
+sheet = np.zeros((S * 2, S * 2, 3))
+v, t = mesh(pouch, (-7, -1, -7), (7, 14, 7), .22, 620)
+v[:, 1] = np.maximum(v[:, 1], 0)
+n = normals_of(pouch, v, .1)
+m, idx, uv = unwrap(v, t, 2, S)
+v, n = v[m], n[m]
+ao = occlusion(pouch, v, n, 1.6)
+skin = scans.Scan(os.path.join(SCANS, 'leather_worn-dark'), .95, 1.45, (1.12, .90, .70), size=192)
+
+
+def paint(at):
+    p, q = at['p'], at['n']
+    c = skin.on(p, q, 1 / 9.)
+    c = c * (.40 + .60 * at['ao'])[:, None]
+    a = np.arctan2(p[:, 2], p[:, 0])
+    c = c * (1 - .30 * step(.2, .9, np.cos(a * 9 + .8 * np.sin(p[:, 1])) * -1) * step(6, 9.5, p[:, 1]))[:, None]
+    seam = np.exp(-((np.abs(p[:, 0]) - .05) / .16) ** 2) * (p[:, 2] < 0) * (p[:, 1] < 8.6)
+    c = c * (1 - .5 * seam)[:, None]
+    inside = (p[:, 1] > 10.2) & (np.hypot(p[:, 0], p[:, 2]) < 2.0 + .2 * (p[:, 1] - 10.2))
+    return np.where(inside[:, None], c * .35, c)
+
+
+sheet[:S, :S] = bake(S, uv, idx, dict(p=v, n=n, ao=ao), paint)
+
+
+def cord():
+    """round its neck twice, with a knot and two ends in front"""
+    R, r, k = [], [], 0
+    vs, ts, us = [], [], []
+    for y in (9.35, 9.95):
+        P = [V3(1.86 * math.cos(b), y + .12 * math.sin(2 * b), 1.86 * math.sin(b)) for b in np.arange(12) * math.tau / 12]
+        for i, c in enumerate(P):
+            w = P[(i + 1) % 12] - P[i - 1]
+            w /= np.linalg.norm(w)
+            s = np.cross(w, V3(0, 1, 0))
+            for j in range(4):
+                b = j * math.tau / 4
+                vs.append(c + .30 * (math.cos(b) * s + math.sin(b) * V3(0, 1, 0)))
+                us.append((j / 4, i / 3))
+        for i in range(12):
+            for j in range(4):
+                a, b, c, e = k + i * 4 + j, k + i * 4 + (j + 1) % 4, k + (i + 1) % 12 * 4 + j, k + (i + 1) % 12 * 4 + (j + 1) % 4
+                ts += [[a, c, b], [b, c, e]]
+        k = len(vs)
+    for a, b, r in [((.0, 9.7, 2.0), (.1, 9.6, 2.5), .55), ((-.3, 9.4, 2.4), (-1.5, 6.1, 4.3), .22), ((.3, 9.4, 2.4), (1.0, 6.9, 4.2), .22)]:
+        a, b = V3(*a), V3(*b)
+        w = (b - a) / np.linalg.norm(b - a)
+        s = np.cross(w, V3(.2, .3, .9))
+        s /= np.linalg.norm(s)
+        q = np.cross(s, w)
+        for e in (a - w * .1, b + w * .1):
+            for j in range(5):
+                vs.append(e + r * (math.cos(j * math.tau / 5) * s + math.sin(j * math.tau / 5) * q))
+                us.append((j / 5, float(e is not a)))
+        for j in range(5):
+            ts += [[k + j, k + (j + 1) % 5, k + 5 + j], [k + (j + 1) % 5, k + 5 + (j + 1) % 5, k + 5 + j]]
+        ts += [[k + 5, k + 5 + j, k + 6 + j] for j in range(1, 4)]
+        k = len(vs)
+    vs, ts = np.array(vs), np.array(ts)
+    return vs, ts, np.array(us)
+
+
+def outwards(v, t, mid):
+    f = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
+    c = v[t].mean(1)
+    flip = (f * (c - mid(c))).sum(1) < 0
+    t = t.copy()
+    t[flip] = t[flip][:, ::-1]
+    return t
+
+
+def normals(v, t):
+    n = np.zeros_like(v)
+    f = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
+    for i in range(3):
+        np.add.at(n, t[:, i], f)
+    return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+
+
+cv, ct, cu = cord()
+# rings: away from their own middle line; sticks: away from theirs
+ring_n = 2 * 12 * 4
+line = lambda c: np.stack([1.86 * c[:, 0] / np.hypot(c[:, 0], c[:, 2]), np.where(c[:, 1] > 9.65, 9.95, 9.35), 1.86 * c[:, 2] / np.hypot(c[:, 0], c[:, 2])], -1)
+is_ring = (ct < ring_n).all(1)
+ct[is_ring] = outwards(cv, ct[is_ring], line)
+for o in range(ring_n, len(cv), 10):
+    own = ((ct >= o) & (ct < o + 10)).all(1)
+    ct[own] = outwards(cv, ct[own], lambda c, o=o: np.broadcast_to(cv[o:o + 10].mean(0), c.shape))
+cloth = scans.small(scans.grade(scans.read(os.path.join(SCANS, 'cloth_burlap-dense'), (0, 0, .2, .2)), .8, 1.05, (1.08, .95, .76)), 32)
+sheet[S:S + 32, :32] = cloth
+cuv = np.stack([(1 + np.clip(cu[:, 0], 0, 1) * 30) / (S * 2), (S + 1 + (cu[:, 1] % 1.0) * 30) / (S * 2)], -1)
+g.add('Pouch', np.concatenate([v, cv]) / 100, np.concatenate([n, normals(cv, ct)]), np.concatenate([uv * S / (S * 2), cuv]), np.concatenate([idx, ct + len(v)]), 0)
+print('Pouch', len(idx) + len(ct))
+
+
+def board(name, w, h, d, face, edge, corner=0.):
+    """a flat board with cut corners. face(x, y, side) -> uv; edge(i, j) -> uv"""
+    c = corner
+    ring = [(-w + c, h), (w - c, h), (w, h - c), (w, -h + c), (w - c, -h), (-w + c, -h), (-w, -h + c), (-w, h - c)] if c else [(-w, h), (w, h), (w, -h), (-w, -h)]
+    vs, us, ts, ns = [], [], [], []
+    for s in (1, -1):
+        o = len(vs)
+        for x, y in ring:
+            vs.append(V3(x, y, s * d)), ns.append(V3(0, 0, s)), us.append(face(x * s / w, y / h))
+        for i in range(1, len(ring) - 1):
+            ts.append([o, o + i + 1, o + i] if s < 0 else [o, o + i, o + i + 1])
+    k = len(ring)
+    for i in range(k):
+        a, b = ring[i], ring[(i + 1) % k]
+        o = len(vs)
+        nn = V3(b[1] - a[1], -(b[0] - a[0]), 0) * -1
+        nn /= np.linalg.norm(nn)
+        for (x, y), e in ((a, 0), (b, 1)):
+            for z, f in ((d, 0), (-d, 1)):
+                vs.append(V3(x, y, z)), ns.append(nn), us.append(edge(e, f))
+        ts += [[o, o + 1, o + 2], [o + 1, o + 3, o + 2]]
+    vs, ns, us, ts = np.array(vs), np.array(ns), np.array(us, float), np.array(ts)
+    f = np.cross(vs[ts[:, 1]] - vs[ts[:, 0]], vs[ts[:, 2]] - vs[ts[:, 0]])
+    flip = (f * ns[ts[:, 0]]).sum(1) < 0
+    ts[flip] = ts[flip][:, ::-1]
+    g.add(name, vs / 100, ns, us, ts, 0)
+    print(name, len(ts))
+
+
+board('Slate', 7.2, 5.1, .45, lambda x, y: (.5 + .5 * x, .5 - .5 * y), lambda e, f: (.02, .1 + .5 * e))
+wood = scans.small(scans.grade(scans.read(os.path.join(SCANS, 'wood_oiled-worn-table')), .8, 1.15, (1.05, .95, .80)), S)
+y, x = np.mgrid[0:S, 0:S] / (S - 1.)
+rim = np.minimum(np.minimum(x, 1 - x) * 1.45, np.minimum(y, 1 - y))
+hole = np.hypot((x - .5) * 1.45, y - .15)
+wood = wood * (.62 + .38 * step(0, .06, rim))[..., None] * (1 - .8 * (1 - step(.035, .055, hole)))[..., None]
+sheet[:S, S:] = wood
+at = lambda u, w: ((S + 1 + u * (S - 2)) / (S * 2), (1 + w * (S - 2)) / (S * 2))
+board('Tag', 5.6, 3.9, .55, lambda x, y: at(.5 + .5 * x, .5 - .5 * y), lambda e, f: at(.1 + .8 * e, .90 + .06 * f), 1.0)
+picture(os.path.join(OUT, 'market.png'), sheet)
+g.save(os.path.join(OUT, 'market.glb'))
