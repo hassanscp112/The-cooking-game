@@ -5,11 +5,13 @@ extends RefCounted
 ## It only ever gets from one free place to another, so nothing can end up inside anything.
 
 const HANDS := 16                # the layer the two hands meet each other on
+const GUARD := 32                # and the one on which things meet them that fall or roll by themselves, see vr/kitchen.gd
 const FAR := 0.04                # metres in one go: what is thin mustn't be jumped over
 const ARC := 0.012               # and what the far end of a knife may swing in one go
 const TRIES := 7                 # so often it slides on in one go
 const EASY := 0.30               # kilos: up to this a thing flies ahead of a hand,
 const HEAVY := 3.5               # and from this on it doesn't stir
+const WEDGED := 0.005            # metres: a thing that is deeper in another one than that when it is taken comes out of there first
 const DEEP := 0.004              # metres: less than this is only a touch
 
 var number := 0
@@ -19,9 +21,10 @@ var touched := []                # what it has met this frame: {what, body, by, 
 var took := 0                    # microseconds, for the test
 var _space: PhysicsDirectSpaceState3D
 var _mover: RID                  # what is tried out
-var _wall: RID                   # what the other hand meets
+var _wall: RID                   # what the other hand meets: hand and arm,
+var _held: RID                   # and what is in that hand
 var _parts := []                 # [shape, place, what], see OWN
-var _walls := []
+var _walls := [[], []]
 var _far := 0.2
 var _p := PhysicsTestMotionParameters3D.new()
 var _r := PhysicsTestMotionResult3D.new()
@@ -39,42 +42,50 @@ func _init(n: int, world: World3D) -> void:
 	_space = world.direct_space_state
 	_mover = PhysicsServer3D.body_create()
 	_wall = PhysicsServer3D.body_create()
-	for b: RID in [_mover, _wall]:
+	_held = PhysicsServer3D.body_create()
+	for b: RID in [_mover, _wall, _held]:
 		PhysicsServer3D.body_set_mode(b, PhysicsServer3D.BODY_MODE_STATIC)
 		PhysicsServer3D.body_set_space(b, world.space)
 		PhysicsServer3D.body_set_collision_mask(b, 0)
 	PhysicsServer3D.body_set_collision_layer(_mover, 0)
-	PhysicsServer3D.body_set_collision_layer(_wall, HANDS)
+	PhysicsServer3D.body_set_collision_layer(_wall, HANDS | GUARD)
+	PhysicsServer3D.body_set_collision_layer(_held, HANDS)
 	_p.max_collisions = 6
 	_p.margin = 0.002
 	_p.recovery_as_collision = true
 	_q.margin = 0.001
+	_q.exclude_bodies = [_wall]
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		PhysicsServer3D.free_rid(_mover)
 		PhysicsServer3D.free_rid(_wall)
+		PhysicsServer3D.free_rid(_held)
 
 
-func wall() -> RID:
-	return _wall
+## what the other hand meets: [hand and arm, what is in the hand]
+func walls() -> Array[RID]:
+	return [_wall, _held]
 
 
-## what this piece of what the other hand meets is: HAND, ARM or THING
-func piece(i: int) -> int:
-	return _walls[i][2] if i >= 0 and i < _walls.size() else HAND
+## Things that lie about give way to this hand, or it goes in among them, to gather pieces
+func gathers(yes: bool) -> void:
+	PhysicsServer3D.body_set_collision_layer(_wall, HANDS if yes else HANDS | GUARD)
 
 
 # ---------------------------------------------------------------- what it is made of
 
-## `parts`: [shape, place, HAND, ARM or THING]. `walls`: the same for what the other hand meets, if that is finer
-func dress(parts: Array, walls := []) -> void:
+## `parts`: [shape, place, HAND, ARM or THING], first the hand, then the thing. `thing`: what the other hand meets of that, if it is finer
+func dress(parts: Array, thing := [], more := []) -> void:
 	_far = 0.05
+	var own := parts.filter(func(q: Array) -> bool: return q[2] != THING) + more
+	var held := thing if thing else parts.filter(func(q: Array) -> bool: return q[2] == THING)
 	_put(_mover, _parts, parts)
-	_put(_wall, _walls, walls if walls else parts)
+	_put(_wall, _walls[0], own)
+	_put(_held, _walls[1], held)
 	_parts = parts
-	_walls = walls if walls else parts
+	_walls = [own, held]
 	for q: Array in parts:
 		_far = maxf(_far, (q[1] as Transform3D).origin.length() + _size(q[0]))
 
@@ -110,7 +121,12 @@ static func _size(s: Shape3D) -> float:
 func jump(to: Transform3D) -> void:
 	at = to
 	_way = [at, at, 0.011]
+	_stand()
+
+
+func _stand() -> void:
 	PhysicsServer3D.body_set_state(_wall, PhysicsServer3D.BODY_STATE_TRANSFORM, at)
+	PhysicsServer3D.body_set_state(_held, PhysicsServer3D.BODY_STATE_TRANSFORM, at)
 
 
 # ---------------------------------------------------------------- going
@@ -124,6 +140,7 @@ func go(to: Transform3D, skip: Array[RID], dt: float, push := 1.0) -> Transform3
 	PhysicsServer3D.body_set_collision_mask(_mover, 1 | Item.LAYER | HANDS)
 	var but := skip.duplicate()
 	but.append(_wall)
+	but.append(_held)
 	but.append_array(free)
 	_p.exclude_bodies = but
 	var was := at
@@ -144,7 +161,7 @@ func go(to: Transform3D, skip: Array[RID], dt: float, push := 1.0) -> Transform3
 	if now > maxf(DEEP, deep):                                  # wedged in between two things: it stays where it was
 		at = was
 	PhysicsServer3D.body_set_collision_mask(_mover, 0)
-	PhysicsServer3D.body_set_state(_wall, PhysicsServer3D.BODY_STATE_TRANSFORM, at)
+	_stand()
 	_come_free()
 	_way = [was, at, _dt]
 	took = Time.get_ticks_usec() - began
@@ -255,27 +272,50 @@ func _shove(it: Item, way: Vector3, far: float, push: float, speed: Vector3) -> 
 
 # ---------------------------------------------------------------- what it is in from the beginning
 
-## From here on everything counts that it is in right now only once it has come out of it: a carrot between carrots, a handle one has just let go of
-func begin(bodies: Array[RID] = []) -> void:
+## From here on everything counts that it is in right now only once it has come out of it: a carrot between carrots, a handle one has just let go of.
+## Only the other hand always counts: `theirs` is what that one holds
+func begin(bodies: Array[RID], theirs: RID) -> void:
+	for b in free:
+		_meets(b, true)
 	free.assign(bodies)
-	for b: RID in _in(Item.LAYER | HANDS):
-		if b not in free:
-			free.append(b)
-	for i in _parts.size():                                    # a table it only lies on goes on counting, and lifts fingers that closed round a board on it. The rack a knife sticks in doesn't
+	for i in _parts.size():                                    # what it only lies on goes on counting, and lifts fingers that closed round a board on a table. The rack a knife sticks in doesn't
 		PhysicsServer3D.body_set_shape_disabled(_mover, i, _parts[i][2] != THING)
-	fits(at, [])
+	for i in 5:
+		fits(at, free)
+		var more := false
+		for c in _r.get_collision_count():
+			var b := _r.get_collider_rid(c)
+			if _r.get_collision_depth(c) > (WEDGED if _r.get_collider(c) is Item else 0.008) and b not in free and (b == theirs or not _is_hand(b)):
+				free.append(b)
+				more = true
+		if not more:
+			break
 	for i in _parts.size():
 		PhysicsServer3D.body_set_shape_disabled(_mover, i, false)
-	for c in _r.get_collision_count():
-		var b := _r.get_collider_rid(c)
-		if _r.get_collision_depth(c) > 0.008 and b not in free:
-			free.append(b)
+	for b in free:
+		_meets(b, false)
+
+
+static func _is_hand(b: RID) -> bool:
+	return PhysicsServer3D.body_get_collision_layer(b) & HANDS != 0
 
 
 func _come_free() -> void:
-	if free:
-		var still := _in(1 | Item.LAYER | HANDS)
-		free = free.filter(func(b: RID) -> bool: return still.has(b))
+	if free.is_empty():
+		return
+	var still := _in(1 | Item.LAYER | HANDS)
+	for b in free.duplicate():
+		if not still.has(b):
+			free.erase(b)
+			_meets(b, true)
+
+
+## does this loose thing bounce off the hand by itself?
+func _meets(b: RID, yes: bool) -> void:
+	if yes:
+		PhysicsServer3D.body_remove_collision_exception(b, _wall)
+	else:
+		PhysicsServer3D.body_add_collision_exception(b, _wall)
 
 
 ## the bodies it is in right now
@@ -283,7 +323,7 @@ func _in(mask: int) -> Dictionary:
 	var out := {}
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.collision_mask = mask
-	q.exclude = [_wall]
+	q.exclude = [_wall, _held]
 	for s: Array in _parts:
 		q.shape = s[0]
 		q.transform = at * (s[1] as Transform3D)
@@ -311,6 +351,7 @@ func fits(here: Transform3D, skip: Array[RID]) -> bool:
 	PhysicsServer3D.body_set_collision_mask(_mover, 1 | Item.LAYER | HANDS)
 	var but := skip.duplicate()
 	but.append(_wall)
+	but.append(_held)
 	_p.exclude_bodies = but
 	var d := _depth(here)
 	PhysicsServer3D.body_set_collision_mask(_mover, 0)

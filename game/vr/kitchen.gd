@@ -8,6 +8,14 @@ const WITH := ["Tripod", "Liquids", "Cuts", "Pantry", "Slate", "Foods", "Soup th
 var source: VrSource
 
 
+## what rolls or falls stops at a hand, too
+func _process(dt: float) -> void:
+	super(dt)
+	for it in items:
+		if it.collision_mask == 1 | Item.LAYER:
+			it.collision_mask |= VrSolid.GUARD
+
+
 ## The board's corner lies under the tool rest: a hand that goes through everything never noticed. Here it couldn't be lifted, so it lies this much beside it
 const ASIDE := Vector3(0.028, 0, 0)
 

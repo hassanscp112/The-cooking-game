@@ -134,6 +134,9 @@ func _mad(secs: float, seed_: int, every: float) -> void:
 			last = t
 			count += 1
 			ClipShapes.dump(main, out.path_join("mad%d_%02d.clip" % [seed_, count]), 1.6)
+			for o: VrHands.One in main.me.work.ones:
+				var w := o.at * Hand.WRIST
+				print("mad%d_%02d hand %d: at %.2v wrist %.2v elbow %.2v shoulder %.2v, holds %s, still in %d%s" % [seed_, count, o.hand.number, o.at.origin, w, o.arm.elbow, main.me.shoulder(o.hand.side), o.hand.held.name if o.hand.held else "-", o.solid.free.size(), " the other hand" if main.me.work.ones[1 - o.hand.number].solid.walls()[1] in o.solid.free else ""])
 
 
 func _thing(w: String) -> Item:

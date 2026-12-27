@@ -10,6 +10,8 @@ const STEPS := 18
 const SLEEVE := 0.034            # half a sleeve
 const HASTE := 7.0               # radians a second
 const BODY := 0.150              # half as wide as you are, for an elbow
+const BENDS := 1.50              # radians
+const APART := 0.080             # metres between the middles of two sleeves
 const GIVES := 0.10              # metres: so far a shoulder comes along when you reach
 
 const PALM := Vector3(0.036, 0.014, 0.040)
@@ -20,12 +22,15 @@ var side := 1.0
 var a := 0.25                    # where it is on its circle
 var way := Vector3.BACK          # which way the forearm leaves the wrist, in the world
 var elbow := Vector3.ZERO
+var wrist := Vector3.ZERO
+var shoulder := Vector3.ZERO
 var bent := 0.0                  # how far the wrist is bent, radians
 var _goal := 0.25
 var _next := 0.0
 var _new := true
 var _rod := CapsuleShape3D.new()
 static var _shapes := []         # palm, forearm, bones
+static var _upper: CapsuleShape3D
 static var _kinds := {}          # a kind of thing -> its shapes
 
 
@@ -38,7 +43,7 @@ func _init(s: float) -> void:
 # ---------------------------------------------------------------- the elbow
 
 ## one frame. `at`: where the hand is
-func frame(cook: Cook, at: Transform3D, dt: float) -> void:
+func frame(cook: Cook, at: Transform3D, dt: float, other: VrArm = null) -> void:
 	var w := at * Hand.WRIST
 	var s := cook.shoulder(side)
 	var far := Hand.FORE + Hand.UPPER - 0.006
@@ -59,7 +64,7 @@ func frame(cook: Cook, at: Transform3D, dt: float) -> void:
 	_next -= dt
 	if _next <= 0.0 or _new:
 		_next = 0.05
-		_goal = _best(cook, at, w, s, line * along, down * round_, out * round_)
+		_goal = _best(cook, at, w, s, line * along, down * round_, out * round_, other)
 	if _new:
 		a = _goal
 		_new = false
@@ -67,14 +72,30 @@ func frame(cook: Cook, at: Transform3D, dt: float) -> void:
 	elbow = w + line * along + (down * cos(a) + out * sin(a)) * round_
 	way = (elbow - w).normalized()
 	bent = at.basis.z.angle_to(way)
+	if bent > BENDS:                                             # further no wrist goes, and core/hand.gd doesn't draw it either
+		way = at.basis.z.slerp(way, BENDS / bent).normalized()
+		elbow = w + way * Hand.FORE
+	wrist = w
+	shoulder = s
+
+
+## how far this arm is from another one, from the middle of a sleeve to the middle of the other
+func gap(w: Vector3, e: Vector3, s: Vector3) -> float:
+	var least := INF
+	for a_: Array in [[w, e], [e, e.lerp(s, 0.75)]]:
+		for b_: Array in [[wrist, elbow], [elbow, elbow.lerp(shoulder, 0.75)]]:
+			var q := Geometry3D.get_closest_points_between_segments(a_[0], a_[1], b_[0], b_[1])
+			least = minf(least, q[0].distance_to(q[1]))
+	return least
 
 
 func start_anew() -> void:
 	_new = true
 
 
-func _best(cook: Cook, at: Transform3D, w: Vector3, s: Vector3, along: Vector3, down: Vector3, out: Vector3) -> float:
+func _best(cook: Cook, at: Transform3D, w: Vector3, s: Vector3, along: Vector3, down: Vector3, out: Vector3, other: VrArm) -> float:
 	var all := []
+	var beside: bool = other != null and other.elbow != Vector3.ZERO and other.elbow.distance_to((w + s) * 0.5) < 0.75
 	var spine := cook.head + cook.gaze() * Vector3(0, -0.07, 0.09)
 	for i in STEPS + 1:
 		var b := lerpf(IN, OUT, float(i) / STEPS)
@@ -87,6 +108,8 @@ func _best(cook: Cook, at: Transform3D, w: Vector3, s: Vector3, along: Vector3, 
 		if e.y > spine.y - 0.75:
 			var near := Vector2(e.x - spine.x, e.z - spine.z).length()
 			cost += pow(maxf(0.0, BODY - near) / 0.04, 2.0)
+		if beside:                                                                # one arm over the other, not through it
+			cost += pow(maxf(0.0, APART - other.gap(w, e, s)) / 0.025, 2.0)
 		all.append([cost, b, e, d])
 	all.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 	var space := cook.get_world_3d().direct_space_state
@@ -122,8 +145,11 @@ static func _load() -> void:
 	palm.margin = 0.004
 	var arm := CapsuleShape3D.new()
 	arm.radius = SLEEVE
-	arm.height = 0.19
+	arm.height = 0.24
 	_shapes = [palm, arm]
+	_upper = CapsuleShape3D.new()
+	_upper.radius = SLEEVE + 0.004
+	_upper.height = 0.26
 	var f := Fingers.new(1.0)
 	for b: Array in BONES:
 		var c := CapsuleShape3D.new()
@@ -138,7 +164,7 @@ func hand(h: Hand, at: Transform3D, grips: bool) -> Array:
 		_load()
 	var out := [[_shapes[0], Transform3D(Basis(), PALM_AT), VrSolid.HAND]]
 	var d := (at.basis.inverse() * way).normalized()
-	out.append([_shapes[1], Transform3D(_along(d), Hand.WRIST + d * 0.115), VrSolid.ARM])
+	out.append([_shapes[1], Transform3D(_along(d), Hand.WRIST + d * 0.140), VrSolid.ARM])
 	var was := -1
 	var p := []
 	for i in BONES.size():
@@ -153,6 +179,12 @@ func hand(h: Hand, at: Transform3D, grips: bool) -> Array:
 		var to: Vector3 = p[k + 1]
 		out.append([_shapes[2 + i], Transform3D(_along((to - from).normalized()), (from + to) * 0.5), VrSolid.HAND])
 	return out
+
+
+## The upper arm, seen from the hand. Only the other hand meets it: it itself has nothing to look for on a table
+func upper(at: Transform3D) -> Array:
+	var up := (shoulder - elbow).normalized()
+	return [[_upper, at.affine_inverse() * Transform3D(_along(up), elbow + up * 0.11), VrSolid.ARM]]
 
 
 ## the four joints of a finger as it is bent now: the same turns as Fingers.update() gives its bones

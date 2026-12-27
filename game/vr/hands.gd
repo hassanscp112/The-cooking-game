@@ -114,7 +114,7 @@ func frame(dt: float) -> void:
 			if o.closed and o.since < LATE and o.near:
 				_take(o, o.near)
 	for o in ones:
-		o.arm.frame(cook, o.at, dt)
+		o.arm.frame(cook, o.at, dt, ones[1 - o.hand.number].arm)
 		if o.hand.held and o.hand.held.holders.size() > 1:
 			if o.hand.held.holders[1] == o.hand:                # both of them have moved by now
 				_both(o.hand.held, dt)
@@ -300,7 +300,7 @@ func _hold(o: One, dt: float) -> void:
 	o.goal = want
 	var own := o.arm.hand(h, o.at, not h._bar.is_empty())
 	var thing := _shapes_of(it)
-	_dress(o, own + _placed(thing[0], back), own + _placed(thing[1], back) if thing[0] != thing[1] else [])
+	_dress(o, own + _placed(thing[0], back), _placed(thing[1], back) if thing[0] != thing[1] else [])
 	h.aim = _go(o, want * h.grip, dt)
 	_remember(o, h.aim * back)
 	if it is Food:
@@ -324,7 +324,7 @@ func _both(it: Item, dt: float) -> void:
 		o.begin = true
 	p.begin = false
 	p.solid.dress([])
-	_dress(o, thing[0] + own, thing[1] + own)
+	_dress(o, thing[0] + own, thing[1])
 	var got := o.solid.go(_wish(o, to, dt), _not_in_the_way(o), dt)
 	o.lag = got.origin - to.origin
 	_feel(o)
@@ -339,13 +339,15 @@ static func _placed(parts: Array, by: Transform3D) -> Array:
 	return parts.map(func(q: Array) -> Array: return [q[0], by * (q[1] as Transform3D), q[2]])
 
 
-func _dress(o: One, parts: Array, walls := []) -> void:
-	o.solid.dress(parts, walls)
+func _dress(o: One, parts: Array, thing := []) -> void:
+	o.solid.dress(parts, thing, o.arm.upper(o.at) if o.hand.held == null or o.hand.held.holders.size() < 2 else [])
+	var it := o.hand.held
+	o.solid.gathers(it is Food and _cuts().heap.bit(it))
 	if o.begin:
 		o.begin = false
 		if o.hand.held == null or o.hand.held.holders.size() < 2:
 			o.solid.at = o.at
-		o.solid.begin(o.gave)
+		o.solid.begin(o.gave, ones[1 - o.hand.number].solid.walls()[1])
 		o.gave.clear()
 
 
@@ -407,7 +409,7 @@ func _not_in_the_way(o: One) -> Array[RID]:
 		var there := other.hand.held.global_position if other.hand.held else other.at * PALM
 		var d := there - it.global_position
 		if Vector2(d.x, d.z).length() < it.round_part() and d.y > -0.02 and there.y < _k().rim_of(it) + 0.15:
-			out.append(other.solid.wall())
+			out.append_array(other.solid.walls())
 	return out
 
 
@@ -460,9 +462,10 @@ func _feel(o: One) -> void:
 		o.met[t.body] = _t
 		var fast: float = t.fast
 		var held := o.hand.held
-		if t.body == other.solid.wall():
-			other.met[o.solid.wall()] = _t
-			var both: bool = t.by == VrSolid.THING and other.solid.piece(t.theirs) == VrSolid.THING and held and other.hand.held
+		if t.body in other.solid.walls():
+			for w in o.solid.walls():
+				other.met[w] = _t
+			var both: bool = t.by == VrSolid.THING and t.body == other.solid.walls()[1] and held and other.hand.held
 			if fresh and fast > 0.08:
 				var loud := clampf(0.15 + fast * 0.30, 0.15, 1.0)
 				if both:
