@@ -608,7 +608,7 @@ func _take_turns(mine: Array, wide: float, dt: float) -> void:
 	_turn += dt
 	if full > room and up.size() > 1:
 		var b: Bit = up[_rng.randi() % up.size()]
-		if b.age > 0.5:
+		if b.age > 0.5 and not b.thing.has_method("swims_as"):
 			b.under = true
 		return
 	low = low.filter(func(b: Bit) -> bool: return not _sinks(b.thing))
@@ -616,7 +616,8 @@ func _take_turns(mine: Array, wide: float, dt: float) -> void:
 		low[0].under = false
 	elif low and _turn > 1.6:
 		_turn = 0.0
-		up[_rng.randi() % up.size()].under = true
+		var one: Bit = up[_rng.randi() % up.size()]
+		one.under = not one.thing.has_method("swims_as")
 
 
 var _turn := 0.0
@@ -656,7 +657,7 @@ func adopt(o: Item, home: int, falls := false, at := Vector3.ZERO, speed := Vect
 	if falls:
 		b.place = at + Vector3(_rng.randfn(0, 0.006), 0.004, _rng.randfn(0, 0.006))
 		b.speed = speed * _rng.randf_range(0.8, 1.15) + Vector3(_rng.randfn(0, 0.03), _rng.randf_range(0.0, 0.08), _rng.randfn(0, 0.03))
-		b.tumble = Vector3(_rng.randf_range(-6, 6), _rng.randf_range(-3, 3), _rng.randf_range(-6, 6))
+		b.tumble = Vector3(_rng.randf_range(-6, 6), _rng.randf_range(-3, 3), _rng.randf_range(-6, 6)) if not o.has_method("swims_as") else Vector3.ZERO
 		_flying.append(b)
 		_put(b)
 	elif liquids.tops.has(home):
@@ -665,6 +666,16 @@ func adopt(o: Item, home: int, falls := false, at := Vector3.ZERO, speed := Vect
 
 ## how big it is
 func _measure(b: Bit, o: Item) -> void:
+	if o.has_method("swims_as"):                             # a whole chicken
+		var as_: Dictionary = o.call("swims_as")
+		b.mid = as_.mid
+		b.flat = as_.flat
+		b.size = as_.size
+		b.long = as_.long
+		b.ride = as_.ride
+		b.down = 0.0
+		b.little = false
+		return
 	var box := o.skin.mesh.get_aabb()
 	b.mid = (o as Food).heart() if o is Food and (o as Food).dice else box.get_center()      # chips are drawn elsewhere than their mesh says
 	var half := box.size * 0.5
@@ -680,6 +691,9 @@ func _measure(b: Bit, o: Item) -> void:
 
 ## and how it will lie: its thin side up or down, whichever is nearer. An end piece turns its cut side up, there it looks best
 func _settle(b: Bit, o: Item) -> void:
+	if o.has_method("swims_as"):
+		b.stand = o.call("swims_as").stand
+		return
 	var turn: Basis = (o.call("box")[1] if o.has_method("box") else Basis()).orthonormalized()
 	var half: Vector3 = o.call("box")[0] if o.has_method("box") else o.skin.mesh.get_aabb().size * 0.5
 	var axis := turn[half.min_axis_index()]
