@@ -195,7 +195,7 @@ func _something(near: Cook) -> Callable:
 	if g:
 		for t: Node3D in g.who.values():
 			many.append(_eyes_on(t, func(o: Node3D) -> Vector3: return o.global_position + Vector3.UP * 1.4))
-	many.append(func() -> Variant: return Clearing.FIRE + Vector3.UP * 0.7)
+	many.append(func() -> Variant: return Clearing.CAMP + Vector3.UP * 0.7)
 	many.append(Callable())
 	return many.pick_random()
 

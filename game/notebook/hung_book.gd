@@ -201,7 +201,7 @@ func _changed(from: Object) -> void:
 # ------------------------------------------------------------ a new page
 
 func _send(p: Dictionary) -> void:
-	var from := Clearing.FIRE + Vector3(0, 1.1, 0)
+	var from := Clearing.CAMP + Vector3(0, 1.1, 0)
 	var g := kitchen.get_node_or_null("Guests") as Guests
 	if g:
 		var best := INF

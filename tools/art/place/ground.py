@@ -143,7 +143,7 @@ def wide_map():
     u = (np.arange(n) + .5) / n * WIDE[2]
     x, z = np.meshgrid(WIDE[0] + u, WIDE[1] + u)
     p = np.stack([x.ravel(), z.ravel()], 1)
-    near = np.hypot(p[:, 0] - at.FIRE[0], p[:, 1] - at.FIRE[2]) < 17
+    near = np.minimum(np.hypot(p[:, 0] - at.FIRE[0], p[:, 1] - at.FIRE[2]), np.hypot(p[:, 0] - at.CAMP_FIRE[0], p[:, 1] - at.CAMP_FIRE[2])) < 17
     see = np.zeros(len(p))
     see[near] = at.seen(np.stack([p[near, 0], at.height(p[near]) + .02, p[near, 1]], 1))
     c = np.concatenate([kinds(p), see[:, None]], 1).reshape(n, n, 4)
@@ -186,7 +186,7 @@ def ground_map(high):
     x, z = np.meshgrid(MAP[0] + u, MAP[1] + u)
     p = np.stack([x.ravel(), z.ravel()], 1)
     h = high(p)
-    see = np.mean([at.seen(np.stack([p[:, 0], h + .02, p[:, 1]], 1), flame=at.FLAME + o) for o in ([.16, 0, .1], [-.16, .1, .05], [.02, -.1, -.17])], 0)
+    see = np.mean([at.seen(np.stack([p[:, 0], h + .02, p[:, 1]], 1), off=o) for o in ([.16, 0, .1], [-.16, .1, .05], [.02, -.1, -.17])], 0)
     c = np.concatenate([kinds(p), see[:, None]], 1).reshape(DOTS, DOTS, 4)
     c = gaussian_filter(c, (1., 1., 0))                                               # no stairs in the borders
     return Image.fromarray((np.clip(c, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA')
@@ -202,10 +202,10 @@ def wet(p):
     out = rut * step(.30, .56, big + .35 * (small - .5)) + .75 * step(.60, .70, small + .4 * (big - .5)) * (1 - step(at.HALF - .5, at.HALF, np.abs(d)))
     cart = np.clip(-at.ruts(ts, td, at.TRACK_HALF, 1., 9.), 0, 1) * (1 - step(at.TRACK_HALF, at.TRACK_HALF + .3, np.abs(td))) * step(2.6, 3.6, np.hypot(p[:, 0], p[:, 1]))
     out = np.maximum(out, cart * step(.44, .62, small) * .9)
-    fire = np.hypot(p[:, 0] - at.FIRE[0], p[:, 1] - at.FIRE[2])
+    fire = np.minimum(np.hypot(p[:, 0] - at.FIRE[0], p[:, 1] - at.FIRE[2]), np.hypot(p[:, 0] - at.CAMP_FIRE[0], p[:, 1] - at.CAMP_FIRE[2]))
     trod = kinds(p)[:, 1] < .5
     logs = np.min([np.abs(np.hypot(*(p - (at.log_ends(i)[0] + at.log_ends(i)[1])[[0, 2]] / 2).T)) for i in range(len(at.L['logs']))], 0)
-    out = np.maximum(out, .85 * step(.63, .73, at.N3.fbm(q, 1.2, 2)) * trod * step(1.25, 1.9, fire) * step(.5, .9, logs) * step(.7, 1.3, np.hypot(np.maximum(np.abs(p[:, 0]) - 1.72, 0), np.maximum(np.abs(p[:, 1]) - .74, 0))))
+    out = np.maximum(out, .85 * step(.63, .73, at.N3.fbm(q, 1.2, 2)) * trod * step(1.25, 1.9, fire) * step(.5, .9, logs) * step(.7, 1.3, np.hypot(np.maximum(np.abs(p[:, 0]) - 1.72, 0), np.maximum(np.abs(p[:, 1]) - .37, 0))))
     rim = at.brim(p)[0]
     out = np.where(rim < .9, np.maximum(out * step(.2, .9, rim), .42 * step(.42, .05, rim)), out)                 # damp earth round the stream, the water there has its own shape
     out = np.clip(out, 0, 1) * np.maximum(step(13., 10.5, fire), step(at.HALF + .5, at.HALF, np.abs(d)))          # puddles only where wheels and many feet go
@@ -224,7 +224,7 @@ def wet_map():
 def shades(p):
     """darker under the cart, beside the logs, between the roots and deep in the forest"""
     foot = .35 + .65 * step(.7, 2.1, at.near_trunk(p))
-    cart = np.hypot(np.maximum(np.abs(p[:, 0]) - 1.35, 0), np.maximum(np.abs(p[:, 1]) - .45, 0))
+    cart = np.hypot(np.maximum(np.abs(p[:, 0]) - 1.35, 0), np.maximum(np.abs(p[:, 1]) - .20, 0))
     logs = np.ones(len(p))
     for i in range(len(at.L['logs'])):
         a, b, r = at.log_ends(i)

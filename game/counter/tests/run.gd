@@ -2,12 +2,17 @@ extends "res://tests/moving.gd"
 ## The cart's own table: everything has its place, stays there and leaves room, and there are two of what two cooks need:
 ##   godot --headless --fixed-fps 60 --path . res://counter/tests/run.tscn -- [_order ...]
 
-const CUT := Rect2(-0.55, -0.28, 0.33, 0.27)                # here lies what was cut
-const SERVED := Rect2(-0.85, 0.40, 1.60, 0.24)              # bowls for travelers, and their coins
+const FREE := {                                              # table -> what must have room there: middle and half, in the table's own space
+	"bowls for travelers, and their coins": ["", Vector2(0.0, 0.205), Vector2(0.95, 0.080)],
+	"a tray on the counter": ["", Vector2(-0.695, -0.15), Vector2(0.255, 0.195)],
+	"a tray on the cutting table": ["cutting", Vector2(0.30, 0.16), Vector2(0.25, 0.19)],
+	"burgers that are being built": ["stoves", Vector2(0.94, -0.06), Vector2(0.10, 0.24)],
+}
+const REACH := 0.55                                          # so far an arm gets over a table with a light lean (the VR hands measured it)
 
 
 func tests() -> Array[Callable]:
-	return [_order, _stays, _two_pots, _ladle, _piles, _tray]
+	return [_order, _reach, _stays, _two_pots, _ladle, _piles, _tray]
 
 
 ## the round or square room every solid thing takes on the table
@@ -26,9 +31,15 @@ func rooms() -> Array:
 					var w: Vector3 = s.global_transform * v
 					pts.append(Vector2(w.x, w.z))
 					low = minf(low, w.y)
-				if pts.size() > 2 and low > Kitchen.TOP - 0.02 and low < Kitchen.TOP + 0.10 and absf(pts[0].x) < 1.72 and absf(pts[0].y) < 0.74:
-					out.append({who = body, name = body.kind if body is Item else str(k.get_path_to(body)), hull = Geometry2D.convex_hull(pts)})
+				if pts.size() > 2 and low > Kitchen.TOP - 0.02 and low < Kitchen.TOP + 0.10 and tall(pts[0]) != null:
+					out.append({who = body, name = body.kind if body is Item else str(k.get_path_to(body)), hull = Geometry2D.convex_hull(pts), on = tall(pts[0])})
 	return out
+
+
+## which of the three high tables this place is on
+func tall(p: Vector2) -> Table:
+	var t := k.table_at(p)
+	return t if (t.spot == "" or t.spot in Places.TALL) and t.gap(p) < 0.01 else null
 
 
 func _order() -> void:
@@ -38,16 +49,37 @@ func _order() -> void:
 	for i in all.size():
 		for j in range(i + 1, all.size()):
 			if all[i].who != all[j].who and not _together(all[i], all[j]) and not Geometry2D.intersect_polygons(all[i].hull, all[j].hull).is_empty():
-				tight.append([all[i].name, all[j].name])
+				if not [all[i].name, all[j].name] in tight:
+					tight.append([all[i].name, all[j].name])
 	check("nothing on the counter stands in something else", tight.is_empty(), tight)
-	for r: Array in [["what is cut", CUT], ["served bowls and coins", SERVED]]:
+	for what: String in FREE:
 		var in_it := []
-		var q: Rect2 = r[1]
-		var box := PackedVector2Array([q.position, Vector2(q.end.x, q.position.y), q.end, Vector2(q.position.x, q.end.y)])
+		var r: Array = FREE[what]
+		var t: Table = k.tables.filter(func(q: Table) -> bool: return q.spot == r[0])[0]
+		var box := PackedVector2Array()
+		for e: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			box.append(t.out(r[1] + r[2] * e))
 		for a: Dictionary in all:
 			if not Geometry2D.intersect_polygons(a.hull, box).is_empty() and not a.name in ["mushroom", "carrot", "onion", "meat"]:      # those lie only in tests
 				in_it.append(a.name)
-		check("there is room for " + r[0], in_it.is_empty(), in_it)
+		check("there is room for " + what, in_it.is_empty(), in_it)
+
+
+## whoever stands at a table gets a hand to everything on it, from the cook's side. Under the travelers' strip of the counter only the jar of coins
+func _reach() -> void:
+	var far := []
+	var out := []
+	for a: Dictionary in rooms():
+		var t: Table = a.on
+		var near := INF
+		for p: Vector2 in a.hull:
+			near = minf(near, t.mine(p).y + t.half.y)
+			if t.gap(p) > 0.03 and not a.name in ["ladle", "pan_turner", "frypan"]:
+				out.append([a.name, t.spot, t.gap(p)])
+		if near > REACH and not str(a.name).begins_with("Evening") and not a.name in ["carrot", "meat"]:
+			far.append([a.name, t.spot, near])
+	check("an arm gets to everything", far.is_empty(), far)
+	check("nothing stands out over an edge", out.is_empty(), out)
 
 
 ## what belongs in, on or under each other
@@ -68,7 +100,7 @@ func _together(a: Dictionary, b: Dictionary) -> bool:
 func _stays() -> void:
 	var was := {}
 	for it in k.items:
-		if it.global_position.y > 0.98 and absf(it.global_position.x) < 1.72 and absf(it.global_position.z) < 0.74 and it.kind != "walnut":
+		if it.global_position.y > 0.98 and tall(Vector2(it.global_position.x, it.global_position.z)) != null and it.kind != "walnut":
 			was[it.id] = it.home.origin
 	await wait(8.0)
 	var gone := []

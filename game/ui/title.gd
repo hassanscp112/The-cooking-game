@@ -385,7 +385,7 @@ func _process(dt: float) -> void:
 	if _flying > 0.0:
 		_see_off()
 	_react(dt)
-	Sfx.hold("fire", "fire", Clearing.FIRE + Vector3(0, 0.3, 0), 0.8, 2.6)
+	Sfx.hold("fire", "fire", Clearing.CAMP + Vector3(0, 0.3, 0), 0.8, 2.6)
 	Sfx.hold("wind", "wind", cam.global_position + Vector3(0, 1.5, 0), 0.8)
 
 
@@ -534,7 +534,7 @@ func _react(dt: float) -> void:
 				if _pointer != Vector2.INF and _pointer.length() < 0.6:
 					t.see(_in_world(_pointer))
 				elif turn < 0.45:
-					t.see(Clearing.FIRE + Vector3(0, 0.9, 0))
+					t.see(Clearing.CAMP + Vector3(0, 0.9, 0))
 				elif turn < 0.7:
 					t.see(cam.global_position)
 				else:
@@ -544,5 +544,5 @@ func _react(dt: float) -> void:
 
 func _in_world(p: Vector2) -> Vector3:
 	if p == Vector2.INF:
-		return Clearing.FIRE + Vector3(0, 0.9, 0)
-	return Clearing.FIRE + Vector3(-p.x, 0.85, p.y)
+		return Clearing.CAMP + Vector3(0, 0.9, 0)
+	return Clearing.CAMP + Vector3(-p.x, 0.85, p.y)

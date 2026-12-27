@@ -73,7 +73,8 @@ func _read_land() -> void:
 				free[Vector2i(x, y)] = true
 	for r: Array in c.circles:
 		_strike(free, Vector2(r[0], r[1]), r[2] + ROOM)
-	_strike(free, Vector2(c.fire[0], c.fire[2]), c.ring + 0.32)
+	for f: Array in [c.fire, c.camp_fire]:
+		_strike(free, Vector2(f[0], f[2]), c.ring + 0.32)
 	_strike(free, Vector2(c.embers[0], c.embers[2]), 0.42)
 	for b: Dictionary in c.bars:
 		var a := Vector2(b.a[0], b.a[2])

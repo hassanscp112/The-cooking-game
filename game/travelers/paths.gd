@@ -3,10 +3,10 @@ class_name Paths
 ## (Clearing.camp()), so nothing here has to change when a log or the road is moved.
 
 const CELL := 0.2
-const FROM := Vector2(-5.0, 0.9)                 # the piece of the camp that has to be searched; the road is simply followed
-const TO := Vector2(5.0, 11.4)
+const FROM := Vector2(-6.0, 0.6)                 # the piece of the camp that has to be searched; the road is simply followed
+const TO := Vector2(6.0, 12.4)
 const ROOM := 0.27                               # from its middle to anything
-const POT := 1.32                                # the legs over the fire stand in here
+const FIRE := 1.05                               # nobody comes nearer to the middle of their fire
 const CLOSE := 0.46                              # so far from its parent a child sits,
 const SMALL := 0.36                              # with its feet so far in front of the log's middle
 const BEYOND := 7.0                              # they come from so far behind the gate, and go as far
@@ -41,7 +41,7 @@ static func small_seat(seat: Dictionary, along: float) -> Dictionary:
 	if out.dot(ahead) < 0.0:
 		out = -out
 	var at := on + out * SMALL
-	return {at = at, stand = on + out * 0.68, face = Body.yaw_to(out + (Clearing.FIRE * Vector3(1, 0, 1) - on).normalized() * 0.5), high = float(seat.high) + height(seat.at) - height(at), log = l, on = on}
+	return {at = at, stand = on + out * 0.68, face = Body.yaw_to(out + (Clearing.CAMP * Vector3(1, 0, 1) - on).normalized() * 0.5), high = float(seat.high) + height(seat.at) - height(at), log = l, on = on}
 
 
 static func dir_of(seat: Dictionary) -> Vector3:
@@ -158,14 +158,13 @@ static func _read() -> void:
 	if _circles:
 		return
 	var c := Clearing.camp()
-	_circles.append(Vector3(c.fire[0], c.fire[2], POT - ROOM))
+	_circles.append(Vector3(c.camp_fire[0], c.camp_fire[2], FIRE - ROOM))
 	var all := Rect2(FROM, TO - FROM).grow(2.0)
 	for r: Array in c.circles:
 		if all.has_point(Vector2(r[0], r[1])):
 			_circles.append(Vector3(r[0], r[1], r[2]))
-	_circles.append(Vector3(c.embers[0], c.embers[2], 0.30))
 	for r in _more:                                          # the ring round the fire already keeps it off what stands in there
-		if all.has_point(Vector2(r.x, r.y)) and Vector2(r.x, r.y).distance_to(Vector2(c.fire[0], c.fire[2])) > POT:
+		if all.has_point(Vector2(r.x, r.y)) and Vector2(r.x, r.y).distance_to(Vector2(c.camp_fire[0], c.camp_fire[2])) > FIRE:
 			_circles.append(r)
 	for b: Dictionary in c.bars:
 		var x := Vector2(b.a[0], b.a[2])

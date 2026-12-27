@@ -26,7 +26,7 @@ class_name Places
 const TABLES := {
 	end_right = [Vector2(-5.10, -1.70), -90.0 * PI / 180.0],                         # the pantry
 	back_right = [Vector2(-5.10, -4.95), -90.0 * PI / 180.0],                        # rice and dolma, with the clay stove at its outer end
-	stoves = [Vector2(-5.00, -8.45), -106.0 * PI / 180.0, Vector2(0.900, 0.360)],    # pan, burger iron and the second pot, each on its coals. 1.80 m long
+	stoves = [Vector2(-5.00, -8.45), -106.0 * PI / 180.0, Vector2(1.050, 0.360)],    # the second pot, pan and burger iron, each on its coals. 2.10 m long
 	cutting = [Vector2(5.10, -2.40), 90.0 * PI / 180.0, Vector2(0.900, 0.360)],      # the knives, two big boards, the trays. 1.80 m long
 	block = [Vector2(5.26, -3.88), 88.0 * PI / 180.0, Vector2(0.320, 0.340), "cutting"],# the butcher's block, at the end of the knives' table
 	back_left = [Vector2(5.10, -6.05), 90.0 * PI / 180.0],                           # mortar and cold food
@@ -66,21 +66,31 @@ const FIRE := {
 	roast = [312.0, 0.970],                               # where the meat hangs when nobody has moved the pole
 	roast_pole = [290.3, 2.30],                           # and where that pole stands
 }
-## The cart's own table: x and z of the middle, and how many degrees it is turned. x from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the
-## travelers'). Hassan: "orginize the starting table of the cart better", "add another pot in the table so we can cook multiple stuff".
-## From your right to your left: tea | board, knives, board | pots | pan | burgers | room to build them. Behind the knives the second pot, so both
-## boards are swept into it; behind pan and burgers the bread, then the bowls, in piles that stay within your reach; the jugs beside the second pot.
-## All that is strewn stands on one tray before the first pot. The manqal is a station of its own on the ground, so x 1.23 to 1.45 stays free.
-## Between the boards and z 0.38 nothing stands from x -0.55 to -0.20: there lies what is cut. The whole table is in the README
+## What stands fast or waits at its place on a table: x and z of the middle, and how many degrees it is turned.
+## A plain place is on the cart's counter: x from -1.72 to 1.72, z from -0.37 (your side) to 0.37 (the travelers'). With the name of a table before it,
+## it is on that one: so far along it (to your left when you work there), so far away from you, both from its middle. See spot() and on_counter().
+## An arm reaches 0.40 m from the edge you stand at, 0.55 with a light lean: what one uses all the time stands in front.
+##   counter  serving. From your right to your left: tea | a tray's place | the pot | salt | bread | bowls. From z 0.12 on it belongs to the travelers
+##   cutting  board, knives, board, and a tray's place behind
+##   stoves   noodle bowls | second pot | pan | burgers | room to build them
 const COUNTER := {
-	board = Vector3(-0.40, -0.49, 90), board_2 = Vector3(-1.12, -0.49, 4),
-	pot = Vector3(0.0, -0.22, 0), pot_2 = Vector3(-0.76, -0.08, 8), lid = Vector3(-0.38, 0.17, 0),
-	jug = Vector3(-1.078, 0.05, 125), jug_2 = Vector3(-1.250, -0.005, 123),
-	tray = Vector3(0.150, -0.630, 0), salt = Vector3(0.045, -0.595, 0), butter = Vector3(0.270, -0.595, 126), spoon = Vector3(0.150, -0.702, 90),
-	eggs = Vector3(0.680, -0.080, 29), falafel = Vector3(0.590, 0.030, 132),
-	basket = Vector3(0.36, 0.185, 0), walnuts = Vector3(0.700, 0.120, 0), breads = Vector3(0.970, 0.095, 97),
-	bowl_1 = Vector3(1.255, -0.02, 30), bowl_2 = Vector3(1.255, 0.17, 80), bowl_3 = Vector3(1.255, 0.36, 10), bowl_4 = Vector3(1.065, 0.36, 140),
-	burgers = Vector3(1.00, -0.47, 0), ladle = Vector3(0.08, 0.57, 0),      # the first ladle, until the tripod takes it
+	tea = Vector3(-1.52, 0.0, 0), coals = Vector3(-1.21, -0.17, 0), leaves = Vector3(-1.165, 0.060, 0),
+	tray_1 = Vector3(-0.695, -0.15, 0),
+	pot = Vector3(-0.22, -0.14, 0), ladle = Vector3(0.30, -0.05, 0),      # the first ladle, until the tripod takes it
+	tray = Vector3(0.20, -0.250, 0), salt = Vector3(0.095, -0.215, 0), spoon = Vector3(0.200, -0.322, 90), butter = Vector3(0.320, -0.215, 126),
+	jug = Vector3(0.21, -0.015, 125),
+	basket = Vector3(0.66, -0.150, 0), breads = Vector3(1.085, -0.210, 97),
+	bowl_1 = Vector3(1.390, -0.250, 30), bowl_2 = Vector3(1.390, -0.050, 80), bowl_3 = Vector3(1.390, -0.250, 10), bowl_4 = Vector3(1.390, -0.050, 140),      # three and four stand in one and two
+	jar = Vector3(-1.300, 0.235, 17), slate = Vector3(-1.52, 0.0, -90),
+
+	board = ["cutting", Vector3(0.31, -0.200, 90)], rest = ["cutting", Vector3(-0.150, -0.150, 0)], board_2 = ["cutting", Vector3(-0.60, -0.200, 90)],
+	tray_2 = ["cutting", Vector3(0.30, 0.160, 0)], lid = ["cutting", Vector3(0.735, 0.150, 0)], walnuts = ["cutting", Vector3(-0.60, 0.090, 0)],
+
+	noodle_bowl_1 = ["stoves", Vector3(-0.930, -0.210, 23)], noodle_bowl_2 = ["stoves", Vector3(-0.930, 0.030, 120)], scallions = ["stoves", Vector3(-0.960, 0.220, 40)],
+	sticks = ["stoves", Vector3(-0.795, 0.180, 177)],
+	pot_2 = ["stoves", Vector3(-0.560, -0.090, 8)], jug_2 = ["stoves", Vector3(-0.660, 0.235, 123)], irons = ["stoves", Vector3(-0.460, 0.188, 0)],
+	pan = ["stoves", Vector3(-0.130, 0.040, 0)], turner = ["stoves", Vector3(0.120, -0.120, 0)],
+	burgers = ["stoves", Vector3(0.560, -0.120, 0)], eggs = ["stoves", Vector3(0.420, 0.200, 29)], falafel = ["stoves", Vector3(0.250, 0.190, 132)],
 }
 const TRAY_FLOOR := 0.010                    # so much higher stands what is on the tray
 ## raked embers for the skin of a fish and for a kettle
@@ -149,20 +159,35 @@ static func at(what: String) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, deg_to_rad(g.turn)), Vector3(g.at.x, Clearing.high(g.at), g.at.y))
 
 
-## x, z and degrees of a place on the cart's table
+## these two are as high as the counter, so all that stands on a table for cooking stands at the same height
+const TALL := ["cutting", "stoves"]
+
+
+## which table this place is on, "" is the cart
+static func table_of(what: String) -> String:
+	var c: Variant = other[what] if other.has(what) else COUNTER[what]
+	return c[0] if c is Array else ""
+
+
+## x, z and degrees of a place in COUNTER, in the world
 static func spot(what: String) -> Vector3:
-	return other[what] if other and other.has(what) else COUNTER[what]
+	var c: Variant = other[what] if other.has(what) else COUNTER[what]
+	if c is Vector3:
+		return c
+	var l := line(c[0])
+	var p: Vector2 = l[0] + Vector2(c[1].x, c[1].y).rotated(-l[1])
+	return Vector3(p.x, p.y, c[1].z + rad_to_deg(l[1]))
 
 
 ## where salt and spoon stand: on the tray
 static func tray_floor() -> float:
-	return other.get("tray_floor", TRAY_FLOOR) if other else TRAY_FLOOR
+	return other.get("tray_floor", TRAY_FLOOR)
 
 
 static var other := {}                       # only for tests: what stands in another place, see tests/on_table.gd
 
 
-## a place on the cart's table, `up` metres over the wood
+## a place in COUNTER, `up` metres over the wood
 static func on_counter(what: String, up := 0.0) -> Transform3D:
 	var c := spot(what)
 	return Transform3D(Basis(Vector3.UP, deg_to_rad(c.z)), Vector3(c.x, Kitchen.TOP + up, c.y))
@@ -171,6 +196,15 @@ static func on_counter(what: String, up := 0.0) -> Transform3D:
 static func by_fire(what: String) -> Vector2:
 	var a := deg_to_rad(FIRE[what][0])
 	return Vector2(Clearing.FIRE.x + sin(a) * FIRE[what][1], Clearing.FIRE.z - cos(a) * FIRE[what][1])
+
+
+## The travelers' strip of the counter, by z: "served" from here on food is theirs, "bowls" where they are set down, "slips" the rail with what
+## they wrote, "before" where they stand
+const FRONT := {served = 0.12, bowls = 0.19, slips = 0.365, before = 0.73}
+
+
+static func front(what: String) -> float:
+	return other.front.get(what, FRONT[what]) if other.has("front") else FRONT[what]
 
 
 ## does nothing of the kitchen stand here, bought or not yet? `round`: with so much room about it

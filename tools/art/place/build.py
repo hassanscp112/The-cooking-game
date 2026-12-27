@@ -161,12 +161,13 @@ for n, s in leaves.pond_plants().items():
 # ------------------------------------------------------------ camp
 bark, ends, sat, burn, burn_ends = (Shape() for _ in range(5))
 camp.fire_wood(burn, burn_ends), camp.seats(sat, ends)
+camp.fire_wood(bark, ends, at.CAMP_FIRE)                      # the travelers' own burns by itself
 pile = camp.firewood(bark, ends)
 END = wears('log_end', 'burned', 'moss')
 burn.put(g, 'Fire_Wood', mat['Bark'], wears('bark', 'burned', 'moss')), burn_ends.put(g, 'Fire_Wood_Ends', mat['Ends'], END)      # on their own: fire/ takes them away and puts in what really burns
 down, thick = camp.fallen(bark, ends)
 logs = join.Joined('Logs', 0, 0)                              # the camp: logs, seats, the ring of stones, rocks. fire/fire.gd takes the pile of wood out of it
-for s, w in ((bark, wears('bark', 'burned', 'moss')), (ends, END), (sat, wears('bark', 'wood', 'moss')), (camp.fire_stones(), wears('stone', 'burned', 'moss')), (camp.ember_stones(), wears('stone', 'burned', 'moss')), (camp.rocks(), STONE)):
+for s, w in ((bark, wears('bark', 'burned', 'moss')), (ends, END), (sat, wears('bark', 'wood', 'moss')), (camp.fire_stones(), wears('stone', 'burned', 'moss')), (camp.fire_stones(at.CAMP_FIRE, False), wears('stone', 'burned', 'moss')), (camp.ember_stones(), wears('stone', 'burned', 'moss')), (camp.rocks(), STONE)):
     logs.add(s.dug_in(earth_at), w)
 logs.put(g, mat['Bark'])
 g.save(os.path.join(OUT, 'place.glb'))
@@ -200,7 +201,7 @@ line = np.concatenate([line[(at.past(line) < at.past(at.BEYOND['road'][:1])[0] -
 may, far = wild.walk(gates)
 wade, _ = wild.walk(gates, True)
 info = dict(
-    fire=r3(at.FIRE), camp_fire=r3(at.CAMP_FIRE), ring=at.RING, seats=seats, embers=r3(at.EMBERS), wood=at.L['wood'], path_in=[r3([x, 0, z]) for x, z in curve(at.L['path_in'], .8)],
+    fire=r3(at.FIRE), camp_fire=r3(at.CAMP_FIRE), ring=at.RING, ring_cook=at.COOK, seats=seats, embers=r3(at.EMBERS), wood=at.L['wood'], path_in=[r3([x, 0, z]) for x, z in curve(at.L['path_in'], .8)],
     road=[r3([*p]) for p in line], road_half=at.HALF,
     track=[r3([*p]) for p in at.track.point(np.arange(.5, at.track.s[-1], .8))], track_half=at.TRACK_HALF,
     map=list(ground.MAP), map_wide=list(ground.WIDE), clearing=[r3([p[0], max(p[1], at.DIP[2])]) for p in at.CLEARING[::2]], trees=stand, walk=may, wade=wade, gates=gates, gather=wild.spots(far, grown), **wild.facts(), circles=circles, seam=sorted(map(list, seam), key=lambda p: p[0] * at._way[1] - p[2] * at._way[0]), bars=bars, water=water.facts(),

@@ -16,9 +16,7 @@ const FEW := 5.0                                     # and in a glass
 const STEP := 0.5
 const BOILS := 98.4
 const FIRST := 35000                                 # its things have fixed numbers, the same for everybody
-const AT := Vector3(-1.52, Kitchen.TOP, 0.075)       # the tray
-const TROUGH := Vector3(-1.52, Kitchen.TOP, -0.29)   # where the trough of coals stands in the beginning
-static var coals := Transform3D(Basis(), TROUGH)     # and where now: players may move it, see moves/on_cart.gd
+static var coals := Places.on_counter("coals")       # where the trough of coals stands now: players may move it, see moves/on_cart.gd
 const HOT := Vector2(0.087, 0.0)                    # its hot end, under the kettle; seen from its middle
 const MILD := Vector2(-0.084, 0.0)                   # and the gentle end on your side, where only the small pot has room
 const HIGH := 0.0665                                 # top of its bars
@@ -60,6 +58,9 @@ func _ready() -> void:
 
 ## what belongs to it: [kind, number, place]
 func _places() -> Array:
+	var AT := Places.on_counter("tea").origin                # the tray
+	var TROUGH := Places.on_counter("coals").origin
+	var tins := Places.on_counter("leaves").origin           # the middle of the row
 	var t := func(p: Vector3, turn := 0.0) -> Transform3D:
 		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), p + Vector3.UP * 0.002)
 	var out := [["tray", FIRST, t.call(AT)]]
@@ -69,10 +70,10 @@ func _places() -> Array:
 	var stove := t.call(TROUGH + Vector3(HOT.x, HIGH, HOT.y), 90.0) as Transform3D
 	out.append(["kettle", FIRST + 10, stove])
 	out.append(["quri", FIRST + 11, stove * Transform3D(Basis(), Vector3(0, SEAT, 0))])
-	var x := -1.665
+	var x := tins.x - 0.196
 	for w in [["tea_tin", 0.045], ["sugar_bowl", 0.047], ["cardamom", 0.034], ["noomi", 0.040], ["cinnamon", 0.030]]:
 		x += w[1]
-		out.append([w[0], FIRST + 12 + out.size() - 9, t.call(Vector3(x, Kitchen.TOP, -0.475), x * 900.0)])
+		out.append([w[0], FIRST + 12 + out.size() - 9, t.call(Vector3(x, Kitchen.TOP, tins.z), x * 900.0)])
 		x += w[1]
 	return out
 
@@ -81,7 +82,7 @@ const SEAT := 0.1375                                 # how high the small pot si
 
 
 func _trough() -> void:
-	coals = Transform3D(Basis(), TROUGH)
+	coals = Places.on_counter("coals")
 	add_child(_fire)
 	_fire.global_transform = coals
 	var n := Paint.part(FILE, "Trough")
@@ -120,7 +121,7 @@ func counter_piece_at(_piece: String, to: Transform3D) -> void:
 
 
 func _exit_tree() -> void:
-	coals = Transform3D(Basis(), TROUGH)
+	coals = Places.on_counter("coals")
 
 
 func _process(dt: float) -> void:

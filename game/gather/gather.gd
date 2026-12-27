@@ -510,7 +510,7 @@ func _real(who: int, kind: String, data: PackedByteArray, new: int, at: Transfor
 	var it := kitchen.make(kind, new, at.orthonormalized())
 	if not data.is_empty():
 		it.unpack(data)
-	it.home = Transform3D(Basis(), Vector3(0.2, Kitchen.TOP + 0.1, -0.5))
+	it.home = Places.on_counter("tray_1", 0.1)
 	it.set_boss(who)
 	it.reset_physics_interpolation()
 	return it

@@ -2,6 +2,7 @@
 // of every leaf and trunk (look/sun.gd), and the camp fire with the shade painted into the corners. And the air in front of it all.
 // look/night.gd fills these in, hour by hour.
 uniform vec3 fire_at = vec3(0.0, 0.5, 0.0);
+uniform vec4 camp_at = vec4(0.0, -50.0, 0.0, 0.0);           // the travelers' own fire before the cart, and how strong it is beside the cooks'
 uniform vec3 fire_light = vec3(0.0);
 uniform vec3 sky_up = vec3(0.53, 0.70, 0.67);                // what a face gets that looks up
 uniform vec3 sky_down = vec3(0.30, 0.23, 0.18);              // and one that looks down, from the lit ground
@@ -29,13 +30,17 @@ vec3 from_sky(vec3 face) {
 	return mix(sky_down, sky_up, face.y * 0.5 + 0.5);
 }
 
-/// what a spot gets from the fire; `soft` 1: it takes light from all sides, like leaves
-vec3 from_fire(vec3 at, vec3 face, float seen, float soft) {
-	vec3 to = fire_at - at;
+/// how much a spot gets from one fire. How far it reaches stands in tools/art/place/layout.py too, seen()
+float _one_fire(vec3 to, vec3 face, float soft) {
 	float d2 = dot(to, to);
 	float nl = clamp(dot(face, to) / sqrt(d2 + 0.01) * 0.72 + 0.28, 0.0, 1.0);      // a fire is a big soft light, not a point
 	float reach = clamp(1.0 - d2 / 260.0, 0.0, 1.0);
-	return fire_light * WARM * (mix(nl, 0.55, soft) * seen * reach * reach / (1.15 + d2 * 0.048));
+	return mix(nl, 0.55, soft) * reach * reach / (1.15 + d2 * 0.048);
+}
+
+/// what a spot gets from both fires; `soft` 1: it takes light from all sides, like leaves
+vec3 from_fire(vec3 at, vec3 face, float seen, float soft) {
+	return fire_light * WARM * (seen * (_one_fire(fire_at - at, face, soft) + camp_at.w * _one_fire(camp_at.xyz - at, face, soft)));
 }
 
 float _sun_sees(mat4 into, vec2 cell, vec3 at) {
@@ -88,6 +93,7 @@ float _past(vec3 at, vec3 to, float most, vec4 who) {
 /// what the people about leave of the light at this place: of the sky (x), the sun (y) and the camp fire (z)
 vec3 past_people(vec3 at) {
 	vec3 left = vec3(1.0);
+	vec3 flames = distance(at, camp_at.xyz) < distance(at, fire_at) ? camp_at.xyz : fire_at;      // the nearer fire throws the shade
 	for (int i = 0; i < people_n; i++) {
 		vec4 who = people[i];
 		vec3 off = at - who.xyz;
@@ -97,7 +103,7 @@ vec3 past_people(vec3 at) {
 		}
 		left.x *= 1.0 - 0.55 * smoothstep(0.62, 0.10, length(off.xz)) * smoothstep(0.9, 0.0, abs(off.y));
 		left.y *= mix(1.0, _past(at, sun_to, 9.0, who), near);
-		left.z *= mix(1.0, _past(at, fire_at - at, 0.98, who), 0.75 * near);        // it is a wide fire, some of it always gets round
+		left.z *= mix(1.0, _past(at, flames - at, 0.98, who), 0.75 * near);        // it is a wide fire, some of it always gets round
 	}
 	return left;
 }

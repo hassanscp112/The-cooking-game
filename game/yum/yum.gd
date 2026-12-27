@@ -83,7 +83,7 @@ func room(who: int, i: int, along: float) -> Array:
 			best = [i, s]
 	if best:
 		var p := _on(i, best[1])
-		var to := Clearing.FIRE
+		var to := Clearing.CAMP
 		if Vector2(p.x - to.x, p.z - to.z).length() > CAMP:
 			to = kitchen.cooks[who].head
 		best.append(1.0 if _side(i, 1.0).dot(Vector2(to.x - p.x, to.z - p.z)) >= 0.0 else -1.0)
@@ -155,7 +155,7 @@ func final_place(who: int) -> Transform3D:
 	var s: Array = seats[who]
 	var p := _on(s[0], s[1])
 	var out := _side(s[0], s[2])
-	var fire := Vector2(Clearing.FIRE.x - p.x, Clearing.FIRE.z - p.z)
+	var fire := Vector2(Clearing.CAMP.x - p.x, Clearing.CAMP.z - p.z)
 	if fire.length() < CAMP:
 		out = (out + fire.normalized() * 0.5).normalized()
 	return Transform3D(Basis(Vector3.UP, atan2(-out.x, -out.y)), p)

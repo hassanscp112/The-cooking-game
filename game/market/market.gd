@@ -238,7 +238,7 @@ func cut_home(kind: String) -> Transform3D:
 		if it.kind == "board" and it.holders.is_empty():
 			spots.push_front(Transform3D(Basis(Vector3.UP, it.global_rotation.y + PI * 0.5), it.global_position + Vector3.UP * WOOD))
 	if spots.is_empty():
-		spots.append(Transform3D(Basis(), Vector3(0.62, Kitchen.TOP + 0.004, 0.28)))
+		spots.append(Transform3D(Basis(), Vector3(0.62, Kitchen.TOP + 0.004, Places.front("bowls"))))
 	var free := spots.filter(func(t: Transform3D) -> bool: return not _taken(t.origin))
 	return (free[0] if free else spots[0].translated(Vector3.UP * 0.2)) * Stall.lying(kind)
 

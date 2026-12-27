@@ -12,9 +12,6 @@ var garnish := BowlGreens.new()
 var _in_water := {}              # number of a raw egg -> seconds it has been in hot water
 var _look_at := 0.0
 const STICKS := 38900            # their number, and the bowls' behind it: see Numbers in README.md
-const LONG := Vector2(1.365, 0.41)      # where the tips of the sticks lie: beside the bowls, along the skewers, never across anything
-const SCALLIONS := Vector2(1.46, -0.07)
-const BOWLS := [Vector3(1.56, 0.16, 0.4), Vector3(1.55, 0.44, 2.1)]      # x, z, turned
 var toppings := Toppings.new()
 
 
@@ -25,10 +22,9 @@ func _ready() -> void:
 	for i in 2:
 		_floured.append(Floured.new())
 		add_child(_floured[-1])
-	kitchen.make("noodle_sticks", STICKS, Transform3D(Basis(Vector3.UP, PI - 0.05), Vector3(LONG.x, Kitchen.TOP + 0.009, LONG.y)))
-	for i in BOWLS.size():
-		var b: Vector3 = BOWLS[i]
-		kitchen.make("noodle_bowl", STICKS + 1 + i, Transform3D(Basis(Vector3.UP, b.z), Vector3(b.x, Kitchen.TOP + 0.002, b.y)))
+	kitchen.make("noodle_sticks", STICKS, Places.on_counter("sticks", 0.009))
+	for i in 2:
+		kitchen.make("noodle_bowl", STICKS + 1 + i, Places.on_counter("noodle_bowl_%d" % (i + 1), 0.002))
 	toppings.name = "Toppings"
 	toppings.kitchen = kitchen
 	toppings.noodles = self
@@ -39,7 +35,7 @@ func _ready() -> void:
 	garnish.kitchen = kitchen
 	garnish.noodles = self
 	add_child(garnish)
-	kitchen.make("scallions", STICKS + 3, Transform3D(Basis(Vector3.UP, 0.7), Vector3(SCALLIONS.x, Kitchen.TOP + 0.002, SCALLIONS.y)))
+	kitchen.make("scallions", STICKS + 3, Places.on_counter("scallions", 0.002))
 
 
 func _process(dt: float) -> void:

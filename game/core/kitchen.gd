@@ -14,7 +14,7 @@ signal left(thing: Item, from: Item, into: Item)                # fell over the 
 
 const SEND := 1.0 / 25.0
 const TOP := 1.0                                     # height of the cart's counter
-const TABLE := Vector2(1.72, 0.74)                   # half sizes. There may be more tables: ask table_at() and top_at()
+static var TABLE := Vector2(1.72, 0.37)              # half sizes. There may be more tables: ask table_at() and top_at()
 
 var items: Array[Item] = []
 var by_id := {}                                      # the same things by their number; numbers may have gaps
@@ -64,6 +64,8 @@ var strips: Array[Rect2] = []                             # x and z, on a table:
 func _ready() -> void:
 	shades.kitchen = self
 	add_child(shades)
+	for t: String in Places.TALL if Places.other.is_empty() else []:
+		bring_table(t)
 	_lay_table()
 	for p: String in PARTS:
 		bring_part(p)
@@ -190,22 +192,28 @@ func _lay_table() -> void:
 		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(px, TOP + 0.002 + py, pz))
 	var at := func(what: String, up := 0.0) -> Transform3D: return Places.on_counter(what, 0.002 + up)
 	var bread: Vector3 = Places.spot("basket")
+	var piled := 0.040 if Places.other.is_empty() else 0.0     # one bowl stands in another
 	var nuts: Vector3 = Places.spot("walnuts")
 	# only things you can already do something with: the rest of the kitchen comes with its own step. The second pot and board: counter/
 	var plan := [
 		["board", at.call("board")],
 		["pot", at.call("pot", Embers.TALL)], ["jug", at.call("jug")], ["jug", at.call("jug_2")], ["lid", at.call("lid")],
 		["ladle", Transform3D(Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(Places.spot("ladle").x, TOP + 0.052, Places.spot("ladle").y))],      # hangs at the tripod
-		["bowl", at.call("walnuts")], ["bowl", at.call("bowl_4")],
+		["bowl", at.call("walnuts")], ["bowl", at.call("bowl_4", piled)],
 		["basket", at.call("basket")], ["loaf_1", t.call(bread.x - 0.08, bread.y - 0.02, 20, 0.02)], ["loaf_2", t.call(bread.x + 0.10, bread.y + 0.02, 80, 0.02)],
 		["knife", ToolRest.home("knife")],
 	]
-	var bowls := [["bowl", at.call("bowl_1")], ["bowl", at.call("bowl_2")], ["bowl", at.call("bowl_3")]]
+	var bowls := [["bowl", at.call("bowl_1")], ["bowl", at.call("bowl_2")], ["bowl", at.call("bowl_3", piled)]]
 	for k in 8:
 		var a := TAU * k / 8.0
 		var r := 0.030 if k % 2 else 0.018
 		plan.append(["walnut", t.call(nuts.x + cos(a) * r, nuts.y + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
-	if loose:
+	if loose and Places.other.is_empty():
+		var c := func(side: float, off: float, turn := 0.0) -> Transform3D:      # on the cutting table and its first board
+			return Transform3D(Basis(Vector3.UP, deg_to_rad(turn) + Places.line("cutting")[1]), Places.on_table("cutting", side, off, TOP + 0.002 + (0.034 if absf(side - 0.31) < 0.28 and off < 0.0 else 0.0)))
+		plan += [["carrot", c.call(0.31, -0.20, 82)], ["carrot", c.call(-0.16, 0.20, 84)], ["carrot", c.call(-0.16, 0.27, 90)], ["onion", c.call(0.70, -0.20, 40)], ["onion", c.call(0.79, -0.24, 160)],
+			["mushroom", c.call(0.65, -0.09)], ["mushroom", c.call(0.76, -0.10, 130)], ["mushroom", c.call(0.85, -0.09, 230)], ["meat", c.call(-0.38, 0.24, 70)]]
+	elif loose:
 		plan += [
 			["carrot", t.call(-0.42, -0.46, 82, 0.034)], ["carrot", t.call(-0.86, 0.24, -84)], ["carrot", t.call(-0.84, 0.32, -90)],
 			["onion", t.call(-0.64, 0.24, 40)], ["onion", t.call(-0.60, 0.34, 160)],

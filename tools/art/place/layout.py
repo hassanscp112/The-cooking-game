@@ -15,6 +15,7 @@ FIRE = np.array([L['fire'][0], 0., L['fire'][1]])
 FLAME = FIRE + [0, .55, 0]
 CAMP_FIRE = np.array([L['camp_fire'][0], 0., L['camp_fire'][1]])       # the travelers' own, before the cart; FIRE is the cooks', under the tripod behind it
 RING = L['fire_ring']
+COOK = L['fire_ring_cook']                                      # and only so far out towards the cart
 EMBERS = np.array([L['embers'][0], 0., L['embers'][1]])         # raked out of the ring: here the kettle stands
 ROAD = curve(L['road'], .2)
 
@@ -31,7 +32,7 @@ HALF, TRACK_HALF = L['road_half'], L['track_half']
 WHEEL = 1.02                                    # half the distance between the cart's wheels
 CLEARING = curve(L['clearing'] + L['clearing'][:1], .25)[:-1]
 OAK = L['great_oak']
-WHEELS = [(-1.03, .59, .31), (.93, .59, .43), (-1.03, -.59, .31), (.93, -.59, .43)]      # x, z, radius of the cart's wheels
+WHEELS = [(-1.03, .262, .30), (.93, .262, .40), (-1.03, -.262, .30), (.93, -.262, .40)]      # x, z, radius of the cart's wheels
 # ------------------------------------------------------------ the wider map: a hollow between rocks, the road's bank and a pond
 X0, Z0, X1, Z1 = -76., -50., 54., 54.             # the ground is made in here
 _ring = lambda p: curve(np.concatenate([np.asarray(p, float), np.asarray(p[:1], float)]), .25)[:-1]
@@ -403,8 +404,23 @@ def height(q, feet=True, bed=False):
 
 
 # ------------------------------------------------------------ what the fire sees
-def seen(p, but_trunks=False, flame=FLAME):
-    """(n, 3) -> 0 where something stands between the flames and this spot"""
+def seen(p, but_trunks=False, off=(0, 0, 0)):
+    """(n, 3) -> 0 to 1: how much of the light of the two fires gets to this spot. Each counts as much as it gives there, the same sum as from_fire() in
+    look/evening.gdshaderinc: beside the travelers' fire only what stands before that one throws a shade. `off`: the flames stand a little aside"""
+    p = np.atleast_2d(np.asarray(p, float))
+    much, all_ = np.zeros(len(p)), np.zeros(len(p)) + 1e-6
+    for flame in (FLAME, CAMP_FIRE + [0, .55, 0]):
+        d2 = ((p - flame) ** 2).sum(1)
+        w = np.clip(1 - d2 / 260, 0, 1) ** 2 / (1.15 + d2 * .048)
+        near = w > 0
+        if near.any():
+            much[near] += w[near] * _seen_from(p[near], but_trunks, flame + np.asarray(off))
+        all_ += w
+    return much / all_
+
+
+def _seen_from(p, but_trunks, flame):
+    """0 where something stands between these flames and this spot"""
     p = np.atleast_2d(np.asarray(p, float))
     a, d = np.asarray(flame), p - flame
     out = np.ones(len(p))
@@ -414,8 +430,8 @@ def seen(p, but_trunks=False, flame=FLAME):
             t0, t1 = (np.array(lo) - a) / d, (np.array(hi) - a) / d
         k0, k1 = np.nanmax(np.minimum(t0, t1), 1), np.nanmin(np.maximum(t0, t1), 1)
         out[(k0 < k1) & (k1 > 0) & (k0 < .985)] = 0
-    block((-1.72, .93, -.74), (1.72, 1.0, .74))                                   # the cart's counter and its box, as in tools/cart/config.py
-    block((-1.5, .34, -.47), (1.5, .93, .47))
+    block((-1.72, .93, -.37), (1.72, 1.0, .37))                                   # the cart's counter and its box, as in tools/cart/config.py
+    block((-1.5, .34, -.22), (1.5, .93, .22))
     for x, z, r in WHEELS:
         with np.errstate(divide='ignore', invalid='ignore'):
             k = (z - a[2]) / d[:, 2]

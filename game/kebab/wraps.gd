@@ -179,7 +179,7 @@ func _process(dt: float) -> void:
 ## lies on the fire's side of the counter, where a traveler takes it: what is on it goes along
 static func _served(it: Item) -> bool:
 	var p := it.global_position
-	return p.z > 0.20 and p.y > 0.9 and absf(p.x) < 1.35 and it.holders.is_empty() and it.inside == null and not it.shelved and it.quiet > 0.2 and it.boss != Guests.NOBODY
+	return p.z > Places.front("served") and p.y > 0.9 and absf(p.x) < 1.35 and it.holders.is_empty() and it.inside == null and not it.shelved and it.quiet > 0.2 and it.boss != Guests.NOBODY
 
 
 # ------------------------------------------------------------ how far it is closed

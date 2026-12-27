@@ -62,7 +62,7 @@ static func place(kitchen: Kitchen, tray: Item, taken: Array, arm := 1.0) -> Dic
 	var c := Vector2(tray.global_position.x, tray.global_position.z)
 	var t := kitchen.table_at(c)
 	var q := t.mine(c)
-	var fire := Vector2(Clearing.FIRE.x, Clearing.FIRE.z)
+	var fire := Vector2(Clearing.CAMP.x, Clearing.CAMP.z)
 	var best := {}
 	var least := INF
 	for n: Vector2 in [Vector2(0, 1), Vector2(0, -1), Vector2(1, 0), Vector2(-1, 0)]:

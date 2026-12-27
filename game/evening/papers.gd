@@ -170,7 +170,7 @@ func _offers(dt: float) -> void:
 			var p := h.held.global_position if h.held else Vector3.ZERO
 			if h.held and kitchen.flat and h == kitchen.flat.hand() and kitchen.flat.puts_at() != Vector3.INF:      # with a mouse or a finger: where you point
 				p = kitchen.flat.puts_at()
-			if h.held and p.z > 0.20 and p.y > 0.9 and p.y < 1.7 and g._good(h.held):
+			if h.held and p.z > Places.front("served") and p.y > 0.9 and p.y < 1.7 and g._good(h.held):
 				offered = evening.whose(p)
 	for n: int in _slips:
 		var s: Dictionary = _slips[n]

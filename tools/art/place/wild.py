@@ -39,7 +39,7 @@ def pond_skin():
     deep = np.clip((y - at.height(p, feet=False)) / .5, 0, 1)
     mouth = at.stream.point(at._mouth - .2)
     foam = .5 * step(1.8, .5, np.hypot(*(p - mouth).T))
-    near = np.hypot(p[:, 0], p[:, 1] - 4) < 30
+    near = np.hypot(p[:, 0], p[:, 1]) < 30
     see = np.zeros(len(p))
     see[near] = at.seen(v[near] + [0, .03, 0])
     s = Shape()
@@ -203,7 +203,7 @@ def pebble(s, q, w, seed, moss=.5):
         return
     y = float(at.height([q], feet=False)[0])
     g = np.random.default_rng(seed)
-    near = np.hypot(q[0], q[1] - 4) < 20
+    near = np.hypot(q[0], q[1]) < 20
     see = float(at.seen(np.array([[q[0], y + w * .3, q[1]]]))[0]) if near else 0.
     dull = .7 + .3 * g.random()
     stone(s, flat3(q, y), np.array([w, w * (.45 + .35 * g.random()), w * (.7 + .4 * g.random())]), seed, 2., lambda p, n_: np.stack([dull * (.5 + .5 * step(-.02, w * .22, p[:, 1] - y)), np.full(3, step(.5, .9, n_[1]) * moss * (g.random() < .7)), np.zeros(3), np.full(3, see)], 1), .22, 9)

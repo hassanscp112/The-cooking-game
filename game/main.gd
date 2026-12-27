@@ -422,6 +422,7 @@ func _process(dt: float) -> void:
 	if hud.paused() != (Input.mouse_mode == Input.MOUSE_MODE_VISIBLE) and not hud.touch:
 		_capture()
 	_hints()
+	Sfx.hold("camp", "fire", Clearing.CAMP + Vector3(0, 0.3, 0), 0.85, 2.6)
 	Sfx.hold("fire", "fire", Clearing.FIRE + Vector3(0, 0.3, 0), 0.35 + 0.65 * Clearing.fire.x, 2.6)
 	var ears := get_viewport().get_camera_3d() if view.view.get_camera_3d() == null else view.view.get_camera_3d()
 	if ears:                                                  # the wind is all around

@@ -159,7 +159,7 @@ func leave(way: Array) -> void:
 # ------------------------------------------------------------ at the counter
 
 func _edge(s: int) -> Transform3D:
-	var p := global_transform.affine_inverse() * Vector3(global_position.x, COUNTER, 0.74)
+	var p := global_transform.affine_inverse() * Vector3(global_position.x, COUNTER, Kitchen.TABLE.y)
 	return grip(s, p + Vector3(Puppet.SIGN[s] * 0.125, 0.026, 0.030), Vector3(-Puppet.SIGN[s] * 0.10, -0.12, -1), Vector3(0, -1, 0.1))
 
 

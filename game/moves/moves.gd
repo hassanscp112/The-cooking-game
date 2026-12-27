@@ -559,6 +559,7 @@ func _free() -> Array[Vector3]:
 			_all_free.append(Vector3(x, -1.15, 0.30))
 			_all_free.append(Vector3(x, 1.15, 0.30))
 		_all_free.append(Vector3(Clearing.FIRE.x, Clearing.FIRE.z, 1.12))
+		_all_free.append(Vector3(Clearing.CAMP.x, Clearing.CAMP.z, 1.00))
 		for g: String in FIXED:
 			var c: Vector2 = Places.GROUND[g].cook
 			_all_free.append(Vector3(c.x, c.y, 0.25))
@@ -626,9 +627,10 @@ func _people(station: String) -> Array:
 
 ## places everybody has to get to, as long as one could get there before
 func _goals(but: String) -> Dictionary:
-	var out := {"the counter": Vector2(0, -1.15), "the counter's right end": Vector2(-1.4, -1.15), "the counter's left end": Vector2(1.4, -1.15),
-		"the bowls": Vector2(0.0, 1.15), "the bowls at the right": Vector2(-1.1, 1.15), "the bowls at the left": Vector2(1.1, 1.15),
-		"the fire": Vector2(0.0, 3.15), "the stream": Vector2(0.65, -3.0), "the road": Vector2(0.4, 10.2), "the pond": Vector2(-6.6, 3.4), "the gifts": Places.ground("gifts").cook,
+	var z := Kitchen.TABLE.y + 0.41
+	var out := {"the counter": Vector2(0, -z), "the counter's right end": Vector2(-1.4, -z), "the counter's left end": Vector2(1.4, -z),
+		"the bowls": Vector2(0.0, z), "the bowls at the right": Vector2(-1.1, z), "the bowls at the left": Vector2(1.1, z),
+		"the fire": Vector2(Clearing.FIRE.x, Clearing.FIRE.z + 0.75), "the travelers' fire": Vector2(Clearing.CAMP.x, Clearing.CAMP.z - 1.1), "the stream": Places.ground("trough").cook, "the road": Vector2(0.4, 10.2), "the pond": Vector2(-6.6, 3.4), "the gifts": Places.ground("gifts").cook,
 		"the traveler's horse": Places.ground("guest_horse").cook, "the wood": Places.ground("split_wood").cook, "the chopping block": Places.ground("chopping").cook}
 	for s: Dictionary in Clearing.camp().seats:
 		out["seat %.1f %.1f" % [s.stand[0], s.stand[2]]] = Vector2(s.stand[0], s.stand[2])
@@ -638,7 +640,7 @@ func _goals(but: String) -> Dictionary:
 		if s != but and here(s):
 			out[s] = _cook_at(s)
 	var net := _net("")
-	var seen := _flood(net, Vector2(0, -1.15))
+	var seen := _flood(net, Vector2(0, -z))
 	for g: String in out.keys():
 		if not _reached(seen, out[g]):
 			out.erase(g)
@@ -666,7 +668,7 @@ func _shut_off(station: String, to: Transform3D) -> String:
 		var q := inv * Vector3(p.x, 0, p.y)
 		if wide and Geometry2D.is_point_in_polygon(Vector2(q.x, q.z), wide[0]):
 			net[i] = 1)
-	var seen := _flood(net, Vector2(0, -1.15))
+	var seen := _flood(net, Vector2(0, -z))
 	for g: String in u.goals:
 		if not _reached(seen, u.goals[g]):
 			return "no way to " + g

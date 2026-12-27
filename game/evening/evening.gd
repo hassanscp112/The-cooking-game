@@ -14,11 +14,19 @@ signal paid(coins: int)                                           # they are in 
 signal pages_changed                                              # a new page, a new name, or another cart; everywhere
 
 const SPOTS := [-0.112, 0.232, -0.456, 0.576, -0.80, 0.06, -0.284, 0.404, -0.628, 0.748]      # where slips stand in the rail, the best place first; the second half only fills the gaps
-const SLIP_Z := 0.725                                             # the rail runs along the counter's front edge
-const RAIL := Vector3(-0.005, Kitchen.TOP, SLIP_Z - 0.047)
-const SERVE_Z := 0.58                                             # here one puts the bowls down, in front of the slips
+static var SLIP_Z: float:                                         # the rail runs along the counter's front edge
+	get:
+		return Places.front("slips")
+static var RAIL: Vector3:
+	get:
+		return Vector3(-0.005, Kitchen.TOP, SLIP_Z - 0.047)
+static var SERVE_Z: float:                                        # here one puts the bowls down, in front of the slips
+	get:
+		return Places.front("bowls")
 const BESIDE := 0.34                                              # a bowl this near to a slip is meant for whoever wrote it
-const JAR := Vector3(-0.97, Kitchen.TOP, 0.59)                     # where it stands at first, and comes back to when it falls
+static var JAR: Vector3:                                          # where it stands at first, and comes back to when it falls
+	get:
+		return Places.on_counter("jar").origin
 const JAR_ID := 39600
 const AFTER := {tea = "And now a glass of tea.", food = "And now something to eat."}
 const OFTEN := 120.0                                              # seconds from one save to the next
@@ -61,9 +69,9 @@ func _ready() -> void:
 	rail.material_override = Paint.mat("res://evening/art/rail.png")
 	rail.position = RAIL
 	add_child(rail)
-	kitchen.strips.append(Rect2(RAIL.x - 0.89, RAIL.z - 0.018, 1.78, 0.09))
+	kitchen.strips.append(Rect2(RAIL.x - 0.89, RAIL.z - 0.018, 1.78, 0.075))
 	purse.kitchen = kitchen
-	purse.jar = kitchen.make("jar", JAR_ID, Transform3D(Basis(Vector3.UP, 0.30), JAR))      # its tag towards the middle, where the cooks are
+	purse.jar = kitchen.make("jar", JAR_ID, Places.on_counter("jar"))      # its tag towards the middle, where the cooks are
 	purse.name = "Purse"
 	add_child(purse)
 	gifts.kitchen = kitchen
@@ -339,7 +347,7 @@ func goes_to(it: Item) -> Vector3:
 	var g := guests()
 	if n < 0 or slips[n].has("eats") or g == null or not g._good(it):
 		return Vector3.INF
-	return Vector3(SPOTS[slips[n].spot], Kitchen.TOP, SERVE_Z - 0.08)
+	return Vector3(SPOTS[slips[n].spot], Kitchen.TOP, SERVE_Z)
 
 
 ## It has the bowl, or whatever it is: once, on the host. Empty: nobody judges here, look at the food yourself
@@ -519,10 +527,10 @@ func _had_some(n: int, extra: int) -> void:
 ## beside the empty bowl, on whichever side nothing stands
 func coins_place(n: int) -> Vector3:
 	var x: float = _seen.get(n, {}).get("back", SPOTS[slips.get(n, {}).get("spot", 0)])
-	var best := Vector3(x, Kitchen.TOP, 0.47)
+	var best := Vector3(x, Kitchen.TOP, SERVE_Z)
 	var least := INF
-	for o: Vector2 in [Vector2(0.17, 0.02), Vector2(-0.17, 0.02), Vector2(0.14, -0.13), Vector2(-0.14, -0.13), Vector2(0.27, 0.0), Vector2(-0.27, 0.0)]:
-		var p := Vector3(clampf(x + o.x, -1.5, 1.5), Kitchen.TOP, 0.47 + o.y)
+	for o: Vector2 in [Vector2(0.17, 0.02), Vector2(-0.17, 0.02), Vector2(0.15, -0.04), Vector2(-0.15, -0.04), Vector2(0.27, 0.0), Vector2(-0.27, 0.0)]:
+		var p := Vector3(clampf(x + o.x, -1.5, 1.5), Kitchen.TOP, SERVE_Z + o.y)
 		var cost := o.length()
 		for it in kitchen.items:
 			var q := it.global_position

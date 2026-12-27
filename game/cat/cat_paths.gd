@@ -4,7 +4,9 @@ extends CatGrid
 ## It asks the solid shapes, so it knows every station, crate and bowl without a list, also those that are built later.
 
 const CELL := 0.06                              # so fine that the narrow way between the board and the edge counts
-const HALF := Vector2(1.62, 0.665)               # so far out its feet may stand
+static var HALF: Vector2:                        # so far out its feet may stand
+	get:
+		return Kitchen.TABLE - Vector2(0.10, 0.075)
 const LOW := 0.055                               # it steps over a spoon and walks across a board
 const TALL := 0.27
 const AT_ONCE := 10                              # places looked at in one physics step: the whole counter in about two seconds

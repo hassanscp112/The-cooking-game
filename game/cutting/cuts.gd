@@ -801,7 +801,7 @@ func _on_board() -> Transform3D:
 	for it in kitchen.items:
 		if it.kind == "board":
 			return Transform3D(Basis(), it.global_position + Vector3.UP * 0.06)
-	return Transform3D(Basis(), Vector3(-0.40, Kitchen.TOP + 0.06, -0.47))
+	return Transform3D(Basis(), Places.on_counter("board", 0.06).origin)
 
 
 ## the board remembers it

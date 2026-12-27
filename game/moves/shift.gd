@@ -133,12 +133,12 @@ func follow(dt: float) -> void:
 	# where the look wants it, on the table and within reach
 	var want := _aim(c) + _apart
 	want = c.place + (want - c.place).limit_length(REACH)
-	var box := Rect2(Vector2.ZERO, Vector2.ZERO)
+	var ring := PackedVector2Array()
 	for p in _hull():
 		var q := turned * Vector3(p.x, 0, p.y)
-		box = box.expand(Vector2(q.x, q.z))
+		ring.append(Vector2(q.x, q.z))
 	want = Vector2(_found.origin.x, _found.origin.z) if _sure and _free else _round_sticks(want, turned)
-	want = want.clamp(OnCart.TABLE.position - box.position + Vector2.ONE * 0.002, OnCart.TABLE.end - box.end - Vector2.ONE * 0.002)
+	want = cart.keep_on(want, ring)
 	var step := (want - _to) * (1.0 - exp(-(20.0 if _sure else 11.0) * dt))
 	_to += step.limit_length(2.4 * dt)
 	_high = lerpf(_high, _over(turned), 1.0 - exp(-14.0 * dt))

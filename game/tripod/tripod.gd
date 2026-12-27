@@ -7,7 +7,8 @@ const MODEL := "res://tripod/tripod.glb"
 const PIVOT := 1.93              # the same numbers as in tools/art/tripod.py
 const CROSS := 2.0
 const FOOT := 1.05
-const TURN := [50.0, 148.0, 270.0]
+const TURNED := 160.0            # the wide gap between two of the poles looks to the cart: there the cook stands
+const TURN := [250.0, 348.0, 110.0]
 const PASS := 0.060
 
 var kitchen: Kitchen
@@ -38,12 +39,12 @@ func _ready() -> void:
 		for i in 3:
 			m.set_shader_parameter("tile_" + "abc"[i], load("res://assets/scans/%s.png" % part[1][i]))
 		m.set_shader_parameter("tint", part[2])
-		_still(part[0], m, night)
+		_still(part[0], m, night).rotation_degrees.y = TURNED
 	var rope := ShaderMaterial.new()
 	rope.shader = preload("res://look/scan.gdshader")
 	for t in ["tile_a", "tile_b", "tile_c"]:
 		rope.set_shader_parameter(t, preload("res://tripod/rope.png"))
-	_still("Lashing", rope, night)
+	_still("Lashing", rope, night).rotation_degrees.y = TURNED
 	_shine.light_color = Color("ffa050")                      # what the flames round the belly throw into the soup, on the ladle and the hands
 	_shine.omni_range = 1.1
 	_shine.omni_attenuation = 0.8
@@ -70,7 +71,7 @@ func _ready() -> void:
 			it.skin.material_override = spoon
 			it.skin.layers = 2
 			it.set_meta("on_table", it.home)                 # its place on the cart, for the tests
-			it.home = pot.global_transform * pot.leaning(it, Vector3(-1, 0, -0.8).normalized())
+			it.home = pot.global_transform * pot.leaning(it, Vector3(1, 0, 0.8).normalized())
 			it.global_transform = it.home
 
 

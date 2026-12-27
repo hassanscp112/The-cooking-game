@@ -4,8 +4,7 @@ extends Node3D
 ## for every bowl. At the top: a bowl and how many bowls went out today, a coin and what came in for them. The evening's part tells it the
 ## coins and wipes it every morning (day_is). Every player has the same one.
 
-const AT := Vector3(-1.30, Kitchen.TOP, 0.42)
-const FACES := -0.66                         # turned towards the cook, radians
+const HANGS := 0.30                          # so high over the counter its lower edge: between the two posts at your right hand
 const SIZE := Vector2(0.38, 0.46)
 const DOTS := Vector2i(76, 92)
 const LINES := 7                             # so many fit; then the oldest ones make room
@@ -57,7 +56,7 @@ static func order() -> Array:
 
 func _ready() -> void:
 	order()
-	transform = Transform3D(Basis(Vector3.UP, FACES) * Basis(Vector3.RIGHT, 0.16), AT)
+	transform = Places.on_counter("slate", HANGS) if Places.other.is_empty() else Places.on_counter("slate") * Transform3D(Basis(Vector3.RIGHT, 0.16))
 	_draw()
 	_tex = ImageTexture.create_from_image(_img)
 	var m := ShaderMaterial.new()
