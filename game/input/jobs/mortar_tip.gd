@@ -36,7 +36,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if v and v != held and v.round_part() > 0.05 and not _part().stocks.has(v.id):
 		_on = v
 		return v
-	if it or (hit.normal as Vector3).y < 0.6 or Clearing.over(hit.position) > 0.4:
+	if it or (hit.normal as Vector3).y < 0.6 or not Item.near_ground(hit.position, 0.4):
 		return null
 	var feet := Vector2(f.cook.place.x, f.cook.place.y)
 	var way := Vector2(hit.position.x, hit.position.z) - feet

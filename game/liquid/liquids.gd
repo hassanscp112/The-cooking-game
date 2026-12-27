@@ -1362,7 +1362,7 @@ func _land(from: Item, at: Vector3, speed: Vector3, ml: float) -> void:
 			_ringed = 0.0
 			sounds.shot("spill", at, 0.35 * strong)
 		if _rng.randf() < 0.3:
-			drops.splash(at + Vector3.UP * 0.002, c, (0.15 if at.y > 0.5 else 0.4) * strong, 0.012 + 0.03 * strong)
+			drops.splash(at + Vector3.UP * 0.002, c, (0.4 if Item.near_ground(at, 0.5) else 0.15) * strong, 0.012 + 0.03 * strong)
 		return
 	if not u.has("surface"):
 		if _rng.randf() < 0.25:

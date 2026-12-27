@@ -65,7 +65,7 @@ func _exit_tree() -> void:
 
 ## Those of the cart hop back there from the open ground. A fish of two metres has no place of its own: it stays where somebody left it
 func _physics_process(dt: float) -> void:
-	if card.has("flat") and Clearing.over(global_position) < 0.6 and stays() > 3.0:      # not in deep water: from there it comes back to where it was last
+	if card.has("flat") and Item.near_ground(global_position) and stays() > 3.0:      # not in deep water: from there it comes back to where it was last
 		home = global_transform
 	super._physics_process(dt)
 

@@ -207,7 +207,7 @@ func _find_crumbs() -> void:
 	var items := kitchen.items
 	for i in mini(6, items.size()):
 		_turn = (_turn + 1) % items.size()
-		if items[_turn].global_position.y < 0.6 and lies_about(items[_turn]) and items[_turn] not in _crumbs:
+		if lies_about(items[_turn]) and items[_turn] not in _crumbs:
 			_crumbs.append(items[_turn])
 	if _crumbs and not (is_instance_valid(_crumbs[0]) and lies_about(_crumbs[0])):
 		_crumbs.pop_front()
@@ -215,7 +215,7 @@ func _find_crumbs() -> void:
 
 ## a small tasty thing on the bare ground, and nobody has picked it up again
 func lies_about(it: Item) -> bool:
-	return it.holders.is_empty() and it.inside == null and it.global_position.y < 0.6 and it.quiet > 2.5 and cats[0].tasty(it) and cats[0].fits(it) \
+	return it.holders.is_empty() and it.inside == null and it.quiet > 2.5 and cats[0].tasty(it) and cats[0].fits(it) \
 		and it.global_position.y < Clearing.high(Vector2(it.global_position.x, it.global_position.z)) + 0.12
 
 
