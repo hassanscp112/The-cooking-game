@@ -212,6 +212,7 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     CookingHands.exe -- practice 300                         # a finished build plays by itself for 300 seconds, then closes
     godot --headless --fixed-fps 60 res://tests/moving.tscn  # running, jumping, throwing, catching, shoving, also by finger
     godot --headless --fixed-fps 60 res://tests/stations_move.tscn    # stations that players carry about; res://tests/counter_move.tscn: the same on the cart's table
+    godot --headless --fixed-fps 60 res://labels/tests/run.tscn      # the labels cut into stations, jugs and sacks: has each its own, does it look at the cook. How to add one: labels/README.md
     tests/stations_two.sh; tests/counter_two.sh              # three players see it, one comes late, one leaves with it in their hands
     godot --headless --fixed-fps 60 res://tests/book.tscn    # the notebook: every drawing (no crosses), the page that flies, turning, naming, by mouse, finger and stick
     tests/book_two.sh                                        # a traveler asks for a dish again: the book hangs open at it for both cooks

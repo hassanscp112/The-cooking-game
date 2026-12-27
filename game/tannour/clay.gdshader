@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_back;
 
 #include "res://look/evening.gdshaderinc"
+#include "res://look/carved.gdshaderinc"
 uniform sampler2D paint : source_color, filter_nearest_mipmap, repeat_disable;
 uniform float hot = 0.7;                          // 0 cold .. 1 as hot as it gets
 uniform vec2 power = vec2(1.0);                   // flames and embers
@@ -16,10 +17,12 @@ void vertex() {
 	p = VERTEX;
 	n_ = NORMAL;
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	carved_p = carved_at(VERTEX);
+	carved_n = carved_side(NORMAL);
 }
 
 void fragment() {
-	vec3 c = texture(paint, UV).rgb;
+	vec3 c = carve(texture(paint, UV).rgb, carved_p, carved_n);
 	float inside = COLOR.r;
 	vec3 face = mat3(INV_VIEW_MATRIX) * NORMAL;
 	float grey = dot(c, vec3(0.3, 0.59, 0.11));

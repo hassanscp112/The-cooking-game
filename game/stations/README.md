@@ -21,7 +21,7 @@ All in the table's own x and z, metres, y from the ground. The working side is -
 - Everything a part makes for itself where a body now is (a lantern, a stand, step boards) should stay away: `if not ResourceLoader.exists("res://stations/part.gd")`, or take it out.
 
 ## What it costs
-About 5,900 triangles for all of it, one draw for each body, one for all light in the damp air, one for all that lies on the ground. Each lantern is one light without shadows, dark from morning to dusk (`Night.lamp`).
+About 5,900 triangles for all of it, one draw for each body, one for all light in the damp air, one for all that lies on the ground. Each lantern is one light without shadows, dark from morning to dusk (`Night.lamp`). They are lit a little before the cart's own, because it gets dark under the trees first (`BEFORE` in `stations.gd`).
 
 ## How to change it
     python tools/stations/make.py TILES --shapes     # only builds the shapes, counts them and looks for holes. 10 seconds
