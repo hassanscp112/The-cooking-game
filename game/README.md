@@ -319,13 +319,25 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://horse/tests/run.tscn   # our horse, what it eats, travelers who bring one
     horse/tests/two.sh                                       # three players see the same horses
     godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a"   # plays by itself and takes pictures
+    tests/monkey.sh 420 13 21                                # senseless players: press, swap, throw and walk at the wrong moment, the same way for the same number. Every SCRIPT ERROR is a fault. `tests/monkey_two.sh 330 13`: three in one game
+    godot --headless --fixed-fps 60 res://tests/leftovers.tscn   # what is never put away: a shape that is left over crashes the finished game while it closes
     tests/firsts.sh                                          # plays an evening with an empty store: which picture stands still because a paint was not prepared
     godot res://tests/menu_play.tscn -- OUT_DIR "word JOIN; press; release; wait 1; shot a"   # the same with the start and the menus
+
+## What crashes the finished game
+A release build has no safety net. Where the editor writes SCRIPT ERROR and goes on, the finished game is gone without a word: a loop over or `.size()` of a list taken from null, a call on null or on something that was freed, a missing key used as a list, a whole number divided by 0. So:
+
+- What may be gone by now (a held thing, what a hand points at, what lies in a vessel) is read as `Variant` and asked with `is_instance_valid` first. A typed variable, a typed loop and a typed parameter already refuse a freed thing. `Hollow.of(it)` is null for everything that holds nothing.
+- Between two frames the other hand's thing can come to the front (Q), a friend can take the vessel, a day can end. A hand job hears of it: `forget()` is called on every job when the leading hand or its thing changes, `lost()` ends the job at once when what it works on is gone. A job that remembers more than `_busy` and `_self` has a `forget()` of its own.
+- A place that is not a number spreads from the hands to every friend: `Glide.lost(at, who)` throws it away and says so in the log.
+- `Paint.part()` gives a body that you hang somewhere. Only its shape: `Paint.mesh()`.
+
+The PC version is exported with `--export-debug`: Godot's debug template has the net, writes the fault with its line into the log (`%APPDATA%/Godot/app_userdata/`, folder of the game, `logs`) and plays on. It costs about a tenth more computing time. The phone version is a release build, for the weak phone.
 
 ## Build
 First `bash tests/paints.sh` (a minute, needs xvfb, libegl1, libgles2 and libegl-mesa0) if a shader changed since the last one, and commit `core/paints.gd`.
 
-    godot --headless --export-release Windows build/CookingHands.exe
+    godot --headless --export-debug Windows build/CookingHands.exe
     godot --headless --export-release Android build/CookingHands.apk
 
 Android needs `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `_USER` and `_PASSWORD`. Always sign with the same key, or phones refuse the update. Keys never go into this repository.

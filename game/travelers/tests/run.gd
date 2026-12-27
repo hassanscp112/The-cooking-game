@@ -910,7 +910,7 @@ func _running_friends() -> void:
 ## how low the straw in front hangs, every 5 cm along the counter
 func _fringe() -> Dictionary:
 	var out := {}
-	var mesh := Paint.part("res://assets/cart/cart.glb", "Cart").mesh
+	var mesh := Paint.mesh("res://assets/cart/cart.glb", "Cart")
 	for v: Vector3 in mesh.get_faces():
 		if v.z > 1.10 and v.y > 1.9:
 			var i := int(floor(v.x / 0.05))

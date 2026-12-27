@@ -126,7 +126,7 @@ func _ready() -> void:
 	market.bought.connect(func(_id: String) -> void: _draw_slates())
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = Paint.part(Purse.MODEL, "Coin").mesh
+	mm.mesh = Paint.mesh(Purse.MODEL, "Coin")
 	mm.instance_count = ALL
 	mm.visible_instance_count = 0
 	_coins.multimesh = mm
