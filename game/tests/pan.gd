@@ -1109,7 +1109,11 @@ func _chopped_spreads() -> void:
 		sum += (t.now.affine_inverse() * b.at.origin).length() / 8.0
 	check("and lie next to each other, not in one heap", t.bits.filter(func(b: Tumble.Bit) -> bool: return b.under).size() < 4 and sum > 0.035, sum)
 	var m: ShaderMaterial = k.thing(t.bits[-1].id).skin.material_override
-	check("every chip for itself", m.shader == PanChips.LOOK and float(m.get_shader_parameter("count")) > 60.0, m.get_shader_parameter("count"))
+	var o := k.thing(t.bits[-1].id) as Food
+	var many: float = m.get_shader_parameter("count")
+	var big := pow(o.lump.volume / many, 1.0 / 3.0)
+	check("every chip for itself", m.shader == PanChips.LOOK and many >= 20.0, many)
+	check("each big enough to see what it is", big > 0.0085 and big < 0.014, big)
 	var c := fry.chips.all[t.bits[0].id] as PanChips.Loose
 	var was := c.stirred
 	var r := await flick(0.24, 0.12)

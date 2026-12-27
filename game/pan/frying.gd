@@ -126,7 +126,7 @@ func _look() -> void:
 	for id: int in pans.keys():
 		if kitchen.thing(id) == null:
 			irons[id].pool.queue_free()
-			for m: Dictionary in [pans, irons, _hiss, _told, tossing]:
+			for m: Dictionary in [pans, irons, _hiss, _told, tossing, _calm]:
 				m.erase(id)
 
 
@@ -593,6 +593,7 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array, smoky: Array) -> void:
 	else:
 		for b in t.out:                                      # the one who has the pan will say so. Until then it goes on falling
 			t.bits.append(b)
+		_is_it_so(pan, t, dt)
 	for b in t.torn:
 		iron_.tear(b, sears.get(b.id, _raw))
 		sounds.shot("spit", pan.global_position, 0.35, _rng.randf_range(0.9, 1.1))
@@ -672,6 +673,44 @@ func _how_it_lies(pan_id: int) -> PackedByteArray:
 func _hear_lies(pan_id: int, data: PackedByteArray) -> void:
 	if _from_boss(pan_id) and data.size() % EACH == 0:
 		_lay(pan_id, data)
+		var c: Calm = _calm.get_or_add(pan_id, Calm.new())
+		c.said.clear()
+		for b in (pans[pan_id] as Tumble).bits:
+			c.said[b.id] = b.goal.origin
+
+
+## a pan that somebody else has: how they said it lies, and whether it still does here
+class Calm:
+	var said := {}                      # number of a piece -> its place in the pan
+	var wait := 0.0                     # seconds until one may ask again
+	var asked := 0
+
+var _calm := {}                  # number of the pan -> Calm
+
+## An egg that ran, a turner that came by: what moves the food moves it a little differently at every table. When it has come to rest somewhere else
+## than its owner said, one asks
+func _is_it_so(pan: Item, t: Tumble, dt: float) -> void:
+	var c: Calm = _calm.get_or_add(pan.id, Calm.new())
+	c.wait = maxf(0.0, c.wait - dt)
+	if t.awake or c.wait > 0.0 or t.bits.any(func(b: Tumble.Bit) -> bool: return b.glides > 0.0):
+		return
+	c.wait = 0.5
+	var same := t.bits.size() == c.said.size() and t.bits.all(func(b: Tumble.Bit) -> bool: return c.said.has(b.id) and (b.seat.origin as Vector3).distance_to(c.said[b.id]) < 0.006)
+	if same:
+		c.asked = 0
+	elif c.asked < 4 and _others():                           # not for ever: a piece may have found no room where it should be
+		c.asked += 1
+		_ask_lies.rpc_id(pan.boss, pan.id)
+
+
+## somebody's food has come to rest: does it lie there as it does here?
+@rpc("any_peer", "reliable", "call_remote", 6)
+func _ask_lies(pan_id: int) -> void:
+	var pan := kitchen.thing(pan_id)
+	if pan == null or not pans.has(pan_id) or not pan.mine():
+		return
+	if not (pans[pan_id] as Tumble).awake:                    # while it moves here too, they hear it as soon as it lies
+		_hear_lies.rpc_id(multiplayer.get_remote_sender_id(), pan_id, _how_it_lies(pan_id))
 
 
 func _lay(pan_id: int, data: PackedByteArray) -> bool:
@@ -1317,7 +1356,7 @@ func _melt(i: Skillet, dt: float) -> void:
 func _wet_iron(pan: Item, i: Skillet, was: Vector3, dt: float) -> void:
 	var b := i.brew
 	var ml := (b.amount() if b else 0.0) + i.juice + i.sauce * 0.7
-	i.pool.frame(pan.drawn(), ml, (i.t.speed - was) / maxf(dt, 0.001) * (1.0 if tossing.has(pan.id) else 0.25), dt)
+	i.pool.frame(pan.drawn(), ml, (i.t.speed - was) / maxf(dt, 0.001) * (0.55 if tossing.has(pan.id) else 0.25), dt)
 	if i.pool.visible:
 		var wet := i.water() / maxf(ml, 0.01)
 		var c := b.colour() if b and b.amount() > 0.5 else i.juice_is
@@ -1326,12 +1365,36 @@ func _wet_iron(pan: Item, i: Skillet, was: Vector3, dt: float) -> void:
 		if i.sauce > 0.5:
 			c = c.lerp(i.sauce_is, clampf(i.sauce * 1.6 / ml, 0.0, 0.95))
 		c = c.lerp(Color(0.95, 0.36, 0.06), 0.7 * i.flames)
-		i.pool.look(c, lerpf(0.10, 0.45, wet), smoothstep(0.45, 0.75, i.heat) * (1.0 - wet), i.fizz, wet, i.specks)
+		i.pool.look(c, lerpf(0.10, 0.45, wet), smoothstep(0.45, 0.75, i.heat) * (1.0 - wet), i.fizz, wet, i.specks, clampf(i.sauce * 1.6 / maxf(ml, 0.01), 0.0, 1.0))
+	_spatter(pan, i, (i.t.speed - was).y / maxf(dt, 0.001))
 	var m: ShaderMaterial = pan.skin.material_override
 	m.set_shader_parameter("fat", 0.25 + 0.75 * i.greased)
 	var spots := PackedVector4Array(i.crusts)
 	spots.resize(Skillet.CRUSTS)
 	m.set_shader_parameter("crusts", spots)
+
+
+var _threw := {}                 # number of a pan -> how fast it went up
+
+## The pan goes up and stops: what is in it flies on. A few golden drops leave the oil and fall back into it. Everybody sees their own
+func _spatter(pan: Item, i: Skillet, _push: float) -> void:
+	var up := i.t.speed.y
+	var had: float = _threw.get(pan.id, 0.0)
+	_threw[pan.id] = maxf(up, had - 0.02) if up > 0.05 else 0.0
+	if had < 0.45 or up > had * 0.45 or not tossing.has(pan.id):
+		return
+	_threw[pan.id] = 0.0
+	var soup := kitchen.get_node_or_null("Liquids") as Liquids
+	var ml := i.fat() + i.juice + i.sauce
+	if soup == null or ml < 4.0:
+		return
+	var c := Color(1.0, 0.80, 0.34).lerp(i.sauce_is, clampf(i.sauce * 1.6 / ml, 0.0, 0.95))
+	var low := Vector3(i.pool.up.x, 0.0, i.pool.up.z)          # it stands where the level is high above the iron: against the lean
+	for k in int(clampf(3.0 + ml * 0.10, 3.0, 11.0)):
+		var a := _rng.randf() * TAU
+		var r := i.t.brim.x * 0.55 * sqrt(_rng.randf())
+		var p := pan.drawn() * (Vector3(cos(a) * r, i.pool.high + 0.006, sin(a) * r) - low.limit_length(0.5) * i.t.brim.x * 0.8)
+		soup.drops.drop(p, Vector3(_rng.randfn(0, 0.10), had * _rng.randf_range(0.75, 1.35), _rng.randfn(0, 0.10)), _rng.randf_range(0.0016, 0.0036), c)
 
 
 ## oil that is too hot, and what burns

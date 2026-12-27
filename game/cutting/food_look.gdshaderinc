@@ -100,6 +100,16 @@ uniform float far = 0.05;               // how far, metres
 uniform float rows = 64.0;              // how many there are
 uniform vec4 wall = vec4(0.0, 0.0, 9.0, 0.0);      // inside this circle: x and z in the world, how wide. w: how much they bob
 varying vec3 own;                       // in the space of the whole thing
+uniform vec4 flesh : source_color = vec4(0.0);      // fried in a pan (see pan/chips.gd): so small, a picture of its inside is only noise. One clear colour instead, and how much of it
+uniform float bare = 0.0;               // 1: it was peeled, no scraps of dry skin in the pan
+uniform vec3 petal = vec3(1.0);         // an onion comes apart in thin layers, that is no cube
+varying flat float number;
+
+// skin: 1 where it is the outside of the vegetable
+vec3 chip_colour(vec3 c, float skin, float one) {
+	c = mix(c, flesh.rgb * (0.94 + 0.26 * fract(one * 0.6180340)) * mix(0.82, 1.10, smoothstep(0.10, 0.45, flesh.g)), flesh.a * mix(1.0, bare, skin));
+	return c;
+}
 
 vec3 turned(vec4 q, vec3 v) {
 	return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v);
@@ -148,11 +158,14 @@ void chip(inout vec3 v, inout vec3 n, mat4 model, int r) {
 void vertex() {
 #ifdef DICED
 	place = grown * CUSTOM0.xyz + middle;
+	VERTEX = CUSTOM1.xyz + (VERTEX - CUSTOM1.xyz) * petal;
 #ifdef IN_PAN
 	chip_in_pan(VERTEX, NORMAL, MODEL_MATRIX, int(UV2.x + 0.5), CUSTOM1);
 	luck = luck_of(CUSTOM1.w);
+	number = floor(CUSTOM1.w + 0.5);
 #else
 	chip(VERTEX, NORMAL, MODEL_MATRIX, int(UV2.x + 0.5));
+	number = floor(CUSTOM1.w + 0.5);
 #endif
 	own = VERTEX;
 #else
@@ -315,6 +328,9 @@ void fragment() {
 #endif
 	}
 #endif
+#ifdef DICED
+	c = chip_colour(c, step(-0.5, UV.x), number);
+#endif
 	vec3 done = mix(done_dark, done_light, smoothstep(0.02, 0.70, dot(c, vec3(0.45, 0.35, 0.20))));
 	if (fibres > 0.0) {
 		done = mix(done, beef_done(place, c, UV.x < -0.5 ? 1.0 : 0.0), fibres);
@@ -442,7 +458,9 @@ void fragment() {
 	SPECULAR = max(SPECULAR, crisp);                         // crisp skin that drips with fat may shine as much as it likes
 	ROUGHNESS = mix(0.42, 0.30, crisp);
 #endif
-#ifndef LOAF
+#ifdef IN_PAN
+	IRRADIANCE = vec4(warmth * vec3(1.45, 1.55, 1.7), 1.0);      // they shade each other less than a big piece does
+#elif !defined(LOAF)
 	IRRADIANCE = vec4(warmth, 1.0);
 #endif
 #ifdef YOLK
