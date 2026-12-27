@@ -36,6 +36,7 @@ var elbow := Vector3.ZERO       # where its arm bends, in the world
 var sleeve := [0.044, 0.051, 0.064]            # half as wide as it is at the cuff, the elbow and the shoulder
 
 static var _slims := {}
+static var _covers := {}
 var _model: Node3D
 var _sk: Skeleton3D
 var _wrist := 0
@@ -99,8 +100,33 @@ func setup(c: Cook, n: int) -> void:
 		if cook.local:
 			m.mesh = _slim(m.mesh)
 			sleeve = SLIM
+		else:
+			m.mesh = _covered(m.mesh)
+	if not cook.local:
+		cook.sleeve.shader = preload("res://travelers/sleeve.gdshader")
 	fingers = Fingers.new(side)
 	fingers.attach(_sk)
+
+
+## On a body one sees from outside a cape lies over the upper arm. There the sleeve is slimmer, and marked for travelers/sleeve.gdshader
+static func _covered(mesh: Mesh) -> Mesh:
+	if _covers.has(mesh):
+		return _covers[mesh]
+	var all := mesh.surface_get_arrays(0)
+	var at: PackedVector3Array = all[Mesh.ARRAY_VERTEX]
+	var much := PackedColorArray()
+	for i in at.size():
+		var t := (at[i].z - WRIST.z - FORE) / UPPER                      # 0 the elbow, 1 the shoulder
+		if t > 0.0:
+			var to := lerpf(1.0, 0.72, minf(t, 1.0))
+			at[i] = Vector3(at[i].x * to, at[i].y * to, at[i].z)
+		much.append(Color(0.45 * smoothstep(0.15, 0.50, t) + 0.55 * smoothstep(0.40, 0.75, t), 0, 0))
+	all[Mesh.ARRAY_VERTEX] = at
+	all[Mesh.ARRAY_COLOR] = much
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all)
+	_covers[mesh] = out
+	return out
 
 
 ## Your own sleeves are close to your eyes, where a friend's would hide the work. So behind the cuff yours are slimmer.

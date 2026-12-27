@@ -259,7 +259,8 @@ func search(on: bool) -> void:
 
 func _process(dt: float) -> void:
 	var now := Time.get_ticks_msec()
-	if online and _awake > 0 and now - _awake > 4000 and now > _settled:         # the phone slept: don't wait to find out, go back in
+	var nap := (Doors.QUIET - 2.0) * 1000.0 if multiplayer.multiplayer_peer is Doors else 4000.0      # the internet doors wait longer for a friend than the Wi-Fi
+	if online and _awake > 0 and now - _awake > nap and now > _settled:          # the phone slept: don't wait to find out, go back in
 		_on_cut()
 	_awake = now
 	_answer()
