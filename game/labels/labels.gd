@@ -33,7 +33,7 @@ const STATIONS := {
 	pantry = {skin = "Table_end_right/Body", how = BURNT, on = Vector3(0.34, 0.72, -0.36), out = Vector3(0, 0, -1)},
 	chop = {skin = "Table_cutting/Body", how = FRESH, on = Vector3(0.0, 0.850, -0.33), out = Vector3(0, -0.45, -1)},
 	pans = {skin = "Table_stoves/Body", how = CHISEL, on = Vector3(-0.02, 0.775, -0.37), out = Vector3(0, 0, -1)},
-	water_trough = {skin = "Stations/Basin/Body", cell = "water", how = FRESH, on = Vector3(0.0, 0.36, 0.27), out = Vector3(0, -0.3, 1), wide = 1.7},
+	water_trough = {skin = "Stations/WaterTrough/Body", cell = "water", how = FRESH, on = Vector3(0.0, 0.36, 0.27), out = Vector3(0, -0.3, 1), wide = 1.7},
 	bread = {skin = "Tannour/Jar", how = CLAY, on = Vector3(0, 0.52, 0), out = Vector3(-0.3, 0, 0.95), round = 0.365},
 	pizza = {skin = "Oven/*/Dome", how = CLAY, on = Vector3(0.0, 0.12, 0.02), out = Vector3(-1, 0, -0.12), round = 0.53},
 	shawarma = {skin = "Tower/Stump_1", how = WOOD, on = Vector3(0, 0.27, 0), out = Vector3(-0.93, 0, 0.37), round = 0.225},

@@ -1,4 +1,4 @@
-class_name Basin
+class_name WaterTrough
 extends StaticBody3D
 ## A hollowed trunk full of water beside the tripod: since the stream lies far behind the kitchen, the pots are filled here. It never runs dry.
 ## In the group "water", so whatever can be dipped into the stream can be dipped in here: see water_at() in liquid/liquids.gd.
@@ -14,7 +14,7 @@ var _next := 0
 
 
 func _ready() -> void:
-	name = "Basin"
+	name = "WaterTrough"
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	transform = Places.at("trough")
 	collision_layer = 1

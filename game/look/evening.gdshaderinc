@@ -13,7 +13,7 @@ uniform mat4 sun_a;                                          // the picture take
 uniform mat4 sun_b;
 uniform vec4 sun_cells = vec4(0.0);
 uniform float sun_mix = 0.0;
-uniform vec4 sun_middle = vec4(0.0, 4.0, 17.0, 17.0);         // what those pictures cover: the middle (x and z) and how far from there, Sun.MIDDLE and Sun.REACH
+uniform vec4 sun_middle = vec4(0.0, 0.0, 17.0, 17.0);         // what those pictures cover: the middle (x and z) and how far from there, Sun.MIDDLE and Sun.REACH
 uniform sampler2D crowns : filter_linear, repeat_disable, hint_default_white;      // the trees from above, for the land beyond those pictures
 uniform vec4 crowns_at = vec4(-62.0, -46.0, 104.0, 104.0);   // where that begins (x and z) and how wide it is
 uniform vec3 air = vec3(0.05, 0.09, 0.10);                   // far things turn into this

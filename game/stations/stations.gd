@@ -168,7 +168,7 @@ func _ready() -> void:
 	for n in kitchen.get_parent().get_children():
 		if n is Clearing:
 			n.night.lit(wood)
-	var b := Basin.new()
+	var b := WaterTrough.new()
 	b.kitchen = kitchen
 	add_child(b)
 	for m: GeometryInstance3D in [_glows, _ground]:

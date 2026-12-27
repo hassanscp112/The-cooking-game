@@ -5,7 +5,7 @@ extends CatGrid
 ## a barrow, a horse, it finds by asking the solid shapes, a few squares in every step of the physics.
 
 const CELL := 0.20
-const FROM := Vector2(-8.8, -5.4)                # the piece of the land they live in: x, z
+const FROM := Vector2(-9.6, -13.6)                # the piece of the land they live in: x, z
 const TO := Vector2(8.0, 10.6)
 const ROOM := 0.13                               # from its middle to anything
 const LOW := 0.10                                # over the ground: lower things it steps over

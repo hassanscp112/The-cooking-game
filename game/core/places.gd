@@ -38,6 +38,8 @@ const TABLES := {
 ## it is turned, moved by "off". "cook" is where one stands to work at it, "helper" where a second one does
 const GROUND := {
 	trough = {at = Vector2(-1.95, -10.10), turn = 12.0, half = Vector2(0.55, 0.28), low = true, cook = Vector2(-1.80, -9.42)},      # water for the pots, now that the pool is far away
+	carp = {at = Vector2(-0.10, -10.35), turn = -14.0, round = 0.30, low = true, cook = Vector2(-0.05, -9.62)},      # the fishmonger's two baskets, beside the water
+	shrimp = {at = Vector2(0.72, -10.42), turn = 12.0, round = 0.26, low = true, cook = Vector2(0.66, -9.70)},
 	stove = {at = Vector2(-5.160, -6.110), turn = -90.0, round = 0.32, cook = Vector2(-4.38, -6.11)},      # goes with back_right: 1.16 m from its middle
 	tray_step = {at = Vector2(-5.070, -3.930), turn = -90.0, round = 0.25, cook = Vector2(-4.32, -3.93)},                 # the big tray, at the other end of the rice table
 	tannour = {at = Vector2(4.35, -11.10), turn = -48.0, round = 0.38, cook = Vector2(3.81, -10.60)},
@@ -191,6 +193,12 @@ static var other := {}                       # only for tests: what stands in an
 static func on_counter(what: String, up := 0.0) -> Transform3D:
 	var c := spot(what)
 	return Transform3D(Basis(Vector3.UP, deg_to_rad(c.z)), Vector3(c.x, Kitchen.TOP + up, c.y))
+
+
+## the same for a basket or a crate on the ground, as pantry/ wants it: x, z, degrees
+static func on_ground(what: String) -> Vector3:
+	var g := ground(what)
+	return Vector3(g.at.x, g.at.y, g.turn)
 
 
 static func by_fire(what: String) -> Vector2:
