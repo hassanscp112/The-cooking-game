@@ -15,10 +15,10 @@ from kit import Noise, curve, step, unit  # noqa: E402
 
 L = json.load(open(os.path.join(HERE, 'layout.json')))
 N1, N2, N3 = Noise(4), Noise(21), Noise(35)
-X0, Z0, X1, Z1 = 8., 14., 112., 72.                            # the ground is made in here
+X0, Z0, X1, Z1 = 8., -26., 188., 132.                          # the ground is made in here; further out it is only hills
 CELL = .125                                                    # of the tables in this file
 Line, lift = camp.Line, camp.lift
-road, lane, steps, brook = Line(curve(L['road'], .2)), Line(curve(L['lane']['line'], .2)), Line(curve(L['steps']['line'], .2)), Line(curve(L['brook']['line'], .2))
+road, lane, steps, brook, hill, ravine = (Line(curve(L[k] if k == 'road' else L[k]['line'], .2)) for k in ('road', 'lane', 'steps', 'brook', 'hill', 'ravine'))
 HALF, WET = L['road_half'], L['brook']['level']
 BOUNDS = camp._ring(L['bounds'])
 GATE = next(g for g in json.load(open(os.path.join(HERE, '../../../game/assets/place/camp.json')))['gates'] if g['name'] == 'East')
@@ -57,8 +57,15 @@ def of_house(q, h, more=0.):
     return box(q, h['at'], np.array(h['inside']) / 2 + h['wall'] + more, h['turn'])
 
 
-prof = lambda table: (lambda s: np.interp(s, *np.array(table, float).T))
-road_high, lane_high, steps_high = prof(L['road_high']), prof(L['lane']['high']), prof(L['steps']['high'])
+def prof(line, table):
+    """how high a way lies, metres along it -> height, from a list of [x, z, height] beside it"""
+    t = np.array(table, float)
+    s = line.at(t[:, :2])[0]
+    i = np.argsort(s)
+    return lambda x: np.interp(x, s[i], t[i, 2])
+
+
+road_high, lane_high, steps_high, hill_high = prof(road, L['road_high']), prof(lane, L['lane']['high']), prof(steps, L['steps']['high']), prof(hill, L['hill']['high'])
 BR = L['bridge']
 _a, _b = np.array(BR['from']), np.array(BR['to'])
 BR_LONG, BR_DIR = np.linalg.norm(_b - _a), unit(_b - _a)
@@ -70,6 +77,21 @@ def on_bridge(q):
     """along it and beside its middle"""
     d = np.atleast_2d(q) - _a
     return d @ BR_DIR, d @ BR_SIDE
+
+
+def _ford():
+    """flat stones where the hill path crosses the brook: [x, z, half as wide]"""
+    s = np.linspace(0, hill.s[-1], 900)
+    m = np.argmin(np.abs(brook.at(hill.point(s))[1]))
+    return [[*hill.point(s[m] + k * .82, .10 * (-1) ** i), .40] for i, k in enumerate((-1.5, -.5, .5, 1.5))]
+
+
+FORD, FORD_HIGH = _ford(), WET + .16
+
+
+def on_ford(q):
+    q = np.atleast_2d(q)
+    return np.min([np.hypot(q[:, 0] - x, q[:, 1] - z) - r for x, z, r in FORD], 0)
 
 
 def deck(u):
@@ -84,7 +106,7 @@ def _known():
     def add(q, h):
         q = np.atleast_2d(q)
         p.append(q), y.append(np.broadcast_to(np.asarray(h, float), (len(q),)).copy())
-    for line, h, half in ((road, road_high, 2.2), (lane, lane_high, 1.3), (steps, steps_high, 1.1)):
+    for line, h, half in ((road, road_high, 2.2), (lane, lane_high, 1.3), (steps, steps_high, 1.1), (hill, hill_high, 1.2)):
         s = np.arange(0, line.s[-1], 2.)
         for b in (-half, half):
             add(line.point(s, np.full(len(s), b)), h(s))
@@ -95,8 +117,8 @@ def _known():
         add(outof(h['at'], h['turn'], [[x * o[0], z * o[1]] for x in (-1, 0, 1) for z in (-1, 0, 1)]), h['high'])
     s = np.arange(0, brook.s[-1], 2.5)
     for b in (-2.4, 2.4):
-        add(brook.point(s, np.full(len(s), b)), WET + .75 + .4 * (b > 0) * step(18, 28, s))
-    add([[63, 57.4], [70, 58.2], [76, 58.2], [86, 57.4]], [.85, 1.5, 2.3, 4.0])      # the gardens slope down to the brook
+        add(brook.point(s, np.full(len(s), b)), WET + .75 + .5 * step(60, 110, s))
+    add([[88, 74], [100, 76], [112, 79], [128, 84], [140, 90]], [1.5, 2.0, 2.6, 4.2, 4.9])      # the fields slope down to the brook
     add([L['hay']['at']], L['hay']['high'])
     p, y = np.concatenate(p), np.concatenate(y)
     keep = []
@@ -122,16 +144,35 @@ def _look(table, q, cell):
     return map_coordinates(table, [(q[:, 1] - Z0) / cell, (q[:, 0] - X0) / cell], order=1, mode='nearest')
 
 
-_q, _n = _grid(.5)
-_soft = gaussian_filter(RBFInterpolator(*_known(), neighbors=60, smoothing=.4, kernel='linear')(_q).reshape(_n), 1.6)
+def land(q):
+    """the hills all around, which nobody comes to yet: high and wooded in the north, low in the south, open and rolling behind the ravine"""
+    q = np.atleast_2d(q)
+    d = np.maximum(bounds(q), 0)
+    a = np.degrees(np.arctan2(q[:, 1] - 56., q[:, 0] - 96.))        # 0: east, 90: south, -90: north
+    n = np.interp(a, [-180, -140, -95, -50, -22, 12, 45, 100, 150, 180], [5, 9, 12, 8, 1.5, 1.5, 3, 3, 3.5, 5])
+    big = N3.fbm(lift(q, 7.), .016, 3) - .5
+    mid = N2.fbm(lift(q, 9.), .05, 2) - .5
+    big = big * np.interp(a, [-180, -60, -25, 12, 50, 180], [1, 1, .35, .35, .8, 1])      # towards the capital the land lies open
+    return 3.2 + n * step(0, 95, d) + 13. * big * step(10, 70, d) + 2.2 * mid * step(8, 40, d) + .02 * d
+
+
+C1 = .75
+_q, _n = _grid(C1)
+_soft = gaussian_filter(RBFInterpolator(*_known(), neighbors=60, smoothing=.4, kernel='linear')(_q).reshape(_n), 1.2)
 _d = cKDTree(BOUNDS[:, :2]).query(_q)
 _lim = np.where(camp.inside(BOUNDS[:, :2], _q), -_d[0], _d[0]).reshape(_n)
-_rise = gaussian_filter(BOUNDS[_d[1], 2].reshape(_n), 3.)
+_rise = gaussian_filter(BOUNDS[_d[1], 2].reshape(_n), 2.)
+_rim = cKDTree(BOUNDS[:, :2])
 
 
 def bounds(q):
     """metres out of the land where one may walk"""
-    return _look(_lim, q, .5)
+    q = np.atleast_2d(np.asarray(q, float))
+    d = _look(_lim, q, C1)
+    far = (q[:, 0] < X0) | (q[:, 0] > X1) | (q[:, 1] < Z0) | (q[:, 1] > Z1)
+    if far.any():
+        d[far] = _rim.query(q[far])[0]
+    return d
 
 
 def water(q):
@@ -143,12 +184,17 @@ def water(q):
 def bare(q):
     """the ground before anything was built on it"""
     q = np.atleast_2d(np.asarray(q, float))
-    h = _look(_soft, q, .5)
+    h = _look(_soft, q, C1)
     rough = N1.fbm(lift(q, 3.), .30, 3) - .5
     fine = N2.fbm(lift(q, 5.), 1.1, 2) - .5
-    lim, rock = bounds(q), _look(_rise, q, .5)
+    lim, rock = bounds(q), _look(_rise, q, C1)
     h = h + .35 * rough + .06 * fine
-    return h + rock * (.70 * step(.1, 2.2 + 1.2 * rough, lim) + .30 * step(1.6, 7., lim)) + 1.8 * rough * step(.4, 3., lim)
+    h = h + rock * (.70 * step(.1, 2.2 + 1.2 * rough, lim) + .30 * step(1.6, 7., lim)) + 1.8 * rough * step(.4, 3., lim) * np.minimum(rock, 1.)
+    k = step(4., 34., lim)
+    if (k > 0).any():
+        h = h * (1 - k) + (land(q) + .35 * rough) * k
+    d = np.abs(ravine.at(q)[1]) - L['ravine']['half'] - 1.6 * (N1.fbm(lift(q, 13.), .16, 3) - .5)      # the ravine: a flat floor between two walls
+    return np.minimum(h, L['ravine']['floor'] + .8 * rough + 3.4 * np.maximum(d, 0) + 1.2 * step(1., 3., d))
 
 
 def height(q, feet=True):
@@ -163,11 +209,14 @@ def height(q, feet=True):
     level(np.abs(d) - L['lane']['wide'] / 2 - .1, lane_high(s), 1.1)
     s, d = steps.at(q)
     level(np.abs(d) - L['steps']['wide'] / 2, steps_high(s), .7)
+    s, d = hill.at(q)
+    level(np.abs(d) - L['hill']['wide'] / 2, hill_high(s), 1.2)
     for f in L['places']:
-        level(box(q, f['at'], np.array(f['half']) - .6, f['turn']), f['high'], 1.5)
+        level(box(q, f['at'], np.array(f['half']) - .6, f['turn']), f['high'], 1.8)
     s, d = road.at(q)
     crown = .05 * (1 - np.clip(np.abs(d) / HALF, 0, 1) ** 2)
-    level(np.abs(d) - HALF - .15, road_high(s) + crown, 1.0)
+    past = np.where(s > road.s[-1] - .05, np.hypot(*(q - road.point(road.s[-1])).T), 0)
+    level(np.abs(d) - HALF - .15 + past + 9 * (q[:, 0] > 154.6), road_high(s) + crown, 1.0)
     for g in L['houses']:
         level(of_house(q, g, .35), g['high'] - .04, .8)
     o = L['oven']
@@ -190,6 +239,7 @@ def height(q, feet=True):
         u, b = on_bridge(q)
         on = (u > -.1) & (u < BR_LONG + .1) & (np.abs(b) < BR['wide'] / 2 + .05)
         h = np.where(on, deck(u), h)
+        h = np.where(on_ford(q) < 0, FORD_HIGH, h)
         for g in L['houses']:
             if g.get('shop'):
                 h = np.where(of_house(q, g) < .02, g['high'], h)
@@ -201,7 +251,7 @@ def wading(q):
     q = np.atleast_2d(q)
     u, b = on_bridge(q)
     on = (u > -.1) & (u < BR_LONG + .1) & (np.abs(b) < BR['wide'] / 2 + .05)
-    return np.where((water(q) < 0) & ~on, height(q) - height(q, feet=False), 0.)
+    return np.where((water(q) < 0) & ~on & (on_ford(q) > 0), height(q) - height(q, feet=False), 0.)
 
 
 SHOULDER = .27                                                 # so near feet come to a wall
@@ -239,7 +289,7 @@ def solid(q):
 
 def walk(cell=.25, low=None):
     """how far feet are from where they must not go, in the same form as the camp's. low: places where a roof hangs too low for a head"""
-    lo, hi = np.array([14., 24.]), np.array([106., 66.])
+    lo, hi = np.array([14., 6.]), np.array([156., 100.])
     fine = cell / 2
     n = ((hi - lo) / fine).astype(int) + 1
     x, z = np.meshgrid(lo[0] + fine * np.arange(n[0]), lo[1] + fine * np.arange(n[1]))
@@ -250,10 +300,6 @@ def walk(cell=.25, low=None):
     ok = (((camp.bounds(q) < -.12) & (a < 0)) | (a >= 0) & (camp.inside(BOUNDS[:, :2], q)) & (bounds(q) < -.12) | (a >= 0) & (a < 3.5) & (side < GATE['wide'] / 2 - .1)) & ~posts & (solid(q) > SHOULDER)
     if low is not None:
         ok &= cKDTree(low).query(q)[0] > .27
-    w = np.array(L['way_on']['at'])                              # the way to the bigger places is shut
-    s0 = float(road.at([w])[0][0])
-    s, d = road.at(q)
-    ok &= ~((s > s0 - .5) & (np.abs(d) < 8) & (q[:, 0] > w[0] - 3))
     ok = ok.reshape(n[1], n[0])
     far = distance_transform_edt(ok) - distance_transform_edt(~ok)
     far = (far - .5 * np.sign(far)) * fine
@@ -262,34 +308,51 @@ def walk(cell=.25, low=None):
 
 # ------------------------------------------------------------ trees: the camp's own shapes
 def _trees():
-    """[shape, x, y, z, turn, size, 0] as in camp.json. Thick on the banks, a few along the road and between the houses"""
+    """[shape, x, y, z, turn, size, 0] as in camp.json. A thick wood in the west, where the camp lies; from there on groves on the slopes, single trees at the
+    houses, and open meadows between them, so that one sees far"""
     g = np.random.default_rng(31)
-    out, own = [], [(33.0, 45.2, 1.15), (36.5, 51.6, 1.0), (29.6, 41.6, 1.2), (41.4, 44.2, .95), (56.6, 34.8, .9), (66.6, 30.2, .95), (73.4, 27.4, .9), (90.6, 31.2, 1.0), (89.4, 57.0, .9), (76.2, 58.8, .8), (50.4, 60.0, 1.0), (98.6, 50.6, .9)]
-    for x, z, s in own:
-        out.append((x, z, s))
-    q = np.stack([X0 + 2 + (X1 - X0 - 4) * g.random(9000), Z0 + 2 + (Z1 - Z0 - 4) * g.random(9000)], 1)
-    size = .8 + .7 * g.random(9000) ** 1.4
-    lim, r, w = bounds(q), np.abs(road.at(q)[1]), water(q)
+    out = [tuple(t) for t in L['trees']]
+    n = 30000
+    q = np.stack([-10 + 320 * g.random(n), -110 + 340 * g.random(n)], 1)
+    size = .8 + .7 * g.random(n) ** 1.4
+    lim, r, w = bounds(q), np.minimum(np.abs(road.at(q)[1]), np.abs(hill.at(q)[1]) + 1.2), water(q)
     hs = np.min([of_house(q, h) for h in L['houses']], 0)
-    ok = (lim > .7) & (lim < 17) & (r > 3.2) & (w > 1.) & (ahead(q) > 3.) & (hs > 2.2)
+    wood = 1 - step(40., 56., q[:, 0] + 5. * np.sin(q[:, 1] * .21))      # 1: the wood
+    grove = N3.fbm(lift(q, 61.), .035, 3) + .10 * step(10, 50, lim) * (q[:, 1] < 60) - .10 * (q[:, 0] > 160)
+    a = ahead(q)
+    ok = (r > 3.2) & (w > 1.) & (a > 3.) & (hs > 5.) & (np.abs(ravine.at(q)[1]) > 11.) & np.where(wood > .5, (lim > -.4) & (lim < 60), (lim > 1.) & (grove > .56))
+    look = np.degrees(np.arctan2(q[:, 1] - 16., q[:, 0] - 89.6))
+    ok &= ~((look > -26) & (look < 14) & (q[:, 0] > 98))                 # from the bench on the hill one sees the road and the capital
+    ok &= (a > 3.) & ((camp.bounds(q) > 1.5) | (a > 0)) & (np.hypot(q[:, 0] - 96, q[:, 1] - 56) < 185)
+    grid = {}
+    def near(p, d):
+        i, j, k = int(p[0] // 8), int(p[1] // 8), int(d // 8) + 1
+        return (o for x in range(i - k, i + k + 1) for y in range(j - k, j + k + 1) for o in grid.get((x, y), ()))
+    def add(p):
+        grid.setdefault((int(p[0] // 8), int(p[1] // 8)), []).append(p)
+    for p in out:
+        add(p)
     for i in np.flatnonzero(ok):
-        gap = 2.5 + .11 * lim[i]
-        if all(np.hypot(q[i, 0] - o[0], q[i, 1] - o[1]) > gap * (.5 + .25 * (size[i] + o[2])) for o in out):
-            out.append((q[i, 0], q[i, 1], size[i]))
+        gap = (2.6 + .06 * max(lim[i], 0) if wood[i] > .5 else 3.6 + .05 * max(lim[i], 0)) * 1.15
+        if all(np.hypot(q[i, 0] - o[0], q[i, 1] - o[1]) > gap * (.5 + .25 * (size[i] + o[2])) for o in near(q[i], gap * 1.3)):
+            p = (q[i, 0], q[i, 1], size[i])
+            out.append(p), add(p)
     rows = []
-    for x, z, s in out:
-        ring = np.array([[np.cos(a), np.sin(a)] for a in np.arange(12) * .5236]) * .85 * s + [x, z]
-        rows.append([int(np.floor(x / 12.) * 5 + np.floor(z / 12.) * 7) % 3, x, float(height(ring, feet=False).min()) + .06, z, float(g.random() * 6.283), s, 0])
+    c = np.array([[np.cos(a), np.sin(a)] for a in np.arange(12) * .5236])
+    y = height(np.concatenate([c * .85 * s + [x, z] for x, z, s in out]), feet=False).reshape(-1, 12).min(1)
+    for (x, z, s), h in zip(out, y):
+        rows.append([int(np.floor(x / 12.) * 5 + np.floor(z / 12.) * 7) % 3, x, float(h) + .06, z, float(g.random() * 6.283), s, 0])
     return rows
 
 
 TREES = _trees()
+CROWNS = (8., -32., 180.)                                      # where the picture of the crowns begins, and how wide it is
 
 
 def crowns():
     """the tree crowns from above, for the sun outside the village's own pictures: above a half the light falls through"""
     from PIL import Image
-    n, x0, z0, wide = 512, 8., 0., 104.
+    n, (x0, z0, wide) = 768, CROWNS
     u = (np.arange(n) + .5) / n * wide
     x, z = np.meshgrid(x0 + u, z0 + u)
     p = np.stack([x.ravel(), z.ravel()], 1)
@@ -299,5 +362,6 @@ def crowns():
         i = t.query_ball_point([k[1], k[3]], 4.3 * k[5])
         cover[i] = np.maximum(cover[i], 1 - (np.hypot(*(p[i] - [k[1], k[3]]).T) / (4.3 * k[5])) ** 2.2)
     c = lift(p, 41.)
-    f = np.clip(.5 + 3.2 * (.65 * N1.fbm(c, .55, 2) + .35 * N2.fbm(c, 1.7, 2) - .30 - .27 * step(.0, .55, cover)), 0, 1).reshape(n, n)
+    f = np.clip(.5 + 3.2 * (.65 * N1.fbm(c, .55, 2) + .35 * N2.fbm(c, 1.7, 2) - .30 - .27 * step(.0, .55, cover)), 0, 1)
+    f = np.where(cover > 0, f, 1.).reshape(n, n)                  # over the meadows there is only the sky
     return Image.fromarray((gaussian_filter(f, .9) * 255 + .5).astype(np.uint8), 'L')

@@ -87,9 +87,9 @@ func film(more: Array) -> void:
 		"way":
 			await put(gate.x - out.x * 7.0, gate.y - out.y * 7.0, gate, -0.05)
 		"grocery":
-			await put(_house("butcher", Vector2(-1.8, 4.6)).x, _house("butcher", Vector2(-1.8, 4.6)).y, _road(v, 41.0, 51.0)[1], -0.03)
+			await put(_house("butcher", Vector2(-1.8, 4.6)).x, _house("butcher", Vector2(-1.8, 4.6)).y, _road(v, 62.0, 78.0)[1], -0.03)
 		"gear":
-			await put(_house("grocery", Vector2(-2.2, 4.4)).x, _house("grocery", Vector2(-2.2, 4.4)).y, _road(v, 55.0, 75.0)[1], -0.03)
+			await put(_house("grocery", Vector2(-2.2, 4.4)).x, _house("grocery", Vector2(-2.2, 4.4)).y, _road(v, 82.0, 121.0)[1], -0.03)
 		"lane":
 			await put(_house("gear", Vector2(-0.6, 7.0)).x, _house("gear", Vector2(-0.6, 7.0)).y, Vector2(v.loops["round the houses"][8][0], v.loops["round the houses"][8][2]), -0.03)
 	await frames(60)
@@ -111,7 +111,7 @@ func _road(v: Dictionary, from_: float, to_: float, off := 0.0) -> Array:
 func _way(v: Dictionary) -> void:
 	var gate := Vector2(v.gate[0], v.gate[2])
 	var out := Vector2(v.out[0], v.out[2])
-	await walk([gate, gate + out * 4.0] + _road(v, 1.0, 38.0), false, -0.03)
+	await walk([gate, gate + out * 4.0] + _road(v, 1.0, 58.0), false, -0.03)
 
 
 func _butcher(_v: Dictionary) -> void:
@@ -121,14 +121,14 @@ func _butcher(_v: Dictionary) -> void:
 
 
 func _grocery(v: Dictionary) -> void:
-	await walk(_road(v, 41.0, 51.0), false, -0.02)
+	await walk(_road(v, 62.0, 78.0), false, -0.02)
 	await walk([_house("grocery", Vector2(-2.15, 4.0)), _house("grocery", Vector2(-2.0, 1.5))], false, -0.05)
 	await _look(_house("grocery", Vector2(1.2, -1.2)), 2.6, -0.10)
 	await walk([_house("grocery", Vector2(-2.15, 3.2)), _house("grocery", Vector2(-2.2, 4.4))], false, -0.03)
 
 
 func _gear(v: Dictionary) -> void:
-	await walk(_road(v, 55.0, 75.0), false, -0.02)
+	await walk(_road(v, 82.0, 121.0), false, -0.02)
 	await walk([_house("gear", Vector2(-0.9, 5.6)), _house("gear", Vector2(-0.9, 2.2))], false, -0.02)
 	await _look(_house("gear", Vector2(1.4, -3.0)), 3.0, -0.02)
 	await walk([_house("gear", Vector2(-0.9, 4.0)), _house("gear", Vector2(-0.6, 7.0))], false, -0.03)

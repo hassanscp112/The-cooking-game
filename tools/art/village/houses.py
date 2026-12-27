@@ -72,6 +72,7 @@ def butcher(h):
     beam(p['wood'], up3(2.05, .86, d + .22), up3(.15, .86, d + .22), .46, .07)      # the board of the hatch
     lantern(p, up3(-.32, float(r.inn[0, 9][1]) - .18, d + .62))
     slab(p['stone'], up3(-1.55, -.02, d + .45), [1.9, .16, .9])
+    p.stops.append([up3(w + .42, 0, -.325), .36, None])
     stone_channel(p, up3(-w - .08, .98, -.325), up3(-w + .47, .95, -.325)), stone_channel(p, up3(w - .3, .86, -.325), up3(w + .75, .80, -.325))
     return p
 
@@ -236,7 +237,7 @@ def lantern(p, m, size=1.):
 def sleeper(h):
     """long and low; its straw hangs down over its eyes, and only over the door it is pushed up a little"""
     p, (w, d) = Pile(), half(h)
-    f = along(w, d, 1.42, .75, 4.15, .95, .85, .65, .45, [(1.35, 1.05, 1.02)], -.2, 1.45, .7)
+    f = along(w, d, 1.42, .75, 4.15, .95, .85, .65, .45, [(1.35, 1.25, 1.24)], -.2, 1.45, .7)
     def P(u, v):                                                     # and one end runs out into the tip of a nightcap
         t = np.minimum(u / .74, 1)
         x, y, z = f(t, v)
@@ -268,7 +269,7 @@ def bees(h):
     """round like a hive: rope upon rope of straw. Its door has a small hood of its own"""
     p, R = Pile(), h['round'] + h['wall']
     c = lambda q, t, k: np.tile(ONE, (len(q), 1))
-    y, path, rad = 1.75, [], []
+    y, path, rad = 2.02, [], []
     n = 11
     for i in range(n):                                               # each rope a bulge
         t0, t1 = i / n, (i + 1) / n
@@ -284,7 +285,7 @@ def bees(h):
     a0 = np.pi / 2
     da = .62 / R
     ks = np.concatenate([np.linspace(a0 + da, a0 + 2 * np.pi - da, 23)])
-    lo, hi = [[R * np.cos(k), -.7, R * np.sin(k)] for k in ks], [[R * np.cos(k), 2.3, R * np.sin(k)] for k in ks]
+    lo, hi = [[R * np.cos(k), -.7, R * np.sin(k)] for k in ks], [[R * np.cos(k), 2.55, R * np.sin(k)] for k in ks]
     P = np.stack([lo, hi], 1).astype(float)
     sheet(p['plaster'], P, P * [1, 0, 1])
     lo, hi = [[(R + .09) * np.cos(k), -.8, (R + .09) * np.sin(k)] for k in ks], [[(R + .09) * np.cos(k), .42, (R + .09) * np.sin(k)] for k in ks]
@@ -293,14 +294,14 @@ def bees(h):
     door(p, 0., 1.24, 2.05, R - .22, arch=.35)
     for x in (-.70, .70):
         beam(p['beam'], up3(x, -.1, R - .02), up3(x, 2.15, R - .02), .18, .18)
-    r = Hood(gable(.75, .55, 1.95, .85, .6, .3, .28, 1.5, 0, 0, (.5, .6, 0.)), 9, 9, .16, .03, 23)
+    r = Hood(gable(.75, .55, 2.16, .85, .6, .3, .28, 1.5, 0, 0, (.5, .6, 0.)), 9, 9, .16, .03, 23)
     q = Pile()
     r.put(q['straw']), r.hem(q['straw'], .09)
     q.bend(lambda v: v + [0, 0, R - .05])
     q.into(p, np.eye(4))
     quad_side(p, R + .02, 1.25, .1, .5, .5)
-    lantern(p, up3(.98, 1.95, R + .22), .8)
-    p.stops.append([up3(-R - .97, .6, .8), up3(-R - .1, .6, 2.6), .28])
+    lantern(p, up3(.98, 2.24, R + .22), .8)
+    p.stops.append([up3(-R - .97, 1.2, .8), up3(-R - .1, 1.2, 2.6), .28])
     slab(p['wood'], up3(-R - .55, .62, 1.7), [.5, .07, 2.4], .45)     # a bank with three real hives
     for x, z in ((-R - .72, 1.33), (-R - .38, 2.05)):                # its legs stand between the hives, never under one: with the board that would draw a cross
         slab(p['wood'], up3(x, .3, z), [.40, .60, .34], .45)

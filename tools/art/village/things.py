@@ -118,7 +118,8 @@ def cobbles():
     out, g = [], np.random.default_rng(3)
     end = at.road.s[-1]
     b0, b1 = (float(at.road.at([e])[0][0]) for e in (at._a, at._b))
-    cuts = [(.2, 9.), (9., 18.), (18., b0 - .1), (b1 + .1, 41.), (41., 52.), (52., 63.), (63., 74.), (74., 85.), (85., end - 1)]
+    part = lambda a, b, n: list(zip(np.linspace(a, b, n + 1)[:-1], np.linspace(a, b, n + 1)[1:]))
+    cuts = part(.2, b0 - .1, 4) + part(b1 + .1, end - 3.6, 10)
     for part, (s0, s1) in enumerate(cuts):
         s = Shape()
         town = s0 > b0
@@ -144,7 +145,8 @@ def channel(p):
     """two waters. One runs from the spring in the yard down beside the street and ends in a basin at the foot of it. The other comes out of the slope
     behind the gardens; a wooden trough on forked poles carries it over the beds and through the wall of the cold house, and from there it falls into the brook"""
     side = -np.sign(at.road.at([at.L['oven']['at']])[1][0])
-    ss = np.arange(45.6, 75.2, 1.15)
+    s0, s1 = (float(at.road.at([p])[0][0]) for p in ((109.4, 48.), (126.8, 57.4)))
+    ss = np.arange(s0, s1, 1.15)
     q = at.road.point(ss, np.full(len(ss), side * (at.HALF + .42)))
     y = at.height(q) + .02
     for a, b, ya, yb in zip(q[:-1], q[1:], y[:-1], y[1:]):
@@ -154,7 +156,7 @@ def channel(p):
     tube(p['iron'], [up3(e[0], y[0] + .08, e[1]), up3(e[0], y[0] + .085, e[1])], [.46, .01], 11, 2., plain, 0., 8, start=[1, 0, 0])
     p.stops.append([up3(e[0], 0, e[1]), .60, y[0] + .16])
     # the spring in the yard: a trough hewn from one stone
-    s = at.road.point(np.array([76.4]), np.array([side * (at.HALF + .55)]))[0]
+    s = at.road.point(np.array([s1 + 1.4]), np.array([side * (at.HALF + .55)]))[0]
     t = at.road.at([s])[0][0]
     d = unit(at.road.point(t + .5) - at.road.point(t - .5))
     f = up3(s[0], high(*s), s[1])
@@ -246,19 +248,21 @@ def wattle(p, line, tall, seed):
 
 
 def gardens(p):
-    """beds between the lane and the brook, and behind the grocery; each with its fence"""
+    """the kitchen garden behind the grocery, the field between lane and brook, and what each house grows for itself"""
     bars, g = [], np.random.default_rng(12)
-    for ring, seed in (([[63.3, 53.4], [64.2, 55.9], [68.2, 57.0], [71.8, 56.8], [72.2, 55.0]], 1), ([[86.4, 50.8], [88.6, 53.2], [87.0, 56.0], [84.6, 56.8]], 2), ([[79.0, 47.2], [79.6, 49.4], [82.4, 49.2]], 3)):
-        bars += wattle(p, ring, .62, seed)
-    for x, z, long, t in ((66.4, 54.75, 3.0, .14), (66.9, 55.95, 3.2, .14), (70.6, 55.4, 2.2, .05), (70.4, 56.4, 2.4, .05), (86.2, 53.0, 2.6, 1.9), (85.2, 54.4, 2.4, 1.9)):
-        y = high(x, z)
-        e = np.array([np.cos(t), np.sin(t)]) * (long / 2 - .3)
-        p.stops.append([up3(x - e[0], y - .10, z - e[1]), up3(x + e[0], y - .10, z + e[1]), .34])
-        slab(p['earth'], up3(x, y + .06, z), [long, .26, .78], -t)
-        for k in range(int(long / .42)):
-            u = -long / 2 + .3 + k * .42
-            q = up3(x + np.cos(t) * u, y + .16, z + np.sin(t) * u)
-            stone(p['moss'], q, np.array([.34, .30, .34]) * (.8 + .4 * g.random()), int(g.integers(1e6)), 1., None, .1, 9)
+    for i, (tall, *line) in enumerate(at.L['fences']):
+        bars += wattle(p, line, tall, i + 1)
+    for x, z, long, t in at.L['beds']:
+        d = np.array([np.cos(t), np.sin(t)])
+        n = max(1, int(round(long / 3.)))
+        for i in range(n):                                           # in pieces, each lies as the ground does there
+            a, b = (np.array([x, z]) + d * long * (k / n - .5) for k in (i, i + 1))
+            ya, yb = high(*a), high(*b)
+            p.stops.append([up3(a[0], ya - .10, a[1]), up3(b[0], yb - .10, b[1]), .34])
+            beam(p['earth'], up3(a[0], ya + .05, a[1]), up3(b[0], yb + .05, b[1]), .80, .28)
+        for k in range(int(long / .46)):
+            q = np.array([x, z]) + d * (-long / 2 + .3 + k * .46)
+            stone(p['moss'], up3(q[0], high(*q) + .20, q[1]), np.array([.36, .34, .36]) * (.75 + .5 * g.random()), int(g.integers(1e6)), 1., None, .1, 7)
     return bars
 
 
@@ -294,6 +298,8 @@ def risers(p):
     """the stepped passage and the lane's first metres: flat stones as treads. And the stone at the brook where water is fetched"""
     o = at.L['dip']
     slab(p['stone'], up3(o['at'][0], o['high'] - .05, o['at'][1]), [1.05, .16, .90], np.radians(o['turn']))
+    for i, (x, z, r) in enumerate(at.FORD):                          # and those one crosses the brook on, up at the hill path
+        tube(p['stone'], [up3(x, y, z) for y in (at.WET - .7, at.FORD_HIGH - .05, at.FORD_HIGH)], [r * 1.05, r, r * .86], 8, 2., plain, .02, 40 + i, start=[1, 0, 0], close=True)
     s = np.arange(.3, at.steps.s[-1] - .2, .62)
     g = np.random.default_rng(9)
     for x in s:
@@ -302,68 +308,146 @@ def risers(p):
         slab(p['stone'], up3(q[0], high(*q) - .03, q[1]), [.56, .16, 1.45 + .15 * g.random()], -np.arctan2(d[1], d[0]) + g.normal() * .04, ONE * [.75 + .25 * g.random(), 1, 1, 1])
 
 
-def far_gate():
-    """the road to the bigger places goes on behind a gate of pointed trunks like the camp's. It stays shut for now"""
-    p, w = Pile(), np.array(at.L['way_on']['at'])
-    s0 = float(at.road.at([w])[0][0])
-    g = np.random.default_rng(14)
-    y0 = high(*at.road.point(s0))
-    x = -3.6
-    while x < 3.6:
-        big = abs(abs(x) - 1.95) < .12
-        r = .22 if big else .11 + .035 * g.random()
-        q = at.road.point(s0 + g.normal() * .02, x + r)
-        y = high(*q)
-        top = y0 + (3.1 if big else 2.35 + .28 * np.cos(x) + .1 * g.random())
-        if top > y + .4:
-            tube(p['bark'], [up3(q[0], y - .3, q[1]), up3(q[0], (y + top) / 2, q[1]), up3(q[0], top, q[1])], [r, r * .97, r * .9], 7, 2., plain, .05, int(g.integers(1e6)), close=True)
-        x += 2 * r - .004
-    for s in (-1, 1):
-        q = at.road.point(s0 - .34, s * 1.9)
-        lantern(p, up3(q[0], y0 + 2.75, q[1]))
+def unfinished():
+    """the road goes on, but the bridge over the ravine is still being built: both ends stand, and between them hangs one rope with a basket"""
+    p, g = Pile(), np.random.default_rng(14)
+    e = at.road.s[-1]
+    o = at.road.point(e - 2.6)                                       # where the deck begins
+    d = unit(at.road.point(e) - at.road.point(e - 1.))
+    n = np.array([-d[1], d[0]])
+    y0 = float(at.road_high(e))
+    P = lambda x, y, z: up3(o[0] + d[0] * x + n[0] * z, y0 + y, o[1] + d[1] * x + n[1] * z)
+    turn = -np.arctan2(d[1], d[0])
+    wide = 1.5
+    F = np.array(at.L['road_far'][0]) - o
+    F = float(F @ d)                                                 # and where the far side begins
+    for x0, x1, planks, s in ((-.6, 7.2, 4.6, 1), (F + .6, F - 5.0, F - 2.6, -1)):
+        for z in (-wide * .72, wide * .72):                           # two trunks reach out over the edge
+            post(p['beam'], P(x0, -.24, z), P(x1 - s * .5 * (z > 0), -.20, z), .17, int(z * 9) + 60)
+        for i in range(int(abs(planks - x0) / .27)):
+            x = x0 + s * (i + .5) * .27
+            slab(p['wood'], P(x, -.02 + .008 * (i * 5 % 3), .04 * (i * 7 % 3 - 1)), [.25, .08, 2 * wide + .2], turn, ONE * [.8 + .06 * (i * 7 % 4), 1, 1, 1])
+        for z in (-wide - .12, wide + .12):                           # posts that lean into the wall of the ravine and carry them
+            post(p['beam'], P(x0 + s * 1.6, -6.2, z * 1.1), P(x0 + s * 4.4, -.16, z * .72), .15, int(z * 5) + 40)
+        a = P(x0 + s * .5, 0, wide + .5)
+        post(p['bark'], a - [0, 1., 0], a + [0, 2.5, 0], .13, 21 + s, 7)       # the rope's post
+    a, b = P(-.1, 2.45, wide + .5), P(F + .1, 2.45, wide + .5)
+    k = np.linspace(0, 1, 15)
+    rope = np.stack([a + (b - a) * q - [0, 1.25 * np.sin(np.pi * q), 0] for q in k])
+    tube(p['cloth'], rope, np.full(15, .022), 4, 2., plain)
+    m = rope[5]
+    for q in (-.18, .18):
+        post(p['cloth'], m, m + up3(d[0] * q, -.55, d[1] * q), .012, 3, 3)
+    tube(p['wood'], [m - [0, y, 0] for y in (.52, .56, .92, .94)], [.34, .36, .27, .02], 9, 2., plain, .02, 5, start=[1, 0, 0])
+    tube(p['bark'], [P(-1.9, .20, -1.75), P(-1.9, .20, 0), P(-1.9, .20, 1.85)], [.21, .21, .19], 8, 2., plain, .03, 70, close=True)      # a trunk for it lies across the road
+    p.stops.append([P(-1.9, .20, -1.7), P(-1.9, .20, 1.8), .21])
+    for i, (z, y) in enumerate(((3.0, .22), (3.46, .21), (3.92, .22), (3.22, .60), (3.68, .60), (3.45, .97))):      # and more of them in a pile
+        tube(p['bark'], [P(-6.0 + .15 * (i % 2), y, z), P(-3.6, y, z), P(-1.4 - .2 * (i % 3), y, z)], [.22, .215, .20], 8, 2., plain, .03, 71 + i, close=True)
+    for z in (3.1, 3.8):
+        p.stops.append([P(-5.8, .7, z), P(-1.6, .7, z), .42])
+    for i in range(7):                                               # and a heap of planks beside it
+        slab(p['wood'], P(-3.6 + .05 * (i * 3 % 4), .05 + .085 * i, -3.0 + .04 * (i * 5 % 3)), [2.6, .07, .9 - .05 * i], turn + .05 * (i % 3 - 1), ONE * [.75 + .06 * (i * 7 % 4), 1, 1, 1])
+    p.stops.append([P(-4.6, .4, -3.0), P(-2.6, .4, -3.0), .46])
     return p
+
+
+FINE = 24.                                                     # so many metres past where feet end the ground is made of small pieces, then of big ones
+
+
+def _far_road():
+    return at.Line(at.curve(np.array(at.L['road_far'], float), 1.))
+
+
+def _trod(q, rag=0.):
+    """how trodden the earth is"""
+    w = lambda line, a, b: 1 - step(a, b, np.abs(line.at(q)[1]) + rag)
+    return np.maximum.reduce([w(at.road, at.HALF - .1, at.HALF + 1.2), w(at.lane, .7, 1.5), w(at.steps, .6, 1.3), w(at.hill, .45, 1.1), w(_far_road(), 1.3, 2.3)]
+                             + [1 - step(-.4, .7, at.box(q, f['at'], np.array(f['half']), f['turn']) + rag) for f in at.L['places'] if f['name'] not in ('green', 'lookout')]
+                             + [1 - step(.3, 1.4, at.of_house(q, h) + rag) for h in at.L['houses']])
 
 
 def ground():
     """the earth: fine where one walks. Corner colour: shade, trodden earth, moss"""
     g = np.random.default_rng(2)
-    q = np.concatenate([(np.stack(np.meshgrid(np.arange(16, 108, .55), np.arange(24, 66, .55)), 2).reshape(-1, 2)) + g.random((168 * 77, 2)) * .3])
+    def net(d, x0, x1, z0, z1):
+        n = np.stack(np.meshgrid(np.arange(x0, x1, d), np.arange(z0, z1, d)), 2).reshape(-1, 2)
+        return n + g.random(n.shape) * d * .55
+    q = net(.6, 14, 158, 4, 102)
     lim = at.bounds(q)
-    q = q[(lim < 1.6)]
-    far = np.stack(np.meshgrid(np.arange(at.X0, at.X1, 1.5), np.arange(at.Z0, at.Z1, 1.5)), 2).reshape(-1, 2) + g.random((70 * 39, 2)) * .8
-    fl = at.bounds(far)
-    q = np.concatenate([q, far[(fl >= 1.6) & (fl < 24)]])
+    ways = np.min([np.abs(l.at(q)[1]) for l in (at.road, at.lane, at.steps, at.hill)] + [at.of_house(q, h) for h in at.L['houses']] + [np.abs(at.water(q)) - .5], 0)
+    mid, far = net(1.15, 14, 158, 4, 102), net(1.9, at.X0, at.X1, at.Z0, at.Z1)
+    lm, lf = at.bounds(mid), at.bounds(far)
+    q = q[(lim < 1.8) & (ways < 2.6)]
+    q = np.concatenate([q, mid[(lm < 2.6) & (cKDTree(q).query(mid)[0] > .75)]])
+    q = np.concatenate([q, far[(lf >= 2.2) & (lf < at_edge(far)) & (cKDTree(q).query(far)[0] > 1.1)]])
     more = []
-    for line, half in ((at.road, at.HALF), (at.lane, at.L['lane']['wide'] / 2)):
+    for line, half in ((at.road, at.HALF), (at.lane, at.L['lane']['wide'] / 2), (at.hill, at.L['hill']['wide'] / 2)):
         s = np.arange(0, line.s[-1], .6)
         more += [line.point(s, np.full(len(s), b)) for b in (-half - .9, -half - .15, -half * .5, half * .5, half + .15, half + .9)]
     s = np.arange(0, at.brook.s[-1], .7)
     more += [at.brook.point(s, np.full(len(s), b)) for b in (-2.2, -1.5, -1.0, -.4, .4, 1.0, 1.5, 2.2)]
+    s = np.arange(0, at.ravine.s[-1], 1.8)
+    half = at.L['ravine']['half']
+    more += [at.ravine.point(s, np.full(len(s), b * k)) for b in (-1, 1) for k in (half - 1., half + .6, half + 2.2, half + 3.6, half + 4.8)]
     for h in at.L['houses']:
         o = np.array(h['inside']) / 2 + h['wall'] + .35
         e = np.concatenate([[[x, z] for x in np.linspace(-o[0], o[0], 12) for z in (-o[1], o[1])], [[x, z] for x in (-o[0], o[0]) for z in np.linspace(-o[1], o[1], 10)]])
         more += [at.outof(h['at'], h['turn'], e), at.outof(h['at'], h['turn'], e * (1 + 1.1 / o))]
     more = np.concatenate(more)
-    more = more[(more[:, 0] > at.X0) & (more[:, 0] < at.X1) & (more[:, 1] > at.Z0) & (more[:, 1] < at.Z1)]
-    q = np.concatenate([more, q[cKDTree(more).query(q)[0] > .28]])
+    more = more[(more[:, 0] > at.X0) & (more[:, 0] < at.X1) & (more[:, 1] > at.Z0) & (more[:, 1] < at.Z1) & (at.bounds(more) < at_edge(more) - 1.)]
+    q = np.concatenate([more, q[cKDTree(more).query(q)[0] > .3]])
     a = at.ahead(q)
-    q = q[(a > at.SEAM - 1.5) & (q[:, 0] > 9)]
+    q = q[(a > at.SEAM - 1.5) & (q[:, 0] > 9) | (q[:, 0] > 41)]
     y = at.height(q, feet=False)
     for h in at.L['houses']:                                          # nothing of the earth looks through a floor
         if h.get('shop'):
             y = np.where(at.of_house(q, h) < .05, np.minimum(y, h['high'] - .12), y)
+    v, t = _skin(q, y, 6.)
+    rag = .8 * (at.N1.fbm(at.lift(q, 5.), .8, 3) - .5) + .3 * (at.N2.fbm(at.lift(q, 5.), 2.4, 2) - .5)
+    wet = 1 - step(.1, .9, at.water(q) + rag)
+    rock = step(-2.6, -4.2, y)                                        # down in the ravine
+    s = Shape()
+    s.mesh(v, t, q / 2., np.stack([np.ones(len(q)), np.maximum.reduce([_trod(q, rag), wet, rock]), 0 * y, 0 * y], 1))
+    return s
+
+
+def at_edge(q):
+    """the wood in the west and the ravine in the east are fine a little further out"""
+    q = np.atleast_2d(q)
+    return FINE + 12. * (q[:, 0] > 150)
+
+
+def _skin(q, y, most):
     t = Delaunay(q).simplices
     v = np.stack([q[:, 0], y, q[:, 1]], 1)
     n = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
     t = np.where((n[:, 1] < 0)[:, None], t[:, ::-1], t)
-    long = np.linalg.norm(q[t] - np.roll(q[t], 1, 1), axis=2).max(1)
-    t = t[long < 5]
-    rag = .8 * (at.N1.fbm(at.lift(q, 5.), .8, 3) - .5) + .3 * (at.N2.fbm(at.lift(q, 5.), 2.4, 2) - .5)
-    trod = np.maximum.reduce([1 - step(at.HALF - .1, at.HALF + 1.2, np.abs(at.road.at(q)[1]) + rag), 1 - step(.7, 1.5, np.abs(at.lane.at(q)[1]) + rag), 1 - step(.6, 1.3, np.abs(at.steps.at(q)[1]) + rag)]
-                             + [1 - step(-.4, .7, at.box(q, f['at'], np.array(f['half']), f['turn']) + rag) for f in at.L['places']] + [1 - step(.3, 1.4, at.of_house(q, h) + rag) for h in at.L['houses']])
-    wet = 1 - step(.1, .9, at.water(q) + rag)
+    return v, t[np.linalg.norm(q[t] - np.roll(q[t], 1, 1), axis=2).max(1) < most]
+
+
+def hills():
+    """the land nobody comes to yet, in big pieces: it begins under the edge of the fine ground"""
+    g = np.random.default_rng(5)
+    n = np.stack(np.meshgrid(np.arange(-70, 330, 6.5), np.arange(-150, 260, 6.5)), 2).reshape(-1, 2)
+    n = n + g.random(n.shape) * 3.6
+    lim = at.bounds(n)
+    r = np.hypot(n[:, 0] - 96, n[:, 1] - 56)
+    n = n[(lim > at_edge(n) - 6) & (r < 215) & ((r < 120) | (g.random(len(n)) < .6))]
+    s = np.arange(0, 1, .008)
+    f = _far_road()
+    s = np.arange(0, f.s[-1], 2.4)
+    way = np.concatenate([f.point(s, np.full(len(s), b)) for b in (-3.4, -1.5, 1.5, 3.4)])
+    way = way[at.bounds(way) > at_edge(way) - 6]
+    q = np.concatenate([way, n[cKDTree(way).query(n)[0] > 3.]])
+    q = q[(at.camp.bounds(q) > 20) | (at.ahead(q) > 14) | (q[:, 0] > 41)]
+    lim = at.bounds(q)
+    y = at.height(q, feet=False) - .7 * step(at_edge(q) + 2, at_edge(q) - 5, lim)
+    v, t = _skin(q, y, 26.)
+    m = q[t].mean(1)
+    t = t[at.bounds(m) > at_edge(m) - 6.5]
+    d = np.abs(f.at(q)[1])
     s = Shape()
-    s.mesh(v, t, q / 2., np.stack([np.ones(len(q)), np.maximum(trod, wet), 0 * trod, 0 * trod], 1))
+    s.mesh(v, t, q / 4., np.stack([np.ones(len(q)), (1 - step(1.4, 2.4, d)) * (f.at(q)[0] > .1), 0 * y, 0 * y], 1))
     return s
 
 
@@ -378,14 +462,22 @@ def brook_skin():
 
 def yard_things(p):
     """a few lanterns where no house gives light, and blocks to sit on"""
+    (x0, z0, turn, tall), (x1, z1, *_) = at.L['view']                 # the bench on the hill: a thick plank on two stones, one looks over the whole village
+    a, b = np.array([x0, z0]), np.array([x1, z1])
+    m, e = (a + b) / 2, unit(b - a)
+    y = high(*m)
+    slab(p['wood'], up3(m[0], y + tall - .05, m[1]), [2.3, .10, .44], np.radians(turn))
+    for k in (-.72, .72):
+        slab(p['field'], up3(m[0] + e[0] * k, y + tall / 2 - .15, m[1] + e[1] * k), [.36, tall + .1, .38], np.radians(turn))
+    p.stops.append([up3(*(m - e * .9)[[0]], y + tall - .22, (m - e * .9)[1]), up3((m + e * .9)[0], y + tall - .22, (m + e * .9)[1]), .24])
     for i in (0, 3):                                                 # the other two seats are the oven's shelf and the sleeper's bench
         x, z, turn, tall = at.L['seats'][i]
         y = high(x, z)
         tube(p['bark'], [up3(x, y + k, z) for k in (-.1, .1, tall)], [.25, .23, .24], 9, 2., plain, .05, 90 + i, start=[1, 0, 0], close=True)
         p.stops.append([up3(x, 0, z), .24, y + tall])
-    for x, z in ((74.2, 51.6), (63.6, 47.4), (83.2, 48.2)):
+    for x, z in at.L['lamps']:
         y = high(x, z)
         p.stops.append([up3(x, 0, z), .10, None])
-        post(p['bark'], up3(x, y - .3, z), up3(x + .04, y + 2.25, z), .07, int(x), 6)
-        beam(p['bark'], up3(x + .04, y + 2.2, z), up3(x + .42, y + 2.32, z), .06)
-        lantern(p, up3(x + .40, y + 2.24, z), .85)
+        post(p['bark'], up3(x, y - .3, z), up3(x + .04, y + 2.45, z), .07, int(x), 6)
+        beam(p['bark'], up3(x + .04, y + 2.4, z), up3(x + .42, y + 2.52, z), .06)
+        lantern(p, up3(x + .40, y + 2.44, z), .85)

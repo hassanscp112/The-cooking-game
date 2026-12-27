@@ -80,7 +80,7 @@ func _process(dt: float) -> void:
 	things.fan.at = _across()
 	super(dt)
 	if not visible:
-		_leaves.visible = global_position.distance_to(_eyes()) < HIDES
+		_leaves.visible = global_position.distance_to(_eyes()) < HIDES * (1.0 + Night.open)
 		return
 	_leaves.visible = true
 	for i in LEAVES:

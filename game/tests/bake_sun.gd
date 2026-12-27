@@ -34,7 +34,8 @@ void fragment() {
 func _ready() -> void:
 	var spot := Village.SPOT if "village" in OS.get_cmdline_user_args() else {}
 	var view := SubViewport.new()
-	view.size = Sun.DOTS
+	var dots: Vector2i = spot.get("dots", Sun.DOTS)
+	view.size = dots
 	view.own_world_3d = true
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(view)
@@ -59,7 +60,7 @@ func _ready() -> void:
 	for n: GeometryInstance3D in place.find_children("*", "GeometryInstance3D", true, false):
 		var was := n.material_override as ShaderMaterial
 		var kind: String = was.shader.resource_path.get_file() if was else ""
-		if kind in ["land.gdshader", "world.gdshader", "village.gdshader"] and not String(n.name).begins_with("Ground") and n.name != "Lantern_Glow":
+		if kind in ["land.gdshader", "world.gdshader", "village.gdshader"] and not String(n.name).get_slice("_", 0) in ["Ground", "Hills"] and n.name != "Lantern_Glow":
 			n.material_override = hard
 		elif kind == "leaf.gdshader":
 			n.material_override = leafy
@@ -69,7 +70,7 @@ func _ready() -> void:
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	view.add_child(cam)
 	cam.make_current()
-	var all := Image.create(Sun.DOTS.x * Sun.SIDE, Sun.DOTS.y * Sun.SIDE, false, Image.FORMAT_L8)
+	var all := Image.create(dots.x * Sun.SIDE, dots.y * Sun.SIDE, false, Image.FORMAT_L8)
 	for i in Sun.STEPS:
 		var b := Sun.side_of(Sun.to(Sun.way_of(i)))
 		var k := Sun.box_of(i, spot)
@@ -79,7 +80,7 @@ func _ready() -> void:
 		# the picture is square, what it covers is not: the shapes are squeezed instead of the camera
 		var size := Vector2(k[1] - k[0], k[3] - k[2])
 		var mid := Vector3((k[0] + k[1]) * 0.5, (k[2] + k[3]) * 0.5, 0.0)
-		view.get_child(0).transform = Transform3D(Basis.from_scale(Vector3(float(Sun.DOTS.x) / Sun.DOTS.y / size.x, 1.0 / size.y, 0.01)), Vector3.ZERO) \
+		view.get_child(0).transform = Transform3D(Basis.from_scale(Vector3(float(dots.x) / dots.y / size.x, 1.0 / size.y, 0.01)), Vector3.ZERO) \
 			* Transform3D(b.transposed(), b.transposed() * -(spot.get("middle", Sun.MIDDLE) as Vector3) - mid)
 		cam.transform = Transform3D(Basis(), Vector3(0, 0, 5))
 		cam.near = 0.01
@@ -93,7 +94,7 @@ func _ready() -> void:
 			await RenderingServer.frame_post_draw
 		var im := view.get_texture().get_image()
 		im.convert(Image.FORMAT_L8)
-		all.blit_rect(im, Rect2i(Vector2i.ZERO, Sun.DOTS), Vector2i(Sun.cell(i)) * Sun.DOTS)
+		all.blit_rect(im, Rect2i(Vector2i.ZERO, dots), Vector2i(Sun.cell(i)) * dots)
 		var h := im.get_data()
 		var free := 0
 		for v in h:

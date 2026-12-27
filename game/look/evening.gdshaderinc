@@ -20,6 +20,7 @@ uniform vec3 air_glow = vec3(0.0);                           // and into this to
 uniform vec4 people[12];                                     // whoever stands or sits about: the place on the ground, and how tall
 uniform int people_n = 0;
 uniform vec4 haze = vec4(6.0, 34.0, 0.8, 0.0);               // where it begins, where it is all there, how it grows, and the mist on the ground
+uniform vec4 open_land = vec4(0.0, 0.0, 0.0, 1.0);           // out of the wood one sees further: how much later the haze begins and is all there, and over which x the wood ends
 
 const vec3 WARM = vec3(1.0, 1.14, 1.42);                     // further off the light is less red than the flames themselves
 
@@ -105,7 +106,8 @@ vec3 past_people(vec3 at) {
 vec4 air_to(vec3 at, vec3 eye) {
 	vec3 to = at - eye;
 	float d = length(to);
-	float far = pow(smoothstep(haze.x, haze.y, d), haze.z);
+	float open = smoothstep(open_land.z, open_land.w, at.x);
+	float far = pow(smoothstep(haze.x * (1.0 + open_land.x * open), haze.y * (1.0 + open_land.y * open), d), haze.z);
 	float low = haze.w * (1.0 - exp(-d * 0.11)) * smoothstep(2.4, -0.4, at.y + 0.35 * sin(at.x * 0.45 + TIME * 0.10) + 0.25 * sin(at.z * 0.6 - TIME * 0.13));
 	vec3 c = min(air + air_glow * pow(max(dot(to / d, sun_to), 0.0), 5.0), vec3(1.0));
 	return vec4(pow((c + 0.055) / 1.055, vec3(2.4)), 1.0 - (1.0 - far) * (1.0 - low));

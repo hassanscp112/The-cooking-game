@@ -1,44 +1,286 @@
 {
- "note": "The first village, in metres of the same world as the camp: [x, z], x to the east, z to the south. One street climbs from the roofed bridge over the brook, past the butcher, the grocery and the bread oven, to the gear maker at the top; a garden lane leads back down behind the houses, and between grocery and washer a stepped passage joins the two. Move things here, then run build.py.",
+ "note": "The first village and the land it lies in, in metres of the same world as the camp: [x, z], x to the east, z to the south. From the camp's east gate the road runs 25 m through the wood, comes out on a small height with the whole hollow before it, goes down over the brook on a roofed bridge and climbs past butcher, green, grocery and bread oven to the gear maker's yard. Behind that a ravine cuts the land; the bridge over it is not finished yet, and the road goes on beyond, to the bigger places. A garden lane runs behind the houses in the south, a hill path in the north leads to a lookout and back to the wood. Between two houses lie 7 m and more. Move things here, then run build.py.",
  "frame": "A house's own frame: zero on the floor in the middle of the inside, +z out of the front door, +x to the right for somebody who stands in the street and looks at the front. turn is rotation.y in degrees. inside: along x, along z. high: the floor above the world's zero, level with the threshold. openings: side, from and to along the wall in that frame, low and high above the floor.",
  "road_half": 1.5,
- "road": [[22.6, 37.2], [24.6, 41.2], [27.8, 45.2], [32.4, 47.8], [37.6, 48.9], [43.4, 48.3], [49.8, 46.9], [53.6, 45.6], [57.6, 44.9], [61.4, 43.0], [64.6, 39.6], [68.6, 37.0], [74.4, 35.9], [80.2, 37.0], [84.6, 40.2], [86.6, 44.6], [89.0, 49.4], [93.6, 52.6], [99.0, 53.6], [105.0, 52.0]],
- "road_high_note": "how high the road lies: [metres along it from its first point, height]",
- "road_high": [[0, 1.19], [18, 1.05], [23, 1.35], [31, 1.35], [36, 1.20], [41, 1.40], [47, 2.05], [52, 2.75], [57, 3.10], [63, 3.40], [69, 4.30], [73, 4.95], [77, 5.20], [84, 5.25], [92, 5.7], [104, 6.4]],
- "bridge": {"from": [43.3, 48.35], "to": [49.9, 46.85], "wide": 2.7},
- "lane": {"wide": 1.9, "line": [[86.0, 45.0], [84.8, 48.8], [80.6, 52.0], [74.6, 53.2], [68.0, 52.2], [62.8, 49.6], [59.8, 46.2]], "high": [[0, 5.2], [5, 4.6], [12, 3.7], [20, 2.75], [28, 1.95], [34, 1.55], [38, 1.45]]},
- "steps": {"wide": 1.7, "line": [[72.6, 37.4], [74.2, 40.6], [75.6, 44.0], [76.2, 48.2], [76.2, 52.4]], "high": [[0, 3.2], [5, 3.2], [9.5, 3.55], [13, 3.3], [16, 3.0]]},
- "dip": {"at": [49.45, 52.05], "turn": -70, "high": 0.10},
- "trough": {"from": [68.9, 54.0]},
- "brook": {"half": 1.1, "level": -0.15, "line": [[53.0, 22.0], [50.0, 28.0], [47.2, 34.0], [46.2, 41.0], [46.7, 47.6], [47.6, 52.0], [50.2, 55.8], [55.0, 58.2], [61.0, 60.2], [68.0, 63.4], [75.0, 68.0]]},
+ "road": [ [22.6, 37.2], [24.6, 41.2], [28.0, 45.4], [33.0, 48.6], [39.0, 50.4], [46.0, 51.4], [53.0, 52.6], [59.0, 53.8], [67.5, 55.4], [74.0, 55.2], [80.5, 53.0], [87.0, 49.9], [93.5, 47.6], [100.5, 46.6], [108.0, 47.2], [115.5, 49.6], [122.5, 53.4], [128.0, 58.6], [131.0, 65.0], [134.5, 71.5], [140.5, 76.4], [148.5, 79.0], [157.0, 79.8] ],
+ "road_high_note": "how high the road lies at the places next to it: [x, z, height]",
+ "road_high": [ [22.6, 37.2, 1.19], [25.5, 42.5, 1.3], [31, 47.6, 2.1], [37, 49.9, 3.0], [42, 50.9, 3.35], [46, 51.4, 3.1], [52, 52.4, 2.0], [58, 53.6, 1.15], [60.2, 54.0, 1.1], [68.0, 55.5, 1.1], [74, 55.2, 1.4], [80.5, 53, 1.9], [87, 49.9, 2.5], [93.5, 47.6, 2.95], [100.5, 46.6, 3.2], [108, 47.2, 3.6], [115.5, 49.6, 4.3], [122.5, 53.4, 5.0], [128, 58.6, 5.5], [131, 65, 5.6], [134.5, 71.5, 5.5], [140.5, 76.4, 5.6], [148.5, 79, 5.9], [157, 79.8, 6.0] ],
+ "bridge": {
+  "from": [59.6, 53.93],
+  "to": [67.6, 55.41],
+  "wide": 2.7
+ },
+ "lane": {
+  "wide": 1.9,
+  "line": [ [130.6, 64.6], [127.4, 68.6], [121.0, 70.8], [113.0, 70.6], [105.0, 68.8], [97.0, 68.4], [89.6, 67.6], [84.8, 64.0], [82.6, 58.6], [80.6, 53.2] ],
+  "high": [ [130.6, 64.6, 5.6], [127.4, 68.6, 5.2], [121, 70.8, 4.5], [113, 70.6, 3.8], [105, 68.8, 3.1], [97, 68.4, 2.5], [89.6, 67.6, 2.0], [84.8, 64, 1.75], [82.6, 58.6, 1.7], [80.6, 53.2, 1.9] ]
+ },
+ "steps": {
+  "wide": 1.7,
+  "line": [ [106.0, 47.2], [105.6, 52.0], [105.9, 57.6], [106.6, 63.0], [106.4, 69.0] ],
+  "high": [ [106, 47.2, 3.5], [105.6, 51, 3.7], [105.9, 57.6, 4.0], [106.6, 63, 3.6], [106.4, 69, 3.2] ]
+ },
+ "hill": {
+  "note": "the path over the hill: from the green past the hives to the lookout, and down through the edge of the wood to the road",
+  "wide": 1.5,
+  "line": [ [103.4, 42.0], [104.6, 36.4], [104.0, 30.4], [101.4, 24.6], [96.0, 20.6], [89.4, 18.4], [82.0, 19.0], [75.0, 22.0], [68.6, 26.4], [63.8, 29.6], [59.0, 31.4], [53.0, 34.6], [47.6, 40.0], [43.4, 45.6], [40.6, 50.4] ],
+  "high": [ [103.4, 42, 3.3], [104.6, 36.4, 3.5], [104, 30.4, 4.6], [101.4, 24.6, 6.0], [96, 20.6, 7.4], [89.4, 18.4, 8.0], [82, 19, 6.6], [75, 22, 4.0], [68.6, 26.4, 1.3], [65.4, 28.6, 0.35], [61.6, 30.4, 0.35], [59, 31.4, 0.9], [53, 34.6, 2.2], [47.6, 40, 3.0], [43.4, 45.6, 3.4], [40.6, 50.4, 3.35] ]
+ },
+ "dip": {
+  "at": [67.55, 60.6],
+  "turn": -78,
+  "high": 0.1
+ },
+ "trough": {
+  "from": [92.6, 71.6]
+ },
+ "brook": {
+  "half": 1.1,
+  "level": -0.15,
+  "line": [ [58.0, 2.0], [60.5, 12.0], [62.8, 22.0], [63.4, 29.6], [62.0, 38.0], [62.6, 46.6], [63.6, 54.7], [65.2, 62.0], [68.6, 69.6], [75.0, 75.6], [84.0, 80.0], [95.0, 83.6], [108.0, 87.4], [122.0, 92.6], [136.0, 98.6], [148.0, 103.0], [160.0, 106.0] ]
+ },
+ "ravine": {
+  "note": "it cuts the land in the east; how deep its floor lies",
+  "half": 5.5,
+  "floor": -7.5,
+  "line": [ [186, -20], [176, 8], [169, 30], [165.5, 50], [164.5, 70], [165.5, 90], [163, 108], [154, 130], [140, 150] ]
+ },
  "places": [
-  {"name": "foot", "at": [56.6, 45.6], "half": [4.0, 2.4], "turn": 10, "high": 1.40},
-  {"name": "oven", "at": [70.4, 35.0], "half": [4.8, 3.6], "turn": 5, "high": 3.15},
-  {"name": "yard", "at": [87.4, 42.6], "half": [3.8, 5.4], "turn": 0, "high": 5.20}
+  {
+   "name": "foot",
+   "at": [75.6, 58.2],
+   "half": [5.0, 3.4],
+   "turn": 4,
+   "high": 1.42
+  },
+  {
+   "name": "green",
+   "at": [97.0, 41.6],
+   "half": [8.6, 3.8],
+   "turn": 6,
+   "high": 3.12
+  },
+  {
+   "name": "oven",
+   "at": [99.0, 36.6],
+   "half": [4.4, 3.4],
+   "turn": -8,
+   "high": 3.15
+  },
+  {
+   "name": "fore",
+   "at": [97.4, 51.6],
+   "half": [5.0, 3.0],
+   "turn": 4,
+   "high": 3.06
+  },
+  {
+   "name": "yard",
+   "at": [132.6, 59.4],
+   "half": [4.2, 6.4],
+   "turn": 0,
+   "high": 5.55
+  },
+  {
+   "name": "lookout",
+   "at": [89.6, 16.0],
+   "half": [3.0, 2.2],
+   "turn": 10,
+   "high": 8.1
+  }
  ],
  "houses": [
-  {"name": "butcher", "shop": true, "at": [55.1, 52.0], "turn": 183, "inside": [5.4, 4.6], "wall": 0.45, "walls_high": 2.6, "high": 1.40,
-   "openings": [{"side": "front", "kind": "door", "from": -2.3, "to": -0.8, "low": 0, "high": 2.35}, {"side": "front", "kind": "hatch", "from": 0.2, "to": 2.0, "low": 0.9, "high": 2.1},
-    {"side": "left", "kind": "water", "from": -0.46, "to": -0.19, "low": 0.84, "high": 1.12}, {"side": "right", "kind": "water", "from": -0.46, "to": -0.19, "low": 0.78, "high": 1.06}],
-   "keeper": [0.2, -1.42, 0]},
-  {"name": "grocery", "shop": true, "at": [69.2, 43.8], "turn": 213, "inside": [6.4, 5.0], "wall": 0.30, "walls_high": 2.6, "high": 2.95,
-   "openings": [{"side": "front", "kind": "door", "from": -2.9, "to": -1.4, "low": 0, "high": 2.35}, {"side": "front", "kind": "hatch", "from": 0.5, "to": 2.9, "low": 0.9, "high": 2.1}],
-   "tree": [2.45, -1.75, 0.35], "keeper": [1.45, 1.0, -90]},
-  {"name": "gear", "shop": true, "at": [94.6, 42.4], "turn": 270, "inside": [9.0, 7.0], "wall": 0.30, "walls_high": 3.4, "ridge": 5.6, "high": 5.25,
-   "openings": [{"side": "front", "kind": "gate", "from": -2.4, "to": 0.6, "low": 0, "high": 2.8}, {"side": "front", "kind": "hatch", "from": 1.8, "to": 3.6, "low": 0.9, "high": 2.1}],
-   "keeper": [3.55, 0.8, -90], "chimney": [3.6, -2.75, 0.7]},
-  {"name": "keeper", "what": "the bridge keeper's narrow house, tall and leaning over the road", "at": [51.7, 40.3], "turn": -8, "inside": [3.8, 3.8], "wall": 0.30, "walls_high": 4.6, "high": 1.45},
-  {"name": "sleeper", "what": "long and low, its straw pulled down over its eyes", "at": [60.4, 36.4], "turn": 45, "inside": [8.0, 4.2], "wall": 0.30, "walls_high": 1.9, "high": 2.30},
-  {"name": "bees", "what": "the beekeeper's round house, itself a straw hive", "at": [76.8, 29.6], "turn": -8, "round": 2.7, "inside": [5.4, 5.4], "wall": 0.35, "walls_high": 2.0, "high": 3.75},
-  {"name": "two", "what": "two neighbours under one roof, one half combed and one half shaggy", "at": [86.0, 32.0], "turn": -28, "inside": [8.4, 4.4], "wall": 0.30, "walls_high": 2.4, "high": 4.90},
-  {"name": "washer", "what": "washes the village's hoods, they dry on lines behind the house", "at": [80.8, 43.4], "turn": 170, "inside": [4.4, 4.2], "wall": 0.30, "walls_high": 2.5, "high": 4.25}
+  {
+   "name": "butcher",
+   "shop": true,
+   "at": [75.4, 65.6],
+   "turn": 183,
+   "inside": [5.4, 4.6],
+   "wall": 0.45,
+   "walls_high": 2.6,
+   "high": 1.4,
+   "openings": [
+    {
+     "side": "front",
+     "kind": "door",
+     "from": -2.3,
+     "to": -0.8,
+     "low": 0,
+     "high": 2.35
+    },
+    {
+     "side": "front",
+     "kind": "hatch",
+     "from": 0.2,
+     "to": 2.0,
+     "low": 0.9,
+     "high": 2.1
+    },
+    {
+     "side": "left",
+     "kind": "water",
+     "from": -0.46,
+     "to": -0.19,
+     "low": 0.84,
+     "high": 1.12
+    },
+    {
+     "side": "right",
+     "kind": "water",
+     "from": -0.46,
+     "to": -0.19,
+     "low": 0.78,
+     "high": 1.06
+    }
+   ],
+   "keeper": [0.2, -1.42, 0]
+  },
+  {
+   "name": "grocery",
+   "shop": true,
+   "at": [97.6, 58.4],
+   "turn": 186,
+   "inside": [6.4, 5.0],
+   "wall": 0.3,
+   "walls_high": 2.6,
+   "high": 3.05,
+   "openings": [
+    {
+     "side": "front",
+     "kind": "door",
+     "from": -2.9,
+     "to": -1.4,
+     "low": 0,
+     "high": 2.35
+    },
+    {
+     "side": "front",
+     "kind": "hatch",
+     "from": 0.5,
+     "to": 2.9,
+     "low": 0.9,
+     "high": 2.1
+    }
+   ],
+   "tree": [2.45, -1.75, 0.35],
+   "keeper": [1.45, 1.0, -90]
+  },
+  {
+   "name": "gear",
+   "shop": true,
+   "at": [140.8, 60.0],
+   "turn": 270,
+   "inside": [9.0, 7.0],
+   "wall": 0.3,
+   "walls_high": 3.4,
+   "ridge": 5.6,
+   "high": 5.6,
+   "openings": [
+    {
+     "side": "front",
+     "kind": "gate",
+     "from": -2.4,
+     "to": 0.6,
+     "low": 0,
+     "high": 2.8
+    },
+    {
+     "side": "front",
+     "kind": "hatch",
+     "from": 1.8,
+     "to": 3.6,
+     "low": 0.9,
+     "high": 2.1
+    }
+   ],
+   "keeper": [3.55, 0.8, -90],
+   "chimney": [3.6, -2.75, 0.7]
+  },
+  {
+   "name": "keeper",
+   "what": "the bridge keeper's narrow house, tall and leaning over the road",
+   "at": [72.8, 46.4],
+   "turn": -8,
+   "inside": [3.8, 3.8],
+   "wall": 0.3,
+   "walls_high": 4.6,
+   "high": 1.55
+  },
+  {
+   "name": "sleeper",
+   "what": "long and low, its straw pulled down over its eyes",
+   "at": [84.4, 39.6],
+   "turn": 32,
+   "inside": [8.0, 4.2],
+   "wall": 0.3,
+   "walls_high": 1.9,
+   "high": 2.45
+  },
+  {
+   "name": "bees",
+   "what": "the beekeeper's round house, itself a straw hive",
+   "at": [111.6, 30.6],
+   "turn": 12,
+   "round": 2.7,
+   "inside": [5.4, 5.4],
+   "wall": 0.35,
+   "walls_high": 2.0,
+   "high": 4.75
+  },
+  {
+   "name": "two",
+   "what": "two neighbours under one roof, one half combed and one half shaggy",
+   "at": [124.2, 42.0],
+   "turn": -36,
+   "inside": [8.4, 4.4],
+   "wall": 0.3,
+   "walls_high": 2.4,
+   "high": 5.6
+  },
+  {
+   "name": "washer",
+   "what": "washes the village's hoods, they dry on lines behind the house",
+   "at": [114.6, 59.6],
+   "turn": 170,
+   "inside": [4.4, 4.2],
+   "wall": 0.3,
+   "walls_high": 2.5,
+   "high": 4.3
+  }
  ],
- "oven": {"at": [69.6, 31.6], "turn": 5, "r": 1.55, "high": 3.15},
- "hay": {"at": [81.4, 56.4], "turn": -12, "size": [4.6, 3.6], "high": 3.4},
- "way_on": {"note": "the road to the bigger places. A gate like the camp's, shut until there are any", "at": [94.4, 52.9]},
- "bounds": [[20.4, 30.9, 2.8], [24.6, 34.4, 2.6], [28.6, 39.4, 2.4], [33.4, 42.4, 2.2], [38.4, 43.2, 2.0], [42.4, 41.0, 1.6], [43.8, 36.0, 1.8], [46.0, 31.0, 2.4], [51.0, 31.0, 2.4], [53.6, 33.4, 2.2], [58.4, 31.0, 2.6], [64.6, 28.4, 3.0], [70.0, 27.2, 3.2], [76.0, 25.0, 3.2], [82.6, 25.6, 3.4], [90.0, 27.8, 3.4], [93.0, 33.0, 3.4], [94.6, 36.4, 3.2], [100.6, 36.8, 3.0], [101.0, 48.4, 2.6], [97.6, 50.2, 2.6], [96.2, 55.6, 2.4], [91.4, 55.8, 2.0], [87.4, 59.4, 1.6], [80.0, 61.2, 1.4], [73.0, 60.6, 1.2], [68.4, 61.4, 1.2], [62.0, 63.6, 1.6], [54.0, 61.4, 2.0], [47.8, 58.2, 2.2], [44.0, 53.6, 2.0], [40.0, 52.8, 2.0], [35.0, 52.4, 2.0], [29.6, 50.2, 2.2], [25.0, 46.4, 2.4], [21.4, 41.4, 2.6], [18.4, 36.2, 2.8], [16.8, 32.4, 2.8]],
+ "oven": {
+  "at": [99.0, 35.6],
+  "turn": -8,
+  "r": 1.55,
+  "high": 3.15
+ },
+ "hay": {
+  "at": [120.4, 78.4],
+  "turn": -12,
+  "size": [4.6, 3.6],
+  "high": 3.3
+ },
+ "way_on": {
+  "note": "the road to the bigger places ends at the ravine: the bridge over it is not finished",
+  "at": [153.6, 79.6]
+ },
+ "bounds_note": "where feet end: [x, z, how high the land goes up there]",
+ "bounds": [ [20.4, 30.9, 2.8], [25.8, 33.4, 2.4], [30.4, 36.8, 2.2], [34.0, 40.6, 2.2], [39.0, 37.6, 2.2], [44.0, 32.6, 2.4], [50.0, 27.2, 2.6], [56.0, 22.6, 2.8], [61.0, 18.6, 2.6], [67.0, 14.6, 2.8], [76.0, 10.4, 3.0], [86.0, 7.6, 2.6], [95.0, 8.4, 2.6], [102.0, 13.6, 1.8], [108.0, 20.0, 1.8], [116.0, 23.6, 2.2], [126.0, 27.6, 2.4], [136.0, 33.0, 2.4], [145.0, 39.0, 2.0], [152.0, 45.0, 0.9], [154.4, 52.0, 0.0], [153.6, 62.0, 0.0], [153.2, 72.0, 0.0], [153.6, 79.6, 0.0], [153.8, 88.0, 0.0], [151.6, 96.0, 0.6], [145.0, 97.6, 1.8], [134.0, 93.6, 2.2], [122.0, 88.6, 2.2], [108.0, 83.4, 2.0], [95.0, 79.8, 1.8], [84.0, 76.2, 1.8], [76.0, 76.4, 1.8], [69.6, 76.0, 2.0], [63.6, 70.4, 2.0], [60.0, 63.0, 2.0], [54.0, 58.8, 1.8], [46.0, 57.2, 1.8], [38.0, 56.4, 2.0], [31.0, 53.2, 2.2], [24.6, 48.8, 2.2], [19.9, 42.2, 2.4], [18.4, 36.2, 2.8], [16.8, 32.4, 2.8] ],
  "people_note": "for the shopkeepers' thread: seats as [x, z, turn in degrees, height of the seat], loops as places one after the other, tree: where leaves fall and get raked",
- "seats": [[67.9, 34.5, 17, 0.45], [71.46, 31.17, 103, 0.46], [61.12, 39.81, 45, 0.46], [58.2, 47.9, 180, 0.45]],
- "loops": {"round the houses": [[57.0, 45.4], [61.6, 42.8], [65.0, 39.2], [69.0, 36.4], [74.4, 35.8], [80.2, 37.0], [84.6, 40.4], [86.0, 44.6], [84.6, 48.8], [80.6, 52.0], [74.6, 53.2], [68.0, 52.2], [62.8, 49.6], [59.8, 46.4]], "short": [[69.8, 35.6], [73.0, 37.6], [74.4, 41.0], [75.6, 44.4], [76.2, 48.4], [75.8, 52.6], [68.0, 52.2], [62.8, 49.6], [59.8, 46.4], [61.6, 42.8], [65.0, 39.2]]},
- "raking": [70.6, 49.8]
+ "seats": [ [101.8, 40.0, -170, 0.45], [100.87, 35.0, 115, 0.46], [85.2, 43.4, 32, 0.46], [78.0, 60.9, 183, 0.45] ],
+ "view": [ [88.8, 14.9, 10, 0.45], [90.0, 14.7, 10, 0.45] ],
+ "loops": {
+  "round the houses": [ [78, 54.0], [84, 51.4], [90.5, 48.6], [97, 46.9], [104, 46.8], [111.5, 48.2], [119, 51.4], [125.4, 56.0], [129.6, 61.6], [129.4, 66.4], [124.4, 69.9], [117, 70.9], [109, 69.8], [101, 68.5], [93, 68.1], [87.0, 65.9], [83.6, 61.4], [81.9, 56.6] ],
+  "short": [ [104, 46.8], [105.6, 51.4], [105.9, 57.6], [106.6, 63.0], [106.2, 68.6], [99, 68.4], [91.4, 67.9], [86, 65], [83.2, 60.2], [81.6, 55.4], [84, 51.4], [90.5, 48.6], [97, 46.9] ],
+  "children": [[88.6, 48.0], [96.6, 45.6], [104.6, 45.4], [109.6, 43.6], [110.6, 39.0], [107.0, 33.0], [104.4, 26.6], [99.6, 22.6], [94.6, 24.6], [93.6, 30.6], [94.8, 36.4], [94.2, 42.2]]
+ },
+ "fences_note": "woven fences one steps over: [height, places ...]. walls: of loose stones. beds: [x, z, length, turn in radians]. lamps: posts with a lantern",
+ "fences": [[0.62, [94.8, 62.4], [95.0, 66.1], [101.0, 66.4], [104.0, 65.9], [104.3, 62.8]], [0.62, [98.6, 71.4], [98.4, 77.2], [105.6, 79.4], [113.4, 80.2], [115.0, 74.2]], [0.6, [121.4, 37.4], [118.8, 34.6], [122.4, 31.6], [127.4, 34.6]], [0.6, [114.0, 65.0], [117.8, 66.2], [120.0, 62.6]]],
+ "beds": [[99.4, 63.2, 7.2, 0.03], [99.4, 64.8, 7.2, 0.03], [106.6, 72.6, 12.0, 0.10], [106.4, 74.3, 12.4, 0.10], [106.2, 76.0, 12.8, 0.10], [106.0, 77.7, 11.6, 0.12], [122.0, 34.4, 3.4, 0.62], [124.4, 35.6, 3.0, 0.62], [116.8, 64.0, 3.0, -0.5]],
+ "walls": [[0.7, [77.2, 49.0], [80.4, 49.0], [83.2, 47.8]], [0.8, [109.4, 51.8], [109.9, 55.4], [109.5, 59.4]], [0.7, [106.8, 26.4], [109.4, 25.0], [113.6, 25.0], [116.4, 27.0]], [0.8, [135.6, 67.6], [139.6, 68.2], [144.0, 67.4]], [0.75, [154.1, 53.0], [153.9, 60.0], [153.5, 69.0], [153.6, 77.0]], [0.75, [153.9, 82.8], [154.0, 88.0], [152.4, 94.6]], [0.7, [86.4, 14.6], [86.8, 12.8], [88.4, 12.2]], [0.6, [79.0, 62.0], [80.4, 65.4], [80.2, 69.0]]],
+ "lamps": [[38.2, 47.7], [45.4, 53.6], [79.6, 56.8], [91.0, 50.6], [108.2, 44.8], [99.6, 70.2], [115.6, 72.6], [127.2, 66.2], [147.4, 76.2], [86.7, 20.3]],
+ "road_far": [[176.5, 79.6], [184.0, 78.0], [192.0, 72.6], [203.0, 69.4], [216.0, 70.6], [230.0, 65.0], [243.0, 54.0], [262.0, 47.0], [285.0, 45.0]],
+ "trees_note": "the ones that stand where they stand: [x, z, size]. The wood and the groves grow by themselves, see plan.py",
+ "trees": [[90.2, 62.6, 1.3], [94.2, 40.4, 0.95], [92.9, 12.6, 1.15], [79.4, 34.2, 0.6], [83.4, 31.8, 0.55], [87.6, 29.8, 0.6], [77.6, 29.6, 0.55], [131.2, 47.6, 1.0], [118.0, 36.2, 0.7], [109.4, 74.4, 0.9], [71.0, 71.8, 1.0], [82.2, 71.2, 0.9], [148.4, 70.6, 0.8], [60.2, 44.6, 1.0], [55.0, 47.0, 1.15], [50.6, 56.0, 1.0], [38.4, 45.6, 1.1]],
+ "raking": [92.4, 64.6]
 }

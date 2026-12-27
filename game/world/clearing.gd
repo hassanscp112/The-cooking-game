@@ -287,6 +287,8 @@ func _ready() -> void:
 		var v := Village.new()
 		v.night = night
 		v.shapes = _shapes
+		v.bark = _worn(Village.SPOT)
+		v.leaves = _leafy("Leaves", Village.SPOT)
 		add_child(v)
 	if plain:
 		StandIns.add(self, night)
@@ -337,7 +339,7 @@ func _earth() -> ShaderMaterial:
 	return m
 
 
-func _worn() -> ShaderMaterial:
+func _worn(spot := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://look/land.gdshader")
 	if plain:
@@ -347,24 +349,24 @@ func _worn() -> ShaderMaterial:
 	else:
 		m.set_shader_parameter("tiles", load("res://assets/place/tiles.png"))
 	m.set_shader_parameter("worn", Color(1.55, 1.50, 1.42))      # by wheels and feet: the palest thing on the ground, so the road shows from the cart
-	night.lit(m)
+	night.lit(m, spot)
 	return m
 
 
-func _leafy(kind: String) -> ShaderMaterial:
+func _leafy(kind: String, spot := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://look/leaf.gdshader")
 	m.set_shader_parameter("tile_a", load("res://assets/place/%s.png" % ("reeds" if kind == "Reeds" else "leaves")))
 	m.set_shader_parameter("sway", {"Leaves": 0.045, "Green": 0.02, "Reeds": 0.05}[kind])
-	night.lit(m)
+	night.lit(m, spot)
 	return m
+
+
+var _shapes := {}                                            # the trees' shapes, the village behind the gate wears the same
 
 
 ## the land as tools/art/place/build.py joined it: Ground, Land, Near and Low in big squares (Near and Low are small things, only seen from nearby),
 ## the camp itself (Logs), and what moves or is wet on its own. NAME_L1, NAME_L2 ...: the same with fewer corners, for further away
-var _shapes := {}                                            # the trees' shapes, the village behind the gate wears the same
-
-
 func _forest() -> void:
 	var place: Node = (load("res://assets/place/place.glb") as PackedScene).instantiate()
 	var land := _worn()
