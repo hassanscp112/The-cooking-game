@@ -319,6 +319,8 @@ func _nobody_remembers() -> void:
 		for n in k.get_children():
 			if not n is Cook and n != m:
 				_search(n, "%s %d" % [n.kind, n.id] if n is Item else str(n.name), 0)
+			if n is Item and n.mine():                       # asked only while somebody else moves it, and set anew then
+				_found.erase("%s %d._goal" % [n.kind, n.id])
 		for known: String in FINE:
 			for q: String in _found.keys():
 				if q.match(known):
