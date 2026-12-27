@@ -114,6 +114,8 @@ const USED := {
 	"shawarma/roll.gdshader": [10, 14],
 	"shawarma/sauce.gdshader": [7],
 	"shawarma/strip.gdshader": [11, 15],
+	"shops/room.gdshader": [0, 6],
+	"shops/water.gdshader": [0, 6],
 	"stations/body.gdshader": [2, 6],
 	"stations/ground.gdshader": [6],
 	"strew/grain.gdshader": [3, 7],
@@ -130,6 +132,9 @@ const USED := {
 	"travelers/traveler.gdshader": [8, 10, 14],
 	"tripod/iron.gdshader": [10, 12, 14],
 	"ui/letter.gdshader": [6],
+	"village/grass.gdshader": [0, 6],
+	"village/smoke.gdshader": [7],
+	"village/village.gdshader": [0, 2, 4, 6],
 	"wood/sawdust.gdshader": [7],
 	"wood/wood.gdshader": [7, 8, 10, 12, 14],
 }

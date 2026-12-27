@@ -127,7 +127,7 @@ func guests(sitting := true) -> Array:
 	var g := kitchen.get_node_or_null("Guests")
 	if g == null:
 		return []
-	return g.who.values().filter(func(t: Traveler) -> bool: return is_instance_valid(t) and t.visible and (not sitting or t.sitting > 0.5))
+	return g.who.values().filter(func(t: Variant) -> bool: return is_instance_valid(t) and t.visible and (not sitting or t.sitting > 0.5))
 
 
 func guest_for(c: CampCat) -> Traveler:

@@ -6,7 +6,7 @@ const STREET := Vector2(1.2, 3.6)      # beside the logs: the counter is out of 
 
 
 func tests() -> Array[Callable]:
-	return [_names, _orders, _smell, _works_on, _comfort, _in_reach, _full, _fingers, _all_away]
+	return [_names, _orders, _smell, _works_on, _comfort, _in_reach, _full, _amid, _each_hand, _fingers, _all_away]
 
 
 func _key(code: Key, down: bool) -> void:
@@ -180,6 +180,57 @@ func _in_reach() -> void:
 	f.back = true
 	await wait(0.1)
 	check("with empty hands nothing happens", f.state == FlatHands.FREE and not f.back)
+
+
+## the key in the middle of some work, and right as it ends: the work goes on or it is over, and the thing is never half in the hand
+func _amid() -> void:
+	for a: Array in [["jug", "pot", "pour"], ["ladle#1", "pot", "stir"], ["knife", "carrot", "cut"], ["bowl#3", "pot", "fill"]]:
+		var tool := thing(a[0].get_slice("#", 0), int(a[0].get_slice("#", 1)) if a[0].contains("#") else 0)
+		var on := thing(a[1])
+		var at := on.global_position + Vector3.UP * (0.12 if a[1] == "pot" else 0.0)
+		for early: float in [0.0, 0.15, 0.5, 1.2]:
+			await _both_empty()
+			if not is_instance_valid(on):
+				break
+			await stand(at.x, -1.15, at)
+			await give(tool)
+			f.look_to(at)
+			await wait(0.2)
+			f.grip = true
+			await wait(early)
+			var was := f.working()
+			f.back = true
+			for i in 20:
+				f.drag += Vector2.from_angle(i * 0.6) * 0.03
+				await get_tree().process_frame
+			f.grip = false
+			f.back = true
+			await wait(2.0)
+			if was and tool.holders:
+				check("the key right at the end counts", false, a[2])
+			check("%s, the key after %.2f s%s" % [a[2], early, " of work" if was else ""], f.state in [FlatHands.FREE, FlatHands.CARRY] and (f.hand().held == null) == (f.state == FlatHands.FREE) and tool.global_position.is_finite() and tool.holders.size() <= 1, [FlatHands.WORDS[f.state], tool.global_position])
+
+
+## something in each hand: the one goes home, the other one leads from the same moment on
+func _each_hand() -> void:
+	for a: Array in [["cleaver", "carrot"], ["carrot", "ladle"], ["knife", "onion"]]:
+		await _both_empty()
+		await stand(STREET.x, STREET.y, Vector3(0, 1.1, 0))
+		var one := thing(a[0])
+		var two := thing(a[1])
+		await give(one)
+		var o := f.other()
+		k.grab(o, two, two.easy_grip(o.side, Vector3.ZERO, Vector3.BACK))
+		await wait(0.3)
+		var led := f.hand().held
+		check("%s and %s: in both hands" % a, f.hand().held and f.second(), [f.hand().held, f.other().held])
+		f.back = true
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var stays := two if led == one else one
+		check("%s and %s: only the one that leads goes" % a, f.hand().held == stays and f.state == FlatHands.CARRY and f.second() == null, [f.hand().held, FlatHands.WORDS[f.state]])
+		await wait(1.0)
+	await _both_empty()
 
 
 func _fingers() -> void:

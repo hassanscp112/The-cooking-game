@@ -39,11 +39,11 @@ var seeds := false                # I am only what was in it: many small bodies 
 var _grown := false               # no knife has been through me: only asked for what can be smashed
 
 
-func _exit_tree() -> void:
-	if is_queued_for_deletion():
-		for c: Node in _smooth + [_hull]:
-			if c and c.get_parent() == null:
-				c.queue_free()
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:                       # its other shapes hang nowhere, so nobody else puts them away
+		for c in _smooth + [_hull]:
+			if is_instance_valid(c) and c.get_parent() == null:
+				c.free()
 
 
 func _dress() -> void:

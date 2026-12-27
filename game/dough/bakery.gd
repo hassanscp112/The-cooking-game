@@ -425,7 +425,7 @@ func _look_at_cloths() -> void:
 	for it in kitchen.items:
 		if it is Cloth and it.over:
 			under[it.over] = true
-			for beside: Item in it.also:
+			for beside: Variant in it.also:
 				if is_instance_valid(beside):
 					under[beside.id] = true
 	for it in kitchen.items:

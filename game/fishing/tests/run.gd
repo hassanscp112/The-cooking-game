@@ -190,6 +190,9 @@ func _stands() -> void:
 	check("on dry land one lets go of it", f.job == "put", f.job)
 	await click()
 	await wait(5.0)
+	check("it lies there on the ground", c.hands[0].held == null and Item.near_ground(r.global_position, 0.2) and not Item.near_ground(r.global_position, -0.05), r.global_position)
+	r._lost = 1000.0                                         # forgotten there
+	await wait(0.5)
 	check("and it finds its way home", c.hands[0].held == null and r.global_position.distance_to(r.home.origin) < 0.3, r.global_position)
 
 

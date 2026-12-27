@@ -215,7 +215,7 @@ func cooking(on: bool) -> void:
 
 ## the two mittens that hold the slate are yours, so the ones at the table are put away meanwhile, with what they hold
 func _hands_off(off: bool) -> void:
-	for n: Node3D in _away:
+	for n: Variant in _away:
 		if is_instance_valid(n):
 			n.visible = true
 	_away.clear()

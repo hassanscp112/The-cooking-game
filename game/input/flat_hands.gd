@@ -41,6 +41,7 @@ var sprint := false
 var hop := false                 # jump: set once, it goes back by itself
 var swap := false                # the other hand leads: set once, it goes back by itself
 var back := false                # what you hold goes back to its place: set once, it goes back by itself
+var _back_t := 0.0               # so long it has been waiting for that
 var hurl := false:               # the throwing button is down
 	set(v):
 		_hurled = _hurled or (v and not hurl)
@@ -237,9 +238,23 @@ func frame(dt: float) -> void:
 		_swap()
 		h = hand()
 	swap = false
-	if back and state != TAKING:                             # pressed too early: as soon as it is in the hand
+	if state == WORK and _job.lost():
+		_job.forget()
+		_job = null
+		_meet = null
+		_go(CARRY if h.held else FREE)
+	if not back:
+		_back_t = 0.0
+	elif state in [FREE, CARRY, OUT]:
 		back = false
 		_put_away()
+		if state == FREE and other().held:                   # that hand is empty now: the one that still has something leads
+			_lead_with(1 - lead)
+			_go(CARRY)
+		h = hand()
+	else:                                                    # pressed too early: as soon as it is in the hand, or this work is over
+		_back_t += dt
+		back = _back_t < 1.0
 	if _hurled and state != TAKING:                          # pressed too early: as soon as it is in the hand
 		_hurled = false
 		_wind_up()
@@ -540,10 +555,22 @@ func _touch(what: Object) -> void:
 		what.aimed(true)
 
 
+var _seen_with: Item             # what the jobs were asked with the last time
+var _seen_lead := 0
+
+
 ## what is under the pointer, and what would pressing do
 func _see() -> void:
+	if working():
+		_seen_with = hand().held                               # a job may change that itself, and go on with it
+		_seen_lead = lead
 	if working() or state == TAKING or state == PUTTING:
 		return
+	if hand().held != _seen_with or lead != _seen_lead:        # swapped, taken away, eaten: nothing goes on with the wrong thing in the hand
+		_seen_with = hand().held
+		_seen_lead = lead
+		for j in jobs:
+			j.forget()
 	over = null
 	job = ""
 	_spot = Vector3.INF
@@ -1137,7 +1164,7 @@ func _pass() -> void:
 
 ## what you hold can be poured into what the other hand holds, or the other way round: [the job, the hand that pours]
 func _pair() -> Array:
-	if second() == null:
+	if second() == null or hand().held == null:
 		return []
 	for n in 2:
 		for j in jobs:
@@ -1438,6 +1465,8 @@ func _swing(t: Transform3D, side: float) -> Transform3D:
 func _place_hands(t: Transform3D) -> void:
 	var h := hand()
 	t = t.orthonormalized()
+	if Glide.lost(t, h.held.kind if h.held else "the hand"):
+		return
 	h.aim = t * h.grip
 	if other().held == h.held:
 		other().aim = t * other().grip

@@ -285,6 +285,11 @@ func _physics_process(dt: float) -> void:
 	if freeze:
 		quiet = 0.0
 		return
+	if Glide.lost(global_transform, kind + " that lies about"):
+		linear_velocity = Vector3.ZERO
+		angular_velocity = Vector3.ZERO
+		global_transform = home
+		return
 	quiet = quiet + dt if linear_velocity.length_squared() < 0.0004 and angular_velocity.length_squared() < 0.01 else 0.0
 	if global_position.distance_squared_to(home.origin) > 0.09 and near_ground(global_position):      # on the ground: anybody can pick it up again. Forgotten there, it comes back
 		_lost += dt
@@ -360,7 +365,9 @@ func stay() -> void:
 
 ## one drawn frame in your own hand
 func follow(dt: float) -> void:
-	global_transform = wanted().orthonormalized()
+	var t := wanted().orthonormalized()
+	if not Glide.lost(t, kind):
+		global_transform = t
 	_drawn_at = global_transform
 	_drawn_in = Engine.get_process_frames()
 	if cargo:

@@ -284,8 +284,8 @@ func _do(c: String) -> void:
 				main.kitchen.bring_table(w[1])
 		"meal":                                              # meal KIND KIND...: as if somebody got it, for the slate
 			main.kitchen.get_node("Slate")._add(PackedStringArray(w.slice(1)))
-		"hour":                                             # hour H: the clock is put there
-			main.kitchen.get_node("Day").set_to(float(w[1]))
+		"hour":                                             # hour H [DAY]: the clock is put there
+			main.kitchen.get_node("Day").set_to(float(w[1]), int(w[2]) if w.size() > 2 else Day.number)
 			await get_tree().create_timer(0.25).timeout
 		"gate":                                             # gate East|West 0..1: how far it stands open
 			for g in main.find_children("Way_" + w[1], "", true, false):

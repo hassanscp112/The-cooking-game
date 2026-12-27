@@ -106,7 +106,7 @@ def tail_fat():
     grit = pick1(even(flour, 20), X * 300 + 512, Y * 300 + 512) / even(flour, 20).std()
     v = pick1(veins, x, y) / veins.std()
     inside = tallow(grit * .5 + 1.1 + (pick1(soft, x, y) - soft.mean()) / soft.std() * .5)
-    inside = mix(inside, hexc('#a2775a'), (step(1.1, 3.0, ndimage.gaussian_filter(v, 1.8)) * .55)[..., None])          # fine threads run through it
+    inside = mix(inside, hexc('#a88f6c'), (step(1.1, 3.0, ndimage.gaussian_filter(v, 1.8)) * .55)[..., None])          # fine threads run through it
     inside = mix(inside, inside * [.90, .84, .78], step(.84, 1.0, s)[..., None])
     H, W = 256, 512
     T, U = np.meshgrid((np.arange(H) + .5) / H, np.arange(W) / W, indexing='ij')
@@ -114,9 +114,8 @@ def tail_fat():
     v = pick1(veins, U * 1024, T * 340 + 100) / veins.std()
     grit = pick1(even(flour, 20), U * 1024, T * 420) / even(flour, 20).std()
     skin = tallow(grit * .35 + .7 + (pick1(soft, U * 1024, T * 500 + 600) - soft.mean()) / soft.std() * .8) * .97
-    skin = mix(skin, hexc('#a05a4e'), (step(.7, 2.0, ndimage.gaussian_filter(v, (1.5, 1.5), mode='wrap')) * .75)[..., None])                    # little veins under its skin
-    lean = np.exp(-((((A - .35 - .25 * np.sin(T * 6)) + np.pi) % (2 * np.pi) - np.pi) / (.16 + .07 * np.sin(T * 11 + 1))) ** 2) * step(-1.6, .4, v)
-    skin = mix(skin, red(v * .6, 0 * v) * 1.05, (lean * .85)[..., None])                                    # a thin streak of meat stayed on it
+    skin = mix(skin, hexc('#a8946f'), (step(.7, 2.0, ndimage.gaussian_filter(v, (1.5, 1.5), mode='wrap')) * .75)[..., None])                    # little veins under its skin
+    # no streak of meat on it: white with red looks like bacon
     skin = mix(skin, skin * [.78, .72, .66], (step(.3, -.6, np.sin(A)) * .6)[..., None])
     e = [np.append((mid(t) - [0, low, 0])[:2], R * np.interp(t, ts[1:-1], sh[1:-1])) for t in np.linspace(0, 1, 16)]
     write('Tail_Fat', b, size(skin, S, S // 2), size(inside, 128, 128), (-L / 2, L / 2, e), ', wide = Vector2(1.52, 0.74)')

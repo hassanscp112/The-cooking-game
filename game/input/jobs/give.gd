@@ -27,9 +27,10 @@ func _who(held: Item) -> Traveler:
 	var n := f.cook.camera.project_ray_normal(f.at)
 	var near := ARM + 0.9 if f._hit.is_empty() else a.distance_to(f._hit.position) + 0.25
 	var best: Traveler = null
-	for t: Traveler in g.who.values():
-		if not is_instance_valid(t) or not t.visible:
+	for t_: Variant in g.who.values():
+		if not is_instance_valid(t_) or not t_.visible:
 			continue
+		var t: Traveler = t_
 		var hands := g.wants_at(t, held)
 		if Vector2(hands.x - f.cook.place.x, hands.z - f.cook.place.y).length() > ARM:
 			continue

@@ -52,7 +52,7 @@ func _ready() -> void:
 	_tag = tag
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = Paint.part(MODEL, "Coin").mesh
+	mm.mesh = Paint.mesh(MODEL, "Coin")
 	mm.instance_count = MOST
 	mm.visible_instance_count = 0
 	mm.custom_aabb = AABB(Vector3(-9, 0, -4), Vector3(18, 3, 16))
