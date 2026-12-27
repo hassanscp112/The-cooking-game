@@ -154,6 +154,12 @@ func _do(c: String) -> void:
 			main.start()
 			if OS.has_environment("OLD_TABLE"):
 				OnTable.loose(main.kitchen)
+		"newcart":                                          # instead of start: the real first morning, with nothing but what one starts with (newcart full: with everything)
+			Saved.dir = "user://test_%d/" % OS.get_process_id()
+			Saved.everything = w.size() > 1
+			main.start()
+			main.kitchen.get_node("Evening").begin()
+			main.kitchen.get_node("Guests").coming = true
 		"sum":                                              # one line per device, to compare tables
 			var t := ""
 			for it in main.kitchen.items:

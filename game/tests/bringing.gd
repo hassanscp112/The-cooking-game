@@ -142,10 +142,14 @@ func _saw_by_hand() -> void:
 
 func _long_saw() -> void:
 	var t := w.trunks[1]
-	var s := await take(Woods.LONG_SAW)
+	var s := k.thing(Woods.LONG_SAW)                         # by its far handle, as it may lie before you
+	k.grab(f.hand(), s, Grips.best({grips = [s.card.grips[1]]}, f.hand().side, Vector3(0, 0.1, -0.675), Vector3(0, 0, -1)))
+	f._go(FlatHands.CARRY)
+	await wait(0.4)
 	await stand_at(t, 0)
 	check("the long saw works alone", f.job == "saw", f.job)
-	await wait(0.3)
+	await wait(0.4)
+	check("and the hand is at the handle on your side", f.hand().use.origin.z > 0.5, f.hand().use.origin)
 	check("with both hands", f.other().held == s, f.other().held)
 	f.grip = true
 	var secs := 0.0
