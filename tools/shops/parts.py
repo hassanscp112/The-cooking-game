@@ -154,6 +154,17 @@ def plank_part():
     return b
 
 
+def pile_of_bowls(n):
+    """so many soup bowls, as big as the game's own: all but one in each other, the last has rolled off and lies on its side, so one sees into it"""
+    b = Bag(30 + n)
+    one = lambda: (lambda q: (q.bowl((0, 0, 0), .087, .073, 'warm', 14, .50, .009, 0, wob=.02), q)[1])(Bag(int(b.r.integers(1e6))))
+    for i in range(n - 1):
+        b.take(one(), place((.007 * (i % 2), .030 * i, .006 * (i % 3)), i * 1.3, .05 * (i % 2)))
+    a = math.radians(80)
+    b.take(one(), place((math.sin(a) * .138, .040, math.cos(a) * .138), math.radians(115), math.radians(61)))
+    return b
+
+
 def braid(b, at, long, what, r, n, seed=0):
     """bulbs on a plaited string, garlic or onions. what: tile"""
     r_ = np.random.default_rng(seed)

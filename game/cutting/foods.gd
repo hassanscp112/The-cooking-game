@@ -111,6 +111,7 @@ static func look(kind: String, cut := false) -> ShaderMaterial:
 		m.set_shader_parameter("juice", f.juice)
 		m.set_shader_parameter("leaf", f.get("leaf", 9.0))
 		m.set_shader_parameter("dots", f.get("dots", 128.0))
+		m.set_shader_parameter("in_width", f.get("in_width", 1.0))
 		m.set_shader_parameter("browns", f.get("browns", 0.0))
 		if f.has("browns"):
 			m.set_shader_parameter("done_dark", f.dark)

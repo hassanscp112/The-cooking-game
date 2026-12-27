@@ -93,6 +93,16 @@ def make(name, quick, glb):
         L = light.shine(P, U, T, B, S, b.lamps, b.doors, 24, 1, more=p)
         V, UV, C, W, TR = corners(P, U, B, T, S, L)
         glb.add('Water', V, np.zeros_like(V) + [0, 1, 0], UV, TR, glb.material('water'), colours=C, uv2=W)
+    pieces = {'Plank': (parts.plank_part(), 'plank')}              # what turns or goes away once bought, but stands in the same light as all round it
+    if name == 'gear':
+        pieces |= {'Pile_' + k: (parts.pile_of_bowls(n), 'pile_' + k) for k, n in (('bowls', 3), ('bowls_2', 4))}
+    for called, (piece, where) in pieces.items():
+        m = rooms.place(b.marks[where][0], np.radians(b.marks[where][1]))
+        P, U, T, B, S = piece.all()
+        P, U, B, T, S = fine(P, U, B, T, S, .16)
+        L = light.shine(P @ m[:3, :3].T + m[:3, 3], U, T, B, S, b.lamps, b.doors, 64, 2, more=p)
+        V, UV, C, W, TR = thin(*corners(P, U, B, T, S, L), .002)
+        glb.add(called, V, np.zeros_like(V) + [0, 1, 0], UV, TR, glb.material('room'), colours=C, uv2=W)
     print('%-8s %6d made, %6d for the light, %6d ever seen, %6d left, %6d corners, %.0f s' % (name, raw, full, can, len(tri), len(v), time.time() - t0), flush=True)
     return dict(marks={k: [[round(float(x), 4) for x in a], round(d, 2)] for k, (a, d) in b.marks.items()}, solid=within_reach(b), show=b.show, tops=b.tops,
                 lamps=[dict(at=[float(x) for x in q.at], power=float(q.power), kind=q.kind) for q in b.lamps],
@@ -140,7 +150,7 @@ def part(name, b, glb):
     f /= np.linalg.norm(f, axis=1, keepdims=True)
     up = .42 + .40 * f[:, 1] + .12 * f[:, 0]
     l = np.zeros((len(p), 3, 3))
-    l[..., 0], l[..., 1] = up[:, None] * .15, up[:, None] * .10
+    l[..., 0], l[..., 1] = up[:, None] * .095, up[:, None] * .065
     v, uv, c, w, tri = corners(p, u, bl, t, s, l)
     v, uv, c, w, tri = thin(v, uv, c, w, tri, .002)
     glb.add(name, v, np.zeros_like(v) + [0, 1, 0], uv, tri, glb.material('room'), colours=c, uv2=w)
@@ -156,7 +166,6 @@ if __name__ == '__main__':
         g.save(os.path.join(OUT, n + '.glb'))
         json.dump(j, open(os.path.join(OUT, n + '.json'), 'w'), separators=(',', ':'))
     g = Glb()
-    part('Plank', parts.plank_part(), g)
     for k in (0, 1):
         q = Bag(3 + k)
         rooms.boat(q, (0, 0, 0), (.21, .18)[k], 0, k == 0)

@@ -117,11 +117,42 @@ func _cut(k: String) -> void:
 	cards[k].erase("own")
 	cards[k].merge({mass = bird.mass, solid = bird.solid, grips = bird.grips, trug = true}, true)
 	foods[k] = foods[body].duplicate()
+	foods[k].in_width = foods[body].sheet.z                        # its skin is on the whole picture, its inside is that of the breast
 	for w: String in ["net", "sheet", "bone", "joint"]:
 		foods[k].erase(w)
 	foods[k].grows = DIR + "whole_%s.gd" % of
-	shapes[k] = shapes[body]
+	shapes[k] = _around(bird.plan)
 	same[k] = same[body]
+
+
+## how thick a whole bird is from its neck to its tied feet, with its legs and wings on: by that a cut face knows how far in it is meat
+func _around(plan: Array) -> Dictionary:
+	var all := []                                                # [place, half as wide, half as high] of all its slices
+	var lo := INF
+	var hi := -INF
+	for p: Dictionary in plan:
+		var s: Dictionary = shapes[p.kind]
+		for n in 16:
+			var q: Vector3 = p.at * Vector3(s.spine[n].x, s.spine[n].y, lerpf(s.from, s.to, n / 15.0))
+			all.append([q, s.spine[n].z * s.wide.x, s.spine[n].z * s.wide.y])
+			lo = minf(lo, q.z)
+			hi = maxf(hi, q.z)
+	var spine := []
+	var wider := 0.0
+	for n in 16:
+		var z := lerpf(lo, hi, n / 15.0)
+		var from := Vector2(INF, INF)
+		var to := -from
+		for a: Array in all:
+			if absf(a[0].z - z) < (hi - lo) / 20.0:
+				var c := Vector2(a[0].x, a[0].y)
+				var r := Vector2(a[1], a[2])
+				from = from.min(c - r)
+				to = to.max(c + r)
+		var half := (to - from) * 0.5
+		spine.append(Vector3(0.0, (from.y + to.y) * 0.5, sqrt(half.x * half.y)))
+		wider += sqrt(half.x / half.y) / 16.0
+	return {from = lo, to = hi, volume = shapes[plan[0].kind].volume, spine = spine, wide = Vector2(wider, 1.0 / wider)}
 
 
 ## a whole one is carried by its legs, one hand in front and one behind: where a shank is thin enough for a fist

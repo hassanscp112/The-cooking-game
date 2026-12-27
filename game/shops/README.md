@@ -9,7 +9,7 @@ street. A second argument `true` gives the grey version. Walls, roof and door le
 | `keeper` `door` `counter` `work` `tool` `slate` `purse` | where the keeper stands, works and puts a tool down; free places on the counter |
 | `plank`, on it `tray` and `bowl` | the balance: `plank` turns round its own z |
 | `ware_<id>` `price_<id>` | where the topmost piece lies, where its price goes. The topmost piece of a heap is not in the room: `about.tops[id]` says how it lies |
-| `rope_<id>` `tag_<id>` | barn: where a station hangs, where its wooden tag goes |
+| `rope_<id>` `tag_<id>` | barn: where a station hangs, where its wooden tag goes. `pile_<id>`: where a pile of bowls stands |
 | `mini_<id>` `camp` | barn: the small station on the table with the carved camp |
 
 - `lit(night)`: once, when the shop is hung into the world. Without it the room has no haze and always the same hour.

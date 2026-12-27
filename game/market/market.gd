@@ -226,12 +226,16 @@ func sold(shop: String, ids: Array) -> void:
 @rpc("authority", "reliable")
 func hands_over(kind: String, id: int, at: Transform3D) -> void:
 	if kitchen.thing(id) == null:
-		kitchen.make(kind, id, at).home = cut_home()
+		kitchen.make(kind, id, at).home = cut_home(kind)
 
 
-## Where one goes that somebody forgot, in the shop or on the way: onto the counter of the cart. Nobody loses what is paid
-static func cut_home() -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, 0.5), Vector3(0.62, Kitchen.TOP + 0.10, 0.28))
+## Where one goes that somebody forgot, in the shop or on the way: onto the second cutting board, wherever that is. Nobody loses what is paid
+func cut_home(kind: String) -> Transform3D:
+	var at := Vector3(0.62, Kitchen.TOP, 0.28)
+	for it in kitchen.items:
+		if it.kind == "board" and it.holders.is_empty():
+			at = it.global_position
+	return Transform3D(Basis(Vector3.UP, 0.5) * Basis.from_euler((Cards.all[kind].get("lay", Vector3.ZERO) as Vector3) * PI / 180.0), at + Vector3(0, 0.12, 0))
 
 
 ## what is unpaid and leaves the shop hops back: out of a basket, or a thing by itself
@@ -329,7 +333,7 @@ func kept(w: Dictionary) -> void:
 		if kind in here:
 			here.erase(kind)
 		elif Cards.all.has(kind):
-			hands_over(kind, kitchen.new_id(), cut_home())
+			hands_over(kind, kitchen.new_id(), cut_home(kind))
 
 
 # ------------------------------------------------------------ friends who come later. What lies on the shelves are things like all others

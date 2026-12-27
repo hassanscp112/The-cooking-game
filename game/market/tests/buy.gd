@@ -363,6 +363,9 @@ func _todays_cut() -> void:
 	check("there is only one of it", k.items.filter(func(o: Item) -> bool: return o.kind == it.kind).size() == 1)
 	await onto_tray()
 	check("it is weighed", s.on_tray == ["cut_lamb_leg"] and s.sum() == 20, s.on_tray)
+	var lay := it.global_position
+	await wait(3.0)
+	check("round as it is, it stays there", it.global_position.distance_to(lay) < 0.05 and s.on_tray == ["cut_lamb_leg"], it.global_position - lay)
 	await press_purse()
 	await click()
 	await until(func() -> bool: return s.on_tray.is_empty(), 5.0)
@@ -387,7 +390,7 @@ func _todays_cut() -> void:
 	k.release(f.hand())
 	await wait(0.5)
 	await stand(0.0, 2.0, Vector3(0, 1, 0))
-	check("who forgets it in the shop finds it at the cart", await until(func() -> bool: return is_instance_valid(mine[0]) and mine[0].global_position.distance_to(Market.cut_home().origin) < 0.3, Stall.LEAVES + 6.0), mine[0].global_position if is_instance_valid(mine[0]) else "gone")
+	check("who forgets it in the shop finds it at the cart", await until(func() -> bool: return is_instance_valid(mine[0]) and mine[0].global_position.distance_to(m.cut_home(mine[0].kind).origin) < 0.3, Stall.LEAVES + 6.0), mine[0].global_position if is_instance_valid(mine[0]) else "gone")
 
 
 func _cut_in_the_basket() -> void:

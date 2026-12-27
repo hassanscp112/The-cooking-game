@@ -87,11 +87,12 @@ func _build(plain: bool) -> void:
 			plank.add_child(marks[k])
 		else:
 			add_child(marks[k])
-	_skin(plank, _model("parts", "Plank"), "Skin")
+	_skin(plank, _model(kind, "Plank"), "Skin")
 	for l: Dictionary in about.lamps:
 		var o := OmniLight3D.new()
-		o.light_color = Color("ff9f52") if l.kind == "lamp" else Color("ff5a1c")
-		o.light_energy = 1.9 * l.power
+		# only for what is real in there: goods, hands, figures. The room has its own light, and this is the same colour as in room.gdshader
+		o.light_color = Color("ffd9ac") if l.kind == "lamp" else Color("ffad6b")
+		o.light_energy = 0.52 * l.power
 		o.omni_range = 4.5
 		o.omni_attenuation = 1.3
 		o.position = _v(l.at)
@@ -120,13 +121,6 @@ func show_tops() -> void:
 		m.material_override = Foods.look(k)
 		m.transform = Transform3D(Vector3(a[0], a[1], a[2]), Vector3(a[3], a[4], a[5]), Vector3(a[6], a[7], a[8]), Vector3(a[9], a[10], a[11]))
 		add_child(m)
-	for id: String in ["bowls", "bowls_2"]:
-		for i in (3 if id == "bowls" else 4) if marks.has("ware_" + id) else 0:
-			var m := Paint.part("res://assets/cart/kit.glb", "Soup_Bowl")
-			m.material_override = Paint.mat("res://assets/cart/kit.png")
-			m.position = marks["ware_" + id].position + Vector3(0.004 * (i % 2), 0.026 * i, 0.003 * i)
-			m.rotation.y = i * 1.3
-			add_child(m)
 
 
 var _water: ShaderMaterial
@@ -206,15 +200,26 @@ func _hang(plain: bool) -> void:
 	o.material_override = Paint.mat("res://assets/scans/rope.png")
 	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(o)
+	_piles()
+
+
+## the bowls stand in two piles on their table, a tag leans on each
+func _piles() -> void:
+	for id: String in ["bowls", "bowls_2"]:
+		_skin(self, _model(kind, "Pile_" + id), "Pile_" + id)
+		hung[id] = get_child(-1)
+		hung[id].position = marks["pile_" + id].position
+		marks["tag_" + id].rotate_object_local(Vector3.RIGHT, -0.22)
 
 
 ## Has a station been bought? Then it is gone from its ropes, and on the table with the carved camp a small one stands where it goes. If not, it hangs
-## there and the small one is not to be seen. Call it on every device when the shop opens and whenever it changes
+## there and the small one is not to be seen. The piles of bowls go the same way. Call it on every device when the shop opens and whenever it changes
 func owned(id: String, yes: bool) -> void:
 	if not hung.has(id):
 		return
 	hung[id].visible = not yes
-	get_node("Mini_" + id).visible = yes
+	if has_node("Mini_" + id):
+		get_node("Mini_" + id).visible = yes
 	lower(id, 0.0)
 
 
@@ -225,7 +230,7 @@ func sold(id: String) -> void:
 ## Lets a station down: 0 it hangs, 1 it stands on its landing, and its ropes grow with it. Tea and pan stand on swinging boards: they come down to
 ## the edge of theirs, to be lifted off
 func lower(id: String, k: float) -> void:
-	if not hung.has(id):
+	if not HANG.has(id) or not hung.has(id):
 		return
 	var n: Node3D = hung[id]
 	var from: Transform3D = marks["rope_" + id].transform

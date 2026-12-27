@@ -66,6 +66,7 @@ var _lies := Transform3D()                                   # where it lies
 var _have := []                                             # its little tag: picture, texture, what stands on it
 var _best := Transform3D()                                   # where today's cut lies
 var _cut := ""                                               # and which one it is
+var _rests := {}                                             # what lies on the tray -> so long already, -1: it is held fast
 var _dish := AnimatableBody3D.new()                          # one can point at the bowl
 var _gone_home := {}                                         # station -> it is bought, and the shop shows it so
 var _coming := {}                                            # station that is being let down -> see _hang()
@@ -466,8 +467,9 @@ func on_sold(ids: Array) -> void:
 	tell("paid")
 	for id: String in ids:
 		if Worth.ware(id).has("gift"):
-			tell("lets_down", [id])
-			_coming[id] = [0.0, 0.0]
+			if root.find_child("rope_" + id, true, false):    # bowls don't hang: they are just gone
+				tell("lets_down", [id])
+				_coming[id] = [0.0, 0.0]
 
 
 func on_back(at: Vector3) -> void:
@@ -508,7 +510,7 @@ func _process(dt: float) -> void:
 ## The stations hang from the beams until they are bought. The keeper lets one down hand over hand, and from then on it stands on the carved camp instead
 func _hang(dt: float) -> void:
 	for id: String in wares:
-		if not Worth.ware(id).has("gift") or root.find_child("rope_" + id, true, false) == null:
+		if not Worth.ware(id).has("gift"):
 			continue
 		if _coming.has(id):                                  # [seconds since it was paid, seconds since the keeper began to pull]
 			var w: Array = _coming[id]
@@ -548,6 +550,31 @@ func _turn_plank() -> void:
 	for it in kitchen.items:
 		if it is Trug and it.worn == 0 and not it.hooked and over_tray(it.global_position):      # it stands wherever it was put, so it is taken along
 			it.ride_on(was, _body.global_transform)
+	_keep_still(was)
+
+
+## What lies on the tray stays where it was put, a round leg of lamb too, and goes up and down with it. Whoever has the thing sees to it, the others hear where it is
+func _keep_still(was: Transform3D) -> void:
+	var by := _body.global_transform * was.affine_inverse()
+	var here := {}
+	for it in kitchen.items:
+		if it is Trug or not it.holders.is_empty() or it.inside or it.carrier or it.shelved or not it.mine() or not over_tray(it.global_position):
+			continue
+		here[it] = _rests.get(it, 0.0)
+		if here[it] < 0.0:
+			it.global_transform = (by * it.global_transform).orthonormalized()
+		elif it.linear_velocity.length() < 0.4:
+			var low: float = ((was.affine_inverse() * it.global_transform) * it.skin.get_aabb()).position.y
+			here[it] += get_physics_process_delta_time() * (4.0 if low < 0.025 else 1.0)
+			if here[it] > 0.4:
+				here[it] = -1.0
+				it.freeze = true
+	if _rests.keys().any(func(it: Variant) -> bool: return not here.has(it)):                   # one was taken: what lay on top of it may fall
+		for it: Item in here:
+			if here[it] < 0.0:
+				here[it] = 0.0
+				it.settle()
+	_rests = here
 
 
 func _draw_coins(dt: float) -> void:
