@@ -1,65 +1,70 @@
 class_name Places
 ## The plan of the whole camp kitchen: where every station stands, so that they form one kitchen and nobody has to look for room.
-## Hassan: "when creating the new cooking apparatuses, properly place them around the cart".
+## Hassan, 2026-12-27, after playing in VR: "make it like real restaurants does it, the cooking is in the back and the serving infront",
+## "The place still feels croweded and small so the entire thing needs to be bigger, i want the camp side to be clear",
+## "make the kitchen centered on a tripod pot at the back that only the chef uses".
 ##
-## x runs along the cart, z from the stream (minus) over the cart to the fire and the road (plus). You cook looking to +z, so +x is at your left.
-## Who belongs together stands together:
-##   in the middle   the cart: boards, pots, pan and burgers side by side, tea at your right end
-##   behind you      nothing at all, only the way to the stream
-##   at your left    one bow of stations: mortar, butcher's block, flour table, tannour, oven, and the split wood they burn
-##   at your right   another bow: rice and dolma, the pantry, the big pot and the spit, and behind them the horse
-##   before the cart the manqal, at the left between counter and fire: a straight way from the butcher's block, and you look over the coals to the fire
-##   at the fire     the hanging pot, the fish at your left, the roast at your right
-##   by the road     the chopping block, the gifts, the shawarma tower, the travelers' horses
-##
-## Hassan, after playing 0.11: "The cart place is too crowded, i need space to move and traverse between the cooking stations.
-## Also make them intuitive, i dont want to leave the cart and go to another station then i have to go around". So:
-##   - the ground behind the counter stays empty. Nothing new goes there
-##   - every table's own -z, where you work, lies on the side you come from: a straight line from the counter ends where you stand
-##   - both ends of the cart are 2 m wide, so that a friend passes behind somebody who works
+## x runs along the cart, z from the pool in the forest (minus) over the cart to the road (plus). At the counter you look to +z, so +x is at your left.
+##   in front (+z)   nothing but the travelers' fire, their logs and the road. Gifts and a traveler's horse stand at its edges
+##   the cart        serving: one pot, a small board, bread, bowls, tea. 0.74 m deep, everything on it is reached with a real arm
+##   behind it       four metres of empty ground, then the tripod over the cooks' own fire, in the middle of the kitchen
+##   at your left    knives and boards, the butcher's block, mortar, flour, tannour, oven
+##   at your right   pantry, rice and dolma, pan and burgers, manqal, big pot
+##   behind those    split wood at the left, whole animals and our horse at the right: large things that are rarely used. A row for three wagons along the left edge
+## So food goes one way: pantry, knives, tripod, cart, travelers. Rules, measured by tests/places.tscn:
+##   - every station's own -z, where you work, looks into the kitchen: a straight line from the tripod and from the counter ends where you stand
+##   - 1.05 m and more between two stations that aren't one, and nothing on the ground between counter, tripod and stations
+##   - from the counter to the tripod it is less than 4 m: in VR one walks slowly
+##   - all of it is measured from the cart and leans on nothing of this forest, so the kitchen can be set up elsewhere
 ## A station that isn't bought yet is not there at all, and nothing else moves when it comes.
 ## Players may put a station somewhere else, see moves/. TABLES and GROUND are where everything stands in the beginning; where it stands now say line(),
 ## ground(), at(), stand() and on_table(), so ask those and never the lists themselves.
-## tests/places.tscn measures all of this. The same numbers stand in `stations` in tools/art/place/layout.json, where the ground is made level for them.
+## The same numbers stand in `stations` in tools/art/place/layout.json, where the ground is made level for them.
 
-## tables: middle, turned by (radians round Y). All are 1.44 x 0.72 m, see table.gd. Each table's own -z is the side you stand at, see stand().
-## Mortar and rice, where one works for long, are turned so far towards the fire that it stays at the edge of your picture.
-## A table of another size says half of it after that, and one that may touch another says which
+## tables: middle, turned by (radians round Y). 1.44 x 0.72 m, see table.gd, or half of its size after that; one that may touch another says which.
+## Each table's own -z is the side you stand at, see stand()
 const TABLES := {
-	back_left = [Vector2(4.40, -2.60), 10.0 * PI / 180.0],                      # mortar and cold food, its crates at the outer end
-	block = [Vector2(4.64, -0.96), 88.0 * PI / 180.0, Vector2(0.32, 0.34), "end_left"],     # the butcher's block, right at the end of the flour table
-	end_left = [Vector2(4.90, 0.48), PI / 2],                                   # flour, dough and noodles
-	back_right = [Vector2(-4.92, -2.55), -17.0 * PI / 180.0],                   # rice and dolma, with the clay stove at its outer end
-	end_right = [Vector2(-4.62, -0.34), -PI / 2],                               # the pantry
+	end_right = [Vector2(-5.10, -1.70), -90.0 * PI / 180.0],                         # the pantry
+	back_right = [Vector2(-5.10, -4.95), -90.0 * PI / 180.0],                        # rice and dolma, with the clay stove at its outer end
+	stoves = [Vector2(-5.00, -8.45), -106.0 * PI / 180.0, Vector2(0.900, 0.360)],    # pan, burger iron and the second pot, each on its coals. 1.80 m long
+	cutting = [Vector2(5.10, -2.40), 90.0 * PI / 180.0, Vector2(0.900, 0.360)],      # the knives, two big boards, the trays. 1.80 m long
+	block = [Vector2(5.26, -3.88), 88.0 * PI / 180.0, Vector2(0.320, 0.340), "cutting"],# the butcher's block, at the end of the knives' table
+	back_left = [Vector2(5.10, -6.05), 90.0 * PI / 180.0],                           # mortar and cold food
+	end_left = [Vector2(4.85, -8.75), 106.0 * PI / 180.0],                           # flour, dough and noodles
+	tray_stand = [Vector2(-0.95, -4.62), -90.0 * PI / 180.0, Vector2(0.300, 0.230)], # where a tray is set down beside the tripod, at the left hand of who cooks there
 }
 
 ## what stands on the ground: at (x, z), turned by degrees, and how much room it takes: "round" is a radius, "half" the half sizes of a box before
 ## it is turned, moved by "off". "cook" is where one stands to work at it, "helper" where a second one does
 const GROUND := {
-	stove = {at = Vector2(-6.047, -2.832), turn = -17.0, round = 0.32, cook = Vector2(-5.82, -3.58)},      # goes with back_right: 1.16 m from its middle
-	tray_step = {at = Vector2(-3.936, -2.280), turn = -17.0, round = 0.25, cook = Vector2(-3.72, -3.00)},                 # the big tray, at the other end of the rice table
-	tannour = {at = Vector2(4.92, 2.08), turn = -94.6, round = 0.38, cook = Vector2(4.18, 2.03)},
-	lamp = {at = Vector2(5.70, 2.08), turn = 52.0, round = 0.10, cook = Vector2(6.22, 1.83)},      # a lantern on a post for both of them, see stations/stations.gd
-	oven = {at = Vector2(4.95, 3.55), turn = -68.0, half = Vector2(0.73, 1.12), off = Vector2(0.0, -0.43), cook = Vector2(3.80, 4.01)},
-	split_wood = {at = Vector2(5.32, 4.78), turn = 27.0, half = Vector2(0.45, 0.26), cook = Vector2(4.62, 5.08)},
-	tower = {at = Vector2(5.00, 6.10), turn = 75.5, half = Vector2(0.35, 0.30), cook = Vector2(4.30, 5.92)},      # upright shawarma, its closed back to the bushes
-	manqal = {at = Vector2(2.40, 2.60), turn = -25.0, half = Vector2(0.99, 0.25), low = true, cook = Vector2(2.67, 2.01), helper = Vector2(3.08, 2.20)},      # its board for bread and sumac at the cook's right, next to the counter. low: one looks over it, 0.92 m at its highest
-	big_pot = {at = Vector2(-3.42, 2.52), turn = 195.0, round = 0.63, cook = Vector2(-4.27, 2.04)},               # the pot between you and the fire; the mouth of its own fire looks to the cart
-	spit = {at = Vector2(-4.45, 4.65), turn = 127.0, half = Vector2(1.20, 0.45), cook = Vector2(-5.13, 5.16), helper = Vector2(-5.45, 3.33)},      # whole animals and lying shawarma. The wheel is at its own +x end
-	animal_bench = {at = Vector2(-6.15, 4.85), turn = 127.0, half = Vector2(0.66, 0.26), cook = Vector2(-5.62, 4.46)},      # the raw animal lies on it, behind whoever turns the spit
-	animal_cart = {at = Vector2(-7.30, 3.45), turn = 100.0, half = Vector2(0.82, 0.60), cook = Vector2(-6.32, 3.28)},      # the raw animals on their straw. Its shafts look to the bench
-	horse = {at = Vector2(-6.00, 1.75), turn = -75.0, half = Vector2(0.34, 1.10), off = Vector2(0.0, -0.21), cook = Vector2(-4.30, 1.68)},
-	chopping = {at = Vector2(-6.20, 6.40), turn = 0.0, round = 0.36, cook = Vector2(-5.45, 6.10)},
-	gifts = {at = Vector2(-3.30, 7.00), turn = 12.0, half = Vector2(1.15, 0.50), cook = Vector2(-3.10, 6.10)},
-	low_table = {at = Vector2(2.12, 3.62), turn = 78.5, half = Vector2(0.640, 0.250), low = true, cook = Vector2(1.56, 3.52)},      # the fish's sauces and its big tray: behind whoever stands at the iron rings. Knee high, nothing hides behind it
-	guest_horse = {at = Vector2(4.60, 7.80), turn = 60.0, half = Vector2(0.34, 1.10), off = Vector2(0.0, -0.21), cook = Vector2(3.30, 6.70)},
+	trough = {at = Vector2(-1.95, -10.10), turn = 12.0, half = Vector2(0.55, 0.28), low = true, cook = Vector2(-1.80, -9.42)},      # water for the pots, now that the pool is far away
+	stove = {at = Vector2(-5.160, -6.110), turn = -90.0, round = 0.32, cook = Vector2(-4.38, -6.11)},      # goes with back_right: 1.16 m from its middle
+	tray_step = {at = Vector2(-5.070, -3.930), turn = -90.0, round = 0.25, cook = Vector2(-4.32, -3.93)},                 # the big tray, at the other end of the rice table
+	tannour = {at = Vector2(4.35, -11.10), turn = -48.0, round = 0.38, cook = Vector2(3.81, -10.60)},
+	lamp = {at = Vector2(5.45, -10.15), turn = 52.0, round = 0.10, cook = Vector2(5.97, -10.40)},      # a lantern on a post for both of them, see stations/stations.gd
+	oven = {at = Vector2(2.95, -13.20), turn = -30.0, half = Vector2(0.73, 1.12), off = Vector2(0.0, -0.43), cook = Vector2(2.33, -12.13)},
+	split_wood = {at = Vector2(5.35, -12.95), turn = 40.0, half = Vector2(0.45, 0.26), cook = Vector2(4.74, -12.50)},
+	tower = {at = Vector2(5.30, 0.20), turn = 90.0, half = Vector2(0.35, 0.30), cook = Vector2(4.58, 0.20)},      # upright shawarma, its closed back to the bushes
+	manqal = {at = Vector2(-4.40, -11.35), turn = -132.0, half = Vector2(0.99, 0.25), low = true, cook = Vector2(-3.91, -10.92), helper = Vector2(-4.22, -10.58)},      # its board for bread and sumac at the cook's right, next to the counter. low: one looks over it, 0.92 m at its highest
+	big_pot = {at = Vector2(-2.60, -13.75), turn = 340.0, round = 0.63, cook = Vector2(-2.18, -12.87)},               # the pot between you and the fire; the mouth of its own fire looks to the cart
+	spit = {at = Vector2(-8.90, -6.60), turn = -90.0, half = Vector2(1.20, 0.45), cook = Vector2(-8.05, -6.60), helper = Vector2(-8.90, -4.94)},      # whole animals and lying shawarma. The wheel is at its own +x end
+	animal_bench = {at = Vector2(-9.00, -9.30), turn = 90.0, half = Vector2(0.66, 0.26), cook = Vector2(-8.34, -9.29)},      # the raw animal lies on it, behind whoever turns the spit
+	animal_cart = {at = Vector2(-9.90, -3.50), turn = 100.0, half = Vector2(0.82, 0.60), cook = Vector2(-8.92, -3.67)},      # the raw animals on their straw. Its shafts look to the bench
+	horse = {at = Vector2(-8.40, -1.70), turn = -75.0, half = Vector2(0.34, 1.10), off = Vector2(0.0, -0.21), cook = Vector2(-6.70, -1.77)},
+	chopping = {at = Vector2(7.60, -12.00), turn = 180.0, round = 0.36, cook = Vector2(6.85, -11.70)},
+	gifts = {at = Vector2(-6.30, 8.90), turn = 60.0, half = Vector2(1.15, 0.50), cook = Vector2(-6.84, 8.15)},
+	low_table = {at = Vector2(1.95, -7.50), turn = 45.0, half = Vector2(0.640, 0.250), low = true, cook = Vector2(1.54, -7.89)},      # the fish's sauces and its big tray: behind whoever stands at the iron rings. Knee high, nothing hides behind it
+	guest_horse = {at = Vector2(5.70, 8.40), turn = 60.0, half = Vector2(0.34, 1.10), off = Vector2(0.0, -0.21), cook = Vector2(4.40, 7.30)},
+	wagon_1 = {at = Vector2(8.70, 1.00), turn = 90.0, half = Vector2(2.00, 0.95), cook = Vector2(7.35, 1.00)},      # the wagon row at the left edge: a straight lane from the road. Kept free until somebody has wagons
+	wagon_2 = {at = Vector2(8.70, -3.60), turn = 90.0, half = Vector2(2.00, 0.95), cook = Vector2(7.35, -3.60)},
+	wagon_3 = {at = Vector2(8.70, -8.20), turn = 90.0, half = Vector2(2.00, 0.95), cook = Vector2(7.35, -8.20)},
 }
 
-## round the camp fire: degrees seen from its middle, 0 is towards the cart and 90 at the cook's left, and how far out
+## round the cooks' fire: degrees seen from its middle, 0 is away from the cart, 180 towards it, 90 at the left; and how far out. The half towards the cart stays free
 const FIRE := {
-	fish_1 = [70.0, 0.98], fish_2 = [99.0, 0.98], fish_3 = [128.0, 0.98],
-	roast = [305.0, 0.970],                               # where the meat hangs when nobody has moved the pole
-	roast_pole = [283.3, 2.30],                           # and where that pole stands
+	fish_1 = [86.0, 0.98], fish_2 = [58.0, 0.98], fish_3 = [30.0, 0.98],
+	roast = [312.0, 0.970],                               # where the meat hangs when nobody has moved the pole
+	roast_pole = [290.3, 2.30],                           # and where that pole stands
 }
 ## The cart's own table: x and z of the middle, and how many degrees it is turned. x from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the
 ## travelers'). Hassan: "orginize the starting table of the cart better", "add another pot in the table so we can cook multiple stuff".
@@ -79,7 +84,7 @@ const COUNTER := {
 }
 const TRAY_FLOOR := 0.010                    # so much higher stands what is on the tray
 ## raked embers for the skin of a fish and for a kettle
-const EMBERS := Rect2(0.41, 2.92, 0.50, 0.36)
+const EMBERS := Rect2(0.73, -4.96, 0.50, 0.36)
 
 
 static var now := {}                         # what players have moved: a name in TABLES or GROUND -> its line there, as it is now

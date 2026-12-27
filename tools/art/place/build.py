@@ -61,7 +61,7 @@ twigs, creep, wide = {}, {}, {}
 for i, k in enumerate(('Far_0', 'Far_1', 'Far_2', 'Near_0', 'Near_1', 'Near_2', 'Oak')):      # the same three trees near and far, and in between the near one with fewer corners. The game picks by distance
     if k == 'Oak':
         # the old one beside the road: its longest limb reaches over the fire
-        to = np.arctan2(at.FIRE[2] - at.OAK[1], at.FIRE[0] - at.OAK[0])
+        to = np.arctan2(at.CAMP_FIRE[2] - at.OAK[1], at.CAMP_FIRE[0] - at.OAK[0])
         s, tw, cr = trees.tree(71, 2, .98, 13., 8, 6, 1.1, 3.6, (2.6, 5.2), reach_to=to)
     else:
         seed, fine = trees.KINDS[k]
@@ -178,7 +178,7 @@ for i, l in enumerate(at.L['logs']):
     a, b, r = at.log_ends(i)
     for u in l['seats']:
         p = a + (b - a) * u
-        to = at.FIRE - p
+        to = at.CAMP_FIRE - p
         out = np.cross([0, 1, 0], (b - a) / np.linalg.norm(b - a))
         out *= np.sign(out @ to)
         face = out * .6 + to / np.linalg.norm(to) * [1, 0, 1] * .4             # sits square to the log, turned a little to the fire
@@ -200,11 +200,11 @@ line = np.concatenate([line[(at.past(line) < at.past(at.BEYOND['road'][:1])[0] -
 may, far = wild.walk(gates)
 wade, _ = wild.walk(gates, True)
 info = dict(
-    fire=r3(at.FIRE), ring=at.RING, seats=seats, embers=r3(at.EMBERS), wood=at.L['wood'], path_in=[r3([x, 0, z]) for x, z in curve(at.L['path_in'], .8)],
+    fire=r3(at.FIRE), camp_fire=r3(at.CAMP_FIRE), ring=at.RING, seats=seats, embers=r3(at.EMBERS), wood=at.L['wood'], path_in=[r3([x, 0, z]) for x, z in curve(at.L['path_in'], .8)],
     road=[r3([*p]) for p in line], road_half=at.HALF,
     track=[r3([*p]) for p in at.track.point(np.arange(.5, at.track.s[-1], .8))], track_half=at.TRACK_HALF,
     map=list(ground.MAP), map_wide=list(ground.WIDE), clearing=[r3([p[0], max(p[1], at.DIP[2])]) for p in at.CLEARING[::2]], trees=stand, walk=may, wade=wade, gates=gates, gather=wild.spots(far, grown), **wild.facts(), circles=circles, seam=sorted(map(list, seam), key=lambda p: p[0] * at._way[1] - p[2] * at._way[0]), bars=bars, water=water.facts(),
-    ground=wild.table(high, bed, (-24., -14.), .25, (177, 177)), ground_wide=wild.table(high, bed, (-66., -46.), .5, (217, 189)))
+    ground=wild.table(high, bed, (-24., -24.), .25, (177, 177)), ground_wide=wild.table(high, bed, (-66., -46.), .5, (217, 189)))
 json.dump(info, open(os.path.join(OUT, 'camp.json'), 'w'), separators=(',', ':'))
 print('%d ferns and bushes, %d faces left out because they lie in the earth' % (len(grown), kit.dug_in[0]))
 print('%d trees, %d solid rounds, %d seats, %.1f s' % (len(stand), len(circles), len(seats), time.time() - t0))

@@ -295,6 +295,8 @@ func _light() -> void:
 
 
 func _cart() -> void:
+	if plain:                                                # the grey version has a grey one, see stand_ins.gd
+		return
 	var file := "res://assets/cart/cart.glb"
 	var wood := Paint.mat("res://assets/cart/cart.png")
 	for part in [["Cart", wood], ["Lanterns", Paint.mat(Cards.KIT_PAINT)], ["Lantern_Glow", Paint.mat(Cards.KIT_PAINT, 1.6, Color(1.0, 0.70, 0.34))]]:

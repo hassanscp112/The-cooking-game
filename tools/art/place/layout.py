@@ -13,6 +13,7 @@ L = json.load(open(os.path.join(HERE, 'layout.json')))
 N1, N2, N3 = Noise(2), Noise(17), Noise(33)
 FIRE = np.array([L['fire'][0], 0., L['fire'][1]])
 FLAME = FIRE + [0, .55, 0]
+CAMP_FIRE = np.array([L['camp_fire'][0], 0., L['camp_fire'][1]])       # the travelers' own, before the cart; FIRE is the cooks', under the tripod behind it
 RING = L['fire_ring']
 EMBERS = np.array([L['embers'][0], 0., L['embers'][1]])         # raked out of the ring: here the kettle stands
 ROAD = curve(L['road'], .2)
@@ -207,7 +208,7 @@ def brim(q):
     w = N2.fbm(lift(q, 21.), .9, 2) - .5
     run = np.abs(d) - L['stream_half'] * (1 + .5 * np.sin(s * .9)) ** .5 + .30 * w
     k = np.hypot((q[:, 0] - POOL[0]) / POOL[2], (q[:, 1] - POOL[1]) / POOL[3])
-    dip = step(1.0, .5, np.abs(q[:, 0] - (DIP[0] + DIP[1]) / 2)) * step(-4.4, -4.0, q[:, 1])       # the rim is straight where one kneels
+    dip = step(1.0, .5, np.abs(q[:, 0] - (DIP[0] + DIP[1]) / 2)) * step(DIP[2] - 1.1, DIP[2] - .7, q[:, 1])       # the rim is straight where one kneels
     pool = (k - 1) * min(POOL[2:]) * np.maximum(1, k ** .2) + .34 * w * (1 - dip)
     return np.minimum(run, pool), np.where(pool < run, np.clip(s, _in, _out), s), pool < run
 
@@ -375,7 +376,7 @@ def height(q, feet=True, bed=False):
     # the road leans a little toward the camp and is higher in its middle, so one sees its stones from behind the counter
     bed_ = climb - .02 + .055 * (1 - np.clip(np.abs(d) / HALF, 0, 1) ** 2) + .050 * far + ruts(s, d, HALF, .042, 1.) + .04 * n
     h = h * (1 - r) + bed_ * r
-    calm = 1 - step(1.9, 2.6, np.hypot(q[:, 0] - FIRE[0], q[:, 1] - FIRE[2]))
+    calm = 1 - step(1.9, 2.6, np.minimum(np.hypot(q[:, 0] - FIRE[0], q[:, 1] - FIRE[2]), np.hypot(q[:, 0] - CAMP_FIRE[0], q[:, 1] - CAMP_FIRE[2])))
     small = (N2.fbm(lift(q, 5.), 1.1, 2) - .5) * .045 * (1 - calm) * step(1.9, 3., np.hypot(q[:, 0] / 1.5, q[:, 1]))
     h = h + small * (1 - r)
     h = h * (1 - step(1.7, .9, station(q)) * (1 - r))                                # level where a table, a stove or a horse stands

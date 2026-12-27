@@ -66,7 +66,7 @@ def points():
     line = np.concatenate([line, more])
     # everything else by dice, the closer to the middle the denser
     have = [line]
-    q = np.concatenate([(g.random((60000, 2)) * 2 - 1) * 16 + [0, 5], g.random((90000, 2)) * [at.X1 - at.X0 - 4, at.Z1 - at.Z0 - 4] + [at.X0 + 2, at.Z0 + 2]])
+    q = np.concatenate([(g.random((60000, 2)) * 2 - 1) * 19 + [0, -2], g.random((90000, 2)) * [at.X1 - at.X0 - 4, at.Z1 - at.Z0 - 4] + [at.X0 + 2, at.Z0 + 2]])
     lim, wet = at.bounds(q), at.pond(q)
     q, lim, wet = q[lim < REACH], lim[lim < REACH], wet[lim < REACH]
     o = np.maximum(at.outside(q), 0)
@@ -96,7 +96,7 @@ def points():
     return p[at.bounds(p) < REACH + 1]
 
 
-MAP = (-22., -12., 44.)                                         # the map of the ground: from x, from z, metres wide
+MAP = (-22., -22., 44.)                                         # the map of the ground: from x, from z, metres wide
 DOTS = 512
 
 
@@ -106,7 +106,7 @@ def kinds(p):
     s, d = at.road.at(p)
     ts, td = at.track.at(p)
     out = at.outside(p)
-    fire = np.hypot(p[:, 0] - at.FIRE[0], p[:, 1] - at.FIRE[2])
+    fire = np.minimum(np.hypot(p[:, 0] - at.FIRE[0], p[:, 1] - at.FIRE[2]), np.hypot(p[:, 0] - at.CAMP_FIRE[0], p[:, 1] - at.CAMP_FIRE[2]))
     rag = at.N1.fbm(q3, .8, 3) - .5
     fine = at.N2.fbm(q3, 2.4, 2) - .5
     edge = .9 * rag + .22 * fine
@@ -118,7 +118,7 @@ def kinds(p):
     between = (1 - step(1.0, 2.0, np.abs(p[:, 0]) + 1.2 * rag)) * ((p[:, 1] > .5) & (p[:, 1] < 4))
     rim = at.brim(p)[0]
     water = 1 - step(.10, .42, rim + .5 * edge)
-    fetch = 1 - step(.42, .95, np.hypot(np.maximum(np.abs(p[:, 0] - .5) - .25, 0), np.maximum(np.maximum(-3.3 - p[:, 1], p[:, 1] + 1.2), 0)) + edge)      # trodden by everybody who fetched water
+    fetch = 1 - step(.42, .95, np.hypot(np.maximum(np.abs(p[:, 0] - .5) - .25, 0), np.maximum(np.maximum(at.DIP[2] - p[:, 1], p[:, 1] + 14.), 0)) + edge)      # trodden by everybody who fetched water
     trail = 1 - step(-.25, .35, at.trail(p) + .8 * edge)
     pond = at.pond(p)
     beach = 1 - step(.3, 1.6 + 1.2 * step(4., 2., at.beside(at.L['bank'][0], at.L['bank'][-1], p)), pond + 1.2 * edge)
