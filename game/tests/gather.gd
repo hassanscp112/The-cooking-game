@@ -321,9 +321,12 @@ func behind(t: Trug) -> float:
 func _on_your_back() -> void:
 	var t := mine()
 	var tw: Twigs = (k.get_node("Woods") as Woods).twigs
-	var p := tw.at[1].origin
-	await go(Vector2(p.x, p.z + 0.7))
-	await look(p)
+	for i in 5:                                              # a mushroom may stand in the first ones
+		var p := tw.at[i * Twigs.EACH + 1].origin
+		await go(Vector2(p.x, p.z + 0.7))
+		await look(p)
+		if f.over == tw.knob:
+			break
 	check("sticks, not a place for the basket", f.job == "take" and f.over == tw.knob, [f.job, f.over])
 	await press()
 	await calm()
