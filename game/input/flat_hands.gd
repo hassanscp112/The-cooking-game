@@ -596,6 +596,16 @@ func _see() -> void:
 				job = j.title()
 				_spot = _hit.position if _hit else on.global_position if on else cook.head + cook.facing() * Vector3(0, -0.4, -1.0)
 				return
+	if tool and held:                                        # the handle of a ladle lies before the meat you want to salt: you mean the meat
+		var past := _behind(it)
+		if past and past.collider is Food:
+			for j in jobs:
+				if j.title() == "strew" and j.fits(held, past):
+					_job = j
+					over = past.collider
+					job = "strew"
+					_spot = past.position
+					return
 	if one_free():                                           # your other hand still has something, and the free one can do this
 		for j in jobs:
 			var on := j.fits(null, _hit) if j.spare(held) else null
