@@ -223,7 +223,7 @@ func _bed(it: Item, l: Lot) -> void:
 	var low: float = w[0][1]
 	var y := l.heap.high_at(0, 0) * 0.5 + (l.heap.high_at(l.heap.rim.x * 0.5, 0) + l.heap.high_at(-l.heap.rim.x * 0.5, 0)) * 0.25
 	y = maxf(y, l.heap.high_at(0, 0) - 0.002)
-	var c: CollisionShape3D = _beds.get(it.id)
+	var c: CollisionShape3D = _beds[it.id] if is_instance_valid(_beds.get(it.id)) else null
 	if l.empty() or y - low < 0.012:
 		if c:
 			c.disabled = true
@@ -503,8 +503,8 @@ func shut(it: Item) -> bool:
 
 
 func _show(it: Item, l: Lot, dt: float, far: float) -> void:
-	var v: HeapView = views.get(it.id)
-	if v == null or not is_instance_valid(v):
+	var v: HeapView = views[it.id] if is_instance_valid(views.get(it.id)) else null      # a sack that went and came again has the same number
+	if v == null:
 		v = HeapView.new(l.heap)
 		it.add_child(v)
 		views[it.id] = v
