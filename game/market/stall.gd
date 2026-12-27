@@ -467,8 +467,9 @@ func on_sold(ids: Array) -> void:
 	tell("paid")
 	for id: String in ids:
 		if Worth.ware(id).has("gift"):
-			tell("lets_down", [id])
-			_coming[id] = [0.0, 0.0]
+			if root.find_child("rope_" + id, true, false):    # bowls don't hang: they are just gone
+				tell("lets_down", [id])
+				_coming[id] = [0.0, 0.0]
 
 
 func on_back(at: Vector3) -> void:
@@ -509,7 +510,7 @@ func _process(dt: float) -> void:
 ## The stations hang from the beams until they are bought. The keeper lets one down hand over hand, and from then on it stands on the carved camp instead
 func _hang(dt: float) -> void:
 	for id: String in wares:
-		if not Worth.ware(id).has("gift") or root.find_child("rope_" + id, true, false) == null:
+		if not Worth.ware(id).has("gift"):
 			continue
 		if _coming.has(id):                                  # [seconds since it was paid, seconds since the keeper began to pull]
 			var w: Array = _coming[id]
