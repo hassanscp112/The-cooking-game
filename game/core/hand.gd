@@ -530,6 +530,8 @@ func _elbow_room(dt: float) -> void:
 	var reach := clampf(far, 0.05, FORE + UPPER - 0.005)
 	var along := (FORE * FORE - UPPER * UPPER + reach * reach) / (2.0 * reach)
 	var pole := face * Vector3(side * (0.55 + 1.6 * wide), -1.0 + 0.7 * wide, 0.25)
+	if cook.runner:                                         # lifts it to its mouth: the elbows come out to the sides and forward, they don't go through its back
+		pole += face * Vector3(side * 0.80, -0.70, -0.55) * smoothstep(-0.12, 0.12, w.y - s.y)
 	pole = (pole - dir * pole.dot(dir)).normalized()
 	var by_itself := (dir * along + pole * sqrt(maxf(FORE * FORE - along * along, 0.0))).normalized()
 	_feel -= dt
@@ -570,6 +572,10 @@ func _elbow_room(dt: float) -> void:
 			for i in 15:
 				_best += _tries[i] * exp((least - _cost[i]) * 9.0)
 		goal = (a * _best.x + b * _best.y + by_itself * _best.z).normalized()
+		if cook.runner:                                         # one sees both ends of this arm: its bones keep their length, only the way the elbow points is free
+			var off := goal - dir * goal.dot(dir)
+			if off.length() > 0.05:
+				goal = (dir * along + off.normalized() * sqrt(maxf(FORE * FORE - along * along, 0.0))).normalized()
 	else:
 		_cost.fill(-1.0)
 	_unseen = 0.13 if cook.local and _out_of_sight(w) else _unseen - dt      # it comes in from below: as it belongs there, not as it hung a moment ago
@@ -594,7 +600,7 @@ var _unseen := 0.0
 func _price(wr: Vector3, d: Vector3, s: Vector3, by_itself: Vector3, table: Table) -> float:
 	var e := wr + d * FORE
 	var up := s - e
-	var cost := 0.45 * pow(d.angle_to(by_itself), 2.0) + 9.0 * pow(maxf(0.0, absf(up.length() - UPPER) - 0.05), 2.0)
+	var cost := 0.45 * pow(d.angle_to(by_itself), 2.0) + (90.0 if cook.runner else 9.0) * pow(maxf(0.0, absf(up.length() - UPPER) - 0.05), 2.0)      # on a body one sees where the arm begins
 	if held and _bar and not steers:
 		var t := (held.drawn().basis * held.handle_turn().basis * (_bar.to - _bar.bar as Vector3)).normalized() * _thumb
 		var one := _thumb * _end
@@ -609,7 +615,7 @@ func _price(wr: Vector3, d: Vector3, s: Vector3, by_itself: Vector3, table: Tabl
 				var w := (all * Grips.keep_out(_bar, all.inverse() * t, (all.inverse() * flat).normalized(), side)).normalized()
 				cost += pow(maxf(0.0, w.angle_to(flat) * flat.length() - 0.15) / 0.40, 2.0)
 	else:
-		cost += pow(maxf(0.0, shown.basis.z.angle_to(d) - 0.35) / 0.55, 2.0)
+		cost += pow(maxf(0.0, shown.basis.z.angle_to(d) - 0.35) / (0.95 if cook.runner else 0.55), 2.0)
 	for k: float in ALONG:
 		cost += _under(wr + d * k, table)
 	if held and held.card.has("solid") and held.card.solid[0].has("wall"):      # nor through the pot it holds
@@ -623,7 +629,7 @@ func _price(wr: Vector3, d: Vector3, s: Vector3, by_itself: Vector3, table: Tabl
 				cost += 0.2 + pow(minf(deep, p.y + THICK * 0.8) / 0.05, 2.0)
 	if _tight:
 		cost += _through(wr, e, s)
-	return cost + _under(e.lerp(s, 0.4), table) + (_in_sight(wr, e, s) if cook.local and not steers else 0.0)
+	return cost + _under(e.lerp(s, 0.4), table) + (_in_sight(wr, e, s) if cook.local and not cook.runner and not steers else 0.0)
 
 
 ## what your own arm hides from you when the elbow is here: it costs when it is more than a sleeve must, and when the elbow stands over the hand
@@ -721,8 +727,9 @@ func _arm() -> void:
 	var inv := shown.affine_inverse()
 	var d := (inv.basis * (cook.facing() * _go)).normalized()
 	var ang := Vector3.BACK.angle_to(d)
-	if ang > 1.15:                                    # a wrist only bends so far
-		d = Vector3.BACK.slerp(d, 1.15 / ang).normalized()
+	var bends := 1.70 if cook.runner else 1.15        # a wrist only bends so far; a body's a little further, or its elbow ends up in its chest
+	if ang > bends:
+		d = Vector3.BACK.slerp(d, bends / ang).normalized()
 	var r := Quaternion(Vector3.BACK, d)
 	_sk.set_bone_pose_rotation(_wrist, r)
 	var back := r.inverse()
@@ -733,10 +740,11 @@ func _arm() -> void:
 	var s: Vector3 = inv * (cook.shoulder(side) + (cook.gaze().y * -0.30 * smoothstep(0.75, 1.05, -cook.pitch) if cook.local else Vector3.ZERO))   # looking down at your feet you would see where the sleeve ends
 	var up := (back * (s - e)).normalized()
 	var a2 := Vector3.BACK.angle_to(up)
-	if a2 > 2.2:
-		up = Vector3.BACK.slerp(up, 2.2 / a2).normalized()
+	var folds := 2.85 if cook.runner else 2.2         # with a cup at the mouth it is folded nearly shut
+	if a2 > folds:
+		up = Vector3.BACK.slerp(up, folds / a2).normalized()
 	_sk.set_bone_pose_rotation(_elbow, Quaternion(Vector3.BACK, up))
-	_sk.set_bone_pose_scale(_elbow, Vector3(1, 1, clampf((s - e).length() / UPPER, 0.75, 4.0)))   # you can reach further than this arm is long
+	_sk.set_bone_pose_scale(_elbow, Vector3(1, 1, clampf((s - e).length() / UPPER, 0.2 if cook.runner else 0.75, 4.0)))   # you can reach further than this arm is long. On a body it never goes on behind the shoulder
 
 
 ## the points of this hand that press into soft food: [place, radius]
