@@ -673,6 +673,8 @@ func _say_out(id: int) -> void:
 # ---------------------------------------------------------------- holding
 
 func grab(h: Hand, it: Item, g: Transform3D) -> void:
+	if Glide.lost(g, "the hand on " + it.kind):
+		g = it.easy_grip(h.side, Vector3.ZERO, Vector3.BACK)
 	_hold(me(), h.number, it.id, g)
 	Sfx.play("grab", it.global_position, 0.5)
 	Sfx.buzz(18)
@@ -684,6 +686,8 @@ func grab(h: Hand, it: Item, g: Transform3D) -> void:
 
 ## the hand takes another grip on what it already holds
 func shift(h: Hand, g: Transform3D, secs: float) -> void:
+	if Glide.lost(g, "the hand that wanders"):
+		return
 	if h.held == null or g.is_equal_approx(h.use):
 		return
 	h.shift(g, secs)
@@ -696,7 +700,7 @@ func shift(h: Hand, g: Transform3D, secs: float) -> void:
 @rpc("any_peer", "reliable")
 func _ask_shift(n: int, g: Transform3D, secs: float) -> void:
 	var who := multiplayer.get_remote_sender_id()
-	if host() and cooks.has(who) and n >= 0 and n <= 1:
+	if host() and cooks.has(who) and n >= 0 and n <= 1 and g.is_finite():
 		cooks[who].hands[n].shift(g, secs)
 		_say_shift.rpc(who, n, g, secs)
 
@@ -877,7 +881,10 @@ func _hear_hands(data: PackedByteArray) -> void:
 	var c: Cook = cooks.get(multiplayer.get_remote_sender_id())
 	if c == null or data.size() != 18 + 2 * 22:
 		return
-	c.news = read_hands(data)
+	var n := read_hands(data)
+	if not n.head.is_finite() or Glide.lost(n.aim[0], "a friend's hand") or Glide.lost(n.aim[1], "a friend's hand"):
+		return
+	c.news = n
 	c.news_age = 0.0
 
 
@@ -957,7 +964,7 @@ func _read_items(data: PackedByteArray, who: int) -> void:
 		var t := _get_place(b)
 		var vel := Vector3(b.get_half(), b.get_half(), b.get_half())
 		var it := thing(id)
-		if it and it.boss == who:                          # only the one who has it may move it
+		if it and it.boss == who and vel.is_finite() and not Glide.lost(t, it.kind + " from a friend"):      # only the one who has it may move it
 			it.hear(t, vel)
 			heard.append(it)
 	for it in heard:

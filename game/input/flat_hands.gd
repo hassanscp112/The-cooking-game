@@ -1451,6 +1451,8 @@ func _swing(t: Transform3D, side: float) -> Transform3D:
 func _place_hands(t: Transform3D) -> void:
 	var h := hand()
 	t = t.orthonormalized()
+	if Glide.lost(t, h.held.kind if h.held else "the hand"):
+		return
 	h.aim = t * h.grip
 	if other().held == h.held:
 		other().aim = t * other().grip
