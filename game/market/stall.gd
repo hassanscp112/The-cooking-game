@@ -27,6 +27,7 @@ const NECK := Vector3(0, 0.086, 0)                           # the purse is held
 const THICK := 0.019
 const MOUTH := 0.120
 const TIPPED := 2.15                                         # radians
+const DOWN := 1.7                                            # seconds, as long as the keeper pulls at the rope
 const OVER := 0.12                                           # its mouth so high over the bowl
 
 var market: Market
@@ -66,6 +67,8 @@ var _have := []                                             # its little tag: pi
 var _best := Transform3D()                                   # where today's cut lies
 var _cut := ""                                               # and which one it is
 var _dish := AnimatableBody3D.new()                          # one can point at the bowl
+var _gone_home := {}                                         # station -> it is bought, and the shop shows it so
+var _coming := {}                                            # station that is being let down -> see _hang()
 
 
 ## where goods are put down: whatever part of the counter you point at, you mean the tray
@@ -91,7 +94,7 @@ func _ready() -> void:
 			_best = (n as Node3D).global_transform.orthonormalized()
 			spots.append(Vector2(_best.origin.x, _best.origin.z))
 		elif id != str(n.name) and Worth.WARES.get(id, {}).get("shop", "") == shop:
-			wares[id] = (n as Node3D).global_transform.orthonormalized()
+			wares[id] = _top(id, n)
 			spots.append(Vector2(wares[id].origin.x, wares[id].origin.z))
 		elif str(n.name) in ["door", "keeper", "tray"]:
 			spots.append(Vector2(n.global_position.x, n.global_position.z))
@@ -276,6 +279,15 @@ func _physics_process(_dt: float) -> void:
 		_clear_away()
 
 
+## The one that is really there is the topmost of a painted heap, and lies in it as the heap wants it, see shops/README.md
+func _top(id: String, spot: Node3D) -> Transform3D:
+	var tops: Dictionary = root.about.get("tops", {}) if "about" in root else {}
+	if not tops.has(id):
+		return spot.global_transform.orthonormalized()
+	var t: Array = tops[id]
+	return (root.global_transform * Transform3D(Vector3(t[0], t[1], t[2]), Vector3(t[3], t[4], t[5]), Vector3(t[6], t[7], t[8]), Vector3(t[9], t[10], t[11]))).orthonormalized()
+
+
 ## A new day, a new piece on the best place. Every device does that by itself
 func _todays() -> void:
 	var c := Worth.cut_of(Day.number) if _best != Transform3D() else ""
@@ -308,6 +320,10 @@ func _fill(dt: float) -> void:
 		if id == _cut and id != market.cut():                # it is sold: come back tomorrow
 			continue
 		var it := kitchen.thing(stock.get(id, -1))
+		if Worth.ware(id).has("gift") and market.has(id):    # there was only one of it, and it stands at the cart
+			if it and it.shelved:
+				kitchen.vanish(it, true)
+			continue
 		if it and it.shelved:
 			_gone[id] = 0.0
 			continue
@@ -449,6 +465,7 @@ func on_sold(ids: Array) -> void:
 	for id: String in ids:
 		if Worth.ware(id).has("gift"):
 			tell("lets_down", [id])
+			_coming[id] = [0.0, 0.0]
 
 
 func on_back(at: Vector3) -> void:
@@ -475,6 +492,7 @@ func _process(dt: float) -> void:
 	for who: int in _in.keys():
 		if not kitchen.cooks.has(who):
 			_in.erase(who)
+	_hang(dt)
 	var was := open
 	open = move_toward(open, 1.0 if _in else Market.hours_at(Day.hour), dt * 0.8)      # nobody is shut in
 	if was > 0.5 and open <= 0.5:
@@ -483,6 +501,32 @@ func _process(dt: float) -> void:
 		tell("open")
 	_draw_coins(dt)
 	_move_purse(dt)
+
+
+## The stations hang from the beams until they are bought. The keeper lets one down hand over hand, and from then on it stands on the carved camp instead
+func _hang(dt: float) -> void:
+	for id: String in wares:
+		if not Worth.ware(id).has("gift") or root.find_child("rope_" + id, true, false) == null:
+			continue
+		if _coming.has(id):                                  # [seconds since it was paid, seconds since the keeper began to pull]
+			var w: Array = _coming[id]
+			w[0] += dt
+			if w[1] > 0.0 or w[0] > 9.0 or not is_instance_valid(keeper) or not keeper.has_method("how_far_down") or keeper.how_far_down() > 0.0:
+				w[1] += dt / DOWN
+			if root.has_method("lower"):
+				root.lower(id, minf(1.0, w[1]))
+			if w[1] < 1.15:                                  # a moment on the straw, and it is off to the cart
+				continue
+			_coming.erase(id)
+			Sfx.play("puff", (root.find_child("rope_" + id, true, false) as Node3D).global_position, 0.6)
+		var yes := market.has(id)
+		if _gone_home.get(id) == yes:
+			continue
+		_gone_home[id] = yes
+		if root.has_method("owned"):
+			root.owned(id, yes)
+		elif yes and root.has_method("sold"):
+			root.sold(id)
 
 
 ## Down on the side of the goods, up with every coin, and over when it is paid

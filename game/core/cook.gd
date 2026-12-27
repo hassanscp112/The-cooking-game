@@ -203,7 +203,7 @@ func _sit() -> void:
 ## pulled too hard, and what you pulled at came loose: you sit on your backside for a moment
 func sit(secs: float) -> void:
 	_sits = secs
-	Sfx.play("step", Vector3(place.x, 0.1, place.y), 1.4, 0.7)
+	Sfx.play("step", Vector3(place.x, stride.feet + 0.1, place.y), 1.4, 0.7)
 	Sfx.buzz(60)
 
 
@@ -253,7 +253,7 @@ func after(dt: float) -> void:
 		_walked = 0.0
 		var deep := Clearing.wet(place, head.y - TALL)
 		if deep < 0.05:
-			Sfx.play("step", Vector3(place.x, 0.05, place.y), 0.8 if local else 1.0)
+			Sfx.play("step", Vector3(place.x, stride.feet + 0.05, place.y), 0.8 if local else 1.0)
 		else:                                                  # through water: a splash, and rings run from the legs
 			Sfx.play("dip", Vector3(place.x, head.y - TALL + deep, place.y), 0.35 + deep * 0.3, randf_range(0.8, 1.0))
 			get_tree().call_group("water", "touched", Vector3(place.x, 0, place.y), 0.35 + deep * 0.4)

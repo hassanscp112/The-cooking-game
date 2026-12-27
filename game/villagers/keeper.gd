@@ -392,6 +392,11 @@ var _pull := 0.0
 var _pulled := 0.0
 
 
+## how far the station on its rope has come down: 0 it hangs, 1 it stands
+func how_far_down() -> float:
+	return clampf(_pulled / 5.0, 0.0, 1.0) if _pull > 0.0 else 0.0
+
+
 func _on_rope(s: int) -> Transform3D:
 	_pulled = move_toward(_pulled, _pull, get_process_delta_time() * 2.4)
 	if _pull == 0.0:

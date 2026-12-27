@@ -1594,7 +1594,7 @@ func _put(dt: float) -> void:
 		it.follow(0.0)
 		_let_go_left()
 		cook.kitchen.release(hand())
-		it.laid = _place.origin.y < LOW
+		it.laid = Clearing.over(_place.origin) < LOW
 		var into := cook.kitchen.vessel_at(it.global_position, it)
 		cook.kitchen.knock(it, into.card.sound if into else "wood", clampf(0.22 + it.mass * 0.16, 0.2, 0.6))
 		hand().squeeze = 0.0
@@ -1678,7 +1678,7 @@ func _find_place(anywhere := false) -> void:
 
 ## its own place, if that is in reach and still free
 func _where_it_was(it: Item) -> bool:
-	if it.one_of_many() or not _near(it.home.origin) or it.home.origin.y < LOW:
+	if it.one_of_many() or not _near(it.home.origin) or Clearing.over(it.home.origin) < LOW:
 		return false
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.collision_mask = Item.LAYER

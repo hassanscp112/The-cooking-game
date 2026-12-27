@@ -78,6 +78,12 @@ static func high(p: Vector2) -> float:
 	return _look(p, false)
 
 
+## So high over the ground is this: the camp lies at about 0, the village on its hill. For everything that asks "is it on the ground?"
+static func over(p: Vector3) -> float:
+	var q := Vector2(p.x, p.z)
+	return p.y - VillageLand.high(q) if VillageLand.has(q) else p.y
+
+
 ## how high feet stand: the same, but in the stream and at the pond's shore they go to the bottom
 static func bed(p: Vector2) -> float:
 	if VillageLand.has(p):

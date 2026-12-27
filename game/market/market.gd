@@ -32,6 +32,19 @@ func _init() -> void:
 	_cards()
 
 
+func _ready() -> void:
+	_moves_in.call_deferred()
+
+
+## The village stands behind the east gate: its shops open, and behind each counter is somebody. Every device does that by itself
+func _moves_in() -> void:
+	var v := get_tree().root.find_child("Village", true, false) as Village
+	if v == null:
+		return
+	for shop: String in v.shops:
+		open_stall(shop, v.shops[shop], Keeper.for_shop(shop, v.shops[shop], kitchen))
+
+
 ## Goods that aren't simply a food have cards of their own: a sealed cruet of oil is not the one on the pantry's rack, and a station is a wooden tag
 static func _cards() -> void:
 	for id: String in Worth.WARES:
