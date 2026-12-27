@@ -88,11 +88,11 @@ func work_at() -> Vector3:
 	var see := f.cook.facing()
 	if is_instance_valid(_on):
 		_mid = _on.pot.global_position
-	return _mid + Vector3.UP * 0.74 + (see.z * 0.10 + see.x * 0.05)      # the pot and both hands
+	return _mid + Vector3.UP * 0.95 + (see.z * 0.10 + see.x * 0.05)      # the pot and both hands
 
 
 func near() -> float:
-	return 0.92
+	return 1.02
 
 
 func end(_moved: float, _seconds: float) -> void:

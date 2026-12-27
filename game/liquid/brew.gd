@@ -17,7 +17,7 @@ static var KINDS := {
 	broth = {colour = Color(0.91, 0.75, 0.24), tint = 1.0, thick = 0.22, fat = 1.0, cloud = 0.55},
 	glaze = {colour = Color(0.60, 0.34, 0.09), tint = 6.0, thick = 1.6, fat = 3.0, cloud = 0.9},      # what is left of broth when its water has gone
 	cream = {colour = Color(0.97, 0.88, 0.70), tint = 4.0, thick = 0.40, fat = 0.0, cloud = 1.0},
-	beet = {colour = Color(0.62, 0.05, 0.20), tint = 5.0, thick = 0.25, fat = 0.1, cloud = 0.7},
+	beet = {colour = Color(0.78, 0.20, 0.35), tint = 5.0, thick = 0.25, fat = 0.1, cloud = 0.7},
 	oil = {colour = Color(0.80, 0.62, 0.16), tint = 1.2, thick = 0.25, fat = 1.0, cloud = 0.10},
 	honey = {colour = Color(0.92, 0.75, 0.28), thin = Color(0.74, 0.68, 0.22), tint = 2.0, thick = 0.75, fat = 0.0, cloud = 0.25},
 	# ---- what food gives away while it cooks. A millilitre of it is the colour of 4 grams, see Liquids.JUICE
@@ -25,7 +25,7 @@ static var KINDS := {
 	onion = {colour = Color(0.74, 0.50, 0.17), tint = 9.0, thick = 0.3, fat = 0.0, cloud = 0.6},
 	mushroom = {colour = Color(0.52, 0.36, 0.17), tint = 8.0, thick = 0.5, fat = 0.1, cloud = 0.9, rich = 0.8},
 	potato = {colour = Color(0.92, 0.84, 0.64), tint = 7.0, thick = 2.6, fat = 0.0, cloud = 1.0, rich = 0.15},
-	beetroot = {colour = Color(0.62, 0.05, 0.20), tint = 12.0, thick = 0.3, fat = 0.0, cloud = 0.7, rich = 0.3},
+	beetroot = {colour = Color(0.78, 0.20, 0.35), tint = 12.0, thick = 0.3, fat = 0.0, cloud = 0.7, rich = 0.3},
 	tomato = {colour = Color(0.80, 0.13, 0.04), tint = 9.0, thick = 0.9, fat = 0.0, cloud = 0.9, rich = 0.5},
 	pumpkin = {colour = Color(0.98, 0.57, 0.09), tint = 11.0, thick = 2.4, fat = 0.0, cloud = 1.0, rich = 0.5},
 	garlic = {colour = Color(0.88, 0.80, 0.58), tint = 6.0, thick = 0.3, fat = 0.0, cloud = 0.8, rich = 1.0},
