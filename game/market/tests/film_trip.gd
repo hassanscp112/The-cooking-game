@@ -229,3 +229,20 @@ func home() -> void:
 		await steps(Vector2(cut[0].global_position.x - 0.1, -0.95), cut[0].global_position, 1.6)
 		await frames(50)
 	rolls("home", false)
+
+
+## the pantry wagon with everything from the shops, near
+func full() -> void:
+	hour(13.0)
+	var p := k.get_node("Pantry") as Pantry
+	p.bring(Worth.WARES.keys().filter(func(id: String) -> bool: return not Worth.WARES[id].has("gift")))
+	await put(-2.9, -1.3, Vector2(-4.6, -0.3), -0.3)
+	await frames(20)
+	rolls("full", true)
+	await steps(Vector2(-3.55, -1.15), Vector3(-4.9, 0.8, -0.9), 1.4)
+	await frames(24)
+	await steps(Vector2(-3.55, 0.25), Vector3(-4.9, 0.8, 0.35), 1.4)
+	await frames(24)
+	await steps(Vector2(-4.0, -1.6), Vector3(-5.0, 0.3, -1.5), 1.2)
+	await frames(24)
+	rolls("full", false)
