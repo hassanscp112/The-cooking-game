@@ -13,6 +13,7 @@ const AWAY := Vector3(200.0, -20.0, 0.0)     # what doesn't come along has to be
 const LAMPS := [Vector3(-1.66, 1.93, 0.36), Vector3(1.66, 1.93, 0.36)]      # on two poles at the front corners
 const GONE := [1, 2, 4, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 6011, 6012, 6013, 6014, 39861]      # the second pots and boards, cream, bread, nuts: they are for later
 const TABLES := ["cutting", "stoves", "end_right"]
+const SLATE := Vector3(-1.63, 1.30, 0.36)
 const ROOM := 10                             # so many crates go on the open cart
 
 static var on := false
@@ -86,7 +87,7 @@ func kept(_w: Dictionary) -> void:
 
 
 func pack() -> Dictionary:
-	return {on = on, fire = fire.pack(), roof = roof, roof_day = roof_day, pulled = pulled} if on else {on = false}
+	return {on = on, fire = fire.pack(), roof = roof, roof_day = roof_day, pulled = pulled, sail = sail} if on else {on = false}
 
 
 func unpack_first(w: Dictionary) -> void:
@@ -107,6 +108,7 @@ func unpack(w: Dictionary) -> void:
 		roof = w.get("roof", NONE)
 		roof_day = w.get("roof_day", 0)
 		pulled = w.get("pulled", 0.0)
+		sail = w.get("sail", 1.0)
 		_raise()
 
 
@@ -181,7 +183,7 @@ func _dress() -> void:
 	var slate := kitchen.get_node_or_null("Slate") as Node3D
 	if slate:
 		_slate = slate.transform
-		slate.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-1.63, 1.30, 0.36))
+		slate.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), SLATE)
 
 
 func _undress() -> void:
@@ -451,7 +453,7 @@ func _riders(pose: Transform3D) -> Array[Array]:
 
 
 static func _aboard(p: Vector3) -> bool:
-	return p.y > OpenCart.TOP - 0.45 and p.y < 2.6 and absf(p.z - OpenCart.PARKED.origin.z) < 0.95 and p.x > -2.35 and p.x < 2.55
+	return p.y > OpenCart.TOP - 0.45 and p.y < 2.6 and absf(p.z - OpenCart.PARKED.origin.z) < 0.95 and p.x > -2.80 and p.x < 2.55
 
 
 # ------------------------------------------------------------ what it carries
@@ -529,6 +531,11 @@ enum {NONE, ORDERED, COVERED, DONE}
 var roof := NONE
 var roof_day := 0                            # the day it was paid
 var pulled := 0.0                            # how far the cloth is off
+var sail := 1.0:                             # 1: over the fire, 0: rolled up on the cart. The travel part moves it, everywhere at once
+	set(k):
+		sail = clampf(k, 0.0, 1.0)
+		if _roof and roof == DONE:
+			_roof.sail(sail)
 var _rain: JourneyRain
 var _roof: JourneyRoof
 var _cloth: StaticBody3D
@@ -544,9 +551,14 @@ func covered() -> bool:
 	return on and roof == COVERED
 
 
+## does the sail keep the rain off the fire?
+func fire_dry() -> bool:
+	return roofed() and sail > 0.5 and not rolls()
+
+
 ## what rain doesn't reach
 func dry() -> Array:
-	return JourneyRoof.SAIL if roofed() else [Vector4.ZERO, Vector4.ZERO]
+	return [JourneyRoof.SAIL[0] if fire_dry() else Vector4.ZERO, JourneyRoof.SAIL[1] if not rolls() else Vector4.ZERO] if roofed() else [Vector4.ZERO, Vector4.ZERO]
 
 
 ## What the next traveler has on its back. The roof as soon as one has been rained on, and until then a place stays free for it
@@ -607,13 +619,17 @@ func _raise() -> void:
 	_roof = JourneyRoof.new()
 	add_child(_roof)
 	_roof.pull(pulled if roof == COVERED else 1.0)
+	_roof.sail(sail)
+	var slate := kitchen.get_node_or_null("Slate") as Node3D
+	if slate and not rolls():                                # the rack stands before its old place
+		slate.position.z = SLATE.z - 0.52
 	if roof == COVERED:                                      # thin all round, so that nothing under it is pushed away
 		_cloth = StaticBody3D.new()
 		_cloth.name = "Cloth"
 		_cloth.collision_layer = 1
 		_cloth.collision_mask = 0
 		_cloth.set_meta("cover", true)
-		for b: Array in [[Vector3(0.32, 1.45, -1.16), Vector3(4.5, 1.8, 0.02)], [Vector3(0.32, 1.45, 0.84), Vector3(4.5, 1.8, 0.02)], [Vector3(-1.95, 1.45, -0.16), Vector3(0.02, 1.8, 1.9)], [Vector3(2.60, 1.45, -0.16), Vector3(0.02, 1.8, 1.9)], [Vector3(0.32, 2.6, -0.16), Vector3(4.5, 0.02, 1.9)]]:
+		for b: Array in [[Vector3(-0.22, 1.45, -1.16), Vector3(5.2, 1.8, 0.02)], [Vector3(-0.22, 1.45, 0.98), Vector3(5.2, 1.8, 0.02)], [Vector3(-2.84, 1.45, -0.09), Vector3(0.02, 1.8, 2.1)], [Vector3(2.40, 1.45, -0.09), Vector3(0.02, 1.8, 2.1)], [Vector3(-0.22, 2.6, -0.09), Vector3(5.2, 0.02, 2.1)]]:
 			var c := CollisionShape3D.new()
 			var x := BoxShape3D.new()
 			x.size = b[1]

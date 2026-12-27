@@ -136,6 +136,41 @@ func _more_room() -> void:
 	await at(Vector3(0, 1.4, -2.0), c.place)
 	await wait(0.4)
 	await shot("r9_from_the_road")
+	c.place = Vector2(-2.95, -0.17)
+	await at(Vector3(-1.9, 1.15, 0.15), c.place)
+	await wait(0.4)
+	await shot("r9b_at_the_board")
+	for q: float in [0.93, 0.7, 0.35, 0.12, 0.0]:
+		j.sail = q
+		await at(Vector3(0, 1.4, -2.4), Vector2(5.6, -7.6))
+		await wait(0.3)
+		await shot("s_%03d" % int(q * 100))
+	await wait(6.0)
+	check("rolled up it keeps the food dry, not the fire", h.wet > 0.9 and j.dry()[0] == Vector4.ZERO and j.dry()[1] != Vector4.ZERO, h.wet)
+	var clear := AABB(Vector3(1.90, 0.95, -0.90), Vector3(0.45, 1.3, 1.5))
+	check("the driver's end is free", p().crates.all(func(q: Pantry.Crate) -> bool: return not clear.has_point(q.position)))
+	var was := p().crates.map(func(q: Pantry.Crate) -> Vector3: return q.position)
+	var food := k.items.filter(func(it: Item) -> bool: return it.holders.is_empty() and Journey._aboard(it.global_position))
+	var lay := food.map(func(it: Item) -> Vector3: return it.global_position)
+	var road := Transform3D(Basis(Vector3.UP, 0.4), Vector3(6, 0.1, 3))
+	for i in 20:
+		j.carry(Transform3D.IDENTITY.interpolate_with(road, (i + 1) / 20.0))
+		await wait(0.02)
+	var behind := []
+	for i in was.size():
+		if p().crates[i].position.distance_to(road * was[i]) > 0.01:
+			behind.append(p().crates[i].kind)
+	for i in food.size():
+		if food[i].global_position.distance_to(road * lay[i]) > 0.03:
+			behind.append(food[i].kind)
+	check("on the road every crate, what is in it, and the rolled sail ride along", behind.is_empty() and was.size() >= 10 and j._roof.global_position.distance_to(road.origin) < 0.01, behind)
+	check("and the rain finds the fire", j.dry() == [Vector4.ZERO, Vector4.ZERO])
+	await at(road * Vector3(-0.4, 1.3, 0), Vector2(5.0, 7.5))
+	await wait(0.2)
+	await shot("t_on_the_road")
+	j.carry(Transform3D.IDENTITY)
+	await wait(0.5)
+	check("back again it is as before", range(was.size()).all(func(i: int) -> bool: return p().crates[i].position.distance_to(was[i]) < 0.01) and range(food.size()).all(func(i: int) -> bool: return food[i].global_position.distance_to(lay[i]) < 0.03))
 	k.bring_part("Tea")
 	await wait(1.2)
 	check("a kettle takes a place too", j.room() == 15 and j._straw.size() == 1)
@@ -147,6 +182,7 @@ func _saved() -> void:
 	check("no rain and no roof in the menu", JourneyRain.now == 0.0 and j._roof == null)
 	await start_again()
 	await wait(1.0)
+	check("and the sail is still rolled up", j.sail == 0.0)
 	check("saved it still has its roof", j.roofed() and j._roof != null and "roof" in e.gifts.owned and beside() == 0)
 
 

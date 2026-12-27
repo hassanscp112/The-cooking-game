@@ -64,7 +64,7 @@ func _process(dt: float) -> void:
 	var n := get_node("Drops") as MultiMeshInstance3D
 	n.visible = now > 0.01
 	var hearth := journey.fire._hearth()
-	hearth.wet = 0.0 if journey.roofed() else now
+	hearth.wet = 0.0 if journey.fire_dry() else now
 	if now < 0.01:
 		return
 	var cam := get_viewport().get_camera_3d()

@@ -14,7 +14,7 @@ A mode of its own beside the endless game. `Journey.on` says which one it is; wi
 
 The hands are in `input/jobs/journey_*.gd`.
 
-**For the travel part:** `Journey.carry(pose)` every frame moves the cart and all that lies on it, seen from where it stands parked. `Transform3D.IDENTITY` parks it again and lets go of everything. What stands beside the cart stays behind.
+**For the travel part:** `Journey.carry(pose)` every frame moves the cart and all that lies on it, seen from where it stands parked. `Transform3D.IDENTITY` parks it again and lets go of everything. What stands beside the cart stays behind. `Journey.sail = 0..1` rolls the sail over the fire up onto the cart (0) or out (1), with its two poles; set it on every device, it is saved and told to who comes late. `fire_dry()` says whether the sail keeps the rain off.
 
 **The fire:** `Journey.warm()` is false until it burns; nobody comes to a cold camp. `Hearth.cold` keeps a fire from having flames, `Hearth.closed` keeps wood out of it.
 
