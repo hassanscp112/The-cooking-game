@@ -3,7 +3,9 @@ extends Node3D
 ## The place: a cart that pulled off a forest road for the evening, a camp fire before it, two logs to sit on, and the way through the mist.
 ## Everything stands where tools/art/place/layout.json says; build.py there turns it into place.glb (shapes) and camp.json (numbers).
 
-const LANTERNS := [Vector3(-0.78, 2.16, 0.63), Vector3(0.78, 2.16, -0.63)]
+## the two lanterns that throw light, and all four that hang there: evening/ lets you put them out
+const LAMPS: Array[Vector3] = [Vector3(-0.78, 2.153, 0.28), Vector3(0.78, 2.153, -0.28), Vector3(0.78, 2.153, 0.28), Vector3(-0.78, 2.153, -0.28)]
+static var LANTERNS: Array[Vector3] = LAMPS.slice(0, 2)
 const SHOULDER := 0.30                                       # so near a cook gets to a trunk or a log
 static var _camp := {}
 static var _high: Array[PackedByteArray] = []                # tables: fine heights, fine water, coarse heights, coarse water
@@ -306,16 +308,11 @@ func _light() -> void:
 func _cart() -> void:
 	if plain:                                                # the grey version has a grey one, see stand_ins.gd
 		return
-	var file := "res://assets/cart/cart.glb"
-	var wood := Paint.mat("res://assets/cart/cart.png")
-	for part in [["Cart", wood], ["Lanterns", Paint.mat(Cards.KIT_PAINT)], ["Lantern_Glow", Paint.mat(Cards.KIT_PAINT, 1.6, Color(1.0, 0.70, 0.34))]]:
-		var m := Paint.part(file, part[0])
-		m.material_override = part[1]
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF     # its shade is painted on the ground
+	for m in ThinCart.look():                                # the wide one waits in assets/cart/cart.glb. Its shade is painted on the ground
 		_seen_from(m, 0.0, MIST + 2.0)
 		add_child(m)
-		if part[0] == "Lantern_Glow":
-			night.burns(part[1], "glow", 1.6, 0)
+		if m.name == "Lantern_Glow":
+			night.burns(m.material_override, "glow", 1.6, 0)
 
 
 ## the four grounds and the forest's stony paths, see look/ground.gdshader. Everything else wears the pile of tiles, see look/land.gdshader
@@ -669,11 +666,14 @@ func _solid() -> void:
 		s.size = size
 		s.margin = 0.004
 		put.call(s, Transform3D(Basis(), at), to)
-	box.call(Vector3(0, 0.94, 0), Vector3(3.44, 0.12, 1.476))
-	box.call(Vector3(0, 0.6, 0), Vector3(3.0, 0.56, 1.0))
-	for x in [-1.52, 1.52]:
-		for z in [-0.63, 0.63]:
-			box.call(Vector3(x, 1.7, z), Vector3(0.118, 1.4, 0.118))
+	if Kitchen.TABLE.y < 0.5:
+		ThinCart.solid(bodies[0], bodies[1])
+	else:                                                    # only for checks written for the wide cart, see tests/on_table.gd
+		box.call(Vector3(0, 0.94, 0), Vector3(3.44, 0.12, 1.476))
+		box.call(Vector3(0, 0.6, 0), Vector3(3.0, 0.56, 1.0))
+		for x in [-1.52, 1.52]:
+			for z in [-0.63, 0.63]:
+				box.call(Vector3(x, 1.7, z), Vector3(0.118, 1.4, 0.118))
 	box.call(Vector3(-8, -3.0, 2), Vector3(110, 1.0, 90), bodies[1])         # nothing falls out of the world
 	# the ground itself, wherever one can walk and a little further
 	var skin := PackedVector3Array()

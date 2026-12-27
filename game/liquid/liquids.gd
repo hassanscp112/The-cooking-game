@@ -138,7 +138,7 @@ func stocked() -> Array:
 
 ## it waits beside the place where you dip it
 func _bucket_place() -> Transform3D:
-	var p := Vector2(0.74, -2.80)                            # beside the way to the stream, clear of the butcher's block
+	var p: Vector2 = Places.ground("trough").at + Vector2(0.95, 0.10)
 	return Transform3D(Basis(Vector3.UP, 0.5), Vector3(p.x, Clearing.high(p) + 0.004, p.y))
 
 

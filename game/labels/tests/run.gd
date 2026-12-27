@@ -12,7 +12,7 @@ func tests() -> Array[Callable]:
 func _sheet() -> void:
 	l = main.find_children("*", "Labels", true, false)[0] if main.find_children("*", "Labels", true, false) else null
 	check("there is somebody who labels", l != null)
-	var used := Labels.STATIONS.keys() + (Labels.THINGS.values() + Labels.NUMBERS.values()).map(func(t: Array) -> String: return t[0])
+	var used := Labels.STATIONS.keys().map(func(n: String) -> String: return Labels.STATIONS[n].get("cell", n)) + (Labels.THINGS.values() + Labels.NUMBERS.values()).map(func(t: Array) -> String: return t[0])
 	var img: Image = (load(Labels.SHEET) as Texture2D).get_image()
 	if img.is_compressed():
 		img.decompress()

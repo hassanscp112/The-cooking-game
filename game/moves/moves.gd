@@ -33,14 +33,14 @@ const ALL := {
 	bench = {ground = "animal_bench", spot = "animal_bench", holds = 0.68, room = [-0.66, -0.26, 1.32, 0.52]},
 	straw = {ground = "animal_cart", spot = "animal_cart", holds = 0.50, room = [-0.82, -0.60, 1.64, 1.20]},
 }
-const LAND := Rect2(-8.3, -3.4, 14.8, 11.2)  # the kitchen's ground, x and z: level everywhere. No station leaves it
-const FIXED := ["horse", "guest_horse", "gifts", "split_wood", "chopping"]      # these stay where they are, and their places stay free also when nobody is there
+const LAND := Rect2(-10.6, -14.8, 17.4, 22.6)  # the kitchen's ground, x and z: level everywhere. No station leaves it
+const FIXED := ["horse", "guest_horse", "gifts", "split_wood", "chopping", "trough"]      # these stay where they are, and their places stay free also when nobody is there
 const LEVEL := 0.03                          # so uneven may it be under a station, metres
 const NEAR := 0.12                           # what is so near to a station stands on it, or leans on it
 const FEET := 0.30                           # half of what one needs to pass
 const CELL := 0.20                           # of the net that looks whether everybody still gets everywhere
-const WIDE := Vector2i(86, 76)
-const CORNER := Vector2(-9.0, -4.2)
+const WIDE := Vector2i(98, 134)
+const CORNER := Vector2(-11.4, -15.6)
 
 var kitchen: Kitchen
 var cart: OnCart                             # the pieces on the cart's own table, see on_cart.gd
@@ -668,7 +668,7 @@ func _shut_off(station: String, to: Transform3D) -> String:
 		var q := inv * Vector3(p.x, 0, p.y)
 		if wide and Geometry2D.is_point_in_polygon(Vector2(q.x, q.z), wide[0]):
 			net[i] = 1)
-	var seen := _flood(net, Vector2(0, -z))
+	var seen := _flood(net, Vector2(0, -(Kitchen.TABLE.y + 0.41)))
 	for g: String in u.goals:
 		if not _reached(seen, u.goals[g]):
 			return "no way to " + g

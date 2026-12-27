@@ -30,7 +30,6 @@ static var JAR: Vector3:                                          # where it sta
 const JAR_ID := 39600
 const AFTER := {tea = "And now a glass of tea.", food = "And now something to eat."}
 const OFTEN := 120.0                                              # seconds from one save to the next
-const LAMPS := [Vector3(-0.78, 2.16, 0.63), Vector3(0.78, 2.16, -0.63), Vector3(0.78, 2.16, 0.63), Vector3(-0.78, 2.16, -0.63)]      # all four on the cart; the first two throw light, Clearing.LANTERNS
 const BURNS := 0.6                                                # a lantern one can put out
 const BEFORE := ["coming", "ordering", "here", "bringing", "together", "free", "away", "leaving"]      # its slip may still be in its hand
 const NOT_BY_THEMSELVES := ["free", "leaving", "away"]
@@ -86,7 +85,7 @@ func _ready() -> void:
 	side.evening = self
 	side.name = "SidePot"
 	add_child(side)
-	for i in LAMPS.size():
+	for i in Clearing.LAMPS.size():
 		add_child(Lamp.new(i))
 	var day := kitchen.get_node_or_null("Day")
 	if day:
@@ -637,7 +636,7 @@ class Lamp extends StaticBody3D:
 	var i := 0
 	func _init(i_: int) -> void:
 		i = i_ % 2
-		position = LAMPS[i_]
+		position = Clearing.LAMPS[i_]
 		collision_layer = 1
 		collision_mask = 0
 		var c := CollisionShape3D.new()

@@ -9,7 +9,7 @@ const FILE := "res://gather/gather.glb"
 const PAINT := "res://gather/gather.png"
 const SHAPES := preload("res://gather/shapes.gd")
 const TRUGS := [39510, 39511]                # their numbers, the same for everybody; nobody else gives these away
-const HOOKS := [[Vector3(1.575, 1.42, -0.63), 90.0], [Vector3(1.575, 1.42, 0.63), 90.0]]      # outside on the two posts at the end where no tea is made
+const HOOKS := [[Vector3(1.575, 1.42, -0.28), 90.0], [Vector3(1.575, 1.42, 0.28), 90.0]]      # outside on the two posts at the end where no tea is made
 const PEG := 0.232                           # so far out on its hook a basket hangs
 const REACH := 0.17                          # a plant counts as aimed at when it is this near to the line of sight, metres
 
