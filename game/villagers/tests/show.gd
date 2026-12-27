@@ -91,7 +91,7 @@ func _do(c: String) -> void:
 				keeper.call(w[1])
 		"village":
 			main.kitchen.get_node("Day").running = true
-			var all := Villagers.move_in(_land(), main.kitchen)
+			var all := main.kitchen.get_node("Villagers") as Villagers
 			await get_tree().process_frame
 			var inside: Node = main.find_child("Village", true, false)
 			for which: String in ["grocery", "butcher", "gear"]:

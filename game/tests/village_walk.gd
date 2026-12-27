@@ -51,7 +51,9 @@ func _ready() -> void:
 					rows[long].append(n)
 		row += 1
 	var v := VillageLand.info()
-	var goals := {gate = [Vector2(v.gate[0], v.gate[2]), 0.3], bridge = [Vector2(49.9, 46.85), 0.4], oven = [Vector2(70.4, 34.4), 0.5], lane = [Vector2(74.6, 53.2), 0.4], steps = [Vector2(76.2, 48.2), 0.4]}
+	var goals := {gate = [Vector2(v.gate[0], v.gate[2]), 0.3]}
+	for g: String in v.marks:                                 # the bridge, the oven, the bench on the hill, the end of the road
+		goals[g] = [Vector2(v.marks[g][0], v.marks[g][2]), v.marks[g][3]]
 	for h: Dictionary in v.houses:
 		var t := Transform3D(Basis(Vector3.UP, deg_to_rad(h.turn)), Vector3(h.at[0], h.at[1], h.at[2]))
 		var p := func(x: float, z: float) -> Vector2: return Vector2((t * Vector3(x, 0, z)).x, (t * Vector3(x, 0, z)).z)

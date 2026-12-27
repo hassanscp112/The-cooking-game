@@ -57,7 +57,7 @@ func _process(dt: float) -> void:
 		return
 	var eyes := get_viewport().get_camera_3d()
 	var off := eyes.global_position.distance_to(global_position) if eyes else 0.0
-	visible = off < HIDES
+	visible = off < HIDES * (1.0 + Night.open)      # out in the open one sees further
 	_far = off > CALMER
 	if not visible:
 		return

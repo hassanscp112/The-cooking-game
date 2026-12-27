@@ -11,7 +11,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	add_child(place)
 	add_child(cam)
-	cam.far = 150.0
+	cam.far = 360.0
 	cam.make_current()
 	for c in a[1].split(";"):
 		var w := c.strip_edges().split(" ", false)
@@ -21,10 +21,16 @@ func _ready() -> void:
 			"hour":
 				Day.hour = float(w[1])
 				place.night.show_hour()
+				if not place.night.is_processing():
+					_no_haze()
 			"clear":
 				place.night.clear_air()
 				for n: GeometryInstance3D in place.find_children("*", "GeometryInstance3D", true, false):
 					n.visibility_range_end = 0.0
+				for v: Village in place.find_children("*", "Village", true, false):
+					v.set_process(false)
+					for n: String in v._plugs:
+						v._plugs[n].visible = false
 				for t: Trees in place.find_children("*", "Trees", true, false):
 					t.far = 200.0
 			"hide":
@@ -42,9 +48,16 @@ func _ready() -> void:
 				cam.near = 60.0 - (float(w[4]) if w.size() > 4 else 40.0)
 				cam.transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3(float(w[1]), 60.0, float(w[2])))
 			"shot":
+				for i in 3:
+					await get_tree().process_frame
 				RenderingServer.render_loop_enabled = true
 				for i in 2:
 					await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_png(a[0].path_join(w[1] + ".png"))
 				RenderingServer.render_loop_enabled = false
 	get_tree().quit()
+
+
+func _no_haze() -> void:
+	for m: ShaderMaterial in place.night._lit:
+		m.set_shader_parameter("haze", Vector4(900.0, 1000.0, 1.0, 0.0))

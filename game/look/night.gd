@@ -35,6 +35,9 @@ var _wait := 0.0
 var _slow := 0.0                                             # seconds this phone has been too slow
 var _out := 1.0                                              # how much sun there is where the eye is
 var _in := 0.0                                               # 1: it is in a house
+const FURTHER := Vector2(2.4, 4.6)                           # in open land the haze begins so much later, and is all there so much later
+static var open := 0.0                                       # 1: the eye is in open land, 0: in the wood, where the camp lies
+var _eye := Vector3.INF                                      # where it was last
 
 
 ## the air of the camp, for whoever wants to paint something in it elsewhere
@@ -89,6 +92,8 @@ func _ready() -> void:
 	add_child(we)
 	_sky.shader = preload("res://look/sky.gdshader")
 	_sky.set_shader_parameter("grit", load("res://assets/scans/moss.png"))
+	if ResourceLoader.exists("res://assets/village/horizon.png"):
+		_sky.set_shader_parameter("horizon", load("res://assets/village/horizon.png"))
 	_sheet(MeshInstance3D.new(), _sky)
 	_shafts.shader = preload("res://look/shafts.gdshader")
 	_shafts.set_shader_parameter("sun_map", _map)
@@ -180,7 +185,7 @@ func _near_sun(p: Vector3, spot := {}) -> float:
 		var q := Sun.into(int(b[k]), spot) * p
 		if q.x < 0.0 or q.x >= 1.0 or q.y < 0.0 or q.y >= 1.0:
 			return 0.3
-		var c := (Sun.cell(int(b[k])) + Vector2(q.x, 1.0 - q.y)) * Vector2(Sun.DOTS)
+		var c := (Sun.cell(int(b[k])) + Vector2(q.x, 1.0 - q.y)) * float(seen.get_width()) / Sun.SIDE
 		out += (1.0 if seen.get_pixelv(Vector2i(c)).r <= q.z else 0.0) * (b.z if k else 1.0 - b.z)
 	return out
 
@@ -205,7 +210,8 @@ func show_hour() -> void:
 		_dress(m)
 	_air.background_color = now.air
 	_air.fog_light_color = now.air
-	_air.fog_depth_end = now.far
+	_air.fog_depth_begin = 6.0 * (1.0 + FURTHER.x * open)
+	_air.fog_depth_end = now.far * (1.0 + FURTHER.y * open)
 	_air.ambient_light_color = now.near
 	_air.ambient_light_energy = now.near_power
 	var day := Hours.day(h)
@@ -213,6 +219,9 @@ func show_hour() -> void:
 		s.set_shader_parameter("sun_to", to)
 	_sky.set_shader_parameter("air", now.thin)
 	_sky.set_shader_parameter("air_glow", now.glow)
+	_sky.set_shader_parameter("open", open)
+	_sky.set_shader_parameter("sun_light", now.light)
+	_sky.set_shader_parameter("lamp_power", lamp(0, h))
 	_sky.set_shader_parameter("top", now.top)
 	_sky.set_shader_parameter("cloud", now.cloud)
 	_sky.set_shader_parameter("disc", Vector3(1.0, 0.86, 0.62) * minf(now.sun.length(), 1.4) if day else Vector3(0.80, 0.86, 0.84) * smoothstep(0.0, 0.3, now.sun.length()))
@@ -228,8 +237,8 @@ func show_hour() -> void:
 	_shafts.set_shader_parameter("sun_mix", now.mix)
 	_shafts.set_shader_parameter("beams", beams)
 	if ink:
-		ink.set_shader_parameter("fade_start", lerpf(8.0, 3.0, now.mist))
-		ink.set_shader_parameter("fade_end", lerpf(13.0, 6.0, now.mist))
+		ink.set_shader_parameter("fade_start", lerpf(8.0, 3.0, now.mist) * (1.0 + open))
+		ink.set_shader_parameter("fade_end", lerpf(13.0, 6.0, now.mist) * (1.0 + 1.5 * open))
 	key.light_color = now.key
 	key.light_energy = now.key_power * (1.0 - 0.75 * out * (1.0 - smoothstep(4.6, 6.0, h) * (1.0 - smoothstep(17.5, 18.5, h))))
 	for i in _hung.size():
@@ -243,6 +252,22 @@ func show_hour() -> void:
 	high.light_color = Color(warm.x / strong, warm.y / strong, warm.z / strong)
 	high.set_meta("full", strong * 0.36)
 	high.look_at_from_position(to * 5.0, Vector3.ZERO, Vector3.UP)
+
+
+## one walks out of the wood, and the land opens
+func _looks_out(dt: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var p := cam.global_position
+	var want := VillageLand.open_at(Vector2(p.x, p.z))
+	var was := open
+	open = want if p.distance_to(_eye) > 4.0 else lerpf(open, want, 1.0 - exp(-3.0 * dt))
+	if absf(open - want) < 0.002:
+		open = want
+	if p.distance_to(_eye) > 4.0 and open != was:
+		_wait = 0.0
+	_eye = p
 
 
 ## noon for good and no mist at all, for a look from high above
@@ -269,11 +294,13 @@ func _dress(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("sun_mix", now.mix)
 	m.set_shader_parameter("air", now.thin)
 	m.set_shader_parameter("air_glow", now.glow)
-	m.set_shader_parameter("haze", Vector4(_air.fog_depth_begin, now.far, _air.fog_depth_curve, now.mist))
+	m.set_shader_parameter("haze", Vector4(6.0, now.far, _air.fog_depth_curve, now.mist))
+	m.set_shader_parameter("open_land", Vector4(FURTHER.x * open, FURTHER.y * open, VillageLand.OPENS.x, VillageLand.OPENS.y))
 	m.set_shader_parameter("lamp_power", lamp(0, Day.hour))
 
 
 func _process(dt: float) -> void:
+	_looks_out(dt)
 	_wait -= dt
 	if _wait <= 0.0:
 		_wait = EVERY

@@ -6,11 +6,19 @@ extends Node3D
 
 const GREYS := [0.36, 0.50, 0.34, 0.27, 0.17, 0.38, 0.25, 0.19, 0.13, 0.30, 0.46, 0.60, 0.22, 0.27, 0.42, 0.42]      # straw, plaster, field stone, wood, beam, cobble, earth, grass, iron, copper, cloth, glow, bark, moss, pale, stone
 ## where its own pictures of the sun's shade lie, see look/sun.gd and tests/bake_sun.gd
-static var SPOT := {middle = Vector3(73.0, 0.0, 43.0), reach = Vector2(29.0, 20.0), tall = 14.0, map = "res://assets/village/sun.png", crowns = "res://assets/village/crowns.png", crowns_at = Vector4(8.0, 0.0, 104.0, 104.0)}
+static var SPOT := {middle = Vector3(107.0, 0.0, 53.0), reach = Vector2(48.0, 36.0), tall = 17.0, dots = Vector2i(768, 768), map = "res://assets/village/sun.png", crowns = "res://assets/village/crowns.png", crowns_at = Vector4(8.0, -32.0, 180.0, 180.0)}
+const FROM := {"Ground": [16.0, 48.0], "": [20.0, 62.0]}     # metres: from there on a piece wears its plainer shape, and then its plainest (world/fineness.gd)
+const LENS := 360.0                                          # so far the eye reaches in open land
 var night: Night
 var shapes := {}                                             # the camp's trees
 var shops := {}                                              # name -> its inside, from game/shops/
+var bark: Material                                           # and what they wear
+var leaves: Material
+var trees := Trees.new()
 var _paint := ShaderMaterial.new()
+var _wide := []                                              # [a piece, half as wide as it is]: what the mist has swallowed is not drawn
+var _plugs := {}                                             # name of a shop -> what one sees in its doors while its inside is not drawn
+var _far := 0.0
 
 
 func _ready() -> void:
@@ -24,9 +32,17 @@ func _ready() -> void:
 	var skin := PackedVector3Array()
 	_insides()
 	_people()
+	var plainer := {}
+	var fineness := Fineness.new()
 	for n: MeshInstance3D in place.get_children():
-		if n.name.begins_with("Floor_"):                          # only to stand and lie on
+		if String(n.name).get_slice("_L", 1).is_valid_int():
+			(plainer.get_or_add(String(n.name).get_slice("_L", 0), []) as Array).append(n.mesh)
+	for n: MeshInstance3D in place.get_children():
+		var first := String(n.name).get_slice("_", 0)
+		if first == "Floor":                                      # only to stand and lie on
 			skin.append_array(n.mesh.get_faces())
+			continue
+		if String(n.name).get_slice("_L", 1).is_valid_int():
 			continue
 		var one := MeshInstance3D.new()
 		one.name = n.name
@@ -34,14 +50,22 @@ func _ready() -> void:
 		one.material_override = _paint
 		one.layers = 2
 		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var size := n.mesh.get_aabb().size
-		Clearing._seen_from(one, 0.0, Clearing.MIST + Vector2(size.x, size.z).length() * 0.5)
 		add_child(one)
-		if not String(n.name).begins_with("Brook"):
+		var size := n.mesh.get_aabb().size
+		_wide.append([one, Vector2(size.x, size.z).length() * 0.5])
+		if first == "Plug":
+			_plugs[String(n.name).get_slice("_", 1)] = one
+			continue
+		if plainer.has(String(n.name)) and not Clearing.all_near:
+			fineness.add(one, plainer[String(n.name)], FROM.get(first, FROM[""]))
+		if first not in ["Brook", "Hills"]:
 			skin.append_array(n.mesh.get_faces())
+	add_child(fineness)
 	place.free()
 	_solid(skin)
 	_trees()
+	if not Clearing.all_near:
+		get_tree().node_added.connect(_not_from_afar)
 
 
 ## the shops' insides hang in their houses. Only the ones nearby are there to see: they are small and full
@@ -89,18 +113,38 @@ func _people() -> void:
 				(s.get_child(-1) as Node3D).scale = Vector3.ONE * 0.62
 
 
-const SEEN := 24.0                                           # metres
+const SEEN := 28.0                                           # metres: so near a shop's inside is there to see
 var _look := 0.0
 
 
 func _process(dt: float) -> void:
+	var eye := get_viewport().get_camera_3d()
+	if Clearing.all_near or eye == null:
+		return
+	eye.far = lerpf(70.0, LENS, Night.open)
+	var far: float = night.now.get("far", Clearing.MIST) * (1.0 + Night.FURTHER.y * Night.open) + 1.0
+	if absf(far - _far) > 0.5:
+		_far = far
+		for w: Array in _wide:
+			(w[0] as GeometryInstance3D).visibility_range_end = far + w[1]
+		trees.far = far + 2.0
 	_look -= dt
-	if _look > 0.0 or shops.is_empty():
+	if _look > 0.0:
 		return
 	_look = 0.25
-	var eye := get_viewport().get_camera_3d()
-	for one: Node3D in shops.values():
-		one.visible = eye == null or Clearing.all_near or eye.global_position.distance_to(one.global_position) < SEEN + (2.0 if one.visible else 0.0)
+	for n: String in shops:
+		var one: Node3D = shops[n]
+		one.visible = eye.global_position.distance_to(one.global_position) < SEEN + (2.0 if one.visible else 0.0)
+		if _plugs.has(n):
+			_plugs[n].visible = not one.visible
+
+
+## From out here one sees far, but nobody needs to draw the kitchen for it: the wood stands before it. What comes into the game later than the land
+## is small, and is only drawn from nearby; the people of the village a little further
+func _not_from_afar(n: Node) -> void:
+	var g := n as GeometryInstance3D
+	if g and g.visibility_range_end == 0.0 and g.get_viewport() == get_viewport() and g.extra_cull_margin < 100.0 and not is_ancestor_of(g):
+		g.visibility_range_end = 100.0 if String(g.get_path()).contains("/Villagers/") else Clearing.MIST + 2.0
 
 
 func _solid(skin: PackedVector3Array) -> void:
@@ -121,22 +165,10 @@ func _trees() -> void:
 	var all := []
 	for t: Array in VillageLand.info().trees:
 		all.append([int(t[0]), Clearing._stands(t), 0, 0.0])
-	var trees := Trees.new()
 	trees.name = "Trees"
-	trees.far = Clearing.MIST + 2.0
 	add_child(trees)
-	trees.plant(all, shapes, _bark(), null, 2)
+	trees.plant(all, shapes, bark, leaves, 2)
 	if Clearing.all_near:
 		trees.show_all()
 		return
 	trees.eye = func() -> Camera3D: return get_viewport().get_camera_3d()
-
-
-func _bark() -> ShaderMaterial:
-	var m: ShaderMaterial = _paint.duplicate()
-	var pile := Texture2DArray.new()
-	pile.create_from_images(Clearing.GREY_PILE.map(Clearing._grey))
-	m.set_shader_parameter("tiles", pile)
-	m.set_shader_parameter("lit", 0.0)
-	night.lit(m, SPOT)
-	return m

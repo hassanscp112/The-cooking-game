@@ -11,7 +11,7 @@ static var _net: AStarGrid2D
 
 static func _made() -> AStarGrid2D:
 	if _net == null:
-		var size := Rect2i(int(40.0 / CELL), int(24.0 / CELL), int(66.0 / CELL), int(40.0 / CELL))
+		var size := Rect2i(int(60.0 / CELL), int(12.0 / CELL), int(92.0 / CELL), int(74.0 / CELL))      # from the bridge to the ravine, from the hill to the fields
 		_net = AStarGrid2D.new()
 		_net.region = size
 		_net.cell_size = Vector2(CELL, CELL)
