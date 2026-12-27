@@ -26,7 +26,7 @@ TILES = {
     'beam': ('wood_beam-rough', None, 1., 0, .85, .62, (1.10, .93, .74)),
     'cobble': ('moss_rock-lichen', None, 1., 0, .30, .86, (1.06, .99, .88)),
     'earth': ('ground_earth-stony', None, 2., 0, .60, .92, (1.04, .97, .90)),
-    'grass': ('moss_ground', None, 1., 0, .62, .66, (1.02, 1., .66)),
+    'grass': ('moss_ground', None, 1., 0, .50, .56, (1.0, 1., .72)),
     'iron': shop.TILES['iron'],
     'copper': shop.TILES['copper'],
     'cloth': shop.TILES['linen'],

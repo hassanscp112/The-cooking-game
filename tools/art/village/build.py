@@ -71,7 +71,7 @@ def warm(v):
 FAR = dict(House=(.07, .24), Street=(.05, .15), Bridge=(.07, .24), Oven=(.07, .24), Hay=(.07, .24), Way=(.07, .24), Things=(.07, .24))      # plainer shapes for further away, see kit.store and world/fineness.gd
 
 
-def store_all():
+def store_all(size=32.):
     for name, pile, m in parts:
         v, u, c, w = [], [], [], []
         for stuff, s in pile.of.items():
@@ -82,13 +82,13 @@ def store_all():
         v, u, c, w = (np.concatenate(x) for x in (v, u, c, w))
         c[:, 3] = warm(v)
         far = FAR.get(name.split('_')[0], ())
-        if name != 'Things':
+        if name not in ('Things', 'Tufts'):
             store(g, name, mat, v, u, c, w, far=far)
             continue
-        sq = np.repeat(np.floor(v.reshape(-1, 3, 3).mean(1)[:, [0, 2]] / 32.).astype(int), 3, 0)      # in squares, so that what is behind one's back is not drawn
+        sq = np.repeat(np.floor(v.reshape(-1, 3, 3).mean(1)[:, [0, 2]] / size).astype(int), 3, 0)      # in squares, so that what is behind one's back is not drawn
         for k in np.unique(sq, axis=0):
             of = (sq == k).all(1)
-            store(g, 'Things_%d_%d' % tuple(k), mat, v[of], u[of], c[of], w[of], far=far)
+            store(g, name + '_%d_%d' % tuple(k), mat, v[of], u[of], c[of], w[of], far=far)
 
 
 def in_squares(name, s, wear, size=24., far=()):
@@ -97,7 +97,8 @@ def in_squares(name, s, wear, size=24., far=()):
     sq = np.floor(v.reshape(-1, 3, 3).mean(1)[:, [0, 2]] / size).astype(int)
     for k in np.unique(sq, axis=0):
         of = np.repeat((sq == k).all(1), 3)
-        store(g, '%s_%d_%d' % (name, *k), mat, v[of], u[of], c[of], np.tile(np.array(wear, float), (of.sum(), 1)), far=far, edge=lambda p: (np.abs(p[:, [0, 2]] / size - np.round(p[:, [0, 2]] / size)) * size < 1.6).any(1))
+        w = np.repeat(wear(v[of].reshape(-1, 3, 3).mean(1)), 3, 0) if callable(wear) else np.tile(np.array(wear, float), (of.sum(), 1))
+        store(g, '%s_%d_%d' % (name, *k), mat, v[of], u[of], c[of], w, far=far, edge=lambda p: (np.abs(p[:, [0, 2]] / size - np.round(p[:, [0, 2]] / size)) * size < 1.6).any(1))
 
 
 for i, s in enumerate(things.cobbles()):
@@ -139,8 +140,14 @@ p = Pile()
 p.of['iron'] = things.brook_skin()
 put('Brook', p)
 store_all()
-in_squares('Ground', things.ground(), WEAR['grass'], far=(.06, .22))
-in_squares('Hills', things.hills(), WEAR['grass'], 200.)
+meadow = lambda m: np.where(((np.abs(at.ravine.at(m[:, [0, 2]])[1]) < at.L['ravine']['half'] + 4.) & (m[:, 1] < 4.) & (m[:, 0] > 150))[:, None], np.array(wears('grass', 'cobble', 'moss'), float), np.array(WEAR['grass'], float))      # the walls of the ravine are rock
+in_squares('Ground', things.ground(), meadow, far=(.06, .22))
+in_squares('Hills', things.hills(), meadow, 200.)
+p = Pile()
+p.of.update(things.tufts())
+put('Tufts', p)
+parts[:-1] = []
+store_all(16.)
 g.save(os.path.join(OUT, 'village.glb'))
 subprocess.run([sys.executable, os.path.join(at.HERE, 'horizon.py'), os.path.join(OUT, 'horizon.png')], check=True)
 at.crowns().save(os.path.join(OUT, 'crowns.png'), optimize=True)
