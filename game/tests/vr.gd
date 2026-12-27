@@ -1,0 +1,159 @@
+extends Node
+## Plays the VR test without a headset: a script moves head and controllers, as a headset would, and takes pictures.
+##   godot res://tests/vr.tscn -- OUT_DIR "head 0 1.62 -1.1 180 -40; hand 0 -0.4 1.2 -0.5 0 0.3 1 0 1 -0.3 0.3; close 0; shot a"
+## All places in the world. head X Y Z YAW PITCH [S], hand N X Y Z (where the thumb points) (where the wrist is) [S], to N X Y Z [S] (the same turn),
+## at N THING DX DY DZ (thumb) (wrist) [S]: seen from a thing, close N, open N, wait S, shot NAME, say, tilt N AX AY AZ DEG [S], stir N VESSEL R TURNS S,
+## push N X Y Z S, stick N X Y S, cam X Y Z TX TY TZ FOV, mycam, kind NAME: where they are
+
+class Fake extends VrSource:
+	func buzz(n: int, strong: float, _secs := 0.03) -> void:
+		felt[n] = maxf(felt[n], strong)
+	var felt := [0.0, 0.0]
+
+var src := Fake.new()
+var main: VrMain
+var out := ""
+var _cam: Camera3D
+
+
+func _ready() -> void:
+	var a := OS.get_cmdline_user_args()
+	out = a[0]
+	src.head_seen = true
+	main = VrMain.new()
+	main.name = "Main"
+	main.source = src
+	add_child(main)
+	for i in 3:
+		await get_tree().process_frame
+	while main.warming():
+		await get_tree().process_frame
+	main.start()
+	await get_tree().create_timer(0.3).timeout
+	for n in 2:
+		src.sides[n].seen = true
+		_put(n, main.me.rest_up(1.0 if n == 0 else -1.0))
+	RenderingServer.render_loop_enabled = false
+	for c in a[1].split(";"):
+		await _do(c.strip_edges().split(" ", false))
+	print("done")
+	get_tree().quit()
+
+
+## a controller held like that, both ways in the world
+static func grip(p: Vector3, thumb: Vector3, wrist: Vector3) -> Transform3D:
+	var z := -thumb.normalized()
+	var y := (wrist - z * wrist.dot(z)).normalized()
+	return Transform3D(Basis(y.cross(z), y, z), p)
+
+
+func _put(n: int, world: Transform3D) -> void:
+	src.sides[n].at = main.me.room.affine_inverse() * world
+
+
+func _now(n: int) -> Transform3D:
+	return main.me.room * src.sides[n].at
+
+
+func _move(n: int, to: Transform3D, secs: float) -> void:
+	var from := _now(n)
+	var t := 0.0
+	while t < secs:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		var e := smoothstep(0.0, 1.0, minf(t / secs, 1.0))
+		_put(n, Transform3D(Basis(from.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), e)), from.origin.lerp(to.origin, e)))
+	_put(n, to)
+	await get_tree().process_frame
+
+
+func _thing(w: String) -> Item:
+	if w.is_valid_int():
+		return main.kitchen.thing(int(w))
+	return main.kitchen.of(w)[0]
+
+
+func _do(w: PackedStringArray) -> void:
+	var v := func(i: int) -> Vector3: return Vector3(float(w[i]), float(w[i + 1]), float(w[i + 2]))
+	var k := main.kitchen
+	match w[0] if w else "":
+		"head":
+			var b := Basis(Vector3.UP, deg_to_rad(float(w[4]))) * Basis(Vector3.RIGHT, deg_to_rad(float(w[5])))
+			src.head = main.me.room.affine_inverse() * Transform3D(b, v.call(1))
+			await get_tree().process_frame
+		"hand":
+			await _move(int(w[1]), grip(v.call(2), v.call(5), v.call(8)), float(w[11]) if w.size() > 11 else 0.3)
+		"at":
+			await _move(int(w[1]), grip(_thing(w[2]).global_position + v.call(3), v.call(6), v.call(9)), float(w[12]) if w.size() > 12 else 0.3)
+		"to":
+			await _move(int(w[1]), Transform3D(_now(int(w[1])).basis, v.call(2)), float(w[5]) if w.size() > 5 else 0.3)
+		"by":
+			await _move(int(w[1]), Transform3D(_now(int(w[1])).basis, _now(int(w[1])).origin + v.call(2)), float(w[5]) if w.size() > 5 else 0.3)
+		"tilt":
+			var t := _now(int(w[1]))
+			await _move(int(w[1]), Transform3D(Basis((v.call(2) as Vector3).normalized(), deg_to_rad(float(w[5]))) * t.basis, t.origin), float(w[6]) if w.size() > 6 else 0.5)
+		"close":
+			src.sides[int(w[1])].closed = 1.0
+			await get_tree().create_timer(0.25).timeout
+		"open":
+			src.sides[int(w[1])].closed = 0.0
+			await get_tree().process_frame
+		"stir":
+			var n := int(w[1])
+			var c := _thing(w[2]).global_position
+			var from := _now(n)
+			var on := main.me.hands[n].held.global_position
+			var t := 0.0
+			var start := Vector2(on.x - c.x, on.z - c.z).angle()
+			while t < float(w[5]):
+				await get_tree().process_frame
+				t += get_process_delta_time()
+				var a := start + TAU * float(w[4]) * t / float(w[5])
+				_put(n, Transform3D(from.basis, from.origin + Vector3(c.x + cos(a) * float(w[3]) - on.x, 0, c.z + sin(a) * float(w[3]) - on.z)))
+		"stick":
+			src.sides[int(w[1])].stick = Vector2(float(w[2]), float(w[3]))
+			await get_tree().create_timer(float(w[4])).timeout
+			src.sides[int(w[1])].stick = Vector2.ZERO
+			await get_tree().process_frame
+		"wait":
+			await get_tree().create_timer(float(w[1])).timeout
+		"cam":
+			if _cam == null:
+				_cam = Camera3D.new()
+				_cam.near = 0.03
+				_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+				main.world.add_child(_cam)
+			_cam.look_at_from_position(v.call(1), v.call(4))
+			_cam.fov = float(w[7])
+			_cam.make_current()
+			main.view.use_camera(_cam)
+		"mycam":
+			main.me.camera.make_current()
+			main.view.use_camera(main.me.camera)
+		"shot":
+			RenderingServer.force_draw(false)
+			await get_tree().process_frame
+			RenderingServer.force_draw(false)
+			get_viewport().get_texture().get_image().save_png(out.path_join(w[1] + ".png"))
+		"kind":
+			for it in k.of(w[1]):
+				print("%s %d at %.3v, up %.2v, z %.2v" % [w[1], it.id, it.global_position, it.global_basis.y, it.global_basis.z])
+				for g: Dictionary in it.card.grips + it.card.solid:
+					if g.has("bar"):
+						print("   bar from %.3v to %.3v" % [it.global_transform * (g.bar as Vector3), it.global_transform * (g.to as Vector3)])
+		"say":
+			for n in 2:
+				var h := main.me.hands[n]
+				print("%s: at %.3v holds %s, would take %s, felt %.2f" % [h.name, h.shown.origin, h.held.name if h.held else "-", main.me.work.ones[n].near.name if main.me.work.ones[n].near else "-", src.felt[n]])
+				if h.held:
+					print("   it is at %.3v, up %.2v, carries %d" % [h.held.global_position, h.held.global_basis.y, h.held.cargo.size()])
+			src.felt = [0.0, 0.0]
+			print("   head %.2v yaw %.0f, things %d, cuts %d" % [main.me.head, rad_to_deg(main.me.yaw), k.items.size(), k.get_node("Cuts").made])
+		"soup":                                                  # how much is in it, and what lies or swims in it
+			var l: Node = k.get_node("Liquids")
+			var it := _thing(w[1])
+			var inside := 0
+			for f in k.items:
+				if f is Food and Vector2(f.global_position.x - it.global_position.x, f.global_position.z - it.global_position.z).length() < it.round_part() and f.global_position.y > it.global_position.y - 0.02 and f.global_position.y < k.rim_of(it) + 0.02:
+					inside += 1
+			print("%s %d: %.0f ml, %d pieces" % [w[1], it.id, l.brews[it.id].amount() if l.brews.has(it.id) else 0.0, inside])

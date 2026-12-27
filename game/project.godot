@@ -5,6 +5,7 @@ config_version=5
 config/name="The Cooking Game"
 config/version="0.14"
 run/main_scene="res://main.tscn"
+run/main_scene.vr="res://vr/vr.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 run/max_fps=0
 run/max_fps.mobile=60
@@ -58,3 +59,13 @@ environment/defaults/default_clear_color=Color(0.09, 0.06, 0.05, 1)
 [audio]
 
 driver/output_latency.android=30
+
+[xr]
+
+openxr/enabled=false
+openxr/enabled.vr=true
+openxr/target_api_version="1.0.49"
+openxr/default_action_map="res://vr/actions.tres"
+openxr/startup_alert=false
+shaders/enabled=false
+shaders/enabled.vr=true

@@ -30,7 +30,7 @@ float rnd(vec2 p) {
 
 void fragment() {
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, 0.5, 1.0);
-	vec3 way = normalize(mat3(INV_VIEW_MATRIX) * (v.xyz / v.w));
+	vec3 way = normalize(mat3(INV_VIEW_MATRIX) * (v.xyz / v.w - EYE_OFFSET));       // both eyes of a headset see the same sky
 	float to_sun = dot(way, sun_to);
 	vec3 low = air + air_glow * pow(max(to_sun, 0.0), 5.0);
 	float high = smoothstep(0.06, 0.72, way.y);
