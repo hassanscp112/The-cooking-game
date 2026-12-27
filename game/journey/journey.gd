@@ -561,16 +561,25 @@ func ordered(what: String) -> void:
 func _night(dt: float) -> void:
 	if roof != ORDERED:
 		return
-	if Day.number > roof_day:
-		roof = COVERED
-		pulled = 0.0
-		_raise()
+	if kitchen.host() and Day.number > roof_day:             # the clocks of friends may run a little behind
+		act("finished", [])
 	elif Day.part() == "night":
 		_knock -= dt
 		if _knock < 0.0:
 			_knocks = (_knocks + 1) % 5
 			_knock = 0.42 if _knocks else randf_range(1.6, 4.0)
 			Sfx.play("wood_knock", Vector3(1.2, 1.4, 0.4), 0.9, randf_range(0.80, 0.90))
+
+
+func _may_finished(who: int) -> bool:
+	return who == 1
+
+
+func _do_finished(_who: int) -> void:
+	if roof == ORDERED:
+		roof = COVERED
+		pulled = 0.0
+		_raise()
 
 
 func _raise() -> void:
