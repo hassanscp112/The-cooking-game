@@ -29,7 +29,7 @@ func _init() -> void:
 		var a := TAU * k / 5.0
 		s.add_vertex(Vector3(cos(a), 0, sin(a)) * [0.0052, 0.0036, 0.0048, 0.0041, 0.0032][k])
 	for k in 5:
-		for j: int in [0, 1 + (k + 1) % 5, 1 + k]:
+		for j: int in [0, 1 + k, 1 + (k + 1) % 5]:           # its bright side up, the other way round they looked like gravel
 			s.add_index(j)
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
