@@ -40,9 +40,9 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	return t
 
 
-## straight onto a cutting board, where it will be cut
+## straight onto a cutting board, where it will be cut, or onto a tray
 func _board(it: Item) -> bool:
-	return it.kind == "board" and it.holders.is_empty() and it.inside == null and it.carrier == null
+	return (it.kind == "board" or it.card.has("takes")) and it.holders.is_empty() and it.inside == null and it.carrier == null
 
 
 func begin(_o: Item, _at: Vector3) -> void:
