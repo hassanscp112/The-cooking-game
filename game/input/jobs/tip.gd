@@ -154,6 +154,9 @@ func hover(_dt: float) -> Variant:
 	if _flat():
 		_spot = _room_on(_v, _aim)
 	_set_out()
+	if f.hand().held and f.hand().held.card.has("two"):      # only the button pours, never the way there
+		for o in f.hand().held.cargo:
+			o._slide = 0.0
 	return _pose()
 
 
@@ -287,7 +290,7 @@ func _fall(o: Item, v: Vector3) -> Vector3:
 
 func busy() -> bool:
 	var it := f.hand().held
-	return it != null and (not _done or it.card.has("two") and it.cargo and _lean > 0.02)
+	return it != null and (not _done or it.card.has("two") and (it.cargo or it.card.has("ends")) and _lean > 0.02)      # an empty tray too gets level over the pot first, or it would whip past the ladle
 
 
 ## a long press stops where you let go
