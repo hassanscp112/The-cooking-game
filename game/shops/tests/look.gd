@@ -35,6 +35,8 @@ func _ready() -> void:
 			see.view.add_child(shops[what])
 			shops[what].show_tops()
 			night.lit(shops[what].paint)
+			if shops[what]._water:
+				night.lit(shops[what]._water)
 			if a[2] == "plain":
 				see.material.set_shader_parameter("grain", 0.5)
 		for o: String in shops:

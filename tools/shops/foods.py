@@ -47,6 +47,27 @@ def read_glb(path):
     return j, acc
 
 
+def outside(v, t):
+    """some foods are hollow and have an inside: that is only wanted once somebody cuts them"""
+    from embreex import rtcore_scene as rtcs
+    from embreex.mesh_construction import TriangleMesh
+    p = v[t]
+    sc = rtcs.EmbreeScene()
+    TriangleMesh(sc, p.astype(np.float32))
+    f = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+    f /= np.maximum(np.linalg.norm(f, axis=1, keepdims=True), 1e-12)
+    k = np.arange(60)
+    y = 1 - 2 * (k + .5) / 60
+    d = np.stack([np.cos(k * 2.399963) * np.sqrt(1 - y * y), y, np.sin(k * 2.399963) * np.sqrt(1 - y * y)], 1)
+    o = p.mean(1) + f * 2e-4
+    see = np.zeros(len(p), bool)
+    for q in d:
+        i = np.nonzero(~see & (f @ q > .05))[0]
+        if len(i):
+            see[i] = np.asarray(sc.run(o[i].astype(np.float32), np.repeat(q[None], len(i), 0).astype(np.float32), query='OCCLUDED')) < 0
+    return t[see]
+
+
 def model(name):
     """corners, places on its own small tile (0 to 1), triangles"""
     if name in _kept:
@@ -58,6 +79,7 @@ def model(name):
     q = m['primitives'][0]
     v, u, t = acc(q['attributes']['POSITION']).astype(float), acc(q['attributes']['TEXCOORD_0']).astype(float), acc(q['indices']).reshape(-1, 3)
     from thin import thinner, used
+    t = outside(v, t)
     lo, hi = u.min(0), u.max(0)
     size = np.linalg.norm(np.ptp(v, axis=0))
     un = (u - lo) / (hi - lo)

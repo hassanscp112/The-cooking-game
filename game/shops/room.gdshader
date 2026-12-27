@@ -6,7 +6,7 @@ render_mode unshaded, cull_back, shadows_disabled;
 
 #include "../look/evening.gdshaderinc"
 uniform sampler2DArray tiles : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
-uniform vec3 lamp_light = vec3(9.5, 6.3, 3.5);
+uniform vec3 lamp_light = vec3(12.0, 8.0, 4.5);
 uniform vec3 ember_light = vec3(4.2, 1.45, 0.42);
 uniform float lamps = 1.0;                 // how strongly the lamps burn, 0 to 1
 uniform float embers = 1.0;

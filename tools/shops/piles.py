@@ -88,10 +88,14 @@ def fall(p, tri, r):
         d = math.sqrt(((k * .618) % 1)) * .92
         pos = (X * half[0] * math.cos(a) * d + Z * half[1] * math.sin(a) * d) + np.array([0, p['up'] + step * (.35 + k * .42), 0])
         if p['lies']:
+            if p['lies'] == 'z':
+                X, Z = Z, -X
             e = np.eye(3)[long]
             m = np.stack([np.cross([0, 1, 0], X), [0, 1, 0], X], 1) if long == 2 else np.stack([X, [0, 1, 0], np.cross(X, [0, 1, 0])], 1)
             y = r.uniform(-.22, .22) + (math.pi if r.random() < .5 else 0)
             m = np.array([[math.cos(y), 0, math.sin(y)], [0, 1, 0], [-math.sin(y), 0, math.cos(y)]]) @ m
+            if p['lies'] == 'z':
+                X, Z = -Z, X
         else:
             h = r.normal(size=4)
             h /= np.linalg.norm(h)

@@ -14,7 +14,7 @@ sys.path[:0] = [HERE, os.path.join(HERE, '..', 'art'), os.path.join(HERE, '..', 
 import light
 import parts
 import rooms
-from hand import fine
+from hand import Bag, fine
 from sdfkit import Glb
 from thin import thinner, used
 from tiles import METRES, NAMES
@@ -38,7 +38,7 @@ def corners(p, u, b, t, s, l):
 
 def thin(v, u, c, w, t, off):
     a = np.concatenate([c, w[:, 1:]], 1)
-    t = thinner(v, u * .5, a * [.55, .4, .35, .35, .5], t, off, crumbs=False)
+    t = thinner(v, u * .5, a * [.40, .28, .30, .30, .40], t, off, crumbs=False)
     t, v, u, c, w = used(t, v, u, c, w)
     return v, u, c, w, t
 
@@ -48,7 +48,7 @@ def make(name, quick, glb):
     b = rooms.ALL[name]()
     p, u, t, bl, s = b.all()
     raw = len(p)
-    p, u, bl, t, s = fine(p, u, bl, t, s, .60 if quick else .34)
+    p, u, bl, t, s = fine(p, u, bl, t, s, (.60 if quick else .34) if name != 'gear' else .55)
     l = light.shine(p, u, t, bl, s, b.lamps, b.doors, 24 if quick else 128, 1 if quick else 3)
     k = t[:, 0] == GLOW
     day = k & (np.array([name == 'gear'] * len(k)) & (np.linalg.norm(p.max(1) - p.min(1), axis=1) > .3))
@@ -63,9 +63,14 @@ def make(name, quick, glb):
     k = seen(p, b)
     v, uv, c, w, tri = corners(p[k], u[k], bl[k], t[k], s[k], l[k])
     can = k.sum()
-    v, uv, c, w, tri = thin(v, uv, c, w, tri, .006)
+    v, uv, c, w, tri = thin(v, uv, c, w, tri, .009)
     n = np.zeros_like(v) + [0, 1, 0]
     glb.add(name, v, n, uv, tri, glb.material('room'), colours=c, uv2=w)
+    if b.water is not None:                                    # it moves, so it is a piece of its own
+        P, U, T, B, S = b.water.all()
+        L = light.shine(P, U, T, B, S, b.lamps, b.doors, 24, 1, more=p)
+        V, UV, C, W, TR = corners(P, U, B, T, S, L)
+        glb.add('Water', V, np.zeros_like(V) + [0, 1, 0], UV, TR, glb.material('water'), colours=C, uv2=W)
     print('%-8s %6d made, %6d for the light, %6d ever seen, %6d left, %6d corners, %.0f s' % (name, raw, full, can, len(tri), len(v), time.time() - t0), flush=True)
     return dict(marks={k: [[round(float(x), 4) for x in a], round(d, 2)] for k, (a, d) in b.marks.items()}, solid=b.solid, show=b.show, tops=b.tops,
                 lamps=[dict(at=[float(x) for x in q.at], power=float(q.power), kind=q.kind) for q in b.lamps],
@@ -130,4 +135,8 @@ if __name__ == '__main__':
         json.dump(j, open(os.path.join(OUT, n + '.json'), 'w'), separators=(',', ':'))
     g = Glb()
     part('Plank', parts.plank_part(), g)
+    for k in (0, 1):
+        q = Bag(3 + k)
+        rooms.boat(q, (0, 0, 0), (.21, .18)[k], 0, k == 0)
+        part('Boat_%d' % k, q, g)
     g.save(os.path.join(OUT, 'parts.glb'))

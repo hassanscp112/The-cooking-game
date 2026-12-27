@@ -91,7 +91,8 @@ def stones(b, x0, x1, z0, z1, size, tile, seed=1, gap=.022, high=.0, thick=.05, 
         for i in range(len(c)):                                # corners knocked off
             a, p, e = c[i - 1], c[i], c[(i + 1) % len(c)]
             t = r.uniform(.03, .07) if rows else r.uniform(.10, .22) * min(np.linalg.norm(a - p), np.linalg.norm(e - p))
-            q += [p + unit(a - p) * t, p + unit(e - p) * t]
+            l = np.linalg.norm(e - p)
+            q += [p + unit(a - p) * t, p + unit(e - p) * t] if rows else [p + (unit(a - p) + unit(e - p)) * t * .5, (p + e) / 2 + unit(m - (p + e) / 2) * r.uniform(-.03, .02)][:2 if l > .30 else 1]
         q = np.array(q)
         q = q + unit(m - q) * gap * .5 + r.uniform(-.006, .006, q.shape)
         y = high + r.uniform(-uneven, uneven)
