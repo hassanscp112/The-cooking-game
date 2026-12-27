@@ -73,7 +73,10 @@ void fragment() {
 	vec3 col = c.rgb * c.rgb * (0.6 + 0.4 * c.rgb);            // the picture holds screen colours
 	// the grain darkens and lightens a little: streaks that show which way it goes
 	float grain = (c.a - 0.5) * moving_colour;
-	col *= 1.0 + grain * 0.55;
+	float big = clamp(whirls * 0.5 - 0.5, 0.0, 1.0) * smoothstep(0.15, 0.45, cloud);      // so wide a top would be one flat colour: there the streaks are stronger, and pale froth goes round in them
+	col *= 1.0 + grain * mix(0.55, 1.5, big);
+	float froth = smoothstep(0.04, 0.20, grain) * big;
+	col = mix(col, col * 1.25 + vec3(0.085, 0.060, 0.034), froth * 0.55);
 	float r = length(p);
 	// thin and clear: the vessel shines through at the rim and when it is nearly empty
 	float through = (1.0 - cloud) * max(smoothstep(0.62, 1.05, r) * 0.55, (1.0 - deep) * 0.8);
