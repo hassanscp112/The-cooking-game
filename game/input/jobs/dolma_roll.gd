@@ -190,7 +190,7 @@ func _roll(dt: float, drag: Vector2) -> Transform3D:
 		if not _auto:
 			_want = clampf(_want - drag.y * ahead * (PUSH if _want < 1.0 else PUSH * 0.5), 0.0, 1.4)
 		if _t > 0.16:                                        # the hands have to be there first
-			_s = move_toward(_s, _want, dt * 2.6)
+			_s = move_toward(_s, _want, dt * (1.15 if _auto else 1.7))         # slow enough to see the leaf close round it
 		if absf(_s - _on.goal) > 0.002:
 			_creak += absf(_s - _on.goal)
 			if _creak > 0.30:
@@ -208,9 +208,9 @@ func _roll(dt: float, drag: Vector2) -> Transform3D:
 	h.push = 0.35 + 0.5 * clampf(_s - 0.9, 0.0, 0.5)
 	var top := RollBoard.TOP + _on.thick()
 	var lean := see * Basis(Vector3.RIGHT, -0.12)
-	var row := _on.global_position + _on.global_basis.z * (_on.front() + 0.004) + see.z * 0.050 + Vector3.UP * (top + 0.024)
-	_r = Transform3D(lean * Basis(Vector3.UP, 0.10), row + see.x * 0.135)
-	_l = Transform3D(lean * Basis(Vector3.UP, -0.10), row - see.x * 0.135)
+	var row := _on.global_position + _on.global_basis.z * (_on.front() + 0.004) + see.z * (0.068 + 0.045 * (1.0 - smoothstep(0.0, 0.35, _s))) + Vector3.UP * (top * 0.6 + 0.026)
+	_r = Transform3D(lean * Basis(Vector3.UP, 0.10), row + see.x * 0.130)
+	_l = Transform3D(lean * Basis(Vector3.UP, -0.10), row - see.x * 0.130)
 	if f.second():                                           # the other one is full: this one does it from the middle, going to and fro a little
 		_r.origin = row + see.x * 0.05 * sin(_s * 5.0)
 	return _r
@@ -231,7 +231,12 @@ func work_at() -> Vector3:
 
 
 func near() -> float:
-	return 0.44
+	return 0.40
+
+
+## down on a knee: one wants to see it from near
+func low() -> float:
+	return 0.40
 
 
 func end(moved: float, seconds: float) -> void:
