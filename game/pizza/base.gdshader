@@ -1,6 +1,6 @@
 // The dough of a pizza with its sauce and its molten cheese. It has two shapes, raw and risen, and goes from one to the other place by place.
 shader_type spatial;
-render_mode diffuse_lambert_wrap, specular_schlick_ggx, cull_back;
+render_mode diffuse_lambert_wrap, specular_schlick_ggx, cull_disabled;
 
 #include "pizza.gdshaderinc"
 #include "res://dough/dough.gdshaderinc"
@@ -136,12 +136,16 @@ void fragment() {
 		col = crumb(UV, UV2, COLOR.r, COLOR.g, brown, melt, c);
 		white = 0.0;
 		red = 0.0;
-	} else if (part < 0.85) {                                                                         // its underside: brown spots from the hot stone
-		col = browned(vec3(0.72, 0.53, 0.30) * (0.85 + 0.3 * g.g), brown * (0.45 + 0.9 * smoothstep(0.45, 0.8, texture(spots, UV * 7.0).b)), g.g);
+	} else if (part < 0.85 || !FRONT_FACING) {                                                        // its underside: brown spots from the hot stone. A whole one has none, one looks into its top
+		white = 0.0;
+		red = 0.0;
+		slope = vec2(0.0);
+		col = s.b < 0.05 ? raw : browned(vec3(0.72, 0.53, 0.30) * (0.85 + 0.3 * g.g), brown * (0.45 + 0.9 * smoothstep(0.45, 0.8, texture(spots, UV * 7.0).b)), g.g);
 	}
 	col = knifed(col, at);
 	vec3 n = normalize(normalize(up) - vec3(slope.x, 0.0, slope.y) * 1.5 * (1.0 - side));
 	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(n, 0.0)).xyz);
+	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 	vec3 face = normalize((MODEL_MATRIX * vec4(n, 0.0)).xyz);
 	float shine = max(white * (0.35 + 0.65 * smoothstep(0.2, 0.7, melt)), red * mix(0.8, 0.45, melt));
 	EMISSION = col * (oven_light(at, face, TIME) + hot_clay(face) * 0.45) + vec3(1.0, 0.66, 0.34) * oven_glint(at, face, CAMERA_POSITION_WORLD) * shine * 0.7;

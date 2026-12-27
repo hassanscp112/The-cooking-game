@@ -1200,7 +1200,7 @@ func _in_hand(dt: float, h: Hand) -> Transform3D:
 		spot += Vector3(0.025, -0.030, 0.015)
 	if it.card.has("two"):
 		spot = it.card.get("spot", Vector3(0.0, -0.38, -0.60))
-	elif it is Dough and not it.lumpy():
+	elif it is Dough and it.limp():
 		spot = Vector3(0.12, -0.16, -0.52)
 	elif it.has_method("drops") and it.drops() > 0.0:        # something hangs down from it: higher up, or nobody sees it
 		spot = Vector3(0.14, -0.235 + it.drops() * 0.7, -0.56)

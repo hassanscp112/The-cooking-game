@@ -1456,18 +1456,24 @@ func lumpy() -> bool:
 	return tall > 0.012
 
 
+## it hangs from the fingers. A pizza doesn't, or everything would slide off it: the open hand carries it flat
+func limp() -> bool:
+	return not lumpy() and not taken()
+
+
 const PALM := {grips = [{ball = Vector3(0, 0.030, 0), r = 0.030}]}      # the palm is where it touches the table with its middle
+const TRAY := {grips = [{ball = Vector3(0, -0.012, 0), r = 0.010}]}      # so low that the thumb stays under it
 
 func grip_for(side: float, near: Vector3, arm: Vector3) -> Transform3D:
-	return Grips.under(PALM, side, near, arm) if lumpy() else _by_its_edge(near, arm)
+	return _by_its_edge(near, arm) if limp() else Grips.under(PALM if lumpy() else TRAY, side, near, arm)
 
 
 func use_grip(side: float, was: Transform3D, arm: Vector3) -> Transform3D:
-	return Grips.under(PALM, side, was.origin, arm) if lumpy() else _by_its_edge(was.origin, arm)
+	return _by_its_edge(was.origin, arm) if limp() else Grips.under(PALM if lumpy() else TRAY, side, was.origin, arm)
 
 
 func easy_grip(side: float, near: Vector3, arm: Vector3, _at := global_transform) -> Transform3D:
-	return Grips.best(card, side, near, arm) if lumpy() else _by_its_edge(near, arm)
+	return _by_its_edge(near, arm) if limp() else Grips.best(card, side, near, arm)
 
 
 ## a sheet between thumb and fingers, on the side where the arm comes from, as near as that goes to where you took it
@@ -1648,6 +1654,8 @@ func _new_body() -> void:
 	_body.height = maxf(tall, 0.008)
 	_body_at.position.y = _body.height * 0.5
 	card.solid = [{can = 0.0, to_y = tall, r = radius}]
+	if taken():
+		return                                                # see Pizza._becomes_one
 	card.grips = [{rim = maxf(radius * 0.97, Grips.CUP + 0.001), y = maxf(0.030, tall * 0.5)}]
 	if lumpy():
 		card.palm = 10.0

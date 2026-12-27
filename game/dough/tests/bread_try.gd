@@ -36,7 +36,7 @@ func _do(c: String) -> void:
 			s.fit()
 			s.look()
 		"ripe":
-			main.kitchen.get_node("Bakery").loaves.ready_made(Vector3(float(w[1]), 0.885, float(w[2])), float(w[3]), float(w[4]), 0.9, 1.0, float(w[5]), 20.0, {slits = ShapedDough.score("slant", 3), opened = 1.0} if float(w[3]) > 200.0 else {})
+			main.kitchen.get_node("Bakery").loaves.ready_made(Vector3(float(w[1]), 0.885 if float(w[1]) > 3.0 else Kitchen.TOP + 0.005, float(w[2])), float(w[3]), float(w[4]), 0.9, 1.0, float(w[5]), 20.0, {slits = ShapedDough.score("slant", 3), opened = 1.0} if float(w[3]) > 200.0 else {})
 		"lump":
 			await super("bit %s 0.89 %s %s" % [w[1], w[2], w[3]])
 			var d := main.kitchen.items.filter(func(i: Item) -> bool: return i is Dough).back() as Dough
