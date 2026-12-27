@@ -16,6 +16,7 @@ var _hops := 0                   # how often a hand jumped, seen from the cook: 
 var _hop := 0.0
 var _all := 0
 var _in := {}
+var _skip: Array[RID] = []        # what it may be in
 
 
 func _process(_dt: float) -> void:
@@ -168,6 +169,8 @@ func _count(what: String, pts: PackedVector3Array, more: float, mask := 1, own: 
 	q.collision_mask = mask
 	if own:
 		q.exclude = [own.get_rid()] + own.cargo.map(func(o: Item) -> RID: return o.get_rid())
+	if mask == 2:
+		q.exclude = q.exclude + _skip
 	for p in pts:
 		q.position = p
 		var hit := space.intersect_point(q, 4).filter(func(e: Dictionary) -> bool: return not _shell(e))

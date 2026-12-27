@@ -133,6 +133,12 @@ func sure() -> bool:
 	return false
 
 
+## true: it needs a place to swing. Not on food that still lies in its crate at the pantry: there the blade would go through the wood.
+## The other hand takes that food instead
+func needs_room() -> bool:
+	return false
+
+
 ## Seconds the hand takes to follow what frame() says. 0: it is there at once, for a job that eases its own movement, like the jerk
 ## that throws the food in a pan
 func pace() -> float:
