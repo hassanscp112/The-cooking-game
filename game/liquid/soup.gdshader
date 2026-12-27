@@ -199,8 +199,9 @@ void fragment() {
 void light() {
 	float d = dot(NORMAL, LIGHT);
 	// light goes into soup and comes out again: no hard dark side
-	// by lamplight alone every brown broth was as red as wine: what is in it keeps some of its own colour
-	vec3 lamp_is = mix(LIGHT_COLOR, vec3(dot(LIGHT_COLOR, vec3(0.42, 0.50, 0.08))), 0.42 * smoothstep(0.12, 0.30, cloud));
+	// by lamplight alone every brown broth was as red as wine: what is in it keeps some of its own colour. A yellow one needs the lamp, or it is olive
+	float own = 0.42 * smoothstep(0.12, 0.30, cloud) * (1.0 - 0.6 * smoothstep(0.62, 0.74, ALBEDO.g / max(ALBEDO.r, 0.01)));
+	vec3 lamp_is = mix(LIGHT_COLOR, vec3(dot(LIGHT_COLOR, vec3(0.42, 0.50, 0.08))), own);
 	DIFFUSE_LIGHT += lamp_is * ATTENUATION * clamp(d * 0.75 + 0.25, 0.0, 1.0) / PI;
 	vec3 h = normalize(LIGHT + VIEW);
 	float moon = LIGHT_IS_DIRECTIONAL ? 1.0 : 0.0;             // as wide as the lantern's its blue light would make a bowl of soup grey

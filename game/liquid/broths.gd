@@ -12,7 +12,7 @@ class_name Broths
 ## name    what somebody would call it, see Dish: several lines may be the same broth
 
 const ALL := {
-	chicken = {colour = Color(0.94, 0.83, 0.27), deep = Color(0.78, 0.47, 0.10), cloud = 0.30, fat = 1.3, thick = 0.20, white = 0.35, name = "chicken"},
+	chicken = {colour = Color(0.95, 0.80, 0.26), deep = Color(0.78, 0.47, 0.10), cloud = 0.30, fat = 1.3, thick = 0.20, white = 0.35, name = "chicken"},
 	duck = {colour = Color(0.89, 0.68, 0.20), deep = Color(0.66, 0.36, 0.09), cloud = 0.36, fat = 2.2, thick = 0.24, white = 0.35, name = "duck"},
 	meat = {colour = Color(0.77, 0.60, 0.23), deep = Color(0.51, 0.33, 0.12), cloud = 0.36, fat = 1.1, thick = 0.22, white = 0.25, name = "beef"},
 	lamb = {colour = Color(0.88, 0.78, 0.50), deep = Color(0.62, 0.40, 0.17), cloud = 0.62, fat = 2.0, thick = 0.28, white = 0.7, name = "lamb"},
