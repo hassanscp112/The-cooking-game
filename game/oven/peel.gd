@@ -129,7 +129,7 @@ func empty_out() -> void:
 
 
 func _physics_process(dt: float) -> void:
-	if mine() and not freeze and global_position.y < 0.6:    # fell to the ground: back to its place at the oven
+	if mine() and not freeze and Clearing.over(global_position) < 0.6:    # fell to the ground: back to its place at the oven
 		_lost += dt
 		if _lost > 1.6:
 			_lost = 0.0

@@ -286,7 +286,7 @@ func _physics_process(dt: float) -> void:
 		quiet = 0.0
 		return
 	quiet = quiet + dt if linear_velocity.length_squared() < 0.0004 and angular_velocity.length_squared() < 0.01 else 0.0
-	if global_position.y < 0.6 and global_position.distance_squared_to(home.origin) > 0.09:      # on the ground: anybody can pick it up again. Forgotten there, it comes back
+	if Clearing.over(global_position) < 0.6 and global_position.distance_squared_to(home.origin) > 0.09:      # on the ground: anybody can pick it up again. Forgotten there, it comes back
 		_lost += dt
 		if _lost > stays():
 			_lost = 0.0
@@ -304,7 +304,7 @@ var laid := false                # somebody put it down here, it didn't fall
 ## So many seconds it may lie on the ground. Where nobody gets at it, only a moment. What was put down there on purpose stays
 func stays() -> float:
 	var p := Vector2(global_position.x, global_position.z)
-	if global_position.y < Clearing.high(p) - 0.30 or Clearing.water_at(p) > global_position.y + 0.25 or p.length() > 60.0:
+	if global_position.y < Clearing.high(p) - 0.30 or Clearing.water_at(p) > global_position.y + 0.25 or p.length() > 60.0 and not VillageLand.has(p):
 		return 2.2
 	if one_of_many():
 		return 90.0 if laid else 25.0

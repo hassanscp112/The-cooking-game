@@ -47,6 +47,8 @@ static func fire_glow() -> float:
 
 ## how high the water stands at x and z, -INF where it is dry. The pool behind the cart and the pond are each the same height all over
 static func water_at(p: Vector2) -> float:
+	if VillageLand.has(p):                                  # behind the east gate another land begins, with tables of its own
+		return VillageLand.water_at(p)
 	var c := camp()
 	var w: Dictionary = c.water
 	if Vector2((p.x - w.pool[0]) / w.pool[2], (p.y - w.pool[1]) / w.pool[3]).length() <= 1.0:
@@ -71,11 +73,21 @@ static func water_at(p: Vector2) -> float:
 
 ## how high things lie: x and z. On the water it is just under the surface, so what falls in floats
 static func high(p: Vector2) -> float:
+	if VillageLand.has(p):
+		return VillageLand.high(p)
 	return _look(p, false)
+
+
+## So high over the ground is this: the camp lies at about 0, the village on its hill. For everything that asks "is it on the ground?"
+static func over(p: Vector3) -> float:
+	var q := Vector2(p.x, p.z)
+	return p.y - VillageLand.high(q) if VillageLand.has(q) else p.y
 
 
 ## how high feet stand: the same, but in the stream and at the pond's shore they go to the bottom
 static func bed(p: Vector2) -> float:
+	if VillageLand.has(p):
+		return VillageLand.bed(p)
 	return _look(p, false) - _look(p, true)
 
 
@@ -100,7 +112,11 @@ static func _look(p: Vector2, wet: bool) -> float:
 ## the top of a log under these feet, if they are high enough to stand on it, or -INF
 static func log_top(p: Vector2, feet: float) -> float:
 	var best := -INF
-	for b: Dictionary in camp().bars:
+	for b: Variant in VillageLand.things(p) if VillageLand.has(p) else camp().bars:
+		if b is Vector4:                                       # a round one: a basin, a tub
+			if b.w < INF and p.distance_to(Vector2(b.x, b.y)) < b.z + 0.09 and feet > b.w - STEP:
+				best = maxf(best, b.w)
+			continue
 		var t := _along(b, p)
 		var top := lerpf(b.a[1], b.b[1], t.x) + float(b.r)
 		if t.y < b.r + 0.09 and feet > top - STEP:
@@ -135,7 +151,7 @@ static func ground_for(p: Vector2, feet: float) -> float:
 	var water_ := water_at(p) if ground < high(p) - 0.3 else -INF
 	var best := maxf(ground, water_ - WAIST)
 	var reach := _reach(p, feet)
-	for r: Variant in _near.get(Vector2i((p / HASH).floor()), []):
+	for r: Variant in _things(p):
 		var s := _slope(r, p)
 		if s.x > 0.0 and s.y < reach:
 			best = maxf(best, lerpf(ground, s.y, s.x))
@@ -165,7 +181,7 @@ static func pace(p: Vector2) -> float:
 	var ground := bed(p)
 	if ground < high(p) - 0.02:
 		out = lerpf(1.0, 0.52, clampf((water_at(p) - ground) / WAIST, 0.0, 1.0))
-	for r: Variant in _near.get(Vector2i((p / HASH).floor()), []):
+	for r: Variant in _things(p):
 		var s := _slope(r, p)
 		if s.x > 0.0:
 			out = minf(out, lerpf(1.0, 0.45, clampf((s.y - ground) / CLIMB, 0.0, 1.0)))
@@ -185,7 +201,7 @@ static func room_for(to: Vector2, feet := -INF, afoot := false) -> Vector2:
 	for turn in 2:
 		q = _off(q, Vector2(c.fire[0], c.fire[2]), c.ring + 0.12)
 		q = _off(q, Vector2(c.embers[0], c.embers[2]), 0.30)
-		var near: Array = _near.get(Vector2i((q / HASH).floor()), [])
+		var near := _things(q)
 		var reach := _reach(q, feet) if afoot and not near.is_empty() else -INF
 		for r: Variant in near:
 			if r is Vector4:
@@ -199,6 +215,11 @@ static func room_for(to: Vector2, feet := -INF, afoot := false) -> Vector2:
 			var on := Geometry2D.get_closest_point_to_segment(q, from, Vector2(b.b[0], b.b[2]))
 			q = _off(q, on, b.r + SHOULDER * 0.8)
 	return q
+
+
+## the solid things near here
+static func _things(p: Vector2) -> Array:
+	return VillageLand.things(p) if VillageLand.has(p) else _near.get(Vector2i((p / HASH).floor()), [])
 
 
 static func _off(q: Vector2, from: Vector2, r: float) -> Vector2:
@@ -227,6 +248,8 @@ static func _file(what: Variant, box: Rect2) -> void:
 
 ## metres to the next place where no one may walk (rock, bank, deep water, a gate), minus if it is one
 static func room_at(p: Vector2, table := _may) -> float:
+	if VillageLand.has(p):
+		return VillageLand.room_at(p)
 	var t: Dictionary = camp().walk
 	var u := clampf((p.x - t.x) / t.cell, 0.0, t.wide - 1.001)
 	var w := clampf((p.y - t.z) / t.cell, 0.0, t.long - 1.001)
@@ -260,6 +283,11 @@ func _ready() -> void:
 	_forest()
 	_fire()
 	_solid()
+	if VillageLand.there():
+		var v := Village.new()
+		v.night = night
+		v.shapes = _shapes
+		add_child(v)
 	if plain:
 		StandIns.add(self, night)
 
@@ -334,14 +362,21 @@ func _leafy(kind: String) -> ShaderMaterial:
 
 ## the land as tools/art/place/build.py joined it: Ground, Land, Near and Low in big squares (Near and Low are small things, only seen from nearby),
 ## the camp itself (Logs), and what moves or is wet on its own. NAME_L1, NAME_L2 ...: the same with fewer corners, for further away
+var _shapes := {}                                            # the trees' shapes, the village behind the gate wears the same
+
+
 func _forest() -> void:
 	var place: Node = (load("res://assets/place/place.glb") as PackedScene).instantiate()
 	var land := _worn()
 	var earth := _earth()
 	var low := _leafy("Green")
 	var reeds := _leafy("Reeds")
-	var shapes := {}
+	var shapes := _shapes
 	var plainer := {}
+	if VillageLand.there():                                  # its land goes on where this one is cut off
+		for n: MeshInstance3D in place.get_children():
+			if String(n.name).get_slice("_", 0) in ["Ground", "Land", "Near", "Low"]:
+				n.mesh = VillageLand.cut(n.mesh)
 	for n: Node3D in place.get_children():
 		if String(n.name).get_slice("_L", 1).is_valid_int():
 			(plainer.get_or_add(String(n.name).get_slice("_L", 0), []) as Array).append((n as MeshInstance3D).mesh)
@@ -353,7 +388,7 @@ func _forest() -> void:
 		if first in ["Tree", "Leaves", "Lamp"]:
 			shapes[kind] = mesh
 			continue
-		if kind.get_slice("_L", 1).is_valid_int():
+		if kind.get_slice("_L", 1).is_valid_int() or mesh.get_surface_count() == 0:
 			continue
 		if plain and first in ["Low", "Reeds"]:
 			continue
@@ -418,6 +453,7 @@ func _gate(n: MeshInstance3D) -> void:
 	if not gates.has(parts[1]):
 		gates[parts[1]] = Gate.new()
 		gates[parts[1]].name = "Way_" + parts[1]
+		gates[parts[1]].for_cooks = parts[1] == "East" and VillageLand.there()
 		add_child(gates[parts[1]])
 	var g: Dictionary = camp().gates.filter(func(d: Dictionary) -> bool: return d.name == parts[1])[0]
 	remove_child(n)
@@ -493,6 +529,8 @@ func _trees(shapes: Dictionary, bark: Material, leaves: Material) -> void:
 	var rim: Array = camp().pond.outline
 	var shore := []                                          # those one sees upside down in the pond: once more, in their plainest shape and only for the mirror
 	for t: Array in camp().trees:
+		if VillageLand.has(Vector2(t[1], t[3])):
+			continue
 		all.append([int(t[0]), _stands(t), int(t[6] == 1), float(t[6] == 2)])
 		if rim.any(func(p: Array) -> bool: return Vector2(t[1] - p[0], t[3] - p[1]).length() < 12.0):
 			shore.append([clampi(int(t[0]), 0, 2), _stands(t), 0, 0.0])
