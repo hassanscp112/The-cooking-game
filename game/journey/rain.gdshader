@@ -18,7 +18,7 @@ void vertex() {
 	vec2 a = abs(p.xz - dry_a.xy) - dry_a.zw;
 	vec2 b = abs(p.xz - dry_b.xy) - dry_b.zw;
 	float dry = max(step(max(a.x, a.y), 0.0), step(max(b.x, b.y), 0.0)) * step(p.y, dry_top);
-	if (INSTANCE_CUSTOM.w > much || dry > 0.5 || p.y < 0.0) at = vec3(0.0, -90.0, 0.0);
+	if (INSTANCE_CUSTOM.w > much || dry > 0.5 || p.y < 0.0 || distance(p, eye) < 1.4) at = vec3(0.0, -90.0, 0.0);
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(at, 1.0);
 }
 void fragment() {

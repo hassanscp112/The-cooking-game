@@ -82,7 +82,8 @@ func left(_dt: float) -> Variant:
 
 
 func end(moved: float, seconds: float) -> void:
-	_clicked = moved < 0.04 and seconds < 0.5
+	_clicked = moved < 0.04 and seconds < 0.5 or _much > 0.5 # more than half open they open by themselves
+	_t = 0.0
 	for h in [f.hand(), f.other()]:
 		h.squeeze = 0.0
 		h.mood = "rest"

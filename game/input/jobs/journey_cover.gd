@@ -67,7 +67,8 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 
 
 func end(moved: float, seconds: float) -> void:
-	_clicked = moved < 0.04 and seconds < 0.5
+	_clicked = moved < 0.04 and seconds < 0.5 or _much > 0.5
+	_t = 0.0
 	f.hand().squeeze = 0.0
 	f.hand().mood = "rest"
 
