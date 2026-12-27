@@ -58,8 +58,8 @@ const GROUND := {
 ## round the camp fire: degrees seen from its middle, 0 is towards the cart and 90 at the cook's left, and how far out
 const FIRE := {
 	fish_1 = [70.0, 0.98], fish_2 = [99.0, 0.98], fish_3 = [128.0, 0.98],
-	roast = [326.4, 0.777],                               # where the meat hangs when nobody has moved the pole
-	roast_pole = [299.1, 2.09],                           # and where that pole stands
+	roast = [305.0, 0.970],                               # where the meat hangs when nobody has moved the pole
+	roast_pole = [283.3, 2.30],                           # and where that pole stands
 }
 ## The cart's own table: x and z of the middle, and how many degrees it is turned. x from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the
 ## travelers'). Hassan: "orginize the starting table of the cart better", "add another pot in the table so we can cook multiple stuff".

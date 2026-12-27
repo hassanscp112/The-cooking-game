@@ -291,6 +291,7 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     dough/tests/two_noodles.sh                               # three players slice one sheet and shake the strips up
     godot --headless --fixed-fps 60 res://dough/tests/sticks.tscn # the rope, winding it, browning, planting, eating; dumplings pinched off and boiled
     godot --headless --fixed-fps 60 res://dough/tests/loaves.tscn # breads for the oven: shaping, slits, several on the peel, baking, opening, slicing, toast, a late friend
+    godot --headless --fixed-fps 60 res://dough/tests/times.tscn  # how long every bread is good before it burns, in the oven, on the iron, on a stick
     dough/tests/two_loaves.sh                                # four players: one cuts slits and slices, one bakes, two come late
     dough/tests/two_sticks.sh                                # three players: one bakes on a stick, one pinches dumplings and turns the stick, one comes late
     dough/tests/two.sh                                       # two players on one dough

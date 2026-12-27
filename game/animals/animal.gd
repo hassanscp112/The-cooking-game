@@ -159,6 +159,14 @@ static func one_piece(what: String) -> ArrayMesh:
 			if uv[tri[i]].x > -0.5:
 				for k in 3:
 					t.append(from + tri[i + k])
+	var core := Paint.part(Cards.all[parts[0].kind].file, what.capitalize() + "_core")      # and what shows between them, where two don't quite meet
+	var c := core.mesh.surface_get_arrays(0)
+	core.free()
+	for i: int in c[Mesh.ARRAY_INDEX]:
+		t.append(v.size() + i)
+	v.append_array(c[Mesh.ARRAY_VERTEX])
+	n.append_array(c[Mesh.ARRAY_NORMAL])
+	u.append_array(c[Mesh.ARRAY_TEX_UV])
 	var out := []
 	out.resize(Mesh.ARRAY_MAX)
 	out[Mesh.ARRAY_VERTEX] = v

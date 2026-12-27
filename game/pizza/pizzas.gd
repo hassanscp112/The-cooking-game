@@ -52,7 +52,7 @@ func _ready() -> void:
 
 
 ## Its own shelf behind the bakers' table. From your right to your left: the tub with the cheese, the crock with the sauce, five little bowls,
-## and a ladle in front of them, so that nobody has to come with the one out of the soup
+## and a ladle that waits in the sauce, so that nobody has to come with the one out of the soup
 func _set_table() -> void:
 	shelf = PizzaShelf.of(kitchen.bring_table("end_left"))
 	kitchen.tables.append(shelf)
@@ -77,10 +77,29 @@ func _set_table() -> void:
 	if kitchen.by_id.has(CROCK) or kitchen.by_id.has(CROCK + 1):           # a friend told us already
 		return
 	kitchen.make("sauce_crock", CROCK, spot.call(-0.22, 0.0, 0.3))
-	var lies := Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0)
-	var at_: Transform3D = spot.call(-0.02, -0.075, PI)
-	var l := kitchen.make("ladle", CROCK + 1, Transform3D(at_.basis * lies, at_.origin + Vector3(0, 0.050, 0)))
+	var l := kitchen.make("ladle", CROCK + 1, _in_crock())
 	l.skin.material_override = Tripod.iron("res://assets/scans/wood.png")
+
+
+## where the ladle waits: in the crock, its long handle over the rim to your right and away from you, so that it lies over nothing
+func _in_crock() -> Transform3D:
+	var c := kitchen.thing(CROCK)
+	var arm := Basis(Vector3.UP, shelf.turn) * Vector3(-0.80, 0, 0.60)
+	return Transform3D(Basis(Vector3.UP, atan2(arm.x, arm.z)), c.global_position + Vector3.UP * (float(Cards.all.sauce_crock.solid[0].floor) + 0.043))      # level its handle just clears the rim
+
+
+## The crock's own ladle goes back into it, wherever on this table or its shelf you point: it is far too long to lie beside a dough
+func home_for(it: Item, hit: Dictionary) -> Variant:
+	if it.id != CROCK + 1 or hit.is_empty():
+		return null
+	var c := kitchen.thing(CROCK)
+	if c == null or not c.holders.is_empty() or c.global_basis.y.y < 0.9 or shelf.gap(Vector2(c.global_position.x, c.global_position.z)) > 0.0:
+		return null
+	var p: Vector3 = hit.position
+	var here := Vector2(p.x, p.z)
+	if hit.collider != c and minf(shelf.gap(here), shelf.behind.gap(here)) > 0.0:
+		return null
+	return _in_crock()
 
 
 func _tub(kind: String, where: Transform3D, wide: float, tall: float, up: float) -> Tub:

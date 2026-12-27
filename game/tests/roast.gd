@@ -35,6 +35,8 @@ func roast(secs: float, spin := 2.0) -> void:
 	for i in int(secs / 0.2):
 		r.turn = fposmod(r.turn + spin * 0.2, TAU)
 		r._move(0.0)
+		if r.hung is Animal:
+			r.hung._process(0.0)                             # it follows the hook with every picture, and here are none
 		for p in r.parts():
 			p._follow_body() if p.on_body else null
 			r._cook(p, 0.2 * r.speed())
@@ -190,7 +192,7 @@ func _carved() -> void:
 		r.turn = a
 		await click()
 		await wait(2.4)
-		check("one stroke cuts, turned by %.1f" % a, one.cuts >= 1, one.cuts)
+		check("one stroke cuts, turned by %.1f" % a, one.cuts >= 1, [one.cuts, f.job, f.jobs.map(func(j: Variant) -> Variant: return [j._prey.size(), j._d, j._high] if j.title() == "carve" and "_prey" in j else 0).filter(func(x: Variant) -> bool: return x is Array) if "jobs" in f else null])
 		for s: Limb in slices():
 			k.vanish(s)
 	var leg := await hang() as Limb
@@ -321,7 +323,7 @@ func _pole() -> void:
 		await wait(2.4)
 	var lay := slices().filter(func(s: Limb) -> bool: return r.pan.to_local(s.global_position).length() < 0.2)
 	k.release(f.hand()) if f.hand().held else null
-	await stand(-0.95, 2.72, r.along(0.30))
+	await stand(-1.5, 2.6, r.along(0.30))
 	await wait(0.6)
 	f.look_to(r.along(0.30))
 	await wait(0.4)

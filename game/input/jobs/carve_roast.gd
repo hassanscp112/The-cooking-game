@@ -4,8 +4,8 @@ extends HandJob
 ## Near the bone there is nothing more to take: turn it, there is more on the other side.
 
 const PULL := 0.95               # metres down for a movement as high as the picture
-const THICK := [0.0100, 0.0135, 0.0175, 0.0220, 0.0270]      # a slice is as thin as it can be and still something to eat
-const GOOD := 0.075              # kilos: from this weight on it is
+const THICK := [0.0100, 0.0135, 0.0175, 0.0220, 0.0270, 0.0330]      # a slice is as thin as it can be and still something to eat
+const GOOD := 0.130              # kilos: from this weight on it is
 const LEAST := 0.0045            # a thinner one isn't worth it
 const BONE := 0.013              # so near to the bone the knife doesn't go
 const OVER := 0.022              # it waits so high over the slice

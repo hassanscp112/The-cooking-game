@@ -339,6 +339,7 @@ void fragment() {
 	float much = cooked;
 #ifdef CRUST
 	float glazed;
+	float raw = dot(c, vec3(0.3, 0.5, 0.2));                        // how it was painted: fat pale, meat dark, and all its specks
 	vec4 roast = crust_at(place, UV.x > -0.5, glazed);              // a part of an animal is done from its skin inwards
 	much = max(much, smoothstep(-0.012, 0.010, roast.b - roast.a) * smoothstep(0.0, 0.006, roast.b));
 	c = mix(c, c * vec3(1.05, 0.80, 0.72) + vec3(0.035, 0.012, 0.010), (1.0 - much) * smoothstep(-0.032, -0.004, roast.b - roast.a) * smoothstep(0.004, 0.02, roast.b));      // still pink
@@ -395,12 +396,15 @@ void fragment() {
 			b = max(b, cuts[int(clamp(UV.y + 0.5, 0.0, 31.0))]);
 		}
 		float skin = UV.x < -0.5 ? 0.0 : smoothstep(0.10, 0.40, b);
-		b += (blotch * 0.7 + 0.07 * patch) * smoothstep(0.03, 0.40, b);
+		float melts = UV.x < -0.5 ? 0.0 : much * (1.0 - smoothstep(0.22, 0.50, b));       // done outside and not brown yet: the fat turns glassy and runs, the first gold comes in patches
+		c *= mix(1.0, clamp(0.60 + raw * 0.80, 0.84, 1.24), melts);
+		b += (blotch * 0.36 + 0.045 * patch) * smoothstep(0.03, 0.40, b);                 // an even gold with darker places. More of it, and the skin is dark scales
+		b += melts * (0.10 + 0.10 * smoothstep(-1.3, 1.5, patch + blotch * 2.5));
 		c = browned(c, b, grain);
 		c += vec3(0.050, 0.043, 0.038) * smoothstep(0.92, 1.12, b) * (1.0 - smoothstep(0.0, 0.40, abs(blotch))) * (0.3 + 1.4 * grain);
 		vec3 rough = cos(w) * vec3(0.8, 1.0, 0.9);                                          // blistered skin: each blister has its own small light
-		NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(rough, 0.0)).xyz * 0.20 * skin);
-		crisp = skin * (1.0 - smoothstep(0.75, 1.0, b)) * (0.55 + 0.45 * grain);
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(rough, 0.0)).xyz * 0.12 * max(skin, melts * 1.3));
+		crisp = max(skin, melts * 0.85) * (1.0 - smoothstep(0.75, 1.0, b)) * (0.55 + 0.45 * grain);
 		shine = max(shine * (1.0 - smoothstep(0.05, 0.4, b)), glaze(b, roast.g * 0.4) * (UV.x < -0.5 ? 0.4 : 1.0));
 	}
 #endif
@@ -446,13 +450,19 @@ void fragment() {
 	EMISSION = (c * vec3(1.0, 0.88, 0.70) + 0.03) * 0.34 * lit;
 	ALBEDO = c * mix(vec3(1.0), mix(vec3(0.82), vec3(0.96, 0.91, 0.82), browns * smoothstep(0.22, 0.52, dot(c, vec3(0.3, 0.5, 0.2)))), wet);      // pale meat in a broth turns golden, not grey
 #ifdef CRUST
-	EMISSION += c * vec3(2.6, 0.85, 0.22) * fire * smoothstep(0.1, 0.9, -(INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);       // the embers light it from below
+	EMISSION += c * vec3(2.3, 1.0, 0.36) * fire * smoothstep(0.1 - fire_round, 0.9, dot((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, fire_way));       // the embers light it from below, a camp fire from its side
 #endif
 	SPECULAR = 0.5 * shine * (1.0 - 0.7 * browns);           // meat: a broad white shine on a slab makes it look pale pink like ham, and that must never be in here
 	ROUGHNESS = 0.42;
 #ifdef LOAF
 	SPECULAR = shine;                                        // as the dough it was, see dough/shaped.gdshader
 	ROUGHNESS = 0.50;
+	if (burns > 0.0) {
+		vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 face = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		EMISSION += c * oven_glow(at, face, TIME) + vec3(1.0, 0.66, 0.34) * oven_glint(at, face, CAMERA_POSITION_WORLD) * shine * 0.6;
+		ALBEDO = by_the_fire(ALBEDO);
+	}
 #endif
 #ifdef CRUST
 	SPECULAR = max(SPECULAR, crisp);                         // crisp skin that drips with fat may shine as much as it likes

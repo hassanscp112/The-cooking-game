@@ -37,21 +37,21 @@ class Sheep:
     stretch out behind it, no groove may run along its back and its neck ends flat: from its ends the first sheep looked like somebody lying there."""
     name = 'sheep'
     # along the body: z, half its width, how far up, how far down, height of its middle
-    BODY = [(-39.5, 2.6, 3.0, 3.4, .6), (-37, 4.6, 4.8, 6.4, .2), (-33, 6.6, 6.6, 9.6, -.4), (-28, 8.2, 7.8, 12.4, -1.0), (-20, 9.3, 8.6, 13.6, -1.4), (-10, 9.8, 9.0, 13.2, -1.4),
-            (0, 9.7, 8.9, 11.6, -1.0), (8, 9.2, 8.5, 9.6, -.5), (16, 8.9, 8.2, 8.6, -.1), (24, 8.8, 8.0, 8.2, 0), (31, 7.8, 7.0, 7.6, -.3), (36, 5.4, 4.8, 5.8, -.8), (38.5, 2.6, 2.6, 3.2, -1.0)]
-    NECK = [(0, 1.0, -31, 6.2), (0, 1.8, -38, 4.9), (0, 2.0, -44, 4.3), (0, 2.0, -52, 4.2)]
-    NECK_END = -46.5                                         # cut straight, with the round bone in its middle
-    LEG = [(5.2, -1.0, 31, 5.6), (6.9, -3.8, 24, 5.3), (8.7, -7.2, 16, 4.3), (9.7, -9.8, 9, 2.9), (9.3, -11.6, 1, 2.0), (8.6, -12.6, -6, 1.6)]
-    HOCK = (8.4, -12.8, -7.5, 2.15)
-    BLADE = ((7.9, .2, -20.5), (3.4, 7.6, 6.6))
-    ARM = [(8.7, -4.8, -22, 4.3), (8.9, -9.0, -25, 3.5), (8.0, -11.8, -31, 2.4), (6.8, -13.0, -38, 1.8), (6.2, -13.4, -43, 1.5)]
-    KNEE = (6.1, -13.5, -44.5, 2.05)
-    CORDS = [(-43.0, [(0, 2.0, 4.6)]), (46.5, [])]           # what keeps it from sliding along the bar: a cord round the neck and one round the bar behind the tail. Along it, and what lies in the loop there
+    BODY = [(-39.5, 3.4, 3.6, 5.6, .4), (-37, 5.6, 5.4, 9.6, 0), (-33, 7.6, 7.0, 12.2, -.4), (-28, 9.0, 8.0, 13.9, -.9), (-20, 10.0, 8.7, 14.8, -1.2), (-10, 10.5, 9.1, 14.6, -1.2),
+            (0, 10.5, 9.1, 13.8, -1.0), (8, 10.0, 8.8, 12.6, -.6), (16, 9.6, 8.5, 11.4, -.3), (24, 9.3, 8.3, 10.4, -.1), (31, 8.2, 7.4, 9.0, -.3), (36, 5.8, 5.2, 6.4, -.8), (38.5, 2.8, 2.8, 3.4, -1.0)]
+    NECK = [(0, 1.0, -31, 6.8), (0, 1.8, -38, 5.4), (0, 2.0, -44, 4.7), (0, 2.0, -52, 4.6)]
+    NECK_END = -45.0                                         # cut straight, with the round bone in its middle
+    LEG = [(5.4, -1.2, 31, 6.5), (7.0, -4.4, 24.5, 6.3), (8.5, -8.0, 17, 5.0), (8.9, -10.6, 10, 3.3), (8.2, -12.2, 3, 2.25), (7.4, -12.8, -3, 1.8)]
+    HOCK = (7.2, -12.9, -4.5, 2.25)
+    BLADE = ((8.0, .2, -20.5), (3.5, 8.0, 7.0))
+    ARM = [(8.7, -4.8, -20.5, 4.9), (8.9, -9.4, -21, 4.1), (7.9, -12.4, -26, 2.8), (6.8, -13.6, -31, 2.05), (6.2, -13.9, -34.5, 1.75)]
+    KNEE = (6.0, -14.0, -36.0, 2.2)
+    CORDS = [(-42.0, [(0, 2.0, 5.0)]), (46.5, [])]           # what keeps it from sliding along the bar: a cord round the neck and one round the bar behind the tail. Along it, and what lies in the loop there
     CUTS = dict(neck=-35.5, ribs=6.0, saddle=25.0)           # where one part ends and the next begins
     ROOT = 1.0                                               # how deep the tail sits in the body
     WALL = 2.6                                               # how thick the ribs are
     RIBS = 9
-    K = 1.                                                   # all of it so much larger, or three numbers: wider, higher, longer
+    K = V(1.10, 1.20, .90)                                   # all of it so much larger, or three numbers: wider, higher, longer. Deep and short: long and low, with four short legs, it was a crocodile
     HIPS = None                                              # the bones that stand out where the hind legs begin: where the right one is, and how large
     PINS = None                                              # and those beside the tail: a rump without them is two round cheeks
     LEAN = 0.                                                # so much less fat than a sheep
@@ -90,7 +90,7 @@ class Sheep:
         f = k0 * (k0 - 1) / k1
         f = np.maximum(f, np.maximum(s.BODY[0][0] - z, z - s.BODY[-1][0]))
         back = step(1.5, 5, y) * step(-41, -36, z) * step(37, 32, z)
-        f = f - back * (.55 + .75 * s.knob(p)) * np.exp(-(x / 1.15) ** 2) + back * .45 * np.exp(-((np.abs(x) - 2.6) / 1.0) ** 2)      # the backbone, and beside it where the long muscles begin
+        f = f - back * (.40 + .38 * s.knob(p)) * np.exp(-(x / 1.15) ** 2) + back * .45 * np.exp(-((np.abs(x) - 2.6) / 1.0) ** 2)      # the backbone, and beside it where the long muscles begin
         if s.HIPS:
             for m_ in (1, -1):
                 f = smin(f, ellipsoid(p * [m_, 1, 1], *s.HIPS), 3.)
@@ -173,10 +173,10 @@ class Sheep:
 
     PLAN = dict(
         neck=dict(at=(0, .4, -35.5), z=(0, .0, -1), lo=(-9, -14, -48), hi=(9, 10, -32), tris=300, joint=(0, 0, -35.5), out=(0, 0, -1), bone=[(0, 2, -36), (0, 2.4, -45)]),
-        shoulder=dict(at=(7.6, -.2, -15), z=(-.6, -13.2, -30), lo=(1, -18, -49), hi=(16, 11, -10), tris=460, joint=(6.8, -1, -20.5), out=(1, 0, 0), bone=[(8.4, -5.5, -22), (6.2, -13.3, -43)]),
+        shoulder=dict(at=(7.6, -.2, -15), z=(-.6, -13.2, -30), lo=(1, -18, -49), hi=(16, 11, -10), tris=460, joint=(6.8, -1, -20.5), out=(1, 0, 0), bone=[(8.4, -5.5, -22), (6.2, -13.9, -34)]),
         ribs=dict(at=(5, -3, -14.75), z=(0, 0, 1), lo=(-1, -18, -41), hi=(13, 11, 9), tris=640, axis=1, wide=(.20, 1.), joint=(1.5, 5.0, -14.75), out=(1, 0, 0)),
-        saddle=dict(at=(0, 0, 6), z=(0, 0, 1), lo=(-13, -13, 0), hi=(13, 11, 28), tris=340, wide=(1.05, .95), joint=(0, 0, 6), out=(0, 0, 1), bone=[(0, 4.4, 6.5), (0, 4.2, 24.5)]),
-        leg=dict(at=(6.4, .4, 36), z=(2.4, -12.4, -43), lo=(-1, -17, -11), hi=(16, 11, 40), tris=600, joint=(5.2, 0, 25), out=(.2, 0, 1), bone=[(6.6, -.6, 30), (8.6, -12.5, -6)]),
+        saddle=dict(at=(0, 0, 6), z=(0, 0, 1), lo=(-13, -15, 0), hi=(13, 11, 28), tris=340, wide=(1.05, .95), joint=(0, 0, 6), out=(0, 0, 1), bone=[(0, 4.4, 6.5), (0, 4.2, 24.5)]),
+        leg=dict(at=(6.4, .4, 36), z=(2.4, -12.4, -43), lo=(-1, -17, -11), hi=(16, 11, 40), tris=600, joint=(5.2, 0, 25), out=(.2, 0, 1), bone=[(6.6, -.6, 30), (7.4, -12.8, -3)]),
         tail=dict(at=(0, 7.0, 36.5), z=(0, -17, 3.4), lo=(-10, -13, 31), hi=(10, 9, 45), tris=280, joint=(0, 4, 36), out=(0, .1, 1)),
     )
 
@@ -198,7 +198,8 @@ class Sheep:
             return smax(s.tail(p), -(smin(hull(p), np.minimum(s.leg(p), s.leg(mirrored(p))), 2.) + s.ROOT), .3)
 
         def limb(p):                                         # the leg where it lies along the flank: it doesn't reach into the body
-            return smax(s.leg(p), -(hull(p) + 1.2), .4)
+            d = s.leg(p)
+            return smax(np.maximum(d, (d - hull(p)) * .7), -(hull(p) + 1.2), .4)      # nor lies it just under the skin of the belly: that skin would be too thin to be there
 
         def leg(p):
             behind = np.maximum(smax(s.leg(p), c['saddle'] - s.along(p), .25), -p[..., 0])
@@ -206,21 +207,25 @@ class Sheep:
             return smax(d, -(s.tail(p) - .01), .3)
 
         def shoulder(p):
-            return smax(s.arm(p), -(hull(p) + 1.4), .3)
+            d = s.arm(p)
+            return smax(np.maximum(d, (d - hull(p)) * .7), -(hull(p) + 1.4), .3)
+
+        def chest(p):                                        # with the root of the neck on it: without, the ribs begin lower than the neck ends
+            return smin(hull(p), tube(p, s.NECK, 3.), 2.5)
 
         def neck(p):
-            d = smin(hull(p), tube(p, s.NECK, 3.), 2.5)
+            d = chest(p)
             d = smax(smax(d, s.along(p) - c['neck'], .25), s.NECK_END - p[..., 2], .25)
-            return smax(d, -np.minimum(s.arm(p), s.arm(mirrored(p))), .3)
+            return smax(d, -np.minimum(shoulder(p), shoulder(mirrored(p))), .3)      # not all of the arm: what of it lies deep in the body is neck, or there is a hole
 
         def saddle(p):
             d = smax(hull(p), np.maximum(c['ribs'] - s.along(p), s.along(p) - c['saddle']), .25)
             return smax(d, -np.minimum(limb(p), limb(mirrored(p))), .3)
 
         def ribs(p):
-            d = smax(hull(p), np.maximum(c['neck'] - s.along(p), s.along(p) - c['ribs']), .25)
+            d = smax(chest(p), np.maximum(c['neck'] - s.along(p), s.along(p) - c['ribs']), .25)
             d = np.maximum(d, -p[..., 0])
-            d = smax(d, -(hull(p) + s.wall(p)), .5)
+            d = smax(d, -(chest(p) + s.wall(p)), .5)
             return smax(d, -np.minimum(shoulder(p), limb(p)), .3)
         return dict(neck=(neck, False), shoulder=(shoulder, True), ribs=(ribs, True), saddle=(saddle, False), leg=(leg, True), tail=(pad, False))
 
@@ -235,26 +240,26 @@ class Sheep:
 class Goat(Sheep):
     """Lean and dark, hardly any fat, long thin legs, a long neck, the hip bones stand out, and a short tail that points up"""
     name = 'goat'
-    K = V(.86, .90, .90)
-    BODY = [(-39.5, 2.4, 2.8, 3.2, .8), (-37, 4.0, 4.6, 6.0, .4), (-33, 5.9, 6.4, 9.4, -.2), (-28, 7.4, 7.6, 12.4, -.8), (-20, 8.6, 8.4, 13.8, -1.2), (-10, 9.2, 8.7, 13.4, -1.2),
-            (0, 9.0, 8.5, 10.8, -.7), (8, 8.0, 8.2, 8.2, -.1), (16, 7.6, 8.1, 7.0, .4), (24, 8.0, 8.0, 7.2, .3), (31, 7.0, 6.8, 7.0, 0), (36, 4.6, 4.6, 5.4, -.4), (38.5, 2.2, 2.6, 3.0, -.6)]
-    NECK = [(0, 1.4, -31, 5.6), (0, 2.4, -39, 4.2), (0, 2.8, -46, 3.6), (0, 3.0, -56, 3.5)]
-    NECK_END = -50.5
-    LEG = [(4.9, -.8, 31, 5.0), (6.6, -3.8, 24, 4.6), (8.4, -7.4, 15.5, 3.6), (9.4, -10.2, 8, 2.35), (9.0, -12.2, -1, 1.65), (8.2, -13.2, -9.5, 1.35)]
-    HOCK = (8.0, -13.4, -11, 1.95)
-    BLADE = ((7.0, .4, -20.5), (3.0, 7.4, 6.2))
-    ARM = [(7.9, -4.8, -22, 3.7), (8.2, -9.4, -25, 2.9), (7.3, -12.4, -32, 2.0), (6.2, -13.6, -40, 1.5), (5.6, -14.0, -46, 1.3)]
-    KNEE = (5.5, -14.1, -47.6, 1.8)
+    K = V(.96, 1.06, .82)
+    BODY = [(-39.5, 3.0, 3.4, 5.0, .6), (-37, 4.8, 5.2, 8.6, .2), (-33, 6.7, 6.8, 11.4, -.2), (-28, 8.1, 7.8, 13.6, -.7), (-20, 9.1, 8.5, 14.6, -1.0), (-10, 9.7, 8.8, 14.4, -1.0),
+            (0, 9.5, 8.7, 12.8, -.7), (8, 8.6, 8.4, 10.8, -.2), (16, 8.1, 8.3, 9.4, .2), (24, 8.3, 8.1, 9.0, .2), (31, 7.3, 7.0, 8.0, 0), (36, 4.9, 4.8, 5.8, -.4), (38.5, 2.3, 2.7, 3.1, -.6)]
+    NECK = [(0, 1.4, -31, 6.0), (0, 2.4, -39, 4.6), (0, 2.8, -46, 4.0), (0, 3.0, -56, 3.9)]
+    NECK_END = -48.5
+    LEG = [(5.0, -1.0, 31, 5.6), (6.7, -4.2, 24.5, 5.3), (8.2, -8.0, 16.5, 4.1), (8.6, -10.8, 9, 2.6), (7.9, -12.6, 1, 1.8), (7.0, -13.2, -6, 1.45)]
+    HOCK = (6.8, -13.3, -7.5, 2.0)
+    BLADE = ((7.2, .4, -20.5), (3.1, 7.6, 6.4))
+    ARM = [(7.9, -4.8, -20.5, 4.0), (8.1, -9.6, -21, 3.2), (7.2, -12.8, -27, 2.2), (6.1, -14.0, -33, 1.65), (5.5, -14.3, -37.5, 1.4)]
+    KNEE = (5.4, -14.4, -39.0, 1.85)
     HIPS = ((5.0, 5.9, 24.5), (1.6, 1.5, 3.4))
     PINS = ((3.3, 3.2, 36.6), (1.0, 1.3, 1.5))
     LEAN, ROUND, TAIL_FAT = .62, .5, -.45
     ROOT = .8
     FLESH, TALLOW = ('#66291f', '#924a3a'), ('#d8cfba', '#f8f1e2')
-    CORDS = [(-46.5, [(0, 2.9, 3.9)]), (44.5, [])]
+    CORDS = [(-45.0, [(0, 2.9, 4.3)]), (44.5, [])]
     PLAN = dict(Sheep.PLAN,
-        neck=dict(at=(0, .6, -35.5), z=(0, .0, -1), lo=(-9, -14, -53), hi=(9, 11, -32), tris=300, joint=(0, 0, -35.5), out=(0, 0, -1), bone=[(0, 2.2, -36), (0, 3.6, -49)]),
-        shoulder=dict(at=(7.0, -.2, -15), z=(-.7, -13.8, -33), lo=(0, -19, -53), hi=(16, 11, -10), tris=440, joint=(6.0, -1, -20.5), out=(1, 0, 0), bone=[(7.6, -5.5, -22), (5.6, -14.0, -46)]),
-        leg=dict(at=(6.0, .4, 36), z=(2.2, -13.0, -46), lo=(-1, -18, -15), hi=(16, 11, 40), tris=580, joint=(5.0, 0, 25), out=(.2, 0, 1), bone=[(6.2, -.6, 30), (8.2, -13.1, -9)]),
+        neck=dict(at=(0, .6, -35.5), z=(0, .0, -1), lo=(-9, -14, -53), hi=(9, 11, -32), tris=300, joint=(0, 0, -35.5), out=(0, 0, -1), bone=[(0, 2.2, -36), (0, 3.2, -47)]),
+        shoulder=dict(at=(7.0, -.2, -15), z=(-.7, -13.8, -33), lo=(0, -19, -53), hi=(16, 11, -10), tris=440, joint=(6.0, -1, -20.5), out=(1, 0, 0), bone=[(7.6, -5.5, -22), (5.5, -14.3, -37)]),
+        leg=dict(at=(6.0, .4, 36), z=(2.2, -13.0, -46), lo=(-1, -18, -15), hi=(16, 11, 40), tris=580, joint=(5.0, 0, 25), out=(.2, 0, 1), bone=[(6.2, -.6, 30), (7.0, -13.2, -6)]),
         tail=dict(at=(0, 5.0, 35.0), z=(0, 5.5, 6.6), lo=(-6, 1, 31), hi=(6, 15, 47), tris=140, joint=(0, 5.4, 35.4), out=(0, .6, .8), cell=.35))
 
     def tail(s, p):
@@ -271,24 +276,24 @@ class Goat(Sheep):
 class Calf(Sheep):
     """Large and angular: a level back, broad hips with their bones standing out, a deep chest, long legs with thick joints. Only a short flat stump of a tail"""
     name = 'calf'
-    K = V(1.20, 1.18, 1.14)
-    BODY = [(-39.5, 3.0, 3.4, 4.0, .4), (-37, 5.2, 5.2, 7.4, 0), (-33, 7.0, 6.9, 10.4, -.4), (-28, 8.5, 7.9, 12.8, -.9), (-20, 9.4, 8.5, 13.8, -1.2), (-10, 9.9, 8.7, 13.4, -1.2),
-            (0, 9.9, 8.6, 12.0, -.9), (8, 9.5, 8.4, 10.2, -.5), (16, 9.5, 8.5, 9.0, -.2), (24, 9.9, 8.7, 8.6, 0), (31, 9.3, 8.3, 8.2, -.1), (36, 6.8, 6.6, 6.6, -.4), (39, 3.0, 3.4, 3.6, -.6)]
-    NECK = [(0, .8, -31, 7.0), (0, 1.4, -38, 5.9), (0, 1.6, -44, 5.3), (0, 1.6, -52, 5.2)]
-    LEG = [(5.6, -.6, 31, 6.3), (7.4, -3.6, 24, 5.8), (9.0, -7.2, 16, 4.5), (10.0, -10.0, 8, 3.0), (9.6, -11.9, -1, 2.15), (8.8, -12.9, -9, 1.75)]
-    HOCK = (8.6, -13.0, -10.8, 2.55)
-    ARM = [(8.7, -4.8, -22, 4.5), (9.0, -9.2, -25, 3.7), (8.0, -12.0, -31, 2.6), (6.8, -13.2, -38, 1.95), (6.2, -13.5, -42.5, 1.7)]
-    KNEE = (6.1, -13.6, -44.2, 2.4)
+    K = V(1.28, 1.40, 1.00)
+    BODY = [(-39.5, 3.6, 3.8, 6.0, .3), (-37, 6.0, 5.6, 10.0, -.1), (-33, 7.9, 7.2, 12.6, -.4), (-28, 9.2, 8.1, 14.0, -.9), (-20, 10.0, 8.6, 14.8, -1.1), (-10, 10.5, 8.8, 14.6, -1.1),
+            (0, 10.5, 8.7, 13.8, -.9), (8, 10.1, 8.5, 12.6, -.5), (16, 9.9, 8.6, 11.4, -.2), (24, 10.1, 8.8, 10.4, 0), (31, 9.5, 8.4, 9.4, -.1), (36, 7.0, 6.7, 7.2, -.4), (39, 3.1, 3.5, 3.8, -.6)]
+    NECK = [(0, .8, -31, 7.6), (0, 1.4, -38, 6.4), (0, 1.6, -44, 5.7), (0, 1.6, -52, 5.6)]
+    LEG = [(5.7, -.8, 31, 6.8), (7.4, -4.2, 24.5, 6.4), (8.8, -8.0, 17, 5.0), (9.2, -10.8, 9.5, 3.4), (8.5, -12.5, 2, 2.4), (7.6, -13.1, -5, 1.95)]
+    HOCK = (7.4, -13.2, -6.7, 2.65)
+    ARM = [(8.7, -4.8, -20.5, 4.9), (9.0, -9.6, -21, 4.1), (8.0, -12.6, -26.5, 2.9), (6.8, -13.8, -32, 2.2), (6.2, -14.1, -36, 1.95)]
+    KNEE = (6.0, -14.2, -37.6, 2.6)
     HIPS = ((6.6, 6.2, 24.5), (1.9, 1.7, 3.8))
     PINS = ((4.4, 3.4, 38.2), (1.3, 1.6, 1.8))
     RIBS = 11
     LEAN, ROUND, TAIL_FAT = .50, .5, -.35
     ROOT = .7
     FLESH, TALLOW = ('#6e2b22', '#9a4d3c'), ('#d8c694', '#f3e6bf')
-    CORDS = [(-43.0, [(0, 1.6, 5.7)]), (45.0, [])]
+    CORDS = [(-42.0, [(0, 1.6, 6.1)]), (45.0, [])]
     PLAN = dict(Sheep.PLAN,
         neck=dict(Sheep.PLAN['neck'], bone=[(0, 1.6, -36), (0, 2.0, -45)]),
-        leg=dict(at=(6.8, .4, 36.5), z=(2.2, -12.8, -46), lo=(-1, -18, -15), hi=(17, 11, 41), tris=600, joint=(5.6, 0, 25), out=(.2, 0, 1), bone=[(6.8, -.6, 30), (8.8, -12.8, -9)]),
+        leg=dict(at=(6.8, .4, 36.5), z=(2.2, -12.8, -46), lo=(-1, -18, -15), hi=(17, 11, 41), tris=600, joint=(5.6, 0, 25), out=(.2, 0, 1), bone=[(6.8, -.6, 30), (7.6, -13.1, -5)]),
         tail=dict(at=(0, 6.6, 34.0), z=(0, -3.0, 8.6), lo=(-7, -2, 31), hi=(7, 12, 46), tris=140, joint=(0, 6.2, 36.4), out=(0, .2, 1), cell=.4))
 
     def tail(s, p):

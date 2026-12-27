@@ -1237,7 +1237,7 @@ func _in_hand(dt: float, h: Hand) -> Transform3D:
 			spot = Vector3(0.42, -0.42, -0.46)
 			if cook.position.distance_to(it.get_meta("aside")) > 0.35:
 				it.remove_meta("aside")
-	elif it is Dough:
+	elif it is Dough and it.limp():
 		spot = Vector3(0.12, -0.16, -0.52)
 	elif it.has_method("drops") and it.drops() > 0.0:        # something hangs down from it: higher up, or nobody sees it
 		spot = Vector3(0.14, -0.235 + it.drops() * 0.7, -0.56)
@@ -1859,6 +1859,11 @@ func _do_stir(dt: float) -> void:
 ## it leans on the rim with its bowl on the bottom of the other side
 func _leave_ladle() -> void:
 	var it := hand().held
+	var home: Variant = cook.kitchen.home_for(it, _hit)
+	if home != null:                                           # it has a way of its own to stand in there
+		_place = home
+		_start_put()
+		return
 	var c := _vessel.global_position
 	var arm := _arm(c, 1.0)
 	arm.y = 0.0

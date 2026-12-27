@@ -22,7 +22,10 @@ and any bird, raw or half done. It spins, the cord winds up, holds, and turns it
 
 - **The next leg** waits raw on the peg of the pole, 25 seconds after the last one was taken. `MOST` legs are about at one time.
 - **Time**: where the pole stands at first a leg that spins is brown after two and a half minutes. Right beside the flames after one and a half, and its middle is
-  rarer then. Furthest away it only keeps warm. All of it is in `SPEED`, `INWARDS`, `SWING` and `START`.
+  rarer then. Furthest away it only keeps warm. All of it is in `SPEED`, `INWARDS`, `SWING`, `START` and `HOT` (it hangs beside the stones, which give back heat).
+- **Where it hangs**: beside the fire, never before it. Between the cook and the flames one saw a black shape. Beside it the fire lights the side one looks at (`GLOW`), and
+  every step of the browning is to be seen. Whoever stands still and looks at it bends down a little (`peeks`). The place is `roast` and `roast_pole` in `core/places.gd`.
+- **The pan** is wide enough for the slices of a whole leg. The fat is one calm pool in its middle; slices lie down flat, most of them with the cut side up.
 - **Slices**: `carve_roast.gd` tries a few ways to lean the blade and three depths, and takes the longest slice that stays 13 mm away from the bone. What the knife
   uncovers browns with the next spin (`Limb.sear`, `cuts[]` in `animals/crust.gdshaderinc`).
 - **Brushed on**: fat and thin things make the skin wet, and wet skin browns slowly. Honey and thick sauces stay (`RoastCrust.coat`, `hue`, `sweet`); sweet ones brown sooner.
