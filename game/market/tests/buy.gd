@@ -403,9 +403,10 @@ func _lie_still(kinds: Array) -> bool:
 	var boards := k.items.filter(func(i: Item) -> bool: return i.kind == "board")
 	var used := []
 	for i: Item in were:
-		var on := boards.filter(func(b: Item) -> bool: return Vector2(b.global_position.x - i.global_position.x, b.global_position.z - i.global_position.z).length() < 0.12)
+		var mid := i.skin.global_transform * i.skin.get_aabb().get_center()
+		var on := boards.filter(func(b: Item) -> bool: return Vector2(b.global_position.x - mid.x, b.global_position.z - mid.z).length() < 0.12)
 		if on.is_empty() or on[0] in used or i.linear_velocity.length() > 0.05:
-			print("ROLLED ", i.kind, " ", i.global_position, " ", were[i].origin)
+			print("ROLLED ", i.kind, " ", mid, " ", were[i].origin)
 			return false
 		used.append(on[0])
 	return were.size() == kinds.size()
