@@ -914,7 +914,7 @@ func _idle(dt: float) -> void:
 	h.push = 0.0
 	var near := cook.kitchen.by_work(cook.place, 0.8) and cook.pitch < 0.1
 	_ready = move_toward(_ready, 1.0 if near else 0.0, dt * 4.0)
-	var rest := _clear_of(dt, h, cook.rest_place(0, smoothstep(0.0, 1.0, _ready)))
+	var rest := _clear_of(dt, h, _tucked(h, cook.rest_place(0, smoothstep(0.0, 1.0, _ready)), _ready))
 	var f := cook.global_frame().affine_inverse()
 	var lure := Transform3D()
 	if over and job == "take" and hover:
@@ -942,6 +942,24 @@ func _idle(dt: float) -> void:
 	h.aim = _swing(cook.global_frame() * _r.x, 1.0)
 
 
+## A hand that hangs down comes into the picture when you look down, and would first show its fingertips alone at the lower edge,
+## as if something had been lost there. So it hangs a bit further back until you would see it down to the wrist
+func _tucked(h: Hand, t: Transform3D, ready: float) -> Transform3D:
+	if ready > 0.0 or cook.on_log or cook.sits.is_valid() or h.number == 1 and cook.burden != null:
+		_tuck[h.number] = false
+		return t
+	var eye := cook.camera.global_transform.affine_inverse()
+	var low := -tan(deg_to_rad(cook.camera.fov) * 0.5)
+	var tip := eye * (t * Vector3(0, 0, -0.12))
+	var wrist := eye * (t * Vector3(0, 0, 0.05))
+	var on := func(p: Vector3) -> float: return p.y / -p.z - low if p.z < -0.05 else -1.0       # so far above the lower edge
+	if on.call(tip) > -0.06 and on.call(wrist) < (0.05 if _tuck[h.number] else 0.0):
+		_tuck[h.number] = true
+	else:
+		_tuck[h.number] = false
+	return Transform3D(t.basis, t.origin + cook.facing() * TUCK) if _tuck[h.number] else t
+
+
 func _choose_grip(h: Hand, it: Item) -> void:
 	var inv := it.global_transform.affine_inverse()
 	var p := it.global_position
@@ -949,6 +967,10 @@ func _choose_grip(h: Hand, it: Item) -> void:
 		h.grip = it.easy_grip(h.side, inv * (p + cook.facing().x * h.side * it.wide()), inv.basis * _arm(p, h.side))
 	else:
 		h.grip = it.easy_grip(h.side, inv * _spot if _spot != Vector3.INF else Vector3.ZERO, inv.basis * _arm(p, h.side))
+
+
+const TUCK := Vector3(0, -0.06, 0.24)
+var _tuck := [false, false]
 
 
 ## from a place back to the shoulder
@@ -1931,7 +1953,7 @@ func _left_hand(dt: float) -> void:
 		return
 	if help == null:
 		_beside = {}
-	var goal := _clear_of(dt, o, cook.rest_place(o.number))
+	var goal := _clear_of(dt, o, _tucked(o, cook.rest_place(o.number), 0.0))
 	var does := "rest"
 	var led: Variant = _job.left(dt) if state == WORK else null
 	var within := -1.0

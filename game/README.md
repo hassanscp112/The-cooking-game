@@ -231,7 +231,8 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     tests/tea_two.sh                                         # three players at one tea corner, one comes late
     tests/hands_sheet.sh check                               # every tool in the hand, every frame: no arm in a table, no twisted wrist, no jump. `check "fan rod"` only these
     tests/hands_sheet.sh OUT_DIR "fan rod"                   # the same as pictures: from the cook's eyes and from both sides. Also "walk fan" and "left fan"
-    godot --headless --fixed-fps 60 res://tests/in_view.tscn -- check   # do your own arms stand before your eyes? Full hands over the counter, the end table and a bread that lies this way and that. `check all`: everything
+    godot --headless --fixed-fps 60 res://tests/in_view.tscn -- check   # do your own arms stand before your eyes? Full hands over the counter, the end table and a bread that lies this way and that. `check all`: everything. Also: is an idle hand seen down to its palm or not at all? (`check idle`: only that)
+    tests/arms.sh                                            # how much of the picture your own arms cover in 14 kinds of work, about a minute. `tests/arms.sh knife mortar`: only these. 0.13 had 8.3 %, slimmer sleeves 6.3 %
     godot --headless --fixed-fps 60 res://tests/clip_walk.tscn -- check axe pot all   # walks along every station: does something go through something? Without names: the usual loads
     godot --headless --fixed-fps 60 res://tests/clip_people.tscn -- check axe        # walks straight at travelers and the horse: nobody's head or tool goes into them
     godot res://tests/fist.tscn -- OUT.png                   # the fist round every thickness, both hands
@@ -380,12 +381,14 @@ What stands still gets the sky, the sun and the fire from `look/evening.gdshader
 
 ### The big pot
 A part of its own in `bigpot/`: a copper pot on a ring of stones with its own fire, too heavy to lift, and a ladle as long as a cook, stirred with both hands. It holds 26 litres of water at the start and is bought as a gift (`gift` in `part.gd`). It can come and go in a running game.
-- How it feels: aim at it, hold and go round, by mouse or finger. The water is heavy: it takes a few rounds to get going, then it carries the ladle along. Up to four cooks take the ladle together, and it goes faster. Let go, the ladle leans aside by itself so that bowls get at the soup. A bowl, bucket or small ladle fills with one click.
+- How it feels: aim at it, hold and go round, by mouse or finger. The water is heavy: it takes a few rounds to get going, then it carries the ladle along. Up to four cooks take the ladle together, and it goes faster. Let go, the ladle leans aside by itself so that bowls get at the soup. A bowl, bucket or small ladle fills with one click, the glove stays above the soup (`_dry` in `input/jobs/dip_out.gd`).
+- Pressing on a piece that swims there stirs too; only a short click fishes it out.
+- The ladle stands steep and beside the head, the hands high, so that one sees the soup: `HIGH`, `UPRIGHT`, `BESIDE` in `ladle.gd`. Where the hands sit for one to four cooks: `_along`.
 - `bigpot.gd` the place and its fire, `pot.gd` the pot, `ladle.gd` how the ladle moves, sounds and who pulls it, `input/jobs/bigpot_stir.gd` the cook's hands. Every cook sends only their own pull; the one who has pulled longest says where the ladle is.
 - Words on a card that came with it, free for any other vessel: `more` how much of its looks a vessel really holds, `dots` how fine the soup's moving picture is, `heavy_soup` how slowly the soup starts to turn and comes to rest. For a ladle: `dips` it works in the soup without being carried, `deep` the pitch of its stirring sound.
 - Shapes and pictures: `python3 tools/art/bigpot.py SCANS game/bigpot` from the repo root. `HOLDS`, the inside line, must be the same as `holds` in `part.gd`. The first ring of the wall in `solid` starts below the floor's edge on purpose, or bowls find a gap there.
 - It adds 9 draws, 7,000 to 8,000 triangles and 1 MB of pictures.
-- Tests: `tests/bigpot.tscn`, `tests/bigpot_two.sh`. Films: `tests/bigpot_play.tscn`, its words stand at its top. With puppets as friends (`mate`, `pulls`) one can film from outside.
+- Tests: `tests/bigpot.tscn`, `tests/bigpot_two.sh`. Films: `tests/bigpot_play.tscn`, its words stand at its top. `feast onion=6 carrot=8`, then `boil 300`, makes a soup of real pieces. With puppets as friends (`mate`, `pulls`) one can film from outside.
 ### Fishing
 No fish ever shows a face. In the water it is a shadow with a tail (`shoal.gd`). It pushes its head into a little felt hood that hangs on the line where others have a hook, and the hood stays on until a cook pulls it off at a table: head and front come off with it, and what is left is a food of the seafood part.
 - `fishing.gd` the pond and everything one player tells the others: `tell(what, [...])` runs the same step on every device. `rod.gd` the rod, from the throw to the fish in the air; `line.gd` its line; `catch.gd` a fish out of the water; `bait_bowl.gd`, `hazel_stick.gd`, `used_hood.gd`. The hands are `input/jobs/fishing_*.gd`. Things that stand there have the numbers 6900 to 6909.
