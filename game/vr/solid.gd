@@ -6,9 +6,10 @@ extends RefCounted
 
 const HANDS := 16                # the layer the two hands meet each other on
 const GUARD := 32                # and the one on which things meet them that fall or roll by themselves, see vr/kitchen.gd
-const FAR := 0.04                # metres in one go: what is thin mustn't be jumped over
-const ARC := 0.012               # and what the far end of a knife may swing in one go
-const TRIES := 7                 # so often it slides on in one go
+const FAR := 0.12                # metres in one go: straight on, nothing is jumped over
+const ARC := 0.030               # but while it turns, a thin thing could be: so far its far end may swing in one go,
+const FINE := 0.012              # and so far if it is a blade itself
+const TRIES := 5                 # so often it slides on in one go
 const EASY := 0.30               # kilos: up to this a thing flies ahead of a hand,
 const HEAVY := 3.5               # and from this on it doesn't stir
 const WEDGED := 0.005            # metres: a thing that is deeper in another one than that when it is taken comes out of there first
@@ -19,6 +20,9 @@ var at := Transform3D()          # where it has got to
 var free: Array[RID] = []        # what it was in when this began: it has to come out of that first
 var touched := []                # what it has met this frame: {what, body, by, theirs, n, at, fast}
 var took := 0                    # microseconds, for the test
+var tests := 0
+var thin := false                # it is a blade
+var _hit := false                # the last step touched something
 var _space: PhysicsDirectSpaceState3D
 var _mover: RID                  # what is tried out
 var _wall: RID                   # what the other hand meets: hand and arm,
@@ -135,6 +139,7 @@ func _stand() -> void:
 func go(to: Transform3D, skip: Array[RID], dt: float, push := 1.0) -> Transform3D:
 	var began := Time.get_ticks_usec()
 	_dt = maxf(dt, 0.001)
+	tests = 0
 	touched.clear()
 	_spent.clear()
 	PhysicsServer3D.body_set_collision_mask(_mover, 1 | Item.LAYER | HANDS)
@@ -144,15 +149,15 @@ func go(to: Transform3D, skip: Array[RID], dt: float, push := 1.0) -> Transform3
 	but.append_array(free)
 	_p.exclude_bodies = but
 	var was := at
-	var deep := _depth(at)
+	var deep := _depth(at) if _hit else 0.0
 	var a := at.basis.get_rotation_quaternion()
 	var b := to.basis.get_rotation_quaternion()
-	var n := clampi(ceili(maxf(a.angle_to(b) * _far / ARC, at.origin.distance_to(to.origin) / FAR)), 1, 9)
+	var n := clampi(ceili(maxf(a.angle_to(b) * _far / (FINE if thin else ARC), at.origin.distance_to(to.origin) / FAR)), 1, 9)
 	for i in n:
 		var k := 1.0 / (n - i)
 		var q := Transform3D(Basis(at.basis.get_rotation_quaternion().slerp(b, k)), at.origin)
 		at = _slide(q, at.origin.lerp(to.origin, k) - at.origin, to, push)
-	var now := _depth(at)
+	var now := _depth(at) if _hit else 0.0
 	for i in 5:
 		if now < DEEP:
 			break
@@ -165,6 +170,8 @@ func go(to: Transform3D, skip: Array[RID], dt: float, push := 1.0) -> Transform3
 	_come_free()
 	_way = [was, at, _dt]
 	took = Time.get_ticks_usec() - began
+	if OS.has_environment("SLOW_GO") and took > 1500:
+		print("slow %d us, %d tests, %d steps, %d parts, %d touched, now %.4f deep %.4f %s" % [took, tests, n, _parts.size(), touched.size(), now, deep, touched.map(func(t: Dictionary) -> String: return t.what.name if t.what else "hand")])
 	return at
 
 
@@ -172,6 +179,7 @@ func go(to: Transform3D, skip: Array[RID], dt: float, push := 1.0) -> Transform3
 func _depth(here: Transform3D) -> float:
 	_p.from = here
 	_p.motion = Vector3.ZERO
+	tests += 1
 	if not PhysicsServer3D.body_test_motion(_mover, _p, _r):
 		return 0.0
 	var d := 0.0
@@ -186,6 +194,8 @@ func _slide(q: Transform3D, way: Vector3, to: Transform3D, push: float) -> Trans
 		_p.from = q
 		_p.motion = rest
 		var hit := PhysicsServer3D.body_test_motion(_mover, _p, _r)
+		_hit = hit
+		tests += 1
 		q.origin += _r.get_travel()
 		if not hit:
 			break
@@ -294,6 +304,7 @@ func begin(bodies: Array[RID], theirs: RID) -> void:
 		PhysicsServer3D.body_set_shape_disabled(_mover, i, false)
 	for b in free:
 		_meets(b, false)
+	_hit = true
 
 
 static func _is_hand(b: RID) -> bool:

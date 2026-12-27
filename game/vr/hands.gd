@@ -23,7 +23,7 @@ const MOST := 14                 # so many small pieces in one hand
 const AGAIN := 22.0              # how quickly a hand that was held up comes back to yours
 const LOST := 0.26               # metres: held up further away than this,
 const LONG := 0.30               # for so many seconds, it looks for another way
-const SLOW := 0.35               # an open hand that is about to take a thing pushes it only so much
+const LEANS := Vector2(0.02, 0.07)      # metres: an open hand rests on a thing, and only pushes it away when yours goes on so much further
 
 class One:
 	var hand: Hand
@@ -228,7 +228,15 @@ func _take(o: One, it: Item) -> void:
 	var g := now.affine_inverse() * o.at
 	_k().grab(h, it, g)
 	o.begin = true
-	_k().shift(h, _fits(o, it, g), 0.12)
+	if _at_edge(it, g):
+		h._bar = {}
+		h.use = _fits(o, it, g)
+		h._grip_from = h.grip
+		h._shift = 0.0
+		h._shift_long = 0.12
+		h.fingers.wrap(it.shapes(), h.use)
+	else:
+		_k().shift(h, _fits(o, it, g), 0.12)
 	o.way.clear()
 	o.pot = null
 	o.picks = 0.0
@@ -237,12 +245,21 @@ func _take(o: One, it: Item) -> void:
 	cook.source.buzz(h.number, 0.45)
 
 
+## A board has a handle, but one can take it anywhere along its edge
+static func _at_edge(it: Item, g: Transform3D) -> bool:
+	if not (it.card.grips as Array).any(func(q: Dictionary) -> bool: return q.has("edge")):
+		return false
+	var p := g * Fingers.hollow(0.013)
+	var bar := Grips.handle(it.card, p)
+	return bar.is_empty() or p.distance_to(Geometry3D.get_closest_point_to_segment(p, bar.bar, bar.to)) > 0.075
+
+
 ## how it lies in the fist once it is held. `g`: how the hand touched it, both in the thing's space
 func _fits(o: One, it: Item, g: Transform3D) -> Transform3D:
 	var side := o.hand.side
 	var bar := Grips.handle(it.card, g * Fingers.hollow(0.013))
 	o.lean = STICK
-	if bar.is_empty():                                        # food, a bowl: it stays as it is, and only comes into the palm
+	if bar.is_empty() or _at_edge(it, g):                     # food, a bowl: it stays as it is, and only comes into the palm
 		var p := g * PALM
 		var shapes := it.shapes()
 		var d := ShapeMath.distance(shapes, p)
@@ -283,7 +300,7 @@ func _wish(o: One, want: Transform3D, dt: float) -> Transform3D:
 
 func _empty(o: One, dt: float) -> void:
 	_dress(o, o.arm.hand(o.hand, o.at, false))
-	o.hand.aim = _go(o, o.real, dt, SLOW if o.near and not o.closed else 1.0)
+	o.hand.aim = _go(o, o.real, dt, 1.0 if o.closed else smoothstep(LEANS.x, LEANS.y, o.lag.length()))
 
 
 func _hold(o: One, dt: float) -> void:
@@ -343,6 +360,7 @@ func _dress(o: One, parts: Array, thing := []) -> void:
 	o.solid.dress(parts, thing, o.arm.upper(o.at) if o.hand.held == null or o.hand.held.holders.size() < 2 else [])
 	var it := o.hand.held
 	o.solid.gathers(it is Food and _cuts().heap.bit(it))
+	o.solid.thin = it != null and it.kind in _cuts().BLADES
 	if o.begin:
 		o.begin = false
 		if o.hand.held == null or o.hand.held.holders.size() < 2:
