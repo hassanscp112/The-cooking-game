@@ -377,19 +377,22 @@ What stands still gets the sky, the sun and the fire from `look/evening.gdshader
     godot --write-movie OUT.avi --fixed-fps 30 --resolution 1280x720 res://tests/film_wade.tscn -- pool logs pond      # a walk through the pool, over the logs, a friend in the pond
 
 ### The first village
-Out through the camp's East gate, over a roofed bridge, one street uphill: butcher, grocery, bread oven, cooking gear. `tools/art/village/layout.json` says where all of it stands, in the world's metres. Change a number and run
+Out through the camp's East gate, over a crest and a roofed bridge, a street round a green with a bread oven: butcher, grocery, cooking gear. A path over a hill is the second way home, and the road ends at an unfinished bridge, for the bigger places to come. `tools/art/village/layout.json` says where all of it stands, in the world's metres. Change a number and run
 
     cd tools/art/village && python3 build.py ../../../game/assets/village      # then import, and take the sun's pictures again
 
 `plan.py` there is the ground and where feet may go, `shapes.py` the straw roofs (`Hood`) and walls, `houses.py` one function for each house, `things.py` bridge, oven, water, fences, hay. It writes `village.glb`, `crowns.png` and `village.json` (doors, seats, counters, water; all with `at`, and `face` as rotation.y).
 - `village/village.gd` draws it and hangs the rooms of `shops/` into the shops' houses, `village/village_land.gd` answers for feet: `has(place)` is this side of the gate, `info()` all numbers.
 - Every roof is a hood pulled low over a door, none is like another. Posts end inside straw and rails, beams never stand over each other: no crosses.
-- Inside the village at most 100,000 triangles and 95 draws.
+- In the wood the mist stands as close as ever. Out of it the land opens (`VillageLand.OPENS`, `Night.open`): the haze begins and ends further away, by where the eye is and by where the thing is that it looks at, so the camp stays hidden in its wood and costs nothing from here.
+- Three kinds of far: the land and the houses in squares with plainer shapes for further away (`NAME_L1`, `NAME_L2`, see `world/fineness.gd`), the hills around as one light mesh (`Hills`), and mountains, sea and capital as a painted band in `look/sky.gdshader` (`horizon.py`).
+- `world.json` is the sketch of the whole land, `worldmap.py OUT.png` draws it. Only the camp and this village exist.
+- At most 119,000 triangles and 119 draws, asked from eleven places in and around the village.
 
     godot --headless --fixed-fps 60 res://tests/village_walk.tscn -- OUT.json                      # every door, seat and counter on foot, with times
     godot --fixed-fps 60 res://tests/film_village.tscn -- OUT.json go                               # the real game: run there and home, the gate opens and shuts
     godot --fixed-fps 60 res://tests/film_village.tscn -- OUT.json stills DIR "name HOUR X Z TO_X TO_Z PITCH"   # as a cook sees it, and what it costs to draw
-    godot res://tests/village_look.tscn -- DIR "hour 14; clear; cam X Y Z TX TY TZ FOV; shot name" plain       # from anywhere
+    godot res://tests/village_look.tscn -- DIR "hour 14; clear; cam X Y Z TX TY TZ FOV; shot name"       # from anywhere
 
 ### The soup tripod
 

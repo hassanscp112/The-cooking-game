@@ -90,6 +90,10 @@ func film(more: Array) -> void:
 			await put(_house("butcher", Vector2(-1.8, 4.6)).x, _house("butcher", Vector2(-1.8, 4.6)).y, _road(v, 62.0, 78.0)[1], -0.03)
 		"gear":
 			await put(_house("grocery", Vector2(-2.2, 4.4)).x, _house("grocery", Vector2(-2.2, 4.4)).y, _road(v, 82.0, 121.0)[1], -0.03)
+		"end":
+			await put(_house("gear", Vector2(-0.6, 7.0)).x, _house("gear", Vector2(-0.6, 7.0)).y, _road(v, 128.0, 151.0)[1], -0.03)
+		"hill":
+			await put(_path(v, 0)[0].x, _path(v, 0)[0].y, _path(v, 0)[1], 0.0)
 		"lane":
 			await put(_house("gear", Vector2(-0.6, 7.0)).x, _house("gear", Vector2(-0.6, 7.0)).y, Vector2(v.loops["round the houses"][8][0], v.loops["round the houses"][8][2]), -0.03)
 	await frames(60)
@@ -132,6 +136,26 @@ func _gear(v: Dictionary) -> void:
 	await walk([_house("gear", Vector2(-0.9, 5.6)), _house("gear", Vector2(-0.9, 2.2))], false, -0.02)
 	await _look(_house("gear", Vector2(1.4, -3.0)), 3.0, -0.02)
 	await walk([_house("gear", Vector2(-0.9, 4.0)), _house("gear", Vector2(-0.6, 7.0))], false, -0.03)
+
+
+## to where the road ends for now, at the bridge that isn't finished
+func _end(v: Dictionary) -> void:
+	await walk(_road(v, 128.0, 151.5), false, 0.0)
+	await _look(Vector2(1150, -180), 4.0, 0.03)
+
+
+## from the green up to the bench, and a look round from there
+func _hill(v: Dictionary) -> void:
+	await walk(_path(v, 0), false, 0.0)
+	await _look(Vector2(1150, -180), 3.4, 0.04)
+	await _look(Vector2(106, 52), 4.0, -0.07)
+
+
+func _path(v: Dictionary, from_: int) -> Array:
+	var out := []
+	for p: Array in v.hill.slice(from_):
+		out.append(Vector2(p[0], p[2]))
+	return out
 
 
 func _lane(v: Dictionary) -> void:
