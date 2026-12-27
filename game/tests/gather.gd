@@ -459,7 +459,7 @@ func _strew() -> void:
 	check("nothing falls while you only carry it", f.hand().held == it and strew.falls.is_empty(), [f.hand().held, strew.falls])
 	var pot: Item
 	for i in k.items:
-		if i.kind == "pot":
+		if i.kind == "pot" and (pot == null or absf(i.global_position.z) < absf(pot.global_position.z)):      # the one on the counter
 			pot = i
 	k.my_cook().place = Vector2(pot.global_position.x, -1.0)
 	await look(pot.global_position + Vector3.UP * 0.1)

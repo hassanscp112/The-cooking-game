@@ -85,7 +85,7 @@ func fried(on: Array[Food] = []) -> Egg:
 
 func _egg() -> void:
 	var e := await fried()
-	put(e, Vector3(0.3, Kitchen.TOP + 0.01, 0.50))
+	put(e, Vector3(0.3, Kitchen.TOP + 0.01, 0.24))
 	var id := e.id
 	var t := guest()
 	check("a traveler comes for the fried egg", await until(func() -> bool: return t._holding, 40.0), t.state)
@@ -101,7 +101,7 @@ func _filled() -> void:
 	var e := await fried(InPan.chopped(k, InPan.whole(k, "onion")[0], 0.007, 0.006).slice(4, 7))
 	var ids: Array = fry.holds.all.get(e.id, {}).keys()
 	check("onion has set in this one", ids.size() > 0, ids.size())
-	put(e, Vector3(0.3, Kitchen.TOP + 0.01, 0.50))
+	put(e, Vector3(0.3, Kitchen.TOP + 0.01, 0.24))
 	await wait(0.6)
 	check("whoever judges it knows the onion", Dish.of(k, e).kinds.has("onion"), Dish.of(k, e).kinds)
 	var id := e.id
@@ -113,10 +113,10 @@ func _filled() -> void:
 
 func _falafel_bowl() -> void:
 	var b: Item = k.items.filter(func(o: Item) -> bool: return o.kind == "bowl" and o.global_position.z > 0.2)[0]
-	put(b, Vector3(0.3, Kitchen.TOP + 0.004, 0.50))
+	put(b, Vector3(0.3, Kitchen.TOP + 0.004, 0.24))
 	var ids := []
 	for n in 4:
-		var o := k.make("falafel", k.new_id(), Transform3D(Basis(), Vector3(0.3 + 0.024 * cos(n * 1.6), Kitchen.TOP + 0.05 + 0.02 * n, 0.50 + 0.024 * sin(n * 1.6)))) as Falafel
+		var o := k.make("falafel", k.new_id(), Transform3D(Basis(), Vector3(0.3 + 0.024 * cos(n * 1.6), Kitchen.TOP + 0.05 + 0.02 * n, 0.24 + 0.024 * sin(n * 1.6)))) as Falafel
 		o.set_boss(k.me())
 		o.made_of({mix = {chickpeas = 20.0, parsley = 5.0}, colour = Color(0.55, 0.52, 0.30), holds = 0.9, fine = 0.7}, 25.0)
 		ids.append(o.id)

@@ -51,6 +51,11 @@ func motion() -> String:
 	return "side" if title() == "turn" else ""
 
 
+## a loaf in the oven has an end to take it by, but whoever comes with the peel means the peel, also while only one hand is on it
+func before(it: Item) -> bool:
+	return Peel.carries(it)
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	var p := held as Peel
 	var o := _oven()

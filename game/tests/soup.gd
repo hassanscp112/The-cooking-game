@@ -1067,7 +1067,7 @@ func _dipping_out() -> void:
 		var from: Item = way[1]
 		await stand(0.0)
 		if v is Bucket:
-			await stand(0.45, -2.30)
+			await stand(v.global_position.x, v.global_position.z + 0.65)
 		aside()
 		await pick(v, {bowl = Vector3(0, 0.04, 0), bucket = Vector3(0, 0.1, 0), jug = Vector3(0, 0.1, 0), pot = Vector3(0.15, 0.1, 0)}[way[0]])
 		l.brews[v.id].take(99999.0)
@@ -1077,7 +1077,7 @@ func _dipping_out() -> void:
 			var c := k.my_cook()
 			c.place = Vector2(2.2, 0.5)
 			await wait(0.2)
-			c.place = Vector2(big.global_position.x, big.global_position.z - 0.95)
+			c.place = Vector2(big.global_position.x, big.global_position.z + 0.95)          # where the tripod is open
 			await wait(0.3)
 		var had := ml(from)
 		var all: int = l.brews[from.id].pieces()
@@ -1104,7 +1104,7 @@ func _dipping_out() -> void:
 				l.brews[v.id].bits.clear()
 				k.my_cook().place = Vector2(2.2, 0.5)
 				await wait(0.2)
-				k.my_cook().place = Vector2(from.global_position.x, from.global_position.z - 0.95)
+				k.my_cook().place = Vector2(from.global_position.x, from.global_position.z + 0.95)          # where the tripod is open
 				await wait(0.3)
 				await look(from, Vector3(0, 0.20, 0))
 				await click()
