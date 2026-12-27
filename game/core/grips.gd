@@ -182,6 +182,7 @@ static func easy(card: Dictionary, side: float, near: Vector3, arm: Vector3, up:
 	var least := INF
 	var win := Transform3D()
 	var c := Geometry3D.get_closest_point_to_segment(near, g.bar, g.to)
+	var over_it: bool = g.has("thin") and absf(u.cross(stands_out(g)).dot(up)) > 0.7      # a saw lies flat: a hand may come over its blade too
 	for one: float in [1.0, -1.0]:
 		var t := u * one
 		var w0 := over.cross(t) * side                             # the back of the hand straight up
@@ -191,7 +192,7 @@ static func easy(card: Dictionary, side: float, near: Vector3, arm: Vector3, up:
 			var lean := lean_for(t, a)
 			var z := w * cos(lean) - t * sin(lean)
 			var cost := pow(z.angle_to(a), 2.0) + 0.9 * (1.0 - y.dot(up))
-			cost += 2.5 * keep_out(g, t, w, side).angle_to(w)          # not from inside the pot
+			cost += 0.0 if over_it else 2.5 * keep_out(g, t, w, side).angle_to(w)          # not from inside the pot
 			cost += 0.6 * wrong(t, end * one, up) + (2.5 if t.dot(keep) < -0.3 else 0.0)
 			if cost < least:
 				least = cost
