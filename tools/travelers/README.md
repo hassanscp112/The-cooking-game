@@ -47,6 +47,14 @@ Five that stay (Hassan's "yes", 2026-12-24): `wanderer.py` (giant spoon on the b
 - About 3,100 to 3,900 triangles, one 512 picture and one material each.
 - Look at one from four sides, at the counter, drinking, and on the log from the front and from behind. Is the face free as seen from the cart?
 
+## The people of the first village (`village/`)
+Six grown-ups and two children who live there: `grocer.py` (vegetables took root in its sack), `butcher.py` (wears a fleece so that the sheep don't get suspicious), `stove.py` (sells stoves and has tried them all on), `raker.py` (a heap of leaves with somebody in it), `carrier.py` (wears the bucket that has a hole), `knitter.py` (took the cosy off its own teapot), `children.py ... lamb|sprout`.
+- `python3 village/grocer.py ../../game/assets/travelers/` builds one in 5 to 30 seconds. `--parts` says what every part costs. A quick look from four sides goes to `/tmp/s/NAME.png` (make that folder first).
+- What they share is in `village/people.py`: aprons, leaves, wool, knitting, clogs, what dangles from a belt. The rest is `hooded/common.py`.
+- In `Figure.KINDS` they say `village = true`: they never come along the road as guests.
+- `stove_door` is a bone of its own, drawn open; `hang_ear_R/_L`, `hang_a` to `hang_d` and `tip` swing by themselves.
+- Neckcloths take `dip`: so much lower in front, or they look into the hood.
+
 ## A new figure
 1. `game/assets/travelers/NAME.glb` and `NAME.png` (512 x 512, one material, painted; vertex colour: r shade, g which cloth 0 / 0.5 / 1, b how much the face lights it). It stands on y = 0, looks to -Z, metres, no bone turned at rest.
 2. One line in `Figure.KINDS`: `"name": {file = "NAME"}`. From then on it comes by itself, no two alike at one fire as long as there are enough, and every player sees the same one.

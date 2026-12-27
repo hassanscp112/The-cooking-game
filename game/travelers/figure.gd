@@ -26,6 +26,15 @@ const KINDS := {
 	"kid_pot": {file = "kid_pot", child = true, top = 0.40, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.109, -0.111)), face_wide = 0.170, arms = 0.13, back = 0.125, skirt = 0.139, thigh = 0.083, lap = 0.086, bottom = 0.073},
 	"kid_pillow": {file = "kid_pillow", child = true, top = 0.31, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.101, -0.102)), face_wide = 0.158, arms = 0.13, back = 0.116, skirt = 0.128, thigh = 0.076, lap = 0.079, bottom = 0.067},
 	"kid_light": {file = "kid_light", child = true, top = 0.31, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.111, -0.113)), face_wide = 0.173, arms = 0.13, back = 0.127, skirt = 0.141, thigh = 0.084, lap = 0.087, bottom = 0.074},
+	# the people of the first village: they live there and never come along the road (tools/travelers/village/)
+	"grocer": {file = "grocer", village = true, carries = false, face = SLIM, face_wide = 0.168, arms = 0.13, back = 0.17, skirt = 0.19, thigh = 0.115, lap = 0.12, bottom = 0.1, tired = 0.6},
+	"butcher": {file = "butcher", village = true, carries = false, face = SLIM, face_wide = 0.172, arms = 0.15, back = 0.18, skirt = 0.20, thigh = 0.12, lap = 0.12, bottom = 0.1, tired = 0.5},
+	"stove": {file = "stove", village = true, carries = false, face = SLIM, face_wide = 0.160, arms = 0.12, back = 0.17, skirt = 0.18, thigh = 0.11, lap = 0.115, bottom = 0.1, tired = 0.7},
+	"raker": {file = "raker", village = true, carries = false, face = SLIM, face_wide = 0.168, arms = 0.12, back = 0.17, skirt = 0.19, thigh = 0.11, lap = 0.115, bottom = 0.1, tired = 0.9},
+	"carrier": {file = "carrier", village = true, carries = false, face = SLIM, face_wide = 0.168, arms = 0.15, back = 0.18, skirt = 0.20, thigh = 0.12, lap = 0.12, bottom = 0.1, tired = 0.4},
+	"knitter": {file = "knitter", village = true, carries = false, face = SLIM, face_wide = 0.176, arms = 0.13, back = 0.17, skirt = 0.21, thigh = 0.12, lap = 0.13, bottom = 0.1, tired = 1.2, pace = 0.7},
+	"kid_lamb": {file = "kid_lamb", child = true, village = true, top = 0.30, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.099, -0.101)), face_wide = 0.156, arms = 0.13, back = 0.113, skirt = 0.125, thigh = 0.075, lap = 0.078, bottom = 0.066},
+	"kid_sprout": {file = "kid_sprout", child = true, village = true, top = 0.50, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.107, -0.110)), face_wide = 0.168, arms = 0.13, back = 0.123, skirt = 0.136, thigh = 0.081, lap = 0.084, bottom = 0.071},
 }
 const SLIM := Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.110, -0.112))      # the face in a hood of the usual size (tailor.py)
 ## what a kind may say about itself, and what counts when it says nothing (metres)
@@ -62,13 +71,13 @@ static func of(kind: String, what: String) -> Variant:
 	return (KINDS.get(kind, {}) as Dictionary).get(what, USUAL.get(what))
 
 
-## every grown-up who can come along the road
+## every grown-up who can come along the road (not the cooks, not those who live in the village)
 static func travelers() -> Array:
-	return KINDS.keys().filter(func(k: String) -> bool: return not KINDS[k].get("cook", false) and not KINDS[k].get("child", false))
+	return KINDS.keys().filter(func(k: String) -> bool: return not KINDS[k].get("cook", false) and not KINDS[k].get("child", false) and not KINDS[k].get("village", false))
 
 
 static func kids() -> Array:
-	return KINDS.keys().filter(func(k: String) -> bool: return KINDS[k].get("child", false))
+	return KINDS.keys().filter(func(k: String) -> bool: return KINDS[k].get("child", false) and not KINDS[k].get("village", false))
 
 
 ## when the game closes
