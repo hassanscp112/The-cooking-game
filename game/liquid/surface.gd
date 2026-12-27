@@ -4,6 +4,7 @@ extends MeshInstance3D
 
 const RINGS := 6
 const EYES := 16
+const LAID := 32
 static var _net: ArrayMesh
 static var _small_net: ArrayMesh
 static var _blank: ImageTexture
@@ -33,6 +34,7 @@ var _was_ml := -1.0
 var _last_v := Vector3.ZERO
 var _next := 0
 var _eyes: Array[Vector4] = []
+var laid := PackedVector4Array()       # see lay()
 var _drift := PackedVector2Array()      # how the eyes drift, worked out anew for every third of them
 var _beat := 0
 var _rng := RandomNumberGenerator.new()
@@ -145,6 +147,32 @@ func _surge(dt: float) -> void:
 	elif want > 0.0:
 		crest = crest.slerp(Slop.ahead(flow), 1.0 - exp(-dt * 25.0)).normalized()
 	_both("crest", Vector3(crest.x, crest.y, lift))
+
+
+## What swims in it: where (x, y), how wide (z) and how high the top stands there (w), all in radii. The top lies smooth and a little darker round it.
+## The biggest are the ones that count
+func lay(what: PackedVector4Array) -> void:
+	if what.size() > LAID:
+		var all := Array(what)
+		all.sort_custom(func(a: Vector4, b: Vector4) -> bool: return a.z > b.z)
+		what = PackedVector4Array(all.slice(0, LAID))
+	if what.size() != laid.size():
+		mat.set_shader_parameter("laid_count", what.size())
+	laid = what
+	if what:
+		var all := what.duplicate()
+		all.resize(LAID)
+		mat.set_shader_parameter("laid", all)
+
+
+## the nearest place where nothing swims, for what comes up from below
+func beside(p: Vector2, wide_: float) -> Vector2:
+	for l in laid:
+		var d := p - Vector2(l.x, l.y)
+		var far := l.z * 0.95 + wide_
+		if d.length_squared() < far * far:
+			p = Vector2(l.x, l.y) + (d.normalized() if d.length_squared() > 1e-6 else Vector2.RIGHT) * far
+	return p
 
 
 ## where a world place lies on this top, 1 is the wall

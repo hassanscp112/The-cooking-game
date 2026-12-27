@@ -54,13 +54,13 @@ static func sack(what: Dictionary, tint: Color) -> Dictionary:
 
 ## how the knife goes through them, see cutting/foods.gd
 var foods := {
-	tomato = {axis = 1, hard = 0.003, skins = 1, snap = 1.0, glide = 0.85, saw = false, opens = 0.10, falls = 0.6, out = Color(0.80, 0.19, 0.07), juice = 0.85, density = 980.0, spray = 0.40, wet = Color(0.84, 0.24, 0.10), sound = "wet",
+	tomato = {rooms = "tomato", axis = 1, hard = 0.003, skins = 1, snap = 1.0, glide = 0.85, saw = false, opens = 0.10, falls = 0.6, out = Color(0.80, 0.19, 0.07), juice = 0.85, density = 980.0, spray = 0.40, wet = Color(0.84, 0.24, 0.10), sound = "wet",
 		paint = "res://pantry/art/tomato.png", stain = Color(0.52, 0.09, 0.04), done = Color(0.92, 0.60, 0.42), pale = 0.30, tint = Color(1.0, 0.72, 0.50)},
-	lemon = {axis = 2, hard = 0.007, skins = 1, snap = 1.0, glide = 0.70, saw = false, opens = 0.08, falls = 0.7, out = Color(0.94, 0.86, 0.38), juice = 0.80, density = 970.0, spray = 0.50, wet = Color(0.97, 0.92, 0.60), sound = "wet",
+	lemon = {rooms = "lemon", axis = 2, hard = 0.007, skins = 1, snap = 1.0, glide = 0.70, saw = false, opens = 0.08, falls = 0.7, out = Color(0.94, 0.86, 0.38), juice = 0.80, density = 970.0, spray = 0.50, wet = Color(0.97, 0.92, 0.60), sound = "wet",
 		paint = "res://pantry/art/lemon.png", done = Color(0.92, 0.84, 0.55), pale = 0.40, tint = Color(1.0, 0.93, 0.70)},
 	chili = {axis = 2, hard = 0.002, skins = 1, snap = 1.0, glide = 1.0, saw = false, opens = 0.07, falls = 0.9, out = Color(0.86, 0.20, 0.05), juice = 0.50, density = 930.0, spray = 0.06, wet = Color(0.92, 0.34, 0.16), sound = "onion",
 		paint = "res://pantry/art/chili.png", leaf = 0.068, done = Color(0.80, 0.58, 0.45), pale = 0.30, tint = Color(1.0, 0.70, 0.55)},
-	pumpkin = {axis = 1, hard = 0.022, skins = 0, snap = 0.62, glide = 0.36, saw = false, opens = 0.07, falls = 0.5, out = Color(0.94, 0.58, 0.14), juice = 0.40, density = 1000.0, spray = 0.05, wet = Color(0.95, 0.62, 0.22), sound = "hard",
+	pumpkin = {rooms = "pumpkin", axis = 1, hard = 0.022, skins = 0, snap = 0.62, glide = 0.36, saw = false, opens = 0.07, falls = 0.5, out = Color(0.94, 0.58, 0.14), juice = 0.40, density = 1000.0, spray = 0.05, wet = Color(0.95, 0.62, 0.22), sound = "hard",
 		paint = "res://pantry/art/pumpkin.png", done = Color(0.98, 0.78, 0.52), pale = 0.25, tint = Color(1.0, 0.90, 0.66)},
 }
 

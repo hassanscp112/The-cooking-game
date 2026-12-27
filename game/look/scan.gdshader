@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_back;
 
 #include "evening.gdshaderinc"
+#include "carved.gdshaderinc"
 uniform sampler2D tile_a : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tile_b : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tile_c : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
@@ -15,6 +16,8 @@ varying vec3 at;
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	carved_p = carved_at(VERTEX);
+	carved_n = carved_side(NORMAL);
 }
 
 void fragment() {
@@ -28,6 +31,7 @@ void fragment() {
 	float bite = sqrt(dot(a, GREY)) - 0.38;
 	vec3 col = mix(a, b, step(0.5, COLOR.g - bite * ragged * step(0.01, COLOR.g)));
 	col = mix(col, c, step(0.5, COLOR.b - bite * ragged * step(0.01, COLOR.b))) * tint;
+	col = carve(col, carved_p, carved_n);
 	ALBEDO = col * COLOR.r;
 	vec3 left = past_people(at);
 	EMISSION = col * (COLOR.r * left.x * from_sky(face) + mix(0.35, 1.0, COLOR.r) * left.y * from_sun(at, face) + mix(0.45, 1.0, COLOR.r) * (1.0 - 0.35 * COLOR.b) * left.z * from_fire(at, face, COLOR.a, 0.0));     // moss drinks the red

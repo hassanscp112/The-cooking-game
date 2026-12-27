@@ -6,7 +6,7 @@ var g: Gather
 
 func _tests() -> Array[Callable]:
 	g = k.get_node("Gather")
-	return [_grows, _bare_hand, _wear, _pick, _click_one, _full, _tip, _put_in, _hang, _from_hook, _ground, _swap, _late, _truffle, _walnuts, _hazel, _strew, _over_again]
+	return [_grows, _bare_hand, _wear, _pick, _click_one, _full, _tip, _put_in, _hang, _from_hook, _ground, _swap, _on_your_back, _beside, _late, _truffle, _walnuts, _hazel, _strew, _over_again]
 
 
 func mine() -> Trug:
@@ -310,6 +310,56 @@ func _swap() -> void:
 	check("two baskets change places", mine() == t and u.worn == 0 and not u.hooked, [mine(), u.worn])
 
 
+## how far behind your back it is, metres
+func behind(t: Trug) -> float:
+	var c := k.my_cook()
+	return (c.facing().inverse() * (t.global_position - Vector3(c.place.x, t.global_position.y, c.place.y))).z
+
+
+## what takes both arms: the basket hangs behind you so long, and nobody has to put it down
+func _on_your_back() -> void:
+	var t := mine()
+	var tw: Twigs = (k.get_node("Woods") as Woods).twigs
+	var p := tw.at[1].origin
+	await go(Vector2(p.x, p.z + 0.7))
+	await look(p)
+	check("sticks, not a place for the basket", f.job == "take" and f.over == tw.knob, [f.job, f.over])
+	await press()
+	await calm()
+	await wait(0.9)
+	var a := f.hand().held as Armful
+	check("the first click takes them, with a basket on your arm", a != null and a.parts.size() == Twigs.EACH, a)
+	check("the basket is still yours, and hangs behind you", mine() == t and behind(t) > 0.15, [mine(), behind(t)])
+	k.my_cook().pitch = -0.6
+	await wait(0.3)
+	check("where you don't see it", not k.my_cook().camera.is_position_in_frustum(t.global_transform * Vector3(0, 0.1, 0)))
+	await drop_all()
+	await wait(1.2)
+	check("with free arms it comes back to your left one", mine() == t and behind(t) < 0.1, behind(t))
+	for it: Item in k.items.duplicate():
+		if it is WoodPiece or it is Armful:
+			k.remove_item(it.id)
+	await wait(0.2)
+
+
+## looking down, you find what is in it. But never before a plant or a stick you want to take
+func _beside() -> void:
+	var t := mine()
+	var c := k.my_cook()
+	var tw: Twigs = (k.get_node("Woods") as Woods).twigs
+	var side := func() -> float: return (c.camera.global_transform.affine_inverse() * (t.global_transform * Vector3(0, 0.1, 0))).x
+	c.place = Vector2(-2.5, 8)
+	c.pitch = -1.3
+	await wait(1.2)
+	var free: float = side.call()
+	var p := tw.at[Twigs.EACH + 1].origin
+	await go(Vector2(p.x, p.z + 0.5))
+	await look(p)
+	await wait(0.8)
+	var stick: float = side.call()
+	check("it waits at your side while you look at sticks", stick < -0.25 and free > stick + 0.1, [free, stick])
+
+
 func _late() -> void:
 	var t := mine()
 	if t == null:
@@ -350,7 +400,7 @@ func _hazel() -> void:
 	var it := k.my_cook().hands[1].held
 	check("it breaks off and is in both hands", h.there[0] == 0 and it != null and it.kind == "hazel_stick" and k.my_cook().hands[0].held == it, [h.there, it])
 	check("the bush keeps the other two, the taken one is gone", h.there.count(1) == 2 and not h.rods[0].visible)
-	check("the basket waits on the ground beside you", mine() == null and (off == null or off.global_position.distance_to(Vector3(c.place.x, Clearing.high(c.place), c.place.y)) < 0.7), off.global_position if off else null)
+	check("the basket hangs on your back", off == null or mine() == off and behind(off) > 0.15, behind(off) if off else 0.0)
 	var all: Dictionary = bytes_to_var(var_to_bytes(g.pack()))
 	g.unpack(all)
 	check("a late friend sees two rods", h.there.count(1) == 2 and not h.rods[0].visible and h.rods[1].visible)
@@ -379,8 +429,6 @@ func _hazel() -> void:
 		k.release(c.hands[1])
 		k.release(c.hands[0])
 		k.remove_item(it.id)
-	if off:
-		off.wear(k.me())
 	c.place = where
 
 

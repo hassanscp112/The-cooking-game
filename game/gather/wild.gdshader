@@ -7,6 +7,7 @@ render_mode diffuse_lambert, specular_disabled, cull_disabled, shadows_disabled;
 uniform sampler2D paint : source_color, filter_nearest_mipmap_anisotropic, repeat_disable;
 uniform float sway = 0.05;                 // for every metre of height
 uniform float lift = 1.0;                  // so much brighter than its picture: what one is meant to find
+uniform vec3 tone = vec3(1.0);             // and a little more yellow or brown than its picture: the shade under the trees is blue
 uniform float leafy = 1.0;                 // 1: the sun shines through it
 uniform float bark_from = 2.0;             // from here on to the right its picture is bark: no light comes through that
 uniform float open = -1.0;                 // dry earth over a truffle: so many of its nine clods are scraped away. The corner colour says where a clod's middle is, and which it is
@@ -48,7 +49,7 @@ void fragment() {
 		discard;
 	}
 	vec3 n = normalize(face) * (FRONT_FACING ? 1.0 : -1.0);
-	vec3 c = q.rgb * lift * (FRONT_FACING ? vec3(1.0) : vec3(0.86, 0.92, 0.80));
+	vec3 c = q.rgb * lift * tone * (FRONT_FACING ? vec3(1.0) : vec3(0.86, 0.92, 0.80));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = c;
 	float nl = clamp(dot(n, sun_to) * 0.85 + 0.15, 0.0, 1.0);

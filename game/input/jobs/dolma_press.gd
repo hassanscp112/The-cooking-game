@@ -79,6 +79,11 @@ func work_at() -> Vector3:
 
 
 func near() -> float:
+	return 0.24
+
+
+## down on a knee: one wants to see it from near
+func low() -> float:
 	return 0.40
 
 

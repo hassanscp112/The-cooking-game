@@ -47,9 +47,9 @@ static func about(d: Dictionary) -> PackedStringArray:
 	if d.is_empty() or d.kinds.is_empty():
 		return ["sea", "food"] if d.get("word", "") == "salty" or d.get("bad", "") == "salt" else ["food", "salt"] if d.get("word", "bland") == "bland" else ["food"]
 	var out := PackedStringArray()
-	if d.bad == "burnt" or d.burnt > 0.2:
+	if d.bad == "burnt" or d.burnt > Worth.BURNT:              # the same limits as whoever pays for it has
 		out.append("fire")
-	elif d.bad == "raw" or d.raw > 0.34:
+	elif d.bad == "raw" or d.raw > Worth.RAW:
 		out.append("time")
 	if d.bad == "salt":
 		out.append("sea")

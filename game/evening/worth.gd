@@ -24,7 +24,7 @@ const MUSH := 0.60                        # or fallen to pieces
 const MUDDY := 0.6                        # tastes that fight each other
 const COLD := 38.0                        # degrees
 const HOT := 82.0
-const FEW := 60.0                         # grams: that was a spoonful, not a meal
+const FEW := 45.0                         # grams: that was a spoonful, not a meal. One fried egg is a small one, 54
 
 ## what the words on the slips mean, measured on the soups one can cook (evening/tests/probe.gd); a bowl holds 800 grams
 const THICK := [0.40, 1.0]                # two loaves in a pot

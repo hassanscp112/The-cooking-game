@@ -391,7 +391,7 @@ func _in_and_out() -> void:
 	await look(pot, Vector3(0, 0.08, 0))
 	await click()
 	await wait(0.6)
-	check("the ladle stands in the pot", inside(ladle, pot) and held() == null, ladle.global_position - pot.global_position)
+	check("the ladle lies across the pot", ladle in k.riders(pot) and held() == null, ladle.global_position - pot.global_position)
 	check("its handle leans over the rim", (ladle.global_transform * Vector3(0, 0.318, 0.287)).y > k.rim_of(pot), ladle.global_transform * Vector3(0, 0.318, 0.287))
 	out.call("the ladle")
 	await pick(ladle, Vector3(0, 0.265, 0.248))

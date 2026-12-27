@@ -384,6 +384,29 @@ func _strewing() -> void:
 	var d := Dish.of(k, v)
 	check("spring onions stay on the noodles", n.garnish.beds.has(v.id) and n.garnish.beds[v.id].bits.size() > 8, n.garnish.beds)
 	check("and count for the taste", float(d.kinds.get("scallion", 0.0)) > 0.005, d.kinds)
+	var greens := thing("scallions")
+	greens.global_position = Vector3(-0.05, k.top_at(Vector2(-0.05, -0.60)) + 0.002, -0.60)
+	greens.reset_physics_interpolation()
+	await wait(0.2)
+	await look(greens, Vector3(0, 0.02, 0))
+	await click()
+	var had: int = n.garnish.beds[v.id].bits.size()
+	var fall: Strew = k.parts.filter(func(p: Node) -> bool: return p is Strew)[0]
+	await look(v, Vector3(0.07, 0.05, 0.02))
+	k.flat.grip = true
+	await wait(1.2)
+	await drag(Vector2(0.10, 0.06), 0.5)
+	await wait(0.5)
+	await drag(Vector2(0.10, 0.20), 0.5)             # to the rim on your side: from there the hand goes home over the table
+	k.flat.grip = false
+	var beside := 0
+	for i in 40:
+		await get_tree().physics_frame
+		beside = maxi(beside, fall._grains.filter(func(g: Array) -> bool:
+			var p: Vector3 = g[6].global_transform * g[0] if g[6] and g[8] == Vector3.ZERO else g[0]
+			return p.y < k.rim_of(v) and Vector2(p.x - v.global_position.x, p.z - v.global_position.z).length() > Hollow.of(v).brim.x + 0.002).size())      # those that hang in the air next to it, too
+	check("strewn by hand they land in the bowl", held() == greens and n.garnish.beds[v.id].bits.size() > had, [held(), had, n.garnish.beds[v.id].bits.size()])
+	check("and not one beside it", beside == 0, beside)
 
 
 func _what_it_is() -> void:

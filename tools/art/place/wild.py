@@ -370,14 +370,23 @@ def table(high, bed, lo, cell, size):
     return dict(cell=cell, x=float(lo[0]), z=float(lo[1]), wide=int(size[0]), long=int(size[1]), mm=b(mm), wet=b(cm))
 
 
-def spots(far):
-    """for the gathering: in every place a handful of spots that are free and within reach, and sticks along the paths"""
+SMALL = ('dip', 'windfall', 'thyme', 'garlic', 'mint', 'penny_bun', 'mushroom', 'sorrel', 'walnut')      # low things that a bush or a root would hide
+
+
+def spots(far, green=()):
+    """for the gathering: in every place a handful of spots that are free and within reach, and sticks along the paths.
+    green: the ferns and bushes, see leaves.green_places. What is small never grows under one of them, nor between the roots of a tree"""
     g = np.random.default_rng(19)
     look = lambda q: map_coordinates(far, [[(q[1] - LO[1]) / GRID], [(q[0] - LO[0]) / GRID]], order=1)[0]
     trunk = np.array([[*t['at'], t['solid']] for t in at.TREES] + [[x, z, w * .6] for x, z, w, _ in at.L['stumps']])
     logs = at.L['windfall'] + [at.L['fallen'], at.L['sunken']]
     clear = lambda q, r: look(q) > r and (np.hypot(trunk[:, 0] - q[0], trunk[:, 1] - q[1]) - trunk[:, 2]).min() > r and min(at.beside(w['from'], w['to'], [q])[0] - w['thick'] / 2 for w in logs) > r * .6
-    out = []
+    leafy = np.array([[x, z, (.60 * s + .30) if what == 'Bush' else (.60 * s + .20)] for what, x, z, s, _ in green]).reshape(-1, 3)
+    gs = np.random.default_rng(191)
+    def seen(q, much):                                           # much: 1 all of that room, less where the place is overgrown
+        roots = np.hypot(trunk[:, 0] - q[0], trunk[:, 1] - q[1]) - trunk[:, 2]
+        return roots.min() > .75 * much and (np.hypot(leafy[:, 0] - q[0], leafy[:, 1] - q[1]) - leafy[:, 2] * much).min() > 0
+    out, all_ = [], []
     for p in at.L['gather']:
         got, r = [], .5 if p['kind'] in ('hazel', 'sumac') else .22
         for _ in range(4000):
@@ -387,6 +396,16 @@ def spots(far):
                 got.append(q)
             if len(got) == p['spots']:
                 break
+        if len(leafy) and p['kind'] in SMALL:                     # the others stay where they were
+            got, old = [], got
+            for much in (1., .85, .7, .55):
+                for _ in range(3000):
+                    a, d = gs.random() * 6.283, p['r'] * gs.random() ** .5
+                    q = np.array(p['at']) + d * np.array([np.cos(a), np.sin(a)])
+                    if len(got) < p['spots'] and clear(q, r) and seen(q, much) and all(np.hypot(*(q - o)) > .75 for o in got + all_):
+                        got.append(q)
+            got += old[len(got):]
+            all_ += got                                          # and not in among what grows next to it
         out.append(dict(kind=p['kind'], at=r3(p['at']), r=p['r'], spots=[r3([*q, r]) for q in got]))
     got = []
     for _ in range(20000):

@@ -10,6 +10,8 @@ const STEP := 0.006
 const WAIT := 0.045              # its bowl waits so high over the rim
 const DIG := 0.42                # seconds for a scoop
 const TILT := 0.40               # and for tipping it off
+const STAYS := 0.9               # an empty spoon stays over it so long, seconds. Then it goes out of your sight, see mortar_crush.gd
+const COMES := 0.17
 
 var _v: Item
 var _at := Vector2.ZERO          # its bowl, in the vessel's own space
@@ -22,6 +24,9 @@ var _high := 0.2
 var _done := false               # scooped or dropped already
 var _then := false               # after dropping it, the movement goes on as stirring
 var _let := false
+var _idle := 9.0
+var _hand := Transform3D()
+var _here := 1.0
 
 
 func _part() -> Mortars:
@@ -92,6 +97,9 @@ func hover(dt: float) -> Variant:
 	if _v == null or not is_instance_valid(_v):
 		return null
 	_state = OVER
+	_idle = 0.0 if _part().loads.has(f.hand().held) else _idle + dt
+	if _idle > STAYS:
+		return null
 	_at = _at.lerp(_want, 1.0 - exp(-14.0 * dt)) if _at.distance_to(_want) < 0.25 else _want
 	_high = _brim() + WAIT
 	return _pose()
@@ -118,6 +126,12 @@ func begin(on: Item, _p: Vector3) -> void:
 	_let = false
 	_then = false
 	_moved = 0.0
+	_hand = f.hand().aim
+	_here = 0.0
+	if _idle > STAYS:
+		_at = _want
+		_high = _brim() + WAIT
+	_idle = 0.0
 	_go(OVER)
 
 
@@ -130,6 +144,12 @@ func _go(to: int) -> void:
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	dt = minf(dt, 0.04)
+	var to := _stir(dt, drag)
+	_here = minf(_here + dt / COMES, 1.0)                      # from where it waited
+	return to if _here >= 1.0 else _hand.interpolate_with(to, smoothstep(0.0, 1.0, _here))
+
+
+func _stir(dt: float, drag: Vector2) -> Transform3D:
 	var it := f.hand().held
 	if it == null or not is_instance_valid(_v):
 		return f.hand().aim
@@ -145,7 +165,9 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	match _state:
 		OVER:
 			_high = lerpf(_high, _brim() + WAIT * 0.6, 1.0 - exp(-8.0 * dt))
-			if _let and _moved < 0.012:
+			if _here < 0.75:
+				pass
+			elif _let and _moved < 0.012:
 				_go(GIVE if _part().loads.has(it) else SCOOP)
 			elif _moved > 0.012 and m:
 				if _part().loads.has(it):

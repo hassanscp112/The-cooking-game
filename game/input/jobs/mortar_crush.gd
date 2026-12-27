@@ -8,6 +8,8 @@ enum { OVER, RISE, FALL, REST, GRIND }
 const MOUSE := 0.34              # metres of pestle for a movement as high as the picture
 const FINGER := 0.52
 const WAIT := 0.055              # it waits this high over the rim
+const STAYS := 0.7               # seconds: so long after the last hit. Then it goes back to its place low in the picture, and you see into the mortar
+const COMES := 0.17              # and from there it comes in this time
 const HIGH := 0.062              # how far it is lifted between two hits
 const FIRST := 0.105             # and for the first one
 const GRAB := 9.0                # metres a second in a second, going up
@@ -30,6 +32,9 @@ var _from := Vector2.ZERO        # where the last rub ended
 var _let := false                # let go: the hit that has begun is still finished
 var _hits := 0
 var _twist := 0.0
+var _idle := 9.0                 # seconds since the last hit
+var _hand := Transform3D()       # where it was when you pressed
+var _here := 1.0                 # how far it has come from there, 0 to 1
 
 
 func _part() -> Mortars:
@@ -100,6 +105,9 @@ func hover(dt: float) -> Variant:
 	if _v == null or not is_instance_valid(_v):
 		return null
 	_state = OVER
+	_idle += dt
+	if _idle > STAYS:
+		return null
 	_at = _at.lerp(_want, 1.0 - exp(-14.0 * dt)) if _at.distance_to(_want) < 0.2 else _want
 	_high = _part().bed(_v)._brim + WAIT
 	_speed = 0.0
@@ -130,6 +138,13 @@ func begin(on: Item, _p: Vector3) -> void:
 	_hits = 0
 	_pace = 0.0
 	_calm = 9.0
+	_hand = f.hand().aim
+	_here = 0.0
+	if _idle > STAYS:
+		_at = _want
+		_high = _part().bed(_v)._brim + WAIT
+		_speed = 0.0
+	_idle = 0.0
 	_up = _part().bed(_v)._brim + WAIT + 0.01
 	_force = 1.25
 	_go(RISE)
@@ -157,6 +172,8 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	_at = _at.lerp(_want, 1.0 - exp(-22.0 * dt))
 	var floor_ := m.foot_at(_at.x, _at.y)
 	match _state:
+		RISE when _here < 0.7:
+			pass                                             # still on its way
 		RISE:
 			var goal := _up if _hits == 0 else floor_ + _up
 			_speed = minf(_speed + GRAB * dt, sqrt(2.0 * GRAB * maxf(0.0, goal - _high)) + 0.02)
@@ -195,7 +212,8 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		OVER:                                                 # done: it goes up again
 			_high = move_toward(_high, m._brim + WAIT, dt * 0.9)
 	_twist = lerpf(_twist, 0.25 * sin(_t * 9.0) if _state == GRIND else 0.0, 1.0 - exp(-8.0 * dt))
-	return _pose()
+	_here = minf(_here + dt / COMES, 1.0)
+	return _pose() if _here >= 1.0 else _hand.interpolate_with(_pose(), smoothstep(0.0, 1.0, _here))
 
 
 func _hit() -> void:

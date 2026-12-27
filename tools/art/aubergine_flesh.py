@@ -26,65 +26,72 @@ def at(q, x, y):
     return ndimage.map_coordinates(q, [y % n, x % n], order=1, mode='grid-wrap')
 
 
-K, small_ = 26, .86
+K, small_ = 30, .86
 prof = [(-.0790, 0), (-.0786, .0060), (-.0765, .0135), (-.0710, .0215), (-.0610, .0288), (-.0470, .0332), (-.0300, .0342), (-.0110, .0322), (.0080, .0284), (.0260, .0242),
         (.0420, .0208), (.0550, .0182), (.0640, .0150), (.0690, .0090), (.0705, 0)]
 a = turn(K)
+FLAT, WIDE = .72, 1.10
 R = lambda z: np.interp(z, [q[0] for q in prof], [q[1] for q in prof])
 mid = lambda z: np.array([.0100 * (1 - np.cos((z + .02) * 17)), -(.0342 - R(np.clip(z, -.030, .050))) * .97 + .16 * max(z - .058, 0), 0])
 r = np.random.default_rng(3)
-ridge = r.uniform(-1, 1, K)                                          # soft strings along it, some thicker, some gone
-ridge2 = r.uniform(-1, 1, K)
 
 
 def form(z):
-    t = .5 + .5 * np.sin(z * 55 + 1)
-    return .895 * (1 + .075 * (ridge * t + ridge2 * (1 - t)) + .030 * np.cos(3 * a + 1 + z * 26) + .035 * np.sin(z * 118 + 2 * a) + .02 * np.sin(z * 240 - 3 * a))
+    # soft hills only: every sharp fold in the body would get a line of ink, and then it looks like carved wood
+    return .905 * (1 + .050 * np.cos(3 * a + 1 + z * 26) + .045 * np.sin(z * 80 + 2 * a) + .030 * np.sin(z * 120 - a) + .025 * np.cos(4 * a - z * 40))
 
 
 b = Body([(mid(z) * [1, 1, 1] + [0, 0, z], [1, 0, 0], [0, 1, 0], q * form(z)) for z, q in prof], K)
 low = b.v[:, 1].min()
-b.v[:, 1] = (b.v[:, 1] - low) * .88                                 # soft: it lies there a little flat
-spine = [np.append((mid(z) - [0, low, 0])[:2] * [1, .88], max(R(z) * .895, .008)) for z in np.linspace(-.0790, .0705, 16)]
+b.v[:, 1] = (b.v[:, 1] - low) * FLAT                                # soft: it lies there flat and a little wide
+b.v[:, 0] *= WIDE
+b.n = b.n / [WIDE, FLAT, 1]
+b.n /= np.maximum(np.linalg.norm(b.n, axis=-1, keepdims=True), 1e-9)
+spine = [np.append((mid(z) - [0, low, 0])[:2] * [WIDE, FLAT], max(R(z) * .895, .008)) for z in np.linspace(-.0790, .0705, 16)]
 
 T, A = around()
 Z = np.interp(T, b.w[:len(prof) * (K + 1)].reshape(-1, K + 1)[:, 0], [q[0] for q in prof])
-grain, grain2 = fine('wood_beam-rough', 20), fine('wood_grey-raw', 14)
-if abs(np.diff(grain, axis=0)).mean() > abs(np.diff(grain, axis=1)).mean():      # the strings run along it
-    grain = grain.T
-if abs(np.diff(grain2, axis=0)).mean() > abs(np.diff(grain2, axis=1)).mean():
-    grain2 = grain2.T
-cloud = ndimage.gaussian_filter(at(fine('leather_wrinkled', 80), A * 82, T * 200), 9, mode='wrap')
-cloud = (cloud - cloud.mean()) / cloud.std()
-warp = ndimage.gaussian_filter(at(fine('food_flour-close', 60), A * 163, T * 90 + 30), (16, 9), mode=('nearest', 'wrap'))
-wave = .055 * warp / warp.std() + .02 * np.sin(Z * 95 + 6 * A)            # the strings part and meet again, no two run alike
-g = .6 * at(grain, (A + wave) * 326, T * 90) + .8 * at(grain2, (A + wave * 1.3) * 326, T * 60 + 40)
-g = g - ndimage.gaussian_filter(g, (3, 10), mode=('nearest', 'wrap'))                 # no joint or knot of the wood it comes from
-g = ndimage.gaussian_filter(g, (3.5, .8), mode=('nearest', 'wrap'))
-g = (g - g.mean()) / g.std()
-soft = ndimage.gaussian_filter(at(fine('food_flour-close', 30), A * 163, T * 200), 2.2, mode='wrap')       # soft wet lumps break them up
+Y_, X_ = np.mgrid[0:256, 0:512].astype(float)
+
+
+def field(long, wide, seed):
+    """soft hills, longer than wide, closed round the width"""
+    q = ndimage.gaussian_filter(np.random.default_rng(seed).normal(size=(256, 512)), (long, wide), mode=('nearest', 'wrap'))
+    return q / q.std()
+
+
+bend = field(16, 30, 1) * 13 + field(8, 12, 2) * 4
+pull = lambda q, k=1.0: ndimage.map_coordinates(q, [Y_ + .7 * k * bend, (X_ + k * bend) % 512], order=1, mode='grid-wrap')
+# it is all soft threads, stuck together with juice: they swing, part and melt into one another, and between them one looks into the dark
+thick_, thin = pull(field(30, 12.0, 3)), pull(field(17, 4.6, 4), 1.2)
+back = (1 - np.minimum(np.abs(thick_) / 1.1, 1)) ** 1.3                      # round backs, narrow gaps
+gap = step(1.15, 2.1, np.abs(thick_) + .30 * thin)
+soft = ndimage.gaussian_filter(at(fine('food_flour-close', 30), A * 163, T * 200), 2.0, mode='wrap')       # wet lumps break them up
 soft = (soft - soft.mean()) / soft.std()
-g = g * step(-1.4, .9, soft + .5 * cloud) + .35 * soft
-c = mix(hexc('#8b8463'), hexc('#c9c6a2'), L3(step(-2.6, 2.2, g + .45 * cloud)))
-c = mix(c, hexc('#8d7850'), L3(step(.6, 2.4, cloud) * .50))                       # where the smoke went in deeper
-c = mix(c, hexc('#6a5d3f'), L3(step(-1.5, -2.6, g) * .55))
-c = mix(c, hexc('#e6e3c8'), L3(step(1.5, 2.6, g + .3 * soft) * .55))                # wet strings catch the light
-for i in range(150):                                                               # its seeds, in three loose bands
+cloud = field(22, 26, 6)
+melt = step(-.6, 1.2, field(12, 16, 7))                                       # and here they have melted into a mash
+g = (back * 1.5 - .7) + .26 * thin
+g = g * (1 - .60 * melt) + .30 * soft
+c = mix(hexc('#465038'), hexc('#c3cdb2'), L3(step(-1.15, 1.25, g + .20 * cloud)))
+c = mix(c, hexc('#1b1f12'), L3(gap * (1 - .5 * melt) * .9))
+c = mix(c, hexc('#7d7550'), L3(step(.5, 2.0, cloud) * .50))                       # where the smoke went in deeper
+c = mix(c, hexc('#fcfff2'), L3(step(.62, 1.05, back - .22 * np.abs(soft) + .10 * thin) * step(-.6, 1.0, field(7, 9, 8)) * .80))   # wet backs catch the light
+for i in range(110):                                                               # its seeds, in three loose bands
     band = r.integers(3)
     a0, t0 = (band / 3 + .1 + r.normal(0, .055)) % 1, r.uniform(.16, .78)
-    d = np.hypot(((A - a0 + .5) % 1 - .5) * 6.283 * np.maximum(R(Z), .004) / .00125, (T - t0) * .15 / .0021)
-    c = mix(c, hexc('#7a5b34'), L3(step(1.25, .65, d) * r.uniform(.45, .85)))
-    c = mix(c, hexc('#d9cfa2'), L3(step(.55, .1, np.hypot(d, 0) + .25 * (T - t0) / .01) * .35))
+    d = np.hypot(((A / 6.2832 - a0 + .5) % 1 - .5) * 6.283 * np.maximum(R(Z), .004) / .00125, (T - t0) * .15 / .0021)
+    c = mix(c, hexc('#7d6a3a'), L3(step(1.25, .65, d) * r.uniform(.35, .75)))
 burnt = fine('ground_burned', 40)
-f = at(burnt, A * 163, T * 260)
-c = mix(c, hexc('#1d1511'), L3(step(2.1, 2.6, f + .3 * cloud) * .9))               # crumbs of the burnt skin that stayed on it
+f = ndimage.gaussian_filter(at(burnt, A * 82, T * 256), 1.6, mode=('nearest', 'wrap'))
+f = f / f.std()
+c = mix(c, hexc('#2a1f16'), L3(step(2.7, 3.1, f + .4 * cloud) * .85))               # crumbs of the burnt skin that stayed on it
 c = mix(c, hexc('#4a3820'), L3(step(.93, 1.0, T) * .6))
 
 X, Y, s, w = raster(1.06, 256)
 v = at(fine('food_flour-close', 14), 60 + X * 190, 300 + Y * 190)
 v2 = at(fine('leather_cracked', 30), 200 + X * 170, 100 + Y * 170)
-k = mix(hexc('#96906a'), hexc('#cdc9a4'), L3(step(-2.0, 1.8, v * .7 + v2 * .6)))
-k = mix(k, hexc('#857a54'), L3(step(.80, .98, s) * .6))
+k = mix(hexc('#87906c'), hexc('#d0d9bc'), L3(step(-2.0, 1.8, v * .7 + v2 * .6)))
+k = mix(k, hexc('#7f8252'), L3(step(.80, .98, s) * .6))
 for j in range(3):                                                                 # its seeds: brown now, in three crooked arcs
     for i in range(15):
         q = i / 14 - .5

@@ -53,6 +53,7 @@ func frame(top: Surface, flow: Flow, hot: float, c: Color, thick: float, dt: flo
 		else:
 			p = Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(0.80, 0.95)
 		var big := _rng.randf()
+		p = top.beside(p, 0.02)
 		_all.append([p.limit_length(0.95), 0.0, _rng.randf_range(0.25, 0.9) + thick * 0.8, lerpf(0.018, 0.035 + 0.075 * hot * (1.0 + thick), big * big), flow.at(p)])
 	var left := []
 	_beat += 1
@@ -61,6 +62,7 @@ func frame(top: Surface, flow: Flow, hot: float, c: Color, thick: float, dt: flo
 		b[1] += dt
 		if (i + _beat) % 4 == 0:
 			b[4] = flow.at(b[0])
+			b[0] = (b[0] as Vector2).lerp(top.beside(b[0], b[3]), 0.6)      # round a slice, not over it
 		b[0] += b[4] * dt
 		b[0] = (b[0] as Vector2).limit_length(0.975 - b[3])      # not through the wall
 		if b[1] > b[2]:
