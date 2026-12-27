@@ -175,7 +175,7 @@ static func take_along(p: Pizza) -> Array:
 
 static func _paint_of(kind: String, food: bool) -> Material:
 	if food:
-		return Foods.look(kind)
+		return Foods.look(kind, true)
 	var card: Dictionary = Cards.all.get(kind, {})
 	return Paint.mat(card.get("paint", Cards.FOOD_PAINT if card.get("food", false) else Cards.KIT_PAINT), 0.0, card.get("tint", Color.WHITE))
 
