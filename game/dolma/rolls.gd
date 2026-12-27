@@ -73,7 +73,7 @@ func _fit() -> void:
 		long = maxf(long, wraps[i].size().x)
 		var p := place(i, wraps.size()).origin
 		top = maxf(top, p.y + wraps[i].girth() * 2.0)
-		wide = maxf(wide, absf(p.z) + wraps[i].girth())
+		wide = maxf(wide, absf(p.z) + wraps[i].wide())
 	if _shape and _shape.shape is BoxShape3D and wraps:
 		_shape.shape = _shape.shape.duplicate()
 		_shape.shape.size = Vector3(long * 2.0, top, wide * 2.0)
@@ -84,9 +84,14 @@ func _fit() -> void:
 func place(i: int, n: int) -> Transform3D:
 	var per := 3 if n <= 6 else 4 if n <= 10 else 5
 	var g := 0.0
+	var b := 0.0
 	for w in wraps:
 		g += w.girth()
+		b += w.wide()
 	g /= maxi(wraps.size(), 1)
+	b /= maxi(wraps.size(), 1)
+	if b > g * 1.5:                                          # chops: one on the other like cards, each a little further
+		return Transform3D(Basis(Vector3.UP, 0.22 * sin(i * 2.4)) * Basis(Vector3.RIGHT, 0.10), Vector3(0.004 * sin(i * 1.7), g * 1.9 * (i % 6), (i / 6 - (n - 1) / 6 * 0.5) * b * 2.1 + (i % 6 - 2.0) * 0.006))
 	var row := 0
 	var k := i
 	while k >= per - row and per - row > 1:
@@ -95,7 +100,7 @@ func place(i: int, n: int) -> Transform3D:
 	var many := mini(per - row, n - (i - k))
 	var r := RandomNumberGenerator.new()
 	r.seed = int(wraps[i].seed * 1000.0) if i < wraps.size() else i
-	return Transform3D(Basis(Vector3.UP, r.randf_range(-0.10, 0.10)), Vector3(r.randf_range(-0.006, 0.006), g * 1.74 * row, (k - (many - 1) * 0.5) * g * 2.04))
+	return Transform3D(Basis(Vector3.UP, r.randf_range(-0.10, 0.10)), Vector3(r.randf_range(-0.006, 0.006), g * 1.74 * row, (k - (many - 1) * 0.5) * b * 2.04))
 
 
 ## a roll's own zero is where its stalk lay. Here it lies in the middle
@@ -103,7 +108,7 @@ static func middled(at: Transform3D, w: Wrap, spin := 0.0) -> Transform3D:
 	var s := 1.0 + w.tight
 	var r := w.girth()
 	if not w.rolled():                                       # its zero is its middle
-		return at * Transform3D(Basis(Vector3.RIGHT, spin + w.seed * TAU), Vector3(0, r, 0))
+		return at * Transform3D(Basis(Vector3.RIGHT, spin + (w.seed * TAU if w.kind != "rib" else 0.0)), Vector3(0, r, 0))
 	return at * Transform3D(Basis(Vector3.RIGHT, spin), Vector3(0, r, 0)) * Transform3D(Basis(), Vector3(0, -r, Wrap.LONG * w.scale() * minf(s, 1.0)))
 
 

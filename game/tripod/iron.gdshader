@@ -4,6 +4,7 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx, cull_back;
 
+#include "res://look/carved.gdshaderinc"
 uniform sampler2D tile_a : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tile_b : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tile_c : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
@@ -23,6 +24,8 @@ varying vec3 face;
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	carved_p = carved_at(VERTEX);
+	carved_n = carved_side(NORMAL);
 	face = normalize(mat3(MODEL_MATRIX) * NORMAL);
 }
 
@@ -37,6 +40,7 @@ void fragment() {
 	float third = soot ? step(0.5, COLOR.b - bite * ragged * step(0.01, COLOR.b)) : COLOR.b;
 	vec3 col = mix(a, b, rusty);
 	col = mix(col, soot ? a * 0.35 : c, third);
+	col = carve(col, carved_p, carved_n);
 	float worn = smoothstep(0.004, 0.030, grit) * (1.0 - third) * (1.0 - 0.6 * rusty);
 
 	// the fire is wide: it reaches a little round the edge

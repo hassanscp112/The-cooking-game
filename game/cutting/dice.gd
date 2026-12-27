@@ -725,6 +725,16 @@ static func _thinnest(c: Chip) -> Array:
 				least = hi - lo
 				best = m
 		from += k
+	if least > 0.012 and least < INF:                         # crumbs off a bumpy rim are one chip far apart: none of its faces says how flat it lies
+		for m: Vector3 in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
+			var lo := INF
+			var hi := -INF
+			for q in c.p:
+				lo = minf(lo, q.dot(m))
+				hi = maxf(hi, q.dot(m))
+			if hi - lo < least:
+				least = hi - lo
+				best = m
 	if least == INF:
 		least = pow(c.volume, 1.0 / 3.0)
 	return [best, least * 0.5, sqrt(c.volume / maxf(least, 0.0004)) * 0.56]

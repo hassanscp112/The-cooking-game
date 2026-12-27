@@ -67,6 +67,19 @@ func stand(at: Vector3, far := 1.0, way := Vector2(0, 1)) -> void:
 	await look(at)
 
 
+func drop_all() -> void:
+	f.grip = false
+	for h in k.my_cook().hands:
+		if h.held:
+			k.release(h)
+	await wait(0.3)
+
+
+func go(p: Vector2) -> void:
+	k.my_cook().place = p
+	await wait(0.1)
+
+
 func all_wood() -> float:
 	var kg := 0.0
 	for p in w.pieces():

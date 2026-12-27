@@ -27,7 +27,9 @@ const LIFT := {"Wild_Mint": 1.05, "Wild_Wild_Garlic": 0.95, "Wild_Sorrel": 0.75,
 const TONE := {"Wild_Mint": Vector3(1.60, 1.12, 0.80), "Wild_Wild_Garlic": Vector3(1.35, 1.0, 0.78), "Wild_Sorrel": Vector3(1.40, 1.0, 0.78)}
 
 ## the light in the shade on what grows. Chanterelles are yellow, so that none is taken for a fallen maple leaf
-const WARM := {"chanterelle": Vector3(1.02, 0.86, 0.40), "penny_bun": Vector3(0.62, 0.49, 0.30)}
+const WARM := {"chanterelle": Vector3(1.02, 0.86, 0.40), "penny_bun": Vector3(0.62, 0.49, 0.30), "walnut": Vector3(1.15, 0.90, 0.58), "oyster_mushroom": Vector3(0.92, 0.80, 0.60)}
+
+const NOON := Vector3(0.96, 1.05, 0.93)       # how bright the sky is then, see look/hours.gd
 
 ## on the trunks the storm has blown over
 const STORM := {at = Vector2(24.4, -6.0), spots = [Vector3(21.9, -7.9, 0), Vector3(22.9, -7.3, 0), Vector3(25.8, -5.3, 0), Vector3(26.9, -6.0, 0), Vector3(23.0, -3.7, 0), Vector3(24.6, -2.6, 0), Vector3(26.8, -2.6, 0)]}
@@ -43,6 +45,7 @@ var _air: Array[Dictionary] = []             # what flies into a basket, only fo
 var _pull: MeshInstance3D                    # the plant your hand is pulling at
 var _pulled := [-1, -1]
 var _hand_t := 0.0
+var _sky_in := 0.0                           # seconds until it is worked out again how bright the finds are
 var hazel: HazelBush                         # by the pond, for the fishing rods
 
 
@@ -55,7 +58,8 @@ static func model(kind: String, grows := false) -> Dictionary:
 		if not _models.has(k):
 			_models[k] = model(kind).duplicate()
 			_models[k].mat = _models[k].mat.duplicate()
-			_models[k].mat.set_shader_parameter("warmth", WARM.get(kind, Vector3(0.80, 0.56, 0.24)))
+			_models[k].warm = WARM.get(kind, Vector3(0.80, 0.56, 0.24))
+			_models[k].mat.set_shader_parameter("warmth", _models[k].warm)
 		return _models[k]
 	if not _models.has(kind):
 		var card: Dictionary = Cards.all[kind]
@@ -166,6 +170,17 @@ func light(m: ShaderMaterial) -> void:
 			n.night.lit(m)
 
 
+## what grows is only as bright as the sky over it: by night no mushroom shines
+func _with_the_sky() -> void:
+	for n in kitchen.get_parent().get_children():
+		if n is Clearing and n.night.now:
+			var much: Vector3 = n.night.now.up / NOON
+			much *= clampf(much.dot(Vector3.ONE) / 3.0 * 1.2, 0.2, 1.0)      # what is yellow stands out in the dark more than anything else
+			for k: String in _models:
+				if _models[k].has("warm"):
+					_models[k].mat.set_shader_parameter("warmth", _models[k].warm * much)
+
+
 func _hook(h: Array) -> void:
 	var b := StaticBody3D.new()
 	b.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(h[1])), h[0])
@@ -247,15 +262,6 @@ func trugs() -> Array[Trug]:
 	var out: Array[Trug] = []
 	out.assign(kitchen.every(Trug))
 	return out
-
-
-## This takes both arms: the basket waits on the ground beside you
-func hands_free() -> void:
-	var t := trug_of(kitchen.me())
-	if t:
-		var c := kitchen.my_cook()
-		var p := c.place + Vector2(c.facing().x.x, c.facing().x.z) * -0.45
-		act("lay", [t.id, Transform3D(Basis(Vector3.UP, c.yaw), Vector3(p.x, Clearing.high(p), p.y)), false])
 
 
 ## the basket on this cook's arm
@@ -594,6 +600,22 @@ func _do_start(_who: int) -> void:
 	grow(day)
 
 
+## is there something to take on the ground this cook looks at?
+func _finds_there(c: Cook) -> bool:
+	var way := c.gaze() * Vector3.FORWARD
+	if way.y > -0.5:
+		return false
+	var low := Clearing.high(c.place)
+	var at := c.head + way * ((c.head.y - low) / -way.y)
+	return plant_near(at, 0.55, c.place)[0] >= 0 or on_floor(at, 0.45, c.place)
+
+
+## do sticks lie there?
+func on_floor(at: Vector3, round_: float, feet: Vector2) -> bool:
+	var w := kitchen.get_node_or_null("Woods") as Woods
+	return w != null and w.twigs != null and w.twigs.near(at, round_, feet) >= 0
+
+
 # ---------------------------------------------------------------- flying into the basket, only for the eye
 
 func _throw(kind: String, from: Transform3D, to: Trug, data := PackedByteArray()) -> void:
@@ -611,7 +633,9 @@ func _throw(kind: String, from: Transform3D, to: Trug, data := PackedByteArray()
 func _process(dt: float) -> void:
 	for c: Cook in kitchen.cooks.values():
 		var t := trug_of(c.peer)
-		c.burden = Trug.arm_place(c, t.tucked(c)) if t else null
+		if t:
+			t.aside = move_toward(t.aside, 1.0 if _finds_there(c) else 0.0, dt * 3.5)
+		c.burden = Trug.arm_place(c, t.tucked(c), t.aside) if t else null
 	for t in trugs():
 		t.frame(dt)
 		if t.worn and kitchen.host() and not kitchen.cooks.has(t.worn):      # its cook has left the game
@@ -633,6 +657,10 @@ func _process(dt: float) -> void:
 			if not gone:
 				a.to.landed(a.e)
 				Sfx.play("into_trug", a.to.global_position + Vector3.UP * 0.1, 0.5, randf_range(0.9, 1.15))
+	_sky_in -= dt
+	if _sky_in < 0.0:
+		_sky_in = 0.5
+		_with_the_sky()
 	if _hand_t > 0.0:
 		_hand_t -= dt
 		for k: String in ["Wild_Mint", "Wild_Thyme", "Wild_Wild_Garlic", "Wild_Sorrel"]:

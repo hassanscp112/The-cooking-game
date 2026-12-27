@@ -183,4 +183,10 @@ void fragment() {
 		NORMAL = normalize(NORMAL - bump * (0.20 + 1.2 * (1.0 - kneaded) + 0.5 * done));
 		ALBEDO *= rounded((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
 	}
+	if (burns > 0.0) {
+		vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 face = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		EMISSION += ALBEDO * oven_glow(at, face, TIME) + vec3(1.0, 0.66, 0.34) * oven_glint(at, face, CAMERA_POSITION_WORLD) * SPECULAR * 0.6;
+		ALBEDO = by_the_fire(ALBEDO);
+	}
 }

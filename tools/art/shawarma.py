@@ -167,10 +167,10 @@ def pan_mesh():
 
 def paint_pan(at):
     p, n = at['p'], at['n']
-    c = copper.on(p, n, 26.) * [1.0, .86, .74]
-    c = np.maximum(c, np.median(c, (0, 1) if c.ndim == 3 else 0) * .55)                                # without the joints of the scanned sheets
+    c = np.median(copper.on(p, n, 26.), 0) * [1.0, .86, .74]      # only its colour: the scanned sheets have joints and rivets, and those made crosses
+    c = c * (.74 + .34 * step(.25, .75, N1.fbm(p, .22, 4)) + .22 * step(.55, .75, N2.fbm(p, .9, 3)))[:, None]      # beaten and rubbed
     ins = step(-.2, .5, n[:, 1]) * step(3.2, .5, p[:, 1])
-    fat = step(.40, .62, N2.fbm(p, .16, 4))
+    fat = step(.36, .66, N2.fbm(p + [23, 0, 9], .11, 3))
     c = MIX(c, c * [.42, .30, .22], ins * (.45 + .45 * fat))                                    # old fat has burnt on to its floor
     c = MIX(c, c * .35, step(1.2, -.1, p[:, 1]) * (1 - ins) * .8)                          # and soot on to its outside
     c = MIX(c, c * 1.55, step(PAN[2] - .3, PAN[2] + .3, p[:, 1]) * .8)

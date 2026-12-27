@@ -16,10 +16,10 @@ const GROWS := {
 	thyme = {many = [4, 6], apart = 0.17, size = [1.30, 1.70], tilt = 0.10, sink = 0.0, wild = "Wild_Thyme", high = 0.030},
 	wild_garlic = {many = [5, 7], apart = 0.16, size = [1.20, 1.55], tilt = 0.10, sink = 0.0, wild = "Wild_Wild_Garlic", high = 0.045},
 	sorrel = {many = [4, 6], apart = 0.18, size = [1.15, 1.50], tilt = 0.10, sink = 0.0, wild = "Wild_Sorrel", high = 0.045},
-	oyster_mushroom = {many = [1, 1], apart = 0.0, size = [0.95, 1.30], tilt = 0.10, sink = 0.0, high = 0.0},
+	oyster_mushroom = {many = [1, 1], apart = 0.0, size = [1.60, 2.10], tilt = 0.10, sink = 0.0, high = 0.0},
 	truffle = {many = [1, 1], apart = 0.0, size = [0.95, 1.15], tilt = 0.0, sink = 0.026, high = 0.034},
 	sumac = {many = [6, 6], apart = 0.0, size = [0.92, 1.12], tilt = 0.0, sink = 0.0, high = 0.05},
-	walnut = {many = [2, 3], apart = 0.11, size = [1.25, 1.40], tilt = 0.8, sink = 0.004, high = 0.016},
+	walnut = {many = [3, 4], apart = 0.13, size = [1.60, 1.90], tilt = 0.8, sink = 0.004, high = 0.016},
 }
 const SHARE := 0.7               # so many of the good spots are taken each morning
 const RARE := {truffle = 0.3, walnut = 0.35}

@@ -6,8 +6,8 @@
 // COLOR (of the instance): r cooked, g burnt, b burst, a shiny with sauce
 
 const float LONG = 0.165;         // from the stalk to the tip, metres
-const float WIDE = 0.172;
-const float HALF = 0.053;         // the finished roll is twice as long
+const float WIDE = 0.156;
+const float HALF = 0.043;         // the finished roll is twice as long
 const float SKIN = 0.0016;        // one layer more in the roll
 const float FILLS_AT = 0.045;     // where the filling lies, from the stalk
 
@@ -16,8 +16,17 @@ float girth(float fat, float s) {
 	return r + SKIN * (0.7 + 1.3 * clamp(s, 0.0, 1.0)) - 0.10 * r * clamp((s - 1.0) * 3.0, 0.0, 1.0);
 }
 
+// How thick a finished roll is at `u`, 0 its middle .. 1 its end: x the thickness, y how fast it gets thinner. A vine leaf is tucked in and
+// ends round, an onion shell runs out to a point on both sides
+vec2 ends(float u, float onion) {
+	float k = clamp((u - 0.55) / 0.45, 0.0, 1.0);
+	float a = sqrt(max(1.0 - k * k * 0.985, 0.0));
+	float b = pow(max(1.0 - pow(u, 2.1) * 0.99, 0.0), 0.72);
+	return vec2(mix(a, b, onion), mix(k * 2.19 / max(a, 0.12), 1.5 * pow(u, 1.1) / pow(max(1.0 - pow(u, 2.1), 0.02), 0.28), onion));
+}
+
 // `p`: x across, y how far from the stalk. Gives the place, z is up; `n` the way out
-vec3 wrapped(vec2 p, float s, float fat, float seed, out vec3 n, out float over) {
+vec3 wrapped(vec2 p, float s, float fat, float seed, float onion, out vec3 n, out float over) {
 	float r = max(fat * 0.05, 0.0035);
 	float R = girth(fat, s);
 	float go = clamp(s, 0.0, 1.0) * LONG;
@@ -44,10 +53,13 @@ vec3 wrapped(vec2 p, float s, float fat, float seed, out vec3 n, out float over)
 	}
 	float d = go - p.y;
 	float a = d / R;
-	float q = max(R - SKIN * a / 6.283 - up * 0.6, 0.001);
-	n = vec3(n.x * 0.5 * over, -sin(a), -cos(a));
-	float pinch = smoothstep(HALF * 0.55, HALF * 1.02, abs(x));   // it gets thinner towards its ends
-	q *= 1.0 - 0.30 * pinch * pinch;
-	n = normalize(n + vec3(sign(x) * 0.55 * pinch, 0.0, 0.0));
+	float q = max(R - SKIN * 0.6 * max(a / 6.283, 0.85 - 1.2 * a) - up * 0.6, 0.001);
+	vec2 end = ends(clamp(abs(x) / HALF, 0.0, 1.0), onion);
+	float in_ = smoothstep(0.35, 0.75, s);                 // the ends close while the sides are drawn in
+	q *= mix(1.0, end.x, in_);
+	float soft = 1.0 + 0.035 * sin(x * 210.0 + seed * 40.0) * sin(a * 1.0 + seed * 17.0);      // no two are quite round
+	q *= soft;
+	n = vec3(0.0, -sin(a), -cos(a));
+	n = normalize(n + vec3(sign(x) * end.y * R / HALF * in_, 0.0, 0.0));
 	return vec3(x, go - sin(a) * q, R - cos(a) * q);
 }

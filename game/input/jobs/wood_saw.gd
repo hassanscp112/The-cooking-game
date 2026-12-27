@@ -92,8 +92,10 @@ func _ready_pose(kind: String) -> Transform3D:
 func _both(on: bool) -> void:
 	var o := f.other()
 	var s := f.hand().held
+	if on and s and s.kind == "long_saw" and f.hand().use.origin.z < 0.0:      # taken by its far handle: that one is beyond the trunk
+		f.cook.kitchen.shift(f.hand(), Grips.best({grips = [s.card.grips[0]]}, f.hand().side, Vector3(0, 0.10, 0.675), Vector3(0, 0, 1)), 0.3)
 	if on and s and s.kind == "long_saw" and o.held == null:
-		o.grip = Grips.best({grips = [{bar = Vector3(0, 0.200, 0.676), to = Vector3(0, 0.235, 0.676), r = 0.0160, back = Vector3(1, 0, 0), diag = 6.0}]}, -1.0, Vector3(0, 0.215, 0.676), Vector3(0, 0, 1))
+		o.grip = Grips.best({grips = [{bar = Vector3(0, 0.200, 0.676), to = Vector3(0, 0.235, 0.676), r = 0.0160, back = Vector3(1, 0, 0), diag = 6.0}]}, o.side, Vector3(0, 0.215, 0.676), Vector3(0, 0, 1))
 		o.aim = s.global_transform * o.grip
 		f.cook.kitchen.grab(o, s, o.grip)
 

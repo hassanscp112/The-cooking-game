@@ -3,7 +3,8 @@ class_name Feast
 ## apart with their fingers. A tray like that says `eaten = {how = "share"}` on its card. What lies on it belongs to another part of the
 ## kitchen, which has
 ##   fish_on(tray) -> the food (a Node3D), or null. The food itself has next_bite(from) -> Vector2, a place on it, (-1, -1) if nothing is
-##                    left; flat_spot(place) -> Vector3 in its own space; flake_colour(place); left(), 1 whole to 0 only bones
+##                    left; flat_spot(place) -> Vector3 in its own space; flake_colour(place); left(), 1 whole to 0 only bones;
+##                    mouthful(place) -> Node3D if what the fingers bring up is a piece of its own
 ##   bite(food, place, wide)    called by the host for every handful; that part tells the others by itself
 ##
 ## The host decides who comes and where to (guests.gd), every device plays it.
@@ -209,8 +210,10 @@ static func _handful(t: Traveler, run: int) -> int:
 	for k: float in [0.022, 0.006, 0.030]:                                       # it doesn't come off at once
 		t.hands[0].go(_at.bind(t, there, k), 0.09)
 		if not await t.rest(0.10, run): return STOPPED
-	t._lump = t._lump_of(f.flake_colour(p) if is_instance_valid(f) else t.ware.lump)
-	t._lump.scale = Vector3(1.5, 0.9, 1.2)
+	t._lump = f.mouthful(p) if is_instance_valid(f) and f.has_method("mouthful") else null      # a roll comes up as it is
+	if t._lump == null:
+		t._lump = t._lump_of(f.flake_colour(p) if is_instance_valid(f) else t.ware.lump)
+		t._lump.scale = Vector3(1.5, 0.9, 1.2)
 	t._lump.top_level = true
 	t.add_child(t._lump)
 	t.pulls.emit(p)
@@ -270,4 +273,22 @@ static func rests(t: Traveler, s: int) -> Transform3D:
 	if s == 0 and t.feast.low:
 		return t.on_thigh(0)
 	var k: float = Puppet.SIGN[s]
-	return t.grip(s, Vector3(k * 0.20 * t.puppet.small, _top(t) + 0.030 * t.puppet.small, -t.feast.edge + 0.055 * t.puppet.small), Vector3(-k * 0.30, -0.10, -1.0), Vector3(-k * 0.1, -1.0, 0.1))
+	var at := Vector3(k * 0.20 * t.puppet.small, _top(t) + 0.030 * t.puppet.small, -t.feast.edge + 0.055 * t.puppet.small)
+	if not _room(t, s, at):
+		return t.on_thigh(s) if t.feast.low else t.hang(s)
+	return t.grip(s, at, Vector3(-k * 0.30, -0.10, -1.0), Vector3(-k * 0.1, -1.0, 0.1))
+
+
+## nothing stands where that hand wants to lie: nobody leans on somebody else's plate. Looked at twice a second
+static func _room(t: Traveler, s: int, at: Vector3) -> bool:
+	var seen: Array = t.feast.get_or_add("room", [[-1000, true], [-1000, true]])[s]
+	var now := Time.get_ticks_msec()
+	if now - int(seen[0]) > 500:
+		seen[0] = now
+		seen[1] = true
+		var p := t.global_transform * at
+		for it: Item in (t.feast.tray as Item).kitchen.items if is_instance_valid(t.feast.tray) else []:
+			if it != t.feast.tray and it.holders.is_empty() and absf(it.global_position.y - p.y) < 0.20 and Vector2(it.global_position.x - p.x, it.global_position.z - p.z).length() < it.round_part() + 0.055:
+				seen[1] = false
+				break
+	return seen[1]

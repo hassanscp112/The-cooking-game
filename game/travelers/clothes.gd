@@ -188,7 +188,10 @@ func _fall(dt: float, g: Transform3D, inv: Transform3D) -> void:
 		log_way = (Vector3(l.b[0], l.b[1], l.b[2]) - log_at).normalized()
 		log_r = l.r
 	var low := body.position.y + 0.025
-	var side := g.basis.x
+	var side := g.basis * (Basis(Vector3.UP, body.twist) * Vector3.RIGHT)
+	var round_ := Transform3D(Basis(Vector3.UP, body.twist), hips - Basis(Vector3.UP, body.twist) * hips)      # as the back is turned
+	var square := round_.affine_inverse()
+	var bust := square * chest
 	for turn in 2:
 		for c in COLUMNS:
 			var a := _root(c, g)
@@ -215,7 +218,7 @@ func _fall(dt: float, g: Transform3D, inv: Transform3D) -> void:
 				_now[m] += e * 0.4 * Vector3(1, 0.4, 1)
 		for i in _now.size():
 			var q := inv * _now[i]
-			q = _out_of(q, hips + Vector3(0, -0.02, 0.0), chest, _back)
+			q = round_ * _out_of(square * q, hips + Vector3(0, -0.02, 0.0), bust, _back)
 			if _short:
 				_now[i] = g * q
 				continue

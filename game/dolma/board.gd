@@ -14,8 +14,8 @@ const FLY := 0.34                # seconds a cap flies
 const CORER := Vector3(0.225, 0.010, -0.119)             # the corer lies at the far edge
 
 var wraps: Array = [null, null, null, null, null]        # Wrap or null
-var s := 0.0                     # how far the filled ones are rolled, as it is shown
-var goal := 0.0                  # and as it is
+var s: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]          # how far each of them is rolled, as it is shown
+var goal: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]       # and as it is; over 1 it is firm
 var view: WrapsView
 var worker := 0                  # who is rolling just now
 var worked := 9.0                # seconds since
@@ -87,31 +87,42 @@ func filled() -> int:
 	return wraps.filter(func(w: Wrap) -> bool: return w != null and w.ml() > 0.0).size()
 
 
+## some of them are rolled already, or half
+func begun() -> bool:
+	return goal.any(func(g: float) -> bool: return g > 0.02)
+
+
+## the filled ones nobody has rolled yet, from the cook's left to their right. `side`: 1 if the board's x is the cook's right, else -1
+func loose(side: float) -> Array[int]:
+	var out: Array[int] = []
+	for k in MANY:
+		var i := k if side > 0.0 else MANY - 1 - k
+		if wraps[i] and wraps[i].ml() > 0.0 and goal[i] < 1.0:
+			out.append(i)
+	return out
+
+
 ## somebody else is at it
 func busy(who: int) -> bool:
 	return worker != who and worked < 1.0
 
 
-## how high it is there, for hands
-func thick() -> float:
-	var t := 0.0
-	if group() == "cup":
-		return tall() * 0.92 + 0.055 * (1.0 - smoothstep(0.0, 1.0, s)) + 0.012
-	for w: Wrap in wraps:
-		if w:
-			t = maxf(t, w.girth() * 2.0 * smoothstep(0.0, 0.5, s) + w.fat() * 1.6 * (1.0 - smoothstep(0.0, 0.5, s)))
-	return t
+## how high this one is, for hands
+func thick(i: int) -> float:
+	var w: Wrap = wraps[i]
+	if w == null:
+		return 0.02
+	if w.cup():
+		return w.size().x * 1.84 + 0.055 * (1.0 - smoothstep(0.0, 1.0, s[i])) + 0.012
+	return w.girth() * 2.0 * smoothstep(0.0, 0.5, s[i]) + w.fat() * 1.6 * (1.0 - smoothstep(0.0, 0.5, s[i]))
 
 
-## where the roll's front is now
-func front() -> float:
-	if group() == "cup":
-		return ROW - 0.07 * (1.0 - smoothstep(0.0, 1.0, s))  # from where the caps lie onto the vegetables
-	return STALK - Wrap.LONG * maxf(clampf(s, 0.0, 1.0), 0.27) * (Wrap.SHELL if _onions() else 1.0)
-
-
-func _onions() -> bool:
-	return wraps.any(func(w: Wrap) -> bool: return w != null and w.kind == "onion")
+## where its front is now
+func front(i: int) -> float:
+	var w: Wrap = wraps[i]
+	if w and w.cup():
+		return ROW - 0.07 * (1.0 - smoothstep(0.0, 1.0, s[i]))         # from where the caps lie onto the vegetables
+	return STALK - Wrap.LONG * maxf(clampf(s[i], 0.0, 1.0), 0.27) * (Wrap.SHELL if w and w.kind == "onion" else 1.0)
 
 
 # ---------------------------------------------------------------- what happens to it, the same words on every PC
@@ -132,9 +143,8 @@ func does(what: String, a: Array, who: int) -> void:
 				_age[a[0]] = 0.0
 				_from[a[0]] = a[2]
 				_shown[a[0]] = 0.0
-				if filled() == 0:
-					s = 0.0
-					goal = 0.0
+				s[a[0]] = 0.0
+				goal[a[0]] = 0.0
 				if w.cup():
 					Sfx.play("wood", global_transform * slot(a[0]), 0.16, randf_range(1.25, 1.5))
 					Sfx.play("knead", global_transform * slot(a[0]), 0.35, 1.3)
@@ -160,24 +170,28 @@ func does(what: String, a: Array, who: int) -> void:
 				var l := Lot.look_of(parts)
 				w.fill = {parts = parts, ml = minf(w.ml() + a[2], 160.0), share = l[0], tint = l[1]}
 				_dye(w.fill)
-		"roll":                                              # [how far]
-			if a.size() == 1 and a[0] is float and is_finite(a[0]):
-				goal = clampf(a[0], 0.0, 1.4)
-		"done":                                              # [number of the new thing, how firm]
-			if a.size() == 2 and a[0] is int and a[1] is float and filled() > 0 and (kitchen.thing(a[0]) == null or kitchen.thing(a[0]) is Rolls):
-				_finish(a[0], clampf(a[1], 0.0, 0.4))
+		"roll":                                              # [slot, how far]
+			if a.size() == 2 and a[0] is int and a[0] >= 0 and a[0] < MANY and a[1] is float and is_finite(a[1]) and wraps[a[0]]:
+				if goal[a[0]] < 1.0 and a[1] >= 1.0:         # this one is closed
+					Sfx.play("squish" if not wraps[a[0]].cup() else "wood", global_transform * slot(a[0]), 0.35, randf_range(1.15, 1.35))
+				goal[a[0]] = clampf(a[1], 0.0, 1.4)
+		"done":                                              # [number of the new thing]
+			if a.size() == 1 and a[0] is int and filled() > 0 and (kitchen.thing(a[0]) == null or kitchen.thing(a[0]) is Rolls):
+				_finish(a[0])
 	_more = {}
 	_stir = true
 
 
-func _finish(id: int, tight: float) -> void:
+func _finish(id: int) -> void:
 	var out: Array[Wrap] = []
 	var from: Array[Transform3D] = []
 	for i in MANY:
 		var w: Wrap = wraps[i]
 		if w == null or w.ml() <= 0.0:
 			continue
-		w.tight = tight
+		w.tight = clampf(goal[i] - 1.0, 0.0, 0.4)
+		s[i] = 0.0
+		goal[i] = 0.0
 		if w.ml() > w.most():                                # too much of it: the leaf splits and some is left on the board
 			if w.rolled():
 				w.burst = clampf(0.35 + (w.ml() - w.most()) / 40.0, 0.35, 1.0)
@@ -198,8 +212,6 @@ func _finish(id: int, tight: float) -> void:
 	else:
 		it = kitchen.make("rolls", id, here) as Rolls
 		it.hold_these(out, from)
-	s = 0.0
-	goal = 0.0
 
 
 # ---------------------------------------------------------------- what one sees
@@ -212,9 +224,11 @@ func _dye(h: Dictionary) -> void:
 
 func _process(dt: float) -> void:
 	worked += dt
-	var moving := absf(goal - s) > 0.0005 or not _bits.is_empty() or corer_out
-	s = goal if not moving else lerpf(s, goal, 1.0 - exp(-dt * 26.0))
+	var moving := not _bits.is_empty() or corer_out
 	for i in MANY:
+		var off_by := absf(goal[i] - s[i])
+		moving = moving or off_by > 0.0005
+		s[i] = goal[i] if off_by <= 0.0005 else lerpf(s[i], goal[i], 1.0 - exp(-dt * 26.0))
 		var w: Wrap = wraps[i]
 		if w:
 			_age[i] += dt
@@ -222,10 +236,10 @@ func _process(dt: float) -> void:
 			moving = moving or _age[i] < FALL + 0.1 or absf(_shown[i] - g) > 0.001
 			_shown[i] = lerpf(_shown[i], g, 1.0 - exp(-dt * 20.0))
 			if w.cup():
-				var off := w.open * (1.0 - smoothstep(0.0, 1.0, clampf(s * 1.5 - fract_(w.seed * 3.1) * 0.5, 0.0, 1.0)))
+				var off := w.open * (1.0 - smoothstep(0.0, 1.0, clampf(s[i] * 1.25, 0.0, 1.0)))
 				if absf(_cap[i] - off) > 0.001:
 					moving = true
-				_cap[i] = move_toward(_cap[i], off, dt / (FLY if goal < 0.01 else 0.07))
+				_cap[i] = move_toward(_cap[i], off, dt / (FLY if goal[i] < 0.01 else 0.07))
 	if not moving and not _stir and hand_leaves == 0 and hand_ml <= 0.0:
 		return
 	_stir = false
@@ -236,7 +250,7 @@ func _process(dt: float) -> void:
 		if w == null:
 			continue
 		var t := clampf(_age[i] / (FALL if w.rolled() else FALL * 1.3), 0.0, 1.0)
-		var at := Transform3D(Basis(Vector3.UP, (fract_(w.seed * 7.7) - 0.5) * 0.16 * (1.0 - smoothstep(0.0, 0.4, s))), slot(i)) if w.rolled() else stand(i, w)
+		var at := Transform3D(Basis(Vector3.UP, (fract_(w.seed * 7.7) - 0.5) * 0.16 * (1.0 - smoothstep(0.0, 0.4, s[i]))), slot(i)) if w.rolled() else stand(i, w)
 		if t < 1.0:
 			var e := 1.0 - (1.0 - t) * (1.0 - t)
 			at = Transform3D(Basis(_from[i].basis.get_rotation_quaternion().slerp(at.basis.get_rotation_quaternion(), e)), _from[i].origin.lerp(at.origin, e) + Vector3.UP * 0.02 * sin(t * PI))
@@ -253,7 +267,7 @@ func _process(dt: float) -> void:
 			cups.put(m, at, w, _cap[i], w.level() * clampf(_shown[i] * 90.0 / maxf(full, 0.01), 0.0, 1.0) if full > 0.0 else 0.0)
 			m += 1
 			continue
-		view.put(n, at, w, s if full > 0.0 else 0.0, sqrt(clampf(_shown[i] * 90.0 / maxf(full, 0.01), 0.0, 1.0)) if full > 0.0 else 0.0)
+		view.put(n, at, w, s[i] if full > 0.0 else 0.0, sqrt(clampf(_shown[i] * 90.0 / maxf(full, 0.01), 0.0, 1.0)) if full > 0.0 else 0.0)
 		n += 1
 	for k in hand_leaves:                                    # still in the hand
 		var w := Wrap.new()
@@ -324,24 +338,24 @@ func clear() -> void:
 	wraps = [null, null, null, null, null]
 	_bits.clear()
 	corer_out = false
-	s = 0.0
-	goal = 0.0
+	s.fill(0.0)
+	goal.fill(0.0)
 	hand_leaves = 0
 	hand_ml = 0.0
 	_stir = true
 
 
 func pack() -> PackedByteArray:
-	return var_to_bytes([goal, wraps.map(func(w: Wrap) -> Variant: return w.pack() if w else null)])
+	return var_to_bytes([PackedFloat32Array(goal), wraps.map(func(w: Wrap) -> Variant: return w.pack() if w else null)])
 
 
 func unpack(data: PackedByteArray) -> void:
 	clear()
 	var all: Variant = bytes_to_var(data) if data else null
 	if all is Array and all.size() == 2 and all[1] is Array and all[1].size() == MANY:
-		goal = clampf(float(all[0]), 0.0, 1.4)
-		s = goal
 		for i in MANY:
+			goal[i] = clampf(all[0][i], 0.0, 1.4) if all[0] is PackedFloat32Array and all[0].size() == MANY else 0.0
+			s[i] = goal[i]
 			wraps[i] = Wrap.from(all[1][i]) if all[1][i] is Array else null
 			_age[i] = 9.0
 			if wraps[i]:

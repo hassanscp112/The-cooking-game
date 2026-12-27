@@ -63,7 +63,8 @@ func sear(secs: float, at_: Transform3D, heat: Callable) -> float:
 		var h: float = heat.call(at_ * (s[0] as Vector3), at_.basis * (s[1] as Vector3))
 		most = maxf(most, h)
 		_damp[k] = Browning.dry(_damp[k], h, secs)
-		seared[k] = Browning.brown(seared[k], h, _damp[k], secs)
+		h *= lerpf(1.0, RoastCrust.BASTES, smoothstep(RoastCrust.BASTED.x, RoastCrust.BASTED.y, seared[k]))      # as its skin does
+		seared[k] = Browning.brown(seared[k], h, _damp[k], secs * RoastCrust.SEARS)
 	if most > 0.02:
 		_paint.set_shader_parameter("cuts", seared)
 	return most
@@ -91,6 +92,18 @@ func _find_sides() -> void:
 			_sides.erase(k)
 		else:
 			_sides[k][0] /= _sides[k][2]
+
+
+## which way the largest face looks that a knife made on it, in its own space
+func cut_side() -> Vector3:
+	_find_sides()
+	var best := Vector3.ZERO
+	var large := 0.0
+	for k: int in _sides:
+		if _sides[k][2] > large:
+			large = _sides[k][2]
+			best = _sides[k][1]
+	return (form * best).normalized() if best else best
 
 
 func take_seared(all: PackedFloat32Array) -> void:
@@ -159,8 +172,10 @@ func goal() -> Vector3:
 	return _leap[1] if homing > 0.0 else global_position
 
 
-func set_fire(much: float) -> void:
+func set_fire(much: float, way := Vector3.DOWN, round_ := 0.0) -> void:
 	_paint.set_shader_parameter("fire", much)
+	_paint.set_shader_parameter("fire_way", way)
+	_paint.set_shader_parameter("fire_round", round_)
 
 
 ## How done the crust makes it, and how brown: what is cut from the middle is rarer than the rim. [done, brown, black]

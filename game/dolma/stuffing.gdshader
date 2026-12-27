@@ -17,11 +17,12 @@ void vertex() {
 	float mine = fract(INSTANCE_CUSTOM.z);
 	float lump = 1.0 + 0.14 * sin(VERTEX.x * 9.0 + mine * 30.0) * (1.0 - smoothstep(0.1, 0.5, s));
 	float turn = -max(0.0, go - FILLS_AT) / max(r, 0.004);
-	vec2 q = vec2(VERTEX.y, VERTEX.z) * r * lump * 0.96;
+	float in_ = smoothstep(0.35, 0.75, s);
+	vec2 q = vec2(VERTEX.y, VERTEX.z) * r * lump * 0.96 * mix(1.0, ends(abs(VERTEX.x), step(1.99, INSTANCE_CUSTOM.z)).x, in_);
 	q = vec2(q.x * cos(turn) - q.y * sin(turn), q.x * sin(turn) + q.y * cos(turn));
 	float flat_ = 1.0 - smoothstep(0.1, 0.4, s);
 	q.x = mix(q.x, max(q.x, -r * 0.75), flat_);                       // it lies on the leaf
-	vec3 at = vec3(VERTEX.x * (HALF - 0.004 - 0.007 * smoothstep(0.5, 1.0, s)), q.x + r * mix(1.0, 0.75, flat_) + SKIN, q.y - go);
+	vec3 at = vec3(VERTEX.x * (HALF - 0.003 - 0.003 * in_), q.x + r * mix(1.0, 0.75, flat_) + SKIN, q.y - go);
 	vec3 n = vec3(NORMAL.x, NORMAL.y * cos(turn) - NORMAL.z * sin(turn), NORMAL.y * sin(turn) + NORMAL.z * cos(turn));
 	VERTEX = (MODELVIEW_MATRIX * vec4(at, 1.0)).xyz;
 	NORMAL = normalize((MODELVIEW_MATRIX * vec4(n, 0.0)).xyz);

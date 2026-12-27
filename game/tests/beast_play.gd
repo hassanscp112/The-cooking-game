@@ -17,6 +17,17 @@ func _do(c: String) -> void:
 				main.kitchen.remove_item(it.id)
 		main.kitchen.make(c.get_slice(" ", 1), 6960, Transform3D(Basis(Vector3.UP, PI / 2), Vector3(-0.40, Kitchen.TOP + 0.03, -0.47)))
 		return
+	if c.begins_with("roasted "):                              # roasted ID MUCH: it was over the fire until it was so brown (0.7 is golden), and done
+		var it: Food = main.kitchen.thing(int(c.get_slice(" ", 1)))
+		var much := float(c.get_slice(" ", 2))
+		for i in it.crust.brown.size():
+			it.crust.brown[i] = much * (1.0 + 0.16 * sin(i % 16 * 1.7 + i / 16 * 2.3))
+			it.crust.wet[i] = maxf(0.0, 0.3 - much)
+			it.crust.deep[i] = 1.0
+		it.crust.touched = true
+		it.crust.show()
+		it.judged()
+		return
 	if c == "tools":                                            # one line for every tool, and who still sits on the animal
 		for it in main.kitchen.items:
 			if it.kind in ["knife", "cleaver", "long_knife"]:

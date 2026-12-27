@@ -13,7 +13,7 @@ var t: Tannour
 
 func tests() -> Array[Callable]:
 	t = Tannour.at(k)
-	return [_stands, _stretch_and_slap, _by_itself, _bakes, _by_hand, _by_hook, _gentle, _falls, _full, _late_friend, _comes_and_goes, _afresh]
+	return [_stands, _stretch_and_slap, _by_itself, _without_it, _bakes, _by_hand, _by_hook, _gentle, _falls, _full, _late_friend, _comes_and_goes, _afresh]
 
 
 ## one on the wall at once, baked for so many seconds
@@ -150,6 +150,34 @@ func _by_itself() -> void:
 	await click()
 	await wait(1.2)
 	check("a click at the jar's outside hangs the cushion back at its peg", f.hand().held == null and t.cushion.shelved, [f.hand().held, t.cushion.global_position.distance_to(t.cushion.home.origin), f.job])
+	await clear()
+
+
+## nobody has to know the cushion: a dough in the bare hand sticks to the wall too, and never lies on the rim
+func _without_it() -> void:
+	await go(COOK.x, COOK.y, wall(0.1))
+	for sheet: bool in [false, true]:
+		var it: Item = Try.raw(k, Transform3D(Basis(), wall(0.1) + Vector3.UP * 0.6)) if sheet else lump(260.0, FLOUR)
+		var name_ := "a sheet" if sheet else "a dough"
+		it.freeze = true
+		f._spot = Vector3.INF
+		f._start_take(it)
+		await wait(0.7)
+		f.look_to(wall(0.1))
+		await wait(0.3)
+		check("%s in the hand: it can be slapped on" % name_, f.job == "slap" and f.hand().held == it, [f.job, f.hand().held])
+		await click()
+		await wait(1.6)
+		check("%s: it sticks to the wall" % name_, t.on.size() == 1 and f.hand().held == null and absf(t.on[0].high - 0.5) < 0.06 and t.on[0].falls < 0.0, [t.on.size(), f.hand().held])
+		if t.on:
+			var b := t.on[0].bread
+			check("%s: all of it, and raw" % name_, absf(b.grams - 260.0) < 2.0 or sheet, b.grams)
+			bake(t.on[0], 20.0)
+			check("%s: and it bakes there" % name_, b.own_baking().mean(b.own_baking().done, 1) > 0.5, b.own_baking().mean(b.own_baking().done, 1))
+		await clear()
+		await wait(0.2)
+	var big := lump(900.0, FLOUR)
+	check("a big lump is no bread", not preload("res://input/jobs/bake_on_wall.gd").hangs(big))
 	await clear()
 
 
