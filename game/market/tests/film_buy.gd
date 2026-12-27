@@ -2,7 +2,7 @@ extends "res://evening/tests/film.gd"
 ## Pictures of buying in the shop of boards, to look at them large:
 ##   xvfb-run -a godot --rendering-driver opengl3 --fixed-fps 30 res://market/tests/film_buy.tscn -- OUT_DIR
 
-const AT := Vector2(0, -20)
+const AT := Vector2(-5.5, -32)
 
 var s: Stall
 var r: StandInShop

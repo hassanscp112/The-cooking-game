@@ -23,3 +23,5 @@ the center tripod to put the stuff and cook". A wooden tray, 0.50 x 0.38 m over 
 
 ## Checks
 `godot --headless --fixed-fps 60 res://tests/tray.tscn [-- _name]`, pictures of the hands with `tests/tray_shots.tscn` (see its first lines), friends with `tests/tray_two.sh`.
+
+**Past the ladle.** A ladle leans in the big pot just where the right arm goes. So a tray that was tipped gets level over the pot first (`busy()` in `input/jobs/tip.gd`), and `_over_what_sticks_out()` in `input/flat_hands.gd` looks along its way: with a ladle between, it goes up, across and down again. Only the button pours: aiming at a pot never lets anything slide. `tests/tray.tscn -- _tripod _tripod_end_on` measures the room between ladle, hands, wrists and tray in every frame.

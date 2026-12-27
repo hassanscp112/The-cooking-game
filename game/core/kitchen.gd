@@ -694,31 +694,31 @@ func grab(h: Hand, it: Item, g: Transform3D) -> void:
 		_ask_hold.rpc_id(1, h.number, it.id, g, _ids(it.cargo))
 
 
-## the hand takes another grip on what it already holds
-func shift(h: Hand, g: Transform3D, secs: float) -> void:
+## the hand takes another grip on what it already holds. `turns`: the hand stays, the thing turns in it
+func shift(h: Hand, g: Transform3D, secs: float, turns := false) -> void:
 	if Glide.lost(g, "the hand that wanders"):
 		return
 	if h.held == null or g.is_equal_approx(h.use):
 		return
-	h.shift(g, secs)
+	h.shift(g, secs, turns)
 	if host():
-		_say_shift.rpc(me(), h.number, g, secs)
+		_say_shift.rpc(me(), h.number, g, secs, turns)
 	elif linked():
-		_ask_shift.rpc_id(1, h.number, g, secs)
+		_ask_shift.rpc_id(1, h.number, g, secs, turns)
 
 
 @rpc("any_peer", "reliable")
-func _ask_shift(n: int, g: Transform3D, secs: float) -> void:
+func _ask_shift(n: int, g: Transform3D, secs: float, turns: bool) -> void:
 	var who := multiplayer.get_remote_sender_id()
 	if host() and cooks.has(who) and n >= 0 and n <= 1 and g.is_finite():
-		cooks[who].hands[n].shift(g, secs)
-		_say_shift.rpc(who, n, g, secs)
+		cooks[who].hands[n].shift(g, secs, turns)
+		_say_shift.rpc(who, n, g, secs, turns)
 
 
 @rpc("authority", "reliable")
-func _say_shift(who: int, n: int, g: Transform3D, secs: float) -> void:
+func _say_shift(who: int, n: int, g: Transform3D, secs: float, turns: bool) -> void:
 	if who != me() and cooks.has(who):
-		cooks[who].hands[n].shift(g, secs)
+		cooks[who].hands[n].shift(g, secs, turns)
 
 
 func release(h: Hand) -> void:

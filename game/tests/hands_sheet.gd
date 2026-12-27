@@ -17,6 +17,7 @@ const TRY := 1.05                # metres it stands away from what it tries
 
 const BENDS := 70.0              # degrees a wrist may bend. The sleeve follows for 66
 const DEEP := 0.012              # metres of a sleeve that may touch a table
+const ROUND := 105.0             # degrees a hand may be turned away from the way to its shoulder: further round, it takes hold of a thing from its far side
 const JUMP := 1200.0             # degrees a second that one frame turns the hand further than the frames beside it
 
 var check := false
@@ -37,7 +38,7 @@ func _process(dt: float) -> void:
 		return
 	var c := main.kitchen.my_cook()
 	for h in c.hands:
-		var w: Array = _worst.get_or_add(h, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+		var w: Array = _worst.get_or_add(h, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 		var q: Quaternion = (c.facing().inverse() * h.shown.basis).get_rotation_quaternion()
 		if _before.has(h):
 			var fast := rad_to_deg(q.angle_to(_before[h])) / maxf(dt, 0.001)
@@ -55,6 +56,12 @@ func _process(dt: float) -> void:
 		w[3] = w[3] + dt if bend > BENDS else 0.0
 		if trace and bend > BENDS:
 			print("TRACE %s %s: %.0f deg, hand %.2v from the head, held at %.2v, wrist %.2v, forearm %.2v" % [_now, h.name, bend, c.facing().inverse() * (h.shown.origin - c.head), h.held.drawn().affine_inverse() * h.shown.origin if h.held else Vector3.ZERO, c.facing().inverse() * h.shown.basis.z, h._go])
+		var over := rad_to_deg(h.shown.basis.z.angle_to(c.shoulder(h.side) - h.shown * Hand.WRIST)) if h.held or h.mood not in ["rest", "reach"] else 0.0        # how it reaches: tests/taking.gd
+		w[6] = w[6] + dt if over > ROUND else 0.0
+		if over <= ROUND or w[6] > 0.12:
+			w[7] = maxf(w[7], over)
+		if trace and over > ROUND:
+			print("TRACE %s %s: %.0f deg round, hand %.2v from the head, held at %.2v, wrist %.2v, forearm %.2v, %s" % [_now, h.name, over, c.facing().inverse() * (h.shown.origin - c.head), h.held.drawn().affine_inverse() * h.shown.origin if h.held else Vector3.ZERO, c.facing().inverse() * h.shown.basis.z, h._go, h.mood])
 		if w[3] > 0.3 or bend <= BENDS:                             # it may on the way from one hold to another, that takes 0.28 s
 			w[0] = maxf(w[0], bend)
 
@@ -77,12 +84,14 @@ func _done() -> void:
 			bad.append("the wrist bends %.0f degrees" % w[0])
 		if w[1] > DEEP:
 			bad.append("the arm is %.1f cm in the table" % (w[1] * 100.0))
+		if w[7] > ROUND:
+			bad.append("the hand reaches round, %.0f degrees" % w[7])
 		if w[2] > JUMP:
 			bad.append("the hand jumps, %.0f degrees a second" % w[2])
 		if bad:
 			_faults += 1
 			print("FAULT %s, %s hand: %s" % [_now, h.name, ", ".join(bad)])
-	print("WORST %-28s %s" % [_now, " | ".join(_worst.keys().map(func(h: Hand) -> String: return "%s %3.0f deg %4.1f cm %5.0f deg/s" % [h.name, _worst[h][0], _worst[h][1] * 100.0, _worst[h][2]]))])
+	print("WORST %-28s %s" % [_now, " | ".join(_worst.keys().map(func(h: Hand) -> String: return "%s %3.0f deg %4.1f cm %5.0f deg/s %3.0f round" % [h.name, _worst[h][0], _worst[h][1] * 100.0, _worst[h][2], _worst[h][7]]))])
 	_now = ""
 
 
@@ -245,10 +254,14 @@ func _sheet(k: String) -> void:
 		await _lay_ready(k)
 	var here: Vector2 = OPEN.get(k, Vector2(0.0, -1.12))
 	await _stand(here, PI, -0.62)
-	_begin(k + " carried")
+	if not OPEN.has(k):                                        # that one isn't lifted from a table: its own job takes it
+		_begin(k + " carried")
 	if not await _hold(k):
 		print("HANDS %s could not be taken" % k)
 		return
+	if OPEN.has(k):
+		await get_tree().create_timer(1.0).timeout
+		_begin(k + " carried")
 	if k == "aubergine":                                         # black and soft from the embers, or there is nothing to peel
 		var o := main.kitchen.flat.hand().held as Food
 		main.kitchen.get_node("Mortars").cinders.sear(o).brown.fill(1.05)
