@@ -19,6 +19,10 @@ from above before you show it. It must be an animal from every side: legs folded
 parts, drawn in one skin (`_whole` in its files) until the cleaver has been at it. Both arms go under it (`grips` in part.gd), on the bench and on the ground it lies on its side
 (`flat`, `lay`), it stays where somebody left it and never vanishes. Its cuts show one round bone and nothing in pairs: looked at from the front, two fins beside a cut are eyes.
 
+- **Shapes that were wrong**: a long low body with a tail behind it was a crocodile from the side. So: deep and short, the legs folded in under it, the neck cut flat.
+- The parts of a raw one are drawn over a core (`one_piece()` in animal.gd): without it one looked in through the gaps between them.
+- `crust.gd`: what looks along the bar never turns to the embers, but gets `ENDS` of their heat, or tail and neck stay raw. `THICK` in animals.gd: no part takes longer
+  than one this thick.
 - An animal that is dropped ignores its own legs (`_hang` in animals.gd), or the two throw each other about.
 - Numbers: 39300 and ten for each place on the cart, 39390 the cleaver in the bench. Later ones get theirs from the host.
 - The spit belongs to `spit/`, the roll of shawarma moves to the lower board of the bench while an animal hangs (`Shawarma.put_away`).
