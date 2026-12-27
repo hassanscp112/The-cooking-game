@@ -7,11 +7,11 @@ cd "$(dirname "$0")/.."
 T=$(mktemp -d)
 play() { timeout 100 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 ROW="on roll_board .3; wait .1; click; wait 1.7"
-play "start; off cloth_lid; pour wide_pot sour_red 1100 20; until 2; wait 1; tgo -0.085 -0.72; $ROW; $ROW; $ROW; wait .8; $ROW; $ROW; $ROW; wait .6; see; tgo -1.16 -0.62; on wide_pot .3 0 .05 0; wait .2; down; drag .16 0 .3; drag 0 .16 .3; drag -.16 0 .3; drag 0 -.16 .3; drag .16 0 .3; drag 0 .16 .3; drag -.16 0 .3; drag 0 -.16 .3; wait .6; up; wait .5; until 3; wait 7; meals; wait 1" a &
+play "start; off cloth_lid; pour wide_pot sour_red 1100 20; until 2; wait 1; tgo -0.085 -0.72; $ROW; $ROW; $ROW; wait 2.2; wait .8; $ROW; $ROW; $ROW; wait 2.2; wait .6; see; tgo -1.16 -0.62; on wide_pot .3 0 .05 0; wait .2; down; drag .16 0 .3; drag 0 .16 .3; drag -.16 0 .3; drag 0 -.16 .3; drag .16 0 .3; drag 0 .16 .3; drag -.16 0 .3; drag 0 -.16 .3; wait .6; up; wait .5; until 3; wait 7; meals; wait 1" a &
 sleep 0.5
-play "wait 1; join 127.0.0.1; until 2; wait 1; tgo -0.45 -0.75; on scoop .3; click; wait .8; on rice_sack .3 0 .24 0; click; wait 1.4; on wash_bowl .3; click; wait 2.8; on rice_sack .3 0 .24 0; click; wait 1.4; on wash_bowl .3; click; wait 2.8; tto -0.36 .88 -0.30; click; wait .9; see; till packed; wait 1.5; tgo -1.16 -0.75; door; wait .2; see; down; drag 0 -.25 .5; up; wait .3; until 3; wait 7; meals; wait 1" b &
+play "wait 1; join 127.0.0.1; until 2; wait 1; tgo -0.45 -0.75; on scoop .3; click; wait .8; on rice_sack .3 0 .24 0; click; wait 1.4; on wash_bowl .3; click; wait 2.8; on rice_sack .3 0 .24 0; click; wait 1.4; on wash_bowl .3; click; wait 2.8; till packed; wait .5; tto -0.36 .88 -0.30; click; wait .9; see; tgo -1.16 -0.75; door; wait .2; see; down; drag 0 -.25 .5; up; wait .3; until 3; wait 7; meals; wait 1" b &
 sleep 0.5
-play "wait 24; join 127.0.0.1; until 3; wait 7; meals; wait 1" c &
+play "wait 29; join 127.0.0.1; until 3; wait 7; meals; wait 1" c &
 wait
 grep -hE "SCRIPT ERROR|rpc" "$T"/?; grep -H "^SEE" "$T"/?
 for n in a b c; do mv "$T/$n" "$T/${n}1"; done

@@ -295,6 +295,8 @@ func _fall_apart(v: Item, b: Brew, all: Morsels, dt: float) -> void:
 		var what := {kind: g * 0.75, kind + ".d": g * 0.75 * m.done, "mush": g * 0.25 * (1.0 if MUSH.has(o.kind) else 0.4)}
 		Flavour.add(what, _melted(m.tastes))
 		Flavour.add(what, m.soaked)
+		if o.kind.begins_with("cut_"):
+			Flavour.add(what, {"~cut": Larder.cut_in(o.kind, g * 0.001) * (1.0 - m.gave)})
 		l.crumble(o, v, what)
 		return
 

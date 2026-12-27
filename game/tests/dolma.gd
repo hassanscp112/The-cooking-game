@@ -121,13 +121,18 @@ func _rolling() -> void:
 	await wait(0.2)
 	check("then it says roll", f.job == "roll", f.job)
 	await press()
-	await pull(0.0, -0.20, 0.35)
-	var s := b.s
+	await pull(0.0, -0.06, 0.25)
 	await wait(0.2)
-	check("half pushed is half rolled", s > 0.1 and s < 0.95 and f.hand().held == null, s)
-	await pull(0.0, -0.45, 0.6)
+	var s := b.s.duplicate()
+	check("half a push is half a leaf, and only the first", s[0] > 0.1 and s[0] < 0.95 and s.slice(1).max() < 0.01 and f.hand().held == null, s)
 	await press(false)
-	await wait(1.2)
+	await wait(0.6)
+	check("let go, the hands finish that one, and the others wait", b.s[0] >= 1.0 and b.s[1] < 0.01 and f.hand().held == null, b.s)
+	await press()
+	await pull(0.0, -0.70, 0.7)
+	check("a long push goes on with the next ones, one after the other", b.goal[1] > 0.5 and b.goal[4] < 0.01, b.goal)
+	await press(false)
+	await wait(3.6)
 	var r := f.hand().held as Rolls
 	check("pushed through, and the row is in your hand", r != null and r.wraps.size() == 5, r.wraps.size() if r else f.state)
 	if r:
@@ -143,7 +148,7 @@ func _by_clicks() -> void:
 		await wait(0.2)
 		check("a click does the whole row: " + what, f.job == what, f.job)
 		await click()
-		await wait(2.0)
+		await wait(2.0 if what != "roll" else 4.2)
 	var r := f.hand().held as Rolls
 	check("three clicks, five rolls in the hand", r != null and r.wraps.size() == 5, f.hand().held)
 	for i in 2:
@@ -151,7 +156,7 @@ func _by_clicks() -> void:
 			f.look_to(b.global_position)
 			await wait(0.2)
 			await click()
-			await wait(2.0)
+			await wait(2.0 if n < 2 else 4.2)
 	r = f.hand().held as Rolls
 	check("and the next rows come on top of them", r != null and r.wraps.size() == 15, r.wraps.size() if r else 0)
 
@@ -180,7 +185,7 @@ func _vegetables() -> void:
 	await wait(0.2)
 	check("then closed", f.job == "close", f.job)
 	await click()
-	await wait(2.0)
+	await wait(4.2)
 	var r := f.hand().held as Rolls
 	check("and in the hand", r != null and r.wraps.size() == 5 and r.wraps[0].cup(), f.hand().held)
 
@@ -566,7 +571,7 @@ func _with_a_finger() -> void:
 		else:
 			await _drag(2, at, at + Vector2(0.62, 0) * high, 0.9)
 		_finger(2, at, -1)
-		await wait(1.4)
+		await wait(1.4 if what != "roll" else 3.6)
 	var r := f.hand().held as Rolls
 	check("three swipes of a finger, five rolls in the hand", r != null and r.wraps.size() == 5, r.wraps.size() if r else -1)
 	main.hud.touch = false

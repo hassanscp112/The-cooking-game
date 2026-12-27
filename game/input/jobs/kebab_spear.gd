@@ -37,7 +37,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 
 
 func _loose(o: Food) -> bool:
-	return o.holders.is_empty() and o.inside == null and o.carrier == null and not o.shelved and not o.afloat and o.global_position.y > 0.5
+	return o.holders.is_empty() and o.inside == null and o.carrier == null and not o.shelved and not o.afloat and not Item.near_ground(o.global_position, 0.5)
 
 
 func _nearest(sk: Skewer, p: Vector3, far: float, but: Food = null) -> Food:

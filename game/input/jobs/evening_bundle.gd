@@ -27,7 +27,7 @@ func fits_place(held: Item, hit: Dictionary) -> bool:
 	if Vector2(p.x - hit.position.x, p.z - hit.position.z).length() < 0.80 and f._near(p):
 		_spot = there
 		return true
-	return hit.normal.y > 0.75 and hit.position.y < 0.4 and not hit.collider is Item and f._near(hit.position) and _at(hit.position)
+	return hit.normal.y > 0.75 and not hit.collider is Item and f._near(hit.position) and Item.near_ground(hit.position, 0.4) and _at(hit.position)
 
 
 func _at(at: Vector3) -> bool:

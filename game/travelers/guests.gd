@@ -15,6 +15,7 @@ const SEE_IT := 1.7
 const LOW := 0.36                                         # flames so low that somebody by the fire throws a stick on it,
 const BY_GATE := 5.4                                     # metres: the leaves swing out towards those who come
 const SWING := 1.3                                       # seconds
+const COOK_BACK := 9.5                                   # metres: for a cook who runs home, see _cook_near
 const AGAIN := 120.0                                     # but not more often than this
 const STAYS := 60.0                                      # who has had soup waits so long for a glass of tea, or the other way round
 
@@ -214,7 +215,7 @@ func _mind_gates(dt: float) -> void:
 					_gate_at[c.gates[g.name]] = Vector3(g.at[0], 0, g.at[2])
 	var all := get_tree().get_nodes_in_group("passes")
 	for g: Gate in _gates:
-		var to := float(all.any(func(n: Node3D) -> bool: return (n.global_position * Vector3(1, 0, 1)).distance_to(_gate_at[g]) < BY_GATE))
+		var to := float(all.any(func(n: Node3D) -> bool: return (n.global_position * Vector3(1, 0, 1)).distance_to(_gate_at[g]) < BY_GATE) or g.for_cooks and _cook_near(g))
 		var now: float = _ajar.get(g, 0.0)
 		if now == to:
 			continue
@@ -222,6 +223,12 @@ func _mind_gates(dt: float) -> void:
 			Sfx.play("gate", _gate_at[g] + Vector3(0, 1.5, 0), 1.0)
 		_ajar[g] = move_toward(now, to, dt / SWING)
 		g.open = smoothstep(0.0, 1.0, _ajar[g])
+
+
+## a cook is on the way to the village or comes back from it. They run, and coming back the leaves swing towards them, so it opens sooner than for travelers
+func _cook_near(g: Gate) -> bool:
+	var at := Vector2(_gate_at[g].x, _gate_at[g].z)
+	return kitchen.cooks.values().any(func(c: Cook) -> bool: return c.place.distance_to(at) < (COOK_BACK if VillageLand.ahead(c.place) > 0.0 else BY_GATE))
 
 
 ## the fire (game/fire/, when it is there) is low, and somebody sits beside it and has nothing to do
@@ -305,6 +312,8 @@ func food_in(b: Item) -> Dictionary:
 		return {} if Ware.eaten(b) > 0.95 or b.card.solid[0].has("wall") else {amount = 1.0 - Ware.eaten(b), parts = {b.kind: 1.0}, alone = true}
 	var parts: Dictionary = out.get("parts", {}).duplicate()
 	for o in kitchen.riders(b) if b.cargo.is_empty() else b.cargo:
+		if o.card.solid[0].has("wall"):                      # a bowl in a bowl is a pile of clean dishes and no meal
+			continue
 		parts[o.kind] = parts.get(o.kind, 0.0) + 0.2
 	if parts:
 		out.parts = parts

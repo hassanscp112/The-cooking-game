@@ -5,7 +5,8 @@ extends RefCounted
 ##
 ## Bones it knows (R and L): hips spine chest neck head, collar_ arm_ elbow_ hand_, thigh_ knee_ foot_ toe_, and every bone
 ## that starts with thumb_ or finger_ and ends in _R or _L closes with the hand. At rest no bone is turned. What hangs is moved by
-## clothes.gd. A bone nobody knows (a pack, a lantern) rides along with its parent; `helm` can be lifted and `visor` opened.
+## clothes.gd. A bone nobody knows (a pack, a lantern) rides along with its parent; `helm` can be lifted, `visor` opened and
+## the little `stove_door` shut.
 
 const SIDES := ["R", "L"]
 const SIGN: Array[float] = [1.0, -1.0]
@@ -40,6 +41,7 @@ var ankle := 0.0
 var _riders: Array[int] = []                       # bones that only go along
 var helm := Transform3D()                          # how the helmet is lifted off the head
 var visor := 0.0                                   # how far the visor is open, radians
+var door := 0.0                                      # how far a small door before its face is turned, radians
 var clothes: Clothes                               # whatever hangs on it, if it wears any
 
 func _init(skeleton: Skeleton3D) -> void:
@@ -246,6 +248,8 @@ func limbs(dt := 0.0) -> void:
 				bones.set_bone_pose_position(i, rest[i] - rest[up[i]] + helm.origin)
 			"visor":
 				turn[i] = turn[i] * Basis(Vector3.RIGHT, visor)
+			"stove_door":
+				turn[i] = turn[i] * Basis(Vector3.UP, door)
 	for i in _body:
 		var p := up[i]
 		if p < 0:

@@ -173,7 +173,7 @@ static func _read() -> void:
 		if all.has_point(x) or all.has_point(y):
 			_bars.append([x, y, float(b.r)])
 	for t in _tables:
-		if t.spot and is_instance_valid(t) and all.has_point(t.at):
+		if is_instance_valid(t) and t.spot and all.has_point(t.at):
 			var r := minf(t.half.x, t.half.y)
 			var long := t.half - Vector2(r, r)
 			_bars.append([t.out(-long), t.out(long), r])

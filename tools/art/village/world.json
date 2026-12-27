@@ -1,0 +1,10 @@
+{
+ "note": "The whole land, only a sketch: where the places lie, in metres, x to the east and z to the south, the cart in the middle. Only the camp and the first village are built. horizon.py paints what one sees of it from the village, worldmap.py draws the map",
+ "places": {
+  "camp": {"at": [0, 0]},
+  "first village": {"at": [100, 52]},
+  "larger village": {"at": [400, 190]},
+  "town": {"at": [560, 640]},
+  "capital": {"at": [1150, -180]}
+ }
+}
