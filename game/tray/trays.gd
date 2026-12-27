@@ -5,19 +5,24 @@ extends Node3D
 
 const FIRST := 39860                         # two of them. See "Numbers" in the README
 const MANY := 2
+const BESIDE := [Vector2(-0.85, 2.50), 0.0]  # the stand, while core/places.gd has no table for it: on the way from the cart to the fire
 
 var kitchen: Kitchen
 
 
 func _ready() -> void:
-	if Places.TABLES.has(TrayStand.SPOT) and not kitchen.tables.any(func(t: Table) -> bool: return t.spot == TrayStand.SPOT):
-		var line := Places.line(TrayStand.SPOT)
-		stand(line[0], line[1])
+	if not kitchen.tables.any(func(t: Table) -> bool: return t.spot == TrayStand.SPOT):
+		stand(line()[0], line()[1])
 	for i in MANY:
 		var at := home(i)
 		if at != Transform3D() and not kitchen.by_id.has(FIRST + i):
 			kitchen._laid.append(["carry_tray", FIRST + i, at])
 			kitchen.make("carry_tray", FIRST + i, at)
+
+
+## middle and turn of the stand
+static func line() -> Array:
+	return Places.line(TrayStand.SPOT) if Places.TABLES.has(TrayStand.SPOT) else BESIDE
 
 
 func stand(at: Vector2, turned: float) -> TrayStand:
@@ -27,14 +32,14 @@ func stand(at: Vector2, turned: float) -> TrayStand:
 	return t
 
 
-## Where they wait: `tray_1` and `tray_2` of the plan in core/places.gd, if it has them. The first camp, with its deep cart, has room for one only, on the
-## low table by the fire. Transform3D(): this one isn't there
+## Where they wait: `tray_1` and `tray_2` of the plan in core/places.gd, if it has them. The first camp, with its deep cart, has room for one only, on its
+## stand by the fire. Transform3D(): this one isn't there
 static func home(i: int) -> Transform3D:
 	var spot := "tray_%d" % (i + 1)
 	if Places.COUNTER.has(spot):
 		return Places.on_counter(spot, 0.002)
-	if i == 0 and Places.GROUND.has("low_table"):
-		return Places.at("low_table") * Transform3D(Basis(), Vector3(-0.34, 0.622, -0.01))
+	if i == 0:
+		return Transform3D(Basis(Vector3.UP, line()[1]), Vector3(line()[0].x, TrayStand.TALL + 0.002, line()[0].y))
 	return Transform3D()
 
 

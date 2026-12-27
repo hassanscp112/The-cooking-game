@@ -693,10 +693,10 @@ func _see() -> void:
 		if pot:
 			var c := Vector2(pot.global_position.x, pot.global_position.z)
 			_not_under = Vector3(c.x, pot.round_part() + 0.15, c.y)
-			c = c.move_toward(cook.place, minf(pot.round_part() + held.wide(), c.distance_to(cook.place)))
+			c = c.move_toward(cook.place, minf(pot.round_part() + held.wide() + 0.05, c.distance_to(cook.place)))
 			_spot = Vector3(c.x, maxf(pot.global_position.y, Clearing.high(c)), c.y)
 			for by in cook.kitchen.tables:                   # or on the stand that is there for it
-				if by.spot == TrayStand.SPOT and by.at.distance_to(Vector2(_not_under.x, _not_under.z)) < 1.4 and _near(Vector3(by.at.x, by.top, by.at.y)):
+				if by.spot == TrayStand.SPOT and by.at.distance_to(Vector2(_not_under.x, _not_under.z)) < 2.0 and _near(Vector3(by.at.x, by.top, by.at.y)):
 					_spot = Vector3(by.at.x, by.top, by.at.y)
 
 
@@ -1395,7 +1395,7 @@ func _aside(h: Hand, t: Transform3D, w: Vector4) -> Transform3D:
 ## how many of its outlines are in something solid there. The hand counts too
 func _touches(h: Hand, t: Transform3D, go: Vector3, more := 0.0) -> int:
 	var q := PhysicsShapeQueryParameters3D.new()
-	q.collision_mask = 1 if h.held and not h.held.card.has("ends") or h.held == null and h == hand() else 1 | 2        # the hand that has nothing to do doesn't hang in a sack either, and a tray draws back from the ladle in a pot
+	q.collision_mask = 1 | Item.LAYER | Item.CARRIED if h.held and h.held.card.has("ends") else 1 if h.held or h == hand() else 1 | Item.LAYER        # the hand that has nothing to do doesn't hang in a sack either, and a tray draws back from the ladle in a pot
 	q.margin = NEAR + more
 	var n := 0
 	var own := _own()

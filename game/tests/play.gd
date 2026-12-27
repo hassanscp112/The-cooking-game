@@ -1163,10 +1163,10 @@ func _do(c: String) -> void:
 			li.brews[thing(w[1]).id] = Brew.new(what, float(w[2]))
 			if li.flows.has(thing(w[1]).id):                          # and it looks like that at once
 				li.flows[thing(w[1]).id].begin(li.brews[thing(w[1]).id].colour())
-		"lay":                                              # lay NAME X Y Z: it stands there now
+		"lay":                                              # lay NAME X Y Z [DEGREES]: it stands there now, turned as it was or like this
 			var it := thing(w[1])
 			it.empty_out()
-			it.global_transform = Transform3D(Basis(it.global_basis.get_rotation_quaternion()), Vector3(float(w[2]), float(w[3]), float(w[4])))
+			it.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(float(w[5]))) if w.size() > 5 else Basis(it.global_basis.get_rotation_quaternion()), Vector3(float(w[2]), float(w[3]), float(w[4])))
 			it.reset_physics_interpolation()
 		"guest":                                            # guest [KIND]: a traveler comes; nobody else does
 			main.kitchen.get_node("Guests").coming = false
