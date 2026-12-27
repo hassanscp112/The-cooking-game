@@ -217,7 +217,7 @@ func _carved() -> void:
 	var bare := 0.0
 	for x in leg.seared:
 		bare = maxf(bare, x)
-	roast(130.0)
+	roast(180.0)
 	var after := 0.0
 	for x in leg.seared:
 		after = maxf(after, x)
