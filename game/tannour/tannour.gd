@@ -304,8 +304,40 @@ func _hear_slap(c: int, id: int, w: Array) -> void:
 
 
 func _slap(c: TannourCushion, id: int, w: Array) -> void:
-	var b := kitchen.thing(id) as Flatbread
 	c.lose()
+	_stick(id, w)
+
+
+## a dough, or a raw sheet, out of a bare hand: input/jobs/bake_on_wall.gd
+func by_hand(it: Item, angle: float, high: float, good: float) -> void:
+	var w := [snappedf(angle, 0.001), snappedf(high, 0.001), 0.0, snappedf(good, 0.01)]
+	var was := Breads.as_bread(it) if it is Dough else {}
+	var id := kitchen.new_id() if it is Dough else it.id
+	if _friends():
+		_hear_hand.rpc(it.id, id, was, w)
+	_by_hand(it, id, was, w)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _hear_hand(it: int, id: int, was: Dictionary, w: Array) -> void:
+	var o := kitchen.thing(it)
+	if w.size() != 4 or not w.all(func(f: Variant) -> bool: return f is float and is_finite(f)):
+		return
+	if o is Flatbread and it == id or o is Dough and kitchen.thing(id) == null and was.get("rim") is PackedByteArray and was.rim.size() == 72:
+		_by_hand(o, id, was, [clampf(w[0], -PI, PI), clampf(w[1], 0.2, 0.7), clampf(w[2], -1.0, 1.0), clampf(w[3], 0.0, 1.0)])
+
+
+func _by_hand(it: Item, id: int, was: Dictionary, w: Array) -> void:
+	if it is Dough:
+		var at_ := it.global_transform.orthonormalized()
+		kitchen.remove_item(it.id)
+		(kitchen.make("flatbread", id, at_) as Flatbread).becomes(was)
+	_stick(id, w)
+
+
+## this bread hangs on the wall from now on
+func _stick(id: int, w: Array) -> void:
+	var b := kitchen.thing(id) as Flatbread
 	if b == null or _of(b):
 		return
 	var s := Stuck.new()
