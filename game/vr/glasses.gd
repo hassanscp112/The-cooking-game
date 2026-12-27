@@ -3,9 +3,9 @@ extends VrSource
 ## The headset itself, through OpenXR: the picture for both eyes goes into the small picture's own SubViewport, which the flat game scales up instead.
 
 const NAMES := ["right_hand", "left_hand"]
-## how fine the picture is, in lines from top to bottom for each eye. The first has dots as big to the eye as the flat game's on a screen on the
-## table. 0: as fine as the headset can, without dots
-const LOOKS := [1050, 1550, 700, 0]
+## how fine the picture is, in lines from top to bottom for each eye. The first is the one Hassan played with, the second has
+## dots as big to the eye as the flat game's on a screen on the table. 0: as fine as the headset can, without dots
+const LOOKS := [700, 1050, 1550, 0]
 
 var xr: OpenXRInterface
 var room := XROrigin3D.new()
