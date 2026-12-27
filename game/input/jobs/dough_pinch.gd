@@ -180,8 +180,7 @@ func _let_fall(d: Item) -> void:
 	Sfx.buzz(12)
 	_bakery().pinch(d, at, Vector3.DOWN * 0.25 + f.cook.facing() * Vector3(-0.05, 0, 0))
 	if is_instance_valid(d) and f.hand().held == d:          # the hand closes after it
-		f.cook.kitchen.shift(f.hand(), d.use_grip(f.hand().side, f.hand().use, d.global_basis.inverse() * f._arm(d.global_position, f.hand().side)) if d is ShapedDough
-				else (d as Dough).grip_for(f.hand().side, f.hand().use.origin, d.global_basis.inverse() * f._arm(d.global_position, f.hand().side)), 0.16)
+		f.cook.kitchen.shift(f.hand(), d.use_grip(f.hand().side, f.hand().use, d.global_basis.inverse() * f._arm(d.global_position, f.hand().side)), 0.16)
 
 
 ## the hand that pinches: thumb and fingers from above at the side of the dough, a short pull with a turn, and open again

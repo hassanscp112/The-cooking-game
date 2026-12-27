@@ -973,8 +973,12 @@ func _on_hands(dt: float) -> void:
 	_mat.set_shader_parameter("hang", lerpf(soft(), lerpf(1.7, 0.3, flies), _lies_on))
 	_mat.set_shader_parameter("fists", 0.045 * _lies_on)
 	if holders:
-		var g: Vector3 = holders[0].grip.origin
-		_mat.set_shader_parameter("held_at", g.lerp(Vector3.ZERO, _lies_on))
+		_mat.set_shader_parameter("held_at", _held_at().lerp(Vector3.ZERO, _lies_on))
+
+
+## a lump hangs down on all sides of the palm under it, a sheet from the hand at its edge
+func _held_at() -> Vector3:
+	return holders[0].grip * (Vector3(0.0, -0.0165, -0.030) if lumpy() else Vector3(0.0, -0.0185, -0.048))
 
 
 func _turn(by: float) -> void:
@@ -1407,11 +1411,35 @@ func under_pin(a: Vector3, b: Vector3) -> float:
 	return sum / n if n > 0.0 else 0.0
 
 
-## held by its edge it hangs down: this is how far below the hand its lowest point is
+## held up it hangs down: this is how far below the hand its lowest point is
 func hangs() -> float:
-	var bow := maxf(2.0 * soft() * _sag, 0.02)
-	var turn := minf(bow * 1.85 * radius, 1.42)
-	return (1.0 - cos(turn)) / bow + (1.85 * radius - turn / bow) * sin(turn)
+	return _hangs_by(_sag)
+
+
+func _hangs_by(sag: float) -> float:
+	var far := radius if lumpy() else 1.85 * radius
+	var bow := maxf(2.0 * soft() * sag, 0.02)
+	var turn := minf(bow * far, 1.42)
+	return (1.0 - cos(turn)) / bow + (far - turn / bow) * sin(turn)
+
+
+## it hangs no deeper than to the table under it: there it lies down again
+func _sags() -> float:
+	var under := Vector2(global_position.x, global_position.z)
+	if _sag < 0.01 or global_basis.y.y < 0.5 or kitchen.table_gap(under) > 0.0:
+		return _sag
+	var room := global_position.y - kitchen.top_at(under)
+	if room < -0.05 or room > 2.0 * radius or _hangs_by(_sag) <= room:
+		return _sag
+	var a := 0.0
+	var b := _sag
+	for i in 7:
+		var m := (a + b) * 0.5
+		if _hangs_by(m) > room:
+			b = m
+		else:
+			a = m
+	return a
 
 
 ## how far it bends when it is lifted: a lump a little, a thin sheet like a cloth
@@ -1423,8 +1451,39 @@ func wide() -> float:
 	return radius
 
 
+## A lump lies in the open hand and flops down round it. Only a sheet is thin enough to hang from its edge
+func lumpy() -> bool:
+	return tall > 0.012
+
+
+## it hangs from the fingers. A pizza doesn't, or everything would slide off it: the open hand carries it flat
+func limp() -> bool:
+	return not lumpy() and not taken()
+
+
+const PALM := {grips = [{ball = Vector3(0, 0.030, 0), r = 0.030}]}      # the palm is where it touches the table with its middle
+const TRAY := {grips = [{ball = Vector3(0, -0.012, 0), r = 0.010}]}      # so low that the thumb stays under it
+
 func grip_for(side: float, near: Vector3, arm: Vector3) -> Transform3D:
-	return Grips.best({grips = [{rim = radius * 0.97, y = maxf(0.030, tall * 0.5)}]}, side, near, arm)
+	return _by_its_edge(near, arm) if limp() else Grips.under(PALM if lumpy() else TRAY, side, near, arm)
+
+
+func use_grip(side: float, was: Transform3D, arm: Vector3) -> Transform3D:
+	return _by_its_edge(was.origin, arm) if limp() else Grips.under(PALM if lumpy() else TRAY, side, was.origin, arm)
+
+
+func easy_grip(side: float, near: Vector3, arm: Vector3, _at := global_transform) -> Transform3D:
+	return _by_its_edge(near, arm) if limp() else Grips.best(card, side, near, arm)
+
+
+## a sheet between thumb and fingers, on the side where the arm comes from, as near as that goes to where you took it
+func _by_its_edge(near: Vector3, arm: Vector3) -> Transform3D:
+	var flat := Vector3(arm.x, 0, arm.z).normalized()
+	if flat.is_zero_approx():
+		flat = Vector3.BACK
+	var out := (Vector3(near.x, 0, near.z).limit_length(radius) / radius + flat * 1.3).normalized()
+	var z := (out + flat * 0.5).normalized()
+	return Grips._at(Basis(Vector3.UP.cross(z), Vector3.UP, z), _edge_place(Vector2(out.x, out.z)).length() * out - out * 0.035 + Vector3.UP * tall * 0.5, Vector3(0, -0.0185, -0.048))
 
 
 ## what goes on in it while nobody touches it
@@ -1530,11 +1589,14 @@ func _process(dt: float) -> void:
 	var want := clampf(global_basis.y.y, 0.0, 1.0) if holders else 0.0       # held upright before the wall of the tannour it doesn't hang towards it
 	if absf(_sag - want) > 0.001:
 		_sag = lerpf(_sag, want, 1.0 - exp(-(18.0 if holders and want < _sag else 6.0) * dt))
-		_mat.set_shader_parameter("sag", _sag)
 		if holders:
-			_mat.set_shader_parameter("held_at", holders[0].grip.origin)
+			_mat.set_shader_parameter("held_at", _held_at())
 	if holders or _lies_on > 0.0 or _sag > 0.01:
+		_mat.set_shader_parameter("sag", _sags())
 		_on_hands(dt)
+	elif _sag > 0.0:
+		_sag = 0.0
+		_mat.set_shader_parameter("sag", 0.0)
 	if whirl != 0.0 or _whirled != 0.0:
 		_whirls(dt)
 	if bend and bend.held and bend.has("want") and absf(bend.want - bend.by) > 0.0002:      # a friend's hand, told ten times a second
@@ -1592,6 +1654,13 @@ func _new_body() -> void:
 	_body.height = maxf(tall, 0.008)
 	_body_at.position.y = _body.height * 0.5
 	card.solid = [{can = 0.0, to_y = tall, r = radius}]
+	if taken():
+		return                                                # see Pizza._becomes_one
+	card.grips = [{rim = maxf(radius * 0.97, Grips.CUP + 0.001), y = maxf(0.030, tall * 0.5)}]
+	if lumpy():
+		card.palm = 10.0
+	else:
+		card.erase("palm")
 
 
 # ------------------------------------------------------------ dividing: a knife goes through it, or a hand pulls a bit off

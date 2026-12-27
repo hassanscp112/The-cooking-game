@@ -12,6 +12,8 @@ const OFF := 0.004               # it lies so far above what is under it
 
 var _sat := 0.0                   # how high what lies under it was when it was last laid
 var over := 0                    # the thing it covers, 0: none
+var also: Array[Item] = []       # the other pieces of dough close beside that, under the same cloth
+var _lay := 0.0                  # how those lay when it was last laid
 var _p := PackedVector3Array()   # in the world
 var _to := PackedVector3Array()
 var _uv := PackedVector2Array()
@@ -94,13 +96,35 @@ func lay(on: Item) -> void:
 
 func _sit(on: Item) -> void:
 	_lies.clear()
-	var r: float = on.round_part() if on.is_vessel() else (on as Dough).radius
+	var r: float = on.round_part() if on.is_vessel() else (on as Dough).radius if on is Dough else on.long * 0.5
 	_sat = _top(on)
 	_fit(r + 0.012, _sat + 0.012)
 
 
 func _top(on: Item) -> float:
-	return kitchen.rim_of(on) - on.global_position.y if on.is_vessel() else (on as Dough).tall
+	return kitchen.rim_of(on) - on.global_position.y if on.is_vessel() else (on as Dough).tall if on is Dough else (on as ShapedDough).tall()
+
+
+static func is_dough(it: Item) -> bool:
+	return (it is Dough or it is ShapedDough) and it.lies()
+
+
+## what lies there beside it and close enough
+func _beside(on: Item) -> Array[Item]:
+	var out: Array[Item] = []
+	if not on.is_vessel():
+		for it in kitchen.items:
+			if it != on and is_dough(it) and absf(it.global_position.y - on.global_position.y) < 0.03 \
+					and Vector2(it.global_position.x - on.global_position.x, it.global_position.z - on.global_position.z).length() < WIDE * 0.46:
+				out.append(it)
+	return out
+
+
+func _lay_of(all: Array[Item]) -> float:
+	var sum := 0.0
+	for it in all:
+		sum += 1.0 + it.global_position.x * 1.7 + it.global_position.z * 2.3 + _top(it) * 4.0
+	return sum
 
 
 ## Laid over something it is there at once and falls into place: nobody has thrown it, so nobody catches it
@@ -149,7 +173,7 @@ func _process(dt: float) -> void:
 	elif over and _look > 0.25:                              # does the dough rise?
 		_look = 0.0
 		var on := kitchen.thing(over)
-		if on is Dough and absf(_top(on) - _sat) > 0.0025:
+		if on and not on.is_vessel() and (absf(_top(on) - _sat) > 0.0025 or absf(_lay_of(_beside(on)) - _lay) > 0.01):
 			_sit(on)
 			_awake = maxi(_awake, 30)
 	if _awake <= 0:
@@ -223,14 +247,20 @@ func _covers(on: Item) -> void:
 	_lies.resize(M * M)
 	var bakery := kitchen.get_node_or_null("Bakery") as Bakery
 	var bowl := on.is_vessel()
-	var d: Dough = on as Dough if on is Dough else bakery.dough_in(on) if bakery else null
+	var d: Item = on if not bowl else bakery.dough_in(on) if bakery else null
+	also = _beside(on)
+	_lay = _lay_of(also)
 	var high := _top(on) + (0.007 if bowl else 0.0)
 	var rim := on.round_part() + 0.018
 	var floor_ := kitchen.top_at(Vector2(c.x, c.z)) - c.y if kitchen.table_gap(Vector2(c.x, c.z)) < 0.01 else 0.0
 	if d and not bowl and bakery and bakery.trough_under(d):
 		floor_ = 0.0
+	var all: Array[Item] = also.duplicate()
 	if d:
-		d.read()
+		all.append(d)
+	for it in all:
+		if it is Dough:
+			it.read()
 	var edges := PackedFloat32Array()                        # its edge, and how high it is just inside of it, in WAYS directions
 	var tops := PackedFloat32Array()
 	edges.resize(WAYS)
@@ -241,9 +271,9 @@ func _covers(on: Item) -> void:
 			edges[j] = rim + 0.030 * pow(absf(u.dot(Vector2(on.global_basis.x.x, on.global_basis.x.z))), 14.0)
 			tops[j] = high
 		else:
-			edges[j] = d.edge_at(_flat(d, u)) + 0.010
+			edges[j] = (d.edge_at(_flat(d, u)) if d is Dough else d.edge(_flat(d, u))) + 0.010
 			var inner := _flat(d, u) * edges[j] * 0.86
-			tops[j] = maxf(d.quick_height(inner.x, inner.y), 0.006)
+			tops[j] = maxf(_height(d, inner), 0.006)
 	for i in M * M:
 		var q := b * Vector3((i % M - M / 2) * STEP, 0, (i / M - M / 2) * STEP)
 		var r := Vector2(q.x, q.z).length()
@@ -259,10 +289,10 @@ func _covers(on: Item) -> void:
 				y = high - 0.020 * (1.0 - pow(r / edge, 2.0))
 				if d:
 					var p := d.global_transform.affine_inverse() * (c + Vector3(q.x, 0, q.z))
-					y = maxf(y, d.global_position.y - c.y + d.quick_height(p.x, p.z))
+					y = maxf(y, d.global_position.y - c.y + _height(d, Vector2(p.x, p.z)))
 			else:
 				var p := _flat(d, u) * minf(r, edge * 0.90)
-				y = maxf(d.quick_height(p.x, p.y), top * smoothstep(edge * 1.02, edge * 0.86, r))
+				y = maxf(_highest(d, p), top * smoothstep(edge * 1.02, edge * 0.86, r))
 		else:
 			var a := atan2(u.y, u.x)
 			var more := r - edge
@@ -273,16 +303,33 @@ func _covers(on: Item) -> void:
 			r = edge + down * (0.30 + 0.24 * folds) + along * 0.93
 			# what is too much of it stands up in folds that run out from the dough and get flat towards the hem
 			y = top - down + (0.005 + minf(fall, 0.06) * 0.26) * (0.5 + 0.5 * folds) * smoothstep(0.0, 0.06, more) * smoothstep(0.18, 0.0, along)
+		for it in all if not bowl else also:                 # and nothing of what lies there comes through
+			var p := it.global_transform.affine_inverse() * (c + Vector3(u.x * r, 0, u.y * r))
+			y = maxf(y, it.global_position.y - c.y + _highest(it, Vector2(p.x, p.z)))
 		_lies[i] = back * Vector3(u.x * r, maxf(y, floor_) + OFF, u.y * r)
-	var raw := _lies.duplicate()                               # linen doesn't crease as sharply as that
-	for z in range(1, M - 1):
-		for x in range(1, M - 1):
-			var i := z * M + x
-			_lies[i].y = maxf(lerpf(raw[i].y, (raw[i - 1].y + raw[i + 1].y + raw[i - M].y + raw[i + M].y) * 0.25, 0.7), raw[i].y - 0.004)
+	var raw := _lies.duplicate()                               # linen doesn't crease as sharply as that: it is stretched from one high place to the next
+	for round in 1 if bowl else 5:
+		var was := _lies.duplicate()
+		for z in range(1, M - 1):
+			for x in range(1, M - 1):
+				var i := z * M + x
+				_lies[i].y = maxf(lerpf(was[i].y, (was[i - 1].y + was[i + 1].y + was[i - M].y + was[i + M].y) * 0.25, 0.7), raw[i].y - (0.004 if bowl else 0.001))
+
+
+static func _height(d: Item, p: Vector2) -> float:
+	return (d as Dough).quick_height(p.x, p.y) if d is Dough else (d as ShapedDough).height(p.x, p.y)
+
+
+## linen is stretched over what stands up between two of its points as well: a fold in the dough has a sharp edge
+static func _highest(d: Item, p: Vector2) -> float:
+	var y := _height(d, p)
+	for k: Vector2 in [Vector2(0.6, 0.0), Vector2(-0.6, 0.0), Vector2(0.0, 0.6), Vector2(0.0, -0.6)]:
+		y = maxf(y, _height(d, p + k * STEP))
+	return y
 
 
 ## a way seen in the dough's own space
-static func _flat(d: Dough, u: Vector2) -> Vector2:
+static func _flat(d: Item, u: Vector2) -> Vector2:
 	var p := d.global_basis.inverse() * Vector3(u.x, 0, u.y)
 	return Vector2(p.x, p.z)
 

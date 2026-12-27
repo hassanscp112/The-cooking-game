@@ -149,7 +149,7 @@ def trough():
     v = v + np.stack([np.cos(a), np.zeros(len(a)), np.sin(a)], -1) * (side * .030)[:, None]
     v[:, 1] -= side * .006 * (v[:, 1] > .08)
     v[:, [0, 2]] *= (1 + .012 * np.sin(3 * a + 1) * step(.02, .08, v[:, 1]))[:, None] * (r > .1666)[:, None] + (r <= .1666)[:, None]
-    wood = Scan(scan('wood_oiled-worn-table'), .85, 1.30, (1.10, .95, .74))
+    wood = Scan(scan('wood_oiled-worn-table'), .75, 1.12, (1.08, .92, .74))               # as dark as this so that nobody takes it for a flat bread
     dark = Scan(scan('wood_oiled-worn-table'), .7, .72, (1.05, .92, .78))
 
     def paint(p, n):
@@ -158,9 +158,10 @@ def trough():
         c = wood.at(p[:, 2] / .42 + .2, p[:, 0] / .30 + .15 * p[:, 1] / .1)
         d = dark.at(p[:, 2] / .42 + .2, p[:, 0] / .30 + p[:, 1] / .25)
         cuts = N1.fbm(np.stack([a * 7, p[:, 1] * 60 + a * 2, r * 9], -1), 1., 2)          # the strokes of the adze
-        c = mix(d * (.75 + .5 * cuts)[:, None], c * (.84 + .3 * cuts)[:, None], inner)
-        flour = step(.46, .70, N1.fbm(p * 34, 1., 4)) * inner * step(.0, .02, p[:, 1])
-        c = mix(c, hexc('#bfae8c'), flour * .42 + .10 * inner)                             # it was never washed white again
+        c = mix(d * (.75 + .5 * cuts)[:, None], c * (.64 + .7 * cuts)[:, None], inner)
+        wall = step(.095, .150, r) * inner                                                  # flour stays in the strokes and up the wall, the hands wipe the middle clean
+        flour = step(.52, .30, cuts) * (.18 + .82 * wall) * step(.35, .62, N1.fbm(p * 22, 1., 3)) * inner
+        c = mix(c, hexc('#b9ad93'), flour * .55 + .03 * inner)
         rim = step(.072, .083, p[:, 1])
         c = c * (1 - .22 * rim * N1.fbm(p * 50, 1., 2))[:, None]
         return c * (1 - .45 * step(.012, .0, p[:, 1]) * (1 - inner))[:, None]
