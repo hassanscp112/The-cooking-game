@@ -57,6 +57,7 @@ var _pot: Node3D
 var _wedge_node: MeshInstance3D
 var _bench: Node3D
 var sail_to := 1.0               # where the sail is going, as it was told; journey.sail is where it is
+var _sail_was := 1.0
 var tug := 0.0                   # how far my hand has pulled the rope
 var _rope: MeshInstance3D
 var _fold := 0.0                 # 0 a kitchen, 1 ready for the road
@@ -125,6 +126,7 @@ func _dress() -> void:
 	rope.rings = 1
 	_rope = wood.put(self, rope, Vector3.ZERO, 1.3)
 	sail_to = journey.sail
+	_sail_was = sail_to
 	for side: float in [-1.0, 1.0]:
 		var r := Rope.new()
 		r.long = 2.35
@@ -522,12 +524,15 @@ func _unfold(dt: float) -> void:
 	_fold = move_toward(_fold, float(road and _lift < 0.6), dt / 0.55)
 	if had > 0.0 and had < 1.0 and _fold in [0.0, 1.0]:
 		Sfx.play("wood_knock", _pose * Vector3(1.7, 0.9, 0), 0.8)
+	if journey.sail != _sail_was:                              # somebody else has set it, a saved table for one: so it stays
+		sail_to = journey.sail
 	if journey.roofed() and journey.sail != sail_to:
 		var had_sail := journey.sail
 		journey.sail = move_toward(had_sail, sail_to, dt / 0.8)
 		Sfx.hold("travel_sail", "leather", cart.global_position + Vector3.UP * 2.2, 0.4, 2.0)
 		if journey.sail == 0.0 or journey.sail == 1.0:
 			Sfx.play("rope" if journey.sail == 0.0 else "thud", cart.global_transform * Vector3(0, 2.0, -0.8), 0.7)
+	_sail_was = journey.sail
 	_yoke = move_toward(_yoke, float(harnessed()), dt / 0.5)
 	_lift = move_toward(_lift, float(standing), dt / CARRY)
 	var was := poles.open
@@ -878,6 +883,7 @@ func unpack(w: Dictionary) -> void:
 	sail_to = w.get("sail_to", 1.0)
 	if journey.roofed():
 		journey.sail = sail_to
+	_sail_was = journey.sail
 	_late = not home() and not journey.rolls()
 	if standing == 0 or not home():
 		_harness()
