@@ -1914,7 +1914,7 @@ func _hear_juice(vessel: int, id: int, kind: String, ml: float) -> void:
 		_given[id] = minf(float(_given.get(id, 1.0)) + ml / (o.mass * float(Stew.MUSH.get(Stew.name_of(o), 100.0))), 2.0)
 		return
 	_given[id] = minf(float(_given.get(id, 0.0)) + ml / (o.mass * JUICE), 1.0)
-	brews[vessel].enrich(ml * RICH * float(Brew.KINDS[kind].get("rich", 1.0)))
+	brews[vessel].enrich(ml * RICH * Broths.rich(kind))
 	_show_done(id)
 	if flows.has(vessel):
 		# a cloud of its colour around it, as strong as its juice really is
