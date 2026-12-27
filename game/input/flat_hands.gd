@@ -1581,6 +1581,7 @@ func _clear_of(dt: float, h: Hand, t: Transform3D) -> Transform3D:
 const OUT_OF: Array[Vector4] = [Vector4(1.0, 0.05, 0, 0), Vector4(0, 0.40, 0, 0), Vector4(0.85, 0.20, 1.35, 0), Vector4(0.30, 0.10, 0, 0.42)]
 const COMES_BACK := 2.2          # of the way in a second
 const HOP := 0.11                # metres a hand may go in one picture because of this
+const TWIRL := 0.20              # radians it may be tipped up in one picture because of this
 const AHEAD := 0.09              # seconds it looks ahead, so that it can go calmly
 
 ## The last word, when everything else has moved the hand: whatever you do, it stops at the wall. _clear_of() sees to it that this is rarely needed.
@@ -1625,6 +1626,7 @@ func _kept_out(dt: float, h: Hand, t: Transform3D) -> Transform3D:
 				off = k.off.lerp(out, part)
 				if part == 1.0 or not _inside(h, _aside(h, t, off)):
 					break
+	off.z = clampf(off.z, k.off.z - TWIRL, k.off.z + TWIRL)
 	k.off = off
 	# the last frame's place, seen from you: over a hand's breadth in one picture would be a jump. Better a finger in a post for a fiftieth of a second
 	var f := cook.global_frame()
