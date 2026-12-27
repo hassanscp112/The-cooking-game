@@ -24,6 +24,24 @@ static func before() -> void:
 	Tea.coals = Places.on_counter("coals")
 
 
+## Where the stations stood when these checks were written: x, z, degrees
+const WAS := {fire = Vector3(0, 4.16, 180), spit = Vector3(-4.45, 4.65, 127), tower = Vector3(5.00, 6.10, 75.5), animal_bench = Vector3(-6.15, 4.85, 127), low_table = Vector3(2.12, 3.62, 78.5),
+	oven = Vector3(4.95, 3.55, -68)}
+
+
+## a place beside a station as it was then -> the same place beside it where it stands now
+static func beside(what: String, p: Vector3) -> Vector3:
+	var now := Transform3D(Basis(), Vector3(Clearing.FIRE.x, 0, Clearing.FIRE.z)) if what == "fire" else Transform3D(Basis(Vector3.UP, deg_to_rad(Places.ground(what).turn)), Vector3(Places.ground(what).at.x, 0, Places.ground(what).at.y))
+	var was := Transform3D(Basis(Vector3.UP, deg_to_rad(WAS[what].z)), Vector3(WAS[what].x, 0, WAS[what].y))
+	return now * was.affine_inverse() * p
+
+
+## the same on the ground plan
+static func by(what: String, p: Vector2) -> Vector2:
+	var q := beside(what, Vector3(p.x, 0, p.y))
+	return Vector2(q.x, q.z)
+
+
 ## where the loose vegetables lay then
 static func loose(k: Kitchen) -> void:
 	var at := {carrot = [Vector3(-0.42, -0.46, 0.034), Vector3(-0.64, 0.02, 0), Vector3(-0.62, 0.12, 0)], onion = [Vector3(-0.62, -0.18, 0), Vector3(-0.54, -0.12, 0)], meat = [Vector3(-0.78, -0.12, 0)]}

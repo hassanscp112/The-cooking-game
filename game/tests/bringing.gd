@@ -38,7 +38,7 @@ func _sticks() -> void:
 	var fire := k.get_node("Fire") as Fire
 	fire.camp.wood.clear()
 	fire.camp.flame = 0.3
-	k.my_cook().place = Vector2(-1.2, 3.2)
+	k.my_cook().place = OnTable.by("fire", Vector2(-1.2, 3.2))
 	await look(Clearing.FIRE + Vector3.UP * 0.2)
 	check("they feed the fire", f.job == "feed", f.job)
 	await press(2.4)

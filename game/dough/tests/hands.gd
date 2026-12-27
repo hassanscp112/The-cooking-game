@@ -172,12 +172,12 @@ func _motion(what: String) -> void:
 				secs = 0.5
 			else:
 				st.wound(b, 110.0, 0.42)
-				c.place = Vector2(0.12, 3.05)
+				c.place = OnTable.by("fire", Vector2(0.12, 3.05))
 				spot = Clearing.FIRE + Vector3.UP * 0.28
 				move = "side"
 				if what != "twirl":
-					spot = st.place_by_fire(Vector3(-0.45, 0, 3.5)).origin
-					c.yaw = PI
+					spot = st.place_by_fire(OnTable.beside("fire", Vector3(-0.45, 0, 3.5))).origin
+					c.yaw = 0.0
 					spot.y = 0.0
 				if what == "spin":
 					k.release(f.hand())
@@ -206,7 +206,7 @@ func _motion(what: String) -> void:
 			_thing("dough").global_position = Places.on_table("end_left", 0.39, 0.20)
 			spot = on.global_position
 			press = false
-	c.yaw = PI if what in ["twirl", "stand", "spin"] else c.table_yaw()
+	c.yaw = 0.0 if what in ["twirl", "stand", "spin"] else c.table_yaw()
 	c.lean_to = Vector3.INF
 	await _wait(0.5)
 	for i in 24:

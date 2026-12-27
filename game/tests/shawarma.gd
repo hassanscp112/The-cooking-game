@@ -2,8 +2,8 @@ extends "res://tests/moving.gd"
 ## Shawarma, lying over the coals and standing before them:   godot --headless --fixed-fps 60 res://tests/shawarma.tscn [-- _shaving ...]
 ## (the hands and the walking come from tests/moving.gd)
 
-const SPIT := Vector2(-5.13, 5.16)           # where a cook stands
-const TOWER := Vector2(4.20, 5.22)
+static var SPIT := OnTable.by("spit", Vector2(-5.13, 5.16))           # where a cook stands
+static var TOWER := OnTable.by("tower", Vector2(4.20, 5.22))
 
 
 func _enter_tree() -> void:
@@ -311,7 +311,7 @@ func _toppings() -> void:
 	await click()
 	await wait(0.8)
 	check("bread in one hand, pickles in the other", f.hand().held == pickles and f.other().held == b, [f.hand().held, f.other().held])
-	f.look_to(Vector3(2.35, 0.62, 3.95))
+	f.look_to(OnTable.beside("low_table", Vector3(2.35, 0.62, 3.95)))
 	await wait(0.3)
 	f.grip = true
 	await wait(1.4)
@@ -338,7 +338,7 @@ func _toppings() -> void:
 	await wait(1.0)
 	check("there is amba on it", spoon.ml > 20.0 and spoon.of.has("amba"), [spoon.ml, spoon.of])
 	var had := spoon.ml
-	f.look_to(Vector3(2.35, 0.62, 3.95))
+	f.look_to(OnTable.beside("low_table", Vector3(2.35, 0.62, 3.95)))
 	await wait(0.3)
 	f.grip = true
 	await wait(1.0)
@@ -476,7 +476,7 @@ func _making_room() -> void:
 	full(0, 61.0)
 	await wait(0.2)
 	var brown: float = skin(s.roll)[0]
-	var at := Transform3D(Basis(Vector3.UP, deg_to_rad(127.0)), Vector3(-6.15, 0.93, 4.85))       # the animals' bench
+	var at := Transform3D(Basis(Vector3.UP, deg_to_rad(Places.ground("animal_bench").turn)), Vector3(Places.ground("animal_bench").at.x, 0.93, Places.ground("animal_bench").at.y))       # the animals' bench
 	check("the roll makes room", w.put_away(at) and on.is_free() and w.is_away(), on.load_)
 	check("said twice it is the same", w.put_away(at) and s.moves == 1, s.moves)
 	await get_tree().process_frame
@@ -486,13 +486,13 @@ func _making_room() -> void:
 	on.speed = 1.0
 	await wait(1.0)
 	var a := s.load_.global_transform
-	check("it lies on the bench", Vector2(a.origin.x + 6.15, a.origin.z - 4.85).length() < 0.02 and absf(absf(a.basis.z.dot(at.basis.x)) - 1.0) < 0.001, a.origin)
+	check("it lies on the bench", Vector2(a.origin.x - at.origin.x, a.origin.z - at.origin.z).length() < 0.02 and absf(absf(a.basis.z.dot(at.basis.x)) - 1.0) < 0.001, a.origin)
 	check("on it, not in it or over it", absf(a.origin.y - w._lowest(s) - 0.785) < 0.004, a.origin.y - w._lowest(s))
 	await wait(3.0)
 	check("there it neither turns nor cooks", s.load_.global_basis.is_equal_approx(a.basis) and absf(skin(s.roll)[0] - brown) < 0.003, [brown, skin(s.roll)[0]])
 	check("nobody can shave it", w.seat_of(s.body) == null and w.resting(s.body) == s)
 	check("nor put it back while something else hangs there", not w.put_back() and w.is_away())
-	await stand(-5.62, 4.46, a.origin)
+	await stand(Places.ground("animal_bench").cook.x, Places.ground("animal_bench").cook.y, a.origin)
 	f.look_to(a.origin + Vector3.UP * 0.10)
 	await wait(0.4)
 	check("and a hand has nothing to do with it", f.job != "lift", f.job)
