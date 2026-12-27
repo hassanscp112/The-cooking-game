@@ -178,6 +178,8 @@ func ride(v: Item) -> void:
 
 ## lies in its crate until somebody takes it: nothing moves it and nobody has to tell where it is
 func shelve(on: bool) -> void:
+	if shelved and not on:
+		quiet = 0.0                                          # friends hear where it is by now, it may have been moved while it was away
 	shelved = on
 	settle()
 
