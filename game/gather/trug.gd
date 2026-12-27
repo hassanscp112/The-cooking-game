@@ -11,6 +11,8 @@ const HIGHEST := 0.185           # nothing's middle lies higher than this
 const MOST := 40
 const HANDLE := 0.372            # how high its handle is
 const SLEEVE := 0.050            # the handle lies on the arm, not in it
+const BACK := Vector3(-0.13, 1.02, 0.37)      # while both hands work it hangs behind you, out of your sight: its handle, seen from between your feet
+const SIDE := Vector3(-0.56, 0.98, 0.06)      # and it goes there round your side
 const DRAWN := 26                # so many of the heap are drawn, the topmost
 
 var things: Array[Dictionary] = []      # kind, data (what a fish or so must know about itself), at (Vector4: place and radius), turn, air
@@ -29,6 +31,9 @@ var _held_t := 0.0
 var _tilted := 0.0
 var _dip := Vector2.ZERO         # it gives a little when something falls in
 var _step := 0.0
+var _away := 0.0                 # 0 on the arm, 1 on your back
+var _rest := 9.0                 # seconds since both hands had work
+var aside := 0.0                 # 1: its cook looks at something on the ground to take
 
 
 func _dress() -> void:
@@ -220,13 +225,15 @@ func tip_at(at: Transform3D, still := 0.35) -> void:
 	_held_t = still
 
 
-## where an idle left hand waits while this hangs on its arm, seen from the head
-static func arm_place(c: Cook, tuck: float) -> Transform3D:
+## Where an idle left hand waits while this hangs on its arm, seen from the head. aside: 1 when what you look at on the ground is something to
+## take, so that the basket must not hang before it
+static func arm_place(c: Cook, tuck: float, aside := 0.0) -> Transform3D:
 	var lean := c.facing().inverse() * (Vector3(c.place.x, c.head.y, c.place.y) - c.head)      # the body stays behind when the head bends forward
 	var p := Vector3(-0.285, -0.50, -0.36).lerp(Vector3(-0.30, -0.56, -0.16), tuck)
 	var down := smoothstep(0.20, 0.50, c.place.distance_to(Vector2(c.head.x, c.head.z))) * (1.0 - tuck)       # bent over a patch: the basket comes along, beside it
 	p = p.lerp(Vector3(-0.34, -0.40, -0.40), down)
-	p = p.lerp(Vector3(-0.02, -0.40, -0.36), smoothstep(-0.98, -1.20, c.pitch) * (1.0 - down) * (1.0 - tuck))       # you look down: there it is, right in front of you
+	p = p.lerp(Vector3(-0.02, -0.40, -0.36), smoothstep(-0.98, -1.20, c.pitch) * (1.0 - down) * (1.0 - tuck) * (1.0 - aside))       # you look down: there it is, right in front of you
+	p = p.lerp(Vector3(-0.44, -0.46, -0.24), aside * smoothstep(-0.55, -0.85, c.pitch) * (1.0 - down) * (1.0 - tuck))
 	p += lean * lerpf(lerpf(0.75, 0.12, down), 1.0, tuck)
 	var w := c.global_frame() * p                                # when you kneel the basket stands on the ground, and the arm goes over it
 	p.y += maxf(0.0, Clearing.high(Vector2(w.x, w.z)) + HANDLE + 0.03 - w.y)
@@ -278,6 +285,16 @@ func _hang(c: Cook, dt: float) -> Transform3D:
 	_dip.x += _dip.y * dt
 	p.y -= clampf(_dip.x, -0.004, 0.030)
 	p.y = maxf(p.y, Clearing.high(Vector2(p.x, p.z)) + HANDLE - SLEEVE + 0.004)      # you kneel: it stands on the ground beside you
+	_rest = 0.0 if _works(h, c) else _rest + dt
+	_away = move_toward(_away, 1.0 if _rest < 0.35 else 0.0, dt * 3.6)
+	var s := smoothstep(0.0, 1.0, _away)
+	if s > 0.0:
+		var turned := Basis(Vector3.UP, c.yaw)
+		var feet := Vector3(c.place.x, Clearing.high(c.place) + c.air, c.place.y)
+		if not c.local and is_instance_valid(c.runner):       # a friend bends over the block, but the feet stay
+			feet = Vector3(c.runner.feet.x, feet.y, c.runner.feet.z)
+		var side := feet + turned * SIDE
+		p = p.lerp(side, s).lerp(side.lerp(feet + turned * BACK, s), s)
 	const LONG := 0.26
 	if _bob == Vector3.INF or _bob.distance_to(p) > 1.5:
 		_bob = p + Vector3.DOWN * LONG
@@ -294,9 +311,16 @@ func _hang(c: Cook, dt: float) -> Transform3D:
 	if _step > 0.55:                                         # wicker creaks when it swings
 		_step = 0.0
 		Sfx.play("wicker", p, clampf(0.10 + things.size() * 0.012, 0.1, 0.35), randf_range(0.9, 1.15))
-	var z := c.facing().z
+	var z := Basis(Vector3.UP, s * PI * 0.5) * c.facing().z
 	var x := up.cross(z).normalized()
 	return Transform3D(Basis(x, up, x.cross(up)), p - up * (HANDLE - SLEEVE))
+
+
+## does the arm it hangs on have work, so that it would only swing before your eyes?
+func _works(h: Hand, c: Cook) -> bool:
+	if h.held:
+		return h.held == c.hands[0].held or not likes(h.held, kitchen)
+	return h.mood in ["steady", "press", "fist"]
 
 
 func tucked(c: Cook) -> float:

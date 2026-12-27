@@ -122,9 +122,6 @@ func _open() -> void:
 	var h := f.hand()
 	var k := f.cook.kitchen
 	h.reach_to = null
-	var g := k.get_node_or_null("Gather") as Gather
-	if g:
-		g.hands_free()
 	var id := k.new_id()
 	var at := _pose()
 	at.origin = h.aim.origin.lerp(at.origin, 0.4)
