@@ -16,6 +16,7 @@ var evening: Evening
 var card := Paper.new()
 var reading := -1                                            # whose slip is before your eyes
 var hidden := false                                          # the menu is open, or somebody measures
+var spread := false                                          # all of them are before your eyes already, see order_fan.gd
 var _slips := {}                                             # traveler -> {node, tex, mat, line, part}
 var _news := {}                                              # traveler -> seconds its answer still shows itself
 var _in := 0.0                                               # how far the card has come in
@@ -245,7 +246,7 @@ func pointed() -> int:
 ## whose slip you look at, by the slip itself or by its traveler; else the newest answer; else nobody's
 func _look() -> int:
 	var c := kitchen.my_cook()
-	if c == null or hidden or _menu():
+	if c == null or hidden or spread or _menu():
 		return -1
 	var best := pointed()
 	if best >= 0:

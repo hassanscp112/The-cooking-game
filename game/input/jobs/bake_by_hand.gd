@@ -1,6 +1,7 @@
 extends HandJob
 ## Bread and pizza go into the oven without the peel too: held in the hand, point into the mouth and press. The hand lays it down just behind the mouth
 ## and is out again at once, it is hot in there. Deeper in, turning it and taking it out again is what the peel is for (oven_peel.gd, oven_hot.gd).
+## Meat goes in the same way, whole birds and legs too, its shank to the mouth (oven/roaster.gd); a hand in its mitten takes it out again (oven_pot.gd).
 ## The oven's whole front means its mouth: a pizza never lands on the ground under it. (Its name comes before dough_stretch: over there one looks far, too.)
 
 const BEFORE := 0.78             # so far from the middle of the oven its rim waits, metres
@@ -17,6 +18,7 @@ var _to := Vector3.ZERO
 var _part := WAY
 var _t := 0.0
 var _up := 0.0
+var _rest: Variant = null        # meat: how it will lie in there
 var _busy := false
 
 
@@ -36,13 +38,23 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if _busy and is_instance_valid(_it) and is_instance_valid(_o):
 		return _it
 	_busy = false                                                  # what was in the hand is gone
-	if held == null or hit.is_empty() or held is Peel or not Peel.carries(held):
+	if held == null or hit.is_empty() or held is Peel or not (Peel.carries(held) or Roaster.takes(held)):
 		return null
 	_o = f.cook.kitchen.get_node_or_null("Oven") as Oven
 	if _o == null or _o.shut() or not (_o.inside(hit.position) or hit.collider == _o.body and _o.room.to_local(hit.position).z > 0.30):
 		return null
 	if Vector2(hit.position.x - f.cook.place.x, hit.position.z - f.cook.place.y).length() > 1.8:
 		return null
+	_rest = null
+	if Roaster.takes(held):
+		var p: Vector3 = _o.room.to_local(hit.position)
+		_rest = _o.roaster.place_for(held, _o.room.to_global(Vector3(p.x, 0, clampf(p.z, 0.0, 0.20))))
+		if _rest == null:
+			return null
+		_r = Roaster.size(Roaster.lies(held)).y
+		_to = (_rest as Transform3D).origin
+		_it = held
+		return held
 	_r = Peel.room_of(held)
 	if _r <= 0.0 and held is Dough:                                # it hangs a little over the hand, on the floor it is flat again
 		_r = (held as Dough).radius
@@ -63,7 +75,7 @@ func begin(_on: Item, _at: Vector3) -> void:
 	_busy = true
 	_part = WAY
 	_t = 0.0
-	_up = PALM if (f._turned(_to, true) * f.hand().use.origin).y < -0.004 else 0.0
+	_up = 0.0 if _rest != null else PALM if (f._turned(_to, true) * f.hand().use.origin).y < -0.004 else 0.0
 	f._let_go_left()
 
 
@@ -100,7 +112,7 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 	if not is_instance_valid(_o) or not is_instance_valid(_it) or h.held != _it:
 		_stop()
 		return h.aim
-	var b := f._turned(_to, true)
+	var b: Basis = (_rest as Transform3D).basis if _rest != null else f._turned(_to, true)
 	match _part:
 		WAY:
 			if _t > 0.24:
@@ -113,7 +125,7 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 	if _t > 0.14:
 		var k := f.cook.kitchen
 		_stop()
-		_lay.call_deferred(_it, k, Transform3D(Basis(Vector3.UP, _it.global_basis.get_euler().y), _to + Vector3.UP * 0.001))
+		_lay.call_deferred(_it, k, _rest if _rest != null else Transform3D(Basis(Vector3.UP, _it.global_basis.get_euler().y), _to + Vector3.UP * 0.001))
 	return Transform3D(b, _way(1.0, 0.003 + _up + OVER * smoothstep(0.13, 0.0, _t)))
 
 

@@ -8,7 +8,7 @@ extends "res://tests/play.gd"
 ## boil SECONDS (so much later at once),
 ## fresh KIND#N (its colour is what is in it, at once), known WORD.. (no hint for this motion),
 ## season KIND#N ~salt GRAMS, soak KIND#N ML (rice drinks so much),
-## meal WATER FOOD=GRAMS ... (the pot holds a soup of this, all of it done)
+## meal WATER FOOD=GRAMS ... (the pot holds a soup of this, all of it done), meal_in KIND#N WATER FOOD=GRAMS ... (another vessel does)
 
 
 func _ready() -> void:
@@ -111,8 +111,10 @@ func _do(c: String) -> void:
 					await get_tree().create_timer(0.1).timeout
 		"soak":                                             # soak KIND#N ML: so much of it is drunk. Only on the host
 			print("SOAKED ", l.soak(thing(w[1]), float(w[2])))
-		"meal":                                             # meal WATER FOOD=GRAMS ...: the pot holds a soup of this, all of it done
-			var pot := thing("pot")
+		"meal", "meal_in":                                  # meal WATER FOOD=GRAMS ...: the pot holds a soup of this, all of it done. meal_in KIND#N WATER ...: that vessel
+			var pot := thing("pot" if w[0] == "meal" else w[1])
+			if w[0] == "meal_in":
+				w = w.slice(1)
 			var b := Brew.new({water = float(w[1])}, 100.0)
 			for one in w.slice(2):
 				var part := one.split("=")
@@ -121,9 +123,10 @@ func _do(c: String) -> void:
 				else:
 					var ml := float(part[1]) * (1.0 if Larder.line(part[0]).flows else Liquids.JUICE / 1000.0)
 					b.add({part[0]: ml}, 100.0)
-					b.enrich(ml * Liquids.RICH * float(Brew.KINDS[part[0]].get("rich", 0.0 if Larder.line(part[0]).flows else 1.0)))
+					b.enrich(ml * Liquids.RICH * Broths.rich(part[0]))
 			l.brews[pot.id] = b
-			l.flows[pot.id].begin(b.colour())
+			if l.flows.has(pot.id):
+				l.flows[pot.id].begin(b.colour())
 			print("MEAL %s: %.0f ml, thick %.2f, cloud %.2f, fat %.2f, #%s" % [" ".join(w.slice(2)), b.amount(), b.thick(), b.cloud(), b.fat(), b.colour().to_html(false)])
 		"boil":                                             # boil SECONDS: so much later at once, with everything that swims in there getting on
 			var all := Morsels.at(main.kitchen)

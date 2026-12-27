@@ -48,6 +48,12 @@ There is no meter. The soot in the dome burns off as it gets hot, the embers in 
 - The lamp of the fire hangs inside the dome (`_light`), and what bakes is lit by `oven_light()` in `pizza/pizza.gdshaderinc`. With the lamp before the mouth, bread in there was black.
 - The host tells the heat, the ash and where the door is every three seconds (`_so_it_is`), so nobody stays wrong who missed something.
 
+## Meat on its floor
+
+`roaster.gd`: whole birds, legs, shoulders, ribs, slabs. By hand, no peel (`input/jobs/bake_by_hand.gd`), and out again with the mitten (`oven_pot.gd`). About two minutes with three
+logs burning: done and golden; after three it is dark, after five black. `INWARDS` is how fast it gets done, `BROWNS` how fast it browns. A bird lies across, its side to the mouth:
+from its end a raw one looked indecent. What is wider than the mouth (sheep, goat, calf) stays out, its parts fit.
+
 ## The sounds
 
 Cuts of real CC0 recordings in `sound/`, made by `tools/sound/cut.py` (part `oven`), sources in `sound/SOURCES.md`: the fire under the dome (quiet behind the door), the peel
@@ -63,6 +69,7 @@ No cross may come out of it: the door is one slab with one branch, no boards and
 ## Tests
 
 - `tests/oven.tscn`: wood, rake, door, steam, pots, frying, bread behind the door, bread by hand, a late friend.
+- `tests/whole.tscn`, `tests/whole_two.sh`: meat in the oven and whole animals in pots.
 - `tests/oven_two.sh`: three players at one oven. It needs the network port, so run it alone. `tests/by_hand_two.sh`: one dough in the oven and one on the tannour's wall, by hand.
 - `tests/ovens_saved.sh`: stops in the middle of a pizza, a loaf, bread in the tannour, the roast and a sheep, and goes on in a new run of the game.
 - `tests/pizza.tscn`, `dough/tests/bread.tscn`: what bakes in it.

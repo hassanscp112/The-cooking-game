@@ -553,7 +553,7 @@ func _foods() -> void:
 	for kind: String in ["carrot", "onion", "potato", "beetroot", "tomato", "pumpkin", "spinach", "peas", "lentils", "mushroom", "walnut", "chicken", "rice"]:
 		var b := Brew.new({water = 3000.0}, 100.0)
 		b.add({kind: 100.0}, 100.0)                      # about 400 grams of it
-		b.enrich(100.0 * Liquids.RICH * float(Brew.KINDS[kind].get("rich", 1.0)))
+		b.enrich(100.0 * Liquids.RICH * Broths.rich(kind))
 		seen[kind] = b.colour()
 	check("beetroot is red", seen.beetroot.r > seen.beetroot.g * 2.5, seen.beetroot)
 	check("tomato too, but warmer", seen.tomato.r > seen.tomato.g * 1.8 and seen.tomato.b < seen.beetroot.b, seen.tomato)

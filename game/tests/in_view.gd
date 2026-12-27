@@ -85,6 +85,8 @@ func _ready() -> void:
 	RenderingServer.render_loop_enabled = false
 	main.start()
 	await get_tree().create_timer(1.0).timeout
+	for t: Item in (main.kitchen.get_node("Gather") as Gather).trugs().duplicate():      # a click beside the pantry would hang one on the left arm, and that hand waits elsewhere then
+		main.kitchen.vanish(t)
 	for w: String in a.duplicate():
 		if w.begins_with("@"):
 			_only.append(w.substr(1))

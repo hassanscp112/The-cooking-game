@@ -256,7 +256,7 @@ static func _over_to(t: Traveler, there: Vector3) -> Vector3:
 
 
 static func _top(t: Traveler) -> float:
-	var tray: Item = t.feast.tray
+	var tray: Variant = t.feast.tray
 	return (tray.global_position.y if is_instance_valid(tray) else t.global_position.y + 0.62) - t.global_position.y
 
 

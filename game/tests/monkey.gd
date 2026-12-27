@@ -174,7 +174,10 @@ func _purpose() -> void:
 		if r < 0.35:
 			say("swaps early")
 			f.swap = true
-		elif r < 0.45:
+		elif r < 0.41:
+			say("puts it away early")
+			f.back = true
+		elif r < 0.48:
 			say("throws early")
 			f.hurl = true
 			await wait(_dice.randf_range(0.02, 0.4))
@@ -236,7 +239,16 @@ func _step() -> void:
 		await _click()
 	elif r < 0.84:
 		await _press()
-	elif r < 0.91:
+	elif r < 0.87:
+		say("puts it away")
+		f.back = true
+		await wait(0.05)
+	elif r < 0.885:
+		say("all orders")
+		main.hud.orders.key(true)
+		await wait(_dice.randf_range(0.02, 0.6))
+		main.hud.orders.key(false)
+	elif r < 0.92:
 		say("swaps")
 		f.swap = true
 		await wait(0.05)
@@ -295,6 +307,8 @@ func _press() -> void:
 			way = Vector2.from_angle(_dice.randf() * TAU) * _dice.randf_range(0.0, 1.6)
 		if _dice.randf() < 0.004:
 			f.swap = true
+		if _dice.randf() < 0.004:
+			f.back = true
 		if _dice.randf() < 0.002:
 			f.walk = Vector2(0, 1)
 		await get_tree().process_frame
