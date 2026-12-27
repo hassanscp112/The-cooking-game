@@ -18,4 +18,4 @@ The hands are in `input/jobs/journey_*.gd`.
 
 **The fire:** `Journey.warm()` is false until it burns; nobody comes to a cold camp. `Hearth.cold` keeps a fire from having flames, `Hearth.closed` keeps wood out of it.
 
-Checks: `journey/tests/set_out.tscn`, `words.tscn`, `fire.tscn`, `roof.tscn` (these two with `SHOTS=DIR` and a screen save a picture of every step), `first_day.tscn` (real guests, says how many coins that makes), `four.sh` (four cooks, two of them late).
+Checks: `journey/tests/set_out.tscn`, `words.tscn`, `fire.tscn`, `roof.tscn` (these two with `SHOTS=DIR` and a screen save a picture of every step), `endless.tscn` (with the journey off nothing of it is there), `first_day.tscn` (real guests, says how many coins that makes), `four.sh` (four cooks, two of them late).
