@@ -69,7 +69,7 @@ a, b, under = C['stud_l'] - .0425, C['stud_r'] + .0425, h - th
 near = dict(boxes=[], hulls=[], rods=[])                              # what hands and food touch at the counter: few and simple
 far = dict(boxes=[], hulls=[], rods=[])                               # everything else
 near['boxes'] += [box(-cx, cx, under, h, -cy, cy)]
-near['boxes'] += [box(a, b, z0, z0 + .118, -my, my), box(a, b, z0, under, my - .062, my)]     # the shelf's floor, and the boards to the travelers
+near['boxes'] += [box(a, b, z0, z0 + .121, -my, my), box(a, b, z0, under, my - .062, my)]     # the shelf's floor, and the boards to the travelers
 near['boxes'] += [box(a, a + .075, z0, under, -my, my), box(b - .075, b, z0, under, -my, my), box(a, b, under - .07, under, -my, -my + .060)]
 far['boxes'] += [box(-bx, a, z0, under, -by, by), box(b, bx, z0, under, -by, by)]
 for s in (-1, 1):                                                     # the moulding under the counter's lip

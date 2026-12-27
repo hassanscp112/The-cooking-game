@@ -266,8 +266,14 @@ def cupboard(planks, lo, hi, ztop, detail):
             f.board((x, s * (my - .030), z0 + .112), (x, s * (my - .030), ztop - .071), .075, .060, Y * s, 'dark', .009, 2, .001, tone=RNG.uniform(.4, .65))
         for x in (a + .012, b - .012):       # its short sides, next to the wheels
             f.board((x, s * (by - .03 + my - .06) / 2, z0 + .02), (x, s * (by - .03 + my - .06) / 2, ztop - .002), my - .06 - by + .03, .022, X, 'ochre', .003, tone=RNG.uniform(.35, .7))
-        w = my - .065 - by + .10
-        f.board((a + .02, s * (my - .065 - w / 2), z0 + .107), (b - .02, s * (my - .065 - w / 2), z0 + .107), w, .022, Z, 'oak', .004, 5, .001, tone=RNG.uniform(.3, .6))
+        w = 2 * (my - .064) / 5             # the shelf: five boards right across, a little over the body's own floor. Two of them on this side, the middle one once
+        for i, y in enumerate((s * w * 2, s * w, 0)):
+            if i == 2 and s > 0:
+                break
+            keep = RNG.getstate()
+            f.board((a + .02, y, z0 + .110), (b - .02, y, z0 + .110), w - .003, .022, Z, 'dark', .003, 5, .0008, tone=RNG.uniform(.3, .6))      # dark: lamplight comes through the counter in the game
+            if i:
+                RNG.setstate(keep)
         if detail:
             for x in (a + .0375, b - .0375):
                 for z in (z0 + .055, ztop - .035):
