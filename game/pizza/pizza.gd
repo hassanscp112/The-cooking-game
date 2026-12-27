@@ -870,7 +870,7 @@ func _join_up() -> void:
 
 ## which heap it belongs to; makes one if it is the first of its kind. "": none
 func _look_of(o: Item) -> String:
-	return _look_like(Foods.look(o.kind) if o is Food else o.skin.material_override, o.kind if o is Food else "")
+	return _look_like(Foods.look(o.kind, true) if o is Food else o.skin.material_override, o.kind if o is Food else "")
 
 
 ## `food`: its kind, "" for a thing that can't be cut

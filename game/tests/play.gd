@@ -19,10 +19,34 @@ var _mark := "-"
 
 var _follow := ""
 var _follow_n := 0
+var _strip := 0.0                                                # a small picture every so many seconds, all of them on sheets of 5 x 5 when it ends: a whole piece of work at one look
+var _strip_t := 0.0
+var _strip_name := ""
+var _strips: Array[Image] = []
+
+
+var _arms := ""                                                 # how much of the picture my own arms cover during a piece of work
+var _arms_all := PackedFloat32Array()
 
 
 func _process(dt: float) -> void:
 	_report()
+	if _arms and main.kitchen.my_cook():
+		var see := 0.0
+		for h in main.kitchen.my_cook().hands:
+			see += load("res://tests/in_view.gd").covers(h)
+		_arms_all.append(see)
+	if _strip > 0.0:
+		_strip_t += dt
+		if _strip_t >= _strip:
+			_strip_t = 0.0
+			RenderingServer.force_draw(false)
+			var got := get_viewport().get_texture().get_image()
+			got.convert(Image.FORMAT_RGB8)
+			got.resize(480, 270, Image.INTERPOLATE_BILINEAR)
+			_strips.append(got)
+			if _strips.size() == 25:
+				_strip_out()
 	if _follow:
 		_follow_n += 1
 		var until := Time.get_ticks_msec() + 4000
@@ -61,6 +85,21 @@ func _ready() -> void:
 	for c in a[1].split(";"):
 		await _do(c.strip_edges())
 	get_tree().quit()
+
+
+var _strip_n := 0
+
+
+func _strip_out() -> void:
+	if _strips.is_empty():
+		return
+	var rows := ceili(_strips.size() / 5.0)
+	var sheet := Image.create(480 * 5, 270 * rows, false, Image.FORMAT_RGB8)
+	for i in _strips.size():
+		sheet.blit_rect(_strips[i], Rect2i(0, 0, 480, 270), Vector2i(i % 5 * 480, i / 5 * 270))
+	sheet.save_jpg(out.path_join("%s_%d.jpg" % [_strip_name, _strip_n]), 0.85)
+	_strip_n += 1
+	_strips.clear()
 
 
 ## before it goes into the tree
@@ -222,7 +261,7 @@ func _do(c: String) -> void:
 			while main.kitchen.cooks.size() != int(w[1]):
 				await get_tree().process_frame
 		"meet":                                             # meet NAME COOKS: goes on when so many players have come to this word, for scripts on one machine
-			FileAccess.open(out.path_join("meet_%s_%d" % [w[1], multiplayer.get_unique_id()]), FileAccess.WRITE).close()
+			FileAccess.open(out.path_join("meet_%s_%d" % [w[1], OS.get_process_id()]), FileAccess.WRITE).close()
 			while Array(DirAccess.get_files_at(out)).filter(func(n: String) -> bool: return n.begins_with("meet_%s_" % w[1])).size() < int(w[2]):
 				await get_tree().create_timer(0.05).timeout
 		"follow":                                           # follow DIR: from now on as slow as the player whose --write-movie fills DIR (f.png), both with the same --fixed-fps. So friends move at the right speed in a film
@@ -483,6 +522,24 @@ func _do(c: String) -> void:
 			main.set_process(true)
 			main.kitchen.my_cook().camera.make_current()
 			main.view.use_camera(main.kitchen.my_cook().camera)
+		"sleeves":                                             # sleeves NAME: from now on it is measured how much of the picture my arms cover; sleeves: that was it, one line says so
+			if _arms and _arms_all:
+				var sum := 0.0
+				var many := 0
+				var all := Array(_arms_all)
+				for a: float in all:
+					sum += a
+					many += int(a > 0.20)
+				all.sort()
+				print("ARMS %s: %.1f %% of the picture, %.1f %% in the worst tenth, %.0f %% of the time more than a fifth of it" % [_arms, sum * 100.0 / all.size(), float(all[int(all.size() * 0.9)]) * 100.0, many * 100.0 / all.size()])
+			_arms_all.clear()
+			_arms = w[1] if w.size() > 1 else ""
+		"strip":                                            # strip NAME EVERY: from now on a small picture every so many seconds, on sheets; strip: that was all
+			_strip_out()
+			_strip = float(w[2]) if w.size() > 2 else 0.0
+			_strip_t = _strip
+			_strip_name = w[1] if w.size() > 1 else ""
+			_strip_n = 0
 		"shot":
 			RenderingServer.render_loop_enabled = true
 			for i in 2:

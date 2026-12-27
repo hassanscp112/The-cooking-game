@@ -120,14 +120,32 @@ def onion():
     i = np.clip(np.searchsorted(edge, s.ravel(), side='right').reshape(s.shape) - 1, 0, 7)
     e0, e1 = edge[i], edge[np.minimum(i + 1, 8)]
     q = (s - e0) / (e1 - e0)
-    flesh = mix(hexc('#d9dba0'), hexc('#f3ead9'), step(.15, .6, s)[..., None])
+    flesh = mix(hexc('#dcdfae'), hexc('#f4eee2'), step(.10, .45, s)[..., None])
     c = flesh * (1 - .10 * step(.55, 1, q) - .03 * step(.3, 0, q))[..., None]                         # each coat is a little darker towards its outer side
-    c = mix(c, hexc('#b96a86'), (np.exp(-((1 - q) * (e1 - e0) / .016) ** 2) * step(.12, .5, s) * .85)[..., None])
+    c = mix(c, hexc('#c79aae'), (np.exp(-((1 - q) * (e1 - e0) / .034) ** 2) * step(.12, .5, s) * .60)[..., None])     # a violet breath on every coat,
+    c = mix(c, hexc('#8a3f63'), (np.exp(-((1 - q) * (e1 - e0) / .013) ** 2) * step(.12, .5, s) * .90)[..., None])     # and a thin line where the next begins
     c = mix(c, hexc('#8f8f5c'), (np.exp(-((1 - q) * (e1 - e0) / .012) ** 2) * step(.5, .1, s) * .6)[..., None])
     c = mix(c, hexc('#fffaf0'), (np.exp(-(q * (e1 - e0) / .020) ** 2) * .55 * (i > 0))[..., None])
     c = c * np.clip(.45 + .55 * gr, .75, 1.12)[..., None]
-    paper = grade(read(folder('food_onion'), (.66, .52, .80, .80), 64), 1.1, .9, (1.1, .8, .75)).mean((0, 1))
-    c = mix(c, paper, step(.955, .972, s)[..., None])
+    c = mix(c, hexc('#7c3a58'), step(.940, .965, s)[..., None])                     # its brown paper is off before the knife is through
+
+    def touch(sheet):
+        # out of its paper: violet and smooth, fine pale veins from the root to the neck. Five times round, like a clove of garlic
+        n = 124
+        yy, xx = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 1, n, endpoint=False), indexing='ij')
+        ln = ndimage.gaussian_filter(np.random.default_rng(12).normal(size=(n, n)), (30, .7), mode='wrap')
+        ln /= ln.std()
+        cloud = ndimage.gaussian_filter(np.random.default_rng(4).normal(size=(n, n)), (16, 9), mode='wrap')
+        cloud /= cloud.std()
+        p = mix(hexc('#6d2f4e'), hexc('#a8708a'), step(-1.8, 1.8, ln * .9 + cloud * .8)[..., None])
+        p = mix(p, hexc('#d9b8bd'), (step(1.0, 2.2, ln) * .6)[..., None])
+        p = mix(p, hexc('#5f2743'), (step(.40, .10, yy + .05 * ln) * .75)[..., None])                 # darker towards the root, the veins run together there:
+        p = mix(p, hexc('#d3b3b4'), (step(.9, 1.8, ln) * step(.40, .15, yy) * .55)[..., None])          # a pale smooth end with a dot in it looked like skin
+        p = mix(p, hexc('#a99a6a'), (step(.13, .05, yy + .035 * ln) * .85)[..., None])                # the root itself is a ragged greenish star
+        p = mix(p, hexc('#8f9a5a'), (step(.74, .95, yy + .06 * ln) * .75)[..., None])                 # and green at the neck
+        sheet[130:130 + n, 130:130 + n] = p
+        return sheet
+    b.touch = touch
     write('Onion', b, skin, size(c, n, n), spine)
 
 

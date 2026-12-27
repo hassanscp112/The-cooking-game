@@ -270,6 +270,8 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 	if traits.get("smash", false):
 		_grown = not Array(l.uv).any(func(q: Vector2) -> bool: return q.x < -0.5)
 		_paint.set_shader_parameter("peeled", l != Foods.whole(kind))
+	if traits.get("paper", false):
+		_paint.set_shader_parameter("peeled", l != Foods.whole(kind))
 	_pts = l.hull(at)
 	if form != Basis():
 		for i in _pts.size():
