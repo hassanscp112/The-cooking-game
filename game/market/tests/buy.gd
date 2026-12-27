@@ -458,6 +458,7 @@ func _nobody_at_the_cart() -> void:
 
 func _saved() -> void:
 	has_coins(30)
+	await opens("gear")
 	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
 	await wait(1.4)
 	await grab("tea")
