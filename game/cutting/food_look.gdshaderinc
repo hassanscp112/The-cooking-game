@@ -249,7 +249,7 @@ vec3 inside(vec3 p) {
 vec3 beef_done(vec3 p, vec3 raw, float cut) {
 	float l = dot(raw, vec3(0.45, 0.35, 0.20));
 	float red = step(0.95, fibres);
-	float fat = smoothstep(0.19, 0.36, l) * red;
+	float fat = smoothstep(0.31, 0.48, raw.b / max(raw.r, 0.02)) * smoothstep(0.15, 0.30, l) * red;       // by its colour: a light place in the lean is no fat
 	vec3 q = floor(p * 1300.0) / 1300.0;
 	vec2 w = lies ? q.xy : q.xz;
 	float along = lies ? q.z : q.y;
@@ -273,8 +273,9 @@ vec3 beef_done(vec3 p, vec3 raw, float cut) {
 	}
 	float seam = 1.0 - smoothstep(0.04, 0.26, b - a);
 	float speck = fract(sin(dot(q, vec3(12989.0, 78233.0, 37719.0))) * 43.758);
-	float light_ = mix(0.22, mix(0.62 + 0.38 * one - 0.50 * seam * one, 0.16 + 0.66 * one * one - 0.34 * seam, red) + 0.14 * (speck - 0.5), cut);
+	float light_ = mix(0.22 + mix(1.1, 2.8, red) * (l - 0.22), mix(0.62 + 0.38 * one - 0.50 * seam * one, 0.16 + 0.66 * one * one - 0.34 * seam, red) + 0.14 * (speck - 0.5), cut);
 	vec3 lean = mix(done_dark, done_light, clamp(light_, 0.0, 1.0));
+	lean = mix(lean, done_dark * (0.34 + 1.8 * l), (1.0 - smoothstep(0.26, 0.40, l)) * 0.9 * (1.0 - red));        // where the marinade sat, it is still dark
 	return mix(lean, vec3(0.70, 0.60, 0.43) * (0.90 + 0.14 * speck), fat * 0.96);
 }
 
