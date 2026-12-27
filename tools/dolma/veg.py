@@ -83,17 +83,25 @@ row(2, skin, own(slices, 20) ** .8 * C([.56, .62, .25]), skin[:, 64:192] * .95)
 
 # tomato: red, orange-green shoulders
 a = own(pome(256, 128), 20)
-skin = C([.60, .105, .045]) * a ** .9 * (1 + .10 * fine)
+skin = C([.52, .085, .038]) * a ** .9 * (1 + .10 * fine)
 skin = mix(skin, C([.62, .30, .08]) * a, step(.70, 1.05, v + .10 * (fine - .5)) * .75)
 row(3, skin, own(cuke(.83, .5), 16) * C([.66, .20, .085]), mix(skin[:, :128], C([.58, .32, .10]) * a[:, :128], .4))
 
-# rib: lamb with streaks of fat along it, and the bone
+# rib: a lamb chop. Its flat sides are lean meat with a little fat in it (u = 0 and .5), one edge is a rim of fat (u = .25)
 meat = np.asarray(Image.open('game/assets/food/meat.png').convert('RGB'), float) / 255
 m = np.asarray(Image.fromarray((meat[:110, 10:240] * 255).astype('uint8')).resize((256, 128), Image.LANCZOS), float) / 255
-grain = ndimage.gaussian_filter(rng.random((128, 256)), (12, 2.2), mode='wrap')[..., None]
+grain = ndimage.gaussian_filter(rng.random((128, 256)), (3, 5), mode='wrap')[..., None]
 grain = np.clip((grain - grain.mean()) / grain.std() * .5 + .5, 0, 1)
-skin = mix(C([.47, .135, .115]), C([.33, .075, .070]), grain) * own(m, 20) ** .8
-skin = mix(skin, C([.80, .68, .55]) * own(m, 20) ** .4, step(.80, 1.15, np.roll(grain, 60, 1)) * .8)
+big = ndimage.gaussian_filter(rng.random((128, 256)), (13, 17), mode='wrap')[..., None]
+big = np.clip((big - big.mean()) / big.std() * .5 + .5, 0, 1)
+skin = mix(C([.47, .150, .120]), C([.35, .085, .075]), grain) * own(m, 20) ** .8
+fat = C([.80, .69, .55]) * own(m, 20) ** .4 * (1 - .12 * grain)
+rim = 1 - step(.055, .105, np.abs(u - .25) + .03 * (big - .5))
+vein = ndimage.gaussian_filter(rng.random((128, 256)), (2.2, 9), mode='wrap')[..., None]
+vein = np.clip((vein - vein.mean()) / vein.std() * .5 + .5, 0, 1)
+line = step(.78, 1.0, vein) * step(.35, .75, big) * .8                  # fine streaks of fat, more of them in some places
+skin = skin * (.82 + .36 * big)
+skin = mix(skin, fat, np.maximum(rim, line * .75))
 bone = own(crop('food_cheese-cut', .3, .3, .6, .6, 128, 128)) ** .8 * C([.80, .72, .58])
 row(4, skin, bone, bone * mix(.8, 1., v))
 

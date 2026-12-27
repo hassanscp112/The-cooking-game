@@ -26,6 +26,47 @@ func _init(p: Pack, deep := false) -> void:
 	_box()
 
 
+var _juice: MeshInstance3D       # what has run out from under it, on a tray or a plate
+var _ran := 0.0
+
+
+## red and shining round everything that has been cooked in sauce
+func _runs(dt: float) -> void:
+	var wet := 0.0
+	if pack.cake and not _deep:
+		for w in pack.what:
+			wet += w.sauce * smoothstep(0.3, 0.8, w.skin)
+		wet /= maxi(pack.what.size(), 1)
+	if wet < 0.12:
+		if _juice:
+			_juice.visible = false
+		return
+	if _juice == null:
+		_juice = MeshInstance3D.new()
+		var m := PlaneMesh.new()
+		m.size = Vector2.ONE * (pack.r * 2.0 + 0.16)
+		_juice.mesh = m
+		_juice.material_override = ShaderMaterial.new()
+		_juice.material_override.shader = preload("res://dolma/juice.gdshader")
+		_juice.material_override.set_shader_parameter("mine", pack.what[0].seed * 40.0)
+		_juice.material_override.set_shader_parameter("edge", _room())
+		_juice.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_juice)
+	_juice.visible = true
+	_ran = minf(_ran + dt / 2.6, 1.0)
+	var e := 1.0 - pow(1.0 - _ran, 2.0)
+	var wide := 0.0
+	for t in pack.at:
+		wide = maxf(wide, minf(Vector2(t.origin.x, t.origin.z).length(), pack.r))
+	_juice.position.y = pack.low + (0.0008 if not _small else 0.0022)
+	_juice.material_override.set_shader_parameter("reach", (wide + (0.012 if _small else 0.020)) * lerpf(0.86, 1.0, e) + (0.022 if _small else 0.030) * minf(wet, 1.0) * e)
+
+
+## how wide the flat part of what they lie on is
+func _room() -> float:
+	return pack.r - 0.004 if _small else 0.166
+
+
 func _box() -> void:
 	var b := AABB(Vector3(-pack.r - 0.03, -0.02, -pack.r - 0.03), Vector3(pack.r * 2 + 0.06, 0.30, pack.r * 2 + 0.06))
 	rolls.room(b)
@@ -100,6 +141,8 @@ func frame(dt: float, near: bool) -> void:
 	if _born.size() > pack.what.size():
 		_born.resize(pack.what.size())
 		_from.resize(pack.what.size())
+	if _ran < 1.0 or pack.changed:
+		_runs(dt)
 	if not busy and not pack.changed and (_wait > 0.0 or not near):
 		return
 	_wait = 0.6

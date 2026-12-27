@@ -27,9 +27,9 @@ var cards := {
 	cloth_lid = {own = THING, model = "Cloth_Lid", scale = 0.84, file = FILE, paint = PAINT, mass = 0.7, sound = "soft", covers = "wide_pot",
 		solid = [{can = 0.0, to_y = 0.028, r = 0.182}, {can = 0.028, to_y = 0.060, r = 0.10}, {ball = Vector3(0, 0.108, 0), r = 0.024}, {can = 0.060, to_y = 0.095, r = 0.018}],
 		grips = [{ball = Vector3(0, 0.108, 0), r = 0.024}]},
-	big_tray = {own = THING, model = "Big_Tray", takes_flip = true, file = FILE, paint = PAINT, mass = 1.6, sound = "copper", two = true, holds = [[0.207, 0.0055], [0.234, 0.0085], [0.262, 0.0265]],
+	big_tray = {own = THING, model = "Big_Tray", takes_flip = true, file = FILE, paint = PAINT, scale = 0.80, mass = 1.6, sound = "copper", two = true, holds = [[0.207, 0.0055], [0.234, 0.0085], [0.262, 0.0265]],
 		solid = [{wall = [[0.207, 0.0055], [0.234, 0.0085], [0.262, 0.0265]], thick = 0.010, floor = 0.0055}], grips = [{rim = 0.272, y = 0.022}]},
-	pot_weight = {own = THING, model = "Weight", scale = 0.84, file = FILE, paint = PAINT, mass = 0.8, sound = "clay", solid = [{can = 0.0, to_y = 0.0165, r = 0.138}], grips = [{edge = Vector2(0.115, 0.115), y = 0.009}], goes_in = true},
+	pot_weight = {own = THING, model = "Weight", scale = 0.84, file = FILE, paint = PAINT, mass = 0.8, sound = "clay", solid = [{can = 0.0, to_y = 0.0165, r = 0.138}, {can = 0.0165, to_y = 0.0275, r = 0.057}], grips = [{edge = Vector2(0.115, 0.115), y = 0.009}], goes_in = true},
 	turner = {own = THING, turns = true, model = "Turner", file = FILE, paint = PAINT, mass = 0.25, sound = "copper", points = 0.25, tray = Vector3(0.040, 0.006, 0.040), carry = Vector3(18, 0, 0),
 		solid = [{can = 0.0, to_y = 0.008, r = 0.058}, {bar = Vector3(0, 0.012, 0.060), to = Vector3(0, 0.122, 0.330), r = 0.0095}],
 		grips = [{bar = Vector3(0, 0.084, 0.236), to = Vector3(0, 0.116, 0.316), r = 0.010, back = Vector3(1, 0.1, 0), diag = -14.0}]},
@@ -42,7 +42,7 @@ var cards := {
 	saffron_cup = {own = THING, model = "Cup", file = FILE, paint = PAINT, filled = [{saffron_water = 70.0}, 30.0], refills = true, holds = [[0.022, 0.0085], [0.0312, 0.024], [0.0358, 0.057]], mass = 0.1, sound = "clay", solid = [{wall = [[0.022, 0.008], [0.031, 0.024], [0.0355, 0.057]], thick = 0.004, floor = 0.008}], grips = [{rim = 0.037, y = 0.038}], palm = 10.0},
 	plate = {own = THING, model = "Plate", file = FILE, paint = PAINT, scale = 0.80, mass = 0.3, eaten = {how = "scoop", high = 0.040, wide = 0.080, lump = Color(0.62, 0.42, 0.24)}, sound = "wood", solid = [{wall = [[0.058, 0.0105], [0.088, 0.0165], [0.113, 0.0265]], thick = 0.006, floor = 0.0105}], grips = [{rim = 0.116, y = 0.022}]},
 	water_jar = {own = THING, model = "Clay_Jug", mass = 1.2, sound = "clay", tint = Color(0.80, 0.86, 0.90), filled = [{water = 3060.0}, 18.0], refills = true, holds = JUG, solid = JUG_SOLID, grips = JUG_GRIPS},
-	sauce_jug = {own = THING, model = "Clay_Jug", mass = 1.2, sound = "clay", tint = Color(0.86, 0.46, 0.38), filled = [{sour_red = 3060.0}, 18.0], refills = true, holds = JUG, solid = JUG_SOLID, grips = JUG_GRIPS},
+	sauce_jug = {own = THING, model = "Clay_Jug", mass = 1.2, sound = "clay", tint = Color(2.5, 0.60, 0.48), filled = [{sour_red = 3060.0}, 18.0], refills = true, holds = JUG, solid = JUG_SOLID, grips = JUG_GRIPS},
 }
 
 const JUG := [[0.055, 0.012], [0.078, 0.060], [0.086, 0.105], [0.075, 0.140], [0.048, 0.178], [0.038, 0.215], [0.042, 0.264]]
@@ -51,7 +51,7 @@ const JUG_SOLID := [{wall = [[0.044, 0.165], [0.040, 0.200], [0.042, 0.264]], th
 const JUG_GRIPS := [{bar = Vector3(0.151, 0.166, 0), to = Vector3(0.151, 0.218, 0), r = 0.010, back = Vector3(1, 0, 0), diag = 8.0, mug = true}]
 
 var drinks := {
-	sour_red = {colour = Color(0.66, 0.15, 0.05), tint = 3.0, thick = 0.16, fat = 0.3, cloud = 0.75},       # tomato, pomegranate molasses, lemon
+	sour_red = {colour = Color(0.70, 0.235, 0.065), tint = 3.0, thick = 0.16, fat = 0.3, cloud = 0.75},       # tomato, pomegranate molasses, lemon
 	saffron_water = {colour = Color(0.97, 0.66, 0.05), tint = 7.0, thick = 0.02, fat = 0.0, cloud = 0.1},     # threads that drew in hot water: streaks on white rice
 	starch = {colour = Color(0.93, 0.92, 0.87), tint = 9.0, thick = 0.10, fat = 0.0, cloud = 0.95},          # what washing takes off the rice
 }

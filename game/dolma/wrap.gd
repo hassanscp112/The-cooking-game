@@ -18,12 +18,12 @@ var open := 0.0                  # a vegetable: 1 when its inside is out
 
 const KEEP := ["tight", "seed", "skin", "done", "meat", "drunk", "sauce", "black", "burst", "open"]
 const CUPS := ["zucchini", "aubergine", "pepper", "tomato"]                       # they stand, are cut open and get a cap
-const SHELL := 0.74              # an onion's shell is so much smaller than a vine leaf
+const SHELL := 0.92              # an onion's shell is so much smaller than a vine leaf
 ## [half as long, half as thick] in metres, and how many millilitres go in
 const BODY := {zucchini = [Vector2(0.052, 0.0200), 66.0], aubergine = [Vector2(0.050, 0.0250), 78.0], pepper = [Vector2(0.034, 0.0315), 96.0],
-	tomato = [Vector2(0.0275, 0.0305), 68.0], rib = [Vector2(0.050, 0.0125), 0.0]}
+	tomato = [Vector2(0.0275, 0.0305), 68.0], rib = [Vector2(0.050, 0.0076), 0.0]}
 const LONG := 0.165              # a leaf, the same numbers as in wrap.gdshaderinc
-const HALF := 0.053
+const HALF := 0.043
 const SKIN := 0.0016
 const LEAST := 10.0              # millilitres: less is an empty leaf
 const MOST := 66.0               # more than this doesn't stay in
@@ -85,6 +85,11 @@ func girth() -> float:
 	if not rolled():
 		return size().y
 	return (maxf(fat(), 0.0035) + SKIN * 2.0) * (1.0 - 0.25 * clampf(tight, 0.0, 0.4)) * scale()
+
+
+## half its width where it lies: only a chop is wider than it is thick
+func wide() -> float:
+	return 0.0235 if kind == "rib" else girth()
 
 
 ## for the picture: x rolled, y fat in 5 cm, z leaf and number, w lies

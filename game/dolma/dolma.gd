@@ -76,14 +76,14 @@ func _lay() -> void:
 		["filling_bowl", on.call(0.115, 0.170)],
 		["water_jar", on.call(0.345, 0.215, 60)],
 		["veg_basket", on.call(0.590, 0.025)],
-		["pot_weight", on.call(-0.580, -0.205)],
-		["rib_dish", on.call(-0.580, -0.205, 0, 0.018)],
+		["pot_weight", Transform3D(Basis(Vector3.UP, bench.turn), Vector3(BENCH.x, BENCH_TOP + 0.008, BENCH.y))],       # on the tray, until the pot needs it
+		["rib_dish", on.call(-0.580, -0.205)],
 		["roll_board", on.call(-0.085, -0.185, 180)],
 		["leaf_dish", on.call(0.392, -0.195)],
 		["sauce_jug", on.call(0.600, 0.252, 50)],
 		["saffron_cup", on.call(-0.385, -0.010)],
 		["wide_pot", Transform3D(Basis(Vector3.UP, stove.turn), Vector3(STOVE.x, SEAT + 0.002, STOVE.y))],
-		["cloth_lid", Transform3D(Basis(Vector3.UP, stove.turn), Vector3(STOVE.x, SEAT + 0.154, STOVE.y))],
+		["cloth_lid", Transform3D(Basis(Vector3.UP, bench.turn), Vector3(BENCH.x, BENCH_TOP + 0.034, BENCH.y))],         # and this on the plate: so the pot stands open
 		["big_tray", Transform3D(Basis(Vector3.UP, bench.turn), Vector3(BENCH.x, BENCH_TOP + 0.002, BENCH.y))],
 		["turner", on.call(0.375, 0.000, -90)],
 		["plate", on.call(0.622, -0.235, 40)],
@@ -559,7 +559,10 @@ func _cooks(dt: float) -> void:
 		if v == null or p.empty() or flips.has(id):
 			continue
 		var was := p.top()
-		DolmaCooking.step(p, v, _soup(), _heat(v), lid_on(v) != null, weight_on(v), dt)
+		var plate := weight_on(v)
+		if plate and v.mine() and not p.cake and p.pressed < 0.6 and p.what[0].skin < 0.4:       # the plate does what two hands would do
+			tell_pot(v, "press", [0.09])
+		DolmaCooking.step(p, v, _soup(), _heat(v), lid_on(v) != null, plate, dt)
 		if absf(p.top() - was) > 0.0005:
 			_bedding(v)
 			for it in kitchen.riders(v):
@@ -627,6 +630,7 @@ func _opens(f: PotFlip, q: float, seed_: int, fast: float) -> void:
 		return
 	var p: Pack = packs[f.tray]
 	var w := Grains.inside(tray)
+	_puff[f.tray] = 1.4
 	_sticks(f, p, seed_)
 	_views[f.tray].tumbles(p.fall(q, seed_, float(w[-1][0]) - 0.010), fast)
 	_bedding(tray)
@@ -747,6 +751,7 @@ func displaces(v: Item) -> Vector2:
 	return known[0]
 
 
+var _puff := {}                  # tray id -> seconds a cloud still comes out from under the pot
 var _takes := {}                 # vessel id -> [how much room, whose, of how many, when]
 
 
@@ -849,6 +854,12 @@ func _process(dt: float) -> void:
 		_views[id].visible = not shut
 		if not shut and packs.has(id) and not packs[id].empty() and Grains.at(kitchen):
 			var s := DolmaCooking.steams(packs[id])
+			if _puff.has(id):                                # the pot has just come off it
+				_puff[id] -= dt
+				for k in 3:
+					Grains.at(kitchen).steams_there(v.global_transform * Vector3(cos(_t * 7.0 + k * 2.1) * packs[id].r, _views[id].level() * (0.3 + 0.35 * k), sin(_t * 7.0 + k * 2.1) * packs[id].r), packs[id].r * 0.5, 1.6 * smoothstep(40.0, 80.0, packs[id].heat))
+				if _puff[id] <= 0.0:
+					_puff.erase(id)
 			if s > 0.05:
 				Grains.at(kitchen).steams_there(v.global_transform * Vector3(0, _views[id].level(), 0), packs[id].r * 0.7, s * 0.7)
 		_views[id].frame(dt, not shut and eye != null and eye.global_position.distance_to(v.global_position) < 6.0)
