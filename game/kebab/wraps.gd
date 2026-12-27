@@ -33,7 +33,7 @@ static func is_bread(it: Item) -> bool:
 
 ## may a skewer be pulled out over this?
 static func takes(it: Item) -> bool:
-	return it != null and it.holders.is_empty() and it.inside == null and it.global_position.y > 0.5 and (is_bread(it) or it.kind == "board" or _is_plate(it))
+	return it != null and it.holders.is_empty() and it.inside == null and (is_bread(it) or it.kind == "board" or _is_plate(it)) and not Item.near_ground(it.global_position, 0.5)
 
 
 static func _is_plate(it: Item) -> bool:

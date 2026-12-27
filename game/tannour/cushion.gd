@@ -58,7 +58,7 @@ func hold_changed() -> void:
 
 
 func _physics_process(dt: float) -> void:
-	if mine() and not freeze and global_position.y < 0.6:    # fell to the ground: back to its peg
+	if mine() and not freeze and Item.near_ground(global_position):    # fell to the ground: back to its peg
 		_lost += dt
 		if _lost > 1.6:
 			_lost = 0.0

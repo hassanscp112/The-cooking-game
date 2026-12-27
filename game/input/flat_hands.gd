@@ -452,7 +452,7 @@ func _keep_looking() -> void:
 		c.yaw += wrapf(atan2(-turned.x, -turned.z) - atan2(-e.x, -e.z), -PI, PI)
 		c.pitch += atan2(turned.y, Vector2(turned.x, turned.z).length()) - atan2(e.y, Vector2(e.x, e.z).length())
 		return
-	var low: bool = not _hit.is_empty() and _hit.position.y - Clearing.high(Vector2(_hit.position.x, _hit.position.z)) < 0.5     # on your way down to the ground
+	var low: bool = not _hit.is_empty() and Item.near_ground(_hit.position, 0.5)     # on your way down to the ground
 	var far: float = ((_hit.position.y if low else c.kitchen.top_at(c.place)) - (c.head.y - by.y)) / g.y
 	if far > 0.0 and far < 2.5:
 		var d := g * far - by
@@ -1594,7 +1594,7 @@ func _put(dt: float) -> void:
 		it.follow(0.0)
 		_let_go_left()
 		cook.kitchen.release(hand())
-		it.laid = _place.origin.y < LOW
+		it.laid = Item.near_ground(_place.origin, LOW)
 		var into := cook.kitchen.vessel_at(it.global_position, it)
 		cook.kitchen.knock(it, into.card.sound if into else "wood", clampf(0.22 + it.mass * 0.16, 0.2, 0.6))
 		hand().squeeze = 0.0
@@ -1678,7 +1678,7 @@ func _find_place(anywhere := false) -> void:
 
 ## its own place, if that is in reach and still free
 func _where_it_was(it: Item) -> bool:
-	if it.one_of_many() or not _near(it.home.origin) or it.home.origin.y < LOW:
+	if it.one_of_many() or not _near(it.home.origin) or Item.near_ground(it.home.origin, LOW):
 		return false
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.collision_mask = Item.LAYER

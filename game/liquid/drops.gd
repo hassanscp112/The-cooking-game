@@ -64,7 +64,7 @@ func splash(at: Vector3, c: Color, strong: float, wide := 0.012, small := 1.0) -
 
 ## soup on the table runs together into one spot instead of a hundred, on the ground into a puddle
 func spill(at: Vector3, c: Color, ml: float) -> void:
-	if at.y < 0.5 and _puddle(at, c, ml):
+	if Item.near_ground(at, 0.5) and _puddle(at, c, ml):
 		return
 	for s in _spots:
 		var d := (s[0] as Vector3).distance_to(at)

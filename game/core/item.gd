@@ -286,7 +286,7 @@ func _physics_process(dt: float) -> void:
 		quiet = 0.0
 		return
 	quiet = quiet + dt if linear_velocity.length_squared() < 0.0004 and angular_velocity.length_squared() < 0.01 else 0.0
-	if global_position.y < 0.6 and global_position.distance_squared_to(home.origin) > 0.09:      # on the ground: anybody can pick it up again. Forgotten there, it comes back
+	if global_position.distance_squared_to(home.origin) > 0.09 and near_ground(global_position):      # on the ground: anybody can pick it up again. Forgotten there, it comes back
 		_lost += dt
 		if _lost > stays():
 			_lost = 0.0
@@ -299,6 +299,11 @@ func _physics_process(dt: float) -> void:
 
 
 var laid := false                # somebody put it down here, it didn't fall
+
+
+## Is that place on the ground or close over it? Outside the camp the ground is up to a few metres higher, so never ask for y alone
+static func near_ground(p: Vector3, up := 0.6) -> bool:
+	return p.y - Clearing.high(Vector2(p.x, p.z)) < up
 
 
 ## So many seconds it may lie on the ground. Where nobody gets at it, only a moment. What was put down there on purpose stays
