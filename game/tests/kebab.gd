@@ -302,7 +302,9 @@ func _lighting() -> void:
 	m.coals.empty()
 	var b: Item = k.thing(Manqal.FIRST + Manqal.BRAND)
 	check("it lies in the camp fire", b.global_position.distance_to(Clearing.FIRE) < 0.8 and b.shelved)
-	await stand(0.62, 2.75, b.global_position)
+	var foot := Vector2(b.global_position.x, b.global_position.z)
+	foot += (foot - Vector2(Clearing.FIRE.x, Clearing.FIRE.z)).normalized() * 0.65
+	await stand(foot.x, foot.y, b.global_position)
 	await click()
 	await wait(0.8)
 	check("takes it out", f.hand().held == b and b.burns())
@@ -1029,7 +1031,7 @@ func _a_guest() -> void:
 	var w := part().wraps
 	var guests: Node = k.get_node("Guests")
 	guests.coming = false
-	var bread: Item = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(0.3, Kitchen.TOP + 0.008, 0.47)))
+	var bread: Item = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(0.5, Kitchen.TOP + 0.008, Places.front("bowls"))))
 	var from := Meat.new()
 	add_child(from)
 	from.made(Manqal.first_mix().copy().take(300.0), 240.0)
