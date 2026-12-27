@@ -151,7 +151,7 @@ func look_again() -> void:
 ## new things on the table?
 func _look_round() -> void:
 	var now := Vector2i(kitchen.items.size(), kitchen.items[-1].id if kitchen.items else -1)
-	if _known == now:
+	if _known == now and _vessels.all(is_instance_valid):       # one can go and another come in the same moment
 		return
 	_known = now
 	_fires = kitchen.get_children().filter(func(n: Node) -> bool: return n.has_method("heat_under"))

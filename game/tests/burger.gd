@@ -659,8 +659,8 @@ func _new_cart() -> void:
 	var salted := patty(Vector3(-0.3, 1.2, -0.5))
 	b._mixed(salted, Mix.new({beef = 100.0, "~salt" = 1.2}, 1.0, 0.6))
 	check("salt from the basin is a taste, not a food", is_equal_approx(Morsels.at(k).of(salted).tastes.get("salt", 0.0), 1.2) and not Morsels.at(k).of(salted).mix.has("~salt"))
-	var there := Griddle.PLACE + Vector3.UP * Griddle.HIGH
-	check("travelers set it up where it stands", (Plugs.all().filter(func(p: RefCounted) -> bool: return p.get("title") == "Burger")[0].gift.stands as Vector3).distance_to(Griddle.PLACE) < 0.001)
+	var there := Places.on_counter("burgers").origin + Vector3.UP * Griddle.HIGH
+	check("travelers set it up where it stands", Plugs.all().filter(func(p: RefCounted) -> bool: return p.get("title") == "Burger")[0].gift.get("counter", "") == "burgers")
 	k.drop_part("Burger")
 	await wait(0.3)
 	check("without it no plate, no iron and no fire", k.thing(Burgers.FIRST) == null and k.thing(Burgers.FIRST + 1) == null and Heat.at(k, there) < 0.05, Heat.at(k, there))

@@ -650,7 +650,7 @@ func _more_or_less_fire() -> void:
 	await look_at_place(func() -> Vector3: return home + Vector3(-0.30, -Embers.TALL, 0.05))
 	await click()
 	await wait(1.5)
-	var off := Vector2(pot.global_position.x - Embers.AT.x, pot.global_position.z - Embers.AT.z).length()
+	var off := Vector2(pot.global_position.x - Embers.BEDS[0].x, pot.global_position.z - Embers.BEDS[0].z).length()
 	check("beside the coals the pot stands half over them", held() == null and off > 0.08 and off < 0.13 and pot.global_basis.y.y > 0.995, [held(), off, pot.global_basis.y.y])
 	check("and gets half the heat", l.fire_under(pot) > 0.3 and l.fire_under(pot) < 0.7, l.fire_under(pot))
 	k.tidy()

@@ -27,6 +27,7 @@ func _ready() -> void:
 	process_priority = 1000
 	if old_table():
 		OnTable.before()
+	_early()
 	get_tree().root.add_child.call_deferred(main)
 	await wait(0.2)
 	k = main.kitchen
@@ -601,3 +602,8 @@ func _coming_back() -> void:
 	var ink: Variant = main.view.ink
 	check("back again you see out of the new cook's eyes, outlines and all", is_instance_valid(ink) and ink.get_parent() == c.camera and c.camera.current)
 	check("and it has hands to work with", f != null and f.cook == c and main.mouse.flat == f)
+
+
+## before the kitchen is built
+func _early() -> void:
+	pass

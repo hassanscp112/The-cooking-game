@@ -80,7 +80,7 @@ func _place(w: PackedStringArray) -> Vector3:
 		"flag":
 			return e.gifts.place(e.gifts.slots[i].id).origin if e.gifts.slots[i] else Vector3.ZERO
 		"lamp":
-			return Evening.LAMPS[i]
+			return Clearing.LAMPS[i]
 	return Vector3(i, 0, float(w[3]))
 
 

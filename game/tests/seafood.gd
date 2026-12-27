@@ -288,9 +288,9 @@ func threaded(n: int, i := 0) -> Array[Food]:
 
 func _threading() -> void:
 	var s := iron()
-	check("the irons stand in their jar", s.shelved and s.global_position.distance_to(Threads.JAR) < 0.65)
-	await stand(1.0, -1.15, Threads.JAR)
-	await aim(Threads.JAR + Vector3.UP * 0.11)
+	check("the irons stand in their jar", s.shelved and s.global_position.distance_to(Places.on_counter("irons").origin) < 0.65)
+	await stand(1.0, -1.15, Places.on_counter("irons").origin)
+	await aim(Places.on_counter("irons").origin + Vector3.UP * 0.11)
 	await click()
 	await wait(0.8)
 	var got := f.hand().held as ThinSkewer
@@ -376,8 +376,8 @@ func _stripping() -> void:
 	for o in all:
 		inside += int(is_instance_valid(o) and k.vessel_at(o.global_position, o) == b)
 	check("all of it is in the bowl", inside == 5, inside)
-	await stand(1.0, -1.15, Threads.JAR)
-	await aim(Threads.JAR + Vector3.UP * 0.11)
+	await stand(1.0, -1.15, Places.on_counter("irons").origin)
+	await aim(Places.on_counter("irons").origin + Vector3.UP * 0.11)
 	await click()
 	await wait(1.2)
 	check("the iron goes back into its jar", f.hand().held == null and s.global_position.distance_to(s.home.origin) < 0.03, s.global_position)
@@ -456,8 +456,8 @@ func _by_finger() -> void:
 	# shrimps
 	var i := iron()
 	var cr: Vector3 = Pantry.lines().shrimp.stands.origin
-	await stand(1.0, -1.15, Threads.JAR)
-	await tap(Threads.JAR + Vector3.UP * 0.11)
+	await stand(1.0, -1.15, Places.on_counter("irons").origin)
+	await tap(Places.on_counter("irons").origin + Vector3.UP * 0.11)
 	await wait(0.9)
 	i = f.hand().held as ThinSkewer
 	check("a tap takes an iron out of the jar", i != null, f.hand().held)

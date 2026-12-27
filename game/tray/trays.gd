@@ -31,7 +31,7 @@ func stand(at: Vector2, turned: float) -> TrayStand:
 ## low table by the fire. Transform3D(): this one isn't there
 static func home(i: int) -> Transform3D:
 	var spot := "tray_%d" % (i + 1)
-	if Places.COUNTER.has(spot):
+	if Places.COUNTER.has(spot) and Places.other.is_empty():     # `other`: only in tests, with the wide cart
 		return Places.on_counter(spot, 0.002)
 	if i == 0 and Places.GROUND.has("low_table"):
 		return Places.at("low_table") * Transform3D(Basis(), Vector3(-0.34, 0.622, -0.01))
