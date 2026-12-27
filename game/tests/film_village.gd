@@ -147,8 +147,13 @@ func _end(v: Dictionary) -> void:
 ## from the green up to the bench, and a look round from there
 func _hill(v: Dictionary) -> void:
 	await walk(_path(v, 0), false, 0.0)
-	await _look(Vector2(1150, -180), 3.4, 0.04)
-	await _look(Vector2(106, 52), 4.0, -0.07)
+	await _look(Vector2(1150, -180), 3.0, 0.04)
+	await _look(Vector2(106, 52), 2.4, -0.07)
+	var from_: float = Day.hour
+	for i in 330:                                              # the evening goes by: lamps, windows, and the shops shut
+		hour(lerpf(from_, 22.2, smoothstep(0.0, 1.0, i / 330.0)))
+		await get_tree().process_frame
+	await _look(Vector2(106, 52), 1.6, -0.07)
 
 
 func _path(v: Dictionary, from_: int) -> Array:
@@ -195,3 +200,31 @@ func stills(more: Array) -> void:
 		print("LOAD %s: %d draws, %d triangles" % [w[0], RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 		RenderingServer.render_loop_enabled = false
+
+
+## what the village costs a slow machine in every frame, without drawing: cost
+func cost(_more: Array) -> void:
+	var v: Village = get_tree().root.find_child("Village", true, false)
+	var parts := {village = v, sounds = v.find_child("Sounds", true, false), market = get_tree().root.find_child("Market", true, false), villagers = get_tree().root.find_child("Villagers", true, false)}
+	for p: Array in [["at the counter", 0.0, -1.4, Vector2(0, 5)], ["at the gate", 18.0, 30.0, Vector2(24, 40)], ["on the street", 88.0, 53.5, Vector2(110, 46)], ["in the grocery", _house("grocery", Vector2(-1.0, 0.6)).x, _house("grocery", Vector2(-1.0, 0.6)).y, _house("grocery", Vector2(1.2, -1.2))]]:
+		await put(p[1], p[2], p[3])
+		await frames(60)
+		var says := "COST %s: " % p[0]
+		for n: String in parts:
+			var node: Node = parts[n]
+			if node == null or not node.has_method("_process"):
+				continue
+			var most := 0
+			var all := 0
+			for i in 120:
+				var t := Time.get_ticks_usec()
+				node._process(1.0 / 60.0)
+				t = Time.get_ticks_usec() - t
+				most = maxi(most, t)
+				all += t
+			says += "%s %.2f ms, at most %.2f   " % [n, all / 120000.0, most / 1000.0]
+		var whole := 0.0
+		for i in 60:
+			await get_tree().process_frame
+			whole += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0 / 60.0
+		print(says + "whole frame %.1f ms" % whole)

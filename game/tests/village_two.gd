@@ -48,8 +48,10 @@ func _do(line: String) -> void:
 			var way := []
 			for p: Array in _ways[" ".join(w.slice(2 if back else 1))]:
 				way.append(Vector2(p[0], p[1]))
-			if back:
+			if back:                                             # home is the free ground before the camp: at the fire guests stand in the way
 				way.reverse()
+				while way[-1].y < 9.0:
+					way.pop_back()
 			if not back:                                          # between the counter and the road stand stations and guests: from the free ground before the camp
 				while way[0].y < 9.0:
 					way.pop_front()
