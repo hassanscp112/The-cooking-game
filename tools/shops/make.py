@@ -49,6 +49,22 @@ def thin(v, u, c, w, t, off, small=None):
     return v, u, c, w, t
 
 
+def within_reach(b):
+    """a basket or a sack is a solid drum. Where something in it is for sale the drum ends just under that, else a hand meets the drum first"""
+    out = []
+    for o in b.solid:
+        o = list(o)
+        if o[0] == 'drum':
+            m, r, half = np.array(o[1], float), float(o[2]), float(o[3])
+            low, top = m[1] - half, m[1] + half
+            for k, (a, _) in b.marks.items():
+                if k.startswith('ware_') and np.hypot(a[0] - m[0], a[2] - m[2]) < r and low + .05 < a[1] < top + .03:
+                    top = min(top, a[1] - .03)
+            o[1], o[3] = [round(float(v), 4) for v in (m[0], (low + top) / 2, m[2])], round(float(top - low) / 2, 4)
+        out.append(o)
+    return out
+
+
 def make(name, quick, glb):
     t0 = time.time()
     b = rooms.ALL[name]()
@@ -78,7 +94,7 @@ def make(name, quick, glb):
         V, UV, C, W, TR = corners(P, U, B, T, S, L)
         glb.add('Water', V, np.zeros_like(V) + [0, 1, 0], UV, TR, glb.material('water'), colours=C, uv2=W)
     print('%-8s %6d made, %6d for the light, %6d ever seen, %6d left, %6d corners, %.0f s' % (name, raw, full, can, len(tri), len(v), time.time() - t0), flush=True)
-    return dict(marks={k: [[round(float(x), 4) for x in a], round(d, 2)] for k, (a, d) in b.marks.items()}, solid=b.solid, show=b.show, tops=b.tops,
+    return dict(marks={k: [[round(float(x), 4) for x in a], round(d, 2)] for k, (a, d) in b.marks.items()}, solid=within_reach(b), show=b.show, tops=b.tops,
                 lamps=[dict(at=[float(x) for x in q.at], power=float(q.power), kind=q.kind) for q in b.lamps],
                 inside=[2 * b.w, 2 * b.d], high=b.h['high'], ridge=b.h['ridge'])
 
