@@ -201,6 +201,9 @@ class Kid extends Neighbour:
 		tired = 0.2
 		hurry = 1.0
 
+	func _goes_with(who: Villager) -> bool:
+		return who == chase.both[1 - me]
+
 	func _drives_it(n: float) -> bool:
 		return posmod(int(n), 2) == me
 

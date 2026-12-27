@@ -197,7 +197,7 @@ func _process(dt: float) -> void:
 	_glance = maxf(0.0, _glance - dt)
 	if _more > 0.0:                                                      # the last coin fell a while ago, and it isn't paid
 		_more -= dt
-		if _more <= 0.0:
+		if _more <= 0.0 and not closed:
 			short()
 	super(dt)
 	_hangs_rope()
