@@ -177,6 +177,8 @@ def height(q, feet=True):
     w = water(q)
     deep = .42 * step(.05, -.7, w)
     h = np.where(w < 0, WET - deep, np.minimum(h, WET + .10 + np.maximum(w, 0) * .62 + 6. * step(1.6, 4.5, w)))
+    o = L['dip']                                                  # a flat stone at the brook, a bucket's reach over the water
+    level(box(q, o['at'], [.50, .42], o['turn']), o['high'], .7)
     # near the camp's gate it is the camp's own ground
     a = ahead(q)
     k = 1 - step(SEAM + 1., SEAM + 7., a)

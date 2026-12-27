@@ -291,7 +291,9 @@ def lines(p):
 
 
 def risers(p):
-    """the stepped passage and the lane's first metres: flat stones as treads"""
+    """the stepped passage and the lane's first metres: flat stones as treads. And the stone at the brook where water is fetched"""
+    o = at.L['dip']
+    slab(p['stone'], up3(o['at'][0], o['high'] - .05, o['at'][1]), [1.05, .16, .90], np.radians(o['turn']))
     s = np.arange(.3, at.steps.s[-1] - .2, .62)
     g = np.random.default_rng(9)
     for x in s:

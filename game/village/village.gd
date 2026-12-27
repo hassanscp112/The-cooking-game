@@ -24,7 +24,8 @@ func _ready() -> void:
 	var skin := PackedVector3Array()
 	_insides()
 	for n: MeshInstance3D in place.get_children():
-		if shops.has(String(n.name).trim_prefix("Floor_")):       # stood in for the inside until it was there
+		if n.name.begins_with("Floor_"):                          # only to stand and lie on
+			skin.append_array(n.mesh.get_faces())
 			continue
 		var one := MeshInstance3D.new()
 		one.name = n.name
@@ -76,6 +77,7 @@ func _solid(skin: PackedVector3Array) -> void:
 	b.collision_mask = 0
 	var s := ConcavePolygonShape3D.new()
 	s.set_faces(skin)
+	s.backface_collision = true                                # the shops' walls have their inner side from game/shops/
 	var c := CollisionShape3D.new()
 	c.shape = s
 	b.add_child(c)

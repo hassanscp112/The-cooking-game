@@ -12,7 +12,7 @@ import houses
 import plan as at
 import things
 from kit import Glb, Shape, mat4, step, store
-from shapes import Pile, wears
+from shapes import Pile, slab, wears
 
 OUT = sys.argv[1]
 os.makedirs(OUT, exist_ok=True)
@@ -26,8 +26,6 @@ bars = []
 parts = []                                                     # [name, pile, where]
 lamps = []
 stops, low = [], []
-counters = []                                                   # until the shops' own insides are there
-at_world = lambda m, q: [round(float(x), 3) for x in m[:3, :3] @ q + m[:3, 3]]
 
 
 def put(name, pile, m=None):
@@ -98,16 +96,10 @@ for n, h in at.HOUSES.items():
     turn = np.radians(h['turn'])
     m = mat4(h['at'][0], h['high'], h['at'][1], turn)
     put('House_' + n, houses.ALL[n](h), m)
-    if h.get('shop'):                                              # a plain floor until the shops' own insides are there
+    if h.get('shop'):                                              # nobody sees this floor, but what falls down in a shop lies on it
         p = Pile()
         w, d = np.array(h['inside']) / 2 + h['wall'] * .98
-        from shapes import slab
         slab(p['stone'], [0, -.05, 0], [2 * w, .10, 2 * d])
-        x, z, a = h['keeper']
-        a = np.radians(a)
-        slab(p['wood'], [x + np.sin(a) * .95, .475, z + np.cos(a) * .95], [2.2, .95, .55], a)
-        m0, sd = np.array([x + np.sin(a) * .95, .80, z + np.cos(a) * .95]), np.array([np.cos(a), 0, -np.sin(a)]) * .85
-        counters.append(dict(house=n, a=at_world(m, m0 - sd), b=at_world(m, m0 + sd), r=.30))
         put('Floor_' + n, p, m)
 p, m = things.bridge()
 put('Bridge', p, m)
@@ -154,8 +146,14 @@ for h in at.L['houses']:
     e['at'] = r3([h['at'][0], h['high'], h['at'][1]])
     hs.append(e)
 yy = lambda p: r3([p[0], float(at.height([p[:2]])[0]), p[1]])
-info = dict(gate=r3(at.GATE['at']), out=r3(at.GATE['out']), ours=at.OURS, seam=at.SEAM, level=at.WET, ground=ground, walk=walk, houses=hs, counters=counters, bars=[dict(a=r3(a), b=r3(b), r=r) for a, b, r in bars], circles=[r3([t[1], t[3], .62 * t[5]]) for t in at.TREES if at.bounds([[t[1], t[3]]])[0] < 2.5] + [r3(e) for e in rounds], trees=[[t[0], *r3(t[1:6]), 0] for t in at.TREES],
-            seats=[dict(at=yy(s), face=round(np.radians(s[2]), 3), high=s[3]) for s in at.L['seats']], loops={k: [yy(p) for p in l] for k, l in at.L['loops'].items()}, raking=yy(at.L['raking']),
+DOOR = dict(keeper=-.325, sleeper=1.35, bees=0., two=-2.05, washer=-1.15)      # where in their front the homes have their doors
+doors = {}
+for n, x in DOOR.items():
+    h = at.HOUSES[n]
+    q = at.outof(h['at'], h['turn'], [[x, (h['round'] if 'round' in h else h['inside'][1] / 2) + h['wall'] + .55]])[0]
+    doors[n] = dict(at=yy(q), face=round(np.radians(h['turn'] + 180), 3))
+info = dict(gate=r3(at.GATE['at']), out=r3(at.GATE['out']), ours=at.OURS, seam=at.SEAM, level=at.WET, ground=ground, walk=walk, houses=hs, bars=[dict(a=r3(a), b=r3(b), r=r) for a, b, r in bars], circles=[r3([t[1], t[3], .62 * t[5]]) for t in at.TREES if at.bounds([[t[1], t[3]]])[0] < 2.5] + [r3(e) for e in rounds], trees=[[t[0], *r3(t[1:6]), 0] for t in at.TREES],
+            seats=[dict(at=yy(s), face=round(np.radians(s[2]), 3), high=s[3]) for s in at.L['seats']], loops={k: [yy(p) for p in l] for k, l in at.L['loops'].items()}, raking=yy(at.L['raking']), doors=doors, water=dict(at=yy(at.L['dip']['at']), face=round(np.radians(at.L['dip']['turn']), 3), level=at.WET),
             road=[r3([*p]) for p in at.road.point(np.arange(0, at.road.s[-1], .8))], oven=r3([at.L['oven']['at'][0], at.L['oven']['high'], at.L['oven']['at'][1]]))
 json.dump(info, open(os.path.join(OUT, 'village.json'), 'w'), separators=(',', ':'))
 print('%.1f s' % (time.time() - t0))

@@ -15,6 +15,8 @@ func _ready() -> void:
 	cam.make_current()
 	for c in a[1].split(";"):
 		var w := c.strip_edges().split(" ", false)
+		if w.is_empty():
+			continue
 		match w[0]:
 			"hour":
 				Day.hour = float(w[1])

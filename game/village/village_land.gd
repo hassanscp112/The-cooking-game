@@ -52,9 +52,6 @@ const TOO_HIGH := 0.7                                        # what stands highe
 static func _furnish(h: Dictionary) -> void:
 	var file := "res://shops/%s.json" % h.name
 	if not ResourceLoader.exists(file):
-		for b: Dictionary in _info.counters:
-			if b.house == h.name:
-				_file_bar(b)
 		return
 	var stands := house(h)
 	for s: Array in (load(file) as JSON).data.solid:

@@ -57,15 +57,15 @@ def half(h):
     return np.array(h['inside']) / 2 + h['wall']
 
 
-# ------------------------------------------------------------ the three shops
+# ------------------------------------------------------------ the three shops: their shells only. From the inner face of the walls inwards everything comes from tools/shops
 def butcher(h):
     """the cold house: thick field stone half dug into the slope, a sod of grass for a hood, pulled down so far that no sun comes in"""
     p, (w, d) = Pile(), half(h)
     r = Hood(gable(w, d, 2.15, 1.95, 1.15, .55, .42, 1.75, .25, .0, (1.5, -.1, .4), .10, .12), 15, 17, .40, .07, 3)
     r.put(p['grass'], p['earth']), r.hem(p['straw'], .17)
     hangs(p, r)
-    rect_walls(p['field'], h, r.under, low=-1.6, jambs=p['field'])
-    stack(p['field'], (w - .7, -d + .9), 2.2, 4.75, .46, .32, 5, (.1, -.05))
+    rect_walls(p['field'], h, r.under, None, False, low=-1.6, jambs=p['field'])
+    stack(p['field'], (w - .7, -d + .9), 3.0, 4.75, .46, .32, 5, (.1, -.05))
     post(p['beam'], up3(-w - .20, -.05, d + .60), up3(-w - .10, 2.35, d + .42), .11, 1)
     post(p['beam'], up3(w + .18, -.6, d + .60), up3(w + .08, 2.35, d + .42), .12, 2)
     p.stops += [[up3(-w - .20, 0, d + .60), .13, None], [up3(w + .18, 0, d + .60), .14, None]]
@@ -91,7 +91,7 @@ def grocery(h):
     r = Hood(gable(w, d, 2.30, 3.0, 1.75, .65, .5, 1.28, -.35, .05, (2.2, .55, -.9), .45, .06, .22, .10), 21, 19, .32, .06, 7)
     r.put(p['straw']), r.hem(p['straw'])
     hangs(p, r)
-    rect_walls(p['plaster'], h, r.under, jambs=p['beam'], foot=p['field'])
+    rect_walls(p['plaster'], h, r.under, None, False, jambs=p['beam'], foot=p['field'])
     for x in (-3.44, -1.25, .35, 3.05, 3.42):                      # uprights only, nothing crosses them
         beam(p['beam'], up3(x, .1, d + .02), up3(x, float(r.under(x, d)) + .05, d + .02), .17, .09)
     beam(p['wood'], up3(2.95, .86, d + .24), up3(.45, .86, d + .24), .50, .07)
@@ -118,13 +118,13 @@ def grocery(h):
         post(p['wood'], a + [0, 0, z], b + [0, 0, z * .85], .035, 3, 5)
     for t in np.linspace(.08, .94, 11):
         post(p['wood'], a + (b - a) * t + [0, 0, -.23], a + (b - a) * t + [0, 0, .23], .02, 4, 4)
-    stack(p['field'], (-w + .9, -d + .8), 2.4, 5.6, .38, .25, 9, (-.12, 0))
+    stack(p['field'], (-w + .9, -d + .8), 3.5, 5.6, .38, .25, 9, (-.12, 0))
     x, z, rr = h['tree']                                             # the tree: its trunk stands inside, the crown is over the roof
-    trunk = [up3(x, -.3, z), up3(x + .03, 1.2, z - .02), up3(x - .10, 2.6, z), up3(x + .06, 4.2, z + .10), up3(x + .35, 5.8, z + .05)]
+    trunk = [up3(x - .02, 3.0, z + .02), up3(x, 3.6, z + .06), up3(x + .06, 4.3, z + .10), up3(x + .35, 5.8, z + .05)]
     bark = lambda q, t, k: np.tile(ONE, (len(q), 1))
-    tube(p['bark'], trunk, [rr * 1.18, rr, rr * .92, rr * .74, rr * .5], 9, 2., bark, .06, 5)
+    tube(p['bark'], trunk, [rr * .88, rr * .82, rr * .74, rr * .5], 9, 2., bark, .06, 5)
     g = np.random.default_rng(8)
-    top = trunk[3]
+    top = trunk[2]
     for k, (ax, rx, ry) in enumerate(((.3, 2.0, 2.0), (1.6, 1.8, 2.4), (2.7, 2.2, 1.7), (3.9, 1.9, 2.2), (5.2, 2.0, 1.8))):
         e = top + [np.cos(ax) * rx, ry, np.sin(ax) * rx]
         tube(p['bark'], [top + [0, -.3 + .3 * (k % 2), 0], (top + e) / 2 + [0, .25, 0], e], [.24, .15, .06], 6, 2., bark, .06, 20 + k, close=True)
@@ -145,7 +145,7 @@ def gear(h):
     r = Hood(gable(w, d, 2.85, 3.2, 2.5, .8, .55, 1.38, .4, .0, (2.6, .20, 1.6), .75, .05, .25, .15), 21, 21, .24, .05, 11)
     r.put(p['wood']), r.hem(p['copper'], .13)
     hangs(p, r)
-    rect_walls(p['wood'], h, r.under, jambs=p['beam'], foot=p['field'])
+    rect_walls(p['wood'], h, r.under, None, False, jambs=p['beam'], foot=p['field'])
     for x in (-w + .1, -2.55, .75, 1.65, 3.75, w - .1):
         beam(p['beam'], up3(x, .1, d + .03), up3(x, float(r.under(x, d)) + .05, d + .03), .22, .10)
     g = np.random.default_rng(4)
@@ -157,7 +157,7 @@ def gear(h):
             disc(p['copper' if g.random() < .6 else 'iron'], m + r.n[i, k] * (.05 + .03 * ((i + k) % 2)), r.n[i, k], .30 + .16 * g.random(), .05, 9, g.random() * 6)
     m = up3(3.6, 0, -2.75)                                          # the kettle: belly, spout with the smoke, lid
     y0 = 4.35
-    ring = [(.34, y0 - 1.2), (.36, y0), (.80, y0 + .15), (.98, y0 + .55), (.86, y0 + 1.0), (.46, y0 + 1.28), (.40, y0 + 1.34), (.50, y0 + 1.40), (.16, y0 + 1.62), (.12, y0 + 1.80)]
+    ring = [(.34, y0 - .35), (.36, y0), (.80, y0 + .15), (.98, y0 + .55), (.86, y0 + 1.0), (.46, y0 + 1.28), (.40, y0 + 1.34), (.50, y0 + 1.40), (.16, y0 + 1.62), (.12, y0 + 1.80)]
     tube(p['copper'], [m + [0, y, 0] for _, y in ring], [q for q, _ in ring], 11, 2., lambda q, t, k: np.tile(ONE, (len(q), 1)), 0., 1, start=[1, 0, 0], close=True)
     tube(p['copper'], [m + [.8, y0 + .45, .1], m + [1.35, y0 + .75, .15], m + [1.55, y0 + 1.35, .15], m + [1.8, y0 + 1.7, .15]], [.22, .17, .13, .16], 8, 2., lambda q, t, k: np.tile(ONE, (len(q), 1)), 0., 2)
     beam(p['beam'], up3(.05, float(r.under(0., d + 1.2)) - .08, d + 2.05), up3(.05, float(r.under(0., d + .2)) - .08, d - .4), .20, .24)      # the hoist: a beam under the peak
@@ -219,6 +219,7 @@ def quad_side(p, x, y, z, w, h):
 
 def hangs(p, *hoods):
     from scipy.ndimage import zoom
+    p.hood = hoods[0]                                                # for the shops: ALL['grocery'](HOUSES['grocery']).hood.under(x, z) is how high its roof is from inside
     p.low += [zoom(k, (4, 4, 1), order=1).reshape(-1, 3) for r in hoods for k in (r.inn, r.out)]
 
 
