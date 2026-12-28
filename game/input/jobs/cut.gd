@@ -190,7 +190,9 @@ func _choose(food: Food) -> void:
 		var b := long.normalized().cross(Vector3.UP)
 		var off := ahead.signed_angle_to(b, Vector3.UP)
 		off = wrapf(off, -0.80, PI - 0.80)                       # a blade cuts the same both ways round
-		_blade = ahead.rotated(Vector3.UP, minf(off, 1.50))
+		if off > 1.50:                                           # neither way is quite square then: the one that is nearer to it
+			off = 1.50 if off - 1.50 < PI - 0.80 - off else -0.80
+		_blade = ahead.rotated(Vector3.UP, off)
 
 
 ## A carrot that points at you is turned across the board first, your left hand on it. So going to the side always means the next slice, and

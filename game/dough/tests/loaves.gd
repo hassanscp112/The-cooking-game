@@ -477,7 +477,7 @@ func _opens() -> void:
 func _slices() -> void:
 	clear()
 	await stand()
-	var b := bread(420.0, 0.24, 1.0, 90.0)
+	var b := bread(420.0, 0.24, 1.0, rad_to_deg(Places.line("end_left")[1]))
 	await wait(0.3)
 	await knife()
 	await look(b.global_transform * Vector3(0, b.build.half.y * 2.0, 0) - k.my_cook().facing().x * 0.08)

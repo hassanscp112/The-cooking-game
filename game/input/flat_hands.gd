@@ -1721,6 +1721,8 @@ func _pushed(dt: float, h: Hand, t: Transform3D, part := 1.0) -> Transform3D:
 		if most.length_squared() < 0.000001:
 			break
 		by += most * 1.05
+	if h.held and state == WORK and by.y > 0.0:                  # an edge has to come down on to the board, or it never gets through a loaf
+		by.y -= minf(by.y, TOUCHES)
 	by = by.limit_length(PUSH)
 	var on := cook.global_frame().basis
 	var now: Vector3 = on * k.push
@@ -1735,6 +1737,7 @@ func _in_the_way(it: Item) -> bool:
 
 
 const PUSH := 0.12               # metres at most
+const TOUCHES := 0.008             # so far a tool at work may be in what lies under it: metres
 var _thin: CapsuleShape3D
 var _begun_at: Variant           # the station the work began on
 

@@ -56,6 +56,11 @@ func before(it: Item) -> bool:
 	return Peel.carries(it)
 
 
+## the blade goes right under a bread and through the mouth of the oven, close to the clay
+func knows_its_way() -> bool:
+	return _busy
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	var p := held as Peel
 	var o := _oven()
