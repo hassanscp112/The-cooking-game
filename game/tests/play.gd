@@ -264,6 +264,10 @@ func _do(c: String) -> void:
 		"untilout":                                              # until the connection is noticed to be gone
 			while Net.online:
 				await get_tree().process_frame
+		"untilsaid":                                             # untilsaid WORD: until that stands in the line at the top
+			while not w[1] in main.hud._toast.text:
+				await get_tree().process_frame
+			print("SAID ", main.hud._toast.text)
 		"untilcode":
 			while Net.code == "":
 				await get_tree().process_frame

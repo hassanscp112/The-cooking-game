@@ -62,7 +62,7 @@ Signing is the same as before. `fit.py` changes one place in the add-on, which d
 
 ## Test
 
-    tests/far_two.sh           # three players on a pretended internet that is late, shuffles and loses packets
+    tests/far_two.sh           # three players on a pretended internet that is late, shuffles and loses packets. `older`: somebody with another version knocks, and both sides are told
 
     tests/epic_real.sh         # three players over Epic's real service; needs the keys. Also `sleep`: one freezes and comes back, and `early`: one joins the moment the menu is there
     tests/steam_two.sh         # three players on a pretended Steam (tests/steam_stand_in.gd): together, cut, wrong

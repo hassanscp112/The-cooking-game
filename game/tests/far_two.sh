@@ -4,11 +4,12 @@
 #   tests/far_two.sh cut        the internet breaks off for a friend, who comes back by themselves; then the host does goodbye
 #   tests/far_two.sh slow       a weak phone stands still for 12 s while it builds the kitchen, and is not thrown out;
 #                               then its line breaks, and it is back before the host noticed: once, not as two cooks
+#   tests/far_two.sh older      two friends with another version, by code and over Wi-Fi: both sides are told, nobody gets in
 #   tests/far_two.sh wrong      wrong codes, no internet, and a host without internet whom Wi-Fi friends still reach
-# Without a word: all four, one after the other. Needs `godot` on the path; about 25 seconds each.
+# Without a word: all five, one after the other. Needs `godot` on the path; about 25 seconds each.
 cd "$(dirname "$0")/.."
 export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
-if [ -z "$1" ]; then for t in together cut slow wrong; do "tests/$(basename "$0")" $t || exit 1; done; exit 0; fi
+if [ -z "$1" ]; then for t in together cut slow older wrong; do "tests/$(basename "$0")" $t || exit 1; done; exit 0; fi
 T=$(mktemp -d); mkdir "$T/signs"
 export COOKING_FAR=res://tests/far_stand_in.gd COOKING_SIGNS="$T/signs"
 play() { timeout 60 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
@@ -59,6 +60,15 @@ slow)
 	wait
 	for i in 1 2 3; do need a "NET $i .*cooks 2 .*far1"; need b "NET $i .*online true .*cooks 2"; done
 	[ "$(grep -c "LINE CUT" "$T/b")" = 1 ] || bad b "the line should break once, by itself never"
+	;;
+older)
+	play "start; untilsaid Bo; untilsaid Cy; wait 1; net 3; wait 2" a &
+	sleep 0.5
+	COOKING_VERSION=hands-0 HOSTNAME=Bo play "wait 1; joinsign; wait 5; net 1" b &
+	COOKING_VERSION=hands-0 HOSTNAME=Cy play "wait 8; join 127.0.0.1; wait 3; net 1" c &
+	wait
+	need a "SAID Bo needs the same version of the game."; need a "SAID Cy needs"; need a "NET 3 hosting true .*cooks 1 .*near0.*far0"
+	for f in b c; do need $f "NET 1 .*online false .*note 'Both need the same version of the game.'"; done
 	;;
 wrong)
 	COOKING_OFFLINE=1 play "start; wait 2; net 1; until 2; wait .8; net 2; wait 3" a &
