@@ -2055,55 +2055,145 @@ func _carry(dt: float, goal: Transform3D, time: float, loose := false) -> void:
 	_place_hands(_kept_out(dt, h, t) if state == CARRY and not _posing or state == HURL else _pushed(dt, h, t))
 
 
-var _lift := 0.0                 # so much higher a tray is taken past a ladle that leans in a pot, and how much longer that counts, seconds
+var _lift := 0.0                 # so high a tray is taken past a ladle that leans in a pot, and how much longer that counts, seconds
 var _lift_for := 0.0
+var _plan := 0.0
+var _grazes := 0.0              # so often it touches a post that way
 var _lift_from := Transform3D()  # where that began
+var _first := 0                  # and which way first: 0 straight there, 1 to the side, 2 towards you or away from you
 
-## A tray on its way to `goal` with a ladle between: first up, then across, then down again. Else the ladle would go through your arm
+## A tray on its way to `goal` with a ladle between: first up, then across, then down again. Else the ladle would go through your arm.
+## Lined up first it often fits past without going up, and between a tripod's poles there is more room further down
 func _over_what_sticks_out(dt: float, it: Item, goal: Transform3D) -> Transform3D:
 	var now := it.global_transform.orthonormalized()
 	var way := goal.origin - now.origin
 	_lift_for -= dt
-	if Vector2(way.x, way.z).length() > 0.06 and way.length() < 1.2:
-		for up: float in [0.0, 0.08, 0.14, 0.20, 0.26]:
-			var free := true
-			for i in 10:                                       # close enough together that no handle fits between two of them
-				var along := 0.08 + 0.095 * i
-				var t := now.interpolate_with(goal, along)
-				t.origin.y = lerpf(now.origin.y, goal.origin.y, along) if up == 0.0 else maxf(now.origin.y, goal.origin.y) + up
-				if _on_a_ladle(it, t):
-					free = false
+	_plan -= dt
+	if _plan <= 0.0 and Vector2(way.x, way.z).length() > 0.06 and way.length() < 1.2 and _ladles_about(now.origin.lerp(goal.origin, 0.5)):
+		_plan = 0.06                                              # now and then is enough, a phone feels it
+		var least := INF
+		var best := [0.26, 0]
+		var free := nearer_to_you(it, goal)
+		for up: float in [0.0, 0.08, 0.14, 0.20, 0.26] if _lift_for <= 0.0 else []:
+			var high := _high(it, now, goal, up)
+			var from := Transform3D(now.basis, Vector3(now.origin.x, high.origin.y, now.origin.z))
+			for first in 3:
+				var posts := _past(it, now, free, 0, least) if up == 0.0 and first == 0 else _past(it, from, high, first, least)
+				if posts < least:
+					least = posts
+					best = [up, first]
+				if least == 0.0:
 					break
-			if free or up == 0.26:
-				if up > 0.0:
-					if _lift_for <= 0.0:                          # said once for each way
-						_lift = maxf(now.origin.y, goal.origin.y) + up
-						_lift_from = now
-					_lift_for = 0.08
+			if least == 0.0:
 				break
+		if _lift_for > 0.0:                                      # said once for each way: on, till it can go straight there
+			_lift_for = 0.10 if _past(it, now, free, 0, INF) > _grazes else _lift_for
+		elif best[0] > 0.0 or best[1] > 0:
+			_lift = maxf(now.origin.y, goal.origin.y) + float(best[0])
+			_lift_from = now
+			_first = best[1]
+			_grazes = least if least < INF else 0.0
+			_lift_for = 0.10
 	if _lift_for <= 0.0:
 		return goal
-	var t := goal
-	t.origin.y = _lift
+	var t := _high(it, now, goal, _lift - maxf(now.origin.y, goal.origin.y))
 	if now.origin.y < _lift - 0.03:                           # not across before it is high enough
 		t.origin.x = _lift_from.origin.x                      # where it was, not where it is: a goal that runs along with the hand makes it overshoot
 		t.origin.z = _lift_from.origin.z
+		t = nearer_to_you(it, t)
+	elif _first > 0:
+		var corner := _corner(_lift_from.origin, t.origin, _first)
+		var side := cook.facing().x if _first == 1 else cook.facing().z
+		if absf((now.origin - corner).dot(side)) > 0.05:
+			t.origin = Vector3(corner.x, _lift, corner.z)
 	return t
 
 
-func _on_a_ladle(it: Item, t: Transform3D) -> bool:
+## Over `goal`, this much higher. So high up a tripod's poles are closer together: then nearer to you, till nothing of it is in one
+func _high(it: Item, now: Transform3D, goal: Transform3D, up: float) -> Transform3D:
+	var t := goal
+	t.origin.y = maxf(now.origin.y, goal.origin.y) + up
+	return nearer_to_you(it, t)
+
+
+func nearer_to_you(it: Item, t: Transform3D) -> Transform3D:
+	for i in 15:
+		if not _in_a_post(it, t):
+			return t
+		t.origin += cook.facing().z * 0.02
+	return t
+
+
+func _corner(from: Vector3, to: Vector3, first: int) -> Vector3:
+	var side := cook.facing().x if first == 1 else cook.facing().z
+	return from + side * (to - from).dot(side)
+
+
+## INF: a ladle is in the way. Else how often it touches something that stands there for good. More than `most` doesn't matter
+func _past(it: Item, now: Transform3D, goal: Transform3D, first: int, most: float) -> float:
+	var corner := _corner(now.origin, goal.origin, first)
+	var turn := now.origin.distance_to(corner) / maxf(0.01, now.origin.distance_to(corner) + corner.distance_to(goal.origin)) if first > 0 else 0.0
+	var posts := 0.0
+	for i in 10:                                               # close enough together that no handle fits between two of them
+		var along := 0.08 + 0.095 * i
+		var t := now.interpolate_with(goal, along)
+		if first > 0:
+			t.origin = now.origin.lerp(corner, along / turn) if along < turn else corner.lerp(goal.origin, (along - turn) / maxf(0.01, 1.0 - turn))
+		if _on_a_ladle(t):
+			return INF
+		posts += float(i % 2 == 1 and _in_a_post(it, t))
+		if posts >= most:
+			return INF
+	return posts
+
+
+## would it be in anything that stands there for good?
+func _in_a_post(it: Item, t: Transform3D) -> bool:
+	if _flat_box == null:
+		_flat_box = BoxShape3D.new()
+	var ends: Vector2 = it.card.ends if it.card.has("ends") else Vector2(it.wide(), it.wide())
+	_flat_box.size = Vector3(ends.x * 2.0 + 0.03, 0.05, ends.y * 2.0 + 0.02)
 	var q := PhysicsShapeQueryParameters3D.new()
-	q.collision_mask = Item.CARRIED
-	q.exclude = _own()
-	q.margin = 0.03
+	q.collision_mask = 1
+	q.margin = 0.02
+	q.shape = _flat_box
+	q.transform = t.translated_local(Vector3.UP * 0.02)
+	return not _space().intersect_shape(q, 1).is_empty()
+
+
+var _flat_box: BoxShape3D
+var _by_ladle: PhysicsShapeQueryParameters3D
+
+
+## does anything lean or stand in a pot round here? Mostly not, and then nobody has to look for a way
+func _ladles_about(p: Vector3) -> bool:
 	if _palm == null:
 		_palm = SphereShape3D.new()
 		_palm.radius = 0.05
-	q.shape = _palm
+	if _round_here == null:
+		_round_here = SphereShape3D.new()
+		_round_here.radius = 0.80
+	_by_ladle = PhysicsShapeQueryParameters3D.new()
+	_by_ladle.collision_mask = Item.CARRIED
+	_by_ladle.exclude = _own()
+	_by_ladle.margin = 0.03
+	_by_ladle.shape = _round_here
+	_by_ladle.transform.origin = p
+	var any := not _space().intersect_shape(_by_ladle, 1).is_empty()
+	_by_ladle.shape = _palm
+	return any
+
+
+var _round_here: SphereShape3D
+
+
+func _on_a_ladle(t: Transform3D) -> bool:
 	for g: Hand in [hand(), other()]:
+		var palm := t * g.use.origin
+		var back := (cook.shoulder(g.side) - palm).normalized()   # the arm finds its way past it by itself, see Hand._round()
 		for along: float in [0.0, 0.08, 0.17]:
-			q.transform = Transform3D(Basis(), t * g.use.origin + g.shown.basis.z.normalized() * along)
-			if _space().intersect_shape(q, 1):
+			_by_ladle.transform.origin = palm + back * along
+			if _space().intersect_shape(_by_ladle, 1):
 				return true
 	return false
 

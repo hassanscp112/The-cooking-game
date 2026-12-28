@@ -13,6 +13,7 @@ const WRIST := Vector3(0, 0, 0.054)
 const FORE := 0.276              # wrist to elbow, metres
 const UPPER := 0.31
 const BENDS := 1.15              # radians: so far a wrist bends
+const GIVES := 0.60              # and so far the hand turns with it at the edge of something held with both, see _gives
 const CUFF := 0.142              # so far behind the middle of the hand the cuff ends and the sleeve begins
 const SLIM := [0.044, 0.034, 0.034]            # `sleeve` of your own arms
 
@@ -411,7 +412,7 @@ func _beside_it(dt: float, at: Transform3D) -> Transform3D:
 func _gives(dt: float, g: Transform3D) -> Transform3D:
 	var d := cook.facing() * _go
 	var axis := g.basis.z.cross(d)
-	_give = lerpf(_give, clampf(g.basis.z.angle_to(d) - 0.95, 0.0, 0.60), 1.0 - exp(-dt * 10.0))
+	_give = lerpf(_give, clampf(g.basis.z.angle_to(d) - 0.95, 0.0, GIVES), 1.0 - exp(-dt * 10.0))
 	if _give < 0.001 or axis.length() < 0.05:
 		return g
 	var b := Basis(axis.normalized(), _give) * g.basis
@@ -419,6 +420,11 @@ func _gives(dt: float, g: Transform3D) -> Transform3D:
 
 
 var _give := 0.0
+
+
+## so far it would still turn there
+func _spare() -> float:
+	return GIVES - _give if held and held.card.has("two") and not steers else 0.0
 
 
 func _about(dt: float, at: Transform3D) -> Transform3D:
@@ -716,7 +722,7 @@ func _elbow_room(dt: float) -> void:
 	_feel -= dt
 	if _feel <= 0.0:
 		_feel = 0.12
-		_tight = _is_tight(w)
+		_tight = not _sticks.is_empty() or _is_tight(w)          # who goes round a ladle mustn't end up in the tripod's leg
 	var idle := held == null and mood == "rest" and not _tight
 	if _cold:
 		_cold = false
@@ -791,7 +797,7 @@ func _price(wr: Vector3, d: Vector3, s: Vector3, by_itself: Vector3, table: Tabl
 				var w := (all * Grips.keep_out(_bar, all.inverse() * t, (all.inverse() * flat).normalized(), side)).normalized()
 				cost += pow(maxf(0.0, w.angle_to(flat) * flat.length() - 0.15) / 0.40, 2.0)
 	else:
-		cost += pow(maxf(0.0, shown.basis.z.angle_to(d) - 0.35) / (0.95 if cook.runner else 0.55), 2.0)
+		cost += pow(maxf(0.0, shown.basis.z.angle_to(d) - 0.35 - _spare()) / (0.95 if cook.runner else 0.55), 2.0)
 	for k: float in ALONG:
 		cost += _under(wr + d * k, table)
 	if held and held.card.has("solid") and held.card.solid[0].has("wall"):      # nor through the pot it holds
@@ -871,30 +877,46 @@ func _round(w: Vector3, d: Vector3, s: Vector3, dt: float) -> Vector3:
 		return d
 	var a := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
 	var most := maxf(UPPER * 1.25, (w.distance_to(s) - FORE) * 1.2)      # further away than an arm is long the upper arm stretches anyway
+	var thin := Vector3.ZERO                                   # no way is quite free: then rather through a thin handle than through a post
+	var least := INF
+	var best := d
 	for off: float in [0.15, 0.3, 0.5, 0.75, 1.05, 1.4]:
-		var least := INF
-		var best := d
+		if off > least:
+			break
 		for i in 10:
 			var way := d.rotated(a.rotated(d, TAU * i / 10.0), off)
 			var far := (w + way * FORE).distance_to(s)
-			if far > most or far < 0.05 or far >= least:      # the upper arm has to reach it
+			var cost := off + far * 0.2 + 1.2 * maxf(0.0, way.y - 0.3)      # past a ladle rather lower than with the elbow up in the air
+			if far > most or far < 0.05 or cost >= least:     # the upper arm has to reach it
 				continue
 			if not _blocked(w, way, s):
-				least = far
+				least = cost
 				best = way
-		if least < INF:
-			_dodge = face.inverse() * best
-			return best
+			elif thin == Vector3.ZERO and _sticks and _through(w, w + _bent(way) * FORE, s) == 0.0:
+				thin = way
+	if least < INF:
+		best = _bent(best)
+		_dodge = face.inverse() * best
+		return best
+	if thin != Vector3.ZERO and _through(w, w + _bent(goal) * FORE, s) > 0.0:
+		thin = _bent(thin)
+		_dodge = face.inverse() * thin
+		return thin
 	if _through(w, w + goal * FORE, s) > 0.0:                   # past a handle it is only awkward
 		wedged = 0.5
 	return goal
 
 
 func _blocked(w: Vector3, d: Vector3, s: Vector3) -> bool:
-	var off := shown.basis.z.angle_to(d)                        # further than that the wrist doesn't bend: where the arm really is then, see _arm
-	if off > BENDS and off < 3.1:
-		d = shown.basis.z.slerp(d, BENDS / off).normalized()
+	d = _bent(d)
 	return _on_sticks(w, w + d * FORE, s) > 0.0 or (_tight or _dodge != Vector3.ZERO) and _through(w, w + d * FORE, s) > 0.0
+
+
+## further than that the wrist doesn't bend: where the arm really is then, see _arm
+func _bent(d: Vector3) -> Vector3:
+	var off := shown.basis.z.angle_to(d)
+	var most := BENDS + _spare()
+	return shown.basis.z.slerp(d, most / off).normalized() if off > most and off < 3.1 else d
 
 
 ## how deep the sleeve would be in a handle that leans there, metres. Less than nothing: so far away from it

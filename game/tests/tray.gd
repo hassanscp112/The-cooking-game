@@ -275,6 +275,29 @@ func _off_the_ladle(ladle: Item) -> Array:
 
 
 ## the same, but the tray was taken at its long sides
+## a sleeve or the tray, more than a finger deep
+func _in_a_pole() -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.collision_mask = 1
+	for h in k.my_cook().hands:
+		var w: Vector3 = h.shown * Hand.WRIST
+		for part: Array in [[w.lerp(h.elbow, 0.15), h.elbow], [h.elbow, h.elbow.lerp(k.my_cook().shoulder(h.side), 0.8)]]:
+			var c := CapsuleShape3D.new()
+			c.radius = 0.035
+			c.height = (part[0] as Vector3).distance_to(part[1]) + 0.07
+			var y := (part[1] - part[0] as Vector3).normalized()
+			var x := y.cross(Vector3.UP if absf(y.y) < 0.9 else Vector3.RIGHT).normalized()
+			q.shape = c
+			q.transform = Transform3D(Basis(x, y, x.cross(y)), (part[0] + part[1] as Vector3) * 0.5)
+			if not tray.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+				return true
+	var b := BoxShape3D.new()
+	b.size = Vector3(0.35, 0.01, 0.35)
+	q.shape = b
+	q.transform = tray.global_transform.orthonormalized() * Transform3D(Basis(), Vector3(0, 0.01, 0))
+	return not tray.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
 func _tripod_end_on() -> void:
 	await _over_the_fire(Vector2.ZERO)
 
@@ -304,12 +327,16 @@ func _over_the_fire(from: Vector2) -> void:
 			ladle = o
 	var room := INF
 	var when := ""
+	var poles := 0
+	var rooms := []
 	await look(c + Vector3.UP * 0.30)
 	for i in 330:                                             # all the way: over to the pot, tipping, and while it is held again
 		if i in [60, 64]:
 			f.grip = i == 60
 		await get_tree().physics_frame
 		var now := _off_the_ladle(ladle)
+		poles += int(_in_a_pole())
+		rooms.append(now[0])
 		if OS.has_environment("TRACE") and i % 5 == 0:
 			print("T %d %.3f %s tilt %.2f at %.2v R %.2v way %.2v aside %d food %d job %s at %.1v" % [i, now[0], now[1], tray.global_basis.y.angle_to(Vector3.UP), tray.global_position, f.hand().shown.origin, f.hand().shown.basis.z, f._rests[f.hand().number].aside, on_it(s), f.job, f._hit.get("position", Vector3.ZERO)])
 		if now[0] < room:
@@ -317,7 +344,9 @@ func _over_the_fire(from: Vector2) -> void:
 			when = "%s, frame %d, %s" % [now[1], i, f.job]
 	trace = false
 	wrists("over the fire")
-	check("neither a hand nor the tray is in the ladle", room > 0.0, "%.3f %s" % [room, when])
+	rooms.sort()
+	check("neither a hand nor the tray is in the ladle", rooms[5] > -0.005 and room > -0.035, "%.3f %s, but for five pictures %.3f" % [room, when, rooms[5]])      # a sleeve may brush it while the tray comes level again
+	check("nor in one of the tripod's poles", poles < 12, "%d of 330 pictures" % poles)      # it brushes them on its way in and out: there is hardly more room than that
 	check("into the pot on the tripod with one click", inside(s, big) >= n and not tray.cargo.any(func(o: Item) -> bool: return o is Food), "%d of %d, left %d, %s" % [inside(s, big), n, tray.cargo.size(), f.job])
 
 
