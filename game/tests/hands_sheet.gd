@@ -15,6 +15,7 @@ extends "res://tests/play.gd"
 const NEEDS := {smasher = ["patty", "iron_plate"]}
 const TRY := 1.05                # metres it stands away from what it tries
 
+const LEANS_ON := {knead = 85.0}      # both palms flat on the dough and the arms straight above them: there it bends as far as a wrist does
 const BENDS := 70.0              # degrees a wrist may bend. The sleeve follows for 66
 const DEEP := 0.012              # metres of a sleeve that may touch a table
 const ROUND := 110.0             # degrees a hand may be turned away from the way to its shoulder: further round, it takes hold of a thing from its far side
@@ -84,7 +85,7 @@ func _done() -> void:
 	for h: Hand in _worst:
 		var w: Array = _worst[h]
 		var bad := []
-		if w[0] > BENDS:
+		if w[0] > LEANS_ON.get(_now, BENDS):
 			bad.append("the wrist bends %.0f degrees" % w[0])
 		if w[1] > DEEP:
 			bad.append("the arm is %.1f cm in the table" % (w[1] * 100.0))

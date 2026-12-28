@@ -195,6 +195,8 @@ func working() -> bool:
 
 func _go(to: int) -> void:
 	var on := _posing and state in [CARRY, WORK] and to in [CARRY, WORK]
+	if to not in [CARRY, FREE, HURL]:
+		_from_aside()
 	state = to
 	_t = 0.0
 	_ending = false
@@ -329,6 +331,10 @@ func frame(dt: float) -> void:
 			elif h.held:
 				_carry(dt, goal, pace)
 			else:                                            # an empty hand goes there itself
+				if _was_held[lead]:                              # it has let go just now: this stood for the thing, and from now on for the hand
+					_was_held[lead] = null
+					_rests[lead].fresh = true
+					_r.moved_to(cook.global_frame().affine_inverse() * h.aim)
 				_r.follow(cook.global_frame().affine_inverse() * goal, pace, dt)
 				h.aim = _pushed(dt, h, cook.global_frame() * _r.x)
 			if up and not _ending:
@@ -1658,6 +1664,18 @@ func _kept_out(dt: float, h: Hand, t: Transform3D) -> Transform3D:
 		on = k.was.lerp(on, far / hop)
 	k.was = on
 	return at
+
+
+## Whatever comes next begins where the hand really is: if it had made room for something it would jump back at once
+func _from_aside() -> void:
+	var h := hand()
+	var k := _rests[h.number]
+	if k.off == Vector4() or k.seen < Engine.get_process_frames() - 1 or h.aim == null:
+		return
+	var f := cook.global_frame()
+	var t := _swing(f * _r.x, h.side)
+	_r.moved_to(f.affine_inverse() * _aside(h, t, k.off) * t.affine_inverse() * f * _r.x)
+	k.off = Vector4()
 
 
 ## At work it may touch what it works on, and only that. A table's edge, a post or a jug beside it pushes the hand away by as much as it is in there.

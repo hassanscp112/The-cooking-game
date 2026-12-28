@@ -56,7 +56,7 @@ func _count(what: String, pts: PackedVector3Array, more: float, mask := 1, own: 
 func _ready() -> void:
 	process_priority = 100
 	var a := Array(OS.get_cmdline_user_args())
-	out = a.pop_front()
+	out = a.pop_front() if a else "check"
 	check = true
 	main = Main.new()
 	main.name = "Main"
