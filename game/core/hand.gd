@@ -856,13 +856,14 @@ func _round(w: Vector3, d: Vector3, s: Vector3, dt: float) -> Vector3:
 		_dodge = Vector3.ZERO if _dodge == Vector3.ZERO else face.inverse() * d
 		return d
 	var a := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
+	var most := maxf(UPPER * 1.25, (w.distance_to(s) - FORE) * 1.2)      # further away than an arm is long the upper arm stretches anyway
 	for off: float in [0.15, 0.3, 0.5, 0.75, 1.05, 1.4]:
 		var least := INF
 		var best := d
 		for i in 10:
 			var way := d.rotated(a.rotated(d, TAU * i / 10.0), off)
 			var far := (w + way * FORE).distance_to(s)
-			if far > UPPER * 1.25 or far < 0.05 or far >= least:      # the upper arm has to reach it
+			if far > most or far < 0.05 or far >= least:      # the upper arm has to reach it
 				continue
 			if not _blocked(w, way, s):
 				least = far
