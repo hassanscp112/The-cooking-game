@@ -100,6 +100,7 @@ func _solid() -> void:
 	for i in 3:                                              # the place keeps people out of the fire, this only off the feet
 		var a := deg_to_rad(TURN[i])
 		kitchen.blocks.append(Vector3(position.x + sin(a) * FOOT, position.z - cos(a) * FOOT, 0.27))
+		kitchen.blocks.append(Vector3(position.x + sin(a) * FOOT * 0.76, position.z - cos(a) * FOOT * 0.76, 0.22))      # they lean inwards: at your belly's height the pole is here
 
 
 func _process(_dt: float) -> void:
