@@ -8,6 +8,7 @@ const HIGHEST := 2.10
 const WALK := 1.7                        # metres a second: slower than on the screen, or it turns the stomach
 const TURN := PI / 6.0                   # and turning goes in steps, for the same reason
 const NEAR := 0.12                       # so close the stick brings your head to the edge of a table
+const ROUND := 0.7                       # going round a thing by itself is slower: the world moves otherwise than your thumb says
 const DEAD := 0.25                       # so far the stick may lean by itself
 
 var source: VrSource
@@ -21,6 +22,11 @@ var _turned := false
 var _pressed := [false, false]
 
 
+class Feet extends Stride:
+	func _goes(c: Cook, from: Vector2, to: Vector2) -> Vector2:
+		return from + (c as VrCook)._on(from, to - from)
+
+
 func setup(k: Kitchen, who: int, at_seat: int, is_local: bool) -> void:
 	super(k, who, at_seat, is_local)
 	if source is Glasses:
@@ -31,6 +37,7 @@ func setup(k: Kitchen, who: int, at_seat: int, is_local: bool) -> void:
 		camera.fov = 75.0
 	for h in hands:
 		h.steers = true
+	stride = Feet.new()
 	work = VrHands.new()
 	work.cook = self
 	stand_at_cart()
@@ -107,11 +114,10 @@ func _walk(dt: float) -> void:
 	var at := (room * source.head).origin
 	var feet := Vector2(at.x, at.z)
 	var s := source.sides[1].stick
-	if s.length() > DEAD:
-		var d := Basis(Vector3.UP, _way((room * source.head).basis)) * Vector3(s.x, 0, -s.y) * (s.length() - DEAD) / (1.0 - DEAD) * WALK * dt
-		var go := _way_for(feet + Vector2(d.x, d.z)) - _way_for(feet)      # you may lean over the table: that alone pushes nobody back
-		room.origin += Vector3(go.x, 0, go.y)
-		feet += go
+	var d := Basis(Vector3.UP, _way((room * source.head).basis)) * Vector3(s.x, 0, -s.y) * maxf(0.0, s.length() - DEAD) / (1.0 - DEAD) * WALK
+	var go := _stick(feet, Vector2(d.x, d.z), dt)
+	room.origin += Vector3(go.x, 0, go.y)
+	feet += go
 	var t := source.sides[0].stick
 	if absf(t.x) > 0.7 and not _turned:
 		_turned = true
@@ -128,6 +134,22 @@ func _walk(dt: float) -> void:
 	_feet = lerpf(_feet, ground, 1.0 - exp(-dt * 8.0))
 	room.origin.y = _feet + _lift
 	_place_room()
+
+
+## how far the stick brings you in `dt` seconds. Caught between two things you go round them, as on the screen, see core/stride.gd
+func _stick(feet: Vector2, want: Vector2, dt: float) -> Vector2:
+	place = feet
+	var v := stride._round(self, want * (ROUND if stride._side != 0 else 1.0), dt)
+	if v == Vector2.ZERO:
+		return v
+	var go := _on(feet, v * dt)
+	stride._pace = go.length() / maxf(dt, 0.001)
+	return go
+
+
+func _on(feet: Vector2, step: Vector2) -> Vector2:
+	var free := _way_for(feet)
+	return _way_for(feet + step) - (feet if free.distance_to(feet) < 0.03 else free)      # you may lean over the table: that alone pushes nobody back
 
 
 ## Where one can stand. A real arm doesn't grow longer when something is far away, so here one gets much closer to a table than on the screen

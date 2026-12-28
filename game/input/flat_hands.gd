@@ -285,7 +285,9 @@ func frame(dt: float) -> void:
 			_take(dt)
 		CARRY:
 			var wait: Variant = _job.hover(dt) if _job and _with == lead else null
-			_posing = wait != null
+			_posing = wait != null and not _job.only_carries()
+			if wait != null and not _posing:                     # then it makes room like anything else you carry
+				wait = _clear_of(dt, h, wait)
 			_carry(dt, wait if wait != null else _in_hand(dt, h), _soon(h, 0.27 + 0.04 * h.held.mass))
 			if down:
 				_use()
@@ -1584,7 +1586,7 @@ func _clear_of(dt: float, h: Hand, t: Transform3D) -> Transform3D:
 	if it and k.foot.get("of") != it:
 		k.foot = {of = it, shapes = _outline(it)}
 		k.aside = 0
-	var level := it == null or it.card.has("two") or it.is_vessel() or not it.cargo.is_empty() or cook.kitchen.ask("pours", it)      # nothing to put up, or it would run out
+	var level := it == null or it.card.has("two") and not it.card.has("tips") or it.is_vessel() or not it.cargo.is_empty() or cook.kitchen.ask("pours", it)      # nothing to put up, or it would run out
 	var ahead := cook.stride.v * 0.10                        # where you will be when the hand has got there
 	var go := Vector3(ahead.x, 0, ahead.y)
 	k.since += dt
@@ -1820,7 +1822,7 @@ func _going() -> Transform3D:
 
 ## the shortest way out of whatever it is in
 func _way_out(h: Hand, t: Transform3D, go := Transform3D()) -> Vector4:
-	var level := h.held == null or h.held.card.has("two") or h.held.is_vessel() or not h.held.cargo.is_empty() or cook.kitchen.ask("pours", h.held)
+	var level := h.held == null or h.held.card.has("two") and not h.held.card.has("tips") or h.held.is_vessel() or not h.held.cargo.is_empty() or cook.kitchen.ask("pours", h.held)
 	var was := _rests[h.number].off
 	var best := OUT_OF[0]
 	var least := INF

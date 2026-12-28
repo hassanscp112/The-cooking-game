@@ -69,6 +69,11 @@ func hover(_dt: float) -> Variant:
 	return null
 
 
+## Is hover() only a way to carry it, with no work anywhere near? Then it keeps out of posts and crates like everything else one carries
+func only_carries() -> bool:
+	return false
+
+
 ## What a finger does that comes down on the glass with this in the hand. "hand": the work begins at once.
 ## "look": it looks around as if you held nothing; held still for a moment it works too. "pull": the same, but a pull downwards begins the work
 func glass() -> String:

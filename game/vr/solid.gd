@@ -379,7 +379,7 @@ func _in(mask: int) -> Dictionary:
 	return out
 
 
-## would the hand itself be in something there that doesn't just roll away, or in the other hand?
+## would the hand itself be in something there that doesn't just roll away, or in the other hand? Knives in their rack stand close together: they don't count
 func covered(here: Transform3D, skip: Array[RID]) -> bool:
 	for i in _parts.size():
 		PhysicsServer3D.body_set_shape_disabled(_mover, i, _parts[i][2] != HAND)
@@ -388,7 +388,7 @@ func covered(here: Transform3D, skip: Array[RID]) -> bool:
 		PhysicsServer3D.body_set_shape_disabled(_mover, i, false)
 	for c in _r.get_collision_count():
 		var it := _r.get_collider(c) as Item
-		if _r.get_collision_depth(c) > COVERED and (it.mass > EASY if it else _is_hand(_r.get_collider_rid(c))):
+		if _r.get_collision_depth(c) > COVERED and (it.mass > EASY and not it.shelved if it else _is_hand(_r.get_collider_rid(c))):
 			return true
 	return false
 
