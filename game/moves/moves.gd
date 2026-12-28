@@ -7,6 +7,7 @@ extends Node
 ## one cook and seen by everybody, goes for stations too. This node makes the station follow it (pose), and looks after where it may stand (may_stand).
 ## Where the stations stand now is told by core/places.gd to whoever asks.
 
+const PLAN := 2                              # one more whenever core/places.gd is laid out so differently that old places mean nothing any more
 const FIRST := 39900                         # the numbers of the hauls, in the order of ALL: only add at the end
 
 ## Every station that can be moved.
@@ -453,11 +454,16 @@ func unpack(w: Dictionary) -> void:
 
 ## for the saved game, see evening/evening.gd
 func keep() -> Dictionary:
-	return pack()
+	var out := pack()
+	out.plan = PLAN
+	return out
 
 
-## The same, but perhaps from an older version of the game, whose stations were smaller: what doesn't fit there any more goes to its first place
+## The same, but perhaps from an older version of the game, whose stations were smaller: what doesn't fit there any more goes to its first place.
+## From before the whole camp was laid out anew everything does, or a mortar would stand in the middle of a path and a jug beside the thin counter
 func kept(w: Dictionary) -> void:
+	if int(w.get("plan", 1)) != PLAN:
+		w = {}
 	unpack(w)
 	for s: String in w:
 		if ALL.has(s) and here(s):

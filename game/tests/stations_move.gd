@@ -295,6 +295,10 @@ func _packed() -> void:
 		m.goes(s, was[s])
 	m.kept(JSON.parse_string(JSON.stringify(kept)))
 	check("also in another version of the game", _moved().size() == 3, _moved())
+	var elder := kept.duplicate(true)
+	elder.erase("plan")
+	m.kept(elder)
+	check("a save from before the camp was laid out anew: all at its first place", _moved().is_empty(), _moved())
 	for s: String in to:
 		m.goes(s, was[s])
 
