@@ -4,7 +4,7 @@ extends RefCounted
 const TACKLE := "res://fishing/art/tackle.glb"
 const BODY := "res://seafood/art/fish.glb"                     # the seafood part's fish: the same body goes into the pan later
 
-const ROD := {model = "Rod", file = TACKLE, own = "res://fishing/rod.gd", mass = 0.6, sound = "wood", two = true,
+const ROD := {model = "Rod", file = TACKLE, own = "res://fishing/rod.gd", mass = 0.6, sound = "wood", two = true, tips = true,      # held by both hands, and yet it may point up to get past something
 	solid = [{bar = Vector3(0, 0, 0.40), to = Vector3(0, 0, -1.0), r = 0.014}, {bar = Vector3(0, 0, -1.0), to = Vector3(0, 0, -2.0), r = 0.008}],
 	grips = [{bar = Vector3(0, 0, 0.03), to = Vector3(0, 0, -0.03), r = 0.0165, back = Vector3(1.0, 0.35, 0), diag = 30.0},
 		{bar = Vector3(0, 0, 0.35), to = Vector3(0, 0, 0.29), r = 0.0175, back = Vector3(1.0, 0.2, 0), diag = 24.0}]}

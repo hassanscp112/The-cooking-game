@@ -4,6 +4,7 @@ extends HandJob
 ## the fish swims to: that tires it. The rod itself knows what line and fish do; here is only how a hand moves it.
 
 const REST := [0.75, 0.40, 0.34, 0.62, 1.02]                  # how high it points in each state of the rod, radians
+const LAND := 0.12                 # and on dry land: nearly level, so it goes under the roof of the cart
 const BACK := 2.15
 const LEANS := 0.95
 const LOOKS := 1.5               # seconds
@@ -61,6 +62,7 @@ func _drop_at(hit: Dictionary) -> Array:
 
 
 var _drop := []
+var on_land := false             # carried about where there is no water, said anew in every frame
 
 
 ## where one looks on the water, or INF
@@ -91,7 +93,8 @@ func hover(dt: float) -> Variant:
 	rod.pulled = false
 	if rod.state != FishingRod.UP:
 		_drop = []
-	var rest: float = REST[rod.state]
+	var rest: float = LAND if on_land else REST[rod.state]
+	on_land = false
 	if _swing > 0.0:
 		_throwing(dt)
 	else:
