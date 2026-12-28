@@ -230,8 +230,11 @@ func _up_and_down() -> void:
 func _plays() -> void:
 	for n: String in ["Saffron", "Ash"]:
 		hold(cat(n), Vector2(-1.5 if n == "Ash" else -0.9, 7.5), 0.0)
-	all._next_game = 0.0
-	await wait(1.5)
+	for i in 10:                                             # one of them may be yawning just now
+		all._next_game = 0.0
+		await wait(1.0)
+		if all._play.size() > 0:
+			break
 	check("the kittens play", all._play.size() > 0 and cat("Ash").plan == "play", [cat("Ash").plan, all._play])
 	var leaps := 0
 	var was := false
