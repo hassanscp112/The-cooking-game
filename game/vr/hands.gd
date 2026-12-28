@@ -476,7 +476,7 @@ func _cuts_into(o: One, knife: Item, f: Food) -> bool:
 	var e: Array = _cuts().edge_of(knife)
 	var mid := ((e[0] as Vector3) + (e[1] as Vector3)) * 0.5
 	var goes := o.goal * mid - knife.global_transform * mid
-	return goes.length() < 0.002 or goes.dot(-knife.global_basis.y) > goes.length() * 0.35 or goes.y > 0.0
+	return goes.length() < 0.002 or absf(goes.dot(knife.global_basis.y)) > goes.length() * 0.35
 
 
 ## [as it goes about, as the other hand meets it], seen from the thing. A blade's own shape ends a little above its edge: that far _blade() knows better
