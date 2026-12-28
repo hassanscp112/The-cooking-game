@@ -5,7 +5,8 @@ extends Node
 ## head X Y Z YAW PITCH [S], hand N X Y Z (where the thumb points) (where the wrist is) [S], to N X Y Z [S] (the same turn),
 ## at N THING DX DY DZ (thumb) (wrist) [S]: seen from a thing, close N, open N, wait S, shot NAME, say, both X Y Z S: both hands go that far at once, tilt N AX AY AZ DEG [S], stir N VESSEL R TURNS S,
 ## mad S SEED EVERY: both hands go anywhere, take and throw anything, with a dump every so many seconds; trace N: every frame of a hand, dump NAME: the shapes for tools/clip/find.py, clip: how deep a hand and what it holds was in anything since the last time,
-## push N X Y Z S, stick N X Y S, cam X Y Z TX TY TZ FOV, mycam, kind NAME: where they are
+## push N X Y Z S, stick N X Y S, cam X Y Z TX TY TZ FOV, mycam, kind NAME: where they are, soup THING: how much is in it, lay THING X Y Z DEG: puts a thing there
+## DEEP=4 in the environment names every frame in which something is deeper than 4 mm in something
 
 class Fake extends VrSource:
 	func buzz(n: int, strong: float, _secs := 0.03) -> void:
@@ -63,8 +64,8 @@ func _process(_dt: float) -> void:
 		var d := o.solid.deep_here(main.me.work._not_in_the_way(o))
 		if d > 0.004:
 			over[n] += 1
-			if d > 0.012 and OS.has_environment("DEEP"):
-				print("deep %d hand %d %.0f mm in %s, holds %s, at %.2v real %.2v free %d began %s" % [frames, n, d * 1000.0, o.solid.deepest, o.hand.held.name if o.hand.held else "-", o.at.origin, o.real.origin, o.solid.free.size(), o.hand._shift])
+			if OS.has_environment("DEEP") and d * 1000.0 > float(OS.get_environment("DEEP")):
+				print("deep %d hand %d %.0f mm in %s, holds %s, at %.2v real %.2v free %d shifts %.2f" % [frames, n, d * 1000.0, o.solid.deepest, o.hand.held.name if o.hand.held else "-", o.at.origin, o.real.origin, o.solid.free.size(), o.hand._shift])
 		if d > deep[n]:
 			deep[n] = d
 			deep_in[n] = o.solid.deepest
@@ -252,6 +253,12 @@ func _do(w: PackedStringArray) -> void:
 			await get_tree().process_frame
 			RenderingServer.force_draw(false)
 			get_viewport().get_texture().get_image().save_png(out.path_join(w[1] + ".png"))
+		"lay":                                                   # a thing lies there, turned by DEGREES
+			var it := _thing(w[1])
+			it.global_transform = Transform3D(_from.basis * Basis(Vector3.UP, deg_to_rad(float(w[5]) if w.size() > 5 else 0.0)), v.call(2))
+			it.linear_velocity = Vector3.ZERO
+			it.sleeping = false
+			it.reset_physics_interpolation()
 		"kind":
 			for it in k.of(w[1]):
 				var q: Transform3D = _from.affine_inverse() * it.global_transform

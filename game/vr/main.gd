@@ -19,6 +19,7 @@ func _ready() -> void:
 	(kitchen as VrKitchen).source = source
 	lively = false
 	super()
+	Settings.now.hush = false                                 # with a headset on, another window is often in front
 	if source is Glasses:                                     # its picture has two layers, one for each eye: a window can't show that
 		view.texture = null
 		view.hide()

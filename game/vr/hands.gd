@@ -134,8 +134,7 @@ func frame(dt: float) -> void:
 
 func _look(o: One) -> void:
 	var h := o.hand
-	var best: Item = null
-	var least := REACH
+	var some := []                                             # [how near, thing, from where on the hand]
 	if not o.closed or o.since < LATE:
 		var p := o.at * PALM
 		for it in _k().items:
@@ -146,11 +145,22 @@ func _look(o: One) -> void:
 				continue
 			var from := it.drawn().affine_inverse() * o.at
 			var d := _gap(it, from * PALM)
+			var by := PALM
 			for tip: Array in TIPS:
-				d = minf(d, _gap(it, from * (tip[0] as Vector3)) + float(tip[1]))
-			if d < least:
-				least = d
-				best = it
+				var e := _gap(it, from * (tip[0] as Vector3)) + float(tip[1])
+				if e < d:
+					d = e
+					by = tip[0]
+			if d < REACH:
+				some.append([d + maxf(0.0, (_there(it, from * by) - from * by).dot(from.basis.y)), it, by, d])      # what is behind the back of the hand comes last
+	some.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var best: Item = null
+	var least := REACH
+	for q: Array in some:
+		if _open(o, q[1], q[2]):
+			best = q[1]
+			least = q[3]
+			break
 	o.near = best
 	h.mood = "fist" if o.closed else "reach" if best else "rest"
 	h.reach_to = null
@@ -158,6 +168,55 @@ func _look(o: One) -> void:
 		h.grip = best.drawn().affine_inverse() * o.at
 		h.near = 1.0 - clampf(least / REACH, 0.0, 1.0)
 		h.reach_to = best
+
+
+## nothing lies between this place on the hand and where it would take hold, nor where the fist would be then: nobody takes a tray by a handle that a board covers
+func _open(o: One, it: Item, by: Vector3) -> bool:
+	var at := it.drawn()
+	var a := o.at * by
+	var b := at * _there(it, at.affine_inverse() * a)
+	var q := PhysicsRayQueryParameters3D.create(a, b.move_toward(a, 0.015), 1 | Item.LAYER, [it.get_rid()])
+	if a.distance_to(b) >= 0.02 and not cook.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+		return false
+	var skip := _not_in_the_way(o)
+	skip.append(it.get_rid())
+	if it.holders:                                             # from one hand into the other
+		skip.append_array(ones[1 - o.hand.number].solid.walls())
+	return not o.solid.covered(at * _fits(o, it, at.affine_inverse() * o.at), skip)
+
+
+## the place where this hand would take hold of it, both in the thing's space
+static func _there(it: Item, q: Vector3) -> Vector3:
+	var least := INF
+	var out := q
+	var s := _stick(it.card) if it.deep() > 0.0 else {}
+	for g: Dictionary in [s] if s else it.card.grips:
+		var on := q
+		if g.has("bar"):
+			on = Geometry3D.get_closest_point_to_segment(q, g.bar, g.to)
+		elif g.has("edge"):
+			on = _on_edge(q, g)
+		else:                                                     # anywhere on it: straight towards it
+			var shapes := it.shapes()
+			var d := ShapeMath.distance(shapes, q)
+			var e := 0.004
+			var up := Vector3(ShapeMath.distance(shapes, q + Vector3(e, 0, 0)) - d, ShapeMath.distance(shapes, q + Vector3(0, e, 0)) - d, ShapeMath.distance(shapes, q + Vector3(0, 0, e)) - d)
+			on = q - up.normalized() * maxf(d, 0.0)
+		if q.distance_to(on) < least:
+			least = q.distance_to(on)
+			out = on
+	return out
+
+
+static func _on_edge(q: Vector3, g: Dictionary) -> Vector3:
+	var e: Vector2 = g.edge
+	var on := Vector2(clampf(q.x, -e.x, e.x), clampf(q.z, -e.y, e.y))
+	var in_ := Vector2(e.x - absf(on.x), e.y - absf(on.y))
+	if in_.x < in_.y:
+		on.x = e.x * (1.0 if on.x >= 0.0 else -1.0)
+	else:
+		on.y = e.y * (1.0 if on.y >= 0.0 else -1.0)
+	return Vector3(on.x, float(g.y) - 0.015, on.y)
 
 
 ## how far a place is from where one can take hold of a thing, in its own space
@@ -172,14 +231,7 @@ static func _gap(it: Item, q: Vector3) -> float:
 		if g.has("bar"):
 			least = minf(least, q.distance_to(Geometry3D.get_closest_point_to_segment(q, g.bar, g.to)) - float(g.r))
 		elif g.has("edge"):
-			var e: Vector2 = g.edge
-			var on := Vector2(clampf(q.x, -e.x, e.x), clampf(q.z, -e.y, e.y))
-			var in_ := Vector2(e.x - absf(on.x), e.y - absf(on.y))
-			if in_.x < in_.y:
-				on.x = e.x * (1.0 if on.x >= 0.0 else -1.0)
-			else:
-				on.y = e.y * (1.0 if on.y >= 0.0 else -1.0)
-			least = minf(least, q.distance_to(Vector3(on.x, float(g.y) - 0.015, on.y)))
+			least = minf(least, q.distance_to(_on_edge(q, g)))
 		else:
 			least = minf(least, ShapeMath.distance(it.shapes(), q))
 	return least

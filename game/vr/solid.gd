@@ -15,6 +15,8 @@ const HEAVY := 3.5               # and from this on it doesn't stir
 const ROW := 4                   # so many things in a row give way together
 const WEDGED := 0.005            # metres: a thing that is deeper in another one than that when it is taken comes out of there first
 const PARTING := 0.25            # seconds: so long what one has just let go of isn't touched by that hand again, or it would knock down its own throw
+const COVERED := 0.012           # metres: so deep in something that isn't light no fist closes
+const PATIENCE := 4000           # microseconds: a headset waits for nobody. After that nothing more is pushed this time, and the hand stops at it
 const DEEP := 0.004              # metres: less than this is only a touch
 
 var number := 0
@@ -38,7 +40,9 @@ var _r := PhysicsTestMotionResult3D.new()
 var _q := PhysicsTestMotionParameters3D.new()
 var _s := PhysicsTestMotionResult3D.new()
 var _spent := {}                 # how far a thing was pushed this frame already
+var _stuck := {}                 # and which way it doesn't go any further
 var _dt := 0.011
+var _began := 0
 var _way := [Transform3D(), Transform3D(), 0.011]      # its last way: from where, to where, in how many seconds
 
 enum {HAND, ARM, THING}
@@ -145,10 +149,11 @@ func _stand() -> void:
 
 ## goes there as far as there is room. `skip`: bodies that are not in its way. Gives back where it is then
 func go(to: Transform3D, skip: Array[RID], dt: float, push := 1.0) -> Transform3D:
-	var began := Time.get_ticks_usec()
+	_began = Time.get_ticks_usec()
 	_dt = maxf(dt, 0.001)
 	touched.clear()
 	_spent.clear()
+	_stuck.clear()
 	PhysicsServer3D.body_set_collision_mask(_mover, 1 | Item.LAYER | HANDS)
 	var but := skip.duplicate()
 	but.append(_wall)
@@ -168,7 +173,8 @@ func go(to: Transform3D, skip: Array[RID], dt: float, push := 1.0) -> Transform3
 	for i in 5:
 		if now < DEEP:
 			break
-		at.origin += _r.get_travel()                            # out of it again, a little more each time
+		if not _makes_way(push):
+			at.origin += _r.get_travel()                          # out of it again, a little more each time
 		now = _depth(at)
 	if now > maxf(DEEP, deep):                                  # no room to turn like that: then only going there, and wedged in between two things it stays where it was
 		at = was
@@ -180,7 +186,7 @@ func go(to: Transform3D, skip: Array[RID], dt: float, push := 1.0) -> Transform3
 	_stand()
 	_come_free()
 	_way = [was, at, _dt]
-	took = Time.get_ticks_usec() - began
+	took = Time.get_ticks_usec() - _began
 	return at
 
 
@@ -194,6 +200,17 @@ func _depth(here: Transform3D) -> float:
 	for c in _r.get_collision_count():
 		d = maxf(d, _r.get_collision_depth(c) - _p.margin)
 	return maxf(d, _r.get_travel().length() - _p.margin)
+
+
+## what is loose and lies on it or against it goes out of it first: a board on a tray that is lifted
+func _makes_way(push: float) -> bool:
+	var gave := false
+	for c in _r.get_collision_count():
+		var it := _r.get_collider(c) as Item
+		var d := _r.get_collision_depth(c) - _p.margin
+		if it and d >= DEEP and _shove(it, -_r.get_collision_normal(c), d, push, Vector3.ZERO):
+			gave = true
+	return gave
 
 
 func _slide(q: Transform3D, way: Vector3, to: Transform3D, push: float) -> Transform3D:
@@ -256,7 +273,7 @@ func _speed(own: Vector3) -> Vector3:
 
 ## A loose thing makes way, if there is room behind it, and what lies behind it does so first: slices in a row. The heavier, the slower
 func _shove(it: Item, way: Vector3, far: float, push: float, speed: Vector3, row := 0) -> bool:
-	if it.freeze or not it.mine() or it.mass >= HEAVY or push <= 0.0:
+	if it.freeze or not it.mine() or it.mass >= HEAVY or push <= 0.0 or Time.get_ticks_usec() - _began > PATIENCE:
 		return false
 	var d := way
 	if d.y < 0.0:                                              # it stands on something: only sideways
@@ -265,6 +282,8 @@ func _shove(it: Item, way: Vector3, far: float, push: float, speed: Vector3, row
 		return false
 	far /= maxf(0.35, d.length())
 	d = d.normalized()
+	if d.dot(_stuck.get(it.id, Vector3.ZERO)) > 0.9:
+		return false
 	var most := lerpf(4.0, 0.25, smoothstep(EASY, HEAVY, it.mass)) * push * _dt - float(_spent.get(it.id, 0.0))
 	far = minf(far + 0.0005, most)
 	if far < 0.0002:
@@ -280,6 +299,7 @@ func _shove(it: Item, way: Vector3, far: float, push: float, speed: Vector3, row
 			PhysicsServer3D.body_test_motion(it.get_rid(), _q, _s)
 	var go_ := _s.get_travel()
 	if go_.dot(d) < 0.0002:
+		_stuck[it.id] = d
 		return false
 	_spent[it.id] = float(_spent.get(it.id, 0.0)) + go_.length()
 	it.global_transform.origin += go_
@@ -357,6 +377,20 @@ func _in(mask: int) -> Dictionary:
 		for hit: Dictionary in _space.intersect_shape(q, 24):
 			out[hit.rid] = true
 	return out
+
+
+## would the hand itself be in something there that doesn't just roll away, or in the other hand?
+func covered(here: Transform3D, skip: Array[RID]) -> bool:
+	for i in _parts.size():
+		PhysicsServer3D.body_set_shape_disabled(_mover, i, _parts[i][2] != HAND)
+	fits(here, skip + free)
+	for i in _parts.size():
+		PhysicsServer3D.body_set_shape_disabled(_mover, i, false)
+	for c in _r.get_collision_count():
+		var it := _r.get_collider(c) as Item
+		if _r.get_collision_depth(c) > COVERED and (it.mass > EASY if it else _is_hand(_r.get_collider_rid(c))):
+			return true
+	return false
 
 
 var deepest := ""
