@@ -1701,9 +1701,7 @@ func _pushed(dt: float, h: Hand, t: Transform3D, part := 1.0) -> Transform3D:
 	if h.held and not k.foot.has("skin"):
 		k.foot.skin = _skin_of(h.held)
 	if _thin == null:
-		_thin = CapsuleShape3D.new()
-		_thin.radius = 0.022
-		_thin.height = 0.17
+		_thin = _fist_shape()
 	var forms: Array = [[_thin, (h.use if h.held else Transform3D()) * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, -0.01, -0.025))]]
 	if h.held:
 		forms = forms + k.foot.skin
@@ -1741,6 +1739,36 @@ func _pushed(dt: float, h: Hand, t: Transform3D, part := 1.0) -> Transform3D:
 	now = now.move_toward(now.lerp(by, 1.0 - exp(-dt * (75.0 if by.length() > now.length() else 9.0))), 1.3 * dt)      # a push, not a jerk: the thing has to stay in the fist
 	k.push = on.inverse() * now
 	return Transform3D(t.basis, t.origin + now * part)
+
+
+## Would the hand `h` and what it holds have room, if that were at `t`? What they only touch from above doesn't count
+func room_for(h: Hand, t: Transform3D, but: Array) -> bool:
+	var may: Array[RID] = []
+	for o: Item in [hand().held, other().held] + but:
+		if o:
+			may.append(o.get_rid())
+	if _thin == null:
+		_thin = _fist_shape()
+	var forms: Array = [[_thin, h.use * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, -0.01, -0.025))]]
+	if h.held:
+		forms = forms + _skin_of(h.held)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.collision_mask = 1 | Item.LAYER
+	for s: Array in forms:
+		q.shape = s[0]
+		q.transform = Transform3D(t.basis, t.origin + Vector3.UP * 0.008) * (s[1] as Transform3D)
+		q.exclude = may
+		for hit in _space().intersect_shape(q, 8):
+			if not hit.collider is Item or _in_the_way(hit.collider):
+				return false
+	return true
+
+
+static func _fist_shape() -> CapsuleShape3D:
+	var c := CapsuleShape3D.new()
+	c.radius = 0.022
+	c.height = 0.17
+	return c
 
 
 ## food that is worked on, what lies on a board and what is in a pot is for the job to say

@@ -73,6 +73,8 @@ var _sent := Vector3.ZERO        # and it was that way
 var _round := 0.0                # the food turns by this much, together with the knife, before the first chop
 var _round_blade := 0.0         # and the knife by this much
 var _round_t := 9.0
+var _drawn := Vector3.ZERO       # and is drawn so far away from what stands too close to it
+var _tight := false              # however the knife is turned, something is in its way
 var _since := 0                  # how many cuts there were when you pressed
 var _off := false                # it lies on no board: a click only means "give me that"
 
@@ -191,6 +193,95 @@ func _choose(food: Food) -> void:
 		var off := ahead.signed_angle_to(b, Vector3.UP)
 		off = wrapf(off, -0.80, PI - 0.80)                       # a blade cuts the same both ways round
 		_blade = ahead.rotated(Vector3.UP, minf(off, 1.50))
+	_past_others(food, 0.26 if long.length() > 1.3 else 1.0)
+
+
+## A bowl or a jug stands close to it, and knife or fist would come down on its rim: then the knife is turned a little and goes past it. `most`: radians
+func _past_others(food: Food, most: float) -> void:
+	_tight = false
+	if f.hand().held == null or food.on_body:
+		return
+	_feel_under(food)
+	var first := _blade
+	var best := INF
+	var turned := first
+	for by: float in [0.0, -0.25, 0.25, -0.48, 0.5, 0.75, 1.0]:
+		if absf(by) > most:
+			continue
+		_blade = first.rotated(Vector3.UP, by)
+		var there := _blocked(food, Vector3.ZERO)
+		if there < best:
+			best = there
+			turned = _blade
+		if there == 0.0:
+			break
+	_tight = best > 0.0
+	_blade = first if _tight else turned
+
+
+## at how many of three places along it the knife can't come down, if the food lay this far from where it lies
+func _blocked(food: Food, off: Vector3) -> float:
+	var c := food.global_transform * food.heart()
+	var n := _blade.cross(Vector3.UP)
+	var half := food.span(n)
+	var there := 0.0
+	for k: float in [0.15, 0.5, 0.85]:
+		_at = c + n * (lerpf(half.x, half.y, k) - c.dot(n)) + off
+		there += 0.0 if f.room_for(f.hand(), _pose(), [food]) else 1.0
+	return there
+
+
+## No room for the knife whichever way: your left hand draws the food away from there first, on the same wood, as far as it needs and no further
+func _draw_away(food: Food) -> void:
+	_drawn = Vector3.ZERO
+	if not _tight or _round != 0.0 or blade() != "knife" or food.volume() > 900.0e-6:
+		return
+	_tight = false
+	var was := _at
+	var high := _high
+	_feel_under(food)
+	if _blocked(food, Vector3.ZERO) == 0.0:                      # somebody has taken the bowl away
+		_at = was
+		_high = high
+		return
+	var floor_there := _floor
+	var c := food.global_transform * food.heart()
+	var space := f.cook.get_world_3d().direct_space_state
+	var ball := SphereShape3D.new()
+	ball.radius = maxf(0.01, minf(food.reach(), c.y - _floor + 0.02) - 0.004)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = ball
+	q.collision_mask = 1 | Item.LAYER
+	q.exclude = [food.get_rid(), f.hand().held.get_rid()]
+	var home := _flat(Vector3(f.cook.place.x, 0, f.cook.place.y) - c).normalized()
+	for far: float in [0.05, 0.10, 0.15, 0.20]:
+		var best := -INF
+		for k in 8:
+			var off := home.rotated(Vector3.UP, k * PI / 4) * far
+			var wood := true
+			for p: Vector3 in [c + off, c + off * (1.0 + food.reach() / far)]:
+				var under := space.intersect_ray(PhysicsRayQueryParameters3D.create(p, Vector3(p.x, floor_there - 0.1, p.z), 1 | Item.LAYER, q.exclude))
+				wood = wood and not under.is_empty() and absf(under.position.y - floor_there) < 0.004
+			q.transform = Transform3D(Basis(), Vector3(c.x, floor_there + ball.radius + 0.004, c.z) + off)
+			if not wood or space.intersect_shape(q, 1) or _blocked(food, off) > 0.0:
+				continue
+			if off.dot(home) > best:                             # towards you rather than away
+				best = off.dot(home)
+				_drawn = off
+		if best > -INF:
+			break
+	_at = was
+	_high = high
+	if _drawn != Vector3.ZERO:
+		_round_t = 0.0
+
+
+## as if the edge were down on what the food lies on
+func _feel_under(food: Food) -> void:
+	_at = food.global_transform * food.heart()
+	_stroke = 0.0
+	_feel(food)
+	_high = _floor
 
 
 ## A carrot that points at you is turned across the board first, your left hand on it. So going to the side always means the next slice, and
@@ -198,6 +289,7 @@ func _choose(food: Food) -> void:
 ## it stays as it lies, and what is almost as wide as long is then simply cut the other way. Only if it is still whole or almost
 func _lay_across(food: Food) -> void:
 	_round = 0.0
+	_round_blade = 0.0
 	_round_t = 9.0
 	if blade() != "knife" or food.on_body or food.long_way().length() < 1.3 or food.volume() > 900.0e-6:
 		return
@@ -227,7 +319,7 @@ func _makes_way(it: Item, food: Food) -> bool:
 
 
 func _round_long() -> float:
-	return 0.0 if _round == 0.0 else 0.16 + 0.12 * absf(_round)
+	return 0.0 if _round == 0.0 and _drawn == Vector3.ZERO else 0.16 + 0.12 * absf(_round) + 1.2 * _drawn.length()
 
 
 ## one frame of it. False: it lies as it should
@@ -245,10 +337,11 @@ func _turning(dt: float) -> bool:
 	var much := smoothstep(0.0, long, _round_t) - was
 	var b := Basis(Vector3.UP, _round * much)
 	var c := _food.global_transform * _food.heart()
-	_food.global_transform = Transform3D(b * _food.global_basis, c + b * (_food.global_position - c)).orthonormalized()
+	var to := c + _drawn * much
+	_food.global_transform = Transform3D(b * _food.global_basis, to + b * (_food.global_position - c)).orthonormalized()
 	_blade = _blade.rotated(Vector3.UP, _round_blade * much)
-	_at = c + b * (_at - c)
-	_want = c + b * (_want - c)
+	_at = to + b * (_at - c)
+	_want = to + b * (_want - c)
 	return true
 
 
@@ -407,6 +500,7 @@ func begin(on: Item, at: Vector3) -> void:
 			_high = maxf(_high if f.hand().held and _here() else 0.0, _top + hop)
 		_beat = maxf(_beat, beat)
 		_lay_across(_food)
+		_draw_away(_food)
 	f.cook.kitchen.claim(_food)
 	_owes = true
 	_late = 0.0
