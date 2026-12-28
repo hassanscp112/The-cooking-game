@@ -22,6 +22,7 @@ const ROUND := 110.0             # degrees a hand may be turned away from the wa
 const JUMP := 1200.0             # degrees a second that one frame turns the hand further than the frames beside it
 
 var check := false
+var _behind := -Kitchen.TABLE.y - 0.38      # z where the cook stands to work at the counter
 var bare := false                   # look at the wrists of empty hands too, while they do something
 # further round in these, and it looks right in large pictures: the arm goes out to the side there, or up to your own mouth
 const SEEN := {feed = 135.0, throw_out = 120.0, grain_turn = 130.0, dip_out = 122.0, taste_spoon = 132.0}
@@ -102,7 +103,7 @@ func _done() -> void:
 
 ## held in the left hand, just as the right one would, seen in a mirror
 func _left(k: String) -> void:
-	await _stand(Vector2(0.0, -1.12), PI, -0.62)
+	await _stand(Vector2(0.0, _behind), PI, -0.62)
 	if not await _hold(k):
 		return
 	var c := main.kitchen.my_cook()
@@ -257,7 +258,7 @@ func _lay_ready(k: String) -> void:
 func _sheet(k: String) -> void:
 	if NEEDS.has(k):
 		await _lay_ready(k)
-	var here: Vector2 = OPEN.get(k, Vector2(0.0, -1.12))
+	var here: Vector2 = OPEN.get(k, Vector2(0.0, _behind))
 	await _stand(here, PI, -0.62)
 	if not OPEN.has(k):                                        # that one isn't lifted from a table: its own job takes it
 		_begin(k + " carried")
@@ -409,7 +410,7 @@ func _near_to(p: Vector3) -> void:
 	var q := Vector2(p.x, p.z)
 	if q.distance_to(c.place) < 1.3:
 		return
-	var from := Vector2(q.x * 0.9, -1.12) if absf(q.x) < 1.8 and absf(q.y) < 0.9 else q + (Vector2(0, 0) - q).normalized() * TRY
+	var from := Vector2(q.x * 0.9, _behind) if absf(q.x) < 1.8 and absf(q.y) < Kitchen.TABLE.y + 0.16 else q + (Vector2(0, 0) - q).normalized() * TRY
 	c.place = from
 	await get_tree().process_frame
 

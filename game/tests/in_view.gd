@@ -120,7 +120,7 @@ func _ready() -> void:
 ## An idle hand is seen down to its palm, or not at all: fingertips alone at the lower edge look like something lost there
 func _idle_hands() -> void:
 	var c := main.kitchen.my_cook()
-	for at: Array in [[Vector2(-0.05, -1.12), PI], [Vector2(0.2, 1.12), 0.0], [Vector2(1.2, 7.0), 0.4], [Places.stand("end_left"), PI / 2]]:
+	for at: Array in [[Vector2(-0.05, _behind), PI], [Vector2(0.2, -_behind), 0.0], [Vector2(1.2, 7.0), 0.4], [Places.stand("end_left"), PI / 2]]:
 		var bad := ""
 		await _stand(at[0], at[1], -0.2)
 		for i in 26:
@@ -143,7 +143,7 @@ func _idle_hands() -> void:
 func _over_bread() -> void:
 	var k := main.kitchen
 	var c := k.my_cook()
-	await _stand(Vector2(-0.05, -1.12), PI, -0.9)
+	await _stand(Vector2(-0.05, _behind), PI, -0.9)
 	for turn in 8:
 		var bread := k.make("flatbread", k.new_id(), Transform3D(Basis(Vector3.UP, turn * TAU / 8.0), Vector3(-0.05, 1.05, -0.55)))
 		for i in 30:
@@ -195,7 +195,7 @@ func _roam(load: String, dice: int, secs: float) -> void:
 	while t < secs:
 		if randf() < 0.12:
 			var x := randf_range(-1.2, 1.2)
-			c.place = Vector2(x, -1.12)
+			c.place = Vector2(x, _behind)
 			c.yaw = PI
 		for n in 2:
 			await _give(n, kinds[n])
@@ -274,7 +274,7 @@ func _give(n: int, kind: String) -> void:
 func _load(load: String) -> void:
 	var k := main.kitchen
 	var c := k.my_cook()
-	var places := {counter_right = [Vector2(-0.95, -1.12), PI], counter_middle = [Vector2(0.0, -1.12), PI], counter_left = [Vector2(0.95, -1.12), PI], fire_side = [Vector2(0.2, 1.12), 0.0]}
+	var places := {counter_right = [Vector2(-0.95, _behind), PI], counter_middle = [Vector2(0.0, _behind), PI], counter_left = [Vector2(0.95, _behind), PI], fire_side = [Vector2(0.2, -_behind), 0.0]}
 	for t: Table in k.tables:
 		if t.spot in ["end_left", "end_right", "back_left", "back_right"]:
 			var to := (t.at - Places.stand(t.spot)).normalized()

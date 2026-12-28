@@ -10,8 +10,8 @@ extends "res://tests/hands_sheet.gd"
 ##   ... down      the pictures show how it is put down
 ## The game ends with the number of faults
 
-const PLACES := [Vector2(0.05, -0.52), Vector2(0.38, -0.50), Vector2(-0.33, -0.50), Vector2(0.05, -0.20)]      # on the counter, seen from behind it: near, to both sides, further off
-const FACES := 0.45              # so much of the palm may look at you while it holds a thing by its side
+const PLACES := [Vector2(0.05, 0.22), Vector2(0.38, 0.24), Vector2(-0.33, 0.24), Vector2(0.05, 0.50)]      # on the counter: x, and how far from the edge where the cook stands. Near, to both sides, further off
+const FACES := 0.50              # so much of the palm may look at you while it holds a thing by its side
 const TWIST := 0.70              # and so much away from you, to the outside: no arm likes to turn that far
 const TURNS := 200.0             # degrees a hand turns altogether on its way
 const HUNG := 60.0              # the left hand hangs at your side first, and turns so much more
@@ -94,7 +94,7 @@ func _kind(kind: String) -> void:
 		for side: int in _sides:
 			if side == 1 and Cards.all[kind].has("two"):
 				continue
-			var got := await _one(kind, way, side, PLACES[(way + side * 2) % 4])
+			var got := await _one(kind, way, side, PLACES[(way + side * 2) % 4] - Vector2(0, Kitchen.TABLE.y))
 			if got.is_empty():
 				print("TAKING %s could not be taken, %d %d" % [kind, way, side])
 				continue
@@ -141,7 +141,7 @@ func _one(kind: String, way: int, side: int, at: Vector2) -> Dictionary:
 	var k := main.kitchen
 	var f := k.flat
 	var c := k.my_cook()
-	await _stand(Vector2(0.05, -1.12), PI, -0.62)
+	await _stand(Vector2(0.05, _behind), PI, -0.62)
 	var it := k.make(kind, k.new_id(), Transform3D(Basis(Vector3.UP, way * PI / 4.0), Vector3(at.x, k.top_at(at) + 0.003, at.y)))
 	it.set_boss(k.me())
 	for i in 14:                                                 # it lies down as it likes to

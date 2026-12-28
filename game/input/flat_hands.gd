@@ -1198,7 +1198,7 @@ static func _awkward(at_: Transform3D, side: float, mid: Vector3, arm: Vector3) 
 	var to := Vector3(arm.x, 0, arm.z).normalized()
 	var back := (at_ * Hand.PALM - mid).dot(-to)              # behind the thing, seen from you
 	var over_ := -at_.basis.y.dot(Vector3.UP.cross(to)) * side      # the thumb turned down and the palm outwards
-	return maxf(0.0, at_.basis.z.angle_to(arm) - 0.70) / 0.5 + 2.0 * maxf(0.0, over_ - 0.45) + 2.0 * maxf(0.0, -at_.basis.y.dot(to) - 0.25) + maxf(0.0, back - 0.035) / 0.06
+	return maxf(0.0, at_.basis.z.angle_to(arm) - 0.70) / 0.5 + 2.0 * maxf(0.0, over_ - 0.45) + 2.0 * maxf(0.0, -at_.basis.y.dot(to) - 0.25) + maxf(0.0, back - 0.020) / 0.06
 
 
 ## Where a hand at this side of you takes hold of something for both hands, in its own space. A card with `ends` (half its length and depth, to where the

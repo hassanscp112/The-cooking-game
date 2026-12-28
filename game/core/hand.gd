@@ -70,6 +70,7 @@ var _calm := 0.0                 # seconds since it last changed
 var _since := INF                # when it began to be easier the other way round
 var _so := Transform3D()         # how it is held now, as you see it: `grip` is only what the kitchen reckons with
 var _go := Vector3.BACK          # which way the forearm leaves the wrist, seen from the cook
+var _would := Vector3.BACK       # the same before it makes way for anything: or it would come back from there twice as softly, a whole second long
 var _tries: Array[Vector3] = []  # other ways it could go
 var _cost := PackedFloat32Array()
 var _next := 0
@@ -715,6 +716,7 @@ func _elbow_room(dt: float) -> void:
 	if _cold:
 		_cold = false
 		_go = face.inverse() * by_itself
+		_would = _go
 	var goal := by_itself
 	if not idle:
 		_look -= dt
@@ -745,8 +747,11 @@ func _elbow_room(dt: float) -> void:
 	else:
 		_cost.fill(-1.0)
 	_unseen = 0.13 if cook.local and _out_of_sight(w) else _unseen - dt      # it comes in from below: as it belongs there, not as it hung a moment ago
-	var now := (face * _go).slerp(goal, 1.0 - exp(-dt * (90.0 if _unseen > 0.0 else 14.0 if idle else 9.0))) if (face * _go).dot(goal) > -0.99 else goal
-	_go = (face.inverse() * _round(w, _over(w, now.normalized()), s, dt)).normalized()
+	var now := face * _would
+	now = now.slerp(goal, 1.0 - exp(-dt * (90.0 if _unseen > 0.0 else 14.0 if idle else 9.0))) if now.dot(goal) > -0.99 else goal
+	now = _over(w, now.normalized())
+	_would = (face.inverse() * now).normalized()
+	_go = (face.inverse() * _round(w, now, s, dt)).normalized()
 
 
 ## nothing of glove, cuff and elbow was in the picture until now
