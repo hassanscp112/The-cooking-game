@@ -160,7 +160,7 @@ func _comfort() -> void:
 func _in_reach() -> void:
 	var it := thing("knife")
 	var home := ToolRest.home_of(it)
-	await stand(-0.5, -1.15, home.origin)
+	await stand(Places.stand("cutting").x, Places.stand("cutting").y, home.origin)
 	await give(it)
 	f.back = true
 	await wait(0.2)

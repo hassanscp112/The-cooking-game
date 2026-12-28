@@ -501,6 +501,10 @@ func _own() -> Array[RID]:
 			out.append(h.held.get_rid())
 			for o in h.held.cargo:
 				out.append(o.get_rid())
+			if h.held is Animal:                                 # its legs are things of their own, and a big one hangs right before your eyes
+				for l: Variant in h.held.limbs:
+					if is_instance_valid(l) and l.on_body == h.held:
+						out.append(l.get_rid())
 	return out
 
 

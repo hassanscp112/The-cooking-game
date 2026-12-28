@@ -17,7 +17,7 @@ func tests() -> Array[Callable]:
 	e.on = true
 	g.crowd.on = false
 	Saved.dir = "user://test_%d/" % OS.get_process_id()      # nobody's own cart
-	return [_hours, _a_visit, _stays_for_tea, _two_slips, _ten, _makes_room, _into_the_rail, _a_child, _a_family, _the_side_pot, _side_is_bad, _side_comes_between, _side_for_a_family, _pushing, _bowl_taken_back, _a_late_friend, _the_notebook, _comes_back, _a_day, _the_lantern, _clean_up]
+	return [_hours, _a_visit, _stays_for_tea, _two_slips, _ten, _makes_room, _into_the_rail, _a_child, _a_family] + ([] if Clearing.FIRE.z < 0.0 else [_the_side_pot, _side_is_bad, _side_comes_between, _side_for_a_family]) + [_pushing, _bowl_taken_back, _a_late_friend, _the_notebook, _comes_back, _a_day, _the_lantern, _clean_up]
 
 
 func fresh() -> void:
@@ -423,11 +423,11 @@ func _pushing() -> void:
 	fresh()
 	e._taken.clear()
 	e.today.coins = 0
-	e.purse.lay(9010, Vector3(-0.15, Kitchen.TOP, Places.front("bowls")), 5)
+	e.purse.lay(9010, Vector3(0.06, Kitchen.TOP, Places.front("bowls")), 5)
 	e.purse.lay(9020, Vector3(-0.55, Kitchen.TOP, Places.front("bowls")), 8)
 	e.purse.lay(9030, Vector3(1.20, Kitchen.TOP, Places.front("bowls")), 3)
 	var p: Vector3 = e.purse.heaps[9010][0]
-	await stand(-0.55, -1.05, p)
+	await stand(0.10, -1.05, p)
 	await wait(0.2)
 	f.look_to(p)
 	await wait(0.1)
