@@ -2,6 +2,7 @@
 # Two players, no screen: one tastes the soup, the other must see the face in their friend's hood. Then new ingredients come, for both.
 #   tests/taste_two.sh      (about 25 seconds)
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=$(mktemp -d)
 play() { timeout 50 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 play "start; only carrot salt spoon; until 2; go -0.05 -1.05; wait 1.5; on tasting_spoon; wait .2; click; wait .9; to 0 1.02 -.22; wait .3; click; wait 2.4; faces plain; wait 3; season pot 400; wait .3; to 0 1.02 -.22; wait .2; click; wait 2.4; faces salted; wait 3.2; bring garlic oil potato; wait 1; faces after; wait 4" a &

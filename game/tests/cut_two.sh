@@ -3,6 +3,7 @@
 # handful and stands there with it when a third player comes. Each of them also turns a food into another one. Then the three tables have to hold the same pieces in the same places.
 #   tests/cut_two.sh            (needs `godot` on the path; about 30 seconds)
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=$(mktemp -d)
 play() { timeout 75 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 play "start; opens carrot#1 meat; opens carrot#2 meat; until 2; wait 1.5; becomes carrot#2; wait .1; on knife#0 .3; click; wait .8; on carrot#0 .3 0 .02 -.09; wait .4; down; wait .3; drag -.62 0 2.4; drag .2 0 .5; drag -.2 0 .5; drag .2 0 .5; drag -.2 0 .5; drag .2 0 .5; drag -.2 0 .5; up; wait .8; to -.30 1.034 -.46 .3; wait .5; click; wait 1.6; on pot .4; wait .4; click; wait 1; on onion#1 .3 0 .03 0; wait .3; down; wait .3; drag .12 0 1.2; up; wait .4; to .1 1 -.6 .4; until 3; wait 5; foods; wait 4" a &

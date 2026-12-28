@@ -7,6 +7,7 @@
 #   tests/far_two.sh wrong      wrong codes, no internet, and a host without internet whom Wi-Fi friends still reach
 # Without a word: all four, one after the other. Needs `godot` on the path; about 25 seconds each.
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 if [ -z "$1" ]; then for t in together cut slow wrong; do "tests/$(basename "$0")" $t || exit 1; done; exit 0; fi
 T=$(mktemp -d); mkdir "$T/signs"
 export COOKING_FAR=res://tests/far_stand_in.gd COOKING_SIGNS="$T/signs"

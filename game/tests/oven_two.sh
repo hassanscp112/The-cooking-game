@@ -3,9 +3,10 @@
 # with full hands; the third comes while the door is shut. All three have to see the same fire, heat, ash, door and pot.
 #   tests/oven_two.sh            (needs `godot` on the path; about 60 seconds)
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=${KEEP:-$(mktemp -d)}; mkdir -p "$T"
 play() { timeout 110 godot --headless --max-fps 60 res://tests/oven_try.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
-play "start; until 2; wait 2; ogo 0 1.5; pour pot water 700 60; wait .5; gets pot; ospot .12 .05 .3 .3; both; click; wait 1.8; ogo 1.0 1.35; stackwood 1; click; wait 1.6; ogo 0 1.4; ospot 0 .08 .35 .4; both; click; wait 1.6; gets rake; ospot 0 .05 .3 .3; both; click; wait 1.6; same one; meet one 2; ogo -.6 2.0; meet shut 2; until 3; wait 5; same two; meet two 3; meet open 2; wait 1.5; same three; meet three 3; wait 5; same four; meet last 3; wait 1" a &
+play "start; until 2; wait 2; ogo 0 1.5; pour pot water 700 60; wait .5; gets pot; ospot .12 .05 .3 .3; both; click; wait 1.8; go 4.74 -12.50; stackwood 1; click; wait 1.6; ogo 0 1.4; ospot 0 .08 .35 .4; both; click; wait 1.6; gets rake; ospot 0 .05 .3 .3; both; click; wait 1.6; same one; meet one 2; ogo -.6 2.0; meet shut 2; until 3; wait 5; same two; meet two 3; meet open 2; wait 1.5; same three; meet three 3; wait 5; same four; meet last 3; wait 1" a &
 sleep 0.5
 play "wait 3; join 127.0.0.1; until 2; ogo .7 1.9; meet one 2; same one; gets oven_door; ogo .1 1.5; ospot 0 .08 .4 .3; both; click; wait 1.4; both; meet shut 2; until 3; wait 5; same two; meet two 3; gets wide_pot; ospot 0 .12 .55 .3; both; click; wait 1.4; both; meet open 2; wait 1.5; same three; meet three 3; wait 5; same four; meet last 3; wait 1" b &
 sleep 0.5

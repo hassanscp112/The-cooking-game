@@ -3,6 +3,7 @@
 # cloth over it. In the end both see the same doughs.
 #   dough/tests/two_flour.sh      (needs `godot` on the path; about 30 seconds)
 cd "$(dirname "$0")/../.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=$(mktemp -d)
 play() { timeout 75 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 play "start; until 2; wait .5; go 4.14 0.15; wait 1.5; heap trough flour 400; heap trough water 240; wait .5; on trough .3; down; circle 8 7; up; wait 1.5; doughs; say; wait 13.5; doughs; say; wait 2" a &

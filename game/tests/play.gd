@@ -75,15 +75,22 @@ func _ready() -> void:
 	main = Main.new()
 	main.name = "Main"
 	_prepare()
+	if OS.has_environment("OLD_TABLE") or OS.has_environment("OLD_CAMP"):
+		Cook.seats = [[Vector2(0.0, -1.10), PI], [Vector2(0.0, 1.10), 0.0], [Vector2(0.95, -1.10), PI], [Vector2(-0.95, 1.10), 0.0]]
 	if OS.has_environment("OLD_TABLE"):                    # the counter as it was up to 0.11: for scripts that are about something else than places
 		OnTable.before()
+	elif OS.has_environment("OLD_CAMP"):                   # as it was until 0.16: `go` and `to` beside a station mean the same place beside it today
+		OnTable.wide()
+	if OS.get_environment("OLD_CAMP") == "whole":          # and the stations themselves stand where they were
+		OnTable.camp_then()
 	get_tree().root.add_child.call_deferred(main)
 	await get_tree().create_timer(0.3).timeout
 	RenderingServer.render_loop_enabled = false            # only draw when a picture is taken
 	main.mouse.set_process(false)                          # nobody sits at the keys: `walk` and `sprint` are meant
 	Net.lost.connect(func() -> void: print("LINE CUT at %.1f s" % (Time.get_ticks_msec() / 1000.0)))
 	for c in a[1].split(";"):
-		await _do(c.strip_edges())
+		c = c.strip_edges()
+		await _do(OnTable.since_then(c) if OS.has_environment("OLD_CAMP") else c)
 	get_tree().quit()
 
 
@@ -613,7 +620,7 @@ func _do(c: String) -> void:
 			main.kitchen.get_node("Shawarma").fresh_roll(int(w[1]), ["red", "chicken"].find(w[2]), float(w[3]) if w.size() > 3 else 61.0)
 		"aside":                                            # aside 1|0: the lying roll of shawarma makes room for a whole animal, or goes back on the spit
 			var sha: Shawarma = main.kitchen.get_node("Shawarma")
-			print("ASIDE ", sha.put_away(Transform3D(Basis(Vector3.UP, deg_to_rad(127.0)), Vector3(-6.15, 0.93, 4.85))) if w[1] == "1" else sha.put_back())
+			print("ASIDE ", sha.put_away(Places.at("animal_bench").translated(Vector3.UP * 0.93)) if w[1] == "1" else sha.put_back())
 		"panful":                                           # panful WHICH GRAMS [chicken]: so much shaved meat lies in the pan of this roll already
 			var full: Shawarma.Seat = main.kitchen.get_node("Shawarma").seats[int(w[1])]
 			for i in 400:

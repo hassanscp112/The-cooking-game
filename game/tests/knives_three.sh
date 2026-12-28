@@ -3,6 +3,7 @@
 # The two at the counter push what they cut on into the pot next to them. Nobody may get the pieces, or the knife, of somebody else.
 #   tests/knives_three.sh [FOLDER]       (needs `godot` on the path; about 35 seconds. With a folder the output stays there)
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=${1:-$(mktemp -d)}; mkdir -p "$T"; rm -f "$T"/*
 play() { timeout 90 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 # cook KNIFE FOOD(number) SPOT WAY: walks there, takes the knife, waits for the others and cuts

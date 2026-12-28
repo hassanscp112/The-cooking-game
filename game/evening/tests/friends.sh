@@ -4,11 +4,12 @@
 # gives the new page a name while somebody else is asking for that dish again, and puts the lantern out. In the morning all four must have the same evening behind them.
 #   evening/tests/friends.sh        (needs `godot` on the path; about a minute. KEEP=DIR keeps the logs)
 cd "$(dirname "$0")/../.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=$(mktemp -d)
 play() { mkdir -p "$T/$1"; timeout 100 godot --headless --max-fps 60 res://evening/tests/friends_play.tscn -- "$T/$1" "$2" > "$T/$1.log" 2>&1; }
 play a "cart save; fast 3; start; calm; until 2; coins 12; guest wanderer sack_1; guest lantern; need sits 2; serve 2; need owned sack_1; need cooks 4; need pages 1; back nest; child kid_spoon us; need morning; wait 6; eve end; wait 9" &
-play b "cart save; fast 3; wait 3; join 127.0.0.1; until 2; need waits 0; go -.97 1.5; aim jar .3; click; wait .9; go -2.75 5.9; aim bundle 0; down; wait 3; up; need paid 0; flag paid; empty; need heap; go -.1 1.45; need cooks 4; wait 2; aim heap; click; need jar 13; need morning; wait 6; eve end" &
-play c "cart save; fast 3; after paid; join 127.0.0.1; until 3; need paid 0; go -3.9 5.9; wait .5; aim bundle 0; click; need loose 0; wait 1.5; aim thing 0; click; wait 1; go -3.80 -.34; wait .3; aim flag 0; click; need owned sack_1; flag owned; need morning; wait 6; eve end" &
+play b "cart save; fast 3; wait 3; join 127.0.0.1; until 2; need waits 0; go -.97 1.5; aim jar .3; click; wait .9; pgo gifts -.3 -.85; aim bundle 0; down; wait 3; up; need paid 0; flag paid; empty; need heap; go -.1 1.45; need cooks 4; wait 2; aim heap; click; need jar 13; need morning; wait 6; eve end" &
+play c "cart save; fast 3; after paid; join 127.0.0.1; until 3; need paid 0; pgo gifts -.85 -.8; wait .5; aim bundle 0; click; need loose 0; wait 1.5; aim thing 0; click; wait 1; go -3.80 -.34; wait .3; aim flag 0; click; need owned sack_1; flag owned; need morning; wait 6; eve end" &
 play d "cart save; fast 3; after owned; join 127.0.0.1; until 4; need heap; go .3 1.45; wait 2; aim heap; click; need jar 13; need pages 1; need asked; rename Old Boot Soup; go .78 1.5; wait 1; aim lamp 2; down; wait 4; up; need dark; need morning; wait 6; eve end" &
 wait
 grep -hE "SCRIPT ERROR|NEVER SEEN|rpc|at: .*(evening|travelers)" "$T"/*.log | sort | uniq -c | head -20
