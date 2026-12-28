@@ -78,6 +78,7 @@ func _ready() -> void:
 	Net.failed.connect(_failed)
 	Net.lost.connect(_lost)
 	Net.asked.connect(_asked)
+	Net.strange.connect(func(who: String) -> void: hud.toast("%s needs the same version of the game." % who, 6.0))
 	Net.found_changed.connect(func() -> void: hud.kitchens(Net.found))
 	kitchen.cooks_changed.connect(_company)
 	hud.board.turned.connect(_capture)
