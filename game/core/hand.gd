@@ -700,6 +700,9 @@ func _elbows() -> Array[Vector3]:
 ## A handful of ways are tried, a few of them each frame, and it moves softly towards the good ones.
 func _elbow_room(dt: float) -> void:
 	var face := cook.facing()
+	if steers:                                              # a real arm: the cook knows how it hangs, see vr/arm.gd
+		_go = face.inverse() * cook.forearm(self, dt)
+		return
 	var w := shown * WRIST
 	var s := cook.shoulder(side)
 	var far := (s - w).length()
@@ -951,7 +954,7 @@ func _arm() -> void:
 	var inv := shown.affine_inverse()
 	var d := (inv.basis * (cook.facing() * _go)).normalized()
 	var ang := Vector3.BACK.angle_to(d)
-	var bends := 1.70 if cook.runner else 1.15        # a wrist only bends so far; a body's a little further, or its elbow ends up in its chest
+	var bends := 1.70 if cook.runner else 1.50 if steers else 1.15        # a wrist only bends so far; a body's a little further, or its elbow ends up in its chest
 	if ang > bends:
 		d = Vector3.BACK.slerp(d, bends / ang).normalized()
 	var r := Quaternion(Vector3.BACK, d)
@@ -961,7 +964,7 @@ func _arm() -> void:
 	_sk.set_bone_pose_position(_palm, back * Vector3(0, 0, -0.024))
 	var e := WRIST + d * FORE
 	elbow = shown * e
-	var s: Vector3 = inv * (cook.shoulder(side) + (cook.gaze().y * -0.30 * smoothstep(0.75, 1.05, -cook.pitch) if cook.local else Vector3.ZERO))   # looking down at your feet you would see where the sleeve ends
+	var s: Vector3 = inv * (cook.shoulder(side) + (cook.gaze().y * -0.30 * smoothstep(0.75, 1.05, -cook.pitch) if cook.local and not steers else Vector3.ZERO))   # looking down at your feet you would see where the sleeve ends
 	var up := (back * (s - e)).normalized()
 	var a2 := Vector3.BACK.angle_to(up)
 	var folds := 2.85 if cook.runner else 2.2         # with a cup at the mouth it is folded nearly shut

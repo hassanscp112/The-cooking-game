@@ -28,6 +28,9 @@ func _process(dt: float) -> void:
 	if holders:
 		var up := global_basis.inverse() * Vector3.UP        # straight up, as far as the ears let it turn
 		want = clampf(atan2(up.z, up.y), -FLAT, FLAT)
+		if holders[0].steers and _held.has(holders[0]):      # a real hand turns the handle, and the bucket goes on hanging under it
+			up = (holders[0].aim * (_held[holders[0]][0] as Transform3D).affine_inverse()).basis.inverse() * Vector3.UP
+			want = clampf(atan2(-up.z, up.y), -FLAT, FLAT)
 		swing = lerp_angle(swing, want, 1.0 - exp(-26.0 * dt))
 		_speed = 0.0
 		if absf(swing) > 0.05:

@@ -41,7 +41,8 @@ void fragment() {
 			view_depth(textureLod(scene_depth, uv + vec2(px.x, 0.0), 0.0).r, k),
 			view_depth(textureLod(scene_depth, uv - vec2(0.0, px.y), 0.0).r, k),
 			view_depth(textureLod(scene_depth, uv + vec2(0.0, px.y), 0.0).r, k));
-	vec2 ray = vec2((uv.x * 2.0 - 1.0) * INV_PROJECTION_MATRIX[0][0], (uv.y * 2.0 - 1.0) * INV_PROJECTION_MATRIX[1][1]);
+	vec2 ray = vec2((uv.x * 2.0 - 1.0) * INV_PROJECTION_MATRIX[0][0], (uv.y * 2.0 - 1.0) * INV_PROJECTION_MATRIX[1][1])
+			+ INV_PROJECTION_MATRIX[3].xy - EYE_OFFSET.xy * INV_PROJECTION_MATRIX[3].w;      // an eye in a headset looks past the middle of its picture; on a screen this is 0
 	float dist = center * length(vec3(ray, 1.0));
 	float fade = 1.0 - smoothstep(fade_start, fade_end, dist);
 	float crease_fade = 1.0 - smoothstep(crease_fade_start, crease_fade_end, dist);

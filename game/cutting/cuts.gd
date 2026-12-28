@@ -173,6 +173,8 @@ func _touch(knife: Item) -> void:
 		_skid.clear()
 	if go.y > -0.00005 or (kitchen.flat and Engine.get_process_frames() - _meant > 1):
 		return
+	if kitchen.flat == null and absf(go.dot(now.basis.x)) > -go.y * 1.5:      # a real hand sweeps with the flat side
+		return
 	if _meant_sure and kitchen.flat:
 		for food in _meant_for:
 			if is_instance_valid(food) and not slits.has(food.id) and not _skid.has(food.id):
