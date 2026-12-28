@@ -39,7 +39,7 @@ func _as_good_as_empty(l: Liquids, it: Item) -> bool:
 static func _no_way(it: Item) -> bool:
 	var brim := Hollow.of(it).brim.x
 	return Grips.handle(it.card, Vector3(0, 0.05, 0)).has("cup") \
-			or it.card.grips.any(func(g: Dictionary) -> bool: return g.has("bar") and maxf(Vector2(g.bar.x, g.bar.z).length(), Vector2(g.to.x, g.to.z).length()) > brim + 0.10)
+			or it.card.grips.any(func(g: Dictionary) -> bool: return g.has("bar") and not g.has("mug") and maxf(Vector2(g.bar.x, g.bar.z).length(), Vector2(g.to.x, g.to.z).length()) > brim + 0.10)
 
 
 ## How far it has to lean to get its lip under the soup, radians. -1: it is too big for this pot, or there is too little in it
