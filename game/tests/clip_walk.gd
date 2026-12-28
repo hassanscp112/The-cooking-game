@@ -175,7 +175,7 @@ func _count(what: String, pts: PackedVector3Array, more: float, mask := 1, own: 
 		q.position = p
 		var hit := space.intersect_point(q, 4).filter(func(e: Dictionary) -> bool: return not _shell(e))
 		if hit.is_empty():                                     # a wall is only a skin: a point is in it or not, "behind" it means nothing
-			_dot.transform.origin = p
+			_dot.transform.origin = p + Vector3.UP * 0.004         # standing on it isn't being in it
 			_dot.collision_mask = mask
 			_dot.exclude = q.exclude
 			hit = space.intersect_shape(_dot, 4).filter(_shell)

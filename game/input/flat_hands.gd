@@ -354,6 +354,8 @@ func frame(dt: float) -> void:
 					_was = false                                 # pressed again in the meantime: that counts now
 				_meet = null
 				var want := _job.grabs() if h.held == null and not walked else null
+				if h.held:                                       # a jug that has just come upright is quick at its foot: it would go on down, into the table
+					_r.sinks_no_more(0.25)
 				_go(CARRY if h.held else FREE)
 				if lay_at != Vector3.INF and h.held and not walked:
 					_spot = lay_at
@@ -1626,6 +1628,9 @@ func _kept_out(dt: float, h: Hand, t: Transform3D) -> Transform3D:
 		k.held_in = 0.0
 		k.off = Vector4()
 		k.was = Vector3.INF
+		if h.held and k.last == h.held and state == CARRY and not _inside(h, h.held.global_transform):      # the work is done and it hangs free: from here on it stays free
+			k.sure = true
+			k.was = cook.global_frame().affine_inverse() * (h.held.global_transform * h.use.origin)
 	k.seen = now
 	k.last = h.held
 	if not k.sure:
@@ -1697,7 +1702,7 @@ func _pushed(dt: float, h: Hand, t: Transform3D, part := 1.0) -> Transform3D:
 	for o: Variant in with:                                      # some of it may just have been eaten
 		if is_instance_valid(o) and o is Item:
 			may.append(o.get_rid())
-	var body: Variant = _begun_at if state == WORK else _hit.get("collider")      # a rake goes into the ashes, a saw into the trunk
+	var body: Variant = _begun_at if state == WORK else _hit.get("collider") if state in [TAKING, PUTTING, STIR] or _posing else null      # a rake goes into the ashes, a saw into the trunk
 	if is_instance_valid(body) and body is CollisionObject3D and not String(body.name).begins_with("Solid_"):
 		may.append(body.get_rid())
 	if h.held and k.foot.get("of") != h.held:
@@ -1737,12 +1742,14 @@ func _pushed(dt: float, h: Hand, t: Transform3D, part := 1.0) -> Transform3D:
 		if most.length_squared() < 0.000001:
 			break
 		by += most * 1.05
-	if h.held and state == WORK and by.y > 0.0:                  # an edge has to come down on to the board, or it never gets through a loaf
+	if h.held and state == WORK and by.y > 0.0 and not h.held.is_vessel():      # an edge has to come down on to the board, or it never gets through a loaf
 		by.y -= minf(by.y, TOUCHES)
+	if h.held and state == WORK:                                 # what stands beside it never pushes it down into the table
+		by.y = maxf(by.y, 0.0)
 	by = by.limit_length(PUSH)
 	var on := cook.global_frame().basis
 	var now: Vector3 = on * k.push
-	now = now.move_toward(now.lerp(by, 1.0 - exp(-dt * (75.0 if by.length() > now.length() else 9.0))), 1.3 * dt)      # a push, not a jerk: the thing has to stay in the fist
+	now = now.move_toward(now.lerp(by, 1.0 - exp(-dt * (75.0 if by.length() > now.length() else 9.0))), 3.0 * dt)      # a push, not a jerk: the thing has to stay in the fist
 	k.push = on.inverse() * now
 	return Transform3D(t.basis, t.origin + now * part)
 
@@ -1779,7 +1786,7 @@ static func _fist_shape() -> CapsuleShape3D:
 
 ## food that is worked on, what lies on a board and what is in a pot is for the job to say
 func _in_the_way(it: Item) -> bool:
-	return not (it is Food or it is Dough or it.card.has("tray") or it.inside or it.carrier or it.card.get("food", false))
+	return not (it is Food or it is Dough or it.card.has("tray") and (state in [WORK, TAKING, PUTTING] or _posing) or it.inside or it.carrier or it.card.get("food", false))
 
 
 const PUSH := 0.12               # metres at most

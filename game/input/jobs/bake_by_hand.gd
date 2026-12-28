@@ -75,7 +75,7 @@ func begin(_on: Item, _at: Vector3) -> void:
 	_busy = true
 	_part = WAY
 	_t = 0.0
-	_up = 0.0 if _rest != null else PALM if (f._turned(_to, true) * f.hand().use.origin).y < -0.004 else 0.0
+	_up = clampf(0.05 - ((_rest as Transform3D).basis * f.hand().use.origin).y, 0.0, PALM) if _rest != null else PALM if (f._turned(_to, true) * f.hand().use.origin).y < -0.004 else 0.0
 	f._let_go_left()
 
 
@@ -103,7 +103,7 @@ func busy() -> bool:
 func _way(k: float, high: float) -> Vector3:
 	var a := _o.room.to_local(_to)
 	var z := lerpf(BEFORE + _r, a.z, k)
-	return _o.room.to_global(Vector3(a.x * smoothstep(0.60, minf(a.z, 0.5), z), a.y + high, z))
+	return _o.room.to_global(Vector3(a.x * smoothstep(maxf(a.z + 0.10, 0.54 - _r), a.z, z), a.y + high, z))
 
 
 func frame(dt: float, _drag: Vector2) -> Transform3D:
