@@ -488,8 +488,3 @@ func end(_m: float, _seconds: float) -> void:
 
 func busy() -> bool:
 	return _busy
-
-
-## the thin blade glides on the wood and on the oven's floor, a hair above it, and the mouth is hardly wider than it
-func knows_its_way() -> bool:
-	return _busy
