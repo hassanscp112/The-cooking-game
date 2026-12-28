@@ -20,7 +20,7 @@ func walk_to(p: Vector2, secs := 8.0) -> float:
 		t += 1.0 / 60
 		stuck = 0.0 if c.place.distance_to(p) < near - 0.002 else stuck + 1.0 / 60
 		near = minf(near, c.place.distance_to(p))
-		if stuck > 0.6:
+		if stuck > 2.0:                                     # going round something it gets no nearer for a while
 			break
 	f.walk = Vector2.ZERO
 	await wait(0.35)
@@ -128,10 +128,5 @@ func _ways() -> void:
 		c.place = Vector2(0.0, -4.72)
 		c.stride = Stride.new()
 		var to := Places.stand(spot)
-		await walk_to(Vector2(0.0, -3.9))                       # one step back: the tray's stand is at the elbow
-		if to.x < 0.0:
-			await walk_to(Vector2(-1.7, -3.7))
-		elif to.y < -7.0:                                       # and on the other side the embers, close to the tripod's foot
-			await walk_to(Vector2(1.7, -3.7))
 		var t := await walk_to(to)
 		check("on foot from the tripod to " + spot, c.place.distance_to(to) < 0.25, "%.1f s, %v" % [t, c.place])

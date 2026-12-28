@@ -280,6 +280,7 @@ func _over_the_fire(from: Vector2) -> void:
 	await wait(0.3)
 	await lift()
 	print("  held at %v and %v" % [f.hand().use.origin, f.other().use.origin])
+	_bent.clear()                                             # what came before is another check
 	var big: Item = k.of("cauldron")[0]
 	var c := big.global_position
 	before(big, Vector2(-0.15, -0.80))
