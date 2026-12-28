@@ -20,7 +20,7 @@ var _knot := Node3D.new()
 var _sway := Soft.new(Vector2.ZERO, 0.75, 0.16)      # how the chain hangs: it swings twice and is still
 
 
-func _init(wood: Planks) -> void:
+func _init(wood: Planks, night: Night) -> void:
 	name = "FoldTripod"
 	for i in 3:
 		var l := Node3D.new()
@@ -40,16 +40,18 @@ func _init(wood: Planks) -> void:
 	rope.height = 0.10
 	rope.radial_segments = 9
 	wood.put(_knot, rope, Vector3.ZERO, 1.25)
+	var iron := Tripod.iron()
+	if night:
+		night.lit(iron)
+	var link := Harness.chain_link(0.1045, 0.060, 0.0085)    # as long and as close as those of the real one: each goes through the next
 	for i in LINKS:
-		var t := TorusMesh.new()
-		t.inner_radius = 0.011
-		t.outer_radius = 0.024
-		t.rings = 7
-		t.ring_segments = 4
-		var n := Node3D.new()
+		var n := MeshInstance3D.new()
+		n.mesh = link
+		n.material_override = iron
+		n.layers = 2
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(n)
 		_links.append(n)
-		wood.put(n, t, Vector3.ZERO, 0.30).rotation = Vector3(PI / 2, 0, 0) if i % 2 else Vector3(PI / 2, PI / 2, 0)
 
 
 ## which way leg `i` goes when it stands, as seen from above
@@ -82,7 +84,8 @@ func _process(dt: float) -> void:
 	_knot.position = top
 	_sway.follow(Vector2.ZERO, dt)
 	var s: Vector2 = _sway.now
+	var hangs := Basis(Quaternion(Vector3.DOWN, Vector3(s.x, -CHAIN, s.y).normalized()))
 	for i in LINKS:
-		var k := (i + 1.0) / LINKS * chain
-		_links[i].visible = chain > 0.02
-		_links[i].position = top + Vector3(s.x * k, -CHAIN * k, s.y * k)
+		var k := (i + 1.0) / LINKS + chain - 1.0                # it runs out of the lashing, link after link
+		_links[i].visible = k > 0.03
+		_links[i].transform = Transform3D(hangs * Basis(Vector3.UP, PI * 0.5 * (i % 2)), top + Vector3(s.x, -CHAIN, s.y) * k)

@@ -5,7 +5,7 @@
 cd "$(dirname "$0")/.."
 T=$(mktemp -d)
 play() { timeout 120 godot --headless --max-fps 60 res://tests/travel_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
-play "newcart journey; burning roof; until 2; wait 1; deed sail 0.0; wait 1.5; deed open 0.0; wait 2.5; deed stand 0; wait 3.2; meet folded 2; wait .3; travel folded; meet loose 2; deed sit 1; wait 1; meet on 2; wait .5; travel on; meet go 2; wait 5.5; meet walks 2; travel walks; mark come; until 3; meet late 3; wait .8; travel late; meet told 3; ahead 160; meet far 3; wait 12; meet there 3; travel there; meet off 3; deed hop; wait .5; deed wedge true; wait .5; deed stand 1; wait 3.0; deed open 1.0; wait 2.5; deed sail 1.0; wait 1.5; meet up 3; travel up; meet end 3" a &
+play "newcart journey; burning roof; until 2; wait 1; deed open 0.0; wait 2.5; deed stand 0; wait 3.2; meet folded 2; wait .3; travel folded; meet loose 2; deed sit 1; wait 1; meet on 2; wait .5; travel on; meet go 2; wait 5.5; meet walks 2; travel walks; mark come; until 3; meet late 3; wait .8; travel late; meet told 3; ahead 160; meet far 3; wait 12; meet there 3; travel there; meet off 3; deed hop; wait .5; deed wedge true; wait .5; deed stand 1; wait 3.0; deed open 1.0; wait 2.5; meet up 3; travel up; meet end 3" a &
 sleep 0.5
 play "wait 3; join 127.0.0.1; until 2; wait 1.5; meet folded 2; wait .3; travel folded; deed wedge false; wait 4; meet loose 2; deed sit 0; wait 1; meet on 2; wait .5; travel on; deed rein 1; meet go 2; wait 1.5; deed rein 2; wait 4; meet walks 2; travel walks; until 3; meet late 3; wait .8; travel late; meet told 3; meet far 3; wait 12; meet there 3; travel there; meet off 3; deed hop; wait 8; meet up 3; travel up; meet end 3" b &
 sleep 0.5
@@ -25,7 +25,7 @@ for at in ("folded", "on", "walks", "late", "there", "up"):
     if len(have) < (3 if at in ("late", "there", "up") else 2): wrong("missing", at, len(have)); continue
     p = have[0]
     for n, q in zip("bc", have[1:]):
-        for k in ("gait", "place", "wedged", "standing", "hung", "open", "pot", "sail", "roof"):
+        for k in ("gait", "place", "wedged", "standing", "hung", "open", "pot", "roof"):
             if p[k] != q[k]: wrong(at, n, k, p[k], q[k])
         off = abs(p["s"] + p["v"] * (q["clock"] - p["clock"]) - q["s"])      # it rolled on between the two pictures
         most = max(most, off)

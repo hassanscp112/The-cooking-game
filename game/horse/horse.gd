@@ -32,6 +32,7 @@ var pace := 1.25                                  # metres a second
 var ground := func(_p: Vector3) -> float: return 0.0
 var watch := Callable()                           # gives the place it looks at, or null
 var led := Callable()                             # something else says where it is while this is there: led(dt) sets position, yaw, speed and _turning. See travel/travel.gd
+var reined := false                               # it is before a cart: it looks where it goes, and the collar holds its blanket
 var nose := Callable()                            # gives the place its nose wants to be at, or null
 var low := 0.0                                    # how low it carries its head: 0 as usual, 1 at the height of a table, 2 at its hooves
 var quiet := 0.0                                  # 1: asleep
@@ -379,7 +380,7 @@ func _trunk(dt: float) -> void:
 	bones.tilt = Vector3(slope + 0.010 * cos(2.0 * w + 0.9) * go, 0.020 * sin(w + 0.4) * go, -0.060 * s.x + 0.022 * sin(w) * go)
 	bones.bend = Vector3(-0.012 * cos(2.0 * w) * go + 0.004 * breath, clampf(_turning * 0.16, -0.14, 0.14) - 0.016 * sin(w) * go, 0.050 * s.x - 0.020 * sin(w) * go)
 	for i in 2:
-		bones.flap[i] = 0.010 + 0.022 * (0.5 + 0.5 * breath) + 0.05 * go * maxf(0.0, sin(w + PI * i))
+		bones.flap[i] = 0.010 + 0.022 * (0.5 + 0.5 * breath) + (0.012 if reined else 0.05) * go * maxf(0.0, sin(w + PI * i))
 	for n in 4:
 		var f := _feet[n]
 		var load_ := 0.0 if f.up else sin(PI * clampf((fposmod(_beat - _order(n) + 1.0, 1.0) - (1.0 - _stands())) / _stands(), 0.0, 1.0)) * go
@@ -419,6 +420,8 @@ func _look(dt: float) -> void:
 	if there != null:                                        # the nose goes first
 		var d: Vector3 = global_transform.affine_inverse() * (there as Vector3) - bones.place[bones.at.head]
 		want = Vector2(0.08, clampf(atan2(-d.x, -d.z), -1.6, 1.6))
+	if reined:
+		want = Vector2(clampf(want.x, -0.35, 0.0), clampf(want.y, -0.30, 0.30) + clampf(_turning * 0.35, -0.2, 0.2))
 	_aim.follow(want, dt)
 	var a: Vector2 = _aim.now
 	var nod := lerpf(0.045, 0.018, _trot) * cos(2.0 * TAU * _beat + 2.4) * go - 0.24 * sin(_nod * TAU * 2.0) * minf(1.0, _nod * 3.0)

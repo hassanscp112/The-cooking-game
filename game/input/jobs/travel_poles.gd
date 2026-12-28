@@ -40,7 +40,7 @@ func fits_place(held: Item, _hit: Dictionary) -> bool:
 	var t := _travel()
 	if t == null:
 		return false
-	if held or f.other().held or f.cook.sits.is_valid() or Travel.moving or t.gait > 0 or not t.wedged or not t.stands_here() or t.standing == 1 and t.sail_out():      # first the sail over it is rolled up
+	if held or f.other().held or f.cook.sits.is_valid() or Travel.moving or t.gait > 0 or not t.wedged or not t.stands_here():
 		return false
 	_up = t.standing == 0 or t.spread < 1.0
 	if not _up and t.home() and not t.nobody_eats():        # not while somebody waits for soup

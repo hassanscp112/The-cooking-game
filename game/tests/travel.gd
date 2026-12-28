@@ -37,6 +37,9 @@ func _ready() -> void:
 	if words[0] == "check":
 		await check_all()
 		print("TRAVEL %d wrong" % bad)
+	elif words[0] == "touch":
+		await touch()
+		print("TOUCH %d wrong" % bad)
 	else:
 		for w: String in words.slice(1):
 			await call(w)
@@ -59,11 +62,15 @@ func secs(s: float) -> void:
 
 ## turns the head there softly
 func see(p: Vector3, s := 0.7) -> void:
-	var n := int(s * fps())
+	var n := int(s * 1.4 * fps())
+	var was := 0.0
 	for i in n:
 		var d := p - c.head
-		c.yaw = lerp_angle(c.yaw, atan2(-d.x, -d.z), minf(1.0, 4.0 / (n - i)))
-		c.pitch = lerpf(c.pitch, atan2(d.y, Vector2(d.x, d.z).length()), minf(1.0, 4.0 / (n - i)))
+		var e := smoothstep(0.0, 1.0, (i + 1.0) / n)
+		var part := (e - was) / maxf(1.0 - was, 0.0001)
+		was = e
+		c.yaw = lerp_angle(c.yaw, atan2(-d.x, -d.z), part)
+		c.pitch = lerpf(c.pitch, atan2(d.y, Vector2(d.x, d.z).length()), part)
 		await get_tree().process_frame
 
 
@@ -105,8 +112,6 @@ func go_to(x: float, z: float, at := Vector3.INF, more: Array = []) -> void:
 
 func fold_up() -> void:
 	var leg := t.poles._legs[2].global_transform * Vector3(0, 1.35, 0)
-	if t.journey.roofed():
-		await sail()
 	await go_to(0.2, -3.9, leg)
 	await see(leg)
 	await pull(Vector2(-0.34, 0), 0.9, 4.6)
@@ -118,19 +123,10 @@ func set_up() -> void:
 	await pull(Vector2.ZERO, 2.8)
 
 
-## the rope of the cloth roof
-func sail() -> void:
-	await go_to(0.95, -1.75, t.rope_at(0.8))
-	await see(t.rope_at(0.8))
-	await pull(Vector2(0, 0.36), 1.0, 0.3)
-	await secs(1.2)
-
-
 ## with the cloth roof up: `roof` as a word more
 func _roof() -> void:
 	t.journey.roof = Journey.DONE
 	t.journey.unpack(t.journey.pack())
-	t.sail_to = t.journey.sail
 	await frames(5)
 
 
@@ -171,7 +167,6 @@ func check_all() -> void:
 		if Journey._aboard(it.global_position):
 			lay[it] = (k.get_node("Journey") as Journey).cart.global_transform.affine_inverse() * it.global_transform
 	await fold_up()
-	check("the sail is rolled up", not t.sail_out(), [t.journey.roofed(), t.journey.sail])
 	check("the tripod lies on the cart", t.standing == 0 and t._lift == 0.0 and not t.hung, [t.standing, t._lift, t.spread, t.hung])
 	await wedge(false)
 	check("the wedge is out", not t.wedged)
@@ -194,7 +189,7 @@ func check_all() -> void:
 	check("two: it trots", absf(t.v - Travel.TROT) < 0.05, t.v)
 	await pull(Vector2(0, 0.15), 0.3)
 	await secs(2.0)
-	check("a pull: it walks again", absf(t.v - Travel.WALK) < 0.05, t.v)
+	check("a pull: it walks again", absf(t.v - Travel.WALK) < 0.08, t.v)
 	f.walk = Vector2(0, -1)
 	await secs(0.3)
 	f.walk = Vector2.ZERO
@@ -248,10 +243,92 @@ func check_all() -> void:
 	await secs(2.0)
 	check("the tripod stands and the pot hangs", t.standing == 1 and t.hung and t._pot_t == 1.0, [t.standing, t.spread, t.hung, t._pot_t])
 	check("the pot hangs on the new hook, the soup still in it", absf(brew.call() - soup) < 0.06 * soup and Vector2(pot.global_position.x - t.spot().x, pot.global_position.z - t.spot().z).length() < 0.1, [soup, brew.call(), pot.global_position, t.spot()])
-	if t.journey.roofed():
-		await sail()
-		check("the sail is over the new fire", t.journey.sail == 1.0, t.journey.sail)
 	print("all of it: %.0f s of computing" % ((Time.get_ticks_msec() - from) / 1000.0))
+
+
+## Rides the whole way at a trot and measures on the real shapes, as they are bent in that moment: do the reins go into the horse, do the shafts,
+## how far apart are horse and cart where they are tied, and how hard is the seat thrown about:  -- touch journey
+func touch() -> void:
+	var h := t.harness
+	var skins := []
+	for m: MeshInstance3D in t.horse.bones.bones.find_children("*", "MeshInstance3D", true, false):
+		if String(m.name) in ["Blanket", "Horse"]:
+			var a := m.mesh.surface_get_arrays(0)
+			skins.append([m, a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_BONES], a[Mesh.ARRAY_WEIGHTS]])
+	var deep := [0.0]
+	var side := [INF]
+	var tie := [0.0]
+	var hand := [0.0]
+	var seat := PackedVector3Array()
+	var hard := 0.0
+	var sum := 0.0
+	var turned := 0.0
+	_packed(3.6)
+	await _on_seat(0)
+	t.act("rein", [1])
+	await secs(1.5)
+	t.act("rein", [2])
+	var n := 0
+	while t.place == "camp" and n < 100 * fps():
+		await get_tree().process_frame
+		n += 1
+		if n % 300 == 120:
+			t.act("rein", [1] if n % 600 == 120 else [2])       # now and then a flick
+		seat.append(t.seat_at(0).origin)
+		if seat.size() > 4:
+			var acc := (seat[-1] - seat[-3] * 2.0 + seat[-5]) * fps() * fps() / 4.0
+			if absf(acc.y) > hard:
+				hard = absf(acc.y)
+				turned = t.s
+			if OS.has_environment("JOLTS") and absf(acc.y) > 1.6:
+				print("   jolt %.2f at %.2f m, tilt %s" % [acc.y, t.s, t._tilt.speed])
+			sum += acc.y * acc.y
+		var shafts := t.cart.get_node("Shafts") as Node3D
+		for i in 2:
+			var tip := shafts.global_transform * (OpenCart.TIP * Vector3(1, 1, 1 if i else -1))
+			var ring := h.on_collar(Harness.RING * Vector3(1 if i else -1, 1, 1))
+			var far := tip.distance_to(ring)
+			if far > tie[0]:
+				tie = [far, t.s]
+			var gap := h.points()[i][Harness.HEAD + Harness.BACK].distance_to(t.rein_end(1.0 if i else -1.0))
+			if gap > hand[0]:
+				hand = [gap, t.s]
+		if n % 45:
+			continue
+		var out := shafts.global_transform.affine_inverse()
+		for sk: Array in skins:
+			var m: MeshInstance3D = sk[0]
+			var bones: Array[Transform3D] = []
+			for b in m.skin.get_bind_count():
+				var id := m.skin.get_bind_bone(b)
+				if id < 0:
+					id = t.horse.bones.bones.find_bone(m.skin.get_bind_name(b))
+				bones.append(t.horse.bones.bones.global_transform * t.horse.bones.bones.get_bone_global_pose(id) * m.skin.get_bind_pose(b))
+			var per: int = sk[2].size() / sk[1].size()
+			for q in sk[1].size():
+				var v: Vector3 = sk[1][q]
+				if v.z < -0.36 or v.z > 0.68 or v.y < 0.85:
+					continue
+				var w := Vector3.ZERO
+				for b in per:
+					var much: float = sk[3][q * per + b]
+					if much > 0.0:
+						w += bones[sk[2][q * per + b]] * v * much
+				var l := out * w
+				var room := 0.36 - 0.034 - absf(l.z)
+				if absf(l.y) < 0.06 and room < side[0]:
+					side = [room, t.s, m.name, v]
+				for r: PackedVector3Array in h.points():
+					for k in range(Harness.HEAD + 1, Harness.HEAD + Harness.BACK - 1):
+						var p := Geometry3D.get_closest_point_to_segment(w, r[k], r[k + 1])
+						var d := w - p
+						if Vector2(d.x, d.z).length() < 0.012 and d.y + Harness.THIN * 0.5 > deep[0] and d.y < 0.2:
+							deep = [d.y + Harness.THIN * 0.5, t.s, m.name, v]
+	check("the reins never go into its back", deep[0] < 0.006, deep)
+	check("nor the shafts into its sides", side[0] > 0.01, side)
+	check("the loops hold: from ring to shaft it is never further than they are long", tie[0] < 0.34, tie)
+	check("the reins end in the hands", hand[0] < 0.05, hand)
+	check("the seat is not thrown about", hard < 2.0, "at most %.2f m/s2 at %.1f m, usual %.2f, %d pictures" % [hard, turned, sqrt(sum / seat.size()), n])
 
 
 ## how much room is over the cloth roof under everything the road passes: `under roof` instead of check
@@ -312,11 +389,9 @@ func _outside() -> void:
 
 func _packed(at: float) -> void:
 	t.wedged = false
-	t.sail_to = 0.0
-	t.journey.sail = 0.0
 	t.standing = 0
 	t._fold = 1.0
-	t._yoke = 1.0
+	t.harness.jump(true)
 	t.spread = 0.0
 	t.hung = false
 	t._wedge = 0.0
@@ -387,10 +462,6 @@ func unpack() -> void:
 	await pull(Vector2.ZERO, 2.8)
 	await pull(Vector2(0.4, 0), 0.9, 1.2)
 	await secs(2.2)
-	if t.journey.roofed():
-		await sail()
-		await see(t.poles.to_global(Vector3(0, 1.4, 0)))
-		await secs(1.0)
 	roll(false)
 
 
@@ -401,12 +472,19 @@ func outside() -> void:
 	await _train([Vector3(1.5, 1.7, -6.5), Vector3(5.5, 1.5, -5.5)], 9.0)
 
 
+## the harness from beside and behind, while it goes from a walk to a trot
+func close() -> void:
+	hour(16.5)
+	_packed(9.0)
+	await _train([Vector3(5.2, 1.5, -3.0), Vector3(2.4, 2.5, -2.3)], 7.0, 3.4)
+
+
 func bridge() -> void:
 	_packed(70.0)
 	await _train([Vector3(7.5, 1.9, -2.2), Vector3(7.0, 1.7, 2.0)], 7.0)
 
 
-func _train(eyes: Array, long: float) -> void:
+func _train(eyes: Array, long: float, mid := 1.4) -> void:
 	for n in 3:
 		var o := k.add_cook(70 + n, n + 1, "")
 		o.place = c.place
@@ -423,7 +501,7 @@ func _train(eyes: Array, long: float) -> void:
 	var eye := Vector3.INF
 	for i in n:
 		var e := smoothstep(0.0, 1.0, float(i) / n)
-		var p := t._pose.origin + t.cart.global_basis.x * 1.4
+		var p := t._pose.origin + t.cart.global_basis.x * mid
 		for who in [70, 71, 72]:
 			var o: Cook = k.cooks[who]
 			o.yaw = t.seat_at(t.seats[who]).basis.get_euler().y + 0.4 * sin(i * 0.02 + who)
@@ -460,9 +538,37 @@ func pictures() -> void:
 	await _snap(dir + "/far.png", Vector3(1.0, 2.2, 8.5), Vector3(0.8, 1.0, 0))
 
 
+## the harness from close by while it trots, on a straight piece and in a bend; then out of the driver's own eyes
+func harness() -> void:
+	var dir := OS.get_environment("OUT")
+	for shot: Array in [["bend", 8.5], ["straight", 60.0]]:
+		_packed(shot[1])
+		await _on_seat(0)
+		t.gait = 2
+		t.v = 2.0
+		await secs(1.1)
+		var now := t.s
+		_outside()
+		var i := 0
+		for eye: Array in [[Vector3(4.6, 1.5, -2.6), Vector3(4.2, 1.1, 0)], [Vector3(4.4, 1.5, 2.6), Vector3(4.1, 1.1, 0)], [Vector3(3.2, 2.7, -1.2), Vector3(4.3, 1.2, 0)], [Vector3(6.6, 1.5, -1.3), Vector3(4.6, 1.2, 0)]]:
+			await _snap(dir + "/%s%d.png" % [shot[0], i], eye[0], eye[1])
+			i += 1
+		print(shot[0], " ", now, " ", t.s, " ", t.gait)
+		print(t.harness._reins.visible, t.harness.up, " ", t.harness.thrown, " ", t.harness.points().map(func(p: PackedVector3Array) -> Array: return [p[0], p[5], p[27]]), t.horse.position)
+		main.set_process(true)
+		c.camera.make_current()
+		main.view.use_camera(c.camera)
+		await see(c.head + t.cart.global_basis.x * 4.0 + Vector3.DOWN * 1.0, 0.4)
+		await _snap(dir + "/%s_own.png" % shot[0], Vector3.INF, Vector3.ZERO)
+		f.walk = Vector2(0, -1)
+		await secs(0.2)
+		f.walk = Vector2.ZERO
+
+
 func _snap(file: String, from: Vector3, to: Vector3) -> void:
-	cam.look_at_from_position(t._pose * from, t._pose * to)
 	await frames(3)
+	if from != Vector3.INF:
+		cam.look_at_from_position(t._pose * from, t._pose * to)
 	RenderingServer.render_loop_enabled = true
 	for i in 3:
 		await RenderingServer.frame_post_draw

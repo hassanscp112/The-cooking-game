@@ -18,10 +18,8 @@ var _from := Vector3.ZERO
 static var _look: ShaderMaterial
 
 
-func _init() -> void:
-	top_level = true
-	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	mesh = ImmediateMesh.new()
+## its paint, for other ropes too: once round it is 1 across, and every fourth of a unit along it one strand
+static func look() -> ShaderMaterial:
 	if _look == null:
 		var im := Image.create(4, 4, false, Image.FORMAT_RGB8)
 		for y in 4:
@@ -30,7 +28,14 @@ func _init() -> void:
 		_look = ShaderMaterial.new()
 		_look.shader = preload("res://horse/rope.gdshader")
 		_look.set_shader_parameter("paint", ImageTexture.create_from_image(im))
-	material_override = _look
+	return _look
+
+
+func _init() -> void:
+	top_level = true
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	mesh = ImmediateMesh.new()
+	material_override = look()
 	custom_aabb = AABB(Vector3(-60, -5, -60), Vector3(120, 12, 120))
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
