@@ -112,7 +112,7 @@ func _filled() -> void:
 
 
 func _falafel_bowl() -> void:
-	var b: Item = k.items.filter(func(o: Item) -> bool: return o.kind == "bowl" and o.global_position.z > 0.2)[0]
+	var b: Item = k.items.filter(func(o: Item) -> bool: return o.kind == "bowl")[0]
 	put(b, Vector3(0.3, Kitchen.TOP + 0.004, 0.24))
 	var ids := []
 	for n in 4:

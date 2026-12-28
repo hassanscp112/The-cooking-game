@@ -68,6 +68,7 @@ func send(it: Item, to: Transform3D) -> void:
 	_on.append({it = it, from = from, to = to, high = clampf(far * 0.22, 0.12, 1.6), t = 0.0, secs = clampf(0.22 + far * 0.09, 0.28, 1.5)})
 	it.laid = false
 	it.collision_mask = 0
+	it.collision_layer = Item.CARRIED                        # or its neighbours would still bump into it, and it threw them off the shelf when it came
 	it.linear_damp = 0.0
 	Sfx.play("grab", from.origin, 0.4, 1.2)
 
