@@ -15,6 +15,8 @@ const TAIL := Vector2(0.50, 0.34)            # half of the back board: along it,
 const WHEEL := 0.42                          # half as high as a wheel
 const AXLES := 0.98
 const TRACK := 0.69
+const TIP := Vector3(2.985, 0.05, 0.372)     # where the horse's collar holds the shafts, from their hinge
+const LIES := 0.245                          # radians they hang down when their ends lie on the ground
 
 ## where crates stand on it: x and z by the middle of the bed. The first four belong to what a journey begins with
 const CRATES: Array[Vector2] = [Vector2(-0.87, -0.39), Vector2(-0.52, -0.39), Vector2(-0.17, -0.39), Vector2(0.18, -0.39),
@@ -78,7 +80,10 @@ func _init() -> void:
 	shafts.position = Vector3(HALF.x, 0.80, 0)
 	q = Grey.new()
 	for z: float in [-0.36, 0.36]:
-		q.rod(Vector3(0, 0, z), Vector3(2.0, 0.0, z), 0.034, 0.33, 8, 0.024)
+		var s := signf(z)                                      # long enough for a horse to stand between them, and bent up a little at its shoulders
+		var bow := [Vector3(0, 0, 0.36), Vector3(1.2, -0.012, 0.36), Vector3(2.2, 0.0, 0.362), Vector3(2.7, 0.025, 0.366), TIP, Vector3(3.10, 0.075, 0.385)]
+		for i in bow.size() - 1:
+			q.rod(bow[i] * Vector3(1, 1, s), bow[i + 1] * Vector3(1, 1, s), 0.034 - 0.0025 * i, 0.33, 8, 0.034 - 0.0025 * (i + 1))
 	q.box(Vector3(0.12, 0, 0), Vector3(0.035, 0.03, 0.42), 0.28)
 	q.show_on(shafts)
 	add_child(shafts)
@@ -104,7 +109,7 @@ func parked(k: float) -> void:
 	get_node("Side_r").rotation.x = PI * 0.985 * k
 	get_node("Tail").rotation.z = PI * 0.5 * k
 	get_node("Tail/Legs").rotation.z = lerpf(PI * 0.5, 0.0, k)
-	get_node("Shafts").rotation.z = lerpf(0.0, -asin(0.72 / 2.0), k)
+	get_node("Shafts").rotation.z = lerpf(0.0, -LIES, k)
 
 
 ## 0: light, 1: as full as it can be, more: too full
