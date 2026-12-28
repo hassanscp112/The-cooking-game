@@ -14,7 +14,10 @@ func _ready() -> void:
 	process_priority = 100
 	main = Main.new()
 	main.name = "Main"
-	main.prepare = true
+	if OS.has_environment("REAL"):
+		main.lively = true
+	else:
+		main.prepare = true
 	_t = Time.get_ticks_usec()
 	get_tree().root.add_child.call_deferred(main)
 	RenderingServer.frame_post_draw.connect(_drawn)
