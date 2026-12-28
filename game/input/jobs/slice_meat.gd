@@ -8,13 +8,14 @@ const SHEET := 0.0083            # how thick they are: a whole piece makes two f
 const THICK := 0.0150            # at most, when the hand moves fast
 const FRONT := 0.050             # the stroke: from this far before the middle
 const BACK_TO := -0.095          # to this far behind it
-const KNUCKLES := 0.09           # radians
+const KNUCKLES := 0.075          # radians: so far the handle goes up when the blade is down
 const LEAST := 200.0e-6          # cubic metres: smaller than this, and it isn't worth a long knife
 
 var _end := 0.0                  # at which end: 1 or -1 along the side of the blade
 var _fast := 0.0                 # how fast the hand moves along the meat, metres a second
 var _hurry := 0.0                # and to and fro: 0..1
 var _slow := 0.0                 # the arm is still on its way: so long
+var _up := 0.0                   # so much higher its heel is than its point
 var _whip := 0.0                 # the blade throws the sheet over
 
 
@@ -135,10 +136,16 @@ func _knock() -> void:
 ## the blade goes after the sheet and throws it over
 func _pose() -> Transform3D:
 	var t := super._pose()
-	var low := smoothstep(0.045, 0.010, _high - _floor)            # down on the wood the handle goes up a little: there has to be room for the fingers
-	if low > 0.0:
-		var mid := Vector3(_at.x, _high, _at.z)
-		t = Transform3D(Basis(_blade.cross(Vector3.UP).normalized(), -KNUCKLES * low), mid) * Transform3D(Basis(), -mid) * t
+	# Down on the wood it lies on its point and the handle is a little higher: there has to be room for the fingers.
+	# The cut knows how much of that is meant, so it is through at the same moment as with a level blade
+	var up := KNUCKLES * smoothstep(0.045, 0.010, _high - _floor)
+	var e: Array = _cuts().edge_of(f.hand().held)
+	var tip := t * (e[1] as Vector3)
+	var turn := Basis(_blade.cross(Vector3.UP).normalized(), -up)
+	t = Transform3D(turn * t.basis, tip + turn * (t.origin - tip))
+	_up = maxf(0.0, (t * (e[0] as Vector3)).y - (t * (e[1] as Vector3)).y) if up > 0.0 else 0.0
+	if _state == FALL:
+		_cuts().leans(_up * 0.5)
 	if _whip <= 0.0:
 		return t
 	var k := sin(PI * _whip) * _end
@@ -146,6 +153,11 @@ func _pose() -> Transform3D:
 	var edge := Vector3(_at.x, _high, _at.z) + _blade * _stroke    # it leans over on its edge, and that goes away from the meat: never back into it
 	var lean := Basis(_blade, -k * 0.55)
 	return Transform3D(lean * t.basis, edge + lean * (t.origin - edge) + n * k * 0.022 + Vector3.UP * absf(k) * 0.015)
+
+
+## where its middle would be if it lay level
+func _edge() -> Vector3:
+	return super._edge() - Vector3.UP * _up * 0.38
 
 
 func near() -> float:
