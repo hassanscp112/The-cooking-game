@@ -68,11 +68,14 @@ func _push_onto_it() -> void:
 
 func full() -> Array:
 	await lay()
+	var rest := thing("knife").global_transform
 	k.my_cook().place = Vector2(0.0, -1.10)
 	var s := await chop()
 	await click(tray.global_transform * Vector3(0, 0.02, 0))
 	await wait(3.0)
 	k.release(f.hand())
+	thing("knife").global_transform = rest                      # it fell onto the end of the tray now and then, and the next click took the knife instead
+	thing("knife").linear_velocity = Vector3.ZERO
 	await wait(0.6)
 	return s
 
@@ -279,7 +282,7 @@ func _over_the_fire(from: Vector2) -> void:
 		k.my_cook().place = from
 	await wait(0.3)
 	await lift()
-	print("  held at %v and %v" % [f.hand().use.origin, f.other().use.origin])
+	print("  held at %v and %v, %s and %s, over %s, job %s" % [f.hand().use.origin, f.other().use.origin, f.hand().held, f.other().held, f.over, f.job])
 	_bent.clear()                                             # what came before is another check
 	var big: Item = k.of("cauldron")[0]
 	var c := big.global_position
