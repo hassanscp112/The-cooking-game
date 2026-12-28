@@ -311,6 +311,10 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     tests/firsts.sh                                          # plays an evening with an empty store: which picture stands still because a paint was not prepared
     godot res://tests/menu_play.tscn -- OUT_DIR "word JOIN; press; release; wait 1; shot a"   # the same with the start and the menus
 
+Checks for several players written before 0.17 say where things were in the smaller camp. They carry `export OLD_CAMP=1`: then `tests/play.gd` turns every `go`, `to` and
+`new` beside a station into the same spot beside that station where it stands today, and the cooks begin where they began then. `OLD_CAMP=whole` puts the stations themselves back
+(see `tests/on_table.gd`). Write new ones without it, with `pgo PLACE X Z` and `pto PLACE X Y Z`.
+
 ## What crashes the finished game
 A release build has no safety net. Where the editor writes SCRIPT ERROR and goes on, the finished game is gone without a word: a loop over or `.size()` of a list taken from null, a call on null or on something that was freed, a missing key used as a list, a whole number divided by 0. So:
 
