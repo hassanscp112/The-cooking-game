@@ -5,6 +5,7 @@
 #   tests/epic_real.sh early      a friend with an empty shader cache types the code the moment the menu is there: everything is drawn, needs xvfb.
 #                                 Two and a half minutes without a graphics card, so only when asked for by name
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 [ -f online/keys.cfg ] || { echo "no keys here, see tools/online/README.md"; exit 1; }
 if [ -z "$1" ]; then for t in together sleep; do "tests/$(basename "$0")" $t || exit 1; done; exit 0; fi
 T=$(mktemp -d)
