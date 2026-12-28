@@ -141,6 +141,7 @@ class Rest:
 	var sure := false            # it has been free since it was taken or put to work: from now on it can't go into anything
 	var held_in := 0.0           # seconds it has not been
 	var push := Vector3.ZERO     # and at work: how far it is pushed away, seen from you
+	var late := false            # it is still catching up with where it should be
 	var was := Vector3.INF       # where the hand was a frame ago, seen from you
 	var seen := -1               # the frame that was asked last
 	var last: Item = null        # and what it held then
@@ -1042,8 +1043,7 @@ func _idle(dt: float) -> void:
 			time = 0.13
 	_r.follow(Transform3D(_lure.x.basis * goal.basis, goal.origin + _lure.x.origin), _soon(h, time), dt)
 	h.aim = _swing(cook.global_frame() * _r.x, 1.0)
-	if h.reach_to == null:
-		h.aim = _kept_out(dt, h, h.aim)
+	h.aim = _kept_out(dt, h, h.aim)                          # also while it leans towards what you point at: it leans past the post, not through it
 
 
 ## A hand that hangs down comes into the picture when you look down, and would first show its fingertips alone at the lower edge,
@@ -1633,6 +1633,7 @@ func _kept_out(dt: float, h: Hand, t: Transform3D) -> Transform3D:
 		k.sure = false
 		k.held_in = 0.0
 		k.off = Vector4()
+		k.late = false
 		k.was = Vector3.INF
 		if h.held and k.last == h.held and state == CARRY and not _inside(h, h.held.global_transform):      # the work is done and it hangs free: from here on it stays free
 			k.sure = true
@@ -1673,7 +1674,8 @@ func _kept_out(dt: float, h: Hand, t: Transform3D) -> Transform3D:
 	var on := f.affine_inverse() * (at * h.use.origin if h.held else at.origin)
 	var hop := on.distance_to(k.was) if k.was != Vector3.INF else 0.0
 	var far := HOP if _t > 0.35 else HOP * 0.4                    # just taken: it has only now come into the fist
-	if hop > far and off != Vector4() and k.was.length() < 1.5:
+	k.late = hop > far and (off != Vector4() or k.late) and k.was.length() < 1.5      # it goes on until the hand has caught up, also when nothing is in the way any more
+	if k.late:
 		var to := f * k.was.lerp(on, far / hop)
 		at.origin += to - (at * h.use.origin if h.held else at.origin)
 		on = k.was.lerp(on, far / hop)
