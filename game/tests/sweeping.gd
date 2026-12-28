@@ -524,11 +524,14 @@ func _beside_a_half() -> void:
 
 ## is a place inside a piece: a line from there goes out through its skin an odd number of times
 func _within(o: Food, at: Vector3) -> bool:
-	var out := 0
-	for i in range(0, o.lump.t.size(), 3):
-		if Geometry3D.ray_intersects_triangle(at + o.mid, Vector3(0.31, 0.83, 0.47), o.lump.p[o.lump.t[i]], o.lump.p[o.lump.t[i + 1]], o.lump.p[o.lump.t[i + 2]]) != null:
-			out += 1
-	return out % 2 == 1
+	var yes := 0
+	for way: Vector3 in [Vector3(0.31, 0.83, 0.47), Vector3(-0.71, 0.23, 0.66), Vector3(0.13, -0.57, -0.81)]:      # one alone may graze an edge and count wrong
+		var out := 0
+		for i in range(0, o.lump.t.size(), 3):
+			if Geometry3D.ray_intersects_triangle(at + o.mid, way, o.lump.p[o.lump.t[i]], o.lump.p[o.lump.t[i + 1]], o.lump.p[o.lump.t[i + 2]]) != null:
+				out += 1
+		yes += out % 2
+	return yes >= 2
 
 
 ## what is left of the carrot is too thick for a slice: it is chopped with the others all the same, nobody has to see to it
