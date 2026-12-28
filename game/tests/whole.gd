@@ -83,7 +83,7 @@ func _oven_bird() -> void:
 				check("%s after two minutes: done, golden, not burnt" % x.kind, b[0] > 0.85 and b[0] < 1.35 and b[1] > 0.18 and b[2] < 0.05, b)
 	check("the kitchen says oven", all.of(a.limbs[0]).how == "oven" and all.of(a.limbs[0]).done > 0.9)
 	await at_oven()
-	f.look_to(a.limbs[0].global_position)
+	f.look_to(a.global_transform * a.shapes_middle())
 	await wait(0.3)
 	await click()
 	await wait(1.6)

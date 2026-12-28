@@ -62,7 +62,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	var near: Vector3 = _o.room.to_local(hit.position)            # not further in than one can reach
 	if held.card.grips[0].has("rim"):                            # the arm goes in beside it
 		near.x = minf(near.x, 0.15 - held.round_part())
-	var spot: Variant = _o.free_spot(_o.room.to_global(Vector3(near.x, 0, clampf(near.z, 0.02, 0.22))), held.round_part())
+	var spot: Variant = _o.free_spot(_o.room.to_global(Vector3(near.x, 0, clampf(near.z, 0.02, minf(0.22, 0.33 - held.round_part())))), held.round_part())      # and all of it behind the mouth
 	if spot == null:
 		return null
 	_takes = false
@@ -95,16 +95,32 @@ func low() -> float:
 	return Oven.LOOK
 
 
+func stands() -> Variant:
+	return _o.stands(f.cook, f.hand().side) if is_instance_valid(_o) else null
+
+
+## you have come to stand before the mouth, or something keeps you from it
+func _there() -> bool:
+	return _t > 0.8 or (stands() as Vector2).distance_to(f.cook.place) < 0.06
+
+
+## there is no room in there to turn it: only when this is done
+func as_taken() -> bool:
+	return _part == OUT
+
+
 func pace() -> float:
 	return 0.0 if _part == GRAB else 0.14
 
 
-## along the way through the mouth: 0 before it, 1 where it stands. First straight in, then to the side
-## where one takes hold of it on the side of the mouth, a hair to the right
+## where one takes hold of it on the side of the mouth, a hair to the right. A handle from above, it is low: the wrist would be in the sill
 func _near_grip(at: Transform3D, side: float) -> Transform3D:
 	var inv := at.affine_inverse()
 	var z := _o.room.global_basis * Vector3(0.25 * side, 0, 1.0).normalized()
-	return Grips.best(_it.card, side, inv * (at.origin + z * _it.wide() + Vector3.UP * 0.08), inv.basis * z)
+	var near_it := inv * (at.origin + z * _it.wide() + Vector3.UP * 0.08)
+	if _it.card.grips[0].has("bar"):
+		return _it.easy_grip(side, near_it, inv.basis * (z + Vector3.UP * 0.5), at)
+	return Grips.best(_it.card, side, near_it, inv.basis * z)
 
 
 ## the handle in this hand comes to your side: it has to be in the mouth and not in the clay beside it
@@ -112,14 +128,21 @@ func _lengthwise(b: Basis, g: Transform3D) -> Basis:
 	var out := b * Vector3(g.origin.x, 0, g.origin.z)
 	if out.length() < 0.04 or _it.card.grips[0].has("rim"):
 		return b
-	var z := _o.room.global_basis * Vector3(-0.45 * _o.room.to_local(_to).x, 0, 1.0)
+	var there := _o.room.to_local(_to).x                          # as far round as it needs for the wrist to be well inside the mouth
+	var lean := clampf((clampf(there, -0.07, 0.07) - there) / out.length(), -0.75, 0.75)
+	var z := _o.room.global_basis * Vector3(lean, 0, sqrt(1.0 - lean * lean))
 	return Basis(Vector3.UP, atan2(z.x, z.z) - atan2(out.x, out.z)) * b
 
 
-func _way(k: float, high: float) -> Vector3:
+## along the way through the mouth: 0 before it, 1 where it stands. First straight in, then to the side
+func _way(k: float, aside: float, high: float) -> Vector3:
 	var a := _o.room.to_local(_to)
-	var z := lerpf(BEFORE + _it.round_part(), a.z, k)
-	return _o.room.to_global(Vector3(a.x * smoothstep(maxf(a.z + 0.10, 0.54 - _it.round_part()), a.z, z), a.y + high, z))
+	return _o.room.to_global(Vector3(a.x * aside, a.y + high, lerpf(BEFORE + _it.round_part(), a.z, k)))
+
+
+## how high over the floor it goes in: a tall wide pot lower, the mouth is an arch
+func _over() -> float:
+	return clampf(0.176 - _tall(_it), 0.012, OVER) if _it.round_part() > 0.12 else OVER
 
 
 func frame(dt: float, _drag: Vector2) -> Transform3D:
@@ -134,16 +157,17 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 			if _part == WAY:
 				if _t > 0.05:                                            # before it is at the mouth, or this arm is in the clay beside it
 					f._let_go_left()
-				if _t > 0.24:
-					if _it.card.grips[0].has("rim"):                    # the hand goes round the rim to your side of it
+				if _t > 0.24 and _there():
+					if _it.card.grips[0].has("rim") or _it.card.grips[0].has("bar"):      # the hand goes round the rim to your side of it
 						f.cook.kitchen.shift(h, _near_grip(_it.global_transform, h.side), 0.18)
 					_go(IN)
-				return Transform3D(b, _way(0.0, OVER))
+				return Transform3D(b, _way(0.0, 0.0, _over()))
 			if _part == IN:
-				if _t > 0.42:
+				var in_there := _way(smoothstep(0.0, 0.42, _t), smoothstep(0.28, 0.52, _t), _over())
+				if _t > 0.54:
 					_go(DOWN)
-				return Transform3D(b, _way(smoothstep(0.0, 0.40, _t), OVER))
-			var goal := Transform3D(b, _way(1.0, 0.007 + OVER * smoothstep(0.16, 0.0, _t)))
+				return Transform3D(b, in_there)
+			var goal := Transform3D(b, _way(1.0, 1.0, 0.007 + _over() * smoothstep(0.16, 0.0, _t)))
 			if _t > 0.30:
 				_leave()
 			return goal
@@ -155,7 +179,7 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 			h.mood = "reach"
 			var k := smoothstep(0.10, 0.42, _t)
 			var before := Transform3D(at.basis, _o.room.to_global(Vector3(0.05, 0.16, 0.86)))
-			if _t > 0.50:
+			if _t > 0.50 and _there():
 				_go(GRAB)
 				if _o.hot > 0.3:
 					Sfx.play("hiss", at.origin, 0.22, 1.2)
@@ -167,7 +191,7 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 			_go(OUT)
 			return Transform3D(_b, _to)
 		OUT:
-			if _t > 0.50:
+			if _t > 0.60:
 				_stop()
 				h.reach_to = null
 				if _it.card.has("two") and f.one_free():        # outside the other hand takes hold of it too
@@ -176,7 +200,7 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 					var g := _it.easy_grip(o.side, from * (_it.global_position * 2.0 - _it.global_transform * h.use.origin), from.basis * f._arm(_it.global_position, o.side))
 					o.catch_in = 0.22
 					f.cook.kitchen.grab(o, _it, g)
-			return Transform3D(_b, _way(1.0 - smoothstep(0.08, 0.48, _t), OVER * smoothstep(0.0, 0.10, _t)))
+			return Transform3D(_b, _way(1.0 - smoothstep(0.16, 0.58, _t), smoothstep(0.30, 0.06, _t), _over() * smoothstep(0.0, 0.10, _t)))
 	return h.aim
 
 

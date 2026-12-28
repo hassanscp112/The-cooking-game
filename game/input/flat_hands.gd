@@ -460,7 +460,13 @@ func _turn(dt: float) -> void:
 	hop = false
 	if working() and walk.length() > 0.5 and _t > 0.15:        # you walk away: nothing holds you
 		_off = true
-	c.stride.frame(c, walk if not working() and c._sits <= 0.0 else Vector2.ZERO, sprint, dt)
+	var step := walk if not working() and c._sits <= 0.0 else Vector2.ZERO
+	var spot: Variant = _job.stands() if state == WORK and _job and not c.sits.is_valid() else null
+	if spot != null:
+		var way: Vector2 = spot - c.place
+		var own := c.facing().inverse() * Vector3(way.x, 0, way.y) * 6.0
+		step = Vector2(own.x, own.z).limit_length(1.0) if way.length() > 0.02 else Vector2.ZERO
+	c.stride.frame(c, step, sprint and spot == null, dt)
 
 
 ## Something with a mouth or a door that you look into while you stand still, such as the oven: you go down on your knees a little, or you would
@@ -1409,7 +1415,7 @@ func _match_grip() -> void:
 	var top := it == null or state == PUTTING or state == OUT and job in ["put", "drop", "cover"] and not (_fresh and _moved < 0.07)
 	if top == _on_top:
 		return
-	if it and not it.card.has("two") and state == WORK and _job.pace() <= 0.0:      # just taken and at once at work, like a pan that is tossed: it has to be exactly where the job says, so it turns in the hand afterwards
+	if it and not it.card.has("two") and state == WORK and (_job.pace() <= 0.0 or _job.as_taken()):      # just taken and at once at work, like a pan that is tossed: it has to be exactly where the job says, so it turns in the hand afterwards
 		return
 	_on_top = top
 	if it and not it.card.has("two"):

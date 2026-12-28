@@ -75,8 +75,43 @@ func begin(_on: Item, _at: Vector3) -> void:
 	_busy = true
 	_part = WAY
 	_t = 0.0
+	if _rest != null:
+		_legs_in_reach()
+		_from_behind()
 	_up = clampf(0.05 - ((_rest as Transform3D).basis * f.hand().use.origin).y, 0.0, PALM) if _rest != null else PALM if (f._turned(_to, true) * f.hand().use.origin).y < -0.004 else 0.0
 	f._let_go_left()
+
+
+## A bird lies across, and held by its legs: those point to the middle of the mouth, or the hand would be in the clay beside it
+func _legs_in_reach() -> void:
+	if not _it is Animal:
+		return
+	var l := Roaster.lies(_it)
+	var at: Transform3D = _rest
+	var mid: Vector3 = at * ((l.b as Basis).inverse() * ((l.lo + l.hi) * 0.5))
+	var other := Transform3D(Basis(), mid) * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO) * Transform3D(Basis(), -mid) * at      # it takes the same room
+	var g := f.hand().use.origin
+	if absf(_o.room.to_local(other * g).x) < absf(_o.room.to_local(at * g).x) - 0.02:
+		_rest = other
+		_to = other.origin
+
+
+## a bird is as wide as the mouth: the hand holds it by your end of it, or it would be in the clay beside it. It turns into the hand on the way
+func _from_behind() -> void:
+	var h := f.hand()
+	var at: Transform3D = _rest
+	var inv := at.affine_inverse()
+	var g := h.use
+	var least := INF
+	for lean: float in [-0.35, 0.0, 0.35]:                     # by the leg or the side that is nearer to the middle of the mouth
+		var z := _o.room.global_basis * Vector3(lean, 0, 1.0).normalized()
+		var one := _it.easy_grip(h.side, inv * (at * _it.shapes_middle() + z * _it.wide() + Vector3.UP * 0.05), inv.basis * z, at)
+		var w := _o.room.to_local(at * one * Hand.WRIST)
+		var bad := absf(w.x) - w.z * 0.5
+		if bad < least - 0.01:
+			least = bad
+			g = one
+	f._turns_in_hand(h, g, 0.24)
 
 
 func work_at() -> Vector3:
@@ -91,8 +126,12 @@ func low() -> float:
 	return Oven.LOOK
 
 
+func stands() -> Variant:
+	return _o.stands(f.cook, f.hand().side) if is_instance_valid(_o) else null
+
+
 func pace() -> float:
-	return 0.10
+	return 0.20 if _part == WAY and _rest != null else 0.10      # a whole bird comes round without a jerk
 
 
 func busy() -> bool:
@@ -115,13 +154,14 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 	var b: Basis = (_rest as Transform3D).basis if _rest != null else f._turned(_to, true)
 	match _part:
 		WAY:
-			if _t > 0.24:
+			if _t > (0.24 if _rest == null else 0.34) and (_t > 0.8 or (stands() as Vector2).distance_to(f.cook.place) < 0.06):      # you stand before the mouth
 				_go(IN)
 			return Transform3D(b, _way(0.0, OVER + _up))
 		IN:
+			var at := _way(smoothstep(0.0, 0.34, _t), OVER + _up)
 			if _t > 0.36:
 				_go(DOWN)
-			return Transform3D(b, _way(smoothstep(0.0, 0.34, _t), OVER + _up))
+			return Transform3D(b, at)
 	if _t > 0.14:
 		var k := f.cook.kitchen
 		_stop()
