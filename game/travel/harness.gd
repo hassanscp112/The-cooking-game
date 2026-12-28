@@ -305,7 +305,7 @@ func _draw_reins(dt: float) -> void:
 			for k in p.size():
 				var u := 1.0 - k / float(p.size() - 1)
 				var e := smoothstep(0.0, 1.0, thrown)
-				var lies := hand + cart.basis.z * (0.05 * sin(k * 1.9)) + cart.basis.x * 0.04 * cos(k * 1.9)
+				var lies := hand + cart.basis.z * (0.02 * sin(k * 1.9)) + cart.basis.x * 0.02 * cos(k * 1.9)
 				p[k] = lies.lerp(p[k], e) + Vector3.UP * 0.55 * sin(PI * e) * u
 		ends.append(p)
 	# between the hands the rest hangs in a bow

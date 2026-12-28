@@ -120,7 +120,7 @@ func fold_up() -> void:
 
 func set_up() -> void:
 	await see(t.poles.to_global(Vector3(0, 1.1, 0)), 0.6)
-	await pull(Vector2.ZERO, 2.8)
+	await pull(Vector2.ZERO, 3.3)
 
 
 ## with the cloth roof up: `roof` as a word more
@@ -238,7 +238,7 @@ func check_all() -> void:
 	check("the wedge is under the wheel", t.wedged)
 	await go_to(-0.2, -1.6)
 	await see(t.poles.to_global(Vector3(0, 1.1, 0)))
-	await pull(Vector2.ZERO, 2.8)
+	await pull(Vector2.ZERO, 3.3)
 	await pull(Vector2(0.4, 0), 0.8, 1.0) if t.spread < 1.0 else await secs(0.1)
 	await secs(2.0)
 	check("the tripod stands and the pot hangs", t.standing == 1 and t.hung and t._pot_t == 1.0, [t.standing, t.spread, t.hung, t._pot_t])
@@ -459,7 +459,7 @@ func unpack() -> void:
 	await _round_to_wedge()
 	await go_to(-0.2, -1.6)
 	await see(t.poles.to_global(Vector3(0, 1.1, 0)))
-	await pull(Vector2.ZERO, 2.8)
+	await pull(Vector2.ZERO, 3.3)
 	await pull(Vector2(0.4, 0), 0.9, 1.2)
 	await secs(2.2)
 	roll(false)
@@ -475,8 +475,8 @@ func outside() -> void:
 ## the harness from beside and behind, while it goes from a walk to a trot
 func close() -> void:
 	hour(16.5)
-	_packed(9.0)
-	await _train([Vector3(5.2, 1.5, -3.0), Vector3(2.4, 2.5, -2.3)], 7.0, 3.4)
+	_packed(115.0)
+	await _train([Vector3(6.0, 1.5, -3.0), Vector3(1.8, 2.6, -2.4)], 7.0, 3.4)
 
 
 func bridge() -> void:

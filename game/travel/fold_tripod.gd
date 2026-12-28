@@ -9,8 +9,8 @@ const PAST := 0.14               # and so much more above that
 const FOOT := Tripod.FOOT
 const SLIM := 0.075              # how far the feet are apart in the bundle
 const TWIST := 2.1               # radians it goes round while it opens
-const CHAIN := 0.92
-const LINKS := 13
+const CHAIN := 0.765             # down to the pot's handle and no further
+const LINKS := 11
 
 var open := 0.0
 var chain := 0.0                 # 0 up, 1 all the way down

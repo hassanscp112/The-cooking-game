@@ -122,12 +122,18 @@ func left(_dt: float) -> Variant:
 	return [f.other().clasp(p[0], p[1], 0.036), pace()]
 
 
+## where you can reach the bundle best, metres from its feet
+func _reach(t: Travel) -> float:
+	var g := t.poles.global_transform
+	var chest := f.cook.head + f.cook.facing() * Vector3(0, -0.40, -0.35)
+	return clampf((chest - g.origin).dot(g.basis.y), 0.45, FoldTripod.LONG - 0.35)
+
+
 ## Where a hand has it. While it is a bundle one is over the other; when it opens, each has a leg of its own and they go apart
 func _hold(t: Travel, side: float) -> Array:
 	var g := t.poles.global_transform
 	var y := g.basis.y
-	var chest := f.cook.head + f.cook.facing() * Vector3(0, -0.40, -0.35)
-	var mid := clampf((chest - g.origin).dot(y), 0.45, FoldTripod.LONG - 0.35)      # where you can reach it best, and never one arm over the other
+	var mid := _reach(t)
 	var to_right := signf(t.cart.global_basis.x.dot(f.cook.facing().x))
 	var lying := g * Vector3(0, mid + 0.22 * side * to_right, 0)
 	if t._lift < 0.5 and t.poles.open <= 0.0:
@@ -153,8 +159,7 @@ func _step(dt: float, t: Travel) -> void:
 	var c := f.cook
 	var from := t.spot()
 	var goal := from + t.cart.global_basis.z.normalized() * lerpf(0.60, 0.98, t.poles.open)      # between the tripod and the cart
-	if t._lift < 0.5:
-		goal = t.cart.global_transform * Vector3(-0.2, 0, -1.42)
+	goal = (t.cart.global_transform * Vector3(-0.2, 0, -1.42)).lerp(goal, smoothstep(0.25, 0.75, t._lift))
 	var g := Vector2(goal.x, goal.z)
 	c.place = c.kitchen.room_for(c.place, c.place.move_toward(g, dt * 4.2 * smoothstep(0.0, 0.25, _long)), c.stride.feet)
 	c.stride.v = Vector2.ZERO
@@ -163,9 +168,9 @@ func _step(dt: float, t: Travel) -> void:
 
 func work_at() -> Vector3:
 	var t := _travel()
-	if t._lift < 0.5:
-		return t.poles.global_transform * Vector3(0, FoldTripod.LONG * 0.5, 0)
-	return t.poles.global_position + Vector3.UP * lerpf(1.35, 1.12, t.poles.open)
+	var held := t.poles.global_transform * Vector3(0, _reach(t), 0)      # you look at your hands all the way over
+	var stands := t.poles.global_position + Vector3.UP * lerpf(1.35, 1.12, t.poles.open)
+	return held.lerp(stands, smoothstep(0.75, 1.0, t._lift))
 
 
 func near() -> float:

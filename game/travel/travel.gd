@@ -24,7 +24,7 @@ const APART := Vector3(0, 0, -5.33)     # where the tripod stands, seen from the
 const DOWN := 0.55               # seconds until you sit, like on a log
 const REACH := 2.7
 const SEATS := 4
-const CARRY := 2.5              # seconds the poles need from the cart to their place
+const CARRY := 3.0              # seconds the poles need from the cart to their place
 const LIES := Vector3(-0.05, 0.97, -0.71)      # the bundle on its pegs outside the cooks' side: its middle
 const POT := Vector3(-1.97, 0.36, 0)           # and the pot: its foot. It hangs under the back board
 const BENCH := 0.97                            # the board for two that slides out over the shafts
@@ -810,7 +810,7 @@ func _look_after(dt: float) -> void:
 ## where the driver's hand has the reins, in the world. `side`: 1 right
 func rein_place(side: float) -> Transform3D:
 	var t := seat_at(0)
-	var up := sin(PI * minf(1.0, _flick)) * 0.13
+	var up := sin(PI * minf(1.0, _flick)) * 0.07
 	return t * Transform3D(Basis(Vector3.UP, side * 0.25) * Basis(Vector3.BACK, -side * 1.1), Vector3(side * 0.15, 0.46 + up, -0.40 - up * 0.4))
 
 
