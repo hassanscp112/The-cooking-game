@@ -1401,6 +1401,8 @@ func _match_grip() -> void:
 	var top := it == null or state == PUTTING or state == OUT and job in ["put", "drop", "cover"] and not (_fresh and _moved < 0.07)
 	if top == _on_top:
 		return
+	if it and not it.card.has("two") and state == WORK and _job.pace() <= 0.0:      # just taken and at once at work, like a pan that is tossed: it has to be exactly where the job says, so it turns in the hand afterwards
+		return
 	_on_top = top
 	if it and not it.card.has("two"):
 		var h := hand()

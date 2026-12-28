@@ -80,7 +80,8 @@ func begin(on: Item, _at: Vector3) -> void:
 	_still = 0.0
 	var inv := on.global_transform.affine_inverse()
 	var spot := on.global_transform * Vector3(0, 0.072, 0.325)
-	_grab = Grips.best(on.card, 1.0, inv * spot, inv.basis * f._arm(spot, 1.0))
+	var side := f.hand().side                                 # the thumb towards the pan, as it is carried afterwards: then it hardly has to turn in the hand
+	_grab = Grips.easy(on.card, side, inv * spot, inv.basis * f._arm(spot, side), inv.basis * Vector3.UP, Vector3.FORWARD)
 
 
 func work_at() -> Vector3:
