@@ -326,14 +326,15 @@ func _sit_down() -> void:
 	cooking = true
 	warm.idle = true
 	hud.board.put_away()
-	if warm.waiting() > 0:                                    # quicker than the paints
+	var quick := warm.waiting() > 0                           # quicker than the paints
+	if quick:
 		await _paints_first()
 		if not cooking or kitchen.my_cook() == null:
 			return
 		pace.fresh()
 	var c := kitchen.my_cook()
 	c.camera.fov = Settings.now.view
-	if title.on and not practising:                           # up from the pot and into the cook's eyes
+	if title.on and not practising and not quick:             # up from the pot and into the cook's eyes. After the cover one is there already
 		title_cam.make_current()
 		view.use_camera(title_cam)
 		title.fly(c.camera, _arrive)
