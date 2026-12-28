@@ -8,6 +8,7 @@ const SHEET := 0.0083            # how thick they are: a whole piece makes two f
 const THICK := 0.0150            # at most, when the hand moves fast
 const FRONT := 0.050             # the stroke: from this far before the middle
 const BACK_TO := -0.095          # to this far behind it
+const KNUCKLES := 0.09           # radians
 const LEAST := 200.0e-6          # cubic metres: smaller than this, and it isn't worth a long knife
 
 var _end := 0.0                  # at which end: 1 or -1 along the side of the blade
@@ -134,6 +135,10 @@ func _knock() -> void:
 ## the blade goes after the sheet and throws it over
 func _pose() -> Transform3D:
 	var t := super._pose()
+	var low := smoothstep(0.045, 0.010, _high - _floor)            # down on the wood the handle goes up a little: there has to be room for the fingers
+	if low > 0.0:
+		var mid := Vector3(_at.x, _high, _at.z)
+		t = Transform3D(Basis(_blade.cross(Vector3.UP).normalized(), -KNUCKLES * low), mid) * Transform3D(Basis(), -mid) * t
 	if _whip <= 0.0:
 		return t
 	var k := sin(PI * _whip) * _end

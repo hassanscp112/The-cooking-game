@@ -30,6 +30,10 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	return v
 
 
+func knows_its_way() -> bool:                                # unlike the stream: here a stove stands round the pot
+	return false
+
+
 ## a last drop in it doesn't matter
 func _as_good_as_empty(l: Liquids, it: Item) -> bool:
 	return it.cargo.is_empty() and l.brews.has(it.id) and l.brews[it.id].amount() < Hollow.of(it).room * 0.06 and l.brews[it.id].pieces() == 0 and l.bits.of_things(it.id).is_empty()

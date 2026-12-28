@@ -119,7 +119,7 @@ func _lengthwise(b: Basis, g: Transform3D) -> Basis:
 func _way(k: float, high: float) -> Vector3:
 	var a := _o.room.to_local(_to)
 	var z := lerpf(BEFORE + _it.round_part(), a.z, k)
-	return _o.room.to_global(Vector3(a.x * smoothstep(0.62, minf(a.z, 0.5), z), a.y + high, z))
+	return _o.room.to_global(Vector3(a.x * smoothstep(maxf(a.z + 0.10, 0.54 - _it.round_part()), a.z, z), a.y + high, z))
 
 
 func frame(dt: float, _drag: Vector2) -> Transform3D:
@@ -132,8 +132,9 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 		WAY, IN, DOWN:
 			var b := _lengthwise(f._turned(_to, true), h.use)
 			if _part == WAY:
-				if _t > 0.24:
+				if _t > 0.05:                                            # before it is at the mouth, or this arm is in the clay beside it
 					f._let_go_left()
+				if _t > 0.24:
 					if _it.card.grips[0].has("rim"):                    # the hand goes round the rim to your side of it
 						f.cook.kitchen.shift(h, _near_grip(_it.global_transform, h.side), 0.18)
 					_go(IN)
@@ -142,7 +143,7 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 				if _t > 0.42:
 					_go(DOWN)
 				return Transform3D(b, _way(smoothstep(0.0, 0.40, _t), OVER))
-			var goal := Transform3D(b, _way(1.0, 0.003 + OVER * smoothstep(0.16, 0.0, _t)))
+			var goal := Transform3D(b, _way(1.0, 0.007 + OVER * smoothstep(0.16, 0.0, _t)))
 			if _t > 0.30:
 				_leave()
 			return goal

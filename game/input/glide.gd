@@ -53,6 +53,12 @@ func moved_to(at: Transform3D) -> void:
 	turn_to()
 
 
+## it goes on as before, only no faster down than this, metres a second
+func sinks_no_more(most: float) -> void:
+	v.y = maxf(v.y, -most)
+	_a.y = maxf(_a.y, 0.0)
+
+
 ## the goal is a different one from now on
 func turn_to() -> void:
 	_step = 0
