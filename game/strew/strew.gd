@@ -108,13 +108,20 @@ static func rate(it: Item, what: Dictionary) -> float:
 	return float(what.get("pinch", 2.0)) * smoothstep(FROM, ALL, acos(clampf(it.global_basis.y.normalized().y, -1.0, 1.0)))
 
 
+const JUST := 0.6                # so long after it was taken it may still be turning into the hand: nothing falls, seconds
+var _in_hand := {}               # id -> how long it has been in a hand
+
+
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.1)
+	var now := {}
 	for it in kitchen.in_hands():
-		if it.global_basis.y.y < 0.72:
+		now[it.id] = float(_in_hand.get(it.id, 0.0)) + dt
+		if it.global_basis.y.y < 0.72 and now[it.id] > JUST:
 			var what := of(kitchen, it)
 			if what:
 				_trickle(it, what, dt)
+	_in_hand = now
 	for id: int in falls.keys():
 		falls[id] += dt
 		if falls[id] > 1.0:

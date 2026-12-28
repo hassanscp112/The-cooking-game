@@ -75,15 +75,22 @@ func _ready() -> void:
 	main = Main.new()
 	main.name = "Main"
 	_prepare()
+	if OS.has_environment("OLD_TABLE") or OS.has_environment("OLD_CAMP"):
+		Cook.seats = [[Vector2(0.0, -1.10), PI], [Vector2(0.0, 1.10), 0.0], [Vector2(0.95, -1.10), PI], [Vector2(-0.95, 1.10), 0.0]]
 	if OS.has_environment("OLD_TABLE"):                    # the counter as it was up to 0.11: for scripts that are about something else than places
 		OnTable.before()
+	elif OS.has_environment("OLD_CAMP"):                   # as it was until 0.16: `go` and `to` beside a station mean the same place beside it today
+		OnTable.wide()
+	if OS.get_environment("OLD_CAMP") == "whole":          # and the stations themselves stand where they were
+		OnTable.camp_then()
 	get_tree().root.add_child.call_deferred(main)
 	await get_tree().create_timer(0.3).timeout
 	RenderingServer.render_loop_enabled = false            # only draw when a picture is taken
 	main.mouse.set_process(false)                          # nobody sits at the keys: `walk` and `sprint` are meant
 	Net.lost.connect(func() -> void: print("LINE CUT at %.1f s" % (Time.get_ticks_msec() / 1000.0)))
 	for c in a[1].split(";"):
-		await _do(c.strip_edges())
+		c = c.strip_edges()
+		await _do(OnTable.since_then(c) if OS.has_environment("OLD_CAMP") else c)
 	get_tree().quit()
 
 
@@ -258,6 +265,10 @@ func _do(c: String) -> void:
 		"untilout":                                              # until the connection is noticed to be gone
 			while Net.online:
 				await get_tree().process_frame
+		"untilsaid":                                             # untilsaid WORD: until that stands in the line at the top
+			while not w[1] in main.hud._toast.text:
+				await get_tree().process_frame
+			print("SAID ", main.hud._toast.text)
 		"untilcode":
 			while Net.code == "":
 				await get_tree().process_frame
@@ -387,6 +398,39 @@ func _do(c: String) -> void:
 				await get_tree().process_frame
 			f.hurl = false
 			await get_tree().process_frame
+		"home":                                             # what I hold goes back to its place
+			f.back = true
+			await get_tree().process_frame
+		"own":                                              # own NAME: it is in my hand
+			var it := thing(w[1])
+			var h := f.hand()
+			it.shelve(false)
+			main.kitchen.grab(h, it, it.easy_grip(h.side, Vector3.ZERO, Vector3.BACK))
+		"seen":                                             # seen NAME S: how high it flies in that time
+			var top := 0.0
+			var until := Time.get_ticks_msec() + int(float(w[2]) * 1000.0)
+			while Time.get_ticks_msec() < until:
+				top = maxf(top, thing(w[1]).global_position.y)
+				await get_tree().process_frame
+			print("SEEN %.2f" % top)
+		"ease":                                             # how far knife and salt are from their places, and whether I smell something
+			print("EASE knife %.3f salt %.3f smells %d" % [thing("knife").global_position.distance_to(ToolRest.home_of(thing("knife")).origin), thing("salt_cellar").global_position.distance_to(thing("salt_cellar").home.origin), main.smell.found.size()])
+		"slips":                                            # slips N: so many slips stand in the rail, though nobody has come
+			var ev: Evening = main.kitchen.get_node("Evening")
+			var say := ["Something hot, please", "Fish, but not a dry one", "Anything with bread", "Tea. Strong.", "A soup like my mother's", "Meat! A lot", "Not too salty this time", "Something green", "Whatever smells so good", "Rice"]
+			var who := ["wanderer", "lantern", "sleeper", "door", "nest"]
+			for i in int(w[1]):
+				ev._slip(900 + i, say[i], who[i % 5], i)
+				ev.papers.lay(900 + i, ev.slip_place(900 + i))
+		"orders":                                           # all of them before my eyes, and away again
+			main.hud.orders.turn()
+		"scorch":                                           # scorch NAME TO: it gets darker, up to there, a little every moment
+			for i in 12:
+				Morsels.at(main.kitchen).tell(thing(w[1]), {brown = lerpf(0.6, float(w[2]), i / 11.0), black = 0.0, done = 1.0})
+				await get_tree().create_timer(0.2).timeout
+		"page":                                             # page NAME: this page of the slate
+			main.hud.board.show_page(w[1], main.hud.board._cam if main.hud.board._cam else main.kitchen.my_cook().camera)
+			await get_tree().create_timer(0.8).timeout
 		"swap":                                             # the other hand leads
 			f.swap = true
 			await get_tree().process_frame
@@ -610,7 +654,7 @@ func _do(c: String) -> void:
 			main.kitchen.get_node("Shawarma").fresh_roll(int(w[1]), ["red", "chicken"].find(w[2]), float(w[3]) if w.size() > 3 else 61.0)
 		"aside":                                            # aside 1|0: the lying roll of shawarma makes room for a whole animal, or goes back on the spit
 			var sha: Shawarma = main.kitchen.get_node("Shawarma")
-			print("ASIDE ", sha.put_away(Transform3D(Basis(Vector3.UP, deg_to_rad(127.0)), Vector3(-6.15, 0.93, 4.85))) if w[1] == "1" else sha.put_back())
+			print("ASIDE ", sha.put_away(Places.at("animal_bench").translated(Vector3.UP * 0.93)) if w[1] == "1" else sha.put_back())
 		"panful":                                           # panful WHICH GRAMS [chicken]: so much shaved meat lies in the pan of this roll already
 			var full: Shawarma.Seat = main.kitchen.get_node("Shawarma").seats[int(w[1])]
 			for i in 400:
@@ -1193,10 +1237,10 @@ func _do(c: String) -> void:
 			li.brews[thing(w[1]).id] = Brew.new(what, float(w[2]))
 			if li.flows.has(thing(w[1]).id):                          # and it looks like that at once
 				li.flows[thing(w[1]).id].begin(li.brews[thing(w[1]).id].colour())
-		"lay":                                              # lay NAME X Y Z: it stands there now
+		"lay":                                              # lay NAME X Y Z [DEGREES]: it stands there now, turned as it was or like this
 			var it := thing(w[1])
 			it.empty_out()
-			it.global_transform = Transform3D(Basis(it.global_basis.get_rotation_quaternion()), Vector3(float(w[2]), float(w[3]), float(w[4])))
+			it.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(float(w[5]))) if w.size() > 5 else Basis(it.global_basis.get_rotation_quaternion()), Vector3(float(w[2]), float(w[3]), float(w[4])))
 			it.reset_physics_interpolation()
 		"guest":                                            # guest [KIND]: a traveler comes; nobody else does
 			main.kitchen.get_node("Guests").coming = false

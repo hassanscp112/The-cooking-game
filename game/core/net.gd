@@ -12,16 +12,19 @@ signal lost
 signal found_changed
 signal asked(where: String)          # said yes to an invitation in Steam: `join` this
 signal invited(title: String, where: String)
+signal strange(who_name: String)     # somebody with another version of the game knocked at this kitchen
 signal code_changed                  # `code` or `reaching` is different now
 
 const PORT := 47800
 const SHOUT := 47790
 const TRIES := 4
 const MOST := 4
-const VERSION := "hands-13"
+const VERSION := "hands-16"
+const OTHERS := "Both need the same version of the game."
 const DIGITS := 6                    # a number this long is a code for the internet, shorter ones are Wi-Fi numbers
 const PATIENCE := 15.0               # seconds until a friend far away counts as not answering
 
+var version := VERSION
 var kitchen: Kitchen
 var hosting := false
 var online := false              # connected to somebody else's kitchen
@@ -50,6 +53,7 @@ var _pals_door: MultiplayerPeer
 var _told := 0                   # how many cooks Steam friends see in the list
 var _far_who := ""               # the device to call again after a cut
 var _knock := 0.0                # time left for a friend far away to answer
+var _off := false                # it is another version: only knocks, so that the host hears of it too
 var _spare := ""                 # a Wi-Fi friend can come back through the internet with this code
 
 
@@ -62,6 +66,8 @@ func _ready() -> void:
 			var way := _doors.way(who) as ENetMultiplayerPeer
 			if way:
 				_patient(way.get_peer(who)))
+	if OS.has_feature("editor") and OS.has_environment("COOKING_VERSION"):       # for tests
+		version = OS.get_environment("COOKING_VERSION")
 	far = _make_far()
 	add_child(far)
 	far.sign_down.connect(_sign_again)
@@ -163,7 +169,7 @@ func _open_far(house: int) -> void:
 				_far_door = p
 				_doors.open(p, true)
 		if _far_door:
-			var c: String = await far.put_sign(_last_code, VERSION)
+			var c: String = await far.put_sign(_last_code, version)
 			if house != _house:
 				return
 			if c:
@@ -187,7 +193,7 @@ func _open_pals(house: int) -> void:
 				_doors.open(_pals_door, true, Pals.CHANNELS)
 		if _pals_door:
 			_told = 1
-			if await pals.put_sign(my_name(), VERSION):
+			if await pals.put_sign(my_name(), version):
 				return
 		await get_tree().create_timer(pause).timeout
 		pause = minf(pause * 2.0, 60.0)
@@ -282,10 +288,10 @@ func _process(dt: float) -> void:
 func _answer() -> void:
 	while _ear and _ear.get_available_packet_count() > 0:
 		var p := _ear.get_packet().get_string_from_utf8()
-		if p == "COOK?" + VERSION:
+		if p == "COOK?" + version:
 			_ear.set_dest_address(_ear.get_packet_ip(), _ear.get_packet_port())
 			var cooks := kitchen.cooks.size() if kitchen else 1
-			_ear.put_packet(("COOK!%s|%d|%d|%s" % [VERSION, port, cooks, my_name().replace("|", " ")]).to_utf8_buffer())
+			_ear.put_packet(("COOK!%s|%d|%d|%s" % [version, port, cooks, my_name().replace("|", " ")]).to_utf8_buffer())
 
 
 func _look(dt: float) -> void:
@@ -296,20 +302,20 @@ func _look(dt: float) -> void:
 		_tick = 1.5
 		for i in TRIES:
 			_mouth.set_dest_address("255.255.255.255", SHOUT + i)
-			_mouth.put_packet(("COOK?" + VERSION).to_utf8_buffer())
+			_mouth.put_packet(("COOK?" + version).to_utf8_buffer())
 	# some phones and routers swallow shouts, so also ask every neighbour quietly, a few each frame
 	var own := _own()
 	if own:
 		for k in 6:
 			var ip := "%s.%d" % [".".join(own[(_sweep / 254) % own.size()].split(".").slice(0, 3)), _sweep % 254 + 1]
 			_mouth.set_dest_address(ip, SHOUT)
-			_mouth.put_packet(("COOK?" + VERSION).to_utf8_buffer())
+			_mouth.put_packet(("COOK?" + version).to_utf8_buffer())
 			_sweep += 1
 	var changed := false
 	while _mouth.get_available_packet_count() > 0:
 		var w := _mouth.get_packet().get_string_from_utf8().split("|")
 		var ip := _mouth.get_packet_ip()
-		if w.size() == 4 and w[0] == "COOK!" + VERSION and ip != "" and not (hosting and int(w[1]) == port and ip in own):
+		if w.size() == 4 and w[0] == "COOK!" + version and ip != "" and not (hosting and int(w[1]) == port and ip in own):
 			var k := "%s:%d" % [ip, int(w[1])]
 			changed = changed or not _near.has(k) or _near[k].cooks != int(w[2])
 			_near[k] = {name = w[3].substr(0, 24), cooks = int(w[2]), seen = Time.get_ticks_msec()}
@@ -362,6 +368,7 @@ func cancel() -> void:
 
 func _connect() -> void:
 	shut()
+	_off = false
 	if address.begins_with(Pals.WAY):
 		_connect_pals(int(address.trim_prefix(Pals.WAY)))
 		return
@@ -391,10 +398,10 @@ func _connect_far(digits: String) -> void:
 		if it.has("why"):
 			_on_failed(it.why)
 			return
-		if it.version != VERSION:
+		if it.version != version:
 			_again = 99
-			_on_failed("Both need the same version of the game.")
-			return
+			_off = true
+			_knock = 6.0
 		_far_who = it.who
 	elif not await far.sign_in(my_name()):
 		if house == _house:
@@ -420,10 +427,10 @@ func _connect_pals(lobby: int) -> void:
 	if it.has("why"):
 		_on_failed(it.why)
 		return
-	if it.version != VERSION:
+	if it.version != version:
 		_again = 99
-		_on_failed("Both need the same version of the game.")
-		return
+		_off = true
+		_knock = 6.0
 	var p := pals.call_up(it.who)
 	if p == null:
 		_on_failed()
@@ -437,16 +444,17 @@ func _on_door() -> void:
 	var p := multiplayer.multiplayer_peer as ENetMultiplayerPeer
 	if p:
 		_patient(p.get_peer(1))
-	_enter.rpc_id(1, VERSION, my_name(), _was)
+	_enter.rpc_id(1, version, my_name(), _was)
 
 
 @rpc("any_peer", "reliable")
-func _enter(version: String, who_name: String, was := 0) -> void:
+func _enter(theirs: String, who_name: String, was := 0) -> void:
 	var who := multiplayer.get_remote_sender_id()
 	if not hosting or kitchen.cooks.has(who):
 		return
-	if version != VERSION:
-		_no.rpc_id(who, "Both need the same version of the game.")
+	if theirs != version:
+		_no.rpc_id(who, OTHERS)
+		strange.emit(who_name.substr(0, 24))
 		return
 	if was > 1 and was != who and kitchen.cooks.has(was):    # back before anybody noticed they were gone: their old self gives up its place
 		_doors.forget(was)
@@ -496,7 +504,9 @@ func _one_more(who: int, seat: int, title: String) -> void:
 
 
 func _on_failed(why := "") -> void:
-	if why == "":
+	if _off:
+		why = OTHERS
+	elif why == "":
 		why = "Nobody answered. Same Wi-Fi?" if ":" in address and not address.begins_with(Pals.WAY) else "Nobody answered. Try again."
 	if _again > 0 and _again < 8:
 		shut()

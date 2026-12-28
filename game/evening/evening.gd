@@ -13,7 +13,7 @@ signal judged(n: int, dish: Dictionary, verdict: Dictionary)      # only on the 
 signal paid(coins: int)                                           # they are in the jar; everywhere
 signal pages_changed                                              # a new page, a new name, or another cart; everywhere
 
-const SPOTS := [-0.112, 0.232, -0.456, 0.576, -0.80, 0.06, -0.284, 0.404, -0.628, 0.748]      # where slips stand in the rail, the best place first; the second half only fills the gaps
+const SPOTS := [0.06, 0.404, -0.628, 0.748, -0.284, 0.576, -0.456, 0.232, -0.80, -0.112]      # where slips stand in the rail, the best place first, the one behind the pot last; the second half only fills the gaps
 static var SLIP_Z: float:                                         # the rail runs along the counter's front edge
 	get:
 		return Places.front("slips")

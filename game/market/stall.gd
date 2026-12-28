@@ -428,8 +428,9 @@ func on_put(ware: String, id: int) -> void:
 	var it := kitchen.make(Market.kind_of(ware), id, wares[ware])
 	it.shelve(true)
 	stock[ware] = id
-	it.skin.scale = Vector3.ONE * 0.6
-	it.create_tween().tween_property(it.skin, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var full := it.skin.scale                                # a sack isn't drawn as large as it was made
+	it.skin.scale = full * 0.6
+	it.create_tween().tween_property(it.skin, "scale", full, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func on_lies(ids: Array) -> void:

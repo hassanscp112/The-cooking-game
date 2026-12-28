@@ -3,6 +3,7 @@ extends "res://input/jobs/pour_soup.gd"
 ## pull down and it tips, push up and it comes back. A short click tips it all by itself.
 
 const ALONE := 0.95              # seconds the click's pour takes
+const ASKEW := 0.50              # radians what two hands hold is turned to the left, over the edge between them. Any more, and the left elbow has to go over to the right
 const MOST := 2.4                # and at most, when there is a lot in it
 
 var _g: Grains
@@ -68,8 +69,8 @@ func _over(tip: float, place := Vector3.INF) -> Transform3D:
 	var level := f._turned(at, true)
 	var to := see * Vector3(-0.92, 0, -0.39)
 	if it.card.has("two"):
-		level = Basis(Vector3.UP, 0.85 if place == Vector3.INF else 0.32) * level
-		to = see * (Vector3(-0.75, 0, -0.66) if place == Vector3.INF else Vector3(-0.92, 0, -0.39))
+		level = Basis(Vector3.UP, ASKEW if place == Vector3.INF else 0.32) * level
+		to = see * (Vector3(-sin(ASKEW), 0, -cos(ASKEW)) if place == Vector3.INF else Vector3(-0.92, 0, -0.39))
 	elif it.card.has("scoops"):                              # the scoop rolls over its side
 		level = Basis(Vector3.UP, 0.55) * level
 		to = level * Vector3(-1, 0, -0.15)

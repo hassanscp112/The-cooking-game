@@ -119,7 +119,7 @@ func _do(c: String) -> void:
 			e.slips[n].want = {}
 			e.slips[n].erase("no")
 			var b: Item = k.items.filter(func(q: Item) -> bool: return q.kind == "bowl")[n - 1]
-			b.global_transform = Transform3D(Basis(), Vector3(Evening.SPOTS[e.slips[n].spot] + 0.02, Kitchen.TOP + 0.002, 0.40))
+			b.global_transform = Transform3D(Basis(), Vector3(Evening.SPOTS[e.slips[n].spot] + 0.02, Kitchen.TOP + 0.002, Places.front("bowls")))
 			b.reset_physics_interpolation()
 			var l: Liquids = k.get_node("Liquids")
 			l.brews[b.id] = Brew.new({water = 330.0, broth = 60.0, carrot = 60.0, onion = 40.0}, 64.0)

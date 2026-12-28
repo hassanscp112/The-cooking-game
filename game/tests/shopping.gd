@@ -168,9 +168,9 @@ func _tips() -> void:
 	var t := mine()
 	var n := t.things.size()
 	var were := k.items.size()
-	await stand(0.35, -1.1, Vector3(0.35, Kitchen.TOP, -0.45))
+	await stand(0.35, -0.95, Vector3(0.35, Kitchen.TOP, -0.25))
 	for x in 26:
-		f.look_to(Vector3(-1.2 + x * 0.1, Kitchen.TOP, -0.45))
+		f.look_to(Vector3(-1.2 + x * 0.1, Kitchen.TOP, -0.25))
 		c.place.x = -1.2 + x * 0.1
 		await wait(0.12)
 		if f.job == "pour":

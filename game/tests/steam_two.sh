@@ -5,6 +5,7 @@
 #   tests/steam_two.sh wrong     a closed kitchen, Steam not running, and a kitchen on Steam that Wi-Fi friends reach as well
 # Without a word: all three. About a minute.
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 if [ -z "$1" ]; then
 	own() { unshare -rn python3 -I -c 'import fcntl, os, socket, struct, sys
 fcntl.ioctl(socket.socket(socket.AF_INET, socket.SOCK_DGRAM), 0x8914, struct.pack("16sh", b"lo", 0x41))

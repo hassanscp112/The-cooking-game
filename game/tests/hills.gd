@@ -13,11 +13,39 @@ func _ready() -> void:
 	l = k.get_node("Liquids")
 	l.stew.steams = false
 	await wait(0.4)
-	for p in HILLS:
-		await _on(p)
+	if not "_thrown" in OS.get_cmdline_user_args():
+		for p in HILLS:
+			await _on(p)
+	await _thrown()
 	_far_away()
 	print("%d checks fine, %d wrong" % [good, bad])
 	get_tree().quit(1 if bad else 0)
+
+
+## thrown at the ground as hard as anybody can: nothing goes through it
+func _thrown() -> void:
+	give_back()
+	var through := []
+	var n := 0
+	for p in HILLS + ([Vector2(-3.1, -7.8), Vector2(6.0, 6.5), Vector2(-5.0, 6.0)] as Array[Vector2]):
+		var them := []
+		var i := 0
+		for kind: String in ["onion", "mushroom", "carrot", "bowl", "knife", "ladle", "salt_cellar", "board", "loaf_1", "pot"]:
+			var a := p + Vector2.from_angle(i * TAU / 10.0) * (0.5 + 0.4 * (i % 3))
+			var it := k.make(kind, k.new_id(), Transform3D(Basis(Vector3(1, 2, 3).normalized(), i * 0.7), Vector3(a.x, Clearing.high(a) + 1.5, a.y)))
+			it.set_boss(k.me())
+			it.linear_velocity = Vector3(1.5 * sin(i), -6.0 - (i % 4) * 2.5, 1.5 * cos(i))
+			them.append(it)
+			i += 1
+		await wait(1.6)
+		for it: Variant in them:
+			n += 1
+			if not is_instance_valid(it):
+				continue
+			if ground(it.global_position) < -0.15:
+				through.append("%s at %.1f %.1f, %.1f under" % [it.kind, it.global_position.x, it.global_position.z, -ground(it.global_position)])
+			k.remove_item(it.id)
+	check("nothing falls through the ground", through.is_empty(), "%d thrown, %s" % [n, through])
 
 
 func ground(p: Vector3) -> float:

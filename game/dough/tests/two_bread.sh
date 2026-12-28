@@ -3,6 +3,7 @@
 # turns the bread over, the third comes when it is nearly done. In the end all three see the same bread.
 #   dough/tests/two_bread.sh      (needs `godot` on the path; about 45 seconds)
 cd "$(dirname "$0")/../.."
+export OLD_CAMP=${OLD_CAMP:-whole}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 export OLD_TABLE=1        # the places on the table of version 0.11
 T=$(mktemp -d)
 play() { timeout 80 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }

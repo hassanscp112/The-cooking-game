@@ -388,7 +388,7 @@ func _nothing_lost() -> void:
 	var c := k.my_cook()
 	for h in c.hands:
 		if h.held:
-			check("the hand is at what it holds", h.shown.origin.distance_to(h.held.global_position) < 0.45 and h in h.held.holders, [h.held.kind, h.shown.origin.distance_to(h.held.global_position)])
+			check("the hand is at what it holds", h.shown.origin.distance_to(h.held.drawn() * h.leads().origin) < 0.06 and h in h.held.holders, [h.held.kind, h.shown.origin.distance_to(h.held.drawn() * h.leads().origin)])
 			check("which is near you", h.held.global_position.distance_to(c.head) < 1.2, h.held.global_position.distance_to(c.head))
 	for it in k.items:
 		check("nobody else has a hand on it", it.holders.all(func(h: Hand) -> bool: return h.held == it), it.kind)

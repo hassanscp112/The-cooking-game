@@ -32,7 +32,7 @@ func _stations() -> void:
 	check("every station has its label", without.is_empty(), without)
 	for n: String in Labels.STATIONS:
 		var m := l.skin_of(n)
-		check("%s: cut into its own surface" % n, m != null and _is(m.material_override, n), m)
+		check("%s: cut into its own surface" % n, m != null and _is(m.material_override, Labels.STATIONS[n].get("cell", n)), m)
 
 
 func _things() -> void:
@@ -52,19 +52,21 @@ func _things() -> void:
 	await wait(0.2)
 
 
-## Those that lie flat on a board are for whoever works there, and from the cart one sees them at a slant
+## From the counter, or from the tripod in the middle of the kitchen. Those that lie flat on a board are for whoever works there: one stands at the board's own -z
 func _looks_at_you() -> void:
-	var cart := Vector3(0.0, 1.55, -1.1)
+	var counter := Vector3(0.0, 1.55, -1.1)
+	var tripod := Vector3(0.0, 1.55, Clearing.FIRE.z + 0.9)
 	for n: String in Labels.STATIONS:
 		var m := l.skin_of(n)
 		var by: Transform3D = m.material_override.get_shader_parameter("carved_by")
 		var out := (by.basis.inverse() * Vector3(0, 0, 1)).normalized()
 		out = (m.global_basis * out).normalized()
 		var at: Vector3 = m.global_transform * (by.affine_inverse().origin)
+		var cart := counter if out.dot((counter - at).normalized()) > out.dot((tripod - at).normalized()) else tripod
 		var to := (cart - at).normalized()
-		check("%s can be seen from the cart" % n, out.dot(to) > (0.05 if Labels.STATIONS[n].has("up") else 0.10), "%.2f" % out.dot(to))
+		check("%s can be seen from the middle of the kitchen" % n, out.dot(to) > (0.05 if Labels.STATIONS[n].has("up") else 0.10), "%.2f" % out.dot(to))
 		var up := (m.global_basis * (by.basis.inverse() * Vector3(0, -1, 0))).normalized()
-		check("  and stands upright", up.y > 0.7 or up.dot((at - cart).normalized()) > 0.5, up)
+		check("  and stands upright", up.y > 0.7 or up.dot((at - cart).normalized()) > 0.5 or Labels.STATIONS[n].has("up") and up.dot(m.global_basis.z.normalized()) > 0.9, up)
 
 
 ## a station that goes and comes again, as on a new cart

@@ -33,6 +33,9 @@ func _do(c: String) -> void:
 		"ogo":                                              # ogo X Z [S]: goes there, in the oven's own space, looking at its mouth
 			var p := oven().room.to_global(Vector3(float(w[1]), 0, float(w[2])))
 			await super("go %f %f" % [p.x, p.z])
+		"olook":                                            # olook X Y Z: looks there, in the oven's own space
+			var at := Vector3(float(w[1]), float(w[2]), float(w[3]))
+			await _look(func() -> Vector3: return oven().room.to_global(at), 0.35)
 		"stackwood":
 			var s: WoodStack = k.get_node("Woods").stacks[int(w[1]) if w.size() > 1 else 1]
 			await _look(func() -> Vector3: return s.global_position + Vector3.UP * 0.1, 0.35)

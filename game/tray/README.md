@@ -14,8 +14,8 @@ the center tripod to put the stuff and cook". A wooden tray, 0.50 x 0.38 m over 
 | | |
 |---|---|
 | `part.gd` | the card `carry_tray`. `takes`: things go onto it like into a pot (`Heap.takes`). `heaped`: so high above its floor something still belongs to it. `ends`: both hands go to opposite sides |
-| `trays.gd` | lays them, numbers 39860 and 39861, at `tray_1` and `tray_2` of `core/places.gd`. Without those: one, on the low table |
-| `tray_stand.gd` | the stand beside the tripod. It is there when `core/places.gd` has a table `tray_stand` |
+| `trays.gd` | lays them, numbers 39860 and 39861, at `tray_1` and `tray_2` of `core/places.gd`. Without those: one, on the stand |
+| `tray_stand.gd` | the stand beside the tripod. At the table `tray_stand` of `core/places.gd`, or, without one, at `Trays.BESIDE` |
 | `cutting/heap.gd`, `input/jobs/sweep.gd`, `tip.gd`, `gather_tip.gd` | filling and emptying |
 | `input/flat_hands.gd` | `_at_side()` which hand goes where, `_touches()` room for both arms, `_not_under` no tray through a pot |
 | `core/grips.gd` | `rail = true`: a bar along the side of a thing, the back of the hand stays outside. `beneath()`: palm up under an edge |
@@ -23,3 +23,5 @@ the center tripod to put the stuff and cook". A wooden tray, 0.50 x 0.38 m over 
 
 ## Checks
 `godot --headless --fixed-fps 60 res://tests/tray.tscn [-- _name]`, pictures of the hands with `tests/tray_shots.tscn` (see its first lines), friends with `tests/tray_two.sh`.
+
+**Past the ladle.** A ladle leans in the big pot just where the right arm goes. So a tray that was tipped gets level over the pot first (`busy()` in `input/jobs/tip.gd`), and `_over_what_sticks_out()` in `input/flat_hands.gd` looks along its way: with a ladle between, it goes up, across and down again. Only the button pours: aiming at a pot never lets anything slide. `tests/tray.tscn -- _tripod _tripod_end_on` measures the room between ladle, hands, wrists and tray in every frame.

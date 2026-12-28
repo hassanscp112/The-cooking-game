@@ -4,6 +4,7 @@
 # as brown, in the same places.
 #   tests/tannour_two.sh            (needs `godot` on the path; about 60 seconds)
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-whole}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=${KEEP:-$(mktemp -d)}; mkdir -p "$T"
 play() { timeout 110 godot --headless --max-fps 60 res://tests/tannour_try.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 play "start; lump 290 4.67 0.55; lump 290 4.67 0.92; wall 1.25 .5 1; wall -1.25 .5 1; until 2; wait 2; go 4.18 1.77; on tannour_cushion .3; click; wait 1; go 4.17 0.6; to 4.67 .9 0.55 .3; wait .3; down; wait .2; circle 3 1.2; up; wait 1; go 4.18 1.92; jwall 0 .5; wait .3; down; wait .5; drag 0 -.2 .1; up; wait 1.5; meet one 2; same one; go 4.17 0.9; to 4.67 .9 0.92 .3; wait .3; click; wait 1.4; both; until 3; wait 4; same two; meet two 3; meet hook 2; wait 3; jto -.3 .45 .22 .3; swap; go 4.18 1.67; on tannour_hook .3; both; click; wait 1; go 4.18 1.92; jwall 0 .52; wait .3; both; click; wait 1.4; both; meet three 2; wait 1; same three; wait 1; go 4.17 0.7; to 4.72 .88 0.8 .3; wait .3; click; wait 4; meet last 3; same last; wait 3" a &

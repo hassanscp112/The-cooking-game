@@ -14,9 +14,15 @@ func _sticks() -> void:
 		var y := t.origin.y - Clearing.high(Vector2(t.origin.x, t.origin.z))
 		low += int(y < -0.01 or y > 0.09)
 	check("on the ground, not in it or over it", low < 8, low)
-	var p := tw.at[1].origin
-	await go(Vector2(p.x, p.z + 0.7))
-	await look(p)
+	var p := Vector3.ZERO
+	var first := 0
+	for i in 5:                                              # a mushroom may stand in the first ones
+		p = tw.at[i * Twigs.EACH + 1].origin
+		first = i
+		await go(Vector2(p.x, p.z + 0.7))
+		await look(p)
+		if f.over == tw.knob:
+			break
 	check("a stick can be taken", f.job == "take" and f.over == tw.knob, [f.job, f.over])
 	await press()
 	await calm()
@@ -24,8 +30,8 @@ func _sticks() -> void:
 	var a := f.hand().held as Armful
 	check("one click takes all that lie together", a != null and a.parts.size() == Twigs.EACH, a.parts.size() if a else -1)
 	check("and they are gone from the ground", tw.there.count(0) == Twigs.EACH, tw.there.count(0))
-	for i in [Twigs.EACH + 1, Twigs.EACH * 2 + 1, Twigs.EACH * 3 + 1]:
-		p = tw.at[i].origin
+	for i in [1, 2, 3]:
+		p = tw.at[(first + i) * Twigs.EACH + 1].origin
 		await go(Vector2(p.x, p.z + 0.7))
 		await look(p)
 		await press(0.7)

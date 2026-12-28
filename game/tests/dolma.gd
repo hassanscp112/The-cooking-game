@@ -406,10 +406,11 @@ func _sharing() -> void:
 	check("cooked dolma on it is", Feast.ready(k, tray), Dish.of(k, tray))
 	var food := Feast.food(k, tray)
 	var side := tray.global_position + Vector3(0.6, 0, 0)
+	var near := tray.global_transform.affine_inverse() * side
 	for i in 20:
 		var p: Vector2 = food.next_bite(side)
 		if i == 0:
-			check("the first one is on the eater's own side", p.x > 0.02, p)
+			check("the first one is on the eater's own side", p.dot(Vector2(near.x, near.z).normalized()) > 0.02, [p, near])
 			var bit: Node3D = food.mouthful(p)
 			check("a roll is what the fingers bring up", bit is WrapsView, bit)
 			bit.free()

@@ -20,7 +20,10 @@ func _ready() -> void:
 	RenderingServer.render_loop_enabled = false
 	main.start()
 	await get_tree().create_timer(1.0).timeout
-	for what: String in (Array(a.slice(1)) if a.size() > 1 else ALL):
+	var some := Array(a.slice(1))
+	trace = "trace" in some
+	some.erase("trace")
+	for what: String in (some if some else ALL):
 		await _motion(what)
 	if check:
 		print("HANDS CHECKED: %d faults" % _faults)

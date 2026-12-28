@@ -35,7 +35,7 @@ void fragment() {
 	z = z * 2.0 - 1.0;
 #endif
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);
-	v.xyz /= v.w;
+	v.xyz = v.xyz / v.w - EYE_OFFSET;
 	float far = min(length(v.xyz), FAR);
 	vec3 way = mat3(INV_VIEW_MATRIX) * normalize(v.xyz);
 	ivec2 p = ivec2(FRAGCOORD.xy) % 4;

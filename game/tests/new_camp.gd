@@ -20,7 +20,7 @@ func walk_to(p: Vector2, secs := 8.0) -> float:
 		t += 1.0 / 60
 		stuck = 0.0 if c.place.distance_to(p) < near - 0.002 else stuck + 1.0 / 60
 		near = minf(near, c.place.distance_to(p))
-		if stuck > 0.6:
+		if stuck > 2.0:                                     # going round something it gets no nearer for a while
 			break
 	f.walk = Vector2.ZERO
 	await wait(0.35)
@@ -67,7 +67,12 @@ func _meal() -> void:
 	check("the knife pushes it all onto the tray", on >= cut.size() - 2, "%d of %d, %s" % [on, cut.size(), f.job])
 	await press(ToolRest.stand * Vector3(-0.10, 0.04, -0.08), 1.0)
 	check("the knife is back on its rest", f.hand().held == null, f.hand().held)
-	await press(tray.global_transform * Vector3(0.12, 0.02, 0.10), 1.6)
+	var edge := Vector3.ZERO                                  # where no slice lies
+	for q: Vector3 in [Vector3(0.21, 0.02, 0.13), Vector3(0.21, 0.02, -0.13), Vector3(-0.21, 0.02, 0.13), Vector3(-0.21, 0.02, -0.13), Vector3(0.21, 0.02, 0), Vector3(-0.21, 0.02, 0)]:
+		var room := cut.filter(func(o: Variant) -> bool: return is_instance_valid(o)).map(func(o: Item) -> float: return o.global_position.distance_to(tray.global_transform * q)).min() as float
+		if edge == Vector3.ZERO or room > edge.y:
+			edge = Vector3(q.x, room, q.z)
+	await press(tray.global_transform * Vector3(edge.x, 0.02, edge.z), 1.6)
 	check("the tray is in both hands", tray.holders.size() == 2, tray.holders.size())
 	t = await walk_to(Vector2(1.6, -4.4)) + await walk_to(Vector2(0.05, -4.72))
 	check("to the tripod with it", c.place.distance_to(Vector2(0.05, -4.72)) < 0.30, "%.1f s, %v" % [t, c.place])
@@ -123,8 +128,5 @@ func _ways() -> void:
 		c.place = Vector2(0.0, -4.72)
 		c.stride = Stride.new()
 		var to := Places.stand(spot)
-		await walk_to(Vector2(0.0, -3.9))                       # one step back: the tray's stand is at the elbow
-		if to.x < 0.0:
-			await walk_to(Vector2(-1.7, -3.7))
 		var t := await walk_to(to)
 		check("on foot from the tripod to " + spot, c.place.distance_to(to) < 0.25, "%.1f s, %v" % [t, c.place])

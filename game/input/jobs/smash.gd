@@ -40,6 +40,10 @@ func title() -> String:
 	return "smash"
 
 
+func needs_room() -> bool:
+	return true
+
+
 func motion() -> String:
 	return ""
 

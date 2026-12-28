@@ -14,7 +14,14 @@ func _all() -> Array:
 ## on the cart at the cook's left, and their hearth, where the pan and the burgers are taken away
 func lay() -> void:
 	tray = k.of("carry_tray")[0]
+	f.at = main.view.view.size * 0.5 if f.at is Vector2 else f.at      # every check starts with the same look
+	f.look = Vector2.ZERO
+	k.my_cook().pitch = 0.0
 	pot = thing("pot")
+	for t in k.tables.slice(1):                              # the stand comes back in its own check, close to the fire
+		if t is TrayStand:
+			k.tables.erase(t)
+			t.free()
 	for it: Item in k.items.duplicate():
 		var p := it.global_position
 		if it != pot and it != tray and it.holders.is_empty() and p.x > 0.0 and p.x < 1.7 and absf(p.z) < 0.74 and p.y > 0.95 and p.y < 1.4:
@@ -61,11 +68,14 @@ func _push_onto_it() -> void:
 
 func full() -> Array:
 	await lay()
+	var rest := thing("knife").global_transform
 	k.my_cook().place = Vector2(0.0, -1.10)
 	var s := await chop()
 	await click(tray.global_transform * Vector3(0, 0.02, 0))
 	await wait(3.0)
 	k.release(f.hand())
+	thing("knife").global_transform = rest                      # it fell onto the end of the tray now and then, and the next click took the knife instead
+	thing("knife").linear_velocity = Vector3.ZERO
 	await wait(0.6)
 	return s
 
@@ -193,6 +203,8 @@ func _end_on() -> void:
 	await lay()
 	put(tray, Vector3(0.56, 1.002, -0.46), PI / 2)
 	k.my_cook().place = Vector2(0.56, -1.15)
+	k.my_cook().yaw = k.my_cook().table_yaw()
+	f.look = Vector2.ZERO
 	await wait(0.4)
 	await click(tray.global_transform * Vector3(0.0, 0.02, 0.183))
 	await wait(0.7)
@@ -200,7 +212,8 @@ func _end_on() -> void:
 	var x := k.my_cook().facing().x
 	var a := f.hand().use.origin
 	var o := f.other().use.origin
-	check("at its long sides", absf(a.z) > 0.12 and absf(o.z) > 0.12, "%v %v" % [a, o])
+	var askew := absf(wrapf(k.my_cook().yaw - k.my_cook().table_yaw(), -PI, PI)) > 0.6      # it looks across the corner of the tray: then one pair of sides is as near as the other
+	check("at its long sides", absf(a.z) > 0.12 and absf(o.z) > 0.12 or askew and absf(a.x) > 0.2 and absf(o.x) > 0.2, "%v %v" % [a, o])
 	check("each hand on its own side", (tray.global_basis * (a - o)).dot(x) * f.hand().side > 0.2)
 	square()
 
@@ -225,9 +238,34 @@ func _set_down_and_take() -> void:
 	check("a click on the pot with the knife fetches it from the tray", inside(s, pot) >= n - 2, "%d of %d" % [inside(s, pot), n])
 
 
+## the cook stands before this pot, looking at it: on the side of the big one that looks to the counter, wherever the camp has it
+func before(v: Item, off: Vector2) -> void:
+	var c := v.global_position
+	var turned := c.z < -2.0          # behind the counter, so its near side is the other one
+	k.my_cook().place = Vector2(c.x, c.z) + (-off if turned else off)
+	k.my_cook().yaw = 0.0 if turned else PI
+
+
 ## the big pot over the fire, where all of this is for
 func _tripod() -> void:
 	await _over_the_fire(Vector2(0.56, -1.15))
+
+
+## how much room there is between the ladle and the hands, the wrists and the tray's edges
+func _off_the_ladle(ladle: Item) -> Array:
+	var inv := ladle.global_transform.affine_inverse()
+	var best := [INF, ""]
+	for h in k.my_cook().hands:
+		for z: float in [-0.05, 0.0, 0.05, 0.10, 0.18]:
+			var d := ShapeMath.distance(ladle.card.solid, inv * (h.shown * Vector3(0, 0, z))) - 0.035
+			if d < best[0]:
+				best = [d, "%s %.2f" % [h.name, z]]
+	for q: float in [-0.09, 0.0, 0.09]:
+		for x: float in [-0.236, 0.236]:
+			var d := ShapeMath.distance(ladle.card.solid, inv * (tray.global_transform * Vector3(x, 0.044, q))) - 0.0135
+			if d < best[0]:
+				best = [d, "tray"]
+	return best
 
 
 ## the same, but the tray was taken at its long sides
@@ -244,32 +282,36 @@ func _over_the_fire(from: Vector2) -> void:
 		k.my_cook().place = from
 	await wait(0.3)
 	await lift()
-	print("  held at %v and %v" % [f.hand().use.origin, f.other().use.origin])
+	print("  held at %v and %v, %s and %s, over %s, job %s" % [f.hand().use.origin, f.other().use.origin, f.hand().held, f.other().held, f.over, f.job])
+	_bent.clear()                                             # what came before is another check
 	var big: Item = k.of("cauldron")[0]
 	var c := big.global_position
-	k.my_cook().place = Vector2(c.x - 0.15, c.z - 0.80)
-	k.my_cook().yaw = PI
+	before(big, Vector2(-0.15, -0.80))
 	await wait(0.8)
+	await look(c + Vector3.UP * 0.30)
+	check("nothing falls in before the click", on_it(s) == n and inside(s, big) == 0, [on_it(s), inside(s, big)])
 	wrists("on the way")
 	trace = OS.has_environment("TRACE")
-	await click(c + Vector3.UP * 0.30)
-	await wait(4.5)
-	trace = false
-	wrists("over the fire")
 	var ladle: Item = null
 	for o: Item in k.of("ladle") + k.of("big_ladle"):
 		if ladle == null or o.global_position.distance_to(c) < ladle.global_position.distance_to(c):
 			ladle = o
 	var room := INF
-	print("  ladle %.2v to %.2v, job %s state %d rests %s" % [ladle.global_position, ladle.global_transform * Vector3(0, 0.515, 0.434), f.job, f.state, f._rests.map(func(r: Variant) -> String: return "%d %d %.2v" % [r.aside, r.stuck, Vector3(r.gives.x, r.gives.y, r.gives.w)])])
-	for h in k.my_cook().hands:
-		print("  %s at %.2v wrist way %.2v: %.3f" % [h.name, h.shown.origin, h.shown.basis.z, ShapeMath.distance(ladle.card.solid, ladle.global_transform.affine_inverse() * h.shown.origin)])
-		for z: float in [-0.05, 0.0, 0.05, 0.10, 0.18]:
-			room = minf(room, ShapeMath.distance(ladle.card.solid, ladle.global_transform.affine_inverse() * (h.shown * Vector3(0, 0, z))) - 0.035)
-	for q: float in [-0.09, 0.0, 0.09]:
-		for x: float in [-0.236, 0.236]:
-			room = minf(room, ShapeMath.distance(ladle.card.solid, ladle.global_transform.affine_inverse() * (tray.global_transform * Vector3(x, 0.044, q))) - 0.0135)
-	check("neither a hand nor the tray is in the ladle", room > 0.0, "%s %.3f" % [ladle.kind, room])
+	var when := ""
+	await look(c + Vector3.UP * 0.30)
+	for i in 330:                                             # all the way: over to the pot, tipping, and while it is held again
+		if i in [60, 64]:
+			f.grip = i == 60
+		await get_tree().physics_frame
+		var now := _off_the_ladle(ladle)
+		if OS.has_environment("TRACE") and i % 5 == 0:
+			print("T %d %.3f %s tilt %.2f at %.2v R %.2v way %.2v aside %d food %d job %s at %.1v" % [i, now[0], now[1], tray.global_basis.y.angle_to(Vector3.UP), tray.global_position, f.hand().shown.origin, f.hand().shown.basis.z, f._rests[f.hand().number].aside, on_it(s), f.job, f._hit.get("position", Vector3.ZERO)])
+		if now[0] < room:
+			room = now[0]
+			when = "%s, frame %d, %s" % [now[1], i, f.job]
+	trace = false
+	wrists("over the fire")
+	check("neither a hand nor the tray is in the ladle", room > 0.0, "%.3f %s" % [room, when])
 	check("into the pot on the tripod with one click", inside(s, big) >= n and not tray.cargo.any(func(o: Item) -> bool: return o is Food), "%d of %d, left %d, %s" % [inside(s, big), n, tray.cargo.size(), f.job])
 
 
@@ -304,8 +346,7 @@ func _empty_over_a_pot() -> void:
 		if v == pot:
 			await lift()
 		var c := v.global_position
-		k.my_cook().place = Vector2(c.x - 0.15, c.z - 0.80)
-		k.my_cook().yaw = PI
+		before(v, Vector2(-0.15, -0.80))
 		await wait(0.8)
 		await look(Vector3(c.x, k.rim_of(v) - 0.05, c.z))
 		f.grip = true
@@ -325,10 +366,15 @@ func _stand() -> void:
 	var s := await full()
 	var n := on_it(s)
 	await lift()
-	var c: Vector3 = k.of("cauldron")[0].global_position
-	var t: TrayStand = k.get_node("Trays").stand(Vector2(c.x + 0.95, c.z - 0.46), PI / 2)
-	k.my_cook().place = Vector2(c.x, c.z - 0.86)
-	k.my_cook().yaw = PI
+	var big: Item = k.of("cauldron")[0]
+	var c := big.global_position
+	var t: TrayStand = null
+	for o: Node in get_tree().root.find_children("*", "TrayStand", true, false):
+		if Vector2(c.x, c.z).distance_to((o as TrayStand).at) < 1.4:          # the camp has one there
+			t = o
+	if t == null:
+		t = k.get_node("Trays").stand(Vector2(c.x, c.z) + Vector2(0.95, -0.46) * (-1.0 if c.z < -2.0 else 1.0), PI / 2)      # at the left hand of who cooks there
+	before(big, Vector2(0, -0.86))
 	await wait(0.6)
 	await click(Vector3(t.at.x, t.top, t.at.y))
 	await wait(1.0)

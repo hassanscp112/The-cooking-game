@@ -286,9 +286,9 @@ func _into_the_bucket() -> void:
 
 func _to_the_ground() -> void:
 	var r: FishingRod = await rod_in_hand()
-	c.place = Vector2(-15.2, -2.2)
+	c.place = Vector2(-15.9, 0.0)
 	var it: Catch = await hangs(r, 1)
-	await look_at(Vector3(-14.0, Clearing.high(Vector2(-14.0, -1.6)), -1.6))
+	await look_at(Vector3(-14.8, Clearing.high(Vector2(-14.8, 0.7)), 0.7))
 	await click()
 	await wait(1.2)
 	check("a click on the ground lets it down there", r.state == FishingRod.AIR and is_instance_valid(it) and it.inside == null, r.state)
@@ -382,7 +382,7 @@ func giant() -> Giant:
 
 ## it lies on the grass by the pond, this lively, and you stand beside it, `along` metres from its middle, `far` away
 func lies(life: float, along: float, far := 0.85) -> Giant:
-	var at := Vector2(-14.4, -1.3)
+	var at := Vector2(-14.8, 0.7)
 	var g: Giant = k.make("catch_giant", k.new_id(), Transform3D(Basis(Vector3.UP, 1.2) * Basis(Vector3.BACK, PI / 2), Vector3(at.x, k.floor_at(at, -INF) + 0.12, at.y)))
 	g.fishing = pond
 	g.set_boss(k.me())
@@ -577,7 +577,7 @@ func _kettle() -> void:
 	check("both hands carry it", c.hands[0].held == it and c.hands[1].held == it, [c.hands[0].held, f.job])
 
 
-const g_at := Vector3(-14.4, 0.2, -1.3)
+const g_at := Vector3(-14.8, 0.2, 0.7)
 
 
 func _giant_by_finger() -> void:

@@ -29,7 +29,7 @@ var lids := {}                                       # small pot's item id -> it
 var glasses := {}                                    # item id -> GlassLook
 var steeps := {}                                     # vessel -> {tea_leaves = [grams, how many of them have given everything], cardamom = ...}
 var sugar := {}                                      # glass -> grams that lie on its bottom, not melted yet
-var _known := Vector2i(-1, -1)
+var _known := -1
 var _open := {}                                      # small pot -> how far its lid is open, and how fast that changes
 var _step := 0.0
 var _told := {}
@@ -355,10 +355,9 @@ func _on_tray(it: Item) -> bool:
 
 ## new glasses on the table, or gone ones?
 func _look_round() -> void:
-	var now := Vector2i(kitchen.items.size(), kitchen.items[-1].id if kitchen.items else -1)
-	if _known == now:
+	if _known == kitchen.comings:
 		return
-	_known = now
+	_known = kitchen.comings
 	for id: int in glasses.keys():
 		if kitchen.thing(id) == null:
 			glasses.erase(id)
