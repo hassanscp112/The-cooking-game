@@ -131,5 +131,7 @@ func _ways() -> void:
 		await walk_to(Vector2(0.0, -3.9))                       # one step back: the tray's stand is at the elbow
 		if to.x < 0.0:
 			await walk_to(Vector2(-1.7, -3.7))
+		elif to.y < -7.0:                                       # and on the other side the embers, close to the tripod's foot
+			await walk_to(Vector2(1.7, -3.7))
 		var t := await walk_to(to)
 		check("on foot from the tripod to " + spot, c.place.distance_to(to) < 0.25, "%.1f s, %v" % [t, c.place])
