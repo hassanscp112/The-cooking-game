@@ -205,7 +205,7 @@ func _wait() -> Transform3D:
 		_from = f.hand().held.global_transform if f.hand().held else f.hand().aim
 		_go(LAY)
 		return _lay()
-	var grip := f.hand().grip
+	var grip := f.hand().leads()
 	var b := _pose(1.0).basis * grip.basis.inverse()
 	_left = _pose(-1.0)
 	_left.origin -= across * 0.06

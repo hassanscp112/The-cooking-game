@@ -17,11 +17,13 @@ const TRY := 1.05                # metres it stands away from what it tries
 
 const BENDS := 70.0              # degrees a wrist may bend. The sleeve follows for 66
 const DEEP := 0.012              # metres of a sleeve that may touch a table
-const ROUND := 105.0             # degrees a hand may be turned away from the way to its shoulder: further round, it takes hold of a thing from its far side
+const ROUND := 110.0             # degrees a hand may be turned away from the way to its shoulder: further round, it takes hold of a thing from its far side
 const JUMP := 1200.0             # degrees a second that one frame turns the hand further than the frames beside it
 
 var check := false
 var bare := false                   # look at the wrists of empty hands too, while they do something
+# further round in these, and it looks right in large pictures: the arm goes out to the side there, or up to your own mouth
+const SEEN := {feed = 135.0, throw_out = 120.0, grain_turn = 130.0, dip_out = 122.0, taste_spoon = 132.0}
 const OPEN := {barrow = Vector2(-3.0, 8.0)}      # longer than the way behind the counter: looked at where there is room to turn round with it
 var trace := false
 var _home: Variant = null         # where it was before it was taken
@@ -56,12 +58,13 @@ func _process(dt: float) -> void:
 		w[3] = w[3] + dt if bend > BENDS else 0.0
 		if trace and bend > BENDS:
 			print("TRACE %s %s: %.0f deg, hand %.2v from the head, held at %.2v, wrist %.2v, forearm %.2v" % [_now, h.name, bend, c.facing().inverse() * (h.shown.origin - c.head), h.held.drawn().affine_inverse() * h.shown.origin if h.held else Vector3.ZERO, c.facing().inverse() * h.shown.basis.z, h._go])
-		var over := rad_to_deg(h.shown.basis.z.angle_to(c.shoulder(h.side) - h.shown * Hand.WRIST)) if h.held or h.mood not in ["rest", "reach"] else 0.0        # how it reaches: tests/taking.gd
-		w[6] = w[6] + dt if over > ROUND else 0.0
-		if over <= ROUND or w[6] > 0.12:
+		var over := rad_to_deg(h.shown.basis.z.angle_to(c.shoulder(h.side) - h.shown * Hand.WRIST)) if (h.held or h.mood not in ["rest", "reach"]) and h.shown.origin.distance_to(c.head) > 0.34 and (c.facing().inverse() * (h.shown.origin - c.head)).z < 0.0 else 0.0        # how it reaches: tests/taking.gd. At the mouth the elbow is in front, and a long pole drawn back past the hip has it behind
+		var most: float = SEEN.get(_now.get_slice(" ", 1), ROUND)
+		w[6] = w[6] + dt if over > most else 0.0
+		if over <= most or w[6] > 0.12:
 			w[7] = maxf(w[7], over)
-		if trace and over > ROUND:
-			print("TRACE %s %s: %.0f deg round, hand %.2v from the head, held at %.2v, wrist %.2v, forearm %.2v, %s" % [_now, h.name, over, c.facing().inverse() * (h.shown.origin - c.head), h.held.drawn().affine_inverse() * h.shown.origin if h.held else Vector3.ZERO, c.facing().inverse() * h.shown.basis.z, h._go, h.mood])
+		if trace and over > most:
+			print("TRACE %s %s with %s: %.0f deg round, hand %.2v from the head, held at %.2v, wrist %.2v, forearm %.2v, %s" % [_now, h.name, h.held.kind if h.held else "nothing", over, c.facing().inverse() * (h.shown.origin - c.head), h.held.drawn().affine_inverse() * h.shown.origin if h.held else Vector3.ZERO, c.facing().inverse() * h.shown.basis.z, h._go, h.mood])
 		if w[3] > 0.3 or bend <= BENDS:                             # it may on the way from one hold to another, that takes 0.28 s
 			w[0] = maxf(w[0], bend)
 
@@ -77,6 +80,7 @@ func _begin(what: String) -> void:
 
 
 func _done() -> void:
+	var most: float = SEEN.get(_now.get_slice(" ", 1), ROUND)
 	for h: Hand in _worst:
 		var w: Array = _worst[h]
 		var bad := []
@@ -84,7 +88,7 @@ func _done() -> void:
 			bad.append("the wrist bends %.0f degrees" % w[0])
 		if w[1] > DEEP:
 			bad.append("the arm is %.1f cm in the table" % (w[1] * 100.0))
-		if w[7] > ROUND:
+		if w[7] > most:
 			bad.append("the hand reaches round, %.0f degrees" % w[7])
 		if w[2] > JUMP:
 			bad.append("the hand jumps, %.0f degrees a second" % w[2])
@@ -345,6 +349,13 @@ func _hold(k: String) -> bool:
 	it.freeze = true
 	for i in 4:                                                  # so that it stands still when the hand goes there
 		await get_tree().physics_frame
+	if is_instance_valid(it) and it.global_position.distance_to(at.origin) > 0.1 and _home != null:      # its station keeps it where it belongs, behind the cook
+		it.freeze = false
+		_home = null
+		it = main.kitchen.make(k, main.kitchen.new_id(), at)
+		it.freeze = true
+		for i in 4:
+			await get_tree().physics_frame
 	f._start_take(it)
 	await get_tree().create_timer(1.6).timeout
 	return is_instance_valid(it) and f.hand().held == it

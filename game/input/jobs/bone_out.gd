@@ -25,6 +25,10 @@ func title() -> String:
 	return "bone"
 
 
+func needs_room() -> bool:
+	return true
+
+
 func motion() -> String:
 	return "side"
 

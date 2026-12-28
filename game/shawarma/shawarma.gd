@@ -53,7 +53,6 @@ class Seat:
 	var on: Turner                           # what turns it
 	var frame: Node3D                        # doesn't turn. Z runs along the roll, X looks away from the cook
 	var way := 1.0                           # the knife goes to +Z or to -Z
-	var tip := 1.0                           # and its tip to this side
 	var from := deg_to_rad(98.0)             # between these directions round the roll a cook can cut, seen from the frame
 	var to := deg_to_rad(168.0)
 	var fire := Vector2(0, -1)               # the way to the embers, in the frame
@@ -199,7 +198,6 @@ func _begin() -> void:
 		_knife(1, tower, Transform3D(Basis(), ShawarmaTower.KNIFE))
 		var s := _seat(tower)
 		s.way = -1.0
-		s.tip = -1.0
 		s.from = deg_to_rad(112.0)
 		s.to = deg_to_rad(248.0)
 		s.fire = Vector2(1, 0)

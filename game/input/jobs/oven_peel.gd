@@ -337,7 +337,7 @@ func _stop() -> void:
 
 ## the hand slides along the handle, so that it stays before your body
 func _hold(p: Peel, t: Transform3D) -> Transform3D:
-	var body := Vector3(f.cook.place.x, 0, f.cook.place.y) + f.cook.facing().x * 0.17
+	var body := f.cook.head + f.cook.facing().x * 0.17          # where you lean to, not where your feet are: else the hands end up behind you
 	var s := (body - t.origin).dot(t.basis.z) - 0.36
 	s = clampf(s, Peel.FRONT, Peel.END)
 	if absf(s - _slip) > 0.05:

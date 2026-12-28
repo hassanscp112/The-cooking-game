@@ -117,7 +117,7 @@ func hover(_dt: float) -> Variant:
 
 func _face() -> void:
 	# its handle is the same both ways round: the way it was taken stays, or the whole arm would turn over
-	var wrist := Basis(Vector3.UP, TURN) * f.hand().grip.basis.z
+	var wrist := Basis(Vector3.UP, TURN) * f.hand().use.basis.z
 	_turn = TURN if wrist.z > 0.0 else TURN - PI
 
 

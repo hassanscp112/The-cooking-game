@@ -22,6 +22,8 @@ var _deep := 0.0
 var _told := 0.0
 var _next := 0.0
 var _left := false
+var _was_in := Transform3D()     # where the saw was in the wood
+var _comes := 1.0                # and how far it has come from there to where it waits before you
 var _over := true
 var _turned := 0.0
 
@@ -69,11 +71,13 @@ func _cut() -> Vector3:
 	return _k.global_transform * Vector3(_k.cut_at(_e), 0, 0)
 
 
-func hover(_dt: float) -> Variant:
+func hover(dt: float) -> Variant:
 	if _k == null:
 		return null
-	_both(true)
-	return _ready_pose(f.hand().held.kind)
+	var t := _ready_pose(f.hand().held.kind)
+	_both(t)
+	_comes = minf(1.0, _comes + dt / 0.70)
+	return _was_in.interpolate_with(t, smoothstep(0.0, 1.0, _comes)) if _comes < 1.0 else t
 
 
 ## Before the first stroke only the tip of the small saw lies on the bark, held up at a slant and turned aside, so that saw and trunk never make a cross
@@ -88,16 +92,21 @@ func _ready_pose(kind: String) -> Transform3D:
 	return Transform3D(Basis.IDENTITY, c) * Transform3D(Basis(Vector3.UP, 0.55 if _e == 1 else -0.55), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -c) * Woods.saw_in(_k, _e, kind, _out, -0.015, 1.5, 0.62)
 
 
-## the long saw takes both hands, one over the other
-func _both(on: bool) -> void:
-	var o := f.other()
+## The long saw takes both hands, one over the other. `t`: how it is held now, before you or in the wood. Each fist comes from the side of its own arm
+func _both(t: Transform3D) -> void:
 	var s := f.hand().held
-	if on and s and s.kind == "long_saw" and f.hand().use.origin.z < 0.0:      # taken by its far handle: that one is beyond the trunk
-		f.cook.kitchen.shift(f.hand(), Grips.best({grips = [s.card.grips[0]]}, f.hand().side, Vector3(0, 0.10, 0.675), Vector3(0, 0, 1)), 0.3)
-	if on and s and s.kind == "long_saw" and o.held == null:
-		o.grip = Grips.best({grips = [{bar = Vector3(0, 0.200, 0.676), to = Vector3(0, 0.235, 0.676), r = 0.0160, back = Vector3(1, 0, 0), diag = 6.0}]}, o.side, Vector3(0, 0.215, 0.676), Vector3(0, 0, 1))
-		o.aim = s.global_transform * o.grip
-		f.cook.kitchen.grab(o, s, o.grip)
+	if s == null or s.kind != "long_saw":
+		return
+	f.joins()
+	for h: Hand in [f.hand(), f.other()]:
+		var on := Vector3(0, 0.10 if h == f.hand() else 0.215, 0.675)
+		var g := Grips.beside({grips = [s.card.grips[0]]}, on, h.side, t.basis.inverse() * f._arm(t * on, h.side))
+		if h.held == null:
+			h.grip = g
+			h.aim = s.global_transform * g
+			f.cook.kitchen.grab(h, s, g)
+		elif h.held == s and h.use.basis.z.angle_to(g.basis.z) > 0.35 or h.use.origin.z < 0.0:      # or taken by its far handle: that one is beyond the trunk
+			f.cook.kitchen.shift(h, g, 0.2)
 
 
 func begin(_o: Item, _p: Vector3) -> void:
@@ -171,7 +180,13 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		Sfx.buzz(40)
 	elif _left and _still > 0.05:
 		_over = true
-	return Woods.saw_in(_k, _e, saw.kind, _out, _deep, _s, TILT[saw.kind]) if not through else saw.global_transform
+	if through:
+		return saw.global_transform
+	var t := Woods.saw_in(_k, _e, saw.kind, _out, _deep, _s, TILT[saw.kind])
+	_both(t)
+	_was_in = t
+	_comes = 0.0
+	return t
 
 
 ## a step to where one can saw

@@ -16,6 +16,7 @@ const MANY := 26                 # so many at once, the others wait
 const AROUND := 0.085            # what lies this close to one of them belongs to it
 const COME := 0.26               # seconds in which the hand pushes them together
 const QUARTER := 0.24            # and turns them
+const GIVE := 0.10                # metres a second the pile slides aside
 const ROCK := 0.011              # how high the edge goes over the pile
 
 var _pile: Array[Food] = []
@@ -40,6 +41,8 @@ var _spun := 0.0
 var _cutting := 0                        # how many chops went through something since the last turn
 var _wobble := 0.0
 var _spot := Vector3.INF                 # the last chop
+var _seen_to := false                    # since the last chop it was looked whether the pile still lies clear
+var _gives := Vector3.ZERO               # and so far it still has to slide
 var _rng := RandomNumberGenerator.new()
 
 
@@ -261,22 +264,10 @@ func _keep_on(p: Vector3) -> Vector3:
 
 ## Beside what else lies there, the half that isn't chopped for example, never in it: the shortest way out of all of them
 func _beside(p: Vector3) -> Vector3:
-	var mine := PackedVector2Array()
-	var beyond := PackedFloat32Array()                          # so far the ends of its chips look out
-	var turn := Basis(Vector3.UP, _angle)
-	for i in _pile.size():
-		var out := 0.003
-		if _pile[i].dice and _pile[i].dice.wide:
-			var all := Array(_pile[i].dice.wide)
-			all.sort()
-			out += float(all[all.size() * 9 / 10]) * (0.85 if _pile[i].is_heap() else 0.2) + (0.12 * _pile[i].wide() if _pile[i].is_heap() else 0.0)
-		for q in _pile[i]._pts:
-			var v := turn * (_seat[i] * q)
-			mine.append(Vector2(v.x, v.z))
-			beyond.append(out)
 	var base: Item = _cuts().stains._under(_pile[0])
 	var high := _floor + _pile_high()
 	var there: Array[PackedVector2Array] = []
+	var real: Array[bool] = []                                  # its true outline, not only a circle round it
 	for it in f.cook.kitchen.items:
 		if it == base or it.holders or it.inside or it.carrier or it.afloat or it is Food and it in _pile or _flat(it.global_position - p).length() > 0.30:
 			continue
@@ -294,35 +285,91 @@ func _beside(p: Vector3) -> Vector3:
 				o.append(Vector2(it.global_position.x, it.global_position.z) + Vector2.from_angle(TAU * k / 8.0) * it.wide())
 		if o:
 			there.append(o)
-	var to := p
-	for round in 4:
-		var clear := true
-		for o in there:
-			var least := INF
-			var way := Vector2.ZERO
-			for k in 24:                                       # so far it would have to go this way
-				var d := Vector2.from_angle(TAU * k / 24.0)
-				var far := -INF
-				var near_ := INF
-				for q in o:
-					far = maxf(far, q.dot(d))
-				for i in mine.size():
-					near_ = minf(near_, mine[i].dot(d) - beyond[i])
-				var by := far - near_ - Vector2(to.x, to.z).dot(d)
-				if by <= 0.0:                                  # they don't touch
-					least = 0.0
-					break
-				var end := to + Vector3(d.x, 0, d.y) * by
-				var cost := by + _flat(_keep_on(end) - end).length() * 3.0      # not over the edge of the board
-				if cost < least:
-					least = cost
-					way = d * by
-			if least > 0.0:
-				clear = false
-				to += Vector3(way.x, 0, way.y)
-		if clear:
+			real.append(it is Food)
+	if there.is_empty():
+		return p
+	var mine := PackedVector2Array()
+	var turn := Basis(Vector3.UP, _angle)
+	for i in _pile.size():
+		var d := _pile[i].dice
+		var own := PackedVector2Array()
+		var at := Transform3D(turn, Vector3.ZERO) * _seat[i]
+		if d:                                                   # every chip as it really lies there
+			for c in d.chips.size():
+				var all: PackedVector3Array = at * d.seats[c] * d.chips[c].tri_p
+				for q in range(0, all.size(), 4):
+					own.append(Vector2(all[q].x, all[q].z))
+			own = Geometry2D.convex_hull(own)
+		else:
+			for q in _pile[i]._pts:
+				var v := at * q
+				own.append(Vector2(v.x, v.z))
+		mine.append_array(own)
+	mine = Geometry2D.convex_hull(mine)
+	# how far it would have to go in each direction to be past each of them
+	var ways := PackedVector2Array()
+	for k in 24:
+		ways.append(Vector2.from_angle(TAU * k / 24.0))
+	var past: Array[PackedFloat32Array] = []
+	for o in there:
+		var row := PackedFloat32Array()
+		for d in ways:
+			var far := -INF
+			var near_ := INF
+			for q in o:
+				far = maxf(far, q.dot(d))
+			for q in mine:
+				near_ = minf(near_, q.dot(d) - 0.003)
+			row.append(far - near_)
+		past.append(row)
+	var best := p
+	var least := INF
+	for step in 21:
+		if step * 0.008 >= least:                               # nothing further away can be better
 			break
-	return p + (to - p).limit_length(0.16)
+		for way: Vector2 in ways if step else ways.slice(0, 1):
+			var to := p + Vector3(way.x, 0, way.y) * step * 0.008
+			var cost := step * 0.008
+			var on := Vector2(to.x, to.z)
+			for n in past.size():
+				var into := INF
+				for k in 24:
+					into = minf(into, past[n][k] - on.dot(ways[k]))
+					if into <= 0.0:                              # they don't touch
+						break
+				cost += maxf(into, 0.0) * (20.0 if real[n] else 6.0)
+				if cost >= least:
+					break
+			if cost < least:
+				cost += _flat(_keep_on(to) - to).length() * 20.0      # not over the edge of the board
+			if cost < least:
+				least = cost
+				best = to
+	return best
+
+
+## The chops throw bits about, and the pile gets wider: it slides out of the way of what lies beside it, while the knife goes on
+func _give_way(dt: float, most: float) -> void:
+	_pile = _pile.filter(func(o: Variant) -> bool: return is_instance_valid(o) and not (o.is_queued_for_deletion() or o.holders or o.inside or o.carrier)) as Array[Food] if not _seen_to else _pile
+	if _pile.is_empty() or _move < _long:
+		return
+	if not _seen_to and (_cutting % 2 == 0 or dt >= 1.0):          # every second chop is soon enough
+		_seen_to = true
+		var frame := Transform3D(Basis(Vector3.UP, _angle), _mid)
+		_seat.resize(_pile.size())
+		for i in _pile.size():
+			_seat[i] = frame.affine_inverse() * _pile[i].global_transform
+		_gives = _flat(_keep_on(_beside(_mid)) - _mid)
+	var by := _gives.limit_length(most)
+	if by.length() < 0.00001:
+		return
+	_gives -= by
+	_mid += by
+	for food in _pile:
+		if is_instance_valid(food) and food.mine():
+			food.global_position += by
+			if dt >= 1.0:
+				food.reset_physics_interpolation()
 
 
 func _measure() -> void:
@@ -541,6 +588,7 @@ func _run(dt: float) -> void:
 		else:
 			_dir = -_dir
 		return
+	_give_way(dt, GIVE * dt)
 	_go_to(dt, n)
 	_rock(dt, n)
 
@@ -623,6 +671,7 @@ func _go_through(prey: Array[Food], n: Vector3) -> void:
 			piece.keep_still()
 	if little:
 		_mincer().chop(little, n, _at)
+	_seen_to = _seen_to and prey.is_empty()
 	if prey:
 		_cutting += 1
 		_cuts().last = Time.get_ticks_msec()
@@ -671,6 +720,8 @@ func _pose() -> Transform3D:
 
 func end(_moved: float, _seconds: float) -> void:
 	_pressed = false
+	_seen_to = false
+	_give_way(1.0, 0.006)                                       # what is left of the way, if it is only a little
 	for food in _pile:
 		if is_instance_valid(food):
 			food.steady = Vector3.INF

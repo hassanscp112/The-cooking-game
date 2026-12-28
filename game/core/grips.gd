@@ -160,7 +160,7 @@ static func best(card: Dictionary, side: float, near: Vector3, arm: Vector3) -> 
 			least = d
 			win = g
 	var b := _bar(win) if not card.has("palm") else {}
-	return _held(b, tip(card, b), side, near, arm.normalized(), Vector3.UP) if b else _place(win, side, near, arm)
+	return _held(b, tip(card, b), side, near, arm.normalized(), Vector3.UP) if b else _place(win, side, near, arm, card.has("ends"))
 
 
 ## The same question for picking something up from where it lies: the hand comes from above and the arm stays straight.
@@ -182,6 +182,7 @@ static func easy(card: Dictionary, side: float, near: Vector3, arm: Vector3, up:
 	var least := INF
 	var win := Transform3D()
 	var c := Geometry3D.get_closest_point_to_segment(near, g.bar, g.to)
+	var over_it: bool = g.has("thin") and absf(u.cross(stands_out(g)).dot(up)) > 0.7      # a saw lies flat: a hand may come over its blade too
 	for one: float in [1.0, -1.0]:
 		var t := u * one
 		var w0 := over.cross(t) * side                             # the back of the hand straight up
@@ -191,7 +192,7 @@ static func easy(card: Dictionary, side: float, near: Vector3, arm: Vector3, up:
 			var lean := lean_for(t, a)
 			var z := w * cos(lean) - t * sin(lean)
 			var cost := pow(z.angle_to(a), 2.0) + 0.9 * (1.0 - y.dot(up))
-			cost += 2.5 * keep_out(g, t, w, side).angle_to(w)          # not from inside the pot
+			cost += 0.0 if over_it else 2.5 * keep_out(g, t, w, side).angle_to(w)          # not from inside the pot
 			cost += 0.6 * wrong(t, end * one, up) + (2.5 if t.dot(keep) < -0.3 else 0.0)
 			if cost < least:
 				least = cost
@@ -287,7 +288,8 @@ static func _far(g: Dictionary, p: Vector3) -> float:
 	return 0.0
 
 
-static func _place(g: Dictionary, s: float, near: Vector3, arm: Vector3) -> Transform3D:
+## `asked`: at just that edge, because the other hand is at the one across from it
+static func _place(g: Dictionary, s: float, near: Vector3, arm: Vector3, asked := false) -> Transform3D:
 	var flat := Vector3(arm.x, 0, arm.z).normalized()
 	if flat.is_zero_approx():
 		flat = Vector3.BACK
@@ -328,9 +330,9 @@ static func _place(g: Dictionary, s: float, near: Vector3, arm: Vector3) -> Tran
 	var n := Vector3.ZERO
 	var least := INF
 	for m: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:      # the nearest edge, better one on your side
-		if m.dot(flat) < -0.35:                                    # not the far one
+		if m.dot(flat) < -0.35 and not asked:                      # not the far one
 			continue
-		var d := absf(m.x) * h.x + absf(m.z) * h.y - m.dot(p) - 0.12 * m.dot(flat)
+		var d := absf(m.x) * h.x + absf(m.z) * h.y - m.dot(p) - (0.0 if asked else 0.12 * m.dot(flat))
 		if d < least:
 			least = d
 			n = m
