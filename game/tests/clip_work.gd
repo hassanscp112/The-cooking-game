@@ -87,7 +87,7 @@ func _near_to(p: Vector3) -> void:
 	var q := Vector2(p.x, p.z)
 	var from := c.place
 	if q.distance_to(c.place) > 1.3 or main.kitchen.way_for(from, from, c.stride.feet).distance_to(from) > 0.05:
-		from = Vector2(q.x * 0.9, -1.12) if absf(q.x) < 1.8 and absf(q.y) < 0.9 else q + (Vector2(0, 0) - q).normalized() * TRY
+		from = Vector2(q.x * 0.9, _behind) if absf(q.x) < 1.8 and absf(q.y) < Kitchen.TABLE.y + 0.16 else q + (Vector2(0, 0) - q).normalized() * TRY
 	for h: Horse in main.kitchen.find_children("*", "Horse", true, false):       # one stands before its head, not in its belly
 		if Vector2(h.global_position.x, h.global_position.z).distance_to(q) < 1.6:
 			var m := h.mouth()
