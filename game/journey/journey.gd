@@ -56,12 +56,7 @@ func sets_out(w: Dictionary) -> void:
 	unpack(w)
 	if fire.burns:                                           # it burned when one stopped
 		fire._hearth().start()
-	else:
-		fire._hearth().wood.clear()
-		if fire.kindled:
-			for t in CampFire.timbers():
-				fire._hearth().add(t)
-		fire._hearth()._build()
+	fire.mend()
 	var ladle := kitchen.thing(5)
 	if ladle:
 		ladle.global_transform = ladle.home
@@ -87,7 +82,7 @@ func kept(_w: Dictionary) -> void:
 
 
 func pack() -> Dictionary:
-	return {on = on, fire = fire.pack(), roof = roof, roof_day = roof_day, pulled = pulled, sail = sail} if on else {on = false}
+	return {on = on, fire = fire.pack(), roof = roof, pulled = pulled, sail = sail, loads = _loads()} if on else {on = false}
 
 
 func unpack_first(w: Dictionary) -> void:
@@ -103,12 +98,16 @@ func unpack_first(w: Dictionary) -> void:
 
 func unpack(w: Dictionary) -> void:
 	if on and fire:
+		for l: Array in w.get("loads", []):
+			if kitchen.thing(l[0]) is JourneyLoad:
+				(kitchen.thing(l[0]) as JourneyLoad).unpack(l[1])
 		fire.unpack(w.get("fire", {}))
 		_ladle()
 		roof = w.get("roof", NONE)
-		roof_day = w.get("roof_day", 0)
+		if w.has("roof_day") and roof != NONE:               # from when somebody built it at night: it is paid, so it is there
+			roof = DONE
 		pulled = w.get("pulled", 0.0)
-		sail = w.get("sail", 1.0)
+		sail = w.get("sail", 0.0)
 		_raise()
 
 
@@ -319,39 +318,96 @@ func _in_pot(it: Item) -> Transform3D:
 	return pot.global_transform * pot.leaning(it, Vector3(1, 0, 0.8).normalized())
 
 
-func _may_load(_who: int, what: String, _id: int, _at: Transform3D) -> bool:
-	return CampFire.HEAPS.has(what)
+## what everybody has in their arms, by the number of the load
+func _loads() -> Array:
+	return fire.loads().map(func(l: JourneyLoad) -> Array: return [l.id, l.has.duplicate()])
 
 
-func _do_load(who: int, what: String, id: int, at: Transform3D) -> void:
-	var it := kitchen.make("stone_load" if what == "stones" else "kindling_load", id, at) as JourneyLoad
+## the first piece into two empty arms. It may be gone by now, a friend was quicker: then the arms are still empty, and that is no harm
+func _do_open(who: int, id: int, at: Transform3D, i: int) -> void:
+	var it := kitchen.make("build_load", id, at) as JourneyLoad
 	it.set_boss(who)
-	it.comes_from(fire._heaps[what].global_transform)
+	_take(it, i, who)
+
+
+func _may_scoop(_who: int, id: int, i: int) -> bool:
+	return i >= 0 and i < fire.gone.size() and fire.gone[i] == 0 and kitchen.thing(id) is JourneyLoad and not (kitchen.thing(id) as JourneyLoad).full()
+
+
+func _do_scoop(who: int, id: int, i: int) -> void:
+	if kitchen.thing(id) is JourneyLoad:
+		_take(kitchen.thing(id), i, who)
+
+
+func _take(it: JourneyLoad, i: int, who: int) -> void:
+	if i < 0 or i >= fire.gone.size():
+		return
+	if fire.gone[i]:
+		if kitchen.host() or who == kitchen.me():
+			return
+		for l in fire.loads():                               # the host says somebody else has it: then it isn't in mine
+			if i in l.has:
+				l.lose(i)
+	fire.take(i)
+	it.add(i, fire)
 
 
 func _may_lay(_who: int, id: int) -> bool:
-	return kitchen.thing(id) is JourneyLoad and fire.can_lay((kitchen.thing(id) as JourneyLoad).what())
+	return kitchen.thing(id) is JourneyLoad and not fire.complete()
 
 
-func _do_lay(who: int, id: int) -> void:
-	if not _may_lay(who, id):
-		return
+func _do_lay(_who: int, id: int) -> void:
 	var it := kitchen.thing(id) as JourneyLoad
-	fire.lay(it.what(), it.skin.global_transform)
+	if it == null:
+		return
+	var all := []
+	for n in it.has.size():
+		all.append([it.has[n], CampFire.scatter()[it.has[n]].kind, it.skin.global_transform * it.spot(n)])
 	kitchen.remove_item(id)
+	fire.throw_in(all)
 
 
-func _do_push(_who: int, much: float) -> void:
-	if fire.can_push():
-		fire.push(much)
+## firewood somebody has gathered in the forest does it too
+func _may_wood(_who: int, id: int) -> bool:
+	return kitchen.thing(id) is Armful and not fire.complete()
+
+
+func _do_wood(_who: int, id: int) -> void:
+	var a := kitchen.thing(id) as Armful
+	var need := {stick = fire.missing("stick"), log = fire.missing("log")}
+	var all := []
+	while a and not a.parts.is_empty():
+		var kind := "stick" if a.parts[-1].twig else "log"
+		if need[kind] <= 0:
+			break
+		need[kind] -= 1
+		all.append([-1, kind, a.skin.global_transform * a.place(a.parts.size() - 1)])
+		(kitchen.get_node("Woods") as Woods).pop(a)
+	fire.throw_in(all)
+
+
+## with something in both arms one only has to run: what lies in the way comes along
+func _scoop(dt: float) -> void:
+	_scoop_in -= dt
+	var me := kitchen.my_cook()
+	if _scoop_in > 0.0 or me == null or fire.complete():
+		return
+	for h in me.hands:
+		var it := h.held as JourneyLoad
+		if it and not it.full():
+			var i := fire.near(Vector3(me.place.x, 0, me.place.y), ARMS)
+			if i >= 0:
+				act("scoop", [it.id, i])
+				_scoop_in = 0.055
+			return
+
+
+const ARMS := 1.05                           # so near one has to come
+var _scoop_in := 0.0
 
 
 func _do_strike(_who: int, much: float, at: Vector3) -> void:
 	fire.strike(clampf(much, 0.0, 1.0), at)
-
-
-func _do_blow(_who: int, much: float) -> void:
-	fire.blow(clampf(much, 0.0, 0.5))
 
 
 func _do_poles(_who: int, much: float) -> void:
@@ -366,7 +422,8 @@ func _process(dt: float) -> void:
 		_was_up = fire.up
 		_ladle()
 	_hint(dt)
-	_night(dt)
+	_scoop(dt)
+	_offer()
 	_load(dt)
 
 
@@ -377,7 +434,7 @@ var _idle := 0.0                             # and how long nothing has gone on 
 
 ## The first fire: only somebody who stands there and doesn't know gets a line. The little picture of the motion says the rest
 func _hint(dt: float) -> void:
-	var step := 9 if fire.burns and fire.up else fire.stones + int(fire.kindled) * 3 + int(fire.burns) * 3
+	var step := 9 if fire.burns and fire.up else 2 if fire.burns else 1 if fire.complete() else 0
 	if step != _step:
 		_idle = 0.0
 		_step = step
@@ -388,7 +445,7 @@ func _hint(dt: float) -> void:
 		return
 	var main := kitchen.get_parent()
 	if step < 9 and "hud" in main:
-		main.hud.toast("The camp is cold. Stones, leaves and wood lie around it." if step < 3 else ("Two stones, a few sparks, a long breath." if not fire.burns else "The poles are still on the ground."), 6.0)
+		main.hud.toast(["The camp is cold. Pick up a stone and run, the rest comes along.", "It is all there. Strike two stones over it.", "The poles are still on the ground."][step], 6.0)
 
 
 # ------------------------------------------------------------ on the road
@@ -527,38 +584,28 @@ var _said_full := false
 
 # ------------------------------------------------------------ the cloth roof, see roof.gd
 
-enum {NONE, ORDERED, COVERED, DONE}
+enum {NONE, ORDERED, HOOPS, DONE}            # nobody has ORDERED one any more
 var roof := NONE
-var roof_day := 0                            # the day it was paid
-var pulled := 0.0                            # how far the cloth is off
-var sail := 1.0:                             # 1: over the fire, 0: rolled up on the cart. The travel part moves it, everywhere at once
-	set(k):
-		sail = clampf(k, 0.0, 1.0)
-		if _roof and roof == DONE:
-			_roof.sail(sail)
+var pulled := 0.0                            # how far the cloth is over the hoops
+var sail := 0.0                              # there is no sail over the fire any more. The travel part still asks for it
 var _rain: JourneyRain
 var _roof: JourneyRoof
+var _outline: MeshInstance3D
 var _cloth: StaticBody3D
-var _knock := 0.2
-var _knocks := 0
 
 
 func roofed() -> bool:
 	return on and roof == DONE
 
 
-func covered() -> bool:
-	return on and roof == COVERED
-
-
-## does the sail keep the rain off the fire?
-func fire_dry() -> bool:
-	return roofed() and sail > 0.5 and not rolls()
+## the hoops stand, and the cloth waits for somebody who pulls it over them
+func hooped() -> bool:
+	return on and roof == HOOPS and _roof and _roof.settled()
 
 
 ## what rain doesn't reach
 func dry() -> Array:
-	return [JourneyRoof.SAIL[0] if fire_dry() else Vector4.ZERO, JourneyRoof.SAIL[1] if not rolls() else Vector4.ZERO] if roofed() else [Vector4.ZERO, Vector4.ZERO]
+	return [Vector4.ZERO, JourneyRoof.DRY if roofed() and not rolls() else Vector4.ZERO]
 
 
 ## What the next traveler has on its back. The roof as soon as one has been rained on, and until then a place stays free for it
@@ -573,38 +620,49 @@ func next_gift(g: Gifts) -> String:
 	return ""
 
 
-## it is paid. Everywhere
-func ordered(what: String) -> void:
-	if what == "roof" and roof == NONE:
-		roof = ORDERED
-		roof_day = Day.number
-		if "hud" in kitchen.get_parent():
-			kitchen.get_parent().hud.toast("Paid. The wagon builder works at night.", 6.0)
-
-
-## hammering in the dark, and in the morning a cloth lies over it
-func _night(dt: float) -> void:
-	if roof != ORDERED:
+## as soon as its rope is cut one sees on the cart where it goes
+func _offer() -> void:
+	var g := evening().gifts if evening() else null
+	var i := g.slot_of("roof") if g and roof == NONE and not rolls() else -1
+	var show_: bool = i >= 0 and g.slots[i].how == "loose"
+	if show_ == (_outline != null):
+		if _outline:
+			var it := kitchen.thing(Gifts.FIRST + i)
+			Grey.ghost().set_shader_parameter("want", 1.0 if it and it.holders else 0.0)
 		return
-	if kitchen.host() and Day.number > roof_day:             # the clocks of friends may run a little behind
-		act("finished", [])
-	elif Day.part() == "night":
-		_knock -= dt
-		if _knock < 0.0:
-			_knocks = (_knocks + 1) % 5
-			_knock = 0.42 if _knocks else randf_range(1.6, 4.0)
-			Sfx.play("wood_knock", Vector3(1.2, 1.4, 0.4), 0.9, randf_range(0.80, 0.90))
+	if show_:
+		_outline = JourneyRoof.outline()
+		add_child(_outline)
+	else:
+		_outline.queue_free()
+		_outline = null
 
 
-func _may_finished(who: int) -> bool:
-	return who == 1
+## is this place at the cart?
+static func at_cart(p: Vector3) -> bool:
+	return absf(p.x + 0.2) < 2.8 and absf(p.z + 0.1) < 1.25
 
 
-func _do_finished(_who: int) -> void:
-	if roof == ORDERED:
-		roof = COVERED
-		pulled = 0.0
-		_raise()
+func _may_hoops(_who: int, id: int) -> bool:
+	return roof == NONE and kitchen.thing(id) is JourneyKit
+
+
+func _do_hoops(_who: int, id: int) -> void:
+	var it := kitchen.thing(id)
+	var g := evening().gifts
+	if roof != NONE or it == null:
+		return
+	var from := it.global_transform
+	kitchen.remove_item(id)
+	var i := g.slot_of("roof")
+	if i >= 0:
+		g._take_away(i)
+	if "roof" not in g.owned:
+		g.owned.append("roof")
+	roof = HOOPS
+	pulled = 0.0
+	_raise()
+	_roof.comes_from(from, fire)
 
 
 func _raise() -> void:
@@ -614,43 +672,46 @@ func _raise() -> void:
 	if _cloth:
 		_cloth.queue_free()
 		_cloth = null
-	if roof < COVERED:
+	if _outline:
+		_outline.queue_free()
+		_outline = null
+	if roof < HOOPS:
 		return
 	_roof = JourneyRoof.new()
 	add_child(_roof)
-	_roof.pull(pulled if roof == COVERED else 1.0)
-	_roof.sail(sail)
+	_roof.pull(pulled if roof == HOOPS else 1.0)
 	var slate := kitchen.get_node_or_null("Slate") as Node3D
 	if slate and not rolls():                                # the rack stands before its old place
 		slate.position.z = SLATE.z - 0.52
-	if roof == COVERED:                                      # thin all round, so that nothing under it is pushed away
+	if roof == HOOPS:                                        # over your head, so that nothing on the table is in its way
 		_cloth = StaticBody3D.new()
 		_cloth.name = "Cloth"
 		_cloth.collision_layer = 1
 		_cloth.collision_mask = 0
 		_cloth.set_meta("cover", true)
-		for b: Array in [[Vector3(-0.22, 1.45, -1.16), Vector3(5.2, 1.8, 0.02)], [Vector3(-0.22, 1.45, 0.98), Vector3(5.2, 1.8, 0.02)], [Vector3(-2.84, 1.45, -0.09), Vector3(0.02, 1.8, 2.1)], [Vector3(2.40, 1.45, -0.09), Vector3(0.02, 1.8, 2.1)], [Vector3(-0.22, 2.6, -0.09), Vector3(5.2, 0.02, 2.1)]]:
-			var c := CollisionShape3D.new()
-			var x := BoxShape3D.new()
-			x.size = b[1]
-			c.shape = x
-			c.position = b[0]
-			_cloth.add_child(c)
+		var c := CollisionShape3D.new()
+		var x := BoxShape3D.new()
+		x.size = Vector3(3.5, 0.62, 1.30)
+		c.shape = x
+		c.position = Vector3(0, 2.18, -0.17)
+		_cloth.add_child(c)
 		add_child(_cloth)
 
 
 func _do_cover(_who: int, much: float) -> void:
-	if roof != COVERED:
+	if roof != HOOPS:
 		return
+	_roof.at_once()
 	pulled = minf(1.0, pulled + clampf(much, 0.0, 0.5))
-	Sfx.play("rustle", Vector3(0, 1.8, -0.6), 0.5, 0.75)
+	Sfx.play("rustle", _roof.edge(pulled, 0.0), 0.5, 0.75)
 	_roof.pull(pulled)
 	if pulled >= 1.0:
 		roof = DONE
 		_raise()
 		_look_in = 0.0
-		Sfx.play("whoosh", Vector3(0, 1.8, 0), 0.9, 0.8)
+		Sfx.play("whoosh", Vector3(0, 1.8, 0), 0.7, 0.9)
 		Sfx.play("puff", Vector3(0, 1.8, 0), 0.8)
+		fire._dust(Vector3(0, 2.0, -0.85), 30, 1.4)
 		Sfx.buzz(50)
 
 

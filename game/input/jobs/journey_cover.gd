@@ -1,5 +1,5 @@
 extends HandJob
-## In the morning a cloth lies over what the wagon builder has finished in the night: take hold of it and pull it off. Two pull faster. See journey/roof.gd
+## The roll of cloth lies on the hoops of the cart: take hold of it and pull it over them, down to you. Two pull faster. See journey/roof.gd
 
 var _j: Journey
 var _much := 0.0
@@ -22,10 +22,10 @@ func either() -> bool:
 
 
 func fits_place(held: Item, hit: Dictionary) -> bool:
-	if not Journey.on or held or hit.is_empty() or not hit.collider is StaticBody3D or not hit.collider.has_meta("cover"):
+	if not Journey.on or held or f.other().held or hit.is_empty() or not hit.collider is StaticBody3D or not hit.collider.has_meta("cover"):
 		return false
 	_j = f.cook.kitchen.get_node("Journey")
-	if not _j.covered() or Vector2(hit.position.x - f.cook.place.x, hit.position.z - f.cook.place.y).length() > FlatHands.REACH + 0.2:
+	if not _j.hooped() or Vector2(hit.position.x - f.cook.place.x, hit.position.z - f.cook.place.y).length() > FlatHands.REACH + 0.2:
 		return false
 	_at = hit.position
 	return true
@@ -40,7 +40,7 @@ func begin(_on: Item, _p: Vector3) -> void:
 
 
 func lost() -> bool:
-	return not _j.covered()
+	return not _j.hooped()
 
 
 func work_at() -> Vector3:
@@ -61,16 +61,33 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	h.mood = "press"
 	h.squeeze = 0.8
 	h.reach_to = null
-	var me := (Vector3(f.cook.head.x, _at.y, f.cook.head.z) - _at).normalized()
+	return _on_edge(h.side)
+
+
+## the hands go along with the edge of the cloth, as far as an arm reaches
+func _on_edge(side: float) -> Transform3D:
+	var c := f.cook
+	var edge := _j._roof.edge(_much, _at.x + side * 0.40) if _j._roof else _at
+	var from := Vector3(c.head.x, c.head.y - 0.15, c.head.z)
+	edge = from + (edge - from).limit_length(0.72)
+	var me := ((from - edge) * Vector3(1, 0.3, 1)).normalized()
 	var x := Vector3.UP.cross(me).normalized()
-	return Transform3D(Basis(x, me.cross(x), me), _at + me * (0.08 + 0.25 * _much) + Vector3.DOWN * 0.30 * _much)
+	return Transform3D(Basis(x, me.cross(x), me), edge + me * 0.07)
+
+
+func left(_dt: float) -> Variant:
+	var o := f.other()
+	o.mood = "press"
+	o.squeeze = 0.8
+	return [_on_edge(o.side), 0.12]
 
 
 func end(moved: float, seconds: float) -> void:
 	_clicked = moved < 0.04 and seconds < 0.5 or _much > 0.5
 	_t = 0.0
-	f.hand().squeeze = 0.0
-	f.hand().mood = "rest"
+	for h in [f.hand(), f.other()]:
+		h.squeeze = 0.0
+		h.mood = "rest"
 
 
 func busy() -> bool:
