@@ -30,8 +30,9 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	return v
 
 
-func knows_its_way() -> bool:                                # unlike the stream: here a stove stands round the pot
-	return false
+## the hanging pot has nothing round it but its own wall, and in there it has to go; round the pots on the counter stands a stove
+func knows_its_way() -> bool:
+	return _busy and is_instance_valid(_pot) and _pot.card.has("hangs")
 
 
 ## a last drop in it doesn't matter
