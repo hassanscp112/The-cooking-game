@@ -871,7 +871,8 @@ func _round(w: Vector3, d: Vector3, s: Vector3, dt: float) -> Vector3:
 			if _dodge != Vector3.ZERO:
 				_dodge = face.inverse() * back
 			return back
-		d = from                                               # looks from where it is, or it would leap from one side of a handle to the other
+		if _sticks or not _blocked(w, from, s):                 # looks from where it is, or it would leap from one side of a handle to the other
+			d = from
 	if not _blocked(w, d, s):
 		_dodge = Vector3.ZERO if _dodge == Vector3.ZERO else face.inverse() * d
 		return d
@@ -886,7 +887,7 @@ func _round(w: Vector3, d: Vector3, s: Vector3, dt: float) -> Vector3:
 		for i in 10:
 			var way := d.rotated(a.rotated(d, TAU * i / 10.0), off)
 			var far := (w + way * FORE).distance_to(s)
-			var cost := off + far * 0.2 + 1.2 * maxf(0.0, way.y - 0.3)      # past a ladle rather lower than with the elbow up in the air
+			var cost := off + far * 0.1 + maxf(0.0, -way.dot(face.z)) + (1.2 * maxf(0.0, way.y - 0.3) if _sticks else 0.0)      # an elbow isn't in front of its hand, and past a ladle rather low than up in the air
 			if far > most or far < 0.05 or cost >= least:     # the upper arm has to reach it
 				continue
 			if not _blocked(w, way, s):
@@ -912,8 +913,10 @@ func _blocked(w: Vector3, d: Vector3, s: Vector3) -> bool:
 	return _on_sticks(w, w + d * FORE, s) > 0.0 or (_tight or _dodge != Vector3.ZERO) and _through(w, w + d * FORE, s) > 0.0
 
 
-## further than that the wrist doesn't bend: where the arm really is then, see _arm
+## further than that the wrist doesn't bend: where the arm really is then, see _arm. A fist that is just turning round comes after by itself
 func _bent(d: Vector3) -> Vector3:
+	if _sticks.is_empty() and _bar:
+		return d
 	var off := shown.basis.z.angle_to(d)
 	var most := BENDS + _spare()
 	return shown.basis.z.slerp(d, most / off).normalized() if off > most and off < 3.1 else d

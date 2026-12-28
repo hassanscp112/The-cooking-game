@@ -140,7 +140,8 @@ func _over_near_edge(it: Item) -> Transform3D:
 	var half: Vector3 = it.card.tray
 	var lip := absf(to.dot(level.x)) * half.x + absf(to.dot(level.z)) * half.z
 	var back := 0.05 if _flat() else _v.round_part() * 0.25      # behind the bow a big pot hangs from
-	return f.nearer_to_you(it, Transform3D(b, _middle() + Vector3.UP * 0.05 - to * back - b * (level.inverse() * to * lip + Vector3.UP * half.y)))
+	var t := Transform3D(b, _middle() + Vector3.UP * 0.05 - to * back - b * (level.inverse() * to * lip + Vector3.UP * half.y))
+	return f.nearer_to_you(it, t) if _v and _v.card.has("hangs") else t      # the tripod's back pole
 
 
 func _set_out() -> void:

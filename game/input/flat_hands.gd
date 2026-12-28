@@ -2158,6 +2158,10 @@ func _in_a_post(it: Item, t: Transform3D) -> bool:
 	q.margin = 0.02
 	q.shape = _flat_box
 	q.transform = t.translated_local(Vector3.UP * 0.02)
+	var on := Vector2(t.origin.x, t.origin.z)
+	var table := cook.kitchen.table_at(on)
+	if table.gap(on) < 0.30 and absf(t.origin.y - table.top) < 0.15:      # the table it comes down on is no post
+		q.transform.origin.y += 0.06
 	return not _space().intersect_shape(q, 1).is_empty()
 
 
