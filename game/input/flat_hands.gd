@@ -1712,7 +1712,7 @@ func _pushed(dt: float, h: Hand, t: Transform3D, part := 1.0) -> Transform3D:
 	for o: Variant in with:                                      # some of it may just have been eaten
 		if is_instance_valid(o) and o is Item:
 			may.append(o.get_rid())
-	var body: Variant = _begun_at if state == WORK else _hit.get("collider") if state in [TAKING, PUTTING, STIR] or _posing else null      # a rake goes into the ashes, a saw into the trunk
+	var body: Variant = (null if is_instance_valid(over) and over is Food else _begun_at) if state == WORK else _hit.get("collider") if state in [TAKING, PUTTING, STIR] or _posing else null      # a rake goes into the ashes, a saw into the trunk
 	if is_instance_valid(body) and body is CollisionObject3D and not String(body.name).begins_with("Solid_"):
 		may.append(body.get_rid())
 	if h.held and k.foot.get("of") != h.held:
