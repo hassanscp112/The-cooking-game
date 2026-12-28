@@ -18,6 +18,7 @@ var _mark := "-"
 
 
 var _follow := ""
+var _mine := 0
 var _follow_n := 0
 var _strip := 0.0                                                # a small picture every so many seconds, all of them on sheets of 5 x 5 when it ends: a whole piece of work at one look
 var _strip_t := 0.0
@@ -289,20 +290,37 @@ func _do(c: String) -> void:
 				var q: Pantry = main.kitchen.get_node("Pantry")
 				var ev: Evening = main.kitchen.get_node("Evening")
 				print("JOURNEY ", w[1], " ", JSON.stringify({on = Journey.on, fire = j.fire.pack() if j.fire else {}, warm = Journey.warm(), wood = j.fire._hearth().wood.size() if j.fire else 0, up = j.fire.up if j.fire else false,
-					loads = main.kitchen.items.filter(func(it: Item) -> bool: return it is JourneyLoad).map(func(it: Item) -> Array: return [it.id, it.kind, it.full()]), roof = j.roof, room = j.room() if j.cart else 0,
+					loads = main.kitchen.items.filter(func(it: Item) -> bool: return it is JourneyLoad).map(func(it: Item) -> Array: return [it.id, Array(it.pack())]), roof = j.roof, room = j.room() if j.cart else 0,
 					rain = snappedf(JourneyRain.now, 0.1), coins = ev.coins, slots = ev.gifts.slots.slice(0, 2).map(func(g: Dictionary) -> Array: return [g.get("id", ""), g.get("paid", 0)]), owned = ev.gifts.owned,
 					crates = q.crates.map(func(c: Pantry.Crate) -> Array: return [c.kind, c.position.snappedf(0.01)]), pot = main.kitchen.of("cauldron")[0].global_position.snappedf(0.1), ladle = main.kitchen.thing(5).home.origin.snappedf(0.1)}))
-		"sparks", "breath":                                 # sparks N, breath N: so many strikes, or so much blowing at the first fire
+		"gather":                                           # gather N: runs together so many pieces for the first fire, whatever is still wanted
 			var j := main.kitchen.get_node("Journey") as Journey
 			for i in int(w[1]):
-				j.act("strike", [1.0, j.fire.global_position + Vector3.UP * 0.3]) if w[0] == "sparks" else j.act("blow", [0.1])
+				var one := j.fire.near(j.fire.global_position, 20.0)
+				if one < 0:
+					break
+				if i == 0:
+					_mine = main.kitchen.new_id()
+					j.act("open", [_mine, Transform3D(Basis(), Vector3(1.0, 0.7, -8.0)), one])
+				else:
+					j.act("scoop", [_mine, one])
+				await get_tree().create_timer(0.05).timeout
+		"throwin":
+			if main.kitchen.thing(_mine) is JourneyLoad:
+				(main.kitchen.get_node("Journey") as Journey).throw_in("lay", _mine)
+		"sparks":                                           # sparks N: so many strikes at the first fire
+			var j := main.kitchen.get_node("Journey") as Journey
+			for i in int(w[1]):
+				j.act("strike", [1.0, j.fire.global_position + Vector3.UP * 0.3])
 				await get_tree().create_timer(0.08).timeout
 		"foods":                                            # foods KIND..: from now on there are crates of it. On the host
 			(main.kitchen.get_node("Pantry") as Pantry).bring(Array(w.slice(1)))
-		"roof":                                             # roof bring | roof pay N: the toy wagon at the road. On the host
+		"roof":                                             # roof bring | roof pay N | roof cut: hoops and cloth by the road. On the host
 			var gi := (main.kitchen.get_node("Evening") as Evening).gifts
 			if w[1] == "bring":
 				gi.bring(0, "roof")
+			elif w[1] == "cut":
+				gi.cut(0)
 			else:
 				gi._in_bowl(0, int(w[2]))
 		"earn":

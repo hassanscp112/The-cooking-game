@@ -82,7 +82,7 @@ func kept(_w: Dictionary) -> void:
 
 
 func pack() -> Dictionary:
-	return {on = on, fire = fire.pack(), roof = roof, pulled = pulled, sail = sail, loads = _loads()} if on else {on = false}
+	return {on = on, fire = fire.pack(), roof = roof, pulled = pulled, loads = _loads()} if on else {on = false}
 
 
 func unpack_first(w: Dictionary) -> void:
@@ -107,7 +107,6 @@ func unpack(w: Dictionary) -> void:
 		if w.has("roof_day") and roof != NONE:               # from when somebody built it at night: it is paid, so it is there
 			roof = DONE
 		pulled = w.get("pulled", 0.0)
-		sail = w.get("sail", 0.0)
 		_raise()
 
 
@@ -323,53 +322,86 @@ func _loads() -> Array:
 	return fire.loads().map(func(l: JourneyLoad) -> Array: return [l.id, l.has.duplicate()])
 
 
-## the first piece into two empty arms. It may be gone by now, a friend was quicker: then the arms are still empty, and that is no harm
+## The first piece into two empty arms. Two may run over the same piece at once: each has it at first, then the host says whose it is
 func _do_open(who: int, id: int, at: Transform3D, i: int) -> void:
 	var it := kitchen.make("build_load", id, at) as JourneyLoad
 	it.set_boss(who)
-	_take(it, i, who)
+	_take(it, i)
 
 
-func _may_scoop(_who: int, id: int, i: int) -> bool:
-	return i >= 0 and i < fire.gone.size() and fire.gone[i] == 0 and kitchen.thing(id) is JourneyLoad and not (kitchen.thing(id) as JourneyLoad).full()
-
-
-func _do_scoop(who: int, id: int, i: int) -> void:
+func _do_scoop(_who: int, id: int, i: int) -> void:
 	if kitchen.thing(id) is JourneyLoad:
-		_take(kitchen.thing(id), i, who)
+		_take(kitchen.thing(id), i)
 
 
-func _take(it: JourneyLoad, i: int, who: int) -> void:
+func _take(it: JourneyLoad, i: int) -> void:
 	if i < 0 or i >= fire.gone.size():
 		return
-	if fire.gone[i]:
-		if kitchen.host() or who == kitchen.me():
-			return
-		for l in fire.loads():                               # the host says somebody else has it: then it isn't in mine
+	if fire.gone[i] == 0:
+		fire.take(i)
+		it.add(i, fire)
+	elif kitchen.host() and i not in it.has:
+		var whose := 0                                       # 0: it is in the fire already
+		for l in fire.loads():
 			if i in l.has:
-				l.lose(i)
-	fire.take(i)
-	it.add(i, fire)
+				whose = l.id
+		act.call_deferred("owner", [i, whose])
 
 
-func _may_lay(_who: int, id: int) -> bool:
-	return kitchen.thing(id) is JourneyLoad and not fire.complete()
+func _may_owner(who: int, _i: int, _id: int) -> bool:
+	return who == 1
 
 
-func _do_lay(_who: int, id: int) -> void:
-	var it := kitchen.thing(id) as JourneyLoad
-	if it == null:
+func _do_owner(_who: int, i: int, id: int) -> void:
+	for l in fire.loads():
+		if l.id != id and i in l.has:
+			l.lose(i)
+		elif l.id == id and i not in l.has:
+			l.add(i)
+
+
+## What one carries goes into the fire place. Which piece comes to lie where depends on who was first, so here the host says when it happens
+func throw_in(what: String, id: int) -> void:
+	if kitchen.linked() and not kitchen.host():
+		_please.rpc_id(1, what, id)
+	else:
+		_thrown(what, id)
+
+
+@rpc("any_peer", "reliable")
+func _please(what: String, id: int) -> void:
+	if kitchen.host() and kitchen.cooks.has(multiplayer.get_remote_sender_id()):
+		_thrown(what, id)
+
+
+func _thrown(what: String, id: int) -> void:
+	var it := kitchen.thing(id)
+	if not on or fire.complete():
 		return
+	if what == "lay" and it is JourneyLoad:
+		act("lay", [id, (it as JourneyLoad).has.duplicate()])
+	elif what == "wood" and it is Armful:
+		act("wood", [id])
+
+
+func _may_lay(who: int, _id: int, _has: PackedByteArray) -> bool:
+	return who == 1
+
+
+func _do_lay(_who: int, id: int, has: PackedByteArray) -> void:
+	var it := kitchen.thing(id) as JourneyLoad
 	var all := []
-	for n in it.has.size():
-		all.append([it.has[n], CampFire.scatter()[it.has[n]].kind, it.skin.global_transform * it.spot(n)])
+	if it:
+		it.unpack(has)
+	for n in has.size():
+		all.append([has[n], CampFire.scatter()[has[n]].kind, it.skin.global_transform * it.spot(n) if it else fire.global_transform])
 	kitchen.remove_item(id)
 	fire.throw_in(all)
 
 
 ## firewood somebody has gathered in the forest does it too
-func _may_wood(_who: int, id: int) -> bool:
-	return kitchen.thing(id) is Armful and not fire.complete()
+func _may_wood(who: int, _id: int) -> bool:
+	return who == 1
 
 
 func _do_wood(_who: int, id: int) -> void:
@@ -587,7 +619,6 @@ var _said_full := false
 enum {NONE, ORDERED, HOOPS, DONE}            # nobody has ORDERED one any more
 var roof := NONE
 var pulled := 0.0                            # how far the cloth is over the hoops
-var sail := 0.0                              # there is no sail over the fire any more. The travel part still asks for it
 var _rain: JourneyRain
 var _roof: JourneyRoof
 var _outline: MeshInstance3D

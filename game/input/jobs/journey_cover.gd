@@ -67,7 +67,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 ## the hands go along with the edge of the cloth, as far as an arm reaches
 func _on_edge(side: float) -> Transform3D:
 	var c := f.cook
-	var edge := _j._roof.edge(_much, _at.x + side * 0.40) if _j._roof else _at
+	var edge := _j._roof.edge(_much, _at.x + c.facing().x.x * side * 0.30) if _j._roof else _at
 	var from := Vector3(c.head.x, c.head.y - 0.15, c.head.z)
 	edge = from + (edge - from).limit_length(0.72)
 	var me := ((from - edge) * Vector3(1, 0.3, 1)).normalized()

@@ -60,7 +60,10 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 	var k := smoothstep(0.10, 0.26, _t)
 	if it and _t > 0.22 and not _done:
 		_done = true
-		_j.act(_what, [it.id])
+		if _what == "hoops":
+			_j.act(_what, [it.id])
+		else:
+			_j.throw_in(_what, it.id)
 	return Transform3D(Basis(way.cross(Vector3.UP), Vector3.UP, -way) * Basis(Vector3.RIGHT, lerpf(0.10, -0.40, k)), Vector3(c.place.x, c.head.y - lerpf(0.80, 0.55, k), c.place.y) + way * lerpf(0.42, 0.66, k))
 
 

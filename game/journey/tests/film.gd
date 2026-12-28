@@ -92,6 +92,7 @@ func _fire_film() -> void:
 	await wait(1.2)
 	await go(Vector2(1.9, -9.0), fire + Vector3.UP * 0.7, 1.6)
 	await wait(2.0)
+	print("END ", Engine.get_process_frames())
 
 
 func _roof_film() -> void:
@@ -112,8 +113,8 @@ func _roof_film() -> void:
 	await wait(0.1)
 	var t: Traveler = g.who.values()[0]
 	var at_ := e.gifts.spot(0).origin
+	print("CUT FROM ", Engine.get_process_frames())
 	while t.global_position.distance_to(at_) > 5.5:
-		Engine.time_scale = 1.0
 		RenderingServer.render_loop_enabled = false          # the long way there isn't in the film
 		await get_tree().process_frame
 	RenderingServer.render_loop_enabled = true
@@ -162,3 +163,4 @@ func _roof_film() -> void:
 	await wait(1.0)
 	await go(Vector2(3.4, -5.4), Vector3(-0.3, 1.2, -0.6), 2.2)
 	await wait(1.5)
+	print("END ", Engine.get_process_frames())

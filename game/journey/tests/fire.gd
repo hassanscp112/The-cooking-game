@@ -153,11 +153,12 @@ func _friend_first() -> void:
 	var b := k.new_id()
 	j.act("open", [a, Transform3D(Basis(), Vector3(1, 0.6, -8.5)), i])
 	j._do_open(77, b, Transform3D(Basis(), Vector3(-1, 0.6, -8.5)), i)
+	await wait(0.05)
 	check("one piece is never in four arms", (k.thing(a) as JourneyLoad).has.size() == 1 and (k.thing(b) as JourneyLoad).has.is_empty())
 	await wait(1.2)
 	check("put down it stays together", k.thing(a).global_position.y > -0.1)
-	j.act("lay", [b])
-	j.act("lay", [a])
+	j.throw_in("lay", b)
+	j.throw_in("lay", a)
 	await calm()
 	check("and is one more piece in the fire", Array(j.fire.filled).count(1) == 13 and k.of("build_load").is_empty(), j.fire.filled)
 
@@ -171,7 +172,7 @@ func _forest_wood() -> void:
 	var a := k.thing(id) as Armful
 	for i in need:
 		a.add(CampFire.timbers()[i % 4])
-	j.act("wood", [id])
+	j.throw_in("wood", id)
 	await wait(1.0)
 	check("an armful from the forest fills the logs", need > 0 and j.fire.missing("log") == 0, need)
 	if k.thing(id):
@@ -307,7 +308,7 @@ func _half_way() -> void:
 	await wait(0.6)
 	var left := j.fire.loads()
 	check("an armful on the ground is still there tomorrow", left.size() == 1 and CampFire.KINDS.map(func(q: String) -> int: return left[0].count(q)) == kinds and left[0].shown.size() == 6, left)
-	j.act("lay", [left[0].id])
+	j.throw_in("lay", left[0].id)
 	await wait(0.4)
 	main.to_front()
 	await wait(0.3)

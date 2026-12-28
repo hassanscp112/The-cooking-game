@@ -6,15 +6,18 @@ A mode of its own beside the endless game. `Journey.on` says which one it is; wi
 |---|---|
 | `journey.gd` | begins, ends, saves; what lies where on the open cart; `carry(pose)` for the road; every deed of the fire |
 | `open_cart.gd` | the first cart, still grey |
-| `campfire.gd` | the fire built by hand: ring, leaves and wood, sparks, breath, tripod |
-| `load.gd` | both arms full of stones, or of leaves and wood |
+| `campfire.gd` | the first fire: an outline of all that is missing, the pieces lying round the camp (`scatter()`), what flies in, sparks, tripod |
+| `load.gd` | what one has run together, on both arms |
 | `rain.gd` | when it rains, which follows from day and hour alone, and what that does to the fire |
-| `roof.gd` | the cloth roof, its rack, the cloth over it in the morning, the toy wagon |
+| `roof.gd`, `kit.gd` | the cloth roof: as a bundle on somebody's back, as an outline on the cart, and how it goes on |
+| `ghost.gdshader` | the look of what isn't there yet, `Grey.ghost()` |
 | `grey.gd` | boxes, rods, stones and leaves for the grey version |
 
 The hands are in `input/jobs/journey_*.gd`.
 
-**For the travel part:** `Journey.carry(pose)` every frame moves the cart and all that lies on it, seen from where it stands parked. `Transform3D.IDENTITY` parks it again and lets go of everything. What stands beside the cart stays behind. `Journey.sail = 0..1` rolls the sail over the fire up onto the cart (0) or out (1), with its two poles; set it on every device, it is saved and told to who comes late. `fire_dry()` says whether the sail keeps the rain off.
+**For the travel part:** `Journey.carry(pose)` every frame moves the cart and all that lies on it, seen from where it stands parked. `Transform3D.IDENTITY` parks it again and lets go of everything. What stands beside the cart stays behind.
+
+**Who was first:** two may run over the same piece at once. Each has it for a moment, then the host says whose it is (`owner`). What goes into the fire place is told by the host alone (`throw_in`), because the order decides which place a piece gets.
 
 **The fire:** `Journey.warm()` is false until it burns; nobody comes to a cold camp. `Hearth.cold` keeps a fire from having flames, `Hearth.closed` keeps wood out of it.
 
