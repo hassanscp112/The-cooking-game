@@ -618,6 +618,8 @@ func _the_lantern() -> void:
 	check("by day there is nothing to put out", f.job != "lantern", f.job)
 	day.set_to(19.5, 2)
 	await wait(0.3)
+	f.look_to(lamp)                                          # they lean towards the counter once they stand there
+	await wait(0.1)
 	check("in the evening the hand means the lantern", f.job == "lantern", [f.job, f._hit])
 	f.grip = true
 	await wait(0.7)
