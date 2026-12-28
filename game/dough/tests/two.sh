@@ -2,6 +2,7 @@
 # Two players on this machine, no screen: one kneads and rolls, the other watches, kneads too, and their doughs are compared.
 #   dough/tests/two.sh            (needs `godot` on the path; about 20 seconds)
 cd "$(dirname "$0")/../.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=$(mktemp -d)
 play() { timeout 60 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 K="drag .02 -.26 .3; drag -.02 .24 .35; wait .05"

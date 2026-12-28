@@ -22,7 +22,7 @@ var lots := {}                   # item id -> Lot
 var views := {}                  # item id -> HeapView
 var rain := GrainRain.new()
 var steam := Wisps.new()
-var _known := Vector2i(-1, -1)
+var _known := -1
 var _open: Array[Item] = []      # whatever can hold something
 var _was_up := {}                # item id -> which way was up, seen from it
 var _falling := []               # [seconds left, to, handful, place in it, how wide]
@@ -101,10 +101,9 @@ var _rooms := {}
 # ---------------------------------------------------------------- things come and go
 
 func _look_round() -> void:
-	var now := Vector2i(kitchen.items.size(), kitchen.items[-1].id if kitchen.items else -1)
-	if _known == now:
+	if _known == kitchen.comings:
 		return
-	_known = now
+	_known = kitchen.comings
 	_open.clear()
 	for it in kitchen.items:
 		if not inside(it).is_empty():
@@ -223,7 +222,9 @@ func _bed(it: Item, l: Lot) -> void:
 	var low: float = w[0][1]
 	var y := l.heap.high_at(0, 0) * 0.5 + (l.heap.high_at(l.heap.rim.x * 0.5, 0) + l.heap.high_at(-l.heap.rim.x * 0.5, 0)) * 0.25
 	y = maxf(y, l.heap.high_at(0, 0) - 0.002)
-	var c: CollisionShape3D = _beds[it.id] if is_instance_valid(_beds.get(it.id)) else null
+	var c: CollisionShape3D = null
+	if is_instance_valid(_beds.get(it.id)):                  # another table was laid: the pot with this number is a new one
+		c = _beds[it.id]
 	if l.empty() or y - low < 0.012:
 		if c:
 			c.disabled = true
@@ -503,7 +504,8 @@ func shut(it: Item) -> bool:
 
 
 func _show(it: Item, l: Lot, dt: float, far: float) -> void:
-	var v: HeapView = views[it.id] if is_instance_valid(views.get(it.id)) else null      # a sack that went and came again has the same number
+	var there: Variant = views.get(it.id)
+	var v: HeapView = there if is_instance_valid(there) else null
 	if v == null:
 		v = HeapView.new(l.heap)
 		it.add_child(v)

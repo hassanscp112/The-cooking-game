@@ -28,6 +28,9 @@ func _do(c: String) -> void:
 		"raw":                                              # what hangs there is raw again
 			for l in r.parts():
 				l.take_crust(RoastCrust.new())
+		"rgo":                                              # rgo X Z: goes there, from the middle of the fire, as if the pole still stood where these tests were written
+			var at := Vector2(float(w[1]), float(w[2])).rotated(deg_to_rad(Places.FIRE.roast_pole[0] - 283.3)) + Vector2(Clearing.FIRE.x, Clearing.FIRE.z)
+			await super("go %f %f" % [at.x, at.y])
 		"peg":                                              # peg [S]: looks at what hangs on the peg
 			var l := k.thing(r._leg) as Food
 			await _look(func() -> Vector3: return l.global_transform * l.heart() if l else r._peg().origin, float(w[1]) if w.size() > 1 else 0.3)

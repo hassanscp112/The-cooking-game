@@ -91,6 +91,28 @@ func easy_grip(side: float, near: Vector3, arm: Vector3, at := global_transform)
 	return Grips.easy(one, side, (g.bar + g.to) * 0.5, arm, at.basis.inverse() * Vector3.UP)
 
 
+## how it swims, for Bits: the middle it hangs on, half its height, half its length, how wide it is for the others, how far its middle is under the top
+func swims_as() -> Dictionary:
+	var s := AnimalPots.half(self)
+	return {mid = card.solid[0].box, flat = s.y, long = s.z * AnimalPots.SLIM, size = (s.x + s.z * AnimalPots.SLIM) * 0.5, ride = s.y * (-0.25 if s.z < 0.25 else 0.12),
+		stand = AnimalPots.leaning(global_basis.get_euler().y, AnimalPots.leans(self)), bulk = kilos() * 950.0}
+
+
+func set_wet(yes: bool) -> void:
+	for l: Variant in limbs:
+		if is_instance_valid(l) and l.on_body == self:
+			l.set_wet(yes)
+
+
+## its parts that are still on it
+func here() -> Array[Limb]:
+	var out: Array[Limb] = []
+	for l: Variant in limbs:
+		if is_instance_valid(l) and l.on_body == self:
+			out.append(l)
+	return out
+
+
 func kilos() -> float:
 	var g := 0.0
 	for l in limbs:
@@ -106,7 +128,7 @@ func left_on() -> int:
 ## raw, whole, and no fire has seen it?
 func is_new() -> bool:
 	for l: Variant in limbs:
-		if not is_instance_valid(l) or l.on_body != self or l.crust.touched or l.lump != Foods.whole(l.kind) or l.form != Basis():
+		if not is_instance_valid(l) or l.on_body != self or l.crust.touched or afloat or l.soft() > 0.0 or l.lump != Foods.whole(l.kind) or l.form != Basis():
 			return false
 	return true
 

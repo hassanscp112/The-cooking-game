@@ -4,6 +4,7 @@
 # room; the third lifts the jar with the irons and leaves the game with it: it has to stand at its old place again.
 #   tests/counter_two.sh            (needs `godot` on the path; about 50 seconds; nothing else may run)
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=$(mktemp -d)
 play() { timeout 150 godot --headless --max-fps 60 --audio-driver Dummy res://tests/stations_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 play "start; until 2; wait 3; meet begin 2; take pan; look 0 -.22; meet air 2; wait .3; places air; meet air2 2; set; wait 1; meet change 2; places change; meet change2 2; meet near 2; wait .8; places near; meet near2 2; take tray; before -1.2 -1.12 180; look -1.35 .36; mark come; until 3; meet late 3; wait 2; places late; meet late2 3; set; wait 1; meet set 3; wait .5; places set; meet set2 3; meet jar 3; wait .5; places jar; meet jar2 3; until 2; wait 1.2; places gone; meet end 2" a &

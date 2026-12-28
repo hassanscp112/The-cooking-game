@@ -77,7 +77,7 @@ const FIRE := {
 ##   stoves   noodle bowls | second pot | pan | burgers | room to build them
 const COUNTER := {
 	tea = Vector3(-1.52, 0.0, 0), coals = Vector3(-1.21, -0.17, 0), leaves = Vector3(-1.165, 0.060, 0),
-	tray_1 = Vector3(-0.695, -0.15, 0),
+	tray_1 = Vector3(-0.745, -0.15, 0),
 	pot = Vector3(-0.22, -0.14, 0), ladle = Vector3(0.30, -0.05, 0),      # the first ladle, until the tripod takes it
 	tray = Vector3(0.20, -0.250, 0), salt = Vector3(0.095, -0.215, 0), spoon = Vector3(0.200, -0.322, 90), butter = Vector3(0.320, -0.215, 126),
 	jug = Vector3(0.21, -0.015, 125),

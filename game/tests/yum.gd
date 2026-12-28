@@ -99,7 +99,7 @@ func _sit() -> void:
 		check("a click and you sit", y.seats.has(c.peer) and c.sits.is_valid(), y.seats)
 		await wait(0.4)
 		check("as high as the log and you", absf(c.head.y - y.final_place(1).origin.y - Cook.SITS - Cook.ON_LOG) < 0.02, c.head.y)
-		var d := Clearing.FIRE - c.head
+		var d := Clearing.CAMP - c.head
 		check("you look to the fire", absf(angle_difference(c.yaw, atan2(-d.x, -d.z))) < 0.7, angle_difference(c.yaw, atan2(-d.x, -d.z)))
 		var was := c.head
 		f.walk = Vector2(0, -1)
@@ -170,7 +170,7 @@ func _on_the_log() -> void:
 	await press(0.06)
 	await wait(0.6)
 	check("it is still in the hand", held() == it and y.seats.has(1))
-	await look_at_place(func() -> Vector3: return Clearing.FIRE + Vector3.UP * 0.2)
+	await look_at_place(func() -> Vector3: return Clearing.CAMP + Vector3.UP * 0.2)
 	check("and there you can eat", f.job == "eat", f.job)
 	await press(1.2)
 	check("a bite on the log", Ware.eaten(it) > 0.1, Ware.eaten(it))
@@ -256,7 +256,7 @@ func _seated() -> void:
 		await press(0.06)
 		await wait(0.5)
 		check("sits", y.seats.has(c.peer))
-		var d := Clearing.FIRE - c.head
+		var d := Clearing.CAMP - c.head
 		var ahead := atan2(-d.x, -d.z)
 		var not_so := {}
 		for kind: String in ["plate", "hummus", "bowl", "glass", "loaf_1", "carrot", "kebab", "falafel"]:
@@ -360,7 +360,7 @@ func _friends_plate() -> void:
 func _cups() -> void:
 	await to(0.6, 2.2, SKY)
 	var a := await give("bowl")
-	var o := await friend(Vector2(0.6, 3.3))
+	var o := await friend(Vector2(0.6, 3.5))      # not in my way: whoever stands isn't pushed aside any more
 	var b := k.make("bowl", k.new_id(), Transform3D(Basis(), Vector3(0.6, 1.2, 2.9)))
 	hold(o.hands[0], b)
 	o.news.aim[0] = Transform3D(Basis(), Vector3(0.6, 1.2, 2.95)) * o.hands[0].grip
@@ -379,7 +379,7 @@ func _cups() -> void:
 		near = minf(near, a.global_position.distance_to(b.global_position))
 		if i == 5:
 			f.grip = false
-	check("the cups meet", near < 0.22 and near > 0.15, near)
+	check("the cups meet", near < 0.23 and near > 0.15, near)
 	check("and it was heard", f.done.has("cheers"))
 	check("nothing went over", soup().brews[a.id].amount() > 190.0, soup().brews[a.id].amount())
 

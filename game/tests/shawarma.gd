@@ -14,11 +14,11 @@ func tests() -> Array[Callable]:
 	return [_a_roll, _cutting_it, _short_ones, _shaving, _handful_of_it, _into_a_bread, _toppings, _pressing, _turning, _tower, _making_room, _by_finger, _friends_get_it, _what_it_costs, _come_and_go]
 
 
-## the hand turns round a handle by itself: what counts is how it is drawn
+## the hand turns round a handle by itself: what counts is how it is drawn. While it just takes hold, both turn into each other: then its grip says where it is
 func _process(_dt: float) -> void:
 	var h := f.hand() if c else null
 	if h and h.held:
-		_gap = maxf(_gap, h.shown.origin.distance_to(h.held.global_transform * (h.grip if h._bar.is_empty() else h._so).origin))
+		_gap = maxf(_gap, h.shown.origin.distance_to(h.held.global_transform * (h.grip if h._bar.is_empty() or h.turning() else h._so).origin))
 
 
 func part() -> Shawarma:

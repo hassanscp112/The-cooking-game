@@ -10,6 +10,7 @@ var practising := false          # it plays by itself and leaves the mouse alone
 var mouse := MouseInput.new()
 var touch := TouchInput.new()
 var hud := Hud.new()
+var smell := Smell.new()
 var title_cam := Camera3D.new()
 var title := Title.new()         # the start: the pot at the camp fire, see ui/title.gd
 var menu := Menu.new()
@@ -57,6 +58,9 @@ func _ready() -> void:
 	menu.view = view
 	add_child(menu)
 	menu.start.connect(start)
+	smell.kitchen = kitchen
+	hud.smell = smell
+	add_child(smell)
 	add_child(mouse)
 	add_child(touch)
 	for i in [mouse, touch]:
@@ -74,6 +78,7 @@ func _ready() -> void:
 	Net.failed.connect(_failed)
 	Net.lost.connect(_lost)
 	Net.asked.connect(_asked)
+	Net.strange.connect(func(who: String) -> void: hud.toast("%s needs the same version of the game." % who, 6.0))
 	Net.found_changed.connect(func() -> void: hud.kitchens(Net.found))
 	kitchen.cooks_changed.connect(_company)
 	hud.board.turned.connect(_capture)
@@ -102,6 +107,7 @@ var hasty := false               # don't, although it is the real game: for pict
 var warm := Warm.new()
 var _cover: ColorRect
 var _bar: ColorRect
+var _covered := 0
 
 
 func warming() -> bool:
@@ -109,6 +115,7 @@ func warming() -> bool:
 
 
 func _cover_up() -> void:
+	_covered = Time.get_ticks_msec()
 	_cover = ColorRect.new()
 	_cover.color = ProjectSettings.get_setting("application/boot_splash/bg_color")
 	_cover.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -142,16 +149,19 @@ func _uncover() -> void:
 ## until there are no more than so many paints left that this cart needs
 func _paint_until(all: bool) -> void:
 	var from := maxi(warm.left() if all else warm.waiting(), 1)
-	var since := 0.0
 	warm.hurry = true
 	while (warm.left() if all else warm.waiting()) > 0:
 		await get_tree().process_frame
-		since += get_process_delta_time()
-		if since > 0.5:
-			var room := _cover.size
-			_bar.size = Vector2(room.x * 0.16 * (1.0 - float(warm.left() if all else warm.waiting()) / from), maxf(2.0, room.y * 0.006))
-			_bar.position = Vector2(room.x * 0.42, room.y * 0.92)
+		_so_far(1.0 - float(warm.left() if all else warm.waiting()) / from)
 	warm.hurry = false
+
+
+## the line on the cover, only when it takes long
+func _so_far(share: float) -> void:
+	if Time.get_ticks_msec() - _covered > 500:
+		var room := _cover.size
+		_bar.size = Vector2(room.x * 0.16 * share, maxf(2.0, room.y * 0.006))
+		_bar.position = Vector2(room.x * 0.42, room.y * 0.92)
 
 
 ## The menu opens as soon as everything in its picture is ready. The other paints follow behind it, see core/warm.gd
@@ -165,13 +175,6 @@ func _warm_up() -> void:
 	if paints:
 		view.view.render_target_update_mode = SubViewport.UPDATE_DISABLED     # or everything in it would be prepared in one single picture
 		await get_tree().process_frame
-		warm.add(Warm.seen(world, title_cam))
-		warm.go()
-		await _paint_until(true)
-		warm.add_rest()
-		if prepare:
-			await _paint_until(true)
-		view.view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var hands: Array[Node3D] = []
 	for s: String in ["right", "left"]:
 		var h: Node3D = load("res://assets/hands/hand_%s.glb" % s).instantiate()
@@ -185,6 +188,16 @@ func _warm_up() -> void:
 			f.position = Vector3(hands.size() * 0.4 - 2.5, 0.1, 4.8)      # in the title picture
 			world.add_child(f)
 			hands.append(f)
+	if paints:
+		await get_tree().process_frame                        # they stand where they belong now
+		view.view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		await warm.unveil(world, title_cam, _so_far)
+		warm.add_rest()
+		warm.go()
+		if prepare:
+			view.view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			await _paint_until(true)
+			view.view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	for i in 3:
 		await get_tree().process_frame
 	for h in hands:
@@ -201,6 +214,11 @@ func _paints_first() -> void:
 	view.view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	await _paint_until(false)
 	view.view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var c := kitchen.my_cook()
+	if c:                                                     # what the cook sees first
+		c.camera.make_current()
+		view.use_camera(c.camera)
+		await warm.unveil(world, c.camera, _so_far)
 	_uncover()
 
 
@@ -312,14 +330,15 @@ func _sit_down() -> void:
 	cooking = true
 	warm.idle = true
 	hud.board.put_away()
-	if warm.waiting() > 0:                                    # quicker than the paints
+	var quick := warm.waiting() > 0                           # quicker than the paints
+	if quick:
 		await _paints_first()
 		if not cooking or kitchen.my_cook() == null:
 			return
 		pace.fresh()
 	var c := kitchen.my_cook()
 	c.camera.fov = Settings.now.view
-	if title.on and not practising:                           # up from the pot and into the cook's eyes
+	if title.on and not practising and not quick:             # up from the pot and into the cook's eyes. After the cover one is there already
 		title_cam.make_current()
 		view.use_camera(title_cam)
 		title.fly(c.camera, _arrive)
@@ -380,6 +399,8 @@ func _button(b: String) -> void:
 	match b:
 		"menu":
 			hud.show_pause(true)
+		"orders":
+			hud.orders.turn()
 
 
 func _input(e: InputEvent) -> void:
@@ -389,6 +410,9 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and e.physical_keycode == KEY_F3:
 		_show_speed = not _show_speed
 		hud.speed("")
+	elif e is InputEventKey and e.physical_keycode == KEY_TAB and not e.echo and cooking and not hud.paused() and not title.on:
+		hud.orders.key(e.pressed)
+		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.device != InputEvent.DEVICE_ID_EMULATION and cooking and not hud.paused() and not title.on and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		hud.touch = false
 		hud.cooking(true)
@@ -416,6 +440,10 @@ func _notification(what: int) -> void:
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
 			touch.forget()
 			mouse.forget()
+			if what == NOTIFICATION_APPLICATION_FOCUS_OUT and Settings.now.hush:
+				AudioServer.set_bus_mute(0, true)
+		NOTIFICATION_APPLICATION_FOCUS_IN:
+			AudioServer.set_bus_mute(0, false)
 
 
 func _process(dt: float) -> void:
@@ -440,6 +468,7 @@ func _hints() -> void:
 	var f := kitchen.flat
 	if f == null or hud.paused() or _check:
 		hud.aim("", false)
+		hud.named("")
 		return
 	var what := ""
 	if f.working():
@@ -450,6 +479,8 @@ func _hints() -> void:
 	if way == "" and f._job and f._job.title() == what:
 		way = f._job.motion()
 	hud.aim(what, not f.done.has(what), f.working(), way)
+	var see := f.over if f.state in [FlatHands.FREE, FlatHands.CARRY] and is_instance_valid(f.over) and f.over != f.hand().held else null
+	hud.named(Names.of(see) if Settings.now.names else "")
 	hud.hands(f.hand().held != null and f.state != FlatHands.TAKING, f.done, not f.hand().held is Haul)
 
 

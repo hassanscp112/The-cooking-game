@@ -44,6 +44,10 @@ var news_age := 0.0
 var tag: Label3D
 
 
+## tests written for the camp until 0.16 put the cooks where they began then
+static var seats := []
+
+
 func setup(k: Kitchen, who: int, at_seat: int, is_local: bool) -> void:
 	kitchen = k
 	peer = who
@@ -54,7 +58,7 @@ func setup(k: Kitchen, who: int, at_seat: int, is_local: bool) -> void:
 	sleeve = Paint.mat("res://assets/hands/hand.png").duplicate()
 	sleeve.set_shader_parameter("band", COLORS[seat % 4])
 	var z := Kitchen.TABLE.y + 0.36
-	var s: Array = [[Vector2(0.0, -z), PI], [Vector2(-0.95, -z), PI], [Vector2(0.95, -z), PI], [Vector2(-0.95, z), 0.0]][seat % 4]
+	var s: Array = (seats if seats else [[Vector2(0.0, -z), PI], [Vector2(-0.95, -z), PI], [Vector2(0.95, -z), PI], [Vector2(-0.95, z), 0.0]])[seat % 4]
 	place = s[0]
 	yaw = s[1]
 	stride.feet = Clearing.high(place)
@@ -126,6 +130,11 @@ func shoulder(side: float) -> Vector3:
 	if not local:
 		return head + facing() * Vector3(side * 0.17, -0.31, 0.02)
 	return head + facing() * Basis(Vector3.RIGHT, minf(0.0, pitch + STEEP)) * Vector3(side * 0.24, -0.33, 0.05)
+
+
+## which way the forearm of a hand that moves itself leaves the wrist, in the world. Only a cook with real hands knows
+func forearm(_h: Hand, _dt: float) -> Vector3:
+	return facing().z
 
 
 ## the direction that faces the table from here

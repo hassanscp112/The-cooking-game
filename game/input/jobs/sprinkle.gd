@@ -87,7 +87,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	var tip := _tip.x + SHAKE * sin(_t * 26.0) * smoothstep(0.7, TIP, _tip.x)
 	# tipped to the left, away from the hand, so that one sees where it falls
 	var to := (see * Vector3(-0.97, 0, -0.24)).normalized()
-	var g: Vector3 = f.hand().grip.origin
+	var g: Vector3 = f.hand().use.origin
 	var back := see * Vector3(0.94, 0, 0.34)
 	var level := Basis(Vector3.UP, atan2(back.x, back.z) - atan2(g.x, g.z)) if Vector2(g.x, g.z).length() > 0.01 else Basis(Vector3.UP, f.cook.yaw)
 	var b := Basis(Vector3.UP.cross(to).normalized(), tip) * level

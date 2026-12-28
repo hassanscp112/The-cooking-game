@@ -6,6 +6,8 @@ extends Node3D
 const MOODS := ["rest", "press", "reach", "fist", "steady", "squeeze", "busy"]      # busy: a friend's, loose fingers like at rest, but it works. See FlatHands.busy()
 const CATCH := 0.10              # seconds a hand takes to settle on what it grabs
 const LEAVE := 0.24              # and to come away from what it held
+const STAYS := 0.25              # seconds
+const LEANS := 0.40              # radians a full cup may lean while it turns in the hand
 const PALM := Vector3(0, -0.045, -0.030)      # about where the middle of a held thing is, seen from the hand
 const WRIST := Vector3(0, 0, 0.054)
 const FORE := 0.276              # wrist to elbow, metres
@@ -48,7 +50,10 @@ var _settle := CATCH
 var _t := 1.0
 var _grip_from := Transform3D()
 var _shift := 1.0
+var _turns := false              # the thing turns in the hand, see shift()
 var _shift_long := 0.3
+var _leant := 0.0                # how far it leant when that began
+var _level := 0.0                # so long it is still kept from tipping over while it turns
 var _fit := PackedFloat32Array()
 var _fit_key := ""
 var _bar := {}                   # the handle it has closed round, see Grips.handle
@@ -62,8 +67,10 @@ var _grab := 1.0                 # 0..1 the way from one hold of the handle to a
 var _was_so := Transform3D()     # and the one before
 var _ways := [Quaternion(), Quaternion()]      # see _part_way
 var _calm := 0.0                 # seconds since it last changed
+var _since := INF                # when it began to be easier the other way round
 var _so := Transform3D()         # how it is held now, as you see it: `grip` is only what the kitchen reckons with
 var _go := Vector3.BACK          # which way the forearm leaves the wrist, seen from the cook
+var _would := Vector3.BACK       # the same before it makes way for anything: or it would come back from there twice as softly, a whole second long
 var _tries: Array[Vector3] = []  # other ways it could go
 var _cost := PackedFloat32Array()
 var _next := 0
@@ -164,6 +171,7 @@ func hold(it: Item, g: Transform3D, fast := 0.0) -> void:
 	catch_in = CATCH
 	_ways[1] = Quaternion()
 	_went = 0.0
+	_give = 0.0
 	_roll = Quaternion()
 	_sort = -1
 	reach_to = null
@@ -173,34 +181,103 @@ func hold(it: Item, g: Transform3D, fast := 0.0) -> void:
 		fingers.wrap(it.shapes(), g)
 
 
-## takes hold of the same thing in another way, without letting go of it
-func shift(to: Transform3D, secs: float) -> void:
+## Takes hold of the same thing in another way, without letting go of it. `turns`: the hand stays where it is, and the thing turns in it. `to` is seen from its handle, if that turns
+func shift(to: Transform3D, secs: float, turns := false) -> void:
 	if held == null or to.is_equal_approx(use):
 		return
 	use = to
+	_turns = turns
+	if turns:
+		_grip_from = held.drawn().affine_inverse() * shown if _t > 0.1 else grip      # a fist rolls round its handle: from where it is now
+		_went = 0.0
+		_roll = Quaternion()
+		_shift = 0.0
+		_shift_long = maxf(secs, 0.05)
+		_leant = held.drawn().basis.y.angle_to(Vector3.UP)
+		_level = 0.9 if _leant < 0.9 and _spills() else 0.0
+		_take_bar(_hold())
+		_grab = 1.0
+		if _bar.is_empty():
+			fingers.speed = 14.0
+			fingers.wrap(held.shapes(), to)
+		return
 	_grip_from = grip
 	_shift = 0.0
 	_shift_long = maxf(secs, 0.05)
 	fingers.speed = 12.0
-	var bar := Grips.handle(held.card, _in_card(to * Fingers.hollow(0.013)))
+	var bar := Grips.handle(held.card, to * Fingers.hollow(0.013))
 	if bar.is_empty():
 		_bar = {}
 		fingers.wrap(held.shapes(), to)
 	elif bar == _bar:                                          # still round this handle: at most a bit further along it
-		_on_to = _along(_in_card(to * Fingers.hollow(_bar.r)))
+		_on_to = _along(to * Fingers.hollow(_bar.r))
 	else:
-		_take_bar(to)
+		_take_bar(_hold())
 		_regrip(held.drawn().affine_inverse() * shown)
 
 
 func shifting(dt: float) -> void:
-	if held and _shift < 1.0:
-		_shift = minf(1.0, _shift + dt / _shift_long)
-		grip = use
-		if _shift < 1.0:                                       # round the thing, not through it
-			var e := smoothstep(0.0, 1.0, _shift)
-			var b := Basis(_grip_from.basis.get_rotation_quaternion().slerp(use.basis.get_rotation_quaternion(), e))
-			grip = Transform3D(b, (_grip_from * PALM).lerp(use * PALM, e) - b * PALM)
+	if held == null or _shift >= 1.0 and _level <= 0.0:
+		return
+	_shift = minf(1.0, _shift + dt / _shift_long)
+	grip = _hold()
+	if _shift < 1.0 and _turns:                                # seen from the hand: the thing turns, and its middle comes straight to where it will be
+		var e := smoothstep(0.0, 1.0, _shift)
+		var from := _grip_from.affine_inverse()
+		var to := grip.affine_inverse()
+		var mid := held.shapes_middle()
+		var b := Basis(from.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), e))
+		grip = Transform3D(b, (from * mid).lerp(to * mid, e) - b * mid).affine_inverse()
+	elif _shift < 1.0:                                         # round the thing, not through it
+		var e := smoothstep(0.0, 1.0, _shift)
+		var b := Basis(_grip_from.basis.get_rotation_quaternion().slerp(grip.basis.get_rotation_quaternion(), e))
+		grip = Transform3D(b, (_grip_from * PALM).lerp(grip * PALM, e) - b * PALM)
+	if _level > 0.0 and aim:
+		_keep_level(dt)
+
+
+## hand and thing turn at the same time, and between two ways of standing upright it would lean far over: a bunch of mint would lose its leaves, a cup its tea
+func _keep_level(dt: float) -> void:
+	_level -= dt
+	var t: Transform3D = aim * grip.affine_inverse()
+	var off := t.basis.y.angle_to(Vector3.UP)
+	var most := lerpf(maxf(LEANS, _leant), LEANS, _shift)
+	if off < most:
+		if _shift >= 1.0:
+			_level = 0.0
+		return
+	var r := Basis(t.basis.y.cross(Vector3.UP).normalized(), off - most)
+	var p: Vector3 = aim * PALM
+	grip = Transform3D(r * t.basis, p + r * (t.origin - p)).affine_inverse() * aim
+
+
+## something falls or runs out of it when it is tipped
+func _spills() -> bool:
+	if Basis.from_euler(held.card.get("lay", Vector3.ZERO) * PI / 180.0).y.y < 0.8:      # it lies on its side anyway
+		return false
+	return held.card.has("dry") or not held.cargo.is_empty() or held.kitchen.ask("pours", held) or held.kitchen.ask("strews", held)
+
+
+## The grip whoever moves the thing should put this hand at. While the thing turns in the hand, the hand is already where it will be
+func leads() -> Transform3D:
+	return _hold() if turning() else grip
+
+
+## a bucket's handle turns, and the hand with it
+func _hold() -> Transform3D:
+	return held.handle_turn() * use
+
+
+func turning() -> bool:
+	return held != null and _turns and _shift < 1.0
+
+
+## it is where it was going to turn to, now
+func turned() -> void:
+	if turning() or _level > 0.0:
+		_shift = 1.0
+		_level = 0.0
+		grip = _hold()
 
 
 # ---------------------------------------------------------------- the fist
@@ -229,6 +306,7 @@ func _take_bar(g: Transform3D) -> void:
 	_so = g
 	_regrip(g)
 	_calm = 0.0
+	_since = INF
 	_look = 0.0
 
 
@@ -274,9 +352,15 @@ func _fist(dt: float, at: Transform3D) -> Transform3D:
 	var t := (all * u * _thumb).normalized()
 	var one := _thumb * _end
 	_calm += dt
-	if not sure and _grab >= 1.0 and _beat == 0 and Grips.strain(-t, d, s, side) + Grips.wrong(-t, -one, Vector3.UP) + (maxf(_firm(), 0.45) if _calm > 1.2 else 1.6) < Grips.strain(t, d, s, side) + Grips.wrong(t, one, Vector3.UP):      # round the other way it is far easier
+	if not sure and _grab >= 1.0 and _beat == 0:
+		if Grips.strain(-t, d, s, side) + Grips.wrong(-t, -one, Vector3.UP) + maxf(_firm(), 0.45 if _calm > 1.2 else 1.6) >= Grips.strain(t, d, s, side) + Grips.wrong(t, one, Vector3.UP):
+			_since = INF
+		elif _since == INF:                                    # round the other way it is far easier
+			_since = _calm
+	if _calm - _since >= (STAYS if _calm < 0.9 else 0.0) and not sure:      # and stays so: a hand that has only just taken hold and is still on its way doesn't let go for a moment and turn round
 		_regrip(_so)
 		_calm = 0.0
+		_since = INF
 		_thumb = -_thumb
 		t = -t
 	var w := (all * _w).normalized()
@@ -284,6 +368,10 @@ func _fist(dt: float, at: Transform3D) -> Transform3D:
 	var above := (Vector3.UP - t * t.y).cross(t) * side            # with the wrist here, the back of the hand is up
 	var low := smoothstep(0.075, 0.03, (at * (turn * _on)).y - _floor())         # close over the table it comes from above
 	var flat := d - t * d.dot(t)
+	if _bar.has("loop"):                                       # an arm in line with the loop says nothing about how the hand lies round it: from outside
+		var out := (all * Grips.stands_out(_bar)).normalized()
+		flat += out * Grips.ELBOWS * smoothstep(1.50, 1.15, out.angle_to(d))      # but no further than a wrist goes: with a tipped pot the hand rolls after the arm
+		flat -= t * flat.dot(t)
 	var to := flat + above * lerpf(0.25 * smoothstep(-0.30, 0.0, flat.dot(above)), 0.70, low)      # but not against the arm
 	if to.length() > 0.08:
 		var out := (all * Grips.keep_out(_bar, u * _thumb, (all.inverse() * to).normalized(), side)).normalized()
@@ -314,6 +402,24 @@ func _fist(dt: float, at: Transform3D) -> Transform3D:
 const FREE := 0.75               # radians it may point past the shoulder before it does
 
 func _beside_it(dt: float, at: Transform3D) -> Transform3D:
+	return _gives(dt, _about(dt, at))
+
+
+## A job tips it further than a wrist goes: then the hand turns a bit where it touches the thing, as a palm at a pot does
+func _gives(dt: float, g: Transform3D) -> Transform3D:
+	var d := cook.facing() * _go
+	var axis := g.basis.z.cross(d)
+	_give = lerpf(_give, clampf(g.basis.z.angle_to(d) - 0.95, 0.0, 0.60), 1.0 - exp(-dt * 10.0))
+	if _give < 0.001 or axis.length() < 0.05:
+		return g
+	var b := Basis(axis.normalized(), _give) * g.basis
+	return Transform3D(b, g * PALM - b * PALM)
+
+
+var _give := 0.0
+
+
+func _about(dt: float, at: Transform3D) -> Transform3D:
 	var plain := at * grip
 	if _sort < 0:
 		_sort = _how_round()
@@ -386,7 +492,7 @@ func _part_way(which: int, from: Basis, to: Basis, k: float) -> Basis:
 
 ## what it takes before it turns round on the handle. Two hands under a full pot stay as they are
 func _firm() -> float:
-	return 1.8 if _bar.has("loop") else 0.8 if _bar.has("rail") else 0.3
+	return INF if _bar.has("loop") else 0.8 if _bar.has("rail") else 0.3
 
 
 ## how high the table is that it works over, or the ground
@@ -453,6 +559,10 @@ func show_frame(dt: float, local: bool) -> void:
 	if held:
 		if steers or held.card.grips.is_empty():             # a station: its hands lie at its edge, see moves/haul.gd
 			goal = held.drawn() * grip
+		elif turning():
+			goal = held.drawn() * grip
+			if _bar:
+				fingers.fist(float(_bar.r), _lean, lerpf(0.45, 1.0, smoothstep(0.3, 1.0, _shift)))
 		elif _bar.is_empty():
 			goal = _beside_it(dt, held.drawn())
 		else:
@@ -544,14 +654,10 @@ const THICK := 0.052             # half a sleeve: so far the arm stays over a ta
 const ALONG := [0.095, 0.185, 0.276]      # where on the forearm it feels for tables and bowls
 
 
-## Where the elbow goes. The straight way to the shoulder is best, but the wrist only bends so far, and no arm goes through a table or a bowl.
-## A handful of ways are tried, a few of them each frame, and it moves softly towards the good ones.
-func _elbow_room(dt: float) -> void:
+## the way a bent arm hangs by itself: from this wrist to its elbow
+func _hangs(w: Vector3, s: Vector3) -> Vector3:
 	var face := cook.facing()
-	var w := shown * WRIST
-	var s := cook.shoulder(side)
 	var far := (s - w).length()
-	# first the way a bent arm hangs by itself
 	var dir := (s - w).normalized() if far > 0.001 else face.z
 	var reach := clampf(far, 0.05, FORE + UPPER - 0.005)
 	var along := (FORE * FORE - UPPER * UPPER + reach * reach) / (2.0 * reach)
@@ -559,7 +665,52 @@ func _elbow_room(dt: float) -> void:
 	if cook.runner:                                         # lifts it to its mouth: the elbows come out to the sides and forward, they don't go through its back
 		pole += face * Vector3(side * 0.80, -0.70, -0.55) * smoothstep(-0.12, 0.12, w.y - s.y)
 	pole = (pole - dir * pole.dot(dir)).normalized()
-	var by_itself := (dir * along + pole * sqrt(maxf(FORE * FORE - along * along, 0.0))).normalized()
+	return (dir * along + pole * sqrt(maxf(FORE * FORE - along * along, 0.0))).normalized()
+
+
+## What it costs to hold a stick with the wrist here and the thumb along `t`, with the elbow where it is best for that. `end` as for `Grips.wrong`
+func ease(w: Vector3, t: Vector3, end: float) -> float:
+	var s := cook.shoulder(side)
+	var own := _hangs(w, s)
+	var a := own.cross(cook.facing().y).normalized()
+	var b := a.cross(own)
+	var least := INF
+	for q in _elbows():
+		var d := (a * q.x + b * q.y + own * q.z).normalized()
+		var up := s - w - d * FORE
+		var cost := 0.45 * pow(d.angle_to(own), 2.0) + 9.0 * pow(maxf(0.0, absf(up.length() - UPPER) - 0.05), 2.0)
+		if end != 0.0:
+			cost += 0.5 * maxf(0.0, 0.2 - t.cross((d - t * d.dot(t)).normalized()).y * side)
+		least = minf(least, cost + Grips.strain(t, d, (up + Vector3.UP * 0.2).normalized(), side))
+	return least + Grips.wrong(t, end, Vector3.UP)
+
+
+func _elbows() -> Array[Vector3]:
+	if _tries.is_empty():
+		_cost.resize(15)
+		_cost.fill(-1.0)
+		_tries.append(Vector3(0, 0, 1))
+		for i in 14:
+			var ang := TAU * (i / 6.0 if i < 6 else (i - 6) / 8.0 + 0.0625)
+			var off := 0.50 if i < 6 else 1.05
+			_tries.append(Vector3(cos(ang) * sin(off), sin(ang) * sin(off), cos(off)))
+	return _tries
+
+
+## Where the elbow goes. The straight way to the shoulder is best, but the wrist only bends so far, and no arm goes through a table or a bowl.
+## A handful of ways are tried, a few of them each frame, and it moves softly towards the good ones.
+func _elbow_room(dt: float) -> void:
+	var face := cook.facing()
+	if steers:                                              # a real arm: the cook knows how it hangs, see vr/arm.gd
+		_go = face.inverse() * cook.forearm(self, dt)
+		return
+	var w := shown * WRIST
+	var s := cook.shoulder(side)
+	var far := (s - w).length()
+	var dir := (s - w).normalized() if far > 0.001 else face.z
+	var reach := clampf(far, 0.05, FORE + UPPER - 0.005)
+	var along := (FORE * FORE - UPPER * UPPER + reach * reach) / (2.0 * reach)
+	var by_itself := _hangs(w, s)
 	_feel -= dt
 	if _feel <= 0.0:
 		_feel = 0.12
@@ -568,6 +719,7 @@ func _elbow_room(dt: float) -> void:
 	if _cold:
 		_cold = false
 		_go = face.inverse() * by_itself
+		_would = _go
 	var goal := by_itself
 	if not idle:
 		_look -= dt
@@ -576,14 +728,7 @@ func _elbow_room(dt: float) -> void:
 			_see_things(w)
 		var a := by_itself.cross(face.y).normalized()
 		var b := a.cross(by_itself)
-		if _tries.is_empty():
-			_cost.resize(15)
-			_cost.fill(-1.0)
-			_tries.append(Vector3(0, 0, 1))
-			for i in 14:
-				var ang := TAU * (i / 6.0 if i < 6 else (i - 6) / 8.0 + 0.0625)
-				var off := 0.50 if i < 6 else 1.05
-				_tries.append(Vector3(cos(ang) * sin(off), sin(ang) * sin(off), cos(off)))
+		_elbows()
 		_beat = (_beat + 1) % (2 if cook.local else 4)            # a few of them now and then is enough, a phone feels every one
 		if _beat == 0 or _cost[0] < 0.0:
 			var table := cook.kitchen.table_at(Vector2(w.x, w.z))
@@ -605,8 +750,11 @@ func _elbow_room(dt: float) -> void:
 	else:
 		_cost.fill(-1.0)
 	_unseen = 0.13 if cook.local and _out_of_sight(w) else _unseen - dt      # it comes in from below: as it belongs there, not as it hung a moment ago
-	var now := (face * _go).slerp(goal, 1.0 - exp(-dt * (90.0 if _unseen > 0.0 else 14.0 if idle else 9.0))) if (face * _go).dot(goal) > -0.99 else goal
-	_go = (face.inverse() * _over(w, now.normalized())).normalized()
+	var now := face * _would
+	now = now.slerp(goal, 1.0 - exp(-dt * (90.0 if _unseen > 0.0 else 14.0 if idle else 9.0))) if now.dot(goal) > -0.99 else goal
+	now = _over(w, now.normalized())
+	_would = (face.inverse() * now).normalized()
+	_go = (face.inverse() * _round(w, now, s, dt)).normalized()
 
 
 ## nothing of glove, cuff and elbow was in the picture until now
@@ -694,19 +842,77 @@ var _feel := 0.0
 static var _ball: SphereShape3D
 
 
-## what it costs that the arm goes through a post, a crate or a stove this way
+## The last word about the arm: not through anything solid. Is it in something this way, then it goes the nearest way that is free, at once;
+## back it comes calmly
+func _round(w: Vector3, d: Vector3, s: Vector3, dt: float) -> Vector3:
+	wedged = maxf(0.0, wedged - dt)
+	if not _tight and _dodge == Vector3.ZERO or cook.runner or not cook.local:
+		return d
+	var face := cook.facing()
+	if _dodge != Vector3.ZERO:                                 # out of the way a moment ago: back only as far as there is room
+		var from := face * _dodge
+		var back := from.slerp(d, 1.0 - exp(-dt * 7.0)).normalized() if from.dot(d) > -0.99 else d
+		if back.dot(d) > 0.9995:
+			back = d
+			_dodge = Vector3.ZERO
+		if not _blocked(w, back, s):
+			if _dodge != Vector3.ZERO:
+				_dodge = face.inverse() * back
+			return back
+		d = from if not _blocked(w, from, s) else d
+	if not _blocked(w, d, s):
+		_dodge = Vector3.ZERO if _dodge == Vector3.ZERO else face.inverse() * d
+		return d
+	var a := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
+	var most := maxf(UPPER * 1.25, (w.distance_to(s) - FORE) * 1.2)      # further away than an arm is long the upper arm stretches anyway
+	for off: float in [0.15, 0.3, 0.5, 0.75, 1.05, 1.4]:
+		var least := INF
+		var best := d
+		for i in 10:
+			var way := d.rotated(a.rotated(d, TAU * i / 10.0), off)
+			var far := (w + way * FORE).distance_to(s)
+			if far > most or far < 0.05 or far >= least:      # the upper arm has to reach it
+				continue
+			if not _blocked(w, way, s):
+				least = far
+				best = way
+		if least < INF:
+			_dodge = face.inverse() * best
+			return best
+	wedged = 0.5
+	return d
+
+
+func _blocked(w: Vector3, d: Vector3, s: Vector3) -> bool:
+	return _through(w, w + d * FORE, s) > 0.0
+
+
+var _dodge := Vector3.ZERO
+var wedged := 0.0                # seconds: just now there was no way at all for the arm, so the hand has to come back
+
+
+static var _tube: CapsuleShape3D
+
+## what it costs that the arm goes through a post, a crate or a stove this way: as thick as its sleeve is, not only its middle
 func _through(wr: Vector3, e: Vector3, s: Vector3) -> float:
-	var space := cook.get_world_3d().direct_space_state
-	var cost := 0.0
-	var q := PhysicsRayQueryParameters3D.create(wr, e, 1)
-	q.hit_from_inside = true
-	if space.intersect_ray(q):
-		cost += 2.0
-	q.from = e
-	q.to = e.lerp(s, 0.8)
-	if space.intersect_ray(q):
-		cost += 1.2
-	return cost
+	return 2.0 * float(_tube_hits(wr.lerp(e, 0.15), e)) + 1.6 * float(_tube_hits(e, e.lerp(s, 0.8)))
+
+
+func _tube_hits(a: Vector3, b: Vector3) -> bool:
+	if _tube == null:
+		_tube = CapsuleShape3D.new()
+		_tube.radius = THICK
+	var long := a.distance_to(b)
+	if long < 0.02:
+		return false
+	_tube.height = long + THICK * 2.0
+	var y := (b - a) / long
+	var x := y.cross(Vector3.UP if absf(y.y) < 0.9 else Vector3.RIGHT).normalized()
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _tube
+	q.collision_mask = 1
+	q.transform = Transform3D(Basis(x, y, x.cross(y)), (a + b) * 0.5)
+	return not cook.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
 ## how deep this place of the sleeve would be in a table, or in what stands there
@@ -753,7 +959,7 @@ func _arm() -> void:
 	var inv := shown.affine_inverse()
 	var d := (inv.basis * (cook.facing() * _go)).normalized()
 	var ang := Vector3.BACK.angle_to(d)
-	var bends := 1.70 if cook.runner else 1.15        # a wrist only bends so far; a body's a little further, or its elbow ends up in its chest
+	var bends := 1.70 if cook.runner else 1.50 if steers else 1.15        # a wrist only bends so far; a body's a little further, or its elbow ends up in its chest
 	if ang > bends:
 		d = Vector3.BACK.slerp(d, bends / ang).normalized()
 	var r := Quaternion(Vector3.BACK, d)
@@ -763,7 +969,7 @@ func _arm() -> void:
 	_sk.set_bone_pose_position(_palm, back * Vector3(0, 0, -0.024))
 	var e := WRIST + d * FORE
 	elbow = shown * e
-	var s: Vector3 = inv * (cook.shoulder(side) + (cook.gaze().y * -0.30 * smoothstep(0.75, 1.05, -cook.pitch) if cook.local else Vector3.ZERO))   # looking down at your feet you would see where the sleeve ends
+	var s: Vector3 = inv * (cook.shoulder(side) + (cook.gaze().y * -0.30 * smoothstep(0.75, 1.05, -cook.pitch) if cook.local and not steers else Vector3.ZERO))   # looking down at your feet you would see where the sleeve ends
 	var up := (back * (s - e)).normalized()
 	var a2 := Vector3.BACK.angle_to(up)
 	var folds := 2.85 if cook.runner else 2.2         # with a cup at the mouth it is folded nearly shut

@@ -1,5 +1,5 @@
 extends HandJob
-## Fire out of two stones: strike them over the leaves, to and fro, until a spark stays. Then stay on it and blow until it burns.
+## Fire out of two stones: strike them over the leaves, to and fro, until a spark stays: three times or so, and the rest does the fire.
 ## Every strike counts, a click is one, and nothing ever goes out again. See journey/campfire.gd
 
 const FAR := 0.13                # between two strikes the stones are so far apart
@@ -9,18 +9,16 @@ var _open := 1.0                 # 1: apart, 0: they meet
 var _back := true                # it goes apart
 var _fast := 0.0
 var _t := 0.0
-var _breath := 0.0
-var _said := 0.0
 var _clicked := false
 var _hits := 0
 
 
 func title() -> String:
-	return "blow" if _j and _j.fire and _j.fire.glow >= 1.0 else "strike"
+	return "strike"
 
 
 func motion() -> String:
-	return "hold" if title() == "blow" else "fro"
+	return "fro"
 
 
 func either() -> bool:
@@ -31,7 +29,7 @@ func fits_place(held: Item, hit: Dictionary) -> bool:
 	if not Journey.on or held or hit.is_empty() or f.other().held:
 		return false
 	_j = f.cook.kitchen.get_node("Journey")
-	return _j.fire.can_strike() and _j.fire.here(hit.position) and f._near(_j.fire.global_position + (Vector3(f.cook.place.x, 0, f.cook.place.y) - _j.fire.global_position).limit_length(0.5))
+	return _j.fire.can_strike() and _j.fire.glow < 1.0 and _j.fire.here(hit.position) and f._near(_j.fire.global_position + (Vector3(f.cook.place.x, 0, f.cook.place.y) - _j.fire.global_position).limit_length(0.5))
 
 
 func begin(_on: Item, _at: Vector3) -> void:
@@ -39,14 +37,15 @@ func begin(_on: Item, _at: Vector3) -> void:
 	_open = 1.0
 	_back = false
 	_fast = 0.0
-	_breath = 0.0
-	_said = 0.0
 	_hits = 0
 	_clicked = false
 
 
 func lost() -> bool:
-	return _j.fire == null or not _j.fire.can_strike()
+	if _j.fire and _j.fire.can_strike() and _j.fire.glow < 1.0:
+		return false
+	_over()
+	return true
 
 
 func work_at() -> Vector3:
@@ -54,7 +53,7 @@ func work_at() -> Vector3:
 
 
 func near() -> float:
-	return 0.62 if title() == "blow" else 0.80
+	return 0.95
 
 
 func low() -> float:
@@ -84,19 +83,6 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	h.reach_to = null
 	h.mood = "press"
 	h.squeeze = 0.8
-	if title() == "blow":
-		_j.fire.flints.visible = false
-		h.squeeze = 0.0
-		if _breath == 0.0:
-			Sfx.play("breath", f.cook.head, 0.7, 0.9)
-		_breath += dt
-		_said += dt
-		if _said > 0.15:
-			_j.act("blow", [_said / CampFire.BLOW])
-			_said = 0.0
-		if _breath > 1.15:
-			_breath = 0.0
-		return _hand(h.side, 0.16)
 	var v := drag.length() / maxf(dt, 0.001)
 	_fast = maxf(_fast * exp(-6.0 * dt), v)
 	if _t > 0.22:
@@ -130,8 +116,8 @@ func _stones() -> void:
 func left(_dt: float) -> Variant:
 	var o := f.other()
 	o.mood = "press"
-	o.squeeze = 0.0 if title() == "blow" else 0.8
-	return [_hand(o.side, 0.16 if title() == "blow" else FAR * _open * 0.3), 0.10]
+	o.squeeze = 0.8
+	return [_hand(o.side, FAR * _open * 0.3), 0.10]
 
 
 func pace() -> float:
@@ -140,7 +126,7 @@ func pace() -> float:
 
 ## a click is one strike
 func end(moved: float, seconds: float) -> void:
-	_clicked = moved < 0.04 and seconds < 0.35 and title() == "strike" and _hits == 0
+	_clicked = moved < 0.04 and seconds < 0.35 and _hits == 0
 	if not _clicked:
 		_over()
 

@@ -298,7 +298,7 @@ func _threading() -> void:
 	if got == null:
 		return
 	var cr: Vector3 = Pantry.lines().shrimp.stands.origin
-	await stand(0.95, -3.35, cr + Vector3.UP * 0.05)           # between the butcher's block and the stream
+	await stand(Places.ground("shrimp").cook.x, Places.ground("shrimp").cook.y, cr + Vector3.UP * 0.05)           # between the butcher's block and the stream
 	check("over the shrimps it says thread", f.job == "thread", f.job)
 	await click()
 	await wait(0.9)
@@ -462,7 +462,7 @@ func _by_finger() -> void:
 	i = f.hand().held as ThinSkewer
 	check("a tap takes an iron out of the jar", i != null, f.hand().held)
 	if i:
-		await stand(0.45, -3.2, cr + Vector3.UP * 0.05)
+		await stand(Places.ground("shrimp").cook.x, Places.ground("shrimp").cook.y, cr + Vector3.UP * 0.05)
 		await stroke(cr + Vector3.UP * 0.06, Vector2.ZERO, 2.0)
 		await wait(0.6)
 		var n: int = sea().threads.on.get(i.id, []).size()
@@ -491,7 +491,7 @@ func _from_afar() -> void:
 	check("whatever moves is itself again", both and pot.skin.visible, [both, pot.skin.visible, tray.skin.visible])
 	await wait(2.0)
 	check("until it stands still", not pot.skin.visible)
-	await stand(1.4, 2.8, pot.global_position)
+	await stand(Places.ground("low_table").cook.x, Places.ground("low_table").cook.y, pot.global_position)
 	await wait(0.2)
 	check("from close by, too", pot.skin.visible and tray.skin.visible)
 

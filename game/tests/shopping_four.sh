@@ -2,6 +2,7 @@
 # Four players shop in the pantry together: two fill a basket at the same moment, one with a finger, a third brings a basket from the counter, one comes late.
 # All of them have to see the same baskets with the same things in them:  tests/shopping_four.sh   (alone on the machine, about 40 seconds)
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=$(mktemp -d)
 play() { timeout 110 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 end="until 4; meet in 4; wait 1; forest full"

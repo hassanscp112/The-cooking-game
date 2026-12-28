@@ -212,18 +212,18 @@ func _nobody_shut_in() -> void:
 	# three stations and the cart round a cook. Only through the stream is no way out of here: there one wades (Hassan: "i should walk over anything")
 	var pantry := m.stands("pantry")
 	var rice := m.stands("rice")
-	m.goes("pantry", flat(-1.6, -2.2, 90))
-	m.goes("rice", flat(2.0, -2.2, 90))
+	m.goes("pantry", flat(-1.6, -1.83, 90))
+	m.goes("rice", flat(2.0, -1.83, 90))
 	m.lift("mortar")
-	c.place = Vector2(0.2, -1.6)
+	c.place = Vector2(0.2, -1.23)
 	check("two sides are closed, one is open", m._shut_off("mortar", m.up.mortar.base) == "", m._shut_off("mortar", m.up.mortar.base))
-	var no := m._shut_off("mortar", flat(-0.06, -3.2, 0))
+	var no := m._shut_off("mortar", flat(-0.06, -2.83, 0))
 	check("whoever is behind the counter still gets out", no != "", no)
 	c.place = Vector2(4.0, 1.0)
-	no = m._shut_off("mortar", flat(-0.06, -3.2, 0))
+	no = m._shut_off("mortar", flat(-0.06, -2.83, 0))
 	check("and nobody loses the way to the counter", no != "", no)
 	if no == "":
-		_draw_net("mortar", flat(-0.06, -3.2, 0))
+		_draw_net("mortar", flat(-0.06, -2.83, 0))
 	m.put("mortar", m.up.mortar.base)
 	m.goes("pantry", pantry)
 	m.goes("rice", rice)
@@ -295,6 +295,10 @@ func _packed() -> void:
 		m.goes(s, was[s])
 	m.kept(JSON.parse_string(JSON.stringify(kept)))
 	check("also in another version of the game", _moved().size() == 3, _moved())
+	var elder := kept.duplicate(true)
+	elder.erase("plan")
+	m.kept(elder)
+	check("a save from before the camp was laid out anew: all at its first place", _moved().is_empty(), _moved())
 	for s: String in to:
 		m.goes(s, was[s])
 
@@ -319,6 +323,8 @@ func _nobody_remembers() -> void:
 		for n in k.get_children():
 			if not n is Cook and n != m:
 				_search(n, "%s %d" % [n.kind, n.id] if n is Item else str(n.name), 0)
+			if n is Item and n.mine():                       # asked only while somebody else moves it, and set anew then
+				_found.erase("%s %d._goal" % [n.kind, n.id])
 		for known: String in FINE:
 			for q: String in _found.keys():
 				if q.match(known):

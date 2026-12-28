@@ -2,6 +2,7 @@
 # Shopping in the pantry with a finger on the glass: tests/shopping_fingers.sh
 # A tap takes one, a resting finger fills a basket, sliding over the crates brings some of each, and a finger that slides at once only looks around.
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=$(mktemp -d)
 play() { mkdir -p "$T/home_$1" "$T/$1"; HOME="$T/home_$1" timeout 100 godot --headless --fixed-fps 60 res://tests/play.tscn -- "$T/$1" "start; phone; wait 1; go -3.72 -0.34; to -4.614 1.07 -.34 .4; $2" > "$T/$1.txt" 2>&1; }
 tap="finger 1 .5 .5; wait .08; lift_finger 1; wait 1"

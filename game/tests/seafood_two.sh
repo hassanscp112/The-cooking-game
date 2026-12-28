@@ -3,6 +3,7 @@
 # fills a narrow iron and strews onion, squeezes a lemon and takes some bites, and the third comes late. Everything has to look alike everywhere.
 #   tests/seafood_two.sh            (needs `godot` on the path; about 30 seconds)
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=$(mktemp -d)
 play() { timeout 60 godot --headless --max-fps 60 res://tests/seafood_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 MADE="both 7001 carp_open 0 1.4 0.4; both 7002 carp_open 2.058 0.68 3.926; both 7003 lemon -0.2 1.05 0.3; both 7011 shrimp -0.5 1.05 0.2; both 7012 shrimp -0.6 1.05 0.2; both 7013 shrimp -0.7 1.05 0.2; both 7014 onion -0.3 1.05 0.1"

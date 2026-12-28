@@ -1,7 +1,7 @@
 class_name TrayStand
 extends Table
 ## The low stand beside the tripod: whoever cooks there sets a full tray down on it and has both hands free, or an empty one after it is tipped.
-## It is there when the plan in core/places.gd has a table `tray_stand`. A table like the others for putting things down, see core/table.gd.
+## It stands at `tray_stand` of the plan in core/places.gd. A table like the others for putting things down, see core/table.gd.
 
 const SPOT := "tray_stand"
 const TALL := 0.75

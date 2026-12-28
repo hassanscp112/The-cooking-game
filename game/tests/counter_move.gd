@@ -47,7 +47,10 @@ func side_of(piece: String) -> bool:
 				for n in 2:
 					await get_tree().process_frame
 				if f._job is Lifts and o.of(f._hit.collider) == piece:
-					return true
+					for n in 30:                             # until the head has come to rest, it may only have passed over it
+						await get_tree().process_frame
+					if f._job is Lifts and o.of(f._hit.collider) == piece:
+						return true
 	return false
 
 

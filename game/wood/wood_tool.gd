@@ -24,6 +24,12 @@ func stick(at: Transform3D) -> void:
 	reset_physics_interpolation()
 
 
+## it flew back to its place, see ease/homeward.gd: the axe into the block again
+func came_home() -> void:
+	if kind == "axe":
+		stick(home)
+
+
 func settle() -> void:
 	super()
 	if not holders.is_empty():

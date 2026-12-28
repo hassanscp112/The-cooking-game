@@ -154,6 +154,9 @@ func hover(_dt: float) -> Variant:
 	if _flat():
 		_spot = _room_on(_v, _aim)
 	_set_out()
+	if f.hand().held and f.hand().held.card.has("two"):      # only the button pours, never the way there
+		for o in f.hand().held.cargo:
+			o._slide = 0.0
 	return _pose()
 
 
@@ -260,7 +263,7 @@ func _out_of_the_hand(it: Item, dt: float) -> void:
 	_lean = minf(2.3, _lean + dt * (6.5 if _lean < 0.6 else lerpf(6.5, 3.4, _all / Heap.MOST)))
 	var due := clampf((_lean - 0.65) / 1.35, 0.0, 1.0) * (_all + 1.0)
 	while _order and _all - _order.size() < due - 0.5:
-		var o: Item = _order.pop_front()
+		var o: Variant = _order.pop_front()
 		if is_instance_valid(o) and o.inside == it:
 			_heap().drop(o, _fall(o, Vector3.DOWN * 0.2), _v)
 	if _lean >= 2.0 and _order.is_empty():
@@ -287,7 +290,7 @@ func _fall(o: Item, v: Vector3) -> Vector3:
 
 func busy() -> bool:
 	var it := f.hand().held
-	return it != null and (not _done or it.card.has("two") and it.cargo and _lean > 0.02)
+	return it != null and (not _done or it.card.has("two") and (it.cargo or it.card.has("ends")) and _lean > 0.02)      # an empty tray too gets level over the pot first, or it would whip past the ladle
 
 
 ## a long press stops where you let go

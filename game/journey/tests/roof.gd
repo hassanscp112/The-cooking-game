@@ -1,11 +1,11 @@
 extends "res://journey/tests/fire.gd"
-## The cart fills up, it rains, the toy wagon gets its coins, and in the morning a cloth is pulled off the new roof:
+## The cart fills up, it rains, somebody sells hoops and cloth, and the cook puts them on the cart:
 ##   godot --headless --fixed-fps 60 res://journey/tests/roof.tscn   (SHOTS=DIR and a screen: pictures)
 
 
 func tests() -> Array[Callable]:
 	super()
-	return [_begin, _full, _rain, _toy, _night, _pull, _more_room, _saved, _endless, _clean_up]
+	return [_begin, _full, _rain, _sold, _onto_the_cart, _pull, _more_room, _saved, _endless, _clean_up]
 
 
 func p() -> Pantry:
@@ -64,7 +64,7 @@ func _rain() -> void:
 	await shot("r2_rain")
 
 
-func _toy() -> void:
+func _sold() -> void:
 	(k.get_node("Day") as Day).set_to(17.0, 2)                # tidying up between two tests puts the clock back
 	check("now somebody brings the roof", j.next_gift(e.gifts) == "roof", e.gifts.slots.slice(0, 2))
 	e.gifts.bring(0, "roof")
@@ -73,40 +73,67 @@ func _toy() -> void:
 	e.coins = 70
 	e.purse.tell(70)
 	var b := e.gifts.bowl_at(0)
-	await at(b, Vector2(b.x, b.z - 1.2))
+	await at(b + Vector3(-0.3, 0.6, 0.2), Vector2(b.x - 0.2, b.z - 1.7))
 	await wait(0.3)
-	await shot("r3_toy")
+	await shot("r3_kit")
 	e.gifts._in_bowl(0, 45)
 	await wait(0.6)
-	check("some coins today", e.gifts.left(0) == 15 and e.coins == 25 and j.roof == Journey.NONE)
-	await shot("r4_coins")
+	check("some coins today", e.gifts.left(0) == 15 and e.coins == 25 and j.roof == Journey.NONE and not e.gifts.paid(0))
 	e.gifts._in_bowl(0, 15)
-	await wait(2.4)
-	check("and the rest: it is ordered, and the place is free", e.coins == 10 and j.roof == Journey.ORDERED and e.gifts.slots[0].is_empty() and "roof" in e.gifts.owned)
+	await wait(0.6)
+	check("and the rest: it is paid", e.coins == 10 and e.gifts.paid(0) and j._outline == null)
 	check("nobody brings a second one", j.next_gift(e.gifts) != "roof")
+	var m := e.gifts.spot(0) * Vector3(0, 0.2, 0)
+	await at(m, Vector2(m.x, m.z - 1.1))
+	await wait(0.3)
+	check("its rope can be cut", job() == "gift_cut.gd" or f.job == "cut", job())
+	await hold(0.05)
+	await wait(1.2)
+	var it := k.thing(Gifts.FIRST)
+	check("now one can carry it, and the cart shows where it goes", it is JourneyKit and j._outline != null, it)
+	await calm()
+	await shot("r4_loose")
 
 
-func _night() -> void:
-	(k.get_node("Day") as Day).set_to(23.0, 2)
-	await wait(0.8)
-	check("at night it is not there yet", j.roof == Journey.ORDERED and j._knocks > 0, [j.roof, j._knocks, Day.number, Day.hour])
-	(k.get_node("Day") as Day).set_to(7.5, 3)
+func _onto_the_cart() -> void:
+	var it := k.thing(Gifts.FIRST)
+	var m := it.global_position + Vector3.UP * 0.15
+	await at(m, Vector2(m.x, m.z - 1.0))
+	await wait(0.3)
+	await hold(0.05)
 	await wait(1.0)
-	check("in the morning a cloth lies over the cart", j.covered() and j._roof._cover.visible and not j.roofed())
-	await at(Vector3(0, 1.3, -0.5), Vector2(1.9, -5.2))
-	await shot("r5_cloth")
+	check("on both arms", f.hand().held == it and f.other().held == it, [f.hand().held, f.other().held, job()])
+	c.place = Vector2(-2.4, 5.0)
+	await at(Vector3(0, 1.3, 0), c.place)
+	await wait(0.6)
+	await shot("r5_carried")
+	c.place = Vector2(0.2, -2.0)
+	await at(Vector3(0.1, 1.05, -0.3), c.place)
+	await wait(0.5)
+	await shot("r5b_at_the_cart")
+	check("it goes onto the cart", job() == "journey_lay.gd", job())
+	await hold(0.05)
+	await wait(0.9)
+	c.place = Vector2(0.4, -3.6)
+	await at(Vector3(0, 1.6, 0), c.place)
+	await shot("r5c_hoops_fly")
+	await wait(2.0)
+	check("the hoops stand, the cloth waits", j.hooped() and not j.roofed() and "roof" in e.gifts.owned and e.gifts.slots[0].is_empty() and j._outline == null and k.thing(Gifts.FIRST) == null, [j.roof, e.gifts.slots[0]])
+	await shot("r5d_hoops")
 	var off := []
-	for it in k.items:
-		if it.id < 39000 and not it.shelved and it.holders.is_empty() and it.kind not in ["bucket", "ladle", "cauldron"] and it.global_position.distance_to(it.home.origin) > 0.05:
-			off.append([it.kind, it.global_position])
-	check("and pushes nothing away", off.is_empty(), off)
+	for q in k.items:
+		if q.id < 39000 and not q.shelved and q.holders.is_empty() and q.kind not in ["bucket", "ladle", "cauldron"] and q.global_position.distance_to(q.home.origin) > 0.05:
+			off.append([q.kind, q.global_position])
+	check("and push nothing away", off.is_empty(), off)
+	var w := j.pack()
+	j.unpack(w)
+	check("a friend who comes now sees the same", j.hooped() and j.pulled == 0.0)
 
 
 func _pull() -> void:
-	(k.get_node("Day") as Day).set_to(7.6, 3)
-	await at(Vector3(0.2, 1.5, -1.15), Vector2(0.2, -2.3))
+	await at(Vector3(0.2, 2.1, -0.75), Vector2(0.2, -1.9))
 	await wait(0.3)
-	check("one can take hold of it", job() == "journey_cover.gd", job())
+	check("one can take hold of the cloth", job() == "journey_cover.gd", job())
 	f.grip = true
 	await wait(0.2)
 	await drag(Vector2(0, 0.40), 0.4)
@@ -115,7 +142,7 @@ func _pull() -> void:
 	await drag(Vector2(0, 0.5), 0.4)
 	f.grip = false
 	await wait(0.8)
-	check("and it is off", j.roofed() and j._cloth == null, j.pulled)
+	check("and it is over them", j.roofed() and j._cloth == null, j.pulled)
 
 
 func _more_room() -> void:
@@ -125,7 +152,7 @@ func _more_room() -> void:
 	(k.get_node("Day") as Day).set_to(16.5, 5)
 	h.start()
 	await wait(8.0)
-	check("under it the fire doesn't mind the rain", JourneyRain.now > 0.9 and h.wet == 0.0 and h.flame > 0.7, h.flame)
+	check("the rain finds the fire, and not the food", JourneyRain.now > 0.9 and h.wet > 0.9 and h.flame >= 0.3 and j.dry() == [Vector4.ZERO, JourneyRoof.DRY], h.flame)
 	await at(Vector3(0, 1.4, -3.0), Vector2(3.6, -9.6))
 	await wait(0.4)
 	await shot("r7_roof")
@@ -140,13 +167,6 @@ func _more_room() -> void:
 	await at(Vector3(-1.9, 1.15, 0.15), c.place)
 	await wait(0.4)
 	await shot("r9b_at_the_board")
-	for q: float in [0.93, 0.7, 0.35, 0.12, 0.0]:
-		j.sail = q
-		await at(Vector3(0, 1.4, -2.4), Vector2(5.6, -7.6))
-		await wait(0.3)
-		await shot("s_%03d" % int(q * 100))
-	await wait(6.0)
-	check("rolled up it keeps the food dry, not the fire", h.wet > 0.9 and j.dry()[0] == Vector4.ZERO and j.dry()[1] != Vector4.ZERO, h.wet)
 	var clear := AABB(Vector3(1.90, 0.95, -0.90), Vector3(0.45, 1.3, 1.5))
 	check("the driver's end is free", p().crates.all(func(q: Pantry.Crate) -> bool: return not clear.has_point(q.position)))
 	var was := p().crates.map(func(q: Pantry.Crate) -> Vector3: return q.position)
@@ -163,8 +183,8 @@ func _more_room() -> void:
 	for i in food.size():
 		if food[i].global_position.distance_to(road * lay[i]) > 0.03:
 			behind.append(food[i].kind)
-	check("on the road every crate, what is in it, and the rolled sail ride along", behind.is_empty() and was.size() >= 10 and j._roof.global_position.distance_to(road.origin) < 0.01, behind)
-	check("and the rain finds the fire", j.dry() == [Vector4.ZERO, Vector4.ZERO])
+	check("on the road every crate, what is in it, and the roof ride along", behind.is_empty() and was.size() >= 10 and j._roof.global_position.distance_to(road.origin) < 0.01, behind)
+	check("and nothing is said to be dry", j.dry() == [Vector4.ZERO, Vector4.ZERO])
 	await at(road * Vector3(-0.4, 1.3, 0), Vector2(5.0, 7.5))
 	await wait(0.2)
 	await shot("t_on_the_road")
@@ -182,7 +202,6 @@ func _saved() -> void:
 	check("no rain and no roof in the menu", JourneyRain.now == 0.0 and j._roof == null)
 	await start_again()
 	await wait(1.0)
-	check("and the sail is still rolled up", j.sail == 0.0)
 	check("saved it still has its roof", j.roofed() and j._roof != null and "roof" in e.gifts.owned and beside() == 0)
 
 

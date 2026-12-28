@@ -3,6 +3,7 @@
 # comes afterwards. All three have to see both, in the same places.
 #   tests/by_hand_two.sh            (needs `godot` on the path; about 45 seconds)
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-whole}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=${KEEP:-$(mktemp -d)}; mkdir -p "$T"
 play() { timeout 100 godot --headless --max-fps 60 res://tests/tannour_try.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 play "start; lump 260 4.70 0.50; lump 260 4.70 0.95; until 2; wait 2; go 4.05 0.5; to 4.70 .89 0.50 .3; wait .3; click; wait 1.2; go 3.80 4.01; ospot .12 .05 .2 .4; wait .3; click; wait 2; meet one 2; wait 1; same one; until 3; wait 4; same two; meet two 3; wait 2" a &

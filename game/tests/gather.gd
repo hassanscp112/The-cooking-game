@@ -158,14 +158,15 @@ func _full() -> void:
 
 
 ## places on the cook's side of the counter, the ones with most room first
+## where most room is on the table for cutting: only there one empties a basket
 func bare_table() -> Array:
 	var all := []
-	for i in 29:
-		for z: float in [-0.60, -0.50, -0.40]:
-			var p := Vector3(-1.40 + i * 0.10, Kitchen.TOP, z)
-			var room := 1.5 - absf(p.x)
+	for i in 13:
+		for off: float in [-0.20, -0.10, 0.0]:
+			var p := Places.on_table("cutting", -0.60 + i * 0.10, off, Kitchen.TOP)
+			var room := 0.80 - absf(-0.60 + i * 0.10)
 			for it in k.items:
-				if absf(it.global_position.y - Kitchen.TOP) < 0.3:
+				if it.kind != "board" and absf(it.global_position.y - Kitchen.TOP) < 0.3:
 					room = minf(room, Vector2(it.global_position.x - p.x, it.global_position.z - p.z).length() - it.wide())
 			all.append([room, p])
 	all.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
@@ -176,7 +177,7 @@ func _tip() -> void:
 	var t := mine()
 	var kinds := t.things.map(func(e: Dictionary) -> String: return e.kind)
 	for p: Vector3 in bare_table().slice(0, 12):             # coals or a slate may stand there
-		k.my_cook().place = Vector2(p.x, -1.2)
+		k.my_cook().place = Vector2(p.x, p.z).move_toward(Places.stand("cutting"), 0.62)
 		await look(p)
 		if f.job == "pour":
 			break
@@ -288,7 +289,7 @@ func _ground() -> void:
 func _swap() -> void:
 	var t := k.thing(Gather.TRUGS[0]) as Trug
 	var u := k.thing(Gather.TRUGS[1]) as Trug
-	await stand(u.global_position, 0.8, Vector2(-0.6, -1))
+	await stand(u.global_position, 0.8, Vector2(1, -0.2))
 	await look(u.global_position + Vector3.UP * 0.05)
 	await press()
 	await wait(0.7)
@@ -320,9 +321,12 @@ func behind(t: Trug) -> float:
 func _on_your_back() -> void:
 	var t := mine()
 	var tw: Twigs = (k.get_node("Woods") as Woods).twigs
-	var p := tw.at[1].origin
-	await go(Vector2(p.x, p.z + 0.7))
-	await look(p)
+	for i in 5:                                              # a mushroom may stand in the first ones
+		var p := tw.at[i * Twigs.EACH + 1].origin
+		await go(Vector2(p.x, p.z + 0.7))
+		await look(p)
+		if f.over == tw.knob:
+			break
 	check("sticks, not a place for the basket", f.job == "take" and f.over == tw.knob, [f.job, f.over])
 	await press()
 	await calm()
@@ -352,9 +356,12 @@ func _beside() -> void:
 	c.pitch = -1.3
 	await wait(1.2)
 	var free: float = side.call()
-	var p := tw.at[Twigs.EACH + 1].origin
-	await go(Vector2(p.x, p.z + 0.5))
-	await look(p)
+	for i in 5:                                              # a mushroom may stand in the first ones
+		var p := tw.at[i * Twigs.EACH + 1].origin
+		await go(Vector2(p.x, p.z + 0.5))
+		await look(p)
+		if f.over == tw.knob:
+			break
 	await wait(0.8)
 	var stick: float = side.call()
 	check("it waits at your side while you look at sticks", stick < -0.25 and free > stick + 0.1, [free, stick])
@@ -433,10 +440,10 @@ func _hazel() -> void:
 
 
 func _strew() -> void:
-	k.my_cook().place = Vector2(0.0, -1.1)
+	k.my_cook().place = Vector2(-0.95, -0.85)
 	var tilts := {}
 	for what: String in ["thyme", "sumac", "mint"]:
-		var one := k.make(what, k.new_id(), Transform3D(Basis(), Vector3(-0.25, Kitchen.TOP + 0.06, -0.62)))
+		var one := k.make(what, k.new_id(), Transform3D(Basis(), Vector3(-0.95, Kitchen.TOP + 0.06, -0.10)))
 		await wait(0.5)
 		await look(one.global_position)
 		await press()
@@ -452,7 +459,7 @@ func _strew() -> void:
 	check("nothing falls while you only carry it", f.hand().held == it and strew.falls.is_empty(), [f.hand().held, strew.falls])
 	var pot: Item
 	for i in k.items:
-		if i.kind == "pot":
+		if i.kind == "pot" and (pot == null or absf(i.global_position.z) < absf(pot.global_position.z)):      # the one on the counter
 			pot = i
 	k.my_cook().place = Vector2(pot.global_position.x, -1.0)
 	await look(pot.global_position + Vector3.UP * 0.1)

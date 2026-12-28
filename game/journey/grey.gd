@@ -4,7 +4,9 @@ class_name Grey
 
 var _st := SurfaceTool.new()
 var on := Transform3D()                      # everything after this is built in here
+var row := 0                                 # which colours: 0 stone, 1 autumn leaves, 2 linen, 3 wood
 static var _mat: ShaderMaterial
+static var _ghost: ShaderMaterial
 
 
 func _init() -> void:
@@ -15,12 +17,23 @@ static func mat() -> ShaderMaterial:
 	if _mat == null:
 		_mat = ShaderMaterial.new()
 		_mat.shader = preload("res://look/world.gdshader")
-		var i := Image.create(64, 1, false, Image.FORMAT_RGB8)
+		var i := Image.create(64, 4, false, Image.FORMAT_RGB8)
 		for x in 64:
 			var k := (x + 0.5) / 64.0
 			i.set_pixel(x, 0, Color(k * 1.03, k, k * 0.94))
+			i.set_pixel(x, 1, Color(0.16, 0.07, 0.04).lerp(Color(0.50, 0.19, 0.06), minf(1.0, k * 2.0)).lerp(Color(0.72, 0.47, 0.14), maxf(0.0, k * 2.0 - 1.0)))
+			i.set_pixel(x, 2, Color(k * 1.04, k * 0.93, k * 0.74))
+			i.set_pixel(x, 3, Color(k * 1.05, k * 0.74, k * 0.48))
 		_mat.set_shader_parameter("paint", ImageTexture.create_from_image(i))
 	return _mat
+
+
+## What is still missing: one looks through it. Everything with this belongs on layer 2, so that no ink goes round it
+static func ghost() -> ShaderMaterial:
+	if _ghost == null:
+		_ghost = ShaderMaterial.new()
+		_ghost.shader = preload("res://journey/ghost.gdshader")
+	return _ghost
 
 
 func _face(p: Array, how: float) -> void:
@@ -28,7 +41,7 @@ func _face(p: Array, how: float) -> void:
 	for i in range(1, p.size() - 1):
 		for q: Vector3 in [p[0], p[i], p[i + 1]]:
 			_st.set_normal(on.basis.orthonormalized() * n)
-			_st.set_uv(Vector2(clampf(how, 0.02, 0.98), 0.5))
+			_st.set_uv(Vector2(clampf(how, 0.02, 0.98), (row + 0.5) / 4.0))
 			_st.add_vertex(on * q)
 
 

@@ -409,7 +409,10 @@ func _a_guest() -> void:
 	while not who._holding and secs < 40.0:
 		await wait(0.25)
 		secs += 0.25
-	check("a traveler takes the glass", who._holding and who.bowl == g, who.state)
+		for t2: Traveler in guests.who.values():            # some come in a group, and it may be a friend of theirs who fetches it
+			if t2._holding and t2.bowl == g:
+				who = t2
+	check("a traveler takes the glass", who._holding and who.bowl == g, [who.kind, who.state])
 	var faces := {}
 	secs = 0.0
 	while who.state != "leaving" and secs < 130.0:

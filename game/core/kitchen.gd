@@ -63,6 +63,8 @@ var strips: Array[Rect2] = []                             # x and z, on a table:
 
 func _ready() -> void:
 	tables[0].half = TABLE                               # a check may have chosen the wide cart since this was made
+	if TABLE.y < 0.5:
+		tables[0].feet = [Rect2(-2.32, -0.26, 0.62, 0.52)]        # the thin cart's shafts and the bar between them: one walks round them, not through
 	shades.kitchen = self
 	add_child(shades)
 	for t: String in Places.TALL if Places.other.is_empty() else []:
@@ -343,6 +345,7 @@ func having(word: String) -> Array:
 
 
 func _changed() -> void:
+	comings += 1
 	_lists.clear()
 	_said.clear()
 	_loose_at = -1
@@ -393,6 +396,9 @@ func who(can: StringName) -> Array:
 	return _who[can]
 
 
+## Counts every thing that comes or goes. Whoever keeps a list of things asks this, not how many there are:
+## one gone and one new in the same moment is the same number, and the list holds something that is gone
+var comings := 0
 var _lists := {}
 var _said := {}
 var _loose: Array[Item] = []
@@ -694,31 +700,31 @@ func grab(h: Hand, it: Item, g: Transform3D) -> void:
 		_ask_hold.rpc_id(1, h.number, it.id, g, _ids(it.cargo))
 
 
-## the hand takes another grip on what it already holds
-func shift(h: Hand, g: Transform3D, secs: float) -> void:
+## the hand takes another grip on what it already holds. `turns`: the hand stays, the thing turns in it
+func shift(h: Hand, g: Transform3D, secs: float, turns := false) -> void:
 	if Glide.lost(g, "the hand that wanders"):
 		return
 	if h.held == null or g.is_equal_approx(h.use):
 		return
-	h.shift(g, secs)
+	h.shift(g, secs, turns)
 	if host():
-		_say_shift.rpc(me(), h.number, g, secs)
+		_say_shift.rpc(me(), h.number, g, secs, turns)
 	elif linked():
-		_ask_shift.rpc_id(1, h.number, g, secs)
+		_ask_shift.rpc_id(1, h.number, g, secs, turns)
 
 
 @rpc("any_peer", "reliable")
-func _ask_shift(n: int, g: Transform3D, secs: float) -> void:
+func _ask_shift(n: int, g: Transform3D, secs: float, turns: bool) -> void:
 	var who := multiplayer.get_remote_sender_id()
 	if host() and cooks.has(who) and n >= 0 and n <= 1 and g.is_finite():
-		cooks[who].hands[n].shift(g, secs)
-		_say_shift.rpc(who, n, g, secs)
+		cooks[who].hands[n].shift(g, secs, turns)
+		_say_shift.rpc(who, n, g, secs, turns)
 
 
 @rpc("authority", "reliable")
-func _say_shift(who: int, n: int, g: Transform3D, secs: float) -> void:
+func _say_shift(who: int, n: int, g: Transform3D, secs: float, turns: bool) -> void:
 	if who != me() and cooks.has(who):
-		cooks[who].hands[n].shift(g, secs)
+		cooks[who].hands[n].shift(g, secs, turns)
 
 
 func release(h: Hand) -> void:
@@ -882,7 +888,7 @@ func hands_news(c: Cook) -> PackedByteArray:
 	for h in c.hands:
 		_put_place(b, h.aim)
 		b.put_u8(int(clampf(h.squeeze, 0, 1) * 15) | int(clampf(h.push, 0, 1) * 15) << 4)
-		b.put_u8(Hand.MOODS.find("busy" if flat and flat.busy(h) else h.mood))
+		b.put_u8(Hand.MOODS.find("busy" if flat and flat.busy(h) else h.mood) | (128 if c.stride.walks() else 0))
 	return b.data_array
 
 
@@ -901,13 +907,15 @@ func _hear_hands(data: PackedByteArray) -> void:
 static func read_hands(data: PackedByteArray) -> Dictionary:
 	var b := StreamPeerBuffer.new()
 	b.data_array = data
-	var n := {head = Vector3(b.get_float(), b.get_float(), b.get_float()), yaw = b.get_half(), pitch = b.get_half(), air = b.get_half(), aim = [], squeeze = [], push = [], mood = []}
+	var n := {head = Vector3(b.get_float(), b.get_float(), b.get_float()), yaw = b.get_half(), pitch = b.get_half(), air = b.get_half(), aim = [], squeeze = [], push = [], mood = [], walks = false}
 	for k in 2:
 		n.aim.append(_get_place(b))
 		var s := b.get_u8()
 		n.squeeze.append((s & 15) / 15.0)
 		n.push.append((s >> 4) / 15.0)
-		n.mood.append(clampi(b.get_u8(), 0, Hand.MOODS.size() - 1))
+		var m := b.get_u8()
+		n.walks = m > 127                                    # with its own feet, not pushed by somebody
+		n.mood.append(clampi(m & 127, 0, Hand.MOODS.size() - 1))
 	return n
 
 

@@ -3,6 +3,7 @@
 # friend changes tools at the same rest meanwhile, and a third player comes when it is done. Then the three tables have to be the same.
 #   tests/tools_two.sh            (needs `godot` on the path; about 25 seconds)
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=$(mktemp -d)
 play() { timeout 60 godot --headless --max-fps 60 res://tests/beast_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 play "start; beast; until 2; wait 2; on 6001 .3; click; wait .9; on limb#1 .3 0 .04 .05; wait .5; see; click; wait 1.4; on limb#0 .3 0 .04 .2; wait .5; see; click; wait 1.4; until 3; wait 1.5; to -.25 1 .1 .4; click; wait 2.5; foods; tools; wait 3" a &

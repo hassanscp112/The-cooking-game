@@ -79,8 +79,9 @@ func layer(o: Item, on: Basis) -> Tower.Layer:
 	if (o.global_basis * u).y < 0.0:
 		u = -u
 	var x: Vector3 = t[(a + 1) % 3]
-	var w := on.inverse() * (o.global_basis.orthonormalized() * x)
-	var yaw := atan2(-w.z, w.x) if Vector2(w.x, w.z).length() > 0.05 else 0.0
+	var now := on.inverse() * o.global_basis.orthonormalized()
+	var w := Quaternion((now * u).normalized(), Vector3.UP) * (now * x)      # laid over the short way, without spinning
+	var yaw := atan2(-w.z, w.x)
 	return lying(o, Basis(Vector3.UP, yaw) * Basis(x, u, x.cross(u)).transposed())
 
 

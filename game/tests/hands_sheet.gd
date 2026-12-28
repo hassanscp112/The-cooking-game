@@ -15,12 +15,17 @@ extends "res://tests/play.gd"
 const NEEDS := {smasher = ["patty", "iron_plate"]}
 const TRY := 1.05                # metres it stands away from what it tries
 
+const LEANS_ON := {knead = 85.0}      # both palms flat on the dough and the arms straight above them: there it bends as far as a wrist does
 const BENDS := 70.0              # degrees a wrist may bend. The sleeve follows for 66
 const DEEP := 0.012              # metres of a sleeve that may touch a table
+const ROUND := 110.0             # degrees a hand may be turned away from the way to its shoulder: further round, it takes hold of a thing from its far side
 const JUMP := 1200.0             # degrees a second that one frame turns the hand further than the frames beside it
 
 var check := false
+var _behind := -Kitchen.TABLE.y - 0.38      # z where the cook stands to work at the counter
 var bare := false                   # look at the wrists of empty hands too, while they do something
+# further round in these, and it looks right in large pictures: the arm goes out to the side there, or up to your own mouth
+const SEEN := {feed = 135.0, throw_out = 120.0, grain_turn = 130.0, dip_out = 122.0, taste_spoon = 132.0}
 const OPEN := {barrow = Vector2(-3.0, 8.0)}      # longer than the way behind the counter: looked at where there is room to turn round with it
 var trace := false
 var _home: Variant = null         # where it was before it was taken
@@ -37,7 +42,7 @@ func _process(dt: float) -> void:
 		return
 	var c := main.kitchen.my_cook()
 	for h in c.hands:
-		var w: Array = _worst.get_or_add(h, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+		var w: Array = _worst.get_or_add(h, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 		var q: Quaternion = (c.facing().inverse() * h.shown.basis).get_rotation_quaternion()
 		if _before.has(h):
 			var fast := rad_to_deg(q.angle_to(_before[h])) / maxf(dt, 0.001)
@@ -55,6 +60,13 @@ func _process(dt: float) -> void:
 		w[3] = w[3] + dt if bend > BENDS else 0.0
 		if trace and bend > BENDS:
 			print("TRACE %s %s: %.0f deg, hand %.2v from the head, held at %.2v, wrist %.2v, forearm %.2v" % [_now, h.name, bend, c.facing().inverse() * (h.shown.origin - c.head), h.held.drawn().affine_inverse() * h.shown.origin if h.held else Vector3.ZERO, c.facing().inverse() * h.shown.basis.z, h._go])
+		var over := rad_to_deg(h.shown.basis.z.angle_to(c.shoulder(h.side) - h.shown * Hand.WRIST)) if (h.held or h.mood not in ["rest", "reach"]) and h.shown.origin.distance_to(c.head) > 0.34 and (c.facing().inverse() * (h.shown.origin - c.head)).z < 0.0 else 0.0        # how it reaches: tests/taking.gd. At the mouth the elbow is in front, and a long pole drawn back past the hip has it behind
+		var most: float = SEEN.get(_now.get_slice(" ", 1), ROUND)
+		w[6] = w[6] + dt if over > most else 0.0
+		if over <= most or w[6] > 0.12:
+			w[7] = maxf(w[7], over)
+		if trace and over > most:
+			print("TRACE %s %s with %s: %.0f deg round, hand %.2v from the head, held at %.2v, wrist %.2v, forearm %.2v, %s" % [_now, h.name, h.held.kind if h.held else "nothing", over, c.facing().inverse() * (h.shown.origin - c.head), h.held.drawn().affine_inverse() * h.shown.origin if h.held else Vector3.ZERO, c.facing().inverse() * h.shown.basis.z, h._go, h.mood])
 		if w[3] > 0.3 or bend <= BENDS:                             # it may on the way from one hold to another, that takes 0.28 s
 			w[0] = maxf(w[0], bend)
 
@@ -70,25 +82,28 @@ func _begin(what: String) -> void:
 
 
 func _done() -> void:
+	var most: float = SEEN.get(_now.get_slice(" ", 1), ROUND)
 	for h: Hand in _worst:
 		var w: Array = _worst[h]
 		var bad := []
-		if w[0] > BENDS:
+		if w[0] > LEANS_ON.get(_now, BENDS):
 			bad.append("the wrist bends %.0f degrees" % w[0])
 		if w[1] > DEEP:
 			bad.append("the arm is %.1f cm in the table" % (w[1] * 100.0))
+		if w[7] > most:
+			bad.append("the hand reaches round, %.0f degrees" % w[7])
 		if w[2] > JUMP:
 			bad.append("the hand jumps, %.0f degrees a second" % w[2])
 		if bad:
 			_faults += 1
 			print("FAULT %s, %s hand: %s" % [_now, h.name, ", ".join(bad)])
-	print("WORST %-28s %s" % [_now, " | ".join(_worst.keys().map(func(h: Hand) -> String: return "%s %3.0f deg %4.1f cm %5.0f deg/s" % [h.name, _worst[h][0], _worst[h][1] * 100.0, _worst[h][2]]))])
+	print("WORST %-28s %s" % [_now, " | ".join(_worst.keys().map(func(h: Hand) -> String: return "%s %3.0f deg %4.1f cm %5.0f deg/s %3.0f round" % [h.name, _worst[h][0], _worst[h][1] * 100.0, _worst[h][2], _worst[h][7]]))])
 	_now = ""
 
 
 ## held in the left hand, just as the right one would, seen in a mirror
 func _left(k: String) -> void:
-	await _stand(Vector2(0.0, -1.12), PI, -0.62)
+	await _stand(Vector2(0.0, _behind), PI, -0.62)
 	if not await _hold(k):
 		return
 	var c := main.kitchen.my_cook()
@@ -243,12 +258,16 @@ func _lay_ready(k: String) -> void:
 func _sheet(k: String) -> void:
 	if NEEDS.has(k):
 		await _lay_ready(k)
-	var here: Vector2 = OPEN.get(k, Vector2(0.0, -1.12))
+	var here: Vector2 = OPEN.get(k, Vector2(0.0, _behind))
 	await _stand(here, PI, -0.62)
-	_begin(k + " carried")
+	if not OPEN.has(k):                                        # that one isn't lifted from a table: its own job takes it
+		_begin(k + " carried")
 	if not await _hold(k):
 		print("HANDS %s could not be taken" % k)
 		return
+	if OPEN.has(k):
+		await get_tree().create_timer(1.0).timeout
+		_begin(k + " carried")
 	if k == "aubergine":                                         # black and soft from the embers, or there is nothing to peel
 		var o := main.kitchen.flat.hand().held as Food
 		main.kitchen.get_node("Mortars").cinders.sear(o).brown.fill(1.05)
@@ -332,6 +351,13 @@ func _hold(k: String) -> bool:
 	it.freeze = true
 	for i in 4:                                                  # so that it stands still when the hand goes there
 		await get_tree().physics_frame
+	if is_instance_valid(it) and it.global_position.distance_to(at.origin) > 0.1 and _home != null:      # its station keeps it where it belongs, behind the cook
+		it.freeze = false
+		_home = null
+		it = main.kitchen.make(k, main.kitchen.new_id(), at)
+		it.freeze = true
+		for i in 4:
+			await get_tree().physics_frame
 	f._start_take(it)
 	await get_tree().create_timer(1.6).timeout
 	return is_instance_valid(it) and f.hand().held == it
@@ -384,7 +410,7 @@ func _near_to(p: Vector3) -> void:
 	var q := Vector2(p.x, p.z)
 	if q.distance_to(c.place) < 1.3:
 		return
-	var from := Vector2(q.x * 0.9, -1.12) if absf(q.x) < 1.8 and absf(q.y) < 0.9 else q + (Vector2(0, 0) - q).normalized() * TRY
+	var from := Vector2(q.x * 0.9, _behind) if absf(q.x) < 1.8 and absf(q.y) < Kitchen.TABLE.y + 0.16 else q + (Vector2(0, 0) - q).normalized() * TRY
 	c.place = from
 	await get_tree().process_frame
 
