@@ -6,7 +6,7 @@ extends Node3D
 ## Somebody asks for one of its dishes again: it opens there where it hangs. At the left the dish and who asks for it, at the right
 ## roughly what went in, one to three of each. No steps, nothing to tick off: how it is made, the cook knows.
 
-const AT := Vector3(-1.4775, 1.77, -0.3225)     # the peg, on the cut corner of the column that looks to the cooks
+const AT := Vector3(-1.4775, 1.97, -0.3225)     # the peg, on the cut corner of the column that looks to the cooks. High enough to strew tea into the pot below it
 const FACES := PI * 0.75                        # to the cooks behind the counter
 const SIZE := Vector3(0.216, 0.306, 0.040)
 const DROP := 0.085                             # from the peg to the top of the book

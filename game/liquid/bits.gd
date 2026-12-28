@@ -59,7 +59,7 @@ var _flying: Array[Bit] = []
 var _lying: Array[Bit] = []      # on the table or the ground
 var _rows: Array = [[], [], [], []]      # who stands where in the picture. Only those who moved are written anew
 var _mm: Array[MultiMesh] = []
-var _beat := 0
+var _beats := {}                 # vessel id -> how often it had its turn. One count for all would miss every sixth turn for good, with two pots on
 var _rng := RandomNumberGenerator.new()
 
 
@@ -365,7 +365,7 @@ func swim(v: Item, brew: Brew, dt: float, wild: bool) -> void:
 			b.age += dt
 	_agree(v, brew)
 	mine = _in.get(v.id, [])
-	_beat += 1
+	_beats[v.id] = int(_beats.get(v.id, 0)) + 1
 	_swim(v, mine, dt, wild)
 	for i in range(mine.size() - 1, -1, -1):
 		var b: Bit = mine[i]
@@ -452,15 +452,16 @@ func _swim(v: Item, mine: Array, dt: float, wild: bool) -> void:
 	var bobs := 0.0012 * (0.4 + top.alive * 2.2)
 	var c: Color = f.shown if f else liquids.brews[v.id].colour()
 	var laid := PackedVector4Array()
-	if _beat % 6 == 0 and not things.is_empty():
+	var beat: int = _beats[v.id]
+	if beat % 6 == 0 and not things.is_empty():
 		_take_turns(mine, wide, dt * 6.0)
 	for i in n:
 		var b: Bit = mine[i]
 		if b.falls:
 			continue
 		var size := b.size
-		if (i + _beat) % every == 0:
-			_look(b, mine, f, wide, calm, soft, (i + _beat) / every % 5 == 0 or b.close.is_empty())
+		if (i + beat) % every == 0:
+			_look(b, mine, f, wide, calm, soft, (i + beat) / every % 5 == 0 or b.close.is_empty())
 		var g := b.go
 		var u := b.v
 		g = Vector2(g.x * round_.x - g.y * round_.y, g.x * round_.y + g.y * round_.x)
@@ -761,6 +762,7 @@ func leave(home: int) -> void:
 		else:
 			_gone(b)
 	_in.erase(home)
+	_beats.erase(home)
 
 
 func any_in(home: int) -> bool:
