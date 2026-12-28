@@ -106,6 +106,7 @@ var hasty := false               # don't, although it is the real game: for pict
 var warm := Warm.new()
 var _cover: ColorRect
 var _bar: ColorRect
+var _covered := 0
 
 
 func warming() -> bool:
@@ -113,6 +114,7 @@ func warming() -> bool:
 
 
 func _cover_up() -> void:
+	_covered = Time.get_ticks_msec()
 	_cover = ColorRect.new()
 	_cover.color = ProjectSettings.get_setting("application/boot_splash/bg_color")
 	_cover.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -146,16 +148,19 @@ func _uncover() -> void:
 ## until there are no more than so many paints left that this cart needs
 func _paint_until(all: bool) -> void:
 	var from := maxi(warm.left() if all else warm.waiting(), 1)
-	var since := 0.0
 	warm.hurry = true
 	while (warm.left() if all else warm.waiting()) > 0:
 		await get_tree().process_frame
-		since += get_process_delta_time()
-		if since > 0.5:
-			var room := _cover.size
-			_bar.size = Vector2(room.x * 0.16 * (1.0 - float(warm.left() if all else warm.waiting()) / from), maxf(2.0, room.y * 0.006))
-			_bar.position = Vector2(room.x * 0.42, room.y * 0.92)
+		_so_far(1.0 - float(warm.left() if all else warm.waiting()) / from)
 	warm.hurry = false
+
+
+## the line on the cover, only when it takes long
+func _so_far(share: float) -> void:
+	if Time.get_ticks_msec() - _covered > 500:
+		var room := _cover.size
+		_bar.size = Vector2(room.x * 0.16 * share, maxf(2.0, room.y * 0.006))
+		_bar.position = Vector2(room.x * 0.42, room.y * 0.92)
 
 
 ## The menu opens as soon as everything in its picture is ready. The other paints follow behind it, see core/warm.gd
@@ -169,13 +174,6 @@ func _warm_up() -> void:
 	if paints:
 		view.view.render_target_update_mode = SubViewport.UPDATE_DISABLED     # or everything in it would be prepared in one single picture
 		await get_tree().process_frame
-		warm.add(Warm.seen(world, title_cam))
-		warm.go()
-		await _paint_until(true)
-		warm.add_rest()
-		if prepare:
-			await _paint_until(true)
-		view.view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var hands: Array[Node3D] = []
 	for s: String in ["right", "left"]:
 		var h: Node3D = load("res://assets/hands/hand_%s.glb" % s).instantiate()
@@ -189,6 +187,16 @@ func _warm_up() -> void:
 			f.position = Vector3(hands.size() * 0.4 - 2.5, 0.1, 4.8)      # in the title picture
 			world.add_child(f)
 			hands.append(f)
+	if paints:
+		await get_tree().process_frame                        # they stand where they belong now
+		view.view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		await warm.unveil(world, title_cam, _so_far)
+		warm.add_rest()
+		warm.go()
+		if prepare:
+			view.view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			await _paint_until(true)
+			view.view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	for i in 3:
 		await get_tree().process_frame
 	for h in hands:
@@ -205,6 +213,11 @@ func _paints_first() -> void:
 	view.view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	await _paint_until(false)
 	view.view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var c := kitchen.my_cook()
+	if c:                                                     # what the cook sees first
+		c.camera.make_current()
+		view.use_camera(c.camera)
+		await warm.unveil(world, c.camera, _so_far)
 	_uncover()
 
 

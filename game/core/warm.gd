@@ -2,7 +2,7 @@ class_name Warm
 extends Node
 ## Everything that is painted is painted once, very small and unseen, before somebody sees it: the graphics card prepares each kind of
 ## paint the first time it needs it, and nobody shall wait for that in the middle of cooking. The card remembers it for the next start.
-## The start only waits for what stands in the title picture. The rest follows behind the menu, a little in every picture, and only
+## The start only waits for what stands in the title picture, see unveil(). The rest follows behind the menu, a little in every picture, and only
 ## whoever begins to cook before that is done waits for what this cart needs (main.gd). What comes to the cart later is painted when it
 ## comes. It finds the shaders by itself; core/paints.gd says how each one is used, a new one without a line there is painted every way.
 
@@ -81,63 +81,34 @@ func _ready() -> void:
 	_cube.size = Vector3.ONE * 0.2
 
 
-## how the paints in this picture are used, from what stands before the camera now
-static func seen(root: Node, cam: Camera3D) -> Array[Step]:
-	var out: Array[Step] = []
-	var had := {}
-	var key: Array[SpotLight3D] = []
-	var lamps: Array[OmniLight3D] = []
-	for l: Node in root.find_children("*", "SpotLight3D", true, false):
-		key.append(l)
-	for l: Node in root.find_children("*", "OmniLight3D", true, false):
-		if (l as Node3D).is_visible_in_tree():
-			lamps.append(l)
+## The picture behind the cover, a few things at a time, so that it never stands still for long: at first nothing of it is drawn, then
+## one after another comes, faster as long as it goes quickly. These are the real things in their real light, so what this picture
+## needs is ready after it, without anybody having to guess how each paint is used. told(share) is called after every step.
+func unveil(root: Node, cam: Camera3D, told := Callable()) -> void:
+	var near := []
+	var far := []
 	var planes := cam.get_frustum()
 	for n: Node in root.find_children("*", "GeometryInstance3D", true, false):
 		var g := n as GeometryInstance3D
-		if not g.is_visible_in_tree():
-			continue
-		var box := g.global_transform * g.get_aabb()
-		if g.extra_cull_margin < 1000.0 and planes.any(func(p: Plane) -> bool: return p.is_point_over(box.get_support(-p.normal))):
-			continue
-		var way := MANY if g is MultiMeshInstance3D or g is CPUParticles3D else 0
-		if lamps.any(func(l: OmniLight3D) -> bool: return l.light_cull_mask & g.layers and _off(box, l.global_position) < l.omni_range):
-			way |= LAMP
-		if key.any(func(l: SpotLight3D) -> bool: return l.light_cull_mask & g.layers and _off(box, l.global_position) < l.spot_range):
-			way |= KEY
-		if g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-			way |= THROWS
-		for m in _materials(g):
-			while m:
-				var s := m as ShaderMaterial
-				if s and s.shader and s.shader.resource_path and not had.has([s.shader, way]):
-					had[[s.shader, way]] = true
-					var x := Step.new()
-					x.file = s.shader.resource_path
-					x.way = way
-					out.append(x)
-				m = m.next_pass
-	return out
-
-
-static func _off(b: AABB, p: Vector3) -> float:
-	return p.clamp(b.position, b.end).distance_to(p)
-
-
-static func _materials(g: GeometryInstance3D) -> Array[Material]:
-	var out: Array[Material] = [g.material_overlay]
-	if g.material_override:
-		out.append(g.material_override)
-		return out
-	var mesh: Mesh = null
-	if g is MeshInstance3D:
-		mesh = g.mesh
-	elif g is MultiMeshInstance3D and g.multimesh:
-		mesh = g.multimesh.mesh
-	for i in mesh.get_surface_count() if mesh else 0:
-		var own: Material = (g as MeshInstance3D).get_surface_override_material(i) if g is MeshInstance3D else null
-		out.append(own if own else mesh.surface_get_material(i))
-	return out
+		if g.is_visible_in_tree():
+			var box := g.global_transform * g.get_aabb()
+			var out := g.extra_cull_margin < 1000.0 and planes.any(func(p: Plane) -> bool: return p.is_point_over(box.get_support(-p.normal)))
+			(far if out else near).append(g)
+			RenderingServer.instance_set_layer_mask(g.get_instance(), 0)
+	near.append_array(far)                                    # what is not in the picture may still throw a shadow into it
+	var much := 1
+	var i := 0
+	while i < near.size():
+		for k in mini(much, near.size() - i):
+			var g: Variant = near[i]                          # may be gone by now
+			if is_instance_valid(g):
+				RenderingServer.instance_set_layer_mask(g.get_instance(), g.layers)
+			i += 1
+		var t := _now()
+		await RenderingServer.frame_post_draw
+		much = 1 if _now() - t > SLOW * 3.0 else mini(much * 2, MOST if i < near.size() - far.size() else MOST * 6)
+		if told:
+			told.call(float(i) / near.size())
 
 
 func add(some: Array[Step]) -> void:
