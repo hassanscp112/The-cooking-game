@@ -28,7 +28,9 @@ const LATE := 200.0                        # who waits so long for its food nods
 const FAR := 7.0                           # metres from the eyes: nobody sees any more whether it throws a shade,
 const CALM := 3.2                          # and whether somebody who only sits there moves in every picture or in every other one
 const FORWARD := 0.34                      # as far as it bends to take something
-const BEFORE := 1.10                       # so far in front of the counter it stands (z)
+static var BEFORE: float:                    # so far in front of the counter it stands (z)
+	get:
+		return Places.front("before")
 
 var number := 0                            # the same for all players
 var kind := ""                             # which figure, see figure.gd

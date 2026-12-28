@@ -302,7 +302,9 @@ func _lighting() -> void:
 	m.coals.empty()
 	var b: Item = k.thing(Manqal.FIRST + Manqal.BRAND)
 	check("it lies in the camp fire", b.global_position.distance_to(Clearing.FIRE) < 0.8 and b.shelved)
-	await stand(0.62, 2.75, b.global_position)
+	var foot := Vector2(b.global_position.x, b.global_position.z)
+	foot += (foot - Vector2(Clearing.FIRE.x, Clearing.FIRE.z)).normalized() * 0.65
+	await stand(foot.x, foot.y, b.global_position)
 	await click()
 	await wait(0.8)
 	check("takes it out", f.hand().held == b and b.burns())
@@ -827,7 +829,10 @@ func _moved() -> void:
 	check("the sumac stands on the board", absf(sumac.global_position.y - m.board.top) < 0.02 and m.board.gap(Vector2(sumac.global_position.x, sumac.global_position.z)) == 0.0, m.to_local(sumac.global_position))
 	check("and belongs there", sumac.home.origin.distance_to(sumac.global_position) < 0.03, sumac.home.origin)
 	check("the charcoal is on the shelf", absf(m.to_local(coal.global_position).y - Manqal.SHELF) < 0.03, m.to_local(coal.global_position))
-	check("the heat went with it", m.heat_at(m.global_transform * Vector3(0.3, 0.2, 0)) > 0.3 and m.heat_at(old * Vector3(0.75, 0.2, 0)) == 0.0, m.heat_at(old * Vector3(0.75, 0.2, 0)))
+	var end := old * Vector3(0.75, 0.2, 0)                     # where it doesn't stand any more: the end it moved away from
+	if end.distance_to(m.global_position) < (old * Vector3(-0.75, 0.2, 0)).distance_to(m.global_position):
+		end = old * Vector3(-0.75, 0.2, 0)
+	check("the heat went with it", m.heat_at(m.global_transform * Vector3(0.3, 0.2, 0)) > 0.3 and m.heat_at(end) == 0.0, m.heat_at(end))
 	check("nobody walks through it, and nothing stays behind", k.blocks.size() == blocks and k.tables.count(m.board) == 1, [k.blocks.size(), blocks])
 	await at_manqal(m.place_of(m.slot_of(Manqal.iron(1))) * Vector3(0, 0, -0.1))
 	check("one works at it as before", f.job == "turn", f.job)
@@ -1029,7 +1034,7 @@ func _a_guest() -> void:
 	var w := part().wraps
 	var guests: Node = k.get_node("Guests")
 	guests.coming = false
-	var bread: Item = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(0.3, Kitchen.TOP + 0.008, 0.47)))
+	var bread: Item = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(0.5, Kitchen.TOP + 0.008, Places.front("bowls"))))
 	var from := Meat.new()
 	add_child(from)
 	from.made(Manqal.first_mix().copy().take(300.0), 240.0)
@@ -1046,7 +1051,10 @@ func _a_guest() -> void:
 	while not who._holding and secs < 50.0:
 		await wait(0.25)
 		secs += 0.25
-	check("a traveler takes the bread", who._holding and who.bowl == bread, who.state)
+		for t2: Traveler in guests.who.values():            # some come in a group, and it may be a friend of theirs who fetches it
+			if t2._holding and t2.bowl == bread:
+				who = t2
+	check("a traveler takes the bread", who._holding and who.bowl == bread, [who.kind, who.state])
 	if not who._holding:
 		return
 	await wait(1.0)

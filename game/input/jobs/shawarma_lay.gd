@@ -21,7 +21,14 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	_w = f.cook.kitchen.get_node_or_null("Shawarma")
 	if _w == null or not (_w.is_mine(held) or held is Slices) or not _w.beside(hit.collider) or _w.seat_of(hit.collider):
 		return null
-	return held if _w.home_of(held, hit.position) != null else null
+	var to: Variant = _w.home_of(held, hit.position)
+	return held if to != null and (held is Slices or _reaches(to.origin)) else null
+
+
+## from the far side of a spit an arm would go right through it: there the knife is put down where you point, like anything else
+func _reaches(to: Vector3) -> bool:
+	var from := f.cook.shoulder(f.hand().side)
+	return f.cook.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to + Vector3.UP * 0.12, 1)).is_empty()
 
 
 func begin(on: Item, at: Vector3) -> void:

@@ -11,9 +11,9 @@ const FRONT := 0.28              # and never closer in front of you, where you w
 const FAR := 0.75                # further away than this, and it comes after you
 const FAR_NAP := 1.2             # when it has lain down, it lets you go a little further
 const ARM := 1.50                # so far away you can still pet it, FlatHands.REACH and a bit less
-const NEAR_EDGE := 0.56          # its favourite line along your side of the counter
-const START := Vector2(-0.06, 0.25)          # behind the pot, between its lid and the breads: from everywhere at the counter you see it there, and it hides nothing
-const SERVED := Rect2(-0.85, 0.38, 1.65, 0.36)              # here the travelers take their bowls and lay their coins, and behind it are the slips
+static var NEAR_EDGE := Kitchen.TABLE.y - 0.18      # its favourite line along your side of the counter
+const START := Vector2(-1.02, 0.24)          # beside the jar of coins, where no bowl is put down: from everywhere at the counter you see it there, and it hides nothing
+static var SERVED := Rect2(-0.85, Places.front("served"), 1.65, Kitchen.TABLE.y - Places.front("served"))              # here the travelers take their bowls and lay their coins, and behind it are the slips
 const PILE := Rect2(0.23, -0.25, 0.22, 0.48)                # from the hot iron plate: here the burgers are piled up
 const CHOPS := Rect2(-0.16, 0.17, 0.36, 0.35)               # from every board: here goes what was cut
 const BROAD := 0.10              # so far around its middle it takes up room
@@ -344,7 +344,7 @@ func _something_else(c: Cook) -> void:
 
 ## mostly up at a cook; or at a hand, at what lies there, at a traveler, at the fire, at nothing
 func _something() -> Array:
-	var many := [[0, ""], [0, ""], [Clearing.FIRE + Vector3.UP * 0.7, "spot"]]
+	var many := [[0, ""], [0, ""], [Clearing.CAMP + Vector3.UP * 0.7, "spot"]]
 	var c := friend()
 	if c and c.head.distance_to(kit.position) < 3.0:
 		for i in 5:

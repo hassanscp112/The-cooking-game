@@ -8,7 +8,6 @@ extends Node3D
 
 const FIRST := 38830                     # numbers of the irons
 const MANY := 4
-const JAR := Vector3(1.605, Kitchen.TOP, -0.080)      # where it stands at first
 const STARTS := 0.030                    # metres from the handle to the first piece
 const ENDS := 0.425                      # and to the end of the last one
 const WIDEST := 0.105                    # a longer piece doesn't stay on it
@@ -58,7 +57,7 @@ func _ready() -> void:
 	jar.kitchen = kitchen
 	jar.collision_layer = 1
 	jar.collision_mask = 0
-	jar.position = JAR
+	jar.transform = Places.on_counter("irons")
 	var m := MeshInstance3D.new()
 	m.mesh = Seafood._mesh("Skewer_Jar")
 	m.material_override = Paint.mat(Seafood.SHEET)

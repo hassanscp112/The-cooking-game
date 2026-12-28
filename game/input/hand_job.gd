@@ -118,6 +118,12 @@ func work_at() -> Vector3:
 	return Vector3.ZERO
 
 
+## Where you have to stand for it (x and z in the world), or null: anywhere. You take the step or two by yourself: nobody gets an arm straight into
+## an oven from beside it
+func stands() -> Variant:
+	return null
+
+
 ## how near your head comes to it, metres. More, and you see all of a long pour
 func near() -> float:
 	return 0.5
@@ -130,6 +136,22 @@ func elbows() -> float:
 
 ## both hands keep their hold now, as they have it: in a stroke they don't turn round on the handle, even where that would be easier
 func sure() -> bool:
+	return false
+
+
+## true: it needs a place to swing. Not on food that still lies in its crate at the pantry: there the blade would go through the wood.
+## The other hand takes that food instead
+func needs_room() -> bool:
+	return false
+
+
+## true: it goes through a mouth hardly wider than what you hold, and knows its way in there: nobody pushes the hand aside
+func knows_its_way() -> bool:
+	return false
+
+
+## for now what is in the hand stays in it as it was taken, because there is no room to turn it to how it is carried
+func as_taken() -> bool:
 	return false
 
 

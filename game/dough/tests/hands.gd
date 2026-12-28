@@ -20,7 +20,10 @@ func _ready() -> void:
 	RenderingServer.render_loop_enabled = false
 	main.start()
 	await get_tree().create_timer(1.0).timeout
-	for what: String in (Array(a.slice(1)) if a.size() > 1 else ALL):
+	var some := Array(a.slice(1))
+	trace = "trace" in some
+	some.erase("trace")
+	for what: String in (some if some else ALL):
 		await _motion(what)
 	if check:
 		print("HANDS CHECKED: %d faults" % _faults)
@@ -172,12 +175,12 @@ func _motion(what: String) -> void:
 				secs = 0.5
 			else:
 				st.wound(b, 110.0, 0.42)
-				c.place = Vector2(0.12, 3.05)
+				c.place = OnTable.by("fire", Vector2(0.12, 3.05))
 				spot = Clearing.FIRE + Vector3.UP * 0.28
 				move = "side"
 				if what != "twirl":
-					spot = st.place_by_fire(Vector3(-0.45, 0, 3.5)).origin
-					c.yaw = PI
+					spot = st.place_by_fire(OnTable.beside("fire", Vector3(-0.45, 0, 3.5))).origin
+					c.yaw = 0.0
 					spot.y = 0.0
 				if what == "spin":
 					k.release(f.hand())
@@ -206,7 +209,7 @@ func _motion(what: String) -> void:
 			_thing("dough").global_position = Places.on_table("end_left", 0.39, 0.20)
 			spot = on.global_position
 			press = false
-	c.yaw = PI if what in ["twirl", "stand", "spin"] else c.table_yaw()
+	c.yaw = 0.0 if what in ["twirl", "stand", "spin"] else c.table_yaw()
 	c.lean_to = Vector3.INF
 	await _wait(0.5)
 	for i in 24:

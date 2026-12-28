@@ -43,6 +43,10 @@ var news_age := 0.0
 var tag: Label3D
 
 
+## tests written for the camp until 0.16 put the cooks where they began then
+static var seats := []
+
+
 func setup(k: Kitchen, who: int, at_seat: int, is_local: bool) -> void:
 	kitchen = k
 	peer = who
@@ -52,7 +56,8 @@ func setup(k: Kitchen, who: int, at_seat: int, is_local: bool) -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	sleeve = Paint.mat("res://assets/hands/hand.png").duplicate()
 	sleeve.set_shader_parameter("band", COLORS[seat % 4])
-	var s: Array = [[Vector2(0.0, -1.10), PI], [Vector2(0.0, 1.10), 0.0], [Vector2(0.95, -1.10), PI], [Vector2(-0.95, 1.10), 0.0]][seat % 4]
+	var z := Kitchen.TABLE.y + 0.36
+	var s: Array = (seats if seats else [[Vector2(0.0, -z), PI], [Vector2(-0.95, -z), PI], [Vector2(0.95, -z), PI], [Vector2(-0.95, z), 0.0]])[seat % 4]
 	place = s[0]
 	yaw = s[1]
 	stride.feet = Clearing.high(place)

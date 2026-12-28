@@ -11,7 +11,7 @@ import draw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "..", "game", "labels")
-SHEET = (1024, 512)
+SHEET = (1024, 640)
 # name: picture, word, how it is laid out (over: the picture above the word, beside: left of it), size in metres, how it is made, dots for a metre
 #   burnt: a hot iron, scorched all round. cut: a knife or chisel, nothing else. pressed: into the wet clay with a thumb
 STATIONS = {
@@ -28,6 +28,8 @@ STATIONS = {
     "kebab": ("kebab", "KEBAB", "over", (0.33, 0.30), "cut", 400),
     "fish": ("fish", "FISH", "over", (0.165, 0.20), "burnt", 640),
     "meat": ("sheep", "MEAT", "over", (0.34, 0.40), "burnt", 380),
+    "chop": ("cleaver", "CHOP", "beside", (0.54, 0.160), "cut", 400),
+    "pans": ("pan", "PANS", "beside", (0.54, 0.160), "cut", 400),
     "cut": ("cleaver", "CUT", "beside", (0.52, 0.17), "burnt", 400),
 }
 THINGS = {
@@ -45,7 +47,7 @@ THINGS = {
     "flour": ("ear", "FLOUR", "over", (0.17, 0.15), "burnt", 700),
 }
 BEVEL = {"burnt": 0.004, "cut": 0.006, "pressed": 0.014}       # metres from the edge of a cut to its floor
-BROAD = {"mince": 1.25, "dough": 1.25, "cleaver": 1.25, "kebab": 1.45, "fish": 1.15}      # pictures that may be wider than high
+BROAD = {"mince": 1.25, "dough": 1.25, "cleaver": 1.25, "pan": 1.25, "kebab": 1.45, "fish": 1.15}      # pictures that may be wider than high
 FINE = 3
 
 

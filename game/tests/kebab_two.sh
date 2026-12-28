@@ -4,6 +4,7 @@
 # serves the bread at last. A third comes when it is all done. Then all three must have the same meat everywhere.
 #      tests/kebab_two.sh      (about 65 seconds, needs the port for itself)
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=$(mktemp -d)
 END=$(($(date +%s) + 66))
 BREAD=0; [ -e dough/flatbread.gd ] && BREAD=1

@@ -14,7 +14,7 @@ signal left(thing: Item, from: Item, into: Item)                # fell over the 
 
 const SEND := 1.0 / 25.0
 const TOP := 1.0                                     # height of the cart's counter
-const TABLE := Vector2(1.72, 0.74)                   # half sizes. There may be more tables: ask table_at() and top_at()
+static var TABLE := Vector2(1.72, 0.37)              # half sizes. There may be more tables: ask table_at() and top_at()
 
 var items: Array[Item] = []
 var by_id := {}                                      # the same things by their number; numbers may have gaps
@@ -62,8 +62,13 @@ var strips: Array[Rect2] = []                             # x and z, on a table:
 
 
 func _ready() -> void:
+	tables[0].half = TABLE                               # a check may have chosen the wide cart since this was made
+	if TABLE.y < 0.5:
+		tables[0].feet = [Rect2(-2.32, -0.26, 0.62, 0.52)]        # the thin cart's shafts and the bar between them: one walks round them, not through
 	shades.kitchen = self
 	add_child(shades)
+	for t: String in Places.TALL if Places.other.is_empty() else []:
+		bring_table(t)
 	_lay_table()
 	for p: String in PARTS:
 		bring_part(p)
@@ -190,22 +195,28 @@ func _lay_table() -> void:
 		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(px, TOP + 0.002 + py, pz))
 	var at := func(what: String, up := 0.0) -> Transform3D: return Places.on_counter(what, 0.002 + up)
 	var bread: Vector3 = Places.spot("basket")
+	var piled := 0.040 if Places.other.is_empty() else 0.0     # one bowl stands in another
 	var nuts: Vector3 = Places.spot("walnuts")
 	# only things you can already do something with: the rest of the kitchen comes with its own step. The second pot and board: counter/
 	var plan := [
 		["board", at.call("board")],
 		["pot", at.call("pot", Embers.TALL)], ["jug", at.call("jug")], ["jug", at.call("jug_2")], ["lid", at.call("lid")],
 		["ladle", Transform3D(Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(Places.spot("ladle").x, TOP + 0.052, Places.spot("ladle").y))],      # hangs at the tripod
-		["bowl", at.call("walnuts")], ["bowl", at.call("bowl_4")],
+		["bowl", at.call("walnuts")], ["bowl", at.call("bowl_4", piled)],
 		["basket", at.call("basket")], ["loaf_1", t.call(bread.x - 0.08, bread.y - 0.02, 20, 0.02)], ["loaf_2", t.call(bread.x + 0.10, bread.y + 0.02, 80, 0.02)],
 		["knife", ToolRest.home("knife")],
 	]
-	var bowls := [["bowl", at.call("bowl_1")], ["bowl", at.call("bowl_2")], ["bowl", at.call("bowl_3")]]
+	var bowls := [["bowl", at.call("bowl_1")], ["bowl", at.call("bowl_2")], ["bowl", at.call("bowl_3", piled)]]
 	for k in 8:
 		var a := TAU * k / 8.0
 		var r := 0.030 if k % 2 else 0.018
 		plan.append(["walnut", t.call(nuts.x + cos(a) * r, nuts.y + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
-	if loose:
+	if loose and Places.other.is_empty():
+		var c := func(side: float, off: float, turn := 0.0) -> Transform3D:      # on the cutting table and its first board
+			return Transform3D(Basis(Vector3.UP, deg_to_rad(turn) + Places.line("cutting")[1]), Places.on_table("cutting", side, off, TOP + 0.002 + (0.034 if absf(side - 0.31) < 0.28 and off < 0.0 else 0.0)))
+		plan += [["carrot", c.call(0.31, -0.20, 82)], ["carrot", c.call(-0.16, 0.20, 84)], ["carrot", c.call(-0.16, 0.27, 90)], ["onion", c.call(0.70, -0.20, 40)], ["onion", c.call(0.79, -0.24, 160)],
+			["mushroom", c.call(0.65, -0.09)], ["mushroom", c.call(0.76, -0.10, 130)], ["mushroom", c.call(0.85, -0.09, 230)], ["meat", c.call(-0.38, 0.24, 70)]]
+	elif loose:
 		plan += [
 			["carrot", t.call(-0.42, -0.46, 82, 0.034)], ["carrot", t.call(-0.86, 0.24, -84)], ["carrot", t.call(-0.84, 0.32, -90)],
 			["onion", t.call(-0.64, 0.24, 40)], ["onion", t.call(-0.60, 0.34, 160)],
@@ -334,6 +345,7 @@ func having(word: String) -> Array:
 
 
 func _changed() -> void:
+	comings += 1
 	_lists.clear()
 	_said.clear()
 	_loose_at = -1
@@ -384,6 +396,9 @@ func who(can: StringName) -> Array:
 	return _who[can]
 
 
+## Counts every thing that comes or goes. Whoever keeps a list of things asks this, not how many there are:
+## one gone and one new in the same moment is the same number, and the list holds something that is gone
+var comings := 0
 var _lists := {}
 var _said := {}
 var _loose: Array[Item] = []
@@ -524,7 +539,7 @@ func riders(it: Item) -> Array[Item]:
 	if not it.card.solid[0].has("wall") and not it.card.has("tray"):
 		return out
 	var first: Dictionary = it.card.solid[0]
-	var far: float = float(first.wall[-1][0]) + float(first.wall[-1][1]) + 0.06 if first.has("wall") else (it.card.tray as Vector3).length() + 0.07
+	var far: float = float(first.wall[-1][0]) + float(first.wall[-1][1]) + 0.06 if first.has("wall") else (it.card.tray as Vector3).length() + float(it.card.get("heaped", 0.07))
 	var at := it.global_position
 	far *= far
 	for o in items:
@@ -543,7 +558,8 @@ func _lies_in(it: Item, o: Item) -> bool:
 		var lean := 0.02 if o.card.solid[-1].has("bar") else 0.0      # a ladle that lies across it, its bowl on the rim
 		return Vector2(p.x, p.z).length() < float(w[0]) + lean and p.y > -0.01 and p.y < float(w[1]) + 0.05 + lean
 	var t: Vector3 = it.card.tray
-	return absf(p.x) < t.x and absf(p.z) < t.z and p.y > t.y - 0.01 and p.y < t.y + 0.06
+	var lip := 0.012 if it.card.has("heaped") else 0.0         # what leans on the edge of a tray comes along
+	return absf(p.x) < t.x + lip and absf(p.z) < t.z + lip and p.y > t.y - 0.01 and p.y < t.y + float(it.card.get("heaped", 0.06))
 
 
 ## the vessel whose opening this point is over (or in), if any. Of two that stand in each other the upper one
@@ -684,31 +700,31 @@ func grab(h: Hand, it: Item, g: Transform3D) -> void:
 		_ask_hold.rpc_id(1, h.number, it.id, g, _ids(it.cargo))
 
 
-## the hand takes another grip on what it already holds
-func shift(h: Hand, g: Transform3D, secs: float) -> void:
+## the hand takes another grip on what it already holds. `turns`: the hand stays, the thing turns in it
+func shift(h: Hand, g: Transform3D, secs: float, turns := false) -> void:
 	if Glide.lost(g, "the hand that wanders"):
 		return
 	if h.held == null or g.is_equal_approx(h.use):
 		return
-	h.shift(g, secs)
+	h.shift(g, secs, turns)
 	if host():
-		_say_shift.rpc(me(), h.number, g, secs)
+		_say_shift.rpc(me(), h.number, g, secs, turns)
 	elif linked():
-		_ask_shift.rpc_id(1, h.number, g, secs)
+		_ask_shift.rpc_id(1, h.number, g, secs, turns)
 
 
 @rpc("any_peer", "reliable")
-func _ask_shift(n: int, g: Transform3D, secs: float) -> void:
+func _ask_shift(n: int, g: Transform3D, secs: float, turns: bool) -> void:
 	var who := multiplayer.get_remote_sender_id()
 	if host() and cooks.has(who) and n >= 0 and n <= 1 and g.is_finite():
-		cooks[who].hands[n].shift(g, secs)
-		_say_shift.rpc(who, n, g, secs)
+		cooks[who].hands[n].shift(g, secs, turns)
+		_say_shift.rpc(who, n, g, secs, turns)
 
 
 @rpc("authority", "reliable")
-func _say_shift(who: int, n: int, g: Transform3D, secs: float) -> void:
+func _say_shift(who: int, n: int, g: Transform3D, secs: float, turns: bool) -> void:
 	if who != me() and cooks.has(who):
-		cooks[who].hands[n].shift(g, secs)
+		cooks[who].hands[n].shift(g, secs, turns)
 
 
 func release(h: Hand) -> void:
@@ -872,7 +888,7 @@ func hands_news(c: Cook) -> PackedByteArray:
 	for h in c.hands:
 		_put_place(b, h.aim)
 		b.put_u8(int(clampf(h.squeeze, 0, 1) * 15) | int(clampf(h.push, 0, 1) * 15) << 4)
-		b.put_u8(Hand.MOODS.find("busy" if flat and flat.busy(h) else h.mood))
+		b.put_u8(Hand.MOODS.find("busy" if flat and flat.busy(h) else h.mood) | (128 if c.stride.walks() else 0))
 	return b.data_array
 
 
@@ -891,13 +907,15 @@ func _hear_hands(data: PackedByteArray) -> void:
 static func read_hands(data: PackedByteArray) -> Dictionary:
 	var b := StreamPeerBuffer.new()
 	b.data_array = data
-	var n := {head = Vector3(b.get_float(), b.get_float(), b.get_float()), yaw = b.get_half(), pitch = b.get_half(), air = b.get_half(), aim = [], squeeze = [], push = [], mood = []}
+	var n := {head = Vector3(b.get_float(), b.get_float(), b.get_float()), yaw = b.get_half(), pitch = b.get_half(), air = b.get_half(), aim = [], squeeze = [], push = [], mood = [], walks = false}
 	for k in 2:
 		n.aim.append(_get_place(b))
 		var s := b.get_u8()
 		n.squeeze.append((s & 15) / 15.0)
 		n.push.append((s >> 4) / 15.0)
-		n.mood.append(clampi(b.get_u8(), 0, Hand.MOODS.size() - 1))
+		var m := b.get_u8()
+		n.walks = m > 127                                    # with its own feet, not pushed by somebody
+		n.mood.append(clampi(m & 127, 0, Hand.MOODS.size() - 1))
 	return n
 
 

@@ -1,5 +1,6 @@
 """Paints the bodies of the side stations and writes them for the game:
    python tools/stations/make.py TILES_DIR            TILES_DIR: the cart's photo tiles, see tools/cart/photo/make_tiles.py
+   python tools/stations/make.py TILES_DIR kitchen    the bodies of the big kitchen (kitchen.py) into kitchen.glb and kitchen.png instead
 Writes game/stations/stations.glb (one shape per station), stations.png (one picture for all of them) and ground.png (what lies on
 the ground round them). Shapes: shapes.py. The paint is the cart's own and photo scans; what depends on the place (flour, soot, mud,
 moss, stains) is put on afterwards, dot by dot, by where each dot lies on the station."""
@@ -17,11 +18,13 @@ from scipy import ndimage
 
 import bake
 import scene as S
+import kitchen
 import shapes
 import shop
 
 OUT = os.path.join(HERE, '..', '..', 'game', 'stations')
-RES = 1536
+NEW = 'kitchen' in sys.argv                                   # the second picture, for what came with the big kitchen
+FILE, FIRST, RES = ('kitchen', 5, 1280) if NEW else ('stations', 0, 1536)      # FIRST: `who` goes on counting where the first picture ends
 TMP = os.environ.get('STATIONS_TMP') or tempfile.mkdtemp()
 _scans = {}
 
@@ -264,7 +267,7 @@ def tell(obs, what):
             e, u, g = t.nodes.new('ShaderNodeEmission'), t.nodes.new('ShaderNodeOutputMaterial'), t.nodes.new('ShaderNodeNewGeometry')
             t.links.new(e.outputs[0], u.inputs[0])
             if what == 'is':
-                e.inputs[0].default_value = ((i + 1) / 16, (KINDS.index(kind) + 1) / 64, 0, 1)
+                e.inputs[0].default_value = ((i + 1 + FIRST) / 16, (KINDS.index(kind) + 1) / 64, 0, 1)
             else:
                 v = t.nodes.new('ShaderNodeVectorMath')
                 v.operation = 'MULTIPLY_ADD'
@@ -298,7 +301,7 @@ def tell(obs, what):
     return a
 
 
-KINDS = ['bark', 'bark_thin', 'rind', 'stump_top', 'splinter', 'fungus', 'clay', 'clay_dark', 'pot_clay', 'linen', 'stone', 'straw', 'oak', 'pale', 'dark', 'ochre', 'iron', 'horn', 'rope', 'thatch', 'rod', 'coil']
+KINDS = ['bark', 'bark_thin', 'rind', 'stump_top', 'splinter', 'fungus', 'clay', 'clay_dark', 'pot_clay', 'linen', 'stone', 'straw', 'oak', 'pale', 'dark', 'ochre', 'iron', 'horn', 'rope', 'thatch', 'rod', 'coil', 'masonry', 'soot']
 
 
 def weather(c, X, H, Z, N, who, kind):
@@ -317,7 +320,7 @@ def weather(c, X, H, Z, N, who, kind):
     # everything that stands on the ground is dirty at its feet, in a ragged line
     foot = (H + .10 * b1 + .05 * b2 + .02 * b3)
     k = ss(.17, .03, foot)
-    low = np.where(is_('stone'), .15, np.where(is_('clay', 'clay_dark'), .85, .75)) * k
+    low = np.where(is_('stone', 'masonry'), .25, np.where(is_('clay', 'clay_dark'), .85, .75)) * k
     out = mix(out, mud, low)
     out *= (1 - .35 * ss(.10, -.02, H))[..., None]
     # --- the stump
@@ -388,15 +391,38 @@ def weather(c, X, H, Z, N, who, kind):
     a = station(4)
     k = ss(.62, .30, H + .12 * b1 + .06 * b2) * (H > .10)
     out = np.where((a & ~is_('thatch', 'horn'))[..., None], mix(out, hexed('4A3A2A') * (.6 + 1.2 * grey(mud))[..., None], .45 * k), out)
+    # --- the knives' trunk: cuts from many years, darker where wet things lay
+    a = station(6) & is_('pale') & (N[..., 1] > .8)
+    k = np.maximum(ss(.92, .99, noise(X * .16 + Z, Z * .25 - X * .1, .007, 71)), ss(.93, .99, noise(X * .3 - Z * .8, Z * .2 + X * .12, .008, 72)))
+    out = np.where(a[..., None], mix(out * np.array([.86, .78, .68]) * (1 + .14 * b1)[..., None], hexed('24170D'), .55 * k + .30 * ss(.15, .6, b1 + .5 * b2)), out)
+    # --- the stoves: soot over each mouth and on the slabs where the coals stand, joints between the slabs
+    a = station(7)
+    k = np.zeros(X.shape)
+    for x, h in ((-.60, .50), (.02, .56), (.64, .52)):
+        k = np.maximum(k, ss(.34, .05, np.abs(X - x) + .25 * np.abs(H - h - .12) + .05 * b1) * ss(.40, .55, H) * (Z < -.2))
+    top = a & is_('stone') & (N[..., 1] > .8)
+    for x, z in ((-.56, -.09), (-.13, .04), (.56, -.12)):
+        k = np.where(top, np.maximum(k, .8 * ss(.27, .10, np.hypot(X - x, Z - z) + .06 * b1)), k)
+    out = np.where((a & is_('stone', 'masonry'))[..., None], mix(out, hexed('17110D') * (.8 + .6 * grey(out))[..., None], .72 * k), out)
+    for x in (-.66, -.27, .19, .66):
+        out = np.where(top[..., None], mix(out, hexed('120C08'), .85 * ss(.0085, .0025, np.abs(X - x + .004 * b1))), out)
+    a = a & is_('masonry') & (N[..., 2] > .3)                # the side nobody works at is green
+    moss = lay('moss_ground', U, V, .6)
+    moss = (grey(moss)[..., None] + (moss - grey(moss)[..., None]) * .55) * np.array([.50, .52, .34])
+    a |= station(8) & is_('bark', 'stone')
+    out = np.where(a[..., None], mix(out, moss, .75 * ss(.0, .40, b1 + .5 * b2 + .25 * ss(.5, .0, H) - .10)), out)
+    # the water trough: wet round its mouth
+    a = station(8) & is_('oak', 'dark')
+    out = np.where(a[..., None], out * (.52 + .2 * ss(-.2, .5, b1))[..., None], out)
     # the joints between the boards one works on
-    for n, joints in ((2, (-.098, .107)), (3, (-.292, -.094, .087, .292)), (4, (-.242, -.006, .230, .493))):
+    for n, joints in ((2, (-.098, .107)), (3, (-.292, -.094, .087, .292)), (4, (-.242, -.006, .230, .493)), (6, (-.125, .137))):
         flat = station(n) & is_('pale', 'oak') & (N[..., 1] > .8) & (H > .85)
         for z in joints:
             out = np.where(flat[..., None], mix(out, hexed('150D08'), .85 * ss(.0085, .0025, np.abs(Z - z + .0015 * b1))), out)
     # lantern panes: bright low in the middle, brown towards the iron
     glass = is_('horn')
     mid = np.zeros(H.shape)
-    for n in range(1, 6):
+    for n in range(1, 9):
         at = glass & station(n)
         if at.any():
             lo, hi = np.percentile(H[at], 2), np.percentile(H[at], 98)
@@ -411,7 +437,7 @@ def weather(c, X, H, Z, N, who, kind):
 def main(tiles):
     os.makedirs(OUT, exist_ok=True)
     S.reset()
-    parts = [f() for f in shapes.ALL]
+    parts = [f() for f in (kitchen if NEW else shapes).ALL]
     for p in parts:
         n = p.tris()
         unseen(p)
@@ -437,6 +463,8 @@ def main(tiles):
         'coil': sm('coil', 'reed_thatch', .3, (1, .8, .5), .5, .5),
         'straw': sm('straw', 'reed_thatch', .22, (1.15, .88, .50), .2, .5),
     }
+    own['masonry'] = sm('masonry', 'stone_wall-field', 1.1, (.92, .86, .78), .6, .6, relief=.9)
+    own['soot'] = sm('soot', 'stone_wall-field', 1.1, (.20, .17, .15), .5, .9)
     names = {m for p in parts for m in p.M}
     mats = bake.paint_mats([n for n in names if n not in own], tiles=tiles)
     real = bake.mode
@@ -450,7 +478,7 @@ def main(tiles):
     bake.mode = mode
     mats.update({k: own[k] for k in names if k in own})
     obs = list(S.place(bpy.context.scene, parts, [], mats).values())
-    pic = bake.bake_group('stations', obs, mats, RES, TMP, True, ('color',), (16,))['color']
+    pic = bake.bake_group(FILE, obs, mats, RES, TMP, True, ('color',), (16,))['color']
     at, to, is_ = (tell(obs, w) for w in ('at', 'to', 'is'))
     np.savez_compressed(os.path.join(TMP, 'facts.npz'), at=at[..., :3], to=to[..., :3], is_=is_[..., :2], seen=is_[..., 3])
     for o in obs:
@@ -464,14 +492,14 @@ def main(tiles):
     for o in obs:
         o.hide_render = False
         o.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'stations.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=False, export_tangents=False, export_animations=False, export_materials='NONE')
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, FILE + '.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=False, export_tangents=False, export_animations=False, export_materials='NONE')
     finish()
 
 
 def finish():
     """the last coat, from what was baked: can be run again alone (argument `coat`, with STATIONS_TMP set)"""
     f = np.load(os.path.join(TMP, 'facts.npz'))
-    c = np.asarray(Image.open(os.path.join(TMP, 'stations_color.png')).convert('RGB'), float) / 255
+    c = np.asarray(Image.open(os.path.join(TMP, FILE + '_color.png')).convert('RGB'), float) / 255
     at, to = (f['at'] - .5) / .2, f['to'] * 2 - 1
     who = np.round(f['is_'][..., 0] * 16).astype(int)
     kind = np.round(f['is_'][..., 1] * 64).astype(int) - 1
@@ -479,7 +507,7 @@ def finish():
     out, glass = weather(c, at[..., 0], at[..., 2], -at[..., 1], N, who, kind)
     out = np.where((who == 0)[..., None], .12, out)
     rgba = np.dstack([out, np.where(glass, 0., 1.)])          # see-through means: this burns
-    Image.fromarray((rgba * 255).round().astype('uint8')).save(os.path.join(OUT, 'stations.png'))
+    Image.fromarray((rgba * 255).round().astype('uint8')).save(os.path.join(OUT, FILE + '.png'))
 
 
 # ------------------------------------------------------------ what lies on the ground round them
@@ -562,7 +590,9 @@ def ground():
 if __name__ == '__main__':
     if sys.argv[1] == 'coat':
         finish()
-        ground()
+        if not NEW:
+            ground()
     else:
         main(sys.argv[1])
-        ground()
+        if not NEW:
+            ground()

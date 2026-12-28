@@ -5,7 +5,7 @@ extends CatGrid
 ## a barrow, a horse, it finds by asking the solid shapes, a few squares in every step of the physics.
 
 const CELL := 0.20
-const FROM := Vector2(-8.8, -5.4)                # the piece of the land they live in: x, z
+const FROM := Vector2(-9.6, -13.6)                # the piece of the land they live in: x, z
 const TO := Vector2(8.0, 10.6)
 const ROOM := 0.13                               # from its middle to anything
 const LOW := 0.10                                # over the ground: lower things it steps over
@@ -73,7 +73,8 @@ func _read_land() -> void:
 				free[Vector2i(x, y)] = true
 	for r: Array in c.circles:
 		_strike(free, Vector2(r[0], r[1]), r[2] + ROOM)
-	_strike(free, Vector2(c.fire[0], c.fire[2]), c.ring + 0.32)
+	for f: Array in [c.fire, c.camp_fire]:
+		_strike(free, Vector2(f[0], f[2]), c.ring + 0.32)
 	_strike(free, Vector2(c.embers[0], c.embers[2]), 0.42)
 	for b: Dictionary in c.bars:
 		var a := Vector2(b.a[0], b.a[2])

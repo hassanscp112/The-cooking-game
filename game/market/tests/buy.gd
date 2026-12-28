@@ -2,7 +2,7 @@ extends "res://evening/tests/save.gd"
 ## Buying in the village by hand, in a shop made of boards (stand_in.gd):
 ##   godot --headless --fixed-fps 60 res://market/tests/buy.tscn
 
-const AT := Vector2(0, -20)
+const AT := Vector2(8.5, 4)
 
 var m: Market
 var s: Stall
@@ -35,6 +35,12 @@ func at(p: Vector3, x := 0.0, z := 0.0) -> void:
 func has_coins(n: int) -> void:
 	e.coins = n
 	e.purse.tell(n)
+
+
+## in the kitchen, and not where the shop stands
+func on_a_table(p: Vector3) -> bool:
+	var t := k.table_at(Vector2(p.x, p.z))
+	return t != null and t.gap(Vector2(p.x, p.z)) < 0.05
 
 
 func on_shelf(id: String) -> Item:
@@ -390,7 +396,7 @@ func _todays_cut() -> void:
 	k.release(f.hand())
 	await wait(0.5)
 	await stand(0.0, 2.0, Vector3(0, 1, 0))
-	check("who forgets it in the shop finds it at the cart", await until(func() -> bool: return is_instance_valid(mine[0]) and mine[0].global_position.distance_to(mine[0].home.origin) < 0.15 and mine[0].home.origin.length() < 2.0, Stall.LEAVES + 6.0), mine[0].global_position if is_instance_valid(mine[0]) else "gone")
+	check("who forgets it in the shop finds it at the cart", await until(func() -> bool: return is_instance_valid(mine[0]) and mine[0].global_position.distance_to(mine[0].home.origin) < 0.15 and on_a_table(mine[0].home.origin), Stall.LEAVES + 6.0), mine[0].global_position if is_instance_valid(mine[0]) else "gone")
 
 
 ## each on its own board, and there it stays. A leg may turn onto its flat side
@@ -454,7 +460,7 @@ func _cut_in_the_basket() -> void:
 	m.kept(had)
 	await wait(0.2)
 	check("they lie on two boards and not on each other", await _lie_still(["cut_lamb_leg", "cut_hen"]))
-	check("and a newer game lays them at the cart", m.keep().cuts.size() == 2 and k.items.filter(func(i: Item) -> bool: return i.kind.begins_with("cut_")).all(func(i: Item) -> bool: return i.global_position.length() < 2.0), m.keep())
+	check("and a newer game lays them at the cart", m.keep().cuts.size() == 2 and k.items.filter(func(i: Item) -> bool: return i.kind.begins_with("cut_")).all(func(i: Item) -> bool: return on_a_table(i.global_position)), m.keep())
 
 
 ## it is cooked like other meat, and whoever likes it pays more

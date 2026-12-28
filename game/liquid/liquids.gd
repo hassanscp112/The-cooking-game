@@ -39,7 +39,7 @@ var bits := Bits.new()
 var embers: Embers
 var sounds := LiquidSounds.new()
 var _vessels: Array[Item] = []
-var _known := Vector2i(-1, -1)      # how many things there are, and the newest
+var _known := -1                     # Kitchen.comings
 var _fires := []                 # whatever else warms a pot: it has heat_under(vessel) -> 0..1. Open coals may also have high(place): how high they lie on the table,
 # and wetted(place, millilitres): true if that fell onto them
 var _solids := []                # whatever stands in a pot like stones: it has displaces(vessel) -> Vector2(millilitres, how high it reaches above the pot's zero)
@@ -138,22 +138,21 @@ func stocked() -> Array:
 
 ## it waits beside the place where you dip it
 func _bucket_place() -> Transform3D:
-	var p := Vector2(0.74, -2.80)                            # beside the way to the stream, clear of the butcher's block
+	var p: Vector2 = Places.ground("trough").at + Vector2(0.95, 0.10)
 	return Transform3D(Basis(Vector3.UP, 0.5), Vector3(p.x, Clearing.high(p) + 0.004, p.y))
 
 
 ## a station has gone, and with it perhaps a fire: nobody may ask that one any more, see Kitchen.drop_part()
 func look_again() -> void:
-	_known = Vector2i(-1, -1)
+	_known = -1
 	_look_round()
 
 
 ## new things on the table?
 func _look_round() -> void:
-	var now := Vector2i(kitchen.items.size(), kitchen.items[-1].id if kitchen.items else -1)
-	if _known == now:
+	if _known == kitchen.comings:
 		return
-	_known = now
+	_known = kitchen.comings
 	_fires = kitchen.get_children().filter(func(n: Node) -> bool: return n.has_method("heat_under"))
 	_solids = kitchen.get_children().filter(func(n: Node) -> bool: return n.has_method("displaces"))
 	_vessels.clear()
@@ -1916,7 +1915,7 @@ func _hear_juice(vessel: int, id: int, kind: String, ml: float) -> void:
 	_given[id] = minf(float(_given.get(id, 0.0)) + ml / (o.mass * JUICE), 1.0)
 	if o.kind.begins_with("cut_"):                         # of today's cut the soup has as much as the meat in it
 		brews[vessel].add({"~cut": Larder.cut_in(o.kind, ml / JUICE) * float(Larder.line(o.kind).gives)}, brews[vessel].heat)
-	brews[vessel].enrich(ml * RICH * float(Brew.KINDS[kind].get("rich", 1.0)))
+	brews[vessel].enrich(ml * RICH * Broths.rich(kind))
 	_show_done(id)
 	if flows.has(vessel):
 		# a cloud of its colour around it, as strong as its juice really is

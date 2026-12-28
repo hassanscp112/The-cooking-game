@@ -3,6 +3,7 @@
 # The host pours three of them, the other carries the kettle and thins one. A third comes when it is all done. Then all three must have the
 # same in every vessel, and the same sugar on the bottoms.      tests/tea_two.sh      (about 40 seconds, needs the port for itself)
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=$(mktemp -d)
 END=$(($(date +%s) + 50))
 play() { timeout 60 godot --headless --max-fps 60 res://tests/soup_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }

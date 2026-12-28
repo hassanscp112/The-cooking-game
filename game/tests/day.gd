@@ -137,7 +137,7 @@ func _picture() -> void:
 	var open := 0
 	for i in 400:
 		open += int(night.sun_at(Vector3(-8.0 + (i % 20) * 0.8, 0.1, 1.5 + (i / 20) * 0.5)) > 0.5)
-	check("sun and shade on the ground", open > 40 and open < 240, open)
+	check("sun and shade on the ground", open > 40 and open < 340, open)        # the camp side is clear now
 
 
 func _lanterns() -> void:

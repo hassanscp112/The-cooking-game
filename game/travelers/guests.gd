@@ -20,7 +20,9 @@ const AGAIN := 120.0                                     # but not more often th
 const STAYS := 60.0                                      # who has had soup waits so long for a glass of tea, or the other way round
 
 ## where one stands at the counter, and where a bowl goes back to. Seats and ways come from the camp, see paths.gd
-const PUT_Z := 0.47
+static var PUT_Z: float:
+	get:
+		return Places.front("bowls")
 
 const FAMILY := 0.28                                     # so many of the grown-ups bring a child along, if there is room for one
 const TWO := 0.35                                        # and so many of those bring two, when there are cooks enough
@@ -351,7 +353,7 @@ func _on_counter() -> Array[int]:
 
 func _stands_there(it: Item) -> bool:
 	var p := it.position
-	return p.z > 0.20 and p.y > 0.9 and absf(p.x) < 1.35 and it.quiet > 0.35 and it.holders.is_empty() and it.inside == null and it.carrier == null and it.basis.y.y > 0.9 and not _left.has(it.id)
+	return p.z > Places.front("served") and p.y > 0.9 and absf(p.x) < 1.35 and it.quiet > 0.35 and it.holders.is_empty() and it.inside == null and it.carrier == null and it.basis.y.y > 0.9 and not _left.has(it.id)
 
 
 ## a loaf in the bread basket isn't served
@@ -507,7 +509,7 @@ func _new(n: int, seat: int, kind: String, parent: Traveler = null) -> Traveler:
 	if not Figure.KINDS.has(kind):                           # a friend with another version of the game
 		kind = Figure.travelers()[0]
 	t.dress(figure.call(kind), kind)
-	t.fire = Clearing.FIRE + Vector3(0, 0.35, 0)
+	t.fire = Clearing.CAMP + Vector3(0, 0.35, 0)
 	t.cook = _nearest_cook.bind(t)
 	t.taken = _on_its_seat.bind(t)
 	t.belongs_on(seat, seats[seat])
@@ -570,7 +572,7 @@ func _on_gathered(n: int) -> void:
 
 
 func _on_pulls(place: Vector2, t: Traveler) -> void:
-	var it: Item = t.feast.get("tray")
+	var it: Variant = t.feast.get("tray")
 	if _boss() and is_instance_valid(it) and Feast.food(kitchen, it):
 		Feast.part(kitchen, it).bite(Feast.food(kitchen, it), place, Feast.WIDE)
 

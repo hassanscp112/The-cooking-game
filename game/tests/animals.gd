@@ -5,6 +5,10 @@ extends "res://tests/moving.gd"
 var n: Animals
 
 
+static var WHEEL := OnTable.by("spit", Vector2(-5.13, 5.16))          # where a cook stands
+const SPOT := Vector3(-5.6, 0, 3.0)                       # free ground
+
+
 func tests() -> Array[Callable]:
 	n = k.get_node_or_null("Animals")
 	if n == null:                                            # see `node` in animals/part.gd
@@ -64,7 +68,7 @@ func _carried() -> void:
 	await wait(1.2)
 	check("both hands take it", c.hands[0].held == a and c.hands[1].held == a, p)
 	check("one in front and one behind", c.hands[0].grip.origin.distance_to(c.hands[1].grip.origin) > 0.4, c.hands[0].grip.origin.distance_to(c.hands[1].grip.origin))
-	await stand(-5.13, 5.16, n.spit().to_global(Vector3(0, Spit.HIGH, 0)))
+	await stand(WHEEL.x, WHEEL.y, n.spit().to_global(Vector3(0, Spit.HIGH, 0)))
 	await wait(0.4)
 	await click()
 	await wait(1.2)
@@ -139,7 +143,7 @@ func _apart() -> void:
 	var cuts: Node = k.get_node("Cuts")
 	var leg := a.limbs[6]
 	var done: float = leg.by_crust()[0]
-	await stand(-5.13, 5.16, a.global_position)
+	await stand(WHEEL.x, WHEEL.y, a.global_position)
 	cuts.take_off(leg)
 	await wait(1.6)
 	check("a leg comes off into the free hand", leg.on_body == null and leg.holders.size() == 1, leg.holders)
@@ -268,7 +272,7 @@ func _birds() -> void:
 	await press(a.global_position)
 	await wait(1.0)
 	check("one hand is enough for a chicken", c.hands[0].held == a and c.hands[1].held == null, c.hands[0].held)
-	await stand(-5.13, 5.16, n.spit().to_global(Vector3(0.3, Spit.LOW, 0)))
+	await stand(WHEEL.x, WHEEL.y, n.spit().to_global(Vector3(0.3, Spit.LOW, 0)))
 	await wait(0.4)
 	await click()
 	await wait(1.2)
@@ -309,28 +313,28 @@ func _dropped() -> void:
 
 ## the giant of the pond without its kettle: too long for one hand, right for the bench, the cleaver and the spit
 func _big_fish() -> void:
-	var a := n._bring("mangar", range(5).map(func(_i: int) -> int: return k.new_id()), Transform3D(Basis(), Vector3(-5.2, 0.3, 5.9)))
+	var a := n._bring("mangar", range(5).map(func(_i: int) -> int: return k.new_id()), Transform3D(Basis(), SPOT + Vector3(0, 0.3, 0)))
 	a.shelve(false)
 	await wait(3.5)
 	check("no head, and all in one skin", a.left_on() == 4 and not a.plan.any(func(p: Dictionary) -> bool: return "head" in p.name) and a.kilos() > 25.0, a.kilos())
-	check("it stays where somebody left it", Vector2(a.global_position.x, a.global_position.z).distance_to(Vector2(-5.2, 5.9)) < 0.5, a.global_position)
-	c.place = Vector2(-5.0, 5.0)
+	check("it stays where somebody left it", Vector2(a.global_position.x, a.global_position.z).distance_to(Vector2(SPOT.x, SPOT.z)) < 0.5, a.global_position)
+	c.place = Vector2(SPOT.x + 0.2, SPOT.z - 0.9)
 	await wait(0.2)
 	await press(a.global_position)
 	await wait(1.2)
 	check("both arms take it", c.hands[0].held == a and c.hands[1].held == a, c.hands[0].held)
-	await stand(-5.0, 4.75, Vector3(-5.2, 0.05, 6.1))
+	await stand(SPOT.x + 0.2, SPOT.z - 1.15, SPOT + Vector3(0, 0.05, 0.2))
 	await click()
 	await wait(1.5)
-	check("a click on the ground lays it down there", c.hands[0].held == null and a.global_position.distance_to(Vector3(-5.2, 0.1, 6.1)) < 1.0 and a.global_position.y < 0.4, [f.job, a.global_position])
+	check("a click on the ground lays it down there", c.hands[0].held == null and a.global_position.distance_to((SPOT + Vector3(0, 0.1, 0.2))) < 1.0 and a.global_position.y < 0.4, [f.job, a.global_position])
 	check("on its side", absf(a.global_basis.x.y) > 0.9, a.global_basis.x)
 	await wait(40.0)
-	check("and nothing takes it away", is_instance_valid(a) and a.global_position.distance_to(Vector3(-5.2, 0.1, 6.1)) < 1.0, "")
-	await stand(-5.0, 4.95, a.global_position)
+	check("and nothing takes it away", is_instance_valid(a) and a.global_position.distance_to((SPOT + Vector3(0, 0.1, 0.2))) < 1.0, "")
+	await stand(SPOT.x + 0.2, SPOT.z - 0.95, a.global_position)
 	await click()
 	await wait(1.2)
 	check("and both arms take it again", c.hands[0].held == a and c.hands[1].held == a, c.hands[0].held)
-	await stand(-5.62, 4.46, n.bench.to_global(Vector3(0, AnimalBench.TOP, 0)))
+	await stand(Places.ground("animal_bench").cook.x, Places.ground("animal_bench").cook.y, n.bench.to_global(Vector3(0, AnimalBench.TOP, 0)))
 	await wait(0.4)
 	await click()
 	await wait(1.4)

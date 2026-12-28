@@ -46,7 +46,7 @@ func setup(k: String, number: int, at: Transform3D, in_kitchen: Kitchen) -> void
 		center_of_mass = card.heavy
 	collision_layer = LAYER
 	collision_mask = 1 | LAYER
-	continuous_cd = mass < 0.1
+	continuous_cd = mass < 0.1                               # what falls fast gets it on the way, see _physics_process
 	contact_monitor = true
 	max_contacts_reported = 4
 	can_sleep = true
@@ -122,6 +122,8 @@ func use_grip(side: float, was: Transform3D, arm: Vector3) -> Transform3D:
 		return Grips.under(card, side, was.origin, arm)
 	if Grips.handle(card, was.origin):
 		return Grips.best(card, side, was.origin, arm)
+	if card.has("ends"):                                       # off the table the hands go under its edge
+		return Grips.beneath(card, side, was.origin, arm)
 	return was
 
 
@@ -151,12 +153,20 @@ func set_boss(who: int) -> void:
 
 func hold_changed() -> void:
 	laid = false
+	_eased = -1
+	if holders.is_empty() and mine() and card.get("dips", false):
+		for o in kitchen.items:                              # let go in a pot: a hand holds it a little into the wall, and it would jump out
+			if o != self and card.get("mass", 1.0) < o.mass and o.global_transform.affine_inverse() * global_position == (o.global_transform.affine_inverse() * global_position).clamp(Vector3(-0.3, -0.05, -0.3), Vector3(0.3, 0.4, 0.3)) and o.card.has("solid") and o.card.solid[0].has("wall"):
+				_eased = 0
 	quiet = 0.0
 	kitchen.shades.back(self)
 	if holders.is_empty() or not mine():
 		empty_out()
 	settle()
 
+
+const EASED := 36                # pictures of physics
+var _eased := -1                 # so many of them since it was let go in a pot, -1: it moves as it likes
 
 var afloat := false              # it swims in the soup it is inside of: Liquids moves it, everywhere alike, nobody has to tell
 var by_spoon := false            # and it is so small that only a ladle gets it out again: a hand points through it at the soup
@@ -290,6 +300,10 @@ func _physics_process(dt: float) -> void:
 		angular_velocity = Vector3.ZERO
 		global_transform = home
 		return
+	# thrown hard it would be through the thin ground between two steps. On its way home (Homeward) it goes through everything, and would only push its neighbours
+	var fast := collision_mask != 0 and (mass < 0.1 or linear_velocity.length_squared() > 6.0)
+	if fast != continuous_cd:
+		continuous_cd = fast
 	quiet = quiet + dt if linear_velocity.length_squared() < 0.0004 and angular_velocity.length_squared() < 0.01 else 0.0
 	if global_position.distance_squared_to(home.origin) > 0.09 and near_ground(global_position):      # on the ground: anybody can pick it up again. Forgotten there, it comes back
 		_lost += dt
@@ -439,6 +453,18 @@ func _over_lip(p: Vector3, o: Item) -> bool:
 	return absf(p.x) > t.x or absf(p.z) > t.z
 
 
+## what lay on top of the food comes down flat onto the wood once that is gone
+func _sinks(o: Item, dt: float) -> void:
+	var up := o.seat.basis * (o.home.basis.inverse() * Vector3.UP).normalized()
+	var axis := up.cross(Vector3.UP)
+	var b := o.seat.basis
+	if axis.length() > 0.001:
+		b = (Basis(axis.normalized(), up.angle_to(Vector3.UP)) * b).orthonormalized()
+	var y: float = card.tray.y + ShapeMath.far(o.card.solid, b.inverse() * Vector3.DOWN) + 0.001
+	var s := 1.0 - exp(-14.0 * dt)
+	o.seat = Transform3D(o.seat.basis.slerp(b, s).orthonormalized(), Vector3(o.seat.origin.x, lerpf(o.seat.origin.y, y, s), o.seat.origin.z))
+
+
 func _tip_out(dt: float) -> void:
 	var tilt := global_basis.y.angle_to(Vector3.UP)
 	var dir := _low()
@@ -453,10 +479,15 @@ func _tip_out(dt: float) -> void:
 		if absf(pull) < 3.4 and absf(o._slide) < 0.02:       # it sticks a little before it goes
 			pull = 0.0
 			o._slide = 0.0
+		if card.has("takes") and not o is Food:              # the cook's thumb keeps a knife or a spoon on the tray
+			o._slide = 0.0
+			if not order.any(func(q: Item) -> bool: return q is Food):
+				_sinks(o, dt)
+			continue
 		o._slide = clampf(o._slide + pull * 0.45 * dt, -0.5, 0.75)
 		for j in i:                                          # nobody overtakes the one in front
 			var a: Item = order[j]
-			if a in gone:
+			if a in gone or card.has("takes") and not a is Food:
 				continue
 			var gap := (a.seat.origin + dir * a._slid) - p
 			var ahead := gap.dot(dir)
@@ -502,6 +533,13 @@ func _pushes(o: Item, fast: float) -> bool:
 
 
 func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
+	if _eased >= 0:
+		if _eased == 0 and st.linear_velocity.length() > 0.8:      # thrown
+			_eased = -1
+	if _eased >= 0:
+		st.linear_velocity = st.linear_velocity.limit_length(0.30)
+		st.angular_velocity = st.angular_velocity.limit_length(2.0)
+		_eased = _eased + 1 if _eased < EASED else -1
 	# the harder the hit, the louder
 	var bump := (st.linear_velocity - _last_v).length()
 	var pace_now := maxf(_last_v.length(), st.linear_velocity.length())

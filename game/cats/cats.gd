@@ -15,7 +15,7 @@ const WHO := {
 	Ash = {body = "kitten", fur = "ash", voice = 1.16, long = 0.5, quick = 1.35, slow = 1.4, lazy = 0.55, home = Vector2(-0.6, 6.7), likes = {mother = 4.0, hunt = 1.6, log = 0.0, water = 0.4, roam = 0.5}},
 }
 const KITTENS := ["Saffron", "Ash"]
-static var FIRE := Vector2(Clearing.FIRE.x, Clearing.FIRE.z)
+static var FIRE := Vector2(Clearing.CAMP.x, Clearing.CAMP.z)
 
 var kitchen: Kitchen
 var cats: Array[CampCat] = []

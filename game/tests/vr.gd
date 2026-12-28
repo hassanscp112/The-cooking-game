@@ -1,7 +1,8 @@
 extends Node
 ## Plays the VR test without a headset: a script moves head and controllers, as a headset would, and takes pictures.
 ##   godot res://tests/vr.tscn -- OUT_DIR "head 0 1.62 -1.1 180 -40; hand 0 -0.4 1.2 -0.5 0 0.3 1 0 1 -0.3 0.3; close 0; shot a"
-## All places in the world. head X Y Z YAW PITCH [S], hand N X Y Z (where the thumb points) (where the wrist is) [S], to N X Y Z [S] (the same turn),
+## All places as seen from the cart: x to your left, z away from you. `from cutting`: from now on as seen from the middle of that table, `from cart` again from the cart.
+## head X Y Z YAW PITCH [S], hand N X Y Z (where the thumb points) (where the wrist is) [S], to N X Y Z [S] (the same turn),
 ## at N THING DX DY DZ (thumb) (wrist) [S]: seen from a thing, close N, open N, wait S, shot NAME, say, both X Y Z S: both hands go that far at once, tilt N AX AY AZ DEG [S], stir N VESSEL R TURNS S,
 ## mad S SEED EVERY: both hands go anywhere, take and throw anything, with a dump every so many seconds; trace N: every frame of a hand, dump NAME: the shapes for tools/clip/find.py, clip: how deep a hand and what it holds was in anything since the last time,
 ## push N X Y Z S, stick N X Y S, cam X Y Z TX TY TZ FOV, mycam, kind NAME: where they are
@@ -15,6 +16,7 @@ var src := Fake.new()
 var main: VrMain
 var out := ""
 var _cam: Camera3D
+var _from := Transform3D()         # see `from`
 
 
 func _ready() -> void:
@@ -148,23 +150,29 @@ func _thing(w: String) -> Item:
 
 
 func _do(w: PackedStringArray) -> void:
-	var v := func(i: int) -> Vector3: return Vector3(float(w[i]), float(w[i + 1]), float(w[i + 2]))
+	var v := func(i: int) -> Vector3: return _from * Vector3(float(w[i]), float(w[i + 1]), float(w[i + 2]))      # a place,
+	var d := func(i: int) -> Vector3: return _from.basis * Vector3(float(w[i]), float(w[i + 1]), float(w[i + 2]))      # and a way
 	var k := main.kitchen
 	match w[0] if w else "":
+		"from":
+			_from = Transform3D()
+			if w[1] != "cart":
+				var l := Places.line(w[1])
+				_from = Transform3D(Basis(Vector3.UP, l[1]), Vector3(l[0].x, 0, l[0].y))
 		"head":
-			var b := Basis(Vector3.UP, deg_to_rad(float(w[4]))) * Basis(Vector3.RIGHT, deg_to_rad(float(w[5])))
+			var b := _from.basis * Basis(Vector3.UP, deg_to_rad(float(w[4]))) * Basis(Vector3.RIGHT, deg_to_rad(float(w[5])))
 			src.head = main.me.room.affine_inverse() * Transform3D(b, v.call(1))
 			await get_tree().process_frame
 		"hand":
-			await _move(int(w[1]), grip(v.call(2), v.call(5), v.call(8)), float(w[11]) if w.size() > 11 else 0.3)
+			await _move(int(w[1]), grip(v.call(2), d.call(5), d.call(8)), float(w[11]) if w.size() > 11 else 0.3)
 		"at":
-			await _move(int(w[1]), grip(_thing(w[2]).global_position + v.call(3), v.call(6), v.call(9)), float(w[12]) if w.size() > 12 else 0.3)
+			await _move(int(w[1]), grip(_thing(w[2]).global_position + d.call(3), d.call(6), d.call(9)), float(w[12]) if w.size() > 12 else 0.3)
 		"to":
 			await _move(int(w[1]), Transform3D(_now(int(w[1])).basis, v.call(2)), float(w[5]) if w.size() > 5 else 0.3)
 		"by":
-			await _move(int(w[1]), Transform3D(_now(int(w[1])).basis, _now(int(w[1])).origin + v.call(2)), float(w[5]) if w.size() > 5 else 0.3)
+			await _move(int(w[1]), Transform3D(_now(int(w[1])).basis, _now(int(w[1])).origin + d.call(2)), float(w[5]) if w.size() > 5 else 0.3)
 		"both":                                                  # both hands at once by X Y Z in S seconds
-			var end := [_now(0).translated(v.call(1)), _now(1).translated(v.call(1))]
+			var end := [_now(0).translated(d.call(1)), _now(1).translated(d.call(1))]
 			_move(1, end[1], float(w[4]))
 			await _move(0, end[0], float(w[4]))
 		"roll":                                                  # both hands turn about the middle between them: axis, degrees, seconds
@@ -175,7 +183,7 @@ func _do(w: PackedStringArray) -> void:
 			while t2 < float(w[5]):
 				await get_tree().process_frame
 				t2 = minf(t2 + get_process_delta_time(), float(w[5]))
-				var b := Basis((v.call(1) as Vector3).normalized(), deg_to_rad(float(w[4])) * smoothstep(0.0, 1.0, t2 / float(w[5])))
+				var b := Basis((d.call(1) as Vector3).normalized(), deg_to_rad(float(w[4])) * smoothstep(0.0, 1.0, t2 / float(w[5])))
 				var by := Transform3D(b, mid - b * mid)
 				_put(0, by * r0)
 				_put(1, by * r1)
@@ -185,7 +193,7 @@ func _do(w: PackedStringArray) -> void:
 			while gone < float(w[5]):
 				await get_tree().process_frame
 				gone += get_process_delta_time()
-				_put(int(w[1]), from_.translated(v.call(2) * gone))
+				_put(int(w[1]), from_.translated(d.call(2) * gone))
 				if gone > float(w[5]) * 0.8:
 					src.sides[int(w[1])].closed = 0.0
 		"set":                                                   # set 25 continuous_cd 0
@@ -200,7 +208,7 @@ func _do(w: PackedStringArray) -> void:
 				print("path %.2v v %.1v mask %d layer %d, ground %s" % [it.global_position, it.linear_velocity, it.collision_mask, it.collision_layer, "%.2f %s" % [hit.position.y, hit.collider.name] if hit else "none"])
 		"tilt":
 			var t := _now(int(w[1]))
-			await _move(int(w[1]), Transform3D(Basis((v.call(2) as Vector3).normalized(), deg_to_rad(float(w[5]))) * t.basis, t.origin), float(w[6]) if w.size() > 6 else 0.5)
+			await _move(int(w[1]), Transform3D(Basis((d.call(2) as Vector3).normalized(), deg_to_rad(float(w[5]))) * t.basis, t.origin), float(w[6]) if w.size() > 6 else 0.5)
 		"close":
 			src.sides[int(w[1])].closed = 1.0
 			await get_tree().create_timer(0.25).timeout
@@ -246,18 +254,19 @@ func _do(w: PackedStringArray) -> void:
 			get_viewport().get_texture().get_image().save_png(out.path_join(w[1] + ".png"))
 		"kind":
 			for it in k.of(w[1]):
-				print("%s %d at %.3v, up %.2v, z %.2v" % [w[1], it.id, it.global_position, it.global_basis.y, it.global_basis.z])
+				var q: Transform3D = _from.affine_inverse() * it.global_transform
+				print("%s %d at %.3v, up %.2v, z %.2v" % [w[1], it.id, q.origin, q.basis.y, q.basis.z])
 				for g: Dictionary in it.card.grips + it.card.solid:
 					if g.has("bar"):
-						print("   bar from %.3v to %.3v" % [it.global_transform * (g.bar as Vector3), it.global_transform * (g.to as Vector3)])
+						print("   bar from %.3v to %.3v" % [q * (g.bar as Vector3), q * (g.to as Vector3)])
 		"say":
 			for n in 2:
 				var h := main.me.hands[n]
-				print("%s: at %.3v holds %s, would take %s, felt %.2f" % [h.name, h.shown.origin, h.held.name if h.held else "-", main.me.work.ones[n].near.name if main.me.work.ones[n].near else "-", src.felt[n]])
+				print("%s: at %.3v holds %s, would take %s, felt %.2f" % [h.name, _from.affine_inverse() * h.shown.origin, h.held.name if h.held else "-", main.me.work.ones[n].near.name if main.me.work.ones[n].near else "-", src.felt[n]])
 				if h.held:
-					print("   it is at %.3v, up %.2v, carries %d" % [h.held.global_position, h.held.global_basis.y, h.held.cargo.size()])
+					print("   it is at %.3v, up %.2v, carries %d" % [_from.affine_inverse() * h.held.global_position, h.held.global_basis.y, h.held.cargo.size()])
 			src.felt = [0.0, 0.0]
-			print("   head %.2v yaw %.0f, things %d, cuts %d" % [main.me.head, rad_to_deg(main.me.yaw), k.items.size(), k.get_node("Cuts").made])
+			print("   head %.2v yaw %.0f, things %d, cuts %d" % [_from.affine_inverse() * main.me.head, rad_to_deg(main.me.yaw), k.items.size(), k.get_node("Cuts").made])
 		"mad":
 			await _mad(float(w[1]), int(w[2]), float(w[3]))
 		"trace":                                                 # every frame of hand N is written down. trace -1: no more

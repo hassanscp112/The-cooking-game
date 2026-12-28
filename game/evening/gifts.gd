@@ -110,15 +110,15 @@ func place(id: String) -> Transform3D:
 		return on.call(t[0].x, Table.HIGH, t[0].y, t[1]) if kitchen.tables.any(func(q: Table) -> bool: return q.spot == s) else ground.call(t[0], t[1])
 	match at:
 		"tea":
-			return on.call(-1.40, Kitchen.TOP, 0.0, PI / 2)
+			return on.call(Places.spot("tea").x + 0.12, Kitchen.TOP, 0.0, PI / 2)
 		"manqal":
 			return Places.at("manqal")
 		"pan":
-			return on.call(0.46, Kitchen.TOP, -0.30)
+			return Places.on_counter("pan")
 		"bowls":
-			return on.call(1.255, Kitchen.TOP, 0.17)
+			return Places.on_counter("bowl_2")
 		"lanterns", "cloth":
-			return on.call(0.0, Kitchen.TOP, 0.50)
+			return on.call(0.0, Kitchen.TOP, Places.front("bowls"))
 		"mortar":
 			return table.call("back_left")
 		"rice":
@@ -142,6 +142,8 @@ func place(id: String) -> Transform3D:
 	if g.has("station"):                                     # a station of core/places.gd: players may have put something else at its first place
 		var s := Places.at(g.station)
 		return on.call(s.origin.x, g.stands.y if g.get("stands") is Vector3 else s.origin.y, s.origin.z)
+	if g.has("counter"):                                     # a place of COUNTER there
+		return Places.on_counter(g.counter)
 	if g.get("stands") is Vector3:
 		return on.call(g.stands.x, g.stands.y, g.stands.z)
 	return on.call(-1.9, Clearing.high(Vector2(-1.9, -1.35)), -1.35)

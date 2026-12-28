@@ -523,6 +523,14 @@ LONGER = .070                                              # the pan's handle, a
 def build(bays):
     parts.clear()
     slots.clear()
+    if C['cart'] == 'thin':              # only the places: its gear is the game's own, and the lanterns are the ones that are painted already
+        for k, (a, b) in bays.items():
+            slots['Slot_Bay_' + k] = ((a + b) / 2, 0, C['counter_h'])
+        for i, (lx, sy) in enumerate(((-.78, -1), (.78, -1), (-.78, 1), (.78, 1))):
+            slots[f'Slot_Lantern_{i + 1}'] = (lx, sy * C['post_y'], C['post_top'] + .002 - .120)
+        for k, x in (('Left', -.33), ('Right', .12)):
+            slots['Slot_Shelf_' + k] = (x, .05, C['body_z0'] + .118)
+        return parts, slots
     RNG.seed(C['seed'] + 40)
     h = C['counter_h']
     mid = {k: (a + b) / 2 for k, (a, b) in bays.items()}

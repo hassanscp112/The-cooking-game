@@ -2,7 +2,7 @@ class_name VrCook
 extends Cook
 ## You, with a real head and two real hands. The room you stand in lies somewhere in the camp (`room`): the stick moves it, your feet move you in it.
 
-const SPOT := Vector2(-0.20, -0.92)      # where you begin: the pots straight before you, the board at your right hand
+const SPOT := Vector2(-0.10, -0.55)      # where you begin: at the counter, the pot straight before you and the kitchen behind you
 const LOWEST := 1.35                     # eyes lower than this belong to somebody who sits, or to a floor that was never measured
 const HIGHEST := 2.10
 const WALK := 1.7                        # metres a second: slower than on the screen, or it turns the stomach

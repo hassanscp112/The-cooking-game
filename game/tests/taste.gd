@@ -39,6 +39,9 @@ static func eat(s: Dictionary) -> Dictionary:
 
 
 class Loose extends Brew:
+	func broth() -> Dictionary:
+		return Broths.of(parts)
+
 	func amount() -> float:
 		var all := 0.0
 		for k: String in parts:

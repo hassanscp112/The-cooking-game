@@ -650,6 +650,7 @@ func _a_player() -> void:
 	await stand(0.0)
 	var low := 0
 	var fell := {}
+	var had := {}                                            # what they took into their hands they may also throw away
 	for turn in 60:
 		if rng.randf() < 0.15:
 			k.flat.walk = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1))
@@ -665,12 +666,17 @@ func _a_player() -> void:
 		await wait(rng.randf_range(0.03, 0.5))
 		if rng.randf() < 0.6:
 			await drag(Vector2(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.2, 0.6)), rng.randf_range(0.1, 0.6))
-		k.flat.grip = false
-		await wait(rng.randf_range(0.05, 0.4))
+		for i in 2:
+			if i:
+				k.flat.grip = false
+				await wait(rng.randf_range(0.05, 0.4))
+			for h in k.my_cook().hands:
+				if h.held:
+					had[h.held.id] = true
 		for o in k.items:
 			if not o.global_position.is_finite():
 				check("everything stays somewhere", false, o.kind)
-			elif o.global_position.y < k.top_at(Vector2(o.global_position.x, o.global_position.z)) - 0.1 and o.holders.is_empty() and o.inside == null and not o.card.has("hangs") and not o.shelved and not o is Bucket and not o is Trug and o.home.origin.y > 0.6 and o.global_position.distance_to(o.home.origin) > 0.3:
+			elif o.global_position.y < k.top_at(Vector2(o.global_position.x, o.global_position.z)) - 0.1 and o.holders.is_empty() and o.inside == null and not o.card.has("hangs") and not o.shelved and not o is Bucket and not o is Trug and not had.has(o.id) and o.home.origin.y > 0.6 and o.global_position.distance_to(o.home.origin) > 0.3:
 				low += 1
 				fell[o.kind + str(o.id)] = o.global_position
 	check("clicking around for a while knocks next to nothing off the cart", low < 12, [low, fell])

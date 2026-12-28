@@ -107,7 +107,7 @@ func by(p: Vector3) -> bool:
 ## Down at the road no coin gets to it. Other things stay where a cook puts them down, but this one comes back, or nobody could take the coins
 func _back(dt: float) -> void:
 	var lost := jar.mine() and jar.holders.is_empty() and jar.carrier == null and jar.inside == null and not jar.shelved and not jar.freeze \
-		and _way.is_empty() and not (by(Vector3(-COUNTER, 0, 0.6)) and by(Vector3(COUNTER, 0, 0.6)))
+		and _way.is_empty() and not (by(Vector3(-COUNTER, 0, Places.front("bowls"))) and by(Vector3(COUNTER, 0, Places.front("bowls"))))
 	_alone = _alone + dt if lost else 0.0
 	if _alone > ALONE:
 		_alone = 0.0

@@ -8,7 +8,6 @@ extends Node3D
 ## themselves that it lies there, nothing about it has to be said.
 
 const FILE := "res://tools/tools.glb"
-const AT := Vector3(-0.760, 0.0, -0.530)     # the middle of its foot on the counter, right beside the board. See the table in README.md
 const WIDE := 0.310                          # and how wide it is, 0.44 deep
 const SLOPE := 0.15708                       # nine degrees: it goes up away from the cook. The same numbers as in tools/art/cutting_tools.py
 const LEAN := 0.61087                        # and so far a blade lies over, on the tooth beside its notch
@@ -28,7 +27,7 @@ const BIG := 450.0e-6                        # cubic metres: a part with a bone 
 const HALF := 330.0e-6                       # and it splits everything down to here, a pumpkin too
 const COME := 0.10                           # let go this close to its place, a tool finds the last bit by itself
 
-static var stand := Transform3D(Basis(), AT + Vector3.UP * Kitchen.TOP)      # where it stands now: players may move it, see moves/on_cart.gd
+static var stand := Places.on_counter("rest")      # where it stands now: players may move it, see moves/on_cart.gd
 static var gave := -100000                    # when my knife last emptied itself into a pot, milliseconds
 
 var kitchen: Kitchen
@@ -102,7 +101,7 @@ func _ready() -> void:
 	c.transform = Transform3D(Basis(Vector3.RIGHT, -SLOPE), Vector3(0, FRONT.x, FRONT.y)) * Transform3D(Basis(), Vector3(0, -0.010, 0.220))
 	body.add_child(c)
 	add_child(body)
-	stand = Transform3D(Basis(), AT + Vector3.UP * Kitchen.TOP)
+	stand = Places.on_counter("rest")
 	global_transform = stand
 	for p: Dictionary in PLACES:
 		if p.number > 0 and Cards.all.has(p.kind) and kitchen.thing(p.number) == null:
@@ -115,7 +114,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	stand = Transform3D(Basis(), AT + Vector3.UP * Kitchen.TOP)
+	stand = Places.on_counter("rest")
 
 
 ## its two sides and its front lip are for lifting the whole of it; anywhere else on it a click takes the nearest tool

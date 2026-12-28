@@ -4,6 +4,7 @@
 # the spoon. The third one comes late, throws a potato in and fills a bowl. Then all three must have the same soup, the same pieces,
 # and the same opinion of it.      tests/meal_two.sh      (about 80 seconds, needs the port for itself)
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=$(mktemp -d)
 END=$(($(date +%s) + 72))
 play() { timeout 100 godot --headless --max-fps 60 res://tests/soup_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }

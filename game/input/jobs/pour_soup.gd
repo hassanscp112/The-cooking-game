@@ -107,7 +107,7 @@ func _over(tip: float, place := Vector3.INF) -> Transform3D:
 	else:
 		level = f._turned(place if place != Vector3.INF else _on.global_position, true)
 		to = see * Vector3(-0.92, 0, -0.39)
-		if it.kind == "jug":                                 # its handle stays behind
+		if it.card.grips[0].has("mug"):                      # its handle stays behind
 			level = Basis(Vector3.UP, f.cook.yaw - 0.40)
 			to = level * Vector3.LEFT
 	if place != Vector3.INF and it.card.has("two"):          # onto the ground: forward and to your left, so that you see it fly and neither arm lies across the picture
