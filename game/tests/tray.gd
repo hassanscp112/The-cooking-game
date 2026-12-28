@@ -253,10 +253,16 @@ func _off_the_ladle(ladle: Item) -> Array:
 	var inv := ladle.global_transform.affine_inverse()
 	var best := [INF, ""]
 	for h in k.my_cook().hands:
-		for z: float in [-0.05, 0.0, 0.05, 0.10, 0.18]:
-			var d := ShapeMath.distance(ladle.card.solid, inv * (h.shown * Vector3(0, 0, z))) - 0.035
+		var wrist := h.shown * Hand.WRIST
+		var way := h.elbow - wrist
+		var points := [[h.shown * Vector3(0, 0, -0.05), 0.035, "fingers"], [h.shown.origin, 0.035, "palm"], [wrist, 0.040, "wrist"]]
+		for q: float in [0.25, 0.5, 0.75, 1.0]:                   # the sleeve as it is, not as if the wrist were straight
+			points.append([wrist + way * q, 0.050, "forearm %.2f" % q])
+		points.append([h.elbow.lerp(k.my_cook().shoulder(h.side), 0.35), 0.050, "upper arm"])
+		for p: Array in points:
+			var d: float = ShapeMath.distance(ladle.card.solid, inv * (p[0] as Vector3)) - float(p[1])
 			if d < best[0]:
-				best = [d, "%s %.2f" % [h.name, z]]
+				best = [d, "%s %s" % [h.name, p[2]]]
 	for q: float in [-0.09, 0.0, 0.09]:
 		for x: float in [-0.236, 0.236]:
 			var d := ShapeMath.distance(ladle.card.solid, inv * (tray.global_transform * Vector3(x, 0.044, q))) - 0.0135

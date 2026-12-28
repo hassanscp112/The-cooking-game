@@ -12,6 +12,7 @@ const PALM := Vector3(0, -0.045, -0.030)      # about where the middle of a held
 const WRIST := Vector3(0, 0, 0.054)
 const FORE := 0.276              # wrist to elbow, metres
 const UPPER := 0.31
+const BENDS := 1.15              # radians: so far a wrist bends
 const CUFF := 0.142              # so far behind the middle of the hand the cuff ends and the sleeve begins
 const SLIM := [0.044, 0.034, 0.034]            # `sleeve` of your own arms
 
@@ -78,6 +79,7 @@ var _beat := 0
 var _best := Vector3.BACK        # the best way for the forearm, seen from the way it hangs by itself
 var _cold := true                # it has just come from somewhere else
 var _things: Array = []          # what stands near it: [x, z, how wide, how high]
+var _sticks: Array = []          # long handles that stand or lean there, a ladle in its pot: [the thing, one end, the other end, how thick]
 var _look := 0.0
 var _tie := Transform3D()
 var _went := 0.0                 # so far it has gone round what it holds, radians, see _beside_it
@@ -803,6 +805,9 @@ func _price(wr: Vector3, d: Vector3, s: Vector3, by_itself: Vector3, table: Tabl
 				cost += 0.2 + pow(minf(deep, p.y + THICK * 0.8) / 0.05, 2.0)
 	if _tight:
 		cost += _through(wr, e, s)
+	if _sticks:
+		var deep := _on_sticks(wr, e, s) + 0.02
+		cost += 0.0 if deep <= 0.0 else 0.8 + 45.0 * deep
 	return cost + _under(e.lerp(s, 0.4), table) + (_in_sight(wr, e, s) if cook.local and not cook.runner and not steers else 0.0)
 
 
@@ -846,9 +851,10 @@ static var _ball: SphereShape3D
 ## back it comes calmly
 func _round(w: Vector3, d: Vector3, s: Vector3, dt: float) -> Vector3:
 	wedged = maxf(0.0, wedged - dt)
-	if not _tight and _dodge == Vector3.ZERO or cook.runner or not cook.local:
+	if not _tight and _dodge == Vector3.ZERO and _sticks.is_empty() or cook.runner or not cook.local:
 		return d
 	var face := cook.facing()
+	var goal := d
 	if _dodge != Vector3.ZERO:                                 # out of the way a moment ago: back only as far as there is room
 		var from := face * _dodge
 		var back := from.slerp(d, 1.0 - exp(-dt * 7.0)).normalized() if from.dot(d) > -0.99 else d
@@ -859,7 +865,7 @@ func _round(w: Vector3, d: Vector3, s: Vector3, dt: float) -> Vector3:
 			if _dodge != Vector3.ZERO:
 				_dodge = face.inverse() * back
 			return back
-		d = from if not _blocked(w, from, s) else d
+		d = from                                               # looks from where it is, or it would leap from one side of a handle to the other
 	if not _blocked(w, d, s):
 		_dodge = Vector3.ZERO if _dodge == Vector3.ZERO else face.inverse() * d
 		return d
@@ -879,12 +885,31 @@ func _round(w: Vector3, d: Vector3, s: Vector3, dt: float) -> Vector3:
 		if least < INF:
 			_dodge = face.inverse() * best
 			return best
-	wedged = 0.5
-	return d
+	if _through(w, w + goal * FORE, s) > 0.0:                   # past a handle it is only awkward
+		wedged = 0.5
+	return goal
 
 
 func _blocked(w: Vector3, d: Vector3, s: Vector3) -> bool:
-	return _through(w, w + d * FORE, s) > 0.0
+	var off := shown.basis.z.angle_to(d)                        # further than that the wrist doesn't bend: where the arm really is then, see _arm
+	if off > BENDS and off < 3.1:
+		d = shown.basis.z.slerp(d, BENDS / off).normalized()
+	return _on_sticks(w, w + d * FORE, s) > 0.0 or (_tight or _dodge != Vector3.ZERO) and _through(w, w + d * FORE, s) > 0.0
+
+
+## how deep the sleeve would be in a handle that leans there, metres. Less than nothing: so far away from it
+func _on_sticks(w: Vector3, e: Vector3, s: Vector3) -> float:
+	var deep := -INF
+	for o: Array in _sticks:
+		if not is_instance_valid(o[0]) or not (o[0] as Item).holders.is_empty():
+			continue
+		var t := (o[0] as Item).global_transform
+		var a: Vector3 = t * (o[1] as Vector3)
+		var b: Vector3 = t * (o[2] as Vector3)
+		for arm: Array in [[w.lerp(e, 0.15), e], [e, e.lerp(s, 0.8)]]:
+			var c := Geometry3D.get_closest_points_between_segments(arm[0], arm[1], a, b)
+			deep = maxf(deep, float(o[3]) + THICK - c[0].distance_to(c[1]))
+	return deep
 
 
 var _dodge := Vector3.ZERO
@@ -945,7 +970,12 @@ func _over(w: Vector3, d: Vector3) -> Vector3:
 
 func _see_things(w: Vector3) -> void:
 	_things.clear()
+	_sticks.clear()
 	for o in cook.kitchen.items:
+		if o.holders.is_empty() and o != reach_to and o.card.has("solid") and o.global_position.distance_squared_to(w) < 0.8:
+			for q: Dictionary in o.card.solid:
+				if q.has("bar") and (q.bar as Vector3).distance_squared_to(q.to) > 0.02 and absf((o.global_basis * (q.to - q.bar as Vector3).normalized()).y) > 0.35:
+					_sticks.append([o, q.bar, q.to, q.r])
 		if o.holders.is_empty() and o.inside == null and o.carrier == null and o != reach_to and o.skin and o.skin.mesh:
 			var p := o.global_position
 			if Vector2(p.x - w.x, p.z - w.z).length_squared() < 0.30 and absf(p.y - w.y) < 0.5:
@@ -959,7 +989,7 @@ func _arm() -> void:
 	var inv := shown.affine_inverse()
 	var d := (inv.basis * (cook.facing() * _go)).normalized()
 	var ang := Vector3.BACK.angle_to(d)
-	var bends := 1.70 if cook.runner else 1.50 if steers else 1.15        # a wrist only bends so far; a body's a little further, or its elbow ends up in its chest
+	var bends := 1.70 if cook.runner else 1.50 if steers else BENDS       # a wrist only bends so far; a body's a little further, or its elbow ends up in its chest
 	if ang > bends:
 		d = Vector3.BACK.slerp(d, bends / ang).normalized()
 	var r := Quaternion(Vector3.BACK, d)
