@@ -134,7 +134,7 @@ func _shorter(c: Cook, dir: Vector2) -> int:
 			if is_inf(turn):
 				break
 			free = free + 1 if turn == 0.0 else 0
-			p = c.kitchen.way_for(p, p + dir.rotated(turn * side) * FEEL, feet)
+			p = _goes(c, p, p + dir.rotated(turn * side) * FEEL)
 			far += FEEL
 		if free < 9:
 			continue
@@ -144,12 +144,17 @@ func _shorter(c: Cook, dir: Vector2) -> int:
 	return best
 
 
+## where one gets to who wants to go from here to there. In VR one gets closer to things: vr/cook.gd
+func _goes(c: Cook, from: Vector2, to: Vector2) -> Vector2:
+	return c.kitchen.way_for(from, to, feet)
+
+
 ## Along the edge of what is in the way: how far one has to turn to this side to get on. `last`: how far it was a moment ago
 func _feel_way(c: Cook, p: Vector2, dir: Vector2, side: int, last: float, step: float) -> float:
 	var turn := maxf(0.0, last - 0.8)
 	while turn < 3.6:
 		var way := dir.rotated(turn * side)
-		if (c.kitchen.way_for(p, p + way * step, feet) - p).dot(way) > step * 0.8:
+		if (_goes(c, p, p + way * step) - p).dot(way) > step * 0.8:
 			return turn
 		turn += 0.2
 	return INF

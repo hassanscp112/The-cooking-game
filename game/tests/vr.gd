@@ -5,7 +5,8 @@ extends Node
 ## head X Y Z YAW PITCH [S], hand N X Y Z (where the thumb points) (where the wrist is) [S], to N X Y Z [S] (the same turn),
 ## at N THING DX DY DZ (thumb) (wrist) [S]: seen from a thing, close N, open N, wait S, shot NAME, say, both X Y Z S: both hands go that far at once, tilt N AX AY AZ DEG [S], stir N VESSEL R TURNS S,
 ## mad S SEED EVERY: both hands go anywhere, take and throw anything, with a dump every so many seconds; trace N: every frame of a hand, dump NAME: the shapes for tools/clip/find.py, clip: how deep a hand and what it holds was in anything since the last time,
-## push N X Y Z S, stick N X Y S, cam X Y Z TX TY TZ FOV, mycam, kind NAME: where they are, soup THING: how much is in it, lay THING X Y Z DEG: puts a thing there
+## push N X Y Z S, stick N X Y S, cam X Y Z TX TY TZ FOV, mycam, kind NAME: where they are, soup THING: how much is in it, lay THING X Y Z DEG: puts a thing there, home THING: to where it belongs,
+## each: does a hand that comes to a thing also take that one, ways: does one get caught walking straight on between the stations
 ## DEEP=4 in the environment names every frame in which something is deeper than 4 mm in something
 
 class Fake extends VrSource:
@@ -144,6 +145,43 @@ func _mad(secs: float, seed_: int, every: float) -> void:
 				print("mad%d_%02d hand %d: at %.2v wrist %.2v elbow %.2v shoulder %.2v, holds %s, still in %d%s" % [seed_, count, o.hand.number, o.at.origin, w, o.arm.elbow, main.me.shoulder(o.hand.side), o.hand.held.name if o.hand.held else "-", o.solid.free.size(), " the other hand" if main.me.work.ones[1 - o.hand.number].solid.walls()[1] in o.solid.free else ""])
 
 
+## as tests/straight.gd does it for the flat game
+func _ways() -> void:
+	var at := {tripod = Vector2(0.0, -4.72), counter = Vector2(0.0, -0.85)}
+	for t: String in Places.TABLES:
+		if t not in ["tray_stand", "block"]:
+			at[t] = Places.stand(t)
+	for g: String in Places.GROUND:
+		if Places.GROUND[g].has("cook") and g not in ["wagon_1", "wagon_2", "wagon_3", "gifts", "guest_horse", "horse"]:
+			at[g] = Places.ground(g).cook
+	var ways := 0
+	var bad := 0
+	var where := {}
+	for a: String in at:
+		for b: String in at:
+			if a == b:
+				continue
+			for off: Vector2 in [Vector2(0, 0), Vector2(0.18, 0), Vector2(-0.18, 0), Vector2(0, 0.18), Vector2(0.12, 0.12), Vector2(-0.12, 0.12)]:
+				var p: Vector2 = main.me._way_for(at[a] + off)
+				var to: Vector2 = main.me._way_for(at[b])
+				var near := INF
+				var stuck := 0.0
+				main.me.stride = VrCook.Feet.new()
+				main.me.pitch = -0.2
+				while stuck < 8.0 and p.distance_to(to) > 0.15:      # one goes slower in VR
+					p += main.me._stick(p, (to - p).normalized() * clampf(p.distance_to(to) * 1.6, 0.25, 1.0) * VrCook.WALK, 1.0 / 60)
+					stuck = 0.0 if p.distance_to(to) < near - 0.002 else stuck + 1.0 / 60
+					near = minf(near, p.distance_to(to))
+				ways += 1
+				if p.distance_to(to) > 0.35:
+					bad += 1
+					var spot := "%.1v" % p
+					where[spot] = where.get(spot, []) + [a + "-" + b]
+	for spot: String in where:
+		print("CAUGHT at %s: %d, %s" % [spot, where[spot].size(), ", ".join(where[spot].slice(0, 6))])
+	print("WAYS: %d of %d ways end somewhere else" % [bad, ways])
+
+
 func _thing(w: String) -> Item:
 	if w.is_valid_int():
 		return main.kitchen.thing(int(w))
@@ -259,6 +297,27 @@ func _do(w: PackedStringArray) -> void:
 			it.linear_velocity = Vector3.ZERO
 			it.sleeping = false
 			it.reset_physics_interpolation()
+		"each":                                                  # the right hand comes to every loose thing where it lies: is that what it would take?
+			var o: VrHands.One = main.me.work.ones[0]
+			var bad := 0
+			var all := 0
+			for it in k.items:
+				if it.card.has("hangs") or it.card.has("fixed") or it.afloat or it.global_position.y < 0.2:
+					continue
+				var back := Vector3(0, 0, 1).rotated(Vector3.UP, PI if absf(it.global_position.z) < 1.0 else 0.0)
+				var g: Transform3D = it.drawn() * it.easy_grip(1.0, it.drawn().affine_inverse() * (it.global_position + Vector3(0, 0.1, 0) + back * 0.1), it.drawn().basis.inverse() * back)
+				for up: float in [0.0, 0.015]:
+					o.at = g.translated(Vector3(0, up, 0))
+					o.solid.jump(o.at)
+					o.closed = false
+					main.me.work._look(o)
+					all += 1
+					if o.near != it:
+						bad += 1
+						print("EACH %s: %s" % [it.name, o.near.name if o.near else "-"])
+			print("EACH %d of %d" % [bad, all])
+		"home":                                                  # a thing goes back to its place
+			k.go_home(_thing(w[1]))
 		"kind":
 			for it in k.of(w[1]):
 				var q: Transform3D = _from.affine_inverse() * it.global_transform
@@ -289,6 +348,8 @@ func _do(w: PackedStringArray) -> void:
 			spent = [0.0, 0.0]
 			slowest = [0, 0]
 			frames = 0
+		"ways":                                                  # the stick held straight on, from every station to every other one: where does one get caught?
+			_ways()
 		"soup":                                                  # how much is in it, and what lies or swims in it
 			var l: Node = k.get_node("Liquids")
 			var it := _thing(w[1])

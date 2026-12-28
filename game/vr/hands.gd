@@ -520,12 +520,16 @@ func _not_in_the_way(o: One) -> Array[RID]:
 
 ## Does this blade go into that food, edge first? With its flat side it only pushes it
 func _cuts_into(o: One, knife: Item, f: Food) -> bool:
+	if _cuts()._skid.has(f.id):                                # too small to be cut again, or its own half: the blade slides off it until it is lifted
+		return false
 	var n := knife.global_basis.x
 	var d := n.dot(knife.global_position)
 	var s := f.span(n)
 	if d < s.x + 0.001 or d > s.y - 0.001:
 		return false
 	var e: Array = _cuts().edge_of(knife)
+	if e.all(func(q: Vector3) -> bool: var p := knife.global_transform * q; return p.y < _ground(p, knife) + 0.003):      # its whole edge is on the board: there is nothing left to cut
+		return false
 	var mid := ((e[0] as Vector3) + (e[1] as Vector3)) * 0.5
 	var goes := o.goal * mid - knife.global_transform * mid
 	return goes.length() < 0.002 or absf(goes.dot(knife.global_basis.y)) > goes.length() * 0.35
