@@ -44,6 +44,23 @@ func unseen(on: bool) -> void:
 	RenderingServer.render_loop_enabled = not on
 
 
+## a look at the ironwork from close by, seen from the cart. No cook sees it like that, so it is only for what one's own hands are far from
+func close_by(eye: Vector3, to: Vector3, wide: float) -> void:
+	main.set_process(false)
+	main.hud.visible = false
+	main.title_cam.fov = wide
+	main.title_cam.make_current()
+	main.view.use_camera(main.title_cam)
+	main.title_cam.look_at_from_position(kc.cart.global_transform * eye, kc.cart.global_transform * to)
+
+
+func own_eyes() -> void:
+	main.hud.visible = true
+	main.set_process(true)
+	c.camera.make_current()
+	main.view.use_camera(c.camera)
+
+
 func _film() -> void:
 	await _start()
 	kc = j.kitchen_cart
@@ -191,7 +208,15 @@ func _film() -> void:
 		await by([], there, q * Vector3(2.6, 0, 0))
 		await wait(0.25)
 		await one_click("a_kitchen_pole.gd", 0.2)
+		if i:
+			await until_(func() -> bool: return kc.stowed[i] >= 0.26, 8.0)
+			mark("rings")
+			close_by(Vector3(-1.95, 0.19, 0.02), Vector3(0.6, 0.27, 0.30), 42.0)
 		await until_(func() -> bool: return kc.stowed[i] >= 1.0, 8.0)
+		if i:
+			await wait(0.5)
+			mark("own eyes")
+			own_eyes()
 		await wait(0.3)
 		await calm()
 		look_was = c.head - c.gaze().z * 2.0
@@ -209,7 +234,14 @@ func _film() -> void:
 		await wait(0.25)
 		f.look_to(Vector3(0.3, 1.22 + 0.29 * i, -1.05))
 		await wait(0.2)
-		await one_click("a_kitchen_roof.gd", 0.9)
+		await one_click("a_kitchen_roof.gd", 0.12)
+		if i == 1:                                           # one of the four tongues at work
+			mark("tongue")
+			close_by(Vector3(1.13, 1.24, -0.34), Vector3(1.55, 1.12, -0.54), 42.0)
+		await wait(1.4)
+		if i == 1:
+			mark("own eyes again")
+			own_eyes()
 		await calm()
 	print("STAGE ", kc.stage, " ", kc.high, " ", kc.stowed)
 	look_was = c.head - c.gaze().z * 2.0

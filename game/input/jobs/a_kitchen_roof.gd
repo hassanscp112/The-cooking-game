@@ -2,8 +2,8 @@ extends HandJob
 ## The straw roof of the food cart is lifted: both hands under its edge, and up, three times. It catches at every notch. Two lift faster.
 ## An iron tongue at each post falls into the next notch when it is high enough, and the roof settles on it. Move up, or a click is one heave. See journey/kitchen_comes.gd
 
-const EDGE := 1.10               # so far out it reaches to each side
-const LOW := 1.20                # so high the wood under its edge is while it is down
+const EDGE := 1.03               # so far out the hands take the thick edge of the straw
+const LOW := 1.31                # so high they take it while the roof is down: just under the straw, so that the fingers go into it
 const LONG := 0.30               # how far you move for one heave, 1 = the height of the picture
 const PUT = preload("res://input/jobs/a_travel_put.gd")
 
@@ -85,7 +85,7 @@ func _hand_at(h: Hand) -> Transform3D:
 		return PUT.lets_go(h, _was[h.number], _over)
 	_was[h.number] = h.aim
 	var x := _x + h.side * f.cook.facing().x.x * 0.27
-	return h.clasp(Vector3(x, LOW + KitchenComes.raised(_cart().high), _side * EDGE * 0.97), Vector3.RIGHT, 0.030)
+	return h.clasp(Vector3(x, LOW + KitchenComes.raised(_cart().high), _side * EDGE), Vector3.RIGHT, 0.030)
 
 
 func pace() -> float:
@@ -93,11 +93,11 @@ func pace() -> float:
 
 
 func stands() -> Variant:
-	return null if _done() else Vector2(_x, _side * 1.46)
+	return null if _done() else Vector2(_x, _side * lerpf(1.46, 1.34, smoothstep(0.30, 0.80, _cart().high)))      # a little closer once there is room under it, or the arms get too long
 
 
 func work_at() -> Vector3:
-	return Vector3(_x, LOW + 0.05 + 0.55 * _cart().high, _side * 0.9)
+	return Vector3(_x, LOW - 0.06 + 0.78 * _cart().high, _side * 0.9)
 
 
 func near() -> float:
