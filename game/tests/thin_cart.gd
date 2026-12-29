@@ -3,6 +3,7 @@ extends Node3D
 ##   godot --headless res://tests/thin_cart.tscn
 ## The reach is the one measured for VR (thread "Try cooking in VR"), past the counter's edge at its height: arms bent, straight, leaning a little, leaning far.
 
+# At 1.10 m deep a light lean is enough everywhere. Hassan chose 1.20 m on 2026-12-29, knowing that the middle then needs a far lean.
 const PAST := {"bent arms": 0.28, "straight arm": 0.40, "leaning a little": 0.55, "leaning far": 0.68}
 const FIST := 0.045
 const STEP := 0.04
@@ -30,8 +31,8 @@ func _ready() -> void:
 		for how: String in PAST:
 			line += "  %s %d %%" % [how, roundi(100.0 * _share(side, PAST[how], half, i.top))]
 		print(line)
-	_say("between the posts every place is within a light lean of the nearest side", missed == 0)
-	print("out of reach even with a little leaning: ", behind)
+	_say("between the posts every place is within a far lean of the nearest side", missed == 0)
+	print("out of reach even with a far lean: ", behind)
 	_say("those are only between the two posts at the shafts, where the slate stands", behind.all(func(p: Vector2) -> bool: return p.x < -posts and absf(p.y) < float(i.posts[1][1])))
 	_say("nothing of the cart is lower than 1.95 m over the place where a cook stands", _head_room(half) > 1.95)
 	for n: String in ["Wheel_Big_Back", "Wheel_Small_Back", "Cart_Body"]:
@@ -66,9 +67,9 @@ func _share(side: String, past: float, half: Vector2, top: float) -> float:
 					if side == "the nearest side" and s > 0.0:
 						if _comes_from_end(Vector3(x, top + FIST + 0.01, z), past, half):
 							got += 1
-						elif past == PAST["leaning a little"] and absf(x) < posts:
+						elif past == PAST["leaning far"] and absf(x) < posts:
 							missed += 1
-						if past == PAST["leaning a little"] and not _comes_from_end(Vector3(x, top + FIST + 0.01, z), past, half):
+						if past == PAST["leaning far"] and not _comes_from_end(Vector3(x, top + FIST + 0.01, z), past, half):
 							behind.append(Vector2(x, z).snapped(Vector2(0.01, 0.01)))
 			z += STEP
 		x += STEP

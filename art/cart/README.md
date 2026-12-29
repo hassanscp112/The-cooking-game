@@ -22,9 +22,10 @@ Hassan, 2026-12-27, after playing in VR: "make the cart thinner so it becomes re
 idea for it later so copy it and adjust it". So there are two carts now. Everything above is the wide one, which stays as it is.
 Two days later, after playing with it: "the cart is way too small", and about a longer one: "not longer but a bit wider / in a realstic way".
 
-The thin one lies in `thin/`, looks the same as the wide one and has a counter of 3.44 x 1.00 m, 1.0 m high, under a roof of 4.58 x 1.99 m
+The thin one lies in `thin/`, looks the same as the wide one and has a counter of 3.44 x 1.20 m, 1.0 m high, under a roof of 4.64 x 2.19 m
 (top at 3.25 m, flags at 3.69 m). It is as long as the wide cart, with stouter posts, counter and wheels and a body that hangs lower.
-At 1.00 m deep every spot is within a light lean of its nearest side in VR; past 1.10 m the middle would be out of reach.
+Hassan picked 1.20 m over 1.00 m, knowing that in VR the middle of the counter then needs a far lean and the far edge a walk round the cart.
+What a cook uses all the time belongs within 0.40 m of the cook's edge, served bowls within 0.60 m.
 Two earlier ones wait in the archive: `archive/thin-3.44x0.74/` (`--cart slim` builds it) and `archive/thin-4.30x0.82/` (`--cart long`).
 
 | File | What it is |
