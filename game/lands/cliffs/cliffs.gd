@@ -55,7 +55,7 @@ func _ready() -> void:
 	for w: String in ["fall", "brook", "cliff"]:
 		land.mat(w).set_shader_parameter("foam_map", load("res://lands/sea/foam.png"))
 	var birds: GDScript = load("res://lands/savanna/savanna.gd")
-	for f: Array in [["wings", 9, Vector3(-96, 47, 30), Vector3(58, 16, 52)], ["wings_", 7, Vector3(-20, 58, -78), Vector3(44, 14, 40)]]:
+	for f: Array in [["wings", 9, Vector3(-96, 47, 30), Vector3(58, 16, 52)], ["wings_", 7, Vector3(-46, 64, -78), Vector3(44, 14, 40)]]:
 		_flock(birds._wings(f[1]), f[0], f[2], f[3])
 	_spray()
 	_calm = sea.high

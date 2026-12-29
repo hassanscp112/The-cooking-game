@@ -99,16 +99,32 @@ def surf(land, deep):
 
 
 def spray_picture(land, n=128, seed=4):
-    """water in the air: four torn clouds of drops. a: how long each dot stays before the cloud has fallen apart"""
+    """water in the air. The first four: a wave thrown up by a rock, a fan of torn jets that starts at the lower edge. The other four: loose clouds of drops.
+    a: how long each dot stays before all of it has fallen apart"""
     g = np.random.default_rng(seed)
+    noise = lambda *s: (lambda b: (b - b.mean()) / b.std())(ndimage.gaussian_filter(g.standard_normal((n, n)), s))
     cells = []
     z, x = np.mgrid[:n, :n] / (n - 1.) * 2 - 1
     for k in range(4):
-        f = sum(m * (lambda b: (b - b.mean()) / b.std())(ndimage.gaussian_filter(g.standard_normal((n, n)), (s * 1.5, s))) for s, m in ((14, .30), (6, .34), (2.4, .34), (1., .30)))
+        up = (1 - z) / 2                                            # 0 at the foot, 1 at the upper edge
+        turn = np.arctan2(x, up * 1.7 + .30)                         # which jet: they all come from one place under the foot
+        far = np.hypot(x * .92, up * 1.06)
+        many = 400
+        jets = sum(m * ndimage.gaussian_filter1d(g.standard_normal(many), s) * np.sqrt(s) for s, m in ((26, .34), (9, .40), (3, .30)))
+        lean = g.uniform(-.28, .28)
+        reach = np.interp(turn, np.linspace(-1.6, 1.6, many), .70 * np.cos(np.clip(np.linspace(-1.6, 1.6, many) - lean, -1.5, 1.5)) ** .55 + .20 * jets)
+        reach = np.clip(reach, .16, .97)
+        streak = np.interp(turn * 60 + 8 * far, np.linspace(-110, 110, 900), ndimage.gaussian_filter1d(g.standard_normal(900), 1.1) * 1.9)
+        drops = noise(.75, .6)
+        a = 1.12 - .95 * (far / reach) ** 1.5 + .15 * streak * step(.1, .6, far / reach) + .17 * drops * step(.2, .9, far / reach) + .12 * noise(4, 3)
+        a = np.clip(a, 0, 1) * step(1., .93, np.abs(x)) * step(1., .95, up) * step(-.0, .05, up)
+        lit = np.clip(.74 + .22 * up + .10 * noise(5, 3) + .07 * streak + .05 * drops, .45, 1.08)
+        cells.append(np.stack([lit * .90, lit * .95, lit * .96, a], -1))
+    for k in range(4):
+        f = .30 * noise(21, 14) + .34 * noise(9, 6) + .34 * noise(3.6, 2.4) + .30 * noise(1.5, 1.)
         r = np.sqrt((x * (1.05 + .3 * (z < 0) * -z)) ** 2 + (z * 1.04) ** 2)
         a = np.clip(1.16 - 1.25 * r ** 1.5 + .23 * f, 0, 1) * step(1., .86, r)
         big = ndimage.gaussian_filter(f, 3)
         lit = np.clip(.80 + .10 * big - .16 * z + .07 * f, .45, 1.08)
-        c = np.stack([lit * .90, lit * .95, lit * .96, a], -1)
-        cells.append(c)
+        cells.append(np.stack([lit * .90, lit * .95, lit * .96, a], -1))
     land.picture('spray.png', (np.clip(np.concatenate(cells, 1), 0, 1) * 255 + .5).astype(np.uint8))

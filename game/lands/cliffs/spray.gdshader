@@ -25,6 +25,8 @@ void vertex() {
 	float l3 = h1(luck + 0.37);
 	float size = 0.0;
 	float tall = 1.0;
+	float hh = 0.0;
+	vec2 wind = vec2(0.0);                                   // how far the top of a fan is blown over
 	at = foot;
 	old = 1.0;
 	strong = 1.0;
@@ -42,10 +44,12 @@ void vertex() {
 			old = t / whole;
 			float y = v * t - 0.5 * 7.5 * t * t;
 			float near = kind == 0 ? 1.0 : 0.28;
-			at.y += y - 0.6;
+			hh = 0.5 * (y + 0.9 + 0.12 * h);                       // the fan stands on the rock's foot; it rises and falls back with its highest drops
+			at.y += hh - 0.9;
 			at.xz += out_.xz * (0.3 + (0.4 + 1.5 * l3) * t * near) + vec2(-out_.z, out_.x) * (l3 - 0.5) * 2.2 * t * near + gale.xy * gale.z * t * t * 1.1;
-			size = (0.8 + 0.13 * h * near + 0.9 * t) * (0.45 + 1.0 * l3 * l3) * (kind == 1 ? 0.62 : 1.0);
-			tall = mix(0.62, 1.25, h1(luck + 0.13)) + 0.9 * exp(-t * 2.0);
+			size = (0.7 + 0.30 * h * near + 1.0 * t * (kind == 1 ? 0.4 : 1.0)) * (0.65 + 0.8 * l3 * l3);
+			tall = hh / size;
+			wind = gale.xy * gale.z * (0.5 + 1.6 * t);
 		}
 	} else if (kind == 2) {
 		float much = smoothstep(0.55, 0.85, gale.z);
@@ -68,13 +72,14 @@ void vertex() {
 	}
 	vec3 to = CAMERA_POSITION_WORLD - at;
 	vec3 right = normalize(vec3(to.z, 0.0, -to.x) + 1e-5);
-	vec3 up = normalize(mix(vec3(0.0, 1.0, 0.0), normalize(cross(to, right)), 0.6));
+	vec3 up = normalize(mix(vec3(0.0, 1.0, 0.0), normalize(cross(to, right)), kind < 2 ? 0.0 : 0.6));
 	at += (right * VERTEX.x * (l2 > 0.5 ? 1.0 : -1.0) + up * VERTEX.y * tall) * size;
+	at.xz += wind * (VERTEX.y * 0.5 + 0.5);
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
 	if (size <= 0.0) {
 		VERTEX = vec3(0.0, -900.0, 0.0);
 	}
-	UV = (UV + vec2(floor(l3 * 3.99), 0.0)) * vec2(0.25, 1.0);
+	UV = (UV + vec2(floor(l3 * 3.99) + (kind < 2 ? 0.0 : 4.0), 0.0)) * vec2(0.125, 1.0);
 }
 
 void fragment() {
