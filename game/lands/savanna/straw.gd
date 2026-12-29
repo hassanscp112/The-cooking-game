@@ -4,9 +4,9 @@ extends Node3D
 ## before the eye. Heights and where it grows come from pictures of the land: NAME_high.bin, NAME_grows.png (see savanna.py), so no tuft has a place in memory.
 
 const RINGS := [                                              # patch: metres, gap: between two tufts, from, until: metres from the eye
-	{patch = 6.0, gap = 0.52, from = Vector2(-2, -1), until = Vector2(17, 24), size = Vector2(1.05, 1.02), sheet = "straw_a.png", cells = Vector2(4, 1), cards = 2},
-	{patch = 12.0, gap = 1.00, from = Vector2(14, 21), until = Vector2(62, 84), size = Vector2(2.4, 0.94), sheet = "straw_b.png", cells = Vector2(1, 4), cards = 1},
-	{patch = 48.0, gap = 5.0, from = Vector2(58, 80), until = Vector2(300, 400), size = Vector2(12.0, 0.92), sheet = "straw_c.png", cells = Vector2(1, 4), cards = 1},
+	{patch = 6.0, gap = 0.43, from = Vector2(-2, -1), until = Vector2(15, 21), size = Vector2(0.98, 1.16), sheet = "straw_a.png", cells = Vector2(4, 1), cards = 2},
+	{patch = 12.0, gap = 0.92, from = Vector2(12, 18), until = Vector2(56, 76), size = Vector2(2.4, 1.04), sheet = "straw_b.png", cells = Vector2(1, 4), cards = 1},
+	{patch = 32.0, gap = 4.0, from = Vector2(52, 72), until = Vector2(230, 320), size = Vector2(7.0, 0.95), sheet = "straw_c.png", cells = Vector2(1, 4), cards = 1},
 ]
 var land: Land
 var tufts := 0
@@ -42,6 +42,7 @@ func _ready() -> void:
 		paint.set_shader_parameter("size", r.size)
 		paint.set_shader_parameter("cells", r.cells)
 		paint.set_shader_parameter("patch_", r.patch)
+		paint.set_shader_parameter("even", 0.0 if r.patch < 30.0 else 1.0)
 		paint.set_shader_parameter("turns", 1.0 if r.cards == 1 else 0.0)
 		n.material_override = paint
 		add_child(n)

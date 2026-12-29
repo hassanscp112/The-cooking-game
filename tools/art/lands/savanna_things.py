@@ -177,47 +177,46 @@ def _lumps(p, c, r, m, k, seam):
     return out
 
 
-def baobab(seed, tall, thick, boxes, arms=8, leafy=.35, cell=.15):
-    """a trunk like a barrel, of a few columns grown into one, and above it short crooked arms like roots"""
+def baobab(seed, tall, thick, boxes, limbs=7, leafy=.10, cell=.15):
+    """a trunk like a barrel, of a few columns grown into one. Above it thick arms go out wide and fork again and again into crooked twigs, like roots in the air.
+    Returns the closed trunk with its arms, the thinner boughs in two finenesses, and the last twigs as cards"""
     g = np.random.default_rng(seed)
-    shoulder = tall * .46
-    s, ends = [], []
+    shoulder = tall * .44
+    s, fork = [], []                                           # (from, way, radius, length, how deep)
 
-    def go(at, way, r, long, deep):
-        at, way = np.asarray(at, float), np.asarray(way, float)
-        for i in range(3):                                     # crooked: every piece turns a little
-            way = unit(way + g.normal(0, .20, 3) + [0, .05, 0])
-            b = at + way * long / 3
-            s.append([*at, *b, r * (1 - .20 * i), r * (1 - .20 * (i + 1))])
+    def arm(at, way, r, long, pieces=4):
+        at, way = np.asarray(at, float), unit(np.asarray(way, float))
+        for i in range(pieces):                                # crooked: every piece turns a little
+            way = unit(way + g.normal(0, .17, 3) + [0, .10 if way[1] < .5 else -.02, 0])
+            b = at + way * long / pieces
+            r0, r1 = r * (1 - .165 * i), r * (1 - .165 * (i + 1))
+            s.append([*at, *b, r0, r1])
             at = b
-            if deep < 2 and i < 2 and (deep == 0 or i == 1):
-                side = unit(np.cross(way, g.normal(0, 1, 3)))
-                go(at, unit(way * .70 + side * .80 + [0, .10, 0]), r * .50, long * .62, deep + 1)
-        if deep < 2:
-            go(at, way, r * .42, long * .50, deep + 1)
-        else:
-            ends.append((at, way, deep, r * .25))
+            if i > 0:
+                side = np.cross(way, unit(g.normal(0, 1, 3)))
+                fork.append((at, unit(way * .62 + unit(side) * .85 + [0, .12, 0]), r1 * .62, long * g.uniform(.44, .60), 0))
+        for e in range(2):
+            fork.append((at, unit(way + g.normal(0, .42, 3) + [0, .08, 0]), r1 * .80, long * g.uniform(.44, .62), 0))
 
     n = 5
     for i in range(n):                                         # the columns, each goes on as an arm
         a = 2 * np.pi * i / n + g.normal(0, .22)
         d = np.array([np.cos(a), 0, np.sin(a)])
         r = thick * .5
-        h = shoulder * g.uniform(.80, 1.12)
-        top = d * r * .52 + [0, h, 0]
-        s.append([*(d * r * .62 - [0, .9, 0]), *(d * r * .50 + [0, h * .55, 0]), r * .62, r * .54])
-        s.append([*(d * r * .50 + [0, h * .55, 0]), *top, r * .54, r * .34])
-        go(top, unit(d * g.uniform(.55, .95) + [0, 1, 0]), r * .30, tall * g.uniform(.25, .32), 0)
+        h = shoulder * g.uniform(.86, 1.06)
+        top = d * r * .46 + [0, h, 0]
+        s.append([*(d * r * .62 - [0, .9, 0]), *(d * r * .54 + [0, h * .50, 0]), r * .62, r * .56])
+        s.append([*(d * r * .54 + [0, h * .50, 0]), *top, r * .56, r * .34])
+        arm(top, d * g.uniform(.80, 1.7) + [0, 1, 0], r * .30, tall * g.uniform(.36, .46))
         for e in (-.3, .3):                                    # and their feet
             b = np.array([np.cos(a + e), 0, np.sin(a + e)])
-            s.append([*(b * r * g.uniform(1.45, 1.85) - [0, .75, 0]), *(b * r * .72 + [0, r * .70, 0]), r * .13, r * .30])
-    s.append([0, -.5, 0, 0, shoulder * .74, 0, thick * .38, thick * .24])
-    for i in range(arms - n):                                  # a few lower ones to the side
+            s.append([*(b * r * g.uniform(1.40, 1.80) - [0, .75, 0]), *(b * r * .72 + [0, r * .70, 0]), r * .13, r * .30])
+    s.append([0, -.5, 0, 0, shoulder * .80, 0, thick * .38, thick * .26])
+    for i in range(limbs - n):                                 # and some from the middle, steeper
         a = 2.39996 * i + 1.1 + g.normal(0, .2)
         d = np.array([np.cos(a), 0, np.sin(a)])
-        go(d * thick * .30 + [0, shoulder * g.uniform(.70, .92), 0], unit(d + [0, .35, 0]), thick * .085, tall * g.uniform(.17, .23), 1)
+        arm(d * thick * .12 + [0, shoulder * .95, 0], d * g.uniform(.25, .5) + [0, 1, 0], thick * .13, tall * g.uniform(.30, .36))
     s = np.array(s)
-    s[:, 6:] = np.maximum(s[:, 6:], .055)
 
     def f(p):
         q = p * [1, .16, 1]
@@ -226,18 +225,46 @@ def baobab(seed, tall, thick, boxes, arms=8, leafy=.35, cell=.15):
         folds = np.sin(a * 9 + 2.2 * noise(p * [.6, .25, .6], 2.2, seed, 2) + p[..., 1] * .12)
         return sticks(p, s, .62) + (.075 * folds * step(0, 1.2, np.hypot(p[..., 0], p[..., 2])) + .16 * noise(q, 1.1, seed + 1, 3, kind='lump')) * near * thick / 5.5 + .03 * noise(p, .5, seed + 2, 2)
     w = np.abs(s[:, [0, 2, 3, 5]]).max() + .5
-    v, n, t = carve(f, [-w, -1.0, -w], [w, s[:, [1, 4]].max() + .5, w], cell, 0)
-    o = nooks(f, v, n, 1.0, 4)
+    v, n_, t = carve(f, [-w, -1.0, -w], [w, s[:, [1, 4]].max() + .5, w], cell, 0)
+    o = nooks(f, v, n_, 1.0, 4)
     c = np.stack([.40 + .60 * o, .75 * step(2.4, .1, v[:, 1] + 1.1 * noise(v, 1.6, seed + 3, 2)), 0 * o, 0 * o + 1], 1)
+    thin, plain, tips = Pipes(), Pipes(), []
+    todo = fork
+    while todo:
+        at, way, r, long, deep = todo.pop()
+        k = 5 if deep == 0 else 4
+        q, ways = [at - way * r], [way]
+        for i in range(k - 1):
+            way = unit(way + g.normal(0, .26, 3) + [0, .05, 0])
+            q.append(q[-1] + way * long / (k - 1))
+            ways.append(way)
+        q, rr = np.array(q), np.maximum(r * np.linspace(1, .45, k), .022)
+        thin.add(q, rr, 5 if deep == 0 else 3)
+        plain.add(q[[0, k // 2, -1]], rr[[0, k // 2, -1]], 3)
+        if deep < 1:
+            for i in range(1, k):
+                side = unit(np.cross(ways[i], g.normal(0, 1, 3)))
+                todo.append((q[i], unit(ways[i] * .70 + side * .80 + [0, .10, 0]), rr[i] * .62, long * g.uniform(.38, .56), deep + 1))
+        else:
+            tips.append((q[k // 2], ways[k // 2]))
+        tips.append((q[-1], ways[-1]))
     k = Cards()
-    for at, way, deep, r in ends:
-        for j in range(4):
-            d = unit(way + g.normal(0, .55, 3) + [0, .10, 0])
-            long = tall * g.uniform(.075, .125)
-            e = unit(np.cross(d, g.normal(0, 1, 3))) * long * .5
-            leaf = g.random() < leafy
-            k.add(at - d * long * .10, e, d * long, boxes[1 if leaf else 0], face=unit(d * .4 + [0, .8, 0]), col=(.75, .1, 0, 1), top=(1, .5, 0, 1))
-    return dict(v=v, n=n, c=c, t=t, leaves=k.got(), ends=ends, f=f, sticks=s)
+    for at, way in tips:
+        d = unit(way + g.normal(0, .35, 3) + [0, .10, 0])
+        long = tall * g.uniform(.085, .14)
+        e = unit(np.cross(d, g.normal(0, 1, 3))) * long * .5
+        k.add(at - d * long * .12, e, d * long, boxes[1 if g.random() < leafy else 0], face=unit(d * .4 + [0, .8, 0]), col=(.75, .1, 0, 1), top=(1, .5, 0, 1))
+    boughs = []
+    for p in (thin, plain):
+        v2, n2, t2, _ = p.got()
+        boughs.append((v2, n2, np.column_stack([np.full(len(v2), .78), 0 * v2[:, 0], 0 * v2[:, 0], 0 * v2[:, 0] + 1]), t2))
+    return dict(v=v, n=n_, c=c, t=t, leaves=k.got(), f=f, sticks=s, boughs=boughs, wide=np.abs(k.got()[0][:, [0, 2]]).max() * 2)
+
+
+def joined(*them):
+    """shapes (v, n, c, t) as one"""
+    k = np.cumsum([0] + [len(x[0]) for x in them])
+    return tuple(np.concatenate([x[i] for x in them]) for i in range(3)) + (np.concatenate([x[3] + o for x, o in zip(them, k)]),)
 
 
 def kopje(seed, them, wide, tall, cell=.42):
@@ -263,42 +290,59 @@ def kopje(seed, them, wide, tall, cell=.42):
         return (o + .16 * step(.05, .09, s) - .10 * step(-.12, -.16, s)).reshape(p.shape[:-1])
     v, n, t = carve(f, [-wide / 2, -3, -wide / 2], [wide / 2, tall, wide / 2], cell, .05)
     o = nooks(f, v, n, 3.2, 5)
-    streak = noise(v * [1, .14, 1], 1.5, seed + 9, 3)          # rain and lichen have drawn dark lines down from every top
-    dark = np.clip(step(.05, .34, streak) * step(.80, .15, n[:, 1]) * .95 + step(.60, .25, o) * .8, 0, 1)
+    streak = noise(v * [1, .10, 1], .95, seed + 9, 4)          # rain and lichen have drawn dark lines down from every top
+    dark = np.clip(step(.10, .55, streak) * step(.80, .15, n[:, 1]) * .74 + step(.55, .20, o) * .75, 0, 1)
     flat = step(.80, .93, n[:, 1]) * step(.12, .30, noise(v, 3.4, seed + 11, 3) + .35 * (1 - o)) * .95
     return v, n, np.stack([.30 + .70 * o, dark, flat, 0 * o + 1], 1), t, f
 
 
 def mound(seed, tall, wide):
-    """the clay hill of the termites: broad as it is tall, with blunt fused buttresses, no spire"""
+    """the clay hill of the termites: a broad washed-down foot and above it many blunt chimneys of different heights, grown into one"""
     g = np.random.default_rng(seed)
-    s = [[0, -.4, 0, 0, tall * .42, 0, wide * .50, wide * .30]]
-    for i in range(7):
-        a = 2.39996 * i
-        d = np.array([np.cos(a), 0, np.sin(a)]) * wide * g.uniform(.16, .30)
-        s.append([*(d * 1.7 - [0, .3, 0]), *(d * g.uniform(.6, .95) + [0, tall * g.uniform(.40, .92), 0]), wide * .20, wide * g.uniform(.085, .13)])
-    f = lambda p: sticks(p, s, .55) + .10 * noise(p, .8, seed, 3, kind='lump') + .035 * noise(p, .22, seed + 1, 2)
-    v, n, t = carve(f, [-wide, -.4, -wide], [wide, tall * 1.15, wide], .085, .02)
-    o = nooks(f, v, n, .8, 4)
-    return v, n, np.stack([.35 + .65 * o, .8 * step(.5, .0, v[:, 1] + .3 * noise(v, .7, seed + 2, 2)), 0 * o, 0 * o + 1], 1), t
+    s = [[0, -.4, 0, 0, tall * .30, 0, wide * .46, wide * .30]]
+    for i in range(15):
+        a = 2.39996 * i + g.normal(0, .2)
+        r = np.sqrt((i + .4) / 15)
+        d = np.array([np.cos(a), 0, np.sin(a)]) * wide * .33 * r
+        h = tall * (1.02 - .62 * r) * g.uniform(.80, 1.10)
+        w = wide * g.uniform(.060, .095)
+        mid = d * .85 + [g.normal(0, .06), h * .60, g.normal(0, .06)]
+        s.append([*(d * 1.35 - [0, .3, 0]), *mid, w * 2.0, w * 1.25])
+        s.append([*mid, *(d * .78 + [g.normal(0, .08), h, g.normal(0, .08)]), w * 1.25, w * .62])
+    f = lambda p: sticks(p, s, .34) + .085 * noise(p * [1, .45, 1], .42, seed, 3, kind='lump') + .05 * noise(p, .16, seed + 1, 2) + .10 * noise(p, 1.1, seed + 4, 2)
+    v, n, t = carve(f, [-wide, -.4, -wide], [wide, tall * 1.2, wide], .065, .012)
+    o = nooks(f, v, n, .7, 5)
+    return v, n, np.stack([.25 + .75 * o, .9 * step(.55, .05, v[:, 1] + .3 * noise(v, .7, seed + 2, 2)), 0 * o, 0 * o + 1], 1), t
 
 
-def fallen(seed, long=8.5, r=.42):
-    """an old trunk that has lain here for years, bark gone, a few stumps of boughs"""
+def fallen(seed, long=9.5, r=.40):
+    """an old thorn tree that has lain here for years, bark gone. All its boughs point the way it fell, like the rest of a broom, so that it is a fallen tree from every side"""
     g = np.random.default_rng(seed)
     s = []
-    x = np.linspace(-long / 2, long / 2, 7)
-    y = r * .72 + .10 * np.sin(x * .9) + np.maximum(x - 1, 0) * .10
-    z = .35 * np.sin(x * .55 + 1)
+    x = np.linspace(-long / 2, long * .16, 7)
+    y = r * .70 + .05 * np.sin(x * 1.3)
+    z = .30 * np.sin(x * .55 + 1)
     for i in range(6):
-        s.append([x[i], y[i], z[i], x[i + 1], y[i + 1], z[i + 1], r * (1 - .10 * i), r * (1 - .10 * (i + 1))])
-    for i, (a, l) in enumerate(((.9, 1.6), (2.3, 1.1), (1.5, 2.1), (.5, 1.2))):
-        j = 2 + i
-        s.append([x[j], y[j], z[j], x[j] + .5 * l, y[j] + np.sin(a) * l, z[j] + np.cos(a) * l * .9, r * .36, r * .14])
-    for a in np.linspace(.2, 5.9, 6):                          # torn roots
-        s.append([x[0] + .1, y[0], z[0], x[0] - .55, y[0] + np.sin(a) * .85, z[0] + np.cos(a) * .85, r * .40, r * .10])
-    f = lambda p: sticks(p, s, .30) + .06 * noise(p * [.25, 1, 1], .34, seed, 3, kind='lump')
-    v, n, t = carve(f, [-long / 2 - 1, -.3, -2.4], [long / 2 + 1.6, 3.2, 2.4], .075, .018)
+        s.append([x[i], y[i], z[i], x[i + 1], y[i + 1], z[i + 1], r * (1 - .06 * i), r * (1 - .06 * (i + 1))])
+    end = np.array([x[-1], y[-1], z[-1]])
+    for a, up, l, k in ((.10, .34, 3.6, .62), (-.52, .16, 3.9, .56), (.62, .05, 3.3, .50), (.30, .62, 2.3, .34)):      # the crown, broken off at different lengths
+        p, way = end - [.5, 0, 0], unit(np.array([np.cos(a), up, np.sin(a)]))
+        q = r * k
+        for i in range(4):
+            way = unit(way + g.normal(0, .13, 3) - [0, .05, 0])
+            b = p + way * l / 4
+            b[1] = max(b[1], q * .6)
+            s.append([*p, *b, q * (1 - .18 * i), q * (1 - .18 * (i + 1))])
+            if i == 2:
+                e = unit(way + np.array([.2, .35, g.choice([-1, 1]) * .55]))
+                s.append([*b, *(b + e * l * .24), q * .30, q * .12])
+            p = b
+    for i in range(9):                                         # and a torn plate of roots at the other end, thick in the middle
+        a = i * .698 + g.normal(0, .12)
+        l = g.uniform(.55, 1.0) * (1 if np.sin(a) > -.3 else .5)
+        s.append([x[0] + .1, y[0] + .1, z[0], x[0] - g.uniform(.1, .5), y[0] + .1 + np.sin(a) * l, z[0] + np.cos(a) * l, r * .62, r * .14])
+    f = lambda p: sticks(p, s, .30) + .05 * noise(p * [.25, 1, 1], .34, seed, 3, kind='lump')
+    v, n, t = carve(f, [-long / 2 - 1.2, -.35, -3.2], [long / 2 + 1.4, 3.6, 3.2], .075, .018)
     o = nooks(f, v, n, .5, 4)
     return v, n, np.stack([.4 + .6 * o, 0 * o, 0 * o, 0 * o + 1], 1), t
 
@@ -378,7 +422,7 @@ def bare_twigs(wood, tones=None, many=5, spread=.55):
                     if 1 < e[0] < n - 4 and 1 < e[1] < n - 4:
                         _dots(d, int(e[0]), int(e[1]), t, 2)
         for i in range(many):
-            go(np.array([n * .5 + g.normal(0, 2), n - 1.]), (i - (many - 1) / 2) * spread / many * 2 + g.normal(0, .12), n * g.uniform(.55, .86), 3 if i % 2 == 0 else 2)
+            go(np.array([n * .5 + g.normal(0, 2), n - 1.]), (i - (many - 1) / 2) * spread / many * 2 + g.normal(0, .12), n * g.uniform(.55, .86), 4 if i % 2 == 0 else 3)
     return draw
 
 
@@ -402,7 +446,7 @@ def thorn_bush(wood, tones, leaves=260):
     return draw
 
 
-def straw(tones, heads, blades=34, tall=.94, spread=.13, bend=.30, much=.55, nods=1.):
+def straw(tones, heads, blades=34, tall=.94, spread=.13, bend=.30, much=.55, nods=1., foot=.40):
     """a tuft of long dry grass: thin blades that bow, dark at the foot, some with a hanging head of seeds"""
     def draw(d, n, g):
         for i in range(blades):
@@ -414,7 +458,7 @@ def straw(tones, heads, blades=34, tall=.94, spread=.13, bend=.30, much=.55, nod
             for k in range(16):
                 u = (k + 1) / 16
                 q = np.array([x + lean * n * .46 * u ** 2.1, n - 1 - h * u * (1 - .16 * abs(lean) * u ** 2)])
-                _line(d, p, q, t * (.40 + .56 * u), 1)
+                _line(d, p, q, t * (foot + (.96 - foot) * u), 1)
                 p = q
             if g.random() < much:
                 s = np.sign(lean) if lean else 1
@@ -424,6 +468,24 @@ def straw(tones, heads, blades=34, tall=.94, spread=.13, bend=.30, much=.55, nod
                     q = p + np.array([s * (1 + 7 * u) * nods, -2 + 9 * u ** 2 * nods])
                     if 1 < q[0] < n - 3 and 1 < q[1] < n - 3 and g.random() < .8:
                         _dots(d, int(q[0]), int(q[1]), c * g.uniform(.8, 1.12), 1)
+    return draw
+
+
+def reeds(tones, blades=46):
+    """a stand of green reeds: broad upright blades, a few bent over, lower towards both ends, so that two stands grow into one"""
+    def draw(d, n, g):
+        for i in range(blades):
+            x = n * g.uniform(.06, .94)
+            u = abs(x / n - .5) * 2
+            h = n * .95 * (1 - .55 * u ** 2.2) * g.uniform(.55, 1)
+            lean = g.normal(0, .13) + (x / n - .5) * .25
+            p, t = np.array([x, n - 1.]), np.array(tones[g.integers(len(tones))], float) * g.uniform(.80, 1.12)
+            snap = g.random() < .22                            # its tip hangs down
+            for k in range(14):
+                w = (k + 1) / 14
+                q = np.array([x + lean * h * w ** 1.8 + (np.sign(lean) * h * .30 * max(w - .72, 0) / .28 if snap else 0), n - 1 - h * w + (h * .34 * max(w - .72, 0) / .28 if snap else 0)])
+                _line(d, p, q, t * (.42 + .60 * w), 3 if w < .75 else 2)
+                p = q
     return draw
 
 

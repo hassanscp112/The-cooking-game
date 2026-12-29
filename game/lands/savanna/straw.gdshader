@@ -15,12 +15,13 @@ uniform float far_wide = 1024.0;
 uniform vec2 from = vec2(0.0, 1.0);                          // between which distances it grows in, and
 uniform vec2 until = vec2(24.0, 30.0);                       // between which it goes again
 uniform vec2 size = vec2(1.0, 1.1);
+uniform float even = 0.0;                                    // 1: far away, no dark foot and no bright top, or every row of it is a line
 uniform float turns = 0.0;                                   // 1: it faces the eye
 uniform vec2 cells = vec2(4.0, 1.0);
 uniform float patch_ = 6.0;
 uniform vec3 gold = vec3(1.0);
-uniform vec3 red = vec3(0.86, 0.73, 0.62);
-uniform vec3 green = vec3(0.60, 0.74, 0.50);
+uniform vec3 red = vec3(0.88, 0.78, 0.69);
+uniform vec3 green = vec3(0.68, 0.74, 0.56);
 uniform float wind = 1.0;
 uniform vec3 walker = vec3(0.0, -90.0, 0.0);                 // it gives way to whoever walks through it
 uniform float level = -1e6;
@@ -55,7 +56,7 @@ void vertex() {
 	float d = distance(foot, eye);
 	float there = smoothstep(from.x, from.y, d + (l.y - 0.5) * (from.y - from.x)) * (1.0 - smoothstep(until.x, until.y, d + l.x * (until.y - until.x) * 0.5));
 	float tall = g.r * (0.66 + 0.50 * l.x) * there;
-	if (tall < 0.10 + 0.12 * l.y) {
+	if (tall < 0.17 + 0.16 * l.y) {
 		tall = 0.0;
 	}
 	vec3 to = eye - foot;
@@ -69,12 +70,12 @@ void vertex() {
 	up = UV.y;
 	float h = size.y * tall * up;
 	vec3 p = foot + vec3(across.x, 0.0, across.y) * (side - 0.5) * size.x * (tall > 0.0 ? 0.55 + 0.45 * smoothstep(0.1, 0.7, tall) : 0.0);
-	p.y += h - 0.05;
+	p.y += h - 0.13;
 	// the wind comes in long waves over the plain; where one passes the grass bows and shows its pale side
 	vec2 w = foot.xz * 0.0135 - vec2(0.80, 0.34) * TIME * 0.055;
 	float wave = smoothstep(0.40, 0.68, textureLod(drifting, w, 0.0).r) * wind;
 	float shake = sin(TIME * (2.2 + l.x) + foot.x * 1.3 + foot.z * 0.9);
-	float bow = (0.10 + 0.34 * wave) * wind + 0.035 * shake * (0.4 + wave);
+	float bow = min((0.10 + 0.34 * wave) * wind, 0.62) + 0.035 * shake * (0.4 + wave);
 	p.xz += vec2(0.92, 0.39) * bow * up * up * tall * size.y;
 	p.y -= bow * bow * up * tall * size.y * 0.7;
 	vec2 push = foot.xz - walker.xz;                           // nothing grows into the eye
@@ -89,10 +90,10 @@ void vertex() {
 	float free = sun_free(p, max(p.y - foot.y, 0.0) + 0.10);
 	vec3 look = normalize(p - eye);
 	float through = pow(max(dot(look, sun_to), 0.0), 3.0);     // against the light it glows
-	float open = mix(0.34, 1.0, up);
+	float open = mix(mix(0.44, 1.0, up), 0.80, even);
 	vec3 tone = mix(mix(gold, red, smoothstep(0.35, 0.85, g.g + (l.x - 0.5) * 0.35)), green, smoothstep(0.25, 0.8, g.b));
 	tone *= 0.90 + 0.20 * l.x + 0.16 * wave * up;
-	vec3 sun = sun_light * free * (mix(0.30 + 0.55 * sun_to.y, 1.0, 0.35) * open + through * vec3(0.62, 0.52, 0.32) * up);
+	vec3 sun = sun_light * free * (mix(0.30 + 0.55 * sun_to.y, 1.0, 0.35) * open + through * vec3(0.62, 0.52, 0.32) * up * (1.0 - 0.6 * even));
 	body = tone * (from_sky(vec3(0.0, 0.75, 0.0)) * open + sun + from_fire(p, vec3(0.0, 1.0, 0.0)) * open);
 	float dist = length(p - eye);
 	vec3 c = air + air_glow * pow(max(dot(look, sun_to), 0.0), 4.0);

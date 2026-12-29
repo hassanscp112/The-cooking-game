@@ -27,7 +27,7 @@ STUFFS = {
     'green': ('grass_ground', .80, 1.12, (1.02, 1.02, .74), None, .6),
     'crackmud': ('mud_cracked_dry_riverbed_002', .62, .92, (1.0, .95, .86), None, .4),
     'granite': ('rock_boulder_dry', .85, .86, (1.08, .97, .88), None, .55),
-    'lichen': ('rock_3', .50, .62, (1.0, .97, .94), None, .4),
+    'lichen': ('rock_3', .50, .80, (1.0, .97, .94), None, .4),
     'baobab': ('bark_dark-smooth', .50, 1.75, (1.10, .96, .88), None, .3),
     'acacia': ('eucalyptus_bark', .55, 1.02, (1.02, .97, .92), None, .2),
     'clay': ('rock_face_03', .82, 1.05, (1.08, .92, .82), None, .4),
@@ -53,7 +53,7 @@ if at(e, np.array([[0., 0.]]), FAR)[0] > 0:
     e = -e
 ragged = 90 * noise(p, 420, 11, 4) + 46 * noise(p, 150, 12, 4, kind='crest')
 e = e + ragged
-high = 205 + 46 * noise(p, 900, 13, 3)
+high = 46 + 150 * step(-.22, .10, noise(p, 760, 13, 3)) + 40 * noise(p, 520, 14, 3)      # not one long wall: tables, and low saddles between them
 wall = .40 * step(-330, 10, e) ** 1.7 + .60 * step(-14, 58, e)
 bench = .07 * np.sin(np.clip(wall, 0, 1) * np.pi * 4)          # hard and soft layers
 h = h + high * np.clip(wall - bench * step(.05, .2, wall) * step(1., .9, wall), 0, 1.05)
@@ -109,17 +109,17 @@ say('near', near.min(), near.max())
 slope = lambda h_, c: np.hypot(*np.gradient(h_, c))
 sl = slope(far, CELL_FAR)
 lawn = noise(q, 58, 51, 3)                                     # where herds have kept it short
-bare = step(.30, .52, noise(q, 27, 52, 4) + .25 * noise(q, 7, 53, 2))
+bare = step(.40, .62, noise(q, 27, 52, 4) + .25 * noise(q, 7, 53, 2))
 way_ = step(2.35, 1.1, d + .55 * noise(q, 3.2, 54, 2))
 under = np.exp(-(rh / 11) ** 4)
 mud = step(31, 25, rp + 2.5 * noise(q, 6, 55, 2))
-lush = step(62, 30, rp + 10 * noise(q, 18, 56, 3)) * (1 - mud) + .8 * step(15, 6, dr + 3 * noise(q, 12, 57, 2)) * (1 - bank)
+lush = step(52, 29, rp + 10 * noise(q, 18, 56, 3)) * (1 - mud) + .8 * step(15, 6, dr + 3 * noise(q, 12, 57, 2)) * (1 - bank)
 crown = .22 * np.exp(-(d / .28) ** 2) * (noise(q, 6, 58, 2) > -.05)
 lies_near = np.dstack([np.clip(np.maximum(way_ - crown, bare * .72) + .35 * under + .30 * np.exp(-(rk / 27) ** 6), 0, 1),
                        np.clip(lush * (.62 + .5 * noise(q, 9, 59, 3)), 0, 1),
                        mud * (.9 + .4 * noise(q, 4, 60, 2)),
                        np.clip(bank * 1.15 + .9 * step(16, 21, rp) * step(27, 23, rp) * (noise(q, 5, 61, 2) > .1), 0, 1)])
-tallness = np.clip(.72 + .55 * noise(q, 44, 62, 3) + .22 * noise(q, 9, 63, 2) - .75 * step(.10, .42, lawn), .16, 1.)
+tallness = np.clip(.80 + .45 * noise(q, 44, 62, 3) + .20 * noise(q, 9, 63, 2) - .62 * step(.16, .46, lawn), .34, 1.)
 free = step(1.9, 3.4, d + .5 * noise(q, 2.4, 64, 2)) * (1 - .92 * step(.25, .75, bare)) * step(27, 33, rp) * step(4.4, 7.5, dr) * (1 - .80 * under) * step(2.7, 4.2, rh)
 tallness = tallness * free + 1.0 * step(30, 34, rp) * step(44, 36, rp) * free * .25
 red = np.clip(.42 + .75 * noise(q, 38, 65, 3), 0, 1)
@@ -150,27 +150,27 @@ sheet.cell(0, 0, things.feathers(leaf, wood))
 sheet.cell(1, 0, things.feathers(leaf, wood))
 sheet.cell(2, 0, things.feathers(leaf, wood, lying=True, many=270))
 sheet.cell(3, 0, things.feathers(leaf, wood, lying=True, many=270))
-grey = (122, 102, 90)
+grey = (100, 82, 70)
 heads = [(142, 104, 76), (122, 90, 66), (158, 122, 88)]
-sheet.cell(0, 1, things.bare_twigs(grey))
+sheet.cell(0, 1, things.bare_twigs(grey, None, 6, .8))
 sheet.cell(1, 1, things.bare_twigs(grey, [(84, 96, 52), (70, 82, 44), (98, 106, 60)]))
 sheet.cell(2, 1, things.thorn_bush((104, 92, 78), [(112, 112, 78), (94, 96, 64), (128, 124, 88)]))
 sheet.cell(3, 1, things.thorn_bush((84, 70, 54), [(92, 96, 50), (76, 82, 42), (110, 108, 60)], 400))
 gold = [(172, 150, 104), (154, 132, 88), (190, 170, 124), (138, 116, 78), (164, 138, 94)]
-sheet.cell(0, 2, things.straw(gold, [(150, 104, 66)], 26, .50, .15, .5, 0))
+sheet.cell(0, 2, things.straw([(186, 164, 116), (170, 148, 102), (200, 180, 134)], [(150, 104, 66)], 34, .56, .20, .40, 0, foot=.62))
 sheet.cell(1, 2, things.straw([(116, 118, 62), (98, 104, 54), (134, 130, 74)], [(150, 140, 90)], 30, .62, .14, .35, .2))
-sheet.cell(2, 2, things.straw([(112, 116, 66), (96, 102, 58), (134, 126, 80)], heads, 64, .95, .17, .16, .12, .4))
+sheet.cell(2, 2, things.reeds([(104, 110, 64), (88, 96, 54), (124, 120, 76), (138, 122, 84)]))
 sheet.cell(3, 2, things.thorn_bush((120, 100, 78), None))
 pic = sheet.done()
 land.picture('plants.png', pic, True)
 s_ = Sheet(4, 1, 128, 8)
-s_.cell(0, 0, things.straw(gold, heads, 40, .95, .13, .28, .55))
-s_.cell(1, 0, things.straw(gold, heads, 44, .86, .15, .36, .35))
-s_.cell(2, 0, things.straw(gold, [(196, 170, 112)], 38, .98, .11, .22, .70, .5))
-s_.cell(3, 0, things.straw(gold, heads, 50, .74, .17, .42, .25))
+s_.cell(0, 0, things.straw(gold, heads, 46, .96, .17, .13, .50, .8, foot=.50))
+s_.cell(1, 0, things.straw(gold, heads, 52, .84, .20, .17, .30, .8, foot=.50))
+s_.cell(2, 0, things.straw(gold, [(184, 160, 116)], 40, .98, .15, .11, .60, .5, foot=.50))
+s_.cell(3, 0, things.straw(gold, heads, 56, .74, .21, .22, .20, foot=.50))
 land.picture('straw_a.png', s_.done(), True)
 land.picture('straw_b.png', np.concatenate([things.rows(gold, 64, 32, 21 + i, 150, (140, 108, 80)) for i in range(4)], 0))
-land.picture('straw_c.png', np.concatenate([things.rows(gold, 128, 8, 31 + i, 620, None, .66) for i in range(4)], 0))
+land.picture('straw_c.png', np.concatenate([things.rows(gold, 128, 8, 31 + i, 300, None, .90) for i in range(4)], 0))
 say('pictures')
 
 # ------------------------------------------------------------ trees
@@ -196,16 +196,20 @@ for i, (seed, tall, wide, trunk, limbs, pads, fork, tiers) in enumerate(KINDS):
     (v, n, t, uv), (lv, ln, luv, lc, lt) = fine[0]
     far_picture(v, n, t, lv, ln, luv, lc, lt)
 say('acacias', {k_: v_ for k_, v_ in land.tris.items() if k_.startswith('acacia')})
-BAO = [(601, 17.5, 6.2, 7, .55, .15), (602, 13.0, 4.0, 6, .15, .12)]
+BAO = [(601, 16.5, 6.0, 8, .10, .15), (602, 12.5, 4.2, 6, .04, .12)]
 for i, (seed, tall, thick, arms, leafy, cell) in enumerate(BAO):
     b = things.baobab(seed, tall, thick, [box(0, 1), box(1, 1)], arms, leafy, cell)
-    for j, off in enumerate((.03, .09, .26)):
-        t2, v2, n2, c2 = thin_more(b['v'], b['n'], b['c'], b['t'], off)
+    body = (b['v'], b['n'], b['c'], b['t'])
+    for j, (off, fine) in enumerate(((.035, 0), (.10, 1), (.20, 1))):
+        t2, v2, n2, c2 = thin_more(*body, off)
+        v2, n2, c2, t2 = things.joined((v2, n2, c2, t2), b['boughs'][fine])
         land.shape('baobab%d_%d' % (i, j), v2, n2, t2, 'baobab', c2, kind=True)
     lv, ln, luv, lc, lt = b['leaves']
     land.shape('baobab%d_l' % i, lv, ln, lt, 'twigs', lc, luv, kind=True)
-    t2, v2, n2, c2 = thin_more(b['v'], b['n'], b['c'], b['t'], .05)
+    t2, v2, n2, c2 = thin_more(*body, .05)
+    v2, n2, c2, t2 = things.joined((v2, n2, c2, t2), b['boughs'][0])
     far_picture(v2, n2, t2, lv, ln, luv, lc, lt, .2)
+    say('baobab', i, 'wide', b['wide'])
 say('baobabs', {k_: v_ for k_, v_ in land.tris.items() if k_.startswith('baobab')})
 pics_ += [clump([pics_[0], pics_[2], pics_[1]], 1, 5, .62), clump([pics_[1], pics_[3]], 2, 8, .42)]
 sizes += [26., 24.]
@@ -231,7 +235,7 @@ for i in range(4):
 bao = np.array([(HERO[0], HERO[1], 0, 1.), (-150, -112, 1, 1.0), (128, -8, 1, 1.1), (30, -182, 1, .95), (-212, 6, 0, .82), (196, 60, 0, .9)])
 for i in range(2):
     j = bao[:, 2] == i
-    land.crowd('baobab%d' % i, up(bao[j, :2], .25), [['baobab%d_0' % i, 'baobab%d_l' % i], ['baobab%d_1' % i, 'baobab%d_l' % i], ['baobab%d_2' % i, 'baobab%d_l' % i]], [22, 60, 150], bao[j, 3], np.array([.4, 2.1, 4.0, 1.2, 3.1, 5.0])[j], seed=9 + i, cell=32)
+    land.crowd('baobab%d' % i, up(bao[j, :2], .25), [['baobab%d_0' % i, 'baobab%d_l' % i], ['baobab%d_1' % i, 'baobab%d_l' % i], ['baobab%d_2' % i, 'baobab%d_l' % i]], [18, 50, 120], bao[j, 3], np.array([.4, 2.1, 4.0, 1.2, 3.1, 5.0])[j], seed=9 + i, cell=32)
 
 gapf = 15 + 24 * step(.4, -.2, wood_n) + 12 * step(700, 1500, away)
 edge = np.maximum(np.abs(x), np.abs(z)) > NEAR / 2
@@ -251,7 +255,7 @@ allk = np.concatenate([kind, 4 + bao[:, 2].astype(int), fk])
 n1, n2 = len(feet), len(feet) + len(bao)
 cells_ = np.stack([allk % 4, allk // 4], 1)
 land.crowd('far_trees_in', allp[:n1], [[], ['sprite']], [105, 9000], alls[:n1], 0., sprite=cells_[:n1], paint='far_trees', cell=32)
-land.crowd('far_baobabs_in', allp[n1:n2], [[], ['sprite']], [150, 9000], alls[n1:n2], 0., sprite=cells_[n1:n2], paint='far_baobabs', cell=32)
+land.crowd('far_baobabs_in', allp[n1:n2], [[], ['sprite']], [120, 9000], alls[n1:n2], 0., sprite=cells_[n1:n2], paint='far_baobabs', cell=32)
 bao_ = (allk[n2:] == 4) | (allk[n2:] == 5)
 land.crowd('far_trees', allp[n2:][~bao_], [['sprite']], [9000], alls[n2:][~bao_], 0., sprite=cells_[n2:][~bao_], paint='far_trees', cell=256)
 land.crowd('far_baobabs', allp[n2:][bao_], [['sprite']], [9000], alls[n2:][bao_], 0., sprite=cells_[n2:][bao_], paint='far_baobabs', cell=512)
@@ -269,7 +273,7 @@ for off in (.05, .16, .50):
     t2, v2, n2, c2 = thin_more(v, n, c, t, off)
     lods.append([(v2 + [KOPJE[0], ky, KOPJE[1]], n2, t2, 'granite', c2)])
 c = lods[0][0][4]
-land.lone('kopje', (KOPJE[0], ky + 6, KOPJE[1]), lods, [55, 150, 9000])
+land.lone('kopje', (KOPJE[0], ky + 6, KOPJE[1]), lods, [40, 110, 9000])
 say({k_: v_ for k_, v_ in land.tris.items() if k_.startswith('kopje')})
 for i in range(3):                                             # loose blocks of the same stone
     r = np.array([[1.25, .80, 1.0], [1.0, .95, .85], [1.5, .62, 1.05]][i])
@@ -302,8 +306,8 @@ v, n, c, t = things.fallen(811)
 for j, off in enumerate((.015, .07)):
     t2, v2, n2, c2 = thin_more(v, n, c, t, off)
     land.shape('fallen_%d' % j, v2, n2, t2, 'deadwood', c2, kind=True)
-logs = np.array([(-58., -30.), (-34., 42.)])
-land.crowd('fallen', up(logs, .06), [['fallen_0'], ['fallen_1']], [22, 170], [1., .72], [2.5, 1.1], seed=75, cell=32)
+logs = np.array([(-60., -27.), (-37., 40.)])
+land.crowd('fallen', up(logs, .06), [['fallen_0'], ['fallen_1']], [22, 170], [1., .74], [.5, 2.3], seed=75, cell=32)
 
 
 def bush_(name, cell, wide, tall, cards=3, low=.5):
@@ -322,19 +326,20 @@ clear = step(3.2, 5.5, d) * step(29, 34, rp) * step(8, 11, rh) * step(24, 27, rk
 for i, (name, much, seed) in enumerate((('thorn', .30 * step(.02, .4, noise(q, 48, 91, 3)), 41), ('shrub', .22 * step(.05, .4, noise(q, 52, 92, 3)) + .5 * step(16, 9, dr) + .35 * np.exp(-((rk - 27) / 4) ** 2), 42), ('dead', .10, 43))):
     b_ = strew(NEAR - 20, 5.2, np.clip(much, 0, 1) * clear * step(5, 7, dr), seed, .8)
     land.crowd(name, up(b_), [[name]], [120], g.uniform(.55, 1.25, len(b_)), seed=44 + i, cell=32)
-for name, cell, wide, tall in (('short', (0, 2), .42, .62), ('greens', (1, 2), .46, .62), ('reeds', (2, 2), .85, 1.45)):
+for name, cell, wide, tall in (('short', (0, 2), .42, .62), ('greens', (1, 2), .46, .62), ('reeds', (2, 2), 2.3, 1.75)):
     k_ = Cards()
     for i in range(2):
         a = np.pi * i / 2 + .4
         k_.add((0, -.04, 0), np.array([np.cos(a), 0, np.sin(a)]) * wide, (0, tall, 0), box(*cell), face=(0, 1, 0), col=(.42, 0, 0, 1), top=(1, 1, 1, 1))
     v, n, uv, c, t = k_.got()
-    land.shape(name, v, n, t, 'low', c, uv, kind=True)
+    land.shape(name, v, n, t, 'reeds' if name == 'reeds' else 'low', c, uv, kind=True)
 sh = strew(NEAR - 20, 1.05, np.clip(step(1.5, 2.4, d) * step(5, 3, d) * .5 + step(.3, .7, bare) * .16 * step(34, 12, d) + .28 * under, 0, 1) * step(3.4, 4.4, rh) * step(29, 32, rp), 51, .8)
 land.crowd('short', up(sh), [['short']], [38], g.uniform(.5, 1.1, len(sh)), seed=52, cell=16)
 gr = strew(NEAR - 20, 1.15, np.clip(step(27, 30, rp) * step(50, 34, rp) * .8, 0, 1), 53, .8)
 land.crowd('greens', up(gr), [['greens']], [60], g.uniform(.6, 1.2, len(gr)), seed=54, cell=16)
 th = np.arctan2(q[..., 1] - POOL[1], q[..., 0] - POOL[0])
-rd = strew(NEAR - 20, .8, step(19, 20.5, rp) * step(25, 23, rp) * step(.30, .6, np.sin(th * 2 + 1.2) + .5 * noise(q, 9, 93, 2)), 55, .9)
+rd = strew(NEAR - 20, 1.15, step(19, 20.5, rp) * step(25, 23, rp) * step(.30, .6, np.maximum(np.cos(th - 1.75) ** 5, .9 * np.cos(th + 2.35) ** 9) + .4 * noise(q, 9, 93, 2))      # two stands, so that one sees the water between them
+                 , 55, .9)
 land.crowd('reeds', up(rd), [['reeds']], [90], g.uniform(.6, 1.15, len(rd)), seed=56, cell=16)
 say('things', len(st), len(sh), len(gr), len(rd))
 
@@ -369,13 +374,13 @@ top_near[i0] = np.maximum(top_near[i0], topk + ky)
 top_far = far.copy()
 stamp(top_far, far, FAR, fp, fs * sizes[fk] * .5, fs * sizes[fk] * .8)
 reach = np.maximum(away - 60, 40)
-near_tol = np.clip(.022 + .0060 * np.maximum(d - 3, 0), .022, .42)
+near_tol = np.clip(.022 + .0036 * np.maximum(d - 3, 0), .022, .20)      # the grass asks the table itself how high it is, so the ground may not lie far off
 near_tol = np.where(rp < 36, np.minimum(near_tol, .05), near_tol)
 land.ground(far, near, .0068 * reach * np.where(z > 500, 1.6, 1) * np.where(e > 120, 4, 1), near_tol, pieces=(6, 4))
 say('triangles', land.tris['near'], land.tris['far'])
 land.pictures(far, near, lies_far, lies_near, top_far, top_near)
 say('shade')
-clouds.puffs(land.file('puffs.png'), low=1500, high=2250, cover=.50, long=1250, flat=.70, seed=47, dense=.012)
+clouds.puffs(land.file('puffs.png'), low=1400, high=2000, cover=.52, long=2200, flat=1., seed=23, dense=.012)
 land.png_import('puffs.png')
 clouds.horizon(land.file('horizon.png'), [(.94, .042, 4, .35), (.80, .030, 6, .35)], 25, 9.)
 land.png_import('horizon.png')
