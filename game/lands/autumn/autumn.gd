@@ -77,12 +77,14 @@ func _mirror() -> void:
 	var p := cam.global_position
 	var sees := false
 	if Vector2(p.x + 74.0, p.z + 16.0).length() < (260.0 if p.y > 14.0 else 140.0):      # from further off it lies hidden behind the wood
-		var ways := cam.get_frustum()
-		sees = true
-		for w: Plane in ways:                                # the box round the pond lies wholly outside one side of what the eye sees
-			var out := true
-			for i in 8:
-				var c := Vector3(-134.0 if i & 1 else -14.0, 0.5 if i & 2 else 0.0, -94.0 if i & 4 else 62.0)
-				out = out and w.is_point_over(c)
-			sees = sees and not out
+		for i in 70:                                         # spots all over the water, for whoever looks at it from the side
+			var r := sqrt((i + 0.5) / 70.0) * 1.12
+			sees = sees or cam.is_position_in_frustum(Vector3(-74.0 + 43.0 * r * cos(i * 2.4), 0.0, -16.0 + 60.0 * r * sin(i * 2.4)))
+		var wide := get_viewport().get_visible_rect().size
+		for i in 35:                                         # and where the eye meets the water, for whoever stands at its edge
+			var on := Vector2((i % 7) / 6.0, (i / 7) / 4.0) * wide
+			var way := cam.project_ray_normal(on)
+			if not sees and way.y < -0.01:
+				var hit := p - way * (p.y / way.y)
+				sees = Vector2((hit.x + 74.0) / 43.0, (hit.z + 16.0) / 60.0).length() < 1.2
 	land.glass.render_target_update_mode = SubViewport.UPDATE_ALWAYS if sees else SubViewport.UPDATE_DISABLED
