@@ -51,9 +51,11 @@ func _ready() -> void:
 	_rain.layers = 2
 	add_child(_rain)
 	var l: Texture2D = load(land.path("layers.png"))
+	var r: Texture2D = load(land.path("runs.png"))
 	var usual: Array = load((land.look.tiles as String).replace(".png", ".json")).data
 	for one in land._all:
 		one.set_shader_parameter("layers", l)
+		one.set_shader_parameter("runs", r)
 		one.set_shader_parameter("rocks_usual", Vector4(usual[5][0], usual[5][1], usual[6][0], usual[6][1]))
 
 
@@ -62,7 +64,7 @@ func before(now: Dictionary) -> void:
 	var s := raining
 	_rain.visible = s > 0.01
 	for n in land.get_children():
-		if n is MeshInstance3D and String(n.name) in ["falls", "flood"]:
+		if n is MeshInstance3D and String(n.name) == "flood":
 			n.visible = s > 0.02
 	var dull: Vector3 = now.up * 0.66 + now.sun * 0.06
 	now.air = (now.air as Vector3).lerp(dull, s * 0.85)

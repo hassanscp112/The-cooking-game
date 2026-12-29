@@ -39,9 +39,13 @@ void fragment() {
 	cut = mat3(INV_VIEW_MATRIX) * cut;
 	cut *= sign(dot(cut, way) + 1e-5);
 	vec3 face = normalize(mix(way, cut, flat_));
-	vec2 p = side_of(at + mine.x * 31.0 * fallen, way);
+	vec2 p = side_of(at + mine.x * 31.0 * fallen, mix(way, cut, 0.75));      // by the face itself: at a lip the corners look aside while the face lies flat
 	vec3 col = rock_colour(fallen > 0.5 ? own_ : layer_at(at), p, far, face.y, 1.0 - 0.7 * fallen);
 	col = wet(mix(col, vec3(0.46), plain), face, COLOR.r);
+	if (full > 0.02 && fallen < 0.5) {
+		vec4 w = water_over(at, face);
+		col = mix(col, w.rgb, w.a);
+	}
 	float free = sun_free(at + vec3(way.x, 0.0, way.z) * mix(1.4, 0.25, fallen), up + mix(0.8, 0.4, fallen));
 	float open = COLOR.r;
 	col *= from_sky(face) * open + from_wall(at, face, open) * (1.0 - free) + from_sun(face, free * mix(0.45, 1.0, open)) + from_fire(at, face);

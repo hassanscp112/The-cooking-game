@@ -5,6 +5,7 @@ uniform vec2 rocks = vec2(5.0, 6.0);                         // tiles: hard rock
 uniform vec4 rocks_usual = vec4(0.4, 0.1, 0.4, 0.1);         // how light those two are and how much their dots differ
 uniform vec3 glow = vec3(0.30, 0.150, 0.085);                // what the lit wall throws over to the dark one
 uniform float full = 0.0;                                    // how hard it rains: wet rock is darker
+uniform sampler2D runs : filter_linear, repeat_disable;      // where rainwater runs: beside its middle (r), is there any (g), how far along (b)
 uniform float varnish = 0.34;                                // dark streaks down the cliffs
 const float LAYERS_LOW = -16.0;
 const float LAYERS_HIGH = 176.0;
@@ -56,4 +57,27 @@ vec3 from_wall(vec3 at, vec3 face, float open) {
 	vec2 s = normalize(sun_to.xz + 1e-5);
 	float sees = clamp(dot(face.xz, -s) * 0.55 + 0.45, 0.0, 1.0);
 	return sun_light * glow * (sees * open * smoothstep(78.0, 20.0, at.y) * smoothstep(0.05, 0.45, sun_to.y));
+}
+
+/// the red water that comes over the rim when it pours: its colour, and how much of the rock it hides (a). The colour it leaves beside it is only wet
+vec4 water_over(vec3 at, vec3 face) {
+	vec3 r = textureLod(runs, at.xz / 512.0 + 0.5, 0.0).rgb;
+	if (r.g < 0.03) {
+		return vec4(0.0);
+	}
+	float x = (r.r - 0.5) * 4.0;                              // -1 and 1 are its edges
+	float falls = smoothstep(0.75, 0.35, face.y);
+	float run = r.b * 128.0 - at.y;
+	float quick = run - TIME * 7.0;
+	float slow = run - TIME * 2.2;
+	float broad = textureLod(drifting, vec2(x * 0.10 + 0.37, run * 0.013), 0.0).r - 0.5;          // where it spreads and where it gathers: this stands still
+	float a = textureLod(drifting, vec2(x * 0.42 + broad * 0.2, quick * 0.022), 0.0).r - 0.5;
+	float b = textureLod(drifting, vec2(x * 1.10 + 0.3, quick * 0.036), 0.0).r - 0.5;
+	float c = textureLod(drifting, vec2(x * 0.30, slow * 0.11), 0.0).r - 0.5;
+	float n = mix(c, a * 0.55 + b * 0.55, falls);
+	float edge = 1.0 - abs(x + broad * 1.1);
+	float hides = smoothstep(-0.02, 0.26, edge * 0.80 + n * 1.5 - (1.0 - min(full * r.g * 1.2, 1.0)));
+	float foam = smoothstep(-0.06, 0.34, n + (hides - 0.9) * 0.2 - 0.05 * (1.0 - falls)) * mix(0.55, 1.0, falls);
+	vec3 col = mix(vec3(0.255, 0.118, 0.074), vec3(0.66, 0.455, 0.345), floor(foam * 5.0 + 0.5) / 5.0);
+	return vec4(col, floor(hides * 4.0 + 0.5) / 4.0 * 0.96);
 }

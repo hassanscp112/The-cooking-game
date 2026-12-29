@@ -275,9 +275,9 @@ def low_plants(land, s):
     cards('feather', [s.box(0, 1)], .72, .70, 3)
     cards('tuft', [s.box(1, 1)], .52, .46)
     cards('rush', [s.box(2, 1)], .50, 1.15, paint='reed')
-    cards('wormwood', [s.box(3, 1)], .62, .72, 3, .5, 'bush')
-    cards('thyme', [s.box(2, 2)], .46, .42, 3, .5, 'bush')
-    cards('thorn', [s.box(3, 2)], .70, .90, 3, .7, 'bush')
+    cards('wormwood', [s.box(3, 1)], .62, .72, 3, .5, 'shrub')
+    cards('thyme', [s.box(2, 2)], .46, .42, 3, .5, 'shrub')
+    cards('thorn', [s.box(3, 2)], .70, .90, 3, .7, 'shrub')
     k = Cards()
     for x, z, w, l, y in ((0, .12, .95, 1.25, .0), (.10, .38, .80, 1.0, .10)):
         k.hang((x, .18 + y, z), (w, 0, x * -.4), (x * .3, -l, .20), s.box(0, 2), face=unit(np.array([x, .75, 1.])), col=(.9, .05, 0, 1), top=(.75, 1, 0, 1))
@@ -390,9 +390,11 @@ def ribbon(line, wide, y, cols=5, uv_across=1.):
     return v, uv, t
 
 
-def cascades(land, near, en, edge, many=7, room=34.):
+def cascades(land, river, wide, en, edge, many=7, room=34.):
     """where the rain gathers on the flat land it comes over the rim and falls from ledge to ledge down the gullies.
-    en, edge: tables, how far inside the rock a spot is and how far inside the rim stands. Gives the places where the water arrives"""
+    en, edge: tables, how far inside the rock a spot is and how far inside the rim stands. From there it runs over the ground to the river.
+    runs.png, seen from above, one dot is half a metre: how far beside the middle of the water (r, .5 is the middle, .25 and .75 its two edges), whether there is any (g), how far along (b, 128 m).
+    The paints of rock and ground draw the water by it, so it clings to every ledge"""
     soft = ndimage.gaussian_filter(en, 1.6)
     gz, gx = np.gradient(soft, CELL_NEAR)
     ij = np.argwhere(np.abs(en - edge - .8) < .35)
@@ -414,42 +416,39 @@ def cascades(land, near, en, edge, many=7, room=34.):
     for i in np.argsort(-mates):
         if len(take) < many and mates[i] > 0 and all(np.linalg.norm(end[i] - end[j]) > room for j in take):
             take.append(i)
-    ys = np.arange(rock.RIM, -1.6, -.3)
-    V, Nn, UV, C, T, k = [], [], [], [], [], 0
+    side = 1024
+    r, g, b = np.full((side, side), .5), np.zeros((side, side)), np.zeros((side, side))
+    grid = (np.arange(side) + .5) / side * NEAR - NEAR / 2
     for nr, i in enumerate(take):
-        w = 3.2 + 3.4 * (nr * .618 % 1)
+        half = 2.2 + 1.7 * (nr * .618 % 1)
         c = way[i]
         c = c[np.concatenate([[True], np.linalg.norm(np.diff(c, axis=0), axis=1) > .05])]
-        c = np.stack([ndimage.gaussian_filter1d(c[:, j], 3) for j in (0, 1)], 1)[::2]
+        c = np.stack([ndimage.gaussian_filter1d(c[:, j], 6) for j in (0, 1)], 1)[::2]
+        back = unit(c[0] - c[4])
+        f = np.linspace(1, 0, 28)[:-1, None]
+        before = c[0] + back * f * 14 + np.stack([-back[1], back[0]]) * np.sin(f * 5 + nr) * f * 1.6
+        k = np.argmin(np.linalg.norm(river - c[-1], axis=1))
+        to = river[k] - c[-1]
+        long = np.linalg.norm(to)
+        f = np.linspace(0, 1, max(int(long * 2), 3))[1:, None]
+        after = c[-1] + to * f + np.array([-to[1], to[0]]) / long * np.sin(f * 7 + nr) * 1.1 * f * (1 - f) * 4
+        c = np.concatenate([before, c, after])
+        c = np.stack([ndimage.gaussian_filter1d(c[:, j], 2, mode='nearest') for j in (0, 1)], 1)
         a = unit(np.gradient(c, axis=0))
-        o = np.stack([-a[:, 1], a[:, 0]], 1)
-        cols = np.array([-.5, -.17, .17, .5])
-        p = c[:, None] + o[:, None] * (cols * w)[None, :, None] + a[:, None] * .75
-        s = rock.solid(np.stack([np.broadcast_to(p[..., None, 0], p.shape[:2] + ys.shape), np.broadcast_to(ys, p.shape[:2] + ys.shape), np.broadcast_to(p[..., None, 1], p.shape[:2] + ys.shape)], -1)) > 0
-        y = np.where(s.any(-1), ys[s.argmax(-1)], -9.)
-        y = np.maximum(y, at(near, p, NEAR))
-        y = np.minimum.accumulate(y, 0) + .30                  # water never climbs
-        rows, high, out = [p[0]], [y[0]], [a[0]]
-        for j in range(1, len(p)):
-            if (y[j - 1] - y[j]).max() > .9:                   # over an edge: it falls straight down, a hand's breadth before the rock
-                rows.append(p[j]), high.append(y[j - 1] - .15), out.append(a[j])
-                for f in np.arange(3., (y[j - 1] - y[j]).max(), 3.):
-                    rows.append(p[j]), high.append(np.maximum(y[j - 1] - .15 - f, y[j])), out.append(a[j])
-            rows.append(p[j]), high.append(y[j]), out.append(a[j])
-        rows, high = np.array(rows), np.array(high)
-        for _ in range(10):                                    # nowhere behind the rock
-            hid = rock.solid(np.stack([rows[..., 0], high, rows[..., 1]], -1)) > -.35
-            rows = rows + np.array(out)[:, None] * .3 * hid[..., None]
-        v = np.stack([rows[..., 0], high, rows[..., 1]], -1)
-        run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(v.mean(1), axis=0), axis=1))])
-        flat = np.abs(np.gradient(v.mean(1)[:, 1])) < .5 * np.gradient(run)
-        g = at(near, rows, NEAR)
-        n, m = len(rows), len(cols)
-        V.append(v.reshape(-1, 3)), Nn.append(np.tile([0, 1., 0], (n * m, 1)))
-        UV.append(np.stack([np.tile(cols + .5, n), np.repeat(run, m)], 1))
-        C.append(np.stack([np.full(n * m, (nr * .37) % 1), np.repeat(np.clip((run[-1] - run) / 3.5, 0, 1), m), np.repeat(flat, m) * 1., np.clip((high - g).ravel() / 120, 0, 1)], 1))
-        q = np.arange((n - 1) * m).reshape(-1, m)[:, :-1].ravel() + k
-        T.append(np.concatenate([np.stack([q, q + 1, q + m + 1], 1), np.stack([q, q + m + 1, q + m], 1)]))
-        k += n * m
-    land.shape('falls', np.concatenate(V), np.concatenate(Nn), np.concatenate(T), 'falls', np.concatenate(C), np.concatenate(UV))
+        run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))])
+        there = step(0, 9, run) * step(-.5, 2.5, run[-1] - run - wide[k])
+        lo, hi = c.min(0) - 8, c.max(0) + 8
+        ix, iz = np.where((grid > lo[0]) & (grid < hi[0]))[0], np.where((grid > lo[1]) & (grid < hi[1]))[0]
+        q = np.stack(np.meshgrid(grid[ix], grid[iz]), -1)
+        near_ = np.argmin(((q[:, :, None] - c[None, None]) ** 2).sum(-1), -1)
+        d = q - c[near_]
+        beside = d[..., 0] * -a[near_, 1] + d[..., 1] * a[near_, 0]
+        dist = np.linalg.norm(d, axis=-1)
+        w = half * (1 + .5 * step(0, 1, (run[near_] - run[-1] + long) / 6))
+        at_ = np.ix_(iz, ix)
+        mine = (dist < 7.5) & (g[at_] == 0)
+        r[at_] = np.where(mine, np.clip(.5 + beside / w * .25, 0, 1), r[at_])
+        g[at_] = np.where(mine, np.maximum(there[near_] * step(7.4, 6.4, dist), 1 / 255), g[at_])
+        b[at_] = np.where(mine, np.clip(run[near_] / 128, 0, 1), b[at_])
+    land.picture('runs.png', (np.dstack([r, g, b]) * 255 + .5).astype(np.uint8))
     return [(np.round(way[i, 0]).tolist(), np.round(way[i, -1]).tolist(), int(mates[i])) for i in take]

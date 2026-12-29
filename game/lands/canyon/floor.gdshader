@@ -57,6 +57,10 @@ void fragment() {
 		col = mix(col, b, smoothstep(0.46, 0.54, stone - bite * min(stone * 6.0, 1.0)));
 	}
 	col = wet(mix(col, vec3(0.42), plain), face, f.b);
+	if (full > 0.02) {
+		vec4 w = water_over(at, face);
+		col = mix(col, w.rgb, w.a);
+	}
 	float open = mix(0.58, 1.0, f.b);                         // the walls throw light down here, too
 	float free = sun_free(at, 0.0);
 	col *= from_sky(face) * open + from_wall(at, vec3(0.0, 1.0, 0.0), open) * 1.5 * (1.0 - free) + from_sun(face, free) + from_fire(at, face);

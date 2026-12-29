@@ -115,6 +115,14 @@ there = ndimage.distance_transform_edt(~over, return_distances=False, return_ind
 sure = k > .99
 mesh = np.where(~over & sure & (en > np.maximum((4 + EDGE) * .5, EDGE - 4)), near[there[0], there[1]] - 1.4 * np.clip((2.4 - past) / 2, 0, 1), near)
 gone = ~over & (en > 4.6) & (past < .6) & sure
+ij_ = np.argwhere(gone)                                        # the foot of a wall can stand further back than the plan says: only what the rock itself covers may go
+p_ = q[gone]
+deep = np.min([rock.solid(np.column_stack([p_[:, 0], mesh[gone] + up, p_[:, 1]])) for up in (0, .4)], 0)
+gone[ij_[:, 0], ij_[:, 1]] = deep > .35
+buried = gone
+gone = ndimage.binary_erosion(gone, iterations=1)
+say('hidden ground', gone.mean())
+SPREAD = np.array([(i / 6, j / 6, (6 - i - j) / 6) for i in range(7) for j in range(7 - i)])
 _few = landbuild.few
 
 
@@ -122,7 +130,8 @@ def few_seen(h, wide, tol, must=None, hole=None):
     v, t = _few(h, wide, tol, must, hole)
     if wide == NEAR:
         ij = np.round((v[:, [0, 2]] / NEAR + .5) * (len(h) - 1)).astype(int)
-        t = t[~gone[ij[:, 1], ij[:, 0]][t].all(1)]
+        inner = np.round(np.einsum('ki,tic->tkc', SPREAD, ij[t].astype(float))).astype(int)
+        t = t[~gone[inner[..., 1], inner[..., 0]].all(1)]
     return v, t
 
 
@@ -216,8 +225,8 @@ off_way = step(2.0, 3.2, d) * (inside < -.4)
 dry = off_way * (1 - lush)
 patch = lambda long, seed, a=.05, b=.35: step(a, b, noise(q, long, seed, 3))
 count = [
-    low('feather', 1.5, np.where(over, .62 * patch(18, 70, -.1, .3) * step(150, 60, d), .34 * dry * (1 - bank) * patch(12, 71)), 71, .85, 1.45, 26),
-    low('tuft', 1.3, np.where(over, .3 * patch(9, 72), .55 * off_way * lush * patch(9, 73, -.25, .1) + .16 * dry * patch(9, 74)) * step(110, 50, d), 72, .8, 1.35, 26),
+    low('feather', 1.5, np.where(over, .62 * patch(18, 70, -.1, .3) * step(150, 60, d), .34 * dry * (1 - bank) * patch(12, 71)), 71, .85, 1.45, 30),
+    low('tuft', 1.3, np.where(over, .3 * patch(9, 72), .55 * off_way * lush * patch(9, 73, -.25, .1) + .16 * dry * patch(9, 74)) * step(110, 50, d), 72, .8, 1.35, 30),
     low('rush', .55, off_way * step(2.1, 1.3, far_) * (far_ > .95) * here * patch(7, 75, -.35, 0), 73, .6, 1.1, 46),
     low('wormwood', 3.0, np.where(over, .45 * patch(30, 76), .42 * dry * (1 - bank) * patch(20, 77, -.05, .3)) * step(170, 80, d), 74, .7, 1.5, 70),
     low('thyme', 2.0, np.where(over, .35 * patch(12, 78), .16 * dry * (inside > -9)) * step(100, 50, d), 75, .6, 1.2, 44),
@@ -283,7 +292,7 @@ al = np.stack([-al[:, 1], al[:, 0]], 1) * (w_ + 1.3)[:, None]
 brim = np.minimum(at(near, line + al, NEAR), at(near, line - al, NEAR)) - .10
 v, uv, t = things.ribbon(line, w_ + .7, ndimage.gaussian_filter1d(ndimage.minimum_filter1d(brim, 3), 2), 4)
 land.shape('flood', v, np.tile([0, 1., 0], (len(v), 1)), t, 'flood', np.column_stack([1 - np.abs(uv[:, 0]), 0 * v[:, 0] + 1, 0 * v[:, 0], 0 * v[:, 0] + 1]), uv)
-say('water', things.cascades(land, near, en, EDGE))
+say('water', things.cascades(land, line, w_ + .7, en, EDGE))
 
 # ------------------------------------------------------------ what lies where. far: dry grass, gravel, woods, scree. near: way, gravel, mud, grass
 slope = lambda h, c: np.hypot(*np.gradient(h, c))
@@ -308,7 +317,7 @@ tol = np.clip(.045 + .015 * np.maximum(np.minimum(d, 60) - 3, 0), .045, .7)
 tol = np.where(~over & (en > 1.5), np.maximum(tol, .5), tol)
 tol = np.where(over, np.clip(.30 + .014 * (np.minimum(d, 150) - 20), .30, 1.6), tol)
 tol = np.where((past > -1) & (past < 9) & (en > 4.6), .22, tol)      # the edge of the flat land must stay under the rock's lip
-tol = np.where(gone, 1e4, tol)
+tol = np.where(buried, 1e4, tol)
 land.ground(far, mesh, .0125 * dist * np.where(e > rock.CUT + 9, 2., 1), tol)
 say('triangles', land.tris['near'], land.tris['far'])
 land.pictures(far, near, lies_far, lies_near, top_far, top_near)
