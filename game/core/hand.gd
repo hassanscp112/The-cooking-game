@@ -798,6 +798,8 @@ func _price(wr: Vector3, d: Vector3, s: Vector3, by_itself: Vector3, table: Tabl
 				cost += pow(maxf(0.0, w.angle_to(flat) * flat.length() - 0.15) / 0.40, 2.0)
 	else:
 		cost += pow(maxf(0.0, shown.basis.z.angle_to(d) - 0.35 - _spare()) / (0.95 if cook.runner else 0.55), 2.0)
+	if held and not steers and held.card.has("two"):             # further than it bends the arm doesn't get, so nothing is won there
+		cost += 60.0 * maxf(0.0, shown.basis.z.angle_to(d) - BENDS - _spare())
 	for k: float in ALONG:
 		cost += _under(wr + d * k, table)
 	if held and held.card.has("solid") and held.card.solid[0].has("wall"):      # nor through the pot it holds
@@ -872,7 +874,7 @@ func _round(w: Vector3, d: Vector3, s: Vector3, dt: float) -> Vector3:
 				_dodge = face.inverse() * back
 			return back
 		if _sticks or not _blocked(w, from, s):                 # looks from where it is, or it would leap from one side of a handle to the other
-			d = from
+			d = _bent(from)                                    # and the hand that tips a tray doesn't leave it behind
 	if not _blocked(w, d, s):
 		_dodge = Vector3.ZERO if _dodge == Vector3.ZERO else face.inverse() * d
 		return d
@@ -915,7 +917,7 @@ func _blocked(w: Vector3, d: Vector3, s: Vector3) -> bool:
 
 ## further than that the wrist doesn't bend: where the arm really is then, see _arm. A fist that is just turning round comes after by itself
 func _bent(d: Vector3) -> Vector3:
-	if _sticks.is_empty() and _bar:
+	if _sticks.is_empty() and _bar and not (held and held.card.has("two")):
 		return d
 	var off := shown.basis.z.angle_to(d)
 	var most := BENDS + _spare()
