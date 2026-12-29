@@ -1106,7 +1106,7 @@ func _exit_tree() -> void:
 func pack() -> Dictionary:
 	if cart == null:
 		return {}
-	return {seats = seats.duplicate(), s = s, v = v, gait = gait, place = place, shaft = shaft, hitched = hitched, reins = reins, ever = _ever,
+	return {seats = seats.duplicate(), s = s, v = v, gait = gait, place = place, shaft = shaft, hitched = hitched, reins = reins, ever = _ever, here = harnessed() and _gap <= 0.0, calls = _calls,
 		gear = {poles = [poles.where, poles.turn, poles.spread], pot = [pot.where, pot.turn], wedge = [wedge.where, 0.0]}}
 
 
@@ -1141,8 +1141,9 @@ func unpack(w: Dictionary) -> void:
 		poles.spread = w.gear.poles[2]
 	poles.open = poles.spread
 	coil_of = 0
-	if hitched or not home():
-		_harness(true)
-	elif harnessed() or _calls:
+	if hitched or not home() or w.here:
+		if not ready_for_it():
+			_harness(true)
+	elif harnessed() and w.calls != 1:                       # on its way there it is left alone: it walks by itself for everybody
 		_horse_home()
 	harness.jump()

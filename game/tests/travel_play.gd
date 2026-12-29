@@ -2,6 +2,7 @@ extends "res://tests/pan_play.gd"
 ## pan_play.gd with a word more for travelling, for travel_two.sh:
 ##   deed WHAT ARGS...     does it as if by hand: deed rein 1, deed sit 0, deed hop, deed hitch true, deed reins true, deed open 1.0
 ##   take poles, lay poles cart    with real hands: the poles, the pot or the wedge
+##   horse                 waits until it stands before the cart
 ##   ahead METRES          the host only: the cart is so far already
 ##   burning              the first evening is over: the fire burns, the tripod stands, and nobody comes to eat
 ##   travel NAME           one line about all of it, to compare the players
@@ -21,6 +22,9 @@ func _do(line: String) -> void:
 				var j := main.kitchen.get_node("Journey") as Journey
 				j.roof = Journey.DONE
 				j.unpack(j.pack())
+		"horse":                                                 # it has to walk over first
+			while not t.ready_for_it():
+				await main.get_tree().process_frame
 		"ahead":
 			t.s = float(w[1])
 		"travel":

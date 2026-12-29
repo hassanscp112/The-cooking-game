@@ -188,17 +188,25 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		var p := hold(t.poles, f.cook, h.side)
 		_was[h.number] = h.clasp(p[0], p[1], 0.05)
 		return _was[h.number]
-	return lets_go(h, _was[h.number], _t - (0.22 if _where == "stand" else 0.0))
+	return lets_go(h, _was[h.number], _t - (0.22 if _where == "stand" else 0.0), _way_out(h))
 
 
 var _was := [Transform3D(), Transform3D()]      # where the hands were when they let go
 
 
 ## An open hand goes straight back from what it held, a hand's breadth, before it hangs down again. Or one saw it turn over on the spot
-static func lets_go(h: Hand, from: Transform3D, secs: float) -> Transform3D:
+static func lets_go(h: Hand, from: Transform3D, secs: float, out := Vector3.ZERO) -> Transform3D:
 	h.push = 0.0
 	h.mood = "busy"
-	return Transform3D(from.basis, from.origin + from.basis.y.normalized() * 0.11 * smoothstep(0.0, 0.26, secs))
+	return Transform3D(from.basis, from.origin + (out if out else from.basis.y.normalized()) * 0.11 * smoothstep(0.0, 0.26, secs))
+
+
+## under the cart's back board there is no room above the handle: there the hands come out towards you
+func _way_out(h: Hand) -> Vector3:
+	if _where != "cart" or _kind != "cauldron":
+		return Vector3.ZERO
+	var to: Vector3 = f.cook.shoulder(h.side) - _was[h.number].origin
+	return (Vector3(to.x, 0, to.z).normalized() + Vector3.UP * 0.12).normalized()
 
 
 ## it comes from a little above, or from under the board
@@ -258,7 +266,7 @@ static func hold(it: FoldTripod, c: Cook, side: float) -> Array:
 func left(_dt: float) -> Variant:
 	var o := f.other()
 	if _where != "stand" or _what not in [OPEN, DONE] or _what == DONE and _t > 0.22:
-		return [lets_go(o, _was[o.number], _t - (0.22 if _where == "stand" else 0.0)), pace()] if o.held == null and _what == DONE and _kind != "travel_wedge" else null
+		return [lets_go(o, _was[o.number], _t - (0.22 if _where == "stand" else 0.0), _way_out(o)), pace()] if o.held == null and _what == DONE and _kind != "travel_wedge" else null
 	var p := hold(_travel().poles, f.cook, o.side)
 	_was[o.number] = o.clasp(p[0], p[1], 0.05)
 	return [_was[o.number], pace()]
