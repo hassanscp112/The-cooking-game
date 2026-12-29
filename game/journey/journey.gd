@@ -275,8 +275,8 @@ func _lay(all: bool) -> void:
 			counter._first[piece] = to
 	for spot: String in TABLES:
 		kitchen.take_table(spot)
-	for l: Array in [[0, on_tail(0.20, -0.13, PI * 0.5)], [3, Transform3D(Places.on_counter("jug").basis, Vector3(0.31, 1.002, -0.13))], [6, Transform3D(Basis(), Vector3(1.14, 1.002, -0.02))],
-			[39860, Transform3D(Basis(), Vector3(0.70, 1.002, -0.23))]]:      # the jug stands between two who ride on the side, the tray behind them
+	for l: Array in [[0, on_tail(0.20, -0.13, PI * 0.5)], [3, Transform3D(Places.on_counter("jug").basis, Vector3(0.31, 1.002, -0.16))], [6, Transform3D(Basis(), Vector3(1.14, 1.002, -0.02))],
+			[39860, Transform3D(Basis(), Vector3(0.70, 1.002, -0.275))]]:      # the jug stands between two who ride on the side, the tray behind them
 		var it := kitchen.thing(l[0])
 		if it == null:
 			continue
