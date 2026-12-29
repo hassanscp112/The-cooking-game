@@ -214,6 +214,12 @@ def wood(singles, seed, many, high):
         back = np.concatenate([back[d_:], back[-1:].repeat(d_, 0) * [1, 1, 1, 0]]).astype(np.uint8)
         back[..., 0] = back[..., 0] * (1 - .10 * k)
         out = np.where((out[..., 3:] > 100), out, back)
+    y, x_ = np.mgrid[0:128, 0:128]
+    on_ = np.nonzero((out[..., 3] > 100).any(1))[0]
+    tall_ = np.clip((127 - y) / (127 - on_[0]), 0, 1)
+    lumps = noise(np.stack([x_, y], -1).astype(float), 15, 300 + seed, 2) + .5 * noise(np.stack([x_, y], -1).astype(float), 5, 310 + seed, 1)
+    round_ = np.abs(x_ - 63.5) / 64 < .90 - .42 * tall_ ** 2.2 + .22 * lumps      # no straight sides and no flat top, or it is a coloured box from afar
+    out = np.where(round_[..., None], out, out * [1, 1, 1, 0])
     e = ndimage.distance_transform_edt(out[..., 3] < 100, return_distances=False, return_indices=True)
     return np.dstack([out[..., :3][e[0], e[1]], out[..., 3]]).astype(np.uint8)
 
