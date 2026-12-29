@@ -7,7 +7,6 @@ import roofs
 
 X, Y, Z = v3(1, 0, 0), v3(0, 1, 0), v3(0, 0, 1)
 parts = []
-LAMP_ROD = .120
 
 
 def new(name, pivot=(0, 0, 0), group='Base'):
@@ -365,6 +364,45 @@ def counter(detail=True):
 
 
 # ------------------------------------------------------------ posts, roof
+NOTCH_H, NOTCH_W, NOTCH_D = .050, .038, .026        # a notch: how high, wide and deep
+CATCH = (.055, .022)                               # from the pin of a tongue to the post, and how far it reaches into it
+
+
+def notched(V, F, UV, E, q, uv, cuts, beside, into, h):
+    """One face of a post between two of its rows (q: corners from below left, round), with notches cut into it: flat on top, where the tongue
+    carries the post, and sloped below, so that a rising post lifts the tongue by itself. `beside`: the face next to it, left -1 or right 1 of
+    its own middle, which only gets the same points on the shared edge, so that nothing gapes."""
+    A, B, D, G = (np.array(V[i], float) for i in q)
+    (u0, u1, v0, v1), z0, z1 = uv, V[q[0]][2], V[q[3]][2]
+    def at(z, a, deep=0):                # a: 0 left to 1 right
+        t = (z - z0) / (z1 - z0)
+        V.append(tuple(lerp(lerp(A, G, t), lerp(B, D, t), a) + into * deep))
+        return len(V) - 1, (u0 + z - z0, lerp(v0, v1, a) + deep)
+    def face(ps, end=False):
+        F.append([p[0] for p in ps]); UV.append([p[1] for p in ps]); E.append(end)
+    lows, tops = [h + t - NOTCH_H for t in cuts], [h + t for t in cuts]
+    a0, b0, b1, a1 = ((q[0], (u0, v0)), (q[1], (u0, v1)), (q[2], (u1, v1)), (q[3], (u1, v0)))
+    if beside:
+        side = [at(z, 1 if beside > 0 else 0) for pair in zip(lows, tops) for z in pair]
+        face([a0, b0] + side + [b1, a1] if beside > 0 else [a0, b0, b1, a1] + side[::-1])
+        return
+    half = NOTCH_W / 2 / np.linalg.norm(B - A)
+    last = [a0, b0]
+    for lo, hi in zip(lows, tops):
+        l0, l1, r0, r1 = at(lo, 0), at(lo, .5 - half), at(lo, .5 + half), at(lo, 1)
+        face(last + [r1, r0, l1, l0])
+        t0, t1, s0, s1 = at(hi, 0), at(hi, .5 - half), at(hi, .5 + half), at(hi, 1)
+        face([l0, l1, t1, t0]); face([r0, r1, s1, s0])
+        m1, m0 = at(hi - .018, .5 - half, NOTCH_D), at(hi - .018, .5 + half, NOTCH_D)
+        d1, d0 = at(hi, .5 - half, NOTCH_D), at(hi, .5 + half, NOTCH_D)
+        face([l1, r0, m0, m1], True)     # the slope
+        face([m1, m0, d0, d1])           # the back
+        face([d1, d0, s0, t1], True)     # the flat top
+        face([l1, m1, d1, t1], True); face([r0, s0, d0, m0], True)
+        last = [t0, t1, s0, s1]
+    face(last + [b1, a1])
+
+
 def post(i, sx, sy, detail=True):
     h, w = C['counter_h'], C['post_w']
     x, y = sx * C['post_x'], sy * C['post_y']
@@ -383,10 +421,14 @@ def post(i, sx, sy, detail=True):
         for q in oct_(c):
             V.append((x + q[0] * w * s, y + q[1] * w * s, h + z))
     for r in range(len(rows) - 1):
+        cuts = [t for t in C['notches'] if rows[r][0] < t - NOTCH_H and t < rows[r + 1][0]]
         for k in range(8):
             k2 = (k + 1) % 8
-            F.append([r * 8 + k, r * 8 + k2, (r + 1) * 8 + k2, (r + 1) * 8 + k])
             u0, u1, v0, v1 = rows[r][0], rows[r + 1][0], k * w * .5, (k + 1) * w * .5
+            if cuts and k in ((7, 0, 1) if sy > 0 else (3, 4, 5)):
+                notched(V, F, UV, E, [r * 8 + k, r * 8 + k2, (r + 1) * 8 + k2, (r + 1) * 8 + k], (u0, u1, v0, v1), cuts, k % 4 and (1 if k in (3, 7) else -1), v3(0, sy, 0), h)
+                continue
+            F.append([r * 8 + k, r * 8 + k2, (r + 1) * 8 + k2, (r + 1) * 8 + k])
             UV.append([(u0, v0), (u0, v1), (u1, v1), (u1, v0)])
             E.append(False)
     F.append(list(range(8))[::-1]); UV.append([(0, 0)] * 8); E.append(True)
@@ -462,7 +504,7 @@ def roof(detail=True):
     if C['cart'] != 'wide':              # the posts are taller under the steeper roof, so the lanterns hang on short rods, where they hung before
         for lx in (-C['lamp_x'], C['lamp_x']):
             for s in (-1, 1):
-                f.lathe([(.020, 0), (.020, .004), (.007, .010), (.0065, LAMP_ROD + .004), (0, LAMP_ROD + .004)], 8, (lx, s * py, pt + .001), -Z, 'iron', False)
+                f.lathe([(.020, 0), (.020, .004), (.007, .010), (.0065, C['lamp_rod'] + .004), (0, C['lamp_rod'] + .004)], 8, (lx, s * py, pt + .001), -Z, 'iron', False)
     # bent rafters fan out under the cloth
     def rafter(face, a, w=.042, t=.046, t0=.0):
         # above the plate and below it they stand beside each other, never in one line across it: that would be a row of crosses
@@ -601,6 +643,58 @@ def handles(detail=True):
         p.lathe([(.0225, -.012), (.0265, -.005), (.0265, .005), (.0225, .012)], 8, (-bx - .76, y, .9135), Y, 'leather', True, seed=.4 + (i % 3) * .1)
 
 
+def catch(i, sx, sy, detail=True):
+    """What holds the roof up: an iron tongue on the counter, at the foot of each post on the side of the cart's middle. It lies on its block and in
+    a notch of the post, and tips up when the post rises. It only comes from one side: a pin through the post would draw a cross."""
+    x, z, d = sx * C['post_x'], C['counter_h'] + C['notches'][0] - .008, v3(0, sy, 0)
+    y = sy * (C['post_y'] - C['post_w'] / 2 - CATCH[0])
+    o = v3(x, y, z)
+    f = new(f'Counter_Frame_Catch_{i + 1}', (x, y, C['counter_h']))
+    f.board((x, y - sy * .026, C['counter_h'] + .003), (x, y + sy * .034, C['counter_h'] + .003), .060, .006, Z, 'iron', .0015)
+    f.board((x, y + sy * .023, C['counter_h'] + .004), (x, y + sy * .023, z - .0075), .020, .030, X, 'iron', .003)      # the block that carries it
+    for s in (-1, 1):                    # two cheeks hold its pin. They end with the top of the tongue: a tongue across a taller cheek would draw a cross
+        f.board((x + s * .0165, y, C['counter_h'] + .004), (x + s * .0165, y, z + .007), .030, .007, X * s, 'iron', .002)
+    f.lathe([(.007, 0), (.006, .003), (0, .004)], 8, (x + .020, y, z), X, 'iron', False)
+    if detail:
+        for s in (-1, 1):
+            f.nail((x + s * .0235, y - sy * .019, C['counter_h'] + .006), Z, .005, .003, 6)
+    t = new(f'Catch_{i + 1}', o)
+    tip = CATCH[0] + CATCH[1]
+    pts = [(-.034, -.026), (-.026, -.028), (-.010, -.009), (.004, -.007), (tip - .010, -.007), (tip, .001), (tip, .007), (-.010, .007), (-.020, .001)]      # a thumb on its tail tips it
+    t.prism(pts, .024, o, d, Z, 'iron', .002)
+
+
+def irons(detail=True):
+    """For the road. Under the floor four rings in which the horse's two poles lie while the cart stands; in front two forks, open above, in which their ends lie
+    while it pulls."""
+    p = new('Body_Irons', (0, 0, C['body_z0']))
+    for x, y, z in LOOPS():
+        r = C['loop_r'] + .007
+        p.ring((x, y, z), X, r, .007, 16, 8)
+        axle = C['small_r'] if x < 0 else C['big_r']
+        p.board((x, y, z + r), (x, y, axle - .0465), .030, .008, X, 'iron', .0015)
+        p.board((x - .036, y, axle - .0505), (x + .024, y, axle - .0505), .044, .007, Z, 'iron', .0015)
+    for x, y, z in HOLDERS():
+        r, wall = C['holder_r'] + .005, -C['body_x'] + .029
+        path = [(x, y - r, z + .040)] + [(x, y - r * math.cos(t), z - r * math.sin(t)) for t in np.linspace(0, math.pi, 7)] + [(x, y + r, z + .040)]
+        p.sweep(path, rect(.032, .010, .0015), Y, 'iron', cap=.0015, ups=[v3(0, -math.cos(t), -math.sin(t)) for t in (0, *np.linspace(0, math.pi, 7), math.pi)])
+        low = z - r - .012
+        p.board((wall + .003, y, z - .160), (wall + .003, y, z + .010), .040, .008, X, 'iron', .0015)
+        p.board((wall, y, low), (x - .016, y, low), .026, .016, Z, 'iron', .003)
+        p.board((wall, y, z - .140), (x + .070, y, low - .006), .022, .012, Z, 'iron', .002)
+        if detail:
+            for q in (-.148, -.092, -.002):
+                p.nail((wall - .001, y + .010 * (1 if q > -.1 else -1), z + q), -X, .007, .004, 6)
+
+
+def LOOPS():
+    return [(x, s * C['pole_y'], C['pole_z']) for x in C['loop_x'] for s in (1, -1)]
+
+
+def HOLDERS():
+    return [(-C['holder_x'], s * C['holder_y'], C['holder_z']) for s in (1, -1)]
+
+
 def chocks():
     """Wedges whose sloped face follows the curve of the big wheels."""
     for s, nm in ((-1, 'Wheel_Chock_Front'), (1, 'Wheel_Chock_Back')):
@@ -631,6 +725,10 @@ def build(detail=True):
     chocks()
     big = wheel('Wheel_Big', C['big_r'], C['big_spokes'], detail)
     small = wheel('Wheel_Small', C['small_r'], C['small_spokes'], detail)
+    if C['notches']:                     # last, so that everything before it stays as it was
+        irons(detail)
+        for i, (sx, sy) in enumerate(((-1, 1), (-1, -1), (1, 1), (1, -1))):      # in the order of `posts` in thin.json
+            catch(i, sx, sy, detail)
     placed = []
     for w, x, r, nm in ((big, C['big_x'], C['big_r'], 'Wheel_Big'), (small, C['small_x'], C['small_r'], 'Wheel_Small')):
         placed.append((w, nm + '_Front', (x, -C['wheel_y'], r), math.pi, .13))
