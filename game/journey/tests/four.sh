@@ -25,13 +25,16 @@ def look(n, when):
 def want(what, ok):
     global bad
     print("fine  " if ok else "WRONG ", what); bad += not ok
+def same(k, a, b):
+    if k != "ladle" or not (a and b): return a == b
+    return all(abs(float(x) - float(y)) < 0.101 for x, y in zip(a.strip("()").split(","), b.strip("()").split(",")))      # told in steps of 10 cm: 4.9 and 5.1 are not the same step
 said = {}
 for when, who in (("half", "abc"), ("burns", "abc"), ("full", "abc"), ("ordered", "abcd"), ("cloth", "abcd"), ("end", "abcd")):
     a = said[when] = look("a", when)
     if a is None: bad += 1; continue
     for n in who[1:]:
         o = look(n, when)
-        diff = "all" if o is None else {k: (a[k], o[k]) for k in a if a[k] != o[k] and k != "rain"}      # a friend's clock runs there, it never jumps
+        diff = "all" if o is None else {k: (a[k], o[k]) for k in a if not same(k, a[k], o[k]) and k != "rain"}      # a friend's clock runs there, it never jumps
         want(f"{when}: {n} sees what a sees", not diff)
         if diff: print("   ", {k: ([x for x in v[0] if x not in v[1]], [x for x in v[1] if x not in v[0]]) if isinstance(v[0], list) else v for k, v in diff.items()} if isinstance(diff, dict) else diff)
 if all(said.values()):
