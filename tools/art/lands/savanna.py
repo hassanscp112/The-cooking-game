@@ -232,7 +232,7 @@ feet = up(places, .1)
 for i in range(4):
     j = kind == i
     land.crowd('acacia%d' % i, feet[j], [['acacia%d_0' % i, 'acacia%d_l0' % i], ['acacia%d_1' % i, 'acacia%d_l1' % i]], [34, 105], size[j], yaw[j], seed=i, cell=32)
-bao = np.array([(HERO[0], HERO[1], 0, 1.), (-150, -112, 1, 1.0), (128, -8, 1, 1.1), (30, -182, 1, .95), (-212, 6, 0, .82), (196, 60, 0, .9)])
+bao = np.array([(HERO[0], HERO[1], 0, 1.), (-150, -112, 1, 1.0), (128, -8, 1, 1.1), (42, -174, 1, .95), (-212, 6, 0, .82), (196, 60, 0, .9)])
 for i in range(2):
     j = bao[:, 2] == i
     land.crowd('baobab%d' % i, up(bao[j, :2], .25), [['baobab%d_0' % i, 'baobab%d_l' % i], ['baobab%d_1' % i, 'baobab%d_l' % i], ['baobab%d_2' % i, 'baobab%d_l' % i]], [18, 50, 120], bao[j, 3], np.array([.4, 2.1, 4.0, 1.2, 3.1, 5.0])[j], seed=9 + i, cell=32)

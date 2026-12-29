@@ -308,8 +308,8 @@ def mound(seed, tall, wide):
         w = wide * g.uniform(.060, .095)
         mid = d * .85 + [g.normal(0, .06), h * .60, g.normal(0, .06)]
         s.append([*(d * 1.35 - [0, .3, 0]), *mid, w * 2.0, w * 1.25])
-        s.append([*mid, *(d * .78 + [g.normal(0, .08), h, g.normal(0, .08)]), w * 1.25, w * .62])
-    f = lambda p: sticks(p, s, .34) + .085 * noise(p * [1, .45, 1], .42, seed, 3, kind='lump') + .05 * noise(p, .16, seed + 1, 2) + .10 * noise(p, 1.1, seed + 4, 2)
+        s.append([*mid, *(d * .78 + [g.normal(0, .08), h, g.normal(0, .08)]), w * 1.25, w * .40])
+    f = lambda p: sticks(p, s, .34) + .060 * noise(p * [1, .45, 1], .42, seed, 3, kind='lump') + .05 * noise(p, .16, seed + 1, 2) + .10 * noise(p, 1.1, seed + 4, 2)
     v, n, t = carve(f, [-wide, -.4, -wide], [wide, tall * 1.2, wide], .065, .012)
     o = nooks(f, v, n, .7, 5)
     return v, n, np.stack([.25 + .75 * o, .9 * step(.55, .05, v[:, 1] + .3 * noise(v, .7, seed + 2, 2)), 0 * o, 0 * o + 1], 1), t
@@ -337,11 +337,11 @@ def fallen(seed, long=9.5, r=.40):
                 e = unit(way + np.array([.2, .35, g.choice([-1, 1]) * .55]))
                 s.append([*b, *(b + e * l * .24), q * .30, q * .12])
             p = b
-    for i in range(9):                                         # and a torn plate of roots at the other end, thick in the middle
-        a = i * .698 + g.normal(0, .12)
-        l = g.uniform(.55, 1.0) * (1 if np.sin(a) > -.3 else .5)
-        s.append([x[0] + .1, y[0] + .1, z[0], x[0] - g.uniform(.1, .5), y[0] + .1 + np.sin(a) * l, z[0] + np.cos(a) * l, r * .62, r * .14])
-    f = lambda p: sticks(p, s, .30) + .05 * noise(p * [.25, 1, 1], .34, seed, 3, kind='lump')
+    for i in range(13):                                        # and a torn plate of roots at the other end, thick in the middle
+        a = i * .483 + g.normal(0, .12)
+        l = g.uniform(.45, 1.15) * (1 if np.sin(a) > -.3 else .5)
+        s.append([x[0] + .1, y[0] + .1, z[0], x[0] - g.uniform(.1, .5), y[0] + .1 + np.sin(a) * l, z[0] + np.cos(a) * l, r * .46, r * .11])
+    f = lambda p: sticks(p, s, .17) + .05 * noise(p * [.25, 1, 1], .34, seed, 3, kind='lump')
     v, n, t = carve(f, [-long / 2 - 1.2, -.35, -3.2], [long / 2 + 1.4, 3.6, 3.2], .075, .018)
     o = nooks(f, v, n, .5, 4)
     return v, n, np.stack([.4 + .6 * o, 0 * o, 0 * o, 0 * o + 1], 1), t
