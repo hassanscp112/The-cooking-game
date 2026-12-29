@@ -157,8 +157,8 @@ def _look(w, h, b, c, base, seed, hair):
                 x, z = dx * t * .92 + dz * t * .39, -dx * t * .39 + dz * t * .92
                 bend = 900. * _noise1(x / 9000., z / 9000., 1.5, seed + 9)
                 q = _noise1(x / 14000., (z + bend) / 5200., .5, seed + 10) + .35
-                l = _noise1(x / 5200., (z + bend) / 420., 2.5, seed + 11) * .6 + _noise1(x / 2600., (z + bend) / 170., 4.5, seed + 12) * .5
-                v = min(max(q * 1.4, 0.), 1.) * min(max(l * 1.5 + .12, 0.), 1.) * min((up - .10) * 5., 1.) * .46
+                l = _noise1(x / 5200., (z + bend) / 760., 2.5, seed + 11) * .6 + _noise1(x / 2600., (z + bend) / 330., 4.5, seed + 12) * .35
+                v = min(max(q * 1.4, 0.), 1.) * min(max(l * 1.5 + .12, 0.), 1.) * min((up - .10) * 5., 1.) * .40
                 if v > k:
                     out[i, j, 0], out[i, j, 1], out[i, j, 2], out[i, j, 3] = 0., .3, .15, v
     return out

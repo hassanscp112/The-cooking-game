@@ -198,6 +198,7 @@ TILES = {
 NAMES = tiles.pile(SCANS, TILES, land.file('tiles.png'), {'larches': things.crowns(4, (.150, .180, .105), (.255, .285, .150)), 'bunches': things.bunches(SCANS[0] + '/withered_grass')}, os.environ.get('LOOK'))
 print(NAMES)
 things.grass_picture(land)
+things.tumbleweed(land)
 things.larches(land, far, woods)
 if 'plants' not in os.environ.get('SKIP', ''):
     elm = things.elm(land, near)

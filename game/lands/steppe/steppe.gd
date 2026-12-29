@@ -1,5 +1,5 @@
 extends Node3D
-## What only the steppe has: grass that goes along with the eye, the wind in it, and clouds that wander.
+## What only the steppe has: grass that goes along with the eye, the wind in it, dry bushes that roll, clouds that wander, and a storm far away.
 ##   land.own.wind = 0.9; land.show_hour(17.0)        how hard it blows, 0 to 1
 ##   land.own.storm = 1.0; land.show_hour(17.0)       a thunderstorm far away over the plain: 0 is none, 1 all of it. In the late afternoon there is a bow in its rain
 
@@ -8,6 +8,9 @@ const SHEETS := [                                            # how wide, how man
 	{box = 62.0, many = 8100, card = Vector2(0.36, 0.27)},
 	{box = 150.0, many = 6400, card = Vector2(0.95, 0.32)},
 ]
+const ROLLING := 7                                          # dry bushes on their way over the plain
+const DOWN := 220                                            # dots of down in the air
+const GO := Vector2(0.894, 0.447)                            # WIND_GO in wind.gdshaderinc
 var land: Land
 var wind := 0.75
 var storm := 0.0
@@ -16,6 +19,9 @@ var _far := MeshInstance3D.new()
 var _next := 4.0                                             # when it lightens again
 var _since := 9.0
 var _luck := RandomNumberGenerator.new()
+var _bushes := MultiMesh.new()
+var _where: Array[Dictionary] = []                           # each rolling bush: at (x, z), r, hop, turned, fast
+var _stones: Array = []                                      # x, z and how wide: what they have to go round
 
 
 func _init(of: Land) -> void:
@@ -45,6 +51,33 @@ func _ready() -> void:
 		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		one.layers = 2
 		add_child(one)
+	_stones = JSON.parse_string(FileAccess.get_file_as_string(land.path("places.json"))).get("stones", [])
+	_bushes.transform_format = MultiMesh.TRANSFORM_3D
+	_bushes.use_colors = true
+	_bushes.use_custom_data = true
+	var q := QuadMesh.new()
+	q.size = Vector2(2, 2)
+	_bushes.mesh = q
+	_bushes.instance_count = ROLLING
+	_luck.seed = 4
+	for i in ROLLING:
+		_where.append({at = Vector2(_luck.randf_range(-90, 90), _luck.randf_range(-90, 90)), r = _luck.randf_range(0.26, 0.48), hop = _luck.randf() * 9.0, turned = _luck.randf(), fast = _luck.randf_range(2.6, 4.6)})
+		_bushes.set_instance_color(i, Color.WHITE)
+	_bushes.custom_aabb = AABB(Vector3(-2100, -1000, -2100), Vector3(4200, 2600, 4200))
+	var them := MultiMeshInstance3D.new()
+	them.multimesh = _bushes
+	them.material_override = land.mat("tumble")
+	them.material_override.render_priority = 6
+	them.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	them.layers = 2
+	add_child(them)
+	var air := MeshInstance3D.new()
+	air.mesh = _dots()
+	air.material_override = land.mat("seeds")
+	air.material_override.render_priority = 8
+	air.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	air.layers = 2
+	add_child(air)
 	_far.mesh = _band()
 	_far.material_override = land.mat("storm")
 	_far.material_override.render_priority = -90
@@ -53,6 +86,53 @@ func _ready() -> void:
 	_far.layers = 2 | Mirror.LAYER
 	_far.extra_cull_margin = 16384.0
 	add_child(_far)
+
+
+func _dots() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var g := RandomNumberGenerator.new()
+	g.seed = 12
+	for i in DOWN:
+		var p := Vector3(g.randf(), g.randf(), g.randf())
+		var l := Vector2(g.randf(), g.randf())
+		for e: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			st.set_uv(e)
+			st.set_uv2(l)
+			st.add_vertex(p)
+	var m := st.commit()
+	m.custom_aabb = AABB(Vector3(-2100, -1000, -2100), Vector3(4200, 2600, 4200))
+	return m
+
+
+## rolls the dry bushes on. One that is far behind the eye, or that comes to the river, starts again on the windward side
+func _roll(dt: float, eye: Vector3) -> void:
+	var from := Vector2(eye.x, eye.z)
+	for i in ROLLING:
+		var b := _where[i]
+		var p: Vector2 = b.at
+		var way := (GO + GO.orthogonal() * 0.35 * sin(_t * 0.23 + i * 2.1)).normalized()
+		var v: float = b.fast * wind * (0.55 + 0.45 * sin(_t * 0.6 - p.dot(GO) * 0.05 + i))
+		for s: Array in _stones:                             # round a stone, never through it
+			var off := p - Vector2(s[0], s[1])
+			var room: float = s[2] + b.r + 0.4
+			if off.length() < room + 5.0:
+				var side := signf(off.dot(GO.orthogonal()) + 1e-4)
+				way = way.lerp(GO.orthogonal() * side, smoothstep(room + 5.0, room + 0.5, off.length())).normalized()
+				if off.length() < room:
+					p += off.normalized() * (room - off.length())
+		p += way * v * dt
+		var y := land.ground(p.x, p.y)
+		if (p - from).dot(GO) > 95.0 or absf((p - from).dot(GO.orthogonal())) > 100.0 or (p - from).dot(GO) < -130.0 or y < 0.5 or maxf(absf(p.x), absf(p.y)) > 250.0:
+			p = from - GO * _luck.randf_range(70.0, 120.0) + GO.orthogonal() * _luck.randf_range(-80.0, 80.0)
+			p = p.clamp(Vector2(-248, -248), Vector2(248, 248))
+			y = -60.0 if land.ground(p.x, p.y) < 0.5 else land.ground(p.x, p.y)
+		b.at = p
+		b.hop += v * dt * 0.55
+		b.turned = fposmod(b.turned + v * dt / (TAU * b.r), 1.0)
+		var hop: float = absf(sin(b.hop)) * 0.16 * clampf(v * 0.4, 0.0, 1.0) + maxf(sin(b.hop * 0.37), 0.0) ** 8.0 * 0.5 * wind
+		_bushes.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * b.r), Vector3(p.x, y + b.r * 0.92 + hop, p.y)))
+		_bushes.set_instance_custom_data(i, Color(b.turned, way.x * 0.5 + 0.5, 0.5, way.y * 0.5 + 0.5))
 
 
 ## a bent sheet round the eye, where the storm stands
@@ -115,8 +195,10 @@ func hour(now: Dictionary) -> void:
 func _process(dt: float) -> void:
 	_t += dt
 	land.sky.set_shader_parameter("drift", _t * 0.00006)
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		_roll(dt, cam.global_position)
 	if _far.visible:
-		var cam := get_viewport().get_camera_3d()
 		if cam:
 			_far.global_position = cam.global_position
 		_since += dt
@@ -126,5 +208,5 @@ func _process(dt: float) -> void:
 			land.mat("storm").set_shader_parameter("flash_at", Vector2(_luck.randf_range(-0.45, 0.45), _luck.randf_range(0.2, 0.42)))
 		land.mat("storm").set_shader_parameter("flash", smoothstep(0.0, 0.10, _since) * smoothstep(0.75, 0.16, _since))
 	if land.ink:                                             # no black line along the edge of the plain
-		land.ink.set_shader_parameter("fade_start", 14.0)
-		land.ink.set_shader_parameter("fade_end", 34.0)
+		land.ink.set_shader_parameter("fade_start", 12.0)
+		land.ink.set_shader_parameter("fade_end", 26.0)

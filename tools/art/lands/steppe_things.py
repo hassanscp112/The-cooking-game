@@ -190,6 +190,7 @@ def tors(land, near, far):
         feet = np.column_stack([xz[:, 0], at(near, xz, NEAR) - .25 * size, xz[:, 1]])
         yaws = np.array([s[4] for s in mine])
         land.crowd('tor%d' % k, feet, [['tor%d_%d' % (k, j)] for j in range(shapes[k][0])], [26, 80, 9000] if k < 3 else [20, 160], size, -yaws, seed=60 + k, cell=48)
+    land.told['stones'] = [[round(float(s[1]), 1), round(float(s[2]), 1), round([9.5, 6., 4., 1.5][s[0]] * float(s[3]), 1)] for s in stones if s[0] < 3 or s[3] > .45] + [[46., 84., .7]]      # what rolls goes round them
     # and on the crests far away, as dark crumbs against the sky
     crest = far - ndimage.gaussian_filter(far, 22)
     p = table(FAR)
@@ -498,7 +499,7 @@ def bunches(folder, seed=6, size=256):
     up = np.clip(up + .20 * g.standard_normal(up.shape), 0, 1)[..., None]
     tone = tone[..., None]
     earth = np.array([.345, .300, .235]) * (.80 + 1.2 * (c @ [.3, .59, .11])[..., None] * .8)
-    straw = c * (1 + .09 * tone) * np.where(tone > .7, [.86, .99, .84], [1., 1., 1.]) * (.74 + .36 * up)
+    straw = c * (1 + .09 * tone) * np.where(tone > .7, [.93, .99, .90], [1., 1., 1.]) * (.74 + .36 * up)
     m = np.clip((up - .10) * 3.2, 0, 1)
     return np.clip(earth * (1 - m) + straw * m, 0, 1)
 
@@ -544,6 +545,25 @@ def larches(land, far, woods):
     a = strew(FAR - 120, 15., np.clip(rim, 0, 1) * .8, 91, 1.)
     print(len(a), 'groups of larches')
     land.crowd('larches', np.column_stack([a[:, 0], at(far, a, FAR) - .9, a[:, 1]]), [['sprite']], [9000], g.uniform(13, 21, len(a)), 0., sprite=np.column_stack([g.integers(0, 4, len(a)), 0 * a[:, 0]]), paint='larches', cell=512)
+
+
+def tumbleweed(land):
+    """a dry bush that has let go of the ground: bowed twigs, all from one middle and all curling the same way round"""
+    def draw(d, n, g):
+        for i in range(74):
+            a = 2 * np.pi * (i + g.random()) / 74
+            long, curl = n * g.uniform(.30, .49), g.uniform(.5, 2.4)
+            tone = np.array([(126, 104, 74), (142, 120, 88), (106, 86, 62), (154, 134, 100)][g.integers(4)], float)
+            p = np.array([n / 2, n / 2]) + g.normal(0, 2, 2)
+            for k in range(13):
+                f = (k + 1) / 13
+                r = long * np.sin(f * 1.75) / np.sin(1.75) if f < .9 else long * (1.02 - .1 * (f - .9))
+                w = np.array([n / 2 + np.cos(a + curl * f * f) * r, n / 2 + np.sin(a + curl * f * f) * r])
+                _line(d, p, w, tone * (.60 + .48 * f), 1)
+                p = w
+    sheet = Sheet(1, 1, 64, seed=14)
+    sheet.cell(0, 0, draw)
+    land.picture('tumble.png', sheet.done(), True)
 
 
 # ------------------------------------------------------------ the river

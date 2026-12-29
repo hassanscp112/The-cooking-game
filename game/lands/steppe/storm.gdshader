@@ -1,7 +1,7 @@
 // One storm far away over the plain: its cloud is a picture (storm.png, tools/art/lands/steppe_sky.py), the rain that hangs under it, the bow in the rain and the glow of lightning are made here.
 // The sheet goes along with the eye and stands behind all land. It is drawn right after the sky.
 shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
+render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, fog_disabled;
 
 #include "res://lands/light.gdshaderinc"
 uniform sampler2D sheet : filter_linear_mipmap, repeat_disable;
@@ -35,20 +35,20 @@ void fragment() {
 	float lit = clamp(dot(face, sun_to) * 0.62 + 0.42, 0.0, 1.0);
 	float thin = 1.0 - c.b;
 	float high = clamp((up - FOOT) / 0.45, 0.0, 1.0);
-	vec3 dark = under * mix(vec3(0.34, 0.39, 0.47), vec3(0.92), smoothstep(0.0, 0.75, high));
-	vec3 col = mix(dark, cloud * mix(0.58, 1.0, high), floor(lit * mix(0.35, 1.0, thin) * 8.0 + 0.5) / 8.0);
-	col = mix(col, low, 0.10 + 0.30 * exp(-max(up, 0.0) * 9.0));
+	vec3 dark = under * mix(vec3(0.24, 0.29, 0.36), vec3(0.80), smoothstep(0.02, 0.85, high));
+	vec3 col = mix(dark, cloud * mix(0.30, 1.0, high), floor(lit * mix(0.16, 1.0, thin) * 8.0 + 0.5) / 8.0);
+	col = mix(col, low, 0.05 + 0.16 * exp(-max(up, 0.0) * 9.0));
 	float a = c.a;
 	// rain: curtains that hang out of the belly, slant with the wind and wander slowly. Some end before they reach the land
 	float s = side + (FOOT - up) * 0.55;
 	float veil = textureLod(drifting, vec2(s * 0.62 + TIME * 0.0011, 0.21), 0.0).r * 0.65 + textureLod(drifting, vec2(s * 2.3 + TIME * 0.0024, 0.63), 0.0).r * 0.35;
 	float hair = textureLod(drifting, vec2(s * 11.0 + TIME * 0.006, 0.37 + up * 0.35), 0.0).r;
 	float reach = smoothstep(0.86, 0.50, abs(side - 0.05) + (veil - 0.5) * 0.3);
-	float rain = (0.34 + 0.66 * smoothstep(0.36, 0.62, veil + (hair - 0.5) * 0.20)) * reach;
+	float rain = (0.94 + 0.06 * smoothstep(0.36, 0.62, veil + (hair - 0.5) * 0.20)) * reach;
 	float down = clamp((FOOT + 0.014 - up) / FOOT, 0.0, 1.0);
-	rain *= smoothstep(0.0, 0.08, down) * (1.0 - 0.45 * smoothstep(0.60, 0.42, veil) * down);
-	rain = floor(rain * 8.0 + 0.5) / 8.0 * 0.96;
-	vec3 wet = mix(under * vec3(0.40, 0.45, 0.53), low * 0.74, 0.12 + 0.36 * down * down);
+	rain *= smoothstep(0.0, 0.08, down) * (1.0 - 0.22 * smoothstep(0.56, 0.36, veil) * down);
+	rain = floor(rain * 8.0 + 0.5) / 8.0;
+	vec3 wet = mix(under * vec3(0.24, 0.29, 0.37), low * 0.72, 0.05 + 0.34 * down * down + 0.24 * smoothstep(0.70, 0.30, veil + (hair - 0.5) * 0.35));
 	// the bow stands 42 degrees round the point across from the sun, and only where rain hangs in sunlight
 	float off = degrees(acos(clamp(dot(way, -sun_to), -1.0, 1.0)));
 	float hue = (off - 40.4) / 1.9;
@@ -59,7 +59,7 @@ void fragment() {
 	float wall = max(rain, c.a * smoothstep(0.55, 0.0, high) * 0.7);
 	col = mix(wet, col, a);
 	a = max(a, rain);
-	col += bow * sun_light * band * shine * wall * 0.21;
+	col += bow * sun_light * band * shine * wall * 0.12;
 	col += sun_light * smoothstep(41.0, 24.0, off) * shine * wall * 0.022;
 	vec2 to = (vec2(side, up) - flash_at) / vec2(0.30, 0.16);
 	col += vec3(0.42, 0.50, 0.62) * flash * mix(1.0, 0.4, day) * exp(-dot(to, to)) * mix(0.25, 1.0, thin) * a;

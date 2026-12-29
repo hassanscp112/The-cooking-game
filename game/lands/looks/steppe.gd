@@ -28,6 +28,8 @@ const LOOK := {
 		far = {shader = "res://lands/steppe/ground.gdshader", maps = "far", mirrored = true, which = [11, 1, 2, 11, 3, 4, 5, 10, 6, 4], tint = TURF, bent_tint = BENT, steep = Vector2(0.70, 0.58)},
 		grass = {shader = "res://lands/steppe/grass.gdshader", picture = "grass.png", maps = "near", turf = Vector3(0.70, 0.74, 0.74), green = Vector3(0.72, 0.76, 0.70), silver = Vector3(0.58, 0.59, 0.53), bent_tint = BENT},
 		storm = {shader = "res://lands/steppe/storm.gdshader"},
+		tumble = {shader = "res://lands/steppe/tumble.gdshader", picture = "tumble.png"},
+		seeds = {shader = "res://lands/steppe/seeds.gdshader", tint = Vector3(0.86, 0.82, 0.70)},
 		river = {shader = "water", deep = Vector3(0.045, 0.095, 0.110), shoal = Vector3(0.18, 0.22, 0.19), waves = 0.03, runs = Vector2(0.9, -0.3), bed = 6.0, bed_tint = Vector3(0.62, 0.62, 0.58)},
 		granite = {shader = "rock", planted = 1.0, which = [7, 8, 0], tint = [Vector3(0.76, 0.73, 0.70), Vector3(0.76, 0.70, 0.56), Vector3(0.72, 0.73, 0.64)], flat_ = 0.35},
 		bark = {shader = "rock", planted = 1.0, wrapped = 1.0, which = [9, 9, 9], tint = [Vector3(0.70, 0.66, 0.62), 1.0, 1.0], flat_ = 0.15},

@@ -45,7 +45,7 @@ void fragment() {
 	float through = pow(max(dot(look, sun_to), 0.0), 2.0) * lives;
 	float open = COLOR.r;
 	vec3 sunny = sun_light * mix(vec3(clamp(dot(way, sun_to) * 0.55 + 0.45, 0.0, 1.0)), vec3(1.25, 1.15, 0.55), through * 0.8) * free * mix(0.25, 1.0, open);
-	col *= from_sky(way) * open + sunny + from_fire(at, vec3(0.0, 1.0, 0.0));
+	col *= from_sky(way) * open + sunny + from_fire(at, normalize(fire_at - at + vec3(0.0, 0.6, 0.0))) * open;
 	ALBEDO = through_air(col, at, eye);
 	ALPHA = 1.0;
 }

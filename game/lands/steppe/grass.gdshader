@@ -86,6 +86,7 @@ void vertex() {
 	float lean = (0.16 + 0.62 * w + shake) * up * up * tall;
 	at = vec3(foot.x, high(foot) - 0.03, foot.y);
 	at.xz += across * (UV.x - 0.5) * 2.0 * card.x * big.x * min(size * 1.3, 1.0) + WIND_GO * lean;
+	at.xz += across * (COLOR.g - 0.5) * 0.7 * up * tall;
 	at.xz += to * up * tall * 0.62 * smoothstep(9.0, 1.5, far);      // near our feet it leans away from the eye, or we would look down on an edge
 	at.y += up * tall * (1.0 - 0.34 * w * up);
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
@@ -101,7 +102,7 @@ void vertex() {
 	float through = pow(max(dot(look, sun_to), 0.0), 3.0);
 	float open = mix(0.74, 1.06, up);
 	mine *= hue(foot) * mix(vec3(1.0), bent_tint * (which > 2.5 && which < 4.5 ? 1.10 : 1.0), w) * (0.90 + 0.20 * COLOR.g);
-	lit = (from_sky(face) * f.b + from_sun(face, free) + sun_light * free * through * up * vec3(0.75, 0.64, 0.42)) * open + from_fire(at, vec3(0.0, 1.0, 0.0));
+	lit = (from_sky(face) * f.b + from_sun(face, free) + sun_light * free * through * up * vec3(0.75, 0.64, 0.42)) * open + from_fire(at, normalize(fire_at - at + vec3(0.0, 0.6, 0.0))) * open;
 }
 
 void fragment() {
