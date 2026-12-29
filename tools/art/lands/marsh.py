@@ -168,7 +168,7 @@ feet = np.column_stack([feet2[:, 0], np.maximum(get(near, feet2), -.5), feet2[:,
 for i in range(3):
     m = kind == i
     land.crowd('reed%d' % i, feet[m], [['reed%d_0' % i], ['reed%d_1' % i]], [17, 52], size[m], seed=i, cell=16)
-rushes = strew(NEAR - 30, .85, ((into > -1.9) & (into < .2) & (isles < -1) & (dam < -.9) & (bridge < .1) & (arid < 2)) * step(.0, .25, noise(q, 19, 123, 2)) * 1., 12, 1.6)
+rushes = strew(NEAR - 30, .85, ((into > -1.9) & (into < .2) & (isles < -1) & (dam < -2.1) & (bridge < .1) & (arid < 2)) * step(.0, .25, noise(q, 19, 123, 2)) * 1., 12, 1.6)
 land.crowd('rush', np.column_stack([rushes[:, 0], np.maximum(get(near, rushes), -.35), rushes[:, 1]]), [['rush_0'], ['rush_1'], []], [15, 60, 61], g.uniform(.7, 1.2, len(rushes)), seed=7, cell=12)
 say(len(feet), 'reeds', len(rushes), 'rushes')
 # the same reeds' edge from further away: long pieces of it
@@ -226,8 +226,8 @@ hall_d = np.maximum(np.abs((q - HALL) @ SETS) - 16.5, np.abs((q - HALL) @ np.arr
 green = np.clip(on_isle * (hall_d > .6) + .55 * step(-1.5, -.7, dam) * step(.3, -.4, dam) * (arid < 6) * (bridge < .05) + .35 * step(-12, 0, arid) * step(14, 4, arid) * step(0, .3, noise(q, 11, 132, 2)), 0, 1)
 gs = strew(NEAR - 20, .62, green * .8 * step(-.4, .1, noise(q, 5, 133, 2)), 21, 1.1)
 land.crowd('sedge', np.column_stack([gs[:, 0], get(near, gs), gs[:, 1]]), [['sedge'], []], [46, 47], g.uniform(.6, 1.35, len(gs)), seed=22, cell=12)
-st = strew(NEAR - 20, 1.0, step(3, 14, arid) * (d > 2.4) * np.where(q[..., 1] < 0, .30 + .70 * step(-.25, .15, noise(q, 17, 134, 3)), step(.0, .35, noise(q, 17, 134, 3)) * .55), 23, .8)
-land.crowd('straw', np.column_stack([st[:, 0], get(near, st), st[:, 1]]), [['straw'], []], [52, 53], g.uniform(.6, 1.5, len(st)), seed=24, cell=16)
+st = strew(NEAR - 14, .9, step(3, 14, arid) * (d > 2.4) * np.where(q[..., 1] < 0, .42 + .58 * step(-.25, .15, noise(q, 17, 134, 3)), step(.0, .35, noise(q, 17, 134, 3)) * .55), 23, .8)
+land.crowd('straw', np.column_stack([st[:, 0], get(near, st), st[:, 1]]), [['straw'], []], [66, 67], g.uniform(.7, 1.9, len(st)) ** 1.1, seed=24, cell=16)
 say(len(pads), 'lilies', len(gs), len(st), 'tufts')
 
 # ------------------------------------------------------------ trees: date palms where the ground is dry, tamarisks between sand and mud
@@ -267,7 +267,7 @@ PALMS = np.array([(-30, -8, 1), (-32.5, -4.5, 0), (-27.5, -11.5, 2), (28.5, 17, 
 rows = []
 for x0, z0, m_, r_ in ((44, 214, 6, 8), (6, 228, 5, 9), (70, 226, 7, 12), (-30, 236, 5, 10), (34, -214, 6, 9), (-14, -222, 7, 11), (-50, -236, 5, 10)):
     rows += [(x0 + g.normal(0, r_), z0 + g.normal(0, r_ * .6), g.integers(3)) for _ in range(m_)]
-rows = np.array([r for r in rows if np.linalg.norm(WAY - r[:2], axis=1).min() > 4.5 and max(abs(r[0]), abs(r[1])) < 250])
+rows = np.array([r for r in rows if np.linalg.norm(WAY - r[:2], axis=1).min() > 6.5 and max(abs(r[0]), abs(r[1])) < 250])
 rows = rows[[np.linalg.norm(rows[:i, :2] - rows[i, :2], axis=1).min() > 2.2 if i else True for i in range(len(rows))]]
 trees = np.concatenate([PALMS, rows])
 tk = trees[:, 2].astype(int)
@@ -281,6 +281,7 @@ for i, nm in enumerate(('palm0', 'palm1', 'palm2', 'tama0', 'tama1')):
     land.crowd(nm, tf[m], kinds[nm], [34, 120], ts[m], seed=30 + i, cell=32)
 gr = strew(FAR - 100, 11., np.where(outside & (a_far > 6), step(190, 60, a_far) * step(.02, .22, noise(p, 170, 136, 3)) * step(1900, 1500, away), 0) * .75, 26, 1.6)
 gr = np.concatenate([gr, strew(FAR - 100, 14., np.where(outside & m_far & (in_far > 8), step(.30, .42, noise(p, 230, 137, 3)) * step(1900, 1500, away), 0) * .7, 27, 1.2)])
+gr = gr[np.hypot(gr[:, 0] - np.interp(gr[:, 1], [-262, 300], [12, 34]), 0) > 26]       # none beside the road where it leaves
 gy = at(far, gr, FAR)
 gy = np.where(at(a_far, gr, FAR) < 0, gy - 2.6, gy - .3)
 gk = g.integers(0, 3, len(gr))
