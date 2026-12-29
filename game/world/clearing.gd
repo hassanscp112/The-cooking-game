@@ -673,7 +673,7 @@ func _solid() -> void:
 		s.size = size
 		s.margin = 0.004
 		put.call(s, Transform3D(Basis(), at), to)
-	if Kitchen.TABLE.y < 0.5:
+	if Kitchen.TABLE.y < 0.7:
 		ThinCart.solid(bodies[0], bodies[1])
 	else:                                                    # only for checks written for the wide cart, see tests/on_table.gd
 		box.call(Vector3(0, 0.94, 0), Vector3(3.44, 0.12, 1.476))

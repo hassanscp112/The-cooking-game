@@ -13,7 +13,7 @@ signal judged(n: int, dish: Dictionary, verdict: Dictionary)      # only on the 
 signal paid(coins: int)                                           # they are in the jar; everywhere
 signal pages_changed                                              # a new page, a new name, or another cart; everywhere
 
-const ROW := [0.35, 0.694, 0.006, 1.038, -0.338, 0.866, 0.522, 0.178, -0.166, -0.51]      # where slips stand in the rail, the best place first, the one behind the pot last, those behind the knives and the jug before it; the second half only fills the gaps
+const ROW := [0.574, 0.230, 0.918, -0.114, -0.458, 0.402, 0.746, 0.058, -0.286, -0.63]      # where slips stand in the rail, the best place first, the one behind the pot last, those behind the jug before it; the second half only fills the gaps
 const ROW_THEN := [0.06, 0.404, -0.628, 0.748, -0.284, 0.576, -0.456, 0.232, -0.80, -0.112]      # the same on the old wide table of the checks
 static var SPOTS: Array:
 	get:
