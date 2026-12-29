@@ -9,6 +9,8 @@ const NEAR := 512.0
 const FAR := 4096.0
 const TILES := "res://assets/lands/tiles.png"
 const GRIT := "res://assets/scans/moss.png"
+const USUAL := {grows = 1.0, mist_top = 20.0, near = 0.8, near_sun = 0.55, wind = Vector4.ZERO}      # what a look need not say
+const AIR := ["air", "glow", "far", "mist", "grows", "mist_top"]
 var land := ""
 var look := {}
 var now := {}
@@ -18,13 +20,18 @@ var air := Environment.new()
 var glass: Glass
 var crowds: Array[Throng] = []
 var spots := {}                                              # places the builder has named: Vector3
+var line := PackedVector3Array()                              # the way through it
 var ink: ShaderMaterial
 var own: Node3D                                              # what only this land has: lands/NAME/NAME.gd, if there is one
+var leans := ""                                               # towards which neighbour the light and the air go here, and how far (0 to 1)
+var leans_much := 0.0
+var _next := {}                                              # that neighbour's look
+var _gone := Vector2.ZERO                                    # how far the clouds' shade has come
 var _all: Array[ShaderMaterial] = []
 var _mats := {}
 var _heights := PackedFloat32Array()
 var _n := 0
-var _t := 0.0
+var _hour := 12.0
 
 
 func _init(which: String) -> void:
@@ -52,6 +59,8 @@ func _ready() -> void:
 	var told: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path("places.json")))
 	for k: String in told.spots:
 		spots[k] = Vector3(told.spots[k][0], told.spots[k][1], told.spots[k][2])
+	for p: Array in told.get("line", []):
+		line.append(Vector3(p[0], p[1], p[2]))
 	_heights = FileAccess.get_file_as_bytes(path("heights.bin")).to_float32_array()
 	_n = int(sqrt(_heights.size()))
 	_sky()
@@ -161,6 +170,8 @@ func mat(what: String) -> ShaderMaterial:
 				m.set_shader_parameter("usual", Vector2(usual[0], usual[1]) * bright)
 			_:
 				m.set_shader_parameter(k, l[k])
+	if l.shader == "sprite" and not l.has("cells"):         # a cell is 128 dots, unless the look says otherwise
+		m.set_shader_parameter("cells", (load(path(l.picture)) as Texture2D).get_size() / 128.0)
 	_mats[what] = m
 	_all.append(m)
 	if l.shader == "water":
@@ -204,9 +215,9 @@ func floor_at(x: float, z: float) -> float:
 	return maxf(ground(x, z), glass.level) if glass and look.get("carries", false) else ground(x, z)
 
 
-## this land's own row of hours; everything between two of them is mixed
-func hour_at(hour: float) -> Dictionary:
-	var rows: Array = look.hours
+## one look's own row of hours; everything between two of them is mixed
+static func hour_of(from: Dictionary, hour: float) -> Dictionary:
+	var rows: Array = from.hours
 	hour = fposmod(hour, 24.0)
 	var i := rows.size() - 1
 	while i > 0 and rows[i].at > hour:
@@ -220,11 +231,35 @@ func hour_at(hour: float) -> Dictionary:
 	for k: String in a:
 		out[k] = lerp(a[k], b[k], f)
 	out.sun *= smoothstep(0.0, 0.09, Sun.to(Hours.way(hour)).y)
-	var much: Vector2 = look.get("light", Vector2.ONE)
+	var much: Vector2 = from.get("light", Vector2.ONE)
 	out.up *= much.x
 	out.down *= much.x
 	out.sun *= much.y
+	for k: String in USUAL:
+		out[k] = from.get(k, USUAL[k])
 	return out
+
+
+## what this land's hour is like here: its own, or on the way to the neighbour's. The air changes first, then the sun and the sky
+func hour_at(hour: float) -> Dictionary:
+	var out := hour_of(look, hour)
+	if leans_much > 0.0:
+		var b := hour_of(_next, hour)
+		var first := smoothstep(0.0, 0.75, leans_much)
+		var then := smoothstep(0.25, 1.0, leans_much)
+		for k: String in out:
+			out[k] = lerp(out[k], b[k], first if k in AIR else then)
+	return out
+
+
+## on the way into another land: `much` 0 is all this one, 1 all the other. Only light, air and sky; ground and plants are the builder's
+func lean(which: String, much: float) -> void:
+	if which != leans:
+		leans = which
+		_next = load("res://lands/looks/%s.gd" % which).LOOK
+		sky.set_shader_parameter("puffs_next", load("res://assets/lands/%s/puffs.png" % which))
+	leans_much = clampf(much, 0.0, 1.0)
+	show_hour(_hour)
 
 
 ## a fire people have lit: where, how strong (0: out)
@@ -235,6 +270,7 @@ func fire(at: Vector3, light: Vector3) -> void:
 
 
 func show_hour(hour: float) -> void:
+	_hour = hour
 	now = hour_at(hour)
 	if own and own.has_method("before"):
 		own.before(now)
@@ -260,15 +296,25 @@ func show_hour(hour: float) -> void:
 		m.set_shader_parameter("sky_down", now.down)
 		m.set_shader_parameter("hours_a", Vector4(w[0], w[1], w[2], w[3]))
 		m.set_shader_parameter("hours_b", Vector4(w[4], w[5], w[6], w[7]))
-		m.set_shader_parameter("haze", Vector4(now.far, look.get("grows", 1.0), now.mist, look.get("mist_top", 20.0)))
+		m.set_shader_parameter("haze", Vector4(now.far, now.grows, now.mist, now.mist_top))
 	sky.set_shader_parameter("cloud", now.cloud)
 	sky.set_shader_parameter("under", now.under)
 	sky.set_shader_parameter("stars", now.stars)
 	sky.set_shader_parameter("moon", 0.0 if day else 1.0)
 	sky.set_shader_parameter("turned", hour / 24.0 * TAU)
 	sky.set_shader_parameter("disc", Vector3(1.0, 0.88, 0.68) * minf(now.sun.length(), 1.3) if day else Vector3(0.80, 0.86, 0.84) * smoothstep(0.0, 0.3, now.sun.length()))
-	if look.sky.has("lights"):
-		sky.set_shader_parameter("lights", look.sky.lights * Vector4(now.stars, 1, 1, 1))
+	var much := smoothstep(0.25, 1.0, leans_much)
+	sky.set_shader_parameter("next_much", much)
+	for k: String in look.sky.keys() + (_next.sky.keys() if much > 0.0 else []):
+		if k == "lights":                                      # the northern lights keep their direction and only fade
+			var l: Vector4 = look.sky.get(k, Vector4.ZERO)
+			var m: Vector4 = _next.sky.get(k, Vector4.ZERO) if much > 0.0 else l
+			var most := l if l.x >= m.x else m
+			sky.set_shader_parameter(k, Vector4(lerpf(l.x, m.x, much) * now.stars, most.y, most.z, most.w))
+			continue
+		var usual: Variant = RenderingServer.shader_get_parameter_default(sky.shader.get_rid(), k)
+		var mine: Variant = look.sky.get(k, usual)
+		sky.set_shader_parameter(k, lerp(mine, _next.sky.get(k, usual), much) if much > 0.0 else mine)
 	if own and own.has_method("hour"):
 		own.hour(now)
 	# for what moves: the horse, people, the cart
@@ -281,11 +327,11 @@ func show_hour(hour: float) -> void:
 	var amb: Vector3 = (now.up * 0.65 + now.down * 0.35)
 	var most := maxf(amb.x, maxf(amb.y, amb.z))
 	air.ambient_light_color = Color(amb.x / most, amb.y / most, amb.z / most)
-	air.ambient_light_energy = most * look.get("near", 0.8)
+	air.ambient_light_energy = most * now.near
 	var s: Vector3 = now.sun
 	most = maxf(maxf(s.x, s.y), maxf(s.z, 0.001))
 	high.light_color = Color(s.x / most, s.y / most, s.z / most)
-	high.light_energy = most * look.get("near_sun", 0.55)
+	high.light_energy = most * now.near_sun
 	if to.y > 0.001:
 		high.look_at_from_position(to * 5.0, Vector3.ZERO, Vector3.UP)
 	if ink:
@@ -301,8 +347,7 @@ func _process(dt: float) -> void:
 		cam.cull_mask &= ~Throng.ONLY_MIRROR
 		for c in crowds:
 			c.see(cam)
-		if look.has("wind"):
-			_t += dt
-			var t := _t
+		if now.wind != Vector4.ZERO:
+			_gone += Vector2(now.wind.z, now.wind.w) * dt
 			for m in _all:
-				m.set_shader_parameter("clouds", Vector4(look.wind.x, look.wind.y, t * look.wind.z, t * look.wind.w))
+				m.set_shader_parameter("clouds", Vector4(now.wind.x, now.wind.y, _gone.x, _gone.y))
