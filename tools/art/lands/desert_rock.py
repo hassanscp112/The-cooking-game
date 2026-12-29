@@ -83,6 +83,9 @@ class Plan:
         far = ndimage.distance_transform_edt(~self.m, return_distances=False, return_indices=True)
         self.high = ndimage.gaussian_filter(self.high[far[0], far[1]], 5 / self.cell)
         self.jump = ndimage.gaussian_filter(self.jump, 1. / self.cell)
+        from scipy.special import ndtr
+        w = 4.
+        self.nook = ndimage.gaussian_filter(self.m.astype(float), w / self.cell) - ndtr(-self.d / w)      # above 0 in a corner that goes in
         self.deep = ndimage.gaussian_filter(_swell(self.m, self.cell), 1.2 / self.cell)
         return self
 
@@ -242,9 +245,10 @@ class Jebel:
         f = f - 5.5 * k * (big - .15) * (.55 + .45 * sheer)
         f = f - 2.2 * k * noise(three(1, .55), 19, s + 3, 3, .5)
         here = step(-.15, .45, noise(np.stack([xz[:, 0], h * 2.2, xz[:, 1]], 1), 46, s + 4, 2))      # no bed shows all along the wall
-        much = (.25 + .75 * here) * (1 - .55 * sheer)
+        calm = step(.13, .03, self.plan.at(xz, self.plan.nook)) * step(-.12, .12, big)      # a ledge ends before it comes to a gully or an inner corner: their shades never cross
+        much = (.25 + .75 * here) * (1 - .55 * sheer) * (.25 + .75 * calm)
         wavy = h + .8 * noise(xz, 30, s + 6, 2)
-        soft = BEDS.get(BEDS.soft, h + .9 * noise(three(1, .3), 9, s + 5, 2)) * np.maximum(here - .15, 0) / .85
+        soft = BEDS.get(BEDS.soft, h + .9 * noise(three(1, .3), 9, s + 5, 2)) * np.maximum(here - .15, 0) / .85 * calm
         edge = BEDS.get(BEDS.edge, h)
         f = f - 1.7 * k * BEDS.get(BEDS.out, wavy) * much
         if self.fine >= 2:

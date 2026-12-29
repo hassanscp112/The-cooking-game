@@ -2,7 +2,7 @@ extends RefCounted
 ## How the desert is painted and lit. What each word means: game/lands/README.md
 ## Its own stuffs (tools/art/lands/desert_tiles.py): sand 0, palesand 1, hamada 2, grit 3, mud 4, stone 5, dark 6, smooth 7, pits 8, cap 9, rubble 10, bark 11, wet 12, green 13, palm 14
 
-const SAND := Vector3(0.74, 0.88, 1.0)
+const SAND := Vector3(0.74, 0.84, 0.98)
 const LOOK := {
 	tiles = "res://assets/lands/desert/tiles.png",
 	light = Vector2(1.12, 1.75),
@@ -37,8 +37,8 @@ const LOOK := {
 		{at = 5.2, air = Vector3(0.17, 0.16, 0.23), glow = Vector3(0.07, 0.05, 0.05), top = Vector3(0.035, 0.055, 0.11), cloud = Vector3(0.17, 0.19, 0.27), under = Vector3(0.08, 0.10, 0.16), up = Vector3(0.22, 0.27, 0.40), down = Vector3(0.16, 0.17, 0.24), sun = Vector3(0.18, 0.24, 0.34), stars = 0.8, far = 3200.0, mist = 0.05},
 		{at = 6.4, air = Vector3(0.60, 0.47, 0.48), glow = Vector3(0.32, 0.15, 0.06), top = Vector3(0.23, 0.27, 0.39), cloud = Vector3(0.84, 0.60, 0.53), under = Vector3(0.40, 0.34, 0.41), up = Vector3(0.42, 0.42, 0.54), down = Vector3(0.36, 0.28, 0.29), sun = Vector3(0.82, 0.42, 0.24), stars = 0.0, far = 2300.0, mist = 0.18},
 		{at = 7.6, air = Vector3(0.70, 0.60, 0.56), glow = Vector3(0.26, 0.15, 0.07), top = Vector3(0.28, 0.37, 0.50), cloud = Vector3(0.92, 0.77, 0.67), under = Vector3(0.52, 0.47, 0.51), up = Vector3(0.47, 0.50, 0.60), down = Vector3(0.42, 0.34, 0.33), sun = Vector3(0.90, 0.62, 0.41), stars = 0.0, far = 2500.0, mist = 0.12},
-		{at = 10.0, air = Vector3(0.70, 0.67, 0.65), glow = Vector3(0.14, 0.10, 0.06), top = Vector3(0.26, 0.40, 0.55), cloud = Vector3(0.88, 0.85, 0.80), under = Vector3(0.58, 0.57, 0.59), up = Vector3(0.50, 0.55, 0.63), down = Vector3(0.46, 0.38, 0.35), sun = Vector3(0.74, 0.62, 0.48), stars = 0.0, far = 3000.0, mist = 0.04},
-		{at = 13.0, air = Vector3(0.71, 0.69, 0.66), glow = Vector3(0.09, 0.07, 0.05), top = Vector3(0.25, 0.40, 0.55), cloud = Vector3(0.88, 0.86, 0.82), under = Vector3(0.60, 0.59, 0.60), up = Vector3(0.51, 0.55, 0.62), down = Vector3(0.48, 0.40, 0.36), sun = Vector3(0.70, 0.60, 0.48), stars = 0.0, far = 3000.0, mist = 0.0},
+		{at = 10.0, air = Vector3(0.70, 0.67, 0.65), glow = Vector3(0.14, 0.10, 0.06), top = Vector3(0.26, 0.40, 0.55), cloud = Vector3(0.88, 0.85, 0.80), under = Vector3(0.58, 0.57, 0.59), up = Vector3(0.50, 0.55, 0.63), down = Vector3(0.46, 0.38, 0.35), sun = Vector3(0.64, 0.54, 0.43), stars = 0.0, far = 3000.0, mist = 0.04},
+		{at = 13.0, air = Vector3(0.71, 0.69, 0.66), glow = Vector3(0.09, 0.07, 0.05), top = Vector3(0.25, 0.40, 0.55), cloud = Vector3(0.88, 0.86, 0.82), under = Vector3(0.60, 0.59, 0.60), up = Vector3(0.47, 0.50, 0.57), down = Vector3(0.44, 0.37, 0.34), sun = Vector3(0.56, 0.49, 0.41), stars = 0.0, far = 3000.0, mist = 0.0},
 		{at = 16.0, air = Vector3(0.70, 0.63, 0.58), glow = Vector3(0.19, 0.12, 0.05), top = Vector3(0.26, 0.38, 0.52), cloud = Vector3(0.91, 0.81, 0.69), under = Vector3(0.56, 0.51, 0.52), up = Vector3(0.48, 0.51, 0.60), down = Vector3(0.45, 0.36, 0.32), sun = Vector3(0.80, 0.63, 0.46), stars = 0.0, far = 2800.0, mist = 0.0},
 		{at = 18.0, air = Vector3(0.66, 0.49, 0.44), glow = Vector3(0.36, 0.18, 0.06), top = Vector3(0.24, 0.30, 0.42), cloud = Vector3(0.93, 0.64, 0.47), under = Vector3(0.47, 0.38, 0.42), up = Vector3(0.42, 0.42, 0.52), down = Vector3(0.38, 0.28, 0.27), sun = Vector3(0.95, 0.58, 0.36), stars = 0.0, far = 2400.0, mist = 0.06},
 		{at = 19.1, air = Vector3(0.46, 0.33, 0.38), glow = Vector3(0.36, 0.14, 0.04), top = Vector3(0.15, 0.18, 0.31), cloud = Vector3(0.72, 0.42, 0.37), under = Vector3(0.29, 0.25, 0.34), up = Vector3(0.33, 0.33, 0.46), down = Vector3(0.28, 0.22, 0.26), sun = Vector3(0.65, 0.27, 0.15), stars = 0.05, far = 2300.0, mist = 0.08},

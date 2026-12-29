@@ -131,7 +131,7 @@ back = tall * np.clip(1 - np.maximum(-off, 0) / np.maximum(wide_, 1), 0, 1) ** 1
 lee = np.maximum(tall - np.maximum(off, 0) * np.tan(np.radians(31.5)), 0)
 lee = smax(lee, tall * .30 * np.exp(-np.maximum(off, 0) / np.maximum(tall * 1.6, 1)), 1.2) - .3
 big = np.where(off < 0, back, np.maximum(lee, 0))
-near = np.maximum(near, near * .4 + big + .55 * noise(q, 38, 74, 3) * step(2, 9, big))
+near = np.maximum(near, near * .4 + big + .55 * noise(q, 38, 74, 3) * step(2, 9, big) * step(5, 20, d))
 d_way, s_way, _ = line_far(q, WAY)
 low = dunes(q, 26, 75, 1.4) * 2.1 * step(.0, .4, noise(q, 95, 76, 2) + .25) + dunes(q, 9, 77, 1.3) * .42
 e_lake = np.hypot((q[..., 0] - LAKE[0]) / 92, (q[..., 1] - LAKE[1]) / 60) + .20 * noise(q, 50, 78, 3)
@@ -241,8 +241,8 @@ d_solid = ndimage.distance_transform_edt(~solid) * CELL_NEAR
 # ------------------------------------------------------------ the spring, at the foot of the wall
 row = int(round((SPRING[1] / NEAR + .5) * (N - 1)))
 foot = q[row, np.nonzero(solid[row] & (q[row, :, 0] > 118))[0][0], 0]
-POOL = np.array([foot - 5.2, SPRING[1]])
-e_pool = np.hypot((q[..., 0] - POOL[0]) / 4.6, (q[..., 1] - POOL[1]) / 3.3) + .16 * noise(q, 4.5, 201, 2)
+POOL = np.array([foot - 6.4, SPRING[1]])
+e_pool = np.hypot((q[..., 0] - POOL[0]) / 5.6, (q[..., 1] - POOL[1]) / 4.6) + .16 * noise(q, 4.5, 201, 2)
 g0 = float(at(ndimage.gaussian_filter(near, 12), POOL[None] - [26, 0], NEAR)[0]) + .1
 round_pool = step(34, 13, np.hypot(*(q - POOL).T).T)
 near = near * (1 - round_pool) + (g0 + .22 * noise(q, 7, 202, 3) + .10 * np.maximum(e_pool - 1.6, 0)) * round_pool
@@ -250,7 +250,7 @@ near -= .75 * step(1.35, .55, e_pool)
 LEVEL = g0 - .20
 
 # ------------------------------------------------------------ where things grow; every bush holds a heap of sand together
-open_ = (1 - calm) * step(1.2, 3.0, d_solid) * step(2.5, 5.0, d_way) * step(3.5, 1.2, big) * step(5, 9, np.hypot(*(q - POOL).T).T) * step(5, 9, d_g)
+open_ = (1 - calm) * step(1.2, 3.0, d_solid) * step(2.5, 5.0, d_way) * step(3.5, 1.2, big) * step(8, 13, np.hypot(*(q - POOL).T).T) * step(5, 9, d_g)
 feet_of = lambda s_, h=0.: np.column_stack([s_[:, 0], at(near, s_, NEAR) + h, s_[:, 1]])
 cush = strew(NEAR - 12, 4.2, open_ * (.05 + .55 * step(.0, .45, noise(q, 62, 211, 3)) + .25 * step(30, 10, d_solid)), 5, .8)
 broom = strew(NEAR - 12, 9., open_ * (.05 + .50 * step(26, 9, d_solid) * step(.0, .3, noise(q, 40, 212, 2))), 6, .9)
@@ -276,7 +276,7 @@ np.save(os.path.join(tempfile.gettempdir(), 'desert_solid.npy'), solid) if 'look
 say('floor', len(cush), 'cushions', len(broom), 'broom', len(sax), 'saxaul')
 
 # ------------------------------------------------------------ triangles for the rocks, and light for their corners
-GAP = .0036
+GAP = .0043
 top_far = np.maximum(far, tops_of([(v[1][0], v[1][2]) for v in rocks.values()], FAR, N))
 top_near = np.maximum(near, tops_of([(rocks[n][1][0], rocks[n][1][2]) for n in NEAR_ROCKS], NEAR, N))
 
@@ -293,7 +293,7 @@ def lit():
         away = np.linalg.norm(v - home, axis=1)
         if n == 'wall':                                      # one can go into the gorge
             away = np.minimum(away, 3 + np.linalg.norm(np.column_stack([line_far(v[:, [0, 2]], GORGE)[0], np.maximum(v[:, 1] - 2, 0)]), axis=1))
-        t, v = lighter(v, t.astype(np.int64), np.clip(away * (GAP if not away_ else GAP * 1.35), .06 if n == 'wall' else .08, 10), .05)
+        t, v = lighter(v, t.astype(np.int64), np.clip(away * (GAP if not away_ else GAP * 1.35), {'wall': .09, 'knolls': .15}.get(n, .09), 10), .06)
         if away_:                                            # nobody gets behind them in this scene: leave this out when they stand in a map
             t, v = kit.thin.used(seen_from(v, np.asarray(t, np.int64), (-250, 0, -250), (130, 90, 250)), v)
         elif n == 'wall':
@@ -315,7 +315,8 @@ for n, (v, nn, t, sky, sun, up) in light.items():
     flat = step(.80, .95, nn[:, 1] + .16 * noise(v, 2.2, 151, 2)) if not (away_ or n == 'wall') else step(.66, .88, nn[:, 1] + .22 * noise(v, 6, 151, 2))
     pale = step(.52, .80, v[:, 1] / 215 + .16 * noise(v, 60, 152, 3)) if away_ or n == 'wall' else step(.45, .85, nn[:, 1] * .8 + .35 * noise(v, 4, 153, 3)) * .85
     sandy = np.maximum(flat * step(.35, .7, sky) * (.62 if small else .9), step(.9, .1, up + .6 * noise(v, 3, 154, 2)) * step(-.1, .25, nn[:, 1]))
-    col = np.stack([sky, pale, sandy, .5 + .5 * noise(v, 22, 155, 2)], 1)
+    inner = step(15, 7, np.minimum(line_far(v[:, [0, 2]], GORGE)[0], np.maximum(np.hypot(v[:, 0] - 218, v[:, 2] + 27) - 12, 0))) * step(136, 143, v[:, 0]) if n == 'wall' else 0 * sky      # between the walls of the gorge
+    col = np.stack([sky, pale, sandy, inner], 1)
     uv = np.stack([h / 320, 0 * h], 1)
     paint = 'tower' if away_ else 'rock' if n == 'wall' else 'low'
     mid = v[t].mean(1)
@@ -349,7 +350,7 @@ def on_ground():
     gp = np.column_stack([q[..., 0].ravel(), near.ravel(), q[..., 1].ravel()])
     sky, sun = np.ones(len(gp)), np.ones((len(gp), 8))
     for n, reach in (('wall', 60), ('knolls', 25), ('bridge', 25), ('roof', 25)):
-        a, b = rocks[n][0].bake(gp, gn, top_far if n == 'wall' else None, rays=24, reach=reach, off=.35)
+        a, b = rocks[n][0].bake(gp, gn, np.where(top_far > far + 3, top_far, far - 6) if n == 'wall' else None, rays=24, reach=reach, off=.35)
         sky *= a
         sun *= b
     sky = .34 + .66 * sky ** .75                              # light that comes down from wall to wall
@@ -455,8 +456,9 @@ grow('sax0', feet_of(sax[odd], -.05), s_sax[odd], (32, 100), 48, 4, 3)
 grow('sax1', feet_of(sax[~odd], -.05), s_sax[~odd], (32, 100), 48, 5, 4)
 grow('acacia0', feet_of(ACACIAS[[0, 2, 4]]), np.array([1.05, .92, .8]), (45, 130), 64, 6, 6)
 grow('acacia1', feet_of(ACACIAS[[1, 3]]), np.array([1.08, 1.]), (45, 130), 64, 7, 7)
-P_ = POOL + np.array([[-3.6, 4.6], [-6.4, 1.2], [-4.8, -4.4], [-9.6, 5.4], [-1.2, 7.4], [-10.8, -2.6], [-6.8, 9.6], [-.8, -7.2], [-14.6, 2.0], [-7.6, -8.6], [-5.6, 5.6], [-12.4, 6.8], [.6, 5.6]])
+P_ = POOL + np.array([[1.0, 7.4], [-5.4, 7.6], [-5.6, -6.6], [-9.4, 9.6], [4.4, 6.8], [-10.2, -8.0], [-3.4, 11.6], [.4, -7.8], [-14.6, -7.6], [-7.0, -11.2], [-2.4, 6.4], [-12.4, 8.6], [-3.6, -8.2]])
 kind_ = np.array([1, 0, 2, 0, 0, 1, 2, 0, 2, 2, 3, 3, 3])
+P_[:, 0] -= np.maximum(1.6 - at(d_solid, P_, NEAR), 0) * 1.4      # none grows in the rock, and who comes from the west sees the water between them
 s_palm = np.array([1., .95, 1., 1.05, .9, .86, .9, 1.1, 1.1, .8, 1., .8, .9])
 for k in range(4):
     grow('palm%d' % k, feet_of(P_[kind_ == k], -.05), s_palm[kind_ == k], (38, 140), 64, 10 + k, 5 if k < 3 else None)
@@ -499,7 +501,7 @@ v, n, uv, c_, t = plants.tuft([sheet.box(0, 3)] * 2, .45, .7)
 land.shape('sedge', v, n, t, 'grass', c_, uv, kind=True)
 ring = strew(NEAR - 12, .42, step(1.55, 1.25, e_pool) * step(.85, 1.0, e_pool) * step(-.25, .15, noise(q, 3.4, 233, 2)) * (near > LEVEL - .30) * ~solid * step(-.1, .35, np.abs(np.arctan2(q[..., 1] - POOL[1] - 1.5, -(q[..., 0] - POOL[0]))) - .55), 13, .9)      # open towards the one who comes to drink
 land.crowd('reeds', feet_of(ring), [['reed']], [90], g.uniform(.55, 1.15, len(ring)), seed=18, cell=24)
-ring = strew(NEAR - 12, .60, step(2.9, 1.5, e_pool) * step(.95, 1.1, e_pool) * .7 * ~solid, 14, .9)
+ring = strew(NEAR - 12, .60, step(2.3, 1.25, e_pool) * step(.95, 1.1, e_pool) * .6 * step(-.3, .3, noise(q, 5, 234, 2)) * ~solid, 14, .9)
 land.crowd('sedges', feet_of(ring), [['sedge']], [60], g.uniform(.5, 1.1, len(ring)), seed=19, cell=24)
 
 
@@ -524,7 +526,7 @@ for i in range(40):                                          # and green hair wh
 v, n, uv, c_, t = green.got()
 land.shape('seep', v, n, t, 'twigs', c_, uv)
 th = np.linspace(0, 2 * np.pi, 33)[:-1]
-v = np.concatenate([[[POOL[0], LEVEL, POOL[1]]], np.stack([POOL[0] + np.cos(th) * 6.6, 0 * th + LEVEL, POOL[1] + np.sin(th) * 5.0], 1)])
+v = np.concatenate([[[POOL[0], LEVEL, POOL[1]]], np.stack([POOL[0] + np.cos(th) * 8.0, 0 * th + LEVEL, POOL[1] + np.sin(th) * 6.8], 1)])
 land.shape('pool', v, np.tile([0., 1, 0], (33, 1)), np.array([[0, 1 + (i + 1) % 32, 1 + i] for i in range(32)]), 'pool')
 land.picture('plants.png', sheet.done(), True)
 say(len(straw), 'straw', len(fb), 'bushes far away')
@@ -558,7 +560,7 @@ for i in range(4):
     for j, off in enumerate((.022, .10)):
         t2, v2, n2, c2 = kit.thin_more(v, n, c_, t, off)
         land.shape('block%d_%d' % (i, j), v2, n2, t2, 'block', c2, kind=True)
-foot_ = step(26, 3, d_solid) * step(.8, 2.4, d_solid) * step(3, 6, d_way) * step(4, 7, d_g) * step(5.5, 8, np.hypot(*(q - POOL).T).T)
+foot_ = step(26, 3, d_solid) * step(.8, 2.4, d_solid) * step(3, 6, d_way) * step(4, 7, d_g) * step(9, 13, np.hypot(*(q - POOL).T).T)
 blocks = strew(NEAR - 12, 2.3, foot_ ** 2 * (.06 + .5 * step(.05, .4, noise(q, 30, 371, 2))) * step(9, 4, big) + .004 * open_, 21, .7)
 size_ = np.clip(.34 * g.pareto(1.9, len(blocks)) + .28, .25, 2.7) * (.7 + .5 * at(foot_, blocks, NEAR))
 bk = g.choice(4, len(blocks))

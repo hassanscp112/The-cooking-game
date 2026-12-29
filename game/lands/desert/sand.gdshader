@@ -96,7 +96,7 @@ void fragment() {
 	}
 	col = mix(col, vec3(0.42), plain);
 	float free = sun_free(at, 0.0);
-	vec3 glow = vec3(1.0, 0.60, 0.38) * (sky_up * 0.55 + sun_light * 0.50) * smoothstep(0.62, 0.36, f.b) * 0.62;      // from wall to wall down into the gorge
+	vec3 glow = vec3(1.0, 0.68, 0.49) * (sky_up * 0.85 + sun_light * 0.75 * smoothstep(0.05, 0.65, sun_to.y)) * smoothstep(0.62, 0.36, f.b) * step(137.0, at.x) * 0.62;      // from wall to wall down into the gorge
 	col *= from_sky(face) * f.b + glow + from_sun(face, free) + from_fire(at, face);
 	if (blows > 0.0 && far < 260.0) {
 		vec2 g = vec2(dot(at.xz, wind), dot(at.xz, vec2(-wind.y, wind.x)));
