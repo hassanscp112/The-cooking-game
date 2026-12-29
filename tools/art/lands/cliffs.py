@@ -78,11 +78,14 @@ h = h + (soft - h) * step(7, 1.6, dr)
 h -= .14 * step(1.8, .8, dr) - .08 * np.exp(-((dr - 2.1) / .5) ** 2) + .06 * np.exp(-((dr - .75) / .2) ** 2)
 hs = np.interp(ss, *(lambda s_: (s_, ndimage.gaussian_filter1d(at(h, shape.STAIR, NEAR), 6, mode='nearest')))(np.arange(len(shape.STAIR)) * .5))
 h = h + (hs - h) * step(2.2, .7, ds)
-road_ = h.copy()
+over_ = line_far(shape.ROAD, shape.BROOK)[0] > 8.0           # how high the road lies at each of its metres: over the brook's hollow it goes straight on
+road_y = np.interp(np.arange(len(shape.ROAD)), np.nonzero(over_)[0], at(h, shape.ROAD, NEAR)[over_])
+road_ = np.interp(sr, np.arange(len(shape.ROAD)), road_y)
 h, _ = shape.groove(q, h)
 bu, bw = stones_.on_bridge(q)
-h = np.where(np.abs(bu) > 1.45, h + (road_ - h) * step(2.9, 1.7, np.abs(bw)) * step(1.45, 1.75, np.abs(bu)), h)      # the road runs level up to the slabs that lie over the brook
-bridge_y = float(at(road_, stones_.crossing()[0][None], NEAR)[0]) + .03
+h = np.where(np.abs(bu) > 1.45, h + (road_ - h) * step(4.5, 1.7, dr) * step(1.45, 1.75, np.abs(bu)) * step(14, 9, np.abs(bu)), h)      # the road runs level up to the slabs that lie over the brook
+i_ = int(np.argmin(np.linalg.norm(shape.ROAD - stones_.crossing()[0], axis=1)))
+bridge_y, bridge_up = road_y[i_] + .03, (road_y[i_ + 3] - road_y[i_ - 3]) / 6
 cam = stones_.in_camp(q)
 camp_y = float(at(h, shape.CAMP[None], NEAR)[0])
 h = h + (camp_y - h) * step(5.5, 3., cam) * .85             # people sit there, so it is nearly level
@@ -98,7 +101,7 @@ near = np.where((k <= 0) & (en > 7), finer(far), near)
 walk = np.where((en > 4) & (near > 0), near, walk)
 far, near = join_tables(far, near)
 sea_near = np.where(wall_there, np.where(en + np.where(band, out_foot, 0) > 0, np.maximum(tn, 1.), bed), walk)
-under_arch = (np.abs(q[..., 0] - rock.ARCH[0]) < rock.ARCH[2] + 1.5) & (q[..., 1] > 30) & (q[..., 1] < 100)
+under_arch = (np.abs(q[..., 0] - rock.ARCH[0]) < rock.ARCH[2] + 1.5 + .4 * np.maximum(np.abs(q[..., 1] - 66) - 4, 0)) & (q[..., 1] > 30) & (q[..., 1] < 100)
 for cx, cz, w_, _, deep_ in rock.CAVES:
     under_arch |= ((q[..., 0] - cx) / deep_) ** 2 + ((q[..., 1] - cz) / w_) ** 2 < 1.1
 sea_near = np.where(under_arch, -5., sea_near)
@@ -209,7 +212,7 @@ ground_at = lambda p: at(near, p, NEAR)
 (fine_, plain_) = stones_.camp(ground_at)
 mid = np.array([shape.CAMP[0], camp_y, shape.CAMP[1]])
 land.lone('camp', mid, [[(v, n, t, 'stone', c)] for v, n, t, c in (fine_, plain_)], [34, 300])
-v, n, t, c = stones_.bridge(bridge_y, 0)
+v, n, t, c = stones_.bridge(bridge_y, bridge_up)
 land.lone('bridge', np.array([*stones_.crossing()[0]])[[0, 0, 1]] * [1, 0, 1] + [0, bridge_y, 0], [[(v, n, t, 'stone', c)]], [160])
 v, n, t, c = pillars
 land.lone('pillars', np.array([-30., 2., 171.]), [[(v, n, t, 'pillar', c)]], [9000])
@@ -249,11 +252,12 @@ for i, l, hh, m, h_ in stones_.isles():
     t = np.concatenate([np.stack([a_, b_, b_ + q_], 1), np.stack([a_, b_ + q_, a_ + q_], 1), np.stack([a_ + q_, b_ + q_, 0 * a_ + 2 * q_], 1)])
     t = things.upward(cap, t)
     land.shape('isle%d_top' % i, cap, np.tile([0, 1., 0], (len(cap), 1)), t, 'cliff', np.tile([.95, 1., 0, .5], (len(cap), 1)), np.stack([cap[:, 0] / 64, cap[:, 1] / 64], 1))
-walk = np.where((np.abs(bu) < stones_.LONG) & (np.abs(bw) < stones_.OVER), np.maximum(walk, bridge_y), walk)
+walk = np.where((np.abs(bu) < stones_.LONG) & (np.abs(bw) < stones_.OVER), np.maximum(walk, bridge_y + bridge_up * bu), walk)
 say('stones')
 feet = plants.lay(np.where(off[NEAR], -90, walk), np.concatenate(GROUND))
 feet = plants.lay(feet, np.concatenate(tops_of_rock), True)
 feet = np.where(feet < -50, walk, feet)
-land.save(np.where(np.abs(feet - walk) < 2.5, feet, walk))       # people, carts and grass stand on the triangles one sees
+solid = (stones_.stand_on(pillar_tops, q, np.full_like(walk, -99.)) > -90) | (np.abs(bu) < stones_.LONG) & (np.abs(bw) < stones_.OVER)      # slabs and columns: one stands on them, not on the ground under them
+land.save(np.where((np.abs(feet - walk) < 2.5) & ~solid, feet, walk))       # people, carts and grass stand on the triangles one sees
 land.tris = {k_: v for k_, v in land.tris.items() if not k_.startswith(('rock', 'coast'))}
 say('done')

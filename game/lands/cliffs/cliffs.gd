@@ -52,7 +52,7 @@ func _ready() -> void:
 		add_child(n)
 		_blown.append(m)
 	_blown.append(land.mat("fall"))
-	for w: String in ["fall", "brook"]:
+	for w: String in ["fall", "brook", "cliff"]:
 		land.mat(w).set_shader_parameter("foam_map", load("res://lands/sea/foam.png"))
 	var birds: GDScript = load("res://lands/savanna/savanna.gd")
 	for f: Array in [["wings", 9, Vector3(-96, 47, 30), Vector3(58, 16, 52)], ["wings_", 7, Vector3(-20, 58, -78), Vector3(44, 14, 40)]]:
@@ -165,7 +165,8 @@ func before(now: Dictionary) -> void:
 	now.top = now.top.lerp(grey * Vector3(0.62, 0.67, 0.73), 0.8 * g)
 	now.glow *= 1.0 - 0.7 * g
 	now.sun *= 1.0 - 0.72 * g
-	now.up = now.up.lerp(now.up * Vector3(0.94, 0.95, 0.97), g)
+	now.up = now.up.lerp(now.up * Vector3(1.10, 1.12, 1.14), g)
+	now.stars *= 1.0 - g
 	now.cloud = now.cloud.lerp(grey * 0.92, 0.75 * g)
 	now.under = now.under.lerp(grey * Vector3(0.52, 0.56, 0.61), 0.85 * g)
 	now.far *= 1.0 - 0.45 * g

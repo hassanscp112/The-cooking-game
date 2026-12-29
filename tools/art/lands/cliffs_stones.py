@@ -136,8 +136,8 @@ def on_bridge(p):
     return q @ way, q @ np.array([-way[1], way[0]])
 
 
-def bridge(y, water):
-    """y: how high its upper side lies"""
+def bridge(y, up):
+    """y: how high its upper side lies, up: how much the road climbs there"""
     g = np.random.default_rng(9)
     m, way = crossing()
     side = np.array([-way[1], way[0]])
@@ -146,14 +146,16 @@ def bridge(y, water):
         p = m + side * o + way * s
         h.block((p[0], y - .13 + (-.012, .010, -.004)[k], p[1]), way, (LONG * l, .13, w), g, .05, .45, 1., .12, .10)
     for e in (-1, 1):                                          # what they rest on: two rows of big stones at each bank
-        for row in range(3):
+        for row in range(4):
             a = -1.55
             while a < 1.5:
                 w = g.uniform(.24, .42)
                 p = m + side * (a + w) + way * e * (1.55 + .10 * g.random() - .08 * row)
                 h.block((p[0], y - .27 - .15 - .29 * row, p[1]), side, (w - .012, .145, .34), g, .10, .4, .8, .35, .05)
                 a += 2 * w
-    return h.got()
+    v, n, t, c = h.got()
+    v[:, 1] += up * ((v[:, [0, 2]] - m) @ way)
+    return v, n, t, c
 
 
 # ------------------------------------------------------------ columns of dark stone that go down into the sea like stairs. Cooled lava cracks like this; the real ones: Antrim and Staffa

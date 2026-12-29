@@ -6,6 +6,7 @@ render_mode unshaded, cull_back, shadows_disabled;
 #include "res://lands/light.gdshaderinc"
 #include "res://lands/stuff.gdshaderinc"
 #include "res://lands/sea/sea.gdshaderinc"
+uniform sampler2D foam_map : filter_linear_mipmap, repeat_enable, hint_default_black;
 uniform sampler2D beds : filter_linear_mipmap, repeat_enable;
 uniform float which[5];                                       // hard stone, soft stone, grass, black foot, lichen
 uniform vec3 tint[5];
@@ -90,8 +91,9 @@ void fragment() {
 		float ago = since_crest(at.xz, s);
 		float big = sets(dot(at.xz, comes) + s.z) * s.w * high;
 		float up_ = big * 1.9 * exp(-ago * 2.2) * (0.6 + mottled) - 0.4;
-		float white = smoothstep(0.0, -1.4, at.y - up_) * smoothstep(0.35, 0.65, textureLod(drifting, vec2(p.x * 0.19, p.y * 0.05 - clock * 0.10), 0.0).r + 0.25 * exp(-ago * 3.0));
-		col = mix(col, vec3(0.78, 0.81, 0.80) * (sky_up * open + sun_light * free * 0.6), floor(white * 4.0 + 0.5) / 4.0 * 0.85);
+		float net = texture(foam_map, vec2(p.x * 0.21, p.y * 0.075 - clock * 0.10)).r * 0.62 + texture(foam_map, vec2(p.x * 0.55 + 0.3, p.y * 0.19 - clock * 0.24)).r * 0.38;      // it runs off in torn threads
+		float white = smoothstep(0.62, 0.74, net + 0.30 * smoothstep(0.0, -1.6, at.y - up_) - 0.62 * smoothstep(-0.8, 0.3, at.y - up_));
+		col = mix(col, vec3(0.78, 0.81, 0.80) * (sky_up * open + sun_light * free * 0.6), floor(white * 3.0 + 0.5) / 3.0 * 0.70);
 	}
 	ALBEDO = through_air(col, at, eye);
 }

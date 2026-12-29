@@ -27,9 +27,9 @@ void fragment() {
 	// white only where it goes over a stone, and torn
 	float stones = textureLod(drifting, vec2(x * 0.17, UV.y * 0.045), 0.0).r + 0.5 * textureLod(drifting, vec2(x * 0.4 + 0.2, UV.y * 0.13), 0.0).r;
 	float net = texture(foam_map, vec2(x * 0.42, run * 0.22)).r;
-	float white = smoothstep(0.02, 0.10, net - 1.0 + 0.75 * smoothstep(0.80, 0.98, stones) + 0.02);
+	float white = smoothstep(0.02, 0.10, net - 1.0 + 0.75 * smoothstep(0.80, 1.00, stones) - 0.06);
 	white = floor(white * 3.0 + 0.5) / 3.0;
-	col = mix(col, vec3(0.62, 0.65, 0.62) * (sky_up * 0.8 + sun_light * free * 0.6), white * 0.50);
+	col = mix(col, vec3(0.62, 0.65, 0.62) * (sky_up * 0.8 + sun_light * free * 0.6), white * 0.42);
 	ALBEDO = through_air(col, at, eye);
 	ALPHA = clamp(0.62 + graze + white, 0.0, 1.0) * smoothstep(1.0, 0.90, abs(x));
 }

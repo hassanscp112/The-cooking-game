@@ -47,7 +47,7 @@ def fall(land):
     rows, cols = 22, 5
     d = np.linspace(0, p[1] + 1.5, rows)                        # metres under the rim
     k = np.linspace(-1, 1, cols)
-    half = 1.0 + .75 * (d / d[-1]) ** .7
+    half = 1.45 + .95 * (d / d[-1]) ** .7
     out = 2.6 * np.sqrt(d / d[-1])
     v = np.stack([np.repeat((p[0] - out)[:, None], cols, 1) - .35 * (1 - k ** 2)[None], np.repeat((p[1] - d)[:, None], cols, 1), p[2] + k[None] * half[:, None]], -1).reshape(-1, 3)
     uv = np.stack([np.tile(k * .5 + .5, rows), np.repeat(d, cols)], 1)
