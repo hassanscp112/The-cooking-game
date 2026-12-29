@@ -194,11 +194,11 @@ say(len(places), 'trees near', len(fp), 'far')
 for i, name in enumerate(KINDS):
     j = kind == i
     pole = name.startswith('bamboo')
-    land.crowd(name, feet[j], [[name + '_0', name + '_l0'], [name + '_1', name + '_l1']], [10, 34] if pole else [30, 95], size[j], yaw=g.normal(0, .16, j.sum()) if pole else None, seed=i, cell=12 if pole else 32)
+    land.crowd(name, feet[j], [[name + '_0', name + '_l0'], [name + '_1', name + '_l1']], [8, 26] if pole else [30, 95], size[j], yaw=g.normal(0, .16, j.sum()) if pole else None, seed=i, cell=12 if pole else 32)
 for i, name in enumerate(KINDS):                                # far away only their pictures. They change place at the same step as the shapes: same squares, same reach
     j = kind == i
     if j.any():
-        land.crowd('far_' + name, feet[j], [[], ['sprite']], [34 if i < 2 else 95, 9000], (size * SIZES[kind])[j], 0., sprite=np.tile([i % 4, i // 4], (j.sum(), 1)), paint='far_bamboo' if i < 2 else 'far_trees', cell=12 if i < 2 else 32)
+        land.crowd('far_' + name, feet[j], [[], ['sprite']], [26 if i < 2 else 95, 9000], (size * SIZES[kind])[j], 0., sprite=np.tile([i % 4, i // 4], (j.sum(), 1)), paint='far_bamboo' if i < 2 else 'far_trees', cell=12 if i < 2 else 32)
 allp, alls, allk = ff, fs * SIZES[fk], fk
 cells_ = np.stack([allk % 4, allk // 4], 1)
 pole = allk < 2
@@ -232,13 +232,21 @@ for name, what, (gx, gz), far_ in (('young', 1, (1.26, 1.02), 42.), ('thick', 3,
 
 # ------------------------------------------------------------ tea
 round_ = rt + 9 * noise(q, 70, 61, 2) + 2 * noise(q, 26, 62, 2)
-tv, tn, tc, tt, tb, hedges = things.tea_rows(true, np.minimum(tea - 1., d - 3.4), round_, d)
-c = ((tv[tt][:, :, [0, 2]].mean(1) - TEA + 60) / 30).astype(int).clip(0, 3)
-for i in range(16):
-    mine = tt[(c[:, 0] + c[:, 1] * 4) == i]
-    if len(mine):
-        j, back = np.unique(mine, return_inverse=True)
-        land.shape('tea_%d' % i, tv[j], tn[j], back.reshape(-1, 3), 'tea', tc[j], tb[j])
+tea_ = [things.tea_rows(true, np.minimum(tea - 1., d - 3.4), round_, d, coarse=c_) for c_ in (False, True)]
+hedges = tea_[0][5]
+for i in range(16):                                           # squares of 30 m, each fine near by and plain further off
+    mid = TEA - 60 + 30 * (np.array([i % 4, i // 4]) + .5)
+    mid = np.array([mid[0], at(true, mid[None], NEAR)[0] + .5, mid[1]])
+    names_ = []
+    for w_, (tv, tn, tc, tt, tb, _) in enumerate(tea_):
+        c = ((tv[tt][:, :, [0, 2]].mean(1) - TEA + 60) / 30).astype(int).clip(0, 3)
+        mine = tt[(c[:, 0] + c[:, 1] * 4) == i]
+        if len(mine):
+            j, back = np.unique(mine, return_inverse=True)
+            names_.append('tea_%d_%d' % (i, w_))
+            land.shape(names_[-1], tv[j] - mid, tn[j], back.reshape(-1, 3), 'tea', tc[j], tb[j], kind=True)
+    if len(names_) == 2:
+        land.crowd('tea_%d' % i, mid[None], [[names_[0]], [names_[1]]], [58, 9000], 1., 0., seed=90 + i, cell=30)
 hp = np.concatenate(hedges)
 grow.tuft('sprig', [grow.sheet.box(2, 2)], .27, .22, 2, .5, 'sprigs')     # young shoots that break the smooth back of the hedges
 long_ = lambda p_: np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p_, axis=0), axis=1))])
@@ -251,7 +259,7 @@ hx = np.linalg.norm(ways[:, None] - near_[None, ::4], axis=-1).min(1) if len(nea
 lift = at(true, ways, NEAR) + .72 - .50 * np.clip(hx / .6, 0, 1) ** 2 + .01
 land.crowd('sprig', np.column_stack([ways[:, 0], lift, ways[:, 1]]), [['sprig']], [22], g.uniform(.55, 1.15, len(ways)), seed=48, cell=8)
 say(len(ways), 'sprigs')
-say('tea', len(tt))
+say('tea', *(len(t_[3]) for t_ in tea_))
 
 # ------------------------------------------------------------ grass, ferns, silver grass, stones
 for i, (box, wide, tall) in enumerate((((2, 1), .46, .44), ((3, 1), .42, .74))):
