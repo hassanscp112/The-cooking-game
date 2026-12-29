@@ -12,7 +12,7 @@ func tests() -> Array[Callable]:
 
 
 func _there() -> void:
-	for piece: String in OnCart.ALL:
+	for piece: String in OnCart.ALL.slice(0, -1):            # the second rest stands only in the new kitchen, see new_camp.gd
 		var l := o.line(piece)
 		check("%s is there" % piece, not l.is_empty() and l.body is StaticBody3D)
 		if l:
@@ -150,7 +150,7 @@ func _full_ones() -> void:
 
 
 func _every() -> void:
-	for piece: String in OnCart.ALL:
+	for piece: String in OnCart.ALL.slice(0, -1):            # the second rest stands only in the new kitchen, see new_camp.gd
 		var seen := await side_of(piece)
 		check("%s: a hand can lift it" % piece, seen, [f.job, f._hit.get("collider"), f.hand().held])
 		if not seen:

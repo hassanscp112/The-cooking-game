@@ -26,7 +26,7 @@ static func post(s: float, z: float) -> Vector3:
 
 ## half of how thick they are
 static func post_half() -> float:
-	return info().get("post_w", 0.118) * 0.5
+	return info().post_shaft * 0.5
 
 
 ## where the fire of its lanterns is

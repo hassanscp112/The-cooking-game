@@ -68,6 +68,19 @@ func _basics() -> void:
 	await press(ToolRest.stand * Vector3(-0.10, 0.04, -0.08), 1.0)
 	check("and goes back beside it", f.hand().held == null and k.of("knife").filter(func(o: Item) -> bool: return ToolRest.belongs(o)).all(func(o: Item) -> bool: return o.shelved), f.hand().held)
 
+	var o: OnCart = Moves.at(k).cart
+	for piece: String in ["rest", "rest_2"]:                  # either rest can be moved, and its own tools go along
+		var was: Transform3D = o.line(piece).at
+		var to := was.translated(Vector3(0.015, 0, 0.015))
+		o.lift(piece)
+		o.put(piece, to)
+		await wait(0.6)
+		var on: Array = k.items.filter(func(q: Item) -> bool: return ToolRest.belongs(q) and q.global_position.distance_to(to.origin) < 0.4)
+		check("%s moves with its four tools" % piece, on.size() == 4 and on.all(func(q: Item) -> bool: return q.shelved and q.global_position.distance_to(ToolRest.home_of(q).origin) < 0.004) and o.line(piece).at.origin.distance_to(to.origin) < 0.001, on.size())
+		o.lift(piece)
+		o.put(piece, was)
+		await wait(0.4)
+
 
 func _meal() -> void:
 	var tray := k.get_node("Trays").near(Places.on_counter("tray_2").origin) as Item
