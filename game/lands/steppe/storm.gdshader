@@ -35,7 +35,7 @@ void fragment() {
 	float lit = clamp(dot(face, sun_to) * 0.62 + 0.42, 0.0, 1.0);
 	float thin = 1.0 - c.b;
 	float high = clamp((up - FOOT) / 0.45, 0.0, 1.0);
-	vec3 dark = under * mix(vec3(0.24, 0.29, 0.36), vec3(0.80), smoothstep(0.02, 0.85, high));
+	vec3 dark = under * mix(vec3(0.24, 0.29, 0.36) * (1.5 - 0.5 * day), vec3(0.80), smoothstep(0.02, 0.85, high));
 	vec3 col = mix(dark, cloud * mix(0.30, 1.0, high), floor(lit * mix(0.16, 1.0, thin) * 8.0 + 0.5) / 8.0);
 	col = mix(col, low, 0.05 + 0.16 * exp(-max(up, 0.0) * 9.0));
 	float a = c.a;
@@ -62,7 +62,8 @@ void fragment() {
 	col += bow * sun_light * band * shine * wall * 0.12;
 	col += sun_light * smoothstep(41.0, 24.0, off) * shine * wall * 0.022;
 	vec2 to = (vec2(side, up) - flash_at) / vec2(0.30, 0.16);
-	col += vec3(0.42, 0.50, 0.62) * flash * mix(1.0, 0.4, day) * exp(-dot(to, to)) * mix(0.25, 1.0, thin) * a;
+	float near_it = clamp(0.45 - 0.95 * dot(f, to / (length(to) + 0.15)), 0.0, 1.0);      // the billows that look towards it catch it, the others stay dark
+	col += vec3(0.40, 0.48, 0.60) * flash * mix(1.0, 0.4, day) * floor(exp(-dot(to, to)) * mix(near_it, 0.7, exp(-dot(to, to) * 5.0)) * mix(0.35, 1.0, thin) * 9.0 + 0.5) / 9.0 * c.a;
 	ALBEDO = col;
 	ALPHA = a * storm;
 }

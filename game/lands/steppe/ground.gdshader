@@ -76,7 +76,7 @@ void fragment() {
 	}
 	float stone = smoothstep(steep.x, steep.y, face.y);
 	if (stone > 0.02) {
-		b = stuff(which[9], side_of(at, face), far, 0.8) * tint[9];
+		b = n.g > 0.3 ? stuff(which[6], side_of(at, face), far, 0.8) * tint[6] * 0.72 : stuff(which[9], side_of(at, face), far, 0.8) * tint[9];      // red land breaks off in red walls
 		col = mix(col, b, smoothstep(0.46, 0.54, stone - bite * min(stone * 6.0, 1.0)));
 	}
 	col = mix(col, vec3(0.42), plain);

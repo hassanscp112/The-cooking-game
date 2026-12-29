@@ -94,7 +94,9 @@ lava = step(0, 9, lava_ + 12 * noise(p, 46, 43, 3))
 h = h + lava * (9 + 5 * noise(p, 90, 44, 3, kind='crest') + 4.5 * noise(p, 30, 45, 3, kind='lump')) * step(0, 60, lava_ + 20)
 # and behind us the plain breaks off in red earth
 red_ = np.minimum(z - 900 - 120 * noise(p, 420, 46, 4) - .25 * x, 1e9)
-h = h - 34 * step(-8, 22, red_) + 3 * noise(p, 60, 47, 3, kind='crest') * step(0, 60, red_)
+mesa = noise(p, 460, 48, 3) + .05 * noise(p, 70, 49, 2) + .10 * step(200, 700, red_)
+mesa = (.46 * step(.17, .215, mesa) + .36 * step(.27, .31, mesa) + .18 * step(.38, .41, mesa)) * step(60, 130, red_)
+h = h - 34 * step(-8, 22, red_) + 3 * noise(p, 60, 47, 3, kind='crest') * step(0, 60, red_) + 74 * mesa      # and stands up again as flat red tables
 bank = step(60, 16, dr)
 h = h * (1 - bank) + np.minimum(h, .55 + .02 * np.maximum(dr - 14, 0)) * bank
 h = np.where(dr < np.interp(sr, np.arange(len(RIVER)) * 2., WIDE) + 3.4, -.30, h)
@@ -143,13 +145,13 @@ say('near')
 # what is drawn is flatter than the table, and grass, stones and feet stand on what is drawn
 dist = np.maximum(np.hypot(x, z - 60) - 90, 40)
 tol = .0050 * dist
-tol = np.where((dr < 40), np.minimum(tol, .5), tol)
+tol = np.where((dr < 40), np.minimum(tol, .5), tol) * (1 + 1.2 * step(20, 90, red_))
 real = near
 near = land.ground_as_drawn(far, near, tol, np.where(dr2 < wr - 2, 1., np.clip(.022 + .0045 * np.maximum(d - 4, 0), .022, .34)))
 say('triangles', land.tris['near'], land.tris['far'], 'off by', np.abs(near - real)[dr2 > wr + 4].max())
 
 # ------------------------------------------------------------ stones, first where they stand: the grass has to know it
-tors, tops_near, bare = things.tors(land, near, far)
+tors, tops_near, bare = things.tors(land, near, far, red_)
 say('tors')
 
 # ------------------------------------------------------------ what lies where
@@ -186,7 +188,7 @@ say('stuffs')
 TILES = {
     'turf': ('withered_grass', .62, .98, (.98, 1.0, .84), None, .9),
     'track': ('rocky_trail_02', .50, 1.22, (1.0, .98, .92), None, .7),
-    'green': ('forrest_ground_01', .55, 1.02, (.96, 1.02, .80), None, .8),
+    'green': ('forrest_ground_01', .44, 1.02, (1.0, 1.0, .82), None, .8),
     'gravel': ('ground_gravelly-earth-grey', .5, 1.25, (1.0, 1.0, .98), None, .4),
     'basalt': ('rock_face_04', .45, .80, (.98, 1.0, 1.04), None, .5),
     'redearth': ('red_laterite_soil_stones', .95, 1.55, (1.08, .96, .80), None, .6),

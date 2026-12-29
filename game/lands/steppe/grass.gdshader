@@ -65,11 +65,11 @@ void vertex() {
 	} else if (n.a < 0.1 && m.g > 0.80 && COLOR.b > 0.55) {
 		which = 7.0;
 		mine = green;
-		big = vec2(0.8, 1.9);
+		big = vec2(0.95, 1.7);
 	} else if (m.g > 0.30 + luck * 0.40) {
 		which = 5.0;
 		mine = green;
-		big = vec2(1.0, 1.15);
+		big = vec2(1.45, 1.1);
 	} else if (COLOR.b > 0.955) {
 		which = 6.0;
 		mine = turf;

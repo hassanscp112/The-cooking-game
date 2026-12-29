@@ -89,16 +89,16 @@ def cushions(seed, half, tall, layer=1.75, split=4.2):
             k = np.linalg.norm((p - m + w * .6) / r, axis=-1)
             o = smin(o, (k - 1) * r.min(), .5)
         y = p[..., 1] + .75 * noise(p * [1, .25, 1], 8.5, seed + 5, 2) + .13 * p[..., 0] * np.sin(seed)
-        l = y / layer + .34 * np.sin(y * 1.3 + seed)           # layers of different height
+        l = y / layer + .52 * np.sin(y * 1.15 + seed)           # layers of different height
         row = np.floor(l + .5)
         e = np.clip(np.abs(l - row) * 2, 0, 1)                  # 0 in the middle of a layer, 1 at the seam between two
-        o = o + .52 * layer * (1 - (1 - e ** 3.2) ** (1 / 3.2)) * (.35 + .65 * step(-.5, .3, noise(p * [1, .3, 1], 3.6, seed + 6, 2)))      # each a cushion of its own
-        o = o + .85 * noise(np.stack([p[..., 0], row * 23.7, p[..., 2]], -1), 4.6, seed + 4, 2)      # that stands out here and back there
+        o = o + .52 * layer * (1 - (1 - e ** 3.2) ** (1 / 3.2)) * (.12 + .88 * step(-.30, .30, noise(p * [1, .3, 1], 4.4, seed + 6, 2)))      # each a cushion of its own
+        o = o + 1.35 * noise(np.stack([p[..., 0], row * 23.7, p[..., 2]], -1), 5.2, seed + 4, 2)      # that stands out here and back there
         a, b = p[..., 0] * c + p[..., 2] * s + 1.1 * w[..., 0], -p[..., 0] * s + p[..., 2] * c + 1.1 * w[..., 2]
         qa = a / split + .37 * np.sin(row * 2.3 + seed)       # clefts: other ones in each layer, and the short ones end at the long ones, so no two ever cross
         qb = b / (split * 1.35) + .41 * np.sin(np.floor(qa) * 2.6 + row * 1.9 + seed)
         for q, m in ((qa, split), (qb, split * 1.35)):
-            o = o + .55 * np.exp(-((np.abs(q - np.round(q)) * m) / .20) ** 2) * step(-.25, .15, noise(p * [1, .4, 1], 5., seed + 7, 2))
+            o = o + .55 * np.exp(-((np.abs(q - np.round(q)) * m) / .20) ** 2) * step(.06, .36, noise(p * [1, .4, 1], 4.2, seed + 7, 2))
         o = o + .07 * noise(p, .9, seed + 8, 3) + .02 * noise(p, .28, seed + 9, 2)
         o = smax(o, p[..., 1] - roof - .9 * noise(p * [1, 0, 1], 5.5, seed + 3, 2), .5)
         return np.maximum(o, -1.2 - p[..., 1])
@@ -149,7 +149,7 @@ def tor_shapes(land):
     return [(len(them), top) for them, top in shapes]
 
 
-def tors(land, near, far):
+def tors(land, near, far, red):
     """the heap by the way and the ones on the far crests. Gives where they stand, how high the ground is with them, and where they leave no room for grass"""
     shapes = tor_shapes(land)
     q = table(NEAR)
@@ -195,7 +195,7 @@ def tors(land, near, far):
     crest = far - ndimage.gaussian_filter(far, 22)
     p = table(FAR)
     out = np.hypot(p[..., 0], p[..., 1])
-    much = step(7, 15, crest) * step(45, 80, far) * (np.maximum(np.abs(p[..., 0]), np.abs(p[..., 1])) > NEAR / 2 + 20) * .25
+    much = step(7, 15, crest) * step(45, 80, far) * (red < -40) * (np.maximum(np.abs(p[..., 0]), np.abs(p[..., 1])) > NEAR / 2 + 20) * .25
     xz = strew(FAR - 80, 58., much, 21, 1.3)
     xz = np.concatenate([xz, [(-420, 190), (-300, -20), (380, 250), (-520, 520), (330, 640), (-150, 760), (700, 420)]])
     print(len(xz), 'far tors')
@@ -282,19 +282,22 @@ def elm_shape(land):
     boxes = [sheet.box(i, 0) for i in range(3)]
     k = Cards()
     mid = bend(.80)
+    room = np.array([4.5, 2.25, 3.9])
     for c0, r in heaps:
-        for j in range(15):
-            y = 1 - 1.8 * (j + .5) / 15
+        for j in range(17):
+            y = 1 - 1.8 * (j + .5) / 17
             a = j * 2.39996 + g.random() * .6
             q = np.sqrt(max(1 - y * y, 0))
             d = np.array([np.cos(a) * q, y, np.sin(a) * q])
-            p = c0 + d * r * np.array([1.12, .52, 1.12]) * g.uniform(.6, 1.05)
-            out = unit(d + (p - mid) / 7.)
+            p = c0 + d * r * np.array([1.05, .52, 1.05]) * g.uniform(.5, 1.0)
+            far_ = np.linalg.norm((p - mid) / room)
+            p = mid + (p - mid) * min(1., 1. / far_)           # no twig hangs in the air beside the crown
+            out = unit(d * .6 + (p - mid) / 9. + g.normal(0, .55, 3))      # they look every way: a crown of tiles would show its edges
             e = unit(np.cross(out, g.normal(0, 1, 3)))
             w = np.cross(out, e)
-            s = g.uniform(.85, 1.3) * .5
-            deep = np.clip(np.linalg.norm((p - mid) / [4.4, 2.5, 3.9]), 0, 1)
-            k.add(p - w * s, e * s, w * s * 2, boxes[g.integers(3)], face=unit(out + [0, .4, 0]), col=(np.clip(.20 + .62 * deep ** 1.6 + .30 * d[1], .14, 1), .5 + .4 * deep, 0, 1))
+            s = g.uniform(.95, 1.40) * .5
+            deep = np.clip(np.linalg.norm((p - mid) / room), 0, 1)
+            k.add(p - w * s, e * s, w * s * 2, boxes[g.integers(3)], face=unit(d + (p - mid) / 5. + [0, .4, 0]), col=(np.clip(.20 + .62 * deep ** 1.6 + .30 * d[1], .14, 1), .5 + .4 * deep, 0, 1))
     lv, ln, luv, lc, lt = k.got()
     for j, off in enumerate((.018, .06)):
         t1, v1, n1, c1, u1 = kit.thin.used(kit.thin.thinner(v, uv, c, t.astype(np.uint32), off, crumbs=True), v, n, c, uv)
@@ -402,7 +405,7 @@ def grass_picture(land):
     """eight kinds side by side, each 128 dots wide and 128 high: 0, 1 short turf, 2 turf with ears, 3, 4 feather grass, 5 green, 6 wormwood, 7 sedge by the water"""
     n = 128
     straw = [(142, 130, 88), (128, 118, 80), (156, 144, 100), (112, 104, 70), (134, 128, 86)]
-    green = [(108, 114, 70), (94, 102, 62), (120, 124, 78), (84, 92, 58), (130, 126, 82)]
+    green = [(110, 112, 74), (98, 102, 68), (122, 122, 82), (88, 92, 62), (132, 126, 86)]
     silver = [(176, 166, 136), (188, 178, 148), (164, 152, 122), (196, 188, 160)]
     sheet = Sheet(4, 2, n, seed=8)
 
@@ -453,7 +456,7 @@ def grass_picture(land):
     sheet.cell(2, 0, turf(straw, 54, .45, .98, .10, .42, (.42, [(120, 102, 68), (134, 114, 78), (104, 88, 58)])))
     sheet.cell(3, 0, feather(.55))
     sheet.cell(0, 1, feather(-.5))
-    sheet.cell(1, 1, turf(green, 80, .45, .97, .16, .50))
+    sheet.cell(1, 1, turf(green, 92, .40, .95, .22, .58))
     worm = [(136, 138, 98), (122, 126, 86), (148, 148, 108), (106, 110, 74)]
 
     def wormwood(d, n, g):
@@ -469,7 +472,7 @@ def grass_picture(land):
                     c = np.array(worm[g.integers(4)], float) * (.62 + .5 * f)
                     _line(d, w, w + np.array([s * g.uniform(3, 8) * (1.1 - f * .7), -g.uniform(2, 6)]), c, 1)
     sheet.cell(2, 1, wormwood)
-    sheet.cell(3, 1, turf([(96, 108, 56), (84, 98, 50), (110, 118, 62)], 50, .6, .98, .12, .26, (.2, [(98, 76, 50), (84, 64, 44)])))
+    sheet.cell(3, 1, turf([(102, 108, 66), (92, 98, 60), (116, 118, 74)], 50, .6, .98, .12, .26, (.2, [(98, 76, 50), (84, 64, 44)])))
     land.picture('grass.png', sheet.done(), True)
 
 

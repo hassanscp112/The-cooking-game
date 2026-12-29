@@ -61,7 +61,7 @@ func _ready() -> void:
 	_bushes.instance_count = ROLLING
 	_luck.seed = 4
 	for i in ROLLING:
-		_where.append({at = Vector2(_luck.randf_range(-90, 90), _luck.randf_range(-90, 90)), r = _luck.randf_range(0.26, 0.48), hop = _luck.randf() * 9.0, turned = _luck.randf(), fast = _luck.randf_range(2.6, 4.6)})
+		_where.append({at = Vector2(1e6, 0), r = _luck.randf_range(0.26, 0.48), hop = _luck.randf() * 9.0, turned = _luck.randf(), fast = _luck.randf_range(2.6, 4.6)})
 		_bushes.set_instance_color(i, Color.WHITE)
 	_bushes.custom_aabb = AABB(Vector3(-2100, -1000, -2100), Vector3(4200, 2600, 4200))
 	var them := MultiMeshInstance3D.new()
@@ -111,6 +111,8 @@ func _roll(dt: float, eye: Vector3) -> void:
 	for i in ROLLING:
 		var b := _where[i]
 		var p: Vector2 = b.at
+		if p.x > 1e5:                                        # the first time they are already under way
+			p = from + GO * _luck.randf_range(-70.0, 70.0) + GO.orthogonal() * _luck.randf_range(-45.0, 45.0)
 		var way := (GO + GO.orthogonal() * 0.35 * sin(_t * 0.23 + i * 2.1)).normalized()
 		var v: float = b.fast * wind * (0.55 + 0.45 * sin(_t * 0.6 - p.dot(GO) * 0.05 + i))
 		for s: Array in _stones:                             # round a stone, never through it
@@ -124,7 +126,7 @@ func _roll(dt: float, eye: Vector3) -> void:
 		p += way * v * dt
 		var y := land.ground(p.x, p.y)
 		if (p - from).dot(GO) > 95.0 or absf((p - from).dot(GO.orthogonal())) > 100.0 or (p - from).dot(GO) < -130.0 or y < 0.5 or maxf(absf(p.x), absf(p.y)) > 250.0:
-			p = from - GO * _luck.randf_range(70.0, 120.0) + GO.orthogonal() * _luck.randf_range(-80.0, 80.0)
+			p = from - GO * _luck.randf_range(70.0, 120.0) + GO.orthogonal() * _luck.randf_range(-55.0, 55.0)
 			p = p.clamp(Vector2(-248, -248), Vector2(248, 248))
 			y = -60.0 if land.ground(p.x, p.y) < 0.5 else land.ground(p.x, p.y)
 		b.at = p
@@ -208,5 +210,5 @@ func _process(dt: float) -> void:
 			land.mat("storm").set_shader_parameter("flash_at", Vector2(_luck.randf_range(-0.45, 0.45), _luck.randf_range(0.2, 0.42)))
 		land.mat("storm").set_shader_parameter("flash", smoothstep(0.0, 0.10, _since) * smoothstep(0.75, 0.16, _since))
 	if land.ink:                                             # no black line along the edge of the plain
-		land.ink.set_shader_parameter("fade_start", 12.0)
-		land.ink.set_shader_parameter("fade_end", 26.0)
+		land.ink.set_shader_parameter("fade_start", 8.0)
+		land.ink.set_shader_parameter("fade_end", 15.0)
