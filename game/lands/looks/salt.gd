@@ -32,7 +32,7 @@ const LOOK := {
 		spines = {shader = "plant", picture = "plants.png", sway = 0.0, tint = Vector3(0.93, 0.84, 0.72), other = Vector3(0.98, 0.86, 0.68), lives = 0.7},
 		cactus_far = {shader = "sprite", picture = "trees.png", mirrored = true, first = Vector3(0.215, 0.250, 0.120), third = Vector3(0.270, 0.290, 0.140), second = Vector3(0.60, 0.46, 0.26), calm = Vector3(0.34, 60.0, 160.0)},
 		dry = {shader = "plant", picture = "plants.png", sway = 0.10, gone = 84.0, lives = 0.9, tint = Vector3(0.92, 0.88, 0.80), other = Vector3(1.0, 0.94, 0.80)},
-		block = {shader = "rock", planted = 1.0, mirrored = true, which = [13, 0, 0], tint = [Vector3(1.36, 1.33, 1.28), 1.0, 1.0], flat_ = 0.9, sparkle = 0.3},
+		block = {shader = "rock", planted = 1.0, mirrored = true, which = [13, 0, 0], tint = [Vector3(1.22, 1.20, 1.16), 1.0, 1.0], flat_ = 0.9, sparkle = 0.3},
 		slab = {shader = "rock", planted = 1.0, mirrored = true, which = [14, 13, 0], tint = [Vector3(0.90, 0.90, 0.91), Vector3(0.96, 0.95, 0.93), 1.0], flat_ = 0.9},
 		bird = {shader = "res://lands/salt/bird.gdshader", mirrored = true},
 	},

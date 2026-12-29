@@ -45,6 +45,16 @@ vec3 mirrored_in(vec3 look, float far, vec2 push) {
 	return shine;
 }
 
+/// a stuff that lies there in two ways, one of them turned, in patches: or one sees the same grains again every two metres
+vec3 strewn(float layer, vec2 p, float far, float along) {
+	vec3 a = stuff(layer, p, far, along);
+	float share = smoothstep(0.47, 0.53, textureLod(drifting, p * 0.037 + 0.21, 0.0).r + (textureLod(drifting, p * 0.31, 0.0).r - 0.5) * 0.35);
+	if (share <= 0.0 || far > 60.0) {
+		return a;
+	}
+	return mix(a, stuff(layer, vec2(p.x * 0.79 - p.y * 0.61, p.x * 0.61 + p.y * 0.79) + 0.37, far, along), share);
+}
+
 void fragment() {
 	vec3 eye = CAMERA_POSITION_WORLD;
 	if (eye.y < 0.0 && at.y < 0.02) {                          // the mirror's eye looks from under the flat
@@ -60,7 +70,7 @@ void fragment() {
 	vec3 hill = face;
 	vec4 m = texture(lies, uv);
 	float off = (m.a * 2.0 - 1.0) * way_wide;                    // from the middle of the way
-	float on_way = step(0.004, m.a) * step(m.a, 0.996) * (1.0 - streaks) * smoothstep(252.0, 190.0, max(abs(at.x), abs(at.z) - 40.0));
+	float on_way = step(0.004, m.a) * step(m.a, 0.996) * (1.0 - streaks) * smoothstep(255.0, 246.0, max(abs(at.x), abs(at.z)));
 	float along = max(dot(-look, face), 0.05);
 	float grain = textureLod(drifting, at.xz * 0.21, 0.0).r - 0.5;
 	float feet = on_way * step(0.10, m.b);                       // a path for feet up the island, not for wheels
@@ -77,7 +87,7 @@ void fragment() {
 	float high = mix(n.r, 0.03, ruts) * salty;
 	vec2 slope = (n.gb - 0.5) / 0.9 * salty;
 	face = normalize(face - vec3(slope.x, 0.0, slope.y) * 2.1);
-	vec3 a = stuff(which[0], at.xz, far, along) * tint[0];
+	vec3 a = strewn(which[0], at.xz, far, along) * tint[0];
 	float bite = clamp((sqrt(dot(a, GREY)) - usual.x) / usual.y * 0.13, -0.4, 0.4);
 	vec3 b = stuff(which[1], at.xz, far, along) * tint[1];
 	vec3 col = mix(a, b, smoothstep(0.20, 0.42, n.r + bite * 0.25));
@@ -135,14 +145,14 @@ void fragment() {
 		col = mix(col, mix(mud, a, smoothstep(0.55, 0.62, broad + bite * 0.8 + grain * 0.5) * 0.8), muddy);
 	}
 	if (m.g > 0.40) {
-		vec3 c = stuff(which[3], at.xz, far, along) * tint[3];
+		vec3 c = strewn(which[3], at.xz, far, along) * tint[3];
 		float rim = textureLod(drifting, vec2(at.y * 0.045, 0.37), 0.0).r;      // the shores of an older, deeper lake: pale bands all at one height
 		c = mix(c, a * vec3(0.92, 0.88, 0.80), smoothstep(0.60, 0.66, rim + bite * 0.35 + grain * 0.12) * 0.55 * smoothstep(2.0, 6.0, at.y));
 		col = mix(col, c, smoothstep(0.52, 0.60, m.g + bite * 0.35 + grain * 0.16));
 		col = mix(col, stuff(which[2], at.xz, far, along) * tint[2], ruts * 0.6 + worn * 0.35);
 	}
 	if (m.b > 0.10) {
-		vec3 c = stuff(which[4], at.xz, far, along) * tint[4];
+		vec3 c = strewn(which[4], at.xz, far, along) * tint[4];
 		if (streaks > 0.0) {
 			vec3 burnt = stuff(which[7], at.xz, far, along) * mix(tint[7], tint[6], smoothstep(0.42, 0.62, textureLod(drifting, vec2(at.y * 0.004 + broad * 0.6, at.x * 0.0013), 0.0).r));
 			c = mix(c, burnt, smoothstep(0.44, 0.56, m.a + bite * 0.3));

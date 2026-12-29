@@ -5,7 +5,7 @@ import numpy as np
 import landkit as kit
 from landbuild import clump, sprite
 from landkit import NEAR, at, carve, line_far, nooks, noise, stamp, step, strew, table, thin_more, unit
-from plants import Cards, Sheet, bare_shrub, grass_tuft
+from plants import Cards, Sheet, bare_shrub, grass_tuft, side_of
 
 
 # ------------------------------------------------------------ cactuses
@@ -382,9 +382,8 @@ def put(land, near, far, isle, edge, d_way, d_path, in_, PATH, ISLE, low_near, s
     for name, boxes, wide, high in (('straw', (sheet.box(1, 0), sheet.box(2, 0)), .30, .55), ('tola', (sheet.box(0, 1), sheet.box(1, 1)), .52, .85), ('thorn', (sheet.box(3, 0),), .45, .70)):
         k = Cards()
         for i in range(3):
-            a = 2 * np.pi * i / 3 + .3
-            out = np.array([np.cos(a), 0, np.sin(a)])
-            k.add(out * wide * .30 + [0, -.03, 0], np.array([-out[2], 0, out[0]]) * wide, out * high * .10 + [0, high, 0], boxes[i % len(boxes)], face=unit(out * .5 + [0, 1, 0]), col=(.55, 0, 0, 1), top=(1, 1, 1, 1))
+            foot_, half = side_of(i, 3, wide * 1.15, .3, .03)
+            k.add(foot_, half, unit(foot_ * [1, 0, 1]) * high * .10 + [0, high, 0], boxes[i % len(boxes)], face=unit(foot_ * [1, 0, 1]) * .5 + [0, .87, 0], col=(.55, 0, 0, 1), top=(1, 1, 1, 1))
         v, n, uv, c, t = k.got()
         land.shape(name, v, n, t, 'dry', c, uv, kind=True)
     ground = np.clip(step(.04, .10, isle) * step(1.2, 2.2, d_path) * step(1.6, 1.0, steep), 0, 1)
@@ -467,9 +466,5 @@ def put(land, near, far, isle, edge, d_way, d_path, in_, PATH, ISLE, low_near, s
         m = kind == i
         land.crowd('bird%d' % i, foot(p[m]), [['bird%d_0' % i], ['bird%d_1' % i]], [24, 700], g.uniform(.92, 1.22, m.sum()), yaw[m], seed=110 + i, cell=16)
     say(len(p), 'birds')
-    for c_ in land.crowds:                                    # a big thing is seen as far as it reaches, not only as far as its foot
-        if c_['name'].startswith(('cactus', 'reef')):
-            for cell in c_['cells']:
-                cell[3] += 7. if c_['name'].startswith('cactus') else 4.5
     return top, dark
 
