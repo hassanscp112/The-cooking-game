@@ -22,10 +22,12 @@ const SLACK := 0.10                          # so much nearer it is pulled, or t
 const BESIDE := 0.78                         # the second horse is so far to the left of the first
 const AHEAD := 2.45                          # and waits so far before it until that one has its harness on: one needs the room between them for that
 const STALL := KitchenComes.STALL
-const LEADS := Vector3(2.80, 0, -0.64)       # who pulls it walks there, seen from it, and has the rope
-const HOLDS: Array[Vector3] = [Vector3(3.09, 1.09, -0.05), Vector3(2.93, 1.07, -0.12)]      # with the right hand and the left one here
+const LEADS := [Vector3(3.92, 0, 0.0), Vector3(2.80, 0, -0.64)]      # who pulls it walks backwards before it with the rope in both hands, and at the end beside it
+const HOLDS := [[Vector3(3.36, 1.13, -0.07), Vector3(3.42, 1.17, 0.08)], [Vector3(3.09, 1.09, -0.05), Vector3(2.93, 1.07, -0.12)]]      # right hand and left hand, there and there
+const ASIDE := [2.3, 0.25]                   # metres before the end where one begins to step aside, and where one is there
 const NOTCHES := KitchenComes.HEAVES
 const FLAGS := 0.45                          # so far the little flags go down into the ridge on the road: the bridge is low
+const BASKETS := 1.22                        # so low the hooks of the two baskets go with the roof
 const EYES := 0.45                           # where the wedges hang at its back wall
 const SPEEDS: Array[float] = [0.0, 1.05, 1.45, 1.75, 1.95]
 const TELL := 0.12
@@ -479,12 +481,18 @@ func _do_grab(who: int, on: bool) -> void:
 func at_cart(who: int) -> Array:
 	var n: int = pulls.get(who, 0)
 	if n == 0:
-		return [LEADS, HOLDS[0], HOLDS[1]]
+		var e := aside()
+		return [(LEADS[0] as Vector3).lerp(LEADS[1], e), (HOLDS[0][0] as Vector3).lerp(HOLDS[1][0], e), (HOLDS[0][1] as Vector3).lerp(HOLDS[1][1], e)]
 	if n == 1:                                               # behind it, between its two baskets
 		return [Vector3(-OpenCart.HALF.x - 0.74, 0, 0), Vector3(-OpenCart.HALF.x - 0.03, 0.90, 0.17), Vector3(-OpenCart.HALF.x - 0.03, 0.90, -0.17)]
 	var z := -1.0 if n == 2 else 1.0                          # and at its sides, with both hands on the edge of the counter
 	var e := KitchenComes.wide() + 0.03
 	return [Vector3(-1.32, 0, z * (e + 0.52)), Vector3(-0.98 if z < 0.0 else -1.30, 0.96, z * e), Vector3(-1.30 if z < 0.0 else -0.98, 0.96, z * e)]
+
+
+## how far whoever pulls it has stepped aside already: between the two carts there is no room for them in the end
+func aside() -> float:
+	return smoothstep(ASIDE[0], ASIDE[1], goal() - u)
 
 
 ## it is near enough for its loop to go over the hook
@@ -703,10 +711,16 @@ func _place(dt: float) -> void:
 	for i in 2:
 		_wedges[i].transform = wedge_at(-1.0 if i == 0 else 1.0, out)
 	var moved := k.cart.global_transform * KitchenComes.NEW.affine_inverse()
+	var baskets := t.journey._hooks().slice(2)
 	var lids := moved * Transform3D(Basis(), Vector3.UP * k._lids.position.y)
 	for r in _signs:
 		if is_instance_valid(r[0]):
-			(r[0] as Node3D).global_transform = lids * (r[1] as Transform3D)
+			var on_post: Transform3D = r[1]
+			if r[0] in baskets:                                  # their rings slide down the posts until they lie on the counter's edge
+				on_post.origin.y += maxf(k._lids.position.y, minf(0.0, BASKETS - on_post.origin.y))
+				(r[0] as Node3D).global_transform = moved * on_post
+			else:
+				(r[0] as Node3D).global_transform = lids * on_post
 	if _rides:
 		for r in _rides:
 			if is_instance_valid(r[0]):

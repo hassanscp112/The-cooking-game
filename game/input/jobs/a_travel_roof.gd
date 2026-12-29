@@ -3,8 +3,8 @@ extends HandJob
 ## times, two are faster. At the other place it is lifted again the same way. Move the way it goes, or a click is one notch. See travel/train.gd, and
 ## a_kitchen_roof.gd for the first time
 
-const EDGE := 1.07               # so far out it reaches to each side
-const LOW := 1.20                # so high the wood under its edge is while it is down
+const EDGE := 1.10               # so far out it reaches to each side
+const LOW := 1.16                # so high the straw at its edge is while it is down
 const LONG := 0.30               # how far you move for one notch, 1 = the height of the picture
 const PUT = preload("res://input/jobs/a_travel_put.gd")
 
@@ -125,7 +125,7 @@ func stands() -> Variant:
 
 
 func work_at() -> Vector3:
-	return _at() * Vector3(_x, LOW + 0.05 + 0.55 * _train().cart().high, _side * 0.9)
+	return _at() * Vector3(_x, 0.80 + 0.95 * _train().cart().high, _side * 0.9)      # under the hem, where the hands are
 
 
 func near() -> float:

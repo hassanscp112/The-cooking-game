@@ -4,6 +4,7 @@ extends HandJob
 
 const LONG := 0.30
 const STANDS := -2.36            # so far behind its middle one kneels
+const COMES := -2.95             # and there one goes down on one's knees: the straw roof hangs low
 const PUT = preload("res://input/jobs/a_travel_put.gd")
 
 var _t := 0.0
@@ -47,7 +48,7 @@ func fits_place(held: Item, _hit: Dictionary) -> bool:
 		return false
 	var at := _at()
 	var me := at.affine_inverse() * Vector3(f.cook.place.x, at.origin.y, f.cook.place.y)
-	if me.x > -1.2 or Vector2(me.x - STANDS, me.z).length() > 1.9:
+	if me.x > -1.2 or Vector2(me.x - STANDS, me.z).length() > 2.3:
 		return false
 	_to = 1.0 if way > 0 else 0.0
 	var least := INF
@@ -82,7 +83,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
 	if _ended:
 		_over += dt
-	elif _t > 0.36:                                          # first both hands are in the rings
+	elif _t > 0.62:                                          # first both hands are in the rings
 		_told += dt
 		var way := 1.0 if _to > 0.5 else -1.0
 		_far = clampf(_far + way * (absf(drag.y) + absf(drag.x) * 0.3) / LONG, 0.0, 1.0)
@@ -110,13 +111,13 @@ func _hand_at(h: Hand) -> Transform3D:
 
 
 func pace() -> float:
-	return lerpf(0.26, 0.03, smoothstep(0.12, 0.38, _t))
+	return lerpf(0.26, 0.03, smoothstep(0.35, 0.62, _t))
 
 
 func stands() -> Variant:
 	if _ended:
 		return null
-	var p := _at() * Vector3(STANDS, 0, 0)
+	var p := _at() * Vector3(lerpf(COMES, STANDS, smoothstep(0.18, 0.42, _t) if _far < 1.0 or _to < 0.5 else 1.0), 0, 0)
 	return Vector2(p.x, p.z)
 
 

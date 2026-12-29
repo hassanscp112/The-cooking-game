@@ -47,7 +47,7 @@ func fits_place(held: Item, hit: Dictionary) -> bool:
 	means = means or Travel.off(f, at * Vector3(Train.TIP.x, Train.TIP.y - 0.05, -Train.TIP.z), at * Vector3(Train.TIP.x, Train.TIP.y - 0.05, Train.TIP.z)) < 0.20
 	if not means:
 		return false
-	var front := at * Train.LEADS
+	var front := at * (Train.LEADS[1] as Vector3)
 	var me := at.affine_inverse() * Vector3(f.cook.place.x, at.origin.y, f.cook.place.y)
 	return me.x < 0.0 or Vector2(front.x - f.cook.place.x, front.z - f.cook.place.y).length() < FAR
 
@@ -101,7 +101,7 @@ func _hand_at(h: Hand) -> Transform3D:
 		var pin := t.t.cart.global_transform * (Train.HOOK + Vector3(-0.015 if h.side > 0.0 else -0.13, 0.0, 0.0 if h.side > 0.0 else -0.07))
 		var up := lerpf(0.13, 0.03, smoothstep(LAYS[0], LAYS[1], _lay))
 		p = p.lerp(pin + Vector3.UP * up, smoothstep(0.0, LAYS[0], _lay))
-	var along := at.basis * (Train.HOLDS[0] - Train.HOLDS[1])
+	var along := (at.basis.x + Vector3.DOWN * 0.15).lerp(at.basis * (Train.HOLDS[1][0] - Train.HOLDS[1][1]), t.aside())
 	return h.clasp(p, along.normalized(), 0.012)
 
 
@@ -126,12 +126,12 @@ func work_at() -> Vector3:
 	var p := at * (t.at_cart(f.cook.peer)[0] as Vector3) + at.basis.x * 1.2 + Vector3.UP * 1.0      # one looks where one goes, over one's own hands
 	if not lead:
 		return p
-	p += at.basis.z * 0.45
-	return p.lerp(t.t.cart.global_transform * Train.HOOK, smoothstep(0.0, 0.3, _lay))
+	var hook := t.t.cart.global_transform * Train.HOOK        # one looks at the cart that comes after one, and at the end at the hook
+	return (at * Vector3(1.75, 0.62, 0)).lerp(hook, smoothstep(0.25, 1.0, t.aside()))
 
 
 func near() -> float:
-	return 1.2 if _lay <= 0.0 else 0.75
+	return lerpf(2.2, 1.0, _train().aside()) if _lay <= 0.0 and _train() else 0.75
 
 
 func end(_moved: float, seconds: float) -> void:

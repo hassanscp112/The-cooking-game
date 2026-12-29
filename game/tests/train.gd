@@ -30,12 +30,15 @@ func _both_packed(far: float) -> void:
 	tr.out = 1.0
 	tr.bar = 1.0
 	tr.tied = true
-	await frames(2)
-	tr._stands_here(true)
-	if far > Train.WAITS - 0.2:
+	if far > Train.WAITS - 0.2:                              # at once, or the first cart is held where it waits for the second
+		tr._make()
+		tr._find_way()
 		tr.u = tr.behind(far)
 		tr.hooked = true
-	await frames(10)
+	tr._stands_here(true)
+	await frames(12)
+	if absf(t.s - far) > 0.1:
+		check("the first cart is where the test wants it", false, [t.s, far])
 
 
 func looks() -> void:
@@ -215,9 +218,9 @@ func roof_(up: bool, side := -1.0) -> void:
 
 
 func wedges_() -> void:
-	var me := at_kc(Vector3(-2.5, 0, 0.0))
+	var me := at_kc(Vector3(-2.95, 0, 0.0))
 	var goes := tr.out < 0.5
-	await to_(me.x, me.z, tr.ring_at(1.0), [flat_(at_kc(Vector3(-2.5, 0, -1.7)))])
+	await to_(me.x, me.z, tr.ring_at(1.0), [flat_(at_kc(Vector3(-2.8, 0, -1.7)))])
 	await click((tr.ring_at(-1.0) + tr.ring_at(1.0)) * 0.5 if goes else tr.ring_at(1.0), 0.5, 5.0)
 	check("both wedges are %s" % ("hung up" if goes else "under the wheels"), tr.out == (1.0 if goes else 0.0), state())
 
@@ -248,11 +251,11 @@ func first_horse() -> void:
 func up_and_off() -> void:
 	var side := signf(from_cart(c.head).z)
 	var me := t._pose * Vector3(2.62 if side > 0.0 else 2.1, 0, 1.45 * side)
-	await to_(me.x, me.z, t.seat_at(0).origin)
+	await to_(me.x, me.z, t.seat_at(0).origin, [flat_(t._pose * Vector3(-2.4, 0, 1.75 * side)), flat_(t._pose * Vector3(1.4, 0, 1.75 * side))] if from_cart(c.head).x < 0.0 else [])
 	await click(t.seat_at(0).origin)
 	await secs(0.8)
 	check("I sit on the bench", t.seats.get(1, -1) == 0, t.seats)
-	await see(c.head + t.cart.global_basis.x * 4.0 + Vector3.DOWN)
+	await see((t.horse.position + tr.horse().position) * 0.5 + Vector3.UP * 0.9)
 	await pull(Vector2(0, -0.1), 0.2)
 
 
@@ -544,3 +547,108 @@ func _beside_road(by: Dictionary) -> void:
 					by[m][o] = PackedVector3Array()
 				by[m][o].append(p)
 
+
+
+# ------------------------------------------------------------ films, out of the cook's own eyes
+
+func _loaded() -> void:
+	await both()
+	t.pot.hang("cart")
+	t.poles.lay("cart")
+	t.poles.open = 0.0
+	t.wedge.lay("peg")
+	t._ever = true
+	await frames(5)
+
+
+func _low() -> void:
+	kc.high = 0.0
+	tr.out = 1.0
+
+
+func f_pack() -> void:
+	await both()
+	await put(-1.3, -4.4, Vector2(0, -5.5), -0.1)
+	roll(true)
+	await both_pots()
+	await both_poles()
+	await both_wedge()
+	roll(false)
+
+
+func f_roof() -> void:
+	await _loaded()
+	await put(-1.6, 2.6, Vector2(0, 0), -0.05)
+	roll(true)
+	await secs(0.4)
+	await roof_(false, -1.0)
+	await wedges_()
+	await secs(0.4)
+	roll(false)
+
+
+func f_horses() -> void:
+	await _loaded()
+	_low()
+	await put(-3.6, 1.5, Vector2(-5.8, 3.5), -0.1)
+	await wait_until(t.ready_for_it, 60.0)
+	roll(true)
+	await first_horse()
+	await second_horse()
+	await up_and_off()
+	await secs(2.5)
+	roll(false)
+
+
+func f_haul() -> void:
+	await _loaded()
+	await _both_packed(13.7)
+	tr.hooked = false
+	tr.u = tr._from
+	await _on_seat(0)
+	roll(true)
+	await see(at_kc(Vector3(1.5, 0.5, 0)), 0.8)
+	await hop()
+	await pull_it()
+	await secs(0.3)
+	await up_and_off()
+	await secs(1.5)
+	roll(false)
+
+
+## from outside, with friends on it: past these places
+func f_out() -> void:
+	await _loaded()
+	_outside()
+	for w: Array in [[12.0, Vector3(-9.0, 2.2, 14.5), 9.0], [40.0, Vector3(22.5, 2.6, 33.5), 7.0], [86.0, Vector3(58.0, 4.3, 57.0), 8.0]]:
+		await _both_packed(maxf(w[0], 13.7))
+		await _on_seat(0)
+		_friends()
+		t.act("rein", [1])
+		await secs(1.0)
+		t.act("rein", [2])
+		await secs(1.5)
+		roll(true)
+		var until := Engine.get_process_frames() + int(w[2] * fps())
+		while Engine.get_process_frames() < until:
+			var at := t._pose * Vector3(-1.5, 1.0, 0)
+			cam.global_position = w[1]
+			cam.look_at(at)
+			await get_tree().process_frame
+		roll(false)
+		_drop_friends()
+
+
+func f_there() -> void:
+	await _loaded()
+	await _both_packed(t.way.long - Travel.HORSE - Travel.CLEAR - 0.3)
+	await _on_seat(0)
+	t.act("rein", [1])
+	await secs(3.0)
+	roll(true)
+	await hop()
+	await there()
+	await go_to(5.2, -5.4, t._pose * Vector3(-2.0, 0.8, 0))
+	await see(t._pose * Vector3(-2.5, 1.0, 0), 1.0)
+	await secs(1.0)
+	roll(false)
