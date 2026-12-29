@@ -33,6 +33,7 @@ var _pot: Item
 var _goal := Transform3D()       # the piece's place, in the pot or in the heap in your other hand
 var _by := Vector2.ZERO          # so far beside the last one you want it
 var _looked := 0.0
+var _yaw := INF                  # how the hand over the pot is turned
 
 
 # ---------------------------------------------------------------- what each kind of work says
@@ -322,6 +323,7 @@ func _packs(dt: float, drag: Vector2, w: Wrap, lies: Transform3D, take: Callable
 	var h := f.hand()
 	if _did == 0 and _looked == 0.0:
 		_by = Vector2.ZERO
+		_yaw = INF
 		_find_place(w)
 	_looked += dt
 	var steers := _down and not _again and not _fresh and _calm < 0.10
@@ -333,8 +335,12 @@ func _packs(dt: float, drag: Vector2, w: Wrap, lies: Transform3D, take: Callable
 	var see := f.cook.facing()
 	var x := see.inverse() * to.basis.x
 	var yaw := atan2(-x.z, x.x)
-	for i in 2:
-		yaw = yaw + PI if yaw < -0.75 else yaw - PI if yaw > 1.45 else yaw
+	if _yaw == INF:
+		for i in 2:
+			yaw = yaw + PI if yaw < -0.75 else yaw - PI if yaw > 1.45 else yaw
+	else:                                                    # you look round meanwhile: the hand stays on the side it began with
+		yaw = _yaw + wrapf(yaw - _yaw, -PI / 2.0, PI / 2.0)
+	_yaw = yaw
 	yaw = clampf(yaw, -0.40, 1.15)
 	if w.rolled() and (see * Basis(Vector3.UP, yaw)).x.dot(to.basis.x) < 0.0:       # a roll has no front
 		to.basis = to.basis * Basis(Vector3.UP, PI)
@@ -344,14 +350,16 @@ func _packs(dt: float, drag: Vector2, w: Wrap, lies: Transform3D, take: Callable
 	var first := 0.35 if w.cup() else 0.75
 	var steep := 1.10 if _pot else 0.7
 	var out := (lies.origin - to.origin) * Vector3(1, 0, 1)
+	var off := _off_the_wall(_there(to.origin, yaw, steep))
 	_to[0] = _along(0, [
 		[0.20, _there(lies.origin, 0.25, first, on), 0.015],
 		[0.24, _there(lies.origin, 0.25, first, on)],
 		[0.36, _there(lies.origin + up * 0.075, 0.25, first, on)],
-		[0.58, _there(to.origin + up * over, lerpf(0.25, yaw, 0.8), steep, on.lerp(DolmaCarry.TIPS, 0.5)), 0.015],
-		[0.80, _there(to.origin, yaw, steep)],
-		[0.88, _there(to.origin - up * 0.003, yaw, steep)],
-		[1.00, _there(to.origin + up * (over + 0.02) + out.limit_length(0.10), 0.25, 0.7), 0.02]])
+		[0.58, _there(to.origin + off + up * over, lerpf(0.25, yaw, 0.8), steep, on.lerp(DolmaCarry.TIPS, 0.5)), 0.015],
+		[0.78, _there(to.origin + off, yaw, steep)],
+		[0.84, _there(to.origin + off - up * 0.003, yaw, steep)],
+		[0.91, _there(to.origin + off + up * over, yaw, steep)],
+		[1.00, _there(to.origin + off + up * (over + 0.02) + out.limit_length(0.06), lerpf(yaw, 0.25, 0.35), steep - 0.15)]])
 	var n := h.number
 	match _did:
 		0:
@@ -362,13 +370,33 @@ func _packs(dt: float, drag: Vector2, w: Wrap, lies: Transform3D, take: Callable
 				Sfx.buzz(6)
 		1:
 			_squeeze(h, 0.35)
-			_d.carry.eases(_me(), n, to, smoothstep(0.60, 0.80, _p))
-			if _p >= 0.80:
+			_d.carry.eases(_me(), n, to, smoothstep(0.60, 0.78, _p))
+			if _p >= 0.78:
 				_did = 2
 				_lay_down(n)
 				Sfx.buzz(12)
 		2:
-			_squeeze(h, 0.30 - 0.25 * smoothstep(0.86, 0.94, _p))
+			_squeeze(h, 0.30 - 0.25 * smoothstep(0.82, 0.88, _p))
+
+
+## how far towards the middle a hand has to be so that no finger is in the pot's wall, down there where the piece lies
+func _off_the_wall(t: Transform3D) -> Vector3:
+	if _pot == null:
+		return Vector3.ZERO
+	var r := _d.pack_of(_pot).r - 0.014
+	var rim := DolmaStation._rim(_pot)
+	var into := _pot.global_transform.affine_inverse()
+	var off := Vector2.ZERO
+	for i in 3:
+		var worst := Vector2.ZERO
+		for z: float in [-0.10, -0.06, -0.02, 0.02]:
+			for x: float in [-0.028, 0.028]:
+				var q := into * (t * Vector3(x, -0.01, z))
+				var l := Vector2(q.x, q.z) + off
+				if q.y < rim and l.length() - r > worst.length():
+					worst = l - l.limit_length(r)
+		off -= worst
+	return _pot.global_basis * Vector3(off.x, 0, off.y)
 
 
 func _lay_down(n: int) -> void:

@@ -96,8 +96,9 @@ func _goes_on() -> bool:
 	return true
 
 
-func left(dt: float) -> Variant:
-	return null if f.other().held else super.left(dt)
+## it has nothing to do here, so it hangs at your side
+func left(_dt: float) -> Variant:
+	return null
 
 
 func undo() -> void:
