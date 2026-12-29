@@ -81,6 +81,7 @@ def pile(where, tiles, out, drawn=None, look=None):
         s = Image.new('RGB', (6 * 260, (len(them) + 5) // 6 * 260))
         for i, c in enumerate(them):
             s.paste(Image.fromarray((c * 255).astype('uint8')), (i % 6 * 260, i // 6 * 260))
+        os.makedirs(os.path.dirname(os.path.abspath(look)), exist_ok=True)
         s.save(look, quality=90)
     return {n: i for i, n in enumerate([*tiles, *(drawn or {})])}
 
