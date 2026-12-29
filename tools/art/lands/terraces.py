@@ -7,6 +7,7 @@ import time
 import numpy as np
 from scipy import ndimage
 from scipy.spatial import cKDTree
+from PIL import Image
 from skimage.draw import polygon
 
 import clouds
@@ -81,17 +82,26 @@ def bank_colour(v, n, r):
     return np.stack([open_, np.clip(grass, 0, 1), stone, over], 1)
 
 
-bv, bn, bc, bt = f.banks(bank_colour, lambda d: np.clip(.02 + .0017 * d, .02, .42))
-a = bv[:, [0, 2]]
-i_, o_ = at(inside, a, NEAR), at(off_way, a, NEAR)
-bv[:, 1] += (np.minimum(at(near, a, NEAR) - .3, bv[:, 1]) - bv[:, 1]) * (step(1.5, .3, i_) * (1 - o_) + step(.1, -.7, i_) * o_)      # their ends sink into the ground beside them
-c = ((bv[bt][:, :, [0, 2]].mean(1) / NEAR + .5) * 8).astype(int).clip(0, 7)
+banks_ = []
+for coarse in (False, True):                                  # squares of 64 m, fine near by, plain further off
+    bv, bn, bc, bt = f.banks(bank_colour, lambda d: np.clip(.10 + .0020 * d, .12, .45), 0., 0.) if coarse else f.banks(bank_colour, lambda d: np.clip(.02 + .0017 * d, .02, .42))
+    a = bv[:, [0, 2]]
+    i_, o_ = at(inside, a, NEAR), at(off_way, a, NEAR)
+    bv[:, 1] += (np.minimum(at(near, a, NEAR) - .3, bv[:, 1]) - bv[:, 1]) * (step(1.5, .3, i_) * (1 - o_) + step(.1, -.7, i_) * o_)      # their ends sink into the ground beside them
+    banks_.append((bv, bn, bc, bt, ((bv[bt][:, :, [0, 2]].mean(1) / NEAR + .5) * 8).astype(int).clip(0, 7)))
 for i in range(64):
-    mine = bt[(c[:, 0] + c[:, 1] * 8) == i]
-    if len(mine):
-        j, back = np.unique(mine, return_inverse=True)
-        land.shape('bank_%d' % i, bv[j], bn[j], back.reshape(-1, 3), 'bank', bc[j])
-say('banks', len(bt))
+    names_ = []
+    mid = np.array([i % 8 - 3.5, 0, i // 8 - 3.5]) * NEAR / 8
+    mid[1] = at(near, mid[None, [0, 2]], NEAR)[0]
+    for w_, (bv, bn, bc, bt, c) in enumerate(banks_):
+        mine = bt[(c[:, 0] + c[:, 1] * 8) == i]
+        if len(mine):
+            j, back = np.unique(mine, return_inverse=True)
+            names_.append('bank_%d_%d' % (i, w_))
+            land.shape(names_[-1], bv[j] - mid, bn[j], back.reshape(-1, 3), 'bank', bc[j], kind=True)
+    if len(names_) == 2:
+        land.crowd('bank_%d' % i, mid[None], [[names_[0]], [names_[1]]], [34, 9000], 1., 0., seed=110 + i, cell=64)
+say('banks', *(len(b_[3]) for b_ in banks_))
 
 
 def grows(mid, area, k, luck):
@@ -147,7 +157,7 @@ up = lambda a, by=0.: np.column_stack([a[:, 0], at(true, a, NEAR) + by, a[:, 1]]
 grow = things.Growth(land)
 b2 = [grow.sheet.box(2, 0), grow.sheet.box(3, 0)]
 for i, (n_, tall, wide) in enumerate(((9, 11.5, 1.15), (6, 9.0, .85))):
-    grow.tree('bamboo%d' % i, (things.bamboo, 31 + i, n_, tall, wide, b2, (.55, -.25), 5, 20), paint='pole', plain=(things.bamboo, 31 + i, n_, tall, wide, b2, (.55, -.25), 3, 8, 4), turn=0.)
+    grow.tree('bamboo%d' % i, (things.bamboo, 31 + i, n_, tall, wide, b2, (.55, -.25), 5, 18, 7), paint='pole', plain=(things.bamboo, 31 + i, n_, tall, wide, b2, (.55, -.25), 3, 7, 3), turn=0.)
 b1 = [grow.sheet.box(0, 0), grow.sheet.box(1, 0)]
 grow.tree('broad0', (leafy_tree, 301, 12.5, 12., b1, .40, 16, 13, 2.1, .28), .38, 1.6)
 grow.tree('broad1', (leafy_tree, 302, 8.5, 9.5, b1[::-1], .30, 13, 12, 1.8, .34, .5), .38, 1.6)
@@ -184,6 +194,8 @@ ok = np.linalg.norm(places - HOUSES, axis=1) > 12
 places, kind = places[ok], kind[ok]
 size = g.uniform(.80, 1.14, len(places))
 size[0] = 1.25
+stay = (kind > 1) | (at(d, places, NEAR) < 10) | (np.random.default_rng(8).random(len(places)) < .55)      # deep in the grove one sees no gap, but every pole costs
+places, kind, size = places[stay], kind[stay], size[stay]
 feet = up(places, -.1)
 gapf = 8.0 + np.clip((np.hypot(x, z) - 260) / 42, 0, 16)
 fp = sown(FAR - 60, gapf, np.where((np.abs(p).max(-1) > NEAR / 2) & (np.hypot(x, z) < 1100), woods * step(1100, 800, np.hypot(x, z)) * step(5, 10, far), 0), 13, 1.5)
@@ -194,7 +206,7 @@ say(len(places), 'trees near', len(fp), 'far')
 for i, name in enumerate(KINDS):
     j = kind == i
     pole = name.startswith('bamboo')
-    land.crowd(name, feet[j], [[name + '_0', name + '_l0'], [name + '_1', name + '_l1']], [8, 26] if pole else [30, 95], size[j], yaw=g.normal(0, .16, j.sum()) if pole else None, seed=i, cell=12 if pole else 32)
+    land.crowd(name, feet[j], [[name + '_0', name + '_l0'], [name + '_1', name + '_l1']], [8, 26] if pole else [18, 95], size[j], yaw=g.normal(0, .16, j.sum()) if pole else None, seed=i, cell=12 if pole else 32)
 for i, name in enumerate(KINDS):                                # far away only their pictures. They change place at the same step as the shapes: same squares, same reach
     j = kind == i
     if j.any():
@@ -207,7 +219,7 @@ land.crowd('far_bamboo_out', allp[pole], [['sprite']], [9000], alls[pole], 0., s
 
 # ------------------------------------------------------------ rice in its water
 grow.patch('young', grow.sheet.box(0, 1), (.42, .34), (3, 3), .13, .34, 5)
-grow.patch('thick', grow.sheet.box(1, 1), (.42, .42), (2, 2), .30, .74, 6, .09, True)
+grow.patch('thick', grow.sheet.box(1, 1), (.42, .42), (2, 2), .21, .74, 6, .02, True)
 edge = f.edge()
 for name, what, (gx, gz), far_ in (('young', 1, (1.26, 1.02), 42.), ('thick', 3, (.84, .84), 34.)):
     P, Y = [], []
@@ -332,6 +344,13 @@ dist = np.maximum(np.hypot(x, z) - 90, 60)
 land.ground(far, under, .0075 * dist * np.where((np.abs(p) < 250).all(-1), 40, 1), np.clip(.03 + .011 * np.maximum(d - 3, 0), .03, .8) * np.where((inside > 3.) & ((wet > .5) | (close_ == 0)), 40, np.where(inside > .3, 2., 1)))
 say('triangles', land.tris['near'], land.tris['far'])
 land.pictures(far, np.where((inside > 0) & (inside < 2.2) & (close_ > 0), np.minimum(true, under), true), lies_far, lies_near, top_far, top_near, dark_near=1 + 1.1 * step(-2, 6, grove))      # bamboo lets a lot of light through
+for b in land.busy:
+    b.result()                                               # the pictures are written beside the work
+seen = np.array(Image.open(land.file('near_faces.png')))      # a narrow notch beside the way must not look like a hole
+lean_ = np.hypot(seen[..., 0] / 127.5 - 1, seen[..., 1] / 127.5 - 1)
+low = 105. + 95 * step(.35, .7, lean_) - seen[..., 2]
+seen[..., 2] = np.where(low > 0, seen[..., 2] + low * .8 * step(8, 4, d), seen[..., 2]).astype(np.uint8)
+land.picture('near_faces.png', seen)
 say('shade')
 
 above = np.where((lies_near[..., :1] > .5), [.10, .12, .055], [.17, .19, .085]) * (.8 + .4 * noise(q, 4, 71, 3))[..., None]
@@ -367,5 +386,8 @@ a_, b_ = HOME[0][0], HOME[0][1]
 yard_ = a_ + 4.4 * np.array([np.sin(b_), np.cos(b_)])
 land.told['spots'] = dict(window=[float(yard_[0]), float(at(true, yard_[None], NEAR)[0]) + 1.5, float(yard_[1])])
 land.told['line'] = np.round(np.column_stack([WAY[:, 0], at(true, WAY, NEAR), WAY[:, 1]]), 2).tolist()
+for n in [*land.low]:                                         # Land.apart shall look at grass and rice alone: 40,000 shoots in a hedge and whole tea gardens take it minutes
+    if n.startswith(('sprig', 'smoke', 'spill', 'tea_', 'house', 'bank')):
+        land.low.pop(n)
 land.save(floor)
 say('done')

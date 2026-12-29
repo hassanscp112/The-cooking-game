@@ -9,6 +9,7 @@ from scipy import ndimage
 import landkit as kit
 from landbuild import clump, sprite
 from landkit import NEAR, at, carve, nooks, noise, smin, step, strew, table, thin_more, unit
+import plants
 from plants import Cards, Sheet, fewer_cards, grass_tuft, green_spruce, leaf_clump, leafy_tree, seg, spruce_bough
 from terraces_fields import _no_long, _plain, rings_of
 
@@ -172,7 +173,7 @@ def bamboo(seed, culms, tall, wide, boxes, lean=(.55, -.25), sides=5, each=15, p
         h = tall * g.uniform(.78, 1.08)
         bow = (lean * g.uniform(.8, 1.2) + foot / max(wide, .1) * .38) * tall * .30
         line = lambda t: foot + np.array([0, h, 0]) * (t - .10 * t ** 4)[..., None] + bow * (t ** 2.6)[..., None]
-        t = np.linspace(0, 1, parts + 1)
+        t = np.linspace(0, 1, parts + 1) ** .78                # it bends at its top, there the pieces are shorter
         p = line(t)
         p[0, 1] = -.25
         fat = .058 * (h / 10) * (1 - .82 * t ** 1.3)
@@ -254,8 +255,8 @@ class Growth:
     def tuft(self, name, boxes, wide, tall, cards=2, low=.42, paint='grass'):
         k = Cards()
         for i in range(cards):
-            a = 2 * np.pi * i / 3 + .4                       # sides of a triangle: from above two that go through each other would be a cross
-            k.add((np.sin(a) * wide * .58, -.04, -np.cos(a) * wide * .58), np.array([np.cos(a), 0, np.sin(a)]) * wide, (np.sin(a) * wide * .25, tall, -np.cos(a) * wide * .25), boxes[i % len(boxes)], face=(0, 1, 0), col=(low, 0, 0, 1), top=(1, 1, 1, 1))
+            foot, half = plants.side_of(i, cards, wide * 1.12)   # never through each other: that is a cross from above
+            k.add(foot, half, np.array([foot[0] * .4, tall, foot[2] * .4]), boxes[i % len(boxes)], face=(0, 1, 0), col=(low, 0, 0, 1), top=(1, 1, 1, 1))
         v, n, uv, c, t = k.got()
         self.land.shape(name, v, n, t, paint, c, uv, kind=True)
 
@@ -267,8 +268,9 @@ class Growth:
             for j in range(many[1]):
                 x, z = (i + .5 - many[0] / 2) * gap[0] + g.normal(0, jitter), (j + .5 - many[1] / 2) * gap[1] + g.normal(0, jitter)
                 a0 = g.random() * np.pi
-                for a in ((a0, a0 + 2.1) if both else (a0,)):                # two sides of a triangle, never a cross
-                    k.add((x + np.sin(a) * wide * .5 * both, -.05, z - np.cos(a) * wide * .5 * both), np.array([np.cos(a), 0, np.sin(a)]) * wide, (g.normal(0, .04), tall * g.uniform(.8, 1.2), g.normal(0, .04)), box, face=(0, 1, 0), col=(.6, 0, 0, 1), top=(1, 1, 1, 1))
+                for o in range(3 if both else 1):
+                    foot, half = plants.side_of(o, 3, wide, a0) if both else (np.array([0, -.05, 0]), np.array([np.cos(a0), 0, np.sin(a0)]) * wide)
+                    k.add(foot + [x, 0, z], half, (g.normal(0, .04), tall * g.uniform(.8, 1.2), g.normal(0, .04)), box, face=(0, 1, 0), col=(.6, 0, 0, 1), top=(1, 1, 1, 1))
         v, n, uv, c, t = k.got()
         self.land.shape(name, v, n, t, 'grass', c, uv, kind=True)
 
