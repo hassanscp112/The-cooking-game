@@ -53,8 +53,8 @@ def thunder(seed, base, away):
     balls = []
     put = lambda side, y, deep, r: balls.append((-away - deep, base + y, -side, r))
     for i in range(44):
-        side = g.uniform(-1, 1) * 1500
-        put(side, g.uniform(10, 90), g.uniform(-260, 420), g.uniform(120, 260) * (1 - .45 * (abs(side) / 1500) ** 2))
+        side = g.uniform(-1, 1) * 1340
+        put(side, g.uniform(10, 90), g.uniform(-260, 420), g.uniform(120, 260) * (1 - .45 * (abs(side) / 1340) ** 2))
     for mid, tall, fat in ((-240, 1120, 340), (120, 1150, 330), (520, 800, 270), (960, 450, 220), (-820, 430, 210)):
         for i in range(17):
             y = (i + .5) / 17
