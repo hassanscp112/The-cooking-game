@@ -282,7 +282,7 @@ func _roof_film() -> void:
 	await wait(0.6)
 	mark("shelf")
 	await take_part("roof_shelf")
-	await put_part(Vector3(-2.1, 1.1, 0.6), Vector2(-2.2, 1.65))
+	await put_part(Vector3(JourneyRoof.RACK.x + 0.09, 1.1, 0.6), Vector2(JourneyRoof.RACK.x, 1.65))
 	await wait(0.3)
 	mark("crates")
 	while j.ground:

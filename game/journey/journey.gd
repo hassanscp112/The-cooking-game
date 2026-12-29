@@ -582,7 +582,8 @@ func next_gift(g: Gifts) -> String:
 
 ## Where whoever brings the roof sets it down: beside the cart and not at the road, so that nobody has to carry a hoop across the whole camp
 static func roof_stands() -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, deg_to_rad(-50.0)), Vector3(-4.3, Clearing.high(Vector2(-4.3, 1.9)), 1.9))
+	var p := Vector2(-OpenCart.HALF.x - 2.7, 1.9)
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(-50.0)), Vector3(p.x, Clearing.high(p), p.y))
 
 
 ## its rope is cut, everybody hears of it at once: from now on there are six things, see roof_part.gd
@@ -666,7 +667,7 @@ func roof_gap(it: RoofPart, p: Vector3) -> int:
 func pointed(from: Vector3, way: Vector3, hit: Dictionary) -> Dictionary:
 	if roof != LOOSE or rolls():
 		return hit
-	var room_ := AABB(Vector3(-1.75, 0.80, -0.85), Vector3(3.5, 1.72, 1.36))
+	var room_ := AABB(Vector3(-JourneyRoof.LONG - 0.03, 0.80, -0.85), Vector3(2.0 * JourneyRoof.LONG + 0.06, 1.66, 1.36))
 	var win := hit
 	var far := from.distance_to(hit.position) if hit else FlatHands.REACH + 1.2
 	for b: AABB in [room_, AABB(Vector3(JourneyRoof.RACK.x - 0.56, 0.90, JourneyRoof.RACK.y - 0.20), Vector3(1.12, 0.60, 0.40))]:
@@ -769,9 +770,9 @@ func _raise() -> void:
 		_cloth.set_meta("cover", true)
 		var c := CollisionShape3D.new()
 		var x := BoxShape3D.new()
-		x.size = Vector3(3.5, 0.70, 1.36)
+		x.size = Vector3(2.0 * JourneyRoof.LONG + 0.06, 0.70, 1.36)
 		c.shape = x
-		c.position = Vector3(0, 2.14, -0.17)
+		c.position = Vector3(0, 2.08, -0.17)
 		_cloth.add_child(c)
 		add_child(_cloth)
 
@@ -800,7 +801,7 @@ func _ready_yet() -> void:
 
 ## What came when the cart was full stands on the ground beside the shelf's place. There it stays, also when there is room: a cook lifts it over with both
 ## hands, input/jobs/journey_crate.gd. A sack or a jug one simply takes, and it belongs up there from then on. The host says which these are
-const WAITS := Vector2(-3.18, 0.62)          # the first of them. The next ones further left, away from the cart
+const WAITS := JourneyRoof.RACK + Vector2(-0.99, 0.05)          # the first of them. The next ones further left, away from the cart
 const LIFT := 1.5                            # seconds from the ground to its place
 var ground := {}                             # what is in it -> its number in the row
 var _lifts: Array = []                       # [what is in it, from, to, seconds]: on their way in somebody's hands
