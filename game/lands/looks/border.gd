@@ -1,5 +1,5 @@
 extends RefCounted
-## A bench for borders: snow on one side, dark spruces on the other (tools/art/lands/border.py). Lit like the snow land; `lean` does the rest. What each word means: game/lands/README.md
+## A bench for borders and for joining squares: snow on one side, dark spruces on the other (tools/art/lands/border.py). Its light is the snow land's and the green valley's. What each word means: game/lands/README.md
 
 const LOOK := {
 	light = Vector2(1.14, 1.72),                          # of the whole table below: the sky's, the sun's
@@ -10,13 +10,13 @@ const LOOK := {
 	wind = Vector4(0.35, 0.0011, 0.0022, 0.0009),
 	sky = {climbs = 0.75, far_rock = Vector3(0.30, 0.33, 0.40), far_snow = Vector3(0.80, 0.86, 0.95), lights = Vector4(1.0, 0.15, -0.988, 0.0)},
 	paints = {
-		near = {shader = "ground", maps = "near", which = [18, 0, 1, 5, 11, 3], tint = [Vector3(0.95, 1.38, 1.96), Vector3(0.92, 0.95, 1.0), Vector3(0.72, 0.79, 0.91), Vector3(0.90, 0.80, 0.92), Vector3(0.96, 1.02, 1.15), Vector3(0.78, 0.81, 0.86)], steep = Vector2(0.62, 0.50), ragged = 2.2},
-		far = {shader = "ground", maps = "far", which = [18, 0, 1, 23, 4, 4], tint = [Vector3(0.81, 1.18, 1.68), Vector3(0.92, 0.95, 1.0), 1.0, Vector3(0.80, 0.92, 0.84), Vector3(0.62, 0.68, 0.80), Vector3(0.62, 0.68, 0.80)], steep = Vector2(0.52, 0.42), ragged = 2.0},
+		near = {shader = "ground", maps = "near", which = [18, 0, 1, 5, 11, 3], tint = [Vector3(0.95, 1.38, 1.96), Vector3(0.92, 0.95, 1.0), Vector3(0.72, 0.79, 0.91), Vector3(0.90, 0.80, 0.92), Vector3(0.96, 1.02, 1.15), Vector3(0.78, 0.81, 0.86)], steep = Vector2(0.62, 0.50), ragged = 2.2, sparkle = 0.55},
+		far = {shader = "far", everywhere = true, maps = "far", which = [1, 23, 3], tint = [1.0, 1.0, 1.0], steep = Vector2(0.80, 0.60)},
 		spruce = {shader = "rock", planted = 1.0, which = [5, 0, 0], tint = [Vector3(0.46, 0.58, 0.48), Vector3(0.93, 0.96, 1.0), 1.0], sparkle = 0.35, flat_ = 0.15},
 		twigs = {shader = "plant", picture = "plants.png", sway = 0.04, tint = Vector3(0.95, 1.0, 1.0), other = Vector3(0.75, 0.86, 0.90), lives = 0.3},
 		dry = {shader = "plant", picture = "plants.png", sway = 0.10, gone = 30.0, lives = 0.8},
 		boulder = {shader = "rock", planted = 1.0, which = [3, 0, 0], tint = [Vector3(0.80, 0.83, 0.88), Vector3(0.93, 0.96, 1.0), 1.0], flat_ = 0.3},
-		far_trees = {shader = "sprite", picture = "trees.png", first = Vector3(0.105, 0.145, 0.125), third = Vector3(0.14, 0.18, 0.155), second = Vector3(0.72, 0.78, 0.86), calm = Vector3(0.16, 160.0, 620.0)},
+		far_trees = {shader = "sprite", everywhere = true, picture = "trees.png", first = Vector3(0.105, 0.145, 0.125), third = Vector3(0.14, 0.18, 0.155), second = Vector3(0.72, 0.78, 0.86), calm = Vector3(0.16, 160.0, 620.0)},
 	},
 	hours = [
 		{at = 0.0, air = Vector3(0.085, 0.125, 0.185), glow = Vector3(0.03, 0.05, 0.07), top = Vector3(0.020, 0.038, 0.075), cloud = Vector3(0.13, 0.18, 0.25), under = Vector3(0.06, 0.09, 0.14), up = Vector3(0.19, 0.28, 0.40), down = Vector3(0.13, 0.18, 0.27), sun = Vector3(0.22, 0.31, 0.42), stars = 1.0, far = 3450.0, mist = 0.10},

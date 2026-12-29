@@ -24,7 +24,7 @@ void vertex() {
 	float size = max(0.010 * (0.7 + 0.9 * luck), d * 0.0021 * (0.7 + 0.5 * luck));
 	vec2 e = abs(at.xz - mid.xz) / (box.xz * 0.5);
 	size *= smoothstep(1.0, 0.8, max(e.x, e.y)) * step(UV2.y, much) * step(0.35, d);
-	vec2 here = at.xz / NEAR_WIDE + 0.5;                     // under a roof of rock none falls
+	vec2 here = in_near(at.xz);                     // under a roof of rock none falls
 	size *= step(0.45, max(textureLod(open_map, here, 0.0).b, step(9.0, at.y)));
 	VERTEX = at + (INV_VIEW_MATRIX[0].xyz * UV.x + INV_VIEW_MATRIX[1].xyz * UV.y) * size;
 }
