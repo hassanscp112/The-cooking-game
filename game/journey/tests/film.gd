@@ -296,4 +296,25 @@ func _roof_film() -> void:
 	await go(Vector2(-2.0, 3.4), Vector3(-0.3, 1.5, 0), 1.2)
 	await go(Vector2(1.6, 4.4), Vector3(-0.3, 1.4, 0), 2.6)
 	await wait(1.2)
+	for hour: Array in [["morning", 9.2, 6], ["night", 22.3, 6]]:       # the cloth from near by: dry in the sun, and in the light of the fire
+		RenderingServer.render_loop_enabled = false
+		day.set_to(hour[1], hour[2])
+		Linen.soak(0.0)
+		c.place = Vector2(2.9, 3.6)
+		look_was = Vector3(0.2, 1.7, 0.0)
+		await go(c.place, look_was, 0.3)
+		await wait(4.0)
+		RenderingServer.render_loop_enabled = true
+		mark(hour[0])
+		await go(Vector2(1.7, 1.75), Vector3(0.6, 2.05, 0.2), 2.4)
+		await go(Vector2(0.4, 1.6), Vector3(-0.7, 2.1, 0.1), 1.8)
+		await wait(0.4)
+		RenderingServer.render_loop_enabled = false
+		c.place = Vector2(-0.9, -1.75)
+		await go(c.place, Vector3(-0.2, 2.2, -0.3), 0.2)
+		RenderingServer.render_loop_enabled = true
+		mark(hour[0] + " inside")
+		await go(Vector2(0.5, -1.65), Vector3(-0.1, 2.3, 0.0), 2.4)
+		await go(Vector2(0.5, -1.65), Vector3(0.0, 1.3, 0.6), 1.2)
+		await wait(0.5)
 	print("END ", Engine.get_process_frames())

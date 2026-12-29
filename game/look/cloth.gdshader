@@ -7,7 +7,7 @@ render_mode diffuse_lambert, specular_disabled, cull_disabled;
 #include "evening.gdshaderinc"
 uniform sampler2D cloth : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
 uniform sampler2D edge : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;       // above the hem, below the rope
-uniform vec3 tint = vec3(0.66);
+uniform vec3 tint = vec3(0.76);
 uniform float strip = 0.757;             // metres
 uniform float ends = 6.0;                // so many strips: there, and at 0, it has a hem too
 uniform float wet = 0.0;

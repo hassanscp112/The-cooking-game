@@ -11,6 +11,8 @@ A mode of its own beside the endless game. `Journey.on` says which one it is; wi
 | `fire.glb`, `fire.png`, `fire.gdshader` | how stones, leaves and flints look, made by `tools/art/fireplace.py` |
 | `rain.gd` | when it rains, which follows from day and hour alone, and what that does to the fire |
 | `roof.gd` | the cloth roof: as a bundle on somebody's back, as outlines on the cart, as it stands there, and the cloth that is pulled over |
+| `roof_cloth.gd` | the shape of its cloth: over the hoops with folds, seams, hems and the ropes that tie it down, rolled up, and everything between |
+| `linen.gd` | builds things out of sewn linen and rope, for `look/cloth.gdshader`; the pictures come from `tools/art/wagon_cloth.py` |
 | `roof_part.gd` | one hoop, the shelf, the roll of cloth: things like any other, numbers 39893 to 39898, and how two hands hold them |
 | `ghost.gdshader` | the look of what isn't there yet, `Grey.ghost()` |
 | `grey.gd` | boxes, rods, stones and leaves for the grey version |
