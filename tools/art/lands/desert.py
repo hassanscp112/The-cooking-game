@@ -358,6 +358,7 @@ def on_ground():
 
 
 sky_near, sun_near = kept('ground', (part('plans', 'floor'), part('shapes', 'growing'), part('ground', 'plants'), HOW, near.tobytes()), on_ground)
+sun_near = np.dstack([ndimage.median_filter(sun_near[..., i], 3) for i in range(8)])      # one dark place all alone is a slip of the rays, and shows as a square
 say('light on the ground')
 
 
@@ -380,7 +381,7 @@ def pictures(lies_far, lies_near, plants_far=None, plants_near=None):
     out = []
     for i, w_ in enumerate(SUN_STEPS):
         s_ = shade_top(green, NEAR, sun_to(w_), 40.) + green - near
-        s_ = np.where(green - near > .3, np.where(s_ > green - near + .05, s_, 0), s_)
+        s_ = np.where(green - near > .01, np.where(s_ > green - near + .05, s_, 0), s_)
         s_ = np.maximum(s_, ndimage.gaussian_filter(shade_top(low_shade, NEAR, sun_to(w_), 40.) + low_shade - near, .7))
         block = shade_top(top_near, NEAR, sun_to(w_)) + top_near - near
         block = np.where(top_near - near > .4, 3., block)
