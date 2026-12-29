@@ -8,9 +8,11 @@ extends TravelGear
 
 const NUMBER := 39820
 const LONG := 2.259              # a pole from its foot to where all are tied
-const SLIM := 0.066              # how far the feet are from the middle in the bundle
+const SLIM := 0.074              # how far the feet are from the middle in the bundle
+const TIED := 0.056              # and the poles where they are tied: close, but none in another
+const BEND := [Vector3(0.001, 0, 0.020), Vector3(0.024, 0, 0.010), Vector3(-0.016, 0, -0.023)]      # grown wood: where to each pole bends in its middle
 const OVER := 0.30               # so high the feet hang over the ground until they are apart: there may be a fire under them
-const THICK := 0.095             # half as thick as the bundle, at the hands
+const THICK := 0.106             # half as thick as the bundle, at the hands
 const HANDS := [1.18, 0.74]      # where they have it, metres from its feet: right, left
 const HEAPS := 0.90              # so far open the feet bite into the earth
 
@@ -72,10 +74,14 @@ static func leg(i: int, much: float) -> Transform3D:
 	var a := deg_to_rad(Tripod.TURN[i])
 	var r := lerpf(SLIM, Tripod.FOOT, much)
 	var foot := Vector3(sin(a), 0, -cos(a)) * r
-	var top := Vector3(0, high_at(much), 0) + Vector3(cos(a), 0, sin(a)) * lerpf(0.02, Tripod.PASS, much)
+	var round_ := Vector3(cos(a), 0, sin(a))
+	var top := Vector3(0, high_at(much), 0) + (foot.normalized() * cos(much * PI * 0.5) + round_ * sin(much * PI * 0.5)) * lerpf(TIED, Tripod.PASS, much)
 	var y := (top - foot).normalized()
 	var x := y.cross(Vector3.FORWARD).normalized()
-	return Transform3D(Basis(x, y, x.cross(y)), foot)
+	var b := Basis(x, y, x.cross(y))
+	if much < 1.0:                                           # folded, each has rolled so that all bend round the bundle the same way
+		b = b * Basis(Vector3.UP, (BEND[i] as Vector3).signed_angle_to(b.inverse() * round_, Vector3.UP) * (1.0 - much))
+	return Transform3D(b, foot)
 
 
 ## how high it is where they are tied

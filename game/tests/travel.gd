@@ -711,6 +711,10 @@ func pictures() -> void:
 	await _snap(dir + "/front.png", Vector3(5.6, 1.9, 3.6), Vector3(1.4, 0.9, 0))
 	_packed(t.way.long - 5.85)
 	t.place = "meadow"
+	await secs(0.5)
+	await _snap(dir + "/poles1.png", Vector3(-1.75, 1.15, -1.45), Vector3(-1.25, 0.85, -0.8))
+	await _snap(dir + "/poles2.png", Vector3(0.4, 1.7, -2.6), Vector3(-0.3, 0.8, -0.7))
+	await _snap(dir + "/poles3.png", Vector3(-1.35, 1.6, -1.15), Vector3(-1.2, 0.85, -0.85))
 	for n in 4:
 		k.add_cook(70 + n, n + 1, "")
 		k.cooks[70 + n].place = c.place
