@@ -62,6 +62,7 @@ var _gap := 0.0
 var _step_v := 0.0
 var _asks := 0.0                             # it waits so long already for somebody to go out of its way
 var _held := 0.0                             # nobody has touched the roof for so long
+var _sinks := false                          # and they were letting it down
 var _bar_held := 0.0
 var _told := 0.0
 var _off := 0.0
@@ -396,21 +397,56 @@ func _may_sink(_who: int, much: float) -> bool:
 	return is_finite(much) and two() and signf(much) == roof_goes() and (much > 0.0 or cart().high < 1.0 or t.nobody_eats())
 
 
-## somebody lets the roof down a little, or lifts it. It catches at every notch
+## Somebody lifts the roof a little, as in the camp when it was new (KitchenComes.raised), or lets it down the same way back: up over its notch, the iron tongues
+## tip out, and down to the next one
 func _do_sink(_who: int, much: float) -> void:
 	if not two() or not is_finite(much):
 		return
-	_held = 0.0
 	var k := cart()
-	var was := ceili(k.high * NOTCHES - 0.001)
-	k.high = clampf(k.high + clampf(much, -0.4, 0.4), 0.0, 1.0)
-	var now := ceili(k.high * NOTCHES - 0.001) if much < 0.0 else floori(k.high * NOTCHES + 0.001)
-	if much < 0.0 and now < was or much > 0.0 and now > floori((k.high - much) * NOTCHES + 0.001):
-		Sfx.play("wood_knock", k.cart.global_position + Vector3.UP * 1.5, 0.8, 1.0 + 0.10 * k.high)
-		Sfx.buzz(30)
-		_tilt.speed += Vector2(0.0, 0.05)
-	if k.high <= 0.0 or k.high >= 1.0:
+	_held = 0.0
+	_sinks = much < 0.0
+	if much > 0.0 and not KitchenComes.caught(k.high):
+		k.high = minf(k.high + minf(much, 0.4), (floorf(k.high * NOTCHES + 0.001) + KitchenComes.FALLS + 0.001) / NOTCHES)
+		if KitchenComes.caught(k.high):
+			Sfx.play("iron", k.cart.global_position + Vector3.UP * 1.1, 0.7, 1.25)
+			Sfx.buzz(30)
+	elif much < 0.0:
+		var n := ceilf(k.high * NOTCHES - 0.001) - 1.0
+		k.high = maxf(k.high + maxf(much, -0.4), maxf(0.0, (n + 0.002) / NOTCHES))
+		if k.high * NOTCHES < n + 0.004 and kitchen.host():
+			act("rests", [int(n)])
+
+
+## the host says where it lies, or it would lie a notch lower for one of us
+func _may_rests(who: int, n: int) -> bool:
+	return who == 1 and n >= 0 and n <= NOTCHES and two()
+
+
+func _do_rests(_who: int, n: int) -> void:
+	var k := cart()
+	k.high = n / float(NOTCHES)
+	Sfx.play("wood_knock", k.cart.global_position + Vector3.UP * 1.5, 0.8, 1.0 + 0.10 * k.high)
+	Sfx.buzz(30)
+	_tilt.speed += Vector2(0.0, 0.05)
+	if n == 0 or n == NOTCHES:
 		Sfx.play("creak", k.cart.global_position + Vector3.UP * 1.6, 0.6)
+
+
+## Nobody has it: it settles on the tongues, or slips down to the notch below
+func _settle(dt: float) -> void:
+	var k := cart()
+	var n := floorf(k.high * NOTCHES + 0.001)
+	if absf(k.high * NOTCHES - n) < 0.0015:
+		return
+	if KitchenComes.caught(k.high):
+		if _held > (0.30 if _sinks else 0.04):
+			k.high = minf((n + 0.999) / NOTCHES, k.high + dt * 0.16)
+			if k.high * NOTCHES > n + 0.998 and kitchen.host():
+				act("rests", [int(n) + 1])
+	elif _held > 0.35:
+		k.high = maxf((n + 0.002) / NOTCHES, k.high - dt * 0.8)
+		if k.high * NOTCHES < n + 0.004 and kitchen.host():
+			act("rests", [int(n)])
 
 
 ## 1: the wedges can go out, -1: they can go back under the wheels, 0: neither
@@ -569,8 +605,7 @@ func follows(dt: float) -> void:
 		_haul(dt)
 	var k := cart()
 	_held += dt
-	if _held > 0.35 and k.high < 1.0 and k.high > 0.0:         # nobody has it: it slides down to the next notch
-		k.high = move_toward(k.high, floorf(k.high * NOTCHES + 0.001) / NOTCHES, dt * 0.8)
+	_settle(dt)
 	if apart() != _shown:
 		if _shown:
 			_put_back()
@@ -592,7 +627,7 @@ func _show(pieces: bool) -> void:
 	for n: Node3D in t.journey._hidden:
 		n.visible = not pieces
 	for n: Node3D in k.cart.get_children():
-		n.visible = pieces or n == k._loops or n in k._poles
+		n.visible = pieces or n in k._poles
 	k._load.visible = false
 	for n: Node3D in k._lids.get_children():                 # its own slate and book are really there now
 		if n.has_meta("copy"):
@@ -680,7 +715,7 @@ func ring_at(side: float) -> Vector3:
 
 ## the roof is as high as somebody has it, in the model's metres down
 func _down() -> float:
-	return float(ThinCart.info().sink) * (1.0 - cart().high)
+	return float(ThinCart.info().sink) - KitchenComes.raised(cart().high)
 
 
 func _place(dt: float) -> void:
@@ -700,14 +735,12 @@ func _place(dt: float) -> void:
 		_tilt.follow(Vector2.ZERO, dt)
 		k.cart.global_transform = KitchenComes.NEW * Transform3D(Basis(Vector3.BACK, _tilt.now.x) * Basis(Vector3.RIGHT, _tilt.now.y), Vector3.ZERO)
 	k.cart.reset_physics_interpolation()
-	var on_ := fposmod(k.high * NOTCHES, 1.0)
-	k._lids.position.y = -_down() + 0.018 * smoothstep(1.0, 0.97, on_) * smoothstep(0.80, 0.92, on_)      # up a little, or the tongues don't let go
+	k._lids.position.y = -_down()
 	(k._parts.Cart_Flags as Node3D).position.y = float(ThinCart.info().pivots.Cart_Flags[1]) - FLAGS * smoothstep(1.0, 0.4, k.high)
-	(k._hull.get_child(3) as Node3D).position.y = 1.75 + float(ThinCart.info().sink) * k.high
+	(k._hull.get_child(3) as Node3D).position.y = 1.75 + KitchenComes.raised(k.high)
 	for n: String in k._parts:
 		if n.begins_with("Catch_"):
-			var on := fposmod(k.high * NOTCHES, 1.0)
-			(k._parts[n] as Node3D).rotation.z = KitchenComes.TIPS * smoothstep(0.02, 0.20, on) * (1.0 - smoothstep(0.80, 0.98, on)) * signf((k._parts[n] as Node3D).position.x)
+			(k._parts[n] as Node3D).rotation.x = -signf((k._parts[n] as Node3D).position.z) * KitchenComes.tongue(k.high)
 	for i in 2:
 		_wedges[i].transform = wedge_at(-1.0 if i == 0 else 1.0, out)
 	var moved := k.cart.global_transform * KitchenComes.NEW.affine_inverse()
@@ -716,7 +749,7 @@ func _place(dt: float) -> void:
 	for r in _signs:
 		if is_instance_valid(r[0]):
 			var on_post: Transform3D = r[1]
-			if r[0] in baskets:                                  # their rings slide down the posts until they lie on the counter's edge
+			if r[0] is StaticBody3D and r[0] in baskets:                                  # their rings slide down the posts until they lie on the counter's edge
 				on_post.origin.y += maxf(k._lids.position.y, minf(0.0, BASKETS - on_post.origin.y))
 				(r[0] as Node3D).global_transform = moved * on_post
 			else:

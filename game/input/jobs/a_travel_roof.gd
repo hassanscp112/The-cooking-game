@@ -12,6 +12,7 @@ var _x := 0.0
 var _side := -1.0
 var _way := 0                    # -1 down, 1 up
 var _much := 0.0                 # what we haven't told yet
+var _told := 0.0
 var _t := 0.0
 var _over := 0.0
 var _left := 0.0                 # so much of a notch goes on by itself after a click
@@ -41,7 +42,7 @@ func _at() -> Transform3D:
 
 
 func _high() -> float:
-	return LOW + float(ThinCart.info().sink) * _train().cart().high
+	return LOW + KitchenComes.raised(_train().cart().high)
 
 
 func fits_place(held: Item, _hit: Dictionary) -> bool:
@@ -89,12 +90,21 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		_over += dt
 	elif _t > 0.30:
 		var by := maxf(0.0, -drag.y * _way) / LONG / Train.NOTCHES
+		var high := _train().cart().high + _much * _way
+		var over := KitchenComes.in_heave(high) > KitchenComes.FALLS or _way < 0 and KitchenComes.in_heave(high) < 0.001      # up over its notch, or down onto the tongues: slowly
+		if _way > 0 and KitchenComes.caught(high):               # it settles by itself, and the hands go down with it
+			by = 0.0
+			_left = 0.0
 		if _left > 0.0:
-			var more := minf(_left, dt * (0.62 if _way > 0 else 0.50))
+			var more := minf(_left, dt * (0.62 if _way > 0 else 0.16 if over else 0.48))
 			_left -= more
 			by += more
+		if over:
+			by = minf(by, dt * 0.20)
 		_much += by
-		if _much > 0.02 or _much > 0.0 and _left <= 0.0:
+		_told += dt
+		if _much > 0.0 and (_told > 0.05 or _left <= 0.0):
+			_told = 0.0
 			_train().act("sink", [_much * _way])
 			_much = 0.0
 	return _hand_at(f.hand())
@@ -135,11 +145,11 @@ func near() -> float:
 func end(_moved: float, _seconds: float) -> void:
 	if not _done():
 		var k := _train().cart().high * Train.NOTCHES
-		_left = absf((floorf(k + 1.0 + 0.001) if _way > 0 else ceilf(k - 1.0 - 0.001)) - k) / Train.NOTCHES + 0.004
+		_left = 0.0 if _way > 0 and KitchenComes.caught(k / Train.NOTCHES) else absf((floorf(k + 1.001) if _way > 0 else ceilf(k - 0.001) - 1.0) - k) / Train.NOTCHES
 
 
 func busy() -> bool:
-	return _left > 0.0 and _t < 4.0 and not _done() or _done() and _over < 0.22
+	return (_left > 0.0 or _way > 0 and KitchenComes.caught(_train().cart().high)) and _t < 4.0 and not _done() or _done() and _over < 0.22
 
 
 func forget() -> void:
