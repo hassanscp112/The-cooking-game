@@ -6,7 +6,8 @@ extends Node
 ## at N THING DX DY DZ (thumb) (wrist) [S]: seen from a thing, close N, open N, wait S, shot NAME, say, both X Y Z S: both hands go that far at once, tilt N AX AY AZ DEG [S], stir N VESSEL R TURNS S,
 ## mad S SEED EVERY: both hands go anywhere, take and throw anything, with a dump every so many seconds; trace N: every frame of a hand, dump NAME: the shapes for tools/clip/find.py, clip: how deep a hand and what it holds was in anything since the last time,
 ## push N X Y Z S, stick N X Y S, cam X Y Z TX TY TZ FOV, mycam, kind NAME: where they are, soup THING: how much is in it, lay THING X Y Z DEG: puts a thing there, home THING: to where it belongs,
-## each: does a hand that comes to a thing also take that one, ways: does one get caught walking straight on between the stations
+## each: does a hand that comes to a thing also take that one, ways: does one get caught walking straight on between the stations,
+## reach X0 Z0 X1 Z1 X Z: both hands come from above to everything between those corners, standing at the edge X Z
 ## DEEP=4 in the environment names every frame in which something is deeper than 4 mm in something
 
 class Fake extends VrSource:
@@ -19,6 +20,7 @@ var main: VrMain
 var out := ""
 var _cam: Camera3D
 var _from := Transform3D()         # see `from`
+var _edge := Vector2()             # see `reach`
 
 
 func _ready() -> void:
@@ -143,6 +145,61 @@ func _mad(secs: float, seed_: int, every: float) -> void:
 			for o: VrHands.One in main.me.work.ones:
 				var w := o.at * Hand.WRIST
 				print("mad%d_%02d hand %d: at %.2v wrist %.2v elbow %.2v shoulder %.2v, holds %s, still in %d%s" % [seed_, count, o.hand.number, o.at.origin, w, o.arm.elbow, main.me.shoulder(o.hand.side), o.hand.held.name if o.hand.held else "-", o.solid.free.size(), " the other hand" if main.me.work.ones[1 - o.hand.number].solid.walls()[1] in o.solid.free else ""])
+
+
+## Each hand comes from above to every loose thing between two corners of the floor (the way real hands do, so it can be stopped on the way), takes it up by 25 cm,
+## and everything goes back. Prints what it couldn't take, what it took instead, and what it pushed away
+func _reach(lo: Vector2, hi: Vector2) -> void:
+	var k := main.kitchen
+	var there: Array = k.items.filter(func(it: Item) -> bool:
+		var p := it.global_position
+		return p.y > 0.8 and p.x > lo.x and p.x < hi.x and p.z > lo.y and p.z < hi.y and not (it.card.has("hangs") or it.card.has("fixed") or it.afloat))
+	var was := {}
+	for it: Item in k.items:
+		was[it] = it.global_transform
+	var all := 0
+	var bad := 0
+	for it: Item in there:
+		for n in 2:
+			var o: VrHands.One = main.me.work.ones[n]
+			var side: float = o.hand.side
+			var facing: Basis = main.me.facing()
+			var p := it.global_position
+			src.head = main.me.room.affine_inverse() * Transform3D(facing * Basis(Vector3.RIGHT, -0.75), Vector3(p.x, 1.6, p.z) + facing * Vector3(-side * 0.18, 0, maxf(0.35, (facing.inverse() * (Vector3(_edge.x, 0, _edge.y) - p)).z + 0.15)))
+			await get_tree().process_frame
+			var shoulder: Vector3 = main.me.shoulder(side)
+			var g: Transform3D = it.drawn() * it.easy_grip(side, it.drawn().affine_inverse() * (p + Vector3(0, 0.12, 0) + (shoulder - p).normalized() * 0.1), it.drawn().basis.inverse() * (shoulder - p).normalized())
+			var by := VrHands.hand_of(Transform3D(), side)
+			var to := g * by.affine_inverse()
+			_put(1 - n, main.me.rest_up(-side) * by.affine_inverse())
+			await _move(n, to.translated(Vector3(0, 0.30, 0)), 0.2)
+			await _move(n, to, 0.3)
+			var off := o.at.origin.distance_to(g.origin)
+			src.sides[n].closed = 1.0
+			await get_tree().create_timer(0.25).timeout
+			var got: Item = o.hand.held
+			await _move(n, to.translated(Vector3(0, 0.25, 0)), 0.4)
+			var pushed := ""
+			for other: Item in was:
+				if other != got and other != it and other.mass > 0.02 and other.global_position.distance_to((was[other] as Transform3D).origin) > 0.03:
+					pushed += " %s %.0f cm" % [other.name, other.global_position.distance_to((was[other] as Transform3D).origin) * 100.0]
+			all += 1
+			if got != it or off > 0.03 or pushed:
+				bad += int(got != it)
+				print("REACH %s %s: has %s, hand %.0f cm away%s" % [o.hand.name, it.name, got.name if got else "-", off * 100.0, ", pushed" + pushed if pushed else ""])
+			src.sides[n].closed = 0.0
+			await get_tree().process_frame
+			await get_tree().process_frame
+			_put(n, main.me.rest_up(side) * by.affine_inverse())
+			await get_tree().create_timer(0.3).timeout
+			for other: Item in was:
+				if other.global_position.distance_to((was[other] as Transform3D).origin) > 0.004 and other.holders.is_empty():
+					other.global_transform = was[other]
+					other.linear_velocity = Vector3.ZERO
+					other.angular_velocity = Vector3.ZERO
+					other.reset_physics_interpolation()
+			await get_tree().create_timer(0.3).timeout
+	print("REACH %d of %d" % [bad, all])
 
 
 ## as tests/straight.gd does it for the flat game
@@ -316,6 +373,12 @@ func _do(w: PackedStringArray) -> void:
 						bad += 1
 						print("EACH %s: %s" % [it.name, o.near.name if o.near else "-"])
 			print("EACH %d of %d" % [bad, all])
+		"reach":                                                 # reach X0 Z0 X1 Z1, and X Z of the edge you stand at
+			var a := _from * Vector3(float(w[1]), 0, float(w[2]))
+			var c := _from * Vector3(float(w[3]), 0, float(w[4]))
+			var e := _from * Vector3(float(w[5]), 0, float(w[6]))
+			_edge = Vector2(e.x, e.z)
+			await _reach(Vector2(minf(a.x, c.x), minf(a.z, c.z)), Vector2(maxf(a.x, c.x), maxf(a.z, c.z)))
 		"home":                                                  # a thing goes back to its place
 			k.go_home(_thing(w[1]))
 		"kind":
