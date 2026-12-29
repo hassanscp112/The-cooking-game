@@ -23,7 +23,7 @@ def wheel(name, R, spokes, detail=True):
     p = Part(name)
     w = C['wheel_w']
     tyre = 0.011
-    fd = R * .145                       # felloe depth
+    fd = R * C['felloe']                # felloe depth
     r_out, r_in = R - tyre, R - tyre - fd
     nf = spokes // 2
     rm = (r_out + r_in) / 2
@@ -66,7 +66,7 @@ def wheel(name, R, spokes, detail=True):
         def sc(t):
             wy = .031 - .010 * math.sin(math.pi * min(1, t * 1.15)) - .005 * t
             wz = .0165 + .004 * t + (.006 if t < .3 else 0)
-            return wy, wz
+            return wy * C['spoke'], wz * C['spoke']
         path = [lerp(p0, p1, t) for t in (0, .28, .34, .62, .93, 1)]
         p.sweep(path, prof, up=np.cross(d, Y), mat='oak', scale=sc, cap=0, tone=RNG.uniform(.3, .75))
     # hub
@@ -131,12 +131,12 @@ def body(detail=True):
         f.board((-bx, s * (by - .035), ztop - .035), (bx, s * (by - .035), ztop - .035), .07, .07, Z, 'dark', .008, 4, .001, tone=.55)
         for x in (-bx + .045, sl, sr, bx - .045):
             f.board((x, s * (by - .035), z0 + .112), (x, s * (by - .035), ztop - .071), .085, .080, Y * s, 'dark', .009, 2, .001, tone=RNG.uniform(.4, .65))
-    for x in (-bx + .05, -.52, .30, bx - .05):
+    for x in (-bx + .05, *C['cross_x'], bx - .05):
         f.board((x, -by + .10, z0 + .05), (x, by - .10, z0 + .05), .09, .09, Z, 'dark', .008)
     for s in (-1, 1):
         f.board((s * (bx - .035), -by + .075, ztop - .035), (s * (bx - .035), by - .075, ztop - .035), .07, .07, Z, 'dark', .008)
     # joists that carry the overhanging counter, with shaped noses
-    for x in (-bx + .06, sl + .0, sr, bx - .06):
+    for x in (-bx + .06, sl + .0, sr, bx - .06) + (((sl + sr) / 2,) if C['mid_stud'] else ()):
         e = C['counter_y'] - .045
         f.board((x, -e, ztop - .022), (x, e, ztop - .022), .062, .044, Z, 'dark', .007, 4)
         for s in (-1, 1):
@@ -213,7 +213,7 @@ def body(detail=True):
             p.ring((s * (bx + .012), 0, z0 + .040), Y, .030, .0055, 12, 6)
             p.lathe([(.022, 0), (.020, .006), (.009, .010), (.009, .020), (0, .022)], 8, (s * (bx - .002), 0, z0 + .068), X * s, 'iron', False)
 
-    if C['cart'] == 'thin':              # two eyes at the back end: what rolls behind the cart is tied to them
+    if C['cart'] != 'wide':              # two eyes at the back end: what rolls behind the cart is tied to them
         for y in (-by + .035, by - .035):
             p.lathe([(.026, 0), (.024, .006), (.011, .010), (.011, .024), (0, .026)], 8, (bx - .003, y, .600), X, 'iron', False)
             p.ring((bx + .014, y, .574), Y, .030, .0060, 12, 6)
@@ -259,10 +259,11 @@ def cupboard(planks, lo, hi, ztop, detail):
     by, my, z0 = C['body_y'], C['mid_y'], C['body_z0']
     a, b = C['stud_l'] - .0425, C['stud_r'] + .0425
     f = new('Body_Cupboard', (0, 0, z0))
+    ups = (a + .0375, b - .0375) + (((a + b) / 2,) if C['mid_stud'] else ())
     for s in (-1, 1):
         f.board((a, s * (my - .035), z0 + .055), (b, s * (my - .035), z0 + .055), .070, .11, Z, 'dark', .010, 4, .0015, tone=.5)
         f.board((a, s * (my - .030), ztop - .035), (b, s * (my - .030), ztop - .035), .060, .07, Z, 'dark', .008, 4, .001, tone=.55)
-        for x in (a + .0375, b - .0375):
+        for x in ups:
             f.board((x, s * (my - .030), z0 + .112), (x, s * (my - .030), ztop - .071), .075, .060, Y * s, 'dark', .009, 2, .001, tone=RNG.uniform(.4, .65))
         for x in (a + .012, b - .012):       # its short sides, next to the wheels
             f.board((x, s * (by - .03 + my - .06) / 2, z0 + .02), (x, s * (by - .03 + my - .06) / 2, ztop - .002), my - .06 - by + .03, .022, X, 'ochre', .003, tone=RNG.uniform(.35, .7))
@@ -275,10 +276,14 @@ def cupboard(planks, lo, hi, ztop, detail):
             if i:
                 RNG.setstate(keep)
         if detail:
-            for x in (a + .0375, b - .0375):
+            for x in ups:
                 for z in (z0 + .055, ztop - .035):
                     f.nail((x, s * (my + .001), z), Y * s, .013, .008, 6)
-    planks(f, a + .076, b - .076, lo, hi, my - .034, -1, 6)
+    if C['mid_stud']:
+        planks(f, a + .076, (a + b) / 2 - .0385, lo, hi, my - .034, -1, 5)
+        planks(f, (a + b) / 2 + .0385, b - .076, lo, hi, my - .034, -1, 5)
+    else:
+        planks(f, a + .076, b - .076, lo, hi, my - .034, -1, 6)
     f.board((a + .07, -(my - .056), (lo + hi) / 2), (b - .07, -(my - .056), (lo + hi) / 2), hi - lo + .02, .012, -Y, 'dark', .001)
 
 
@@ -296,7 +301,7 @@ def undercarriage(detail=True):
                 p.strap([(x + q, s * (C['body_y'] - .07), z) for q, z in ((-.062, C['body_z0'] + .03), (-.056, R - .052), (.056, R - .052), (.062, C['body_z0'] + .03))], .030, .006, Y)
     # long centre beam and two diagonals under the floor
     z = C['body_z0'] + .02
-    p.board((-1.40, 0, z), (1.40, 0, z), .10, .08, Z, 'dark', .010, 4, .001)
+    p.board((-C['beam_x'], 0, z), (C['beam_x'], 0, z), .10, .08, Z, 'dark', .010, 4, .001)
 
 
 # --------------------------------------------------------------- counter
@@ -454,8 +459,8 @@ def roof(detail=True):
             f.board((x, q * C['king_foot'], bz + .055), (x, q * .03, bz + .30), .045, .045, X, 'oak', .007)
         f.board((x - s * .03, 0, bz + .20), (x - s * .30, 0, C['ridge_z'] - .10), .045, .045, Y, 'oak', .007)
     f.board((-C['ridge_x'], 0, C['ridge_z'] - .062), (C['ridge_x'], 0, C['ridge_z'] - .062), .060, .085, Z, 'dark', .010, 4, .001)
-    if C['cart'] == 'thin':              # the posts are taller under the steeper roof, so the lanterns hang on short rods, where they hung before
-        for lx in (-.78, .78):
+    if C['cart'] != 'wide':              # the posts are taller under the steeper roof, so the lanterns hang on short rods, where they hung before
+        for lx in (-C['lamp_x'], C['lamp_x']):
             for s in (-1, 1):
                 f.lathe([(.020, 0), (.020, .004), (.007, .010), (.0065, LAMP_ROD + .004), (0, LAMP_ROD + .004)], 8, (lx, s * py, pt + .001), -Z, 'iron', False)
     # bent rafters fan out under the cloth

@@ -45,7 +45,7 @@ if __name__ == '__main__':
     ap.add_argument('--reuse', default='', help='groups whose pictures are already painted')
     ap.add_argument('--big', default='', help='groups painted at double size')
     ap.add_argument('--photo', default='', help='folder with the tiles of photo/make_tiles.py: paints from photo scans instead of drawn noise')
-    ap.add_argument('--cart', default='wide', help='wide or thin, see config.py')
+    ap.add_argument('--cart', default='wide', help='wide, thin or slim, see config.py')
     ap.add_argument('--roof', default='', help='straw, wood or cloth; otherwise what config.py says')
     a = ap.parse_args()
     config.use(a.cart)

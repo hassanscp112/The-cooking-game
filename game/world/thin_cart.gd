@@ -1,7 +1,9 @@
 class_name ThinCart
-## The thin cart (Hassan, 2026-12-27: "make the cart thinner so it becomes reachable from anywhere"). The wide one stays in cart.glb.
+## The thin cart (Hassan, 2026-12-27: "make the cart thinner so it becomes reachable from anywhere"; 2026-12-29: "the cart is way too small",
+## so it grew in everything but the depth an arm reaches). The wide one stays in cart.glb.
 ## All its sizes come from assets/cart/thin.json, which tools/art/prepare_thin_cart.py writes together with the model:
-##   half (x, z) and top of the counter, posts (x, z), beam (height of their tops), flames of the four lanterns, slots, pivots of the moving pieces, solid.
+##   half (x, z) and top of the counter, posts (x, z), post (how thick, with post_shaft between its collars and post_cut at its corners), beam (height of their tops), flames of the four lanterns, slots, pivots of the moving pieces, solid,
+##   and for the road axles (x, height), hook, eyes, sink (how far posts and roof slide down). `grey` stands there while it has no paint yet.
 ## No table is written here by hand, so another width needs no change in the game.
 
 const MODEL := "res://assets/cart/thin.glb"
@@ -27,7 +29,7 @@ static func flames() -> Array[Vector3]:
 
 ## what one sees in the camp: the cart, its lanterns and their glow, three draws. `grey`: without its paint
 static func look(grey := false) -> Array[MeshInstance3D]:
-	var wood: Material = _plain() if grey else Paint.mat(PAINT)
+	var wood: Material = _wood(grey)
 	var out: Array[MeshInstance3D] = []
 	for part: Array in [["Cart", wood], ["Lanterns", Paint.mat(Cards.KIT_PAINT)], ["Lantern_Glow", Paint.mat(Cards.KIT_PAINT, 1.6, Color(1.0, 0.70, 0.34))]]:
 		var m := Paint.part(MODEL, part[0])
@@ -42,7 +44,7 @@ static func pieces(grey := false) -> Dictionary:
 	var out := {}
 	for n: String in info().pivots:
 		var m := Paint.part(PIECES, n)
-		m.material_override = _plain() if grey else Paint.mat(PAINT)
+		m.material_override = _wood(grey)
 		m.position = _v(info().pivots[n])
 		out[n] = m
 	return out
@@ -87,6 +89,10 @@ static func _put(s: Shape3D, at: Transform3D, to: StaticBody3D) -> void:
 	c.shape = s
 	c.transform = at
 	to.add_child(c)
+
+
+static func _wood(grey: bool) -> Material:
+	return _plain() if grey or info().get("grey", false) else Paint.mat(PAINT)
 
 
 static func _plain() -> Material:
