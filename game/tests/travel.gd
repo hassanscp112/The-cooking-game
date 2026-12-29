@@ -56,6 +56,9 @@ func _ready() -> void:
 	elif words[0] == "touch":
 		await touch()
 		print("TOUCH %d wrong" % bad)
+	elif words[0] == "heads":
+		await heads()
+		print("HEADS %d wrong" % bad)
 	else:
 		for w: String in words.slice(1):
 			await call(w)
@@ -540,6 +543,81 @@ func under() -> void:
 	check("the roof fits under everything", worst[0] > 0.02 and worst[0] < INF, worst)      # INF: there is no roof on it, or no bridge
 
 
+## Does everybody who sits on the side have room under the cloth roof, whoever sits where? `heads roof` instead of check
+func heads() -> void:
+	_packed(t.way.long * 0.3)
+	await secs(0.5)
+	for first in 4:
+		for n in range(1, 4):
+			var o := k.add_cook(70 + n, (first + n) % 4, "")
+			o.place = c.place
+			t._do_sit(70 + n, n)
+			o.yaw = t.seat_at(n).basis.get_euler().y
+		await secs(1.6)
+		for n in range(1, 4):
+			var most := [-INF]
+			var tall := -INF
+			var back := t.cart.global_transform.affine_inverse()
+			for p in _worn(k.cooks[70 + n]):
+				var q := back * p
+				tall = maxf(tall, q.y)
+				if q.y < 1.86 or absf(q.x) > JourneyRoof.LONG:
+					continue
+				for i in 40:                                 # along the arch, from the hem to the top
+					var a := RoofCloth.smooth(q.x, i / 80.0)
+					var b := RoofCloth.smooth(q.x, (i + 1) / 80.0)
+					if q.y >= a.y and q.y < b.y and q.z + RoofCloth.MID - lerpf(a.z, b.z, inverse_lerp(a.y, b.y, q.y)) > most[0]:
+						most = [q.z + RoofCloth.MID - lerpf(a.z, b.z, inverse_lerp(a.y, b.y, q.y)), q]
+			check("cook %d on seat %d is under the cloth" % [(first + n) % 4, n], most[0] < -0.01, [most, "as high as %.2f" % tall])
+			var worn := _worn(k.cooks[70 + n])
+			for it: Item in k.items:                         # and nothing that lies on the cart sticks in anybody
+				if not it.is_visible_in_tree() or it.global_position.distance_to(t.seat_at(n).origin) > 0.8:
+					continue
+				var deep := 0.0
+				for m: MeshInstance3D in it.find_children("*", "MeshInstance3D", true, false):
+					if m.mesh == null or not m.is_visible_in_tree():
+						continue
+					var box := m.mesh.get_aabb()
+					var to := m.global_transform.affine_inverse()
+					for p in worn:
+						var q := to * p
+						if box.has_point(q):
+							var d := (q - box.get_center()).abs()
+							deep = maxf(deep, minf(box.size.x * 0.5 - d.x, box.size.z * 0.5 - d.z))
+				check("%s is clear of cook %d on seat %d" % [it.kind, (first + n) % 4, n], deep < 0.012, deep)
+		_drop_friends()
+		await secs(0.2)
+
+
+## every corner of what a cook wears, as it is right now, in the world
+func _worn(o: Cook) -> PackedVector3Array:
+	var all := PackedVector3Array()
+	for m: MeshInstance3D in o.find_children("*", "MeshInstance3D", true, false):
+		if m.mesh == null or not m.is_visible_in_tree():
+			continue
+		var bones: Array[Transform3D] = []
+		var sk := m.get_node_or_null(m.skeleton) as Skeleton3D
+		if m.skin and sk:
+			for b in m.skin.get_bind_count():
+				var id := m.skin.get_bind_bone(b)
+				bones.append(sk.global_transform * sk.get_bone_global_pose(id if id >= 0 else sk.find_bone(m.skin.get_bind_name(b))) * m.skin.get_bind_pose(b))
+		for f in m.mesh.get_surface_count():
+			var a := m.mesh.surface_get_arrays(f)
+			var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			if bones.is_empty():
+				all.append_array(m.global_transform * at)
+				continue
+			var per: int = a[Mesh.ARRAY_BONES].size() / at.size()
+			for q in at.size():
+				var w := Vector3.ZERO
+				for b in per:
+					var much: float = a[Mesh.ARRAY_WEIGHTS][q * per + b]
+					if much > 0.0:
+						w += bones[a[Mesh.ARRAY_BONES][q * per + b]] * at[q] * much
+				all.append(w)
+	return all
+
+
 # ------------------------------------------------------------ films
 
 var cam: Camera3D
@@ -792,6 +870,11 @@ func pictures() -> void:
 		t._do_sit(70 + n, n)
 		k.cooks[70 + n].yaw = t.seat_at(n).basis.get_euler().y
 	await secs(1.5)
+	for n in range(1, 4):                                    # their heads under the hem of the cloth roof
+		var at: Vector3 = Travel.SEAT[n][0]
+		await _snap(dir + "/hem%d.png" % n, at + Vector3(0.95, 0.95, 0.75), at + Vector3(0, 0.75, 0.05))
+	await _snap(dir + "/knees.png", Vector3(0.6, 1.25, 2.4), Vector3(0.1, 1.15, 0.5))
+	await _snap(dir + "/backs.png", Vector3(0.2, 1.75, -1.5), Vector3(0.1, 1.15, 0.3))
 	await _snap(dir + "/seated.png", Vector3(3.4, 2.1, -3.4), Vector3(0.9, 1.2, 0))
 	await _snap(dir + "/back.png", Vector3(-4.6, 1.8, -2.4), Vector3(-0.6, 1.0, 0))
 	await _snap(dir + "/far.png", Vector3(1.0, 2.2, 8.5), Vector3(0.8, 1.0, 0))

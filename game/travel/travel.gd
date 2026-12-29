@@ -28,7 +28,7 @@ const LIES := Vector3(1.16, 0.95, -0.155 - OpenCart.HALF.y)      # the bundle on
 const POT := Vector3(-OpenCart.HALF.x - 0.67, 0.835, 0)          # the hook for the pot, under the end of the back board: there its handle hangs
 const BENCH := 1.15                            # so high is the driver's board at the front,
 const BENCH_X := OpenCart.HALF.x + 0.52        # and there it is
-const SIT := OpenCart.HALF.y - 0.16
+const SIT := OpenCart.HALF.y - 0.33            # so far in that no hood touches the cloth roof, and the knees still reach over the edge: `tests/travel.tscn -- heads journey roof`
 ## The driver in the middle, behind the horse. All others on the side of the bed, their legs over its edge (Hassan, 2026-12-29: "the player driver to be in the
 ## middle when he drives, and the others sit like the green guy")
 const SEAT := [[Vector3(BENCH_X, BENCH, 0.0), -90.0], [Vector3(0.62, 1.0, SIT), 180.0], [Vector3(0.0, 1.0, SIT), 180.0], [Vector3(-0.62, 1.0, SIT), 180.0]]
