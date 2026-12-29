@@ -221,11 +221,25 @@ func roof_(up: bool, side := -1.0) -> void:
 		await secs(0.15)
 
 
+var _in_straw := 0
+
+
+func _no_straw() -> void:
+	var p := kc.cart.global_transform.affine_inverse() * c.camera.global_position
+	if absf(p.x) < 2.42 and absf(p.z) < 1.2 and p.y > 1.12 + KitchenComes.raised(kc.high) and p.y < 2.3:
+		_in_straw += 1
+
+
 func wedges_() -> void:
 	var me := at_kc(Vector3(-2.95, 0, 0.0))
 	var goes := tr.out < 0.5
 	await to_(me.x, me.z, tr.ring_at(1.0), [flat_(at_kc(Vector3(-2.8, 0, -1.7)))])
+	_in_straw = 0
+	get_tree().process_frame.connect(_no_straw)
 	await click((tr.ring_at(-1.0) + tr.ring_at(1.0)) * 0.5 if goes else tr.ring_at(1.0), 0.5, 5.0)
+	await secs(0.8)
+	get_tree().process_frame.disconnect(_no_straw)
+	check("the head never comes into the straw", _in_straw == 0, _in_straw)
 	check("both wedges are %s" % ("hung up" if goes else "under the wheels"), tr.out == (1.0 if goes else 0.0), state())
 
 
@@ -363,7 +377,9 @@ func there() -> void:
 	await click(t.wedge_at("wheel").origin + Vector3.UP * 0.1, 0.6)
 	check("it is under the wheel", t.wedged(), how())
 	await poles_there()
-	await pot_there()
+	await pot_there(Vector2(-3.05, -0.72))                   # from beside the rope, nobody goes through it
+	var me2 := kc.cart.global_transform.affine_inverse() * Vector3(c.place.x, 0, c.place.y)
+	print("   beside the rope: ", me2)
 
 
 # ------------------------------------------------------------ how near everything comes to everything on the way

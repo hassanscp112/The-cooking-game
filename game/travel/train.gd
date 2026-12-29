@@ -912,6 +912,11 @@ func _stand_in_the_way() -> void:
 	if rolled():
 		for x: float in [-1.35, -0.68, 0.0, 0.68, 1.35]:
 			_block(cart().cart.global_transform * Vector3(x, 0, 0), KitchenComes.wide() + 0.18)
+	if hooked and not t.moving:                              # and nobody through the rope between the two carts: one goes round
+		var from := cart().cart.global_transform * Vector3(TIP.x, 0, 0)
+		var to := t.cart.global_transform * Vector3(HOOK.x, 0, 0)
+		for e: float in [0.1, 0.4, 0.7, 1.0]:
+			_block(from.lerp(to, e), lerpf(TIP.z, 0.0, e) + 0.27)
 	if _here:
 		for z: float in [-0.55, 0.05, 0.60]:
 			_block(horse().global_transform * Vector3(0, 0, z), 0.46)

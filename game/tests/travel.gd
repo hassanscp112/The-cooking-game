@@ -277,8 +277,8 @@ func poles_there() -> void:
 	check("the tripod stands", t.stands(), how())
 
 
-func pot_there() -> void:
-	await go_to(-3.17, -0.15, Vector3.INF, [Vector2(-2.42, -3.0)])
+func pot_there(from := Vector2(-3.17, -0.15)) -> void:
+	await go_to(from.x, from.y, Vector3.INF, [Vector2(-2.42, -3.0)])
 	await click(t.pot.global_transform * Vector3(0, 0.5, 0), 0.6)
 	check("I have the pot again", has(t.pot), how())
 	await secs(0.3)

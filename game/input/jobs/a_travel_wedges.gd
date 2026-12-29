@@ -5,6 +5,7 @@ extends HandJob
 const LONG := 0.30
 const STANDS := -2.36            # so far behind its middle one kneels
 const COMES := -2.95             # and there one goes down on one's knees: the straw roof hangs low
+const BACK := [0.05, 0.50, 0.72]                  # seconds after it: one goes back, is out from under the straw, and stands
 const PUT = preload("res://input/jobs/a_travel_put.gd")
 
 var _t := 0.0
@@ -103,7 +104,7 @@ func left(_dt: float) -> Variant:
 
 func _hand_at(h: Hand) -> Transform3D:
 	if _ended:
-		return PUT.lets_go(h, _was[h.number], _over)
+		return PUT.lets_go(h, _was[h.number], _over) if _over < 0.24 else f.cook.rest_place(h.number)
 	_was[h.number] = h.aim
 	var at := _at()
 	var side := -h.side * signf(f.cook.facing().x.dot(at.basis.z))      # its model looks the other way
@@ -115,9 +116,9 @@ func pace() -> float:
 
 
 func stands() -> Variant:
-	if _ended:
+	if _ended and _over > BACK[1]:
 		return null
-	var p := _at() * Vector3(lerpf(COMES, STANDS, smoothstep(0.18, 0.42, _t) if _far < 1.0 or _to < 0.5 else 1.0), 0, 0)
+	var p := _at() * Vector3(lerpf(STANDS, COMES, smoothstep(BACK[0], BACK[1], _over)) if _ended else lerpf(COMES, STANDS, smoothstep(0.18, 0.42, _t) if _far < 1.0 or _to < 0.5 else 1.0), 0, 0)
 	return Vector2(p.x, p.z)
 
 
@@ -130,7 +131,7 @@ func near() -> float:
 
 
 func low() -> float:
-	return lerpf(0.72, 0.42, smoothstep(0.4, 0.9, _far)) * (1.0 - smoothstep(0.0, 0.2, _over))
+	return lerpf(0.72, 0.42, smoothstep(0.4, 0.9, _far)) * (1.0 - smoothstep(BACK[1] - 0.05, BACK[2], _over))      # never up through the straw
 
 
 func end(_moved: float, _seconds: float) -> void:
@@ -138,7 +139,7 @@ func end(_moved: float, _seconds: float) -> void:
 
 
 func busy() -> bool:
-	return not _ended and _t < 4.0 or _ended and _over < 0.24
+	return not _ended and _t < 4.0 or _ended and _over < BACK[2]
 
 
 func forget() -> void:
