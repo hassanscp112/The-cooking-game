@@ -104,8 +104,8 @@ def frond(tones, torn=0., tip=.10, dense=30, ribc=(150, 142, 86)):
     return draw
 
 
-def rosettes(tones, many, leaves, long, wide, yellow=None, twig=(96, 74, 54), lit=(.55, 1.08), spread=.36, blunt=2.6, much_yellow=.05):
-    """the outside of a crown: stiff shiny leaves in stars at the ends of the twigs, the ones behind darker"""
+def rosettes(tones, many, leaves, long, wide, yellow=None, twig=(96, 74, 54), lit=(.55, 1.08), spread=.36, blunt=2.6, much_yellow=.05, open_=2.9):
+    """the outside of a crown: stiff shiny leaves in bunches at the ends of the twigs, the ones behind darker. open_: how far a bunch opens to each side (radians): never quite round, or it is a star"""
     def draw(d, w, h, g):
         for i in range(many):
             f = i / max(many - 1, 1)
@@ -115,10 +115,11 @@ def rosettes(tones, many, leaves, long, wide, yellow=None, twig=(96, 74, 54), li
             light = lit[0] + (lit[1] - lit[0]) * f
             d.line([(w * .5, h * .6), tuple(m)], fill=ink(np.array(twig, float) * light), width=int(K * 1.4))
             n = int(leaves * g.uniform(.8, 1.2))
-            b = g.random() * 6.3
+            b = np.arctan2(np.sin(a0) - .9, np.cos(a0)) + g.normal(0, .35)      # they point outward and up
             old = yellow is not None and g.random() < .30
-            for j in range(n):
-                a = b + 2 * np.pi * j / n + g.normal(0, .16)
+            order = np.argsort(-np.abs(np.arange(n) - (n - 1) / 2) + g.normal(0, .8, n))      # those in the middle lie on top
+            for j in order:
+                a = b + open_ * (2 * j / (n - 1) - 1) + g.normal(0, .13)
                 v = np.array([np.cos(a), np.sin(a) * .82 - .16])
                 c = tones[g.integers(len(tones))] * g.uniform(.86, 1.12)
                 if old and g.random() < much_yellow * 6:
@@ -191,20 +192,20 @@ def bigleaf(tones, many=7):
     """undergrowth at the wood's edge: a handful of broad leaves on long stalks"""
     def draw(d, w, h, g):
         for i in range(many):
-            a = (i / (many - 1) - .5) * 2.1 + g.normal(0, .1)
+            a = (i / (many - 1) - .5) * 1.36 + g.normal(0, .06)
             v = np.array([np.sin(a), -np.cos(a)])
             p = np.array([w * .5, h - 1.])
-            e = p + v * h * g.uniform(.26, .42)
+            e = p + v * h * g.uniform(.20, .40)
             d.line([tuple(p), tuple(e)], fill=ink(np.array([92, 104, 56.])), width=int(K * 2.2))
             c = tones[g.integers(len(tones))] * g.uniform(.86, 1.1)
-            tip = blade(d, e, v + [0, -.1], h * g.uniform(.44, .58), w * .20, c, .05, .62 + .44 * (i % 3) / 2, 10, 2.2, c * 1.3)
+            tip = blade(d, e, v + [0, -.1], h * g.uniform(.38, .50), w * .17, c, .03, .62 + .44 * (i % 3) / 2, 10, 2.2, c * 1.3)
             for k in range(9):                                 # its side ribs
                 f = .12 + .075 * k
                 q = e + (tip - e) * f
                 o = np.array([-(tip - e)[1], (tip - e)[0]])
                 o = o / np.linalg.norm(o)
                 for s in (-1, 1):
-                    r = q + o * s * w * .080 * np.sin(np.pi * min(f * 1.1 + .1, 1)) + (tip - e) * .07
+                    r = q + o * s * w * .066 * np.sin(np.pi * min(f * 1.1 + .1, 1)) + (tip - e) * .07
                     d.line([tuple(q), tuple(r)], fill=ink(c * .78), width=K)
     return draw
 
@@ -285,10 +286,10 @@ def sheet(scans, more):
     s.add('frond', 0, 0, 160, 512, frond(PALM))
     s.add('frond_dead', 160, 0, 160, 512, frond(DEAD, .22, ribc=(150, 118, 82)))
     s.add('frond_torn', 320, 0, 160, 512, frond(np.concatenate([PALM * [1.06, 1., .92], DEAD[:1]]), .16))
-    s.add('mangrove', 480, 0, 256, 256, rosettes(MANGROVE, 30, 7, .135, .050, (168, 146, 58), (104, 78, 60)))
-    s.add('mangrove2', 736, 0, 256, 256, rosettes(MANGROVE * 1.10, 24, 7, .145, .052, (176, 152, 62), (104, 78, 60), (.60, 1.12)))
-    s.add('almond', 480, 256, 256, 256, rosettes(ALMOND, 13, 8, .155, .064, (156, 84, 44), (116, 92, 70), (.56, 1.06), .40, 3.2))
-    s.add('scrub', 736, 256, 256, 256, rosettes(ALMOND * [1.08, 1.06, 1.05], 26, 9, .150, .044, (170, 158, 82), (128, 112, 84), (.58, 1.10), .37, 3.4))
+    s.add('mangrove', 480, 0, 256, 256, rosettes(MANGROVE, 40, 9, .125, .042, (150, 138, 62), (104, 78, 60), open_=1.75))
+    s.add('mangrove2', 736, 0, 256, 256, rosettes(MANGROVE * 1.10, 34, 9, .130, .044, (156, 142, 66), (104, 78, 60), (.60, 1.12), open_=1.6))
+    s.add('almond', 480, 256, 256, 256, rosettes(ALMOND, 13, 8, .155, .064, (156, 84, 44), (116, 92, 70), (.56, 1.06), .40, 3.2, open_=2.3))
+    s.add('scrub', 736, 256, 256, 256, rosettes(ALMOND * [1.08, 1.06, 1.05], 26, 9, .150, .044, (170, 158, 82), (128, 112, 84), (.58, 1.10), .37, 3.4, open_=2.0))
     s.add('creeper', 0, 512, 256, 256, creeper())
     s.add('creeper2', 256, 512, 256, 256, creeper(2, 44))
     s.add('grass', 512, 512, 128, 128, tuft(np.concatenate([STRAW, STRAW * 1.08, CREEP[:1]]), 27, .42, .97, 3.5, .07, (.02, .20)))

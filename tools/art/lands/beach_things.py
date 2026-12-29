@@ -100,9 +100,9 @@ def coral_head(seed, kind):
 
 
 # ------------------------------------------------------------ boats
-def boat(seed, long=6.4, wide=1.55, deep=.72, rise=.52, planks=6):
+def boat(seed, long=6.4, wide=1.55, deep=.72, rise=.52, planks=6, m=25):
     """a hull of planks that overlap a little, sharp at both ends, both ends drawn up; ribs and three seats inside. The bow looks along +x. Gives (v, n, t, c, uv, paint) parts"""
-    m, k = 25, planks
+    k = planks
     s = np.linspace(-1, 1, m)
     half = lambda s: wide / 2 * np.maximum(1 - np.abs(s) ** 2.5, 0) ** .82
     keel = lambda s: -deep * (1 - .10 * s ** 2) + (deep * .74 + rise * .55) * np.maximum(np.abs(s) - .55, 0) ** 1.7 * 3.0
@@ -122,7 +122,7 @@ def boat(seed, long=6.4, wide=1.55, deep=.72, rise=.52, planks=6):
                         w = np.sin(f * np.pi / 2) ** .72
                         y = keel(a) + (edge(a) - keel(a)) * f ** 1.35
                         z = half(a) * w + (lap if not inside else -.035) * (1 if abs(a) < .99 else 0)
-                        v.append([along(a, f), y, side * max(z, 0.012)])
+                        v.append([along(a, f), y, side * (max(z, 0.012) if f > 0 else 0)])
                         uv.append([(along(a, f) / 1.3 + j * .37 + side * .2), f * 1.4 + j * .31])
                         col.append([(.62 if inside else .72 + .28 * f) * (1 if not inside else .55 + .45 * f), 1. if (not inside and j == k - 1) else 0, 0 if inside else step(.45, .1, f) * .8, 1])
                 for i in range(m - 1):

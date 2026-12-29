@@ -143,7 +143,9 @@ mud = np.clip(basin * step(6, -1, e) + step(12, 4, dc) * (q[..., 0] > 70) + .75 
 lies_near = np.dstack([soil * (1 - mud), low * (1 - mud), beds * (1 - mud), mud])
 ef = e_far
 woods = step(70, 150, ef + 40 * noise(p, 90, 61, 3)) * step(1.2, .9, slope(far, CELL_FAR))
-lies_far = np.dstack([np.clip(.3 * step(16, 70, ef) + step(50, 130, ef + 30 * noise(p, 60, 62, 3)), 0, 1), woods * step(420, 760, np.hypot(x, z)), step(.05, .3, noise(p * [1, .7], 60, 63, 3)) * step(20, 60, -ef) * step(-20, 30, reef_f), np.maximum(basin_f, 0) * (ef < 3)])
+lies_far = np.dstack([np.clip(.3 * step(16, 70, ef) + step(50, 130, ef + 30 * noise(p, 60, 62, 3)), 0, 1), woods * step(420, 760, np.hypot(x, z)), np.maximum(step(.05, .3, noise(p * [1, .7], 60, 63, 3)) * step(20, 60, -ef) * step(-20, 30, reef_f), step(16, 4, np.abs(reef_f)) * step(.35, -.1, noise(p, 7, 59, 3)) * (ef < 0) * .9), np.maximum(basin_f, 0) * (ef < 3)])
+for i in (0, 2, 3):                                            # at the rim of the fine land the same lies as beyond it
+    lies_near[..., i] = lies_near[..., i] * kr + at(lies_far[..., i], q, FAR) * (1 - kr)
 say('what lies where')
 
 # ------------------------------------------------------------ what grows
@@ -187,7 +189,7 @@ for i, (seed, tall, wide, trunk) in enumerate(((301, 17., 14., .40), (302, 12., 
     one = leafy_tree(seed, tall, wide, wood_boxes, trunk, 16, 13, 2.6, .38)
     import thin
     t1, v1, n1, u1 = thin.used(thin.thinner(one['v'], one['uv'], one['c'], one['t'], .12, crumbs=True), one['v'], one['n'], one['uv'])
-    t0, v0, n0, u0 = thin.used(thin.thinner(one['v'], one['uv'], one['c'], one['t'], .035, crumbs=True), one['v'], one['n'], one['uv'])
+    t0, v0, n0, u0 = thin.used(thin.thinner(one['v'], one['uv'], one['c'], one['t'], .055, crumbs=True), one['v'], one['n'], one['uv'])
     kind('wood%d' % i, ((v0, n0, u0, t0), one['leaves'], (v1, n1, u1, t1), fewer_cards(one['leaves'], .36, 1.62)), 'bark', 'woods')
 names = [n for n, *_ in PALMS] + [n for n, _ in MANG] + ['almond0', 'screw0', 'wood0', 'wood1']
 num = {n: i for i, n in enumerate(names)}
@@ -256,7 +258,7 @@ scr = spread(15., .55 * step(13, 17, e) * step(38, 26, e) * free * step(3, 4.5, 
 plant('screw0', scr)
 # mangroves: the big ones back in the creek, small ones out in front, none in the channel or on the planks
 db = np.where(BOARDS[np.clip(np.round(s).astype(int), 0, len(WAY) - 1)], d, 99.)
-wet = np.clip(basin, 0, 1) * step(6.0, 7.6, dc) * step(2.5, 3.4, db) * (e < 4) * ok * (np.linalg.norm(q - WAY[-1], axis=-1) > 8)
+wet = np.clip(basin, 0, 1) * step(6.0, 7.6, dc) * step(3.0, 4.2, db) * (e < 4) * ok * (np.linalg.norm(q - WAY[-1] - [-3, 0], axis=-1) > 12)
 back = step(-104, -70, q[..., 0])
 man = spread(4.7 + 1.2 * noise(q, 25, 66, 2), wet * back, 26, 2.2)
 o = g.random(len(man))
@@ -284,7 +286,7 @@ for i, name in enumerate(names):
     xz, yaw, size = (np.concatenate(a) for a in put[name])
     y = floor_of(xz) if not name.startswith('mangrove') else np.maximum(at(near, xz, NEAR), -.45) * .5 - .02
     feet = np.column_stack([xz[:, 0], y - .05, xz[:, 1]])
-    near_, far_, cell = (10, 44, 12) if name.startswith('mang') else (24, 88, 24)      # the mangroves' roots are dear
+    near_, far_, cell = (10, 44, 12) if name.startswith('mang') else (14, 62, 14) if name.startswith('wood') else (22, 80, 20)      # the mangroves' roots and the wood are dear
     land.crowd(name, feet, [[name + '_0', name + '_l0'], [name + '_1', name + '_l1']], [near_, far_], size, yaw, seed=i, cell=cell)
     land.crowd(name + '_far', feet, [[], ['sprite']], [far_, 9000], size * sizes[i], yaw, sprite=(i % 8, i // 8), paint='far_trees', cell=cell)
     tall = sizes[i] * size
@@ -328,7 +330,9 @@ flat('grass1', grow.prism(sheet, ['grass2', 'grass', 'grass2'], .60, .56, .72, s
 flat('broad0', grow.prism(sheet, ['bigleaf'], 1.8, 1.5, spread=.10, out=.22), 'grass')
 flat('sprout0', grow.prism(sheet, ['sprout'], .8, .95, spread=.03, out=.15), 'grass')
 flat('weed0', grow.prism(sheet, ['seagrass'], .85, .50, spread=.24, out=.05), 'under')
-open_ = step(1.8, 2.8, d) * ok * (dk > 6.5) * (rag > 1) * (near > .95)
+ashore = np.array([(-7.5, 36.), (-13., 44.)])                   # two boats lie here: nothing grows through them
+keel = np.minimum(*(np.linalg.norm(q - a, axis=-1) for a in ashore)) > 4.6
+open_ = step(1.8, 2.8, d) * ok * (dk > 6.5) * (rag > 1) * (near > .95) * keel
 bs = np.concatenate([rb, spread(5.2, open_ * step(13, 17, e) * step(44, 30, e) * step(.02, .28, noise(q, 22, 67, 2)) * step(1.6, 2.2, near_taken) * clear, 31)])
 o = g.random(len(bs)) < .5
 for i in range(2):
@@ -346,13 +350,13 @@ o = g.random(len(gs)) < .5
 for i in range(2):
     m = gs[o == bool(i)]
     land.crowd('grass%d' % i, up(m), [['grass%d' % i]], [44], g.uniform(.6, 1.25, len(m)), seed=65 + i, cell=12)
-br = spread(1.7, open_ * step(58, 84, e + 10 * noise(q, 15, 71, 2)) * step(46, 22, d) * .85, 34)
+br = spread(1.7, open_ * step(.3, .6, soil) * step(58, 84, e + 10 * noise(q, 15, 71, 2)) * step(46, 22, d) * .85, 34)
 land.crowd('broad0', up(br), [['broad0']], [62], g.uniform(.6, 1.3, len(br)), seed=67, cell=16)
 stamp(top_near, near, NEAR, br, np.full(len(br), .8), np.full(len(br), 1.3))
 flat('fallen', grow.lying(sheet, 'frond_dead', 1.5, 3.9), 'creep')
 fl = spread(5.0, .75 * open_ * step(14, 20, e) * step(130, 90, e) * step(7, 3, near_taken), 37)
 land.crowd('fallen', up(fl), [['fallen']], [70], g.uniform(.6, 1.05, len(fl)), lean=np.clip(nrm(fl), -.3, .3), seed=70, cell=16)
-line_ = spread(1.05, step(1.0, .55, np.abs(near - 1.02 - .10 * noise(q, 24, 72, 2)) / .11) * (e > 0) * (e < 16) * ok * (basin < .1) * step(-.35, .10, noise(q, 11, 73, 2)) * (rag > 1.5) * .8, 35)
+line_ = spread(1.05, step(1.0, .55, np.abs(near - 1.02 - .10 * noise(q, 24, 72, 2)) / .11) * (e > 0) * (e < 16) * ok * keel * (basin < .1) * step(-.35, .10, noise(q, 11, 73, 2)) * (rag > 1.5) * .8, 35)
 land.crowd('wrack0', up(line_), [['wrack0']], [60], g.uniform(.7, 1.7, len(line_)), seaward(line_, .30) + np.pi / 2, lean=np.clip(nrm(line_), -.3, .3), seed=68, cell=16)
 wg = spread(1.15, beds * step(-.45, -.62, near) * step(120, 60, np.hypot(q[..., 0] + 60, q[..., 1] - 10)) * .8, 36, 1.)
 land.crowd('weed0', up(wg), [['weed0']], [28], g.uniform(.7, 1.3, len(wg)), seed=69, cell=16)
@@ -378,7 +382,7 @@ for i in range(6):
     else:
         land.crowd('stag%d' % (i - 4), f, [['stag%d' % (i - 4)]], [40], s_, seed=71 + i, cell=32)
 crest = spread(3.6, step(13, 3, np.abs(reef + 2)) * step(20, 30, np.abs(q[..., 1] - 58)) * ok * .75, 42)      # the reef itself: lumps that just look out between two waves
-land.crowd('coral2_reef', np.column_stack([crest[:, 0], np.full(len(crest), -.62), crest[:, 1]]), [['coral2_1']], [400], g.uniform(.8, 1.5, len(crest)), seed=79, cell=64, squash=.7)
+land.crowd('coral2_reef', np.column_stack([crest[:, 0], np.full(len(crest), -.62), crest[:, 1]]), [['coral2_1']], [170], g.uniform(.8, 1.5, len(crest)), seed=79, cell=40, squash=.7)
 say(len(reefs), 'corals')
 
 # ------------------------------------------------------------ what people have left here, what the sea has brought
@@ -386,10 +390,14 @@ v, n, t, c, uv = things.boat(5)
 land.shape('boat_0', v, n, t, 'boat', c, uv, kind=True)
 v2, n2, t2, c2, uv2 = things.boat(6, 5.2, 1.25, .60, .44)
 land.shape('boat_1', v2, n2, t2, 'boat', c2, uv2, kind=True)
-ashore = np.array([(-7.5, 36.), (-13., 44.)])
+for i, a in enumerate(((5, 6.4, 1.55, .72, .52, 2, 9), (6, 5.2, 1.25, .60, .44, 2, 9))):
+    v, n, t, c, uv = things.boat(*a)
+    land.shape('boat_%d_far' % i, v, n, t, 'boat', c, uv, kind=True)
 for i, (xz, yaw, tilt) in enumerate(((ashore[0], 2.85, (.03, .10)), (ashore[1], 2.55, (-.02, -.12)))):
-    land.crowd('boat_ashore%d' % i, up(xz[None]) + [0, (.40, .33)[i], 0], [['boat_%d' % i]], [320], 1., yaw, lean=np.array([tilt]), luck=np.array([[.2 + i * .4, .5]]), seed=1, cell=32)
-stamp(top_near, near, NEAR, ashore, [1.0, .8], [3.4, 2.8])
+    land.crowd('boat_ashore%d' % i, up(xz[None]) + [0, (.70, .59)[i], 0], [['boat_%d' % i], ['boat_%d_far' % i]], [40, 320], 1., yaw, lean=np.array([tilt]), luck=np.array([[.2 + i * .4, .5]]), seed=1, cell=32)
+for (bx, bz), a, l_ in zip(ashore, (2.85, 2.55), (3.0, 2.4)):    # their shade
+    for k in np.linspace(-.9, .9, 25):
+        stamp(top_near, near, NEAR, np.array([[bx + np.cos(a) * k * l_, bz - np.sin(a) * k * l_]]), [1.0 + .3 * k * k], [.8 * (1 - .5 * k * k)])
 AFLOAT = np.array([(-41., 6., 1.9), (-49., 24., 2.3), (-60., 158., .4)])
 land.told['boats'] = AFLOAT.tolist()
 for (bx, bz, a), l_ in zip(AFLOAT, (3.2, 2.6, 2.6)):           # their shade on the bottom
@@ -456,7 +464,7 @@ v, n, t, c = things.fish()
 land.shape('fish', v, n, t, 'fish', c, kind=True)
 v, n, t, c, uv = things.far_sail(3)
 land.shape('sail', v, n, t, 'sail', c, uv, kind=True)
-v, n, t, c, uv = things.boat(7, 7.4, 1.6, .5, .5)
+v, n, t, c, uv = things.boat(7, 7.4, 1.6, .5, .5, 2, 9)
 land.shape('sail_hull', v, n, t, 'boat', c, uv, kind=True)
 sails = np.array([(-520., 330., 2.1), (-830., 96., 1.2), (-690., -260., 2.6)])
 land.crowd('sails', np.column_stack([sails[:, 0], [.1, .1, .1], sails[:, 1]]), [['sail', 'sail_hull']], [9000], [1.25, 1.35, 1.3], sails[:, 2], seed=2, cell=0)
@@ -523,6 +531,11 @@ sea_bed = lambda h, r: np.where(r > -12., 3., h)               # the shared sea 
 sea.lay(land, sea_bed(far, reef_f), sea_bed(near, reef), high=1.1, long=54., comes=6.)
 say('sea')
 still = np.clip(basin + step(16, 2, dc) * (q[..., 0] > 70), 0, 1)
+rocks = np.zeros((N, N))                                       # what the water beside them mirrors: how high the stones stand
+for o_ in [RAG, *ISLES]:
+    rocks = np.maximum(rocks, np.where((o_.plan(q) < -.2) & ~((o_ is RAG) & hole), o_.top(q), 0))
+beside = ndimage.distance_transform_edt(rocks < .5) * CELL_NEAR < 18
+still = np.where(still > 0, still, -np.where(rocks > .5, .02 + rocks * .1, .01 * beside))
 np.dstack([near, e, still, reef])[::2, ::2].astype('<f2').tofile(land.file('shore.bin'))      # lands/beach/coast.gdshaderinc
 np.dstack([far, e_far, np.clip(basin_f, 0, 1), reef_f])[::2, ::2].astype('<f2').tofile(land.file('shore_far.bin'))
 # the sheet of water: fine rows where the swell stands up on the reef, wide ones in the still lagoon
@@ -549,10 +562,10 @@ land.png_import('puffs.png')
 clouds.horizon(land.file('horizon.png'), [(.95, .012, 5, .4), (.9, .008, 7, .3)], 25, 9.)
 land.png_import('horizon.png')
 land.told['water'] = 0.
-land.told['shoals'] = [[-34., -4., -.55, 16, 0], [-47., 34., -.70, 12, 1], [-58., -26., -.75, 20, 0], [-70., 4., -.80, 14, 1], [-92., -70., -.80, 18, 0], [-40., -120., -.60, 14, 1], [-140., 60., -.6, 14, 0]]
+land.told['shoals'] = [[-36., -4., -.55, 26, 0], [-50., 34., -.70, 18, 1], [-58., -26., -.75, 30, 0], [-70., 4., -.80, 20, 1], [-92., -70., -.80, 26, 0], [-42., -120., -.60, 20, 1], [-140., 60., -.6, 20, 0]]
 cr = strew(NEAR, 6., np.clip(step(5, 8, e) * step(17, 12, e) * (basin < .1) * ok * (rag > 2) * step(60, 30, np.abs(q[..., 1] - 20)), 0, 1) * .8, 53, 1.4)
 land.told['crabs'] = np.round(cr[:18], 2).tolist()
-fl_ = np.concatenate([man[::2] + g.normal(0, 1.6, (len(man[::2]), 2)), man[1::3] + g.normal(0, 1.6, (len(man[1::3]), 2))])
+fl_ = np.concatenate([man[a_::2] + g.normal(0, 2.2, (len(man[a_::2]), 2)) for a_ in (0, 1, 0, 1)])
 land.told['flies'] = np.round(np.column_stack([fl_[:, 0], g.uniform(1.2, 6.5, len(fl_)), fl_[:, 1]]), 2).tolist()
 land.told['line'] = np.round(np.column_stack([WAY[:, 0], at(stand, WAY, NEAR), WAY[:, 1]]), 2).tolist()
 land.told['spots'] = {'camp': [6., float(at(near, CAMP[None], NEAR)[0]), 8.], 'arch': [-50., .3, -160.], 'end': [float(ends[1, 0]), deck, float(ends[1, 1])], 'bank': [float(BANK[0]), .4, float(BANK[1])]}

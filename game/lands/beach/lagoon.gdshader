@@ -36,6 +36,12 @@ float bump(float f) {                                        // steep in front, 
 	return f > 0.86 ? smoothstep(0.86, 1.0, f) : pow(1.0 - f / 0.86, 3.0);
 }
 
+float luck(vec2 p) {                                         // like rnd, for very small cells far from the middle, where rnd falls into rows
+	vec3 q = fract(mod(p, 1021.0).xyx * vec3(0.1031, 0.1030, 0.0973));
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	inside = UV.x;
@@ -57,7 +63,9 @@ void fragment() {
 	vec3 eye = CAMERA_POSITION_WORLD;
 	float far = distance(at, eye);
 	vec3 look = (at - eye) / far;
-	vec4 c0 = coast_at(at.xz);
+	vec4 c0 = coast_raw(at.xz);
+	float rock = -c0.b;                                         // over 0: a stone stands close by
+	c0.b = max(c0.b, 0.0);
 	float h = c0.r;
 	float still = c0.b;
 	float deep = -h;
@@ -78,7 +86,7 @@ void fragment() {
 	float fine = textureLod(drifting, at.xz * 0.80 + vec2(TIME * 0.02, n * 0.41), 0.0).r;
 	float front = smoothstep(0.88, 0.99, f);
 	float broad = 0.05 + 0.26 * smoothstep(9.0, 1.0, D);
-	float dense = step(f, broad * (0.45 + grain)) * smoothstep(10.0 + 9.0 * grain, 5.0, D) * 0.55 + behind(f) * smoothstep(9.0, 0.5, D);
+	float dense = max(step(f, broad * (0.45 + grain)) * smoothstep(10.0 + 9.0 * grain, 5.0, D) * mix(0.44, 0.62, smoothstep(0.8, 3.0, D)), behind(f) * smoothstep(9.0, 0.5, D));
 	float foam = foam_on(at.xz - vec2(0.0, n * 3.7), dense * step(0.2, up), far);
 	// the reef
 	float white = 0.0;
@@ -86,8 +94,9 @@ void fragment() {
 		vec2 r = rolls(at.xz, c0.r);
 		float tops = smoothstep(-16.0, -2.0, inside) * smoothstep(-2.6, -1.0, c0.r);
 		float trail = mix(0.10, 0.62, smoothstep(-8.0, 6.0, inside)) * smoothstep(48.0, 12.0, inside);
-		white = step(r.x, trail * (0.5 + 0.8 * grain)) * tops * step(0.10, r.y);
-		white = max(white, step(0.66 + 0.35 * r.x, grain * 0.55 + fine * 0.55) * tops * smoothstep(40.0, 6.0, inside));
+		float thick = 0.60 * step(r.x, trail * (0.25 + 0.5 * grain)) * step(0.10, r.y);                  // where it falls over just now
+		thick = max(thick, (0.38 - 0.36 * r.x) * smoothstep(34.0, 4.0, inside));                           // and what is left of it
+		white = foam_on(at.xz * 0.8 + vec2(r.x * 3.0, 0.0), thick * tops, far);
 		face.x -= (smoothstep(0.80, 1.0, r.x) - smoothstep(0.30, 0.0, r.x) * 0.7) * r.y * 0.35;
 	}
 	foam = max(foam, white);
@@ -95,6 +104,22 @@ void fragment() {
 	vec3 back = reflect(look, face);
 	back.y = abs(back.y);
 	vec3 shine = mix(air + air_glow * pow(max(dot(back, sun_to), 0.0), 4.0), top, smoothstep(0.0, 0.6, back.y));
+	float free = sun_free(at, max(deep, 0.0) + 0.1);
+	vec2 here = in_near(at.xz);
+	float open = max(abs(here.x - 0.5), abs(here.y - 0.5)) < 0.495 ? texture(faces, here).b : 1.0;
+	vec3 light = from_sky(vec3(0.0, 1.0, 0.0)) * mix(0.35, 1.0, open) + from_sun(vec3(0.0, 1.0, 0.0), free);
+	if (rock > 0.004) {                                        // the old coral stands on its head in the water
+		float wide = max(length(back.xz), 0.05);
+		vec2 d = back.xz / wide;
+		float climb = back.y / wide;
+		for (float s = 1.0; s < 16.0; s *= 1.7) {
+			float over = climb * s;
+			if ((-coast_raw(at.xz + d * s).b - 0.02) * 10.0 > max(over, 0.4)) {
+				shine = mix(vec3(0.035, 0.032, 0.026), vec3(0.200, 0.180, 0.145), smoothstep(0.8, 2.6, over)) * from_sky(vec3(-d.x, 0.2, -d.y)) * 1.3;
+				break;
+			}
+		}
+	}
 	if (mirrored * mirrors * still > 0.0) {
 		vec4 m = into * vec4(at.x, 0.0, at.z, 1.0);
 		vec2 uv = vec2(m.x, -m.y) / m.w * 0.5 + 0.5;
@@ -112,14 +137,12 @@ void fragment() {
 			shine = mix(shine, vec3(0.085, 0.065, 0.048) * sky_up, max(smoothstep(1.10, 0.92, length(d)), smoothstep(1.12, 0.96, length(e))));
 		}
 	}
-	float free = sun_free(at, max(deep, 0.0) + 0.1);
 	float graze = pow(1.0 - clamp(-dot(look, face), 0.0, 1.0), 5.0);
-	float open_sea = smoothstep(4.0, 14.0, deep);
+	float rimmed = smoothstep(4.0, -12.0, inside);              // here this sheet turns into the shared sea, and has to look like it at its rim
+	graze = mix(graze, pow(1.0 - clamp(-dot(look, face) + 0.11, 0.0, 1.0), 5.0), rimmed);
+	float open_sea = max(smoothstep(4.0, 14.0, deep), rimmed);
 	float much = (0.025 + 0.975 * graze);
-	much = min(much, mix(mix(most, 0.72, open_sea), 0.92, still));
-	vec2 here = in_near(at.xz);
-	float open = max(abs(here.x - 0.5), abs(here.y - 0.5)) < 0.495 ? texture(faces, here).b : 1.0;
-	vec3 light = from_sky(vec3(0.0, 1.0, 0.0)) * mix(0.35, 1.0, open) + from_sun(vec3(0.0, 1.0, 0.0), free);
+	much = min(much, mix(mix(most, 0.85, open_sea), 0.92, still));
 	// a wave's front is a little darker and greener, its back catches the sky
 	vec3 col = shine;
 	float alpha = much * smoothstep(0.0, 0.05, deep);
@@ -134,11 +157,11 @@ void fragment() {
 	float low = smoothstep(0.45, 0.05, sun_to.y);
 	vec3 half_ = normalize(sun_to - look);
 	vec2 cell = floor(at.xz * exp2(floor(log2(460.0 / far))));                  // never bigger than one dot: two or three beside each other could look like a cross
-	vec3 lean = normalize(face + vec3(rnd(cell + floor(TIME * 3.0)) - 0.5, 0.0, rnd(cell + 37.0 + floor(TIME * 3.0)) - 0.5) * mix(0.16, 0.05, still) * (1.0 + low));
-	float hit = step(0.980, dot(lean, half_)) * step(0.965, rnd(cell + 5.0 + floor(TIME * 4.0)));
-	float glow = pow(max(dot(back, sun_to), 0.0), mix(90.0, 26.0, low)) * (0.30 + 0.45 * low);
+	vec3 lean = normalize(face + vec3(luck(cell + floor(TIME * 3.0) * 7.0) - 0.5, 0.0, luck(cell + 337.0 + floor(TIME * 3.0) * 7.0) - 0.5) * mix(0.16, 0.05, still) * (1.0 + low));
+	float hit = step(0.980, dot(lean, half_)) * step(0.982, luck(cell + 55.0 + floor(TIME * 4.0) * 13.0));
+	float glow = pow(max(dot(back, sun_to), 0.0), mix(90.0, 40.0, low)) * (0.30 + 0.45 * low);
 	float shone = clamp(hit * 0.75 + glow, 0.0, 1.0) * free * step(0.001, sun_to.y) * mix(1.0, 0.35, still);
-	col = mix(col, sun_light * vec3(1.25, 1.05, 0.95), shone / max(max(alpha, shone), 0.001));
+	col = mix(col, sun_light * mix(vec3(1.1, 1.05, 1.0), vec3(1.55, 0.92, 0.80), low), shone / max(max(alpha, shone), 0.001));
 	alpha = max(alpha, shone);
 	for (int i = 0; i < 3; i++) {                              // where a hull parts the water: a dark rim, and light on the little waves round it
 		vec2 d = at.xz - boats[i].xy;
@@ -151,6 +174,12 @@ void fragment() {
 			col = mix(col, light * vec3(0.66, 0.74, 0.72), ring * 0.8);
 			alpha = max(alpha, ring * 0.55);
 		}
+	}
+	if (rimmed > 0.0) {                                           // the numbers are those of the paint "sea" (lands/looks/beach.gd)
+		float d = max(deep + lift, 0.0);
+		float see = (1.0 - exp(-d * (1.0 + 0.7 / max(-look.y, 0.25)) * 0.5 / 4.5)) * rimmed * (1.0 - alpha);
+		col = (col * alpha + mix(vec3(0.080, 0.300, 0.300), vec3(0.016, 0.100, 0.150), smoothstep(1.5, 14.0, d)) * light * see) / max(alpha + see, 0.001);
+		alpha += see;
 	}
 	foam *= smoothstep(-0.02, 0.0, deep + lift);
 	vec3 pale = foam_tint * light * 0.95 + vec3(0.012, 0.085, 0.130) * shines;

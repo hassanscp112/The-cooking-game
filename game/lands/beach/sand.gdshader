@@ -74,7 +74,9 @@ void fragment() {
 	vec4 w = vec4(-1.0, 0.0, 0.0, 0.0);
 	if (h < 0.80 && h > -0.4) {
 		w = wash(at.xz, h, far);
-		w *= vec4(1.0, 1.0, (1.0 - c0.b) * smoothstep(-14.0, -7.0, c0.g), 1.0 - c0.b);
+		float sea_ = smoothstep(-14.0, -7.0, c0.g);              // on banks far out the waves do not run up
+		w *= vec4(1.0, sea_, (1.0 - c0.b) * sea_, (1.0 - c0.b) * sea_);
+		w.x = mix(-1.0, w.x, step(0.5, sea_));
 	}
 	float wet = max(w.y, smoothstep(0.02, -0.05, h));
 	col *= mix(vec3(1.0), wet_tint, smoothstep(0.10, 0.75, wet - bite * 0.4) * mix(1.0, 0.25, smoothstep(-0.05, -0.45, h)));
@@ -82,7 +84,7 @@ void fragment() {
 	vec3 light = from_sky(face) * f.b + from_sun(face, free) + from_fire(at, face);
 	float deep = max(-h, 0.0);
 	if (deep > 0.0 && c0.b < 0.9 && far < 160.0) {
-		light *= 1.0 - 0.13 * smoothstep(0.05, 0.4, deep) + dance(at.xz, deep) * 0.62 * free * smoothstep(160.0, 50.0, far) * (1.0 - c0.b);
+		light *= 1.0 - 0.13 * smoothstep(0.05, 0.4, deep) + dance(at.xz, deep) * 0.50 * free * smoothstep(160.0, 50.0, far) * (1.0 - c0.b);
 	}
 	col *= light;
 	if (w.x > 0.0 && h > -0.02) {

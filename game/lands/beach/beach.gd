@@ -84,7 +84,7 @@ func _shoals(mesh: Mesh, them: Array) -> void:
 		var n := _many(mm, mesh, int(s[3]), "fish", AABB(Vector3(s[0] - 14.0, -3.0, s[1] - 14.0), Vector3(28, 4, 28)))
 		n.visibility_range_end = 60.0
 		for i in int(s[3]):
-			mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * _luck.randf_range(0.7, 1.2)), Vector3(s[0], s[2], s[1])))
+			mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * _luck.randf_range(1.2, 1.9)), Vector3(s[0], s[2], s[1])))
 			mm.set_instance_color(i, Color.WHITE)
 			mm.set_instance_custom_data(i, Color(_luck.randf(), _luck.randf(), _luck.randf(), s[4]))
 
