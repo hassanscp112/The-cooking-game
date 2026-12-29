@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage
 
 from landkit import noise, unit
-from plants import Cards
+from plants import Cards, side_of
 
 K = 3                                                          # drawn so many times finer
 OLIVE = np.array([(104, 112, 58), (88, 98, 52), (122, 124, 66), (76, 86, 48), (134, 130, 74)], float)
@@ -318,8 +318,8 @@ def sheet():
 
 
 # ------------------------------------------------------------ the plants
-def reed_clump(s, pics, wide, tall, cards, seed, spread=.45):
-    """cards that stand through each other round a middle, none of them parallel"""
+def reed_clump(s, pics, wide, tall, cards, seed, spread=.45, low=False):
+    """cards that stand through each other round a middle, none of them parallel. low: one can look down on it, so they only meet at their ends"""
     g = np.random.default_rng(seed)
     k = Cards()
     for i in range(cards):
@@ -327,6 +327,9 @@ def reed_clump(s, pics, wide, tall, cards, seed, spread=.45):
         o = np.array([np.cos(a), 0, np.sin(a)])
         at = np.array([g.normal(0, spread), -.45, g.normal(0, spread)]) * [1, 1, 1]
         t = tall * g.uniform(.84, 1.06)
+        if low:
+            at, o = side_of(i, cards, 1., .3, .45)
+            at, o = at * [wide / 2, 1, wide / 2], o
         k.add(at, o * wide / 2, (g.normal(0, .12), t, g.normal(0, .12)), s.box(pics[i % len(pics)]), face=(0, 1, 0), col=(.55, 0, 0, 1), top=(1, 1, 1, 1))
     return k.got()
 

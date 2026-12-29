@@ -1,5 +1,6 @@
 // Long grass to the edge of the world. Nobody keeps a place for each tuft: a square patch of them is laid out where one looks (straw.gd), and this shader
-// asks the pictures of the land how high the ground is there and how high the grass stands. Near ones are two crossed cards, further ones low wide
+// asks the pictures of the land how high the ground is there and how high the grass stands. Near ones are two cards that meet at one end (through
+// each other they would be a cross for whoever looks down), further ones low wide
 // pictures that turn to the eye. It is drawn after everything solid and hides itself by its own depth, so the ink never draws a line round a blade.
 // Corner: VERTEX its foot in the patch, UV its place in the picture (x across, y up), UV2 luck.
 shader_type spatial;
@@ -61,17 +62,21 @@ void vertex() {
 	}
 	vec3 to = eye - foot;
 	vec2 across = normalize(vec2(to.z, -to.x));
+	vec2 middle = across * 0.5;
 	if (turns < 0.5) {
-		float a = UV2.y * 6.2831853 + (UV.x > 1.5 ? 1.5707963 : 0.0);
-		across = vec2(cos(a), sin(a));
+		float a = UV2.y * 6.2831853;
+		across = UV.x > 1.5 ? vec2(cos(a + 1.05), sin(a + 1.05)) : vec2(cos(a), sin(a));
+		middle = vec2(cos(a + 0.525), sin(a + 0.525)) * 0.433;
 	} else {                                                 // each a little its own way, or from a hill they stand in rows round the eye
 		float a = (l.x - 0.5) * 1.5 * (1.0 - even * 0.5);
 		across = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * across;
+		middle = across * 0.5;
 	}
 	float side = UV.x > 1.5 ? UV.x - 2.0 : UV.x;
 	up = UV.y;
 	float h = size.y * tall * up;
-	vec3 p = foot + vec3(across.x, 0.0, across.y) * (side - 0.5) * size.x * (tall > 0.0 ? 0.55 + 0.45 * smoothstep(0.1, 0.7, tall) : 0.0);
+	vec2 out_ = across * side - middle;
+	vec3 p = foot + vec3(out_.x, 0.0, out_.y) * size.x * (tall > 0.0 ? 0.55 + 0.45 * smoothstep(0.1, 0.7, tall) : 0.0);
 	p.y += h - 0.13;
 	// the wind comes in long waves over the plain; where one passes the grass bows and shows its pale side
 	vec2 w = foot.xz * 0.0135 - vec2(0.80, 0.34) * TIME * 0.055;

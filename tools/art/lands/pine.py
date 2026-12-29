@@ -16,7 +16,7 @@ import pine_things as things
 import tiles
 from landbuild import Land, clump, sprite
 from landkit import CELL_FAR, CELL_NEAR, FAR, NEAR, N, at, curve, join_tables, line_far, noise, rim, smax, stamp, step, strew, table, unit
-from plants import Cards, Sheet, fewer_cards, flowers, grass_tuft
+from plants import Cards, Sheet, fewer_cards, flowers, grass_tuft, side_of
 
 CC0 = '/mnt/project-files/cc0/'
 SCANS = CC0 + 'scans'
@@ -309,8 +309,7 @@ on_top = firm * step(-.05, .25, noise(q, 7, 57, 3))                 # in the hol
 def tufts(name, boxes, wide, tall, cards=2, low=.62, paint='floor'):
     k_ = Cards()
     for i in range(cards):
-        a = np.pi * i / cards + .4
-        k_.add((0, -.03, 0), np.array([np.cos(a), 0, np.sin(a)]) * wide, (0, tall, 0), boxes[i % len(boxes)], face=(0, 1, 0), col=(low, 0, 0, 1), top=(1, 1, 1, 1))
+        k_.add(*side_of(i, cards, wide, low=.03), (0, tall, 0), boxes[i % len(boxes)], face=(0, 1, 0), col=(low, 0, 0, 1), top=(1, 1, 1, 1))
     v, n, uv, c, t = k_.got()
     land.shape(name, v, n, t, paint, c, uv, kind=True)
 

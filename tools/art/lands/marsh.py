@@ -14,7 +14,7 @@ import marsh_plants as plants
 import marsh_tiles
 from landbuild import Land, sprite
 from landkit import CELL_FAR, CELL_NEAR, FAR, NEAR, N, at, curve, few, finer, join_tables, line_far, noise, rim, smax, smin, stamp, step, strew, table, unit
-from plants import Cards
+from plants import Cards, side_of
 
 T0 = time.time()
 say = lambda *a: print('%5.1f s' % (time.time() - T0), *a, flush=True)
@@ -161,8 +161,8 @@ TALL = 5.
 for i, (pics, m0, m1) in enumerate(((('reed0', 'reed1', 'reed2'), 4, 2), (('reed1', 'reed0', 'reed3'), 4, 2), (('reed3', 'reed2', 'reed1'), 3, 2))):
     cards('reed%d_0' % i, plants.reed_clump(sheet, pics, 2.5, TALL, m0, 11 + i), 'reeds')
     cards('reed%d_1' % i, plants.reed_clump(sheet, pics, 2.9, TALL, m1, 21 + i, .2), 'reeds')
-cards('rush_0', plants.reed_clump(sheet, ('rush',), 1.7, 2.1, 3, 31, .3), 'reeds')
-cards('rush_1', plants.reed_clump(sheet, ('rush',), 1.9, 2.1, 2, 32, .1), 'reeds')
+cards('rush_0', plants.reed_clump(sheet, ('rush',), 1.7, 2.1, 3, 31, low=True), 'reeds')
+cards('rush_1', plants.reed_clump(sheet, ('rush',), 1.9, 2.1, 2, 32, low=True), 'reeds')
 high = 4.75 + .8 * noise(q, 42, 121, 3) + .35 * noise(q, 9, 122, 2)
 high = high * (1 - .52 * step(-26, 2, arid)) * (1 + .14 * in_tunnel * step(12, 4, d))
 high = np.where((wet > 3) & (into > 0), high * .72, high)     # the lone tufts in the lake
@@ -209,7 +209,7 @@ cards('pads0', k_.got(), 'lily')
 k_ = Cards()
 k_.add((0, .02, -.95), (.95, 0, 0), (0, 0, 1.9), sheet.box('pads2'), face=(0, 1, 0), col=(1, 0, 0, 1))
 for i in range(2):
-    k_.add((.1, .0, .2), np.array([np.cos(i * 1.57), 0, np.sin(i * 1.57)]) * .13, (0, .24, 0), sheet.box('cup'), face=(0, 1, 0), col=(1, 0, 0, 1))
+    k_.add(*[a_ + b_ for a_, b_ in zip(side_of(i, 2, .13, low=0.), ((.1, .0, .2), 0))], (0, .24, 0), sheet.box('cup'), face=(0, 1, 0), col=(1, 0, 0, 1))
 cards('pads1', k_.got(), 'lily')
 calm = (wet > 1.0) & (into < -.8) & (isles < -1.4) & (dam < -1.4) & (bridge < .1)
 pads = strew(NEAR - 30, 1.35, calm * step(9, 3.5, -into) * step(.12, .34, noise(q, 27, 131, 3)) * .9, 18, 1.3, over=NEAR - 30)
@@ -223,8 +223,7 @@ for i in range(2):
 def tuft(name, pic, wide, tall):
     c = Cards()
     for i in range(2):
-        a = np.pi * i / 2 + .4
-        c.add((0, -.05, 0), np.array([np.cos(a), 0, np.sin(a)]) * wide, (0, tall, 0), sheet.box(pic), face=(0, 1, 0), col=(.45, 0, 0, 1), top=(1, .6, 1, 1))
+        c.add(*side_of(i, 2, wide, low=.05), (0, tall, 0), sheet.box(pic), face=(0, 1, 0), col=(.45, 0, 0, 1), top=(1, .6, 1, 1))
     cards(name, c.got(), 'grass')
 
 
@@ -346,11 +345,5 @@ land.told['water'] = 0.
 land.told['line'] = np.round(np.column_stack([WAY[:, 0], at(walk, WAY, NEAR), WAY[:, 1]]), 2).tolist()
 for name, (a_, b_) in dict(hall=HALL, plaza=(16, 4), lake=(-60, 0)).items():
     land.told['spots'][name] = [a_, float(at(walk, np.array([[a_, b_]], float), NEAR)[0]), b_]
-for c_, r_ in zip(land.crowds, land.rows):                      # how far each square reaches: by the true size of what stands there, or a hall is gone as soon as its middle lies behind one
-    if c_['cell']:
-        big_ = np.sqrt((r_[:, [0, 4, 8]] ** 2 + r_[:, [1, 5, 9]] ** 2 + r_[:, [2, 6, 10]] ** 2).max())
-        ext = max([extent[n_] for l_ in c_['lods'] for n_ in l_ if n_ != 'sprite'] + [0])
-        for one in c_['cells']:
-            one[3] = round(one[3] + max(ext - 2, 0) * float(big_), 1)
 land.save(walk)
 say('done')

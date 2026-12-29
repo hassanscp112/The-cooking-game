@@ -445,7 +445,7 @@ def inside(h, w, long, light):
 
 # ------------------------------------------------------------ boats
 def boat(long, wide, deep, prow, stern, lod, load=0, pics=None, seed=3, studs=False):
-    """lies along x, its prow at +x; y = 0 is the water"""
+    """lies along x, its prow at +x; y = 0 is the water. No pole lies in it: from above it would make crosses with the seats"""
     global g
     g = np.random.default_rng(seed)
     h = Heap()
@@ -491,8 +491,6 @@ def boat(long, wide, deep, prow, stern, lod, load=0, pics=None, seed=3, studs=Fa
             if pics and lod == 0:
                 e_ = np.array([m0, y, z]) - d * L / 2
                 h.card(e_ - [0, .16, 0], (0, 0, .2), (-.02, .34, 0), pics, (0, 1, 0)) if False else None
-    else:
-        tube(h, [[-.30 * long, top.min() + .05, .08 * wide], [.0, top.min() - .02, .05 * wide], [.34 * long, np.interp(.66, t, top) + .03, .02]], [.022, .024, .018], 5, WOOD, PALE, .6, 1.)
     return h
 
 

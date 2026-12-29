@@ -142,6 +142,7 @@ class Plot(Land):
             self.picture('shade_near_%s.png' % k, inner(s))
 
     def done(self, near):
+        self.apart(self.country.low)
         self.reaches(self.country.big)
         inner(near).astype(np.float32).tofile(self.file('heights.bin'))
         for b in self.busy:

@@ -13,7 +13,7 @@ import savanna_things as things
 import tiles
 from landbuild import Land, clump, sprite
 from landkit import CELL_FAR, CELL_NEAR, FAR, NEAR, N, at, curve, finer, join_tables, line_far, noise, rain, rim, slide, stamp, step, strew, table, thin_more, unit
-from plants import Cards, Sheet
+from plants import Cards, Sheet, side_of
 
 T0 = time.time()
 say = lambda *a: print('%5.1f s' % (time.time() - T0), *a, flush=True)
@@ -317,8 +317,7 @@ land.crowd('fallen', up(logs, .06), [['fallen_0'], ['fallen_1']], [22, 170], [1.
 def bush_(name, cell, wide, tall, cards=3, low=.5):
     k_ = Cards()
     for i in range(cards):
-        a = np.pi * i / cards + .3
-        k_.add((0, -.05, 0), np.array([np.cos(a), 0, np.sin(a)]) * wide, (0, tall, 0), box(*cell), face=(0, 1, 0), col=(low, 0, 0, 1), top=(1, 1, 1, 1))
+        k_.add(*side_of(i, cards, wide, .3, .05), (0, tall, 0), box(*cell), face=(0, 1, 0), col=(low, 0, 0, 1), top=(1, 1, 1, 1))
     v, n, uv, c, t = k_.got()
     land.shape(name, v, n, t, 'bushes', c, uv, kind=True)
 
@@ -333,8 +332,7 @@ for i, (name, much, seed) in enumerate((('thorn', .30 * step(.02, .4, noise(q, 4
 for name, cell, wide, tall in (('short', (0, 2), .42, .62), ('greens', (1, 2), .46, .62), ('reeds', (2, 2), 2.3, 1.75)):
     k_ = Cards()
     for i in range(2):
-        a = np.pi * i / 2 + .4
-        k_.add((0, -.04, 0), np.array([np.cos(a), 0, np.sin(a)]) * wide, (0, tall, 0), box(*cell), face=(0, 1, 0), col=(.42, 0, 0, 1), top=(1, 1, 1, 1))
+        k_.add(*side_of(i, 2, wide), (0, tall, 0), box(*cell), face=(0, 1, 0), col=(.42, 0, 0, 1), top=(1, 1, 1, 1))
     v, n, uv, c, t = k_.got()
     land.shape(name, v, n, t, 'reeds' if name == 'reeds' else 'low', c, uv, kind=True)
 sh = strew(NEAR - 20, 1.05, np.clip(step(1.5, 2.4, d) * step(5, 3, d) * .5 + step(.3, .7, bare) * .16 * step(34, 12, d) + .28 * under, 0, 1) * step(3.4, 4.4, rh) * step(29, 32, rp), 51, .8, over=NEAR - 20)

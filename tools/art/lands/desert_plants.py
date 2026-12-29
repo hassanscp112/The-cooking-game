@@ -3,7 +3,7 @@ Every plant is wood (tubes with bark round them) and cards with drawn twigs on t
 import numpy as np
 
 from landkit import noise, unit
-from plants import Cards, Sheet, _line, fewer_cards
+from plants import Cards, Sheet, _line, fewer_cards, side_of
 
 rot = lambda v, a: np.array([v[0] * np.cos(a) - v[1] * np.sin(a), v[0] * np.sin(a) + v[1] * np.cos(a)])
 DUSTY = [(104, 112, 78), (86, 98, 66), (122, 126, 90), (74, 86, 60)]
@@ -421,8 +421,7 @@ def brush(seed, box, many, low, wide, plain):
 def tuft(boxes, wide, tall, cards=2, low=.42):
     k = Cards()
     for i in range(cards):
-        a = np.pi * i / cards + .4
-        k.add((0, -.05, 0), np.array([np.cos(a), 0, np.sin(a)]) * wide, (0, tall, 0), boxes[i % len(boxes)], face=(0, 1, 0), col=(low, 0, 0, 1), top=(1, 1, 1, 1))
+        k.add(*side_of(i, cards, wide, low=.05), (0, tall, 0), boxes[i % len(boxes)], face=(0, 1, 0), col=(low, 0, 0, 1), top=(1, 1, 1, 1))
     return k.got()
 
 

@@ -21,12 +21,6 @@ func _init(of: Land) -> void:
 		var s := Shader.new()
 		s.code = of.ink.shader.code.replace("depth_test_disabled, ", "").replace("	ALBEDO = ink_color;", "	ALBEDO = ink_color;\n	DEPTH = textureLod(scene_depth, uv, 0.0).r * 1.01;")
 		of.ink.shader = s
-	for what: String in ["bushes", "low", "reeds", "twigs", "leaves"]:         # thin things full of holes, drawn after the ink's picture of the depth is taken: no line round every leaf
-		var m := of.mat(what)
-		var s := Shader.new()
-		s.code = m.shader.code.replace("#include \"light", "#include \"res://lands/light").replace("render_mode unshaded, ", "render_mode unshaded, blend_mix, depth_draw_always, ").replace("	ALBEDO = through_air", "	ALPHA = 1.0;\n	ALBEDO = through_air")
-		m.shader = s
-		m.render_priority = -90
 
 
 func _ready() -> void:

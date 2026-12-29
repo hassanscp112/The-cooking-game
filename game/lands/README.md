@@ -2,6 +2,8 @@
 
 One folder of tools, one builder and one look for each land. Nothing here knows about cooking, so the lands can be used for other games.
 
+**Which lands there are, how each one is made, its places, plants, edges and load: [CATALOGUE.md](CATALOGUE.md).** This page is about the tools they share.
+
 | What | Where |
 |---|---|
 | Builder of a land (Python, about 40 to 90 s) | `tools/art/lands/NAME.py`, writes `game/assets/lands/NAME/` |
@@ -9,7 +11,7 @@ One folder of tools, one builder and one look for each land. Nothing here knows 
 | Pictures of it | `game/tests/lands.tscn` |
 | Many lands side by side | `game/lands/country.gd, plot.gd`, `tools/art/lands/country.py`, see Countries |
 | Shared: the game's side | `game/lands/*.gd, *.gdshader` |
-| Shared: the tools | `tools/art/lands/landkit.py, landbuild.py, plants.py, clouds.py, tiles.py` |
+| Shared: the tools | `tools/art/lands/landkit.py, landbuild.py, plants.py, clouds.py, tiles.py`, `catalogue.py` measures built lands |
 
 Shared files belong to the snow land's thread. A new land only adds files with its own name. What it needs beyond the shared ones goes into its own
 builder, a pile of tiles of its own (`tiles.pile(...)` into `assets/lands/NAME/tiles.png`, and `tiles = "res://assets/lands/NAME/tiles.png"` in its look)
@@ -28,6 +30,7 @@ Materials it takes from `land.mat("PAINT")` in its `_ready` get the hour's light
 
 `own NAME VALUE` sets a number of the land's own script. `walk SECONDS FROM TO HIGH`: along the land's way, from one metre of it to another. `reach FROM TO`: a fineness
 that ends at FROM metres ends at TO, to see the same trees as shapes and as pictures from one spot. `lean LAND MUCH`, `cross LAND FROM_Z TO_Z`: see Borders.
+`cost STEP`: looks ahead and to both sides every STEP metres of the way and tells the least, middle and most the views cost.
 `cam X Y Z TOX TOY TOZ FOV`: a height written `+1.65` counts from the ground, and that is a person's eye. `cart X Z DEG`, `horse X Z DEG`, `who KIND X Z DEG`
 put something there to see how big it all is. `fire X Z [big]`, `weather SNOWING BLOWS` (where the land has weather), `fly SECONDS X Y Z TX TY TZ FOV [HOUR]` for films.
 `tools/art/lands/see.sh` does all this in short: `build`, `look`, `film`, `seconds` (a film as one sheet, to go through it second by second). Every `shot` prints what the view costs (draws and triangles, and those in the water's mirror).
@@ -59,6 +62,19 @@ sun (at night the moon), stars, far (metres until most is haze), mist.
 
 Tiles: snow 0, crust 1, snowrock 2, greyrock 3, darkrock 4, needles 5, spruce 6, grass 7, meadow 8, mossrock 9, cliff 10, path 11, pebbles 12, redsand 13, palesand 14,
 sandstone 15, ironstone 16, layers 17, gravel 18, palm 19, bark 20, crackmud 21, snowwood 22, wood 23 (the last two are drawn: a wood from far above).
+
+## A roof of leaves
+
+For a wood whose shade closes overhead (`rainforest`). Off for every land that says nothing about it, and then it costs one comparison. A land that wants it:
+
+- draws a picture over its near ground (`roof.png`, 512 m like the near table): red, how open the leaves are where the sun comes through (small and sharp), green, how much sky the ground under it
+  sees (the same, blurred over some metres);
+- hands it to every paint as `roof`, together with `roof_is` (1, metres the roof hangs over the ground, how much of the sky's light is left under it, metres until most is haze there) and
+  `roof_tint`, and tells them each picture how much sky the eye stands under (`eye_sky`). See `_ready` and `_process` in `rainforest/rainforest.gd`.
+
+Then ground, rock, plants, pictures of trees and water get less and greener light under it, spots of sun that wander with the leaves, and air that is darker and thicker between the trunks than
+outside. Own shaders ask `leafy(at, up)` for the sky, multiply it in with `under_leaves(sky)`, and end with `through_leaves(...)` instead of `through_air(...)`. `sun_free` knows the roof by itself.
+In the shade one sees only by the sky's light: give the look a `light.x` of about 2, or the picture turns nearly black.
 
 ## Borders: how two lands meet
 
@@ -118,11 +134,18 @@ the kitchen too, so stay under that, and give every tree three finenesses: an of
 - A tree's shape and its far picture may be two crowds, but they must have the same `cell` and the same feet, or trees vanish where one ends and the other begins. `throng.gd` goes by the square
   on the map since every crowd says its `cell`: build a land anew that was built before that. Then compare shape and picture with `reach` at three hours: the picture is easily too dark.
 - A `sprite` sheet is cut into cells of 128 dots. Anything else needs `cells = Vector2(ACROSS, DOWN)` in the look, or the trees far away lose their tops.
+- Cards that go through each other in the middle are a cross when one looks down on them, and three of them are one too: the card in line with the eye is not seen, the other two are.
+  `plants.side_of(i, cards, wide)` lets them meet at their ends, two like an open book, three like a triangle. `Land.shape(..., kind=True)` looks for it and prints `CROSS FROM ABOVE` (in a bush of many leaves that may be
+  fine: look). `Land.save` turns every small plant whose builder gave no `yaw` until it crosses no neighbour, and prints how many still do. Neither knows what a shader lays out by itself, nor things that are not cards
+  (a pole over the seats of a boat). So look straight down once at everything that lies or grows: `cam X +4 Z X +0 Z+.01 60; shot down`.
+- `gone` (no ground inside a cliff): a triangle goes only when 28 places spread over it are hidden. Ask the rock itself what it covers, not its plan, and look straight down from 75 m for holes.
 - A MultiMesh with no instances still counts its whole shape once, so `throng.gd` hides the empty ones. Numbers of triangles from before that are too high.
 - A tree made too plain too early turns into a smooth cone. Look at every fineness at the distance where it begins.
 - `strew(wide, ...)` with a width smaller than the table's used to pull everything towards the middle, up to 10 m at the rim, so plants stood on roads. Right since 2026-12-29: the tables are
   as wide as NEAR or FAR. A land built before that gets other places when it is built anew; `over=` with the old width keeps the old ones (snow.py does, because Hassan said yes to those pictures).
 - How far a crowd's square reaches is worked out in `save` from the true size of its shapes. A big thing used to vanish when its foot lay behind one's back.
+- Never change the text of a shared shader from a script (`code.replace(...)`): it fails without a word when that text changes. Plants without ink lines have a shader now, `shader = "fine"`,
+  otherwise the same as `plant`.
 - A shader line that begins with `else {` breaks this engine's include reader ("Unknown character #35"): write `} else {`.
 - The haze of the air lies on unshaded paints of others, too: far storms, birds and dust need `fog_disabled`.
 - A name of a class exists once in the whole game: `Crowd` was already taken, look with grep first.

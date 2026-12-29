@@ -13,7 +13,7 @@ import clouds
 import landkit as kit
 from landbuild import Land, clump, sprite
 from landkit import CELL_FAR, CELL_NEAR, FAR, NEAR, N, at, curve, finer, join_tables, line_far, noise, rain, rim, slide, stamp, step, strew, table, unit
-from plants import Cards
+from plants import Cards, side_of
 
 T0 = time.time()
 say = lambda *a: print('%5.1f s' % (time.time() - T0), *a, flush=True)
@@ -328,8 +328,7 @@ lies_far = np.dstack([woodred, woodgreen, snow, step(1.15, 1.6, sf + .5 * noise(
 def tuft(name, boxes, wide, tall, paint, cards=2, low_=.45, sway_=1.):
     k = Cards()
     for i in range(cards):
-        a = np.pi * i / cards + .4
-        k.add((0, -.04, 0), np.array([np.cos(a), 0, np.sin(a)]) * wide, (0, tall, 0), boxes[i % len(boxes)], face=(0, 1, 0), col=(low_, 0, .5, 1), top=(1, sway_, .5, 1))
+        k.add(*side_of(i, cards, wide), (0, tall, 0), boxes[i % len(boxes)], face=(0, 1, 0), col=(low_, 0, .5, 1), top=(1, sway_, .5, 1))
     v, n, uv, c, t = k.got()
     land.shape(name, v, n, t, paint, c, uv, kind=True)
 
@@ -346,10 +345,9 @@ v, n, uv, c, t = k.got()
 land.shape('fern', v, n, t, 'dry', c, uv, kind=True)
 tuft('sasa', B('sasa', 2), .46, .78, 'sasa', 2)
 for i in range(2):                                             # near: blades, and every plume on a card of its own
-    k, e = Cards(), np.random.default_rng(50 + i)
+    k, e = Cards(), np.random.default_rng((103, 72)[i])              # with these no plume crosses the blades, seen from above
     for j in range(2):
-        a = np.pi * j / 2 + .4 + i
-        k.add((0, -.04, 0), np.array([np.cos(a), 0, np.sin(a)]) * .72, (0, 1.35, 0), box['susuki2'], face=(0, 1, 0), col=(.4, 0, .5, 1), top=(1, 1.2, .5, 1))
+        k.add(*side_of(j, 2, .72, .4 + i), (0, 1.35, 0), box['susuki2'], face=(0, 1, 0), col=(.4, 0, .5, 1), top=(1, 1.2, .5, 1))
     for j in range(4 + i):
         a, r, b = 2.4 * j + e.uniform(0, 1), .10 + .05 * j, e.normal(.5, .55)
         o, w_ = np.array([np.cos(a) * r, e.uniform(1.00, 1.42), np.sin(a) * r]), np.array([np.cos(b), 0, np.sin(b)]) * .27
