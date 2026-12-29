@@ -18,6 +18,8 @@ uniform float hidden = 0.0;                                  // how much of it a
 uniform float climbs = 0.62;                                 // how fast the haze over the edge of the world thins out
 uniform vec4 lights = vec4(0.0);                             // northern lights: how strong they are, and from which direction (x, z)
 uniform sampler2D puffs : filter_nearest, repeat_enable, hint_default_transparent;      // which way a cloud faces (r: sideways, g: up), how deep one looks into it (b), how much of it there is (a)
+uniform sampler2D puffs_next : filter_nearest, repeat_enable, hint_default_transparent;      // the clouds of the land one is coming to
+uniform float next_much = 0.0;
 uniform sampler2D horizon : filter_nearest, repeat_enable, hint_default_transparent;      // how far a mountain is (r), which way it faces (g), its snow (b), there (a)
 uniform sampler2D grit : filter_linear_mipmap, repeat_enable;
 uniform vec3 far_rock = vec3(0.3);
@@ -47,6 +49,15 @@ void fragment() {
 	vec3 col = mix(low, top, pow(clamp(way.y / climbs, 0.0, 1.0), 0.55) * smoothstep(-0.02, 0.10, way.y));
 	float around = atan(way.z, way.x) / TAU;
 	vec4 c = textureLod(puffs, vec2(around + drift, 1.0 - clamp(up / 1.5708, 0.002, 0.998)), 0.0);
+	if (next_much > 0.0) {                                     // heap by heap and not see-through: a ragged edge wanders over the sky, thin clouds go first
+		vec4 d = textureLod(puffs_next, vec2(around + drift, 1.0 - clamp(up / 1.5708, 0.002, 0.998)), 0.0);
+		vec2 on = vec2((around + drift) * 7.0, up * 1.6);
+		float rag = smoothstep(0.195, 0.255, textureLod(grit, on * 0.5, 5.0).g * 0.55 + textureLod(grit, on * 1.7, 4.0).g * 0.37 + textureLod(grit, on * 5.0, 3.0).g * 0.08);
+		rag = mix(0.06, 0.94, rag);
+		c.a *= step(next_much, rag * 0.75 + c.a * 0.25);
+		d.a *= step(rag, next_much);
+		c = d.a > c.a ? d : c;
+	}
 	c.a *= smoothstep(-0.01, 0.06, way.y);
 	if (stars > 0.01) {
 		float s = sin(turned);
