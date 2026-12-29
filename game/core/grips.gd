@@ -25,7 +25,7 @@ static var _tips := {}
 static func handle(card: Dictionary, near: Vector3) -> Dictionary:
 	var win := {}
 	var least := INF
-	if card.has("palm"):                                         # food lies in the open hand
+	if card.has("palm") or card.has("left") and _far(card.grips[-1], near) > 0.05 and absf(near.x) < card.grips[-1].edge.x:      # food lies in the open hand, and a tray on it
 		return win
 	for g: Dictionary in card.grips:
 		var b := _bar(g)
@@ -34,7 +34,7 @@ static func handle(card: Dictionary, near: Vector3) -> Dictionary:
 			if d < least:
 				least = d
 				win = b
-	if win and card.grips.any(func(g: Dictionary) -> bool: return g.has("edge") and (card.has("ends") or absf(near.y - float(g.y)) < 0.08) and _far(g, near) < least - 0.05):      # a hand at the edge of a board or a tray isn't at its handle
+	if win and card.grips.any(func(g: Dictionary) -> bool: return g.has("edge") and absf(near.y - float(g.y)) < 0.08 and _far(g, near) < least - 0.05):      # a hand at the edge of a board or a tray isn't at its handle
 		return {}
 	return win
 
@@ -160,7 +160,7 @@ static func best(card: Dictionary, side: float, near: Vector3, arm: Vector3) -> 
 			least = d
 			win = g
 	var b := _bar(win) if not card.has("palm") else {}
-	return _held(b, tip(card, b), side, near, arm.normalized(), Vector3.UP) if b else _place(win, side, near, arm, card.has("ends"))
+	return _held(b, tip(card, b), side, near, arm.normalized(), Vector3.UP) if b else _place(win, side, near, arm)
 
 
 ## The same question for picking something up from where it lies: the hand comes from above and the arm stays straight.
@@ -288,8 +288,7 @@ static func _far(g: Dictionary, p: Vector3) -> float:
 	return 0.0
 
 
-## `asked`: at just that edge, because the other hand is at the one across from it
-static func _place(g: Dictionary, s: float, near: Vector3, arm: Vector3, asked := false) -> Transform3D:
+static func _place(g: Dictionary, s: float, near: Vector3, arm: Vector3) -> Transform3D:
 	var flat := Vector3(arm.x, 0, arm.z).normalized()
 	if flat.is_zero_approx():
 		flat = Vector3.BACK
@@ -330,9 +329,9 @@ static func _place(g: Dictionary, s: float, near: Vector3, arm: Vector3, asked :
 	var n := Vector3.ZERO
 	var least := INF
 	for m: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:      # the nearest edge, better one on your side
-		if m.dot(flat) < -0.35 and not asked:                      # not the far one
+		if m.dot(flat) < -0.35:                      # not the far one
 			continue
-		var d := absf(m.x) * h.x + absf(m.z) * h.y - m.dot(p) - (0.0 if asked else 0.12 * m.dot(flat))
+		var d := absf(m.x) * h.x + absf(m.z) * h.y - m.dot(p) - 0.12 * m.dot(flat)
 		if d < least:
 			least = d
 			n = m
@@ -346,22 +345,9 @@ static func _place(g: Dictionary, s: float, near: Vector3, arm: Vector3, asked :
 	return _at(Basis(Vector3.UP.cross(z), Vector3.UP, z), p - n * 0.035, Vector3(0, -0.0185, -0.048))
 
 
-## Flat under the edge that is nearest: the palm looks up, the fingers point to the middle. The other hold is for lifting it off a table
-static func beneath(card: Dictionary, side: float, near: Vector3, arm: Vector3) -> Transform3D:
-	var h: Vector2 = card.ends
-	var n := Vector3(signf(near.x), 0, 0) if absf(near.x) / h.x > absf(near.z) / h.y else Vector3(0, 0, signf(near.z))
-	var c := Vector3(n.x * (card.grips[-1].edge as Vector2).x, 0, clampf(near.z, -0.05, 0.05)) if n.x != 0.0 else Vector3(clampf(near.x, -0.05, 0.05), 0, n.z * h.y)
-	var z := (n + Vector3(arm.x, 0, arm.z).normalized() * 0.4).normalized()
-	return _at(Basis(Vector3.DOWN.cross(z), Vector3.DOWN, z), c - n * 0.045, Vector3(0, -0.020, -0.030))
-
-
-## Flat under one of its sides, near the corner towards you, and the arm comes straight from you. `out`: from the middle to that side, `back`: to the end
-## that is nearer to you, `arm`: from there to you
-static func borne(card: Dictionary, out: Vector3, back: Vector3, arm: Vector3) -> Transform3D:
-	var h: Vector2 = card.ends
-	var wide := absf(out.x) * h.x + absf(out.z) * h.y
-	var z := (arm + out * 0.25).normalized()
-	return _at(Basis(Vector3.DOWN.cross(z), Vector3.DOWN, z), out * (wide - 0.050) + back * 0.13, Vector3(0, -0.020, -0.030))
+## The open hand flat under a tray, the palm up. `at`: where on its underside the middle of the palm is, `arm`: from there to the elbow, level
+static func borne(at: Vector3, arm: Vector3) -> Transform3D:
+	return _at(Basis(Vector3.DOWN.cross(arm), Vector3.DOWN, arm), at, Vector3(0, -0.020, -0.030))
 
 
 static func _at(b: Basis, c: Vector3, palm_spot: Vector3) -> Transform3D:

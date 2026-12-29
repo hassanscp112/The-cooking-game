@@ -124,7 +124,8 @@ func _left(k: String) -> void:
 		h.aim = eye * at * h.grip
 		h.squeeze = 1.0
 		await get_tree().process_frame
-	await HandShots.take(main, out.path_join("%s-left.png" % k), ["eyes", "left", "right"], 1)
+	if not check:
+		await HandShots.take(main, out.path_join("%s-left.png" % k), ["eyes", "left", "right"], 1)
 	_say(k, "left")
 	main.kitchen.release(h)
 	main.kitchen.flat = f

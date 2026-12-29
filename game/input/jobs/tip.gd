@@ -2,10 +2,9 @@ extends HandJob
 ## What you gathered goes where you point, all of it with one press. It slides off the knife over its edge, a hand turns over,
 ## and a whole cutting board leans until everything on it has slid into the pot. On the table the pile is laid down.
 ## A short press does all of it; if you keep pressing and let go, the rest stays.
+## A tray is never tipped: it waits in the left hand, and the right one takes things off it, see side_tray.gd.
 ## Onto a tray it all goes the same way: together, where you point, or where there is most room when a push of the knife meant the tray.
 
-const SLOW := 0.15               # metres a second at most, while you keep a tray tilted
-const SLOW_LEAN := 0.26
 const RIM := 0.10                # this high over the rim: the fall is worth seeing
 
 var _v: Item                     # the pot, or null: the table
@@ -23,8 +22,7 @@ var _order: Array[Item] = []     # a hand: who falls first
 var _all := 1.0
 var _blade := Vector3.FORWARD
 var _rng := RandomNumberGenerator.new()
-var _pressed := false            # the button is still down
-var _aside := NAN                # through the handle of the pot on the tripod, so far to the side. NAN: over its far side, as over any other pot
+var _on := Vector3.ZERO          # that place seen from the tray, if it is in your other hand
 var whole := false               # it goes on to the end, however long you have been pressing
 
 
@@ -37,11 +35,11 @@ func title() -> String:
 
 
 func _board(it: Item) -> bool:
-	return it.card.has("tray") and it.cargo and (not it.card.has("takes") or _food_on(it)) and not it.cargo.any(func(o: Item) -> bool: return o.is_vessel())      # nobody tips a tray of full glasses, or soup and onions together
+	return it.card.has("tray") and not it.card.has("takes") and it.cargo and not it.cargo.any(func(o: Item) -> bool: return o.is_vessel())      # nobody tips a tray of full glasses, or soup and onions together
 
 
-static func _food_on(it: Item) -> bool:                      # else there is nothing to tip: a knife stays on the tray
-	return it.cargo.any(func(o: Item) -> bool: return o is Food or not it.card.has("takes"))
+func on_tray() -> bool:
+	return true
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
@@ -51,6 +49,10 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if not full and not _board(held) or hit.is_empty():
 		return null
 	var it := hit.collider as Item
+	if it and (Heap.in_hand(it) or Heap.in_hand(it.inside)):      # on the tray in your other hand
+		_v = it if Heap.in_hand(it) else it.inside
+		_aim = hit.position
+		return _v if full else null
 	var v: Item = it if it and it.is_vessel() else f.cook.kitchen.vessel_at(hit.position, held)
 	if v and v != held and v.round_part() > 0.05:
 		if v.round_part() < 0.06:                                # a kettle: nothing falls in there
@@ -118,7 +120,7 @@ func _pose() -> Transform3D:
 		var right := _blade.cross(Vector3.UP)
 		return Transform3D(b, c + Vector3.UP * ((RIM if _v and not _flat() else 0.05) + 0.05 * minf(1.0, _lean)) - right * 0.035 * minf(1.0, _lean) - b * (it.card.solid[0].box as Vector3))
 	if it.card.has("two"):
-		return _over_near_edge(it) if is_nan(_aside) else _through_its_handle(it)
+		return _over_near_edge(it)
 	var p := c + Vector3.UP * (RIM + 0.03 if _v and not _flat() else 0.085)
 	p += f.cook.facing().x * 0.04
 	var level := f._turned(p, false)
@@ -132,9 +134,7 @@ func _pose() -> Transform3D:
 func _over_near_edge(it: Item) -> Transform3D:
 	var to := f.cook.facing().z
 	var level := f._turned(_middle(), true)
-	var hands := f.hand().use.origin - f.other().use.origin      # the edge between your hands: a tray may be held at its ends or at its sides
-	var edge := level.z if it.card.has("ends") and absf(hands.x) > absf(hands.z) else level.x
-	edge = edge if edge.dot(to) > 0.0 else -edge
+	var edge := level.x if level.x.dot(to) > 0.0 else -level.x
 	level = Basis(Vector3.UP, edge.signed_angle_to(to, Vector3.UP) * 0.7) * level      # its long edge almost straight in front of you
 	var lean := 0.25 + _lean
 	var b := Basis(Vector3.UP.cross(to).normalized(), lean) * level
@@ -143,30 +143,6 @@ func _over_near_edge(it: Item) -> Transform3D:
 	var back := 0.05 if _flat() else _v.round_part() * 0.25      # behind the bow a big pot hangs from
 	var t := Transform3D(b, _middle() + Vector3.UP * 0.05 - to * back - b * (level.inverse() * to * lip + Vector3.UP * half.y))
 	return f.nearer_to_you(it, t) if _v and _v.card.has("hangs") else t      # the tripod's back pole
-
-
-## The narrow side of the tray goes through the handle the pot hangs from. Its near edge stays over the pot before the handle, and so do both arms
-func _through_its_handle(it: Item) -> Transform3D:
-	var g := f.gate(_v)
-	var s := signf(f.hand().use.origin.z * f.hand().side)
-	var level := Basis(-s * g.basis.z, Vector3.UP, s * g.basis.x)
-	var b := Basis(g.basis.x, 0.12 + _lean) * level
-	return Transform3D(b, g * Vector3(_aside, 0.055, 0.020) - b * Vector3(-s * (it.card.tray as Vector3).x, (it.card.tray as Vector3).y, 0))
-
-
-## for that both hands go under it. Is it held at its handles, then it turns on them
-func _bear(it: Item) -> void:
-	var r := f.hand() if f.hand().side > 0.0 else f.other()
-	var ends := absf(r.use.origin.x) > absf(r.use.origin.z)
-	var s := 1.0 if ends else signf(r.use.origin.z)
-	var g := f.gate(_v)
-	var me := g.affine_inverse() * f.cook.head
-	var turn := 0.0 if _aside * me.x < 0.0 else clampf(atan2(me.x, me.z), -0.5, 0.5)      # where you stand: the arms come from there, but not over the ladle
-	var back := Vector3(-s * cos(turn), 0, s * sin(turn))
-	var grips: Array[Transform3D] = []
-	for h in f.cook.hands:
-		grips.append(Grips.borne(it.card, Vector3(0, 0, s * h.side), Vector3(-s, 0, 0), back))
-	f.bear(it, grips, 0.45 if ends else 0.30, ends)
 
 
 func _set_out() -> void:
@@ -180,10 +156,6 @@ func hover(_dt: float) -> Variant:
 	if _flat():
 		_spot = _room_on(_v, _aim)
 	_set_out()
-	var it := f.hand().held
-	_aside = f.gate_free(_v, not is_nan(_aside)) if it and it.card.has("ends") and f.other().held == it else NAN
-	if not is_nan(_aside) and not f.bears(it):
-		_bear(it)
 	if f.hand().held and f.hand().held.card.has("two"):      # only the button pours, never the way there
 		for o in f.hand().held.cargo:
 			o._slide = 0.0
@@ -197,9 +169,9 @@ func begin(on: Item, at: Vector3) -> void:
 	_spot = _aim if _v == null else _room_on(_v, Vector3.INF if at == _v.global_position else at) if _flat() else at
 	if _v:
 		_heap().used(_v)
+		_on = _v.global_transform.affine_inverse() * _spot
 	_t = 0.0
 	whole = false
-	_pressed = true
 	_done = false
 	_lean = 0.0
 	_slid = 0.0
@@ -232,7 +204,9 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		_done = true
 		return f.hand().aim
 	_t += dt
-	var there := it.global_position.distance_to(_pose().origin) < 0.07 or _t > (0.45 if is_nan(_aside) else 1.6)      # through the handle it takes the long way
+	if Heap.in_hand(_v):                                       # it goes where you go
+		_spot = _v.global_transform * _on
+	var there := it.global_position.distance_to(_pose().origin) < 0.07 or _t > 0.45
 	if _done:
 		_lean = move_toward(_lean, 0.0, dt * 5.0)
 		if it.card.has("two"):                                # what was sliding stops at once, it doesn't fall in afterwards
@@ -240,13 +214,8 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 				o._slide = 0.0
 	elif it.card.has("two"):
 		if there or _lean > 0.0:
-			if it.card.has("takes") and _pressed and not whole:      # as long as you press, heap after heap, slowly enough to stop in between. A click does it at once
-				_lean = lerpf(_lean, SLOW_LEAN + (0.0 if is_nan(_aside) else 0.13), 1.0 - exp(-8.0 * dt))
-				for o in it.cargo:
-					o._slide = minf(o._slide, SLOW)
-			else:
-				_lean = minf(1.12 if is_nan(_aside) else 0.63, _lean + dt * (1.5 + maxf(0.0, drag.y) * 10.0))
-		if not _food_on(it):
+			_lean = minf(1.12, _lean + dt * (1.5 + maxf(0.0, drag.y) * 10.0))
+		if it.cargo.is_empty():
 			_rest += dt                                        # it stays up there until you have seen them fall in
 		if it.cargo.size() < _left:
 			_left = it.cargo.size()
@@ -300,7 +269,10 @@ func _out_of_the_hand(it: Item, dt: float) -> void:
 		var h := f.hand()
 		var v := _fall(it, Vector3.DOWN * 0.2)
 		f.cook.kitchen.release(h)
-		it.fly(v, Vector3(_rng.randfn(), 0, _rng.randfn()) * 3.0)
+		if Heap.in_hand(_v):
+			_heap().drop(it, v, _v)
+		else:
+			it.fly(v, Vector3(_rng.randfn(), 0, _rng.randfn()) * 3.0)
 		h.squeeze = 0.0
 		_done = true
 
@@ -320,11 +292,10 @@ func _fall(o: Item, v: Vector3) -> Vector3:
 
 func busy() -> bool:
 	var it := f.hand().held
-	return it != null and (not _done or it.card.has("two") and (it.cargo or it.card.has("ends")) and _lean > 0.02)      # an empty tray too gets level over the pot first, or it would whip past the ladle
+	return it != null and (not _done or it.card.has("two") and it.cargo and _lean > 0.02)
 
 
 ## a long press stops where you let go
 func end(_moved: float, seconds: float) -> void:
-	_pressed = false
 	if seconds > 0.45 and not whole:
 		_done = true

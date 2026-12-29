@@ -116,6 +116,9 @@ var _after_low := 0.0
 var _place := Transform3D()
 var _place_for := Vector3.INF
 var _place_ok := false
+var _more: HandJob               # tray_more.gd
+var _bed := Transform3D()       # where it comes to lie on the tray in the left hand, seen from the tray
+var _lays := false               # it goes down there
 var _foot := {}
 var _ready := 0.0
 var _left := 0.0                 # how much the left hand helps
@@ -123,6 +126,7 @@ var _spin := 0.0                 # how fast you turn round, radians a second
 var _yaw := 0.0
 var _joined := 0                 # frames until the free hand lets go of the handle again, see both()
 var _bare := false               # this job is done with an empty hand
+var tray := SideTray.new()       # the tray in the left hand
 
 
 ## how high a hand carries its thing
@@ -148,11 +152,14 @@ class Rest:
 
 
 func _init() -> void:
+	tray.f = self
 	for n in ResourceLoader.list_directory("res://input/jobs"):
 		if n.ends_with(".gd"):
 			var j: HandJob = load("res://input/jobs/" + n).new()
 			j.f = self
 			jobs.append(j)
+			if n.begins_with("tray_more"):
+				_more = j
 			if j.either():
 				_either.append(j)
 	var end := jobs.filter(func(j: HandJob) -> bool: return j.last())
@@ -223,6 +230,7 @@ func frame(dt: float) -> void:
 	_t += dt
 	if not by_finger:
 		at = view_size * 0.5
+	tray.turn(dt)
 	var h := hand()
 	if h.held == null and state not in [FREE, TAKING] and not (state == WORK and _bare):      # a friend took it out of your hand
 		_let_go_left()
@@ -291,6 +299,12 @@ func frame(dt: float) -> void:
 			_carry(dt, wait if wait != null else _in_hand(dt, h), _soon(h, 0.27 + 0.04 * h.held.mass))
 			if down:
 				_use()
+			elif tray.pot:
+				if tray.goes_on():
+					done.many = true
+					_take_too(tray.next)
+				else:
+					tray.enough()
 		OUT:
 			_hold_out(dt)
 			if up:
@@ -372,7 +386,7 @@ func frame(dt: float) -> void:
 	_left_hand(dt)
 	if not is_instance_valid(over):                          # used up while it was worked on
 		over = null
-	_light(over if hover and not working() and state != TAKING and over != hand().held and over != other().held and (_job == null or _job.lights()) else null)
+	_light(tray.next if hover and job == "add" and state == CARRY and tray.next else over if hover and not working() and state != TAKING and over != hand().held and over != other().held and (_job == null or _job.lights()) else null)
 	_after_work()
 
 
@@ -413,7 +427,7 @@ func _turn(dt: float) -> void:
 	var c := cook
 	if working():
 		var goal := _job.work_at() if state == WORK else _vessel.global_position + Vector3.UP * maxf(0.12, cook.kitchen.rim_of(_vessel) - _vessel.global_position.y - 0.08)
-		c.lean_to = goal
+		c.lean_to = goal if not (state == WORK and SideTray.is_one(over) and over == tray.held()) else Vector3.INF      # it would only draw back from you
 		_after_near = _job.near() if state == WORK else 0.5
 		c.lean_near = _after_near
 		_after_low = _job.low() if state == WORK else 0.0
@@ -441,6 +455,8 @@ func _turn(dt: float) -> void:
 		var away := Vector2(_after.x - c.place.x, _after.z - c.place.y).length() > 1.5
 		if look.length() > 0.004 or walk != Vector2.ZERO or away:       # you stay bent over the pot until you look away
 			_after = Vector3.INF
+		if tray.pot or over and over.inside and over.inside == tray.held() or state == PUTTING and _lays:      # the tray is right before you, and would only come along
+			far = false
 		c.lean_to = (_place.origin if state == PUTTING else over.global_position if state == TAKING and over else _spot) if far and _spot != Vector3.INF else Vector3.INF
 		if _after != Vector3.INF:
 			c.lean_near = _after_near
@@ -544,6 +560,12 @@ func _find() -> Dictionary:
 	var own := _own()
 	var hit := _space().intersect_ray(PhysicsRayQueryParameters3D.create(a, a + n * 3.0, SEE, own))
 	var big: Item = hit.collider if hit and hit.collider is Item else null
+	if hand().held is RoofPart:                             # what is still missing up there is only an outline, and yet you point at it
+		return (cook.kitchen.get_node("Journey") as Journey).pointed(a, n, hit)
+	if Journey.on and hit and hand().held == null and (big == null or big is RoofPart):
+		var part := (cook.kitchen.get_node("Journey") as Journey).meant(big as RoofPart, hit.position)
+		if part and part != big:
+			return {collider = part, position = hit.position, normal = Vector3.UP}
 	if hand().held or big and not big.card.has("tray") and not big.is_vessel():
 		return hit
 	var soup := cook.kitchen.get_node_or_null("Liquids") as Liquids
@@ -569,9 +591,20 @@ func _find() -> Dictionary:
 		var i := _space().get_rest_info(s)
 		if i:
 			var o := instance_from_id(i.collider_id)
-			if o is Item and not (big and big.is_vessel() and i.point.y < cook.kitchen.rim_of(big)):
+			var beside: bool = big != null and o is Item and (o.card.has("tray") or o.card.has("two")) and o.inside != big and not (big.card.has("tray") and Heap.lies_on(o, big))      # a board next to the tray you point at is as big as that: you mean the tray
+			if o is Item and not beside and not (big and big.is_vessel() and i.point.y < cook.kitchen.rim_of(big)):
 				return {collider = o, position = i.point, normal = i.normal}
+	if big == null and hit and Journey.on:
+		var one := _journey_piece(hit.position)
+		if one:
+			return {collider = one, position = hit.position, normal = Vector3.UP}
 	return hit
+
+
+## a stone, stick or handful of leaves for the first fire that lies right there
+func _journey_piece(p: Vector3) -> FirePiece:
+	var fire := (cook.kitchen.get_node("Journey") as Journey).fire
+	return fire.beside(p) if fire else null
 
 
 func _near(p: Vector3) -> bool:
@@ -616,6 +649,10 @@ func _see() -> void:
 		_job = null
 		_with = lead
 		_aim_throw(hand().held)
+		return
+	_with = lead
+	if tray.see():
+		_touch(null)
 		return
 	var it: Item = _hit.collider if _hit and _hit.collider is Item else null
 	var held := hand().held
@@ -689,7 +726,7 @@ func _see() -> void:
 		if it and it.card.has("bulk"):                         # a heap of nuts goes with its bowl
 			var full := cook.kitchen.vessel_at(it.global_position, it)
 			it = full if full else it
-		if it and not it.card.has("hangs") and not it.card.has("fixed") and _near(it.global_position):
+		if it and not it.card.has("hangs") and not it.card.has("fixed") and _near(_hit.position if it is RoofPart else it.global_position):
 			over = it
 			_spot = _hit.position
 			job = "take"
@@ -717,6 +754,8 @@ func _see() -> void:
 			it = _hit.collider.gives(_hit.position)
 		if (it == null or not _could_take(it)) and not back:
 			it = _find_small()
+			if it == null and held is FirePiece:                 # one more stick for the other hand: they are thin, and lie close together
+				it = _journey_piece(p)
 		if it and it.card.has("bulk"):
 			var full := cook.kitchen.vessel_at(it.global_position, it)
 			it = full if full else it
@@ -774,7 +813,7 @@ func _see_vessel(held: Item, it: Item, p: Vector3) -> bool:
 	var v: Item = null
 	if it:
 		v = it if it.is_vessel() else cook.kitchen.vessel_at(p, held)
-	if v == null or v == held or v == hand().held or v == other().held:
+	if v == null or v == held or v == hand().held or v == other().held or SideTray.is_one(held):      # nobody pours a whole tray into a pot
 		return false
 	if Hollow.of(v) == null and (_pair() or not Frying.fries(held) and (cook.kitchen.get_node("Liquids") as Liquids).pours(held)):      # nobody pours tea or soup over the bread. A pan gives its food away
 		return false
@@ -798,7 +837,7 @@ func _see_vessel(held: Item, it: Item, p: Vector3) -> bool:
 
 ## the free hand can have it: no table of its own, nothing for both hands
 func _could_take(it: Item) -> bool:
-	return is_instance_valid(it) and one_free() and it != hand().held and it != other().held and not it.card.has("tray") and not it.card.has("two") and not it.card.has("hangs") and not it is Dough and _near(it.global_position)
+	return is_instance_valid(it) and one_free() and it != hand().held and it != other().held and (not it.card.has("tray") or it.card.has("left")) and not it.card.has("two") and not it.card.has("hangs") and not it is Dough and _near(it.global_position)
 
 
 ## a small thing right under the point, also when something else is in the other hand
@@ -1020,7 +1059,7 @@ func _idle(dt: float) -> void:
 	var f := cook.global_frame().affine_inverse()
 	var lure := Transform3D()
 	_lure_age += dt
-	if over and job == "take" and hover:
+	if over and job == "take" and hover and not over.card.has("left"):      # that one the other hand takes
 		if h.reach_to != over or _lure_age > 0.25:               # not every frame anew: a phone would feel it
 			_lure_age = 0.0
 			_choose_grip(h, over)
@@ -1126,6 +1165,8 @@ func _held_ready(it: Item, g: Transform3D, side: float) -> Transform3D:
 	var arm := _arm(p, side)
 	var inv := _lies(it, g, side, p, false).inverse()
 	var on := it.use_grip(side, g, inv * arm)
+	if it.card.has("left"):
+		return on
 	var win := on
 	var least := INF
 	for one: float in [1.0, -1.0]:
@@ -1171,7 +1212,7 @@ func _both_come_to(it: Item) -> Array:
 		var off := wrapf(atan2(-x.z, x.x), -PI / 4.0, PI / 4.0)
 		var quarter := PI / 2.0 * (1.0 if off > 0.0 else -1.0)
 		turns = [0.0, off, off - quarter, off + quarter]
-		dear = 1.0 if it.card.has("ends") else 0.6
+		dear = 0.6
 	for turn: float in turns:
 		var b := Basis(Vector3.UP, turn) * t.basis
 		var as_ := Transform3D(b, mid - b * it.shapes_middle())
@@ -1179,7 +1220,7 @@ func _both_come_to(it: Item) -> Array:
 		var cost := dear * absf(turn)
 		for h in cook.hands:
 			var arm := _arm(mid + across * h.side * minf(it.wide(), 0.25), h.side)
-			var g := it.easy_grip(h.side, _at_side(it, h.side, as_), b.inverse() * arm, as_)
+			var g := it.easy_grip(h.side, it.shapes_middle() + as_.basis.inverse() * across * h.side * it.wide(), b.inverse() * arm, as_)
 			cost += _awkward(as_ * g, h.side, mid, arm)
 			got.append(g)
 		var line: Vector3 = b * (got[0].origin - got[1].origin)
@@ -1201,16 +1242,6 @@ static func _awkward(at_: Transform3D, side: float, mid: Vector3, arm: Vector3) 
 	var back := (at_ * Hand.PALM - mid).dot(-to)              # behind the thing, seen from you
 	var over_ := -at_.basis.y.dot(Vector3.UP.cross(to)) * side      # the thumb turned down and the palm outwards
 	return maxf(0.0, at_.basis.z.angle_to(arm) - 0.70) / 0.5 + 2.0 * maxf(0.0, over_ - 0.45) + 2.0 * maxf(0.0, -at_.basis.y.dot(to) - 0.25) + maxf(0.0, back - 0.020) / 0.06
-
-
-## Where a hand at this side of you takes hold of something for both hands, in its own space. A card with `ends` (half its length and depth, to where the
-## hands go) has four sides: always two that lie opposite each other, however you stand to it, and the hands meet in no corner
-func _at_side(it: Item, side: float, t: Transform3D) -> Vector3:
-	var way := t.basis.inverse() * cook.facing().x * side
-	if not it.card.has("ends"):
-		return it.shapes_middle() + way * it.wide()
-	var ends: Vector2 = it.card.ends
-	return Vector3(signf(way.x) * ends.x, 0.03, 0) if absf(way.x) * 1.7 > absf(way.z) else Vector3(0, 0.02, signf(way.z) * ends.y)
 
 
 const TUCK := Vector3(0, -0.06, 0.24)
@@ -1240,7 +1271,9 @@ func _begin() -> void:
 func _take_too(it: Item) -> void:
 	var has := hand().held
 	var n := 1 - lead
-	if _fills(it, has):
+	if it.card.has("left") or has.card.has("left"):          # the tray is always in the left one
+		n = 1 if it.card.has("left") else 0
+	elif _fills(it, has):
 		n = 0
 	elif _fills(has, it):
 		n = 1
@@ -1256,7 +1289,11 @@ func _fills(a: Item, b: Item) -> bool:
 
 
 func _start_take(it: Item) -> void:
+	if it.inside and SideTray.is_one(it.inside):
+		tray.took(it)
 	over = it
+	if it.card.has("left"):
+		_lead_with(1)
 	it.remove_meta("aside")
 	_spot = it.global_position if _spot == Vector3.INF else _spot
 	_pick_spot = _spot
@@ -1268,6 +1305,7 @@ func _start_take(it: Item) -> void:
 		var o := other()
 		o.reach_to = it
 		_long = maxf(_long, 0.26)
+	_long *= tray.haste()
 
 
 func _take(dt: float) -> void:
@@ -1304,13 +1342,21 @@ func _take(dt: float) -> void:
 		cook.kitchen.shift(o, too, secs, true)
 		_was_held[1 - lead] = it
 		_r.set_to(f.affine_inverse() * _as_if)
+	elif it.card.has("left"):                                 # it stays level, and the hand goes under it
+		_r.set_to(f.affine_inverse() * it.global_transform)
+		secs = 0.30
 	else:
 		_r.set_to(f.affine_inverse() * (h.aim * turns.affine_inverse()))
-	cook.kitchen.shift(h, turns, secs, true)
+	cook.kitchen.shift(h, turns, secs, not it.card.has("left"))
 	_place_for = Vector3.INF
 	_foot = {}
 	_dwell = 0.0
 	done.take = true
+	if tray.pot:                                             # off the tray and straight into the pot
+		_place = tray.place_in()
+		_start_put()
+		_long *= tray.haste()
+		return
 	_go(OUT if grip else CARRY)
 
 
@@ -1335,7 +1381,7 @@ func _swap() -> void:
 		_go(CARRY)
 		Sfx.play("grab", hand().held.global_position, 0.25, 1.25)
 		Sfx.buzz(10)
-	elif one_free():
+	elif one_free() and not hand().held.card.has("left"):
 		_pass()
 		_lead_with(1 - lead)
 		_go(CARRY)
@@ -1420,6 +1466,8 @@ func _match_grip() -> void:
 	if it and not it.card.has("two") and state == WORK and (_job.pace() <= 0.0 or _job.as_taken()):      # just taken and at once at work, like a pan that is tossed: it has to be exactly where the job says, so it turns in the hand afterwards
 		return
 	_on_top = top
+	if it and it.card.has("left"):                             # the hand stays under it until it goes down, see _start_put
+		return
 	if it and not it.card.has("two"):
 		var h := hand()
 		if top:
@@ -1477,6 +1525,8 @@ func _turned(p: Vector3, flat: bool, h := hand()) -> Basis:
 
 ## the same for a hand with this side that has it by `g`, or is going to
 func _lies(it: Item, g: Transform3D, side: float, p: Vector3, flat: bool, level := false) -> Basis:
+	if it.card.has("left"):
+		return SideTray.lies(g, cook.facing() if flat else Basis(Vector3.UP, tray.yaw))
 	var deg: Vector3 = it.card.get("lay" if flat else "carry", Vector3.ZERO)
 	if side < 0.0 and not flat:                              # the left hand is the right one in a mirror
 		deg *= Vector3(1, -1, -1)
@@ -1509,6 +1559,9 @@ func _lies(it: Item, g: Transform3D, side: float, p: Vector3, flat: bool, level 
 ## the quiet place low in the picture where a thing waits until you use it
 func _in_hand(dt: float, h: Hand) -> Transform3D:
 	var it := h.held
+	if it is RoofPart and it.hoop():                          # taller than you are
+		var on_way: Transform3D = it.carried(cook, hand(), dt if h == hand() else 0.0)
+		return it.off_eyes(cook, on_way, _clear_of(dt, h, on_way))
 	var k := _rests[h.number]
 	var v := cook.facing() * Basis(Vector3.RIGHT, cook.pitch * 0.72)
 	var w := it.wide()
@@ -1529,6 +1582,11 @@ func _in_hand(dt: float, h: Hand) -> Transform3D:
 		spot.x -= 0.09
 	spot.x *= h.side
 	var p := cook.head + v * spot
+	if it is FirePiece and it.card.has("two"):               # you stoop for it, and then the ground is close: it goes further out before you, not up into your face
+		var down := clampf(cook.head.y - p.y, 0.0, maxf(0.10, cook.head.y - 0.20))
+		p = cook.head + cook.facing() * Vector3(0, 0, -sqrt(maxf(0.05, spot.length_squared() - down * down))) + Vector3.DOWN * down
+	if it.card.has("left"):
+		p = tray.pose().origin
 	var b := _turned(p, false, h)
 	var above := 1.0 - smoothstep(it.wide(), it.wide() + 0.22 + cook.stride.v.length() * 0.12, cook.kitchen.table_gap(Vector2(p.x, p.z)))
 	var top := cook.kitchen.top_at(Vector2(p.x, p.z))
@@ -1564,7 +1622,8 @@ func _in_hand(dt: float, h: Hand) -> Transform3D:
 				p.y += maxf(0.0, cook.kitchen.rim_of(o) + 0.03 - minf(tip.y, butt.y - 0.02)) * by
 	# the middle of what you see goes there, not the thing's own zero point
 	p -= b * _middle(it, h)
-	if not it.card.has("two"):                                # a long thing is held at its end: no hand goes back behind the body for that
+	p.y += tray.lifts(it, Transform3D(b, p), h.use)
+	if not it.card.has("two") and not it.card.has("left"):    # a long thing is held at its end: no hand goes back behind the body for that
 		var z := cook.facing().z
 		p -= z * maxf(0.0, (p + b * h.use.origin - cook.head).dot(z) + 0.30)
 	return _clear_of(dt, h, Transform3D(b, p))
@@ -1586,22 +1645,17 @@ func _clear_of(dt: float, h: Hand, t: Transform3D) -> Transform3D:
 	if it and k.foot.get("of") != it:
 		k.foot = {of = it, shapes = _outline(it)}
 		k.aside = 0
-	var level := it == null or it.card.has("two") and not it.card.has("tips") or it.is_vessel() or not it.cargo.is_empty() or cook.kitchen.ask("pours", it)      # nothing to put up, or it would run out
-	var end_on := it != null and it.card.has("ends") and absf(h.use.origin.x) < absf(h.use.origin.z)      # one end of it is at your belly already, and so are both hands
+	var level := it == null or it.card.has("left") or it.card.has("two") and not it.card.has("tips") or it.is_vessel() or not it.cargo.is_empty() or cook.kitchen.ask("pours", it)      # nothing to put up, or it would run out
 	var ahead := cook.stride.v * 0.10                        # where you will be when the hand has got there
 	var go := Vector3(ahead.x, 0, ahead.y)
 	k.since += dt
-	if _lift_for > 0.0 and it and it.card.has("ends"):        # on its way over a ladle: where it is going stays as it is
-		k.since = 0.0
-		k.gives = k.gives.lerp(ASIDE[k.aside], 1.0 - exp(-dt / EASE))
-		return _aside(h, t, k.gives)
 	var best := k.aside
 	var least := _touches(h, _aside(h, t, ASIDE[k.aside]), go)
 	if least > 0 or k.aside > 0 and k.since > 0.25:           # it is in something, or it looks now and then whether it may go back
 		k.since = 0.0
 		var until := ASIDE.size() if least > 0 else 1             # back all the way or not at all: in between it would swing through what it avoids
 		for i in until:
-			if i == k.aside or level and ASIDE[i].z > 0.0 or end_on and ASIDE[i].x > 0.5:
+			if i == k.aside or level and ASIDE[i].z > 0.0:
 				continue
 			var n := _touches(h, _aside(h, t, ASIDE[i]), go, 0.05 if i < k.aside and least == 0 else 0.0)      # back only when there is plenty of room, or it would go to and fro
 			if n < least or n == 0 and i < best:
@@ -1626,6 +1680,11 @@ const AHEAD := 0.09              # seconds it looks ahead, so that it can go cal
 ## The last word, when everything else has moved the hand: whatever you do, it stops at the wall. _clear_of() sees to it that this is rarely needed.
 ## It sees a wall coming, also when you turn round, and is out of the way by then. Only if that was too late it goes at once
 func _kept_out(dt: float, h: Hand, t: Transform3D) -> Transform3D:
+	var out := _off_things(dt, h, t)
+	return (h.held as RoofPart).off_eyes(cook, t, out) if h.held is RoofPart else out
+
+
+func _off_things(dt: float, h: Hand, t: Transform3D) -> Transform3D:
 	var k := _rests[h.number]
 	if h.held and k.foot.get("of") != h.held:
 		k.foot = {of = h.held, shapes = _outline(h.held)}
@@ -1694,7 +1753,10 @@ func _from_aside() -> void:
 		return
 	var f := cook.global_frame()
 	var t := _swing(f * _r.x, h.side)
-	_r.moved_to(f.affine_inverse() * _aside(h, t, k.off) * t.affine_inverse() * f * _r.x)
+	var held := _aside(h, t, k.off)
+	if h.held is RoofPart:
+		held = (h.held as RoofPart).off_eyes(cook, t, held)
+	_r.moved_to(f.affine_inverse() * held * t.affine_inverse() * f * _r.x)
 	k.off = Vector4()
 
 
@@ -1967,7 +2029,7 @@ func _aside(h: Hand, t: Transform3D, w: Vector4) -> Transform3D:
 ## how many of its outlines are in something solid there. The hand counts too
 func _touches(h: Hand, t: Transform3D, go: Vector3, more := 0.0) -> int:
 	var q := PhysicsShapeQueryParameters3D.new()
-	q.collision_mask = 1 | Item.LAYER | Item.CARRIED if h.held and h.held.card.has("ends") else 1 if h.held or h == hand() else 1 | Item.LAYER        # the hand that has nothing to do doesn't hang in a sack either, and a tray draws back from the ladle in a pot
+	q.collision_mask = 1 if h.held or h == hand() else 1 | Item.LAYER        # the hand that has nothing to do doesn't hang in a sack either
 	q.margin = NEAR + more
 	var n := 0
 	var own := _own()
@@ -1987,22 +2049,6 @@ func _touches(h: Hand, t: Transform3D, go: Vector3, more := 0.0) -> int:
 	if _space().intersect_shape(q, 1):
 		n += 1
 	var at := q.transform.origin
-	if h.held and h.held.card.has("ends"):                   # both hands and both wrists of whoever carries a tray
-		for g: Hand in [hand(), other()]:
-			var grip_ := t * g.use.origin
-			var shoulder := cook.head + cook.facing() * Vector3(g.side * 0.19, -0.26, 0.0)
-			for along: float in [0.0, 0.10]:
-				q.transform.origin = grip_ + (shoulder - grip_).normalized() * along + go
-				if _space().intersect_shape(q, 1):
-					n += 1
-			if g.shown.origin.distance_to(grip_) < 0.6:          # and where the forearm really is: under the tray it goes down and outwards first
-				for along: float in [0.08, 0.17]:
-					q.transform.origin = grip_ + g.shown.basis.z.normalized() * along + go
-					if _space().intersect_shape(q, 1):
-						n += 1
-			q.transform.origin = grip_ + cook.facing() * Vector3(g.side * 0.12, 0.0, 0.03) + go      # or will be, once it hangs at rest there: elbow out
-			if _space().intersect_shape(q, 1):
-				n += 1
 	var tip := t * h.held.shapes_middle() * 2.0 - t * h.use.origin if h.held else at      # about where its other end is
 	var far := (tip if tip.distance_squared_to(cook.head) > at.distance_squared_to(cook.head) else at) + go
 	var from := cook.place + Vector2(cook.facing().x.x, cook.facing().x.z) * h.side * 0.12       # the arm too: the whole way from your shoulder
@@ -2047,178 +2093,9 @@ func _carry(dt: float, goal: Transform3D, time: float, loose := false) -> void:
 	var h := hand()
 	h.squeeze = 1.0
 	h.reach_to = null
-	var in_gate := false
-	if h.held.card.has("ends"):
-		var by := _by_the_gate(h.held, goal)
-		in_gate = by[1]                                          # it knows its way there
-		var past: Transform3D = by[0] if in_gate else _over_what_sticks_out(dt, h.held, by[0])
-		time = maxf(time, 0.55) if past != goal else time     # calmly: faster it shoots past and comes back into the ladle
-		goal = past
 	_r.follow(f.affine_inverse() * goal, time, dt, loose)
 	var t := _swing(f * _r.x, h.side)
-	_place_hands(t if in_gate else _kept_out(dt, h, t) if state == CARRY and not _posing or state == HURL else _pushed(dt, h, t))
-
-
-var _lift := 0.0                 # so high a tray is taken past a ladle that leans in a pot, and how much longer that counts, seconds
-var _lift_for := 0.0
-var _plan := 0.0
-var _grazes := 0.0              # so often it touches a post that way
-var _lift_from := Transform3D()  # where that began
-var _first := 0                  # and which way first: 0 straight there, 1 to the side, 2 towards you or away from you
-
-## A tray on its way to `goal` with a ladle between: first up, then across, then down again. Else the ladle would go through your arm.
-## Lined up first it often fits past without going up, and between a tripod's poles there is more room further down
-func _over_what_sticks_out(dt: float, it: Item, goal: Transform3D) -> Transform3D:
-	var now := it.global_transform.orthonormalized()
-	var way := goal.origin - now.origin
-	_lift_for -= dt
-	_plan -= dt
-	if _plan <= 0.0 and Vector2(way.x, way.z).length() > 0.06 and way.length() < 1.2 and _ladles_about(now.origin.lerp(goal.origin, 0.5)):
-		_plan = 0.06                                              # now and then is enough, a phone feels it
-		var least := INF
-		var best := [0.26, 0]
-		var free := nearer_to_you(it, goal)
-		for up: float in [0.0, 0.08, 0.14, 0.20, 0.26] if _lift_for <= 0.0 else []:
-			var high := _high(it, now, goal, up)
-			var from := Transform3D(now.basis, Vector3(now.origin.x, high.origin.y, now.origin.z))
-			for first in 3:
-				var posts := _past(it, now, free, 0, least) if up == 0.0 and first == 0 else _past(it, from, high, first, least)
-				if posts < least:
-					least = posts
-					best = [up, first]
-				if least == 0.0:
-					break
-			if least == 0.0:
-				break
-		if _lift_for > 0.0:                                      # said once for each way: on, till it can go straight there
-			_lift_for = 0.10 if _past(it, now, free, 0, INF) > _grazes else _lift_for
-		elif best[0] > 0.0 or best[1] > 0:
-			_lift = maxf(now.origin.y, goal.origin.y) + float(best[0])
-			_lift_from = now
-			_first = best[1]
-			_grazes = least if least < INF else 0.0
-			_lift_for = 0.10
-	if _lift_for <= 0.0:
-		return goal
-	var t := _high(it, now, goal, _lift - maxf(now.origin.y, goal.origin.y))
-	if now.origin.y < _lift - 0.03:                           # not across before it is high enough
-		t.origin.x = _lift_from.origin.x                      # where it was, not where it is: a goal that runs along with the hand makes it overshoot
-		t.origin.z = _lift_from.origin.z
-		t = nearer_to_you(it, t)
-	elif _first > 0:
-		var corner := _corner(_lift_from.origin, t.origin, _first)
-		var side := cook.facing().x if _first == 1 else cook.facing().z
-		if absf((now.origin - corner).dot(side)) > 0.05:
-			t.origin = Vector3(corner.x, _lift, corner.z)
-	return t
-
-
-const OVER_RIM := 0.084            # so high over the pot's rim it goes through
-const GATE := 0.30                # metres before that handle nothing of a tray is in it any more
-
-## The pot on the tripod hangs from a handle that stands over it like a gate, and the narrow side of a tray fits through it. There neither chain nor poles are in
-## the way, and both arms stay before it. Where that is: x along the handle, z towards you, its middle as high as the rim
-func gate(v: Item) -> Transform3D:
-	var z := v.global_basis.z
-	z = Vector3(z.x, 0, z.z).normalized()
-	if z.dot(Vector3(cook.place.x, 0, cook.place.y) - v.global_position) < 0.0:
-		z = -z
-	return Transform3D(Basis(Vector3.UP.cross(z), Vector3.UP, z), Vector3(v.global_position.x, cook.kitchen.rim_of(v), v.global_position.z))
-
-
-## Can you use it from where you stand, or is a pole there? NAN: no. Else so far to the side the tray goes, away from a ladle that leans there
-func gate_free(v: Item, was := false) -> float:
-	if v.kind != "cauldron":
-		return NAN
-	var g := gate(v)
-	var inv := g.affine_inverse()
-	var me := inv * Vector3(cook.place.x, v.global_position.y, cook.place.y)
-	if me.z < Vector2(me.x, me.z).length() * (0.68 if was else 0.76):
-		return NAN
-	if not was and hand().held and _in_a_post(hand().held, g * Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(0.0, OVER_RIM, GATE))):
-		return NAN
-	var aside := 0.0
-	for o: Item in v.cargo:                                     # a ladle that leans in it
-		if o is Food or not o.card.has("solid") or not (o.card.solid[-1] as Dictionary).has("bar"):
-			continue
-		var t := inv * o.global_transform
-		var a: Vector3 = t * (o.card.solid[-1].bar as Vector3)
-		var b: Vector3 = t * (o.card.solid[-1].to as Vector3)
-		var p := a.lerp(b, clampf((0.04 - a.y) / (b.y - a.y), 0.0, 1.0)) if absf(b.y - a.y) > 0.01 else a
-		if p.z < -0.05 or p.z > 0.7 or p.y > 0.10:
-			continue
-		if absf(p.x) < 0.205:
-			return NAN
-		if absf(p.x) < 0.30:
-			aside = -0.015 * signf(p.x)
-	return aside
-
-
-## On the way in a tray first lines up before that handle and then goes straight through. On the way out it comes straight out before it goes anywhere else.
-## Gives back where to go now, and whether nothing else has a say in it
-func _by_the_gate(it: Item, goal: Transform3D) -> Array:
-	for v: Item in cook.kitchen.of("cauldron"):
-		var g := gate(v)
-		var inv := g.affine_inverse()
-		var now := inv * it.global_transform.orthonormalized()
-		var to := inv * goal
-		var is_in := _in_the_gate(now, 0.12)
-		if to.origin.z < 0.06 and to.origin.y < 0.18 and _in_the_gate(to, 0.05):
-			if is_in and now.origin.z - to.origin.z < 0.06:
-				return [goal, true]
-			var up := to.basis.y.cross(Vector3.UP)                   # level and a bit higher on the way, so the hands get over the rim
-			var level := Transform3D(Basis(up.normalized(), to.basis.y.angle_to(Vector3.UP)) * to.basis if up.length() > 0.001 else to.basis, Vector3(to.origin.x, OVER_RIM, to.origin.z))
-			var off := Vector2(now.origin.x - to.origin.x, now.origin.y - OVER_RIM).length() + 0.3 * now.basis.get_rotation_quaternion().angle_to(level.basis.get_rotation_quaternion())
-			if is_in or off < 0.04:
-				return [g * level, true]
-			level.origin.z = GATE
-			return [g * level, false]
-		var stays := state == CARRY and bears(it) and _faces(v, g)      # it stays before the handle till you turn or walk away: between pot, ladle and poles there is no better place for it
-		if is_in or stays:
-			var x := Vector3(0, 0, signf(now.basis.x.z))
-			var before := Vector3(clampf(now.origin.x, -0.03, 0.03), OVER_RIM + 0.01, GATE + 0.04)
-			return [g * Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), before), is_in or now.origin.distance_to(before) < 0.12]
-		if _borne and state == CARRY and Vector2(now.origin.x, now.origin.z).length() < 0.62:
-			return [goal, false]                                   # still beside the pot
-	if _borne and state == CARRY and (it.global_position.distance_to(goal.origin) > 0.10 or it.global_basis.orthonormalized().get_rotation_quaternion().angle_to(goal.basis.get_rotation_quaternion()) > 0.25):
-		return [goal, false]                                       # or still on its way back to you: turned round now, one hand would end up behind you
-	if _borne and state == CARRY:
-		var was := _borne
-		var same := bears(it)
-		_borne = {}
-		if same:
-			for h in cook.hands:
-				cook.kitchen.shift(h, was.before[h.number], was.secs, was.turns)
-	return [goal, false]
-
-
-var _borne := {}                 # a tray that lies on both hands now, and how it was held before: away from the pot it is held like that again
-
-func _faces(v: Item, g: Transform3D) -> bool:
-	var me := Vector3(cook.place.x - v.global_position.x, 0, cook.place.y - v.global_position.z)
-	return me.length() < 1.15 and me.dot(g.basis.z) > me.length() * 0.68 and cook.facing().z.dot(g.basis.z) > 0.5
-
-
-## does it lie on both hands already?
-func bears(it: Item) -> bool:
-	return not _borne.is_empty() and _borne.of == it and cook.hands.all(func(h: Hand) -> bool: return h.held == it and h.use.is_equal_approx(_borne.now[h.number]))
-
-
-func bear(it: Item, grips: Array[Transform3D], secs: float, turns: bool) -> void:
-	_borne = {of = it, before = [cook.hands[0].use, cook.hands[1].use], now = grips, secs = secs, turns = turns}
-	for h in cook.hands:
-		cook.kitchen.shift(h, grips[h.number], secs, turns)
-
-
-static func _in_the_gate(t: Transform3D, wide: float) -> bool:
-	return absf(t.origin.x) < wide and absf(t.origin.z) < GATE and t.origin.y > -0.05 and t.origin.y < 0.25 and absf(t.basis.x.z) > 0.5 * Vector2(t.basis.x.x, t.basis.x.z).length()
-
-
-## Over `goal`, this much higher. So high up a tripod's poles are closer together: then nearer to you, till nothing of it is in one
-func _high(it: Item, now: Transform3D, goal: Transform3D, up: float) -> Transform3D:
-	var t := goal
-	t.origin.y = maxf(now.origin.y, goal.origin.y) + up
-	return nearer_to_you(it, t)
+	_place_hands(_kept_out(dt, h, t) if state == CARRY and not _posing or state == HURL else _pushed(dt, h, t))
 
 
 func nearer_to_you(it: Item, t: Transform3D) -> Transform3D:
@@ -2229,35 +2106,11 @@ func nearer_to_you(it: Item, t: Transform3D) -> Transform3D:
 	return t
 
 
-func _corner(from: Vector3, to: Vector3, first: int) -> Vector3:
-	var side := cook.facing().x if first == 1 else cook.facing().z
-	return from + side * (to - from).dot(side)
-
-
-## INF: a ladle is in the way. Else how often it touches something that stands there for good. More than `most` doesn't matter
-func _past(it: Item, now: Transform3D, goal: Transform3D, first: int, most: float) -> float:
-	var corner := _corner(now.origin, goal.origin, first)
-	var turn := now.origin.distance_to(corner) / maxf(0.01, now.origin.distance_to(corner) + corner.distance_to(goal.origin)) if first > 0 else 0.0
-	var posts := 0.0
-	for i in 10:                                               # close enough together that no handle fits between two of them
-		var along := 0.08 + 0.095 * i
-		var t := now.interpolate_with(goal, along)
-		if first > 0:
-			t.origin = now.origin.lerp(corner, along / turn) if along < turn else corner.lerp(goal.origin, (along - turn) / maxf(0.01, 1.0 - turn))
-		if _on_a_ladle(t):
-			return INF
-		posts += float(i % 2 == 1 and _in_a_post(it, t))
-		if posts >= most:
-			return INF
-	return posts
-
-
 ## would it be in anything that stands there for good?
 func _in_a_post(it: Item, t: Transform3D) -> bool:
 	if _flat_box == null:
 		_flat_box = BoxShape3D.new()
-	var ends: Vector2 = it.card.ends if it.card.has("ends") else Vector2(it.wide(), it.wide())
-	_flat_box.size = Vector3(ends.x * 2.0 + 0.03, 0.05, ends.y * 2.0 + 0.02)
+	_flat_box.size = Vector3(it.wide() * 2.0 + 0.03, 0.05, it.wide() * 2.0 + 0.02)
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.collision_mask = 1
 	q.margin = 0.02
@@ -2271,42 +2124,6 @@ func _in_a_post(it: Item, t: Transform3D) -> bool:
 
 
 var _flat_box: BoxShape3D
-var _by_ladle: PhysicsShapeQueryParameters3D
-
-
-## does anything lean or stand in a pot round here? Mostly not, and then nobody has to look for a way
-func _ladles_about(p: Vector3) -> bool:
-	if _palm == null:
-		_palm = SphereShape3D.new()
-		_palm.radius = 0.05
-	if _round_here == null:
-		_round_here = SphereShape3D.new()
-		_round_here.radius = 0.80
-	_by_ladle = PhysicsShapeQueryParameters3D.new()
-	_by_ladle.collision_mask = Item.CARRIED
-	_by_ladle.exclude = _own()
-	_by_ladle.margin = 0.03
-	_by_ladle.shape = _round_here
-	_by_ladle.transform.origin = p
-	var any := not _space().intersect_shape(_by_ladle, 1).is_empty()
-	_by_ladle.shape = _palm
-	return any
-
-
-var _round_here: SphereShape3D
-
-
-func _on_a_ladle(t: Transform3D) -> bool:
-	for g: Hand in [hand(), other()]:
-		var palm := t * g.use.origin
-		var back := (cook.shoulder(g.side) - palm).normalized()   # the arm finds its way past it by itself, see Hand._round()
-		for along: float in [0.0, 0.08, 0.17]:
-			_by_ladle.transform.origin = palm + back * along
-			if _space().intersect_shape(_by_ladle, 1):
-				return true
-	return false
-
-
 ## Your body's weight in the hands: they lag when you start, swing when you stop and bob with your steps. A full bowl leans, and slops
 func _swing(t: Transform3D, side: float) -> Transform3D:
 	if _felt <= 0.0:
@@ -2355,6 +2172,9 @@ func _use() -> void:
 	match job:
 		"take":
 			_take_too(over)
+		"add":
+			tray.start(over)
+			_take_too(tray.next)
 		"pour":
 			_vessel = over
 			_tip = 0.0
@@ -2378,6 +2198,13 @@ func _hold_out(dt: float) -> void:
 	if far > 0.07:
 		_moved = maxf(_moved, far)
 	var goal := cook.global_frame() * _r.x
+	if _fresh and _t > 0.30 and tray.held() and hand().number == 0 and tray.on():      # you keep pressing on the tray: a handful
+		var next := tray.more(it)
+		if next:
+			over = next
+			_job = _more
+			_start_job()
+			return
 	if second() and job in ["put", "offer", "throw", "swap", "take"]:
 		var pair := _pair()                                    # you keep pressing: the one is poured into the other
 		if pair:
@@ -2505,6 +2332,7 @@ func _start_put() -> void:
 	var far := Vector2(now.origin.x - _place.origin.x, now.origin.z - _place.origin.z).length()
 	_long = clampf(0.15 + now.origin.distance_to(_place.origin) * 0.34 + hand().held.mass * 0.02, 0.19, 0.40)
 	_arch = minf(0.11, far * 0.30)
+	_lays = tray.gets(hand().held) and tray.pot == null
 	_go(PUTTING)
 	_on_top = true
 	var h := hand()
@@ -2513,13 +2341,21 @@ func _start_put() -> void:
 		return
 	# As it was taken, only backwards: if it has to lie the wrong way round for your arm, it turns in the hand on the way down, not the hand round it
 	var near := _place * (h.held.shapes_middle() if h.held.card.has("palm") else h.use * Hand.PALM)
+	if h.held.card.has("left"):
+		_long = maxf(_long, 0.36)
+		cook.kitchen.shift(h, h.held.easy_grip(h.side, Vector3.ZERO, _place.basis.inverse() * _arm(_place.origin, h.side), _place), _long * 0.95)
+		return
 	_turns_in_hand(h, _place.affine_inverse() * _comes_to(h, h.held, _place, near)[0], _long * 1.05)
 
 
 func _put(dt: float) -> void:
 	var s := clampf(_t / _long, 0.0, 1.0)
+	if _lays and tray.held():
+		_place = tray.held().global_transform * _bed
 	var goal := _place
 	goal.origin.y += _arch * 16.0 * s * s * (1.0 - s) * (1.0 - s)      # over things, and then straight down
+	if hand().held.card.has("left"):                          # the hand has to come out from under it first
+		goal.origin.y += 0.11 * (1.0 - smoothstep(0.5, 1.0, s))
 	var f := cook.global_frame()
 	hand().squeeze = 1.0
 	_r.reach(f.affine_inverse() * goal, _long - _t + dt, dt)
@@ -2529,6 +2365,14 @@ func _put(dt: float) -> void:
 		hand().turned()
 		var it := hand().held
 		it.follow(0.0)
+		if _lays and tray.held():
+			var with: Array[Item] = it.cargo.filter(func(o: Item) -> bool: return not o.afloat)
+			cook.kitchen.release(hand())
+			(cook.kitchen.get_node("Cuts").heap as Heap).lay(tray.held(), it, _bed, with)
+			hand().squeeze = 0.0
+			done.put = true
+			_go(FREE)
+			return
 		_let_go_left()
 		cook.kitchen.release(hand())
 		it.laid = Item.near_ground(_place.origin, LOW)
@@ -2583,6 +2427,12 @@ func _find_place(anywhere := false) -> void:
 		return
 	_place_for = _spot
 	var it := hand().held
+	if tray.gets(it):
+		_place_for = Vector3.INF                               # that one moves about with you
+		_bed = tray.seat_for(it, _spot)
+		_place = over.global_transform * _bed
+		_place_ok = true
+		return
 	var home: Variant = cook.kitchen.home_for(it, _hit)
 	if home != null:
 		_place = home
@@ -2917,6 +2767,16 @@ func _left_hand(dt: float) -> void:
 		_l.set_to(f.affine_inverse() * o.aim)
 		_l_does = "hold"
 		return
+	var own: Variant = _job.second(dt) if state == WORK and o.held else null
+	if own != null:                                            # a thing in each hand, and both do the work
+		if _l_does != "second":
+			_l_does = "second"
+			_l.turn_to()
+		o.squeeze = 1.0
+		o.reach_to = null
+		_l.reach(f.affine_inverse() * (own[0] as Transform3D), maxf(own[1], dt), dt)
+		o.aim = _pushed(dt, o, (f * _l.x).orthonormalized()) * o.leads()
+		return
 	if o.held:                                                 # it has a thing of its own, and keeps it
 		var there := _meet != null and state == WORK
 		if there != (_l_does == "meet"):
@@ -2965,6 +2825,8 @@ func _left_hand(dt: float) -> void:
 	if does != _l_does:
 		_l_does = does
 		_l.turn_to()
+	if does == "rest" and o.number == 0:
+		goal.origin = tray.up_and_out(goal.origin, dt)
 	if within > 0.0:
 		_l.reach(f.affine_inverse() * goal, within, dt)
 	elif does == "take":

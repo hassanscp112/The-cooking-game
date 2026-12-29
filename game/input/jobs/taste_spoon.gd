@@ -30,6 +30,10 @@ func _tasting() -> Tasting:
 	return Tasting.at(f.cook.kitchen)
 
 
+func on_tray() -> bool:
+	return true
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held == null or held.kind != "tasting_spoon" or _tasting() == null:
 		_busy = false

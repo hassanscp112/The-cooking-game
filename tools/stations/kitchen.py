@@ -44,7 +44,7 @@ def knives():
         for j in range(m):
             a, b = rows[j][i], rows[j + 1][i]
             q = [a, b, b + UP * .030, a + UP * .030]
-            p.add(q, [[0, 1, 2, 3]] if s == 0 else [[3, 2, 1, 0]], [[(0, 0), (.2, 0), (.2, .03), (0, .03)]] if s == 0 else [[(0, .03), (.2, .03), (.2, 0), (0, 0)]], 'rind', tone=.5)
+            p.add(q, [[3, 2, 1, 0]] if s == 0 else [[0, 1, 2, 3]], [[(0, .03), (.2, .03), (.2, 0), (0, 0)]] if s == 0 else [[(0, 0), (.2, 0), (.2, .03), (0, .03)]], 'rind', tone=.5)
     for j, down in ((0, True), (m, False)):                  # the sawn ends
         ring = list(rows[j]) + [rows[j][-1] + UP * .030, rows[j][0] + UP * .030]
         lid(p, ring, 'oak', down=not down, tone=.55)

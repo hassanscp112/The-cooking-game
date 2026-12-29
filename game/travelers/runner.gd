@@ -168,6 +168,8 @@ func _perch(on: Transform3D, dt: float) -> void:
 		if h.held == null and h.mood == "rest":
 			var knee := transform * puppet.bones.transform * on_knee(s).origin
 			h.aim = Transform3D(_hand_turn(basis * Vector3(-k * 0.22, -0.32, -1), basis * Vector3(-k * 0.15, -1, 0.2)), knee)
+			if cook.lap.is_valid():
+				h.aim = cook.lap.call(k)
 		puppet.hand[s] = Transform3D(Basis(), (transform * puppet.bones.transform).affine_inverse() * h.shown.origin)
 		puppet.elbow[s] = Vector3(k * 0.45, -1.0, 0.05)
 		if h.elbow != Vector3.ZERO:                                        # its own arms are not seen, only the cape lies on them: it goes part of the way with the arm one sees, or it slips off the shoulder

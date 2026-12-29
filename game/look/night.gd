@@ -323,7 +323,7 @@ func _process(dt: float) -> void:
 	var f := 0.90 + 0.06 * sin(t * 2.1) + 0.04 * sin(t * 5.3 + 1.0) + 0.05 * sin(t * 11.0 + 3.0 * sin(t * 1.7))
 	f *= now.fire * Clearing.fire_glow()
 	fire.light_energy = 2.2 * f
-	var g: float = now.fire * CAMP * (0.90 + 0.07 * sin(t * 1.9 + 2.0) + 0.04 * sin(t * 4.7) + 0.05 * sin(t * 10.3 + 3.0 * sin(t * 1.5 + 1.0))) if camp_at.y > -10.0 else 0.0
+	var g: float = now.fire * CAMP * (0.90 + 0.07 * sin(t * 1.9 + 2.0) + 0.04 * sin(t * 4.7) + 0.05 * sin(t * 10.3 + 3.0 * sin(t * 1.5 + 1.0))) if camp_at.y > -10.0 and Clearing.fire != Vector2.ZERO else 0.0
 	camp.light_energy = 2.2 * g
 	_camp = g / maxf(f, 0.01)
 	var all := people.duplicate()

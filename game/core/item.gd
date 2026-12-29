@@ -120,15 +120,17 @@ func shapes_middle() -> Vector3:
 func use_grip(side: float, was: Transform3D, arm: Vector3) -> Transform3D:
 	if card.has("palm"):
 		return Grips.under(card, side, was.origin, arm)
+	if card.has("left"):                                       # off the table the hand lies flat under it
+		return SideTray.hold(arm)
 	if Grips.handle(card, was.origin):
 		return Grips.best(card, side, was.origin, arm)
-	if card.has("ends"):                                       # off the table the hands go under its edge
-		return Grips.beneath(card, side, was.origin, arm)
 	return was
 
 
 ## the same, but for the moment it is picked up or put down, lying as `at`
 func easy_grip(side: float, near: Vector3, arm: Vector3, at := global_transform) -> Transform3D:
+	if card.has("left"):
+		near = SideTray.rim(arm)
 	return Grips.easy(card, side, near, arm, at.basis.inverse() * Vector3.UP)
 
 
@@ -195,6 +197,7 @@ func shelve(on: bool) -> void:
 
 
 var shelved := false
+var on_the_road := false                      # it lies on a cart that rolls, see journey.gd: that says where it is
 
 
 func unload() -> void:
@@ -213,8 +216,8 @@ func settle() -> void:
 	shelved = shelved and not led
 	collision_layer = 0 if afloat and by_spoon else CARRIED if led else LAYER
 	collision_mask = 0 if led else 1 | LAYER
-	var still := led or shelved or not mine()
-	var way_ := RigidBody3D.FREEZE_MODE_STATIC if shelved else RigidBody3D.FREEZE_MODE_KINEMATIC      # what nobody took yet costs the physics nothing
+	var still := led or shelved or on_the_road or not mine()
+	var way_ := RigidBody3D.FREEZE_MODE_STATIC if shelved or on_the_road else RigidBody3D.FREEZE_MODE_KINEMATIC      # what nobody took yet costs the physics nothing
 	if freeze_mode != way_ and not _own_freeze():
 		freeze_mode = way_
 	if shelved and _dozes():
@@ -230,7 +233,7 @@ func settle() -> void:
 			angular_velocity = Vector3.ZERO
 			_last_v = Vector3.ZERO
 			sleeping = false
-	var by_hand := led and (mine() or afloat)                # drawn exactly where the hand is, every frame
+	var by_hand := on_the_road or led and (mine() or afloat)                # drawn exactly where the hand is, every frame
 	var way := Node.PHYSICS_INTERPOLATION_MODE_OFF if by_hand else Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 	if physics_interpolation_mode != way:
 		physics_interpolation_mode = way
@@ -393,7 +396,8 @@ func follow(dt: float) -> void:
 
 func fill(things: Array[Item]) -> void:
 	for o in things:
-		cargo.append(o)
+		if not o in cargo:
+			cargo.append(o)
 		o.inside = self
 		o.seat = global_transform.affine_inverse() * o.global_transform
 		o._slid = 0.0
@@ -455,7 +459,12 @@ func _over_lip(p: Vector3, o: Item) -> bool:
 
 ## what lay on top of the food comes down flat onto the wood once that is gone
 func _sinks(o: Item, dt: float) -> void:
-	var up := o.seat.basis * (o.home.basis.inverse() * Vector3.UP).normalized()
+	var lies := (o.home.basis.inverse() * Vector3.UP).normalized()
+	var axis_ := lies.abs().max_axis_index()
+	if absf(lies[axis_]) < 0.9:                              # a knife leans in its rack: here it lies on the flat of its blade
+		lies = Vector3.ZERO
+		lies[axis_] = signf((o.seat.basis.inverse() * Vector3.UP)[axis_])
+	var up := o.seat.basis * lies
 	var axis := up.cross(Vector3.UP)
 	var b := o.seat.basis
 	if axis.length() > 0.001:

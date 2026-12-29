@@ -31,6 +31,8 @@ var bones: HorseBones
 var pace := 1.25                                  # metres a second
 var ground := func(_p: Vector3) -> float: return 0.0
 var watch := Callable()                           # gives the place it looks at, or null
+var led := Callable()                             # something else says where it is while this is there: led(dt) sets position, yaw, speed and _turning. See travel/travel.gd
+var reined := false                               # it is before a cart: it looks where it goes, and the collar holds its blanket
 var nose := Callable()                            # gives the place its nose wants to be at, or null
 var low := 0.0                                    # how low it carries its head: 0 as usual, 1 at the height of a table, 2 at its hooves
 var quiet := 0.0                                  # 1: asleep
@@ -241,6 +243,9 @@ func _ahead(far: float) -> Vector3:
 
 
 func _travel(dt: float) -> void:
+	if led.is_valid():
+		led.call(dt)
+		return
 	var want := 0.0
 	var turn_to := 0.0
 	if _path:
@@ -272,7 +277,7 @@ func _travel(dt: float) -> void:
 
 
 func _step(dt: float) -> void:
-	var v := maxf(speed, absf(_turning) * 0.55)
+	var v := maxf(absf(speed), absf(_turning) * 0.55)         # it steps back, too, see travel/travel.gd
 	_trot = move_toward(_trot, smoothstep(TROTS.x, TROTS.y, speed), dt * 2.5)
 	var secs := (0.52 + 0.40 * v) / maxf(v, 0.18)             # one whole stride
 	var moving := v > 0.06
@@ -319,10 +324,10 @@ func _step(dt: float) -> void:
 				f.at = to
 				f.high = 0.0
 				f.roll = 0.0
-				stepped.emit(n, clampf(0.4 + speed * 0.5, 0.3, 1.0))
+				stepped.emit(n, clampf(0.4 + absf(speed) * 0.5, 0.3, 1.0))
 		elif moving:                                         # the heel comes up before the whole hoof does
 			var late := smoothstep(0.72, 1.0, p)
-			f.roll = -(0.42 if n < 2 else 0.62) * late * minf(1.0, speed)
+			f.roll = -(0.42 if n < 2 else 0.62) * late * minf(1.0, absf(speed))
 		else:
 			f.roll = move_toward(f.roll, -0.62 * _slack[n], dt * 1.4)
 
@@ -330,10 +335,10 @@ func _step(dt: float) -> void:
 func _idle(dt: float) -> void:
 	if _paw > 0.0:
 		var was := _paw
-		_paw = maxf(0.0, _paw - dt * 1.25) if speed < 0.05 else 0.0
+		_paw = maxf(0.0, _paw - dt * 1.25) if absf(speed) < 0.05 else 0.0
 		if fposmod(was, 1.0) > 0.64 and fposmod(_paw, 1.0) <= 0.64:
 			stepped.emit(1, 0.8)
-	var still := not walking() and speed < 0.05
+	var still := not walking() and absf(speed) < 0.05
 	_rested -= dt
 	if not still:
 		_rested = maxf(_rested, 1.5)
@@ -357,7 +362,7 @@ func _idle(dt: float) -> void:
 
 
 func _trunk(dt: float) -> void:
-	var go := clampf(speed / 0.9, 0.0, 1.0)
+	var go := clampf(absf(speed) / 0.9, 0.0, 1.0)
 	var w := TAU * _beat
 	var mean := 0.0
 	var h: Array[float] = []
@@ -375,7 +380,7 @@ func _trunk(dt: float) -> void:
 	bones.tilt = Vector3(slope + 0.010 * cos(2.0 * w + 0.9) * go, 0.020 * sin(w + 0.4) * go, -0.060 * s.x + 0.022 * sin(w) * go)
 	bones.bend = Vector3(-0.012 * cos(2.0 * w) * go + 0.004 * breath, clampf(_turning * 0.16, -0.14, 0.14) - 0.016 * sin(w) * go, 0.050 * s.x - 0.020 * sin(w) * go)
 	for i in 2:
-		bones.flap[i] = 0.010 + 0.022 * (0.5 + 0.5 * breath) + 0.05 * go * maxf(0.0, sin(w + PI * i))
+		bones.flap[i] = 0.010 + 0.022 * (0.5 + 0.5 * breath) + (0.012 if reined else 0.05) * go * maxf(0.0, sin(w + PI * i))
 	for n in 4:
 		var f := _feet[n]
 		var load_ := 0.0 if f.up else sin(PI * clampf((fposmod(_beat - _order(n) + 1.0, 1.0) - (1.0 - _stands())) / _stands(), 0.0, 1.0)) * go
@@ -392,7 +397,7 @@ func _trunk(dt: float) -> void:
 
 
 func _look(dt: float) -> void:
-	var go := clampf(speed / 0.9, 0.0, 1.0)
+	var go := clampf(absf(speed) / 0.9, 0.0, 1.0)
 	_low.follow(low, dt)
 	var l: float = _low.now
 	var there: Variant = nose.call() if nose.is_valid() else null              # it stretches: a little lower or higher, a little further, until it is there
@@ -415,6 +420,8 @@ func _look(dt: float) -> void:
 	if there != null:                                        # the nose goes first
 		var d: Vector3 = global_transform.affine_inverse() * (there as Vector3) - bones.place[bones.at.head]
 		want = Vector2(0.08, clampf(atan2(-d.x, -d.z), -1.6, 1.6))
+	if reined:
+		want = Vector2(clampf(want.x, -0.35, 0.0), clampf(want.y, -0.30, 0.30) + clampf(_turning * 0.35, -0.2, 0.2))
 	_aim.follow(want, dt)
 	var a: Vector2 = _aim.now
 	var nod := lerpf(0.045, 0.018, _trot) * cos(2.0 * TAU * _beat + 2.4) * go - 0.24 * sin(_nod * TAU * 2.0) * minf(1.0, _nod * 3.0)

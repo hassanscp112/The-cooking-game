@@ -423,11 +423,11 @@ func _pushing() -> void:
 	fresh()
 	e._taken.clear()
 	e.today.coins = 0
-	e.purse.lay(9010, Vector3(0.06, Kitchen.TOP, Places.front("bowls")), 5)
-	e.purse.lay(9020, Vector3(-0.55, Kitchen.TOP, Places.front("bowls")), 8)
+	e.purse.lay(9010, Vector3(0.42, Kitchen.TOP, Places.front("bowls")), 5)
+	e.purse.lay(9020, Vector3(0.0, Kitchen.TOP, Places.front("bowls")), 8)
 	e.purse.lay(9030, Vector3(1.20, Kitchen.TOP, Places.front("bowls")), 3)
 	var p: Vector3 = e.purse.heaps[9010][0]
-	await stand(0.10, -1.05, p)
+	await stand(0.42, -1.05, p)
 	await wait(0.2)
 	f.look_to(p)
 	await wait(0.1)

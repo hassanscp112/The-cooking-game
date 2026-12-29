@@ -59,6 +59,11 @@ func before(_it: Item) -> bool:
 	return false
 
 
+## true: it can also be done over the tray in your other hand. fits() gets that tray, or what lies on it, in its `hit` then
+func on_tray() -> bool:
+	return false
+
+
 ## True: only when no other work fits. For work that anything of a kind can have, like a vegetable that is simply cut
 func last() -> bool:
 	return false
@@ -99,6 +104,12 @@ func help() -> Item:
 ## [place, seconds]: it is there after so many seconds, for a hand that must not lag behind. [place, seconds, true] in the frame in which it lets go
 ## and has to travel to another place
 func left(_dt: float) -> Variant:
+	return null
+
+
+## the same for a thing the other hand holds, when the work takes one in each: [where that thing belongs, in the world, seconds until it is there], or null:
+## then it stays at your side
+func second(_dt: float) -> Variant:
 	return null
 
 

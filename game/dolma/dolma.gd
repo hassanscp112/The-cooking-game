@@ -28,6 +28,8 @@ var _t := 0.0
 var packs := {}                  # vessel id -> Pack: what is packed in the pot, and the cake on the tray
 var flips := {}                  # pot id -> PotFlip: the tray lies on it, or it lies on the tray
 var _views := {}                 # vessel id -> PackView
+var carry := DolmaCarry.new()     # what the cooks have between their fingers
+var hands: DolmaByHand            # your own work here, while it goes on
 var _bed_top := {}               # and how high the rolls were when that was made
 var _beds := {}                  # vessel id -> what other things lie on in there
 
@@ -40,6 +42,8 @@ func _ready() -> void:
 	bench = _small_table(BENCH, 0.24, BENCH_TOP, table.turn)
 	_build_stove()
 	_build_bench()
+	carry.kitchen = kitchen
+	add_child(carry)
 	_lay()
 
 
@@ -71,26 +75,26 @@ func _lay() -> void:
 		var p := table.out(Vector2(x, z))
 		return Transform3D(Basis(Vector3.UP, table.turn + deg_to_rad(turn)), Vector3(p.x, table.top + 0.002 + y, p.y))
 	var plan := [                                            # the cook stands at the far side, the table's own -z, and looks over it at the fire
-		["rice_sack", on.call(-0.565, 0.185, 20)],
-		["scoop", on.call(-0.565, 0.185, 218, 0.262)],
-		["wash_bowl", on.call(-0.225, 0.165)],
-		["filling_bowl", on.call(0.115, 0.170)],
+		["rice_sack", on.call(-0.585, 0.212, 20)],
+		["scoop", on.call(-0.585, 0.212, 218, 0.262)],
+		["wash_bowl", on.call(0.092, 0.183)],
+		["filling_bowl", on.call(-0.190, 0.102)],              # behind the board at your right, so the arm that goes for it doesn't stand before the leaf
 		["water_jar", on.call(0.345, 0.215, 60)],
 		["veg_basket", on.call(0.590, 0.025)],
-		["pot_weight", on.call(0.616, -0.243, 30, 0.067)],         # on the wooden plates: it is used before they are
-		["rib_dish", on.call(-0.580, -0.205)],
-		["roll_board", on.call(-0.085, -0.185, 180)],
-		["leaf_dish", on.call(0.392, -0.195)],
+		["pot_weight", on.call(0.620, -0.252, 30, 0.067)],         # on the wooden plates: it is used before they are
+		["rib_dish", on.call(-0.588, -0.066)],
+		["roll_board", on.call(0.046, -0.185, 180)],
+		["leaf_dish", on.call(0.391, -0.192)],
 		["sauce_jug", on.call(0.600, 0.252, 50)],
-		["saffron_cup", on.call(-0.385, -0.010)],
-		["wide_pot", Transform3D(Basis(Vector3.UP, stove.turn), Vector3(STOVE.x, SEAT + 0.002, STOVE.y))],
+		["saffron_cup", on.call(0.250, 0.032)],
+		["wide_pot", on.call(-0.338, -0.190, 40)],
 		["cloth_lid", Transform3D(Basis(Vector3.UP, bench.turn), Vector3(BENCH.x, BENCH_TOP + 0.012, BENCH.y))],         # on the tray: so the pot stands open
 		["big_tray", Transform3D(Basis(Vector3.UP, bench.turn), Vector3(BENCH.x, BENCH_TOP + 0.002, BENCH.y))],
-		["turner", on.call(0.375, 0.000, -90)],
-		["plate", on.call(0.622, -0.235, 40)],
-		["plate", on.call(0.622, -0.235, 170, PLATE_UP)],
-		["plate", on.call(0.622, -0.235, -80, PLATE_UP * 2.0)],
-		["plate", on.call(0.622, -0.235, 95, PLATE_UP * 3.0)],
+		["turner", on.call(-0.395, 0.030, 0)],               # behind the pot, and free when that has gone to the fire: only then it is used
+		["plate", on.call(0.626, -0.244, 40)],
+		["plate", on.call(0.626, -0.244, 170, PLATE_UP)],
+		["plate", on.call(0.626, -0.244, -80, PLATE_UP * 2.0)],
+		["plate", on.call(0.626, -0.244, 95, PLATE_UP * 3.0)],
 	]
 	for i in plan.size():
 		kitchen.make(plan[i][0], FIRST + i, plan[i][1])
@@ -250,9 +254,59 @@ func _hear(id: int, what: String, a: Array) -> void:
 		it.call("does", what, a, multiplayer.get_remote_sender_id())
 
 
+## a hand takes something that belongs to no board, or lets go of it: [which hand, what, its Wrap or [parts, ml] or null, where it lay]. Without
+## all that it is empty again
+func tell_hand(a: Array) -> void:
+	_hand_does(a, kitchen.me())
+	if kitchen.linked() and not multiplayer.get_peers().is_empty():
+		_hear_hand.rpc(a)
+
+
+@rpc("any_peer", "reliable", "call_remote", 6)
+func _hear_hand(a: Array) -> void:
+	_hand_does(a, multiplayer.get_remote_sender_id())
+
+
+func _hand_does(a: Array, who: int) -> void:
+	if a.size() == 1 and a[0] is int:
+		carry.gives(who, a[0])
+	if a.size() != 4 or not a[0] is int or not a[1] is String or not a[3] is Transform3D or not (a[3] as Transform3D).is_finite():
+		return
+	var w: Wrap = null
+	if a[1] == "stuff" and a[2] is Array and a[2].size() == 2 and a[2][0] is Dictionary and a[2][1] is float and Grains._fair({parts = a[2][0], ml = a[2][1], share = Color(), tint = Color()}):
+		var l := Lot.look_of(a[2][0])
+		w = Wrap.new()
+		w.fill = {parts = a[2][0], ml = clampf(a[2][1], 0.0, 160.0), share = l[0], tint = l[1]}
+	elif a[2] is Array and a[1] in ["leaf", "wrap"]:
+		w = Wrap.from(a[2])
+	if w:
+		carry.takes(who, a[0], a[1], w, a[3])
+		if a[1] != "stuff":
+			Sfx.play({leaf = "leaf", onion = "squish", rib = "slap"}.get(w.kind, "wicker"), (a[3] as Transform3D).origin, 0.4, randf_range(1.0, 1.2))
+
+
+## Where the dolma go that are made on this board: an open pot within reach that isn't full. null: there is none
+func pot_for(near: Vector3) -> Item:
+	var best: Item = null
+	var least := 0.62
+	for it in _of_mine().packs:
+		var far := Vector2(it.global_position.x - near.x, it.global_position.z - near.z).length()
+		if far < least and absf(it.global_position.y - near.y) < 0.12 and it.holders.is_empty() and it.inside == null and it.global_basis.y.y > 0.95 and takes_more(it):
+			least = far
+			best = it
+	return best
+
+
+func takes_more(v: Item) -> bool:
+	if shuts(v) or weight_on(v):
+		return false
+	var p: Pack = packs.get(v.id)
+	return p == null or not p.cake and p.top() < _rim(v) - 0.022
+
+
 ## the same for what is in a pot
 func tell_pot(v: Item, what: String, a: Array) -> void:
-	_pot_does(v, what, a)
+	_pot_does(v, what, a, kitchen.me())
 	if kitchen.linked() and not multiplayer.get_peers().is_empty():
 		_hear_pot.rpc(v.id, what, a)
 
@@ -261,24 +315,23 @@ func tell_pot(v: Item, what: String, a: Array) -> void:
 func _hear_pot(id: int, what: String, a: Array) -> void:
 	var v := kitchen.thing(id)
 	if v and v.is_inside_tree():
-		_pot_does(v, what, a)
+		_pot_does(v, what, a, multiplayer.get_remote_sender_id())
 
 
-func _pot_does(v: Item, what: String, a: Array) -> void:
+func _pot_does(v: Item, what: String, a: Array, who: int) -> void:
 	match what:
-		"add":                                               # [whose rolls, [wrap ...], places, from where]
-			if a.size() != 4 or not a[0] is int or not a[1] is Array or not a[2] is PackedFloat32Array or a[2].size() != a[1].size() * 7 or not a[3] is Vector3 or a[1].size() > 20:
+		"add":                                               # [the hand that lays it down or -1, [wrap ...], places]
+			if a.size() != 3 or not a[0] is int or not a[1] is Array or not a[2] is PackedFloat32Array or a[2].size() != a[1].size() * 7:
 				return
+			var from: Variant = carry.gives(who, a[0]) if a[0] >= 0 else null
 			var p := pack_of(v)
 			for i in (a[1] as Array).size():
 				var w := Wrap.from(a[1][i])
 				if w and p.what.size() < 120:
 					p.add(w, Pack.place_of(a[2], i * 7))
-			_views[v.id].falls(a[1].size(), a[3])
-			var from := kitchen.thing(a[0]) as Rolls
-			if from:
-				from.lose(a[1].size())
-			Sfx.play("roll", v.global_position, 0.45, 1.1)
+			if from is Transform3D and p.what:
+				_views[v.id].laid(v.global_transform.affine_inverse() * (from as Transform3D))
+			Sfx.play("roll", v.global_position, 0.45, randf_range(1.0, 1.2))
 			_bedding(v)
 		"serve":                                             # [onto which thing, the pieces' own numbers, which way they lie there]
 			if a.size() == 3 and a[0] is int and a[1] is PackedFloat32Array and a[2] is float and is_finite(a[2]) and kitchen.thing(a[0]):
@@ -831,6 +884,7 @@ func _hear_tidy() -> void:
 
 
 func _clear() -> void:
+	carry.clear()
 	for it: Item in kitchen.items.duplicate():
 		if it is RollBoard:
 			it.clear()
@@ -872,6 +926,9 @@ func _process(dt: float) -> void:
 		_scraped = fire
 		Sfx.play("iron", handle(), 0.22, 0.8)
 	_bed.set_shader_parameter("glow", 0.35 + 0.65 * fire)
+	if hands and kitchen.flat and (kitchen.flat.state != FlatHands.WORK or kitchen.flat._job != hands):        # you walked off in the middle of it
+		hands.undo()
+		hands = null
 	_flipping(dt)
 	_spilling(dt)
 	_lids(dt)

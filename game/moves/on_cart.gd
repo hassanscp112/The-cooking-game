@@ -12,7 +12,7 @@ extends Node
 ##   counter_moved(name, by: Transform3D)        a piece was set down somewhere else, for whoever remembers places in the world
 
 const FIRST := 39950                         # the numbers of what the hands hold, in the order of ALL: only add at the end
-const ALL := ["pot", "pot_2", "pan", "burgers", "tea", "rest", "tray", "eggs", "breads", "irons"]
+const ALL := ["pot", "pot_2", "pan", "burgers", "tea", "rest", "tray", "eggs", "breads", "irons", "rest_2"]
 const HEAVY := 1.3                           # kilograms: pots, pans and boards don't make room, everything lighter does
 const EVERY := 0.05                          # so fine is it looked for a free place, metres
 
@@ -56,7 +56,7 @@ func woods() -> Array:
 	for t in kitchen.tables:
 		if t.spot == "":
 			out.append([t, Rect2(-t.half.x + 0.02, -t.half.y - 0.017, t.half.x * 2.0 - 0.04, t.half.y + 0.017 + Places.front("served") + 0.02 + (0.17 if Places.other else 0.0))])
-		elif t.spot in Places.TALL:
+		elif t.spot in Places.TALL or t.spot == Journey.TAIL:
 			out.append([t, Rect2(-t.half + Vector2(0.02, -0.017), t.half * 2.0 - Vector2(0.04, 0.0))])
 	return out
 

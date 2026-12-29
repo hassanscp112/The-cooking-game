@@ -30,6 +30,7 @@ var sits := Callable()           # somebody wheels you about: gives the place yo
 var gets_out := Callable()       # and what happens when you want to get up again
 var on_log := {}                 # the log you sit on, if it is one: a line of Clearing.camp().bars. See yum/yum.gd
 var chews := 0.0                 # seconds: something is in the mouth
+var lap := Callable()            # sitting, idle hands wait here and not on the knees: lap(side) in the world. The reins, see travel/travel.gd
 var burden: Variant              # something hangs on the left arm: where an idle left hand waits then, seen from the head. See gather/trug.gd
 var runner: Node                 # a friend's whole body, if there is one: travelers/runner.gd
 var _walked := 0.0
@@ -152,6 +153,8 @@ func rest_place(n: int, ready := 0.0) -> Transform3D:
 		return global_frame() * (burden as Transform3D)
 	var side := 1.0 if n == 0 else -1.0
 	var f := facing()
+	if on_log and lap.is_valid():
+		return lap.call(side)
 	if on_log:                                               # on your knees
 		return sits.call() * knee(side) if sits.is_valid() and ready <= 0.0 else rest_up(side)
 	# beside your feet and not under your head: bent over a table, the hand would hang in it

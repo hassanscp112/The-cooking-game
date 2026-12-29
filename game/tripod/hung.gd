@@ -1,11 +1,13 @@
 class_name Hung
 extends Item
 ## The big pot. It hangs, so nobody can carry it: it swings about the top of its chain when it is touched, and comes to rest again.
+## On a journey it comes off its hook: two hands take it by its handle, carry it, set it down, or hang it on a hook of the cart, see comes_off().
 ## A ladle that moves in it takes it along a little; everybody works that out alone from the ladles they see.
 ## A push by hand is told to the others, because nobody else can feel it.
 
 const LONG := 1.33               # from the top of the chain to the pot's underside
 const FAR := 0.11                # how far it may swing, radians; soup runs over at about twice that
+const BAIL := 0.593              # from its underside to where a hook goes under its handle
 const TELL := 0.08
 const LINK := 0.06               # its hook goes into every second link of the chain, this far apart
 const LOW := -0.12               # down in the flames
@@ -17,6 +19,15 @@ var chain: Node3D
 var lean := Vector2.ZERO         # how far it swings, radians, towards +X and +Z
 var speed := Vector2.ZERO
 var pull := Vector2.INF          # a hand holds it out here (radians), INF: nobody does
+var where := "chain"             # "chain", "cart": on the hook there, "": in somebody's hands, or it stands where they put it
+var hook := Callable()           # the hook of the cart: gives the place from which the pot hangs there. Valid only on a journey, see travel/travel.gd
+var turn := 0.0                  # how it hangs, seen from above: as the hands brought it
+var _free := Soft.new(Vector2.ZERO, 0.75, 0.20)      # the empty chain swings by itself
+var _nod := Soft.new(Vector2.ZERO, 0.62, 0.22)       # and the pot under the hands that carry it, or on the cart's hook
+var _held_at := Vector3.INF
+var _came := Transform3D()       # where the hands let go of it, a finger's breadth away: it slides that far, see travel/gear.gd
+var _slides := 0.0
+var _held_v := Vector3.ZERO
 var lift := 0.0                  # how much higher it hangs than in the middle link, metres
 var _lift_to := 0.0
 var _lift_v := 0.0
@@ -47,18 +58,140 @@ func empty_out() -> void:
 	pass
 
 
-## it is never loose and never carried
+## on its hook it is never loose
 func settle() -> void:
+	if where == "":
+		super()
+		return
 	collision_layer = LAYER
 	collision_mask = 0
 	freeze = true
+	set_physics_process(true)
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 
-func hear(_at: Transform3D, _v: Vector3) -> void:
-	pass
+func hear(at: Transform3D, v: Vector3) -> void:
+	if where == "":
+		super(at, v)
 
 
-func _physics_process(_dt: float) -> void:
+## From now on it can be taken off its hook, and `at` is the one on the cart. An invalid one: it is over, it hangs where it always does
+func comes_off(at: Callable) -> void:
+	hook = at
+	if at.is_valid():
+		card = card.duplicate(true)
+		card.two = true
+		card.spot = Vector3(0, -0.62, -0.56)             # its handle is before you, and you look down into it
+		axis_lock_angular_x = true                       # set down it stands
+		axis_lock_angular_z = true
+	else:
+		card = Cards.all[kind]
+		turn = 0.0
+		for h in holders.duplicate():
+			kitchen.release(h)
+	hang("chain", 0.0)
+
+
+func hang(place: String, how := 0.0) -> void:
+	_came = global_transform if is_inside_tree() else Transform3D()
+	_slides = TravelGear.SLIDES if hook.is_valid() else 0.0
+	where = place
+	turn = how if is_finite(how) else 0.0
+	lift = 0.0
+	_lift_to = 0.0
+	lean = Vector2.ZERO
+	speed = Vector2.ZERO
+	pull = Vector2.INF
+	_held_at = Vector3.INF
+	if hook.is_valid():
+		mass = 30.0
+		if place == "chain":
+			card.hangs = true
+		else:
+			card.erase("hangs")
+	settle()
+
+
+func hold_changed() -> void:
+	if holders and where != "":                          # off the hook it goes
+		_say("bail", global_position + Vector3.UP * 0.6, 0.8)
+		if where == "chain":
+			_free.now = Vector2.ZERO
+			_free.speed = Vector2(randf_range(-0.5, 0.5), 0.8)
+			_say("chain", top + Vector3.DOWN * 0.6, 0.6)
+		hang("")
+	_nod.jump(Vector2.ZERO)
+	_held_at = Vector3.INF
+	if hook.is_valid():
+		mass = 4.0 if holders else 30.0                  # what a hand can still move about without lagging behind
+	piled = not holders.is_empty()                       # the ladle that leans in it stays
+	super()
+
+
+## Two fists round its handle, one on each side of the middle. `side`: which hand of the cook who takes it
+func under(side: float, at := global_transform) -> Transform3D:
+	var c := kitchen.my_cook()
+	if holders:
+		c = holders[0].cook
+	var to_right := (at.basis.inverse() * c.facing().x).x if c else 1.0
+	var s := side if to_right >= 0.0 else -side
+	var near := Vector3(s * 0.11, 0.55, 0)
+	var back := Vector3(0, 0.25, 1.0 if to_right >= 0.0 else -1.0).normalized()
+	return Grips.easy({grips = [{bar = Vector3(s * 0.045, 0.583, 0), to = Vector3(s * 0.185, 0.512, 0), r = 0.012, back = Vector3.UP, diag = 0.0}]}, side, near, back, Vector3.UP)
+
+
+func grip_for(side: float, near: Vector3, arm: Vector3) -> Transform3D:
+	return under(side) if hook.is_valid() else super(side, near, arm)
+
+
+func use_grip(side: float, was: Transform3D, arm: Vector3) -> Transform3D:
+	return under(side) if hook.is_valid() else super(side, was, arm)
+
+
+func easy_grip(side: float, near: Vector3, arm: Vector3, at := global_transform) -> Transform3D:
+	return under(side, at) if hook.is_valid() else super(side, near, arm, at)
+
+
+## nobody forgets it, and it never hops anywhere by itself
+func stays() -> float:
+	return INF
+
+
+func one_of_many() -> bool:
+	return false
+
+
+## in the hands it hangs from its handle, always upright, and sways a little when they move
+func wanted() -> Transform3D:
+	var t := super()
+	var bail := t * Vector3(0, 0.583, 0)
+	var x := t.basis.x
+	x = Vector3(x.x, 0, x.z).normalized() if Vector2(x.x, x.z).length() > 0.1 else Vector3.RIGHT
+	var level := Basis(x, Vector3.UP, x.cross(Vector3.UP))
+	level = _bent(_nod.now) * level
+	return Transform3D(level, bail - level * Vector3(0, 0.583, 0))
+
+
+func follow(dt: float) -> void:
+	var at := holders[0].aim.origin
+	if _held_at != Vector3.INF and dt > 0.0:
+		var v := (at - _held_at) / dt
+		var push := (_held_v - v).limit_length(0.6)
+		_nod.speed += Vector2(push.x, push.z) * 0.35
+		_held_v = _held_v.lerp(v, 1.0 - exp(-12.0 * dt))
+	else:
+		_held_v = Vector3.ZERO
+	_held_at = at
+	_nod.follow(Vector2.ZERO, dt)
+	_nod.now = (_nod.now as Vector2).limit_length(0.09)
+	super(dt)
+	_keep_ladles(dt)
+
+
+func _physics_process(dt: float) -> void:
+	if where == "":
+		super(dt)
+		return
 	quiet = 9.0                                          # nothing to tell about its place
 	if (Engine.get_physics_frames() + id) % 4:
 		return
@@ -80,7 +213,7 @@ func is_vessel() -> bool:
 ## how it hangs at a swing of `l`
 func hanging(l: Vector2, nod := Vector2.ZERO) -> Transform3D:
 	var b := _bent(l)
-	return Transform3D(b * _bent(nod), top + b * Vector3(0, -long(), 0))
+	return Transform3D(b * _bent(nod) * Basis(Vector3.UP, turn), top + b * Vector3(0, -long(), 0))
 
 
 ## from the top of the chain to its underside, as it hangs now
@@ -96,7 +229,7 @@ static func heat(at: float) -> float:
 
 ## what a friend who comes later must know
 func pack() -> PackedByteArray:
-	return var_to_bytes(_lift_to)
+	return var_to_bytes([_lift_to, where, turn] if hook.is_valid() else _lift_to)
 
 
 func unpack(data: PackedByteArray) -> void:
@@ -106,6 +239,10 @@ func unpack(data: PackedByteArray) -> void:
 	cargo.clear()
 	_rest.clear()
 	var to: Variant = bytes_to_var(data) if data.size() >= 4 else null
+	if to is Array and to.size() == 3:
+		if hook.is_valid() and to[1] in ["chain", "cart", ""] and (to[2] is float or to[2] is int):
+			hang(to[1], to[2])
+		to = to[0]
 	if to is float and is_finite(to):
 		_lift_to = clampf(to, LOW, HIGH)
 		lift = _lift_to
@@ -134,6 +271,14 @@ func _bent(l: Vector2) -> Basis:
 
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
+	if where != "chain":
+		_free.follow(Vector2.ZERO, dt)
+		_hang_chain(_bent(_free.now), 0.0)
+		if where == "cart":
+			_on_hook(dt)
+		elif holders.is_empty() or not mine():
+			_keep_ladles(dt)
+		return
 	var push := _ladles(dt)
 	var steps := maxi(1, ceili(dt * 120.0))
 	var h := dt / steps
@@ -152,9 +297,10 @@ func _process(dt: float) -> void:
 	_tilt = _tilt.limit_length(0.05)
 	_raise(dt)
 	global_transform = hanging(lean, _tilt)
-	if chain:
-		chain.basis = _bent(lean)
-		chain.position = Vector3(0, Tripod.PIVOT, 0) + chain.basis.y * lift      # the rest of it goes up into the lashing
+	if _slides > 0.0:
+		global_transform = TravelGear.slid(_came, global_transform, _slides)
+		_slides -= dt
+	_hang_chain(_bent(lean), lift)
 	_keep_ladles(dt)
 	_sound(dt)
 	if _own and kitchen.linked() and multiplayer.get_peers():
@@ -167,6 +313,36 @@ func _process(dt: float) -> void:
 		if _tell > TELL:
 			_tell = 0.0
 			_hear_lift.rpc(_lift_to)
+
+
+## the rest of it goes up into the lashing
+func _hang_chain(b: Basis, up: float) -> void:
+	if chain and not hook.is_valid():
+		chain.basis = b
+		chain.position = Vector3(0, Tripod.PIVOT, 0) + b.y * up
+	elif is_instance_valid(chain):                       # that of the poles one carries, see travel/fold_tripod.gd
+		chain.basis = b
+		chain.position = b.y * up
+
+
+## on the hook of a cart that rolls: it sways behind it
+func _on_hook(dt: float) -> void:
+	var at: Transform3D = hook.call()
+	if _held_at != Vector3.INF and dt > 0.0:
+		var v := ((at.origin - _held_at) / dt).limit_length(4.0)
+		var push := (_held_v - v).limit_length(0.25)
+		_nod.speed += Vector2(push.x, push.z) * 0.8
+		_held_v = _held_v.lerp(v, 1.0 - exp(-12.0 * dt))
+	else:
+		_held_v = Vector3.ZERO
+	_held_at = at.origin
+	_nod.follow(Vector2.ZERO, dt)
+	_nod.now = (_nod.now as Vector2).limit_length(0.10)
+	global_transform = Transform3D(_bent(_nod.now) * Basis(Vector3.UP, at.basis.get_euler().y + turn), at.origin) * Transform3D(Basis(), Vector3(0, -BAIL, 0))
+	if _slides > 0.0:
+		global_transform = TravelGear.slid(_came, global_transform, _slides)
+		_slides -= dt
+	_keep_ladles(dt)
 
 
 ## A ladle that is let go in it leans on the rim and swings along. It would slide down into the soup if it were left to the physics
@@ -197,7 +373,7 @@ func _ladles(dt: float) -> Vector2:
 	for c: Cook in kitchen.cooks.values():
 		for h in c.hands:
 			var it := h.held
-			if it == null or it == self or it.card.has("ends"):   # a tray goes through its handle and touches nothing
+			if it == null or it == self:
 				continue
 			var p := it.global_position
 			var was: Vector3 = _was.get(it.id, p)

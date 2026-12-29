@@ -4,6 +4,7 @@ class_name Saved
 ##   Saved.go_on()       right before the kitchen opens. Without any call it goes on too, or begins a new one if there is none
 ##   Saved.start_new(everything)   the same, but the old one is laid aside, never thrown away, and a new one begins. true: every way of
 ##                       cooking is there from the start, to try things out. false: only soup, and travelers bring the rest
+##   Saved.start_new(false, true)   a journey: an open cart, and a fire one has to build. Everything else is the endless game
 ##   Saved.old()         the carts that were laid aside, newest first: [{file, day, coins, everything}]
 ##   Saved.take_back(file)   that one goes on, and today's is laid aside
 ## Written every morning, now and then, and when one stops, see evening.gd.
@@ -11,10 +12,11 @@ class_name Saved
 ## Two halves: `cart` is what has to last (day, coins, what was bought, the notebook) and works with every version of the game.
 ## `whole` is the table exactly as it was, soup in the pot and travelers by the fire; it only counts for the same version.
 
-const V := 3
+const V := 4
 static var dir := "user://"
 const NAME := "cart.save"
 const ASIDE := "old_carts"
+static var journey := false                                   # and whether it is a journey, see journey/. A cart that was saved knows it by itself
 static var everything := true                                # what the next new cart is like, see start_new()
 
 
@@ -82,8 +84,9 @@ static func write(w: Dictionary) -> bool:
 	return DirAccess.rename_absolute(dir + NAME + ".new", dir + NAME) == OK
 
 
-static func start_new(with_everything := true) -> void:
-	everything = with_everything
+static func start_new(with_everything := true, as_journey := false) -> void:
+	everything = with_everything and not as_journey
+	journey = as_journey
 	_lay_aside()
 
 

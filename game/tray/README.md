@@ -1,29 +1,37 @@
 # Trays
 
 Hassan, 2026-12-27: "make it that the player can carry a tray or something like it and he can put the stuff on it that he cut or prepared and can go to
-the center tripod to put the stuff and cook". A wooden tray, 0.50 x 0.38 m over its handles, that takes everything in one go and gives it away in one go.
+the center tripod to put the stuff and cook". And 2026-12-29: "i want the tray to be held in the left hand and i can use my right hand to put the
+ingredients / i dont want to put everything at once / i just want to put stuff one by one / its like a chef add stuff then tasting then adding whats needed".
+A wooden tray, 0.50 x 0.38 m over its handles. It lies on the left palm, whichever hand reached for it, and the right hand is free.
 
 ## What the player does
-- Fill it: with cut things on the knife, in an empty hand, on a cutting board or in the pantry basket, click on the tray. All of it lands there together. A push of the knife towards it does it too.
-- Carry it: click on it. Both hands, one at each side. Running loses nothing.
-- Empty it: click on a pot. Hold instead of clicking and it goes heap by heap; let go and the rest stays.
-- Set it down: click where it should lie. A click on a pot with an empty tray lays it beside the pot, or on the stand by the tripod.
-- Full bowls and glasses ride on it, and no click pours those into a pot. A knife that lies on it stays when the food is tipped.
+- Fill it: with cut things on the knife, in an empty hand, on a cutting board or in the pantry basket, click on the tray. A push of the knife towards it does it too. All of that also works while the tray is in the left hand.
+- Carry it: click on it. It hangs low at your left. Turn your head to it and it waits there; look at a pot, walk or turn past it and it is at your left again.
+- Add: click on a pot with nothing in the right hand. The right hand takes one piece off the tray and drops it in. Hold the button and one after the other goes in, quicker and quicker, until you let go. The next one is always of the kind you took last; the wheel changes the kind.
+- Take one thing off it: click on that thing. Keep pressing and more of its kind come into the hand, a handful.
+- Put something onto it: click on the tray with something in the right hand. Tools ride on it too: the tasting spoon, a knife, bowls with what is in them.
+- Taste, salt, stir with the right hand while the tray stays in the left.
+- Set it down: click where it should lie. With an empty tray a click on a pot lays it beside the pot, or on the stand by the tripod.
+
+There is no way to tip the whole tray into a pot.
 
 ## Where it is in the code
 | | |
 |---|---|
-| `part.gd` | the card `carry_tray`. `takes`: things go onto it like into a pot (`Heap.takes`). `heaped`: so high above its floor something still belongs to it. `ends`: both hands go to opposite sides |
+| `part.gd` | the card `carry_tray`. `left`: it lies on the left palm. `takes`: things go onto it like into a pot (`Heap.takes`). `heaped`: so high above its floor something still belongs to it |
 | `trays.gd` | lays them, numbers 39860 and 39861, at `tray_1` and `tray_2` of `core/places.gd`. Without those: one, on the stand |
 | `tray_stand.gd` | the stand beside the tripod. At the table `tray_stand` of `core/places.gd`, or, without one, at `Trays.BESIDE` |
-| `cutting/heap.gd`, `input/jobs/sweep.gd`, `tip.gd`, `gather_tip.gd` | filling and emptying |
-| `input/flat_hands.gd` | `_at_side()` which hand goes where, `_touches()` room for both arms, `_not_under` no tray through a pot |
-| `core/grips.gd` | `rail = true`: a bar along the side of a thing, the back of the hand stays outside. `beneath()`: palm up under an edge |
+| `input/side_tray.gd` | everything about a tray in the left hand: where it hangs and when it comes along (`turn`), the hand under it (`hold`) and round its edge (`round_edge`), what you point at on it (`hit`, `see`), what goes into the pot next (`_next`) and where it falls in (`place_in`), where something is laid (`seat_for`) |
+| `input/jobs/tray_more.gd` | keep pressing after you took a piece off it: a handful |
+| `cutting/heap.gd` | `lay(tray, thing, seat, what lies in it)` puts something onto a tray, held or not, for everybody who plays. `seat_on(tray, thing, turned, place)` finds where it lies |
+| `input/jobs/sweep.gd`, `tip.gd`, `gather_tip.gd` | filling it from a knife, a hand, a board, a basket |
 | `tools/art/tray.py` | makes both models and pictures. The sizes stand on the card and in `tray_stand.gd` as well |
 
+A job of the right hand that means something on a held tray too (a pinch of salt, soup from a ladle) says so with `on_tray()`, see `input/hand_job.gd`.
+
 ## Checks
-`godot --headless --fixed-fps 60 res://tests/tray.tscn [-- _name]`, pictures of the hands with `tests/tray_shots.tscn` (see its first lines), friends with `tests/tray_two.sh`.
-
-**Past the ladle.** A ladle leans in the big pot just where the right arm goes. So a tray that was tipped gets level over the pot first (`busy()` in `input/jobs/tip.gd`), and `_over_what_sticks_out()` in `input/flat_hands.gd` looks along its way: with a ladle between, it goes up, across and down again. Only the button pours: aiming at a pot never lets anything slide. `tests/tray.tscn -- _tripod _tripod_end_on` measures the room between ladle, hands, wrists and tray in every frame.
-
-**Through the pot's handle.** Behind the chain there is no room for a tray with an arm on each side of it: it can't get out again without an arm in a pole or the chain in the tray. So its narrow side goes through the handle the pot hangs from, low over the rim, and both hands lie under it on this side of the handle (`Grips.borne()`). Held at its ends it turns on the hands for that and turns back when you have walked away (`bear()`). `_by_the_gate()` in `input/flat_hands.gd` lines it up, takes it straight in and straight out, and lets it wait before the handle until you turn or walk away. `gate_free()` says whether that works from where you stand: up to about 40 degrees to either side, and with no ladle leaning in the middle. From beside or behind the pot it goes over the far side, as at any other pot, and there arms still brush poles and handle.
+`tests/tray.tscn` has one check for each thing above. Each needs a process of its own, about half a minute, and four run at a time:
+`godot --headless --fixed-fps 60 res://tests/tray.tscn -- _one_by_one`. Pictures of the hands: `tests/tray_shots.tscn` (see its first lines). Friends: `tests/tray_two.sh`.
+`_tripod`, `_tripod_left` and `_tripod_right` measure in every frame how far arms, hands and tray stay from the poles, the pot's handle, its chain and its rim.
+When the last piece is in, the hand comes back before your chest, the way it went, and only then hangs down (`up_and_out`), or the arm would go through a pole.

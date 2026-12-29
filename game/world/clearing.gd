@@ -4,8 +4,9 @@ extends Node3D
 ## Everything stands where tools/art/place/layout.json says; build.py there turns it into place.glb (shapes) and camp.json (numbers).
 
 ## the two lanterns that throw light, and all four that hang there: evening/ lets you put them out
-const LAMPS: Array[Vector3] = [Vector3(-0.78, 2.153, 0.28), Vector3(0.78, 2.153, -0.28), Vector3(0.78, 2.153, 0.28), Vector3(-0.78, 2.153, -0.28)]
+static var LAMPS: Array[Vector3] = _lamps()
 static var LANTERNS: Array[Vector3] = LAMPS.slice(0, 2)
+
 const SHOULDER := 0.30                                       # so near a cook gets to a trunk or a log
 static var _camp := {}
 static var _high: Array[PackedByteArray] = []                # tables: fine heights, fine water, coarse heights, coarse water
@@ -17,6 +18,12 @@ static var CAMP := _v(camp().camp_fire)                      # and of the travel
 var water: Water                                             # the stream and its pool, see world/water.gd
 var night := Night.new()                                     # all light, see look/night.gd
 static var plain := "plain" in OS.get_cmdline_user_args()     # the grey version: shapes and distances only
+
+
+## the four under the cart's roof; the first two are on opposite corners
+static func _lamps() -> Array[Vector3]:
+	var f := ThinCart.flames()
+	return [f[0], f[3], f[1], f[2]]
 
 
 # ------------------------------------------------------------ what others may ask
@@ -40,12 +47,12 @@ static var fire := Vector2.ONE
 
 ## how strong the fire burns, 0 to 1. The soup takes its heat from here
 static func fire_power() -> float:
-	return clampf(maxf(fire.x, fire.y * 0.55), 0.3, 1.0)
+	return clampf(maxf(fire.x, fire.y * 0.55), 0.3, 1.0) if fire != Vector2.ZERO else 0.0      # on a journey one has to light it first
 
 
 ## and how much light it gives
 static func fire_glow() -> float:
-	return 0.30 + 0.70 * fire.x
+	return 0.30 + 0.70 * fire.x if fire != Vector2.ZERO else 0.0
 
 
 ## how high the water stands at x and z, -INF where it is dry. The pool behind the cart and the pond are each the same height all over
@@ -666,7 +673,7 @@ func _solid() -> void:
 		s.size = size
 		s.margin = 0.004
 		put.call(s, Transform3D(Basis(), at), to)
-	if Kitchen.TABLE.y < 0.5:
+	if Kitchen.TABLE.y < 0.7:
 		ThinCart.solid(bodies[0], bodies[1])
 	else:                                                    # only for checks written for the wide cart, see tests/on_table.gd
 		box.call(Vector3(0, 0.94, 0), Vector3(3.44, 0.12, 1.476))

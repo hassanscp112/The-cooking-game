@@ -253,6 +253,9 @@ func to_front() -> void:
 	var e: Evening = kitchen.get_node_or_null("Evening")
 	if e and e.open:                                         # it writes down how everything is, before the words swim in the soup
 		e.stop()
+	var journey: Journey = kitchen.get_node_or_null("Journey")
+	if journey:                                              # the words swim in the pot over the fire, so there has to be one
+		journey.over()
 	kitchen.clear_cooks()
 	hud.cooking(false)
 	var g := kitchen.get_node_or_null("Guests")
@@ -450,8 +453,9 @@ func _process(dt: float) -> void:
 	if hud.paused() != (Input.mouse_mode == Input.MOUSE_MODE_VISIBLE) and not hud.touch:
 		_capture()
 	_hints()
-	Sfx.hold("camp", "fire", Clearing.CAMP + Vector3(0, 0.3, 0), 0.85, 2.6)
-	Sfx.hold("fire", "fire", Clearing.FIRE + Vector3(0, 0.3, 0), 0.35 + 0.65 * Clearing.fire.x, 2.6)
+	if Clearing.fire != Vector2.ZERO:                         # on a journey they have to be lit first
+		Sfx.hold("camp", "fire", Clearing.CAMP + Vector3(0, 0.3, 0), 0.85, 2.6)
+		Sfx.hold("fire", "fire", Clearing.FIRE + Vector3(0, 0.3, 0), 0.35 + 0.65 * Clearing.fire.x, 2.6)
 	var ears := get_viewport().get_camera_3d() if view.view.get_camera_3d() == null else view.view.get_camera_3d()
 	if ears:                                                  # the wind is all around
 		Sfx.hold("wind", "wind", ears.global_position + Vector3(0, 1.5, 0), 0.8)
@@ -476,8 +480,10 @@ func _hints() -> void:
 		way = f._job.motion()
 	hud.aim(what, not f.done.has(what), f.working(), way)
 	var see := f.over if f.state in [FlatHands.FREE, FlatHands.CARRY] and is_instance_valid(f.over) and f.over != f.hand().held else null
+	if what == "add":                                          # not the pot: what goes in next
+		see = f.tray.next
 	hud.named(Names.of(see) if Settings.now.names else "")
-	hud.hands(f.hand().held != null and f.state != FlatHands.TAKING, f.done, not f.hand().held is Haul)
+	hud.hands(f.hand().held != null and f.state != FlatHands.TAKING, f.done, not f.hand().held is Haul, what == "add" or f.tray.pot != null, what != "take")
 
 
 # ------------------------------------------------------------ measuring

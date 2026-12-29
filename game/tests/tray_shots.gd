@@ -8,6 +8,7 @@ var only := ""
 
 
 func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
 	out = OS.get_cmdline_user_args()[0]
 	only = OS.get_cmdline_user_args()[1] if OS.get_cmdline_user_args().size() > 1 else ""
 	OnTable.wide()
@@ -20,18 +21,24 @@ func _ready() -> void:
 	heap = k.get_node("Cuts").heap
 	await wait(0.8)
 	RenderingServer.render_loop_enabled = false
-	for t: Callable in [_carry, _tip, _tip_sides, _end, _lay_on, _full, _by_the_stand]:
+	for t: Callable in [_carry, _add, _pick, _taste_shots, _lift_it, _put_down, _lay_on, _full, _by_the_stand]:
 		if only == "" or only == String(t.get_method()):
 			await t.call()
 			break
 	get_tree().quit()
 
 
-func shot(title: String, side := 0) -> void:
+## the whole picture as the cook sees it, and with `side` (0 right, 1 left) that hand from both sides too
+func shot(title: String, side := -1) -> void:
+	main.hud.visible = true
 	RenderingServer.render_loop_enabled = true
 	for i in 3:
-		await get_tree().process_frame
-	await HandShots.take(main, out.path_join(title + ".png"), ["eyes", "left", "right"], side)
+		await RenderingServer.frame_post_draw
+	var all := main.get_viewport().get_texture().get_image()
+	all.save_png(out.path_join(title + ".png"))
+	if side >= 0:
+		await HandShots.take(main, out.path_join(title + "_near.png"), ["eyes", "left", "right"], side)
+		main.hud.visible = true
 	RenderingServer.render_loop_enabled = false
 
 
@@ -56,66 +63,101 @@ func _carry() -> void:
 	await shot("d_running")
 
 
-func _tip() -> void:
+## at the big pot: one piece after the other, and what it looks like from there
+func _add() -> void:
 	await full()
-	k.my_cook().place = Vector2(0.56, -1.15)
-	await wait(0.3)
 	await lift()
-	var p := over_fire()
+	var big: Item = k.of("cauldron")[0]
+	over_fire()
 	await wait(0.8)
-	await look(p)
+	await look(over_pot(big))
 	await wait(0.3)
-	await shot("e_over_fire")
+	await shot("e_at_the_pot")
 	f.grip = true
-	await wait(0.7)
-	await shot("f_heap_by_heap")
+	await wait(0.05)
 	f.grip = false
+	for i in 6:
+		await wait(0.09)
+		await shot("f_adding_%d" % i, 1 if i < 3 else 0)
 	await wait(0.6)
-	await click(p)
-	await wait(0.45)
-	await shot("g_all_of_it")
-	await shot("g_all_of_it_left", 1)
-	while f._job and f._job.busy():
-		await get_tree().physics_frame
-	await wait(0.17)
-	await shot("g_over_the_ladle")
-	await wait(2.5)
-	await shot("h_afterwards")
+	await shot("g_after")
 
 
-## the same, held at its long sides
-func _tip_sides() -> void:
-	await full()
-	k.my_cook().place = Vector2(-0.35, -0.95)
-	await wait(0.3)
-	print("on the tray ", k.items.filter(func(q: Item) -> bool: return Heap.lies_on(q, tray)).size())
-	await lift()
-	print("carried: ", tray.cargo.size(), " ", f.job, " ", f.hand().use.origin, " ", f.other().use.origin)
-	var p := over_fire()
-	await wait(0.8)
-	print("carried: ", tray.cargo.size(), " ", f.job)
-	await look(p)
-	await wait(0.3)
-	print("carried: ", tray.cargo.size(), " ", f.job)
-	await shot("p_sides_over_fire")
+func _pick() -> void:
+	await up()
+	for i in 24:
+		f.look_to(tray.global_position)
+		await get_tree().process_frame
+	await shot("h_looking_at_it")
+	await click_on(tray.cargo[4])
+	await shot("i_taking", 1)
+	await wait(0.6)
+	await shot("j_has_one", 1)
+	await look(over_pot())
+	await wait(0.4)
+	await shot("k_to_the_pot")
+	for i in 24:
+		f.look_to(tray.global_position)
+		await get_tree().process_frame
 	f.grip = true
-	await wait(0.9)
-	await shot("q_sides_tipping")
-	await shot("q_sides_tipping_left", 1)
+	await wait(0.3)
+	await shot("l_laying_it_back", 1)
 	f.grip = false
 
 
-func _end() -> void:
-	await lay()
-	put(tray, Vector3(0.56, 1.002, -0.46), PI / 2)
-	k.my_cook().place = Vector2(0.56, -1.15)
-	await wait(0.4)
-	await click(tray.global_transform * Vector3(0.0, 0.02, 0.183))
-	await wait(0.10)
-	await shot("i_end_on_taking")
+func _taste_shots() -> void:
+	await up()
+	var spoon: Item = k.of("tasting_spoon")[0] if k.of("tasting_spoon") else k.make("tasting_spoon", k.new_id(), Transform3D(Basis(), Vector3(-0.12, 1.01, -0.64)))
+	put(spoon, Vector3(-0.12, 1.01, -0.64))
+	await click(spoon.global_position)
+	await wait(0.9)
+	await shot("m_with_the_spoon")
+	await click(over_pot())
+	await wait(0.45)
+	await shot("n_dipping")
+	await wait(0.9)
+	await shot("o_tasting")
+	await wait(3.0)
+	await click_on(tray)
 	await wait(0.8)
-	await shot("j_end_on")
-	await shot("j_end_on_left", 1)
+	await shot("p_spoon_on_the_tray")
+
+
+## frame by frame: the time stands still while a picture is taken
+func _lift_it() -> void:
+	await full()
+	k.my_cook().place = Vector2(0.45, -1.15)
+	await wait(0.3)
+	await look(tray.global_transform * Vector3(0.0, 0.05, -0.18))
+	await shot("q_lift_0", 1)
+	f.grip = true
+	await wait(0.05)
+	f.grip = false
+	for i in 8:
+		await wait(0.05)
+		await still("q_lift_%d" % (i + 1))
+
+
+func _put_down() -> void:
+	await full()
+	await lift()
+	k.my_cook().place = Vector2(0.45, -1.15)
+	await wait(0.6)
+	await look(Vector3(0.45, 1.0, -0.50))
+	f.grip = true
+	await wait(0.05)
+	f.grip = false
+	for i in 9:
+		await wait(0.05)
+		await still("r_down_%d" % i)
+
+
+func still(title: String) -> void:
+	get_tree().paused = true
+	Engine.time_scale = 0.0
+	await shot(title, 1)
+	Engine.time_scale = 1.0
+	get_tree().paused = false
 
 
 func _lay_on() -> void:
@@ -160,12 +202,15 @@ func _full() -> void:
 	await wait(0.8)
 	print("carried: ", tray.cargo.size())
 	await shot("m_full_carried")
-	var p := over_fire()
+	over_fire()
 	await wait(0.8)
-	await click(p)
-	await wait(0.6)
-	await shot("n_full_tipping")
+	await look(over_pot(k.of("cauldron")[0]))
+	await shot("n_full_at_the_pot")
+	f.grip = true
 	await wait(4.0)
+	await shot("n_adding_on")
+	await wait(12.0)
+	f.grip = false
 	print("left on it: ", tray.cargo.size())
 	await shot("o_soup")
 
