@@ -113,9 +113,9 @@ k = np.arange(len(WAY))
 path = at(near, np.clip(WAY, -NEAR / 2, NEAR / 2), NEAR)
 run = np.abs(k[:, None] - k[None]) * .074                     # no cart goes up more than 8 in 100: halfway between the lowest and the highest line that keeps to it
 path = ((path[None] - run).max(1) + (path[None] + run).min(1)) / 2
-shore = np.argmax(np.array([np.hypot(*(RIVER - w).T).min() for w in WAY]) < 17)
-path = np.minimum(path, .75 + .074 * np.maximum(shore - k, 0))                      # and it is down in time for the water
-path = np.maximum(ndimage.gaussian_filter1d(path, 6, mode='nearest'), .7)
+over = np.array([np.hypot(*(RIVER - w).T).min() for w in WAY]) - np.array([WIDE[np.hypot(*(RIVER - w).T).argmin()] for w in WAY])
+bank_ = np.interp(over, [-2, 11, 24], [-.24, .72, 9.]) + 99 * (over > 24)             # it goes through the river, and there it is shallow
+path = ndimage.gaussian_filter1d(np.minimum(path, (bank_[None] + run).min(1)), 5, mode='nearest')      # and it is down in time for the water
 print('steepest', np.abs(np.diff(path)).max(), 'from', path.max(), 'to', path.min())
 on, much = np.zeros_like(near), np.zeros_like(near)
 for w, y in zip(WAY[::4], path[::4]):                          # every spot asks the whole way and the closest most: where it bends there would be a sharp fold inside the bend otherwise
@@ -142,8 +142,8 @@ bed = step(wr + 5.5, wr - 1., dr2)
 flat = step(46, 12, dr2 - wr) * (1 - step(12, 4, d))
 near = near * (1 - flat) + np.minimum(near, .62 + .10 * noise(q, 9, 56, 3) + .016 * np.maximum(dr2 - wr, 0)) * flat
 near = near * (1 - bed) + (-1.0 - .35 * noise(q, 7, 57, 3)) * bed
-ford = step(9, 3, d) * step(wr + 32, wr + 20, dr2)             # where the way goes through the river it is shallow
-near = near * (1 - ford) + np.interp(dr2 - wr, [-2, 11, 32], [-.24, .72, 2.2]) * ford
+ford = step(9, 3, d) * step(wr + 32, wr + 20, dr2)
+near = near * (1 - ford) + on * ford
 k = rim(NEAR, 40.)
 near = near * k + finer(far) * (1 - k)
 far, near = join_tables(far, near)
