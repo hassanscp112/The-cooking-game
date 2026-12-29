@@ -26,10 +26,10 @@ class Heap:
         self.p.append((np.asarray(v, float), np.asarray(n, float), np.asarray(t, int), c, np.asarray(uv, float)))
         return self
 
-    def card(self, foot, across, up, box, face, col=(1, 0, 0, 1), top=(1, 1, 1, 1)):
+    def card(self, foot, across, up, box, face, col=(1, 0, 0, 1), top=(1, 1, 1, 1), foot_wide=1.):
         foot, across, up = (np.asarray(x, float) for x in (foot, across, up))
         l, t, r, b = box
-        v = np.array([foot - across, foot + across, foot + across + up, foot - across + up])
+        v = np.array([foot - across * foot_wide, foot + across * foot_wide, foot + across + up, foot - across + up])
         self.cards.append((v, np.tile(unit(np.asarray(face, float)), (4, 1)), np.array([[0, 1, 2], [0, 2, 3]]), np.array([col, col, top, top], float), np.array([[l, b], [r, b], [r, t], [l, t]])))
 
     def put(self, other, m=np.eye(3), to=(0, 0, 0)):
@@ -207,9 +207,9 @@ def front(h, x, w, hi, out, lod, door=(.86, 2.35), low=1.05, closed=False, light
     zs = np.linspace(-w, w, 13 if big else 7)
     for d in (.03, -.03):                                      # the lower part is a mat, both sides of it
         for a, b in (((-w, -door[0]), (door[0], w)) if door else ((-w, w),)):
-            z = np.linspace(a, b, 5)
+            z = np.linspace(a, b, 13 if closed else 5)
             top = np.minimum(height(w, hi, z), hi * .98 if closed else low)
-            p = np.stack([np.stack([np.full(5, x + d * out), np.zeros(5), z], 1), np.stack([np.full(5, x + d * out), top * .5, z], 1), np.stack([np.full(5, x + d * out), top, z], 1)])
+            p = np.stack([np.stack([np.full(len(z), x + d * out), np.zeros(len(z)), z], 1), np.stack([np.full(len(z), x + d * out), top * .5, z], 1), np.stack([np.full(len(z), x + d * out), top, z], 1)])
             sheet(h, p, MAT, PLAIN, light, .85 if d > 0 else .40, flip=(d * out > 0))
             if not closed:
                 e = [i for i in (0, 4) if top[i] > .3]
@@ -273,7 +273,7 @@ def shell(h, w, hi, xs, off, skirt, lod, courses=3, light=.5, inner=.42, fringe=
                 old_ = g.random() < old
                 op = np.clip(.72 + .28 * q_ / total * 2 if not side_ else .72 + .28 * (total - q_) / total * 2, 0, 1)
                 li = light + g.uniform(-.16, .16)
-                sheet(h, p, MAT if g.random() > .12 else THATCH, OLD if old_ else PLAIN, li, op, flip=bool(side_), scale=.62)
+                sheet(h, p, MAT if g.random() > .12 else THATCH, PLAIN if old_ else CREAM, li, op, flip=bool(side_), scale=.62)
                 inn = on(np.broadcast_to(u, q_.shape), q_, np.broadcast_to(lift - .05, q_.shape))
                 edge = np.stack([p[0], inn[0]])
                 sheet(h, edge, ROPE, OLD, li, .6, flip=not side_)
@@ -301,7 +301,7 @@ def shell(h, w, hi, xs, off, skirt, lod, courses=3, light=.5, inner=.42, fringe=
         q_ = total / 2 + (ridge + g.uniform(-.05, .12)) * q
         p = on(np.broadcast_to(u, q_.shape[:1] + u.shape[1:]), np.broadcast_to(q_, q_.shape[:1] + u.shape[1:]), off + .075 + .05 * np.abs(q) + sag(u) * .5)
         li = light + g.uniform(-.1, .14)
-        sheet(h, p, MAT, PLAIN, li, 1., flip=False, scale=.62)
+        sheet(h, p, MAT, CREAM, li, 1., flip=False, scale=.62)
         for r_, fl in ((0, True), (-1, False)):
             e = np.stack([p[r_], p[r_] - [0, .06, 0]])
             sheet(h, e, ROPE, OLD, li, .7, flip=fl)
@@ -325,7 +325,7 @@ def broom(h, foot, tall, r, lod, light=.5, fray=None, lean=(0, 0)):
             b = j / 3 * np.pi + g.uniform(0, 1)
             o = np.array([np.cos(b), 0, np.sin(b)])
             l, t = (j % 2) * .25 + .012, .022
-            h.card(top + d * .10, o * r * 1.95, d * 1.62 + o * .06, (l, t, l + .226, t + .200), d, (.75, .1, 0, 1), (1, 1, 1, 1))
+            h.card(top + d * .10, o * r * (2.9 - .3 * j), d * (2.9 - .35 * j) + o * .10, (l, t, l + .226, t + .37), d, (.75, .1, 0, 1), (1, 1, 1, 1), foot_wide=.34)
 
 
 def rug(h, x, z, lx, lz, y, bands, m=None):
@@ -365,12 +365,12 @@ def house(w, hi, long, ribs, lod, rib, sheetbox=None, hall=False, seed=1, door_b
             bundle(h, half, rib * k, rib * k * .60, (8 if hall else 6) if lod == 0 else 6, .80 if hall else .62, PALE if end else PLAIN, light + g.uniform(-.1, .1), op[:3], fine=lod == 0, side=(1, 0, 0))
     on, total = shell(h, w, hi, xs, rib * .72, .95 if hall else (.55 if not open_front else .5), min(lod, 1), 3 if hall else 2, light, fringe=sheetbox, old=old)
     back = long / 2 - (.55 if hall else .30)
-    front(h, -back, w - rib * .3, hi - rib * .5, -1, min(lod, 1), (.86, 2.35) if hall else (.55, 1.75), 1.05 if hall else .8, light=light) if not open_front else None
-    front(h, back, w - rib * .3, hi - rib * .5, 1, min(lod, 1), (.86, 2.35) if hall else ((.5, 1.7) if door_back else None), 1.05 if hall else .8, closed=not (hall or door_back), light=light)
+    front(h, -back, w - rib * .3, hi - rib * .5, -1, min(lod, 1), (1.05, 2.75) if hall else (.55, 1.75), 1.05 if hall else .8, light=light) if not open_front else None
+    front(h, back, w - rib * .3, hi - rib * .5, 1, min(lod, 1), (1.05, 2.75) if hall else ((.5, 1.7) if door_back else None), 1.05 if hall else .8, closed=not (hall or door_back), light=light)
     if hall:
         for sx in (-1, 1):
             for sz in (-1, 1):
-                broom(h, [sx * (long / 2 + .62), 0, sz * (w + .30)], hi + 2.1, .40, lod, light, sheetbox, (sx * .16, sz * .12))
+                broom(h, [sx * (long / 2 + .80), 0, sz * (w + .42)], hi + 2.6, .48, lod, light, sheetbox, (sx * .16, sz * .12))
     # the floor
     n = 2 if lod else 6
     p = np.stack(np.meshgrid(np.linspace(-long / 2, long / 2, n * 2 + 1), np.linspace(-w * .97, w * .97, 5 if lod == 0 else 2)), -1)
@@ -379,6 +379,18 @@ def house(w, hi, long, ribs, lod, rib, sheetbox=None, hall=False, seed=1, door_b
     sheet(h, p, MAT, PLAIN, light - .06, .55 - .15 * edge, flip=True, scale=.75)
     if hall and lod == 0:
         inside(h, w, long, light)
+    if not hall and lod == 0:                                  # somebody's things: a rug, jars, rolled mats
+        rug(h, long * .10, -w * .45, long * .5, w * .75, .055, [(RED, 1, .45), (CREAM, .2, .55), (BLUE, .8, .4), (OCHRE, .3, .5), (BLUE, .8, .4), (CREAM, .2, .55), (RED, 1, .45)])
+        cushion(h, [long * .26, .20, -w * .45], [.7, .42, .26], OCHRE, .45, .5, turn(1.4) @ np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], float))
+        jar = np.array([[.0, .0], [.55, .0], [.95, .55], [1.0, .95], [.62, 1.45], [.42, 1.58], [.55, 1.75], [.40, 1.72]])
+        for x, z, s_ in ((long * .30, w * .52, .25), (long * .21, w * .60, .19), (long * .36, w * .30, .16)):
+            round_thing(h, [x, .03, z], jar * s_, 9, MUD, CREAM, .55, .55)
+        for k in range(2):
+            tube(h, [[-long * .05, .16 + .20 * k, w * (.62 + .02 * k)], [long * .12, .16 + .20 * k, w * (.62 - .02 * k)]], .125, 7, MAT, PALE, .45, .5, caps=True, wrap=.5)
+    if lod:                                                    # from far away one sees at night that somebody is at home
+        for x in ((-long * .3, 0., long * .3) if hall else (0.,)):
+            box(h, [x, hi * .30, 0], [.12, hi * .38, w * .9], GLOW, PLAIN, .5, .6)
+            box(h, [x, hi * .30, 0], [long * .22, hi * .38, .12], GLOW, PLAIN, .5, .6)
     return h
 
 
@@ -517,20 +529,22 @@ def buffalo(lod, weed, seed=1):
         tube(h, [e, e + s * sg * .15 - [0, .05, 0] - f * .03, e + s * sg * .27 - [0, .13, 0] - f * .05], [.045, .065, .01], 5, HIDE, GREY, .45, .8, flat=.4)
     tl = np.array([[-1.2, .20, .0], [-1.36, .10, .04], [-1.42, -.1, .06]])
     tube(h, tl, [.05, .035, .03], 5, HIDE, GREY, .4)
-    # the mop: long weed that hangs from between its horns over everything before them, all round
-    c = head[2] + [0, .20, 0]
-    for j in range(9 if lod == 0 else 5):
-        b = np.linspace(-2.0, 2.0, 9 if lod == 0 else 5)[j]
-        o = f * [1, 0, 1] * np.cos(b) + s * np.sin(b)
-        far = .30 + .24 * max(np.cos(b), 0)
-        q = c + unit(o) * .05
-        h.card(q + unit(o) * far * .22 + [0, .03, 0], np.array([-o[2], 0, o[0]]) * .21, unit(o) * far * .80 - [0, .42, 0], (weed[0], weed[1], weed[2], weed[3])[0:1] + (weed[1],) + (weed[2],) + (weed[3],), unit(o) + [0, .7, 0], (1, 0, 0, 1), (.9, .4, .5, 1))
-    for j in range(3):
-        o = unit(f * [1, 0, 1] * (1 - .2 * j) + s * (j - 1) * .5)
-        h.card(c - f * .06 + [0, .045, 0], np.array([-o[2], 0, o[0]]) * .20, o * .46 - [0, .10, 0], weed, [0, 1, 0], (1, 0, 0, 1), (1, .1, 0, 1))
-    if lod == 0:
-        for j in range(5):                                     # some of it lies on the back
-            h.card([-.75 + .33 * j, .40, g.uniform(-.1, .1)], (.16, 0, .05), (g.normal(0, .05), -.20, (.44 if j % 2 else -.44)), weed, [0, 1, .3 if j % 2 else -.3], (1, 0, 0, 1), (.8, .1, 0, 1))
+    # the mop: wet weed on its head that hangs down on all sides, over everything before the horns
+    c = head[1] + [.10, .20, .05]
+    l, t, r_, b = weed
+    many = 11 if lod == 0 else 6
+    for j in range(many):
+        q = np.linspace(-1.9, 1.9, many)[j]
+        o = unit(f * [1, 0, 1] * np.cos(q) + s * np.sin(q))
+        side_ = np.array([-o[2], 0, o[0]])
+        out = .13 + .42 * max(np.cos(q), 0) ** 1.5
+        long_ = g.uniform(.26, .46)
+        wide_ = .13 + .05 * g.random()
+        p0, p1, p2 = c, c + o * out - [0, .02 + .10 * max(np.cos(q), 0), 0], c + o * (out + .07) - [0, long_ + .10 * max(np.cos(q), 0), 0]
+        for a_, b_, wa, wb, va, vb in ((p0, p1, .06, wide_, 0., .30), (p1, p2, wide_, wide_ * 1.05, .30, 1.)):
+            v = np.array([a_ - side_ * wa, a_ + side_ * wa, b_ + side_ * wb, b_ - side_ * wb])
+            ta, tb = t + (b - t) * va, t + (b - t) * vb
+            h.cards.append((v, np.tile(unit(o + [0, 1.2 if vb < .5 else .3, 0]), (4, 1)), np.array([[0, 1, 2], [0, 2, 3]]), np.array([[1, 0, 0, 1], [1, 0, 0, 1], [.8, .2, .3, 1], [.8, .2, .3, 1]], float), np.array([[l, ta], [r_, ta], [r_, tb], [l, tb]])))
     return h
 
 
@@ -588,7 +602,7 @@ class World:
         d = unit(q)
         return p, d, np.stack([-d[..., 1], d[..., 0]], -1)
 
-    def crowd(self, name, heaps, rows, until, seed=1, cell=48, sprite=None, size=1.):
+    def crowd(self, name, heaps, rows, until, seed=1, cell=48, sprite=None, size=1., cards='fray'):
         """heaps: one for each fineness. rows: x, y, z, yaw"""
         lods = []
         for i, h in enumerate(heaps):
@@ -599,7 +613,7 @@ class World:
                 names.append('%s_%d' % (name, i))
                 if h.cards:
                     v, n, t, c, uv = h.got(cards=True)
-                    self.land.shape('%s_f%d' % (name, i), v, n, t, 'fray', c, uv, kind=True)
+                    self.land.shape('%s_f%d' % (name, i), v, n, t, cards, c, uv, kind=True)
                     names.append('%s_f%d' % (name, i))
             lods.append(names)
         rows = np.asarray(rows, float)
@@ -740,14 +754,14 @@ def build(w, HALL, SETS, HOMES, BRIDGES, TUNNEL, arid):
     # the great hall: its far end looks to where the sun goes down
     yaw = np.arctan2(-SETS[1], SETS[0])
     base = float(at(w.near, np.array([HALL]), NEAR)[0])
-    W, HI, LONG = 3.35, 5.35, 24.
-    halls = [house(W, HI, LONG, 9, lod, .33, fray, True, 5, light=.5, old=.12) for lod in (0, 1, 2)]
+    W, HI, LONG = 4.3, 7.0, 30.
+    halls = [house(W, HI, LONG, 9, lod, .42, fray, True, 5, light=.5, old=.12) for lod in (0, 1, 2)]
     w.crowd('hall', halls, [[HALL[0], base, HALL[1], yaw]], [42, 120, 1200], cell=64)
     w.roof(HALL[0], HALL[1], yaw, W, HI, LONG, base)
     land.told['hall'] = [float(HALL[0]), base, float(HALL[1]), float(SETS[0]), float(SETS[1]), LONG / 2 - .55, W - .1, HI - .165]
-    w.lamps.append([HALL[0], base + 1.0, HALL[1], 3.2])
-    for u in (-6.5, 6.5):
-        w.lamps.append([HALL[0] + SETS[0] * u, base + 2.6, HALL[1] + SETS[1] * u, 1.5])
+    w.lamps.append([HALL[0], base + 1.3, HALL[1], 7.])
+    for u in (-9., 9.):
+        w.lamps.append([HALL[0] + SETS[0] * u, base + 3.0, HALL[1] + SETS[1] * u, 4.5])
     # the houses of the people here: three kinds
     kinds = [dict(w=1.75, hi=2.75, long=7.2, ribs=5, seed=11, light=.5, old=.2), dict(w=1.55, hi=2.45, long=5.6, ribs=5, seed=12, light=.42, old=.45, door_back=True), dict(w=1.95, hi=2.95, long=5.2, ribs=4, seed=13, light=.55, old=.1, open_front=True)]
     for k, o in enumerate(kinds):
@@ -775,7 +789,7 @@ def furnish(w, HALL, SETS, HOMES, BRIDGES, TUNNEL, arid, boats, STAGES):
         rows = [[x, .0, z, yw] for x, z, yw, kk in boats if kk == k]
         w.crowd(name, [boat(lod=l_, **o) for l_ in (0, 1)], rows, [26, 260], seed=50 + k, cell=24, sprite=(1, 0))
     weed = w.sheet.box('weed')
-    w.crowd('buffalo', [buffalo(0, weed), buffalo(1, weed)], [[x, .02 if not dry_ else float(w.ground([[x, 0, z]])[0]) + .12, z, yw] for x, z, yw, dry_ in w.buffaloes], [24, 260], seed=64, cell=24)
+    w.crowd('buffalo', [buffalo(0, weed), buffalo(1, weed)], [[x, .02 if not dry_ else float(w.ground([[x, 0, z]])[0]) + .12, z, yw] for x, z, yw, dry_ in w.buffaloes], [24, 260], seed=64, cell=24, cards='weed')
     # stages
     hs = [stage(w, *o) for o in STAGES]
     for i, (h, f) in enumerate(hs):

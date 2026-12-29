@@ -62,7 +62,7 @@ func hour(now: Dictionary) -> void:
 	var dark := smoothstep(0.50, 0.30, up.y)
 	land.mat("woven").set_shader_parameter("flame", dark)
 	for m in _lit:
-		m.set_shader_parameter("lamp_light", WARM * dark * 1.5)
+		m.set_shader_parameter("lamp_light", WARM * dark * 2.4)
 
 
 ## the eight lanterns nearest to the eye; the last ones are faded, so that none of them jumps on or off
@@ -85,12 +85,13 @@ func _process(_dt: float) -> void:
 	_seen = cam.global_position
 	var p := _seen - cam.global_basis.z * 9.0                 # rather those before the eye than those behind it
 	var near := lamps.duplicate()
-	near.sort_custom(func(a: Vector4, b: Vector4) -> bool: return Vector3(a.x, a.y, a.z).distance_squared_to(p) < Vector3(b.x, b.y, b.z).distance_squared_to(p))
-	var last: float = Vector3(near[8].x, near[8].y, near[8].z).distance_to(p) if near.size() > 8 else 1e6
+	var away := func(l: Vector4) -> float: return Vector3(l.x, l.y, l.z).distance_to(p) / sqrt(l.w)      # a hearth counts from further away than a lantern
+	near.sort_custom(func(a: Vector4, b: Vector4) -> bool: return away.call(a) < away.call(b))
+	var last: float = away.call(near[8]) if near.size() > 8 else 1e6
 	var out: Array[Vector4] = []
 	for i in mini(8, near.size()):
 		var l: Vector4 = near[i]
-		l.w *= smoothstep(0.0, 0.18, 1.0 - Vector3(l.x, l.y, l.z).distance_to(p) / last)
+		l.w *= smoothstep(0.0, 0.18, 1.0 - away.call(l) / last)
 		out.append(l)
 	for m in _lit:
 		m.set_shader_parameter("lamps", out)

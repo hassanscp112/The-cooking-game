@@ -44,7 +44,7 @@ float arched(float w, float y) {                              // 1 on the roof o
 
 /// how much light one of its woven ends lets through at this spot: the same bundles as in tools/art/lands/marsh_houses.py
 float woven_end(float w, float y, float soft) {
-	if (abs(w) < 0.80 && y < 2.3) {
+	if (abs(w) < 0.98 && y < 2.7) {
 		return 1.0;                                            // the door
 	}
 	float i = floor(w / 0.42);
@@ -75,7 +75,7 @@ void fragment() {
 		float along = max(dot(-look, face), 0.05);
 		vec3 col = stuff(tile, UV * 2.0, far, along) * mine;
 		float free = sun_free(at + vec3(face.x, 0.0, face.z) * 0.7, up + 0.45);
-		vec3 light = from_sky(face) * open + from_sun(face, free * mix(0.35, 1.0, open)) + from_fire(at, face) + from_lamps(at, face);
+		vec3 light = from_sky(face) * open * 1.45 + from_sun(face, free * mix(0.35, 1.0, open)) + from_fire(at, face) + from_lamps(at, face);
 		vec2 ax = hall.zw;
 		vec2 rel = at.xz - hall.xy;
 		float u = dot(rel, ax);
@@ -86,7 +86,7 @@ void fragment() {
 			if (abs(su) > 0.05 && sun_to.y > 0.0) {
 				float t = (sign(su) * hall_is.x - u) / su;
 				vec2 there = vec2(w + dot(sun_to.xz, vec2(-ax.y, ax.x)) * t, y + sun_to.y * t);
-				light += sun_light * (clamp(dot(face, sun_to), 0.0, 1.0) * 0.9 + 0.10) * woven_end(there.x, there.y, smoothstep(5.0, 24.0, t)) * step(there.y, hall_is.z);
+				light += sun_light * (clamp(dot(face, sun_to), 0.0, 1.0) * 1.5 + 0.12) * woven_end(there.x, there.y, smoothstep(9.0, 34.0, t)) * step(there.y, hall_is.z);
 			}
 		}
 		// the water throws the sun back up: slow bright nets under bridges, on boats and walls
