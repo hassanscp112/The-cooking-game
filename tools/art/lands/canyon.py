@@ -57,6 +57,24 @@ RIVER = curve([(34, 330), (12, 262), (22, 214), (-2, 176), (-26, 146), (-4, 112)
 WAY = curve([(26, 330), (0, 262), (4, 214), (-22, 182), (-6, 146), (12, 118), (2, 94), (12, 66), (20, 40), (17, 14), (6, -10), (-4, -34), (-14, -58), (-18, -84), (0, -112), (16, -140), (22, -172), (36, -204), (4, -246), (-6, -300)], 1.)
 hn, en, qn = rock.once('near', 0, lambda: rock.high(q, True))
 pil = np.max(np.stack(rock.pillars(q)), 0)
+zs = q[:, 0, 1]                                                # the walls do not stand quite where their line was drawn: look where the middle between them is
+soft_ = ndimage.gaussian_filter(np.maximum(en, pil * (pil > -3) - 9 * (pil <= -3)), 2)
+about = np.abs(q[..., 0] - np.interp(-zs, -rock.MAIN[:, 1], rock.MAIN[:, 0])[:, None])
+middle = ndimage.gaussian_filter1d(q[0, np.where(about < 24, ndimage.gaussian_filter(en, 2), 99).argmin(1), 0], 9)
+
+
+def keep_off(line, by, off):
+    """in the gate the line runs `by` metres beside the middle, and nowhere nearer to the rock than `off`"""
+    m = np.interp(line[:, 1], zs, middle)
+    g = step(-104, -82, line[:, 1]) * step(40, 18, line[:, 1]) * (np.abs(line[:, 1]) < 250)
+    x = line[:, 0] + (m + by - line[:, 0]) * g
+    for _ in range(40):
+        close = step(-off - .6, -off + .6, at(soft_, np.column_stack([x, line[:, 1]]), NEAR)) * (np.abs(line[:, 1]) < 250) * (1 - g)
+        x = x + (m - x) * .12 * ndimage.gaussian_filter1d(close, 4)
+    return np.column_stack([ndimage.gaussian_filter1d(x, 3), line[:, 1]])
+
+
+WAY, RIVER = keep_off(WAY, -1.1, 3.6), keep_off(RIVER, 1.0, 6.5)
 inside = np.maximum(en, pil)                                   # over 0: rock stands here
 d, s, side = line_far(q, WAY)
 dr, sr, _ = line_far(q, RIVER)
@@ -85,7 +103,7 @@ floor = np.where(far_ < 3, np.minimum(floor, np.interp(st, wet_long, wet_high) -
 EDGE = rock.CUT * qn
 over = en > EDGE + 2.4                                         # the flat land over the rim
 plain = finer(far)
-top = np.where(over, np.maximum(hn, 0) - .75 * step(EDGE + 5.5, EDGE + 2.4, en) + step(EDGE + 2.4, EDGE + 40, en) * (1.1 * noise(q, 34, 15, 3) + .3 * noise(q, 6, 16, 2)), 0)
+top = np.where(over, np.maximum(hn, 0) - .95 * step(EDGE + 7.5, EDGE + 3.4, en) + step(EDGE + 2.4, EDGE + 40, en) * (1.1 * noise(q, 34, 15, 3) + .3 * noise(q, 6, 16, 2)), 0)
 near = np.where(over, top, floor)
 k = rim(NEAR, 36.)
 near = near * k + np.where(over, plain, FLOOR(q)) * (1 - k)
@@ -112,7 +130,6 @@ landbuild.few = few_seen
 say('near', near.max())
 
 # ------------------------------------------------------------ the walls
-FALLS = [(120, -1, 2.6), (84, 1, 1.8), (-6, 1, 1.4), (-92, -1, 2.4), (-140, 1, 3.0), (-206, -1, 2.0)]
 cell, offs = (.8, (.25, .6, 1.6)) if QUICK else (.42, (.075, .30, 1.0))
 pieces = rock.walls(-256, 256, 32., cell, offs)
 say('carved', len(pieces))
@@ -179,7 +196,7 @@ for i, name in enumerate(names):
     land.crowd(name, feet[j], [[name + '_0', name + '_l0'], [name + '_1', name + '_l1']], [15, 50], size[j], yaw[j], seed=i, cell=16)
 woods = step(26, 12, line_far(p, rock.MAIN)[0]) * (e < -5) * (np.maximum(np.abs(x), np.abs(z)) > NEAR / 2) * (z < -200) * (z > -1100)
 far_places = strew(FAR - 60, 8., np.clip(woods * .8, 0, 1), 64, 2.)
-heath = strew(FAR - 60, 26., .30 * (e > rock.CUT + 6) * (np.maximum(np.abs(x), np.abs(z)) > NEAR / 2) * step(900, 700, np.hypot(x, z)) * step(-.1, .3, noise(p, 170, 65, 3)), 65, 1.2)
+heath = strew(FAR - 60, 26., .22 * (e > rock.CUT + 6) * (np.maximum(np.abs(x), np.abs(z)) > NEAR / 2) * step(420, 330, np.hypot(x, z)) * step(-.1, .3, noise(p, 170, 65, 3)), 65, 1.2)
 fp = np.concatenate([far_places, heath])
 fk = np.concatenate([np.where(g.random(len(far_places)) < .45, 7, g.choice(5, len(far_places), p=[.28, .24, .24, .12, .12])), 5 + g.choice(2, len(heath))])
 fs = g.uniform(.7, 1.15, len(fp))
@@ -199,8 +216,8 @@ off_way = step(2.0, 3.2, d) * (inside < -.4)
 dry = off_way * (1 - lush)
 patch = lambda long, seed, a=.05, b=.35: step(a, b, noise(q, long, seed, 3))
 count = [
-    low('feather', 1.25, np.where(over, .62 * patch(18, 70, -.1, .3) * step(150, 60, d), .34 * dry * (1 - bank) * patch(12, 71)), 71, .6, 1.25, 44),
-    low('tuft', 1.1, np.where(over, .3 * patch(9, 72), .55 * off_way * lush * patch(9, 73, -.25, .1) + .16 * dry * patch(9, 74)) * step(110, 50, d), 72, .6, 1.2, 40),
+    low('feather', 1.5, np.where(over, .62 * patch(18, 70, -.1, .3) * step(150, 60, d), .34 * dry * (1 - bank) * patch(12, 71)), 71, .85, 1.45, 26),
+    low('tuft', 1.3, np.where(over, .3 * patch(9, 72), .55 * off_way * lush * patch(9, 73, -.25, .1) + .16 * dry * patch(9, 74)) * step(110, 50, d), 72, .8, 1.35, 26),
     low('rush', .55, off_way * step(2.1, 1.3, far_) * (far_ > .95) * here * patch(7, 75, -.35, 0), 73, .6, 1.1, 46),
     low('wormwood', 3.0, np.where(over, .45 * patch(30, 76), .42 * dry * (1 - bank) * patch(20, 77, -.05, .3)) * step(170, 80, d), 74, .7, 1.5, 70),
     low('thyme', 2.0, np.where(over, .35 * patch(12, 78), .16 * dry * (inside > -9)) * step(100, 50, d), 75, .6, 1.2, 44),
@@ -214,10 +231,10 @@ m = (np.abs(n[:, 1]) < .25) & (v[:, 1] > 3.5) & (v[:, 1] < 30) & (e_ < 16) & (at
 v, n = v[m], n[m]
 pick, have = [], np.zeros((0, 3))
 for i in g.permutation(len(v))[:3000]:
-    if len(pick) < 70 and (len(have) == 0 or np.linalg.norm(have - v[i], axis=1).min() > 4.5):
+    if len(pick) < 56 and (len(have) == 0 or np.linalg.norm(have - v[i], axis=1).min() > 4.5):
         pick.append(i)
         have = np.vstack([have, v[i]])
-land.crowd('caper', v[pick] - n[pick] * .10, [['caper']], [60], g.uniform(.6, 1.25, len(pick)), np.arctan2(n[pick, 0], n[pick, 2]), seed=78, cell=32)
+land.crowd('caper', v[pick] - n[pick] * .10, [['caper']], [46], g.uniform(.6, 1.25, len(pick)), np.arctan2(n[pick, 0], n[pick, 2]), seed=78, cell=32)
 say('low plants', count, len(pick))
 foot = step(-9, -1.5, inside) * (inside < .5) * ~over          # what has broken off lies at the walls' feet, a little of it further out
 br = strew(NEAR - 12, 1.7, np.clip(foot * .30 * patch(22, 81, -.2, .2) + .035 * ~over * (inside < -4), 0, 1) * step(2.4, 3.4, d), 81, 1.6)
@@ -252,17 +269,21 @@ while air_[lo - 1]:
     lo -= 1
 while air_[hi + 1]:
     hi += 1
+told = [round(float(at(inside, WAY, NEAR)[np.abs(WAY[:, 1]) < 250].max()), 1)]
 mid = things.boulder(land, near, ((gx[lo], gz), (gx[hi], gz + 1.4)), 9.2)
-say('boulder', np.round(mid, 1), 'the gate is', round(gx[hi] - gx[lo], 1), 'wide there')
+say('boulder', np.round(mid, 1), 'the gate is', round(gx[hi] - gx[lo], 1), 'wide there; the way comes as near to the rock as', told[0])
 v, uv, t = things.ribbon(wet, wet_wide * 1.12, wet_high, 4)
 land.shape('trickle', v, np.tile([0, 1., 0], (len(v), 1)), t, 'trickle', np.column_stack([1 - np.abs(uv[:, 0]), step(0, 14, uv[:, 1]), 0 * v[:, 0], 0 * v[:, 0] + 1]), uv)
 m = (RIVER[:, 1] < 256) & (RIVER[:, 1] > -258)
 line = RIVER[m][::3]
 s_ = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(RIVER, axis=0), axis=1))])[m][::3]
-v, uv, t = things.ribbon(line, river_wide(s_, line[:, 1]) + .2, ndimage.gaussian_filter1d(at(floor, line, NEAR), 5) + .42, 4)
+w_ = river_wide(s_, line[:, 1])
+al = unit(np.gradient(line, axis=0))
+al = np.stack([-al[:, 1], al[:, 0]], 1) * (w_ + 1.3)[:, None]
+brim = np.minimum(at(near, line + al, NEAR), at(near, line - al, NEAR)) - .10
+v, uv, t = things.ribbon(line, w_ + .7, ndimage.gaussian_filter1d(ndimage.minimum_filter1d(brim, 3), 2), 4)
 land.shape('flood', v, np.tile([0, 1., 0], (len(v), 1)), t, 'flood', np.column_stack([1 - np.abs(uv[:, 0]), 0 * v[:, 0] + 1, 0 * v[:, 0], 0 * v[:, 0] + 1]), uv)
-feet_ = things.cascades(land, FALLS, near)
-say('water', np.round(feet_, 1).tolist())
+say('water', things.cascades(land, near, en, EDGE))
 
 # ------------------------------------------------------------ what lies where. far: dry grass, gravel, woods, scree. near: way, gravel, mud, grass
 slope = lambda h, c: np.hypot(*np.gradient(h, c))
@@ -286,7 +307,7 @@ dist_way = np.minimum(d, 60)
 tol = np.clip(.045 + .015 * np.maximum(np.minimum(d, 60) - 3, 0), .045, .7)
 tol = np.where(~over & (en > 1.5), np.maximum(tol, .5), tol)
 tol = np.where(over, np.clip(.30 + .014 * (np.minimum(d, 150) - 20), .30, 1.6), tol)
-tol = np.where((past > -1) & (past < 4) & (en > 4.6), 1.2, tol)
+tol = np.where((past > -1) & (past < 9) & (en > 4.6), .22, tol)      # the edge of the flat land must stay under the rock's lip
 tol = np.where(gone, 1e4, tol)
 land.ground(far, mesh, .0125 * dist * np.where(e > rock.CUT + 9, 2., 1), tol)
 say('triangles', land.tris['near'], land.tris['far'])

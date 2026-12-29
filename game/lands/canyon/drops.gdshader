@@ -22,12 +22,12 @@ void vertex() {
 	vec3 wide = normalize(cross(along, at - eye));
 	vec2 e = abs(at.xz - mid.xz) / (box.xz * 0.5);
 	float size = smoothstep(1.0, 0.8, max(e.x, e.y)) * step(UV2.y, full) * step(0.9, d);
-	at += (wide * UV.x * max(0.0035, d * 0.00115) + along * UV.y * (0.20 + 0.14 * luck)) * size;
+	at += (wide * UV.x * max(0.0030, d * 0.00100) + along * UV.y * (0.20 + 0.14 * luck)) * size;
 	VERTEX = at;
 }
 
 void fragment() {
 	vec3 col = sky_up * 0.95 + sun_light * 0.20 + from_fire(at, normalize(fire_at - at));
 	ALBEDO = through_air(min(col, vec3(0.80)), at, CAMERA_POSITION_WORLD);
-	ALPHA = 0.42;
+	ALPHA = 0.30;
 }

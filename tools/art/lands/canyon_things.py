@@ -6,10 +6,11 @@ from scipy import ndimage
 import canyon_rock as rock
 import landkit as kit
 from landbuild import clump, sprite
-from landkit import NEAR, at, carve, noise, nooks, smin, step, thin_more, unit
+from landkit import CELL_NEAR, NEAR, at, carve, noise, nooks, smin, step, thin_more, unit
 from plants import Cards, Sheet, bare_shrub, fewer_cards, grass_tuft, leaf_clump, leafy_tree, seg, _line
 
 SCANS = '/mnt/project-files/cc0/scans'
+MINE = open(__file__).read().split('# ---- water')[0]
 
 
 class Noted:
@@ -29,13 +30,21 @@ def again(land, name, make):
     def go():
         n = Noted()
         return make(n), n.told
-    out, told = rock.once(name, open(__file__).read().split('# ---- water')[0], go, False)
+    out, told = rock.once(name, MINE, go, False)
     for what, a, k in told:
         getattr(land, what)(*a, **k)
     return out
 
 
 # ------------------------------------------------------------ the pictures on the cards
+def full(a, b):
+    """one picture over the other, so that no hole is left in the middle"""
+    out = b.copy()
+    m = a[..., 3] > 100
+    out[m] = a[m]
+    return out
+
+
 def fruit(a, seed, many=13):
     """apricots between the leaves"""
     g = np.random.default_rng(seed)
@@ -46,7 +55,7 @@ def fruit(a, seed, many=13):
         y, x = on[g.integers(len(on))]
         yy, xx = np.mgrid[:n, :n]
         d = np.hypot(xx - x, yy - y)
-        r = g.uniform(3.2, 4.6)
+        r = g.uniform(2.5, 3.5)
         m = (d < r) & (a[..., 3] > 100)
         lit = np.clip(1.08 - .10 * ((xx - x) * .5 + (yy - y)), .6, 1.2)
         a[m] = np.concatenate([np.clip(np.array([206, 122, 48]) * lit[m][:, None], 0, 255), np.full((m.sum(), 1), 255)], 1)
@@ -56,8 +65,8 @@ def fruit(a, seed, many=13):
 def spray(tones, wood=(84, 66, 52)):
     """juniper: scaly twigs in fans"""
     def draw(d, n, g):
-        for _ in range(17):
-            a, r = g.random() * 6.28, g.random() ** .6 * n * .30
+        for _ in range(54):
+            a, r = g.random() * 6.28, g.random() ** .7 * n * .33
             p = np.array([n * .5 + np.cos(a) * r, n * .52 + np.sin(a) * r * .85])
             out = a + g.normal(0, .5)
             for k in range(7):
@@ -72,20 +81,19 @@ def spray(tones, wood=(84, 66, 52)):
 
 
 def caper(tones, stem=(116, 82, 62)):
-    """a cushion of long shoots with round leaves that hangs from the upper edge"""
+    """a round cushion of shoots with small leaves that hangs over an edge, ragged below"""
     def draw(d, n, g):
-        for i in range(34):
-            p = np.array([n * (.5 + g.normal(0, .15)), n * g.uniform(.02, .16)])
-            v = unit(np.array([(p[0] / n - .5) * 3 + g.normal(0, .4), g.uniform(.4, 1.2)]))
-            for k in range(int(g.uniform(9, 26) * (1.15 - abs(p[0] / n - .5) * 1.6))):
-                e = p + v * 2.9
-                _line(d, p, e, stem)
-                p = e
-                v = unit(v + np.array([v[0] * -.03 + g.normal(0, .05), .09]))
-                r = g.uniform(2.2, 3.5)
-                c = p + np.array([(1 if k % 2 else -1) * r, g.normal(0, .8)])
-                t = np.array(tones[g.integers(len(tones))]) * g.uniform(.72, 1.12)
-                d.ellipse([c[0] - r, c[1] - r * .85, c[0] + r, c[1] + r * .85], fill=tuple(int(x) for x in np.clip(t, 0, 255)) + (255,))
+        for i in range(520):
+            a, r = g.random() * 6.28, g.random() ** .55
+            p = np.array([n * (.5 + np.cos(a) * r * .43), n * (.40 + np.sin(a) * r * (.44 + .10 * g.random()))])
+            v = unit(np.array([(p[0] / n - .5) * 2 + g.normal(0, .3), 1.]))
+            t = np.array(tones[g.integers(len(tones))]) * g.uniform(.70, 1.12) * (1.12 - .45 * p[1] / n)
+            if i % 6 == 0:
+                _line(d, p, p + v * g.uniform(5, 12), stem)
+            q = g.uniform(1.7, 2.9)
+            for k in range(3):
+                c = p + v * k * 3. + [(1 if k % 2 else -1) * q, 0]
+                d.ellipse([c[0] - q, c[1] - q * .85, c[0] + q, c[1] + q * .85], fill=tuple(int(x) for x in np.clip(t, 0, 255)) + (255,))
     return draw
 
 
@@ -131,16 +139,20 @@ def cushion(tones, bloom):
 
 def sheet():
     s = Sheet(4, 3)
-    s.paste(0, 0, leaf_clump(SCANS, 'leaves_beech', 11, many=90, sat=.50, bright=(.40, .80), tint=(.92, 1., .60), size=.135))
-    s.paste(1, 0, leaf_clump(SCANS, 'leaves_beech', 12, many=84, sat=.60, bright=(.50, .95), tint=(1.10, 1., .46), size=.135))
-    s.paste(2, 0, fruit(leaf_clump(SCANS, 'leaves_beech', 13, many=38, sat=.58, bright=(.36, .72), tint=(.88, 1., .60), size=.21), 5))
+    c = lambda seed, spread, **k: leaf_clump(SCANS, 'leaves_beech', seed, spread=spread, **k)
+    k = dict(many=70, sat=.50, bright=(.44, .84), tint=(.95, 1., .66), size=.135)
+    s.paste(0, 0, full(c(11, .36, **k), c(21, .20, **k)))
+    k = dict(many=66, sat=.52, bright=(.48, .90), tint=(1.08, 1., .56), size=.135)
+    s.paste(1, 0, full(c(12, .36, **k), c(22, .20, **k)))
+    k = dict(many=44, sat=.54, bright=(.42, .82), tint=(.94, 1., .62), size=.17)
+    s.paste(2, 0, fruit(full(c(13, .36, **k), c(23, .20, **k)), 5))
     s.cell(3, 0, spray([(64, 80, 58), (52, 68, 52), (78, 92, 64), (44, 58, 48), (92, 100, 72)]))
     straw = [(178, 150, 100), (156, 128, 84), (194, 168, 118), (136, 110, 74), (120, 112, 66)]
-    s.cell(0, 1, grass_tuft(straw, 40, .92, .30, heads=[(206, 186, 146), (190, 168, 128)]))
+    s.cell(0, 1, grass_tuft(straw, 80, .62, .95, heads=[(206, 186, 146), (190, 168, 128)]))
     s.cell(1, 1, grass_tuft(straw + [(112, 116, 66)], 46, .62, .62))
     s.cell(2, 1, grass_tuft([(84, 104, 52), (70, 90, 46), (102, 118, 60), (126, 126, 70)], 44, .95, .16, heads=[(118, 92, 62), (134, 106, 72)]))
     s.cell(3, 1, grass_tuft([(134, 142, 116), (118, 128, 104), (150, 156, 128), (104, 112, 90)], 60, .80, .60, heads=[(158, 160, 120), (146, 150, 112)]))
-    s.cell(0, 2, caper([(96, 104, 58), (80, 90, 50), (112, 116, 66), (124, 120, 70)]))
+    s.cell(0, 2, caper([(84, 92, 52), (70, 78, 44), (98, 100, 58), (108, 100, 60)]))
     s.cell(1, 2, big_leaf((104, 112, 62), (156, 72, 62), (146, 78, 62)))
     s.cell(2, 2, cushion([(96, 104, 70), (82, 90, 62), (112, 116, 78)], [(146, 104, 134), (128, 90, 122)]))
     s.cell(3, 2, bare_shrub((132, 108, 84), None, 11))
@@ -174,27 +186,29 @@ def poplar(seed, tall, wide, boxes, cards=150):
 
 
 def juniper(seed, boxes):
-    """old, low and torn by the wind, with more dead wood than leaves on one side"""
+    """old, low and bent by the wind, with one dead bough. Every bough leaves the trunk and none runs across it or another: seen from any side they only fork"""
     g = np.random.default_rng(seed)
     sticks, heaps = [], []
-    p, v, r = np.array([0, -.4, 0]), unit(np.array([.25, 1, .1])), .30
-    turn = g.uniform(-1, 1)
-    for i in range(6):                                         # a trunk that winds itself up
-        a = turn + i * 1.1
-        q = p + v * .62
-        sticks.append((p, q, r, r * .86))
-        p, r = q, r * .86
-        v = unit(v + np.array([np.cos(a) * .55, .30, np.sin(a) * .55]))
-        if i > 1:
-            b = a + g.uniform(1.5, 3.)
-            w = unit(np.array([np.cos(b), .42, np.sin(b)]))
-            e = p + w * g.uniform(.8, 1.5)
-            sticks.append((p - v * .1, (p + e) / 2 + [0, -.10, 0], r * .62, r * .42))
-            sticks.append(((p + e) / 2 + [0, -.10, 0], e, r * .42, r * .16))
-            if i != 3:
-                heaps.append((e + [0, .12, 0], g.uniform(.62, .85)))
-    heaps.append((p + v * .2, .85))
-    sticks.append((p - v * 1.5, p + np.array([-1.35, .95, .3]), .10, .015))      # one dead bough
+    p, v, r = np.array([0, -.4, 0]), unit(np.array([.22, 1, .1])), .23
+    turn = g.uniform(0, 6.28)
+    for i in range(5):                                         # a trunk that winds itself up
+        a = turn + i * 1.3
+        q = p + v * (.62 if i else .9)
+        sticks.append((p, q, r, r * .84))
+        p, r = q, r * .84
+        v = unit(v + np.array([np.cos(a) * .38, .35, np.sin(a) * .38]))
+        b = turn + i * 2.4 + 1.
+        if i == 1:                                             # the dead one, on its own side, steeply up
+            w = np.array([np.cos(b), 1.0, np.sin(b)])
+            sticks.append((p, p + unit(w) * .75, r * .42, r * .24))
+            sticks.append((p + unit(w) * .75, p + unit(w) * .75 + unit(w * [1.6, .6, 1.6]) * .55, r * .24, .012))
+        elif i > 1:
+            w = unit(np.array([np.cos(b), .55, np.sin(b)]))
+            e = p + w * g.uniform(.95, 1.45)
+            sticks.append((p, (p + e) / 2 + [0, .06, 0], r * .60, r * .40))
+            sticks.append(((p + e) / 2 + [0, .06, 0], e, r * .40, r * .16))
+            heaps += [(e + [0, .10, 0], g.uniform(.70, .90)), ((p + e) / 2 + [0, .45, 0], g.uniform(.55, .75))]
+    heaps += [(p + v * .15, .85), (p - v * .3 + [.3, 0, -.3], .70)]
 
     def f(p):
         o = np.full(p.shape[:-1], 9.)
@@ -202,19 +216,19 @@ def juniper(seed, boxes):
             o = smin(o, seg(p, a, b, ra, rb), .07)
         q = np.stack([p[..., 0] + p[..., 1] * .5, p[..., 1] * .25, p[..., 2] - p[..., 1] * .4], -1)
         return o + .05 * noise(q, .28, seed, 2, kind='lump')
-    v_, n, t = carve(f, (-2.9, -.5, -2.6), (2.9, 4.6, 2.6), .055, .016)
+    v_, n, t = carve(f, (-2.6, -.5, -2.6), (2.6, 4.2, 2.6), .055, .016)
     k = Cards()
     for c0, r in heaps:
-        for j in range(15):
-            y = 1 - 1.7 * (j + .5) / 15
+        for j in range(17):
+            y = 1 - 1.7 * (j + .5) / 17
             a = j * 2.39996 + g.random() * .5
             q = np.sqrt(max(1 - y * y, 0))
             d = np.array([np.cos(a) * q, y * .62, np.sin(a) * q])
             out = unit(d + [0, .2, 0])
             e = unit(np.cross(out, g.normal(0, 1, 3)))
-            s = g.uniform(.42, .62)
+            s = g.uniform(.46, .66)
             w = np.cross(out, e)
-            k.add(c0 + d * r * g.uniform(.6, 1.) - w * s, e * s, w * s * 2, boxes[0], face=unit(out + [0, .3, 0]), col=(np.clip(.5 + .4 * y, .3, 1), .15, 0, 1))
+            k.add(c0 + d * r * g.uniform(.6, 1.) - w * s, e * s, w * s * 2, boxes[0], face=unit(out + [0, .3, 0]), col=(np.clip(.6 + .4 * y, .45, 1), .15, 0, 1))
     c = np.stack([.45 + .55 * nooks(f, v_, n, .5, 3), 0 * v_[:, 0], 0 * v_[:, 0], 0 * v_[:, 0] + 1], 1)
     return dict(v=v_, n=n, t=t, c=c, uv=np.stack([np.arctan2(v_[:, 0], v_[:, 2]) / np.pi, v_[:, 1] * .5], 1), leaves=k.got())
 
@@ -239,8 +253,8 @@ def trees(land, s, pic):
     one('poplar0', poplar(301, 17., 3.1, [b(0), b(0), b(1)]), .36, 1.62, 'bark')
     one('poplar1', poplar(302, 13.5, 2.7, [b(0)], 128), .36, 1.62, 'bark')
     one('poplar2', poplar(303, 15., 2.9, [b(1), b(1), b(0)], 138), .36, 1.62, 'bark')
-    one('apricot0', leafy_tree(311, 5.6, 6.4, [b(2), b(2), b(0)], .19, 12, 12, 1.05, fork=.26), .40, 1.55, 'bark', .06)
-    one('apricot1', leafy_tree(312, 4.6, 5.0, [b(2), b(0)], .16, 10, 11, .95, fork=.24), .40, 1.55, 'bark', .06)
+    one('apricot0', leafy_tree(311, 5.6, 6.2, [b(2), b(2), b(0)], .19, 15, 14, 1.10, fork=.26), .40, 1.55, 'bark', .06)
+    one('apricot1', leafy_tree(312, 4.6, 4.8, [b(2), b(0)], .16, 13, 13, 1.0, fork=.24), .40, 1.55, 'bark', .06)
     one('juniper0', juniper(321, [b(3)]), .5, 1.4, 'old', .06)
     one('juniper1', juniper(322, [b(3)]), .5, 1.4, 'old', .06)
     pics.append(clump(pics[:3], 4, 7, .80))
@@ -258,14 +272,14 @@ def low_plants(land, s):
             k.add((0, -.04, 0), np.array([np.cos(a), 0, np.sin(a)]) * wide, (0, tall, 0), boxes[i % len(boxes)], face=(0, 1, 0), col=(low, 0, 0, 1), top=(1, 1, 1, 1))
         v, n, uv, c, t = k.got()
         land.shape(name, v, n, t, paint, c, uv, kind=True)
-    cards('feather', [s.box(0, 1)], .40, .74)
-    cards('tuft', [s.box(1, 1)], .42, .50)
-    cards('rush', [s.box(2, 1)], .50, 1.15)
+    cards('feather', [s.box(0, 1)], .72, .70, 3)
+    cards('tuft', [s.box(1, 1)], .52, .46)
+    cards('rush', [s.box(2, 1)], .50, 1.15, paint='reed')
     cards('wormwood', [s.box(3, 1)], .62, .72, 3, .5, 'bush')
     cards('thyme', [s.box(2, 2)], .46, .42, 3, .5, 'bush')
     cards('thorn', [s.box(3, 2)], .70, .90, 3, .7, 'bush')
     k = Cards()
-    for x, z, w, l, y in ((0, .10, .75, 1.35, .0), (-.45, .30, .60, 1.05, -.05), (.42, .34, .62, 1.15, .02), (.05, .55, .55, .8, .06)):
+    for x, z, w, l, y in ((0, .12, .95, 1.25, .0), (.10, .38, .80, 1.0, .10)):
         k.hang((x, .18 + y, z), (w, 0, x * -.4), (x * .3, -l, .20), s.box(0, 2), face=unit(np.array([x, .75, 1.])), col=(.9, .05, 0, 1), top=(.75, 1, 0, 1))
     v, n, uv, c, t = k.got()
     land.shape('caper', v, n, t, 'bush', c, uv, kind=True)
@@ -274,7 +288,7 @@ def low_plants(land, s):
         a = i * 1.047 + g.normal(0, .12)
         d, e = np.array([np.cos(a), 0, np.sin(a)]), np.array([-np.sin(a), 0, np.cos(a)])
         l = g.uniform(.85, 1.15)
-        k.add(d * .10 + [0, .05 + .025 * (i % 3), 0], e * l * .52, d * l + [0, g.uniform(.10, .30), 0], s.box(1, 2), face=unit(np.array([0, 1, 0]) - d * .2), col=(.75, .02, 0, 1), top=(1, .10, 0, 1))
+        k.add(d * .06 + [0, .03 + .02 * (i % 3), 0], e * l * .50, d * l * .92 + [0, l * g.uniform(.34, .60), 0], s.box(1, 2), face=unit(np.array([0, 1, 0]) - d * .2), col=(.75, .02, 0, 1), top=(1, .10, 0, 1))
     v, n, uv, c, t = k.got()
     land.shape('rhubarb', v, n, t, 'leaf', c, uv, kind=True)
 
@@ -376,36 +390,66 @@ def ribbon(line, wide, y, cols=5, uv_across=1.):
     return v, uv, t
 
 
-def cascades(land, zs, near):
-    """where rain gathers, it comes over the rim and falls from ledge to ledge. zs: (z, side -1 or 1, how wide)"""
-    fv, fn, fuv, fc, ft, k = [], [], [], [], [], 0
-    feet = []
-    for i, (z, side, w) in enumerate(zs):
-        x0 = float(np.interp(-z, -rock.MAIN[:, 1], rock.MAIN[:, 0]))
-        ys = np.arange(rock.RIM - rock.SUNK - .2, -1., -.55)
-        cols = np.linspace(-.5, .5, 4)
-        reach = np.arange(0, 95, .3)
-        rows = []
-        for u in cols:
-            p = np.stack([np.broadcast_to((x0 + side * reach)[None], (len(ys), len(reach))), np.broadcast_to(ys[:, None], (len(ys), len(reach))), np.full((len(ys), len(reach)), z + u * w)], -1)
-            s = rock.solid(p) > 0
-            r = np.where(s.any(1), reach[s.argmax(1)], reach[-1])
-            r = np.minimum.accumulate(ndimage.minimum_filter1d(r, 3)) - .30      # water never goes back under a ledge, it falls past it
-            rows.append(np.stack([x0 + side * r, ys, np.full(len(ys), z + u * w)], 1))
-        rows = np.stack(rows, 1)                               # (heights, across, 3)
-        g = at(near, rows[..., [0, 2]], NEAR)
-        keep = int(np.argmax((rows[..., 1] < g - .3).all(1))) or len(ys)
-        rows = rows[:keep]
-        s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(rows.mean(1), axis=0), axis=1))])
-        steepness = np.abs(np.gradient(rows.mean(1)[:, 1])) / (np.linalg.norm(np.gradient(rows.mean(1), axis=0), axis=1) + 1e-6)
-        m = len(cols)
-        for j in range(len(rows)):
-            for c in range(m):
-                fv.append(rows[j, c]), fn.append([-side * .8, .6, 0]), fuv.append([cols[c] + .5, s[j]])
-                fc.append([(i * .37) % 1, 1, 1 - steepness[j], np.clip((rows[j, c, 1] - g[j, c]) / 120, 0, 1)])
-        q = np.arange((len(rows) - 1) * m).reshape(-1, m)[:, :-1].ravel() + k
-        ft.append(np.concatenate([np.stack([q, q + 1, q + m + 1], 1), np.stack([q, q + m + 1, q + m], 1)]))
-        k += len(rows) * m
-        feet.append(rows[-1].mean(0))
-    land.shape('falls', np.array(fv), np.array(fn), np.concatenate(ft), 'falls', np.array(fc), np.array(fuv))
-    return np.array(feet)
+def cascades(land, near, en, edge, many=7, room=34.):
+    """where the rain gathers on the flat land it comes over the rim and falls from ledge to ledge down the gullies.
+    en, edge: tables, how far inside the rock a spot is and how far inside the rim stands. Gives the places where the water arrives"""
+    soft = ndimage.gaussian_filter(en, 1.6)
+    gz, gx = np.gradient(soft, CELL_NEAR)
+    ij = np.argwhere(np.abs(en - edge - .8) < .35)
+    q = (ij[:, ::-1] / (len(en) - 1) - .5) * NEAR
+    m = (np.abs(q[:, 1]) < 236) & (np.abs(q[:, 0]) < 110)
+    q = q[m][::5]
+    way = [q]
+    for _ in range(420):                                       # drops run down from the whole rim; where many arrive together there is a gully
+        d = np.stack([at(gx, q, NEAR), at(gz, q, NEAR)], 1)
+        go = at(en, q, NEAR) > .4
+        q = q - d / (np.linalg.norm(d, axis=1, keepdims=True) + 1e-6) * .25 * go[:, None]
+        way.append(q)
+    way = np.stack(way, 1)                                     # (drops, steps, 2)
+    end = way[:, -1]
+    line = np.stack([np.interp(-end[:, 1], -rock.MAIN[:, 1], rock.MAIN[:, 0]), end[:, 1]], 1)
+    fine = (np.linalg.norm(end - line, axis=1) < 46) & (at(en, end, NEAR) < 1.5)
+    mates = (np.linalg.norm(end[:, None] - end[None], axis=-1) < 2.2).sum(1) * fine
+    take = []
+    for i in np.argsort(-mates):
+        if len(take) < many and mates[i] > 0 and all(np.linalg.norm(end[i] - end[j]) > room for j in take):
+            take.append(i)
+    ys = np.arange(rock.RIM, -1.6, -.3)
+    V, Nn, UV, C, T, k = [], [], [], [], [], 0
+    for nr, i in enumerate(take):
+        w = 3.2 + 3.4 * (nr * .618 % 1)
+        c = way[i]
+        c = c[np.concatenate([[True], np.linalg.norm(np.diff(c, axis=0), axis=1) > .05])]
+        c = np.stack([ndimage.gaussian_filter1d(c[:, j], 3) for j in (0, 1)], 1)[::2]
+        a = unit(np.gradient(c, axis=0))
+        o = np.stack([-a[:, 1], a[:, 0]], 1)
+        cols = np.array([-.5, -.17, .17, .5])
+        p = c[:, None] + o[:, None] * (cols * w)[None, :, None] + a[:, None] * .75
+        s = rock.solid(np.stack([np.broadcast_to(p[..., None, 0], p.shape[:2] + ys.shape), np.broadcast_to(ys, p.shape[:2] + ys.shape), np.broadcast_to(p[..., None, 1], p.shape[:2] + ys.shape)], -1)) > 0
+        y = np.where(s.any(-1), ys[s.argmax(-1)], -9.)
+        y = np.maximum(y, at(near, p, NEAR))
+        y = np.minimum.accumulate(y, 0) + .30                  # water never climbs
+        rows, high, out = [p[0]], [y[0]], [a[0]]
+        for j in range(1, len(p)):
+            if (y[j - 1] - y[j]).max() > .9:                   # over an edge: it falls straight down, a hand's breadth before the rock
+                rows.append(p[j]), high.append(y[j - 1] - .15), out.append(a[j])
+                for f in np.arange(3., (y[j - 1] - y[j]).max(), 3.):
+                    rows.append(p[j]), high.append(np.maximum(y[j - 1] - .15 - f, y[j])), out.append(a[j])
+            rows.append(p[j]), high.append(y[j]), out.append(a[j])
+        rows, high = np.array(rows), np.array(high)
+        for _ in range(10):                                    # nowhere behind the rock
+            hid = rock.solid(np.stack([rows[..., 0], high, rows[..., 1]], -1)) > -.35
+            rows = rows + np.array(out)[:, None] * .3 * hid[..., None]
+        v = np.stack([rows[..., 0], high, rows[..., 1]], -1)
+        run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(v.mean(1), axis=0), axis=1))])
+        flat = np.abs(np.gradient(v.mean(1)[:, 1])) < .5 * np.gradient(run)
+        g = at(near, rows, NEAR)
+        n, m = len(rows), len(cols)
+        V.append(v.reshape(-1, 3)), Nn.append(np.tile([0, 1., 0], (n * m, 1)))
+        UV.append(np.stack([np.tile(cols + .5, n), np.repeat(run, m)], 1))
+        C.append(np.stack([np.full(n * m, (nr * .37) % 1), np.repeat(np.clip((run[-1] - run) / 3.5, 0, 1), m), np.repeat(flat, m) * 1., np.clip((high - g).ravel() / 120, 0, 1)], 1))
+        q = np.arange((n - 1) * m).reshape(-1, m)[:, :-1].ravel() + k
+        T.append(np.concatenate([np.stack([q, q + 1, q + m + 1], 1), np.stack([q, q + m + 1, q + m], 1)]))
+        k += n * m
+    land.shape('falls', np.concatenate(V), np.concatenate(Nn), np.concatenate(T), 'falls', np.concatenate(C), np.concatenate(UV))
+    return [(np.round(way[i, 0]).tolist(), np.round(way[i, -1]).tolist(), int(mates[i])) for i in take]

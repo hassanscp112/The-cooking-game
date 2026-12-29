@@ -3,7 +3,7 @@ extends Node3D
 ##   land.own.raining = 1.0; land.show_hour(15.0)     rain; red water comes over the rim and the dry bed fills
 ##   land.own.blows = 0.3                              red dust over the ground, when it does not rain
 
-const MANY := 1300
+const MANY := 1700
 var land: Land
 var raining := 0.0
 var blows := 0.0
@@ -64,12 +64,12 @@ func before(now: Dictionary) -> void:
 	for n in land.get_children():
 		if n is MeshInstance3D and String(n.name) in ["falls", "flood"]:
 			n.visible = s > 0.02
-	var dull: Vector3 = now.up * 0.62 + now.sun * 0.06
+	var dull: Vector3 = now.up * 0.66 + now.sun * 0.06
 	now.air = (now.air as Vector3).lerp(dull, s * 0.85)
 	now.glow *= 1.0 - s
 	now.sun *= 1.0 - 0.86 * s
-	now.up *= 1.0 - 0.16 * s
-	now.down *= 1.0 - 0.20 * s
+	now.up *= 1.0 + 0.32 * s
+	now.down *= 1.0 + 0.22 * s
 	now.far = lerpf(now.far, 520.0, sqrt(s))
 	land.sky.set_shader_parameter("hidden", minf(s * 1.4, 0.94))
 

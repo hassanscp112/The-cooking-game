@@ -15,12 +15,12 @@ import numpy as np
 from scipy import ndimage
 
 import landkit as kit
-from landkit import curve, line_far, noise, step, unit
+from landkit import NEAR, at, curve, line_far, noise, step, table, unit
 
 BRICK, RED, ORANGE, OCHRE = (.350, .222, .178), (.412, .260, .200), (.480, .335, .235), (.495, .395, .280)      # as they look in a light of 1, the noon sun is about 1.6
 ROSE, CREAM, MAROON, GREEN = (.455, .328, .290), (.590, .520, .440), (.240, .158, .150), (.385, .405, .345)
 # from the river up: how thick (m), how hard (0 crumbles to a slope, 1 stands as a cliff), colour
-LAYERS = [(5.0, .10, BRICK), (1.3, .90, CREAM), (3.4, .15, RED), (7.4, 1., ORANGE), (2.3, .05, MAROON), (.55, .6, CREAM), (4.3, .10, ROSE), (.75, .2, GREEN), (2.4, .10, ROSE),
+LAYERS = [(1.7, .10, BRICK), (.35, .70, OCHRE), (1.25, .10, MAROON), (1.7, .12, BRICK), (1.3, .90, CREAM), (3.4, .15, RED), (7.4, 1., ORANGE), (2.3, .05, MAROON), (.55, .6, CREAM), (4.3, .10, ROSE), (.75, .2, GREEN), (2.4, .10, ROSE),
           (3.1, .95, ORANGE), (1.6, .05, MAROON), (9.2, 1., RED), (1.5, .9, CREAM), (5.4, .08, BRICK), (.45, .5, CREAM), (3.0, .10, BRICK), (2.1, .9, OCHRE), (4.4, .12, ROSE),
           (1.0, .8, CREAM), (2.9, .06, MAROON), (8.2, 1., RED), (1.8, .3, OCHRE)]
 RIM = sum(t for t, *_ in LAYERS)                              # up to here the canyon is cut; what stands higher are the table hills far behind
@@ -145,9 +145,10 @@ def pillars(p):
     return out
 
 
-def high(p, near=False, only=False):
+def high(p, near=False):
     """how high the rock stands at places (.., 2): for the far land and for the shade. Also how far inside they are"""
     e, q, *_ = inside(p, near)
+    e = e + blunt(p) if near else e
     t = askew(p[..., 0], p[..., 1])
     k = CUT
     h = np.interp(np.where(e < k * q, e / q, e - k * q + k), _up, Y) - t
@@ -159,6 +160,30 @@ def high(p, near=False, only=False):
             i = d > 0
             h[i] = np.maximum(h[i], np.minimum(np.interp(d[i] / steep, _up, Y), top - 3.4 * step(.02, .16, noise(p[i], 19, 45 + j, 1))) - t[i])
     return h, e, q
+
+
+def _peaks():
+    """what has to go from `inside` near by: rock on which no block of 13 x 24 metres would find room. Left standing it ends as a point, or as a round lump
+    on a neck, which looks like a head. What stays is long and flat like a table"""
+    def go():
+        import cv2
+        e = inside(table(NEAR), True)[0].astype(np.float32)
+        y, x = np.mgrid[-26:27, -26:27]
+        fits = []
+        for turn in (.4, 1.2, 2.0, 2.8):
+            u, w = x * np.cos(turn) + y * np.sin(turn), y * np.cos(turn) - x * np.sin(turn)
+            fits.append(cv2.morphologyEx(e, cv2.MORPH_OPEN, ((np.abs(u) <= 24) & (np.abs(w) <= 13)).astype(np.uint8), borderType=cv2.BORDER_REPLICATE))
+        return ndimage.gaussian_filter(np.max(fits, 0).astype(float) - e, 1.)
+    return once('peaks', 0, go)
+
+
+_less = []
+
+
+def blunt(p):
+    if not _less:
+        _less.append(_peaks())
+    return at(_less[0], p, NEAR)
 
 
 # ------------------------------------------------------------ closed walls
@@ -177,6 +202,7 @@ def _solid(y, c, p3):
 
 def _place(p):
     e, q, s, o = inside(p, True)
+    e = e + blunt(p)
     a = np.stack([s, o * .20], -1)
     c = dict(e=e, q=q, t=askew(p[..., 0], p[..., 1]), even=sways(p[..., 0], p[..., 1]))
     c['soft'] = .95 * (noise(a, 3.6, 41, 2, .5, kind='lump') - .1)      # rain has drawn grooves down the slopes
@@ -268,6 +294,7 @@ def _pieces(a):
 def walls(z_from, z_to, long, cell, offs):
     """every piece near by, in several finenesses. Remembers what it has carved for the same numbers"""
     def go():
+        blunt(np.zeros((1, 2)))
         jobs = [(float(z), float(z + long), cell, offs) for z in np.arange(z_from, z_to - .1, long)]
         them = [subprocess.Popen([sys.executable, '-W', 'ignore', __file__, 'carve', repr(jobs[i::4])], stdout=subprocess.PIPE) for i in range(4)]
         out = []

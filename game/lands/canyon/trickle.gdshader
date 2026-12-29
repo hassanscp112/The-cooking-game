@@ -40,18 +40,18 @@ void fragment() {
 	float high = at.y + back.y / max(length(back.xz), 0.02) * wall;
 	vec3 there = at + back * (wall / max(length(back.xz), 0.02));
 	vec3 shine = mix(air + air_glow * pow(max(dot(back, sun_to), 0.0), 4.0), top, smoothstep(0.0, 0.6, back.y));
-	vec3 rock = layer(layer_at(vec3(there.x, high, there.z)), 1.0).rgb * (from_sky(vec3(0.0)) * 0.8 + sun_light * 0.5 * clamp(-dot(normalize(back.xz + 1e-4), normalize(sun_to.xz + 1e-4)) * 0.8 + 0.2, 0.0, 1.0) * smoothstep(8.0, 34.0, high));
+	vec3 rock = layer(layer_at(vec3(there.x, high, there.z)), 1.0).rgb * (from_sky(vec3(0.0)) + sun_light * 0.75 * clamp(-dot(normalize(back.xz + 1e-4), normalize(sun_to.xz + 1e-4)) * 0.6 + 0.5, 0.0, 1.0) * smoothstep(8.0, 34.0, high));
 	shine = mix(rock, shine, smoothstep(56.0, 64.0, high));
 	float free = sun_free(at, 0.1);
 	vec3 light = from_sky(vec3(0.0, 1.0, 0.0)) * 0.75 + from_sun(vec3(0.0, 1.0, 0.0), free) + from_fire(at, vec3(0.0, 1.0, 0.0));
 	float deep = COLOR.r;
 	vec3 ground_ = stuff(bed, at.xz + push * 0.6, far, max(-look.y, 0.1)) * bed_tint * mix(0.62, 0.30, deep);
-	vec3 body = mix(ground_ * mix(vec3(1.0), vec3(0.62, 0.90, 0.82), deep), vec3(0.285, 0.135, 0.085) * (0.75 + 0.5 * a), red);
-	float graze = pow(1.0 - clamp(-look.y, 0.0, 1.0), 4.0);
-	vec3 col = mix(body * light, shine, mix(0.06, mix(0.92, 0.55, red), graze));
+	vec3 body = mix(ground_ * mix(vec3(1.0), vec3(0.62, 0.90, 0.82), deep), vec3(0.44, 0.225, 0.145) * (0.62 + 0.7 * a), red);
+	float graze = pow(1.0 - clamp(-look.y, 0.0, 1.0), 2.4);
+	vec3 col = mix(body * light, shine, mix(0.10, mix(0.95, 0.60, red), graze));
 	float s = pow(max(dot(back, sun_to), 0.0), 160.0);
 	col += sun_light * step(0.35, s) * free * 0.55;
 	float foam = smoothstep(0.60, 0.70, b * 0.6 + c * 0.5 + red * (0.10 - 0.16 * deep)) * mix(0.35, 0.55, red);
-	col = mix(col, light * mix(vec3(0.50), vec3(0.46, 0.30, 0.22), red), floor(foam * 4.0 + 0.5) / 4.0 * smoothstep(70.0, 20.0, far));
+	col = mix(col, light * mix(vec3(0.50), vec3(0.70, 0.50, 0.39), red), floor(foam * 4.0 + 0.5) / 4.0 * smoothstep(70.0, 20.0, far));
 	ALBEDO = through_air(col, at, eye);
 }

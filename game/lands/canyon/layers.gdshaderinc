@@ -42,7 +42,7 @@ vec3 rock_colour(float y, vec2 p, float far, float up_, float worn) {
 	float streak = smoothstep(0.52, 0.66, down + (1.0 - from) * 0.10 + (ga - 1.0) * 0.16 + ragged_ * 0.12);
 	col *= 1.0 - varnish * hard * floor(streak * 3.0 + 0.5) / 3.0 * smoothstep(0.5, 0.2, up_);
 	float dust = smoothstep(0.52, 0.80, up_ + (gb - 1.0) * 0.5);      // what has crumbled lies on the ledges
-	col = mix(col, vec3(0.50, 0.275, 0.18) * b / dot(b, GREY) * gb * gb, dust * worn);
+	col = mix(col, vec3(0.43, 0.268, 0.200) * b / dot(b, GREY) * gb * gb, dust * worn);
 	return col;
 }
 
