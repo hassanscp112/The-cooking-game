@@ -3,6 +3,7 @@ extends Node
 ##   godot res://tests/lands.tscn -- LAND OUT_DIR "hour 17; cam X Y Z TX TY TZ FOV; shot name; ..."
 ## cam: Y and TY count from the ground when written as +1.6. set SHADER_NAME VALUE changes a number of all paints. plain: without the small picture.
 ## walk SECONDS FROM TO HIGH: along the land's way, from one metre of it to another.  cross LAND FROM_Z TO_Z: the light turns into the other land's on the way there.
+## cost STEP: what one sees along the way costs, ahead and to both sides, every STEP metres of it: the least, the middle and the most, and where that was.
 ## cart X Z DEGREES, horse X Z DEGREES, who KIND X Z DEGREES: to see how big it all is.  load: what this view costs.
 
 var view := PixelView.new()
@@ -96,6 +97,40 @@ func _fly(w: PackedStringArray) -> void:
 	RenderingServer.render_loop_enabled = false
 
 
+func _cost(step: float) -> void:
+	var c := Curve3D.new()
+	for p in land.line:
+		c.add_point(p)
+	var got := []
+	cam.fov = 64.0
+	var on := 4.0
+	while on < c.get_baked_length() - 12.0:
+		var p := c.sample_baked(on)
+		var way := (c.sample_baked(on + 10.0) - p) * Vector3(1, 0, 1)
+		if maxf(absf(p.x), absf(p.z)) < Land.NEAR * 0.5 - 4.0 or land is Country:
+			for turn: float in [0.0, 90.0, -90.0]:
+				p.y = land.floor_at(p.x, p.z) + 1.65
+				_to = p + way.normalized().rotated(Vector3.UP, deg_to_rad(turn)) * 20.0 + Vector3(0, 1.5, 0)
+				if land is Country:
+					(land as Country).arrive(p)
+				cam.look_at_from_position(p, _to)
+				for i in 3:
+					await get_tree().process_frame
+				RenderingServer.render_loop_enabled = true
+				for i in 2:
+					await RenderingServer.frame_post_draw
+				RenderingServer.render_loop_enabled = false
+				var n := _load().replace(",", "").split(" ", false)
+				var draws := int(n[1]) + (int(n[8]) if n.size() > 8 else 0)
+				var tris := int(n[3]) + (int(n[10]) if n.size() > 10 else 0)
+				got.append([tris, draws, "%d %d, turned %d" % [p.x, p.z, turn]])
+		on += step
+	got.sort()
+	var d := got.map(func(a: Array) -> int: return a[1])
+	d.sort()
+	print("COST ", got.size(), " views, with the water: triangles ", got[0][0], " / ", got[got.size() / 2][0], " / ", got[-1][0], " (at ", got[-1][2], "), draws ", d[0], " / ", d[d.size() / 2], " / ", d[-1])
+
+
 func up(s: String, x: float, z: float) -> float:
 	return land.floor_at(x, z) + float(s) if s.begins_with("+") else float(s)
 
@@ -183,6 +218,8 @@ func act(w: PackedStringArray) -> void:
 			await _walk(w)
 		"fly":                                                 # fly SECONDS X Y Z TX TY TZ FOV [HOUR]: from where the eye is now
 			await _fly(w)
+		"cost":
+			await _cost(float(w[1]))
 		"shot", "load":
 			for i in 3:
 				await get_tree().process_frame

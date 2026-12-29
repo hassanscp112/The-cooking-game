@@ -7,6 +7,8 @@ import numpy as np
 from numba import njit
 from PIL import Image
 from scipy import ndimage
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 
 from landkit import unit, CELL_NEAR, FAR, N, NEAR, few, join_tables, shade_pictures, shade_top, sky_seen, slope_picture, table
 from sdfkit import Glb
@@ -55,6 +57,98 @@ detect_3d/compress_to=0
 '''
 
 
+SPREAD = np.array([(i / 6, j / 6, (6 - i - j) / 6) for i in range(7) for j in range(7 - i)])      # 28 places spread over a triangle
+
+
+def low_cards(v, t):
+    """the upright cards of a plant no higher than one's eyes as lines on the map: [((x, z), (x, z)), ...]"""
+    v, t = np.asarray(v, float), np.asarray(t, int)
+    if not len(t) or v[:, 1].max() > 2.3:
+        return []
+    on = coo_matrix((np.ones(3 * len(t)), (np.repeat(t[:, 0], 3), t.ravel())), shape=(len(v), len(v)))
+    part = connected_components(on, directed=False)[1][t[:, 0]]
+    lines = []
+    for k in np.unique(part):
+        u = t[part == k]
+        q = v[np.unique(u)]
+        n = np.cross(v[u[:, 1]] - v[u[:, 0]], v[u[:, 2]] - v[u[:, 0]]).sum(0)
+        if len(q) > 12 or q[:, 1].min() > 1.5 or abs(n[1]) > .45 * np.linalg.norm(n) + 1e-9:
+            continue
+        flat = q[:, [0, 2]] - q[:, [0, 2]].mean(0)
+        way = np.linalg.svd(flat)[2][0]
+        s = flat @ way
+        lines.append((q[:, [0, 2]].mean(0) + way * s.min(), q[:, [0, 2]].mean(0) + way * s.max()))
+    return lines if len(lines) <= 14 else []                   # in a crown of many leaves no two stand out
+
+
+@njit(cache=True)
+def _cross(a, b, c, d, rim):
+    """do the lines a to b and c to d go through each other, not near their ends"""
+    ux, uz, wx, wz = b[0] - a[0], b[1] - a[1], d[0] - c[0], d[1] - c[1]
+    det = ux * wz - uz * wx
+    if abs(det) < .5 * np.sqrt((ux * ux + uz * uz) * (wx * wx + wz * wz)):
+        return False
+    s = ((c[0] - a[0]) * wz - (c[1] - a[1]) * wx) / det
+    r = ((c[0] - a[0]) * uz - (c[1] - a[1]) * ux) / det
+    return rim < s < 1 - rim and rim < r < 1 - rim
+
+
+def cross_from_above(v, t):
+    """places (x, z) where two upright cards of a plant no higher than one's eyes go through each other: whoever looks down on them sees a cross. A third one through the same place does
+    not help, because the card that stands in line with the eye is not seen"""
+    lines = low_cards(v, t)
+    return [((a + b + c + e) / 4).round(2).tolist() for i, (a, b) in enumerate(lines) for c, e in lines[i + 1:] if _cross(a, b, c, e, .2)]
+
+
+@njit(cache=True)
+def _turn_apart(p, m, first, many, lines, turned, tries, room):
+    """turns every plant until its cards cross none of those that stand already. p: feet, m: (x to x, z to x, x to z, z to z), its lines: first and how many. Returns the crossings before and after"""
+    lo = np.array([p[:, 0].min(), p[:, 1].min()])
+    w = int((p[:, 0].max() - lo[0]) / room) + 3
+    deep = int((p[:, 1].max() - lo[1]) / room) + 3
+    head = np.full(w * deep, -1)
+    after = np.full(len(p), -1)
+    here, there = np.zeros((14, 2, 2)), np.zeros((2, 2))
+    before = left = 0
+    for i in range(len(p)):
+        cx, cz = int((p[i, 0] - lo[0]) / room) + 1, int((p[i, 1] - lo[1]) / room) + 1
+        best, least = 0., 1 << 30
+        for k in range(tries if turned[i] else 1):
+            a = k * 2.399963
+            c, s = np.cos(a), np.sin(a)
+            for l in range(many[i]):
+                for e in range(2):
+                    x, z = lines[first[i] + l, e]
+                    x, z = c * x + s * z, -s * x + c * z
+                    here[l, e, 0], here[l, e, 1] = p[i, 0] + m[i, 0] * x + m[i, 1] * z, p[i, 1] + m[i, 2] * x + m[i, 3] * z
+            bad = 0
+            for gz in range(cz - 1, cz + 2):
+                for gx in range(cx - 1, cx + 2):
+                    j = head[gz * w + gx]
+                    while j >= 0:
+                        for q in range(many[j]):
+                            for e in range(2):
+                                x, z = lines[first[j] + q, e]
+                                there[e, 0], there[e, 1] = p[j, 0] + m[j, 0] * x + m[j, 1] * z, p[j, 1] + m[j, 2] * x + m[j, 3] * z
+                            for l in range(many[i]):
+                                bad += _cross(here[l, 0], here[l, 1], there[0], there[1], .12)
+                        j = after[j]
+            if k == 0:
+                before += bad
+            if bad < least:
+                best, least = a, bad
+            if bad == 0:
+                break
+        left += least
+        c, s = np.cos(best), np.sin(best)
+        m0, m1, m2, m3 = m[i]
+        m[i, 0], m[i, 1], m[i, 2], m[i, 3] = m0 * c - m1 * s, m0 * s + m1 * c, m2 * c - m3 * s, m2 * s + m3 * c
+        turned[i] = best
+        after[i] = head[cz * w + cx]
+        head[cz * w + cx] = i
+    return before, left
+
+
 class Land:
     def __init__(self, name):
         self.name = name
@@ -65,6 +159,7 @@ class Land:
         self.crowds, self.rows, self.many = [], [], 0
         self.told = dict(spots={}, crowds=self.crowds)
         self.tris = {}
+        self.low, self.free = {}, []                             # each small plant's cards seen from above; which crowds may be turned, see apart
         self.big = {}                                            # how far each shape's furthest point lies from its foot
         self.hands, self.busy = ThreadPoolExecutor(4), []
 
@@ -91,11 +186,15 @@ class Land:
             m[paint] = g.material(paint)
         g.add(name, v, n, np.zeros((len(v), 2)) if uv is None else uv, np.asarray(t, np.int64), m[paint], colours=np.ones((len(v), 4)) if c is None else c)
         self.tris[name] = len(t)
+        if kind:
+            self.low[name] = low_cards(v, t)
+        if kind and cross_from_above(v, t):
+            print('CROSS FROM ABOVE:', name, cross_from_above(v, t)[:3], '(plants.side_of sets cards so that they make none)')
         self.big[name] = float(np.linalg.norm(v, axis=1).max())
 
     def ground(self, far, near, tol_far, tol_near, must_near=None, pieces=(8, 6), gone=None, gone_far=None):
         """both tables of heights as few triangles, cut into square pieces that can be left out one by one. gone, gone_far: tables that are True where nobody can see
-        the ground (inside a cliff): no triangles there. Let the height of a cliff's upper edge go on under the rock, so that the jump lies in the hidden part"""
+        the ground (inside a cliff; ask the rock itself, not its plan): no triangles there. Let the height of a cliff's upper edge go on under the rock, so that the jump lies in the hidden part"""
         for h, wide, tol, must, hole, name, k, off in ((near, NEAR, tol_near, must_near, None, 'near', pieces[0], gone), (far, FAR, tol_far, None, NEAR / 2, 'far', pieces[1], gone_far)):
             if off is not None:
                 tol = np.where(off, 1e4, tol)
@@ -109,7 +208,8 @@ class Land:
             gz, gx = np.gradient(h, wide / (N - 1))
             q = np.round((v[:, [0, 2]] / wide + .5) * (N - 1)).astype(int)
             if off is not None:
-                t = t[~off[q[:, 1], q[:, 0]][t].all(1)]
+                inner = np.round(np.einsum('ki,tic->tkc', SPREAD, q[t].astype(float))).astype(int)      # its corners alone do not tell: the middle of a big one may lie open
+                t = t[~ndimage.binary_erosion(off, border_value=1)[inner[..., 1], inner[..., 0]].all(1)]
             n = np.stack([-gx[q[:, 1], q[:, 0]], np.ones(len(v)), -gz[q[:, 1], q[:, 0]]], 1)
             n /= np.linalg.norm(n, axis=1, keepdims=True)
             c = ((v[t][:, :, [0, 2]].mean(1) / wide + .5) * k).astype(int).clip(0, k - 1)
@@ -148,6 +248,7 @@ class Land:
         if n == 0:
             return
         size = np.broadcast_to(size, n)
+        free = yaw is None
         yaw = g.random(n) * 2 * np.pi if yaw is None else np.broadcast_to(yaw, n)
         lean = np.zeros((n, 2)) if lean is None else lean
         c, s = np.cos(yaw), np.sin(yaw)
@@ -179,6 +280,7 @@ class Land:
         self.rows.append(r)
         self.many += n
         self.crowds.append(dict(name=name, lods=lods, until=until, paint=paint, cell=cell, cells=cells, **more))
+        self.free.append(free)
 
     def lone(self, name, where, lods, until):
         """one big thing that gets plainer further away. where: its middle (x, y, z), lods: [[(v, n, t, paint, c[, uv]), ...], ...] in the land's own places"""
@@ -189,10 +291,28 @@ class Land:
                 k = '%s_%d_%d' % (name, i, j)
                 self.shape(k, np.asarray(v) - np.asarray(where), n, t, paint, c, uv[0] if uv else None, kind=True)
                 names[-1].append(k)
-        reach = max(float(np.linalg.norm(np.asarray(l[0]) - np.asarray(where), axis=1).max()) for l in lods[0])
         self.crowd(name, np.array([where], float), names, until, 1., 0., luck=np.array([[0, .5]]))
-        self.crowds[-1]['cells'][0][3] = round(reach, 1)
         self.crowds[-1]['cell'] = 0
+
+    def apart(self, low, tries=16):
+        """turns the small plants so that their cards do not cross their neighbours' either, seen from above. Only those whose builder did not say which way they look"""
+        who = [(r, f, low[c['lods'][0][0]]) for c, r, f in zip(self.crowds, self.rows, self.free) if c['lods'] and len(c['lods'][0]) == 1 and low.get(c['lods'][0][0])]
+        if not who:
+            return
+        k = np.concatenate([[0], np.cumsum([len(l) for _, _, l in who])])
+        all_ = np.concatenate([r for r, _, _ in who])
+        n = [len(r) for r, _, _ in who]
+        m = all_[:, [0, 2, 8, 10]].astype(float)
+        lines = np.concatenate([np.array(l, float) for _, _, l in who])
+        a = np.repeat([float(f) for _, f, _ in who], n)
+        size = np.sqrt((m ** 2).sum(1).max() / 2)
+        got = _turn_apart(all_[:, [3, 11]].astype(float), m, np.repeat(k[:-1], n), np.repeat(np.diff(k), n), lines, a, tries, 2 * size * max(.3, float(np.linalg.norm(lines, axis=-1).max())))
+        c, s = np.cos(a)[:, None], np.sin(a)[:, None]
+        x, z = all_[:, [0, 4, 8]].copy(), all_[:, [2, 6, 10]].copy()
+        all_[:, [0, 4, 8]], all_[:, [2, 6, 10]] = x * c - z * s, x * s + z * c
+        for (r, _, _), i in zip(who, np.cumsum([0] + n)):
+            r[:] = all_[i:i + len(r)]
+        print('crossings among %d small plants, seen from above: %d, now %d' % (len(a), *got))
 
     def reaches(self, big):
         """how far each square of a crowd reaches: its feet, and what stands on them. A hall must not go when its middle lies behind one's back"""
@@ -204,6 +324,7 @@ class Land:
                 one[3] = round(one[3] + .2 + shapes * float(scale[a:a + one[5]].max()), 1)
 
     def save(self, near):
+        self.apart(self.low)
         self.reaches(self.big)
         near.astype(np.float32).tofile(self.file('heights.bin'))
         for b in self.busy:

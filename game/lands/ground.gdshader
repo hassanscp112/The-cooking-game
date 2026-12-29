@@ -68,7 +68,8 @@ void fragment() {
 	col = mix(col, vec3(0.42), plain);
 	float pale = smoothstep(0.30, 0.50, dot(col, GREY));       // only snow and light sand sparkle, not the gravel between
 	float free = sun_free(at, 0.0);
-	vec3 light = from_sky(face) * f.b + from_sun(face, free) + from_fire(at, face);
+	float sky = leafy(at, 0.0);
+	vec3 light = from_sky(face) * under_leaves(sky) * f.b + from_sun(face, free) + from_fire(at, face);
 	col *= light;
 	if (blows.z > 0.0 && far < 170.0) {
 		col = mix(col, blown_tint * (from_sky(vec3(0.0, 1.0, 0.0)) * f.b + sun_light * free * 0.62), blown(at, far) * 0.62 * (1.0 - stone) * f.b);
@@ -79,5 +80,5 @@ void fragment() {
 		float hit = pow(max(dot(reflect(look, lean), sun_to), 0.0), 90.0);
 		col += sun_light * step(0.55, hit) * sparkle * free * smoothstep(40.0, 12.0, far) * step(0.80, rnd(cell + 7.0)) * pale;
 	}
-	ALBEDO = through_air(col, at, eye);
+	ALBEDO = through_leaves(col, at, eye, sky);
 }
