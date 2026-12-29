@@ -19,9 +19,10 @@ const TRACK := 0.60                          # the wheels run under the edge of 
 const TIP := Vector3(2.985, 0.05, 0.372)     # where the horse's collar holds the shafts, from their hinge
 const LIES := 0.245                          # radians they hang down when their ends lie on the ground
 
-## where crates stand on it: x and z by the middle of the bed. The first four belong to what a journey begins with
-const CRATES: Array[Vector2] = [Vector2(-0.99, -0.51), Vector2(-0.64, -0.51), Vector2(-0.29, -0.51), Vector2(0.06, -0.51),
-	Vector2(0.41, -0.51), Vector2(0.76, -0.51), Vector2(1.11, -0.51), Vector2(-0.99, -0.10), Vector2(-0.64, -0.10), Vector2(-0.29, -0.10)]
+## where crates stand on it: x and z by the middle of the bed. The first four belong to what a journey begins with. The row along the cooks' edge ends 1 cm before it,
+## and behind it lie salt and spoon, see Places.COUNTER
+const CRATES: Array[Vector2] = [Vector2(-0.99, -0.545), Vector2(-0.64, -0.545), Vector2(-0.29, -0.545), Vector2(0.06, -0.545),
+	Vector2(0.41, -0.545), Vector2(0.76, -0.545), Vector2(1.11, -0.545), Vector2(-0.99, -0.10), Vector2(-0.64, -0.10), Vector2(-0.29, -0.10)]
 
 var wheels: Array[Node3D] = []
 var _pan := Node3D.new()
