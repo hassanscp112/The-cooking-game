@@ -25,6 +25,8 @@ Materials it takes from `land.mat("PAINT")` in its `_ready` get the hour's light
     xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy --resolution 1280x720 res://tests/lands.tscn -- snow OUT_DIR \
         "hour 9.5; cam 11 +1.65 146 2 +16 40 64; shot a; hour 17; shot b"
 
+`own NAME VALUE` sets a number of the land's own script. `walk SECONDS FROM TO HIGH`: along the land's way, from one metre of it to another. `reach FROM TO`: a fineness
+that ends at FROM metres ends at TO, to see the same trees as shapes and as pictures from one spot. `lean LAND MUCH`, `cross LAND FROM_Z TO_Z`: see Borders.
 `cam X Y Z TOX TOY TOZ FOV`: a height written `+1.65` counts from the ground, and that is a person's eye. `cart X Z DEG`, `horse X Z DEG`, `who KIND X Z DEG`
 put something there to see how big it all is. `fire X Z [big]`, `weather SNOWING BLOWS` (where the land has weather), `fly SECONDS X Y Z TX TY TZ FOV [HOUR]` for films.
 `tools/art/lands/see.sh` does all this in short: `build`, `look`, `film`, `seconds` (a film as one sheet, to go through it second by second). Every `shot` prints what the view costs (draws and triangles, and those in the water's mirror).
@@ -57,9 +59,27 @@ sun (at night the moon), stars, far (metres until most is haze), mist.
 Tiles: snow 0, crust 1, snowrock 2, greyrock 3, darkrock 4, needles 5, spruce 6, grass 7, meadow 8, mossrock 9, cliff 10, path 11, pebbles 12, redsand 13, palesand 14,
 sandstone 15, ironstone 16, layers 17, gravel 18, palm 19, bark 20, crackmud 21, snowwood 22, wood 23 (the last two are drawn: a wood from far above).
 
+## Borders: how two lands meet
+
+`tools/art/lands/border.py` is a bench for it: 200 m from the snow into dark spruces, over cold gravel. Look at it with `see.sh build border` and
+`"hour 9.3; cross green 40 -150; cam 0 +1.65 200 0 +1.65 100 66; walk 20 95 395 1.9"`. What it showed:
+
+- Light, air, sky and clouds: `land.lean("green", much)` turns them from this land's (0) into the neighbour's (1), at every hour. Nothing to prepare, it reads the other look. The air
+  changes first. What only one land has (its falling snow, its wind) is its own script's: let it end by `land.leans_much` in `before(now)`.
+- The light must follow the ground. The green valley's sun on white snow is far too bright: snow has to be gone before the light has turned by a third.
+- Ground: one function `share(p)` says how much a spot belongs to the first land, never a straight line, and everything asks only that and its own noise. The ground table takes six stuffs
+  (one everywhere, four by the picture, one where it is steep), so a border has room for two of each land and one that both have. Both must be in one pile of tiles.
+- Plants: tree by tree, each one wholly the one or the other, later than the ground, fewest in the middle. The same shape in two or three states (under snow, thawing, green) costs nothing in building.
+- Cost of the bench: 180k to 200k triangles and 60 to 90 draws. Both lands' plants stand in one view, so take the plainer ones there.
+
+For one big map there is still missing: near and far table lie round (0, 0) and are 512 m and 4096 m wide (`NEAR_WIDE`, `FAR_WIDE` in light.gdshaderinc), so a second piece beside the first needs
+its own place in the shader and its own materials; the far land and the mountains on the horizon belong to the map and not to each land; nothing here makes sounds yet.
+`tests/lands_load.gd` measures how long a land takes: about 0.2 s of reading (may run beside the game), then 35 to 50 ms of putting up, which may not, and must be spread over several pictures or it
+is seen as a hitch. 36 MB of pictures. Measured on a computer without a graphics card, never on a phone.
+
 ## What a view may cost
 
-Snow, looked at from the way over the lake: about 190k triangles and 120 draws, and 65k and 40 more for the mirror. The weak phone has room for 200k and 300 for everything,
+Snow, looked at from the way over the lake: 130k to 150k triangles and 95 to 110 draws, and 30k to 36k and 24 more for the mirror. The weak phone has room for 200k and 300 for everything,
 the kitchen too, so stay under that, and give every tree three finenesses: an offset of .02 m up to 9 m, .06 up to 24 m, .13 up to 46 m, then the picture.
 
 ## Traps
@@ -72,6 +92,10 @@ the kitchen too, so stay under that, and give every tree three finenesses: an of
 - The sky is drawn first (`render_priority = -100`), so clouds, spray and flakes with ALPHA stand before it. They need `depth_draw_never`, or they get ink lines.
 - Something small and light on a dark ground (a star, a spark) must be a block of whole dots, see the stars in `sky.gdshader`. A round or tilted one comes out as five dots, a cross.
 - Two nets of lines over each other (cracks, seams, dry mud) cross. Give each piece of the wide net a finer net of its own, see `net` in `water.gdshader`.
+- A tree's shape and its far picture may be two crowds, but they must have the same `cell` and the same feet, or trees vanish where one ends and the other begins. `throng.gd` goes by the square
+  on the map since every crowd says its `cell`: build a land anew that was built before that. Then compare shape and picture with `reach` at three hours: the picture is easily too dark.
+- A `sprite` sheet is cut into cells of 128 dots. Anything else needs `cells = Vector2(ACROSS, DOWN)` in the look, or the trees far away lose their tops.
+- A MultiMesh with no instances still counts its whole shape once, so `throng.gd` hides the empty ones. Numbers of triangles from before that are too high.
 - A tree made too plain too early turns into a smooth cone. Look at every fineness at the distance where it begins.
 - A name of a class exists once in the whole game: `Crowd` was already taken, look with grep first.
 - In `tools/art/place` there are modules called kit and build. Give new files here other names.
