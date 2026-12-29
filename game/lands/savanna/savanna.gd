@@ -8,9 +8,6 @@ var land: Land
 var straw: Straw
 var storm := 0.3
 var blows := 1.0
-var snowing: float:                                          # the test's word for bad weather (tests/lands.gd, "weather STORM WIND")
-	set(v): storm = v
-	get: return storm
 var _storm: MeshInstance3D
 var _awake: Array[Node3D] = []
 
@@ -124,11 +121,8 @@ static func _mesh(v: PackedVector3Array, uv: PackedVector2Array, l: PackedVector
 	return m
 
 
-## the mirror in the waterhole is only taken while one can see the water, and what stands nowhere in view is not drawn at all
+## the mirror in the waterhole is only taken while one can see the water
 func _process(_dt: float) -> void:
-	for c in land.crowds:
-		for n: MultiMeshInstance3D in c.get_children():
-			n.visible = n.multimesh.instance_count > 0
 	var cam := get_viewport().get_camera_3d()
 	if cam and land.glass:
 		var at: Vector3 = land.spots.pool

@@ -297,18 +297,21 @@ def kopje(seed, them, wide, tall, cell=.42):
 
 
 def mound(seed, tall, wide):
-    """the clay hill of the termites: a broad washed-down foot and above it many blunt chimneys of different heights, grown into one"""
+    """the clay hill of the termites: a long washed-down back, and along it a broken crest of many blunt chimneys, wide ones and thin ones grown into each other"""
     g = np.random.default_rng(seed)
-    s = [[0, -.4, 0, 0, tall * .30, 0, wide * .46, wide * .30]]
-    for i in range(15):
-        a = 2.39996 * i + g.normal(0, .2)
-        r = np.sqrt((i + .4) / 15)
-        d = np.array([np.cos(a), 0, np.sin(a)]) * wide * .33 * r
-        h = tall * (1.02 - .62 * r) * g.uniform(.80, 1.10)
-        w = wide * g.uniform(.060, .095)
-        mid = d * .85 + [g.normal(0, .06), h * .60, g.normal(0, .06)]
-        s.append([*(d * 1.35 - [0, .3, 0]), *mid, w * 2.0, w * 1.25])
-        s.append([*mid, *(d * .78 + [g.normal(0, .08), h, g.normal(0, .08)]), w * 1.25, w * .40])
+    s = [[-wide * .30, -.35, 0, wide * .30, -.35, .1 * wide, wide * .30, wide * .27]]
+    n = 11
+    for i in range(n):
+        u = (i + .5) / n * 2 - 1
+        x, z = u * wide * .44, wide * (.10 * np.sin(u * 2.4 + seed) + g.normal(0, .035))
+        h = tall * (1 - .50 * abs(u + .15) ** 1.6) * g.uniform(.66, 1.05)
+        w = wide * g.uniform(.055, .085)
+        s.append([x * 1.12, -.3, z * 1.2, x * 1.03, h * .55, z, w * 2.3, w * 1.45])
+        s.append([x * 1.03, h * .55, z, x + g.normal(0, .05), h, z + g.normal(0, .05), w * 1.45, w * .62])
+    for i in range(7):                                         # what the rain has washed down round it
+        a = 2.39996 * i
+        d = np.array([np.cos(a) * 1.35, 0, np.sin(a)]) * wide * .30
+        s.append([*(d * 1.2 - [0, .35, 0]), *(d * .5 + [0, tall * g.uniform(.2, .42), 0]), wide * .13, wide * .07])
     f = lambda p: sticks(p, s, .34) + .060 * noise(p * [1, .45, 1], .42, seed, 3, kind='lump') + .05 * noise(p, .16, seed + 1, 2) + .10 * noise(p, 1.1, seed + 4, 2)
     v, n, t = carve(f, [-wide, -.4, -wide], [wide, tall * 1.2, wide], .065, .012)
     o = nooks(f, v, n, .7, 5)

@@ -4,6 +4,7 @@ import os
 import time
 
 import numpy as np
+from PIL import Image
 from scipy import ndimage
 
 import clouds
@@ -114,7 +115,7 @@ way_ = step(2.35, 1.1, d + .55 * noise(q, 3.2, 54, 2))
 under = np.exp(-(rh / 11) ** 4)
 mud = step(31, 25, rp + 2.5 * noise(q, 6, 55, 2))
 lush = step(52, 29, rp + 10 * noise(q, 18, 56, 3)) * (1 - mud) + .8 * step(15, 6, dr + 3 * noise(q, 12, 57, 2)) * (1 - bank)
-crown = .22 * np.exp(-(d / .28) ** 2) * (noise(q, 6, 58, 2) > -.05)
+crown = .95 * np.exp(-(d / .42) ** 2) * step(-.25, .15, noise(q, 7, 58, 2))      # grass between the two tracks of the wheels
 lies_near = np.dstack([np.clip(np.maximum(way_ - crown, bare * .72) + .35 * under + .30 * np.exp(-(rk / 27) ** 6), 0, 1),
                        np.clip(lush * (.62 + .5 * noise(q, 9, 59, 3)), 0, 1),
                        mud * (.9 + .4 * noise(q, 4, 60, 2)),
@@ -122,6 +123,7 @@ lies_near = np.dstack([np.clip(np.maximum(way_ - crown, bare * .72) + .35 * unde
 tallness = np.clip(.80 + .45 * noise(q, 44, 62, 3) + .20 * noise(q, 9, 63, 2) - .62 * step(.16, .46, lawn), .34, 1.)
 free = step(1.9, 3.4, d + .5 * noise(q, 2.4, 64, 2)) * (1 - .92 * step(.25, .75, bare)) * step(27, 33, rp) * step(4.4, 7.5, dr) * (1 - .80 * under) * step(2.7, 4.2, rh)
 tallness = tallness * free + 1.0 * step(30, 34, rp) * step(44, 36, rp) * free * .25
+tallness = np.maximum(tallness, .40 * np.exp(-(d / .40) ** 2) * step(-.10, .30, noise(q, 7, 58, 2)))
 red = np.clip(.42 + .75 * noise(q, 38, 65, 3), 0, 1)
 grows = np.dstack([np.clip(tallness, 0, 1), red, np.clip(lush * 1.1, 0, 1)])
 land.picture('near_grows.png', (grows * 255 + .5).astype(np.uint8))
@@ -381,6 +383,11 @@ say('triangles', land.tris['near'], land.tris['far'])
 land.pictures(far, near, lies_far, lies_near, top_far, top_near)
 say('shade')
 clouds.puffs(land.file('puffs.png'), low=1400, high=2000, cover=.52, long=2200, flat=1., seed=23, dense=.012)
+pic = np.array(Image.open(land.file('puffs.png')))             # one of them had a hole in its middle and looked down like an eye
+who, _ = ndimage.label(pic[..., 3] > 0)
+if who[370, 1262]:
+    pic[who == who[370, 1262]] = 0
+    Image.fromarray(pic).save(land.file('puffs.png'))
 land.png_import('puffs.png')
 clouds.horizon(land.file('horizon.png'), [(.94, .042, 4, .35), (.80, .030, 6, .35)], 25, 9.)
 land.png_import('horizon.png')

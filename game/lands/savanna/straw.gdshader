@@ -64,9 +64,11 @@ void vertex() {
 	if (turns < 0.5) {
 		float a = UV2.y * 6.2831853 + (UV.x > 1.5 ? 1.5707963 : 0.0);
 		across = vec2(cos(a), sin(a));
+	} else {                                                 // each a little its own way, or from a hill they stand in rows round the eye
+		float a = (l.x - 0.5) * 1.5 * (1.0 - even * 0.5);
+		across = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * across;
 	}
-	float side = fract(UV.x * 0.999) * 1.0;
-	side = UV.x > 1.5 ? UV.x - 2.0 : UV.x;
+	float side = UV.x > 1.5 ? UV.x - 2.0 : UV.x;
 	up = UV.y;
 	float h = size.y * tall * up;
 	vec3 p = foot + vec3(across.x, 0.0, across.y) * (side - 0.5) * size.x * (tall > 0.0 ? 0.55 + 0.45 * smoothstep(0.1, 0.7, tall) : 0.0);

@@ -5,7 +5,7 @@ extends Node3D
 
 const RINGS := [                                              # patch: metres, gap: between two tufts, from, until: metres from the eye
 	{patch = 6.0, gap = 0.43, from = Vector2(-2, -1), until = Vector2(15, 21), size = Vector2(0.98, 1.16), sheet = "straw_a.png", cells = Vector2(4, 1), cards = 2},
-	{patch = 12.0, gap = 0.92, from = Vector2(12, 18), until = Vector2(56, 76), size = Vector2(2.4, 1.04), sheet = "straw_b.png", cells = Vector2(1, 4), cards = 1},
+	{patch = 12.0, gap = 0.92, from = Vector2(12, 18), until = Vector2(56, 76), size = Vector2(2.1, 1.04), sheet = "straw_b.png", cells = Vector2(1, 4), cards = 1},
 	{patch = 32.0, gap = 4.0, from = Vector2(52, 72), until = Vector2(230, 320), size = Vector2(7.0, 0.95), sheet = "straw_c.png", cells = Vector2(1, 4), cards = 1},
 ]
 var land: Land
