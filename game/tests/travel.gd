@@ -600,25 +600,37 @@ func pack_horse() -> void:
 	roll(false)
 
 
-## through the village's bridge with the reins in the hands and a friend beside
+## three friends on the side of the cart
+func _friends(from := 1) -> void:
+	for n in range(from, 4):
+		var o := k.add_cook(70 + n, n, "")
+		o.place = c.place
+		t._do_sit(70 + n, n)
+		o.yaw = t.seat_at(n).basis.get_euler().y
+
+
+func _drop_friends() -> void:
+	for who: int in k.cooks.keys():
+		if who >= 70:
+			k.drop_cook(who)
+
+
+## through the village's bridge with the reins in the hands, and a look over the shoulder at the friends
 func ride() -> void:
-	var o := k.add_cook(70, 1, "")
-	o.place = c.place
-	t._do_sit(70, 1)
 	_packed(t.way.long * 0.42)
+	_friends()
 	await _on_seat(0)
 	t.gait = 2
 	t.v = Travel.TROT
-	o.yaw = t.seat_at(1).basis.get_euler().y
 	await secs(1.2)                                          # until the hands have the reins
 	roll(true)
 	await secs(6.0)
-	await turn(-0.95, -0.06, 0.8)
-	await secs(1.4)
-	await turn(0.95, 0.06, 0.8)
-	await secs(3.0)
+	await turn(-2.35, -0.10, 1.1)
+	await secs(1.8)
+	await turn(2.35, 0.10, 1.1)
+	await secs(2.0)
 	roll(false)
-	k.drop_cook(70)
+	_drop_friends()
 
 
 ## turns the head so far, whatever the cart does meanwhile
@@ -672,14 +684,14 @@ func there_poles() -> void:
 func outside() -> void:
 	hour(17.6)
 	_packed(118.0)
-	await _train([Vector3(1.5, 1.7, -6.5), Vector3(5.5, 1.5, -5.5)], 9.0)
+	await _train([Vector3(1.5, 1.8, -7.4), Vector3(5.5, 1.5, -6.2)], 9.0, 1.8)
 
 
 ## the harness from beside and behind, while it goes from a walk to a trot
 func close() -> void:
 	hour(16.5)
 	_packed(115.0)
-	await _train([Vector3(6.0, 1.5, -3.0), Vector3(1.8, 2.6, -2.4)], 7.0, 3.4)
+	await _train([Vector3(4.4, 1.5, 3.8), Vector3(0.6, 2.2, 5.6)], 8.0, 2.0)
 
 
 func bridge() -> void:
@@ -688,11 +700,7 @@ func bridge() -> void:
 
 
 func _train(eyes: Array, long: float, mid := 1.4) -> void:
-	for n in 3:
-		var o := k.add_cook(70 + n, n + 1, "")
-		o.place = c.place
-		t._do_sit(70 + n, n)
-		o.yaw = t.seat_at(n).basis.get_euler().y
+	_friends(0)
 	c.place = Vector2(-12, 6)
 	_outside()
 	t.gait = 2
@@ -705,7 +713,7 @@ func _train(eyes: Array, long: float, mid := 1.4) -> void:
 	for i in n:
 		var e := smoothstep(0.0, 1.0, float(i) / n)
 		var p := t._pose.origin + t.cart.global_basis.x * mid
-		for who in [70, 71, 72]:
+		for who in [70, 71, 72, 73]:
 			var o: Cook = k.cooks[who]
 			o.yaw = t.seat_at(t.seats[who]).basis.get_euler().y + 0.4 * sin(i * 0.02 + who)
 		var flat := Basis(Vector3.UP, atan2(-t._pose.basis.x.z, t._pose.basis.x.x))
@@ -714,8 +722,7 @@ func _train(eyes: Array, long: float, mid := 1.4) -> void:
 		cam.look_at_from_position(eye, p + Vector3.UP * 0.9)
 		await get_tree().process_frame
 	roll(false)
-	for who in [70, 71, 72]:
-		k.drop_cook(who)
+	_drop_friends()
 
 
 ## single pictures from outside, for looking closely: pictures DIR is where OUT says
