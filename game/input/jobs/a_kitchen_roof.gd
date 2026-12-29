@@ -38,7 +38,7 @@ func fits_place(held: Item, hit: Dictionary) -> bool:
 	var k := _cart()
 	if k.stage != KitchenComes.IN or k.high >= 1.0 or not hit.collider.has_meta("kitchen_cart") or hit.position.y < 1.05:
 		return false
-	if absf(f.cook.place.x) > 2.6 or absf(f.cook.place.y) > 2.6 or absf(f.cook.place.y) < 0.8:
+	if absf(f.cook.place.x) > 2.6 or absf(f.cook.place.y) > 2.6 or absf(f.cook.place.y) < KitchenComes.wide() + 0.2:
 		return false
 	_side = signf(f.cook.place.y)
 	_x = clampf(hit.position.x, -1.45, 1.45)

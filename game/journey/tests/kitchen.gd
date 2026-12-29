@@ -52,7 +52,7 @@ func _led() -> void:
 		var at_ := kc.cart.global_position
 		var ahead := t.spot.distance_to(at_)
 		var bowl := e.gifts.bowl_at(0)
-		if far > 2.0 and (kc.cart.global_transform.affine_inverse() * bowl).distance_to(KitchenComes.SHELF) > 0.02:
+		if far > 2.0 and (kc.cart.global_transform.affine_inverse() * bowl).distance_to(KitchenComes.SHELF - Vector3(0, 0, KitchenComes.wide())) > 0.02:
 			odd.append(["the bowl", bowl])
 		if absf(ahead - 7.12) > 0.9 and far > 2.0 and kc.s < KitchenComes.at_sale() - 0.5:
 			odd.append([far, snappedf(ahead, 0.01), snappedf(kc.v, 0.01), snappedf(t.speed, 0.01)])

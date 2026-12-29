@@ -18,8 +18,10 @@ const OUT := 3.10                            # so long are the poles
 const WIDE := 0.385                          # so far from the middle each is, outside of the cart's own short shafts
 const UNDER := Vector3(-1.30, 0.215, 0.32)   # there its hinge is when it lies under the floor
 const LOOPS: Array[float] = [-0.98, 1.02]    # and the iron loops that hold it
-const SHELF := Vector3(0.09, 0.50, -0.74)    # where the bowl for the coins stands on it
+const SHELF := Vector3(0.09, 0.50, -0.14)    # where the bowl for the coins stands: so far along, so high, and so far out from the counter's edge
+const WALL := 0.20                           # from there to the wall it hangs on
 const HEAVES := 3                            # so often one lifts until the roof is up
+const TIPS := 0.42                           # and so far the four iron tongues tip meanwhile that hold it
 const STORE := Vector3(-5.80, 0, -1.70)      # where the first cart stands from then on, its shafts to the road
 const STALL := Vector3(-8.40, 0, 0.95)       # and the second horse, beside ours
 const SPEEDS: Array[float] = [0.0, 1.15, 1.55, 1.85, 2.05]      # metres a second with so many cooks
@@ -92,6 +94,11 @@ func home() -> bool:
 
 func pole(i: int) -> Transform3D:
 	return _poles[i].global_transform * Transform3D(Basis(), Vector3(0, 0, -WIDE * (1.0 if i else -1.0)))
+
+
+## half of how wide the counter is, whichever cart it is
+static func wide() -> float:
+	return float(ThinCart.info().half[1])
 
 
 # ------------------------------------------------------------ the two ways
@@ -191,14 +198,14 @@ static func for_sale() -> Transform3D:
 
 
 static func shelf_at(cart_: Transform3D) -> Transform3D:
-	return cart_ * Transform3D(Basis(Vector3.UP, PI), SHELF)
+	return cart_ * Transform3D(Basis(Vector3.UP, PI), SHELF - Vector3(0, 0, wide()))
 
 
 ## The shelf, its top at 0 and the bowl over the middle: one board on two brackets, on the wall between the wheels
 static func shelf() -> Node3D:
 	var n := Node3D.new()
 	var g := Joinery.new()
-	var back_ := SHELF.z + 0.54                               # there the wall is
+	var back_ := -WALL
 	g.box(Vector3(0.085, -0.011, (0.11 + back_) * 0.5), Vector3(0.225, 0.011, (0.11 - back_) * 0.5), 0.33)
 	for x: float in [-0.08, 0.25]:
 		g.box(Vector3(x, -0.082, back_ + 0.012), Vector3(0.016, 0.060, 0.012), 0.26)
@@ -246,11 +253,11 @@ func _build() -> void:
 		_lids.add_child(m)
 		if m == look[2] and land and land.has_node("Lantern_Glow"):      # they burn on the road as they do in the camp, by the hour
 			m.material_override = (land.get_node("Lantern_Glow") as MeshInstance3D).material_override
-	_loops = Node3D.new()
+	_loops = Node3D.new()                                    # the finished cart has its own
 	_loops.name = "Loops"
 	cart.add_child(_loops)
 	var g := Joinery.new()
-	for x in LOOPS:
+	for x: float in LOOPS if not ThinCart.info().has("loops") else []:
 		for z: float in [-UNDER.z, UNDER.z]:
 			for i in 8:                                          # a ring of iron, and what it hangs on
 				var a := Vector2.from_angle(TAU * i / 8.0) * 0.052
@@ -282,7 +289,7 @@ func _build() -> void:
 	_hull.collision_layer = 1
 	_hull.collision_mask = 0
 	_hull.set_meta("kitchen_cart", true)
-	for b: Array in [[Vector3(0, 0.68, 0), Vector3(1.72, 0.32, 0.60)], [Vector3(3.2, 0.72, WIDE), Vector3(1.55, 0.10, 0.07)], [Vector3(3.2, 0.72, -WIDE), Vector3(1.55, 0.10, 0.07)], [Vector3(0, 1.75, 0), Vector3(2.28, 0.55, 1.05)]]:
+	for b: Array in [[Vector3(0, 0.68, 0), Vector3(1.72, 0.32, wide())], [Vector3(3.2, 0.72, WIDE), Vector3(1.55, 0.10, 0.07)], [Vector3(3.2, 0.72, -WIDE), Vector3(1.55, 0.10, 0.07)], [Vector3(0, 1.75, 0), Vector3(2.28, 0.55, 1.05)]]:
 		var c := CollisionShape3D.new()
 		var x := BoxShape3D.new()
 		x.size = b[1] * 2.0
@@ -884,7 +891,10 @@ func _place() -> void:
 	cart.global_transform = new_at(s)
 	_lids.position.y = -float(ThinCart.info().sink) * (1.0 - high)
 	for n: String in _parts:
-		if n.begins_with("Wheel_") and n != "Wheel_Chocks":
+		if n.begins_with("Catch_"):                           # an iron tongue at the foot of each post: the roof pushes it aside, and it falls into the next notch
+			var on := fposmod(high * HEAVES, 1.0) if high < 0.999 else 0.0
+			(_parts[n] as Node3D).rotation.z = TIPS * smoothstep(0.02, 0.20, on) * (1.0 - smoothstep(0.95, 1.0, on)) * signf((_parts[n] as Node3D).position.x)
+		elif n.begins_with("Wheel_") and n != "Wheel_Chocks":
 			var w: Node3D = _parts[n]
 			w.rotation.z = (s - _at_end) / w.position.y
 	if stage == FREE and back > 0.0:
@@ -903,11 +913,13 @@ static func pole_at(i: int, k: float) -> Transform3D:
 	var x0 := OpenCart.HALF.x
 	var from := Vector3(x0, 0.80, WIDE * z)
 	var to := Vector3(x0 + OUT * cos(OpenCart.LIES), 0.80 - OUT * sin(OpenCart.LIES), WIDE * z)
-	var down := smoothstep(0.0, 0.18, k)
-	var into := clampf((k - 0.18) / 0.82, 0.0, 1.0)
+	var out := smoothstep(0.0, 0.05, k)                      # up out of its iron fork, a step back,
+	var step := smoothstep(0.04, 0.10, k)
+	var down := smoothstep(0.08, 0.20, k)                    # down before the cart, and in
+	var into := clampf((k - 0.20) / 0.80, 0.0, 1.0)
 	var far := lerpf(x0 + 0.10, UNDER.x, into)
-	var a := from.lerp(Vector3(far, UNDER.y, UNDER.z * z), down)
-	var b := to.lerp(Vector3(far + OUT, lerpf(0.58, UNDER.y, sqrt(into)), UNDER.z * z), down)
+	var a := (from + Vector3(0.10 * step, 0.07 * out, 0)).lerp(Vector3(far, UNDER.y, UNDER.z * z), down)
+	var b := (to + Vector3(0.10 * step, 0, 0)).lerp(Vector3(far + OUT, lerpf(0.58, UNDER.y, sqrt(into)), UNDER.z * z), down)
 	var x := (b - a).normalized()
 	var side := Vector3(0, 0, 1)
 	var y := side.cross(x).normalized()
@@ -921,7 +933,7 @@ func _stand_in_the_way() -> void:
 	_blocks.clear()
 	if stage in [COMES, WAITS, PAID, FREE, MOVED] and cart:
 		for x: float in [-1.35, -0.68, 0.0, 0.68, 1.35]:
-			_block(cart.global_transform * Vector3(x, 0, 0), 0.78)
+			_block(cart.global_transform * Vector3(x, 0, 0), wide() + 0.18)
 	if stage == FREE and journey.rolls():
 		for x: float in [-1.32, -0.66, 0.0, 0.66, 1.32]:
 			_block(journey.cart.global_transform * Vector3(x, 0, 0), 0.88)
