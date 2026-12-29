@@ -149,12 +149,25 @@ func onto(p: Vector3, from: Vector2, shots := "") -> void:
 		print("  it goes nowhere: ", [job(), f.hand().held, f._hit.get("position"), p, c.place])
 	await hold(0.05)
 	if shots:
-		await wait(0.5)
+		await watch(0.5)
 		await shot(shots + "_over")
-		await wait(0.62)
+		await watch(0.62)
 		await shot(shots + "_down")
-	await wait(1.6 if not shots else 0.6)
+	await watch(1.6 if not shots else 0.6)
 	await calm()
+
+
+func watch(secs: float) -> void:
+	var t := 0.0
+	while t < secs:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		for o in c.hands:
+			if f.hand().held:
+				eyes = minf(eyes, o.shown.origin.distance_to(c.head))
+
+
+var eyes := 9.0                              # how near a hand came to the eyes meanwhile
 
 
 func _onto_the_cart() -> void:
@@ -204,6 +217,7 @@ func _onto_the_cart() -> void:
 	it = await fetch_part("roof_shelf")
 	await shot("r7_shelf_carried")
 	await onto(Vector3(-1.9, 1.02, 0.25), Vector2(-2.2, 1.5), "r7")
+	check("no hand came right before the eyes", eyes > 0.36, eyes)
 	check("the shelf is on: all of the roof is there", j.roofed() and j.shelved() and j.parts().is_empty() and j._outlines.is_empty(), [j.roof, j.stands])
 
 

@@ -279,6 +279,8 @@ func _show(i: int) -> void:
 	add_child(n)
 	n.global_transform = at(i)
 	n.visible = slots[i].how != "comes"
+	if look == "Roof":
+		n.set_meta("straight", true)                         # so wide that it is set down as it hangs on the back, see Traveler._deliver()
 	var m := JourneyRoof.kit() if look == "Roof" else Paint.part(MODEL, look)
 	if look != "Roof":
 		m.material_override = Paint.mat(PAINT)

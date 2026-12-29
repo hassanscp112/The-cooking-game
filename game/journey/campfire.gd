@@ -46,7 +46,6 @@ var _covered := false                         # and the piece is already in it
 var _aimed_at := 0                           # and in which picture that was said
 var _age := 99.0                             # seconds since the flames came up
 var _blaze := 0.0
-var _flying: Array[Dictionary] = []
 var _sparks: Array[Dictionary] = []
 var _spark_mesh := MultiMeshInstance3D.new()
 var _light := OmniLight3D.new()
@@ -476,11 +475,8 @@ func gear(stands: bool, hangs: bool, away: bool) -> void:
 
 # ------------------------------------------------------------ how it looks
 
-## no more flying: as it is
+## no growing, no dust: as it is
 func at_once() -> void:
-	for f in _flying:
-		f.node.queue_free()
-	_flying.clear()
 	_age = 99.0
 	up = poles >= 1.0
 	var h := _hearth()
@@ -552,7 +548,6 @@ func _show() -> void:
 
 
 func _process(dt: float) -> void:
-	_fly(dt)
 	_glitter(dt)
 	_hearth().closed = not complete()
 	_grow(dt)
@@ -565,40 +560,6 @@ func _process(dt: float) -> void:
 	_light.light_energy = (0.35 * glow + 1.1 * blown) * (0.8 + 0.2 * sin(t * 9.0)) if not burns else 1.6 * maxf(0.0, 1.0 - _age / GROWS)
 	_light.light_energy += 0.8 * _blaze
 	_show()
-
-
-## `to` says every frame where it goes, `then` what happens when it is there
-func fly(piece: Dictionary, from: Transform3D, to: Callable, secs: float, arc: float, then: Callable, late := 0.0, spin := 0.6) -> void:
-	var m := MeshInstance3D.new()
-	m.mesh = piece.mesh
-	m.material_override = piece.mat
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m.top_level = true
-	add_child(m)
-	m.global_transform = from
-	_flying.append({node = m, from = from, to = to, t = -late, secs = secs, arc = arc, then = then, spin = spin, grow = piece.get("grow", Vector3.ONE)})
-
-
-func _fly(dt: float) -> void:
-	for f in _flying.duplicate():
-		if not (f.to as Callable).is_valid():                # where it was going is gone
-			_flying.erase(f)
-			f.node.queue_free()
-			continue
-		f.t += dt
-		var k := clampf(f.t / f.secs, 0.0, 1.0)
-		var to: Transform3D = f.to.call()
-		var e := k * k * (3.0 - 2.0 * k)
-		var q := (f.from.basis as Basis).get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), e)
-		var side := (to.origin - f.from.origin as Vector3).cross(Vector3.UP).normalized()
-		var roll := Basis(side, -f.spin * TAU * (1.0 - e)) if side.length() > 0.5 and f.t > 0.0 else Basis()
-		f.node.global_transform = Transform3D(roll * Basis(q), (f.from.origin as Vector3).lerp(to.origin, e) + Vector3.UP * f.arc * sin(PI * k))
-		if f.grow != Vector3.ONE:                            # it unfolds on its way
-			f.node.basis = f.node.basis * Basis.from_scale((f.grow as Vector3).lerp(Vector3.ONE, e))
-		if k >= 1.0:
-			_flying.erase(f)
-			f.node.queue_free()
-			f.then.call()
 
 
 ## sparks, and what glows in the leaves

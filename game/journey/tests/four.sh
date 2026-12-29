@@ -3,10 +3,10 @@
 # Every one of them must see the same fire, cart, rain and roof.   journey/tests/four.sh       (needs `godot` on the path; about 50 seconds)
 cd "$(dirname "$0")/../.."
 T=$(mktemp -d)
-play() { timeout 110 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
+play() { timeout 115 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 FULL="journey full; meet full 3"
-END="roof put 8; wait 2; journey cloth; meet cloth 4; journey do cover .5; wait .3; meet pulled 4; wait 2; journey end; meet over 4"
-play "newcart journey; until 2; wait 1; meet go 2; gather 7; wait 1; meet some 2; until 3; wait 2; journey half; meet half 3; gather 12; wait 2.5; meet all 3; meet lit 3; wait 4; journey burns; meet burns 3; foods garlic potato parsley lemon tomato beetroot chili; wait 1.5; $FULL; hour 17 2; earn 80; roof bring; wait 3; roof pay 60; wait 1; roof cut; wait 1; meet paid 3; until 4; wait 1.5; journey ordered; meet ordered 4; $END; wait .5" a &
+END="roof put 8; wait 2; journey cloth; meet cloth 4; journey do cover .5; wait .3; meet pulled 4; wait 2; meet lifts 4; crates; wait 2.5; journey end; meet over 4"
+play "newcart journey; until 2; wait 1; meet go 2; gather 7; wait 1; meet some 2; until 3; wait 2; journey half; meet half 3; gather 12; wait 2.5; meet all 3; meet lit 3; wait 4; journey burns; meet burns 3; foods garlic potato parsley lemon tomato beetroot chili dill; wait 1.5; $FULL; hour 17 2; earn 80; roof bring; wait 3; roof pay 60; wait 1; roof cut; wait 1; meet paid 3; until 4; wait 1.5; journey ordered; meet ordered 4; $END; wait .5" a &
 sleep 0.5
 play "wait 1; join 127.0.0.1; until 2; meet go 2; gather 6; wait 1; meet some 2; until 3; wait 2; journey half; meet half 3; wait 3; gather 12; wait 2.5; meet all 3; sparks 2; meet lit 3; wait 4; journey burns; meet burns 3; wait 1.5; $FULL; meet paid 3; until 4; wait 1.5; journey ordered; meet ordered 4; $END" b &
 sleep 11
@@ -42,6 +42,7 @@ if all(said.values()):
     want("only the flints are left over", said["burns"]["loose"] == [39891, 39892])
     want("then it burns, and the pot hangs", said["burns"]["warm"] and said["burns"]["up"])
     want("the roof falls apart into six things, four put them on the cart at once, each is there once, the cloth is over them", [said[w]["roof"] for w in ("ordered", "cloth", "end")] == [1, 1, 2] and len(said["ordered"]["parts"]) == 6 and not said["cloth"]["parts"] and sorted(said["cloth"]["stands"]) == [1, 2, 3, 4, 5, 6] and [said[w]["pulled"] for w in ("cloth", "end")] == [0, 1])
+    want("two crates wait on the ground, also for who comes late, and when all four lift both at once each is on the shelf once", len(said["ordered"]["ground"]) == 2 and said["cloth"]["ground"] == said["ordered"]["ground"] and not said["end"]["ground"] and len(said["end"]["crates"]) == len(set(str(q[1]) for q in said["end"]["crates"])) == len(said["ordered"]["crates"]))
     want("and there is more room", said["end"]["room"] == said["full"]["room"] + 6)
 sys.exit(bad)
 P

@@ -289,7 +289,7 @@ func _do(c: String) -> void:
 			else:
 				var q: Pantry = main.kitchen.get_node("Pantry")
 				var ev: Evening = main.kitchen.get_node("Evening")
-				print("JOURNEY ", w[1], " ", JSON.stringify({on = Journey.on, fire = j.fire.pack() if j.fire else {}, warm = Journey.warm(), wood = j.fire._hearth().wood.size() if j.fire else 0, up = j.fire.up if j.fire else false,
+				print("JOURNEY ", w[1], " ", JSON.stringify({on = Journey.on, ground = j.ground, fire = j.fire.pack() if j.fire else {}, warm = Journey.warm(), wood = j.fire._hearth().wood.size() if j.fire else 0, up = j.fire.up if j.fire else false,
 					loose = j.fire.pieces().map(func(it: Item) -> int: return it.id) if j.fire else [], roof = j.roof, stands = Array(j.stands), pulled = snappedf(j.pulled, 0.01), hung = j.hung,
 					parts = j.parts().map(func(it: Item) -> Array: return [it.id, it.global_position.snappedf(0.1)]) if j.cart else [], room = j.room() if j.cart else 0,
 					rain = snappedf(JourneyRain.now, 0.1), coins = ev.coins, slots = ev.gifts.slots.slice(0, 2).map(func(g: Dictionary) -> Array: return [g.get("id", ""), g.get("paid", 0)]), owned = ev.gifts.owned,
@@ -330,6 +330,10 @@ func _do(c: String) -> void:
 					await get_tree().create_timer(0.12).timeout
 			else:
 				gi._in_bowl(0, int(w[2]))
+		"crates":                                           # everybody lifts every crate that waits on the ground onto the cart
+			var j := main.kitchen.get_node("Journey") as Journey
+			for what: String in j.ground.keys():
+				j.lift_crate(what)
 		"earn":
 			(main.kitchen.get_node("Evening") as Evening).coins = int(w[1])
 		"meet":                                             # meet NAME COOKS: goes on when so many players have come to this word, for scripts on one machine

@@ -23,6 +23,8 @@ The hands are in `input/jobs/journey_*.gd`.
 
 **The roof** (`Journey.roof`): `NONE`, then `LOOSE` as soon as its rope is cut, then `DONE`. A traveler sets the bundle down beside the cart (`roof_stands()`). Cut open it falls apart into six things (`comes_loose()`), and each goes to its place by hand (`input/jobs/journey_roof.gd`): a hoop into the nearest of four, the cloth only when all four stand, the shelf any time. `Journey.stands` says what is on the cart, `pulled` how far the cloth is over it. `shelved()` brings the six places, `covered()` keeps things dry.
 
+**No room:** the cart has ten places. What comes after that stands on the ground beside the shelf's place (`Journey.ground`, the host says which) and stays there, also when there is room later: a cook holds the button on the crate and both hands lift it over (`lift_crate()`, `input/jobs/journey_crate.gd`). A sack is simply taken.
+
 **The ring is closed:** eleven stones, and any of them fits beside any other, because every stone ends at the same spot on the line to its neighbour. `python3 tools/art/fireplace.py game/assets game/journey check` measures it, and so does `fire.tscn` in the game. Change the number of stones there and in `CampFire.STONES`.
 
 **Who was first:** the host alone says what lies in which gap (`Journey.lay`), and in which place of the roof (`Journey.put`). Whoever comes second keeps the piece in the hand.

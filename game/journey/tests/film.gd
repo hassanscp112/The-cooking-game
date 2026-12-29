@@ -199,7 +199,7 @@ func _roof_film() -> void:
 	var day: Day = k.get_node("Day")
 	j.unpack({fire = {stones = 2, kindled = true, glow = 1.0, blown = 1.0, burns = true, poles = 1.0}})
 	h.start()
-	p().bring(["garlic", "potato", "parsley", "lemon", "tomato", "beetroot", "chili"])
+	p().bring(["garlic", "potato", "parsley", "lemon", "tomato", "beetroot", "chili", "dill"])
 	e.coins = 64
 	e.purse.tell(64)
 	day.set_to(16.6, 2)
@@ -207,14 +207,27 @@ func _roof_film() -> void:
 	c.place = Vector2(-1.4, 4.4)
 	await go(Vector2(-1.9, 3.7), Vector3(-0.2, 0.95, 0.0), 2.4)      # an open cart in the rain
 	await wait(0.5)
+	var tr := k.get_node("Travel")
+	for deed: Array in [["lay", tr.poles.id, "stand", 0.0], ["open", 1.0], ["lay", tr.pot.id, "chain", 0.0]]:
+		if tr.poles.id and j.fire.poles < 1.0 or deed[0] != "open" and not j.fire.up:
+			tr.act(deed[0], deed.slice(1))
+			await wait(0.3)
 	e.gifts.bring(0, "roof")                                 # somebody comes down the road with it
 	g.call_one("roof")
 	await wait(0.1)
 	var t: Traveler = g.who.values()[0]
 	var out := e.gifts.stands("roof")
 	mark("cut")
+	RenderingServer.render_loop_enabled = false              # meanwhile the cook fetches the jar with the coins, and the long way isn't in the film
+	var jar := e.purse.jar
+	c.place = Vector2(jar.global_position.x, 1.35)
+	await wait(0.2)
+	f.look_to(jar.global_position + Vector3.UP * 0.08)
+	await wait(0.2)
+	await hold(0.05)
+	await wait(0.8)
+	print("JAR ", f.hand().held)
 	while t.global_position.distance_to(out.origin) > 6.0:
-		RenderingServer.render_loop_enabled = false          # the long way there isn't in the film
 		await get_tree().process_frame
 	RenderingServer.render_loop_enabled = true
 	mark("comes")
@@ -228,10 +241,22 @@ func _roof_film() -> void:
 	await wait(1.0)
 	mark("pays")
 	await walk(flat(out * Vector3(0.25, 0, -1.55)), out * Vector3(0.1, 0.45, -0.2))
-	for n in 12:
-		e.gifts._in_bowl(0, 5)
-		await wait(0.09)
+	await go(c.place, e.gifts.bowl_at(0) + Vector3.UP * 0.05, 0.5)
+	await wait(0.2)
+	print("PAY ", job())
+	f.grip = true
+	var n := 0
+	while e.gifts.left(0) > 0 and n < 200:
+		await get_tree().process_frame
+		n += 1
+	f.grip = false
 	await wait(0.7)
+	mark("paid")
+	await walk(Vector2(jar.home.origin.x, 1.35), jar.home.origin)
+	await hold(0.05)
+	await wait(0.6)
+	print("JAR ", jar.holders, " ", jar.global_position, " ", jar.home.origin)
+	mark("rope")
 	await walk(flat(out * Vector3(0, 0, -1.25)), out * Vector3(0, 0.40, -0.35))
 	await wait(0.2)
 	await hold(0.05)                                         # the rope
@@ -258,7 +283,15 @@ func _roof_film() -> void:
 	mark("shelf")
 	await take_part("roof_shelf")
 	await put_part(Vector3(-2.1, 1.1, 0.6), Vector2(-2.2, 1.65))
-	await wait(0.5)
+	await wait(0.3)
+	mark("crates")
+	while j.ground:
+		var o: Vector3 = p().crate(j.ground.keys()[0]).position
+		await walk(Vector2(o.x + 0.1, o.z + 1.0), o)
+		await wait(0.2)
+		await hold(0.5)
+		await wait(1.7)
+		await calm()
 	mark("done")
 	await go(Vector2(-2.0, 3.4), Vector3(-0.3, 1.5, 0), 1.2)
 	await go(Vector2(1.6, 4.4), Vector3(-0.3, 1.4, 0), 2.6)

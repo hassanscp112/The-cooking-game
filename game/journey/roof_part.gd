@@ -117,6 +117,7 @@ func carried(c: Cook, h: Hand, dt: float) -> Transform3D:
 		gap = minf(gap, kitchen.table_gap(Vector2(p.x + ahead.x * far, p.z + ahead.z * far)))
 	_ready = Glide.ease_to(_ready.x, _ready.y, 1.0 - smoothstep(0.05, 0.40, gap), 0.22, dt)
 	var up := clampf(_ready.x, 0.0, 1.0)
+	p += ahead * 0.13 * up                                   # leaning back, but not into your eyes
 	p.y = Clearing.high(c.place) + BEFORE_ME.y + READY.x * up
 	var b := c.facing() * Basis(Vector3.BACK, -0.05) * Basis(Vector3.RIGHT, READY.y * up) * Basis(Vector3.UP, 0.0 if s > 0.0 else PI)
 	return Transform3D(b, p - b * _leg(s, 0.0))
