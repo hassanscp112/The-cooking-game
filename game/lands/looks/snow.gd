@@ -24,7 +24,7 @@ const LOOK := {
 		veil = {shader = "res://lands/snow/flag.gdshader"},
 		frost = {shader = "plant", picture = "plants.png", sway = 0.05, tint = Vector3(1.0, 1.0, 1.05), lives = 0.8},
 		print = {shader = "rock", planted = 1.0, which = [0, 0, 0], tint = [Vector3(0.44, 0.54, 0.74), 1.0, 1.0], flat_ = 0.0},
-		slab = {shader = "rock", which = [2, 0, 0], tint = [Vector3(0.42, 0.72, 0.78), Vector3(0.90, 0.95, 1.0), 1.0], flat_ = 1.0, sparkle = 0.3},
+		slab = {shader = "res://lands/snow/ice.gdshader", sheets = 1.0, deep = Vector3(0.10, 0.30, 0.36), pale = Vector3(0.62, 0.80, 0.84)},
 		ice = {shader = "water", ice = 1.0, deep = Vector3(0.030, 0.105, 0.135), shoal = Vector3(0.12, 0.27, 0.31), waves = 0.02},
 		far_trees = {shader = "sprite", picture = "trees.png", mirrored = true, first = Vector3(0.105, 0.145, 0.135), third = Vector3(0.14, 0.18, 0.165), second = Vector3(0.72, 0.78, 0.86), calm = Vector3(0.16, 160.0, 620.0)},
 	},

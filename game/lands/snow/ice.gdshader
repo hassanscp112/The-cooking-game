@@ -9,6 +9,7 @@ uniform float level = -1e6;
 uniform float tall = 24.0;
 uniform vec3 deep = vec3(0.17, 0.35, 0.40);
 uniform vec3 pale = vec3(0.80, 0.88, 0.92);
+uniform float sheets = 0.0;                                   // 1: broken plates of lake ice: white seams inside, snow on what lies flat
 varying vec3 at;
 varying vec3 way;
 
@@ -29,6 +30,13 @@ void fragment() {
 	vec2 p = vec2(dot(at.xz, vec2(1.7, 1.4)) + COLOR.b * 9.0, -at.y * 0.42);      // streaks that run down
 	float grain = sqrt(dot(stuff(2.0, p, far, 0.8), GREY));
 	float white = smoothstep(0.30, 0.95, side * 0.55 + COLOR.g * 0.30 + (grain - 0.72) * 1.5 + 0.34);
+	if (sheets > 0.5) {
+		vec2 q = side_of(at, face) * 0.11 + COLOR.b * 5.0;
+		vec2 h = side_of(at - look * 0.25, face) * 0.23 + COLOR.b * 3.0;       // deeper inside
+		float seam = smoothstep(0.022, 0.004, abs(textureLod(drifting, q, 0.0).r - 0.5)) + 0.6 * smoothstep(0.05, 0.01, abs(textureLod(drifting, h, 0.0).r - 0.45));
+		float cloudy = smoothstep(0.45, 0.70, textureLod(drifting, q * 0.7 + 0.3, 0.0).r);
+		white = clamp(0.10 + 0.40 * side * side + 0.55 * seam + 0.30 * cloudy + (grain - 0.72) * 1.4 + COLOR.g * 0.45, 0.0, 1.0);
+	}
 	vec3 body = mix(deep, pale, floor(white * 5.0 + 0.5) / 5.0);
 	float free = sun_free(at + face * 0.3, COLOR.a * tall + 0.3);
 	vec3 col = body * (from_sky(face) * COLOR.r + from_sun(face, free) * 0.75);
@@ -40,5 +48,10 @@ void fragment() {
 	col += fire_light * vec3(0.80, 0.78, 0.66) * through * (0.35 + 0.65 * white) / (1.3 + d2 * 0.07);
 	float s = pow(max(dot(reflect(look, face), sun_to), 0.0), 40.0);
 	col += sun_light * step(0.5, s) * free * 0.5;
+	if (sheets > 0.5 && face.y > 0.55) {
+		vec3 snow = stuff(0.0, at.xz, far, max(-look.y, 0.1));
+		float bite = textureLod(drifting, at.xz * 0.21, 0.0).r - 0.5 + (sqrt(dot(snow, GREY)) - 0.85) * 1.5;
+		col = mix(col, snow * vec3(0.92, 0.95, 1.0) * (from_sky(face) * COLOR.r + from_sun(face, free)), smoothstep(0.0, 0.05, (face.y - 0.80) * 1.4 + bite * 0.5));
+	}
 	ALBEDO = through_air(col, at, eye);
 }

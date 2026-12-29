@@ -219,14 +219,15 @@ sv, sn_, st, sc, k = [], [], [], [], 0
 for i, (px, pz) in enumerate(seam):
     for _ in range(g.integers(1, 3)):
         w, l, th = g.uniform(.6, 2.2), g.uniform(.6, 1.9), g.uniform(.12, .30)
-        n_ = g.integers(4, 7)
-        ring = np.sort(g.random(n_)) * 2 * np.pi
-        a_ = np.stack([np.cos(ring) * w, np.sin(ring) * l], 1)
+        n_ = g.integers(6, 10)
+        ring = (np.arange(n_) + g.uniform(-.35, .35, n_)) / n_ * 2 * np.pi
+        a_ = np.stack([np.cos(ring) * w, np.sin(ring) * l], 1) * g.uniform(.62, 1.08, (n_, 1))
+        lucky = g.random()
         yaw_, tip = g.random() * 6.3, g.choice([-1, 1]) * g.uniform(.35, 1.2)
         ry = np.array([[np.cos(yaw_), 0, np.sin(yaw_)], [0, 1, 0], [-np.sin(yaw_), 0, np.cos(yaw_)]])
         rx = np.array([[1, 0, 0], [0, np.cos(tip), -np.sin(tip)], [0, np.sin(tip), np.cos(tip)]])
         off = np.array([px + g.normal(0, .7), g.uniform(-.1, .35) * (1 + .6 * np.sin(i * .11)), pz + g.normal(0, .7)])
-        ringed = np.concatenate([np.column_stack([a_[:, 0], np.full(n_, th / 2), a_[:, 1]]), np.column_stack([a_[:, 0], np.full(n_, -th / 2), a_[:, 1]])])
+        ringed = np.concatenate([np.column_stack([a_[:, 0], np.full(n_, th / 2), a_[:, 1]]), np.column_stack([a_[:, 0], np.full(n_, -th / 2), a_[:, 1]]) * [1.06, 1, 1.06] + [g.normal(0, .04), 0, g.normal(0, .04)]])
         for f_ in [list(range(n_))] + [[j, (j + 1) % n_, (j + 1) % n_ + n_, j + n_] for j in range(n_)] + [list(range(2 * n_ - 1, n_ - 1, -1))]:
             m = ringed[f_]
             nn = unit(np.cross(m[1] - m[0], m[2] - m[0]))
@@ -239,7 +240,7 @@ for i, (px, pz) in enumerate(seam):
             if np.cross(q3[1] - q3[0], q3[2] - q3[0]) @ nn < 0:
                 tr = [[x_, z_, y_] for x_, y_, z_ in tr]
             sv.append(m); sn_.append(np.tile(nn, (len(m), 1))); st.append(np.array(tr) + k)
-            sc.append(np.tile([.62 + .38 * (nn[1] > -.2), .95 if nn[1] > .75 else 0, 0, .01], (len(m), 1)))
+            sc.append(np.column_stack([np.full(len(m), .62 + .38 * (nn[1] > -.2)), np.full(len(m), .7 if len(f_) == 4 else .0), np.full(len(m), lucky), np.clip(m[:, 1] / 24, 0, 1)]))
             k += len(m)
 land.shape('seam', *(np.concatenate(x_) for x_ in (sv, sn_, st)), 'slab', np.concatenate(sc))
 snow_things.tracks(land, near, [([(-30, 118), (-16, 112), (-6, 104), (4, 92), (3, 78), (9, 62), (7, 48)], .33, .035, .10), ([(26, 60), (17, 48), (12, 32), (14, 14), (10, -4), (13, -24), (12, -34)], .55, .10, .17),
