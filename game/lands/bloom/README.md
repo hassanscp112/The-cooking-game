@@ -54,7 +54,7 @@ None of these is built yet.
 
 ## Load
 
-Along the way (`cost 60`, 27 views, water included): 63,000 / 78,000 / 105,000 triangles and 32 / 65 / 100 draws, least / middle / most; the most at (39, 148). Heaviest found off the way: the fennel hollow, 119,000. With cart, horse, a traveler and a fire at the camp: 135,000.
+Along the way (`cost 60`, 27 views, water included): 63,000 / 78,000 / 106,000 triangles and 32 / 65 / 100 draws, least / middle / most; the most at (39, 148). Heaviest found off the way: the fennel hollow, 119,000. `missing 60` finds nothing missing in 36 views. With cart, horse, a traveler and a fire at the camp: 135,000.
 Counted on a computer without a graphics card. Never tried on a real phone, a graphics card or in VR.
 
 ## Take care
