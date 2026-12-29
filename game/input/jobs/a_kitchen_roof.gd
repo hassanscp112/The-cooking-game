@@ -1,6 +1,6 @@
 extends HandJob
 ## The straw roof of the food cart is lifted: both hands under its edge, and up, three times. It catches at every notch. Two lift faster.
-## Move up, or a click is one heave. See journey/kitchen_comes.gd
+## An iron tongue at each post falls into the next notch when it is high enough, and the roof settles on it. Move up, or a click is one heave. See journey/kitchen_comes.gd
 
 const EDGE := 1.10               # so far out it reaches to each side
 const LOW := 1.20                # so high the wood under its edge is while it is down
@@ -62,6 +62,9 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		_over += dt
 	elif _t > 0.30:
 		var up := maxf(0.0, -drag.y) / LONG / KitchenComes.HEAVES
+		if KitchenComes.caught(_cart().high):      # it settles by itself, and the hands go down with it
+			up = 0.0
+			_left = 0.0
 		if _left > 0.0:
 			var by := minf(_left, dt * 0.62)
 			_left -= by
@@ -82,7 +85,7 @@ func _hand_at(h: Hand) -> Transform3D:
 		return PUT.lets_go(h, _was[h.number], _over)
 	_was[h.number] = h.aim
 	var x := _x + h.side * f.cook.facing().x.x * 0.27
-	return h.clasp(Vector3(x, LOW + float(ThinCart.info().sink) * _cart().high, _side * EDGE * 0.97), Vector3.RIGHT, 0.030)
+	return h.clasp(Vector3(x, LOW + KitchenComes.raised(_cart().high), _side * EDGE * 0.97), Vector3.RIGHT, 0.030)
 
 
 func pace() -> float:
@@ -104,11 +107,11 @@ func near() -> float:
 func end(_moved: float, _seconds: float) -> void:
 	if not _done():
 		var k := _cart().high * KitchenComes.HEAVES
-		_left = (floorf(k + 1.0 + 0.001) - k) / KitchenComes.HEAVES + 0.004
+		_left = (floorf(k + 0.001) + 1.0 - k) / KitchenComes.HEAVES if not KitchenComes.caught(_cart().high) else 0.0
 
 
 func busy() -> bool:
-	return _left > 0.0 and _t < 4.0 and not _done() or _done() and _over < 0.22
+	return (_left > 0.0 or KitchenComes.caught(_cart().high)) and _t < 4.0 and not _done() or _done() and _over < 0.22
 
 
 func forget() -> void:

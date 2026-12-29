@@ -7,7 +7,7 @@ T=$(mktemp -d)
 N=4; [ -n "$LATE" ] && N=3
 play() { timeout 118 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 MOVED="kitchen stage 5; wait 1.5; kitchen moved; meet moved $N; kitchen do grab yes; wait 1; kitchen pulling; kitchen stage 6"
-END="wait 1.5; kitchen in; meet in 4; %s; kitchen do heave 0.25; kitchen stage 7; wait 2; kitchen done; meet done 4"
+END="wait 1.5; kitchen in; meet in 4; %s; kitchen do heave 0.34; wait .6; kitchen do heave 0.34; wait .6; kitchen do heave 0.34; kitchen stage 7; wait 2; kitchen done; meet done 4"
 FREE="kitchen stage 4; wait 2; kitchen free; meet free 3"
 WAITS="kitchen stage 2; until 3; wait 2; kitchen waits; meet waits 3; kitchen home"
 play "newcart journey; wait .5; kitchen ready; wait .5; meet ready 2; until 2; wait 1; kitchen lead; $WAITS; earn 200; kitchen pay 180; kitchen stage 3; wait 1; meet paid 3; kitchen do hitch no; kitchen stage 4; wait .5; kitchen wedge; $FREE; kitchen do grab yes; kitchen far 0.7; meet rolls 1; $MOVED; ${END/\%s/kitchen do stow 0 1.0}; wait .5" a &
