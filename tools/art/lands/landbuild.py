@@ -91,9 +91,12 @@ class Land:
         g.add(name, v, n, np.zeros((len(v), 2)) if uv is None else uv, np.asarray(t, np.int64), m[paint], colours=np.ones((len(v), 4)) if c is None else c)
         self.tris[name] = len(t)
 
-    def ground(self, far, near, tol_far, tol_near, must_near=None, pieces=(8, 6)):
-        """both tables of heights as few triangles, cut into square pieces that can be left out one by one"""
-        for h, wide, tol, must, hole, name, k in ((near, NEAR, tol_near, must_near, None, 'near', pieces[0]), (far, FAR, tol_far, None, NEAR / 2, 'far', pieces[1])):
+    def ground(self, far, near, tol_far, tol_near, must_near=None, pieces=(8, 6), gone=None, gone_far=None):
+        """both tables of heights as few triangles, cut into square pieces that can be left out one by one. gone, gone_far: tables that are True where nobody can see
+        the ground (inside a cliff): no triangles there. Let the height of a cliff's upper edge go on under the rock, so that the jump lies in the hidden part"""
+        for h, wide, tol, must, hole, name, k, off in ((near, NEAR, tol_near, must_near, None, 'near', pieces[0], gone), (far, FAR, tol_far, None, NEAR / 2, 'far', pieces[1], gone_far)):
+            if off is not None:
+                tol = np.where(off, 1e4, tol)
             m = np.zeros((N, N), bool) if must is None else must.copy()
             if name == 'near':
                 m[[0, -1], ::8] = m[::8, 0] = m[::8, -1] = True
@@ -103,6 +106,8 @@ class Land:
             v, t = few(h, wide, tol, m, hole)
             gz, gx = np.gradient(h, wide / (N - 1))
             q = np.round((v[:, [0, 2]] / wide + .5) * (N - 1)).astype(int)
+            if off is not None:
+                t = t[~off[q[:, 1], q[:, 0]][t].all(1)]
             n = np.stack([-gx[q[:, 1], q[:, 0]], np.ones(len(v)), -gz[q[:, 1], q[:, 0]]], 1)
             n /= np.linalg.norm(n, axis=1, keepdims=True)
             c = ((v[t][:, :, [0, 2]].mean(1) / wide + .5) * k).astype(int).clip(0, k - 1)

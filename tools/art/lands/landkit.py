@@ -280,7 +280,7 @@ def few(h, wide, tol, must=None, hole=None):
     """h: heights, tol: how many metres it may be off at each point. must: points that have to be corners. hole: half the side of a square that is left out.
     Gives corners (n, 3) and triangles that look up"""
     n = h.shape[0]
-    err = _errors(h, np.maximum(tol, 1e-6), np.zeros_like(h, bool) if must is None else must)
+    err = _errors(h, np.array(np.broadcast_to(np.maximum(tol, 1e-6), h.shape), float), np.zeros_like(h, bool) if must is None else must)
     t = _cut(err, n)
     a = np.linspace(-wide / 2, wide / 2, n)
     if hole is not None:
