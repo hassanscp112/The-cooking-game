@@ -8,14 +8,14 @@ const BLOCK := 4                                             # so many squares b
 const WHOLE := 512.0                                         # a square of a country, see plot.gd
 const ENDS := 128.0                                          # the squares by which single trees turn into clumps
 const ROW := 20                                              # numbers for each: three rows of its place, a colour that stays white (without it this renderer reads rubbish), four for luck and its picture
-var _cells := []                                             # [middle, how far it reaches, rows, middle of its square on the map]
+var _cells := []                                             # [middle, how far it reaches, rows, middle of its square on the map, how high its feet stand, how thick and half how tall it is]
 var _cell := 0.0
 var _until: Array = []                                       # how far each fineness goes
 var _many: Array = []                                        # what draws each fineness: [node, multimesh] pairs
 var _at := Vector3.INF
 var _way := Vector3.ZERO
 var _fov := 0.0
-var _blocks := []                                            # blocks of squares: [room, smallest and biggest middle (z and y changed places), who is in it, middle, reach]
+var _blocks := []                                            # blocks of squares: [room, smallest and biggest middle (z and y changed places), who is in it, middle, half its size]
 var _has: Array[PackedInt32Array] = []                       # which squares it shows now, for each fineness
 var _ends := 0.0                                             # beyond this somebody else shows the same in clumps (a country's far land), 0: never
 var gives_way := false                                       # it stands on a country's far land and makes room for the squares that are up
@@ -27,24 +27,26 @@ static func squares_of(told: Dictionary, rows: PackedFloat32Array) -> Dictionary
 	var cell: float = told.get("cell", 0.0)
 	var out := []
 	var blocks := {}
-	for c: Array in told.cells:                              # x, y, z, reach, first, many
-		var mid := Vector3(c[0], c[1], c[2])
+	for c: Array in told.cells:                              # x, y, z (of the feet), reach, first, many; how far above the feet the middle of what stands there is, how thick it is and half how tall
+		var mid := Vector3(c[0], c[1] + (c[6] if c.size() > 6 else 0.0), c[2])
 		var on_map := (Vector2(floorf(c[0] / cell), floorf(c[2] / cell)) + Vector2(0.5, 0.5)) * cell if cell > 0.0 else Vector2(c[0], c[2])
 		var key := Vector2i((on_map / maxf(cell * BLOCK, 64.0)).floor())
 		if not blocks.has(key):
-			blocks[key] = [AABB(mid, Vector3.ZERO), Vector3.INF, -Vector3.INF, PackedInt32Array(), Vector3.ZERO, 0.0]
+			blocks[key] = [AABB(mid, Vector3.ZERO), Vector3.INF, -Vector3.INF, PackedInt32Array(), Vector3.ZERO, Vector3.ZERO]
 		var b: Array = blocks[key]
-		b[0] = b[0].merge(AABB(mid - Vector3.ONE * c[3], Vector3.ONE * c[3] * 2.0))
-		b[1] = b[1].min(Vector3(on_map.x, on_map.y, mid.y))
-		b[2] = b[2].max(Vector3(on_map.x, on_map.y, mid.y))
+		var thick: float = c[7] if c.size() > 8 else c[3]
+		var tall: float = c[8] if c.size() > 8 else c[3]
+		var half := Vector3(thick, tall, thick)
+		b[0] = b[0].merge(AABB(mid - half, half * 2.0))
+		b[1] = b[1].min(Vector3(on_map.x, on_map.y, c[1]))
+		b[2] = b[2].max(Vector3(on_map.x, on_map.y, c[1]))
 		b[3].append(out.size())
-		out.append([mid, float(c[3]), rows.slice(int(c[4]) * ROW, int(c[4] + c[5]) * ROW), on_map])
+		out.append([mid, float(c[3]), rows.slice(int(c[4]) * ROW, int(c[4] + c[5]) * ROW), on_map, float(c[1]), thick, tall])
 	var room: AABB = blocks.values()[0][0]
 	for b: Array in blocks.values():
 		room = room.merge(b[0])
 		b[4] = b[0].get_center()
-		for k: int in b[3]:                                   # a ball round it all
-			b[5] = maxf(b[5], b[4].distance_to(out[k][0]) + out[k][1])
+		b[5] = b[0].size * 0.5
 	return {cells = out, blocks = blocks.values(), room = room}
 
 
@@ -106,7 +108,13 @@ func see(cam: Camera3D) -> bool:
 	for l in _many:
 		got.append(PackedInt32Array())
 	var half := deg_to_rad(cam.fov) * 0.5
-	var wide := atan(tan(half) * 1.7778) + 0.20
+	var wide := minf(atan(tan(half) * 1.7778) + 0.20, 1.5)
+	var right := cam.global_basis.x * cos(wide) - w * sin(wide)      # the picture's two sides (and a bit more, because it is only sorted now and then): out of them, pointing away
+	var left := -cam.global_basis.x * cos(wide) - w * sin(wide)
+	var lean := signf(right.y)                                  # on a slope the sides lean, in the picture in the water the other way: so a thing's height counts for whichever shows more of it
+	var high := half + absf(asin(clampf(w.y, -1.0, 1.0))) + 0.15       # the picture in the water looks up as far as one looks down
+	var flat := Vector3(w.x, 0.0, w.z).normalized()
+	var above := Vector3.UP * cos(high) - flat * sin(high) if high < 1.5 else Vector3.ZERO      # what lies above it: the crowns of the trees beside one
 	var q := Vector2(p.x, p.z)
 	for b: Array in _blocks:                                 # most blocks lie behind one's back or are all of one fineness: that spares looking at every square
 		var corner := Vector2(b[1].x, b[1].y)
@@ -118,28 +126,26 @@ func see(cam: Camera3D) -> bool:
 		if band >= _many.size():
 			continue
 		var to: Vector3 = b[4] - p
-		var d := to.length()
-		var in_it: bool = d < b[5]
-		if not in_it:
-			var off := w.angle_to(to)
-			var reach := asin(b[5] / d)
-			if off > wide + reach:
-				continue
-			if band >= 0 and off < wide - reach:
-				got[band].append_array(b[3])
-				continue
+		var low := Vector3(to.x, -absf(to.y) * lean, to.z)
+		if maxf(maxf(_beyond(right, low, b[5]), _beyond(left, low, b[5])), _beyond(above, to, b[5])) > 1.0:
+			continue
+		low.y = -low.y
+		if band >= 0 and maxf(maxf(_beyond(right, low, -b[5]), _beyond(left, low, -b[5])), _beyond(above, to, -b[5])) < 0.0:
+			got[band].append_array(b[3])
+			continue
 		for k: int in b[3]:
 			var c: Array = _cells[k]
 			to = c[0] - p
-			d = to.length()
-			var near: float = d - c[1]
-			if near > 0.0 and w.angle_to(to) > wide + asin(minf(c[1] / d, 1.0)):
+			var size := Vector3(c[5], c[6], c[5])
+			low = Vector3(to.x, -absf(to.y) * lean, to.z)
+			if maxf(maxf(_beyond(right, low, size), _beyond(left, low, size)), _beyond(above, to, size)) > 1.0:
 				continue
 			if band >= 0:
 				got[band].append(k)
 				continue
+			var near: float = to.length() - c[1]
 			if _cell > 0.0:                                    # by the square and not by who stands in it: a tree's shape and its picture may be two crowds, and one must begin where the other ends
-				near = maxf(q.distance_to(c[3]) - _cell * 0.71, absf(to.y) - 40.0)
+				near = maxf(q.distance_to(c[3]) - _cell * 0.71, absf(c[4] - p.y) - 40.0)
 			for i in _until.size():
 				if near < _until[i]:
 					got[i].append(k)
@@ -161,6 +167,11 @@ func _put(got: Array[PackedInt32Array]) -> void:
 			if rows:
 				one[1].buffer = rows
 	_has = got
+
+
+## how many metres a box lies beyond a side of the picture. size: half of it. With less than nothing for its size: below 0 when all of it is within
+static func _beyond(side: Vector3, to: Vector3, size: Vector3) -> float:
+	return side.dot(to) - side.abs().dot(size)
 
 
 ## the one fineness all of a block has, or -1 if it has several. One more than there are: too far away for anything
