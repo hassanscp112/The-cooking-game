@@ -182,10 +182,10 @@ B = lambda n, many: [box[n + str(i)] for i in range(many)]
 MODELS = {
     'fan0': (grow.fan_maple(1, 8.2, 10.4, B('maple', 4), size=2.3), 'bark'), 'fan1': (grow.fan_maple(12, 7.0, 8.6, B('maple', 4), stems=2, size=2.1), 'bark'),
     'fan2': (grow.fan_maple(23, 3.6, 4.2, B('maple', 4), 2, .3, .06, 3, 1.35), 'bark'),
-    'beech0': (grow.crown_tree(3, 17.5, 11., B('beech', 2), trunk=.30), 'bark'), 'beech1': (grow.crown_tree(33, 14.5, 9.4, B('beech', 2), trunk=.24, bare=.30), 'bark'),
-    'birch0': (grow.crown_tree(4, 13.5, 6.4, B('birch', 2), .145, .34, 12, 105, 1.8, 1.5, .45, stems=2, moss=0, stretch=.5, sides=((7, 4, 0, 0), (5, 0, 0, 0))), 'white'),
-    'birch1': (grow.crown_tree(44, 15., 5.6, B('birch', 2), .16, .38, 11, 90, 1.8, 1.5, .45, moss=0, sides=((7, 4, 0, 0), (5, 0, 0, 0))), 'white'),
-    'aspen0': (grow.crown_tree(5, 15.5, 5.0, B('aspen', 2), .15, .46, 12, 95, 1.7, 1.1, .2, moss=0, sides=((7, 4, 0, 0), (5, 0, 0, 0))), 'pale'),
+    'beech0': (grow.crown_tree(3, 17.5, 11., B('beech', 2), trunk=.30, limbs=15, cards=168), 'bark'), 'beech1': (grow.crown_tree(33, 14.5, 9.4, B('beech', 2), trunk=.24, bare=.30, limbs=14, cards=160), 'bark'),
+    'birch0': (grow.crown_tree(4, 13.5, 6.4, B('birch', 2), .145, .34, 12, 105, 1.8, 1.5, .45, stems=2, moss=.95, stretch=.5, sides=((7, 4, 0, 0), (5, 0, 0, 0))), 'white'),
+    'birch1': (grow.crown_tree(44, 15., 5.6, B('birch', 2), .16, .38, 11, 90, 1.8, 1.5, .45, moss=.95, sides=((7, 4, 0, 0), (5, 0, 0, 0))), 'white'),
+    'aspen0': (grow.crown_tree(5, 15.5, 5.0, B('aspen', 2), .15, .46, 12, 95, 1.7, 1.1, .2, moss=.75, sides=((7, 4, 0, 0), (5, 0, 0, 0))), 'pale'),
     'fir0': (grow.fir(6, 19., .150, B('fir', 2)), 'rough'), 'fir1': (grow.fir(7, 13., .175, B('fir', 2)), 'rough')}
 pics, sizes = [], []
 for name in KINDS:
@@ -196,10 +196,28 @@ for name in KINDS:
         land.shape('%s_l%d' % (name, j), lv, ln, lt, leaf + '_' * j, lc, luv, kind=True)
     (v, n, c, t, uv), (lv, ln, luv, lc, lt) = lods[0]
     big = max(lv[:, 1].max(), np.abs(lv[:, [0, 2]]).max() * 2)
-    pics.append(sprite([(v / big, n, t, np.full(len(v), .02)), (lv / big, ln, lt, lc[:, 0] * .88 + .12, luv)], .5, 128, sheet))
+    parts = [(v / big, n, t, np.full(len(v), .02)), (lv / big, ln, lt, lc[:, 0] * .88 + .12, luv)]
+    for a in ((2.1,) if 'fir' not in name and 'fan' not in name else ()):      # so few twigs look like one big leaf from afar: the picture gets a second crown, turned and darker, behind the first
+        r = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
+        parts.append((lv @ r.T / big - [0, .012, .16], ln @ r.T, lt, (lc[:, 0] * .88 + .12) * .66, luv))
+    pics.append(sprite(parts, .5, 128, sheet))
     sizes.append(big)
     print(name, [(len(a[3]), len(b[4])) for a, b in lods], round(big, 1))
-pics += [clump(pics[:2], 1, 9, .46), clump(pics[3:5], 2, 8, .54), clump(pics[3:5] + pics[8:9], 3, 9, .54), clump(pics[8:10], 4, 12, .54), clump(pics[5:8], 5, 11, .54), pics[0]]
+
+
+def wood(singles, seed, many, high):
+    """a small wood that goes uphill: one row of trees before two others, so that far slopes are no stripes"""
+    out = clump(singles, seed, many, high)
+    for k, up_ in ((1, .17), (2, .33)):
+        back, d_ = clump(singles, seed + 20 * k, many - 2 * k, high), int(128 * up_)
+        back = np.concatenate([back[d_:], back[-1:].repeat(d_, 0) * [1, 1, 1, 0]]).astype(np.uint8)
+        back[..., 0] = back[..., 0] * (1 - .10 * k)
+        out = np.where((out[..., 3:] > 100), out, back)
+    e = ndimage.distance_transform_edt(out[..., 3] < 100, return_distances=False, return_indices=True)
+    return np.dstack([out[..., :3][e[0], e[1]], out[..., 3]]).astype(np.uint8)
+
+
+pics += [wood(pics[:2], 1, 9, .46), wood(pics[3:5], 2, 8, .54), wood(pics[3:5] + pics[8:9], 3, 9, .54), wood(pics[8:10], 4, 12, .54), wood(pics[5:8], 5, 11, .54), pics[0]]
 land.picture('trees.png', np.concatenate([np.concatenate(pics[i:i + 4], 1) for i in range(0, 16, 4)], 0), True)
 sizes = np.array(sizes + [24., 32., 34., 34., 28., 1.])
 say('trees')
@@ -266,6 +284,7 @@ for j, ((v, n, c, t, uv), (lv, ln, luv, lc, lt)) in enumerate(old):
 old_y = float(at(near, OLD[None], NEAR)[0]) - .10
 land.crowd('old_maple', np.array([[OLD[0], old_y, OLD[1]]]), names, [16, 48, 9000], 1., np.pi * .96, luck=np.array([[.17, .6]]))
 land.crowds[-1]['cells'][0][3] = 12.
+land.crowds[-1]['cell'] = 0
 
 # ------------------------------------------------------------ what lies where
 crown = np.where(kind < 2, 5.2, np.where(kind == 2, 2.4, np.where(kind < 5, 5., 3.2))) * size
@@ -285,7 +304,9 @@ patch = noise(q, 7., 81, 3)
 redfall = np.clip(.95 * under[0] / (.75 + under.sum(0)) + .34 * patch * (under[0] > .1), 0, 1)
 goldfall = np.clip(.95 * under[1] / (.75 + under.sum(0)) + .34 * noise(q, 6., 82, 3) * (under[1] > .1), 0, 1)
 moss = np.clip(step(6.5, 1.4, db) * (.44 + 1.0 * noise(q, 2.4, 83, 3)) + .75 * step(.26, .5, noise(q, 15, 84, 3)) * step(.1, .5, firs + .3 * step(30, 8, np.abs(wet))), 0, 1) * step(1.6, 2.8, d)
-track = step(2.2, 1.0, d) * (.80 + .45 * noise(q, 2.6, 85, 3)) - .42 * np.exp(-(d / .30) ** 2)
+worn = np.exp(-((d - .78) / .34) ** 2) + .55 * step(1.9, 1.1, d)      # two ruts where wheels have pressed the leaves into the earth, and between them leaves lie
+track = np.clip(worn, 0, 1) * (.95 + .5 * noise(q, 2.6, 85, 3)) - .38 * np.exp(-(d / .26) ** 2)
+redfall, goldfall = redfall * (1 - .62 * np.clip(worn, 0, 1)), goldfall * (1 - .5 * np.clip(worn, 0, 1))
 bare = np.maximum(step(1.2, .2, np.abs(wet + .4)), step(w + .5, w - .1, db) * inland)      # wet earth along the water
 lies_near = np.dstack([np.maximum(track, bare * (.75 + .3 * noise(q, 2., 86, 2))), redfall * (1 - .5 * free), goldfall, moss])
 snow = step(520, 640, far + 70 * noise(p, 130, 63, 4)) * step(1.7, 1.0, sf)
@@ -316,10 +337,19 @@ for i in range(6):
 v, n, uv, c, t = k.got()
 land.shape('fern', v, n, t, 'dry', c, uv, kind=True)
 tuft('sasa', B('sasa', 2), .46, .78, 'sasa', 2)
-tuft('susuki0', [box['susuki0'], box['susuki2']], .78, 1.90, 'silver', 2, .4, 2.)
-tuft('susuki1', [box['susuki1'], box['susuki0']], .72, 1.70, 'silver', 2, .4, 2.)
-tuft('susuki_', [box['susuki3'], box['susuki3']], .80, 1.80, 'silver', 2, .4, 2.)
-tuft('straw', B('straw', 2), .40, .42, 'dry', 2, .5, .8)
+for i in range(2):                                             # near: blades, and every plume on a card of its own
+    k, e = Cards(), np.random.default_rng(50 + i)
+    for j in range(2):
+        a = np.pi * j / 2 + .4 + i
+        k.add((0, -.04, 0), np.array([np.cos(a), 0, np.sin(a)]) * .72, (0, 1.35, 0), box['susuki2'], face=(0, 1, 0), col=(.4, 0, .5, 1), top=(1, 1.2, .5, 1))
+    for j in range(4 + i):
+        a, r, b = 2.4 * j + e.uniform(0, 1), .10 + .05 * j, e.normal(.5, .55)
+        o, w_ = np.array([np.cos(a) * r, e.uniform(1.00, 1.42), np.sin(a) * r]), np.array([np.cos(b), 0, np.sin(b)]) * .27
+        k.add(o + w_ * .60, w_, (0, .54, 0), box['plume%d' % (j % 2)], face=(0, 1, 0), col=(.8, 1.4, .5, 1), top=(1, 2.2, .5, 1))
+    v, n, uv, c, t = k.got()
+    land.shape('susuki%d' % i, v, n, t, 'silver', c, uv, kind=True)
+tuft('susuki_', [box['susuki3'], box['susuki3']], .86, 1.95, 'silver', 2, .4, 2.)
+tuft('straw', B('straw', 2), .40, .42, 'straw', 2, .5, .8)
 for i, name in enumerate(('red', 'gold', 'brown')):
     tuft('heap_' + name, [box['heap_' + name]], .55, .42 if i < 2 else .36, 'dry', 2, .55, 0.)
 fern = sow(1.5, dry * seen * step(2.8, 4, d) * step(.05, .4, noise(q, 24, 91, 3) + .5 * step(16, 5, db)) * .55 * (1 - free), 21, .8)
@@ -327,14 +357,14 @@ land.crowd('fern', up(fern), [['fern']], [38], g.uniform(.7, 1.5, len(fern)), se
 sasa = sow(.85, dry * seen * step(3., 5, d) * step(.12, .34, noise(q, 34, 92, 3)) * .8 * (1 - free) * (1 - bump(q, (40, 104), 40)) * step(16, 26, np.linalg.norm(q - [-26, 6], axis=-1)), 22, .7)
 land.crowd('sasa', up(sasa, .20), [['sasa']], [42], g.uniform(.65, 1.25, len(sasa)), seed=32, cell=12)
 lea = np.clip(bump(q, LOOKOUT, 46) * 1.7, 0, 1)
-silver = sow(.80, dry * step(2.6, 3.6, d) * np.clip(step(.35, .75, lea + .4 * noise(q, 14, 93, 3)) + .45 * step(3.4, .8, np.abs(wet + 2.6)) * step(.05, .35, noise(q, 18, 94, 2)) * step(12, 16, np.linalg.norm(q - [-26, 2], axis=-1))
+silver = sow(.66, dry * step(3.2, 4.6, d) * np.clip(step(.35, .75, lea + .4 * noise(q, 14, 93, 3)) + .45 * step(3.4, .8, np.abs(wet + 2.6)) * step(.05, .35, noise(q, 18, 94, 2)) * step(12, 16, np.linalg.norm(q - [-26, 2], axis=-1))
               + .5 * step(9, 3, d) * step(.12, .4, noise(q, 30, 95, 2)) * bump(q, (88, 222), 60), 0, 1), 23, .9)
 m = g.random(len(silver)) < .5
 for i in range(2):
     a = silver[m == bool(i)]
     land.crowd('susuki%d' % i, up(a), [['susuki%d' % i], ['susuki_']], [9, 75], g.uniform(.72, 1.2, len(a)), seed=33 + i, cell=16)
 straw = sow(.72, dry * np.clip(step(5.5, 2.6, d) * step(1.7, 2.3, d) * step(-.05, .4, noise(q, 9, 96, 2)) * .7 + .8 * step(.3, .7, lea) + .5 * step(3, .8, np.abs(wet + 1.8)), 0, 1), 24, .9)
-land.crowd('straw', up(straw), [['straw']], [30], g.uniform(.6, 1.3, len(straw)), seed=35, cell=12)
+land.crowd('straw', up(straw), [['straw']], [26], g.uniform(.6, 1.3, len(straw)), seed=35, cell=12)
 heaps = sow(1.9, dry * step(1.9, 2.5, d) * step(6.5, 3., d) * .55 * step(-.25, .3, noise(q, 12, 97, 2)), 25, .8)
 hr, hg = at(redfall, heaps, NEAR), at(goldfall, heaps, NEAR)
 hk = np.where(np.maximum(hr, hg) < .38, 2, np.where(hr > hg, 0, 1))
@@ -416,7 +446,7 @@ for i in range(18):                                            # mist that lies 
     a, r = i * 2.39996, np.sqrt((i + .5) / 18)
     veils.append([-74 + np.cos(a) * r * 38, .9 + .8 * g.random(), -16 + np.sin(a) * r * 54, g.uniform(26, 48), g.uniform(2.2, 4.2), g.random(), g.uniform(.35, .7), 0])
 for i in range(12):                                            # and hangs in the gap and along the hill
-    veils.append([-200 - 90 * g.random(), 34 + 50 * g.random(), -300 + 420 * g.random(), g.uniform(90, 170), g.uniform(16, 30), g.random(), g.uniform(.4, .8), 0])
+    veils.append([-200 - 90 * g.random(), 34 + 50 * g.random(), -300 + 420 * g.random(), g.uniform(90, 170), g.uniform(18, 34), g.random(), g.uniform(.22, .5), 0])
 land.told['veils'] = np.round(np.array(veils, float), 3).tolist()
 land.told['water'] = 0.
 land.told['line'] = np.round(np.column_stack([WAY[:, 0], at(near, WAY, NEAR), WAY[:, 1]]), 2).tolist()

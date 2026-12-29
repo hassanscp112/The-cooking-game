@@ -324,8 +324,8 @@ def plants():
             c['bush%d' % i] = spray(bushy, 60 + i, .082, 12, 240, 1.0, 0., (70, 46, 40), 70)
         c['fern0'], c['fern1'] = frond(1), frond(2)
         c['sasa0'], c['sasa1'] = sasa(3), sasa(4)
-        c['susuki0'], c['susuki1'], c['susuki2'] = susuki(5, 5), susuki(6, 3), susuki(7, 0)
-        c['susuki3'] = susuki(8, 7, 2.6)
+        c['plume0'], c['plume1'], c['susuki2'] = plume(5), plume(6), susuki(7, 0)
+        c['susuki3'] = susuki(8, 9, 1.5)
         straw = [(150, 124, 76), (128, 102, 62), (168, 142, 90), (110, 92, 56), (120, 112, 62)]
         for i in range(2):
             sheet.cell(2 + i, 3, grass_tuft(straw, 40, .8, .45))
@@ -337,7 +337,7 @@ def plants():
         c['swim_red'], c['swim_gold'] = flat_leaves(red, 11, 15), flat_leaves(yel, 12, 20, .10)
         c['swim_few'] = flat_leaves(red + yel, 13, 6, .13)
         return c
-    return once('plants', told(plants, Paper, spray, heap, flat_leaves, frond, sasa, susuki, leaves, toned), make)
+    return once('plants', told(plants, Paper, spray, heap, flat_leaves, frond, sasa, susuki, plume, _plume, leaves, toned), make)
 
 
 def frond(seed):
@@ -405,33 +405,55 @@ def sasa(seed):
     return _dots(f)
 
 
+def _plume(d, g, foot, long, side, fat=1., hairs=90):
+    """one plume of silver grass: a bowed stalk with fine hairs that all hang over to one side, thin at both ends"""
+    t = np.linspace(0, 1, 24)[:, None]
+    a = np.array(foot, float) + long * np.hstack([side * (.10 * t + .46 * t ** 2.2), -t + .30 * t ** 3.])
+    for i in range(23):
+        d.line([tuple(a[i]), tuple(a[i + 1])], fill=(126, 104, 66, 255), width=int(4 * fat))
+    for i in np.sort(g.uniform(0, 1, hairs))[::-1]:
+        o = a[int(i * 23)]
+        way = a[min(int(i * 23) + 1, 23)] - a[max(int(i * 23) - 1, 0)]
+        way = way / np.linalg.norm(way)
+        r = g.uniform(-.50, .62) * side
+        v = np.array([way[0] * np.cos(r) - way[1] * np.sin(r), way[0] * np.sin(r) + way[1] * np.cos(r)])
+        b = g.uniform(.58, 1.04)
+        n = long * g.uniform(.20, .38) * (.45 + 1.1 * np.sin(np.pi * min(i * .9 + .12, 1)))
+        c = tuple(int(q * b) for q in (160, 140, 111)) + (255,)
+        for k in range(6):
+            e = o + v * n / 6
+            d.line([tuple(o), tuple(e)], fill=c, width=int((4 if k < 4 else 3) * fat))
+            o, v = e, v + [side * .05, .16]
+            v = v / np.linalg.norm(v)
+
+
 def susuki(seed, plumes, fat=1.):
-    """silver grass: long thin blades that bow over, and above them feathered plumes that all lean the way the wind goes"""
+    """silver grass: long thin blades that bow over; from far away with the plumes in the same picture, all leaning the way the wind goes"""
     g = np.random.default_rng(seed)
     f = Image.new('RGBA', (512, 512))
     d = ImageDraw.Draw(f)
     straw = [(142, 124, 70), (120, 110, 60), (158, 138, 82), (104, 98, 52), (132, 104, 58)]
-    for _ in range(46):
-        x0, h, lean = 256 + g.normal(0, 36), g.uniform(170, 330) * (1.15 if not plumes else 1), g.normal(0, .55)
+    for _ in range(70 if not plumes else 60):
+        x0, h, lean = 256 + g.normal(0, 40), g.uniform(170, 400), g.normal(.10, .50)
         p = [(x0 + lean * h * .75 * t ** 1.7, 510 - h * (t - .42 * abs(lean) * t ** 3)) for t in np.linspace(0, 1, 12)]
-        c = np.array(straw[g.integers(5)], float) * g.uniform(.7, 1.1)
+        c = np.array(straw[g.integers(5)], float) * g.uniform(.62, 1.08)
         for i in range(11):
-            d.line([p[i], p[i + 1]], fill=tuple(int(v) for v in c * (.66 + .4 * i / 11)) + (255,), width=6 if i < 6 else 4)
-    for _ in range(plumes):                                    # a plume is a loose hand of long thin fingers that all hang over to one side
-        x0, h, lean = 256 + g.normal(0, 26), g.uniform(290, 480), g.normal(.12, .40)
-        p = [np.array([x0 + lean * h * .55 * t ** 1.6, 510 - h * t]) for t in np.linspace(0, 1, 14)]
-        for i in range(13):
-            d.line([tuple(p[i]), tuple(p[i + 1])], fill=(140, 116, 70, 255), width=4)
-        q = 1 if lean + g.normal(0, .15) > 0 else -1
-        for i in range(6):
-            a = p[-1] + [0, 9. * i]
-            long, b = g.uniform(80, 128) * (1 - .05 * i), g.uniform(.72, 1.06)
-            c = tuple(int(min(v * b, 255)) for v in (176, 158, 130)) + (255,)
-            v = np.array([q * (.06 + .26 * i), -1.])
-            for k in range(9):
-                e = a + v / np.linalg.norm(v) * long / 9
-                d.line([tuple(a), tuple(e)], fill=c, width=int((4 if 0 < k < 6 else 3) * fat))
-                a, v = e, v + [q * .09, .17 + .03 * i]
+            d.line([p[i], p[i + 1]], fill=tuple(int(v) for v in c * (.60 + .46 * i / 11)) + (255,), width=int((6 if i < 6 else 4) * min(fat, 1.5)))
+    for _ in range(plumes):
+        x0, h, lean = 256 + g.normal(0, 60), g.uniform(230, 350), g.normal(.16, .30)
+        top = np.array([np.clip(x0 + lean * h * .8, 70, 400), 510 - h])
+        d.line([(256 + (x0 - 256) * .5, 510), tuple((np.array([x0, 510 - h * .5]) + top) / 2 - [0, h * .1]), tuple(top)], fill=(118, 100, 60, 255), width=5)
+        _plume(d, g, top, g.uniform(105, 150), 1 if g.random() < .86 else -1, fat, 34)
+    return _dots(f)
+
+
+def plume(seed):
+    """a single plume for those one stands before"""
+    g = np.random.default_rng(seed)
+    f = Image.new('RGBA', (512, 512))
+    d = ImageDraw.Draw(f)
+    d.line([(84, 512), (90, 470), (94, 436)], fill=(118, 100, 60, 255), width=6)
+    _plume(d, g, (94, 440), 470, 1, 1.25, 170)
     return _dots(f)
 
 

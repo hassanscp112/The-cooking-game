@@ -52,6 +52,9 @@ func _ready() -> void:
 ## the mist on the pond belongs to the morning, a little of it comes back at night
 func hour(now: Dictionary) -> void:
 	land.mat("veil").set_shader_parameter("thick", now.veil)
+	if now.stars < 0.5:                                      # a low sun is gold and not white
+		var s: Vector3 = now.sun / maxf(now.sun.x, 0.001)
+		land.sky.set_shader_parameter("disc", s.lerp(Vector3.ONE, 0.30) * minf(now.sun.length(), 1.0))
 
 
 func _process(dt: float) -> void:
@@ -73,7 +76,7 @@ func _mirror() -> void:
 		return
 	var p := cam.global_position
 	var sees := false
-	if Vector2(p.x + 74.0, p.z + 16.0).length() < 260.0:
+	if Vector2(p.x + 74.0, p.z + 16.0).length() < (260.0 if p.y > 14.0 else 140.0):      # from further off it lies hidden behind the wood
 		var ways := cam.get_frustum()
 		sees = true
 		for w: Plane in ways:                                # the box round the pond lies wholly outside one side of what the eye sees
