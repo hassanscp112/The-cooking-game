@@ -10,6 +10,7 @@ import clouds
 import landkit as kit
 from landbuild import Land, clump, sprite
 from landkit import CELL_FAR, CELL_NEAR, FAR, NEAR, N, at, carve, curve, finer, join_tables, line_far, noise, nooks, rain, rim, slide, stamp, step, strew, table, thin_more, unit
+import snow_things
 from plants import Sheet, bare_shrub, finer_and_plainer, grass_tuft, snow_spruce, spruce_twig
 
 T = time.time()
@@ -56,6 +57,8 @@ say('raw')
 h = rain(h, CELL_FAR, 420000, hard, 3, carries=2.6, bites=.34, steps=90)
 h = slide(h, CELL_FAR, 1.75, 8, hard)
 h += (15 * noise(warp, 92, 45, 5, .55, kind='crest') - 6 + 5 * noise(p, 30, 46, 3)) * step(90, 260, mount) * (lake < -60)      # ribs and gullies the drops are too big for
+h = np.where(lake > 0, h, np.minimum(h, kit.smin(h, .10 + .50 * near_hill + 3 * np.maximum(near_hill - 14, 0), 3.)))      # the shore is no wall
+h = np.where(lake > 0, h, np.maximum(h, .08))
 say('worn', h.max())
 
 # ------------------------------------------------------------ the ground one walks on
@@ -79,6 +82,7 @@ bank = np.exp(-((d - 2.7) / .7) ** 2)
 near = near + drift * (1 - .92 * step(4.5, 1.4, d)) + (.20 + .12 * noise(q, 3., 55, 2)) * bank * land_ - .24 * track * land_
 ruts = np.exp(-((d - .72) / .22) ** 2) * land_
 near -= .10 * ruts
+near = np.where(lake_near > 0, np.minimum(near, .05), np.maximum(kit.smin(near, .10 + .55 * np.maximum(-lake_near, 0) + .25 * drift, 1.2), .05))
 near = np.where(lake_near > 1.5, -1.2 * step(1.5, 12, lake_near) - .05, near)
 k = rim()
 near = near * k + finer(far) * (1 - k)
@@ -88,7 +92,8 @@ say('near')
 # ------------------------------------------------------------ what lies where: crust, needles, snowy rock, bare rock; steep: rock
 slope = lambda h, c: np.hypot(*np.gradient(h, c))
 sf = slope(ndimage.gaussian_filter(far, 1), CELL_FAR)
-woods = step(-.15, .25, noise(p, 240, 61, 4) + .25) * step(330, 210, far + 60 * noise(p, 150, 62, 3)) * step(.95, .7, sf) * step(6, 22, -lake)
+lane = far - ndimage.gaussian_filter(far, 9)                  # avalanches come down the hollows and leave white lanes
+woods = step(-.12, .06, noise(p, 420, 61, 4) + .16) * step(215, 120, far + 90 * noise(p, 170, 62, 3)) * step(.95, .7, sf) * step(6, 22, -lake) * step(-5.5, -2.5, lane + 1.5 * noise(p, 60, 69, 2))
 lies_far = np.dstack([.22 * noise(p, 130, 63, 3) + .1, woods * step(230, 420, np.hypot(x, z)) * .95, np.zeros_like(far),
                       step(.95, 1.45, slope(far, CELL_FAR) + .55 * noise(p, 60, 64, 4) + .22 * np.sin(far / 13 + 2 * noise(p, 150, 65, 2))) * step(70, 200, far)])
 open_ = step(16, 5, d) * .85 + .55 * step(.10, .45, noise(q, 40, 65, 3))      # nothing grows on the way, and there are clearings
@@ -100,7 +105,7 @@ lies_near = np.dstack([track * .72 * land_ + .30 * step(.2, .7, noise(np.stack([
 sheet = Sheet(4, 2)
 green = [(38, 52, 40), (30, 43, 35), (48, 63, 46), (25, 35, 30), (56, 70, 52)]
 for i in range(3):
-    sheet.cell(i, 0, spruce_twig(green, snow=(214, 224, 232) if i == 2 else None))
+    sheet.cell(i, 0, spruce_twig(green, snow=None))
 straw = [(120, 104, 78), (98, 84, 64), (140, 124, 94), (84, 70, 54)]
 sheet.cell(3, 0, grass_tuft(straw, 22, .85, .25, heads=[(110, 92, 68), (130, 112, 84)]))
 sheet.cell(0, 1, bare_shrub((74, 60, 52), (196, 208, 220), 9))
@@ -112,7 +117,7 @@ pics = []
 sizes = []
 for i, (seed, tall, wide, bow) in enumerate(TREES):
     one = snow_spruce(seed, tall, wide, bow, twigs=twigs)
-    for j, (v, n, c, t) in enumerate(((lambda r: (r[1], r[2], r[3], r[0]))(r) for r in finer_and_plainer(one, (.035, .13)))):
+    for j, (v, n, c, t) in enumerate(((lambda r: (r[1], r[2], r[3], r[0]))(r) for r in finer_and_plainer(one, (.020, .062, .13)))):
         land.shape('spruce%d_%d' % (i, j), v, n, t, 'spruce', c, kind=True)
     v, n, uv, c, t = one['fringe']
     land.shape('spruce%d_leaf' % i, v, n, t, 'twigs', c, uv, kind=True)
@@ -136,26 +141,34 @@ hero = np.array([(-7.5, 128), (-9.5, 121), (-5., 117.5), (18., 132), (21., 124),
 trees = np.concatenate([hero, trees[np.linalg.norm(trees[:, None] - hero[None], axis=-1).min(1) > 3.2]])
 dt, _, _ = line_far(trees, WAY)
 trees = trees[dt > 3.6]
+k0 = int(np.argmin(np.linalg.norm(WAY - [-13, 69], axis=1)))
+ROOTS = [(k0, -4.3, 3.2, 4.3, .25), (k0 + 4, -4.0, 2.6, 3.9, .1), (k0 + 7, -4.7, 3.7, 4.7, .3), (k0 + 11, -3.9, 3.0, 4.1, .2), (k0 + 15, -4.5, 3.4, 4.5, .15), (k0 + 18, -4.1, 2.4, 3.8, .25)]
+stand = snow_things.birches(land, near, WAY, ROOTS, [sheet.box(0, 1), sheet.box(1, 1)])
+crag = snow_things.Crag((35, -47), (-.86, -.5))
+trees = trees[(np.linalg.norm(trees[:, None] - stand[None], axis=-1).min(1) > 2.6) & (np.linalg.norm(trees - [35, -47], axis=1) > 17)]
 kind = g.choice(6, len(trees), p=[.22, .2, .16, .16, .12, .14])
-kind[:len(hero)] = [2, 0, 4, 0, 1, 3, 2, 0, 2, 1, 5, 0, 2, 0, 4, 1][:len(hero)]
+for i_, k_ in zip(range(16), [2, 0, 4, 0, 1, 3, 2, 0, 2, 1, 5, 0, 2, 0, 4, 1]):
+    kind[np.linalg.norm(trees - hero[i_], axis=1) < .01] = k_
 size = g.uniform(.82, 1.18, len(trees))
 feet = np.column_stack([trees[:, 0], at(near, trees, NEAR) - .12, trees[:, 1]])
-far_p = []
-gapf = 8 + np.clip((np.hypot(x, z) - 300) / 60, 0, 12)
-ft = strew(FAR - 60, gapf, np.where((np.maximum(np.abs(x), np.abs(z)) > NEAR / 2) & (np.hypot(x, z) < 800), woods * step(800, 620, np.hypot(x, z)), 0), 12, 1.6)
+away = np.hypot(x, z)
+gapf = 8 + 7.5 * step(300, 620, away) + 5 * step(900, 1500, away)
+outside = np.maximum(np.abs(x), np.abs(z)) > NEAR / 2
+front = step(-60, 20, -z) + step(620, 520, away)                                   # behind the hill nobody sees the far woods
+ft = strew(FAR - 60, gapf, np.where(outside, np.clip(woods * 1.15, 0, 1) * step(1750, 1300, away) * np.clip(front, 0, 1), 0), 12, 2.4)
 ff = np.column_stack([ft[:, 0], at(far, ft, FAR) - .3, ft[:, 1]])
-fk = np.where(g.random(len(ft)) < step(380, 560, np.hypot(ft[:, 0], ft[:, 1])), g.integers(6, 8, len(ft)), g.choice(5, len(ft)))
+fk = np.where(g.random(len(ft)) < step(380, 520, np.hypot(ft[:, 0], ft[:, 1])), g.integers(6, 8, len(ft)), g.choice(5, len(ft)))
 sizes += [17., 18.]
-fs = g.uniform(.85, 1.3, len(ft))
+fs = g.uniform(.85, 1.3, len(ft)) * np.where(fk > 5, 1 + .25 * step(700, 1300, np.hypot(ft[:, 0], ft[:, 1])), 1)
 say(len(trees), 'trees near', len(ft), 'far')
 for i in range(6):
     m = kind == i
-    land.crowd('spruce%d' % i, feet[m], [['spruce%d_0' % i, 'spruce%d_leaf' % i], ['spruce%d_1' % i, 'spruce%d_leaf1' % i]], [26, 78], size[m], seed=i, cell=16)
+    land.crowd('spruce%d' % i, feet[m], [['spruce%d_0' % i, 'spruce%d_leaf' % i], ['spruce%d_1' % i, 'spruce%d_leaf1' % i], ['spruce%d_2' % i]], [9, 24, 46], size[m], seed=i, cell=12)
 allp, alls, allk = np.concatenate([feet, ff]), np.concatenate([size * np.array(sizes)[kind], fs * np.array(sizes)[fk]]), np.concatenate([kind, fk])
 near_ = np.arange(len(allp)) < len(feet)
 yaw = np.zeros(len(allp))
 cells_ = np.stack([allk % 4, allk // 4], 1)
-land.crowd('far_trees_in', allp[near_], [[], [ 'sprite']], [78, 9000], alls[near_], yaw[near_], sprite=cells_[near_], paint='far_trees', cell=16)
+land.crowd('far_trees_in', allp[near_], [[], ['sprite']], [46, 9000], alls[near_], yaw[near_], sprite=cells_[near_], paint='far_trees', cell=12)
 land.crowd('far_trees', allp[~near_], [['sprite']], [9000], alls[~near_], yaw[~near_], sprite=cells_[~near_], paint='far_trees', cell=256)
 
 # ------------------------------------------------------------ boulders with a cap of snow, tufts and shrubs
@@ -190,29 +203,31 @@ land.crowd('shrubs', np.column_stack([shrubs[:, 0], at(near, shrubs, NEAR), shru
 
 # ------------------------------------------------------------ the ice, and the torn seam in it where slabs stand up
 v, t, depth = [], [], []
-a = np.arange(-1000, 1001, 40.)
-gx, gz = np.meshgrid(a, np.arange(-620, 60, 40.))
+a = np.unique(np.concatenate([np.arange(-1000, 1001, 40.), np.arange(-80, 121, 10.)]))
+gx, gz = np.meshgrid(a, np.unique(np.concatenate([np.arange(-620, 60, 40.), np.arange(-140, 21, 10.)])))
 v = np.stack([gx.ravel(), np.full(gx.size, ICE), gz.ravel()], 1)
 i = np.arange(gx.size).reshape(gx.shape)
 t = np.concatenate([np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:]], -1).reshape(-1, 3), np.stack([i[:-1, :-1], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 3)])
 deep = step(0, 60, at(lake, v[:, [0, 2]], FAR))
 on = at(np.where(lake > -30, 1., 0.), v[:, [0, 2]], FAR)
 t = t[(on[t] > 0).any(1)]
-c = np.stack([.55 + .45 * deep, 0 * deep, .60 - .28 * step(6, 60, at(lake, v[:, [0, 2]], FAR)), 0 * deep + 1], 1)
+swept = np.exp(-(np.linalg.norm(v[:, [0, 2]] - [27, -52], axis=1) / 24) ** 4)      # the wind keeps the ice before the cave clear
+c = np.stack([.55 + .45 * deep, 0 * deep, np.clip(.60 - .28 * step(6, 60, at(lake, v[:, [0, 2]], FAR)) - .50 * swept, 0, 1), 0 * deep + 1], 1)
 land.shape('ice', v, np.tile([0, 1., 0], (len(v), 1)), t[:, ::-1], 'ice', c)
-seam = curve([(-210, -150), (-130, -122), (-70, -134), (-10, -112), (50, -122), (120, -146), (210, -132)], 1.1)
+seam = curve([(-210, -150), (-130, -122), (-70, -134), (-10, -112), (50, -122), (120, -146), (210, -132)], 1.7)
 sv, sn_, st, sc, k = [], [], [], [], 0
 for i, (px, pz) in enumerate(seam):
-    for _ in range(g.integers(1, 4)):
-        w, l, th = g.uniform(.5, 1.9), g.uniform(.5, 1.6), g.uniform(.10, .26)
-        n_ = g.integers(4, 7)
-        ring = np.sort(g.random(n_)) * 2 * np.pi
-        a_ = np.stack([np.cos(ring) * w, np.sin(ring) * l], 1)
+    for _ in range(g.integers(1, 3)):
+        w, l, th = g.uniform(.6, 2.2), g.uniform(.6, 1.9), g.uniform(.12, .30)
+        n_ = g.integers(6, 10)
+        ring = (np.arange(n_) + g.uniform(-.35, .35, n_)) / n_ * 2 * np.pi
+        a_ = np.stack([np.cos(ring) * w, np.sin(ring) * l], 1) * g.uniform(.62, 1.08, (n_, 1))
+        lucky = g.random()
         yaw_, tip = g.random() * 6.3, g.choice([-1, 1]) * g.uniform(.35, 1.2)
         ry = np.array([[np.cos(yaw_), 0, np.sin(yaw_)], [0, 1, 0], [-np.sin(yaw_), 0, np.cos(yaw_)]])
         rx = np.array([[1, 0, 0], [0, np.cos(tip), -np.sin(tip)], [0, np.sin(tip), np.cos(tip)]])
         off = np.array([px + g.normal(0, .7), g.uniform(-.1, .35) * (1 + .6 * np.sin(i * .11)), pz + g.normal(0, .7)])
-        ringed = np.concatenate([np.column_stack([a_[:, 0], np.full(n_, th / 2), a_[:, 1]]), np.column_stack([a_[:, 0], np.full(n_, -th / 2), a_[:, 1]])])
+        ringed = np.concatenate([np.column_stack([a_[:, 0], np.full(n_, th / 2), a_[:, 1]]), np.column_stack([a_[:, 0], np.full(n_, -th / 2), a_[:, 1]]) * [1.06, 1, 1.06] + [g.normal(0, .04), 0, g.normal(0, .04)]])
         for f_ in [list(range(n_))] + [[j, (j + 1) % n_, (j + 1) % n_ + n_, j + n_] for j in range(n_)] + [list(range(2 * n_ - 1, n_ - 1, -1))]:
             m = ringed[f_]
             nn = unit(np.cross(m[1] - m[0], m[2] - m[0]))
@@ -225,27 +240,38 @@ for i, (px, pz) in enumerate(seam):
             if np.cross(q3[1] - q3[0], q3[2] - q3[0]) @ nn < 0:
                 tr = [[x_, z_, y_] for x_, y_, z_ in tr]
             sv.append(m); sn_.append(np.tile(nn, (len(m), 1))); st.append(np.array(tr) + k)
-            sc.append(np.tile([.62 + .38 * (nn[1] > -.2), .95 if nn[1] > .75 else 0, 0, .01], (len(m), 1)))
+            sc.append(np.column_stack([np.full(len(m), .62 + .38 * (nn[1] > -.2)), np.full(len(m), .7 if len(f_) == 4 else .0), np.full(len(m), lucky), np.clip(m[:, 1] / 24, 0, 1)]))
             k += len(m)
 land.shape('seam', *(np.concatenate(x_) for x_ in (sv, sn_, st)), 'slab', np.concatenate(sc))
+snow_things.tracks(land, near, [([(-30, 118), (-16, 112), (-6, 104), (4, 92), (3, 78), (9, 62), (7, 48)], .33, .035, .10), ([(26, 60), (17, 48), (12, 32), (14, 14), (10, -4), (13, -24), (12, -34)], .55, .10, .17),
+                                ([(22, 150), (13, 138), (4, 128), (-1, 120), (-12, 116)], .33, .035, .10)])
 say('things')
 
 # ------------------------------------------------------------ and write it all
 top_near = near.copy()
+top_near = np.maximum(top_near, crag.build(land, near))
 stamp(top_near, near, NEAR, trees, size * np.array(sizes)[kind] * .94, size * np.array(sizes)[kind] * .36)
 top_far = far.copy()
 stamp(top_far, far, FAR, ft, fs * np.where(fk > 5, 7.5, np.array(sizes)[fk] * .8), np.where(fk > 5, 15., 6.))
-away = np.maximum(np.hypot(x, z) - 60, 40)
-land.ground(far, near, .0042 * away * np.where(lake > 40, 40, 1) * np.where(z > 300, 2.5, 1), np.clip(.022 + .0045 * np.maximum(d - 3, 0), .022, .45) * np.where(lake_near > 6, 20, 1))
+reach = np.maximum(np.hypot(x, z) - 60, 40)
+land.ground(far, near, .0060 * reach * np.where(lake > 40, 40, 1) * np.where(z > 300, 2.5, 1), np.clip(.026 + .0075 * np.maximum(d - 3, 0), .026, .55) * np.where(lake_near > 6, 20, 1))
 say('triangles')
-land.pictures(far, near, lies_far, lies_near, top_far, top_near)
+land.pictures(far, near, lies_far, lies_near, top_far, top_near, dark_near=crag.darkness())
 say('shade')
-clouds.puffs(land.file('puffs.png'), low=1500, high=2300, cover=.50, long=2600, flat=.45, seed=12, dense=.006)
+clouds.puffs(land.file('puffs.png'), low=1500, high=2150, cover=.50, long=2600, flat=.36, seed=22, dense=.006)
 land.png_import('puffs.png')
 clouds.horizon(land.file('horizon.png'), [(.92, .115, 6, .9), (.72, .085, 7, .8), (.5, .06, 9, .6)], 21, .3)
 land.png_import('horizon.png')
 clouds.drifting(kit.os.path.join(land.where, '../drifting.png'))
 land.told['water'] = ICE
+flags = []                                                    # the wind tears snow off the peaks
+tops = (far == ndimage.maximum_filter(far, 61)) & (far > 330) & (z < 500)
+for i_, (a_, b_) in enumerate(np.argwhere(tops)[:14]):
+    px, py, pz = x[a_, b_], far[a_, b_], z[a_, b_]
+    wd = 260 + 200 * ((i_ * .618) % 1)
+    flags.append([round(float(v_), 2) for v_ in (px + .86 * wd * .47, py + 8, pz, wd, wd * .34, (i_ * .37) % 1, 1.5, 0)])
+print(len(flags), 'flags')
+land.told['veils'] = flags
 for name, (a_, b_) in dict(way=(12, 150), eye=(2, 126), shore=(16, -30), lake=(4, -66)).items():
     land.told['spots'][name] = [a_, float(at(near, np.array([[a_, b_]], float), NEAR)[0]), b_]
 land.told['line'] = np.round(np.column_stack([WAY[:, 0], at(near, WAY, NEAR), WAY[:, 1]]), 2).tolist()

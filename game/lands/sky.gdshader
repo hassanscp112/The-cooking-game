@@ -14,6 +14,7 @@ uniform float moon = 0.0;
 uniform float stars = 0.0;
 uniform float turned = 0.0;
 uniform float drift = 0.0;
+uniform float hidden = 0.0;                                  // how much of it all falling snow or blown dust hides
 uniform float climbs = 0.62;                                 // how fast the haze over the edge of the world thins out
 uniform vec4 lights = vec4(0.0);                             // northern lights: how strong they are, and from which direction (x, z)
 uniform sampler2D puffs : filter_nearest, repeat_enable, hint_default_transparent;      // which way a cloud faces (r: sideways, g: up), how deep one looks into it (b), how much of it there is (a)
@@ -60,8 +61,13 @@ void fragment() {
 			vec2 cell = floor(q);
 			float mine = rnd(cell + float(i) * 13.0);
 			vec2 off = fract(q) - vec2(0.25 + 0.5 * rnd(cell + 37.0), 0.25 + 0.5 * rnd(cell + 71.0));
-			float size = i == 0 ? 0.075 + 0.05 * step(0.93, mine) : 0.12;
-			float star = step(max(abs(off.x), abs(off.y)), size) * step(i == 0 ? 0.52 : 0.80 - 0.45 * band, mine);
+			vec2 jx = dFdx(q);                                      // measured in whole dots of the picture, so that a star is a small block and never five dots round a middle
+			vec2 jy = dFdy(q);
+			float det = jx.x * jy.y - jx.y * jy.x;
+			vec2 dots = vec2(off.x * jy.y - off.y * jy.x, jx.x * off.y - jx.y * off.x) / (abs(det) < 1e-12 ? 1e-12 : det);
+			float one = max(1.0, floor(0.0035 / max(length(dFdx(way)), 1e-6) + 0.5)) * (i == 0 ? 1.0 : 0.5);
+			vec2 most = max(vec2(1.0), floor(one * vec2(1.0 + step(0.86, fract(mine * 57.0)), 1.0 + step(0.93, mine)))) - 0.5;
+			float star = step(-0.5, dots.x) * step(-0.5, dots.y) * step(dots.x, most.x - 1e-4) * step(dots.y, most.y - 1e-4) * step(i == 0 ? 0.52 : 0.84 - 0.42 * band, mine);
 			float wink = 0.80 + 0.20 * sin(TIME * (0.7 + 2.0 * mine) + mine * 50.0);
 			col += mix(vec3(0.42, 0.52, 0.62), vec3(0.95, 0.88, 0.74), step(0.90, mine)) * star * (i == 0 ? 0.25 + 0.75 * pow(mine, 6.0) : 0.20) * wink * stars * smoothstep(0.03, 0.30, way.y) * (1.0 - c.a);
 		}
@@ -116,5 +122,5 @@ void fragment() {
 			col = low;
 		}
 	}
-	ALBEDO = col;
+	ALBEDO = mix(col, low, hidden);
 }

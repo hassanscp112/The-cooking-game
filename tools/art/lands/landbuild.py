@@ -173,6 +173,19 @@ class Land:
         self.many += n
         self.crowds.append(dict(name=name, lods=lods, until=until, paint=paint, cells=cells))
 
+    def lone(self, name, where, lods, until):
+        """one big thing that gets plainer further away. where: its middle (x, y, z), lods: [[(v, n, t, paint, c[, uv]), ...], ...] in the land's own places"""
+        names = []
+        for i, l in enumerate(lods):
+            names.append([])
+            for j, (v, n, t, paint, c, *uv) in enumerate(l):
+                k = '%s_%d_%d' % (name, i, j)
+                self.shape(k, np.asarray(v) - np.asarray(where), n, t, paint, c, uv[0] if uv else None, kind=True)
+                names[-1].append(k)
+        reach = max(float(np.linalg.norm(np.asarray(l[0]) - np.asarray(where), axis=1).max()) for l in lods[0])
+        self.crowd(name, np.array([where], float), names, until, 1., 0., luck=np.array([[0, .5]]))
+        self.crowds[-1]['cells'][0][3] = round(reach, 1)
+
     def save(self, near):
         near.astype(np.float32).tofile(self.file('heights.bin'))
         for b in self.busy:

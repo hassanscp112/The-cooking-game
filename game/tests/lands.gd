@@ -9,6 +9,9 @@ var world := Node3D.new()
 var cam := Camera3D.new()
 var land: Land
 var to := ""
+var hour := 12.0
+var _to := Vector3.ZERO
+var _fire: Hearth
 
 
 func _ready() -> void:
@@ -34,21 +37,56 @@ func _ready() -> void:
 	get_tree().quit()
 
 
+func _fly(w: PackedStringArray) -> void:
+	RenderingServer.render_loop_enabled = true
+	var a := cam.global_position
+	var b := Vector3(float(w[2]), up(w[3], float(w[2]), float(w[4])), float(w[4]))
+	var ta := _to
+	var tb := Vector3(float(w[5]), up(w[6], float(w[5]), float(w[7])), float(w[7]))
+	var fa := cam.fov
+	var ha := hour
+	var hb := float(w[9]) if w.size() > 9 else hour
+	var walks: bool = w[3].begins_with("+")
+	var high := float(w[3]) if walks else 0.0
+	var from_high := a.y - land.floor_at(a.x, a.z)
+	var many := int(float(w[1]) * 30.0)
+	print("FILM ", Engine.get_frames_drawn(), " ", many)
+	for i in many:
+		var f := float(i) / maxf(many - 1, 1.0)
+		var e := smoothstep(0.0, 1.0, f) * 0.6 + f * 0.4
+		var p := a.lerp(b, e)
+		if walks:
+			var y := 0.0
+			for k in 5:                                        # not every small bump of the snow
+				y += land.floor_at(p.x + [0.0, 0.7, -0.7, 0.0, 0.0][k], p.z + [0.0, 0.0, 0.0, 0.7, -0.7][k]) * 0.2
+			p.y = y + lerpf(from_high, high, e)
+		_to = ta.lerp(tb, e)
+		cam.fov = lerpf(fa, float(w[8]), e)
+		cam.look_at_from_position(p, _to)
+		if hb != ha:
+			hour = lerpf(ha, hb, f)
+			land.show_hour(hour)
+		await get_tree().process_frame
+	RenderingServer.render_loop_enabled = false
+
+
 func up(s: String, x: float, z: float) -> float:
-	return land.ground(x, z) + float(s) if s.begins_with("+") else float(s)
+	return land.floor_at(x, z) + float(s) if s.begins_with("+") else float(s)
 
 
 func act(w: PackedStringArray) -> void:
 	match w[0]:
 		"hour":
-			land.show_hour(float(w[1]))
+			hour = float(w[1])
+			land.show_hour(hour)
 		"cam":
 			var x := float(w[1])
 			var z := float(w[3])
 			var tx := float(w[4])
 			var tz := float(w[6])
 			cam.fov = float(w[7]) if w.size() > 7 else 62.0
-			cam.look_at_from_position(Vector3(x, up(w[2], x, z), z), Vector3(tx, up(w[5], tx, tz), tz))
+			_to = Vector3(tx, up(w[5], tx, tz), tz)
+			cam.look_at_from_position(Vector3(x, up(w[2], x, z), z), _to)
 		"set":
 			for m in land._all:
 				m.set_shader_parameter(w[1], float(w[2]))
@@ -58,16 +96,41 @@ func act(w: PackedStringArray) -> void:
 				n.add_child(p)
 			world.add_child(n)
 			_put(n, w, 1, 1.4)
+			_seen_in_ice(n)
 		"horse":
 			var h: Node3D = load("res://horse/horse.gd").new(3)
-			h.ground = func(p: Vector3) -> float: return land.ground(p.x, p.z)
+			h.ground = func(p: Vector3) -> float: return land.floor_at(p.x, p.z)
 			world.add_child(h)
 			h.dress("brown")
 			h.stand_at(Vector3(float(w[1]), 0, float(w[2])), deg_to_rad(float(w[3])))
+			_seen_in_ice(h)
 		"who":
 			var f: Node3D = load("res://travelers/figure.gd").build(w[1])
 			world.add_child(f)
 			_put(f, w, 2, 0.0)
+			_seen_in_ice(f)
+		"fire":
+			_fire = Hearth.new()
+			_fire.small = w.size() < 4
+			_fire.wide = 1.5
+			world.add_child(_fire)
+			_fire.position = Vector3(float(w[1]), land.floor_at(float(w[1]), float(w[2])), float(w[2]))
+			if _fire._smoke:
+				_fire._smoke.visible = false
+			land.fire(_fire.position + Vector3(0, 0.55, 0), Vector3(2.6, 1.25, 0.42))
+			var lamp := OmniLight3D.new()
+			lamp.light_color = Color(1.0, 0.62, 0.30)
+			lamp.light_energy = 2.2
+			lamp.omni_range = 9.0
+			lamp.position.y = 0.7
+			_fire.add_child(lamp)
+			_seen_in_ice(_fire)
+		"weather":                                             # weather SNOWING BLOWS
+			land.own.snowing = float(w[1])
+			land.own.blows = float(w[2])
+			land.show_hour(hour)
+		"fly":                                                 # fly SECONDS X Y Z TX TY TZ FOV [HOUR]: from where the eye is now
+			await _fly(w)
 		"shot", "load":
 			for i in 3:
 				await get_tree().process_frame
@@ -78,6 +141,11 @@ func act(w: PackedStringArray) -> void:
 				get_viewport().get_texture().get_image().save_png(to.path_join(w[1] + ".png"))
 				print(w[1], " ", _load())
 			RenderingServer.render_loop_enabled = false
+
+
+func _seen_in_ice(n: Node) -> void:
+	for m: Node in n.find_children("*", "VisualInstance3D", true, false):
+		m.layers |= Mirror.LAYER
 
 
 func _load() -> String:
@@ -94,7 +162,7 @@ func _put(n: Node3D, w: PackedStringArray, from: int, long: float) -> void:
 	var x := float(w[from])
 	var z := float(w[from + 1])
 	var b := Basis(Vector3.UP, deg_to_rad(float(w[from + 2])))
-	var y := land.ground(x, z)
+	var y := land.floor_at(x, z)
 	if long > 0.0:
 		var f := -b.z * long
 		var r := b.x * long * 0.6
