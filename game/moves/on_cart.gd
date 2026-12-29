@@ -12,7 +12,7 @@ extends Node
 ##   counter_moved(name, by: Transform3D)        a piece was set down somewhere else, for whoever remembers places in the world
 
 const FIRST := 39950                         # the numbers of what the hands hold, in the order of ALL: only add at the end
-const ALL := ["pot", "pot_2", "pan", "burgers", "tea", "rest", "tray", "eggs", "breads", "irons"]
+const ALL := ["pot", "pot_2", "pan", "burgers", "tea", "rest", "tray", "eggs", "breads", "irons", "rest_2"]
 const HEAVY := 1.3                           # kilograms: pots, pans and boards don't make room, everything lighter does
 const EVERY := 0.05                          # so fine is it looked for a free place, metres
 

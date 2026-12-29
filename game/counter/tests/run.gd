@@ -3,8 +3,8 @@ extends "res://tests/moving.gd"
 ##   godot --headless --fixed-fps 60 --path . res://counter/tests/run.tscn -- [_order ...]
 
 const FREE := {                                              # table -> what must have room there: middle and half, in the table's own space
-	"bowls for travelers, and their coins": ["", Vector2(0.0, 0.205), Vector2(0.95, 0.080)],
-	"a tray on the counter": ["", Vector2(-0.695, -0.15), Vector2(0.255, 0.195)],
+	"bowls for travelers, and their coins": ["", Vector2(0.0, 0.220), Vector2(1.15, 0.080)],
+	"a tray on the counter": ["", Vector2(-1.105, -0.19), Vector2(0.255, 0.195)],
 	"a tray on the cutting table": ["cutting", Vector2(0.30, 0.16), Vector2(0.25, 0.19)],
 	"burgers that are being built": ["stoves", Vector2(0.94, -0.06), Vector2(0.10, 0.24)],
 }
@@ -76,7 +76,7 @@ func _reach() -> void:
 			near = minf(near, t.mine(p).y + t.half.y)
 			if t.gap(p) > 0.03 and not a.name in ["ladle", "pan_turner", "frypan", "trug"]:
 				out.append([a.name, t.spot, t.gap(p)])
-		if near > REACH and not str(a.name).begins_with("Evening") and not a.name in ["carrot", "meat", "carry_tray"]:      # a tray is taken by its two ends
+		if near > REACH and not str(a.name).begins_with("Evening") and not a.name in ["carrot", "meat", "carry_tray", "trug"]:      # a tray is taken by its two ends, the baskets hang outside at the end
 			far.append([a.name, t.spot, near])
 	check("an arm gets to everything", far.is_empty(), far)
 	check("nothing stands out over an edge", out.is_empty(), out)

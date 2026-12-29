@@ -4,8 +4,9 @@ extends Node3D
 ## Everything stands where tools/art/place/layout.json says; build.py there turns it into place.glb (shapes) and camp.json (numbers).
 
 ## the two lanterns that throw light, and all four that hang there: evening/ lets you put them out
-const LAMPS: Array[Vector3] = [Vector3(-0.78, 2.153, 0.28), Vector3(0.78, 2.153, -0.28), Vector3(0.78, 2.153, 0.28), Vector3(-0.78, 2.153, -0.28)]
+static var LAMPS: Array[Vector3] = _lamps()
 static var LANTERNS: Array[Vector3] = LAMPS.slice(0, 2)
+
 const SHOULDER := 0.30                                       # so near a cook gets to a trunk or a log
 static var _camp := {}
 static var _high: Array[PackedByteArray] = []                # tables: fine heights, fine water, coarse heights, coarse water
@@ -17,6 +18,12 @@ static var CAMP := _v(camp().camp_fire)                      # and of the travel
 var water: Water                                             # the stream and its pool, see world/water.gd
 var night := Night.new()                                     # all light, see look/night.gd
 static var plain := "plain" in OS.get_cmdline_user_args()     # the grey version: shapes and distances only
+
+
+## the four under the cart's roof; the first two are on opposite corners
+static func _lamps() -> Array[Vector3]:
+	var f := ThinCart.flames()
+	return [f[0], f[3], f[1], f[2]]
 
 
 # ------------------------------------------------------------ what others may ask

@@ -17,6 +17,16 @@ static func info() -> Dictionary:
 	return _info
 
 
+## the middle of one of its four posts at the height of the counter: `s` -1 at the shafts or 1, `z` -1 at the cook's side or 1
+static func post(s: float, z: float) -> Vector3:
+	return Vector3(absf(info().posts[0][0]) * s, info().top, absf(info().posts[0][1]) * z)
+
+
+## half of how thick they are
+static func post_half() -> float:
+	return info().get("post_w", 0.118) * 0.5
+
+
 ## where the fire of its lanterns is
 static func flames() -> Array[Vector3]:
 	var out: Array[Vector3] = []
