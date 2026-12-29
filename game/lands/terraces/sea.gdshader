@@ -61,7 +61,7 @@ void fragment() {
 	vec3 look = (at - eye) / far;
 	float to_sun = pow(max(dot(look, sun_to), 0.0), 5.0);
 	float free = sun_on(at.xz);
-	vec3 col = mix(air, sky_up, 0.45) * (0.70 + 0.34 * n) + sun_light * free * (0.05 + 0.26 * max(dot(face, sun_to), 0.0) + 0.26 * to_sun);
+	vec3 col = mix(air, sky_up, 0.45) * (0.70 + 0.34 * n) + sun_light * free * (0.05 + 0.26 * max(dot(face, sun_to), 0.0) + 0.40 * to_sun);
 	col = min(col, vec3(0.84, 0.83, 0.81));
 	ALBEDO = through_air(col, at, eye);
 	ALPHA = clamp(a, 0.0, 1.0);

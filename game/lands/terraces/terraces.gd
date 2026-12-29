@@ -5,6 +5,7 @@ extends Node3D
 const WATERS := ["water", "near", "far"]
 var land: Land
 var misty := 1.0
+var _glow := Vector3.ZERO
 var _sheets: MultiMeshInstance3D
 
 
@@ -81,4 +82,13 @@ func hour(now: Dictionary) -> void:
 	# people cook in the morning and in the evening
 	var h: float = land._hour
 	land.mat("smoke").set_shader_parameter("much", maxf(smoothstep(5.2, 6.2, h) * smoothstep(10.5, 8.5, h), smoothstep(16.5, 17.5, h) * smoothstep(22.5, 21.0, h)))
-	land.mat("lamp").set_shader_parameter("lit", maxf(smoothstep(17.6, 19.0, h), 1.0 - smoothstep(5.6, 6.8, h)))
+	var lit := maxf(smoothstep(17.6, 19.0, h), 1.0 - smoothstep(5.6, 6.8, h))
+	land.mat("lamp").set_shader_parameter("lit", lit)
+	if not _other_fire():                                   # the window's light on the yard, as long as nobody burns a fire in this land
+		_glow = Vector3(0.62, 0.34, 0.13) * lit
+		land.fire(land.spots.window, _glow)
+
+
+func _other_fire() -> bool:
+	var now: Variant = land.mat("near").get_shader_parameter("fire_light")
+	return now is Vector3 and not (now as Vector3).is_equal_approx(_glow) and (now as Vector3).length() > 0.01

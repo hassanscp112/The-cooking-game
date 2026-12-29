@@ -1,5 +1,6 @@
 """The land of the misty rice terraces: a hillside of water fields like steps that hold the sky, a round ringed hill, bamboo, rows of tea, and a valley full of mist.
-Real places it was looked at from: Yuanyang in Yunnan in the months when the fields stand full of water, and the round hill Mam Xoi of Mu Cang Chai."""
+Real places it was looked at from: Yuanyang in Yunnan in the months when the fields stand full of water, and the round hill Mam Xoi of Mu Cang Chai.
+Besides what README.md names it needs: pip install shapely mapbox_earcut. The trees, houses and stones are kept in /tmp/lands_cache (or LANDS_CACHE) and take a minute the first time."""
 import sys
 import time
 
@@ -18,6 +19,7 @@ from plants import green_spruce, leafy_tree
 from terraces_shape import HOUSES, KNOLL, TEA, U, W, uw
 
 T0 = time.time()
+sown = lambda wide, *a: (lambda p_: p_[np.abs(p_).max(1) < wide / 2])(strew(NEAR if wide <= NEAR else FAR, *a))      # strew wants the whole table, the last metres stay empty
 say = lambda *a: print('%5.1f s' % (time.time() - T0), *a, flush=True)
 land = Land('terraces')
 # clumps of bamboo that stand at the way on purpose: metres along it, metres to its right
@@ -159,11 +161,11 @@ along_way = lambda i, off: WAY[i] + off * np.array([-(WAY[min(i + 3, len(WAY) - 
 plant(np.array([KNOLL + [0, 0]]), 3)                           # the one tree on the round hill
 plant(np.array([along_way(i, o) for i, o in VIEW] + [np.array([-153.2, 16.6])]), 0)
 clear = step(2.7, 3.3, d)
-plant(strew(NEAR - 14, 2.75 + 1.5 * step(8, 24, d), deep(grove) * clear, 11, 2.4), [0, 0, 1], 2.2)
+plant(sown(NEAR - 14, 2.75 + 1.5 * step(8, 24, d), deep(grove) * clear, 11, 2.4), [0, 0, 1], 2.2)
 wood_ = np.maximum(patches, up_there)
-plant(strew(NEAR - 14, 5.2 + 2.6 * step(30, 90, d), deep(wood_) * step(4, 8, d) * (grove < -3), 12, 2.0), [2, 2, 3, 3, 4], 4.)
+plant(sown(NEAR - 14, 5.2 + 2.6 * step(30, 90, d), deep(wood_) * step(4, 8, d) * (grove < -3), 12, 2.0), [2, 2, 3, 3, 3], 4.)
 rim_ = np.clip(step(-7, -1, wood_) * step(1, -1, wood_) * .4 + .5 * step(0, 3, yard + 7) * step(1, -2, yard) + .16 * step(3.4, 4.5, d) * step(8, 5, d) * (s < 92) + .10 * (np.abs(f.across) < 1) * (inside > 3), 0, 1)
-plant(strew(NEAR - 14, 6.5, rim_ * step(3.4, 4.5, d) * (rk > 60) * (rt > 50), 13, 1.), [0, 1, 1], 5.)
+plant(sown(NEAR - 14, 6.5, rim_ * step(3.4, 4.5, d) * (rk > 60) * (rt > 50), 13, 1.), [0, 1, 1], 5.)
 places, kind = np.concatenate(places), np.concatenate(kind)
 ok = np.linalg.norm(places - HOUSES, axis=1) > 12
 places, kind = places[ok], kind[ok]
@@ -171,7 +173,7 @@ size = g.uniform(.80, 1.14, len(places))
 size[0] = 1.25
 feet = up(places, -.1)
 gapf = 8.0 + np.clip((np.hypot(x, z) - 260) / 42, 0, 16)
-fp = strew(FAR - 60, gapf, np.where((np.abs(p).max(-1) > NEAR / 2) & (np.hypot(x, z) < 1100), woods * step(1100, 800, np.hypot(x, z)) * step(5, 10, far), 0), 13, 1.5)
+fp = sown(FAR - 60, gapf, np.where((np.abs(p).max(-1) > NEAR / 2) & (np.hypot(x, z) < 1100), woods * step(1100, 800, np.hypot(x, z)) * step(5, 10, far), 0), 13, 1.5)
 ff = np.column_stack([fp[:, 0], at(far, fp, FAR) - .5, fp[:, 1]])
 fk = np.where(g.random(len(fp)) < step(330, 520, np.hypot(fp[:, 0], fp[:, 1])), g.integers(5, 8, len(fp)), g.choice([0, 2, 2, 3, 4], len(fp)))
 fs = g.uniform(.82, 1.2, len(fp))
@@ -242,19 +244,19 @@ grow.tuft('silver', [grow.sheet.box(1, 2)], 1.15, 2.2, 3, paint='plume')
 grow.tuft('reed', [grow.sheet.box(0, 3)], .55, 1.7, 2)
 on_bank = (inside > .5) * (true > f.water + .12) * (step(1.1, .5, f.out) + step(.5, .1, f.across) * .7)
 side_ = step(1.55, 2.4, d) * (inside < .4)
-gg = strew(NEAR - 20, .60, np.clip(on_bank * .55 * step(17, 5, d) + .5 * step(0, 1, crown) + side_ * step(26, 8, d) * (.45 + .5 * step(-.2, .3, noise(q, 7, 63, 3))) * (1 - .75 * wild_), 0, 1), 21, .9)
+gg = sown(NEAR - 20, .60, np.clip(on_bank * .55 * step(17, 5, d) + .5 * step(0, 1, crown) + side_ * step(26, 8, d) * (.45 + .5 * step(-.2, .3, noise(q, 7, 63, 3))) * (1 - .75 * wild_), 0, 1), 21, .9)
 gk = g.random(len(gg)) < .30 + .3 * noise(gg, 20, 64, 2)
 yb = at(true, gg, NEAR) - .02
 gp = np.column_stack([gg[:, 0], yb, gg[:, 1]])
 land.crowd('grass0', gp[~gk], [['grass0']], [26], g.uniform(.6, 1.25, (~gk).sum()), seed=51, cell=10)
 land.crowd('grass1', gp[gk], [['grass1']], [30], g.uniform(.55, 1.1, gk.sum()), seed=52, cell=10)
-fe = strew(NEAR - 20, 1.25, np.clip(wild_ * step(1.9, 2.8, d) * step(26, 8, d) * .62 + .10 * side_ * step(20, 6, d), 0, 1), 22, .8)
+fe = sown(NEAR - 20, 1.25, np.clip(wild_ * step(1.9, 2.8, d) * step(26, 8, d) * .62 + .10 * side_ * step(20, 6, d), 0, 1), 22, .8)
 land.crowd('fern', up(fe), [['fern']], [40], g.uniform(.6, 1.35, len(fe)), seed=53, cell=12)
-sv = strew(NEAR - 20, 1.7, np.clip(side_ * step(2.2, 2.9, d) * step(5.5, 4., d) * step(.05, .30, noise(q, 32, 65, 2)) * (1 - wild_) + .5 * step(-3, 0, crown) * step(1.5, 0, crown) + .45 * (np.abs(inside + .3) < .8) * step(.1, .3, noise(q, 40, 66, 2)), 0, 1) * step(130, 90, d), 23, .8)
+sv = sown(NEAR - 20, 1.7, np.clip(side_ * step(2.2, 2.9, d) * step(5.5, 4., d) * step(.05, .30, noise(q, 32, 65, 2)) * (1 - wild_) + .5 * step(-3, 0, crown) * step(1.5, 0, crown) + .45 * (np.abs(inside + .3) < .8) * step(.1, .3, noise(q, 40, 66, 2)), 0, 1) * step(130, 90, d), 23, .8)
 sv = np.concatenate([sv, np.array([along_way(i, o) for i, o in PLUMES])])
 land.crowd('silver', up(sv), [['silver']], [120], g.uniform(.65, 1.2, len(sv)), seed=54, cell=24)
 things.stones(land)
-st = strew(NEAR - 20, 2.4, np.clip(.16 * step(2.1, 2.6, d) * step(5, 3, d) + .10 * wild_ * step(3, 5, d) * step(60, 30, d) + .3 * step(3, 0, np.abs(yard)), 0, 1), 24, .8)
+st = sown(NEAR - 20, 2.4, np.clip(.16 * step(2.1, 2.6, d) * step(5, 3, d) + .10 * wild_ * step(3, 5, d) * step(60, 30, d) + .3 * step(3, 0, np.abs(yard)), 0, 1), 24, .8)
 sk = g.choice(3, len(st))
 for i in range(3):
     j = sk == i
@@ -336,6 +338,9 @@ for i in range(46):                                           # clouds that hang
     veils.append([c[0, 0], y + hh * g.uniform(.15, .5), c[0, 1], hh * g.uniform(3.2, 6.), hh, g.random(), g.uniform(.55, 1.), 0])
 land.told['veils'] = np.round(np.array(veils, float), 3).tolist()
 floor = np.where(inside > .7, np.maximum(true, f.water), true)
+a_, b_ = HOME[0][0], HOME[0][1]
+yard_ = a_ + 4.4 * np.array([np.sin(b_), np.cos(b_)])
+land.told['spots'] = dict(window=[float(yard_[0]), float(at(true, yard_[None], NEAR)[0]) + 1.5, float(yard_[1])])
 land.told['line'] = np.round(np.column_stack([WAY[:, 0], at(true, WAY, NEAR), WAY[:, 1]]), 2).tolist()
 land.save(floor)
 say('done')
