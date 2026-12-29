@@ -145,7 +145,9 @@ the kitchen too, so stay under that, and give every tree three finenesses: an of
 - A tree made too plain too early turns into a smooth cone. Look at every fineness at the distance where it begins.
 - `strew(wide, ...)` with a width smaller than the table's used to pull everything towards the middle, up to 10 m at the rim, so plants stood on roads. Right since 2026-12-29: the tables are
   as wide as NEAR or FAR. A land built before that gets other places when it is built anew; `over=` with the old width keeps the old ones (snow.py does, because Hassan said yes to those pictures).
-- How far a crowd's square reaches is worked out in `save` from the true size of its shapes. A big thing used to vanish when its foot lay behind one's back.
+- How much room a crowd's square takes is worked out in `save` from the true size of its shapes: how thick it is and how tall, kept apart (`Land.reaches`). `throng.gd` leaves out what lies beyond the
+  left, the right or the upper side of the picture. A big thing used to vanish when its foot lay behind one's back; after that a ball round every foot drew half the wood behind one's back too.
+  Tall trees with a bare trunk are cheaper as two crowds, trunks and crowns, with the same feet, `seed`, `until` and `cell`: beside one the crown is far above the picture (rainforest.py).
 - Never change the text of a shared shader from a script (`code.replace(...)`): it fails without a word when that text changes. Plants without ink lines have a shader now, `shader = "fine"`,
   otherwise the same as `plant`.
 - A shader line that begins with `else {` breaks this engine's include reader ("Unknown character #35"): write `} else {`.

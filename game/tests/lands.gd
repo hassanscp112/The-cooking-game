@@ -240,7 +240,7 @@ func _seen_in_ice(n: Node) -> void:
 func _load() -> String:
 	var v := view.view.get_viewport_rid()
 	var out := "draws %d triangles %d" % [RenderingServer.viewport_get_render_info(v, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), RenderingServer.viewport_get_render_info(v, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)]
-	if land.glass:
+	if land.glass and land.glass.render_target_update_mode != SubViewport.UPDATE_DISABLED:      # (a mirror that is off keeps its last numbers)
 		v = land.glass.get_viewport_rid()
 		out += ", in the water: draws %d triangles %d" % [RenderingServer.viewport_get_render_info(v, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), RenderingServer.viewport_get_render_info(v, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)]
 	return out
