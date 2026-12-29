@@ -28,4 +28,4 @@ The valley is open to +z: there the walls sink to hills, the river and the way g
 The fine land (high grass, near trees) is 512 m round the middle, beyond it is the simple far land.
 
 ## Load
-Counted with the test scene at 1280x720, small picture 640x360: 49 to 71 draws and 95,000 to 153,000 triangles in the views looked at, with cart, horse and a traveler up to 80 and 164,000. Never tried on a real phone or graphics card. No sounds yet.
+Counted with the test scene at 1280x720, small picture 640x360: 58 to 77 draws and 102,000 to 140,000 triangles in the views looked at. Cart, horse and a traveler add about 6 draws and 10,000. Never tried on a real phone or graphics card. No sounds yet.
