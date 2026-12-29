@@ -121,6 +121,7 @@ func _dress() -> void:
 	t.half = OpenCart.HALF
 	_laid = kitchen._laid.map(func(p: Array) -> Array: return p.duplicate())
 	Joinery.light(land().night if land() else null)
+	Linen.light(land().night if land() else null)
 	cart = OpenCart.new()
 	cart.transform = OpenCart.PARKED
 	add_child(cart)
@@ -667,7 +668,7 @@ func roof_gap(it: RoofPart, p: Vector3) -> int:
 func pointed(from: Vector3, way: Vector3, hit: Dictionary) -> Dictionary:
 	if roof != LOOSE or rolls():
 		return hit
-	var room_ := AABB(Vector3(-JourneyRoof.LONG - 0.03, 0.80, -0.85), Vector3(2.0 * JourneyRoof.LONG + 0.06, 1.66, 1.36))
+	var room_ := AABB(Vector3(-JourneyRoof.LONG - 0.03, 0.80, OpenCart.PARKED.origin.z - JourneyRoof.BENT - 0.08), Vector3(2.0 * JourneyRoof.LONG + 0.06, 1.66, 2.0 * JourneyRoof.BENT + 0.16))
 	var win := hit
 	var far := from.distance_to(hit.position) if hit else FlatHands.REACH + 1.2
 	for b: AABB in [room_, AABB(Vector3(JourneyRoof.RACK.x - 0.56, 0.90, JourneyRoof.RACK.y - 0.20), Vector3(1.12, 0.60, 0.40))]:
@@ -770,9 +771,9 @@ func _raise() -> void:
 		_cloth.set_meta("cover", true)
 		var c := CollisionShape3D.new()
 		var x := BoxShape3D.new()
-		x.size = Vector3(2.0 * JourneyRoof.LONG + 0.06, 0.70, 1.36)
+		x.size = Vector3(2.0 * JourneyRoof.LONG + 0.06, 0.70, 2.0 * JourneyRoof.BENT + 0.16)
 		c.shape = x
-		c.position = Vector3(0, 2.08, -0.17)
+		c.position = Vector3(0, 2.08, OpenCart.PARKED.origin.z)
 		_cloth.add_child(c)
 		add_child(_cloth)
 
@@ -787,7 +788,7 @@ func _do_cover(_who: int, much: float) -> void:
 		_raise()
 		Sfx.play("whoosh", Vector3(0, 1.8, 0), 0.7, 0.9)
 		Sfx.play("puff", Vector3(0, 1.8, 0), 0.8)
-		fire._dust(Vector3(0, 2.0, -0.17 - 0.68 * hung), 30, 1.4)
+		fire._dust(Vector3(0, 2.0, OpenCart.PARKED.origin.z - (JourneyRoof.BENT + 0.08) * hung), 30, 1.4)
 		Sfx.buzz(50)
 		_ready_yet()
 

@@ -362,6 +362,17 @@ func _more_room() -> void:
 	await at(Vector3(JourneyRoof.RACK.x + 0.29, 1.15, 0.15), c.place)
 	await wait(0.4)
 	await shot("r9b_at_the_board")
+	if OS.get_environment("SHOTS"):                          # dry, in the morning and at night, and from close by
+		for hour: float in [9.0, 18.4, 22.5]:
+			(k.get_node("Day") as Day).set_to(hour, 6)
+			Linen.soak(0.0)
+			for q: Array in [["road", Vector2(2.6, 4.2), Vector3(-0.2, 1.7, 0)], ["near", Vector2(1.0, 1.7), Vector3(0.7, 2.05, 0.2)], ["in", Vector2(0.4, -1.5), Vector3(-0.3, 2.35, 0.0)]]:
+				c.place = q[1]
+				await at(q[2], c.place)
+				await wait(0.8)
+				await shot("r10_%02d_%s" % [int(hour), q[0]])
+		(k.get_node("Day") as Day).set_to(16.5, 5)
+		await wait(0.3)
 	var clear := AABB(Vector3(OpenCart.HALF.x + 0.30, 0.95, -0.90), Vector3(0.45, 1.3, 1.5))
 	check("the driver's end is free", p().crates.all(func(q: Pantry.Crate) -> bool: return not clear.has_point(q.position)))
 	var was := p().crates.map(func(q: Pantry.Crate) -> Vector3: return q.position)

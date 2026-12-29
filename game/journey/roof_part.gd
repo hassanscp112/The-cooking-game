@@ -23,20 +23,22 @@ func hoop() -> bool:
 	return number() < 4
 
 
-## the same wood as the cart's. The cloth is still plain
+## the same wood as the cart's, and linen
 static func mat(i: int) -> Material:
-	return Joinery.wood() if i < 5 else Grey.mat()
+	return Joinery.wood() if i < 5 else Linen.mat()
 
 
 static func look(i: int) -> Mesh:
 	if not _meshes.has(KINDS[i]):
-		var g := Joinery.new() if i < 5 else Grey.new()
+		var g := Joinery.new()
 		match KINDS[i]:
 			"roof_hoop": JourneyRoof.hoop(g)
 			"roof_shelf": JourneyRoof.shelf(g)
 			"roof_cloth":
-				g.row = 2
-				JourneyRoof.roll(g)
+				var l := Linen.new()
+				RoofCloth.roll(l)
+				_meshes[KINDS[i]] = l.mesh()
+				return _meshes[KINDS[i]]
 		_meshes[KINDS[i]] = g.mesh()
 	return _meshes[KINDS[i]]
 
@@ -84,7 +86,7 @@ func easy_grip(side: float, near: Vector3, arm: Vector3, at := global_transform)
 	var who := kitchen.my_cook()
 	var from := who.head if who else at * arm
 	if not hoop():
-		return _under(side, 1.0 if kind == "roof_shelf" else leg_to(at, from))      # the shelf always by its back, that is how it goes onto the cart
+		return _under(side, 1.0)                             # the shelf always by its back, and the roll with its hem to you: that is how they go onto the cart
 	var s := leg_to(at, from)
 	var up := 1.0 if who == null or (at.basis.y).dot(who.facing().x) >= 0.0 else -1.0
 	return Grips.easy({grips = [card.grips[0 if s < 0.0 else 1]]}, side, _leg(s, HIGH if side * up > 0.0 else LOW), arm, at.basis.inverse() * Vector3.UP)
@@ -92,7 +94,7 @@ func easy_grip(side: float, near: Vector3, arm: Vector3, at := global_transform)
 
 func use_grip(side: float, was: Transform3D, _arm: Vector3) -> Transform3D:
 	if not hoop():
-		return _under(side, 1.0 if kind == "roof_shelf" else turned_to(was))
+		return _under(side, 1.0)
 	var s := turned_to(was)
 	var high := was.origin.y > (LOW + HIGH) * 0.5
 	return _on_leg(side, s, HIGH if high else LOW, Vector3(side * s * 0.22, 0.10 if high else 0.30, s * 0.42))

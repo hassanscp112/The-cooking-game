@@ -10,11 +10,13 @@ extends Node3D
 ## All of it follows the size of the cart, OpenCart.HALF. No higher than now: the village's roofed bridge leaves only a few centimetres.
 
 const LONG := OpenCart.HALF.x + 0.12         # half of the cloth, along the cart
-const DRY := Vector4(-0.45, -0.05, OpenCart.HALF.x + 0.70, 0.97)      # what stays dry: x, z, half of it along x and z
+const DRY := Vector4(-0.45, OpenCart.PARKED.origin.z + 0.12, OpenCart.HALF.x + 0.70, OpenCart.HALF.y + 0.39)      # what stays dry: x, z, half of it along x and z
 const RACK := Vector2(-OpenCart.HALF.x - 0.59, 0.57)      # six more crates beside the back board, at the right hand of who cuts there: its middle. The horse's end stays free for the driver
 const FAR := OpenCart.HALF.x - 0.05          # where the outer hoops stand
 const NEAR := 0.98                           # and the inner ones: on the road three sit between them on the side of the bed, see SEAT in travel/travel.gd
 const HOOPS: Array[float] = [-FAR, -NEAR, NEAR, FAR]       # none in the middle: there one stands and looks
+const FOOT := OpenCart.HALF.y + 0.04         # half as wide as a hoop is at its feet
+const BENT := OpenCart.HALF.y + 0.02         # and where its bow begins
 const LEG := OpenCart.TOP - 0.1              # so high begins a hoop,
 const SIDE := 1.98                           # so high the bow begins,
 const BOW := 0.44                            # and so much higher is its top
@@ -23,7 +25,6 @@ const KIT := {bowl = [0.36, 0.0, -0.56], knot = [0.0, 0.30, -0.40], half = [0.62
 const THICK := 0.022
 const BOARD := 0.082                         # so high above its feet is the lower board of the shelf,
 const NEXT := 0.42                           # and the other one above that
-const LAST := 0.95                           # the cloth lies over the hoops from this part of the half circle to 1 - this
 const ROLL := 0.105                          # how thick the cloth is, folded in three and rolled up,
 const HALF := 0.60                           # and half as long as that
 const SPREAD := 0.28                         # so much of the pulling folds it open
@@ -40,17 +41,17 @@ var _solid := StaticBody3D.new()
 
 # ------------------------------------------------------------ the pieces, each in its own space, their zero on the ground they stand on
 
-static func hoop_way() -> PackedVector3Array:
-	var out := PackedVector3Array([Vector3(0, 0, -0.62)])
-	for i in 6:
-		var a := PI * (i + 1) / 7.0
-		out.append(Vector3(0, SIDE - LEG + BOW * sin(a), -0.60 * cos(a)))
-	out.append(Vector3(0, 0, 0.62))
+static func hoop_way(bends := 6) -> PackedVector3Array:
+	var out := PackedVector3Array([Vector3(0, 0, -FOOT)])
+	for i: int in range(1, bends + 1) if bends < 9 else range(0, bends + 2):      # finer for the eyes, simpler for what bumps into it
+		var a: float = PI * i / (bends + 1.0)
+		out.append(Vector3(0, SIDE - LEG + BOW * sin(a), -BENT * cos(a)))
+	out.append(Vector3(0, 0, FOOT))
 	return out
 
 
 static func hoop(g: Grey) -> void:
-	var way := hoop_way()
+	var way := hoop_way(11)
 	for i in way.size() - 1:
 		g.rod(way[i], way[i + 1], THICK, 0.52, 6)
 
@@ -66,21 +67,13 @@ static func shelf(g: Grey) -> void:
 		g.rod(Vector3(0.50, 0.026, z), Vector3(0.84, 0.026, -0.27 if z < 0.0 else -0.20), 0.022, 0.36, 6)
 
 
-static func roll(g: Grey) -> void:
-	var at := Vector3(0, ROLL, 0)
-	g.rod(at - Vector3(HALF, 0, 0), at + Vector3(HALF, 0, 0), ROLL, 0.62, 12)
-	for x: float in [-1.0, 1.0]:                             # one looks into the end of the roll
-		g.rod(at + Vector3(x * HALF, 0, 0), at + Vector3(x * (HALF + 0.004), 0, 0), 0.052, 0.42, 8)
-		g.rod(at + Vector3(x * 0.42 - 0.012, 0, 0), at + Vector3(x * 0.42 + 0.012, 0, 0), ROLL + 0.006, 0.40, 12)
-
-
 # ------------------------------------------------------------ as somebody brings it
 
 ## where piece `i` is in the bundle. The bundle's zero is on the ground under its middle, whoever unties it stands at its -z
 static func in_kit(i: int) -> Transform3D:
 	match i:
 		4: return Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.0, -0.19))
-		5: return Transform3D(Basis(), Vector3(0, BOARD + NEXT, -0.19))
+		5: return Transform3D(Basis(Vector3.UP, PI), Vector3(0, BOARD + NEXT, -0.19))
 	return Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, THICK, 0.045 + 0.046 * i))
 
 
@@ -97,7 +90,7 @@ static func falls(i: int, at: Transform3D, k: float) -> Transform3D:
 	var out := Vector2(ahead.x, ahead.z)
 	var rise := (Clearing.high(a + out * HIGH) - Clearing.high(a)) / HIGH      # it lies as the ground lies, on whatever is highest there
 	var up := 0.0
-	for q: Vector2 in [Vector2(-0.62, 0.0), Vector2(0.62, 0.0), Vector2(-0.6, 0.6), Vector2(0.6, 0.6), Vector2(-0.54, 1.3), Vector2(0.54, 1.3), Vector2(0.0, HIGH - 0.02)]:
+	for q: Vector2 in [Vector2(-FOOT, 0.0), Vector2(FOOT, 0.0), Vector2(-BENT, 0.6), Vector2(BENT, 0.6), Vector2(-0.54, 1.3), Vector2(0.54, 1.3), Vector2(0.0, HIGH - 0.02)]:
 		up = maxf(up, Clearing.high(a + out * q.y + Vector2(out.y, -out.x) * q.x) - Clearing.high(a) - rise * q.y)
 	t.origin.y = Clearing.high(a) + up * k + THICK + (3 - i) * 0.047 * k
 	return t * Transform3D(Basis(Vector3.RIGHT, k * (PI * 0.5 - atan(rise))) * Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
@@ -123,25 +116,25 @@ static func kit() -> MeshInstance3D:
 	cloth.name = "Cloth"
 	cloth.mesh = RoofPart.look(5)
 	cloth.transform = in_kit(5)
-	cloth.material_override = Grey.mat()
+	cloth.material_override = Linen.mat()
 	m.add_child(cloth)
 	return m
 
 
 ## two ropes round it, one above the other and never across
 static func kit_rope() -> MeshInstance3D:
-	var g := Grey.new()
-	g.row = 3
+	var l := Linen.new()
 	for y: float in [0.24, 0.60]:
 		var front := -0.375 if y < 0.5 else -0.305
-		var wide := 0.655
+		var wide := FOOT + 0.035
 		var q := [Vector3(-0.56, y, front), Vector3(0.56, y, front), Vector3(wide, y, 0.02), Vector3(wide, y, 0.215), Vector3(-wide, y, 0.215), Vector3(-wide, y, 0.02)]
-		for i in q.size():
-			g.rod(q[i], q[(i + 1) % q.size()], 0.012, 0.80, 5)
-		g.box(Vector3(0, y, front - 0.012), Vector3(0.030, 0.018, 0.014), 0.72)      # the knot
+		q.append(q[0])
+		l.rope(PackedVector3Array(q), 0.012, 0.92, 6)
+		l.rope(PackedVector3Array([Vector3(-0.026, y + 0.014, front - 0.012), Vector3(0, y, front - 0.020), Vector3(0.026, y - 0.014, front - 0.012)]), 0.016, 0.98, 6)      # the knot
+		l.rope(PackedVector3Array([Vector3(0.018, y - 0.008, front - 0.018), Vector3(0.034, y - 0.05, front - 0.026), Vector3(0.030, y - 0.13, front - 0.020)]), 0.009, 0.88, 5, 0.5)
 	var m := MeshInstance3D.new()
-	m.mesh = g.mesh()
-	m.material_override = Grey.mat()
+	m.mesh = l.mesh()
+	m.material_override = Linen.mat()
 	return m
 
 
@@ -157,43 +150,7 @@ static func place(slot: int, side_ := 1.0) -> Transform3D:
 		return Transform3D(Basis(), OpenCart.PARKED.origin + Vector3(HOOPS[slot], LEG, 0))
 	if slot == 4:
 		return Transform3D(Basis(), Vector3(RACK.x, OpenCart.TOP - BOARD, RACK.y))
-	return Transform3D(Basis(), (_on_cloth(LAST, 0.32, side_) + _on_cloth(LAST, 0.68, side_)) * 0.5 + _out(LAST, side_) * ROLL - Vector3(0, ROLL, 0))
-
-
-## on the hoops, `a`: which part of the half circle, `k`: 0..1 along the cart
-static func _on_cloth(a: float, k: float, side_ := 1.0) -> Vector3:
-	var q := PI * a
-	var x := lerpf(-LONG, LONG, k)
-	return Vector3(x, SIDE + 0.03 + BOW * sin(q) - _sag(x), -0.17 - 0.66 * cos(q) * side_)
-
-
-## between two hoops it hangs down a bit, the further they are from each other the more
-static func _sag(x: float) -> float:
-	for i in HOOPS.size() - 1:
-		if x > HOOPS[i] and x < HOOPS[i + 1]:
-			var wide := HOOPS[i + 1] - HOOPS[i]
-			return 0.024 * wide * sin(PI * (x - HOOPS[i]) / wide)
-	return 0.0
-
-
-static func _out(a: float, side_: float) -> Vector3:
-	return Vector3(0, sin(PI * a), -cos(PI * a) * side_)
-
-
-static func _sheet(g: Grey, k: float, side_ := 1.0) -> void:
-	var rows := []
-	var at: Array[float] = [-LONG]                           # a fold over every hoop, or the wood would look through between two of them
-	for i in HOOPS.size():
-		at.append(HOOPS[i])
-		if i < HOOPS.size() - 1:
-			for part: float in [0.25, 0.5, 0.75] if HOOPS[i + 1] - HOOPS[i] > 1.5 else [0.5]:
-				at.append(lerpf(HOOPS[i], HOOPS[i + 1], part))
-	at.append(LONG)
-	for i in 10:
-		var a := lerpf(LAST, lerpf(LAST, 1.0 - LAST, k), i / 9.0)
-		rows.append(at.map(func(x: float) -> Vector3: return _on_cloth(a, x / (2.0 * LONG) + 0.5, side_)))
-	g.row = 2
-	g.sheet(rows, 0.72)
+	return Transform3D(Basis(Vector3.UP, 0.0 if side_ > 0.0 else PI), RoofCloth.smooth(0.0, 0.0 if side_ > 0.0 else 1.0) + Vector3(0, 0, side_) * ROLL - Vector3(0, ROLL, 0))
 
 
 ## The outline of what is still missing in this slot. For the cloth it is the whole roof
@@ -204,9 +161,9 @@ static func outline(slot: int) -> MeshInstance3D:
 		m.mesh = RoofPart.look(slot)
 		m.transform = place(slot)
 	else:
-		var g := Grey.new()
-		_sheet(g, 1.0)
-		m.mesh = g.mesh()
+		var l := Linen.new()
+		RoofCloth.lay(l, 1.0, 1.0)
+		m.mesh = l.mesh()
 	m.layers = 2
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return m
@@ -225,7 +182,7 @@ func _init() -> void:
 		add_child(m)
 		_parts.append(m)
 	_cloth.name = "Cloth"
-	_cloth.material_override = Grey.mat()
+	_cloth.material_override = Linen.mat()
 	_cloth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_cloth.visible = false
 	add_child(_cloth)
@@ -266,6 +223,8 @@ func lands(slot: int) -> void:
 
 
 func _process(dt: float) -> void:
+	if Linen.wet != JourneyRain.now:                         # soon soaked, and slow to dry
+		Linen.soak(move_toward(Linen.wet, JourneyRain.now, dt * (0.08 if JourneyRain.now > Linen.wet else 0.012)))
 	if _t < 1.0:
 		_t = minf(1.0, _t + dt / 0.4)
 		position.y = 0.0 if _t >= 1.0 else -0.008 * sin(TAU * 2.0 * _t) * (1.0 - _t)
@@ -285,32 +244,24 @@ func pull(k: float) -> void:
 	if k == _far:
 		return
 	_far = k
-	var g := Grey.new()
-	g.row = 2
-	var over := _over(k)
-	var open := _open(k)
+	var l := Linen.new()
 	if k <= 0.0:                                             # as it was brought
-		g.on = place(5, side)
-		roll(g)
-		g.on = Transform3D()
-	elif k < 1.0:                                            # what is not over the hoops is still on the roll. Its two ends fold out first
-		var a := lerpf(LAST, 1.0 - LAST, over)
-		var thin := 0.022 + 0.046 * sqrt(1.0 - over)
-		var thick := lerpf(ROLL, thin, open)
-		var half := HALF / (2.0 * LONG)
-		g.rod(_on_cloth(a, 0.5 - half, side) + _out(a, side) * thick, _on_cloth(a, 0.5 + half, side) + _out(a, side) * thick, thick, 0.64, 12)
-		if open > 0.02:
-			for s: float in [-1.0, 1.0]:
-				g.rod(_on_cloth(a, 0.5 + s * half, side) + _out(a, side) * thin, _on_cloth(a, 0.5 + s * lerpf(half, 0.5, open), side) + _out(a, side) * thin, thin, 0.66, 10)
-	if over > 0.01:
-		_sheet(g, over, side)
-	_cloth.mesh = g.mesh()
+		l.on = place(5, side)
+		RoofCloth.roll(l)
+		l.on = Transform3D()
+		RoofCloth.hang(l, side)
+	else:
+		var over := _over(k)
+		RoofCloth.lay(l, over, side)
+		if over < 1.0:                                       # what is not over the hoops is still rolled up, and first one draws that apart
+			RoofCloth.rolled(l, _open(k), over, lerpf(ROLL, 0.022 + 0.046 * sqrt(1.0 - over), _open(k)), side)
+	_cloth.mesh = l.mesh()
 
 
 ## where the edge of the cloth is, for a hand that has it `x` from the middle of the cart
 func edge(k: float, x: float) -> Vector3:
-	var half := lerpf(HALF / (2.0 * LONG), 0.5, _open(k)) - 0.03
-	return global_transform * _on_cloth(lerpf(LAST, 1.0 - LAST, _over(k)), clampf(x / (2.0 * LONG) + 0.5, 0.5 - half, 0.5 + half), side)
+	var half := lerpf(HALF, LONG, _open(k)) - 0.14
+	return global_transform * RoofCloth.smooth(clampf(x, -half, half), _over(k) if side > 0.0 else 1.0 - _over(k))
 
 
 ## where six more crates stand, by the middle of the camp

@@ -53,20 +53,22 @@ func fits(held: Item, hit: Dictionary) -> Item:
 ## where it belongs, and where you stand for that: always right before it, never in the cart
 func _aim() -> void:
 	_to = JourneyRoof.place(_slot, _side)
-	var z := 1.18
+	var front := OpenCart.PARKED.origin.z + OpenCart.HALF.y
+	var back := OpenCart.PARKED.origin.z - OpenCart.HALF.y
+	var z := front + 0.77
 	match _slot:
 		4:
 			_at = _to.origin + Vector3(0, 0.1, 0.18)
-			z = 1.42
+			z = front + 1.01
 		5:
 			_at = _to.origin
-			z = 0.98
+			z = front + 0.57
 		_:
 			_at = _to.origin + Vector3(0, 0.55, _side * 0.6)
 			if _side < 0.0:
-				z = -1.46
+				z = back - 0.71
 	if _slot == 5 and _side < 0.0:
-		z = -1.32
+		z = back - 0.57
 	_stand = Vector2(_to.origin.x + (0.10 if _slot < 4 else 0.0) * -_side, z)
 
 
@@ -75,7 +77,7 @@ func begin(o: Item, _p: Vector3) -> void:
 	_done = false
 	_aim()
 	_from = o.global_transform
-	if _slot != 4 and (o as RoofPart).turned_to(f.hand().use) != _side:      # the leg you have comes down on your side, and no arm goes across the other
+	if _slot < 4 and (o as RoofPart).turned_to(f.hand().use) != _side:      # the leg you have comes down on your side, and no arm goes across the other
 		_to.basis = _to.basis * Basis(Vector3.UP, PI)
 
 
