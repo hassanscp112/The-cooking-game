@@ -215,6 +215,19 @@ func _bend(at: float, aside: float, long: float) -> bool:
 	return true
 
 
+## A cart comes along the road (travel/travel.gd says it): it stands still until that is past
+static var lets_by := Callable()             # (this one) -> bool
+var _stood := 0.0
+
+
+func _at_most(fast: float) -> float:
+	if not lets_by.is_valid() or not lets_by.call(self):
+		_stood = maxf(0.0, _stood - get_process_delta_time())
+		return fast
+	_stood += get_process_delta_time()
+	return 0.0 if _stood < 25.0 else fast                                # it doesn't want to go on? Then so be it
+
+
 ## these two belong together and may touch
 func _goes_with(_who: Villager) -> bool:
 	return false

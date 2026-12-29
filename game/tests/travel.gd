@@ -378,36 +378,42 @@ func check_all() -> void:
 	print("all of it: %.0f s of computing" % ((Time.get_ticks_msec() - from) / 1000.0))
 
 
-## Rides the whole way at several hours and measures how near anybody of the village comes to horse and cart:  -- film folk journey (headless)
+## Drives through the village at every hour of the day and measures how near anybody comes to horse and cart:  -- film folk journey (headless).
+## FROM=7 TO=19 the hours, GAIT=1 at a walk, OFF=1 as if nobody waited
 func folk() -> void:
-	for at: float in [8.0, 10.0, 12.0, 14.0, 16.0, 18.0]:
+	if OS.has_environment("OFF"):
+		Neighbour.lets_by = Callable()
+	var from := int(OS.get_environment("FROM")) if OS.has_environment("FROM") else 7
+	var to := int(OS.get_environment("TO")) if OS.has_environment("TO") else 19
+	var gait := int(OS.get_environment("GAIT")) if OS.has_environment("GAIT") else 2
+	for at in range(from, to):
 		hour(at)
-		_packed(3.6)
 		t.place = "camp"
+		_packed(78.0)
 		await _on_seat(0)
-		t.act("rein", [1])
-		await secs(0.5)
-		t.act("rein", [1])
+		t.gait = gait
 		var least := {}
 		var n := 0
+		var stood := 0
 		while t.place == "camp" and n < 60 * 150:
 			n += 1
 			await get_tree().process_frame
-			for v in Villager.everybody:
-				if not v.visible or not v.is_inside_tree():
+			stood += int(t.v < 0.05)
+			for o in Villager.everybody:
+				if not o.visible or not o.is_inside_tree():
 					continue
-				for o: Array in [["cart", t.cart.global_transform, Rect2(-OpenCart.HALF.x - 0.35, -OpenCart.HALF.y - 0.05, OpenCart.HALF.x * 2.0 + 0.9, OpenCart.HALF.y * 2.0 + 0.1)], ["horse", t.horse.global_transform, Rect2(-0.32, -1.15, 0.64, 2.3)]]:
-					var q: Vector3 = (o[1] as Transform3D).affine_inverse() * v.global_position
-					var r: Rect2 = o[2]
+				for w: Array in [["cart", t.cart.global_transform, Rect2(-OpenCart.HALF.x - 0.35, -OpenCart.HALF.y - 0.05, OpenCart.HALF.x * 2.0 + 0.9, OpenCart.HALF.y * 2.0 + 0.1)], ["horse", t.horse.global_transform, Rect2(-0.32, -1.15, 0.64, 2.3)]]:
+					var q: Vector3 = (w[1] as Transform3D).affine_inverse() * o.global_position
+					var r: Rect2 = w[2]
 					var p := Vector2(q.x, q.z)
 					var far := p.distance_to(p.clamp(r.position, r.end)) if not r.has_point(p) else -minf(minf(p.x - r.position.x, r.end.x - p.x), minf(p.y - r.position.y, r.end.y - p.y))
-					var name_ := "%s %s" % [v.kind, o[0]]
+					var name_ := "%s %s" % [o.kind, w[0]]
 					if far < least.get(name_, [1.0])[0]:
-						least[name_] = [far, t.s, p]
+						least[name_] = [snappedf(far, 0.01), snappedf(t.s, 0.1), p.snapped(Vector2.ONE * 0.01), snappedf(o.speed, 0.01)]
 		for w: String in least:
 			check("%02d:00 %s" % [at, w], least[w][0] > 0.18, least[w])
-		check("%02d:00 there" % at, t.place == "meadow", n / 60.0)
-		t._do_hop(1) if t.has_method("_do_hop") else null
+		check("%02d:00 there" % at, t.place == "meadow", "%.0f s, stood %.0f s" % [n / 60.0, stood / 60.0])
+		t._do_hop(1)
 		await secs(0.5)
 
 
