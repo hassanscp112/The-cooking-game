@@ -114,6 +114,8 @@ def birches(land, near, way, starts, frost):
                         u0, u1 = (np.array([0, r[m] + .07 * load[m], 0]) for m in (j, j + 1))
                         k_ = 1. if len(c) > 6 else .6
                         s[near_] = smin(s[near_], seg(p_, c[j] + u0, c[j + 1] + u1, (.125 * load[j] + .012) * k_, (.125 * load[j + 1] + .012) * k_), .05)
+            for c, r, _ in stems:                              # the snow lies higher round its foot
+                s = smin(s, egg(p, c[0] + [0, .12, 0], np.array([.62, .34, .62])), .12)
             f.snow = s
             return np.minimum(a, s)
         all_ = np.concatenate([s_[0] for s_ in sticks])
@@ -182,7 +184,7 @@ class Crag:
         l = noise(np.stack([layer[..., 1], layer[..., 1] * 0 + 3, q[..., 2] * .06], -1), 2.1, 104, 3)
         s = s - .50 * step(-.14, .14, l) + .22
         crack = np.abs(noise(np.stack([q[..., 0], q[..., 1] * .25, q[..., 2]], -1), 4.2, 105, 2))
-        s = s + .50 * step(.09, .0, crack) + .30 * noise(q, 1.6, 106, 3)
+        s = s + .50 * step(.09, .0, crack) * step(1.2, 3.2, q[..., 1]) + .30 * noise(q, 1.6, 106, 3)
         # the cave: a big mouth, a smaller one beside it, a leg of rock between them
         c = q + np.stack([0 * q[..., 0], 1.5 * noise(q, 5., 107, 3), 1.7 * noise(q, 5., 108, 3)], -1)
         egg_ = lambda m, r: (np.sqrt(((c[..., 0] - m[0]) / r[0]) ** 2 + (np.maximum(c[..., 1] - m[1], 0) / r[1]) ** 2 + ((c[..., 2] - m[2]) / r[2]) ** 2) - 1) * min(r)
@@ -197,7 +199,8 @@ class Crag:
         ground = np.maximum(at(near, v[:, [0, 2]], NEAR), -.05)
         open_ = nooks(f, v, n, 3.2, 5)
         up = v[:, 1] - ground
-        white = step(.30, .62, n[:, 1] + .22 * noise(v, .9, 110, 2)) * step(.35, .6, open_)
+        low = step(3., 1.2, v[:, 1]) * step(5.5, 7.5, np.abs(self.own(v)[:, 2]))      # what lies low beside the cave is half drifted over
+        white = step(.30, .62, n[:, 1] + .22 * noise(v, .9, 110, 2) + .22 * low) * np.maximum(step(.35, .6, open_), low * step(.1, .3, open_))
         glaze = step(3.0, .8, v[:, 1] + 2.8 * noise(v * [1, .45, 1], 3.4, 111, 3)) * (1 - white) * .95
         c = np.stack([.22 + .78 * open_, white, glaze, np.clip(up / 24, 0, 1)], 1)
         keep = v[t][:, :, 1].max(1) > ground[t].min(1) - .4
@@ -240,7 +243,9 @@ class Crag:
             y = np.linspace(.0, 7., 200)
             s_ = self.rock(np.column_stack([np.full(200, u0), y, np.full(200, w0)]))
             hit = np.nonzero(s_ < 0)[0]
-            col.append((u0, w0, y[hit[0]] + .3 if len(hit) else 0.))
+            in_rock = s_[hit[0]:] < 0 if len(hit) else np.zeros(0, bool)
+            thick = (np.argmin(in_rock) if not in_rock.all() else len(in_rock)) * (y[1] - y[0])
+            col.append((u0, w0, y[hit[0]] + min(1.2, max(.3, thick - .35)) if len(hit) else 0.))
         # ------------ a fall that froze: many ropes of ice down the outside, wider at the foot
         ropes = []
         ys = np.linspace(8.2, -.2, 12)
@@ -268,8 +273,17 @@ class Crag:
             if y0 > 1.5:
                 ys_ = np.linspace(y0, -.2, 9)
                 q_ = np.linspace(0, 1, 9)
-                fat = (.15 + .34 * np.abs(q_ - .45) ** 1.5 * 2.) * (1 + .10 * g.normal(size=9)) * g.uniform(.85, 1.2)
+                fat = (.15 + .30 * step(.35, 1., q_) ** 1.5 + .52 * step(.42, .0, q_) ** 1.4) * (1 + .10 * g.normal(size=9)) * g.uniform(.85, 1.2)      # wide where it hangs from the roof, wide where it stands
                 ropes.append((np.column_stack([u0 + .06 * g.normal(size=9), ys_, w0 + .06 * g.normal(size=9)]), fat))
+                for m in range(4):                         # shorter ones that never reached the ground hang round its head
+                    a_, r_ = m * 1.7 + g.normal(0, .3), g.uniform(.45, .95)
+                    ue, we = u0 + r_ * np.cos(a_), w0 + r_ * np.sin(a_)
+                    up_ = np.linspace(0., 7., 200)
+                    s_ = self.rock(np.column_stack([np.full(200, ue), up_, np.full(200, we)]))
+                    if not (s_ < 0).any():
+                        continue
+                    ye, long = up_[np.nonzero(s_ < 0)[0][0]], g.uniform(.5, 1.9)
+                    ropes.append((np.column_stack([ue + .03 * g.normal(size=5), ye + .3 - np.linspace(0, 1, 5) * (long + .3), we + .03 * g.normal(size=5)]), np.array([.30, .22, .15, .09, .03]) * g.uniform(.7, 1.1)))
 
         def ice(p):
             o = self.own(p)
@@ -280,7 +294,7 @@ class Crag:
             return s + .035 * noise(np.stack([o[..., 0], o[..., 1] * .35, o[..., 2]], -1), .35, 113, 2)
         pts = self.world(np.concatenate([r[0] for r in ropes]))
         iv, in_, it = carve(ice, pts.min(0) - .7, pts.max(0) + .7, .15, .0)
-        ic = np.stack([.35 + .65 * nooks(lambda p: np.minimum(ice(p), f(p)), iv, in_, 1.0, 4), step(0, 8, iv[:, 1]), .5 + .5 * noise(iv, 1., 114, 2), np.clip(iv[:, 1] / 24, 0, 1)], 1)
+        ic = np.stack([.35 + .65 * nooks(lambda p: np.minimum(ice(p), f(p)), iv, in_, 1.0, 4), step(0, 8, iv[:, 1]), np.full(len(iv), .5), np.clip(iv[:, 1] / 24, 0, 1)], 1)
         falls = [thin_more(iv, in_, ic, it, off) for off in (.035, .11)]
         pack = [(b, c_, a, d) for a, b, c_, d in falls]
         fine, plain = together(some + [pack[0]]), together([some[m] for m in range(0, len(some), 3)] + [pack[1]])

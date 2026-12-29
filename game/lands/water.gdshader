@@ -31,13 +31,14 @@ vec2 seed(vec2 p) {
 	return fract((q.xx + q.yz) * q.zy) * 0.86 + 0.07;
 }
 
-float crack(vec2 p, float wide) {                            // where two pieces of a torn sheet meet: the same width all along
+vec3 net(vec2 p) {                                           // a torn sheet: how far to where two pieces meet (x), and which piece this is (y, z)
 	vec2 i = floor(p);
 	vec2 f = fract(p);
 	float a = 9.0;
 	float b = 9.0;
 	vec2 qa;
 	vec2 qb;
+	vec2 mine;
 	for (int y = -1; y <= 1; y++) {
 		for (int x = -1; x <= 1; x++) {
 			vec2 o = vec2(float(x), float(y));
@@ -48,13 +49,14 @@ float crack(vec2 p, float wide) {                            // where two pieces
 				qb = qa;
 				a = d;
 				qa = q;
+				mine = i + o;
 			} else if (d < b) {
 				b = d;
 				qb = q;
 			}
 		}
 	}
-	return smoothstep(wide, 0.0, 2.0 * dot(0.5 * (qa + qb), normalize(qb - qa)));
+	return vec3(2.0 * dot(0.5 * (qa + qb), normalize(qb - qa)), seed(mine + 17.0) * 60.0);
 }
 
 void fragment() {
@@ -91,17 +93,21 @@ void fragment() {
 		float mid = smoothstep(230.0, 80.0, far);
 		float some = smoothstep(0.40, 0.58, textureLod(drifting, at.xz * 0.0065 + 0.2, 0.0).r);      // not every seam opened as wide
 		float w = 0.012 + far * 0.0011;
-		float lines = (0.25 + 0.55 * some) * crack(p * 0.0155, w * 0.30);           // each finer net ends where its lines would be thinner than a dot
+		// every piece of a wide net has a finer net of its own: a small crack ends at a big one and never runs across it
+		vec3 big = net(p * 0.0155);
+		float lines = (0.25 + 0.55 * some) * smoothstep(w * 0.30, 0.0, big.x);     // each finer net ends where its lines would be thinner than a dot
 		if (mid > 0.0) {
-			lines += (1.0 - 0.55 * some) * crack(p * 0.060, w * 0.7) * mid;
-		}
-		if (near > 0.0) {
-			lines += 0.75 * crack(p * 0.19 + 7.0, w * 1.7) * near;
-			vec2 under = p - look.xz / max(-look.y, 0.12) * 0.5;   // the same crack goes down into the ice as a pale wall
-			lines += (0.42 * crack(under * 0.060, 0.05 + w) + 0.25 * crack(under * 0.19 + 7.0, 0.10 + w * 2.0)) * near;
-		}
-		if (far < 40.0) {
-			lines += 0.40 * crack(p * 0.61 + 3.0, w * 4.0) * smoothstep(40.0, 10.0, far);
+			vec3 less = net(p * 0.060 + big.yz);
+			lines = max(lines, (1.0 - 0.55 * some) * smoothstep(w * 0.7, 0.0, less.x) * mid);
+			if (near > 0.0) {
+				vec3 small = net(p * 0.19 + less.yz);
+				lines = max(lines, 0.75 * smoothstep(w * 1.7, 0.0, small.x) * near);
+				vec2 under = p - look.xz / max(-look.y, 0.12) * 0.5;   // the same crack goes down into the ice as a pale wall
+				lines += (0.42 * smoothstep(0.05 + w, 0.0, net(under * 0.060 + big.yz).x) + 0.25 * smoothstep(0.10 + w * 2.0, 0.0, net(under * 0.19 + less.yz).x)) * near;
+				if (far < 40.0) {
+					lines += 0.40 * smoothstep(w * 4.0, 0.0, net(p * 0.61 + small.yz).x) * smoothstep(40.0, 10.0, far);
+				}
+			}
 		}
 		float bubbles = step(0.80, rnd(floor(p * 14.0))) * step(0.55, textureLod(grit, p * 0.05, 1.0).r * 2.2) * smoothstep(16.0, 5.0, far);
 		body = mix(body, vec3(0.62, 0.80, 0.82), clamp(lines, 0.0, 0.85));
