@@ -30,3 +30,4 @@ func _lines() -> void:
 	if land.ink:
 		land.ink.set_shader_parameter("fade_start", 16.0)
 		land.ink.set_shader_parameter("fade_end", 44.0)
+		land.ink.set_shader_parameter("normal_edge_range", Vector2(0.95, 1.25))      # the dune's edge is soft, only broken stone has a sharp one
