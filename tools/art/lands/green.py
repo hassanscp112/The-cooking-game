@@ -1,69 +1,88 @@
-"""The very green land: a deep valley between walls three hundred metres high, with waterfalls that come apart on the way down, a river, meadows and old trees.
-Real place it was looked at from: the valley of Lauterbrunnen in Switzerland."""
+"""The very green land: a deep valley between limestone walls three hundred metres high, with waterfalls that turn to spray on their way down, a cold river, hay meadows
+full of flowers and old sycamores. Real place it was looked at from: the valley of Lauterbrunnen in Switzerland.
+The walls are made in green_rock.py, everything that grows in green_plants.py."""
+import sys
 import time
 
 import numpy as np
+from numba import njit, prange
 from scipy import ndimage
+from scipy.interpolate import PchipInterpolator
 
 import clouds
+import green_plants as grow
+import green_rock
 import landkit as kit
-from landbuild import Land, clump, sprite, wall
-from landkit import CELL_FAR, CELL_NEAR, FAR, NEAR, N, at, carve, curve, finer, join_tables, line_far, noise, nooks, rain, rim, slide, smin, stamp, step, strew, table, thin_more, unit
-from plants import Cards, Sheet, fewer_cards, flowers, grass_tuft, green_spruce, leaf_clump, leafy_tree, spruce_bough
+from landbuild import Land
+from landkit import CELL_FAR, CELL_NEAR, FAR, NEAR, N, at, carve, curve, finer, join_tables, line_far, noise, nooks, rain, rim, stamp, step, strew, table, thin_more, unit
 
-SCANS = '/mnt/project-files/cc0/scans'
 T0 = time.time()
 say = lambda *a: print('%5.1f s' % (time.time() - T0), *a, flush=True)
 land = Land('green')
+g = np.random.default_rng(3)
 
-# ------------------------------------------------------------ where the walls stand
+# ------------------------------------------------------------ where the walls stand: two of them push into the valley, so that it winds away and one never sees all of it
 line1 = lambda z, long, seed, o=3: noise(np.stack([np.asarray(z, float), 0 * np.asarray(z, float)], -1), long, seed, o)
-axis = lambda z: 46 * np.sin((z + 200) / 520) + 26 * line1(z, 700, 2)
-RIGHT = lambda z: axis(z) + 262 + 74 * line1(z, 430, 3) + 26 * line1(z, 130, 4) - 40 * step(-900, -1500, z)
-LEFT = lambda z: axis(z) - 292 - 80 * line1(z, 470, 5) - 26 * line1(z, 140, 6) + 40 * step(-900, -1500, z)
-TOP_R = lambda z: 318 + 70 * line1(z, 420, 7) + 26 * line1(z, 110, 8)
-TOP_L = lambda z: 296 + 80 * line1(z, 460, 9) + 28 * line1(z, 120, 10)
+path = lambda *p: PchipInterpolator(*np.array(sorted(p), float).T, extrapolate=True)
+RIGHT_ = path((-2100, 420), (-1536, 340), (-1250, 300), (-1050, 236), (-900, 186), (-760, 178), (-620, 226), (-470, 292), (-340, 262), (-250, 218), (-160, 204), (-60, 226), (60, 268), (200, 270), (380, 306), (700, 320), (1100, 350), (2100, 420))
+LEFT_ = path((-2100, -420), (-1536, -350), (-1250, -320), (-1050, -276), (-880, -206), (-740, -150), (-610, -158), (-480, -222), (-350, -300), (-220, -318), (-100, -284), (20, -254), (160, -272), (330, -326), (512, -300), (800, -300), (2100, -420))
+RIGHT = lambda z: RIGHT_(z) + 11 * line1(z, 130, 4)
+LEFT = lambda z: LEFT_(z) - 11 * line1(z, 140, 6)
+TOP_R = lambda z: path((-1536, 360), (-1000, 340), (-740, 330), (-450, 296), (-160, 262), (60, 290), (300, 320), (520, 290), (660, 180), (790, 70), (1200, 40))(z) + 30 * line1(z, 260, 7)
+TOP_L = lambda z: path((-1536, 350), (-1000, 330), (-700, 352), (-400, 300), (-60, 312), (200, 330), (520, 270), (660, 160), (790, 64), (1200, 40))(z) + 30 * line1(z, 280, 9)
+FALLS = [('r', -160, 11., .12), ('l', -345, 7., .42), ('r', -500, 8., .71), ('r', -792, 12., .33), ('l', -668, 10., .9), ('r', -1080, 13., .55), ('l', -1010, 13., .6), ('l', 96, 5., .25)]
 
 p = table(FAR)
 x, z = p[..., 0], p[..., 1]
 zs = z[:, 0]
 e_r, e_l = x - RIGHT(zs)[:, None], LEFT(zs)[:, None] - x
-head = (-1600 - z) * .8 + 60 * noise(p, 300, 11, 3)
-back = (z - 620) * .55 + 70 * noise(p, 260, 12, 3)
-e = np.maximum(e_r, e_l)
-cliff = e > 13
+e = np.maximum(e_r, e_l)                                      # metres into the rock, less than 0 in the valley
+BEHIND = 92.                                                  # so far behind its foot the land over a wall begins; between them there is only the wall (green_rock.py)
+land.behind = BEHIND
+cliff = e > 15
 top = np.where(e_r > e_l, TOP_R(zs)[:, None], TOP_L(zs)[:, None])
-talus = lambda e, p: 66 * step(-165, 6, e) ** 1.9 * (.72 + .5 * noise(p, 120, 13, 3)) + 7 * step(-120, 0, e) * noise(p, 26, 14, 3)
-floor_ = 3.2 + 2.4 * noise(p, 130, 15, 3) + talus(e, p)
+cone = np.zeros_like(e)                                       # under a gully or a fall more has come down
+for which, z0, w, _ in FALLS:
+    q_ = np.hypot(z - z0, ((e_r if which == 'r' else e_l) + 6) * .9)
+    cone = np.maximum(cone, 26 * step(105, 0, q_))
+
+
+def talus(e, p, more):
+    lumps = noise(np.stack([p[..., 1], 0 * p[..., 1]], -1), 150, 13, 3)
+    return (64 + 26 * lumps) * step(-150 - 30 * lumps, 8, e) ** 2.1 + more + 6 * step(-120, 0, e) * noise(p, 27, 14, 3)
+
+
+floor_ = 3.0 + 2.6 * noise(p, 140, 15, 3) + talus(e, p, cone)
 warp = np.stack([x + 130 * noise(p, 600, 21, 3), z + 130 * noise(p, 600, 22, 3)], -1)
 crest = noise(warp, 640, 23, 6, .52, kind='crest')
-high = top + 8 + .16 * np.maximum(e, 0) + (650 * crest + 90 * noise(p, 230, 24, 4)) * step(90, 900, e) ** 1.25
+inside = ndimage.distance_transform_edt(e > 0) * CELL_FAR      # e is only measured straight across the valley
+high = top + 6 + .42 * np.minimum(inside, 160) + 60 * step(150, 420, inside) + (230 * crest + 70 * noise(p, 230, 24, 4)) * step(170, 1000, inside) ** 1.2
 
 
-def peak(cx, cz, tall, wide, seed, edges=3, turn=0.):
-    d = warp - np.array([cx, cz])
-    r = np.hypot(d[..., 0], d[..., 1])
-    s = .5 + .5 * np.cos((np.arctan2(d[..., 1], d[..., 0]) + turn) * edges + 1.4 * noise(p, 380, seed, 3))
-    q = np.minimum(r / (wide * (.66 + .5 * s ** 1.5)), 1)
-    return tall * (1 - q) ** 1.35 * (1 + .2 * q)
-
-
-end = np.maximum(peak(140, -2010, 1180, 900, 31, 3, .4), np.maximum(peak(-520, -1900, 820, 760, 32, 4), peak(760, -1800, 760, 760, 33, 3, 1.)))
-end = end * (.66 + .5 * noise(warp, 380, 34, 6, .55, kind='crest'))
+# the valley's end: one broad snowy massif with many tops, none of them a cone
+tops_ = PchipInterpolator([-1500, -1100, -820, -600, -430, -320, -215, -130, -35, 45, 120, 200, 275, 370, 480, 640, 860, 1150, 1500], [420, 560, 640, 760, 690, 770, 735, 800, 905, 880, 795, 850, 930, 860, 740, 800, 640, 560, 420])
+mx = x + 34 * noise(p, 210, 31, 4)
+crest_ = tops_(np.clip(mx, -1500, 1500)) + 46 * noise(np.stack([mx, 0 * mx], -1), 118, 32, 4, .55, kind='crest') - 20
+front = z + 1800 + 70 * noise(np.stack([x, 0 * x], -1), 420, 33, 2)
+ribs = noise(np.stack([mx / 135, z / 620], -1), 1., 34, 4, .5, kind='crest')
+fall_ = np.where(front > 0, np.clip(1 - front / 880, 0, 1) ** 1.42, np.clip(1 + front / 500, 0, 1))
+end = crest_ * fall_ + (96 * ribs - 40) * step(0, 160, front) * step(840, 500, front) + 16 * noise(p, 60, 36, 4, .55, kind='crest') * step(0, 60, front)
+back = (z - 700) * .40 + 70 * noise(p, 260, 12, 3)
 h = np.where(cliff, high, floor_)
-h = np.maximum(h, end * step(-1050, -1650, z) + 30 * step(-1300, -1600, z))
-h = np.maximum(h, (120 * step(0, 500, back) + 60 * noise(p, 240, 35, 4) * step(0, 300, back)) * (back > 0))
-hard = np.where(cliff & (e > 40), 0., 1.) * (z > -1500)
+h = np.maximum(h, end * step(-950, -1250, z))
+h = np.maximum(h, (150 * step(0, 460, back) + 70 * noise(p, 240, 35, 4) * step(0, 300, back)) * (back > 0))
+hard = np.where(cliff & (inside > 170), 0., 1.) * (z > -1450)
 h = rain(h, CELL_FAR, 260000, hard, 3, carries=2.4, bites=.3, steps=80)
-rough = step(60, 300, e) + step(-1300, -1600, z)
-h += (16 * noise(warp, 105, 25, 5, .55, kind='crest') - 6) * np.clip(rough, 0, 1) * (h > 60)
+rough = np.clip(step(130, 300, inside) * (e > 0) + step(-1300, -1600, z), 0, 1)
+h += (13 * noise(warp, 105, 25, 5, .55, kind='crest') - 5) * rough * (h > 60)
 say('land', h.max())
 
-RIVER = curve([(150, 700), (120, 470), (92, 330), (98, 258), (74, 200), (90, 146), (66, 92), (86, 34), (58, -28), (74, -96), (40, -160), (52, -232), (20, -330), (60, -470), (10, -640), (40, -820), (-20, -1000), (10, -1250), (-10, -1500)], 2.)
-WAY = curve([(-44, 262), (-36, 214), (-22, 172), (-10, 132), (6, 96), (4, 52), (-18, 6), (-32, -48), (-22, -108), (4, -168), (6, -262)], 1.)
-WAY2 = curve([(6, -262), (-10, -380), (20, -520), (-20, -700)], 4.)
-df, sf_, _ = line_far(p, RIVER)
-bed = lambda d, w: 1 - step(w - 2.2, w + 5.5, d)
+RIVER = curve([(150, 700), (128, 470), (76, 336), (32, 262), (26, 206), (58, 160), (82, 112), (68, 64), (30, 26), (2, -14), (8, -62), (40, -108), (46, -166), (12, -232), (-14, -330), (24, -470), (10, -640), (20, -820), (0, -1000), (6, -1090)], 2.)
+WAY = curve([(-70, 262), (-54, 216), (-34, 172), (-30, 128), (-40, 82), (-44, 42), (-30, 8), (2, -15), (36, -34), (66, -66), (96, -96), (126, -120)], 1.)
+BRIDGE = np.array([2., -15.])
+BROOK = curve([(222, -160), (208, -160), (194, -157), (176, -150), (158, -134), (138, -131), (118, -121), (96, -124), (74, -112), (56, -114), (43, -110)], 1.)
+df = line_far(p, RIVER)[0]
+bed = lambda d, w: (1 - step(w - 2.2, w + 5.5, d)) * step(-1000, -930, z)
 h = np.where(~cliff, h * (1 - bed(df, 7.)) - 1.6 * bed(df, 7.), h)
 h = np.where(~cliff & (df > 13), np.maximum(h, .9), h)
 
@@ -72,283 +91,315 @@ far = h
 near = finer(np.where(cliff, floor_, h))                      # up to the wall's foot it is the slope of fallen stones, what is behind comes later
 q = table(NEAR)
 d, s, side = line_far(q, WAY)
-dr, sr, _ = line_far(q, RIVER)
+dr, sr, side_r = line_far(q, RIVER)
+db, sb, _ = line_far(q, BROOK)
 near_e = finer(e)
 near = np.maximum(near, .6)
-near += .55 * noise(q, 17, 41, 3) + 1.3 * noise(q, 46, 42, 3) * step(4, 20, d) + .16 * noise(q, 3.2, 43, 3) * step(1.5, 3.5, d)
-near += step(-90, -10, near_e) * (1.6 * noise(q, 9, 44, 3, kind='lump'))
+near += .55 * noise(q, 17, 41, 3) + 1.5 * noise(q, 52, 42, 3) * step(4, 20, d) + .06 * noise(q, 4.5, 43, 2) * step(1.5, 3.5, d)
+near += step(-95, -10, near_e) * 1.5 * noise(q, 9, 44, 3, kind='lump')
+w = 6.4 + 1.9 * noise(np.stack([sr, 0 * sr], -1), 40, 45, 2)
+bar = step(.02, .40, line1(sr, 74, 49, 2) * np.sign(side_r))      # on one side a flat beach of gravel, on the other a low bank with grass
+low = .75 - .62 * bar * step(w + 13, w + 3, dr) + .035 * np.maximum(dr - w, 0) + .0016 * np.maximum(dr - w, 0) ** 2      # flat land beside the river, with a small step down to it
+near = np.minimum(near, np.maximum(low + .25 * noise(q, 14, 47, 3), .55))
+near = np.where(near_e > -70, np.maximum(near, finer(np.where(cliff, floor_, h)) * step(-70, -40, near_e)), near)
 soft = ndimage.gaussian_filter(near, 10)
 near = near + (soft - near) * step(6, 1.5, d)
-near -= (.16 * step(1.9, .8, d) - .10 * np.exp(-((d - 2.2) / .5) ** 2) + .07 * np.exp(-((d - .75) / .22) ** 2))
-w = 6.2 + 1.8 * noise(np.stack([sr, 0 * sr], -1), 40, 45, 2)
-bank = step(w + 4.5, w - 1.5, dr)
+on_bridge = step(13, 8, np.hypot(q[..., 0] - BRIDGE[0], q[..., 1] - BRIDGE[1]))
+near += .9 * step(26, 7, np.hypot(q[..., 0] - BRIDGE[0], q[..., 1] - BRIDGE[1])) * step(5, 1.5, d) * step(w, w + 3, dr)      # the way climbs a little towards the bridge
+near -= (.16 * step(1.9, .8, d) - .10 * np.exp(-((d - 2.2) / .5) ** 2) + .07 * np.exp(-((d - .75) / .22) ** 2)) * (1 - on_bridge)
+bank = step(w + 2.6, w - 1.2, dr)
 near = near * (1 - bank) + (-1.05 - .35 * noise(q, 6, 46, 3)) * bank
-near = np.where((dr > w + 6), np.maximum(near, .55), near)
+# the brook from the great fall cuts itself in and hurries down over steps
+bh = np.minimum.accumulate(at(ndimage.gaussian_filter(near, 5), BROOK, NEAR) - .25)
+bh = ndimage.gaussian_filter1d(bh, 1.5) - .10
+bh[-3:] = np.minimum(bh[-3:], .02)
+bw = 1.5 + .5 * line1(np.arange(len(BROOK)), 14, 48)
+here = bh[np.clip(np.round(sb).astype(int), 0, len(BROOK) - 1)]
+wb = bw[np.clip(np.round(sb).astype(int), 0, len(BROOK) - 1)]
+cut_ = step(wb + 2.2, wb - .3, db) * step(w + 1, w + 4, dr)
+near = near * (1 - cut_) + np.minimum(near, here - .28) * cut_
 k = rim(NEAR, 40.)
 near = near * k + finer(np.where(cliff, floor_, h)) * (1 - k)
-# behind the walls the near ground goes up like the far one, hidden by them
-near = np.where(near_e > 14, finer(far), near)
+near = np.where(near_e > 34, finer(far), near)                # behind the walls the near ground goes up like the far one, hidden by them
 far, near = join_tables(far, near)
 floor_t = np.where(cliff, floor_, far)
-land.floor_at = lambda xz: np.where(np.abs(xz).max(1) < NEAR / 2 - 1, at(np.where(near_e > 13, finer(floor_), near), xz, NEAR), at(floor_t, xz, FAR))
+land.floor_at = lambda xz: np.where(np.abs(xz).max(1) < NEAR / 2 - 1, at(np.where(near_e > 33, finer(floor_), near), xz, NEAR), at(floor_t, xz, FAR))
+hidden = (e > 12) & (inside < BEHIND - 12) & (z > -1240) & (z < 790) & (end * step(-950, -1250, z) < high - 30)
+WALLED = 34.                                                   # the ground goes on as far as this under the wall: where water has eaten into it, one stands there
+land.over_at = lambda xz: at(far, xz, FAR)
 say('near')
 
 # ------------------------------------------------------------ the walls
-FALLS = [('r', -96, 10., .12), ('l', -300, 7., .42), ('r', -560, 13., .71), ('l', -830, 12., .33), ('r', -1040, 13., .9), ('l', -1290, 15., .6), ('l', 118, 5., .25)]
-
-
-def rock(seed, falls):
-    def push(s, y, top):
-        a = np.stack([s, y], -1)
-        big = 30 * noise(a * [1, .34], 190, seed, 3)
-        ribs = 15 * noise(a * [1, .16] + 3 * noise(a, 60, seed + 1, 2)[..., None], 62, seed + 2, 4, .5, kind='crest')
-        ledge = (y + 15 * noise(a * [1, .3], 170, seed + 3, 3)) / (46 + 14 * noise(a * [1, 0], 500, seed + 4, 1))
-        f = ledge - np.floor(ledge)
-        steps = 7.5 * (np.floor(ledge) + step(.0, .16, f))     # each layer stands back a little from the one under it
-        fine = 3.4 * noise(a, 21, seed + 5, 4, .55, kind='lump') + 1.6 * noise(a * [1, .4], 7, seed + 6, 3)
-        d = big + ribs + fine - steps * .72 - 10 * step(.80, 1., y / top) ** 2
-        for z0, w in falls:                                    # behind falling water the rock is hollow, and at the rim it has a mouth
-            q = np.exp(-((s - z0) / (w * 1.9 + 9)) ** 2)
-            d = d - q * (9 * step(1., .93, y / top) + 5 * step(.9, .3, y / top))
-        return d
-    return push
-
-
-def grassy(seed):
-    def green(s, y, top, n):
-        a = np.stack([s, np.broadcast_to(y, s.shape)], -1)
-        return step(.42, .72, n[..., 1] + .22 * noise(a, 30, seed, 3)) + step(.97, 1.0, y / top)
-    return green
-
-
-Z0 = 512.
+Z0 = 800.
 zr = Z0 - np.arange(0, 2049.)
-base_r = np.stack([RIGHT(zr), zr], 1)
 zl = Z0 - 2048 + np.arange(0, 2049.)
-base_l = np.stack([LEFT(zl), zl], 1)
-push_r = rock(60, [(Z0 - f[1], f[2]) for f in FALLS if f[0] == 'r'])
-push_l = rock(80, [(f[1] - Z0 + 2048, f[2]) for f in FALLS if f[0] == 'l'])
-away = lambda base: lambda s, y: np.clip(.0052 * np.hypot(base[np.clip(np.round(s).astype(int), 0, 2048), 0], base[np.clip(np.round(s).astype(int), 0, 2048), 1] - 60), 1.3, 9)
-pics = wall(land, 'wall_r', base_r, TOP_R(zr), push_r, grassy(66), 0, tol=away(base_r))
-pics += wall(land, 'wall_l', base_l, TOP_L(zl), push_l, grassy(86), 4, tol=away(base_l))
-land.pile('reliefs.png', pics)
+sides = dict(r=(np.stack([RIGHT(zr), zr], 1), TOP_R(zr), lambda z0: Z0 - z0), l=(np.stack([LEFT(zl), zl], 1), TOP_L(zl), lambda z0: z0 - Z0 + 2048))
+away = lambda base: lambda s, y: np.clip(.0085 * np.hypot(base[np.clip(np.round(s).astype(int), 0, 2048), 0], base[np.clip(np.round(s).astype(int), 0, 2048), 1] - 60), 2.2, 14)
+pics, more, walls = [], [], {}
+for i, (which, (base, tops, of)) in enumerate(sides.items()):
+    a, b, d_, y_, tops_, side_ = green_rock.wall(land, 'wall_' + which, base, tops, 60 + 25 * i, [(of(z0), w_) for k_, z0, w_, _ in FALLS if k_ == which], 4 * i, away(base))
+    pics += a
+    more += b
+    walls[which] = base, tops_, d_, y_, side_, of
+land.pile('reliefs.png', pics + more)
 say('walls', sum(v for k_, v in land.tris.items() if k_.startswith('wall')))
 
-# ------------------------------------------------------------ falling water, its spray, and clouds on the walls
-fv, fn, fuv, fc, ft, k0 = [], [], [], [], [], 0
-veils = []
-g = np.random.default_rng(3)
-for which, z0, w, luck in FALLS:
-    base, tops, push, s0 = (base_r, TOP_R(zr), push_r, Z0 - z0) if which == 'r' else (base_l, TOP_L(zl), push_l, z0 - Z0 + 2048)
-    i = int(round(s0))
-    b, al = base[i], unit(base[min(i + 6, 2048)] - base[max(i - 6, 0)])
-    o = np.array([al[1], -al[0]])
-    top_ = tops[i]
-    d0 = push(np.array([[float(s0)]]), np.array([[top_ * .985]]), np.array([[top_]]))[0, 0]
-    foot = b + o * (d0 + 12)
+# ------------------------------------------------------------ falling water: ribbons that face the eye (green/fall.gdshader), its spray, and clouds on the walls
+fv, fn, fuv, fc, ft = [], [], [], [], []
+veils, foots = [], []
+for which, z0, w_, luck in FALLS:
+    base, tops_, d_, y_, side_, of = walls[which]
+    i = int(round(of(z0)))
+    o, al = side_[i], np.array([-side_[i][1], side_[i][0]])
+    r = int(np.searchsorted(np.linspace(0, green_rock.OVER, green_rock.DOTS), .965))
+    lip = base[i] + o * (d_[r, max(i - 3, 0):i + 4].max() + .4)
+    y0 = float(y_[r, i])
+    foot = lip + o * 13
     ground = float(land.floor_at(foot[None])[0])
-    rows = np.arange(0, top_ - ground + 6, 7.)
-    for j, fall in enumerate(rows):
-        c = b + o * (d0 + 1.2 + 11 * (1 - np.exp(-fall / 55)))
-        ww = w * (.62 + 1.25 * (fall / 300) ** .8)
-        for u in np.linspace(-.5, .5, 5):
-            q_ = c + al * u * ww + o * (.5 - abs(u)) * 2.
-            fv.append([q_[0], top_ * .985 - fall, q_[1]])
-            fn.append([o[0], 0, o[1]])
-            fuv.append([u + .5, fall])
-            fc.append([luck, step(0, 14, fall) * .7 + .3, 1, np.clip(top_ - fall - ground, 0, 400) / 400])
-        if j:
-            a_ = k0 + (j - 1) * 5
-            for m in range(4):
-                ft += [[a_ + m, a_ + m + 1, a_ + m + 6], [a_ + m, a_ + m + 6, a_ + m + 5]]
-    k0 += len(rows) * 5
-    for j in range(7):
-        hh = g.uniform(26, 60) * (.6 + w / 20)
-        veils.append([foot[0] + o[0] * g.uniform(0, 34) + al[0] * g.normal(0, 13), ground + hh * g.uniform(.12, .42), foot[1] + o[1] * g.uniform(0, 34) + al[1] * g.normal(0, 13), hh * g.uniform(1.2, 2.), hh, g.random(), g.uniform(.45, .85), 1])
-land.shape('falls', np.array(fv), np.array(fn), np.array(ft), 'fall', np.array(fc), np.array(fuv))
-for base, tops in ((base_r, TOP_R(zr)), (base_l, TOP_L(zl))):
-    for j in range(13):
-        i = int(np.clip(g.uniform(.12, .98) * 2048, 0, 2048))
-        al = unit(base[min(i + 6, 2048)] - base[max(i - 6, 0)])
-        o = np.array([al[1], -al[0]])
-        c = base[i] + o * g.uniform(28, 60)
-        hh = g.uniform(34, 74)
-        veils.append([c[0], tops[i] * g.uniform(.52, 1.0), c[1], hh * g.uniform(3., 5.6), hh, g.random(), g.uniform(.6, 1.), 0])
+    tall = y0 - ground + 5
+    rows = np.unique(np.concatenate([np.linspace(0, 24, 7), np.arange(24, tall, 11.), [tall]]))
+    big = 0 if np.hypot(*lip) > 420 else 1
+    for layer in range(3 if big else 2):                       # a body, a veil round it, single drops
+        k0 = sum(map(len, fv))
+        c = lip[None] + o[None] * (1.2 + 12.5 * (1 - np.exp(-rows / 60)) + layer * 1.3)[:, None]
+        for m, u in enumerate((-1, 1)):
+            fv.append(np.column_stack([c[:, 0], y0 - rows, c[:, 1]]))
+            fn.append(np.tile([o[0], 0, o[1]], (len(rows), 1)))
+            fuv.append(np.column_stack([np.full(len(rows), u), rows]))
+            fc.append(np.column_stack([np.full(len(rows), luck), np.full(len(rows), w_ / 40), np.full(len(rows), layer / 4), np.clip(y0 - rows - ground, 0, 400) / 400]))
+        m = len(rows)
+        j = np.arange(m - 1)
+        ft += [np.stack([k0 + j, k0 + j + m, k0 + j + m + 1], 1), np.stack([k0 + j, k0 + j + m + 1, k0 + j + 1], 1)]
+    foots.append([foot[0], ground, foot[1], w_])
+    for j in range(8 if big else 5):
+        hh = g.uniform(24, 58) * (.55 + w_ / 20)
+        a_, b_ = g.uniform(0, 42), g.normal(0, 15)
+        veils.append([foot[0] + o[0] * a_ + al[0] * b_, ground - a_ * .30 + hh * g.uniform(.16, .46), foot[1] + o[1] * a_ + al[1] * b_, hh * g.uniform(1.3, 2.2), hh, g.random(), g.uniform(.40, .80), 1])
+land.shape('falls', np.concatenate(fv), np.concatenate(fn), np.concatenate(ft), 'fall', np.concatenate(fc), np.concatenate(fuv))
+for which, spots in (('r', (330, -30, -290, -420, -600, -900, -1150)), ('l', (260, 60, -150, -300, -470, -620, -760, -930, -1180))):
+    base, tops_, d_, y_, side_, of = walls[which]
+    for z0 in spots:                                           # a bank of cloud is a few sheets that lie together
+        i = int(np.clip(of(z0), 0, 2048))
+        o, al = side_[i], np.array([-side_[i][1], side_[i][0]])
+        lie = tops_[i] * g.uniform(.40, .76)
+        for j in range(g.integers(3, 6)):
+            hh = g.uniform(26, 60)
+            b_ = g.normal(0, 62)
+            c = base[i] + o * g.uniform(46, 84) + al * b_
+            veils.append([c[0], lie + g.normal(0, 13), c[1], hh * g.uniform(3.2, 6.0), hh, g.random(), g.uniform(.45, .95), 0])
 land.told['veils'] = np.round(np.array(veils, float), 3).tolist()
 
-# ------------------------------------------------------------ the river
-rv, rc, rt = [], [], []
-al = unit(np.gradient(RIVER, axis=0))
-o = np.stack([-al[:, 1], al[:, 0]], 1)
-cols = np.array([-1., -.7, -.35, 0, .35, .7, 1.])
-wild = noise(np.stack([np.arange(len(RIVER)) * 2., np.zeros(len(RIVER))], -1), 46, 47, 3)
-for i, r in enumerate(RIVER):
-    for u in cols:
-        rv.append([*(r + o[i] * u * 13)[[0]], 0., (r + o[i] * u * 13)[1]])
-        m = abs(u)
-        rc.append([np.clip(1 - m * 1.35, 0, 1) * .85, np.clip(.16 + .55 * wild[i] + .30 * (m > .3) * (m < .8), 0, .75), 0, 1])
-m = len(cols)
-i = np.arange((len(RIVER) - 1) * m).reshape(-1, m)[:, :-1].ravel()
-rt = np.concatenate([np.stack([i, i + 1, i + m + 1], 1), np.stack([i, i + m + 1, i + m], 1)])
-rv = np.array(rv)
-w_ = np.cross(rv[rt[:, 1]] - rv[rt[:, 0]], rv[rt[:, 2]] - rv[rt[:, 0]])
-if w_[:, 1].sum() < 0:
-    rt = rt[:, ::-1]
-land.shape('river', rv, np.tile([0, 1., 0], (len(rv), 1)), rt, 'river', np.array(rc))
+
+# ------------------------------------------------------------ the river and the brook: UV runs with the water (metres across, metres along)
+def ribbon(line, y, half, cols, depth, foam, name):
+    al = unit(np.gradient(line, axis=0))
+    o = np.stack([-al[:, 1], al[:, 0]], 1)
+    v = np.stack([np.column_stack([line[:, 0] + o[:, 0] * u * half, y, line[:, 1] + o[:, 1] * u * half]) for u in cols], 1)
+    run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
+    uv = np.stack([np.column_stack([u * half, run]) for u in cols], 1)
+    c = np.stack([np.column_stack([depth(u), foam(u), al[:, 0] * .5 + .5, al[:, 1] * .5 + .5]) for u in cols], 1)
+    m = len(cols)
+    i = np.arange((len(line) - 1) * m).reshape(-1, m)[:, :-1].ravel()
+    t = np.concatenate([np.stack([i, i + 1, i + m + 1], 1), np.stack([i, i + m + 1, i + m], 1)])
+    v = v.reshape(-1, 3)
+    if np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])[:, 1].sum() < 0:
+        t = t[:, ::-1]
+    n = np.tile([0, 1., 0], (len(v), 1))
+    land.shape(name, v, n, t, name, c.reshape(-1, 4), uv.reshape(-1, 2))
+
+
+rr = np.concatenate([RIVER[(RIVER[:, 1] > -300)][::2], RIVER[RIVER[:, 1] <= -300][::7]])[::-1]      # it comes down from the mountains
+ri = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(rr, axis=0), axis=1))])
+quick = np.clip(.5 + 1.5 * line1(ri[-1] - ri, 62, 47, 2), 0, 1)       # quick and calm places take turns
+half = np.full(len(rr), 13.)
+ribbon(rr, np.zeros(len(rr)), half, [-1, -.62, -.3, 0, .3, .62, 1], lambda u: np.full(len(rr), np.clip(1.08 - abs(u) * 1.75, 0, 1)), lambda u: np.clip(.10 + .62 * quick - .1 * (abs(u) > .5), 0, 1), 'river')
+fall_b = np.clip(-np.gradient(bh) * 2.4, 0, 1)
+ribbon(BROOK, bh + .02, bw + .6, [-1, -.5, 0, .5, 1], lambda u: np.full(len(BROOK), .30 * (1 - abs(u))), lambda u: np.clip(.34 + fall_b * 2.2, 0, 1), 'brook')
 
 # ------------------------------------------------------------ what lies where. far: wood, snow, lush grass, rock. near: way, lush grass, stones, moss and earth
 slope = lambda h, c: np.hypot(*np.gradient(h, c))
 sl = slope(far, CELL_FAR)
 wood_n = noise(p, 210, 51, 4)
-woods = np.where(cliff, step(.05, .30, wood_n + .15) * step(620, 470, far + 60 * noise(p, 150, 52, 3)), step(-112, -58, e + 34 * wood_n) * step(1., .8, sl))
-woods *= step(.95, .75, sl)
-snow = step(640, 860, far + 90 * noise(p, 120, 53, 4)) * step(1.5, .9, sl)
-lies_far = np.dstack([woods * step(250, 420, np.hypot(x, z)), snow, .5 + .5 * noise(p, 90, 54, 3), step(.85, 1.35, sl + .5 * noise(p, 60, 55, 4)) * step(300, 420, far)])
-dw = finer(np.where(cliff, 1., woods))
-edge = step(w + 7, w + 1, dr)
-wood_near = step(-105, -62, near_e + 26 * noise(q, 90, 56, 3)) * (near_e < 9)
-lies_near = np.dstack([step(2.1, .9, d) * (.80 + .5 * noise(q, 2.2, 57, 3)) - .5 * np.exp(-(d / .34) ** 2) * (noise(q, 7, 58, 2) > -.1),
-                       np.clip(.42 + .75 * noise(q, 13, 59, 3), 0, 1),
-                       np.maximum(edge * (.75 + .5 * noise(q, 4, 60, 3)), step(-46, -6, near_e) * (.45 + .6 * noise(q, 11, 61, 3))),
+woods = np.where(cliff, np.maximum(step(.0, .25, wood_n + .15), step(75, 40, e)) * step(560, 420, far + 60 * noise(p, 150, 52, 3)), step(-100, -48, e + 38 * wood_n) * step(1.1, .9, sl))
+woods *= np.where(cliff, step(1.15, .9, sl), 1)
+snow = step(330, 500, far + 150 * noise(p, 120, 53, 4) - 160 * (z > -1100)) * step(2.6, 1.7, sl + .8 * noise(p, 45, 58, 3))
+lies_far = np.dstack([woods * np.where(cliff, 1., step(250, 420, np.hypot(x, z))), snow, .5 + .5 * noise(p, 90, 54, 3), step(.85, 1.30, sl + .5 * noise(p, 60, 55, 4)) * step(260, 380, far) * (1 - snow)])
+edge = step(w + 3.6 + 9 * bar, w + .8 + 3 * bar, dr)
+wood_near = step(-92, -44, near_e + 30 * noise(q, 90, 56, 3)) * (near_e < 9)
+wood_near = wood_near * (1 - np.exp(-(line_far(q, np.array([(214, -160), (150, -128), (110, -100.)]))[0] / 26) ** 2))      # a clearing under the great fall
+drift_ = noise(q, 26, 59, 3)                                  # where the grass is high, and where it was cut
+lies_near = np.dstack([np.maximum(step(2.1, .9, d) * (.80 + .5 * noise(q, 2.2, 57, 3)) - .5 * np.exp(-(d / .34) ** 2) * (noise(q, 7, 58, 2) > -.1), 0),
+                       np.clip(.42 + .75 * drift_, 0, 1),
+                       np.maximum(np.maximum(edge * (.75 + .5 * noise(q, 4, 60, 3)), step(-40, -4, near_e) * (.35 + .6 * noise(q, 11, 61, 3))), step(wb + 1.5, wb, db) * .9),
                        wood_near * (.72 + .4 * noise(q, 8, 62, 3))])
 
-# ------------------------------------------------------------ what grows
-sheet = Sheet(4, 4)
-sheet.paste(0, 0, leaf_clump(SCANS, 'leaves_beech', 1, sat=.62, bright=(.38, .78), tint=(.86, 1., .58), size=.25))
-sheet.paste(1, 0, leaf_clump(SCANS, 'leaves_oak-green', 2, many=30, sat=.72, bright=(.34, .72), tint=(.90, 1.02, .62), size=.28))
-sheet.paste(2, 0, leaf_clump(SCANS, 'leaves_beech', 3, many=26, sat=.55, bright=(.46, .92), tint=(.92, 1.02, .56), size=.28))
-pine = [(44, 62, 38), (36, 52, 34), (54, 74, 42), (30, 44, 30), (62, 82, 48)]
-sheet.cell(3, 0, spruce_bough(pine))
-lush = [(74, 98, 40), (60, 84, 36), (88, 112, 46), (52, 74, 34), (100, 122, 54), (68, 90, 44)]
-sheet.cell(0, 1, grass_tuft(lush, 46, .86, .34))
-sheet.cell(1, 1, grass_tuft(lush, 40, .96, .24, heads=[(132, 126, 84), (118, 108, 74), (140, 134, 96)]))
-sheet.cell(2, 1, grass_tuft([(64, 86, 38), (50, 72, 34), (78, 100, 44)], 34, .66, .55, wide=2))
-sheet.cell(3, 1, spruce_bough([(50, 70, 40), (40, 58, 36), (62, 84, 46)]))
-stem = (72, 92, 44)
-sheet.cell(0, 2, flowers([(206, 172, 60), (216, 184, 74), (190, 154, 50)], stem, (70, 94, 40), .74, 11))
-sheet.cell(1, 2, flowers([(206, 204, 190), (194, 194, 178)], stem, (64, 88, 40), .95, 7, 'umbel'))
-sheet.cell(2, 2, flowers([(116, 84, 148), (132, 98, 160), (98, 74, 134)], stem, (62, 86, 42), .90, 7, 'spike'))
-sheet.cell(3, 2, flowers([(168, 74, 92), (150, 62, 82), (184, 96, 110)], stem, (66, 90, 40), .66, 10))
-pic = sheet.done()
+# where grass stands and how high (r), and three kinds of flowers: green/sward.gd grows it round the eye
+free = step(1.2, 2.3, d) * step(w + .8 + 7 * bar, w + 2.6 + 10 * bar, dr) * step(wb + 1.2, wb + 2.4, db) * step(-18, -50, near_e)
+free = free * (1 - step(12.5, 10.5, np.hypot(q[..., 0] - BRIDGE[0], q[..., 1] - BRIDGE[1])) * step(3.2, 2.2, d))
+tall_ = free * (.52 + .40 * step(-.35, .45, drift_)) * (1 - .55 * wood_near) * (1 - .45 * step(4.5, 2.3, d))
+patch = lambda long, seed, a, b: step(a, b, noise(q, long, seed, 3) + .18 * noise(q, 7, seed + 1, 2)) * free * (1 - wood_near)
+sward = np.dstack([tall_, patch(38, 70, .02, .42), patch(46, 73, .06, .46), patch(34, 76, .10, .50)])
+land.picture('sward.png', (np.clip(sward, 0, 1) * 255 + .5).astype(np.uint8))
+
+# ------------------------------------------------------------ trees
+pic, box = grow.picture()
 land.picture('plants.png', pic, True)
-say('leaves')
-pics_, sizes = [], []
+shapes, pics_, sizes = grow.trees()
+KINDS = list(shapes)
+for name, (a, al_, b, bl) in shapes.items():
+    paint = 'bark' if name.startswith('maple') else 'trunk'
+    for j, (tr, le) in enumerate(((a, al_), (b, bl))):
+        land.shape('%s_%d' % (name, j), tr[0], tr[1], tr[4], paint, tr[3], tr[2], kind=True)
+        land.shape('%s_l%d' % (name, j), le[0], le[1], le[4], 'needles' if paint == 'trunk' else 'leaves', le[3], le[2], kind=True)
+pics_ = pics_ + [np.zeros_like(pics_[0])] * (12 - len(pics_))
+land.picture('trees.png', np.concatenate([np.concatenate(pics_[i:i + 4], 1) for i in (0, 4, 8)], 0), True)
+sizes = np.array(sizes)
+clumps = np.array([42., 38., 36., 44.])                       # how wide the four small woods at 8 to 11 are
 
-
-def tree(name, one, few_part, bigger, paint='bark', offs=(None, .10)):
-    """trunk and leaves in two finenesses, and the picture for far away"""
-    v, n, c, t = one['v'], one['n'], one['c'], one['t']
-    lv, ln, luv, lc, lt = one['leaves']
-    land.shape(name + '_0', v, n, t, paint, c, one['uv'], kind=True)
-    land.shape(name + '_l0', lv, ln, lt, 'leaves', lc, luv, kind=True)
-    if few_part:
-        t1, v1, n1, c1, u1 = kit.thin.used(kit.thin.thinner(v, one['uv'], c, t, .12, crumbs=True), v, n, c, one['uv'])
-        land.shape(name + '_1', v1, n1, t1, paint, c1, u1, kind=True)
-        fv_, fn_, fu_, fc_, ft_ = fewer_cards(one['leaves'], few_part, bigger)
-        land.shape(name + '_l1', fv_, fn_, ft_, 'leaves', fc_, fu_, kind=True)
-    big = max(lv[:, 1].max(), np.abs(lv[:, [0, 2]]).max() * 2)
-    pics_.append(sprite([(v / big, n, t, np.full(len(v), .02)), (lv / big, ln, lt, lc[:, 0] * .9 + .1, luv)], .5, 128, pic))
-    sizes.append(big)
-
-
-b = [sheet.box(i, 0) for i in range(3)]
-tree('maple0', leafy_tree(201, 17., 17.5, [b[0], b[2]], .52, 19, 15, 2.5), .36, 1.62)
-tree('maple1', leafy_tree(202, 14.5, 13., [b[1], b[2]], .42, 16, 14, 2.2), .36, 1.62)
-tree('maple2', leafy_tree(203, 9.5, 7.6, [b[0], b[1]], .24, 11, 12, 1.7, fork=.26), .36, 1.6)
-bb = [sheet.box(3, 0), sheet.box(3, 1)]
-tree('fir0', green_spruce(211, 21., .155, bb, 19, 6), .42, 1.45, 'trunk')
-tree('fir1', green_spruce(212, 15., .175, bb, 16, 6), .42, 1.45, 'trunk')
-pics_ += [clump(pics_[:5], 1, 8, .56), clump(pics_[3:5] * 2 + pics_[:3], 2, 11, .56), clump(pics_[:3], 3, 7, .5)]
-land.picture('trees.png', np.concatenate([np.concatenate(pics_[:4], 1), np.concatenate(pics_[4:8], 1)], 0), True)
-sizes = np.array(sizes + [34., 36., 32.])
-say('trees')
-
-hero = np.array([(24., 132, 0), (-66, 146, 0), (-52, 78, 1), (32, 30, 0), (-58, -6, 1), (-46, 20, 2), (22, -62, 1), (-64, -70, 0), (30, -128, 2), (-40, -140, 1), (-78, 60, 2), (-90, 100, 1), (112, 60, 0), (118, 110, 1), (-14, 224, 2), (108, -20, 1), (-100, 10, 0)])
-gap = 5.2 + 2.5 * step(0, .5, noise(q, 60, 63, 3))
-places = strew(NEAR - 6, gap, np.clip(wood_near * step(5, 12, d) * step(w + 5, w + 9, dr), 0, 1), 11, 2.2)
-lone = strew(NEAR - 20, 16., .30 * step(14, 24, d) * step(w + 5, w + 9, dr) * (near_e < -60) * step(.1, .4, noise(q, 70, 64, 3)), 12, .8)
-places = np.concatenate([hero[:, :2], places, lone[np.linalg.norm(lone[:, None] - hero[None, :, :2], axis=-1).min(1) > 13]])
-kind = g.choice(5, len(places), p=[.12, .22, .22, .24, .20])
+hero = np.array([(-84, 158, 0), (6., 128, 0), (-78, 66, 1), (46, 8, 0), (-22, -40, 1), (26, 176, 2), (-58, -70, 0), (70, -30, 2), (-40, -140, 1), (-112, 96, 2), (112, 30, 1), (128, 150, 0), (-110, -10, 0), (96, -58, 2),
+                 (-104, 214, 1), (60, 232, 2), (-70, -124, 2)])
+gap = 5.4 + 2.5 * step(0, .5, noise(q, 60, 63, 3))
+places = strew(NEAR - 6, gap, np.clip(wood_near * step(5, 12, d) * step(w + 4, w + 8, dr) * step(4, 7, db), 0, 1), 11, 2.0, over=NEAR - 6)
+lone = strew(NEAR - 20, 18., .26 * step(16, 28, d) * step(w + 5, w + 9, dr) * (near_e < -60) * step(.1, .4, noise(q, 70, 64, 3)) * step(8, 12, db), 12, .8, over=NEAR - 20)
+shore = strew(NEAR - 20, 9., .5 * step(w + 2.5, w + 4, dr) * step(w + 9, w + 6, dr) * step(.02, .3, noise(q, 45, 68, 3)) * step(10, 18, d), 15, .8, over=NEAR - 20)
+apart = lambda a, b, r: a[np.linalg.norm(a[:, None] - b[None], axis=-1).min(1) > r]
+lone, shore = apart(lone, hero[:, :2], 17), apart(shore, hero[:, :2], 11)
+# nothing stands in front of the great fall from where one first sees it
+places = np.concatenate([hero[:, :2], places, lone, shore])
+height = at(step(-60, -10, near_e), places, NEAR)             # further up the slope stand more spruces
+u = g.random(len(places))
+kind = np.where(u < .30 + .45 * height, g.integers(3, 5, len(places)), g.choice(3, len(places), p=[.22, .40, .38]))
 kind[:len(hero)] = hero[:, 2]
-size = g.uniform(.78, 1.16, len(places))
+kind[-len(shore) - len(lone):] = np.where(g.random(len(shore) + len(lone)) < .5, 2, 1)
+size = g.uniform(.74, 1.14, len(places))
 size[:len(hero)] = g.uniform(.95, 1.08, len(hero))
-feet = np.column_stack([places[:, 0], at(near, places, NEAR) - .15, places[:, 1]])
-gapf = 7.5 + np.clip((np.hypot(x, z) - 260) / 45, 0, 15)
-fp = strew(FAR - 60, gapf, np.where((np.maximum(np.abs(x), np.abs(z)) > NEAR / 2) & (np.hypot(x, z) < 1000), woods * step(1000, 760, np.hypot(x, z)) * (np.abs(e - 4) > 9), 0), 13, 1.6)
+feet = np.column_stack([places[:, 0], at(near, places, NEAR) - .12, places[:, 1]])
+
+EYES = np.array([(-54, 1.7, 214), (-34, 1.7, 160), (0, 1.7, 230), (-40, 1.7, 60), (20, 1.7, 170), (2, 2.5, -15), (60, 1.7, -60), (110, 1.7, -104), (-70, 9, 262), (40, 1.7, 60), (-100, 14, 30), (120, 14, 60), (0, 14, 120), (-60, 1.7, -100), (30, 1.7, -190), (120, 1.7, 180), (-120, 1.7, 160),
+                 (0, 40, 200), (0, 40, 60)], float)
+
+
+@njit(cache=True, parallel=True)
+def _views(h, eyes, cell, wide):
+    """how far under the line of sight every point lies, seen from the best of all eyes: more than 0, and nobody ever sees it"""
+    n = h.shape[0]
+    out = np.full((n, n), 1e9)
+    for i in prange(n):
+        for j in range(n):
+            for e in range(len(eyes)):
+                ex, ey, ez = (eyes[e, 0] / wide + .5) * (n - 1), eyes[e, 1], (eyes[e, 2] / wide + .5) * (n - 1)
+                dx, dz = j - ex, i - ez
+                m = int(max(abs(dx), abs(dz)))
+                hid = -1e9
+                dist = np.sqrt(dx * dx + dz * dz) * cell + 1e-3
+                for k in range(3, m - 1):
+                    t = k / m
+                    a = h[int(ez + dz * t + .5), int(ex + dx * t + .5)]
+                    need = ey + (a - ey) / t                   # how high one has to be here to look over that
+                    if need > hid:
+                        hid = need
+                out[i, j] = min(out[i, j], hid - h[i, j])
+    return out
+
+
+small = far.copy()
+for which in 'rl':                                            # the walls as they really stand
+    base, tops_, *_ = walls[which]
+    m = (e_r if which == 'r' else e_l)
+    t_ = np.interp(z if which == 'r' else z, base[::-1, 1] if which == 'r' else base[:, 1], tops_[::-1] if which == 'r' else tops_)
+    small = np.where((m > -2) & (m < 60) & (np.abs(z + 224) < 1010), np.maximum(small, t_ - 2), small)
+eyes = EYES.copy()
+eyes[:, 1] += at(near, EYES[:, [0, 2]], NEAR)
+under = _views(small[::4, ::4], eyes, CELL_FAR * 4, FAR)
+under = ndimage.zoom(under, (N - 1) / (under.shape[0] - 1), order=1)[:N, :N]
+seen = ndimage.minimum_filter(under, 5) < 26                  # a tree is higher than the ground it stands on
+say('seen', seen.mean())
+
+gapf = 8.5 + np.clip((np.hypot(x, z) - 260) / 42, 0, 17)
+grove = np.where((np.maximum(np.abs(x), np.abs(z)) > NEAR / 2) & (np.hypot(x, z) < 1250), woods * step(1250, 1000, np.hypot(x, z)) * ((e < -4) | (inside > BEHIND + 4)), 0) * seen
+fp = strew(FAR - 60, gapf, grove, 13, 1.6, over=FAR - 60)
+# a row of its own right behind the rim, that one sees against the sky
+rimmed = []
+for which in 'rl':
+    base, tops_, d_, y_, side_, of = walls[which]
+    r = int(np.searchsorted(np.linspace(0, green_rock.OVER, green_rock.DOTS), 1.0))
+    i = np.sort(g.choice(2040, 560, replace=False))
+    i = i[line1(i, 60, 90) > -.32]
+    rimmed.append(np.column_stack([*(base[i] + side_[i] * (d_[r, i] - g.uniform(1, 9, len(i)))[:, None]).T, tops_[i] - 1.5]))
+rimmed = np.concatenate(rimmed)
 ff = np.column_stack([fp[:, 0], at(far, fp, FAR) - .4, fp[:, 1]])
-fk = np.where(g.random(len(fp)) < step(330, 520, np.hypot(fp[:, 0], fp[:, 1])), g.integers(5, 8, len(fp)), g.choice(5, len(fp)))
-fs = g.uniform(.82, 1.2, len(fp))
-say(len(places), 'trees near', len(fp), 'far')
-for i, name in enumerate(('maple0', 'maple1', 'maple2', 'fir0', 'fir1')):
+fk = np.where(g.random(len(fp)) < step(300, 480, np.hypot(fp[:, 0], fp[:, 1])), g.choice([8, 9, 9, 10, 10, 11], len(fp)), g.choice([0, 1, 1, 2, 3, 3, 4, 5, 6, 7], len(fp)))
+of_ = lambda k: np.where(k > 7, clumps[np.clip(k - 8, 0, 3)], sizes[np.where(k > 4, np.clip(k - 5, 0, 4), k)])
+fs = g.uniform(.80, 1.2, len(fp))
+rk = np.where(g.random(len(rimmed)) < .66, g.integers(3, 5, len(rimmed)), g.integers(1, 3, len(rimmed)))
+rs = g.uniform(.45, 1.0, len(rimmed)) * sizes[rk]
+say(len(places), 'trees near', len(fp), 'far', len(rimmed), 'on the rim')
+pick = lambda k: np.stack([k % 4, k // 4], 1)
+other = np.where((g.random(len(kind)) < .5) & (kind < 3), kind + 5, kind)
+for i, name in enumerate(KINDS):                               # a tree and its picture are one crowd: in two, the squares differ and it is gone for some metres in between
     j = kind == i
-    land.crowd(name, feet[j], [[name + '_0', name + '_l0'], [name + '_1', name + '_l1']], [38, 110], size[j], seed=i, cell=32)
-allp, alls, allk = np.concatenate([feet, ff]), np.concatenate([size * sizes[kind], fs * sizes[fk]]), np.concatenate([kind, fk])
-in_ = np.arange(len(allp)) < len(feet)
-cells_ = np.stack([allk % 4, allk // 4], 1)
-land.crowd('far_trees_in', allp[in_], [[], ['sprite']], [110, 9000], alls[in_], 0., sprite=cells_[in_], paint='far_trees', cell=32)
-land.crowd('far_trees', allp[~in_], [['sprite']], [9000], alls[~in_], 0., sprite=cells_[~in_], paint='far_trees', cell=256)
+    land.crowd(name, feet[j], [[name + '_0', name + '_l0'], [name + '_1', name + '_l1'], ['sprite']], [8, 50, 9000], size[j], seed=i, sprite=pick(other[j]) + [8, 0], paint='far_trees', cell=16)
+    for c in land.crowds[-1]['cells']:
+        c[3] = round(c[3] + sizes[i] * .55, 1)                 # it reaches as far as its crown
+land.crowd('far_trees', np.concatenate([ff, rimmed[:, [0, 2, 1]]]), [['sprite']], [9000], np.concatenate([fs * of_(fk), rs]), 0., sprite=pick(np.concatenate([fk, rk])), paint='far_trees', cell=200)
 
-# ------------------------------------------------------------ grass, flowers, boulders, stones laid to a wall
-meadow = step(1.5, 2.6, d) * step(w + .5, w + 3, dr) * (near_e < -40)
+# ------------------------------------------------------------ bushes and ferns, boulders, a wall of loose stones, a bridge
+up = lambda s_, less=0.: np.column_stack([s_[:, 0], at(near, s_, NEAR) - less, s_[:, 1]])
+for i, (w_, t_, b_) in enumerate(((2.3, 1.7, ('beech', 'pale')), (1.7, 1.1, ('oak', 'ivy')))):
+    v, n, uv, c, t = grow.bush(400 + i, w_, t_, [box[k_] for k_ in b_])
+    land.shape('bush%d' % i, v, n, t, 'bushes', c, uv, kind=True)
+for i in range(2):
+    v, n, uv, c, t = grow.fern(410 + i, box['fern'], 8 if i else 6)
+    land.shape('fern%d' % i, v, n, t, 'leaves', c, uv, kind=True)
+fringe = step(-120, -84, near_e + 30 * noise(q, 90, 56, 3)) * step(-20, -60, near_e)
+bushy = np.clip(.55 * fringe * step(.0, .3, noise(q, 22, 80, 2)) + .40 * step(w + 1.8, w + 3, dr) * step(w + 7, w + 5, dr) * step(.05, .35, noise(q, 30, 81, 2)), 0, 1) * step(3.5, 6, d) * step(3, 5, db)
+bp = strew(NEAR - 16, 3.2, bushy, 82, .8, over=NEAR - 16)
+bk = g.integers(0, 2, len(bp))
+for i in range(2):
+    land.crowd('bush%d' % i, up(bp[bk == i], .28), [['bush%d' % i]], [130], g.uniform(.65, 1.5, (bk == i).sum()), seed=83 + i, cell=32)
+fe = strew(NEAR - 16, 1.7, np.clip(.55 * wood_near * step(0, .3, noise(q, 15, 84, 2)) + .5 * step(5, 2.5, db) * step(w + 6, w + 14, dr) * (.4 + noise(q, 9, 85, 2)), 0, 1) * step(wb + 1, wb + 1.6, db) * step(2.5, 4, d), 86, .8, over=NEAR - 16)
+fk_ = g.integers(0, 2, len(fe))
+for i in range(2):
+    land.crowd('fern%d' % i, up(fe[fk_ == i]), [['fern%d' % i]], [52], g.uniform(.7, 1.5, (fk_ == i).sum()), seed=87 + i, cell=32)
+say(len(bp), 'bushes', len(fe), 'ferns')
 
-
-def tufts(name, boxes, wide, tall, cards=2, low=.42):
-    k_ = Cards()
-    for i in range(cards):
-        a = np.pi * i / cards + .4
-        k_.add((0, -.04, 0), np.array([np.cos(a), 0, np.sin(a)]) * wide, (0, tall, 0), boxes[i % len(boxes)], face=(0, 1, 0), col=(low, 0, 0, 1), top=(1, 1, 1, 1))
-    v, n, uv, c, t = k_.got()
-    land.shape(name, v, n, t, 'grass', c, uv, kind=True)
-
-
-tufts('grass0', [sheet.box(0, 1), sheet.box(2, 1)], .46, .50)
-tufts('grass1', [sheet.box(1, 1), sheet.box(0, 1)], .44, .78)
-for i, tall in enumerate((.52, .92, .80, .46)):
-    tufts('flower%d' % i, [sheet.box(i, 2)], .40, tall)
-near_way = step(34, 8, d)
-gg = strew(NEAR - 20, .62, meadow * near_way * (.55 + .45 * step(-.3, .2, noise(q, 9, 65, 3))), 21, .85)
-gk = g.random(len(gg)) < .28 + .3 * noise(gg, 22, 66, 2)
-up = lambda s_: np.column_stack([s_[:, 0], at(near, s_, NEAR), s_[:, 1]])
-land.crowd('grass0', up(gg[~gk]), [['grass0']], [42], g.uniform(.7, 1.3, (~gk).sum()), seed=41, cell=12)
-land.crowd('grass1', up(gg[gk]), [['grass1']], [42], g.uniform(.7, 1.25, gk.sum()), seed=42, cell=12)
-for i, (much, long) in enumerate(((.62, 24), (.34, 30), (.30, 26), (.40, 20))):
-    ff_ = strew(NEAR - 20, .85, meadow * near_way * much * step(.12, .42, noise(q, long, 70 + i, 3)), 31 + i, .55)
-    land.crowd('flower%d' % i, up(ff_), [['flower%d' % i]], [46], g.uniform(.7, 1.25, len(ff_)), seed=51 + i, cell=12)
-say(len(gg), 'tufts')
 for i in range(3):
     flat = np.array([1.2, .85, 1.]) * [1, 1.3, .8][i]
-    f = lambda p, i=i, flat=flat: np.maximum((np.linalg.norm(p / flat, axis=-1) - 1) * .7 + .32 * noise(p, 1.1, 90 + i, 3, kind='lump') + .03 * noise(p, .25, 95 + i, 2), -.5 - p[..., 1])
+    f = lambda p, i=i, flat=flat: np.maximum((np.linalg.norm(p / flat, axis=-1) - 1) * .7 + .34 * noise(p, 1.1, 90 + i, 3, kind='lump') + .03 * noise(p, .25, 95 + i, 2), -.5 - p[..., 1])
     v, n, t = carve(f, (-2, -.6, -2), (2, 1.7, 2), .07, .018)
     moss = step(.2, .75, n[:, 1] + .45 * noise(v, .6, 98 + i, 3))
     c = np.stack([.4 + .6 * nooks(f, v, n, .7, 4), moss, 0 * moss, 0 * moss + 1], 1)
-    for j, off in enumerate((.02, .11)):
+    for j, off in enumerate((.075, .21, .42)):
         t2, v2, n2, c2 = thin_more(v, n, c, t, off)
         land.shape('stone%d_%d' % (i, j), v2, n2, t2, 'boulder', c2, kind=True)
-st = strew(NEAR - 20, 2.2, np.clip(.55 * step(w + 3, w, dr) * step(w - 3.5, w - 1, dr) + .10 * step(4, 9, d) * step(.15, .4, noise(q, 40, 67, 3)) + .45 * step(-60, -20, near_e) * (near_e < 6), 0, 1), 14, .8)
-big_ = at(step(-90, -20, near_e), st, NEAR)
+st = strew(NEAR - 20, 1.9, np.clip(.50 * step(w + 2, w - .5, dr) * step(w - 3.5, w - 1, dr) + .20 * step(w, w - 2, dr) * step(0, .3, line1(sr, 62, 47, 2)) + .95 * step(wb + 1.8, wb, db) * step(wb - 1.6, wb - .4, db) + .05 * step(4, 9, d) * step(.15, .4, noise(q, 40, 67, 3)) + .40 * step(-60, -20, near_e) * (near_e < 4), 0, 1)
+           * step(3, 5, np.hypot(q[..., 0] - BRIDGE[0], q[..., 1] - BRIDGE[1]) - 5), 14, .8, over=NEAR - 20)
+big_ = at(np.maximum(step(-90, -20, near_e), .62 * step(4.5, 1.5, db)), st, NEAR)
 sk = g.choice(3, len(st))
+# boulders that stand in the river, and the white water behind them (green/river.gdshader)
+fast = np.clip(.5 + 1.5 * line1(sr, 62, 47, 2), 0, 1)
+rocks = strew(NEAR - 20, 3.4, np.clip(.10 + .55 * fast * step(w + 1, w - 2, dr) + .35 * step(w + 1.5, w, dr) * step(w - 3, w - 1.5, dr), 0, 1) * (dr < w + 1.5) * step(8, 14, np.hypot(q[..., 0] - BRIDGE[0], q[..., 1] - BRIDGE[1])), 17, .55, over=NEAR - 20)
+rock_s = g.uniform(1.0, 2.1, len(rocks))
+rock_k = g.choice(3, len(rocks))
+al_ = -unit(np.gradient(RIVER, axis=0))
+wakes = np.zeros((N, N))
+for p_, s_ in zip(rocks, rock_s):
+    f_ = al_[np.linalg.norm(RIVER - p_, axis=1).argmin()]
+    c_ = np.round((p_ / NEAR + .5) * (N - 1)).astype(int)
+    b_ = slice(max(c_[1] - 40, 0), c_[1] + 41), slice(max(c_[0] - 40, 0), c_[0] + 41)
+    o_ = q[b_] - p_
+    u_, v_ = o_ @ f_, np.abs(o_ @ np.array([-f_[1], f_[0]]))
+    wakes[b_] = np.maximum(wakes[b_], np.exp(-(v_ / (.95 * s_ + .13 * np.maximum(u_, 0))) ** 4) * step(-1.5 * s_, -.8 * s_, u_) * np.exp(-np.maximum(u_, 0) / (3.2 * s_)))
+land.picture('wakes.png', (np.clip(wakes, 0, 1) * 255 + .5).astype(np.uint8))
+st, sk = np.concatenate([st, rocks]), np.concatenate([sk, rock_k])
+stone_size = np.concatenate([g.uniform(.25, .95, len(big_)) * (1 + 2.4 * big_ * g.random(len(big_))), rock_s])
 for i in range(3):
     j = sk == i
-    land.crowd('stone%d' % i, up(st[j]) - [0, .08, 0], [['stone%d_0' % i], ['stone%d_1' % i]], [20, 170], g.uniform(.25, .95, j.sum()) * (1 + 2.2 * big_[j] * g.random(j.sum())), seed=20 + i, cell=32)
+    land.crowd('stone%d' % i, up(st[j], .08), [['stone%d_0' % i], ['stone%d_1' % i], ['stone%d_2' % i]], [5, 26, 130], stone_size[j], seed=20 + i, cell=16)
 
 
-def laid(seed, long=3.):
-    """three metres of a wall of loose stones, laid without mortar"""
-    g = np.random.default_rng(seed)
-    b_ = []
-    y, row = -.12, 0
-    while y < .86:
-        tall = g.uniform(.13, .21)
-        for s_ in (-1, 1):
-            x_ = -long / 2 - g.uniform(0, .2)
-            while x_ < long / 2:
-                ww = g.uniform(.18, .46)
-                b_.append(((x_ + ww / 2, y + tall / 2, s_ * (.17 - .07 * y)), (ww / 2 - .012, tall / 2 - .006, .155 - .04 * y), g.normal(0, .10, 3)))
-                x_ += ww
-        y += tall
-    for i in range(int(long / .3)):                            # flat ones on top, on their edges
-        b_.append(((-long / 2 + .15 + i * .3 + g.normal(0, .03), y + .08, g.normal(0, .02)), (.13, .13 * g.uniform(.8, 1.3), .23), g.normal(0, .16, 3)))
-
+def stones_laid(b_, lo, hi, seed, cell, less=None):
+    """single stones, each a round-edged block (middle, half its size, how it is turned), melted into one skin"""
     def f(p):
         o = np.full(p.shape[:-1], 9.)
         w_ = .022 * noise(p, .22, seed, 2)
@@ -360,19 +411,45 @@ def laid(seed, long=3.):
             k_ = np.abs(q_) - (np.array(r) - .045)
             o[m_] = np.minimum(o[m_], np.linalg.norm(np.maximum(k_, 0), axis=-1) + np.minimum(k_.max(-1), 0) - .045)
         return o + w_
-    v, n, t = carve(f, (-long / 2 - .1, -.15, -.45), (long / 2 + .1, 1.3, .45), .038, .010)
+    v, n, t = carve(f, lo, hi, cell, .012)
     moss = step(.35, .8, n[:, 1] + .5 * noise(v, .5, seed, 3)) * .9
     return v, n, np.stack([.30 + .70 * nooks(f, v, n, .22, 4), moss, 0 * moss, 0 * moss + 1], 1), t
 
 
+@grow.kept
+def laid(seed, long=3.):
+    """three metres of a wall of loose stones"""
+    g = np.random.default_rng(seed)
+    b_ = []
+    y = -.12
+    while y < .86:
+        tall = g.uniform(.13, .23)
+        for s_ in (-1, 1):
+            x_ = -long / 2 - g.uniform(0, .2)
+            while x_ < long / 2:
+                ww = g.uniform(.20, .55)
+                b_.append(((x_ + ww / 2, y + tall / 2, s_ * (.17 - .07 * y)), (ww / 2 - .012, tall / 2 - .006, .155 - .04 * y), g.normal(0, .10, 3)))
+                x_ += ww
+        y += tall
+    for i in range(int(long / .3)):                            # flat ones on top, on their edges
+        b_.append(((-long / 2 + .15 + i * .3 + g.normal(0, .03), y + .08, g.normal(0, .02)), (.13, .13 * g.uniform(.8, 1.3), .23), g.normal(0, .16, 3)))
+    return stones_laid(b_, (-long / 2 - .1, -.15, -.45), (long / 2 + .1, 1.3, .45), seed, .04)
+
+
 for i in range(2):
     v, n, c, t = laid(300 + i)
-    for j, off in enumerate((.012, .045)):
+    for j, off in enumerate((.055, .085)):
         t2, v2, n2, c2 = thin_more(v, n, c, t, off)
         land.shape('laid%d_%d' % (i, j), v2, n2, t2, 'laid', c2, kind=True)
-wp, wy, wl = [], [], []
+    x_ = np.linspace(-1.52, 1.52, 7)                          # from afar only its uneven back is left
+    top_ = np.array([1.02 + .07 * np.sin(k_ * 2.1 + i * 3) for k_ in range(6)] + [1.02 + .07 * np.sin(i * 3)])
+    v = np.concatenate([np.stack([x_, 0 * x_ + (y_ if y_ < 0 else top_), 0 * x_ + z_], 1) for y_, z_ in ((-.15, .36), (1, .22), (1, -.22), (-.15, -.36))])
+    n = np.repeat(unit(np.array([[0, .15, 1.], [0, .9, .7], [0, .9, -.7], [0, .15, -1.]])), 7, axis=0)
+    k_ = np.concatenate([np.arange(6) + 7 * r_ for r_ in range(3)])
+    land.shape('laid%d_2' % i, v, n, np.concatenate([np.stack([k_, k_ + 1, k_ + 8], 1), np.stack([k_, k_ + 8, k_ + 7], 1)]), 'laid', np.repeat([[.7, .2, 0, 1], [1, .6, 0, 1], [1, .6, 0, 1], [.7, .2, 0, 1.]], 7, axis=0), kind=True)
+wp, wy = [], []
 al = unit(np.gradient(WAY, axis=0))
-for a_, b_, s_ in ((6, 128, -1), (150, 236, 1), (262, 360, -1)):
+for a_, b_, s_ in ((4, 96, -1), (128, 196, 1)):
     for m in np.arange(a_, b_, 2.86):
         i = int(m)
         c = WAY[i] + s_ * 3.5 * np.array([-al[i, 1], al[i, 0]])
@@ -381,32 +458,96 @@ for a_, b_, s_ in ((6, 128, -1), (150, 236, 1), (262, 360, -1)):
 wp, wy = np.array(wp), np.array(wy)
 e1 = np.stack([np.cos(wy), -np.sin(wy)], 1)
 rise = (at(near, wp + e1, NEAR) - at(near, wp - e1, NEAR)) / 2
-feet_ = up(wp) - [0, .04, 0]
-half = g.random(len(wp)) < .5
+half_ = g.random(len(wp)) < .5
 for i in range(2):
-    j = half == bool(i)
-    land.crowd('laid%d' % i, feet_[j], [['laid%d_0' % i], ['laid%d_1' % i]], [24, 160], 1., wy[j], seed=61 + i, cell=32, rise=rise[j])
+    j = half_ == bool(i)
+    land.crowd('laid%d' % i, up(wp[j], .04), [['laid%d_0' % i], ['laid%d_1' % i], ['laid%d_2' % i]], [7, 26, 260], 1., wy[j], seed=61 + i, cell=16, rise=rise[j])
+
+
+SPAN, WIDE = 7.6, 1.75
+
+
+@grow.kept
+def bridge():
+    """one arch of old stones over the river, humped, with low sides: x along the way, z across it, 0 at the water"""
+    g = np.random.default_rng(9)
+    R, cy = 8.6, -4.6                                          # the arch is a piece of a circle
+    road = lambda x_: 4.85 - 2.55 * (np.abs(x_) / 11.5) ** 1.7
+    b_ = []
+
+    def arch(p):
+        return np.hypot(p[..., 0], p[..., 1] - cy) - R
+
+    def f(p):
+        x_, y_, z_ = p[..., 0], p[..., 1], p[..., 2]
+        a = np.arctan2(x_, y_ - cy)
+        ring = arch(p)
+        side_ = np.abs(z_) - (WIDE + .32)
+        body = np.maximum(np.maximum(side_, y_ - road(x_)), -ring)
+        # courses of stones in the sides, wedge stones round the arch
+        course = np.floor(y_ / .40)
+        off = (course % 2) * .37 + .2 * np.sin(course * 5.1)
+        u_ = (x_ + off) / (.78 + .10 * np.sin(course * 3.7))
+        joint = np.minimum(np.abs(u_ - np.round(u_)) * .78, np.abs(y_ / .40 - np.round(y_ / .40)) * .40)
+        wedge = a * (R + .3) / .44
+        jw = np.minimum(np.abs(wedge - np.round(wedge)) * .44, np.abs(ring - .72))
+        inring = ring < .72
+        lucky = np.where(inring, np.sin(np.floor(wedge + .5) * 12.9) * .035 - .05, np.sin(np.floor(u_ + .5) * 7.3 + course * 11.1) * .045)
+        cutin = .075 * np.exp(-(np.where(inring, jw, joint) / .045) ** 2)
+        body = body + (lucky + cutin) * step(-.5, -.05, side_ - .0)
+        para = np.maximum(np.maximum(np.abs(np.abs(z_) - (WIDE + .10)) - .21, y_ - road(x_) - .62 - .05 * np.sin(np.floor(x_ / .85) * 9.1)), road(x_) - .3 - y_)
+        gapj = .05 * np.exp(-((x_ / .85 - np.round(x_ / .85)) * .85 / .045) ** 2)
+        para = np.maximum(para + gapj, np.abs(x_) - 9.4)
+        return np.minimum(body, para) + .035 * noise(p, .5, 55, 3) + .06 * noise(p, 1.7, 56, 2)
+    v, n, t = carve(f, (-11.5, -1.6, -2.4), (11.5, 5.8, 2.4), .085, .022)
+    way = step(1.95, 1.6, np.abs(v[:, 2])) * step(.6, .8, n[:, 1])
+    moss = np.clip(step(.30, .85, n[:, 1] + .6 * noise(v, .7, 57, 3)) + .8 * step(.12, .5, noise(v * [1, .6, 1], 1.5, 58, 3) - .1 * v[:, 1] + .15), 0, 1)
+    c = np.stack([.28 + .72 * nooks(f, v, n, .5, 4), moss * (1 - .8 * way), way * .9, np.zeros(len(v))], 1)
+    return v, n, c, t
+
+
+v, n, c, t = bridge()
+i = int(np.linalg.norm(WAY - BRIDGE, axis=1).argmin())
+f_ = unit(WAY[i + 4] - WAY[i - 4])
+m = np.array([[f_[0], 0, -f_[1]], [0, 1, 0], [f_[1], 0, f_[0]]])
+t2, v2, n2, c2 = thin_more(v, n, c, t, .075)
+uv2 = np.array(v2[:, :2])                                     # the shader lays its stones by these
+v2, n2 = v2 @ m.T, n2 @ m.T
+sink = -1.75 + .85
+v2 = v2 + [BRIDGE[0], sink, BRIDGE[1]]
+c2 = np.array(c2, float)
+c2[:, 3] = np.clip(v2[:, 1] - at(near, v2[:, [0, 2]], NEAR), 0, 120) / 120
+land.shape('bridge', v2, n2, t2, 'bridge', c2, uv2)
+deck = lambda s_: 4.85 - 2.55 * (np.abs(s_) / 11.5) ** 1.7 + sink
 say('things')
 
 # ------------------------------------------------------------ and write it all
 top_near = near.copy()
-ts = size * sizes[kind]
-stamp(top_near, near, NEAR, places, ts * .93, ts * np.where(kind > 2, .33, .86))
+crowned = top_near.copy()
+stamp(top_near, near, NEAR, places, size * sizes[kind] * .93, size * sizes[kind] * np.array([.86, .80, .72, .30, .34])[kind])
 stamp(top_near, near, NEAR, wp, np.full(len(wp), 1.1), np.full(len(wp), 2.2))
-top_far = far.copy()
-stamp(top_far, far, FAR, fp, fs * np.where(fk > 4, 17., sizes[fk] * .8), np.where(fk > 4, 24., 9.))
+stamp(top_near, near, NEAR, bp, np.full(len(bp), 1.4), np.full(len(bp), 2.2))
+along_, over_ = (q[..., 0] - BRIDGE[0]) * f_[0] + (q[..., 1] - BRIDGE[1]) * f_[1], -(q[..., 0] - BRIDGE[0]) * f_[1] + (q[..., 1] - BRIDGE[1]) * f_[0]
+covered = (np.abs(along_) < 10.5) & (np.abs(over_) < 2.0)
+top_near = np.where(covered, np.maximum(top_near, deck(along_)), top_near)
+walk = np.where((np.abs(along_) < 10.8) & (np.abs(over_) < 1.7), np.maximum(near, deck(along_)), near)      # where feet stand
+top_far = small.copy()
+stamp(top_far, far, FAR, fp, fs * of_(fk) * np.where(fk > 7, .5, .9), fs * of_(fk) * np.where(fk > 7, .8, .6))
 dist = np.maximum(np.hypot(x, z - 60) - 60, 40)
-hid = np.where((e > 14) & (e < 60), 6, 1)
-near_tol = np.clip(.022 + .0045 * np.maximum(d - 3, 0), .022, .5)
-land.ground(far, near, .0048 * dist * hid, near_tol * np.where(near_e > 16, 60, 1))
+tol = .015 * dist * np.where((e > 15) & (e < 70), 4, 1) * np.where(ndimage.minimum_filter(under, 9) < 4, 1, 12) * np.where(z < -1150, .45, 1)
+near_tol = np.clip(.045 + .003 * np.maximum(d - 3, 0), .045, .12) * (1 + 3 * step(-60, -20, near_e))      # grass and feet stand on the table, not on the triangles
+land.ground(np.where(hidden, floor_ - 3, far), np.where(near_e > 33, finer(floor_) - 1, near), tol, near_tol * np.where(near_e > 36, 60, 1), pieces=(5, 6))
 say('triangles', land.tris['near'], land.tris['far'])
-land.pictures(far, near, lies_far, lies_near, top_far, np.where(near_e > 13, np.maximum(top_near, finer(far)), top_near))
+under_ = ndimage.gaussian_filter((top_near > crowned + 2).astype(float), 5) * (1 - .8 * wood_near)      # under a tree that stands alone it is darker, not lighter
+land.pictures(far, near, lies_far, lies_near, top_far, np.where(near_e > 14, np.maximum(top_near, finer(small)), top_near), dark_near=(1 + .7 * wood_near) * (1 - .48 * under_))
 say('shade')
-clouds.puffs(land.file('puffs.png'), low=1300, high=2700, cover=.60, long=2300, flat=.9, seed=31, dense=.007)
+clouds.puffs(land.file('puffs.png'), low=1300, high=2700, cover=.55, long=2300, flat=.9, seed=34, dense=.007)
 land.png_import('puffs.png')
-clouds.horizon(land.file('horizon.png'), [(.92, .10, 6, .8), (.75, .075, 7, .7)], 25, 1.2)
+clouds.horizon(land.file('horizon.png'), [(.92, .016, 6, .8), (.75, .012, 7, .7)], 25, 1.2)
 land.png_import('horizon.png')
-land.told['water'] = 0.
-land.told['line'] = np.round(np.column_stack([WAY[:, 0], at(near, WAY, NEAR), WAY[:, 1]]), 2).tolist()
-land.save(near)
+land.told['boxes'] = {k_: [round(float(b_), 4) for b_ in v_] for k_, v_ in box.items()}
+land.told['tall'] = np.round(sizes, 2).tolist()              # the pictures of the near trees grow with them (green/tree.gdshader)
+land.told['falls'] = np.round(np.array(foots), 2).tolist()
+land.told['line'] = np.round(np.column_stack([WAY[:, 0], at(walk, WAY, NEAR), WAY[:, 1]]), 2).tolist()
+land.save(walk)
 say('done')

@@ -369,19 +369,31 @@ def shade_pictures(h, wide, blur=0., base=None, more=None):
     return np.dstack(k[:4]), np.dstack(k[4:])
 
 
+@njit(cache=True, parallel=True)
+def _sky(h, cell, rounds, ways):
+    n, m = h.shape
+    out = np.empty((n, m), np.float32)
+    for i in prange(n):
+        for j in range(m):
+            s = 0.
+            for k in range(ways):
+                a = 2 * np.pi * (k + .5) / ways
+                dy, dx = np.sin(a), np.cos(a)
+                t = 0.
+                for r in rounds:
+                    y, x = min(max(i + dy * r, 0.), n - 1.), min(max(j + dx * r, 0.), m - 1.)
+                    u, v = min(int(y), n - 2), min(int(x), m - 2)
+                    f, g = y - u, x - v
+                    q = (h[u, v] * (1 - g) + h[u, v + 1] * g) * (1 - f) + (h[u + 1, v] * (1 - g) + h[u + 1, v + 1] * g) * f
+                    t = max(t, (q - h[i, j]) / (r * cell))
+                s += 1 - t / np.sqrt(1 + t * t)
+            out[i, j] = s / ways
+    return out
+
+
 def sky_seen(h, wide, rounds=(1, 2, 4, 8, 16, 32), ways=8):
     """how much of the sky each point sees, 0 to 1"""
-    n = h.shape[0]
-    cell = wide / (n - 1)
-    out = np.zeros_like(h, np.float32)
-    for k in range(ways):
-        a = 2 * np.pi * (k + .5) / ways
-        t = np.zeros_like(h, np.float32)
-        for r in rounds:
-            q = ndimage.shift(h, (-np.sin(a) * r, -np.cos(a) * r), order=1, mode='nearest')
-            t = np.maximum(t, (q - h) / (r * cell))
-        out += 1 - t / np.sqrt(1 + t * t)
-    return out / ways
+    return _sky(np.asarray(h, float), wide / (h.shape[0] - 1), np.array(rounds, float), ways)
 
 
 def slope_picture(h, wide, seen):
@@ -437,14 +449,16 @@ def thin_more(v, n, c, t, off):
 
 
 # ------------------------------------------------------------ strewing
-def strew(wide, gap, how_many, seed, tries=1.):
-    """places (x, z) at least gap(p) metres apart (a number or a table), how_many: a table of 0 to 1 that says how likely something grows there"""
+def strew(wide, gap, how_many, seed, tries=1., over=None):
+    """places (x, z) at least gap(p) metres apart (a number or a table), how_many: a table of 0 to 1 that says how likely something grows there.
+    wide: how wide the square is that gets some, over: how wide the tables are (by itself NEAR or FAR, whichever `wide` fits into)"""
+    over = over or (NEAR if wide <= NEAR else max(FAR, wide))
     g = np.random.default_rng(seed)
     n = how_many.shape[0]
     least = float(np.min(gap))
     many = int(tries * (wide / least) ** 2)
     p = (g.random((many, 2)) - .5) * wide
-    ij = lambda q: np.clip(((q / wide + .5) * (n - 1)).round().astype(int), 0, n - 1)
+    ij = lambda q: np.clip(((q / over + .5) * (n - 1)).round().astype(int), 0, n - 1)
     k = ij(p)
     p = p[g.random(many) < how_many[k[:, 1], k[:, 0]]]
     k = ij(p)
