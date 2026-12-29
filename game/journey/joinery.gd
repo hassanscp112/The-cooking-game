@@ -105,9 +105,14 @@ func nail(at: Vector3, out: Vector3) -> void:
 	metal.rod(at, at + out.normalized() * 0.006, 0.011, 1.0, 6, 0.007)
 
 
-func show_on(node: Node3D, title := "Wood") -> MeshInstance3D:
+static func wood() -> ShaderMaterial:
 	if _wood == null:
 		light(null)
+	return _wood
+
+
+func show_on(node: Node3D, title := "Wood") -> MeshInstance3D:
+	wood()
 	var m := MeshInstance3D.new()
 	m.name = title
 	m.mesh = mesh()

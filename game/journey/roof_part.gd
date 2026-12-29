@@ -23,10 +23,14 @@ func hoop() -> bool:
 	return number() < 4
 
 
+## the same wood as the cart's. The cloth is still plain
+static func mat(i: int) -> Material:
+	return Joinery.wood() if i < 5 else Grey.mat()
+
+
 static func look(i: int) -> Mesh:
 	if not _meshes.has(KINDS[i]):
-		var g := Grey.new()
-		g.row = 3
+		var g := Joinery.new() if i < 5 else Grey.new()
 		match KINDS[i]:
 			"roof_hoop": JourneyRoof.hoop(g)
 			"roof_shelf": JourneyRoof.shelf(g)
@@ -41,7 +45,7 @@ func _dress() -> void:
 	card = Cards.all[kind].duplicate(true)
 	skin = MeshInstance3D.new()
 	skin.mesh = look(number())
-	skin.material_override = Grey.mat()
+	skin.material_override = mat(number())
 	add_child(skin)
 	if hoop():
 		var way := JourneyRoof.hoop_way()
