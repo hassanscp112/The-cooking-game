@@ -3,6 +3,7 @@ woven hurdles, the slabs over the brook. And the pictures of all that grows: ear
 import numpy as np
 from PIL import Image
 
+from landbuild import _cross
 from landkit import carve, nooks, noise, smin, step, unit
 from plants import Cards, Sheet, _line, seg
 
@@ -165,7 +166,7 @@ def stand_sheet():
     s.cell(0, 3, field_flowers([(116, 74, 128), (104, 66, 116)], (96, 108, 66), (84, 102, 56), .94, 4, 'ball', 1.3, 14))
     s.cell(1, 3, blades([(70, 94, 44), (58, 80, 40), (84, 106, 52)], 26, .74, .62, None, .40))
     s.cell(2, 3, field_flowers([(206, 192, 170), (196, 180, 156)], (92, 108, 60), (74, 98, 48), .86, 8, 'spike', .8, 18))
-    s.cell(3, 3, blades([(166, 144, 92), (148, 128, 80), (180, 158, 104)], 60, .34, .9, None, .48, foot=.7))
+    s.cell(3, 3, blades([(150, 130, 78), (132, 116, 68), (166, 146, 92), (138, 128, 74)], 42, .92, .30, None, .44, foot=.70))
     return s.done()
 
 
@@ -538,12 +539,19 @@ def haycock(seed, box):
         return o + .13 * noise(q, .42, seed, 3, kind='lump') + .04 * noise(q, .12, seed + 4, 2)
     v, n, t = carve(f, (-2, -.15, -2), (2, 2., 2), .09, .02)
     c = np.stack([(.42 + .58 * nooks(f, v, n, .5, 4)) * (.62 + .38 * step(0, .8, v[:, 1])), 0 * v[:, 0], 0 * v[:, 0], 0 * v[:, 0] + 1], 1)
-    k = Cards()
-    for i in g.choice(len(v), 60):
-        d = unit(n[i] * [1, .5, 1])
-        e = unit(np.cross([0, 1, 0], d) + g.normal(0, .2, 3))
-        s = g.uniform(.22, .42)
-        k.hang(v[i] + d * .03 + [0, .06, 0], e * s, unit(d * .55 - [0, 1, 0]) * s * 1.4, box, face=unit(n[i] + [0, .4, 0]), col=(.75, .3, 0, 1), top=(.8, 0, 0, 1))
+    k, lie = Cards(), []
+    side = np.flatnonzero((v[:, 1] > .42) & (n[:, 1] < .80) & (n[:, 1] > -.2))
+    for i in g.permutation(side)[:900]:                        # long straws that hang down over one another, like thatch
+        d = unit(n[i] * [1, 0, 1])
+        e = unit(np.cross([0, 1, 0], d) + g.normal(0, .08, 3))
+        s = g.uniform(.26, .40)
+        at = v[i] - n[i] * .03                                 # rooted in the heap, only the ends hang free
+        one = (at - e * s)[[0, 2]], (at + e * s)[[0, 2]]
+        if len(lie) >= 60 or any(_cross(*one, *o, 0.) for o in lie):      # no wisp goes across another, seen from above
+            continue
+        lie.append(one)
+        fall = unit(d * g.uniform(.30, .55) - [0, 1, 0])
+        k.add(at, e * s, fall * min(s * g.uniform(1.2, 1.7), at[1] - .04), box, face=unit(n[i] + [0, .3, 0]), col=(.72, .5, 0, 1), top=(.80, 0, 0, 1))
     return dict(v=v, n=n, c=c, t=t, leaves=k.got())
 
 

@@ -33,6 +33,12 @@ float h1(vec2 p) {
 	return fract((q.x + q.y) * q.z);
 }
 
+/// which way the plants of a place stand: the same for neighbours, turning slowly over the field like grain that was drilled or combed by the wind. Never at random: cards that go
+/// through each other steeply are a cross for whoever looks down on them
+float combed(vec2 p) {
+	return 1.2 * sin(p.x * 0.055 + 1.4 * sin(p.y * 0.019)) + 1.2 * sin(p.y * 0.063 + 1.1 * sin(p.x * 0.023) + 2.0);
+}
+
 void vertex() {
 	vec3 eye = CAMERA_POSITION_WORLD;
 	vec3 f = -INV_VIEW_MATRIX[2].xyz;
@@ -46,15 +52,19 @@ void vertex() {
 	vec4 s = stand[id];
 	vec4 m = textureLod(lies, uv, 0.0);
 	vec2 off = abs(foot - mid) / (many * gap * 0.5);
-	float d = distance(foot, eye.xz);
+	float y = textureLod(high, (foot / NEAR_WIDE * 1024.0 + 512.5) / 1025.0, 0.0).r;
+	float d = length(vec2(distance(foot, eye.xz), max(eye.y - y - s.x, 0.0)));       // none stands in the eye, but whoever looks down from above sees them all
 	float stays = smoothstep(1.0, 0.82, max(off.x, off.y)) * (from > 0.0 ? smoothstep(from, from + 4.0, d) : smoothstep(0.3, 1.5, d));
 	float cover = s.z * (1.0 - smoothstep(0.30, 0.55, m.r)) * (1.0 - smoothstep(0.35, 0.6, m.g)) * (1.0 - 0.8 * m.a);
 	float n = textureLod(gusts, foot * 0.031 + 0.17, 0.0).r;                    // flowers of a kind keep together
 	float n2 = textureLod(gusts, foot * 0.047 + 0.61, 0.0).r;
 	vec4 l = looks[id];
-	float bloom = step(luck.z, s.w * mix(0.25, 1.9, smoothstep(0.40, 0.62, n)));
-	float pic = bloom > 0.5 ? (n2 + (luck.w - 0.5) * 0.10 > 0.5 ? l.z : l.w) : (luck.w > 0.5 ? l.x : l.y);
-	float a = luck.w * 6.28318 + VERTEX.z * 1.45;
+	vec2 own = vec2(h1(cell + 113.0 + VERTEX.z * 37.0), h1(cell + 307.0 + VERTEX.z * 53.0));       // each card its own picture: twice the same one behind itself makes columns of flowers
+	float bloom = step(own.x, s.w * mix(0.25, 1.9, smoothstep(0.40, 0.62, n)));
+	float pic = bloom > 0.5 ? (n2 + (own.y - 0.5) * 0.10 > 0.5 ? l.z : l.w) : (own.y > 0.5 ? l.x : l.y);
+	// for whoever looks down on them at most 26 degrees between two. Across the field that would leave a parting wherever one looks along the rows: there each plant opens like a book
+	float across = smoothstep(1.2, 3.0, distance(foot, eye.xz) / max(eye.y - y - s.x, 0.3));
+	float a = combed(foot) + (luck.w - 0.5) * mix(0.24, from > 0.0 ? 3.14 : 0.9, across) + (VERTEX.z - 0.5) * mix(0.22, 1.5, across);
 	vec2 along = vec2(cos(a), sin(a));
 	float grown = (0.78 + 0.44 * fract(luck.x * 7.3 + luck.y)) * (0.80 + 0.36 * n) * stays;
 	tall = s.x * grown;
@@ -62,7 +72,6 @@ void vertex() {
 		VERTEX = vec3(0.0, -900.0, 0.0);
 		at = VERTEX;
 	} else {
-		float y = textureLod(high, (foot / NEAR_WIDE * 1024.0 + 512.5) / 1025.0, 0.0).r;
 		vec2 p = foot + along * VERTEX.x * s.y * 0.5 * broad + vec2(-along.y, along.x) * VERTEX.z * 0.12;
 		float g = gust(foot);
 		float t = TIME * 2.1 + foot.x * 1.3 + foot.y * 0.9;
@@ -75,6 +84,7 @@ void vertex() {
 	vec3 fc = textureLod(faces, uv, 0.0).rgb;
 	open = fc.b;
 	up = UV.y;
+	UV.x = fract(own.y * 7.0) > 0.5 ? 1.0 - UV.x : UV.x;
 	UV = (vec2(mod(pic, cells.x), floor(pic / cells.x)) + mix(vec2(0.5 / 128.0), vec2(127.5 / 128.0), vec2(UV.x, 1.0 - UV.y))) / cells;
 }
 
