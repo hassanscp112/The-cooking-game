@@ -49,14 +49,14 @@ func frame(_dt: float, drag: Vector2) -> Transform3D:
 		_go(1)
 	elif not _did and _way > PULL:
 		_go(-1)
-	p.origin += t.cart.global_basis.x * (-clampf(_way, 0.0, 0.14) * 1.4) + Vector3.UP * clampf(-_way, 0.0, 0.1)
+	p.origin += t.cart.global_basis.x * (-clampf(_way, 0.0, 0.14) * 1.4) + Vector3.UP * clampf(-_way, 0.0, 0.1) * 0.5
 	return p
 
 
 func left(_dt: float) -> Variant:
 	var t := _travel()
 	var p := t.rein_place(f.other().side)
-	p.origin += t.cart.global_basis.x * (-clampf(_way, 0.0, 0.14) * 1.4) + Vector3.UP * clampf(-_way, 0.0, 0.1)
+	p.origin += t.cart.global_basis.x * (-clampf(_way, 0.0, 0.14) * 1.4) + Vector3.UP * clampf(-_way, 0.0, 0.1) * 0.5
 	return p
 
 

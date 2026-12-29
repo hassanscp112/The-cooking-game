@@ -167,72 +167,154 @@ func _fire_film() -> void:
 	print("END ", Engine.get_process_frames())
 
 
+## to a piece of the roof that lies there, and one click takes it with both hands. `from`: where one stands for that
+func take_part(kind: String) -> void:
+	var it: RoofPart = null
+	for o in j.parts():
+		if o.kind == kind and (it == null or o.global_position.y > it.global_position.y):
+			it = o
+	var out := Journey.roof_stands()
+	var m := out * Vector3(0.58, 0.05, 0.90) if it.hoop() else it.global_transform * it.shapes_middle()
+	await walk(flat(out * (Vector3(1.38, 0, 0.85) if it.hoop() else Vector3(0.1, 0, -1.25))), m)
+	await wait(0.12)
+	await hold(0.05)
+	await wait(0.55)
+	await calm()
+	if it.holders.is_empty():
+		print("NOT TAKEN ", kind, " ", f.over, " ", job(), " ", f._hit.get("position"), m)
+
+
+func put_part(p: Vector3, from: Vector2) -> void:
+	await walk(from, p)
+	await wait(0.25)
+	if job() != "journey_roof.gd":
+		print("NOWHERE ", job(), " ", f._hit.get("position"), p)
+	await hold(0.05)
+	await wait(1.5)
+	await calm()
+
+
 func _roof_film() -> void:
 	await _start()
 	var day: Day = k.get_node("Day")
 	j.unpack({fire = {stones = 2, kindled = true, glow = 1.0, blown = 1.0, burns = true, poles = 1.0}})
 	h.start()
-	p().bring(["garlic", "potato", "parsley", "lemon", "tomato", "beetroot", "chili"])
+	p().bring(["garlic", "potato", "parsley", "lemon", "tomato", "beetroot", "chili", "dill"])
 	e.coins = 64
 	e.purse.tell(64)
 	day.set_to(16.6, 2)
-	look_was = Vector3(0.4, 0.9, -1.0)
-	c.place = Vector2(2.6, -5.0)
-	await go(Vector2(2.0, -4.2), Vector3(0.4, 0.9, -0.2), 2.6)
-	await wait(0.8)
+	look_was = Vector3(0.4, 0.9, 1.0)
+	c.place = Vector2(-1.4, 4.4)
+	await go(Vector2(-1.9, 3.7), Vector3(-0.2, 0.95, 0.0), 2.4)      # an open cart in the rain
+	await wait(0.5)
+	var tr := k.get_node("Travel")
+	for deed: Array in [["lay", tr.poles.id, "stand", 0.0], ["open", 1.0], ["lay", tr.pot.id, "chain", 0.0]]:
+		if tr.poles.id and j.fire.poles < 1.0 or deed[0] != "open" and not j.fire.up:
+			tr.act(deed[0], deed.slice(1))
+			await wait(0.3)
 	e.gifts.bring(0, "roof")                                 # somebody comes down the road with it
 	g.call_one("roof")
 	await wait(0.1)
 	var t: Traveler = g.who.values()[0]
-	var at_ := e.gifts.spot(0).origin
-	print("CUT FROM ", Engine.get_process_frames())
-	while t.global_position.distance_to(at_) > 5.5:
-		RenderingServer.render_loop_enabled = false          # the long way there isn't in the film
+	var out := e.gifts.stands("roof")
+	mark("cut")
+	RenderingServer.render_loop_enabled = false              # meanwhile the cook fetches the jar with the coins, and the long way isn't in the film
+	var jar := e.purse.jar
+	c.place = Vector2(jar.global_position.x, 1.35)
+	await wait(0.2)
+	f.look_to(jar.global_position + Vector3.UP * 0.08)
+	await wait(0.2)
+	await hold(0.05)
+	await wait(0.8)
+	print("JAR ", f.hand().held)
+	while t.global_position.distance_to(out.origin) > 6.0:
 		await get_tree().process_frame
 	RenderingServer.render_loop_enabled = true
-	print("CUT TO ", Engine.get_process_frames())
-	c.place = Vector2(at_.x + 1.9, at_.z - 2.3)
+	mark("comes")
+	c.place = Vector2(-2.0, 0.95)
 	var secs := 0.0
 	while e.gifts.slots[0].how == "comes" and secs < 15.0:
 		await get_tree().process_frame
 		secs += get_process_delta_time()
-		look_was = t.global_position + Vector3.UP * 0.95
+		look_was = t.global_position + Vector3.UP * 0.85
 		f.look_to(look_was)
 	await wait(1.0)
-	var m := e.gifts.spot(0) * Vector3(0, 0.25, 0)
-	await go(Vector2(m.x + 0.2, m.z - 1.6), m + Vector3.UP * 0.2, 1.1)
-	for n in 12:
-		e.gifts._in_bowl(0, 5)
-		await wait(0.12)
-	await wait(0.9)
-	await go(Vector2(m.x, m.z - 1.1), m, 0.6)
+	mark("pays")
+	await walk(flat(out * Vector3(0.25, 0, -1.55)), out * Vector3(0.1, 0.45, -0.2))
+	await go(c.place, e.gifts.bowl_at(0) + Vector3.UP * 0.05, 0.5)
+	await wait(0.2)
+	print("PAY ", job())
+	f.grip = true
+	var n := 0
+	while e.gifts.left(0) > 0 and n < 200:
+		await get_tree().process_frame
+		n += 1
+	f.grip = false
+	await wait(0.7)
+	mark("paid")
+	await walk(Vector2(jar.home.origin.x, 1.35), jar.home.origin)
+	await hold(0.05)
+	await wait(0.6)
+	print("JAR ", jar.holders, " ", jar.global_position, " ", jar.home.origin)
+	mark("rope")
+	await walk(flat(out * Vector3(0, 0, -1.25)), out * Vector3(0, 0.40, -0.35))
 	await wait(0.2)
 	await hold(0.05)                                         # the rope
-	await wait(1.1)
-	await go(Vector2(m.x, m.z - 1.0), e.gifts.spot(0) * Vector3(0, 0.15, 0), 0.4)
+	await wait(0.15)
+	await go(flat(out * Vector3(0.3, 0, -1.7)), out * Vector3(0, 0.5, 0.5), 0.5)
+	await wait(1.6)
+	for i in 4:
+		mark("hoop %d" % (i + 1))
+		await take_part("roof_hoop")
+		var x := JourneyRoof.HOOPS[3 - i]
+		await put_part(Vector3(x, 1.5, 0.42), Vector2(x - 0.1, 1.42))
+	mark("cloth")
+	await take_part("roof_cloth")
+	await put_part(Vector3(0.0, 1.5, 0.42), Vector2(0.0, 1.38))
+	await go(Vector2(0.0, 1.05), Vector3(0.0, 2.05, 0.45), 0.5)
 	await wait(0.2)
-	await hold(0.05)
-	await wait(0.9)
-	await go(Vector2(-3.6, 5.0), Vector3(0, 1.3, 0), 1.9)
-	await wait(0.6)
-	await go(Vector2(-0.3, 2.3), Vector3(0, 1.4, 0), 1.5)
-	await go(Vector2(0.0, 1.45), Vector3(0.1, 1.05, 0.1), 0.6)
-	await wait(0.3)
-	await hold(0.05)
-	await wait(0.35)
-	await go(Vector2(0.4, 3.3), Vector3(0, 1.6, 0), 0.6)
-	await wait(2.6)
-	await go(Vector2(3.3, 0.6), Vector3(0, 1.7, -0.2), 0.9)
-	await go(Vector2(2.9, -2.6), Vector3(0, 1.7, -0.2), 0.9)
-	await go(Vector2(0.1, -1.9), Vector3(0.1, 2.1, -0.75), 0.9)
-	await wait(0.3)
 	f.grip = true
-	await wait(0.3)
-	await drag(Vector2(0, 0.95), 1.6)
+	await wait(0.2)
+	await drag(Vector2(0, 0.24), 0.8)
+	await wait(0.15)
+	await drag(Vector2(0, 0.60), 1.3)
 	f.grip = false
 	await wait(0.6)
-	await go(Vector2(0.4, -4.3), Vector3(0.0, 1.5, 0), 1.2)
-	await wait(1.0)
-	await go(Vector2(3.4, -5.4), Vector3(-0.3, 1.2, -0.6), 2.2)
-	await wait(1.5)
+	mark("shelf")
+	await take_part("roof_shelf")
+	await put_part(Vector3(JourneyRoof.RACK.x + 0.09, 1.1, 0.6), Vector2(JourneyRoof.RACK.x, 1.65))
+	await wait(0.3)
+	mark("crates")
+	while j.ground:
+		var o: Vector3 = p().crate(j.ground.keys()[0]).position
+		await walk(Vector2(o.x + 0.1, o.z + 1.0), o)
+		await wait(0.2)
+		await hold(0.5)
+		await wait(1.7)
+		await calm()
+	mark("done")
+	await go(Vector2(-2.0, 3.4), Vector3(-0.3, 1.5, 0), 1.2)
+	await go(Vector2(1.6, 4.4), Vector3(-0.3, 1.4, 0), 2.6)
+	await wait(1.2)
+	for hour: Array in [["morning", 9.2, 6], ["night", 22.3, 6]]:       # the cloth from near by: dry in the sun, and in the light of the fire
+		RenderingServer.render_loop_enabled = false
+		day.set_to(hour[1], hour[2])
+		Linen.soak(0.0)
+		c.place = Vector2(2.9, 3.6)
+		look_was = Vector3(0.2, 1.7, 0.0)
+		await go(c.place, look_was, 0.3)
+		await wait(4.0)
+		RenderingServer.render_loop_enabled = true
+		mark(hour[0])
+		await go(Vector2(1.7, 1.75), Vector3(0.6, 2.05, 0.2), 2.4)
+		await go(Vector2(0.4, 1.6), Vector3(-0.7, 2.1, 0.1), 1.8)
+		await wait(0.4)
+		RenderingServer.render_loop_enabled = false
+		c.place = Vector2(-0.9, -1.75)
+		await go(c.place, Vector3(-0.2, 2.2, -0.3), 0.2)
+		RenderingServer.render_loop_enabled = true
+		mark(hour[0] + " inside")
+		await go(Vector2(0.5, -1.65), Vector3(-0.1, 2.3, 0.0), 2.4)
+		await go(Vector2(0.5, -1.65), Vector3(0.0, 1.3, 0.6), 1.2)
+		await wait(0.5)
 	print("END ", Engine.get_process_frames())

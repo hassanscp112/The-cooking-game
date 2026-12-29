@@ -277,7 +277,7 @@ func _travel(dt: float) -> void:
 
 
 func _step(dt: float) -> void:
-	var v := maxf(speed, absf(_turning) * 0.55)
+	var v := maxf(absf(speed), absf(_turning) * 0.55)         # it steps back, too, see travel/travel.gd
 	_trot = move_toward(_trot, smoothstep(TROTS.x, TROTS.y, speed), dt * 2.5)
 	var secs := (0.52 + 0.40 * v) / maxf(v, 0.18)             # one whole stride
 	var moving := v > 0.06
@@ -324,10 +324,10 @@ func _step(dt: float) -> void:
 				f.at = to
 				f.high = 0.0
 				f.roll = 0.0
-				stepped.emit(n, clampf(0.4 + speed * 0.5, 0.3, 1.0))
+				stepped.emit(n, clampf(0.4 + absf(speed) * 0.5, 0.3, 1.0))
 		elif moving:                                         # the heel comes up before the whole hoof does
 			var late := smoothstep(0.72, 1.0, p)
-			f.roll = -(0.42 if n < 2 else 0.62) * late * minf(1.0, speed)
+			f.roll = -(0.42 if n < 2 else 0.62) * late * minf(1.0, absf(speed))
 		else:
 			f.roll = move_toward(f.roll, -0.62 * _slack[n], dt * 1.4)
 
@@ -335,10 +335,10 @@ func _step(dt: float) -> void:
 func _idle(dt: float) -> void:
 	if _paw > 0.0:
 		var was := _paw
-		_paw = maxf(0.0, _paw - dt * 1.25) if speed < 0.05 else 0.0
+		_paw = maxf(0.0, _paw - dt * 1.25) if absf(speed) < 0.05 else 0.0
 		if fposmod(was, 1.0) > 0.64 and fposmod(_paw, 1.0) <= 0.64:
 			stepped.emit(1, 0.8)
-	var still := not walking() and speed < 0.05
+	var still := not walking() and absf(speed) < 0.05
 	_rested -= dt
 	if not still:
 		_rested = maxf(_rested, 1.5)
@@ -362,7 +362,7 @@ func _idle(dt: float) -> void:
 
 
 func _trunk(dt: float) -> void:
-	var go := clampf(speed / 0.9, 0.0, 1.0)
+	var go := clampf(absf(speed) / 0.9, 0.0, 1.0)
 	var w := TAU * _beat
 	var mean := 0.0
 	var h: Array[float] = []
@@ -397,7 +397,7 @@ func _trunk(dt: float) -> void:
 
 
 func _look(dt: float) -> void:
-	var go := clampf(speed / 0.9, 0.0, 1.0)
+	var go := clampf(absf(speed) / 0.9, 0.0, 1.0)
 	_low.follow(low, dt)
 	var l: float = _low.now
 	var there: Variant = nose.call() if nose.is_valid() else null              # it stretches: a little lower or higher, a little further, until it is there

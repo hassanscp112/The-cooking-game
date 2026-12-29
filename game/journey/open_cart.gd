@@ -1,26 +1,27 @@
 class_name OpenCart
 extends Node3D
-## The first cart of a journey, in grey: a flat bed on four wheels, sides that fold down, a back board that becomes the cutting table.
+## The first cart of a journey: a flat bed on four wheels, sides that fold down, a back board that is the cutting table. Out of dark wood and iron, see joinery.gd.
 ## Its zero is on the ground in the middle between the wheels, +x is where the horse goes. Whoever moves it moves this node.
 ##   Wheel_1 .. Wheel_4   zero on the axle, they turn round z          Shafts   zero at the hinge
-##   Side_l, Side_r, Tail zero at the hinge                            Seat_1 .. Seat_4, Reins, Pull, Wedge   empty: where something belongs
+##   Side_l, Side_r, Tail zero at the hinge                            Pull, Wedge   empty: where something belongs
 ##   parked(1.0)          1: it stands and is a kitchen, 0: everything folded up for the road
 ##   sag(0.7)             how full it is: the wheels lean out, and a pan hangs from it and swings
 ##   places()             where things lie on it, by itself
 
 const TOP := 1.0                             # like every other place one works at, see Kitchen.TOP
-const HALF := Vector2(1.60, 0.58)
-const PARKED := Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.17))      # so that its front edge is where the travelers' slips hang
-const TAIL := Vector2(0.50, 0.34)            # half of the back board: along it, and how far it reaches out
+const HALF := Vector2(1.72, 0.70)            # as long as the food cart that comes later, and wide (Hassan, 2026-12-29: "not longer but a bit wider / in a realstic way")
+const EDGE := 0.41                           # so far to the road its front edge is as long as it is parked: there the travelers' slips hang
+const PARKED := Transform3D(Basis.IDENTITY, Vector3(0, 0, EDGE - HALF.y))
+const TAIL := Vector2(0.62, 0.34)            # half of the back board: along it, and how far it reaches out
 const WHEEL := 0.42                          # half as high as a wheel
-const AXLES := 0.98
-const TRACK := 0.69
+const AXLES := 1.05
+const TRACK := 0.60                          # the wheels run under the edge of the bed, so that legs can hang over it
 const TIP := Vector3(2.985, 0.05, 0.372)     # where the horse's collar holds the shafts, from their hinge
 const LIES := 0.245                          # radians they hang down when their ends lie on the ground
 
-## where crates stand on it: x and z by the middle of the bed. The first four belong to what a journey begins with. Between them stands the little tray with salt and spoon, where it has its place on the food cart too
-const CRATES: Array[Vector2] = [Vector2(-1.31, -0.39), Vector2(-0.96, -0.39), Vector2(-0.61, -0.39), Vector2(-0.26, -0.39),
-	Vector2(0.53, -0.39), Vector2(0.88, -0.39), Vector2(1.23, -0.39), Vector2(-0.87, 0.02), Vector2(-0.52, 0.02), Vector2(-0.17, 0.02)]
+## where crates stand on it: x and z by the middle of the bed. The first four belong to what a journey begins with
+const CRATES: Array[Vector2] = [Vector2(-0.99, -0.51), Vector2(-0.64, -0.51), Vector2(-0.29, -0.51), Vector2(0.06, -0.51),
+	Vector2(0.41, -0.51), Vector2(0.76, -0.51), Vector2(1.11, -0.51), Vector2(-0.99, -0.10), Vector2(-0.64, -0.10), Vector2(-0.29, -0.10)]
 
 var wheels: Array[Node3D] = []
 var _pan := Node3D.new()
@@ -30,11 +31,17 @@ var _t := 0.0
 
 func _init() -> void:
 	name = "Open_Cart"
-	var g := Grey.new()
+	var g := Joinery.new()
 	for i in 6:                                              # the bed, six boards
 		g.box(Vector3(0, TOP - 0.03, -HALF.y + HALF.y / 6.0 * (2 * i + 1)), Vector3(HALF.x, 0.03, HALF.y / 6.0 - 0.004), 0.40 + 0.035 * sin(i * 2.4))
-	for z: float in [-0.36, 0.36]:
+	for z: float in [-0.40, 0.40]:
 		g.box(Vector3(0, TOP - 0.12, z), Vector3(HALF.x - 0.05, 0.06, 0.045), 0.30)
+	for x: float in [-1.58, -0.79, 0.0, 0.79, 1.58]:              # where the boards are nailed to what is under them
+		for i in 6:
+			for d: float in [-0.045, 0.045]:
+				g.nail(Vector3(x + 0.006 * sin(i * 2.1), TOP - 0.004, -HALF.y + HALF.y / 6.0 * (2 * i + 1) + d), Vector3.UP)
+	for x: float in [-1.0, 1.0]:                             # and an iron band along the front edge and the back one
+		g.metal.box(Vector3(x * (HALF.x + 0.003), TOP - 0.03, 0), Vector3(0.004, 0.022, HALF.y - 0.01), 0.9)
 	for x: float in [-AXLES, AXLES]:
 		g.box(Vector3(x, 0.63, 0), Vector3(0.07, 0.21, 0.40), 0.27)
 		g.rod(Vector3(x, WHEEL, -TRACK), Vector3(x, WHEEL, TRACK), 0.035, 0.22)
@@ -43,7 +50,7 @@ func _init() -> void:
 		var w := Node3D.new()
 		w.name = "Wheel_%d" % (i + 1)
 		w.position = Vector3(AXLES if i < 2 else -AXLES, WHEEL, TRACK if i % 2 else -TRACK)
-		var q := Grey.new()
+		var q := Joinery.new()
 		q.wheel(WHEEL, 0.035, 0.34)
 		q.show_on(w)
 		add_child(w)
@@ -52,50 +59,53 @@ func _init() -> void:
 		var side := Node3D.new()
 		side.name = "Side_l" if s < 0.0 else "Side_r"
 		side.position = Vector3(0, TOP - 0.02, s * (HALF.y + 0.018))
-		var q := Grey.new()
+		var q := Joinery.new()
 		for i in 2:
 			q.box(Vector3(0, 0.075 + 0.145 * i, 0), Vector3(HALF.x - 0.02, 0.068, 0.013), 0.37 + 0.04 * i)
-		for x: float in [-1.2, 0.0, 1.2]:
+		for x: float in [-1.40, -0.47, 0.47, 1.40]:
 			q.box(Vector3(x, 0.14, s * 0.022), Vector3(0.03, 0.14, 0.010), 0.29)
+			for y: float in [0.05, 0.10, 0.19, 0.24]:
+				q.nail(Vector3(x, y, s * 0.032), Vector3(0, 0, s))
+			q.metal.rod(Vector3(x - 0.05, -0.004, 0), Vector3(x + 0.05, -0.004, 0), 0.013, 0.9, 7)      # its hinge
 		q.show_on(side)
 		add_child(side)
 	var tail := Node3D.new()                                 # standing up it closes the cart, lying it is the table for the knife
 	tail.name = "Tail"
 	tail.position = Vector3(-HALF.x - 0.04, TOP - 0.03, 0)
-	var q := Grey.new()
+	var q := Joinery.new()
 	for i in 4:
 		q.box(Vector3(0, TAIL.y * 0.25 * (2 * i + 1), 0), Vector3(0.03, TAIL.y * 0.25 - 0.004, TAIL.x), 0.42 + 0.03 * sin(i * 2.0 + 1.0))
 	q.show_on(tail)
 	add_child(tail)
-	var legs := Node3D.new()                                 # they swing out from under the board
+	var legs := Node3D.new()                                 # two braces hold it from below, so that nothing of it stands on the ground when the cart rolls
 	legs.name = "Legs"
-	legs.position = Vector3(0.03, TAIL.y * 2.0 - 0.05, 0)
-	q = Grey.new()
-	for z: float in [-0.40, 0.40]:
-		q.rod(Vector3(0, 0, z), Vector3(-TOP + 0.06, 0, z), 0.024, 0.30)
+	q = Joinery.new()
+	for z: float in [-0.52, 0.52]:
+		q.rod(Vector3(-0.035, 0.60, z), Vector3(-0.42, -0.02, z), 0.022, 0.30)
+		q.metal.rod(Vector3(-0.036, 0.56, z), Vector3(-0.036, 0.65, z), 0.012, 0.9, 6)
 	q.show_on(legs)
 	tail.add_child(legs)
 	var shafts := Node3D.new()
 	shafts.name = "Shafts"
 	shafts.position = Vector3(HALF.x, 0.80, 0)
-	q = Grey.new()
+	q = Joinery.new()
 	for z: float in [-0.36, 0.36]:
 		var s := signf(z)                                      # long enough for a horse to stand between them, and bent up a little at its shoulders
 		var bow := [Vector3(0, 0, 0.36), Vector3(1.2, -0.012, 0.36), Vector3(2.2, 0.0, 0.362), Vector3(2.7, 0.025, 0.366), TIP, Vector3(3.10, 0.075, 0.385)]
 		for i in bow.size() - 1:
 			q.rod(bow[i] * Vector3(1, 1, s), bow[i + 1] * Vector3(1, 1, s), 0.034 - 0.0025 * i, 0.33, 8, 0.034 - 0.0025 * (i + 1))
+		q.metal.rod(Vector3(-0.02, 0, z * 1.0), Vector3(0.06, 0, z), 0.038, 0.9, 9)
 	q.box(Vector3(0.12, 0, 0), Vector3(0.035, 0.03, 0.42), 0.28)
 	q.show_on(shafts)
 	add_child(shafts)
-	for m: Array in [["Seat_1", Vector3(1.32, TOP, 0.26)], ["Seat_2", Vector3(1.32, TOP, -0.26)], ["Seat_3", Vector3(-1.32, TOP, 0.26)], ["Seat_4", Vector3(-1.32, TOP, -0.26)],
-			["Reins", Vector3(1.62, TOP + 0.10, 0.10)], ["Pull", Vector3(3.55, 0.95, 0)], ["Wedge", Vector3(-AXLES - WHEEL * 0.8, 0.0, TRACK)]]:
+	for m: Array in [["Pull", Vector3(HALF.x + 1.95, 0.95, 0)], ["Wedge", Vector3(-AXLES - WHEEL * 0.8, 0.0, TRACK)]]:
 		var n := Node3D.new()
 		n.name = m[0]
 		n.position = m[1]
 		add_child(n)
 	_pan.name = "Pan"
-	_pan.position = Vector3(1.40, TOP - 0.10, HALF.y - 0.06)
-	q = Grey.new()
+	_pan.position = Vector3(HALF.x - 0.20, TOP - 0.10, HALF.y - 0.06)
+	q = Joinery.new()
 	q.rod(Vector3(0, 0, 0), Vector3(0, -0.20, 0), 0.010, 0.16)
 	q.rod(Vector3(0, -0.29, -0.018), Vector3(0, -0.29, 0.018), 0.11, 0.18, 12)
 	q.show_on(_pan)
@@ -108,7 +118,6 @@ func parked(k: float) -> void:
 	get_node("Side_l").rotation.x = -PI * 0.985 * k
 	get_node("Side_r").rotation.x = PI * 0.985 * k
 	get_node("Tail").rotation.z = PI * 0.5 * k
-	get_node("Tail/Legs").rotation.z = lerpf(PI * 0.5, 0.0, k)
 	get_node("Shafts").rotation.z = lerpf(0.0, -LIES, k)
 
 

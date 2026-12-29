@@ -216,12 +216,18 @@ func _home(s: int, a: float) -> Vector3:
 	return spot + r * Puppet.SIGN[s] * wide * (1.0 + 0.45 * sitting) - dir(a) * 0.01
 
 
+## how fast it may go right now, however fast it wants to
+func _at_most(fast: float) -> float:
+	return fast
+
+
 func _travel(dt: float) -> void:
 	if _way:
 		var left := left_to_go()
 		var top_speed := pace * lerpf(1.0, hurry, smoothstep(1.5, 5.0, left))
 		if led.is_valid():
 			top_speed = led.call()
+		top_speed = _at_most(top_speed)
 		var want := minf(top_speed, sqrt(maxf(0.0, 2.0 * 1.6 * left)) + 0.05)
 		speed = move_toward(speed, want, dt * (3.2 if want > speed else 4.0) * (2.0 if led.is_valid() else 1.0))
 		# somebody who starts off in another direction turns first

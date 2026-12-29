@@ -2,33 +2,37 @@ class_name Harness
 extends Node3D
 ## What joins the horse to the cart: the two shafts, a leather loop and a chain on each side that hold them to its collar, and the reins.
 ## All of it is worked out after the horse has made its step and the cooks have moved their hands (process_priority), so everything touches in
-## every picture. See travel/travel.gd, which says how far it is done up.
+## every picture. See travel/travel.gd, which says how far it is done up. Nothing of it moves by itself: a hand lifts the shafts, does up the
+## chain, and throws the reins back to the bench (input/jobs/a_travel_shafts.gd, a_travel_reins_back.gd).
 ## Places on the horse are given in its skeleton at rest: x to its right, -z to its head.
 
 const RING := Vector3(0.273, 1.189, -0.535)        # the iron ring that is on the collar already
 const HAME := Vector3(0.150, 1.475, -0.440)        # and the one the reins run through, high on its wood
 const UNDER := Vector3(0.030, 1.360, -0.600)       # there they are gone under its hood. Nothing is sewn onto the hood: a ring there looks like an eye
+const COIL := Vector3(0.300, 1.078, -0.530)          # three loops of rope hang there
 const TIP := Vector3(0.0, 0.985, -0.535)           # so high the shafts are at the collar
 const HOLDS := -0.10                               # where a chain is fixed to its shaft
-const OUT := 1.02                                  # radians the shafts are up while it steps in between them
 const THIN := 0.011                                # half as thick as a rein
 const HEAD := 5                                    # points of a rein: from under its hood to the collar,
 const BACK := 22                                   # over its back to the hand,
 const LOOP := 8                                    # and half of the bow between the two hands
 const SIDES := 6
+const OVER := [Vector3(-0.12, 1.60, -0.42), Vector3(0.0, 1.68, -0.42), Vector3(0.13, 1.60, -0.42), Vector3(0.24, 1.40, -0.46)]      # and over its neck, as long as they are coiled up
 ## how high it is in the middle of its back, with the blanket: z, y
 const BACKBONE := [[-0.36, 1.44], [-0.2, 1.44], [-0.1, 1.415], [0.05, 1.38], [0.2, 1.39], [0.3, 1.42], [0.55, 1.425], [0.66, 1.39], [0.74, 1.31]]
 
 var t: Travel
-var up := 0.0                                      # 0 the shafts lie on the ground, 1 the horse has them
-var thrown := 0.0                                  # 0 the reins lie on the bench, 1 they are at its head
+var up := 0.0                                      # 0 the shafts lie on the ground, 1 somebody holds them at its collar
+var done := 0.0                                    # 1: loop and chain are done up, and it carries them
+var thrown := 0.0                                  # 0 the reins are coiled up on its collar, 1 they lie on the bench
 var flick := 1.0                                   # a flick runs along the reins: 0 at the hands, 1 it has arrived
 var _iron: ShaderMaterial
-var _pitch := Soft.new(0.0, 0.62, 0.85)            # of the shafts, while the horse hasn't them
 var _loops: Array[MeshInstance3D] = []
 var _bands: Array[MeshInstance3D] = []
 var _chains: Array = [[], []]
 var _reins := MeshInstance3D.new()
+var _from := Vector3.ZERO                          # where the coil was when it was thrown
+var _ends := [Vector3.ZERO, Vector3.ZERO]          # the front ends of the two chains
 var _hand := [Vector3.ZERO, Vector3.ZERO]          # where the reins are held, seen from the cart
 var _hang := Soft.new(0.05, 1.1, 0.35)             # how much they sag
 var _whole: Mesh                                   # the collar with its coil of rope, and without
@@ -172,34 +176,36 @@ static func without_coil(from: Mesh) -> Mesh:
 func _process(dt: float) -> void:
 	if t.cart == null or not is_instance_valid(t.horse) or t.horse.bones == null:
 		return
-	var has := t.harnessed()
-	up = move_toward(up, float(has), dt / 0.75)
-	thrown = move_toward(thrown, float(has and up >= 1.0), dt / (0.7 if has else 0.3))
+	up = lerpf(up, t.shaft, 1.0 - exp(-18.0 * dt)) if absf(up - t.shaft) > 0.002 else t.shaft
+	done = move_toward(done, float(t.hitched), dt / 0.32)
+	thrown = move_toward(thrown, float(t.reins), dt / 0.75)
 	flick = minf(1.0, flick + dt / 0.45)
-	t.horse.reined = has
-	_coil(thrown <= 0.0)
+	t.horse.reined = t.hitched
+	_coil(thrown <= 0.0 and t.coil_of == 0)
 	_shafts(dt)
 	_ties()
 	_draw_reins(dt)
 
 
 ## it is like this already: a late friend, a saved evening
-func jump(done: bool) -> void:
-	up = float(done)
-	thrown = float(done)
+func jump() -> void:
+	up = t.shaft
+	done = float(t.hitched)
+	thrown = float(t.reins)
 
 
-func _shafts(dt: float) -> void:
+## the angle at which their ends are at its collar, and how far they turn to the side for it
+func _collar() -> Vector2:
 	var shafts := t.cart.get_node("Shafts") as Node3D
-	var near := t._calls != 0 and (t._calls == 1 or t.horse.position.distance_to(t._pose * Vector3(3.4, 0, 0)) < 2.6)
-	_pitch.follow(OUT if near else -OpenCart.LIES, dt)
 	var to := t.cart.global_transform.affine_inverse() * on("front", TIP) - shafts.position
-	var e := smoothstep(0.0, 1.0, up)
-	var yaw := -atan2(to.z, to.x)
-	var high := atan2(to.y - OpenCart.TIP.y, Vector2(to.x, to.z).length())
-	shafts.rotation = Vector3(0, yaw * e, lerpf(_pitch.now, high, e))
-	if up >= 1.0:
-		_pitch.jump(OUT)
+	return Vector2(-atan2(to.z, to.x), atan2(to.y - OpenCart.TIP.y, Vector2(to.x, to.z).length()))
+
+
+func _shafts(_dt: float) -> void:
+	var shafts := t.cart.get_node("Shafts") as Node3D
+	var at := _collar() if t.ready_for_it() else Vector2.ZERO
+	var e := maxf(up, done)
+	shafts.rotation = Vector3(0, at.x * smoothstep(0.5, 1.0, e), lerpf(-OpenCart.LIES, at.y, e))
 
 
 func _ties() -> void:
@@ -213,22 +219,25 @@ func _ties() -> void:
 		h.global_transform = Transform3D(t.horse.global_basis * Basis(Vector3.RIGHT, PI * 0.5), hame)
 		var tip := shafts.global_transform * Vector3(OpenCart.TIP.x, OpenCart.TIP.y, OpenCart.TIP.z * side)
 		var along := shafts.global_basis.x.normalized()
-		# the leather loop goes through the ring and round the end of the shaft
+		# the leather loop hangs from the ring, and goes round the end of the shaft
 		var l := _loops[i]
-		l.visible = up >= 1.0
-		var y := (ring - tip).normalized()
+		var e := smoothstep(0.0, 1.0, done)
+		var low := (ring + Vector3.DOWN * 0.232).lerp(tip, e)
+		var y := (ring - low).normalized()
 		var x := y.cross(along).normalized()
-		var long := ring.distance_to(tip)
-		l.global_transform = Transform3D(Basis(x, y * ((long + 0.062) / 0.292), x.cross(y)), (ring + tip) * 0.5)
-		# the chain it pulls with
+		var long := ring.distance_to(low)
+		l.global_transform = Transform3D(Basis(x, y * ((long + 0.062) / 0.292), x.cross(y)), (ring + low) * 0.5)
+		# the chain it pulls with. Until it is done up its end lies over the shaft
 		var end := shafts.global_transform * Vector3(OpenCart.TIP.x + RING.z - HOLDS, OpenCart.TIP.y * 0.4 + 0.036, 0.362 * side)
-		var from := ring - t.horse.global_basis.y * 0.02 + t.horse.global_basis.z * 0.012
+		var front := shafts.global_transform * Vector3(OpenCart.TIP.x + 0.02, OpenCart.TIP.y * 1.15 + 0.034, 0.377 * side)
+		var from := front.lerp(ring - t.horse.global_basis.y * 0.02 + t.horse.global_basis.z * 0.012, e) + Vector3.UP * 0.05 * sin(PI * e)
+		_ends[i] = from
+		var ground := Clearing.high(Vector2(end.x, end.z)) + 0.012
 		var n: int = _chains[i].size()
 		var d := end - from
 		var pitch := d.length() / n
 		for k in n:
 			var link: MeshInstance3D = _chains[i][k]
-			link.visible = up >= 1.0 and k < thrown * 2.0 * n
 			var u := (k + 0.5) / n
 			var slope := (d + Vector3.DOWN * 0.10 * (1.0 - 2.0 * u)).normalized()
 			var s := slope.cross(Vector3.UP).normalized()
@@ -236,6 +245,25 @@ func _ties() -> void:
 			if k % 2:
 				b = b * Basis(Vector3.UP, PI * 0.5)
 			link.global_transform = Transform3D(b * Basis.from_scale(Vector3(1, clampf(pitch / 0.0425, 0.8, 1.2), 1)), from + d * u + Vector3.DOWN * 0.10 * u * (1.0 - u))
+			link.global_position.y = maxf(link.global_position.y, ground)
+
+
+## the middle of the coil: on its collar, or in the hand of whoever took it off there
+func coil() -> Vector3:
+	var c: Cook = t.kitchen.cooks.get(t.coil_of)
+	if c:
+		return c.hands[0].shown * Vector3(0, -0.05, -0.03) + Vector3.DOWN * 0.10
+	return on_collar(COIL)
+
+
+## where a chain is held while it is done up. `side`: 1 the cart's z
+func chain_end(side: float) -> Vector3:
+	return _ends[1 if side > 0.0 else 0]
+
+
+## the iron ring on the collar that it is hung into
+func ring_at(side: float) -> Vector3:
+	return on_collar(RING * Vector3(side, 1, 1))
 
 
 ## how high something has to be to lie on its back and not in it; `p` in the horse's body at rest
@@ -254,7 +282,7 @@ static func over(p: Vector3) -> float:
 func _draw_reins(dt: float) -> void:
 	var m := _reins.mesh as ImmediateMesh
 	m.clear_surfaces()
-	_reins.visible = up >= 1.0
+	_reins.visible = thrown > 0.0 or t.coil_of != 0
 	if not _reins.visible:
 		return
 	_reins.global_transform = Transform3D(Basis(), t.cart.global_position)      # near by: what is far away from its own zero isn't drawn
@@ -302,10 +330,16 @@ func _draw_reins(dt: float) -> void:
 		for k in range(1, BACK):
 			p[HEAD + k].y = y[k]
 		if thrown < 1.0:                                       # it flies there in a bow
-			for k in p.size():
-				var u := 1.0 - k / float(p.size() - 1)
-				var e := smoothstep(0.0, 1.0, thrown)
-				var lies := hand + cart.basis.z * (0.05 * sin(k * 1.9)) + cart.basis.x * 0.04 * cos(k * 1.9)
+			var mid := _from if thrown > 0.0 else coil()
+			_from = mid
+			for k in range(HEAD + 1, p.size()):
+				var u := (k - HEAD) / float(BACK)                    # its end is thrown, the rest runs out behind it
+				var e := smoothstep(0.0, 1.0, clampf(thrown * 1.45 - 0.45 * (1.0 - u), 0.0, 1.0))
+				var a := (k - HEAD) * 0.85 + i * 0.4                 # round and round, as one coils a rope up
+				var lies := mid + Vector3.UP * 0.10 * cos(a) + cart.basis.x * 0.05 * sin(a) + cart.basis.z * (0.004 * (k - HEAD) - 0.05 + 0.02 * i)
+				if k - HEAD <= OVER.size():                          # from its other side it comes over the neck
+					var q: Vector3 = OVER[k - HEAD - 1]
+					lies = on_collar(Vector3(q.x if i == 0 else maxf(q.x, 0.16 + 0.03 * (k - HEAD)), q.y if i == 0 else 1.45 - 0.07 * (k - HEAD), q.z))
 				p[k] = lies.lerp(p[k], e) + Vector3.UP * 0.55 * sin(PI * e) * u
 		ends.append(p)
 	# between the hands the rest hangs in a bow

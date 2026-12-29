@@ -1,6 +1,6 @@
 extends HandJob
 ## A stone, dry leaves, a stick or a log goes into the first fire: look at a gap, click, and the hands lay it in there. They hold it until it lies.
-## The bundle with the cart's roof is thrown onto the cart the same way. See journey/campfire.gd and journey/roof.gd
+## See journey/campfire.gd. The cart's roof: journey_roof.gd
 
 const OVER := 0.34               # seconds until it is over its gap
 const DOWN := 0.68               # and until it lies
@@ -9,7 +9,6 @@ var _j: Journey
 var _t := 0.0
 var _done := false
 var _at := Vector3.ZERO
-var _roof := false
 var _slot := -1
 var _from := Transform3D()
 var _wide := 1.0
@@ -21,7 +20,7 @@ func title() -> String:
 
 
 func motion() -> String:
-	return "hold" if not _roof else "up"
+	return "hold"
 
 
 func either() -> bool:
@@ -33,13 +32,9 @@ func before(_it: Item) -> bool:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	if not Journey.on or hit.is_empty() or not (held is FirePiece or held is JourneyKit):
+	if not Journey.on or hit.is_empty() or not held is FirePiece:
 		return null
 	_j = f.cook.kitchen.get_node("Journey")
-	_roof = held is JourneyKit
-	if _roof:
-		_at = Vector3(hit.position.x, 1.3, clampf(hit.position.z, -0.6, 0.3))
-		return held if _j.roof == Journey.NONE and Journey.at_cart(hit.position) and Vector2(hit.position.x, hit.position.z).distance_to(f.cook.place) < FlatHands.REACH + 0.7 else null      # it is thrown, that goes from further off
 	if _j.fire.complete() or not _j.fire.here(hit.position, 0.35):
 		return null
 	var i := _j.fire.gap(held.what(), hit.position, f.cook.place)
@@ -56,8 +51,6 @@ func fits(held: Item, hit: Dictionary) -> Item:
 func begin(_o: Item, _p: Vector3) -> void:
 	_t = 0.0
 	_done = false
-	if _roof:
-		return
 	var it := f.hand().held as FirePiece
 	_from = it.global_transform
 	_at = _j.fire.to_global(_j.fire.slot_place(_slot).origin)
@@ -72,13 +65,11 @@ func begin(_o: Item, _p: Vector3) -> void:
 
 
 func stands() -> Variant:
-	return null if _roof else _stand
+	return _stand
 
 
 func lost() -> bool:
-	if _roof or f.hand().held != null:
-		return false
-	return true
+	return f.hand().held == null
 
 
 func work_at() -> Vector3:
@@ -86,11 +77,11 @@ func work_at() -> Vector3:
 
 
 func near() -> float:
-	return 1.35 if _roof else 0.95
+	return 0.95
 
 
 func low() -> float:
-	return 0.0 if _roof else 0.42
+	return 0.42
 
 
 func sure() -> bool:
@@ -98,17 +89,15 @@ func sure() -> bool:
 
 
 func pace() -> float:
-	return 0.28 if _roof else 0.12
+	return 0.12
 
 
 func knows_its_way() -> bool:
-	return not _roof
+	return true
 
 
 func frame(dt: float, _drag: Vector2) -> Transform3D:
 	_t += dt
-	if _roof:
-		return _throw()
 	var it := f.hand().held as FirePiece
 	_j.fire.aim(_slot, _t > OVER)
 	var to := _j.fire.global_transform * _j.fire.slot_place(_slot)
@@ -131,21 +120,9 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 	return Transform3D(Basis(q), _from.origin.lerp(to.origin, a) + Vector3.UP * (up * a + 0.05 * sin(PI * a)))
 
 
-## a swing back, and then everything flies
-func _throw() -> Transform3D:
-	var it := f.hand().held
-	var c := f.cook
-	var way := ((_at - Vector3(c.place.x, 0, c.place.y)) * Vector3(1, 0, 1)).normalized()
-	var k := smoothstep(0.10, 0.26, _t)
-	if it and _t > 0.22 and not _done:
-		_done = true
-		_j.act("hoops", [it.id])
-	return Transform3D(Basis(way.cross(Vector3.UP), Vector3.UP, -way) * Basis(Vector3.RIGHT, lerpf(0.10, -0.40, k)), Vector3(c.place.x, c.head.y - lerpf(0.80, 0.55, k), c.place.y) + way * lerpf(0.42, 0.66, k))
-
-
 func end(_moved: float, _seconds: float) -> void:
 	pass
 
 
 func busy() -> bool:
-	return not _done and _t < 0.8 if _roof else f.hand().held != null and _t < DOWN + 1.25
+	return f.hand().held != null and _t < DOWN + 1.25

@@ -1056,6 +1056,9 @@ func _deliver(points: Array, run: int) -> bool:
 	var from: Vector3 = points[-1] if points else spot
 	var p: Vector3 = there.call()
 	var stand := Paths.beside(p, _load_size().z * 0.5 + 0.46, from)
+	if load_.node.has_meta("straight"):                                       # nothing so wide turns round while it slides off
+		var to_be: Transform3D = load_.place.call()
+		stand = p - to_be.basis.z.normalized() * (_load_size().z * 0.5 + 0.46)
 	walk(points + Paths.way(from, stand), yaw_to(stand - p))                  # its back to the place
 	if not await _arrived(run):
 		pace = quick

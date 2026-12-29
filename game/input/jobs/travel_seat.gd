@@ -23,14 +23,14 @@ func fits_place(held: Item, hit: Dictionary) -> bool:
 	var t := _travel()
 	if t == null:
 		return false
-	if t.standing == 1 or hit.is_empty() or not t.is_cart(hit.collider) or held and held.card.has("two") or f.cook.air > 0.02 or f.cook._sits > 0.0:
+	if hit.is_empty() or not t.is_cart(hit.collider) or held and held.card.has("two") or f.cook.air > 0.02 or f.cook._sits > 0.0:
 		return false
 	if f.cook.sits.is_valid() and not t._mine(f.cook):
 		return false
 	if Vector2(hit.position.x - f.cook.place.x, hit.position.z - f.cook.place.y).length() > Travel.REACH:
 		return false
 	_seat = t.seat_near(hit.position, f.cook.peer)
-	return _seat >= 0 and t.seats.get(f.cook.peer, -1) != _seat
+	return _seat >= 0 and (_seat == 0 or t.poles.where != "stand") and t.seats.get(f.cook.peer, -1) != _seat
 
 
 func begin(_on: Item, _at: Vector3) -> void:
