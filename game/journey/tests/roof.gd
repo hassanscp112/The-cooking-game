@@ -235,7 +235,13 @@ func _pull() -> void:
 	await wait(0.3)
 	check("one can take hold of the cloth", job() == "journey_cover.gd", job())
 	f.grip = true
-	await wait(0.2)
+	var up := -9.0
+	for i in 30:                                             # the hands shoot up from below to take hold: an elbow above its hand would fill the picture
+		await get_tree().process_frame
+		for o in c.hands:
+			if o.shown.origin.y > c.head.y - 0.05:
+				up = maxf(up, o.elbow.y - o.shown.origin.y)
+	check("no elbow flies up while the hands take hold", up < 0.0, up)
 	await drag(Vector2(0, 0.14), 0.3)
 	await wait(0.1)
 	await shot("r6b_open")
