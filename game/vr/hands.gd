@@ -402,9 +402,7 @@ func _hold(o: One, dt: float) -> void:
 		_behind(o, want * h.grip)
 	var own := o.arm.hand(h, o.at, not h._bar.is_empty())
 	var thing := _shapes_of(it)
-	var met: Array = thing[1]
-	if it.card.has("left") and it.cargo:                       # the other hand doesn't go through what lies on the tray either
-		met = met + VrTray.shapes(it)
+	var met := _met(it)
 	_dress(o, own + _placed(thing[0], back), _placed(met, back) if thing[0] != met else [])
 	h.aim = _go(o, want * h.grip, dt)
 	_remember(o, h.aim * back)
@@ -449,6 +447,12 @@ func _both(it: Item, dt: float) -> void:
 	p.lag = p.at.origin - p.real.origin
 
 
+## a thing as the other hand meets it: it doesn't go through what lies on a tray either
+func _met(it: Item) -> Array:
+	var met: Array = _shapes_of(it)[1]
+	return met + VrTray.shapes(it) if it.card.has("left") and it.cargo else met
+
+
 static func _placed(parts: Array, by: Transform3D) -> Array:
 	return parts.map(func(q: Array) -> Array: return [q[0], by * (q[1] as Transform3D), q[2]])
 
@@ -462,6 +466,9 @@ func _dress(o: One, parts: Array, thing := []) -> void:
 		o.begin = false
 		if o.hand.held == null or o.hand.held.holders.size() < 2:
 			o.solid.at = o.at
+		var tray := VrTray.of(ones[1 - o.hand.number])
+		if tray:                                                 # what it has just taken from there doesn't lie there any more
+			ones[1 - o.hand.number].solid.holds(_placed(_met(tray), tray.holders[0].grip.affine_inverse()))
 		o.solid.begin(o.gave, ones[1 - o.hand.number].solid.walls()[1], o.racked)
 		o.racked = false
 		o.gave.clear()

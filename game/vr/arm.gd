@@ -13,6 +13,8 @@ const BODY := 0.150              # half as wide as you are, for an elbow
 const BENDS := 1.50              # radians
 const APART := 0.080             # metres between the middles of two sleeves
 const GIVES := 0.10              # metres: so far a shoulder comes along when you reach
+const SLIP := 0.004              # metres: a sleeve that touches a post isn't in it
+const STAYS := 0.20              # seconds: so long a sleeve stays on its side of a post before it is on the other one at once
 
 const PALM := Vector3(0.036, 0.014, 0.040)
 const PALM_AT := Vector3(0, -0.001, 0.010)
@@ -28,6 +30,9 @@ var bent := 0.0                  # how far the wrist is bent, radians
 var _goal := 0.25
 var _next := 0.0
 var _new := true
+var _seen := Vector3.BACK        # `way`, seen from the hand
+var _stays := 0.0
+var _thin := CapsuleShape3D.new()
 var _rod := CapsuleShape3D.new()
 static var _shapes := []         # palm, forearm, bones
 static var _upper: CapsuleShape3D
@@ -38,6 +43,8 @@ func _init(s: float) -> void:
 	side = s
 	_rod.radius = SLEEVE
 	_rod.height = Hand.FORE - 0.02
+	_thin.radius = SLEEVE - SLIP
+	_thin.height = 0.24 - SLIP * 2.0
 
 
 # ---------------------------------------------------------------- the elbow
@@ -65,18 +72,59 @@ func frame(cook: Cook, at: Transform3D, dt: float, other: VrArm = null) -> void:
 	if _next <= 0.0 or _new:
 		_next = 0.05
 		_goal = _best(cook, at, w, s, line * along, down * round_, out * round_, other)
+	var was := at.basis * _seen                                  # so it lay when the hand had moved
+	var anew := _new
 	if _new:
 		a = _goal
 		_new = false
 	a += clampf((_goal - a) * (1.0 - exp(-dt * 14.0)), -HASTE * dt, HASTE * dt)
-	elbow = w + line * along + (down * cos(a) + out * sin(a)) * round_
-	way = (elbow - w).normalized()
+	var to := _bend(at, (line * along + (down * cos(a) + out * sin(a)) * round_).normalized())
+	way = to
+	if not anew:
+		way = _past(cook, w, was, to)
+		if _stays > 0.0 and _in(cook, w, was):                   # the hand has got somewhere else so quickly that no way leads there
+			_goal = _best(cook, at, w, s, line * along, down * round_, out * round_, other)
+			to = _bend(at, (line * along + (down * cos(_goal) + out * sin(_goal)) * round_).normalized())
+			if not _in(cook, w, to):
+				a = _goal
+				way = to
+	_stays = _stays + dt if way != to else 0.0
+	elbow = w + way * Hand.FORE
 	bent = at.basis.z.angle_to(way)
-	if bent > BENDS:                                             # further no wrist goes, and core/hand.gd doesn't draw it either
-		way = at.basis.z.slerp(way, BENDS / bent).normalized()
-		elbow = w + way * Hand.FORE
+	_seen = at.basis.inverse() * way
 	wrist = w
 	shoulder = s
+
+
+## further no wrist goes, and core/hand.gd doesn't draw it either
+static func _bend(at: Transform3D, d: Vector3) -> Vector3:
+	var b := at.basis.z.angle_to(d)
+	return at.basis.z.slerp(d, BENDS / b).normalized() if b > BENDS else d
+
+
+## would a sleeve that leaves this wrist that way be in a table or a post?
+func _in(cook: Cook, w: Vector3, d: Vector3) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.collision_mask = 1
+	q.shape = _thin
+	q.transform = Transform3D(_along(d), w + d * 0.140)
+	return not cook.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+## An arm swings round its wrist from one way to another, but not through a post: it stays before it, and if it has to be on the other side it is there at once a little later
+func _past(cook: Cook, w: Vector3, from: Vector3, to: Vector3) -> Vector3:
+	var far := from.angle_to(to)
+	var shut := _in(cook, w, to)
+	if far < 0.001 or not shut and (far * 0.28 < SLEEVE or _stays > STAYS):
+		return to
+	var last := from
+	var n := clampi(ceili(far * 0.28 / SLEEVE), 1, 12) * (4 if shut else 1)
+	for i in n:
+		var d := from.slerp(to, float(i + 1) / n).normalized()
+		if _in(cook, w, d):
+			return last if i > 0 or not _in(cook, w, from) else to
+		last = d
+	return to
 
 
 ## how far this arm is from another one, from the middle of a sleeve to the middle of the other

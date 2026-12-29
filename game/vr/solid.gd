@@ -18,6 +18,7 @@ const PARTING := 0.25            # seconds: so long what one has just let go of 
 const COVERED := 0.012           # metres: so deep in something that isn't light no fist closes
 const PATIENCE := 4000           # microseconds: a headset waits for nobody. After that nothing more is pushed this time, and the hand stops at it
 const DEEP := 0.004              # metres: less than this is only a touch
+const LOOKS := 0.10              # seconds: so often it looks whether something has come into it while it was still
 
 var number := 0
 var at := Transform3D()          # where it has got to
@@ -28,7 +29,8 @@ var took := 0                    # microseconds, for the test
 var _gave: Array[RID] = []       # what it has just let go of,
 var _since := 0.0                # and how long ago
 var thin := false                # it is a blade
-var _hit := false                # the last step touched something
+var _hit := false                # it touched something on its last way. The physics is silent about what a shape is in already as long as it doesn't go deeper: so after every touch look
+var _looked := 0.0
 var _space: PhysicsDirectSpaceState3D
 var _mover: RID                  # what is tried out
 var _wall: RID                   # what the other hand meets: hand and arm,
@@ -102,6 +104,12 @@ func dress(parts: Array, thing := [], more := []) -> void:
 		_far = maxf(_far, (q[1] as Transform3D).origin.length() + _size(q[0]))
 
 
+## only what the other hand meets of the thing in this one is another now
+func holds(parts: Array) -> void:
+	_put(_held, _walls[1], parts)
+	_walls[1] = parts
+
+
 static func _put(body: RID, was: Array, now: Array) -> void:
 	var same := was.size() == now.size()
 	for i in now.size():
@@ -162,7 +170,12 @@ func go(to: Transform3D, skip: Array[RID], dt: float, push := 1.0) -> Transform3
 	but.append_array(free)
 	_p.exclude_bodies = but
 	var was := at
+	_looked += dt
+	if _looked > LOOKS:
+		_looked = 0.0
+		_hit = true
 	var deep := _depth(at) if _hit else 0.0
+	_hit = deep > 0.0
 	var a := at.basis.get_rotation_quaternion()
 	var b := to.basis.get_rotation_quaternion()
 	var n := clampi(ceili(maxf(a.angle_to(b) * _far / (FINE if thin else ARC), at.origin.distance_to(to.origin) / FAR)), 1, 9)
@@ -182,7 +195,7 @@ func go(to: Transform3D, skip: Array[RID], dt: float, push := 1.0) -> Transform3
 		at = was
 		if a.angle_to(b) > 0.01:
 			at = _slide(was, (to.origin - was.origin).limit_length(FAR), to, push)
-			if _hit and _depth(at) > maxf(DEEP, deep):
+			if _depth(at) > maxf(DEEP, deep):
 				at = was
 		sunk = _depth(at)
 	PhysicsServer3D.body_set_collision_mask(_mover, 0)
@@ -222,7 +235,7 @@ func _slide(q: Transform3D, way: Vector3, to: Transform3D, push: float) -> Trans
 		_p.from = q
 		_p.motion = rest
 		var hit := PhysicsServer3D.body_test_motion(_mover, _p, _r)
-		_hit = hit
+		_hit = _hit or hit
 		q.origin += _r.get_travel()
 		if not hit:
 			break

@@ -1,7 +1,7 @@
 extends Node
 ## Plays the VR test without a headset: a script moves head and controllers, as a headset would, and takes pictures.
 ##   godot res://tests/vr.tscn -- OUT_DIR "head 0 1.62 -1.1 180 -40; hand 0 -0.4 1.2 -0.5 0 0.3 1 0 1 -0.3 0.3; close 0; shot a"
-## All places as seen from the cart: x to your left, z away from you. `from cutting`: from now on as seen from the middle of that table, `from cart` again from the cart.
+## All places as seen from the cart: x to your left, z away from you. `from cutting`: from now on as seen from the middle of that table, `from cart` again from the cart, `from cart 0 -0.1`: from 10 cm nearer.
 ## head X Y Z YAW PITCH [S], hand N X Y Z (where the thumb points) (where the wrist is) [S], to N X Y Z [S] (the same turn),
 ## at N THING DX DY DZ (thumb) (wrist) [S]: seen from a thing, close N, open N, wait S, shot NAME, say, both X Y Z S: both hands go that far at once, tilt N AX AY AZ DEG [S], stir N VESSEL R TURNS S,
 ## mad S SEED EVERY: both hands go anywhere, take and throw anything, with a dump every so many seconds; trace N: every frame of a hand, dump NAME: the shapes for tools/clip/find.py, clip: how deep a hand and what it holds was in anything since the last time,
@@ -261,6 +261,8 @@ func _do(w: PackedStringArray) -> void:
 			if w[1] != "cart":
 				var l := Places.line(w[1])
 				_from = Transform3D(Basis(Vector3.UP, l[1]), Vector3(l[0].x, 0, l[0].y))
+			if w.size() > 3:                                       # and so far beside it
+				_from = _from.translated_local(Vector3(float(w[2]), 0, float(w[3])))
 		"head":
 			var b := _from.basis * Basis(Vector3.UP, deg_to_rad(float(w[4]))) * Basis(Vector3.RIGHT, deg_to_rad(float(w[5])))
 			src.head = main.me.room.affine_inverse() * Transform3D(b, v.call(1))
