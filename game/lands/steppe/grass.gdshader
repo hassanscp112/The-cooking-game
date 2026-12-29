@@ -13,6 +13,7 @@ uniform sampler2D lies : filter_linear, repeat_disable;
 uniform sampler2D more : filter_linear, repeat_disable;
 uniform sampler2D faces : filter_linear, repeat_disable;
 uniform float box = 26.0;                                     // how wide the sheet is
+uniform float inner = 0.0;                                    // and how wide the finer one that lies in it: nothing grows there twice
 uniform vec2 card = vec2(0.55, 0.30);                         // half as wide, and how tall a tuft is
 uniform vec3 turf = vec3(1.0);
 uniform vec3 green = vec3(1.0);
@@ -42,6 +43,10 @@ void vertex() {
 	foot += box * floor((mid - foot) / box + 0.5);
 	vec2 rel = abs(foot - mid) / box;
 	float size = smoothstep(0.5, 0.38, max(rel.x, rel.y));
+	if (inner > 0.0) {
+		rel = abs(foot - eye.xz - ahead * inner * 0.32) / inner;
+		size *= smoothstep(0.34, 0.47, max(rel.x, rel.y));
+	}
 	vec2 uv = foot / NEAR_WIDE + 0.5;
 	size *= step(max(abs(uv.x - 0.5), abs(uv.y - 0.5)), 0.496);
 	vec4 m = textureLod(lies, uv, 0.0);
@@ -53,10 +58,10 @@ void vertex() {
 	float which = floor(COLOR.b * 2.99);                      // turf, turf, turf with ears
 	mine = turf;
 	vec2 big = vec2(1.0);
-	if (m.b - 0.34 > luck * 0.44) {                           // feather grass
+	if (m.b - 0.38 > luck * 0.62) {                           // feather grass
 		which = 3.0 + step(0.5, COLOR.b);
 		mine = silver;
-		big = vec2(0.85, 2.25);
+		big = vec2(0.95, 2.0);
 	} else if (n.a < 0.1 && m.g > 0.80 && COLOR.b > 0.55) {
 		which = 7.0;
 		mine = green;
@@ -67,11 +72,12 @@ void vertex() {
 		big = vec2(1.0, 1.15);
 	} else if (COLOR.b > 0.955) {
 		which = 6.0;
-		mine = vec3(1.0);
-		big = vec2(0.45, 1.25);
+		mine = turf;
+		big = vec2(0.85, 1.15);
 	}
-	float a = UV2.x * TAU;
-	vec2 across = vec2(cos(a), sin(a));
+	vec2 to = normalize(foot - eye.xz + vec2(1e-3, 0.0));
+	float a = (UV2.x - 0.5) * 2.0;                            // a tuft is one flat picture: it never turns its edge to the eye
+	vec2 across = vec2(-to.y, to.x) * cos(a) + to * sin(a);
 	float far = distance(eye, vec3(foot.x, eye.y, foot.y));
 	float w = gust(foot, far);
 	float up = UV.y;
@@ -80,6 +86,7 @@ void vertex() {
 	float lean = (0.16 + 0.62 * w + shake) * up * up * tall;
 	at = vec3(foot.x, high(foot) - 0.03, foot.y);
 	at.xz += across * (UV.x - 0.5) * 2.0 * card.x * big.x * min(size * 1.3, 1.0) + WIND_GO * lean;
+	at.xz += to * up * tall * 0.62 * smoothstep(9.0, 1.5, far);      // near our feet it leans away from the eye, or we would look down on an edge
 	at.y += up * tall * (1.0 - 0.34 * w * up);
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
 	if (size < 0.04) {
@@ -92,9 +99,9 @@ void vertex() {
 	float free = sun_free(at, up * tall);
 	vec3 look = normalize(at - eye);
 	float through = pow(max(dot(look, sun_to), 0.0), 3.0);
-	float open = mix(0.46, 1.06, up);
-	mine *= hue(foot) * mix(vec3(1.0), bent_tint * (which > 2.5 && which < 4.5 ? 1.16 : 1.0), w) * (0.90 + 0.20 * COLOR.g);
-	lit = (from_sky(face) * f.b + from_sun(face, free) + sun_light * free * through * up * vec3(0.95, 0.80, 0.50)) * open + from_fire(at, vec3(0.0, 1.0, 0.0));
+	float open = mix(0.74, 1.06, up);
+	mine *= hue(foot) * mix(vec3(1.0), bent_tint * (which > 2.5 && which < 4.5 ? 1.10 : 1.0), w) * (0.90 + 0.20 * COLOR.g);
+	lit = (from_sky(face) * f.b + from_sun(face, free) + sun_light * free * through * up * vec3(0.75, 0.64, 0.42)) * open + from_fire(at, vec3(0.0, 1.0, 0.0));
 }
 
 void fragment() {

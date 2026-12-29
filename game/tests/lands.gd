@@ -129,6 +129,9 @@ func act(w: PackedStringArray) -> void:
 			land.own.snowing = float(w[1])
 			land.own.blows = float(w[2])
 			land.show_hour(hour)
+		"own":                                                 # own NAME VALUE: a number that only this land has (steppe: wind, storm)
+			land.own.set(w[1], float(w[2]))
+			land.show_hour(hour)
 		"fly":                                                 # fly SECONDS X Y Z TX TY TZ FOV [HOUR]: from where the eye is now
 			await _fly(w)
 		"shot", "load":

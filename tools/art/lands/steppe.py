@@ -11,6 +11,7 @@ from scipy import ndimage
 
 import clouds
 import landkit as kit
+import steppe_sky
 import steppe_things as things
 import tiles
 from landbuild import Land
@@ -19,7 +20,24 @@ from landkit import CELL_FAR, CELL_NEAR, FAR, NEAR, N, at, curve, finer, join_ta
 SCANS = ['/mnt/project-files/cc0/scans-steppe', '/mnt/project-files/cc0/scans-lands', '/mnt/project-files/cc0/scans']
 T0 = time.time()
 say = lambda *a: print('%5.1f s' % (time.time() - T0), *a, flush=True)
-land = Land('steppe')
+
+
+class Steppe(Land):
+    def ground_as_drawn(self, far, near, tol_far, tol_near):
+        """cuts both tables into triangles, and gives the near one back as those triangles lie"""
+        kept, shape = [], self.shape
+
+        def listen(name, v, n, t, paint, *a, **k):
+            if paint == 'near':
+                kept.append(np.asarray(v)[np.asarray(t)])
+            return shape(name, v, n, t, paint, *a, **k)
+        self.shape = listen
+        self.ground(far, near, tol_far, tol_near)
+        self.shape = shape
+        return things.lay(near, np.concatenate(kept))
+
+
+land = Steppe('steppe')
 line1 = lambda x, long, seed, o=3: noise(np.stack([np.asarray(x, float), 0 * np.asarray(x, float) + 9.], -1), long, seed, o)
 
 # ------------------------------------------------------------ the river: a line that swings from side to side as every slow river in a flat valley does
@@ -58,7 +76,7 @@ da, _, _ = line_far(p, AXIS[::12])
 roll = lambda p: 9 * noise(p, 760, 21, 2) + 4.5 * noise(p, 290, 22, 2)
 brow = lambda x: 10 + 58 * line1(x, 420, 23, 2) + 26 * line1(x, 150, 24, 2) - 60 * step(300, 900, np.abs(x)) + 26 * np.exp(-(x / 70.) ** 2)      # the edge of the high plain, with spurs and bays
 floor_ = 2.6 + 1.6 * noise(p, 240, 25, 2) + 5 * step(150, 520, da)
-high = 47 + roll(p) + 7 * step(600, 1900, z)
+high = 41 + roll(p) + 7 * step(600, 1900, z)
 t = np.clip((z - brow(x[0])[None] + 218) / 232, 0, 1)
 h = floor_ + (high - floor_) * (t * t * (3 - 2 * t))
 warp = np.stack([x + 170 * noise(p, 760, 31, 2), z + 170 * noise(p, 760, 32, 2)], -1)
@@ -83,7 +101,7 @@ h = np.where(dr < np.interp(sr, np.arange(len(RIVER)) * 2., WIDE) + 3.4, -.30, h
 say('land', h.min(), h.max())
 
 # ------------------------------------------------------------ the ground one walks on
-WAY = curve([(40, 270), (30, 214), (8, 166), (-6, 126), (0, 88), (26, 56), (64, 34), (104, 12), (128, -20), (118, -54), (74, -78), (22, -92), (-32, -112), (-66, -142), (-68, -176), (-52, -204), (-44, -236), (-58, -270)], 1.)
+WAY = curve(things.WAY, 1.)
 WAY_ON = curve([(-58, -270), (-110, -340), (-90, -440), (-190, -600), (-170, -760), (-290, -960), (-250, -1160), (-380, -1420)], 4.)
 q = table(NEAR)
 far = h.copy()
@@ -91,16 +109,12 @@ near = finer(far)
 d, s, side = line_far(q, WAY)
 k = np.arange(len(WAY))
 path = at(near, np.clip(WAY, -NEAR / 2, NEAR / 2), NEAR)
-path = ndimage.gaussian_filter1d(np.minimum(path, 200), 26, mode='nearest')
-for _ in range(400):                                           # no cart goes up more than 8 in 100
-    g_ = np.diff(path)
-    over = np.clip(np.abs(g_) - .08, 0, None) * np.sign(g_) * .5
-    path[:-1] += over
-    path[1:] -= over
-path = np.maximum(ndimage.gaussian_filter1d(path, 8, mode='nearest'), .7)
+run = np.abs(k[:, None] - k[None]) * .068                     # no cart goes up more than 7 in 100: halfway between the lowest and the highest line that keeps to it
+path = ndimage.gaussian_filter1d(((path[None] - run).max(1) + (path[None] + run).min(1)) / 2, 6, mode='nearest')
+path = np.maximum(path, .7)
 print('steepest', np.abs(np.diff(path)).max(), 'from', path.max(), 'to', path.min())
 on = np.interp(s, k, path)
-near = near + (on - near) * step(34, 3, d) ** 1.4
+near = near + (on - near) * step(12 + 2.2 * np.abs(on - near), 3, d) ** 1.3
 dr2, sr2, _ = line_far(q, RIVER)
 wr = np.interp(sr2, np.arange(len(RIVER)) * 2., WIDE)
 near += (.42 * noise(q, 26, 51, 3) + .10 * noise(q, 6.5, 52, 3)) * step(1.2, 6, d) + .028 * noise(q, 1.7, 53, 2)
@@ -126,6 +140,14 @@ near = near * k + finer(far) * (1 - k)
 far, near = join_tables(far, near)
 say('near')
 
+# what is drawn is flatter than the table, and grass, stones and feet stand on what is drawn
+dist = np.maximum(np.hypot(x, z - 60) - 90, 40)
+tol = .0050 * dist
+tol = np.where((dr < 40), np.minimum(tol, .5), tol)
+real = near
+near = land.ground_as_drawn(far, near, tol, np.where(dr2 < wr - 2, 1., np.clip(.022 + .0045 * np.maximum(d - 4, 0), .022, .34)))
+say('triangles', land.tris['near'], land.tris['far'], 'off by', np.abs(near - real)[dr2 > wr + 4].max())
+
 # ------------------------------------------------------------ stones, first where they stand: the grass has to know it
 tors, tops_near, bare = things.tors(land, near, far)
 say('tors')
@@ -135,7 +157,7 @@ slope = lambda h, c: np.hypot(*np.gradient(h, c))
 hollow = lambda h, w: np.clip((ndimage.gaussian_filter(h, w) - h) * 1., -9, 9)
 wet_far = step(.4, 3.2, hollow(far, 9)) * .9 + step(150, 30, dr) * .85 + .35 * step(260, 60, da)
 gz = np.gradient(far, CELL_FAR)[0]                             # over 0: it looks away from the noon sun
-woods = step(.02, .12, -gz * 1. + .10 * noise(p, 120, 71, 3)) * step(.10, .34, noise(p, 420, 72, 3) + .10) * step(60, 105, far) * step(230, 170, far) * (z < -900)
+woods = step(.01, .09, -gz + .05 * noise(p, 120, 71, 3)) * step(.05, .22, noise(p, 380, 72, 3) + .10) * step(26, 52, far + 16 * noise(p, 130, 70, 3)) * step(-820, -900, z)
 dw, sw, _ = line_far(p, WAY_ON)
 u_far = noise(np.stack([sw, 0 * sw], -1), 240, 73, 2) * 9
 track_far = np.maximum(np.exp(-((dw) / 3.2) ** 2), .8 * np.exp(-((dw - 9 - u_far) / 3.) ** 2)) * step(26, 40, dr)
@@ -162,20 +184,21 @@ land.picture('far_more.png', (np.clip(lies_far_2, 0, 1) * 255 + .5).astype(np.ui
 say('stuffs')
 
 TILES = {
-    'turf': ('withered_grass', .95, .96, (1.10, .98, .70), None, .9),
-    'track': ('rocky_trail_02', .55, 1.30, (1.04, .97, .86), None, .7),
-    'green': ('forrest_ground_01', .62, .72, (.94, 1.02, .74), None, .8),
+    'turf': ('withered_grass', .62, .98, (.98, 1.0, .84), None, .9),
+    'track': ('rocky_trail_02', .50, 1.22, (1.0, .98, .92), None, .7),
+    'green': ('forrest_ground_01', .55, 1.02, (.96, 1.02, .80), None, .8),
     'gravel': ('ground_gravelly-earth-grey', .5, 1.25, (1.0, 1.0, .98), None, .4),
     'basalt': ('rock_face_04', .45, .80, (.98, 1.0, 1.04), None, .5),
     'redearth': ('red_laterite_soil_stones', .95, 1.55, (1.08, .96, .80), None, .6),
     'pebbles': ('dry_river_pebbles', .45, .95, (1.0, .99, .95), None, .3),
-    'granite': ('rock_boulder_dry', .70, .86, (1.05, .98, .90), None, .3),
+    'granite': ('rock_boulder_dry', .55, 1.0, (1.03, .99, .93), None, .3),
     'lichen': ('moss_rock-lichen', 1.05, .92, (1.22, .92, .52), None, .2),
     'bark': ('bark_dark-rough', .5, .95, (1.03, .98, .90), None, 0.),
 }
-NAMES = tiles.pile(SCANS, TILES, land.file('tiles.png'), {'larches': tiles.crowns(4, (.11, .14, .08), (.20, .23, .12), None, 640, (8, 16))}, '/tmp/s/tiles_steppe.jpg')
+NAMES = tiles.pile(SCANS, TILES, land.file('tiles.png'), {'larches': things.crowns(4, (.150, .180, .105), (.255, .285, .150)), 'bunches': things.bunches(SCANS[0] + '/withered_grass')}, os.environ.get('LOOK'))
 print(NAMES)
 things.grass_picture(land)
+things.larches(land, far, woods)
 if 'plants' not in os.environ.get('SKIP', ''):
     elm = things.elm(land, near)
     things.shrubs(land, near, q, d, dr2, wr, wet, bare, tors)
@@ -186,15 +209,11 @@ things.river(land, RIVER, WIDE)
 top_far, top_near = far.copy(), np.maximum(near, tops_near)
 if 'plants' not in os.environ.get('SKIP', ''):
     stamp(top_near, near, NEAR, [elm['at']], [elm['tall']], [elm['wide']])
-dist = np.maximum(np.hypot(x, z - 60) - 90, 40)
-tol = .0050 * dist
-tol = np.where((dr < 40), np.minimum(tol, .5), tol)
-land.ground(far, near, tol, np.where(dr2 < wr - 2, 1., np.clip(.022 + .0050 * np.maximum(d - 4, 0), .022, .40)))
-say('triangles', land.tris['near'], land.tris['far'])
-land.pictures(far, near, lies_far, lies_near, top_far, top_near)
+land.pictures(far, real, lies_far, lies_near, top_far, top_near)
 say('shade')
-clouds.puffs(land.file('puffs.png'), low=1150, high=2500, cover=.50, long=2100, flat=1., seed=31, dense=.007)
+steppe_sky.sky(land.file('puffs.png'))
 land.png_import('puffs.png')
+land.png_import('storm.png')
 clouds.horizon(land.file('horizon.png'), [(.92, .10, 6, .8), (.75, .06, 7, .7)], 25, 1.0)
 land.png_import('horizon.png')
 land.told['water'] = 0.

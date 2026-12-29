@@ -18,9 +18,9 @@ float gust(vec2 p, float far) {
 	return w * wind_much;
 }
 
-/// no field of grass has one colour: warmer here, greyer there, over some tens and some hundreds of metres
+/// no field of grass has one colour: straw here, still green there, over some tens and some hundreds of metres
 vec3 hue(vec2 p) {
 	float a = textureLod(drifting, p * 0.0017 + 0.21, 0.0).r - 0.5;
 	float b = textureLod(drifting, p.yx * 0.0093 + 0.57, 0.0).r - 0.5;
-	return vec3(1.0) + a * vec3(0.55, 0.30, -0.10) + b * vec3(0.30, 0.34, 0.26);
+	return vec3(1.0) + a * vec3(0.46, 0.14, 0.10) + b * vec3(0.34, 0.26, 0.24);
 }
