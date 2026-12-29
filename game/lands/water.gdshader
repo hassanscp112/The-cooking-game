@@ -73,6 +73,7 @@ void fragment() {
 	vec3 back = reflect(look, face);
 	back.y = abs(back.y);
 	vec3 shine = mix(air + air_glow * pow(max(dot(back, sun_to), 0.0), 4.0), top, smoothstep(0.0, 0.6, back.y));
+	shine *= under_leaves(leafy(at, 0.0));
 	if (mirrored > 0.0) {
 		vec4 m = into * vec4(at, 1.0);
 		vec2 uv = vec2(m.x, -m.y) / m.w * 0.5 + 0.5;
@@ -84,7 +85,8 @@ void fragment() {
 	float much = mix(mix(0.05, 0.02, ice), 1.0, graze) * mix(0.92, 0.80, ice);
 	vec2 here = in_near(at.xz);
 	float open = max(abs(here.x - 0.5), abs(here.y - 0.5)) < 0.495 ? texture(faces, here).b : 1.0;
-	vec3 light = from_sky(vec3(0.0, 1.0, 0.0)) * mix(0.25, 1.0, open) + from_sun(vec3(0.0, 1.0, 0.0), free) * open + from_fire(at, vec3(0.0, 1.0, 0.0));
+	float sky = leafy(at, 0.0);
+	vec3 light = from_sky(vec3(0.0, 1.0, 0.0)) * under_leaves(sky) * mix(0.25, 1.0, open) + from_sun(vec3(0.0, 1.0, 0.0), free) * open + from_fire(at, vec3(0.0, 1.0, 0.0));
 	vec3 ground_ = stuff(bed, at.xz, far, max(-look.y, 0.1)) * bed_tint;
 	vec3 body = mix(mix(ground_, shoal, smoothstep(0.0, 0.35, c0.r)), deep, smoothstep(0.15, 1.0, c0.r));
 	if (ice > 0.0) {
@@ -131,5 +133,5 @@ void fragment() {
 	if (ice > 0.0 && blows.z > 0.0 && far < 170.0) {
 		col = mix(col, vec3(0.92, 0.95, 1.0) * light, blown(at, far) * 0.75 * open);
 	}
-	ALBEDO = through_air(col, at, eye);
+	ALBEDO = through_leaves(col, at, eye, sky);
 }

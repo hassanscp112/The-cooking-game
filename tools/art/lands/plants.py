@@ -140,6 +140,16 @@ def bare_shrub(tone, frost=None, many=9):
 
 
 # ------------------------------------------------------------ cards
+def side_of(i, cards, wide, turn=.4, low=.04):
+    """where card i of a tuft stands: (middle of its lower edge, half its width as a vector). The cards never go through each other: two that did are a cross for whoever looks down on them,
+    and so are three, because the one that stands in line with the eye is not seen. They meet at their ends instead, two like an open book, three like the sides of a triangle that is as wide as the star would be"""
+    n = max(cards, 3)
+    wide = wide * np.sin(np.pi / n)
+    a = 2 * np.pi * np.arange(cards) / n + turn
+    out = np.stack([np.sin(a), 0 * a, -np.cos(a)], 1) * wide / np.tan(np.pi / n)
+    return out[i] - out.mean(0) * .5 - [0, low, 0], np.array([np.cos(a[i]), 0, np.sin(a[i])]) * wide
+
+
 class Cards:
     """flat pictures pinned to something"""
 
