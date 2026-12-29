@@ -289,7 +289,7 @@ func _show(i: int) -> void:
 		_shown[i] = {node = n, skin = Node3D.new(), rope = Node3D.new()}
 		n.add_child(_shown[i].skin)
 		n.add_child(_shown[i].rope)
-		if slots[i].how == "waits":
+		if slots[i].how == "waits" and _cart():                # (a saved evening: it hears of it from the journey as well)
 			_cart().stands_for_sale()
 		return
 	if look == "Roof":

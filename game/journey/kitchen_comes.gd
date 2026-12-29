@@ -205,6 +205,7 @@ func _build() -> void:
 	cart = Node3D.new()
 	cart.name = "Kitchen_Cart"
 	cart.add_to_group("passes")
+	cart.transform = new_at(at_sale())                       # never in the middle, not for one step: there stands the other one, and its hull would knock all off it
 	add_child(cart)
 	var turned := Node3D.new()                               # inside of it everything has the places it has in the endless game
 	turned.name = "Turned"
@@ -323,7 +324,7 @@ func _get_horse() -> void:
 	var stable := kitchen.get_node_or_null("Stable") as Stable
 	if stable == null or is_instance_valid(horse):
 		return
-	horse = stable.gets_second()
+	horse = stable.gets_second(STALL, deg_to_rad(-75.0))
 	harness = Harness.new(self, journey.land().night if journey.land() else null)
 	add_child(harness)
 	for b: Node3D in harness._bands:                         # they go with their own pole

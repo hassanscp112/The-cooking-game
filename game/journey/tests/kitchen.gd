@@ -7,7 +7,7 @@ var kc: KitchenComes
 
 func tests() -> Array[Callable]:
 	super()
-	var all: Array[Callable] = [_starts, _views, _led, _paid, _aside, _pulled_in, _set_up, _cooks, _clean_up]
+	var all: Array[Callable] = [_starts, _views, _led, _paid, _aside, _pulled_in, _set_up, _cooks, _saved_early, _saved_late, _over_again, _clean_up]
 	var only := OS.get_environment("ONLY").split(",", false)
 	return all.filter(func(c_: Callable) -> bool: return only.is_empty() or c_.get_method() in only or c_ in [_starts, _clean_up])
 
@@ -168,6 +168,97 @@ func _aside() -> void:
 	await look(Vector3(-9.5, 2.6, 2.5), Vector3(-5.8, 1.0, -1.7), "k8_store_other")
 
 
+## out to the menu, and in again
+func again() -> void:
+	main.to_front()
+	await wait(0.3)
+	check("nothing of it in the menu", not KitchenComes.led and (k.get_node("Stable") as Stable).second == null and not k.tables.any(func(q: Table) -> bool: return q.spot in ["store", "tail"]))
+	await start_again()
+	await wait(1.0)
+	j = k.get_node("Journey")
+	kc = j.kitchen_cart
+	h = j.fire._hearth()
+
+
+## every thing that lies on a table lies on one that is there
+func in_the_air() -> Array:
+	var out := []
+	for it in k.items:
+		var q := it.global_position
+		if it.holders.is_empty() and it.is_visible_in_tree() and it.inside == null and q.y > 0.7 and q.y < 1.35 and not it is Hung and not (it is Trug and it.hooked) and not it is TravelGear:
+			if not k.tables.any(func(t: Table) -> bool: return t.gap(flat(q)) < 0.12):
+				out.append([it.kind, it.id, q.snappedf(0.01)])
+	return out
+
+
+func _saved_early() -> void:
+	await kit()
+	e.coins = 200
+	e.gifts._in_bowl(0, 100)
+	await wait(0.3)
+	await again()
+	check("saved while it waits: it still stands there, half paid", kc.stage == KitchenComes.WAITS and e.gifts.left(0) == 80 and kc.hitched and absf(kc.s - KitchenComes.at_sale()) < 0.01 and kc.horse.led.is_valid(), [kc.stage, e.gifts.slots[0]])
+	e.gifts._in_bowl(0, 80)
+	await wait(0.5)
+	await again()
+	check("saved when it is paid: its horse is still in the shafts", kc.stage == KitchenComes.PAID and kc.hitched and j.next_gift(e.gifts) != "kitchen", [kc.stage, kc.hitched])
+	kc.act("hitch", [false])
+	await wait(0.3)
+	kc.back = 3.0
+	await wait(0.2)
+	await again()
+	check("saved half way: the old cart stands half way, its things on it", kc.stage == KitchenComes.FREE and absf(kc.back - 3.0) < 0.01 and j.cart.global_position.x < -2.0 and kc.horse.global_position.distance_to(KitchenComes.STALL) < 0.5, [kc.stage, kc.back, j.cart.global_position, kc.horse.global_position])
+	await look(Vector3(-1.0, 4.5, -7.5), Vector3(-2.5, 0.5, -0.5), "k14_half")
+
+
+func _saved_late() -> void:
+	await aside()
+	kc.s = KitchenComes.at_sale() + 5.0
+	await wait(0.2)
+	await again()
+	check("saved with the new one on its way", kc.stage == KitchenComes.MOVED and absf(kc.s - KitchenComes.at_sale() - 5.0) < 0.01 and kitchen_store(), [kc.stage, kc.s])
+	check("the jug came along, too", k.thing(3).global_position.distance_to(KitchenComes.stored().origin) < 2.0, k.thing(3).global_position)
+	check("the old one is the storage, with all on it", in_the_air().is_empty() and j.cart.global_position.distance_to(KitchenComes.stored().origin) < 0.02, in_the_air())
+	kc.act("rests", [KitchenComes.MOVED])
+	kc.act("stow", [0, 1.0])
+	kc.act("heave", [0.334])
+	await wait(0.2)
+	await again()
+	check("saved half set up", kc.stage == KitchenComes.IN and kc.stowed[0] >= 1.0 and kc.stowed[1] == 0.0 and absf(kc.high - 0.334) < 0.01, [kc.stage, kc.stowed, kc.high])
+	kc.act("stow", [1, 1.0])
+	for n in 2:
+		kc.act("heave", [0.34])
+	await wait(0.5)
+	check("all done", kc.stage == KitchenComes.DONE)
+	await again()
+	check("saved, the kitchen still stands", kc.stage == KitchenComes.DONE and k.thing(6011) != null and k.tables[0].at == Vector2.ZERO and k.tables[0].half == Kitchen.TABLE and Journey.warm(), [kc.stage])
+	check("nothing hangs in the air", in_the_air().is_empty(), in_the_air())
+	check("two horses are ours", (k.get_node("Stable") as Stable).second != null and kc.horse.global_position.distance_to(KitchenComes.STALL) < 0.3)
+	check("the kitten lives on the new counter", not j.kitten().rides and j.kitten().kit.global_position.length() < 2.2, j.kitten().kit.global_position)
+	check("nobody sells a second one", j.next_gift(e.gifts) != "kitchen")
+	await look(Vector3(2.5, 2.3, -5.2), Vector3(-1.0, 1.0, 0), "k14_kitchen")
+
+
+## and then an endless evening: nothing of it is left
+func _over_again() -> void:
+	await pulled_in()
+	kc.act("stow", [0, 1.0])
+	kc.act("stow", [1, 1.0])
+	for n in 3:
+		kc.act("heave", [0.34])
+	await wait(0.5)
+	main.to_front()
+	Saved.start_new(false)
+	await wait(0.2)
+	await start_again()
+	await wait(1.0)
+	var g_: Gather = k.get_node("Gather")
+	check("the endless game has its own", not Journey.on and not KitchenComes.led and (k.get_node("Stable") as Stable).second == null and k.tables[0].at == Vector2.ZERO and not kitchen_store())
+	check("its baskets hang where they did", g_.hooks[2].position.y > 0.5 and g_.hooks[0].position.y > 1.0 and g_.hooks[0].position.distance_to(Gather.HOOKS[0][0]) < 0.01, g_.hooks.map(func(b: Node3D) -> Vector3: return b.position))
+	check("everything lies where it belongs", in_the_air().is_empty(), in_the_air())
+	check("the pot, the board and the kitten too", k.thing(1) != null and k.thing(6011) != null and not (k.get_node("Cat") as Cat).rides)
+
+
 func kitchen_store() -> bool:
 	return k.tables.any(func(q: Table) -> bool: return q.spot == "store")
 
@@ -254,6 +345,7 @@ func _cooks() -> void:
 			kc.act("heave", [0.34])
 	await wait(1.5)
 	check("guests may come again", Journey.warm() and kc.stage == KitchenComes.DONE)
+	check("nothing hangs in the air", in_the_air().is_empty(), in_the_air())
 	check("the pot is on it", k.of("cauldron").size() >= 1 and k.thing(1) != null and k.thing(6011) != null)
 	await look(Vector3(-2.5, 2.2, 5.2), Vector3(0, 1.1, 0), "k13_front")
 	await look(Vector3(2.5, 2.3, -5.2), Vector3(-1.0, 1.0, 0), "k13_back")

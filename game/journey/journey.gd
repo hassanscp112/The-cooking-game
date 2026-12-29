@@ -310,10 +310,10 @@ func _lay(all: bool) -> void:
 		if p[1] in GONE or p[0] in ["carrot", "onion", "mushroom", "meat"]:
 			kitchen.remove_item(p[1])
 			kitchen._laid.erase(p)
-	for piece: String in ["pot", "pot_2", "rest"]:
+	for piece: String in ["pot", "pot_2", "rest", "rest_2"]:
 		if counter.here(piece):
 			_firsts[piece] = counter.first(piece)
-			var to := on_tail(-0.30, 0.10) if piece == "rest" else Transform3D(Basis(), AWAY + Vector3(0, 0, 3.0 if piece == "pot_2" else 0.0))
+			var to := on_tail(-0.30, 0.10) if piece == "rest" else Transform3D(Basis(), AWAY + Vector3(0, 0, {pot = 0.0, pot_2 = 3.0, rest_2 = 6.0}[piece]))
 			counter.put(piece, to)
 			counter._first[piece] = to
 	for spot: String in TABLES:
@@ -457,6 +457,9 @@ func carry(pose: Transform3D, late := false) -> void:
 				else:
 					r[0].physics_interpolation_mode = r[2]
 				(r[0] as Node3D).reset_physics_interpolation()
+		for r: Array in _rides:                                # and where the next carrot comes up went along
+			for i in r[0].places.size() if is_instance_valid(r[0]) and r[0] is Pantry.Crate else 0:
+				r[0].places[i] = pose * (r[3][i] as Transform3D)
 		_rides.clear()
 
 
@@ -498,7 +501,7 @@ func _riders(pose: Transform3D) -> Array[Array]:
 		all.append(counter.line("rest").body.get_parent())
 	for n in all:
 		if n is Node3D and not out.any(func(r: Array) -> bool: return r[0] == n):
-			out.append([n, parks * (n as Node3D).global_transform, n.physics_interpolation_mode])
+			out.append([n, parks * (n as Node3D).global_transform, n.physics_interpolation_mode, n.places.map(func(p: Transform3D) -> Transform3D: return parks * p) if n is Pantry.Crate else []])
 			n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # drawn exactly where it is put, every frame
 	var back := pose.affine_inverse()
 	for it in kitchen.items:

@@ -427,7 +427,7 @@ func _physics_process(dt: float) -> void:
 				c.gone[i] = 0.0
 				continue
 			c.gone[i] += dt * ASKS
-			if c.gone[i] > SOON:
+			if c.gone[i] > SOON and (not on_road.is_valid() or c.position.distance_to(line_of(c.kind).stands.origin) < 0.01):      # not while it rolls away on a cart
 				c.gone[i] = 0.0
 				if _friends():
 					_say_stock.rpc(c.kind, i, _number())

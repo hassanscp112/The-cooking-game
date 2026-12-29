@@ -54,11 +54,12 @@ func _ready() -> void:
 
 
 ## somebody leads another one in, and it may stay
-func gets_second() -> Horse:
+func gets_second(at: Vector3, facing: float) -> Horse:
 	if second == null:
 		second = Horse.new(2)
 		_new(second)
 		second.dress("grey", ["Packs"])
+		second.stand_at(at, facing)                              # first this, then its body, see _solid()
 		second.add_child(HorseBody.new(second))
 	return second
 
