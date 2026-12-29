@@ -108,6 +108,20 @@ for x in (-1, 1):
             pt = [(X + d[0] * sg * o, y, Z + d[1] * sg * o) for o, y in path]
             for p, q in zip(pt, pt[1:]):
                 far['hulls'].append(bar(p, q, (d[0] * sg * (q[1] - p[1]), -abs(q[0] - p[0] + q[2] - p[2]), d[1] * sg * (q[1] - p[1])), .054, .078))
+loops, holders, catches = [[]] * 3
+if C['notches']:                                                      # the ironwork for the road, see irons() and catch() in base.py
+    loops = [[x, C['pole_z'], z * C['pole_y']] for x in C['loop_x'] for z in (-1, 1)]
+    holders = [[-C['holder_x'], C['holder_z'], z * C['holder_y']] for z in (-1, 1)]
+    catches = [[x * C['post_x'], round(h + C['notches'][0] - .008, 4), round(z * (C['post_y'] - pw / 2 - .055), 4)] for x in (-1, 1) for z in (-1, 1)]
+    for x, y, z in catches:
+        near['boxes'].append(box(x - .024, x + .024, h, y + .012, z - .026, z + .030) if z > 0 else box(x - .024, x + .024, h, y + .012, z - .030, z + .026))
+    for x, y, z in holders:
+        low = y - C['holder_r'] - .010
+        far['boxes'] += [box(x - .016, x + .016, y - .015, y + .040, z + k - .005, z + k + .005) for k in (-C['holder_r'] - .005, C['holder_r'] + .005)]
+        far['boxes'] += [box(x - .016, x + .016, low, low + .016, z - .030, z + .030), box(x - .016, -bx + .029, low - .010, low + .006, z - .013, z + .013), box(-bx + .021, -bx + .031, y - .16, y + .01, z - .02, z + .02)]
+        far['rods'].append([[-bx + .029, y - .140, z], [x + .070, round(low - .008, 4), z], .009])
+    for x, y, z in loops:                                             # a ring is only solid where it hangs from the cart
+        far['rods'].append([[x, y + C['loop_r'], z], [x, C['small_r'] if x < 0 else C['big_r'], z], .015])
 for R, x in ((C['big_r'], C['big_x']), (C['small_r'], C['small_x'])):
     r0, r1 = R + C['guard_gap'], R + C['guard_gap'] + C['guard_th'] + .006
     for s in (-1, 1):
@@ -150,6 +164,9 @@ info = dict(half=[cx, cy], top=h, posts=[[x * C['post_x'], z * C['post_y']] for 
             beam=C['post_top'], flames=flames,
             axles=[[C['small_x'], C['small_r']], [C['big_x'], C['big_r']]],     # x and height, the one at the shafts first
             hook=[round(-bx - .012, 4), round(z0 + .040, 4), 0], eyes=[[round(bx + .014, 4), .574, round(s * (by - .035), 4)] for s in (-1, 1)],     # the ring that is pulled, the two that pull
+            # by hand on the road: middles of the rings under the floor, of the forks in front, and the pins of the four tongues in the order of `posts`.
+            # A tongue points outwards in z. `lifts`: how far the posts are sunk when it lies in a notch; `open`: how far it tips up to let a post pass, radians
+            loops=loops, loop_r=C.get('loop_r', 0), holders=holders, holder_r=C.get('holder_r', 0), catches=catches, lifts=[round(t - C['notches'][0], 4) for t in C['notches']], open=1.05,
             sink=C['sink'], slots={k: v.round(4).tolist() for k, v in slot.items()}, pivots=pivots, solid=dict(counter=near, rest=far, roof=faces))
 if '--grey' in sys.argv:                 # the shape before it is painted: the game then shows it in plain grey by itself
     info['grey'] = True
