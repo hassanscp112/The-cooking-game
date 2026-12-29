@@ -119,7 +119,7 @@ func _on(h: Hand) -> Transform3D:
 
 
 func left(_dt: float) -> Variant:
-	return [_on(f.other()), 0.12 if _t < HOLD else 0.03] if _t > 0.12 else null
+	return [_on(f.other()), 0.12 if _t < HOLD else 0.0] if _t > 0.12 else null
 
 
 func end(_moved: float, _seconds: float) -> void:

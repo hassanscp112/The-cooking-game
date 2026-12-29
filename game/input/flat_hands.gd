@@ -1528,7 +1528,8 @@ func _lies(it: Item, g: Transform3D, side: float, p: Vector3, flat: bool, level 
 func _in_hand(dt: float, h: Hand) -> Transform3D:
 	var it := h.held
 	if it is RoofPart and it.hoop():                          # taller than you are
-		return _clear_of(dt, h, it.carried(cook, hand(), dt if h == hand() else 0.0))
+		var on_way: Transform3D = it.carried(cook, hand(), dt if h == hand() else 0.0)
+		return it.off_eyes(cook, on_way, _clear_of(dt, h, on_way))
 	var k := _rests[h.number]
 	var v := cook.facing() * Basis(Vector3.RIGHT, cook.pitch * 0.72)
 	var w := it.wide()
@@ -1649,6 +1650,11 @@ const AHEAD := 0.09              # seconds it looks ahead, so that it can go cal
 ## The last word, when everything else has moved the hand: whatever you do, it stops at the wall. _clear_of() sees to it that this is rarely needed.
 ## It sees a wall coming, also when you turn round, and is out of the way by then. Only if that was too late it goes at once
 func _kept_out(dt: float, h: Hand, t: Transform3D) -> Transform3D:
+	var out := _off_things(dt, h, t)
+	return (h.held as RoofPart).off_eyes(cook, t, out) if h.held is RoofPart else out
+
+
+func _off_things(dt: float, h: Hand, t: Transform3D) -> Transform3D:
 	var k := _rests[h.number]
 	if h.held and k.foot.get("of") != h.held:
 		k.foot = {of = h.held, shapes = _outline(h.held)}
@@ -1717,7 +1723,10 @@ func _from_aside() -> void:
 		return
 	var f := cook.global_frame()
 	var t := _swing(f * _r.x, h.side)
-	_r.moved_to(f.affine_inverse() * _aside(h, t, k.off) * t.affine_inverse() * f * _r.x)
+	var held := _aside(h, t, k.off)
+	if h.held is RoofPart:
+		held = (h.held as RoofPart).off_eyes(cook, t, held)
+	_r.moved_to(f.affine_inverse() * held * t.affine_inverse() * f * _r.x)
 	k.off = Vector4()
 
 

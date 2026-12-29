@@ -167,7 +167,15 @@ func watch(secs: float) -> void:
 				eyes = minf(eyes, o.shown.origin.distance_to(c.head))
 
 
-var eyes := 9.0                              # how near a hand came to the eyes meanwhile
+var eyes := 9.0                              # how near a hand came to the eyes meanwhile,
+var arm := 9.0                               # and an arm, all the time a piece is carried or put
+
+
+func _process(_dt: float) -> void:
+	if is_instance_valid(c) and is_instance_valid(f) and f.hand().held is RoofPart:
+		for o in c.hands:
+			for bone: Array in [[o.shown.origin, o.elbow], [o.elbow, c.shoulder(o.side)]]:
+				arm = minf(arm, Geometry3D.get_closest_point_to_segment(c.head, bone[0], bone[1]).distance_to(c.head))
 
 
 func _onto_the_cart() -> void:
@@ -218,6 +226,7 @@ func _onto_the_cart() -> void:
 	await shot("r7_shelf_carried")
 	await onto(Vector3(-1.9, 1.02, 0.25), Vector2(-2.2, 1.5), "r7")
 	check("no hand came right before the eyes", eyes > 0.36, eyes)
+	check("and no arm, also on the way to the cart", arm > 0.14, arm)      # a sleeve is 6 cm thick and the picture begins at 6: nearer, one sees into it
 	check("the shelf is on: all of the roof is there", j.roofed() and j.shelved() and j.parts().is_empty() and j._outlines.is_empty(), [j.roof, j.stands])
 
 
