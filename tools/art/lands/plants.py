@@ -200,12 +200,12 @@ def snow_spruce(seed, tall, wide=.17, bend=.10, gap=.34, twigs=None):
             eggs.append((c, np.array([q * .62, q * g.uniform(.30, .42) + .03, fat]), ax))
             rims.append((mid(y), out, d, q, fat, k))
         y += gap * g.uniform(.85, 1.2) * (.50 + .72 * (1 - k))
-    lumps = [(mid(tall * f) + g.normal(0, .02, 3), tall * (.020 - .010 * i / 4) * g.uniform(.8, 1.3)) for i, f in enumerate(np.linspace(.90, 1.0, 5))]
+    lumps = [(mid(tall * f) + g.normal(0, .015, 3), tall * (.019 - .013 * i / 4) * g.uniform(.8, 1.2)) for i, f in enumerate(np.linspace(.87, .955, 5))]      # never a ball on its tip: that reads as a head
     base = noise
 
     def f(p):
         o = seg(p, (0, -.3, 0), mid(tall * .5), .055 * tall ** .6, .035 * tall ** .6)
-        o = smin(o, seg(p, mid(tall * .5), mid(tall * .97), .035 * tall ** .6, .02), .05)
+        o = smin(o, seg(p, mid(tall * .5), mid(tall * .985), .035 * tall ** .6, .055), .05)
         for c, r, ax in eggs:
             near = np.linalg.norm(p - c, axis=-1) < r[0] + .5
             if near.any():
@@ -213,7 +213,8 @@ def snow_spruce(seed, tall, wide=.17, bend=.10, gap=.34, twigs=None):
                 o[near] = smin(o[near], e, min(.085, r[0] * .22))
         for c, r in lumps:
             o = smin(o, np.linalg.norm(p - c, axis=-1) - r, .03)
-        return o + .035 * base(p, .42, seed, 2) + .012 * base(p, .13, seed + 4, 2)
+        calm = 1 - .8 * step(.90, .96, p[..., 1] / tall)       # or it would cut the tip off
+        return o + calm * (.035 * base(p, .42, seed, 2) + .012 * base(p, .13, seed + 4, 2))
     w = r_at(.1) * 1.35 + .3
     lean = mid(tall)[[0, 2]]
     lo, hi = np.array([min(0, lean[0]) - w, -.25, min(0, lean[1]) - w]), np.array([max(0, lean[0]) + w, tall * 1.02, max(0, lean[1]) + w])
