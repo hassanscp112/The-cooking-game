@@ -15,7 +15,6 @@ from scipy import ndimage
 import bloom_hills as B
 import bloom_sky as sky
 import bloom_things as T
-import clouds
 import landkit as kit
 import plants
 import tiles

@@ -2,7 +2,7 @@ extends RefCounted
 ## How the green flower hills are painted and lit. What each word means: game/lands/README.md. The flowers, the wind and what flutters: game/lands/bloom/
 
 const OWN := "res://lands/bloom/"
-const PETALS := [Vector3(0.46, 0.12, 0.08), Vector3(0.50, 0.43, 0.16), Vector3(0.54, 0.52, 0.45), Vector3(0.27, 0.24, 0.46), Vector3(0.50, 0.50, 0.38)]
+const PETALS := [Vector3(0.46, 0.12, 0.08), Vector3(0.46, 0.395, 0.155), Vector3(0.54, 0.52, 0.45), Vector3(0.27, 0.24, 0.46), Vector3(0.50, 0.50, 0.38)]
 const LOOK := {
 	light = Vector2(1.02, 1.32),
 	grows = 1.15,
@@ -22,7 +22,7 @@ const LOOK := {
 		leaves = {shader = OWN + "leaf.gdshader", picture = "plants.png", sway = 0.10, tint = Vector3(0.88, 1.06, 1.6), other = Vector3(1.04, 1.08, 1.45), lives = 0.40},
 		bush = {shader = OWN + "leaf.gdshader", picture = "plants.png", sway = 0.04, tint = Vector3(1.30, 1.36, 1.7), other = Vector3(1.45, 1.38, 1.5), lives = 0.35},
 		may = {shader = OWN + "blossom.gdshader", picture = "plants.png", sway = 0.04, tint = Vector3(1.05, 1.10, 1.25), other = Vector3(1.15, 1.12, 1.15), lives = 0.30, lifts = 0.25},
-		herb = {shader = OWN + "blossom.gdshader", picture = "plants.png", sway = 0.16, tint = Vector3(0.80, 0.82, 0.80), other = Vector3(0.88, 0.82, 0.72), lives = 0.35, keeps = 0.2, thin = 0.0},
+		herb = {shader = OWN + "blossom.gdshader", picture = "plants.png", sway = 0.16, tint = Vector3(0.73, 0.76, 0.76), other = Vector3(0.79, 0.74, 0.67), lives = 0.35, keeps = 0.2, thin = 0.0},
 		boulder = {shader = "rock", planted = 1.0, which = [3, 4, 0], tint = [Vector3(0.92, 0.93, 0.92), Vector3(0.95, 1.0, 0.80), 1.0], flat_ = 0.3},
 		swing = {shader = "rock", planted = 1.0, which = [6, 4, 0], tint = [Vector3(1.55, 1.35, 1.10), 1.0, 1.0], flat_ = 0.3},
 		pool = {shader = OWN + "pool.gdshader", bed = 5.0, bed_tint = Vector3(1.05, 1.05, 0.88)},

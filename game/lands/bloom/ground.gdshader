@@ -63,8 +63,8 @@ void fragment() {
 		col = mix(col, stuff(which[2], at.xz, far, along) * tint[2], smoothstep(0.42, 0.58, m.r - bite));
 	}
 	if (m.a > 0.02) {                                        // petals lie where the wind has dropped them
-		vec2 cell = floor(at.xz * exp2(floor(log2(clamp(190.0 / far, 1.0, 30.0)))));
-		col = mix(col, petals * (0.8 + 0.4 * speck(cell + 5.0)), step(1.0 - m.a * 0.55, speck(cell)) * 0.92);
+		vec2 cell = floor(at.xz * exp2(floor(log2(clamp(340.0 / far, 1.0, 90.0)))));
+		col = mix(col, petals * (0.8 + 0.4 * speck(cell + 5.0)), step(1.0 - m.a * 0.46, speck(cell)) * 0.92);
 	}
 	col = mix(col, vec3(0.42), plain);
 	float free = sun_free(at, 0.0);
