@@ -61,11 +61,12 @@ void fragment() {
 	col = mix(col, vec3(0.46), plain) * (0.86 + 0.28 * mine.y * planted + 0.14 * (1.0 - planted));
 	float free = sun_free(at + vec3(way.x, 0.0, way.z) * mix(1.4, 0.25, planted), up + mix(0.8, 0.4, planted));
 	float open = COLOR.r;
-	col *= from_sky(face) * open + from_sun(face, free * mix(0.45, 1.0, open)) + from_fire(at, face);
+	float sky = leafy(at, up);
+	col *= from_sky(face) * under_leaves(sky) * open + from_sun(face, free * mix(0.45, 1.0, open)) + from_fire(at, face);
 	if (sparkle > 0.0 && far < 30.0) {
 		vec3 c = floor(at * exp2(floor(log2(420.0 / far))));
 		vec3 lean = normalize(way + vec3(rnd(c.xz + c.y) - 0.5, rnd(c.xy + 23.0) - 0.5, rnd(c.yz + 41.0) - 0.5) * 0.9);
 		col += sun_light * step(0.55, pow(max(dot(reflect(look, lean), sun_to), 0.0), 60.0)) * sparkle * free * smoothstep(30.0, 9.0, far) * step(0.86, rnd(c.xz + 7.0 + c.y));
 	}
-	ALBEDO = through_air(col, at, eye);
+	ALBEDO = through_leaves(col, at, eye, sky);
 }
