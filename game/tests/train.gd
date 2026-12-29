@@ -21,6 +21,9 @@ func both() -> void:
 	kc = j.kitchen_cart
 	await frames(20)
 	tr = t.train
+	for n: Node3D in j.signs():                              # slate, book, rail and lamps hang on the food cart, not in the air
+		if absf(n.global_position.x) > 1.8 or absf(n.global_position.z) > 1.0:
+			check("it hangs on the food cart", false, [n.name, n.global_position])
 
 
 ## the first cart packed and in its harness at `far`, the second horse too
@@ -36,6 +39,7 @@ func _both_packed(far: float) -> void:
 		tr.u = tr.behind(far)
 		tr.hooked = true
 	tr._stands_here(true)
+	t.v = 0.0
 	await frames(12)
 	if absf(t.s - far) > 0.1:
 		check("the first cart is where the test wants it", false, [t.s, far])
@@ -271,8 +275,36 @@ func pull_it() -> void:
 	var p := at_kc(Vector3(Train.TIP.x, Train.TIP.y - 0.05, 0))
 	await to_(me.x, me.z, p)
 	await see(p, 0.5)
+	_crossed = {}
+	get_tree().process_frame.connect(_no_cross)
 	await press(25.0)
+	get_tree().process_frame.disconnect(_no_cross)
 	check("the food cart hangs on the first one", tr.hooked, state())
+	check("the two ropes never lie across each other", _crossed.is_empty(), _crossed)
+
+
+var _crossed := {}
+
+
+## the two halves of the pulling rope, as whoever pulls it sees them and from above
+func _no_cross() -> void:
+	if tr._wound > 0.02 or tr.hooked:
+		return
+	var at := kc.cart.global_transform
+	var a := at * Vector3(Train.TIP.x, Train.TIP.y, -Train.TIP.z)
+	var b := at * Train.TIP
+	var m: Array = [at * (tr._apex[0] as Vector3), at * (tr._apex[1] as Vector3)]
+	var flat := func(p: Vector3) -> Vector2: return Vector2(p.x, p.z)
+	var view := Transform3D(c.gaze(), c.head)
+	var seen := func(p: Vector3) -> Vector2:
+		var q := view.affine_inverse() * p
+		return Vector2(q.x, q.y) / maxf(0.05, -q.z)
+	for way: Array in [["above", flat], ["eyes", seen]]:
+		var f: Callable = way[1]
+		var x: Variant = Geometry2D.segment_intersects_segment(f.call(a), f.call(m[0]), f.call(b), f.call(m[1]))
+		if x != null and (f.call(m[0]) as Vector2).distance_to(x) > 0.02:
+			var n: Array = _crossed.get(way[0], [0, "%.2f to go" % (tr.goal() - tr.u), 0.0])
+			_crossed[way[0]] = [n[0] + 1, n[1], maxf(n[2], (f.call(m[0]) as Vector2).distance_to(x))]
 
 
 ## all of it by hand, alone
@@ -620,8 +652,8 @@ func f_haul() -> void:
 func f_out() -> void:
 	await _loaded()
 	_outside()
-	for w: Array in [[12.0, Vector3(-9.0, 2.2, 14.5), 9.0], [40.0, Vector3(22.5, 2.6, 33.5), 7.0], [86.0, Vector3(58.0, 4.3, 57.0), 8.0]]:
-		await _both_packed(maxf(w[0], 13.7))
+	for w: Array in [[24.0, 45.0, -3.0, 1.9, 9.0, false], [58.0, 6.0, 2.0, 2.1, 7.0, true], [94.0, 119.0, 3.6, 3.0, 11.0, false]]:      # from, the camera's place on the way (or before the horses), beside it, height, seconds
+		await _both_packed(w[0])
 		await _on_seat(0)
 		_friends()
 		t.act("rein", [1])
@@ -629,11 +661,17 @@ func f_out() -> void:
 		t.act("rein", [2])
 		await secs(1.5)
 		roll(true)
-		var until := Engine.get_process_frames() + int(w[2] * fps())
+		var until := Engine.get_process_frames() + int(w[4] * fps())
 		while Engine.get_process_frames() < until:
-			var at := t._pose * Vector3(-1.5, 1.0, 0)
-			cam.global_position = w[1]
-			cam.look_at(at)
+			var s: float = t.s + Travel.HORSE + w[1] if w[5] else w[1]
+			var d := t.way.dir(s)
+			var p := t.way.at(s) + Vector2(-d.y, d.x) * (w[2] as float)
+			cam.global_position = Vector3(p.x, Clearing.high(p) + w[3], p.y)
+			var to := t._pose * Vector3(-1.0, 1.0, 0)
+			if (to - cam.global_position).length() < 6.0:                 # they are here: one looks after them more slowly
+				to = kc.cart.global_position + Vector3.UP
+			var aim := cam.global_transform.looking_at(to).basis.orthonormalized()
+			cam.global_basis = aim if w[5] or Engine.get_process_frames() >= until - int(w[4] * fps()) + 2 and cam.global_basis.z.dot(aim.z) < 0.2 else Basis(cam.global_basis.get_rotation_quaternion().slerp(aim.get_rotation_quaternion(), 0.08))
 			await get_tree().process_frame
 		roll(false)
 		_drop_friends()
@@ -652,3 +690,33 @@ func f_there() -> void:
 	await see(t._pose * Vector3(-2.5, 1.0, 0), 1.0)
 	await secs(1.0)
 	roll(false)
+
+
+## how fast the head turns while pulling, degrees a second
+func turns() -> void:
+	await _loaded()
+	await _both_packed(13.7)
+	tr.hooked = false
+	tr.u = tr._from
+	await hop() if c.sits.is_valid() else await secs(0.1)
+	var last := [c.yaw, c.pitch]
+	var most := {}
+	var look := func() -> void:
+		var by := absf(angle_difference(last[0], c.yaw)) * 60.0
+		var k := snappedf(tr.goal() - tr.u, 0.5)
+		most[k] = maxf(most.get(k, 0.0), rad_to_deg(by))
+		last[0] = c.yaw
+	get_tree().process_frame.connect(look)
+	await pull_it()
+	get_tree().process_frame.disconnect(look)
+	print("TURNS ", most)
+
+
+## what goes up and down with the roof, and what lies on the counter: does anything float beside the cart?
+func rides() -> void:
+	await _loaded()
+	await _both_packed(40.0)
+	for r: Array in tr._signs + tr._rides:
+		print("RIDES %s %s %s" % [(r[0] as Node).name if r[0].get_script() == null else (r[0].get_script() as Script).resource_path.get_file() + " " + str(r[0].name), (r[1] as Transform3D).origin.snappedf(0.01), KitchenComes.NEW.affine_inverse() * (r[1] as Transform3D).origin])
+
+

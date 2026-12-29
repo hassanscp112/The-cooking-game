@@ -1093,7 +1093,7 @@ func unpack(w: Dictionary, all := false) -> void:
 	if all:
 		pulls.clear()
 		v = 0.0
-	_late = not all and back > 0.0
+	_late = not all and back > 0.0 and to == FREE
 	if to >= MOVED:
 		_put_aside(all)
 	if to >= IN:

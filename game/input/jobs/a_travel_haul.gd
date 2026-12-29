@@ -9,6 +9,7 @@ const PUT = preload("res://input/jobs/a_travel_put.gd")
 var _t := 0.0
 var _self := false
 var _on := false                 # we have asked for a place at it
+var _had := false                # and had the rope in our hands
 var _over := 0.0                 # since we let go
 var _lay := 0.0                  # since we began to lay the loop over the pin
 var _was := [Transform3D(), Transform3D()]
@@ -58,6 +59,7 @@ func begin(_it: Item, _p: Vector3) -> void:
 	_lay = 0.0
 	_self = false
 	_on = true
+	_had = false
 	_train().act("grab", [true])
 
 
@@ -89,7 +91,8 @@ func left(_dt: float) -> Variant:
 
 func _hand_at(h: Hand) -> Transform3D:
 	if not _on or not _has():
-		return PUT.lets_go(h, _was[h.number], _over) if not _on else f.cook.rest_place(h.number)
+		return PUT.lets_go(h, _was[h.number], _over) if not _on or _had else f.cook.rest_place(h.number)      # it may hang there already, and we hear it only in the next frame
+	_had = true
 	_was[h.number] = h.aim
 	var t := _train()
 	var at := _at()
@@ -98,10 +101,10 @@ func _hand_at(h: Hand) -> Transform3D:
 	if t.pulls[f.cook.peer] != 0:
 		return h.clasp(p, at.basis.z.normalized() if t.pulls[f.cook.peer] == 1 else at.basis.x.normalized(), 0.026)
 	if _lay > 0.0:                                           # up over the pin, and down round it
-		var pin := t.t.cart.global_transform * (Train.HOOK + Vector3(-0.015 if h.side > 0.0 else -0.13, 0.0, 0.0 if h.side > 0.0 else -0.07))
+		var pin := t.t.cart.global_transform * (Train.HOOK + Vector3(-0.13 if h.side > 0.0 else -0.015, 0.0, -0.07 if h.side > 0.0 else 0.0))
 		var up := lerpf(0.13, 0.03, smoothstep(LAYS[0], LAYS[1], _lay))
 		p = p.lerp(pin + Vector3.UP * up, smoothstep(0.0, LAYS[0], _lay))
-	var along := (at.basis.x + Vector3.DOWN * 0.15).lerp(at.basis * (Train.HOLDS[1][0] - Train.HOLDS[1][1]), t.aside())
+	var along := (at.basis.x + Vector3.DOWN * 0.15).lerp(at.basis * (Train.HOLDS[1][1] - Train.HOLDS[1][0]), t.aside())
 	return h.clasp(p, along.normalized(), 0.012)
 
 
@@ -126,8 +129,16 @@ func work_at() -> Vector3:
 	var p := at * (t.at_cart(f.cook.peer)[0] as Vector3) + at.basis.x * 1.2 + Vector3.UP * 1.0      # one looks where one goes, over one's own hands
 	if not lead:
 		return p
-	var hook := t.t.cart.global_transform * Train.HOOK        # one looks at the cart that comes after one, and at the end at the hook
-	return (at * Vector3(1.75, 0.62, 0)).lerp(hook, smoothstep(0.25, 1.0, t.aside()))
+	var me := at * (t.at_cart(f.cook.peer)[0] as Vector3)      # one looks at the cart that comes after one, and turns round to the hook as evenly as one steps aside
+	var back := at * Vector3(1.75, 0.62, 0) - me
+	var on := t.t.cart.global_transform * Train.HOOK - me
+	var e := t.turned()
+	var from := atan2(back.x, back.z)
+	var round_ := angle_difference(from, atan2(on.x, on.z))
+	if at.basis.z.dot(Vector3(sin(from + round_ * 0.5), 0, cos(from + round_ * 0.5))) < 0.0:      # over the side where the rope is
+		round_ -= signf(round_) * TAU
+	var far := lerpf(Vector2(back.x, back.z).length(), Vector2(on.x, on.z).length(), e)
+	return me + Vector3(sin(from + round_ * e) * far, lerpf(back.y, on.y, e), cos(from + round_ * e) * far)
 
 
 func near() -> float:

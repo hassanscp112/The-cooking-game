@@ -502,7 +502,7 @@ var _rides: Array[Array] = []                # [node, where it is when parked]
 func _riders(pose: Transform3D) -> Array[Array]:
 	var out: Array[Array] = []
 	var all: Array[Node] = [cart, _body, _poles, _roof]
-	if kitchen_cart == null or kitchen_cart.stage < KitchenComes.DONE:      # from then on they belong to the food cart, see travel/train.gd
+	if kitchen_cart == null or kitchen_cart.stage < KitchenComes.DONE or stand == Transform3D.IDENTITY:      # from then on they belong to the food cart, see travel/train.gd
 		all.append_array(signs())
 	all.append_array(_hooks().slice(0, 2))
 	var parks := stand.affine_inverse()                      # what is fixed to it is where the cart last stood, also when `pose` is somewhere else already

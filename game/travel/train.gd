@@ -23,8 +23,8 @@ const BESIDE := 0.78                         # the second horse is so far to the
 const AHEAD := 2.45                          # and waits so far before it until that one has its harness on: one needs the room between them for that
 const STALL := KitchenComes.STALL
 const LEADS := [Vector3(3.92, 0, 0.0), Vector3(2.80, 0, -0.64)]      # who pulls it walks backwards before it with the rope in both hands, and at the end beside it
-const HOLDS := [[Vector3(3.36, 1.13, -0.07), Vector3(3.42, 1.17, 0.08)], [Vector3(3.09, 1.09, -0.05), Vector3(2.93, 1.07, -0.12)]]      # right hand and left hand, there and there
-const ASIDE := [2.3, 0.25]                   # metres before the end where one begins to step aside, and where one is there
+const HOLDS := [[Vector3(3.36, 1.13, -0.07), Vector3(3.42, 1.17, 0.08)], [Vector3(2.96, 1.08, -0.12), Vector3(3.10, 1.09, -0.05)]]      # right hand and left hand, there and there: never one rope over the other
+const ASIDE := [2.9, 0.25]                   # metres before the end where one begins to step aside, and where one is there
 const NOTCHES := KitchenComes.HEAVES
 const FLAGS := 0.45                          # so far the little flags go down into the ridge on the road: the bridge is low
 const BASKETS := 1.22                        # so low the hooks of the two baskets go with the roof
@@ -531,6 +531,11 @@ func aside() -> float:
 	return smoothstep(ASIDE[0], ASIDE[1], goal() - u)
 
 
+## and how far they have turned round to the hook: evenly over the same stretch, or one's head would be spun
+func turned() -> float:
+	return clampf(inverse_lerp(ASIDE[0] + 0.2, ASIDE[1] - 0.2, goal() - u), 0.0, 1.0)
+
+
 ## it is near enough for its loop to go over the hook
 func arrived() -> bool:
 	return two() and not hooked and rolled() and u >= goal() - 0.02
@@ -599,7 +604,8 @@ func follows(dt: float) -> void:
 	_mind_second(dt)
 	var before := u
 	if hooked:
-		u = maxf(u, behind(t.s))                                # a rope only pulls
+		var to := behind(t.s)                                  # a rope only pulls. For friends the first cart may have come back a little to where the host has it
+		u = maxf(to, minf(u, u if u - to > 0.5 else move_toward(u, to, dt * 0.15)))
 		v = (u - before) / dt if dt > 0.0 else 0.0
 	elif not t.home():
 		_haul(dt)
@@ -870,7 +876,7 @@ func _rope(dt: float) -> void:
 			var out_ := (hook - (a + b) * 0.5).normalized()      # round the pin
 			m = [hook + out_ * 0.014 - at.basis.z * 0.012, hook + out_ * 0.014 + at.basis.z * 0.012]
 		elif lead:
-			m = [lead.hands[1].shown * Vector3(0, -0.02, 0), lead.hands[0].shown * Vector3(0, -0.02, 0)]
+			m = [lead.hands[0].shown * Vector3(0, -0.02, 0), lead.hands[1].shown * Vector3(0, -0.02, 0)]      # each hand has the rope of its own side, for whoever faces the cart
 		var inv := at.affine_inverse()
 		for i in 2:
 			var to: Vector3 = inv * (m[i] as Vector3) if used else _apex[i]
