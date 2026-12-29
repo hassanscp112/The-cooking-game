@@ -232,9 +232,9 @@ func shifting(dt: float) -> void:
 		var mid := held.shapes_middle()
 		var b := Basis(from.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), e))
 		grip = Transform3D(b, (from * mid).lerp(to * mid, e) - b * mid).affine_inverse()
-	elif _shift < 1.0 and held.card.has("left"):
+	elif _shift < 1.0 and held.card.has("left") and not steers:
 		var now := SideTray.round_edge(_grip_from, grip, _shift)
-		if cook.local and not steers:                            # the hand goes, not the tray
+		if cook.local:                                           # the hand goes, not the tray
 			aim = aim * was.affine_inverse() * now
 		grip = now
 	elif _shift < 1.0:                                         # round the thing, not through it

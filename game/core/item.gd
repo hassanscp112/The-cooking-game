@@ -459,7 +459,12 @@ func _over_lip(p: Vector3, o: Item) -> bool:
 
 ## what lay on top of the food comes down flat onto the wood once that is gone
 func _sinks(o: Item, dt: float) -> void:
-	var up := o.seat.basis * (o.home.basis.inverse() * Vector3.UP).normalized()
+	var lies := (o.home.basis.inverse() * Vector3.UP).normalized()
+	var axis_ := lies.abs().max_axis_index()
+	if absf(lies[axis_]) < 0.9:                              # a knife leans in its rack: here it lies on the flat of its blade
+		lies = Vector3.ZERO
+		lies[axis_] = signf((o.seat.basis.inverse() * Vector3.UP)[axis_])
+	var up := o.seat.basis * lies
 	var axis := up.cross(Vector3.UP)
 	var b := o.seat.basis
 	if axis.length() > 0.001:
