@@ -210,8 +210,8 @@ static func by_fire(what: String) -> Vector2:
 
 
 ## The travelers' strip of the counter, by z: "served" from here on food is theirs, "bowls" where they are set down, "slips" the rail with what
-## they wrote, "before" where they stand
-const FRONT := {served = 0.14, bowls = 0.21, slips = 0.405, before = 0.77}
+## they wrote, "before" where they stand. "rail": the middle of it by x
+const FRONT := {served = 0.14, bowls = 0.21, slips = 0.405, before = 0.77, rail = 0.285}
 
 
 static func front(what: String) -> float:

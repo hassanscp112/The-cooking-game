@@ -102,7 +102,7 @@ func free_of_work() -> bool:
 
 
 func _out_of_the_way() -> void:
-	const HERE := Vector3(1.34, 1.0, -0.36)                  # beside the burgers, where there is nothing before it
+	const HERE := Vector3(0.62, 1.0, 0.09)                   # behind the board, where there is nothing before it
 	var bowl := thing("bowl", 1)
 	for it: Item in k.items.duplicate():                      # another bowl behind the kitten would be what you aim at
 		if it.kind == "bowl" and it != bowl and it.global_position.distance_to(HERE) < 0.35:
@@ -276,7 +276,7 @@ func _shut_in() -> void:
 func _behind_the_slate() -> void:
 	await real_table()
 	await stand(0.1, -(Kitchen.TABLE.y + 0.42), Vector3(0.1, 1, -0.3))
-	cat.kit.put(Vector2(-1.32, 0.66), 0.0, "sit")
+	cat.kit.put(Vector2(-2.05, 0.30), 0.0, "sit")
 	cat._on = {}
 	cat.ways.look_at_all()
 	check("behind the slate it is shut in", cat.ways.way(cat.kit.at(), Cat.START).is_empty())
