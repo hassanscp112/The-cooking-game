@@ -56,7 +56,6 @@ func sets_out(w: Dictionary) -> void:
 	unpack(w)
 	if fire.burns:                                           # it burned when one stopped
 		fire._hearth().start()
-	fire.mend()
 	var ladle := kitchen.thing(5)
 	if ladle:
 		ladle.global_transform = ladle.home
@@ -82,7 +81,7 @@ func kept(_w: Dictionary) -> void:
 
 
 func pack() -> Dictionary:
-	return {on = on, fire = fire.pack(), roof = roof, pulled = pulled, loads = _loads()} if on else {on = false}
+	return {on = on, fire = fire.pack(), roof = roof, pulled = pulled} if on else {on = false}
 
 
 func unpack_first(w: Dictionary) -> void:
@@ -98,9 +97,6 @@ func unpack_first(w: Dictionary) -> void:
 
 func unpack(w: Dictionary) -> void:
 	if on and fire:
-		for l: Array in w.get("loads", []):
-			if kitchen.thing(l[0]) is JourneyLoad:
-				(kitchen.thing(l[0]) as JourneyLoad).unpack(l[1])
 		fire.unpack(w.get("fire", {}))
 		_ladle()
 		roof = w.get("roof", NONE)
@@ -173,6 +169,7 @@ func _dress() -> void:
 	fire.journey = self
 	_fire = fire
 	add_child(fire)
+	fire.mend()
 	_rain = JourneyRain.new()
 	_rain.name = "Rain"
 	_rain.journey = self
@@ -188,6 +185,7 @@ func _undress() -> void:
 	carry(Transform3D.IDENTITY)
 	on = false
 	fire.leave()
+	fire.clear()
 	remove_child(fire)
 	fire.queue_free()
 	fire = null
@@ -317,125 +315,33 @@ func _in_pot(it: Item) -> Transform3D:
 	return pot.global_transform * pot.leaning(it, Vector3(1, 0, 0.8).normalized())
 
 
-## what everybody has in their arms, by the number of the load
-func _loads() -> Array:
-	return fire.loads().map(func(l: JourneyLoad) -> Array: return [l.id, l.has.duplicate()])
-
-
-## The first piece into two empty arms. Two may run over the same piece at once: each has it at first, then the host says whose it is
-func _do_open(who: int, id: int, at: Transform3D, i: int) -> void:
-	var it := kitchen.make("build_load", id, at) as JourneyLoad
-	it.set_boss(who)
-	_take(it, i)
-
-
-func _do_scoop(_who: int, id: int, i: int) -> void:
-	if kitchen.thing(id) is JourneyLoad:
-		_take(kitchen.thing(id), i)
-
-
-func _take(it: JourneyLoad, i: int) -> void:
-	if i < 0 or i >= fire.gone.size():
-		return
-	if fire.gone[i] == 0:
-		fire.take(i)
-		it.add(i, fire)
-	elif kitchen.host() and i not in it.has:
-		var whose := 0                                       # 0: it is in the fire already
-		for l in fire.loads():
-			if i in l.has:
-				whose = l.id
-		act.call_deferred("owner", [i, whose])
-
-
-func _may_owner(who: int, _i: int, _id: int) -> bool:
-	return who == 1
-
-
-func _do_owner(_who: int, i: int, id: int) -> void:
-	for l in fire.loads():
-		if l.id != id and i in l.has:
-			l.lose(i)
-		elif l.id == id and i not in l.has:
-			l.add(i)
-
-
-## What one carries goes into the fire place. Which piece comes to lie where depends on who was first, so here the host says when it happens
-func throw_in(what: String, id: int) -> void:
+## A piece goes from the hand into a gap. Two may want the same one at once, so here the host says who has it; until then it stays in the hand
+func lay(id: int, slot: int) -> void:
 	if kitchen.linked() and not kitchen.host():
-		_please.rpc_id(1, what, id)
+		_please.rpc_id(1, id, slot)
 	else:
-		_thrown(what, id)
+		_grant(id, slot)
 
 
 @rpc("any_peer", "reliable")
-func _please(what: String, id: int) -> void:
+func _please(id: int, slot: int) -> void:
 	if kitchen.host() and kitchen.cooks.has(multiplayer.get_remote_sender_id()):
-		_thrown(what, id)
+		_grant(id, slot)
 
 
-func _thrown(what: String, id: int) -> void:
-	var it := kitchen.thing(id)
-	if not on or fire.complete():
-		return
-	if what == "lay" and it is JourneyLoad:
-		act("lay", [id, (it as JourneyLoad).has.duplicate()])
-	elif what == "wood" and it is Armful:
-		act("wood", [id])
+func _grant(id: int, slot: int) -> void:
+	var it := kitchen.thing(id) as FirePiece
+	if on and it and slot >= 0 and slot < CampFire.slots() and fire.filled[slot] == 0 and CampFire.slot_kind(slot) == it.what() and fire.may(it.what()):
+		act("lay", [id, slot])
 
 
-func _may_lay(who: int, _id: int, _has: PackedByteArray) -> bool:
+func _may_lay(who: int, _id: int, _slot: int) -> bool:
 	return who == 1
 
 
-func _do_lay(_who: int, id: int, has: PackedByteArray) -> void:
-	var it := kitchen.thing(id) as JourneyLoad
-	var all := []
-	if it:
-		it.unpack(has)
-	for n in has.size():
-		all.append([has[n], CampFire.scatter()[has[n]].kind, it.skin.global_transform * it.spot(n) if it else fire.global_transform])
+func _do_lay(_who: int, id: int, slot: int) -> void:
 	kitchen.remove_item(id)
-	fire.throw_in(all)
-
-
-## firewood somebody has gathered in the forest does it too
-func _may_wood(who: int, _id: int) -> bool:
-	return who == 1
-
-
-func _do_wood(_who: int, id: int) -> void:
-	var a := kitchen.thing(id) as Armful
-	var need := {stick = fire.missing("stick"), log = fire.missing("log")}
-	var all := []
-	while a and not a.parts.is_empty():
-		var kind := "stick" if a.parts[-1].twig else "log"
-		if need[kind] <= 0:
-			break
-		need[kind] -= 1
-		all.append([-1, kind, a.skin.global_transform * a.place(a.parts.size() - 1)])
-		(kitchen.get_node("Woods") as Woods).pop(a)
-	fire.throw_in(all)
-
-
-## with something in both arms one only has to run: what lies in the way comes along
-func _scoop(dt: float) -> void:
-	_scoop_in -= dt
-	var me := kitchen.my_cook()
-	if _scoop_in > 0.0 or me == null or fire.complete():
-		return
-	for h in me.hands:
-		var it := h.held as JourneyLoad
-		if it and not it.full():
-			var i := fire.near(Vector3(me.place.x, 0, me.place.y), ARMS)
-			if i >= 0:
-				act("scoop", [it.id, i])
-				_scoop_in = 0.055
-			return
-
-
-const ARMS := 1.05                           # so near one has to come
-var _scoop_in := 0.0
+	fire.lay(slot, id - FirePiece.FIRST)
 
 
 func _do_strike(_who: int, much: float, at: Vector3) -> void:
@@ -454,7 +360,6 @@ func _process(dt: float) -> void:
 		_was_up = fire.up
 		_ladle()
 	_hint(dt)
-	_scoop(dt)
 	_offer()
 	_load(dt)
 
@@ -466,18 +371,18 @@ var _idle := 0.0                             # and how long nothing has gone on 
 
 ## The first fire: only somebody who stands there and doesn't know gets a line. The little picture of the motion says the rest
 func _hint(dt: float) -> void:
-	var step := 9 if fire.burns and fire.up else 2 if fire.burns else 1 if fire.complete() else 0
+	var step := 9 if fire.burns and fire.up else 4 if fire.burns else 3 if fire.complete() else 2 if fire.missing("leaf") == 0 and fire.missing("stone") == 0 else 1 if fire.missing("stone") == 0 else 0
 	if step != _step:
 		_idle = 0.0
 		_step = step
 	var was := _idle
 	_idle += dt
-	var late := 3.0 if step == 0 else 9.0
-	if was >= late or _idle < late or not kitchen.my_cook() or kitchen.my_cook().hands.any(func(h: Hand) -> bool: return h.held is JourneyLoad):
+	var late := 3.0 if step == 0 else 7.0
+	if was >= late or _idle < late or not kitchen.my_cook() or kitchen.my_cook().hands.any(func(h: Hand) -> bool: return h.held is FirePiece and h.held.what() != "flint"):
 		return
 	var main := kitchen.get_parent()
 	if step < 9 and "hud" in main:
-		main.hud.toast(["The camp is cold. Pick up a stone and run, the rest comes along.", "It is all there. Strike two stones over it.", "The poles are still on the ground."][step], 6.0)
+		main.hud.toast(["The camp is cold. Lay the stones to a ring, one beside the other.", "Now the dry leaves, into the middle.", "Sticks and wood lean on the leaves.", "A flint in each hand, and strike them over the leaves.", "The poles are still on the ground."][step], 6.0)
 
 
 # ------------------------------------------------------------ on the road

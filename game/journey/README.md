@@ -6,8 +6,9 @@ A mode of its own beside the endless game. `Journey.on` says which one it is; wi
 |---|---|
 | `journey.gd` | begins, ends, saves; what lies where on the open cart; `carry(pose)` for the road; every deed of the fire |
 | `open_cart.gd` | the first cart, still grey |
-| `campfire.gd` | the first fire: an outline of all that is missing, the pieces lying round the camp (`scatter()`), what flies in, sparks, tripod |
-| `load.gd` | what one has run together, on both arms |
+| `campfire.gd` | the first fire: an outline of all that is missing, where the pieces lie round the camp (`scatter()`), which gap takes which piece, sparks, the flame that grows, tripod |
+| `piece.gd` | one stone, one handful of leaves, one stick, one log, one flint: things like any other, numbers 39870 to 39892 |
+| `fire.glb`, `fire.png`, `fire.gdshader` | how stones, leaves and flints look, made by `tools/art/fireplace.py` |
 | `rain.gd` | when it rains, which follows from day and hour alone, and what that does to the fire |
 | `roof.gd`, `kit.gd` | the cloth roof: as a bundle on somebody's back, as an outline on the cart, and how it goes on |
 | `ghost.gdshader` | the look of what isn't there yet, `Grey.ghost()` |
@@ -17,7 +18,11 @@ The hands are in `input/jobs/journey_*.gd`.
 
 **For the travel part:** `Journey.carry(pose)` every frame moves the cart and all that lies on it, seen from where it stands parked. `Transform3D.IDENTITY` parks it again and lets go of everything. What stands beside the cart stays behind.
 
-**Who was first:** two may run over the same piece at once. Each has it for a moment, then the host says whose it is (`owner`). What goes into the fire place is told by the host alone (`throw_in`), because the order decides which place a piece gets.
+**Nothing flies:** a piece is taken with the hands, a stone with both, carried, and laid into a gap by the hands (`input/jobs/journey_lay.gd`). Leaves come before wood, a stone may come at any time.
+
+**The ring is closed:** eleven stones, and any of them fits beside any other, because every stone ends at the same spot on the line to its neighbour. `python3 tools/art/fireplace.py game/assets game/journey check` measures it, and so does `fire.tscn` in the game. Change the number of stones there and in `CampFire.STONES`.
+
+**Who was first:** the host alone says what lies in which gap (`Journey.lay`). Whoever comes second keeps the piece in the hand.
 
 **The fire:** `Journey.warm()` is false until it burns; nobody comes to a cold camp. `Hearth.cold` keeps a fire from having flames, `Hearth.closed` keeps wood out of it.
 

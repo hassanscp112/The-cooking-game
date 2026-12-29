@@ -279,35 +279,28 @@ func _do(c: String) -> void:
 		"until":                                            # until COOKS: wait for that many cooks
 			while main.kitchen.cooks.size() != int(w[1]):
 				await get_tree().process_frame
-		"journey":                                          # journey LABEL: how far the fire, the cart and the roof are; journey do NAME ARG..: a deed as if by hand (id: the next free number, load: the bundle that is there)
+		"journey":                                          # journey LABEL: how far the fire, the cart and the roof are; journey do NAME ARG..: a deed as if by hand (id: the next free number)
 			var j := main.kitchen.get_node("Journey") as Journey
 			if w[1] == "do":
 				var args := []
 				for a in w.slice(3):
-					args.append(main.kitchen.new_id() if a == "id" else (main.kitchen.items.filter(func(it: Item) -> bool: return it is JourneyLoad)[0].id if a == "load" else (Transform3D(Basis(), Vector3(1.0, 0.7, -7.0)) if a == "place" else (float(a) if a.is_valid_float() else a))))
+					args.append(main.kitchen.new_id() if a == "id" else (Transform3D(Basis(), Vector3(1.0, 0.7, -7.0)) if a == "place" else (float(a) if a.is_valid_float() else a)))
 				j.act(w[2], args)
 			else:
 				var q: Pantry = main.kitchen.get_node("Pantry")
 				var ev: Evening = main.kitchen.get_node("Evening")
 				print("JOURNEY ", w[1], " ", JSON.stringify({on = Journey.on, fire = j.fire.pack() if j.fire else {}, warm = Journey.warm(), wood = j.fire._hearth().wood.size() if j.fire else 0, up = j.fire.up if j.fire else false,
-					loads = main.kitchen.items.filter(func(it: Item) -> bool: return it is JourneyLoad).map(func(it: Item) -> Array: return [it.id, Array(it.pack())]), roof = j.roof, room = j.room() if j.cart else 0,
+					loose = j.fire.pieces().map(func(it: Item) -> int: return it.id) if j.fire else [], roof = j.roof, room = j.room() if j.cart else 0,
 					rain = snappedf(JourneyRain.now, 0.1), coins = ev.coins, slots = ev.gifts.slots.slice(0, 2).map(func(g: Dictionary) -> Array: return [g.get("id", ""), g.get("paid", 0)]), owned = ev.gifts.owned,
 					crates = q.crates.map(func(c: Pantry.Crate) -> Array: return [c.kind, c.position.snappedf(0.01)]), pot = main.kitchen.of("cauldron")[0].global_position.snappedf(0.1), ladle = main.kitchen.thing(5).home.origin.snappedf(0.1)}))
-		"gather":                                           # gather N: runs together so many pieces for the first fire, whatever is still wanted
+		"gather":                                           # gather N: lays so many pieces into the first fire, one after the other, whatever is still wanted
 			var j := main.kitchen.get_node("Journey") as Journey
 			for i in int(w[1]):
 				var one := j.fire.near(j.fire.global_position, 20.0)
-				if one < 0:
+				if one == null:
 					break
-				if i == 0:
-					_mine = main.kitchen.new_id()
-					j.act("open", [_mine, Transform3D(Basis(), Vector3(1.0, 0.7, -8.0)), one])
-				else:
-					j.act("scoop", [_mine, one])
+				j.lay(one.id, j.fire.gap(one.what(), one.global_position, main.kitchen.my_cook().place))
 				await get_tree().create_timer(0.05).timeout
-		"throwin":
-			if main.kitchen.thing(_mine) is JourneyLoad:
-				(main.kitchen.get_node("Journey") as Journey).throw_in("lay", _mine)
 		"sparks":                                           # sparks N: so many strikes at the first fire
 			var j := main.kitchen.get_node("Journey") as Journey
 			for i in int(w[1]):

@@ -571,7 +571,17 @@ func _find() -> Dictionary:
 			var o := instance_from_id(i.collider_id)
 			if o is Item and not (big and big.is_vessel() and i.point.y < cook.kitchen.rim_of(big)):
 				return {collider = o, position = i.point, normal = i.normal}
+	if big == null and hit and Journey.on:
+		var one := _journey_piece(hit.position)
+		if one:
+			return {collider = one, position = hit.position, normal = Vector3.UP}
 	return hit
+
+
+## a stone, stick or handful of leaves for the first fire that lies right there
+func _journey_piece(p: Vector3) -> FirePiece:
+	var fire := (cook.kitchen.get_node("Journey") as Journey).fire
+	return fire.beside(p) if fire else null
 
 
 func _near(p: Vector3) -> bool:
@@ -717,6 +727,8 @@ func _see() -> void:
 			it = _hit.collider.gives(_hit.position)
 		if (it == null or not _could_take(it)) and not back:
 			it = _find_small()
+			if it == null and held is FirePiece:                 # one more stick for the other hand: they are thin, and lie close together
+				it = _journey_piece(p)
 		if it and it.card.has("bulk"):
 			var full := cook.kitchen.vessel_at(it.global_position, it)
 			it = full if full else it
@@ -2717,6 +2729,16 @@ func _left_hand(dt: float) -> void:
 	if o.held and o.held == hand().held:
 		_l.set_to(f.affine_inverse() * o.aim)
 		_l_does = "hold"
+		return
+	var own: Variant = _job.second(dt) if state == WORK and o.held else null
+	if own != null:                                            # a thing in each hand, and both do the work
+		if _l_does != "second":
+			_l_does = "second"
+			_l.turn_to()
+		o.squeeze = 1.0
+		o.reach_to = null
+		_l.reach(f.affine_inverse() * (own[0] as Transform3D), maxf(own[1], dt), dt)
+		o.aim = _pushed(dt, o, (f * _l.x).orthonormalized()) * o.leads()
 		return
 	if o.held:                                                 # it has a thing of its own, and keeps it
 		var there := _meet != null and state == WORK

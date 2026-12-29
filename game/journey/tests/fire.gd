@@ -11,7 +11,7 @@ func tests() -> Array[Callable]:
 	_shots = OS.get_environment("SHOTS")
 	if _shots:
 		RenderingServer.render_loop_enabled = false
-	return [_cold, _where, _run, _friend_first, _forest_wood, _strike, _tripod, _a_friend, _rolls, _half_way, _over, _clean_up]
+	return [_cold, _where, _touch, _build, _friend_first, _rest, _strike, _tripod, _a_friend, _rolls, _half_way, _over, _clean_up]
 
 
 func shot(n: String) -> void:
@@ -46,7 +46,7 @@ func drag(by: Vector2, secs: float) -> void:
 
 
 func calm() -> void:
-	await until(func() -> bool: return f.state in [FlatHands.FREE, FlatHands.CARRY] and j.fire._flying.is_empty(), 4.0)
+	await until(func() -> bool: return f.state in [FlatHands.FREE, FlatHands.CARRY], 4.0)
 	await wait(0.2)
 
 
@@ -54,23 +54,52 @@ func job() -> String:
 	return f._job.get_script().resource_path.get_file() if f._job else f.job
 
 
-## runs a lap round the fire and takes what lies there
-func lap(secs := 12.0) -> void:
-	var a := (c.place - Vector2(0, -5.5)).angle()
-	var t := 0.0
-	while t < secs and not (f.hand().held as JourneyLoad).full() and CampFire.KINDS.any(func(q: String) -> bool: return j.fire.wanted(q) > 0):
-		await get_tree().process_frame
-		var dt := get_process_delta_time()
-		t += dt
-		a += dt * 1.1
-		var r := 4.0
-		var best := j.fire.near(Vector3(c.place.x, 0, c.place.y), 2.4)
-		if best >= 0:
-			r = lerpf(4.0, Vector2(CampFire.scatter()[best].at.origin.x, CampFire.scatter()[best].at.origin.z + 5.5).length(), 0.8)
-		var to := Vector2(0, -5.5) + Vector2.from_angle(a) * r
-		c.place = c.place.move_toward(to, 5.0 * dt)
-		var ahead := Vector2(0, -5.5) + Vector2.from_angle(a + 0.5) * r
-		f.look_to(Vector3(ahead.x, 0.7, ahead.y))
+## walks to one of these on the ground and takes it with a click
+func fetch(kind: String) -> FirePiece:
+	var it: FirePiece = null
+	var far := 99.0
+	for o in j.fire.pieces(kind):
+		var d := Vector2(o.global_position.x, o.global_position.z).distance_to(c.place)
+		if o.holders.is_empty() and d < far:
+			far = d
+			it = o
+	if it == null:
+		return null
+	var o := it.global_transform * it.shapes_middle()
+	var away := (c.place - Vector2(o.x, o.z)).normalized()
+	await at(o, Vector2(o.x, o.z) + away * 0.85)
+	await wait(0.15)
+	await hold(0.05)
+	await wait(0.6)
+	await calm()
+	return it
+
+
+## and lays what the leading hand has
+func lay(slot: int, shot_ := "") -> void:
+	var o := j.fire.to_global(j.fire.slot_place(slot).origin)
+	var out := Vector2(o.x, o.z + 5.5).normalized()
+	await at(o, Vector2(0, -5.5) + out * 1.45)
+	await wait(0.15)
+	if job() != "journey_lay.gd":
+		print("  no lay: ", [slot, job(), f.hand().held, f._hit.get("position"), o, c.place])
+	await hold(0.05)
+	if shot_:
+		await wait(0.55)
+		await shot(shot_)
+	await wait(0.8)
+	await calm()
+
+
+func filled() -> int:
+	return CampFire.slots() - Array(j.fire.filled).count(0)
+
+
+func open_gap(kind: String) -> int:
+	for i in CampFire.slots():
+		if CampFire.slot_kind(i) == kind and j.fire.filled[i] == 0:
+			return i
+	return -1
 
 
 func _cold() -> void:
@@ -91,18 +120,17 @@ func _cold() -> void:
 
 func _where() -> void:
 	var bad := []
-	var spots := CampFire.scatter()
-	for i in spots.size():
-		var o: Vector3 = spots[i].at.origin
+	for it in j.fire.pieces():
+		var o := it.global_position
 		var q := Vector2(o.x, o.z)
 		for b in k.blocks:
 			if Vector2(b.x, b.y).distance_to(q) < b.z + 0.05:
-				bad.append([i, spots[i].kind, o, "in", b])
+				bad.append([it.id, it.kind, o, "in", b])
 		if k.table_gap(q) < 0.2:
-			bad.append([i, spots[i].kind, o, "under a table"])
-		if q.distance_to(Vector2(0, -5.5)) > 7.0:
-			bad.append([i, "far"])
-	check("everything lies where one can get at it", bad.is_empty(), bad)
+			bad.append([it.id, it.kind, o, "under a table"])
+		if o.distance_to(CampFire.scatter()[it.number()].at.origin) > 0.08:
+			bad.append([it.kind, it.number(), "has moved", o, CampFire.scatter()[it.number()].at.origin])
+	check("everything lies where one can get at it", bad.is_empty() and j.fire.pieces().size() == CampFire.slots() + 2, bad)
 	c.place = Vector2(0.2, -1.5)
 	await at(Vector3(0, 0.4, -5.5), c.place)
 	await wait(0.3)
@@ -110,93 +138,129 @@ func _where() -> void:
 	c.place = Vector2(-3.4, -9.6)
 	await at(Vector3(0.8, 0.2, -5.0), c.place)
 	await shot("1b_round_it")
+	await at(Vector3(2.4, 0.0, -4.7), Vector2(1.5, -5.6))
+	await shot("1c_stones")
+	await at(Vector3(1.0, 0.0, -3.5), Vector2(0.2, -2.6))
+	await shot("1d_leaves")
 
 
-func _run() -> void:
-	var i := j.fire.near(Vector3(2.0, 0, -3.5), 9.0)
-	var o: Vector3 = CampFire.scatter()[i].at.origin
-	await at(o, Vector2(o.x, o.z) + (Vector2(o.x, o.z) - Vector2(0, -5.5)).normalized() * 0.9)
+## in the ring every stone lies against both its neighbours, whichever goes where: measured on the shapes one sees
+func _touch() -> void:
+	var worst := 0.0
+	for order in 3:
+		var pts := []
+		for i in CampFire.STONES:
+			var n: int = (i * [1, 3, 7][order] + order) % CampFire.STONES
+			var t := CampFire.ring_place(i) * Transform3D(Basis.from_scale(Vector3(CampFire.widen(i), 1, 1)))
+			var all := PackedVector3Array()
+			var v: PackedVector3Array = (FirePiece.look(n).mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			for a in range(0, v.size(), 3):                  # the middles of the edges too
+				for q in 3:
+					all.append(t * v[a + q])
+					all.append(t * ((v[a + q] + v[a + (q + 1) % 3]) * 0.5))
+			pts.append(all)
+		for i in CampFire.STONES:
+			var a := CampFire._turn(i + 1) + 0.3
+			var line := Vector3(cos(a), 0, sin(a))
+			var side := line.cross(Vector3.UP)
+			var reach := [INF, INF]                          # how far from the line between them each of the two stays
+			for e in 2:
+				for p: Vector3 in pts[(i + e) % CampFire.STONES]:
+					if p.dot(line) > 0.0:
+						reach[e] = minf(reach[e], absf(p.dot(side)))
+			worst = maxf(worst, reach[0] + reach[1])
+	check("every stone touches the next one", worst < 0.004, "%.1f mm" % (worst * 1000.0))
+
+
+func _build() -> void:
+	var s := await fetch("stone")
+	check("a stone is in both hands", f.hand().held == s and f.other().held == s, [f.hand().held, f.other().held, job()])
+	await shot("2_stone")
+	var number := s.number()
+	await lay(0, "3_laying")
+	check("it lies in its gap, and the hands are free", j.fire.filled[0] == number + 1 and k.thing(FirePiece.FIRST + number) == null and f.hand().held == null, [j.fire.filled, f.hand().held])
+	for i in 5:
+		await fetch("stone")
+		await lay(i + 1)
+		if i == 3:
+			await shot("4_five")
+	check("six stones", filled() == 6, j.fire.filled)
+	await fetch("stick")
+	var one := f.hand().held as FirePiece
+	await at(j.fire.global_position, Vector2(0.3, -7.1))
 	await wait(0.2)
-	check("one can take the first piece", job() == "journey_load.gd", job())
-	await hold(0.05)
-	await wait(0.7)
-	await calm()
-	var l := f.hand().held as JourneyLoad
-	check("it is on both arms", l != null and f.other().held == l and l.has.size() >= 1, l)
-	await shot("2_first")
-	await lap()
-	await wait(0.5)
-	check("running fills the arms", l.full() and l.shown.all(func(m: MeshInstance3D) -> bool: return m.visible), l.has.size())
-	check("and only what the fire needs", CampFire.KINDS.all(func(q: String) -> bool: return l.count(q) <= CampFire.NEED[q]), l.has)
-	await shot("3_full")
-	await _throw()                                           # between two tests the hands are emptied
+	check("no wood before the leaves", one != null and one.what() == "stick" and job() != "journey_lay.gd", [one, job()])
+	await fetch("log")
+	check("one in each hand", f.hand().held is FirePiece and f.other().held is FirePiece and f.hand().held != f.other().held, [f.hand().held, f.other().held])
+	await shot("5_wood_in_both")
 
 
-func _throw() -> void:
-	await at(j.fire.global_position, Vector2(0.4, -7.0))
-	await wait(0.4)
-	check("they can be thrown in", job() == "journey_lay.gd", [job(), f._hit, f.state, c.place, f.hand().held])
-	await hold(0.05)
-	await wait(0.75)
-	await shot("4_flying")
-	await calm()
-	check("twelve pieces lie there, and the hands are free", Array(j.fire.filled).count(1) == 12 and f.hand().held == null and f.other().held == null and k.of("build_load").is_empty(), j.fire.filled)
-	check("not yet a fire place", not j.fire.complete() and h.closed)
-	await wait(0.4)
-	await shot("5_half")
-
-
-## somebody else was quicker with this piece: then it is in their arms and not in mine
+## somebody else was quicker with this gap: then the piece stays in the hand
 func _friend_first() -> void:
-	var i := j.fire.near(Vector3(0, 0, -5.5), 9.0)
-	var a := k.new_id()
-	var b := k.new_id()
-	j.act("open", [a, Transform3D(Basis(), Vector3(1, 0.6, -8.5)), i])
-	j._do_open(77, b, Transform3D(Basis(), Vector3(-1, 0.6, -8.5)), i)
-	await wait(0.05)
-	check("one piece is never in four arms", (k.thing(a) as JourneyLoad).has.size() == 1 and (k.thing(b) as JourneyLoad).has.is_empty())
-	await wait(1.2)
-	check("put down it stays together", k.thing(a).global_position.y > -0.1)
-	j.throw_in("lay", b)
-	j.throw_in("lay", a)
-	await calm()
-	check("and is one more piece in the fire", Array(j.fire.filled).count(1) == 13 and k.of("build_load").is_empty(), j.fire.filled)
-
-
-## firewood from the forest does it too
-func _forest_wood() -> void:
-	var need := j.fire.missing("log")
-	var w := k.get_node("Woods") as Woods
-	var id := k.new_id()
-	w.act("open", [id, Transform3D(Basis(), Vector3(0.5, 0.8, -7.4))])
-	var a := k.thing(id) as Armful
-	for i in need:
-		a.add(CampFire.timbers()[i % 4])
-	j.throw_in("wood", id)
+	var a := j.fire.pieces("leaf")[0]
+	var b := j.fire.pieces("leaf")[1]
+	var i := open_gap("leaf")
+	var mine := a.number() + 1
+	j.lay(a.id, i)
+	j.lay(b.id, i)
+	await wait(0.1)
+	check("two never lie in one gap", j.fire.filled[i] == mine and is_instance_valid(b) and k.thing(b.id) == b, j.fire.filled)
+	var s := j.fire.pieces("stone")[0]
+	s.global_position = Vector3(0.6, 0.7, -8.3)
+	s.settle()
 	await wait(1.0)
-	check("an armful from the forest fills the logs", need > 0 and j.fire.missing("log") == 0, need)
-	if k.thing(id):
-		k.remove_item(id)
-	var o: Vector3 = CampFire.scatter()[j.fire.near(Vector3(0, 0, -5.5), 9.0)].at.origin
-	await at(o, Vector2(o.x, o.z) + (Vector2(o.x, o.z) - Vector2(0, -5.5)).normalized() * 0.9)
+	check("a stone that falls just lies there", s.global_position.y > -0.1 and s.stays() == INF, s.global_position)
+
+
+func _rest() -> void:
+	await fetch("leaf")
+	await shot("6_leaves_in_hand")
+	await lay(open_gap("leaf"), "7_leaves")
+	await fetch("leaf")
+	await lay(open_gap("leaf"))
+	check("three handfuls of leaves", j.fire.missing("leaf") == 0, j.fire.filled)
+	await wait(6.0)
+	var seen := 0
+	for i in CampFire.slots():
+		seen += int(CampFire.slot_kind(i) == "leaf" and j.fire._slots[i].visible and j.fire._slots[i].material_override == CampFire._tinder)
+	check("and one sees them there", seen == 3, seen)
+	await fetch("stick")
+	var next := j.fire.pieces("stick").filter(func(q: Item) -> bool: return q.holders.is_empty())[0] as FirePiece
+	var beside := next.global_position + Vector3(0.05, -next.global_position.y, 0.05)
+	await at(beside, Vector2(beside.x + 0.5, beside.z - 0.7))
 	await wait(0.2)
-	await hold(0.05)
-	await wait(0.6)
-	await lap()
-	check("the rest is on the arms, and no number is left", CampFire.KINDS.all(func(q: String) -> bool: return j.fire.wanted(q) == 0), [CampFire.KINDS.map(func(q: String) -> int: return j.fire.wanted(q)), f.hand().held, c.place])
-	await at(j.fire.global_position, Vector2(-0.4, -7.0))
-	await wait(0.4)
-	await shot("6_last_ones")
-	await hold(0.05)
-	await wait(0.6)
-	await calm()
-	await wait(0.6)
-	check("all of it is there, and doesn't burn", j.fire.complete() and h.wood.size() == 8 and h.wood.all(func(b: Hearth.Burning) -> bool: return not b.late and b.lit == 0.0) and h.flame == 0.0 and not h.closed, [j.fire.filled, h.wood.size()])
+	check("pointing beside a stick is enough for the other hand", f.job == "take" and f.over is FirePiece, [f.job, f.over, f._hit.get("collider")])
+	await fetch("stick")
+	check("two sticks in two hands", f.hand().held is FirePiece and f.other().held is FirePiece, [f.hand().held, f.other().held])
+	await lay(open_gap("stick"), "8_stick")
+	await lay(open_gap("stick"))
+	check("both lie there", j.fire.missing("stick") == 1 and f.hand().held == null and f.other().held == null, [j.fire.filled, f.hand().held, f.other().held])
+	await fetch("log")
+	await lay(open_gap("log"), "8b_log")
+	check("a log too", j.fire.missing("log") == 3, j.fire.filled)
+	while j.fire.missing("stone") > 0:
+		var was := filled()
+		await fetch("stone")
+		await lay(open_gap("stone"))
+		if filled() == was:
+			break
+	check("the ring is closed", j.fire.missing("stone") == 0, [j.fire.filled, f.hand().held])
+	while j.fire.near(j.fire.global_position, 20.0):
+		var it := j.fire.near(j.fire.global_position, 20.0)
+		j.lay(it.id, j.fire.gap(it.what(), it.global_position, c.place))
+	await wait(0.2)
+	check("all of it is there, and doesn't burn", j.fire.complete() and h.wood.size() == 7 and h.wood.all(func(b: Hearth.Burning) -> bool: return not b.late and b.lit == 0.0) and h.flame == 0.0 and not h.closed, [j.fire.filled, h.wood.size()])
+	await at(j.fire.global_position, Vector2(0.4, -7.2))
 	await shot("8_laid")
+	await at(j.fire.global_position, Vector2(0.9, -4.0))
+	await shot("8c_laid_front")
 
 
 func _strike() -> void:
-	await at(j.fire.global_position + Vector3.UP * 0.1, Vector2(0.1, -6.45))
+	var one := await fetch("flint")
+	var two := await fetch("flint")
+	check("a flint in each hand", one != two and f.hand().held is FirePiece and f.other().held is FirePiece, [f.hand().held, f.other().held])
+	await at(j.fire.global_position + Vector3.UP * 0.1, Vector2(0.1, -4.35))
 	await wait(0.4)
 	check("one can strike a spark", job() == "journey_strike.gd", job())
 	await hold(0.05)
@@ -209,20 +273,23 @@ func _strike() -> void:
 		await drag(Vector2(0.17 if n % 2 == 0 else -0.17, 0), 0.12)
 		n += 1
 		if n == 2:
+			var mid: Vector3 = f._job._mid()
+			check("both flints are at the leaves", f.hand().held.drawn().origin.distance_to(mid) < 0.25 and f.other().held.drawn().origin.distance_to(mid) < 0.25, [mid, f.hand().held.drawn().origin, f.other().held.drawn().origin])
 			await shot("9_strike")
 	check("three or four strikes, and it glows", j.fire.glow >= 1.0 and n >= 2 and n < 10, n)
 	check("not yet a fire", not j.fire.burns)
 	f.grip = false
 	await wait(0.9)
 	await shot("10_catches")
-	await until(func() -> bool: return j.fire.burns, 2.0)
-	await wait(0.12)
-	await shot("11_whoosh")
-	check("it burns by itself", j.fire.burns and Journey.warm() and h.flame > 0.5 and not h.cold, [j.fire.blown, h.flame])
-	await wait(1.0)
+	await until(func() -> bool: return j.fire.burns, 4.0)
+	await wait(0.7)
+	await shot("11_small_flames")
+	check("it burns by itself, small at first", j.fire.burns and Journey.warm() and h.flame < 0.5 and h.flame > 0.05 and not h.cold, [j.fire.blown, h.flame])
+	await wait(4.5)
 	await shot("11b_burns")
 	await calm()
-	check("and the hands are free again", not j.fire.flints.visible and f.state == FlatHands.FREE, f.state)
+	check("and then it is a good fire", h.flame > 0.7, h.flame)
+	check("the flints are still in the hands", f.state == FlatHands.CARRY and f.hand().held is FirePiece and f.other().held is FirePiece, f.state)
 	check("the wood carries it", h.wood.all(func(b: Hearth.Burning) -> bool: return b.lit > 0.0) and Clearing.fire_power() > 0.3)
 
 
@@ -296,28 +363,21 @@ func _half_way() -> void:
 	await wait(0.2)
 	await start_again()
 	await wait(0.4)
-	var id := k.new_id()
-	j.act("open", [id, Transform3D(Basis(), Vector3(1, 0.6, -8.2)), 0])
-	for i in range(1, 6):
-		j.act("scoop", [id, i])
+	for i in 6:
+		var it := j.fire.near(j.fire.global_position, 20.0, "stone")
+		j.lay(it.id, j.fire.gap("stone", it.global_position, c.place))
+	var moved := j.fire.pieces("log")[0]
+	moved.global_position = Vector3(1.0, 0.3, -8.0)
+	moved.settle()
+	var n := moved.id
 	await wait(1.0)
-	var kinds := CampFire.KINDS.map(func(q: String) -> int: return (k.thing(id) as JourneyLoad).count(q))
 	main.to_front()
 	await wait(0.3)
+	check("the menu has no loose stones", k.items.all(func(it: Item) -> bool: return not it is FirePiece))
 	await start_again()
 	await wait(0.6)
-	var left := j.fire.loads()
-	check("an armful on the ground is still there tomorrow", left.size() == 1 and CampFire.KINDS.map(func(q: String) -> int: return left[0].count(q)) == kinds and left[0].shown.size() == 6, left)
-	j.throw_in("lay", left[0].id)
-	await wait(0.4)
-	main.to_front()
-	await wait(0.3)
-	await start_again()
-	await wait(0.6)
-	check("half way it goes on half way", Array(j.fire.filled).count(1) == 6 and not Journey.warm() and h.wood.is_empty() and Array(j.fire.gone).count(1) == 6, [j.fire.filled, j.fire.gone])
-	j.fire.gone.fill(1)
-	j.fire.mend()
-	check("what got lost lies there again", CampFire.KINDS.all(func(q: String) -> bool: return range(j.fire.gone.size()).filter(func(i: int) -> bool: return j.fire.gone[i] == 0 and CampFire.scatter()[i].kind == q).size() == j.fire.missing(q)))
+	check("half way it goes on half way", filled() == 6 and not Journey.warm() and h.wood.is_empty() and j.fire.pieces().size() == CampFire.slots() + 2 - 6, [j.fire.filled, j.fire.pieces().size()])
+	check("and what somebody has moved lies where it was moved to", k.thing(n) != null and k.thing(n).global_position.distance_to(Vector3(1.0, 0.05, -8.0)) < 0.35, k.thing(n).global_position if k.thing(n) else null)
 
 
 func _over() -> void:

@@ -1,8 +1,8 @@
 extends HandJob
-## Fire out of two stones: strike them over the leaves, to and fro, until a spark stays: three times or so, and the rest does the fire.
+## Fire out of two flints, one in each hand: strike them over the leaves, to and fro, until a spark stays: three times or so, and the leaves do the rest.
 ## Every strike counts, a click is one, and nothing ever goes out again. See journey/campfire.gd
 
-const FAR := 0.13                # between two strikes the stones are so far apart
+const FAR := 0.15                # between two strikes the stones are so far apart
 
 var _j: Journey
 var _open := 1.0                 # 1: apart, 0: they meet
@@ -25,11 +25,20 @@ func either() -> bool:
 	return true
 
 
-func fits_place(held: Item, hit: Dictionary) -> bool:
-	if not Journey.on or held or hit.is_empty() or f.other().held:
-		return false
+func before(_it: Item) -> bool:
+	return true
+
+
+static func flint(it: Item) -> bool:
+	return it is FirePiece and it.what() == "flint"
+
+
+func fits(held: Item, hit: Dictionary) -> Item:
+	if not Journey.on or hit.is_empty() or not flint(held) or not flint(f.other().held):
+		return null
 	_j = f.cook.kitchen.get_node("Journey")
-	return _j.fire.can_strike() and _j.fire.glow < 1.0 and _j.fire.here(hit.position) and f._near(_j.fire.global_position + (Vector3(f.cook.place.x, 0, f.cook.place.y) - _j.fire.global_position).limit_length(0.5))
+	var me := Vector3(f.cook.place.x, 0, f.cook.place.y) - _j.fire.global_position
+	return held if _j.fire.can_strike() and _j.fire.glow < 1.0 and _j.fire.here(hit.position) and f._near(_j.fire.global_position + me.limit_length(0.5)) else null
 
 
 func begin(_on: Item, _at: Vector3) -> void:
@@ -42,10 +51,7 @@ func begin(_on: Item, _at: Vector3) -> void:
 
 
 func lost() -> bool:
-	if _j.fire and _j.fire.can_strike() and _j.fire.glow < 1.0:
-		return false
-	_over()
-	return true
+	return not (_j.fire and _j.fire.can_strike() and _j.fire.glow < 1.0 and flint(f.hand().held) and flint(f.other().held))
 
 
 func work_at() -> Vector3:
@@ -69,20 +75,21 @@ func _mid() -> Vector3:
 	return _j.fire.global_position + _to_me() * 0.10 + Vector3.UP * 0.30
 
 
-func _hand(side: float, far: float) -> Transform3D:
+## how the flint in this hand is, `far` from where they meet. The hands come from the sides, a little from above
+func _flint(h: Hand, far: float) -> Transform3D:
 	var me := _to_me()
 	var right := Vector3.UP.cross(me).normalized()
-	var z := (me * 0.75 + right * side * 0.75 + Vector3.UP * 0.35).normalized()
-	var x := Vector3.UP.cross(z).normalized()
-	return Transform3D(Basis(x, z.cross(x), z), _mid() + right * side * (0.045 + far) + z * 0.075)
+	var z := (me * 0.62 + right * h.side * 0.70 + Vector3.UP * 0.30).normalized()      # towards the elbow
+	var y := Vector3.UP + right * h.side * 0.55
+	y = (y - z * y.dot(z)).normalized()
+	var b := Basis(y.cross(z), y, z) * h.leads().basis.inverse()
+	var c := _mid() + right * h.side * (0.040 + far) + Vector3.UP * far * 0.5
+	return Transform3D(b, c - b * h.held.shapes_middle())
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
 	var h := f.hand()
-	h.reach_to = null
-	h.mood = "press"
-	h.squeeze = 0.8
 	var v := drag.length() / maxf(dt, 0.001)
 	_fast = maxf(_fast * exp(-6.0 * dt), v)
 	if _t > 0.22:
@@ -100,49 +107,29 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 				_j.act("strike", [0.7 if _clicked else clampf(_fast / 3.0, 0.25, 1.0), _mid()])
 				Sfx.buzz(15)
 				_fast = 0.0
-	_stones()
-	return _hand(h.side, FAR * _open * 0.7)
+	return _flint(h, FAR * _open * 0.7)
 
 
-func _stones() -> void:
-	var n := _j.fire.flints
-	n.visible = true
-	for s in 2:
-		var side := f.hand().side * (1.0 if s == 0 else -1.0)
-		var me := _to_me()
-		(n.get_child(s) as Node3D).global_position = _mid() + Vector3.UP.cross(me).normalized() * side * (0.036 + FAR * _open * (0.7 if s == 0 else 0.3))
-
-
-func left(_dt: float) -> Variant:
-	var o := f.other()
-	o.mood = "press"
-	o.squeeze = 0.8
-	return [_hand(o.side, FAR * _open * 0.3), 0.10]
+func second(_dt: float) -> Variant:
+	return [_flint(f.other(), FAR * _open * 0.3), 0.22 - _t]
 
 
 func pace() -> float:
 	return 0.05 if _t > 0.25 else 0.2
 
 
+func sure() -> bool:
+	return true
+
+
+func knows_its_way() -> bool:
+	return true
+
+
 ## a click is one strike
 func end(moved: float, seconds: float) -> void:
 	_clicked = moved < 0.04 and seconds < 0.35 and _hits == 0
-	if not _clicked:
-		_over()
-
-
-func _over() -> void:
-	if _j and _j.fire:
-		_j.fire.flints.visible = false
-	for h in [f.hand(), f.other()]:
-		h.squeeze = 0.0
-		h.mood = "rest"
 
 
 func busy() -> bool:
-	if _clicked and _hits == 0 and _t < 0.9:
-		return true
-	if _clicked:
-		_over()
-		_clicked = false
-	return false
+	return _clicked and _hits == 0 and _t < 0.9
