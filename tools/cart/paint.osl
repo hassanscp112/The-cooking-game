@@ -5,8 +5,10 @@
 #define PI2 6.2831853
 #define TEARS 0
 #define LIGHT 1.0
+#define CORNER_X 1.50
 #define CORNER_Y .60
 #define LOW_Y .30
+#define SHELF point(0, 0, -9)      // the cook's open shelf: from x, to x, height. It holds bowls, so no moss grows on it
 
 color hx(int h) {
     float r = ((h >> 16) & 255) / 255.0, g = ((h >> 8) & 255) / 255.0, b = (h & 255) / 255.0;
@@ -518,7 +520,8 @@ shader paint(
         else if (kind == 21) k = color(.62, .60, .56); else if (kind == 22) k = .5; else if (kind == 36) k = color(.50, .46, .42); else if (kind == 37) k = color(.78, .62, .47);
         else if (kind == 32) k = .6; else if (kind == 31) k = color(.62, .66, .60);
         if (kind == 4 || kind == 5 || kind == 1 || kind == 3) {              // moss where water runs down and stays: the front left corner, the low beams
-            float corner = ss(.26, .06, hypot(PP[0] + 1.50, PP[1] + CORNER_Y)) * ss(1.50, 1.02, PP[2]), low = ss(.48, .36, PP[2]) * step(LOW_Y, fabs(PP[1]));
+            float corner = ss(.26, .06, hypot(PP[0] + CORNER_X, PP[1] + CORNER_Y)) * ss(1.50, 1.02, PP[2]), low = ss(.48, .36, PP[2]) * step(LOW_Y, fabs(PP[1]));
+            point sf = SHELF; if (Nn[2] > .5 && PP[0] > sf[0] && PP[0] < sf[1] && fabs(PP[2] - sf[2]) < .05) low = 0;
             color ms = scan(concat(tiles, "moss.png"), PP[0] + PP[1], PP[2] + .4 * PP[1], .45);
             float mo = ss(.02, .16, .40 * corner + .20 * low + 1.5 * blot + .55 * grit + .22 * (1 - AOs) + .10 * (lum(ms) - 1) - .40);
             mo *= clamp(2 * corner + 1.5 * low, 0, 1);                       // not on the painted flowers and not up under the dry roof

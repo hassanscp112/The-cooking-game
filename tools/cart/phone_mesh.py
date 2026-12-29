@@ -239,7 +239,7 @@ class Light(Part):
 
 def wheel(name, R, spokes):
     p = Light(name)
-    w, tyre, dish, fd = C['wheel_w'], .011, .018, R * .145
+    w, tyre, dish, fd = C['wheel_w'], .011, .018, R * C['felloe']
     n = 28 if R > .4 else 24
     r_in, rr = R - tyre - fd, R + .002
     k = 1 / math.cos(math.pi / n) ** .5                    # share the error of the flat sides in and out
@@ -253,7 +253,7 @@ def wheel(name, R, spokes):
         q = [(1.0, 0), (0, 1.0), (-1.0, 0), (0, -1.0)]
         q = [(x * .92 + y * .0, y * .92) for x, y in [(-.92, -.6), (.92, -.6), (.92, .6), (-.92, .6)]]
         wid = {0: (.0295, .024), 1: (.0245, .022), 2: (.026, .021)}
-        Part.sweep(p, [p0, lerp(p0, p1, .33), p1], q, np.cross(d, (0, 1, 0)), 'oak', lambda t: wid[0 if t < .1 else 1 if t < .9 else 2], cap=0, caps=False)
+        Part.sweep(p, [p0, lerp(p0, p1, .33), p1], q, np.cross(d, (0, 1, 0)), 'oak', lambda t: [C['spoke'] * x for x in wid[0 if t < .1 else 1 if t < .9 else 2]], cap=0, caps=False)
     L, k = C['hub'], hub
     tip = L * 1.42 if C['axle_out'] > .04 else L * 1.04 + C['axle_out']
     Part.lathe(p, [(0, -L * .95), (k * .74, -L * .95), (k * .86, -L * .60), (k * 1.06, -L * .30), (k * 1.04, L * .26), (k * .88, L * .60), (k * .78, L * 1.04), (k * .50, L * 1.04), (k * .45, L * 1.12), (.021, L * 1.12), (.019, tip), (0, tip)],

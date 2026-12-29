@@ -14,7 +14,7 @@ signal left(thing: Item, from: Item, into: Item)                # fell over the 
 
 const SEND := 1.0 / 25.0
 const TOP := 1.0                                     # height of the cart's counter
-static var TABLE := Vector2(1.72, 0.37)              # half sizes. There may be more tables: ask table_at() and top_at()
+static var TABLE := Vector2(1.72, 0.60)              # half sizes. There may be more tables: ask table_at() and top_at()
 
 var items: Array[Item] = []
 var by_id := {}                                      # the same things by their number; numbers may have gaps
@@ -63,8 +63,8 @@ var strips: Array[Rect2] = []                             # x and z, on a table:
 
 func _ready() -> void:
 	tables[0].half = TABLE                               # a check may have chosen the wide cart since this was made
-	if TABLE.y < 0.5:
-		tables[0].feet = [Rect2(-2.32, -0.26, 0.62, 0.52)]        # the thin cart's shafts and the bar between them: one walks round them, not through
+	if TABLE.y < 0.7:
+		tables[0].feet = [Rect2(-2.35, -0.26, 0.65, 0.52)]        # the thin cart's shafts and the bar between them: one walks round them, not through
 	shades.kitchen = self
 	add_child(shades)
 	for t: String in Places.TALL if Places.other.is_empty() else []:
@@ -207,6 +207,8 @@ func _lay_table() -> void:
 		["knife", ToolRest.home("knife")],
 	]
 	var bowls := [["bowl", at.call("bowl_1")], ["bowl", at.call("bowl_2")], ["bowl", at.call("bowl_3", piled)]]
+	if loose and Places.other.is_empty():                       # one waits beside the cart's own knives
+		bowls.append(["carrot", at.call("board", 0.034)])
 	for k in 8:
 		var a := TAU * k / 8.0
 		var r := 0.030 if k % 2 else 0.018

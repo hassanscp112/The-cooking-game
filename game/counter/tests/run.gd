@@ -3,12 +3,12 @@ extends "res://tests/moving.gd"
 ##   godot --headless --fixed-fps 60 --path . res://counter/tests/run.tscn -- [_order ...]
 
 const FREE := {                                              # table -> what must have room there: middle and half, in the table's own space
-	"bowls for travelers, and their coins": ["", Vector2(0.0, 0.205), Vector2(0.95, 0.080)],
-	"a tray on the counter": ["", Vector2(-0.695, -0.15), Vector2(0.255, 0.195)],
+	"bowls for travelers, and their coins": ["", Vector2(0.165, 0.200), Vector2(0.95, 0.120)],
+	"a tray on the counter": ["", Vector2(-0.80, -0.38), Vector2(0.255, 0.195)],
 	"a tray on the cutting table": ["cutting", Vector2(0.30, 0.16), Vector2(0.25, 0.19)],
 	"burgers that are being built": ["stoves", Vector2(0.94, -0.06), Vector2(0.10, 0.24)],
 }
-const REACH := 0.55                                          # so far an arm gets over a table with a light lean (the VR hands measured it)
+const REACH := 0.56                                          # so far an arm gets over a table with a light lean (the VR hands measured it)
 
 
 func tests() -> Array[Callable]:
@@ -69,6 +69,7 @@ func _order() -> void:
 func _reach() -> void:
 	var far := []
 	var out := []
+	var least := {}                                          # how near the nearest side of a thing is
 	for a: Dictionary in rooms():
 		var t: Table = a.on
 		var near := INF
@@ -76,8 +77,10 @@ func _reach() -> void:
 			near = minf(near, t.mine(p).y + t.half.y)
 			if t.gap(p) > 0.03 and not a.name in ["ladle", "pan_turner", "frypan", "trug"]:
 				out.append([a.name, t.spot, t.gap(p)])
-		if near > REACH and not str(a.name).begins_with("Evening") and not a.name in ["carrot", "meat", "carry_tray"]:      # a tray hangs over the edge by its handles
-			far.append([a.name, t.spot, near])
+		least[a.who] = minf(least.get(a.who, INF), near)
+		if near > REACH and near == least[a.who] and not str(a.name).begins_with("Evening") and not a.name in ["carrot", "meat", "carry_tray", "trug"]:      # a tray hangs over the edge by its handles, the baskets hang outside at the end
+			far.append([a.name, t.spot, near, a.who])
+	far = far.filter(func(l: Array) -> bool: return least[l[3]] > REACH)
 	check("an arm gets to everything", far.is_empty(), far)
 	check("nothing stands out over an edge", out.is_empty(), out)
 

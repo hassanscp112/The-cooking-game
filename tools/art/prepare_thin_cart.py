@@ -1,8 +1,8 @@
-"""The thin cart (Hassan, 2026-12-27) for the game, from art/cart/thin and the lanterns of art/cart/phone.
+"""The thin cart for the game, from art/cart/thin and the lanterns of art/cart/phone.
    python prepare_thin_cart.py CART.glb KIT.glb OUT_DIR
 Writes thin.glb (Cart, Lanterns, Lantern_Glow: what stands in the camp, three draws), thin_parts.glb (the same cart in the pieces that move on the
-road, each with the point it turns or slides from), thin.png and thin.json: where its lanterns, posts and shelves are, and its solid shapes, which
-follow what one sees to about a centimetre because a hand in VR stops at them."""
+road, each with the point it turns or slides from), thin.png and thin.json: where its lanterns, posts, shelves, axles, hook and eyes are, how far
+posts and roof sink for the road, and its solid shapes, which follow what one sees to about a centimetre because a hand in VR stops at them."""
 import json
 import math
 import os
@@ -71,6 +71,9 @@ far = dict(boxes=[], hulls=[], rods=[])                               # everythi
 near['boxes'] += [box(-cx, cx, under, h, -cy, cy)]
 near['boxes'] += [box(a, b, z0, z0 + .121, -my, my), box(a, b, z0, under, my - .062, my)]     # the shelf's floor, and the boards to the travelers
 near['boxes'] += [box(a, a + .075, z0, under, -my, my), box(b - .075, b, z0, under, -my, my), box(a, b, under - .07, under, -my, -my + .060)]
+if C['mid_stud']:                                                     # the post in the middle of the shelf; the one towards the travelers stands in the boards
+    near['boxes'] += [box((a + b) / 2 - .0375, (a + b) / 2 + .0375, z0, under, -my, -my + .060)]
+near['boxes'] += [box(a, b, under - .07, under, -by, by)]               # the rails of the body run on under the counter, over the shelf
 far['boxes'] += [box(-bx, a, z0, under, -by, by), box(b, bx, z0, under, -by, by)]
 for s in (-1, 1):                                                     # the moulding under the counter's lip
     far['boxes'] += [box(-cx + .03, cx - .03, under - .029, under, s * (cy - .030) - .018, s * (cy - .030) + .018)]
@@ -113,8 +116,8 @@ for R, x in ((C['big_r'], C['big_x']), (C['small_r'], C['small_x'])):
             far['hulls'].append([[round(x + math.cos(t) * r * (1 if r == r0 else 1.008), 4), round(R + math.sin(t) * r * (1 if r == r0 else 1.008), 4), round(s * z, 4)]
                                  for t in (t0, t1) for r in (r0, r1) for z in (C['guard_y0'], C['guard_y1'])])
         o = C['wheel_y'] + .018
-        far['hulls'].append([[round(x + math.cos(q) * R, 4), round(R + math.sin(q) * R, 4), round(s * z, 4)] for q in np.linspace(0, 2 * math.pi, 21)[:-1] for z in (o - .034, o + .034)])
-        far['rods'].append([[x, R, round(s * .20, 4)], [x, R, round(s * .340, 4)], .055])
+        far['hulls'].append([[round(x + math.cos(q) * R, 4), round(R + math.sin(q) * R, 4), round(s * z, 4)] for q in np.linspace(0, 2 * math.pi, 21)[:-1] for z in (o - C['wheel_w'] / 2 + .004, o + C['wheel_w'] / 2 - .004)])
+        far['rods'].append([[x, R, round(s * (C['wheel_y'] - .062), 4)], [x, R, round(s * (C['wheel_y'] + .078), 4)], .055])
 hy, ht = C['handle_y'], C['handle_tip']
 path = [(-bx + .02, hy, .700), (-bx - .16, hy, .715), (-bx - .36, hy + (ht - hy) / 6, .765), (-bx - .54, (hy + ht) / 2, .842), (-bx - .70, hy + (ht - hy) * 5 / 6, .900), (-bx - .875, ht, .923)]
 for s in (-1, 1):
@@ -143,7 +146,14 @@ for i in range(4):
     k = (i + 1) % 4
     faces += [[outer[i], outer[k], drop[k]], [outer[i], drop[k], drop[i]], [drop[i], drop[k], inner[k]], [drop[i], inner[k], inner[i]]]
 faces = [[[round(float(c), 4) for c in v] for v in t] for t in faces]
-info = dict(half=[cx, cy], top=h, posts=[[x * C['post_x'], z * C['post_y']] for x in (-1, 1) for z in (-1, 1)], post=pw, beam=C['post_top'], flames=flames,
-            slots={k: v.round(4).tolist() for k, v in slot.items()}, pivots=pivots, solid=dict(counter=near, rest=far, roof=faces))
+info = dict(half=[cx, cy], top=h, posts=[[x * C['post_x'], z * C['post_y']] for x in (-1, 1) for z in (-1, 1)], post=pw, post_shaft=round(pw * .915, 4), post_cut=round(pw * .915 * .225, 4),     # between its two collars a post is thinner, and its corners are cut: that much along each face
+            beam=C['post_top'], flames=flames,
+            axles=[[C['small_x'], C['small_r']], [C['big_x'], C['big_r']]],     # x and height, the one at the shafts first
+            hook=[round(-bx - .012, 4), round(z0 + .040, 4), 0], eyes=[[round(bx + .014, 4), .574, round(s * (by - .035), 4)] for s in (-1, 1)],     # the ring that is pulled, the two that pull
+            sink=C['sink'], slots={k: v.round(4).tolist() for k, v in slot.items()}, pivots=pivots, solid=dict(counter=near, rest=far, roof=faces))
+if '--grey' in sys.argv:                 # the shape before it is painted: the game then shows it in plain grey by itself
+    info['grey'] = True
 json.dump(info, open(os.path.join(OUT, 'thin.json'), 'w'))
+v = whole[0]
+print('size with its straw: x %.3f to %.3f, z %.3f to %.3f, top %.3f' % (v[:, 0].min(), v[:, 0].max(), v[:, 2].min(), v[:, 2].max(), v[:, 1].max()))
 print('thin cart', len(whole[3]), 'triangles,', len(pieces), 'pieces; flames', flames, '; solid', {'counter': sum(map(len, near.values())), 'rest': sum(map(len, far.values())), 'roof': len(faces)})

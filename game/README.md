@@ -124,7 +124,7 @@ Every thing has a number, the same for everybody. What stands there from the sta
 
 | Numbers | Whose |
 |---|---|
-| 0 to 6899 | what lies on the counter at the start (300 to 325 mortar and cold food, 6001 the cleaver, 6002 the long knife, 6003 to 6005 three more kitchen knives, 6011 to 6014 the second board, the second pot and the ladles of both pots) |
+| 0 to 6899 | what lies on the counter at the start (300 to 325 mortar and cold food, 6001 the cleaver, 6002 the long knife, 6003 to 6005 three more kitchen knives, 6006 and 6007 the cleaver and long knife of the second rest, 6011 to 6014 the second board, the second pot and the ladles of both pots) |
 | 6900 to 6909 | fishing |
 | 7000 to 34999 | new things, 7000 for each of the four players |
 | 35000 | tea |

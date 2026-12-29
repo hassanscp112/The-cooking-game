@@ -9,7 +9,7 @@ const FILE := "res://gather/gather.glb"
 const PAINT := "res://gather/gather.png"
 const SHAPES := preload("res://gather/shapes.gd")
 const TRUGS := [39510, 39511, 39512, 39513]  # two for the forest, two for the pantry. Their numbers, the same for everybody; nobody else gives these away
-const HOOKS := [[Vector3(1.575, 1.42, -0.28), 90.0], [Vector3(1.575, 1.42, 0.28), 90.0]]      # outside on the two posts at the end where no tea is made
+static var HOOKS := [[_outside(-1.0), 90.0], [_outside(1.0), 90.0]]      # outside on the two posts at the end where no tea is made
 const PANTRY := [[Vector3(-0.795, 0.54, 0.395), -90.0], [Vector3(0.795, 0.54, 0.395), 90.0]]      # and on the posts of the pantry's wagon, seen from its rack
 const FORGOTTEN := 45.0                      # so long an empty basket of the pantry stands about before it hangs at the wagon again, seconds
 const BY := 2.3                              # so near a basket has to be to come onto your arm by itself, metres
@@ -204,6 +204,12 @@ func _hook(at: Transform3D) -> void:
 	b.add_child(c)
 	add_child(b)
 	hooks.append(b)
+
+
+## a place for a hook on the outer face of a post of the cart
+static func _outside(z: float) -> Vector3:
+	var p := ThinCart.post(1.0, z)
+	return Vector3(p.x + ThinCart.post_half() - 0.004, 1.42, p.z)
 
 
 ## how a basket hangs on hook number `i`

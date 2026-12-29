@@ -282,7 +282,7 @@ $('all').addEventListener('click', () => every(true));
 // ------------------------------------------------------------- views
 const VIEWS = {
   Front: [[-3.7, 2.0, 6.25], [.12, 1.55, 0], 38],
-  'Cook’s side': [[4.0, 2.3, -5.8], [0, 1.4, 0], 38],
+  'Cook’s side': [[4.2, 2.35, -6.4], [0, 1.6, 0], 38],
   'Cook’s eyes': [[.42, 1.66, -1.38], [.42, 1.13, .35], 66],
   Stove: [[.28, 1.78, -1.05], [.98, 1.2, -.1], 42],
   Wheel: [[1.9, .9, 2.2], [.86, .5, .5], 36],
@@ -313,7 +313,7 @@ addEventListener('resize', () => { size(); poke(); });
 if (innerWidth < 900) $('panel').open = false;
 
 // -------------------------------------------------------------- load
-// the light carts as the game uses them: the thin one of 27 December, and the first, wide one with its own gear
+// the light carts as the game uses them: the long, slim one of 29 December, and the first, wide one with its own gear
 const FILES = { thin: ['thin.glb', 5e6], straw: ['straw.glb', 6e6] };
 const models = {};
 let shown = '';

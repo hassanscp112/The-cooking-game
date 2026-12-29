@@ -353,7 +353,7 @@ func _on_counter() -> Array[int]:
 
 func _stands_there(it: Item) -> bool:
 	var p := it.position
-	return p.z > Places.front("served") and p.y > 0.9 and absf(p.x) < 1.35 and it.quiet > 0.35 and it.holders.is_empty() and it.inside == null and it.carrier == null and it.basis.y.y > 0.9 and not _left.has(it.id)
+	return p.z > Places.front("served") and p.y > 0.9 and absf(p.x) < Kitchen.TABLE.x - 0.37 and it.quiet > 0.35 and it.holders.is_empty() and it.inside == null and it.carrier == null and it.basis.y.y > 0.9 and not _left.has(it.id)
 
 
 ## a loaf in the bread basket isn't served
