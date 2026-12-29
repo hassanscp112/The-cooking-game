@@ -89,7 +89,7 @@ vec4 wash(vec2 xz, float h, float far) {
 	float grain = textureLod(drifting, xz * 0.31 + n * 0.17, 0.0).r;
 	float broad = 0.014 + 0.050 * grain;
 	float much = f < 0.36 ? smoothstep(broad * 1.6, broad * 0.5, film) * 0.74 : 0.0;                  // its front edge is all foam
-	much = max(much, behind(f)) * step(0.0, film);
+	much = max(much, behind(f)) * step(0.0, film) * smoothstep(-0.13, 0.03, h);                        // further out the sheet carries it: here it thins out, there it begins thinly
 	float left = (1.0 - smoothstep(0.004, 0.016, abs(h - r0 + 0.012))) * step(0.30, f) * (1.0 - smoothstep(0.45, 0.85, f)) * 0.62;      // the line it leaves behind
 	float foam = foam_on(xz - vec2(0.0, n * 3.7), max(much, left), far);
 	return vec4(film, wet, foam, max(wet - 0.45, 0.0) * 1.8);

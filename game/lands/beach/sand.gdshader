@@ -70,7 +70,7 @@ void fragment() {
 	}
 	col = mix(col, vec3(0.42), plain);
 	float free = sun_free(at, 0.0);
-	vec3 over = from_sky(vec3(0.0, 1.0, 0.0)) * f.b + from_sun(vec3(0.0, 1.0, 0.0), free);
+	vec3 over = from_sky(vec3(0.0, 1.0, 0.0)) * mix(f.b, max(f.b, 0.8), c0.b) + from_sun(vec3(0.0, 1.0, 0.0), free);
 	vec4 w = vec4(-1.0, 0.0, 0.0, 0.0);
 	if (h < 0.80 && h > -0.4) {
 		w = wash(at.xz, h, far);
@@ -89,8 +89,7 @@ void fragment() {
 	col *= light;
 	if (w.x > 0.0) {
 		deep = max(deep, w.x * smoothstep(-0.40, -0.12, h));
-		w.w *= smoothstep(-0.12, 0.0, h);                      // out there the sheet mirrors and carries the foam
-		w.z *= step(0.0, h);
+		w.w *= smoothstep(-0.12, 0.0, h);                      // out there the sheet mirrors
 	}
 	if (deep > 0.0) {
 		col = in_water(col, deep, look, c0.b, over);
