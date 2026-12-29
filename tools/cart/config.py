@@ -30,6 +30,8 @@ C = dict(
     cross_x=(-0.52, 0.30), beam_x=1.40, # beams across under the floor, and half the long one
     lamp_x=0.78, corner_x=1.50,         # the lanterns, and the corner where moss grows
     mid_stud=False,                     # a post in the middle of a long shelf
+    lamp_rod=0.120,                     # how far under the plates its lanterns hang, but for the wide one
+    notches=(),                         # how high above the counter the tops of the notches are in which the roof is held, see catch() in base.py
     sink=0,                             # how far posts and roof slide down for the road
 )
 
@@ -59,10 +61,8 @@ LONG = dict(
     knee_y=0.19, king_foot=0.18,
     cross_x=(-0.74, 0.535), beam_x=1.80, lamp_x=1.02, corner_x=1.90, sink=0.87,
 )
-# THIN is the one in the game: as long as the wide cart and 1.20 m deep, Hassan's pick on 2026-12-29, with the stout parts of LONG. In VR the middle needs a far lean.
-# Limits: on the road, with posts and roof sunk and the flags out, at most 2.38 m high and 5.5 m long (the village's roofed bridge);
-# nothing under 1.95 m within half a metre of the cook's edge.
-THIN = dict(
+# MID is the third, 3.44 x 1.20 m, Hassan's pick on 2026-12-29 until the evening: "make both 1.4m". Kept in the archive too.
+MID = dict(
     counter_y=0.60, counter_th=0.085, rail_front=0.17, bay_boards=5,
     body_x=1.47, body_y=0.385, body_z0=0.28, mid_y=0.54, stud_l=-0.585, stud_r=0.40,
     big_r=0.41, big_x=0.96, small_r=0.33, small_x=-1.04, wheel_y=0.483, wheel_w=0.100, hub=0.085, axle_out=0.018, felloe=0.170, spoke=1.22,
@@ -74,12 +74,27 @@ THIN = dict(
     knee_y=0.38, king_foot=0.28,
     cross_x=(-0.51, 0.315), sink=0.87,
 )
+# THIN is the one in the game: 3.44 x 1.40 m, as wide as the open cart it follows (Hassan, 2026-12-29: "make both 1.4m"), with the stout parts of LONG.
+# In VR the cook reaches a little past the middle with a far lean, the rest from the other side.
+# Limits: on the road, with posts and roof sunk and the flags out, at most 2.38 m high, 5.5 m long and the roof 2.2 m wide (the village's roofed bridge);
+# nothing under 1.95 m within half a metre of the cook's edge.
+THIN = dict(MID,
+    counter_y=0.70, rail_front=0.20, bay_boards=6,
+    body_y=0.485, mid_y=0.64, wheel_y=0.583, guard_y0=0.500, guard_y1=0.690,
+    post_y=0.590, post_top=2.46, lamp_rod=0.050, roof_y=0.96,
+    end_boards=7, floor_boards=6, drawer=0.55, end_bracket=0.27,
+    knee_y=0.42, king_foot=0.32,
+    # by hand on the road (Hassan's yes, 2026-12-29): the roof goes up in three heaves of 0.29 m, a tongue falls into a notch after each and lies in one below it too
+    notches=(0.115, 0.405, 0.695, 0.985),
+    loop_x=(-1.02, 0.98), pole_y=0.32, pole_z=0.215, loop_r=0.046,          # the rings under the floor for the horse's poles
+    holder_x=1.75, holder_y=0.385, holder_z=0.80, holder_r=0.042,           # the forks in front that hold their ends
+)
 
 
 def use(cart):
-    """'wide' is the cart as it was first built and stays as it is, 'thin' the one in the game, 'slim' and 'long' the two before it."""
+    """'wide' is the cart as it was first built and stays as it is, 'thin' the one in the game, 'slim', 'long' and 'mid' the three before it."""
     C.update(WIDE)
-    C.update({'wide': {}, 'thin': THIN, 'slim': SLIM, 'long': LONG}[cart])
+    C.update({'wide': {}, 'thin': THIN, 'slim': SLIM, 'long': LONG, 'mid': MID}[cart])
     C['cart'] = cart
     # metres down the slope from ridge to eave, for the grain of what lies on it: long sides, short ends
     C['slopes'] = (SLOPE, SLOPE) if cart == 'wide' else (math.hypot(C['roof_y'], C['ridge_z'] - C['eave_z']), SLOPE)

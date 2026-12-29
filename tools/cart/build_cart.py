@@ -14,7 +14,7 @@ import bake
 
 GROUPS = {
     'Body': lambda n: n.startswith(('Body_', 'Panel_', 'Undercarriage', 'Drawer', 'Guard_', 'Push_')),
-    'Counter': lambda n: n.startswith(('Counter_', 'Post_')),
+    'Counter': lambda n: n.startswith(('Counter_', 'Post_', 'Catch_')),
     'Roof': lambda n: n.startswith(('Roof_', 'Canopy_', 'Finial_')),
     'Wheels': lambda n: n.startswith('Wheel_'),
     'Stove': lambda n: n.startswith(('Stove', 'Cauldron', 'Copper', 'Ladle')),
@@ -45,7 +45,7 @@ if __name__ == '__main__':
     ap.add_argument('--reuse', default='', help='groups whose pictures are already painted')
     ap.add_argument('--big', default='', help='groups painted at double size')
     ap.add_argument('--photo', default='', help='folder with the tiles of photo/make_tiles.py: paints from photo scans instead of drawn noise')
-    ap.add_argument('--cart', default='wide', help='wide, thin or slim, see config.py')
+    ap.add_argument('--cart', default='wide', help='wide, thin or an older one, see config.py')
     ap.add_argument('--roof', default='', help='straw, wood or cloth; otherwise what config.py says')
     a = ap.parse_args()
     config.use(a.cart)
