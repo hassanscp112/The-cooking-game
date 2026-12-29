@@ -189,12 +189,11 @@ for i in range(3):
     m = sk == i
     land.crowd('stone%d' % i, np.column_stack([stones[m, 0], at(near, stones[m], NEAR) - .05, stones[m, 1]]), [['stone%d_0' % i], ['stone%d_1' % i]], [22, 130], g.uniform(.35, 1.5, m.sum()) ** 1.3, seed=20 + i, cell=32)
 
-from plants import Cards                                       # noqa: E402
+from plants import Cards, side_of                              # noqa: E402
 for name, boxes, wide, tall in (('tuft', [sheet.box(3, 0)], .30, .62), ('shrub', [sheet.box(0, 1), sheet.box(1, 1)], .62, 1.25)):
     k = Cards()
     for i in range(3):
-        a = np.pi * i / 3 + .3
-        k.add((0, -.03, 0), np.array([np.cos(a), 0, np.sin(a)]) * wide, (0, tall, 0), boxes[i % len(boxes)], face=(0, 1, 0), col=(.6, 0, 0, 1), top=(1, 1, 1, 1))
+        k.add(*side_of(i, 3, wide, .3, .03), (0, tall, 0), boxes[i % len(boxes)], face=(0, 1, 0), col=(.6, 0, 0, 1), top=(1, 1, 1, 1))
     v, n, uv, c, t = k.got()
     land.shape(name, v, n, t, 'dry', c, uv, kind=True)
 tufts = strew(NEAR - 40, 1.6, land_ * step(3., 5.5, d) * step(60, 20, d) * .55 * step(.05, .4, noise(q, 16, 72, 3)), 14, .9, over=NEAR - 40)

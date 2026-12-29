@@ -40,6 +40,7 @@ void fragment() {
 	float white = mix(smoothstep(0.35, 0.65, c.r), calm.x, smoothstep(calm.y, calm.z, distance(at, eye)) * step(0.001, calm.x) * 0.8);
 	vec3 col = mix(mix(first, third, luck.x), second, white) * (0.82 + 0.36 * luck.y);
 	float free = sun_free(at + face * 0.5, up + 1.2);
-	col *= from_sky(face) * mix(0.7, 1.0, clamp(up * 0.3, 0.0, 1.0)) + from_sun(face, free);
-	ALBEDO = through_air(col, at, eye);
+	float sky = leafy(at, up);
+	col *= from_sky(face) * under_leaves(sky) * mix(0.7, 1.0, clamp(up * 0.3, 0.0, 1.0)) + from_sun(face, free);
+	ALBEDO = through_leaves(col, at, eye, sky);
 }

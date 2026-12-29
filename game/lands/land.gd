@@ -207,6 +207,8 @@ func new_mat(from: Dictionary, what: String, pictures: String, near: String, far
 	if l.shader == "sprite" and not l.has("cells"):         # a cell is 128 dots, unless the look says otherwise
 		m.set_shader_parameter("cells", (load(pictures + l.picture) as Texture2D).get_size() / 128.0)
 	_all.append(m)
+	if l.shader == "fine":
+		m.render_priority = -90                              # after the sky (-100), before clouds and dust
 	if l.shader == "water":
 		m.set_shader_parameter("faces", load(near + "near_faces.png"))
 	if l.shader == "water" and glass:

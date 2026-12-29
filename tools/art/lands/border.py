@@ -10,7 +10,7 @@ import clouds
 from country import ENDS, NEAR, WIDE, Country, at, inner, means, sow, way_far
 from landbuild import clump, sprite
 from landkit import FAR, N, carve, curve, noise, nooks, rain, slide, stamp, step, thin_more
-from plants import Cards, Sheet, finer_and_plainer, grass_tuft, snow_spruce, spruce_twig
+from plants import Cards, Sheet, finer_and_plainer, grass_tuft, side_of, snow_spruce, spruce_twig
 
 T = time.time()
 say = lambda *a: print('%5.1f s' % (time.time() - T), *a, flush=True)
@@ -72,8 +72,7 @@ land.picture('trees.png', np.concatenate([np.concatenate(pics[i:i + 4], 1) for i
 for name, box in (('straw', sheet.box(3, 0)), ('grass', sheet.box(0, 1))):
     c_ = Cards()
     for i in range(3):
-        a = np.pi * i / 3 + .3
-        c_.add((0, -.03, 0), np.array([np.cos(a), 0, np.sin(a)]) * .32, (0, .6, 0), box, face=(0, 1, 0), col=(.6, 0, 0, 1), top=(1, 1, 1, 1))
+        c_.add(*side_of(i, 3, .32, .3, .03), (0, .6, 0), box, face=(0, 1, 0), col=(.6, 0, 0, 1), top=(1, 1, 1, 1))
     v, n, uv, c, t = c_.got()
     land.shape(name, v, n, t, 'dry', c, uv, kind=True)
 for i in range(2):
