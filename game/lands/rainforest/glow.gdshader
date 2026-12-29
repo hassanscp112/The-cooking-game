@@ -30,6 +30,6 @@ void fragment() {
 	vec3 col = mix(cap, other, luck.x) * (0.62 + 0.36 * luck.y);
 	col *= from_sky(way) * under_leaves(sky) * COLOR.r + from_sun(way, free) + from_fire(at, way);
 	float mine = step(0.38, luck.x) * night * (0.75 + 0.25 * sin(TIME * 0.5 + luck.y * 30.0));
-	col += shines * mine * mix(1.0, 0.55, COLOR.r) * 1.05;      // brightest under the cap, where its gills are
+	col += shines * mine * mix(1.0, 0.55, COLOR.r) * 0.80;      // brightest under the cap, where its gills are
 	ALBEDO = through_leaves(col, at, eye, sky);
 }

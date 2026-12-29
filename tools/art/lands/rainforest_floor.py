@@ -337,7 +337,7 @@ pk = thin_out(lt_[g.permutation(len(lt_))][:900], .62)
 q3 = np.arange(len(pk)) % 6
 jl_ = np.nonzero(q3 == 4)[0]
 q3[jl_[3:]] = 0                                                 # three jug plants and no more: a whole row of them looks like little people
-for nm, ids, a_, b_, un in (('fern1', (0, 3), .40, .85, (14, 40)), ('nest1', (1,), .45, .8, (14, 40)), ('seedlings0', (2,), .6, 1.3, (12, 26)), ('jugs0', (4,), .7, 1.05, (14, 40))):
+for nm, ids, a_, b_, un in (('fern1', (0, 3), .40, .85, (14, 40)), ('nest1', (1,), .45, .8, (14, 40)), ('seedlings0', (2,), .6, 1.3, (12, 26)), ('jugs0', (4,), .6, .85, (8, 15))):
     m = np.isin(q3, ids)
     land.crowd('on_log_' + nm, pk[m] - [0, .03, 0], [[nm + '_0'], [nm + '_1']], list(un), g.uniform(a_, b_, m.sum()), seed=470, cell=32)
 mush = [pk[q3 == 5] - [0, .02, 0]]
@@ -362,10 +362,10 @@ for i in range(2):
     m = np.arange(len(mush)) % 2 == i
     land.crowd('mushrooms%d' % i, mush[m], [['caps%d_0' % i], ['caps%d_1' % i]], [5, 17], g.uniform(1.0, 2.3, m.sum()), seed=480 + i, cell=8)
 land.told['glows'] = np.round(mush, 2).tolist()
-jp = np.array([[a_ + 0., b_] for a_, b_ in ((6.4, 47.), (7.6, 48.), (-19.5, -20.), (-41.5, -36.5))])      # only a few: standing in a row along the way they look like little people
+jp = np.array([[a_ + 0., b_] for a_, b_ in ((-19.5, -20.), (-41.5, -36.5))])      # only a few: standing in a row along the way they look like little people
 for i in range(2):
     m = np.arange(len(jp)) % 2 == i
-    land.crowd('jug_plants%d' % i, up(jp[m]), [['jugs%d_0' % i], ['jugs%d_1' % i]], [12, 30], g.uniform(.8, 1.25, m.sum()), seed=490 + i, cell=16)
+    land.crowd('jug_plants%d' % i, up(jp[m]), [['jugs%d_0' % i], ['jugs%d_1' % i]], [8, 15], g.uniform(.7, 1.0, m.sum()), seed=490 + i, cell=16)
 say(len(st), 'boulders', len(mush), 'mushrooms', len(jp), 'jug plants')
 
 # ------------------------------------------------------------ water: the pool with its mirror, the brook over the ledges and down to the low land, the sea
