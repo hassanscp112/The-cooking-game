@@ -1,7 +1,7 @@
 extends "res://journey/tests/roof.gd"
 ## The second cart: a traveler leads it in, one buys it, undoes the horse, pushes the old cart aside, pulls the new one in, puts its poles away and lifts
 ## its roof, with the hands a player has:
-##   godot --headless --fixed-fps 60 res://journey/tests/kitchen.tscn    (SHOTS=DIR and a screen: pictures, ONLY=_led,_paid: only these steps)
+##   godot --headless --fixed-fps 60 res://journey/tests/kitchen.tscn    (SHOTS=DIR and a screen: pictures, ONLY=_paid: one step, each needs a fresh start)
 var kc: KitchenComes
 
 
