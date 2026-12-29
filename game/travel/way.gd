@@ -47,7 +47,12 @@ func dir(s: float) -> Vector2:
 ## From where the cart stands as a kitchen, past the camp's left edge onto the road, through the east gate, over the roofed bridge and up the village street to the meadow above it.
 ## Only land that was there already
 static func to_the_meadow() -> TravelWay:
-	var p := PackedVector2Array([Vector2(-2.6, -0.17), Vector2(4.4, -0.17), Vector2(6.4, 1.2), Vector2(7.9, 3.8), Vector2(8.6, 7.0), Vector2(8.7, 11.0)])
+	# straight on until the horse is well in front of the cart, or whoever sits on the bench looks past it
+	var z := OpenCart.PARKED.origin.z
+	var p := PackedVector2Array([Vector2(-2.6, z)])
+	for i in 7:                                              # round to the road, as wide as there is room
+		p.append(Vector2(4.8, z + 5.6) + Vector2.from_angle(-PI * 0.5 + PI * 0.5 * i / 6.0) * 5.6)
+	p.append_array([Vector2(10.2, 8.2), Vector2(9.7, 11.4)])
 	for q: Array in Clearing.camp().road:
 		if q[1] > 16.8 and q[0] > 9.0 and VillageLand.ahead(Vector2(q[0], q[1])) < 0.5:
 			p.append(Vector2(q[0], q[1]))

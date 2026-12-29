@@ -8,7 +8,7 @@ extends Acts
 ## A friend, or a saved table of the same version, gets here through unpack_first(), before everything else is laid out.
 
 const TAIL := "tail"                         # the back board of the cart, as a table
-const TAIL_AT := Vector2(-OpenCart.HALF.x - 0.38, -0.17)
+const TAIL_AT := Vector2(-OpenCart.HALF.x - 0.38, OpenCart.EDGE - OpenCart.HALF.y)
 const AWAY := Vector3(200.0, -20.0, 0.0)     # what doesn't come along has to be somewhere
 const LAMPS := [Vector3(-OpenCart.HALF.x - 0.06, 1.93, 0.36), Vector3(OpenCart.HALF.x + 0.06, 1.93, 0.36)]      # on two poles at the front corners
 const GONE := [1, 2, 4, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 6011, 6012, 6013, 6014, 39861]      # the second pots and boards, cream, bread, nuts: they are for later
@@ -453,7 +453,7 @@ func _riders(pose: Transform3D) -> Array[Array]:
 
 
 static func _aboard(p: Vector3) -> bool:
-	return p.y > OpenCart.TOP - 0.45 and p.y < 2.6 and absf(p.z - OpenCart.PARKED.origin.z) < 0.95 and absf(p.x + 0.12) < OpenCart.HALF.x + 1.08
+	return p.y > OpenCart.TOP - 0.45 and p.y < 2.6 and absf(p.z - OpenCart.PARKED.origin.z) < OpenCart.HALF.y + 0.37 and absf(p.x + 0.12) < OpenCart.HALF.x + 1.08
 
 
 # ------------------------------------------------------------ what it carries
