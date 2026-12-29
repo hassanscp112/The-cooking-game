@@ -238,14 +238,6 @@ class Crag:
             some.append((vv, nn, tt, np.column_stack([np.full(len(vv), .55 + .45 * step(-3, 4, q[i, 0])), np.repeat(1 - y, 5), np.full(len(vv), g.random()), np.clip((vv[:, 1]) / 24, 0, 1)])))
             if len(some) >= 230:
                 break
-        col = []                                               # where two of them have met the ice below: a column
-        for u0, w0 in ((5.2, 1.45), (4.95, 1.62), (5.15, 1.80), (4.75, 1.45), (4.8, 1.82), (5.32, 1.63), (1.5, -3.6), (1.72, -3.45), (1.45, -3.35)):
-            y = np.linspace(.0, 7., 200)
-            s_ = self.rock(np.column_stack([np.full(200, u0), y, np.full(200, w0)]))
-            hit = np.nonzero(s_ < 0)[0]
-            in_rock = s_[hit[0]:] < 0 if len(hit) else np.zeros(0, bool)
-            thick = (np.argmin(in_rock) if not in_rock.all() else len(in_rock)) * (y[1] - y[0])
-            col.append((u0, w0, y[hit[0]] + min(1.2, max(.3, thick - .35)) if len(hit) else 0.))
         # ------------ a fall that froze: many ropes of ice down the outside, wider at the foot
         ropes = []
         ys = np.linspace(8.2, -.2, 12)
@@ -269,21 +261,25 @@ class Crag:
                 continue
             ropes.append((np.column_stack([line, ys, w0 + .25 * noise(np.column_stack([ys, ys * 0 + i]), 3., 112, 2)])[starts:ends], fat[starts:ends]))
 
-        for u0, w0, y0 in col:
-            if y0 > 1.5:
-                ys_ = np.linspace(y0, -.2, 9)
-                q_ = np.linspace(0, 1, 9)
-                fat = (.15 + .30 * step(.35, 1., q_) ** 1.5 + .52 * step(.42, .0, q_) ** 1.4) * (1 + .10 * g.normal(size=9)) * g.uniform(.85, 1.2)      # wide where it hangs from the roof, wide where it stands
-                ropes.append((np.column_stack([u0 + .06 * g.normal(size=9), ys_, w0 + .06 * g.normal(size=9)]), fat))
-                for m in range(4):                         # shorter ones that never reached the ground hang round its head
-                    a_, r_ = m * 1.7 + g.normal(0, .3), g.uniform(.45, .95)
-                    ue, we = u0 + r_ * np.cos(a_), w0 + r_ * np.sin(a_)
-                    up_ = np.linspace(0., 7., 200)
-                    s_ = self.rock(np.column_stack([np.full(200, ue), up_, np.full(200, we)]))
-                    if not (s_ < 0).any():
-                        continue
-                    ye, long = up_[np.nonzero(s_ < 0)[0][0]], g.uniform(.5, 1.9)
-                    ropes.append((np.column_stack([ue + .03 * g.normal(size=5), ye + .3 - np.linspace(0, 1, 5) * (long + .3), we + .03 * g.normal(size=5)]), np.array([.30, .22, .15, .09, .03]) * g.uniform(.7, 1.1)))
+        # ------------ and a curtain of ice down the cave's side: rib beside rib from the roof to the lake, shorter and shorter towards the middle.
+        # Never one post by itself: with a wide foot and a wide top that stands there like somebody.
+        up_ = np.linspace(0., 7., 200)
+        for i in range(24):
+            w0 = -5.45 + i * .105 + g.normal(0, .02)
+            u0 = 1.55 + .34 * (i % 2) + g.normal(0, .05)
+            hit = np.nonzero(self.rock(np.column_stack([np.full(200, u0), up_, np.full(200, w0)])) < 0)[0]
+            if not len(hit) or up_[hit[0]] < .8:
+                continue
+            y0, ends = up_[hit[0]], -.2
+            if w0 > -4.25:                                     # these never reached the lake
+                ends = min(y0 - .35, .5 + (w0 + 4.25) * 3.3 + g.uniform(-.5, .5))
+            q_ = np.linspace(0, 1, 9)
+            fat = np.full(9, g.uniform(.13, .19)) * (1 + .12 * g.normal(size=9))
+            if ends > 0:
+                fat = fat * np.clip(1.25 - q_ * 1.05, .12, 1.)
+            else:
+                fat = fat * (1 + .7 * step(.75, 1., q_))
+            ropes.append((np.column_stack([u0 + .03 * g.normal(size=9), y0 + .3 - q_ * (y0 + .3 - ends), w0 + .02 * g.normal(size=9)]), fat))
 
         def ice(p):
             o = self.own(p)
