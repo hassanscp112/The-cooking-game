@@ -306,7 +306,7 @@ func _do(c: String) -> void:
 			for i in int(w[1]):
 				j.act("strike", [1.0, j.fire.global_position + Vector3.UP * 0.3])
 				await get_tree().create_timer(0.08).timeout
-		"foods":                                            # foods KIND..: from now on there are crates of it. On the host
+		"crates_of":                                            # crates_of KIND..: from now on there are crates of it. On the host
 			(main.kitchen.get_node("Pantry") as Pantry).bring(Array(w.slice(1)))
 		"roof":                                             # roof bring | roof pay N | roof cut: hoops and cloth by the road. On the host
 			var gi := (main.kitchen.get_node("Evening") as Evening).gifts
