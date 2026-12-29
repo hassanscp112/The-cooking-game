@@ -15,7 +15,9 @@ uniform vec3 woods = vec3(0.10, 0.14, 0.09);
 uniform vec3 stone = vec3(0.30, 0.32, 0.32);
 uniform float bed = 12.0;
 uniform float quick = 2.2;                                    // metres a second
-uniform float rough = 0.20;
+uniform float rough = 0.27;
+uniform float fine = 1.0;                                     // a brook's skin is smaller
+uniform sampler2D wakes : filter_linear, repeat_disable, hint_default_black;      // white water behind boulders
 uniform float walls_at = 215.0;                               // how far from the middle the valley's walls stand
 varying vec3 at;
 varying flat vec2 run;
@@ -28,16 +30,18 @@ void vertex() {
 }
 
 float high(vec2 q) {                                          // the skin of the water, about -1 to 1
-	return (textureLod(drifting, q * vec2(0.060, 0.026), 0.0).r + 0.55 * textureLod(drifting, q.yx * vec2(0.071, 0.170) + 0.3, 0.0).r + 0.30 * textureLod(drifting, q * vec2(0.41, 0.19), 0.0).r) * 1.08 - 1.0;
+	return (textureLod(drifting, q * vec2(0.060, 0.026), 0.0).r + 0.55 * textureLod(drifting, q.yx * vec2(0.071, 0.170) + 0.3, 0.0).r + 0.30 * textureLod(drifting, q * vec2(0.41, 0.19), 0.0).r + 0.12 * textureLod(drifting, q * vec2(1.10, 0.62), 0.0).r) * 1.04 - 1.0;
 }
 
 void fragment() {
 	vec3 eye = CAMERA_POSITION_WORLD;
 	float far = distance(at, eye);
 	vec3 look = (at - eye) / far;
-	vec2 q = vec2(UV.x, UV.y - TIME * quick);
-	vec2 slow = vec2(UV.x, UV.y - TIME * quick * 0.55 + 31.0);
-	float hurry = c0.g;
+	vec2 q = vec2(UV.x, UV.y - TIME * quick) * fine;
+	vec2 slow = vec2(UV.x, UV.y - TIME * quick * 0.55 + 31.0) * fine;
+	vec2 here = at.xz / 512.0 + 0.5;
+	float wake = max(abs(here.x - 0.5), abs(here.y - 0.5)) < 0.495 ? textureLod(wakes, here, 0.0).r : 0.0;
+	float hurry = min(c0.g + wake * 0.62, 1.0);
 	float h = high(q);
 	float e = 0.35;
 	vec2 slope = vec2(high(q + vec2(e, 0.0)) - h, high(q + vec2(0.0, e)) - h) / e + 0.6 * (vec2(high(slow * 0.6 + vec2(e, 0.0)), high(slow * 0.6 + vec2(0.0, e))) - high(slow * 0.6)) / e;
@@ -66,10 +70,17 @@ void fragment() {
 	col += sun_light * free * 0.7 * step(0.5, pow(max(dot(back, sun_to), 0.0), 120.0));
 	// foam: long torn streaks that run with the water, thickest behind the crests
 	vec3 f = texture(grit, q * vec2(0.62, 0.24)).rgb;
-	float n = textureLod(drifting, q * vec2(0.115, 0.022), 0.0).r * 0.62 + textureLod(drifting, q * vec2(0.29, 0.090) + 0.7, 0.0).r * 0.38 + (f.g - 0.22) * 0.75 + h * 0.18;
+	float n = textureLod(drifting, q * vec2(0.115, 0.022), 0.0).r * 0.62 + textureLod(drifting, q * vec2(0.29, 0.090) + 0.7, 0.0).r * 0.38 + (f.g - 0.22) * 1.25 + h * 0.18;
 	float edge = 0.10 * step(depth, 0.10) * step(0.02, hurry);
 	float foam = clamp((n - 1.02 + hurry * 0.72 + edge) * 5.0, 0.0, 1.0);
-	foam = floor(foam * 3.0 + 0.5) / 3.0;
-	col = mix(col, white * (light * 0.80), foam * 0.80);
+	if (fine > 1.5) {                                         // a brook has torn edges, and dark holes between its white threads
+		float t0 = textureLod(drifting, vec2(UV.x * 0.09, UV.y * 0.071), 0.0).r + (textureLod(drifting, UV * 0.31, 0.0).r - 0.5) * 0.7;
+		if (c0.r < 0.012 + 0.22 * (t0 - 0.30)) {
+			discard;
+		}
+		foam *= smoothstep(0.30, 0.52, textureLod(drifting, vec2(q.x * 0.21, q.y * 0.034), 0.0).r + (f.r - 0.25) * 0.5);
+	}
+	foam = floor(foam * 3.0 + 0.5) / 3.0 * (0.72 + 0.9 * f.r);
+	col = mix(col, white * min(light * 0.80, vec3(1.0)), min(foam, 1.0) * 0.84);
 	ALBEDO = through_air(col, at, eye);
 }

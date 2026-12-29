@@ -62,8 +62,11 @@ def bunch(folder, seed, many, size, sat, bright, tint, dots=128, least=.004):
     im = Image.new('RGBA', (dots * k, dots * k))
     places = [(i * 2.39996, np.sqrt((i + .5) / many) * .41) for i in range(many)]      # evenly, in a random order
     places = [places[i] for i in g.permutation(many)]
+    lobes = [(g.uniform(.10, .20), g.random() * 6.28, m) for m in (2, 3, 5)]
+    rim = lambda a: 1 - sum(h * (.5 + .5 * np.sin(m * a + b)) for h, b, m in lobes)      # torn, no round ball
     for i in range(many):
         a, r = places[i]
+        r *= 1.09 * rim(a)
         c = np.array([.5 + np.cos(a) * r, .5 - np.sin(a) * r * .94])
         long = size * g.uniform(.75, 1.15)
         way = a + g.normal(0, .8) if r > .22 else g.random() * 6.28
@@ -157,9 +160,9 @@ CELLS = dict(beech=(0, 0), oak=(1, 0), pale=(2, 0), pine=(3, 0), grass=(0, 1), s
 @kept
 def picture():
     s = Sheet(4, 4)
-    s.paste(0, 0, bunch('leaves_beech', 1, 120, .130, .62, (.22, .80), (.86, 1., .56)))
-    s.paste(1, 0, bunch('leaves_oak-green', 2, 100, .145, .66, (.20, .76), (.88, 1.02, .60)))
-    s.paste(2, 0, bunch('leaves_beech', 3, 105, .138, .55, (.28, .94), (.94, 1.02, .55)))
+    s.paste(0, 0, bunch('leaves_beech', 1, 215, .098, .62, (.22, .80), (.86, 1., .56)))
+    s.paste(1, 0, bunch('leaves_oak-green', 2, 180, .110, .66, (.20, .76), (.88, 1.02, .60)))
+    s.paste(2, 0, bunch('leaves_beech', 3, 190, .104, .55, (.28, .94), (.94, 1.02, .55)))
     s.cell(3, 0, bough([(44, 62, 38), (36, 52, 34), (54, 74, 42), (30, 44, 30), (62, 82, 48)], (62, 48, 38)))
     s.cell(3, 1, bough([(50, 70, 40), (40, 58, 36), (62, 84, 46), (70, 92, 52)], (62, 48, 38)))
     lush = [(44, 64, 28), (56, 80, 32), (66, 92, 36), (78, 106, 42), (92, 120, 50), (110, 136, 60)]
@@ -179,7 +182,7 @@ def picture():
 
 
 # ------------------------------------------------------------ trees that were grown
-def grown(seed, tall, wide, first, buds, trunk, boxes, card=1.5, low=.16, lean=.0, dome=.55, flat=.30, thick=.05):
+def grown(seed, tall, wide, first, buds, trunk, boxes, card=1.5, low=.16, lean=.0, dome=.55, flat=.30, thick=.05, lobed=.2):
     """buds: as many places in the light as boughs shall reach. first: how high the trunk goes before it parts. low: where the crown begins, dome: how high its widest place is.
     Gives trunk, boughs (only the ones thicker than `thick`) and leaves"""
     g = G0(seed)
@@ -192,7 +195,7 @@ def grown(seed, tall, wide, first, buds, trunk, boxes, card=1.5, low=.16, lean=.
         r = np.where(k < dome, np.sin(np.clip(k / dome, 0, 1) * np.pi / 2) ** .55, np.sqrt(np.clip(1 - ((k - dome) / (1 - dome)) ** 2, 0, 1)))
         m = 1.
         for a0, s, y in lobes:
-            m = m + .34 * (s - .92) * 2 * np.exp(-((np.angle(np.exp(1j * (a - a0))) / .6) ** 2 + ((k - y) / .25) ** 2))
+            m = m + lobed * (s - .92) * 2 * np.exp(-((np.angle(np.exp(1j * (a - a0))) / .6) ** 2 + ((k - y) / .25) ** 2))
         return wide * .5 * r * m
     pts = []
     while len(pts) < buds:
@@ -200,7 +203,7 @@ def grown(seed, tall, wide, first, buds, trunk, boxes, card=1.5, low=.16, lean=.
         a = g.random() * 2 * np.pi
         r = reach(h, a) * g.random() ** .36                    # most of them near the outside
         q = np.array([np.cos(a) * r, h, np.sin(a) * r]) + tilt * h
-        if not pts or np.linalg.norm(np.array(pts) - q, axis=1).min() > wide * .052:
+        if not pts or np.linalg.norm(np.array(pts) - q, axis=1).min() > wide * .044:
             pts.append(q)
     pts = np.array(pts)
     node, up, kids = [np.zeros(3)], [-1], [0]
@@ -400,9 +403,9 @@ def spruce(seed, tall, wide, boxes, rings, each):
     return dict(v=v, n=np.concatenate([ring, ring]), t=t, c=np.tile([.55, 0, 0, 1.], (14, 1)), uv=np.concatenate([np.stack([u, 0 * a], 1), np.stack([u, 0 * a + tall * .8], 1)]) * .5, leaves=k.got())
 
 
-TREES = dict(maple0=dict(seed=201, tall=19.5, wide=21., first=2.6, buds=330, trunk=.62, card=1.90, low=.13, dome=.42),
-             maple1=dict(seed=202, tall=16.5, wide=14.5, first=2.9, buds=230, trunk=.44, card=1.72, low=.15, dome=.45, lean=.05),
-             maple2=dict(seed=203, tall=10.5, wide=8.6, first=1.9, buds=120, trunk=.23, card=1.45, low=.17, dome=.45, lean=-.04))
+TREES = dict(maple0=dict(seed=201, tall=19.5, wide=21., first=2.6, buds=470, trunk=.62, card=1.90, low=.13, dome=.42, lobed=.24),
+             maple1=dict(seed=202, tall=16.5, wide=14.5, first=2.9, buds=310, trunk=.44, card=1.72, low=.15, dome=.45, lean=.05, lobed=.18),
+             maple2=dict(seed=203, tall=10.5, wide=8.6, first=1.9, buds=190, trunk=.23, card=1.42, low=.15, dome=.45, lean=-.04, lobed=.10))
 LOOKS = dict(maple0=('beech', 'pale'), maple1=('oak', 'pale'), maple2=('beech', 'oak'))
 
 
@@ -441,7 +444,7 @@ def trees():
             b = [box[k] for k in LOOKS[name]]
             one = grown(boxes=b, thick=.10 if name != 'maple2' else .05, **TREES[name])
             plain = grown(boxes=b, thick=.22 if name != 'maple2' else .10, **TREES[name])
-            part, bigger = .40, 1.55
+            part, bigger = .34, 1.60
         else:
             one = spruce(*(211, 24., 9.4) if name == 'fir0' else (212, 15.5, 7.0), [box['pine'], box['pine2']], 25 if name == 'fir0' else 19, 7)
             plain, part, bigger = one, .42, 1.45

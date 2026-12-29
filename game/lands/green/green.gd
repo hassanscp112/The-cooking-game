@@ -28,6 +28,8 @@ func _ready() -> void:
 	var told: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(land.path("places.json"))).boxes
 	for k: String in ["grass", "seed", "low", "hay", "yellow", "white", "violet", "red"]:
 		boxes.append(Vector4(told[k][0], told[k][1], told[k][2], told[k][3]))
+	for k: String in ["river", "brook"]:
+		land.mat(k).set_shader_parameter("wakes", load(land.path("wakes.png")))
 	var base := land.mat("sward")
 	for i in RINGS.size():
 		var r: Array = RINGS[i]

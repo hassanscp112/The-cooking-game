@@ -88,12 +88,12 @@ void fragment() {
 	}
 	vec3 eye = CAMERA_POSITION_WORLD;
 	vec3 look = normalize(at - eye);
-	float low = mix(dim, 1.16, up);
-	low = mix(low, 1.18, smoothstep(0.12, 0.45, -look.y) * smoothstep(8.0, 30.0, distance(at, eye)));      // from above and afar one sees no feet
+	float low = mix(dim, 1.08, up);
+	low = mix(low, 1.08, smoothstep(0.12, 0.45, -look.y) * smoothstep(8.0, 30.0, distance(at, eye)));      // from above and afar one sees no feet
 	vec3 col = mix(c.rgb, vec3(0.42), plain) * mine * low;
 	float free = sun_free(at, 0.25);
 	float through = pow(max(dot(look, sun_to), 0.0), 2.0);
-	vec3 sunny = sun_light * (clamp(dot(face, sun_to) * 0.80 + 0.20, 0.0, 1.0) + vec3(0.55, 0.50, 0.20) * through * up) * free;
+	vec3 sunny = sun_light * 0.88 * (clamp(dot(face, sun_to) * 0.80 + 0.20, 0.0, 1.0) + vec3(0.55, 0.50, 0.20) * through * up) * free;
 	col *= mix(sky_down, sky_up, 0.92) * sky * mix(mix(dim, 1.0, 0.4), 1.0, up) + sunny + from_fire(at, vec3(0.0, 1.0, 0.0));
 	ALBEDO = through_air(col, at, eye);
 }

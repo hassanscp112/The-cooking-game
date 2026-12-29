@@ -27,6 +27,30 @@ void vertex() {
 	up = COLOR.a * 400.0;
 }
 
+/// the mountains' shade creeps up a wall with a soft edge: looked up a few metres before the wall, at four places along it
+float wall_free(vec3 p, vec3 o, vec3 along_, float over) {
+	float s = 0.0;
+	for (int i = 0; i < 4; i++) {
+		vec2 q = p.xz + o.xz * (16.0 + 5.0 * float(i % 2)) + along_.xz * (float(i) - 1.5) * 13.0;
+		vec2 near = q / NEAR_WIDE + 0.5;
+		vec2 off = abs(near - 0.5);
+		float r;
+		if (max(off.x, off.y) < 0.495) {
+			r = dot(textureLod(shade_near_a, near, 0.0), hours_a) + dot(textureLod(shade_near_b, near, 0.0), hours_b);
+		} else {
+			vec2 far = q / FAR_WIDE + 0.5;
+			r = dot(textureLod(shade_far_a, far, 0.0), hours_a) + dot(textureLod(shade_far_b, far, 0.0), hours_b);
+		}
+		s += r * r * SHADE_MOST * 0.25;
+	}
+	float free = 1.0 - smoothstep(-14.0, 14.0, s - over + (textureLod(drifting, p.xz * 0.006 + p.y * 0.004, 0.0).r - 0.5) * 24.0);
+	if (clouds.x > 0.0) {
+		vec2 c = (p.xz - sun_to.xz / max(sun_to.y, 0.2) * p.y) * clouds.y + clouds.zw;
+		free *= 1.0 - clouds.x * smoothstep(0.42, 0.62, textureLod(drifting, c, 0.0).r);
+	}
+	return free;
+}
+
 void fragment() {
 	vec3 eye = CAMERA_POSITION_WORLD;
 	if (eye.y < level && at.y < level) {
@@ -55,7 +79,7 @@ void fragment() {
 	col = mix(col, g, green);
 	face = normalize(mix(face, vec3(0.0, 1.0, 0.0) + o * 0.5, green * 0.6));
 	col = mix(col, vec3(0.42), plain);
-	float free = sun_free(at + o * 9.0, up);
+	float free = wall_free(at, o, along_, up);
 	float open = mix(1.0, r.b, 0.62);
 	ALBEDO = through_air(col * (from_sky(face) * open + from_sun(face, free * smoothstep(0.05, 0.45, r.b))), at, eye);
 }
