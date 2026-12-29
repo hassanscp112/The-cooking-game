@@ -9,18 +9,19 @@ extends Node3D
 ##   places()             where things lie on it, by itself
 
 const TOP := 1.0                             # like every other place one works at, see Kitchen.TOP
-const HALF := Vector2(2.15, 0.58)            # as long as the food cart that comes later (Hassan, 2026-12-29: "bigger according to the other cart")
-const PARKED := Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.17))      # so that its front edge is where the travelers' slips hang
-const TAIL := Vector2(0.50, 0.34)            # half of the back board: along it, and how far it reaches out
+const HALF := Vector2(1.72, 0.70)            # as long as the food cart that comes later, and wide (Hassan, 2026-12-29: "not longer but a bit wider / in a realstic way")
+const EDGE := 0.41                           # so far to the road its front edge is as long as it is parked: there the travelers' slips hang
+const PARKED := Transform3D(Basis.IDENTITY, Vector3(0, 0, EDGE - HALF.y))
+const TAIL := Vector2(0.62, 0.34)            # half of the back board: along it, and how far it reaches out
 const WHEEL := 0.42                          # half as high as a wheel
-const AXLES := 1.23
-const TRACK := 0.69
+const AXLES := 1.05
+const TRACK := 0.60                          # the wheels run under the edge of the bed, so that legs can hang over it
 const TIP := Vector3(2.985, 0.05, 0.372)     # where the horse's collar holds the shafts, from their hinge
 const LIES := 0.245                          # radians they hang down when their ends lie on the ground
 
 ## where crates stand on it: x and z by the middle of the bed. The first four belong to what a journey begins with
-const CRATES: Array[Vector2] = [Vector2(-1.42, -0.39), Vector2(-1.07, -0.39), Vector2(-0.72, -0.39), Vector2(-0.37, -0.39),
-	Vector2(-0.02, -0.39), Vector2(0.33, -0.39), Vector2(0.68, -0.39), Vector2(-1.42, 0.02), Vector2(-1.07, 0.02), Vector2(-0.72, 0.02)]
+const CRATES: Array[Vector2] = [Vector2(-0.99, -0.51), Vector2(-0.64, -0.51), Vector2(-0.29, -0.51), Vector2(0.06, -0.51),
+	Vector2(0.41, -0.51), Vector2(0.76, -0.51), Vector2(1.11, -0.51), Vector2(-0.99, -0.10), Vector2(-0.64, -0.10), Vector2(-0.29, -0.10)]
 
 var wheels: Array[Node3D] = []
 var _pan := Node3D.new()
@@ -33,9 +34,9 @@ func _init() -> void:
 	var g := Joinery.new()
 	for i in 6:                                              # the bed, six boards
 		g.box(Vector3(0, TOP - 0.03, -HALF.y + HALF.y / 6.0 * (2 * i + 1)), Vector3(HALF.x, 0.03, HALF.y / 6.0 - 0.004), 0.40 + 0.035 * sin(i * 2.4))
-	for z: float in [-0.36, 0.36]:
+	for z: float in [-0.40, 0.40]:
 		g.box(Vector3(0, TOP - 0.12, z), Vector3(HALF.x - 0.05, 0.06, 0.045), 0.30)
-	for x: float in [-2.0, -1.0, 0.0, 1.0, 2.0]:              # where the boards are nailed to what is under them
+	for x: float in [-1.58, -0.79, 0.0, 0.79, 1.58]:              # where the boards are nailed to what is under them
 		for i in 6:
 			for d: float in [-0.045, 0.045]:
 				g.nail(Vector3(x + 0.006 * sin(i * 2.1), TOP - 0.004, -HALF.y + HALF.y / 6.0 * (2 * i + 1) + d), Vector3.UP)
@@ -61,7 +62,7 @@ func _init() -> void:
 		var q := Joinery.new()
 		for i in 2:
 			q.box(Vector3(0, 0.075 + 0.145 * i, 0), Vector3(HALF.x - 0.02, 0.068, 0.013), 0.37 + 0.04 * i)
-		for x: float in [-1.75, -0.58, 0.58, 1.75]:
+		for x: float in [-1.40, -0.47, 0.47, 1.40]:
 			q.box(Vector3(x, 0.14, s * 0.022), Vector3(0.03, 0.14, 0.010), 0.29)
 			for y: float in [0.05, 0.10, 0.19, 0.24]:
 				q.nail(Vector3(x, y, s * 0.032), Vector3(0, 0, s))
@@ -79,7 +80,7 @@ func _init() -> void:
 	var legs := Node3D.new()                                 # two braces hold it from below, so that nothing of it stands on the ground when the cart rolls
 	legs.name = "Legs"
 	q = Joinery.new()
-	for z: float in [-0.42, 0.42]:
+	for z: float in [-0.52, 0.52]:
 		q.rod(Vector3(-0.035, 0.60, z), Vector3(-0.42, -0.02, z), 0.022, 0.30)
 		q.metal.rod(Vector3(-0.036, 0.56, z), Vector3(-0.036, 0.65, z), 0.012, 0.9, 6)
 	q.show_on(legs)

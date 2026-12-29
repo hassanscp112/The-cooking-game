@@ -20,19 +20,20 @@ const HORSE := OpenCart.HALF.x + 2.45              # its middle is so far before
 const CLEAR := 2.0               # and it needs so much of the way before that again
 const START := 2.6               # the cart's middle on its way in the beginning: there it stands as a kitchen
 const TELL := 0.12               # seconds between two pieces of news
-const APART := Vector3(0, 0, -5.33)     # where the tripod stands, seen from the cart: as in the camp
+const APART := Vector3(0, 0, -5.50 - OpenCart.EDGE + OpenCart.HALF.y)     # where the tripod stands, seen from the cart: as in the camp
 const DOWN := 0.55               # seconds until you sit, like on a log
 const REACH := 2.7
 const SEATS := 4
-const LIES := Vector3(1.16, 0.95, -0.735)      # the bundle on its two hooks at the cooks' side: its feet, its top is to the back
+const LIES := Vector3(1.16, 0.95, -0.155 - OpenCart.HALF.y)      # the bundle on its two hooks at the cooks' side: its feet, its top is to the back
 const POT := Vector3(-OpenCart.HALF.x - 0.67, 0.835, 0)          # the hook for the pot, under the end of the back board: there its handle hangs
 const BENCH := 1.15                            # so high is the driver's board at the front,
 const BENCH_X := OpenCart.HALF.x + 0.52        # and there it is
+const SIT := OpenCart.HALF.y - 0.16
 ## The driver in the middle, behind the horse. All others on the side of the bed, their legs over its edge (Hassan, 2026-12-29: "the player driver to be in the
 ## middle when he drives, and the others sit like the green guy")
-const SEAT := [[Vector3(BENCH_X, BENCH, 0.0), -90.0], [Vector3(0.62, 1.0, 0.42), 180.0], [Vector3(0.0, 1.0, 0.42), 180.0], [Vector3(-0.62, 1.0, 0.42), 180.0]]      # between the wheels
-const WEDGE := Vector3(-OpenCart.AXLES - 0.266, 0.0, -0.69)     # under the wheel
-const PEG := Vector3(0.10 - OpenCart.HALF.x, 0.86, -0.655)      # and where its handle hangs on the road
+const SEAT := [[Vector3(BENCH_X, BENCH, 0.0), -90.0], [Vector3(0.62, 1.0, SIT), 180.0], [Vector3(0.0, 1.0, SIT), 180.0], [Vector3(-0.62, 1.0, SIT), 180.0]]
+const WEDGE := Vector3(-OpenCart.AXLES - 0.266, 0.0, -OpenCart.TRACK)     # under the wheel
+const PEG := Vector3(0.10 - OpenCart.HALF.x, 0.86, -0.075 - OpenCart.HALF.y)      # and where its handle hangs on the road
 const COMES := [Vector3(-OpenCart.HALF.x - 4.6, 0, 1.9), Vector3(1.2, 0, 2.3), Vector3(OpenCart.HALF.x + 3.3, 0, 2.3)]      # how the horse walks round the cart until it is before the shafts
 const BACK := 1.95               # so far before them it turns round, and then it steps back in between
 const STEPS_BACK := 0.62         # metres a second
@@ -171,8 +172,8 @@ func _build_bench() -> void:
 func _build_hooks() -> void:
 	var r := []
 	for x: float in [-0.80, 0.80]:
-		r.append([Vector3(x, 0.955, -0.60), Vector3(x, 0.955, -0.635), 0.011])
-		var last := Vector3(x, 0.955, -0.635)
+		var last := Vector3(x, 0.955, -0.055 - OpenCart.HALF.y)
+		r.append([Vector3(x, 0.955, -0.02 - OpenCart.HALF.y), last, 0.011])
 		for i in 7:                                            # a bow under the bundle
 			var a := PI * (0.02 + 0.80 * i / 6.0)
 			var p := Vector3(x, LIES.y - 0.118 * sin(a), LIES.z + 0.118 * cos(a))
@@ -347,12 +348,12 @@ func _call_horse(come: bool) -> void:
 	if come:
 		var to := _harness_at(BACK)
 		_gap = BACK
-		horse.walk(COMES.map(func(p: Vector3) -> Vector3: return p + Vector3(0, 0, -0.17)) + [to[0]], to[1])
+		horse.walk(COMES.map(func(p: Vector3) -> Vector3: return p + OpenCart.PARKED.origin) + [to[0]], to[1])
 	else:
 		var at := Places.at("horse")
 		var back := COMES.duplicate()
 		back.reverse()
-		horse.walk(([Vector3(OpenCart.HALF.x + 4.0, 0, -0.17), Vector3(OpenCart.HALF.x + 4.5, 0, 0.9)] if in_front else []) + back + [at.origin], at.basis.get_euler().y)
+		horse.walk(([Vector3(OpenCart.HALF.x + 4.0, 0, OpenCart.PARKED.origin.z), Vector3(OpenCart.HALF.x + 4.5, 0, 0.9)] if in_front else []) + back + [at.origin], at.basis.get_euler().y)
 	_calls = 1 if come else -1
 
 
@@ -900,8 +901,8 @@ func _stand_in_the_way() -> void:
 		kitchen.blocks.erase(b)
 	_blocks.clear()
 	if not home():
-		for x: float in [-OpenCart.HALF.x - 0.4, -1.65, -0.83, 0.0, 0.83, 1.65]:
-			_block(_pose * Vector3(x, 0, 0), 0.80 if x > -OpenCart.HALF.x else 0.5)
+		for x: float in [-OpenCart.HALF.x - 0.4, -1.32, -0.66, 0.0, 0.66, 1.32]:
+			_block(_pose * Vector3(x, 0, 0), 0.88 if x > -OpenCart.HALF.x else 0.5)
 	if harnessed():
 		for x: float in [-0.55, 0.05, 0.60]:
 			_block(horse.global_transform * Vector3(0, 0, x), 0.46)
