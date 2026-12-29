@@ -162,6 +162,7 @@ def basins(k, cell=.15):
     return out
 
 
+PLAIN = [(np.array([-6.3, 5.8, -35.]), 3.4)]                    # where ledge and hollow made a dark mark like a cross on the wall: kept smooth
 COLUMNS = [                                                   # x, z, how thick in the middle, at its foot, at the roof. Under .85 in the middle they break in two, and the lower half is a pale cone with a point: never
     (-35.2, -5.6, 1.4, 3.0, 3.6), (-32.0, -2.4, .95, 1.6, 2.2), (24.5, -6.5, 1.15, 2.6, 3.2), (27.9, -4.4, .95, 1.5, 2.0), (14, 17.6, 1.2, 2.4, 3.0),
     (-34.5, 14.5, .95, 1.9, 2.2), (-37.5, 1.2, 1.05, 2.1, 2.5), (-42., 20.6, 1.25, 2.4, 2.6), (-45.2, 18.4, .90, 1.3, 1.6), (-47., 7.4, .95, 1.7, 2.2), (-52.2, 14.8, .9, 1.5, 1.9), (-50.8, 32.2, 1.1, 2.3, 2.4), (-59., 23.8, .95, 1.6, 2.0),
@@ -212,6 +213,8 @@ def build(high, cell=.42):
     cut = noise(q + 1.5 * noise(q, 9, 86, 2)[:, None], 3.6, 87, 3, .55, kind='crest')      # the raw hill outside: torn
     g = np.where(inner, calm * (1.5 * (lump - .1) * (1 - .5 * lime) + .42 * small * (1 - .7 * lime) + .55 * (.35 - run) * lime + 1.9 * bells + (1 - .8 * lime) * (1.15 * (beds - .15) + .42 * thinbeds)), (-1.5 * (cut - .45) + .5 * small - .5 * (lump - .1)) * step(.5, 3.2, q[:, 1] - FLOOR))      # level ground before the mouths
     g = g * step(2.6, 1.4, np.abs(f[m]))
+    for spot, wide in PLAIN:
+        g = g * (1 - np.exp(-(np.linalg.norm((q - spot) * [1, .8, .7], axis=1) / wide) ** 4))
     low = walk < 2.7
     g = np.where(low & (up < 4.2) & inner, np.maximum(g, -.1), g)      # nothing grows into the way
     fm = f[m] + g
