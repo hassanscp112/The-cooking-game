@@ -5,7 +5,7 @@ extends "res://tests/moving.gd"
 
 
 func tests() -> Array[Callable]:
-	return [_larder, _salt, _soups, _others, _times, _in_the_pot, _crumbles, _fish, _bones, _dry_pot, _cut_in_two, _bowl, _plate, _late]
+	return [_larder, _salt, _soups, _others, _times, _in_the_pot, _past_the_ladle, _crumbles, _fish, _bones, _dry_pot, _cut_in_two, _bowl, _plate, _late]
 
 
 ## a soup out of the kitchen's own numbers: `water` millilitres, {kind: grams} all cooked to `done`, and what is strewn in, in grams
@@ -205,6 +205,24 @@ func _in_the_pot() -> void:
 	check("it cooks as fast as its line says", absf(m.done - before - want) < want * 0.25, [m.done - before, want])
 	check("it knows that it came out of a pot, and it is hot", m.how == "pot" and m.heat(all.now) > 60.0, [m.how, m.heat(all.now)])
 	check("some of its taste is in the soup now", m.gave > 0.0 and absf(m.gave - 0.6 * m.done) < 0.02, [m.gave, m.done])
+
+
+## salt that falls on the ladle's handle runs off it into the soup
+func _past_the_ladle() -> void:
+	var strew := k.parts.filter(func(p: Node) -> bool: return p is Strew)[0] as Strew
+	var big := thing("cauldron")
+	var ladle := thing("ladle")                                # the one that leans in there
+	var bar: Dictionary = ladle.card.solid.filter(func(q: Dictionary) -> bool: return q.has("bar"))[0]
+	var on := []
+	for i in 21:                                               # wherever it leans over the soup
+		var p := ladle.global_transform * (bar.bar as Vector3).lerp(bar.to, i / 20.0)
+		if Vector2(p.x - big.global_position.x, p.z - big.global_position.z).length() < Hollow.of(big).brim.x - 0.03:
+			on.append(strew._under(p + Vector3.UP * 0.06, thing("salt_cellar")).item)
+	check("the ladle leans over the soup", on.size() > 3, on.size())
+	check("salt that falls on its handle gets into the soup", on.all(func(o: Item) -> bool: return o == big), on)
+	var board := thing("board")
+	var there: Item = strew._under(board.global_position + Vector3.UP * 0.3, thing("salt_cellar")).item
+	check("on the board, or what lies on it, it stays", there == board or there is Food, there)
 
 
 ## a pumpkin that boils for long and is stirred is a cream soup in the end, and none of its taste is lost on the way
