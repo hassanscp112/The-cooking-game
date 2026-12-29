@@ -30,7 +30,7 @@ func fits_place(held: Item, hit: Dictionary) -> bool:
 	if Vector2(hit.position.x - f.cook.place.x, hit.position.z - f.cook.place.y).length() > Travel.REACH:
 		return false
 	_seat = t.seat_near(hit.position, f.cook.peer)
-	return _seat >= 0 and (_seat < 2 or t.poles.where != "stand") and t.seats.get(f.cook.peer, -1) != _seat
+	return _seat >= 0 and (_seat == 0 or t.poles.where != "stand") and t.seats.get(f.cook.peer, -1) != _seat
 
 
 func begin(_on: Item, _at: Vector3) -> void:

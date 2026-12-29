@@ -8,12 +8,12 @@ extends Acts
 ## A friend, or a saved table of the same version, gets here through unpack_first(), before everything else is laid out.
 
 const TAIL := "tail"                         # the back board of the cart, as a table
-const TAIL_AT := Vector2(-1.98, -0.17)
+const TAIL_AT := Vector2(-OpenCart.HALF.x - 0.38, -0.17)
 const AWAY := Vector3(200.0, -20.0, 0.0)     # what doesn't come along has to be somewhere
-const LAMPS := [Vector3(-1.66, 1.93, 0.36), Vector3(1.66, 1.93, 0.36)]      # on two poles at the front corners
+const LAMPS := [Vector3(-OpenCart.HALF.x - 0.06, 1.93, 0.36), Vector3(OpenCart.HALF.x + 0.06, 1.93, 0.36)]      # on two poles at the front corners
 const GONE := [1, 2, 4, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 6011, 6012, 6013, 6014, 39861]      # the second pots and boards, cream, bread, nuts: they are for later
 const TABLES := ["cutting", "stoves", "end_right"]
-const SLATE := Vector3(-1.63, 1.30, 0.36)
+const SLATE := Vector3(-OpenCart.HALF.x - 0.03, 1.30, 0.36)
 const ROOM := 10                             # so many crates go on the open cart
 
 static var on := false
@@ -307,7 +307,7 @@ func _ladle() -> void:
 		return
 	var there := fire.up or fire.packed                      # it hangs over the fire, or travels with its ladle in it
 	var leans := not there and it.holders.is_empty() and (it.inside is Hung or it.global_position.distance_to(fire.global_position) < 1.6 or it.global_position.y < -5.0)
-	it.home = _in_pot(it) if there else Transform3D(Basis(Vector3.UP, 0.12) * Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(-1.10, OpenCart.TOP + 0.052, 0.0))
+	it.home = _in_pot(it) if there else Transform3D(Basis(Vector3.UP, 0.12) * Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.50 - OpenCart.HALF.x, OpenCart.TOP + 0.052, 0.0))
 	if leans:                                                # the pot goes away with the cart, its ladle lies down on it
 		if it.inside is Hung:
 			it.inside.cargo.erase(it)
@@ -453,7 +453,7 @@ func _riders(pose: Transform3D) -> Array[Array]:
 
 
 static func _aboard(p: Vector3) -> bool:
-	return p.y > OpenCart.TOP - 0.45 and p.y < 2.6 and absf(p.z - OpenCart.PARKED.origin.z) < 0.95 and p.x > -2.80 and p.x < 2.55
+	return p.y > OpenCart.TOP - 0.45 and p.y < 2.6 and absf(p.z - OpenCart.PARKED.origin.z) < 0.95 and absf(p.x + 0.12) < OpenCart.HALF.x + 1.08
 
 
 # ------------------------------------------------------------ what it carries

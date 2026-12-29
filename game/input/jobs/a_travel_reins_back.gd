@@ -99,7 +99,7 @@ func stands() -> Variant:
 func work_at() -> Vector3:
 	var t := _travel()
 	var c := t.harness.coil()
-	return c if _what in [TAKE, SWING] else c.lerp(t.cart.global_transform * Vector3(2.2, Travel.BENCH, 0), 0.45)
+	return c if _what in [TAKE, SWING] else c.lerp(t.cart.global_transform * Vector3(Travel.BENCH_X + 0.08, Travel.BENCH, 0), 0.45)
 
 
 func near() -> float:
