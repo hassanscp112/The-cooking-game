@@ -50,6 +50,15 @@ func _sets_out() -> void:
 		if it.id < 39000 and not it.shelved and it.kind != "bucket" and it.kind != "ladle" and it.kind != "cauldron":
 			check("%s %d lies still" % [it.kind, it.id], it.global_position.distance_to(it.home.origin) < 0.03 and it.global_position.y > 0.9, [it.global_position, it.home.origin])
 	var p: Pantry = k.get_node("Pantry")
+	check("the knives, the salt and the bowls all came along", [11, 6001, 6003, 6004, 6005, 39712, 39713, 29, 30].all(func(id: int) -> bool: return k.thing(id) != null))
+	var floating: Array = k.items.filter(func(it: Item) -> bool:
+		return it.id < 40000 and it.kind != "cauldron" and it.global_position.y > 0.6 and k.table_at(Vector2(it.global_position.x, it.global_position.z)) == null and not it.kind in ["trug", "lantern", "ladle"])
+	check("nothing hangs where a table was", floating.is_empty(), floating.map(func(it: Item) -> Array: return [it.kind, it.id, it.global_position]))
+	for it in k.items:
+		if it.id < 40000 and it.global_position.y > 0.9 and k.table_at(Vector2(it.global_position.x, it.global_position.z)) and not it is Haul:
+			for q: Pantry.Crate in (k.get_node("Pantry") as Pantry).crates:
+				var d := it.global_position - q.position
+				check("%s %d stands in no crate" % [it.kind, it.id], absf(d.x) > 0.17 or absf(d.z) > 0.15, d)
 	check("four crates on the cart", p.crates.size() == 4 and p.crates.all(func(q: Pantry.Crate) -> bool: return absf(q.position.y - 1.0) < 0.001 and k.tables[0].gap(Vector2(q.position.x, q.position.z)) == 0.0), p.crates.map(func(q: Pantry.Crate) -> Vector3: return q.position))
 	check("with something in them", p.crates.all(func(q: Pantry.Crate) -> bool: return q.gives(q.position) != null and q.gives(q.position).global_position.distance_to(q.position) < 0.25))
 
