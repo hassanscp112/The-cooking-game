@@ -13,7 +13,8 @@ const LONG := OpenCart.HALF.x + 0.12         # half of the cloth, along the cart
 const DRY := Vector4(-0.45, -0.05, OpenCart.HALF.x + 0.70, 0.97)      # what stays dry: x, z, half of it along x and z
 const RACK := Vector2(-OpenCart.HALF.x - 0.59, 0.57)      # six more crates beside the back board, at the right hand of who cuts there: its middle. The horse's end stays free for the driver
 const FAR := OpenCart.HALF.x - 0.05          # where the outer hoops stand
-const HOOPS: Array[float] = [-FAR, -FAR / 3.0, FAR / 3.0, FAR]       # none in the middle: there one stands and looks
+const NEAR := 0.98                           # and the inner ones: on the road three sit between them on the side of the bed, see SEAT in travel/travel.gd
+const HOOPS: Array[float] = [-FAR, -NEAR, NEAR, FAR]       # none in the middle: there one stands and looks
 const LEG := OpenCart.TOP - 0.1              # so high begins a hoop,
 const SIDE := 1.98                           # so high the bow begins,
 const BOW := 0.44                            # and so much higher is its top
@@ -162,7 +163,17 @@ static func place(slot: int, side_ := 1.0) -> Transform3D:
 ## on the hoops, `a`: which part of the half circle, `k`: 0..1 along the cart
 static func _on_cloth(a: float, k: float, side_ := 1.0) -> Vector3:
 	var q := PI * a
-	return Vector3(lerpf(-LONG, LONG, k), SIDE + 0.03 + BOW * sin(q) - 0.03 * absf(sin(k * 6.0 * PI * 0.5)), -0.17 - 0.66 * cos(q) * side_)
+	var x := lerpf(-LONG, LONG, k)
+	return Vector3(x, SIDE + 0.03 + BOW * sin(q) - _sag(x), -0.17 - 0.66 * cos(q) * side_)
+
+
+## between two hoops it hangs down a bit, the further they are from each other the more
+static func _sag(x: float) -> float:
+	for i in HOOPS.size() - 1:
+		if x > HOOPS[i] and x < HOOPS[i + 1]:
+			var wide := HOOPS[i + 1] - HOOPS[i]
+			return 0.024 * wide * sin(PI * (x - HOOPS[i]) / wide)
+	return 0.0
 
 
 static func _out(a: float, side_: float) -> Vector3:
@@ -171,9 +182,16 @@ static func _out(a: float, side_: float) -> Vector3:
 
 static func _sheet(g: Grey, k: float, side_ := 1.0) -> void:
 	var rows := []
+	var at: Array[float] = [-LONG]                           # a fold over every hoop, or the wood would look through between two of them
+	for i in HOOPS.size():
+		at.append(HOOPS[i])
+		if i < HOOPS.size() - 1:
+			for part: float in [0.25, 0.5, 0.75] if HOOPS[i + 1] - HOOPS[i] > 1.5 else [0.5]:
+				at.append(lerpf(HOOPS[i], HOOPS[i + 1], part))
+	at.append(LONG)
 	for i in 10:
 		var a := lerpf(LAST, lerpf(LAST, 1.0 - LAST, k), i / 9.0)
-		rows.append(range(7).map(func(q: int) -> Vector3: return _on_cloth(a, q / 6.0, side_)))
+		rows.append(at.map(func(x: float) -> Vector3: return _on_cloth(a, x / (2.0 * LONG) + 0.5, side_)))
 	g.row = 2
 	g.sheet(rows, 0.72)
 
