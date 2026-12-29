@@ -6,7 +6,7 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabl
 #include "light.gdshaderinc"
 uniform sampler2D grit : filter_linear_mipmap, repeat_enable;
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
-uniform float thick = 0.8;
+uniform float thick = 0.66;
 uniform float moves = 0.004;
 uniform float level = -1e6;
 varying vec3 at;
@@ -15,10 +15,18 @@ varying flat vec4 mine;
 void vertex() {
 	vec3 mid = MODEL_MATRIX[3].xyz;
 	vec3 to = CAMERA_POSITION_WORLD - mid;
-	vec3 right = normalize(vec3(to.z, 0.0, -to.x));
-	at = mid + right * VERTEX.x * length(MODEL_MATRIX[0].xyz) + vec3(0.0, VERTEX.y * length(MODEL_MATRIX[1].xyz), 0.0);
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	float wide = length(MODEL_MATRIX[0].xyz);
+	float off = length(to);
+	to /= max(off, 0.01);
 	mine = INSTANCE_CUSTOM;
+	if (mine.z < 0.5) {
+		mid += to * min(90.0, off * 0.25);                     // a cloud hangs before its wall: lying in it, every groove would cut it
+		mine.y *= smoothstep(0.65, 1.5, off / wide);            // right under it there is only haze, no sheet
+	}
+	vec3 right = normalize(vec3(to.z, 0.0, -to.x));
+	vec3 up = mix(vec3(0.0, 1.0, 0.0), cross(to, right), 1.0 - mine.z);      // clouds face the eye from below too: an upright sheet would run away in streaks
+	at = mid + right * VERTEX.x * wide + up * VERTEX.y * length(MODEL_MATRIX[1].xyz);
+	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
 }
 
 void fragment() {

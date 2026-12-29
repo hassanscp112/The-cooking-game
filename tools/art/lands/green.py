@@ -95,7 +95,7 @@ dr, sr, side_r = line_far(q, RIVER)
 db, sb, _ = line_far(q, BROOK)
 near_e = finer(e)
 near = np.maximum(near, .6)
-near += .55 * noise(q, 17, 41, 3) + 1.5 * noise(q, 52, 42, 3) * step(4, 20, d) + .15 * noise(q, 3.2, 43, 3) * step(1.5, 3.5, d)
+near += .55 * noise(q, 17, 41, 3) + 1.5 * noise(q, 52, 42, 3) * step(4, 20, d) + .06 * noise(q, 4.5, 43, 2) * step(1.5, 3.5, d)
 near += step(-95, -10, near_e) * 1.5 * noise(q, 9, 44, 3, kind='lump')
 w = 6.4 + 1.9 * noise(np.stack([sr, 0 * sr], -1), 40, 45, 2)
 bar = step(.02, .40, line1(sr, 74, 49, 2) * np.sign(side_r))      # on one side a flat beach of gravel, on the other a low bank with grass
@@ -181,7 +181,7 @@ for which, spots in (('r', (330, -30, -290, -420, -600, -900, -1150)), ('l', (26
     for z0 in spots:                                           # a bank of cloud is a few sheets that lie together
         i = int(np.clip(of(z0), 0, 2048))
         o, al = side_[i], np.array([-side_[i][1], side_[i][0]])
-        lie = tops_[i] * g.uniform(.44, .93)
+        lie = tops_[i] * g.uniform(.40, .76)
         for j in range(g.integers(3, 6)):
             hh = g.uniform(26, 60)
             b_ = g.normal(0, 62)
@@ -533,7 +533,7 @@ top_far = small.copy()
 stamp(top_far, far, FAR, fp, fs * of_(fk) * np.where(fk > 7, .5, .9), fs * of_(fk) * np.where(fk > 7, .8, .6))
 dist = np.maximum(np.hypot(x, z - 60) - 60, 40)
 tol = .015 * dist * np.where((e > 15) & (e < 70), 4, 1) * np.where(ndimage.minimum_filter(under, 9) < 4, 1, 12) * np.where(z < -1150, .45, 1)
-near_tol = np.clip(.045 + .008 * np.maximum(d - 3, 0), .045, .55) * np.where(near_e > -30, 2.5, 1)
+near_tol = np.clip(.045 + .003 * np.maximum(d - 3, 0), .045, .12) * (1 + 3 * step(-60, -20, near_e))      # grass and feet stand on the table, not on the triangles
 land.ground(np.where(hidden, floor_ - 3, far), np.where(near_e > 33, finer(floor_) - 1, near), tol, near_tol * np.where(near_e > 36, 60, 1), pieces=(5, 6))
 say('triangles', land.tris['near'], land.tris['far'])
 land.pictures(far, near, lies_far, lies_near, top_far, np.where(near_e > 14, np.maximum(top_near, finer(small)), top_near), dark_near=1 + .7 * wood_near)

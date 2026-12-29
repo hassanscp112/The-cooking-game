@@ -153,6 +153,28 @@ def blades(tones, many, tall, bend, thin=1.15, seeds=None, dry=.0):
     return draw
 
 
+def parsley(heads, stem, leaf, tall=.97, many=8):
+    """white meadow parsley: small domes made of single tufts with air between them, on thin rays. Not one white bar"""
+    def draw(d, n, g):
+        for i in range(many * 2):
+            x = n * (.5 + g.normal(0, .17))
+            d.line([(x, n - 1), (x + g.normal(0, 9), n * (1 - tall * g.uniform(.25, .6)))], fill=tuple(int(v * g.uniform(.7, 1.15)) for v in leaf) + (255,), width=2)
+        for i in range(many):
+            x = n * (.5 + g.normal(0, .17))
+            e = np.array([x + g.normal(0, .07) * n, n - n * tall * g.uniform(.50, 1) + 4])
+            d.line([(x, n - 1), tuple(e + [0, 5])], fill=stem + (255,), width=2)
+            w = n * g.uniform(.040, .068)
+            c = np.array(heads[g.integers(len(heads))], float)
+            for k in range(9):
+                u = (k + g.uniform(.15, .85)) / 9 * 2 - 1
+                q = e + [u * w, -4.5 * (1 - u * u) + g.normal(0, .9) + 2]
+                d.line([tuple(e + [0, 5]), tuple(q)], fill=tuple(int(v * .92) for v in stem) + (255,), width=1)
+                if g.random() < .82:
+                    r = g.uniform(.7, 1.35)
+                    d.ellipse([q[0] - r, q[1] - r, q[0] + r, q[1] + r * .8], fill=tuple(int(v) for v in np.clip(c * g.uniform(.74, 1.04), 0, 255)) + (255,))
+    return draw
+
+
 CELLS = dict(beech=(0, 0), oak=(1, 0), pale=(2, 0), pine=(3, 0), grass=(0, 1), seed=(1, 1), low=(2, 1), pine2=(3, 1), yellow=(0, 2), white=(1, 2), violet=(2, 2), red=(3, 2),
              fern=(0, 3), ivy=(1, 3), dock=(2, 3), hay=(3, 3))
 
@@ -172,7 +194,7 @@ def picture():
     s.cell(3, 3, blades(lush[2:], 54, .80, .70, 1.0, None, .22), .05)
     stem = (72, 96, 44)
     s.cell(0, 2, flowers([(214, 176, 48), (224, 190, 62), (196, 156, 40)], stem, (62, 88, 36), .80, 12))
-    s.cell(1, 2, flowers([(210, 208, 194), (196, 198, 182)], stem, (60, 84, 38), .97, 8, 'umbel'))
+    s.cell(1, 2, parsley([(204, 202, 186), (188, 190, 172)], stem, (60, 84, 38)))
     s.cell(2, 2, flowers([(120, 88, 156), (138, 104, 168), (100, 78, 142)], stem, (58, 82, 40), .92, 9, 'spike'))
     s.cell(3, 2, flowers([(170, 76, 96), (152, 64, 86), (188, 100, 116)], stem, (62, 88, 38), .70, 12))
     s.cell(0, 3, frond([(62, 88, 36), (74, 102, 42), (52, 76, 34), (88, 114, 50)], (92, 84, 46)))
