@@ -120,7 +120,7 @@ def mountains():
     dark = np.maximum(ridges(-1330, -520, 720, 980, 400, 42, 600, -.2), ridges(-1500, 800, 700, 700, 210, 43, 640))
     dark = np.maximum(dark, ridges(1500, 800, 660, 800, 190, 44, 640))
     dome = 470 * step(-1240, -2050, z + 190 * noise(p, 900, 51, 3) + .10 * np.abs(x + 250)) ** .85 * step(1900, 900, np.abs(x + 260))      # the ice
-    dome += step(10, 120, dome) * (9 * noise(p, 190, 52, 3) + 7 * noise(np.stack([x, z * 3], -1), 110, 53, 3, kind='crest'))
+    dome += step(10, 120, dome) * (9 * noise(p, 190, 52, 3) + 5 * noise(np.stack([x * .8 + .5 * z, z * 1.9], -1), 130, 53, 3, kind='crest'))
     raw = h + np.maximum.reduce([green, ochre, dark])
     soft = np.where(np.maximum.reduce([ochre, dark, green]) > 3, 0, 1.)
     worn = rain(raw, CELL_FAR, 420000, soft, 3, carries=2.4, bites=.34, steps=80)
@@ -195,7 +195,7 @@ def springs(h, p):
         aw = (r - 1) * rad
         l = base + up
         rim_ = np.clip(1 - aw / (1.6 + rad * .75), 0, 1)
-        h = np.where(r > 1, np.maximum(h, floor + (l + .07 - floor) * rim_ ** 1.4), h)
+        h = np.where((r > 1) & (rim_ > 0), np.maximum(h, floor + (l + .07 - floor) * rim_ ** 1.4), h)      # only where the rim is: elsewhere it would fill the other pools again
         h = np.where(r <= 1.0, np.minimum(h, l - dp * step(1.0, .45, r) - .12 * step(1, .9, r) + .04 * step(.93, 1, r)), h)
         white = np.maximum(white, step(.05, .5, rim_ + .22 * noise(p, 2.4, 76, 3)))
     # the geyser: a low plate of stone with a bowl in it and a hole in the bowl
@@ -203,7 +203,7 @@ def springs(h, p):
     base = float(basin(GEYSER[None])[0])
     plate = np.clip(1 - (r - 3.4) / (6.8 * (1 + .25 * noise(p, 5, 77, 3))), 0, 1)
     ring = 5.6 + .0125 * GEYSER[1]
-    h = np.where(r > 3.4, np.maximum(h, floor + (.62 * plate + .10 * step(4.6, 3.6, r) + .035 * np.sin(r * 5 + 2 * noise(p, 2, 78, 2)) * plate)), base + .72 - .10 * step(3.4, 3.0, r) - .45 * step(3.2, 1.3, r) - 5 * step(1.15, .5, r))
+    h = np.where(r > 3.4, np.where(plate <= 0, h, np.maximum(h, floor + (.62 * plate + .10 * step(4.6, 3.6, r) + .035 * np.sin(r * 5 + 2 * noise(p, 2, 78, 2)) * plate))), base + .72 - .10 * step(3.4, 3.0, r) - .45 * step(3.2, 1.3, r) - 5 * step(1.15, .5, r))
     white = np.maximum(white, step(.02, .3, plate + .1 * noise(p, 2, 79, 3)))
     # a mound that hisses: broad and low, with its top blown off
     r = np.hypot(*(p - HISS).T).T

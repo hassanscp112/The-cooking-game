@@ -27,7 +27,7 @@ void vertex() {
 	vec3 along = vec3(0.0, 1.0, 0.0);
 	thick = 0.0;
 	if (luck.a < 0.5) {
-		float v = power * beat * (0.62 + 0.38 * UV2.y);
+		float v = power * beat * (0.30 + 0.70 * pow(UV2.y, 0.75));          // few go all the way up, so it ends in a torn point
 		vec2 aside = (luck.rg - 0.5) * (0.6 + 1.9 * (1.0 - UV2.y));
 		float y = v * age - 4.9 * age * age;
 		if (age > 0.0 && y > -0.3) {
@@ -35,7 +35,7 @@ void vertex() {
 			mid.xz += wind * windy * 0.9 * age * age;
 			along = normalize(vec3(aside.x, (v - 9.8 * age) * 0.6 + 0.01, aside.y));
 			float fast = abs(v - 9.8 * age);
-			float s = 0.30 + 0.62 * age + 0.30 * luck.b;
+			float s = (0.42 + 0.62 * age + 0.30 * luck.b) * mix(1.0, 0.62, UV2.y * UV2.y);
 			half_ = vec2(s, s * (1.0 + fast * 0.085));
 			thick = mix(1.0, 0.50, smoothstep(0.2, 2.6, age)) * smoothstep(-0.3, 0.6, y);
 		}
@@ -74,11 +74,10 @@ void fragment() {
 		discard;
 	}
 	vec3 look = normalize(at - eye);
-	float free = sun_free(at, max(over, 1.0));
+	float free = mix(0.5, 1.0, sun_free(at, max(over, 1.0)));      // foam hands the light on
 	float lit = clamp(0.5 + (n - 0.5) * 2.4 - q.y * 0.18, 0.0, 1.0);
 	float to_sun = pow(max(dot(look, sun_to), 0.0), 5.0);
-	vec3 col = sky_up * mix(0.70, 1.02, lit) + sun_light * free * (0.24 + 0.40 * lit + 0.6 * to_sun);
-	col *= steam ? vec3(1.0) : mix(vec3(0.72, 0.92, 0.97), vec3(1.0), smoothstep(0.0, 1.0, age_ + lit * 0.5));      // where it leaves it is still blue
-	ALBEDO = through_air(min(col, vec3(0.94)), at, eye);
+	vec3 col = sky_up * mix(0.50, 0.92, lit) + sun_light * free * (0.12 + 0.34 * lit + 0.5 * to_sun);
+	ALBEDO = through_air(min(col, vec3(0.84)), at, eye);
 	ALPHA = min(a, 0.92);
 }

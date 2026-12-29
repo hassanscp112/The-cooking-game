@@ -62,8 +62,8 @@ def cover(p, h, cell, t, s, dw, dt, wet, wd, white, hot, clay, runs):
     hum = step(.16, .42, noise(p, 34, 404, 3) + .45 * step(-30, -8, t) + .25 * step(60, 130, z) - .30 * step(-60, -170, z)) * step(.02, .3, n2 + .5 * lump)      # hummocks of moss on the sand
     grey = np.maximum(grey, hum * step(4, 9, dw) * step(3, 6, dt) * (1 - inside) * .9)
     stream = np.minimum(wd['warm'], wd['brook'])
-    bright = np.exp(-(np.maximum(stream - .3, 0) / np.maximum(1.7 + 2.6 * n2 + 1.6 * n1, .25)) ** 2) * step(-.1, .5, stream) * step(-.25, .15, n1 + .7 * n2 + .12)
-    warmth = np.exp(-((hot - 3.0) / 1.5) ** 2) * step(-.25, .25, n2 + .12)
+    bright = np.exp(-(np.maximum(stream - .2 + 1.2 * n3, 0) / np.maximum(1.5 + 5.0 * n2 + 2.6 * n1, .15)) ** 2) * step(-.1, .5, stream + .4 * n3) * step(-.05, .30, n1 + .9 * n2 + .10)      # never a band of one width along the water
+    warmth = np.exp(-((hot + 2.4 * n2 + 1.6 * n3 - 2.6) / 1.4) ** 2) * step(-.05, .40, noise(p, 9, 408, 3) + .5 * n1 + .10)
     bright = np.maximum(bright, warmth * .95)
     bright = np.maximum(bright, c * step(-9, -3, t) * step(.8, -.5, t) * step(-.1, .35, n2 + .2) * .9)
     bright = np.maximum(bright, inside * step(.30, .50, n1 + .35 * n2) * .62)      # wet hollows of the lava field
@@ -78,7 +78,7 @@ def cover(p, h, cell, t, s, dw, dt, wet, wd, white, hot, clay, runs):
     w = np.maximum(w, .45 * np.exp(-(hot / 1.2) ** 2))
     w = np.maximum(w, .40 * o_delta(p))
     white = step(.10, .85, white + (.34 * n2 + .22 * n3 + .5 * n1) * step(1.0, .55, white * (1 - .3 * n1)))
-    algae = np.clip(step(2.5, .5, hot + 1.5 * n2 + .8 * n3) * .92, 0, 1) * (1 - step(.5, .9, white) * .45)
+    algae = np.clip(step(2.2, .4, hot + 2.6 * n2 + 1.4 * n3) * .92, 0, 1) * (1 - step(.5, .9, white) * .45) * step(-.30, .15, noise(p, 5.5, 409, 3) + .12)
     algae = np.maximum(algae, step(.12, .42, white) * step(.98, .55, white) * step(-.1, .3, n2 + .5 * n3) * .85)      # a rust seam where the white ends
     algae = np.maximum(algae * (1 - clay), step(.1, .5, clay) * step(.18, .42, n2 + .4 * n3) * .62)
     keep = 1 - road
@@ -136,7 +136,7 @@ hot_ = coarse(made['hot'], 99)
 c_ = shape.on_cliff(o['s'])
 # blocks along the lava's edge, lumps of it out on the sand
 edge = np.exp(-((o['t'] + 3.2) / 4.2) ** 2) * (1 - c_)
-want = np.clip(edge * .95 + .030 * step(-60, -10, o['t']) + .006 + .08 * step(3, 6, o['t']) * step(30, 8, o['dw']), 0, 1) * free_
+want = np.clip(edge * .50 + .030 * step(-60, -10, o['t']) + .006 + .08 * step(3, 6, o['t']) * step(30, 8, o['dw']), 0, 1) * free_
 bl = strew(NEAR, 1.7 + 1.8 * (1 - step(.1, .6, edge)), want, 21, 1.6)
 bl = bl[np.abs(bl).max(1) < 250]
 kb = g.choice(3, len(bl))
@@ -147,6 +147,17 @@ for i in range(3):
         n_ = m & k_
         land.crowd('blocks%d_%d' % (i, far_), feet(bl[n_], .10 + .14 * sb[n_]), [['block%d_0' % i], ['block%d_1' % i], ['block%d_2' % i]], [11, 34, far_], sb[n_], seed=50 + i, cell=24)
 stamp(top_near, true, NEAR, bl, sb * .9, sb * 1.9)
+# the front itself: wherever the ground is steep it is heaps of rubble, one leaning on the other
+steep_ = slope(ndimage.gaussian_filter(true, 3), CELL_NEAR)
+want = step(.26, .46, steep_) * step(6.0, 7.5, o['dw']) * step(4.5, 5.5, o['dt']) * step(9, 10.5, bath) * step(8, 9.5, np.hypot(*(q - HUT).T).T) * step(5.5, 7.5, yard) * (1 - step(.1, .3, c_)) * (1 - step(.02, .1, sunk)) * step(-20, -14, o['t']) * step(3.2, 1.8, o['t'])
+want *= np.abs(q).max(-1) < 246
+ru = strew(NEAR, 3.7, want, 24, 3.1)
+kr = g.choice(3, len(ru))
+sr = g.uniform(.70, 1.12, len(ru)) * (.75 + .25 * step(6, 14, dw_at(ru)))
+for i in range(3):
+    m = kr == i
+    land.crowd('rubble%d' % i, feet(ru[m], .25 * sr[m]), [['rubble%d_0' % i], ['rubble%d_1' % i], ['rubble%d_2' % i]], [13, 36, 420], sr[m], seed=54 + i, cell=24)
+stamp(top_near, true, NEAR, ru, sr * 1.0, sr * 3.0)
 # cushions of moss over the lava field, thick near the way
 want = step(1.5, 5, o['t']) * step(0, .25, lies_near[..., 0] - .25) * (.35 + .65 * step(-.2, .3, noise(q, 15, 421, 2))) * free_ * (1 - c_ * step(9, 5, o['t'])) * step(120, 60, o['dw'])
 want = np.maximum(want, .55 * step(.55, .8, lies_near[..., 0]) * (o['t'] < -1) * free_ * step(90, 50, o['dw']))
@@ -157,7 +168,7 @@ sp = np.clip(g.lognormal(-.45, .34, len(pl)), .34, 1.25) * (.85 + .45 * step(20,
 bright_ = np.where(g.random(len(pl)) < .5 * at(lies_near[..., 1], pl, NEAR), 1., 0.)
 for i in range(3):
     m = kp == i
-    land.crowd('pillows%d' % i, feet(pl[m], .24 * sp[m]), [['pillow%d_0' % i], ['pillow%d_1' % i], ['pillow%d_2' % i]], [8, 19, 80], sp[m], seed=60 + i, cell=16, squash=g.uniform(.75, 1.15, m.sum()))
+    land.crowd('pillows%d' % i, feet(pl[m], .24 * sp[m]), [['pillow%d_0' % i], ['pillow%d_1' % i], ['pillow%d_2' % i]], [7, 17, 64], sp[m], seed=60 + i, cell=16, squash=g.uniform(.75, 1.15, m.sum()))
 stamp(top_near, true, NEAR, pl, sp * .55, sp * 1.8)
 # broken columns under the cliff
 want = c_ * np.exp(-((o['t'] + 7.5) / 3.2) ** 2) * .8 * free_
@@ -171,12 +182,12 @@ stamp(top_near, true, NEAR, pr, np.full(len(pr), .8), np.full(len(pr), 1.6))
 stream = np.minimum(o['wd']['warm'], o['wd']['brook'])
 wetland = np.clip(np.exp(-((stream - 3) / 3.5) ** 2) + np.exp(-((hot_ - 4.6) / 2.) ** 2) + .8 * _delta, 0, 1)
 nn = lambda s_, l=14: step(-.05, .3, noise(q, l, s_, 3))
-KINDS = [('cotton', wetland * nn(431, 11) * .75, 1.0, (.75, 1.25), 34), ('sedge', np.clip(wetland * 1.1 + .25 * lies_near[..., 1], 0, 1) * nn(432, 9), .85, (.7, 1.25), 34),
-         ('straw', np.clip(step(-150, -235, q[..., 1]) * .8 + .10 + .3 * step(-20, 0, o['t']) * nn(439, 20), 0, 1) * nn(433, 17) * .55, 1.05, (.65, 1.2), 34),
-         ('willow', (.12 * step(-14, -3, o['t']) + .30 * wetland * nn(434, 21) + .10 * step(4, 10, o['t'])) * step(.02, .2, noise(q, 30, 435, 2)), 3.2, (.6, 1.2), 70),
-         ('birch', (.14 * step(2, 9, o['t']) + .06) * step(.05, .25, noise(q, 34, 436, 2)), 3.4, (.6, 1.15), 70),
-         ('pink', .60 * nn(437, 9) * step(.10, .32, noise(q, 23, 438, 2)), 1.0, (.6, 1.4), 38),
-         ('thyme', .50 * nn(440, 8) * step(.14, .34, noise(q, 27, 441, 2)), 1.1, (.7, 1.5), 38)]
+KINDS = [('cotton', wetland * nn(431, 11) * .75, 1.0, (.75, 1.25), 28), ('sedge', np.clip(wetland * 1.1 + .25 * lies_near[..., 1], 0, 1) * nn(432, 9), .85, (.7, 1.25), 22),
+         ('straw', np.clip(step(-150, -235, q[..., 1]) * .8 + .10 + .3 * step(-20, 0, o['t']) * nn(439, 20), 0, 1) * nn(433, 17) * .55, 1.05, (.65, 1.2), 20),
+         ('willow', (.12 * step(-14, -3, o['t']) + .30 * wetland * nn(434, 21) + .10 * step(4, 10, o['t'])) * step(.02, .2, noise(q, 30, 435, 2)), 3.2, (.6, 1.2), 44),
+         ('birch', (.14 * step(2, 9, o['t']) + .06) * step(.05, .25, noise(q, 34, 436, 2)), 3.4, (.6, 1.15), 44),
+         ('pink', .60 * nn(437, 9) * step(.10, .32, noise(q, 23, 438, 2)), 1.0, (.6, 1.4), 30),
+         ('thyme', .50 * nn(440, 8) * step(.14, .34, noise(q, 27, 441, 2)), 1.1, (.7, 1.5), 30)]
 taken = [bl, pl[np.linalg.norm(pl, axis=1) < 1e9]]
 rocky = np.zeros((N, N))
 stamp(rocky, none, NEAR, bl, np.ones(len(bl)), sb * 1.6)
@@ -242,7 +253,8 @@ def pool(level, c, reach):
     return lab == i
 add(things.skins(pool(LEVEL, MAIN, 18), LEVEL, SPRING, MID), hue(0, 1.))
 for name, (c, rad, up, dp, kind) in SMALL.items():
-    l = float(at(spring, (np.array(c) - MID)[None], SPRING)[0]) + dp + .12
+    l = float(at(made['floor'], (np.array(c) - MID)[None], SPRING)[0]) + up
+    assert abs(at(spring, (np.array(c) - MID)[None], SPRING)[0] - (l - dp - .08)) < .3, name      # the hole is really there
     add(things.skins(pool(l, c, rad * 1.6), l, SPRING, MID), hue(kind, .8, g.random()))
 lev = made['level']
 for v in np.unique(np.round(lev[lev > 0], 3)):
@@ -316,21 +328,22 @@ print(sum(int(v[6]) for v in VENTS), 'puffs from', len(VENTS), 'vents')
 # ------------------------------------------------------------ and write it all
 reach = np.maximum(np.hypot(x, z) - 60, 40)
 under_ = near.copy()
-inner = kit.step(63.5, 60, np.abs(q - MID).max(-1))
-under_ -= .55 * inner * step(0, 1, np.abs(q - MID).max(-1) < 64)
+# along the edge the two grounds go through each other: where one ended above the other there would be a black line
+under_ -= .55 * step(62.6, 61.4, np.abs(q - MID).max(-1))
 low = np.minimum(ndimage.minimum_filter(true, 5), near) - .3
 under_ = np.where(np.abs(q - MID).max(-1) < 61, low, under_)
 gone = (np.abs(q - MID).max(-1) < 58) | ((c_ > .9) & (o['t'] > .3) & (o['t'] < 1.6) & False)
 tol = np.clip(.035 + .0090 * np.maximum(np.minimum(o['dw'], o['dt'] + 6) - 3, 0), .035, .75)
-tol = np.where(o['t'] > 1, tol * 1.8, tol * 1.25)
+tol = np.where(o['t'] > 1, tol * (1.8 + 1.0 * step(12, 40, o['dw'])), tol * 1.25)
 tol = np.where((np.abs(o['t'] + 2) < 7) & (c_ < .5), np.minimum(tol, .42), tol)
+tol = np.where(np.abs(np.abs(q - MID).max(-1) - 62.5) < 1.6, np.minimum(tol, .10), tol)
 land.ground(far, under_, .0090 * reach * np.where(z > 300, 2.5, 1) * np.where(sh['green'] > .3, .6, 1), tol, gone=gone)
 ds = np.minimum(line_far(p, PLANKS)[0], np.maximum(np.hypot(*(p - MAIN).T).T - 15, 0))
 tol = np.clip(.036 + .0065 * np.maximum(ds - 3, 0), .036, .18)
 tol = np.where(made['level'] > 0, .09, tol)
 must = np.zeros((N, N), bool)
 must[[0, -1], ::32] = must[::32, 0] = must[::32, -1] = True
-v, t = few(spring, SPRING, tol, must)
+v, t = few(spring - .40 * step(63.1, 64., np.abs(p - MID).max(-1)), SPRING, np.where(np.abs(p - MID).max(-1) > 60, np.minimum(tol, .11), tol), must)
 gz, gx = np.gradient(spring, CELL_SPRING)
 k = np.round((v[:, [0, 2]] / SPRING + .5) * (N - 1)).astype(int)
 n = unit(np.stack([-gx[k[:, 1], k[:, 0]], np.ones(len(v)), -gz[k[:, 1], k[:, 0]]], 1))

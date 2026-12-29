@@ -14,7 +14,7 @@ STUFFS = {
     'moss': ('Moss001', .58, .96, (.96, 1.05, .76), None, .7),
     'sinter': ('stadium_limestone_gravel_floor', .10, 1.25, (.98, 1.0, 1.02), None, .8),
     'algae': ('Ground068', .72, .92, (1.10, .92, .72), None, .6),
-    'path': ('Gravel035', .45, .72, (1.06, .99, .92), None, .8),
+    'path': ('Gravel035', .22, .70, (.99, 1.0, 1.0), None, .8),
     'coldgravel': ('Gravel041', .35, .72, (.97, 1., 1.02), None, .6),
     'rhyolite': ('Rock056', .24, 1.0, (1.05, .97, .88), None, .5),
     'snow': ('Snow006', .25, 1.0, (.95, .99, 1.05), None, .9),

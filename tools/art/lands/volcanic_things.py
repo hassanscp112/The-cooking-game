@@ -179,6 +179,27 @@ def blocks(land):
         for j, off in enumerate((.035, .11, .30)):
             t2, v2, n2, c2 = thin_more(v, n, c, t, off)
             land.shape('block%d_%d' % (i, j), v2, n2, t2, 'boulder', c2, kind=True)
+    for i in range(3):                                         # what a lava front is made of: a heap of such lumps, as wide as a cart is long
+        g = np.random.default_rng(160 + i)
+        parts = []
+        for k, a in enumerate(np.arange(9) * 2.4 + i):
+            c = np.array([np.cos(a), 0, np.sin(a)]) * .82 * np.sqrt(k) + [0, g.uniform(-.25, .25) + .42 * np.exp(-k / 3), 0]
+            parts.append((c, g.uniform(.72, 1.25), [(unit(g.normal(0, 1, 3)), g.uniform(.58, .86)) for _ in range(6)]))
+
+        def f(p, parts=parts, i=i):
+            o = np.full(p.shape[:-1], 9.)
+            for c, r, cuts in parts:
+                q = (p - c) / r
+                b = (np.linalg.norm(q, axis=-1) - 1) * .8
+                for n, d in cuts:
+                    b = np.maximum(b, q @ n - d)
+                o = np.minimum(o, b * r)
+            return np.maximum(o + .20 * noise(p, .9, 164 + i, 3, kind='lump'), -.75 - p[..., 1])
+        v, n, t = carve(f, (-3.6, -.8, -3.6), (3.6, 2.2, 3.6), .13, .03)
+        c = np.stack([.25 + .75 * nooks(f, v, n, 1.0, 4), step(.62, .97, n[:, 1] + .5 * noise(v, 1.1, 168, 3)) * .9, 0 * v[:, 0], 0 * v[:, 0] + 1], 1)
+        for j, off in enumerate((.08, .24, .62)):
+            t2, v2, n2, c2 = thin_more(v, n, c, t, off)
+            land.shape('rubble%d_%d' % (i, j), v2, n2, t2, 'boulder', c2, kind=True)
     for i in range(3):
         g = np.random.default_rng(70 + i)
         lumps = [(np.array([np.cos(a) * r, g.uniform(-.1, .22), np.sin(a) * r]), g.uniform(.42, .74)) for a, r in zip(np.arange(6) * 2.4 + g.random() * 3, np.linspace(.0, .95, 6) * g.uniform(.8, 1.1, 6))]
@@ -192,7 +213,7 @@ def blocks(land):
         v, n, t = carve(f, (-1.9, -.45, -1.9), (1.9, 1.2, 1.9), .07, .016)
         o = nooks(f, v, n, .7, 4)
         c = np.stack([.22 + .78 * o, step(-.35, .15, n[:, 1] + .25 * noise(v, .4, 79, 2)), 0 * o, 0 * o + 1], 1)
-        for j, off in enumerate((.026, .085, .22)):
+        for j, off in enumerate((.026, .10, .30)):
             t2, v2, n2, c2 = thin_more(v, n, c, t, off)
             land.shape('pillow%d_%d' % (i, j), v2, n2, t2, 'pillow', c2, kind=True)
 
@@ -203,15 +224,15 @@ def cotton(d, n, g):
     for _ in range(26):
         x = n * (.5 + g.normal(0, .13))
         _line(d, (x, n - 1), (x + g.normal(0, 13), n * (1 - g.uniform(.18, .42))), np.array((92, 96, 52)) * g.uniform(.7, 1.2), 2)
-    for i in range(8):
-        x = n * (.16 + .68 * (i + .5) / 8) + g.normal(0, 3)
+    for i in range(11):
+        x = n * (.12 + .76 * (i + .5) / 11) + g.normal(0, 3)
         h = n * g.uniform(.58, .90)
         e = np.array([x + g.uniform(0, 8), n - h])
         _line(d, (n * .5 + (x - n * .5) * .45, n - 1), e, (104, 98, 62), 2)
-        for k in range(24):
-            q = e + [g.uniform(-2, 9) + k * .10, g.normal(3, 3.0)]
-            c = np.array((226, 224, 212)) * g.uniform(.80, 1.02)
-            d.ellipse([q[0] - 2.6, q[1] - 1.9, q[0] + 2.6, q[1] + 1.9], fill=tuple(int(v) for v in np.clip(c, 0, 255)) + (255,))
+        for k in range(14):
+            q = e + [g.uniform(-1, 6) + k * .12, g.normal(2, 2.0)]
+            c = np.array((206, 204, 192)) * g.uniform(.78, 1.02)
+            d.ellipse([q[0] - 1.9, q[1] - 1.4, q[0] + 1.9, q[1] + 1.4], fill=tuple(int(v) for v in np.clip(c, 0, 255)) + (255,))
 
 
 def willow(leaf, stem=(70, 58, 48)):
@@ -276,11 +297,11 @@ def plants(land):
     s = Sheet(4, 2)
     s.cell(0, 0, cotton)
     s.cell(1, 0, grass_tuft([(104, 112, 44), (84, 94, 38), (128, 130, 56), (70, 80, 36)], 30, .80, .42))
-    s.cell(2, 0, grass_tuft([(126, 116, 84), (104, 94, 66), (146, 136, 104), (86, 78, 56)], 30, .85, .36, heads=[(138, 126, 96), (112, 100, 74)]))
+    s.cell(2, 0, grass_tuft([(112, 108, 86), (92, 88, 68), (128, 124, 102), (76, 73, 57)], 30, .85, .40, heads=[(120, 115, 94), (100, 94, 76)]))
     s.cell(3, 0, willow([(108, 116, 82), (86, 96, 64), (128, 134, 104), (72, 82, 54)]))
     s.cell(0, 1, cushion([(176, 108, 136), (152, 88, 118), (190, 130, 152)], [(70, 84, 40), (54, 68, 34), (88, 98, 48)]))
     s.cell(1, 1, cushion([(126, 92, 138), (106, 76, 120), (146, 112, 152)], [(62, 70, 42), (50, 58, 36), (80, 78, 46)]))
-    s.cell(2, 1, willow([(104, 74, 48), (92, 88, 50), (112, 88, 54), (78, 78, 44)], (62, 46, 42)))
+    s.cell(2, 1, willow([(92, 74, 54), (84, 84, 54), (98, 84, 58), (70, 72, 46)], (60, 48, 44)))
     s.cell(3, 1, grass_tuft([(112, 104, 58), (90, 88, 46), (134, 122, 72), (74, 74, 40)], 44, .60, .55))
     land.picture('plants.png', s.done(), True)
     # three pictures stand like the sides of a triangle: from above there is never a cross
