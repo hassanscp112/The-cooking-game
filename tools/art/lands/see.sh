@@ -13,6 +13,7 @@ case $1 in
 		export MESA_SHADER_CACHE_DIR=/tmp/mesa_$4 LP_NUM_THREADS=2; mkdir -p "$MESA_SHADER_CACHE_DIR"      # several films at once need a cache each
 		show --fixed-fps 30 --write-movie "$o/$4.avi" res://tests/lands.tscn -- "$2" "$o" "$5" 2>&1 | grep -E "FILM|SCRIPT"
 		ffmpeg -v error -y -i "$o/$4.avi" -vf "select=gte(n\,3),setpts=N/30/TB" -an -c:v libx264 -crf 17 -pix_fmt yuv420p "$o/$4.mp4" && rm "$o/$4.avi" ;;      # the first ones are from before the flight
-	seconds) ffmpeg -v error -y -i "$2/$3.mp4" -vf "select=not(mod(n\,20)),scale=640:-1,tile=3x4" -frames:v 1 "$2/$3.png" ;;
+	seconds) n=$(ffprobe -v error -count_packets -select_streams v -show_entries stream=nb_read_packets -of csv=p=0 "$2/$3.mp4")
+		ffmpeg -v error -y -i "$2/$3.mp4" -vf "select=not(mod(n\,20)),scale=640:-1,tile=3x$(((n + 59) / 60))" -frames:v 1 "$2/$3.png" ;;
 	*) sed -n 2,7p "$0" ;;
 esac
