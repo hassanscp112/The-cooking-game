@@ -30,7 +30,7 @@ void fragment() {
 	float top = smoothstep(0.32, 0.72, n) * (1.0 - x * x);
 	float a = smoothstep(top, top * 0.25, y) * smoothstep(0.0, 0.25, top) * much;
 	a *= smoothstep(3.0, 26.0, far);
-	a = floor(a * 6.0 + rnd(FRAGCOORD.xy)) / 6.0 * 0.62;       // its edge is grainy like everything here, never a soft smear
+	a = floor(a * 6.0 + rnd(FRAGCOORD.xy)) / 6.0 * 0.80;       // its edge is grainy like everything here, never a soft smear
 	if (a < 0.02) {
 		discard;
 	}

@@ -35,5 +35,5 @@ void fragment() {
 	much *= length(to) / float(STEPS) * 2.0;
 	vec3 look = normalize(at - CAMERA_POSITION_WORLD);
 	float ahead = 0.35 + 0.65 * pow(max(dot(look, sun_to), 0.0), 2.0);
-	ALBEDO = sun_light * floor(much * 0.075 * ahead * 24.0 + 0.5) / 24.0 * smoothstep(0.50, 0.25, sun_to.y);
+	ALBEDO = sun_light * floor(much * 0.17 * ahead * 24.0 + 0.5) / 24.0 * smoothstep(0.50, 0.25, sun_to.y);
 }

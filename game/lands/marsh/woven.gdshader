@@ -17,8 +17,8 @@ varying float open;
 varying flat float tile;
 varying flat vec3 mine;
 
-const vec3 TINTS[10] = vec3[10](vec3(1.02, 0.97, 0.94), vec3(1.10, 1.05, 1.02), vec3(0.72, 0.69, 0.70), vec3(0.70, 0.27, 0.20), vec3(0.24, 0.33, 0.40),
-		vec3(0.98, 0.70, 0.40), vec3(0.62, 0.66, 0.48), vec3(0.22, 0.19, 0.19), vec3(1.30, 1.28, 1.24), vec3(0.95, 1.00, 1.10));
+const vec3 TINTS[11] = vec3[11](vec3(1.02, 0.97, 0.94), vec3(1.10, 1.05, 1.02), vec3(0.72, 0.69, 0.70), vec3(0.70, 0.27, 0.20), vec3(0.24, 0.33, 0.40),
+		vec3(0.98, 0.70, 0.40), vec3(0.62, 0.66, 0.48), vec3(0.22, 0.19, 0.19), vec3(1.30, 1.28, 1.24), vec3(0.95, 1.00, 1.10), vec3(0.66, 0.50, 0.42));
 
 void vertex() {
 	vec3 p = VERTEX;
@@ -34,7 +34,7 @@ void vertex() {
 	open = COLOR.r;
 	tile = floor(COLOR.g * 255.0 + 0.5);
 	int b = int(COLOR.b * 255.0 + 0.5);
-	mine = TINTS[min(b / 16, 9)] * (0.62 + 0.76 * float(b % 16) / 15.0) * (0.92 + 0.16 * INSTANCE_CUSTOM.y);
+	mine = TINTS[min(b / 16, 10)] * (0.62 + 0.76 * float(b % 16) / 15.0) * (0.92 + 0.16 * INSTANCE_CUSTOM.y);
 }
 
 void fragment() {

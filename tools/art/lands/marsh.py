@@ -126,8 +126,8 @@ sand = step(6, 26, np.where(q[..., 1] > 0, arid, -99) + 9 * noise(q, 15, 103, 3)
 grassy = step(4, 22, np.where(q[..., 1] < 0, arid, -99) + 9 * noise(q, 15, 104, 3))
 road = step(-.5, .3, half - d)
 lies_near = np.dstack([np.maximum(step(-.3, .5, isles) * (.90 + .3 * noise(q, 3, 105, 2)), road * (1 - .75 * step(10, 40, arid)) * (.86 + .4 * noise(q, 2.4, 106, 2))),
-                       np.maximum(grassy * (1 - .7 * road), step(1.2, 3.5, isles) * step(.02, .22, patch) * .85 * (1 - road)),
-                       sand * (1 - np.clip(1.15 * ruts * road * (noise(q, 4, 107, 2) > -.18) + .30 * road * (noise(q, 3, 109, 2) > .12), 0, 1)),
+                       np.maximum(step(-7, 3, np.where(q[..., 1] < 0, arid, -99)) * step(20, 6, arid) * (1 - .7 * road), step(1.2, 3.5, isles) * step(.02, .22, patch) * .85 * (1 - road)),
+                       sand * (1 - np.clip(1.15 * ruts * road * (noise(q, 4, 107, 2) > -.18) + .30 * road * (noise(q, 3, 109, 2) > .12), 0, 1)) + grassy * (1 - .9 * road * step(.35, .0, np.abs(d - .78) - .25)),
                        step(-6, 2, arid) * step(24, 8, arid) * step(-.15, .10, noise(q, 12, 108, 3)) * (1 - road)])
 lies_far = np.dstack([step(-6, 6, a_far) * (z < 0), step(-6, 6, a_far) * (z >= 0) * step(-.35, -.1, noise(p, 120, 111, 3)), step(-20, 0, a_far) * step(70, 20, a_far) * step(-.1, .2, noise(p, 80, 112, 3)), 0 * x])
 mere = np.dstack([np.clip(np.where(wet > 0, wet, 0) / 9, 0, 1),                                      # how deep
@@ -167,7 +167,7 @@ kind = np.where(get(arid, feet2) > -22, 2, kind)
 feet = np.column_stack([feet2[:, 0], np.maximum(get(near, feet2), -.5), feet2[:, 1]])
 for i in range(3):
     m = kind == i
-    land.crowd('reed%d' % i, feet[m], [['reed%d_0' % i], ['reed%d_1' % i]], [17, 52], size[m], seed=i, cell=12)
+    land.crowd('reed%d' % i, feet[m], [['reed%d_0' % i], ['reed%d_1' % i]], [17, 52], size[m], seed=i, cell=16)
 rushes = strew(NEAR - 30, .85, ((into > -1.9) & (into < .2) & (isles < -1) & (dam < -.9) & (bridge < .1) & (arid < 2)) * step(.0, .25, noise(q, 19, 123, 2)) * 1., 12, 1.6)
 land.crowd('rush', np.column_stack([rushes[:, 0], np.maximum(get(near, rushes), -.35), rushes[:, 1]]), [['rush_0'], ['rush_1'], []], [15, 60, 61], g.uniform(.7, 1.2, len(rushes)), seed=7, cell=12)
 say(len(feet), 'reeds', len(rushes), 'rushes')
@@ -175,7 +175,7 @@ say(len(feet), 'reeds', len(rushes), 'rushes')
 edge = strew(NEAR - 4, 3.1, ((into > .3) & (into < 1.6)) * (1 - .8 * step(-8, 6, arid)), 13, 5.)
 back = strew(NEAR - 4, 6., (into > 5) * (1 - .8 * step(-8, 6, arid)), 14, 1.6)
 far_ = np.concatenate([edge, back])
-land.crowd('edge_in', np.column_stack([far_[:, 0], np.maximum(get(near, far_), -.4), far_[:, 1]]), [[], ['sprite']], [52, 9000], get(high, far_) * g.uniform(.88, 1.10, len(far_)), 0., paint='edge', cell=24, seed=15)
+land.crowd('edge_in', np.column_stack([far_[:, 0], np.maximum(get(near, far_), -.4), far_[:, 1]]), [[], ['sprite']], [52, 9000], get(high, far_) * g.uniform(.88, 1.10, len(far_)), 0., paint='edge', cell=16, seed=15)
 m_far = (w_far <= 0) & (a_far < -2)
 in_far = ndimage.distance_transform_edt(m_far) * CELL_FAR
 away = np.hypot(x, z)
@@ -226,7 +226,7 @@ hall_d = np.maximum(np.abs((q - HALL) @ SETS) - 16.5, np.abs((q - HALL) @ np.arr
 green = np.clip(on_isle * (hall_d > .6) + .55 * step(-1.5, -.7, dam) * step(.3, -.4, dam) * (arid < 6) * (bridge < .05) + .35 * step(-12, 0, arid) * step(14, 4, arid) * step(0, .3, noise(q, 11, 132, 2)), 0, 1)
 gs = strew(NEAR - 20, .62, green * .8 * step(-.4, .1, noise(q, 5, 133, 2)), 21, 1.1)
 land.crowd('sedge', np.column_stack([gs[:, 0], get(near, gs), gs[:, 1]]), [['sedge'], []], [46, 47], g.uniform(.6, 1.35, len(gs)), seed=22, cell=12)
-st = strew(NEAR - 20, 1.0, step(3, 14, arid) * (d > 2.4) * step(.0, .35, noise(q, 17, 134, 3)) * .55, 23, .8)
+st = strew(NEAR - 20, 1.0, step(3, 14, arid) * (d > 2.4) * np.where(q[..., 1] < 0, .30 + .70 * step(-.25, .15, noise(q, 17, 134, 3)), step(.0, .35, noise(q, 17, 134, 3)) * .55), 23, .8)
 land.crowd('straw', np.column_stack([st[:, 0], get(near, st), st[:, 1]]), [['straw'], []], [52, 53], g.uniform(.6, 1.5, len(st)), seed=24, cell=16)
 say(len(pads), 'lilies', len(gs), len(st), 'tufts')
 
@@ -308,6 +308,7 @@ walk = np.where(wet > 0, np.maximum(near, -.55), near)
 world = houses.World(land, near, top_near, walk, WAY, ALONG, sheet)
 world.isles = isles
 world.piles = [(-21., 19.8, .62, 4), (-31.5, 5.2, .5, 3), (27., 3.5, 1.3, 3), (-58.5, 36.5, .2, 3), (-88., -10.5, 1.2, 3), (62., -9., 2.0, 3), (12.5, -12.5, 2.4, 3)]
+world.yards = [(-3.5, 14.5, .9), (19.5, 6.5, -1.6), (-60.5, 25.2, 2.2)]
 world.poles = [(5.5, -9.5, 2.5), (2.5, 7., -1.9), (-31.2, 10.2, 2.8), (-37.6, 18.6, 2.9), (-60, 26.8, 1.), (-56, -44, 1.2), (-80, -12, .4), (54.5, -7.8, 1.9), (25, 9, 2.8), (-133, -36, .4), (-114, 40, 1.)]
 world.buffaloes = [(-46.5, 47., .4, 0), (-50., 44.2, -.5, 0), (-43.2, 42.5, 2.6, 0), (-52.5, 49.5, 1.2, 0), (33.5, 22., 2.0, 0), (36.5, 19., .9, 0), (-68., 45., .2, 0), (-71.5, 43., 1.4, 0), (-30.5, 67., 1.9, 0)]
 BOATS = [(-40.6, 24.6, -.55 + np.pi, 2), (-39.4, 14.2, 2.7, 0), (-44.5, 17.0, 2.2, 1), (15.6, 33.5, .25, 0), (-55.5, 24., 2.5, 0), (-73., -10., .9, 1), (-46., -40., .5, 0), (-106., 38., 2.9, 0), (48., -7., 1.2, 0), (62., 26., 2.8, 1), (-126., -24., .3, 0), (112., 6., 1.9, 0), (-68., 118., .8, 0), (-60., 6., 2.75, 0), (16., 50.5, .3, 0)]
@@ -325,7 +326,7 @@ land.ground(far, near, .0085 * reach * np.where(w_far > 14, 30, 1), np.clip(.05 
 say('triangles', land.tris['near'], land.tris['far'])
 land.pictures(np.maximum(far, 0), np.maximum(near, 0), lies_far, lies_near, np.maximum(top_far, 0), np.maximum(top_near, 0))      # the shade falls on the water, not on its ground
 say('shade')
-clouds.puffs(land.file('puffs.png'), low=1700, high=2350, cover=.42, long=2600, flat=.36, seed=52, dense=.006)
+clouds.puffs(land.file('puffs.png'), low=1700, high=2350, cover=.46, long=2100, flat=.40, seed=61, dense=.006)
 land.png_import('puffs.png')
 clouds.horizon(land.file('horizon.png'), [(.96, .016, 9, .1), (.90, .010, 14, .1)], 27, 9.)
 land.png_import('horizon.png')

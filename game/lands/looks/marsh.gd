@@ -5,8 +5,8 @@ extends RefCounted
 
 const LITTER := Vector3(0.80, 0.80, 0.86)
 const GREEN := Vector3(0.86, 0.80, 0.78)
-const DRY := Vector3(0.86, 0.82, 0.92)
-const SAND := Vector3(0.86, 0.90, 0.98)
+const DRY := Vector3(0.74, 0.74, 0.76)
+const SAND := Vector3(0.76, 0.80, 0.88)
 const LOOK := {
 	tiles = "res://assets/lands/marsh/tiles.png",
 	light = Vector2(1.0, 1.35),
@@ -17,7 +17,7 @@ const LOOK := {
 	wind = Vector4(0.25, 0.0009, 0.0030, 0.0012),
 	sky = {climbs = 0.85, far_rock = Vector3(0.34, 0.33, 0.30), far_snow = Vector3(0.44, 0.42, 0.38)},
 	paints = {
-		near = {shader = "res://lands/marsh/ground.gdshader", maps = "near", which = [0, 13, 1, 3, 2, 14], tint = [Vector3(0.92, 0.90, 0.88), LITTER, GREEN, SAND, Vector3(0.82, 0.82, 0.86), Vector3(0.62, 0.60, 0.62)], steep = Vector2(0.72, 0.60)},
+		near = {shader = "res://lands/marsh/ground.gdshader", maps = "near", which = [0, 13, 1, 3, 2, 14], tint = [Vector3(0.92, 0.90, 0.88), LITTER, GREEN, SAND, Vector3(0.82, 0.82, 0.86), Vector3(0.62, 0.60, 0.62)], steep = Vector2(0.72, 0.60), north = 4.0, north_tint = DRY},
 		far = {shader = "res://lands/marsh/ground.gdshader", maps = "far", mirrored = true, which = [15, 4, 3, 2, 0, 15], tint = [Vector3(1.0, 0.92, 0.86), DRY, SAND, Vector3(0.82, 0.82, 0.86), 1.0, Vector3(0.80, 0.74, 0.68)], steep = Vector2(0.5, 0.4), ragged = 2.0},
 		mere = {shader = "res://lands/marsh/mere.gdshader"},
 		reeds = {shader = "res://lands/marsh/reeds.gdshader", mirrored = true, picture = "plants.png", tint = Vector3(0.94, 0.96, 0.90), other = Vector3(1.04, 0.96, 0.88)},
@@ -37,7 +37,7 @@ const LOOK := {
 		palmwood = {shader = "rock", planted = 1.0, wrapped = 1.0, mirrored = true, which = [17, 0, 0], tint = [Vector3(0.84, 0.80, 0.78), 1.0, 1.0], flat_ = 0.0},
 		fronds = {shader = "plant", picture = "plants.png", mirrored = true, sway = 0.16, tint = Vector3(0.74, 0.76, 0.68), other = Vector3(0.84, 0.80, 0.68), lives = 0.5},
 		bark = {shader = "rock", planted = 1.0, wrapped = 1.0, which = [7, 0, 0], tint = [Vector3(0.80, 0.70, 0.62), 1.0, 1.0], flat_ = 0.0},
-		boughs = {shader = "plant", picture = "plants.png", sway = 0.10, tint = Vector3(0.90, 0.92, 0.86), other = Vector3(1.0, 0.92, 0.88), lives = 0.6},
+		boughs = {shader = "plant", picture = "plants.png", sway = 0.10, tint = Vector3(0.62, 0.66, 0.54), other = Vector3(0.72, 0.68, 0.60), lives = 0.35},
 		far_trees = {shader = "sprite", picture = "trees.png", mirrored = true, first = Vector3(0.090, 0.088, 0.062), third = Vector3(0.115, 0.100, 0.075), second = Vector3(0.300, 0.300, 0.190)},
 	},
 	hours = [

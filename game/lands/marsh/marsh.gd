@@ -143,7 +143,7 @@ func hour(now: Dictionary) -> void:
 	var sun: Vector3 = now.sun
 	var low: float = smoothstep(0.62, 0.18, now.to.y) * smoothstep(0.10, 0.45, sun.x) * (1.0 - dark)      # the sun stands low
 	var evening: bool = now.to.x < 0.0
-	_much = {starlings = low if evening else 0.0, geese = 1.0 - dark, motes = maxf(low * 0.9, dark), mist = smoothstep(0.24, 0.62, now.mist), beams = low}
+	_much = {starlings = low if evening else 0.0, geese = 1.0 - dark, motes = maxf(low * 0.9, dark), mist = smoothstep(0.24, 0.55, now.mist), beams = low}
 	for what: String in _much:
 		var n: Node3D = get_node_or_null(what)
 		if n:
@@ -154,10 +154,8 @@ func hour(now: Dictionary) -> void:
 
 ## the eight lanterns nearest to the eye; the last ones are faded, so that none of them jumps on or off
 func _process(_dt: float) -> void:
-	for c in land.crowds:                                    # an empty crowd would still be counted (and drawn?) once
-		for n: MultiMeshInstance3D in c.get_children():
-			n.visible = n.multimesh.instance_count > 0
-		for p: Array in _plain.get(c, []):
+	for c: Throng in _plain:
+		for p: Array in _plain[c]:
 			var many: int = p[0].multimesh.instance_count
 			p[1].visible = many > 0
 			if many and (p[1].multimesh.instance_count != many or c._at != p[1].get_meta("at", Vector3.INF)):

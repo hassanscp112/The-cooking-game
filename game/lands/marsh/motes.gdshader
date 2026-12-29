@@ -21,8 +21,8 @@ void vertex() {
 	at = mid + mod(p - mid + box * 0.5, box) - box * 0.5;
 	at.y = mix(at.y, 0.35 + (at.y + 0.4) * 0.35, night);
 	float d = distance(at, eye);
-	shine = mix(1.0, smoothstep(0.15, 0.75, sin(TIME * (0.7 + luck) + luck * 90.0)) * step(luck, 0.45), night);
-	float size = max(0.009, d * mix(0.0017, 0.0022, night)) * step(UV2.y, much) * step(0.9, d) * step(0.05, shine);
+	shine = mix(1.0, smoothstep(0.15, 0.75, sin(TIME * (0.7 + luck) + luck * 90.0)) * step(luck, 0.62), night);
+	float size = max(0.009, d * mix(0.0017, 0.0027, night)) * step(UV2.y, much) * step(0.9, d) * step(0.05, shine);
 	vec2 e = abs(at.xz - mid.xz) / (box.xz * 0.5);
 	size *= step(max(e.x, e.y), 0.96);
 	VERTEX = at + (INV_VIEW_MATRIX[0].xyz * UV.x + INV_VIEW_MATRIX[1].xyz * UV.y) * size;

@@ -7,7 +7,7 @@ from landkit import NEAR, N, at, step, unit
 
 MUD, SEDGE, CRACK, SAND, DRY, BED, TAR, WOOD, ROPE, HIDE, THATCH, BUNDLE, MAT, LITTER, STACKED, TOPS, TRODDEN, PALM = range(18)
 GLOW = 240
-PLAIN, PALE, OLD, RED, BLUE, OCHRE, OLIVE, BLACK, CREAM, GREY = range(10)      # tints, the colours stand in woven.gdshader
+PLAIN, PALE, OLD, RED, BLUE, OCHRE, OLIVE, BLACK, CREAM, GREY, CLAY = range(11)      # tints, the colours stand in woven.gdshader
 TALL = 12.
 g = np.random.default_rng(77)
 
@@ -194,7 +194,7 @@ def height(w, h, z):
     return h * np.clip(1 - np.abs(z / w) ** P, 0, 1) ** (1 / P)
 
 
-S, R, WAVE, PITCH = .42, .068, .142, .95                      # the woven front: how far apart its bundles are, how thick, how much they wave, how long a wave is
+S, R, WAVE, PITCH = .42, .068, .112, .95                      # the woven front: how far apart its bundles are, how thick, how much they wave, how long a wave is
 
 
 def wavy(i, y):
@@ -202,13 +202,13 @@ def wavy(i, y):
 
 
 def front(h, x, w, hi, out, lod, door=(.86, 2.35), low=1.05, closed=False, light=.5):
-    """the wall at the end of a house: bundles that lean on each other by turns and leave openings like lenses. out: which way it looks (+1, -1)"""
+    """the wall at the end of a house: bundles that swing towards each other by turns and leave openings like lenses; they come close and never touch, so nothing in it crosses. out: which way it looks (+1, -1)"""
     big = lod == 0
     zs = np.linspace(-w, w, 13 if big else 7)
     for d in (.03, -.03):                                      # the lower part is a mat, both sides of it
         for a, b in (((-w, -door[0]), (door[0], w)) if door else ((-w, w),)):
             z = np.linspace(a, b, 13 if closed else 5)
-            top = np.minimum(height(w, hi, z), hi * .98 if closed else low)
+            top = np.minimum(height(w, hi, z), hi * .98) if closed else np.full(len(z), low)
             p = np.stack([np.stack([np.full(len(z), x + d * out), np.zeros(len(z)), z], 1), np.stack([np.full(len(z), x + d * out), top * .5, z], 1), np.stack([np.full(len(z), x + d * out), top, z], 1)])
             sheet(h, p, MAT, PLAIN, light, .85 if d > 0 else .40, flip=(d * out > 0))
             if not closed:
@@ -384,7 +384,7 @@ def house(w, hi, long, ribs, lod, rib, sheetbox=None, hall=False, seed=1, door_b
         cushion(h, [long * .26, .20, -w * .45], [.7, .42, .26], OCHRE, .45, .5, turn(1.4) @ np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], float))
         jar = np.array([[.0, .0], [.55, .0], [.95, .55], [1.0, .95], [.62, 1.45], [.42, 1.58], [.55, 1.75], [.40, 1.72]])
         for x, z, s_ in ((long * .30, w * .52, .25), (long * .21, w * .60, .19), (long * .36, w * .30, .16)):
-            round_thing(h, [x, .03, z], jar * s_, 9, MUD, CREAM, .55, .55)
+            round_thing(h, [x, .03, z], jar * s_, 9, SAND, CLAY, .4, .6)
         for k in range(2):
             tube(h, [[-long * .05, .16 + .20 * k, w * (.62 + .02 * k)], [long * .12, .16 + .20 * k, w * (.62 - .02 * k)]], .125, 7, MAT, PALE, .45, .5, caps=True, wrap=.5)
     if lod:                                                    # from far away one sees at night that somebody is at home
@@ -426,7 +426,7 @@ def inside(h, w, long, light):
     for a, b in zip(rim, rim[1:] + rim[:1]):
         d = np.array(b) - a
         m = np.array([[1, 0, 0], [0, 1, 0], [0, 0, 1]]) if abs(d[0]) > .1 else np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
-        box(h, [(a[0] + b[0]) / 2, .13, (a[1] + b[1]) / 2], [np.abs(d).max() + .2, .22, .2], MUD, CREAM, .5, .6, m, .06)
+        box(h, [(a[0] + b[0]) / 2, .13, (a[1] + b[1]) / 2], [np.abs(d).max() + .2, .22, .2], SAND, CLAY, .5, .6, m, .06)
     p = np.stack(np.meshgrid(np.linspace(-r, r, 7), np.linspace(-.6, .6, 5)), -1)
     y = .10 + .10 * np.exp(-(p[..., 0] ** 2 + p[..., 1] ** 2) * 3)
     sheet(h, np.stack([p[..., 0], y, p[..., 1]], -1), MUD, GREY, .6, .5, flip=True)
@@ -579,6 +579,39 @@ def pole(lod):
 def log(lod, long=3.7, r=.17, bend=.05, caps=True):
     h = Heap()
     bundle(h, [[-long / 2, 0, 0], [0, .01, bend], [long / 2, 0, 0]], r, r * .94, 7, .92, PLAIN, .5, 1., fine=lod == 0, caps=caps)
+    return h
+
+
+def yard(lod):
+    """where people cook and sit in the evening: a round hearth, an oven of clay, jars, mats, bundles to sit on"""
+    global g
+    g = np.random.default_rng(8)
+    h = Heap()
+    a = np.linspace(0, 2 * np.pi, 13 if lod == 0 else 8)
+    rim = np.stack([np.cos(a) * .55, 0 * a + .09, np.sin(a) * .55], 1)
+    tube(h, rim, .12, 6 if lod == 0 else 4, SAND, CLAY, .5, .9)
+    for i in range(9 if lod == 0 else 3):
+        b = g.uniform(0, 6.28)
+        r = g.uniform(.05, .32)
+        box(h, [np.cos(b) * r, .07, np.sin(b) * r], g.uniform(.09, .17, 3), GLOW if i % 3 else TAR, PLAIN, .5, .8, turn(b))
+    oven = np.array([[.62, .0], [.66, .25], [.60, .62], [.44, .92], [.36, 1.0], [.30, .97], [.36, .70], [.40, .30]])
+    round_thing(h, [2.35, -.03, -1.25], oven, 12 if lod == 0 else 7, SAND, CLAY, .45, .8)
+    box(h, [2.35, .25, -1.25], [.45, .05, .45], GLOW, PLAIN, .5, .5)
+    jar = np.array([[.0, .0], [.55, .0], [.95, .55], [1.0, .95], [.62, 1.45], [.42, 1.58], [.55, 1.75], [.40, 1.72]])
+    for x, z, s_ in ((3.4, -.5, .36), (3.75, -1.15, .27), (3.15, .1, .20)):
+        round_thing(h, [x, -.02, z], jar * s_, 10 if lod == 0 else 6, SAND, CLAY, .35, .9)
+    for b, l_ in ((2.2, 1.7), (3.4, 1.5), (4.6, 1.8)):        # bundles to sit on, round the hearth
+        m = np.array([np.cos(b), 0, np.sin(b)]) * 1.75
+        d = np.array([-np.sin(b), 0, np.cos(b)]) * l_ / 2
+        bundle(h, [m - d + [0, .19, 0], m + [0, .20, 0], m + d + [0, .19, 0]], .20, .20, 7, .6, PLAIN, .5, .95, fine=lod == 0, caps=True)
+    if lod == 0:
+        rug(h, -.4, 2.5, 2.6, 1.4, .05, [(RED, 1, .5), (CREAM, .2, .6), (BLACK, .4, .4), (OCHRE, .3, .5), (BLUE, .9, .4), (OCHRE, .3, .5), (BLACK, .4, .4), (CREAM, .2, .6), (RED, 1, .5)])
+        cushion(h, [.55, .17, 2.6], [.72, .44, .28], OLIVE, .45, .9, turn(.4) @ np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], float))
+        p = np.stack(np.meshgrid(np.linspace(-3.6, -1.9, 4), np.linspace(-2.2, .6, 4)), -1)      # a mat somebody is still weaving, its reeds loose at one end
+        sheet(h, np.stack([p[..., 0], .045 + .02 * np.sin(p[..., 0] * 3 + p[..., 1] * 2), p[..., 1]], -1), MAT, PLAIN, .5, .8, flip=True, scale=.75)
+        for i in range(9):
+            z = g.uniform(.3, 1.5)
+            tube(h, [[-3.5 + .19 * i, .06, .55], [-3.5 + .19 * i + g.normal(0, .06), .07, .9 + z * .5]], .016, 3, BUNDLE, PALE, .6)
     return h
 
 
@@ -756,7 +789,7 @@ def build(w, HALL, SETS, HOMES, BRIDGES, TUNNEL, arid):
     base = float(at(w.near, np.array([HALL]), NEAR)[0])
     W, HI, LONG = 4.3, 7.0, 30.
     halls = [house(W, HI, LONG, 9, lod, .42, fray, True, 5, light=.5, old=.12) for lod in (0, 1, 2)]
-    w.crowd('hall', halls, [[HALL[0], base, HALL[1], yaw]], [42, 120, 1200], cell=64)
+    w.crowd('hall', halls, [[HALL[0], base, HALL[1], yaw]], [42, 120, 1200], cell=1)
     w.roof(HALL[0], HALL[1], yaw, W, HI, LONG, base)
     land.told['hall'] = [float(HALL[0]), base, float(HALL[1]), float(SETS[0]), float(SETS[1]), LONG / 2 - .55, W - .1, HI - .165]
     w.lamps.append([HALL[0], base + 1.3, HALL[1], 4.6])
@@ -769,7 +802,7 @@ def build(w, HALL, SETS, HOMES, BRIDGES, TUNNEL, arid):
         a = [o.pop('w'), o.pop('hi'), o.pop('long'), o.pop('ribs')]
         mine = [x for x in HOMES if x[3] == k]
         rows = [[x, float(at(w.near, np.array([[x, z]], float), NEAR)[0]) + .02, z, yw] for x, z, yw, _ in mine]
-        w.crowd('home%d' % k, [house(*a, lod, .15, fray, False, **o) for lod in (0, 1, 2)], rows, [30, 85, 900], cell=24, seed=40 + k)
+        w.crowd('home%d' % k, [house(*a, lod, .15, fray, False, **o) for lod in (0, 1, 2)], rows, [30, 85, 900], cell=1, seed=40 + k)
         for x, y, z, yw in rows:
             w.roof(x, z, yw, a[0], a[1], a[2], y)
             w.lamps.append([x, y + 1.1, z, 1.1])
@@ -787,9 +820,13 @@ def furnish(w, HALL, SETS, HOMES, BRIDGES, TUNNEL, arid, boats, STAGES):
     kinds = [('mashoof', dict(long=6.2, wide=1.0, deep=.30, prow=.95, stern=.62)), ('loaded', dict(long=6.8, wide=1.15, deep=.32, prow=1.0, stern=.70, load=1)), ('tarada', dict(long=10.6, wide=1.25, deep=.40, prow=2.05, stern=1.15, studs=True))]
     for k, (name, o) in enumerate(kinds):
         rows = [[x, .0, z, yw] for x, z, yw, kk in boats if kk == k]
-        w.crowd(name, [boat(lod=l_, **o) for l_ in (0, 1)], rows, [26, 260], seed=50 + k, cell=24, sprite=(1, 0))
+        w.crowd(name, [boat(lod=l_, **o) for l_ in (0, 1)], rows, [26, 260], seed=50 + k, cell=1, sprite=(1, 0))
     weed = w.sheet.box('weed')
-    w.crowd('buffalo', [buffalo(0, weed), buffalo(1, weed)], [[x, .02 if not dry_ else float(w.ground([[x, 0, z]])[0]) + .12, z, yw] for x, z, yw, dry_ in w.buffaloes], [24, 260], seed=64, cell=24, cards='weed')
+    w.crowd('buffalo', [buffalo(0, weed), buffalo(1, weed)], [[x, .02 if not dry_ else float(w.ground([[x, 0, z]])[0]) + .12, z, yw] for x, z, yw, dry_ in w.buffaloes], [24, 260], seed=64, cell=1, cards='weed')
+    rows = [[x, float(w.ground([[x, 0, z]])[0]), z, yw] for x, z, yw in w.yards]
+    w.crowd('yard', [yard(0), yard(1)], rows, [24, 160], seed=66, cell=1)
+    for x, y, z, yw in rows:
+        w.lamps.append([x, y + .55, z, 1.5])
     # stages
     hs = [stage(w, *o) for o in STAGES]
     for i, (h, f) in enumerate(hs):
@@ -816,7 +853,7 @@ def furnish(w, HALL, SETS, HOMES, BRIDGES, TUNNEL, arid, boats, STAGES):
             for c in range(n - r):
                 q = m @ np.array([g.normal(0, .12), .16 + .28 * r, (c - (n - r - 1) / 2) * .345])
                 rows.append([x + q[0], y0 + q[1], z + q[2], yw + g.normal(0, .02)])
-    w.crowd('log', [log(0), log(1)], rows, [22, 130], seed=60, cell=16)
+    w.crowd('log', [log(0), log(1)], rows, [18, 130], seed=60, cell=8)
     # lanterns: bowed over the way, never two side by side
     rows = []
     s, sg = 34., 1
@@ -835,7 +872,7 @@ def furnish(w, HALL, SETS, HOMES, BRIDGES, TUNNEL, arid, boats, STAGES):
         rows.append([x, float(w.ground([[x, 0, z]])[0]), z, yw])
     for x, y, z, yw in rows:
         w.lamps.append(list(np.array([x, y, z]) + turn(yw) @ hang) + [1.])
-    w.crowd('pole', [h0, pole(1)[0]], rows, [24, 420], seed=61, cell=48)
+    w.crowd('pole', [h0, pole(1)[0]], rows, [24, 420], seed=61, cell=1)
     tunnel(w, TUNNEL)
     land.told['lamps'] = np.round(np.array(w.lamps, float), 2).tolist()
 

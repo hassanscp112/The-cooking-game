@@ -13,6 +13,8 @@ uniform float which[6];
 uniform vec3 tint[6];
 uniform vec2 steep = vec2(0.72, 0.60);                        // from which to which slope the sixth takes over (how much it faces up)
 uniform vec2 usual = vec2(0.42, 0.10);                       // how light the first stuff is, and how much its dots differ (Land.mat works it out)
+uniform float north = -1.0;                                   // the tile that lies where the sand would be on the other side of the marsh
+uniform vec3 north_tint = vec3(1.0);
 uniform float ragged = 1.6;
 uniform float plain = 0.0;
 varying vec3 at;
@@ -42,7 +44,8 @@ void fragment() {
 	for (int i = 0; i < 4; i++) {
 		float w = m[i];
 		if (w > 0.02) {
-			vec3 b = stuff(which[i + 1], at.xz, far, along) * tint[i + 1];
+			bool other = i == 2 && north >= 0.0 && at.z < 0.0;
+			vec3 b = stuff(other ? north : which[i + 1], at.xz, far, along) * (other ? north_tint : tint[i + 1]);
 			float on = w - bite * ragged * min(w * 6.0, 1.0);
 			col = mix(col, b, smoothstep(0.46, 0.54, on));
 		}

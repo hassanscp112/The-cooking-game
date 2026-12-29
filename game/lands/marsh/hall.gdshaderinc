@@ -15,7 +15,7 @@ float woven_end(float w, float y, float soft) {
 	float d = 9.0;
 	for (int k = -1; k <= 2; k++) {
 		float n = i + float(k);
-		d = min(d, abs(w - (n * 0.42 + 0.142 * cos(3.14159 * (y / 0.95 + n)))));
+		d = min(d, abs(w - (n * 0.42 + 0.112 * cos(3.14159 * (y / 0.95 + n)))));
 	}
 	float free = mix(step(0.068, d), 0.45, soft);
 	return free * step(1.05, y) * step(arched(w, y), 0.94);
