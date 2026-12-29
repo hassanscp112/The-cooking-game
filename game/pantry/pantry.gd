@@ -275,6 +275,38 @@ func stand_again() -> void:
 			it.home = line_of(kind).stands
 
 
+func crate(kind: String) -> Crate:
+	for c in crates:
+		if c.kind == kind:
+			return c
+	return null
+
+
+## what stands there without a crate, like a sack
+func sack(kind: String) -> Item:
+	return kitchen.thing(THINGS + lines().keys().find(kind)) if lines().get(kind, {}).has("thing") else null
+
+
+## somebody has it in the hands, with all that lies in it: here it is now. `there`: and here it stays
+func crate_to(c: Crate, at: Transform3D, there := false) -> void:
+	var by := at * c.transform.affine_inverse()
+	kitchen.blocks.erase(c.block)
+	c.block = Vector3.INF
+	c.transform = at
+	c.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	for i in c.places.size():
+		c.places[i] = by * c.places[i]
+		var it := kitchen.thing(c.ids[i])
+		if it and it.shelved and it.holders.is_empty():
+			it.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT if there else Node.PHYSICS_INTERPOLATION_MODE_OFF
+			it.global_transform = c.places[i]
+			it.home = c.places[i]
+			if there:
+				it.reset_physics_interpolation()
+	if there:
+		_on_its_shelf(c)
+
+
 ## Everything goes and comes again, elsewhere: a journey begins, or is over. The host fills them
 func set_out(way: Callable) -> void:
 	var had := _here
@@ -651,12 +683,13 @@ static func _pile(under: int) -> ArrayMesh:
 
 ## and nobody walks through them
 func _ground(b: Crate, high: float) -> void:
-	var s := BoxShape3D.new()
-	s.size = Vector3(b.half.x * 2.0, high, b.half.z * 2.0)
-	var c := CollisionShape3D.new()
-	c.shape = s
-	c.position = Vector3(0, -high * 0.5, 0)
-	b.add_child(c)
+	if high > 0.0:
+		var s := BoxShape3D.new()
+		s.size = Vector3(b.half.x * 2.0, high, b.half.z * 2.0)
+		var c := CollisionShape3D.new()
+		c.shape = s
+		c.position = Vector3(0, -high * 0.5, 0)
+		b.add_child(c)
 	b.block = Vector3(b.position.x, b.position.z, 0.32)
 	kitchen.blocks.append(b.block)
 	b.tree_exiting.connect(func() -> void: kitchen.blocks.erase(b.block))

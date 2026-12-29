@@ -81,7 +81,7 @@ func kept(_w: Dictionary) -> void:
 
 
 func pack() -> Dictionary:
-	return {on = on, fire = fire.pack(), roof = roof, stands = stands.duplicate(), hung = hung, pulled = pulled, untied = untied} if on else {on = false}
+	return {on = on, fire = fire.pack(), roof = roof, stands = stands.duplicate(), hung = hung, pulled = pulled, untied = untied, ground = ground.duplicate()} if on else {on = false}
 
 
 func unpack_first(w: Dictionary) -> void:
@@ -104,6 +104,10 @@ func unpack(w: Dictionary) -> void:
 		hung = w.get("hung", 1.0)
 		pulled = w.get("pulled", 1.0 if roof == DONE else 0.0)
 		untied = w.get("untied", roof_stands())
+		ground = w.get("ground", {}).duplicate()
+		_lifts.clear()
+		_stuff = -1
+		_look_in = 0.0
 		_mend_roof()
 		_raise()
 
@@ -366,6 +370,7 @@ func _process(dt: float) -> void:
 		_ladle()
 	_hint(dt)
 	_offer()
+	_lift_crates(dt)
 	_load(dt)
 
 
@@ -487,9 +492,10 @@ func _places() -> Array[Transform3D]:
 ## how full it is, and one sees it: the wheels lean, a pan dangles, and what doesn't fit waits beside it
 func _load(dt: float) -> void:
 	_look_in -= dt
-	if _look_in > 0.0 or rolls():
+	if _look_in > 0.0 or rolls() or _lifts:
 		return
 	_look_in = 0.5
+	_who_waits()
 	var key := stuff() * 100 + all_room()
 	if key != _stuff:
 		_stuff = key
@@ -732,6 +738,8 @@ func _do_put(_who: int, id: int, slot: int, side: float) -> void:
 		pulled = 0.0
 	_raise()
 	_roof.lands(slot)
+	if slot == 4 and ground and "hud" in kitchen.get_parent():
+		kitchen.get_parent().hud.toast("There is room on the shelf now. Press and hold a crate to lift it up there.", 6.0)
 	_look_in = 0.0
 	_ready_yet()
 
@@ -792,10 +800,143 @@ func _ready_yet() -> void:
 		roof = DONE
 
 
+# ------------------------------------------------------------ crates that found no room
+
+## What came when the cart was full stands on the ground beside the shelf's place. There it stays, also when there is room: a cook lifts it over with both
+## hands, input/jobs/journey_crate.gd. A sack or a jug one simply takes, and it belongs up there from then on. The host says which these are
+const WAITS := Vector2(-3.18, 0.62)          # the first of them. The next ones further left, away from the cart
+const LIFT := 1.5                            # seconds from the ground to its place
+var ground := {}                             # what is in it -> its number in the row
+var _lifts: Array = []                       # [what is in it, from, to, seconds]: on their way in somebody's hands
+var _place_there: MeshInstance3D             # and where it would go, as long as somebody points at it
+var _place_seen := -9
+
+
 ## for the pantry: where its n-th crate stands
 func _stands(n: int) -> Dictionary:
-	if n < room():
+	var what: String = pantry().stood[n]
+	if n < room() and not ground.has(what):
 		return {stands = _places()[n]}
-	n -= room()                                              # no room left: it waits beside the cart, on an empty crate
-	var p := Vector2(2.35 + 0.42 * (n % 3), -1.25 - 0.36 * (n / 3))
-	return {under = 1, stands = Transform3D(Basis(Vector3.UP, 0.12 * sin(n * 2.1)), Vector3(p.x, Clearing.high(p) + Pantry.EMPTY, p.y))}
+	n = ground.get(what, n - room())
+	var p := WAITS - Vector2(0.42 * (n % 4), 0.42 * (n / 4))
+	return {under = 0, stands = Transform3D(Basis(Vector3.UP, 0.12 * sin(n * 2.1 + 1.0)), Vector3(p.x, Clearing.high(p), p.y))}
+
+
+func _who_waits() -> void:
+	if not kitchen.host():
+		return
+	var all := pantry().stood
+	var now := {}
+	for what: String in ground:
+		var it := pantry().sack(what)
+		if what in all and (it and it.holders.is_empty() or pantry().crate(what)):      # a sack somebody has taken belongs on the shelf from now on
+			now[what] = ground[what]
+	for n in range(room(), all.size()):
+		if all[n] and not now.has(all[n]):
+			var i := 0
+			while i in now.values():
+				i += 1
+			now[all[n]] = i
+	if now != ground:
+		act("ground", [now])
+
+
+func _may_ground(who: int, _now: Dictionary) -> bool:
+	return who == 1
+
+
+func _do_ground(_who: int, now: Dictionary) -> void:
+	ground = now.duplicate()
+	_stuff = -1
+
+
+## Which place on the cart or its shelf this waiting crate could have now, -1: none
+func crate_goes(what: String) -> int:
+	if not on or rolls() or not ground.has(what) or pantry().crate(what) == null or _lifts.any(func(l: Array) -> bool: return l[0] == what):
+		return -1
+	var n := pantry().stood.find(what)
+	if n >= room():
+		n = pantry().stood.find("")
+	return n if n >= 0 and n < room() else -1
+
+
+## somebody points at it: one sees where it will go
+func crate_aim(what: String) -> void:
+	if _place_there == null:
+		_place_there = MeshInstance3D.new()
+		_place_there.mesh = Pantry._box()
+		_place_there.material_override = CampFire._here
+		_place_there.layers = 2
+		add_child(_place_there)
+	_place_there.global_transform = _places()[crate_goes(what)]
+	_place_there.visible = true
+	_place_seen = Engine.get_process_frames()
+
+
+func lift_crate(what: String) -> void:
+	if kitchen.linked() and not kitchen.host():
+		_please_lift.rpc_id(1, what)
+	else:
+		_grant_lift(what)
+
+
+@rpc("any_peer", "reliable")
+func _please_lift(what: String) -> void:
+	if kitchen.host() and kitchen.cooks.has(multiplayer.get_remote_sender_id()):
+		_grant_lift(what)
+
+
+func _grant_lift(what: String) -> void:
+	var n := crate_goes(what)
+	if n >= 0:
+		act("lift", [what, n])
+
+
+func _may_lift(who: int, _what: String, _n: int) -> bool:
+	return who == 1
+
+
+func _do_lift(_who: int, what: String, n: int) -> void:
+	var c := pantry().crate(what)
+	if c == null or n >= _places().size():
+		return
+	var all := pantry().stood
+	if all.find(what) >= 0:
+		all[all.find(what)] = ""
+	while all.size() <= n:
+		all.append("")
+	all[n] = what
+	ground.erase(what)
+	_lifts.append([what, c.transform, _places()[n], 0.0])
+	Sfx.play("wood_tap", c.position, 0.5, 0.8)
+
+
+## where it is, so long after both hands had it: up, over, and down
+static func lifted(from: Transform3D, to: Transform3D, t: float) -> Transform3D:
+	var k := clampf(t / LIFT, 0.0, 1.0)
+	var o := from.origin.lerp(to.origin, smoothstep(0.30, 0.86, k))
+	o.y = lerpf(lerpf(from.origin.y, to.origin.y + 0.09, smoothstep(0.0, 0.55, k)), to.origin.y, smoothstep(0.86, 1.0, k))
+	o.z += 0.30 * smoothstep(0.05, 0.40, k) * (1.0 - smoothstep(0.55, 0.88, k))      # before you, not through the boards
+	return Transform3D(Basis(from.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), smoothstep(0.2, 0.8, k))), o)
+
+
+## the crate that is in somebody's hands, null: it has arrived
+func crate_up(what: String) -> Variant:
+	for l: Array in _lifts:
+		if l[0] == what:
+			return lifted(l[1], l[2], l[3])
+	return null
+
+
+func _lift_crates(dt: float) -> void:
+	if _place_there and _place_seen < Engine.get_process_frames() - 1:
+		_place_there.visible = false
+	for l: Array in _lifts.duplicate():
+		l[3] += dt
+		var c := pantry().crate(l[0])
+		if c:
+			pantry().crate_to(c, lifted(l[1], l[2], l[3]), l[3] >= LIFT)
+		if c == null or l[3] >= LIFT:
+			_lifts.erase(l)
+			_look_in = 0.0
+			Sfx.play("wood_tap", l[2].origin, 0.6, 0.7)

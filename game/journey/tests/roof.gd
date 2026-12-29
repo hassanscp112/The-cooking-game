@@ -41,7 +41,7 @@ func _full() -> void:
 	await wait(1.5)
 	var lean := absf(j.cart.wheels[0].rotation.x)
 	check("nine crates: the wheels lean", p().stood.size() == 9 and lean > 0.05, [p().stood, lean])
-	p().bring(["lentils", "peas", "beetroot"])
+	p().bring(["beetroot", "lentils", "chili", "dill"])
 	await wait(1.5)
 	check("a pan dangles, and what is too much waits beside it", j.cart._pan.visible and beside() == p().stood.size() - 10 and beside() >= 2, [p().stood, beside()])
 	c.place = Vector2(3.0, -4.6)
@@ -272,7 +272,48 @@ func _from_the_camp() -> void:
 
 func _more_room() -> void:
 	await wait(1.0)
-	check("six more places: nothing waits beside it", j.room() == 16 and beside() == 0 and p().stood.all(func(q: String) -> bool: return not Pantry.lines()[q].has("thing") or k.items.any(func(it: Item) -> bool: return it.global_position.distance_to(p().line_of(q).stands.origin) < 0.05)), p().crates.map(func(c: Pantry.Crate) -> float: return c.position.x))
+	var wait_ := p().stood.filter(func(q: String) -> bool: return p().line_of(q).stands.origin.y < 0.9)
+	check("six more places, and nothing goes there by itself", j.room() == 16 and wait_.size() >= 2 and wait_.size() == j.ground.size(), [j.room(), wait_, j.ground])
+	c.place = Vector2(-3.3, 2.0)
+	await at(Vector3(-3.0, 0.4, 0.5), c.place)
+	await wait(0.4)
+	await shot("r8a_crates_wait")
+	for what: String in wait_:
+		if p().sack(what):                                   # a sack is a thing like any other: somebody takes it
+			var it := p().sack(what)
+			check("a sack stays on the ground too", it.global_position.y < 0.5 and it.home.origin.y < 0.5, [what, it.global_position])
+			k.grab(c.hands[0], it, it.global_transform.affine_inverse() * c.hands[0].aim)
+			await wait(1.4)
+			check("once it is taken, it belongs on the shelf", it.home.origin.y > 0.95 and not j.ground.has(what), [what, it.home.origin])
+			k.release(c.hands[0])
+			it.global_transform = it.home
+			await wait(0.6)
+			continue
+		var o := p().crate(what).position
+		c.place = Vector2(o.x + 0.1, o.z + 1.0)
+		await at(p().crate(what).gives(o).global_position, c.place)
+		await wait(0.3)
+		check("a click would take one of it, holding lifts all of it", job() == "journey_crate.gd" and f._job._gives != null, [what, job(), f._hit.get("position"), o])
+		await shot("r8b_%s_1" % what)
+		var most := 0.0
+		var was := o
+		f.grip = true
+		for i in 125:
+			await get_tree().process_frame
+			var q := p().crate(what)
+			most = maxf(most, was.distance_to(q.position))
+			was = q.position
+			for t in q.ids.map(func(n: int) -> Item: return k.thing(n)):
+				if t and t.shelved and t.global_position.distance_to(q.position) > 0.35:
+					most = 9.0
+			if i in [15, 45, 65, 85, 105]:
+				await shot("r8b_%s_%d" % [what, 2 + i / 20])
+				was = p().crate(what).position               # a picture takes some frames
+		f.grip = false
+		await wait(0.5)
+		check("both hands have lifted it onto the shelf, with what is in it, and nothing jumped", not j.ground.has(what) and p().crate(what).position.y > 0.95 and most < 0.09 and p().stood.count(what) == 1, [what, most, p().crate(what).position, p().stood])
+	await shot("r8c_all_up")
+	check("now nothing waits beside it", j.ground.is_empty() and beside() == 0 and p().stood.all(func(q: String) -> bool: return not Pantry.lines()[q].has("thing") or k.items.any(func(it: Item) -> bool: return it.global_position.distance_to(p().line_of(q).stands.origin) < 0.05)), p().crates.map(func(c: Pantry.Crate) -> float: return c.position.x))
 	check("what is in the crates went along", p().crates.all(func(c: Pantry.Crate) -> bool: return c.gives(c.position) != null and c.gives(c.position).global_position.distance_to(c.position) < 0.35))
 	(k.get_node("Day") as Day).set_to(16.5, 5)
 	h.start()
