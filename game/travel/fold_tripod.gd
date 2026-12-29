@@ -108,11 +108,23 @@ static func parts() -> Dictionary:
 					win = i
 			_made[what[1]][win] = Pieces.moved(m, leg(win, 1.0).affine_inverse() * turned)
 	for i in 3:
-		_made.legs[i] = Pieces.closed(_made.legs[i], -0.07)
+		_made.legs[i] = _wiped(Pieces.closed(_made.legs[i], -0.07))
 	_made.knot = Pieces.moved(get_.call("Lashing"), Transform3D(Basis(), Vector3(0, -high_at(1.0), 0)) * turned)
 	_made.heaps = Pieces.moved(get_.call("Heaps"), turned)
 	_made.bundle = whole(0.0)
 	return _made
+
+
+## The camp's poles are burned coal black at their feet. Lying on a cart in the daylight that looked like a hole in the wood: only a breath of soot stays
+static func _wiped(m: ArrayMesh) -> ArrayMesh:
+	var a := m.surface_get_arrays(0)
+	var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	for i in c.size():
+		c[i].g = minf(c[i].g, 0.22)                          # green is the soot, see tools/art/tripod.py
+	a[Mesh.ARRAY_COLOR] = c
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return out
 
 
 ## all of it as one mesh, for an outline
