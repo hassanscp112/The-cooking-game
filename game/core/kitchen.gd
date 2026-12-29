@@ -14,7 +14,7 @@ signal left(thing: Item, from: Item, into: Item)                # fell over the 
 
 const SEND := 1.0 / 25.0
 const TOP := 1.0                                     # height of the cart's counter
-static var TABLE := Vector2(1.72, 0.60)              # half sizes. There may be more tables: ask table_at() and top_at()
+static var TABLE := Vector2(1.72, 0.70)              # half sizes. There may be more tables: ask table_at() and top_at()
 
 var items: Array[Item] = []
 var by_id := {}                                      # the same things by their number; numbers may have gaps
@@ -63,7 +63,7 @@ var strips: Array[Rect2] = []                             # x and z, on a table:
 
 func _ready() -> void:
 	tables[0].half = TABLE                               # a check may have chosen the wide cart since this was made
-	if TABLE.y < 0.7:
+	if TABLE.y < 0.72:
 		tables[0].feet = [Rect2(-2.35, -0.26, 0.65, 0.52)]        # the thin cart's shafts and the bar between them: one walks round them, not through
 	shades.kitchen = self
 	add_child(shades)

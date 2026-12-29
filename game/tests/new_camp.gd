@@ -142,7 +142,7 @@ func _meal() -> void:
 			await click()
 			await wait(2.6)
 	check("soup in the bowl", l.brews[bowl.id].amount() > 150.0, "%.0f ml, %s" % [l.brews[bowl.id].amount(), f.job])
-	t = await walk_to(Vector2(0.45, -1.0)) + await walk_to(Vector2(0.45, -0.80))
+	t = await walk_to(Vector2(0.45, -1.1)) + await walk_to(Vector2(0.45, -0.90))
 	await press(Vector3(0.45, Kitchen.TOP, Places.front("bowls")), 1.2)
 	check("served: it stands on the travelers' strip", bowl.holders.is_empty() and bowl.global_position.z > Places.front("served") and bowl.global_position.y > 0.98 and l.brews[bowl.id].amount() > 120.0, "%.1f s, %v, %.0f ml" % [t, bowl.global_position, l.brews[bowl.id].amount()])
 
