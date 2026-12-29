@@ -83,7 +83,7 @@ for a, b in BRIDGES:
 in_tunnel = step(TUNNEL[0] - 4, TUNNEL[0] + 3, s) * step(TUNNEL[1] + 2, TUNNEL[1] - 2, s)
 half = 2.05 + .16 * noise(q, 5, 71, 2)
 dam = (half - d) * (1 - bridge) - 9 * bridge                   # > 0 on the way
-free = np.maximum(np.maximum(wet, isles + 1.6), np.maximum(dam + 1.1, 4.4 * bridge - np.maximum(d - 1.5, 0)))
+free = np.maximum(np.maximum(wet, isles + 1.6), np.maximum(dam + 1.65, 4.4 * bridge - np.maximum(d - 1.5, 0)))
 reeds = np.where(arid < -4, -free, np.minimum(-free, -arid * .8 + 3 + 7 * noise(q, 26, 72, 3)))      # > 0 in the reeds
 # seldom a lone tuft stands out in the lake, before the edge
 tufts = noise(q, 13, 73, 2) * 9 - 2.6 - .23 * np.maximum(wet - 3, 0)
@@ -127,7 +127,7 @@ grassy = step(4, 22, np.where(q[..., 1] < 0, arid, -99) + 9 * noise(q, 15, 104, 
 road = step(-.5, .3, half - d)
 lies_near = np.dstack([np.maximum(step(-.3, .5, isles) * (.90 + .3 * noise(q, 3, 105, 2)), road * (1 - .75 * step(10, 40, arid)) * (.86 + .4 * noise(q, 2.4, 106, 2))),
                        np.maximum(grassy * (1 - .7 * road), step(1.2, 3.5, isles) * step(.02, .22, patch) * .85 * (1 - road)),
-                       sand * (1 - .35 * road * (noise(q, 3, 107, 2) > 0)),
+                       sand * (1 - np.clip(1.15 * ruts * road * (noise(q, 4, 107, 2) > -.18) + .30 * road * (noise(q, 3, 109, 2) > .12), 0, 1)),
                        step(-6, 2, arid) * step(24, 8, arid) * step(-.15, .10, noise(q, 12, 108, 3)) * (1 - road)])
 lies_far = np.dstack([step(-6, 6, a_far) * (z < 0), step(-6, 6, a_far) * (z >= 0) * step(-.35, -.1, noise(p, 120, 111, 3)), step(-20, 0, a_far) * step(70, 20, a_far) * step(-.1, .2, noise(p, 80, 112, 3)), 0 * x])
 mere = np.dstack([np.clip(np.where(wet > 0, wet, 0) / 9, 0, 1),                                      # how deep
@@ -329,6 +329,8 @@ clouds.puffs(land.file('puffs.png'), low=1700, high=2350, cover=.42, long=2600, 
 land.png_import('puffs.png')
 clouds.horizon(land.file('horizon.png'), [(.96, .016, 9, .1), (.90, .010, 14, .1)], 27, 9.)
 land.png_import('horizon.png')
+mm = strew(NEAR - 40, 22., np.where((wet > 2.5) & (isles < -3), 1., 0.), 41, 1.6)
+land.told['mist'] = [[round(float(a_), 1), round(float(b_), 1), round(float(g.uniform(34, 70)), 1), round(float(g.uniform(2.6, 5.2)), 1)] for a_, b_ in mm[:46]]
 land.told['water'] = 0.
 land.told['line'] = np.round(np.column_stack([WAY[:, 0], at(walk, WAY, NEAR), WAY[:, 1]]), 2).tolist()
 for name, (a_, b_) in dict(hall=HALL, plaza=(16, 4), lake=(-60, 0)).items():

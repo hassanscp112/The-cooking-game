@@ -759,9 +759,9 @@ def build(w, HALL, SETS, HOMES, BRIDGES, TUNNEL, arid):
     w.crowd('hall', halls, [[HALL[0], base, HALL[1], yaw]], [42, 120, 1200], cell=64)
     w.roof(HALL[0], HALL[1], yaw, W, HI, LONG, base)
     land.told['hall'] = [float(HALL[0]), base, float(HALL[1]), float(SETS[0]), float(SETS[1]), LONG / 2 - .55, W - .1, HI - .165]
-    w.lamps.append([HALL[0], base + 1.3, HALL[1], 7.])
+    w.lamps.append([HALL[0], base + 1.3, HALL[1], 4.6])
     for u in (-9., 9.):
-        w.lamps.append([HALL[0] + SETS[0] * u, base + 3.0, HALL[1] + SETS[1] * u, 4.5])
+        w.lamps.append([HALL[0] + SETS[0] * u, base + 3.0, HALL[1] + SETS[1] * u, 3.])
     # the houses of the people here: three kinds
     kinds = [dict(w=1.75, hi=2.75, long=7.2, ribs=5, seed=11, light=.5, old=.2), dict(w=1.55, hi=2.45, long=5.6, ribs=5, seed=12, light=.42, old=.45, door_back=True), dict(w=1.95, hi=2.95, long=5.2, ribs=4, seed=13, light=.55, old=.1, open_front=True)]
     for k, o in enumerate(kinds):

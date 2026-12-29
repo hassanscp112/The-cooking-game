@@ -10,6 +10,9 @@ var _seen := Vector3.INF
 var _lit: Array[ShaderMaterial] = []
 var _plain := {}                                            # Throng: [the many it shows close by, their plainer twins in the water]
 var _crown: MeshInstance3D
+var _beams: MeshInstance3D
+var _hall := []
+var _much := {}                                             # which of them show at this hour
 
 
 func _init(of: Land) -> void:
@@ -24,8 +27,18 @@ func _init(of: Land) -> void:
 	if told.has("hall"):
 		var h: Array = told.hall
 		land.mat("woven").set_shader_parameter("mere", map)
-		land.mat("woven").set_shader_parameter("hall", Vector4(h[0], h[2], h[3], h[4]))
-		land.mat("woven").set_shader_parameter("hall_is", Vector4(h[5], h[6], h[7], h[1]))
+		_hall = h
+		for what: String in ["woven", "beams"]:
+			land.mat(what).set_shader_parameter("hall", Vector4(h[0], h[2], h[3], h[4]))
+			land.mat(what).set_shader_parameter("hall_is", Vector4(h[5], h[6], h[7], h[1]))
+		var inside := BoxMesh.new()
+		inside.size = Vector3(h[5] * 2.0 - 0.3, h[7], h[6] * 2.0)
+		_beams = _add("beams", inside, 2)
+		_beams.transform = Transform3D(Basis(Vector3.UP, atan2(-h[4], h[3])), Vector3(h[0], h[1] + h[7] * 0.5 + 0.09, h[2]))
+	_add("starlings", _crowd_mesh(520, [Vector2(0, 1), Vector2(-1, -0.2), Vector2(0, -0.8), Vector2(1, -0.2)], [0, 1, 2, 0, 2, 3]), 2 | Mirror.LAYER)
+	_add("geese", _crowd_mesh(16, [Vector2(0, 1), Vector2(-1, -0.1), Vector2(0, -0.9), Vector2(1, -0.1)], [0, 1, 2, 0, 2, 3]), 2 | Mirror.LAYER)
+	_add("motes", _crowd_mesh(170, [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)], [0, 1, 2, 0, 2, 3]), 2)
+	_mist(told.get("mist", []))
 	for l: Array in told.get("lamps", []):
 		lamps.append(Vector4(l[0], l[1], l[2], l[3]))
 	for what: String in ["near", "woven", "reeds", "bent"]:
@@ -36,6 +49,70 @@ func _init(of: Land) -> void:
 	for n: Node in land.get_children():
 		if n is MeshInstance3D and String(n.name).begins_with("crown"):
 			_crown = n
+
+
+## a mesh that its own shader moves about
+func _add(paint: String, mesh: Mesh, layers: int) -> MeshInstance3D:
+	var n := MeshInstance3D.new()
+	n.name = paint
+	n.mesh = mesh
+	n.material_override = land.mat(paint)
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.layers = layers
+	add_child(n)
+	return n
+
+
+static func _crowd_mesh(many: int, corners: Array, tris: Array) -> ArrayMesh:
+	var g := RandomNumberGenerator.new()
+	g.seed = 5
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var luck := PackedVector2Array()
+	var t := PackedInt32Array()
+	for i in many:
+		var p := Vector3(g.randf(), g.randf(), g.randf())
+		var l := Vector2(g.randf(), float(i) / many)
+		for c: Vector2 in corners:
+			v.append(p)
+			uv.append(c)
+			luck.append(l)
+		for k: int in tris:
+			t.append(i * corners.size() + k)
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_TEX_UV] = uv
+	a[Mesh.ARRAY_TEX_UV2] = luck
+	a[Mesh.ARRAY_INDEX] = t
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	m.custom_aabb = AABB(Vector3(-2100, -400, -2100), Vector3(4200, 1600, 4200))
+	return m
+
+
+## each: x, z, how wide, how high
+func _mist(them: Array) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = true
+	mm.mesh = QuadMesh.new()
+	mm.instance_count = them.size()
+	for i in them.size():
+		var m: Array = them[i]
+		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(m[2], m[3], 1.0)), Vector3(m[0], 0.05, m[1])))
+		mm.set_instance_color(i, Color.WHITE)
+		mm.set_instance_custom_data(i, Color(fposmod(i * 0.618, 1.0), 0, 0, 0))
+	mm.custom_aabb = AABB(Vector3(-600, -10, -600), Vector3(1200, 60, 1200))
+	var n := MultiMeshInstance3D.new()
+	n.name = "mist"
+	n.multimesh = mm
+	n.material_override = land.mat("mist")
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.layers = 2
+	n.sorting_offset = 100.0
+	add_child(n)
 
 
 ## what stands close by is in the water in its plainer shape: nobody sees the difference there, and it costs half
@@ -63,6 +140,16 @@ func hour(now: Dictionary) -> void:
 	land.mat("woven").set_shader_parameter("flame", dark)
 	for m in _lit:
 		m.set_shader_parameter("lamp_light", WARM * dark * 2.4)
+	var sun: Vector3 = now.sun
+	var low: float = smoothstep(0.62, 0.18, now.to.y) * smoothstep(0.10, 0.45, sun.x) * (1.0 - dark)      # the sun stands low
+	var evening: bool = now.to.x < 0.0
+	_much = {starlings = low if evening else 0.0, geese = 1.0 - dark, motes = maxf(low * 0.9, dark), mist = smoothstep(0.24, 0.62, now.mist), beams = low}
+	for what: String in _much:
+		var n: Node3D = get_node_or_null(what)
+		if n:
+			n.visible = _much[what] > 0.02
+			land.mat(what).set_shader_parameter("much", _much[what])
+	land.mat("motes").set_shader_parameter("night", dark)
 
 
 ## the eight lanterns nearest to the eye; the last ones are faded, so that none of them jumps on or off
@@ -78,6 +165,11 @@ func _process(_dt: float) -> void:
 				p[1].multimesh.buffer = p[0].multimesh.buffer
 				p[1].set_meta("at", c._at)
 	var cam := get_viewport().get_camera_3d()
+	if cam and _beams:
+		var at := cam.global_position - Vector3(_hall[0], _hall[1], _hall[2])
+		var u := at.x * float(_hall[3]) + at.z * float(_hall[4])
+		var w := at.z * float(_hall[3]) - at.x * float(_hall[4])
+		_beams.visible = _much.get("beams", 0.0) > 0.02 and absf(u) < _hall[5] and absf(w) < _hall[6] and at.y < _hall[7]
 	if cam and _crown:                                        # the tops of the reeds as one sheet: only for whoever looks over them
 		_crown.visible = cam.global_position.y > 3.2
 	if cam == null or cam.global_position.distance_to(_seen) < 1.0:

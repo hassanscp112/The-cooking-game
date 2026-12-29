@@ -6,10 +6,9 @@ render_mode unshaded, cull_back, shadows_disabled;
 #include "res://lands/light.gdshaderinc"
 #include "res://lands/stuff.gdshaderinc"
 #include "res://lands/marsh/lamps.gdshaderinc"
+#include "res://lands/marsh/hall.gdshaderinc"
 uniform float level = -1e6;
 uniform sampler2D mere : filter_linear, repeat_disable;       // where water is, for the light it throws up
-uniform vec4 hall = vec4(0.0, 0.0, 1.0, 0.0);                 // the great hall: its middle (x, z), which way it lies (x, z)
-uniform vec4 hall_is = vec4(12.0, 3.3, 5.2, 0.0);             // how far to its woven ends, half its width, its height, its floor
 uniform float flame = 0.0;
 varying vec3 at;
 varying vec3 way;
@@ -36,25 +35,6 @@ void vertex() {
 	tile = floor(COLOR.g * 255.0 + 0.5);
 	int b = int(COLOR.b * 255.0 + 0.5);
 	mine = TINTS[min(b / 16, 9)] * (0.62 + 0.76 * float(b % 16) / 15.0) * (0.92 + 0.16 * INSTANCE_CUSTOM.y);
-}
-
-float arched(float w, float y) {                              // 1 on the roof of the hall, less inside
-	return pow(abs(w) / hall_is.y, 2.25) + pow(max(y, 0.0) / hall_is.z, 2.25);
-}
-
-/// how much light one of its woven ends lets through at this spot: the same bundles as in tools/art/lands/marsh_houses.py
-float woven_end(float w, float y, float soft) {
-	if (abs(w) < 0.98 && y < 2.7) {
-		return 1.0;                                            // the door
-	}
-	float i = floor(w / 0.42);
-	float d = 9.0;
-	for (int k = -1; k <= 2; k++) {
-		float n = i + float(k);
-		d = min(d, abs(w - (n * 0.42 + 0.142 * cos(3.14159 * (y / 0.95 + n)))));
-	}
-	float free = mix(step(0.068, d), 0.45, soft);
-	return free * step(1.05, y) * step(arched(w, y), 0.94);
 }
 
 void fragment() {
