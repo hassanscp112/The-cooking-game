@@ -740,15 +740,15 @@ func _do(c: String) -> void:
 				var t := pk.place(r, near, fmod(r.seed * 7.31, 1.0))
 				near = Vector2(t.origin.x, t.origin.z).rotated(0.6)
 				var q := t.basis.get_rotation_quaternion()
-				ds.tell_pot(pot, "add", [-1, [r.pack()], PackedFloat32Array([t.origin.x, t.origin.y, t.origin.z, q.x, q.y, q.z, q.w]), t.origin + Vector3.UP * 0.05])
+				ds.tell_pot(pot, "add", [-1, [r.pack()], PackedFloat32Array([t.origin.x, t.origin.y, t.origin.z, q.x, q.y, q.z, q.w])])
 			print("SAY packed ", pk.what.size(), " high ", snappedf(pk.top(), 0.001), " level ", snappedf(pk.level(), 0.001), " firm ", snappedf(pk.firm(), 0.01), " ml ", roundi(pk.ml()))
 		"veg":                                              # veg STATE: a row of vegetables on the board: 0 shut, 1 open, 2 filled
 			var rb := thing("roll_board") as RollBoard
 			var ds := DolmaStation.at(main.kitchen)
-			for i in 5:
-				ds.tell(rb, "lay", [i, randf(), Transform3D(Basis(), Vector3(0, 0.3, 0)), Wrap.CUPS[(i * 3) % 4]])
+			for i in RollBoard.MANY:
+				ds.tell(rb, "lay", [i, randf(), Wrap.CUPS[(i * 3) % 4], false, -1])
 				if w[1] != "0":
-					ds.tell(rb, "core", [i])
+					ds.tell(rb, "core", [i, -1])
 				if w[1] == "2":
 					var h := Lot.handful({rice = 17.0, lamb = 17.0, onion = 5.0, parsley = 1.0, dill = 0.6, tomato_paste = 1.6, "~salt" = 0.36})
 					ds.tell(rb, "fill", [i, h.parts, 60.0])
@@ -773,7 +773,7 @@ func _do(c: String) -> void:
 				var t := pk.place(r, near, fmod(r.seed * 7.31, 1.0))
 				near = Vector2(t.origin.x, t.origin.z).rotated(0.6)
 				var q := t.basis.get_rotation_quaternion()
-				ds.tell_pot(pot, "add", [-1, [r.pack()], PackedFloat32Array([t.origin.x, t.origin.y, t.origin.z, q.x, q.y, q.z, q.w]), t.origin + Vector3.UP * 0.05])
+				ds.tell_pot(pot, "add", [-1, [r.pack()], PackedFloat32Array([t.origin.x, t.origin.y, t.origin.z, q.x, q.y, q.z, q.w])])
 			print("SAY packed ", pk.what.size(), " high ", snappedf(pk.top(), 0.001), " firm ", snappedf(pk.firm(), 0.01))
 		"cooked":                                           # what the pot has done to the rolls so far
 			for id: int in DolmaStation.at(main.kitchen).packs:
