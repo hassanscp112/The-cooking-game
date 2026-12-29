@@ -113,14 +113,16 @@ land.floor_at = lambda xz: at(near, xz, NEAR)
 past = en - EDGE
 there = ndimage.distance_transform_edt(~over, return_distances=False, return_indices=True)
 sure = k > .99
-mesh = np.where(~over & sure & (en > np.maximum((4 + EDGE) * .5, EDGE - 4)), near[there[0], there[1]] - 1.4 * np.clip((2.4 - past) / 2, 0, 1), near)
+carried = ~over & sure & (en > np.maximum((4 + EDGE) * .5, EDGE - 4))
+mesh = np.where(carried, near[there[0], there[1]] - 1.4 * np.clip((2.4 - past) / 2, 0, 1), near)
 gone = ~over & (en > 4.6) & (past < .6) & sure
-ij_ = np.argwhere(gone)                                        # the foot of a wall can stand further back than the plan says: only what the rock itself covers may go
-p_ = q[gone]
-deep = np.min([rock.solid(np.column_stack([p_[:, 0], mesh[gone] + up, p_[:, 1]])) for up in (0, .4)], 0)
+foot = gone & ~carried
+ij_ = np.argwhere(foot)                                        # the foot of a wall can stand further back than the plan says: only what the rock itself covers may go
+p_ = q[foot]
+deep = np.min([rock.solid(np.column_stack([p_[:, 0], mesh[foot] + up, p_[:, 1]])) for up in (0, .4)], 0)
 gone[ij_[:, 0], ij_[:, 1]] = deep > .35
 buried = gone
-gone = ndimage.binary_erosion(gone, iterations=1)
+gone = np.where(carried, gone, ndimage.binary_erosion(gone, iterations=1))
 say('hidden ground', gone.mean())
 SPREAD = np.array([(i / 6, j / 6, (6 - i - j) / 6) for i in range(7) for j in range(7 - i)])
 _few = landbuild.few
@@ -132,6 +134,9 @@ def few_seen(h, wide, tol, must=None, hole=None):
         ij = np.round((v[:, [0, 2]] / NEAR + .5) * (len(h) - 1)).astype(int)
         inner = np.round(np.einsum('ki,tic->tkc', SPREAD, ij[t].astype(float))).astype(int)
         t = t[~gone[inner[..., 1], inner[..., 0]].all(1)]
+        climbs = (np.ptp(v[t][..., 1], axis=1) > 8) & carried[ij[t][..., 1], ij[t][..., 0]].any(1)      # none goes up from the floor to the rim: the rock stands there
+        say('ground that climbed the cliffs', climbs.sum())
+        t = t[~climbs]
     return v, t
 
 
@@ -254,7 +259,7 @@ bk = g.integers(0, 3, len(br))
 bow = g.normal(0, .16, (len(br), 2))
 for i in range(3):
     j = bk == i
-    land.crowd('block%d' % i, stand(br[j]) - np.column_stack([0 * bs[j], bs[j] * .12, 0 * bs[j]]), [['block%d_%d' % (i, l)] for l in range(3)], [9, 30, 120], bs[j], lean=bow[j], seed=82 + i, cell=32)
+    land.crowd('block%d' % i, stand(br[j]) - np.column_stack([0 * bs[j], bs[j] * .20, 0 * bs[j]]), [['block%d_%d' % (i, l)] for l in range(3)], [9, 30, 120], bs[j], lean=bow[j], seed=82 + i, cell=32)
 co = strew(NEAR - 20, .75, np.clip(bank * .55 * patch(8, 86, -.2, .2) + .10 * ~over * (inside < 0) * step(1.7, 1.9, d) * step(3.2, 2.4, d), 0, 1) * step(1.5, 1.9, d) * step(90, 40, d), 86, 1.)
 ck = g.integers(0, 2, len(co))
 cs = .06 + .20 * g.random(len(co)) ** 2.5
@@ -309,7 +314,7 @@ lies_near = np.dstack([way, np.clip(bank * 1.1, 0, 1), mud, grass])
 top_near = np.where(over, near, np.maximum(near, hn))
 top_far = far.copy()
 stamp(top_near, near, NEAR, places[:, :2], size * sizes[kind] * .95, size * np.array([3.1, 2.7, 2.9, 6.4, 5., 5., 5.])[kind])
-stamp(top_near, near, NEAR, br[bs > .7], bs[bs > .7] * .8, bs[bs > .7] * 1.9)
+stamp(top_near, near, NEAR, br[bs > .7], bs[bs > .7] * .55, bs[bs > .7] * 1.15)      # narrower than the block, so that its shadow begins under it
 stamp(top_far, far, FAR, far_places, fs[:len(far_places)] * sizes[fk[:len(far_places)]] * .8, np.full(len(far_places), 6.))
 dist = np.maximum(np.hypot(x, z) - 60, 40)
 dist_way = np.minimum(d, 60)
