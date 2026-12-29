@@ -330,6 +330,8 @@ func _do(c: String) -> void:
 					await get_tree().create_timer(0.12).timeout
 			else:
 				gi._in_bowl(0, int(w[2]))
+		"kitchen":                                          # kitchen ready | lead | pay N | wedge: on the host. kitchen home: everybody has eaten, on every device. kitchen stage N: goes on when it is that far. kitchen do NAME ARG..: a deed as if by hand. kitchen LABEL: how far it is
+			await _kitchen(w)
 		"crates":                                           # everybody lifts every crate that waits on the ground onto the cart
 			var j := main.kitchen.get_node("Journey") as Journey
 			for what: String in j.ground.keys():
@@ -338,6 +340,9 @@ func _do(c: String) -> void:
 			(main.kitchen.get_node("Evening") as Evening).coins = int(w[1])
 		"meet":                                             # meet NAME COOKS: goes on when so many players have come to this word, for scripts on one machine
 			FileAccess.open(out.path_join("meet_%s_%d" % [w[1], OS.get_process_id()]), FileAccess.WRITE).close()
+			while Array(DirAccess.get_files_at(out)).filter(func(n: String) -> bool: return n.begins_with("meet_%s_" % w[1])).size() < int(w[2]):
+				await get_tree().create_timer(0.05).timeout
+		"once":                                             # once NAME COOKS: the same, for one who doesn't count
 			while Array(DirAccess.get_files_at(out)).filter(func(n: String) -> bool: return n.begins_with("meet_%s_" % w[1])).size() < int(w[2]):
 				await get_tree().create_timer(0.05).timeout
 		"follow":                                           # follow DIR: from now on as slow as the player whose --write-movie fills DIR (f.png), both with the same --fixed-fps. So friends move at the right speed in a film
@@ -1363,6 +1368,46 @@ func _do(c: String) -> void:
 
 
 ## what the busy pieces of script cost, in thousandths of a second. A slow phone needs about 6 to 10 times as long
+func _kitchen(w: Array) -> void:
+	var k: Kitchen = main.kitchen
+	var j := k.get_node("Journey") as Journey
+	var kc := j.kitchen_cart
+	var e := k.get_node("Evening") as Evening
+	var g := k.get_node("Guests") as Guests
+	match w[1]:
+		"ready":                                            # the first fire burns and the roof is on the cart
+			j.unpack({fire = {stones = 2, kindled = true, glow = 1.0, blown = 1.0, burns = true, poles = 1.0}, roof = Journey.DONE})
+		"lead":
+			g.coming = false
+			g.call_one("kitchen")
+			e.gifts.bring(0, "kitchen")
+		"pay":
+			e.gifts._in_bowl(0, int(w[2]))
+		"home":                                             # everybody who eats has gone. On every device
+			e._send_home()
+		"wedge":
+			var t := kc._travel()
+			t.act("lay", [t.wedge.id, "peg", 0.0])
+		"stage":
+			while kc.stage < int(w[2]):
+				await get_tree().process_frame
+		"far":                                              # kitchen far METRES: the old cart is pushed so far
+			while kc.back < float(w[2]) and kc.stage == KitchenComes.FREE:
+				await get_tree().process_frame
+		"do":
+			kc.act(w[2], w.slice(3).map(func(a: String) -> Variant: return a == "yes" if a in ["yes", "no"] else int(a) if a.is_valid_int() else float(a)))
+		_:
+			var there := {}
+			for it in k.items:
+				if it.holders.is_empty() and it.is_visible_in_tree() and it.global_position.y > -5.0:
+					there[str(it.id)] = [it.kind, snappedf(it.global_position.x, 0.01), snappedf(it.global_position.y, 0.01), snappedf(it.global_position.z, 0.01)]
+			var at := func(n: Node3D) -> Array: return [snappedf(n.global_position.x, 0.01), snappedf(n.global_position.z, 0.01), snappedf(n.global_rotation.y, 0.01)] if n else []
+			print("KITCHEN ", w[1], " ", JSON.stringify({stage = kc.stage, held = kc.held_up(), pulls = kc.pulls, hitched = kc.hitched, back = snappedf(kc.back, 0.01), s = snappedf(kc.s, 0.01), high = snappedf(kc.high, 0.01), stowed = kc.stowed.map(func(q: float) -> float: return snappedf(q, 0.01)),
+				new = at.call(kc.cart), old = at.call(j.cart), horse = at.call(kc.horse if is_instance_valid(kc.horse) else null), tables = k.tables.map(func(t: Table) -> Array: return [t.spot, t.at.snappedf(0.01), t.half]),
+				blocks = k.blocks.size(), coins = e.coins, owned = e.gifts.owned, slots = e.gifts.slots.slice(0, 2).map(func(q: Dictionary) -> Array: return [q.get("id", ""), q.get("paid", 0)]), warm = Journey.warm(),
+				crates = (k.get_node("Pantry") as Pantry).crates.map(func(c: Pantry.Crate) -> Array: return [c.kind, c.position.snappedf(0.01), c.ids, c.places.map(func(p: Transform3D) -> Vector3: return p.origin.snappedf(0.02))]), items = there}))
+
+
 func _bench() -> void:
 	var k := main.kitchen
 	var d: Dough = thing("dough")

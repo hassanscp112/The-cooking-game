@@ -2,6 +2,7 @@ extends HandJob
 ## The horse stands before the cart: both hands take a shaft at its end, lift it to the collar, and do up the leather loop and the chain. The other
 ## shaft comes along, they are one piece. A click does it, or you move up. The same place undoes it again, while something still has to go off the
 ## cart. See travel/travel.gd and travel/harness.gd
+## The horse that came with the food cart is undone the same way: then what stands here for Travel is KitchenComes, see journey/kitchen_comes.gd
 
 enum { LIFT, TIE, UNDO, DONE }
 
@@ -15,6 +16,7 @@ var _told := 0.0
 var _what := DONE
 var _self := false
 var _was := [Transform3D(), Transform3D()]
+var _ours := false               # it is the food cart, with the horse that came with it
 var _side := 1.0                 # which of the two: 1 the travelers' side of the cart
 
 
@@ -26,7 +28,11 @@ func motion() -> String:
 	return "up"
 
 
-func _travel() -> Travel:
+## the one whose shafts they are: Travel, or KitchenComes
+func _travel() -> Variant:
+	if _ours:
+		var j := f.cook.kitchen.get_node("Journey") as Journey
+		return j.kitchen_cart if j.kitchen_cart and j.kitchen_cart.cart else null
 	var t := f.cook.kitchen.get_node_or_null("Travel") as Travel
 	return t if t and t.cart else null
 
@@ -36,7 +42,8 @@ func walks() -> bool:
 
 
 func fits_place(held: Item, _hit: Dictionary) -> bool:
-	var t := _travel()
+	_ours = Journey.on and (f.cook.kitchen.get_node("Journey") as Journey).kitchen_cart.stage == KitchenComes.PAID
+	var t: Variant = _travel()
 	if t == null:
 		return false
 	if held or f.other().held or f.cook.sits.is_valid() or not t.ready_for_it() or Travel.moving or t.hitched and (t.loaded() or not t.home()):
@@ -50,8 +57,8 @@ func fits_place(held: Item, _hit: Dictionary) -> bool:
 	return minf(Travel.off(f, _on_shaft(t, 1.5), tip), Travel.off(f, tip, t.harness.ring_at(_side))) < 0.22
 
 
-func _on_shaft(t: Travel, x: float) -> Vector3:
-	return (t.cart.get_node("Shafts") as Node3D).global_transform * Vector3(x, 0.03 if x > 2.6 else 0.008, 0.366 * _side)
+func _on_shaft(t: Variant, x: float) -> Vector3:
+	return (t.cart.get_node("Shafts") as Node3D).global_transform * Vector3(x, 0.03 if x > 2.6 else 0.008, (KitchenComes.WIDE if _ours else 0.366) * _side)
 
 
 func begin(_on: Item, _at: Vector3) -> void:
@@ -63,13 +70,13 @@ func begin(_on: Item, _at: Vector3) -> void:
 
 
 func lost() -> bool:
-	var t := _travel()
+	var t: Variant = _travel()
 	return t == null or _what != DONE and not t.ready_for_it()
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
-	var t := _travel()
+	var t: Variant = _travel()
 	match _what:
 		LIFT:
 			if _t > 0.28:
@@ -102,11 +109,11 @@ func left(_dt: float) -> Variant:
 
 
 ## the hand nearer to the horse's head does up the chain, the other one keeps the shaft up
-func _hand_at(t: Travel, h: Hand) -> Transform3D:
+func _hand_at(t: Variant, h: Hand) -> Transform3D:
 	if _what == DONE:
 		return PUT.lets_go(h, _was[h.number], _t)
 	_was[h.number] = h.aim
-	var ahead := f.cook.facing().x.dot(t.cart.global_basis.x) * h.side > 0.0
+	var ahead: bool = f.cook.facing().x.dot(t.cart.global_basis.x) * h.side > 0.0
 	var along := (t.cart.get_node("Shafts") as Node3D).global_basis.x.normalized()
 	if ahead and _what != LIFT:
 		var p: Vector3 = t.harness.chain_end(_side)
@@ -122,15 +129,15 @@ func pace() -> float:
 
 
 func stands() -> Variant:
-	var t := _travel()
+	var t: Variant = _travel()
 	if t == null or _what == DONE:
 		return null
-	var p := t.cart.global_transform * Vector3(OpenCart.HALF.x + (ON[0] + ON[1]) * 0.5, 0, _side * 1.02)
+	var p: Vector3 = t.cart.global_transform * Vector3(OpenCart.HALF.x + (ON[0] + ON[1]) * 0.5, 0, _side * 1.02)
 	return Vector2(p.x, p.z)
 
 
 func work_at() -> Vector3:
-	var t := _travel()
+	var t: Variant = _travel()
 	return (_on_shaft(t, ON[0]) + _on_shaft(t, ON[1])) * 0.5 + Vector3.UP * 0.10
 
 

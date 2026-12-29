@@ -79,6 +79,7 @@ var _slopped := {}               # way -> the direction: what went there in this
 var _hissed := 0.0
 var really := {}                 # vessel id -> Brew: what is in there while the title shows a soup of its own. This is what gets saved
 var _smoke := []                 # like steam, but from what burns
+var _whose := {}                 # vessel id -> which one it is, get_instance_id()
 var crusts := {}                 # vessel id -> Crust: what dried on its wall and burned on its bottom
 var _rolls := {}                 # vessel id -> how hard the fire makes it boil, 0..1: it dies down quickly when the pot is taken off
 var _turned := {}                # [vessel, from, to] -> millilitres that became something else, the others don't know yet
@@ -160,6 +161,9 @@ func _look_round() -> void:
 	for it in kitchen.items:
 		if Hollow.of(it):
 			_vessels.append(it)
+			if _whose.get(it.id, it.get_instance_id()) != it.get_instance_id():
+				_other_one(it.id)
+			_whose[it.id] = it.get_instance_id()
 			if not brews.has(it.id):
 				var s := _at_first(it)
 				brews[it.id] = Brew.new(s[0], s[1])
@@ -168,6 +172,16 @@ func _look_round() -> void:
 	for id: int in brews.keys():
 		if kitchen.thing(id) == null:
 			_forget(id)
+
+
+## Its vessel went and came again with the same number between two pictures, when a kitchen is built anew: what one sees of its soup
+## belonged to the old one, and went with it
+func _other_one(id: int) -> void:
+	for m: Dictionary in [tops, flows, streams, _bubbles, crusts]:
+		if m.has(id) and is_instance_valid(m[id]):
+			m[id].queue_free()
+		m.erase(id)
+	_naps.erase(id)
 
 
 ## this vessel is gone, and its soup with it

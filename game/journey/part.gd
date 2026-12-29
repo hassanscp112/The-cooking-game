@@ -5,6 +5,7 @@ extends RefCounted
 var title := "Journey"
 var node := "res://journey/journey.gd"
 var gift := {id = "roof", price = 60, look = "Roof", journey = true, parts = [], say = "Four hoops, a shelf and a good cloth, all for your cart."}      # see roof.gd
+var gifts := [{id = "kitchen", price = 180, look = "Kitchen", journey = true, parts = [], say = "A whole kitchen on wheels, and its horse."}]      # no load on a back: somebody leads it here, see kitchen_comes.gd
 var sounds := "res://journey/sound/"
 const PIECE := "res://journey/piece.gd"      # what the first fire is made of
 const ROOF := "res://journey/roof_part.gd"  # and the pieces of the roof

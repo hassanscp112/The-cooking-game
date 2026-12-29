@@ -103,7 +103,7 @@ func hang_rail() -> void:
 	kitchen.strips.erase(_strip)
 	_strip = Rect2(RAIL.x - 0.89, RAIL.z - 0.018, 1.78, 0.075)
 	kitchen.strips.append(_strip)
-	rail.position = RAIL
+	rail.transform = Transform3D(Basis(), RAIL)
 	rail.reset_physics_interpolation()
 
 

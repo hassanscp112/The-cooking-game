@@ -12,6 +12,7 @@ const TAIL_AT := Vector2(-OpenCart.HALF.x - 0.38, OpenCart.EDGE - OpenCart.HALF.
 const AWAY := Vector3(200.0, -20.0, 0.0)     # what doesn't come along has to be somewhere
 const LAMPS := [Vector3(-OpenCart.HALF.x - 0.06, 1.93, 0.36), Vector3(OpenCart.HALF.x + 0.06, 1.93, 0.36)]      # on two poles at the front corners
 const GONE := [1, 2, 4, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 6006, 6007, 6011, 6012, 6013, 6014, 39861]      # the second pots and boards, cream, bread, nuts, what doubles in the second rest: they are for later
+const FIXED := ["rest", "tray"]              # what stands fast on the open cart and goes where it goes: the rest with the knives, the tray with salt and spoon
 const TABLES := ["cutting", "stoves", "end_right"]
 const SLATE := Vector3(-OpenCart.HALF.x - 0.03, 1.30, 0.36)
 const ROOM := 10                             # so many crates go on the open cart
@@ -21,6 +22,8 @@ static var on := false
 var cart: OpenCart
 var fire: CampFire
 static var _fire: CampFire                    # the same, for whoever only asks whether it burns
+var kitchen_cart: KitchenComes                # the second cart, from the traveler who leads it in until it is the counter
+var stand := Transform3D.IDENTITY            # how far this first cart was moved from where it is parked: later it is the storage
 var _tail: Table
 var _body: StaticBody3D
 var _poles: Node3D
@@ -53,7 +56,9 @@ func sets_out(w: Dictionary) -> void:
 	_dress()
 	_lay(true)
 	pantry().set_out(_stands)
+	_kept = true
 	unpack(w)
+	_kept = false
 	if fire.burns:                                           # it burned when one stopped
 		fire._hearth().start()
 	var ladle := kitchen.thing(5)
@@ -81,7 +86,7 @@ func kept(_w: Dictionary) -> void:
 
 
 func pack() -> Dictionary:
-	return {on = on, fire = fire.pack(), roof = roof, stands = stands.duplicate(), hung = hung, pulled = pulled, untied = untied, ground = ground.duplicate()} if on else {on = false}
+	return {on = on, fire = fire.pack(), roof = roof, stands = stands.duplicate(), hung = hung, pulled = pulled, untied = untied, ground = ground.duplicate(), kitchen = kitchen_cart.pack()} if on else {on = false}
 
 
 func unpack_first(w: Dictionary) -> void:
@@ -110,6 +115,10 @@ func unpack(w: Dictionary) -> void:
 		_look_in = 0.0
 		_mend_roof()
 		_raise()
+		kitchen_cart.unpack(w.get("kitchen", {}), _kept)
+
+
+var _kept := false                           # what we unpack is a saved evening
 
 
 # ------------------------------------------------------------ the other cart
@@ -171,6 +180,9 @@ func _dress() -> void:
 		for c: CollisionShape3D in here.get_node("Solid_Cart").get_children() + here.get_node("Solid").get_children().slice(0, many):
 			c.disabled = true
 			_asleep.append(c)
+	_hung.assign(_hooks().map(func(b: Node3D) -> Transform3D: return b.transform))
+	for i in _hung.size():
+		_hooks()[i].transform = BASKETS[i] if i < 2 else NOWHERE
 	fire = CampFire.new()
 	fire.name = "CampFire"
 	fire.journey = self
@@ -181,6 +193,11 @@ func _dress() -> void:
 	_rain.name = "Rain"
 	_rain.journey = self
 	add_child(_rain)
+	kitchen_cart = KitchenComes.new()
+	kitchen_cart.name = "KitchenComes"
+	kitchen_cart.kitchen = kitchen
+	kitchen_cart.journey = self
+	add_child(kitchen_cart)
 	_light(LAMPS)
 	var slate := kitchen.get_node_or_null("Slate") as Node3D
 	if slate:
@@ -189,7 +206,15 @@ func _dress() -> void:
 
 
 func _undress() -> void:
+	comes_back()
 	carry(Transform3D.IDENTITY)
+	for i in _hung.size():
+		_hooks()[i].transform = _hung[i]
+	_hung.clear()
+	kitchen_cart.clear()
+	remove_child(kitchen_cart)
+	kitchen_cart.queue_free()
+	kitchen_cart = null
 	on = false
 	_front(INF)
 	fire.leave()
@@ -223,7 +248,7 @@ func _undress() -> void:
 		c.disabled = false
 	_hidden.clear()
 	_asleep.clear()
-	_light(Clearing.LAMPS.slice(0, 2))
+	_light(Clearing.LAMPS)
 	var slate := kitchen.get_node_or_null("Slate") as Node3D
 	if slate:
 		slate.transform = _slate
@@ -240,6 +265,16 @@ func _undress() -> void:
 			kitchen.thing(i[0]).home = i[5]
 
 
+const BASKETS: Array[Transform3D] = [Transform3D(Basis(Vector3(0, 0, -1), Vector3.UP, Vector3(1, 0, 0)), Vector3(1.568, 1.42, -0.28)), Transform3D(Basis(Vector3(0, 0, -1), Vector3.UP, Vector3(1, 0, 0)), Vector3(1.568, 1.42, 0.28))]      # on their two posts
+const NOWHERE := Transform3D(Basis(), Vector3(0, -40, 0))      # the two of the pantry's wagon: there is none. They come with the food cart
+var _hung: Array[Transform3D] = []           # where the hooks for the baskets are in the endless game
+
+
+func _hooks() -> Array:
+	var g := kitchen.get_node_or_null("Gather")
+	return g.hooks if g else []
+
+
 ## Where the counter ends towards the travelers: there the rail with their slips is. INF: the food cart is the counter
 func _front(edge: float) -> void:
 	Places.edge = edge
@@ -248,18 +283,18 @@ func _front(edge: float) -> void:
 
 
 func _light(at: Array) -> void:
-	Clearing.LANTERNS.assign(at)
+	Clearing.LANTERNS.assign(at.slice(0, 2))
 	var here := land()
 	for i in here.night._hung.size() if here else 0:
 		here.night._hung[i].position = at[i]
 	if here:
 		here.night.key.look_at_from_position(Vector3(clampf(at[0].x, -0.78, 0.78), 2.15, 0.25), Vector3(-0.05, 0.9, 0.02), Vector3.RIGHT)
 		if here.water:
-			here.water._m.set_shader_parameter("lamps", PackedVector3Array(at))
+			here.water._m.set_shader_parameter("lamps", PackedVector3Array(at.slice(0, 2)))
 	var i := 0
 	for n in evening().get_children() if evening() else []:
 		if n is Evening.Lamp:                                # four of them: two and two at the same place are fine
-			n.position = at[i % 2] if on else Clearing.LAMPS[i]
+			n.position = Clearing.LAMPS[i] if at.size() > 2 or not on else at[i % 2]
 			i += 1
 
 
@@ -276,13 +311,14 @@ func _lay(all: bool) -> void:
 		if p[1] in GONE or p[0] in ["carrot", "onion", "mushroom", "meat"]:
 			kitchen.remove_item(p[1])
 			kitchen._laid.erase(p)
-	var stand := {pot = Transform3D(Basis(), AWAY), pot_2 = Transform3D(Basis(), AWAY + Vector3(0, 0, 3)), rest_2 = Transform3D(Basis(), AWAY + Vector3(0, 0, 6)), rest = on_tail(-0.30, 0.10)}
-	for piece: String in stand:
+	var stand_ := {pot = Transform3D(Basis(), AWAY), pot_2 = Transform3D(Basis(), AWAY + Vector3(0, 0, 3)), rest_2 = Transform3D(Basis(), AWAY + Vector3(0, 0, 6)), rest = on_tail(-0.30, 0.10)}
+	for piece: String in stand_:
 		if counter.here(piece):
 			_firsts[piece] = counter.first(piece)
-			var to: Transform3D = stand[piece]
+			var to: Transform3D = stand_[piece]
 			counter.put(piece, to)
 			counter._first[piece] = to
+	_firsts.tray = counter.first("tray")                     # it stays where it is, but goes where the first cart goes
 	for id: int in [6004, 6005]:                             # and the two knives of the second rest lie in the first one now
 		var it := kitchen.thing(id)
 		if it:
@@ -323,9 +359,9 @@ func on_tail(side: float, off: float, turn := 0.0) -> Transform3D:
 
 # ------------------------------------------------------------ the fire, see campfire.gd
 
-## does anybody come? Not to a cold camp
+## does anybody come? Not to a cold camp, nor to one where the carts are being moved
 static func warm() -> bool:
-	return not on or is_instance_valid(_fire) and _fire.burns and not _fire.packed
+	return not on or is_instance_valid(_fire) and _fire.burns and not _fire.packed and _fire.journey.kitchen_cart.stage not in [KitchenComes.PAID, KitchenComes.FREE, KitchenComes.MOVED, KitchenComes.IN]
 
 
 ## as long as there is no pot over the fire its ladle lies on the cart
@@ -419,17 +455,19 @@ func _hint(dt: float) -> void:
 
 # ------------------------------------------------------------ on the road
 
-## The cart with everything on it, moved by `pose` from where it stands parked. IDENTITY: it is parked again, and all is as it was.
+## The cart with everything on it, moved by `pose` from where it stands parked. IDENTITY: it is parked again, and all is as it was. (Or `stand`, when it is the storage.)
 ## The travel part calls it every frame while it rolls. What lies on it is held fast until then; what stands beside it stays behind
 func carry(pose: Transform3D, late := false) -> void:
-	if not on or pose == Transform3D.IDENTITY and _rides.is_empty():
+	if not on or pose == stand and _rides.is_empty():
 		return
 	if _rides.is_empty():
-		_rides = _riders(pose if late else Transform3D.IDENTITY)
+		_rides = _riders(pose if late else stand)
 	for r: Array in _rides:
 		if is_instance_valid(r[0]):
 			(r[0] as Node3D).global_transform = pose * (r[1] as Transform3D)
-	if pose == Transform3D.IDENTITY:
+	if kitten():
+		kitten().ride(null if pose == Transform3D.IDENTITY and stand == pose else pose)
+	if pose == stand:
 		for r: Array in _rides:
 			if is_instance_valid(r[0]):
 				if r[0] is Item:
@@ -438,7 +476,19 @@ func carry(pose: Transform3D, late := false) -> void:
 				else:
 					r[0].physics_interpolation_mode = r[2]
 				(r[0] as Node3D).reset_physics_interpolation()
+		for r: Array in _rides:                                # and where the next carrot comes up went along
+			for i in r[0].places.size() if is_instance_valid(r[0]) and r[0] is Pantry.Crate else 0:
+				r[0].places[i] = pose * (r[3][i] as Transform3D)
 		_rides.clear()
+
+
+func kitten() -> Cat:
+	return kitchen.get_node_or_null("Cat") as Cat
+
+
+## what rolls through the camp, for the cats: they get out of its way
+func treads() -> Array:
+	return kitchen_cart.treads() if kitchen_cart else []
 
 
 func rolls() -> bool:
@@ -460,24 +510,153 @@ func _riders(pose: Transform3D) -> Array[Array]:
 	for n in evening().get_children() if evening() else []:
 		if n is Evening.Lamp:
 			all.append(n)
+	all.append_array(_hooks().slice(0, 2))
+	var parks := stand.affine_inverse()                      # what is fixed to it is where the cart last stood, also when `pose` is somewhere else already
 	for c in pantry().crates:
-		if _aboard(c.global_position):
+		if _aboard(parks * c.global_position) or ground.has(c.kind):      # what stands before it on the ground is pushed along
 			all.append(c)
+	var counter := _pieces()
+	for piece: String in FIXED:
+		if counter.here(piece) and _aboard(parks * (counter.line(piece).at as Transform3D).origin):
+			all.append(counter.line(piece).body.get_parent())
 	for n in all:
 		if n is Node3D and not out.any(func(r: Array) -> bool: return r[0] == n):
-			out.append([n, (n as Node3D).global_transform, n.physics_interpolation_mode])
+			out.append([n, parks * (n as Node3D).global_transform, n.physics_interpolation_mode, n.places.map(func(p: Transform3D) -> Transform3D: return parks * p) if n is Pantry.Crate else []])
 			n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # drawn exactly where it is put, every frame
 	var back := pose.affine_inverse()
 	for it in kitchen.items:
 		var parked := it.global_transform
 		parked = back * parked
-		if it is TravelGear or it is Hung:                  # they say themselves where they are, see travel/gear.gd
+		if it is TravelGear or it is Hung or it is Trug and it.hooked:                  # they say themselves where they are, see travel/gear.gd
 			continue
 		if it.holders.is_empty() and _aboard(parked.origin):
 			out.append([it, parked])
 			it.on_the_road = true
 			it.settle()
 	return out
+
+
+## From now on it stands there: the storage beside the kitchen. `all`: also what lies on it goes along, or that is somebody else's to say
+func put_aside(to: Transform3D, all: bool) -> void:
+	if stand != Transform3D.IDENTITY:
+		return
+	if _rides.is_empty():
+		_rides = _riders(Transform3D.IDENTITY)
+		if not all:
+			_rides = _rides.filter(func(r: Array) -> bool:
+				if r[0] is Item:
+					r[0].on_the_road = false
+				return not r[0] is Item)
+	stand = to
+	_rail = Paint.part(Papers.MODEL, "Rail")                 # its wood stays on it, the slips go to the new counter
+	_rail.material_override = Paint.mat("res://evening/art/rail.png")
+	cart.add_child(_rail)
+	_rail.global_transform = cart.global_transform * OpenCart.PARKED.affine_inverse() * Transform3D(Basis(), Evening.RAIL)
+	if evening():
+		evening().rail.visible = false
+	carry(to)
+	for it in kitchen.items:
+		if _aboard(it.home.origin):
+			it.home = to * it.home
+	for p: Array in kitchen._laid:
+		if _aboard(p[2].origin):
+			p[2] = to * p[2]
+	_fixed()
+	var tail := to * Vector3(TAIL_AT.x, 0, TAIL_AT.y)
+	_tail.at = Vector2(tail.x, tail.z)
+	_tail.turn = PI * 0.5 + to.basis.get_euler().y
+	_tail.transform = Transform3D(Basis(Vector3.UP, _tail.turn), Vector3(_tail.at.x, 0, _tail.at.y))
+	_stuff = -1
+	_look_in = 0.0
+
+
+## all that lie in a rest say themselves where: the first ones on the storage, the others on the kitchen cart
+func _knives_home() -> void:
+	for it: Item in kitchen.items:
+		if ToolRest.belongs(it):
+			it.home = ToolRest.home_of(it)
+			for p: Array in kitchen._laid:
+				if p[1] == it.id:
+					p[2] = it.home
+
+
+## rest and tray belong where the first cart stands now
+func _fixed() -> void:
+	var counter := _pieces()
+	for piece: String in FIXED:
+		if counter.here(piece) and _aboard(stand.affine_inverse() * (counter.line(piece).at as Transform3D).origin):
+			counter._first[piece] = counter.line(piece).at
+			if piece == "rest":
+				ToolRest.stand = counter.line(piece).at
+
+
+## and back to where a journey begins: it is over, or somebody tells us how things really are
+func comes_back() -> void:
+	if stand == Transform3D.IDENTITY and not rolls():
+		return
+	if _rides.is_empty():
+		_rides = _riders(stand)
+	stand = Transform3D.IDENTITY
+	carry(stand)
+	_fixed()
+	if _rail:
+		_rail.queue_free()
+		_rail = null
+	if evening():
+		evening().rail.visible = true
+	var t := kitchen.tables[0]
+	t.at = Vector2(OpenCart.PARKED.origin.x, OpenCart.PARKED.origin.z)
+	t.half = OpenCart.HALF
+	_tail.at = TAIL_AT
+	_tail.turn = PI * 0.5
+	_tail.transform = Transform3D(Basis(Vector3.UP, _tail.turn), Vector3(_tail.at.x, 0, _tail.at.y))
+	_front(OpenCart.EDGE)
+	_light(LAMPS)
+	for i in range(2, _hung.size()):
+		_hooks()[i].transform = NOWHERE
+
+
+## The food cart is the counter now. What belongs to it is there as in the endless game, with its lanterns and the rail
+func has_kitchen() -> void:
+	for n in _hidden:
+		n.visible = true
+	for c in _asleep:
+		c.disabled = false
+	_front(INF)
+	for i in range(2, _hung.size()):                         # two more baskets hang on its posts, the first two stay on the storage
+		_hooks()[i].transform = _hung[i - 2]
+	if evening():
+		evening().rail.visible = true
+	_light(Clearing.LAMPS)
+	var back := stand.affine_inverse()
+	for n in kitchen.find_children("*", "HungBook", true, false):
+		n.global_transform = back * n.global_transform
+	var slate := kitchen.get_node_or_null("Slate") as Node3D
+	if slate:
+		slate.transform = _slate
+	var counter := _pieces()
+	for l: Array in [["pot", _firsts.get("pot")], ["rest_2", Places.on_counter("rest")]]:      # it brings knives of its own, the others stay on the storage
+		if _firsts.has(l[0]) and counter.here(l[0]):
+			counter.put(l[0], l[1])
+			counter._first[l[0]] = l[1]
+	for p: Array in KitchenComes.brings(_laid):
+		var it := kitchen.thing(p[1])
+		if it == null:
+			it = kitchen.make(p[0], p[1], p[2])
+			it.shelve(ToolRest.belongs(it))
+			kitchen._laid.append(p)
+		it.home = p[2]
+	for p: Array in _laid:                                   # bowls and jug belong on this counter from now on, wherever they lie. The first board stays with the storage: this cart has its own
+		var it := kitchen.thing(p[1])
+		if it and p[0] != "board" and it.home.origin.y > 0.9 and absf(p[2].origin.x) < Kitchen.TABLE.x and absf(p[2].origin.z) < Kitchen.TABLE.y:
+			it.home = p[2]
+	_knives_home()
+	var e := evening()
+	if e and is_instance_valid(e.purse.jar):
+		e.purse.jar.home = Places.on_counter("jar")
+
+
+var _rail: Node3D
 
 
 static func _aboard(p: Vector3) -> bool:
@@ -507,9 +686,9 @@ func stuff() -> int:
 func _places() -> Array[Transform3D]:
 	var out: Array[Transform3D] = []
 	for p in cart.places():
-		out.append(cart.transform * p)
+		out.append(stand * OpenCart.PARKED * p)
 	if shelved():
-		out.append_array(JourneyRoof.places())
+		out.append_array(JourneyRoof.places().map(func(p: Transform3D) -> Transform3D: return stand * p))
 	return out
 
 
@@ -593,13 +772,21 @@ func hooped() -> bool:
 
 ## what rain doesn't reach
 func dry() -> Array:
-	return [Vector4.ZERO, JourneyRoof.DRY if covered() and not rolls() else Vector4.ZERO]
+	if not covered() or rolls():
+		return [Vector4.ZERO, Vector4.ZERO]
+	var d := JourneyRoof.DRY
+	if stand != Transform3D.IDENTITY:                        # turned by a quarter
+		var m := stand * Vector3(d.x, 0, d.y)
+		d = Vector4(m.x, m.z, d.w, d.z)
+	return [Vector4(0, 0, 2.2, 1.0) if kitchen_cart and kitchen_cart.stage == KitchenComes.DONE else Vector4.ZERO, d]
 
 
 ## What the next traveler has on its back. The roof as soon as one has been rained on, and until then a place stays free for it
 func next_gift(g: Gifts) -> String:
 	if roof == NONE and JourneyRain.known(Day.number, Day.hour):
 		return "roof" if g.slot_of("roof") < 0 else ""
+	if roof == DONE and kitchen_cart.stage == KitchenComes.NONE and "kitchen" not in g.owned and g.slot_of("kitchen") < 0 and (kitchen.get_node("Stable") as Stable).visit == null:
+		return "kitchen"
 	if g.slots.slice(0, Gifts.BY_ROAD).any(func(s: Dictionary) -> bool: return not s.is_empty()):
 		return ""
 	for id: String in ["cushions", "sack_8", "mittens"]:
@@ -784,11 +971,12 @@ func _raise() -> void:
 		return
 	if _roof == null:
 		_roof = JourneyRoof.new()
+		_roof.transform = stand
 		add_child(_roof)
 	_roof.wears(stands, hung)
 	_roof.pull(pulled)
 	var slate := kitchen.get_node_or_null("Slate") as Node3D
-	if slate and not rolls():                                # the shelf stands before its old place
+	if slate and not rolls() and stand == Transform3D.IDENTITY:                                # the shelf stands before its old place
 		slate.position.z = SLATE.z - (0.52 if shelved() else 0.0)
 	if hooped():                                             # over your head, so that nothing on the table is in its way
 		_cloth = StaticBody3D.new()
@@ -843,7 +1031,7 @@ func _stands(n: int) -> Dictionary:
 		return {stands = _places()[n]}
 	n = ground.get(what, n - room())
 	var p := WAITS - Vector2(0.42 * (n % 4), 0.42 * (n / 4))
-	return {under = 0, stands = Transform3D(Basis(Vector3.UP, 0.12 * sin(n * 2.1 + 1.0)), Vector3(p.x, Clearing.high(p), p.y))}
+	return {under = 0, stands = stand * Transform3D(Basis(Vector3.UP, 0.12 * sin(n * 2.1 + 1.0)), Vector3(p.x, Clearing.high(p), p.y))}
 
 
 func _who_waits() -> void:

@@ -17,7 +17,8 @@ const LEAN := 0.61087                        # and so far a blade lies over, on 
 const FRONT := Vector2(0.0235, -0.225)       # height and depth of its lower end
 const BUTT := 0.020                          # so far up from there lies the end of a handle
 ## A notch for each tool, from the board on. x: where its edge stands, across the rest. butt, edge: how far the end of its handle and
-## its edge are from its own middle. thick: half its blade. number: which one lies there, -1 the one the table was laid with. on: which rest, 0 the cart's
+## its edge are from its own middle. thick: half its blade. number: which one lies there, -1 the one the table was laid with. on: which rest, 0 the cart's.
+## cart: these come with the kitchen cart of a journey, on a rest of its own, see journey/; the open cart has the others, all in one. extra: only there
 const PLACES := [
 	{kind = "knife", number = -1, x = 0.149, butt = 0.088, edge = 0.0408, thick = 0.0028},      # four of the same: every cook has one
 	{kind = "knife", number = 6003, x = 0.110, butt = 0.088, edge = 0.0408, thick = 0.0028},
@@ -25,8 +26,10 @@ const PLACES := [
 	{on = 1, kind = "knife", number = 6005, x = 0.032, butt = 0.088, edge = 0.0408, thick = 0.0028},
 	{kind = "long_knife", number = 6002, x = -0.017, butt = 0.090, edge = 0.0267, thick = 0.0022},
 	{kind = "cleaver", number = 6001, x = -0.055, butt = 0.1045, edge = 0.0808, thick = 0.0040},
-	{on = 1, kind = "long_knife", number = 6007, x = -0.017, butt = 0.090, edge = 0.0267, thick = 0.0022},
-	{on = 1, kind = "cleaver", number = 6006, x = -0.055, butt = 0.1045, edge = 0.0808, thick = 0.0040},
+	{on = 1, cart = true, kind = "long_knife", number = 6007, x = -0.017, butt = 0.090, edge = 0.0267, thick = 0.0022},
+	{on = 1, cart = true, kind = "cleaver", number = 6006, x = -0.055, butt = 0.1045, edge = 0.0808, thick = 0.0040},
+	{on = 1, cart = true, extra = true, kind = "knife", number = 6008, x = 0.071, butt = 0.088, edge = 0.0408, thick = 0.0028},
+	{on = 1, cart = true, extra = true, kind = "knife", number = 6009, x = 0.032, butt = 0.088, edge = 0.0408, thick = 0.0028},
 ]
 const NAMES := ["rest", "rest_2"]            # what they are called in Places.COUNTER and in moves/
 const BIG := 450.0e-6                        # cubic metres: a part with a bone in it this big is work for the cleaver
@@ -54,17 +57,30 @@ static func _stand(on: int) -> Transform3D:
 
 ## the places that are there
 static func _places() -> Array:
-	return PLACES if two() else PLACES.filter(func(p: Dictionary) -> bool: return p.number != 6006 and p.number != 6007)
+	return PLACES.filter(func(p: Dictionary) -> bool: return not p.has("extra") and (two() or not p.has("cart")))
+
+
+## what comes with the kitchen cart of a journey, on a rest that stands `there`: [kind, number, where it lies]
+static func brought(there: Transform3D) -> Array[Array]:
+	var out: Array[Array] = []
+	for p: Dictionary in PLACES:
+		if p.has("cart"):
+			out.append([p.kind, p.number, _on_rest(there, p)])
+	return out
 
 
 ## on which rest this one belongs. The open cart of a journey has only the first, with all four knives in it
 static func _on(p: Dictionary) -> int:
-	return p.get("on", 0) if two() and not Journey.on else 0
+	return 0 if not two() else int(p.has("cart")) if Journey.on else p.get("on", 0)
 
 
 ## where the tool of this notch lies, in the world
 static func _in_notch(p: Dictionary) -> Transform3D:
-	var plank := _stand(_on(p)) * Transform3D(Basis(Vector3.RIGHT, -SLOPE), Vector3(0, FRONT.x, FRONT.y))
+	return _on_rest(_stand(_on(p)), p)
+
+
+static func _on_rest(there: Transform3D, p: Dictionary) -> Transform3D:
+	var plank := there * Transform3D(Basis(Vector3.RIGHT, -SLOPE), Vector3(0, FRONT.x, FRONT.y))
 	var back := Vector3(-cos(LEAN), sin(LEAN), 0.0)                                      # from its edge to its back
 	var face := Vector3(sin(LEAN), cos(LEAN), 0.0)                                       # the side one sees, turned to the board
 	return plank * Transform3D(Basis(-face, back, Vector3.FORWARD), Vector3(p.x, 0.0, BUTT + p.butt) + face * p.thick + back * p.edge)

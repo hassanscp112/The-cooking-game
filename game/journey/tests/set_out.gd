@@ -56,6 +56,8 @@ func _sets_out() -> void:
 	check("the knives, the salt and the bowls all came along", [11, 6001, 6003, 6004, 6005, 39712, 39713, 29, 30].all(func(id: int) -> bool: return k.thing(id) != null))
 	var floating: Array = k.items.filter(func(it: Item) -> bool:
 		return it.id < 40000 and it.kind != "cauldron" and it.global_position.y > 0.6 and k.table_at(Vector2(it.global_position.x, it.global_position.z)) == null and not it.kind in ["trug", "lantern", "ladle"])
+	var fell := k.items.filter(func(it: Item) -> bool: return it is Food and it.global_position.y < 0.6 and not it.shelved)
+	check("and no food lies on the ground", fell.is_empty(), fell.map(func(it: Item) -> Array: return [it.kind, it.id, it.global_position]))
 	check("nothing hangs where a table was", floating.is_empty(), floating.map(func(it: Item) -> Array: return [it.kind, it.id, it.global_position]))
 	var fallen: Array = k.items.filter(func(it: Item) -> bool: return it.kind in ["lamb", "tail_fat", "meat", "carrot", "onion", "mushroom"] and not it.shelved and it.global_position.y < 0.6)
 	check("no food lies on the ground", fallen.is_empty(), fallen.map(func(it: Item) -> Array: return [it.kind, it.id, it.global_position]))

@@ -40,6 +40,7 @@ static var _shapes := {}
 static func shapes() -> Dictionary:
 	if _shapes.is_empty():
 		_shapes = (load("res://evening/art/gifts.json") as JSON).data
+		_shapes["Kitchen"] = KitchenComes.FOR_SALE           # a whole cart, see journey/kitchen_comes.gd
 		_shapes["Roof"] = JourneyRoof.KIT                    # hoops and cloth, see journey/roof.gd
 	return _shapes
 
@@ -105,7 +106,10 @@ static func spot(i: int) -> Transform3D:
 
 ## where the one in this place stands: the roof of the journey right beside its cart
 func at(i: int) -> Transform3D:
-	return Journey.roof_stands() if slots[i].get("id", "") == "roof" else spot(i)
+	match slots[i].get("id", ""):
+		"roof": return Journey.roof_stands()
+		"kitchen": return KitchenComes.for_sale()
+	return spot(i)
 
 
 ## where it is set up, on the ground or on a table
@@ -220,6 +224,8 @@ func lay(id: String) -> void:
 		return
 	var at := at(i)
 	slots[i].how = "waits"
+	if id == "kitchen":
+		_cart().stands_for_sale()
 	_shown[i].node.visible = true
 	_shown[i].node.global_transform = at
 	_stands_there(i)
@@ -243,6 +249,8 @@ func _process(dt: float) -> void:
 	for i in slots.size():
 		if slots[i].is_empty():
 			continue
+		if slots[i].id == "kitchen":
+			_on_its_shelf(i)
 		match slots[i].how:
 			"comes":
 				_on_its_back(i, dt)
@@ -266,6 +274,14 @@ func _on_its_back(i: int, dt: float) -> void:
 		lay(s.id)
 
 
+## bowl and sign ride on a small shelf at the side of the kitchen cart, from the moment one sees it come
+func _on_its_shelf(i: int) -> void:
+	var c := _cart()
+	_shown[i].node.visible = c != null and c.cart != null
+	if _shown[i].node.visible:
+		_shown[i].node.global_transform = KitchenComes.shelf_at(c.cart.global_transform)
+
+
 # ------------------------------------------------------------ what one sees
 
 func look_of(i: int) -> String:
@@ -279,6 +295,15 @@ func _show(i: int) -> void:
 	add_child(n)
 	n.global_transform = at(i)
 	n.visible = slots[i].how != "comes"
+	if look == "Kitchen":                                    # the cart is there already, only bowl and sign are ours, and the shelf they stand on
+		_shown[i] = {node = n, skin = KitchenComes.shelf(), rope = Node3D.new()}
+		n.add_child(_shown[i].skin)
+		n.add_child(_shown[i].rope)
+		if slots[i].how == "waits" and _cart():                # (a saved evening: it hears of it from the journey as well)
+			_cart().stands_for_sale()
+		_bowl_and_sign(i)
+		_on_its_shelf(i)
+		return
 	if look == "Roof":
 		n.set_meta("straight", true)                         # so wide that it is set down as it hangs on the back, see Traveler._deliver()
 	var m := JourneyRoof.kit() if look == "Roof" else Paint.part(MODEL, look)
@@ -318,7 +343,7 @@ func _bowl_and_sign(i: int) -> void:
 	board.material_override = mat
 	post.add_child(board)
 	for m: GeometryInstance3D in [bowl, post, board].filter(func(x: Variant) -> bool: return x != null):        # from the cart one sees a bundle, and not what it costs
-		m.visibility_range_end = 11.0
+		m.visibility_range_end = 11.0 if look != "Kitchen" else 40.0
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_shown[i].merge({post = post, img = img, tex = tex}, true)
 	if bowl:
@@ -328,6 +353,8 @@ func _bowl_and_sign(i: int) -> void:
 ## the sign stands beside the bowl, on the bundle or in the ground
 static func _sign_at(look: String) -> Vector3:
 	var s: Dictionary = shapes()[look]
+	if s.has("sign"):
+		return Vector3(s.sign[0], s.sign[1], s.sign[2])
 	if s.bowl[1] < 0.02:
 		return Vector3(s.bowl[0] + 0.02, 0.0, s.bowl[2] + 0.13)
 	return Vector3(s.bowl[0] + 0.02, s.bowl[1] - 0.01, s.bowl[2] + 0.125)
@@ -335,7 +362,7 @@ static func _sign_at(look: String) -> Vector3:
 
 func _left_text(i: int) -> String:
 	var left := left(i)
-	return str(left) if left > 0 else ""
+	return str(left) if left > 0 else "0" if slots[i].id == "kitchen" else ""      # nothing: a knife is burned in, for its rope. A cart has none
 
 
 ## coins that are still missing
@@ -345,7 +372,8 @@ func left(i: int) -> int:
 
 ## from now on one can bump into it and point at it
 func _stands_there(i: int) -> void:
-	_bowl_and_sign(i)
+	if not _shown[i].has("post"):
+		_bowl_and_sign(i)
 	var v: Dictionary = _shown[i]
 	var s: Dictionary = shapes()[look_of(i)]
 	var b := Parcel.new()
@@ -487,6 +515,18 @@ func _paid(i: int, all: int, jar: int, n: int) -> void:
 	evening.purse.pay(n, bowl_at(i) + Vector3.UP * 0.03, jar)
 	_write(i)
 	_tell_bowls()
+	if left(i) == 0 and slots[i].id == "kitchen":            # it has no rope to cut: from now on it is ours
+		var node: Node3D = _shown[i].node
+		kitchen.blocks.erase(_shown[i].get("block"))
+		_give_away(i, "kitchen")
+		_cart().sold(node)                                    # with the coins in it, until the trader has taken it along
+		node.tree_exited.connect(func() -> void:
+			if is_inside_tree():
+				_tell_bowls())
+
+
+func _cart() -> KitchenComes:
+	return (kitchen.get_node("Journey") as Journey).kitchen_cart
 
 
 func _write(i: int) -> void:
