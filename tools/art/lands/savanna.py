@@ -123,7 +123,7 @@ lies_near = np.dstack([np.clip(np.maximum(way_ - crown, bare * .72) + .35 * unde
 tallness = np.clip(.80 + .45 * noise(q, 44, 62, 3) + .20 * noise(q, 9, 63, 2) - .62 * step(.16, .46, lawn), .34, 1.)
 free = step(1.9, 3.4, d + .5 * noise(q, 2.4, 64, 2)) * (1 - .92 * step(.25, .75, bare)) * step(27, 33, rp) * step(4.4, 7.5, dr) * (1 - .80 * under) * step(2.7, 4.2, rh)
 tallness = tallness * free + 1.0 * step(30, 34, rp) * step(44, 36, rp) * free * .25
-tallness = np.maximum(tallness, .40 * np.exp(-(d / .40) ** 2) * step(-.10, .30, noise(q, 7, 58, 2)))
+tallness = np.maximum(tallness, .66 * np.exp(-(d / .55) ** 2) * step(-.22, .10, noise(q, 7, 58, 2)))
 red = np.clip(.42 + .75 * noise(q, 38, 65, 3), 0, 1)
 grows = np.dstack([np.clip(tallness, 0, 1), red, np.clip(lush * 1.1, 0, 1)])
 land.picture('near_grows.png', (grows * 255 + .5).astype(np.uint8))
@@ -187,7 +187,8 @@ def far_picture(v, n, t, lv, ln, luv, lc, lt, turn=.5):
     sizes.append(big)
 
 
-KINDS = [(501, 9.6, 15.5, .33, 4, 21, .22, .10), (502, 7.4, 11.0, .25, 3, 16, .30, .14), (503, 11.8, 14.0, .36, 4, 20, .34, .12), (504, 5.2, 7.4, .17, 3, 11, .22, .0)]
+# the last number: how far some pieces of the roof hang lower. Little, or from afar they make a bar across the trunk, and that is a cross
+KINDS = [(501, 9.6, 15.5, .33, 4, 21, .22, .05), (502, 7.4, 11.0, .25, 3, 16, .30, .05), (503, 11.8, 14.0, .36, 4, 20, .34, .05), (504, 5.2, 7.4, .17, 3, 11, .22, .0)]
 for i, (seed, tall, wide, trunk, limbs, pads, fork, tiers) in enumerate(KINDS):
     fine, main, spots = things.acacia(seed, tall, wide, [box(j, 0) for j in range(4)], trunk, limbs, pads, fork, tiers)
     for j, ((v, n, t, uv), (lv, ln, luv, lc, lt)) in enumerate(fine):
@@ -224,6 +225,7 @@ hero = np.array([(27, 12, 0), (-46, 4, 2), (-122, -78, 0), (-116, -10, 1), (-150
 open_ = step(6, 14, d) * step(34, 46, rp) * step(8, 12, dr) * step(24, 34, rk) * step(16, 26, rh)
 some = strew(NEAR - 16, 17., np.clip(.10 + .55 * step(.05, .45, noise(q, 95, 81, 3)), 0, 1) * open_, 12, 1.1)
 some = some[np.linalg.norm(some[:, None] - hero[None, :, :2], axis=-1).min(1) > 17]
+some = some[np.linalg.norm(some - [-210, -72], axis=1) > 45]   # seen from the waterhole the roof of one stood before the trunk of the other
 some = some[~((np.abs(some[:, 0] + 90) < 80) & (some[:, 1] > 0) & (some[:, 1] < 120) & (g.random(len(some)) < .75))]        # room for the last light, and for a camp by the way
 places = np.concatenate([hero[:, :2], some])
 kind = np.concatenate([hero[:, 2].astype(int), g.choice(4, len(some), p=[.24, .30, .16, .30])])
@@ -378,6 +380,7 @@ stamp(top_far, far, FAR, fp, fs * sizes[fk] * .5, fs * sizes[fk] * .8)
 reach = np.maximum(away - 60, 40)
 near_tol = np.clip(.022 + .0036 * np.maximum(d - 3, 0), .022, .20)      # the grass asks the table itself how high it is, so the ground may not lie far off
 near_tol = np.where(rp < 36, np.minimum(near_tol, .05), near_tol)
+near_tol = np.where((rp > 12) & (rp < 27), .010, near_tol)            # the shore: a coarse one ends the water in straight lines
 land.ground(far, near, .0068 * reach * np.where(z > 500, 1.6, 1) * np.where(e > 120, 4, 1), near_tol, pieces=(6, 4))
 say('triangles', land.tris['near'], land.tris['far'])
 land.pictures(far, near, lies_far, lies_near, top_far, top_near)

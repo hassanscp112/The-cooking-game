@@ -32,7 +32,7 @@ const LOOK := {
 		straw = {shader = "res://lands/savanna/straw.gdshader", gold = Vector3(0.86, 0.85, 0.80)},
 		water = {shader = "water", deep = Vector3(0.10, 0.10, 0.075), shoal = Vector3(0.24, 0.20, 0.14), waves = 0.012, bed = 4.0, bed_tint = Vector3(0.62, 0.56, 0.48)},
 		far_trees = {shader = "sprite", picture = "trees.png", mirrored = true, first = Vector3(0.150, 0.125, 0.100), third = Vector3(0.165, 0.135, 0.100), second = Vector3(0.350, 0.360, 0.185)},
-		far_baobabs = {shader = "sprite", picture = "trees.png", first = Vector3(0.33, 0.275, 0.245), third = Vector3(0.35, 0.29, 0.25), second = Vector3(0.31, 0.26, 0.20)},
+		far_baobabs = {shader = "sprite", picture = "trees.png", first = Vector3(0.27, 0.225, 0.200), third = Vector3(0.29, 0.240, 0.205), second = Vector3(0.24, 0.20, 0.155)},
 	},
 	hours = [
 		{at = 0.0, air = Vector3(0.095, 0.125, 0.165), glow = Vector3(0.03, 0.05, 0.07), top = Vector3(0.020, 0.036, 0.070), cloud = Vector3(0.14, 0.18, 0.23), under = Vector3(0.06, 0.085, 0.12), up = Vector3(0.21, 0.29, 0.37), down = Vector3(0.12, 0.14, 0.16), sun = Vector3(0.28, 0.38, 0.48), stars = 1.0, far = 1900.0, mist = 0.15},
