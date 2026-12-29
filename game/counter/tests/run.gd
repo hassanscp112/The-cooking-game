@@ -78,7 +78,7 @@ func _reach() -> void:
 			if t.gap(p) > 0.03 and not a.name in ["ladle", "pan_turner", "frypan", "trug"]:
 				out.append([a.name, t.spot, t.gap(p)])
 		least[a.who] = minf(least.get(a.who, INF), near)
-		if near > REACH and near == least[a.who] and not str(a.name).begins_with("Evening") and not a.name in ["carrot", "meat", "carry_tray", "trug"]:      # a tray is taken by its two ends, the baskets hang outside at the end
+		if near > REACH and near == least[a.who] and not str(a.name).begins_with("Evening") and not a.name in ["carrot", "meat", "carry_tray", "trug"]:      # a tray hangs over the edge by its handles, the baskets hang outside at the end
 			far.append([a.name, t.spot, near, a.who])
 	far = far.filter(func(l: Array) -> bool: return least[l[3]] > REACH)
 	check("an arm gets to everything", far.is_empty(), far)

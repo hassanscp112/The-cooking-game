@@ -53,6 +53,22 @@ func moved_to(at: Transform3D) -> void:
 	turn_to()
 
 
+## everything it is about turned round the middle: that from which it is measured has turned the other way
+func turned_by(b: Basis) -> void:
+	x = Transform3D(b, Vector3.ZERO) * x
+	v = b * v
+	w = b * w
+	_a = b * _a
+	_aw = b * _aw
+	_g = Transform3D(b, Vector3.ZERO) * _g
+	_gv = b * _gv
+	_gw = b * _gw
+	_e = b * _e
+	_ev = b * _ev
+	_r = b * _r
+	_rv = b * _rv
+
+
 ## it goes on as before, only no faster down than this, metres a second
 func sinks_no_more(most: float) -> void:
 	v.y = maxf(v.y, -most)
