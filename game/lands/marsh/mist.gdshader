@@ -29,7 +29,7 @@ void fragment() {
 	float n = textureLod(drifting, vec2(UV.x * 0.55 + luck * 7.0 + t, y * 0.10 + luck * 3.0), 0.0).r * 0.65 + textureLod(drifting, vec2(UV.x * 1.7 + luck * 13.0 + t * 1.8, y * 0.35 - t), 0.0).r * 0.35;
 	float top = smoothstep(0.32, 0.72, n) * (1.0 - x * x);
 	float a = smoothstep(top, top * 0.25, y) * smoothstep(0.0, 0.25, top) * much;
-	a *= smoothstep(3.0, 26.0, far);
+	a *= smoothstep(8.0, 40.0, far) * smoothstep(0.0, 0.34, y);       // thin at the water, or it ends there in a hard line
 	a = floor(a * 6.0 + rnd(FRAGCOORD.xy)) / 6.0 * 0.80;       // its edge is grainy like everything here, never a soft smear
 	if (a < 0.02) {
 		discard;

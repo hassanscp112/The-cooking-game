@@ -19,6 +19,15 @@ from plants import Cards
 T0 = time.time()
 say = lambda *a: print('%5.1f s' % (time.time() - T0), *a, flush=True)
 land = Land('marsh')
+extent, shape_ = {}, land.shape
+
+
+def shape(name, v, *rest, **more):
+    extent[name] = float(np.linalg.norm(v, axis=1).max())
+    shape_(name, v, *rest, **more)
+
+
+land.shape = shape
 which = marsh_tiles.make(land)
 say('stuffs', which)
 
@@ -337,5 +346,11 @@ land.told['water'] = 0.
 land.told['line'] = np.round(np.column_stack([WAY[:, 0], at(walk, WAY, NEAR), WAY[:, 1]]), 2).tolist()
 for name, (a_, b_) in dict(hall=HALL, plaza=(16, 4), lake=(-60, 0)).items():
     land.told['spots'][name] = [a_, float(at(walk, np.array([[a_, b_]], float), NEAR)[0]), b_]
+for c_, r_ in zip(land.crowds, land.rows):                      # how far each square reaches: by the true size of what stands there, or a hall is gone as soon as its middle lies behind one
+    if c_['cell']:
+        big_ = np.sqrt((r_[:, [0, 4, 8]] ** 2 + r_[:, [1, 5, 9]] ** 2 + r_[:, [2, 6, 10]] ** 2).max())
+        ext = max([extent[n_] for l_ in c_['lods'] for n_ in l_ if n_ != 'sprite'] + [0])
+        for one in c_['cells']:
+            one[3] = round(one[3] + max(ext - 2, 0) * float(big_), 1)
 land.save(walk)
 say('done')
