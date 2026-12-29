@@ -19,8 +19,8 @@ var _past := false                 # you turned further than to it
 var _behind := {}                  # what you would point at if it weren't there
 
 
-static func is_one(it: Item) -> bool:
-	return it != null and it.card.has("left")
+static func is_one(it: Variant) -> bool:                      # what a hand works on may be gone already: flour that has become a dough
+	return is_instance_valid(it) and it.card.has("left")
 
 
 ## the one in your hand, or null
