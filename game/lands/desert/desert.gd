@@ -17,6 +17,8 @@ func _ready() -> void:
 		land.mat("rock").set_shader_parameter("seep", Vector4(pool.z, 15.0, 7.0, 1.0))
 		land.mat("pool").set_shader_parameter("wall", pool.x + 7.5)
 	land.mat("near").set_shader_parameter("hollow", Vector3(137.0, -60.0, 30.0))
+	if RenderingServer.get_video_adapter_name().containsn("llvmpipe"):
+		land.mat("near").set_shader_parameter("by_hand", true)
 
 
 func hour(_now: Dictionary) -> void:

@@ -20,7 +20,22 @@ uniform float damp_green = 13.0;                             // what grows on we
 uniform vec3 hollow = vec3(1e6, 0.0, 0.0);                      // where the gorge is: x from here on, z from, z to
 uniform float snakes = 0.0;                                   // how much sand the wind drives over the ground in thin snakes
 uniform float plain = 0.0;
+uniform bool by_hand = false;                                 // a computer without a graphics card mixes pictures in whole steps, and a small shadow gets stairs
 varying vec3 at;
+
+float shade_of(ivec2 c) {
+	return dot(texelFetch(shade_near_a, c, 0), hours_a) + dot(texelFetch(shade_near_b, c, 0), hours_b);
+}
+
+/// sun_free of light.gdshaderinc, for the ground by one's feet
+float free_here() {
+	vec2 g = (at.xz / NEAR_WIDE + 0.5) * vec2(textureSize(shade_near_a, 0)) - 0.5;
+	ivec2 c = ivec2(floor(g));
+	vec2 k = fract(g);
+	float s = mix(mix(shade_of(c), shade_of(c + ivec2(1, 0)), k.x), mix(shade_of(c + ivec2(0, 1)), shade_of(c + ivec2(1, 1)), k.x), k.y);
+	s = s * s * SHADE_MOST;
+	return 1.0 - smoothstep(0.0, 0.18 + 0.10 * s, s);
+}
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -102,6 +117,9 @@ void fragment() {
 	}
 	col = mix(col, vec3(0.42), plain);
 	float free = sun_free(at, 0.0);
+	if (by_hand && far < 40.0 && max(abs(at.x), abs(at.z)) < 250.0) {
+		free = free_here();
+	}
 	vec3 glow = vec3(1.0, 0.68, 0.49) * (sky_up * 0.85 + sun_light * 0.75 * smoothstep(0.05, 0.65, sun_to.y)) * smoothstep(0.62, 0.36, f.b) * smoothstep(hollow.x - 1.0, hollow.x + 1.0, at.x) * step(hollow.y, at.z) * step(at.z, hollow.z) * 0.62;      // from wall to wall down into the gorge
 	col *= from_sky(face) * f.b + glow + from_sun(face, free) + from_fire(at, face);
 	if (snakes > 0.0 && far < 260.0) {
