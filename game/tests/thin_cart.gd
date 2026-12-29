@@ -6,8 +6,8 @@ extends Node3D
 const PAST := {"bent arms": 0.28, "straight arm": 0.40, "leaning a little": 0.55, "leaning far": 0.68}
 const FIST := 0.045
 const STEP := 0.04
-const POSTS := 1.45                     # beyond it one reaches round a post, and the slate stands there
 
+var posts := 0.0                        # beyond it one reaches round a post, and the slate stands there
 var bad := 0
 var missed := 0
 var behind: Array[Vector2] = []
@@ -23,15 +23,16 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	var i := ThinCart.info()
 	var half := Vector2(i.half[0], i.half[1])
+	posts = float(i.posts[3][0]) - float(i.post) / 2 - 0.01
 	print("the counter: %.2f x %.2f m, %.2f high; solid shapes: %d for the counter, %d for the rest" % [half.x * 2, half.y * 2, i.top, counter.get_child_count(), rest.get_child_count()])
 	for side: String in ["the cook's side", "the travelers' side", "the nearest side"]:
 		var line := "from %s:" % side
 		for how: String in PAST:
 			line += "  %s %d %%" % [how, roundi(100.0 * _share(side, PAST[how], half, i.top))]
 		print(line)
-	_say("between the posts every place is within a straight arm of the nearest side", missed == 0)
+	_say("between the posts every place is within a light lean of the nearest side", missed == 0)
 	print("out of reach even with a little leaning: ", behind)
-	_say("those are only between the two posts at the shafts, where the slate stands", behind.all(func(p: Vector2) -> bool: return p.x < -POSTS and absf(p.y) < float(i.posts[1][1])))
+	_say("those are only between the two posts at the shafts, where the slate stands", behind.all(func(p: Vector2) -> bool: return p.x < -posts and absf(p.y) < float(i.posts[1][1])))
 	_say("nothing of the cart is lower than 1.95 m over the place where a cook stands", _head_room(half) > 1.95)
 	for n: String in ["Wheel_Big_Back", "Wheel_Small_Back", "Cart_Body"]:
 		var box := Paint.mesh(ThinCart.PIECES, n).get_aabb()
@@ -65,9 +66,9 @@ func _share(side: String, past: float, half: Vector2, top: float) -> float:
 					if side == "the nearest side" and s > 0.0:
 						if _comes_from_end(Vector3(x, top + FIST + 0.01, z), past, half):
 							got += 1
-						elif past == PAST["straight arm"] and absf(x) < POSTS:
+						elif past == PAST["leaning a little"] and absf(x) < posts:
 							missed += 1
-						elif past == PAST["leaning a little"]:
+						if past == PAST["leaning a little"] and not _comes_from_end(Vector3(x, top + FIST + 0.01, z), past, half):
 							behind.append(Vector2(x, z).snapped(Vector2(0.01, 0.01)))
 			z += STEP
 		x += STEP

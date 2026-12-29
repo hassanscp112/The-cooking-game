@@ -446,7 +446,7 @@ def hanging():
                 leaf(p, o, v3(math.cos(b), math.sin(b), -.55), v3(math.cos(b) * .5, math.sin(b) * .5, 1), RNG.uniform(.040, .058), RNG.uniform(.022, .032), col)
     # four lanterns under the long beams
     zb = C['post_top'] + .002
-    for i, (lx, sy) in enumerate(((-.78, -1), (.78, -1), (-.78, 1), (.78, 1))):
+    for i, (lx, sy) in enumerate(((-C['lamp_x'], -1), (C['lamp_x'], -1), (-C['lamp_x'], 1), (C['lamp_x'], 1))):
         nm = f'Slot_Lantern_{i + 1}'
         slots[nm] = (lx, sy * py, zb)
         lantern(f'Lantern_{i + 1}', slots[nm])
@@ -523,12 +523,13 @@ LONGER = .070                                              # the pan's handle, a
 def build(bays):
     parts.clear()
     slots.clear()
-    if C['cart'] == 'thin':              # only the places: its gear is the game's own, and the lanterns are the ones that are painted already
+    if C['cart'] != 'wide':              # only the places: its gear is the game's own, and the lanterns are the ones that are painted already
         for k, (a, b) in bays.items():
             slots['Slot_Bay_' + k] = ((a + b) / 2, 0, C['counter_h'])
-        for i, (lx, sy) in enumerate(((-.78, -1), (.78, -1), (-.78, 1), (.78, 1))):
+        for i, (lx, sy) in enumerate(((-C['lamp_x'], -1), (C['lamp_x'], -1), (-C['lamp_x'], 1), (C['lamp_x'], 1))):
             slots[f'Slot_Lantern_{i + 1}'] = (lx, sy * C['post_y'], C['post_top'] + .002 - .120)
-        for k, x in (('Left', -.33), ('Right', .12)):
+        l, r = C['stud_l'], C['stud_r']
+        for k, x in (('Left', .75 * l + .25 * r), ('Right', .25 * l + .75 * r)) if C['mid_stud'] else (('Left', -.33), ('Right', .12)):
             slots['Slot_Shelf_' + k] = (x, .05, C['body_z0'] + .118)
         return parts, slots
     RNG.seed(C['seed'] + 40)

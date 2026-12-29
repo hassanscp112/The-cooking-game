@@ -10,7 +10,7 @@ C = dict(
     stud_l=-0.56, stud_r=0.33,
     # wheels
     big_r=0.43, big_x=0.93, big_spokes=12,
-    small_r=0.31, small_x=-1.03, small_spokes=10,
+    small_r=0.31, small_x=-1.03, small_spokes=10, felloe=0.145, spoke=1.0,      # how deep a rim is for its radius, how stout its spokes
     wheel_y=0.590, wheel_w=0.076,
     guard_gap=0.022, guard_th=0.028, guard_y0=0.475, guard_y1=0.668, guard_staves=13,
     # posts and roof
@@ -26,11 +26,17 @@ C = dict(
     end_bracket=0.27, handle_y=0.36, handle_tip=0.33, handle_bar=0.36,
     knee_y=0.52, king_foot=0.34,        # the knees from post to post across the cart, and the feet of the struts at the king posts
     seed=7,
+    # what follows the length of the cart
+    cross_x=(-0.52, 0.30), beam_x=1.40, # beams across under the floor, and half the long one
+    lamp_x=0.78, corner_x=1.50,         # the lanterns, and the corner where moss grows
+    mid_stud=False,                     # a post in the middle of a long shelf
+    sink=0,                             # how far posts and roof slide down for the road
 )
 
-# The thin cart (Hassan, 2026-12-27: "make the cart thinner so it becomes reachable from anywhere", "keep this cart ... so copy it and adjust it").
-# Half as deep, just as long and high: from either side a light lean reaches the other edge. Nothing stands out past the counter's edge below it.
-THIN = dict(
+# The thin cart. Hassan, 2026-12-27: "make the cart thinner so it becomes reachable from anywhere", "keep this cart ... so copy it and adjust it".
+# Nothing stands out past the counter's edge below it.
+# SLIM is its first size, 3.44 x 0.74 m. Hassan played it on 2026-12-29: "the cart is way too small". Kept in art/cart/archive.
+SLIM = dict(
     counter_y=0.37, rail_front=0.11, bay_boards=3,
     body_x=1.47, body_y=0.19, mid_y=0.31, stud_l=-0.60, stud_r=0.385,
     big_r=0.40, small_r=0.30, wheel_y=0.262, hub=0.070, axle_out=0.018,
@@ -38,14 +44,29 @@ THIN = dict(
     post_y=0.28, post_top=2.53, roof_y=0.80,
     end_boards=3, floor_boards=3, drawer=0.30,
     end_bracket=0.12, handle_y=0.135, handle_tip=0.225, handle_bar=0.255,
-    knee_y=0.17, king_foot=0.17,
+    knee_y=0.17, king_foot=0.17, sink=0.80,
+)
+# THIN is the one of 29 December, 4.30 x 0.82 m and heavier in every part. No deeper: from the cook's side a far lean just takes a bowl at the other edge.
+# Limits: on the road, with posts and roof sunk and the flags out, at most 2.38 m high, its roof 5.5 x 2.0 m (the village's roofed bridge);
+# nothing under 1.95 m within half a metre of the cook's edge.
+THIN = dict(
+    counter_x=2.15, counter_y=0.41, counter_th=0.085, rail_front=0.12, bay_boards=3,
+    body_x=1.87, body_y=0.205, body_z0=0.28, mid_y=0.35, stud_l=-0.82, stud_r=0.62, mid_stud=True,
+    big_r=0.41, big_x=1.18, small_r=0.33, small_x=-1.28, wheel_y=0.293, wheel_w=0.100, hub=0.085, axle_out=0.018, felloe=0.170, spoke=1.22,
+    guard_y0=0.210, guard_y1=0.400,
+    post_x=1.95, post_y=0.305, post_w=0.145, post_top=2.53,
+    roof_x=2.56, roof_y=0.87, ridge_x=1.40, eave_z=2.31, ridge_z=3.05,
+    end_boards=3, floor_boards=3, drawer=0.32,
+    end_bracket=0.13, handle_y=0.145, handle_tip=0.25, handle_bar=0.285,
+    knee_y=0.19, king_foot=0.18,
+    cross_x=(-0.74, 0.535), beam_x=1.80, lamp_x=1.02, corner_x=1.90, sink=0.87,
 )
 
 
 def use(cart):
-    """'wide' is the cart as it was first built and stays as it is, 'thin' the one of 27 December."""
+    """'wide' is the cart as it was first built and stays as it is, 'thin' the one in the game, 'slim' the first thin one."""
     C.update(WIDE)
-    C.update({'wide': {}, 'thin': THIN}[cart])
+    C.update({'wide': {}, 'thin': THIN, 'slim': SLIM}[cart])
     C['cart'] = cart
     # metres down the slope from ridge to eave, for the grain of what lies on it: long sides, short ends
     C['slopes'] = (SLOPE, SLOPE) if cart == 'wide' else (math.hypot(C['roof_y'], C['ridge_z'] - C['eave_z']), SLOPE)
