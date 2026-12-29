@@ -4,6 +4,7 @@ extends HandJob
 
 const UP := 0.42                 # seconds until it is high enough,
 const OVER := 0.86               # over its place,
+const EYES := 0.46               # metres
 const DOWN := 1.30               # and down
 
 var _j: Journey
@@ -115,6 +116,9 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 	var a := smoothstep(0.0, UP, _t)                          # up,
 	var b := smoothstep(UP * 0.6, OVER, _t)                   # over,
 	var c := smoothstep(OVER * 0.92, DOWN, _t)                # and down
+	if _slot == 4:                                           # the shelf first away from you, then up: its boards don't pass right before your eyes
+		a = smoothstep(0.16, OVER, _t)
+		b = smoothstep(0.0, OVER * 0.72, _t)
 	var q := _from.basis.get_rotation_quaternion().slerp(_to.basis.get_rotation_quaternion(), smoothstep(0.0, OVER, _t))
 	var o := _from.origin.lerp(_to.origin, b)
 	o.y = lerpf(lerpf(_from.origin.y, _to.origin.y + _lift(it), a), _to.origin.y, c)
@@ -124,10 +128,14 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 		var grip := t * it._leg(it.turned_to(f.hand().use), RoofPart.LOW)
 		var lean := Basis(Vector3.RIGHT, tip * _side)
 		t = Transform3D(lean * t.basis, grip + lean * (t.origin - grip))
+		var ahead := (f.cook.head.z - (t * it._leg(it.turned_to(f.hand().use), RoofPart.HIGH)).z) * _side
+		t.origin.z -= maxf(0.0, EYES - ahead) * _side           # and never so near that your own arm hides everything
 	elif _slot == 5:
 		t.origin.z += _side * 0.16 * a * (1.0 - c)              # past the hoops, and then against them
+		var ahead := (f.cook.head.z - t.origin.z) * _side       # up before your face, not through it
+		t.origin.z -= maxf(0.0, EYES - 0.02 - ahead) * _side * smoothstep(0.0, 0.16, _t) * (1.0 - c)
 	else:
-		t.origin.z += 0.22 * a * (1.0 - c)
+		t.origin.z += 0.08 * a * (1.0 - c)
 	if _t > DOWN + 0.08 and not _done:
 		_done = true
 		_j.put(it.id, _slot, _side)

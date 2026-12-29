@@ -41,7 +41,7 @@ func _full() -> void:
 	await wait(1.5)
 	var lean := absf(j.cart.wheels[0].rotation.x)
 	check("nine crates: the wheels lean", p().stood.size() == 9 and lean > 0.05, [p().stood, lean])
-	p().bring(["lentils", "peas", "beetroot"])
+	p().bring(["beetroot", "lentils", "chili", "dill"])
 	await wait(1.5)
 	check("a pan dangles, and what is too much waits beside it", j.cart._pan.visible and beside() == p().stood.size() - 10 and beside() >= 2, [p().stood, beside()])
 	c.place = Vector2(3.0, -4.6)
@@ -149,12 +149,33 @@ func onto(p: Vector3, from: Vector2, shots := "") -> void:
 		print("  it goes nowhere: ", [job(), f.hand().held, f._hit.get("position"), p, c.place])
 	await hold(0.05)
 	if shots:
-		await wait(0.5)
+		await watch(0.5)
 		await shot(shots + "_over")
-		await wait(0.62)
+		await watch(0.62)
 		await shot(shots + "_down")
-	await wait(1.6 if not shots else 0.6)
+	await watch(1.6 if not shots else 0.6)
 	await calm()
+
+
+func watch(secs: float) -> void:
+	var t := 0.0
+	while t < secs:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		for o in c.hands:
+			if f.hand().held:
+				eyes = minf(eyes, o.shown.origin.distance_to(c.head))
+
+
+var eyes := 9.0                              # how near a hand came to the eyes meanwhile,
+var arm := 9.0                               # and an arm, all the time a piece is carried or put
+
+
+func _process(_dt: float) -> void:
+	if is_instance_valid(c) and is_instance_valid(f) and f.hand().held is RoofPart:
+		for o in c.hands:
+			for bone: Array in [[o.shown.origin, o.elbow], [o.elbow, c.shoulder(o.side)]]:
+				arm = minf(arm, Geometry3D.get_closest_point_to_segment(c.head, bone[0], bone[1]).distance_to(c.head))
 
 
 func _onto_the_cart() -> void:
@@ -204,6 +225,8 @@ func _onto_the_cart() -> void:
 	it = await fetch_part("roof_shelf")
 	await shot("r7_shelf_carried")
 	await onto(Vector3(-1.9, 1.02, 0.25), Vector2(-2.2, 1.5), "r7")
+	check("no hand came right before the eyes", eyes > 0.36, eyes)
+	check("and no arm, also on the way to the cart", arm > 0.14, arm)      # a sleeve is 6 cm thick and the picture begins at 6: nearer, one sees into it
 	check("the shelf is on: all of the roof is there", j.roofed() and j.shelved() and j.parts().is_empty() and j._outlines.is_empty(), [j.roof, j.stands])
 
 
@@ -212,7 +235,13 @@ func _pull() -> void:
 	await wait(0.3)
 	check("one can take hold of the cloth", job() == "journey_cover.gd", job())
 	f.grip = true
-	await wait(0.2)
+	var up := -9.0
+	for i in 30:                                             # the hands shoot up from below to take hold: an elbow above its hand would fill the picture
+		await get_tree().process_frame
+		for o in c.hands:
+			if o.shown.origin.y > c.head.y - 0.05:
+				up = maxf(up, o.elbow.y - o.shown.origin.y)
+	check("no elbow flies up while the hands take hold", up < 0.0, up)
 	await drag(Vector2(0, 0.14), 0.3)
 	await wait(0.1)
 	await shot("r6b_open")
@@ -272,7 +301,48 @@ func _from_the_camp() -> void:
 
 func _more_room() -> void:
 	await wait(1.0)
-	check("six more places: nothing waits beside it", j.room() == 16 and beside() == 0 and p().stood.all(func(q: String) -> bool: return not Pantry.lines()[q].has("thing") or k.items.any(func(it: Item) -> bool: return it.global_position.distance_to(p().line_of(q).stands.origin) < 0.05)), p().crates.map(func(c: Pantry.Crate) -> float: return c.position.x))
+	var wait_ := p().stood.filter(func(q: String) -> bool: return p().line_of(q).stands.origin.y < 0.9)
+	check("six more places, and nothing goes there by itself", j.room() == 16 and wait_.size() >= 2 and wait_.size() == j.ground.size(), [j.room(), wait_, j.ground])
+	c.place = Vector2(-3.3, 2.0)
+	await at(Vector3(-3.0, 0.4, 0.5), c.place)
+	await wait(0.4)
+	await shot("r8a_crates_wait")
+	for what: String in wait_:
+		if p().sack(what):                                   # a sack is a thing like any other: somebody takes it
+			var it := p().sack(what)
+			check("a sack stays on the ground too", it.global_position.y < 0.5 and it.home.origin.y < 0.5, [what, it.global_position])
+			k.grab(c.hands[0], it, it.global_transform.affine_inverse() * c.hands[0].aim)
+			await wait(1.4)
+			check("once it is taken, it belongs on the shelf", it.home.origin.y > 0.95 and not j.ground.has(what), [what, it.home.origin])
+			k.release(c.hands[0])
+			it.global_transform = it.home
+			await wait(0.6)
+			continue
+		var o := p().crate(what).position
+		c.place = Vector2(o.x + 0.1, o.z + 1.0)
+		await at(p().crate(what).gives(o).global_position, c.place)
+		await wait(0.3)
+		check("a click would take one of it, holding lifts all of it", job() == "journey_crate.gd" and f._job._gives != null, [what, job(), f._hit.get("position"), o])
+		await shot("r8b_%s_1" % what)
+		var most := 0.0
+		var was := o
+		f.grip = true
+		for i in 125:
+			await get_tree().process_frame
+			var q := p().crate(what)
+			most = maxf(most, was.distance_to(q.position))
+			was = q.position
+			for t in q.ids.map(func(n: int) -> Item: return k.thing(n)):
+				if t and t.shelved and t.global_position.distance_to(q.position) > 0.35:
+					most = 9.0
+			if i in [15, 45, 65, 85, 105]:
+				await shot("r8b_%s_%d" % [what, 2 + i / 20])
+				was = p().crate(what).position               # a picture takes some frames
+		f.grip = false
+		await wait(0.5)
+		check("both hands have lifted it onto the shelf, with what is in it, and nothing jumped", not j.ground.has(what) and p().crate(what).position.y > 0.95 and most < 0.09 and p().stood.count(what) == 1, [what, most, p().crate(what).position, p().stood])
+	await shot("r8c_all_up")
+	check("now nothing waits beside it", j.ground.is_empty() and beside() == 0 and p().stood.all(func(q: String) -> bool: return not Pantry.lines()[q].has("thing") or k.items.any(func(it: Item) -> bool: return it.global_position.distance_to(p().line_of(q).stands.origin) < 0.05)), p().crates.map(func(c: Pantry.Crate) -> float: return c.position.x))
 	check("what is in the crates went along", p().crates.all(func(c: Pantry.Crate) -> bool: return c.gives(c.position) != null and c.gives(c.position).global_position.distance_to(c.position) < 0.35))
 	(k.get_node("Day") as Day).set_to(16.5, 5)
 	h.start()

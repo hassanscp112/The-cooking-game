@@ -103,19 +103,22 @@ static func on_ground(t: Transform3D, up: float) -> Transform3D:
 
 
 static func kit() -> MeshInstance3D:
-	var g := Grey.new()
-	for i in SLOTS:
-		g.row = 2 if i == 5 else 3
+	var g := Joinery.new()
+	for i in 5:
 		g.on = in_kit(i)
 		if i < 4:
 			hoop(g)
-		elif i == 4:
-			shelf(g)
 		else:
-			roll(g)
+			shelf(g)
 	var m := MeshInstance3D.new()
 	m.mesh = g.mesh()
-	m.material_override = Grey.mat()
+	m.material_override = Joinery.wood()
+	var cloth := MeshInstance3D.new()
+	cloth.name = "Cloth"
+	cloth.mesh = RoofPart.look(5)
+	cloth.transform = in_kit(5)
+	cloth.material_override = Grey.mat()
+	m.add_child(cloth)
 	return m
 
 
@@ -192,7 +195,7 @@ func _init() -> void:
 		var m := MeshInstance3D.new()
 		m.name = "Hoop_%d" % (i + 1) if i < 4 else "Shelf"
 		m.mesh = RoofPart.look(i)
-		m.material_override = Grey.mat()
+		m.material_override = RoofPart.mat(i)
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.transform = place(i)
 		m.visible = false

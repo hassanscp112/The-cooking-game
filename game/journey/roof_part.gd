@@ -7,10 +7,10 @@ extends Item
 const FIRST := 39893
 const MANY := 6
 const KINDS := ["roof_hoop", "roof_hoop", "roof_hoop", "roof_hoop", "roof_shelf", "roof_cloth"]
-const LOW := 0.40                            # so high above a hoop's foot the lower hand has it,
-const HIGH := 0.74                           # and the upper one
+const LOW := 0.27                            # so high above a hoop's foot the lower hand has it,
+const HIGH := 0.58                           # and the upper one
 const BEFORE_ME := Vector3(0.15, 0.50, -0.56)  # the leg one holds: to the right, its foot above the ground, before you
-const READY := Vector2(0.44, 0.34)           # at a table it is held so much higher, and leans back so far, that the other leg goes over everything there
+const READY := Vector2(0.54, 0.32)           # at a table it is held so much higher, and leans back so far, that the other leg goes over everything there
 
 static var _meshes := {}
 
@@ -23,10 +23,14 @@ func hoop() -> bool:
 	return number() < 4
 
 
+## the same wood as the cart's. The cloth is still plain
+static func mat(i: int) -> Material:
+	return Joinery.wood() if i < 5 else Grey.mat()
+
+
 static func look(i: int) -> Mesh:
 	if not _meshes.has(KINDS[i]):
-		var g := Grey.new()
-		g.row = 3
+		var g := Joinery.new() if i < 5 else Grey.new()
 		match KINDS[i]:
 			"roof_hoop": JourneyRoof.hoop(g)
 			"roof_shelf": JourneyRoof.shelf(g)
@@ -41,7 +45,7 @@ func _dress() -> void:
 	card = Cards.all[kind].duplicate(true)
 	skin = MeshInstance3D.new()
 	skin.mesh = look(number())
-	skin.material_override = Grey.mat()
+	skin.material_override = mat(number())
 	add_child(skin)
 	if hoop():
 		var way := JourneyRoof.hoop_way()
@@ -106,16 +110,24 @@ func turned_to(use: Transform3D) -> float:
 ## A hoop is carried upright by one leg, and the arch goes on ahead of you: you see it from its edge, and past it
 func carried(c: Cook, h: Hand, dt: float) -> Transform3D:
 	var s := turned_to(h.use)
-	var p := c.head + c.facing() * Vector3(BEFORE_ME.x, 0, BEFORE_ME.z)
+	var p := c.head + c.facing() * Vector3(BEFORE_ME.x - 0.05 * clampf(_ready.x, 0.0, 1.0), 0, BEFORE_ME.z)
 	var ahead := -c.facing().z
 	var gap := 9.0
 	for far: float in [0.4, 0.9, 1.3]:
 		gap = minf(gap, kitchen.table_gap(Vector2(p.x + ahead.x * far, p.z + ahead.z * far)))
 	_ready = Glide.ease_to(_ready.x, _ready.y, 1.0 - smoothstep(0.05, 0.40, gap), 0.22, dt)
 	var up := clampf(_ready.x, 0.0, 1.0)
+	p += ahead * 0.13 * up                                   # leaning back, but not into your eyes
 	p.y = Clearing.high(c.place) + BEFORE_ME.y + READY.x * up
 	var b := c.facing() * Basis(Vector3.BACK, -0.05) * Basis(Vector3.RIGHT, READY.y * up) * Basis(Vector3.UP, 0.0 if s > 0.0 else PI)
 	return Transform3D(b, p - b * _leg(s, 0.0))
+
+
+## Something is in its way and holds it off, but only to the side: a hoop as long as an arm would come right before your eyes
+func off_eyes(c: Cook, want: Transform3D, held: Transform3D) -> Transform3D:
+	var back := c.facing().z
+	held.origin -= back * maxf(0.0, (held.origin - want.origin).dot(back) - 0.03)
+	return held
 
 
 var _ready := Vector2.ZERO
