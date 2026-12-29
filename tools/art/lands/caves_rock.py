@@ -39,7 +39,7 @@ class Plan:
         d = self.p - np.asarray(at, float)
         a, b = d[..., 0] * c + d[..., 1] * s, -d[..., 0] * s + d[..., 1] * c
         q = np.sqrt((a / r[0]) ** 2 + (b / r[1]) ** 2) + 1e-6
-        near = np.hypot(a, b) / q                             # how long the radius is in that direction
+        near = np.where(q < .01, min(r), np.hypot(a, b) / q)  # how long the radius is in that direction
         return (1 - q) * near * .92 + ragged * noise(self.p, long, seed, 3)
 
     def pipe(self, line, half, ragged=.8, seed=2, long=9.):

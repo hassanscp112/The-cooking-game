@@ -25,7 +25,7 @@ def egg_in(p, c, r, turn=0.):
     d = p - np.asarray(c, float)
     a, b = d[..., 0] * c_ + d[..., 1] * s, -d[..., 0] * s + d[..., 1] * c_
     q = np.hypot(a / r[0], b / r[1]) + 1e-6
-    return (1 - q) * np.hypot(a, b) / q
+    return (1 - q) * np.where(q < .01, min(r), np.hypot(a, b) / q)
 
 
 # ------------------------------------------------------------ the hill
