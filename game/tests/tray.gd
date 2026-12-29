@@ -5,6 +5,7 @@ extends "res://tests/sweeping.gd"
 
 var tray: Item
 var pot: Item
+var _carrot := Transform3D()        # where the one that gets cut lies, on the board
 
 
 func _all() -> Array:
@@ -22,6 +23,12 @@ func lay() -> void:
 		if t is TrayStand:
 			k.tables.erase(t)
 			t.free()
+	var carrot := thing("carrot")                              # with the bowls it goes onto the tray now and then, and belongs there from then on
+	if _carrot == Transform3D():
+		_carrot = carrot.home
+	put(carrot, _carrot.origin)
+	carrot.global_transform = _carrot
+	carrot.home = _carrot
 	for it: Item in k.items.duplicate():
 		var p := it.global_position
 		if it != pot and it != tray and it.holders.is_empty() and p.x > 0.0 and p.x < 1.7 and absf(p.z) < 0.74 and p.y > 0.95 and p.y < 1.4:

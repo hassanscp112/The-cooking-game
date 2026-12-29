@@ -38,7 +38,10 @@ func again(fire := false) -> void:
 			k.vanish(it)
 	if fire:
 		on_the_fire()
-	await wait(0.8)
+	f.walk = Vector2(0, 0.3)                                   # a step, and the cook stands upright again after the stove's low door
+	await wait(0.1)
+	f.walk = Vector2.ZERO
+	await wait(0.7)
 
 
 func on_the_fire() -> void:
