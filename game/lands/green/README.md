@@ -2,7 +2,7 @@
 
 Looked at from: the valley of Lauterbrunnen in Switzerland. Only a look, not a place on the map. How lands work in general: `../README.md`.
 
-    tools/art/lands/see.sh build green        # about 45 s, writes assets/lands/green (not in git)
+    tools/art/lands/see.sh build green        # about 45 s, writes assets/lands/green (in git as of 2026-12-29; commit it only when the look is settled, it is 26 MB each time)
     tools/art/lands/see.sh look green OUT "hour 10; cam -50 +1.65 228 40 +22 -150 62; shot a"
 
 | What | Where |
