@@ -349,7 +349,11 @@ func _cooks() -> void:
 	check("the pot is on it", k.of("cauldron").size() >= 1 and k.thing(1) != null and k.thing(6011) != null)
 	await look(Vector3(-2.5, 2.2, 5.2), Vector3(0, 1.1, 0), "k13_front")
 	await look(Vector3(2.5, 2.3, -5.2), Vector3(-1.0, 1.0, 0), "k13_back")
-	await look(Vector3(-13.0, 5.5, 4.0), Vector3(-5.5, 0.8, -0.5), "k13_horses")
+	await until(func() -> bool: return not kc.horse.walking(), 30.0)
+	await wait(3.0)
+	await look(Vector3(-5.2, 1.9, 4.6), Vector3(-7.8, 0.9, -0.6), "k13_horses")
+	await look(Vector3(-11.4, 2.0, -0.4), Vector3(-7.0, 0.8, -0.5), "k13_horses_behind")
+	await look(Vector3(-3.0, 1.9, -4.4), Vector3(-6.4, 0.9, -1.2), "k13_store")
 	await look(Vector3(0.5, 11.0, -9.5), Vector3(-1.5, 0.0, -0.5), "k13_above")
 
 

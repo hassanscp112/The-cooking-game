@@ -589,6 +589,7 @@ func _do_rests(_who: int, was: int) -> void:
 	if was != stage:
 		return
 	v = 0.0
+	_off = 0.0
 	pulls.clear()
 	Sfx.play("wood_knock", to_move().global_position, 0.7, 0.7)
 	Sfx.play("creak", to_move().global_position, 0.5)
@@ -783,6 +784,8 @@ func _mend() -> void:
 func _process(dt: float) -> void:
 	if not Journey.on or stage == NONE:
 		return
+	if _late:
+		_place()
 	match stage:
 		IN:
 			_since += dt                                       # nobody holds it up: it slips back to where it caught last
@@ -957,4 +960,6 @@ func unpack(w: Dictionary, all := false) -> void:
 		_opens()
 		if journey.kitten():
 			journey.kitten().home()
-	_place()
+	_off = 0.0
+	if not _late:                                            # the old cart is under way: only when all that lies on it is where the host said, see _place()
+		_place()
