@@ -344,7 +344,7 @@ func _process(dt: float) -> void:
 		var s := smoothstep(0.0, 1.0, minf(1.0, h[2]))
 		o.seat = (h[0] as Transform3D).interpolate_with(h[1], s)
 		var base := o.inside if o.inside else o.carrier
-		o.seat.origin += base.global_basis.inverse() * Vector3.UP * 0.05 * 4.0 * s * (1.0 - s)
+		o.seat.origin += base.global_basis.inverse() * Vector3.UP * (float(h[3]) if h.size() > 3 else 0.05) * 4.0 * s * (1.0 - s)
 		if h[2] >= 1.0:
 			_hops.erase(id)
 	for id: int in piles.keys():
@@ -354,8 +354,8 @@ func _process(dt: float) -> void:
 	_tell()
 
 
-## Onto the tray in your left hand, from where it is now to `seat` (seen from the tray). What lies in it comes along
-func lay(tray: Item, o: Item, seat: Transform3D, with: Array[Item] = []) -> void:
+## Onto the tray in your left hand, from where it is now to `seat` (seen from the tray). What lies in it comes along. `arc`: so high it goes over things
+func lay(tray: Item, o: Item, seat: Transform3D, with: Array[Item] = [], arc := 0.05) -> void:
 	var inv := tray.global_transform.affine_inverse()
 	var on := seat * (inv * o.global_transform).affine_inverse()
 	for q: Item in [o] + with:
@@ -373,7 +373,7 @@ func lay(tray: Item, o: Item, seat: Transform3D, with: Array[Item] = []) -> void
 		if from.origin.distance_to(to.origin) < 0.01:            # a hand has laid it there
 			q.seat = to
 		else:
-			_hops[q.id] = [from, to, 0.0]
+			_hops[q.id] = [from, to, 0.0, arc]
 		_new.get_or_add(tray.id, []).append(q)
 	Sfx.play("soft" if o is Food else o.card.sound, o.global_position, 0.25, _rng.randf_range(0.95, 1.2))
 
