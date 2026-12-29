@@ -30,7 +30,7 @@ const BENCH := 1.15                            # so high is the driver's board a
 const BENCH_X := OpenCart.HALF.x + 0.52        # and there it is
 ## The driver in the middle, behind the horse. All others on the side of the bed, their legs over its edge (Hassan, 2026-12-29: "the player driver to be in the
 ## middle when he drives, and the others sit like the green guy")
-const SEAT := [[Vector3(BENCH_X, BENCH, 0.0), -90.0], [Vector3(0.64, 1.0, 0.42), 180.0], [Vector3(0.0, 1.0, 0.42), 180.0], [Vector3(-0.64, 1.0, 0.42), 180.0]]      # between the wheels
+const SEAT := [[Vector3(BENCH_X, BENCH, 0.0), -90.0], [Vector3(0.62, 1.0, 0.42), 180.0], [Vector3(0.0, 1.0, 0.42), 180.0], [Vector3(-0.62, 1.0, 0.42), 180.0]]      # between the wheels
 const WEDGE := Vector3(-OpenCart.AXLES - 0.266, 0.0, -0.69)     # under the wheel
 const PEG := Vector3(0.10 - OpenCart.HALF.x, 0.86, -0.655)      # and where its handle hangs on the road
 const COMES := [Vector3(-OpenCart.HALF.x - 4.6, 0, 1.9), Vector3(1.2, 0, 2.3), Vector3(OpenCart.HALF.x + 3.3, 0, 2.3)]      # how the horse walks round the cart until it is before the shafts
