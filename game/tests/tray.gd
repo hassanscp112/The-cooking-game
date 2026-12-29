@@ -50,7 +50,7 @@ func put(it: Item, p: Vector3, turn := 0.0) -> void:
 
 
 func on_it(what: Array) -> int:
-	return what.filter(func(o: Item) -> bool: return is_instance_valid(o) and (o.inside == tray or o.inside == null and Heap.lies_on(o, tray))).size()
+	return what.filter(func(o: Item) -> bool: return is_instance_valid(o) and o.holders.is_empty() and (o.inside == tray or o.inside == null and Heap.lies_on(o, tray))).size()
 
 
 func _push_onto_it() -> void:
@@ -696,6 +696,7 @@ func _process(dt: float) -> void:
 	if tray == null or not is_instance_valid(tray) or tray.holders.is_empty() or k == null or k.my_cook() == null:
 		return
 	var c := k.my_cook()
+	_touching(dt, c.hands[0])
 	for h in c.hands:
 		if h.held != tray:
 			continue
@@ -709,7 +710,27 @@ func _process(dt: float) -> void:
 			print("  %s bend %.0f grab %.2f thumb %.0f fist %s wrist %.2v arm %.2v at %.2v" % [h.name, bend, h._grab, h._thumb, not h._bar.is_empty(), i * h.shown.basis.z, h._go, i * (h.shown.origin - c.head)])
 
 
+var _in := 0.0                              # seconds the right hand, or what it carries, has been in the tray
+var _deep := 0.0                            # and how deep at the worst, once that was no passing touch
+
+
+## while it only carries something, or rests, the right hand has nothing to do with the tray and stays off it
+func _touching(dt: float, h: Hand) -> void:
+	if h.held == tray or k.my_cook().hands[1].held != tray or not f.state in [FlatHands.FREE, FlatHands.CARRY] or f.tray.pot:
+		_in = 0.0
+		return
+	var inv := tray.global_transform.affine_inverse()
+	var gap := ShapeMath.distance(tray.card.solid, inv * (h.shown * Hand.PALM)) - 0.025
+	if h.held:
+		gap = minf(gap, ShapeMath.distance(tray.card.solid, inv * (h.held.global_transform * h.held.shapes_middle())) - 0.006)
+	_in = _in + dt if gap < 0.0 else 0.0
+	if _in > 0.35:
+		_deep = maxf(_deep, -gap)
+
+
 func wrists(when: String) -> void:
+	check("the right hand and what it carries stay off the tray " + when, _deep == 0.0, _deep)
+	_deep = 0.0
 	var w := _bent.values().map(func(b: Array) -> float: return snappedf(b[1], 1.0))
 	check("no wrist is bent too far " + when, w.all(func(x: float) -> bool: return x <= 70.0), w)
 	_bent.clear()

@@ -386,7 +386,7 @@ func frame(dt: float) -> void:
 	_left_hand(dt)
 	if not is_instance_valid(over):                          # used up while it was worked on
 		over = null
-	_light(tray.next if hover and job == "add" and state == CARRY and is_instance_valid(tray.next) else over if hover and not working() and state != TAKING and over != hand().held and over != other().held and (_job == null or _job.lights()) else null)
+	_light(tray.next if hover and job == "add" and state == CARRY and tray.next else over if hover and not working() and state != TAKING and over != hand().held and over != other().held and (_job == null or _job.lights()) else null)
 	_after_work()
 
 
@@ -1621,6 +1621,7 @@ func _in_hand(dt: float, h: Hand) -> Transform3D:
 				p.y += maxf(0.0, cook.kitchen.rim_of(o) + 0.03 - minf(tip.y, butt.y - 0.02)) * by
 	# the middle of what you see goes there, not the thing's own zero point
 	p -= b * _middle(it, h)
+	p.y += tray.lifts(it, Transform3D(b, p), h.use)
 	if not it.card.has("two") and not it.card.has("left"):    # a long thing is held at its end: no hand goes back behind the body for that
 		var z := cook.facing().z
 		p -= z * maxf(0.0, (p + b * h.use.origin - cook.head).dot(z) + 0.30)
