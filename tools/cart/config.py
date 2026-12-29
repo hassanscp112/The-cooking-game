@@ -46,10 +46,8 @@ SLIM = dict(
     end_bracket=0.12, handle_y=0.135, handle_tip=0.225, handle_bar=0.255,
     knee_y=0.17, king_foot=0.17, sink=0.80,
 )
-# THIN is the one of 29 December, 4.30 x 0.82 m and heavier in every part. No deeper: from the cook's side a far lean just takes a bowl at the other edge.
-# Limits: on the road, with posts and roof sunk and the flags out, at most 2.38 m high, its roof 5.5 x 2.0 m (the village's roofed bridge);
-# nothing under 1.95 m within half a metre of the cook's edge.
-THIN = dict(
+# LONG is the second, 4.30 x 0.82 m and heavier in every part. Hassan, 2026-12-29: "not longer but a bit wider / in a realstic way". Kept in the archive too.
+LONG = dict(
     counter_x=2.15, counter_y=0.41, counter_th=0.085, rail_front=0.12, bay_boards=3,
     body_x=1.87, body_y=0.205, body_z0=0.28, mid_y=0.35, stud_l=-0.82, stud_r=0.62, mid_stud=True,
     big_r=0.41, big_x=1.18, small_r=0.33, small_x=-1.28, wheel_y=0.293, wheel_w=0.100, hub=0.085, axle_out=0.018, felloe=0.170, spoke=1.22,
@@ -61,12 +59,28 @@ THIN = dict(
     knee_y=0.19, king_foot=0.18,
     cross_x=(-0.74, 0.535), beam_x=1.80, lamp_x=1.02, corner_x=1.90, sink=0.87,
 )
+# THIN is the one in the game: as long as the wide cart, 1.00 m deep, with the stout parts of LONG. No deeper than 1.10: up to there every spot is within
+# a light lean of its nearest side in VR.
+# Limits: on the road, with posts and roof sunk and the flags out, at most 2.38 m high, its roof 5.5 x 2.0 m (the village's roofed bridge);
+# nothing under 1.95 m within half a metre of the cook's edge.
+THIN = dict(
+    counter_y=0.50, counter_th=0.085, rail_front=0.14, bay_boards=4,
+    body_x=1.47, body_y=0.295, body_z0=0.28, mid_y=0.44, stud_l=-0.585, stud_r=0.40,
+    big_r=0.41, big_x=0.96, small_r=0.33, small_x=-1.04, wheel_y=0.383, wheel_w=0.100, hub=0.085, axle_out=0.018, felloe=0.170, spoke=1.22,
+    guard_y0=0.300, guard_y1=0.490,
+    post_x=1.55, post_y=0.395, post_w=0.145, post_top=2.53,
+    roof_x=2.15, roof_y=0.87, ridge_x=0.95, eave_z=2.31, ridge_z=3.05,
+    end_boards=5, floor_boards=4, drawer=0.42,
+    end_bracket=0.18, handle_y=0.22, handle_tip=0.285, handle_bar=0.32,
+    knee_y=0.28, king_foot=0.23,
+    cross_x=(-0.51, 0.315), sink=0.87,
+)
 
 
 def use(cart):
-    """'wide' is the cart as it was first built and stays as it is, 'thin' the one in the game, 'slim' the first thin one."""
+    """'wide' is the cart as it was first built and stays as it is, 'thin' the one in the game, 'slim' and 'long' the two before it."""
     C.update(WIDE)
-    C.update({'wide': {}, 'thin': THIN, 'slim': SLIM}[cart])
+    C.update({'wide': {}, 'thin': THIN, 'slim': SLIM, 'long': LONG}[cart])
     C['cart'] = cart
     # metres down the slope from ridge to eave, for the grain of what lies on it: long sides, short ends
     C['slopes'] = (SLOPE, SLOPE) if cart == 'wide' else (math.hypot(C['roof_y'], C['ridge_z'] - C['eave_z']), SLOPE)
