@@ -2,7 +2,7 @@ class_name VrCook
 extends Cook
 ## You, with a real head and two real hands. The room you stand in lies somewhere in the camp (`room`): the stick moves it, your feet move you in it.
 
-const SPOT := Vector2(-0.10, -0.55)      # where you begin: at the counter, the pot straight before you and the kitchen behind you
+const BEFORE := 0.18                     # where you begin: so far before the counter, the pot straight before you and the kitchen behind you
 const LOWEST := 1.35                     # eyes lower than this belong to somebody who sits, or to a floor that was never measured
 const HIGHEST := 2.10
 const WALK := 1.7                        # metres a second: slower than on the screen, or it turns the stomach
@@ -12,7 +12,7 @@ const ROUND := 0.7                       # going round a thing by itself is slow
 const DEAD := 0.25                       # so far the stick may lean by itself
 
 var source: VrSource
-var room := Transform3D(Basis(Vector3.UP, PI), Vector3(SPOT.x, 0, SPOT.y))
+var room := Transform3D(Basis(Vector3.UP, PI), Vector3(spot().x, 0, spot().y))
 var work: VrHands
 var _lift := 0.0                         # added to how high your eyes really are
 var _gaze := Basis(Vector3.UP, PI)
@@ -43,15 +43,20 @@ func setup(k: Kitchen, who: int, at_seat: int, is_local: bool) -> void:
 	stand_at_cart()
 
 
+static func spot() -> Vector2:
+	return Vector2(Places.COUNTER.pot.x + 0.12, -Kitchen.TABLE.y - BEFORE)
+
+
 ## back to the middle of the counter, with your face to it, wherever you stand in your own room
 func stand_at_cart() -> void:
 	source.read()
 	var was := room
 	var h := source.head
 	_lift = 0.0 if h.origin.y > LOWEST and h.origin.y < HIGHEST else TALL - h.origin.y
-	_feet = Clearing.high(SPOT)
+	var to := spot()
+	_feet = Clearing.high(to)
 	var b := Basis(Vector3.UP, PI - _way(h.basis))
-	room = Transform3D(b, Vector3(SPOT.x, _feet + _lift, SPOT.y) - b * Vector3(h.origin.x, 0, h.origin.z))
+	room = Transform3D(b, Vector3(to.x, _feet + _lift, to.y) - b * Vector3(h.origin.x, 0, h.origin.z))
 	yaw = PI
 	_here = source.head_seen
 	_place_room()
