@@ -27,6 +27,7 @@ func again(fire := false) -> void:
 	d.tidy()
 	g.tidy()
 	d.goal = 0.6
+	load("res://input/jobs/dolma_wrap.gd")._last = "leaf"      # and not what the step before wrapped
 	for it: Item in k.items:
 		if it.id >= DolmaStation.FIRST and it.id < DolmaStation.FIRST + 100:
 			it.global_transform = it.home
