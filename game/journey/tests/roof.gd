@@ -77,7 +77,7 @@ func _sold() -> void:
 	e.purse.tell(70)
 	var out := e.gifts.at(0)
 	var b := e.gifts.bowl_at(0)
-	check("right beside the cart", Vector2(out.origin.x, out.origin.z).distance_to(Vector2(-1.6, 0.4)) < 3.3, out.origin)
+	check("right beside the cart", Vector2(out.origin.x, out.origin.z).distance_to(Vector2(-OpenCart.HALF.x, 0.4)) < 3.3, out.origin)
 	await at(out * Vector3(0, 0.7, 0), flat(out * Vector3(0.3, 0, -2.3)))
 	await wait(0.3)
 	await shot("r3_kit")
@@ -200,14 +200,14 @@ func _onto_the_cart() -> void:
 		var x := JourneyRoof.HOOPS[[2, 0, 3, 1][i]]
 		var road := i != 2
 		if not road:
-			c.place = Vector2(3.4, 1.5)
+			c.place = Vector2(OpenCart.HALF.x + 1.8, 1.5)
 			await wait(0.3)
-			c.place = Vector2(3.0, -1.6)
+			c.place = Vector2(OpenCart.HALF.x + 1.4, -1.6)
 			await wait(0.3)
 		await onto(Vector3(x - 0.08 * signf(x), 1.6, 0.42 if road else -0.75), Vector2(x, 1.35 if road else -1.6), "r5_%d" % i if i in [0, 2] else "")
 		check("hoop %d stands" % (i + 1), it == null or not is_instance_valid(it) or k.thing(it.id) == null, j.stands)
 		if not road:
-			c.place = Vector2(3.0, 1.8)
+			c.place = Vector2(OpenCart.HALF.x + 1.4, 1.8)
 			await wait(0.3)
 	check("four of them, and now the cloth has its outline", not Array(j.stands.slice(0, 4)).has(0) and j._outlines.has(5) and not j.dry()[1], [j.stands, j._outlines.keys()])
 	var off := []
@@ -224,7 +224,7 @@ func _onto_the_cart() -> void:
 	await _pull()
 	it = await fetch_part("roof_shelf")
 	await shot("r7_shelf_carried")
-	await onto(Vector3(-1.9, 1.02, 0.25), Vector2(-2.2, 1.5), "r7")
+	await onto(Vector3(JourneyRoof.RACK.x + 0.29, 1.02, 0.25), Vector2(JourneyRoof.RACK.x, 1.5), "r7")
 	check("no hand came right before the eyes", eyes > 0.36, eyes)
 	check("and no arm, also on the way to the cart", arm > 0.14, arm)      # a sleeve is 6 cm thick and the picture begins at 6: nearer, one sees into it
 	check("the shelf is on: all of the roof is there", j.roofed() and j.shelved() and j.parts().is_empty() and j._outlines.is_empty(), [j.roof, j.stands])
@@ -303,8 +303,8 @@ func _more_room() -> void:
 	await wait(1.0)
 	var wait_ := p().stood.filter(func(q: String) -> bool: return p().line_of(q).stands.origin.y < 0.9)
 	check("six more places, and nothing goes there by itself", j.room() == 16 and wait_.size() >= 2 and wait_.size() == j.ground.size(), [j.room(), wait_, j.ground])
-	c.place = Vector2(-3.3, 2.0)
-	await at(Vector3(-3.0, 0.4, 0.5), c.place)
+	c.place = Journey.WAITS + Vector2(-0.12, 1.38)
+	await at(Vector3(Journey.WAITS.x + 0.18, 0.4, 0.5), c.place)
 	await wait(0.4)
 	await shot("r8a_crates_wait")
 	for what: String in wait_:
@@ -358,11 +358,11 @@ func _more_room() -> void:
 	await at(Vector3(0, 1.4, -2.0), c.place)
 	await wait(0.4)
 	await shot("r9_from_the_road")
-	c.place = Vector2(-2.95, -0.17)
-	await at(Vector3(-1.9, 1.15, 0.15), c.place)
+	c.place = Vector2(JourneyRoof.RACK.x - 0.76, -0.17)
+	await at(Vector3(JourneyRoof.RACK.x + 0.29, 1.15, 0.15), c.place)
 	await wait(0.4)
 	await shot("r9b_at_the_board")
-	var clear := AABB(Vector3(1.90, 0.95, -0.90), Vector3(0.45, 1.3, 1.5))
+	var clear := AABB(Vector3(OpenCart.HALF.x + 0.30, 0.95, -0.90), Vector3(0.45, 1.3, 1.5))
 	check("the driver's end is free", p().crates.all(func(q: Pantry.Crate) -> bool: return not clear.has_point(q.position)))
 	var was := p().crates.map(func(q: Pantry.Crate) -> Vector3: return q.position)
 	var food := k.items.filter(func(it: Item) -> bool: return it.holders.is_empty() and Journey._aboard(it.global_position))

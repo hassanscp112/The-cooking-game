@@ -7,13 +7,18 @@ extends Node3D
 ##   wears(stands, side)    what of it is on the cart; `side`: 1 the roll was hung up from the road, -1 from the camp
 ##   pull(0..1)             how far the cloth is: first it is folded open to both sides, then it goes over the hoops
 ##   place(slot, side)      where a piece belongs, in the world as long as the cart stands
-## No higher than now: the village's roofed bridge leaves only 4 cm.
+## All of it follows the size of the cart, OpenCart.HALF. No higher than now: the village's roofed bridge leaves only a few centimetres.
 
-const DRY := Vector4(-0.45, -0.05, 2.30, 0.97)                 # what stays dry: x, z, half of it along x and z
-const RACK := Vector2(-2.19, 0.57)           # six more crates beside the back board, at the right hand of who cuts there: its middle. The horse's end stays free for the driver
-const HOOPS: Array[float] = [-1.55, -0.52, 0.52, 1.55]       # none in the middle: there one stands and looks
-const KIT := {bowl = [0.36, 0.0, -0.56], knot = [0.0, 0.30, -0.40], half = [0.62, 0.32], high = 1.58}
-const LEG := OpenCart.TOP - 0.1              # so high begins a hoop
+const LONG := OpenCart.HALF.x + 0.12         # half of the cloth, along the cart
+const DRY := Vector4(-0.45, -0.05, OpenCart.HALF.x + 0.70, 0.97)      # what stays dry: x, z, half of it along x and z
+const RACK := Vector2(-OpenCart.HALF.x - 0.59, 0.57)      # six more crates beside the back board, at the right hand of who cuts there: its middle. The horse's end stays free for the driver
+const FAR := OpenCart.HALF.x - 0.05          # where the outer hoops stand
+const HOOPS: Array[float] = [-FAR, -FAR / 3.0, FAR / 3.0, FAR]       # none in the middle: there one stands and looks
+const LEG := OpenCart.TOP - 0.1              # so high begins a hoop,
+const SIDE := 1.98                           # so high the bow begins,
+const BOW := 0.44                            # and so much higher is its top
+const HIGH := SIDE + BOW - LEG               # a whole hoop
+const KIT := {bowl = [0.36, 0.0, -0.56], knot = [0.0, 0.30, -0.40], half = [0.62, 0.32], high = HIGH}
 const THICK := 0.022
 const BOARD := 0.082                         # so high above its feet is the lower board of the shelf,
 const NEXT := 0.42                           # and the other one above that
@@ -38,7 +43,7 @@ static func hoop_way() -> PackedVector3Array:
 	var out := PackedVector3Array([Vector3(0, 0, -0.62)])
 	for i in 6:
 		var a := PI * (i + 1) / 7.0
-		out.append(Vector3(0, 1.98 - LEG + 0.50 * sin(a), -0.60 * cos(a)))
+		out.append(Vector3(0, SIDE - LEG + BOW * sin(a), -0.60 * cos(a)))
 	out.append(Vector3(0, 0, 0.62))
 	return out
 
@@ -89,9 +94,9 @@ static func falls(i: int, at: Transform3D, k: float) -> Transform3D:
 	var ahead := (t.basis * Vector3(0, 0, 1)).normalized()
 	var a := Vector2(t.origin.x, t.origin.z)
 	var out := Vector2(ahead.x, ahead.z)
-	var rise := (Clearing.high(a + out * 1.58) - Clearing.high(a)) / 1.58      # it lies as the ground lies, on whatever is highest there
+	var rise := (Clearing.high(a + out * HIGH) - Clearing.high(a)) / HIGH      # it lies as the ground lies, on whatever is highest there
 	var up := 0.0
-	for q: Vector2 in [Vector2(-0.62, 0.0), Vector2(0.62, 0.0), Vector2(-0.6, 0.6), Vector2(0.6, 0.6), Vector2(-0.54, 1.3), Vector2(0.54, 1.3), Vector2(0.0, 1.56)]:
+	for q: Vector2 in [Vector2(-0.62, 0.0), Vector2(0.62, 0.0), Vector2(-0.6, 0.6), Vector2(0.6, 0.6), Vector2(-0.54, 1.3), Vector2(0.54, 1.3), Vector2(0.0, HIGH - 0.02)]:
 		up = maxf(up, Clearing.high(a + out * q.y + Vector2(out.y, -out.x) * q.x) - Clearing.high(a) - rise * q.y)
 	t.origin.y = Clearing.high(a) + up * k + THICK + (3 - i) * 0.047 * k
 	return t * Transform3D(Basis(Vector3.RIGHT, k * (PI * 0.5 - atan(rise))) * Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
@@ -157,7 +162,7 @@ static func place(slot: int, side_ := 1.0) -> Transform3D:
 ## on the hoops, `a`: which part of the half circle, `k`: 0..1 along the cart
 static func _on_cloth(a: float, k: float, side_ := 1.0) -> Vector3:
 	var q := PI * a
-	return Vector3(lerpf(-1.72, 1.72, k), 2.01 + 0.50 * sin(q) - 0.03 * absf(sin(k * 6.0 * PI * 0.5)), -0.17 - 0.66 * cos(q) * side_)
+	return Vector3(lerpf(-LONG, LONG, k), SIDE + 0.03 + BOW * sin(q) - 0.03 * absf(sin(k * 6.0 * PI * 0.5)), -0.17 - 0.66 * cos(q) * side_)
 
 
 static func _out(a: float, side_: float) -> Vector3:
@@ -274,7 +279,7 @@ func pull(k: float) -> void:
 		var a := lerpf(LAST, 1.0 - LAST, over)
 		var thin := 0.022 + 0.046 * sqrt(1.0 - over)
 		var thick := lerpf(ROLL, thin, open)
-		var half := HALF / 3.44
+		var half := HALF / (2.0 * LONG)
 		g.rod(_on_cloth(a, 0.5 - half, side) + _out(a, side) * thick, _on_cloth(a, 0.5 + half, side) + _out(a, side) * thick, thick, 0.64, 12)
 		if open > 0.02:
 			for s: float in [-1.0, 1.0]:
@@ -286,8 +291,8 @@ func pull(k: float) -> void:
 
 ## where the edge of the cloth is, for a hand that has it `x` from the middle of the cart
 func edge(k: float, x: float) -> Vector3:
-	var half := lerpf(HALF / 3.44, 0.5, _open(k)) - 0.03
-	return global_transform * _on_cloth(lerpf(LAST, 1.0 - LAST, _over(k)), clampf(x / 3.44 + 0.5, 0.5 - half, 0.5 + half), side)
+	var half := lerpf(HALF / (2.0 * LONG), 0.5, _open(k)) - 0.03
+	return global_transform * _on_cloth(lerpf(LAST, 1.0 - LAST, _over(k)), clampf(x / (2.0 * LONG) + 0.5, 0.5 - half, 0.5 + half), side)
 
 
 ## where six more crates stand, by the middle of the camp
