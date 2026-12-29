@@ -1,0 +1,213 @@
+extends Node
+## The lands without the kitchen, in the game's own small picture with its ink lines.
+##   godot res://tests/lands.tscn -- LAND OUT_DIR "hour 17; cam X Y Z TX TY TZ FOV; shot name; ..."
+## cam: Y and TY count from the ground when written as +1.6. set SHADER_NAME VALUE changes a number of all paints. plain: without the small picture.
+## walk SECONDS FROM TO HIGH: along the land's way, from one metre of it to another.  cross LAND FROM_Z TO_Z: the light turns into the other land's on the way there.
+## cart X Z DEGREES, horse X Z DEGREES, who KIND X Z DEGREES: to see how big it all is.  load: what this view costs.
+
+var view := PixelView.new()
+var world := Node3D.new()
+var cam := Camera3D.new()
+var land: Land
+var to := ""
+var hour := 12.0
+var _to := Vector3.ZERO
+var _fire: Hearth
+var _cross := []
+
+
+func _ready() -> void:
+	RenderingServer.render_loop_enabled = false
+	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	var a := OS.get_cmdline_user_args()
+	to = a[1]
+	add_child(view)
+	view.view.add_child(world)
+	land = Land.new(a[0])
+	land.ink = view.ink.material_override
+	world.add_child(land)
+	world.add_child(cam)
+	cam.near = 0.05
+	cam.far = 5000.0
+	cam.make_current()
+	view.use_camera(cam)
+	await get_tree().process_frame
+	for c in " ".join(a.slice(2)).split(";"):
+		var w := c.strip_edges().split(" ", false)
+		if w.size():
+			await act(w)
+	get_tree().quit()
+
+
+func _walk(w: PackedStringArray) -> void:
+	var c := Curve3D.new()
+	c.bake_interval = 1.0
+	for p in land.line:
+		c.add_point(Vector3(p.x, 0.0, p.z))
+	var many := int(float(w[1]) * 30.0)
+	RenderingServer.render_loop_enabled = true
+	print("FILM ", Engine.get_frames_drawn(), " ", many)
+	for i in many:
+		var on := lerpf(float(w[2]), float(w[3]), float(i) / maxf(many - 1, 1.0))
+		var p := c.sample_baked(on) * 0.5 + (c.sample_baked(on - 3.0) + c.sample_baked(on + 3.0)) * 0.25
+		_to = c.sample_baked(on + 26.0) * 0.6 + c.sample_baked(on + 40.0) * 0.4
+		for k in 9:
+			var q := c.sample_baked(on + k * 0.5 - 2.0)
+			p.y += (land.floor_at(q.x, q.z) + float(w[4])) / 9.0
+			q = c.sample_baked(on + 18.0 + k * 4.0)
+			_to.y += (land.floor_at(q.x, q.z) + float(w[4]) + 0.6) / 9.0
+		cam.look_at_from_position(p, _to)
+		if _cross:
+			land.lean(_cross[1], inverse_lerp(float(_cross[2]), float(_cross[3]), p.z))
+		await get_tree().process_frame
+	RenderingServer.render_loop_enabled = false
+
+
+func _fly(w: PackedStringArray) -> void:
+	RenderingServer.render_loop_enabled = true
+	var a := cam.global_position
+	var b := Vector3(float(w[2]), up(w[3], float(w[2]), float(w[4])), float(w[4]))
+	var ta := _to
+	var tb := Vector3(float(w[5]), up(w[6], float(w[5]), float(w[7])), float(w[7]))
+	var fa := cam.fov
+	var ha := hour
+	var hb := float(w[9]) if w.size() > 9 else hour
+	var walks: bool = w[3].begins_with("+")
+	var high := float(w[3]) if walks else 0.0
+	var from_high := a.y - land.floor_at(a.x, a.z)
+	var many := int(float(w[1]) * 30.0)
+	print("FILM ", Engine.get_frames_drawn(), " ", many)
+	for i in many:
+		var f := float(i) / maxf(many - 1, 1.0)
+		var e := smoothstep(0.0, 1.0, f) * 0.6 + f * 0.4
+		var p := a.lerp(b, e)
+		if walks:
+			var y := 0.0
+			for k in 5:                                        # not every small bump of the snow
+				y += land.floor_at(p.x + [0.0, 0.7, -0.7, 0.0, 0.0][k], p.z + [0.0, 0.0, 0.0, 0.7, -0.7][k]) * 0.2
+			p.y = y + lerpf(from_high, high, e)
+		_to = ta.lerp(tb, e)
+		cam.fov = lerpf(fa, float(w[8]), e)
+		cam.look_at_from_position(p, _to)
+		if hb != ha:
+			hour = lerpf(ha, hb, f)
+			land.show_hour(hour)
+		await get_tree().process_frame
+	RenderingServer.render_loop_enabled = false
+
+
+func up(s: String, x: float, z: float) -> float:
+	return land.floor_at(x, z) + float(s) if s.begins_with("+") else float(s)
+
+
+func act(w: PackedStringArray) -> void:
+	match w[0]:
+		"hour":
+			hour = float(w[1])
+			land.show_hour(hour)
+		"cam":
+			var x := float(w[1])
+			var z := float(w[3])
+			var tx := float(w[4])
+			var tz := float(w[6])
+			cam.fov = float(w[7]) if w.size() > 7 else 62.0
+			_to = Vector3(tx, up(w[5], tx, tz), tz)
+			cam.look_at_from_position(Vector3(x, up(w[2], x, z), z), _to)
+		"set":
+			for m in land._all:
+				m.set_shader_parameter(w[1], float(w[2]))
+		"cart":
+			var n := Node3D.new()
+			for p: Node3D in load("res://world/thin_cart.gd").look():
+				n.add_child(p)
+			world.add_child(n)
+			_put(n, w, 1, 1.4)
+			_seen_in_ice(n)
+		"horse":
+			var h: Node3D = load("res://horse/horse.gd").new(3)
+			h.ground = func(p: Vector3) -> float: return land.floor_at(p.x, p.z)
+			world.add_child(h)
+			h.dress("brown")
+			h.stand_at(Vector3(float(w[1]), 0, float(w[2])), deg_to_rad(float(w[3])))
+			_seen_in_ice(h)
+		"who":
+			var f: Node3D = load("res://travelers/figure.gd").build(w[1])
+			world.add_child(f)
+			_put(f, w, 2, 0.0)
+			_seen_in_ice(f)
+		"fire":
+			_fire = Hearth.new()
+			_fire.small = w.size() < 4
+			_fire.wide = 1.5
+			world.add_child(_fire)
+			_fire.position = Vector3(float(w[1]), land.floor_at(float(w[1]), float(w[2])), float(w[2]))
+			if _fire._smoke:
+				_fire._smoke.visible = false
+			land.fire(_fire.position + Vector3(0, 0.55, 0), Vector3(2.6, 1.25, 0.42))
+			var lamp := OmniLight3D.new()
+			lamp.light_color = Color(1.0, 0.62, 0.30)
+			lamp.light_energy = 2.2
+			lamp.omni_range = 9.0
+			lamp.position.y = 0.7
+			_fire.add_child(lamp)
+			_seen_in_ice(_fire)
+		"weather":                                             # weather SNOWING BLOWS
+			land.own.snowing = float(w[1])
+			land.own.blows = float(w[2])
+			land.show_hour(hour)
+		"own":                                                 # own NAME VALUE: a number of the land's own script (wind, storm, rain)
+			land.own.set(w[1], float(w[2]))
+			land.show_hour(hour)
+		"reach":                                               # reach FROM TO: what ends at FROM metres ends at TO, to compare two finenesses of the same trees
+			for c: Throng in land.crowds:
+				for i in c._until.size():
+					if is_equal_approx(c._until[i], float(w[1])):
+						c._until[i] = float(w[2])
+				c._at = Vector3.INF
+		"lean":                                                # lean LAND MUCH: the light on the way to another land
+			land.lean(w[1], float(w[2]))
+		"cross":
+			_cross = Array(w)
+		"walk":
+			await _walk(w)
+		"fly":                                                 # fly SECONDS X Y Z TX TY TZ FOV [HOUR]: from where the eye is now
+			await _fly(w)
+		"shot", "load":
+			for i in 3:
+				await get_tree().process_frame
+			RenderingServer.render_loop_enabled = true
+			for i in 3:
+				await RenderingServer.frame_post_draw
+			if w[0] == "shot":
+				get_viewport().get_texture().get_image().save_png(to.path_join(w[1] + ".png"))
+				print(w[1], " ", _load())
+			RenderingServer.render_loop_enabled = false
+
+
+func _seen_in_ice(n: Node) -> void:
+	for m: Node in n.find_children("*", "VisualInstance3D", true, false):
+		m.layers |= Mirror.LAYER
+
+
+func _load() -> String:
+	var v := view.view.get_viewport_rid()
+	var out := "draws %d triangles %d" % [RenderingServer.viewport_get_render_info(v, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), RenderingServer.viewport_get_render_info(v, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)]
+	if land.glass:
+		v = land.glass.get_viewport_rid()
+		out += ", in the water: draws %d triangles %d" % [RenderingServer.viewport_get_render_info(v, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), RenderingServer.viewport_get_render_info(v, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)]
+	return out
+
+
+## on the ground, leaning as it does
+func _put(n: Node3D, w: PackedStringArray, from: int, long: float) -> void:
+	var x := float(w[from])
+	var z := float(w[from + 1])
+	var b := Basis(Vector3.UP, deg_to_rad(float(w[from + 2])))
+	var y := land.floor_at(x, z)
+	if long > 0.0:
+		var f := -b.z * long
+		var r := b.x * long * 0.6
+		var ahead := Vector3(f.x * 2, land.ground(x + f.x, z + f.z) - land.ground(x - f.x, z - f.z), f.z * 2).normalized()
+		var side := Vector3(r.x * 2, land.ground(x + r.x, z + r.z) - land.ground(x - r.x, z - r.z), r.z * 2).normalized()
+		b = Basis(side, side.cross(-ahead).normalized() * -1.0 if side.cross(-ahead).y < 0 else side.cross(-ahead).normalized(), -ahead).orthonormalized()
+	n.global_transform = Transform3D(b, Vector3(x, y, z))
