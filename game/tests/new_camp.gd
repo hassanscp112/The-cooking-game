@@ -101,8 +101,8 @@ func _meal() -> void:
 	check("the knife pushes it all onto the tray", on >= cut.size() - 2, "%d of %d, %s" % [on, cut.size(), f.job])
 	await press(ToolRest.stand_2 * Vector3(-0.10, 0.04, -0.08), 1.0)
 	check("the knife is back on its rest", f.hand().held == null, f.hand().held)
-	var edge := Vector3.ZERO                                  # where no slice lies
-	for q: Vector3 in [Vector3(0.21, 0.02, 0.13), Vector3(0.21, 0.02, -0.13), Vector3(-0.21, 0.02, 0.13), Vector3(-0.21, 0.02, -0.13), Vector3(0.21, 0.02, 0), Vector3(-0.21, 0.02, 0)]:
+	var edge := Vector3.ZERO                                  # where no slice lies; not outside its wall, there one points through the handle at the table
+	for q: Vector3 in [Vector3(0.165, 0.02, 0.13), Vector3(0.165, 0.02, -0.13), Vector3(-0.165, 0.02, 0.13), Vector3(-0.165, 0.02, -0.13), Vector3(0.165, 0.02, 0), Vector3(-0.165, 0.02, 0)]:
 		var room := cut.filter(func(o: Variant) -> bool: return is_instance_valid(o)).map(func(o: Item) -> float: return o.global_position.distance_to(tray.global_transform * q)).min() as float
 		if edge == Vector3.ZERO or room > edge.y:
 			edge = Vector3(q.x, room, q.z)
