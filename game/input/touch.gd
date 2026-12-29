@@ -100,7 +100,7 @@ func _down(i: int, p: Vector2) -> void:
 		# a thing, or the pot that fits what you hold: the finger is the hand
 		_mate = flat.job == "shove"
 		_shy = flat._job != null and flat._job.glass() != "hand"
-		if not _shy and ((not full and flat.job != "" and not _mate) or (full and (flat.job in ["pour", "stir"] or flat._job))):
+		if not _shy and ((not full and flat.job != "" and not _mate) or (full and (flat.job in ["pour", "stir", "add"] or flat._job or flat.tray.on()))):
 			_hand = i
 			_at = p
 			_new = true

@@ -59,6 +59,11 @@ func before(_it: Item) -> bool:
 	return false
 
 
+## true: it can also be done over the tray in your other hand. fits() gets that tray, or what lies on it, in its `hit` then
+func on_tray() -> bool:
+	return false
+
+
 ## True: only when no other work fits. For work that anything of a kind can have, like a vegetable that is simply cut
 func last() -> bool:
 	return false

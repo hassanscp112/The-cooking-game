@@ -27,6 +27,10 @@ func motion() -> String:
 	return "side"
 
 
+func on_tray() -> bool:
+	return true
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	var k := f.cook.kitchen
 	var what := Strew.of(k, held) if hit else {}

@@ -408,14 +408,14 @@ func thrown() -> void:
 
 ## what is in your hands: with something in them there are two things to do with it, and nobody guesses the second one. A small picture of
 ## the button and a word, until you have done each once. A station can only be put down
-func hands(full: bool, done: Dictionary, throws := true) -> void:
+func hands(full: bool, done: Dictionary, throws := true, adds := false, puts := true) -> void:
 	if (full and throws) != _full:
 		_full = full and throws
 		_glass.queue_redraw()
 	var now := []
 	if full:
-		for w: Array in [["put", "Put down"], ["hurl", "Throw"], ["back", "Put away"]]:
-			if not done.has(w[0]) and (throws or w[0] == "put") and float(_told.get(w[0], 0.0)) < 40.0:
+		for w: Array in [["many", "Add one, hold for more"]] if adds else [["put", "Put down"], ["hurl", "Throw"], ["back", "Put away"]]:
+			if not done.has(w[0]) and (puts or w[0] != "put") and (throws or w[0] in ["put", "many"]) and float(_told.get(w[0], 0.0)) < 40.0:
 				now.append(w)
 	if now != _tell:
 		_tell = now
@@ -435,7 +435,10 @@ func _draw_tell() -> void:
 		var w := FONT.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
 		var x := _safe.end.x - 40.0 - w
 		if touch:                                            # there the button itself says it, and a finger puts it down where it taps
-			if what != "put":
+			if what == "many":
+				_aim.draw_string_outline(FONT, Vector2(size.x * 0.5 - w * 0.5, y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 10, INK)
+				_aim.draw_string(FONT, Vector2(size.x * 0.5 - w * 0.5, y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, CHALK)
+			elif what != "put":
 				var b := throw_at() if what == "hurl" else away_at()
 				x = b.x - jump_wide() - 16.0 - w if not Settings.now.left else b.x + jump_wide() + 16.0
 				_aim.draw_string_outline(FONT, Vector2(x, b.y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 10, INK)
@@ -447,7 +450,7 @@ func _draw_tell() -> void:
 			_keycap(_aim, Rect2(x - 43.0, y - 15.0, 30.0, 30.0), "R")
 			y -= 48.0
 			continue
-		_inked_on(_aim, "mouse" if what == "put" else "mouse_right", Vector2(x - 28.0, y), 3.0)
+		_inked_on(_aim, "mouse_right" if what == "hurl" else "mouse", Vector2(x - 28.0, y), 3.0)
 		y -= 48.0
 
 

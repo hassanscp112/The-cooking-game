@@ -120,15 +120,17 @@ func shapes_middle() -> Vector3:
 func use_grip(side: float, was: Transform3D, arm: Vector3) -> Transform3D:
 	if card.has("palm"):
 		return Grips.under(card, side, was.origin, arm)
+	if card.has("left"):                                       # off the table the hand lies flat under it
+		return SideTray.hold(arm)
 	if Grips.handle(card, was.origin):
 		return Grips.best(card, side, was.origin, arm)
-	if card.has("ends"):                                       # off the table the hands go under its edge
-		return Grips.beneath(card, side, was.origin, arm)
 	return was
 
 
 ## the same, but for the moment it is picked up or put down, lying as `at`
 func easy_grip(side: float, near: Vector3, arm: Vector3, at := global_transform) -> Transform3D:
+	if card.has("left"):
+		near = SideTray.rim(arm)
 	return Grips.easy(card, side, near, arm, at.basis.inverse() * Vector3.UP)
 
 
@@ -394,7 +396,8 @@ func follow(dt: float) -> void:
 
 func fill(things: Array[Item]) -> void:
 	for o in things:
-		cargo.append(o)
+		if not o in cargo:
+			cargo.append(o)
 		o.inside = self
 		o.seat = global_transform.affine_inverse() * o.global_transform
 		o._slid = 0.0

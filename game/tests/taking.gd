@@ -92,7 +92,7 @@ func _kind(kind: String) -> void:
 	var n := 0
 	for way: int in _ways:
 		for side: int in _sides:
-			if side == 1 and Cards.all[kind].has("two"):
+			if side == 1 and Cards.all[kind].has("two") or side == 0 and Cards.all[kind].has("left"):      # those have their hand
 				continue
 			var got := await _one(kind, way, side, PLACES[(way + side * 2) % 4] - Vector2(0, Kitchen.TABLE.y))
 			if got.is_empty():
@@ -123,7 +123,7 @@ func _kind(kind: String) -> void:
 				why.append("puts it down with a twisted arm %.2f %.2f %.0f" % [got.put_faces, got.put_twist, got.put_over])
 			if got.put_behind > AROUND:
 				why.append("puts it down from behind %.2f" % got.put_behind)
-			if got.after > AFTER + food * 0.25:
+			if got.after > AFTER + food * 0.25 + (15.0 if Cards.all[kind].has("left") else 0.0):      # from its rim to under it: round the edge
 				why.append("goes round with it %.0f" % got.after)
 			if got.bend > BENDS:
 				why.append("bends %.0f" % got.bend)
