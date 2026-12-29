@@ -82,7 +82,7 @@ def blade(d, p, v, long, wide, c, droop=0., light=1., m=8, blunt=2.2, rib=None):
     return pts[-1]
 
 
-def frond(tones, torn=0., tip=.10, dense=66, ribc=(150, 142, 86)):
+def frond(tones, torn=0., tip=.10, dense=30, ribc=(150, 142, 86)):
     """half a coconut leaf on each side of its rib, which runs up the middle from the lower edge; the leaflets hang apart at their ends"""
     def draw(d, w, h, g):
         for k in range(dense):
@@ -98,7 +98,7 @@ def frond(tones, torn=0., tip=.10, dense=66, ribc=(150, 142, 86)):
                 q = np.array([s * np.cos(a), -np.sin(a)])
                 t = tones[g.integers(len(tones))] * g.uniform(.84, 1.12)
                 broken = g.random() < .07 + torn * .5
-                blade(d, (w / 2, y), q, long * g.uniform(.86, 1.02) * (g.uniform(.4, .7) if broken else 1), h / dense * 1.18, t, .035, 1., 6, 1.7)
+                blade(d, (w / 2, y), q, long * g.uniform(.86, 1.02) * (g.uniform(.4, .7) if broken else 1), h / dense * .74, t, .035, 1., 6, 1.7)
         d.polygon([(w * .5 - K * 3.2, h), (w * .5 + K * 3.2, h), (w * .5 + K * .8, h * tip * .3), (w * .5 - K * .8, h * tip * .3)], fill=ink(np.array(ribc, float)))
         d.line([(w * .5 - K * 1.4, h), (w * .5, h * tip)], fill=ink(np.array(ribc, float) * 1.18), width=K)
     return draw
@@ -233,19 +233,16 @@ def nuts(d, w, h, g):
 
 
 def hanging_roots(d, w, h, g):
-    """thin roots on their way down from the boughs of a mangrove"""
-    for i in range(9):
-        x = w * (.10 + .8 * ((i * .618) % 1))
-        p = np.array([x, 0.])
+    """thin roots on their way down from the boughs of a mangrove, all bent by the same wind: no two of them meet"""
+    m = 12
+    sway = np.cumsum(g.normal(0, .010, m + 1)) * w
+    for i in range(7):
+        x = w * (.12 + .125 * i + g.uniform(-.02, .02))
         long = h * g.uniform(.45, .96)
-        v = np.array([g.normal(0, .06), 1.])
         c = np.array([112, 78, 58.]) * g.uniform(.75, 1.1)
-        m = 12
         for k in range(m):
-            q = p + v * long / m
-            d.line([tuple(p), tuple(q)], fill=ink(c * (1.05 - .25 * k / m)), width=int(K * (3.0 - 1.2 * k / m)))
-            v = v + [g.normal(0, .07), 0]
-            p = q
+            p, q = (x + sway[k], long * k / m), (x + sway[k + 1], long * (k + 1) / m)
+            d.line([p, q], fill=ink(c * (1.05 - .25 * k / m)), width=int(K * (3.4 - 1.2 * k / m)))
 
 
 def staghorn(tones):
@@ -290,13 +287,13 @@ def sheet(scans, more):
     s.add('frond_torn', 320, 0, 160, 512, frond(np.concatenate([PALM * [1.06, 1., .92], DEAD[:1]]), .16))
     s.add('mangrove', 480, 0, 256, 256, rosettes(MANGROVE, 30, 7, .135, .050, (168, 146, 58), (104, 78, 60)))
     s.add('mangrove2', 736, 0, 256, 256, rosettes(MANGROVE * 1.10, 24, 7, .145, .052, (176, 152, 62), (104, 78, 60), (.60, 1.12)))
-    s.add('almond', 480, 256, 256, 256, rosettes(ALMOND, 15, 8, .200, .092, (156, 84, 44), (116, 92, 70), (.56, 1.06), .34, 3.2))
+    s.add('almond', 480, 256, 256, 256, rosettes(ALMOND, 13, 8, .155, .064, (156, 84, 44), (116, 92, 70), (.56, 1.06), .40, 3.2))
     s.add('scrub', 736, 256, 256, 256, rosettes(ALMOND * [1.08, 1.06, 1.05], 26, 9, .150, .044, (170, 158, 82), (128, 112, 84), (.58, 1.10), .37, 3.4))
     s.add('creeper', 0, 512, 256, 256, creeper())
     s.add('creeper2', 256, 512, 256, 256, creeper(2, 44))
-    s.add('grass', 512, 512, 128, 128, tuft(np.concatenate([STRAW, CREEP[:2]]), 46, .55, .95, 2.0))
-    s.add('grass2', 640, 512, 128, 128, tuft(CREEP * [.98, 1., .92], 44, .42, .95, 2.2))
-    s.add('seagrass', 768, 512, 128, 128, tuft(np.array([(70, 92, 52), (58, 78, 46), (84, 100, 56), (96, 98, 60)], float), 46, .22, .95, 3.0, .16, (0., .05)))
+    s.add('grass', 512, 512, 128, 128, tuft(np.concatenate([STRAW, STRAW * 1.08, CREEP[:1]]), 27, .42, .97, 3.5, .07, (.02, .20)))
+    s.add('grass2', 640, 512, 128, 128, tuft(np.concatenate([CREEP * [1.10, 1.05, .95], STRAW]), 25, .36, .97, 3.7, .07, (.02, .18)))
+    s.add('seagrass', 768, 512, 128, 128, tuft(np.array([(70, 92, 52), (58, 78, 46), (84, 100, 56), (96, 98, 60)], float), 24, .20, .95, 5.5, .17, (0., .08)))
     s.add('sprout', 896, 512, 128, 128, tuft(PALM * 1.06, 7, .50, .95, 9., .02, (.02, .09)))
     s.add('swords', 512, 640, 256, 256, swords(np.array([(104, 116, 62), (88, 100, 54), (122, 128, 72), (134, 134, 82)], float)))
     s.add('bigleaf', 768, 640, 256, 256, bigleaf(np.array([(74, 100, 44), (60, 86, 38), (92, 114, 52)], float)))
@@ -454,7 +451,7 @@ def mangrove(s, seed, tall=7.5, wide=6.5, roots=13, stand=1.9, reach=2.3, cards=
     fine.append(tube(pts, np.linspace(.17, .12, 6) * tall / 7.5, 7, 1.0))
     plain.append(tube(bent(pts, 3), np.linspace(.17, .12, 3) * tall / 7.5, 4, 1.0))
 
-    def bow(p0, a, out, high, r, sides=5, m=8, also=True):
+    def bow(p0, a, out, high, r, sides=4, m=7, also=True):
         """leaves the trunk sideways, bends and goes down straight into the mud"""
         o = np.array([np.cos(a), 0, np.sin(a)])
         side = np.array([-o[2], 0, o[0]])
@@ -468,17 +465,17 @@ def mangrove(s, seed, tall=7.5, wide=6.5, roots=13, stand=1.9, reach=2.3, cards=
         rr = r * (1.10 - .35 * f + .25 * np.exp(-f * 7))
         fine.append(tube(q, rr, sides, .7))
         if also:
-            plain.append(tube(bent(q, 5), bent(rr[:, None], 5)[:, 0] * 1.12, 3, .7))
+            plain.append(tube(q[[0, 2, 4, 6] if len(q) > 6 else [0, 2, 4]], rr[[0, 2, 4, 6] if len(q) > 6 else [0, 2, 4]] * 1.15, 3, .7))
         return q
     first = g.random() * 6.3
     for i in range(roots):
         f = (i + .5) / roots
         a = first + i * 2.399963 + g.normal(0, .14)
         p0 = base + [0, stand * (.05 + .72 * f), 0]
-        q = bow(p0, a, reach * (.42 + .62 * f) * g.uniform(.82, 1.15), 1., .058 * g.uniform(.85, 1.2))
+        q = bow(p0, a, reach * (.42 + .62 * f) * g.uniform(.82, 1.15), 1., .058 * g.uniform(.85, 1.2), also=i % 4 != 1)
         if g.random() < .62 and f > .3:                        # a bow that starts from this one
             k = int(g.integers(3, 5))
-            bow(q[k] - [0, .02, 0], a + g.choice([-1, 1]) * g.uniform(.35, .75), reach * g.uniform(.38, .62), .6, .040, 4, 6, g.random() < .6)
+            bow(q[k] - [0, .02, 0], a + g.choice([-1, 1]) * g.uniform(.35, .75), reach * g.uniform(.38, .62), .6, .040, 3, 5, g.random() < .3)
     limbs = []
     m = int(g.integers(4, 6))
     heads = []
@@ -522,7 +519,7 @@ def mangrove(s, seed, tall=7.5, wide=6.5, roots=13, stand=1.9, reach=2.3, cards=
     return joined(fine), got, joined(plain), fewer_cards(got, .42, 1.50)
 
 
-def leaning(s, seed, tall=6., wide=8., lean=2.2, names=('almond',), cards=110, card=.24):
+def leaning(s, seed, tall=6., wide=8., lean=2.2, names=('almond',), cards=170, card=.19):
     """a sea almond: a grey trunk bent away from the wind, broad tiers of big leaves"""
     g = np.random.default_rng(seed)
     h = np.linspace(0, 1, 8)
@@ -553,6 +550,44 @@ def leaning(s, seed, tall=6., wide=8., lean=2.2, names=('almond',), cards=110, c
                 leaves.add(p - z * k, x * k, z * k * 2, s.box(names[g.integers(len(names))]), face=unit(nrm + o * .3), col=(np.clip(.34 + .20 * tier + .28 * t, 0, 1), .35, 0, 1))
     got = leaves.got()
     return joined(fine), got, joined(plain), fewer_cards(got, .5, 1.42)
+
+
+def almond(s, seed, tall=7., wide=9., lean=-2.):
+    """a sea almond: a grey trunk bent by the wind, its boughs in two or three wide floors, each a flat cloud of big leaves"""
+    g = np.random.default_rng(seed)
+    h = np.linspace(0, 1, 7)
+    pts = np.stack([lean * h ** 1.3, h * tall * .80, .25 * np.sin(h * 5)], 1) - [0, .3, 0]
+    fine = [tube(pts, .19 * (1.05 - .66 * h) + .12 * np.exp(-h * 9), 7, 1.1)]
+    plain = [tube(bent(pts, 4), [.27, .16, .11, .07], 4, 1.1)]
+    lumps = [(pts[-1] + [0, tall * .08, 0], wide * .20)]
+    a = g.random() * 6
+    for f, r, n in ((.55, 1., 5), (.80, .70, 4)):
+        c = np.array([np.interp(f, h, pts[:, i]) for i in range(3)])
+        for i in range(n):
+            a += 2 * np.pi / n + g.normal(0, .2)
+            o = np.array([np.cos(a), 0, np.sin(a)])
+            e = c + o * wide * .36 * r * g.uniform(.84, 1.10) + [0, tall * g.uniform(.08, .16), 0]
+            q = bent([c - [0, .1, 0], (c + e) / 2 - [0, .14, 0], e], 4)
+            fine.append(tube(q, np.linspace(.070, .030, 4), 4, 1.1))
+            plain.append(tube(q[[0, 3]], [.075, .04], 3, 1.1))
+            lumps.append((e + [0, .12, 0], wide * g.uniform(.145, .185) * (.6 + .4 * r)))
+    leaves = Cards()
+    mid = np.mean([l[0] for l in lumps], 0)
+    for c0, r in lumps:
+        for j in range(17):
+            y = 1 - 1.40 * (j + .5) / 17
+            b = j * 2.39996 + g.random() * .5
+            k = np.sqrt(max(1 - y * y, 0))
+            d = np.array([np.cos(b) * k, y, np.sin(b) * k])
+            at = c0 + d * r * [1, .40, 1] * g.uniform(.76, 1.06)
+            out = unit(d * [1, 1.5, 1] + (at - mid) / wide)
+            e = unit(np.cross(out, g.normal(0, 1, 3)))
+            w = np.cross(out, e)
+            k = wide * .165 * g.uniform(.80, 1.15) * .5
+            open_ = np.clip(.50 + .50 * d[1] + .20 * np.linalg.norm((at - mid) / wide), .22, 1)
+            leaves.add(at - w * k, e * k, w * k * 2, s.box('almond'), face=unit(out + [0, .5, 0]), col=(open_, .35, 0, 1))
+    got = leaves.got()
+    return joined(fine), got, joined(plain), fewer_cards(got, .45, 1.46)
 
 
 def screwpine(s, seed, tall=4.2):
@@ -636,6 +671,15 @@ def flat_patch(s, box, wide, seed, lift=.05, rise=.10, tris=1):
     v = np.array(v)
     c = np.tile([1., .06, 0, 1], (len(v), 1))
     return v, np.tile([0, 1., 0], (len(v), 1)), np.array(uv), c, np.array(t)
+
+
+def lying(s, box, wide, long, high=.10):
+    """a fallen leaf on the ground, its middle a little up"""
+    u0, v0, u1, v1 = s.box(box)
+    v = np.array([[x * wide / 2, .03 + high * (z == 0) * (1 - .6 * abs(x)), z * long / 2] for z in (-1, 0, 1) for x in (-1, 0, 1)], float)
+    uv = np.array([[u0 + (u1 - u0) * (x * .5 + .5), v0 + (v1 - v0) * (z * .5 + .5)] for z in (-1, 0, 1) for x in (-1, 0, 1)])
+    t = np.concatenate([[[q, q + 3, q + 1], [q + 1, q + 3, q + 4]] for q in (0, 1, 3, 4)])
+    return v, np.tile([0, 1., 0], (9, 1)), uv, np.tile([.95, 0, 0, 1.], (9, 1)), t
 
 
 def prism(s, boxes, wide, tall, low=.45, spread=.10, out=.0):

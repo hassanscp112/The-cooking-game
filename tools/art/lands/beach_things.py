@@ -19,10 +19,10 @@ class Rag:
         """how far outside its upper edge a place (x, z) lies, inside negative"""
         d, s, _ = line_far(q, self.line)
         w = self.wide(s / self.long) if callable(self.wide) else self.wide
-        return d - w - 2.6 * noise(q, 13., self.seed, 2) - 1.2 * noise(q, 4.5, self.seed + 1, 2, kind='lump')
+        return d - w - 2.6 * noise(q, 13., self.seed, 2) - 1.5 * noise(q, 5.5, self.seed + 1, 2, kind='lump') + 1.5 * step(.72, .98, noise(q, 7., self.seed + 12, 2, kind='crest'))      # clefts
 
     def top(self, q):
-        h = self.high + .9 * noise(q, 24., self.seed + 2, 2) + .42 * noise(q, 5., self.seed + 3, 2, kind='lump')
+        h = self.high + .8 * noise(q, 24., self.seed + 2, 2) + .55 * noise(q, 6., self.seed + 3, 2, kind='lump') + .95 * (noise(q, 3.4, self.seed + 13, 3, kind='crest') - .45)
         if self.arch:                                          # higher and smooth over the arch
             a = np.asarray(self.arch[0], float)
             h = h + 1.25 * np.exp(-((q - a) ** 2).sum(-1) / 9. ** 2)
@@ -33,8 +33,8 @@ class Rag:
         y = p[..., 1]
         e = self.plan(q)
         side = e + rag_groove(y) + .55 * noise(p * [1, .5, 1], 2.6, self.seed + 4, 2, kind='lump')
-        over = y - self.top(q) - .22 * noise(q, 1.5, self.seed + 5, 2, kind='crest')
-        o = smax(side * .85, over * .9, .55)
+        over = y - self.top(q) - .30 * noise(q, 1.5, self.seed + 5, 2, kind='crest')
+        o = smax(side * .85, over * .9, .28)
         if self.arch:
             a, way, half, tall = self.arch
             way = np.asarray(way, float) / np.linalg.norm(way)
@@ -42,7 +42,7 @@ class Rag:
             u = r @ np.array([-way[1], way[0]]) + .9 * noise(p, 5., self.seed + 7, 2)
             hole = (np.sqrt((u / half) ** 2 + (np.maximum(y + .6, 0) / (tall + .6)) ** 2) - 1) * min(half, tall)
             o = smax(o, -hole, .7)
-        return o + .15 * noise(p, .95, self.seed + 6, 3, kind='lump')
+        return o + .19 * noise(p, 1.15, self.seed + 6, 3, kind='lump') + .10 * noise(p, 2.6, self.seed + 14, 2, kind='crest')
 
     def made(self, cell=.42, offs=(.05, .16, .40)):
         """finenesses: [(v, n, t, c), ...]"""
@@ -59,7 +59,7 @@ def shaded(one, v, n, t, offs):
     under = step(-.15, -.7, n[:, 1])
     c = np.ones((len(v), 4))
     c[:, 0] = np.clip(.22 + .82 * o, 0, 1) * (1 - .30 * under)
-    c[:, 1] = np.clip(step(1.7, 3.2, y) * (.50 + .55 * noise(v, 3.0, one.seed + 8, 3)) + .25 * under, 0, 1)      # black where the rain stands
+    c[:, 1] = np.clip(step(2.0, 3.6, y) * (.30 + .75 * noise(v * [1, .35, 1], 2.2, one.seed + 8, 3)) + .15 * under, 0, 1)      # black where the rain stands
     c[:, 2] = np.clip(step(1.15, .35, y + .35 * noise(v, 1.6, one.seed + 9, 3)), 0, 1)                       # green and brown as high as the sea reaches
     out = []
     for off in offs:
@@ -87,7 +87,7 @@ def coral_head(seed, kind):
                 o = np.minimum(o, np.maximum(d - r, np.abs(q[..., 1] - .10 * (d / r) ** 2) - .055))
                 o = smin(o, np.maximum(d - .10 - .30 * np.clip(q[..., 1] + .25, 0, 1), np.maximum(q[..., 1], -q[..., 1] - 1.)), .10)
             return o * .8 + .018 * noise(p, .12, seed + 2, 1, kind='lump')
-        box, cell, off = ((-1.3, -.3, -1.3), (1.3, .8, 1.3)), .045, .012
+        box, cell, off = ((-1.3, -.3, -1.3), (1.3, .8, 1.3)), .045, .020
     else:                                                      # a lump of old reef with holes, grown over
         f = lambda p: (np.linalg.norm(p / [1.0, .62, .8], axis=-1) - 1) * .55 + .26 * noise(p, .75, seed, 3, kind='lump') + .05 * noise(p, .2, seed + 1, 2)
         box, cell, off = ((-1.6, -.35, -1.4), (1.6, 1.1, 1.4)), .07, .02
@@ -442,3 +442,50 @@ def far_sail(seed, tall=7.):
     front = (v, n, t, col, uv)
     back = (v - [0, 0, .02], -n, t[:, ::-1], col * [.8, 1, 1, 1], uv)
     return joined5([front, back])
+
+
+def crab(seed):
+    """a hermit crab: a shell that walks on six bent legs. No eyes, no face: whoever lives in it stays inside. It walks along +x. b: how much a part is a leg"""
+    v, n, t, c = small(seed, 'shell')
+    v = v @ np.array([[.9, .25, 0], [-.25, .9, 0], [0, 0, 1.]]) + [0, .045, 0]
+    out, k = [(v, n, t, np.column_stack([c[:, 0], 0 * c[:, 0], 0 * c[:, 0], 0 * c[:, 0] + 1]))], len(v)
+    for i in range(6):
+        s, x = (-1 if i % 2 else 1), (i // 2 - 1) * .030 + .02
+        p = np.array([[x, .035, s * .015], [x + .012, .060, s * .060], [x + .010, -.004, s * .092]])
+        for a, b, r0, r1 in ((p[0], p[1], .009, .008), (p[1], p[2], .008, .003)):
+            d = unit(b - a)
+            e = unit(np.cross(d, [1, 0, .2]))
+            f = np.cross(d, e)
+            th = np.arange(3) * 2 * np.pi / 3
+            o = np.cos(th)[:, None] * e + np.sin(th)[:, None] * f
+            q = np.concatenate([a + o * r0, b + o * r1])
+            tt = np.concatenate([[[j, (j + 1) % 3, j + 3], [(j + 1) % 3, (j + 1) % 3 + 3, j + 3]] for j in range(3)])
+            w = np.cross(q[tt[:, 1]] - q[tt[:, 0]], q[tt[:, 2]] - q[tt[:, 0]])
+            if (w * np.concatenate([o, o])[tt].mean(1)).sum() < 0:
+                tt = tt[:, ::-1]
+            out.append((q, np.concatenate([o, o]), tt + k, np.tile([.7, 0, 1, (i % 3) / 2.], (6, 1))))
+            k += 6
+    return tuple(np.concatenate([x[j] for x in out]) for j in range(4))
+
+
+def fish():
+    """a small fish as a plain shape, a spindle and a tail, without eyes. It swims along +x. g: the yellow stripe on its back"""
+    s = np.linspace(0, 1, 6)
+    h = np.array([.004, .038, .050, .040, .020, .010])
+    v, n = [], []
+    for x, r in zip(s, h):
+        for a in (np.pi / 2, np.pi, 3 * np.pi / 2, 0):
+            v.append([.17 - .30 * x, np.sin(a) * r, np.cos(a) * r * .42])
+            n.append([0, np.sin(a) * .5, np.cos(a)])
+    t = [q for i in range(5) for j in range(4) for a, b in [(i * 4 + j, i * 4 + (j + 1) % 4)] for q in ([a, b, a + 4], [b, b + 4, a + 4])]
+    k = len(v)
+    v += [[-.125, 0, 0], [-.20, .048, 0], [-.18, 0, 0], [-.20, -.048, 0]] * 2
+    n += [[0, 0, 1.]] * 4 + [[0, 0, -1.]] * 4
+    t += [[k, k + 1, k + 2], [k, k + 2, k + 3], [k + 4, k + 6, k + 5], [k + 4, k + 7, k + 6]]
+    v, n, t = np.array(v, float), unit(np.array(n, float)), np.array(t)
+    w = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
+    m = (w * n[t].mean(1)).sum(1) < 0
+    t[m] = t[m][:, ::-1]
+    c = np.ones((len(v), 4))
+    c[:, 1] = (v[:, 1] > .015)
+    return v, n, t, c

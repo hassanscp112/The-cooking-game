@@ -16,8 +16,9 @@ uniform vec2 usual = vec2(0.42, 0.10);                       // how light the fi
 uniform float ragged = 1.6;
 uniform vec4 ripple = vec4(0.0);                              // waves the wind has drawn: which way (x, z), how long (m), how high
 uniform vec3 foam_tint = vec3(0.86, 0.87, 0.84);
-uniform vec3 wet_tint = vec3(0.60, 0.57, 0.52);
+uniform vec3 wet_tint = vec3(0.68, 0.65, 0.60);
 uniform vec3 top = vec3(0.3);
+uniform float shines = 0.0;                                  // see lagoon.gdshader
 uniform float plain = 0.0;
 varying vec3 at;
 
@@ -72,15 +73,16 @@ void fragment() {
 	vec3 over = from_sky(vec3(0.0, 1.0, 0.0)) * f.b + from_sun(vec3(0.0, 1.0, 0.0), free);
 	vec4 w = vec4(-1.0, 0.0, 0.0, 0.0);
 	if (h < 0.80 && h > -0.4) {
-		w = wash(at.xz, h);
-		w *= vec4(1.0, 1.0, 1.0 - c0.b, 1.0 - c0.b);
+		w = wash(at.xz, h, far);
+		w *= vec4(1.0, 1.0, (1.0 - c0.b) * smoothstep(-14.0, -7.0, c0.g), 1.0 - c0.b);
 	}
 	float wet = max(w.y, smoothstep(0.02, -0.05, h));
-	col *= mix(vec3(1.0), wet_tint, smoothstep(0.10, 0.75, wet - bite * 0.4));
+	col *= mix(vec3(1.0), wet_tint, smoothstep(0.10, 0.75, wet - bite * 0.4) * mix(1.0, 0.25, smoothstep(-0.05, -0.45, h)));
+	col *= mix(vec3(1.0), vec3(0.88, 1.0, 1.22), smoothstep(-0.05, -0.45, h) * (1.0 - c0.b));      // coral sand under water has no yellow dust on it
 	vec3 light = from_sky(face) * f.b + from_sun(face, free) + from_fire(at, face);
 	float deep = max(-h, 0.0);
 	if (deep > 0.0 && c0.b < 0.9 && far < 160.0) {
-		light *= 1.0 - 0.13 * smoothstep(0.05, 0.4, deep) + dance(at.xz, deep) * 1.15 * free * smoothstep(160.0, 50.0, far) * (1.0 - c0.b);
+		light *= 1.0 - 0.13 * smoothstep(0.05, 0.4, deep) + dance(at.xz, deep) * 0.62 * free * smoothstep(160.0, 50.0, far) * (1.0 - c0.b);
 	}
 	col *= light;
 	if (w.x > 0.0 && h > -0.02) {
@@ -96,6 +98,6 @@ void fragment() {
 		col = mix(col, sky, clamp(w.w, 0.0, 1.0) * mix(0.04, 0.62, graze));
 		col += sun_light * pow(max(dot(back, sun_to), 0.0), 60.0) * free * 0.7 * w.w;
 	}
-	col = mix(col, foam_tint * over, step(0.5, w.z + (rnd(floor(at.xz * 40.0)) - 0.5) * 0.35) * 0.85 * (1.0 - stone));
+	col = mix(col, foam_tint * over + vec3(0.012, 0.085, 0.130) * shines * step(-0.02, w.x), w.z * 0.88 * (1.0 - stone));
 	ALBEDO = through_air(col, at, eye);
 }
