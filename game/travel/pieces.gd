@@ -54,6 +54,37 @@ static func _root(up: Array, i: int) -> int:
 	return i
 
 
+## Closes a round thing at its lower end, along y. What stands in the earth was never made there, and one looked into a hollow pole
+static func closed(m: Mesh, up_to: float) -> ArrayMesh:
+	var a := m.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var flat := PackedVector2Array()
+	var who := {}
+	for i in v.size():
+		if v[i].y < up_to:
+			var q := Vector2(v[i].x, v[i].z)
+			flat.append(q)
+			who[q] = i
+	var ring := Geometry2D.convex_hull(flat)                 # its last corner is the first one again
+	var b := a.duplicate(true)
+	var had := v.size()
+	for kind in a.size():
+		if a[kind] == null or kind == Mesh.ARRAY_INDEX:
+			continue
+		var per: int = a[kind].size() / had
+		for n in ring.size() - 1:
+			for j in per:
+				b[kind].append(Vector3.DOWN if kind == Mesh.ARRAY_NORMAL else a[kind][who[ring[n if kind == Mesh.ARRAY_VERTEX else 0]] * per + j])      # one colour all over: the picture goes round the pole, not across
+	var ix := PackedInt32Array(a[Mesh.ARRAY_INDEX]) if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(had))
+	for n in range(1, ring.size() - 2):
+		var turns: bool = (ring[n] - ring[0]).cross(ring[n + 1] - ring[0]) > 0.0      # x to z, seen from above
+		ix.append_array([had, had + n + 1, had + n] if turns else [had, had + n, had + n + 1])
+	b[Mesh.ARRAY_INDEX] = ix
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b)
+	return out
+
+
 static func moved(m: Mesh, by: Transform3D) -> ArrayMesh:
 	return joined([[m, by]])
 

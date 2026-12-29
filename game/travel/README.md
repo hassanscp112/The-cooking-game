@@ -25,4 +25,4 @@ At the new place wedge, poles and pot go the other way. An outline shows where a
 
 **Height:** with its cloth roof the cart has 5 cm to spare under the village's bridge.
 
-Checks, all with `journey` as the last word but one or two: `tests/travel.tscn -- check journey` (the whole trip, played through the hands; `check journey roof` with the cloth roof), `-- touch journey` (do horse, shafts, chains and reins touch, and does nothing go through anything), `-- film under journey roof` (space under the bridge), `tests/travel_two.sh` (three players, alone on the machine). Films need a screen and `--write-movie`: `-- film pack journey`, also `ride`, `unpack`, `outside`, `close`, `bridge`.
+Checks: `tests/travel.tscn -- check journey` (the whole trip, played through the hands; `check journey roof` with the cloth roof), `-- touch journey` (do horse, shafts, chains and reins touch, and does nothing go through anything), `-- film under journey roof` (space under the bridge), `tests/travel_two.sh` (three players, alone on the machine). Films need a screen and `--write-movie`: `-- film pack journey`, also `ride`, `unpack`, `outside`, `close`, `bridge`.
