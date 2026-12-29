@@ -87,7 +87,10 @@ bank = step(w + .9, w - .5, dr + .5 * noise(q, 5, 13, 2))      # the river has c
 bars = noise(np.stack([sr / 2.4, dr], -1), 8, 14, 2)
 floor = floor - bank * (.78 + .20 * np.cos(np.clip(dr / np.maximum(w, .1), 0, 1) * np.pi) - .22 * bars)
 even = ndimage.gaussian_filter(floor, 5)
-floor += (even - floor) * step(4.6, 1.5, d) * .92
+way_long = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(WAY, axis=0), axis=1))])
+way_high = ndimage.gaussian_filter1d(at(even, WAY, NEAR), 5)
+level = even + (np.interp(s, way_long, way_high) - even) * step(3.6, 1.9, d)      # a cart must stand upright on it
+floor += (level - floor) * step(4.6, 1.5, d) * .95
 floor -= (.10 * step(1.7, .8, d) - .09 * np.exp(-((d - 2.0) / .45) ** 2) + .07 * np.exp(-((d - .75) / .2) ** 2))
 # behind the gate a little water still runs, and seeps away between the stones before it gets there
 wet = RIVER[(RIVER[:, 1] < -108) & (RIVER[:, 1] > -262)]
@@ -331,6 +334,12 @@ clouds.puffs(land.file('puffs.png'), low=2600, high=3300, cover=.42, long=3000, 
 land.png_import('puffs.png')
 clouds.horizon(land.file('horizon.png'), [(.92, .055, 5, .3), (.75, .045, 7, .2)], 45, 1.2)
 land.png_import('horizon.png')
+m = np.abs(WAY[:, 1]) < 225
+a_ = unit(np.gradient(WAY, axis=0))
+o_ = np.stack([-a_[:, 1], a_[:, 0]], 1)
+lies_ = np.degrees(np.arctan((at(near, WAY + o_, NEAR) - at(near, WAY - o_, NEAR)) / 2))[m]
+goes_ = np.gradient(ndimage.gaussian_filter1d(at(near, WAY, NEAR), 3), way_long)[m]
+say('the way leans sideways', np.abs(lies_).mean().round(1), 'to', np.abs(lies_).max().round(1), 'degrees, climbs up to', (np.abs(goes_).max() * 100).round(1), 'per cent')
 land.told['line'] = np.round(np.column_stack([WAY[:, 0], at(near, WAY, NEAR), WAY[:, 1]]), 2).tolist()
 land.save(np.where((inside > 0) & ~over, np.maximum(near, hn), near))
 say('done')
