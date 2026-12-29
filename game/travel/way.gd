@@ -62,7 +62,7 @@ static func from_the_store(store: Vector3) -> TravelWay:
 	var p := PackedVector2Array([Vector2(store.x, store.z - BEFORE)])
 	for i in 9:
 		p.append(Vector2(store.x + 5.6, 7.2) + Vector2.from_angle(PI - PI * 0.5 * i / 8.0) * 5.6)
-	p.append_array([Vector2(2.5, 13.5), Vector2(4.8, 13.6), Vector2(7.0, 14.4), Vector2(8.7, 15.9)])
+	p.append_array([Vector2(2.5, 13.5), Vector2(4.8, 13.6), Vector2(7.08, 14.27), Vector2(8.82, 15.78)])
 	return through(_by_the_road(p))
 
 

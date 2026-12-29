@@ -329,3 +329,218 @@ func there() -> void:
 	check("it is under the wheel", t.wedged(), how())
 	await poles_there()
 	await pot_there()
+
+
+# ------------------------------------------------------------ how near everything comes to everything on the way
+
+const CELL := 0.08
+
+## points on every triangle of these meshes that is at `ok(point in the world)`, not further apart than `each`
+func _points(m: MeshInstance3D, each: float, to: Transform3D, ok := Callable()) -> PackedVector3Array:
+	var all := PackedVector3Array()
+	if m.mesh == null:
+		return all
+	for i in m.mesh.get_surface_count():
+		var a := m.mesh.surface_get_arrays(i)
+		_spread(a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] else PackedInt32Array(), to, each, ok, all)
+	return all
+
+
+func _spread(v: PackedVector3Array, ix: PackedInt32Array, to: Transform3D, each: float, ok: Callable, all: PackedVector3Array) -> void:
+	var many := ix.size() if ix else v.size()
+	for q in range(0, many, 3):
+		var a := to * v[ix[q] if ix else q]
+		var b := to * v[ix[q + 1] if ix else q + 1]
+		var c_ := to * v[ix[q + 2] if ix else q + 2]
+		if ok.is_valid() and not ok.call((a + b + c_) / 3.0) and not ok.call(a) and not ok.call(b) and not ok.call(c_):
+			continue
+		var n := clampi(ceili(maxf(a.distance_to(b), maxf(b.distance_to(c_), c_.distance_to(a))) / each), 1, 40)
+		for i in n + 1:
+			for k_ in n + 1 - i:
+				all.append(a + (b - a) * (i / float(n)) + (c_ - a) * (k_ / float(n)))
+
+
+## what it looks like from the side and from above: how far it reaches to both sides, and up, in every cell of 8 cm
+func _shape(meshes: Array, back: Transform3D) -> Dictionary:
+	var side := {}
+	var up_ := {}
+	for m: MeshInstance3D in meshes:
+		if not m.is_visible_in_tree():
+			continue
+		for p in _points(m, 0.05, back * m.global_transform):
+			var a := Vector2i(floori(p.x / CELL), floori(p.y / CELL))
+			var z: Vector2 = side.get(a, Vector2(INF, -INF))
+			side[a] = Vector2(minf(z.x, p.z), maxf(z.y, p.z))
+			var b := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
+			up_[b] = maxf(up_.get(b, -INF), p.y)
+	return {side = side, up = up_}
+
+
+## how far this point is beside it, or over it; less than nothing: it is in it
+func _room(shape: Dictionary, p: Vector3) -> float:
+	var z: Variant = shape.side.get(Vector2i(floori(p.x / CELL), floori(p.y / CELL)))
+	if z == null:
+		var top: Variant = shape.up.get(Vector2i(floori(p.x / CELL), floori(p.z / CELL)))
+		return p.y - top if top != null and p.y > top else INF
+	return maxf(z.x - p.z, p.z - z.y)
+
+
+func far() -> void:
+	await both()
+	await _both_packed(13.7)
+	await _on_seat(0)
+	await secs(0.5)
+	var by := {}                                             # metre of the way -> [[name, points]]
+	_beside_road(by)
+	var shafts := t.cart.get_node("Shafts") as Node3D
+	var arms := _shape(shafts.find_children("*", "MeshInstance3D", true, false), shafts.global_transform.affine_inverse())
+	var first := _shape(t.cart.find_children("*", "MeshInstance3D", true, false).filter(func(m: Node) -> bool: return not shafts.is_ancestor_of(m)) + t.journey.find_children("*", "MeshInstance3D", true, false).filter(func(m: Node) -> bool: return t.journey._roof and t.journey._roof.is_ancestor_of(m)), t.cart.global_transform.affine_inverse())
+	var second := _shape(kc.cart.find_children("*", "MeshInstance3D", true, false), kc.cart.global_transform.affine_inverse())
+	var tail := PackedVector3Array()                         # the back of the first cart, with all that hangs there
+	var whose: Array[String] = []
+	for m: MeshInstance3D in main.find_children("*", "MeshInstance3D", true, false):
+		if not m.is_visible_in_tree() or m.skin or kc.cart.is_ancestor_of(m) or tr.is_ancestor_of(m) or c.is_ancestor_of(m):
+			continue
+		var back := t.cart.global_transform.affine_inverse() * m.global_transform
+		var box := back * m.mesh.get_aabb() if m.mesh else AABB(Vector3(99, 0, 0), Vector3.ZERO)
+		if box.position.x < -1.2 and box.end.x > -3.2 and box.size.length() < 6.0 and absf(box.get_center().z) < 1.3 and box.end.y > 0.1:
+			for p in _points(m, 0.04, back):
+				if p.x < -1.2 and p.x > -3.4 and p.y > 0.15:
+					tail.append(p)
+					whose.append("%s/%s" % [m.get_parent().name, m.name])
+	print("   %d points at the back of the first cart" % tail.size())
+	var least := {}
+	var says := func(what: String, room: float, who: String, where_ := Vector3.INF) -> void:
+		var key := "%s | %s" % [what, who]
+		if room < 0.30 and (not least.has(key) or room < least[key][0]):
+			least[key] = [snappedf(room, 0.001), snappedf(t.s, 0.1), where_.snapped(Vector3.ONE * 0.01), snappedf(where_.y - Clearing.high(Vector2(where_.x, where_.z)), 0.01) if where_ != Vector3.INF else 0.0]
+	var strain := [0.0, 0.0]
+	var chain := [INF, 0.0]
+	var chain_most := [0.0, 0.0]
+	var bends := [0.0, 0.0]
+	t.act("rein", [1])
+	await secs(1.0)
+	t.act("rein", [2])
+	var n := 0
+	var last := -1.0
+	var again := false
+	while t.place == "camp" and n < 60 * 130:
+		n += 1
+		await get_tree().process_frame
+		var tip := (t.cart.get_node("Shafts") as Node3D).global_transform * OpenCart.TIP
+		var tie := tip.distance_to(t.harness.on_collar(Harness.RING))
+		if tie > strain[0]:
+			strain = [tie, t.s]
+		var links := tr.traces.chain_end().distance_to(tr.traces.hook())
+		if links < chain[0]:
+			chain = [links, t.s]
+		if links > chain_most[0]:
+			chain_most = [links, t.s]
+		if t.s > 62.0 and not again:                             # the village is only there when one comes near
+			again = true
+			_beside_road(by)
+		if t.s - last < 0.25:
+			continue
+		last = t.s
+		var a := t.cart.global_transform.affine_inverse()
+		var b := kc.cart.global_transform.affine_inverse()
+		var to := b * t.cart.global_transform
+		if absf(rad_to_deg(to.basis.x.signed_angle_to(Vector3.RIGHT, Vector3.UP))) > bends[0]:
+			bends = [absf(rad_to_deg(to.basis.x.signed_angle_to(Vector3.RIGHT, Vector3.UP))), t.s]
+		for i in tail.size():
+			var q := to * tail[i]
+			if q.x < 2.7 and _room(second, q) < 0.0:
+				says.call("food cart in", _room(second, q), whose[i], tail[i])
+			for w: float in [0.05, 0.10, 0.15, 0.20] if q.x < 3.0 else []:      # and how much nearer it could be
+				if _room(second, q - Vector3(w, 0, 0)) < 0.0:
+					says.call("food cart behind", w, whose[i], tail[i])
+					break
+		for m in range(int(t.s) - 9, int(t.s) + 7):
+			if not by.has(m):
+				continue
+			for o: Node in by[m]:
+				for p: Vector3 in by[m][o]:
+					if (a * p).y < 0.22:
+						continue
+					says.call("its shafts", _room(arms, shafts.global_transform.affine_inverse() * p), _path(o), p)
+					says.call("first cart", _room(first, a * p), _path(o), p)
+					says.call("food cart", _room(second, b * p), _path(o), p)
+					for h: Array in [["first horse", t.horse], ["second horse", tr.horse()]]:
+						var q: Vector3 = (h[1] as Node3D).global_transform.affine_inverse() * p
+						if absf(q.z) < 1.15 and q.y > 0.05 and q.y < 2.3 - 0.8 * float(q.z > -0.3):
+							says.call(h[0], absf(q.x) - 0.33, _path(o), p)
+	for key: String in least:
+		check(key, least[key][0] > 0.02, least[key])
+	print("   collar to shaft at most %s, chain of the second one %s to %s, the two carts turn %s" % [strain, chain, chain_most, bends])
+	check("we are there", t.place == "meadow", t.s)
+	print("FAR %d wrong" % bad)
+
+
+func _path(n: Node) -> String:
+	var up_ := str(main.get_path_to(n)).split("/")
+	return "/".join(up_.slice(maxi(0, up_.size() - 3)))
+
+
+func _on_a_cart(p: Vector3) -> bool:
+	for a: Transform3D in [t.cart.global_transform, kc.cart.global_transform]:
+		var q := a.affine_inverse() * p
+		if absf(q.x) < 3.2 and absf(q.z) < 1.3 and q.y > 0.15 and q.y < 2.8:
+			return true
+	return p.is_zero_approx()
+
+
+func _beside_road(by: Dictionary) -> void:
+	by.clear()
+	# what stands beside the road and over it
+	var near := {}
+	for i in int(t.way.long * 2.0) + 2:
+		var p := t.way.at(minf(i * 0.5, t.way.long))
+		for x in range(-6, 7):
+			for z in range(-6, 7):
+				var cell := Vector2i(roundi(p.x * 2.0) + x, roundi(p.y * 2.0) + z)
+				if Vector2(cell).distance_to(p * 2.0) < 5.0 and not near.has(cell):
+					near[cell] = i * 0.5
+	var ok := func(p: Vector3) -> bool:
+		if not near.has(Vector2i(roundi(p.x * 2.0), roundi(p.z * 2.0))):
+			return false
+		var y := p.y - Clearing.high(Vector2(p.x, p.z))
+		return y > 0.22 and y < 2.7
+	var mine: Array[Node] = [t.journey, t, t.horse, tr.horse(), t.cart, kc.cart, tr, k.get_node("Stable")]
+	for n in main.find_children("*", "GeometryInstance3D", true, false):
+		var o := n as GeometryInstance3D
+		if not o.is_visible_in_tree() or mine.any(func(x: Node) -> bool: return x == o or x.is_ancestor_of(o)):
+			continue
+		if o is MeshInstance3D and (o as MeshInstance3D).mesh is QuadMesh or String(o.name).begins_with("Low_") or String(o.name).begins_with("Gate_"):
+			continue                                             # light round a lantern, the land from far away, and the leaves that swing open
+		var up_ := o.get_parent()
+		var moves := false
+		while up_ and up_ != main:
+			moves = moves or up_.name == "Kitchen" and _on_a_cart(o.global_position) or up_ is Item or up_ is Cook or up_ is Skeleton3D
+			up_ = up_.get_parent()
+		if moves or o is GPUParticles3D or o is CPUParticles3D:
+			continue
+		var all := PackedVector3Array()
+		if o is MeshInstance3D and (o as MeshInstance3D).skin == null:
+			all = _points(o, 0.10, o.global_transform, ok)
+		elif o is MultiMeshInstance3D and (o as MultiMeshInstance3D).multimesh and (o as MultiMeshInstance3D).multimesh.mesh:
+			var mm := (o as MultiMeshInstance3D).multimesh
+			for i in mm.instance_count:
+				var at := o.global_transform * mm.get_instance_transform(i)
+				var box := at * mm.mesh.get_aabb()
+				var hits := false
+				for x in range(int(box.position.x * 2.0), int(box.end.x * 2.0) + 2):
+					for z in range(int(box.position.z * 2.0), int(box.end.z * 2.0) + 2):
+						hits = hits or near.has(Vector2i(x, z))
+				if hits:
+					for q in mm.mesh.get_surface_count():
+						var a := mm.mesh.surface_get_arrays(q)
+						_spread(a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] else PackedInt32Array(), at, 0.10, ok, all)
+		for p in all:
+			if ok.call(p):
+				var m := int(near[Vector2i(roundi(p.x * 2.0), roundi(p.z * 2.0))])
+				if not by.has(m):
+					by[m] = {}
+				if not by[m].has(o):
+					by[m][o] = PackedVector3Array()
+				by[m][o].append(p)
+

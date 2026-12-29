@@ -361,7 +361,7 @@ func on_tail(side: float, off: float, turn := 0.0) -> Transform3D:
 
 ## does anybody come? Not to a cold camp, nor to one where the carts are being moved
 static func warm() -> bool:
-	return not on or is_instance_valid(_fire) and _fire.burns and not _fire.packed and _fire.journey.kitchen_cart.stage not in [KitchenComes.PAID, KitchenComes.FREE, KitchenComes.MOVED, KitchenComes.IN] and _fire.journey.kitchen_cart.high in [0.0, 1.0]
+	return not on or is_instance_valid(_fire) and _fire.burns and not _fire.packed and _fire.journey.kitchen_cart.stage not in [KitchenComes.PAID, KitchenComes.FREE, KitchenComes.MOVED, KitchenComes.IN] and (_fire.journey.kitchen_cart.high >= 1.0 or _fire.journey.kitchen_cart.high <= 0.0 and _fire.journey.kitchen_cart.stage != KitchenComes.DONE)
 
 
 ## as long as there is no pot over the fire its ladle lies on the cart

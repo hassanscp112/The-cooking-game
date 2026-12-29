@@ -144,7 +144,7 @@ func _coil(there: bool) -> void:
 
 ## at which side of the horse its reins are coiled up: 1 its right
 func coil_side() -> float:
-	return -1.0 if t is Travel and (t as Travel).train.two() else 1.0
+	return -1.0 if t is Travel and is_instance_valid((t as Travel).train) and (t as Travel).train.two() else 1.0
 
 
 ## Leaves out the three loops: the only pieces that lie wholly at its right side and are longer than a hand. Or hangs them on its other side

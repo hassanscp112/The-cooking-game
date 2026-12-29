@@ -14,7 +14,7 @@ extends Acts
 ## The food cart is made of the pieces it came in (journey/kitchen_comes.gd). While `apart()` they are what one sees; what lies on the counter, hangs on the posts
 ## and stands fast on it goes where they go.
 
-const ROPE := 1.9                            # so long: from the end of one shaft to the hook and back to the end of the other
+const ROPE := 2.36                           # so long: from the end of one shaft to the hook and back to the end of the other
 const HOOK := Vector3(-OpenCart.HALF.x - 0.745, 0.985, 0)      # on the open cart, at the end of its back board
 const TIP := Vector3(2.335, 0.925, 0.31)     # the end of a short shaft, seen from the food cart, +x is where it goes
 const WAITS := 13.7                          # there the first cart waits for the other one, metres of its way
