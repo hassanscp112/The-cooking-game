@@ -59,7 +59,7 @@ def bush(l, g, p_):
         o_ = np.array([np.cos(a_), 0, np.sin(a_)])
         s_ = g.uniform(.8, 1.15) * (1.25 if p_ else 1)
         e_ = np.cross(unit(o_ + [0, 1.1, 0]), [o_[2], 0, -o_[0]])
-        l.card(o_ * .28 + [0, .10 + .22 * (i_ % 3), 0], np.array([o_[2], 0, -o_[0]]) * .55 * s_, unit(np.array([0, 1., 0]) + o_ * .55) * 1.05 * s_, B['dark'] if i_ % 2 else B['palmate'], face=unit(o_ + [0, .9, 0]), col=(.45, .1, 0, 1), top=(1, 1, 1, 1))
+        l.card(o_ * .28 + [0, -.10 + .22 * (i_ % 3), 0], np.array([o_[2], 0, -o_[0]]) * .55 * s_, unit(np.array([0, 1., 0]) + o_ * .55) * 1.05 * s_, B['dark'] if i_ % 2 else B['palmate'], face=unit(o_ + [0, .9, 0]), col=(.45, .1, 0, 1), top=(1, 1, 1, 1))
 
 
 def seedlings(l, g, p_):
@@ -105,7 +105,7 @@ def jugs(l, g, p_):
     ring(l, g, 5 if p_ else 7, (0, .05, 0), .72, .17, B['strap'], (.35, .8), 1.0, 2, fold=0)
     for i_ in range(2 if p_ else 4):
         a_ = i_ * 2.39996 + .5
-        v, n, uv, c, t = rp.jug(g.uniform(.25, .36), g.uniform(.15, .21), 5 if p_ else 8)
+        v, n, uv, c, t = rp.jug(g.uniform(.34, .50), g.uniform(.19, .26), 5 if p_ else 8)
         c_, s_ = np.cos(a_), np.sin(a_)
         r_ = np.array([[c_, 0, s_], [0, 1, 0], [-s_, 0, c_]])
         u0, v0, u1, v1 = B['skin']
@@ -131,12 +131,14 @@ plant('nest', nest, (25, 26), 'lone_leaves')
 
 # ------------------------------------------------------------ where they grow
 dry_ = step(.5, 1.2, wet) * (1 - things.mask(q)) * step(1.5, 4, np.abs(scarp + 3))
+seen_ = 1 - np.exp(-(np.linalg.norm(q - [-8, 19.], axis=-1) / 5.5) ** 4) - np.exp(-(np.linalg.norm(q - [-13, -2.], axis=-1) / 4.) ** 4)      # one sees the bridge
+dry_ = dry_ * np.clip(.12 + seen_, 0, 1)
 lookout = np.linalg.norm(q - LOOK, axis=-1)
 near_way = step(70, 26, d)
 patch = lambda long_, s_, a_=-.05, b_=.35: step(a_, b_, noise(q, long_, s_, 3))
 light_ = np.clip(sky * 1.2 + ndimage.gaussian_filter(open_, 3 / CELL_NEAR), 0, 1)
 GROW = {                                                       # gap, how likely, smallest and biggest, seen up to
-    'fern': (1.5, step(1.75, 2.7, d) * dry_ * (.42 + .58 * patch(17, 101)) * (.10 + .90 * near_way), .60, 1.55, (10, 34)),
+    'fern': (1.5, step(1.75, 2.7, d) * dry_ * (.42 + .58 * patch(17, 101)) * (.10 + .90 * near_way), .60, 1.55, (8, 32)),
     'treefern': (7.5, step(2.9, 4.4, d) * dry_ * (.25 + .7 * patch(40, 102)) * near_way, .75, 1.45, (16, 52)),
     'fanpalm': (5.0, step(2.5, 3.6, d) * dry_ * patch(34, 103, .02, .35) * near_way, .7, 1.45, (15, 46)),
     'ears': (2.6, step(2.0, 2.9, d) * dry_ * np.clip(patch(26, 104, .12, .4) + .8 * step(5, 1.5, wet), 0, 1) * near_way, .7, 1.7, (14, 40)),
@@ -167,7 +169,7 @@ for k_, (name, (gap_, how_, a_, b_, until_)) in enumerate(GROW.items()):
     big_.append((name, len(pl)))
     for i in range(under[name]):
         m = kk_ == i
-        land.crowd('%s%d' % (name, i), up(pl[m], -.03), [['%s%d_%d' % (name, i, j)] for j in (0, 1)], list(until_), sz_[m], seed=300 + 7 * k_ + i, cell=12 if until_[1] < 30 else 16)
+        land.crowd('%s%d' % (name, i), up(pl[m], -.03), [['%s%d_%d' % (name, i, j)] for j in (0, 1)], list(until_), sz_[m], seed=300 + 7 * k_ + i, cell=8 if until_[0] < 12 else 12)
 say(big_)
 
 # on the ledges: whatever finds a hold there
@@ -236,17 +238,17 @@ say(len(nests), 'nest ferns', sum(map(len, sleeves.values())), 'climbers')
 # lianas: ropes that hang down from the crowns, and some that swing from one trunk to the next
 for i in range(3):
     g3 = gg(520 + i)
-    for j, (m_, s_) in enumerate(((9, 5), (5, 3))):
+    for j, (m_, s_) in enumerate(((15, 5), (9, 3))):
         k_ = np.linspace(0, 1, m_)
-        w_ = np.column_stack([.55 * np.sin(k_ * (4 + i) + i) * (1 - k_ * .6), 26 * k_ - .2, .45 * np.cos(k_ * (5 - i) + 2 * i) * (1 - k_ * .5)])
-        v, n, t = rp.tube(w_, .035 + .025 * (i == 0) + .012 * np.sin(k_ * 9), s_)
-        land.shape('rope%d_%d' % (i, j), v, n, t, 'liana', np.tile([.85, .25, 0, 1.], (len(v), 1)), kind=True)
-rp_ = strew(NEAR - 20, 5.5, step(1.7, 2.4, d) * step(30, 12, d) * step(1, 2, wet) * (1 - things.mask(q)) * .42 * step(24, 34, lookout) * (scarp > 12), 24, 1.2)
+        w_ = np.column_stack([(.42 + .10 * i) * (np.sin(k_ * (15 + 2 * i) + i) + 1.1 * np.sin(k_ * 5 + 2 * i)), 26 * k_ - .2, .50 * (np.cos(k_ * (12 - i) + 2 * i) + .8 * np.cos(k_ * 6 + i))])
+        v, n, t = rp.tube(w_, (.055 + .035 * (i == 0) + .014 * np.sin(k_ * 9)) * (1.4 if j else 1), s_)
+        land.shape('rope%d_%d' % (i, j), v, n, t, 'liana', np.tile([1.15, .30, 0, 1.], (len(v), 1)), kind=True)
+rp_ = strew(NEAR - 20, 5.5, step(1.7, 2.4, d) * step(30, 12, d) * step(1, 2, wet) * (1 - things.mask(q)) * .22 * step(24, 34, lookout) * (scarp > 12), 24, 1.2)
 rp_ = rp_[apart(rp_, 1.6)]
 rk = g.integers(0, 3, len(rp_))
 for i in range(3):
     m = rk == i
-    land.crowd('ropes%d' % i, up(rp_[m]), [['rope%d_0' % i], ['rope%d_1' % i]], [16, 48], g.uniform(.8, 1.05, m.sum()), seed=430 + i, cell=16)
+    land.crowd('ropes%d' % i, up(rp_[m]), [['rope%d_0' % i], ['rope%d_1' % i]], [13, 34], g.uniform(.8, 1.05, m.sum()), seed=430 + i, cell=16)
 swing, used = [], set()
 order = np.argsort(at(d, places, NEAR))
 hang_at = []
@@ -311,7 +313,7 @@ for i in range(3):
     f = lambda p, i=i, flat=flat: np.maximum((np.linalg.norm(p / flat, axis=-1) - 1) * .7 + .26 * noise(p, 1.3, 80 + i, 3, kind='lump'), -.45 - p[..., 1])
     v, n, t = kit.carve(f, (-2, -.5, -2), (2, 1.6, 2), .08, .015)
     c = np.stack([.4 + .6 * kit.nooks(f, v, n, .7, 4), step(.05, .6, n[:, 1] * .8 + .5 * noise(v, .6, 88, 2)) * step(-.2, .15, v[:, 1]), 0 * v[:, 0], 0 * v[:, 0] + 1], 1)
-    for j, off in enumerate((.035, .11)):
+    for j, off in enumerate((.035, .11, .22)):
         t2, v2, n2, c2 = kit.thin_more(v, n, c, t, off)
         land.shape('stone%d_%d' % (i, j), v2, n2, t2, 'boulder', c2, kind=True)
 st = strew(NEAR - 20, 2.1, np.clip(step(2.2, 3.4, d) * (step(2.6, .5, wet) * step(-1.8, -.2, wet) * .75 + .05 * step(3, 6, wet) * near_way) + .5 * step(-14, -5, front) * step(1.0, -1.5, front) * (np.abs(Z - 4) < 26) * (X > 5), 0, 1), 60, 1.)
@@ -321,17 +323,20 @@ ssz = g.uniform(.30, 1.25, len(st)) ** 1.4 * (1 + .6 * (at(front, st, NEAR) > -9
 base = np.where((st[:, 0] < 34) & (at(wet, st, NEAR) < 0), np.maximum(at(near, st, NEAR), POOL - .45 * ssz), at(near, st, NEAR))
 for i in range(3):
     m = sk_ == i
-    land.crowd('stones%d' % i, np.column_stack([st[m, 0], base[m] - .06, st[m, 1]]), [['stone%d_0' % i], ['stone%d_1' % i]], [11, 90], ssz[m], seed=460 + i, cell=32)
+    land.crowd('stones%d' % i, np.column_stack([st[m, 0], base[m] - .06, st[m, 1]]), [['stone%d_0' % i], ['stone%d_1' % i], ['stone%d_2' % i]], [9, 26, 80], ssz[m], seed=460 + i, cell=10)
 
 # ------------------------------------------------------------ on the fallen giant: what lives from it. Mushrooms, some of which glow at night
 for i, s_ in enumerate((3, 4)):
-    v, n, t, c = rp.caps(s_, 9, .24)
-    land.shape('caps%d' % i, v, n, t, 'glow', c, kind=True)
+    for j in (0, 1):
+        v, n, t, c = rp.caps(s_, 9, .24, plain=j > 0)
+        land.shape('caps%d_%d' % (i, j), v, n, t, 'glow', c, kind=True)
 v, n, t, c = rp.shelves(5, 5)
 land.shape('shelves', v, n, t, 'shelf', c, kind=True)
 lt_, ls_, ln_ = solid['log_top'], solid['log_side'], solid['log_side_n']
 pk = thin_out(lt_[g.permutation(len(lt_))][:900], .62)
 q3 = np.arange(len(pk)) % 6
+jl_ = np.nonzero(q3 == 4)[0]
+q3[jl_[3:]] = 0                                                 # three jug plants and no more: a whole row of them looks like little people
 for nm, ids, a_, b_, un in (('fern1', (0, 3), .40, .85, (14, 40)), ('nest1', (1,), .45, .8, (14, 40)), ('seedlings0', (2,), .6, 1.3, (12, 26)), ('jugs0', (4,), .7, 1.05, (14, 40))):
     m = np.isin(q3, ids)
     land.crowd('on_log_' + nm, pk[m] - [0, .03, 0], [[nm + '_0'], [nm + '_1']], list(un), g.uniform(a_, b_, m.sum()), seed=470, cell=32)
@@ -340,7 +345,7 @@ ds = g.permutation(len(ls_))[:700]
 sd = thin_out(ls_[ds], .9)
 i_ = np.array([np.argmin(np.linalg.norm(ls_ - a_, axis=1)) for a_ in sd])
 nn_ = ln_[i_]
-land.crowd('shelves', sd - nn_ * .05, [['shelves']], [30], g.uniform(.8, 1.7, len(sd)), np.arctan2(nn_[:, 0], nn_[:, 2]), seed=471, cell=32)
+land.crowd('shelves', sd - nn_ * .05, [['shelves']], [20], g.uniform(.8, 1.7, len(sd)), np.arctan2(nn_[:, 0], nn_[:, 2]), seed=471, cell=32)
 # and at the feet of the giants and on the banks
 roots = []
 for i_ in np.nonzero(at(d, places, NEAR) < 26)[0]:
@@ -350,12 +355,14 @@ for i_ in np.nonzero(at(d, places, NEAR) < 26)[0]:
 roots = np.array(roots)
 roots = roots[(at(d, roots, NEAR) > 1.7) & (at(wet, roots, NEAR) > .8)]
 mush.append(up(roots, -.01))
+by_way = strew(NEAR - 20, 1.15, np.clip(step(1.75, 2.0, d) * step(3.6, 2.6, d) * step(.6, 1.2, wet) * step(.10, .34, noise(q, 19, 141, 2)) * (scarp > 10), 0, 1), 61, 1.4)      # whole troops beside the way, where the wood is dampest
+mush.append(up(by_way, -.01))
 mush = np.concatenate(mush)
 for i in range(2):
     m = np.arange(len(mush)) % 2 == i
-    land.crowd('mushrooms%d' % i, mush[m], [['caps%d' % i]], [17], g.uniform(.8, 1.9, m.sum()), seed=480 + i, cell=16)
+    land.crowd('mushrooms%d' % i, mush[m], [['caps%d_0' % i], ['caps%d_1' % i]], [5, 17], g.uniform(1.0, 2.3, m.sum()), seed=480 + i, cell=8)
 land.told['glows'] = np.round(mush, 2).tolist()
-jp = strew(NEAR - 40, 6., step(1.8, 2.3, d) * step(4.2, 2.8, d) * dry_ * light_ * .9, 61, 1.5)
+jp = np.array([[a_ + 0., b_] for a_, b_ in ((6.4, 47.), (7.6, 48.), (-19.5, -20.), (-41.5, -36.5))])      # only a few: standing in a row along the way they look like little people
 for i in range(2):
     m = np.arange(len(jp)) % 2 == i
     land.crowd('jug_plants%d' % i, up(jp[m]), [['jugs%d_0' % i], ['jugs%d_1' % i]], [12, 30], g.uniform(.8, 1.25, m.sum()), seed=490 + i, cell=16)
@@ -372,7 +379,7 @@ u, back = np.unique(t, return_inverse=True)
 v = np.column_stack([qs.reshape(-1, 2)[u, 0], np.full(len(u), POOL), qs.reshape(-1, 2)[u, 1]])
 fall_x = solid['rims'][0]
 foam = np.exp(-((v[:, 0] - fall_x[0] + 1.2) / 3.2) ** 2) * step(fall_x[3] + 2.5, fall_x[3] - 1, np.abs(v[:, 2] - fall_x[2]))
-c = np.column_stack([np.clip((POOL - ns.reshape(-1)[u]) / 1.9, 0, 1), np.clip(foam, 0, 1) * .85, 0 * u, 0 * u + 1.])
+c = np.column_stack([np.clip((POOL - ns.reshape(-1)[u]) / 1.1, 0, 1), np.clip(foam, 0, 1) * .85, 0 * u, 0 * u + 1.])
 land.shape('pool', v, np.tile([0, 1., 0], (len(v), 1)), back.reshape(-1, 3), 'pool', c)
 
 
@@ -427,8 +434,9 @@ trod = step(1.75, .85, d) * (.80 + .5 * noise(q, 6, 122, 3))
 rut = np.exp(-((d - .74) / .24) ** 2) * (.55 + .7 * noise(q, 7, 123, 3)) * step(12, 6, wet * 0 + 7)
 bank = step(3.2, .4, wet) * step(-1.5, 0, wet)
 red = np.clip(trod + .75 * step(.18, .48, noise(q, 13, 124, 3)) * step(16, 4, d) + .7 * step(.35, .8, slope(ndimage.gaussian_filter(near, 1), CELL_NEAR)), 0, 1)
-lies_near = np.dstack([red, np.clip(rut * step(.5, 0, np.abs(noise(q, 30, 125, 2))) + .85 * bank, 0, 1),
-                       np.clip(.62 * step(.05, .45, noise(q, 7, 126, 4) + .12 * step(6, 1, wet) + .05 * light_) * step(1.3, 2.3, d) + .45 * step(.95, 1.4, d) * step(2.4, 1.7, d) * step(0, .3, noise(q, 5, 127, 2)), 0, 1),
+down = step(-12, -20, scarp)                                    # under the lower trees everything is green, one sees it only from above
+lies_near = np.dstack([red * (1 - down), np.clip(rut * step(.5, 0, np.abs(noise(q, 30, 125, 2))) + .85 * bank, 0, 1),
+                       np.clip(.62 * step(.05, .45, noise(q, 7, 126, 4) + .12 * step(6, 1, wet) + .05 * light_) * step(1.3, 2.3, d) + .45 * step(.95, 1.4, d) * step(2.4, 1.7, d) * step(0, .3, noise(q, 5, 127, 2)) + down, 0, 1),
                        np.clip(step(.25, -.45, wet), 0, 1)])
 dark_n = np.ones_like(near)
 for (a_, b_), k_, s_ in zip(places, kind, size):
@@ -447,7 +455,7 @@ stamp(top_far, far, FAR, fp, fs * sizes[fk] * .8 + (fk > 4) * 8, np.where(fk > 5
 land.pictures(far, near, lies_far, lies_near, top_far, None, dark_near=dark_n)
 say('shade')
 
-clouds.puffs(land.file('puffs.png'), low=900, high=2700, cover=.50, long=1700, flat=.75, seed=33, dense=.012)
+clouds.puffs(land.file('puffs.png'), low=1000, high=1500, cover=.55, long=1300, flat=.45, seed=37, dense=.010)
 land.png_import('puffs.png')
 clouds.horizon(land.file('horizon.png'), [(.92, .050, 6, .9), (.72, .042, 7, .8), (.5, .030, 9, .6)], 29, 9.)
 land.png_import('horizon.png')
@@ -460,7 +468,7 @@ for i_ in np.nonzero(sink > 0)[0]:
 Image.fromarray(hz, 'RGBA').save(land.file('horizon.png'))
 land.told['water'] = POOL
 veils = []
-for i_, (a_, b_, w_, h_, th_) in enumerate(((27, 3, 13, 7, .75), (25.5, 7, 11, 6, .7), (36, 5, 9, 5, .5), (46, 8, 8, 5, .5))):
+for i_, (a_, b_, w_, h_, th_) in enumerate(((27, 3, 13, 5.5, .62), (25.5, 7, 10, 4.5, .55), (37.5, 5, 6, 2.6, .40), (47.5, 8, 5, 2.4, .40))):
     veils.append([a_, (POOL if a_ < 30 else (32 if a_ < 40 else 38)) + h_ * .30, b_, w_, h_, (i_ * .37) % 1, th_, 1 if i_ == 0 else 0])
 g = np.random.default_rng(90)
 for i_ in range(26):                                           # morning mist over the low land's crowns

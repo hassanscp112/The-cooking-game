@@ -258,17 +258,35 @@ def torch(seed):
     d = ImageDraw.Draw(im)
     for x, top, sz in ((.30, .34, .8), (.64, .06, 1.05), (.84, .52, .55)):
         x, y = x * n, top * n
-        d.line([(n * (.5 + (x / n - .5) * .4), n), (x, y + 150 * sz)], fill=(80, 90, 48, 255), width=13)
+        d.line([(n * (.5 + (x / n - .5) * .4), n), (x, y + 176 * sz)], fill=(80, 90, 48, 255), width=13)
         for k in range(8):                                     # scale over scale like an artichoke: the outer ones low and open, the inner ones closed round the tip
             f = k / 7
-            w = 58 * sz * np.sin(np.pi * (.80 - .62 * f)) ** .8
+            w = 40 * sz * np.sin(np.pi * (.74 - .66 * f)) ** .9
             for j in range(8):
                 u = j / 7 * 2 - 1
-                px, py = x + u * w, y + 150 * sz * (1 - f) + 40 * sz * f + 10 * sz * abs(u)
+                px, py = x + u * w, y + 176 * sz * (1 - f) + 26 * sz * f + 10 * sz * abs(u)
                 c = np.array([128, 34, 34]) * (.60 + .55 * (1 - abs(u + .2))) * g.uniform(.82, 1.12) + np.array([30, 16, 14]) * (1 - f)
                 hh = 34 * sz * (1 - .3 * f)
                 d.polygon([(px - 13 * sz, py), (px - 9 * sz + u * 7, py - hh * .7), (px + u * 12 * sz, py - hh), (px + 9 * sz + u * 7, py - hh * .7), (px + 13 * sz, py), (px, py + 8 * sz)], fill=tuple(int(v) for v in np.clip(c, 0, 255)) + (255,))
     return _small(im)
+
+
+def rings(seed):
+    """a trunk sawn through: a ring for every wet season, one long crack from the middle, moss along the lower rim"""
+    a = np.linspace(-1, 1, D * 4)
+    x, y = np.meshgrid(a, a)
+    p = np.stack([x, y], -1)
+    r = np.hypot(x, y) * (1 + .05 * noise(p, 1.1, seed, 2)) + .03 * noise(p, .5, seed + 1, 2)
+    grow = r * 15 + .8 * noise(np.stack([r * 6, 0 * r], -1), 1., seed + 2, 2)
+    ring = .5 + .5 * np.sin(grow * 2 * np.pi)
+    grain = noise(p * [1, 1], .035, seed + 3, 2)
+    c = np.array([138, 98, 60]) * (.70 + .30 * ring + .10 * grain + .12 * noise(p, .7, seed + 4, 2))[..., None]
+    c = np.where((r < .62)[..., None], c * [.86, .74, .64], c)     # the heart is darker
+    ang = np.arctan2(y, x) - .9 - .5 * noise(p, .5, seed + 5, 2)
+    c = np.where(((np.abs(ang) * r < .016 * (1.1 - r)) & (r < .86))[..., None], c * .35, c)
+    c = np.where((r > .93)[..., None], np.array([66, 48, 34]) * (1 + .25 * grain)[..., None], c)
+    c = np.where((y * .8 + .5 * noise(p, .5, seed + 6, 3) > .52)[..., None], np.array([62, 78, 36]) * (1 + .35 * grain)[..., None], c)
+    return _small(np.dstack([np.clip(c, 0, 255), (r < 1.) * 255.]))
 
 
 def fallen(seed):
@@ -294,7 +312,7 @@ def sheet():
     import hashlib
     import os
     src = open(__file__).read()
-    f = '/tmp/rainforest_sheet_%s.npz' % hashlib.md5(src[src.index('# ---'):src.index('class Leafage')].encode()).hexdigest()[:10]
+    f = '/tmp/rainforest_sheet_%s.npz' % hashlib.md5(src[src.index('# ---'):src.index('\nclass Leafage')].encode()).hexdigest()[:10]
     if os.path.exists(f):
         z = np.load(f, allow_pickle=True)
         CELLS.update(z['cells'].item())
@@ -323,17 +341,17 @@ def _sheet():
     put('banana', 1, 1, lone_leaf('LeafSet018', 1, sat=.66, bright=.50, tint=(.80, 1., .60), wide=1.25))
     put('strap', 2, 1, lone_leaf('LeafSet018', 0, sat=.62, bright=.46, tint=(.86, 1., .58), wide=.62))
     put('palmate', 3, 1, heap([('pachira_aquatica_01', 0)], 9, 13, .46, (.55, 1.05), .34, .68, (.88, 1., .68)))
-    put('seedlings', 4, 1, shoots(10, [('LeafSet022', 0), ('anthurium_botany_01', 0)], 9, .17, (.34, .72), .60, dark))
+    put('seedlings', 4, 1, shoots(10, [('LeafSet022', 0), ('island_tree_01', 0)], 8, .17, (.52, .95), .60, dark))
     put('sedge', 5, 1, lone_leaf('LeafSet013', 0))
     put('creeper', 6, 1, heap([('LeafSet004', 180), ('LeafSet023', 90)], 12, 62, .16, (.30, .85), .44, .62, (.86, 1., .66), hang=.8))
-    put('dry', 7, 1, feather(13, 'LeafSet013', 0, 15, .34, .9, (.32, .5), .5, (1.25, .86, .52), (84, 62, 40), droop=.6))
+    put('rings', 7, 1, rings(13))
     put('feather', 0, 2, feather(14, 'LeafSet013', 0, 23, .42, .80, (.46, .92), .78, (.78, 1., .58), taper=(.6, 1., .42)))
     put('skin', 1, 2, skin(15))
     put('torch', 2, 2, torch(16))
     put('fallen', 3, 2, fallen(17))
     put('threads', 4, 2, threads(18, (96, 78, 56)))
     put('moss', 5, 2, threads(19, (84, 100, 48), 60, .95, (5, 14)))
-    put('dark', 6, 2, heap([('anthurium_botany_01', 0)], 20, 26, .27, (.55, 1.1), .38, .62, (.80, 1., .70), hang=.5))
+    put('dark', 6, 2, heap([('island_tree_01', 0)], 20, 64, .22, (.62, 1.2), .39, .62, (.84, 1.02, .66), hang=.3))
     # waterside grass, drawn blade by blade: no scan of it here
     from plants import grass_tuft
     s.cell(5, 1, grass_tuft([(58, 78, 34), (48, 66, 30), (70, 92, 40), (44, 60, 32)], 30, .95, .42, wide=2))
@@ -577,7 +595,7 @@ def jug(high=.34, wide=.20, sides=9):
     k = len(v)
     v += [[0, high * 1.17, -wide * .12]] + lid[:6]
     n += [[0, 1, 0]] * 7
-    uv += [[.5, .55]] + [[.5 + .3 * np.cos(np.pi * 2 * j / 6), .55 + .3 * np.sin(np.pi * 2 * j / 6)] for j in range(6)]
+    uv += [[.5, .72]] + [[.5 + .3 * np.cos(np.pi * 2 * j / 6), .72 + .16 * np.sin(np.pi * 2 * j / 6)] for j in range(6)]
     c += [[1, 0, 1, 1]] * 7
     t += [[k, k + 1 + j, k + 1 + (j + 1) % 6] for j in range(6)]
     # what holds the lid
@@ -590,7 +608,7 @@ def jug(high=.34, wide=.20, sides=9):
     return np.array(v, float), np.array(n, float), np.array(uv, float), np.array(c, float), np.array(t)
 
 
-def caps(seed, many=9, spread=.22, r=(.03, .075), high=(.05, .16)):
+def caps(seed, many=9, spread=.22, r=(.03, .075), high=(.05, .16), plain=False):
     """a troop of mushrooms with thin stems: flat umbrellas, never pointed"""
     g = np.random.default_rng(seed)
     parts = []
@@ -601,14 +619,14 @@ def caps(seed, many=9, spread=.22, r=(.03, .075), high=(.05, .16)):
         lean = g.normal(0, .02, 2)
         v = [[x, h + q * .42, z]]
         n = [[0, 1, 0]]
-        s = 7
-        for f, y, up in ((.62, .33, .8), (1., .02, .35), (.55, -.02, -.8)):
+        s = 5 if plain else 7
+        for f, y, up in ((1., .02, .5), (.55, -.02, -.8)) if plain else ((.62, .33, .8), (1., .02, .35), (.55, -.02, -.8)):
             for j in range(s):
                 b = 2 * np.pi * j / s
                 v.append([x + lean[0] + np.cos(b) * q * f, h + q * y, z + lean[1] + np.sin(b) * q * f])
                 n.append(unit(np.array([np.cos(b) * (1 - abs(up)), up, np.sin(b) * (1 - abs(up))])))
         t = [[0, 1 + (j + 1) % s, 1 + j] for j in range(s)]
-        for k in range(2):
+        for k in range(1 if plain else 2):
             for j in range(s):
                 a_, b_ = 1 + k * s + j, 1 + k * s + (j + 1) % s
                 t += [[a_, b_, b_ + s], [a_, b_ + s, a_ + s]]

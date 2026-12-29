@@ -4,7 +4,7 @@ extends Node3D
 ## Fireflies and glowing mushrooms are there by night by themselves. Both are real ones, no magic.
 
 const MOTES := 420
-const DROPS := 900
+const DROPS := 1700
 var land: Land
 var raining := 0.0
 var snowing := 0.0:                                          # tests/lands.tscn calls every weather by this name
@@ -13,9 +13,11 @@ var snowing := 0.0:                                          # tests/lands.tscn 
 var blows := 0.0
 var _roof: Image
 var _shafts := MultiMeshInstance3D.new()
+var _halos := MultiMeshInstance3D.new()
 var _motes := MeshInstance3D.new()
 var _rain := MeshInstance3D.new()
 var _under := 1.0
+var _misty := 0.7
 var _at := Vector3.INF
 
 
@@ -27,18 +29,20 @@ func _init(of: Land) -> void:
 func _ready() -> void:
 	var pic: Texture2D = load(land.path("roof.png"))
 	_roof = pic.get_image()
-	for p: String in ["shaft", "motes", "rain"]:
+	for p: String in ["shaft", "motes", "rain", "halo"]:
 		land.mat(p)
 	for m in land._all:
 		m.set_shader_parameter("roof", pic)
 		m.set_shader_parameter("roof_is", land.look.roof)
 		m.set_shader_parameter("roof_tint", land.look.roof_tint)
-	_hang_shafts()
+	var told: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(land.path("places.json")))
+	_hang(_shafts, "shaft", told.beams)
+	_hang(_halos, "halo", told.glows)
 	_motes.mesh = _box_of(MOTES, 5)
 	_motes.material_override = land.mat("motes")
 	_rain.mesh = _box_of(DROPS, 6)
 	_rain.material_override = land.mat("rain")
-	for n: GeometryInstance3D in [_shafts, _motes, _rain]:
+	for n: GeometryInstance3D in [_shafts, _halos, _motes, _rain]:
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.layers = 2
 		n.sorting_offset = 60.0
@@ -75,8 +79,8 @@ func _box_of(many: int, luck_: int) -> ArrayMesh:
 	return m
 
 
-func _hang_shafts() -> void:
-	var told: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(land.path("places.json")))
+## one sheet for each place the builder has saved: x, y, z[, how wide]; its shader turns and stretches it
+func _hang(on: MultiMeshInstance3D, paint: String, at: Array) -> void:
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-1, 0, 0), Vector3(1, 0, 0), Vector3(1, 1, 0), Vector3(-1, 1, 0)])
@@ -89,15 +93,15 @@ func _hang_shafts() -> void:
 	mm.use_colors = true
 	mm.use_custom_data = true
 	mm.mesh = m
-	mm.instance_count = told.beams.size()
-	for i in told.beams.size():
-		var b: Array = told.beams[i]
+	mm.instance_count = at.size()
+	for i in at.size():
+		var b: Array = at[i]
 		mm.set_instance_transform(i, Transform3D(Basis(), Vector3(b[0], b[1], b[2])))
 		mm.set_instance_color(i, Color.WHITE)
-		mm.set_instance_custom_data(i, Color(clampf(b[3] / 5.0, 0.0, 1.0), fposmod(i * 0.618, 1.0), 0, 0))
+		mm.set_instance_custom_data(i, Color(clampf(b[3] / 5.0, 0.0, 1.0) if b.size() > 3 else 0.0, fposmod(i * 0.618, 1.0), 0, 0))
 	mm.custom_aabb = AABB(Vector3(-300, -50, -300), Vector3(600, 200, 600))
-	_shafts.multimesh = mm
-	_shafts.material_override = land.mat("shaft")
+	on.multimesh = mm
+	on.material_override = land.mat(paint)
 
 
 ## before the hour goes to the paints: rain takes the sun and the far away
@@ -116,12 +120,14 @@ func before(now: Dictionary) -> void:
 
 func hour(now: Dictionary) -> void:
 	var night: float = clampf(now.stars * 1.3, 0.0, 1.0)
-	for p: String in ["motes", "glow"]:
+	for p: String in ["motes", "glow", "halo"]:
 		land.mat(p).set_shader_parameter("night", night)
 	land.mat("rain").set_shader_parameter("much", raining)
 	land.mat("shaft").set_shader_parameter("much", (1.0 - raining) * (1.0 - 0.6 * night))
 	_motes.visible = raining < 0.4
 	_shafts.visible = raining < 0.9
+	_halos.visible = night > 0.02
+	_misty = 0.75 * smoothstep(0.24, 0.80, now.mist)
 
 
 ## how much of the sky the eye stands under: the air near it takes its colour from that
@@ -143,6 +149,10 @@ func _process(dt: float) -> void:
 		m.set_shader_parameter("eye_sky", _under)
 	for q: String in ["motes", "rain"]:
 		land.mat(q).set_shader_parameter("floor_y", low)
-	if land.glass:                                            # nobody needs the pool's mirror from far away
-		var there: bool = Vector2(p.x - 0.0, p.z - 6.0).length() < 75.0
+	# the same sheets are the falls' spray, always there, and the mist over the low land, which the sun drinks up in the morning
+	land.mat("veil").set_shader_parameter("thick", lerpf(0.7, _misty, smoothstep(60.0, 110.0, Vector2(p.x - 14.0, p.z - 4.0).length())))
+	if land.glass:                                            # nobody needs the pool's mirror from far away or behind one's back
+		var to := Vector2(0.0 - p.x, 6.0 - p.z)                # its middle; it reaches about 34 m from there
+		var way := Vector2(-cam.global_basis.z.x, -cam.global_basis.z.z)
+		var there: bool = to.length() < 34.0 or (to.length() < 75.0 and absf(way.angle_to(to)) < deg_to_rad(cam.fov) * 0.9 + asin(34.0 / to.length()))
 		land.glass.render_target_update_mode = SubViewport.UPDATE_ALWAYS if there else SubViewport.UPDATE_DISABLED

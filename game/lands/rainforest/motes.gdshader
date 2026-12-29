@@ -14,7 +14,7 @@ varying flat float fly;
 void vertex() {
 	vec3 eye = CAMERA_POSITION_WORLD;
 	vec3 ahead = -INV_VIEW_MATRIX[2].xyz;
-	fly = step(UV2.y, 0.16) * night;
+	fly = step(UV2.y, 0.46) * night;
 	vec3 size_ = box * mix(1.0, 1.7, fly);
 	size_.y = mix(box.y, 4.5, fly);
 	vec3 mid = vec3(eye.x + ahead.x * size_.x * 0.42, floor_y + size_.y * 0.5 + 0.2, eye.z + ahead.z * size_.z * 0.42);
@@ -30,7 +30,7 @@ void vertex() {
 		float tree = floor(at.x / 9.0) * 0.37 + floor(at.z / 9.0) * 0.61;
 		float beat = fract(TIME * 0.42 + tree * 0.23 + luck * 0.05);
 		bright = smoothstep(0.0, 0.06, beat) * smoothstep(0.42, 0.14, beat);
-		s = max(0.010, d * 0.0021);
+		s = max(0.018, d * 0.0034);
 	}
 	vec2 e = abs(at.xz - mid.xz) / (size_.xz * 0.5);
 	s *= smoothstep(1.0, 0.85, max(e.x, e.y)) * step(0.7, d) * step(0.04, bright) * max(step(UV2.y, 0.75), fly) * max(fly, 1.0 - night);

@@ -54,9 +54,9 @@ float hole(vec3 at, float up) {
 		return 1.0;
 	}
 	vec2 stir = vec2(sin(TIME * 0.9 + p.y * 0.21), cos(TIME * 0.7 + p.x * 0.17)) * 0.10;
-	float leaf = textureLod(drifting, (p + stir) * 0.031, 0.0).r * 0.45 + textureLod(drifting, (p + stir * 1.8) * 0.117 + 0.3, 0.0).r * 0.55;
+	float leaf = textureLod(drifting, (p + stir) * 0.031, 0.0).r * 0.28 + textureLod(drifting, (p + stir * 1.8) * 0.117 + 0.3, 0.0).r * 0.34 + textureLod(drifting, (p + stir * 2.5) * 0.41 + 0.7, 0.0).r * 0.38;
 	float open = textureLod(roof, q, 0.0).r;
-	return mix(smoothstep(-0.05, 0.05, open - 0.18 - (leaf - 0.5) * 2.2 * (1.0 - open) - 0.32 * (1.0 - open)), 1.0, smoothstep(roof_is.y * 0.8, roof_is.y * 1.2, up));
+	return mix(smoothstep(-0.05, 0.05, open - 0.18 - (leaf - 0.5) * 3.0 * (1.0 - open * 0.8) - 0.32 * (1.0 - open)), 1.0, smoothstep(roof_is.y * 0.8, roof_is.y * 1.2, up));
 }
 
 /// how much of the sun or the moon reaches a place that lies `up` metres over the ground

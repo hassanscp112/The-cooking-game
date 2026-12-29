@@ -59,6 +59,19 @@ sun (at night the moon), stars, far (metres until most is haze), mist.
 Tiles: snow 0, crust 1, snowrock 2, greyrock 3, darkrock 4, needles 5, spruce 6, grass 7, meadow 8, mossrock 9, cliff 10, path 11, pebbles 12, redsand 13, palesand 14,
 sandstone 15, ironstone 16, layers 17, gravel 18, palm 19, bark 20, crackmud 21, snowwood 22, wood 23 (the last two are drawn: a wood from far above).
 
+## A roof of leaves
+
+For a wood whose shade closes overhead (`rainforest`). Off for every land that says nothing about it, and then it costs one comparison. A land that wants it:
+
+- draws a picture over its near ground (`roof.png`, 512 m like the near table): red, how open the leaves are where the sun comes through (small and sharp), green, how much sky the ground under it
+  sees (the same, blurred over some metres);
+- hands it to every paint as `roof`, together with `roof_is` (1, metres the roof hangs over the ground, how much of the sky's light is left under it, metres until most is haze there) and
+  `roof_tint`, and tells them each picture how much sky the eye stands under (`eye_sky`). See `_ready` and `_process` in `rainforest/rainforest.gd`.
+
+Then ground, rock, plants, pictures of trees and water get less and greener light under it, spots of sun that wander with the leaves, and air that is darker and thicker between the trunks than
+outside. Own shaders ask `leafy(at, up)` for the sky, multiply it in with `under_leaves(sky)`, and end with `through_leaves(...)` instead of `through_air(...)`. `sun_free` knows the roof by itself.
+In the shade one sees only by the sky's light: give the look a `light.x` of about 2, or the picture turns nearly black.
+
 ## Borders: how two lands meet
 
 `tools/art/lands/border.py` is a bench for it: 200 m from the snow into dark spruces, over cold gravel. Look at it with `see.sh build border` and

@@ -64,6 +64,7 @@ def ledges(p):
     k = np.clip(np.searchsorted(_edge, yy) - 1, 0, 58)
     tops = _tops(q)
     ch, _, _ = channel(q)
+    ends = 16 * step(27, 38, np.abs(z - MID)) ** 1.5                 # towards its ends the wall runs back into the hill
     out = np.full(x.shape, 9.)
     for dk in (-1, 0, 1):
         j = np.clip(k + dk, 0, 58)
@@ -75,7 +76,7 @@ def ledges(p):
         slab = np.maximum(_edge[j] - yy, yy - _edge[j + 1]) + .015
         for d_, top in zip((0., 9., 19.), tops):
             hollow = 1.5 * np.exp(-((y - (top - 7.6)) / 1.5) ** 2) * step(11, 4, np.abs(z - MID - 1.5)) * (d_ == 0)      # behind the fall the water has eaten the softer beds
-            face = _back[j] + push + crack + hollow + broke + .30 * step(1.2, 0., top - y) - (t - d_)
+            face = _back[j] + push + crack + hollow + broke + ends + .30 * step(1.2, 0., top - y) - (t - d_)
             back = (t - d_ - (6.5 if d_ == 19. else 14.)) * .5
             s = np.maximum(np.maximum(face * .8, slab), np.maximum(y - top + .28 * ch, back))
             h = np.clip(.5 + .5 * (out - s) / .10, 0, 1)
@@ -100,11 +101,11 @@ def _cliff(land, near, say):
     litter = step(.75, .95, n[:, 1]) * step(-.05, .35, noise(v, 3.4, 88, 2)) * (1 - ch) * .9
     c = np.stack([.25 + .75 * ao, moss, litter, np.clip((v[:, 1] - ground) / 30., 0, 1)], 1)
     lods = []
-    for off in (.07, .16, .36):
+    for off in (.10, .21, .40):
         t2, v2, n2, c2 = thin_more(v, n, c, t, off)
         lods.append([(v2, n2, t2, 'cliff', c2)])
     say('cliff', [len(l[0][2]) for l in lods])
-    land.lone('cliff', (30., 32., 4.), lods, [52, 120, 9000])
+    land.lone('cliff', (30., 32., 4.), lods, [30, 100, 9000])
     flat = (n[:, 1] > .85) & (ao > .55)
     return dict(ledge=v[flat], channel=ch[flat])
 
@@ -207,9 +208,9 @@ def _gate(land, near, way, way_h, i, say):
             wide = [2.75, 3.9, 5.2][ring_] + .7 * g.random()
             foot = P(a_ * [2.6, 3.4, 4.1][ring_] + g.normal(0, .12), 0, side * wide)
             foot[1] = floor(foot) - .35
-            y1 = [6.0, 7.0, 8.4][ring_]
-            m1 = P(a_ * 1.4, y1, side * ([1.35, 1.75, 2.1][ring_] + .22 * g.random()))
-            m2 = P(a_ * [2.0, 2.6, 3.2][ring_], 3.4 + .6 * g.random(), side * ([2.35, 3.05, 3.95][ring_] + .4 * g.random()))
+            y1 = [6.1, 7.2, 8.9][ring_]
+            m1 = P(a_ * 1.4, y1, side * ([1.95, 2.45, 2.75][ring_] + .22 * g.random()))
+            m2 = P(a_ * [2.0, 2.6, 3.2][ring_], 3.4 + .6 * g.random(), side * ([2.62, 3.40, 4.25][ring_] + .35 * g.random()))
             r = g.uniform(.12, .23)
             s.append(chain([top, m1, m2, foot], r * 1.15, [r * 1.15, r * .95, r * .9, r * 1.0, r * 1.7], .45))
             if k % 2 == 0:                                     # some split on their way down
@@ -225,8 +226,8 @@ def _gate(land, near, way, way_h, i, say):
     for k in range(9):
         a = k / 9 * 2 * np.pi
         w = lambda y, tw: P(np.cos(a + tw) * (.95 - .03 * y), y, np.sin(a + tw) * (.85 - .03 * y))
-        s.append(chain([w(7.4, 0), w(9.5, .15), w(12., .3), w(14.6, .45)], .46, .36, .7))
-    s.append(chain([P(0, 8.6, 0), P(0, 14.6, 0)], .75, .6, .8))
+        s.append(chain([w(8.6 + 1.1 * abs(np.cos(a)), 0), w(10.4, .1), w(12.4, .25), w(14.6, .45)], .22, [.22, .40, .42, .38], .6))
+    s.append(chain([P(0, 10.8, 0), P(0, 14.6, 0)], .28, .7, .8))
     s = np.concatenate(s)
 
     def f(p):
@@ -244,9 +245,9 @@ def _gate(land, near, way, way_h, i, say):
     line = np.array([top, top + [.2, 5, .1], top + [.1, 11, .4], top + [0, 17, 0]])
     wood, leaf = crown_on(33, (top[0], top[2]), o[1] + 21, o[1] + 33, 11., 1.0, [rp.CELLS['crown0'], rp.CELLS['crown2']], 6, 7, 5.6)
     lods = []
-    for j, (off, sides) in enumerate(((.018, 12), (.05, 9), (.13, 6))):
+    for j, (off, sides) in enumerate(((.045, 10), (.09, 8), (.18, 5))):
         t2, v2, n2, c2 = thin_more(v, n, c, t, off)
-        tv, tn, tt = tube(line, [1.18, .92, .75, .4], sides)
+        tv, tn, tt = tube(line, [1.0, .90, .75, .4], sides)
         tc = np.tile([.9, .25, 0, .9], (len(tv), 1))
         wv, wn, wt, wc = wood[j]
         wc = wc * [1, 1, 1, .95]
@@ -337,7 +338,7 @@ def _bridge(land, near, way, way_h, i, pool, say):
     moss = step(.25, .8, .55 * n[:, 1] + .6 * noise(v, .7, 94, 3) + .1) * (1 - .8 * walked)
     c = np.stack([.25 + .75 * ao, moss, step(.6, .9, n[:, 1]) * walked * step(-.1, .3, noise(v, .6, 95, 2)) * .8, np.clip((v[:, 1] - at(near, v[:, [0, 2]], NEAR)) / 30, 0, 1)], 1)
     lods = []
-    for j, off in enumerate((.015, .04, .10)):
+    for j, off in enumerate((.028, .058, .12)):
         t2, v2, n2, c2 = thin_more(v, n, c, t, off)
         parts, leaves = [(v2, n2, t2, c2)], []
         for q, (wood, leaf) in lods_t:
@@ -404,12 +405,21 @@ def _fallen(land, near, way, way_h, i, say):
     moss = step(.05, .6, .7 * n[:, 1] + .5 * noise(v, 1.0, 74, 3)) * (1 - sawn)
     c = np.stack([.25 + .75 * ao, moss, sawn * 1., np.clip((v[:, 1] - at(near, v[:, [0, 2]], NEAR)) / 30, 0, 1)], 1)
     lods = []
-    for off in (.012, .04, .12):
+    for off in (.022, .05, .13):
         t2, v2, n2, c2 = thin_more(v, n, c, t, off)
         lods.append([(v2, n2, t2, 'fallen', c2)])
     say('fallen giant', [len(l[0][2]) for l in lods])
     m = axis(np.array([-2.]))[0]
     land.lone('fallen', tuple(m), lods, [16, 40, 140])
+    # its rings, where it was sawn through
+    k = rp.Leafage()
+    for e_ in (-1, 1):
+        c_ = axis(np.array([e_ * 2.40]))[0]
+        r_ = R * 1.06
+        across = np.array([-w[1], 0, w[0]]) * r_
+        k.card(c_ - [0, r_, 0], across, (0, 2 * r_, 0), rp.CELLS['rings'], face=-W * e_, col=(.75, 0, 0, 1), top=(1, 0, 0, 1))
+    kv, kn, kt, kc, kuv = k.got()
+    land.shape('rings', kv, kn, kt, 'lone_leaves', kc, kuv)
     up_ = (n[:, 1] > .8) & (np.abs(s) > 2.9)
     side_ = (np.abs(n[:, 1]) < .35) & (np.abs(n @ W) < .4) & (np.abs(s) > 3)
     return dict(log_top=v[up_], log_side=v[side_], log_side_n=n[side_], log=o)

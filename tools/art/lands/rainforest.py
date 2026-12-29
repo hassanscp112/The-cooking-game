@@ -42,7 +42,7 @@ say('tiles', STUFF)
 
 # ------------------------------------------------------------ the lie of the land
 SCARP = lambda z: -182 + 20 * one(z, 150, 3) + 9 * one(z, 40, 4)                       # west of it lies the low land, and then the sea
-COAST = lambda z: -930 + 150 * one(z, 620, 5) + 46 * one(z, 170, 6)
+COAST = lambda z: -900 + 150 * one(z, 620, 5) + 46 * one(z, 170, 6) + 400 * np.exp(-((z + 190) / 340) ** 2)      # a bay before the lookout
 STAIR = lambda z: 36 + .85 * np.maximum(z - 46, 0) + .55 * np.maximum(-34 - z, 0)      # the step in the land the river falls over
 POOL = 22.
 LOOK = np.array([-157., -142.])
@@ -59,7 +59,7 @@ def ground(p):
     h = h + (330 * step(-60, 46, e) + 250 * step(-560, -40, e) ** 1.8 + 70 * noise(p, 260, 16, 4) * step(0, 160, e))
     crest = noise(p + 90 * noise(p, 500, 17, 2)[..., None], 620, 18, 6, .5, kind='crest')
     h = h + step(-620, -1500, z) * step(-1250, -300, x) * step(900, 100, x) * (60 + 430 * crest) + step(760, 1600, z) * step(-1200, -350, x) * (30 + 300 * crest)
-    low = 7.5 + 4 * noise(p, 160, 19, 3) + 9 * step(-420, 0, x - SCARP(z)) ** 2
+    low = 5.2 + 2.6 * noise(p, 160, 19, 3) + 9 * step(-420, 0, x - SCARP(z)) ** 2
     west = step(13, -15, x - SCARP(z)) * (1 - step(-700, -1250, z) * .9) * (1 - step(860, 1350, z) * .9)
     h = h * (1 - west) + low * west
     sea = step(40, -130, x - COAST(z) + 420 * step(-1200, -1700, z) + 420 * step(1200, 1700, z))
@@ -85,7 +85,7 @@ arc_s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(STREAM, axis=0), a
 s_at = lambda a, b: arc_s[np.linalg.norm(STREAM - [a, b], axis=1).argmin()]
 TIERS = things.TIERS                                          # (how far behind the front it stands, how high its top is)
 LEVEL = np.interp(arc_s, [0, s_at(140, 26), s_at(49.6, 8), s_at(49, 8), s_at(39.6, 5), s_at(39, 5), s_at(31, 5), s_at(30.4, 5), s_at(-31, 13), s_at(-48, 22), s_at(-110, 34), s_at(-172, 46), s_at(-187, 50), s_at(-191, 50), arc_s[-1]],
-                  [50, 47.5, TIERS[2][1] + .15, TIERS[1][1] + .15, TIERS[1][1] + .1, TIERS[0][1] + .15, TIERS[0][1] + .1, POOL, POOL, 20.6, 18.0, 15.4, 14.6, 8.4, 6.5])
+                  [50, 47.5, TIERS[2][1] + .15, TIERS[1][1] + .15, TIERS[1][1] + .1, TIERS[0][1] + .15, TIERS[0][1] + .1, POOL, POOL, 20.6, 18.0, 15.4, 14.6, 4.0, 2.6])
 
 # ------------------------------------------------------------ the ground one walks on
 d, s, side = line_far(q, WAY)
@@ -198,7 +198,7 @@ HERO = np.array([(34., 176, 3), (54, 171, 1), (30, 150, 0), (60, 146, 2), (18, 1
 free = step(7.5, 9.5, d) * step(3, 6, wet) * (1 - things.mask(q) * step(-7, 0, front)) * step(3, 9, np.abs(scarp + 3)) * (np.linalg.norm(q - LOOK, axis=-1) > 15)
 free = free * (np.linalg.norm(q - WAY[gate_i], axis=-1) > 11)
 west_ = np.arctan2(np.abs(Z - LOOK[1]), np.maximum(LOOK[0] + 6 - X, .1))
-open_view = step(1.02, .86, west_) * step(-52, -40, scarp) * (X < LOOK[0] + 6)            # what stood right before the lookout has slid down with the slope
+open_view = step(1.10, .95, west_) * step(-84, -66, scarp) * (X < LOOK[0] + 6)            # what stood right before the lookout has slid down with the slope
 free = free * (1 - open_view)
 view = (scarp > -70) & (scarp < 0) & (np.abs(Z - LOOK[1]) < 60)                         # before the lookout only low ones
 places = strew(NEAR - 8, 11.5, free, 21, 3.)
@@ -207,7 +207,9 @@ kind = g.choice(4, len(places), p=[.27, .20, .36, .17])
 places, kind = np.concatenate([HERO[:, :2], places]), np.concatenate([HERO[:, 2].astype(int), kind])
 size = g.uniform(.82, 1.12, len(places))
 size[:len(HERO)] = 1
-size *= 1 - .44 * step(5, -25, at(scarp, places, NEAR))     # the wet woods of the low land are lower, one looks out over them
+low_wood = at(scarp, places, NEAR) < 0
+kind[low_wood & (kind != 2)] = np.where(g.random((low_wood & (kind != 2)).sum()) < .75, 2, 0)
+size *= 1 - .46 * step(5, -14, at(scarp, places, NEAR))     # the wet woods of the low land are lower, one looks out over them
 yaw = g.random(len(places)) * 2 * np.pi
 feet = up(places, -.10)
 for i in range(4):
@@ -218,13 +220,15 @@ wide_ = size * np.array([o['wide'] for o in GIANTS])[kind]
 apart = lambda a, r_: np.linalg.norm(a[:, None] - places[None], axis=-1).min(1) > r_ if len(a) else np.zeros(0, bool)
 
 sl_free = step(3.4, 4.6, d) * step(1.6, 3.2, wet) * (1 - things.mask(q) * step(-5, 1, front) * .9) * step(2, 6, np.abs(scarp + 3)) * (np.linalg.norm(q - LOOK, axis=-1) > 11) * (np.linalg.norm(q - WAY[gate_i], axis=-1) > 5.5)
-sl_free = sl_free * (1 - open_view)
-sp = strew(NEAR - 8, 3.7, sl_free * step(130, 80, d) * .85, 22, 2.)
+dry_low = step(1, 4, wet) * (near > 1.)
+sl_free = np.where(scarp < -14, dry_low * step(-14, -20, scarp), sl_free * (1 - open_view))      # a closed roof of lower trees at the foot of the slope
+sp = strew(NEAR - 8, 3.7 + 1.0 * (scarp < -14), sl_free * np.where(scarp < -14, 1, step(130, 80, d) * .85), 22, 2.)
 sp = sp[apart(sp, 2.6)]
 sk = g.choice(5, len(sp), p=[.24, .22, .14, .12, .28])
 ss = g.uniform(.75, 1.2, len(sp))
-low_ = at(view.astype(float), sp, NEAR) > .5
-ss[low_] *= .7
+low_ = at(scarp, sp, NEAR) < -10
+sk[low_ & (sk == 4)] = 0
+ss[low_] *= 1.22
 for i in range(5):
     m = sk == i
     land.crowd('slim%d' % i, up(sp[m], -.05), [['slim%d_%d' % (i, j), 'slim%d_l%d' % (i, j)] for j in range(3)], [[13, 34, 85], [13, 34, 85], [13, 34, 95], [14, 34, 85], [11, 26, 60]][i], ss[m], seed=30 + i, cell=16)
@@ -233,22 +237,22 @@ say(len(places), 'giants', len(sp), 'slim ones')
 away = np.hypot(x, z)
 outside = np.maximum(np.abs(x), np.abs(z)) > NEAR / 2
 dry = far > 1.2
-fp = strew(FAR - 60, 11.5 + 5 * step(330, 560, away) + 11 * step(560, 1100, away), np.where(outside & dry, step(1250, 950, away + 260 * step(0, 700, x) + 300 * step(300, 700, z)), 0), 13, 2.2)
+lowland = step(0, -20, x - SCARP(z))
+fp = strew(FAR - 60, 11.5 - 3.4 * lowland * step(700, 500, away) + 5 * step(330, 560, away) * (1 - .5 * lowland) + 11 * step(560, 1100, away), np.where(outside & dry, step(1250, 950, away + 260 * step(0, 700, x) + 300 * step(300, 700, z)), 0), 13, 2.2)
 ff = np.column_stack([fp[:, 0], at(far, fp, FAR) - .5, fp[:, 1]])
 away_p = np.hypot(fp[:, 0], fp[:, 1])
-fk = np.where(g.random(len(fp)) < step(560, 760, away_p), 7, np.where(g.random(len(fp)) < .22, g.integers(0, 4, len(fp)), g.integers(5, 7, len(fp))))
-fs = g.uniform(.78, 1.18, len(fp)) * np.where(fk > 4, 1.05, .82) * (1 - .42 * step(5, -40, fp[:, 0] - SCARP(fp[:, 1])))
+fk = np.where(g.random(len(fp)) < step(560, 760, away_p), 7, np.where(g.random(len(fp)) < .22 - .13 * at(lowland, fp, FAR), g.integers(0, 4, len(fp)), g.integers(5, 7, len(fp))))
+fs = g.uniform(.78, 1.18, len(fp)) * np.where(fk > 4, 1.05, .82) * (1 - .40 * step(5, -40, fp[:, 0] - SCARP(fp[:, 1]))) * (1 - .62 * step(330, 70, fp[:, 0] - COAST(fp[:, 1])))
 ff[:, 1] += np.where((fk > 4) & (fk < 7), 9 * fs, 0)                # crowns without a trunk hang as high as the others' crowns
 in_cells = np.stack([kind % 4, kind // 4], 1)
 land.crowd('far_in', feet, [[], ['sprite']], [100, 9000], size * sizes[kind], 0., sprite=in_cells, paint='far_trees', cell=16)
 land.crowd('far_trees', ff, [['sprite']], [9000], fs * sizes[fk], 0., sprite=np.stack([fk % 4, fk // 4], 1), paint='far_trees', cell=256)
-dry_low = step(1, 4, wet) * (near > 1.)
 # between the giants of the near ground, seen from the lookout: the lower crowns that close the roof
-fill = strew(NEAR - 8, 8., step(-12, -26, scarp) * dry_low, 23, 1.5)          # only down there: from below one would see that they hang in the air
+fill = strew(NEAR - 8, 5.6, step(-12, -26, scarp) * dry_low, 23, 1.5)          # only down there: from below one would see that they hang in the air
 fk2 = g.integers(5, 7, len(fill))
 fs2 = g.uniform(.50, .75, len(fill))
 fy = 4. + 7 * g.random(len(fill))
-land.crowd('fill', up(fill) + np.column_stack([0 * fy, fy, 0 * fy]), [[], ['sprite']], [60, 9000], fs2 * sizes[fk2], 0., sprite=np.stack([fk2 % 4, fk2 // 4], 1), paint='far_trees', cell=32)
+land.crowd('fill', up(fill) + np.column_stack([0 * fy, fy, 0 * fy]), [[], ['sprite']], [6, 9000], fs2 * sizes[fk2], 0., sprite=np.stack([fk2 % 4, fk2 // 4], 1), paint='far_trees', cell=16)
 say(len(fp), 'trees far', len(fill), 'crowns between')
 
 # ------------------------------------------------------------ the roof of leaves: where the sun comes through

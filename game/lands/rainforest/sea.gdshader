@@ -5,7 +5,7 @@ render_mode unshaded, cull_back, shadows_disabled;
 #include "res://lands/light.gdshaderinc"
 uniform float level = -1e6;
 uniform vec3 top = vec3(0.3);
-uniform vec3 deep = vec3(0.030, 0.095, 0.100);
+uniform vec3 deep = vec3(0.020, 0.075, 0.088);
 uniform vec3 shoal = vec3(0.17, 0.25, 0.19);
 varying vec3 at;
 
@@ -28,10 +28,10 @@ void fragment() {
 	vec3 back = reflect(look, face);
 	back.y = abs(back.y);
 	vec3 shine = mix(air + air_glow * pow(max(dot(back, sun_to), 0.0), 4.0), top, smoothstep(0.0, 0.5, back.y));
-	float graze = 0.04 + 0.62 * pow(1.0 - clamp(-look.y, 0.0, 1.0), 5.0);
+	float graze = 0.04 + 0.50 * pow(1.0 - clamp(-look.y, 0.0, 1.0), 5.0);
 	vec3 light = sky_up + sun_light * max(sun_to.y, 0.0);
 	vec3 col = mix(mix(shoal, deep, smoothstep(0.05, 0.75, COLOR.r)) * light * (0.90 + 0.25 * c), shine, graze);
-	col += sun_light * smoothstep(0.988, 0.9995, dot(back, sun_to)) * 0.75 * (0.4 + 0.6 * step(0.52, b));
+	col += sun_light * smoothstep(0.965, 0.998, dot(back, sun_to)) * 0.85 * (0.4 + 0.6 * step(0.52, b));
 	float surf = COLOR.r * 9.0 + (a - 0.5) * 1.2 + 0.35 * sin(TIME * 0.35 + at.z * 0.012);
 	float foam = step(surf, 0.75) + step(abs(surf - 1.55), 0.16) * step(0.45, b);
 	col = mix(col, vec3(0.84, 0.86, 0.80) * (sky_up * 0.7 + sun_light * 0.45), clamp(foam, 0.0, 1.0) * 0.75);
