@@ -20,21 +20,26 @@ Sizes are real metres. The counter is 1.0 m high, 3.44 m long and 1.48 m deep. T
 
 Hassan, 2026-12-27, after playing in VR: "make the cart thinner so it becomes reachable from anywhere / keep this cart i might have an
 idea for it later so copy it and adjust it". So there are two carts now. Everything above is the wide one, which stays as it is.
-The thin one lies in `thin/`, looks the same and has a counter of 3.44 x 0.74 m, 1.0 m high, under a roof of 4.6 x 1.83 m (top at 3.22 m, flags at 3.66 m).
+Two days later, after playing with it: "the cart is way too small". So the thin one grew in everything but the depth, because an arm in VR
+doesn't get longer: longer, with stouter posts and counter, bigger wheels, a longer body that hangs lower, and a longer and wider roof.
+
+The thin one lies in `thin/`, looks the same as the wide one and has a counter of 4.30 x 0.82 m, 1.0 m high, under a roof of 5.41 x 2.00 m
+(top at 3.25 m, flags at 3.69 m). The first thin one (3.44 x 0.74 m) waits in `archive/thin-3.44x0.74/`; `--cart slim` still builds it.
 
 | File | What it is |
 | --- | --- |
-| `thin/cart_phone.glb` | The cart for the game and for phones: 10,900 triangles, one material, 15 pieces. Each piece has its own turning point. |
+| `thin/cart_phone.glb` | The cart for the game and for phones: 11,200 triangles, one material, 15 pieces. Each piece has its own turning point. |
 | `thin/cart_far.glb` | The same as one piece, for when it stands far away. |
 | `game/assets/cart/thin*` | What the game loads, made from it by `tools/art/prepare_thin_cart.py`. `game/world/thin_cart.gd` puts it into the camp. |
 
 - It carries no gear of its own. What stands on the counter belongs to the game.
-- For the road: `Cart_Flags` comes out, `Cart_Posts` and `Cart_Roof` slide down 0.8 m together (then 2.42 m high), `Cart_Shafts` is separate, every wheel turns
-  round its axle, and two iron eyes at the end away from the shafts pull what rolls behind.
-- Between the wheels the body is as deep as the counter allows: boards towards the travelers, an open shelf towards the cook.
+- For the road: `Cart_Flags` comes out, `Cart_Posts` and `Cart_Roof` slide down 0.87 m together (then 2.38 m high, the village's roofed bridge allows no more), `Cart_Shafts` is separate, every wheel turns
+  round its axle, and two iron eyes at the end away from the shafts pull what rolls behind. `thin.json` says where: `axles`, `hook`, `eyes`, `sink`.
+- Between the wheels the body is as deep as the counter allows: boards towards the travelers, an open shelf towards the cook, with a post in its middle.
 - Wheels and guards stay inside the counter's edge, so one can stand right against it.
 - Its solid shapes are in `game/assets/cart/thin.json` and follow what one sees to about a centimetre (loose straw excepted), because a hand in VR stops at them.
 - `THIN` in `tools/cart/config.py` holds what differs from the wide cart. `counter_y` is half the depth.
+- `prepare_thin_cart.py ... --grey` writes a shape without paint; the game then shows it in plain grey by itself.
 
     python tools/cart/build_cart.py build_thin --cart thin --res 2048 --big Body,Counter,Roof --photo TILES_DIR --roof straw
     python tools/cart/phone.py build_thin art/cart/thin --cart thin --roof straw
