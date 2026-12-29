@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>The food cart</title>
-<meta name="claude:search" content="A 3D viewer of two medieval street-food carts with a dark wood body, spoked wheels and a straw roof: the thin one that can be reached across, and the first, wide one. Turn them, walk to the cook's side, see them in the game's retro pixel look, and hide or show the wide cart's stove, pots and other parts.">
+<meta name="claude:search" content="A 3D viewer of two medieval street-food carts with a dark wood body, spoked wheels and a straw roof: the long, slim one for the game, and the first, wide one. Turn them, walk to the cook's side, see them in the game's retro pixel look, and hide or show the wide cart's stove, pots and other parts.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Almendra:wght@700&family=Alegreya+Sans:wght@500;700&display=swap">
 <style>
@@ -40,7 +40,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 <body>
 <canvas id="c" tabindex="0" aria-label="3D cart. Drag to turn, scroll to zoom."></canvas>
 <h1>The food cart</h1>
-<details id="panel" open><summary>Cart</summary><div class="two"><button data-m="thin" aria-pressed="true">Thin cart</button><button data-m="straw" aria-pressed="false">Wide cart</button></div><div class="two" id="gear" hidden><button id="flat">Flat table</button><button id="all">Everything</button></div><div id="parts"></div></details>
+<details id="panel" open><summary>Cart</summary><div class="two"><button data-m="thin" aria-pressed="true">New cart</button><button data-m="straw" aria-pressed="false">Wide cart</button></div><div class="two" id="gear" hidden><button id="flat">Flat table</button><button id="all">Everything</button></div><div id="parts"></div></details>
 <div class="bar" id="views" role="group" aria-label="Views"></div>
 <div id="load">Rolling the cart in<div><b></b></div></div>
 <script type="module" src="viewer.js"></script>
