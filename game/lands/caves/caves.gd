@@ -6,7 +6,6 @@ const GRIDS := ["grid_a", "grid_b", "grid_c"]
 const ALL := AABB(Vector3(-2100, -400, -2100), Vector3(4200, 1600, 4200))
 var land: Land
 var told := {}
-var _mine: Array[ShaderMaterial] = []
 var _rooms: Image                                            # which part of the cave each spot lies in, and how high its roof is
 var _places := []                                            # for each of the nine parts (six rooms, before the east mouth, before the west one, up on the hill) what belongs to it
 var _here := -1
@@ -38,7 +37,6 @@ func _ready() -> void:
 	for m in land._all:
 		if not m.shader.resource_path.contains("/caves/"):
 			continue
-		_mine.append(m)
 		for k: String in GRIDS:
 			m.set_shader_parameter(k, load(land.path(k + ".png")))
 		m.set_shader_parameter("grid_lo", Vector3(g.lo[0], g.lo[1], g.lo[2]) - Vector3.ONE * float(g.cell) * 0.5)
