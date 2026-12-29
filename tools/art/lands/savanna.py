@@ -223,7 +223,7 @@ g = np.random.default_rng(17)
 hero = np.array([(27, 12, 0), (-46, 4, 2), (-122, -78, 0), (-116, -10, 1), (-150, 26, 2), (-205, 60, 0), (-176, -60, 1), (30, -118, 0), (-30, -92, 1), (56, 92, 1), (100, 34, 0), (138, 96, 2), (-60, 128, 0), (-108, 92, 1), (-4, 196, 2), (78, 168, 0),
                  (62, -150, 3), (-70, -150, 2), (-16, -210, 0), (52, -222, 1), (150, -30, 1), (176, -140, 0), (-228, -150, 2), (-190, 150, 0), (190, 170, 1), (-98, -96, 3), (-66, -14, 3), (46, 30, 3)], float)
 open_ = step(6, 14, d) * step(34, 46, rp) * step(8, 12, dr) * step(24, 34, rk) * step(16, 26, rh)
-some = strew(NEAR - 16, 17., np.clip(.10 + .55 * step(.05, .45, noise(q, 95, 81, 3)), 0, 1) * open_, 12, 1.1)
+some = strew(NEAR - 16, 17., np.clip(.10 + .55 * step(.05, .45, noise(q, 95, 81, 3)), 0, 1) * open_, 12, 1.1, over=NEAR - 16)
 some = some[np.linalg.norm(some[:, None] - hero[None, :, :2], axis=-1).min(1) > 17]
 some = some[np.linalg.norm(some - [-210, -72], axis=1) > 45]   # seen from the waterhole the roof of one stood before the trunk of the other
 some = some[~((np.abs(some[:, 0] + 90) < 80) & (some[:, 1] > 0) & (some[:, 1] < 120) & (g.random(len(some)) < .75))]        # room for the last light, and for a camp by the way
@@ -244,7 +244,7 @@ for i in range(2):
 gapf = 15 + 24 * step(.4, -.2, wood_n) + 12 * step(700, 1500, away)
 edge = np.maximum(np.abs(x), np.abs(z)) > NEAR / 2
 chance = np.clip(.16 + .8 * bush + 1.2 * green_far * step(800, 300, 0 * x), 0, 1) * step(1.0, .55, sl) * (1 - step(.4, .7, stone))
-fp = strew(FAR - 60, gapf, np.where(edge & (e < 40), chance * step(1950, 1500, away), 0), 13, 1.5)
+fp = strew(FAR - 60, gapf, np.where(edge & (e < 40), chance * step(1950, 1500, away), 0), 13, 1.5, over=FAR - 60)
 along = STREAM[(np.abs(STREAM).max(1) > NEAR / 2 + 6) & (np.abs(STREAM).max(1) < 1600)][::9]
 fp = np.concatenate([fp, along + g.normal(0, 9, along.shape), np.concatenate([along, along]) + g.normal(0, 16, (len(along) * 2, 2))])
 fp = fp[np.abs(fp).max(1) > NEAR / 2 + 2]
@@ -288,7 +288,7 @@ for i in range(3):                                             # loose blocks of
     for j, off in enumerate((.02, .10)):
         t2, v2, n2, c2 = thin_more(v, n, c, t, off)
         land.shape('stone%d_%d' % (i, j), v2, n2, t2, 'boulder', c2, kind=True)
-st = strew(NEAR - 20, 3.4, np.clip(.60 * np.exp(-((rk - 26) / 7) ** 2) + .035 * step(4, 9, d) * step(.2, .4, noise(q, 40, 83, 2)) + .16 * step(9, 6, dr) * step(2, 4, dr), 0, 1) * step(23, 26, rk) * step(23, 27, rp) * step(8, 10, rh), 14, .9)
+st = strew(NEAR - 20, 3.4, np.clip(.60 * np.exp(-((rk - 26) / 7) ** 2) + .035 * step(4, 9, d) * step(.2, .4, noise(q, 40, 83, 2)) + .16 * step(9, 6, dr) * step(2, 4, dr), 0, 1) * step(23, 26, rk) * step(23, 27, rp) * step(8, 10, rh), 14, .9, over=NEAR - 20)
 sk = g.choice(3, len(st))
 near_k = np.exp(-((np.linalg.norm(st - KOPJE, axis=1) - 22) / 9) ** 2)
 ss = g.uniform(.22, .62, len(st)) + near_k * g.random(len(st)) ** 2 * 1.5
@@ -328,7 +328,7 @@ bush_('shrub', (3, 1), 1.55, 2.0)
 bush_('dead', (3, 2), 1.0, 1.4, 2)
 clear = step(3.2, 5.5, d) * step(29, 34, rp) * step(8, 11, rh) * step(24, 27, rk)
 for i, (name, much, seed) in enumerate((('thorn', .30 * step(.02, .4, noise(q, 48, 91, 3)), 41), ('shrub', .22 * step(.05, .4, noise(q, 52, 92, 3)) + .5 * step(16, 9, dr) + .35 * np.exp(-((rk - 27) / 4) ** 2), 42), ('dead', .10, 43))):
-    b_ = strew(NEAR - 20, 5.2, np.clip(much, 0, 1) * clear * step(5, 7, dr), seed, .8)
+    b_ = strew(NEAR - 20, 5.2, np.clip(much, 0, 1) * clear * step(5, 7, dr), seed, .8, over=NEAR - 20)
     land.crowd(name, up(b_), [[name]], [120], g.uniform(.55, 1.25, len(b_)), seed=44 + i, cell=32)
 for name, cell, wide, tall in (('short', (0, 2), .42, .62), ('greens', (1, 2), .46, .62), ('reeds', (2, 2), 2.3, 1.75)):
     k_ = Cards()
@@ -337,13 +337,13 @@ for name, cell, wide, tall in (('short', (0, 2), .42, .62), ('greens', (1, 2), .
         k_.add((0, -.04, 0), np.array([np.cos(a), 0, np.sin(a)]) * wide, (0, tall, 0), box(*cell), face=(0, 1, 0), col=(.42, 0, 0, 1), top=(1, 1, 1, 1))
     v, n, uv, c, t = k_.got()
     land.shape(name, v, n, t, 'reeds' if name == 'reeds' else 'low', c, uv, kind=True)
-sh = strew(NEAR - 20, 1.05, np.clip(step(1.5, 2.4, d) * step(5, 3, d) * .5 + step(.3, .7, bare) * .16 * step(34, 12, d) + .28 * under, 0, 1) * step(3.4, 4.4, rh) * step(29, 32, rp), 51, .8)
+sh = strew(NEAR - 20, 1.05, np.clip(step(1.5, 2.4, d) * step(5, 3, d) * .5 + step(.3, .7, bare) * .16 * step(34, 12, d) + .28 * under, 0, 1) * step(3.4, 4.4, rh) * step(29, 32, rp), 51, .8, over=NEAR - 20)
 land.crowd('short', up(sh), [['short']], [38], g.uniform(.5, 1.1, len(sh)), seed=52, cell=16)
-gr = strew(NEAR - 20, 1.15, np.clip(step(27, 30, rp) * step(50, 34, rp) * .8, 0, 1), 53, .8)
+gr = strew(NEAR - 20, 1.15, np.clip(step(27, 30, rp) * step(50, 34, rp) * .8, 0, 1), 53, .8, over=NEAR - 20)
 land.crowd('greens', up(gr), [['greens']], [60], g.uniform(.6, 1.2, len(gr)), seed=54, cell=16)
 th = np.arctan2(q[..., 1] - POOL[1], q[..., 0] - POOL[0])
 rd = strew(NEAR - 20, 1.15, step(19, 20.5, rp) * step(25, 23, rp) * step(.30, .6, np.maximum(np.cos(th - 1.75) ** 5, .9 * np.cos(th + 2.35) ** 9) + .4 * noise(q, 9, 93, 2))      # two stands, so that one sees the water between them
-                 , 55, .9)
+                 , 55, .9, over=NEAR - 20)
 land.crowd('reeds', up(rd), [['reeds']], [90], g.uniform(.6, 1.15, len(rd)), seed=56, cell=16)
 say('things', len(st), len(sh), len(gr), len(rd))
 

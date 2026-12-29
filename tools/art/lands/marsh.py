@@ -168,7 +168,7 @@ high = high * (1 - .52 * step(-26, 2, arid)) * (1 + .14 * in_tunnel * step(12, 4
 high = np.where((wet > 3) & (into > 0), high * .72, high)     # the lone tufts in the lake
 gap = np.where(into < 2.2, .92, np.where(into < 7, 1.7, 3.4))
 thick = np.where(into > .15, 1., 0.) * (1 - .8 * step(-8, 6, arid)) * (k > .98)
-feet2 = strew(NEAR - 6, gap, thick, 11, 2.4)
+feet2 = strew(NEAR - 6, gap, thick, 11, 2.4, over=NEAR - 6)
 get = lambda t_, xz: at(t_, xz, NEAR)
 size = get(high, feet2) / TALL * g.uniform(.80, 1.14, len(feet2))
 kind = g.choice(3, len(feet2), p=[.40, .36, .24])
@@ -177,19 +177,19 @@ feet = np.column_stack([feet2[:, 0], np.maximum(get(near, feet2), -.5), feet2[:,
 for i in range(3):
     m = kind == i
     land.crowd('reed%d' % i, feet[m], [['reed%d_0' % i], ['reed%d_1' % i]], [17, 52], size[m], seed=i, cell=16)
-rushes = strew(NEAR - 30, .85, ((into > -1.9) & (into < .2) & (isles < -1) & (dam < -2.1) & (bridge < .1) & (arid < 2)) * step(.0, .25, noise(q, 19, 123, 2)) * 1., 12, 1.6)
+rushes = strew(NEAR - 30, .85, ((into > -1.9) & (into < .2) & (isles < -1) & (dam < -2.1) & (bridge < .1) & (arid < 2)) * step(.0, .25, noise(q, 19, 123, 2)) * 1., 12, 1.6, over=NEAR - 30)
 land.crowd('rush', np.column_stack([rushes[:, 0], np.maximum(get(near, rushes), -.35), rushes[:, 1]]), [['rush_0'], ['rush_1'], []], [15, 60, 61], g.uniform(.7, 1.2, len(rushes)), seed=7, cell=12)
 say(len(feet), 'reeds', len(rushes), 'rushes')
 # the same reeds' edge from further away: long pieces of it
-edge = strew(NEAR - 4, 3.1, ((into > .3) & (into < 1.6)) * (1 - .8 * step(-8, 6, arid)), 13, 5.)
-back = strew(NEAR - 4, 6., (into > 5) * (1 - .8 * step(-8, 6, arid)), 14, 1.6)
+edge = strew(NEAR - 4, 3.1, ((into > .3) & (into < 1.6)) * (1 - .8 * step(-8, 6, arid)), 13, 5., over=NEAR - 4)
+back = strew(NEAR - 4, 6., (into > 5) * (1 - .8 * step(-8, 6, arid)), 14, 1.6, over=NEAR - 4)
 far_ = np.concatenate([edge, back])
 land.crowd('edge_in', np.column_stack([far_[:, 0], np.maximum(get(near, far_), -.4), far_[:, 1]]), [[], ['sprite']], [52, 9000], get(high, far_) * g.uniform(.88, 1.10, len(far_)), 0., paint='edge', cell=16, seed=15)
 m_far = (w_far <= 0) & (a_far < -2)
 in_far = ndimage.distance_transform_edt(m_far) * CELL_FAR
 away = np.hypot(x, z)
 outside = np.maximum(np.abs(x), np.abs(z)) > NEAR / 2 - 2
-fe = strew(FAR - 60, np.where(in_far < 7, 6.5, 26.) * (1 + step(500, 1500, away)), np.where(outside & m_far, step(1900, 1500, away), 0) * np.where(in_far < 7, 1., .8), 16, 3.)
+fe = strew(FAR - 60, np.where(in_far < 7, 6.5, 26.) * (1 + step(500, 1500, away)), np.where(outside & m_far, step(1900, 1500, away), 0) * np.where(in_far < 7, 1., .8), 16, 3., over=FAR - 60)
 land.crowd('edge_far', np.column_stack([fe[:, 0], np.where(at(in_far, fe, FAR) < 7, -.4, at(far, fe, FAR) - 4.2), fe[:, 1]]), [['sprite']], [9000], g.uniform(4.9, 6.4, len(fe)), 0., paint='edge', cell=256, seed=17)
 say(len(far_), 'pieces near', len(fe), 'far')
 # the top of the reeds as one sheet, for whoever looks over them
@@ -212,8 +212,8 @@ for i in range(2):
     k_.add((.1, .0, .2), np.array([np.cos(i * 1.57), 0, np.sin(i * 1.57)]) * .13, (0, .24, 0), sheet.box('cup'), face=(0, 1, 0), col=(1, 0, 0, 1))
 cards('pads1', k_.got(), 'lily')
 calm = (wet > 1.0) & (into < -.8) & (isles < -1.4) & (dam < -1.4) & (bridge < .1)
-pads = strew(NEAR - 30, 1.35, calm * step(9, 3.5, -into) * step(.12, .34, noise(q, 27, 131, 3)) * .9, 18, 1.3)
-pads = np.concatenate([pads, strew(NEAR - 30, 1.35, calm * (np.min([np.hypot(q[..., 0] - a, q[..., 1] - b) - r for a, b, r in POOLS], 0) < -2) * .62, 19, 1.)])
+pads = strew(NEAR - 30, 1.35, calm * step(9, 3.5, -into) * step(.12, .34, noise(q, 27, 131, 3)) * .9, 18, 1.3, over=NEAR - 30)
+pads = np.concatenate([pads, strew(NEAR - 30, 1.35, calm * (np.min([np.hypot(q[..., 0] - a, q[..., 1] - b) - r for a, b, r in POOLS], 0) < -2) * .62, 19, 1., over=NEAR - 30)])
 half_ = g.random(len(pads)) < .42
 for i in range(2):
     m = half_ == bool(i)
@@ -233,9 +233,9 @@ tuft('straw', 'straw', .42, .58)
 on_isle = step(-.35, .3, isles) * step(1.6, .5, isles) + .30 * step(1, 2, isles) * step(.0, .25, patch)
 hall_d = np.maximum(np.abs((q - HALL) @ SETS) - 16.5, np.abs((q - HALL) @ np.array([SETS[1], -SETS[0]])) - 5.6)
 green = np.clip(on_isle * (hall_d > .6) + .55 * step(-1.5, -.7, dam) * step(.3, -.4, dam) * (arid < 6) * (bridge < .05) + .35 * step(-12, 0, arid) * step(14, 4, arid) * step(0, .3, noise(q, 11, 132, 2)), 0, 1)
-gs = strew(NEAR - 20, .62, green * .8 * step(-.4, .1, noise(q, 5, 133, 2)), 21, 1.1)
+gs = strew(NEAR - 20, .62, green * .8 * step(-.4, .1, noise(q, 5, 133, 2)), 21, 1.1, over=NEAR - 20)
 land.crowd('sedge', np.column_stack([gs[:, 0], get(near, gs), gs[:, 1]]), [['sedge'], []], [46, 47], g.uniform(.6, 1.35, len(gs)), seed=22, cell=12)
-st = strew(NEAR - 14, .9, step(3, 14, arid) * (d > 2.4) * np.where(q[..., 1] < 0, .42 + .58 * step(-.25, .15, noise(q, 17, 134, 3)), step(.0, .35, noise(q, 17, 134, 3)) * .55), 23, .8)
+st = strew(NEAR - 14, .9, step(3, 14, arid) * (d > 2.4) * np.where(q[..., 1] < 0, .42 + .58 * step(-.25, .15, noise(q, 17, 134, 3)), step(.0, .35, noise(q, 17, 134, 3)) * .55), 23, .8, over=NEAR - 14)
 land.crowd('straw', np.column_stack([st[:, 0], get(near, st), st[:, 1]]), [['straw'], []], [66, 67], g.uniform(.7, 1.9, len(st)) ** 1.1, seed=24, cell=16)
 say(len(pads), 'lilies', len(gs), len(st), 'tufts')
 
@@ -282,14 +282,14 @@ trees = np.concatenate([PALMS, rows])
 tk = trees[:, 2].astype(int)
 ts = g.uniform(.85, 1.12, len(trees))
 trees = trees[:, :2]
-tam = strew(NEAR - 24, 7., step(0, 10, arid) * step(46, 26, arid) * (d > 6) * (q[..., 1] > 0) * step(-.1, .2, noise(q, 30, 135, 2)) * .7, 25, .8)
+tam = strew(NEAR - 24, 7., step(0, 10, arid) * step(46, 26, arid) * (d > 6) * (q[..., 1] > 0) * step(-.1, .2, noise(q, 30, 135, 2)) * .7, 25, .8, over=NEAR - 24)
 trees, tk, ts = np.concatenate([trees, tam]), np.concatenate([tk, g.integers(3, 5, len(tam))]), np.concatenate([ts, g.uniform(.75, 1.25, len(tam))])
 tf = np.column_stack([trees[:, 0], get(near, trees) - .06, trees[:, 1]])
 for i, nm in enumerate(('palm0', 'palm1', 'palm2', 'tama0', 'tama1')):
     m = tk == i
     land.crowd(nm, tf[m], kinds[nm], [34, 120], ts[m], seed=30 + i, cell=32)
-gr = strew(FAR - 100, 11., np.where(outside & (a_far > 6), step(190, 60, a_far) * step(.02, .22, noise(p, 170, 136, 3)) * step(1900, 1500, away), 0) * .75, 26, 1.6)
-gr = np.concatenate([gr, strew(FAR - 100, 14., np.where(outside & m_far & (in_far > 8), step(.30, .42, noise(p, 230, 137, 3)) * step(1900, 1500, away), 0) * .7, 27, 1.2)])
+gr = strew(FAR - 100, 11., np.where(outside & (a_far > 6), step(190, 60, a_far) * step(.02, .22, noise(p, 170, 136, 3)) * step(1900, 1500, away), 0) * .75, 26, 1.6, over=FAR - 100)
+gr = np.concatenate([gr, strew(FAR - 100, 14., np.where(outside & m_far & (in_far > 8), step(.30, .42, noise(p, 230, 137, 3)) * step(1900, 1500, away), 0) * .7, 27, 1.2, over=FAR - 100)])
 gr = gr[np.hypot(gr[:, 0] - np.interp(gr[:, 1], [-262, 300], [12, 34]), 0) > 26]       # none beside the road where it leaves
 gy = at(far, gr, FAR)
 gy = np.where(at(a_far, gr, FAR) < 0, gy - 2.6, gy - .3)
@@ -340,7 +340,7 @@ clouds.puffs(land.file('puffs.png'), low=1700, high=2350, cover=.44, long=2600, 
 land.png_import('puffs.png')
 clouds.horizon(land.file('horizon.png'), [(.96, .016, 9, .1), (.90, .010, 14, .1)], 27, 9.)
 land.png_import('horizon.png')
-mm = strew(NEAR - 40, 22., np.where((wet > 2.5) & (isles < -3), 1., 0.), 41, 1.6)
+mm = strew(NEAR - 40, 22., np.where((wet > 2.5) & (isles < -3), 1., 0.), 41, 1.6, over=NEAR - 40)
 land.told['mist'] = [[round(float(a_), 1), round(float(b_), 1), round(float(g.uniform(34, 70)), 1), round(float(g.uniform(2.6, 5.2)), 1)] for a_, b_ in mm[:46]]
 land.told['water'] = 0.
 land.told['line'] = np.round(np.column_stack([WAY[:, 0], at(walk, WAY, NEAR), WAY[:, 1]]), 2).tolist()

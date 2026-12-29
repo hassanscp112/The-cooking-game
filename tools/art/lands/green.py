@@ -259,9 +259,9 @@ clumps = np.array([42., 38., 36., 44.])                       # how wide the fou
 hero = np.array([(-84, 158, 0), (6., 128, 0), (-78, 66, 1), (46, 8, 0), (-22, -40, 1), (26, 176, 2), (-58, -70, 0), (70, -30, 2), (-40, -140, 1), (-112, 96, 2), (112, 30, 1), (128, 150, 0), (-110, -10, 0), (96, -58, 2),
                  (-104, 214, 1), (60, 232, 2), (-70, -124, 2)])
 gap = 5.4 + 2.5 * step(0, .5, noise(q, 60, 63, 3))
-places = strew(NEAR - 6, gap, np.clip(wood_near * step(5, 12, d) * step(w + 4, w + 8, dr) * step(4, 7, db), 0, 1), 11, 2.0)
-lone = strew(NEAR - 20, 18., .26 * step(16, 28, d) * step(w + 5, w + 9, dr) * (near_e < -60) * step(.1, .4, noise(q, 70, 64, 3)) * step(8, 12, db), 12, .8)
-shore = strew(NEAR - 20, 9., .5 * step(w + 2.5, w + 4, dr) * step(w + 9, w + 6, dr) * step(.02, .3, noise(q, 45, 68, 3)) * step(10, 18, d), 15, .8)
+places = strew(NEAR - 6, gap, np.clip(wood_near * step(5, 12, d) * step(w + 4, w + 8, dr) * step(4, 7, db), 0, 1), 11, 2.0, over=NEAR - 6)
+lone = strew(NEAR - 20, 18., .26 * step(16, 28, d) * step(w + 5, w + 9, dr) * (near_e < -60) * step(.1, .4, noise(q, 70, 64, 3)) * step(8, 12, db), 12, .8, over=NEAR - 20)
+shore = strew(NEAR - 20, 9., .5 * step(w + 2.5, w + 4, dr) * step(w + 9, w + 6, dr) * step(.02, .3, noise(q, 45, 68, 3)) * step(10, 18, d), 15, .8, over=NEAR - 20)
 apart = lambda a, b, r: a[np.linalg.norm(a[:, None] - b[None], axis=-1).min(1) > r]
 lone, shore = apart(lone, hero[:, :2], 17), apart(shore, hero[:, :2], 11)
 # nothing stands in front of the great fall from where one first sees it
@@ -317,7 +317,7 @@ say('seen', seen.mean())
 
 gapf = 8.5 + np.clip((np.hypot(x, z) - 260) / 42, 0, 17)
 grove = np.where((np.maximum(np.abs(x), np.abs(z)) > NEAR / 2) & (np.hypot(x, z) < 1250), woods * step(1250, 1000, np.hypot(x, z)) * ((e < -4) | (inside > BEHIND + 4)), 0) * seen
-fp = strew(FAR - 60, gapf, grove, 13, 1.6)
+fp = strew(FAR - 60, gapf, grove, 13, 1.6, over=FAR - 60)
 # a row of its own right behind the rim, that one sees against the sky
 rimmed = []
 for which in 'rl':
@@ -353,11 +353,11 @@ for i in range(2):
     land.shape('fern%d' % i, v, n, t, 'leaves', c, uv, kind=True)
 fringe = step(-120, -84, near_e + 30 * noise(q, 90, 56, 3)) * step(-20, -60, near_e)
 bushy = np.clip(.55 * fringe * step(.0, .3, noise(q, 22, 80, 2)) + .40 * step(w + 1.8, w + 3, dr) * step(w + 7, w + 5, dr) * step(.05, .35, noise(q, 30, 81, 2)), 0, 1) * step(3.5, 6, d) * step(3, 5, db)
-bp = strew(NEAR - 16, 3.2, bushy, 82, .8)
+bp = strew(NEAR - 16, 3.2, bushy, 82, .8, over=NEAR - 16)
 bk = g.integers(0, 2, len(bp))
 for i in range(2):
     land.crowd('bush%d' % i, up(bp[bk == i], .28), [['bush%d' % i]], [130], g.uniform(.65, 1.5, (bk == i).sum()), seed=83 + i, cell=32)
-fe = strew(NEAR - 16, 1.7, np.clip(.55 * wood_near * step(0, .3, noise(q, 15, 84, 2)) + .5 * step(5, 2.5, db) * step(w + 6, w + 14, dr) * (.4 + noise(q, 9, 85, 2)), 0, 1) * step(wb + 1, wb + 1.6, db) * step(2.5, 4, d), 86, .8)
+fe = strew(NEAR - 16, 1.7, np.clip(.55 * wood_near * step(0, .3, noise(q, 15, 84, 2)) + .5 * step(5, 2.5, db) * step(w + 6, w + 14, dr) * (.4 + noise(q, 9, 85, 2)), 0, 1) * step(wb + 1, wb + 1.6, db) * step(2.5, 4, d), 86, .8, over=NEAR - 16)
 fk_ = g.integers(0, 2, len(fe))
 for i in range(2):
     land.crowd('fern%d' % i, up(fe[fk_ == i]), [['fern%d' % i]], [52], g.uniform(.7, 1.5, (fk_ == i).sum()), seed=87 + i, cell=32)
@@ -373,12 +373,12 @@ for i in range(3):
         t2, v2, n2, c2 = thin_more(v, n, c, t, off)
         land.shape('stone%d_%d' % (i, j), v2, n2, t2, 'boulder', c2, kind=True)
 st = strew(NEAR - 20, 1.9, np.clip(.50 * step(w + 2, w - .5, dr) * step(w - 3.5, w - 1, dr) + .20 * step(w, w - 2, dr) * step(0, .3, line1(sr, 62, 47, 2)) + .95 * step(wb + 1.8, wb, db) * step(wb - 1.6, wb - .4, db) + .05 * step(4, 9, d) * step(.15, .4, noise(q, 40, 67, 3)) + .40 * step(-60, -20, near_e) * (near_e < 4), 0, 1)
-           * step(3, 5, np.hypot(q[..., 0] - BRIDGE[0], q[..., 1] - BRIDGE[1]) - 5), 14, .8)
+           * step(3, 5, np.hypot(q[..., 0] - BRIDGE[0], q[..., 1] - BRIDGE[1]) - 5), 14, .8, over=NEAR - 20)
 big_ = at(np.maximum(step(-90, -20, near_e), .62 * step(4.5, 1.5, db)), st, NEAR)
 sk = g.choice(3, len(st))
 # boulders that stand in the river, and the white water behind them (green/river.gdshader)
 fast = np.clip(.5 + 1.5 * line1(sr, 62, 47, 2), 0, 1)
-rocks = strew(NEAR - 20, 3.4, np.clip(.10 + .55 * fast * step(w + 1, w - 2, dr) + .35 * step(w + 1.5, w, dr) * step(w - 3, w - 1.5, dr), 0, 1) * (dr < w + 1.5) * step(8, 14, np.hypot(q[..., 0] - BRIDGE[0], q[..., 1] - BRIDGE[1])), 17, .55)
+rocks = strew(NEAR - 20, 3.4, np.clip(.10 + .55 * fast * step(w + 1, w - 2, dr) + .35 * step(w + 1.5, w, dr) * step(w - 3, w - 1.5, dr), 0, 1) * (dr < w + 1.5) * step(8, 14, np.hypot(q[..., 0] - BRIDGE[0], q[..., 1] - BRIDGE[1])), 17, .55, over=NEAR - 20)
 rock_s = g.uniform(1.0, 2.1, len(rocks))
 rock_k = g.choice(3, len(rocks))
 al_ = -unit(np.gradient(RIVER, axis=0))
