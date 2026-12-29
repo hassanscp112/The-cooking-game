@@ -19,8 +19,9 @@ var _past := false                 # you turned further than to it
 var _behind := {}                  # what you would point at if it weren't there
 
 
-static func is_one(it: Item) -> bool:
-	return it != null and it.card.has("left")
+## `it` may be gone already, like flour that has just become a dough: a phone's build stops at a typed parameter then
+static func is_one(it: Variant) -> bool:
+	return is_instance_valid(it) and it is Item and it.card.has("left")
 
 
 ## the one in your hand, or null
@@ -89,6 +90,26 @@ func _meant() -> bool:
 func pose() -> Transform3D:
 	var b := Basis(Vector3.UP, yaw)
 	return Transform3D(b, f.cook.head - f.cook._bend * STAYS + b * SPOT)
+
+
+## What the right hand carries goes over it, not into its edge, when you look at the tray: so much higher. `t`: where the thing is, `use`: the hand on it
+func lifts(o: Item, t: Transform3D, use: Transform3D) -> float:
+	var it := held()
+	if it == null or o == it:
+		return 0.0
+	var inv := it.global_transform.affine_inverse()
+	var mid := t * o.shapes_middle()
+	var hand := t * use * Hand.PALM
+	var up := 0.0
+	for a: Array in [[mid, minf(o.round_part(), 0.06), 0.03], [hand, 0.04, 0.05], [mid * 2.0 - hand, 0.02, 0.03]]:      # its middle, the hand, and its other end
+		var p: Vector3 = inv * (a[0] as Vector3)
+		var out := Vector2(maxf(0.0, absf(p.x) - 0.250), maxf(0.0, absf(p.z) - 0.190)).length() - float(a[1])
+		var top := 0.044
+		for on in it.cargo:                                    # and over what lies there
+			var d := Vector2(on.seat.origin.x - p.x, on.seat.origin.z - p.z).length() - on.round_part() - float(a[1])
+			top = maxf(top, (on.seat * on.shapes_middle()).y + on.wide() * 0.5) if d < 0.02 else top
+		up = maxf(up, (top + float(a[2]) - p.y) * (1.0 - smoothstep(0.0, 0.09, out)))
+	return up
 
 
 ## how it lies there: straight, whichever of its sides is the nearest to you
@@ -259,8 +280,12 @@ func _means(what: String, with: Item, at: Vector3) -> void:
 
 # ---------------------------------------------------------------- off it, one by one
 
-var next: Item                     # what goes into the pot when you press
-var pot: Item                      # it goes on as long as you press
+var next: Item:                    # what goes into the pot when you press. Null when it is gone by now
+	get:
+		return next if is_instance_valid(next) else null
+var pot: Item:                     # it goes on as long as you press
+	get:
+		return pot if is_instance_valid(pot) else null
 var _kind := ""                    # what you took last: the next one is of that kind too
 var _wheel := 0.0
 var _many := 0
@@ -352,12 +377,12 @@ func place_in() -> Transform3D:
 
 ## the button is still down, you still look into that pot, and there is something left
 func goes_on() -> bool:
-	return pot != null and is_instance_valid(pot) and f.grip and f.job == "add" and f.over == pot and next != null
+	return pot != null and f.grip and f.job == "add" and f.over == pot and next != null
 
 
 ## The last one is in. The hand comes up out of the pot first and then home, over the poles of a tripod and not through them
 func enough() -> void:
-	_rises = 1.0 if is_instance_valid(pot) and pot.card.has("hangs") else 0.35
+	_rises = 1.0 if pot and pot.card.has("hangs") else 0.35
 	pot = null
 
 
@@ -405,7 +430,7 @@ static func _fits(o: Item) -> bool:
 
 
 ## is the thing in your right hand going down on the tray?
-func gets(o: Item) -> bool:
+func gets(o: Variant) -> bool:
 	return f.job == "put" and SideTray.is_one(f.over) and o == f.cook.hands[0].held
 
 
