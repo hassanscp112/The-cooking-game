@@ -465,10 +465,11 @@ def lavender_row(seed, boxes, long=2., wide=1.05, tall=.44, high=.42, fine=True)
 
 
 def tuft(boxes, wide, tall, cards=2, low=.5, turn=.4, sway=1., face=(0, 1, 0)):
+    """stalks on two cards that meet at one end, like an open book: seen from above two crossed ones would be a cross"""
     k = Cards()
+    way = [np.array([np.cos(a), 0, np.sin(a)]) * wide for a in (turn, turn + 1.75)]
     for i in range(cards):
-        a = np.pi * i / cards * (1 if cards > 2 else .8) + turn
-        k.add((0, -.04, 0), np.array([np.cos(a), 0, np.sin(a)]) * wide, (0, tall, 0), boxes[i % len(boxes)], face=face, col=(low, 0, 0, 1), top=(1, sway, 1, 1))
+        k.add(way[i] * .94 - (way[0] + way[1]) * .42 - [0, .04, 0], way[i], (0, tall, 0), boxes[i % len(boxes)], face=face, col=(low, 0, 0, 1), top=(1, sway, 1, 1))
     return k.got()
 
 
@@ -521,7 +522,7 @@ def laid(seed, fine, long=2.96, tall=1.35, tile=2.4):
         T.append(np.arange(3) + 3 * len(T))
         V.append(p[list(a)])
         U.append(p[list(a)][:, [0, 2]] / 1.2)
-        C.append(np.tile([.8, 1., 0, 1], (3, 1)))
+        C.append(np.tile([.8, 0, 1., 1], (3, 1)))
     if fine:
         for i in range(3):
             y = g.uniform(.05, tall - .30)
@@ -544,4 +545,4 @@ def boulder(i):
         return np.maximum(o, -.5 - p[..., 1])
     v, n, t = carve(f, (-2, -.6, -2), (2, 1.7, 2), .07, .016)
     o = nooks(f, v, n, .5, 4)
-    return v, n, np.stack([.25 + .75 * o, step(.55, 1.0, n[:, 1] + .5 * noise(v, .5, 98 + i, 3)) * .7, 0 * o, 0 * o + 1], 1), t
+    return v, n, np.stack([.48 + .52 * o, step(.55, 1.0, n[:, 1] + .5 * noise(v, .5, 98 + i, 3)) * .7, 0 * o, 0 * o + 1], 1), t

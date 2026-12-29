@@ -32,7 +32,7 @@ MINE = {
     'clay': ('mud_cracked_dry_riverbed_002', .34, 1.52, (1.05, 1.00, .90), None, .6),   # 2 bare clay
     'green': ('rocky_terrain_02', .55, 1.20, (1.02, 1., .84), None, .6),              # 3 what is still green
     'soil': ('dry_ground_rocks', .34, 1.30, (1.04, 1., .92), None, .6),               # 4 dust and small stones
-    'lime': ('rock_boulder_dry', .40, 1.28, (1.06, 1., .90), None, .4),                # 5 limestone
+    'lime': ('rock_boulder_dry', .40, 1.06, (1.06, 1., .90), None, .4),                # 5 limestone
     'straw': ('reed_thatch', .55, 2.05, (1.16, .98, .60), None, .5),                  # 6 ripe wheat
     'clods': ('farm_soil', .42, 1.75, (1.04, .98, .92), None, .5),                    # 7 turned earth
     'bloom': ('moss_ground', .10, .98, (.90, .82, 1.22), None, .5),                  # 8 lavender
@@ -76,7 +76,7 @@ dusty = noise(q, 9, 206, 3)
 lies_near = np.dstack([np.maximum(step(2.9, 1.7, d) * (.86 + .4 * dusty) - .42 * np.exp(-(d / .30) ** 2) * (noise(q, 7, 207, 2) > -.12), step(1.5, .7, dl) * step(.5, .9, np.abs(dl - 0) + .3) * .45),
                        bn * (.62 + .75 * step(.25, .9, sn_) + .25 * dusty),
                        np.clip(.30 * noise(q, 26, 208, 3) + .12 + .5 * step(3.4, 2.3, d) * step(1.9, 2.5, d) * .6 + .35 * step(4, 1.6, dl) * (dl > 1.2) - .3 * on, 0, 1),
-                       np.clip(on * (.62 + .5 * noise(q, 7, 209, 3)) + .55 * step(3.6, 2.2, d) * (.5 + dusty) + .34 * step(.2, .6, noise(q, 11, 210, 3)) * (kn == MEADOW), 0, 1)])
+                       np.clip(on * (.46 + .75 * noise(q, 6, 209, 3)) + .55 * step(3.6, 2.2, d) * (.5 + dusty) + .34 * step(.2, .6, noise(q, 11, 210, 3)) * (kn == MEADOW), 0, 1)])
 say('fields')
 
 
@@ -97,7 +97,7 @@ def draw_plants():
     sheet.paste(1, 0, grow.clump(2, OL, .17, .018, 130, .34, back=.5, stem=(96, 88, 74)))
     CY = [(46, 58, 40), (38, 49, 36), (56, 68, 44), (32, 42, 32), (66, 76, 48)]
     sheet.cell(2, 0, grow.flames(CY, 30))
-    PI = [(72, 88, 50), (60, 76, 44), (86, 100, 56), (50, 64, 40), (98, 110, 62)]
+    PI = [(58, 74, 46), (48, 64, 42), (70, 86, 52), (40, 54, 38), (82, 96, 58)]
     sheet.paste(3, 0, grow.clump(3, PI, .15, .006, 74, .35, tuft=9, back=.42))
     GO = [(150, 132, 84), (138, 120, 74), (162, 144, 96), (124, 108, 68), (172, 154, 106)]
     sheet.cell(0, 1, grow.oats(GO, [(168, 150, 104), (156, 138, 90), (180, 164, 120)]))
@@ -158,7 +158,7 @@ def flame(seed, wide, dots=128):
     e = np.random.default_rng(seed)
     y = 1 - (np.arange(dots)[:, None] + .5) / dots
     x_ = ((np.arange(dots) + .5) / dots - .5)[None]
-    w = wide / 2 * np.clip(y / .16, .45, 1) ** .6 * np.clip((1 - y) / .78, 0, 1) ** .88 * (1 + .13 * np.sin(y * 21 + seed)) + .003
+    w = wide / 2 * np.clip(y / .16, .45, 1) ** .6 * np.clip((1 - y) / .74, 0, 1) ** .55 * (1 + .13 * np.sin(y * 21 + seed)) + .003
     w = w * (1 + ndimage.gaussian_filter(e.normal(0, 1, (dots, 1)), (1.6, 0)) * .22)
     f_x = np.clip(x_ / w, -1, 1)
     lit = ndimage.gaussian_filter(e.normal(0, 1, (dots, dots)), (2.6, 1.1)) * 1.6
@@ -389,8 +389,8 @@ cards('wheat', grow.tuft([BOX(1, 1)], .46, .92, 2, .45), 'grass')
 cards('oats0', grow.tuft([BOX(0, 1), BOX(2, 1)], .42, .74, 2, .55), 'grass')
 cards('oats1', grow.tuft([BOX(2, 1), BOX(3, 1)], .40, .46, 2, .55), 'grass')
 cards('poppy', grow.tuft([BOX(3, 2)], .34, .66, 2, .6), 'grass')
-road = step(46, 14, d)
-ww = grown(NEAR, .56, np.where((kn == WHEAT) & (d > 2.6), step(40, 20, d), 0), 41, 1.6)
+road = np.maximum(np.maximum(step(46, 14, d), .6 * step(26, 9, dl)), .55 * (on > .1))
+ww = grown(NEAR, .56, np.where((kn == WHEAT) & (d > 2.6), np.maximum(step(40, 20, d), .8 * step(24, 10, dl)), 0), 41, 1.6)
 land.crowd('wheat', near_at(ww), [['wheat']], [38], g.uniform(.82, 1.12, len(ww)), seed=81, cell=12)
 gg = grown(NEAR, .42, np.where((kn == MEADOW) & (d > 1.75) & (bn < .2), road * (.55 + .45 * step(-.35, .15, noise(q, 7, 213, 3))) * np.where(on > .1, .55, 1.), 0), 42, 2.2)
 gk = noise(gg, 13, 214, 2) + g.normal(0, .25, len(gg)) + .5 * step(4.5, 2, pick(d, gg)) > .10
