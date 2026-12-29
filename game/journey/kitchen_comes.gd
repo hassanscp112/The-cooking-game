@@ -727,6 +727,7 @@ func treads() -> Array:
 func _ready_yet() -> void:
 	if high >= 1.0 and stowed[0] >= 1.0 and stowed[1] >= 1.0:
 		stage = DONE
+		_place()                                               # once more: from now on it stays as it is
 		_opens()
 		Sfx.play("whoosh", Vector3(0, 1.8, 0), 0.5, 0.8)
 		say("Your kitchen stands. The first cart is your storage now.")

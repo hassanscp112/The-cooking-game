@@ -30,7 +30,7 @@ func until_(ok: Callable, secs: float, look := Callable()) -> void:
 		print("NEVER ", t)
 
 
-func press(what: String, then: float) -> void:
+func one_click(what: String, then: float) -> void:
 	if job() != what:
 		print("NOT MEANT ", what, " but ", job(), " ", f._hit.get("position"), " ", c.place)
 	f.grip = true
@@ -106,7 +106,7 @@ func _film() -> void:
 	await hold(0.05)
 	await wait(0.8)
 	print("JAR ", jar.holders)
-	g.tidy()                                                 # the traveler has eaten and gone on
+	e._send_home()                                           # the traveler has eaten and gone on
 	await wait(0.5)
 	var sh := (kc.cart.get_node("Shafts") as Node3D).global_transform
 	var tip := sh * Vector3(2.78, 0.03, -KitchenComes.WIDE)
@@ -119,7 +119,7 @@ func _film() -> void:
 	await wait(0.5)
 	await walk(flat(sh * Vector3(2.6, 0, -1.15)), tip)
 	await wait(0.3)
-	await press("a_travel_shafts.gd", 1.4)
+	await one_click("a_travel_shafts.gd", 1.4)
 	mark("free")
 	await until_(func() -> bool: return false if kc.horse.walking() else true, 4.2, func() -> Vector3: return kc.horse.global_position + Vector3.UP * 1.0)
 	await wait(0.2)
@@ -154,7 +154,7 @@ func _film() -> void:
 	mark("old cart goes")
 	await walk(flat(sh * Vector3(2.4, 0, 1.2)), sh * Vector3(2.0, 0.1, 0.37))
 	await wait(0.25)
-	await press("a_kitchen_haul.gd", 0.5)
+	await one_click("a_kitchen_haul.gd", 0.5)
 	await until_(func() -> bool: return kc.stage == KitchenComes.MOVED, 25.0)
 	await wait(1.0)
 	look_was = c.head - c.gaze().z * 2.0
@@ -170,7 +170,7 @@ func _film() -> void:
 	mark("new cart")
 	await walk(flat(sh * Vector3(2.6, 0, -1.2)), sh * Vector3(2.4, 0.0, -0.385))
 	await wait(0.25)
-	await press("a_kitchen_haul.gd", 0.5)
+	await one_click("a_kitchen_haul.gd", 0.5)
 	await until_(func() -> bool: return kc.stage == KitchenComes.IN, 25.0)
 	await wait(0.8)
 	look_was = c.head - c.gaze().z * 2.0
@@ -182,7 +182,7 @@ func _film() -> void:
 		var there := flat(q * Vector3(2.7, 0, 0) + Vector3(0, 0, -z * 0.8))
 		await by([Vector2(-5.4, c.place.y)] if i else [], there, q * Vector3(2.6, 0, 0))
 		await wait(0.25)
-		await press("a_kitchen_pole.gd", 0.2)
+		await one_click("a_kitchen_pole.gd", 0.2)
 		await until_(func() -> bool: return kc.stowed[i] >= 1.0, 8.0)
 		await wait(0.3)
 		await calm()
@@ -193,7 +193,7 @@ func _film() -> void:
 		await wait(0.25)
 		f.look_to(Vector3(0.3, 1.22 + 0.29 * i, -1.05))
 		await wait(0.2)
-		await press("a_kitchen_roof.gd", 0.9)
+		await one_click("a_kitchen_roof.gd", 0.9)
 		await calm()
 	print("STAGE ", kc.stage, " ", kc.high, " ", kc.stowed)
 	look_was = c.head - c.gaze().z * 2.0

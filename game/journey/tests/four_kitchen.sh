@@ -16,8 +16,8 @@ play "meet ready 2; join 127.0.0.1; until 2; $WAITS; kitchen stage 3; wait 1; me
 sleep 13
 play "wait .3; join 127.0.0.1; until 3; kitchen joins; $WAITS; kitchen stage 3; wait 1; meet paid 3; kitchen do hitch no; $FREE; wait 1; kitchen do grab yes; $MOVED; ${END/\%s/wait .1}" c &
 for i in $(seq 160); do [ "$(ls "$T" | grep -c "^meet_waits_")" -ge 2 ] && break; sleep 0.5; done
-if [ -n "$LATE" ]; then play "after moved 3; wait 3; join 127.0.0.1; until 4; kitchen joins; kitchen stage 6; ${END/\%s/wait .1}" d &
-else play "after free 3; wait .4; join 127.0.0.1; until 4; kitchen joins; $MOVED; ${END/\%s/wait .1}" d & fi
+if [ -n "$LATE" ]; then play "once moved 3; wait 3; join 127.0.0.1; until 4; kitchen joins; kitchen stage 6; ${END/\%s/wait .1}" d &
+else play "once free 3; wait .4; join 127.0.0.1; until 4; kitchen joins; $MOVED; ${END/\%s/wait .1}" d & fi
 wait
 grep -hE -A5 "SCRIPT ERROR|rpc" "$T"/[abcd] | cut -c1-200 | head -30
 python3 - "$T" "$LATE" <<'P'
