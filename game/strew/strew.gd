@@ -229,6 +229,11 @@ func _handful(on: Item) -> float:
 	return clampf(soups.brews[on.id].amount() / 1200.0, 1.0, 4.0) if on and soups and soups.brews.has(on.id) else 1.0
 
 
+## A ladle or a spoon that leans in the pot: nothing stays on its handle, or the salt for the whole soup is lost on it
+func _runs_off(it: Item) -> bool:
+	return not it.is_vessel() and it.card.solid.any(func(q: Dictionary) -> bool: return q.has("bar")) and not welcome(kitchen, it, {dry = "salt"})
+
+
 ## what is under this place: {y, item: a thing or null, gone: it sinks in there and isn't seen any more}
 func _under(p: Vector3, but: Item) -> Dictionary:
 	var soups := kitchen.get_node_or_null("Liquids") as Liquids
@@ -239,7 +244,7 @@ func _under(p: Vector3, but: Item) -> Dictionary:
 	if soups:
 		var u := soups.under(p, but)
 		# the soup counts, unless something sticks out of it or lies over it
-		if u.has("item") and (it == null or it == u.item or hit.position.y < u.y + 0.004):
+		if u.has("item") and (it == null or it == u.item or hit.position.y < u.y + 0.004 or _runs_off(it)):
 			return {y = u.y, item = u.item, gone = u.has("surface") or Hollow.of(u.item).brim.x < 0.06}
 		if u.has("pool") and (hit.is_empty() or hit.position.y < u.y):
 			return {y = u.y, item = null, gone = true}

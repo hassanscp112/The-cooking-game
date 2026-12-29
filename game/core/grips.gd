@@ -355,5 +355,14 @@ static func beneath(card: Dictionary, side: float, near: Vector3, arm: Vector3) 
 	return _at(Basis(Vector3.DOWN.cross(z), Vector3.DOWN, z), c - n * 0.045, Vector3(0, -0.020, -0.030))
 
 
+## Flat under one of its sides, near the corner towards you, and the arm comes straight from you. `out`: from the middle to that side, `back`: to the end
+## that is nearer to you, `arm`: from there to you
+static func borne(card: Dictionary, out: Vector3, back: Vector3, arm: Vector3) -> Transform3D:
+	var h: Vector2 = card.ends
+	var wide := absf(out.x) * h.x + absf(out.z) * h.y
+	var z := (arm + out * 0.25).normalized()
+	return _at(Basis(Vector3.DOWN.cross(z), Vector3.DOWN, z), out * (wide - 0.050) + back * 0.13, Vector3(0, -0.020, -0.030))
+
+
 static func _at(b: Basis, c: Vector3, palm_spot: Vector3) -> Transform3D:
 	return Transform3D(b, c - b * palm_spot)
