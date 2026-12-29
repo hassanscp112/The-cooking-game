@@ -20,7 +20,7 @@ uniform vec3 fire_at = vec3(0.0, -90.0, 0.0);
 uniform vec3 fire_light = vec3(0.0);
 const float NEAR_WIDE = 512.0;
 const float FAR_WIDE = 4096.0;
-const float SHADE_MOST = 120.0;
+const float SHADE_MOST = 400.0;
 
 vec3 from_sky(vec3 face) {
 	return mix(sky_down, sky_up, face.y * 0.5 + 0.5);

@@ -1,7 +1,7 @@
 class_name Land
 extends Node3D
 ## One kind of open land to look at: its ground, rocks, plants, water, sky and light, hour by hour. It knows nothing about cooking.
-## The shapes come from tools/art/lands/ (assets/lands/NAME/), how they are painted and lit stands in lands/looks.gd.
+## The shapes come from tools/art/lands/ (assets/lands/NAME/), how they are painted and lit stands in lands/looks/NAME.gd.
 ##   var l := Land.new("snow"); add_child(l); l.show_hour(17.0)
 
 const STEPS := [0.05, 0.16, 0.28, 0.42, 0.58, 0.72, 0.84, 0.95]      # SUN_STEPS in tools/art/lands/landkit.py
@@ -27,7 +27,7 @@ var _n := 0
 
 func _init(which: String) -> void:
 	land = which
-	look = Looks.ALL[which]
+	look = load("res://lands/looks/%s.gd" % which).LOOK
 
 
 func path(file: String) -> String:
@@ -82,10 +82,35 @@ func _ready() -> void:
 			one.set_up(c, rows, kinds, mat, glass != null)
 			add_child(one)
 			crowds.append(one)
+	if told.has("veils"):
+		_veils(told.veils)
 	if glass:
 		for m in _all:
 			m.set_shader_parameter("level", level)
 	show_hour(12.0)
+
+
+## clouds on the walls, spray under a waterfall: sheets that face the eye. Each: x, y, z, wide, high, luck, how thick, spray or not
+func _veils(them: Array) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = true
+	mm.mesh = QuadMesh.new()
+	mm.instance_count = them.size()
+	for i in them.size():
+		var v: Array = them[i]
+		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(v[3], v[4], 1.0)), Vector3(v[0], v[1], v[2])))
+		mm.set_instance_color(i, Color.WHITE)
+		mm.set_instance_custom_data(i, Color(v[5], v[6], v[7], 0.0))
+	mm.custom_aabb = AABB(Vector3(-2100, -400, -2100), Vector3(4200, 1600, 4200))
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	n.material_override = mat("veil")
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.layers = 2
+	n.sorting_offset = 100.0
+	add_child(n)
 
 
 ## the material for something the builder has painted `what`
@@ -95,7 +120,7 @@ func mat(what: String) -> ShaderMaterial:
 	var l: Dictionary = look.paints[what]
 	var m := ShaderMaterial.new()
 	m.shader = load("res://lands/%s.gdshader" % l.shader)
-	m.set_shader_parameter("tiles", load(TILES))
+	m.set_shader_parameter("tiles", load(look.get("tiles", TILES)))
 	m.set_shader_parameter("grit", load(GRIT))
 	m.set_shader_parameter("drifting", load("res://assets/lands/drifting.png"))
 	m.set_shader_parameter("drift_map", load("res://assets/lands/drifting.png"))
@@ -119,9 +144,11 @@ func mat(what: String) -> ShaderMaterial:
 					m.set_shader_parameter(k, t)
 				else:
 					m.set_shader_parameter(k, l[k])
+			"reliefs":
+				m.set_shader_parameter(k, load(path(l[k])))
 			"which":
 				m.set_shader_parameter(k, PackedFloat32Array(l[k]))
-				var usual: Array = load("res://assets/lands/tiles.json").data[int(l[k][0])]
+				var usual: Array = load((look.get("tiles", TILES) as String).replace(".png", ".json")).data[int(l[k][0])]
 				var t: Variant = l.tint[0]
 				var bright := sqrt((t as Vector3).dot(Vector3(0.3, 0.59, 0.11)) if t is Vector3 else float(t))
 				m.set_shader_parameter("usual", Vector2(usual[0], usual[1]) * bright)

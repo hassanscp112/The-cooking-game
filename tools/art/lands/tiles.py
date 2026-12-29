@@ -1,5 +1,5 @@
 """The photo tiles of all lands in one pile (game/assets/lands/tiles.png): every one from a CC0 scan, its relief pressed into the colour, 256 dots wide.
-How wide a tile lies on the ground says the shader. python tiles.py SCANS_LANDS SCANS OUT.png [LOOK.jpg]"""
+How wide a tile lies on the ground says the shader. python tiles.py /mnt/project-files/cc0/scans-lands /mnt/project-files/cc0/scans OUT.png [LOOK.jpg]"""
 import json
 import os
 import sys
@@ -68,20 +68,22 @@ def tile(where, t):
     return small(grade(c, sat, bright, tint), SIZE)
 
 
-if __name__ == '__main__':
-    where, out = sys.argv[1:3], sys.argv[3]
-    pile = [tile(where, t) for t in TILES.values()]
-    drawn = {'snowwood': crowns(3, (.13, .17, .17), (.19, .24, .22), (.70, .76, .84)), 'wood': crowns(4, (.10, .15, .08), (.20, .26, .12), None, 640, (8, 17))}
-    pile += drawn.values()
+def pile(where, tiles, out, drawn=None, look=None):
+    """tiles: like TILES above. drawn: {name: picture (256, 256, 3)} that come after them. A land with stuffs of its own calls this for a pile of its own"""
+    them = [tile(where, t) for t in tiles.values()] + list((drawn or {}).values())
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    Image.fromarray((np.concatenate(pile, 0) * 255 + .5).astype('uint8')).save(out, optimize=True)
+    Image.fromarray((np.concatenate(them, 0) * 255 + .5).astype('uint8')).save(out, optimize=True)
     with open(out + '.import', 'w') as f:
-        f.write('[remap]\n\nimporter="2d_array_texture"\ntype="CompressedTexture2DArray"\n\n[params]\n\ncompress/mode=0\nmipmaps/generate=true\nslices/horizontal=1\nslices/vertical=%d\n' % len(pile))
-    k = [np.sqrt(c @ [.3, .59, .11]) for c in pile]            # how light each is and how much its dots differ: two tiles bite into each other by that (lands/land.gd)
+        f.write('[remap]\n\nimporter="2d_array_texture"\ntype="CompressedTexture2DArray"\n\n[params]\n\ncompress/mode=0\nmipmaps/generate=true\nslices/horizontal=1\nslices/vertical=%d\n' % len(them))
+    k = [np.sqrt(c @ [.3, .59, .11]) for c in them]            # how light each is and how much its dots differ: two tiles bite into each other by that (lands/land.gd)
     json.dump([[round(float(c.mean()), 3), round(float(c.std()), 3)] for c in k], open(out.replace('.png', '.json'), 'w'))
-    if len(sys.argv) > 4:
-        s = Image.new('RGB', (6 * 260, (len(pile) + 5) // 6 * 260))
-        for i, c in enumerate(pile):
+    if look:
+        s = Image.new('RGB', (6 * 260, (len(them) + 5) // 6 * 260))
+        for i, c in enumerate(them):
             s.paste(Image.fromarray((c * 255).astype('uint8')), (i % 6 * 260, i // 6 * 260))
-        s.save(sys.argv[4], quality=90)
-    print({n: i for i, n in enumerate([*TILES, *drawn])})
+        s.save(look, quality=90)
+    return {n: i for i, n in enumerate([*tiles, *(drawn or {})])}
+
+
+if __name__ == '__main__':
+    print(pile(sys.argv[1:3], TILES, sys.argv[3], {'snowwood': crowns(3, (.13, .17, .17), (.19, .24, .22), (.70, .76, .84)), 'wood': crowns(4, (.10, .15, .08), (.20, .26, .12), None, 640, (8, 17))}, sys.argv[4] if len(sys.argv) > 4 else None))

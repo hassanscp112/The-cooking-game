@@ -8,7 +8,7 @@ from numba import njit
 from PIL import Image
 from scipy import ndimage
 
-from landkit import CELL_NEAR, FAR, N, NEAR, few, join_tables, shade_pictures, shade_top, sky_seen, slope_picture, table
+from landkit import unit, CELL_NEAR, FAR, N, NEAR, few, join_tables, shade_pictures, shade_top, sky_seen, slope_picture, table
 from sdfkit import Glb
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -28,6 +28,18 @@ meshes/create_shadow_meshes=false
 meshes/light_baking=0
 meshes/force_disable_compression=true
 animation/import=false
+'''
+PILE_IMPORT = '''[remap]
+
+importer="2d_array_texture"
+type="CompressedTexture2DArray"
+
+[params]
+
+compress/mode=0
+mipmaps/generate=false
+slices/horizontal=1
+slices/vertical=%d
 '''
 PNG_IMPORT = '''[remap]
 
@@ -62,12 +74,17 @@ class Land:
         self.busy.append(self.hands.submit(Image.fromarray(a).save, self.file(f), compress_level=7))
         self.png_import(f, mips)
 
+    def pile(self, f, them):
+        """pictures of the same size, one behind the other"""
+        Image.fromarray(np.concatenate(them, 0)).save(self.file(f), compress_level=7)
+        open(self.file(f) + '.import', 'w').write(PILE_IMPORT % len(them))
+
     def png_import(self, f, mips=False):
         if not os.path.exists(self.file(f) + '.import'):
             open(self.file(f) + '.import', 'w').write(PNG_IMPORT % ('true' if mips else 'false'))
 
     def shape(self, name, v, n, t, paint, c=None, uv=None, kind=False):
-        """a shape that stands in the land (kind: or one of a crowd). paint: its name in lands/looks.gd"""
+        """a shape that stands in the land (kind: or one of a crowd). paint: its name in lands/looks/NAME.gd"""
         g, m = (self.kinds if kind else self.glb), self.mats[1 if kind else 0]
         if paint not in m:
             m[paint] = g.material(paint)
@@ -116,8 +133,9 @@ class Land:
         for k, s in zip('ab', shade_pictures(near if top_near is None else top_near, NEAR, .5, near, mountains)):
             self.picture('shade_near_%s.png' % k, s)
 
-    def crowd(self, name, p, lods, until, size=1., yaw=None, lean=None, luck=None, sprite=None, paint=None, cell=32., seed=5, squash=1.):
-        """many of a kind. p: feet (n, 3), lods: for each fineness the names of its shapes, or 'sprite', until: metres each goes. sprite: its cell in the picture"""
+    def crowd(self, name, p, lods, until, size=1., yaw=None, lean=None, luck=None, sprite=None, paint=None, cell=32., seed=5, squash=1., rise=None):
+        """many of a kind. p: feet (n, 3), lods: for each fineness the names of its shapes, or 'sprite', until: metres each goes. sprite: its cell in the picture.
+        rise: how much its own x runs uphill, for walls that follow the ground"""
         g = np.random.default_rng(seed)
         n = len(p)
         if n == 0:
@@ -133,6 +151,8 @@ class Land:
         tilt[:, 1, 0], tilt[:, 1, 2] = -lean[:, 0], -lean[:, 1]
         m = tilt @ turn * size[:, None, None]
         m[:, :, 1] *= np.broadcast_to(squash, n)[:, None]
+        if rise is not None:
+            m[:, 1, 0] = rise
         r = np.ones((n, 20), np.float32)
         r[:, [0, 1, 2]], r[:, [4, 5, 6]], r[:, [8, 9, 10]] = m[:, 0], m[:, 1], m[:, 2]
         r[:, [3, 7, 11]] = p
@@ -168,9 +188,59 @@ class Land:
         print({k: v for k, v in self.tris.items() if not k.startswith(('near_', 'far_'))}, self.many, 'in crowds')
 
 
+def wall(land, name, base, tops, push, green, first, paint='wall', wide=512., n=513, tol=lambda s, y: .8, far_v=1.32, dark=None):
+    """a cliff as a table of its own that stands on its side: along it and up. base: a line (k, 2) that has the valley on its left, one point every metre,
+    tops: how high its rim is over y = 0 at each of those metres. push(s, y): how far the rock stands out at places along and up it, green: the same for grass on ledges.
+    first: the number of its first picture. Returns the pictures (n, n, 4), one for every `wide` metres. Over the rim it bends back and lies on the land behind"""
+    from landkit import few, sky_seen
+    out = []
+    long = len(base) - 1
+    along = unit(np.gradient(ndimage.gaussian_filter1d(base, 12, axis=0, mode='nearest'), axis=0))
+    side = np.stack([along[:, 1], -along[:, 0]], 1)
+    for i in range(int(round(long / wide))):
+        s = i * wide + np.linspace(0, wide, n)
+        k = np.clip(s, 0, long)
+        top = np.interp(k, np.arange(long + 1), tops)
+        v = np.linspace(0, far_v, n)[:, None]                  # 0 to 1: up to the rim, then back over it
+        ss = np.broadcast_to(s[None], (n, n))
+        y = np.minimum(v, 1) * top[None]
+        over = np.maximum(v - 1, 0) * top[None]
+        d = push(ss, y, top[None]) - over * 1.6
+        y = y + over * .22
+        t_ = np.broadcast_to(tol(ss, y), (n, n)).copy()
+        vt, t = few(d, 1., t_)
+        q = np.round((vt[:, [0, 2]] + .5) * (n - 1)).astype(int)
+        a, b = q[:, 1], q[:, 0]
+        px = lambda j: np.interp(k, np.arange(long + 1), j)
+        bx, bz, ox, oz = px(base[:, 0]), px(base[:, 1]), px(side[:, 0]), px(side[:, 1])
+        p = np.stack([bx[b] + ox[b] * d[a, b], y[a, b], bz[b] + oz[b] * d[a, b]], 1)
+        o = np.stack([ox[b], 0 * ox[b], oz[b]], 1)
+        w = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
+        if (w * o[t].mean(1)).sum() < 0:
+            t = t[:, ::-1]
+        gy_, gs = np.gradient(d)
+        step_y = np.gradient(np.broadcast_to(y, (n, n)), axis=0) + 1e-3
+        nn = unit(np.stack([-gs / (wide / (n - 1)), -gy_ / step_y, np.ones_like(d)], -1))
+        # along in the shader is up x out
+        flip = -1. if np.mean(along[:, 0] * -side[:, 1] + along[:, 1] * side[:, 0]) > 0 else 1.
+        seen = sky_seen(d, wide, (1, 2, 4, 8, 16, 32))
+        pic = np.stack([nn[..., 0] * flip * .5 + .5, nn[..., 1] * .5 + .5, np.clip(seen * 1.15 - .1, 0, 1), np.clip(green(ss, y, top[None], nn), 0, 1)], -1)
+        out.append((np.clip(pic, 0, 1) * 255 + .5).astype(np.uint8))
+        c = np.zeros((len(p), 4))
+        c[:, 0] = (first + i) / 255
+        c[:, 1:3] = 1
+        c[:, 3] = np.clip(p[:, 1] - np.interp(k, np.arange(long + 1), land.floor_at(base + side * 9))[b], 0, 400) / 400
+        half = p[t].mean(1)[:, 1] > 0
+        t = t[half]
+        u, back = np.unique(t, return_inverse=True)
+        uv = np.stack([b / (n - 1), a / (n - 1)], 1)
+        land.shape('%s_%d' % (name, i), p[u], o[u], back.reshape(-1, 3), paint, c[u], uv[u])
+    return out
+
+
 # ------------------------------------------------------------ a picture of a shape from the side, for far away
 @njit(cache=True)
-def _draw(v, a, t, w, h, out, deep):
+def _draw(v, a, t, w, h, out, deep, uv, there):
     for i in range(len(t)):
         p, q, r = v[t[i, 0]], v[t[i, 1]], v[t[i, 2]]
         area = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
@@ -185,24 +255,39 @@ def _draw(v, a, t, w, h, out, deep):
                 w_ = 1 - u - s
                 if u < 0 or s < 0 or w_ < 0:
                     continue
+                light = -1.
+                if len(uv):                                    # a card: only where its picture has something
+                    j = min(int((u * uv[t[i, 0], 0] + s * uv[t[i, 1], 0] + w_ * uv[t[i, 2], 0]) * there.shape[1]), there.shape[1] - 1)
+                    m = min(int((u * uv[t[i, 0], 1] + s * uv[t[i, 1], 1] + w_ * uv[t[i, 2], 1]) * there.shape[0]), there.shape[0] - 1)
+                    light = there[m, j]
+                    if light < 0:
+                        continue
                 z = u * p[2] + s * q[2] + w_ * r[2]
                 if z > deep[y, x]:
                     deep[y, x] = z
                     for k in range(a.shape[1]):
                         out[y, x, k] = u * a[t[i, 0], k] + s * a[t[i, 1], k] + w_ * a[t[i, 2], k]
+                    if light >= 0:
+                        out[y, x, 0] *= light
 
 
-def sprite(parts, turn=0., dots=128, holes=()):
-    """parts: [(v, n, t, how much of the second stuff per corner)], a shape 1 m high and at most 1 m wide. Returns (dots, dots, 4) for game/lands/sprite.gdshader"""
+def sprite(parts, turn=0., dots=128, sheet=None):
+    """parts: [(v, n, t, how much of the second stuff per corner[, uv: cards with holes in them])], a shape 1 m high and at most 1 m wide.
+    sheet: the picture those cards have; how light it is goes into the second stuff. Returns (dots, dots, 4) for game/lands/sprite.gdshader"""
+    there = np.zeros((1, 1))
+    if sheet is not None:
+        g = sheet[..., :3] @ [.3, .59, .11]
+        most = np.percentile(g[sheet[..., 3] > 100], 92)
+        there = np.where(sheet[..., 3] > 100, np.clip(g / most, 0, 1), -1.)
     k = 3
     out, deep = np.zeros((dots * k, dots * k, 4)), np.full((dots * k, dots * k), -1e9)
     c, s = np.cos(turn), np.sin(turn)
-    for v, n, t, much in parts:
+    for v, n, t, much, *uv in parts:
         r = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
         v, n = v @ r.T, n @ r.T
         q = np.stack([(v[:, 0] + .5) * dots * k, (1 - v[:, 1]) * dots * k, v[:, 2] * dots * k], 1)
         a = np.stack([much, n[:, 0] * .5 + .5, n[:, 1] * .5 + .5, np.ones(len(v))], 1)
-        _draw(q, a, np.asarray(t, np.int64), dots * k, dots * k, out, deep)
+        _draw(q, a, np.asarray(t, np.int64), dots * k, dots * k, out, deep, uv[0].astype(float) if uv else np.zeros((0, 2)), there)
     out[deep < -1e8] = 0
     out = out.reshape(dots, k, dots, k, 4)
     a = out[..., 3].sum((1, 3))

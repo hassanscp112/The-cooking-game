@@ -240,3 +240,175 @@ def snow_spruce(seed, tall, wide=.17, bend=.10, gap=.34, twigs=None):
 def finer_and_plainer(one, offs):
     """the same skin with fewer and fewer triangles"""
     return [thin_more(one['v'], one['n'], one['c'], one['t'], o) for o in offs]
+
+
+# ------------------------------------------------------------ leaves cut out of scans
+_leaves = {}
+
+
+def _cut(src, folder, turn, least):
+    import leaves
+    if (folder, turn) not in _leaves:
+        _leaves[folder, turn] = [m.resize((max(8, int(m.width * 200 / m.height)), 200), Image.BOX) for m in leaves.cut(src, folder, turn, least)]
+    return _leaves[folder, turn]
+
+
+def leaf_clump(src, folder, seed, dots=128, many=34, sat=.7, bright=(.5, .85), tint=(.92, 1., .7), size=.26, turn=0, spread=.36, least=.004):
+    """the end of a bough with many leaves, seen from outside the crown"""
+    import leaves
+    g = np.random.default_rng(seed)
+    all_ = _cut(src, folder, turn, least)
+    k = 4
+    im = Image.new('RGBA', (dots * k, dots * k))
+    for i in range(many):
+        a, r = g.random() * 2 * np.pi, (g.random() ** .6) * spread * (1 - .25 * i / many)
+        foot = np.array([.5 + np.cos(a) * r, .5 - np.sin(a) * r * .92]) * dots * k
+        leaf = leaves.tone(all_[g.integers(len(all_))], sat, bright[0] + (bright[1] - bright[0]) * (i / many) * g.uniform(.7, 1.1), tint)
+        leaves.lay(im, leaf, foot, a + g.normal(0, .7), dots * k * size * g.uniform(.75, 1.15))
+    a = np.asarray(im, float)
+    q = np.concatenate([a[..., :3] * a[..., 3:] / 255, a[..., 3:]], -1).reshape(dots, k, dots, k, 4).mean((1, 3))
+    hard = q[..., 3] > 100
+    return np.dstack([np.where(hard[..., None], np.clip(q[..., :3] / np.maximum(q[..., 3:], 1) * 255, 0, 255), 0), hard * 255]).astype(np.uint8)
+
+
+def spruce_bough(tones, wood=(62, 48, 38), light=None):
+    """one whole bough from above, stem at the lower edge, wide in the middle"""
+    def draw(d, n, g):
+        for y in range(n - 2, int(n * .06), -3):
+            k = 1 - y / n
+            reach = n * .46 * np.sin(min(k * 1.25 + .16, 1) * np.pi) ** .8 * g.uniform(.72, 1.08)
+            for q in (-1, 1):
+                p = np.array([n * .5, float(y)])
+                for i in range(int(reach / 2.2)):
+                    v = np.array([q * 2.2, -1.25 - .5 * k])
+                    t = np.array(tones[g.integers(len(tones))], float) * (.72 + .6 * i / max(reach / 2.2, 1))
+                    for s in (-1, 1):
+                        _line(d, p, p + np.array([q * g.uniform(1, 3), s * g.uniform(2.4, 4.6) - 1.4]), np.clip(t * g.uniform(.8, 1.2), 0, 255))
+                    p = p + v
+        _line(d, (n * .5, n - 1), (n * .5, n * .1), wood, 2)
+    return draw
+
+
+def flowers(heads, stem, leaf, tall=.8, many=9, kind='daisy'):
+    """meadow flowers a few dots big. Round heads or umbels, never four or five petals"""
+    def draw(d, n, g):
+        for i in range(many * 2):
+            x = n * (.5 + g.normal(0, .17))
+            _line(d, (x, n - 1), (x + g.normal(0, 9), n * (1 - tall * g.uniform(.25, .6))), np.array(leaf) * g.uniform(.7, 1.15), 2)
+        for i in range(many):
+            x = n * (.5 + g.normal(0, .16))
+            h = n * tall * g.uniform(.55, 1)
+            e = np.array([x + g.normal(0, .08) * n, n - h])
+            m = (np.array([x, n - 1]) + e) / 2 + [g.normal(0, 3), 0]
+            _line(d, (x, n - 1), m, stem, 2)
+            _line(d, m, e, stem, 2)
+            c = np.array(heads[g.integers(len(heads))], float)
+            if kind == 'umbel':
+                w = n * .085 * g.uniform(.8, 1.3)
+                for k in range(22):
+                    q = e + [g.uniform(-w, w), -abs(g.normal(0, 2.2))]
+                    d.ellipse([q[0] - 1.5, q[1] - 1.2, q[0] + 1.5, q[1] + 1.2], fill=tuple(int(v) for v in np.clip(c * g.uniform(.82, 1.05), 0, 255)) + (255,))
+            elif kind == 'spike':
+                for k in range(16):
+                    q = e + [g.normal(0, 1.9 * (1 - k / 22)), k * 2.0 - 6]
+                    d.ellipse([q[0] - 2, q[1] - 1.6, q[0] + 2, q[1] + 1.6], fill=tuple(int(v) for v in np.clip(c * g.uniform(.72, 1.1), 0, 255)) + (255,))
+            else:
+                r = n * .034 * g.uniform(.8, 1.25)
+                d.ellipse([e[0] - r * 1.25, e[1] - r * .85, e[0] + r * 1.25, e[1] + r * .85], fill=tuple(int(v) for v in c) + (255,))
+                d.ellipse([e[0] - r * .5, e[1] - r * .4, e[0] + r * .5, e[1] + r * .3], fill=tuple(int(v) for v in c * .74) + (255,))
+    return draw
+
+
+# ------------------------------------------------------------ trees with leaves
+def leafy_tree(seed, tall, wide, boxes, trunk=.42, lumps=17, cards=15, card=1.7, fork=.30, flat=.62):
+    """a big old tree that stands alone: a crooked trunk with a few strong arms (carved) and leaves in round heaps at their ends. Gives trunk and leaves"""
+    g = np.random.default_rng(seed)
+    foot = np.zeros(3)
+    k0 = np.array([g.normal(0, .25), tall * fork, g.normal(0, .25)])
+    sticks = [((0, -.5, 0), k0, trunk * 1.25, trunk * .80)]
+    for i in range(6):                                         # roots
+        a = 2 * np.pi * (i + g.random() * .6) / 6
+        sticks.append(((np.cos(a) * trunk * 2.1, -.25, np.sin(a) * trunk * 2.1), (0, trunk * 1.9, 0), trunk * .16, trunk * .62))
+    heaps = []
+    mid = np.array([0, tall * .62, 0])
+    for i in range(lumps):                                     # heaps over the whole crown, evenly (a sunflower's spiral)
+        y = 1 - 1.62 * (i + .5) / lumps
+        r = np.sqrt(max(1 - y * y, 0))
+        a = i * 2.39996 + g.normal(0, .25)
+        c = mid + np.array([np.cos(a) * r * wide * .5 * .74, y * tall * .38 * .80, np.sin(a) * r * wide * .5 * .74]) * g.uniform(.86, 1.10)
+        heaps.append((c, wide * g.uniform(.150, .205)))
+    for i in range(7):
+        c, r = heaps[(i * 2 + 1) % lumps]
+        b = k0 + (c - k0) * .5 + np.array([0, -.25 - .4 * g.random(), 0])
+        sticks.append((k0 - [0, .35, 0], b, trunk * .52, trunk * .30))
+        sticks.append((b, c, trunk * .30, trunk * .10))
+
+    def f(p):
+        o = np.full(p.shape[:-1], 9.)
+        for a, b, ra, rb in sticks:
+            o = smin(o, seg(p, a, b, ra, rb), trunk * .28)
+        q = np.concatenate([p[..., :1], p[..., 1:2] * .22, p[..., 2:]], -1)
+        return o + trunk * .16 * noise(q, trunk * .9, seed, 2, kind='lump')
+    lo = np.array([-wide * .42, -.4, -wide * .42])
+    v, n, t = carve(f, lo, [wide * .42, tall * .92, wide * .42], max(trunk * .22, .05), trunk * .045)
+    c = np.stack([.55 + .45 * step(.2, 1.2, v[:, 1]), step(.25, .75, n[:, 1] + .3 * noise(v, .5, seed, 2)) * step(tall * .5, .4, v[:, 1]) * .8, 0 * v[:, 0], 0 * v[:, 0] + 1], 1)
+    k = Cards()
+    for c0, r in heaps:
+        for j in range(cards):
+            y = 1 - 1.75 * (j + .5) / cards
+            a = j * 2.39996 + g.random() * .5
+            q = np.sqrt(max(1 - y * y, 0))
+            d = np.array([np.cos(a) * q, y, np.sin(a) * q])
+            at = c0 + d * r * np.array([1, flat, 1]) * g.uniform(.72, 1.05)
+            out = unit(d + (at - mid) / wide * 1.2)
+            e = unit(np.cross(out, g.normal(0, 1, 3)))
+            w = np.cross(out, e)
+            tip = g.normal(0, .35)
+            e, w = unit(e + out * tip), w
+            s = card * g.uniform(.75, 1.15) * .5
+            deep = np.clip(np.linalg.norm((at - mid) / [wide * .5, tall * .38, wide * .5]), 0, 1)
+            open_ = np.clip(.30 + .62 * deep ** 1.5 + .22 * d[1], .18, 1)
+            k.add(at - w * s, e * s, w * s * 2, boxes[g.integers(len(boxes))], face=unit(out + [0, .35, 0]), col=(open_, .5, 0, 1))
+    return dict(v=v, n=n, c=c, t=t, uv=np.stack([np.arctan2(v[:, 0], v[:, 2]) / np.pi * max(1, round(trunk * 3.2)) * .5, v[:, 1] * .5], 1), leaves=k.got(), f=f)
+
+
+def fewer_cards(leaves, part, bigger, seed=1):
+    """some of the cards, each larger"""
+    v, n, uv, c, t = leaves
+    g = np.random.default_rng(seed)
+    keep = np.nonzero(g.random(len(v) // 4) < part)[0]
+    q = v.reshape(-1, 4, 3)[keep]
+    q = q.mean(1, keepdims=True) + (q - q.mean(1, keepdims=True)) * bigger
+    pick = lambda x: x.reshape(-1, 4, x.shape[-1])[keep].reshape(-1, x.shape[-1])
+    m = len(keep)
+    t = np.array([[0, 1, 2], [0, 2, 3]])[None] + np.arange(m)[:, None, None] * 4
+    return q.reshape(-1, 3), pick(n), pick(uv), pick(c), t.reshape(-1, 3)
+
+
+def green_spruce(seed, tall, wide, bough, rows=17, each=6):
+    """a slim mountain spruce: boughs in rings that hang and turn up again at their ends"""
+    g = np.random.default_rng(seed)
+    k = Cards()
+    turn = 0
+    for i in range(rows):
+        h = (i + .5) / rows
+        y = tall * (.10 + .88 * h ** .92)
+        r = tall * wide * ((1 - h) ** .85 + .06) * g.uniform(.86, 1.12)
+        turn += .9
+        n = each if h < .75 else max(each - 2, 3)
+        for j in range(n):
+            a = turn + 2 * np.pi * j / n + g.normal(0, .16)
+            d = np.array([np.cos(a), 0, np.sin(a)])
+            e = np.cross([0, 1, 0], d)
+            drop = .55 - .75 * h + g.normal(0, .06)
+            way = unit(d - [0, drop, 0])
+            w = r * g.uniform(.42, .56)
+            roll = g.normal(0, .3)
+            right = unit(e + np.cross(way, e) * roll) * w
+            k.add([0, y, 0], right, way * r * g.uniform(.95, 1.15), bough[g.integers(len(bough))], face=unit(d * .7 + [0, .75, 0]), col=(.42 + .2 * h, .1, 0, 1), top=(1, .5, 0, 1))
+    a = np.linspace(0, 2 * np.pi, 7)[:-1]
+    ring = np.stack([np.cos(a), 0 * a, np.sin(a)], 1)
+    r0 = tall * .016 + .05
+    v = np.concatenate([ring * r0 + [0, -.4, 0], ring * r0 * .3 + [0, tall * .9, 0]])
+    t = np.concatenate([[[i, (i + 1) % 6 + 6, (i + 1) % 6], [i, i + 6, (i + 1) % 6 + 6]] for i in range(6)])
+    return dict(v=v, n=np.concatenate([ring, ring]), t=t, c=np.tile([.6, 0, 0, 1.], (12, 1)), uv=np.concatenate([np.stack([a / np.pi, 0 * a], 1), np.stack([a / np.pi, 0 * a + tall * .5], 1)]), leaves=k.got())

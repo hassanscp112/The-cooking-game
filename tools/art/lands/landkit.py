@@ -348,7 +348,7 @@ def shade_top(h, wide, to, far=900.):
     return np.maximum(s - h, 0)
 
 
-SHADE_MOST = 120.                                             # metres of shade that the picture can hold; stored as a root, so that the low ones are fine
+SHADE_MOST = 400.                                             # metres of shade that the picture can hold; stored as a root, so that the low ones are fine
 
 
 def shade_pictures(h, wide, blur=0., base=None, more=None):
