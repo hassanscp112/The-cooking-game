@@ -20,23 +20,28 @@ Sizes are real metres. The counter is 1.0 m high, 3.44 m long and 1.48 m deep. T
 
 Hassan, 2026-12-27, after playing in VR: "make the cart thinner so it becomes reachable from anywhere / keep this cart i might have an
 idea for it later so copy it and adjust it". So there are two carts now. Everything above is the wide one, which stays as it is.
-Two days later, after playing with it: "the cart is way too small", and about a longer one: "not longer but a bit wider / in a realstic way".
+Two days later, after playing with it: "the cart is way too small", about a longer one: "not longer but a bit wider / in a realstic way",
+and in the evening, about this one and the open cart it follows on the journey: "make both 1.4m".
 
-The thin one lies in `thin/`, looks the same as the wide one and has a counter of 3.44 x 1.20 m, 1.0 m high, under a roof of 4.64 x 2.19 m
+The thin one lies in `thin/`, looks the same as the wide one and has a counter of 3.44 x 1.40 m, 1.0 m high, under a roof of 4.6 x 2.18 m
 (top at 3.25 m, flags at 3.69 m). It is as long as the wide cart, with stouter posts, counter and wheels and a body that hangs lower.
-Hassan picked 1.20 m over 1.00 m, knowing that in VR the middle of the counter then needs a far lean and the far edge a walk round the cart.
+In VR a cook reaches the middle only with a far lean, and a strip of 6 cm down the very middle not at all.
 What a cook uses all the time belongs within 0.40 m of the cook's edge, served bowls within 0.60 m.
-Two earlier ones wait in the archive: `archive/thin-3.44x0.74/` (`--cart slim` builds it) and `archive/thin-4.30x0.82/` (`--cart long`).
+Three earlier ones wait in the archive: `archive/thin-3.44x0.74/` (`--cart slim` builds it), `archive/thin-4.30x0.82/` (`--cart long`) and
+`archive/thin-3.44x1.20/` (`--cart mid`).
 
 | File | What it is |
 | --- | --- |
-| `thin/cart_phone.glb` | The cart for the game and for phones: 11,100 triangles, one material, 15 pieces. Each piece has its own turning point. |
+| `thin/cart_phone.glb` | The cart for the game and for phones: 12,400 triangles, one material, 19 pieces. Each piece has its own turning point. |
 | `thin/cart_far.glb` | The same as one piece, for when it stands far away. |
 | `game/assets/cart/thin*` | What the game loads, made from it by `tools/art/prepare_thin_cart.py`. `game/world/thin_cart.gd` puts it into the camp. |
 
 - It carries no gear of its own. What stands on the counter belongs to the game.
 - For the road: `Cart_Flags` comes out, `Cart_Posts` and `Cart_Roof` slide down 0.87 m together (then 2.38 m high, the village's roofed bridge allows no more), `Cart_Shafts` is separate, every wheel turns
   round its axle, and two iron eyes at the end away from the shafts pull what rolls behind. `thin.json` says where: `axles`, `hook`, `eyes`, `sink`.
+- By hand on the road: under the floor hang four iron rings for the horse's two poles (`loops`), in front stand two forks for their ends (`holders`), and at
+  the foot of each post an iron tongue (`Catch_1` to `Catch_4`, pins in `catches`) lies in a notch and holds the roof. There are four notches, `lifts` says how
+  far the roof is sunk in each; tipped up by `open` a tongue lets everything pass. The tongue ends with its cheeks and comes from one side: no cross.
 - Between the wheels the body is as deep as the counter allows: boards towards the travelers, an open shelf towards the cook.
 - Wheels and guards stay inside the counter's edge, so one can stand right against it.
 - Its solid shapes are in `game/assets/cart/thin.json` and follow what one sees to about a centimetre (loose straw excepted), because a hand in VR stops at them.
@@ -47,6 +52,7 @@ Two earlier ones wait in the archive: `archive/thin-3.44x0.74/` (`--cart slim` b
     python tools/cart/phone.py build_thin art/cart/thin --cart thin --roof straw
     python tools/art/prepare_thin_cart.py art/cart/thin/cart_phone.glb art/cart/phone/kit_phone.glb game/assets/cart
     python tools/cart/checks/solid.py art/cart/thin/cart_phone.glb game/assets/cart/thin.json
+    python tools/cart/checks/lowering.py art/cart/thin/cart_phone.glb game/assets/cart/thin.json      # does anything touch when the roof comes down
     godot --headless --path game res://tests/thin_cart.tscn        # how far an arm has to reach
 
 ## Rule for every part
