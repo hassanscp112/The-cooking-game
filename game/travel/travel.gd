@@ -98,6 +98,7 @@ func _ready() -> void:
 
 func _dress() -> void:
 	journey = kitchen.get_node("Journey")
+	Neighbour.lets_by = _lets_by
 	var night: Night = null
 	for n in kitchen.get_parent().get_children():
 		if n is Clearing:
@@ -261,6 +262,7 @@ var _ever := false               # the pot has hung over the fire here
 
 
 func _undress() -> void:
+	Neighbour.lets_by = Callable()
 	_everybody_down()
 	moving = false
 	for b in _blocks:
@@ -673,6 +675,34 @@ func _where(far: float, fast: float, waits: bool) -> void:
 
 
 ## a cook on foot, a traveler or a child right before the horse
+## Is somebody at `q` where horse and cart are or will be in the next few seconds? `wide`: half of that strip
+func _in_its_way(q: Vector2, wide: float) -> bool:
+	var from := s - OpenCart.HALF.x - 1.1
+	var to := s + HORSE + 1.7 + v * 3.0
+	while from < to:
+		if q.distance_squared_to(way.at(from)) < wide * wide:
+			return true
+		from += 0.5
+	return false
+
+
+## Whoever of the village is about to step in front of the cart or into its side waits. Who is there already walks on, and the horse waits for them
+func _lets_by(who: Neighbour) -> bool:
+	if way == null or home() or place != "camp" or who.spot.distance_squared_to(_pose.origin) > 400.0:
+		return false
+	var here := Vector2(who.spot.x, who.spot.z)
+	if _in_its_way(here, 1.15):
+		return false
+	var d := who._gone
+	var far := minf(d + 1.0 + who.speed * who.speed * 0.2, who._way.get_baked_length())
+	while d < far:
+		d = minf(d + 0.3, far)
+		var p := who._way.sample_baked(d)
+		if _in_its_way(Vector2(p.x, p.z), 1.15):
+			return true
+	return false
+
+
 func _someone_ahead() -> bool:
 	var p := way.at(s + HORSE)
 	var d := way.dir(s + HORSE)
@@ -680,6 +710,9 @@ func _someone_ahead() -> bool:
 	for c: Cook in kitchen.cooks.values():
 		if not seats.has(c.peer):
 			there.append(c.place)
+	for o in Villager.everybody:
+		if o.visible and o.is_inside_tree():
+			there.append(Vector2(o.global_position.x, o.global_position.z))
 	for n: Node3D in get_tree().get_nodes_in_group("passes"):
 		if n != cart and n != horse:
 			there.append(Vector2(n.global_position.x, n.global_position.z))
@@ -1102,6 +1135,7 @@ func _everybody_down() -> void:
 
 
 func _exit_tree() -> void:
+	Neighbour.lets_by = Callable()
 	moving = false
 	_everybody_down()
 	if is_instance_valid(horse):
