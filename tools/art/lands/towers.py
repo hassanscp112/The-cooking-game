@@ -379,6 +379,8 @@ st = sown(NEAR - 20, 2.0, np.clip(.30 * step(9, 1.5, d_rock) * step(.5, 1.2, d_r
 big_ = at(step(16, 2, d_rock), st, NEAR)
 ss = g.uniform(.14, .42, len(st)) * (1 + 1.0 * g.random(len(st)) ** 4) * (1 + 2.6 * big_ * g.random(len(st)) ** 2)
 sk = g.choice(3, len(st))
+keep = np.hypot(st[:, 0] - 53.6, st[:, 1] + 102.1) > 2.6      # none beside the lantern at the landing: a hollow in one looked like an eye
+st, ss, sk = st[keep], ss[keep], sk[keep]
 for i in range(3):
     j = sk == i
     land.crowd('rock%d' % i, up(st[j]) - np.array([0, .12, 0]) * ss[j][:, None], [['rock%d_0' % i], ['rock%d_1' % i]], [12, 140], ss[j], seed=25 + i, cell=10, squash=g.uniform(.7, 1.1, j.sum()))
