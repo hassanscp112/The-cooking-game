@@ -5,7 +5,8 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabl
 
 #include "light.gdshaderinc"
 uniform sampler2D grit : filter_linear_mipmap, repeat_enable;
-uniform float thick = 0.8;
+uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
+uniform float thick = 0.66;
 uniform float moves = 0.004;
 uniform float level = -1e6;
 varying vec3 at;
@@ -14,10 +15,24 @@ varying flat vec4 mine;
 void vertex() {
 	vec3 mid = MODEL_MATRIX[3].xyz;
 	vec3 to = CAMERA_POSITION_WORLD - mid;
-	vec3 right = normalize(vec3(to.z, 0.0, -to.x));
-	at = mid + right * VERTEX.x * length(MODEL_MATRIX[0].xyz) + vec3(0.0, VERTEX.y * length(MODEL_MATRIX[1].xyz), 0.0);
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	float wide = length(MODEL_MATRIX[0].xyz);
+	float off = length(to);
+	to /= max(off, 0.01);
 	mine = INSTANCE_CUSTOM;
+	if (mine.z < 0.5) {
+		mid += to * min(90.0, off * 0.25);                     // a cloud hangs before its wall: lying in it, every groove would cut it
+		mine.y *= smoothstep(0.65, 1.5, off / wide);            // right under it there is only haze, no sheet
+	}
+	vec3 right = normalize(vec3(to.z, 0.0, -to.x));
+	vec3 up = mix(vec3(0.0, 1.0, 0.0), cross(to, right), 1.0 - mine.z);      // clouds face the eye from below too: an upright sheet would run away in streaks
+	at = mid + right * VERTEX.x * wide + up * VERTEX.y * length(MODEL_MATRIX[1].xyz);
+	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+}
+
+float cloud_free(vec3 p) {                                    // the shade of the walls creeps softly over a cloud, without the edge it has on the ground
+	vec2 q = p.xz / FAR_WIDE + 0.5;
+	float s = dot(textureLod(shade_far_a, q, 0.0), hours_a) + dot(textureLod(shade_far_b, q, 0.0), hours_b);
+	return 1.0 - smoothstep(-45.0, 45.0, s * s * SHADE_MOST - p.y);
 }
 
 void fragment() {
@@ -31,13 +46,19 @@ void fragment() {
 			+ textureLod(drifting, UV * vec2(2.9, 2.3) + mine.x * 5.0 + vec2(-t * 2.0, t), 0.0).r * 0.10;
 	float a = smoothstep(0.0, 0.30, (1.0 - r) * 0.42 + n - 0.62) * mine.y * thick;
 	a = floor(a * 7.0 + 0.5) / 7.0;
+	float z = textureLod(scene_depth, SCREEN_UV, 0.0).r;      // it thins out where it meets a wall or a tree, it is not cut off there
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	z = z * 2.0 - 1.0;
+#endif
+	vec4 v = INV_PROJECTION_MATRIX * vec4(0.0, 0.0, z, 1.0);
+	a *= smoothstep(0.0, mix(80.0, 9.0, mine.z), VERTEX.z - v.z / v.w);
 	a *= smoothstep(1.0, 0.72, r) * smoothstep(1.0, 12.0, far);
 	if (a < 0.02 || (eye.y < level && at.y < level)) {
 		discard;
 	}
 	vec3 look = (at - eye) / far;
 	float to_sun = max(dot(look, sun_to), 0.0);
-	float free = sun_free(at, 30.0 * (1.0 - mine.z) + 2.0);
+	float free = mine.z > 0.5 ? sun_free(at, 2.0) : cloud_free(at);
 	vec3 col = sky_up * 0.82 + sun_light * free * (0.20 + 0.28 * (n - 0.4) * 2.0 * clamp(q.y * -0.5 + 0.6, 0.0, 1.0) + 0.5 * pow(to_sun, 6.0));
 	col = min(col, vec3(0.92));
 	if (mine.z > 0.5) {

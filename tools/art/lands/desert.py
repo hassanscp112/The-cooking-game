@@ -252,9 +252,9 @@ LEVEL = g0 - .20
 # ------------------------------------------------------------ where things grow; every bush holds a heap of sand together
 open_ = (1 - calm) * step(1.2, 3.0, d_solid) * step(2.5, 5.0, d_way) * step(3.5, 1.2, big) * step(8, 13, np.hypot(*(q - POOL).T).T) * step(5, 9, d_g)
 feet_of = lambda s_, h=0.: np.column_stack([s_[:, 0], at(near, s_, NEAR) + h, s_[:, 1]])
-cush = strew(NEAR - 12, 4.2, open_ * (.05 + .55 * step(.0, .45, noise(q, 62, 211, 3)) + .25 * step(30, 10, d_solid)), 5, .8)
-broom = strew(NEAR - 12, 9., open_ * (.05 + .50 * step(26, 9, d_solid) * step(.0, .3, noise(q, 40, 212, 2))), 6, .9)
-sax = strew(NEAR - 12, 12., open_ * (.03 + .60 * step(.12, .42, noise(q, 85, 213, 2)) * step(6, 12, d_solid)), 7, .9)
+cush = strew(NEAR - 12, 4.2, open_ * (.05 + .55 * step(.0, .45, noise(q, 62, 211, 3)) + .25 * step(30, 10, d_solid)), 5, .8, over=NEAR - 12)
+broom = strew(NEAR - 12, 9., open_ * (.05 + .50 * step(26, 9, d_solid) * step(.0, .3, noise(q, 40, 212, 2))), 6, .9, over=NEAR - 12)
+sax = strew(NEAR - 12, 12., open_ * (.03 + .60 * step(.12, .42, noise(q, 85, 213, 2)) * step(6, 12, d_solid)), 7, .9, over=NEAR - 12)
 apart = lambda a, b, r: a[(np.linalg.norm(a[:, None] - b[None], axis=-1) > r).all(1)]
 ACACIAS = np.array([[31., 40.], [84., -66.], [-44., -128.], [-98., 96.], [219., -27.]])
 sax = apart(sax, ACACIAS, 9)
@@ -493,7 +493,7 @@ for (x0, z0), h, w in [(a_, 4.9, 6.5) for a_ in ACACIAS] + [(p_, tall_[k] * s_, 
     stamp(flat_shade, near, NEAR, [(x0, z0)], [h], [w])
 # the same bushes go on over the wide land
 rock_ = rock_far
-fb = strew(1500., 11., np.clip(ndimage.map_coordinates(step(12, 30, rock_) * (1 - .8 * sea) * (.05 + .6 * step(.0, .4, noise(p, 160, 221, 3))), [((np.linspace(-750, 750, N)[:, None] + 0 * np.ones(N)) / FAR + .5) * (N - 1), ((np.linspace(-750, 750, N)[None] + 0 * np.ones((N, 1))) / FAR + .5) * (N - 1)], order=1), 0, 1), 9, .6)
+fb = strew(1500., 11., np.clip(ndimage.map_coordinates(step(12, 30, rock_) * (1 - .8 * sea) * (.05 + .6 * step(.0, .4, noise(p, 160, 221, 3))), [((np.linspace(-750, 750, N)[:, None] + 0 * np.ones(N)) / FAR + .5) * (N - 1), ((np.linspace(-750, 750, N)[None] + 0 * np.ones((N, 1))) / FAR + .5) * (N - 1)], order=1), 0, 1), 9, .6, over=1500.)
 fb = fb[np.abs(fb).max(1) > NEAR / 2 + 4]
 fk = g.choice(5, len(fb), p=[.42, .22, .14, .13, .09])
 size_ = np.array([.62, .6, 1.35, 1., 1.])[fk] * g.uniform(.7, 1.3, len(fb)) * np.array([c_[1] for c_ in cells_])[fk]
@@ -502,7 +502,7 @@ land.crowd('far_bushes', np.column_stack([fb[:, 0], at(far, fb, FAR) - .1, fb[:,
 # dry grass, bitter apples on their vines, reeds and a fig at the spring
 v, n, uv, c_, t = plants.tuft([sheet.box(2, 1)] * 2, .42, .62)
 land.shape('straw', v, n, t, 'grass', c_, uv, kind=True)
-straw = strew(NEAR - 12, 1.1, open_ * (.02 + .55 * step(.25, .55, noise(q, 17, 231, 3)) * step(.0, .3, noise(q, 70, 232, 2)) + .25 * (heap > .06)), 12, .5)
+straw = strew(NEAR - 12, 1.1, open_ * (.02 + .55 * step(.25, .55, noise(q, 17, 231, 3)) * step(.0, .3, noise(q, 70, 232, 2)) + .25 * (heap > .06)), 12, .5, over=NEAR - 12)
 land.crowd('straw', feet_of(straw), [['straw']], [44], g.uniform(.45, 1.15, len(straw)), seed=16, cell=24)
 gourds = []
 GARDENS = np.array([[11., 112.], [16., 63.], [1., 20.], [-20., 78.], [12., -32.], [98., -78.], [-26., 146.]])
@@ -520,9 +520,9 @@ v, n, uv, c_, t = plants.tuft([sheet.box(0, 2)] * 2, .40, 1.5)
 land.shape('reed', v, n, t, 'grass', c_, uv, kind=True)
 v, n, uv, c_, t = plants.tuft([sheet.box(0, 3)] * 2, .45, .7)
 land.shape('sedge', v, n, t, 'grass', c_, uv, kind=True)
-ring = strew(NEAR - 12, .42, step(1.55, 1.25, e_pool) * step(.85, 1.0, e_pool) * step(-.25, .15, noise(q, 3.4, 233, 2)) * (near > LEVEL - .30) * ~solid * step(-.1, .35, np.abs(np.arctan2(q[..., 1] - POOL[1] - 1.5, -(q[..., 0] - POOL[0]))) - .55), 13, .9)      # open towards the one who comes to drink
+ring = strew(NEAR - 12, .42, step(1.55, 1.25, e_pool) * step(.85, 1.0, e_pool) * step(-.25, .15, noise(q, 3.4, 233, 2)) * (near > LEVEL - .30) * ~solid * step(-.1, .35, np.abs(np.arctan2(q[..., 1] - POOL[1] - 1.5, -(q[..., 0] - POOL[0]))) - .55), 13, .9, over=NEAR - 12)      # open towards the one who comes to drink
 land.crowd('reeds', feet_of(ring), [['reed']], [90], g.uniform(.55, 1.15, len(ring)), seed=18, cell=24)
-ring = strew(NEAR - 12, .60, step(2.3, 1.25, e_pool) * step(.95, 1.1, e_pool) * .6 * step(-.3, .3, noise(q, 5, 234, 2)) * ~solid, 14, .9)
+ring = strew(NEAR - 12, .60, step(2.3, 1.25, e_pool) * step(.95, 1.1, e_pool) * .6 * step(-.3, .3, noise(q, 5, 234, 2)) * ~solid, 14, .9, over=NEAR - 12)
 land.crowd('sedges', feet_of(ring), [['sedge']], [60], g.uniform(.5, 1.1, len(ring)), seed=19, cell=24)
 
 
@@ -582,7 +582,7 @@ for i in range(4):
         t2, v2, n2, c2 = kit.thin_more(v, n, c_, t, off)
         land.shape('block%d_%d' % (i, j), v2, n2, t2, 'block', c2, kind=True)
 foot_ = step(26, 3, d_solid) * step(.8, 2.4, d_solid) * step(3, 6, d_way) * step(4, 7, d_g) * step(9, 13, np.hypot(*(q - POOL).T).T)
-blocks = strew(NEAR - 12, 2.3, foot_ ** 2 * (.06 + .5 * step(.05, .4, noise(q, 30, 371, 2))) * step(9, 4, big) + .004 * open_, 21, .7)
+blocks = strew(NEAR - 12, 2.3, foot_ ** 2 * (.06 + .5 * step(.05, .4, noise(q, 30, 371, 2))) * step(9, 4, big) + .004 * open_, 21, .7, over=NEAR - 12)
 size_ = np.clip(.34 * g.pareto(1.9, len(blocks)) + .28, .25, 2.7) * (.7 + .5 * at(foot_, blocks, NEAR))
 bk = g.choice(4, len(blocks))
 lean_ = g.normal(0, .16, (len(blocks), 2))
@@ -595,7 +595,7 @@ v, n, t = plants.ball(1., 1, .30, 4)
 v = v * [1, .55, .8]
 land.shape('pebble', v, unit(n * [1, 1.6, 1]), t, 'pebble', np.ones((len(v), 4)) * [.95, 0, 0, 1], kind=True)
 hamada = hamada_of(q, np.minimum(d_wall, d * .5), rim_bare=np.clip(1 - calm - step(.5, 2, big), 0, 1)) * step(5, 14, d_way)
-peb = strew(NEAR - 12, .50, np.clip(hamada * .60 + .16 * foot_ + .012 * open_, 0, 1) * step(70, 40, np.minimum(d_way, 200)), 22, .55)
+peb = strew(NEAR - 12, .50, np.clip(hamada * .60 + .16 * foot_ + .012 * open_, 0, 1) * step(70, 40, np.minimum(d_way, 200)), 22, .55, over=NEAR - 12)
 land.crowd('pebbles', feet_of(peb, .01), [['pebble']], [26], .035 + .05 * g.pareto(2.6, len(peb)).clip(0, 4), seed=40, cell=16)
 say(len(blocks), 'blocks', len(peb), 'stones')
 
