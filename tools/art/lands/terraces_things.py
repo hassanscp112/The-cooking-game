@@ -392,7 +392,19 @@ def _house(land, name, seed, wide=2.5, deep=2.0, tall=2.35, up=3.0):
             c = np.stack([.30 + .70 * o, moss, 0 * o, 0 * o + 1], 1)
         for j, off in enumerate((.018, .09)):
             t2, v2, n2, c2 = thin_more(v, n, c, t, off)
-            land.shape('%s_%s%d' % (name, part, j), v2, n2, t2, paint, c2, kind=True)
+            uv = None
+            if part == 'r':                                    # the straw runs down the roof on every side
+                a = np.arctan2(v2[:, 0] / wide, v2[:, 2] / deep) / (2 * np.pi)
+                b = a[t2]
+                over = (b.max(1) - b.min(1)) > .5              # where the round closes, corners are needed twice
+                more, back = np.unique(t2[over][b[over] < 0], return_inverse=True)
+                t2 = t2.copy()
+                k = t2[over]
+                k[b[over] < 0] = back.ravel() + len(v2)
+                t2[over] = k
+                v2, n2, c2, a = np.concatenate([v2, v2[more]]), np.concatenate([n2, n2[more]]), np.concatenate([c2, c2[more]]), np.concatenate([a, a[more] + 1])
+                uv = np.stack([a * 10, -v2[:, 1] / 1.9], 1)
+            land.shape('%s_%s%d' % (name, part, j), v2, n2, t2, paint, c2, uv, kind=True)
     # planks of the door, bars before the window
     V, NN, C, T, k0 = [], [], [], [], 0
 

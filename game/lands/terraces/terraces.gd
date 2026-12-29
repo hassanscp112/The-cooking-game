@@ -78,7 +78,7 @@ func hour(now: Dictionary) -> void:
 	_sheets.visible = much > 0.03
 	land.mat("sea").set_shader_parameter("level_", lerpf(9.0, 27.0, clampf(much / 0.7, 0.0, 1.2)))
 	land.mat("sea").set_shader_parameter("thick", smoothstep(0.02, 0.45, much))
-	land.mat("lamp").set_shader_parameter("lit", 1.0 - smoothstep(0.30, 0.52, (now.up as Vector3).y))
 	# people cook in the morning and in the evening
 	var h: float = land._hour
 	land.mat("smoke").set_shader_parameter("much", maxf(smoothstep(5.2, 6.2, h) * smoothstep(10.5, 8.5, h), smoothstep(16.5, 17.5, h) * smoothstep(22.5, 21.0, h)))
+	land.mat("lamp").set_shader_parameter("lit", maxf(smoothstep(17.6, 19.0, h), 1.0 - smoothstep(5.6, 6.8, h)))

@@ -74,6 +74,8 @@ def bank_colour(v, n, r):
 
 
 bv, bn, bc, bt = f.banks(bank_colour, lambda d: np.clip(.02 + .0017 * d, .02, .42))
+a = bv[:, [0, 2]]
+bv[:, 1] += (np.minimum(at(base, a, NEAR) - .3, bv[:, 1]) - bv[:, 1]) * step(1.1, .2, at(inside, a, NEAR))      # their ends sink into the ground beside them
 c = ((bv[bt][:, :, [0, 2]].mean(1) / NEAR + .5) * 8).astype(int).clip(0, 7)
 for i in range(64):
     mine = bt[(c[:, 0] + c[:, 1] * 8) == i]
@@ -85,8 +87,8 @@ say('banks', len(bt))
 
 def grows(mid, area, k, luck):
     r = f.g.random()
-    if np.linalg.norm(mid - [-140., 8.]) < 30:                # where one steps out of the bamboo the fields stand empty and show the sky
-        return 2 if r > .86 else 0
+    if np.linalg.norm(mid - [-140., 8.]) < 27:                # where one steps out of the bamboo the fields stand empty and show the sky
+        return 0
     n_ = noise(mid[None], 95, 43, 2)[0]
     if r < .66 - .25 * n_:
         return 0
@@ -114,13 +116,14 @@ slope = lambda h, c_: np.hypot(*np.gradient(h, c_))
 sl = slope(far, CELL_FAR)
 fields_far = step(-.20, -.06, noise(p, 300, 51, 3) - .4 * step(120, 230, far + 50 * noise(p, 200, 52, 2)) - .5 * step(.62, .8, sl)) * step(7, 12, far) * step(.045, .08, sl) * step(1900, 1500, np.hypot(x, z))
 fields_far *= step(-.05, .06, np.abs(noise(p, 120, 53, 2)) - .035)
+fields_far = np.maximum(fields_far, step(13, 7, far + 5 * noise(p, 90, 56, 3)) * step(1900, 1500, np.hypot(x, z)))      # and the flat valley floor is one wide water field beside the other
 woods = np.clip(1 - fields_far - step(12, 5, far) * .8, 0, 1)
 lies_far = np.dstack([woods, 0 * far, .5 + .5 * noise(p, 90, 54, 3), fields_far])
 wild_ = step(-2, 2.5, np.maximum.reduce([grove, up_there, patches]))
 lies_near = np.dstack([wild_ * (.75 + .4 * noise(q, 6, 55, 3)),
                        np.clip(step(2.0, 1.0, d) * (.86 + .5 * noise(q, 2.4, 56, 3)) + step(-2, 3, yard) * (.62 + .5 * noise(q, 5, 57, 3)) + .7 * step(1.6, .6, np.abs(inside)) * (.5 + noise(q, 4, 58, 2)), 0, 1),
                        np.clip(.42 + .75 * noise(q, 14, 59, 3) + .4 * step(9, 5, s), 0, 1),
-                       step(240, 252, out_) * at(fields_far, q, FAR)])
+                       np.maximum(step(240, 252, out_), step(6.5, 5.2, s)) * at(fields_far, q, FAR)])
 say('ground')
 
 # ------------------------------------------------------------ what grows
@@ -281,7 +284,7 @@ say(len(S), 'spouts')
 
 # ------------------------------------------------------------ houses
 HOME = []
-for j, (a, b, turn, big) in enumerate(((0, 0, 0, 1.), (-9.5, -3.5, .5, .9), (8.8, 3.6, -.35, .94), (-2.5, 9.5, .25, .86), (-12, 7.5, 1.0, .8))):
+for j, (a, b, turn, big) in enumerate(((0, 0, 1.25, 1.), (-9.5, -3.5, 1.8, .9), (8.8, 3.6, .8, .94), (-2.5, 9.5, .25, .86), (-12, 7.5, 1.5, .8))):
     HOME.append((HOUSES + a * W + b * U, np.arctan2(U[0], U[1]) + turn, big))
 for i in range(2):
     fine, plain = things.house(land, 'house%d' % i, 400 + i, *((2.5, 2.0, 2.35, 3.0), (2.1, 1.85, 2.1, 2.6))[i])

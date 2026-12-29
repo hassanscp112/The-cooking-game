@@ -11,7 +11,7 @@ uniform sampler2D edges : filter_linear, repeat_disable;      // how far it is t
 uniform float mud = 3.0;
 uniform vec3 mud_tint = vec3(1.0);
 uniform float rice = 11.0;
-uniform vec3 young = vec3(0.27, 0.35, 0.14);
+uniform vec3 young = vec3(0.21, 0.27, 0.115);
 uniform vec3 thick = vec3(0.21, 0.28, 0.12);
 uniform vec3 ripe = vec3(0.36, 0.31, 0.15);
 uniform vec3 fern = vec3(0.22, 0.115, 0.085);
@@ -64,8 +64,9 @@ void fragment() {
 	float blot = textureLod(drifting, at.xz * 0.031 + luck * 3.0, 0.0).r * 0.6 + textureLod(drifting, at.xz * 0.13 + luck, 0.0).r * 0.4;
 	float fine = textureLod(grit, at.xz * 0.9, clamp(log2(far * 0.10), 0.0, 5.0)).g;
 	if (what > 0.5 && what < 1.5) {
-		vec2 c = fract(rows / vec2(0.42, 0.34)) - 0.5;
-		float tuft = smoothstep(0.30, 0.18, length(c));
+		vec2 cell = floor(rows / vec2(0.42, 0.34));
+		vec2 c = fract(rows / vec2(0.42, 0.34)) - 0.5 + (vec2(rnd(cell), rnd(cell + 31.0)) - 0.5) * 0.5;
+		float tuft = smoothstep(0.26, 0.12, length(c)) * step(0.3, rnd(cell + 57.0));
 		float share = clamp(0.12 / max(steep, 0.10), 0.12, 0.88) * mix(0.35, 1.0, smoothstep(planted_until * 0.45, planted_until, far));
 		float on = mix(tuft * step(0.25, share), share, smoothstep(9.0, 26.0, far));
 		on *= smoothstep(-0.1, 0.5, bank) * smoothstep(0.18, 0.40, blot + 0.10);
