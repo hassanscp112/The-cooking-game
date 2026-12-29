@@ -127,7 +127,7 @@ up = lambda a, by=0.: np.column_stack([a[:, 0], at(true, a, NEAR) + by, a[:, 1]]
 grow = things.Growth(land)
 b2 = [grow.sheet.box(2, 0), grow.sheet.box(3, 0)]
 for i, (n_, tall, wide) in enumerate(((9, 11.5, 1.15), (6, 9.0, .85))):
-    grow.tree('bamboo%d' % i, (things.bamboo, 31 + i, n_, tall, wide, b2), paint='pole', plain=(things.bamboo, 31 + i, n_, tall, wide, b2, (.55, -.25), 3, 6, 4), turn=0.)
+    grow.tree('bamboo%d' % i, (things.bamboo, 31 + i, n_, tall, wide, b2, (.55, -.25), 5, 20), paint='pole', plain=(things.bamboo, 31 + i, n_, tall, wide, b2, (.55, -.25), 3, 8, 4), turn=0.)
 b1 = [grow.sheet.box(0, 0), grow.sheet.box(1, 0)]
 grow.tree('broad0', (leafy_tree, 301, 12.5, 12., b1, .40, 16, 13, 2.1, .28), .38, 1.6)
 grow.tree('broad1', (leafy_tree, 302, 8.5, 9.5, b1[::-1], .30, 13, 12, 1.8, .34, .5), .38, 1.6)
@@ -163,7 +163,7 @@ places, kind = np.concatenate(places), np.concatenate(kind)
 ok = np.linalg.norm(places - HOUSES, axis=1) > 12
 places, kind = places[ok], kind[ok]
 size = g.uniform(.80, 1.14, len(places))
-size[0] = .95
+size[0] = 1.25
 feet = up(places, -.1)
 gapf = 8.0 + np.clip((np.hypot(x, z) - 260) / 42, 0, 16)
 fp = strew(FAR - 60, gapf, np.where((np.abs(p).max(-1) > NEAR / 2) & (np.hypot(x, z) < 1100), woods * step(1100, 800, np.hypot(x, z)) * step(5, 10, far), 0), 13, 1.5)
@@ -175,14 +175,18 @@ for i, name in enumerate(KINDS):
     j = kind == i
     pole = name.startswith('bamboo')
     land.crowd(name, feet[j], [[name + '_0', name + '_l0'], [name + '_1', name + '_l1']], [13, 48] if pole else [30, 95], size[j], yaw=g.normal(0, .16, j.sum()) if pole else None, seed=i, cell=12 if pole else 32)
-allp, alls, allk = np.concatenate([feet, ff]), np.concatenate([size * SIZES[kind], fs * SIZES[fk]]), np.concatenate([kind, fk])
-in_ = np.arange(len(allp)) < len(feet)
+for i, name in enumerate(KINDS):                                # far away only their pictures. They change place at the same step as the shapes: same squares, same reach
+    j = kind == i
+    if j.any():
+        same = [c['cells'] for c in land.crowds if c['name'] == name][0]
+        land.crowd('far_' + name, feet[j], [[], ['sprite']], [48 if i < 2 else 95, 9000], (size * SIZES[kind])[j], 0., sprite=np.tile([i % 4, i // 4], (j.sum(), 1)), paint='far_bamboo' if i < 2 else 'far_trees', cell=12 if i < 2 else 32)
+        for c, o in zip(land.crowds[-1]['cells'], same):
+            c[:4] = o[:4]
+allp, alls, allk = ff, fs * SIZES[fk], fk
 cells_ = np.stack([allk % 4, allk // 4], 1)
 pole = allk < 2
-for name, m, first in (('far_bamboo', in_ & pole, 48), ('far_trees_in', in_ & ~pole, 95)):
-    land.crowd(name, allp[m], [[], ['sprite']], [first, 9000], alls[m], 0., sprite=cells_[m], paint='far_bamboo' if pole[m].all() else 'far_trees', cell=12 if first == 48 else 32)
-land.crowd('far_trees', allp[~in_ & ~pole], [['sprite']], [9000], alls[~in_ & ~pole], 0., sprite=cells_[~in_ & ~pole], paint='far_trees', cell=256)
-land.crowd('far_bamboo_out', allp[~in_ & pole], [['sprite']], [9000], alls[~in_ & pole], 0., sprite=cells_[~in_ & pole], paint='far_bamboo', cell=256)
+land.crowd('far_trees', allp[~pole], [['sprite']], [9000], alls[~pole], 0., sprite=cells_[~pole], paint='far_trees', cell=256)
+land.crowd('far_bamboo_out', allp[pole], [['sprite']], [9000], alls[pole], 0., sprite=cells_[pole], paint='far_bamboo', cell=256)
 
 # ------------------------------------------------------------ rice in its water
 grow.patch('young', grow.sheet.box(0, 1), (.42, .34), (3, 3), .13, .34, 5)
@@ -225,9 +229,9 @@ say('tea', len(tt))
 for i, (box, wide, tall) in enumerate((((2, 1), .46, .44), ((3, 1), .42, .74))):
     grow.tuft('grass%d' % i, [grow.sheet.box(*box)], wide, tall)
 grow.tuft('fern', [grow.sheet.box(0, 2)], .62, .62, 3)
-grow.tuft('silver', [grow.sheet.box(1, 2)], 1.10, 2.35, 3)
+grow.tuft('silver', [grow.sheet.box(1, 2)], 1.15, 2.2, 3, paint='plume')
 grow.tuft('reed', [grow.sheet.box(0, 3)], .55, 1.7, 2)
-on_bank = (inside > .5) * (step(1.1, .5, f.out) + step(.5, .1, f.across) * .7)
+on_bank = (inside > .5) * (true > f.water + .05) * (step(1.1, .5, f.out) + step(.5, .1, f.across) * .7)
 side_ = step(1.55, 2.4, d) * (inside < .4)
 gg = strew(NEAR - 20, .60, np.clip(on_bank * .75 * step(34, 10, d) + side_ * step(28, 8, d) * (.45 + .5 * step(-.2, .3, noise(q, 7, 63, 3))) * (1 - .75 * wild_), 0, 1), 21, .9)
 gk = g.random(len(gg)) < .30 + .3 * noise(gg, 20, 64, 2)
@@ -245,7 +249,7 @@ st = strew(NEAR - 20, 2.4, np.clip(.16 * step(2.1, 2.6, d) * step(5, 3, d) + .10
 sk = g.choice(3, len(st))
 for i in range(3):
     j = sk == i
-    land.crowd('stone%d' % i, up(st[j], -.06), [['stone%d_0' % i], ['stone%d_1' % i]], [18, 130], g.uniform(.22, .62, j.sum()) * (1 + .8 * g.random(j.sum()) ** 3), seed=25 + i, cell=32)
+    land.crowd('stone%d' % i, up(st[j], -.06), [['stone%d_0' % i], ['stone%d_1' % i]], [18, 130], g.uniform(.16, .46, j.sum()) * (1 + .8 * g.random(j.sum()) ** 4), seed=25 + i, cell=32)
 say(len(gg), 'tufts', len(fe), 'ferns', len(sv), 'silver', len(st), 'stones')
 
 # ------------------------------------------------------------ houses
@@ -267,7 +271,7 @@ stamp(top_near, true, NEAR, np.array([h_[0] for h_ in HOME]), np.array([5.2 * h_
 stamp(top_near, true, NEAR, hp, np.full(len(hp), .75), np.full(len(hp), 1.3))
 stamp(top_far, far, FAR, fp, fs * SIZES[fk] * .75, np.where(fk > 4, 22., 8.))
 dist = np.maximum(np.hypot(x, z) - 90, 60)
-land.ground(far, under, .0075 * dist * np.where((np.abs(p) < 250).all(-1), 40, 1), np.clip(.022 + .0065 * np.maximum(d - 3, 0), .022, .6) * np.where(inside > 3.5, 40, 1))
+land.ground(far, under, .0075 * dist * np.where((np.abs(p) < 250).all(-1), 40, 1), np.clip(.03 + .011 * np.maximum(d - 3, 0), .03, .8) * np.where(inside > 3.5, 40, 1))
 say('triangles', land.tris['near'], land.tris['far'])
 land.pictures(far, true, lies_far, lies_near, top_far, top_near)
 say('shade')

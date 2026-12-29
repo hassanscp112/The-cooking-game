@@ -13,11 +13,12 @@ const LOOK := {
 	paints = {
 		near = {shader = "res://lands/terraces/hills.gdshader", maps = "near", which = [0, 1, 2, 4, 0, 5], tint = [Vector3(0.82, 0.80, 0.76), 0.95, Vector3(0.84, 0.86, 0.86), Vector3(0.9, 0.9, 0.85), 1.0, 1.0], steep = Vector2(0.60, 0.48)},
 		far = {shader = "res://lands/terraces/hills.gdshader", maps = "far", tall = 4.2, lanes = 90.0, which = [0, 12, 2, 4, 0, 5], tint = [Vector3(0.85, 0.95, 0.80), 1.0, 1.0, 1.0, 1.0, Vector3(0.7, 0.8, 0.7)], steep = Vector2(0.50, 0.40)},
-		bank = {shader = "rock", tall = 24.0, which = [3, 0, 8], tint = [Vector3(0.95, 0.90, 0.82), Vector3(0.80, 0.80, 0.74), 1.0], flat_ = 0.0},
+		bank = {shader = "rock", tall = 24.0, which = [3, 0, 8], tint = [Vector3(0.95, 0.90, 0.82), Vector3(0.80, 0.74, 0.76), 1.0], flat_ = 0.0},
 		pole = {shader = "rock", planted = 1.0, wrapped = 1.0, which = [15, 0, 0], tint = [1.0, 1.0, 1.0], flat_ = 0.0},
 		bark = {shader = "rock", planted = 1.0, wrapped = 1.0, which = [9, 5, 0], tint = [0.9, 0.9, 1.0], flat_ = 0.2},
 		leaves = {shader = "plant", picture = "plants.png", sway = 0.10, tint = Vector3(0.95, 0.98, 0.90), other = Vector3(1.05, 1.0, 0.82), lives = 0.8},
-		grass = {shader = "plant", picture = "plants.png", sway = 0.10, gone = 150.0, tint = Vector3(0.95, 0.98, 0.90), other = Vector3(1.05, 1.0, 0.80), lives = 0.8},
+		grass = {shader = "plant", picture = "plants.png", sway = 0.10, gone = 150.0, tint = Vector3(0.90, 0.95, 0.88), other = Vector3(1.0, 0.96, 0.78), lives = 0.45},
+		plume = {shader = "plant", picture = "plants.png", sway = 0.16, tint = Vector3(0.95, 0.96, 0.92), other = Vector3(1.02, 0.96, 0.84), lives = 0.22},
 		tea = {shader = "rock", tall = 24.0, which = [13, 14, 0], tint = [1.15, 1.0, 1.0], flat_ = 0.0},
 		boulder = {shader = "rock", planted = 1.0, which = [8, 5, 0], tint = [Vector3(0.75, 0.74, 0.70), 0.9, 1.0], flat_ = 0.3},
 		house = {shader = "rock", planted = 1.0, which = [7, 8, 0], tint = [Vector3(1.05, 1.0, 0.92), Vector3(0.85, 0.83, 0.78), 1.0], flat_ = 0.1},
@@ -27,7 +28,7 @@ const LOOK := {
 		far_trees = {shader = "sprite", picture = "trees.png", first = Vector3(0.070, 0.100, 0.050), third = Vector3(0.090, 0.110, 0.060), second = Vector3(0.200, 0.250, 0.115)},
 		far_bamboo = {shader = "sprite", picture = "trees.png", first = Vector3(0.120, 0.140, 0.065), third = Vector3(0.145, 0.150, 0.075), second = Vector3(0.300, 0.320, 0.160)},
 		sea = {shader = "res://lands/terraces/sea.gdshader"},
-		veil = {shader = "veil", thick = 0.75},
+		veil = {shader = "res://lands/terraces/wisp.gdshader", thick = 0.85},
 		water = {shader = "res://lands/terraces/field.gdshader", rice = 14.0, mud = 3.0},
 	},
 	hours = [

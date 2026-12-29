@@ -1,5 +1,6 @@
 """What stands on the rice terraces: bamboo, trees, young rice, tea in rounded rows, silver grass, stones and the houses with roofs like mushrooms."""
 import hashlib
+import inspect
 import os
 
 import numpy as np
@@ -15,10 +16,10 @@ SCANS = '/mnt/project-files/cc0/scans'
 CACHE = os.environ.get('LANDS_CACHE', '/tmp/lands_cache')
 
 
-def kept(what, make):
-    """what `make` gives, from the last time if nothing that goes into it has changed: trees take a minute and a half, everything else half a minute"""
-    h = hashlib.sha1(repr(what).encode())
-    for f in ('terraces_things.py', 'plants.py', 'landkit.py', 'landbuild.py'):
+def kept(what, make, *of):
+    """what `make` gives, from the last time if nothing that goes into it has changed: trees take a minute, everything else half a minute. of: the functions it uses"""
+    h = hashlib.sha1((repr(what) + ''.join(inspect.getsource(f) for f in of)).encode())
+    for f in ('plants.py', 'landkit.py', 'landbuild.py'):
         h.update(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f), 'rb').read())
     f = os.path.join(CACHE, 'terraces_%s.npy' % h.hexdigest()[:20])
     if not os.path.exists(f):
@@ -40,13 +41,13 @@ class Listens:
         self.said.append((a, k))
 
 
-def again(land, what, make):
+def again(land, what, make, *of):
     """make(land), but from the last time where it can be. Gives what make gives"""
     def once():
         l = Listens()
         o = make(l)
         return l.said, o
-    said, o = kept(what, once)
+    said, o = kept(what, once, *of)
     for a, k in said:
         land.shape(*a, **k)
     return o
@@ -62,7 +63,7 @@ def _blade(d, a, way, long, wide, tone):
     d.polygon([tuple(a), tuple(m + s * wide / 2), tuple(e), tuple(m - s * wide / 2)], fill=tuple(int(np.clip(v, 0, 255)) for v in tone) + (255,))
 
 
-def bamboo_spray(tones, wood, many=46):
+def bamboo_spray(tones, wood, many=96):
     """a thin twig that hangs, with bunches of narrow leaves, from the upper left corner to the lower right"""
     def draw(d, n, g):
         p, v = np.array([n * .04, n * .10]), unit(np.array([1., .10]))
@@ -75,9 +76,9 @@ def bamboo_spray(tones, wood, many=46):
         for a, b in zip(pts[:-1], pts[1:]):
             d.line([tuple(a), tuple(b)], fill=wood + (255,), width=2)
         for i in range(many):
-            q = pts[int(len(pts) * (.12 + .88 * (i * .618 % 1)))] + g.normal(0, n * .035, 2)
+            q = pts[int(len(pts) * (.12 + .88 * (i * .618 % 1)))] + g.normal(0, n * .042, 2)
             a = g.normal(1.25, .42)
-            _blade(d, q, (np.cos(a), np.sin(a)), n * g.uniform(.15, .27), n * g.uniform(.026, .040), np.array(tones[g.integers(len(tones))]) * g.uniform(.75, 1.15))
+            _blade(d, q, (np.cos(a), np.sin(a)), n * g.uniform(.10, .19), n * g.uniform(.020, .030), np.array(tones[g.integers(len(tones))]) * g.uniform(.75, 1.15))
     return draw
 
 
@@ -92,18 +93,26 @@ def plume(stalk, silver, leaf, many=7):
                 d.line([tuple(p), tuple(q)], fill=tuple(int(c) for c in np.array(leaf) * g.uniform(.7, 1.15)) + (255,), width=2 if k < 6 else 1)
                 p, v = q, unit(v + [np.sign(a) * .045, .050])
         for i in range(many):
-            a = -.32 + .64 * (i + .5) / many + g.normal(0, .04)
+            a = -.55 + 1.1 * (i + .5) / many + g.normal(0, .05)
             p, v = np.array([n * (.5 + a * .1), n - 1.]), np.array([np.sin(a * .8), -np.cos(a * .8)])
-            long = g.uniform(.50, .66) * n
+            long = g.uniform(.44, .66) * n
             s = 0
             while s < long:
                 q = p + v * 3
                 d.line([tuple(p), tuple(q)], fill=stalk + (255,), width=1)
                 p, s, v = q, s + 3, unit(v + [.004, 0])
-            for k in range(26):                                # the feather
-                q = p + v * k * n * .0095 + [k * k * .010, k * k * .004]
+            v, path = unit(np.array([.10 + a * .5, -1.])), [p]     # the feather: slim, bowed to one side, with a loose tip
+            for k in range(int(g.uniform(20, 26))):
+                p = p + v * n * .0125
+                v = unit(v + [.030 + .0016 * k, .0030 * k])
+                path.append(p)
+            for k in range(len(path) - 1):
+                t = k / (len(path) - 1)
+                fat = n * .017 * np.sin(np.pi * min(t * 1.25 + .10, 1.) ** .8) + .6
+                side = np.array([-(path[k + 1] - path[k])[1], (path[k + 1] - path[k])[0]]) / (n * .0125)
                 for s_ in (-1, 1):
-                    _blade(d, q, v * .8 + np.array([.35 + s_ * .4, s_ * .1 + .10]), n * .055 * (1 - k / 34), 2.2, np.array(silver) * g.uniform(.78, 1.08))
+                    e = path[k] + side * fat * s_ + (path[k + 1] - path[k]) * 1.6
+                    d.line([tuple(path[k]), tuple(e)], fill=tuple(int(np.clip(c, 0, 255)) for c in np.array(silver) * (.82 + .22 * s_) * g.uniform(.86, 1.12)) + (255,), width=1)
     return draw
 
 
@@ -113,9 +122,9 @@ def sheet_of():
     s.paste(1, 0, leaf_clump(SCANS, 'leaves_beech', 2, many=38, sat=.44, bright=(.28, .60), tint=(.90, 1., .62), size=.22))
     tones = [(92, 104, 52), (76, 90, 46), (108, 116, 60), (62, 78, 42), (122, 124, 70), (84, 98, 58)]
     s.cell(2, 0, bamboo_spray(tones, (96, 92, 58)))
-    s.cell(3, 0, bamboo_spray(tones[1:] + [(134, 126, 78)], (104, 96, 62), 38))
+    s.cell(3, 0, bamboo_spray(tones[1:] + [(134, 126, 78)], (104, 96, 62), 80))
     s.cell(0, 1, grass_tuft([(92, 118, 44), (76, 102, 40), (108, 130, 54), (84, 108, 46)], 11, .92, .20))
-    s.cell(1, 1, grass_tuft([(74, 94, 40), (62, 82, 36), (92, 110, 48), (106, 116, 56)], 46, .96, .26, heads=[(142, 134, 78), (128, 120, 70)], wide=2))
+    s.cell(1, 1, grass_tuft([(70, 86, 42), (58, 74, 36), (82, 96, 48), (94, 100, 54)], 58, .96, .28, heads=[(124, 114, 68), (110, 102, 62)]))
     s.cell(2, 1, grass_tuft([(74, 90, 44), (60, 76, 38), (90, 100, 50), (106, 108, 62)], 44, .80, .40))
     s.cell(3, 1, grass_tuft([(98, 100, 58), (80, 84, 48), (118, 114, 70), (70, 80, 44)], 38, .95, .30, heads=[(150, 134, 96), (134, 118, 84)]))
     import leaves
@@ -138,7 +147,7 @@ def sheet_of():
     a = np.asarray(im).copy()
     a[..., 3] = 255 * (a[..., 3] > 90)
     s.paste(0, 2, a)
-    s.cell(1, 2, plume((126, 116, 76), (196, 184, 158), (92, 100, 56)))
+    s.cell(1, 2, plume((98, 90, 58), (128, 115, 94), (78, 86, 48), 6))
 
     def sprig(d, n, g):
         for i in range(40):
@@ -193,12 +202,15 @@ def bamboo(seed, culms, tall, wide, boxes, lean=(.55, -.25), sides=5, each=15, p
     return dict(v=np.concatenate(V), n=np.concatenate(NN), uv=np.concatenate(UV), c=np.concatenate(C), t=np.concatenate(T), leaves=k.got())
 
 
+sheet_parts = (sheet_of, bamboo_spray, _blade)            # the far picture of a tree shows its leaves
+
+
 class Growth:
     """keeps the pictures for far away and how big each tree is"""
 
     def __init__(self, land):
         self.land = land
-        self.sheet = kept('sheet', sheet_of)
+        self.sheet = kept('sheet', sheet_of, sheet_of, bamboo_spray, plume, _blade)
         self.pic = self.sheet.done()
         land.picture('plants.png', self.pic, True)
         self.pics, self.sizes, self.names = [], [], []
@@ -206,14 +218,18 @@ class Growth:
     def tree(self, name, make, few=None, bigger=1.5, paint='bark', off=.10, plain=None, turn=.5):
         """trunk and leaves in two finenesses, and its picture. make: a function and what it wants. plain: the same for a second, simpler one, instead of the thinned out first"""
         say = lambda m: m and (m[0].__name__,) + tuple(m[1:])
-        pic, big = again(self.land, (name, say(make), few, bigger, paint, off, say(plain), turn), lambda land: self._tree(land, name, make[0](*make[1:]), few, bigger, paint, off, plain and plain[0](*plain[1:]), turn))
+        pic, big = again(self.land, (name, say(make), few, bigger, paint, off, say(plain), turn), lambda land: self._tree(land, name, make[0](*make[1:]), few, bigger, paint, off, plain and plain[0](*plain[1:]), turn), Growth._tree, make[0], *sheet_parts)
         self.pics.append(pic)
         self.sizes.append(big)
         self.names.append(name)
 
     def _tree(self, land, name, one, few, bigger, paint, off, plain, turn):
         lv, ln, luv, lc, lt = one['leaves']
-        land.shape(name + '_0', one['v'], one['n'], one['t'], paint, one['c'], one['uv'], kind=True)
+        if plain is None:
+            t0, v0, n0, c0, u0 = kit.thin.used(kit.thin.thinner(one['v'], one['uv'], one['c'], one['t'], off * .22, crumbs=True), one['v'], one['n'], one['c'], one['uv'])
+        else:
+            t0, v0, n0, c0, u0 = one['t'], one['v'], one['n'], one['c'], one['uv']
+        land.shape(name + '_0', v0, n0, t0, paint, c0, u0, kind=True)
         land.shape(name + '_l0', lv, ln, lt, 'leaves', lc, luv, kind=True)
         if plain is not None:
             land.shape(name + '_1', plain['v'], plain['n'], plain['t'], paint, plain['c'], plain['uv'], kind=True)
@@ -324,11 +340,11 @@ def _box(p, c, r, soft):
 
 
 def house(land, name, *a):
-    return again(land, ('house', name) + a, lambda l: _house(l, name, *a))
+    return again(land, ('house', name) + a, lambda l: _house(l, name, *a), _house, _box)
 
 
 def stones(land):
-    again(land, 'stones', _stones)
+    again(land, 'stones', _stones, _stones)
 
 
 def _house(land, name, seed, wide=2.5, deep=2.0, tall=2.35, up=3.0):
@@ -356,7 +372,7 @@ def _house(land, name, seed, wide=2.5, deep=2.0, tall=2.35, up=3.0):
         o = (np.linalg.norm(np.maximum(k, 0), axis=-1) + np.minimum(k.max(-1), 0) - r) * .74
         y = p[..., 1] + .10 * noise(p * [1, 0, 1], 1.3, seed + 5, 2)
         lay = (y - y0) / .74
-        o = o + .085 * (lay - np.floor(lay)) - .04             # laid in rows, each over the one under it
+        o = o + .045 * (lay - np.floor(lay)) - .02             # laid in rows, each over the one under it
         o = o + .030 * noise(p * [1, .22, 1], .16, seed + 6, 2) + .07 * noise(p, 1.1, seed + 7, 2)
         droop = y0 + .16 * noise(p * [1, 0, 1], .8, seed + 8, 2)
         o = np.maximum(o, droop - p[..., 1])
@@ -409,6 +425,6 @@ def _stones(land, seeds=(90, 91, 92)):
         f = lambda p, s=s, flat=flat: np.maximum((np.linalg.norm(p / flat, axis=-1) - 1) * .7 + .32 * noise(p, 1.1, s, 3, kind='lump') + .03 * noise(p, .25, s + 5, 2), -.5 - p[..., 1])
         v, n, t = carve(f, (-2, -.6, -2), (2, 1.7, 2), .07, .018)
         c = np.stack([.4 + .6 * nooks(f, v, n, .7, 4), step(.2, .75, n[:, 1] + .45 * noise(v, .6, s + 8, 3)), 0 * v[:, 0], 0 * v[:, 0] + 1], 1)
-        for j, off in enumerate((.02, .11)):
+        for j, off in enumerate((.03, .13)):
             t2, v2, n2, c2 = thin_more(v, n, c, t, off)
             land.shape('stone%d_%d' % (i, j), v2, n2, t2, 'boulder', c2, kind=True)
