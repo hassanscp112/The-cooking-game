@@ -103,6 +103,11 @@ static func spot(i: int) -> Transform3D:
 	return t
 
 
+## where the one in this place stands: the roof of the journey right beside its cart
+func at(i: int) -> Transform3D:
+	return Journey.roof_stands() if slots[i].get("id", "") == "roof" else spot(i)
+
+
 ## where it is set up, on the ground or on a table
 func place(id: String) -> Transform3D:
 	var at: String = Worth.gift(id).get("at", "")
@@ -205,7 +210,7 @@ func bundle(id: String) -> Node3D:
 
 
 func stands(id: String) -> Transform3D:
-	return spot(maxi(0, slot_of(id)))
+	return at(maxi(0, slot_of(id)))
 
 
 ## it has set it down: the bowl for the coins comes out from under the rope, and the sign
@@ -213,7 +218,7 @@ func lay(id: String) -> void:
 	var i := slot_of(id)
 	if i < 0 or slots[i].how != "comes":
 		return
-	var at := spot(i)
+	var at := at(i)
 	slots[i].how = "waits"
 	_shown[i].node.visible = true
 	_shown[i].node.global_transform = at
@@ -272,7 +277,7 @@ func _show(i: int) -> void:
 	var look := look_of(i)
 	var n := Node3D.new()
 	add_child(n)
-	n.global_transform = spot(i)
+	n.global_transform = at(i)
 	n.visible = slots[i].how != "comes"
 	var m := JourneyRoof.kit() if look == "Roof" else Paint.part(MODEL, look)
 	if look != "Roof":
@@ -371,7 +376,7 @@ class Parcel:
 
 
 func bowl_at(i: int) -> Vector3:
-	return _shown[i].bowl.global_position if _shown[i].has("bowl") else spot(i).origin
+	return _shown[i].bowl.global_position if _shown[i].has("bowl") else at(i).origin
 
 
 func middle(i: int) -> Vector3:
@@ -524,8 +529,12 @@ func _loosen(i: int) -> void:
 	if v.has("body"):
 		v.body.queue_free()
 	v.skin.queue_free()
-	var it := _bundle(i, at)
-	it.shelve(true)
+	var roof: bool = slots[i].id == "roof"                   # that falls apart, and every piece is put on the cart by hand, see journey/roof_part.gd
+	if roof:
+		_give_away(i, "roof")
+		(kitchen.get_node("Journey") as Journey).comes_loose(at)
+	else:
+		_bundle(i, at).shelve(true)
 	Sfx.play("rope", at.origin + Vector3.UP * 0.3, 0.8)
 	var r: Node3D = v.rope                                   # it falls round the bundle and lies there for a while
 	var t := r.create_tween()
@@ -541,10 +550,23 @@ func _loosen(i: int) -> void:
 			b.global_position = (at * b.position if k < 0.0 else b.global_position.lerp(to, k))
 			_tell_bowls(), 0.0, 1.0, 0.45)
 		t2.tween_callback(func() -> void: Sfx.play("clay", to, 0.6))
+		if roof:
+			t2.tween_interval(3.0)
+			t2.tween_property(b, "scale", Vector3.ONE * 0.01, 0.3)
 	var p: Node3D = v.post
 	var t3 := p.create_tween()
 	t3.tween_property(p, "rotation:x", -1.5, 0.35).set_ease(Tween.EASE_IN)
 	t3.tween_property(p, "scale", Vector3.ONE * 0.01, 0.3)
+	if roof:
+		get_tree().create_timer(5.0).timeout.connect(v.node.queue_free)
+
+
+## it is theirs, and its place by the road is free again. What is still seen of it goes by itself
+func _give_away(i: int, id: String) -> void:
+	_shown[i] = {}
+	slots[i] = {}
+	if id not in owned:
+		owned.append(id)
 
 
 ## the bundle as a thing one carries
@@ -568,8 +590,6 @@ func _carried(i: int) -> void:
 		return
 	if it.mine() and not it.shelved and it.quiet > 0.15 and it.carrier == null and it.inside == null:
 		it.shelve(true)
-	if Worth.gift(slots[i].id).get("journey", false):        # that goes onto the cart by hand, see journey_lay.gd
-		return
 	if it.mine() and (it.shelved or it.quiet > 0.1) and _by_flag(i, it, THERE):      # only whoever put it down knows that it lies still
 		if kitchen.host():
 			_all(_set_up, [i, place(slots[i].id), _numbers(slots[i].id)])
@@ -671,7 +691,7 @@ func _fly_flag() -> void:
 	var i := -1
 	for k in slots.size():
 		var it := kitchen.thing(FIRST + k) if slots[k].get("how", "") == "loose" else null
-		if it and (i < 0 or it.holders) and not Worth.gift(slots[k].id).get("journey", false):
+		if it and (i < 0 or it.holders):
 			i = k
 	if i < 0:
 		if _flag:
@@ -768,7 +788,7 @@ func _put_back(list: Array) -> void:
 			for k: String in ["skin", "rope"]:
 				_shown[i][k].queue_free()
 				_shown[i].erase(k)
-			_bundle(i, spot(i)).shelve(true)
+			_bundle(i, at(i)).shelve(true)
 		else:
 			_stands_there(i)
 	_tell_bowls()

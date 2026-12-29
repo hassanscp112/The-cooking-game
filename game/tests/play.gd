@@ -290,7 +290,8 @@ func _do(c: String) -> void:
 				var q: Pantry = main.kitchen.get_node("Pantry")
 				var ev: Evening = main.kitchen.get_node("Evening")
 				print("JOURNEY ", w[1], " ", JSON.stringify({on = Journey.on, fire = j.fire.pack() if j.fire else {}, warm = Journey.warm(), wood = j.fire._hearth().wood.size() if j.fire else 0, up = j.fire.up if j.fire else false,
-					loose = j.fire.pieces().map(func(it: Item) -> int: return it.id) if j.fire else [], roof = j.roof, room = j.room() if j.cart else 0,
+					loose = j.fire.pieces().map(func(it: Item) -> int: return it.id) if j.fire else [], roof = j.roof, stands = Array(j.stands), pulled = snappedf(j.pulled, 0.01), hung = j.hung,
+					parts = j.parts().map(func(it: Item) -> Array: return [it.id, it.global_position.snappedf(0.1)]) if j.cart else [], room = j.room() if j.cart else 0,
 					rain = snappedf(JourneyRain.now, 0.1), coins = ev.coins, slots = ev.gifts.slots.slice(0, 2).map(func(g: Dictionary) -> Array: return [g.get("id", ""), g.get("paid", 0)]), owned = ev.gifts.owned,
 					crates = q.crates.map(func(c: Pantry.Crate) -> Array: return [c.kind, c.position.snappedf(0.01)]), pot = main.kitchen.of("cauldron")[0].global_position.snappedf(0.1), ladle = main.kitchen.thing(5).home.origin.snappedf(0.1)}))
 		"gather":                                           # gather N: lays so many pieces into the first fire, one after the other, whatever is still wanted
@@ -308,12 +309,20 @@ func _do(c: String) -> void:
 				await get_tree().create_timer(0.08).timeout
 		"foods":                                            # foods KIND..: from now on there are crates of it. On the host
 			(main.kitchen.get_node("Pantry") as Pantry).bring(Array(w.slice(1)))
-		"roof":                                             # roof bring | roof pay N | roof cut: hoops and cloth by the road. On the host
+		"roof":                                             # roof bring | roof pay N | roof cut: hoops and cloth beside the cart. On the host. roof put N: tries so many times to put a piece of it on the cart
 			var gi := (main.kitchen.get_node("Evening") as Evening).gifts
 			if w[1] == "bring":
 				gi.bring(0, "roof")
 			elif w[1] == "cut":
 				gi.cut(0)
+			elif w[1] == "put":
+				var j := main.kitchen.get_node("Journey") as Journey
+				for i in int(w[2]):
+					for one in j.parts():
+						if j.roof_gap(one, Vector3(0.3 * i, 1.0, 0.3)) >= 0:
+							j.put(one.id, j.roof_gap(one, Vector3(0.3 * i, 1.0, 0.3)), 1.0)
+							break
+					await get_tree().create_timer(0.12).timeout
 			else:
 				gi._in_bowl(0, int(w[2]))
 		"earn":

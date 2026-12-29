@@ -5,14 +5,14 @@ cd "$(dirname "$0")/../.."
 T=$(mktemp -d)
 play() { timeout 110 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 FULL="journey full; meet full 3"
-END="journey cloth; meet cloth 4; journey do cover .5; wait .3; meet pulled 4; wait 2; journey end; meet over 4"
-play "newcart journey; until 2; wait 1; meet go 2; gather 7; wait 1; meet some 2; until 3; wait 2; journey half; meet half 3; gather 12; wait 2.5; meet all 3; meet lit 3; wait 4; journey burns; meet burns 3; foods garlic potato parsley lemon tomato beetroot chili; wait 1.5; $FULL; hour 17 2; earn 80; roof bring; wait 3; roof pay 60; wait 1; roof cut; wait 1; meet paid 3; until 4; wait 1.5; journey ordered; meet ordered 4; wait 3.5; $END; wait .5" a &
+END="roof put 8; wait 2; journey cloth; meet cloth 4; journey do cover .5; wait .3; meet pulled 4; wait 2; journey end; meet over 4"
+play "newcart journey; until 2; wait 1; meet go 2; gather 7; wait 1; meet some 2; until 3; wait 2; journey half; meet half 3; gather 12; wait 2.5; meet all 3; meet lit 3; wait 4; journey burns; meet burns 3; foods garlic potato parsley lemon tomato beetroot chili; wait 1.5; $FULL; hour 17 2; earn 80; roof bring; wait 3; roof pay 60; wait 1; roof cut; wait 1; meet paid 3; until 4; wait 1.5; journey ordered; meet ordered 4; $END; wait .5" a &
 sleep 0.5
-play "wait 1; join 127.0.0.1; until 2; meet go 2; gather 6; wait 1; meet some 2; until 3; wait 2; journey half; meet half 3; wait 3; gather 12; wait 2.5; meet all 3; sparks 2; meet lit 3; wait 4; journey burns; meet burns 3; wait 1.5; $FULL; meet paid 3; until 4; wait 1.5; journey ordered; meet ordered 4; journey do hoops 39640; wait 3.5; $END" b &
+play "wait 1; join 127.0.0.1; until 2; meet go 2; gather 6; wait 1; meet some 2; until 3; wait 2; journey half; meet half 3; wait 3; gather 12; wait 2.5; meet all 3; sparks 2; meet lit 3; wait 4; journey burns; meet burns 3; wait 1.5; $FULL; meet paid 3; until 4; wait 1.5; journey ordered; meet ordered 4; $END" b &
 sleep 11
-play "wait .5; join 127.0.0.1; until 3; wait 2; journey half; meet half 3; gather 12; wait 2.5; meet all 3; sparks 9; wait 2.5; journey do poles 1.0; meet lit 3; wait 4; journey burns; meet burns 3; wait 1.5; $FULL; meet paid 3; until 4; wait 1.5; journey ordered; meet ordered 4; wait 3.5; $END" c &
+play "wait .5; join 127.0.0.1; until 3; wait 2; journey half; meet half 3; gather 12; wait 2.5; meet all 3; sparks 9; wait 2.5; journey do poles 1.0; meet lit 3; wait 4; journey burns; meet burns 3; wait 1.5; $FULL; meet paid 3; until 4; wait 1.5; journey ordered; meet ordered 4; $END" c &
 for i in $(seq 90); do [ "$(ls "$T" | grep -c "^meet_paid_")" -ge 3 ] && break; sleep 0.5; done
-play "wait .3; join 127.0.0.1; until 4; wait 1.5; journey ordered; meet ordered 4; wait 3.5; $END" d &
+play "wait .3; join 127.0.0.1; until 4; wait 1.5; journey ordered; meet ordered 4; $END" d &
 wait
 grep -hE -A5 "SCRIPT ERROR|rpc" "$T"/[abcd] | cut -c1-200 | head -30
 python3 - "$T" <<'P'
@@ -41,7 +41,7 @@ if all(said.values()):
     want("two lay pieces at once: %d lie in the fire, every one is there once, and nothing burns" % len(lie), 8 <= len(lie) <= 13 and sorted(lie + loose) == list(range(1, 24)) and not said["half"]["warm"] and said["half"]["wood"] == 0)
     want("only the flints are left over", said["burns"]["loose"] == [39891, 39892])
     want("then it burns, and the pot hangs", said["burns"]["warm"] and said["burns"]["up"])
-    want("hoops and cloth are cut loose, the hoops stand, the cloth is over them", [said[w]["roof"] for w in ("ordered", "cloth", "end")] == [0, 2, 3])
+    want("the roof falls apart into six things, four put them on the cart at once, each is there once, the cloth is over them", [said[w]["roof"] for w in ("ordered", "cloth", "end")] == [1, 1, 2] and len(said["ordered"]["parts"]) == 6 and not said["cloth"]["parts"] and sorted(said["cloth"]["stands"]) == [1, 2, 3, 4, 5, 6] and [said[w]["pulled"] for w in ("cloth", "end")] == [0, 1])
     want("and there is more room", said["end"]["room"] == said["full"]["room"] + 6)
 sys.exit(bad)
 P
