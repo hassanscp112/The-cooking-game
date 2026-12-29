@@ -221,6 +221,7 @@ land.crowd('far_bamboo_out', allp[pole], [['sprite']], [9000], alls[pole], 0., s
 grow.patch('young', grow.sheet.box(0, 1), (.42, .34), (3, 3), .13, .34, 5)
 grow.patch('thick', grow.sheet.box(1, 1), (.42, .42), (2, 2), .21, .74, 6, .02, True)
 edge = f.edge()
+ricy = []
 for name, what, (gx, gz), far_ in (('young', 1, (1.26, 1.02), 42.), ('thick', 3, (.84, .84), 34.)):
     P, Y = [], []
     for o in POOLS:
@@ -239,6 +240,7 @@ for name, what, (gx, gz), far_ in (('young', 1, (1.26, 1.02), 42.), ('thick', 3,
         P.append(np.column_stack([m[:, 0], np.full(len(m), o['y']), m[:, 1]]))
         Y.append(np.full(len(m), -r))
     P, Y = np.concatenate(P), np.concatenate(Y)
+    ricy.append(P[:, [0, 2]])
     land.crowd(name, P, [[name]], [far_ - 4], g.uniform(.92, 1.08, len(P)), yaw=Y, seed=40 + what, cell=8)
     say(len(P), name)
 
@@ -277,7 +279,7 @@ say('tea', *(len(t_[3]) for t_ in tea_))
 for i, (box, wide, tall) in enumerate((((2, 1), .46, .44), ((3, 1), .42, .74))):
     grow.tuft('grass%d' % i, [grow.sheet.box(*box)], wide, tall)
 grow.tuft('fern', [grow.sheet.box(0, 2)], .62, .62, 3)
-grow.tuft('silver', [grow.sheet.box(1, 2)], 1.15, 2.2, 3, paint='plume')
+grow.tuft('silver', [grow.sheet.box(1, 2), grow.sheet.box(1, 3), grow.sheet.box(1, 3)], 1.15, 2.2, 3, paint='plume')      # feathers on one side only: on three they lay across each other
 grow.tuft('reed', [grow.sheet.box(0, 3)], .55, 1.7, 2)
 on_bank = (inside > .5) * (true > f.water + .12) * (step(1.1, .5, f.out) + step(.5, .1, f.across) * .7)
 side_ = step(1.55, 2.4, d) * (inside < .4)
@@ -285,13 +287,42 @@ gg = sown(NEAR - 20, .60, np.clip(on_bank * .55 * step(17, 5, d) + .5 * step(0, 
 gk = g.random(len(gg)) < .30 + .3 * noise(gg, 20, 64, 2)
 yb = at(true, gg, NEAR) - .02
 gp = np.column_stack([gg[:, 0], yb, gg[:, 1]])
-land.crowd('grass0', gp[~gk], [['grass0']], [26], g.uniform(.6, 1.25, (~gk).sum()), seed=51, cell=10)
-land.crowd('grass1', gp[gk], [['grass1']], [30], g.uniform(.55, 1.1, gk.sum()), seed=52, cell=10)
 fe = sown(NEAR - 20, 1.25, np.clip(wild_ * step(1.9, 2.8, d) * step(26, 8, d) * .62 + .10 * side_ * step(20, 6, d), 0, 1), 22, .8)
-land.crowd('fern', up(fe), [['fern']], [40], g.uniform(.6, 1.35, len(fe)), seed=53, cell=12)
 sv = sown(NEAR - 20, 1.7, np.clip(side_ * step(2.2, 2.9, d) * step(5.5, 4., d) * step(.05, .30, noise(q, 32, 65, 2)) * (1 - wild_) + .5 * step(-3, 0, crown) * step(1.5, 0, crown) + .45 * (np.abs(inside + .3) < .8) * step(.1, .3, noise(q, 40, 66, 2)), 0, 1) * step(130, 90, d), 23, .8)
-sv = np.concatenate([sv, np.array([along_way(i, o) for i, o in PLUMES])])
-land.crowd('silver', up(sv), [['silver']], [120], g.uniform(.65, 1.2, len(sv)), seed=54, cell=24)
+sv = np.concatenate([np.array([along_way(i, o) for i, o in PLUMES]), sv])
+gs = np.empty(len(gg))
+gs[~gk], gs[gk] = g.uniform(.6, 1.25, (~gk).sum()), g.uniform(.55, 1.1, gk.sum())
+fs_, vs_ = g.uniform(.6, 1.35, len(fe)), g.uniform(.65, 1.2, len(sv))
+
+
+def roomy(p_, r_, others, first=0):
+    """which of these stand clear of the others (places, how wide) and of those before them in the list, so that no blade goes through another"""
+    ok = np.ones(len(p_), bool)
+    for o_, ro in others:
+        o_, ro = np.asarray(o_), np.broadcast_to(ro, len(o_))
+        far_, near__ = cKDTree(o_).query(p_, k=min(8, len(o_)))
+        ok &= (far_ > r_[:, None] + ro[near__]).all(1)
+    ok[:first] = True
+    mates = cKDTree(p_).query_ball_point(p_, 2 * r_.max())
+    for i_ in np.nonzero(ok)[0]:
+        for j_ in mates[i_]:
+            if j_ < i_ and ok[j_] and np.hypot(*(p_[i_] - p_[j_])) < r_[i_] + r_[j_] and i_ >= first:
+                ok[i_] = False
+                break
+    return ok
+
+
+rice_ = [(ricy[0], .52), (ricy[1], .40)]
+k = roomy(sv, vs_ * .95, rice_, len(PLUMES))
+sv, vs_ = sv[k], vs_[k]
+k = roomy(fe, fs_ * .5, rice_ + [(sv, vs_ * .95)])
+fe, fs_ = fe[k], fs_[k]
+k = roomy(gg, gs * .30, rice_ + [(sv, vs_ * .95), (fe, fs_ * .5)])
+gg, gs, gk, gp = gg[k], gs[k], gk[k], gp[k]
+land.crowd('grass0', gp[~gk], [['grass0']], [26], gs[~gk], seed=51, cell=10)
+land.crowd('grass1', gp[gk], [['grass1']], [30], gs[gk], seed=52, cell=10)
+land.crowd('fern', up(fe), [['fern']], [40], fs_, seed=53, cell=12)
+land.crowd('silver', up(sv), [['silver']], [120], vs_, yaw=-.70 + np.random.default_rng(54).uniform(-.45, .45, len(sv)), seed=54, cell=24)      # all bow with the wind
 things.stones(land)
 st = sown(NEAR - 20, 2.4, np.clip(.16 * step(2.1, 2.6, d) * step(5, 3, d) + .10 * wild_ * step(3, 5, d) * step(60, 30, d) + .3 * step(3, 0, np.abs(yard)), 0, 1), 24, .8)
 sk = g.choice(3, len(st))

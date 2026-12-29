@@ -148,7 +148,7 @@ def sheet_of():
     a = np.asarray(im).copy()
     a[..., 3] = 255 * (a[..., 3] > 90)
     s.paste(0, 2, a)
-    s.cell(1, 2, plume((98, 90, 58), (128, 115, 94), (78, 86, 48), 6))
+    s.cell(1, 2, plume((98, 90, 58), (128, 115, 94), (78, 86, 48), 7))
 
     def sprig(d, n, g):
         for i in range(40):
@@ -157,6 +157,7 @@ def sheet_of():
     s.cell(2, 2, sprig)
     s.cell(3, 2, spruce_bough([(46, 60, 38), (38, 50, 34), (58, 72, 44), (32, 44, 30)]))
     s.cell(0, 3, grass_tuft([(98, 104, 58), (84, 92, 50), (114, 114, 68)], 16, .98, .12, heads=[(104, 80, 54), (118, 92, 62)], wide=2))
+    s.cell(1, 3, plume((98, 90, 58), (128, 115, 94), (78, 86, 48), 0))      # the leaves of the silver grass without its feathers
     return s
 
 
