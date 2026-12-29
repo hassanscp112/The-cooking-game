@@ -10,7 +10,8 @@ A mode of its own beside the endless game. `Journey.on` says which one it is; wi
 | `piece.gd` | one stone, one handful of leaves, one stick, one log, one flint: things like any other, numbers 39870 to 39892 |
 | `fire.glb`, `fire.png`, `fire.gdshader` | how stones, leaves and flints look, made by `tools/art/fireplace.py` |
 | `rain.gd` | when it rains, which follows from day and hour alone, and what that does to the fire |
-| `roof.gd`, `kit.gd` | the cloth roof: as a bundle on somebody's back, as an outline on the cart, and how it goes on |
+| `roof.gd` | the cloth roof: as a bundle on somebody's back, as outlines on the cart, as it stands there, and the cloth that is pulled over |
+| `roof_part.gd` | one hoop, the shelf, the roll of cloth: things like any other, numbers 39893 to 39898, and how two hands hold them |
 | `ghost.gdshader` | the look of what isn't there yet, `Grey.ghost()` |
 | `grey.gd` | boxes, rods, stones and leaves for the grey version |
 
@@ -20,9 +21,11 @@ The hands are in `input/jobs/journey_*.gd`.
 
 **Nothing flies:** a piece is taken with the hands, a stone with both, carried, and laid into a gap by the hands (`input/jobs/journey_lay.gd`). Leaves come before wood, a stone may come at any time.
 
+**The roof** (`Journey.roof`): `NONE`, then `LOOSE` as soon as its rope is cut, then `DONE`. A traveler sets the bundle down beside the cart (`roof_stands()`). Cut open it falls apart into six things (`comes_loose()`), and each goes to its place by hand (`input/jobs/journey_roof.gd`): a hoop into the nearest of four, the cloth only when all four stand, the shelf any time. `Journey.stands` says what is on the cart, `pulled` how far the cloth is over it. `shelved()` brings the six places, `covered()` keeps things dry.
+
 **The ring is closed:** eleven stones, and any of them fits beside any other, because every stone ends at the same spot on the line to its neighbour. `python3 tools/art/fireplace.py game/assets game/journey check` measures it, and so does `fire.tscn` in the game. Change the number of stones there and in `CampFire.STONES`.
 
-**Who was first:** the host alone says what lies in which gap (`Journey.lay`). Whoever comes second keeps the piece in the hand.
+**Who was first:** the host alone says what lies in which gap (`Journey.lay`), and in which place of the roof (`Journey.put`). Whoever comes second keeps the piece in the hand.
 
 **The fire:** `Journey.warm()` is false until it burns; nobody comes to a cold camp. `Hearth.cold` keeps a fire from having flames, `Hearth.closed` keeps wood out of it.
 

@@ -1,5 +1,5 @@
 extends HandJob
-## The roll of cloth lies on the hoops of the cart: take hold of it and pull it over them, down to you. Two pull faster. See journey/roof.gd
+## The roll of cloth hangs at the hoops of the cart: take hold of it, fold it open to both sides and pull it over them. Two pull faster. See journey/roof.gd
 
 var _j: Journey
 var _much := 0.0
@@ -67,7 +67,8 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 ## the hands go along with the edge of the cloth, as far as an arm reaches
 func _on_edge(side: float) -> Transform3D:
 	var c := f.cook
-	var edge := _j._roof.edge(_much, _at.x + c.facing().x.x * side * 0.30) if _j._roof else _at
+	var apart := lerpf(0.26, 0.62, smoothstep(0.0, JourneyRoof.SPREAD, _much)) - 0.32 * smoothstep(JourneyRoof.SPREAD, JourneyRoof.SPREAD + 0.25, _much)      # first they fold it open to both sides
+	var edge := _j._roof.edge(_much, _at.x * smoothstep(0.0, JourneyRoof.SPREAD, _much) + c.facing().x.x * side * apart) if _j._roof else _at
 	var from := Vector3(c.head.x, c.head.y - 0.15, c.head.z)
 	edge = from + (edge - from).limit_length(0.72)
 	var me := ((from - edge) * Vector3(1, 0.3, 1)).normalized()
