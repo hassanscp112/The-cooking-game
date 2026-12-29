@@ -160,7 +160,7 @@ class Land:
         self.told = dict(spots={}, crowds=self.crowds)
         self.tris = {}
         self.low, self.free = {}, []                             # each small plant's cards seen from above; which crowds may be turned, see apart
-        self.big = {}                                            # how far each shape's furthest point lies from its foot
+        self.big = {}                                            # each shape: its lowest and highest point, how far it goes to the sides, how far its furthest point is from its foot
         self.hands, self.busy = ThreadPoolExecutor(4), []
 
     def file(self, f):
@@ -190,7 +190,7 @@ class Land:
             self.low[name] = low_cards(v, t)
         if kind and cross_from_above(v, t):
             print('CROSS FROM ABOVE:', name, cross_from_above(v, t)[:3], '(plants.side_of sets cards so that they make none)')
-        self.big[name] = float(np.linalg.norm(v, axis=1).max())
+        self.big[name] = tuple(map(float, (v[:, 1].min(), v[:, 1].max(), np.linalg.norm(v[:, [0, 2]], axis=1).max(), np.linalg.norm(v, axis=1).max())))
 
     def ground(self, far, near, tol_far, tol_near, must_near=None, pieces=(8, 6), gone=None, gone_far=None):
         """both tables of heights as few triangles, cut into square pieces that can be left out one by one. gone, gone_far: tables that are True where nobody can see
@@ -315,13 +315,24 @@ class Land:
         print('crossings among %d small plants, seen from above: %d, now %d' % (len(a), *got))
 
     def reaches(self, big):
-        """how far each square of a crowd reaches: its feet, and what stands on them. A hall must not go when its middle lies behind one's back"""
+        """how much room each square of a crowd takes: its feet, and what stands on them. A hall must not go when its middle lies behind one's back, and a wood of tall trees beside one must not
+        come because it is tall: so how thick it is and how tall are kept apart"""
         for c, r in zip(self.crowds, self.rows):
-            shapes = max([1.2 if n == 'sprite' else big[n] for l in c['lods'] for n in l] + [0])
+            shapes = np.array([(0, 1, .6, 1.2) if n == 'sprite' else big[n] for l in c['lods'] for n in l] or [(0, 0, 0, 0)])
             scale = np.sqrt((r[:, [0, 1, 2]] ** 2 + r[:, [4, 5, 6]] ** 2 + r[:, [8, 9, 10]] ** 2).max(1))
+            ends = r[None][:, :, [3, 7, 11]] + np.array([shapes[:, 0].min(), shapes[:, 1].max()])[:, None, None] * r[None][:, :, [1, 5, 9]]
+            side = shapes[:, 2].max() * scale
             for one in c['cells']:
                 a = one[4] - c['cells'][0][4]
-                one[3] = round(one[3] + .2 + shapes * float(scale[a:a + one[5]].max()), 1)
+                i = slice(a, a + one[5])
+                if not c['cell']:                              # a lone thing gets plainer by how far one is from this ball
+                    one[3] = round(one[3] + .2 + float(shapes[:, 3].max() * scale[i].max()), 1)
+                    continue
+                low, top = ends[:, i, 1].min(), ends[:, i, 1].max()
+                thick = (np.linalg.norm(ends[:, i][:, :, [0, 2]] - [one[0], one[2]], axis=-1) + side[i]).max()
+                far = np.hypot(np.linalg.norm(ends[:, i][:, :, [0, 2]] - [one[0], one[2]], axis=-1) + side[i], ends[:, i, 1] - (low + top) / 2).max()
+                one[3] = round(float(far) + .2, 1)             # the ball round them, from halfway up
+                one += [round(float(low + top) / 2 - one[1], 1), round(float(thick) + .2, 1), round(float(top - low) / 2 + .2, 1)]
 
     def save(self, near):
         self.apart(self.low)
