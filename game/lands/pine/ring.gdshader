@@ -37,6 +37,6 @@ void fragment() {
 	if (w < 0.05 || eye.y < level) {
 		discard;
 	}
-	ALBEDO = through_air(sky_up * 0.85 + air_glow * 0.5, at, eye);
-	ALPHA = w * 0.62;
+	ALBEDO = through_air(sky_up * 0.62 + air_glow * 0.4, at, eye);
+	ALPHA = w * 0.34 * smoothstep(110.0, 50.0, distance(at, eye));
 }

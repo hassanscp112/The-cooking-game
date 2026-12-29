@@ -18,7 +18,7 @@ void vertex() {
 	vec3 side = normalize(cross(way, to) + vec3(1e-4, 0.0, 0.0));
 	mine = INSTANCE_CUSTOM;
 	float long = min(13.0 / way.y, 34.0);
-	at = foot + way * (VERTEX.y + 0.5) * long + side * VERTEX.x * mix(0.8, 2.2, mine.y);
+	at = foot + way * (VERTEX.y + 0.5) * long + side * VERTEX.x * mix(1.6, 4.0, mine.y);
 	if (much < 0.01 || sun_free(foot, 1.5) < 0.3) {
 		at = foot;
 	}
@@ -39,5 +39,5 @@ void fragment() {
 	if (a < 0.01 || eye.y < level) {
 		discard;
 	}
-	ALBEDO = sun_light * a * 0.55;
+	ALBEDO = mix(sun_light, vec3(dot(sun_light, vec3(0.333))), 0.55) * a * 0.24;       // pale as the mist it stands in
 }

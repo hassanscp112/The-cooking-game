@@ -246,7 +246,7 @@ def pine(seed, tall, r0, boxes, crown=.56, wide=6., lean=0., bow=0., boughs=12, 
         clouds.append((p2 + UP * .1, long * g.uniform(.34, .44) + .25, q, d))
         if long > wide * .30:
             s = np.cross(d, UP) * g.choice([-1, 1])
-            clouds.append((p1 + (p2 - p1) * .35 + s * long * .26 + UP * .12, long * g.uniform(.26, .34) + .2, q * .8, unit(d + s)))
+            clouds.append((p1 + (p2 - p1) * .35 + s * long * .15 + UP * .12, long * g.uniform(.26, .34) + .2, q * .8, unit(d + s)))
     clouds.append((mid(np.array(.985)), wide * .17 + .2, 1., UP * .2 + side))
     clouds.append((mid(np.array(.93)) - side * wide * .08, wide * .16 + .2, .95, UP * .2 - side))
     top = tall * 1.02
@@ -295,7 +295,7 @@ def spruce(seed, tall, wide, top_, side_, beards=None, rows=22, each=5, bare=.05
             drop = .74 - .95 * h + g.normal(0, .08)
             way = unit(d - UP * drop)
             long = r * g.uniform(.84, 1.20)
-            o = .40 + .34 * h
+            o = .54 + .30 * h
             k.add(mid(h), unit(e + np.cross(way, e) * g.normal(0, .25)) * long * .40, way * long, top_[g.integers(len(top_))], face=unit(d * .7 + UP * .7), col=(o * .7, .05, 0, 1), top=(min(o + .40, 1), .4, 0, 1))
             down = unit(np.cross(way, e)) * (1 if np.cross(way, e)[1] < 0 else -1)
             w = min(long * .30, 1.05)
@@ -338,14 +338,14 @@ def snag(seed, tall=11., r0=.30):
         a = 2 * np.pi * (i + g.random() * .5) / 6
         sticks.append(((np.cos(a) * r0 * 2.6, -.22, np.sin(a) * r0 * 2.6), (0, r0 * 1.6, 0), r0 * .16, r0 * .55))
     turn = g.random() * 6
-    for i in range(7):                                         # arms, each at its own height, all of them rising and bent
-        h = .40 + .56 * (i + g.random() * .5) / 7
+    for i in range(6):                                         # arms, each at its own height, all of them rising steeply and bent, so that none lies across the trunk
+        h = .42 + .50 * (i + g.random() * .5) / 6
         turn += 2.39996 + g.normal(0, .3)
-        d = np.array([np.cos(turn), g.uniform(.15, .6), np.sin(turn)])
-        long = g.uniform(.9, 2.3) * (1.1 - .5 * h)
+        d = unit(np.array([np.cos(turn), g.uniform(.9, 1.5), np.sin(turn)]))
+        long = g.uniform(1.0, 2.3) * (1.1 - .5 * h)
         p0 = mid(h)
         p1 = p0 + d * long * .55
-        p2 = p1 + unit(d + np.array([g.normal(0, .5), g.uniform(-.1, .9), g.normal(0, .5)])) * long * .5
+        p2 = p1 + unit(d + np.array([g.normal(0, .5), g.uniform(.0, .8), g.normal(0, .5)])) * long * .5
         sticks += [(p0, p1, r0 * .30, r0 * .20), (p1, p2, r0 * .20, r0 * .07)]
     top = mid(1.)
 
@@ -396,13 +396,13 @@ def balancing(seed=7):
         a = .115                                               # it lies a little askew
         q = np.stack([q[..., 0] * np.cos(a) + q[..., 1] * np.sin(a), -q[..., 0] * np.sin(a) + q[..., 1] * np.cos(a), q[..., 2]], -1)
         x_ = q[..., 0]
-        tall = 1.50 + .22 * np.sin(x_ * .55 + .6)
-        o = ((np.abs(x_ / 3.75) ** 2.8 + np.abs(q[..., 1] / tall) ** 2.6 + np.abs(q[..., 2] / (1.85 - .10 * x_)) ** 2.7) ** (1 / 2.7) - 1) * 1.55
-        o = smax(o, (q @ unit(np.array([.55, .62, .55])) - 2.25) * .9, .22)
+        tall = 1.34 + .20 * np.sin(x_ * .55 + .6)
+        o = ((np.abs(x_ / 3.75) ** 2.8 + np.abs(q[..., 1] / tall) ** 2.6 + np.abs(q[..., 2] / (2.60 - .13 * x_)) ** 2.7) ** (1 / 2.7) - 1) * 1.55
+        o = smax(o, (q @ unit(np.array([.55, .62, .55])) - 2.45) * .9, .22)
         o = smax(o, (q @ unit(np.array([-.75, -.62, .20])) - 2.55) * .9, .25)
         o = smax(o, (q @ unit(np.array([.70, -.72, -.10])) - 2.45) * .9, .25)
-        o = smax(o, (q @ unit(np.array([-.15, .30, -.95])) - 1.62) * .9, .18)
-        belly = q[..., 1] + 1.36 - .085 * x_ ** 2                # its underside is a shallow keel, so that daylight comes through on both sides
+        o = smax(o, (q @ unit(np.array([-.15, .30, -.95])) - 2.25) * .9, .18)
+        belly = q[..., 1] + 1.20 - .085 * x_ ** 2                # its underside is a shallow keel, so that daylight comes through on both sides
         o = smax(o, -belly * .95, .18)
         return o + .16 * noise(p, 2.3, seed + 3, 3) + .035 * noise(p, .5, seed + 4, 2)
     a = np.stack(np.meshgrid(np.arange(-2.5, 2.6, .1), np.arange(-1.6, 6, .02), np.arange(-1.6, 1.7, .1), indexing='ij'), -1)
@@ -424,13 +424,13 @@ def balancing(seed=7):
 def fallen(seed=11, long=13., r0=.34):
     """a spruce the wind has laid down, with the plate of earth and roots it has torn out standing up at its foot. Lies along +x, the plate at x = 0"""
     g = np.random.default_rng(seed)
-    sticks = [((-.1, 1.05, 0), (long * .5, .62, .25), r0, r0 * .74), ((long * .5, .62, .25), (long, .16, -.1), r0 * .74, r0 * .30)]
+    sticks = [((-.1, 1.05, 0), (long * .5, .95, .25), r0, r0 * .74), ((long * .5, .95, .25), (long, .66, -.1), r0 * .74, r0 * .30)]
     for i in range(15):                                        # roots, all from the middle outwards, bent
         a = 2 * np.pi * (i + g.random() * .7) / 15
         long_ = g.uniform(.9, 1.75)
         y, z = np.cos(a) * long_, np.sin(a) * long_
         p1 = (g.uniform(-.30, .05), 1.05 + y * .55, z * .55)
-        sticks += [((0, 1.05, 0), p1, .17, .10), (p1, (g.uniform(-.65, .25), 1.05 + y, z), .10, .028)]
+        sticks += [((0, 1.05, 0), p1, .17, .10), (p1, (g.uniform(-.28, .30), 1.05 + y, z), .10, .028)]
 
     def f(p):
         o = np.full(p.shape[:-1], 9.)

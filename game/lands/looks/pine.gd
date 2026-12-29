@@ -4,7 +4,7 @@ extends RefCounted
 
 const LOOK := {
 	tiles = "res://assets/lands/pine/tiles.png",
-	light = Vector2(1.42, 1.55),
+	light = Vector2(1.55, 1.58),
 	grows = 1.15,
 	mist_top = 17.0,
 	near = 0.80,
@@ -23,7 +23,7 @@ const LOOK := {
 		silver = {shader = "rock", planted = 1.0, which = [10, 1, 0], tint = [1.0, 0.9, 1.0], flat_ = 0.15},
 		fallen = {shader = "rock", planted = 1.0, which = [9, 1, 11], tint = [0.9, 1.0, 1.2], flat_ = 0.15},
 		log = {shader = "rock", planted = 1.0, which = [9, 1, 0], tint = [0.9, 1.0, 1.0], flat_ = 0.15},
-		ants = {shader = "rock", planted = 1.0, which = [0, 1, 0], tint = [Vector3(1.15, 1.02, 0.9), 0.9, 1.0], flat_ = 0.1},
+		ants = {shader = "rock", planted = 1.0, which = [0, 1, 0], tint = [Vector3(0.95, 0.90, 0.84), 0.9, 1.0], flat_ = 0.1},
 		cushion = {shader = "rock", planted = 1.0, which = [2, 1, 0], tint = [Vector3(0.90, 0.93, 0.86), 1.0, 1.0], flat_ = 0.1},
 		needles_ = {shader = "plant", picture = "plants.png", sway = 0.07, tint = Vector3(0.90, 1.00, 1.02), other = Vector3(1.10, 1.10, 0.98), lives = 0.16},
 		leaves = {shader = "plant", picture = "plants.png", sway = 0.10, tint = Vector3(0.84, 0.96, 0.88), other = Vector3(1.00, 1.02, 0.82), lives = 0.35},

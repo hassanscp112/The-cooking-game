@@ -28,7 +28,7 @@ void fragment() {
 			+ textureLod(drifting, UV * vec2(1.30, 0.34) + mine.x * 13.0 + vec2(t * 1.7, t * 0.5), 0.0).r * 0.28
 			+ textureLod(drifting, UV * vec2(3.40, 1.10) + mine.x * 5.0 + vec2(-t * 2.0, t), 0.0).r * 0.12;
 	float edge = (1.0 - q.x * q.x) * (1.0 - q.x * q.x) * smoothstep(0.0, 0.75, UV.y) * smoothstep(1.0, 0.86, UV.y);
-	float a = smoothstep(0.40, 0.95, edge * 0.62 + n * 0.72) * edge * mine.y * thick * smoothstep(6.0, 40.0, far);
+	float a = smoothstep(0.40, 0.95, edge * 0.62 + n * 0.72) * edge * mine.y * thick * smoothstep(6.0, 40.0, far) * smoothstep(-0.2, 1.6, at.y);
 	float dots = fract(dot(floor(FRAGCOORD.xy), vec2(0.5, 0.25)) + 0.125) - 0.5;
 	a = clamp(floor(a * 16.0 + 0.5 + dots) / 16.0, 0.0, 0.92);
 	if (a < 0.02 || (eye.y < level && at.y < level)) {

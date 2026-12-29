@@ -111,7 +111,7 @@ def shape(p, wide):
     s, o = CLIFF.so(p)
     hill = CLIFF.top(s) * step(-150, -22, o) ** 1.15 * step(-120, 6, s) * step(CLIFF.long + 56, CLIFF.long - 12, s)
     along = (s > -6) & (s < CLIFF.long + 6)
-    rim_ = CLIFF.back(s)
+    rim_ = CLIFF.back(s) - 2.5 * step(18, 6, s) - 2.5 * step(CLIFF.long - 18, CLIFF.long - 6, s)
     here = step(-16, -3, s) * step(CLIFF.long + 16, CLIFF.long + 3, s) * (o < 6)
     hill = hill - 1.6 * here * step(-21.5, -17.5, o)               # up there the rock itself is what one stands on
     hill = hill * (here + (1 - here) * step(0, 26, land_) * step(34, -8, o))
@@ -123,6 +123,12 @@ def shape(p, wide):
         q = np.sqrt((u / rx) ** 2 + (w / rz) ** 2) + .22 * noise(p, rx * .7, int(rx * 10 + 50), 3)
         h = np.where(q < 2.4, np.maximum(h, tall * (1 - np.maximum(q, 0) ** 1.7)), h)
     return h, d
+
+
+def strew_in(wide, edge, gap, how_many, seed, tries=1.):
+    """strew reads its table over the whole width it is given, so the table goes in whole and only the places near its edge are left out"""
+    at_ = np.abs(np.linspace(-wide / 2, wide / 2, N)) < (wide - edge) / 2
+    return strew(wide, gap, how_many * (at_[:, None] & at_[None, :]), seed, tries)
 
 
 p = table(FAR)
@@ -160,8 +166,10 @@ near -= (.13 * step(1.8, .7, d) + .05 * np.exp(-((d - .74) / .20) ** 2) - .06 * 
 near -= .10 * step(.75, .3, du) * land_near * (1 - rock)
 prof = at(ndimage.gaussian_filter(near, 5), WAY, NEAR)                                       # the way itself: a cart must get along it, so it climbs gently
 prof += (2.05 - prof) * step(26, 12, np.linalg.norm(WAY - SHELF, axis=-1))
-prof = ndimage.gaussian_filter1d(prof, 19, mode='nearest')
-near = near + (np.interp(s_way, np.arange(len(WAY)) * np.linalg.norm(np.diff(WAY, axis=0), axis=1).mean(), prof) - ndimage.gaussian_filter(near, 5)) * step(15, 3, d) * land_near * step(-24, -16, q[..., 1])
+run = np.arange(len(WAY)) * np.linalg.norm(np.diff(WAY, axis=0), axis=1).mean()
+prof = (prof[None] + .058 * np.abs(run[:, None] - run[None])).min(1)                         # cut into the slopes until it nowhere climbs more than 6 in 100
+prof = ndimage.gaussian_filter1d(prof, 5, mode='nearest')
+near = near + (np.interp(s_way, run, prof) - ndimage.gaussian_filter(near, 5)) * step(15, 3, d) * land_near * step(-24, -16, q[..., 1])
 level = np.exp(-(np.linalg.norm((q - SHELF) * [1., 1.25], axis=-1) / 9.5) ** 4)                # the ice has left one flat place at the shore
 near = near + (2.05 + .020 * (q[..., 1] - SHELF[1]) - near) * level * .93 * step(-1, 5, -deep)
 near = np.where((deep > 0) & (near_cliff[1] > 0), near - .3 * noise(q, 9, 16, 3) * step(3, 12, deep), near)
@@ -259,7 +267,7 @@ room = step(3.0, 4.2, d) * step(1.4, 2.4, du) * step(10, 14, to_boulder) * step(
 glade = step(.24, .40, noise(q, 46, 41, 3)) * step(160, 120, q[..., 1])                       # it opens up now and then
 grows = room * (1 - .80 * rock) * (1 - .85 * glade)
 gap = 3.7 + 1.5 * (1 - damp) + 2.8 * step(.2, .8, rock)
-trees = strew(NEAR - 8, gap, np.clip(grows, 0, 1), 11, 2.6)
+trees = strew_in(NEAR, 8, gap, np.clip(grows, 0, 1), 11, 2.6)
 hero = np.array([(-6.5, -20.5, 6, 1.0), (17.5, -15.5, 6, .82), (21, -9, 1, .82), (-13, -9, 0, .9), (-16.5, -14, 5, .9), (-34, 47, 3, 1.05), (-40, 60, 2, 1.), (-37, 70, 0, 1.), (-17, 73, 1, 1.), (14, 40, 2, 1.05), (11.5, 47, 0, .95)])
 trees = np.concatenate([hero[:, :2], trees[np.linalg.norm(trees[:, None] - hero[None, :, :2], axis=-1).min(1) > 3.4]])
 rest = trees[len(hero):]
@@ -280,7 +288,7 @@ for i, name in enumerate(KINDS):
 away = np.hypot(x, z)
 gapf = 7.0 + np.clip((away - 250) / 38, 0, 17)
 seen_from = step(-420, -60, -z) + step(560, 400, away)                                       # behind the hill nobody sees the far woods
-fp = strew(FAR - 60, gapf, np.where(np.maximum(np.abs(x), np.abs(z)) > NEAR / 2, np.clip(woods * step(1750, 1250, away) * np.clip(seen_from, 0, 1), 0, 1), 0), 13, 1.8)
+fp = strew_in(FAR, 60, gapf, np.where(np.maximum(np.abs(x), np.abs(z)) > NEAR / 2, np.clip(woods * step(1750, 1250, away) * np.clip(seen_from, 0, 1), 0, 1), 0), 13, 1.8)
 fa = np.hypot(fp[:, 0], fp[:, 1])
 ff = np.column_stack([fp[:, 0], at(far, fp, FAR) - .4, fp[:, 1]])
 fk = np.where(g.random(len(fp)) < step(330, 480, fa), g.integers(6, 8, len(fp)), g.choice(6, len(fp), p=[.24, .20, .16, .16, .16, .08]))
@@ -330,16 +338,16 @@ for name, much, gap_, seed, until, lo, hi in (
         ('hair', off_way * near_way * .34 * patch(24, 54, -.1, .3), 1.05, 64, 44, .7, 1.3),
         ('fern', off_way * near_way * damp * patch(14, 55, .05, .3) * .9, 1.25, 65, 46, .7, 1.25),
         ('cotton', off_way * step(3.2, 1.2, near) * step(-2, 4, -deep) * step(-24, -38, q[..., 0]) * step(20, 6, -deep) * .5, .8, 66, 60, .8, 1.2)):
-    s_ = strew(NEAR - 20, gap_, np.clip(much, 0, 1), seed, .85)
+    s_ = strew_in(NEAR, 20, gap_, np.clip(much, 0, 1), seed, .85)
     land.crowd(name, up(s_), [[name]], [until], g.uniform(lo, hi, len(s_)), seed=seed, cell=12)
     say(name, len(s_))
-s_ = strew(NEAR - 20, .55, (near < -.02) * (near > -.75) * step(-28, -44, q[..., 0]) * (q[..., 0] > -190) * step(-.05, .2, noise(q, 26, 56, 2)) * .9, 67, .8)
+s_ = strew_in(NEAR, 20, .55, (near < -.02) * (near > -.75) * step(-28, -44, q[..., 0]) * (q[..., 0] > -190) * step(-.05, .2, noise(q, 26, 56, 2)) * .9, 67, .8)
 land.crowd('sedge', np.column_stack([s_[:, 0], np.maximum(at(near, s_, NEAR), -.35), s_[:, 1]]), [['sedge']], [80], g.uniform(.8, 1.35, len(s_)), seed=67, cell=16)
 
 for i, (flat, more) in enumerate((((1.25, .82, 1.), .0), ((1.1, 1.05, .9), .1), ((1.4, .62, 1.1), .2))):
     for j, (v, n, t, c) in enumerate(things.boulder(600 + i, np.array(flat), more)):
         land.shape('stone%d_%d' % (i, j), v, n, t, 'boulder', c, kind=True)
-st = strew(NEAR - 20, 3.0, np.clip((damp * .20 + .07 + .30 * edge * step(0, .3, bare)) * step(3.6, 5, d) * step(1.8, 2.6, du) * step(11, 14, to_boulder) * (to_shelf > 14) * ~over + .5 * step(2.5, .5, np.abs(deep + .5)) * step(40, 70, np.abs(q[..., 0])), 0, 1) * (near > -.8), 14, .8)
+st = strew_in(NEAR, 20, 3.0, np.clip((damp * .20 + .07 + .30 * edge * step(0, .3, bare)) * step(3.6, 5, d) * step(1.8, 2.6, du) * step(11, 14, to_boulder) * (to_shelf > 14) * ~over + .5 * step(2.5, .5, np.abs(deep + .5)) * step(40, 70, np.abs(q[..., 0])), 0, 1) * (near > -.8), 14, .8)
 sk = g.choice(3, len(st))
 for i in range(3):
     j = sk == i
@@ -352,7 +360,7 @@ land.crowd('fallen_blocks', np.column_stack([fb[:, 0], np.full(22, -.35), fb[:, 
 for i in range(2):
     for j, (v, n, t, c) in enumerate(things.cushion(620 + i)):
         land.shape('cushion%d_%d' % (i, j), v, n, t, 'cushion', c, kind=True)
-    s_ = strew(NEAR - 20, .75, np.clip(np.maximum(step(.35, .7, lichen) * ~over, on_top) * near_way * .55, 0, 1) * (near > .3), 70 + i, .5)
+    s_ = strew_in(NEAR, 20, .75, np.clip(np.maximum(step(.35, .7, lichen) * ~over, on_top) * near_way * .55, 0, 1) * (near > .3), 70 + i, .5)
     land.crowd('cushion%d' % i, up(s_) - [0, .02, 0], [['cushion%d_0' % i], ['cushion%d_1' % i]], [5, 24], g.uniform(.6, 1.5, len(s_)), seed=70 + i, cell=8)
     say('cushions', len(s_), len(t))
 
@@ -376,7 +384,7 @@ lods, stone_f = things.balancing()
 put('balancing', lods, BOULDER, .62, 'balancing', [16, 46, 400], .35)
 cc = np.stack(np.meshgrid(np.arange(-5, 5.6, .4), np.arange(-3, 3.1, .4), indexing='ij'), -1).reshape(-1, 2)
 for a_, b_ in cc:                                             # nothing but shade: the whole outline of the boulder
-    if abs(a_ / 3.8) ** 2.6 + abs(b_ / 1.9) ** 2.6 < 1:
+    if abs(a_ / 3.8) ** 2.6 + abs(b_ / 2.6) ** 2.6 < 1:
         w = BOULDER + np.array([a_ * np.cos(.62) + b_ * np.sin(.62), -a_ * np.sin(.62) + b_ * np.cos(.62)])
         i_, j_ = np.round((w[::-1] / NEAR + .5) * (N - 1)).astype(int)
         top_near[i_, j_] = np.maximum(top_near[i_, j_], at(near, BOULDER[None], NEAR)[0] + 4.7)
@@ -391,14 +399,14 @@ for i in range(2):
     if i:                                                     # one has fallen into the lake: its crown lies in the water
         r = np.array([[0, 1., 0], [-1., 0, 0], [0, 0, 1.]])
         lying = [(v @ r.T, n @ r.T, t, c) for v, n, t, c in lods]
-        put('drowned', [(v @ np.array([[1, 0, 0], [-.10, 1, 0], [0, 0, 1.]]).T, n, t, c) for v, n, t, c in lying], (-19.5, -26.), 1.05, 'silver', [22, 400], 0., 1.15, .55)
+        put('drowned', [(v @ np.array([[1, 0, 0], [-.10, 1, 0], [0, 0, 1.]]).T, n, t, c) for v, n, t, c in lying], (-17.5, -34.5), 1.05, 'silver', [22, 400], 0., 1.15, .75)
     say('snag', [len(l_[2]) for l_ in lods])
 lods, _ = things.fallen()
-put('fallen', lods, (9.5, 171.), 2.55, 'fallen', [20, 200], .0)
+put('fallen', lods, (9.5, 171.), 2.55, 'fallen', [20, 200], .55)
 for i in range(2):
     for j, (v, n, t, c) in enumerate(things.log(660 + i, (7.5, 5.)[i], (.25, .19)[i])):
         land.shape('log%d_%d' % (i, j), v, n, t, 'log', c, kind=True)
-s_ = strew(NEAR - 30, 15., np.clip((.10 + .5 * damp) * step(8, 11, d) * step(12, 16, to_boulder) * step(20, 24, to_shelf) * step(4, 7, du) * (near > 1.2) * step(.35, .2, sn) * ~over, 0, 1), 72, .5)
+s_ = strew_in(NEAR, 30, 15., np.clip((.10 + .5 * damp) * step(8, 11, d) * step(12, 16, to_boulder) * step(20, 24, to_shelf) * step(4, 7, du) * (near > 1.2) * step(.35, .2, sn) * ~over, 0, 1), 72, .5)
 half = g.random(len(s_)) < .5
 yaw = g.random(len(s_)) * 2 * np.pi
 ax_ = np.stack([np.cos(yaw), -np.sin(yaw)], 1) * 5.
@@ -408,7 +416,7 @@ for i in range(2):
     land.crowd('log%d' % i, up(s_[j]), [['log%d_0' % i], ['log%d_1' % i]], [20, 110], 1., yaw[j], seed=90 + i, cell=32, rise=rise[j])
 for i, (v, n, t, c) in enumerate(things.ant_hill(680)):
     land.shape('ants_%d' % i, v, n, t, 'ants', c, kind=True)
-w = np.array([(-9.5, 139.), (5.2, 101.), (-31, 176.), (27, 52.)])
+w = np.array([(-6.5, 139.), (5.2, 101.), (-31, 176.), (27, 52.)])
 land.crowd('ants', up(w) - [0, .05, 0], [['ants_0'], ['ants_1']], [16, 120], [1., 1.25, .9, 1.1], seed=95, cell=64)
 say('things')
 
@@ -443,11 +451,11 @@ top_far = far.copy()
 stamp(top_far, far, FAR, fp, fs * np.where(fk > 5, 19., sizes[fk] * .85), np.where(fk > 5, 22., 8.))
 sight = np.maximum(np.hypot(x, z) - 60, 40)
 land.ground(np.where(far < -.8, -.8, far), np.where(near < -1.6, -1.6, near), .0075 * sight * np.where(far < -.5, 40, 1) * np.where(z > 300, 2.5, 1),
-            np.clip(.024 + .0060 * np.maximum(np.minimum(d, np.maximum(to_shelf - 9, du + 6)) - 3, 0), .024, .5) * np.where(near < -.6, 12, 1) * np.where(over & (near_cliff[1] > -16), 40, 1))
+            np.clip(.024 + .0060 * np.maximum(np.minimum(d, np.maximum(to_shelf - 9, du + 6)) - 3, 0), .024, .5) * np.where(near < -.6, 12, 1) * np.where(over & (near_cliff[1] > -16), 3, 1))
 say('triangles', land.tris['near'], land.tris['far'], 'water', land.tris['lake'], land.tris['lakes'])
-land.pictures(far, near, lies_far, lies_near, top_far, top_near, dark_near=1.6)
+land.pictures(far, near, lies_far, lies_near, top_far, top_near, dark_near=2.1)
 say('shade')
-clouds.puffs(land.file('puffs.png'), low=1250, high=1900, cover=.52, long=2100, flat=.50, seed=43, dense=.006)
+clouds.puffs(land.file('puffs.png'), low=1250, high=1900, cover=.52, long=2100, flat=.50, seed=46, dense=.006)
 land.png_import('puffs.png')
 clouds.horizon(land.file('horizon.png'), [(.94, .042, 4, .12), (.80, .032, 5, .15), (.62, .022, 7, .2)], 45, 9.)
 land.png_import('horizon.png')
@@ -459,7 +467,7 @@ for i in range(46):
         continue
     wd = g.uniform(38, 95)
     mist.append([a_[0], g.uniform(1.2, 3.4), a_[1], wd, wd * g.uniform(.07, .13), g.random(), g.uniform(.45, .95), 0])
-sh = strew(NEAR - 40, 2.9, np.clip(room * step(26, 14, d) * step(4, 10, -deep) * step(-10, 6, q[..., 1]), 0, 1), 91, .8)
+sh = strew_in(NEAR, 40, 2.9, np.clip(room * step(26, 14, d) * step(4, 10, -deep) * step(-10, 6, q[..., 1]), 0, 1), 91, .8)
 land.told['shafts'] = np.round(np.column_stack([sh[:, 0], at(near, sh, NEAR), sh[:, 1], g.uniform(.7, 1.9, len(sh)), g.random(len(sh))]), 2).tolist()
 say(len(sh), 'places for shafts of light')
 land.told['veils'] = np.round(np.array(mist, float), 3).tolist()
