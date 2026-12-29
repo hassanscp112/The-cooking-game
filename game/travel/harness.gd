@@ -37,6 +37,7 @@ var _hand := [Vector3.ZERO, Vector3.ZERO]          # where the reins are held, s
 var _hang := Soft.new(0.05, 1.1, 0.35)             # how much they sag
 var _whole: Mesh                                   # the collar with its coil of rope, and without
 var _bare: Mesh
+var _other: Mesh                                   # and with the coil at its left: there one stands when a second horse comes beside it
 var _paint: Material
 
 
@@ -136,11 +137,18 @@ func _coil(there: bool) -> void:
 		if _whole == null:
 			_whole = m.mesh
 			_bare = without_coil(m.mesh)
-		m.mesh = _whole if there else _bare
+		if there and _other == null and coil_side() < 0.0:
+			_other = without_coil(_whole, true)
+		m.mesh = _bare if not there else _whole if coil_side() > 0.0 else _other
 
 
-## Leaves out the three loops: the only pieces that lie wholly at its right side and are longer than a hand
-static func without_coil(from: Mesh) -> Mesh:
+## at which side of the horse its reins are coiled up: 1 its right
+func coil_side() -> float:
+	return -1.0 if t is Travel and (t as Travel).train.two() else 1.0
+
+
+## Leaves out the three loops: the only pieces that lie wholly at its right side and are longer than a hand. Or hangs them on its other side
+static func without_coil(from: Mesh, other_side := false) -> Mesh:
 	var a := from.surface_get_arrays(0)
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
@@ -162,10 +170,22 @@ static func without_coil(from: Mesh) -> Mesh:
 		var r: Vector3i = root.call(key.call(p))
 		box[r] = (box[r] as AABB).expand(p) if box.has(r) else AABB(p, Vector3.ZERO)
 	var keep := PackedInt32Array()
+	var turned := {}
 	for i in range(0, ix.size(), 3):
 		var b: AABB = box[root.call(key.call(v[ix[i]]))]
 		if b.position.x < 0.24 or b.size.y < 0.15:
 			keep.append_array([ix[i], ix[i + 1], ix[i + 2]])
+		elif other_side:
+			keep.append_array([ix[i], ix[i + 2], ix[i + 1]])
+			for n in 3:
+				turned[ix[i + n]] = true
+	if other_side:
+		var normals: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		for i: int in turned:
+			v[i].x = -v[i].x
+			normals[i].x = -normals[i].x
+		a[Mesh.ARRAY_VERTEX] = v
+		a[Mesh.ARRAY_NORMAL] = normals
 	a[Mesh.ARRAY_INDEX] = keep
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, from.surface_get_format(0) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
@@ -258,7 +278,11 @@ func coil() -> Vector3:
 	var c: Cook = t.kitchen.cooks.get(t.coil_of)
 	if c:
 		return c.hands[0].shown * Vector3(0, -0.05, -0.03) + Vector3.DOWN * 0.10
-	return on_collar(COIL)
+	return on_collar(hangs())
+
+
+func hangs(over_it := 0.0) -> Vector3:
+	return COIL * Vector3(coil_side(), 1, 1) + Vector3(0, over_it, 0)
 
 
 ## where a chain is held while it is done up. `side`: 1 the cart's z
@@ -337,14 +361,16 @@ func _draw_reins(dt: float) -> void:
 		if thrown < 1.0:                                       # it flies there in a bow
 			var mid := _from if thrown > 0.0 else coil()
 			_from = mid
+			var s_ := coil_side()
+			var far_ := (i == 0) == (s_ > 0.0)                       # it comes from the other side
 			for k in range(HEAD + 1, p.size()):
 				var u := (k - HEAD) / float(BACK)                    # its end is thrown, the rest runs out behind it
 				var e := smoothstep(0.0, 1.0, clampf(thrown * 1.45 - 0.45 * (1.0 - u), 0.0, 1.0))
 				var a := (k - HEAD) * 0.85 + i * 0.4                 # round and round, as one coils a rope up
-				var lies := mid + Vector3.UP * 0.10 * cos(a) + cart.basis.x * 0.05 * sin(a) + cart.basis.z * (0.004 * (k - HEAD) - 0.05 + 0.02 * i)
+				var lies := mid + Vector3.UP * 0.10 * cos(a) + cart.basis.x * 0.05 * sin(a) + cart.basis.z * s_ * (0.004 * (k - HEAD) - 0.05 + 0.02 * i)
 				if k - HEAD <= OVER.size():                          # from its other side it comes over the neck
 					var q: Vector3 = OVER[k - HEAD - 1]
-					lies = on_collar(Vector3(q.x if i == 0 else maxf(q.x, 0.16 + 0.03 * (k - HEAD)), q.y if i == 0 else 1.45 - 0.07 * (k - HEAD), q.z))
+					lies = on_collar(Vector3((q.x if far_ else maxf(q.x, 0.16 + 0.03 * (k - HEAD))) * s_, q.y if far_ else 1.45 - 0.07 * (k - HEAD), q.z))
 				p[k] = lies.lerp(p[k], e) + Vector3.UP * 0.55 * sin(PI * e) * u
 		ends.append(p)
 	# between the hands the rest hangs in a bow

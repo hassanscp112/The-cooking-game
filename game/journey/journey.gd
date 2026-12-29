@@ -361,7 +361,7 @@ func on_tail(side: float, off: float, turn := 0.0) -> Transform3D:
 
 ## does anybody come? Not to a cold camp, nor to one where the carts are being moved
 static func warm() -> bool:
-	return not on or is_instance_valid(_fire) and _fire.burns and not _fire.packed and _fire.journey.kitchen_cart.stage not in [KitchenComes.PAID, KitchenComes.FREE, KitchenComes.MOVED, KitchenComes.IN]
+	return not on or is_instance_valid(_fire) and _fire.burns and not _fire.packed and _fire.journey.kitchen_cart.stage not in [KitchenComes.PAID, KitchenComes.FREE, KitchenComes.MOVED, KitchenComes.IN] and _fire.journey.kitchen_cart.high in [0.0, 1.0]
 
 
 ## as long as there is no pot over the fire its ladle lies on the cart
@@ -465,7 +465,7 @@ func carry(pose: Transform3D, late := false) -> void:
 	for r: Array in _rides:
 		if is_instance_valid(r[0]):
 			(r[0] as Node3D).global_transform = pose * (r[1] as Transform3D)
-	if kitten():
+	if kitten() and (kitchen_cart == null or kitchen_cart.stage < KitchenComes.DONE or kitten().rides):      # later it sits on the food cart
 		kitten().ride(null if pose == Transform3D.IDENTITY and stand == pose else pose)
 	if pose == stand:
 		for r: Array in _rides:
@@ -501,15 +501,9 @@ var _rides: Array[Array] = []                # [node, where it is when parked]
 ## `pose`: where the things are already when we first hear of them (`late`: we came while it was on the road)
 func _riders(pose: Transform3D) -> Array[Array]:
 	var out: Array[Array] = []
-	var all: Array[Node] = [cart, _body, _poles, _roof, kitchen.get_node_or_null("Slate"), evening().rail if evening() else null]
-	for n in kitchen.find_children("*", "HungBook", true, false):
-		all.append(n)
-	var here := land()
-	if here:
-		all.append_array(here.night._hung)
-	for n in evening().get_children() if evening() else []:
-		if n is Evening.Lamp:
-			all.append(n)
+	var all: Array[Node] = [cart, _body, _poles, _roof]
+	if kitchen_cart == null or kitchen_cart.stage < KitchenComes.DONE:      # from then on they belong to the food cart, see travel/train.gd
+		all.append_array(signs())
 	all.append_array(_hooks().slice(0, 2))
 	var parks := stand.affine_inverse()                      # what is fixed to it is where the cart last stood, also when `pose` is somewhere else already
 	for c in pantry().crates:
@@ -533,6 +527,18 @@ func _riders(pose: Transform3D) -> Array[Array]:
 			out.append([it, parked])
 			it.on_the_road = true
 			it.settle()
+	return out
+
+
+## slate, book, the rail for the slips, and the lamps with their light: what is fixed to the cart that is the counter
+func signs() -> Array[Node]:
+	var out: Array[Node] = [kitchen.get_node_or_null("Slate"), evening().rail if evening() else null]
+	out.append_array(kitchen.find_children("*", "HungBook", true, false))
+	if land():
+		out.append_array(land().night._hung)
+	for n in evening().get_children() if evening() else []:
+		if n is Evening.Lamp:
+			out.append(n)
 	return out
 
 
@@ -592,6 +598,9 @@ func _fixed() -> void:
 
 ## and back to where a journey begins: it is over, or somebody tells us how things really are
 func comes_back() -> void:
+	var road := kitchen.get_node_or_null("Travel") as Travel
+	if road and is_instance_valid(road.train) and road.journey == self and kitchen_cart:
+		road.train.home_again()
 	if stand == Transform3D.IDENTITY and not rolls():
 		return
 	if _rides.is_empty():

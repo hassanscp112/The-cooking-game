@@ -49,6 +49,8 @@ func fits_place(held: Item, _hit: Dictionary) -> bool:
 	if held or f.other().held or f.cook.sits.is_valid() or not t.ready_for_it() or Travel.moving or t.hitched and (t.loaded() or not t.home()):
 		return false
 	_side = signf((t.cart.global_transform.affine_inverse() * Vector3(f.cook.place.x, 0, f.cook.place.y)).z)
+	if not _ours and _side < 0.0 and t.train.in_the_way():      # there the second horse stands
+		return false
 	var tip := _on_shaft(t, ON[0])
 	if Vector2(tip.x - f.cook.place.x, tip.z - f.cook.place.y).length() > 1.9:
 		return false

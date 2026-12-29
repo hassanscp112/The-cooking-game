@@ -5,7 +5,8 @@ extends Acts
 ## and moves with everything on it through Journey.carry(). At home in the camp all is as if this part were not there.
 ##
 ## The host drives: it keeps one number, how far along its way (way.gd) the cart is, and tells it. Where the cart, its wheels, the horse and whoever
-## sits on it are comes out of that number, the same for everyone. More wagons are more numbers behind the first, see `behind`.
+## sits on it are comes out of that number, the same for everyone. The food cart that comes later is hooked on behind it, and the second horse goes beside
+## the first: all of that is in train.gd (`train`), which does nothing as long as there is only one cart.
 ##   Travel.moving            true while it rolls
 ##   arrived(place)           it stands at another place
 
@@ -71,6 +72,8 @@ var _been := {}                  # thing -> the place it was last at: that one h
 var _glass: ShaderMaterial
 var _has_reins := 0.0            # 0 they lie on the bench, 1 the driver has picked them up
 var harness: Harness             # shafts, chains and reins
+var train: Train                 # the food cart behind it and the second horse, see train.gd
+var _from := Transform3D()       # what `way` was made for: Journey.stand
 var tight := 0.0                 # how hard the driver pulls the reins
 var _way_of_tables := []         # where the cart's two tables were
 var _rolled := false             # the cart is not where it is a kitchen
@@ -107,8 +110,8 @@ func _dress() -> void:
 	_iron = Tripod.iron()
 	if night:
 		night.lit(_iron)
-	way = TravelWay.to_the_meadow() if VillageLand.there() else null
 	cart = journey.cart
+	_find_way()
 	cart.add_to_group("passes")
 	var tripod := kitchen.get_node("Tripod") as Tripod
 	pot = tripod.pot
@@ -138,9 +141,40 @@ func _dress() -> void:
 		_outlines[[o[0], o[1]]] = m
 	horse = (kitchen.get_node("Stable") as Stable).ours
 	harness = Harness.new(self, night)
+	train = Train.new()
+	train.name = "Train"
+	train.kitchen = kitchen
+	train.t = self
+	add_child(train)
 	_begin()
 	_place_all(0.0)
 	add_child(harness)
+
+
+## where the first cart stands in the camp: in the middle, or, once there is a kitchen, beside it as the storage
+func base() -> Transform3D:
+	return journey.stand * OpenCart.PARKED
+
+
+func _find_way() -> void:
+	_from = journey.stand
+	_land.clear()
+	way = null
+	if VillageLand.there():
+		way = TravelWay.to_the_meadow() if _from == Transform3D.IDENTITY else TravelWay.from_the_store(base().origin)
+
+
+## Its place in the camp has changed: the way begins there now
+func _mind_way() -> void:
+	if journey.stand != _from and home():
+		_find_way()
+		_pose = base()
+		_tables(true)
+
+
+## may things be packed? Not between the day the food cart is paid for and the day it stands
+func may_pack() -> bool:
+	return journey.kitchen_cart.stage < KitchenComes.PAID or journey.kitchen_cart.stage == KitchenComes.DONE
 
 
 ## a friend who comes late has made it already, from the list of all things
@@ -222,7 +256,8 @@ func _begin() -> void:
 	wedge.lay("wheel")
 	harness.jump()
 	_off = 0.0
-	_pose = OpenCart.PARKED
+	_pose = base()
+	train.begin()
 	as_told(true)
 
 
@@ -283,12 +318,15 @@ func _undress() -> void:
 		horse.reset_physics_interpolation()
 	kitchen.remove_item(FoldTripod.NUMBER)
 	kitchen.remove_item(TravelWedge.NUMBER)
-	for n: Node in [_bench, harness] + _hooks + _outlines.values():
+	if is_instance_valid(train):
+		train.over()
+	for n: Node in [_bench, harness, train] + _hooks + _outlines.values():
 		if is_instance_valid(n):
 			n.queue_free()
 	_hooks.clear()
 	_outlines.clear()
 	cart = null
+	train = null
 	journey = null
 
 
@@ -334,7 +372,7 @@ func _the_pot() -> Variant:
 
 func _harness_at(more := 0.0) -> Array:
 	if way == null:
-		return [OpenCart.PARKED * Vector3(HORSE + more, 0, 0), -PI / 2]
+		return [base() * Vector3(HORSE + more, 0, 0), -PI / 2]
 	var p := way.at(s + HORSE + more)
 	return [Vector3(p.x, 0, p.y), _horse_yaw(s)]
 
@@ -354,7 +392,11 @@ func _call_horse(come: bool) -> void:
 	horse.led = Callable()
 	stable.goes(horse)
 	horse.pace = 2.4
-	if come:
+	if train.two():
+		_gap = BACK if come else _gap
+		var way_ := train.first_walks(come, in_front)
+		horse.walk(way_[0], way_[1])
+	elif come:
 		var to := _harness_at(BACK)
 		_gap = BACK
 		horse.walk(COMES.map(func(p: Vector3) -> Vector3: return p + OpenCart.PARKED.origin) + [to[0]], to[1])
@@ -407,9 +449,11 @@ func _horse_home() -> void:
 
 func _mind_horse(dt: float) -> void:
 	var on_it := int(poles.where == "cart") + int(pot.where == "cart") + int(wedge.where == "peg")
-	var wanted := way != null and journey.kitchen_cart.stage < KitchenComes.PAID and (on_it > 0 or hitched or not home())      # the first thing on the cart, and it sees that you are leaving: it is there when you are done
+	var needs := way != null and may_pack() and (on_it > 0 or hitched or not home())      # the first thing on the cart, and it sees that you are leaving: it is there when you are done
+	wanted = needs
 	if wanted and not harnessed() and _calls != 1:
-		_call_horse(true)
+		if train.first_may_come():
+			_call_horse(true)
 	elif not wanted and _calls != -1 and (harnessed() or _calls == 1):
 		_call_horse(false)
 	if _calls != 0 and not horse.walking():
@@ -428,6 +472,7 @@ func _mind_horse(dt: float) -> void:
 
 
 var _step_v := 0.0
+var wanted := false              # something is on the cart: the horses come
 
 
 # ------------------------------------------------------------ where poles, pot and wedge belong
@@ -437,7 +482,8 @@ func poles_at(where: String) -> Transform3D:
 	if where == "cart":
 		var back := poles.turn < 1.0                            # its top is to the back, or, if somebody brought it like that, to the front
 		return cart.global_transform * Transform3D(Basis(Vector3.BACK, PI * (0.5 if back else -0.5)) * Basis(Vector3.UP, 0.4), LIES * Vector3(1 if back else -1, 1, 1))
-	var turn := Basis(Vector3.UP, atan2(-_pose.basis.x.z, _pose.basis.x.x))      # as in the camp, so that the gap looks to the cart
+	var x := yard().basis.x
+	var turn := Basis(Vector3.UP, atan2(-x.z, x.x))            # as in the camp, so that the gap looks to the cart
 	return Transform3D(turn, spot() + Vector3.UP * FoldTripod.over(poles.open))
 
 
@@ -446,6 +492,11 @@ func wedge_at(where: String) -> Transform3D:
 		var turned := Basis(Vector3.BACK, -PI * 0.5)
 		return cart.global_transform * Transform3D(turned, PEG - turned * (TravelWedge.HANDLE[1] * 0.94))
 	return (cart.global_transform if home() else _pose) * Transform3D(Basis(), WEDGE)
+
+
+## Seen from where a cart stands or stood is the tripod: in the camp that is the middle, also when the first cart is the storage at its side
+func yard() -> Transform3D:
+	return OpenCart.PARKED if home() else _pose
 
 
 ## the hook under the back board: seen from there the handle lies across the cart
@@ -469,7 +520,7 @@ func fits_there(it: Item, where: String) -> bool:
 		["travel_poles", "stand"]:
 			return wedged() and stands_here()
 		["travel_poles", "cart"], ["cauldron", "cart"]:
-			return journey.kitchen_cart.stage < KitchenComes.PAID      # the road with two carts isn't built yet
+			return may_pack()
 		["travel_wedge", "wheel"], ["travel_wedge", "peg"]:
 			return true
 		["cauldron", "chain"]:
@@ -588,7 +639,7 @@ func _tables(back: bool) -> void:
 				t[0].at = t[1]
 		_way_of_tables.clear()
 	else:
-		for t: Table in [kitchen.tables[0], journey._tail]:
+		for t: Table in [journey.kitchen_cart._store if journey.stand != Transform3D.IDENTITY else kitchen.tables[0], journey._tail]:
 			_way_of_tables.append([t, t.at])
 			t.at = Vector2(900, 900)
 
@@ -596,7 +647,7 @@ func _tables(back: bool) -> void:
 # ------------------------------------------------------------ driving
 
 func ready_to_go() -> bool:
-	return way != null and loaded() and hitched and reins and ready_for_it() and place == "camp"
+	return way != null and loaded() and hitched and reins and ready_for_it() and place == "camp" and train.ready_to_go()
 
 
 func driver() -> int:
@@ -623,9 +674,11 @@ func _process(dt: float) -> void:
 		_fresh = false
 	elif way:
 		_drive(dt)
+	_mind_way()
 	_mind_horse(dt)
 	_mind_shafts(dt)
 	_place_all(dt)
+	train.follows(dt)
 	_mind_fire(dt)
 	_outline()
 	_look_after(dt)
@@ -634,7 +687,7 @@ func _process(dt: float) -> void:
 
 
 func _drive(dt: float) -> void:
-	var end := way.long - HORSE - CLEAR
+	var end := minf(way.long - HORSE - CLEAR, train.holds())
 	var want: float = [0.0, WALK, TROT][gait]
 	if gait > 0:
 		want = minf(want, sqrt(2.0 * 0.55 * maxf(0.0, end - s)) + 0.04)
@@ -664,7 +717,10 @@ func _drive(dt: float) -> void:
 	moving = v > 0.02
 	if kitchen.host():
 		if place == "camp" and s > end - 0.05:
-			act("arrive", ["meadow"])
+			if train.holds() == INF:
+				act("arrive", ["meadow"])
+			elif gait > 0:                                        # it stands where the food cart can be pulled to it
+				act("rein", [0])
 		_told += dt
 		if _told > TELL and kitchen.linked() and multiplayer.get_peers() and (moving or gait > 0):
 			_told = 0.0
@@ -686,7 +742,7 @@ func _where(far: float, fast: float, waits: bool) -> void:
 ## a cook on foot, a traveler or a child right before the horse
 ## Is somebody at `q` where horse and cart are or will be in the next few seconds? `wide`: half of that strip
 func _in_its_way(q: Vector2, wide: float) -> bool:
-	var from := s - OpenCart.HALF.x - 1.1
+	var from := s - OpenCart.HALF.x - 1.1 - train.longer()
 	var to := s + HORSE + 1.7 + v * 3.0
 	while from < to:
 		if q.distance_squared_to(way.at(from)) < wide * wide:
@@ -723,7 +779,7 @@ func _someone_ahead() -> bool:
 		if o.visible and o.is_inside_tree():
 			there.append(Vector2(o.global_position.x, o.global_position.z))
 	for n: Node3D in get_tree().get_nodes_in_group("passes"):
-		if n != cart and n != horse:
+		if n != cart and n != horse and not train.has(n):
 			there.append(Vector2(n.global_position.x, n.global_position.z))
 	return there.any(func(q: Vector2) -> bool:
 		var far := (q - p).dot(d)
@@ -873,7 +929,7 @@ func _ground(far: float) -> PackedFloat32Array:
 
 func _place_all(dt: float) -> void:
 	if way == null:
-		_pose = OpenCart.PARKED
+		_pose = base()
 		_tables(true)
 		cart.reset_physics_interpolation()
 		return
@@ -895,11 +951,11 @@ func _place_all(dt: float) -> void:
 	z = x.cross(y)
 	_pose = Transform3D(Basis(x, y, z), Vector3((a.x + b.x) * 0.5, (up_front + up_back) * 0.5, (a.y + b.y) * 0.5))
 	if place == "camp" and s < START + 0.8:                     # out of the camp's flat ground softly onto the real one
-		_pose = OpenCart.PARKED.interpolate_with(_pose, smoothstep(START, START + 0.8, s))
+		_pose = base().interpolate_with(_pose, smoothstep(START, START + 0.8, s))
 	_tables(home())
 	if home():
 		if _rolled:
-			journey.carry(Transform3D.IDENTITY)
+			journey.carry(journey.stand)
 		_rolled = false
 	else:
 		_rolled = true
@@ -1154,7 +1210,7 @@ func _exit_tree() -> void:
 func pack() -> Dictionary:
 	if cart == null:
 		return {}
-	return {seats = seats.duplicate(), s = s, v = v, gait = gait, place = place, shaft = shaft, hitched = hitched, reins = reins, ever = _ever, here = harnessed() and _gap <= 0.0, calls = _calls,
+	return {train = train.pack(), seats = seats.duplicate(), s = s, v = v, gait = gait, place = place, shaft = shaft, hitched = hitched, reins = reins, ever = _ever, here = harnessed() and _gap <= 0.0, calls = _calls,
 		gear = {poles = [poles.where, poles.turn, poles.spread], pot = [pot.where, pot.turn], wedge = [wedge.where, 0.0]}}
 
 
@@ -1173,6 +1229,10 @@ func unpack(w: Dictionary) -> void:
 	for k: String in ["s", "v", "gait", "place", "shaft", "hitched", "reins"]:
 		set(k, w[k])
 	_ever = w.ever
+	_mind_way()
+	if journey.stand != _from:                                # told in the middle of the way
+		_find_way()
+	train.unpack(w.get("train", {}))
 	_off = 0.0
 	_fresh = true
 	_late = not home() and not journey.rolls()

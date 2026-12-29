@@ -377,6 +377,7 @@ func _copy(from: Node3D, at: Transform3D, to: Node3D = _load) -> void:
 		for i in m.get_surface_override_material_count():
 			c.set_surface_override_material(i, m.get_surface_override_material(i))
 		c.transform = at * inv * m.global_transform
+		c.set_meta("copy", true)
 		to.add_child(c)
 
 

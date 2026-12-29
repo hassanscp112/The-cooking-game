@@ -34,7 +34,7 @@ func fits_place(held: Item, _hit: Dictionary) -> bool:
 		return false
 	var c := t.harness.coil()
 	return Travel.off(f, c + Vector3.UP * 0.12, c + Vector3.DOWN * 0.12) < 0.20 and Vector2(c.x - f.cook.place.x, c.z - f.cook.place.y).length() < 1.9 \
-		and (t.cart.global_transform.affine_inverse() * Vector3(f.cook.place.x, 0, f.cook.place.y)).z > 0.0
+		and (t.cart.global_transform.affine_inverse() * Vector3(f.cook.place.x, 0, f.cook.place.y)).z * t.harness.coil_side() > 0.0
 
 
 func begin(_on: Item, _at: Vector3) -> void:
@@ -60,7 +60,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 				t.act("coil", [true])
 				_what = SWING
 				_t = 0.0
-			return h.clasp(t.harness.on_collar(Harness.COIL + Vector3(0, 0.09, 0)), t.cart.global_basis.x, 0.035)
+			return h.clasp(t.harness.on_collar(t.harness.hangs(0.09)), t.cart.global_basis.x, 0.035)
 		SWING:                                               # to you, and away from the cart: that is how one takes a run
 			if _t > 0.42 and _self or _t > 0.30 and drag.length() > 0.012:
 				t.act("reins", [true])
@@ -89,9 +89,12 @@ func pace() -> float:
 
 func stands() -> Variant:
 	var t := _travel()
-	if t == null or _what not in [TAKE]:
+	if t == null or _what == DONE or _what != TAKE and not t.train.two():
 		return null
-	var p := t.harness.coil() + t.cart.global_basis.z * 0.62
+	if _what != TAKE:                                        # a step back with it: the second horse comes in here
+		var q := t.horse.global_position + t.horse.global_basis.x * t.harness.coil_side() * 1.62 - t.horse.global_basis.z * 0.35
+		return Vector2(q.x, q.z)
+	var p := t.harness.coil() + t.cart.global_basis.z * t.harness.coil_side() * 0.62
 	return Vector2(p.x, p.z)
 
 

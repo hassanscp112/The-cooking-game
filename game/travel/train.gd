@@ -1,0 +1,929 @@
+class_name Train
+extends Acts
+## Two carts on the road: the open one with the horse in front, and the food cart hooked on behind it. A child of Travel, which drives the first cart and asks
+## here for everything that has to do with the second one. As long as there is no food cart (`two()` is false) it does nothing at all.
+##
+## By hand, in any order that is possible (input/jobs/a_travel_*.gd):
+##   roof     the straw roof is let down notch by notch, or lifted           kitchen_cart.high
+##   wedges   both are pulled out from the wheels and hung up, or put back    `out`
+##   bar      the second horse stands beside the first; its bar is drawn to the cart and the chain done up      `bar`, `tied`      (traces.gd)
+##   haul     when the first cart has driven out a few metres and waits, the food cart is pulled to it by its rope      `u`, `pulls`
+##   loop     and the rope is laid over the hook at its back                 `hooked`
+## From then on the rope pulls it: `u`, how far it is on its own way, comes out of how far the first one is.
+##
+## The food cart is made of the pieces it came in (journey/kitchen_comes.gd). While `apart()` they are what one sees; what lies on the counter, hangs on the posts
+## and stands fast on it goes where they go.
+
+const ROPE := 1.9                            # so long: from the end of one shaft to the hook and back to the end of the other
+const HOOK := Vector3(-OpenCart.HALF.x - 0.745, 0.985, 0)      # on the open cart, at the end of its back board
+const TIP := Vector3(2.335, 0.925, 0.31)     # the end of a short shaft, seen from the food cart, +x is where it goes
+const WAITS := 13.7                          # there the first cart waits for the other one, metres of its way
+const SLACK := 0.10                          # so much nearer it is pulled, or the loop wouldn't go over the hook
+const BESIDE := 0.78                         # the second horse is so far to the left of the first
+const AHEAD := 2.45                          # and waits so far before it until that one has its harness on: one needs the room between them for that
+const STALL := KitchenComes.STALL
+const LEADS := Vector3(2.80, 0, -0.64)       # who pulls it walks there, seen from it, and has the rope
+const HOLDS: Array[Vector3] = [Vector3(3.09, 1.09, -0.05), Vector3(2.93, 1.07, -0.12)]      # with the right hand and the left one here
+const NOTCHES := KitchenComes.HEAVES
+const FLAGS := 0.45                          # so far the little flags go down into the ridge on the road: the bridge is low
+const EYES := 0.45                           # where the wedges hang at its back wall
+const SPEEDS: Array[float] = [0.0, 1.05, 1.45, 1.75, 1.95]
+const TELL := 0.12
+
+var t: Travel
+var traces: Traces
+var out := 0.0                               # 0 both wedges are under its wheels, 1 they hang at its back wall
+var bar := 0.0                               # 0 the bar lies on the second horse, 1 it is at the cart
+var tied := false                            # and in its chain
+var hooked := false                          # the food cart hangs on the first one
+var u := 0.0                                 # how far the food cart is, metres of its own way
+var v := 0.0                                 # and how fast, while hands pull it
+var pulls := {}                              # who has hold of it -> their place: 0 has the rope, the others push at its back
+var way: TravelWay
+var _from := 0.0                             # `u` where it stands in the camp
+var _way_of: TravelWay
+var _land := {}
+var _shown := false
+var _signs: Array[Array] = []                # [node, where it is on the cart, its interpolation mode]: what goes up and down with the roof
+var _rides: Array[Array] = []                # the same for what lies on it
+var _pieces := {}                            # name -> where it stood
+var _table_at: Variant = null
+var _late := false
+var _wedges: Array[MeshInstance3D] = []
+var _strand: Cords
+var _peg: MeshInstance3D
+var _wound := 1.0                            # 1 the rope is wound round the ends of the shafts, 0 it is where hands or the hook have it
+var _apex := [Vector3.ZERO, Vector3.ZERO]    # there, seen from the food cart
+var _calls := 0                              # the second horse is on its way: 1 to the cart, -1 home
+var _here := false                           # it stands at the cart, or steps back there
+var _gap := 0.0
+var _step_v := 0.0
+var _asks := 0.0                             # it waits so long already for somebody to go out of its way
+var _held := 0.0                             # nobody has touched the roof for so long
+var _bar_held := 0.0
+var _told := 0.0
+var _off := 0.0
+var _grip := 0.0
+var _clank := 1.0
+var _tilt := Soft.new(Vector2.ZERO, 1.4, 0.40)
+var _blocks: Array[Vector3] = []
+var _hint := -1
+
+
+# ------------------------------------------------------------ is there one?
+
+func cart() -> KitchenComes:
+	return t.journey.kitchen_cart
+
+
+func horse() -> Horse:
+	return cart().horse if is_instance_valid(cart().horse) else null
+
+
+## there are two carts now, and somewhere to go
+func two() -> bool:
+	return t != null and t.cart != null and t.way != null and cart() != null and cart().stage == KitchenComes.DONE and t.journey.stand != Transform3D.IDENTITY and horse() != null
+
+
+## it has left its place in the camp
+func rolled() -> bool:
+	return u > _from + 0.0005
+
+
+## it isn't the kitchen of the camp any more: one sees its pieces
+func apart() -> bool:
+	return two() and (cart().high < 1.0 or out > 0.0 or rolled())
+
+
+func ready_to_go() -> bool:
+	return not two() or tied and second_ready() and (hooked or t.s < WAITS - 0.06)
+
+
+## where the first cart has to stop, INF: nowhere
+func holds() -> float:
+	return INF if not two() or hooked else WAITS
+
+
+## so much longer than the first cart it is behind that one's back
+func longer() -> float:
+	return 6.6 if two() and hooked else 0.0
+
+
+func has(n: Node3D) -> bool:
+	return two() and (n == cart().cart or n == horse())
+
+
+func begin() -> void:
+	out = 0.0
+	bar = 0.0
+	tied = false
+	hooked = false
+	v = 0.0
+	pulls.clear()
+	_calls = 0
+	_here = false
+	u = _from
+
+
+## the journey is over, or begins anew: everything is where it was in the camp
+func home_again() -> void:
+	if _shown:
+		_put_back()
+		_show(false)
+	if cart() and cart().stage == KitchenComes.DONE:
+		cart().high = 1.0
+	if two() and (_here or _calls != 0):
+		_home()
+	begin()
+
+
+func over() -> void:
+	for b in _blocks:
+		kitchen.blocks.erase(b)
+	_blocks.clear()
+	for w in _wedges:
+		if is_instance_valid(w):
+			w.queue_free()
+	_wedges.clear()
+	if is_instance_valid(_peg):
+		_peg.queue_free()
+
+
+func _make() -> void:
+	if traces:
+		return
+	var here := t.journey.land()
+	traces = Traces.new(self, here.night if here else null)
+	add_child(traces)
+	_strand = Cords.new()
+	add_child(_strand)
+	_peg = MeshInstance3D.new()                               # a flat iron on the end of the back board, a pin stands on it
+	_peg.name = "Train_Hook"
+	_peg.mesh = Pieces.rods([[HOOK + Vector3(0.05, -0.015, 0), HOOK + Vector3(0.0, -0.025, 0), 0.014], [HOOK + Vector3(0, -0.035, 0), HOOK + Vector3(0, 0.055, 0), 0.010], [HOOK + Vector3(0, 0.050, 0), HOOK + Vector3(0, 0.062, 0), 0.015]])
+	traces._metal(_peg, t.cart)
+
+
+# ------------------------------------------------------------ its way
+
+func _find_way() -> void:
+	if _way_of == t.way:
+		return
+	_way_of = t.way
+	_land.clear()
+	way = t.way.behind(Vector2.ZERO)
+	_from = KitchenComes.along(way, Vector2.ZERO)
+	u = _from
+
+
+static func ahead() -> float:
+	return -float(ThinCart.info().axles[0][0])
+
+
+static func after() -> float:
+	return float(ThinCart.info().axles[1][0])
+
+
+func _flat(w: TravelWay, far: float, a: float, b: float) -> Transform2D:
+	var p := w.at(far + a)
+	var q := w.at(far - b)
+	var d := (p - q).normalized()
+	return Transform2D(d, d.orthogonal() * -1.0, q.lerp(p, b / (a + b)))
+
+
+## how long the rope has to be when the first cart is at `s` and this one at `at_u`
+func _needs(s: float, at_u: float) -> float:
+	var hook := _flat(t.way, s, OpenCart.AXLES, OpenCart.AXLES) * Vector2(HOOK.x, 0)
+	var f := _flat(way, at_u, ahead(), after())
+	return hook.distance_to(f * Vector2(TIP.x, TIP.z)) + hook.distance_to(f * Vector2(TIP.x, -TIP.z))
+
+
+## so far it is when the rope is tight
+func behind(s: float) -> float:
+	var lo := s + way.more - 7.5
+	var hi := s + way.more - 4.0
+	for i in 22:
+		var mid := (lo + hi) * 0.5
+		if _needs(s, mid) > ROPE:
+			lo = mid
+		else:
+			hi = mid
+	return (lo + hi) * 0.5
+
+
+## where hands pull it to
+func goal() -> float:
+	return behind(t.s) + SLACK
+
+
+# ------------------------------------------------------------ the second horse
+
+## where it stands before the cart, and which way it looks: beside the first one
+func _beside(more := 0.0) -> Array:
+	var p := t.way.at(t.s + Travel.HORSE + more)
+	var yaw := t._horse_yaw(t.s)
+	var turn := Basis(Vector3.UP, yaw)
+	# where the cart turns the hook is ahead of the first horse's, or behind it
+	var on := t.way.dir(t.s)
+	var bend := Vector3(on.x, 0, on.y).signed_angle_to(-turn.z, Vector3.UP)
+	return [Vector3(p.x, 0, p.y) - turn.x * BESIDE + turn.z * -BESIDE * sin(bend), yaw]
+
+
+func second_ready() -> bool:
+	return _here and _gap <= 0.0
+
+
+## The way of the first horse from its place to the cart when that is the storage, or back: [points, where it looks in the end]
+func first_walks(come: bool, in_front: bool) -> Array:
+	if come:
+		var to := t._harness_at(Travel.BACK)
+		return [[Vector3(-7.55, 0, 0.35), Vector3(-7.05, 0, 2.3), Vector3(-6.3, 0, 3.7), to[0]], to[1]]
+	var at := Places.at("horse")
+	var p: Array = [Vector3(-6.3, 0, 4.9), Vector3(-7.2, 0, 2.9), Vector3(-7.7, 0, 0.6), at.origin]
+	return [([t._harness_at(2.2)[0]] if in_front else []) + p, at.basis.get_euler().y]
+
+
+## the second one goes first: it stands nearer to the road
+func first_may_come() -> bool:
+	return not two() or _here or _calls == 1 and horse().position.z > 3.3
+
+
+func _call(come: bool) -> void:
+	var stable := kitchen.get_node("Stable") as Stable
+	var h := horse()
+	stable.goes(h)
+	h.led = Callable()
+	h.pace = 2.2
+	if come:
+		var to := _beside(AHEAD)
+		_gap = AHEAD
+		h.walk([Vector3(-6.95, 0, 1.75), Vector3(-5.75, 0, 3.5), to[0]], to[1])
+	else:
+		h.walk(([_beside(3.2)[0]] if _here else []) + [Vector3(-6.2, 0, 4.6), Vector3(-7.4, 0, 2.6), STALL], deg_to_rad(-75.0))
+	_here = false
+	_calls = 1 if come else -1
+
+
+func _stands_here(at_once := false) -> void:
+	var h := horse()
+	(kitchen.get_node("Stable") as Stable).goes(h)
+	if at_once:
+		_gap = 0.0
+		var to := _beside()
+		h.stand_at(to[0], to[1])
+	h.led = _lead
+	h.pace = 1.25
+	_here = true
+	_calls = 0
+	if not h.is_in_group("passes"):
+		h.add_to_group("passes")
+
+
+func _home() -> void:
+	var h := horse()
+	h.led = Callable()
+	h.pace = 1.25
+	h.remove_from_group("passes")
+	_here = false
+	_calls = 0
+	_gap = 0.0
+	(kitchen.get_node("Stable") as Stable).goes(h)
+	h.stand_at(STALL, deg_to_rad(-75.0))
+	(kitchen.get_node("Stable") as Stable).stays(h)
+
+
+func _lead(_dt: float) -> void:
+	var h := horse()
+	var to := _beside(_gap)
+	h.speed = t.v if _gap <= 0.0 else _step_v
+	h._turning = t.horse._turning
+	h.yaw = to[1]
+	h.position.x = to[0].x
+	h.position.z = to[0].z
+
+
+func _mind_second(dt: float) -> void:
+	var wanted := t.wanted or tied
+	if wanted and not _here and _calls != 1:
+		_call(true)
+	elif not wanted and _calls != -1 and (_here and _gap >= AHEAD or _calls == 1) and t._calls == 0 and not t.harnessed():      # the first one goes home first
+		_call(false)
+	if _calls != 0 and not horse().walking():
+		if _calls == 1:
+			_stands_here()
+		else:
+			_home()
+	if _here:
+		var goal_ := 0.0 if tied or t.wanted and t.hitched and t.reins else AHEAD
+		var waits := _gap != goal_ and _step_v == 0.0 and goal_ < _gap and _somebody_between()
+		_asks = _asks + dt if waits else 0.0
+		if _asks > 1.5 and _asks - dt <= 1.5:
+			horse().nod()
+			cart().say("The second horse wants to step in there.")
+		if _gap != goal_ and not waits:                          # `_step_v` is how fast it walks: back to the cart is less than nothing
+			var left := goal_ - _gap
+			_step_v = move_toward(_step_v, signf(left) * minf(Travel.STEPS_BACK, sqrt(2.0 * 0.35 * absf(left)) + 0.04), dt * 0.8)
+			_gap = move_toward(_gap, goal_, absf(_step_v) * dt)
+			if _gap == goal_:
+				_step_v = 0.0
+				horse().nod()
+	_bar_held += dt
+	if tied:
+		bar = 1.0
+	elif bar > 0.0 and _bar_held > 0.35:                      # nobody has it: it slides back onto the horse
+		bar = maxf(0.0, bar - dt * 2.0)
+	if tied and not _here:
+		tied = false
+
+
+## nobody can stand at the left of the first horse now
+func in_the_way() -> bool:
+	return two() and _here and _gap < AHEAD - 0.1
+
+
+## a cook stands where it has to go
+func _somebody_between() -> bool:
+	var at := Transform3D(Basis(Vector3.UP, _beside()[1]), _beside()[0]).affine_inverse()
+	for c: Cook in kitchen.cooks.values():
+		var p := at * Vector3(c.place.x, 0, c.place.y)
+		if absf(p.x) < 0.55 and absf(p.z) < 1.5:
+			return true
+	return false
+
+
+func _may_draw(_who: int, much: float) -> bool:
+	return two() and second_ready() and not tied and is_finite(much)
+
+
+## the bar is drawn from the horse's back to the cart
+func _do_draw(_who: int, much: float) -> void:
+	if tied or not is_finite(much):
+		return
+	if bar <= 0.0 and much > 0.0:
+		Sfx.play("rope", traces.grip(0.0), 0.5)
+	bar = clampf(much, 0.0, 1.0)
+	_bar_held = 0.0
+
+
+func _may_tie(_who: int, on: bool) -> bool:
+	return two() and on != tied and (second_ready() if on else t.home() and not t.loaded())
+
+
+func _do_tie(_who: int, on: bool) -> void:
+	tied = on
+	bar = 1.0
+	_bar_held = 0.0
+	Sfx.play("chain", traces.hook(), 0.8, 1.15)
+	if on and horse():
+		horse().shake()
+
+
+# ------------------------------------------------------------ roof and wedges
+
+## Which way does the roof go now? -1 down for the road, 1 up, 0: it is where it belongs
+func roof_goes() -> int:
+	if not two() or pulls or hooked and t.place == "camp" or t.moving:
+		return 0
+	if rolled():
+		return 1 if t.place != "camp" and cart().high < 1.0 else 0
+	if t.loaded():
+		return -1 if cart().high > 0.0 else 0
+	return 1 if cart().high < 1.0 else 0
+
+
+func _may_sink(_who: int, much: float) -> bool:
+	return is_finite(much) and two() and signf(much) == roof_goes() and (much > 0.0 or cart().high < 1.0 or t.nobody_eats())
+
+
+## somebody lets the roof down a little, or lifts it. It catches at every notch
+func _do_sink(_who: int, much: float) -> void:
+	if not two() or not is_finite(much):
+		return
+	_held = 0.0
+	var k := cart()
+	var was := ceili(k.high * NOTCHES - 0.001)
+	k.high = clampf(k.high + clampf(much, -0.4, 0.4), 0.0, 1.0)
+	var now := ceili(k.high * NOTCHES - 0.001) if much < 0.0 else floori(k.high * NOTCHES + 0.001)
+	if much < 0.0 and now < was or much > 0.0 and now > floori((k.high - much) * NOTCHES + 0.001):
+		Sfx.play("wood_knock", k.cart.global_position + Vector3.UP * 1.5, 0.8, 1.0 + 0.10 * k.high)
+		Sfx.buzz(30)
+		_tilt.speed += Vector2(0.0, 0.05)
+	if k.high <= 0.0 or k.high >= 1.0:
+		Sfx.play("creak", k.cart.global_position + Vector3.UP * 1.6, 0.6)
+
+
+## 1: the wedges can go out, -1: they can go back under the wheels, 0: neither
+func wedges_go() -> int:
+	if not two() or pulls or t.moving:
+		return 0
+	if rolled():
+		return -1 if t.place != "camp" and out > 0.0 else 0
+	if out >= 1.0:
+		return -1 if not t.loaded() else 0
+	return 1 if t.loaded() else -1 if out > 0.0 else 0
+
+
+func _may_wedge(_who: int, much: float) -> bool:
+	return is_finite(much) and wedges_go() != 0
+
+
+func _do_wedge(_who: int, much: float) -> void:
+	if not is_finite(much):
+		return
+	var was := out
+	out = clampf(much, 0.0, 1.0)
+	if was <= 0.0 and out > 0.0:
+		Sfx.play("wood", cart().cart.global_transform * Vector3(-1.4, 0.1, 0), 0.8, 0.9)
+		_tilt.speed += Vector2(-0.12, 0.0)
+	elif was < 1.0 and out >= 1.0:
+		Sfx.play("wood_knock", cart().cart.global_transform * Vector3(-1.5, 0.5, 0), 0.6, 1.1)
+	elif was > 0.0 and out <= 0.0:
+		Sfx.play("wood_knock", cart().cart.global_transform * Vector3(-1.4, 0.1, 0), 0.9, 0.8)
+		_tilt.speed += Vector2(0.18, 0.0)
+
+
+# ------------------------------------------------------------ pulled by hand
+
+## why it can't be pulled yet, "": now
+func held_up() -> String:
+	if not two() or hooked or t.home():
+		return "no"
+	if t.moving or t.s < WAITS - 0.1:
+		return "no"
+	if cart().high > 0.0:
+		return "Let its roof down first."
+	if out < 1.0:
+		return "Pull the wedges out from its wheels first."
+	return ""
+
+
+func _may_grab(who: int, on: bool) -> bool:
+	return not on or not pulls.has(who) and pulls.size() < 4 and held_up() == ""
+
+
+func _do_grab(who: int, on: bool) -> void:
+	if not on:
+		pulls.erase(who)
+		return
+	if pulls.has(who):
+		return
+	var n := 0
+	var c: Cook = kitchen.cooks.get(who)
+	if c and (cart().cart.global_transform.affine_inverse() * Vector3(c.place.x, 0, c.place.y)).x < 0.0:      # who stands behind it pushes
+		n = 1
+	while n in pulls.values():
+		n += 1
+	pulls[who] = n
+
+
+## where this cook stands at it, seen from it, and where their hands are: [feet, right hand, left hand]
+func at_cart(who: int) -> Array:
+	var n: int = pulls.get(who, 0)
+	if n == 0:
+		return [LEADS, HOLDS[0], HOLDS[1]]
+	if n == 1:                                               # behind it, between its two baskets
+		return [Vector3(-OpenCart.HALF.x - 0.74, 0, 0), Vector3(-OpenCart.HALF.x - 0.03, 0.90, 0.17), Vector3(-OpenCart.HALF.x - 0.03, 0.90, -0.17)]
+	var z := -1.0 if n == 2 else 1.0                          # and at its sides, with both hands on the edge of the counter
+	var e := KitchenComes.wide() + 0.03
+	return [Vector3(-1.32, 0, z * (e + 0.52)), Vector3(-0.98 if z < 0.0 else -1.30, 0.96, z * e), Vector3(-1.30 if z < 0.0 else -0.98, 0.96, z * e)]
+
+
+## it is near enough for its loop to go over the hook
+func arrived() -> bool:
+	return two() and not hooked and rolled() and u >= goal() - 0.02
+
+
+func _may_loop(who: int) -> bool:
+	return pulls.get(who, -1) == 0 and arrived()
+
+
+func _do_loop(_who: int) -> void:
+	hooked = true
+	pulls.clear()
+	v = 0.0
+	_off = 0.0
+	Sfx.play("rope", t.cart.global_transform * HOOK, 0.8)
+	Sfx.play("wood_tap", t.cart.global_transform * HOOK, 0.5)
+	Sfx.buzz(40)
+
+
+@rpc("authority", "unreliable_ordered")
+func _where(far: float, fast: float, who: Dictionary) -> void:
+	if not two() or hooked:
+		return
+	pulls = who
+	_off = far + fast * 0.05 - u
+	v = fast
+
+
+func runs() -> Vector3:
+	return cart().cart.global_basis.x * v
+
+
+func _haul(dt: float) -> void:
+	for who: int in pulls.keys():
+		if not kitchen.cooks.has(who):
+			pulls.erase(who)
+	var led := 0 in pulls.values()
+	_grip = minf(_grip + dt, 1.0) if led else 0.0
+	var left := goal() - u
+	var want: float = SPEEDS[mini(pulls.size(), 4)] if led and _grip > 0.55 and held_up() == "" else 0.0
+	want = minf(want, sqrt(2.0 * 0.45 * maxf(0.0, left)) + 0.03)
+	if kitchen.host():
+		v = move_toward(v, want, dt * (0.75 if want > v else 2.2))
+	var step := minf(v * dt, maxf(0.0, left))
+	if not kitchen.host():
+		var e := _off * (1.0 - exp(-4.0 * dt))
+		_off -= e
+		step += e
+	elif left <= 0.001:
+		v = 0.0
+	u = clampf(u + step, _from, maxf(u, goal()))
+	if kitchen.host():
+		_told += dt
+		if _told > TELL and (v > 0.0 or pulls) and kitchen.linked() and multiplayer.get_peers():
+			_told = 0.0
+			_where.rpc(u, v, pulls)
+
+
+# ------------------------------------------------------------ every frame, asked for by Travel after the first cart has its place
+
+func follows(dt: float) -> void:
+	if not two():
+		return
+	_make()
+	_find_way()
+	_mind_second(dt)
+	var before := u
+	if hooked:
+		u = maxf(u, behind(t.s))                                # a rope only pulls
+		v = (u - before) / dt if dt > 0.0 else 0.0
+	elif not t.home():
+		_haul(dt)
+	var k := cart()
+	_held += dt
+	if _held > 0.35 and k.high < 1.0 and k.high > 0.0:         # nobody has it: it slides down to the next notch
+		k.high = move_toward(k.high, floorf(k.high * NOTCHES + 0.001) / NOTCHES, dt * 0.8)
+	if apart() != _shown:
+		if _shown:
+			_put_back()
+		_show(not _shown)
+	if _shown:
+		_place(dt)
+	_rope(dt)
+	_stand_in_the_way()
+	_say_what_next()
+	if v > 0.05 and not (hooked and t.v < 0.05):
+		_sounds(dt)
+
+
+## The food cart in its pieces, or whole as it is in the camp
+func _show(pieces: bool) -> void:
+	_shown = pieces
+	var k := cart()
+	var parts := k._parts.values()
+	for n: Node3D in t.journey._hidden:
+		n.visible = not pieces
+	for n: Node3D in k.cart.get_children():
+		n.visible = pieces or n == k._loops or n in k._poles
+	k._load.visible = false
+	for n: Node3D in k._lids.get_children():                 # its own slate and book are really there now
+		if n.has_meta("copy"):
+			n.visible = false
+	(k._parts.Wheel_Chocks as Node3D).visible = false
+	if _wedges.is_empty():
+		_split(k)
+	k._hull.process_mode = Node.PROCESS_MODE_INHERIT if pieces else Node.PROCESS_MODE_DISABLED
+	k._hull.collision_layer = 1 if pieces else 0
+	(k._hull.get_child(1) as CollisionShape3D).disabled = pieces
+	(k._hull.get_child(2) as CollisionShape3D).disabled = pieces
+	var many: int = (t.journey.land().get_node("Solid_Cart") as Node).get_child_count() if t.journey.land() else 0
+	for i in t.journey._asleep.size():                       # as long as it stands there its counter stays solid under what lies on it
+		if i >= many:
+			t.journey._asleep[i].disabled = pieces
+	if pieces:
+		if not _late:
+			k.cart.global_transform = KitchenComes.NEW
+		_signs.clear()
+		for n: Node in t.journey.signs():
+			if n is Node3D and n != t.journey.evening().rail:
+				_signs.append([n, (n as Node3D).global_transform, n.physics_interpolation_mode])
+		for h: Node3D in t.journey._hooks().slice(2):
+			_signs.append([h, h.global_transform, h.physics_interpolation_mode])
+		for r in _signs:
+			r[0].physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+
+
+## its two wedges are one mesh: each gets its own
+func _split(k: KitchenComes) -> void:
+	var from := k._parts.Wheel_Chocks as MeshInstance3D
+	for side: float in [-1.0, 1.0]:
+		var m := MeshInstance3D.new()
+		m.name = "Wedge_%s" % ("l" if side < 0.0 else "r")
+		m.mesh = _half(from.mesh, side, from.position.z)
+		m.material_override = from.material_override
+		m.layers = from.layers
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		from.get_parent().add_child(m)
+		_wedges.append(m)
+
+
+static func _half(from: Mesh, side: float, zero: float) -> ArrayMesh:
+	var m := ArrayMesh.new()
+	for i in from.get_surface_count():
+		var a := from.surface_get_arrays(i)
+		var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var keep := PackedInt32Array()
+		for n in range(0, ix.size(), 3):
+			if (at[ix[n]].z + at[ix[n + 1]].z + at[ix[n + 2]].z) / 3.0 * side + zero * side > 0.0:
+				keep.append_array([ix[n], ix[n + 1], ix[n + 2]])
+		a[Mesh.ARRAY_INDEX] = keep
+		if keep:
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
+
+
+## A wedge on its way from under the wheel to the eye at the back wall, in the food cart's model: +x is to its back. `side` -1 or 1
+func wedge_at(side: float, k: float) -> Transform3D:
+	var zero: Vector3 = (cart()._parts.Wheel_Chocks as Node3D).position
+	var ring := RING * Vector3(1, 1, side)
+	var eye: Vector3 = _eye(side)
+	var back := smoothstep(0.0, 0.45, k)                      # first straight out to the back,
+	var up := smoothstep(0.35, 0.85, k)                       # then up, and it hangs from its ring
+	var home := smoothstep(0.75, 1.0, k)
+	var turn := Basis(Vector3.BACK, PI * 0.5 * smoothstep(0.40, 0.90, k))
+	var p := Vector3(ring.x + 0.30 * back - (ring.x + 0.30 - eye.x - 0.012) * home, lerpf(ring.y, eye.y + 0.05 * sin(PI * home), up), lerpf(ring.z, eye.z, up))
+	return Transform3D(turn, p - turn * (ring - zero))
+
+
+const RING := Vector3(1.307, 0.050, 0.583)    # the ring at the back of a wedge, in the model
+
+
+func _eye(side: float) -> Vector3:
+	var e: Array = ThinCart.info().eyes[1 if side > 0.0 else 0]
+	return Vector3(e[0] + 0.03, e[1] - 0.02, e[2])
+
+
+## where a hand has the ring of a wedge now, in the world
+func ring_at(side: float) -> Vector3:
+	var zero: Vector3 = (cart()._parts.Wheel_Chocks as Node3D).position
+	return (cart().cart.get_node("Turned") as Node3D).global_transform * (wedge_at(side, out) * (RING * Vector3(1, 1, side) - zero))
+
+
+## the roof is as high as somebody has it, in the model's metres down
+func _down() -> float:
+	return float(ThinCart.info().sink) * (1.0 - cart().high)
+
+
+func _place(dt: float) -> void:
+	var k := cart()
+	if rolled():
+		_load_up()
+		var pose := way.bed(u, ahead(), after(), _land)
+		pose = KitchenComes.NEW.interpolate_with(pose, smoothstep(0.0, 0.8, u - _from))
+		_tilt.follow(Vector2(clampf(_pulled(dt) * -0.010, -0.02, 0.02), 0.0), dt)
+		var r: Vector2 = _tilt.now
+		k.cart.global_transform = pose * Transform3D(Basis(Vector3.BACK, r.x) * Basis(Vector3.RIGHT, r.y), Vector3.ZERO)
+		for n: String in k._parts:
+			if n.begins_with("Wheel_") and n != "Wheel_Chocks":
+				var w: Node3D = k._parts[n]
+				w.rotation.z = (u - _from) / float(ThinCart.info().pivots[n][1])
+	else:
+		_tilt.follow(Vector2.ZERO, dt)
+		k.cart.global_transform = KitchenComes.NEW * Transform3D(Basis(Vector3.BACK, _tilt.now.x) * Basis(Vector3.RIGHT, _tilt.now.y), Vector3.ZERO)
+	k.cart.reset_physics_interpolation()
+	var on_ := fposmod(k.high * NOTCHES, 1.0)
+	k._lids.position.y = -_down() + 0.018 * smoothstep(1.0, 0.97, on_) * smoothstep(0.80, 0.92, on_)      # up a little, or the tongues don't let go
+	(k._parts.Cart_Flags as Node3D).position.y = float(ThinCart.info().pivots.Cart_Flags[1]) - FLAGS * smoothstep(1.0, 0.4, k.high)
+	(k._hull.get_child(3) as Node3D).position.y = 1.75 + float(ThinCart.info().sink) * k.high
+	for n: String in k._parts:
+		if n.begins_with("Catch_"):
+			var on := fposmod(k.high * NOTCHES, 1.0)
+			(k._parts[n] as Node3D).rotation.z = KitchenComes.TIPS * smoothstep(0.02, 0.20, on) * (1.0 - smoothstep(0.80, 0.98, on)) * signf((k._parts[n] as Node3D).position.x)
+	for i in 2:
+		_wedges[i].transform = wedge_at(-1.0 if i == 0 else 1.0, out)
+	var moved := k.cart.global_transform * KitchenComes.NEW.affine_inverse()
+	var lids := moved * Transform3D(Basis(), Vector3.UP * k._lids.position.y)
+	for r in _signs:
+		if is_instance_valid(r[0]):
+			(r[0] as Node3D).global_transform = lids * (r[1] as Transform3D)
+	if _rides:
+		for r in _rides:
+			if is_instance_valid(r[0]):
+				(r[0] as Node3D).global_transform = moved * (r[1] as Transform3D)
+		var on_it := t.journey._pieces()
+		for piece: String in _pieces:
+			on_it.pose(piece, moved * (_pieces[piece] as Transform3D))
+		var kit := t.journey.kitten()
+		if kit:
+			kit.ride(moved)
+
+
+var _was_v := 0.0
+var _push := 0.0
+
+## how fast it gets faster, a little softer than it is
+func _pulled(dt: float) -> float:
+	if dt > 0.0:
+		_push = lerpf(_push, clampf((v - _was_v) / dt, -2.0, 2.0), 1.0 - exp(-6.0 * dt))
+	_was_v = v
+	return _push
+
+
+## Before it rolls: what lies on it, the rail with the slips and what stands fast on its counter go along from now on
+func _load_up() -> void:
+	if _table_at != null:
+		return
+	var back := Transform3D()
+	if _late:                                                # it was on the road already when we came: things are where they are now
+		var pose := way.bed(u, ahead(), after(), _land)
+		back = (KitchenComes.NEW.interpolate_with(pose, smoothstep(0.0, 0.8, u - _from)) * KitchenComes.NEW.affine_inverse()).affine_inverse()
+	_late = false
+	var table := kitchen.tables[0]
+	_table_at = table.at
+	table.at = Vector2(900, 900)                             # nobody runs into the counter that was there
+	for c in t.journey._asleep:
+		c.disabled = true
+	var on_it := t.journey._pieces()
+	_pieces.clear()
+	var with := {}
+	for piece: String in OnCart.ALL:
+		if on_it.here(piece) and _aboard((on_it.line(piece).at as Transform3D).origin):
+			var up := on_it.lift(piece)
+			_pieces[piece] = up.base
+			for it: Item in up.shelved:
+				with[it] = true
+			for n: Node3D in up.nodes:
+				with[n] = true
+	var rail := t.journey.evening().rail if t.journey.evening() else null
+	if rail:
+		_rides.append([rail, rail.global_transform, rail.physics_interpolation_mode])
+	for p in kitchen.who("counter_takes"):
+		for n: Node3D in p.counter_takes():
+			if not with.has(n) and _aboard(n.global_position):
+				_rides.append([n, n.global_transform, n.physics_interpolation_mode])
+	for r in _rides:
+		r[0].physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	for it in kitchen.items:
+		var parked := back * it.global_transform
+		if it is TravelGear or it is Hung or it is Haul or it is Trug and it.hooked or with.has(it) or not it.holders.is_empty() or not _aboard(parked.origin):
+			continue
+		_rides.append([it, parked, it.physics_interpolation_mode])
+		it.on_the_road = true
+		it.settle()
+
+
+static func _aboard(p: Vector3) -> bool:
+	return p.y > Kitchen.TOP - 0.08 and p.y < 2.3 and absf(p.x) < Kitchen.TABLE.x + 0.10 and absf(p.z) < Kitchen.TABLE.y + 0.12
+
+
+func _put_back() -> void:
+	for r in _signs + _rides:
+		if is_instance_valid(r[0]):
+			var n := r[0] as Node3D
+			n.global_transform = r[1]
+			n.physics_interpolation_mode = r[2]
+			if n is Item:
+				n.on_the_road = false
+				n.settle()
+			n.reset_physics_interpolation()
+	_signs.clear()
+	_rides.clear()
+	var on_it := t.journey._pieces()
+	for piece: String in _pieces:
+		on_it.pose(piece, _pieces[piece])
+		on_it.up.erase(piece)
+	_pieces.clear()
+	if _table_at != null:
+		kitchen.tables[0].at = _table_at
+		_table_at = null
+		for c in t.journey._asleep:
+			c.disabled = false
+		if t.journey.kitten():
+			t.journey.kitten().ride(null)
+
+
+# ------------------------------------------------------------ the rope
+
+func _rope(dt: float) -> void:
+	var k := cart()
+	var at := k.cart.global_transform if _shown else KitchenComes.NEW
+	var a := at * Vector3(TIP.x, TIP.y, -TIP.z)               # its left shaft
+	var b := at * TIP
+	var lead: Cook = null
+	for who: int in pulls:
+		if pulls[who] == 0:
+			lead = kitchen.cooks.get(who)
+	var used := hooked or lead != null and _grip > 0.12
+	_wound = move_toward(_wound, 0.0 if used else 1.0, dt / 0.45)
+	if used or _wound < 1.0:
+		var m := _apex.duplicate()
+		if hooked:
+			var hook := t.cart.global_transform * HOOK
+			var out_ := (hook - (a + b) * 0.5).normalized()      # round the pin
+			m = [hook + out_ * 0.014 - at.basis.z * 0.012, hook + out_ * 0.014 + at.basis.z * 0.012]
+		elif lead:
+			m = [lead.hands[1].shown * Vector3(0, -0.02, 0), lead.hands[0].shown * Vector3(0, -0.02, 0)]
+		var inv := at.affine_inverse()
+		for i in 2:
+			var to: Vector3 = inv * (m[i] as Vector3) if used else _apex[i]
+			_apex[i] = to if hooked or _apex[i] == Vector3.ZERO else (_apex[i] as Vector3).lerp(to, 1.0 - exp(-20.0 * dt))
+	var p := PackedVector3Array()
+	var m0: Vector3 = at * (_apex[0] as Vector3)
+	var m1: Vector3 = at * (_apex[1] as Vector3)
+	var each := maxf(0.05, (ROPE - m0.distance_to(m1)) * 0.5)
+	var open := Cords.bow(a, m0, each, 14) + Cords.bow(m1, b, each, 14)
+	var e := smoothstep(0.0, 1.0, _wound)
+	for i in open.size():
+		var w := i / float(open.size() - 1) * 3.0                # wound up: three times from shaft to shaft, round their ends
+		var n := mini(int(w), 2)
+		var f := w - n
+		var over := a.lerp(b, f if n % 2 == 0 else 1.0 - f) + at.basis.x * (0.022 * (n - 1)) + Vector3.DOWN * (0.05 + 0.02 * n) * 4.0 * f * (1.0 - f)
+		p.append(open[i].lerp(over, e) if e < 1.0 else over)
+	var ropes := [p]
+	for end: Vector3 in [a, b]:                               # and a knot of two turns round each end
+		var knot := PackedVector3Array()
+		for i in 17:
+			var g := TAU * i / 8.0
+			knot.append(end + (Vector3.UP * cos(g) + at.basis.z * sin(g)) * 0.040 + at.basis.x * (0.02 * i / 8.0 - 0.02))
+		ropes.append(knot)
+	_strand.show_ropes(at.origin, ropes)
+
+
+# ------------------------------------------------------------ the rest
+
+func _stand_in_the_way() -> void:
+	for b in _blocks:
+		kitchen.blocks.erase(b)
+	_blocks.clear()
+	if rolled():
+		for x: float in [-1.35, -0.68, 0.0, 0.68, 1.35]:
+			_block(cart().cart.global_transform * Vector3(x, 0, 0), KitchenComes.wide() + 0.18)
+	if _here:
+		for z: float in [-0.55, 0.05, 0.60]:
+			_block(horse().global_transform * Vector3(0, 0, z), 0.46)
+	kitchen.blocks.append_array(_blocks)
+
+
+func _block(p: Vector3, r: float) -> void:
+	_blocks.append(Vector3(p.x, p.z, r + 0.0001 * _blocks.size() + 0.00003))
+
+
+## one line whenever the next thing is something new
+func _say_what_next() -> void:
+	var next := 0
+	if t.place != "camp":
+		next = 6 if cart().high <= 0.0 else 7
+	elif hooked:
+		next = 5
+	elif not t.home() and t.s >= WAITS - 0.1 and not t.moving:
+		next = 4 if held_up() == "" else 3
+	elif t.loaded() and t.home():
+		next = 1 if cart().high > 0.0 or out < 1.0 else 2
+	if next == _hint:
+		return
+	var first := _hint < 0
+	_hint = next
+	var line: String = ["", "Let the straw roof down, and pull the wedges from its wheels.", "Now the horses. The second one has a bar on its back: draw it to the cart.", "Let the roof of the food cart down, and pull its wedges out.",
+		"Take the rope of the food cart, and pull it here.", "It is hooked on. Up on the bench!", "Lift the straw roof again.", ""][next]
+	if line and not first:
+		cart().say(line)
+
+
+func _sounds(dt: float) -> void:
+	var at := cart().cart.global_position
+	Sfx.hold("train_wheels", "barrow_roll", at + Vector3.UP * 0.2, 0.30 + 0.35 * minf(1.0, v / Travel.TROT), 2.4)
+	_clank -= dt * v
+	if _clank < 0.0:
+		_clank = randf_range(1.8, 4.5)
+		_tilt.speed += Vector2(randf_range(-0.03, 0.03), randf_range(-0.05, 0.05))
+		Sfx.play(["creak", "wood", "copper", "leather"].pick_random(), at + Vector3.UP * 0.8, 0.16, 0.9)
+
+
+# ------------------------------------------------------------ a late friend
+
+func pack() -> Dictionary:
+	return {out = out, bar = bar, tied = tied, hooked = hooked, u = u - _from, v = v, pulls = pulls.duplicate(), here = second_ready(), calls = _calls, high = cart().high} if two() else {}
+
+
+func unpack(w: Dictionary) -> void:
+	if not two() or not w.has("out"):
+		return
+	_make()
+	_find_way()
+	out = w.out
+	bar = w.bar
+	tied = w.tied
+	hooked = w.hooked
+	pulls = w.pulls.duplicate()
+	v = w.v
+	cart().high = w.high
+	_late = _table_at == null and w.u > 0.0005
+	u = _from + w.u
+	if w.here:
+		if not second_ready():
+			_stands_here(true)
+	elif _here and w.calls != 1:
+		_home()
+	traces.jump()
+	_wound = 0.0 if hooked else 1.0
