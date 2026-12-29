@@ -7,6 +7,7 @@ One folder of tools, one builder and one look for each land. Nothing here knows 
 | Builder of a land (Python, about 40 to 90 s) | `tools/art/lands/NAME.py`, writes `game/assets/lands/NAME/` |
 | Its colours, stuffs and hours | `game/lands/looks/NAME.gd` (no building needed after a change) |
 | Pictures of it | `game/tests/lands.tscn` |
+| Many lands side by side | `game/lands/country.gd, plot.gd`, `tools/art/lands/country.py`, see Countries |
 | Shared: the game's side | `game/lands/*.gd, *.gdshader` |
 | Shared: the tools | `tools/art/lands/landkit.py, landbuild.py, plants.py, clouds.py, tiles.py` |
 
@@ -62,20 +63,42 @@ sandstone 15, ironstone 16, layers 17, gravel 18, palm 19, bark 20, crackmud 21,
 ## Borders: how two lands meet
 
 `tools/art/lands/border.py` is a bench for it: 200 m from the snow into dark spruces, over cold gravel. Look at it with `see.sh build border` and
-`"hour 9.3; cross green 40 -150; cam 0 +1.65 200 0 +1.65 100 66; walk 20 95 395 1.9"`. What it showed:
+`"hour 9.3; cam 0 +1.65 200 0 +1.65 100 66; walk 20 900 1200 1.9"`. What it showed:
 
 - Light, air, sky and clouds: `land.lean("green", much)` turns them from this land's (0) into the neighbour's (1), at every hour. Nothing to prepare, it reads the other look. The air
-  changes first. What only one land has (its falling snow, its wind) is its own script's: let it end by `land.leans_much` in `before(now)`.
+  changes first. A country does this by itself, by where one stands (`light` in the builder). What only one land has (its falling snow, its wind) is its own script's: let it end by `land.leans_much` in `before(now)`.
 - The light must follow the ground. The green valley's sun on white snow is far too bright: snow has to be gone before the light has turned by a third.
 - Ground: one function `share(p)` says how much a spot belongs to the first land, never a straight line, and everything asks only that and its own noise. The ground table takes six stuffs
   (one everywhere, four by the picture, one where it is steep), so a border has room for two of each land and one that both have. Both must be in one pile of tiles.
 - Plants: tree by tree, each one wholly the one or the other, later than the ground, fewest in the middle. The same shape in two or three states (under snow, thawing, green) costs nothing in building.
-- Cost of the bench: 180k to 200k triangles and 60 to 90 draws. Both lands' plants stand in one view, so take the plainer ones there.
+- Cost of the bench on eight squares: 134k to 218k triangles and 73 to 111 draws, and that is a thick wood of both lands' trees. Take plainer shapes where two lands stand in one view.
 
-For one big map there is still missing: near and far table lie round (0, 0) and are 512 m and 4096 m wide (`NEAR_WIDE`, `FAR_WIDE` in light.gdshaderinc), so a second piece beside the first needs
-its own place in the shader and its own materials; the far land and the mountains on the horizon belong to the map and not to each land; nothing here makes sounds yet.
-`tests/lands_load.gd` measures how long a land takes: about 0.2 s of reading (may run beside the game), then 35 to 50 ms of putting up, which may not, and must be spread over several pictures or it
-is seen as a hitch. 36 MB of pictures. Measured on a computer without a graphics card, never on a phone.
+## Countries: many squares of land side by side, without a loading screen
+
+`Land.of(NAME)` gives a `Country` (`country.gd`) if the builder made one, or else a plain `Land`. Both are used the same way. A country is made of squares of 512 m (`plot.gd`): the square (x, z)
+goes from 512 x to 512 (x + 1). They come when one is 300 m from their edge (`come`) and go again at 430 m (`go`). One far land lies round them all and is always there: the ground to the horizon in
+two finenesses, single trees up to 480 m, clumps of them beyond. Where a square is up, the far land makes room, in the same frame. The light is asked from a picture that says which land a place belongs to.
+
+`tools/art/lands/country.py` builds one, and its first lines say how. `border.py` is the example: eight squares, two looks (`snow` and `border`), one way of 2 km through them.
+
+    see.sh build border;  see.sh look border OUT "hour 9; cam 0 +1.65 200 0 +1.65 100 66; shot a"
+    godot --headless -s res://tests/lands_walk.gd -- border 12 60       # walks the way: how long the land's work takes in every frame
+    godot --headless -s res://tests/lands_trees.gd -- border            # and whether a tree is missing or there twice where pieces meet
+
+Rules for a land that shall lie in one:
+
+- Everything is asked at places of the whole land (metres), never at places of a square, and what grows somewhere comes from `sow`, which gives the same places whoever asks. So neighbours agree.
+- At a seam both squares must show the same stuffs in the same tints, whatever their looks are called. The tables go on for 128 points over the edge, so that shade and softness are right there, too.
+- A paint with `everywhere = true` in the country's look is the far land's (`far`, `far_trees`), the same for every land. Its ground is only a colour with grain, made from what the squares show (`means()`).
+- Own shaders ask `in_near(at.xz)` and `in_far(at.xz)` (light.gdshaderinc) where they are in the pictures. `NEAR_WIDE` and `FAR_WIDE` are only right for a land that lies alone.
+- Trees near a square's far end need `ends=ENDS + 6` in their picture's crowd, or they stand there as single ones and as clumps.
+
+What it costs (computer without a graphics card, never tried on a phone): reading runs beside the game. Putting up a square is 45 to 60 small steps, the longest of them about 1 ms, and at most `long` (1.5 ms)
+of them in a frame. Sorting the crowds goes square by square. On a walk of 2 km at 12 to 24 m a second the land's own work was under 0.8 ms in half of all frames and under 2.9 ms in 99 of 100, the longest ones
+4 to 6 ms, once 13. Drawn with software at 160 x 90, frames in which a square came took 51 ms instead of 46, and none of the longest ones was among them. Each square takes 15 MB of graphics memory and 6 MB besides, and there are up to 6 at once. On the disk it is 10 MB, so many squares need smaller tables one day.
+
+Not there yet: water and its mirror, own scripts (falling snow, waterfalls), `lone` things and `wall`s in a square, and sounds. A square knows its ground, its shapes and its crowds.
+For one land that stands alone `tests/lands_load.gd` measures how long it takes: 0.2 s of reading, then 35 to 50 ms at once.
 
 ## What a view may cost
 
@@ -97,5 +120,10 @@ the kitchen too, so stay under that, and give every tree three finenesses: an of
 - A `sprite` sheet is cut into cells of 128 dots. Anything else needs `cells = Vector2(ACROSS, DOWN)` in the look, or the trees far away lose their tops.
 - A MultiMesh with no instances still counts its whole shape once, so `throng.gd` hides the empty ones. Numbers of triangles from before that are too high.
 - A tree made too plain too early turns into a smooth cone. Look at every fineness at the distance where it begins.
+- `strew(wide, ...)` with a width smaller than the table's used to pull everything towards the middle, up to 10 m at the rim, so plants stood on roads. Right since 2026-12-29: the tables are
+  as wide as NEAR or FAR. A land built before that gets other places when it is built anew; `over=` with the old width keeps the old ones (snow.py does, because Hassan said yes to those pictures).
+- How far a crowd's square reaches is worked out in `save` from the true size of its shapes. A big thing used to vanish when its foot lay behind one's back.
+- A shader line that begins with `else {` breaks this engine's include reader ("Unknown character #35"): write `} else {`.
+- The haze of the air lies on unshaded paints of others, too: far storms, birds and dust need `fog_disabled`.
 - A name of a class exists once in the whole game: `Crowd` was already taken, look with grep first.
 - In `tools/art/place` there are modules called kit and build. Give new files here other names.

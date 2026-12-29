@@ -25,7 +25,9 @@ void vertex() {
 	float gust = 0.5 + 0.5 * sin(TIME * 0.7 - dot(foot.xz, vec2(0.050, 0.031)));      // the wind comes in waves over the land
 	float t = TIME * 1.7 + foot.x * 0.9 + foot.z * 1.3;
 	at.xz += (vec2(sin(t + at.y), 0.7 * cos(t * 0.8 + at.x)) * 0.5 + vec2(0.9, 0.45) * gust) * sway * COLOR.g;
-	at.y -= up * smoothstep(gone * 0.75, gone, distance(foot, CAMERA_POSITION_WORLD)) * 1.05;
+	float ends = gone * (0.72 + 0.28 * fract(INSTANCE_CUSTOM.y * 7.31));      // each at its own distance and quickly: a tuft that is half sunk is only a few dots, and those may look like a cross
+	float sinks = smoothstep(ends - 1.2, ends, distance(foot, CAMERA_POSITION_WORLD));
+	at.y -= (up + 4.0 * step(0.45, sinks)) * sinks;
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
 	mine = mix(tint, other, INSTANCE_CUSTOM.x) * (0.80 + 0.40 * INSTANCE_CUSTOM.y);
 }

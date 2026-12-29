@@ -65,6 +65,7 @@ class Land:
         self.crowds, self.rows, self.many = [], [], 0
         self.told = dict(spots={}, crowds=self.crowds)
         self.tris = {}
+        self.big = {}                                            # how far each shape's furthest point lies from its foot
         self.hands, self.busy = ThreadPoolExecutor(4), []
 
     def file(self, f):
@@ -90,10 +91,14 @@ class Land:
             m[paint] = g.material(paint)
         g.add(name, v, n, np.zeros((len(v), 2)) if uv is None else uv, np.asarray(t, np.int64), m[paint], colours=np.ones((len(v), 4)) if c is None else c)
         self.tris[name] = len(t)
+        self.big[name] = float(np.linalg.norm(v, axis=1).max())
 
-    def ground(self, far, near, tol_far, tol_near, must_near=None, pieces=(8, 6)):
-        """both tables of heights as few triangles, cut into square pieces that can be left out one by one"""
-        for h, wide, tol, must, hole, name, k in ((near, NEAR, tol_near, must_near, None, 'near', pieces[0]), (far, FAR, tol_far, None, NEAR / 2, 'far', pieces[1])):
+    def ground(self, far, near, tol_far, tol_near, must_near=None, pieces=(8, 6), gone=None, gone_far=None):
+        """both tables of heights as few triangles, cut into square pieces that can be left out one by one. gone, gone_far: tables that are True where nobody can see
+        the ground (inside a cliff): no triangles there. Let the height of a cliff's upper edge go on under the rock, so that the jump lies in the hidden part"""
+        for h, wide, tol, must, hole, name, k, off in ((near, NEAR, tol_near, must_near, None, 'near', pieces[0], gone), (far, FAR, tol_far, None, NEAR / 2, 'far', pieces[1], gone_far)):
+            if off is not None:
+                tol = np.where(off, 1e4, tol)
             m = np.zeros((N, N), bool) if must is None else must.copy()
             if name == 'near':
                 m[[0, -1], ::8] = m[::8, 0] = m[::8, -1] = True
@@ -103,6 +108,8 @@ class Land:
             v, t = few(h, wide, tol, m, hole)
             gz, gx = np.gradient(h, wide / (N - 1))
             q = np.round((v[:, [0, 2]] / wide + .5) * (N - 1)).astype(int)
+            if off is not None:
+                t = t[~off[q[:, 1], q[:, 0]][t].all(1)]
             n = np.stack([-gx[q[:, 1], q[:, 0]], np.ones(len(v)), -gz[q[:, 1], q[:, 0]]], 1)
             n /= np.linalg.norm(n, axis=1, keepdims=True)
             c = ((v[t][:, :, [0, 2]].mean(1) / wide + .5) * k).astype(int).clip(0, k - 1)
@@ -133,9 +140,9 @@ class Land:
         for k, s in zip('ab', shade_pictures(near if top_near is None else top_near, NEAR, .5, near, mountains)):
             self.picture('shade_near_%s.png' % k, s)
 
-    def crowd(self, name, p, lods, until, size=1., yaw=None, lean=None, luck=None, sprite=None, paint=None, cell=32., seed=5, squash=1., rise=None):
+    def crowd(self, name, p, lods, until, size=1., yaw=None, lean=None, luck=None, sprite=None, paint=None, cell=32., seed=5, squash=1., rise=None, **more):
         """many of a kind. p: feet (n, 3), lods: for each fineness the names of its shapes, or 'sprite', until: metres each goes. sprite: its cell in the picture.
-        rise: how much its own x runs uphill, for walls that follow the ground"""
+        rise: how much its own x runs uphill, for walls that follow the ground. more: goes to throng.gd as it is"""
         g = np.random.default_rng(seed)
         n = len(p)
         if n == 0:
@@ -168,10 +175,10 @@ class Land:
         for a, b in zip(cut[:-1], cut[1:]):
             q = r[a:b, [3, 7, 11]]
             mid = (q.min(0) + q.max(0)) / 2
-            cells.append([*np.round(mid, 1).tolist(), round(float(np.linalg.norm(q - mid, axis=1).max() + size.max() * 2), 1), self.many + int(a), int(b - a)])
+            cells.append([*np.round(mid, 1).tolist(), round(float(np.linalg.norm(q - mid, axis=1).max()), 1), self.many + int(a), int(b - a)])
         self.rows.append(r)
         self.many += n
-        self.crowds.append(dict(name=name, lods=lods, until=until, paint=paint, cell=cell, cells=cells))
+        self.crowds.append(dict(name=name, lods=lods, until=until, paint=paint, cell=cell, cells=cells, **more))
 
     def lone(self, name, where, lods, until):
         """one big thing that gets plainer further away. where: its middle (x, y, z), lods: [[(v, n, t, paint, c[, uv]), ...], ...] in the land's own places"""
@@ -187,7 +194,17 @@ class Land:
         self.crowds[-1]['cells'][0][3] = round(reach, 1)
         self.crowds[-1]['cell'] = 0
 
+    def reaches(self, big):
+        """how far each square of a crowd reaches: its feet, and what stands on them. A hall must not go when its middle lies behind one's back"""
+        for c, r in zip(self.crowds, self.rows):
+            shapes = max([1.2 if n == 'sprite' else big[n] for l in c['lods'] for n in l] + [0])
+            scale = np.sqrt((r[:, [0, 1, 2]] ** 2 + r[:, [4, 5, 6]] ** 2 + r[:, [8, 9, 10]] ** 2).max(1))
+            for one in c['cells']:
+                a = one[4] - c['cells'][0][4]
+                one[3] = round(one[3] + .2 + shapes * float(scale[a:a + one[5]].max()), 1)
+
     def save(self, near):
+        self.reaches(self.big)
         near.astype(np.float32).tofile(self.file('heights.bin'))
         for b in self.busy:
             b.result()
@@ -199,7 +216,7 @@ class Land:
                 g.save(self.file(f))
                 if not os.path.exists(self.file(f) + '.import'):
                     open(self.file(f) + '.import', 'w').write(GLB_IMPORT)
-        print({k: v for k, v in self.tris.items() if not k.startswith(('near_', 'far_'))}, self.many, 'in crowds')
+        print({k: v for k, v in self.tris.items() if not k.startswith(('near_', 'far_', 'far0_', 'far1_'))}, self.many, 'in crowds')
 
 
 def wall(land, name, base, tops, push, green, first, paint='wall', wide=512., n=513, tol=lambda s, y: .8, far_v=1.32, dark=None):
