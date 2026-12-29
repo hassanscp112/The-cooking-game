@@ -57,12 +57,14 @@ func room(box: AABB) -> void:
 	stuff.custom_aabb = box
 
 
-## number `i` lies there and is rolled so far
-func put(i: int, at: Transform3D, w: Wrap, s: float, shown := 1.0) -> void:
+## number `i` lies there and is rolled so far. `lies`: 1 flat on the board .. 0 it hangs from the fingers that hold it at its stalk
+func put(i: int, at: Transform3D, w: Wrap, s: float, shown := 1.0, lies := 1.0) -> void:
 	if w.kind == "onion":                                    # the same, only smaller
 		at = at * Transform3D(Basis.from_scale(Vector3.ONE * w.scale()), Vector3.ZERO)
 	leaves.multimesh.set_instance_transform(i, at)
-	leaves.multimesh.set_instance_custom_data(i, w.numbers(s))
+	var so := w.numbers(s)
+	so.a = lies
+	leaves.multimesh.set_instance_custom_data(i, so)
 	leaves.multimesh.set_instance_color(i, w.looks())
 	var fat := w.numbers(s)
 	fat.g *= shown * (1.0 + 0.16 * w.burst)                # it swells out of the tear

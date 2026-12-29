@@ -65,23 +65,26 @@ func gives(place: Vector3) -> String:
 	return "leaf" if kind == "leaf_dish" else "rib" if kind == "rib_dish" else ""
 
 
+## The one that a hand takes next: how it lies there, in the world. A leaf's zero is its stalk, of all others it is the middle
+func next_one(what: String, see: Basis) -> Transform3D:
+	if what == "leaf":                                       # its stalk towards whoever takes it
+		return Transform3D(see, global_position + Vector3.UP * 0.052 + see.z * Wrap.LONG * 0.5)
+	if what == "rib":
+		return global_transform * Transform3D(Basis(Vector3.UP, -0.9), Vector3(0, 0.056, 0.0))
+	if what == "onion":
+		return Transform3D(see, global_transform * Vector3(-0.058, 0.085, -0.020) + see.z * 0.06)
+	return Transform3D(Basis(Vector3.UP, 0.4) * RollBoard.UPRIGHT, global_transform * Vector3(0.058, 0.085, 0.004))
+
+
 ## the same words for everybody, see DolmaStation.tell
 func does(what: String, a: Array, _who: int) -> void:
-	if what == "ribs" and kind == "rib_dish" and a.size() == 2 and a[0] is int and a[1] is int and kitchen.thing(a[0]) == null:
-		var rng := RandomNumberGenerator.new()
-		rng.seed = a[1]
-		var out: Array[Wrap] = []
-		var from: Array[Transform3D] = []
-		for i in 5:
-			var w := Wrap.new()
-			w.kind = "rib"
-			w.seed = rng.randf()
-			w.tight = 0.4
-			out.append(w)
-			from.append(Transform3D(Basis(Vector3.UP, rng.randf_range(-0.6, 0.6)), Vector3(rng.randf_range(-0.02, 0.02), rng.randf_range(0.0, 0.02), (i - 2) * 0.03)))
-		var it := kitchen.make("rolls", a[0], global_transform * Transform3D(Basis(), Vector3(0, 0.045, 0))) as Rolls
-		it.hold_these(out, from)
-		Sfx.play("slap", global_position, 0.35, 1.2)
+	if what == "rib" and kind == "rib_dish" and a.size() == 2 and a[0] is int and a[1] is float and is_finite(a[1]) and kitchen.thing(a[0]) == null:       # [number of the thing, its own]: the first of a handful
+		var w := Wrap.new()
+		w.kind = "rib"
+		w.seed = clampf(a[1], 0.0, 0.999)
+		w.tight = 0.4
+		var it := kitchen.make("rolls", a[0], next_one("rib", Basis()).translated(Vector3.DOWN * w.girth())) as Rolls
+		it.hold_these([w] as Array[Wrap])
 
 
 ## the same card for a smaller thing

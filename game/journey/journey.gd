@@ -11,7 +11,7 @@ const TAIL := "tail"                         # the back board of the cart, as a 
 const TAIL_AT := Vector2(-OpenCart.HALF.x - 0.38, OpenCart.EDGE - OpenCart.HALF.y)
 const AWAY := Vector3(200.0, -20.0, 0.0)     # what doesn't come along has to be somewhere
 const LAMPS := [Vector3(-OpenCart.HALF.x - 0.06, 1.93, 0.36), Vector3(OpenCart.HALF.x + 0.06, 1.93, 0.36)]      # on two poles at the front corners
-const GONE := [1, 2, 4, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 6011, 6012, 6013, 6014, 39861]      # the second pots and boards, cream, bread, nuts: they are for later
+const GONE := [1, 2, 4, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 6006, 6007, 6011, 6012, 6013, 6014, 39861]      # the second pots and boards, cream, bread, nuts, what doubles in the second rest: they are for later
 const FIXED := ["rest", "tray"]              # what stands fast on the open cart and goes where it goes: the rest with the knives, the tray with salt and spoon
 const TABLES := ["cutting", "stoves", "end_right"]
 const SLATE := Vector3(-OpenCart.HALF.x - 0.03, 1.30, 0.36)
@@ -311,17 +311,29 @@ func _lay(all: bool) -> void:
 		if p[1] in GONE or p[0] in ["carrot", "onion", "mushroom", "meat"]:
 			kitchen.remove_item(p[1])
 			kitchen._laid.erase(p)
-	for piece: String in ["pot", "pot_2", "rest", "rest_2"]:
+	var stand_ := {pot = Transform3D(Basis(), AWAY), pot_2 = Transform3D(Basis(), AWAY + Vector3(0, 0, 3)), rest_2 = Transform3D(Basis(), AWAY + Vector3(0, 0, 6)), rest = on_tail(-0.30, 0.10)}
+	for piece: String in stand_:
 		if counter.here(piece):
 			_firsts[piece] = counter.first(piece)
-			var to := on_tail(-0.30, 0.10) if piece == "rest" else Transform3D(Basis(), AWAY + Vector3(0, 0, {pot = 0.0, pot_2 = 3.0, rest_2 = 6.0}[piece]))
+			var to: Transform3D = stand_[piece]
 			counter.put(piece, to)
 			counter._first[piece] = to
 	_firsts.tray = counter.first("tray")                     # it stays where it is, but goes where the first cart goes
+	for id: int in [6004, 6005]:                             # and the two knives of the second rest lie in the first one now
+		var it := kitchen.thing(id)
+		if it:
+			it.home = ToolRest.home_of(it)
+			it.global_transform = it.home
+			it._goal = it.home
+			it.reset_physics_interpolation()
+			for p: Array in kitchen._laid:
+				if p[1] == id:
+					p[2] = it.home
 	for spot: String in TABLES:
 		kitchen.take_table(spot)
-	for l: Array in [[0, on_tail(0.20, -0.13, PI * 0.5)], [3, Transform3D(Places.on_counter("jug").basis, Vector3(0.31, 1.002, -0.16))], [6, Transform3D(Basis(), Vector3(1.14, 1.002, -0.02))],
-			[39860, Transform3D(Basis(), Vector3(0.70, 1.002, -0.275))]]:      # the jug stands between two who ride on the side, the tray behind them
+	for l: Array in [[0, on_tail(0.20, -0.13, PI * 0.5)], [3, Transform3D(Places.on_counter("jug").basis, Vector3(0.31, 1.002, -0.16))], [6, on_bed(1.14, -0.02, 0, 0.002)],
+			[39860, on_bed(0.70, -0.275, 0, 0.002)],      # the jug stands between two who ride on the side, the tray behind them
+			[29, on_bed(1.39, -0.25, 30, 0.002)], [31, on_bed(1.39, -0.25, 10, 0.042)], [30, on_bed(1.39, -0.05, 80, 0.002)], [7, on_bed(1.39, -0.05, 140, 0.042)]]:      # and the bowls in two piles at its end
 		var it := kitchen.thing(l[0])
 		if it == null:
 			continue
@@ -332,6 +344,11 @@ func _lay(all: bool) -> void:
 		if all:
 			it.global_transform = l[1]
 			it.reset_physics_interpolation()
+
+
+## a place on the bed of the cart
+static func on_bed(x: float, z: float, turn := 0.0, up := 0.0) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(x, OpenCart.TOP + up, z))
 
 
 ## a place on the back board: so far to the left of who works there, so far away from them
@@ -553,9 +570,14 @@ func put_aside(to: Transform3D, all: bool) -> void:
 	_look_in = 0.0
 
 
-## the knives of the second rest: they come with the kitchen cart
-func second_knives() -> Array[Item]:
-	return kitchen.items.filter(func(it: Item) -> bool: return ToolRest.belongs(it) and ToolRest._on(ToolRest._notch(it)) == 1)
+## all that lie in a rest say themselves where: the first ones on the storage, the others on the kitchen cart
+func _knives_home() -> void:
+	for it: Item in kitchen.items:
+		if ToolRest.belongs(it):
+			it.home = ToolRest.home_of(it)
+			for p: Array in kitchen._laid:
+				if p[1] == it.id:
+					p[2] = it.home
 
 
 ## rest and tray belong where the first cart stands now
@@ -617,22 +639,18 @@ func has_kitchen() -> void:
 		if _firsts.has(l[0]) and counter.here(l[0]):
 			counter.put(l[0], l[1])
 			counter._first[l[0]] = l[1]
-	for p: Array in _laid:
+	for p: Array in KitchenComes.brings(_laid):
 		var it := kitchen.thing(p[1])
-		if p[1] in KitchenComes.BRINGS and it == null:
+		if it == null:
 			it = kitchen.make(p[0], p[1], p[2])
-			kitchen._laid.append(p.duplicate())
-		if it and (it.home.origin.y > 0.9 or p[1] in KitchenComes.BRINGS):      # that is where it belongs from now on, wherever it lies
+			it.shelve(ToolRest.belongs(it))
+			kitchen._laid.append(p)
+		it.home = p[2]
+	for p: Array in _laid:                                   # bowls and jug belong on this counter from now on, wherever they lie. The first board stays with the storage: this cart has its own
+		var it := kitchen.thing(p[1])
+		if it and p[0] != "board" and it.home.origin.y > 0.9 and absf(p[2].origin.x) < Kitchen.TABLE.x and absf(p[2].origin.z) < Kitchen.TABLE.y:
 			it.home = p[2]
-	for it in second_knives():
-		if it.holders.is_empty() and it.global_position.x > AWAY.x * 0.5:
-			it.global_transform = ToolRest.home_of(it)
-			it.shelve(true)
-			it.reset_physics_interpolation()
-		it.home = ToolRest.home_of(it)
-		for p: Array in kitchen._laid:
-			if p[1] == it.id:
-				p[2] = it.home
+	_knives_home()
 	var e := evening()
 	if e and is_instance_valid(e.purse.jar):
 		e.purse.jar.home = Places.on_counter("jar")

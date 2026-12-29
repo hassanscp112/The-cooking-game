@@ -9,6 +9,7 @@ const OPEN := 0.35               # and this far opens it again
 const REACH := 0.055             # so near to the palm a thing has to be
 const PALM := Vector3(0, -0.020, -0.030)     # the skin in the middle of the palm
 const TIPS := [[Vector3(0, -0.018, -0.062), 0.012], [Vector3(0, -0.014, -0.092), 0.030]]      # what the fingers touch one can take too, but the palm comes first
+const RESTS := 0.080             # on a tray in your other hand nothing gives way: the hand already rests on it when the palm is still so far off
 const LATE := 0.15               # seconds: closed a moment too early it still catches
 const STICK := 0.20              # how slanted the controller itself lies in a fist, radians
 const BLADE := 0.72              # and a knife: its tip further forward, or the wrist would have to bend down
@@ -129,6 +130,10 @@ func frame(dt: float) -> void:
 			_hold(o, dt)
 		else:
 			_empty(o, dt)
+	for o in ones:
+		var tray := VrTray.of(o)
+		if tray:
+			VrTray.catch_loose(_cuts().heap, tray, _speed(o)[0])
 	_light()
 
 
@@ -136,6 +141,7 @@ func frame(dt: float) -> void:
 
 func _look(o: One) -> void:
 	var h := o.hand
+	var tray := VrTray.of(ones[1 - h.number])
 	var some := []                                             # [how near, thing, from where on the hand]
 	if not o.closed or o.since < LATE:
 		var p := o.at * PALM
@@ -153,11 +159,11 @@ func _look(o: One) -> void:
 				if e < d:
 					d = e
 					by = tip[0]
-			if d < REACH:
+			if d < (RESTS if tray and it.inside == tray else REACH):
 				some.append([d + maxf(0.0, (_there(it, from * by) - from * by).dot(from.basis.y)), it, by, d])      # what is behind the back of the hand comes last
 	some.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var best: Item = null
-	var least := REACH
+	var least := RESTS
 	for q: Array in some:
 		if _open(o, q[1], q[2]):
 			best = q[1]
@@ -182,7 +188,7 @@ func _open(o: One, it: Item, by: Vector3) -> bool:
 		return false
 	var skip := _not_in_the_way(o)
 	skip.append(it.get_rid())
-	if it.holders:                                             # from one hand into the other
+	if it.holders or it.inside and it.inside == ones[1 - o.hand.number].hand.held:      # from one hand into the other, or off the tray in the other
 		skip.append_array(ones[1 - o.hand.number].solid.walls())
 	return not o.solid.covered(at * _fits(o, it, at.affine_inverse() * o.at), skip)
 
@@ -274,7 +280,7 @@ func _take(o: One, it: Item) -> void:
 	var other := ones[1 - h.number]
 	var now := it.drawn()
 	o.racked = it.shelved
-	if other.hand.held == it and not it.card.has("two"):     # from one hand into the other
+	if other.hand.held == it and not (it.card.has("two") or it.card.has("left")):      # from one hand into the other
 		_k().release(other.hand)
 		other.way.clear()
 		other.begin = true
@@ -396,7 +402,10 @@ func _hold(o: One, dt: float) -> void:
 		_behind(o, want * h.grip)
 	var own := o.arm.hand(h, o.at, not h._bar.is_empty())
 	var thing := _shapes_of(it)
-	_dress(o, own + _placed(thing[0], back), _placed(thing[1], back) if thing[0] != thing[1] else [])
+	var met: Array = thing[1]
+	if it.card.has("left") and it.cargo:                       # the other hand doesn't go through what lies on the tray either
+		met = met + VrTray.shapes(it)
+	_dress(o, own + _placed(thing[0], back), _placed(met, back) if thing[0] != met else [])
 	h.aim = _go(o, want * h.grip, dt)
 	_remember(o, h.aim * back)
 	if it is Food:
@@ -806,7 +815,8 @@ func _leave(o: One) -> void:
 		rest.hand.grip = at.affine_inverse() * rest.at
 		rest.begin = true
 		o.begin = true
-		o.gave.assign([it.get_rid()])
+		o.gave.assign([it.get_rid()] + rest.solid.walls())      # the fingers that open are still round its handle: they push nothing away
+		rest.gave.assign(o.solid.walls())
 		rest.hand.use = rest.hand.grip
 		rest.hand._shift = 1.0
 		rest.gripped = rest.hand.grip
@@ -819,6 +829,13 @@ func _leave(o: One) -> void:
 	if v.length() > THROW and it.cargo.is_empty():
 		_k().toss(h, v.limit_length(11.0), (s[1] as Vector3).limit_length(14.0))
 		cook.source.buzz(h.number, 0.3)
+		return
+	var tray := VrTray.of(ones[1 - h.number])
+	if tray and VrTray.under(tray, it):
+		VrTray.lay(_cuts().heap, tray, h)
+		o.gave.append(ones[1 - h.number].solid.walls()[1])      # what glides to its place there meets the fingers that have just opened
+		cook.source.buzz(h.number, 0.2, 0.02)
+		cook.source.buzz(1 - h.number, 0.12, 0.02)
 		return
 	var at := it.global_transform
 	var placed := _home(it, at)

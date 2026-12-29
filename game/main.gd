@@ -480,8 +480,10 @@ func _hints() -> void:
 		way = f._job.motion()
 	hud.aim(what, not f.done.has(what), f.working(), way)
 	var see := f.over if f.state in [FlatHands.FREE, FlatHands.CARRY] and is_instance_valid(f.over) and f.over != f.hand().held else null
+	if what == "add":                                          # not the pot: what goes in next
+		see = f.tray.next
 	hud.named(Names.of(see) if Settings.now.names else "")
-	hud.hands(f.hand().held != null and f.state != FlatHands.TAKING, f.done, not f.hand().held is Haul)
+	hud.hands(f.hand().held != null and f.state != FlatHands.TAKING, f.done, not f.hand().held is Haul, what == "add" or f.tray.pot != null, what != "take")
 
 
 # ------------------------------------------------------------ measuring

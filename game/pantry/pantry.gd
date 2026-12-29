@@ -577,8 +577,21 @@ func unpack(w: Dictionary) -> void:
 		for i in mini(ids.size(), c.ids.size()):
 			c.ids[i] = int(ids[i])
 			var it := kitchen.thing(int(ids[i]))
+			var was := _other_shelf(c) * c.places[i]            # written down while its crate still stood on its other shelf: it comes along
+			if it and not it.shelved and it.global_position.distance_to(was.origin) < 0.02 and it.holders.is_empty():
+				it.global_transform = c.places[i]
+				it.home = c.places[i]
+				it.reset_physics_interpolation()
 			if it and it.global_position.distance_to(c.places[i].origin) < 0.02 and it.holders.is_empty():
 				it.shelve(true)
+
+
+## from where this crate stands to where it stands with its piece of the kitchen, or without it, see `needs`
+func _other_shelf(c: Crate) -> Transform3D:
+	var l: Dictionary = lines()[c.kind]
+	if c.needs == "" or not l.has("other"):
+		return Transform3D.IDENTITY
+	return (l if c.without else l.other).stands * c.transform.affine_inverse()
 
 
 ## Everything that came out of the crates goes back into them. Only the host is asked

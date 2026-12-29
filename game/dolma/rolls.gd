@@ -3,7 +3,7 @@ extends DolmaThing
 ## A handful of finished rolls, stuffed vegetables or ribs: they lie in a little heap in your hand, and wherever you put them.
 
 const MOST := 15
-const GATHER := 0.34             # seconds they take from the board into their heap
+const GATHER := 0.14             # seconds until the heap lies still again, when one was laid onto it or taken away
 
 var wraps: Array[Wrap] = []
 var view: WrapsView
@@ -31,7 +31,7 @@ func _dress() -> void:
 	_wide = 0.055
 
 
-## `from`: where each of them lies at first, seen from here
+## `from`: where each of them lay until now, seen from here
 func hold_these(what: Array[Wrap], from: Array[Transform3D] = []) -> void:
 	wraps = what
 	_from = from
@@ -51,18 +51,40 @@ func hold_these(what: Array[Wrap], from: Array[Transform3D] = []) -> void:
 	_fit()
 
 
-## `from`: as in hold_these
-func add(more: Array[Wrap], from: Array[Transform3D]) -> void:
+## one more is laid onto them, right out of a hand: `from` in the world
+func add(w: Wrap, from: Variant) -> void:
 	var was: Array[Transform3D] = []
 	for i in wraps.size():
 		was.append(place(i, wraps.size()))
-	was.append_array(from)
-	hold_these(wraps + more, was)
+	var all := wraps.duplicate()
+	all.append(w)
+	if from is Transform3D:
+		was.append(global_transform.affine_inverse() * (from as Transform3D).orthonormalized() * Transform3D(Basis(), Vector3(0, -w.girth(), 0)))
+	hold_these(all, was if was.size() == all.size() else [] as Array[Transform3D])
 
 
-## the first few of them go somewhere else
-func lose(many: int) -> void:
-	hold_these(wraps.slice(many))
+## the one that is taken next lies on top. Where it lies, seen from here: its middle
+func top_one() -> Transform3D:
+	var i := wraps.size() - 1
+	return place(i, wraps.size()) * Transform3D(Basis(), Vector3(0, wraps[i].girth(), 0))
+
+
+## the same words on every PC, see DolmaStation.tell
+func does(what: String, a: Array, who: int) -> void:
+	var carry := DolmaStation.at(kitchen).carry
+	match what:
+		"one":                                               # [hand]: takes the top one
+			if a.size() == 1 and a[0] is int and wraps:
+				var was: Array[Transform3D] = []
+				for i in wraps.size() - 1:
+					was.append(place(i, wraps.size()))
+				carry.takes(who, a[0], "wrap", wraps[-1], global_transform * top_one())
+				hold_these(wraps.slice(0, -1), was)
+		"more":                                              # [hand]: lays what it has onto them
+			if a.size() == 1 and a[0] is int and carry.wrap(who, a[0]) and wraps.size() < MOST:
+				var w := carry.wrap(who, a[0])
+				add(w, carry.gives(who, a[0]))
+				Sfx.play("roll" if w.kind != "rib" else "slap", global_position, 0.25, 1.2)
 
 
 func _fit() -> void:
@@ -123,7 +145,7 @@ func _process(dt: float) -> void:
 			var at := place(i, wraps.size())
 			if i < _from.size() and e < 1.0:
 				var a := _from[i]
-				at = Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(at.basis.get_rotation_quaternion(), e)), a.origin.lerp(at.origin, e) + Vector3.UP * 0.05 * sin(e * PI))
+				at = Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(at.basis.get_rotation_quaternion(), e)), a.origin.lerp(at.origin, e))
 			if wraps[i].rolled():
 				view.put(n, middled(at, wraps[i]), wraps[i], 1.0 + wraps[i].tight)
 				n += 1

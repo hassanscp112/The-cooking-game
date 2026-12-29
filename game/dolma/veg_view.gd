@@ -92,11 +92,25 @@ func room(box: AABB) -> void:
 	pieces.custom_aabb = box
 
 
-## number `i` lies there, x is its long way. `cap`: 0 on it .. 1 lying behind it. `full`: only for one that is just being filled
-func put(i: int, at: Transform3D, w: Wrap, cap := 0.0, full := -1.0) -> void:
+## number `i` lies there, x is its long way. `bare`: without its cap. `full`: only for one that is just being filled
+func put(i: int, at: Transform3D, w: Wrap, bare := false, full := -1.0) -> void:
 	pieces.multimesh.set_instance_transform(i, at)
-	pieces.multimesh.set_instance_custom_data(i, Color(cap, (full if full >= 0.0 else w.level()) if w.open > 0.5 else -1.0, KINDS.find(w.kind) + clampf(fposmod(w.seed, 1.0), 0.0, 0.99), minf(w.done, w.meat)))
+	pieces.multimesh.set_instance_custom_data(i, Color(1.0 if bare else 0.0, (full if full >= 0.0 else w.level()) if w.open > 0.5 else -1.0, KINDS.find(w.kind) + clampf(fposmod(w.seed, 1.0), 0.0, 0.99), minf(w.done, w.meat)))
 	pieces.multimesh.set_instance_color(i, w.looks())
+
+
+## only its cap, standing on its rim
+func cap(i: int, at: Transform3D, w: Wrap) -> void:
+	put(i, at, w)
+	var c := pieces.multimesh.get_instance_custom_data(i)
+	c.r = 2.0
+	c.g = 0.0
+	pieces.multimesh.set_instance_custom_data(i, c)
+
+
+## how far from its middle the cap begins
+static func rim(kind: String) -> float:
+	return SHAPES[kind][14][0]
 
 
 ## something that isn't stuffed: a bulb, the corer, what was cut out of a vegetable (`whose`)

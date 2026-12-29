@@ -67,6 +67,12 @@ func _led() -> void:
 	await look(Vector3(1.5, 1.7, 5.0), kc.cart.global_position + Vector3.UP * 1.0, "k2_waits")
 	await look(Vector3(12.0, 7.0, 3.0), kc.cart.global_position + Vector3(0, 0.5, 2.0), "k2_waits_above")
 	check("for 180 coins", e.gifts.left(0) == 180)
+	var out := []
+	for m: MeshInstance3D in kc._load.find_children("*", "MeshInstance3D", true, false):
+		var p_ := kc.cart.global_transform.affine_inverse() * m.global_transform * m.get_aabb().get_center()
+		if absf(p_.x) > 2.5 or absf(p_.z) > 1.3 or p_.y < 0.0 or p_.y > 2.6:
+			out.append([m.mesh.resource_name, p_])
+	check("and all it brings lies on it, nothing beside it", out.is_empty(), out)
 
 
 func kit() -> void:                                          # it is there already
@@ -353,8 +359,14 @@ func _cooks() -> void:
 	check("guests may come again", Journey.warm() and kc.stage == KitchenComes.DONE)
 	check("nothing hangs in the air", in_the_air().is_empty(), in_the_air())
 	check("the pot is on it", k.of("cauldron").size() >= 1 and k.thing(1) != null and k.thing(6011) != null)
+	var astray := KitchenComes.brings(j._laid).filter(func(q: Array) -> bool: return k.thing(q[1]) == null or k.thing(q[1]).global_position.distance_to(q[2].origin) > 0.03 or k.tables[0].gap(Vector2(q[2].origin.x, q[2].origin.z)) > 0.0)
+	check("all it brings lies on it", astray.is_empty(), astray.map(func(q: Array) -> Array: return [q[0], q[1], q[2].origin, k.thing(q[1]).global_position if k.thing(q[1]) else null]))
+	var fell := k.items.filter(func(it: Item) -> bool: return (it is Food or it.kind in ["lid", "board", "bowl", "jug", "knife", "cleaver", "long_knife", "salt_cellar"]) and it.global_position.y < 0.6 and it.global_position.y > -5.0)
+	check("and nothing lies on the ground", fell.is_empty(), fell.map(func(it: Item) -> Array: return [it.kind, it.id, it.global_position]))
+	var no_home := k.items.filter(func(it: Item) -> bool: return it.kind in ["board", "bowl", "jug", "knife", "cleaver", "long_knife"] and it.home.origin.y > 0.9 and k.table_at(Vector2(it.home.origin.x, it.home.origin.z)) == null)
+	check("and everything has a home on something", no_home.is_empty(), no_home.map(func(it: Item) -> Array: return [it.kind, it.id, it.home.origin]))
 	var knives := k.items.filter(func(it: Item) -> bool: return it.kind in ["knife", "cleaver"] and Vector2(it.global_position.x, it.global_position.z).length() < 1.6)
-	check("and knives of its own", knives.size() >= 2 and knives.all(func(it: Item) -> bool: return it.global_position.y > 1.0 and it.global_position.y < 1.15 and it.home.origin.distance_to(it.global_position) < 0.01), knives.map(func(it: Item) -> Array: return [it.kind, it.id, it.global_position, it.home.origin]))
+	check("and knives of its own", knives.size() == 3 and knives.all(func(it: Item) -> bool: return it.global_position.y > 1.0 and it.global_position.y < 1.15 and it.home.origin.distance_to(it.global_position) < 0.01), knives.map(func(it: Item) -> Array: return [it.kind, it.id, it.global_position, it.home.origin]))
 	await look(Vector3(-2.5, 2.2, 5.2), Vector3(0, 1.1, 0), "k13_front")
 	await look(Vector3(2.5, 2.3, -5.2), Vector3(-1.0, 1.0, 0), "k13_back")
 	await until(func() -> bool: return not kc.horse.walking(), 30.0)

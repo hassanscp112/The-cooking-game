@@ -14,6 +14,10 @@ func title() -> String:
 	return "pour"
 
 
+func on_tray() -> bool:
+	return true
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held == null or hit.is_empty() or held.card.has("spout") or Hollow.of(held) == null or not f.cook.kitchen.ask("pours", held):      # a teapot has its own way, see tea_pour.gd
 		return null

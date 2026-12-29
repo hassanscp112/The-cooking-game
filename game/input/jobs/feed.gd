@@ -20,7 +20,7 @@ func title() -> String:
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held == null or hit.is_empty() or not hit.collider is HorseBody:
 		return null
-	if held is GiantEnd or held.card.has("ends") or held.card.get("long", 0.0) > 0.5 or held.skin.mesh and held.skin.mesh.get_aabb().get_longest_axis_size() > TOO_LONG:       # nobody holds a fish as long as an arm into its hood, or a pole or a board
+	if held is GiantEnd or held.card.has("left") or held.card.get("long", 0.0) > 0.5 or held.skin.mesh and held.skin.mesh.get_aabb().get_longest_axis_size() > TOO_LONG:       # nobody holds a fish as long as an arm into its hood, or a pole or a board
 		return null
 	_horse = hit.collider.horse
 	return held

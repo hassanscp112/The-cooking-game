@@ -176,8 +176,9 @@ func with_knife() -> void:
 	if f.hand().held == null or f.hand().held.kind != "knife":
 		if f.hand().held:
 			k.release(f.hand())
-		var knife := thing("knife")
-		await stand(Places.stand("cutting").x, Places.stand("cutting").y, knife.global_position)
+		var at := Places.stand("cutting")
+		var knife := (k.get_node("Tools") as ToolRest).tool_of("knife", Vector3(at.x, 1.0, at.y))
+		await stand(at.x, at.y, knife.global_position)
 		await click()
 		await wait(1.0)
 	await at_fire(Vector2(-0.95, -1.44), r.hook.global_position + Vector3.DOWN * 0.35)

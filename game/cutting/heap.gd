@@ -53,9 +53,14 @@ static func takes(v: Item) -> bool:
 	return v != null and v.card.has("takes") and v.global_basis.y.y > 0.95
 
 
-## a pot or such a tray, that nobody has in their hands
+## a pot or such a tray, that nobody has in their hands. The tray in your own left hand too
 static func goal(v: Item) -> bool:
-	return v != null and (pot(v) or takes(v)) and v.holders.is_empty() and v.inside == null and v.carrier == null
+	return v != null and (pot(v) or takes(v)) and (v.holders.is_empty() or in_hand(v)) and v.inside == null and v.carrier == null
+
+
+## the tray that you carry in your left hand yourself: what goes onto it is in your hand from then on
+static func in_hand(v: Item) -> bool:
+	return v != null and v.card.has("left") and v.holders.size() == 1 and v.holders[0].cook == v.kitchen.my_cook()
 
 
 ## does this thing lie on that tray?
@@ -175,13 +180,16 @@ func _pile(base: Item) -> Pile:
 
 ## Onto the pile with it. False: there is no more room, or it isn't mine to take
 func add(base: Item, o: Food) -> bool:
-	if o == base or not (loose(o) or stub(o)) or base.cargo.size() >= MOST:
+	var off := o.inside if in_hand(o.inside) else null       # off the tray in your left hand
+	if o == base or not (loose(o) or stub(o) or off and bit(o)) or base.cargo.size() >= MOST:
 		return false
 	var p := _pile(base)
 	var room: float = ROOM.get(base.kind, HAND)
 	if p.full > 0.0 and p.full + o.volume() > room:
 		return false
 	p.full += o.volume()
+	if off:
+		off.cargo.erase(o)
 	o.set_boss(kitchen.me())
 	if o.ops and Mincer.last_of(o) < 2:                       # swept up, its chips don't stay in order
 		kitchen.get_node("Cuts").mincer.loosen([o] as Array[Food], 1.1)
@@ -198,6 +206,17 @@ func add(base: Item, o: Food) -> bool:
 	_new.get_or_add(base.id, []).append(o)
 	Sfx.play("soft", o.global_position, 0.22, _rng.randf_range(0.95, 1.25))
 	return true
+
+
+## how it lies on its flat side, turned the way it is turned now
+static func _flat_down(o: Item) -> Basis:
+	if not o is Food:
+		return Basis(Vector3.UP, o.global_rotation.y)
+	var f: Food = o
+	var up := f.global_basis * _axis(f._turn, f._half.min_axis_index())
+	up = -up if up.y < 0.0 else up
+	var axis := up.cross(Vector3.UP)
+	return (Basis(axis.normalized(), up.angle_to(Vector3.UP)) * f.global_basis).orthonormalized() if axis.length() > 0.001 else f.global_basis.orthonormalized()
 
 
 ## the lowest free place near the middle
@@ -281,6 +300,13 @@ func _raise(p: Pile, c: Vector2, half: Vector2, yaw: float, from: float, thick: 
 ## it leaves the pile from where it is, this fast. `into`: the pot it is meant for, or null
 func drop(o: Item, v: Vector3, into: Item) -> void:
 	var base := o.inside
+	if in_hand(into):                                          # nothing falls onto a tray that you hold: it lies there and goes with it
+		if base and piles.has(base.id):
+			piles[base.id].all.erase(o)
+		_hops.erase(o.id)
+		var p := o.global_position + v * 0.12
+		lay(into, o, seat_on(into, o, into.global_basis.inverse() * _flat_down(o), p))
+		return
 	if base:
 		base.cargo.erase(o)
 		if piles.has(base.id):
@@ -318,7 +344,7 @@ func _process(dt: float) -> void:
 		var s := smoothstep(0.0, 1.0, minf(1.0, h[2]))
 		o.seat = (h[0] as Transform3D).interpolate_with(h[1], s)
 		var base := o.inside if o.inside else o.carrier
-		o.seat.origin += base.global_basis.inverse() * Vector3.UP * 0.05 * 4.0 * s * (1.0 - s)
+		o.seat.origin += base.global_basis.inverse() * Vector3.UP * (float(h[3]) if h.size() > 3 else 0.05) * 4.0 * s * (1.0 - s)
 		if h[2] >= 1.0:
 			_hops.erase(id)
 	for id: int in piles.keys():
@@ -326,6 +352,68 @@ func _process(dt: float) -> void:
 		if not is_instance_valid(p.base) or p.base.holders.is_empty() or not p.base.mine() or p.base.cargo.is_empty():
 			_end(id)
 	_tell()
+
+
+## Onto the tray in your left hand, from where it is now to `seat` (seen from the tray). What lies in it comes along. `arc`: so high it goes over things
+func lay(tray: Item, o: Item, seat: Transform3D, with: Array[Item] = [], arc := 0.05) -> void:
+	var inv := tray.global_transform.affine_inverse()
+	var on := seat * (inv * o.global_transform).affine_inverse()
+	for q: Item in [o] + with:
+		var from := inv * q.global_transform
+		if q.inside:
+			q.inside.cargo.erase(q)
+		q.set_boss(kitchen.me())
+		tray.cargo.append(q)
+		q.inside = tray
+		q._slid = 0.0
+		q._slide = 0.0
+		q.seat = from
+		q.settle()
+		var to := (on * from).orthonormalized()
+		if from.origin.distance_to(to.origin) < 0.01:            # a hand has laid it there
+			q.seat = to
+		else:
+			_hops[q.id] = [from, to, 0.0, arc]
+		_new.get_or_add(tray.id, []).append(q)
+	Sfx.play("soft" if o is Food else o.card.sound, o.global_position, 0.25, _rng.randf_range(0.95, 1.2))
+
+
+## Where this thing lies on a tray, seen from the tray: turned like `b` (seen from it too), near to `p` (in the world), where the wood is free. Is there no
+## such place, then on top of what is lowest
+static func seat_on(tray: Item, o: Item, b: Basis, p: Vector3) -> Transform3D:
+	var t: Vector3 = tray.card.tray
+	var own := _box(o, Transform3D(b, Vector3.ZERO))
+	var there: Array[AABB] = []
+	for q in tray.cargo:
+		if q != o:
+			there.append(_box(q, q.seat).grow(-0.003))
+	var want := tray.global_transform.affine_inverse() * p
+	var c := own.get_center()
+	var room := Vector2(maxf(0.0, t.x - own.size.x * 0.5), maxf(0.0, t.z - own.size.z * 0.5))
+	var least := INF
+	var at := Vector2.ZERO
+	var high := 0.0
+	for k in 70:
+		var q := (Vector2(want.x, want.z) + Vector2.from_angle(k * 2.39996) * 0.024 * sqrt(k)).clamp(-room, room)
+		var y := t.y
+		for a in there:
+			if absf(a.get_center().x - q.x) < (a.size.x + own.size.x) * 0.5 and absf(a.get_center().z - q.y) < (a.size.z + own.size.z) * 0.5:
+				y = maxf(y, a.end.y)
+		var cost := (y - t.y) * 6.0 + q.distance_to(Vector2(want.x, want.z))
+		if cost < least:
+			least = cost
+			at = q
+			high = y
+	return Transform3D(b, Vector3(at.x - c.x, high - own.position.y + 0.0005, at.y - c.z))
+
+
+static func _box(o: Item, t: Transform3D) -> AABB:
+	if o is Food:                                             # its card tells how it grew, not what is left of it
+		var out := AABB(t * (o as Food)._pts[0], Vector3.ZERO)
+		for q: Vector3 in (o as Food)._pts:
+			out = out.expand(t * q)
+		return out
+	return t * o.skin.mesh.get_aabb() if o.skin and o.skin.mesh else t * AABB(Vector3(-0.03, 0, -0.03), Vector3(0.06, 0.05, 0.06))
 
 
 ## the knife is a knife again

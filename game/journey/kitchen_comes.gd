@@ -24,7 +24,7 @@ const STORE := Vector3(-5.80, 0, -1.70)      # where the first cart stands from 
 const STALL := Vector3(-8.40, 0, 0.95)       # and the second horse, beside ours
 const SPEEDS: Array[float] = [0.0, 1.15, 1.55, 1.85, 2.05]      # metres a second with so many cooks
 const TELL := 0.12
-const BRINGS: Array[int] = [1, 4, 8, 9, 10, 6011]      # what comes along: a pot and its lid, a basket with two loaves, a second board
+const BRINGS: Array[int] = [1, 8, 9, 10, 6011]         # what comes along: a pot, a basket with two loaves, a board
 const NEW := Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)      # it goes to -x, like in the endless game
 
 static var led := false                      # somebody else's horse stands at the road, or both carts are on their way: no other horse comes
@@ -296,26 +296,33 @@ func _build() -> void:
 	_load_up()
 
 
+## what comes along: [kind, number, where it lies on the counter]. In the endless game that board is on the cutting table, here it lies where the first one does there
+static func brings(laid: Array) -> Array[Array]:
+	var out: Array[Array] = []
+	for p: Array in laid:
+		if p[1] in BRINGS:
+			out.append([p[0], p[1], Places.on_counter("board") * Places.on_counter("board_2").affine_inverse() * p[2] if p[0] == "board" else p[2]])
+	return out + ToolRest.brought(Places.on_counter("rest"))
+
+
 ## what comes along on it, only to look at: the things themselves are there as soon as it stands
 func _load_up() -> void:
 	var soup := kitchen.get_node_or_null("Liquids") as Liquids
 	if soup and journey._firsts.has("pot"):
 		_copy(soup.embers.beds[0], journey._firsts.pot)
-	for p: Array in journey._laid:
-		if p[1] in BRINGS and kitchen.thing(p[1]) == null:
+	for p: Array in brings(journey._laid):
+		if kitchen.thing(p[1]) == null:
 			var it := kitchen.make(p[0], p[1], p[2])
 			_copy(it.skin, p[2])
 			if soup and p[0] == "pot":                          # its water is in it from the start
 				_water(soup, it, p[2])
 			kitchen.remove_item(p[1])
 	var counter := journey._pieces()
-	if counter.here("rest_2"):                               # its own knives, on their rest
+	if counter.here("rest_2"):                               # the rest under its knives
 		var rest := counter.line("rest_2")
 		var to := Places.on_counter("rest") * (rest.at as Transform3D).affine_inverse()
 		var node: Node3D = rest.body.get_parent()
 		_copy(node, to * node.global_transform)
-		for it in journey.second_knives():
-			_copy(it.skin, to * ToolRest.home_of(it))
 	var g := kitchen.get_node_or_null("Gather")
 	for i in range(2, journey._hung.size()):                 # two baskets on its posts
 		_copy(g.hooks[i], journey._hung[i - 2], _lids)

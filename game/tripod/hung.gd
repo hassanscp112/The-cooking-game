@@ -373,7 +373,7 @@ func _ladles(dt: float) -> Vector2:
 	for c: Cook in kitchen.cooks.values():
 		for h in c.hands:
 			var it := h.held
-			if it == null or it == self or it.card.has("ends"):   # a tray goes through its handle and touches nothing
+			if it == null or it == self:
 				continue
 			var p := it.global_position
 			var was: Vector3 = _was.get(it.id, p)
