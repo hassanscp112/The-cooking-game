@@ -25,7 +25,7 @@ ap.add_argument('stage')
 ap.add_argument('out')
 ap.add_argument('--res', type=int, default=2048)
 ap.add_argument('--quick', action='store_true', help='shapes only, no pictures')
-ap.add_argument('--cart', default='wide', help='wide or thin, see config.py')
+ap.add_argument('--cart', default='wide', help='wide, thin or slim, see config.py')
 ap.add_argument('--roof', default='', help='the roof the full cart was painted with, if it is not the one in config.py')
 a = ap.parse_args()
 config.use(a.cart)
@@ -43,10 +43,10 @@ MERGE = {
     'Cart_Roof': ('Roof_', 'Canopy_', 'Finial_'),
     'Wheel_Chocks': ('Wheel_Chock',),
 }
-if a.cart == 'thin':                    # it travels: roof, posts and shafts can move by themselves
+if a.cart != 'wide':                    # it travels: roof, posts and shafts can move by themselves
     MERGE = {'Cart_Body': ('Body_', 'Panel_', 'Undercarriage', 'Guard_'), 'Cart_Counter': ('Counter_Frame',), 'Cart_Posts': ('Post_',), 'Cart_Shafts': ('Push_',),
              'Cart_Roof': ('Roof_', 'Canopy_'), 'Cart_Flags': ('Finial_',), 'Wheel_Chocks': MERGE['Wheel_Chocks']}
-AT = {'Cart_Flags': (0, 0, phone_mesh.C['ridge_z']), 'Cart_Shafts': (-phone_mesh.C['body_x'], 0, .70), 'Cart_Roof': (0, 0, phone_mesh.C['post_top']), 'Cart_Posts': (0, 0, phone_mesh.C['counter_h'])} if a.cart == 'thin' else {}      # the point each turns or slides from
+AT = {'Cart_Flags': (0, 0, phone_mesh.C['ridge_z']), 'Cart_Shafts': (-phone_mesh.C['body_x'], 0, .70), 'Cart_Roof': (0, 0, phone_mesh.C['post_top']), 'Cart_Posts': (0, 0, phone_mesh.C['counter_h'])} if a.cart != 'wide' else {}      # the point each turns or slides from
 TWINS = {'Lantern_2': 'Lantern_1', 'Lantern_3': 'Lantern_1', 'Lantern_4': 'Lantern_1'}   # same shape, same paint
 # how sharp each piece is painted; faces are weighed again by where they look
 SHARP = {'Counter_Top': 1.75, 'Counter_Frame': 1.55, 'Post_': 1.15, 'Panel_': 1.35, 'Canopy_Top': .80, 'Canopy_Valance': .95, 'Canopy_Edge': 1.0, 'Canopy_Rods': .7, 'Roof_Frame': .62, 'Finial': .9,

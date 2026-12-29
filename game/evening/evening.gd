@@ -13,13 +13,17 @@ signal judged(n: int, dish: Dictionary, verdict: Dictionary)      # only on the 
 signal paid(coins: int)                                           # they are in the jar; everywhere
 signal pages_changed                                              # a new page, a new name, or another cart; everywhere
 
-const SPOTS := [0.06, 0.404, -0.628, 0.748, -0.284, 0.576, -0.456, 0.232, -0.80, -0.112]      # where slips stand in the rail, the best place first, the one behind the pot last; the second half only fills the gaps
+const ROW := [0.574, 0.230, 0.918, -0.114, -0.458, 0.402, 0.746, 0.058, -0.286, -0.63]      # where slips stand in the rail, the best place first, the one behind the pot last, those behind the jug before it; the second half only fills the gaps
+const ROW_THEN := [0.06, 0.404, -0.628, 0.748, -0.284, 0.576, -0.456, 0.232, -0.80, -0.112]      # the same on the old wide table of the checks
+static var SPOTS: Array:
+	get:
+		return ROW if Places.other.is_empty() else ROW_THEN
 static var SLIP_Z: float:                                         # the rail runs along the counter's front edge
 	get:
 		return Places.front("slips")
 static var RAIL: Vector3:
 	get:
-		return Vector3(-0.005, Kitchen.TOP, SLIP_Z - 0.047)
+		return Vector3(Places.front("rail"), Kitchen.TOP, SLIP_Z - 0.047)
 static var SERVE_Z: float:                                        # here one puts the bowls down, in front of the slips
 	get:
 		return Places.front("bowls")
@@ -529,7 +533,7 @@ func coins_place(n: int) -> Vector3:
 	var best := Vector3(x, Kitchen.TOP, SERVE_Z)
 	var least := INF
 	for o: Vector2 in [Vector2(0.17, 0.02), Vector2(-0.17, 0.02), Vector2(0.15, -0.04), Vector2(-0.15, -0.04), Vector2(0.27, 0.0), Vector2(-0.27, 0.0)]:
-		var p := Vector3(clampf(x + o.x, -1.5, 1.5), Kitchen.TOP, SERVE_Z + o.y)
+		var p := Vector3(clampf(x + o.x, 0.22 - Kitchen.TABLE.x, Kitchen.TABLE.x - 0.22), Kitchen.TOP, SERVE_Z + o.y)
 		var cost := o.length()
 		for it in kitchen.items:
 			var q := it.global_position

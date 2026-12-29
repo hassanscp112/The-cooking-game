@@ -24,6 +24,7 @@ const AGAIN := 22.0              # how quickly a hand that was held up comes bac
 const TILTS := 0.21              # radians
 const LOST := 0.26               # metres: held up further away than this,
 const LONG := 0.30               # for so many seconds, it looks for another way
+const SUNK := Vector2(0.008, 0.08)      # so does one that is stuck so deep in something for so long
 const LEANS := Vector2(0.02, 0.07)      # metres: an open hand rests on a thing, and only pushes it away when yours goes on so much further
 
 class One:
@@ -36,6 +37,7 @@ class One:
 	var gripped := Transform3D()     # how it held its thing last time, in the space of that
 	var goal := Transform3D()        # where what it holds wants to be
 	var held_up := 0.0               # seconds
+	var sunk := 0.0                  # seconds
 	var solid: VrSolid
 	var arm: VrArm
 	var begin := false               # it holds something else than a moment ago
@@ -461,7 +463,8 @@ func _go(o: One, to: Transform3D, dt: float, push := 1.0) -> Transform3D:
 	o.at = o.solid.go(_wish(o, to, dt), skip, dt, push)
 	_feel(o)
 	o.held_up = o.held_up + dt if o.at.origin.distance_to(to.origin) > LOST else 0.0
-	if o.held_up > LONG:
+	o.sunk = o.sunk + dt if o.solid.sunk > SUNK.x else 0.0
+	if o.held_up > LONG or o.sunk > SUNK.y:
 		_another_way(o, to, skip, dt)
 	_behind(o, to)
 	return o.at
@@ -469,8 +472,10 @@ func _go(o: One, to: Transform3D, dt: float, push := 1.0) -> Transform3D:
 
 ## Your own hand is somewhere else altogether, under the table, behind a post: then this one goes there again from your chest
 func _another_way(o: One, to: Transform3D, skip: Array[RID], dt: float) -> void:
-	o.held_up = LONG - 0.20
+	o.held_up = minf(o.held_up, LONG - 0.20)
 	var was := o.solid.at
+	var enough := 1.0 if o.sunk > SUNK.y else 0.5
+	o.sunk = 0.0
 	for from: Vector3 in [Vector3(o.hand.side * 0.16, -0.36, -0.20), Vector3(o.hand.side * 0.20, -0.20, -0.30), Vector3(o.hand.side * 0.30, -0.50, 0.0)]:
 		var chest := Transform3D(to.basis, cook.head + cook.facing() * from)
 		if not o.solid.fits(chest, skip):
@@ -478,7 +483,7 @@ func _another_way(o: One, to: Transform3D, skip: Array[RID], dt: float) -> void:
 		o.solid.jump(chest)
 		for i in 4:
 			o.solid.go(to, skip, dt)
-		if o.solid.at.origin.distance_to(to.origin) < was.origin.distance_to(to.origin) * 0.5:
+		if o.solid.sunk < VrSolid.DEEP and o.solid.at.origin.distance_to(to.origin) < was.origin.distance_to(to.origin) * enough:
 			o.at = o.solid.at
 			o.held_up = 0.0
 			o.arm.start_anew()
