@@ -20,6 +20,7 @@ Looked at from: the valley of Lauterbrunnen in Switzerland. Only a look, not a p
 - Leaves and grass write 7 into the stencil and the ink leaves them out. A new plant with fine leaves needs the same line.
 - Clouds hang 90 m before their wall and face the eye fully. Lying in the wall every groove cuts them, upright they become streaks from below.
 - Trees are whole until about 60 m, then pictures. Both are one crowd (`[whole, plainer, 'sprite']`): in two crowds the squares differ and a tree is gone for some metres in between. `tall` in places.json says how big each kind's picture is. Where the picture takes over it has the whole tree's light (`close` in `tree.gdshader`). Boulders and laid walls have three finenesses.
+- The ground under a crown counts as open to the sky in the shared pictures, which gives pale rings under trees that stand alone; `under_` in green.py darkens it.
 - White flowers are tufts on rays (`parsley`). The shared umbel becomes a white bar in the small picture.
 
 ## Edges

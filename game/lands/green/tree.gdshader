@@ -57,6 +57,6 @@ void fragment() {
 	float side = dot(face, sun_to);
 	float through = pow(max(dot(normalize(at - eye), sun_to), 0.0), 2.0) * (1.0 - 0.7 * luck.z) * 0.8 * close;
 	vec3 sunny = mix(vec3(clamp(mix(side * 0.75 + 0.25, side * 0.55 + 0.45, close), 0.0, 1.0)), vec3(1.25, 1.15, 0.55), through);
-	col *= (from_sky(face) * open + sun_light * free * sunny * mix(0.6, 1.0, open)) * (1.0 + close * mix(0.62, 0.30, luck.z));
+	col *= (from_sky(face) * open + sun_light * free * sunny * mix(0.6, 1.0, open)) * (1.0 + close * mix(0.32, 0.25, luck.z));
 	ALBEDO = through_air(col, at, eye);
 }

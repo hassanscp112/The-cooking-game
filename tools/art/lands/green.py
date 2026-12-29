@@ -523,6 +523,7 @@ say('things')
 
 # ------------------------------------------------------------ and write it all
 top_near = near.copy()
+crowned = top_near.copy()
 stamp(top_near, near, NEAR, places, size * sizes[kind] * .93, size * sizes[kind] * np.array([.86, .80, .72, .30, .34])[kind])
 stamp(top_near, near, NEAR, wp, np.full(len(wp), 1.1), np.full(len(wp), 2.2))
 stamp(top_near, near, NEAR, bp, np.full(len(bp), 1.4), np.full(len(bp), 2.2))
@@ -537,7 +538,8 @@ tol = .015 * dist * np.where((e > 15) & (e < 70), 4, 1) * np.where(ndimage.minim
 near_tol = np.clip(.045 + .003 * np.maximum(d - 3, 0), .045, .12) * (1 + 3 * step(-60, -20, near_e))      # grass and feet stand on the table, not on the triangles
 land.ground(np.where(hidden, floor_ - 3, far), np.where(near_e > 33, finer(floor_) - 1, near), tol, near_tol * np.where(near_e > 36, 60, 1), pieces=(5, 6))
 say('triangles', land.tris['near'], land.tris['far'])
-land.pictures(far, near, lies_far, lies_near, top_far, np.where(near_e > 14, np.maximum(top_near, finer(small)), top_near), dark_near=1 + .7 * wood_near)
+under_ = ndimage.gaussian_filter((top_near > crowned + 2).astype(float), 5) * (1 - .8 * wood_near)      # under a tree that stands alone it is darker, not lighter
+land.pictures(far, near, lies_far, lies_near, top_far, np.where(near_e > 14, np.maximum(top_near, finer(small)), top_near), dark_near=(1 + .7 * wood_near) * (1 - .48 * under_))
 say('shade')
 clouds.puffs(land.file('puffs.png'), low=1300, high=2700, cover=.55, long=2300, flat=.9, seed=34, dense=.007)
 land.png_import('puffs.png')

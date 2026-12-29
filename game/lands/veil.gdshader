@@ -29,6 +29,12 @@ void vertex() {
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
 }
 
+float cloud_free(vec3 p) {                                    // the shade of the walls creeps softly over a cloud, without the edge it has on the ground
+	vec2 q = p.xz / FAR_WIDE + 0.5;
+	float s = dot(textureLod(shade_far_a, q, 0.0), hours_a) + dot(textureLod(shade_far_b, q, 0.0), hours_b);
+	return 1.0 - smoothstep(-45.0, 45.0, s * s * SHADE_MOST - p.y);
+}
+
 void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
 	float r = dot(q, q);
@@ -52,7 +58,7 @@ void fragment() {
 	}
 	vec3 look = (at - eye) / far;
 	float to_sun = max(dot(look, sun_to), 0.0);
-	float free = sun_free(at, 30.0 * (1.0 - mine.z) + 2.0);
+	float free = mine.z > 0.5 ? sun_free(at, 2.0) : cloud_free(at);
 	vec3 col = sky_up * 0.82 + sun_light * free * (0.20 + 0.28 * (n - 0.4) * 2.0 * clamp(q.y * -0.5 + 0.6, 0.0, 1.0) + 0.5 * pow(to_sun, 6.0));
 	col = min(col, vec3(0.92));
 	if (mine.z > 0.5) {
