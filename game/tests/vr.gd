@@ -147,6 +147,13 @@ func _mad(secs: float, seed_: int, every: float) -> void:
 				print("mad%d_%02d hand %d: at %.2v wrist %.2v elbow %.2v shoulder %.2v, holds %s, still in %d%s" % [seed_, count, o.hand.number, o.at.origin, w, o.arm.elbow, main.me.shoulder(o.hand.side), o.hand.held.name if o.hand.held else "-", o.solid.free.size(), " the other hand" if main.me.work.ones[1 - o.hand.number].solid.walls()[1] in o.solid.free else ""])
 
 
+## where a hand takes this thing most easily from here
+func _easy(it: Item, side: float) -> Transform3D:
+	var p := it.global_position
+	var shoulder: Vector3 = main.me.shoulder(side)
+	return it.drawn() * it.easy_grip(side, it.drawn().affine_inverse() * (p + Vector3(0, 0.12, 0) + (shoulder - p).normalized() * 0.1), it.drawn().basis.inverse() * (shoulder - p).normalized())
+
+
 ## Each hand comes from above to every loose thing between two corners of the floor (the way real hands do, so it can be stopped on the way), takes it up by 25 cm,
 ## and everything goes back. Prints what it couldn't take, what it took instead, and what it pushed away
 func _reach(lo: Vector2, hi: Vector2) -> void:
@@ -167,8 +174,7 @@ func _reach(lo: Vector2, hi: Vector2) -> void:
 			var p := it.global_position
 			src.head = main.me.room.affine_inverse() * Transform3D(facing * Basis(Vector3.RIGHT, -0.75), Vector3(p.x, 1.6, p.z) + facing * Vector3(-side * 0.18, 0, maxf(0.35, (facing.inverse() * (Vector3(_edge.x, 0, _edge.y) - p)).z + 0.15)))
 			await get_tree().process_frame
-			var shoulder: Vector3 = main.me.shoulder(side)
-			var g: Transform3D = it.drawn() * it.easy_grip(side, it.drawn().affine_inverse() * (p + Vector3(0, 0.12, 0) + (shoulder - p).normalized() * 0.1), it.drawn().basis.inverse() * (shoulder - p).normalized())
+			var g := _easy(it, side)
 			var by := VrHands.hand_of(Transform3D(), side)
 			var to := g * by.affine_inverse()
 			_put(1 - n, main.me.rest_up(-side) * by.affine_inverse())
@@ -263,6 +269,21 @@ func _do(w: PackedStringArray) -> void:
 			await _move(int(w[1]), grip(v.call(2), d.call(5), d.call(8)), float(w[11]) if w.size() > 11 else 0.3)
 		"at":
 			await _move(int(w[1]), grip(_thing(w[2]).global_position + d.call(3), d.call(6), d.call(9)), float(w[12]) if w.size() > 12 else 0.3)
+		"grab":                                                  # hand N takes the thing ID from above, where that is easiest, and lifts it
+			var n := int(w[1])
+			var side: float = main.me.hands[n].side
+			var on := _easy(_thing(w[2]), side) * VrHands.hand_of(Transform3D(), side).affine_inverse()
+			await _move(n, on.translated(Vector3(0, 0.30, 0)), 0.4)
+			await _move(n, on, 0.4)
+			src.sides[n].closed = 1.0
+			await get_tree().create_timer(0.25).timeout
+			await _move(n, on.translated(Vector3(0, 0.25, 0)), 0.4)
+		"bring":                                                 # hand N moves until what it holds is at X Y Z, in S seconds
+			var it: Item = main.me.hands[int(w[1])].held
+			if it:
+				await _move(int(w[1]), _now(int(w[1])).translated((v.call(2) as Vector3) - it.global_position), float(w[5]))
+				await get_tree().create_timer(0.15).timeout
+				print("BRING %s: it is %.1f cm away from there, the arm is %.0f cm from the shoulder on" % [it.name, it.global_position.distance_to(v.call(2)) * 100.0, main.me.shoulder(main.me.hands[int(w[1])].side).distance_to(_now(int(w[1])).origin) * 100.0])
 		"to":
 			await _move(int(w[1]), Transform3D(_now(int(w[1])).basis, v.call(2)), float(w[5]) if w.size() > 5 else 0.3)
 		"by":

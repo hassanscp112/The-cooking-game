@@ -306,6 +306,7 @@ func _shove(it: Item, way: Vector3, far: float, push: float, speed: Vector3, row
 		return false
 	_spent[it.id] = float(_spent.get(it.id, 0.0)) + go_.length()
 	it.global_transform.origin += go_
+	it.force_update_transform()                                # the physics hears of it now and not only after this frame: what comes next meets it where it is
 	it.reset_physics_interpolation()
 	it.sleeping = false
 	it.quiet = 0.0
