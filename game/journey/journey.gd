@@ -789,7 +789,6 @@ func _do_cover(_who: int, much: float) -> void:
 		_raise()
 		Sfx.play("whoosh", Vector3(0, 1.8, 0), 0.7, 0.9)
 		Sfx.play("puff", Vector3(0, 1.8, 0), 0.8)
-		fire._dust(Vector3(0, 2.0, OpenCart.PARKED.origin.z - (JourneyRoof.BENT + 0.08) * hung), 30, 1.4)
 		Sfx.buzz(50)
 		_ready_yet()
 
