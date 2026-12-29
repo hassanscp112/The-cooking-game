@@ -52,6 +52,8 @@ var purse := Purse.new()
 var gifts := Gifts.new()
 var cozy := Cozy.new()
 var side := SidePot.new()                                         # the pot over the campfire, where everybody helps itself
+var rail: Node3D                                                  # holds the slips
+var _strip := Rect2()                                             # and here nothing else is laid down
 var dark := false                                                 # somebody put the lanterns out, and the night flies by
 var dims := 0.0                                                   # a hand is just turning the flame down; it says so in every frame
 var _seen := {}                                                   # travelers whose words we listen to
@@ -68,11 +70,11 @@ func _ready() -> void:
 	papers.evening = self
 	papers.name = "Papers"
 	add_child(papers)
-	var rail := Paint.part(Papers.MODEL, "Rail")
+	rail = Paint.part(Papers.MODEL, "Rail")
+	rail.name = "Rail"
 	rail.material_override = Paint.mat("res://evening/art/rail.png")
-	rail.position = RAIL
 	add_child(rail)
-	kitchen.strips.append(Rect2(RAIL.x - 0.89, RAIL.z - 0.018, 1.78, 0.075))
+	hang_rail()
 	purse.kitchen = kitchen
 	purse.jar = kitchen.make("jar", JAR_ID, Places.on_counter("jar"))      # its tag towards the middle, where the cooks are
 	purse.name = "Purse"
@@ -94,6 +96,15 @@ func _ready() -> void:
 	var day := kitchen.get_node_or_null("Day")
 	if day:
 		day.dawned.connect(_on_dawn)
+
+
+## along the front edge of whatever is the counter now, see Places.edge
+func hang_rail() -> void:
+	kitchen.strips.erase(_strip)
+	_strip = Rect2(RAIL.x - 0.89, RAIL.z - 0.018, 1.78, 0.075)
+	kitchen.strips.append(_strip)
+	rail.position = RAIL
+	rail.reset_physics_interpolation()
 
 
 func guests() -> Guests:

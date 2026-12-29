@@ -116,6 +116,7 @@ func unpack(w: Dictionary) -> void:
 
 func _dress() -> void:
 	on = true
+	_front(OpenCart.EDGE)
 	var t := kitchen.tables[0]
 	t.at = Vector2(OpenCart.PARKED.origin.x, OpenCart.PARKED.origin.z)
 	t.half = OpenCart.HALF
@@ -190,6 +191,7 @@ func _dress() -> void:
 func _undress() -> void:
 	carry(Transform3D.IDENTITY)
 	on = false
+	_front(INF)
 	fire.leave()
 	fire.clear()
 	remove_child(fire)
@@ -236,6 +238,13 @@ func _undress() -> void:
 	for i: Array in e._fresh.get("items", []) if e else []:
 		if kitchen.thing(i[0]):
 			kitchen.thing(i[0]).home = i[5]
+
+
+## Where the counter ends towards the travelers: there the rail with their slips is. INF: the food cart is the counter
+func _front(edge: float) -> void:
+	Places.edge = edge
+	if evening():
+		evening().hang_rail()
 
 
 func _light(at: Array) -> void:
@@ -442,7 +451,7 @@ var _rides: Array[Array] = []                # [node, where it is when parked]
 ## `pose`: where the things are already when we first hear of them (`late`: we came while it was on the road)
 func _riders(pose: Transform3D) -> Array[Array]:
 	var out: Array[Array] = []
-	var all: Array[Node] = [cart, _body, _poles, _roof, kitchen.get_node_or_null("Slate")]
+	var all: Array[Node] = [cart, _body, _poles, _roof, kitchen.get_node_or_null("Slate"), evening().rail if evening() else null]
 	for n in kitchen.find_children("*", "HungBook", true, false):
 		all.append(n)
 	var here := land()

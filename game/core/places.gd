@@ -216,7 +216,13 @@ const FRONT := {served = -0.02, bowls = 0.20, slips = 0.595, before = 0.96, rail
 
 
 static func front(what: String) -> float:
+	if what == "slips" and edge < INF:
+		return edge - 0.005
 	return other.front.get(what, FRONT[what]) if other.has("front") else FRONT[what]
+
+
+## Where the counter ends towards the travelers when it isn't the food cart that stands in the middle, see journey/. Then call Evening.hang_rail()
+static var edge := INF
 
 
 ## does nothing of the kitchen stand here, bought or not yet? `round`: with so much room about it
