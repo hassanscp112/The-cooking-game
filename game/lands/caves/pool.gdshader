@@ -13,10 +13,12 @@ uniform vec4 drops[10];                                       // x, z, after how
 uniform sampler2D grit : filter_linear_mipmap, repeat_enable;
 varying vec3 at;
 varying vec3 got;
+varying float deep;
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	got = air_light(at + vec3(0.0, 1.5, 0.0));
+	deep = COLOR.g;
 }
 
 void fragment() {
@@ -55,4 +57,10 @@ void fragment() {
 	float ring = clamp(crest * 0.5, 0.0, 1.0) * smoothstep(40.0, 8.0, far);
 	ALBEDO = mix(shine, lit(got, vec3(0.0, 1.0, 0.0)) * vec3(0.62, 0.80, 0.80), ring * 0.4);
 	ALPHA = clamp(much + ring * 0.35 + s, 0.0, 1.0);
+	if (takes < 0.5) {                                         // the ground below a basin does not know that it lies under water, so the sheet brings the blue along
+		vec3 blue = (lit(got, vec3(0.0, 1.0, 0.0)) + sun_light * sun_in(at) * 0.5) * mix(vec3(0.50, 0.66, 0.60), vec3(0.17, 0.42, 0.40), smoothstep(0.15, 0.9, deep));
+		float thick = smoothstep(0.0, 0.10, deep) * mix(0.30, 0.66, deep);
+		ALBEDO = mix(blue, ALBEDO, clamp(much * 0.75 + s, 0.0, 1.0));
+		ALPHA = max(thick, ALPHA * 0.8 * smoothstep(0.0, 0.05, deep));
+	}
 }

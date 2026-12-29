@@ -102,7 +102,7 @@ both = outer[t].sum(1) >= 2
 keep = ~both | (ring[t].max(1) > 0)
 ins, outs = t[~both], t[both & keep]
 say('skin', len(ins), len(outs))
-walk = np.min([np.linalg.norm(v[:, [0, 2]] - q, axis=1) for q in WAY[60:330:3]], axis=0)
+walk = np.min([np.linalg.norm(v[:, [0, 2]] - q, axis=1) for q in WAY[175:450:3]], axis=0)
 high = np.abs(v[:, 1] - 2.6)
 may = np.clip(.022 + .0048 * np.maximum(np.hypot(walk, high) - 3, 0), .022, .15)
 may[np.intersect1d(ins, outs)] = 0                            # where the wall inside meets the rock outside both keep their corners, or the sky shows between them
@@ -120,11 +120,27 @@ for name, tri, soft in (('in', ins, 1.), ('out', outs, 1.7)):
     print(name, len(tt), 'triangles')
 
 LAMPS = things.lamps(plan)
+fine, sheets = [], []                                         # the stairs of small basins are a finer skin of their own, laid over the rough rock
+for v_, t_, w_ in shape.basins(plan):
+    q, a = np.unique(t_, return_inverse=True)
+    tt, vv = rock.lighter(v_[q], a.reshape(-1, 3), np.full(len(q), .024), .009)
+    fine.append((np.asarray(vv, float), np.asarray(tt, np.int64)))
+    for a_, b_, c_ in w_:
+        b_, a_, c_ = kit.thin.used(kit.thin.thinner(a_, np.zeros((len(a_), 2)), c_[:, None] * .6, b_, .05), a_, c_)
+        sheets.append((a_, b_, c_))
+    print('basins', len(tt), 'triangles, their water', sum(len(b_) for _, b_, _ in sheets))
+rough = len(pieces['in'][0])
+for vv, tt in fine:
+    pieces['in'] = np.concatenate([pieces['in'][0], vv]), np.concatenate([pieces['in'][1], tt + len(pieces['in'][0])])
 sv = np.concatenate([pieces['in'][0], pieces['out'][0]]).astype(float)
 sn = vol.faces(sv, .5)
+m_in = len(pieces['in'][0])
+q = pieces['in'][1][(pieces['in'][1] >= rough).all(1)]        # their faces come from themselves, not from the rock
+n_ = np.zeros((m_in, 3))
+np.add.at(n_, q.ravel(), np.repeat(np.cross(sv[q[:, 1]] - sv[q[:, 0]], sv[q[:, 2]] - sv[q[:, 0]]), 3, 0))
+sn[rough:m_in] = unit(n_[rough:] * np.sign(n_[rough:, 1:2] + 1e-9)) if m_in > rough else sn[rough:m_in]
 light = rock.Light(vol, sv, sn, LAMPS)
 say('light')
-m_in = len(pieces['in'][0])
 
 # ------------------------------------------------------------ what each corner wears
 xz = sv[:, [0, 2]]
@@ -140,8 +156,8 @@ lime = np.maximum(lime, step(1.25, 1.0, near_gour) * step(14, 8, sv[:, 1]))
 bright = np.clip(sky * 1.4 + .5 * light.own.max(1), 0, 1)
 isle = plan.at(plan.isle, xz)
 green = np.clip(step(.20, .44, bright + .42 * noise(sv, 4.6, 212, 3)) * step(.05, .65, sn[:, 1] + .3 * noise(sv, 1.6, 213, 2)) * step(-.05, .35, sv[:, 1]), 0, 1)
-green = green * (1 - .55 * step(-80, -95, sv[:, 0]))
-green = np.maximum(green, step(-.2, 1.2, isle) * step(.10, .5, sv[:, 1]) * (sv[:, 1] < 3)) * (1 - path * .9) * (1 - .8 * step(1.2, 1.05, near_gour))
+green = green * (1 - .55 * step(-80, -95, sv[:, 0])) * (1 - .75 * step(-99, -108, sv[:, 0]))      # little of it on the dry side, and less where its ground begins
+green = np.maximum(green, step(-.2, 1.2, isle) * step(.10, .5, sv[:, 1]) * (sv[:, 1] < 3)) * (1 - path * .9) * step(1.05, 1.2, near_gour)
 land.mossy = (xz[(sn[:, 1] > .6) & (sv[:, 1] < 3)], green[(sn[:, 1] > .6) & (sv[:, 1] < 3)])
 lime = lime * step(.5, -9, beyond_(xz))                       # none out in the rain
 silt = step(.05, -.25, sv[:, 1]) * step(.5, .8, sn[:, 1])
@@ -174,7 +190,7 @@ def put(name, v_, n_, t_, paint, c, uv_, hours, straight):
 
 
 ti = pieces['in'][1]
-z_ = zone(sv[ti].mean(1))
+z_ = np.where(ti.min(1) >= rough, 2, zone(sv[ti].mean(1)))     # the basins are the hall's
 for i, name in enumerate(ZONES):
     tri = ti[z_ == i]
     # the hall is so big that its halves are worth leaving out
@@ -189,13 +205,16 @@ ov = ov - dive(ov)
 oc = colour[m_in:].copy()
 flat = step(.62, .82, sn[m_in:, 1] + .12 * noise(ov, 4, 214, 2))
 oc[:, 2] = np.maximum(flat, step(2.6, 1.8, ov[:, 1]) * step(.5, .8, sn[m_in:, 1])) * np.clip(1.3 - 1.3 * path[m_in:], 0, 1)
+from scipy.spatial import cKDTree
+gap, twin = cKDTree(sv[:m_in]).query(sv[m_in:])                # at their common edge both wear the same, or the edge shows as a row of teeth
+oc[:, 2] = np.where((gap < .01) & (beyond_(sv[m_in:][:, [0, 2]]) < -9), colour[twin, 2], oc[:, 2])
 for j, m in enumerate((ov[to_].mean(1)[:, 0] > 48, ov[to_].mean(1)[:, 0] < -70, (ov[to_].mean(1)[:, 0] > -70) & (ov[to_].mean(1)[:, 0] <= 48))):
     u, back = np.unique(to_[m], return_inverse=True)
     put('crag_%s' % ('east', 'west', 'holes')[j], ov[u], sn[m_in:][u], back.reshape(-1, 3), 'crag', oc[u], uv[m_in:][u], sun_got[m_in:][u], straight[m_in:][u])
 say('worn')
 
 # ------------------------------------------------------------ water
-things.waters(land, plan, shape)
+things.waters(land, plan, shape, sheets)
 
 land.told['sees'] = things.sees(vol, plan, shape, zone, sv[ti].mean(1), z_, near)
 # ------------------------------------------------------------ the light in the air, and which places the sun can reach through the holes and the mouths

@@ -55,7 +55,7 @@ def flat(m, lo, cell, y):
     return np.array(v, float), np.array(t)
 
 
-def waters(land, k, shape):
+def waters(land, k, shape, basins):
     n = lambda v: np.tile([0, 1., 0], (len(v), 1))
     deep = ndimage.minimum_filter(k.floor, 5) < shape.WATER + .10
     s = 4                                                      # squares of a metre
@@ -64,13 +64,14 @@ def waters(land, k, shape):
         h, l = (m.shape[0] // s) * s, (m.shape[1] // s) * s
         v, t = flat(m[:h, :l].reshape(h // s, s, l // s, s).any((1, 3)), k.lo, k.cell * s, shape.WATER)
         land.shape('water_' + name, v, n(v), t, 'pool', np.tile([1., 0, 0, 1], (len(v), 1)))
-    v, t = [], []
-    for y in np.unique(k.steps[k.steps > -5]):
-        a, b = flat(k.steps == y, k.lo - k.cell / 2, k.cell, y)
-        t.append(b + sum(map(len, v)))
-        v.append(a)
+    v, t, c, m = [], [], [], 0
+    for v_, t_, deep_ in basins:
+        v.append(v_)
+        t.append(t_ + m)
+        c.append(np.column_stack([0 * deep_, np.clip(deep_ / .5, 0, 1), 0 * deep_, 0 * deep_ + 1]))
+        m += len(v_)
     v, t = np.concatenate(v), np.concatenate(t)
-    land.shape('water_basins', v, n(v), t, 'basin', np.tile([0., 0, 0, 1], (len(v), 1)))
+    land.shape('water_basins', v, n(v), t, 'basin', np.concatenate(c))
 
 
 # ------------------------------------------------------------ the light in the air
@@ -288,9 +289,26 @@ def frond(tones, rib):
     return draw
 
 
+def strap(tone, light, seed):
+    """one leaf of a hart's-tongue, which grows in the mouths of caves: a long smooth strap with a pale rib, a little wavy at its edge"""
+    def draw(d, n, g):
+        g = np.random.default_rng(seed)
+        x0, a, b = n * .5, g.random() * 6, g.random() * 6
+        for y in range(int(n * .02), n):
+            k = 1 - y / n                                      # 0 at its foot
+            w = n * .30 * min(1., .30 + 2.2 * k) * (1 - max(k - .55, 0) / .45) ** .62 if k < .999 else 0
+            l, r = w * (1 + .10 * np.sin(k * 21 + a)), w * (1 + .10 * np.sin(k * 19 + b))
+            shade = .78 + .34 * k
+            c = lambda t, m: tuple(int(v) for v in np.clip(np.array(t, float) * shade * m, 0, 255)) + (255,)
+            d.line([(x0 - l, y), (x0, y)], fill=c(tone, .84 + .05 * np.sin(k * 60)))
+            d.line([(x0, y), (x0 + r, y)], fill=c(tone, 1.04 + .05 * np.sin(k * 55 + 2)))
+            d.line([(x0 - n * .022, y), (x0 + n * .022, y)], fill=c(light, 1.))
+    return draw
+
+
 def sheet_(scans):
     from plants import Sheet, bare_shrub, flowers, grass_tuft, leaf_clump
-    s = Sheet(4, 4)
+    s = Sheet(4, 5)
     s.paste(0, 0, leaf_clump(scans, 'leaves_beech', 1, sat=.55, bright=(.40, .80), tint=(.88, 1., .62), size=.25))
     s.paste(1, 0, leaf_clump(scans, 'leaves_oak-green', 2, many=30, sat=.62, bright=(.36, .74), tint=(.90, 1.02, .66), size=.26))
     s.paste(2, 0, leaf_clump(scans, 'leaves_oak-green', 3, many=44, sat=.30, bright=(.50, .95), tint=(1.0, 1.02, .82), size=.17))      # small and grey, for the dry side
@@ -330,6 +348,8 @@ def sheet_(scans):
     s.cell(1, 3, flowers([(112, 92, 150), (128, 104, 162)], (72, 92, 44), (62, 86, 42), .88, 7, 'spike'))
     s.cell(2, 3, bare_shrub((92, 74, 54), many=10))
     s.cell(3, 3, grass_tuft([(64, 86, 38), (50, 72, 34), (78, 100, 44)], 34, .60, .6, wide=2))
+    s.cell(0, 4, strap((66, 104, 44), (112, 134, 66), 1))
+    s.cell(1, 4, strap((84, 120, 50), (128, 146, 76), 2))
     return s, s.done()
 
 
@@ -359,6 +379,28 @@ def fern(box, seed, many=9, long=.85):
         p0, p1, p2 = d * .04, d * l * .34 + [0, l * (.50 + (i % 2) * .16), 0], d * l * (.92 - (i % 2) * .2) + [0, l * (.42 + (i % 2) * .22 + g.uniform(-.12, .06)), 0]
         k.add(p0, e * l * .23, p1 - p0, (u0, half, u1, v1), face=unit(d * .3 + [0, 1, 0]), col=(.35, 0, 0, 1), top=(.8, .5, 1, 1))
         k.add(p1, e * l * .23, p2 - p1, (u0, v0, u1, half), face=(0, 1, 0), col=(.8, .5, 1, 1), top=(1, 1, 1, 1))
+    return k.got()
+
+
+def tongues(box, seed, many=11, long=.62):
+    """a hart's-tongue: glossy straps in a ring, the inner ones upright, the outer ones bowed over till they nearly touch the ground. No two go through each other"""
+    from plants import Cards
+    g = np.random.default_rng(seed)
+    k = Cards()
+    for i in range(many):
+        a = 2.39996 * i + g.uniform(-.12, .12)                 # every next one a golden turn on: never two in one line
+        f = i / (many - 1)                                     # 0 the innermost, 1 the outermost
+        d, e = np.array([np.cos(a), 0, np.sin(a)]), np.array([-np.sin(a), 0, np.cos(a)])
+        l = long * (.78 + .34 * np.sin(np.pi * (.25 + .6 * f))) * g.uniform(.9, 1.1)
+        rise = np.radians([84 - 14 * f, 66 - 34 * f, 44 - 74 * f])
+        u0, v0, u1, v1 = box[i % len(box)]
+        p = d * (.02 + .03 * f)
+        for j, r in enumerate(rise):
+            q = p + (d * np.cos(r) + np.array([0, np.sin(r), 0])) * l / 3
+            up = unit(np.array([0, np.cos(r), 0]) - d * np.sin(r) + [0, .5, 0])
+            h = lambda t: .45 + .55 * t / 3
+            k.add(p, e * l * .20, q - p, (u0, v1 + (v0 - v1) * (j + 1) / 3, u1, v1 + (v0 - v1) * j / 3), face=up, col=(h(j), .3 * j / 3, 0, 1), top=(h(j + 1), .3 * (j + 1) / 3, 1, 1))
+            p = q
     return k.got()
 
 
@@ -470,7 +512,7 @@ def grow(land, near, k, light, shape, vol, collar, d, dry, say, grey, scans=()):
     calm = step(3.6, 4.6, wk) * step(.6, 1.4, ins) * (fl > -.7)
     shore = step(.55, .15, np.abs(fl - .02))
     edge = step(3.2, 1.0, ins) * step(3.2, 4.2, wk)
-    q = strew(big, 1.25, np.clip(.75 * edge * step(-.05, .3, noise(grid, 8, 405, 2)) + .16 * shore * (wk > 3) + .05 * calm, 0, 1) * (ins > .3) * (k.at(k.steps, grid) < -5), 32, 1., over=big)
+    q = strew(big, 1.25, np.clip(.75 * edge * step(-.05, .3, noise(grid, 8, 405, 2)) + .16 * shore * (wk > 3) + .05 * calm, 0, 1) * (ins > .3) * (k.at(ndimage.maximum_filter(k.steps, 9), grid) < -5), 32, 1., over=big)
     s = .16 + .62 * g.random(len(q)) ** 2.4
     kind = g.integers(0, 3, len(q))
     for i in range(3):
@@ -492,7 +534,8 @@ def grow(land, near, k, light, shape, vol, collar, d, dry, say, grey, scans=()):
         card('tuft1' + end, tuft([b(1, 2), b(0, 2)], .56, .66), paint)
         card('white' + end, tuft([b(3, 2)], .50, .42), paint)
         for i in range(2):
-            card('fern%d%s' % (i, end), fern([b(2, 1), b(3, 1)], 81 + i, 8 + i, .80), paint if paint == 'grown' else paint + '_fine')
+            card('fern%d%s' % (i, end), tongues([b(0, 4), b(1, 4)], 83 + i, 9 + 3 * i, .60 + .1 * i) if not end else fern([b(2, 1), b(3, 1)], 81 + i, 8 + i, .80), paint if paint == 'grown' else paint + '_fine')
+    by_lamp = lambda q: np.linalg.norm(q[:, None] - lamps(k)[None][..., [0, 2]], axis=-1).min(1) < 1.15      # nothing grows through a lamp
     q3 = np.stack([grid[..., 0], fl + .6, grid[..., 1]], -1)
     a = light.sky_at(q3.reshape(-1, 3)).reshape(fl.shape)
     lit = step(.030, .16, a) * (fl > .10) * (ins > .3) * step(2.0, 2.8, wk) * (k.at(k.steps, grid) < -5)
@@ -501,12 +544,14 @@ def grow(land, near, k, light, shape, vol, collar, d, dry, say, grey, scans=()):
     mossy = (land.mossy[1][near_].mean(1) * (far_[:, 0] < 2)).reshape(fl.shape) * (fl > .10) * (ins > .3) * step(2.0, 2.8, wk) * (k.at(k.steps, grid) < -5)
     lit = np.maximum(lit, step(.35, .8, mossy) * .8)
     q = strew(big, .46, np.clip(isle * .95 + lit * .40 * step(-.10, .22, noise(grid, 4, 411, 3)), 0, 1), 41, 1.4, over=big)
+    q = q[~by_lamp(q)]
     kind = g.random(len(q))
     for name, lo, hi, s0, s1 in (('tuft0', 0, .62, .6, 1.15), ('tuft1', .62, .86, .6, 1.1), ('white', .86, 1, .7, 1.1)):
         j = (kind >= lo) & (kind < hi)
         land.crowd(name, inn(q[j]), [[name]], [46], size(j.sum(), s0, s1), seed=42, cell=16)
     say(len(q), 'tufts inside')
     fq = strew(big, 1.5, np.clip(isle * .45 * step(-.1, .2, noise(grid, 5, 412, 2)) + step(.015, .08, a) * (fl > .2) * (ins > .3) * step(2.6, 3.4, wk) * .42 * step(.0, .3, noise(grid, 6, 413, 2)) * (k.at(k.steps, grid) < -5), 0, 1), 43, 1.2, over=big)
+    fq = fq[~by_lamp(fq)]
     j = g.random(len(fq)) < .5
     for i in range(2):
         land.crowd('fern%d' % i, inn(fq[j == bool(i)]), [['fern%d' % i]], [60], size((j == bool(i)).sum(), .7, 1.3), seed=44 + i, cell=32)

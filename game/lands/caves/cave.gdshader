@@ -50,7 +50,7 @@ void fragment() {
 	vec3 face = normalize(mix(round_, cut, flat_));
 	float along = max(dot(-look, face), 0.05);
 	vec2 side = side_of(at, round_);
-	float weather = outside > 0.5 ? 1.0 : UV2.y;               // towards the mouths the smooth wall turns into weathered rock
+	float weather = outside > 0.5 ? 1.0 : max(UV2.y, smoothstep(22.8, 25.0, at.y + 0.6 * sin(at.x * 0.9) * sin(at.z * 1.1)));               // towards the mouths the smooth wall turns into weathered rock
 	vec3 a = weather < 0.98 ? stuff(which[0], side, far, along) * tint[0] : vec3(0.0);
 	a = mix(STONE_MEAN * tint[0], a, 0.68);                    // calmer than the photo
 	float bite = clamp((sqrt(dot(a, GREY)) - usual.x) / usual.y * 0.13, -0.4, 0.4);
@@ -103,11 +103,11 @@ void fragment() {
 	float direct;
 	if (outside > 0.5) {
 		direct = bounced * bounced;
-		light = from_sky(face) * mix(open, open * open, 0.5) + sun_light * direct + lamp_light * COLOR.g * 0.6;
+		light = from_sky(face) * max(mix(open, open * open, 0.5), 0.55 * smoothstep(9.0, 0.0, min(distance(at.xz, gate_east.xy), distance(at.xz, gate_west.xy)) - 8.0)) + sun_light * direct + lamp_light * COLOR.g * 0.6;
 	} else {
 		direct = max(sun_in(at), sun_through_gates(at) * smoothstep(0.02, 0.25, straight)) * n_sun;
 		light = lit(vec3(COLOR.rg, bounced), face) * mix(1.0, turned_to_day(at, face), clamp(open * 3.0, 0.0, 1.0)) + worm_light(at);
-		light = mix(light, from_sky(face) * mix(open, open * open, 0.5), smoothstep(0.05, 0.60, weather));      // at the mouths the light is the open land's
+		light = mix(light, from_sky(face) * max(mix(open, open * open, 0.5), 0.62), max(at_gates(at), smoothstep(0.30, 0.90, weather)));      // at the mouths the light is the open land's: slowly, or a bright rim shows
 	}
 	float under = level - at.y;
 	if (outside < 0.5 && under > -0.35) {

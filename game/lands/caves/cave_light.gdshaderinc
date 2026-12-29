@@ -14,7 +14,7 @@ uniform vec4 gate_east;                                       // where, and whic
 uniform vec4 gate_west;
 uniform vec2 gate_wide = vec2(30.0, 18.0);
 uniform vec3 lamp_light = vec3(1.08, 0.86, 0.62);
-uniform vec3 much_of = vec3(3.10, 1.20, 2.05);                  // how much of each: sky, lamps, sun off the walls
+uniform vec3 much_of = vec3(3.10, 1.90, 2.20);                  // how much of each: sky, lamps, sun off the walls
 uniform vec3 worm_glow = vec3(0.028, 0.150, 0.142);           // the glow-worms' own light in the still hall
 uniform vec3 worm_at = vec3(-70.0, 22.0, 19.0);               // x, z of its middle, how far it goes
 uniform vec3 least = vec3(0.105, 0.100, 0.104);               // it never gets darker than this: nobody shall be afraid in here
@@ -82,7 +82,7 @@ float gate(vec3 at, vec4 g, bool east) {
 /// how much of the sun reaches a place in the cave
 float sun_in(vec3 at) {
 	float s = 0.0;
-	if (sun_to.y > 0.06 && at.y < holes_high.y + 1.0) {
+	if (sun_to.y > 0.06 && at.y < holes_high.y + 6.0) {
 		vec2 a = (at.xz + sun_to.xz * max(holes_high.x - at.y, 0.0) / sun_to.y - holes_at.xy) * holes_at.zw;
 		vec2 b = (at.xz + sun_to.xz * max(holes_high.y - at.y, 0.0) / sun_to.y - holes_at.xy) * holes_at.zw;
 		if (max(abs(a.x - 0.5), abs(a.y - 0.5)) < 0.499 && max(abs(b.x - 0.5), abs(b.y - 0.5)) < 0.499) {
@@ -90,11 +90,16 @@ float sun_in(vec3 at) {
 			s = smoothstep(-w, w, (textureLod(holes, a, 0.0).r - 0.5) * 4.0) * smoothstep(-w, w, (textureLod(holes, b, 0.0).g - 0.5) * 4.0);
 		}
 	}
-	return s;
+	return mix(s, 1.0, smoothstep(24.4, 25.8, at.y) * step(0.06, sun_to.y));      // the rim of a hole lies out in the sun
 }
 
 float sun_through_gates(vec3 at) {
 	return at.x > 0.0 ? gate(at, gate_east, true) : gate(at, gate_west, false);
+}
+
+/// 0 deep in the cave, 1 where the open land's own light has taken over
+float at_gates(vec3 at) {
+	return smoothstep(13.0, 1.0, min(dot(gate_east.xy - at.xz, gate_east.zw), dot(gate_west.xy - at.xz, gate_west.zw)));
 }
 
 /// the air in the cave is as bright as the place it hangs in

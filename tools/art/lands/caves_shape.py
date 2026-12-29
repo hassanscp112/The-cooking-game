@@ -105,33 +105,68 @@ def plan():
 GOURS = [dict(top=np.array([39.5, -25.]), to=np.array([-.88, .47]), high=4.7, many=7, wide=2.35, seed=61, spread=1.05)]
 
 
-def gours(k, f):
-    """stairs of small basins that spread like a fan below the spot where water comes out of the wall. Each basin: how high its water stands"""
-    levels = np.full(f.shape, -9.)
+def gour_at(p, f, inside):
+    """at places p, with the floor f there: how high the stairs are, how much they are there (0 to 1), how high their water stands (-9: none), and the floor of the rough rock below them"""
+    high, on_, levels, bed = f.copy(), np.zeros(f.shape), np.full(f.shape, -9.), f.copy()
     for g in GOURS:
-        d = k.p - g['top']
+        d = p - g['top']
         r = np.hypot(d[..., 0], d[..., 1])
-        a = np.arctan2(d @ np.array([-g['to'][1], g['to'][0]]), d @ g['to'])
-        fan = step(g['spread'] + .35, g['spread'], np.abs(a))
-        q = (r + 1.15 * noise(k.p, 3.4, g['seed'], 2) + .55 * np.abs(np.sin(a * 6 + 2 * noise(k.p, 9, g['seed'] + 1, 2)))) / g['wide']
-        i = np.clip(np.floor(q), 0, g['many'])
-        u = q - np.floor(q)                                    # 0 at the upper edge of a basin, 1 at its rim
+        a = np.abs(np.arctan2(d @ np.array([-g['to'][1], g['to'][0]]), d @ g['to']))
+        side = a * np.maximum(r, 1.) + .5 * noise(p, 3., g['seed'] + 2, 2)
+        most = g['spread'] * np.maximum(r, 1.)
+        q = np.maximum((r + 1.15 * noise(p, 3.4, g['seed'], 2) + .95 * np.abs(np.sin(a * 6.5 + 2.4 * noise(p, 7, g['seed'] + 1, 2))) * step(1, 5, r)) / g['wide'], 0)
+        i = np.clip(np.floor(q), 0, g['many'] - 1)
+        u = np.clip(q - i, 0, 1.4)                             # 0 at the upper edge of a basin, 1 at its rim
         fall = (g['high'] - WATER - .05) / g['many']
         top = g['high'] - fall * i
-        low = top - .34 * np.sin(np.pi * np.clip(u * 1.12, 0, 1)) ** .7 * step(0, .2, u) + .10 * np.exp(-((u - .93) / .06) ** 2)
-        low = low - fall * step(.955, 1., u) * .55 + (fall * .45) * step(.045, 0., u) * (i > 0)
-        on = fan * (q < g['many']) * step(0, .6, k.inside) > .5
-        f = np.where(on, np.maximum(low, np.minimum(f, top + .1) * 0 + low), f)
-        levels = np.where(on & (low < top - .06) & (i < g['many']), top - .02, levels)
-        g['i'] = np.where(on, i, -1)
-    return f, levels
+        low = top - .36 * np.sin(np.pi * np.clip(u * 1.12, 0, 1)) ** .7 * step(0, .2, u) + .11 * np.exp(-((u - .92) / .055) ** 2) + .02 * noise(p, .8, g['seed'] + 3, 2)
+        low = low - fall * step(.955, 1.02, u) * .55 + (fall * .45) * step(.05, 0., u) * (i > 0)
+        edge = step(most - .9, most - .1, side)                # and at its sides a rim too
+        low = low + (.16 + np.maximum(top - low, 0)) * edge
+        on = step(most + 1.1, most, side) * step(g['many'] + .25, g['many'] + .02, q)
+        high = high * (1 - on) + low * on
+        bed = bed * (1 - on) + (low - .38) * on
+        levels = np.where((side < most - .3) & (q < g['many']) & (u < .95) & (inside > -.9), top - .025, levels)
+        on_ = np.maximum(on_, on)
+    return high, on_, levels, bed
 
 
-COLUMNS = [                                                   # x, z, how thick in the middle, at its foot, at the roof
-    (-35.2, -5.6, 1.4, 3.0, 3.6), (-32.4, -2.6, .70, 1.6, 2.2), (24.5, -6.5, 1.15, 2.6, 3.2), (27.6, -4.6, .60, 1.3, 1.9), (14, 17.6, 1.2, 2.4, 3.0),
-    (-34.5, 14.5, .95, 1.9, 2.2), (-37.5, 1.2, 1.05, 2.1, 2.5), (-42., 20.6, 1.25, 2.4, 2.6), (-44.6, 18.8, .55, 1.2, 1.5), (-47., 7.4, .85, 1.7, 2.2), (-52.2, 14.8, .7, 1.5, 1.9), (-50.8, 32.2, 1.1, 2.3, 2.4), (-59., 23.8, .8, 1.6, 2.0),
-    (-86.5, 25.5, 1.1, 2.4, 2.8), (-83.6, 28.4, .55, 1.2, 1.7), (-60, 14.5, .9, 2.0, 2.4), (-73., 44.2, .9, 2.0, 2.0),
-    (57.5, 50.5, 1.2, 2.6, 2.8), (43.5, 27.5, .7, 1.5, 1.8)]
+def gours(k, f):
+    """stairs of small basins that spread like a fan below the spot where water comes out of the wall"""
+    high, on, levels, k.bed = gour_at(k.p, f, k.inside)
+    k.under = f
+    return np.where(on > .5, high, f), levels
+
+
+def basins(k, cell=.15):
+    """the same stairs as a fine skin of their own, for the rock's cells are too big for their thin rims. Gives its corners and triangles, and the water's"""
+    out = []
+    for g in GOURS:
+        w = g['many'] * g['wide'] + 2.5
+        x, z = [np.arange(c - w, c + w, cell) for c in g['top']]
+        p = np.stack(np.meshgrid(x, z, indexing='ij'), -1)
+        f, inside = k.at(k.under, p), k.at(k.inside, p)
+        high, on, levels, _ = gour_at(p, f, inside)
+        y = np.where(on < .999, f - .42 * (1 - on) + (high - f) * on, high)
+        m, n = p.shape[:2]
+        a = (np.arange(m - 1)[:, None] * n + np.arange(n - 1)).ravel()
+        quads = np.column_stack([a, a + 1, a + n + 1, a, a + n + 1, a + n]).reshape(-1, 2, 3)
+        here = lambda what: quads[what.ravel()[np.stack([a, a + 1, a + n, a + n + 1])].all(0)].reshape(-1, 3)
+        v = np.column_stack([p[..., 0].ravel(), y.ravel(), p[..., 1].ravel()])
+        sheets = []
+        for l in np.unique(levels[levels > -5]):
+            t = here(levels == l)
+            u, back = np.unique(t, return_inverse=True)
+            sheets.append((np.column_stack([v[u, 0], np.full(len(u), l), v[u, 2]]), back.reshape(-1, 3), np.clip(l - v[u, 1], 0, 1)))
+        out.append((v, here((on > .02) & (inside > -1.2)), sheets))
+    return out
+
+
+COLUMNS = [                                                   # x, z, how thick in the middle, at its foot, at the roof. Under .85 in the middle they break in two, and the lower half is a pale cone with a point: never
+    (-35.2, -5.6, 1.4, 3.0, 3.6), (-32.0, -2.4, .95, 1.6, 2.2), (24.5, -6.5, 1.15, 2.6, 3.2), (27.9, -4.4, .95, 1.5, 2.0), (14, 17.6, 1.2, 2.4, 3.0),
+    (-34.5, 14.5, .95, 1.9, 2.2), (-37.5, 1.2, 1.05, 2.1, 2.5), (-42., 20.6, 1.25, 2.4, 2.6), (-45.2, 18.4, .90, 1.3, 1.6), (-47., 7.4, .95, 1.7, 2.2), (-52.2, 14.8, .9, 1.5, 1.9), (-50.8, 32.2, 1.1, 2.3, 2.4), (-59., 23.8, .95, 1.6, 2.0),
+    (-86.5, 25.5, 1.1, 2.4, 2.8), (-82.9, 28.8, .95, 1.4, 1.8), (-60, 14.5, 1.0, 2.0, 2.4),
+    (57.5, 50.5, 1.2, 2.6, 2.8), (43.5, 27.5, .95, 1.6, 1.9)]
 
 
 def build(high, cell=.42):
@@ -142,7 +177,7 @@ def build(high, cell=.42):
     x, z = np.meshgrid(ax, az, indexing='ij')
     xz = np.stack([x, z], -1)
     get = lambda t: k.at(t, xz)
-    fl, w = get(k.floor), get(k.inside)
+    fl, w = get(k.bed), get(k.inside)
     roof = fl * 0 + FLOOR + get(k.roof)
     h = high(xz)
     grad = lambda t, most: np.sqrt(1 + np.minimum(sum(g ** 2 for g in np.gradient(t, cell)), most ** 2))
