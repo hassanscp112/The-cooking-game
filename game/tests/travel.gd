@@ -382,7 +382,7 @@ func check_all() -> void:
 
 
 ## Drives through the village at every hour of the day and measures how near anybody comes to horse and cart:  -- film folk journey (headless).
-## FROM=7 TO=19 the hours, GAIT=1 at a walk, OFF=1 as if nobody waited
+## FROM=7 TO=19 the hours, GAIT=1 at a walk, OFF=1 as if nobody waited, SAYS=1 what somebody did who came too near
 func folk() -> void:
 	if OS.has_environment("OFF"):
 		Neighbour.lets_by = Callable()
@@ -392,7 +392,7 @@ func folk() -> void:
 	for at in range(from, to):
 		hour(at)
 		t.place = "camp"
-		_packed(78.0)
+		await _rides_from(78.0)
 		await _on_seat(0)
 		t.gait = gait
 		var least := {}
@@ -405,7 +405,7 @@ func folk() -> void:
 			for o in Villager.everybody:
 				if not o.visible or not o.is_inside_tree():
 					continue
-				for w: Array in [["cart", t.cart.global_transform, Rect2(-OpenCart.HALF.x - 0.35, -OpenCart.HALF.y - 0.05, OpenCart.HALF.x * 2.0 + 0.9, OpenCart.HALF.y * 2.0 + 0.1)], ["horse", t.horse.global_transform, Rect2(-0.32, -1.15, 0.64, 2.3)]]:
+				for w: Array in _rolls():
 					var q: Vector3 = (w[1] as Transform3D).affine_inverse() * o.global_position
 					var r: Rect2 = w[2]
 					var p := Vector2(q.x, q.z)
@@ -413,11 +413,22 @@ func folk() -> void:
 					var name_ := "%s %s" % [o.kind, w[0]]
 					if far < least.get(name_, [1.0])[0]:
 						least[name_] = [snappedf(far, 0.01), snappedf(t.s, 0.1), p.snapped(Vector2.ONE * 0.01), snappedf(o.speed, 0.01)]
+					if far < 0.18 and OS.has_environment("SAYS") and n % 15 == 0:
+						print("   %s %.2f at %s, cart %.1f m %.1f m/s, it %.2f m/s, waited %.1f" % [name_, far, p.snapped(Vector2.ONE * 0.01), t.s, t.v, o.speed, o.get("_stood") if o is Neighbour else -1.0])
 		for w: String in least:
 			check("%02d:00 %s" % [at, w], least[w][0] > 0.18, least[w])
 		check("%02d:00 there" % at, t.place == "meadow", "%.0f s, stood %.0f s" % [n / 60.0, stood / 60.0])
 		t._do_hop(1)
 		await secs(0.5)
+
+
+func _rides_from(far: float) -> void:
+	_packed(far)
+
+
+## what of mine rolls there, and how much room each takes on the ground: name, where, from above
+func _rolls() -> Array:
+	return [["cart", t.cart.global_transform, Rect2(-OpenCart.HALF.x - 0.35, -OpenCart.HALF.y - 0.05, OpenCart.HALF.x * 2.0 + 0.9, OpenCart.HALF.y * 2.0 + 0.1)], ["horse", t.horse.global_transform, Rect2(-0.32, -1.15, 0.64, 2.3)]]
 
 
 ## Rides the whole way at a trot and measures on the real shapes, as they are bent in that moment: do the reins go into the horse, do the shafts,

@@ -45,6 +45,22 @@ func _both_packed(far: float) -> void:
 		check("the first cart is where the test wants it", false, [t.s, far])
 
 
+## -- film folk journey : the same with two carts and two horses
+func _rides_from(far: float) -> void:
+	if tr == null:
+		await both()
+	await _both_packed(far)
+
+
+func _rolls() -> Array:
+	var a := super()
+	var half := KitchenComes.wide() + 0.05
+	a.append(["food cart", kc.cart.global_transform, Rect2(-2.05, -half, 4.1, half * 2.0)])
+	a.append(["rope and shafts", kc.cart.global_transform, Rect2(2.05, -0.4, 1.3, 0.8)])
+	a.append(["second horse", tr.horse().global_transform, Rect2(-0.32, -1.15, 0.64, 2.3)])
+	return a
+
+
 func looks() -> void:
 	var dir := OS.get_environment("OUT")
 	await both()

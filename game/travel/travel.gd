@@ -102,6 +102,7 @@ func _ready() -> void:
 func _dress() -> void:
 	journey = kitchen.get_node("Journey")
 	Neighbour.lets_by = _lets_by
+	Neighbour.steps_off = _steps_off
 	var night: Night = null
 	for n in kitchen.get_parent().get_children():
 		if n is Clearing:
@@ -298,6 +299,7 @@ var _ever := false               # the pot has hung over the fire here
 
 func _undress() -> void:
 	Neighbour.lets_by = Callable()
+	Neighbour.steps_off = Callable()
 	_everybody_down()
 	moving = false
 	for b in _blocks:
@@ -739,11 +741,11 @@ func _where(far: float, fast: float, waits: bool) -> void:
 		_off = 0.0
 
 
-## a cook on foot, a traveler or a child right before the horse
-## Is somebody at `q` where horse and cart are or will be in the next few seconds? `wide`: half of that strip
-func _in_its_way(q: Vector2, wide: float) -> bool:
+## Is somebody at `q` where horses and carts are or will be in the next few seconds?
+func _in_its_way(q: Vector2) -> bool:
 	var from := s - OpenCart.HALF.x - 1.1 - train.longer()
 	var to := s + HORSE + 1.7 + v * 3.0
+	var wide := _strip()
 	while from < to:
 		if q.distance_squared_to(way.at(from)) < wide * wide:
 			return true
@@ -751,23 +753,59 @@ func _in_its_way(q: Vector2, wide: float) -> bool:
 	return false
 
 
-## Whoever of the village is about to step in front of the cart or into its side waits. Who is there already walks on, and the horse waits for them
+## half of the strip they need, with somebody's shoulders beside it: the second horse and the straw reach further out than the first cart
+func _strip() -> float:
+	return 1.5 if train.two() and train.hooked else 1.15
+
+
+## Whoever of the village is about to step in front of the cart or into its side waits
 func _lets_by(who: Neighbour) -> bool:
-	if way == null or home() or place != "camp" or who.spot.distance_squared_to(_pose.origin) > 400.0:
+	if not _comes_near(who):
 		return false
 	var here := Vector2(who.spot.x, who.spot.z)
-	if _in_its_way(here, 1.15):
+	if _in_its_way(here):
 		return false
 	var d := who._gone
 	var far := minf(d + 1.0 + who.speed * who.speed * 0.2, who._way.get_baked_length())
 	while d < far:
 		d = minf(d + 0.3, far)
 		var p := who._way.sample_baked(d)
-		if _in_its_way(Vector2(p.x, p.z), 1.15):
+		if _in_its_way(Vector2(p.x, p.z)):
 			return true
 	return false
 
 
+## Who already walks along there steps to the edge, on the side where it is nearer (see Neighbour.steps_off). Who only crosses walks on, and the horses wait
+func _steps_off(who: Neighbour) -> float:
+	if not _comes_near(who):
+		return 0.0
+	var d := minf(who._gone + Neighbour.STEP, who._way.get_baked_length())
+	var p := who._way.sample_baked(d)
+	var q := Vector2(p.x, p.z)
+	if not _in_its_way(q) or not _in_its_way(Vector2(who.spot.x, who.spot.z)):
+		return 0.0
+	var at := way.near(q, s - 9.0, s + 16.0)
+	var along := way.dir(at)
+	var h := who._heading(d)
+	var goes := Vector2(-sin(h), -cos(h))
+	if absf(goes.dot(along)) < 0.6:
+		return 0.0
+	var left := Vector2(along.y, -along.x)
+	var beside := (q - way.at(at)).dot(left)
+	var best := 0.0
+	for side: float in [1.0, -1.0] if beside >= 0.0 else [-1.0, 1.0]:
+		var to := side * (_strip() + 0.2)
+		if Clearing.room_at(way.at(at) + left * to) > 0.15:
+			best = (to - beside) * signf(left.dot(Vector2(cos(h), -sin(h))))
+			break
+	return best
+
+
+func _comes_near(who: Neighbour) -> bool:
+	return way != null and not home() and place == "camp" and who.spot.distance_squared_to(_pose.origin) < 400.0
+
+
+## a cook on foot, a traveler or a child right before the horses
 func _someone_ahead() -> bool:
 	var p := way.at(s + HORSE)
 	var d := way.dir(s + HORSE)
@@ -781,9 +819,11 @@ func _someone_ahead() -> bool:
 	for n: Node3D in get_tree().get_nodes_in_group("passes"):
 		if n != cart and n != horse and not train.has(n):
 			there.append(Vector2(n.global_position.x, n.global_position.z))
+	var left := 0.75 + (Train.BESIDE if train.two() and train.hooked else 0.0)
 	return there.any(func(q: Vector2) -> bool:
 		var far := (q - p).dot(d)
-		return far > 0.6 and far < 2.2 + v * 0.8 and absf((q - p).cross(d)) < 0.75)
+		var beside := (q - p).cross(d)
+		return far > 0.6 and far < 2.2 + v * 0.8 and beside > -0.75 and beside < left)
 
 
 func _do_arrive(_who: int, where: String) -> void:
@@ -1201,6 +1241,7 @@ func _everybody_down() -> void:
 
 func _exit_tree() -> void:
 	Neighbour.lets_by = Callable()
+	Neighbour.steps_off = Callable()
 	moving = false
 	_everybody_down()
 	if is_instance_valid(horse):

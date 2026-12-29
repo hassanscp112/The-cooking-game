@@ -44,6 +44,19 @@ func dir(s: float) -> Vector2:
 	return (at(s + 0.3) - at(s - 0.3)).normalized()
 
 
+## how far along the way the place is that is nearest to `q`, between these two
+func near(q: Vector2, from: float, to: float) -> float:
+	var best := from
+	var least := INF
+	while from <= to:
+		var far := q.distance_squared_to(at(from))
+		if far < least:
+			least = far
+			best = from
+		from += 0.2
+	return best
+
+
 ## From where the cart stands as a kitchen, past the camp's left edge onto the road, through the east gate, over the roofed bridge and up the village street to the meadow above it.
 ## Only land that was there already
 static func to_the_meadow() -> TravelWay:
