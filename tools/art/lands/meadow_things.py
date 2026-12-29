@@ -466,6 +466,11 @@ def stone_wall(k, fine):
             L_ = WALL / 2 + .04                                # what is dark behind the joints
             P = np.array([(-L_, -.1, s * (out_at(-.1) - .045)), (L_, -.1, s * (out_at(-.1) - .045)), (L_, top, s * (out_at(top) - .045)), (-L_, top, s * (out_at(top) - .045))])
             quad(P if s > 0 else P[[1, 0, 3, 2]], (0, .12, s), np.full((4, 2), (to_u(-WALL / 2) + .0002, to_v(top) + .0002)), (.12, .12, .12, .12))
+            for y0, y1, o in zip(ROWS[:-1] - .10, ROWS[1:] - .10, OVER):      # where a row ends early, the next piece's stone reaches in; seen from here that piece may be flat already and has none
+                x0, x1 = (WALL / 2 + o, WALL / 2) if o < 0 else (-WALL / 2, -WALL / 2 + o)
+                P = np.array([(x, y, s * (out_at(y) - .010)) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))])
+                order = [0, 1, 2, 3] if s > 0 else [1, 0, 3, 2]
+                quad(P[order], (0, .12, s), np.array([(to_u(q[0]), to_v(q[1])) for q in P])[order], (.55 + .45 * np.clip((y0 + .1) / .5, 0, 1),) * 4)
             for x0, x1, y0, y1, d in wall_plan(400 + row):
                 e = .006
                 f = [(x0 + e, y0 + e), (x1 - e, y0 + e), (x1 - e, y1 - e), (x0 + e, y1 - e)]
