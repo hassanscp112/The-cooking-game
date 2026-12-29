@@ -722,6 +722,8 @@ func _do(c: String) -> void:
 			_trace = FileAccess.open(out.path_join(w[1]), FileAccess.WRITE)
 		"mark":
 			_mark = w[1]
+		"made":                                             # made N: so many dolma you have made already, and your hands are that quick
+			DolmaByHand.made = int(w[1])
 		"pack":                                             # pack N [tight]: so many rolls lie in the wide pot, ring by ring
 			var ds := DolmaStation.at(main.kitchen)
 			var pot := thing("wide_pot")
