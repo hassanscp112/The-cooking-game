@@ -12,7 +12,9 @@ One folder of tools, one builder and one look for each land. Nothing here knows 
 
 Shared files belong to the snow land's thread. A new land only adds files with its own name. What it needs beyond the shared ones goes into its own
 builder, a pile of tiles of its own (`tiles.pile(...)` into `assets/lands/NAME/tiles.png`, and `tiles = "res://assets/lands/NAME/tiles.png"` in its look)
-and shaders of its own (`shader = "NAME_sand"` in a paint loads `lands/NAME_sand.gdshader`).
+and shaders of its own (`shader = "res://lands/NAME/sand.gdshader"` in a paint). What only it has and what moves (falling snow, blown sand, waterfalls) goes into
+`lands/NAME/NAME.gd`: `extends Node3D`, `func _init(land: Land)`, and `func hour(now: Dictionary)` that hears every change of the hour. The land adds it by itself.
+Materials it takes from `land.mat("PAINT")` in its `_ready` get the hour's light like all others.
 
 ## Build and look
 

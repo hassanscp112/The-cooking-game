@@ -19,6 +19,7 @@ var glass: Glass
 var crowds: Array[Throng] = []
 var spots := {}                                              # places the builder has named: Vector3
 var ink: ShaderMaterial
+var own: Node3D                                              # what only this land has: lands/NAME/NAME.gd, if there is one
 var _all: Array[ShaderMaterial] = []
 var _mats := {}
 var _heights := PackedFloat32Array()
@@ -87,6 +88,10 @@ func _ready() -> void:
 	if glass:
 		for m in _all:
 			m.set_shader_parameter("level", level)
+	var mine := "res://lands/%s/%s.gd" % [land, land]
+	if ResourceLoader.exists(mine):
+		own = load(mine).new(self)
+		add_child(own)
 	show_hour(12.0)
 
 
@@ -119,7 +124,7 @@ func mat(what: String) -> ShaderMaterial:
 		return _mats[what]
 	var l: Dictionary = look.paints[what]
 	var m := ShaderMaterial.new()
-	m.shader = load("res://lands/%s.gdshader" % l.shader)
+	m.shader = load(l.shader if (l.shader as String).begins_with("res://") else "res://lands/%s.gdshader" % l.shader)
 	m.set_shader_parameter("tiles", load(look.get("tiles", TILES)))
 	m.set_shader_parameter("grit", load(GRIT))
 	m.set_shader_parameter("drifting", load("res://assets/lands/drifting.png"))
@@ -245,6 +250,8 @@ func show_hour(hour: float) -> void:
 	sky.set_shader_parameter("disc", Vector3(1.0, 0.88, 0.68) * minf(now.sun.length(), 1.3) if day else Vector3(0.80, 0.86, 0.84) * smoothstep(0.0, 0.3, now.sun.length()))
 	if look.sky.has("lights"):
 		sky.set_shader_parameter("lights", look.sky.lights * Vector4(now.stars, 1, 1, 1))
+	if own and own.has_method("hour"):
+		own.hour(now)
 	# for what moves: the horse, people, the cart
 	var a: Vector3 = now.air
 	air.background_color = Color(a.x, a.y, a.z)
