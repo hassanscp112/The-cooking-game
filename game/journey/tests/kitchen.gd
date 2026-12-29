@@ -233,14 +233,11 @@ func _saved_late() -> void:
 	check("the old one is the storage, with all on it", in_the_air().is_empty() and j.cart.global_position.distance_to(KitchenComes.stored().origin) < 0.02, in_the_air())
 	kc.act("rests", [KitchenComes.MOVED])
 	kc.act("stow", [0, 1.0])
-	kc.act("heave", [0.334])
-	await wait(0.2)
+	await heaves(1)
 	await again()
 	check("saved half set up", kc.stage == KitchenComes.IN and kc.stowed[0] >= 1.0 and kc.stowed[1] == 0.0 and absf(kc.high - 0.334) < 0.01, [kc.stage, kc.stowed, kc.high])
 	kc.act("stow", [1, 1.0])
-	for n in 2:
-		kc.act("heave", [0.34])
-	await wait(0.5)
+	await heaves(2)
 	check("all done", kc.stage == KitchenComes.DONE)
 	await again()
 	check("saved, the kitchen still stands", kc.stage == KitchenComes.DONE and k.thing(6011) != null and k.tables[0].at == Vector2.ZERO and k.tables[0].half == Kitchen.TABLE and Journey.warm(), [kc.stage])
@@ -256,9 +253,7 @@ func _over_again() -> void:
 	await pulled_in()
 	kc.act("stow", [0, 1.0])
 	kc.act("stow", [1, 1.0])
-	for n in 3:
-		kc.act("heave", [0.34])
-	await wait(0.5)
+	await heaves(3)
 	main.to_front()
 	Saved.start_new(false)
 	await wait(0.2)
@@ -315,8 +310,47 @@ func pulled_in() -> void:
 		await wait(0.5)
 
 
+## the roof goes up so many notches, without hands
+func heaves(times: int) -> void:
+	for n in times:
+		kc.act("heave", [0.34])
+		await wait(0.5)
+
+
+## The poles begin in the forks and go through the rings under the floor without touching them, and the tongues lie flat whenever the roof has caught
+func _ironwork() -> void:
+	var info := ThinCart.info()
+	var turned := KitchenComes.NEW
+	for i in 2:
+		var fork := KitchenComes.pole_at(i, 0.0).origin
+		check("a pole's end lies in its fork", info.holders.any(func(h: Array) -> bool: return fork.distance_to(turned * Vector3(h[0], h[1], h[2])) < 0.004), fork)
+		var least := 1.0
+		for n in 200:                                            # from where its end is before the first ring until it lies there
+			var p := KitchenComes.pole_at(i, 0.2 + 0.8 * n / 199.0)
+			for l: Array in info.loops:
+				var ring := turned * Vector3(l[0], l[1], l[2])
+				if signf(ring.z) != signf(p.origin.z) or ring.x < p.origin.x - 0.02:
+					continue
+				var along := (ring.x - p.origin.x) / p.basis.x.x
+				if along < KitchenComes.OUT - 0.5:               # what is behind it is thin and bent, and never comes so far
+					var at_ := p * Vector3(along, KitchenComes.bent(along), 0)
+					least = minf(least, float(info.loop_r) - (0.038 if along < 0.06 else 0.034) - Vector2(at_.y - ring.y, at_.z - ring.z).length())
+		check("and goes through its rings", least > -0.004, least)
+	for dt: float in [1.0 / 144.0, 1.0 / 60.0, 1.0 / 47.3, 1.0 / 31.7]:      # it settles exactly there, however long a picture takes
+		for n in KitchenComes.HEAVES:
+			kc.high = (n + KitchenComes.FALLS) / KitchenComes.HEAVES
+			kc._since = 0.0
+			while KitchenComes.caught(kc.high):
+				kc._settle(dt)
+			check("settled", kc.high == (n + 1.0) / KitchenComes.HEAVES, [dt, n, kc.high])
+	kc.high = 0.0
+	for n in KitchenComes.HEAVES + 1:
+		check("the roof rests in a notch", KitchenComes.tongue(float(n) / KitchenComes.HEAVES) < 0.01 and info.lifts.any(func(l: float) -> bool: return absf(float(info.sink) - l - KitchenComes.raised(float(n) / KitchenComes.HEAVES)) < 0.002), KitchenComes.raised(float(n) / KitchenComes.HEAVES))
+
+
 func _set_up() -> void:
 	await pulled_in()
+	_ironwork()
 	for i in 2:
 		var q := kc._poles[i].global_transform
 		var z := 1.0 if i else -1.0
@@ -353,8 +387,7 @@ func _cooks() -> void:
 	if kc.stage < KitchenComes.DONE:
 		kc.act("stow", [0, 1.0])
 		kc.act("stow", [1, 1.0])
-		for n in 3:
-			kc.act("heave", [0.34])
+		await heaves(3)
 	await wait(1.5)
 	check("guests may come again", Journey.warm() and kc.stage == KitchenComes.DONE)
 	check("nothing hangs in the air", in_the_air().is_empty(), in_the_air())

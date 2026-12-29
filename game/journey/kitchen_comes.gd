@@ -14,14 +14,17 @@ const FOR_SALE := {bowl = [0.0, 0.0, 0.0], sign = [0.21, 0.0, -0.02], half = [0.
 const HORSE := Travel.HORSE                  # its middle is so far before the cart's
 const LEADS := 2.95                          # and whoever leads it so far before that
 const FAST := 2.6
-const OUT := 3.10                            # so long are the poles
-const WIDE := 0.385                          # so far from the middle each is, outside of the cart's own short shafts
-const UNDER := Vector3(-1.30, 0.215, 0.32)   # there its hinge is when it lies under the floor
-const LOOPS: Array[float] = [-0.98, 1.02]    # and the iron loops that hold it
+const OUT := 3.07                            # so long are the poles
+const WIDE := 0.385                          # so far from the middle each is, outside of the cart's own short shafts. Its end lies in an iron fork there: `holders` in thin.json
+const FORK := 0.03                           # and the fork is so far before the counter's edge
+const RING := 1.02                           # and there the first of the rings is it goes through
+const UNDER := Vector3(-1.29, 0.215, 0.32)   # there its end is when it lies under the floor, in two iron rings: `loops` in thin.json
 const SHELF := Vector3(0.09, 0.50, -0.14)    # where the bowl for the coins stands: so far along, so high, and so far out from the counter's edge
 const WALL := 0.20                           # from there to the wall it hangs on
-const HEAVES := 3                            # so often one lifts until the roof is up
-const TIPS := 0.42                           # and so far the four iron tongues tip meanwhile that hold it
+const HEAVES := 3                            # so often one lifts until the roof is up: `lifts` in thin.json
+const OVER := 0.045                          # so much higher than its notch it has to go each time, or the iron tongue can't fall in. Then it settles on it
+const FALLS := 0.84                          # that part of a heave is lifting, then the tongues fall,
+const SETTLES := 0.91                        # and from here on the roof goes down on them
 const STORE := Vector3(-5.80, 0, -1.70)      # where the first cart stands from then on, its shafts to the road
 const STALL := Vector3(-8.40, 0, 0.95)       # and the second horse, beside ours
 const SPEEDS: Array[float] = [0.0, 1.15, 1.55, 1.85, 2.05]      # metres a second with so many cooks
@@ -44,7 +47,6 @@ var _parts := {}
 var _load: Node3D
 var _lids: Node3D                            # roof, posts, lanterns and flags: what slides up and down
 var _poles: Array[Node3D] = []
-var _loops: Node3D
 var _hull: StaticBody3D
 var _ghosts: Array[Node3D] = []
 var _blocks: Array[Vector3] = []
@@ -93,7 +95,7 @@ func home() -> bool:
 
 
 func pole(i: int) -> Transform3D:
-	return _poles[i].global_transform * Transform3D(Basis(), Vector3(0, 0, -WIDE * (1.0 if i else -1.0)))
+	return _poles[i].global_transform * Transform3D(Basis(), Vector3(-FORK, 0, -WIDE * (1.0 if i else -1.0)))
 
 
 ## half of how wide the counter is, whichever cart it is
@@ -253,19 +255,14 @@ func _build() -> void:
 		_lids.add_child(m)
 		if m == look[2] and land and land.has_node("Lantern_Glow"):      # they burn on the road as they do in the camp, by the hour
 			m.material_override = (land.get_node("Lantern_Glow") as MeshInstance3D).material_override
-	_loops = Node3D.new()                                    # the finished cart has its own
-	_loops.name = "Loops"
-	cart.add_child(_loops)
+	var feet := Node3D.new()                                 # the posts are shod with iron: so there is no gap under them while the roof is lifted over its last notch
+	feet.name = "Feet"
+	_lids.add_child(feet)
 	var g := Joinery.new()
-	for x: float in LOOPS if not ThinCart.info().has("loops") else []:
-		for z: float in [-UNDER.z, UNDER.z]:
-			for i in 8:                                          # a ring of iron, and what it hangs on
-				var a := Vector2.from_angle(TAU * i / 8.0) * 0.052
-				var b := Vector2.from_angle(TAU * (i + 1) / 8.0) * 0.052
-				g.metal.rod(Vector3(x, UNDER.y + a.x, z + a.y), Vector3(x, UNDER.y + b.x, z + b.y), 0.009, 0.9, 5)
-			g.metal.box(Vector3(x, UNDER.y + 0.11, z), Vector3(0.018, 0.06, 0.006), 0.9)
-	g.box(Vector3(0, -5, 0), Vector3(0.01, 0.01, 0.01), 0.1)      # (no wood in it, but a mesh without a triangle is an error)
-	g.show_on(_loops)
+	for p: Array in ThinCart.info().posts:
+		g.metal.box(Vector3(p[0], float(ThinCart.info().top) - 0.024, p[1]), Vector3(0.052, 0.026, 0.052), 0.8)
+	g.box(Vector3(0, 1.2, 0), Vector3(0.001, 0.001, 0.001), 0.1)      # (a mesh without a triangle is an error)
+	g.show_on(feet)
 	var shafts := Node3D.new()
 	shafts.name = "Shafts"
 	shafts.position = Vector3(OpenCart.HALF.x, 0.80, 0)
@@ -275,9 +272,9 @@ func _build() -> void:
 		var one := Node3D.new()
 		one.name = "Pole_%d" % i
 		var k := 1.0 if i else -1.0
-		one.position.z = WIDE * k
+		one.position = Vector3(FORK, 0, WIDE * k)
 		var q := Joinery.new()
-		var bow := [Vector3.ZERO, Vector3(1.2, -0.012, 0.0), Vector3(2.2, 0.0, -0.004), Vector3(2.7, 0.025, -0.009), Vector3(OpenCart.TIP.x, OpenCart.TIP.y, OpenCart.TIP.z - WIDE), Vector3(OUT, 0.075, 0.0)]
+		var bow := _bow()
 		for n in bow.size() - 1:
 			q.rod(bow[n] * Vector3(1, 1, k), bow[n + 1] * Vector3(1, 1, k), 0.034 - 0.0025 * n, 0.33, 8, 0.034 - 0.0025 * (n + 1))
 		q.metal.rod(Vector3(-0.02, 0, 0), Vector3(0.06, 0, 0), 0.038, 0.9, 9)
@@ -750,20 +747,75 @@ func _may_heave(_who: int, _much: float) -> bool:
 
 
 func _do_heave(_who: int, much: float) -> void:
-	if stage != IN:
+	if stage != IN or caught(high):
 		return
 	_since = 0.0
-	var was := int(high * HEAVES + 0.001)
-	high = minf(1.0, high + clampf(much, 0.0, 0.4))
-	if int(high * HEAVES + 0.001) > was:                     # it catches there and doesn't slide down again
-		Sfx.play("wood_knock", cart.global_position + Vector3.UP * 1.5, 0.8, 1.0 + 0.12 * was)
-		Sfx.buzz(30)
-	if high >= 1.0:
-		Sfx.play("creak", cart.global_position + Vector3.UP * 2.0, 0.6)
-		_ready_yet()
+	high = minf(high + clampf(much, 0.0, 0.4), (floorf(high * HEAVES + 0.001) + FALLS - 0.002) / HEAVES)
+	if in_heave(high) > FALLS - 0.003 and kitchen.host():
+		act("caught", [int(high * HEAVES + 0.001)])
 
 
-## The kitten sits on the old cart. When no cook sees it there, nor the new counter, it changes over. The host looks
+## high enough: the host says so, and it is so for everybody, however far the roof was for them
+func _may_caught(who: int, _n: int) -> bool:
+	return stage == IN and who == 1
+
+
+func _do_caught(_who: int, n: int) -> void:
+	if stage != IN or high * HEAVES > n + FALLS - 0.001:
+		return
+	high = (n + FALLS) / HEAVES
+	Sfx.play("iron", cart.global_position + Vector3.UP * 1.1, 0.7, 1.25)
+	Sfx.buzz(30)
+
+
+## Nobody has to do the rest: the tongues fall into the next notch and the roof settles on them. And if nobody holds it, it slips back to where it caught last
+func _settle(dt: float) -> void:
+	_since += dt
+	var done := floorf(high * HEAVES + 0.001)
+	if caught(high):
+		high = minf((done + 1.0) / HEAVES, high + dt * 0.16)
+		if not caught(high):
+			high = (done + 1.0) / HEAVES                         # and not a hair less, or the kitchen is never ready
+			Sfx.play("wood_knock", cart.global_position + Vector3.UP * 1.5, 0.8, 1.0 + 0.12 * done)
+			if high >= 1.0:
+				Sfx.play("creak", cart.global_position + Vector3.UP * 2.0, 0.6)
+				_ready_yet()
+	elif _since > 0.35:
+		high = move_toward(high, done / HEAVES, dt * 0.8)
+
+
+## how far this heave is, 0 to 1
+static func in_heave(h: float) -> float:
+	return maxf(0.0, h * HEAVES - floorf(h * HEAVES + 0.001))
+
+
+## high enough for the tongues to fall in: from then on it can't slip back
+static func caught(h: float) -> bool:
+	return in_heave(h) > FALLS - 0.0005
+
+
+## how far the roof is above where it lies on the road: over the notch, and down on the tongues
+static func raised(h: float) -> float:
+	var one := float(ThinCart.info().sink) / HEAVES
+	var p := in_heave(h)
+	var over := lerpf(0.0, one + OVER, p / FALLS) if p < FALLS else one + OVER * (1.0 - smoothstep(SETTLES, 1.0, p))
+	return one * floorf(h * HEAVES + 0.001) + over
+
+
+## How far the iron tongues are tipped: the slope of the notch pushes them out, they slide along the post, and fall into the next notch. The numbers were
+## measured on the model (tongue against post, both as they are); the last heave has the thicker head and foot of the post going by
+static func tongue(h: float) -> float:
+	var p := in_heave(h)
+	var up := raised(h) - float(ThinCart.info().sink) / HEAVES * floorf(h * HEAVES + 0.001)
+	var out := 0.64 * smoothstep(0.005, 0.095, up)
+	if h * HEAVES > HEAVES - 1.0:
+		out += 0.25 * smoothstep(0.185, 0.215, up)
+	if p < FALLS:
+		return out
+	var rests := 0.27 * smoothstep(0.31, 0.335, up)            # above the notch's middle it lies on the slope
+	return lerpf(out, rests, clampf((p - FALLS) / (SETTLES - FALLS), 0.0, 1.0) ** 2.0)
+
+
 func _may_kitten(who: int) -> bool:
 	return who == 1
 
@@ -839,7 +891,7 @@ func _mend() -> void:
 	var done := stage == DONE
 	if cart:
 		for n: Node3D in cart.get_children():
-			n.visible = not done or n == _loops or n in _poles
+			n.visible = not done or n in _poles
 		_hull.process_mode = Node.PROCESS_MODE_DISABLED if done else Node.PROCESS_MODE_INHERIT
 		_hull.collision_layer = 0 if done else 1
 		if done and is_instance_valid(harness):
@@ -861,9 +913,7 @@ func _process(dt: float) -> void:
 		_takes_the_coins(dt)
 	match stage:
 		IN:
-			_since += dt                                       # nobody holds it up: it slips back to where it caught last
-			if _since > 0.35:
-				high = move_toward(high, floorf(high * HEAVES + 0.001) / HEAVES, dt * 0.8)
+			_settle(dt)
 		COMES:
 			var t: Variant = _by.get_ref()
 			if t:
@@ -889,11 +939,10 @@ func _process(dt: float) -> void:
 
 func _place() -> void:
 	cart.global_transform = new_at(s)
-	_lids.position.y = -float(ThinCart.info().sink) * (1.0 - high)
+	_lids.position.y = raised(high) - float(ThinCart.info().sink)
 	for n: String in _parts:
-		if n.begins_with("Catch_"):                           # an iron tongue at the foot of each post: the roof pushes it aside, and it falls into the next notch
-			var on := fposmod(high * HEAVES, 1.0) if high < 0.999 else 0.0
-			(_parts[n] as Node3D).rotation.z = TIPS * smoothstep(0.02, 0.20, on) * (1.0 - smoothstep(0.95, 1.0, on)) * signf((_parts[n] as Node3D).position.x)
+		if n.begins_with("Catch_"):                           # an iron tongue on the counter at the foot of each post
+			(_parts[n] as Node3D).rotation.x = -signf((_parts[n] as Node3D).position.z) * tongue(high)
 		elif n.begins_with("Wheel_") and n != "Wheel_Chocks":
 			var w: Node3D = _parts[n]
 			w.rotation.z = (s - _at_end) / w.position.y
@@ -907,10 +956,24 @@ func _place() -> void:
 			_poles[i].transform = pole_at(i, stowed[i])
 
 
+## how a pole is bent, from its end in the fork to the horse's collar
+static func _bow() -> Array[Vector3]:
+	return [Vector3.ZERO, Vector3(1.17, -0.012, 0.0), Vector3(2.17, 0.0, -0.004), Vector3(2.67, 0.025, -0.009), Vector3(OpenCart.TIP.x - FORK, OpenCart.TIP.y, OpenCart.TIP.z - WIDE), Vector3(OUT, 0.075, 0.0)]
+
+
+## so far it is beside a straight line there
+static func bent(along_: float) -> float:
+	var b := _bow()
+	for n in b.size() - 1:
+		if along_ <= b[n + 1].x:
+			return lerpf(b[n].y, b[n + 1].y, clampf(inverse_lerp(b[n].x, b[n + 1].x, along_), 0.0, 1.0))
+	return b[-1].y
+
+
 ## A pole on its way from the front of the cart to under its floor, seen from the cart. 0: it hangs at its hinge and lies with its end on the ground
 static func pole_at(i: int, k: float) -> Transform3D:
 	var z := 1.0 if i else -1.0
-	var x0 := OpenCart.HALF.x
+	var x0 := OpenCart.HALF.x + FORK
 	var from := Vector3(x0, 0.80, WIDE * z)
 	var to := Vector3(x0 + OUT * cos(OpenCart.LIES), 0.80 - OUT * sin(OpenCart.LIES), WIDE * z)
 	var out := smoothstep(0.0, 0.05, k)                      # up out of its iron fork, a step back,
@@ -918,8 +981,10 @@ static func pole_at(i: int, k: float) -> Transform3D:
 	var down := smoothstep(0.08, 0.20, k)                    # down before the cart, and in
 	var into := clampf((k - 0.20) / 0.80, 0.0, 1.0)
 	var far := lerpf(x0 + 0.10, UNDER.x, into)
-	var a := (from + Vector3(0.10 * step, 0.07 * out, 0)).lerp(Vector3(far, UNDER.y, UNDER.z * z), down)
-	var b := (to + Vector3(0.10 * step, 0, 0)).lerp(Vector3(far + OUT, lerpf(0.58, UNDER.y, sqrt(into)), UNDER.z * z), down)
+	var held := lerpf(0.58, UNDER.y, sin(minf(1.0, into / 0.86) * PI * 0.5))      # whoever pushes bends down with it. It turns in the first ring, and is level before it comes to the second
+	var past := maxf(0.0, RING - far)
+	var a := (from + Vector3(0.10 * step, 0.07 * out, 0)).lerp(Vector3(far, UNDER.y - (held - UNDER.y) * past / (OUT - past), UNDER.z * z), down)
+	var b := (to + Vector3(0.10 * step, 0, 0)).lerp(Vector3(far + OUT, held, UNDER.z * z), down)
 	var x := (b - a).normalized()
 	var side := Vector3(0, 0, 1)
 	var y := side.cross(x).normalized()
