@@ -352,13 +352,13 @@ def grown(seed, tall, wide, first, buds, trunk, boxes, card=1.5, low=.16, lean=.
     return dict(v=V, n=N, uv=U, c=C, t=T, leaves=cards.got())
 
 
-def bush(seed, wide, tall, boxes, many=32, card=.60):
+def bush(seed, wide, tall, boxes, many=40, card=.60):
     g = G0(seed)
     k = Cards()
-    for i in range(many):
-        y = 1 - .95 * (i + .5) / many
+    for i in range(many):                                      # a dome, and a ring inside its foot: without it one looks through under the leaves
+        y = 1 - .95 * (i + .5) / (many - 8) if i < many - 8 else .16
         a = i * 2.39996 + g.random()
-        r = np.sqrt(max(1 - y * y, 0))
+        r = np.sqrt(max(1 - y * y, 0)) * (1 if i < many - 8 else .55)
         out = np.array([np.cos(a) * r, y, np.sin(a) * r])
         q = out * [wide * .5, tall, wide * .5] * g.uniform(.72, 1.0)
         n = unit(out + g.normal(0, .3, 3))

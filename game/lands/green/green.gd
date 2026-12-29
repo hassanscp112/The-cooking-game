@@ -25,7 +25,9 @@ func _ready() -> void:
 	var img := Image.create_from_data(1025, 1025, false, Image.FORMAT_RF, FileAccess.get_file_as_bytes(land.path("heights.bin")))
 	var high := ImageTexture.create_from_image(img)
 	var boxes := PackedVector4Array()
-	var told: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(land.path("places.json"))).boxes
+	var all: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(land.path("places.json")))
+	var told: Dictionary = all.boxes
+	land.mat("far_trees").set_shader_parameter("tall", PackedFloat32Array(all.tall + [1.0, 1.0, 1.0]))
 	for k: String in ["grass", "seed", "low", "hay", "yellow", "white", "violet", "red"]:
 		boxes.append(Vector4(told[k][0], told[k][1], told[k][2], told[k][3]))
 	for k: String in ["river", "brook"]:

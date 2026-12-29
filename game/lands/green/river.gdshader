@@ -67,7 +67,8 @@ void fragment() {
 	float depth = c0.r + h * 0.06;
 	vec3 body = mix(mix(ground_, shoal, smoothstep(0.0, 0.26, depth)), deep, smoothstep(0.12, 0.85, depth));
 	vec3 col = mix(body * light, shine, much);
-	col += sun_light * free * 0.7 * step(0.5, pow(max(dot(back, sun_to), 0.0), 120.0));
+	float glint = pow(max(dot(back, sun_to), 0.0), 120.0) * textureLod(drifting, q * vec2(2.9, 1.3) + 0.4, 0.0).r;      // broken into dots, not whole patches
+	col += sun_light * free * 0.6 * step(0.54, glint);
 	// foam: long torn streaks that run with the water, thickest behind the crests
 	vec3 f = texture(grit, q * vec2(0.62, 0.24)).rgb;
 	float n = textureLod(drifting, q * vec2(0.115, 0.022), 0.0).r * 0.62 + textureLod(drifting, q * vec2(0.29, 0.090) + 0.7, 0.0).r * 0.38 + (f.g - 0.22) * 1.25 + h * 0.18;

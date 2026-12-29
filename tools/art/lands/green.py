@@ -334,12 +334,13 @@ fs = g.uniform(.80, 1.2, len(fp))
 rk = np.where(g.random(len(rimmed)) < .66, g.integers(3, 5, len(rimmed)), g.integers(1, 3, len(rimmed)))
 rs = g.uniform(.45, 1.0, len(rimmed)) * sizes[rk]
 say(len(places), 'trees near', len(fp), 'far', len(rimmed), 'on the rim')
-for i, name in enumerate(KINDS):
-    j = kind == i
-    land.crowd(name, feet[j], [[name + '_0', name + '_l0'], [name + '_1', name + '_l1']], [14, 60], size[j], seed=i, cell=16)
 pick = lambda k: np.stack([k % 4, k // 4], 1)
 other = np.where((g.random(len(kind)) < .5) & (kind < 3), kind + 5, kind)
-land.crowd('far_trees_in', feet, [[], ['sprite']], [60, 9000], size * sizes[kind], 0., sprite=pick(other), paint='far_trees', cell=16)
+for i, name in enumerate(KINDS):                               # a tree and its picture are one crowd: in two, the squares differ and it is gone for some metres in between
+    j = kind == i
+    land.crowd(name, feet[j], [[name + '_0', name + '_l0'], [name + '_1', name + '_l1'], ['sprite']], [8, 50, 9000], size[j], seed=i, sprite=pick(other[j]) + [8, 0], paint='far_trees', cell=16)
+    for c in land.crowds[-1]['cells']:
+        c[3] = round(c[3] + sizes[i] * .55, 1)                 # it reaches as far as its crown
 land.crowd('far_trees', np.concatenate([ff, rimmed[:, [0, 2, 1]]]), [['sprite']], [9000], np.concatenate([fs * of_(fk), rs]), 0., sprite=pick(np.concatenate([fk, rk])), paint='far_trees', cell=200)
 
 # ------------------------------------------------------------ bushes and ferns, boulders, a wall of loose stones, a bridge
@@ -355,7 +356,7 @@ bushy = np.clip(.55 * fringe * step(.0, .3, noise(q, 22, 80, 2)) + .40 * step(w 
 bp = strew(NEAR - 16, 3.2, bushy, 82, .8)
 bk = g.integers(0, 2, len(bp))
 for i in range(2):
-    land.crowd('bush%d' % i, up(bp[bk == i], .05), [['bush%d' % i]], [130], g.uniform(.65, 1.5, (bk == i).sum()), seed=83 + i, cell=32)
+    land.crowd('bush%d' % i, up(bp[bk == i], .28), [['bush%d' % i]], [130], g.uniform(.65, 1.5, (bk == i).sum()), seed=83 + i, cell=32)
 fe = strew(NEAR - 16, 1.7, np.clip(.55 * wood_near * step(0, .3, noise(q, 15, 84, 2)) + .5 * step(5, 2.5, db) * step(w + 6, w + 14, dr) * (.4 + noise(q, 9, 85, 2)), 0, 1) * step(wb + 1, wb + 1.6, db) * step(2.5, 4, d), 86, .8)
 fk_ = g.integers(0, 2, len(fe))
 for i in range(2):
@@ -543,6 +544,7 @@ land.png_import('puffs.png')
 clouds.horizon(land.file('horizon.png'), [(.92, .016, 6, .8), (.75, .012, 7, .7)], 25, 1.2)
 land.png_import('horizon.png')
 land.told['boxes'] = {k_: [round(float(b_), 4) for b_ in v_] for k_, v_ in box.items()}
+land.told['tall'] = np.round(sizes, 2).tolist()              # the pictures of the near trees grow with them (green/tree.gdshader)
 land.told['falls'] = np.round(np.array(foots), 2).tolist()
 land.told['line'] = np.round(np.column_stack([WAY[:, 0], at(walk, WAY, NEAR), WAY[:, 1]]), 2).tolist()
 land.save(walk)
