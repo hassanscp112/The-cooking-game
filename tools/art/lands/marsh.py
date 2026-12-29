@@ -33,6 +33,8 @@ SETS = np.array([-.866, .5])
 # islands of cut reeds: x, z, half its length and width, which way it lies
 ISLES = np.array([(-2., 1., 33., 23., .35), (-62, 31, 10, 7.5, .4), (-84, -16, 12, 8., -.3), (-52, -48, 8.5, 7, .9), (-118, 44, 10, 7, .2), (-138, -34, 13, 8, .1), (-172, 10, 9, 7, 1.2),
                   (57, -12, 9.5, 7., -.5), (66, 33, 8, 6.5, .8), (-30, 62, 7.5, 6., .3)])
+# where people live: x, z, which way (its door looks to where its own -x goes), which kind of house
+HOMES = [(21.5, 14.5, .35, 0), (-12., -14.5, 2.6, 1), (4., 19., -1.9, 2), (-62, 31, .9, 0), (-83, -15, -.5, 1), (-52, -48, 2.2, 0), (-117, 44, 1.6, 2), (-139, -34, .2, 0), (-133.5, -29.5, 1.9, 1), (57.5, -12, 3.5, 1), (-30, 62, -.9, 1), (-172, 10, .4, 0)]
 CHANNELS = [([(66, -34), (92, -47), (118, -30), (112, -4), (128, 18), (156, 26), (186, 8), (226, 20), (300, 4), (420, 40)], 3.4),
             ([(-58, 78), (-72, 108), (-60, 136), (-86, 164), (-120, 160), (-150, 182), (-210, 170)], 3.0),
             ([(20, -52), (44, -76), (40, -108), (70, -134), (110, -128), (150, -150), (230, -140)], 3.2),
@@ -101,6 +103,10 @@ ruts = np.exp(-((d - .78) / .20) ** 2)
 near = near + (top_dam - .05 * ruts - near) * step(-.95, .10, dam) * (arid < 30) + (top_dam - .10 * ruts - near) * step(-1.4, .4, half - d) * (arid >= 30)
 isle_top = .74 + .10 * noise(q, 6, 86, 3) + .05 * noise(q, 1.4, 87, 2)
 near = np.maximum(near, near + (isle_top - near) * step(-.55, .30, isles))
+for hx, hz, yaw, kind in HOMES:                                # level ground under the houses
+    near += (.76 - near) * step(5.2, 3.4, np.hypot(q[..., 0] - hx, q[..., 1] - hz)) * (isles > .2)
+hall_u, hall_w = (q - HALL) @ SETS, (q - HALL) @ np.array([-SETS[1], SETS[0]])
+near += (1.02 - near) * step(.5, -.1, np.maximum(np.abs(hall_u) - 13.6, np.abs(hall_w) - 4.5))
 k = rim(NEAR, 14.)
 
 w_far, a_far = water(p), dry_ground(p)
@@ -178,9 +184,9 @@ fe = strew(FAR - 60, np.where(in_far < 7, 6.5, 26.) * (1 + step(500, 1500, away)
 land.crowd('edge_far', np.column_stack([fe[:, 0], np.where(at(in_far, fe, FAR) < 7, -.4, at(far, fe, FAR) - 4.2), fe[:, 1]]), [['sprite']], [9000], g.uniform(4.9, 6.4, len(fe)), 0., paint='edge', cell=256, seed=17)
 say(len(far_), 'pieces near', len(fe), 'far')
 # the top of the reeds as one sheet, for whoever looks over them
-fine = 2
-crown = np.where(into > 1.2, high * .70 + .35 * noise(q, 5, 124, 2), -3.)[::fine, ::fine]
-v, t = few(crown, NEAR, np.full_like(crown, .55))
+fine = 4
+crown = np.where(into > 1.2, np.maximum(high * .70 + .35 * noise(q, 5, 124, 2), near + .25), -3.)[::fine, ::fine]
+v, t = few(crown, NEAR, np.full_like(crown, .8))
 ok = (at(into, v[:, [0, 2]], NEAR) > 1.1)[t].all(1)
 t = t[ok]
 u, back_ = np.unique(t, return_inverse=True)
@@ -298,21 +304,28 @@ land.shape('mere', v, np.tile([0, 1., 0], (len(v), 1)), t, 'mere')
 top_near = near.copy()
 top_near = np.where((into > .4) & (thick > .5), high * .86, top_near)
 stamp(top_near, near, NEAR, trees, ts * big[tk] * .92, np.where(tk < 3, 4.6, 3.6) * ts)
-walk = near.copy()
+walk = np.where(wet > 0, np.maximum(near, -.55), near)
 world = houses.World(land, near, top_near, walk, WAY, ALONG, sheet)
+world.isles = isles
+world.piles = [(-20., 14.8, .62, 4), (-24.5, 5.2, .5, 3), (27., 3.5, 1.3, 3), (-58.5, 36.5, .2, 3), (-88., -10.5, 1.2, 3), (62., -9., 2.0, 3), (12.5, -12.5, 2.4, 3)]
+world.poles = [(5.5, -9.5, 2.5), (5., 7.5, -1.8), (-24.3, 7.0, 2.8), (-31.5, 13.0, 2.9), (-60, 26.8, 1.), (-56, -44, 1.2), (-80, -12, .4), (54.5, -7.8, 1.9), (25, 9, 2.8), (-133, -36, .4), (-114, 40, 1.)]
+world.buffaloes = [(-9.5, 45., .4, 0), (-13., 42.2, -.5, 0), (-6.2, 41., 2.6, 0), (-15.5, 46.5, 1.2, 0), (33.5, 22., 2.0, 0), (36.5, 19., .9, 0), (-68., 45., .2, 0), (-71.5, 43., 1.4, 0), (18.5, 88.5, 1.9, 0)]
+BOATS = [(-34.6, 19.2, -.55 + np.pi, 2), (-31.8, 10.2, 2.7, 0), (-36.8, 12.6, 2.2, 1), (3.5, 29.5, .25, 0), (-55.5, 24., 2.5, 0), (-73., -10., .9, 1), (-46., -40., .5, 0), (-106., 38., 2.9, 0), (48., -7., 1.2, 0), (62., 26., 2.8, 1), (-126., -24., .3, 0), (112., 6., 1.9, 0), (-68., 118., .8, 0), (-60., 6., 2.75, 0), (-28., 54.5, .3, 0)]
+STAGES = [((-25.6, 11.4), SETS, 6.4, 2.2), ((2.5, 23.5), (-.25, .97), 5.4, 1.7), ((-57., 25.6), (.55, -.83), 4., 1.5), ((52., -7.5), (-.7, .7), 3.6, 1.5)]
 if '--bare' not in sys.argv:
-    houses.build(world, HALL, SETS, ISLES, BRIDGES, TUNNEL, arid)
+    houses.build(world, HALL, SETS, HOMES, BRIDGES, TUNNEL, arid)
+    houses.furnish(world, HALL, SETS, HOMES, BRIDGES, TUNNEL, arid, BOATS, STAGES)
 say('houses')
 
 # ------------------------------------------------------------ and write it all
 top_far = np.where(m_far, far + .6, far)
 stamp(top_far, far, FAR, gr, big[gk] * .8, np.full(len(gr), 6.))
 reach = np.maximum(np.hypot(x, z) - 80, 60)
-land.ground(far, near, .0085 * reach * np.where(w_far > 14, 30, 1), np.clip(.035 + .010 * np.maximum(np.minimum(d, np.abs(isles)) - 3, 0), .035, .6) * np.where((near < -.25) | (into > 1.5), 20, 1))
+land.ground(far, near, .0085 * reach * np.where(w_far > 14, 30, 1), np.clip(.05 + .014 * np.maximum(np.minimum(d, np.abs(isles)) - 3, 0), .05, .8) * np.where((near < -.25) | (into > 1.5), 20, 1))
 say('triangles', land.tris['near'], land.tris['far'])
-land.pictures(far, near, lies_far, lies_near, top_far, top_near)
+land.pictures(np.maximum(far, 0), np.maximum(near, 0), lies_far, lies_near, np.maximum(top_far, 0), np.maximum(top_near, 0))      # the shade falls on the water, not on its ground
 say('shade')
-clouds.puffs(land.file('puffs.png'), low=1700, high=2350, cover=.56, long=1500, flat=.45, seed=47, dense=.006)
+clouds.puffs(land.file('puffs.png'), low=1700, high=2350, cover=.42, long=2600, flat=.36, seed=52, dense=.006)
 land.png_import('puffs.png')
 clouds.horizon(land.file('horizon.png'), [(.96, .016, 9, .1), (.90, .010, 14, .1)], 27, 9.)
 land.png_import('horizon.png')

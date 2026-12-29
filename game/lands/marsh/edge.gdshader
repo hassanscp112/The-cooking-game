@@ -52,7 +52,7 @@ void fragment() {
 	vec3 col = c.rgb * mine * mix(low_tint, vec3(1.0), h);
 	float free = sun_free(at, up + 0.7);
 	float through = pow(max(dot(look, sun_to), 0.0), 3.0) * lives;
-	vec3 sunny = sun_light * mix(vec3(clamp(dot(way, sun_to) * 0.45 + 0.50, 0.0, 1.0)), vec3(1.55, 1.25, 0.72), through * 0.85) * free * mix(0.35, 1.0, h);
+	vec3 sunny = sun_light * mix(vec3(clamp(dot(way, sun_to) * 0.45 + 0.50, 0.0, 1.0)), vec3(1.30, 1.14, 0.80), through * 0.85) * free * mix(0.35, 1.0, h);
 	col *= from_sky(way) * mix(0.42, 1.0, h) + sunny;
 	ALBEDO = through_air(col, at, eye);
 }

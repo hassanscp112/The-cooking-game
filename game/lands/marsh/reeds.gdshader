@@ -5,6 +5,7 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 
 #include "res://lands/light.gdshaderinc"
 #include "res://lands/marsh/wind.gdshaderinc"
+#include "res://lands/marsh/lamps.gdshaderinc"
 uniform float level = -1e6;
 uniform sampler2D sheet : source_color, filter_nearest_mipmap, repeat_disable;
 uniform vec3 tint = vec3(1.0);
@@ -17,6 +18,7 @@ varying vec3 at;
 varying vec3 way;
 varying float up;
 varying flat vec3 mine;
+varying vec3 warm;
 
 void vertex() {
 	vec3 foot = MODEL_MATRIX[3].xyz;
@@ -28,6 +30,7 @@ void vertex() {
 	vec2 bend = wind_way * (g * 0.85 + 0.10) + vec2(sin(t), 0.7 * cos(t * 0.8)) * (0.05 + 0.10 * g);
 	at.xz += bend * sway * COLOR.g;
 	at.y -= dot(bend, bend) * sway * 0.22 * COLOR.g;
+	warm = from_lamps(at, vec3(0.0));
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
 	mine = mix(tint, other, INSTANCE_CUSTOM.x) * (0.82 + 0.34 * INSTANCE_CUSTOM.y) * (1.0 + 0.10 * g * COLOR.b);
 }
@@ -47,7 +50,7 @@ void fragment() {
 	float free = sun_free(at, up + 0.55);
 	float through = pow(max(dot(look, sun_to), 0.0), 3.0) * lives;
 	float open = mix(0.42, 1.0, high);
-	vec3 sunny = sun_light * mix(vec3(clamp(dot(way, sun_to) * 0.45 + 0.50, 0.0, 1.0)), vec3(1.55, 1.25, 0.72), through * 0.85) * free * mix(0.35, 1.0, high);
-	col *= from_sky(way) * open + sunny + from_fire(at, vec3(0.0, 1.0, 0.0));
+	vec3 sunny = sun_light * mix(vec3(clamp(dot(way, sun_to) * 0.45 + 0.50, 0.0, 1.0)), vec3(1.30, 1.14, 0.80), through * 0.85) * free * mix(0.35, 1.0, high);
+	col *= from_sky(way) * open + sunny + from_fire(at, vec3(0.0, 1.0, 0.0)) + warm * 2.0;
 	ALBEDO = through_air(col, at, eye);
 }
