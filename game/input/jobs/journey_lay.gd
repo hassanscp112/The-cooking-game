@@ -68,7 +68,7 @@ func begin(_o: Item, _p: Vector3) -> void:
 	if it.what() != "stone":                                 # wood and leaves go in from where you are
 		out = me.normalized()
 	var off := clampf(out.angle_to(me), -0.50, 0.50)
-	_stand = mid + out.rotated(off) * clampf(me.length(), 1.10, 1.28)
+	_stand = mid + out.rotated(off) * clampf(me.length(), 1.10, 1.44)
 
 
 func stands() -> Variant:

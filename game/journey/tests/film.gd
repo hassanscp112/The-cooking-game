@@ -44,7 +44,8 @@ func walk(to: Vector2, look: Vector3) -> void:
 	var turn := a.angle_to(b)
 	var round_ := Geometry2D.get_closest_point_to_segment(mid, c.place, to).distance_to(mid) < 1.15
 	var way := absf(turn) * (a.length() + b.length()) * 0.5 if round_ else a.distance_to(b)
-	var secs := clampf(way / 2.7, 0.35, 3.0)
+	var turned := Vector2(look.x - to.x, look.z - to.y).angle_to(Vector2(look_was.x - c.place.x, look_was.z - c.place.y))
+	var secs := clampf(maxf(way / 2.7, absf(turned) / 3.0), 0.40, 3.0)
 	var was := look_was
 	look_was = look
 	var from := c.place
@@ -52,6 +53,7 @@ func walk(to: Vector2, look: Vector3) -> void:
 	while t < secs:
 		await get_tree().process_frame
 		t += get_process_delta_time()
+		f._after = Vector3.INF                               # who walks stands up straight
 		var q := smoothstep(0.0, 1.0, t / secs)
 		c.place = mid + a.rotated(turn * q).normalized() * lerpf(a.length(), b.length(), q) if round_ else from.lerp(to, q)
 		f.look_to(was.lerp(look, smoothstep(0.0, 1.0, minf(1.0, t / secs * 1.2))))
@@ -95,7 +97,7 @@ func put_in() -> void:
 	var i := j.fire.gap(what, Vector3(c.place.x, 0, c.place.y), c.place)
 	var o := j.fire.to_global(j.fire.slot_place(i).origin)
 	var out := (Vector2(o.x, o.z) if what == "stone" else c.place) - Vector2(j.fire.global_position.x, j.fire.global_position.z)
-	await walk(clear(Vector2(j.fire.global_position.x, j.fire.global_position.z), out.normalized() * 1.40), o)
+	await walk(clear(Vector2(j.fire.global_position.x, j.fire.global_position.z), out.normalized() * 1.62), o)
 	await wait(0.10)
 	await hold(0.05)
 	await wait(0.75)

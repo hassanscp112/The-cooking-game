@@ -1541,6 +1541,9 @@ func _in_hand(dt: float, h: Hand) -> Transform3D:
 		spot.x -= 0.09
 	spot.x *= h.side
 	var p := cook.head + v * spot
+	if it is FirePiece and it.card.has("two"):               # you stoop for it, and then the ground is close: it goes further out before you, not up into your face
+		var down := clampf(cook.head.y - p.y, 0.0, maxf(0.10, cook.head.y - 0.20))
+		p = cook.head + cook.facing() * Vector3(0, 0, -sqrt(maxf(0.05, spot.length_squared() - down * down))) + Vector3.DOWN * down
 	var b := _turned(p, false, h)
 	var above := 1.0 - smoothstep(it.wide(), it.wide() + 0.22 + cook.stride.v.length() * 0.12, cook.kitchen.table_gap(Vector2(p.x, p.z)))
 	var top := cook.kitchen.top_at(Vector2(p.x, p.z))
