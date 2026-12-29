@@ -63,32 +63,37 @@ def bush(l, g, p_):
 
 
 def seedlings(l, g, p_):
-    for i_ in range(2 if p_ else 3):
-        a_ = i_ * 1.05 + g.random()
-        o_ = np.array([np.cos(a_), 0, np.sin(a_)])
-        l.card((g.normal(0, .08), -.02, g.normal(0, .08)), o_ * .40, (0, .62, 0), B['seedlings'], face=(0, 1, 0), col=(.5, .1, 0, 1), top=(1, 1, 1, 1))
+    turn_ = g.random() * 6
+    for i_ in range(2 if p_ else 3):                           # (cards never go through each other: seen from above that is a cross)
+        at_, side_ = side_of(i_, 2 if p_ else 3, .44, turn_)
+        l.card(at_ + [0, .02, 0], side_, (0, .62 * g.uniform(.88, 1.1), 0), B['seedlings'], face=(0, 1, 0), col=(.5, .1, 0, 1), top=(1, 1, 1, 1))
 
 
 def blades(l, g, p_):
+    turn_ = g.random() * 6
     for i_ in range(2 if p_ else 3):
-        a_ = i_ * 1.05 + g.random()
-        l.card((0, -.02, 0), np.array([np.cos(a_), 0, np.sin(a_)]) * .34, (0, .40, 0), B['blades'], face=(0, 1, 0), col=(.5, .1, 0, 1), top=(1, .8, 1, 1))
+        at_, side_ = side_of(i_, 2 if p_ else 3, .38, turn_)
+        l.card(at_ + [0, .02, 0], side_, (0, .40, 0), B['blades'], face=(0, 1, 0), col=(.5, .1, 0, 1), top=(1, .8, 1, 1))
 
 
 def sedge(l, g, p_):
-    for i_ in range(2 if p_ else 4):
-        a_ = i_ * .79 + g.random() * .3
-        l.card((g.normal(0, .12), -.05, g.normal(0, .12)), np.array([np.cos(a_), 0, np.sin(a_)]) * .55, (0, 1.05, 0), B['sedge'], face=(0, 1, 0), col=(.5, .05, 0, 1), top=(1, 1, 1, 1))
+    turn_ = g.random() * 6
+    for i_ in range(2 if p_ else 3):
+        at_, side_ = side_of(i_, 2 if p_ else 3, .66, turn_)
+        l.card(at_ - [0, .01, 0], side_, (0, 1.05 * g.uniform(.85, 1.1), 0), B['sedge'], face=(0, 1, 0), col=(.5, .05, 0, 1), top=(1, 1, 1, 1))
 
 
 def ginger(l, g, p_):                                          # torch ginger: its flowers stand on bare stalks beside the leaves
     ring(l, g, 4 if p_ else 6, (0, .1, 0), 2.3, .60, B['feather'], (.95, 1.35), .75, 2, fold=0)
+    u0, v0, u1, v1 = B['torch']
+    um = (u0 + u1) / 2
     for i_ in range(2 if p_ else 3):
         a_ = i_ * 2.2 + .6
         o_ = np.array([np.cos(a_), 0, np.sin(a_)]) * (.35 + .12 * i_)
         h_ = .85 + .22 * i_
-        for r_ in (0., 1.05, 2.1):
-            l.card(o_ + [0, 0, 0], np.array([np.cos(r_), 0, np.sin(r_)]) * .115, (0, h_, 0), B['torch'], face=(0, .6, .8), col=(.7, .1, 0, 1), top=(1, .3, 1, 1))
+        for r_, box_ in ((a_ - .95, (um, v0, u1, v1)), (a_ + .95, (um, v0, u0, v1))):      # one picture folded along its stalk: from above a bent line, no cross
+            e_ = np.array([np.cos(r_), 0, np.sin(r_)]) * .0575
+            l.card(o_ + e_, e_, (0, h_, 0), box_, face=(0, .6, .8), col=(.7, .1, 0, 1), top=(1, .3, 1, 1))
 
 
 def litter(l, g, p_):                                          # single big leaves that have come down, lying on the ground
@@ -155,7 +160,7 @@ GROW = {                                                       # gap, how likely
 g = np.random.default_rng(77)
 big_, stand_ = [], []
 for k_, (name, (gap_, how_, a_, b_, until_)) in enumerate(GROW.items()):
-    pl = strew(NEAR - 10, gap_, np.clip(how_, 0, 1), 200 + k_, 1.3)
+    pl = strew(NEAR - 10, gap_, np.clip(how_, 0, 1), 200 + k_, 1.3, over=NEAR - 10)
     pl = pl[apart(pl, 1.7 if name in ('litter', 'seedlings', 'blades') else 2.4)]
     if name in ('treefern', 'banana', 'feather', 'fanpalm') and stand_:       # two big ones do not grow through each other
         o_ = np.concatenate(stand_)
@@ -243,7 +248,7 @@ for i in range(3):
         w_ = np.column_stack([(.42 + .10 * i) * (np.sin(k_ * (15 + 2 * i) + i) + 1.1 * np.sin(k_ * 5 + 2 * i)), 26 * k_ - .2, .50 * (np.cos(k_ * (12 - i) + 2 * i) + .8 * np.cos(k_ * 6 + i))])
         v, n, t = rp.tube(w_, (.055 + .035 * (i == 0) + .014 * np.sin(k_ * 9)) * (1.4 if j else 1), s_)
         land.shape('rope%d_%d' % (i, j), v, n, t, 'liana', np.tile([1.15, .30, 0, 1.], (len(v), 1)), kind=True)
-rp_ = strew(NEAR - 20, 5.5, step(1.7, 2.4, d) * step(30, 12, d) * step(1, 2, wet) * (1 - things.mask(q)) * .22 * step(24, 34, lookout) * (scarp > 12), 24, 1.2)
+rp_ = strew(NEAR - 20, 5.5, step(1.7, 2.4, d) * step(30, 12, d) * step(1, 2, wet) * (1 - things.mask(q)) * .22 * step(24, 34, lookout) * (scarp > 12), 24, 1.2, over=NEAR - 20)
 rp_ = rp_[apart(rp_, 1.6)]
 rk = g.integers(0, 3, len(rp_))
 for i in range(3):
@@ -316,7 +321,7 @@ for i in range(3):
     for j, off in enumerate((.035, .11, .22)):
         t2, v2, n2, c2 = kit.thin_more(v, n, c, t, off)
         land.shape('stone%d_%d' % (i, j), v2, n2, t2, 'boulder', c2, kind=True)
-st = strew(NEAR - 20, 2.1, np.clip(step(2.2, 3.4, d) * (step(2.6, .5, wet) * step(-1.8, -.2, wet) * .75 + .05 * step(3, 6, wet) * near_way) + .5 * step(-14, -5, front) * step(1.0, -1.5, front) * (np.abs(Z - 4) < 26) * (X > 5), 0, 1), 60, 1.)
+st = strew(NEAR - 20, 2.1, np.clip(step(2.2, 3.4, d) * (step(2.6, .5, wet) * step(-1.8, -.2, wet) * .75 + .05 * step(3, 6, wet) * near_way) + .5 * step(-14, -5, front) * step(1.0, -1.5, front) * (np.abs(Z - 4) < 26) * (X > 5), 0, 1), 60, 1., over=NEAR - 20)
 st = st[apart(st, 2.3)]
 sk_ = g.choice(3, len(st))
 ssz = g.uniform(.30, 1.25, len(st)) ** 1.4 * (1 + .6 * (at(front, st, NEAR) > -9) * (np.abs(st[:, 1] - 4) < 26))
@@ -355,7 +360,7 @@ for i_ in np.nonzero(at(d, places, NEAR) < 26)[0]:
 roots = np.array(roots)
 roots = roots[(at(d, roots, NEAR) > 1.7) & (at(wet, roots, NEAR) > .8)]
 mush.append(up(roots, -.01))
-by_way = strew(NEAR - 20, 1.15, np.clip(step(1.75, 2.0, d) * step(3.6, 2.6, d) * step(.6, 1.2, wet) * step(.10, .34, noise(q, 19, 141, 2)) * (scarp > 10), 0, 1), 61, 1.4)      # whole troops beside the way, where the wood is dampest
+by_way = strew(NEAR - 20, 1.15, np.clip(step(1.75, 2.0, d) * step(3.6, 2.6, d) * step(.6, 1.2, wet) * step(.10, .34, noise(q, 19, 141, 2)) * (scarp > 10), 0, 1), 61, 1.4, over=NEAR - 20)      # whole troops beside the way, where the wood is dampest
 mush.append(up(by_way, -.01))
 mush = np.concatenate(mush)
 for i in range(2):

@@ -4,6 +4,7 @@ import sys
 import time
 
 import numpy as np
+from numba import njit
 from PIL import Image
 from scipy import ndimage
 
@@ -14,7 +15,7 @@ import rainforest_things as things
 import tiles
 from landbuild import Land, clump, sprite
 from landkit import CELL_FAR, CELL_NEAR, FAR, NEAR, N, at, curve, finer, join_tables, line_far, noise, rain, rim, stamp, step, strew, table, unit
-from plants import Cards
+from plants import Cards, side_of
 from rainforest_plants import Leafage, ring, stalked
 
 SCANS = ['/mnt/project-files/cc0/scans-rainforest', '/mnt/project-files/cc0/scans-lands', '/mnt/project-files/cc0/scans']
@@ -201,7 +202,7 @@ west_ = np.arctan2(np.abs(Z - LOOK[1]), np.maximum(LOOK[0] + 6 - X, .1))
 open_view = step(1.10, .95, west_) * step(-84, -66, scarp) * (X < LOOK[0] + 6)            # what stood right before the lookout has slid down with the slope
 free = free * (1 - open_view)
 view = (scarp > -70) & (scarp < 0) & (np.abs(Z - LOOK[1]) < 60)                         # before the lookout only low ones
-places = strew(NEAR - 8, 11.5, free, 21, 3.)
+places = strew(NEAR - 8, 11.5, free, 21, 3., over=NEAR - 8)
 places = places[np.linalg.norm(places[:, None] - HERO[None, :, :2], axis=-1).min(1) > 9.5]
 kind = g.choice(4, len(places), p=[.27, .20, .36, .17])
 places, kind = np.concatenate([HERO[:, :2], places]), np.concatenate([HERO[:, 2].astype(int), kind])
@@ -214,7 +215,8 @@ yaw = g.random(len(places)) * 2 * np.pi
 feet = up(places, -.10)
 for i in range(4):
     m = kind == i
-    land.crowd('giant%d' % i, feet[m], [['giant%d_%d' % (i, j), 'giant%d_l%d' % (i, j)] for j in range(3)], [17, 44, 100], size[m], yaw[m], seed=i, cell=16)
+    for part in ('giant%d_%d', 'giant%d_l%d'):                 # trunk and crown apart: beside one the crown is far above the picture
+        land.crowd(part[:-2].rstrip('_') % i, feet[m], [[part % (i, j)] for j in range(3)], [17, 44, 100], size[m], yaw[m], seed=i, cell=16)
 tall_ = size * np.array([o['tall'] for o in GIANTS])[kind]
 wide_ = size * np.array([o['wide'] for o in GIANTS])[kind]
 apart = lambda a, r_: np.linalg.norm(a[:, None] - places[None], axis=-1).min(1) > r_ if len(a) else np.zeros(0, bool)
@@ -222,7 +224,7 @@ apart = lambda a, r_: np.linalg.norm(a[:, None] - places[None], axis=-1).min(1) 
 sl_free = step(3.4, 4.6, d) * step(1.6, 3.2, wet) * (1 - things.mask(q) * step(-5, 1, front) * .9) * step(2, 6, np.abs(scarp + 3)) * (np.linalg.norm(q - LOOK, axis=-1) > 11) * (np.linalg.norm(q - WAY[gate_i], axis=-1) > 5.5)
 dry_low = step(1, 4, wet) * (near > 1.)
 sl_free = np.where(scarp < -14, dry_low * step(-14, -20, scarp), sl_free * (1 - open_view))      # a closed roof of lower trees at the foot of the slope
-sp = strew(NEAR - 8, 3.7 + 1.0 * (scarp < -14), sl_free * np.where(scarp < -14, 1, step(130, 80, d) * .85), 22, 2.)
+sp = strew(NEAR - 8, 3.7 + 1.0 * (scarp < -14), sl_free * np.where(scarp < -14, 1, step(130, 80, d) * .85), 22, 2., over=NEAR - 8)
 sp = sp[apart(sp, 2.6)]
 sk = g.choice(5, len(sp), p=[.24, .22, .14, .12, .28])
 ss = g.uniform(.75, 1.2, len(sp))
@@ -231,14 +233,15 @@ sk[low_ & (sk == 4)] = 0
 ss[low_] *= 1.22
 for i in range(5):
     m = sk == i
-    land.crowd('slim%d' % i, up(sp[m], -.05), [['slim%d_%d' % (i, j), 'slim%d_l%d' % (i, j)] for j in range(3)], [[13, 34, 85], [13, 34, 85], [13, 34, 95], [14, 34, 85], [11, 26, 60]][i], ss[m], seed=30 + i, cell=16)
+    for part in ('slim%d_%d', 'slim%d_l%d'):
+        land.crowd(part[:-2].rstrip('_') % i, up(sp[m], -.05), [[part % (i, j)] for j in range(3)], [[13, 34, 85], [13, 34, 85], [13, 34, 95], [14, 34, 85], [11, 26, 60]][i], ss[m], seed=30 + i, cell=16)
 say(len(places), 'giants', len(sp), 'slim ones')
 
 away = np.hypot(x, z)
 outside = np.maximum(np.abs(x), np.abs(z)) > NEAR / 2
 dry = far > 1.2
 lowland = step(0, -20, x - SCARP(z))
-fp = strew(FAR - 60, 11.5 - 3.4 * lowland * step(700, 500, away) + 5 * step(330, 560, away) * (1 - .5 * lowland) + 11 * step(560, 1100, away), np.where(outside & dry, step(1250, 950, away + 260 * step(0, 700, x) + 300 * step(300, 700, z)), 0), 13, 2.2)
+fp = strew(FAR - 60, 11.5 - 3.4 * lowland * step(700, 500, away) + 5 * step(330, 560, away) * (1 - .5 * lowland) + 11 * step(560, 1100, away), np.where(outside & dry, step(1250, 950, away + 260 * step(0, 700, x) + 300 * step(300, 700, z)), 0), 13, 2.2, over=FAR - 60)
 ff = np.column_stack([fp[:, 0], at(far, fp, FAR) - .5, fp[:, 1]])
 away_p = np.hypot(fp[:, 0], fp[:, 1])
 fk = np.where(g.random(len(fp)) < step(560, 760, away_p), 7, np.where(g.random(len(fp)) < .22 - .13 * at(lowland, fp, FAR), g.integers(0, 4, len(fp)), g.integers(5, 7, len(fp))))
@@ -248,7 +251,7 @@ in_cells = np.stack([kind % 4, kind // 4], 1)
 land.crowd('far_in', feet, [[], ['sprite']], [100, 9000], size * sizes[kind], 0., sprite=in_cells, paint='far_trees', cell=16)
 land.crowd('far_trees', ff, [['sprite']], [9000], fs * sizes[fk], 0., sprite=np.stack([fk % 4, fk // 4], 1), paint='far_trees', cell=256)
 # between the giants of the near ground, seen from the lookout: the lower crowns that close the roof
-fill = strew(NEAR - 8, 5.6, step(-12, -26, scarp) * dry_low, 23, 1.5)          # only down there: from below one would see that they hang in the air
+fill = strew(NEAR - 8, 5.6, step(-12, -26, scarp) * dry_low, 23, 1.5, over=NEAR - 8)          # only down there: from below one would see that they hang in the air
 fk2 = g.integers(5, 7, len(fill))
 fs2 = g.uniform(.50, .75, len(fill))
 fy = 4. + 7 * g.random(len(fill))
@@ -275,7 +278,34 @@ open_ = np.maximum(open_, step(-1, 7, 12 - np.abs(scarp + 6)) * .8)
 sky = np.clip(ndimage.gaussian_filter(open_, 7 / CELL_NEAR) * 1.35 - .06, 0, 1)
 sky = np.maximum(sky, step(20, 9, np.linalg.norm(q - LOOK, axis=-1)))
 sky = np.maximum(sky, .92 * step(4, -4, pool))
-land.picture('roof.png', (np.dstack([np.clip(open_, 0, 1), sky, 0 * sky]) * 255 + .5).astype(np.uint8))
+
+
+@njit(cache=True)
+def _seen(h, eye, level, i, j, goals, k):
+    """does somebody at (i, j) see any of the goals over the ground between"""
+    y = h[i, j] + eye
+    for a, b in goals:
+        n = max(abs(a - i), abs(b - j), 1)
+        if n * k > 16:
+            continue
+        for s in range(1, n):
+            f = s / n
+            if h[int(i + (a - i) * f + .5), int(j + (b - j) * f + .5)] > y + (level - y) * f:
+                break
+        else:
+            return True
+    return False
+
+
+# from where one sees the pool: elsewhere it needs no mirror (blue in roof.png). From more than 16 m the plants on its banks hide it, looked at along the whole way
+few = max(1, round(2. / CELL_NEAR))
+low_h = ndimage.minimum_filter(near, few)[::few, ::few].copy()
+goals_ = np.argwhere(((wet < -.3) & (X < 34) & (X > -34) & (np.abs(Z) < 45))[::few, ::few])[::7]
+mirror_ = np.array([[_seen(low_h, 2.2, float(POOL), i, j, goals_, few * CELL_NEAR) for j in range(low_h.shape[1])] for i in range(low_h.shape[0])])
+mirror_ = ndimage.binary_dilation(mirror_, iterations=2)
+mirror_ = np.kron(mirror_, np.ones((few, few)))[:N, :N]
+say('the pool is seen from %.1f %% of the ground' % (100 * mirror_.mean()))
+land.picture('roof.png', (np.dstack([np.clip(open_, 0, 1), sky, mirror_]) * 255 + .5).astype(np.uint8))
 # the widest holes get a beam of their own: x, y of the leaves there, z, radius
 soft = ndimage.gaussian_filter(open_, 1.3 / CELL_NEAR)
 tops = (soft == ndimage.maximum_filter(soft, int(7 / CELL_NEAR))) & (soft > .50) & (d < 46) & (pool > 7) & (np.linalg.norm(q - LOOK, axis=-1) > 24) & (scarp > 14)

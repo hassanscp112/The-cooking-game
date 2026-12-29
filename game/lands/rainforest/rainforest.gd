@@ -139,10 +139,13 @@ func _process(dt: float) -> void:
 	var n := _roof.get_width()
 	var u := (Vector2(p.x, p.z) / Land.NEAR + Vector2(0.5, 0.5)) * (n - 1)
 	var sees := 1.0
+	var pool := false                                         # can one see the pool from here? (blue in roof.png)
 	var low := land.ground(p.x, p.z)
 	if u.x > 0 and u.y > 0 and u.x < n - 1 and u.y < n - 1:
 		var h: float = land.look.roof.y
-		sees = lerpf(_roof.get_pixel(int(u.x), int(u.y)).g, 1.0, smoothstep(h * 0.8, h * 1.25, p.y - low))
+		var over := _roof.get_pixel(int(u.x), int(u.y))
+		pool = over.b > 0.5 or p.y - low > 3.0
+		sees = lerpf(over.g, 1.0, smoothstep(h * 0.8, h * 1.25, p.y - low))
 	_under = sees if _at.distance_to(p) > 3.0 else lerpf(_under, sees, 1.0 - exp(-dt * 1.5))
 	_at = p
 	for m in land._all:
@@ -154,5 +157,5 @@ func _process(dt: float) -> void:
 	if land.glass:                                            # nobody needs the pool's mirror from far away or behind one's back
 		var to := Vector2(0.0 - p.x, 6.0 - p.z)                # its middle; it reaches about 34 m from there
 		var way := Vector2(-cam.global_basis.z.x, -cam.global_basis.z.z)
-		var there: bool = to.length() < 34.0 or (to.length() < 75.0 and absf(way.angle_to(to)) < deg_to_rad(cam.fov) * 0.9 + asin(34.0 / to.length()))
+		var there: bool = pool and (to.length() < 34.0 or to.length() < 75.0 and absf(way.angle_to(to)) < deg_to_rad(cam.fov) * 0.9 + asin(34.0 / to.length()))
 		land.glass.render_target_update_mode = SubViewport.UPDATE_ALWAYS if there else SubViewport.UPDATE_DISABLED
