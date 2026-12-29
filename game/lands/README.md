@@ -104,6 +104,8 @@ two finenesses, single trees up to 480 m, clumps of them beyond. Where a square 
 Rules for a land that shall lie in one:
 
 - Everything is asked at places of the whole land (metres), never at places of a square, and what grows somewhere comes from `sow`, which gives the same places whoever asks. So neighbours agree.
+- The ground's edge is made plain by itself (`same_edge`), so neighbours whose heights agree there get the same points. A step of a few centimetres is enough for the ink to draw a thin dotted line over the
+  ground. `Country.done` prints `STEP OF` when two squares do not agree.
 - At a seam both squares must show the same stuffs in the same tints, whatever their looks are called. The tables go on for 128 points over the edge, so that shade and softness are right there, too.
 - A paint with `everywhere = true` in the country's look is the far land's (`far`, `far_trees`), the same for every land. Its ground is only a colour with grain, made from what the squares show (`means()`).
 - Own shaders ask `in_near(at.xz)` and `in_far(at.xz)` (light.gdshaderinc) where they are in the pictures. `NEAR_WIDE` and `FAR_WIDE` are only right for a land that lies alone.
