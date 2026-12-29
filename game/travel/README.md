@@ -4,7 +4,7 @@ Only on a journey (`Journey.on`). Nothing here moves by itself: whatever changes
 
 | File | What |
 |---|---|
-| `travel.gd` | where poles, pot and wedge belong, the way to the next place, seats, horse, every deed. `Travel.moving`, signal `arrived(place)` |
+| `travel.gd` | where poles, pot and wedge belong, the way to the next place, horse, every deed, and `SEAT`: the driver alone in the middle of the bench, the others on the side of the cart. `Travel.moving`, signal `arrived(place)` |
 | `gear.gd` | a held thing that knows its places: `where` is "cart", "stand", "wheel", "peg", or "" when it lies anywhere |
 | `fold_tripod.gd`, `pieces.gd` | the camp's own tripod taken apart into its poles, and how it folds |
 | `wedge.gd` | the wedge under the wheel |
