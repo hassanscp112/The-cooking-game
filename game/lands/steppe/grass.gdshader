@@ -25,7 +25,7 @@ varying vec3 lit;
 varying vec3 mine;
 
 float high(vec2 p) {
-	vec2 q = clamp(p / NEAR_WIDE + 0.5, 0.0, 1.0) * 1024.0;
+	vec2 q = clamp((p - near_at.xy) / near_at.z + 0.5, 0.0, 1.0) * 1024.0;
 	ivec2 i = ivec2(min(q, vec2(1022.99)));
 	vec2 f = q - vec2(i);
 	float a = texelFetch(ground, i, 0).r;
@@ -47,7 +47,7 @@ void vertex() {
 		rel = abs(foot - eye.xz - ahead * inner * 0.32) / inner;
 		size *= smoothstep(0.34, 0.47, max(rel.x, rel.y));
 	}
-	vec2 uv = foot / NEAR_WIDE + 0.5;
+	vec2 uv = in_near(foot);
 	size *= step(max(abs(uv.x - 0.5), abs(uv.y - 0.5)), 0.496);
 	vec4 m = textureLod(lies, uv, 0.0);
 	vec4 n = textureLod(more, uv, 0.0);
@@ -76,7 +76,8 @@ void vertex() {
 		big = vec2(0.85, 1.15);
 	}
 	vec2 to = normalize(foot - eye.xz + vec2(1e-3, 0.0));
-	float a = (UV2.x - 0.5) * 2.0;                            // a tuft is one flat picture: it never turns its edge to the eye
+	// a tuft is one flat picture: it never turns its edge to the eye. Neighbours stand nearly the same way, or two that go through each other are a cross from above
+	float a = 0.85 * sin(foot.x * 0.83 + 1.9 * sin(foot.y * 0.61)) * sin(foot.y * 0.97 + 1.3 * sin(foot.x * 0.47) + 0.8) + (UV2.x - 0.5) * 0.36;
 	vec2 across = vec2(-to.y, to.x) * cos(a) + to * sin(a);
 	float far = distance(eye, vec3(foot.x, eye.y, foot.y));
 	float w = gust(foot, far);

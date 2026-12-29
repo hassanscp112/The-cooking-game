@@ -6,11 +6,11 @@ import pickle
 import numpy as np
 from numba import njit
 from PIL import Image
-from scipy import ndimage
+from scipy import ndimage, spatial
 
 import landkit as kit
 from landkit import CELL_NEAR, FAR, N, NEAR, at, carve, noise, nooks, smin, smax, step, strew, table, thin_more, unit
-from plants import Cards, Sheet, _line, bare_shrub, leaf_clump, seg
+from plants import Cards, Sheet, _line, bare_shrub, leaf_clump, seg, side_of
 
 WAY = [(40, 270), (30, 214), (8, 166), (-6, 126), (0, 88), (30, 58), (76, 40), (122, 22), (152, -8), (146, -42), (108, -66), (54, -82), (0, -98), (-56, -116), (-104, -138), (-122, -168), (-98, -194), (-52, -204), (-44, -236), (-58, -270)]
 SCANS = '/mnt/project-files/cc0/scans'
@@ -157,7 +157,11 @@ def tors(land, near, far, red):
     lift = np.zeros((N, N))
     stones = []                                                # (which shape, x, z, size, yaw)
 
+    way = kit.curve(WAY, 1.)
+
     def put(which, xx, zz, size, yaw):
+        if which == 3 and np.hypot(way[:, 0] - xx, way[:, 1] - zz).min() < 3.4 + 1.7 * size:
+            return                                             # not on the way, and no shade of it there either
         stones.append((which, xx, zz, size, yaw))
         cz, cx = np.cos(yaw), np.sin(yaw)
         r = 14 * size
@@ -181,8 +185,6 @@ def tors(land, near, far, red):
             put(3, xx + np.cos(a) * b, zz + np.sin(a) * b * .8, g.uniform(.22, 1.) ** 1.3, g.random() * 6.28)
     for _ in range(46):
         put(3, *(g.uniform(-235, 235, 2)), g.uniform(.2, .75) ** 1.2, g.random() * 6.28)
-    dw, _, _ = kit.line_far(np.array([[s[1], s[2]] for s in stones]), kit.curve(WAY, 1.))
-    stones = [s for s, k in zip(stones, dw) if k > 3.4 + 1.7 * s[3] * (s[0] == 3) or s[0] != 3]
     for k in range(4):
         mine = [s for s in stones if s[0] == k]
         xz = np.array([[s[1], s[2]] for s in mine])
@@ -196,7 +198,7 @@ def tors(land, near, far, red):
     p = table(FAR)
     out = np.hypot(p[..., 0], p[..., 1])
     much = step(7, 15, crest) * step(45, 80, far) * (red < -40) * (np.maximum(np.abs(p[..., 0]), np.abs(p[..., 1])) > NEAR / 2 + 20) * .25
-    xz = strew(FAR - 80, 58., much, 21, 1.3)
+    xz = strew(FAR - 80, 58., much, 21, 1.3, over=FAR - 80)
     xz = np.concatenate([xz, [(-420, 190), (-300, -20), (380, 250), (-520, 520), (330, 640), (-150, 760), (700, 420)]])
     print(len(xz), 'far tors')
     which = g.integers(0, 3, len(xz))
@@ -276,7 +278,6 @@ def elm_shape(land):
     sheet.cell(0, 1, caragana(olive, (84, 66, 46)))
     sheet.cell(1, 1, caragana(olive[:3], (84, 66, 46), blossoms=[(176, 146, 66), (160, 130, 58)]))
     sheet.cell(2, 1, iris())
-    sheet.cell(3, 1, thistle())
     pic = sheet.done()
     land.picture('plants.png', pic, True)
     boxes = [sheet.box(i, 0) for i in range(3)]
@@ -356,48 +357,40 @@ def iris():
     return draw
 
 
-def thistle():
-    """dry stalks with round brown heads that last year has left"""
-    def draw(d, n, g):
-        for i in range(8):
-            a = g.normal(0, .26)
-            h = n * g.uniform(.45, .93)
-            x = n * (.5 + g.normal(0, .06))
-            p, tip = np.array([x, n - 1.]), np.array([x + np.sin(a) * h, n - h])
-            m = (p + tip) / 2 + [g.normal(0, 4), 0]
-            _line(d, p, m, (92, 74, 52), 2)
-            _line(d, m, tip, (108, 88, 62), 1)
-            r = g.uniform(2.6, 4.6)
-            d.ellipse([tip[0] - r, tip[1] - r, tip[0] + r, tip[1] + r], fill=(98, 76, 54, 255))
-            d.ellipse([tip[0] - r * .6, tip[1] - r, tip[0] + r * .5, tip[1]], fill=(134, 108, 78, 255))
-            for k in (.45, .65):
-                q = m + (tip - m) * k
-                _line(d, q, q + [g.choice([-1, 1]) * g.uniform(5, 11), -g.uniform(3, 8)], (104, 86, 60), 1)
-    return draw
-
-
 def shrubs(land, near, q, d, dr, wr, wet, bare, stones):
-    """bushes in the hollows and round the stones, iris where it is damp, dry stalks along the way"""
+    """bushes in the hollows and round the stones, iris where it is damp. No dry stalks: thin ones with side twigs fall into signs and crosses from a few steps away"""
     sheet = Sheet(4, 2)
-    for name, boxes, wide, tall in (('bush0', [sheet.box(0, 1), sheet.box(1, 1)], .85, 1.15), ('iris', [sheet.box(2, 1)], .40, .52), ('stalk', [sheet.box(3, 1)], .32, .72)):
+    for name, boxes, wide, tall in (('bush2', [sheet.box(0, 1), sheet.box(1, 1)], .85, 1.0), ('iris', [sheet.box(2, 1)], .40, .52)):
         k = Cards()
-        for i in range(3 if name != 'stalk' else 2):
-            a = np.pi * i / 3 + .3
-            k.add((0, -.04, 0), np.array([np.cos(a), 0, np.sin(a)]) * wide, (0, tall, 0), boxes[i % len(boxes)], face=(0, 1, 0), col=(.38, 0, 0, 1), top=(1, 1, 1, 1))
+        cards = 3
+        for i in range(cards):                                 # they meet at their ends and never go through each other
+            k.add(*side_of(i, cards, wide), (0, tall, 0), boxes[i % len(boxes)], face=(0, 1, 0), col=(.38, 0, 0, 1), top=(1, 1, 1, 1))
+        v, n, uv, c, t = k.got()
+        land.shape(name, v, n, t, 'bush', c, uv, kind=True)
+    for name, rings in (('bush0', ((7, .98, .50, 1.02, .10), (3, .26, .46, 1.02, .05))), ('bush1', ((7, .80, .52, 1.05, .08),))):
+        k = Cards()                                            # close by: seven boughs that lean out of one foot all round, and three upright ones in the middle. No sharp edge from any side, no cross from above
+        g = np.random.default_rng(12)
+        for many, lean, wide, long, out in rings:
+            for i in range(many):
+                a = 2 * np.pi * (i + .22 * g.normal()) / many + .5 * (many == 3)
+                l = lean * g.uniform(.82, 1.14)
+                o, s = np.array([np.sin(a), 0, -np.cos(a)]), np.array([np.cos(a), 0, np.sin(a)])
+                k.add(o * out - [0, .05, 0], s * wide, (o * np.sin(l) + np.array([0, 1, 0]) * np.cos(l)) * long * g.uniform(.86, 1.08),
+                      [sheet.box(0, 1), sheet.box(1, 1)][i % 2], face=unit(o * .5 + [0, 1, 0]), col=(.34, 0, 0, 1), top=(.80 + .2 * (many == 3), 1, 1, 1))
         v, n, uv, c, t = k.got()
         land.shape(name, v, n, t, 'bush', c, uv, kind=True)
     up = lambda s: np.column_stack([s[:, 0], at(near, s, NEAR), s[:, 1]])
     g = np.random.default_rng(9)
+    apart = lambda p, others, room: spatial.cKDTree(others).query(p)[0] > room      # none grows into another kind
     free = step(2.6, 5, d) * (dr > wr + 5) * (bare < .5)
     slope = np.hypot(*np.gradient(near, CELL_NEAR))
     spots = step(.16, .42, noise(q, 34, 101, 3)) * step(.10, .24, slope) + .9 * step(.02, .25, bare) * step(.5, .2, bare) + .10 * step(.3, .5, noise(q, 60, 102, 3))
     b = strew(NEAR - 16, 2.3, np.clip(free * spots * .55, 0, 1), 41, .9)
-    land.crowd('bushes', up(b), [['bush0']], [230], g.uniform(.45, 1.15, len(b)), seed=42, cell=32)
+    land.crowd('bushes', up(b), [['bush0'], ['bush1'], ['bush2']], [16, 60, 230], g.uniform(.45, 1.15, len(b)), seed=42, cell=32)
     i = strew(NEAR - 16, 1.15, np.clip(free * step(.35, .7, wet + .5 * noise(q, 12, 103, 3)) * step(.05, .4, noise(q, 26, 104, 3)) * .7, 0, 1), 43, .8)
+    i = i[apart(i, b, 1.3)]
     land.crowd('irises', up(i), [['iris']], [70], g.uniform(.7, 1.25, len(i)), seed=44, cell=16)
-    s = strew(NEAR - 16, 1.7, np.clip(free * (step(9, 4, d) * .45 + .10) * step(.0, .4, noise(q, 15, 105, 3)), 0, 1), 45, .8)
-    land.crowd('stalks', up(s), [['stalk']], [55], g.uniform(.6, 1.2, len(s)), seed=46, cell=16)
-    print(len(b), 'bushes', len(i), 'irises', len(s), 'stalks')
+    print(len(b), 'bushes', len(i), 'irises')
 
 
 # ------------------------------------------------------------ tufts of grass (game/lands/steppe/grass.gdshader sets them)

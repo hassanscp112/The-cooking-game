@@ -29,7 +29,7 @@ void fragment() {
 	if (eye.y < level && at.y < level) {
 		discard;
 	}
-	vec2 uv = at.xz / wide + 0.5;
+	vec2 uv = abs(wide - near_at.z) < 1.0 ? in_near(at.xz) : in_far(at.xz);
 	float far = distance(at, eye);
 	vec3 look = (at - eye) / far;
 	vec3 f = texture(faces, uv).rgb;

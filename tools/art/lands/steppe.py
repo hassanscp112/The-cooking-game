@@ -216,7 +216,7 @@ if 'plants' not in os.environ.get('SKIP', ''):
 
 # ------------------------------------------------------------ the water
 things.river(land, RIVER, WIDE)
-top_far, top_near = far.copy(), real + np.maximum(tops_near - near, 0)      # over the true ground, not over the drawn one: its flat pieces would throw shade on themselves
+top_far, top_near = far.copy(), real + ndimage.grey_opening(np.maximum(tops_near - near, 0), 2)      # over the true ground, not over the drawn one: its flat pieces would throw shade on themselves. And no single cell stands up alone: its shade is a blot with four corners
 if 'plants' not in os.environ.get('SKIP', ''):
     stamp(top_near, real, NEAR, [elm['at']], [elm['tall']], [elm['wide']])
 land.pictures(far, real, lies_far, lies_near, top_far, top_near)
