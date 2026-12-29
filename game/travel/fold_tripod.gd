@@ -1,91 +1,212 @@
 class_name FoldTripod
-extends Node3D
-## The tripod that travels: three poles tied at one end. Twist them and it opens like an umbrella, then its chain runs down and the pot goes on
-## the hook. Zero is on the ground in its middle. `open`: 0 a bundle, 1 it stands, exactly like the real one over the fire (tripod/tripod.gd), which
-## takes over then.
+extends TravelGear
+## The poles of the tripod, on a journey: a thing one takes in both arms, carries, lays on the cart, or sets up. It is the very tripod that stands over
+## the fire (tripod/tripod.gd), taken apart into its poles, so nobody ever sees one become the other: while there is a journey this one is drawn, and
+## the camp's own is not. Zero is on the ground in its middle, +y is up along the poles.
+##   where    "cart" on its two hooks, "stand" at its place, see travel/gear.gd
+##   open     0 a bundle, 1 it stands
 
+const NUMBER := 39820
 const LONG := 2.259              # a pole from its foot to where all are tied
-const PAST := 0.14               # and so much more above that
-const FOOT := Tripod.FOOT
-const SLIM := 0.075              # how far the feet are apart in the bundle
-const TWIST := 2.1               # radians it goes round while it opens
-const CHAIN := 0.765             # down to the pot's handle and no further
-const LINKS := 11
+const SLIM := 0.066              # how far the feet are from the middle in the bundle
+const OVER := 0.30               # so high the feet hang over the ground until they are apart: there may be a fire under them
+const THICK := 0.095             # half as thick as the bundle, at the hands
+const HANDS := [1.18, 0.74]      # where they have it, metres from its feet: right, left
+const HEAPS := 0.90              # so far open the feet bite into the earth
 
-var open := 0.0
-var chain := 0.0                 # 0 up, 1 all the way down
+var spread := 0.0                # how far it is open, as it was told
+var open := 0.0                  # and as one sees it
+var hung := Node3D.new()         # the top of the chain. The pot moves it, see tripod/hung.gd
 var _legs: Array[Node3D] = []
-var _links: Array[Node3D] = []
 var _knot := Node3D.new()
-var _sway := Soft.new(Vector2.ZERO, 0.75, 0.16)      # how the chain hangs: it swings twice and is still
+var _heaps := Node3D.new()
+var _shape: CollisionShape3D
+static var _made := {}
 
 
-func _init(wood: Planks, night: Night) -> void:
-	name = "FoldTripod"
+func _dress() -> void:
+	card = Cards.all[kind].duplicate(true)
+	var t := kitchen.get_node("Tripod") as Tripod
+	var p := parts()
 	for i in 3:
 		var l := Node3D.new()
+		l.name = "Leg_%d" % i
 		add_child(l)
 		_legs.append(l)
-		var c := CylinderMesh.new()
-		c.top_radius = 0.028
-		c.bottom_radius = 0.038
-		c.height = LONG + PAST
-		c.radial_segments = 7
-		c.rings = 1
-		wood.put(l, c, Vector3(0, (LONG + PAST) / 2, 0), [0.62, 0.78, 0.70][i])
+		_show(l, p.legs[i], t.get_node("Poles"))
+		_show(l, p.ends[i], t.get_node("Pole_Ends"))
 	add_child(_knot)
-	var rope := CylinderMesh.new()                           # goes round and round, never across
-	rope.top_radius = 0.085
-	rope.bottom_radius = 0.085
-	rope.height = 0.10
-	rope.radial_segments = 9
-	wood.put(_knot, rope, Vector3.ZERO, 1.25)
-	var iron := Tripod.iron()
-	if night:
-		night.lit(iron)
-	var link := Harness.chain_link(0.1045, 0.060, 0.0085)    # as long and as close as those of the real one: each goes through the next
-	for i in LINKS:
-		var n := MeshInstance3D.new()
-		n.mesh = link
-		n.material_override = iron
-		n.layers = 2
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(n)
-		_links.append(n)
+	_show(_knot, p.knot, t.get_node("Lashing"))
+	add_child(_heaps)
+	_show(_heaps, p.heaps, t.get_node("Heaps"))
+	add_child(hung)
+	hung.name = "Hung"
+	hung.top_level = true
+	hung.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_show(hung, (t.get_node("Chain") as MeshInstance3D).mesh, t.get_node("Chain"))
+	skin = MeshInstance3D.new()                              # only for whoever wants to know how big it is
+	skin.mesh = p.bundle
+	skin.visible = false
+	add_child(skin)
+	_shape = CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = Vector3(0.20, 2.36, 0.20)
+	_shape.shape = b
+	_shape.position.y = 1.18
+	add_child(_shape)
+	_wide = 0.10
+	_stretch()
 
 
-## which way leg `i` goes when it stands, as seen from above
-static func angle(i: int) -> float:
-	return PI - deg_to_rad(Tripod.TURN[i])
+func _show(to: Node3D, mesh: Mesh, like: MeshInstance3D) -> void:
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	m.material_override = like.material_override
+	m.layers = 2
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	to.add_child(m)
 
 
-func high() -> float:
-	return sqrt(LONG * LONG - pow(lerpf(SLIM, FOOT, open), 2))
+## how pole `i` stands when it is this far open: its zero is its foot, it goes up along +y
+static func leg(i: int, much: float) -> Transform3D:
+	var a := deg_to_rad(Tripod.TURN[i])
+	var r := lerpf(SLIM, Tripod.FOOT, much)
+	var foot := Vector3(sin(a), 0, -cos(a)) * r
+	var top := Vector3(0, high_at(much), 0) + Vector3(cos(a), 0, sin(a)) * lerpf(0.02, Tripod.PASS, much)
+	var y := (top - foot).normalized()
+	var x := y.cross(Vector3.FORWARD).normalized()
+	return Transform3D(Basis(x, y, x.cross(y)), foot)
 
 
-## where the pot's handle hangs, in the world
-func hook() -> Vector3:
-	return _links[-1].global_position if chain > 0.02 else to_global(Vector3(0, high(), 0))
+## how high it is where they are tied
+static func high_at(much: float) -> float:
+	return sqrt(LONG * LONG - pow(lerpf(SLIM, Tripod.FOOT, much), 2))
 
 
-func nudge(push: Vector2) -> void:
-	_sway.speed += push
+## the camp's tripod in pieces: each pole in a space of its own, the rest as it is
+static func parts() -> Dictionary:
+	if _made:
+		return _made
+	var turned := Transform3D(Basis(Vector3.UP, deg_to_rad(Tripod.TURNED)), Vector3.ZERO)
+	var get_ := func(part: String) -> Mesh: return (Paint.part(Tripod.MODEL, part) as MeshInstance3D).mesh
+	_made = {legs = [null, null, null], ends = [null, null, null]}
+	for what: Array in [["Poles", "legs"], ["Pole_Ends", "ends"]]:
+		for m in Pieces.split(get_.call(what[0])):
+			var mid := turned * m.get_aabb().get_center()
+			var win := 0
+			for i in 3:
+				var off := func(n: int) -> float:
+					var q := leg(n, 1.0).affine_inverse() * mid
+					return Vector2(q.x, q.z).length()
+				if off.call(i) < off.call(win):
+					win = i
+			_made[what[1]][win] = Pieces.moved(m, leg(win, 1.0).affine_inverse() * turned)
+	_made.knot = Pieces.moved(get_.call("Lashing"), Transform3D(Basis(), Vector3(0, -high_at(1.0), 0)) * turned)
+	_made.heaps = Pieces.moved(get_.call("Heaps"), turned)
+	_made.bundle = whole(0.0)
+	return _made
+
+
+## all of it as one mesh, for an outline
+static func whole(much: float) -> ArrayMesh:
+	var p := parts() if _made.has("knot") else _made
+	var all := []
+	for i in 3:
+		all.append([p.legs[i], leg(i, much)])
+		all.append([p.ends[i], leg(i, much)])
+	all.append([p.knot, Transform3D(Basis(), Vector3(0, high_at(much), 0))])
+	return Pieces.joined(all)
+
+
+# ------------------------------------------------------------ where it is
+
+func lay(to: String, how := 0.0) -> void:
+	spread = 0.0
+	super(to, how)
+
+
+func settle() -> void:
+	super()
+	if where == "stand":                                     # the hands find its legs by themselves, see input/jobs/a_travel_fold.gd
+		collision_layer = 0
+
+
+func hold_changed() -> void:
+	if holders:
+		spread = 0.0
+	super()
+
+
+func pack() -> PackedByteArray:
+	return var_to_bytes([where, turn, spread])
+
+
+func unpack(data: PackedByteArray) -> void:
+	super(data)
+	var w: Variant = bytes_to_var(data) if data.size() >= 4 else null
+	if where == "stand" and w is Array and w.size() == 3 and w[2] is float and is_finite(w[2]):
+		spread = clampf(w[2], 0.0, 1.0)
+	open = spread
 
 
 func _process(dt: float) -> void:
-	var top := Vector3(0, high(), 0)
-	var foot := lerpf(SLIM, FOOT, open)
+	super(dt)
+	open = lerpf(open, spread, 1.0 - exp(-16.0 * dt))
+	if absf(open - spread) < 0.003:
+		open = spread
+	_stretch()
+
+
+## so far over its place it is held while it opens
+static func over(much: float) -> float:
+	return OVER * (1.0 - smoothstep(0.0, HEAPS, much))
+
+
+func _stretch() -> void:
 	for i in 3:
-		var a := angle(i) + TWIST * (open - 1.0)
-		var p := Vector3(sin(a), 0, cos(a)) * foot
-		var y := (top - p).normalized()
-		var z := (Vector3(cos(a), 0, -sin(a))).cross(y).normalized()
-		_legs[i].transform = Transform3D(Basis(y.cross(z), y, z), p + Vector3(cos(a), 0, -sin(a)) * 0.035)
-	_knot.position = top
-	_sway.follow(Vector2.ZERO, dt)
-	var s: Vector2 = _sway.now
-	var hangs := Basis(Quaternion(Vector3.DOWN, Vector3(s.x, -CHAIN, s.y).normalized()))
-	for i in LINKS:
-		var k := (i + 1.0) / LINKS + chain - 1.0                # it runs out of the lashing, link after link
-		_links[i].visible = k > 0.03
-		_links[i].transform = Transform3D(hangs * Basis(Vector3.UP, PI * 0.5 * (i % 2)), top + Vector3(s.x, -CHAIN, s.y) * k)
+		_legs[i].transform = leg(i, open)
+	_knot.position.y = high_at(open)
+	_heaps.visible = open > HEAPS
+	_heaps.scale.y = maxf(0.01, smoothstep(HEAPS, 1.0, open))
+	if is_inside_tree():
+		hung.global_transform = Transform3D(chain_way(Basis()), pivot())
+
+
+## where its chain hangs from
+func pivot() -> Vector3:
+	return drawn() * Vector3(0, high_at(open) - (Tripod.CROSS - Tripod.PIVOT), 0)
+
+
+## Which way the chain hangs: down, or, as long as the poles are together, along between them
+func chain_way(sways: Basis) -> Basis:
+	var g := drawn().basis.orthonormalized()
+	return Basis(g.get_rotation_quaternion().slerp(sways.get_rotation_quaternion(), smoothstep(0.02, 0.35, open)))
+
+
+# ------------------------------------------------------------ in two arms
+
+## A hand under it from your side. `arm`: from there to the shoulder
+func easy_grip(side: float, _near: Vector3, arm: Vector3, at := global_transform) -> Transform3D:
+	var c := kitchen.my_cook()
+	if holders:
+		c = holders[0].cook
+	var top_right := c == null or (at.basis * Vector3.UP).dot(c.facing().x) >= 0.0
+	var y: float = HANDS[0 if (side > 0.0) == top_right else 1]
+	var to_me := Vector3(arm.x, 0, arm.z).normalized() if Vector2(arm.x, arm.z).length() > 0.05 else Vector3.BACK
+	var down := at.basis.inverse() * Vector3.DOWN
+	down = Vector3(down.x, 0, down.z)
+	var n := (to_me * 0.8 + down.normalized() * 0.6).normalized() if down.length() > 0.2 else to_me
+	var x := Vector3.UP if top_right else Vector3.DOWN      # its thumb's side
+	var z := x.cross(n).normalized()
+	if z.dot(to_me) < 0.0:
+		x = -x
+		z = -z
+	return Grips._at(Basis(x, n, z).orthonormalized(), Vector3(0, y, 0) + n * THICK, Vector3(0, -0.0185, -0.045))
+
+
+func grip_for(side: float, near: Vector3, arm: Vector3) -> Transform3D:
+	return easy_grip(side, near, arm)
+
+
+func use_grip(_side: float, was: Transform3D, _arm: Vector3) -> Transform3D:
+	return was

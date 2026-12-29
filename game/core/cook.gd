@@ -153,7 +153,7 @@ func rest_place(n: int, ready := 0.0) -> Transform3D:
 		return global_frame() * (burden as Transform3D)
 	var side := 1.0 if n == 0 else -1.0
 	var f := facing()
-	if on_log and lap.is_valid() and ready <= 0.0:
+	if on_log and lap.is_valid():
 		return lap.call(side)
 	if on_log:                                               # on your knees
 		return sits.call() * knee(side) if sits.is_valid() and ready <= 0.0 else rest_up(side)

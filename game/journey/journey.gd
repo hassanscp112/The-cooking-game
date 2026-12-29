@@ -118,6 +118,7 @@ func _dress() -> void:
 	t.at = Vector2(OpenCart.PARKED.origin.x, OpenCart.PARKED.origin.z)
 	t.half = OpenCart.HALF
 	_laid = kitchen._laid.map(func(p: Array) -> Array: return p.duplicate())
+	Joinery.light(land().night if land() else null)
 	cart = OpenCart.new()
 	cart.transform = OpenCart.PARKED
 	add_child(cart)
@@ -141,17 +142,15 @@ func _dress() -> void:
 	kitchen.tables.append(_tail)
 	_poles = Node3D.new()
 	_poles.name = "Poles"
-	var g := Grey.new()
+	var g := Joinery.new()
 	for l: Vector3 in LAMPS:
-		var s := signf(l.x)
-		g.rod(Vector3(l.x, 0.45, l.z), Vector3(l.x, 2.22, l.z), 0.022, 0.32)
-		g.rod(Vector3(l.x, 2.20, l.z), Vector3(l.x - s * 0.10, 2.20, l.z), 0.014, 0.28)
-		g.rod(Vector3(l.x, 2.20, l.z), l + Vector3(0, 0.10, 0), 0.006, 0.2, 4)
+		g.rod(Vector3(l.x, 0.45, l.z), l - Vector3(0, 0.11, 0), 0.022, 0.32)      # The lamp stands on top of it. A pole that went on up behind its two plates looked like a cross
 		for y: float in [-0.10, 0.10]:
-			g.box(l + Vector3(0, y, 0), Vector3(0.060, 0.012, 0.060), 0.18)
+			g.metal.box(l + Vector3(0, y, 0), Vector3(0.056, 0.012, 0.056), 0.9)
 		for k in 4:
 			var c := Vector3(0.05 if k % 2 else -0.05, 0, 0.05 if k > 1 else -0.05)
-			g.rod(l + c + Vector3(0, -0.10, 0), l + c + Vector3(0, 0.10, 0), 0.006, 0.18, 4)
+			g.metal.rod(l + c + Vector3(0, -0.10, 0), l + c + Vector3(0, 0.10, 0), 0.007, 0.9, 5)
+		g.metal.rod(l + Vector3(0, 0.11, 0), l + Vector3(0, 0.150, 0), 0.040, 0.9, 8, 0.012)
 	for p: Array in [[Vector3(1.55, 1.0, -0.28), 0.50], [Vector3(1.55, 1.0, 0.28), 0.50], [HungBook.AT * Vector3(1, 0, 1) + Vector3(-0.045, 1.0, -0.02), HungBook.AT.y - 0.94]]:      # what the baskets and the book hang on
 		g.rod(p[0], p[0] + Vector3.UP * p[1], 0.024, 0.33)
 	g.show_on(_poles)
@@ -299,7 +298,7 @@ func _ladle() -> void:
 	var it := kitchen.thing(5)
 	if it == null:
 		return
-	var there := fire.up
+	var there := fire.up or fire.packed                      # it hangs over the fire, or travels with its ladle in it
 	var leans := not there and it.holders.is_empty() and (it.inside is Hung or it.global_position.distance_to(fire.global_position) < 1.6 or it.global_position.y < -5.0)
 	it.home = _in_pot(it) if there else Transform3D(Basis(Vector3.UP, 0.12) * Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(-1.10, OpenCart.TOP + 0.052, 0.0))
 	if leans:                                                # the pot goes away with the cart, its ladle lies down on it
@@ -442,11 +441,6 @@ func _do_strike(_who: int, much: float, at: Vector3) -> void:
 	fire.strike(clampf(much, 0.0, 1.0), at)
 
 
-func _do_poles(_who: int, much: float) -> void:
-	if fire.can_open():
-		fire.open(much)
-
-
 func _process(dt: float) -> void:
 	if not on:
 		return
@@ -534,6 +528,8 @@ func _riders(pose: Transform3D) -> Array[Array]:
 	for it in kitchen.items:
 		var parked := it.global_transform
 		parked = back * parked
+		if it is TravelGear or it is Hung:                  # they say themselves where they are, see travel/gear.gd
+			continue
 		if it.holders.is_empty() and _aboard(parked.origin):
 			out.append([it, parked])
 			it.on_the_road = true
