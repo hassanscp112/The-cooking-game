@@ -112,6 +112,8 @@ func _who_walks(dt: float) -> void:
 		var v: Vector2 = w[1].lerp((p - w[0]) / maxf(dt, 0.001), 1.0 - exp(-12.0 * dt))
 		_was[id] = [p, v, w[2] + dt if v.length() < 0.25 else 0.0]
 		feet.append([p, v, now[id][1]])
+	for part: Node in (get_parent() as Kitchen).who("treads") if get_parent() is Kitchen else []:      # carts that are pushed
+		feet.append_array(part.treads())
 	for id: int in _was.keys():
 		if not now.has(id):
 			_was.erase(id)

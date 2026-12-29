@@ -71,6 +71,7 @@ var _sheet: Node3D                         # the slip, as long as it has it in i
 var _sheet_way := Way.new()
 var _slip := Callable()                    # where it goes
 var gift := ""                              # what that is, for Guests
+var leads := {}                            # it walks before a horse and a cart: {way: Callable(from) -> points, there: Callable -> does the cart stand?, leave: Callable, horse: what it looks at then}. See journey/kitchen_comes.gd
 var load_ := {}                             # something big on its back: {node, place: Callable -> where it goes}. See carry()
 var _load_way := Way.new()
 var _load_box := AABB()
@@ -764,6 +765,10 @@ func arrive(points: Array, slip := Callable(), sheet := Callable()) -> void:
 	if kids:
 		if not await _with_kids(points, run): return
 		points = []
+	if leads:
+		if not await _lead(run): return
+		points = []
+		state = "coming"
 	if load_:
 		if not await _deliver(points, run): return
 		points = []
@@ -1093,6 +1098,29 @@ func _deliver(points: Array, run: int) -> bool:
 	tilt = Vector3.ZERO
 	hands_free(0.5)
 	return true
+
+
+## A horse on a rope behind it, and a cart behind that: it walks before them to where the cart is to stand, waits for it, and gives the horse a pat
+func _lead(run: int) -> bool:
+	state = "bringing"
+	var quick := pace
+	pace *= 0.80
+	walk(leads.way.call(spot))
+	if not await _arrived(run):
+		pace = quick
+		return false
+	pace = quick
+	see(leads.horse)
+	if not await _until(leads.there, run): return false
+	if not await rest(0.35, run): return false
+	(leads.leave as Callable).call()
+	hands_free(0.5)
+	tilt = Vector3(-0.15, 0, 0)
+	if not await rest(0.55, run): return false
+	tilt = Vector3.ZERO
+	leads = {}
+	unloads.emit()
+	return await rest(0.30, run)
 
 
 func _to_ground() -> Transform3D:

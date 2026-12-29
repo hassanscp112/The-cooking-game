@@ -40,6 +40,7 @@ static var _shapes := {}
 static func shapes() -> Dictionary:
 	if _shapes.is_empty():
 		_shapes = (load("res://evening/art/gifts.json") as JSON).data
+		_shapes["Kitchen"] = KitchenComes.FOR_SALE           # a whole cart, see journey/kitchen_comes.gd
 		_shapes["Roof"] = JourneyRoof.KIT                    # hoops and cloth, see journey/roof.gd
 	return _shapes
 
@@ -105,7 +106,10 @@ static func spot(i: int) -> Transform3D:
 
 ## where the one in this place stands: the roof of the journey right beside its cart
 func at(i: int) -> Transform3D:
-	return Journey.roof_stands() if slots[i].get("id", "") == "roof" else spot(i)
+	match slots[i].get("id", ""):
+		"roof": return Journey.roof_stands()
+		"kitchen": return KitchenComes.for_sale()
+	return spot(i)
 
 
 ## where it is set up, on the ground or on a table
@@ -220,6 +224,8 @@ func lay(id: String) -> void:
 		return
 	var at := at(i)
 	slots[i].how = "waits"
+	if id == "kitchen":
+		_cart().stands_for_sale()
 	_shown[i].node.visible = true
 	_shown[i].node.global_transform = at
 	_stands_there(i)
@@ -279,6 +285,13 @@ func _show(i: int) -> void:
 	add_child(n)
 	n.global_transform = at(i)
 	n.visible = slots[i].how != "comes"
+	if look == "Kitchen":                                    # the cart is there already, only bowl and sign are ours
+		_shown[i] = {node = n, skin = Node3D.new(), rope = Node3D.new()}
+		n.add_child(_shown[i].skin)
+		n.add_child(_shown[i].rope)
+		if slots[i].how == "waits":
+			_cart().stands_for_sale()
+		return
 	if look == "Roof":
 		n.set_meta("straight", true)                         # so wide that it is set down as it hangs on the back, see Traveler._deliver()
 	var m := JourneyRoof.kit() if look == "Roof" else Paint.part(MODEL, look)
@@ -328,6 +341,8 @@ func _bowl_and_sign(i: int) -> void:
 ## the sign stands beside the bowl, on the bundle or in the ground
 static func _sign_at(look: String) -> Vector3:
 	var s: Dictionary = shapes()[look]
+	if s.has("sign"):
+		return Vector3(s.sign[0], s.sign[1], s.sign[2])
 	if s.bowl[1] < 0.02:
 		return Vector3(s.bowl[0] + 0.02, 0.0, s.bowl[2] + 0.13)
 	return Vector3(s.bowl[0] + 0.02, s.bowl[1] - 0.01, s.bowl[2] + 0.125)
@@ -487,6 +502,16 @@ func _paid(i: int, all: int, jar: int, n: int) -> void:
 	evening.purse.pay(n, bowl_at(i) + Vector3.UP * 0.03, jar)
 	_write(i)
 	_tell_bowls()
+	if left(i) == 0 and slots[i].id == "kitchen":            # it has no rope to cut: from now on it is ours
+		var node: Node3D = _shown[i].node
+		kitchen.blocks.erase(_shown[i].get("block"))
+		_give_away(i, "kitchen")
+		_tell_bowls()
+		_cart().sold(node)
+
+
+func _cart() -> KitchenComes:
+	return (kitchen.get_node("Journey") as Journey).kitchen_cart
 
 
 func _write(i: int) -> void:

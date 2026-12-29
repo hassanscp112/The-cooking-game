@@ -21,7 +21,7 @@ const OVER := [Vector3(-0.12, 1.60, -0.42), Vector3(0.0, 1.68, -0.42), Vector3(0
 ## how high it is in the middle of its back, with the blanket: z, y
 const BACKBONE := [[-0.36, 1.44], [-0.2, 1.44], [-0.1, 1.415], [0.05, 1.38], [0.2, 1.39], [0.3, 1.42], [0.55, 1.425], [0.66, 1.39], [0.74, 1.31]]
 
-var t: Travel
+var t: Node3D                                      # who has it: Travel, or whoever else has a horse before a cart, see journey/kitchen_comes.gd
 var up := 0.0                                      # 0 the shafts lie on the ground, 1 somebody holds them at its collar
 var done := 0.0                                    # 1: loop and chain are done up, and it carries them
 var thrown := 0.0                                  # 0 the reins are coiled up on its collar, 1 they lie on the bench
@@ -40,9 +40,9 @@ var _bare: Mesh
 var _paint: Material
 
 
-func _init(travel: Travel, night: Night) -> void:
+func _init(holder: Node3D, night: Night) -> void:
 	name = "Harness"
-	t = travel
+	t = holder
 	process_priority = 100
 	_iron = Tripod.iron()
 	if night:
@@ -197,7 +197,7 @@ func jump() -> void:
 ## the angle at which their ends are at its collar, and how far they turn to the side for it
 func _collar() -> Vector2:
 	var shafts := t.cart.get_node("Shafts") as Node3D
-	var to := t.cart.global_transform.affine_inverse() * on("front", TIP) - shafts.position
+	var to: Vector3 = t.cart.global_transform.affine_inverse() * on("front", TIP) - shafts.position
 	return Vector2(-atan2(to.z, to.x), atan2(to.y - OpenCart.TIP.y, Vector2(to.x, to.z).length()))
 
 
@@ -208,17 +208,22 @@ func _shafts(_dt: float) -> void:
 	shafts.rotation = Vector3(0, at.x * smoothstep(0.5, 1.0, e), lerpf(-OpenCart.LIES, at.y, e))
 
 
+## one of the two, 0 the one at -z. Both are one piece, unless they come off the cart one by one
+func _pole(i: int) -> Transform3D:
+	return t.pole(i) if t.has_method("pole") else (t.cart.get_node("Shafts") as Node3D).global_transform
+
+
 func _ties() -> void:
-	var shafts := t.cart.get_node("Shafts") as Node3D
 	for i in 2:
+		var shaft := _pole(i)
 		var side := 1.0 if i else -1.0                        # the cart's z and the horse's x are the same side
 		var m := Vector3(side, 1, 1)
 		var ring := on_collar(RING * m)
-		var hame := on_collar(HAME * m)
+		var hame: Vector3 = on_collar(HAME * m)
 		var h := get_node("Ring%d" % i) as Node3D
 		h.global_transform = Transform3D(t.horse.global_basis * Basis(Vector3.RIGHT, PI * 0.5), hame)
-		var tip := shafts.global_transform * Vector3(OpenCart.TIP.x, OpenCart.TIP.y, OpenCart.TIP.z * side)
-		var along := shafts.global_basis.x.normalized()
+		var tip := shaft * Vector3(OpenCart.TIP.x, OpenCart.TIP.y, OpenCart.TIP.z * side)
+		var along := shaft.basis.x.normalized()
 		# the leather loop hangs from the ring, and goes round the end of the shaft
 		var l := _loops[i]
 		var e := smoothstep(0.0, 1.0, done)
@@ -228,8 +233,8 @@ func _ties() -> void:
 		var long := ring.distance_to(low)
 		l.global_transform = Transform3D(Basis(x, y * ((long + 0.062) / 0.292), x.cross(y)), (ring + low) * 0.5)
 		# the chain it pulls with. Until it is done up its end lies over the shaft
-		var end := shafts.global_transform * Vector3(OpenCart.TIP.x + RING.z - HOLDS, OpenCart.TIP.y * 0.4 + 0.036, 0.362 * side)
-		var front := shafts.global_transform * Vector3(OpenCart.TIP.x + 0.02, OpenCart.TIP.y * 1.15 + 0.034, 0.377 * side)
+		var end := shaft * Vector3(OpenCart.TIP.x + RING.z - HOLDS, OpenCart.TIP.y * 0.4 + 0.036, 0.362 * side)
+		var front := shaft * Vector3(OpenCart.TIP.x + 0.02, OpenCart.TIP.y * 1.15 + 0.034, 0.377 * side)
 		var from := front.lerp(ring - t.horse.global_basis.y * 0.02 + t.horse.global_basis.z * 0.012, e) + Vector3.UP * 0.05 * sin(PI * e)
 		_ends[i] = from
 		var ground := Clearing.high(Vector2(end.x, end.z)) + 0.012
@@ -288,10 +293,10 @@ func _draw_reins(dt: float) -> void:
 	_reins.global_transform = Transform3D(Basis(), t.cart.global_position)      # near by: what is far away from its own zero isn't drawn
 	if _paint == null:
 		_paint = Rope.look()
-	var cart := t.cart.global_transform
+	var cart: Transform3D = t.cart.global_transform
 	var back := cart.affine_inverse()
-	var held := [t.rein_end(-1.0), t.rein_end(1.0)]
-	var body := t.horse.global_transform * Transform3D(t.horse.bones.turn[t.horse.bones.at.body], t.horse.bones.carried("body", Vector3.ZERO))
+	var held: Array[Vector3] = [t.rein_end(-1.0), t.rein_end(1.0)]
+	var body: Transform3D = t.horse.global_transform * Transform3D(t.horse.bones.turn[t.horse.bones.at.body], t.horse.bones.carried("body", Vector3.ZERO))
 	var from_body := body.affine_inverse()
 	_hang.follow(0.085 if t.driver() == 0 else 0.055 - 0.05 * t.tight, dt)
 	var ends: Array[PackedVector3Array] = []
@@ -300,16 +305,16 @@ func _draw_reins(dt: float) -> void:
 		var want := back * (held[i] as Vector3)
 		_hand[i] = want if _hand[i] == Vector3.ZERO or dt == 0.0 else (_hand[i] as Vector3).lerp(want, 1.0 - exp(-22.0 * dt))
 		var hand: Vector3 = cart * (_hand[i] as Vector3)
-		var hame := on_collar(HAME * Vector3(side, 1, 1))
-		var bit := on_collar(UNDER * Vector3(side, 1, 1))
+		var hame: Vector3 = on_collar(HAME * Vector3(side, 1, 1))
+		var bit: Vector3 = on_collar(UNDER * Vector3(side, 1, 1))
 		var p := PackedVector3Array()
-		var out := t.horse.global_basis.x * side
+		var out: Vector3 = t.horse.global_basis.x * side
 		for k in HEAD:                                        # in under the hem
 			var u := k / float(HEAD)
 			p.append(bit.lerp(hame, u) + out * 0.02 * sin(PI * u))
 		var y := PackedFloat32Array()
 		var least := PackedFloat32Array()
-		var sway := 0.010 * sin(TAU * t.horse._beat + i) * clampf(t.v, 0.0, 1.0)
+		var sway: float = 0.010 * sin(TAU * t.horse._beat + i) * clampf(t.v, 0.0, 1.0)
 		for k in BACK + 1:
 			var u := k / float(BACK)
 			var q := hame.lerp(hand, u)

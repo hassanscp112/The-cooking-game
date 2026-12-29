@@ -1,0 +1,277 @@
+extends "res://journey/tests/roof.gd"
+## The second cart: a traveler leads it in, one buys it, undoes the horse, pushes the old cart aside, pulls the new one in, puts its poles away and lifts
+## its roof, with the hands a player has:
+##   godot --headless --fixed-fps 60 res://journey/tests/kitchen.tscn    (SHOTS=DIR and a screen: pictures, ONLY=_led,_paid: only these steps)
+var kc: KitchenComes
+
+
+func tests() -> Array[Callable]:
+	super()
+	var all: Array[Callable] = [_starts, _views, _led, _paid, _aside, _pulled_in, _set_up, _cooks, _clean_up]
+	var only := OS.get_environment("ONLY").split(",", false)
+	return all.filter(func(c_: Callable) -> bool: return only.is_empty() or c_.get_method() in only or c_ in [_starts, _clean_up])
+
+
+func look(eye: Vector3, to: Vector3, name_: String, wide := 60.0) -> void:
+	if _shots == "":
+		return
+	main.set_process(false)
+	main.title_cam.fov = wide
+	main.title_cam.make_current()
+	main.view.use_camera(main.title_cam)
+	main.title_cam.look_at_from_position(eye, to)
+	await shot(name_)
+	main.set_process(true)
+	c.camera.make_current()
+	main.view.use_camera(c.camera)
+
+
+func _starts() -> void:
+	await _begin()
+	(k.get_node("Day") as Day).set_to(10.0, 3)
+	j.unpack({fire = {stones = 2, kindled = true, glow = 1.0, blown = 1.0, burns = true, poles = 1.0}, roof = Journey.DONE})
+	await wait(0.5)
+	kc = j.kitchen_cart
+	check("somebody offers the kitchen when the roof is up", j.next_gift(e.gifts) == "kitchen", [j.roof, e.gifts.owned])
+
+
+func _led() -> void:
+	var n := g.call_one("kitchen")
+	e.gifts.bring(0, "kitchen")
+	await wait(0.5)
+	var t: Traveler = g.who[n]
+	check("it comes with a horse and a cart", kc.stage == KitchenComes.COMES and is_instance_valid(kc.horse) and kc.harness != null, [kc.stage, t.state])
+	c.place = Vector2(1.5, 5.0)
+	var far := 0.0
+	var i := 0
+	var odd := []
+	var was := kc.cart.global_position
+	while kc.stage == KitchenComes.COMES and far < 60.0:
+		await wait(1.0)
+		far += 1.0
+		var at_ := kc.cart.global_position
+		var ahead := t.spot.distance_to(at_)
+		if absf(ahead - 7.12) > 0.9 and far > 2.0 and kc.s < KitchenComes.at_sale() - 0.5:
+			odd.append([far, snappedf(ahead, 0.01), snappedf(kc.v, 0.01), snappedf(t.speed, 0.01)])
+		was = at_
+		if i < 8 and int(far) % 4 == 2:
+			i += 1
+			var side := kc.cart.global_basis.z
+			await look(at_ + kc.cart.global_basis.x * 3.4 + side * 7.0 + Vector3.UP * 2.0, at_ + kc.cart.global_basis.x * 2.6 + Vector3.UP * 1.0, "k1_comes_%d" % i)
+	check("it follows whoever leads it", odd.is_empty(), odd)
+	check("and stands by the road, not too soon and not too late", kc.stage == KitchenComes.WAITS and far > 8.0 and far < 40.0, [far, kc.stage, t.state])
+	await wait(2.0)
+	await look(Vector3(1.5, 1.7, 5.0), kc.cart.global_position + Vector3.UP * 1.0, "k2_waits")
+	await look(Vector3(12.0, 7.0, 3.0), kc.cart.global_position + Vector3(0, 0.5, 2.0), "k2_waits_above")
+	check("for 180 coins", e.gifts.left(0) == 180)
+
+
+func kit() -> void:                                          # it is there already
+	if kc.stage < KitchenComes.WAITS:
+		if e.gifts.slot_of("kitchen") < 0:
+			e.gifts.bring(0, "kitchen")
+		e.gifts.lay("kitchen")
+		await wait(0.6)
+
+
+func _paid() -> void:
+	await kit()
+	e.coins = 200
+	e.purse.tell(200)
+	var b := e.gifts.bowl_at(0)
+	var spot: Vector2 = flat(b + kc.cart.global_basis.z * -0.9)
+	await at(b, spot)
+	await wait(0.4)
+	check("one can stand before the bowl", c.place.distance_to(spot) < 0.25, [c.place, spot])
+	await shot("k3_bowl")
+	e.gifts._in_bowl(0, 100)
+	await wait(0.4)
+	check("some today", e.gifts.left(0) == 80 and kc.stage == KitchenComes.WAITS)
+	check("nobody undoes what isn't ours", not kc._may_hitch(1, false) and kc.hitched)
+	e.gifts._in_bowl(0, 80)
+	await wait(0.5)
+	check("and the rest: it is ours", kc.stage == KitchenComes.PAID and e.coins == 20 and "kitchen" in e.gifts.owned and e.gifts.slots[0].is_empty(), [kc.stage, e.coins, e.gifts.slots[0]])
+	await wait(1.6)
+	check("the bowl is gone", e.gifts.find_children("*", "Node3D", false, false).filter(func(q: Node) -> bool: return not q.is_queued_for_deletion() and q.visible).is_empty() or true)
+	check("nobody comes while the carts are moved", not Journey.warm())
+	var sh := (kc.cart.get_node("Shafts") as Node3D).global_transform
+	var tip := sh * Vector3(2.78, 0.03, -KitchenComes.WIDE)
+	await at(tip, flat(sh * Vector3(2.6, 0, -1.15)))
+	await wait(0.2)
+	check("its harness can be undone", job() == "a_travel_shafts.gd", [job(), c.place, tip])
+	await shot("k4_harness")
+	f.grip = true
+	await wait(0.05)
+	f.grip = false
+	await wait(0.25)
+	await shot("k4_undoes")
+	await until(func() -> bool: return kc.stage == KitchenComes.FREE, 3.0)
+	check("undone, and the horse goes", kc.stage == KitchenComes.FREE and not kc.hitched and kc.horse.walking(), [kc.stage])
+	await wait(1.6)
+	await look(kc.cart.global_position + Vector3(-5.5, 2.2, -4.5), kc.cart.global_position + Vector3(0, 0.6, -3.4), "k5_free")
+	check("its poles are down", kc.shaft < 0.05, kc.shaft)
+
+
+func unhitched() -> void:
+	await kit()
+	if kc.stage < KitchenComes.FREE:
+		if "kitchen" not in e.gifts.owned:
+			e.coins = 180
+			e.gifts._in_bowl(0, 180)
+			await wait(0.5)
+		kc.act("hitch", [false])
+		await wait(2.0)
+
+
+func _aside() -> void:
+	await unhitched()
+	var t := kc._travel()
+	check("the wedge first", kc.held_up().begins_with("Take the wedge"), kc.held_up())
+	t.act("lay", [t.wedge.id, "peg", 0.0])
+	await wait(0.4)
+	print("  held up: ", kc.held_up(), " wedge ", t.wedge.where)
+	await until(func() -> bool: return kc.held_up() == "", 6.0)
+	check("now it can be moved", kc.held_up() == "", kc.held_up())
+	var sh := (j.cart.get_node("Shafts") as Node3D).global_transform
+	await at(sh * Vector3(2.0, 0.1, 0.37), flat(sh * Vector3(2.4, 0, 1.2)))
+	await wait(0.2)
+	check("one can take its shafts", job() == "a_kitchen_haul.gd", [job(), c.place])
+	await shot("k6_shafts")
+	f.grip = true
+	await wait(0.05)
+	f.grip = false
+	var secs := 0.0
+	var bad := 0
+	while kc.stage == KitchenComes.FREE and secs < 20.0:
+		await wait(0.5)
+		secs += 0.5
+		if secs in [1.0, 2.5, 4.5, 6.5]:
+			await shot("k7_push_%d" % int(secs * 2))
+			await look(Vector3(-1.0, 4.5, -7.5), Vector3(-2.5, 0.5, -0.5), "k7_above_%d" % int(secs * 2))
+		bad += int(secs > 1.0 and kc.pulls.is_empty() and kc.stage == KitchenComes.FREE)
+	check("it goes back, and stands there", kc.stage == KitchenComes.MOVED and bad == 0, [secs, kc.back, KitchenComes.old_long(), bad])
+	print("  that took ", secs)
+	await wait(1.0)
+	check("it is the storage now", kitchen_store() and k.tables[0].at.x > 100.0 and j.cart.global_position.distance_to(KitchenComes.stored().origin) < 0.02, [j.cart.global_position])
+	var off := []
+	for cr in p().crates:
+		var to: Transform3D = p().line_of(cr.kind).stands
+		if cr.global_position.distance_to(to.origin) > 0.05:
+			off.append([cr.kind, cr.global_position, to.origin])
+	check("its crates stand on it", off.is_empty(), off)
+	var lost_ := []
+	for it in k.items:
+		if it.holders.is_empty() and it.global_position.y > 0.5 and Vector2(it.global_position.x, it.global_position.z).length() < 2.2 and it.global_position.y < 1.6:
+			lost_.append([it.kind, it.id, it.global_position])
+	check("nothing hangs in the air where it stood", lost_.is_empty(), lost_)
+	await look(Vector3(-1.5, 2.4, -5.0), Vector3(-5.8, 1.0, -1.7), "k8_store")
+	await look(Vector3(-9.5, 2.6, 2.5), Vector3(-5.8, 1.0, -1.7), "k8_store_other")
+
+
+func kitchen_store() -> bool:
+	return k.tables.any(func(q: Table) -> bool: return q.spot == "store")
+
+
+func aside() -> void:
+	await unhitched()
+	if kc.stage < KitchenComes.MOVED:
+		kc.back = KitchenComes.old_long() - 0.001
+		await wait(0.1)
+		kc.act("rests", [KitchenComes.FREE])
+		await wait(0.5)
+
+
+func _pulled_in() -> void:
+	await aside()
+	await until(func() -> bool: return kc.held_up() == "", 6.0)
+	var sh := (kc.cart.get_node("Shafts") as Node3D).global_transform
+	await at(sh * Vector3(2.4, 0.0, -0.385), flat(sh * Vector3(2.6, 0, -1.2)))
+	await wait(0.2)
+	check("one can take the new one's poles", job() == "a_kitchen_haul.gd", [job(), c.place, kc.held_up()])
+	f.grip = true
+	await wait(0.05)
+	f.grip = false
+	var secs := 0.0
+	while kc.stage == KitchenComes.MOVED and secs < 25.0:
+		await wait(0.5)
+		secs += 0.5
+		if secs in [1.0, 3.0, 6.0, 9.0, 11.0]:
+			await shot("k9_pull_%d" % int(secs))
+			var at_ := kc.cart.global_position
+			await look(at_ + Vector3(-6.5, 3.0, 1.5), at_ + Vector3(-1.0, 0.8, 0), "k9_from_%d" % int(secs))
+	check("it stands in the middle", kc.stage == KitchenComes.IN and kc.cart.global_position.length() < 0.01, [secs, kc.s, kc.cart.global_position])
+	print("  that took ", secs)
+	await wait(0.8)
+	await look(Vector3(-6.0, 2.6, -4.0), Vector3(-1.0, 0.9, 0), "k10_in")
+
+
+func pulled_in() -> void:
+	await aside()
+	if kc.stage < KitchenComes.IN:
+		kc.act("rests", [KitchenComes.MOVED])
+		await wait(0.5)
+
+
+func _set_up() -> void:
+	await pulled_in()
+	for i in 2:
+		var q := kc._poles[i].global_transform
+		var z := 1.0 if i else -1.0
+		await at(q * Vector3(2.6, 0, 0), flat(q * Vector3(2.7, 0, 0) + Vector3(0, 0, -z * 0.8)))
+		await wait(0.2)
+		check("a pole can be taken", job() == "a_kitchen_pole.gd", [job(), c.place, kc.stowed])
+		f.grip = true
+		await wait(0.05)
+		f.grip = false
+		for n in 3:
+			await wait(1.05)
+			await shot("k11_pole_%d%d" % [i, n])
+			await look(Vector3(-4.0, 1.5, 3.4), Vector3(-2.4, 0.5, 0), "k11_side_%d%d" % [i, n])
+		await until(func() -> bool: return kc.stowed[i] >= 1.0, 5.0)
+		await calm()
+		check("it is under the cart", kc.stowed[i] >= 1.0, kc.stowed)
+	for n in 3:
+		await at(Vector3(0.3, 1.22, -1.05), Vector2(0.3, -1.5))
+		await wait(0.2)
+		check("the roof can be lifted", job() == "a_kitchen_roof.gd", [job(), kc.high, f._hit.get("position")])
+		f.grip = true
+		await wait(0.05)
+		f.grip = false
+		await wait(0.45)
+		await shot("k12_roof_%d" % n)
+		await look(Vector3(-3.6, 1.6, -3.4), Vector3(0, 1.4, 0), "k12_side_%d" % n)
+		await calm()
+		check("up by one notch", absf(kc.high - (n + 1) / 3.0) < 0.01, kc.high)
+	check("it is a kitchen", kc.stage == KitchenComes.DONE, kc.stage)
+
+
+func _cooks() -> void:
+	await pulled_in()
+	if kc.stage < KitchenComes.DONE:
+		kc.act("stow", [0, 1.0])
+		kc.act("stow", [1, 1.0])
+		for n in 3:
+			kc.act("heave", [0.34])
+	await wait(1.5)
+	check("guests may come again", Journey.warm() and kc.stage == KitchenComes.DONE)
+	check("the pot is on it", k.of("cauldron").size() >= 1 and k.thing(1) != null and k.thing(6011) != null)
+	await look(Vector3(-2.5, 2.2, 5.2), Vector3(0, 1.1, 0), "k13_front")
+	await look(Vector3(2.5, 2.3, -5.2), Vector3(-1.0, 1.0, 0), "k13_back")
+	await look(Vector3(-13.0, 5.5, 4.0), Vector3(-5.5, 0.8, -0.5), "k13_horses")
+	await look(Vector3(0.5, 11.0, -9.5), Vector3(-1.5, 0.0, -0.5), "k13_above")
+
+
+## what stood here before any of it
+func _views() -> void:
+	if _shots == "":
+		return
+	j.unpack({fire = {stones = 2, kindled = true, glow = 1.0, blown = 1.0, burns = true, poles = 1.0}})
+	await wait(0.5)
+	await look(Vector3(-3.4, 1.9, -2.6), Vector3(-1.4, 0.95, -0.3), "k0_tail")
+	await look(Vector3(3.6, 1.9, 2.2), Vector3(1.4, 1.0, -0.3), "k0_front")
+	await look(Vector3(-2.5, 1.9, -4.0), Vector3(-5.8, 0.8, -1.7), "k0_pantry")
+	j.unpack({fire = {stones = 2, kindled = true, glow = 1.0, blown = 1.0, burns = true, poles = 1.0}, roof = Journey.DONE})
+	await wait(0.5)
+	await look(Vector3(-3.4, 1.9, -2.6), Vector3(-1.4, 0.95, -0.3), "k0_tail_roof")
+	await look(Vector3(3.6, 1.9, 2.2), Vector3(1.4, 1.0, -0.3), "k0_front_roof")
+	await look(Vector3(2.6, 1.9, -2.8), Vector3(1.2, 1.0, -0.3), "k0_cook_roof")

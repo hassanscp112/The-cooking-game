@@ -114,8 +114,9 @@ static func gifts() -> Array:
 	if _gifts.is_empty():
 		_gifts = GIFTS.duplicate()
 		for p in Plugs.all():
-			var g: Variant = p.get("gift")
-			if g is Dictionary and g.has("id") and g.has("price"):
+			for g: Variant in [p.get("gift")] + (p.get("gifts") if p.get("gifts") is Array else []):
+				if not (g is Dictionary and g.has("id") and g.has("price")):
+					continue
 				var more: Dictionary = g.merged({parts = [p.title], look = "Crate", say = ""})
 				var i := 0
 				while i < _gifts.size() and _gifts[i].price <= more.price:

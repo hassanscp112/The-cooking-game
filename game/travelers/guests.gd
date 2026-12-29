@@ -484,7 +484,10 @@ func _brings(t: Traveler, gift: String) -> void:
 	var e := _evening()
 	if gift and e:
 		t.gift = gift
-		t.carry(e.bundle(gift), e.bundle_place.bind(gift))
+		if gift == "kitchen":                                # not on its back: a horse and a cart behind it
+			(kitchen.get_node("Journey") as Journey).kitchen_cart.led_by(t)
+		else:
+			t.carry(e.bundle(gift), e.bundle_place.bind(gift))
 		t.unloads.connect(func() -> void:
 			t.gift = ""
 			if _evening(): _evening().lay_bundle(gift))

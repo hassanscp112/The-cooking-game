@@ -31,6 +31,7 @@ var _look_again := 0.0
 var _on := {}                    # it is not there yet, only as far as one walk or one leap goes: {to, speed, away, legs}
 var _new := 0                    # it has just been put where it starts: so many looks until it is known whether that is free
 # everybody's part
+var rides := false               # its counter rolls, or stands somewhere else: it stays where it sits on it, see ride()
 var _alone := 0.0                # seconds since its cook was at the counter
 
 
@@ -49,8 +50,31 @@ func _home() -> void:
 	_new = 3
 
 
+## The counter goes away with everything on it, and the kitten sits tight. `pose`: how far the counter was moved from its place, null: it is back.
+## In the journey the first cart is pushed aside for good; then it goes home(), to the new counter, when nobody looks
+func ride(pose: Variant) -> void:
+	if pose == null:
+		if rides:
+			rides = false
+			transform = Transform3D.IDENTITY
+			kit.ground = ways.ground
+		return
+	if not rides:
+		rides = true
+		_on = {}
+		var high := kit.position.y
+		kit.ground = func(_p: Vector2) -> float: return high
+		kit.put(kit.at(), kit.way, "sit" if kit.pose not in ["loaf", "sleep"] else kit.pose)
+	transform = pose
+
+
+func home() -> void:
+	ride(null)
+	_home()
+
+
 func _physics_process(_dt: float) -> void:
-	if not _leads():
+	if not _leads() or rides:
 		return
 	if _new == 0:
 		ways.look()
@@ -71,7 +95,7 @@ func _say_starts(at: Vector2, way: float) -> void:
 
 func _process(dt: float) -> void:
 	_feel(dt)
-	if _leads() and not kitchen.cooks.is_empty():
+	if _leads() and not rides and not kitchen.cooks.is_empty():
 		_decide(dt)
 
 

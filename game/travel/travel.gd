@@ -400,7 +400,7 @@ func _horse_home() -> void:
 
 func _mind_horse(dt: float) -> void:
 	var on_it := int(poles.where == "cart") + int(pot.where == "cart") + int(wedge.where == "peg")
-	var wanted := way != null and (on_it > 0 or hitched or not home())      # the first thing on the cart, and it sees that you are leaving: it is there when you are done
+	var wanted := way != null and journey.kitchen_cart.stage < KitchenComes.PAID and (on_it > 0 or hitched or not home())      # the first thing on the cart, and it sees that you are leaving: it is there when you are done
 	if wanted and not harnessed() and _calls != 1:
 		_call_horse(true)
 	elif not wanted and _calls != -1 and (harnessed() or _calls == 1):
@@ -438,7 +438,7 @@ func wedge_at(where: String) -> Transform3D:
 	if where == "peg":                                       # its handle up
 		var turned := Basis(Vector3.BACK, -PI * 0.5)
 		return cart.global_transform * Transform3D(turned, PEG - turned * (TravelWedge.HANDLE[1] * 0.94))
-	return _pose * Transform3D(Basis(), WEDGE)
+	return (cart.global_transform if home() else _pose) * Transform3D(Basis(), WEDGE)
 
 
 ## the hook under the back board: seen from there the handle lies across the cart
@@ -461,7 +461,9 @@ func fits_there(it: Item, where: String) -> bool:
 	match [it.kind, where]:
 		["travel_poles", "stand"]:
 			return wedged() and stands_here()
-		["travel_poles", "cart"], ["cauldron", "cart"], ["travel_wedge", "wheel"], ["travel_wedge", "peg"]:
+		["travel_poles", "cart"], ["cauldron", "cart"]:
+			return journey.kitchen_cart.stage < KitchenComes.PAID      # the road with two carts isn't built yet
+		["travel_wedge", "wheel"], ["travel_wedge", "peg"]:
 			return true
 		["cauldron", "chain"]:
 			return stands()
@@ -941,7 +943,7 @@ func _stand_in_the_way() -> void:
 			_block(horse.global_transform * Vector3(0, 0, x), 0.46)
 	else:                                                     # the bench at the front
 		for z: float in [-0.42, 0.0, 0.42]:
-			_block(_pose * Vector3(BENCH_X, 0, z), 0.42)
+			_block(cart.global_transform * Vector3(BENCH_X, 0, z), 0.42)
 	if poles.where == "stand" and poles.open > 0.9 and not home():
 		for i in 3:
 			_block(poles.global_transform * (poles._legs[i].position), 0.16)
