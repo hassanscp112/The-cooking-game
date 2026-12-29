@@ -273,12 +273,12 @@ class Light:
 
 
 def lighter(v, t, may, least=.02):
-    """fewer triangles. may: how many metres each corner may be off"""
+    """fewer triangles. may: how many metres each corner may be off, 0: it stays where it is"""
     off, most = least, float(may.max())
     t = t.astype(np.uint32)
     first = True
     while True:
-        hold = None if first else (may < off).astype(np.uint8)
+        hold = (may <= 0 if first else may < off).astype(np.uint8)
         t = thin.thinner(v, np.zeros((len(v), 2)), np.zeros((len(v), 1), np.float32), t, off, hold, crumbs=True)
         first = False
         if off >= most:
@@ -286,3 +286,38 @@ def lighter(v, t, may, least=.02):
         off = min(off * 1.7, most)
         t, v, may = thin.used(t, v, may)
     return thin.used(t, v)
+
+
+def flipped(vol, v, t, rounds=8):
+    """long thin triangles that stand askew draw ink lines on a smooth wall: where two neighbours fit the rock better with their common edge turned, it gets turned"""
+    t = np.asarray(t, np.int64).copy()
+    way = lambda q: unit(np.cross(v[q[:, 1]] - v[q[:, 0]], v[q[:, 2]] - v[q[:, 0]]) + 1e-12)
+    off = lambda q: 1 - (way(q) * vol.faces(v[q].mean(1), .5)).sum(1)
+    big = lambda e: np.minimum(e[:, 0], e[:, 1]) * len(v) + np.maximum(e[:, 0], e[:, 1])
+    for _ in range(rounds):
+        n = len(t)
+        e = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]])
+        tip, f, k = np.concatenate([t[:, 2], t[:, 0], t[:, 1]]), np.tile(np.arange(n), 3), big(e)
+        o = np.argsort(k, kind='stable')
+        k_ = k[o]
+        s = np.nonzero(k_[1:] == k_[:-1])[0]
+        s = s[(np.searchsorted(k_, k_[s], 'right') - np.searchsorted(k_, k_[s])) == 2]
+        i, j = o[s], o[s + 1]
+        a, b, c, d = e[i, 0], e[i, 1], tip[i], tip[j]
+        new = np.column_stack([np.minimum(c, d) * len(v) + np.maximum(c, d)])[:, 0]
+        now = off(t)
+        one, two = np.column_stack([c, a, d]), np.column_stack([d, b, c])
+        best = np.maximum(now[f[i]], now[f[j]]) - np.maximum(off(one), off(two))
+        ok = np.nonzero((best > .02) & ~np.isin(new, k) & (c != d))[0]
+        if not len(ok):
+            break
+        ok = ok[np.argsort(-best[ok])]
+        used, made = np.zeros(n, bool), set()
+        for q in ok:
+            x, y = f[i[q]], f[j[q]]
+            if used[x] or used[y] or new[q] in made:
+                continue
+            used[x] = used[y] = True
+            made.add(new[q])
+            t[x], t[y] = one[q], two[q]
+    return t

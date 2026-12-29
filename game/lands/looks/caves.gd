@@ -1,7 +1,7 @@
 extends RefCounted
 ## How the friendly caves are painted and lit. What each word means: game/lands/README.md. The rock, the water and what grows inside have shaders of their own (lands/caves/).
 
-const STONE := {which = [0, 1, 2, 3, 4, 10], tint = [Vector3(1.14, 1.16, 1.15), Vector3(1.14, 1.13, 1.08), Vector3(1.05, 1.10, 0.80), Vector3(1.05, 1.03, 0.97), Vector3(1.05, 1.05, 1.0), Vector3(1.22, 1.17, 1.06)]}
+const STONE := {which = [0, 1, 2, 3, 4, 10, 9], tint = [Vector3(1.20, 1.24, 1.28), Vector3(1.18, 1.19, 1.20), Vector3(1.75, 1.60, 1.70), Vector3(1.05, 1.03, 0.97), Vector3(1.05, 1.05, 1.0), Vector3(1.42, 1.37, 1.25), Vector3(0.98, 0.94, 0.86)]}
 const LOOK := {
 	tiles = "res://assets/lands/caves/tiles.png",
 	light = Vector2(1.0, 1.35),
@@ -18,9 +18,8 @@ const LOOK := {
 		crag = {shader = "res://lands/caves/cave.gdshader", mirrored = true, outside = 1.0, which = STONE.which, tint = STONE.tint},
 		pool = {shader = "res://lands/caves/pool.gdshader"},
 		basin = {shader = "res://lands/caves/pool.gdshader", takes = 0.0},
-		hung = {shader = "res://lands/caves/held.gdshader", mirrored = true, which = [1, 1, 0], tint = [Vector3(1.14, 1.13, 1.08), 1.0, Vector3(1.14, 1.16, 1.15)], runs = 1.0, glows = 0.8},
-		straw = {shader = "res://lands/caves/straw.gdshader", which = [1, 1, 0], tint = [Vector3(1.25, 1.23, 1.16), 1.0, Vector3(1.14, 1.16, 1.15)], runs = 1.0, glows = 0.8},
-		drape = {shader = "res://lands/caves/drape.gdshader", mirrored = true, which = [1], tint = [Vector3(1.14, 1.13, 1.08)]},
+		hung = {shader = "res://lands/caves/held.gdshader", mirrored = true, which = [1, 1, 0], tint = [Vector3(1.18, 1.19, 1.20), 1.0, Vector3(1.20, 1.24, 1.28)], runs = 1.0, glows = 0.8},
+		straw = {shader = "res://lands/caves/straw.gdshader", which = [1, 1, 0], tint = [Vector3(1.10, 1.09, 1.05), 1.0, Vector3(1.14, 1.16, 1.15)], runs = 1.0, glows = 0.8},
 		stone = {shader = "res://lands/caves/held.gdshader", which = [0, 2, 0], tint = [Vector3(1.10, 1.12, 1.10), Vector3(0.72, 0.84, 0.52), 1.0]},
 		clay = {shader = "res://lands/caves/held.gdshader", which = [8, 0, 0], tint = [Vector3(1.45, 1.30, 1.15), 1.0, 1.0]},
 		stem = {shader = "res://lands/caves/held.gdshader", mirrored = true, wrapped = 1.0, which = [11, 2, 0], tint = [1.05, Vector3(0.72, 0.84, 0.52), 1.0], flat_ = 0.1},
@@ -34,7 +33,9 @@ const LOOK := {
 		bark = {shader = "rock", planted = 1.0, wrapped = 1.0, which = [11, 2, 0], tint = [1.0, Vector3(0.8, 0.95, 0.6), 1.0], flat_ = 0.2},
 		leaves = {shader = "plant", picture = "plants.png", sway = 0.10, tint = Vector3(0.84, 0.88, 0.80), other = Vector3(0.96, 0.90, 0.72), lives = 0.55},
 		grass = {shader = "plant", picture = "plants.png", sway = 0.12, gone = 38.0, tint = Vector3(1.16, 1.18, 1.02), other = Vector3(1.26, 1.18, 0.88), lives = 0.8},
+		grass_fine = {shader = "fine", picture = "plants.png", sway = 0.12, gone = 38.0, tint = Vector3(1.16, 1.18, 1.02), other = Vector3(1.26, 1.18, 0.88), lives = 0.8},
 		rock = {shader = "rock", planted = 1.0, which = [10, 2, 0], tint = [Vector3(1.16, 1.12, 1.02), Vector3(0.75, 0.86, 0.55), 1.0], flat_ = 0.3},
+		rock_dry = {shader = "rock", planted = 1.0, which = [10, 7, 0], tint = [Vector3(1.16, 1.12, 1.02), Vector3(0.92, 0.88, 0.72), 1.0], flat_ = 0.3},
 		far_trees = {shader = "sprite", picture = "trees.png", cells = Vector2(4.0, 1.0), first = Vector3(0.075, 0.105, 0.055), third = Vector3(0.090, 0.112, 0.062), second = Vector3(0.270, 0.320, 0.150)},
 	},
 	hours = [

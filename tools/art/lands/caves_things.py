@@ -8,6 +8,7 @@ import pickle
 import numpy as np
 from PIL import Image
 from scipy import ndimage
+from scipy.spatial import cKDTree
 
 import landkit as kit
 from landkit import CELL_NEAR, NEAR, FAR, at, carve, few, nooks, noise, smin, smax, stamp, step, strew, thin_more, unit
@@ -249,92 +250,6 @@ def cone(seed, sides):
     return f
 
 
-def stump(seed):
-    """what has grown up from the ground where it drips: a wide low heap of plates, each smaller than the one below and with a torn edge, like terraces.
-    Always at least twice as wide as high, so that nobody can see a figure in it"""
-    g = np.random.default_rng(seed)
-    plates, y, w, c = [], -.3, 1.30, np.zeros(2)
-    for i in range(g.integers(5, 7)):
-        h = g.uniform(.07, .15) + (.3 if i == 0 else 0)
-        plates.append((c.copy(), w, y, y + h, i))
-        y += h * .92
-        c = c + g.normal(0, .16, 2)
-        w *= g.uniform(.66, .90)
-
-    def f(p):
-        o = np.full(p.shape[:-1], 9.)
-        for c_, w, y0, y1, i in plates:
-            q = p[..., [0, 2]] - c_
-            r = np.hypot(q[..., 0], q[..., 1]) * np.array([.82, 1., 1.18])[seed % 3] ** np.where(np.abs(q[..., 0]) > 0, 1, 1)
-            a = np.arctan2(q[..., 1], q[..., 0])
-            round_ = np.stack([np.cos(a) * 1.4, np.sin(a) * 1.4 + i * 3, 0 * a + seed], -1)
-            edge = w * (1 + .42 * noise(round_, 1.1, seed, 2) + .05 * np.abs(np.sin(a * 9 + i)))
-            k = np.clip((y1 - p[..., 1]) / (y1 - y0), 0, 1)
-            side = r - edge + .30 * (y1 - y0) * k ** 2 + .05 * (1 - k)      # its rim hangs over a little
-            top = p[..., 1] - y1 + .05 * noise(p, .5, seed + i, 2) - .02
-            o = smin(o, smax(side, smax(top, y0 - .05 - p[..., 1], .04), .06), .05)
-        return np.maximum(o, -.35 - p[..., 1])
-    return f
-
-
-def drapes(land, vol, k, shape, light, put, zone, zones):
-    """sheets of lime that hang like cloth, each grown along the line a drop runs down the slanting roof. They follow the real roof, so they are part of the rock and not of a crowd"""
-    from caves_rock import Light
-    big = 260.
-    grid = kit.table(big, 521)
-    ins, wk = k.at(k.inside, grid), k.at(k.walk, grid)
-    room = lambda name, w: step(-1, 2, k.at(k.rooms[name], grid)) * w
-    want = np.maximum.reduce([room('columns', 1.), room('still', .9), room('bend', .8), room('out', .6), room('porch', .35)]) * step(.3, 1.2, ins) * (1 - room('hall', 1.))
-    q = strew(big, 2.7, np.clip(want * step(-.05, .2, noise(grid, 11, 404, 2)), 0, 1), 24, 1.6)
-    V, N, T, C, U = [], [], [], [], []
-    for i, one in enumerate(q):
-        g = np.random.default_rng(700 + i)
-        p, n, ok = ceiling(vol, one[None], np.array([max(k.at(k.floor, one), 0) + 2.4]))
-        if not ok[0] or n[0, 1] > -.2:
-            continue
-        way_ = unit(n[0, [0, 2]] + g.normal(0, .15, 2))
-        long = g.uniform(2.2, 5.5)
-        nx, ny = 20, 3
-        x = np.linspace(-.5, .5, nx) * long
-        bend = lambda h_: (.05 + .22 * h_) * np.sin(x * g0 + i) + .10 * h_ * np.sin(x * g0 * 2.1 + i * 2)
-        g0 = g.uniform(3.6, 5.)
-        foot = one + np.outer(x, way_) + np.outer(bend(0.), [-way_[1], way_[0]])
-        r, _, ok = ceiling(vol, foot, np.full(nx, p[0, 1] - 2.2).clip(max(k.at(k.floor, one), 0) + 1.5))
-        if not ok.all() or np.abs(np.diff(r[:, 1])).max() > .75:
-            continue
-        tall = g.uniform(.6, 1.9)
-        fl = k.at(k.floor, foot)
-        room_ = r[:, 1] - np.maximum(fl, 0) - np.where(k.at(k.walk, foot) < 2.8, 3.3, 1.0)
-        much = tall * np.sin(np.pi * np.linspace(.03, .97, nx)) ** .6 * (.75 + .35 * noise(np.column_stack([x, 0 * x + i]), 1.3, 5, 2))
-        much = np.minimum(much, room_)
-        if much.max() < .35 or much.min() < 0:
-            continue
-        h = np.linspace(0, 1, ny)
-        side = np.array([-way_[1], 0, way_[0]])
-        v = np.stack([np.column_stack([one[0] + x * way_[0], r[:, 1] + .12 - h_ * (much + .12), one[1] + x * way_[1]]) + np.outer(bend(h_), side) for h_ in h], 1)
-        n_ = unit(np.cross(np.gradient(v, axis=0), np.gradient(v, axis=1)))
-        j = np.arange(nx * ny).reshape(nx, ny)
-        t = np.stack([j[:-1, :-1], j[1:, :-1], j[1:, 1:], j[:-1, 1:]], -1).reshape(-1, 4)
-        t = np.concatenate([t[:, [0, 1, 2]], t[:, [0, 2, 3]]])
-        v, n_ = v.reshape(-1, 3), n_.reshape(-1, 3)
-        hh = np.tile(h, nx)
-        u = np.column_stack([np.repeat(x, ny) + i * 3, hh * np.repeat(much, ny)])
-        o = sum(map(len, V))
-        V += [v + n_ * .025, v - n_ * .025]
-        N += [n_, -n_]
-        T += [outward(v, t, n_) + o, outward(v, t, -n_) + o + len(v)]
-        C += [np.column_stack([hh, hh])] * 2
-        U += [u, u]
-    V, N, T, C, U = map(np.concatenate, (V, N, T, C, U))
-    l = Light(vol, V - [0, .1, 0], N, light.lamps, rays=70, turns=0, ready=light)
-    got = np.sqrt(np.clip(l.got, 0, 1))
-    z = zone(V[T].mean(1))
-    for i, name in enumerate(zones):
-        if (z == i).any():
-            u, back = np.unique(T[z == i], return_inverse=True)
-            put('drape_%s_0' % name, V[u], N[u], back.reshape(-1, 3), 'drape', np.column_stack([got[u, 0], got[u, 9], C[u, 0], 1 + 0 * got[u, 0]]), U[u], l.got[u, 1:9], 0 * got[u, 0])
-
-
 def boulder(seed):
     flat_ = np.array([[1.15, .75, 1.], [1.4, .9, .95], [.95, .8, 1.25]][seed % 3])
     return lambda p: np.maximum((np.linalg.norm(p / flat_, axis=-1) - 1) * .7 + .34 * noise(p, 1.15, 90 + seed, 3, kind='lump') + .04 * noise(p, .3, 95 + seed, 2), -.5 - p[..., 1])
@@ -353,8 +268,28 @@ def lamp_stone():
 
 
 # ------------------------------------------------------------ pictures of leaves
+def frond(tones, rib):
+    """one leaf of a fern from above, its foot at the lower edge: bare stalk, widest in its middle, single feathers with air between"""
+    def draw(d, n, g):
+        x0, m = n * .5, 15
+        d.line([(x0, n - 1), (x0, n * .06)], fill=rib + (255,), width=2)
+        for i in range(m):
+            k = i / (m - 1)
+            y = n * (.86 - .82 * k)
+            reach = n * .40 * np.sin(np.pi * (.10 + .86 * k) ** .85) ** .8 + 2
+            for q in (-1, 1):
+                r = reach * g.uniform(.9, 1.06)
+                t = np.array(tones[g.integers(len(tones))], float)
+                for j in range(int(r) + 1):
+                    f = j / r
+                    w = (2.5 - .9 * k) * (1 - f) ** .5 + .3
+                    x, h = x0 + q * r * f, y - r * .42 * f + 4 * f * f
+                    d.line([(x, h - w), (x, h + w * .6)], fill=tuple(int(v) for v in np.clip(t * (.74 + .40 * f) * g.uniform(.9, 1.1), 0, 255)) + (255,))
+    return draw
+
+
 def sheet_(scans):
-    from plants import Sheet, bare_shrub, flowers, grass_tuft, leaf_clump, spruce_bough
+    from plants import Sheet, bare_shrub, flowers, grass_tuft, leaf_clump
     s = Sheet(4, 4)
     s.paste(0, 0, leaf_clump(scans, 'leaves_beech', 1, sat=.55, bright=(.40, .80), tint=(.88, 1., .62), size=.25))
     s.paste(1, 0, leaf_clump(scans, 'leaves_oak-green', 2, many=30, sat=.62, bright=(.36, .74), tint=(.90, 1.02, .66), size=.26))
@@ -383,8 +318,8 @@ def sheet_(scans):
                 o[y, stem[y]] = (66, 56, 38, 255)
         s.paste(j, 1, o)
     fern = [(74, 104, 44), (60, 88, 38), (90, 120, 52), (52, 78, 36)]
-    s.cell(2, 1, spruce_bough(fern, (92, 92, 48)))
-    s.cell(3, 1, spruce_bough([(96, 124, 54), (78, 106, 46), (110, 136, 62)], (104, 100, 54)))
+    s.cell(2, 1, frond(fern, (92, 92, 48)))
+    s.cell(3, 1, frond([(96, 124, 54), (78, 106, 46), (110, 136, 62)], (104, 100, 54)))
     lush = [(74, 98, 40), (60, 84, 36), (88, 112, 46), (52, 74, 34), (100, 122, 54), (68, 90, 44)]
     straw = [(158, 138, 84), (140, 120, 72), (172, 152, 96), (122, 108, 64), (120, 118, 62)]
     s.cell(0, 2, grass_tuft(lush, 46, .80, .36))
@@ -410,7 +345,7 @@ def tuft(boxes, wide, tall, low=.45, lean=.22):
     return k.got()
 
 
-def fern(box, seed, many=8, long=.85):
+def fern(box, seed, many=9, long=.85):
     """fronds that rise and bow over, in a ring"""
     from plants import Cards
     g = np.random.default_rng(seed)
@@ -421,9 +356,9 @@ def fern(box, seed, many=8, long=.85):
         l = long * g.uniform(.8, 1.2)
         u0, v0, u1, v1 = box[i % 2]
         half = (v0 + v1) / 2
-        p0, p1, p2 = d * .05, d * l * .42 + [0, l * .52, 0], d * l * .95 + [0, l * (.52 + g.uniform(-.12, .06)), 0]
-        k.add(p0, e * l * .26, p1 - p0, (u0, half, u1, v1), face=unit(d * .3 + [0, 1, 0]), col=(.35, 0, 0, 1), top=(.8, .5, 1, 1))
-        k.add(p1, e * l * .26, p2 - p1, (u0, v0, u1, half), face=(0, 1, 0), col=(.8, .5, 1, 1), top=(1, 1, 1, 1))
+        p0, p1, p2 = d * .04, d * l * .34 + [0, l * (.50 + (i % 2) * .16), 0], d * l * (.92 - (i % 2) * .2) + [0, l * (.42 + (i % 2) * .22 + g.uniform(-.12, .06)), 0]
+        k.add(p0, e * l * .23, p1 - p0, (u0, half, u1, v1), face=unit(d * .3 + [0, 1, 0]), col=(.35, 0, 0, 1), top=(.8, .5, 1, 1))
+        k.add(p1, e * l * .23, p2 - p1, (u0, v0, u1, half), face=(0, 1, 0), col=(.8, .5, 1, 1), top=(1, 1, 1, 1))
     return k.got()
 
 
@@ -468,7 +403,8 @@ def grow(land, near, k, light, shape, vol, collar, d, dry, say, grey, scans=()):
         for i, w in enumerate(('_east', '_west', '_top')):
             j = part == i
             if j.any():
-                land.crowd(name + w, p[j], lods, [9, *until[1:]] if i == 2 and len(until) > 1 and until[0] > 9 else until, np.broadcast_to(size_, len(p))[j], seed=seed + i * 10, cell=cell, **{a: (np.asarray(b)[j] if np.ndim(b) else b) for a, b in more.items()})
+                plain = i == 2 and len(lods) > 1 and len(lods[0]) > 0                # those on the hill stand over one's head: never the fine ones
+                land.crowd(name + w, p[j], lods[1:] if plain else lods, until[1:] if plain else until, np.broadcast_to(size_, len(p))[j], seed=seed + i * 10, cell=cell, **{a: (np.asarray(b)[j] if np.ndim(b) else b) for a, b in more.items()})
 
     # -------------------------------------------------------- its shapes
     def lods(name, f, lo, hi, cell, offs, paint, colour, uv=None):
@@ -481,10 +417,8 @@ def grow(land, near, k, light, shape, vol, collar, d, dry, say, grey, scans=()):
     for i in range(3):
         f = cone(41 + i * 3, 8)
         lods('cone%d' % i, f, (-.45, -1.08, -.45), (.45, .32, .45), .035, (.008, .03), 'hung', lambda v, n: np.column_stack([np.ones(len(v)), step(0, -1, v[:, 1]), 0 * v[:, 0], np.ones(len(v))]))
-        f = stump(51 + i)
-        lods('stump%d' % i, f, (-2.2, -.36, -2.2), (2.2, 1.6, 2.2), .05, (.016, .06), 'hung', lambda v, n, f=f: np.column_stack([.35 + .65 * nooks(f, v, n, .4, 4), step(-.2, .3, v[:, 1]), 0 * v[:, 0], np.ones(len(v))]))
         f = boulder(i)
-        for paint, name in (('stone', 'boulder'), ('rock', 'outer')):
+        for paint, name in (('stone', 'boulder'), ('rock', 'outer'), ('rock_dry', 'dryer')):
             lods('%s%d' % (name, i), f, (-2, -.6, -2), (2, 1.7, 2), .08, (.055, .16), paint, lambda v, n, f=f: np.column_stack([.4 + .6 * nooks(f, v, n, .7, 4), step(.35, .85, n[:, 1] + .45 * noise(v, .6, 98, 3)), 0 * v[:, 0], np.ones(len(v))]))
     for i in range(2):
         straws(land, 'straws%d_0' % i, 61 + i, 20, 4)
@@ -492,12 +426,14 @@ def grow(land, near, k, light, shape, vol, collar, d, dry, say, grey, scans=()):
     rock, bowl = lamp_stone()
     v, n, t = carve(rock, (-.7, -.32, -.7), (.7, .7, .7), .05, .025)
     land.shape('seat', v, n, t, 'stone', np.column_stack([.6 + 0 * v[:, 0], 0 * v[:, 0], 0 * v[:, 0], 1 + 0 * v[:, 0]]), kind=True)
+    v, n, t = carve(bowl, (-.2, SEAT - .04, -.2), (.2, SEAT + .13, .2), .03, .012)
+    land.shape('bowl_far', v, n, t, 'clay', np.column_stack([1 + 0 * v[:, 0], 0 * v[:, 0], 0 * v[:, 0], 1 + 0 * v[:, 0]]), kind=True)
     v, n, t = carve(bowl, (-.2, SEAT - .04, -.2), (.2, SEAT + .13, .2), .012, .005)
     land.shape('bowl', v, n, t, 'clay', np.column_stack([1 + 0 * v[:, 0], 0 * v[:, 0], 0 * v[:, 0], 1 + 0 * v[:, 0]]), kind=True)
 
     # -------------------------------------------------------- lamps
     seats = light.lamps[:, :3] - [0, SEAT + .22, 0]
-    land.crowd('lamps', seats, [['seat', 'bowl']], [90], 1., seed=3, cell=64)
+    land.crowd('lamps', seats, [['seat', 'bowl'], ['seat', 'bowl_far']], [7, 90], 1., seed=3, cell=8)
     land.told['flames'] = [[round(float(c), 2) for c in q] for q in light.lamps[:, :3] - [0, .115, 0]]
 
     # -------------------------------------------------------- lime from the roof
@@ -508,11 +444,11 @@ def grow(land, near, k, light, shape, vol, collar, d, dry, say, grey, scans=()):
     wet = step(.02, .30, noise(grid, 15, 401, 2))
     dripping = step(-.05, .35, noise(grid, 5.5, 402, 2))
     room = lambda name, w=1.: step(-1, 2, k.at(k.rooms[name], grid)) * w
-    want = np.maximum.reduce([room('columns', .9), room('still', .8), room('hall', .34), room('bend', .45), room('out', .30), room('porch', .30)]) * step(.4, 1.6, ins) * step(1.5, 4, hole)
+    want = np.maximum.reduce([room('columns', .9), room('still', .8), room('hall', .34), room('bend', .45), room('out', .12), room('porch', .14)]) * step(.4, 1.6, ins) * step(1.5, 4, hole)
     taken = []
 
     def hang(name, much, gap, seed, deep, many, limit, sizes, down=-.55):
-        q = strew(big, gap, np.clip(much, 0, 1), seed, 1.6)
+        q = strew(big, gap, np.clip(much, 0, 1), seed, 1.6, over=big)
         p, n, ok = ceiling(vol, q, k.at(k.floor, q) + 2.4)
         s = sizes(len(p))
         free = p[:, 1] - k.at(k.floor, q)
@@ -529,25 +465,12 @@ def grow(land, near, k, light, shape, vol, collar, d, dry, say, grey, scans=()):
         j = kind == i
         land.crowd('cone%d' % i, p[j], [['cone%d_0' % i], ['cone%d_1' % i]], [10, 60], s[j], seed=26 + i, cell=16, squash=g.uniform(.8, 1.25, j.sum()))
     say(len(p), 'cones')
-    under = p[s > 1.0]
     # -------------------------------------------------------- lime and stones on the ground
     fl_all = lambda q: k.at(k.floor, q)
     calm = step(3.6, 4.6, wk) * step(.6, 1.4, ins) * (fl > -.7)
-    q = under[:, [0, 2]]
-    q = q[(k.at(k.walk, q) > 4.4) & (fl_all(q) > -.5) & (k.at(k.inside, q) > .6) & (k.at(k.isle, q) < -1) & (k.at(k.steps, q) < -5)]
-    more = strew(big, 3.4, calm * step(5, 1.5, ins) * wet * .5 * (k.at(k.isle, grid) < -1) * (k.at(k.steps, grid) < -5), 31, 1.)
-    q = np.concatenate([q[::2], more])
-    keep = kit._apart(q.copy(), np.full(len(q), 2.7), big, 2.7)
-    q = q[keep]
-    kind = g.integers(0, 3, len(q))
-    s = size(len(q), .45, 1.05)
-    for i in range(3):
-        j = kind == i
-        land.crowd('stump%d' % i, inn(q[j]) - [0, .06, 0], [['stump%d_0' % i], ['stump%d_1' % i]], [12, 70], s[j], seed=33 + i, cell=32)
-    say(len(q), 'heaps of lime')
     shore = step(.55, .15, np.abs(fl - .02))
     edge = step(3.2, 1.0, ins) * step(3.2, 4.2, wk)
-    q = strew(big, 1.25, np.clip(.75 * edge * step(-.05, .3, noise(grid, 8, 405, 2)) + .16 * shore * (wk > 3) + .05 * calm, 0, 1) * (ins > .3) * (k.at(k.steps, grid) < -5), 32, 1.)
+    q = strew(big, 1.25, np.clip(.75 * edge * step(-.05, .3, noise(grid, 8, 405, 2)) + .16 * shore * (wk > 3) + .05 * calm, 0, 1) * (ins > .3) * (k.at(k.steps, grid) < -5), 32, 1., over=big)
     s = .16 + .62 * g.random(len(q)) ** 2.4
     kind = g.integers(0, 3, len(q))
     for i in range(3):
@@ -569,18 +492,21 @@ def grow(land, near, k, light, shape, vol, collar, d, dry, say, grey, scans=()):
         card('tuft1' + end, tuft([b(1, 2), b(0, 2)], .56, .66), paint)
         card('white' + end, tuft([b(3, 2)], .50, .42), paint)
         for i in range(2):
-            card('fern%d%s' % (i, end), fern([b(2, 1), b(3, 1)], 81 + i, 8 + i, .80), paint)
+            card('fern%d%s' % (i, end), fern([b(2, 1), b(3, 1)], 81 + i, 8 + i, .80), paint if paint == 'grown' else paint + '_fine')
     q3 = np.stack([grid[..., 0], fl + .6, grid[..., 1]], -1)
     a = light.sky_at(q3.reshape(-1, 3)).reshape(fl.shape)
     lit = step(.030, .16, a) * (fl > .10) * (ins > .3) * step(2.0, 2.8, wk) * (k.at(k.steps, grid) < -5)
     isle = step(0, 1.5, k.at(k.isle, grid)) * (fl > .16)
-    q = strew(big, .46, np.clip(isle * .95 + lit * .40 * step(-.05, .25, noise(grid, 4, 411, 3)), 0, 1), 41, 1.4)
+    far_, near_ = cKDTree(land.mossy[0]).query(grid.reshape(-1, 2), 2)
+    mossy = (land.mossy[1][near_].mean(1) * (far_[:, 0] < 2)).reshape(fl.shape) * (fl > .10) * (ins > .3) * step(2.0, 2.8, wk) * (k.at(k.steps, grid) < -5)
+    lit = np.maximum(lit, step(.35, .8, mossy) * .8)
+    q = strew(big, .46, np.clip(isle * .95 + lit * .40 * step(-.10, .22, noise(grid, 4, 411, 3)), 0, 1), 41, 1.4, over=big)
     kind = g.random(len(q))
     for name, lo, hi, s0, s1 in (('tuft0', 0, .62, .6, 1.15), ('tuft1', .62, .86, .6, 1.1), ('white', .86, 1, .7, 1.1)):
         j = (kind >= lo) & (kind < hi)
         land.crowd(name, inn(q[j]), [[name]], [46], size(j.sum(), s0, s1), seed=42, cell=16)
     say(len(q), 'tufts inside')
-    fq = strew(big, 1.5, np.clip(isle * .75 * step(-.1, .2, noise(grid, 5, 412, 2)) + step(.015, .08, a) * (fl > .2) * (ins > .3) * step(2.6, 3.4, wk) * .42 * step(.0, .3, noise(grid, 6, 413, 2)) * (k.at(k.steps, grid) < -5), 0, 1), 43, 1.2)
+    fq = strew(big, 1.5, np.clip(isle * .45 * step(-.1, .2, noise(grid, 5, 412, 2)) + step(.015, .08, a) * (fl > .2) * (ins > .3) * step(2.6, 3.4, wk) * .42 * step(.0, .3, noise(grid, 6, 413, 2)) * (k.at(k.steps, grid) < -5), 0, 1), 43, 1.2, over=big)
     j = g.random(len(fq)) < .5
     for i in range(2):
         land.crowd('fern%d' % i, inn(fq[j == bool(i)]), [['fern%d' % i]], [60], size((j == bool(i)).sum(), .7, 1.3), seed=44 + i, cell=32)
@@ -704,8 +630,8 @@ def grow(land, near, k, light, shape, vol, collar, d, dry, say, grey, scans=()):
     s = .22 + 1.1 * g.random(len(q)) ** 2.6
     kind = g.integers(0, 3, len(q))
     for i in range(3):
-        j = kind == i
-        outside('outer%d' % i, up(q[j]) - [0, .08, 0], [['outer%d_0' % i], ['outer%d_1' % i]], [9, 70], s[j], 63 + i, 32)
+        for name, j in (('outer', (kind == i) & (at(dry, q, NEAR) < .5)), ('dryer', (kind == i) & (at(dry, q, NEAR) >= .5))):
+            outside('%s%d' % (name, i), up(q[j]) - [0, .08, 0], [['%s%d_0' % (name, i)], ['%s%d_1' % (name, i)]], [9, 70], s[j], 63 + i, 32)
     say(len(q), 'stones outside')
     fq = strew(NEAR - 24, 2.0, np.clip(.34 * (step(7, 1, np.abs(ring + 2)) + step(12, 4, hole_at(pn, shape))) * (1 - dry) * (d > 3.4) * step(1.6, 1.1, slope) * (ring < 1.5) * (hole_at(pn, shape) > 1.5), 0, 1), 59, .8)
     j = g.random(len(fq)) < .5
@@ -713,7 +639,7 @@ def grow(land, near, k, light, shape, vol, collar, d, dry, say, grey, scans=()):
         outside('fernout%d' % i, up(fq[j == bool(i)]), [['fern%d_out' % i]], [45], size((j == bool(i)).sum(), .8, 1.5), 66 + i, 32)
 
     # -------------------------------------------------------- glow-worms under the roof of the still hall, and what falls down from the roof
-    q = strew(big, .33, step(.8, 2.5, k.at(k.rooms['still'], grid)) * step(-.15, .35, noise(grid, 4.2, 461, 3)) * .85 * (light_dark(light, grid, fl)), 71, 1.)
+    q = strew(big, .33, step(.8, 2.5, k.at(k.rooms['still'], grid)) * step(-.15, .35, noise(grid, 4.2, 461, 3)) * .85 * (light_dark(light, grid, fl)), 71, 1., over=big)
     p, n, ok = ceiling(vol, q, k.at(k.floor, q).clip(0) + 2.2)
     p, n = p[ok & (n[:, 1] < -.2)], n[ok & (n[:, 1] < -.2)]
     p = p + n * .05

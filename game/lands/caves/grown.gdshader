@@ -43,6 +43,6 @@ void fragment() {
 	float through = pow(max(dot(look, sun_to), 0.0), 2.0);
 	float open = mix(0.45, 1.0, COLOR.r);
 	vec3 sunny = sun_light * mix(vec3(clamp(dot(way, sun_to) * 0.4 + 0.6, 0.0, 1.0)), vec3(1.25, 1.15, 0.55), through * 0.8) * sun_in(at) * mix(0.45, 1.0, COLOR.r);
-	col *= lit(got, way) * open * 1.25 + sunny + from_fire(at, vec3(0.0, 1.0, 0.0));
-	ALBEDO = cave_air(col, at, eye, got.x);
+	col *= (lit(got, way) + worm_light(at)) * open * 1.25 + sunny + from_fire(at, vec3(0.0, 1.0, 0.0));
+	ALBEDO = cave_air(calm(col), at, eye, got.x);
 }

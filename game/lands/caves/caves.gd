@@ -186,7 +186,7 @@ func _sort() -> void:
 		if n is MeshInstance3D:
 			var w := String(n.name).split("_")
 			match w[0]:
-				"cave", "drape":
+				"cave":
 					_places[ZONES.find(w[1])].append(n)
 				"crag":
 					_places[{"east": 6, "west": 7, "holes": 8}[w[1]]].append(n)
@@ -279,9 +279,9 @@ func _light_movers(eye: Vector3, ahead: Vector3, inside: bool, dt: float) -> voi
 		_got = _got.lerp(light_at(p), f)
 		_sunny = lerpf(_sunny, sun_at(p + Vector3(0, -0.6, 0)), f)
 	var now := land.now
-	var g := Vector3(pow(_got.x, 0.76) * 2.1, pow(_got.y, 0.86) * 1.15, pow(_got.z, 0.72) * 1.5)      # the same as lit() in cave_light.gdshaderinc
+	var g := Vector3(pow(_got.x, 0.76) * 3.1, pow(_got.y, 0.86) * 1.2, pow(_got.z, 0.72) * 2.05)      # the same as lit() in cave_light.gdshaderinc
 	g = Vector3(g.x / (1.0 + g.x * 0.48), g.y / (1.0 + g.y * 0.25), g.z / (1.0 + g.z * 0.30))
-	var here: Vector3 = Vector3(0.105, 0.100, 0.104) + (now.up * 0.65 + now.down * 0.35) * g.x + now.sun * Vector3(1.04, 0.98, 0.86) * g.z * 0.62 + Vector3(1.12, 0.84, 0.54) * g.y
+	var here: Vector3 = Vector3(0.105, 0.100, 0.104) + (now.up * 0.65 + now.down * 0.35) * g.x + now.sun.lerp(Vector3(1.03, 1.0, 0.94) * now.sun.dot(Vector3(0.30, 0.59, 0.11)), 0.5) * g.z * 0.66 + Vector3(1.08, 0.86, 0.62) * g.y
 	var open: Vector3 = now.up * 0.65 + now.down * 0.35
 	var amb: Vector3 = open.lerp(here, _in)
 	var most := maxf(amb.x, maxf(amb.y, amb.z))
@@ -302,8 +302,6 @@ func _process(dt: float) -> void:
 	if _here < 0:
 		_in = 1.0 if here < 6 else 0.0
 	_here = here
-	for m in _mine:                                          # the glow-worms' own light in the still hall
-		m.set_shader_parameter("mine_glow", Vector3(0.010, 0.060, 0.056) if here == 4 else Vector3.ZERO)
 	var sees: Array = told.sees[here].map(func(v: float) -> int: return int(v)) if here < 9 else [6, 7, 8]
 	if here > 5:                                             # who stands outside sees round the hill, too
 		for i: int in [6, 7, 8]:
@@ -316,21 +314,10 @@ func _process(dt: float) -> void:
 	for n: Node3D in on:
 		n.visible = on[n]
 	if land.glass:                                           # no water in sight, no mirror
-		var wet := here in [2, 3, 4] or here == 8
+		var wet := here in [2, 3, 4, 5, 8]
+		land.glass.set_process(wet)
+		if not wet:                                          # what one sees of the water from far then takes the light of the roof over it
+			for m: ShaderMaterial in land.glass.waters:
+				m.set_shader_parameter("mirrored", 0.0)
 		land.glass.render_target_update_mode = SubViewport.UPDATE_ALWAYS if wet else SubViewport.UPDATE_DISABLED
 
-
-var count := 0.0:
-	set(_v):
-		var out := []
-		for t in land.crowds:
-			if t.visible:
-				for n in t.get_children():
-					if n.visible:
-						var k: int = n.multimesh.instance_count
-						var tri := 0
-						for s in n.multimesh.mesh.get_surface_count():
-							tri += n.multimesh.mesh.surface_get_array_index_len(s) / 3
-						out.append([k * tri, String(t.name), k, tri])
-		out.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
-		print("COUNT ", out.slice(0, 22))

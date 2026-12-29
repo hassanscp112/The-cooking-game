@@ -20,8 +20,8 @@ from landkit import CELL_FAR, CELL_NEAR, FAR, N, NEAR, at, join_tables, noise, r
 
 T = time.time()
 TILES = {
-    'wall': ('rock_boulder_dry', .38, 1.16, (1.0, 1., .97), None, .7),
-    'lime': ('Snow006', .10, .95, (1.03, 1., .93), None, .9),
+    'wall': ('rock_boulder_dry', .32, 1.18, (.99, 1., .99), None, .7),
+    'lime': ('Snow006', .08, 1.0, (1.0, 1., .98), None, .9),
     'moss': ('rocky_terrain_02', .80, .95, (.90, 1.06, .74), None, .6),
     'gravel': ('stadium_limestone_gravel_floor', .50, 1.08, (1.03, 1., .93), None, .6),
     'silt': ('sand_01', .45, 1.02, (1.02, 1., .92), None, .7),
@@ -104,14 +104,20 @@ ins, outs = t[~both], t[both & keep]
 say('skin', len(ins), len(outs))
 walk = np.min([np.linalg.norm(v[:, [0, 2]] - q, axis=1) for q in WAY[60:330:3]], axis=0)
 high = np.abs(v[:, 1] - 2.6)
-may = np.clip(.015 + .0040 * np.maximum(np.hypot(walk, high) - 3, 0), .015, .15)
+may = np.clip(.022 + .0048 * np.maximum(np.hypot(walk, high) - 3, 0), .022, .15)
+may[np.intersect1d(ins, outs)] = 0                            # where the wall inside meets the rock outside both keep their corners, or the sky shows between them
 pieces = {}
-for name, tri, soft in (('in', ins, 1.), ('out', outs, 3.)):
-    q, a, b = kit.thin.used(tri.astype(np.uint32), v, may)
+dive = lambda p: np.outer(1.1 * step(1.7, .3, collar(p[:, [0, 2]]) + .7 * noise(p[:, [0, 2]], 1.7, 215, 2)), [0, 1., 0])      # the edge of the rock outside goes under the ground beside it
+for name, tri, soft in (('in', ins, 1.), ('out', outs, 1.7)):
+    q, a, b = kit.thin.used(tri.astype(np.uint32), v if name == 'in' else v - dive(v), may)
+    if name == 'out':
+        b = np.where((collar(a[:, [0, 2]]) < 2.6) & (vol.faces(a)[:, 1] > .8), .035 / soft, b)
     b2 = b * soft
     tt, vv = rock.lighter(a, q, b2)
-    pieces[name] = (vv, np.asarray(tt, np.int64))
-    say(name, len(tt), 'triangles')
+    vv = np.asarray(vv, float)
+    vv = vv if name == 'in' else vv + dive(vv)                 # for its light it comes up once more
+    pieces[name] = (vv, rock.flipped(vol, vv, tt))
+    print(name, len(tt), 'triangles')
 
 LAMPS = things.lamps(plan)
 sv = np.concatenate([pieces['in'][0], pieces['out'][0]]).astype(float)
@@ -133,8 +139,10 @@ near_gour = np.min([np.linalg.norm(xz - g['top'], axis=1) / (g['many'] * g['wide
 lime = np.maximum(lime, step(1.25, 1.0, near_gour) * step(14, 8, sv[:, 1]))
 bright = np.clip(sky * 1.4 + .5 * light.own.max(1), 0, 1)
 isle = plan.at(plan.isle, xz)
-green = np.clip(step(.10, .34, bright + .16 * noise(sv, 3.2, 212, 3)) * step(.05, .65, sn[:, 1] + .3 * noise(sv, 1.6, 213, 2)) * step(-.05, .35, sv[:, 1]), 0, 1)
+green = np.clip(step(.20, .44, bright + .42 * noise(sv, 4.6, 212, 3)) * step(.05, .65, sn[:, 1] + .3 * noise(sv, 1.6, 213, 2)) * step(-.05, .35, sv[:, 1]), 0, 1)
+green = green * (1 - .55 * step(-80, -95, sv[:, 0]))
 green = np.maximum(green, step(-.2, 1.2, isle) * step(.10, .5, sv[:, 1]) * (sv[:, 1] < 3)) * (1 - path * .9) * (1 - .8 * step(1.2, 1.05, near_gour))
+land.mossy = (xz[(sn[:, 1] > .6) & (sv[:, 1] < 3)], green[(sn[:, 1] > .6) & (sv[:, 1] < 3)])
 lime = lime * step(.5, -9, beyond_(xz))                       # none out in the rain
 silt = step(.05, -.25, sv[:, 1]) * step(.5, .8, sn[:, 1])
 g_ = lambda x: np.sqrt(np.clip(x, 0, 1))
@@ -177,11 +185,10 @@ for i, name in enumerate(ZONES):
             put('cave_%s_%d' % (name, j), sv[u], sn[u], back.reshape(-1, 3), 'cave', colour[u], uv[u], sun_got[u], straight[u])
 to_ = pieces['out'][1]
 ov = sv[m_in:].copy()
-ring = collar(ov[:, [0, 2]])
-ov[:, 1] -= .9 * step(1.6, 0, ring)                            # its edge dives under the ground beside it
+ov = ov - dive(ov)
 oc = colour[m_in:].copy()
 flat = step(.62, .82, sn[m_in:, 1] + .12 * noise(ov, 4, 214, 2))
-oc[:, 2] = flat * (1 - path[m_in:])
+oc[:, 2] = np.maximum(flat, step(2.6, 1.8, ov[:, 1]) * step(.5, .8, sn[m_in:, 1])) * np.clip(1.3 - 1.3 * path[m_in:], 0, 1)
 for j, m in enumerate((ov[to_].mean(1)[:, 0] > 48, ov[to_].mean(1)[:, 0] < -70, (ov[to_].mean(1)[:, 0] > -70) & (ov[to_].mean(1)[:, 0] <= 48))):
     u, back = np.unique(to_[m], return_inverse=True)
     put('crag_%s' % ('east', 'west', 'holes')[j], ov[u], sn[m_in:][u], back.reshape(-1, 3), 'crag', oc[u], uv[m_in:][u], sun_got[m_in:][u], straight[m_in:][u])
@@ -191,7 +198,6 @@ say('worn')
 things.waters(land, plan, shape)
 
 land.told['sees'] = things.sees(vol, plan, shape, zone, sv[ti].mean(1), z_, near)
-things.drapes(land, vol, plan, shape, light, put, zone, ZONES)
 # ------------------------------------------------------------ the light in the air, and which places the sun can reach through the holes and the mouths
 things.light_grid(land, light, 2.)
 things.rooms(land, plan, zone)
@@ -203,7 +209,7 @@ d, s, _ = kit.line_far(pn, WAY)
 sn_ = np.hypot(*np.gradient(near, CELL_NEAR))
 dry = step(10, -84, pn[..., 0] + 26 * noise(pn, 44, 221, 3))    # west of the hill the land is dry
 under = collar(pn)
-gone = under > 1.9
+gone = under > 2.8
 cave_in = plan.inside
 lies_near = np.dstack([dry, step(2.5, 1.5, d + .5 * noise(pn, 2.6, 222, 2)) * step(4.5, 2.5, near - near_open * k - (1 - k) * near), .52 * step(.35, .8, sn_ + .5 * noise(pn, 9, 223, 3)) + .30 * step(.1, .5, noise(pn, 15, 224, 3)), .55 * step(.05, .4, noise(pn, 12, 225, 3)) * (1 - dry)])
 sf = np.hypot(*np.gradient(far, CELL_FAR))
@@ -216,7 +222,13 @@ things.grow(land, near, plan, light, shape, vol, collar, d, dry, say, GREY, SCAN
 
 top_near, top_far = things.shade(near, far, land)
 reach = np.maximum(np.hypot(pf[..., 0], pf[..., 1]) - 60, 40)
-land.ground(far, near, .0075 * reach, np.clip(.04 + .010 * np.maximum(d - 3, 0), .04, .35) * np.where(under > -2, .5, 1), gone=gone)
+low = near.copy()                                              # the ground in a mouth must not climb the hill that is cut away there
+for m, to in ((shape.EAST, shape.TO_EAST), (shape.WEST, shape.TO_WEST)):
+    to = unit(to)
+    a_, c_ = (pn - m) @ to, np.abs((pn - m) @ np.array([-to[1], to[0]]))
+    low = np.where((gone | (under > 1.2)) & (a_ > -6) & (c_ < 15), np.minimum(near, near_open), low)
+low = low - 1.3 * step(1.8, 2.8, under)                        # and what is left of it there lies under the rock
+land.ground(far, low, .0075 * reach, np.where((under > -1) & (under < 5), .03, np.clip(.04 + .010 * np.maximum(d - 3, 0), .04, .35)), must_near=(under > 2.9) & (under < 3.7), gone=gone)      # points all along the rim, or one long triangle stands in the mouth like a wall
 land.pictures(far, near, lies_far, lies_near, top_far, top_near)
 say('ground')
 clouds.puffs(land.file('puffs.png'), low=1500, high=2150, cover=.42, long=1900, flat=.45, seed=31, dense=.006)

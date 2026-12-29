@@ -8,16 +8,18 @@ render_mode unshaded, cull_back, shadows_disabled;
 #include "../stuff.gdshaderinc"
 #include "cave_light.gdshaderinc"
 uniform float level = -1e6;
-uniform float which[6];                                       // rock, lime, moss, way, silt, rock outside
-uniform vec3 tint[6];
+uniform float which[7];                                       // rock, lime, moss, way, silt, rock outside, way outside
+uniform vec3 tint[7];
 uniform vec2 usual = vec2(0.42, 0.10);
 uniform float outside = 0.0;
 uniform float plain = 0.0;
-uniform float flat_ = 0.30;
-uniform float worms = 0.0;
+uniform float flat_ = 0.12;
+uniform vec4 dress_east = vec4(5.0, 0.92, 0.84, 0.86);       // what lies on the rock outside, the same as on the neighbour's ground: tile and tint. At the east mouth
+uniform vec4 dress_west = vec4(7.0, 0.92, 0.88, 0.72);       // and at the west one
 uniform vec3 clear = vec3(0.26, 0.050, 0.060);                // how fast water swallows red, green and blue
 uniform vec3 water_glow = vec3(0.045, 0.300, 0.310);
 varying vec3 at;
+const vec3 STONE_MEAN = vec3(0.434, 0.374, 0.287);
 varying vec3 way;
 varying float bounced;
 varying float straight;
@@ -37,7 +39,7 @@ float weave(vec2 p) {                                          // light that wav
 
 void fragment() {
 	vec3 eye = CAMERA_POSITION_WORLD;
-	if (eye.y < level && at.y < level) {
+	if (eye.y < level && at.y < level - 0.2) {             // a hand's breadth more than there is, or the sky shows along the shore
 		discard;
 	}
 	float far = distance(at, eye);
@@ -50,11 +52,16 @@ void fragment() {
 	vec2 side = side_of(at, round_);
 	float weather = outside > 0.5 ? 1.0 : UV2.y;               // towards the mouths the smooth wall turns into weathered rock
 	vec3 a = weather < 0.98 ? stuff(which[0], side, far, along) * tint[0] : vec3(0.0);
+	a = mix(STONE_MEAN * tint[0], a, 0.68);                    // calmer than the photo
 	float bite = clamp((sqrt(dot(a, GREY)) - usual.x) / usual.y * 0.13, -0.4, 0.4);
 	if (weather > 0.02) {
 		vec3 b = stuff(which[5], side, far, along) * tint[5];
 		bite = weather < 0.98 ? bite : clamp((sqrt(dot(b, GREY)) - usual.x) / usual.y * 0.13, -0.4, 0.4);
 		a = mix(a, b, weather < 0.98 ? smoothstep(0.42, 0.58, weather - bite) : 1.0);
+	}
+	if (outside < 0.5) {                                       // the beds of the old sea floor, a little lighter and darker one over the other
+		float bed = textureLod(drifting, vec2(at.y * 0.105 + 0.018 * bite, 0.61) + at.xz * 0.0016, 0.0).r * 0.6 + textureLod(drifting, vec2(at.y * 0.37, 0.23) + at.zx * 0.004, 0.0).r * 0.4;
+		a *= mix(vec3(0.84, 0.82, 0.79), vec3(1.10, 1.10, 1.09), floor(clamp((bed - 0.26) * 2.6, 0.0, 1.0) * 4.0 + 0.5) / 4.0) * mix(1.0, 1.04, step(0.5, bed));
 	}
 	vec3 col = a;
 	float steep = 1.0 - abs(round_.y);
@@ -64,8 +71,8 @@ void fragment() {
 		vec3 b = stuff(which[1], side * vec2(1.0, mix(1.0, 0.35, steep)), far, along) * tint[1];
 		float s = side.x + (textureLod(drifting, side * 0.02, 0.0).r - 0.5) * 2.0;
 		float run = textureLod(drifting, vec2(s * 0.155, side.y * 0.011), 0.0).r * 0.62 + textureLod(drifting, vec2(s * 0.52, side.y * 0.024 + 0.3), 0.0).r * 0.38;
-		run = floor(clamp((run - 0.30) * 2.6, 0.0, 1.0) * 5.0 + 0.5) / 5.0;
-		b *= mix(vec3(0.95, 0.87, 0.74), vec3(1.08, 1.07, 1.03), mix(0.62, run, 0.35 + 0.65 * steep));
+		run = floor(clamp((run - 0.22) * 2.6, 0.0, 1.0) * 5.0 + 0.5) / 5.0;
+		b *= mix(vec3(0.98, 0.91, 0.81), vec3(1.10, 1.11, 1.10), mix(0.62, run, 0.35 + 0.65 * steep));
 		float on = smoothstep(0.42, 0.58, lime - bite * 0.9);
 		col = mix(col, b, on);
 		wet = on * smoothstep(0.55, 0.25, run);
@@ -74,11 +81,19 @@ void fragment() {
 		col = mix(col, stuff(which[4], at.xz, far, along) * tint[4], smoothstep(0.42, 0.58, UV.y - bite));
 	}
 	if (COLOR.a > 0.02) {
-		col = mix(col, stuff(which[3], at.xz, far, along) * tint[3], smoothstep(0.42, 0.58, COLOR.a - bite * min(COLOR.a * 6.0, 1.0)));
+		vec3 b = stuff(which[3], at.xz, far, along) * tint[3];
+		if (weather > 0.3) {
+			b = mix(b, stuff(which[6], at.xz, far, along) * tint[6], smoothstep(0.55, 0.80, weather - bite * 0.6));
+		}
+		col = mix(col, b, smoothstep(0.42, 0.58, COLOR.a - bite * min(COLOR.a * 6.0, 1.0)));
 	}
 	if (COLOR.b > 0.02) {
 		vec3 b = stuff(which[2], side, far, along) * tint[2];
-		col = mix(col, b, smoothstep(0.42, 0.58, COLOR.b - bite * 1.5 * min(COLOR.b * 6.0, 1.0)));
+		if (weather > 0.3) {
+			vec4 dress = at.x > -20.0 ? dress_east : dress_west;
+			b = mix(b, stuff(dress.x, side, far, along) * dress.yzw, smoothstep(0.55, 0.80, weather - bite * 0.6));
+		}
+		col = mix(col, b, smoothstep(0.42, 0.58, COLOR.b - bite * 1.5 * min(COLOR.b * 6.0, 1.0) * min((1.0 - COLOR.b) * 5.0, 1.0)));
 		wet *= 1.0 - COLOR.b;
 	}
 	col = mix(col, vec3(0.46), plain);
@@ -91,7 +106,8 @@ void fragment() {
 		light = from_sky(face) * mix(open, open * open, 0.5) + sun_light * direct + lamp_light * COLOR.g * 0.6;
 	} else {
 		direct = max(sun_in(at), sun_through_gates(at) * smoothstep(0.02, 0.25, straight)) * n_sun;
-		light = lit(vec3(COLOR.rg, bounced), face) * mix(1.0, turned_to_day(at, face), clamp(open * 3.0, 0.0, 1.0));
+		light = lit(vec3(COLOR.rg, bounced), face) * mix(1.0, turned_to_day(at, face), clamp(open * 3.0, 0.0, 1.0)) + worm_light(at);
+		light = mix(light, from_sky(face) * mix(open, open * open, 0.5), smoothstep(0.05, 0.60, weather));      // at the mouths the light is the open land's
 	}
 	float under = level - at.y;
 	if (outside < 0.5 && under > -0.35) {
@@ -102,7 +118,7 @@ void fragment() {
 			light += sun_light * direct;
 			float d = deep * (1.0 + 1.0 / max(-look.y, 0.16)) * 0.62;
 			vec3 through = exp(-clear * d);
-			vec3 glow = water_glow * (lit(vec3(COLOR.rg, bounced), vec3(0.0, 1.0, 0.0)) + sun_light * direct * 0.35);
+			vec3 glow = water_glow * (lit(vec3(COLOR.rg, bounced), vec3(0.0, 1.0, 0.0)) + worm_light(at) * 1.6 + sun_light * direct * 0.35);
 			col = col * light * through + glow * (1.0 - exp(-d * 0.095));
 			light = vec3(1.0);
 			direct = 0.0;
@@ -113,6 +129,6 @@ void fragment() {
 		light += sun_light * direct;
 	}
 	light += from_fire(at, face);
-	col *= light;
+	col = calm(col * light);
 	ALBEDO = outside > 0.5 ? through_air(col, at, eye) : cave_air(col, at, eye, open);
 }

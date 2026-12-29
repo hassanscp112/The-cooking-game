@@ -89,13 +89,13 @@ def plan():
     pool = np.minimum(pool, (walk - 4.4) * .9)
     k.pool = pool
     bank = -pool * .34 + .10 * noise(p, 3.1, 43, 2)
-    f = smin(f, np.maximum(bank, -.9 - .16 * np.maximum(pool, 0) + .5 * noise(p, 6, 44, 2)), .5)
+    f = smin(f, smax(bank, -.9 - .16 * np.maximum(pool, 0) + .35 * noise(p, 9, 44, 2), .9), .5)
     d = np.hypot(*(p - ISLE).T).T * (1 + .16 * noise(p, 6, 45, 2))
     f = smax(f, 1.55 * (1 - (d / 7.4) ** 2) + .16 * noise(p, 1.9, 46, 2), .5)
     k.isle = 7.4 - d
     still = np.minimum(k.egg((-68, 21), (22, 12.5), .10, 1.2, 47, 9.), np.where(side > 0, walk - 3.2, -walk - 3.2) * .9)
     k.still = still
-    f = smin(f, np.maximum(-still * .38 + .05 * noise(p, 2.6, 48, 2), -1.5 - .10 * np.maximum(still, 0)), .35)
+    f = smin(f, smax(-still * .38 + .05 * noise(p, 2.6, 48, 2), -1.5 - .10 * np.maximum(still, 0), .9), .35)
     f, k.steps = gours(k, f)
     k.floor = f
     return k
@@ -175,7 +175,7 @@ def build(high, cell=.42):
     beds = noise(warp * [.16, 1, .16], 2.7, 89, 2, .5, kind='lump')      # the old layers of the sea floor it was once: ledges all round
     thinbeds = noise(warp * [.2, 1, .2], .95, 98, 2, .5)
     cut = noise(q + 1.5 * noise(q, 9, 86, 2)[:, None], 3.6, 87, 3, .55, kind='crest')      # the raw hill outside: torn
-    g = np.where(inner, calm * (1.5 * (lump - .1) * (1 - .5 * lime) + .42 * small * (1 - .7 * lime) + .55 * (.35 - run) * lime + 1.9 * bells + (1 - .8 * lime) * (1.15 * (beds - .15) + .42 * thinbeds)), -1.5 * (cut - .45) + .5 * small - .5 * (lump - .1))
+    g = np.where(inner, calm * (1.5 * (lump - .1) * (1 - .5 * lime) + .42 * small * (1 - .7 * lime) + .55 * (.35 - run) * lime + 1.9 * bells + (1 - .8 * lime) * (1.15 * (beds - .15) + .42 * thinbeds)), (-1.5 * (cut - .45) + .5 * small - .5 * (lump - .1)) * step(.5, 3.2, q[:, 1] - FLOOR))      # level ground before the mouths
     g = g * step(2.6, 1.4, np.abs(f[m]))
     low = walk < 2.7
     g = np.where(low & (up < 4.2) & inner, np.maximum(g, -.1), g)      # nothing grows into the way
@@ -197,7 +197,7 @@ def build(high, cell=.42):
         s = r - want * (1 + .22 * (flute - .2)) - ring + .15 * noise(c, 1.4, 92, 2)
         s = np.maximum(s, py - y1 - 4.)
         f[a0:a1, :, b0:b1] = smin(f[a0:a1, :, b0:b1], s.astype(np.float32), .7)
-    soft = ndimage.gaussian_filter(f, .75)                     # water has rounded everything inside
+    soft = ndimage.gaussian_filter(f, 1.05)                     # water has rounded everything inside
     f = np.where((air > rock)[:] | (rock < -2.), soft, f).astype(np.float32)
     # what hangs in the air has fallen down
     name, n = ndimage.label(f < 0)

@@ -13,9 +13,10 @@ uniform sampler2D gates : filter_linear, repeat_disable;      // the same for th
 uniform vec4 gate_east;                                       // where, and which way is out
 uniform vec4 gate_west;
 uniform vec2 gate_wide = vec2(30.0, 18.0);
-uniform vec3 lamp_light = vec3(1.12, 0.84, 0.54);
-uniform vec3 much_of = vec3(2.10, 1.15, 1.50);                  // how much of each: sky, lamps, sun off the walls
-uniform vec3 mine_glow = vec3(0.0);                           // what else shines here: caves.gd uses it for the glow-worms
+uniform vec3 lamp_light = vec3(1.08, 0.86, 0.62);
+uniform vec3 much_of = vec3(3.10, 1.20, 2.05);                  // how much of each: sky, lamps, sun off the walls
+uniform vec3 worm_glow = vec3(0.028, 0.150, 0.142);           // the glow-worms' own light in the still hall
+uniform vec3 worm_at = vec3(-70.0, 22.0, 19.0);               // x, z of its middle, how far it goes
 uniform vec3 least = vec3(0.105, 0.100, 0.104);               // it never gets darker than this: nobody shall be afraid in here
 
 vec3 in_grid(vec3 at) {
@@ -30,12 +31,28 @@ vec3 air_light(vec3 at) {
 	return vec3(a, dot(textureLod(grid_b, q, 0.0), hours_a) + dot(textureLod(grid_c, q, 0.0), hours_b));
 }
 
+/// the sun after it has been on pale stone: calmer than itself
+vec3 off_walls() {
+	return mix(sun_light, vec3(dot(sun_light, vec3(0.30, 0.59, 0.11))) * vec3(1.03, 1.0, 0.94), 0.50);
+}
+
 /// what that light looks like on something. An eye gets used to the dark: what one sees falls off much more slowly than the light itself
 vec3 lit(vec3 got, vec3 face) {
 	vec3 g = pow(max(got, vec3(0.0)), vec3(0.76, 0.86, 0.72)) * much_of;
 	g /= vec3(1.0) + g * vec3(0.48, 0.25, 0.30);               // and in the open it does not get brighter than bright
 	vec3 s = mix(sky_down, sky_up, face.y * 0.25 + 0.75) * g.x;
-	return least + mine_glow + s + sun_light * vec3(1.04, 0.98, 0.86) * g.z * 0.62 + lamp_light * g.y;
+	return least + s + off_walls() * g.z * 0.66 + lamp_light * g.y;
+}
+
+/// pale stone in the full sun must not glare: what is bright gets closer together, dark things stay as they are
+vec3 calm(vec3 col) {
+	float l = dot(col, vec3(0.30, 0.55, 0.15));
+	return col / (1.0 + 0.62 * l * smoothstep(0.25, 0.75, l));
+}
+
+vec3 worm_light(vec3 at) {
+	vec2 d = (at.xz - worm_at.xy) / worm_at.z;
+	return worm_glow * exp(-dot(d, d));
 }
 
 /// daylight comes from one side, from the nearest opening: that shows the shape of the rock
@@ -47,11 +64,11 @@ float turned_to_day(vec3 at, vec3 face) {
 float gate(vec3 at, vec4 g, bool east) {
 	float along = dot(at.xz - g.xy, g.zw);
 	float ds = dot(sun_to.xz, g.zw);
-	if (along > 0.0) {
-		return 1.0;
-	}
-	if (ds < 0.03) {
+	if (ds < 0.03) {                                           // the sun stands behind the hill
 		return 0.0;
+	}
+	if (along > 0.0) {
+		return smoothstep(0.03, 0.15, ds);
 	}
 	vec3 q = at - sun_to * along / ds;
 	vec2 uv = vec2(dot(q.xz - g.xy, vec2(-g.w, g.z)) / gate_wide.x + 0.5, q.y / gate_wide.y);
