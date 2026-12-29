@@ -5,7 +5,7 @@ var j: Journey
 
 func tests() -> Array[Callable]:
 	super()
-	return [_endless, _sets_out, _goes_on, _endless_again, _clean_up]
+	return [_endless, _sets_out, _goes_on, _endless_again, _counts_otherwise, _clean_up]
 
 
 var _was := {}
@@ -57,6 +57,8 @@ func _sets_out() -> void:
 	var floating: Array = k.items.filter(func(it: Item) -> bool:
 		return it.id < 40000 and it.kind != "cauldron" and it.global_position.y > 0.6 and k.table_at(Vector2(it.global_position.x, it.global_position.z)) == null and not it.kind in ["trug", "lantern", "ladle"])
 	check("nothing hangs where a table was", floating.is_empty(), floating.map(func(it: Item) -> Array: return [it.kind, it.id, it.global_position]))
+	var fallen: Array = k.items.filter(func(it: Item) -> bool: return it.kind in ["lamb", "tail_fat", "meat", "carrot", "onion", "mushroom"] and not it.shelved and it.global_position.y < 0.6)
+	check("no food lies on the ground", fallen.is_empty(), fallen.map(func(it: Item) -> Array: return [it.kind, it.id, it.global_position]))
 	for it in k.items:
 		if it.id < 40000 and it.global_position.y > 0.9 and k.table_at(Vector2(it.global_position.x, it.global_position.z)) and not it is Haul:
 			for q: Pantry.Crate in (k.get_node("Pantry") as Pantry).crates:
@@ -85,6 +87,27 @@ func _goes_on() -> void:
 	await start_again()
 	await wait(0.5)
 	check("another version of the game: still a journey", Journey.on and e.coins == 12 and _look() == was)
+
+
+## a friend whose table was laid differently: the pot keeps its number, and nothing that hangs on it breaks
+func _counts_otherwise() -> void:
+	main.to_front()
+	Saved.start_new(false, true)
+	await wait(0.2)
+	await start_again()
+	await wait(1.0)
+	var t := k.get_node("Travel") as Travel
+	check("pot and bucket have their own numbers", k.thing(Tripod.POT) is Hung and k.thing(Liquids.BUCKET) != null and k.thing(Liquids.BUCKET).kind == "bucket" and k.of("cauldron").size() == 1)
+	t.pot.hang("cart")                                       # off its chain it no longer counts as something that hangs
+	var w := k.whole()
+	w.items = w.items.filter(func(n: Array) -> bool: return n[0] != Tripod.POT)
+	k.become(w)
+	await wait(0.3)
+	check("the pot stays when the host doesn't name it", k.thing(Tripod.POT) == t.pot and is_instance_valid(t.pot))
+	k.remove_item(Tripod.POT)
+	await wait(0.5)
+	check("and without it the journey goes on", t.cart == null and Journey.on and not is_instance_valid(t.pot))
+	(k.get_node("Tripod") as Tripod).tidy()
 
 
 func _endless_again() -> void:

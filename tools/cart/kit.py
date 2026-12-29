@@ -527,7 +527,7 @@ def build(bays):
         for k, (a, b) in bays.items():
             slots['Slot_Bay_' + k] = ((a + b) / 2, 0, C['counter_h'])
         for i, (lx, sy) in enumerate(((-C['lamp_x'], -1), (C['lamp_x'], -1), (-C['lamp_x'], 1), (C['lamp_x'], 1))):
-            slots[f'Slot_Lantern_{i + 1}'] = (lx, sy * C['post_y'], C['post_top'] + .002 - .120)
+            slots[f'Slot_Lantern_{i + 1}'] = (lx, sy * C['post_y'], C['post_top'] + .002 - C['lamp_rod'])
         l, r = C['stud_l'], C['stud_r']
         for k, x in (('Left', .75 * l + .25 * r), ('Right', .25 * l + .75 * r)) if C['mid_stud'] else (('Left', -.33), ('Right', .12)):
             slots['Slot_Shelf_' + k] = (x, .05, C['body_z0'] + .118)

@@ -57,13 +57,13 @@ func _basics() -> void:
 	for kind: String in ["knife", "long_knife", "cleaver", "board", "salt_cellar", "ladle", "bowl", "tasting_spoon", "pot", "carrot"]:
 		var here: Array = k.of(kind).filter(func(o: Item) -> bool: return k.table_at(Vector2(o.global_position.x, o.global_position.z)).spot == "" and o.global_position.y > 0.99 and o.global_position.y < 1.4)
 		check("on the cart: " + kind, here.size() > 0, here.size())
-	var carrot: Item = k.of("carrot").filter(func(o: Item) -> bool: return absf(o.global_position.z) < 0.5)[0]
+	var carrot: Item = k.of("carrot").filter(func(o: Item) -> bool: return absf(o.global_position.z) < Kitchen.TABLE.y)[0]
 	c.place = Vector2(0.45, -Kitchen.TABLE.y - 0.40)
 	await wait(0.3)
 	await press((k.get_node("Tools") as ToolRest).tool_of("knife", carrot.global_position).global_position, 0.9)
 	check("the cart's knife is in the hand", f.hand().held != null and f.hand().held.kind == "knife", f.hand().held)
 	await _slice(carrot)
-	var cut := k.items.filter(func(o: Item) -> bool: return o is Food and o.id >= 7000 and o.kind == "carrot" and absf(o.global_position.z) < 0.5).size()
+	var cut := k.items.filter(func(o: Item) -> bool: return o is Food and o.id >= 7000 and o.kind == "carrot" and absf(o.global_position.z) < Kitchen.TABLE.y).size()
 	check("it cuts on the cart's board", cut >= 5, cut)
 	await press(ToolRest.stand * Vector3(-0.10, 0.04, -0.08), 1.0)
 	check("and goes back beside it", f.hand().held == null and k.of("knife").filter(func(o: Item) -> bool: return ToolRest.belongs(o)).all(func(o: Item) -> bool: return o.shelved), f.hand().held)
@@ -101,11 +101,14 @@ func _meal() -> void:
 	check("the knife pushes it all onto the tray", on >= cut.size() - 2, "%d of %d, %s" % [on, cut.size(), f.job])
 	await press(ToolRest.stand_2 * Vector3(-0.10, 0.04, -0.08), 1.0)
 	check("the knife is back on its rest", f.hand().held == null, f.hand().held)
-	var edge := Vector3.ZERO                                  # where no slice lies
-	for q: Vector3 in [Vector3(0.21, 0.02, 0.13), Vector3(0.21, 0.02, -0.13), Vector3(-0.21, 0.02, 0.13), Vector3(-0.21, 0.02, -0.13), Vector3(0.21, 0.02, 0), Vector3(-0.21, 0.02, 0)]:
+	var edge := Vector3.ZERO                                  # where no slice lies; not outside its wall, there one points through the handle at the table
+	for q: Vector3 in [Vector3(0.165, 0.02, 0.13), Vector3(0.165, 0.02, -0.13), Vector3(-0.165, 0.02, 0.13), Vector3(-0.165, 0.02, -0.13), Vector3(0.165, 0.02, 0), Vector3(-0.165, 0.02, 0)]:
 		var room := cut.filter(func(o: Variant) -> bool: return is_instance_valid(o)).map(func(o: Item) -> float: return o.global_position.distance_to(tray.global_transform * q)).min() as float
 		if edge == Vector3.ZERO or room > edge.y:
 			edge = Vector3(q.x, room, q.z)
+	await look(tray.global_transform * Vector3(0, 0.02, -0.13))
+	await wait(0.4)
+	check("at its side by the board you still mean the tray", f.over == tray or f.over is Food, f.over)
 	await press(tray.global_transform * Vector3(edge.x, 0.02, edge.z), 1.6)
 	check("the tray lies on the left hand", c.hands[1].held == tray and tray.holders.size() == 1, [c.hands[0].held, c.hands[1].held])
 	t = await walk_to(Vector2(1.6, -4.4)) + await walk_to(Vector2(0.05, -4.72))
@@ -139,7 +142,7 @@ func _meal() -> void:
 			await click()
 			await wait(2.6)
 	check("soup in the bowl", l.brews[bowl.id].amount() > 150.0, "%.0f ml, %s" % [l.brews[bowl.id].amount(), f.job])
-	t = await walk_to(Vector2(0.45, -1.0)) + await walk_to(Vector2(0.45, -0.80))
+	t = await walk_to(Vector2(0.45, -1.1)) + await walk_to(Vector2(0.45, -0.90))
 	await press(Vector3(0.45, Kitchen.TOP, Places.front("bowls")), 1.2)
 	check("served: it stands on the travelers' strip", bowl.holders.is_empty() and bowl.global_position.z > Places.front("served") and bowl.global_position.y > 0.98 and l.brews[bowl.id].amount() > 120.0, "%.1f s, %v, %.0f ml" % [t, bowl.global_position, l.brews[bowl.id].amount()])
 

@@ -50,7 +50,7 @@ func _physics_process(dt: float) -> void:
 
 
 func _process(dt: float) -> void:
-	if where != "" and place.is_valid():
+	if where != "" and place.is_valid() and not is_queued_for_deletion():      # put away with the journey, its cart is gone already
 		global_transform = slid(_came, place.call(where), _slides)
 		_slides = maxf(0.0, _slides - dt)
 

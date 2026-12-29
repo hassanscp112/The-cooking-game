@@ -3,8 +3,8 @@ extends "res://tests/moving.gd"
 ##   godot --headless --fixed-fps 60 --path . res://counter/tests/run.tscn -- [_order ...]
 
 const FREE := {                                              # table -> what must have room there: middle and half, in the table's own space
-	"bowls for travelers, and their coins": ["", Vector2(0.165, 0.200), Vector2(0.95, 0.120)],
-	"a tray on the counter": ["", Vector2(-0.80, -0.38), Vector2(0.255, 0.195)],
+	"bowls for travelers, and their coins": ["", Vector2(0.165, 0.240), Vector2(0.95, 0.120)],
+	"a tray on the counter": ["", Vector2(-0.80, -0.48), Vector2(0.255, 0.195)],
 	"a tray on the cutting table": ["cutting", Vector2(0.30, 0.16), Vector2(0.25, 0.19)],
 	"burgers that are being built": ["stoves", Vector2(0.94, -0.06), Vector2(0.10, 0.24)],
 }
