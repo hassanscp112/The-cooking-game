@@ -105,7 +105,7 @@ lies_near = np.dstack([track * .72 * land_ + .30 * step(.2, .7, noise(np.stack([
 sheet = Sheet(4, 2)
 green = [(38, 52, 40), (30, 43, 35), (48, 63, 46), (25, 35, 30), (56, 70, 52)]
 for i in range(3):
-    sheet.cell(i, 0, spruce_twig(green, snow=(214, 224, 232) if i == 2 else None))
+    sheet.cell(i, 0, spruce_twig(green, snow=None))
 straw = [(120, 104, 78), (98, 84, 64), (140, 124, 94), (84, 70, 54)]
 sheet.cell(3, 0, grass_tuft(straw, 22, .85, .25, heads=[(110, 92, 68), (130, 112, 84)]))
 sheet.cell(0, 1, bare_shrub((74, 60, 52), (196, 208, 220), 9))
@@ -117,7 +117,7 @@ pics = []
 sizes = []
 for i, (seed, tall, wide, bow) in enumerate(TREES):
     one = snow_spruce(seed, tall, wide, bow, twigs=twigs)
-    for j, (v, n, c, t) in enumerate(((lambda r: (r[1], r[2], r[3], r[0]))(r) for r in finer_and_plainer(one, (.035, .13)))):
+    for j, (v, n, c, t) in enumerate(((lambda r: (r[1], r[2], r[3], r[0]))(r) for r in finer_and_plainer(one, (.020, .062, .13)))):
         land.shape('spruce%d_%d' % (i, j), v, n, t, 'spruce', c, kind=True)
     v, n, uv, c, t = one['fringe']
     land.shape('spruce%d_leaf' % i, v, n, t, 'twigs', c, uv, kind=True)
@@ -163,7 +163,7 @@ fs = g.uniform(.85, 1.3, len(ft)) * np.where(fk > 5, 1 + .25 * step(700, 1300, n
 say(len(trees), 'trees near', len(ft), 'far')
 for i in range(6):
     m = kind == i
-    land.crowd('spruce%d' % i, feet[m], [['spruce%d_0' % i, 'spruce%d_leaf' % i], ['spruce%d_1' % i, 'spruce%d_leaf1' % i]], [14, 46], size[m], seed=i, cell=12)
+    land.crowd('spruce%d' % i, feet[m], [['spruce%d_0' % i, 'spruce%d_leaf' % i], ['spruce%d_1' % i, 'spruce%d_leaf1' % i], ['spruce%d_2' % i]], [9, 24, 46], size[m], seed=i, cell=12)
 allp, alls, allk = np.concatenate([feet, ff]), np.concatenate([size * np.array(sizes)[kind], fs * np.array(sizes)[fk]]), np.concatenate([kind, fk])
 near_ = np.arange(len(allp)) < len(feet)
 yaw = np.zeros(len(allp))

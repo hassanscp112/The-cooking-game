@@ -27,8 +27,15 @@ void fragment() {
 	vec3 look = (at - eye) / far;
 	vec3 face = normalize(way);
 	float side = 1.0 - max(dot(-look, face), 0.0);
-	vec2 p = vec2(dot(at.xz, vec2(1.7, 1.4)) + COLOR.b * 9.0, -at.y * 0.42);      // streaks that run down
-	float grain = sqrt(dot(stuff(2.0, p, far, 0.8), GREY));
+	float along = dot(at.xz, vec2(1.0, 0.8)) + COLOR.b * 9.0;
+	float grain = 0.72;
+	if (sheets > 0.5) {
+		grain = sqrt(dot(stuff(2.0, vec2(along * 1.8, -at.y * 0.42), far, 0.8), GREY));
+	} else {                                                    // ribs and streaks that run straight down
+		grain += (textureLod(drifting, vec2(along * 0.21, at.y * 0.010), 0.0).r - 0.5) * 0.34;
+		float ribs = textureLod(drifting, vec2(along * 1.30 + 0.3, at.y * 0.030), 0.0).r - 0.5 + (textureLod(drifting, vec2(along * 3.90, at.y * 0.055 + 0.6), 0.0).r - 0.5) * 0.7;
+		grain += (floor(ribs * 9.0 + 0.5) / 9.0) * 0.80 * smoothstep(40.0, 10.0, far);
+	}
 	float white = smoothstep(0.30, 0.95, side * 0.55 + COLOR.g * 0.30 + (grain - 0.72) * 1.5 + 0.34);
 	if (sheets > 0.5) {
 		vec2 q = side_of(at, face) * 0.11 + COLOR.b * 5.0;
@@ -37,7 +44,7 @@ void fragment() {
 		float cloudy = smoothstep(0.45, 0.70, textureLod(drifting, q * 0.7 + 0.3, 0.0).r);
 		white = clamp(0.10 + 0.40 * side * side + 0.55 * seam + 0.30 * cloudy + (grain - 0.72) * 1.4 + COLOR.g * 0.45, 0.0, 1.0);
 	}
-	vec3 body = mix(deep, pale, floor(white * 5.0 + 0.5) / 5.0);
+	vec3 body = mix(deep, pale, sheets > 0.5 ? floor(white * 5.0 + 0.5) / 5.0 : white);
 	float free = sun_free(at + face * 0.3, COLOR.a * tall + 0.3);
 	vec3 col = body * (from_sky(face) * COLOR.r + from_sun(face, free) * 0.75);
 	float behind = pow(max(dot(look, sun_to), 0.0), 3.0);
