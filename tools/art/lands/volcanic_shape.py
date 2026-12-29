@@ -212,11 +212,14 @@ def springs(h, p):
     white = np.maximum(white, step(.0, .4, m) * .9)
     # mud pots
     clay = np.zeros_like(h)
+    pot = np.full_like(h, 99.)
     for i, (c, rad) in enumerate(MUD):
         r = round_(p, c, rad, 90 + 2 * i, .16)
         base = float(floor.ravel()[np.argmin(np.abs(x - c[0]).ravel() + np.abs(z - c[1]).ravel())])
         aw = (r - 1) * rad
-        h = np.where(r > 1, h + .16 * np.exp(-(aw / .55) ** 2), base + .02 - .45 * step(1., .72, r) + .12 * step(.80, 1, r))
+        near_ = step(2.4, .3, aw)                                  # the ground comes level to the rim, or there would be a step in it
+        h = np.where(r > 1, h * (1 - near_) + (base + .10 * np.exp(-(np.maximum(aw, 0) / .8) ** 2)) * near_, base + .10 - .52 * step(1.02, .50, r))
+        pot = np.minimum(pot, np.abs(aw))
         clay = np.maximum(clay, step(4.2, .3, aw + 2.2 * noise(p, 4.2, 95, 3)))
     # runnels
     wet = np.zeros_like(h)
@@ -227,7 +230,7 @@ def springs(h, p):
         h = np.where(white < 2, h - .11 * np.exp(-(d / w) ** 2) * step(0, 1.5, s), h)
         wet = np.maximum(wet, step(w * 1.25, w * .55, d) * step(.16, .02, f))
         hot = np.minimum(hot, np.maximum(d - w * .8, 0) + .035 * s)
-    return h, dict(white=white, clay=clay, wet=wet, hot=hot, level=level, floor=floor, terr=terr)
+    return h, dict(white=white, clay=clay, wet=wet, hot=hot, level=level, floor=floor, terr=terr, pot=pot)
 
 
 def build(say=print):
@@ -260,6 +263,10 @@ def build(say=print):
         near = np.where(keep, near * (1 - k) + (np.minimum(bed, near) - dig * step(w * 1.5, w * .5, d)) * k, near)
         wet = np.maximum(wet, step(w * 1.15, w * .75, d))
         wd[name] = d - w
+    # a rim all the way round the bath, also where its stream comes out between the stones: water that stood higher than the ground there would hang in the air
+    aw = (r - 1) * 4.1
+    near = np.where(aw > -.12, np.maximum(near, lb + .10 - .30 * np.maximum(aw - .9, 0) - 9 * np.maximum(aw - 2.6, 0)), near)
+    rim_of_bath = aw
     # the pool the fall drops into
     r = round_(q, FALL - [6.5, .8], 5.2, 115, .15)
     lf = float(basin(FALL[None] - [[14, 0]])[0]) + .35
@@ -281,7 +288,7 @@ def build(say=print):
     dug, made = springs(ndimage.gaussian_filter(fine, 3), p)
     spring = fine + (dug - fine) * inner
     for a in made:
-        if a not in ('level', 'hot', 'floor'):
+        if a not in ('level', 'hot', 'floor', 'pot'):
             made[a] = made[a] * inner
     say('springs')
     far, near = join_tables(far, near)
@@ -289,7 +296,7 @@ def build(say=print):
     a, b = int(round((MID[0] - SPRING / 2 + NEAR / 2) / CELL_NEAR)), int(round((MID[1] - SPRING / 2 + NEAR / 2) / CELL_NEAR))
     true = near.copy()
     true[b:b + 257, a:a + 257] = spring[::4, ::4]
-    return dict(far=far, sh=sh, near=near, true=true, spring=spring, made=made, t=t, s=s, dw=dw, dt=dt, wet=wet, wd=wd, wy=wy, box=(a, b), bath=lb, fall=lf, delta=delta)
+    return dict(far=far, sh=sh, near=near, true=true, spring=spring, made=made, t=t, s=s, dw=dw, dt=dt, wet=wet, wd=wd, wy=wy, box=(a, b), bath=lb, bath_rim=rim_of_bath, fall=lf, delta=delta)
 
 
 if __name__ == '__main__':                                      # a quick look from above: python volcanic_shape.py OUT.png

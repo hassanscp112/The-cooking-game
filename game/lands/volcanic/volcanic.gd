@@ -42,6 +42,7 @@ func _ready() -> void:
 		m.set_shader_parameter("puffs", load(land.path("puffs.png")))
 		for f: String in ["all_round", "from_above"]:
 			m.set_shader_parameter(f, load(land.path(f + ".png")))
+	land.mat("fall").render_priority = 101                   # after the ink, or the lines of the columns behind it would run through the water
 	land.mat("pool").set_shader_parameter("bed", _heights("spring.bin"))
 	land.mat("bath").set_shader_parameter("bed", _heights("heights.bin"))
 	_steam(JSON.parse_string(FileAccess.get_file_as_string(land.path("places.json"))).vents)

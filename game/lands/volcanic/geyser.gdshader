@@ -18,8 +18,8 @@ void vertex() {
 	vec3 mouth = MODEL_MATRIX[3].xyz;
 	luck = COLOR;
 	float leaves = UV2.x * 3.6;
-	float beat = 0.55 + 0.45 * pow(abs(sin(leaves * 1.75 + 0.9)), 0.6);         // three thrusts, the second the highest
-	beat *= mix(1.0, 0.45, smoothstep(2.2, 3.6, leaves)) * smoothstep(-0.1, 0.35, leaves + 0.18);
+	float beat = 0.60 + 0.40 * pow(abs(cos(leaves * 1.75)), 0.7);               // three thrusts. The first water is the fastest: what overtook it would gather above into a ball on a neck
+	beat *= mix(1.0, 0.45, smoothstep(2.2, 3.6, leaves));
 	float age = since - leaves;
 	age_ = age;
 	vec3 mid = mouth;
@@ -38,14 +38,16 @@ void vertex() {
 			float s = (0.42 + 0.62 * age + 0.30 * luck.b) * mix(1.0, 0.62, UV2.y * UV2.y);
 			half_ = vec2(s, s * (1.0 + fast * 0.085));
 			thick = mix(1.0, 0.50, smoothstep(0.2, 2.6, age)) * smoothstep(-0.3, 0.6, y);
+			thick *= 1.0 - 0.95 * UV2.y * smoothstep(0.55, 1.35, age);          // the highest falls apart into spray
 		}
 	} else {
-		float t = age / 9.0;
+		float high = mix(UV2.y * UV2.y, UV2.y, 0.35);
+		float t = (age - 0.30 - 1.1 * high) / 9.0;             // steam hangs only where the water has been
 		if (t > 0.0 && t < 1.0) {
-			float y = 2.0 + 13.0 * UV2.y * beat;
+			float y = 1.5 + 11.0 * high * beat;
 			mid.y += y * smoothstep(0.0, 0.08, t) + 6.5 * t;
 			mid.xz += (luck.rg - 0.5) * (1.5 + 3.0 * t) + wind * windy * (3.5 * t + 11.0 * t * t);
-			float s = 1.1 + 4.2 * pow(t, 0.6) * (0.7 + 0.6 * luck.b);
+			float s = 0.8 + 4.5 * pow(t, 0.6) * (0.7 + 0.6 * luck.b);
 			half_ = vec2(s);
 			thick = smoothstep(0.0, 0.08, t) * pow(1.0 - t, 1.3) * 0.72;
 		}

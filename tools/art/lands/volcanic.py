@@ -258,7 +258,10 @@ WIN, CHIM = turn(WIN), turn(CHIM)
 stamp(top_near, true, NEAR, np.array([HUT]), np.array([3.0]), np.array([7.0]))
 a = np.arange(19) / 19 * 2 * np.pi + g.normal(0, .05, 19)
 a = a[np.abs(np.angle(np.exp(1j * (a - 1.15)))) > .42]            # open towards the hut
-ring = BATH + (4.75 + g.normal(0, .12, len(a)))[:, None] * np.stack([np.cos(a), np.sin(a)], 1)
+d_ = np.linspace(2, 8, 241)
+away = np.stack([np.cos(a), np.sin(a)], 1)
+far_ = np.array([d_[np.argmax(at(o['bath_rim'], BATH + d_[:, None] * e, NEAR) > .55)] for e in away])      # along the crooked rim, not on a circle
+ring = BATH + (far_ + g.normal(0, .10, len(a)))[:, None] * away
 land.crowd('bath_stones', feet(ring, .12), [['block2_0'], ['block2_1']], [20, 260], g.uniform(.42, .70, len(a)), seed=96, cell=24)
 say('made by hand')
 
@@ -289,7 +292,7 @@ for v in np.unique(np.round(lev[lev > 0], 3)):
 say('pools', sum(map(len, TT)))
 land.shape('pools', np.concatenate(V), np.tile(things.UP, (k0, 1)), np.concatenate(TT), 'pool', np.concatenate(C))
 V, C, TT, k0 = [], [], [], 0
-m = (true < o['bath']) & (bath < 4.9)
+m = (true < o['bath']) & (o['bath_rim'] < .3)
 m = ndimage.label(m)[0] == ndimage.label(m)[0][tuple(np.round((BATH[::-1] / NEAR + .5) * (N - 1)).astype(int))]
 add(things.skins(m, o['bath'], NEAR, (0, 0), 1), hue(4, .35))
 m = (true < o['fall']) & (np.hypot(*(q - FALL + [6.5, -.8]).T).T < 8.5)
@@ -366,6 +369,7 @@ land.ground(far, under_, .0090 * reach * np.where(z > 300, 2.5, 1) * np.where(sh
 ds = np.minimum(line_far(p, PLANKS)[0], np.maximum(np.hypot(*(p - MAIN).T).T - 15, 0))
 tol = np.clip(.036 + .0065 * np.maximum(ds - 3, 0), .036, .18)
 tol = np.where(made['level'] > 0, .09, tol)
+tol = np.where(made['pot'] < 1.3, .022, tol)
 must = np.zeros((N, N), bool)
 must[[0, -1], ::32] = must[::32, 0] = must[::32, -1] = True
 v, t = few(spring - .40 * step(63.1, 64., np.abs(p - MID).max(-1)), SPRING, np.where(np.abs(p - MID).max(-1) > 60, np.minimum(tol, .11), tol), must)
