@@ -313,7 +313,7 @@ addEventListener('resize', () => { size(); poke(); });
 if (innerWidth < 900) $('panel').open = false;
 
 // -------------------------------------------------------------- load
-// the light carts as the game uses them: the long, slim one of 29 December, and the first, wide one with its own gear
+// the light carts as the game uses them: the one of 29 December, and the first, deeper one with its own gear
 const FILES = { thin: ['thin.glb', 5e6], straw: ['straw.glb', 6e6] };
 const models = {};
 let shown = '';
