@@ -211,10 +211,10 @@ func both_wedge() -> void:
 ## the straw roof, notch by notch, from this side of the food cart
 func roof_(up: bool, side := -1.0) -> void:
 	for i in 3:
-		var p := at_kc(Vector3(0.3, 1.24 + 0.87 * kc.high, side * 1.07))
+		var p := at_kc(Vector3(0.3, 1.33 + 0.87 * kc.high, side * 1.03))
 		if i == 0:
 			var me := at_kc(Vector3(0.3, 0, side * 1.6))
-			await to_(me.x, me.z, p)
+			await to_(me.x, me.z, p, [flat_(at_kc(Vector3(3.0, 0, side * 2.7)))] if up else [])      # not with the head against the straw
 		var was := kc.high
 		await click(p, 0.4)
 		check("the roof goes %s by a notch" % ("up" if up else "down"), absf(absf(kc.high - was) - 1.0 / 3.0) < 0.01, state())
@@ -675,6 +675,30 @@ func f_out() -> void:
 			await get_tree().process_frame
 		roll(false)
 		_drop_friends()
+
+
+## from the bench: the two horses, and a look back at what follows
+func f_drive() -> void:
+	await _loaded()
+	await _both_packed(60.0)
+	await _on_seat(0)
+	_friends()
+	t.act("rein", [1])
+	await secs(1.0)
+	t.act("rein", [2])
+	await secs(1.5)
+	roll(true)
+	await secs(3.5)
+	for look: Array in [[true, 4.6], [false, 3.4]]:
+		var from := [c.yaw, c.pitch]
+		for i in int(look[1] * fps()):
+			var d: Vector3 = (kc.cart.global_position + Vector3.UP if look[0] else t._pose * Vector3(9.0, 1.2, 0)) - c.head
+			var e := smoothstep(0.0, 1.3, i / fps())
+			var by := wrapf(atan2(-d.x, -d.z) - from[0], 0.0, TAU) if look[0] else wrapf(atan2(-d.x, -d.z) - from[0], -TAU, 0.0)      # over the same shoulder and back
+			c.yaw = from[0] + by * e
+			c.pitch = lerpf(from[1], atan2(d.y, Vector2(d.x, d.z).length()), e)
+			await get_tree().process_frame
+	roll(false)
 
 
 func f_there() -> void:
