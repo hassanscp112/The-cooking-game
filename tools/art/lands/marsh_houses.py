@@ -6,7 +6,7 @@ import numpy as np
 from landkit import NEAR, N, at, step, unit
 
 MUD, SEDGE, CRACK, SAND, DRY, BED, TAR, WOOD, ROPE, HIDE, THATCH, BUNDLE, MAT, LITTER, STACKED, TOPS, TRODDEN, PALM = range(18)
-GLOW = 240
+GLOW, EMBER = 240, 241
 PLAIN, PALE, OLD, RED, BLUE, OCHRE, OLIVE, BLACK, CREAM, GREY, CLAY = range(11)      # tints, the colours stand in woven.gdshader
 TALL = 12.
 g = np.random.default_rng(77)
@@ -433,13 +433,14 @@ def inside(h, w, long, light):
     for i in range(16):
         a = g.uniform(0, 6.28)
         q = np.array([np.cos(a) * .34, 0, np.sin(a) * .26]) * g.uniform(.2, 1)
-        box(h, q + [0, .22, 0], g.uniform(.06, .12, 3), GLOW if i % 4 else TAR, PLAIN, .5, .8, turn(a))
+        box(h, q + [0, .22, 0], g.uniform(.06, .12, 3), EMBER if i % 4 else TAR, PLAIN, .5, .8, turn(a))
     pot = np.array([[.0, .0], [.75, .02], [1.0, .30], [.92, .75], [.55, 1.15], [.42, 1.30], [.52, 1.45], [.0, 1.5]])
-    for x, z, s in ((.62, .1, .20), (.66, -.32, .15), (-.60, .22, .17)):
+    for x, z, s, to in ((.62, .1, .20, 1.9), (.66, -.32, .15, 2.7), (-.60, .22, .17, -1.2)):      # spouts each to its own side: seen end on, one looks like an eye
         round_thing(h, [x, .16, z], pot * s, 9, TAR, OCHRE, .55)
-        tube(h, [[x + s * .7, .16 + s * .7, z], [x + s * 1.35, .16 + s * 1.0, z], [x + s * 1.65, .16 + s * 1.35, z]], [s * .22, s * .14, s * .09], 5, TAR, OCHRE, .55, .8)
+        spin = lambda q_: np.asarray(q_, float) @ turn(to).T + [x, .16, z]
+        tube(h, spin([[s * .7, s * .7, 0], [s * 1.35, s, 0], [s * 1.65, s * 1.35, 0]]), [s * .22, s * .14, s * .09], 5, TAR, OCHRE, .55, .8)
         a = np.linspace(-.9, 1.1, 6)
-        tube(h, np.stack([x - s * .75 - np.cos(a) * s * .5, .16 + s * .8 + np.sin(a) * s * .5, np.full(6, z)], 1), s * .08, 5, TAR, OCHRE, .5, .8)
+        tube(h, spin(np.stack([-s * .75 - np.cos(a) * s * .5, s * .8 + np.sin(a) * s * .5, 0 * a], 1)), s * .08, 5, TAR, OCHRE, .5, .8)
 
 
 # ------------------------------------------------------------ boats
@@ -594,7 +595,7 @@ def yard(lod):
     for i in range(9 if lod == 0 else 3):
         b = g.uniform(0, 6.28)
         r = g.uniform(.05, .32)
-        box(h, [np.cos(b) * r, .07, np.sin(b) * r], g.uniform(.09, .17, 3), GLOW if i % 3 else TAR, PLAIN, .5, .8, turn(b))
+        box(h, [np.cos(b) * r, .07, np.sin(b) * r], g.uniform(.09, .17, 3), EMBER if i % 3 else TAR, PLAIN, .5, .8, turn(b))
     oven = np.array([[.62, .0], [.66, .25], [.60, .62], [.44, .92], [.36, 1.0], [.30, .97], [.36, .70], [.40, .30]])
     round_thing(h, [2.35, -.03, -1.25], oven, 12 if lod == 0 else 7, SAND, CLAY, .45, .8)
     box(h, [2.35, .25, -1.25], [.45, .05, .45], GLOW, PLAIN, .5, .5)

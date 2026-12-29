@@ -1,5 +1,5 @@
 // Everything people have made in the marsh: bundles, mats, ropes, planks, tarred boats. One paint for all, so that a house is one call to draw.
-// Corner colour: how open it lies (r), which tile (g, whole number; 240: a flame shines through), tint and how light (b, 16 steps each), how high over the ground (a, 12 m).
+// Corner colour: how open it lies (r), which tile (g, whole number; 240: a flame shines through, 241: embers), tint and how light (b, 16 steps each), how high over the ground (a, 12 m).
 shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled;
 
@@ -45,7 +45,11 @@ void fragment() {
 	float far = distance(at, eye);
 	vec3 look = (at - eye) / far;
 	vec3 face = normalize(way);
-	if (tile > 200.0) {                                        // woven of thin strips, a flame behind it
+	if (tile > 240.5) {                                        // embers: dark crust, hot in its cracks and where two lie together
+		float n = textureLod(drifting, at.xz * 1.9 + at.y * 1.3, 0.0).r;
+		float heat = smoothstep(0.30, 0.66, n + 0.10 * sin(TIME * 0.9 + at.x * 9.0) + 0.16 * (1.0 - max(face.y, 0.0))) * mix(0.35, 1.0, flame);
+		ALBEDO = through_air(vec3(0.07, 0.06, 0.055) * (from_sky(face) + 0.35) + vec3(1.15, 0.36, 0.07) * heat, at, eye);
+	} else if (tile > 200.0) {                                        // woven of thin strips, a flame behind it
 		vec3 c = stuff(12.0, UV * 2.0, far, 0.8);
 		float gap = smoothstep(0.20, 0.05, dot(c, GREY));
 		vec3 day = c * mine * (from_sky(face) + from_sun(face, sun_free(at, up + 0.4)));
