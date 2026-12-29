@@ -5,7 +5,8 @@ extends Node3D
 
 const ONLY_MIRROR := 1 << 11
 const ROW := 20                                              # numbers for each: three rows of its place, a colour that stays white (without it this renderer reads rubbish), four for luck and its picture
-var _cells := []                                             # [middle, how far it reaches, rows]
+var _cells := []                                             # [middle, how far it reaches, rows, middle of its square on the map]
+var _cell := 0.0
 var _until: Array = []                                       # how far each fineness goes
 var _many: Array = []                                        # the multimeshes of each fineness
 var _at := Vector3.INF
@@ -17,8 +18,10 @@ var _parts := 0
 func set_up(told: Dictionary, rows: PackedFloat32Array, kinds: Dictionary, mat: Callable, mirrored: Array) -> void:
 	name = told.name
 	_until = told.until
+	_cell = told.get("cell", 0.0)
 	for c: Array in told.cells:                              # x, y, z, reach, first, many
-		_cells.append([Vector3(c[0], c[1], c[2]), float(c[3]), rows.slice(int(c[4]) * ROW, int(c[4] + c[5]) * ROW)])
+		_cells.append([Vector3(c[0], c[1], c[2]), float(c[3]), rows.slice(int(c[4]) * ROW, int(c[4] + c[5]) * ROW),
+				(Vector2(floorf(c[0] / _cell), floorf(c[2] / _cell)) + Vector2(0.5, 0.5)) * _cell if _cell > 0.0 else Vector2.ZERO])
 	for l: Array in told.lods:
 		var pieces := []
 		for part: String in l:
@@ -73,6 +76,8 @@ func see(cam: Camera3D) -> void:
 		var near: float = d - c[1]
 		if near > 0.0 and w.angle_to(to) > wide + asin(minf(c[1] / d, 1.0)):
 			continue
+		if _cell > 0.0:                                        # by the square and not by who stands in it: a tree's shape and its picture may be two crowds, and one must begin where the other ends
+			near = maxf(Vector2(p.x, p.z).distance_to(c[3]) - _cell * 0.71, absf(to.y) - 40.0)
 		for i in _until.size():
 			if near < _until[i]:
 				got[i].append_array(c[2])
