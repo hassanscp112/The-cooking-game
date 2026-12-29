@@ -40,6 +40,13 @@ float rnd(vec2 p) {
 	return fract(52.9829189 * fract(dot(p + 11.0, vec2(0.06711056, 0.00583715))));
 }
 
+/// what `rnd` gives runs in even slants from cell to cell: good for grain, but stars set by it stand in rows
+float cast(vec2 p) {
+	vec3 q = fract(p.xyx * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+
 void fragment() {
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, 0.5, 1.0);
 	vec3 way = normalize(mat3(INV_VIEW_MATRIX) * (v.xyz / v.w - EYE_OFFSET));
@@ -70,8 +77,8 @@ void fragment() {
 		for (int i = 0; i < 2; i++) {
 			vec2 q = w.xy / (abs(w.z) + 0.6) * (i == 0 ? 46.0 : 90.0);
 			vec2 cell = floor(q);
-			float mine = rnd(cell + float(i) * 13.0);
-			vec2 off = fract(q) - vec2(0.25 + 0.5 * rnd(cell + 37.0), 0.25 + 0.5 * rnd(cell + 71.0));
+			float mine = cast(cell + float(i) * 13.0 + 200.0);
+			vec2 off = fract(q) - vec2(0.06 + 0.74 * cast(cell + 337.0), 0.06 + 0.74 * cast(cell + 571.0));
 			vec2 jx = dFdx(q);                                      // measured in whole dots of the picture, so that a star is a small block and never five dots round a middle
 			vec2 jy = dFdy(q);
 			float det = jx.x * jy.y - jx.y * jy.x;
