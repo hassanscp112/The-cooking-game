@@ -10,7 +10,7 @@ play "newcart journey; until 2; wait 1; meet go 2; gather 7; wait 1; meet some 2
 sleep 0.5
 play "wait 1; join 127.0.0.1; until 2; meet go 2; gather 6; wait 1; meet some 2; until 3; wait 2; journey half; meet half 3; wait 3; gather 12; wait 2.5; meet all 3; sparks 2; meet lit 3; wait 4; journey burns; meet burns 3; wait 1.5; $FULL; meet paid 3; until 4; wait 1.5; journey ordered; meet ordered 4; $END" b &
 sleep 11
-play "wait .5; join 127.0.0.1; until 3; wait 2; journey half; meet half 3; gather 12; wait 2.5; meet all 3; sparks 9; wait 2.5; journey do poles 1.0; meet lit 3; wait 4; journey burns; meet burns 3; wait 1.5; $FULL; meet paid 3; until 4; wait 1.5; journey ordered; meet ordered 4; $END" c &
+play "wait .5; join 127.0.0.1; until 3; wait 2; journey half; meet half 3; gather 12; wait 2.5; meet all 3; sparks 9; wait 2.5; tripod; meet lit 3; wait 4; journey burns; meet burns 3; wait 1.5; $FULL; meet paid 3; until 4; wait 1.5; journey ordered; meet ordered 4; $END" c &
 for i in $(seq 90); do [ "$(ls "$T" | grep -c "^meet_paid_")" -ge 3 ] && break; sleep 0.5; done
 play "wait .3; join 127.0.0.1; until 4; wait 1.5; journey ordered; meet ordered 4; $END" d &
 wait

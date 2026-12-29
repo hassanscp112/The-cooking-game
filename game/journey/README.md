@@ -5,8 +5,8 @@ A mode of its own beside the endless game. `Journey.on` says which one it is; wi
 | File | What |
 |---|---|
 | `journey.gd` | begins, ends, saves; what lies where on the open cart; `carry(pose)` for the road; every deed of the fire |
-| `open_cart.gd` | the first cart, still grey |
-| `campfire.gd` | the first fire: an outline of all that is missing, where the pieces lie round the camp (`scatter()`), which gap takes which piece, sparks, the flame that grows, tripod |
+| `open_cart.gd`, `joinery.gd` | the first cart, and what it is built of: planks with real grain, iron, nails, a lantern on its pole |
+| `campfire.gd` | the first fire: an outline of all that is missing, where the pieces lie round the camp (`scatter()`), which gap takes which piece, sparks, the flame that grows. Poles and pot belong to `../travel/` |
 | `piece.gd` | one stone, one handful of leaves, one stick, one log, one flint: things like any other, numbers 39870 to 39892 |
 | `fire.glb`, `fire.png`, `fire.gdshader` | how stones, leaves and flints look, made by `tools/art/fireplace.py` |
 | `rain.gd` | when it rains, which follows from day and hour alone, and what that does to the fire |

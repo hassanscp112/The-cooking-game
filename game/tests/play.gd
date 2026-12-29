@@ -302,6 +302,11 @@ func _do(c: String) -> void:
 					break
 				j.lay(one.id, j.fire.gap(one.what(), one.global_position, main.kitchen.my_cook().place))
 				await get_tree().create_timer(0.05).timeout
+		"tripod":                                           # tripod: poles and pot over the first fire, as if by hand
+			var tr := main.kitchen.get_node("Travel") as Travel
+			for deed: Array in [["lay", tr.poles.id, "stand", 0.0], ["open", 1.0], ["lay", tr.pot.id, "chain", 0.0]]:
+				tr.act(deed[0], deed.slice(1))
+				await get_tree().create_timer(0.3).timeout
 		"sparks":                                           # sparks N: so many strikes at the first fire
 			var j := main.kitchen.get_node("Journey") as Journey
 			for i in int(w[1]):

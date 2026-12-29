@@ -24,13 +24,15 @@ const APART := Vector3(0, 0, -5.33)     # where the tripod stands, seen from the
 const DOWN := 0.55               # seconds until you sit, like on a log
 const REACH := 2.7
 const SEATS := 4
-const CARRY := 2.5              # seconds the poles need from the cart to their place
-const LIES := Vector3(-0.05, 0.97, -0.71)      # the bundle on its pegs outside the cooks' side: its middle
-const POT := Vector3(-1.97, 0.36, 0)           # and the pot: its foot. It hangs under the back board
-const BENCH := 0.97                            # the board for two that slides out over the shafts
-const SEAT := [[Vector3(2.12, BENCH, -0.35), -90.0], [Vector3(2.12, BENCH, 0.35), -90.0], [Vector3(-0.45, 1.0, 0.42), 180.0], [Vector3(-1.15, 1.0, 0.42), 180.0]]
-const WEDGE := Vector3(-0.98 - 0.42 * 0.94, 0.0, -0.69)
-const COMES := [Vector3(-6.2, 0, 1.9), Vector3(1.2, 0, 2.3), Vector3(3.0, 0, 1.0)]      # how the horse walks round the cart into its shafts, seen from the cart
+const LIES := Vector3(1.16, 0.95, -0.735)      # the bundle on its two hooks at the cooks' side: its feet, its top is to the back
+const POT := Vector3(-2.27, 0.835, 0)          # the hook for the pot, under the end of the back board: there its handle hangs
+const BENCH := 1.15                            # the board for two at the front
+const SEAT := [[Vector3(2.12, BENCH, -0.32), -90.0], [Vector3(2.12, BENCH, 0.32), -90.0], [Vector3(-0.45, 1.0, 0.42), 180.0], [Vector3(-1.15, 1.0, 0.42), 180.0]]
+const WEDGE := Vector3(-1.246, 0.0, -0.69)     # under the wheel
+const PEG := Vector3(-1.50, 0.86, -0.655)      # and where its handle hangs on the road
+const COMES := [Vector3(-6.2, 0, 1.9), Vector3(1.2, 0, 2.3), Vector3(4.9, 0, 2.3)]      # how the horse walks round the cart until it is before the shafts
+const BACK := 1.95               # so far before them it turns round, and then it steps back in between
+const STEPS_BACK := 0.62         # metres a second
 
 const GRAIN := 0.1
 const SOFT := 14                 # so many grains to both sides are mixed
@@ -40,27 +42,30 @@ static var moving := false
 var journey: Journey
 var cart: OpenCart
 var wood: Planks
-var poles: FoldTripod
+var poles: FoldTripod            # these three one takes in one's hands: each says itself where it is
+var wedge: TravelWedge
+var pot: Hung
 var horse: Horse
-var way: TravelWay
+var way: TravelWay               # null: there is nowhere to go yet
 var place := "camp"
 var s := START                   # how far the cart is, metres
 var v := 0.0
 var _push := 0.0                 # how fast v changes now
 var gait := 0                    # 0 it stands, 1 walks, 2 trots
-var wedged := true
-var standing := 1                # 1: the poles stand on the ground, 0: they lie on the cart
-var spread := 1.0                # how far they are open, as it was told
-var hung := true                 # the pot is on the hook
+var shaft := 0.0                 # how far somebody has lifted the shafts to the horse, 1: up there
+var hitched := false             # the horse is in its harness
+var reins := false               # and the reins lie on the bench, or a driver has them
+var coil_of := 0                 # who has just taken the coiled reins off its collar
 var seats := {}                  # who -> number of the seat
 var _come := {}                  # who -> {t, from}
-var _wedge := 1.0                # as one sees it
-var _lift := 1.0                 # 0 on the cart, 1 at its place on the ground
-var _pot_t := 1.0                # the same for the pot
-var _pot: Node3D
-var _wedge_node: MeshInstance3D
 var _bench: Node3D
-var _fold := 0.0                 # 0 a kitchen, 1 ready for the road
+var _lifted := 0.0               # seconds since somebody last lifted the shafts
+var _gap := 0.0                  # how far the horse still has to step back
+var _spread_t := 0.0             # seconds since somebody last opened the poles
+var _outlines := {}              # [thing, place] -> what it looks like there, to see through
+var _been := {}                  # thing -> the place it was last at: that one has no outline until you have gone away from it
+var _glass: ShaderMaterial
+var _has_reins := 0.0            # 0 they lie on the bench, 1 the driver has picked them up
 var harness: Harness             # shafts, chains and reins
 var tight := 0.0                 # how hard the driver pulls the reins
 var _way_of_tables := []         # where the cart's two tables were
@@ -68,6 +73,7 @@ var _rolled := false             # the cart is not where it is a kitchen
 var _late := false               # what lies on the cart was on the road already when we came
 var _fresh := false              # what we just heard is how it is right now
 var _pose := Transform3D()
+var _iron: ShaderMaterial
 var _tilt := Soft.new(Vector2.ZERO, 1.5, 0.45)            # pitch and roll: it nods when it stops, and leans back onto the wedge
 var _was_yaw := 0.0
 var _knock := Vector2.ZERO
@@ -93,38 +99,109 @@ func _dress() -> void:
 		if n is Clearing:
 			night = n.night
 	wood = Planks.new(night)
-	way = TravelWay.to_the_meadow()
+	_iron = Tripod.iron()
+	if night:
+		night.lit(_iron)
+	way = TravelWay.to_the_meadow() if VillageLand.there() else null
 	cart = journey.cart
 	cart.add_to_group("passes")
-	poles = FoldTripod.new(wood, night)
-	add_child(poles)
-	poles.open = 1.0
-	poles.chain = 1.0
-	_pot = Node3D.new()                                      # where the real pot is while it isn't over the fire, with the soup in it
-	add_child(_pot)
-	var w := PrismMesh.new()
-	w.size = Vector3(0.24, 0.20, 0.16)
-	w.left_to_right = 1.0                                    # steep towards the wheel
-	_wedge_node = wood.put(self, w, Vector3.ZERO, 1.15)
-	_bench = Node3D.new()                                    # rests on two bars that slide with it
-	wood.box(_bench, Vector3(0.38, 0.04, 1.40), Vector3(0, BENCH - 0.02, 0), 0.95)
-	for z: float in [-0.20, 0.20]:
-		wood.box(_bench, Vector3(0.90, 0.05, 0.05), Vector3(-0.30, BENCH - 0.065, z), 0.65)
-	var b := StaticBody3D.new()
-	b.collision_layer = 1
-	b.collision_mask = 0
-	var bs := CollisionShape3D.new()
-	bs.shape = BoxShape3D.new()
-	bs.shape.size = Vector3(0.38, 0.06, 1.40)
-	bs.position.y = BENCH - 0.03
-	b.add_child(bs)
-	_bench.add_child(b)
-	cart.add_child(_bench)
+	var tripod := kitchen.get_node("Tripod") as Tripod
+	pot = tripod.pot
+	poles = _mine_or_new("travel_poles", FoldTripod.NUMBER) as FoldTripod
+	poles.place = poles_at
+	wedge = _mine_or_new("travel_wedge", TravelWedge.NUMBER) as TravelWedge
+	wedge.place = wedge_at
+	pot.chain.visible = false
+	pot.chain = poles.hung.get_child(0)
+	pot.comes_off(pot_hook)
+	for part: String in ["Poles", "Pole_Ends", "Heaps", "Lashing"]:      # from now on the ones one can carry stand there
+		(tripod.get_node(part) as Node3D).visible = false
+	_build_bench()
+	_build_hooks()
+	_glass = Grey.ghost().duplicate()
+	_glass.set_shader_parameter("want", 1.0)
+	for o: Array in [["poles", "stand", FoldTripod.whole(1.0)], ["poles", "cart", FoldTripod.whole(0.0)], ["pot", "chain", pot.skin.mesh], ["pot", "cart", pot.skin.mesh], ["wedge", "wheel", wedge.skin.mesh], ["wedge", "peg", wedge.skin.mesh]]:
+		var m := MeshInstance3D.new()
+		m.name = "Outline_%s_%s" % [o[0], o[1]]
+		m.mesh = o[2]
+		m.material_override = _glass
+		m.layers = 2
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.top_level = true
+		m.visible = false
+		add_child(m)
+		_outlines[[o[0], o[1]]] = m
 	horse = (kitchen.get_node("Stable") as Stable).ours
 	harness = Harness.new(self, night)
 	_begin()
 	_place_all(0.0)
 	add_child(harness)
+
+
+## a friend who comes late has made it already, from the list of all things
+func _mine_or_new(kind: String, number: int) -> Item:
+	return kitchen.thing(number) if kitchen.thing(number) else kitchen.make(kind, number, Transform3D(Basis(), Clearing.FIRE + CampFire.LIES))
+
+
+## A board across, on two beams that come out of the bed. It is always there
+func _build_bench() -> void:
+	_bench = Node3D.new()
+	_bench.name = "Bench"
+	wood.box(_bench, Vector3(0.36, 0.04, 1.26), Vector3(2.12, BENCH - 0.02, 0), 0.95)
+	for z: float in [-0.44, 0.44]:
+		wood.box(_bench, Vector3(1.10, 0.07, 0.06), Vector3(1.75, OpenCart.TOP - 0.095, z), 0.60)
+		for x: float in [2.02, 2.22]:
+			wood.box(_bench, Vector3(0.05, BENCH - OpenCart.TOP + 0.04, 0.05), Vector3(x, (BENCH + OpenCart.TOP) * 0.5 - 0.05, z), 0.62)
+	var b := StaticBody3D.new()
+	b.collision_layer = 1
+	b.collision_mask = 0
+	var bs := CollisionShape3D.new()
+	bs.shape = BoxShape3D.new()
+	bs.shape.size = Vector3(0.36, 0.06, 1.26)
+	bs.position = Vector3(2.12, BENCH - 0.03, 0)
+	b.add_child(bs)
+	_bench.add_child(b)
+	cart.add_child(_bench)
+
+
+## Iron for what hangs on the cart: two hooks for the poles, one for the pot, and a wooden peg for the wedge
+func _build_hooks() -> void:
+	var r := []
+	for x: float in [-0.80, 0.80]:
+		r.append([Vector3(x, 0.955, -0.60), Vector3(x, 0.955, -0.635), 0.011])
+		var last := Vector3(x, 0.955, -0.635)
+		for i in 7:                                            # a bow under the bundle
+			var a := PI * (0.02 + 0.80 * i / 6.0)
+			var p := Vector3(x, LIES.y - 0.118 * sin(a), LIES.z + 0.118 * cos(a))
+			r.append([last, p, 0.011])
+			last = p
+	var h := POT
+	r.append([Vector3(h.x, 0.955, 0), Vector3(h.x, h.y + 0.055, 0), 0.009])
+	var from := Vector3(h.x, h.y + 0.055, 0)
+	for i in 6:                                              # and one for the handle, open to the back
+		var a := PI * (0.5 + 1.25 * (i + 1) / 6.0)
+		var p := h + Vector3(cos(a) * 0.026, sin(a) * 0.026 + 0.028, 0)
+		r.append([from, p, 0.009])
+		from = p
+	var m := MeshInstance3D.new()
+	m.name = "Hooks"
+	m.mesh = Pieces.rods(r)
+	m.material_override = _iron
+	m.layers = 2
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cart.add_child(m)
+	_hooks = [m]
+	var peg := CylinderMesh.new()
+	peg.top_radius = 0.012
+	peg.bottom_radius = 0.015
+	peg.height = 0.11
+	peg.radial_segments = 7
+	var n := wood.put(cart, peg, PEG + Vector3(0, -0.006, 0.030), 0.9)
+	n.rotation.x = -PI * 0.44
+	_hooks.append(n)
+
+
+var _hooks: Array[Node3D] = []
 
 
 ## everything as it is in a camp nobody has left yet
@@ -133,17 +210,50 @@ func _begin() -> void:
 	s = START
 	v = 0.0
 	gait = 0
-	wedged = true
-	standing = 1
-	spread = 1.0
-	hung = true
-	_wedge = 1.0
-	_lift = 1.0
-	_pot_t = 1.0
-	_fold = 0.0
-	harness.jump(false)
+	shaft = 0.0
+	hitched = false
+	reins = false
+	coil_of = 0
+	wedge.lay("wheel")
+	harness.jump()
 	_off = 0.0
-	_pose = Transform3D()
+	_pose = OpenCart.PARKED
+	as_told(true)
+
+
+## The fire says how far one is with the first evening (journey/campfire.gd): the poles stand and the pot hangs, or both still lie beside the ring
+func as_told(at_first := false) -> void:
+	if cart == null or place != "camp" or journey.fire == null or journey.fire.packed:
+		return
+	if not at_first and stands() == (journey.fire.poles >= 1.0):
+		return
+	if journey.fire.poles >= 1.0:
+		_ever = true
+		poles.lay("stand")
+		poles.spread = 1.0
+		poles.open = 1.0
+		poles.global_transform = poles_at("stand")
+		pot.top = spot() + Vector3.UP * Tripod.PIVOT
+		pot.hang("chain")
+	else:
+		_ever = false
+		var f := Clearing.FIRE
+		poles.lay("")
+		poles.open = 0.0
+		_put_down(poles, Transform3D(Basis(Vector3.UP, 0.15) * Basis(Vector3.RIGHT, PI * 0.5), f + CampFire.LIES + Vector3(0, 0.03, -1.15)))
+		pot.hang("")
+		_put_down(pot, Transform3D(Basis(Vector3.UP, 0.5), Vector3(f.x + CampFire.STANDS.x, Clearing.high(Vector2(f.x + CampFire.STANDS.x, f.z + CampFire.STANDS.z)) + 0.01, f.z + CampFire.STANDS.z)))
+
+
+func _put_down(it: Item, at: Transform3D) -> void:
+	it.global_transform = at
+	it.home = at
+	it.hear(at, Vector3.ZERO)
+	it.reset_physics_interpolation()
+	it.quiet = 0.0
+
+
+var _ever := false               # the pot has hung over the fire here
 
 
 func _undress() -> void:
@@ -155,13 +265,22 @@ func _undress() -> void:
 	_tables(true)
 	var tripod := kitchen.get_node_or_null("Tripod") as Tripod
 	if tripod:
-		tripod.pot.rides = Callable()
+		pot.chain = tripod.get_node("Chain")
+		pot.chain.visible = true
+		pot.top = tripod.position + Vector3(0, Tripod.PIVOT, 0)
+		pot.comes_off(Callable())
+		for part: String in ["Poles", "Pole_Ends", "Heaps", "Lashing"]:
+			(tripod.get_node(part) as Node3D).visible = true
 	if is_instance_valid(horse):
 		_horse_home()
 		horse.reset_physics_interpolation()
-	for n: Node in [poles, _pot, _wedge_node, _bench, harness]:
+	kitchen.remove_item(FoldTripod.NUMBER)
+	kitchen.remove_item(TravelWedge.NUMBER)
+	for n: Node in [_bench, harness] + _hooks + _outlines.values():
 		if is_instance_valid(n):
 			n.queue_free()
+	_hooks.clear()
+	_outlines.clear()
 	cart = null
 	journey = null
 
@@ -171,11 +290,25 @@ func home() -> bool:
 	return place == "camp" and s <= START + 0.0005
 
 
+## the tripod stands, open
+func stands() -> bool:
+	return cart != null and poles.where == "stand" and poles.spread >= 1.0
+
+
+func wedged() -> bool:
+	return wedge.where == "wheel"
+
+
+## everything is on its hook: the horse comes
+func loaded() -> bool:
+	return poles.where == "cart" and pot.where == "cart" and wedge.where == "peg"
+
+
 ## the journey begins and ends without asking us
 func _look_up() -> bool:
-	if Journey.on and VillageLand.there():
+	if Journey.on:
 		var j := kitchen.get_node("Journey") as Journey
-		if cart != null and not is_instance_valid(cart) or cart != null and j.cart != cart:
+		if cart != null and not is_instance_valid(cart) or cart != null and (j.cart != cart or not is_instance_valid(poles) or not is_instance_valid(wedge)):
 			_undress()
 		if cart == null and j.cart and kitchen.get_node_or_null("Stable") and kitchen.get_node_or_null("Tripod"):
 			_dress()
@@ -186,8 +319,10 @@ func _look_up() -> bool:
 
 # ------------------------------------------------------------ the horse
 
-func _harness_at() -> Array:
-	var p := way.at(s + HORSE)
+func _harness_at(more := 0.0) -> Array:
+	if way == null:
+		return [OpenCart.PARKED * Vector3(HORSE + more, 0, 0), -PI / 2]
+	var p := way.at(s + HORSE + more)
 	return [Vector3(p.x, 0, p.y), _horse_yaw(s)]
 
 
@@ -199,34 +334,43 @@ func _horse_yaw(far: float) -> float:
 	return Horse.yaw_to(Vector3(d.x, 0, d.y))
 
 
-## it comes when the poles are on the cart, and goes back to its place when the kitchen stands again
+## It comes when all is on the cart, walks round it and steps back between the shafts. If it isn't needed after all it goes back to its place
 func _call_horse(come: bool) -> void:
 	var stable := kitchen.get_node("Stable") as Stable
+	var in_front := harnessed()
 	horse.led = Callable()
 	stable.goes(horse)
 	horse.pace = 2.4
-	var to := _harness_at()
 	if come:
+		var to := _harness_at(BACK)
+		_gap = BACK
 		horse.walk(COMES.map(func(p: Vector3) -> Vector3: return p + Vector3(0, 0, -0.17)) + [to[0]], to[1])
 	else:
 		var at := Places.at("horse")
 		var back := COMES.duplicate()
 		back.reverse()
-		horse.walk([Vector3(5.6, 0, 1.2), Vector3(4.6, 0, 2.6)] + back.slice(1) + [at.origin], at.basis.get_euler().y)
+		horse.walk(([Vector3(5.6, 0, -0.17), Vector3(6.1, 0, 0.9)] if in_front else []) + back + [at.origin], at.basis.get_euler().y)
 	_calls = 1 if come else -1
 
 
 var _calls := 0                  # it is on its way: 1 to the cart, -1 home
 
 
+## it stands between the shafts, or steps in there
 func harnessed() -> bool:
 	return horse != null and horse.led.is_valid()
 
 
-func _harness() -> void:
+## it stands there and waits for its harness
+func ready_for_it() -> bool:
+	return harnessed() and _gap <= 0.0
+
+
+func _harness(at_once := false) -> void:
 	(kitchen.get_node("Stable") as Stable).goes(horse)
-	var to := _harness_at()
-	if not harnessed():
+	if at_once:
+		_gap = 0.0
+		var to := _harness_at()
 		horse.stand_at(to[0], to[1])
 	horse.led = _lead
 	horse.pace = 1.25
@@ -241,54 +385,176 @@ func _horse_home() -> void:
 	horse.pace = 1.25
 	horse.remove_from_group("passes")
 	_calls = 0
+	_gap = 0.0
 	var at := Places.at("horse")
 	stable.goes(horse)
 	horse.stand_at(at.origin, at.basis.get_euler().y)
 	stable.stays(horse)
 
 
-func _mind_horse() -> void:
-	var wanted := standing == 0 or not home()
+func _mind_horse(dt: float) -> void:
+	var on_it := int(poles.where == "cart") + int(pot.where == "cart") + int(wedge.where == "peg")
+	var wanted := way != null and (on_it > 0 or hitched or not home())      # the first thing on the cart, and it sees that you are leaving: it is there when you are done
 	if wanted and not harnessed() and _calls != 1:
 		_call_horse(true)
 	elif not wanted and _calls != -1 and (harnessed() or _calls == 1):
 		_call_horse(false)
 	if _calls != 0 and not horse.walking():
 		if _calls == 1:
-			var to := _harness_at()
-			if horse.position.distance_to(Vector3(to[0].x, horse.position.y, to[0].z)) < 0.25:
-				horse.position = Vector3(to[0].x, horse.position.y, to[0].z)
-				horse.led = _lead
 			_harness()
-			Sfx.play("leather", _pose * Vector3(2.4, 0.9, 0), 0.8)
-			horse.shake()
 		else:
 			_horse_home()
+	if harnessed() and _gap > 0.0:
+		var was := _gap
+		_step_v = move_toward(_step_v, minf(STEPS_BACK, sqrt(2.0 * 0.35 * _gap) + 0.04), dt * 0.8)
+		_gap = maxf(0.0, _gap - _step_v * dt)
+		if _gap <= 0.0 and was > 0.0:
+			_step_v = 0.0
+			horse.nod()
+			Sfx.play("snort", horse.global_position + Vector3.UP * 1.4, 0.5)
 
 
-# ------------------------------------------------------------ poles and pot: here or over the fire
+var _step_v := 0.0
 
-func _mind_fire() -> void:
+
+# ------------------------------------------------------------ where poles, pot and wedge belong
+
+## The poles at one of their places. `where`: "cart" or "stand"
+func poles_at(where: String) -> Transform3D:
+	if where == "cart":
+		var back := poles.turn < 1.0                            # its top is to the back, or, if somebody brought it like that, to the front
+		return cart.global_transform * Transform3D(Basis(Vector3.BACK, PI * (0.5 if back else -0.5)) * Basis(Vector3.UP, 0.4), LIES * Vector3(1 if back else -1, 1, 1))
+	var turn := Basis(Vector3.UP, atan2(-_pose.basis.x.z, _pose.basis.x.x))      # as in the camp, so that the gap looks to the cart
+	return Transform3D(turn, spot() + Vector3.UP * FoldTripod.over(poles.open))
+
+
+func wedge_at(where: String) -> Transform3D:
+	if where == "peg":                                       # its handle up
+		var turned := Basis(Vector3.BACK, -PI * 0.5)
+		return cart.global_transform * Transform3D(turned, PEG - turned * (TravelWedge.HANDLE[1] * 0.94))
+	return _pose * Transform3D(Basis(), WEDGE)
+
+
+## the hook under the back board: seen from there the handle lies across the cart
+func pot_hook() -> Transform3D:
+	return cart.global_transform * Transform3D(Basis(Vector3.UP, PI * 0.5), POT)
+
+
+## how the pot hangs at one of its places. `turn`: as the hands bring it
+func pot_at(where: String, turn := 0.0) -> Transform3D:
+	if where == "cart":
+		var at := pot_hook()
+		return Transform3D(Basis(Vector3.UP, at.basis.get_euler().y + turn), at.origin - Vector3.UP * Hung.BAIL)
+	return Transform3D(Basis(Vector3.UP, turn), spot() + Vector3.UP * (Tripod.PIVOT - Hung.LONG))
+
+
+## may this one go there now?
+func fits_there(it: Item, where: String) -> bool:
+	if cart == null or moving or gait > 0:
+		return false
+	match [it.kind, where]:
+		["travel_poles", "stand"]:
+			return wedged() and stands_here()
+		["travel_poles", "cart"], ["cauldron", "cart"], ["travel_wedge", "wheel"], ["travel_wedge", "peg"]:
+			return true
+		["cauldron", "chain"]:
+			return stands()
+	return false
+
+
+func _may_lay(_who: int, id: int, where: String, _turn: float) -> bool:
+	var it := kitchen.thing(id)
+	return it != null and it.holders.is_empty() and fits_there(it, where)
+
+
+## it has come to its place, out of somebody's hands
+func _do_lay(_who: int, id: int, where: String, turn: float) -> void:
+	var it := kitchen.thing(id)
+	if cart == null or it == null or it.holders:
+		return
+	if it == pot:
+		pot.hang(where, turn)
+		pot.nudge(Vector2(0.10, 0.04))
+		pot._nod.speed = Vector2(0.30, 0.12)
+		Sfx.play("bail", it.global_position + Vector3.UP * 0.6, 1.0)
+		if where == "cart":
+			_tilt.speed += Vector2(-0.16, 0.0)                   # its weight pulls the back down
+			Sfx.play("creak", it.global_position + Vector3.UP * 0.7, 0.4)
+		elif home():
+			_ever = true
+	elif it == poles:
+		poles.lay(where, turn)
+		_spread_t = 0.0
+		if where == "cart":
+			_tilt.speed += Vector2(0.0, -0.18)
+			Sfx.play("wood_knock", it.global_transform * Vector3(0, 1.2, 0), 0.9, 0.85)
+			Sfx.play("wood", it.global_transform * Vector3(0, 0.6, 0), 0.6)
+	elif it == wedge:
+		wedge.lay(where)
+		if where == "wheel":
+			_tilt.speed += Vector2(0.45, 0.0)                    # it settles back onto it
+			Sfx.play("wood_knock", it.global_position, 1.1, 0.8)
+			Sfx.play("creak", _pose * Vector3(0, 0.7, 0), 0.5)
+		else:
+			Sfx.play("wood_knock", it.global_position, 0.6, 1.1)
+
+
+## What one carries has its outline wherever it may go. The poles have one over the first fire already, before anybody takes them
+func _outline() -> void:
+	var c := kitchen.my_cook()
+	var mine: Array = c.hands.map(func(h: Hand) -> Item: return h.held) if c else []
+	var things := {poles = poles, pot = pot, wedge = wedge}
+	var beat := 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.005)
+	_glass.set_shader_parameter("want", beat)
+	for key: Array in _outlines:
+		var m: MeshInstance3D = _outlines[key]
+		var it: Item = things[key[0]]
+		var first: bool = key[1] == "stand" and not _ever and it.where == "" and home()
+		m.visible = false
+		if it.where == key[1]:
+			_been[it] = key[1]
+		if not it in mine and not first or not fits_there(it, key[1]):
+			continue
+		match key[0]:
+			"poles":
+				m.global_transform = poles_at("cart") if key[1] == "cart" else Transform3D(poles_at("stand").basis, spot())
+			"pot":
+				m.global_transform = pot_at(key[1])
+			"wedge":
+				m.global_transform = wedge_at(key[1])
+		if _been.get(it, "") == key[1] and Vector2(m.global_position.x, m.global_position.z).distance_to(c.place) > 1.6:
+			_been.erase(it)
+		m.visible = _been.get(it, "") != key[1]
+
+
+# ------------------------------------------------------------ the fire
+
+func _mind_fire(dt: float) -> void:
 	var fire := journey.fire
 	if fire == null:
 		return
-	var away := not home() or standing == 0 or spread < 1.0 or not hung or _pot_t < 1.0 or poles.open < 1.0
-	if away != fire.packed and (away or fire.packed):
-		fire.pack_up(away)
-	poles.visible = away
-	var pot := (kitchen.get_node("Tripod") as Tripod).pot
-	pot.rides = _pot_place if away else Callable()
-	if away:                                                 # nothing runs over on the way
+	pot.top = poles.pivot()
+	var up_here := stands() and home() and poles.open >= 1.0
+	fire.gear(up_here, up_here and pot.where == "chain", _ever and not (up_here and pot.where == "chain"))
+	if pot.where != "chain":                                 # nothing runs over on the way
 		(kitchen.get_node("Liquids") as Liquids).calm(pot, 0.5)
+	# let go halfway, they go on by themselves: they are too heavy to stand like that
+	_spread_t += dt
+	if poles.where == "stand" and poles.spread < 1.0 and _spread_t > 0.5:
+		poles.spread = minf(1.0, poles.spread + dt * 2.2)
+		if poles.spread >= 1.0:
+			_feet_down()
 
 
-func _pot_place() -> Transform3D:
-	return _pot.global_transform
-
-
-## can the tripod be folded up? Not before there is one
+## can the tripod stand here? Not before there is a fire
 func stands_here() -> bool:
-	return journey != null and journey.fire != null and (journey.fire.up or journey.fire.packed)
+	return journey != null and journey.fire != null and (journey.fire.burns or not home())
+
+
+func _feet_down() -> void:
+	Sfx.play("thud", spot(), 1.0)
+	Sfx.play("rope", spot() + Vector3.UP * 1.9, 0.5)
+	pot._free.speed += Vector2(0.5, 0.2)
 
 
 ## nobody is here for soup, and nobody is coming to the cart
@@ -315,7 +581,7 @@ func _tables(back: bool) -> void:
 # ------------------------------------------------------------ driving
 
 func ready_to_go() -> bool:
-	return not wedged and standing == 0 and not hung and _lift <= 0.0 and _wedge <= 0.0 and harnessed() and place == "camp"
+	return way != null and loaded() and hitched and reins and ready_for_it() and place == "camp"
 
 
 func driver() -> int:
@@ -327,8 +593,8 @@ func driver() -> int:
 
 ## the horse: exactly where the way is
 func _lead(_dt: float) -> void:
-	var p := way.at(s + HORSE)
-	horse.speed = v
+	var p := way.at(s + HORSE + _gap)
+	horse.speed = v if _gap <= 0.0 else -_step_v
 	horse._turning = angle_difference(_horse_yaw(s), _horse_yaw(s + v * 0.2)) / 0.2 if v > 0.05 else 0.0
 	horse.yaw = _horse_yaw(s)
 	horse.position.x = p.x
@@ -340,12 +606,13 @@ func _process(dt: float) -> void:
 		return
 	if _fresh:                                                # the first time after the news: exactly as it was told
 		_fresh = false
-	else:
+	elif way:
 		_drive(dt)
-	_mind_horse()
-	_unfold(dt)
-	_mind_fire()
+	_mind_horse(dt)
+	_mind_shafts(dt)
 	_place_all(dt)
+	_mind_fire(dt)
+	_outline()
 	_look_after(dt)
 	_sounds(dt)
 	_stand_in_the_way()
@@ -444,87 +711,96 @@ func _do_rein(who: int, to: int) -> void:
 	gait = to
 
 
-# ------------------------------------------------------------ the two moves
+# ------------------------------------------------------------ shafts and reins
 
-func _may_wedge(_who: int, down: bool) -> bool:
-	return down != wedged and not moving and gait == 0
-
-
-func _do_wedge(_who: int, down: bool) -> void:
-	wedged = down
-	if down:
-		_tilt.speed += Vector2(0.55, 0.0)                       # it settles back onto it
-		Sfx.play("wood_knock", wedge_at(), 1.1, 0.8)
-		Sfx.play("creak", _pose * Vector3(0, 0.7, 0), 0.5)
-	else:
-		_tilt.speed += Vector2(-0.35, 0.0)
-		Sfx.play("scrape", wedge_at(), 0.6)
+func _may_lift(_who: int, _much: float) -> bool:
+	return ready_for_it() and not hitched
 
 
-func _may_stand(_who: int, up: int) -> bool:
-	return up != standing and not moving and stands_here() and (up == 0 and spread < 0.05 and not hung or up == 1 and wedged)
+## somebody lifts the shafts to the horse's collar
+func _do_lift(_who: int, much: float) -> void:
+	if not hitched and is_finite(much):
+		shaft = clampf(much, 0.0, 1.0)
+		_lifted = 0.0
 
 
-func _do_stand(_who: int, up: int) -> void:
-	standing = up
-	spread = 0.0
-	Sfx.play("wood", _pose * LIES, 0.7)
+func _may_hitch(_who: int, done: bool) -> bool:
+	return done != hitched and not moving and gait == 0 and (ready_for_it() if done else not loaded() or not reins)
+
+
+func _do_hitch(_who: int, done: bool) -> void:
+	hitched = done
+	if not done:
+		reins = false
+	shaft = 1.0
+	_lifted = 0.0
+	Sfx.play("leather", _pose * Vector3(OpenCart.HALF.x + 2.9, 1.1, 0), 0.9)
+	Sfx.play("chain", _pose * Vector3(OpenCart.HALF.x + 2.6, 1.0, 0), 0.8, 1.1)
+	if horse and done:
+		horse.shake()
+
+
+## nobody holds them: they sink to the ground
+func _mind_shafts(dt: float) -> void:
+	_lifted += dt
+	if hitched:
+		shaft = 1.0
+	elif shaft > 0.0 and _lifted > 0.30:
+		shaft = maxf(0.0, shaft - dt * 1.6)
+		if shaft == 0.0:
+			Sfx.play("wood_knock", _pose * Vector3(OpenCart.HALF.x + 2.9, 0.1, 0), 0.7, 0.8)
+	if hitched and not harnessed():                          # it isn't there any more
+		hitched = false
+	if coil_of and not kitchen.cooks.has(coil_of):
+		coil_of = 0
+
+
+func _may_reins(_who: int, back: bool) -> bool:
+	return back != reins and hitched and not moving
+
+
+func _may_coil(_who: int, takes: bool) -> bool:
+	return hitched and not reins and (coil_of == 0 if takes else true)
+
+
+func _do_coil(who: int, takes: bool) -> void:
+	coil_of = who if takes else 0
+	if takes:
+		Sfx.play("rope", harness.coil(), 0.7)
+
+
+## the reins fly from its collar to the bench
+func _do_reins(_who: int, back: bool) -> void:
+	reins = back
+	coil_of = 0
+	if back:
+		Sfx.play("whoosh", horse.global_position + Vector3.UP * 1.3, 0.35, 1.5)
+		Sfx.play("leather", _pose * Vector3(2.2, 1.2, 0), 0.6)
 
 
 func _may_open(_who: int, much: float) -> bool:
-	return standing == 1 and stands_here() and much >= 0.0 and much <= 1.0
+	return poles.where == "stand" and much >= 0.0 and much <= 1.0
 
 
 func _do_open(_who: int, much: float) -> void:
-	spread = much
-	hung = much >= 1.0
+	if poles.where != "stand" or not is_finite(much):
+		return
+	_spread_t = 0.0
+	if much >= 1.0 and poles.spread < 1.0:
+		_feet_down()
+	elif much < 1.0 and poles.spread >= 1.0:
+		Sfx.play("creak", spot() + Vector3.UP, 0.6)
+	poles.spread = clampf(much, 0.0, 1.0)
 
 
 # ------------------------------------------------------------ what one sees
 
+## where the tripod stands, on the ground
 func spot() -> Vector3:
+	if home():
+		return Clearing.FIRE
 	var p := _pose * APART
 	return Vector3(p.x, Clearing.high(Vector2(p.x, p.z)), p.z)
-
-
-func wedge_at() -> Vector3:
-	return _pose * WEDGE
-
-
-func _unfold(dt: float) -> void:
-	_wedge = move_toward(_wedge, float(wedged), dt / 0.42)
-	var road := standing == 0 or not home() and not wedged
-	var had := _fold
-	_fold = move_toward(_fold, float(road and _lift < 0.6), dt / 0.85)
-	if had > 0.0 and had < 1.0 and _fold in [0.0, 1.0]:
-		Sfx.play("wood_knock", _pose * Vector3(1.7, 0.9, 0), 0.8)
-	_lift = move_toward(_lift, float(standing), dt / CARRY)
-	var was := poles.open
-	var to := spread if standing == 1 and _lift >= 1.0 and (hung or _pot_t <= 0.0) and (spread >= poles.open or poles.chain <= 0.0) else poles.open
-	poles.open = lerpf(poles.open, to, 1.0 - exp(-14.0 * dt))
-	if absf(poles.open - to) < 0.004:
-		poles.open = to
-	if poles.open == 1.0 and was < 1.0:                       # the feet bite into the ground
-		Sfx.play("thud", spot(), 1.0)
-		Sfx.play("rope", spot() + Vector3.UP * 1.9, 0.5)
-	elif was == 1.0 and poles.open < 1.0:
-		Sfx.play("creak", spot() + Vector3.UP, 0.5)
-	var full := hung and poles.open >= 1.0
-	if full and poles.chain == 0.0:
-		Sfx.play("chain", spot() + Vector3.UP * 1.7, 0.9)
-	if full:
-		poles.chain = minf(1.0, poles.chain + dt / 0.55)
-	elif _pot_t <= 0.0:
-		if poles.chain == 1.0:
-			Sfx.play("chain", spot() + Vector3.UP * 1.5, 0.7, 1.1)
-		poles.chain = maxf(0.0, poles.chain - dt / 0.40)
-	var before := _pot_t
-	_pot_t = move_toward(_pot_t, 1.0 if full and poles.chain >= 1.0 else 0.0 if not hung else _pot_t, dt / 0.90)
-	if _pot_t == 1.0 and before < 1.0:                       # it hangs: twice to and fro, and it is still
-		poles.nudge(Vector2(0.62, 0.20))
-		Sfx.play("bail", poles.hook(), 1.0)
-	elif _pot_t == 0.0 and before > 0.0:
-		Sfx.play("copper", _pose * POT, 0.7)
 
 
 ## The land under the four wheels, front left first, as soft as the bed takes it: every bump is spread over almost three metres. Straight from the land the
@@ -550,6 +826,11 @@ func _ground(far: float) -> PackedFloat32Array:
 
 
 func _place_all(dt: float) -> void:
+	if way == null:
+		_pose = OpenCart.PARKED
+		_tables(true)
+		cart.reset_physics_interpolation()
+		return
 	var a := way.at(s + OpenCart.AXLES)
 	var b := way.at(s - OpenCart.AXLES)
 	var d := (a - b).normalized()
@@ -560,7 +841,7 @@ func _place_all(dt: float) -> void:
 	var part := _knock * (1.0 - exp(-7.0 * dt))               # a knock is spread too: it rocks, it doesn't jolt
 	_knock -= part
 	_tilt.speed += part
-	_tilt.follow(Vector2(0.012 if wedged else _push * 0.014, 0.0), dt)
+	_tilt.follow(Vector2(0.012 if wedged() else _push * 0.014, 0.0), dt)
 	var t: Vector2 = _tilt.now
 	var x := Vector3(d.x * OpenCart.AXLES * 2, up_front - up_back, d.y * OpenCart.AXLES * 2).normalized()
 	var z := Vector3(side.x * 2, (h[1] + h[3] - h[0] - h[2]) * 0.5, side.y * 2).normalized()
@@ -584,11 +865,6 @@ func _place_all(dt: float) -> void:
 		w.rotation.z = -(s - START) / OpenCart.WHEEL
 		var under := (cart.global_transform * Vector3(w.position.x, 0, w.position.z)).y
 		w.position.y = OpenCart.WHEEL + (0.0 if home() else clampf(Clearing.high(at[(i + 1) % 2 + (i / 2) * 2]) - under, -0.05, 0.05))
-	var fold := smoothstep(0.0, 1.0, _fold)
-	(cart.get_node("Side_l") as Node3D).rotation.x = -PI * 0.985 * (1.0 - fold)
-	_bench.position.x = lerpf(1.20, 2.12, fold)
-	_bench.visible = _fold > 0.0
-	(_bench.get_child(-1).get_child(0) as CollisionShape3D).disabled = _fold < 1.0
 	# whoever sits on it turns with it and looks where they looked
 	var yaw := atan2(-d.x, -d.y)
 	if dt > 0.0:
@@ -596,57 +872,23 @@ func _place_all(dt: float) -> void:
 		if c and seats.has(c.peer) and _mine(c):
 			c.yaw += angle_difference(_was_yaw, yaw)
 	_was_yaw = yaw
-	_place_wedge()
-	_place_poles()
-	_place_pot()
 	cart.reset_physics_interpolation()
-
-
-func _place_wedge() -> void:
-	var e := smoothstep(0.0, 1.0, _wedge)
-	var under := Transform3D(Basis(), WEDGE + Vector3(0, 0.10, 0))
-	var hangs := Transform3D(Basis(Vector3.BACK, 1.2), Vector3(-1.44, 0.55, -0.50))       # on its peg at the back board
-	var t := hangs.interpolate_with(under, e)
-	t.origin += Vector3(-0.22, 0.0, -0.14) * sin(PI * e)
-	_wedge_node.global_transform = _pose * t
-
-
-## from the cart to its place it goes in a bow, and turns upright on the way
-func _place_poles() -> void:
-	var lies := cart.global_transform * Transform3D(Basis(Vector3.BACK, -PI / 2), LIES - Vector3((FoldTripod.LONG + FoldTripod.PAST) / 2, 0, 0))
-	var turn := Basis(Vector3.UP, atan2(-_pose.basis.x.z, _pose.basis.x.x))      # as in the camp, so that the gap looks to the cart
-	var stands := Transform3D(turn, spot())
-	if _lift >= 1.0:
-		poles.global_transform = stands
-		return
-	if _lift <= 0.0:
-		poles.global_transform = lies
-		return
-	var e := smoothstep(0.0, 1.0, _lift)
-	var q := Quaternion(lies.basis.orthonormalized()).slerp(Quaternion(stands.basis.orthonormalized()), smoothstep(0.15, 0.85, _lift))
-	poles.global_transform = Transform3D(Basis(q), lies.origin.lerp(stands.origin, e) + Vector3.UP * 0.55 * sin(PI * e))
-
-
-func _place_pot() -> void:
-	var lies := cart.global_transform * Transform3D(Basis(), POT)
-	if _pot_t <= 0.0:
-		_pot.global_transform = lies
-		return
-	var end := poles.hook() - Vector3.UP * (Hung.LONG - (Tripod.CROSS - Tripod.PIVOT) - FoldTripod.CHAIN)
-	var e := smoothstep(0.0, 1.0, _pot_t)
-	var lean := poles.hook() - poles.to_global(Vector3(0, poles.high(), 0))
-	var hangs := Transform3D(Basis(Quaternion(Vector3.DOWN, lean.normalized())) if lean.length() > 0.1 else Basis(), end)
-	_pot.global_transform = Transform3D(lies.basis.orthonormalized().slerp(hangs.basis, e), lies.origin.lerp(hangs.origin, e) + Vector3.UP * 0.45 * sin(PI * clampf((e - 0.2) / 0.8, 0.0, 1.0)))      # low under the back board
 
 
 ## where a driver has the reins, or where they lie. `side`: 1 right
 func rein_end(side: float) -> Vector3:
+	var lies := cart.global_transform * rein_lies(side)
 	var c: Cook = kitchen.cooks.get(driver())
-	if c:
+	if c and _has_reins > 0.0:
 		var h := c.hands[0 if side > 0.0 else 1]
 		if h.held == null:
-			return h.shown.origin
-	return cart.global_transform * Vector3(2.28, BENCH + 0.02, 0.12 * side)      # on the bench
+			return lies.lerp(h.shown.origin, smoothstep(0.0, 0.25, _has_reins))
+	return lies
+
+
+## on the bench, seen from the cart
+static func rein_lies(side: float) -> Vector3:
+	return Vector3(2.20, BENCH + 0.02, SEAT[0][0].z + 0.13 * side)
 
 
 ## nobody walks through it, and as it comes it pushes you aside
@@ -660,7 +902,10 @@ func _stand_in_the_way() -> void:
 	if harnessed():
 		for x: float in [-0.55, 0.05, 0.60]:
 			_block(horse.global_transform * Vector3(0, 0, x), 0.46)
-	if standing == 1 and poles.open > 0.9 and not home():
+	else:                                                     # the bench at the front
+		for z: float in [-0.42, 0.0, 0.42]:
+			_block(_pose * Vector3(2.12, 0, z), 0.42)
+	if poles.where == "stand" and poles.open > 0.9 and not home():
 		for i in 3:
 			_block(poles.global_transform * (poles._legs[i].position), 0.16)
 	kitchen.blocks.append_array(_blocks)
@@ -721,7 +966,7 @@ func seat_place(who: int) -> Transform3D:
 
 
 func _may_sit(who: int, i: int) -> bool:
-	return i >= 0 and i < SEATS and (_fold > 0.5 or standing == 0) and not seats.values().has(i) and kitchen.cooks.has(who)
+	return i >= 0 and i < SEATS and (i < 2 or poles.where != "stand") and not seats.values().has(i) and kitchen.cooks.has(who)
 
 
 func _do_sit(who: int, i: int) -> void:
@@ -738,7 +983,6 @@ func _seat(who: int) -> void:
 	if c:
 		c.sits = seat_place.bind(who)
 		c.gets_out = Callable()
-		c.lap = rein_place if seats[who] == 0 else Callable()
 		_under(c, who)
 
 
@@ -777,11 +1021,33 @@ func _do_hop(who: int) -> void:
 			kitchen.flat._bend_was = c._bend
 
 
+## May these hands take the pot off its hook now? Only on a journey, with nothing in them, and not while somebody waits for soup
+static func comes_off(hands: FlatHands, what: Hung) -> bool:
+	var t := hands.cook.kitchen.get_node_or_null("Travel") as Travel
+	if t == null or t.cart == null or what != t.pot or hands.hand().held or hands.other().held or hands.cook.sits.is_valid():
+		return false
+	if t.home() and not t.nobody_eats():
+		var main := t.kitchen.get_parent()
+		if "hud" in main and main.hud:
+			main.hud.toast("Somebody is still waiting for soup.", 4.0)
+		return false
+	return true
+
+
+## how far the look of these hands passes the line from `a` to `b`, metres
+static func off(hands: FlatHands, a: Vector3, b: Vector3) -> float:
+	var from := hands.cook.camera.project_ray_origin(hands.at)
+	var p := Geometry3D.get_closest_points_between_segments(from, from + hands.cook.camera.project_ray_normal(hands.at) * 5.0, a, b)
+	return p[0].distance_to(p[1])
+
+
 func _mine(c: Cook) -> bool:
 	return c.sits.is_valid() and c.sits.get_object() == self
 
 
 func _look_after(dt: float) -> void:
+	var drives: bool = driver() != 0 and reins and _come.has(driver()) and _come[driver()].t > DOWN * 0.7
+	_has_reins = move_toward(_has_reins, float(drives), dt / (0.75 if drives else 0.35))
 	for who: int in seats.keys():
 		var c: Cook = kitchen.cooks.get(who)
 		if c == null:
@@ -795,6 +1061,7 @@ func _look_after(dt: float) -> void:
 			if c.local:
 				act("hop", [])
 			continue
+		c.lap = rein_place if seats[who] == 0 and reins else Callable()
 		_under(c, who)
 		var n: Dictionary = _come[who]
 		n.t += dt
@@ -807,11 +1074,14 @@ func _look_after(dt: float) -> void:
 			c.gets_out = func() -> void: act("hop", [])
 
 
-## where the driver's hand has the reins, in the world. `side`: 1 right
+## Where the driver's hand has the reins, in the world. First it goes down to the bench and picks them up. `side`: 1 right
 func rein_place(side: float) -> Transform3D:
 	var t := seat_at(0)
-	var up := sin(PI * minf(1.0, _flick)) * 0.13
-	return t * Transform3D(Basis(Vector3.UP, side * 0.25) * Basis(Vector3.BACK, -side * 1.1), Vector3(side * 0.15, 0.46 + up, -0.40 - up * 0.4))
+	var up := sin(PI * minf(1.0, _flick)) * 0.07
+	var turned := Basis(Vector3.UP, side * 0.22) * Basis(Vector3.BACK, -side * 1.05)
+	var drives := Transform3D(turned, Vector3(side * 0.15, 0.585 + up, -0.53 - up * 0.4))
+	var picks := Transform3D(turned, Vector3(side * 0.13, 0.055, -0.08))
+	return t * picks.interpolate_with(drives, smoothstep(0.25, 1.0, _has_reins))
 
 
 func _everybody_down() -> void:
@@ -834,11 +1104,14 @@ func _exit_tree() -> void:
 
 
 func pack() -> Dictionary:
-	return {seats = seats.duplicate(), s = s, v = v, gait = gait, place = place, wedged = wedged, standing = standing, spread = spread, hung = hung}
+	if cart == null:
+		return {}
+	return {seats = seats.duplicate(), s = s, v = v, gait = gait, place = place, shaft = shaft, hitched = hitched, reins = reins, ever = _ever, here = harnessed() and _gap <= 0.0, calls = _calls,
+		gear = {poles = [poles.where, poles.turn, poles.spread], pot = [pot.where, pot.turn], wedge = [wedge.where, 0.0]}}
 
 
 func unpack(w: Dictionary) -> void:
-	if not _look_up() or not w.has("seats"):
+	if not _look_up() or not w.has("seats") or not w.has("gear"):
 		return
 	for who: int in seats.keys():
 		if w.seats.get(who, -1) != seats[who]:
@@ -849,19 +1122,28 @@ func unpack(w: Dictionary) -> void:
 			if kitchen.cooks.has(who):
 				_come[who] = {t = DOWN, from = kitchen.cooks[who].head, knocked = true}
 				_seat(who)
-	for k: String in ["s", "v", "gait", "place", "wedged", "standing", "spread", "hung"]:
+	for k: String in ["s", "v", "gait", "place", "shaft", "hitched", "reins"]:
 		set(k, w[k])
+	_ever = w.ever
 	_off = 0.0
-	_wedge = float(wedged)
-	_lift = float(standing)
-	poles.open = spread
-	poles.chain = float(hung)
-	_pot_t = float(hung)
-	_fold = float(standing == 0 or not home() and not wedged)
 	_fresh = true
 	_late = not home() and not journey.rolls()
-	if standing == 0 or not home():
-		_harness()
-		harness.jump(true)
-	elif harnessed() or _calls:
+	for what: String in w.gear:
+		var it: Item = {poles = poles, pot = pot, wedge = wedge}.get(what)
+		var to: Array = w.gear[what]
+		if it == null or it.holders:
+			continue
+		if it == pot:
+			pot.hang(to[0], to[1])
+		else:
+			it.call("lay", to[0], to[1])
+	if w.gear.has("poles") and poles.where == "stand":
+		poles.spread = w.gear.poles[2]
+	poles.open = poles.spread
+	coil_of = 0
+	if hitched or not home() or w.here:
+		if not ready_for_it():
+			_harness(true)
+	elif harnessed() and w.calls != 1:                       # on its way there it is left alone: it walks by itself for everybody
 		_horse_home()
+	harness.jump()

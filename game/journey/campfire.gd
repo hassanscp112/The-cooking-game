@@ -7,7 +7,7 @@ extends Node3D
 ##   the stones close to a ring without a gap: any of them fits beside any other, see tools/art/fireplace.py
 ##   the leaves come first, wood leans on them. A stone may come at any time
 ##   a flint in each hand, three strikes over the leaves: they smoulder, and the flame grows from there
-##   the bundle of poles opens into the tripod, and the pot goes up on its chain
+##   the bundle of poles and the pot lie beside it: one carries them over the fire oneself, see travel/travel.gd
 ## What has happened is told through journey.gd, this is what it is and how it looks. Until the wood burns the place has no fire at all.
 
 const KINDS := ["stone", "leaf", "stick", "log"]
@@ -26,7 +26,6 @@ const LIE := {
 }
 const LIES := Vector3(1.55, 0.09, -0.75)     # the bundle of poles beside the ring, seen from the fire
 const STANDS := Vector3(-1.35, 0.0, -0.70)   # and the pot
-const AWAY := 40.0                           # so deep under the ground the real pot waits until it hangs
 const HITS := 0.38                           # what one good strike brings
 const CATCH := 2.6                           # seconds from the last spark to the first flames
 const GROWS := 4.5                           # and from there to a good fire
@@ -36,7 +35,7 @@ var filled := PackedByteArray()              # by slot, eleven stones, three hea
 var glow := 0.0                              # 0..1: how well the leaves have caught
 var blown := 0.0                             # 0..1: and how much of it has become a flame
 var burns := false
-var poles := 0.0                             # 0: a bundle on the ground, 1: the tripod
+var poles := 0.0                             # 1: the tripod stands here, 0: it is a bundle, wherever that is
 var up := false                              # the pot hangs
 var packed := false                          # poles and pot are with the cart, see travel/travel.gd: nothing of them is here
 
@@ -46,12 +45,6 @@ var _aimed := -1                             # the gap somebody is about to fill
 var _covered := false                         # and the piece is already in it
 var _aimed_at := 0                           # and in which picture that was said
 var _age := 99.0                             # seconds since the flames came up
-var _ghosts := Node3D.new()                  # the tripod that isn't there yet
-var _bundle: StaticBody3D
-var _rods: Array[MeshInstance3D] = []
-var _pot := MeshInstance3D.new()
-var _pot_t := 0.0
-var _poles_now := 0.0
 var _blaze := 0.0
 var _flying: Array[Dictionary] = []
 var _sparks: Array[Dictionary] = []
@@ -175,36 +168,6 @@ func _ready() -> void:
 		add_child(m)
 		_slots.append(m)
 		_wears.append(-1)
-	add_child(_ghosts)
-	_bundle = StaticBody3D.new()
-	_bundle.name = "Bundle"
-	_bundle.collision_layer = 1
-	_bundle.collision_mask = 0
-	_bundle.set_meta("poles", true)
-	var bc := CollisionShape3D.new()
-	var bs := BoxShape3D.new()
-	bs.size = Vector3(0.34, 0.30, 2.3)
-	bc.shape = bs
-	_bundle.add_child(bc)
-	add_child(_bundle)
-	for i in 3:
-		var q := Grey.new()
-		q.rod(Vector3.ZERO, Vector3(0, 2.36, 0), 0.044, 0.33 + 0.03 * i, 7, 0.032)
-		if i == 0:
-			q.rod(Vector3(0, 1.94, 0), Vector3(0, 2.08, 0), 0.075, 0.52, 7)       # the rope round them
-		_rods.append(q.show_on(self, "Pole_%d" % i))
-	for i in 4:
-		var m := MeshInstance3D.new()
-		m.mesh = _rods[i].mesh if i < 3 else ((_tripod().pot.skin as MeshInstance3D).mesh as Mesh)
-		m.transform = _pole(i, 1.0) if i < 3 else Transform3D(Basis(), Vector3(0, Tripod.PIVOT - Hung.LONG, 0))
-		m.material_override = Grey.ghost()
-		m.layers = 2
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_ghosts.add_child(m)
-	_pot.mesh = (_tripod().pot.skin as MeshInstance3D).mesh
-	_pot.material_override = (_tripod().pot.skin as MeshInstance3D).material_override
-	_pot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_pot)
 	_spark_mesh.multimesh = MultiMesh.new()
 	_spark_mesh.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	_spark_mesh.multimesh.use_colors = true
@@ -249,7 +212,7 @@ func _put_away() -> void:
 			if String(n.name).begins_with("Camp_"):
 				_hid.append([n, "burns"])
 	var t := _tripod()
-	_hid.append([t, "up"])
+	_hid.append([t, "stands"])
 	for c: CollisionShape3D in t.find_children("*", "CollisionShape3D", true, false):
 		_asleep.append(c)
 	for i in 3:
@@ -261,7 +224,8 @@ func _put_away() -> void:
 func leave() -> void:
 	burns = true
 	up = true
-	_hang()
+	poles = 1.0
+	_solid()
 	_show()
 	if _logs:
 		_logs.mesh = _logs_was
@@ -333,10 +297,6 @@ func complete() -> bool:
 
 func can_strike() -> bool:
 	return complete() and not burns
-
-
-func can_open() -> bool:
-	return burns and not up and not packed
 
 
 ## is this place in the ring, or right beside it?
@@ -505,15 +465,13 @@ func _dust(at: Vector3, many: int, fast: float) -> void:
 		_sparks.append({p = at + Vector3(cos(a) * 0.08, 0.02, sin(a) * 0.08), v = Vector3(cos(a), randf_range(0.5, 1.3), sin(a)) * fast * randf_range(0.5, 1.0), t = randf_range(0.2, 0.45), s = randf_range(0.012, 0.024), g = 4.0, c = Color(0.30, 0.24, 0.17)})
 
 
-func open(much: float) -> void:
-	poles = clampf(maxf(poles, much), 0.0, 1.0)
-
-
-## the tripod goes with the cart, or comes back from it and stands
-func pack_up(away: bool) -> void:
+## Where poles and pot are, travel/travel.gd says in every picture: `stands` here over the fire, the pot `hangs` there, or both are `away` with the cart
+func gear(stands: bool, hangs: bool, away: bool) -> void:
 	packed = away
-	poles = 0.0 if away else 1.0
-	at_once()
+	up = hangs
+	if stands != (poles >= 1.0) or stands != _firm:
+		poles = float(stands)
+		_solid()
 
 
 # ------------------------------------------------------------ how it looks
@@ -524,8 +482,6 @@ func at_once() -> void:
 		f.node.queue_free()
 	_flying.clear()
 	_age = 99.0
-	_poles_now = poles
-	_pot_t = 1.0 if poles >= 1.0 else 0.0
 	up = poles >= 1.0
 	var h := _hearth()
 	h.cold = not burns
@@ -535,28 +491,32 @@ func at_once() -> void:
 		if complete():
 			_give_wood()
 		h._build()
-	_hang()
+	_solid()
 	_show()
+	var t := journey.kitchen.get_node_or_null("Travel") as Travel
+	if t:
+		t.as_told()
 
 
-## the real pot, with its soup, its chain and its ladle, waits far below until it can hang here
-func _hang() -> void:
-	var t := _tripod()
-	t.pot.top = t.position + Vector3(0, Tripod.PIVOT - (0.0 if up else AWAY), 0)
-	t.pot.global_transform = t.pot.hanging(Vector2.ZERO)
+var _firm := false
+
+
+## where poles stand nobody walks through
+func _solid() -> void:
+	_firm = poles >= 1.0
 	for c in _asleep:
 		if is_instance_valid(c):
-			c.disabled = not up
+			c.disabled = not _firm
 	for b in _blocks:
 		journey.kitchen.blocks.erase(b)
-	if up:
+	if _firm:
 		journey.kitchen.blocks.append_array(_blocks)
 
 
 func _show() -> void:
 	for n: Array in _hid:
 		if is_instance_valid(n[0]):
-			n[0].visible = up if n[1] == "up" else burns or n[1] == "glows" and glow > 0.0
+			n[0].visible = _firm if n[1] == "stands" else burns or n[1] == "glows" and glow > 0.0
 	var mine := []
 	var cook: Cook = journey.kitchen.my_cook()
 	for hand in cook.hands if cook else []:
@@ -589,11 +549,6 @@ func _show() -> void:
 		elif kind == "leaf":
 			t.basis = t.basis * Basis.from_scale(Vector3(1.0, 1.0 - 0.85 * ash, 1.0))
 		m.transform = t
-	_ghosts.visible = burns and _poles_now <= 0.05 and not up and not packed
-	_bundle.get_child(0).disabled = up or packed
-	for m in _rods:
-		m.visible = not up and not packed
-	_pot.visible = not up and not packed
 
 
 func _process(dt: float) -> void:
@@ -605,51 +560,11 @@ func _process(dt: float) -> void:
 		blown = minf(1.0, blown + dt / CATCH)
 		if blown >= 1.0:
 			light(false)
-	if not up and not packed:
-		var was := _poles_now
-		_poles_now = move_toward(_poles_now, poles, dt * maxf(0.4, absf(poles - _poles_now) * 9.0))
-		if _poles_now >= 1.0 and was < 1.0:
-			Sfx.play("thud", global_position, 1.0)
-			Sfx.play("rope", global_position + Vector3.UP * 1.9, 0.6)
-			Sfx.play("chain", global_position + Vector3.UP * 1.6, 0.8)
-		if _poles_now >= 1.0:
-			_pot_t += dt / 0.85
-			if _pot_t >= 1.0:
-				up = true
-				_hang()
-				_tripod().pot.nudge(Vector2(0.10, 0.05))
-				Sfx.play("bail", global_position + Vector3.UP * 0.9, 1.0)
-	_place_poles()
 	_blaze = maxf(0.0, _blaze - dt / 0.5)
 	var t := Time.get_ticks_msec() * 0.001
 	_light.light_energy = (0.35 * glow + 1.1 * blown) * (0.8 + 0.2 * sin(t * 9.0)) if not burns else 1.6 * maxf(0.0, 1.0 - _age / GROWS)
 	_light.light_energy += 0.8 * _blaze
 	_show()
-
-
-## 0: they lie beside the ring. Up to a third they come over it, still closed; then they open, and their feet come down
-func _place_poles() -> void:
-	var e := _poles_now
-	var lift := smoothstep(0.0, 0.34, e)
-	var wide := smoothstep(0.34, 1.0, e)
-	var mid := Vector3(LIES.x, LIES.y, LIES.z).lerp(Vector3(0, 0.42 * (1.0 - wide), 0), lift)
-	mid.y += 0.35 * sin(PI * lift)
-	var lean := Basis(Vector3.RIGHT, PI * 0.5 * (1.0 - lift))
-	var start := Vector3(0, 0, -1.15) * (1.0 - lift)
-	for i in 3:
-		_rods[i].transform = Transform3D(lean, mid + start) * _pole(i, wide)
-	_bundle.transform = Transform3D(lean * Basis(Vector3.RIGHT, PI * 0.5), mid + start + lean * Vector3(0, 1.15, 0))
-	var k := smoothstep(0.0, 1.0, clampf(_pot_t, 0.0, 1.0))
-	_pot.position = STANDS.lerp(Vector3(0, Tripod.PIVOT - Hung.LONG, 0), k) + Vector3.UP * 0.35 * sin(PI * k)
-
-
-func _pole(i: int, wide: float) -> Transform3D:
-	var a := deg_to_rad(Tripod.TURN[i])
-	var foot := Vector3(sin(a), 0, -cos(a)) * lerpf(0.065, Tripod.FOOT, wide)
-	var top := Vector3(0, Tripod.CROSS + 0.12 * (1.0 - wide), 0) + Vector3(cos(a), 0, sin(a)) * lerpf(0.02, Tripod.PASS, wide)
-	var y := (top - foot).normalized()
-	var x := y.cross(Vector3.FORWARD).normalized()
-	return Transform3D(Basis(x, y, x.cross(y)), foot)
 
 
 ## `to` says every frame where it goes, `then` what happens when it is there

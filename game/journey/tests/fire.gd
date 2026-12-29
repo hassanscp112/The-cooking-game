@@ -45,6 +45,15 @@ func drag(by: Vector2, secs: float) -> void:
 		f.drag += by * get_process_delta_time() / secs
 
 
+## a short click, and what it starts comes to its end
+func press() -> void:
+	f.grip = true
+	await wait(0.05)
+	f.grip = false
+	await wait(0.1)
+	await calm()
+
+
 func calm() -> void:
 	await until(func() -> bool: return f.state in [FlatHands.FREE, FlatHands.CARRY], 4.0)
 	await wait(0.2)
@@ -111,7 +120,8 @@ func _cold() -> void:
 	h = j.fire._hearth()
 	await wait(1.0)
 	check("nothing burns", not Journey.warm() and h.flame == 0.0 and Clearing.fire_power() == 0.0 and Clearing.fire_glow() == 0.0)
-	check("no wood, no pot, no tripod", h.wood.is_empty() and not k.get_node("Tripod").visible and k.of("cauldron")[0].global_position.y < -20.0)
+	var t := k.get_node("Travel") as Travel
+	check("no wood, no tripod, the poles and the pot lie beside it", h.wood.is_empty() and not t.stands() and t.poles.where == "" and t.pot.where == "" and t.pot.global_position.distance_to(j.fire.global_position) < 2.0 and t.poles.global_position.distance_to(j.fire.global_position) < 2.6, [t.poles.global_position, t.pot.global_position])
 	check("the ladle lies on the cart", absf(thing("ladle").global_position.y - 1.08) < 0.12, thing("ladle").global_position)
 	check("nobody lays wood without a ring", not h.takes(CampFire.timbers()[0]) and h.closed)
 	await wait(6.0)
@@ -293,21 +303,32 @@ func _strike() -> void:
 	check("the wood carries it", h.wood.all(func(b: Hearth.Burning) -> bool: return b.lit > 0.0) and Clearing.fire_power() > 0.3)
 
 
+## poles and pot lie beside the fire: over it they go by hand, one after the other
 func _tripod() -> void:
-	var b := j.fire._bundle.global_position
-	await at(b, Vector2(b.x + 0.2, b.z - 1.1))
-	await wait(0.3)
-	check("the poles can be opened", job() == "journey_poles.gd", job())
-	f.grip = true
-	await wait(0.3)
-	await drag(Vector2(0.35, 0), 0.4)
-	await wait(0.2)
+	var t := k.get_node("Travel") as Travel
+	var ground := Vector3(0.6, 0.0, -3.6)
+	for i in 2:                                              # the flints first
+		await at(ground + Vector3(0.25 * i, 0, 0), Vector2(0.6, -2.7))
+		await press()
+	check("the hands are free", f.hand().held == null and f.other().held == null, f.state)
+	var lies := t.poles.global_transform * Vector3(0, 1.1, 0)
+	await at(lies, Vector2(lies.x + 0.75, lies.z + 0.2))
+	await press()
+	check("the poles are in both hands", f.hand().held == t.poles and f.other().held == t.poles, [job(), f.state])
 	await shot("12_poles")
-	await drag(Vector2(0.7, 0), 0.6)
-	f.grip = false
-	await wait(0.45)
-	await shot("13_pot_goes_up")
-	await wait(1.5)
+	await at(j.fire.global_position + Vector3.UP * 1.0, Vector2(0.0, -4.1))
+	await wait(0.4)
+	await shot("12b_over_the_fire")
+	await press()
+	check("the poles stand", t.stands(), [t.poles.where, t.poles.spread])
+	lies = t.pot.global_transform * Vector3(0, 0.45, 0)
+	await at(lies, Vector2(lies.x - 0.45, lies.z + 0.75))
+	await press()
+	check("the pot is in the hand", f.hand().held == t.pot, [job(), f.state])
+	await shot("13_pot_in_hand")
+	await at(j.fire.global_position + Vector3.UP * 0.75, Vector2(0.3, -4.3))
+	await wait(0.4)
+	await press()
 	await calm()
 	var pot: Item = k.of("cauldron")[0]
 	check("the tripod stands, and the pot hangs", j.fire.up and k.get_node("Tripod").visible and pot.global_position.y > 0.4 and pot.global_position.distance_to(j.fire.global_position) < 1.6, pot.global_position)
