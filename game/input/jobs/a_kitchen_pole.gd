@@ -91,8 +91,8 @@ func _hand_at(h: Hand) -> Transform3D:
 	_was[h.number] = h.aim
 	var p := _pole()
 	var in_ := smoothstep(0.18, 1.0, _k)
-	var ahead := h.side * (1.0 if _i else -1.0) > 0.0          # the hand on the side of the pole is the one in front
-	return h.clasp(p * Vector3(KitchenComes.OUT - (lerpf(0.42, 0.20, in_) if ahead else lerpf(0.12, 0.05, in_)), 0.0, 0.0), p.basis.x.normalized(), 0.032)
+	var ahead := h.side * (1.0 if _i else -1.0) < 0.0          # the hand away from the pole is the one in front, or the arms cross
+	return h.clasp(p * Vector3(KitchenComes.OUT - (lerpf(0.38, 0.20, in_) if ahead else lerpf(0.12, 0.05, in_)), 0.0, 0.0), p.basis.x.normalized(), 0.032)
 
 
 func pace() -> float:
