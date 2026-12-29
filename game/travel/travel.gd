@@ -271,10 +271,11 @@ func _undress() -> void:
 	_tables(true)
 	var tripod := kitchen.get_node_or_null("Tripod") as Tripod
 	if tripod:
-		pot.chain = tripod.get_node("Chain")
-		pot.chain.visible = true
-		pot.top = tripod.position + Vector3(0, Tripod.PIVOT, 0)
-		pot.comes_off(Callable())
+		if is_instance_valid(pot):
+			pot.chain = tripod.get_node("Chain")
+			pot.chain.visible = true
+			pot.top = tripod.position + Vector3(0, Tripod.PIVOT, 0)
+			pot.comes_off(Callable())
 		for part: String in ["Poles", "Pole_Ends", "Heaps", "Lashing"]:
 			(tripod.get_node(part) as Node3D).visible = true
 	if is_instance_valid(horse):
@@ -314,13 +315,19 @@ func loaded() -> bool:
 func _look_up() -> bool:
 	if Journey.on:
 		var j := kitchen.get_node("Journey") as Journey
-		if cart != null and not is_instance_valid(cart) or cart != null and (j.cart != cart or not is_instance_valid(poles) or not is_instance_valid(wedge)):
+		if cart != null and not is_instance_valid(cart) or cart != null and (j.cart != cart or not is_instance_valid(poles) or not is_instance_valid(wedge) or not is_instance_valid(pot)):
 			_undress()
-		if cart == null and j.cart and kitchen.get_node_or_null("Stable") and kitchen.get_node_or_null("Tripod"):
+		if cart == null and j.cart and kitchen.get_node_or_null("Stable") and _the_pot():
 			_dress()
 	elif cart != null:
 		_undress()
 	return cart != null
+
+
+## the one that hangs over the fire, or null. Never as a Hung: one that has been taken away is no Hung any more
+func _the_pot() -> Variant:
+	var t := kitchen.get_node_or_null("Tripod") as Tripod
+	return t.pot if t and is_instance_valid(t.pot) else null
 
 
 # ------------------------------------------------------------ the horse

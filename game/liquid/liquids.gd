@@ -10,6 +10,7 @@ const START := {pot = [{water = 6400.0}, 86.0], pot_2 = [{water = 6400.0}, 86.0]
 	cauldron = [{"broth": 17000.0, "~salt": 136.0, "#carrot": 40, "#potato": 44, "#meat": 38, "#green": 32}, 97.0], jug = [{cream = 3060.0}, 18.0], jug_2 = [{water = 3060.0}, 14.0]}
 const LOOK := {pot = Vector3(0.23, 0.085, 0.035), cauldron = Vector3(0.055, 0.045, 0.04), bowl = Vector3(0.16, 0.10, 0.06), jug = Vector3(0.045, 0.095, 0.060), ladle = Vector3(0.10, 0.06, 0.03), bucket = Vector3(0.25, 0.115, 0.048)}
 const MOST := {ladle = 230.0, bowl = 300.0, jug = 330.0, pot = 900.0, cauldron = 1200.0, bucket = 1100.0}      # millilitres a second
+const BUCKET := 39804            # the number of the water bucket, the same for everybody; nobody else gives it away
 const TELL := 0.1
 const NAP := 0.25
 const JUICE := 260.0             # millilitres of colour in a kilo of food
@@ -118,7 +119,7 @@ func _ready() -> void:
 	drops.into = func(p: Vector3) -> Dictionary: return under(p, null)
 	drops.hit = _drop_in
 	var b := Bucket.new()
-	b.setup("bucket", kitchen.new_id() if kitchen.by_id.has(kitchen.items.size()) else kitchen.items.size(), _bucket_place(), kitchen)
+	b.setup("bucket", BUCKET, _bucket_place(), kitchen)
 	kitchen.add_item(b)
 	kitchen.child_entered_tree.connect(_new_piece)
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF

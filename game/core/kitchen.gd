@@ -1195,7 +1195,7 @@ func become(w: Dictionary) -> void:
 	for n in w.items:
 		there[n[0]] = true
 	for it in items.duplicate():
-		if not there.has(it.id) and not it.card.has("hangs"):    # the pot on its chain belongs to the place
+		if not there.has(it.id) and not it.card.has("hangs") and not it is Hung:    # the pot on its chain belongs to the place, also when a journey took it off
 			remove_item(it.id)
 	for n in w.items:
 		var it := thing(n[0])

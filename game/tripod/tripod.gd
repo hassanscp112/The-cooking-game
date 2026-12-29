@@ -4,6 +4,7 @@ extends Node3D
 ## The place owns the fire (world/clearing.gd), the liquids fill the pot (liquid/liquids.gd); this is what stands and hangs there.
 
 const MODEL := "res://tripod/tripod.glb"
+const POT := 39803               # its number, the same for everybody; nobody else gives it away
 const PIVOT := 1.93              # the same numbers as in tools/art/tripod.py
 const CROSS := 2.0
 const FOOT := 1.05
@@ -54,7 +55,7 @@ func _ready() -> void:
 	_fire = night.fire if night else null
 	_solid()
 	pot.top = position + Vector3(0, PIVOT, 0)
-	pot.setup("cauldron", kitchen.new_id() if kitchen.by_id.has(kitchen.items.size()) else kitchen.items.size(), pot.hanging(Vector2.ZERO), kitchen)
+	pot.setup("cauldron", POT, pot.hanging(Vector2.ZERO), kitchen)
 	kitchen.add_item(pot)
 	var metal := iron()
 	pot.skin.material_override = metal
@@ -104,6 +105,8 @@ func _solid() -> void:
 
 
 func _process(_dt: float) -> void:
+	if not is_instance_valid(pot):                           # nobody takes it away, but if it ever is gone the rest goes on
+		return
 	_shine.light_energy = (_fire.light_energy if _fire else 2.0) * (0.55 + 0.5 * Hung.heat(pot.lift))
 	_shine.position.y = 1.35 + pot.lift
 
@@ -111,10 +114,11 @@ func _process(_dt: float) -> void:
 ## how hot it is under a vessel, 0 to 1
 func heat_under(v: Item) -> float:
 	var p := v.global_position - position
-	if v == pot and pot.where == "chain":
+	if is_instance_valid(pot) and v == pot and pot.where == "chain":
 		return Clearing.fire_power() * Hung.heat(pot.lift) if pot.top.distance_to(position) < 3.0 else 0.0      # on a journey it may hang somewhere else
 	return Clearing.fire_power() * smoothstep(1.3, 0.7, p.y) if Vector2(p.x, p.z).length() < 0.45 else 0.0
 
 
 func tidy() -> void:
-	pot.calm()
+	if is_instance_valid(pot):
+		pot.calm()
