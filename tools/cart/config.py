@@ -59,20 +59,19 @@ LONG = dict(
     knee_y=0.19, king_foot=0.18,
     cross_x=(-0.74, 0.535), beam_x=1.80, lamp_x=1.02, corner_x=1.90, sink=0.87,
 )
-# THIN is the one in the game: as long as the wide cart, 1.00 m deep, with the stout parts of LONG. No deeper than 1.10: up to there every spot is within
-# a light lean of its nearest side in VR.
-# Limits: on the road, with posts and roof sunk and the flags out, at most 2.38 m high, its roof 5.5 x 2.0 m (the village's roofed bridge);
+# THIN is the one in the game: as long as the wide cart and 1.20 m deep, Hassan's pick on 2026-12-29, with the stout parts of LONG. In VR the middle needs a far lean.
+# Limits: on the road, with posts and roof sunk and the flags out, at most 2.38 m high and 5.5 m long (the village's roofed bridge);
 # nothing under 1.95 m within half a metre of the cook's edge.
 THIN = dict(
-    counter_y=0.50, counter_th=0.085, rail_front=0.14, bay_boards=4,
-    body_x=1.47, body_y=0.295, body_z0=0.28, mid_y=0.44, stud_l=-0.585, stud_r=0.40,
-    big_r=0.41, big_x=0.96, small_r=0.33, small_x=-1.04, wheel_y=0.383, wheel_w=0.100, hub=0.085, axle_out=0.018, felloe=0.170, spoke=1.22,
-    guard_y0=0.300, guard_y1=0.490,
-    post_x=1.55, post_y=0.395, post_w=0.145, post_top=2.53,
-    roof_x=2.15, roof_y=0.87, ridge_x=0.95, eave_z=2.31, ridge_z=3.05,
-    end_boards=5, floor_boards=4, drawer=0.42,
-    end_bracket=0.18, handle_y=0.22, handle_tip=0.285, handle_bar=0.32,
-    knee_y=0.28, king_foot=0.23,
+    counter_y=0.60, counter_th=0.085, rail_front=0.17, bay_boards=5,
+    body_x=1.47, body_y=0.385, body_z0=0.28, mid_y=0.54, stud_l=-0.585, stud_r=0.40,
+    big_r=0.41, big_x=0.96, small_r=0.33, small_x=-1.04, wheel_y=0.483, wheel_w=0.100, hub=0.085, axle_out=0.018, felloe=0.170, spoke=1.22,
+    guard_y0=0.400, guard_y1=0.590,
+    post_x=1.55, post_y=0.490, post_w=0.145, post_top=2.53,
+    roof_x=2.15, roof_y=0.97, ridge_x=0.95, eave_z=2.31, ridge_z=3.05,
+    end_boards=6, floor_boards=5, drawer=0.48,
+    end_bracket=0.22, handle_y=0.29, handle_tip=0.31, handle_bar=0.34,
+    knee_y=0.38, king_foot=0.28,
     cross_x=(-0.51, 0.315), sink=0.87,
 )
 
