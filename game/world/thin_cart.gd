@@ -1,6 +1,6 @@
 class_name ThinCart
-## The thin cart (Hassan, 2026-12-27: "make the cart thinner so it becomes reachable from anywhere"; 2026-12-29: "the cart is way too small",
-## so it grew in everything but the depth an arm reaches). The wide one stays in cart.glb.
+## The thin cart (Hassan, 2026-12-27: "make the cart thinner so it becomes reachable from anywhere";
+## 2026-12-29: "the cart is way too small", "not longer but a bit wider / in a realstic way"). The wide one stays in cart.glb.
 ## All its sizes come from assets/cart/thin.json, which tools/art/prepare_thin_cart.py writes together with the model:
 ##   half (x, z) and top of the counter, posts (x, z), post (how thick, with post_shaft between its collars and post_cut at its corners), beam (height of their tops), flames of the four lanterns, slots, pivots of the moving pieces, solid,
 ##   and for the road axles (x, height), hook, eyes, sink (how far posts and roof slide down). `grey` stands there while it has no paint yet.
