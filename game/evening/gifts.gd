@@ -362,7 +362,7 @@ static func _sign_at(look: String) -> Vector3:
 
 func _left_text(i: int) -> String:
 	var left := left(i)
-	return str(left) if left > 0 else ""
+	return str(left) if left > 0 else "0" if slots[i].id == "kitchen" else ""      # nothing: a knife is burned in, for its rope. A cart has none
 
 
 ## coins that are still missing
