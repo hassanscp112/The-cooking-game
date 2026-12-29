@@ -197,6 +197,7 @@ func shelve(on: bool) -> void:
 
 
 var shelved := false
+var on_the_road := false                      # it lies on a cart that rolls, see journey.gd: that says where it is
 
 
 func unload() -> void:
@@ -215,8 +216,8 @@ func settle() -> void:
 	shelved = shelved and not led
 	collision_layer = 0 if afloat and by_spoon else CARRIED if led else LAYER
 	collision_mask = 0 if led else 1 | LAYER
-	var still := led or shelved or not mine()
-	var way_ := RigidBody3D.FREEZE_MODE_STATIC if shelved else RigidBody3D.FREEZE_MODE_KINEMATIC      # what nobody took yet costs the physics nothing
+	var still := led or shelved or on_the_road or not mine()
+	var way_ := RigidBody3D.FREEZE_MODE_STATIC if shelved or on_the_road else RigidBody3D.FREEZE_MODE_KINEMATIC      # what nobody took yet costs the physics nothing
 	if freeze_mode != way_ and not _own_freeze():
 		freeze_mode = way_
 	if shelved and _dozes():
@@ -232,7 +233,7 @@ func settle() -> void:
 			angular_velocity = Vector3.ZERO
 			_last_v = Vector3.ZERO
 			sleeping = false
-	var by_hand := led and (mine() or afloat)                # drawn exactly where the hand is, every frame
+	var by_hand := on_the_road or led and (mine() or afloat)                # drawn exactly where the hand is, every frame
 	var way := Node.PHYSICS_INTERPOLATION_MODE_OFF if by_hand else Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 	if physics_interpolation_mode != way:
 		physics_interpolation_mode = way

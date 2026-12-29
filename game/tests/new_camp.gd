@@ -107,12 +107,16 @@ func _meal() -> void:
 		if edge == Vector3.ZERO or room > edge.y:
 			edge = Vector3(q.x, room, q.z)
 	await press(tray.global_transform * Vector3(edge.x, 0.02, edge.z), 1.6)
-	check("the tray is in both hands", tray.holders.size() == 2, tray.holders.size())
+	check("the tray lies on the left hand", c.hands[1].held == tray and tray.holders.size() == 1, [c.hands[0].held, c.hands[1].held])
 	t = await walk_to(Vector2(1.6, -4.4)) + await walk_to(Vector2(0.05, -4.72))
 	check("to the tripod with it", c.place.distance_to(Vector2(0.05, -4.72)) < 0.30, "%.1f s, %v" % [t, c.place])
-	await press(big.global_position + Vector3.UP * 0.30, 4.5)
+	await look(big.global_position + Vector3.UP * 0.30)
+	f.grip = true                                            # held: one piece after the other
+	await wait(1.2 + 0.75 * cut.size())
+	f.grip = false
+	await wait(1.0)
 	var into := cut.filter(func(o: Item) -> bool: return not is_instance_valid(o) or o.inside == big or Vector2(o.global_position.x - big.global_position.x, o.global_position.z - big.global_position.z).length() < 0.24).size()
-	check("and into the pot with one click", into >= cut.size() - 2, "%d of %d, %s" % [into, cut.size(), f.job])
+	check("and into the pot, one after the other", into >= cut.size() - 2, "%d of %d, %s" % [into, cut.size(), f.job])
 	var stand_ := Places.on_table("tray_stand", 0, 0, 0.77)
 	await press(stand_, 1.4)
 	check("the tray is down on the stand beside it", tray.holders.is_empty() and tray.global_position.distance_to(stand_) < 0.20, [tray.holders.size(), tray.global_position])

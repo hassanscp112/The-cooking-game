@@ -107,6 +107,12 @@ func left(_dt: float) -> Variant:
 	return null
 
 
+## the same for a thing the other hand holds, when the work takes one in each: [where that thing belongs, in the world, seconds until it is there], or null:
+## then it stays at your side
+func second(_dt: float) -> Variant:
+	return null
+
+
 func begin(_on: Item, _at: Vector3) -> void:
 	pass
 

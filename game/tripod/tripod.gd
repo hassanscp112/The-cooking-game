@@ -111,8 +111,8 @@ func _process(_dt: float) -> void:
 ## how hot it is under a vessel, 0 to 1
 func heat_under(v: Item) -> float:
 	var p := v.global_position - position
-	if v == pot:
-		return Clearing.fire_power() * Hung.heat(pot.lift)
+	if v == pot and pot.where == "chain":
+		return Clearing.fire_power() * Hung.heat(pot.lift) if pot.top.distance_to(position) < 3.0 else 0.0      # on a journey it may hang somewhere else
 	return Clearing.fire_power() * smoothstep(1.3, 0.7, p.y) if Vector2(p.x, p.z).length() < 0.45 else 0.0
 
 

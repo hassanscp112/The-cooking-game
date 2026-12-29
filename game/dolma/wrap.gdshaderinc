@@ -2,7 +2,7 @@
 // leaf is folded over at the sides and rolled up by as much as the hand has pushed.
 //
 // INSTANCE_CUSTOM: x how far it is rolled, 0 flat .. 1 all of it, more: tighter; y how thick the filling is (radius, in 5 cm); z which leaf and
-// a number of its own; w how far it is laid down, 0 still in the hand .. 1 lying
+// a number of its own; w 1 it lies .. 0 it hangs from a hand
 // COLOR (of the instance): r cooked, g burnt, b burst, a shiny with sauce
 
 const float LONG = 0.165;         // from the stalk to the tip, metres

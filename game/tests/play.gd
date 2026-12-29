@@ -18,6 +18,7 @@ var _mark := "-"
 
 
 var _follow := ""
+var _mine := 0
 var _follow_n := 0
 var _strip := 0.0                                                # a small picture every so many seconds, all of them on sheets of 5 x 5 when it ends: a whole piece of work at one look
 var _strip_t := 0.0
@@ -161,9 +162,10 @@ func _do(c: String) -> void:
 			main.start()
 			if OS.has_environment("OLD_TABLE"):
 				OnTable.loose(main.kitchen)
-		"newcart":                                          # instead of start: the real first morning, with nothing but what one starts with (newcart full: with everything)
+		"newcart":                                          # instead of start: the real first morning, with nothing but what one starts with (newcart full: with everything; newcart journey: an open cart)
 			Saved.dir = "user://test_%d/" % OS.get_process_id()
-			Saved.everything = w.size() > 1
+			Saved.everything = w.size() > 1 and w[1] != "journey"
+			Saved.journey = w.size() > 1 and w[1] == "journey"
 			main.start()
 			main.kitchen.get_node("Evening").begin()
 			main.kitchen.get_node("Guests").coming = true
@@ -277,6 +279,63 @@ func _do(c: String) -> void:
 		"until":                                            # until COOKS: wait for that many cooks
 			while main.kitchen.cooks.size() != int(w[1]):
 				await get_tree().process_frame
+		"journey":                                          # journey LABEL: how far the fire, the cart and the roof are; journey do NAME ARG..: a deed as if by hand (id: the next free number)
+			var j := main.kitchen.get_node("Journey") as Journey
+			if w[1] == "do":
+				var args := []
+				for a in w.slice(3):
+					args.append(main.kitchen.new_id() if a == "id" else (Transform3D(Basis(), Vector3(1.0, 0.7, -7.0)) if a == "place" else (float(a) if a.is_valid_float() else a)))
+				j.act(w[2], args)
+			else:
+				var q: Pantry = main.kitchen.get_node("Pantry")
+				var ev: Evening = main.kitchen.get_node("Evening")
+				print("JOURNEY ", w[1], " ", JSON.stringify({on = Journey.on, ground = j.ground, fire = j.fire.pack() if j.fire else {}, warm = Journey.warm(), wood = j.fire._hearth().wood.size() if j.fire else 0, up = j.fire.up if j.fire else false,
+					loose = j.fire.pieces().map(func(it: Item) -> int: return it.id) if j.fire else [], roof = j.roof, stands = Array(j.stands), pulled = snappedf(j.pulled, 0.01), hung = j.hung,
+					parts = j.parts().map(func(it: Item) -> Array: return [it.id, it.global_position.snappedf(0.1)]) if j.cart else [], room = j.room() if j.cart else 0,
+					rain = snappedf(JourneyRain.now, 0.1), coins = ev.coins, slots = ev.gifts.slots.slice(0, 2).map(func(g: Dictionary) -> Array: return [g.get("id", ""), g.get("paid", 0)]), owned = ev.gifts.owned,
+					crates = q.crates.map(func(c: Pantry.Crate) -> Array: return [c.kind, c.position.snappedf(0.01)]), pot = main.kitchen.of("cauldron")[0].global_position.snappedf(0.1), ladle = main.kitchen.thing(5).home.origin.snappedf(0.1)}))
+		"gather":                                           # gather N: lays so many pieces into the first fire, one after the other, whatever is still wanted
+			var j := main.kitchen.get_node("Journey") as Journey
+			for i in int(w[1]):
+				var one := j.fire.near(j.fire.global_position, 20.0)
+				if one == null:
+					break
+				j.lay(one.id, j.fire.gap(one.what(), one.global_position, main.kitchen.my_cook().place))
+				await get_tree().create_timer(0.05).timeout
+		"tripod":                                           # tripod: poles and pot over the first fire, as if by hand
+			var tr := main.kitchen.get_node("Travel") as Travel
+			for deed: Array in [["lay", tr.poles.id, "stand", 0.0], ["open", 1.0], ["lay", tr.pot.id, "chain", 0.0]]:
+				tr.act(deed[0], deed.slice(1))
+				await get_tree().create_timer(0.3).timeout
+		"sparks":                                           # sparks N: so many strikes at the first fire
+			var j := main.kitchen.get_node("Journey") as Journey
+			for i in int(w[1]):
+				j.act("strike", [1.0, j.fire.global_position + Vector3.UP * 0.3])
+				await get_tree().create_timer(0.08).timeout
+		"crates_of":                                          # crates_of KIND..: from now on there are crates of it. On the host
+			(main.kitchen.get_node("Pantry") as Pantry).bring(Array(w.slice(1)))
+		"roof":                                             # roof bring | roof pay N | roof cut: hoops and cloth beside the cart. On the host. roof put N: tries so many times to put a piece of it on the cart
+			var gi := (main.kitchen.get_node("Evening") as Evening).gifts
+			if w[1] == "bring":
+				gi.bring(0, "roof")
+			elif w[1] == "cut":
+				gi.cut(0)
+			elif w[1] == "put":
+				var j := main.kitchen.get_node("Journey") as Journey
+				for i in int(w[2]):
+					for one in j.parts():
+						if j.roof_gap(one, Vector3(0.3 * i, 1.0, 0.3)) >= 0:
+							j.put(one.id, j.roof_gap(one, Vector3(0.3 * i, 1.0, 0.3)), 1.0)
+							break
+					await get_tree().create_timer(0.12).timeout
+			else:
+				gi._in_bowl(0, int(w[2]))
+		"crates":                                           # everybody lifts every crate that waits on the ground onto the cart
+			var j := main.kitchen.get_node("Journey") as Journey
+			for what: String in j.ground.keys():
+				j.lift_crate(what)
+		"earn":
+			(main.kitchen.get_node("Evening") as Evening).coins = int(w[1])
 		"meet":                                             # meet NAME COOKS: goes on when so many players have come to this word, for scripts on one machine
 			FileAccess.open(out.path_join("meet_%s_%d" % [w[1], OS.get_process_id()]), FileAccess.WRITE).close()
 			while Array(DirAccess.get_files_at(out)).filter(func(n: String) -> bool: return n.begins_with("meet_%s_" % w[1])).size() < int(w[2]):
@@ -722,6 +781,8 @@ func _do(c: String) -> void:
 			_trace = FileAccess.open(out.path_join(w[1]), FileAccess.WRITE)
 		"mark":
 			_mark = w[1]
+		"made":                                             # made N: so many dolma you have made already, and your hands are that quick
+			DolmaByHand.made = int(w[1])
 		"pack":                                             # pack N [tight]: so many rolls lie in the wide pot, ring by ring
 			var ds := DolmaStation.at(main.kitchen)
 			var pot := thing("wide_pot")
@@ -740,15 +801,18 @@ func _do(c: String) -> void:
 				var t := pk.place(r, near, fmod(r.seed * 7.31, 1.0))
 				near = Vector2(t.origin.x, t.origin.z).rotated(0.6)
 				var q := t.basis.get_rotation_quaternion()
-				ds.tell_pot(pot, "add", [-1, [r.pack()], PackedFloat32Array([t.origin.x, t.origin.y, t.origin.z, q.x, q.y, q.z, q.w]), t.origin + Vector3.UP * 0.05])
+				ds.tell_pot(pot, "add", [-1, [r.pack()], PackedFloat32Array([t.origin.x, t.origin.y, t.origin.z, q.x, q.y, q.z, q.w])])
 			print("SAY packed ", pk.what.size(), " high ", snappedf(pk.top(), 0.001), " level ", snappedf(pk.level(), 0.001), " firm ", snappedf(pk.firm(), 0.01), " ml ", roundi(pk.ml()))
+		"hearth":                                           # the wide pot stands on the clay stove, with all that is in it
+			var ds := DolmaStation.at(main.kitchen)
+			thing("wide_pot").global_transform = Transform3D(Basis(Vector3.UP, ds.stove.turn), Vector3(ds.STOVE.x, DolmaStation.SEAT + 0.002, ds.STOVE.y))
 		"veg":                                              # veg STATE: a row of vegetables on the board: 0 shut, 1 open, 2 filled
 			var rb := thing("roll_board") as RollBoard
 			var ds := DolmaStation.at(main.kitchen)
-			for i in 5:
-				ds.tell(rb, "lay", [i, randf(), Transform3D(Basis(), Vector3(0, 0.3, 0)), Wrap.CUPS[(i * 3) % 4]])
+			for i in RollBoard.MANY:
+				ds.tell(rb, "lay", [i, randf(), Wrap.CUPS[(i * 3) % 4], false, -1])
 				if w[1] != "0":
-					ds.tell(rb, "core", [i])
+					ds.tell(rb, "core", [i, -1])
 				if w[1] == "2":
 					var h := Lot.handful({rice = 17.0, lamb = 17.0, onion = 5.0, parsley = 1.0, dill = 0.6, tomato_paste = 1.6, "~salt" = 0.36})
 					ds.tell(rb, "fill", [i, h.parts, 60.0])
@@ -773,7 +837,7 @@ func _do(c: String) -> void:
 				var t := pk.place(r, near, fmod(r.seed * 7.31, 1.0))
 				near = Vector2(t.origin.x, t.origin.z).rotated(0.6)
 				var q := t.basis.get_rotation_quaternion()
-				ds.tell_pot(pot, "add", [-1, [r.pack()], PackedFloat32Array([t.origin.x, t.origin.y, t.origin.z, q.x, q.y, q.z, q.w]), t.origin + Vector3.UP * 0.05])
+				ds.tell_pot(pot, "add", [-1, [r.pack()], PackedFloat32Array([t.origin.x, t.origin.y, t.origin.z, q.x, q.y, q.z, q.w])])
 			print("SAY packed ", pk.what.size(), " high ", snappedf(pk.top(), 0.001), " firm ", snappedf(pk.firm(), 0.01))
 		"cooked":                                           # what the pot has done to the rolls so far
 			for id: int in DolmaStation.at(main.kitchen).packs:
@@ -956,7 +1020,7 @@ func _do(c: String) -> void:
 			thing(w[1]).global_position = Vector3(-3.2, 0.9, -3.0)
 			main.kitchen.remove_item(thing(w[1]).id)
 		"see":
-			print("SEE state ", f.state, " job ", f.job, " over ", f.over.kind if f.over else "", " held ", f.hand().held.name if f.hand().held else "", " cargo ", f.hand().held.cargo.size() if f.hand().held else 0, " done ", f.done, " place ", f._place.origin.snappedf(0.001), f._place_ok)
+			print("SEE state ", f.state, " job ", f.job, " over ", f.over.kind if f.over else "", " held ", f.hand().held.name if f.hand().held else "", " cargo ", f.hand().held.cargo.size() if f.hand().held else 0, " on it ", main.kitchen.riders(f.over).map(func(o: Item) -> String: return o.name) if is_instance_valid(f.over) else [], " done ", f.done, " place ", f._place.origin.snappedf(0.001), f._place_ok)
 		"ladle":                                            # out of the big pot and onto the table
 			OnTable.ladle(main.kitchen)
 		"swing":                                            # how far the big pot hangs out of the middle in metres, and what is in it

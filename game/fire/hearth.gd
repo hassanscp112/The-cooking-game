@@ -43,9 +43,13 @@ var mouth := Vector3.ZERO                    # wood flies in through here, in it
 var air := 1.0                               # 0..1: behind a shut door the flames sink and the wood hardly burns. The embers go on glowing
 var number := 0
 var lick := Vector3.ZERO                      # a small one: so much nearer to whoever looks in the flames come up, or the arch of an oven hides them
+var cold := false                            # nobody has lit it yet: it has neither flames nor embers. Only on a journey, see journey/campfire.gd
+var wet := 0.0                               # 0..1: rain falls into it. The flames duck, and never go out
+var closed := false                          # and as long as there is no ring of stones nobody lays wood here
 var flame := 1.0
 var embers := 1.0
 var wood: Array[Burning] = []
+var seats := {}                              # number of a log -> where somebody has laid it by hand, see journey/campfire.gd. All others find their place by themselves
 var _mesh := MeshInstance3D.new()
 var _mat := ShaderMaterial.new()
 var _flames := MultiMeshInstance3D.new()
@@ -72,7 +76,7 @@ static func camp() -> Hearth:
 # ---------------------------------------------------------------- wood
 
 func takes(t: Timber) -> bool:
-	if wood.size() >= room():
+	if closed or wood.size() >= room():
 		return false
 	return not small or t.half <= minf(0.17 * wide, 0.21) and t.slim() <= 0.10 * minf(wide, 1.25)
 
@@ -114,9 +118,21 @@ func landed() -> void:
 			b.late = false
 			break
 	_build()
+	if cold:
+		Sfx.play("wood_knock", global_position, 0.6)
+		return
 	_since = 0.0
 	_fresh = 1.0
 	Sfx.play("ember", global_position + Vector3.UP * 0.2, 0.9)
+
+
+## the same while it doesn't burn yet
+func landed_cold() -> void:
+	for b in wood:
+		if b.late:
+			b.late = false
+			break
+	_build()
 
 
 func has_place(slot: int) -> bool:
@@ -132,6 +148,8 @@ func place(slot: int) -> Transform3D:
 
 ## They lean in like a tent of five; a second five on top, between them. In a small one they lie side by side
 func _seat(t: Timber, slot: int) -> Transform3D:
+	if seats.has(t.log):
+		return seats[t.log]
 	var r := t.wide() * 0.5
 	var spin := Basis(Vector3.UP, t.log * 2.4 + slot)
 	if small:
@@ -152,6 +170,10 @@ func _seat(t: Timber, slot: int) -> Transform3D:
 # ---------------------------------------------------------------- burning. Everybody works it out alike, and the host's numbers put it right now and then
 
 func burn(dt: float) -> void:
+	if cold:
+		flame = 0.0
+		embers = 0.0
+		return
 	var sum := 0.0
 	var red := 0.0
 	var busy := 0
@@ -175,7 +197,7 @@ func burn(dt: float) -> void:
 		if b.fall >= 1.0:
 			wood.erase(b)
 	embers = clampf(embers + (red - (embers - LOW) / STAY) * dt, LOW, 1.0)
-	flame = move_toward(flame, clampf(sum, LOW, 1.0) * lerpf(0.25, 1.0, air), dt * 0.12)
+	flame = move_toward(flame, maxf(minf(LOW, sum), clampf(sum, LOW, 1.0) * lerpf(0.25, 1.0, air) * lerpf(1.0, 0.55, wet)), dt * 0.12) if wet > 0.0 else move_toward(flame, clampf(sum, LOW, 1.0) * lerpf(0.25, 1.0, air), dt * 0.12)
 
 
 ## for friends: what really burns here

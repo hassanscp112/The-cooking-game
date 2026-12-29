@@ -30,7 +30,14 @@ func _which_cart() -> void:
 	hud.cart(Saved.about())
 
 
-## a new one: from the first morning with a pot and a knife, or with everything one can cook with
+## a new one: out on the road with an open cart and a fire one builds, or the cooking cart at the roadside for ever
+func _which_way() -> void:
+	_keys = _keys and title.over != ""
+	title.turn_over(["JOURNEY", "ENDLESS", "BACK"] as Array[String])
+	hud.cart({})
+
+
+## the endless one: from the first morning with a pot and a knife, or with everything one can cook with
 func _what_cart() -> void:
 	_keys = _keys and title.over != ""
 	title.turn_over(["EMPTY CART", "FULL CART", "BACK"] as Array[String])
@@ -39,7 +46,9 @@ func _what_cart() -> void:
 
 ## one step back from the words that swim there now
 func _words_before() -> void:
-	if "FULL CART" in title.words and Saved.there():
+	if "FULL CART" in title.words:
+		_which_way()
+	elif "ENDLESS" in title.words and Saved.there():
 		_which_cart()
 	else:
 		_first_words()
@@ -154,14 +163,16 @@ func choose(w: String) -> void:
 		"BACK":
 			_words_before()
 		"COOK", "NEW CART":
+			_which_way()
+		"ENDLESS":
 			_what_cart()
-		"GO ON", "EMPTY CART", "FULL CART":
+		"GO ON", "JOURNEY", "EMPTY CART", "FULL CART":
 			_busy = true
 			hud.cart({})
 			if w == "GO ON":
 				Saved.go_on()
 			else:
-				Saved.start_new(w == "FULL CART")            # the old one is laid aside
+				Saved.start_new(w == "FULL CART", w == "JOURNEY")            # the old one is laid aside
 			await get_tree().create_timer(0.30).timeout
 			start.emit()
 		"OLD CARTS":

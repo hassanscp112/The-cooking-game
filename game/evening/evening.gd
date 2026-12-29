@@ -52,6 +52,8 @@ var purse := Purse.new()
 var gifts := Gifts.new()
 var cozy := Cozy.new()
 var side := SidePot.new()                                         # the pot over the campfire, where everybody helps itself
+var rail: Node3D                                                  # holds the slips
+var _strip := Rect2()                                             # and here nothing else is laid down
 var dark := false                                                 # somebody put the lanterns out, and the night flies by
 var dims := 0.0                                                   # a hand is just turning the flame down; it says so in every frame
 var _seen := {}                                                   # travelers whose words we listen to
@@ -68,11 +70,11 @@ func _ready() -> void:
 	papers.evening = self
 	papers.name = "Papers"
 	add_child(papers)
-	var rail := Paint.part(Papers.MODEL, "Rail")
+	rail = Paint.part(Papers.MODEL, "Rail")
+	rail.name = "Rail"
 	rail.material_override = Paint.mat("res://evening/art/rail.png")
-	rail.position = RAIL
 	add_child(rail)
-	kitchen.strips.append(Rect2(RAIL.x - 0.89, RAIL.z - 0.018, 1.78, 0.075))
+	hang_rail()
 	purse.kitchen = kitchen
 	purse.jar = kitchen.make("jar", JAR_ID, Places.on_counter("jar"))      # its tag towards the middle, where the cooks are
 	purse.name = "Purse"
@@ -94,6 +96,15 @@ func _ready() -> void:
 	var day := kitchen.get_node_or_null("Day")
 	if day:
 		day.dawned.connect(_on_dawn)
+
+
+## along the front edge of whatever is the counter now, see Places.edge
+func hang_rail() -> void:
+	kitchen.strips.erase(_strip)
+	_strip = Rect2(RAIL.x - 0.89, RAIL.z - 0.018, 1.78, 0.075)
+	kitchen.strips.append(_strip)
+	rail.position = RAIL
+	rail.reset_physics_interpolation()
 
 
 func guests() -> Guests:
@@ -162,7 +173,7 @@ func _process(dt: float) -> void:
 ## as many as keep the cooks busy, see travelers/crowd.gd
 func _arrivals(g: Guests, dt: float) -> void:
 	var market := kitchen.get_node_or_null("Market") as Market
-	if dark or market and market.nobody_at_the_cart() or _free_spot() < 0 or not g.crowd.comes(dt, today.meals):      # nobody comes to a dark cart, or to one without a cook
+	if dark or not Journey.warm() or market and market.nobody_at_the_cart() or _free_spot() < 0 or not g.crowd.comes(dt, today.meals):      # nobody comes to a dark cart, or to one without a cook
 		return
 	var place := gifts.room()                                # and maybe it brings something. The first one only wants to eat
 	var id := gifts.next_one() if place >= 0 and (today.meals > 0 or Day.number > 1) else ""
@@ -206,7 +217,7 @@ func can() -> Dictionary:
 		if p.dish.get("what", "soup") in makes and not (pantry and Array(Meal.foods(p.dish)).any(func(f: String) -> bool: return Pantry.lines().has(f) and not pantry.has(f))):
 			book.append(p)
 	var asked := slips.values().any(func(s: Dictionary) -> bool: return s.get("page_asked", "") != "" and s.by != "door")
-	return {makes = makes, foods = foods.keys(), day = Day.number, book = book, last = last, recent = recent, asked = asked}
+	return {makes = makes, foods = foods.keys(), day = Day.number, book = book, last = last, recent = recent, asked = asked, rain = JourneyRain.now > 0.5}
 
 
 ## who this child came with, or 0
@@ -718,6 +729,9 @@ func begin() -> void:
 	on = true
 	dark = false
 	gifts.begin(c.get("gifts", {}), same)
+	var journey := kitchen.get_node_or_null("Journey") as Journey
+	if journey and (c.get("parts", {}).has("Journey") if c else Saved.journey) and not same:
+		journey.sets_out(c.get("parts", {}).get("Journey", {}))
 	coins = c.get("coins", 0) + (0 if purse.heaps else c.get("lying", 0)) + (0 if same else gifts.back)
 	var market := kitchen.get_node_or_null("Market") as Market
 	if market:                                               # those in the bowl of a shop count as the cooks', and here they lie in it again
@@ -779,7 +793,7 @@ func to_keep() -> Dictionary:
 	for id: int in purse.heaps:                              # with another version of the game the table is a new one: these are in the jar then
 		c.lying = c.get("lying", 0) + purse.heaps[id][1]
 	for p in kitchen.parts:
-		if p != self and p.has_method("keep"):
+		if p != self and p.has_method("keep") and not (p is Journey and not Journey.on):
 			c.parts[str(p.name)] = p.keep()
 	return c
 

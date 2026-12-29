@@ -92,7 +92,7 @@ func _pick() -> void:
 	await click_on(tray.cargo[4])
 	await shot("i_taking", 1)
 	await wait(0.6)
-	await shot("j_has_one")
+	await shot("j_has_one", 1)
 	await look(over_pot())
 	await wait(0.4)
 	await shot("k_to_the_pot")

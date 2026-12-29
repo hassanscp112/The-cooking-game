@@ -743,6 +743,11 @@ func _elbow_room(dt: float) -> void:
 		var a := by_itself.cross(face.y).normalized()
 		var b := a.cross(by_itself)
 		_elbows()
+		var at := face.inverse() * (w - cook.head)
+		if _unseen > 0.0 and at.distance_to(_weighed) > 0.16:   # it shoots up into the picture: what was good down there would throw the elbow up high now
+			_cost.fill(-1.0)
+		if _cost[0] < 0.0:
+			_weighed = at
 		_beat = (_beat + 1) % (2 if cook.local else 4)            # a few of them now and then is enough, a phone feels every one
 		if _beat == 0 or _cost[0] < 0.0:
 			var table := cook.kitchen.table_at(Vector2(w.x, w.z))
@@ -782,6 +787,7 @@ func _out_of_sight(w: Vector3) -> bool:
 
 
 var _unseen := 0.0
+var _weighed := Vector3.ZERO     # where the hand was, seen from the head, when all ways were weighed at once
 
 
 ## what a way for the forearm costs

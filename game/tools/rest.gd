@@ -57,9 +57,9 @@ static func _places() -> Array:
 	return PLACES if two() else PLACES.filter(func(p: Dictionary) -> bool: return p.number != 6006 and p.number != 6007)
 
 
-## on which rest this one belongs
+## on which rest this one belongs. The open cart of a journey has only the first, with all four knives in it
 static func _on(p: Dictionary) -> int:
-	return p.get("on", 0) if two() else 0
+	return p.get("on", 0) if two() and not Journey.on else 0
 
 
 ## where the tool of this notch lies, in the world

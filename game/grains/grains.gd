@@ -222,7 +222,9 @@ func _bed(it: Item, l: Lot) -> void:
 	var low: float = w[0][1]
 	var y := l.heap.high_at(0, 0) * 0.5 + (l.heap.high_at(l.heap.rim.x * 0.5, 0) + l.heap.high_at(-l.heap.rim.x * 0.5, 0)) * 0.25
 	y = maxf(y, l.heap.high_at(0, 0) - 0.002)
-	var c: CollisionShape3D = _beds.get(it.id)
+	var c: CollisionShape3D = null
+	if is_instance_valid(_beds.get(it.id)):                  # another table was laid: the pot with this number is a new one
+		c = _beds[it.id]
 	if l.empty() or y - low < 0.012:
 		if c:
 			c.disabled = true
