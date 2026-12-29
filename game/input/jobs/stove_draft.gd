@@ -19,10 +19,13 @@ func motion() -> String:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
+	return _d.pot_on_stove() if fits_place(held, hit) else null
+
+
+## the same with nothing on the stove
+func fits_place(held: Item, hit: Dictionary) -> bool:
 	_d = DolmaStation.at(f.cook.kitchen)
-	if held or _d == null or hit.is_empty() or hit.collider is Item or not hit.collider.has_meta("stove"):
-		return null
-	return _d.pot_on_stove() if _d.pot_on_stove() else f.cook.kitchen.items[0]
+	return held == null and _d != null and not hit.is_empty() and not hit.collider is Item and hit.collider.has_meta("stove")
 
 
 func lights() -> bool:

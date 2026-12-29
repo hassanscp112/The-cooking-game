@@ -27,7 +27,9 @@ void vertex() {
 	tucked = smoothstep(0.4, 0.8, s);
 	float lies = INSTANCE_CUSTOM.w;
 	vec3 at = vec3(p.x, p.z, -p.y);
-	at.y += (1.0 - lies) * (0.05 + 0.9 * abs(p.x) * (1.0 - lies));      // it sails down
+	float far = max(p.y - 0.035, 0.0) / LONG;              // it hangs down in front of the fingers and at its sides
+	at.y -= (1.0 - lies) * (0.075 * pow(far, 1.5) + 3.2 * p.x * p.x);
+	at.z += (1.0 - lies) * 0.030 * far * far;
 	vec3 nn = vec3(n.x, n.z, -n.y);
 	VERTEX = (MODELVIEW_MATRIX * vec4(at, 1.0)).xyz;
 	NORMAL = normalize((MODELVIEW_MATRIX * vec4(nn, 0.0)).xyz);
