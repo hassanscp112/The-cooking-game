@@ -15,3 +15,16 @@ func _ready() -> void:
 	if pool != Vector3.ZERO:
 		land.mat("near").set_shader_parameter("damp", Vector4(pool.x, pool.z, 9.5, 1.0))
 		land.mat("rock").set_shader_parameter("seep", Vector4(pool.z, 15.0, 7.0, 1.0))
+		land.mat("pool").set_shader_parameter("wall", pool.x + 7.5)
+	land.mat("near").set_shader_parameter("hollow", Vector3(137.0, -60.0, 30.0))
+
+
+func hour(_now: Dictionary) -> void:
+	_lines.call_deferred()                                    # the land sets its own first
+
+
+## low waves of sand far off are no lines
+func _lines() -> void:
+	if land.ink:
+		land.ink.set_shader_parameter("fade_start", 16.0)
+		land.ink.set_shader_parameter("fade_end", 44.0)

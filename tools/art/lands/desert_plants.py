@@ -108,22 +108,26 @@ def hanging(tones, wood):
 
 
 def cushion(tones):
-    """a dense little brush, stiff twigs that fork, with air between them"""
+    """a dense little brush: many thin twigs that come up side by side, fork, and are light only at their ends. No solid middle, or each card reads as a leaf"""
     def draw(d, n, g):
-        for k in range(44):
-            a = np.linspace(-1.42, 1.42, 44)[(k * 17) % 44] + g.normal(0, .05)
-            r = n * g.uniform(.55, .95) * (1 - .24 * abs(a) / 1.35)
-            t = np.array(tones[g.integers(len(tones))], float)
+        for k in range(26):
+            f = ((k * 11) % 26 + .5) / 26 * 2 - 1
+            p = np.array([n * (.5 + .20 * f), n - 1.])
+            a = f * 1.15 + g.normal(0, .09)
             v = np.array([np.sin(a), -np.cos(a)])
-            p = np.array([n / 2 + v[0] * n * .05, n - 1.])
-            m = int(r / 6)
+            t = np.array(tones[g.integers(len(tones))], float)
+            m = int(n * g.uniform(.62, .95) * (1 - .22 * f * f) / 5)
             for i in range(m):
-                q = p + v * 6 * [.62, 1]
-                _line(d, p, q, t * (.50 + .55 * i / m), 3 if i < m * .5 else 2)
-                if i > m * .45 and g.random() < .5:
-                    w = rot(v, g.choice([-1, 1]) * g.uniform(.45, .9))
-                    _line(d, q, q + w * g.uniform(7, 13), t * (.62 + .5 * i / m), 2)
-                v = unit(v + g.normal(0, .09, 2))
+                q = p + v * 5
+                light = .34 + .80 * (i / m) ** 1.3
+                _line(d, p, q, t * light, 2 if i < m * .55 else 1)
+                if i > m * .30 and g.random() < .55:
+                    w = rot(v, g.choice([-1, 1]) * g.uniform(.4, .9))
+                    r = q + w * g.uniform(5, 11)
+                    _line(d, q, r, t * light * 1.08, 1)
+                    if g.random() < .5:
+                        _line(d, r, r + rot(w, g.uniform(-.6, .6)) * 4, t * light * 1.15, 1)
+                v = unit(v + g.normal(0, .10, 2))
                 p = q
     return draw
 
@@ -135,6 +139,7 @@ def vine(tones):
             p = np.array([n / 2, n - 1.])
             v = unit(np.array([s0, -1.]))
             for k in range(20):
+                v = unit(v + [.5 * (p[0] < n * .12) - .5 * (p[0] > n * .88), 0])      # stays inside its square
                 q = p + v * 6
                 if min(q) < 6 or q[0] > n - 6:
                     break
@@ -191,7 +196,7 @@ def sheet():
     s.cell(2, 0, spray([(86, 98, 62), (70, 82, 54), (104, 110, 74)], (92, 74, 58)))
     s.cell(3, 0, hanging([(116, 124, 92), (96, 106, 78), (138, 140, 106)], (150, 134, 114)))
     s.cell(0, 1, whips(GREY, 30, .40, .60, .97, .012, 2))
-    s.cell(1, 1, cushion([(126, 122, 92), (106, 106, 80), (146, 138, 104), (88, 86, 66)]))
+    s.cell(1, 1, cushion([(168, 166, 122), (142, 146, 106), (190, 182, 138), (120, 124, 92)]))
     s.cell(2, 1, whips(DRY, 34, .30, .40, .92, .045))
     s.cell(3, 1, cushion(DRY))
     s.cell(0, 2, whips([(92, 112, 66), (76, 94, 56), (118, 128, 80), (142, 130, 88)], 13, .13, .55, .97, .01, 2, .22))

@@ -17,7 +17,8 @@ uniform vec2 wind = vec2(0.90, -0.44);
 uniform float ripples = 0.0;                                  // how high they stand
 uniform vec4 damp = vec4(0.0, 0.0, 0.0, 0.0);               // where the spring is (x, z), how far it wets the sand, how much
 uniform float damp_green = 13.0;                             // what grows on wet ground
-uniform float blows = 0.0;                                    // how much sand the wind drives over the ground in thin snakes
+uniform vec3 hollow = vec3(1e6, 0.0, 0.0);                      // where the gorge is: x from here on, z from, z to
+uniform float snakes = 0.0;                                   // how much sand the wind drives over the ground in thin snakes
 uniform float plain = 0.0;
 varying vec3 at;
 
@@ -77,7 +78,12 @@ void fragment() {
 	for (int i = 0; i < 4; i++) {
 		float w = m[i];
 		if (w > 0.02) {
-			vec3 b = stuff(which[i + 1], at.xz, far, along) * tint[i + 1];
+			vec3 b;
+			if (i == 1) {                                     // cracked mud keeps its size: two nets of cracks over each other would cross
+				b = textureLod(tiles, vec3(at.xz * 0.36, which[2]), max(log2(max(far, 0.4) * 0.18) + 0.35 - 0.6 * log2(max(along, 0.12)), 0.0)).rgb * tint[2];
+			} else {
+				b = stuff(which[i + 1], at.xz, far, along) * tint[i + 1];
+			}
 			float on = w - bite * ragged * min(w * 6.0, 1.0);
 			col = mix(col, b, smoothstep(0.46, 0.54, on));
 		}
@@ -96,16 +102,16 @@ void fragment() {
 	}
 	col = mix(col, vec3(0.42), plain);
 	float free = sun_free(at, 0.0);
-	vec3 glow = vec3(1.0, 0.68, 0.49) * (sky_up * 0.85 + sun_light * 0.75 * smoothstep(0.05, 0.65, sun_to.y)) * smoothstep(0.62, 0.36, f.b) * step(137.0, at.x) * 0.62;      // from wall to wall down into the gorge
+	vec3 glow = vec3(1.0, 0.68, 0.49) * (sky_up * 0.85 + sun_light * 0.75 * smoothstep(0.05, 0.65, sun_to.y)) * smoothstep(0.62, 0.36, f.b) * smoothstep(hollow.x - 1.0, hollow.x + 1.0, at.x) * step(hollow.y, at.z) * step(at.z, hollow.z) * 0.62;      // from wall to wall down into the gorge
 	col *= from_sky(face) * f.b + glow + from_sun(face, free) + from_fire(at, face);
-	if (blows > 0.0 && far < 260.0) {
+	if (snakes > 0.0 && far < 260.0) {
 		vec2 g = vec2(dot(at.xz, wind), dot(at.xz, vec2(-wind.y, wind.x)));
 		float gust = textureLod(drifting, g * vec2(0.0036, 0.0060) - vec2(TIME * 0.016, 0.0), 0.0).r;
 		float side = g.y + 5.0 * textureLod(drifting, vec2(g.x * 0.011 - TIME * 0.05, g.y * 0.02), 0.0).r;
 		float snake = textureLod(drifting, vec2(g.x * 0.017 - TIME * 0.135, side * 0.115), 0.0).r + 0.4 * textureLod(drifting, vec2(g.x * 0.06 - TIME * 0.45, side * 0.37), 0.0).r;
 		float veil = smoothstep(0.78, 1.10, snake) * smoothstep(0.44, 0.64, gust) * (1.0 - stone) * smoothstep(2.0, 9.0, far) * smoothstep(0.20, 0.06, look.y + 0.10);
 		vec3 dust = vec3(0.60, 0.46, 0.38) * (sky_up * f.b + sun_light * free * 0.75);
-		col = mix(col, dust, min(veil * blows, 0.75));
+		col = mix(col, dust, min(veil * snakes, 0.75));
 	}
 	ALBEDO = through_air(col, at, eye);
 }

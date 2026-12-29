@@ -79,11 +79,11 @@ def all_plans():
         th = np.linspace(0, 2 * np.pi, 11)[:-1]
         c = np.stack([np.cos(th) * a, np.sin(th) * b], 1) * k.uniform(.72, 1.15, (10, 1))
         rot = np.array([[np.cos(turn), -np.sin(turn)], [np.sin(turn), np.cos(turn)]])
-        pl.add(c @ rot.T + [x0, z0], high * .74, ragged=.10 * min(a, b), long=1.1 * min(a, b), seed=seed)
-        q = c * k.uniform(.42, .70, (10, 1)) + [k.normal(0, a * .15), 0]
+        pl.add(c @ rot.T + [x0, z0], high * .90, ragged=.10 * min(a, b), long=1.1 * min(a, b), seed=seed)
+        q = c * k.uniform(.62, .84, (10, 1)) + [k.normal(0, a * .15), 0]
         pl.add(q @ rot.T + [x0, z0], high, ragged=.10 * min(a, b), long=min(a, b), seed=seed + 3)
         s = .5 + .5 * high / 250
-        pl.split(turn + .3, 62 * s, (4, 13 * s), seed, deep=90 * s).split(turn + 1.8, 70 * s, (4, 14 * s), seed + 1, deep=90 * s).done(2.5 if a > 100 else 1.2, least=.012 * a * b)
+        pl.split(turn + .3, 62 * s, (4, 13 * s), seed, deep=90 * s).split(turn + 1.8, 70 * s, (4, 14 * s), seed + 1, deep=90 * s).done(2.5 if a > 100 else 1.2, least=.012 * a * b, broad=.15 * min(a, b))
         fars.append((pl, high, seed))
     return wall, knolls, fars
 
@@ -202,7 +202,7 @@ c = 2.2 if DRAFT else 1.
 walls = {'wall': Jebel(wall, 0, 31), 'knolls': Jebel(knolls, 0, 61, dome=13, strong=.42, wax=.8, upright=.25)}
 layers = {'wall': walls['wall'].layer, 'knolls': walls['knolls'].layer, 'bridge': lambda p: p[..., 1] * 3.3 + 40, 'roof': lambda p: p[..., 1] * 2.4 + 62}
 for i, (pl, high, seed) in enumerate(fars):
-    walls['far%d' % i] = Jebel(pl, -4, seed, dome=.24 * high, strong=1.15 if high > 100 else .6, fine=1 if high > 100 else 2)
+    walls['far%d' % i] = Jebel(pl, -4, seed, dome=.24 * high, strong=1.15 if high > 100 else .6, upright=.72, fine=1 if high > 100 else 2)
     layers['far%d' % i] = walls['far%d' % i].layer
 
 
@@ -372,7 +372,7 @@ def pictures(lies_far, lies_near, plants_far=None, plants_near=None):
     seen = sky_seen(far, FAR) * (.3 + .7 * sky_seen(np.where(top_far > far + 3, far, top_far), FAR, (2, 4, 8, 16)))
     land.picture('far_faces.png', slope_picture(far, FAR, seen))
     land.picture('far_lies.png', (np.clip(lies_far, 0, 1) * 255 + .5).astype(np.uint8))
-    land.picture('near_faces.png', slope_picture(near, NEAR, sky_near * np.maximum(sky_seen(near, NEAR), step(16, 6, d_g))))
+    land.picture('near_faces.png', slope_picture(near, NEAR, sky_near * np.maximum(sky_seen(near, NEAR), step(16, 6, d_g)) * (1 - feet_dark)))
     land.picture('near_lies.png', (np.clip(lies_near, 0, 1) * 255 + .5).astype(np.uint8))
     for k, s_ in zip('ab', shade_pictures(top_far if plants_far is None else np.maximum(top_far, plants_far), FAR, .7, far)):
         land.picture('shade_far_%s.png' % k, s_)
@@ -381,6 +381,7 @@ def pictures(lies_far, lies_near, plants_far=None, plants_near=None):
     for i, w_ in enumerate(SUN_STEPS):
         s_ = shade_top(green, NEAR, sun_to(w_), 40.) + green - near
         s_ = np.where(green - near > .3, np.where(s_ > green - near + .05, s_, 0), s_)
+        s_ = np.maximum(s_, ndimage.gaussian_filter(shade_top(low_shade, NEAR, sun_to(w_), 40.) + low_shade - near, .7))
         block = shade_top(top_near, NEAR, sun_to(w_)) + top_near - near
         block = np.where(top_near - near > .4, 3., block)
         free = sun_near[..., i]
@@ -465,9 +466,28 @@ for k in range(4):
 DEADS = np.array([[-14., 98.], [52., -20.], [-70., -70.], [10., 172.]])
 grow('dead0', feet_of(DEADS), np.array([1., .85, 1.1, .8]), (40, 300), 64, 15)
 tall_ = [6.2, 8.6, 4.4, 1.6]
-stamp(flat_shade, near, NEAR, sax, s_sax * 2.0, s_sax * 2.6)
-stamp(flat_shade, near, NEAR, broom, s_broom * .95, s_broom * 1.7)
-stamp(flat_shade, near, NEAR, cush, s_cush * .85, s_cush * 1.6)
+low_shade = near.copy()                                      # what stands on the ground: its shade begins at its foot
+feet_dark = np.zeros_like(near)                              # and round every foot less of the sky is seen
+
+
+def foot_shade(where, wides, much=.42):
+    """a soft dark spot under each. The shade table has a place every half metre, too rough for anything small"""
+    n = near.shape[0]
+    for (x0, z0), w in zip(where, wides):
+        cx, cz, r = (x0 / NEAR + .5) * (n - 1), (z0 / NEAR + .5) * (n - 1), max(w / 2 / CELL_NEAR, .8)
+        a, b, c, d_ = int(max(cz - 2 * r - 1, 0)), int(min(cz + 2 * r + 2, n)), int(max(cx - 2 * r - 1, 0)), int(min(cx + 2 * r + 2, n))
+        if a < b and c < d_:
+            zz, xx = np.mgrid[a:b, c:d_]
+            feet_dark[a:b, c:d_] = np.maximum(feet_dark[a:b, c:d_], much * np.exp(-((zz - cz) ** 2 + (xx - cx) ** 2) / (r * r)))
+
+
+stamp(low_shade, near, NEAR, sax, s_sax * 2.0, s_sax * 2.4)
+stamp(low_shade, near, NEAR, broom, s_broom * .95, s_broom * 1.6)
+big_ = s_cush > .8
+stamp(low_shade, near, NEAR, cush[big_], s_cush[big_] * .75, s_cush[big_] * 1.5)
+foot_shade(sax, s_sax * 1.7, .35)
+foot_shade(broom, s_broom * 1.6)
+foot_shade(cush, s_cush * 1.7)
 for (x0, z0), h, w in [(a_, 4.9, 6.5) for a_ in ACACIAS] + [(p_, tall_[k] * s_, 4.6) for p_, k, s_ in zip(P_, kind_, s_palm)]:
     stamp(flat_shade, near, NEAR, [(x0, z0)], [h], [w])
 # the same bushes go on over the wide land
@@ -535,7 +555,7 @@ say(len(straw), 'straw', len(fb), 'bushes far away')
 e_ = CREST[24::3]
 long_e = np.arange(24, len(CREST), 3) * 1.
 y_ = ndimage.maximum_filter1d(at(near, e_, NEAR), 3)
-rows_ = [np.column_stack([e_[:, 0] + wind[0] * o, y_ + h, e_[:, 1] + wind[1] * o]) for o, h in ((-.3, -.10), (1.8, .75), (5.0, 1.25), (9.5, 1.1))]
+rows_ = [np.column_stack([e_[:, 0] + wind[0] * o, y_ + h, e_[:, 1] + wind[1] * o]) for o, h in ((-.6, -1.1), (1.2, .30), (5.0, 1.15), (9.5, 1.1))]
 k = len(e_)
 fade_ = step(0, 20, long_e - 24) * step(long_e[-1], long_e[-1] - 14, long_e)
 land.shape('plume', np.concatenate(rows_), np.tile([0., 1, 0], (4 * k, 1)), np.array([[a_ * k + i, a_ * k + i + 1, (a_ + 1) * k + i] for a_ in range(3) for i in range(k - 1)] + [[a_ * k + i + 1, (a_ + 1) * k + i + 1, (a_ + 1) * k + i] for a_ in range(3) for i in range(k - 1)]),
@@ -568,7 +588,8 @@ lean_ = g.normal(0, .16, (len(blocks), 2))
 for i in range(4):
     j = bk == i
     land.crowd('block%d' % i, feet_of(blocks[j]) + np.array([0, .30, 0]) * size_[j][:, None], [['block%d_0' % i], ['block%d_1' % i]], [24, 230], size_[j], lean=lean_[j], seed=30 + i, cell=48)
-stamp(flat_shade, near, NEAR, blocks, size_ * .95, size_ * 1.9)
+stamp(low_shade, near, NEAR, blocks[size_ > .55], size_[size_ > .55] * .95, size_[size_ > .55] * 1.9)
+foot_shade(blocks, size_ * 2.3, .5)
 v, n, t = plants.ball(1., 1, .30, 4)
 v = v * [1, .55, .8]
 land.shape('pebble', v, unit(n * [1, 1.6, 1]), t, 'pebble', np.ones((len(v), 4)) * [.95, 0, 0, 1], kind=True)
@@ -581,7 +602,7 @@ say(len(blocks), 'blocks', len(peb), 'stones')
 PALE = lambda q_: step(.05, .4, noise(q_, 85, 95, 3)) * .8
 lies_far = np.dstack([hamada_of(p, rock_far, 1 - sea) * .85, 0 * far, np.maximum(PALE(p) * (1 - sea), step(-.1, .35, noise(p, 700, 92, 3) + .25 * step(0, -900, x)) * .7 * step(300, 700, np.hypot(x, z))), step(30, 6, rock_far) * (.5 + .3 * noise(p, 40, 93, 3))])
 bare = np.clip(1 - calm - step(1.5, 6, big), 0, 1)
-lies_near = np.dstack([hamada * .85, lake, np.maximum(PALE(q) * bare, step(1.55, 1.05, e_lake) * .9), np.maximum(step(14, 2, d_solid) * (.55 + .4 * noise(q, 9, 96, 3)), .62 * step(2.6, .8, d_way) + .3 * step(.2, .5, noise(q, 20, 97, 3)) * bare)])
+lies_near = np.dstack([hamada * .85, lake, np.maximum(PALE(q) * bare, step(1.55, 1.05, e_lake) * .9) * (1 - lake), np.maximum(step(14, 2, d_solid) * (.55 + .4 * noise(q, 9, 96, 3)), .62 * step(2.6, .8, d_way) + .3 * step(.2, .5, noise(q, 20, 97, 3)) * bare)])
 pictures(lies_far, lies_near, None, flat_shade)
 say('pictures')
 away = np.maximum(np.hypot(x, z) - 100, 60)

@@ -16,7 +16,7 @@ TILES = {
     'palesand': ('Ground054', .55, 1.12, (1.12, .92, .76), None, .8),
     'hamada': ('terrain_red_01', .85, 1.35, (1.12, .92, .86), None, .4),
     'grit': ('Ground079S', .55, .86, (1.16, .82, .68), None, .7),
-    'mud': ('mud_cracked_dry_03', .62, .92, (1.04, .92, .80), None, .4),
+    'mud': ('Ground054', .45, 1.22, (1.10, .95, .80), None, .9),      # plates() draws the cracks into it
     'stone': ('rock_face_03', .80, 1.18, (1.16, .84, .74), None, .5),
     'dark': ('rock_face', .78, 1.02, (1.06, .86, .84), None, .4),
     'smooth': ('sandstone_cracks', .62, .84, (1.06, .86, .74), None, .5),
@@ -45,6 +45,37 @@ def wax(n=512):
     return (np.clip(np.stack([-gx * k * .5 + .5, gy * k * .5 + .5, open_, grain], -1), 0, 1) * 255 + .5).astype(np.uint8)
 
 
+def plates(c, across=4):
+    """dry mud: plates with cracks between them. In a photo four cracks sometimes meet, and that is a cross. Here never more than three meet, and never close to the next three"""
+    from scipy.spatial import Voronoi, cKDTree
+    n = c.shape[0]
+    shift = np.array([[i, j] for i in (-1, 0, 1) for j in (-1, 0, 1)], float)
+    rows = across + across % 2
+    home = np.array([[(i + .5 * (j % 2) + .25) / across, (j + .5) / rows] for j in range(rows) for i in range(across)])
+    best = 0, None
+    for seed in range(500):
+        p = home + np.random.default_rng(seed).normal(0, .15 / across, home.shape)
+        v = Voronoi((p[None] + shift[:, None]).reshape(-1, 2))
+        r = np.array([x for x in v.ridge_vertices if -1 not in x])
+        a, b = v.vertices[r[:, 0]], v.vertices[r[:, 1]]
+        m = ((a + b) / 2 > -.05).all(1) & ((a + b) / 2 < 1.05).all(1)
+        short = np.linalg.norm(a - b, axis=1)[m].min()
+        if short > best[0]:
+            best = short, p
+    print('   the shortest crack is', round(best[0] * across, 2), 'of a plate')
+    p = (best[1][None] + shift[:, None]).reshape(-1, 2)
+    y, x = np.mgrid[0:n, 0:n] / n
+    ring = lambda k: np.stack([np.cos(2 * np.pi * x) * k, np.sin(2 * np.pi * x) * k + np.cos(2 * np.pi * y) * k, np.sin(2 * np.pi * y) * k], -1)
+    q = np.stack([x + .022 * noise(ring(1.6), 1., 71, 4, .62), y + .022 * noise(ring(1.6), 1., 72, 4, .62)], -1)
+    d, i = cKDTree(p).query(q.reshape(-1, 2), k=2)
+    gap = ((d[:, 1] ** 2 - d[:, 0] ** 2) / (2 * np.linalg.norm(p[i[:, 1]] - p[i[:, 0]], axis=1))).reshape(n, n) * n      # dots to the next crack
+    tone = np.random.default_rng(3).uniform(.93, 1.05, len(best[1]))[i[:, 0].reshape(n, n) % len(best[1])]
+    wide = np.maximum(.9 + 1.5 * noise(ring(1.3), 1., 73, 2), .15)
+    crack = np.clip((gap - wide) / 1.6, 0, 1)
+    rim = np.exp(-((gap - wide - 4.5) / 3.) ** 2) * .10          # their edges curl up into the light
+    return np.clip(c * (tone * (.42 + .58 * crack) * (1 + rim) * (.93 + .07 * np.clip(gap / 16, 0, 1)))[..., None], 0, 1)
+
+
 def scales(n=256, rows=7, many=5):
     """the trunk of a date palm: rows of old leaf feet, each a rounded scale over the next, painted with the grain of a real dead trunk"""
     grain = tiles.tile(SCANS, ('bark_dead-trunk', .45, .80, (1.10, .94, .78), None, .2)) @ np.array([.3, .59, .11])
@@ -64,7 +95,10 @@ def scales(n=256, rows=7, many=5):
 
 
 def make(land):
+    plain = tiles.tile
+    tiles.tile = lambda where, t: plates(plain(where, t)) if t is TILES['mud'] else plain(where, t)
     names = tiles.pile(SCANS, TILES, land.file('tiles.png'), {'palm': scales()}, look=os.environ.get('LOOK'))
+    tiles.tile = plain
     b = BEDS.picture()
     b[..., :3] = np.clip(b[..., :3] * .5, 0, 1)
     b = np.repeat(b[::-1, None], 4, 1)

@@ -13,7 +13,7 @@ const LOOK := {
 	wind = Vector4(0.0, 0.0011, 0.0022, 0.0009),
 	sky = {climbs = 0.75, far_rock = Vector3(0.36, 0.26, 0.27), far_snow = Vector3(0.62, 0.46, 0.42), lights = Vector4(0.0, 0.15, -0.988, 0.0)},
 	paints = {
-		near = {shader = "res://lands/desert/sand.gdshader", maps = "near", which = [0, 2, 4, 1, 3, 10], tint = [SAND, Vector3(1.0, 0.95, 0.98), Vector3(0.90, 0.84, 0.86), Vector3(0.88, 0.82, 0.88), Vector3(0.84, 0.98, 1.10), 1.0], steep = Vector2(0.42, 0.30), ripples = 0.17, blows = 0.8},
+		near = {shader = "res://lands/desert/sand.gdshader", maps = "near", which = [0, 2, 4, 1, 3, 10], tint = [SAND, Vector3(1.0, 0.95, 0.98), Vector3(0.90, 0.84, 0.86), Vector3(0.88, 0.82, 0.88), Vector3(0.84, 0.98, 1.10), 1.0], steep = Vector2(0.42, 0.30), ripples = 0.17, snakes = 0.8},
 		far = {shader = "res://lands/desert/sand.gdshader", maps = "far", which = [0, 2, 4, 1, 3, 10], tint = [SAND, Vector3(1.0, 0.95, 0.98), 1.0, Vector3(0.88, 0.82, 0.88), Vector3(0.84, 0.98, 1.10), 1.0], steep = Vector2(0.42, 0.30), ragged = 2.0},
 		rock = {shader = "res://lands/desert/sandstone.gdshader", which = [5, 6, 9, 0, 8], tint = [Vector3(0.66, 0.74, 0.84), Vector3(0.70, 0.78, 0.88), Vector3(0.74, 0.70, 0.74), SAND, 1.0], reliefs = "wax.png", wax = 40.0, waxed = 0.8, banded = 0.8},
 		tower = {shader = "res://lands/desert/sandstone.gdshader", which = [5, 6, 9, 0, 8], tint = [Vector3(0.66, 0.74, 0.84), Vector3(0.70, 0.78, 0.88), Vector3(0.74, 0.70, 0.74), SAND, 1.0], reliefs = "wax.png", wax = 160.0, waxed = 0.6},

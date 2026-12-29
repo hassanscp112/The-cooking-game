@@ -73,11 +73,15 @@ class Plan:
         self.m &= d > w / 2
         return self
 
-    def done(self, soft=.8, least=0.):
+    def done(self, soft=.8, least=0., broad=0.):
         if least:                                              # blocks smaller than this (square metres) have long fallen
             name, n = ndimage.label(self.m)
             size = np.bincount(name.ravel()) * self.cell ** 2
             self.m &= size[name] >= least
+        if broad:                                              # nor thin needles and blades: far off they read as figures
+            name, n = ndimage.label(self.m)
+            wide = ndimage.maximum(_edt(self.m, self.cell), name, np.arange(n + 1))
+            self.m &= np.asarray(wide)[name] >= broad
         d = np.where(self.m, -_edt(self.m, self.cell) + .5 * self.cell, _edt(~self.m, self.cell) - .5 * self.cell)
         self.d = ndimage.gaussian_filter(d, soft / self.cell)
         far = ndimage.distance_transform_edt(~self.m, return_distances=False, return_indices=True)

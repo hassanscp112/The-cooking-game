@@ -85,7 +85,7 @@ void fragment() {
 	float deep = 1.0 - smoothstep(0.0, 0.42, open);
 	float noon = smoothstep(0.05, 0.65, sun_to.y);
 	vec3 glow = vec3(1.0, 0.66, 0.47) * (sky_up * 0.95 + sun_light * 0.85 * noon) * deep * COLOR.a * mix(0.75, 1.25, smoothstep(2.0, 70.0, at.y)) * (0.80 + 0.5 * dot(face, normalize(vec3(-sun_to.x, 0.9, -sun_to.z)))) * mix(0.75, 1.0, w.b);
-	glow += vec3(1.0, 0.78, 0.66) * sky_down * deep * (1.0 - COLOR.a) * 0.50;
+	glow += vec3(1.0, 0.78, 0.66) * sky_down * deep * (1.0 - COLOR.a) * 0.78;
 	col *= from_sky(face) * open + glow + from_sun(face, sun * mix(0.6, 1.0, min(open * 1.4, 1.0))) + from_fire(at, face);
 	ALBEDO = through_air(col, at, eye);
 }
