@@ -83,7 +83,7 @@ void fragment() {
 	float free = sun_free(at, 0.0);
 	float graze = pow(1.0 - clamp(-look.y, 0.0, 1.0), 5.0);
 	float much = mix(mix(0.05, 0.02, ice), 1.0, graze) * mix(0.92, 0.80, ice);
-	vec2 here = at.xz / NEAR_WIDE + 0.5;
+	vec2 here = in_near(at.xz);
 	float open = max(abs(here.x - 0.5), abs(here.y - 0.5)) < 0.495 ? texture(faces, here).b : 1.0;
 	float sky = leafy(at, 0.0);
 	vec3 light = from_sky(vec3(0.0, 1.0, 0.0)) * under_leaves(sky) * mix(0.25, 1.0, open) + from_sun(vec3(0.0, 1.0, 0.0), free) * open + from_fire(at, vec3(0.0, 1.0, 0.0));

@@ -1,57 +1,47 @@
-"""How two lands meet: 200 m on foot from the snow into dark spruces, over cold gravel. Not a place of the game but a bench to try borders on:
-what changes first, how the patches lie, and what it costs. Walk along -z, the middle is at z = 0.
-`f` is how much snow land a spot is: 1 behind you, 0 ahead. Everything asks only f and its own noise, so the same few lines do for any other pair."""
+"""How two lands meet, and how many squares of land become one: two kilometres on foot from the snow into dark spruces, over cold gravel, on eight squares
+(country.py) with one far land round them. Not a place of the game but a bench to try borders and joining on. Walk along -z, the border's middle is at z = 0.
+`share` is how much snow land a spot is: 1 behind you, 0 ahead. Everything asks only that and its own noise, so the same few lines do for any other pair."""
 import time
 
 import numpy as np
 from scipy import ndimage
 
 import clouds
-from landbuild import Land, clump, sprite
-from landkit import CELL_FAR, CELL_NEAR, FAR, NEAR, N, at, curve, finer, join_tables, line_far, noise, nooks, rain, rim, slide, smin, stamp, step, strew, table, thin_more, carve
-import landkit as kit
-from plants import Cards, Sheet, finer_and_plainer, grass_tuft, snow_spruce, spruce_twig
+from country import ENDS, NEAR, WIDE, Country, at, inner, means, sow, way_far
+from landbuild import clump, sprite
+from landkit import FAR, N, carve, curve, noise, nooks, rain, slide, stamp, step, thin_more
+from plants import Cards, Sheet, finer_and_plainer, grass_tuft, side_of, snow_spruce, spruce_twig
 
 T = time.time()
 say = lambda *a: print('%5.1f s' % (time.time() - T), *a, flush=True)
-WIDE = 200.
-land = Land('border')
-p, q = table(FAR), table(NEAR)
-r = np.hypot(p[..., 0], p[..., 1])
+BORDER = 200.
+CELL = FAR / (N - 1)
+land = Country('border', [(x, z, 'snow' if z == 1 else 'border') for z in (1, 0, -1, -2) for x in (-1, 0)], ['snow', 'green'], 'border')
+p = land.table()
+off = land.off(p)
 h = 60 + 16 * noise(p, 300, 1, 4) + 5 * noise(p, 90, 2, 4)
-h += step(420, 1500, r) * (120 + 520 * noise(np.stack([p[..., 0] + 120 * noise(p, 500, 3, 3), p[..., 1] + 120 * noise(p, 500, 4, 3)], -1), 620, 5, 6, .52, kind='crest'))
-h = slide(rain(h, CELL_FAR, 200000, np.zeros_like(h), 3, carries=2.2, bites=.3, steps=70), CELL_FAR, 1.5, 6, np.zeros_like(h))
+h += step(60, 900, off) * (110 + 520 * noise(np.stack([p[..., 0] + 120 * noise(p, 500, 3, 3), p[..., 1] + 120 * noise(p, 500, 4, 3)], -1), 620, 5, 6, .52, kind='crest'))
+h = slide(rain(h, CELL, 200000, np.zeros_like(h), 3, carries=2.2, bites=.3, steps=70), CELL, 1.5, 6, np.zeros_like(h))
 far = ndimage.gaussian_filter(h, .8)
-WAY = curve([(6, 262), (-10, 190), (14, 120), (0, 60), (-16, 0), (6, -60), (-8, -130), (14, -200), (0, -262)], 1.)
-d, _, _ = line_far(q, WAY)
-near = finer(far)
-near = ndimage.gaussian_filter(near, 18) * step(26, 5, d) + near * (1 - step(26, 5, d))
+WAY = curve([(6, 1000), (-24, 860), (30, 700), (-14, 540), (12, 400), (-10, 260), (14, 120), (0, 60), (-16, 0), (6, -60), (-8, -130), (20, -260), (-30, -420), (24, -600), (-12, -800), (10, -1000)], 1.)
+from_way = way_far(WAY)
+way = from_way(p)
+flat = ndimage.gaussian_filter(far, 5)
+far = flat * step(30, 6, way) + far * (1 - step(30, 6, way))
 
 
 def share(p):
     """how much a spot belongs to the snow: never a straight line, tongues of 30 to 60 m"""
-    return np.clip((p[..., 1] + 44 * noise(p, 110, 11, 3) + 12 * noise(p, 26, 12, 3)) / WIDE + .5, 0, 1)
+    return np.clip((p[..., 1] + 44 * noise(p, 110, 11, 3) + 12 * noise(p, 26, 12, 3)) / BORDER + .5, 0, 1)
 
 
-f = share(q)
-hollow = ndimage.gaussian_filter(near, 9) - near               # snow stays longest in the hollows
-track = step(2.6, 1.1, d)
-patch = noise(q, 15, 13, 4) + .35 * noise(q, 3.2, 14, 2)
-snow = step(-.06, .10, f - .50 + .34 * patch + .10 * np.clip(hollow, -1.5, 1.5) - .10 * track)
-green = step(-.10, .14, .46 - f + .30 * noise(q, 13, 15, 4) - .30 * track)                 # needles and moss come out of the gravel
-near = near + .16 * ndimage.gaussian_filter(snow, 1.5) + .5 * snow * step(.6, 1., f) * noise(q, 22, 16, 3) - .12 * track
-k = rim()
-near = near * k + finer(far) * (1 - k)
-far, near = join_tables(far, near)
+patch = lambda p: noise(p, 15, 13, 4) + .35 * noise(p, 3.2, 14, 2)
 F = share(p)
-slope = lambda h, c: np.hypot(*np.gradient(h, c))
-steep = step(.75, 1.2, slope(far, CELL_FAR) + .4 * noise(p, 60, 17, 4))
+slope = np.hypot(*np.gradient(far, CELL))
+steep = step(.75, 1.2, slope + .4 * noise(p, 60, 17, 4))
 high = step(170, 260, far + 60 * noise(p, 200, 18, 3))         # up there snow lies everywhere
 snow_far = np.maximum(step(-.06, .10, F - .5 + .34 * noise(p, 60, 19, 4)), high)
-woods = step(-.15, .1, noise(p, 380, 20, 4) + .2) * step(230, 150, far) * (1 - steep)
-lies_far = np.dstack([snow_far, 0 * F, (1 - snow_far) * step(.6, .4, F), steep])
-lies_near = np.dstack([snow, snow * track * .8, green * (1 - snow), track * (1 - snow) * .55])
-say('ground')
+say('far land')
 
 # ------------------------------------------------------------ one tree for both sides: under snow, half thawed, green. Only its paint and its snow differ
 sheet = Sheet(4, 2)
@@ -79,45 +69,12 @@ order = [0, 3, 6, 1, 4, 7, 2, 5, 8]                             # snowy 0 to 2, 
 pics = [pics[i] for i in order]
 pics += [clump(pics[:3], 1), clump(pics[6:9], 2), pics[8]]
 land.picture('trees.png', np.concatenate([np.concatenate(pics[i:i + 4], 1) for i in (0, 4, 8)], 0), True)
-say('trees')
-
-g = np.random.default_rng(3)
-fewer = 1 - .45 * np.exp(-((f - .5) / .2) ** 2)                 # the middle is the emptiest part
-trees = strew(NEAR - 8, 3.8 + 4 * step(-.1, .5, noise(q, 60, 22, 3)), step(4.5, 8, d) * fewer * (.45 + .55 * step(-.35, .25, noise(q, 28, 23, 3))), 24, 2.4)
-ft = strew(FAR - 60, 9 + 12 * step(300, 900, r), np.where(np.abs(p).max(-1) > NEAR / 2, np.clip(woods * 1.1, 0, 1) * step(1500, 1100, r), 0), 25, 2.4)
-
-
-def side(m, much):
-    """which of the three a tree is: trees change later than the ground, and one by one"""
-    s = much + g.normal(0, .09, len(m))
-    return np.where(s > .60, 0, np.where(s > .36, 1, 2))
-
-
-kind, big = g.choice(3, len(trees), p=[.4, .35, .25]), g.uniform(.8, 1.25, len(trees))
-which = side(trees, at(f, trees, NEAR))
-feet = np.column_stack([trees[:, 0], at(near, trees, NEAR) - .12, trees[:, 1]])
-for i in range(3):
-    for j, (name, _) in enumerate(SIDES):
-        m = (kind == i) & (which == j)
-        s = '%s%d_' % (name, i)
-        land.crowd(name + str(i), feet[m], [[s + '0', s + 'leaf'], [s + '1', s + 'leaf'], [s + '2']], [9, 24, 46], big[m], seed=i, cell=16)
-cell_of = lambda n: np.stack([n % 4, n // 4], 1)
-land.crowd('far_in', feet, [[], ['sprite']], [46, 9000], big * np.array(tops)[kind], 0., sprite=cell_of(which * 3 + kind), paint='far_trees', cell=16)
-fs = side(ft, np.maximum(at(F, ft, FAR), at(high, ft, FAR)))
-away = np.hypot(ft[:, 0], ft[:, 1])
-fk = np.where((g.random(len(ft)) < step(400, 560, away)) & (fs != 1), 9 + (fs == 2), fs * 3 + g.choice(3, len(ft)))
-land.crowd('far_trees', np.column_stack([ft[:, 0], at(far, ft, FAR) - .3, ft[:, 1]]), [['sprite']], [9000], np.where(fk > 8, 17., 8.) * g.uniform(.85, 1.3, len(ft)), 0., sprite=cell_of(fk), paint='far_trees', cell=256)
 for name, box in (('straw', sheet.box(3, 0)), ('grass', sheet.box(0, 1))):
     c_ = Cards()
     for i in range(3):
-        a = np.pi * i / 3 + .3
-        c_.add((0, -.03, 0), np.array([np.cos(a), 0, np.sin(a)]) * .32, (0, .6, 0), box, face=(0, 1, 0), col=(.6, 0, 0, 1), top=(1, 1, 1, 1))
+        c_.add(*side_of(i, 3, .32, .3, .03), (0, .6, 0), box, face=(0, 1, 0), col=(.6, 0, 0, 1), top=(1, 1, 1, 1))
     v, n, uv, c, t = c_.got()
     land.shape(name, v, n, t, 'dry', c, uv, kind=True)
-bare = (1 - snow) * step(2., 3.2, d)
-for i, (name, where) in enumerate((('straw', bare * step(.05, .3, f) * step(.95, .6, f) + .10 * step(3, 5, d) * step(.6, .9, f)), ('grass', bare * step(.55, .25, f)))):
-    m = strew(NEAR - 30, 1.1, where * step(70, 25, d) * step(-.35, .25, noise(q, 12, 26 + i, 3)), 27 + i, .6)
-    land.crowd(name, np.column_stack([m[:, 0], at(near, m, NEAR), m[:, 1]]), [[name]], [30], g.uniform(.6, 1.25, len(m)), seed=31 + i, cell=16)
 for i in range(2):
     s_ = lambda p, i=i: np.maximum((np.linalg.norm(p / np.array([1.2, .8 + .3 * i, 1.]), axis=-1) - 1) * .7 + .30 * noise(p, 1.1, 80 + i, 3, kind='lump'), -.45 - p[..., 1])
     v, n, t = carve(s_, (-2, -.5, -2), (2, 1.6, 2), .08, .015)
@@ -125,19 +82,99 @@ for i in range(2):
     for j, o in enumerate((.02, .10)):
         t3, v3, n3, c3 = thin_more(v, n, c, t, o)
         land.shape('stone%d_%d' % (i, j), v3, n3, t3, 'boulder', c3, kind=True)
-    m = strew(NEAR - 20, 6., step(3.4, 6, d) * .5 * step(-.1, .3, noise(q, 40, 28 + i, 2)), 29 + i, .5)
-    land.crowd('stone%d' % i, np.column_stack([m[:, 0], at(near, m, NEAR) - .05, m[:, 1]]), [['stone%d_0' % i], ['stone%d_1' % i]], [22, 130], g.uniform(.3, 1.3, len(m)) ** 1.3, seed=20 + i, cell=32)
-say('things', len(trees), len(ft))
+say('trees')
 
-land.ground(far, near, .008 * np.maximum(r, 200), .03 + .008 * np.maximum(d - 3, 0))
-say('triangles')
-top_n, tall = near.copy(), np.array(tops)[kind] * big
-stamp(top_n, near, NEAR, trees, tall * .94, tall * .36)
-land.pictures(far, near, lies_far, lies_near, top_near=top_n)
-clouds.puffs(land.file('puffs.png'), low=1500, high=2150, cover=.50, long=2600, flat=.36, seed=23, dense=.006)
+# ------------------------------------------------------------ where what grows, for any place of the whole
+woods = lambda p: np.where(at(steep, p, wide=FAR) + step(230, 300, at(far, p, wide=FAR)) > .5, 0, 1)
+fewer = lambda p: 1 - .45 * np.exp(-((share(p) - .5) / .2) ** 2)      # the middle of a border is its emptiest part
+gap = lambda p: 3.8 + 4 * step(-.1, .5, noise(p, 60, 22, 3))
+thick = lambda p: step(4.5, 8, from_way(p)) * fewer(p) * (.45 + .55 * step(-.35, .25, noise(p, 28, 23, 3))) * woods(p)
+
+
+def mine(p, seed):
+    """what luck gives to each place, the same whoever asks"""
+    q = np.floor(p * 100).astype(np.int64)
+    from country import _dice
+    return _dice(q[:, 0], q[:, 1], seed)
+
+
+def which_tree(p):
+    """which of the three kinds, how big, and which state: trees change later than the ground, and one by one"""
+    a, b, c, d = mine(p, 77)
+    s = share(p) + .16 * (c + d - 1)
+    return np.where(a < .4, 0, np.where(a < .75, 1, 2)), .8 + .45 * b, np.where(s > .60, 0, np.where(s > .36, 1, 2))
+
+
+tops = np.array(tops)
+cell_of = lambda n: np.stack([n % 4, n // 4], 1)
+stand = {s: sow(land.box(s), gap, thick, 24, 3.8, 7.8) for s in land.squares}
+say('trees stand', sum(map(len, stand.values())))
+every = np.concatenate(list(stand.values()))
+kind, big, state = which_tree(every)
+top_far = stamp(far.copy(), far, FAR, every, tops[kind] * big * .8, np.full(len(every), 7.))
+lone = sow((-FAR / 2 + 30, -FAR / 2 + 30, FAR / 2 - 30, FAR / 2 - 30), 11., lambda p: woods(p) * step(-.35, .1, noise(p, 380, 20, 4) + .2 + step(200, 0, land.off(p))), 25)
+top_far = stamp(top_far, far, FAR, lone[land.off(lone) > 0], np.full(len(lone), 9.), np.full(len(lone), 12.))
+
+for s in land.squares:
+    plot, q, m0 = land.plot(s), land.places(s), land.middle(s)
+    near, d, f = land.fine(far, q), from_way(q), share(q)
+    near = near + .8 * noise(q, 24, 6, 4) * step(4, 14, d)
+    hollow = ndimage.gaussian_filter(near, 9) - near           # snow stays longest in the hollows
+    track = step(2.6, 1.1, d)
+    snow = step(-.06, .10, f - .50 + .34 * patch(q) + .10 * np.clip(hollow, -1.5, 1.5) - .10 * track)
+    green = step(-.10, .14, .46 - f + .30 * noise(q, 13, 15, 4) - .30 * track)             # needles and moss come out of the gravel
+    near = near + .16 * ndimage.gaussian_filter(snow, 1.5) + .5 * snow * step(.6, 1., f) * noise(q, 22, 16, 3) - .12 * track
+    if s[2] == 'snow':
+        lies = np.dstack([track * .8, 0 * f, 0 * f, 0 * f])
+    else:
+        lies = np.dstack([snow, snow * track * .8, green * (1 - snow), track * (1 - snow) * .55])
+    trees = stand[s]
+    kind, big, state = which_tree(trees)
+    on = lambda p: at(near, p, m0)
+    feet = np.column_stack([trees[:, 0], on(trees) - .12, trees[:, 1]])
+    turn = mine(trees, 78)
+    for i in range(3):
+        for j, (name, _) in enumerate(SIDES):
+            m, k = (kind == i) & (state == j), '%s%d_' % (name, i)
+            plot.crowd(name + str(i), feet[m], [[k + '0', k + 'leaf'], [k + '1', k + 'leaf'], [k + '2']], [4, 18, 46], big[m], turn[0][m] * 6.283, seed=i, cell=16)
+    plot.crowd('far_in', feet, [[], ['sprite']], [46, 9000], big * tops[kind], 0., luck=np.stack(turn[1:3], 1), sprite=cell_of(state * 3 + kind), paint='far_trees', cell=16, ends=ENDS + 6)
+    bare = lambda p: 1 - at(snow, p, m0)
+    for i, (name, where) in enumerate((('straw', lambda p: bare(p) * step(.05, .3, share(p)) * step(.95, .6, share(p)) + .10 * step(3, 5, from_way(p)) * step(.6, .9, share(p))),
+                                       ('grass', lambda p: bare(p) * step(.55, .25, share(p))))):
+        m = sow(land.box(s), 1.1, lambda p: np.where(from_way(p) < 70, where(p) * step(2., 3.2, from_way(p)) * step(70, 25, from_way(p)) * step(-.35, .25, noise(p, 12, 26 + i, 3)) * .6, 0), 27 + i)
+        plot.crowd(name, np.column_stack([m[:, 0], on(m), m[:, 1]]), [[name]], [30], .6 + .65 * mine(m, 31)[0], seed=31 + i, cell=16)
+    for i in range(2):
+        m = sow(land.box(s), 6., lambda p: step(3.4, 6, from_way(p)) * .25 * step(-.1, .3, noise(p, 40, 28 + i, 2)), 29 + i)
+        plot.crowd('stone%d' % i, np.column_stack([m[:, 0], on(m) - .05, m[:, 1]]), [['stone%d_0' % i], ['stone%d_1' % i]], [11, 130], (.3 + mine(m, 20)[0]) ** 1.3, seed=20 + i, cell=32)
+    plot.ground(near, .03 + .008 * np.clip(inner(d) - 3, 0, 40))
+    top_n = stamp(near.copy(), near, WIDE, trees - m0, tops[kind] * big * .94, tops[kind] * big * .36)
+    for o in land.squares:                                     # the neighbours' trees throw their shade over the edge
+        if o != s:
+            t_ = stand[o]
+            t_ = t_[(np.abs(t_ - m0) < WIDE / 2).all(1)]
+            if len(t_):
+                k_, b_, _ = which_tree(t_)
+                top_n = stamp(top_n, near, WIDE, t_ - m0, tops[k_] * b_ * .94, tops[k_] * b_ * .36)
+    plot.pictures(near, lies, top_n, top_far)
+    say(s, plot.done(near))
+
+# ------------------------------------------------------------ the far land
+kind, big, state = which_tree(every)
+one = (np.column_stack([every[:, 0], at(far, every, wide=FAR) - .1, every[:, 1]]), big * tops[kind], cell_of(state * 3 + kind))
+many = sow((-FAR / 2 + 30, -FAR / 2 + 30, FAR / 2 - 30, FAR / 2 - 30), 13., lambda p: .8 * woods(p) * step(-.35, .1, noise(p, 380, 20, 4) + .2 + step(200, 0, land.off(p))), 26)
+_, big, state = which_tree(many)
+land.trees(one, (np.column_stack([many[:, 0], at(far, many, wide=FAR) - .3, many[:, 1]]), 16. * big, cell_of(9 + (state == 2))))
+stuff = means()
+colour = np.where((snow_far > .5)[..., None], stuff[0] * (.92, .95, 1.), np.where((F < .4)[..., None], stuff[5] * (.90, .80, .92), stuff[18] * (.95, 1.38, 1.96)))
+colour = colour * (1 - steep[..., None]) + steep[..., None] * stuff[4] * (.62, .68, .80)
+wood = woods(p) * step(-.15, .1, noise(p, 380, 20, 4) + .2 + step(200, 0, off)) * (1 - steep)
+colour = colour * (1 - .75 * wood[..., None]) + .75 * wood[..., None] * np.where((F > .5)[..., None], stuff[22] * (.52, .64, .72), stuff[23] * (.80, .92, .84))
+land.ground(far)
+land.pictures(far, colour, wood, top_far)
+turned = step(-150, 40, p[..., 1])
+land.light([turned, 1 - turned])
 clouds.horizon(land.file('horizon.png'), [(.92, .115, 6, .9), (.72, .085, 7, .8), (.5, .06, 9, .6)], 22, .3)
-for f_ in ('puffs.png', 'horizon.png'):
-    land.png_import(f_)
-land.told['line'] = np.round(np.column_stack([WAY[:, 0], at(near, WAY, NEAR), WAY[:, 1]]), 2).tolist()
-land.save(near)
+land.png_import('horizon.png')
+land.told['line'] = np.round(np.column_stack([WAY[:, 0], at(far, WAY, wide=FAR), WAY[:, 1]]), 2).tolist()
+land.done(far)
 say('done')

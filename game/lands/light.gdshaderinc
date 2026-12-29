@@ -19,14 +19,25 @@ uniform vec4 clouds = vec4(0.0);                             // how dark their s
 uniform vec3 fire_at = vec3(0.0, -90.0, 0.0);
 uniform vec3 fire_light = vec3(0.0);
 uniform vec3 blows = vec3(1.0, 0.0, 0.0);                     // loose snow or sand the wind drives over the ground: which way (x, z), how much
+uniform vec4 near_at = vec4(0.0, 0.0, 512.0, 0.99902439);     // where the middle of the near pictures lies (x, z), how wide they are, and 1024 / 1025: their outermost dots lie on the edge itself
+uniform vec4 far_at = vec4(0.0, 0.0, 4096.0, 0.99902439);
+const float NEAR_WIDE = 512.0;                                 // only for lands that stand alone; ask in_near and in_far instead
 // A roof of leaves over the near ground, for woods (lands/README.md, "A roof of leaves"). r: how open it is where the sun comes through, g: how much sky the ground under it sees
 uniform sampler2D roof : filter_linear, repeat_disable, hint_default_white;
 uniform vec4 roof_is = vec4(0.0);                             // 1: there is one, how many metres over the ground it hangs, how much of the sky's light is left under it, after how many metres most is haze there
 uniform vec3 roof_tint = vec3(0.86, 1.0, 0.72);              // what leaves make of the light that comes through them
 uniform float eye_sky = 1.0;                                  // how much sky the eye itself stands under
-const float NEAR_WIDE = 512.0;
 const float FAR_WIDE = 4096.0;
 const float SHADE_MOST = 400.0;
+
+/// where a place lies on the near pictures and on the far ones
+vec2 in_near(vec2 xz) {
+	return (xz - near_at.xy) * (near_at.w / near_at.z) + 0.5;
+}
+
+vec2 in_far(vec2 xz) {
+	return (xz - far_at.xy) * (far_at.w / far_at.z) + 0.5;
+}
 
 vec3 from_sky(vec3 face) {
 	return mix(sky_down, sky_up, face.y * 0.5 + 0.5);
@@ -34,8 +45,8 @@ vec3 from_sky(vec3 face) {
 
 /// how much of the sky a place `up` metres over the ground sees through the leaves over it; 1 where there is no roof
 float leafy(vec3 at, float up) {
-	vec2 p = at.xz / NEAR_WIDE + 0.5;
-	if (roof_is.x < 0.5 || max(abs(p.x - 0.5), abs(p.y - 0.5)) > 0.495) {
+	vec2 p = in_near(at.xz);
+	if (roof_is.x < 0.5 || max(abs(p.x - 0.5), abs(p.y - 0.5)) > 0.4996) {
 		return 1.0;
 	}
 	return mix(textureLod(roof, p, 0.0).g, 1.0, smoothstep(roof_is.y * 0.8, roof_is.y * 1.25, up));
@@ -49,8 +60,8 @@ vec3 under_leaves(float sky) {
 /// how much sun comes through a hole in the leaves: the same picture of holes, seen from the place along the way to the sun
 float hole(vec3 at, float up) {
 	vec2 p = at.xz + sun_to.xz / max(sun_to.y, 0.24) * max(roof_is.y - up, 0.0);
-	vec2 q = p / NEAR_WIDE + 0.5;
-	if (max(abs(q.x - 0.5), abs(q.y - 0.5)) > 0.495) {
+	vec2 q = in_near(p);
+	if (max(abs(q.x - 0.5), abs(q.y - 0.5)) > 0.4996) {
 		return 1.0;
 	}
 	vec2 stir = vec2(sin(TIME * 0.9 + p.y * 0.21), cos(TIME * 0.7 + p.x * 0.17)) * 0.10;
@@ -61,13 +72,13 @@ float hole(vec3 at, float up) {
 
 /// how much of the sun or the moon reaches a place that lies `up` metres over the ground
 float sun_free(vec3 at, float up) {
-	vec2 near = at.xz / NEAR_WIDE + 0.5;
+	vec2 near = in_near(at.xz);
 	float s;
 	vec2 off = abs(near - 0.5);
-	if (max(off.x, off.y) < 0.495) {
+	if (max(off.x, off.y) < 0.4996) {
 		s = dot(textureLod(shade_near_a, near, 0.0), hours_a) + dot(textureLod(shade_near_b, near, 0.0), hours_b);
 	} else {
-		vec2 far = at.xz / FAR_WIDE + 0.5;
+		vec2 far = in_far(at.xz);
 		s = dot(textureLod(shade_far_a, far, 0.0), hours_a) + dot(textureLod(shade_far_b, far, 0.0), hours_b);
 	}
 	s = s * s * SHADE_MOST;
