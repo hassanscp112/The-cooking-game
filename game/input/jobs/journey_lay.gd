@@ -39,7 +39,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	_roof = held is JourneyKit
 	if _roof:
 		_at = Vector3(hit.position.x, 1.3, clampf(hit.position.z, -0.6, 0.3))
-		return held if _j.roof == Journey.NONE and Journey.at_cart(hit.position) and f._near(hit.position) else null
+		return held if _j.roof == Journey.NONE and Journey.at_cart(hit.position) and Vector2(hit.position.x, hit.position.z).distance_to(f.cook.place) < FlatHands.REACH + 0.7 else null      # it is thrown, that goes from further off
 	if _j.fire.complete() or not _j.fire.here(hit.position, 0.35):
 		return null
 	var i := _j.fire.gap(held.what(), hit.position, f.cook.place)
