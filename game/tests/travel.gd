@@ -286,8 +286,7 @@ func pot_there() -> void:
 
 ## with the cloth roof up: `roof` as a word more
 func _roof() -> void:
-	t.journey.roof = Journey.DONE
-	t.journey.unpack(t.journey.pack())
+	t.journey.unpack(t.journey.pack().merged({roof = Journey.DONE, stands = [1, 2, 3, 4, 5, 6], pulled = 1.0}, true))
 	await frames(5)
 
 
@@ -490,7 +489,7 @@ func under() -> void:
 			var q := r.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array
 			for n in range(0, q.size(), 7):
 				var w := r.global_transform * q[n]
-				if q[n].y < 1.9:
+				if (roof.global_transform.affine_inverse() * w).y < 1.9:
 					continue
 				for o: Array in solid:
 					var back := (o[0] as Node3D).global_transform.affine_inverse()
@@ -499,7 +498,7 @@ func under() -> void:
 						var gap: float = ((o[0] as Node3D).global_transform * (hit.position as Vector3)).y - w.y
 						if gap < worst[0]:
 							worst = [gap, t.s, o[0].name, q[n], r.name]
-	check("the roof fits under everything", worst[0] > 0.02, worst)
+	check("the roof fits under everything", worst[0] > 0.02 and worst[0] < INF, worst)      # INF: there is no roof on it, or no bridge
 
 
 # ------------------------------------------------------------ films
