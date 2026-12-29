@@ -4,7 +4,7 @@ extends RefCounted
 ## turf 11, oldwood 12, mud 13, basalt 14, stonewall 15
 
 const MOSS := Vector3(0.62, 0.69, 0.62)                    # the grey moss of the lava field
-const GREEN := Vector3(0.66, 0.76, 0.50)                   # the bright one where warm water runs
+const GREEN := Vector3(0.60, 0.68, 0.48)                   # the bright one where warm water runs
 const LOOK := {
 	tiles = "res://assets/lands/volcanic/tiles.png",
 	light = Vector2(1.24, 1.80),                          # of the whole table below: the sky's, the sun's
@@ -15,13 +15,13 @@ const LOOK := {
 	wind = Vector4(0.42, 0.0010, 0.0026, -0.0011),
 	sky = {climbs = 0.72, far_rock = Vector3(0.17, 0.18, 0.21), far_snow = Vector3(0.62, 0.68, 0.76), lights = Vector4(0.55, 0.15, -0.988, 0.0)},
 	paints = {
-		near = {shader = "res://lands/volcanic/ground.gdshader", maps = "near", which = [0, 3, 4, 2, 7, 5, 6, 8, 2], tint = [Vector3(0.92, 0.93, 0.96), MOSS, GREEN, Vector3(0.82, 0.84, 0.90), Vector3(0.66, 0.66, 0.66), Vector3(0.74, 0.78, 0.80), Vector3(0.92, 0.88, 0.84), Vector3(0.90, 0.92, 0.94), Vector3(0.78, 0.80, 0.86)], ripple = Vector4(0.80, -0.60, 0.55, 0.17), glints = 0.8},
-		spring = {shader = "res://lands/volcanic/ground.gdshader", maps = "spring", wide = 128.0, mid = Vector2(-14.0, 44.0), which = [0, 3, 4, 2, 7, 5, 6, 13, 2], tint = [Vector3(0.92, 0.93, 0.96), MOSS, GREEN, Vector3(0.82, 0.84, 0.90), Vector3(0.66, 0.66, 0.66), Vector3(0.74, 0.78, 0.80), Vector3(0.92, 0.88, 0.84), Vector3(1.10, 1.13, 1.16), Vector3(0.78, 0.80, 0.86)], ripple = Vector4(0.80, -0.60, 0.55, 0.17), glints = 0.8, steep = Vector2(0.45, 0.32)},
+		near = {shader = "res://lands/volcanic/ground.gdshader", maps = "near", which = [0, 3, 4, 2, 7, 5, 6, 8, 2], tint = [Vector3(0.92, 0.93, 0.96), MOSS, GREEN, Vector3(0.82, 0.84, 0.90), Vector3(0.66, 0.66, 0.66), Vector3(0.74, 0.78, 0.80), Vector3(0.80, 0.80, 0.80), Vector3(0.90, 0.92, 0.94), Vector3(0.78, 0.80, 0.86)], ripple = Vector4(0.80, -0.60, 0.55, 0.10), glints = 0.8},
+		spring = {shader = "res://lands/volcanic/ground.gdshader", maps = "spring", wide = 128.0, mid = Vector2(-14.0, 44.0), which = [0, 3, 4, 2, 7, 5, 6, 13, 2], tint = [Vector3(0.92, 0.93, 0.96), MOSS, GREEN, Vector3(0.82, 0.84, 0.90), Vector3(0.66, 0.66, 0.66), Vector3(0.74, 0.78, 0.80), Vector3(0.80, 0.80, 0.80), Vector3(1.10, 1.13, 1.16), Vector3(0.78, 0.80, 0.86)], ripple = Vector4(0.80, -0.60, 0.55, 0.10), glints = 0.8, steep = Vector2(0.45, 0.32)},
 		far = {shader = "res://lands/volcanic/ground.gdshader", maps = "far", which = [0, 3, 4, 2, 10, 9, 6, 8, 2], tint = [Vector3(0.88, 0.90, 0.95), MOSS, Vector3(0.70, 0.82, 0.52), Vector3(0.95, 0.90, 0.88), Vector3(1.16, 1.22, 1.30), Vector3(0.96, 0.90, 0.84), 1.0, Vector3(0.90, 0.92, 0.94), Vector3(0.90, 0.86, 0.84)], steep = Vector2(0.60, 0.48), ragged = 2.0, bands = Vector3(1.0, 0.0, 0.0)},
 		basalt = {shader = "rock", tall = 40.0, which = [14, 3, 5], tint = [Vector3(1.35, 1.35, 1.42), Vector3(0.70, 0.78, 0.48), 1.0], flat_ = 0.9, ragged = 1.8},
 		boulder = {shader = "rock", planted = 1.0, which = [2, 3, 5], tint = [Vector3(0.86, 0.87, 0.92), Vector3(0.68, 0.72, 0.56), 1.0], flat_ = 0.45, sparkle = 0.5},
 		pillow = {shader = "rock", planted = 1.0, which = [2, 3, 4], tint = [Vector3(0.62, 0.60, 0.58), Vector3(0.70, 0.74, 0.58), 1.0], flat_ = 0.05},
-		plants = {shader = "res://lands/volcanic/plants.gdshader", picture = "plants.png", sway = 0.10, lives = 0.7},
+		plants = {shader = "fine", picture = "plants.png", tint = Vector3(0.86, 0.90, 0.97), sway = 0.10, lives = 0.7},
 		planks = {shader = "rock", planted = 1.0, wrapped = 1.0, which = [12, 3, 5], tint = [Vector3(1.10, 1.12, 1.12), 1.0, 1.0], flat_ = 0.5},
 		turf = {shader = "rock", tall = 40.0, which = [15, 11, 5], tint = [Vector3(0.95, 0.95, 0.95), Vector3(0.86, 0.90, 0.80), 1.0], flat_ = 0.12},
 		boards = {shader = "rock", tall = 40.0, which = [12, 12, 8], tint = [Vector3(0.42, 0.38, 0.36), Vector3(1.25, 1.22, 1.12), 1.0], flat_ = 0.9},

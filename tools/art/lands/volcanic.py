@@ -47,6 +47,16 @@ fine = lambda a: ndimage.map_coordinates(a, [(p[..., 1] / NEAR + .5) * (N - 1), 
 coarse = lambda a, rest: (lambda out: (out.__setitem__((slice(B, B + 257), slice(A, A + 257)), a[::4, ::4]), out)[1])(np.full((N, N), float(rest)))
 
 
+HUT, HUT_YAW = np.array([-80., 93.]), np.pi - .30               # its front looks out over the springs
+
+
+def round_hut(p):
+    """metres from its walls, and how far to the side and how far before its front a place lies"""
+    d = p - HUT
+    u, w = d[..., 0] * np.cos(HUT_YAW) - d[..., 1] * np.sin(HUT_YAW), d[..., 0] * np.sin(HUT_YAW) + d[..., 1] * np.cos(HUT_YAW)
+    return np.maximum(np.abs(u) - 2.95, np.abs(w + .55) - 3.2), u, w
+
+
 # ------------------------------------------------------------ what lies where
 def cover(p, h, cell, t, s, dw, dt, wet, wd, white, hot, clay, runs):
     """moss, sand, stone and water for a table of places. wet: brook, warm stream and river; runs: the springs' runnels; hot: metres from the hot water"""
@@ -61,6 +71,8 @@ def cover(p, h, cell, t, s, dw, dt, wet, wd, white, hot, clay, runs):
     grey = inside * np.clip(.80 + .5 * n1 + 1.3 * lump + .25 * n3, 0, 1) * step(3.0, 6.5, dw + n2)
     hum = step(.16, .42, noise(p, 34, 404, 3) + .45 * step(-30, -8, t) + .25 * step(60, 130, z) - .30 * step(-60, -170, z)) * step(.02, .3, n2 + .5 * lump)      # hummocks of moss on the sand
     grey = np.maximum(grey, hum * step(4, 9, dw) * step(3, 6, dt) * (1 - inside) * .9)
+    wall, u_, w_ = round_hut(p)                                 # moss and grass come up to its walls, and stay away from its door
+    grey = np.maximum(grey, step(6.5, 2.0, wall + 3.5 * n2) * (1 - step(1.9, 1.1, np.abs(u_ + .3) + .5 * n3) * step(0, 1, w_)) * .95)
     stream = np.minimum(wd['warm'], wd['brook'])
     bright = np.exp(-(np.maximum(stream - .2 + 1.2 * n3, 0) / np.maximum(1.5 + 5.0 * n2 + 2.6 * n1, .15)) ** 2) * step(-.1, .5, stream + .4 * n3) * step(-.05, .30, n1 + .9 * n2 + .10)      # never a band of one width along the water
     warmth = np.exp(-((hot + 2.4 * n2 + 1.6 * n3 - 2.6) / 1.4) ** 2) * step(-.05, .40, noise(p, 9, 408, 3) + .5 * n1 + .10)
@@ -70,6 +82,8 @@ def cover(p, h, cell, t, s, dw, dt, wet, wd, white, hot, clay, runs):
     lava = np.clip(step(-11, -3, t + 3 * n2) * step(7, 2, t) * (.92 + .5 * n3), 0, 1) * (1 - c * .3)
     lava = np.maximum(lava, inside * step(-.10, -.55, lump * 1.5 + .2 * n2))
     lava = np.maximum(lava, .9 * step(.40, .56, noise(p, 12, 405, 3) + .25 * n2) * (1 - inside))
+    if cell < .2:                                              # towards the rim of the fine table steep ground is lava, as it is beyond it
+        lava = np.maximum(lava, .95 * step(42, 54, np.abs(p - MID).max(-1)) * step(.80, 1.2, slope(ndimage.gaussian_filter(h, 2), cell)))
     cold = step(178, 235, z + 20 * n1) * step(-.5, .2, n2 + .6 * step(215, 250, z)) * .95
     cold = np.maximum(cold, step(-190, -250, z + 24 * n1) * step(-.35, .3, n2) * .85)
     cold = np.maximum(cold, .55 * step(.25, .5, noise(p, 19, 406, 3)) * (1 - inside))
@@ -100,12 +114,12 @@ sf = slope(ndimage.gaussian_filter(far, .7), CELL_FAR)
 lane = far - ndimage.gaussian_filter(far, 7)
 n1, n2 = noise(P, 170, 411, 4), noise(P, 46, 412, 3)
 moss_far = sh['green'] * np.clip(1.02 - 1.0 * step(-1.2, -4.0, lane + 1.6 * n2) - .7 * step(1.05, 1.45, sf + .3 * n2), 0, 1)
-lava_far = step(0, 14, sh['t']) * (1 - sh['green'])
+lava_far = step(0, 14, sh['t']) * (1 - sh['green']) * (1 - .75 * step(215, 300, z + 40 * n1))
 grey_far = lava_far * np.clip(.78 + .5 * n1 + .3 * n2, 0, 1) * (1 - sh['ochre']) * step(170, 70, far)
 side_moss = sh['dark'] * step(210, 60, far + 70 * n1) * step(-.1, .25, n2 + .25 * n1 + .05 * lane)
 snow_far = np.clip(sh['ice'] + np.maximum(sh['ochre'], sh['dark']) * step(210, 330, far + 60 * n1) * step(1.5, -2.5, lane + 3.0 * n2) + step(520, 1100, z + 120 * n1) * step(.05, .3, n2 - .06 * lane + .4 * step(700, 1500, z)), 0, 1)
 lies_far = np.dstack([np.maximum(grey_far, side_moss * .8), moss_far, np.maximum(sh['dark'] * .9, .8 * step(.2, .45, n2) * lava_far), snow_far])
-more_far = np.dstack([sh['ochre'], none, .8 * step(420, 700, z + 100 * n1) + .5 * step(.2, .5, n1) * (1 - lava_far), sh['wet'] * .92])
+more_far = np.dstack([sh['ochre'], none, .92 * step(190, 250, z + 24 * n1) * step(-.45, .15, n2 + .4 * step(240, 520, z)) + .5 * step(.2, .5, n1) * (1 - lava_far), sh['wet'] * .92])
 a_ = int((MID[0] - SPRING / 2 + NEAR / 2) / CELL_NEAR)
 say('stuffs')
 
@@ -124,10 +138,9 @@ t_at, s_at, dw_at, dt_at = (lambda xz, a=a: at(a, xz, NEAR) for a in (o['t'], o[
 feet = lambda xz, down=0.: np.column_stack([xz[:, 0], at(true, xz, NEAR) - down, xz[:, 1]])
 sunk = coarse(made['white'], 0) + coarse(made['clay'], 0)
 free_ = step(3.4, 5.5, o['dw']) * step(2.6, 4, o['dt']) * (1 - step(.02, .1, sunk)) * step(.4, 1.6, np.minimum(o['wd']['warm'], o['wd']['brook'])) * (coarse(made['hot'], 99) > 1.4) * (coarse(made['level'], -99) < -50)
-HUT, HUT_YAW = np.array([-80., 93.]), np.pi - .30               # its front looks out over the springs
-yard = np.hypot(*(q - HUT - [1.2, -5]).T).T
+yard, u_, w_ = round_hut(q)
 bath = np.hypot(*(q - BATH).T).T
-free_ *= step(5.5, 7.5, yard) * step(5.0, 6.0, np.hypot(*(q - HUT).T).T) * step(6.2, 7.2, bath)
+free_ *= step(.10, .35, yard) * (1 - step(1.8, 1.2, np.abs(u_ + .3)) * step(0, 1, w_) * step(9, 7, w_)) * step(6.2, 7.2, bath)
 # plank ways: from the road past the springs to the great pool, and on to the hut
 PLANKS = kit.curve([(47, -3), (36, 6), (28, 19.5), (20.5, 29), (17.5, 41), (8, 52), (0, 58.5), (-.5, 70), (-8, 80), (-24, 84.5), (-44, 85), (-62, 84), (-72, 85)], 2.0)
 free_ *= step(1.3, 2.2, line_far(q, PLANKS)[0])
@@ -149,18 +162,25 @@ for i in range(3):
 stamp(top_near, true, NEAR, bl, sb * .9, sb * 1.9)
 # the front itself: wherever the ground is steep it is heaps of rubble, one leaning on the other
 steep_ = slope(ndimage.gaussian_filter(true, 3), CELL_NEAR)
-want = step(.26, .46, steep_) * step(6.0, 7.5, o['dw']) * step(4.5, 5.5, o['dt']) * step(9, 10.5, bath) * step(8, 9.5, np.hypot(*(q - HUT).T).T) * step(5.5, 7.5, yard) * (1 - step(.1, .3, c_)) * (1 - step(.02, .1, sunk)) * step(-20, -14, o['t']) * step(3.2, 1.8, o['t'])
+want = step(.26, .46, steep_) * step(4.2, 5.2, o['dw']) * step(4.5, 5.5, o['dt']) * step(9, 10.5, bath) * step(4.4, 5.5, yard) * (1 - step(.1, .3, c_)) * (1 - step(.02, .1, sunk)) * step(-38, -28, o['t']) * step(3.2, 1.8, o['t'])
 want *= np.abs(q).max(-1) < 246
 ru = strew(NEAR, 3.7, want, 24, 3.1)
 kr = g.choice(3, len(ru))
-sr = g.uniform(.70, 1.12, len(ru)) * (.75 + .25 * step(6, 14, dw_at(ru)))
+sr = g.uniform(.70, 1.12, len(ru)) * (.34 + .66 * step(4.4, 11, dw_at(ru)))      # small ones by the way, so that none reaches into it
 for i in range(3):
     m = kr == i
     land.crowd('rubble%d' % i, feet(ru[m], .25 * sr[m]), [['rubble%d_0' % i], ['rubble%d_1' % i], ['rubble%d_2' % i]], [13, 36, 420], sr[m], seed=54 + i, cell=24)
 stamp(top_near, true, NEAR, ru, sr * 1.0, sr * 3.0)
+# small stones that the wheels have pushed aside, along both edges of the way
+kerb = strew(NEAR, 1.5, np.exp(-((o['dw'] - 3.1) / .45) ** 2) * step(-.15, .35, noise(q, 18, 422, 2)) * .5 * (1 - step(.02, .1, sunk)) * (o['wet'] < .1), 25, 1.)
+kerb = kerb[np.abs(kerb).max(1) < 250]
+kk_ = g.choice(3, len(kerb))
+for i in range(3):
+    m = kk_ == i
+    land.crowd('kerb%d' % i, feet(kerb[m], .04), [['block%d_1' % i], ['block%d_2' % i]], [9, 46], g.uniform(.13, .30, m.sum()), seed=57 + i, cell=24)
 # cushions of moss over the lava field, thick near the way
 want = step(1.5, 5, o['t']) * step(0, .25, lies_near[..., 0] - .25) * (.35 + .65 * step(-.2, .3, noise(q, 15, 421, 2))) * free_ * (1 - c_ * step(9, 5, o['t'])) * step(120, 60, o['dw'])
-want = np.maximum(want, .55 * step(.55, .8, lies_near[..., 0]) * (o['t'] < -1) * free_ * step(90, 50, o['dw']))
+want = np.maximum(want, .55 * step(.55, .8, lies_near[..., 0]) * (o['t'] < -1) * free_ * step(90, 50, np.minimum(o['dw'], yard * 3)))
 pl = strew(NEAR, 1.35 + 2.6 * step(14, 60, o['dw']), want, 22, 1.2)
 pl = pl[(np.abs(pl).max(1) < 250) & (np.linalg.norm(pl[:, None] - bl[None], axis=-1).min(1) > .9)]
 kp = g.choice(3, len(pl))
@@ -180,9 +200,9 @@ for i in range(2):
 stamp(top_near, true, NEAR, pr, np.full(len(pr), .8), np.full(len(pr), 1.6))
 # plants: each where it would really stand
 stream = np.minimum(o['wd']['warm'], o['wd']['brook'])
-wetland = np.clip(np.exp(-((stream - 3) / 3.5) ** 2) + np.exp(-((hot_ - 4.6) / 2.) ** 2) + .8 * _delta, 0, 1)
+wetland = np.clip(.5 * step(4.5, 1.5, yard) + np.exp(-((stream - 3) / 3.5) ** 2) + np.exp(-((hot_ - 4.6) / 2.) ** 2) + .8 * _delta, 0, 1)
 nn = lambda s_, l=14: step(-.05, .3, noise(q, l, s_, 3))
-KINDS = [('cotton', wetland * nn(431, 11) * .75, 1.0, (.75, 1.25), 28), ('sedge', np.clip(wetland * 1.1 + .25 * lies_near[..., 1], 0, 1) * nn(432, 9), .85, (.7, 1.25), 22),
+KINDS = [('hutgrass', step(1.1, .5, yard) * step(.1, .3, yard) * .9, .55, (.8, 1.3), 30), ('cotton', wetland * nn(431, 11) * .75, 1.0, (.75, 1.25), 28), ('sedge', np.clip(wetland * 1.1 + .25 * lies_near[..., 1], 0, 1) * nn(432, 9), .85, (.7, 1.25), 22),
          ('straw', np.clip(step(-150, -235, q[..., 1]) * .8 + .10 + .3 * step(-20, 0, o['t']) * nn(439, 20), 0, 1) * nn(433, 17) * .55, 1.05, (.65, 1.2), 20),
          ('willow', (.12 * step(-14, -3, o['t']) + .30 * wetland * nn(434, 21) + .10 * step(4, 10, o['t'])) * step(.02, .2, noise(q, 30, 435, 2)), 3.2, (.6, 1.2), 44),
          ('birch', (.14 * step(2, 9, o['t']) + .06) * step(.05, .25, noise(q, 34, 436, 2)), 3.4, (.6, 1.15), 44),
@@ -195,7 +215,7 @@ stamp(rocky, none, NEAR, pl, np.ones(len(pl)), sp * 1.5)
 for i, (name, want, gap, (lo, hi), until) in enumerate(KINDS):
     f = strew(NEAR, gap, np.clip(want * free_ * (rocky < .05) * step(75, 40, o['dw']), 0, 1), 30 + i, 1.3)
     f = f[np.abs(f).max(1) < 250]
-    land.crowd(name + 's', feet(f), [[name]], [until], g.uniform(lo, hi, len(f)), seed=80 + i, cell=16)
+    land.crowd(name + 's', feet(f), [['sedge' if name == 'hutgrass' else name]], [until], g.uniform(lo, hi, len(f)), seed=80 + i, cell=16)
     print('   ', name, len(f), end='')
 print()
 say(len(bl), 'blocks', len(pl), 'pillows', len(pr), 'prisms')
@@ -245,17 +265,17 @@ def add(vt, col):
         V.append(vt[0]); TT.append(vt[1] + k0); C.append(np.tile(col, (len(vt[0]), 1)))
         k0 += len(vt[0])
 hue = lambda k, moves, luck=.5: np.array([k / 8 + .001, moves, luck, 1.])
-def pool(level, c, reach):
+def pool(level, c, reach, among=True):
     """the water that stands at this height round c"""
-    m = (spring < level) & (np.hypot(*(p - np.asarray(c)).T).T < reach)
+    m = (spring < level) & (np.hypot(*(p - np.asarray(c)).T).T < reach) & among
     lab, n = ndimage.label(m)
     i = lab[tuple(np.argmin(np.hypot(*(p - np.asarray(c)).T).T) // N ** np.array([1, 0]) % N)]
     return lab == i
 add(things.skins(pool(LEVEL, MAIN, 18), LEVEL, SPRING, MID), hue(0, 1.))
-for name, (c, rad, up, dp, kind) in SMALL.items():
+for i, (name, (c, rad, up, dp, kind)) in enumerate(SMALL.items()):
     l = float(at(made['floor'], (np.array(c) - MID)[None], SPRING)[0]) + up
     assert abs(at(spring, (np.array(c) - MID)[None], SPRING)[0] - (l - dp - .08)) < .3, name      # the hole is really there
-    add(things.skins(pool(l, c, rad * 1.6), l, SPRING, MID), hue(kind, .8, g.random()))
+    add(things.skins(pool(l, c, rad * 1.6, shape.round_(p, c, rad, 80 + 3 * i, .14) < 1.05), l, SPRING, MID), hue(kind, .8, g.random()))
 lev = made['level']
 for v in np.unique(np.round(lev[lev > 0], 3)):
     m = (np.abs(lev - v) < .01) & (spring < v + .015)
@@ -370,6 +390,7 @@ for tone, much in tones[1:]:
     above += (np.array(tone) - above) * np.clip(much, 0, 1)[..., None]
 above = np.where(((top_near - true) > .3)[..., None] & (rocky[..., None] > .05), (.12, .125, .085), above)
 above = np.where(((top_near - true) > 2)[..., None], (.10, .10, .10), above)
+above = ndimage.gaussian_filter(above, (2.2, 2.2, 0))              # single dots of it would be a camouflage in the water
 land.picture('from_above.png', (np.clip(above, 0, 1) * 255).astype(np.uint8))
 np.maximum(top_near, true).astype(np.float32).tofile(land.file('tops.bin'))
 spring.astype(np.float32).tofile(land.file('spring.bin'))
@@ -395,7 +416,7 @@ def all_round(eye=(-20., 12., 50.), wide=1024, tall=96, lo=-.06, hi=.60):
         r *= 1.012
     land.picture('all_round.png', (out * 255 + .5).astype(np.uint8))
 all_round()
-clouds.puffs(land.file('puffs.png'), low=1300, high=2000, cover=.56, long=2300, flat=.5, seed=52, dense=.006)
+clouds.puffs(land.file('puffs.png'), low=1700, high=2000, cover=.55, long=2000, flat=.3, seed=73, dense=.006)
 land.png_import('puffs.png')
 clouds.horizon(land.file('horizon.png'), [(.93, .085, 5, .5), (.80, .065, 7, .5), (.6, .05, 8, .4)], 33, 1.2)
 land.png_import('horizon.png')

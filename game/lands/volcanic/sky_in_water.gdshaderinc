@@ -61,7 +61,7 @@ vec4 near_look(vec3 at, vec3 way) {
 	float before = 0.0;
 	for (int i = 0; i < 13; i++) {
 		vec3 p = at + way * t;
-		vec2 uv = p.xz / NEAR_WIDE + 0.5;
+		vec2 uv = in_near(p.xz);
 		if (max(abs(uv.x - 0.5), abs(uv.y - 0.5)) > 0.497) {
 			break;
 		}
@@ -70,7 +70,7 @@ vec4 near_look(vec3 at, vec3 way) {
 			for (int k = 0; k < 3; k++) {
 				float mid = 0.5 * (before + t);
 				p = at + way * mid;
-				uv = p.xz / NEAR_WIDE + 0.5;
+				uv = in_near(p.xz);
 				if (p.y < textureLod(heights, uv, 0.0).r) {
 					t = mid;
 				} else {
@@ -78,7 +78,7 @@ vec4 near_look(vec3 at, vec3 way) {
 				}
 			}
 			p = at + way * t;
-			vec3 col = textureLod(from_above, p.xz / NEAR_WIDE + 0.5, 0.0).rgb;
+			vec3 col = textureLod(from_above, in_near(p.xz), 0.0).rgb;
 			vec3 face = normalize(vec3(-way.x, 0.45, -way.z));
 			col *= from_sky(face) * 0.75 + from_sun(face, 0.6);
 			return vec4(through_air(col, p, at), 1.0);

@@ -46,7 +46,7 @@ void fragment() {
 	if (ripple.w > 0.0 && far < 80.0) {
 		vec2 d = ripple.xy;
 		float bend = textureLod(drifting, at.xz * 0.011, 0.0).r * 9.0 + textureLod(drifting, at.xz * 0.043, 0.0).r * 3.0;
-		float here = smoothstep(0.46, 0.60, textureLod(drifting, at.xz * 0.008 + 0.3, 0.0).r);      // only where the wind sweeps
+		float here = smoothstep(0.51, 0.64, textureLod(drifting, at.xz * 0.008 + 0.3, 0.0).r);      // only where the wind sweeps
 		float q = dot(at.xz, d) * 6.2831853 / ripple.z + bend * 2.4;
 		float waves = (cos(q) + 0.35 * cos(q * 2.0 + 0.7)) * smoothstep(80.0, 14.0, far * (ripple.z > 0.5 ? 0.5 : 1.0)) * bare * bare * here;
 		face = normalize(face + vec3(d.x, 0.0, d.y) * waves * ripple.w);

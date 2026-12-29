@@ -302,14 +302,13 @@ def plants(land):
     s.cell(0, 1, cushion([(176, 108, 136), (152, 88, 118), (190, 130, 152)], [(70, 84, 40), (54, 68, 34), (88, 98, 48)]))
     s.cell(1, 1, cushion([(126, 92, 138), (106, 76, 120), (146, 112, 152)], [(62, 70, 42), (50, 58, 36), (80, 78, 46)]))
     s.cell(2, 1, willow([(92, 74, 54), (84, 84, 54), (98, 84, 58), (70, 72, 46)], (60, 48, 44)))
-    s.cell(3, 1, grass_tuft([(112, 104, 58), (90, 88, 46), (134, 122, 72), (74, 74, 40)], 44, .60, .55))
     land.picture('plants.png', s.done(), True)
     # three pictures stand like the sides of a triangle: from above there is never a cross
     for name, cell, wide, tall in (('pink', (0, 1), .21, .10), ('thyme', (1, 1), .26, .07)):
         v, n, uv, c, t = mat(s.box(*cell), wide, tall)
         land.shape(name, v, n, t, 'plants', c, uv, kind=True)
-    for name, cell, wide, tall, out in (('cotton', (0, 0), .27, .52, .08), ('sedge', (1, 0), .27, .42, .08), ('straw', (2, 0), .30, .50, .09), ('willow', (3, 0), .62, .80, .20), 
-                                        ('birch', (2, 1), .58, .72, .18), ('fringe', (3, 1), .30, .40, .08)):
+    for name, cell, wide, tall, out in (('cotton', (0, 0), .27, .52, .08), ('sedge', (1, 0), .27, .42, .08), ('straw', (2, 0), .30, .50, .09), ('willow', (3, 0), .62, .80, .20),
+                                        ('birch', (2, 1), .58, .72, .18)):
         k = Cards()
         for i in range(3):
             a = 2 * np.pi * i / 3 + .3
@@ -397,6 +396,10 @@ def hut(land, name='hut', wide=2.0, deep=3.0, tall=1.80, seed=7):
         long = (wide + .1) / np.cos(a) / 2
         h.slab((s * (wide + .06) / 2, ridge - .20 - (wide + .1) * .40, z0 + .05), (long, .085, .03), pale(), turn)
     h.slab((door, -.02, z0 + .42), (.62, .10, .34), (.9, 0, 1, 1))      # a flat stone before the door
+    # a bench by the window: one thick board on two stones
+    h.slab((win + .62, .43, z0 + .30), (.70, .030, .17), (.75, .6, 0, 1))
+    for s in (-1, 1):
+        h.slab((win + .62 + s * .46, .19, z0 + .29), (.13, .21, .13), (.8, 0, 1, 1), skip=((1, 1), (1, -1)))
     v, n, t, c = h.got()
     land.shape(name + '_f', v, n, t, 'boards', c, kind=True)
     q = np.array([(win - .27, .87, z0 - .03), (win + .27, .87, z0 - .03), (win + .27, 1.42, z0 - .03), (win - .27, 1.42, z0 - .03)])
