@@ -742,6 +742,9 @@ func _do(c: String) -> void:
 				var q := t.basis.get_rotation_quaternion()
 				ds.tell_pot(pot, "add", [-1, [r.pack()], PackedFloat32Array([t.origin.x, t.origin.y, t.origin.z, q.x, q.y, q.z, q.w])])
 			print("SAY packed ", pk.what.size(), " high ", snappedf(pk.top(), 0.001), " level ", snappedf(pk.level(), 0.001), " firm ", snappedf(pk.firm(), 0.01), " ml ", roundi(pk.ml()))
+		"hearth":                                           # the wide pot stands on the clay stove, with all that is in it
+			var ds := DolmaStation.at(main.kitchen)
+			thing("wide_pot").global_transform = Transform3D(Basis(Vector3.UP, ds.stove.turn), Vector3(ds.STOVE.x, DolmaStation.SEAT + 0.002, ds.STOVE.y))
 		"veg":                                              # veg STATE: a row of vegetables on the board: 0 shut, 1 open, 2 filled
 			var rb := thing("roll_board") as RollBoard
 			var ds := DolmaStation.at(main.kitchen)
@@ -956,7 +959,7 @@ func _do(c: String) -> void:
 			thing(w[1]).global_position = Vector3(-3.2, 0.9, -3.0)
 			main.kitchen.remove_item(thing(w[1]).id)
 		"see":
-			print("SEE state ", f.state, " job ", f.job, " over ", f.over.kind if f.over else "", " held ", f.hand().held.name if f.hand().held else "", " cargo ", f.hand().held.cargo.size() if f.hand().held else 0, " done ", f.done, " place ", f._place.origin.snappedf(0.001), f._place_ok)
+			print("SEE state ", f.state, " job ", f.job, " over ", f.over.kind if f.over else "", " held ", f.hand().held.name if f.hand().held else "", " cargo ", f.hand().held.cargo.size() if f.hand().held else 0, " on it ", main.kitchen.riders(f.over).map(func(o: Item) -> String: return o.name) if is_instance_valid(f.over) else [], " done ", f.done, " place ", f._place.origin.snappedf(0.001), f._place_ok)
 		"ladle":                                            # out of the big pot and onto the table
 			OnTable.ladle(main.kitchen)
 		"swing":                                            # how far the big pot hangs out of the middle in metres, and what is in it

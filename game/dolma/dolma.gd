@@ -86,11 +86,11 @@ func _lay() -> void:
 		["roll_board", on.call(0.055, -0.185, 180)],
 		["leaf_dish", on.call(0.400, -0.195)],
 		["sauce_jug", on.call(0.600, 0.252, 50)],
-		["saffron_cup", on.call(-0.415, 0.005)],
+		["saffron_cup", on.call(0.250, 0.032)],
 		["wide_pot", on.call(-0.338, -0.190, 40)],
 		["cloth_lid", Transform3D(Basis(Vector3.UP, bench.turn), Vector3(BENCH.x, BENCH_TOP + 0.012, BENCH.y))],         # on the tray: so the pot stands open
 		["big_tray", Transform3D(Basis(Vector3.UP, bench.turn), Vector3(BENCH.x, BENCH_TOP + 0.002, BENCH.y))],
-		["turner", on.call(0.235, 0.015, 60)],
+		["turner", on.call(-0.395, 0.030, 0)],               # behind the pot, and free when that has gone to the fire: only then it is used
 		["plate", on.call(0.622, -0.235, 40)],
 		["plate", on.call(0.622, -0.235, 170, PLATE_UP)],
 		["plate", on.call(0.622, -0.235, -80, PLATE_UP * 2.0)],
