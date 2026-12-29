@@ -752,9 +752,15 @@ func _hold(who: int, n: int, id: int, g: Transform3D) -> void:
 	for o in it.holders.duplicate():                         # taken out of a friend's hand: that is how things are passed on
 		if o.cook != c:
 			_unhold(o.cook.peer, o.number)
-	if it.inside:                                            # taken out of what a friend is carrying
-		it.inside.cargo.erase(it)
+	if it.inside:                                            # taken out of what a friend is carrying, or off your own tray: a bowl with all that is in it
+		var from := it.inside
+		from.cargo.erase(it)
 		it.inside = null
+		if it.is_vessel() and not from.is_vessel():
+			for o in from.cargo.duplicate():
+				if not o.afloat and _lies_in(it, o):
+					from.cargo.erase(o)
+					o.inside = null
 	it.ride(null)
 	var fast := it.pace().length() if it.holders.is_empty() else 0.0
 	if it.holders.is_empty():
@@ -780,6 +786,9 @@ static func _ids(what: Array[Item]) -> PackedInt32Array:
 func _load(it: Item, who: int, full: PackedInt32Array) -> void:
 	for i in full:
 		var o := thing(i)
+		if o and o.inside and o.inside != it and not o.afloat:   # it was on my tray with that bowl
+			o.inside.cargo.erase(o)
+			o.inside = null
 		if o and o.holders.is_empty() and o.inside == null:
 			o.set_boss(who)
 			o.ride(it)

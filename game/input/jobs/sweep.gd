@@ -117,6 +117,10 @@ func _on_board(hit: Dictionary) -> bool:
 	return it != null and it.kind == "board" and f.second() == null
 
 
+func on_tray() -> bool:
+	return true
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if hit.is_empty() or not f.cook.kitchen.has_node("Cuts"):
 		return null
@@ -134,6 +138,8 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	var pot: Item = null
 	if held.kind == "knife" and not full:                      # a click on a pot, and all you have cut goes in there
 		pot = hit.collider as Item
+		if pot and Heap.in_hand(pot.inside):
+			pot = pot.inside
 		if pot == null or not pot.is_vessel() and not Heap.takes(pot):
 			pot = f.cook.kitchen.vessel_at(hit.position, held)
 		if pot and pot != held and Heap.goal(pot) and f._near(pot.global_position):
@@ -144,6 +150,8 @@ func fits(held: Item, hit: Dictionary) -> Item:
 				_aim = _on.global_position
 				_touch = null
 				return pot
+	if _into == null and hit.collider is Item and (Heap.in_hand(hit.collider) or Heap.in_hand(hit.collider.inside)):      # nothing more to fetch for the tray in your other hand
+		return null
 	var tray := h.tray_at(hit.position) if full else null
 	if tray and tray != _tray:                                # what you have goes on there. Unless you are just taking things off it
 		return null

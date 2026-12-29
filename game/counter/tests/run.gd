@@ -76,7 +76,7 @@ func _reach() -> void:
 			near = minf(near, t.mine(p).y + t.half.y)
 			if t.gap(p) > 0.03 and not a.name in ["ladle", "pan_turner", "frypan", "trug"]:
 				out.append([a.name, t.spot, t.gap(p)])
-		if near > REACH and not str(a.name).begins_with("Evening") and not a.name in ["carrot", "meat", "carry_tray"]:      # a tray is taken by its two ends
+		if near > REACH and not str(a.name).begins_with("Evening") and not a.name in ["carrot", "meat", "carry_tray"]:      # a tray hangs over the edge by its handles
 			far.append([a.name, t.spot, near])
 	check("an arm gets to everything", far.is_empty(), far)
 	check("nothing stands out over an edge", out.is_empty(), out)
