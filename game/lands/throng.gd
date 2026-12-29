@@ -14,7 +14,7 @@ var _fov := 0.0
 var _parts := 0
 
 
-func set_up(told: Dictionary, rows: PackedFloat32Array, kinds: Dictionary, mat: Callable, mirror: bool) -> void:
+func set_up(told: Dictionary, rows: PackedFloat32Array, kinds: Dictionary, mat: Callable, mirrored: Array) -> void:
 	name = told.name
 	_until = told.until
 	for c: Array in told.cells:                              # x, y, z, reach, first, many
@@ -34,7 +34,7 @@ func set_up(told: Dictionary, rows: PackedFloat32Array, kinds: Dictionary, mat: 
 			n.material_override = mat.call(paint)
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			n.layers = 2
-			if mirror and part == "sprite":
+			if mirrored.has(paint):
 				n.layers |= Mirror.LAYER
 			add_child(n)
 			pieces.append(mm)

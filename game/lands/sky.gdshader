@@ -14,6 +14,7 @@ uniform float moon = 0.0;
 uniform float stars = 0.0;
 uniform float turned = 0.0;
 uniform float drift = 0.0;
+uniform float hidden = 0.0;                                  // how much of it all falling snow or blown dust hides
 uniform float climbs = 0.62;                                 // how fast the haze over the edge of the world thins out
 uniform vec4 lights = vec4(0.0);                             // northern lights: how strong they are, and from which direction (x, z)
 uniform sampler2D puffs : filter_nearest, repeat_enable, hint_default_transparent;      // which way a cloud faces (r: sideways, g: up), how deep one looks into it (b), how much of it there is (a)
@@ -116,5 +117,5 @@ void fragment() {
 			col = low;
 		}
 	}
-	ALBEDO = col;
+	ALBEDO = mix(col, low, hidden);
 }

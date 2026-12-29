@@ -16,6 +16,7 @@ uniform vec2 runs = vec2(0.0);                               // metres a second
 uniform sampler2D grit : filter_linear_mipmap, repeat_enable;
 uniform float bed = 12.0;                                    // the tile of its ground
 uniform vec3 bed_tint = vec3(1.0);
+uniform sampler2D faces : filter_linear, repeat_disable, hint_default_white;      // how much sky each spot sees (b), over the near ground
 varying vec3 at;
 varying vec4 c0;
 
@@ -24,25 +25,36 @@ void vertex() {
 	c0 = COLOR;                                              // how deep it is (r), foam (g), snow on the ice (b)
 }
 
-float crack(vec2 p, float wide) {                            // where two cells of a torn sheet meet
+vec2 seed(vec2 p) {
+	vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.xx + q.yz) * q.zy) * 0.86 + 0.07;
+}
+
+float crack(vec2 p, float wide) {                            // where two pieces of a torn sheet meet: the same width all along
 	vec2 i = floor(p);
 	vec2 f = fract(p);
 	float a = 9.0;
 	float b = 9.0;
+	vec2 qa;
+	vec2 qb;
 	for (int y = -1; y <= 1; y++) {
 		for (int x = -1; x <= 1; x++) {
 			vec2 o = vec2(float(x), float(y));
-			vec2 q = o + vec2(rnd(i + o), rnd(i + o + 57.0)) - f;
+			vec2 q = o + seed(i + o) - f;
 			float d = dot(q, q);
 			if (d < a) {
 				b = a;
+				qb = qa;
 				a = d;
+				qa = q;
 			} else if (d < b) {
 				b = d;
+				qb = q;
 			}
 		}
 	}
-	return smoothstep(wide, 0.0, sqrt(b) - sqrt(a));
+	return smoothstep(wide, 0.0, 2.0 * dot(0.5 * (qa + qb), normalize(qb - qa)));
 }
 
 void fragment() {
@@ -67,17 +79,30 @@ void fragment() {
 	}
 	float free = sun_free(at, 0.0);
 	float graze = pow(1.0 - clamp(-look.y, 0.0, 1.0), 5.0);
-	float much = mix(0.05, 1.0, graze) * mix(0.92, 0.80, ice);
-	vec3 light = from_sky(vec3(0.0, 1.0, 0.0)) + from_sun(vec3(0.0, 1.0, 0.0), free);
+	float much = mix(mix(0.05, 0.02, ice), 1.0, graze) * mix(0.92, 0.80, ice);
+	vec2 here = at.xz / NEAR_WIDE + 0.5;
+	float open = max(abs(here.x - 0.5), abs(here.y - 0.5)) < 0.495 ? texture(faces, here).b : 1.0;
+	vec3 light = from_sky(vec3(0.0, 1.0, 0.0)) * mix(0.25, 1.0, open) + from_sun(vec3(0.0, 1.0, 0.0), free) * open + from_fire(at, vec3(0.0, 1.0, 0.0));
 	vec3 ground_ = stuff(bed, at.xz, far, max(-look.y, 0.1)) * bed_tint;
 	vec3 body = mix(mix(ground_, shoal, smoothstep(0.0, 0.35, c0.r)), deep, smoothstep(0.15, 1.0, c0.r));
 	if (ice > 0.0) {
-		vec2 p = at.xz + (vec2(textureLod(drifting, at.xz * 0.012, 0.0).r, textureLod(drifting, at.zx * 0.012 + 0.4, 0.0).r) - 0.5) * 16.0 + (vec2(textureLod(grit, at.xz * 0.30, 0.0).r, textureLod(grit, at.zx * 0.30, 0.0).g) - 0.25) * 0.16;
+		vec2 p = at.xz + (vec2(textureLod(drifting, at.xz * 0.012, 0.0).r, textureLod(drifting, at.zx * 0.012 + 0.4, 0.0).r) - 0.5) * 9.0 + (vec2(textureLod(grit, at.xz * 0.30, 0.0).r, textureLod(grit, at.zx * 0.30, 0.0).g) - 0.25) * 0.16;
 		float near = smoothstep(140.0, 30.0, far);
+		float mid = smoothstep(230.0, 80.0, far);
+		float some = smoothstep(0.40, 0.58, textureLod(drifting, at.xz * 0.0065 + 0.2, 0.0).r);      // not every seam opened as wide
 		float w = 0.012 + far * 0.0011;
-		float lines = crack(p * 0.060, w * 0.7) + 0.75 * crack(p * 0.19 + 7.0, w * 1.7) * near + 0.40 * crack(p * 0.61 + 3.0, w * 4.0) * smoothstep(40.0, 10.0, far);
-		vec2 under = p - look.xz / max(-look.y, 0.12) * 0.5;       // the same crack goes down into the ice as a pale wall
-		lines += (0.42 * crack(under * 0.060, 0.05 + w) + 0.25 * crack(under * 0.19 + 7.0, 0.10 + w * 2.0)) * near;
+		float lines = (0.25 + 0.55 * some) * crack(p * 0.0155, w * 0.30);           // each finer net ends where its lines would be thinner than a dot
+		if (mid > 0.0) {
+			lines += (1.0 - 0.55 * some) * crack(p * 0.060, w * 0.7) * mid;
+		}
+		if (near > 0.0) {
+			lines += 0.75 * crack(p * 0.19 + 7.0, w * 1.7) * near;
+			vec2 under = p - look.xz / max(-look.y, 0.12) * 0.5;   // the same crack goes down into the ice as a pale wall
+			lines += (0.42 * crack(under * 0.060, 0.05 + w) + 0.25 * crack(under * 0.19 + 7.0, 0.10 + w * 2.0)) * near;
+		}
+		if (far < 40.0) {
+			lines += 0.40 * crack(p * 0.61 + 3.0, w * 4.0) * smoothstep(40.0, 10.0, far);
+		}
 		float bubbles = step(0.80, rnd(floor(p * 14.0))) * step(0.55, textureLod(grit, p * 0.05, 1.0).r * 2.2) * smoothstep(16.0, 5.0, far);
 		body = mix(body, vec3(0.62, 0.80, 0.82), clamp(lines, 0.0, 0.85));
 		body = mix(body, vec3(0.45, 0.62, 0.64), bubbles * 0.5);
@@ -93,9 +118,12 @@ void fragment() {
 	}
 	if (c0.b > 0.01 && ice > 0.0) {                                       // snow the wind has left on the ice
 		vec2 blown = vec2(dot(at.xz, vec2(0.86, -0.5)) * 0.32, dot(at.xz, vec2(0.5, 0.86)));      // long tongues along the wind
-		float n = texture(drifting, blown * 0.011).r * 0.62 + texture(drifting, blown * 0.057 + 0.3).r * 0.38;
+		float n = texture(drifting, blown * 0.0042 + 0.6).r * 0.36 + texture(drifting, blown * 0.0125).r * 0.36 + mix(0.5, texture(drifting, blown * 0.057 + 0.3).r, smoothstep(330.0, 90.0, far)) * 0.28;
 		vec3 snow = stuff(1.0, at.xz, far, max(-look.y, 0.1));
-		col = mix(col, snow * light, smoothstep(-0.015, 0.015, c0.b + 0.08 - n + (texture(grit, at.xz * 0.45).g - 0.22) * 0.16));
+		col = mix(col, snow * light, smoothstep(-0.015, 0.015, c0.b + 0.08 - n + (texture(grit, at.xz * 0.45).g - 0.22) * 0.16 * smoothstep(120.0, 30.0, far)));
+	}
+	if (ice > 0.0 && blows.z > 0.0 && far < 170.0) {
+		col = mix(col, vec3(0.92, 0.95, 1.0) * light, blown(at, far) * 0.75 * open);
 	}
 	ALBEDO = through_air(col, at, eye);
 }

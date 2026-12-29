@@ -10,6 +10,7 @@ uniform vec3 first = vec3(0.1, 0.14, 0.1);
 uniform vec3 second = vec3(0.8);
 uniform vec3 third = vec3(0.2);
 uniform float level = -1e6;
+uniform vec3 calm = vec3(0.0, 200.0, 800.0);                 // far away the second stuff is only a share of the whole (x) and no longer single dots: from y to z metres
 varying vec3 at;
 varying flat vec3 right;
 varying flat vec2 luck;
@@ -36,7 +37,8 @@ void fragment() {
 	vec2 f = c.gb * 2.0 - 1.0;
 	vec3 out_ = normalize(vec3(eye.x - at.x, 0.0, eye.z - at.z));
 	vec3 face = normalize(right * f.x + vec3(0.0, f.y, 0.0) + out_ * sqrt(max(1.0 - dot(f, f), 0.02)));
-	vec3 col = mix(mix(first, third, luck.x), second, smoothstep(0.35, 0.65, c.r)) * (0.82 + 0.36 * luck.y);
+	float white = mix(smoothstep(0.35, 0.65, c.r), calm.x, smoothstep(calm.y, calm.z, distance(at, eye)) * step(0.001, calm.x) * 0.8);
+	vec3 col = mix(mix(first, third, luck.x), second, white) * (0.82 + 0.36 * luck.y);
 	float free = sun_free(at + face * 0.5, up + 1.2);
 	col *= from_sky(face) * mix(0.7, 1.0, clamp(up * 0.3, 0.0, 1.0)) + from_sun(face, free);
 	ALBEDO = through_air(col, at, eye);

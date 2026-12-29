@@ -14,6 +14,7 @@ Shared files belong to the snow land's thread. A new land only adds files with i
 builder, a pile of tiles of its own (`tiles.pile(...)` into `assets/lands/NAME/tiles.png`, and `tiles = "res://assets/lands/NAME/tiles.png"` in its look)
 and shaders of its own (`shader = "res://lands/NAME/sand.gdshader"` in a paint). What only it has and what moves (falling snow, blown sand, waterfalls) goes into
 `lands/NAME/NAME.gd`: `extends Node3D`, `func _init(land: Land)`, and `func hour(now: Dictionary)` that hears every change of the hour. The land adds it by itself.
+Before that comes `before(now)`, where weather may change the numbers of the hour (see `snow/snow.gd`). `land.fire(at, light)` lets a fire shine on everything.
 Materials it takes from `land.mat("PAINT")` in its `_ready` get the hour's light like all others.
 
 ## Build and look
@@ -45,6 +46,7 @@ Shade: for every spot two pictures say how many metres high the shade stands the
 ## A look
 
 `light`: factor on the sky's and the sun's light of the whole table. `grows`: how the haze grows. `mist_top`: how high mist lies. `near`, `near_sun`: light on what moves.
+`blows` (uniform in light.gdshaderinc): loose snow or sand that streams over the ground; `blown_tint` in a ground paint is its colour.
 `wind`: cloud shade on the ground (how dark, 1 / how wide, speed x, speed z). `sky`: numbers for `sky.gdshader` (`lights`: northern lights).
 `paints`: for every paint the builder names, its shader and the shader's numbers. `which`: tiles by number, `tint`: a colour for each, `mirrored`: also seen in water.
 `ground`: stuff 0 lies everywhere, 1 to 4 where the four channels of `lies` say so, 5 where it is steep. `rock`: 0, then 1 and 2 by corner colour g and b.
