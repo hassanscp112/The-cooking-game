@@ -7,7 +7,7 @@ import canyon_rock as rock
 import landkit as kit
 from landbuild import clump, sprite
 from landkit import CELL_NEAR, NEAR, at, carve, noise, nooks, smin, step, thin_more, unit
-from plants import Cards, Sheet, bare_shrub, fewer_cards, grass_tuft, leaf_clump, leafy_tree, seg, _line
+from plants import Cards, Sheet, bare_shrub, fewer_cards, grass_tuft, leaf_clump, leafy_tree, seg, side_of, _line
 
 SCANS = '/mnt/project-files/cc0/scans'
 MINE = open(__file__).read().split('\n# ---- water')[0]
@@ -263,22 +263,22 @@ def trees(land, s, pic):
     return ['poplar0', 'poplar1', 'poplar2', 'apricot0', 'apricot1', 'juniper0', 'juniper1'], np.array(sizes)
 
 
+BROAD = {'feather': .37, 'tuft': .28, 'rush': .25, 'wormwood': .35, 'thyme': .27, 'thorn': .42}      # from the middle of a tuft to its ends. Broader ones are hollow like a nest
+
+
 def low_plants(land, s):
     """tufts, bushes, the hanging caper (it grows out along +z) and the rhubarb's rosette"""
     def cards(name, boxes, wide, tall, low=.42, paint='grass'):
         """three pictures as the sides of a triangle. Never two or three through one middle: from above that is a cross or a star"""
         k = Cards()
         for i in range(3):
-            a = 2 * np.pi * i / 3 + .4
-            k.add((np.sin(a) * wide * -.30, -.04, np.cos(a) * wide * .30), np.array([np.cos(a), 0, np.sin(a)]) * wide, (0, tall, 0), boxes[i % len(boxes)], face=(0, 1, 0), col=(low, 0, 0, 1), top=(1, 1, 1, 1))
+            foot, half = side_of(i, 3, wide)
+            k.add(foot, half, (0, tall, 0), boxes[i % len(boxes)], face=(0, 1, 0), col=(low, 0, 0, 1), top=(1, 1, 1, 1))
         v, n, uv, c, t = k.got()
         land.shape(name, v, n, t, paint, c, uv, kind=True)
-    cards('feather', [s.box(0, 1)], 0.50, 0.66)
-    cards('tuft', [s.box(1, 1)], 0.38, 0.42)
-    cards('rush', [s.box(2, 1)], 0.38, 1.10, paint='reed')
-    cards('wormwood', [s.box(3, 1)], 0.48, 0.62, .5, 'shrub')
-    cards('thyme', [s.box(2, 2)], 0.36, 0.36, .5, 'shrub')
-    cards('thorn', [s.box(3, 2)], 0.55, 0.74, .7, 'shrub')
+    for name, box, tall, more in (('feather', (0, 1), .66, {}), ('tuft', (1, 1), .42, {}), ('rush', (2, 1), 1.10, dict(paint='reed')), ('wormwood', (3, 1), .62, dict(low=.5, paint='shrub')),
+                                  ('thyme', (2, 2), .36, dict(low=.5, paint='shrub')), ('thorn', (3, 2), .74, dict(low=.7, paint='shrub'))):
+        cards(name, [s.box(*box)], BROAD[name], tall, **more)
     k = Cards()
     for x, z, w, l, y in ((0, .12, .95, 1.25, .0), (.10, .38, .80, 1.0, .10)):
         k.hang((x, .18 + y, z), (w, 0, x * -.4), (x * .3, -l, .20), s.box(0, 2), face=unit(np.array([x, .75, 1.])), col=(.9, .05, 0, 1), top=(.75, 1, 0, 1))

@@ -6,6 +6,7 @@ import time
 
 import numpy as np
 from scipy import ndimage
+from scipy.spatial.distance import cdist
 
 import canyon_rock as rock
 import canyon_things as things
@@ -223,11 +224,23 @@ land.crowd('far_trees', np.column_stack([fp[:, 0], at(far, fp, FAR) - .4, fp[:, 
 say(len(rows), 'poplars', len(orchard), 'apricot trees', len(upon), 'junipers', len(fp), 'far')
 
 
+stood = []
+
+
 def low(name, gap, much, seed, small, large, until, cell=16, tries=.9, sink=.02, lies=False, **more):
     a = strew(NEAR - 24, gap, np.clip(much, 0, 1), seed, tries)
     if lies:                                                   # flat leaves lie as the ground lies, or a slope cuts through them
         more['lean'] = np.stack([at(near, a - o, NEAR) - at(near, a + o, NEAR) for o in (np.array([.6, 0]), np.array([0, .6]))], 1) / 1.2
-    land.crowd(name, stand(a, sink), [[name]], [until], g.uniform(small, large, len(a)), seed=seed, cell=cell, **more)
+    size = g.uniform(small, large, len(a))
+    if name in things.BROAD:                                   # two tufts that stand in each other cross, for whoever looks down on them
+        r = things.BROAD[name] * size
+        ok = np.ones(len(a), bool)
+        for b, r2 in stood + [(a, r)]:
+            i, j = (x.ravel() for x in np.nonzero(cdist(a, b) < r[:, None] + r2 + .04))
+            ok[i[j < i] if b is a else i] = False
+        a, size = a[ok], size[ok]
+        stood.append((a, r[ok]))
+    land.crowd(name, stand(a, sink), [[name]], [until], size, seed=seed, cell=cell, **more)
     return len(a)
 
 
@@ -343,8 +356,5 @@ lies_ = np.degrees(np.arctan((at(near, WAY + o_, NEAR) - at(near, WAY - o_, NEAR
 goes_ = np.gradient(ndimage.gaussian_filter1d(at(near, WAY, NEAR), 3), way_long)[m]
 say('the way leans sideways', np.abs(lies_).mean().round(1), 'to', np.abs(lies_).max().round(1), 'degrees, climbs up to', (np.abs(goes_).max() * 100).round(1), 'per cent')
 land.told['line'] = np.round(np.column_stack([WAY[:, 0], at(near, WAY, NEAR), WAY[:, 1]]), 2).tolist()
-for c in land.crowds:
-    if not c['cell']:                                          # a lone thing: save() itself adds how far its shape reaches
-        c['cells'][0][3] = 0.
 land.save(np.where((inside > 0) & ~over, np.maximum(near, hn), near))
 say('done')
