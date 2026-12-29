@@ -720,3 +720,27 @@ func rides() -> void:
 		print("RIDES %s %s %s" % [(r[0] as Node).name if r[0].get_script() == null else (r[0].get_script() as Script).resource_path.get_file() + " " + str(r[0].name), (r[1] as Transform3D).origin.snappedf(0.01), KitchenComes.NEW.affine_inverse() * (r[1] as Transform3D).origin])
 
 
+
+
+## is there room for the travelers' two bundles beside the lane?
+func bundles() -> void:
+	await _loaded()
+	var g: Dictionary = Places.GROUND.gifts
+	for off: Vector2 in [Vector2.ZERO, Vector2(-1.8, 0), Vector2(-2.2, 0), Vector2(-2.4, 0.3), Vector2(-2.4, -0.6), Vector2(-2.2, -1.2), Vector2(-2.6, 0)]:
+		var p: Vector2 = g.at + off
+		var q := PhysicsShapeQueryParameters3D.new()
+		var b := BoxShape3D.new()
+		b.size = Vector3(2.5, 1.2, 1.2)
+		q.shape = b
+		q.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(g.turn)), Vector3(p.x, Clearing.high(p) + 0.75, p.y))
+		var hits: Array = k.get_world_3d().direct_space_state.intersect_shape(q, 8).map(func(h: Dictionary) -> String: return str(h.collider.name) + " " + str(h.collider.get_parent().name))
+		var near := 9.0
+		for i in 400:                                          # how near its corners come to the middle of the lane
+			for c_: Vector2 in [Vector2(1.15, 0.5), Vector2(-1.15, 0.5), Vector2(1.15, -0.5), Vector2(-1.15, -0.5), Vector2(0, 0.5), Vector2(0, -0.5)]:
+				var w := q.transform * Vector3(c_.x, 0, c_.y)
+				near = minf(near, t.way.at(i * 0.1).distance_to(Vector2(w.x, w.z)))
+		var ground := []
+		for c_: Vector2 in [Vector2(1.15, 0.5), Vector2(-1.15, 0.5), Vector2(1.15, -0.5), Vector2(-1.15, -0.5)]:
+			var w := q.transform * Vector3(c_.x, 0, c_.y)
+			ground.append(snappedf(Clearing.high(Vector2(w.x, w.z)), 0.01))
+		print("BUNDLES %s at %s: %s, %.2f m from the lane's middle, ground %s" % [off, p, hits, near, ground])
