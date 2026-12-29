@@ -6,6 +6,8 @@ import time
 
 import numpy as np
 from scipy import ndimage
+from scipy.spatial import cKDTree
+from skimage.draw import polygon
 
 import clouds
 import landkit as kit
@@ -62,6 +64,10 @@ true = f.heights(base)
 say(len(f.h), 'levels', len(f.pieces), 'fields')
 
 # ------------------------------------------------------------ banks and water
+near = base + .10 * noise(q, 3.1, 44, 3) * step(1.2, 3., d) + .35 * noise(q, 11, 45, 2) * step(2., 6., d) * step(1., -3., inside)
+near -= .07 * np.exp(-((d - .72) / .2) ** 2) - .06 * np.exp(-(d / .3) ** 2)
+off_way = step(3.4, 5.4, d)
+near += (ndimage.gaussian_filter(f.water, 1.6) + .22 - near) * step(-3.2, -.3, inside) * off_way * step(248, 244, out_)      # woods and yards meet the fields at the fields' own height
 stony = step(.12, .30, noise(q, 90, 34, 2) + .5 * step(40, 15, rh) - .2 * step(0, 30, rk - 30))
 
 
@@ -77,7 +83,8 @@ def bank_colour(v, n, r):
 
 bv, bn, bc, bt = f.banks(bank_colour, lambda d: np.clip(.02 + .0017 * d, .02, .42))
 a = bv[:, [0, 2]]
-bv[:, 1] += (np.minimum(at(base, a, NEAR) - .3, bv[:, 1]) - bv[:, 1]) * step(1.1, .2, at(inside, a, NEAR))      # their ends sink into the ground beside them
+i_, o_ = at(inside, a, NEAR), at(off_way, a, NEAR)
+bv[:, 1] += (np.minimum(at(near, a, NEAR) - .3, bv[:, 1]) - bv[:, 1]) * (step(1.5, .3, i_) * (1 - o_) + step(.1, -.7, i_) * o_)      # their ends sink into the ground beside them
 c = ((bv[bt][:, :, [0, 2]].mean(1) / NEAR + .5) * 8).astype(int).clip(0, 7)
 for i in range(64):
     mine = bt[(c[:, 0] + c[:, 1] * 8) == i]
@@ -107,10 +114,16 @@ for i in range(36):
 say('water', len(pt))
 
 # ------------------------------------------------------------ the ground beside and under them
-near = base + .10 * noise(q, 3.1, 44, 3) * step(1.2, 3., d) + .35 * noise(q, 11, 45, 2) * step(2., 6., d) * step(1., -3., inside)
-near -= .07 * np.exp(-((d - .72) / .2) ** 2) - .06 * np.exp(-(d / .3) ** 2)
 true = np.where(inside > .7, true, true + (near - base) * step(.7, .1, inside))
-under = near - 3.6 * step(.15, 2.4, inside)
+# under the fields the ground lies a hand below their steps, so that no hole shows beside the end of a bank; further in it is out of the way
+close_ = step(44, 34, d)
+wet = np.zeros((N, N), bool)                                  # where water covers the ground for sure
+for k_, p_ in f.pieces:
+    c_ = (np.asarray(p_.exterior.coords) / NEAR + .5) * (N - 1)
+    wet[polygon(c_[:, 1], c_[:, 0], wet.shape)] = True
+wet = ndimage.gaussian_filter(ndimage.binary_closing(np.pad(wet, 8), iterations=5)[8:-8, 8:-8].astype(float), 2.)       # the banks between two of them belong to it
+wet = step(.80, .97, wet) * step(2.2, 2.9, inside)
+under = near + close_ * (np.minimum(near, ndimage.minimum_filter(true, 3) - .22) - near) * np.clip(inside / 1.9, 0, 1) ** .8 - 3.6 * np.where(close_ > 0, wet, step(.15, 2.4, inside))
 k = rim(NEAR, 10.)
 far, under = join_tables(far, under * k + finer(far) * (1 - k))
 true = np.where(out_ > 246, under, true)
@@ -122,8 +135,8 @@ fields_far = np.maximum(fields_far, step(13, 7, far + 5 * noise(p, 90, 56, 3)) *
 woods = np.clip(1 - fields_far - step(12, 5, far) * .8, 0, 1)
 lies_far = np.dstack([woods, 0 * far, .5 + .5 * noise(p, 90, 54, 3), fields_far])
 wild_ = step(-2, 2.5, np.maximum.reduce([grove, up_there, patches]))
-lies_near = np.dstack([wild_ * (.75 + .4 * noise(q, 6, 55, 3)),
-                       np.clip(step(2.0, 1.0, d) * (.86 + .5 * noise(q, 2.4, 56, 3)) + step(-2, 3, yard) * (.62 + .5 * noise(q, 5, 57, 3)) + .7 * step(1.6, .6, np.abs(inside)) * (.5 + noise(q, 4, 58, 2)), 0, 1),
+lies_near = np.dstack([wild_ * step(.9, .1, inside) * (.75 + .4 * noise(q, 6, 55, 3)),
+                       np.clip(step(2.0, 1.0, d) * (.86 + .5 * noise(q, 2.4, 56, 3)) + step(-2, 3, yard) * (.62 + .5 * noise(q, 5, 57, 3)) + .7 * step(1.6, .6, np.abs(inside)) * (.5 + noise(q, 4, 58, 2)) + step(-1, 2, tea) * (.74 + .5 * noise(q, 3, 60, 3)), 0, 1),
                        np.clip(.42 + .75 * noise(q, 14, 59, 3) + .4 * step(9, 5, s), 0, 1),
                        np.maximum(step(240, 252, out_), step(6.5, 5.2, s)) * at(fields_far, q, FAR)])
 say('ground')
@@ -227,13 +240,17 @@ for i in range(16):
         j, back = np.unique(mine, return_inverse=True)
         land.shape('tea_%d' % i, tv[j], tn[j], back.reshape(-1, 3), 'tea', tc[j], tb[j])
 hp = np.concatenate(hedges)
-grow.tuft('sprig', [grow.sheet.box(2, 2)], .44, .34, 2, .55, 'sprigs')     # young shoots that break the smooth back of the hedges
-near_ = hp[at(d, hp, NEAR) < 32]
-ways = np.repeat(near_, 9, 0) + g.uniform(-.62, .62, (len(near_) * 9, 2))
-lift = at(true, ways, NEAR) + .60 + .12 * g.random(len(ways))
-k_ = np.linalg.norm(ways[:, None] - hp[None], axis=-1).min(1) < .55
-ways, lift = ways[k_], lift[k_]
-land.crowd('sprig', np.column_stack([ways[:, 0], lift, ways[:, 1]]), [['sprig']], [24], g.uniform(.6, 1.2, len(ways)), seed=48, cell=8)
+grow.tuft('sprig', [grow.sheet.box(2, 2)], .27, .22, 2, .5, 'sprigs')     # young shoots that break the smooth back of the hedges
+long_ = lambda p_: np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p_, axis=0), axis=1))])
+near_ = np.concatenate([np.stack([np.interp(np.arange(.3, long_(p_)[-1] - .2, .075), long_(p_), p_[:, i]) for i in (0, 1)], 1) for p_ in hedges])
+near_ = near_[at(d, near_, NEAR) < 75]
+off_ = g.uniform(-1, 1, len(near_))
+turn_ = g.random(len(near_)) * 2 * np.pi
+ways = near_ + .56 * off_[:, None] * np.stack([np.cos(turn_), np.sin(turn_)], 1)
+hx = np.linalg.norm(ways[:, None] - near_[None, ::4], axis=-1).min(1) if len(near_) < 4000 else cKDTree(near_).query(ways)[0]
+lift = at(true, ways, NEAR) + .72 - .50 * np.clip(hx / .6, 0, 1) ** 2 + .01
+land.crowd('sprig', np.column_stack([ways[:, 0], lift, ways[:, 1]]), [['sprig']], [22], g.uniform(.55, 1.15, len(ways)), seed=48, cell=8)
+say(len(ways), 'sprigs')
 say('tea', len(tt))
 
 # ------------------------------------------------------------ grass, ferns, silver grass, stones
@@ -304,9 +321,9 @@ stamp(top_near, true, NEAR, np.array([h_[0] for h_ in HOME]), np.array([5.2 * h_
 stamp(top_near, true, NEAR, hp, np.full(len(hp), .75), np.full(len(hp), 1.3))
 stamp(top_far, far, FAR, fp, fs * SIZES[fk] * .75, np.where(fk > 4, 22., 8.))
 dist = np.maximum(np.hypot(x, z) - 90, 60)
-land.ground(far, under, .0075 * dist * np.where((np.abs(p) < 250).all(-1), 40, 1), np.clip(.03 + .011 * np.maximum(d - 3, 0), .03, .8) * np.where(inside > 3.5, 40, 1))
+land.ground(far, under, .0075 * dist * np.where((np.abs(p) < 250).all(-1), 40, 1), np.clip(.03 + .011 * np.maximum(d - 3, 0), .03, .8) * np.where((inside > 3.) & ((wet > .5) | (close_ == 0)), 40, np.where(inside > .3, 2., 1)))
 say('triangles', land.tris['near'], land.tris['far'])
-land.pictures(far, true, lies_far, lies_near, top_far, top_near, dark_near=1 + 1.1 * step(-2, 6, grove))      # bamboo lets a lot of light through
+land.pictures(far, np.where((inside > 0) & (inside < 2.2) & (close_ > 0), np.minimum(true, under), true), lies_far, lies_near, top_far, top_near, dark_near=1 + 1.1 * step(-2, 6, grove))      # bamboo lets a lot of light through
 say('shade')
 
 above = np.where((lies_near[..., :1] > .5), [.10, .12, .055], [.17, .19, .085]) * (.8 + .4 * noise(q, 4, 71, 3))[..., None]

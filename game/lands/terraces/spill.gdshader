@@ -22,7 +22,8 @@ void fragment() {
 		vec2 q = (UV - 0.5) * 2.0;
 		float r = length(q);
 		float w = fract(r * 2.6 - TIME * 1.1 + luck.x);
-		a = smoothstep(0.62, 0.95, w) * smoothstep(1.0, 0.25, r) * 0.55 + smoothstep(0.22, 0.08, r) * 0.7;
+		float torn = textureLod(drifting, q * 0.13 + luck.y * 7.0 + TIME * 0.02, 0.0).r;      // broken rings, a whole one looks like a sign
+		a = smoothstep(0.62, 0.95, w) * smoothstep(0.95, 0.2, r) * 0.42 * smoothstep(0.42, 0.60, torn) + smoothstep(0.26, 0.06, r + (torn - 0.5) * 0.3) * 0.55;
 		light = 0.9;
 		a *= smoothstep(45.0, 25.0, far);
 	} else {

@@ -11,7 +11,7 @@ const LOOK := {
 	tiles = "res://assets/lands/terraces/tiles.png",
 	sky = {climbs = 0.7, far_rock = Vector3(0.22, 0.28, 0.26), far_snow = Vector3(0.30, 0.36, 0.34)},
 	paints = {
-		near = {shader = "res://lands/terraces/hills.gdshader", maps = "near", which = [0, 1, 2, 4, 0, 5], tint = [Vector3(0.82, 0.80, 0.76), 0.95, Vector3(0.84, 0.86, 0.86), Vector3(0.9, 0.9, 0.85), 1.0, 1.0], steep = Vector2(0.60, 0.48)},
+		near = {shader = "res://lands/terraces/hills.gdshader", maps = "near", which = [0, 1, 2, 4, 0, 3], tint = [Vector3(0.82, 0.80, 0.76), 0.95, Vector3(0.84, 0.86, 0.86), Vector3(0.9, 0.9, 0.85), 1.0, Vector3(0.95, 0.90, 0.82)], steep = Vector2(0.80, 0.68)},
 		far = {shader = "res://lands/terraces/hills.gdshader", maps = "far", tall = 4.2, lanes = 90.0, which = [0, 12, 2, 4, 0, 5], tint = [Vector3(0.82, 0.86, 0.80), Vector3(1.0, 0.95, 1.0), 1.0, 1.0, 1.0, Vector3(0.7, 0.8, 0.7)], steep = Vector2(0.50, 0.40)},
 		bank = {shader = "rock", tall = 24.0, which = [3, 0, 8], tint = [Vector3(0.95, 0.90, 0.82), Vector3(0.80, 0.74, 0.76), 1.0], flat_ = 0.0},
 		pole = {shader = "rock", planted = 1.0, wrapped = 1.0, which = [15, 0, 0], tint = [1.0, 1.0, 1.0], flat_ = 0.0},
@@ -19,7 +19,7 @@ const LOOK := {
 		leaves = {shader = "plant", picture = "plants.png", sway = 0.10, tint = Vector3(0.95, 0.98, 0.90), other = Vector3(1.05, 1.0, 0.82), lives = 0.8},
 		grass = {shader = "plant", picture = "plants.png", sway = 0.10, gone = 150.0, tint = Vector3(0.78, 0.84, 0.76), other = Vector3(0.90, 0.88, 0.70), lives = 0.40},
 		plume = {shader = "plant", picture = "plants.png", sway = 0.16, tint = Vector3(0.95, 0.96, 0.92), other = Vector3(1.02, 0.96, 0.84), lives = 0.22},
-		sprigs = {shader = "plant", picture = "plants.png", sway = 0.02, tint = Vector3(1.15, 1.18, 0.95), other = Vector3(1.4, 1.4, 0.95), lives = 0.4},
+		sprigs = {shader = "plant", picture = "plants.png", sway = 0.012, tint = Vector3(0.92, 0.98, 0.80), other = Vector3(1.12, 1.14, 0.80), lives = 0.4},
 		spill = {shader = "res://lands/terraces/spill.gdshader"},
 		smoke = {shader = "res://lands/terraces/smoke.gdshader"},
 		tea = {shader = "rock", wrapped = 1.0, tall = 24.0, which = [13, 14, 0], tint = [1.15, 1.0, 1.0], flat_ = 0.0},
@@ -41,8 +41,8 @@ const LOOK := {
 		{at = 9.0, air = Vector3(0.58, 0.64, 0.64), glow = Vector3(0.18, 0.14, 0.07), top = Vector3(0.25, 0.38, 0.50), cloud = Vector3(0.88, 0.84, 0.78), under = Vector3(0.48, 0.52, 0.55), up = Vector3(0.66, 0.74, 0.76), down = Vector3(0.34, 0.38, 0.28), sun = Vector3(1.05, 0.84, 0.58), stars = 0.0, far = 2100.0, mist = 0.35},
 		{at = 13.0, air = Vector3(0.56, 0.65, 0.68), glow = Vector3(0.09, 0.09, 0.06), top = Vector3(0.23, 0.38, 0.52), cloud = Vector3(0.90, 0.89, 0.85), under = Vector3(0.50, 0.55, 0.59), up = Vector3(0.70, 0.80, 0.80), down = Vector3(0.38, 0.43, 0.30), sun = Vector3(1.00, 0.90, 0.70), stars = 0.0, far = 2400.0, mist = 0.12},
 		{at = 16.0, air = Vector3(0.56, 0.61, 0.63), glow = Vector3(0.20, 0.15, 0.06), top = Vector3(0.25, 0.37, 0.48), cloud = Vector3(0.92, 0.84, 0.70), under = Vector3(0.48, 0.50, 0.52), up = Vector3(0.64, 0.71, 0.70), down = Vector3(0.36, 0.38, 0.26), sun = Vector3(1.08, 0.86, 0.60), stars = 0.0, far = 2200.0, mist = 0.14},
-		{at = 18.0, air = Vector3(0.49, 0.45, 0.46), glow = Vector3(0.42, 0.21, 0.07), top = Vector3(0.24, 0.31, 0.41), cloud = Vector3(0.92, 0.67, 0.48), under = Vector3(0.42, 0.40, 0.44), up = Vector3(0.70, 0.71, 0.76), down = Vector3(0.38, 0.36, 0.30), sun = Vector3(1.35, 0.76, 0.36), stars = 0.0, far = 2500.0, mist = 0.24},
-		{at = 19.2, air = Vector3(0.36, 0.35, 0.38), glow = Vector3(0.36, 0.15, 0.05), top = Vector3(0.14, 0.20, 0.30), cloud = Vector3(0.68, 0.43, 0.37), under = Vector3(0.24, 0.26, 0.33), up = Vector3(0.66, 0.67, 0.76), down = Vector3(0.38, 0.36, 0.34), sun = Vector3(0.70, 0.30, 0.15), stars = 0.05, far = 1800.0, mist = 0.35},
+		{at = 18.0, air = Vector3(0.49, 0.45, 0.46), glow = Vector3(0.42, 0.21, 0.07), top = Vector3(0.24, 0.31, 0.41), cloud = Vector3(0.92, 0.67, 0.48), under = Vector3(0.42, 0.40, 0.44), up = Vector3(0.80, 0.80, 0.84), down = Vector3(0.44, 0.41, 0.34), sun = Vector3(1.35, 0.76, 0.36), stars = 0.0, far = 2500.0, mist = 0.24},
+		{at = 19.2, air = Vector3(0.36, 0.35, 0.38), glow = Vector3(0.36, 0.15, 0.05), top = Vector3(0.14, 0.20, 0.30), cloud = Vector3(0.68, 0.43, 0.37), under = Vector3(0.24, 0.26, 0.33), up = Vector3(0.82, 0.82, 0.92), down = Vector3(0.47, 0.44, 0.41), sun = Vector3(0.70, 0.30, 0.15), stars = 0.05, far = 1800.0, mist = 0.35},
 		{at = 21.2, air = Vector3(0.10, 0.145, 0.185), glow = Vector3(0.03, 0.05, 0.07), top = Vector3(0.026, 0.048, 0.085), cloud = Vector3(0.14, 0.19, 0.24), under = Vector3(0.065, 0.095, 0.13), up = Vector3(0.28, 0.40, 0.48), down = Vector3(0.16, 0.21, 0.23), sun = Vector3(0.28, 0.40, 0.50), stars = 0.95, far = 2200.0, mist = 0.20},
 	],
 }

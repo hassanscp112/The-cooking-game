@@ -254,8 +254,8 @@ class Growth:
     def tuft(self, name, boxes, wide, tall, cards=2, low=.42, paint='grass'):
         k = Cards()
         for i in range(cards):
-            a = np.pi * i / cards + .4
-            k.add((0, -.04, 0), np.array([np.cos(a), 0, np.sin(a)]) * wide, (0, tall, 0), boxes[i % len(boxes)], face=(0, 1, 0), col=(low, 0, 0, 1), top=(1, 1, 1, 1))
+            a = 2 * np.pi * i / 3 + .4                       # sides of a triangle: from above two that go through each other would be a cross
+            k.add((np.sin(a) * wide * .42, -.04, -np.cos(a) * wide * .42), np.array([np.cos(a), 0, np.sin(a)]) * wide, (np.sin(a) * wide * .25, tall, -np.cos(a) * wide * .25), boxes[i % len(boxes)], face=(0, 1, 0), col=(low, 0, 0, 1), top=(1, 1, 1, 1))
         v, n, uv, c, t = k.got()
         self.land.shape(name, v, n, t, paint, c, uv, kind=True)
 
@@ -267,8 +267,8 @@ class Growth:
             for j in range(many[1]):
                 x, z = (i + .5 - many[0] / 2) * gap[0] + g.normal(0, jitter), (j + .5 - many[1] / 2) * gap[1] + g.normal(0, jitter)
                 a0 = g.random() * np.pi
-                for a in ((a0, a0 + 1.5) if both else (a0,)):
-                    k.add((x, -.05, z), np.array([np.cos(a), 0, np.sin(a)]) * wide, (g.normal(0, .04), tall * g.uniform(.8, 1.2), g.normal(0, .04)), box, face=(0, 1, 0), col=(.6, 0, 0, 1), top=(1, 1, 1, 1))
+                for a in ((a0, a0 + 2.1) if both else (a0,)):                # two sides of a triangle, never a cross
+                    k.add((x + np.sin(a) * wide * .5 * both, -.05, z - np.cos(a) * wide * .5 * both), np.array([np.cos(a), 0, np.sin(a)]) * wide, (g.normal(0, .04), tall * g.uniform(.8, 1.2), g.normal(0, .04)), box, face=(0, 1, 0), col=(.6, 0, 0, 1), top=(1, 1, 1, 1))
         v, n, uv, c, t = k.got()
         self.land.shape(name, v, n, t, 'grass', c, uv, kind=True)
 
@@ -296,19 +296,30 @@ def tea_rows(ground, inside, round_, close, gap=1.72):
                 if len(p) < 6:
                     continue
                 d = at(close, p, NEAR)
+                if d.min() < 80:                                  # a soft line, bent evenly
+                    p = ndimage.gaussian_filter1d(p, 2.2, axis=0, mode='nearest')
+                    r = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
+                    e = np.linspace(0, r[-1], max(int(r[-1] / np.clip(d.min() * .035, .8, 1.5)), 4))
+                    lines.append(np.stack([np.interp(e, r, p[:, 0]), np.interp(e, r, p[:, 1])], 1))
+                    continue
                 p = p[_plain(p, .05 + .004 * d)]
                 lines.append(_no_long(p, np.clip(d.min() * .05, 1.1, 3.4) * np.ones(len(p))))
     for p in lines:
         d = at(close, p, NEAR).min()
         e = unit(np.gradient(p, axis=0))
         q = np.stack([-e[:, 1], e[:, 0]], 1)
-        full = np.array([(-.60, -.15), (-.66, .30), (-.44, .66), (-.08, .78), (.36, .70), (.66, .34), (.60, -.15)]) if d < 34 else np.array([(-.62, -.15), (-.50, .62), (.42, .72), (.62, -.15)])
+        full = np.array([(-.60, -.15), (-.66, .30), (-.44, .66), (-.08, .78), (.36, .70), (.66, .34), (.60, -.15)]) if d < 34 else np.array([(-.62, -.15), (-.60, .40), (-.16, .76), (.44, .66), (.62, -.15)])
         m = len(full)
         y = at(ground, p, NEAR)
         end = np.ones(len(p))
-        end[[0, -1]] = .45
+        end[[0, -1]] = .30
+        if len(p) > 6:
+            end[[1, -2]] = .80
         a = noise(p, 2.2, 81, 2)
         prof = full[None] * np.stack([1 + .20 * a, 1 + .24 * noise(p, 1.6, 82, 2)], -1)[:, None] * end[:, None, None]
+        if d < 80:                                            # bushes side by side, not one long roll
+            r = np.arange(len(p))[:, None] * 1.9 + np.arange(m)[None] * 2.7 + 40 * p[:1, :1]
+            prof = prof * (1 + .11 * np.stack([noise(np.stack([r, r * 0 + 3.1 * k_], -1), 2.1, 83, 1) for k_ in (1, 2)], -1))
         v = np.empty((len(p), m, 3))
         v[..., 0] = p[:, None, 0] + q[:, None, 0] * prof[..., 0]
         v[..., 2] = p[:, None, 1] + q[:, None, 1] * prof[..., 0]
