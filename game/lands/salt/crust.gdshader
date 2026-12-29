@@ -45,6 +45,13 @@ vec3 mirrored_in(vec3 look, float far, vec2 push) {
 	return shine;
 }
 
+/// `rnd` runs in even slants from cell to cell: good for grain, but glints set by it stand in rows
+float cast(vec2 p) {
+	vec3 q = fract(p.xyx * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+
 /// a stuff that lies there in two ways, one of them turned, in patches: or one sees the same grains again every two metres
 vec3 strewn(float layer, vec2 p, float far, float along) {
 	vec3 a = stuff(layer, p, far, along);
@@ -191,9 +198,9 @@ void fragment() {
 	col *= light;
 	if (sparkle > 0.0 && far < 40.0 && water < 0.5) {              // single grains that throw the sun into the eye, never bigger than a dot
 		vec2 cell = floor(at.xz * exp2(floor(log2(420.0 / far))));
-		vec3 lean = normalize(face + vec3(rnd(cell) - 0.5, 0.3, rnd(cell + 41.0) - 0.5) * 1.7);
+		vec3 lean = normalize(face + vec3(cast(cell + 97.0) + cast(cell + 211.0) - 1.0, 0.25, cast(cell + 341.0) + cast(cell + 463.0) - 1.0) * 1.25);
 		float hit = pow(max(dot(reflect(look, lean), sun_to), 0.0), 90.0);
-		col += sun_light * step(0.55, hit) * sparkle * free * smoothstep(40.0, 12.0, far) * step(0.80, rnd(cell + 7.0)) * salty;
+		col += sun_light * step(0.55, hit) * sparkle * free * smoothstep(40.0, 12.0, far) * step(0.84, cast(cell + 577.0)) * salty;
 	}
 	float graze = 1.0 - clamp(-look.y, 0.0, 1.0);
 	float shivers = 0.0;
