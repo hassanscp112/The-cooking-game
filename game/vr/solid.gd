@@ -23,6 +23,7 @@ var number := 0
 var at := Transform3D()          # where it has got to
 var free: Array[RID] = []        # what it was in when this began: it has to come out of that first
 var touched := []                # what it has met this frame: {what, body, by, theirs, n, at, fast}
+var sunk := 0.0                  # metres: so deep it is in something after all
 var took := 0                    # microseconds, for the test
 var _gave: Array[RID] = []       # what it has just let go of,
 var _since := 0.0                # and how long ago
@@ -176,12 +177,14 @@ func go(to: Transform3D, skip: Array[RID], dt: float, push := 1.0) -> Transform3
 		if not _makes_way(push):
 			at.origin += _r.get_travel()                          # out of it again, a little more each time
 		now = _depth(at)
+	sunk = now
 	if now > maxf(DEEP, deep):                                  # no room to turn like that: then only going there, and wedged in between two things it stays where it was
 		at = was
 		if a.angle_to(b) > 0.01:
 			at = _slide(was, (to.origin - was.origin).limit_length(FAR), to, push)
 			if _hit and _depth(at) > maxf(DEEP, deep):
 				at = was
+		sunk = _depth(at)
 	PhysicsServer3D.body_set_collision_mask(_mover, 0)
 	_stand()
 	_come_free()
