@@ -29,7 +29,7 @@ void fragment() {
 	if (CAMERA_POSITION_WORLD.y < level && at.y < level) {
 		discard;
 	}
-	vec2 uv = at.xz / wide + 0.5;
+	vec2 uv = abs(wide - near_at.z) < 1.0 ? in_near(at.xz) : in_far(at.xz);
 	vec3 eye = CAMERA_POSITION_WORLD;
 	float far = distance(at, eye);
 	vec3 look = (at - eye) / far;
@@ -66,6 +66,7 @@ void fragment() {
 		col = mix(col, b, smoothstep(0.46, 0.54, stone - bite * ragged * min(stone * 6.0, 1.0)));
 	}
 	col = mix(col, vec3(0.42), plain);
+	float pale = smoothstep(0.30, 0.50, dot(col, GREY));       // only snow and light sand sparkle, not the gravel between
 	float free = sun_free(at, 0.0);
 	vec3 light = from_sky(face) * f.b + from_sun(face, free) + from_fire(at, face);
 	col *= light;
@@ -76,7 +77,7 @@ void fragment() {
 		vec2 cell = floor(at.xz * exp2(floor(log2(420.0 / far))));
 		vec3 lean = normalize(face + vec3(rnd(cell) - 0.5, 0.3, rnd(cell + 41.0) - 0.5) * 1.7);
 		float hit = pow(max(dot(reflect(look, lean), sun_to), 0.0), 90.0);
-		col += sun_light * step(0.55, hit) * sparkle * free * smoothstep(40.0, 12.0, far) * step(0.80, rnd(cell + 7.0));
+		col += sun_light * step(0.55, hit) * sparkle * free * smoothstep(40.0, 12.0, far) * step(0.80, rnd(cell + 7.0)) * pale;
 	}
 	ALBEDO = through_air(col, at, eye);
 }

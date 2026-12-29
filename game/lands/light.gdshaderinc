@@ -19,9 +19,20 @@ uniform vec4 clouds = vec4(0.0);                             // how dark their s
 uniform vec3 fire_at = vec3(0.0, -90.0, 0.0);
 uniform vec3 fire_light = vec3(0.0);
 uniform vec3 blows = vec3(1.0, 0.0, 0.0);                     // loose snow or sand the wind drives over the ground: which way (x, z), how much
-const float NEAR_WIDE = 512.0;
+uniform vec4 near_at = vec4(0.0, 0.0, 512.0, 0.99902439);     // where the middle of the near pictures lies (x, z), how wide they are, and 1024 / 1025: their outermost dots lie on the edge itself
+uniform vec4 far_at = vec4(0.0, 0.0, 4096.0, 0.99902439);
+const float NEAR_WIDE = 512.0;                                 // only for lands that stand alone; ask in_near and in_far instead
 const float FAR_WIDE = 4096.0;
 const float SHADE_MOST = 400.0;
+
+/// where a place lies on the near pictures and on the far ones
+vec2 in_near(vec2 xz) {
+	return (xz - near_at.xy) * (near_at.w / near_at.z) + 0.5;
+}
+
+vec2 in_far(vec2 xz) {
+	return (xz - far_at.xy) * (far_at.w / far_at.z) + 0.5;
+}
 
 vec3 from_sky(vec3 face) {
 	return mix(sky_down, sky_up, face.y * 0.5 + 0.5);
@@ -29,13 +40,13 @@ vec3 from_sky(vec3 face) {
 
 /// how much of the sun or the moon reaches a place that lies `up` metres over the ground
 float sun_free(vec3 at, float up) {
-	vec2 near = at.xz / NEAR_WIDE + 0.5;
+	vec2 near = in_near(at.xz);
 	float s;
 	vec2 off = abs(near - 0.5);
-	if (max(off.x, off.y) < 0.495) {
+	if (max(off.x, off.y) < 0.4996) {
 		s = dot(textureLod(shade_near_a, near, 0.0), hours_a) + dot(textureLod(shade_near_b, near, 0.0), hours_b);
 	} else {
-		vec2 far = at.xz / FAR_WIDE + 0.5;
+		vec2 far = in_far(at.xz);
 		s = dot(textureLod(shade_far_a, far, 0.0), hours_a) + dot(textureLod(shade_far_b, far, 0.0), hours_b);
 	}
 	s = s * s * SHADE_MOST;

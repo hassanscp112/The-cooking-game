@@ -23,7 +23,7 @@ func _ready() -> void:
 	to = a[1]
 	add_child(view)
 	view.view.add_child(world)
-	land = Land.new(a[0])
+	land = Land.of(a[0])
 	land.ink = view.ink.material_override
 	world.add_child(land)
 	world.add_child(cam)
@@ -112,6 +112,9 @@ func act(w: PackedStringArray) -> void:
 			var tz := float(w[6])
 			cam.fov = float(w[7]) if w.size() > 7 else 62.0
 			_to = Vector3(tx, up(w[5], tx, tz), tz)
+			if land is Country:
+				(land as Country).arrive(Vector3(x, 0, z))
+				_to.y = up(w[5], tx, tz)
 			cam.look_at_from_position(Vector3(x, up(w[2], x, z), z), _to)
 		"set":
 			for m in land._all:
@@ -166,6 +169,14 @@ func act(w: PackedStringArray) -> void:
 				c._at = Vector3.INF
 		"lean":                                                # lean LAND MUCH: the light on the way to another land
 			land.lean(w[1], float(w[2]))
+		"come":                                                # come METRES: from how far away squares are fetched. Those that are there go
+			for p: Plot in land.plots.values():
+				if p.there:
+					land.hides(p)
+				p.free()
+			land.plots.clear()
+			land.come = float(w[1])
+			land._seen = Vector3.INF
 		"cross":
 			_cross = Array(w)
 		"walk":
