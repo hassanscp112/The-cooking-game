@@ -262,9 +262,9 @@ for i in range(16):                                           # squares of 30 m,
     if len(names_) == 2:
         land.crowd('tea_%d' % i, mid[None], [[names_[0]], [names_[1]]], [58, 9000], 1., 0., seed=90 + i, cell=30)
 hp = np.concatenate(hedges)
-grow.tuft('sprig', [grow.sheet.box(2, 2)], .27, .22, 2, .5, 'sprigs')     # young shoots that break the smooth back of the hedges
+grow.tuft('sprig', [grow.sheet.box(2, 2)], .21, .20, 2, .5, 'sprigs')     # young shoots that break the smooth back of the hedges
 long_ = lambda p_: np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p_, axis=0), axis=1))])
-near_ = np.concatenate([np.stack([np.interp(np.arange(.3, long_(p_)[-1] - .2, .075), long_(p_), p_[:, i]) for i in (0, 1)], 1) for p_ in hedges])
+near_ = np.concatenate([np.stack([np.interp(np.arange(.95, long_(p_)[-1] - .95, .075), long_(p_), p_[:, i]) for i in (0, 1)], 1) for p_ in hedges])
 near_ = near_[at(d, near_, NEAR) < 75]
 off_ = g.uniform(-1, 1, len(near_))
 turn_ = g.random(len(near_)) * 2 * np.pi
