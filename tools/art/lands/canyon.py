@@ -223,8 +223,10 @@ land.crowd('far_trees', np.column_stack([fp[:, 0], at(far, fp, FAR) - .4, fp[:, 
 say(len(rows), 'poplars', len(orchard), 'apricot trees', len(upon), 'junipers', len(fp), 'far')
 
 
-def low(name, gap, much, seed, small, large, until, cell=16, tries=.9, sink=.02, **more):
+def low(name, gap, much, seed, small, large, until, cell=16, tries=.9, sink=.02, lies=False, **more):
     a = strew(NEAR - 24, gap, np.clip(much, 0, 1), seed, tries)
+    if lies:                                                   # flat leaves lie as the ground lies, or a slope cuts through them
+        more['lean'] = np.stack([at(near, a - o, NEAR) - at(near, a + o, NEAR) for o in (np.array([.6, 0]), np.array([0, .6]))], 1) / 1.2
     land.crowd(name, stand(a, sink), [[name]], [until], g.uniform(small, large, len(a)), seed=seed, cell=cell, **more)
     return len(a)
 
@@ -239,7 +241,7 @@ count = [
     low('wormwood', 3.0, np.where(over, .45 * patch(30, 76), .42 * dry * (1 - bank) * patch(20, 77, -.05, .3)) * step(170, 80, d), 74, .7, 1.5, 70),
     low('thyme', 2.0, np.where(over, .35 * patch(12, 78), .16 * dry * (inside > -9)) * step(100, 50, d), 75, .6, 1.2, 44),
     low('thorn', 5.0, .32 * dry * (1 - bank) * patch(26, 79, -.1, .3) * ~over + .10 * over, 76, .7, 1.35, 64),
-    low('rhubarb', 3.4, .34 * dry * patch(17, 80, 0, .3) * (inside < -2.5) * ~over, 77, .55, 1.15, 60),
+    low('rhubarb', 4.6, .34 * dry * patch(17, 80, 0, .3) * (inside < -2.5) * ~over, 77, .55, 1.0, 60, lies=True),
 ]
 v = np.concatenate([l[0][0] for _, l in pieces])               # capers hang out of cracks in the cliffs
 n = np.concatenate([l[0][1] for _, l in pieces])
@@ -341,5 +343,8 @@ lies_ = np.degrees(np.arctan((at(near, WAY + o_, NEAR) - at(near, WAY - o_, NEAR
 goes_ = np.gradient(ndimage.gaussian_filter1d(at(near, WAY, NEAR), 3), way_long)[m]
 say('the way leans sideways', np.abs(lies_).mean().round(1), 'to', np.abs(lies_).max().round(1), 'degrees, climbs up to', (np.abs(goes_).max() * 100).round(1), 'per cent')
 land.told['line'] = np.round(np.column_stack([WAY[:, 0], at(near, WAY, NEAR), WAY[:, 1]]), 2).tolist()
+for c in land.crowds:
+    if not c['cell']:                                          # a lone thing: save() itself adds how far its shape reaches
+        c['cells'][0][3] = 0.
 land.save(np.where((inside > 0) & ~over, np.maximum(near, hn), near))
 say('done')

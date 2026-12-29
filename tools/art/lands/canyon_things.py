@@ -10,7 +10,7 @@ from landkit import CELL_NEAR, NEAR, at, carve, noise, nooks, smin, step, thin_m
 from plants import Cards, Sheet, bare_shrub, fewer_cards, grass_tuft, leaf_clump, leafy_tree, seg, _line
 
 SCANS = '/mnt/project-files/cc0/scans'
-MINE = open(__file__).read().split('# ---- water')[0]
+MINE = open(__file__).read().split('\n# ---- water')[0]
 
 
 class Noted:
@@ -265,30 +265,31 @@ def trees(land, s, pic):
 
 def low_plants(land, s):
     """tufts, bushes, the hanging caper (it grows out along +z) and the rhubarb's rosette"""
-    def cards(name, boxes, wide, tall, many=2, low=.42, paint='grass'):
+    def cards(name, boxes, wide, tall, low=.42, paint='grass'):
+        """three pictures as the sides of a triangle. Never two or three through one middle: from above that is a cross or a star"""
         k = Cards()
-        for i in range(many):
-            a = np.pi * i / many + .4
-            k.add((0, -.04, 0), np.array([np.cos(a), 0, np.sin(a)]) * wide, (0, tall, 0), boxes[i % len(boxes)], face=(0, 1, 0), col=(low, 0, 0, 1), top=(1, 1, 1, 1))
+        for i in range(3):
+            a = 2 * np.pi * i / 3 + .4
+            k.add((np.sin(a) * wide * -.30, -.04, np.cos(a) * wide * .30), np.array([np.cos(a), 0, np.sin(a)]) * wide, (0, tall, 0), boxes[i % len(boxes)], face=(0, 1, 0), col=(low, 0, 0, 1), top=(1, 1, 1, 1))
         v, n, uv, c, t = k.got()
         land.shape(name, v, n, t, paint, c, uv, kind=True)
-    cards('feather', [s.box(0, 1)], .72, .70, 3)
-    cards('tuft', [s.box(1, 1)], .52, .46)
-    cards('rush', [s.box(2, 1)], .50, 1.15, paint='reed')
-    cards('wormwood', [s.box(3, 1)], .62, .72, 3, .5, 'shrub')
-    cards('thyme', [s.box(2, 2)], .46, .42, 3, .5, 'shrub')
-    cards('thorn', [s.box(3, 2)], .70, .90, 3, .7, 'shrub')
+    cards('feather', [s.box(0, 1)], 0.50, 0.66)
+    cards('tuft', [s.box(1, 1)], 0.38, 0.42)
+    cards('rush', [s.box(2, 1)], 0.38, 1.10, paint='reed')
+    cards('wormwood', [s.box(3, 1)], 0.48, 0.62, .5, 'shrub')
+    cards('thyme', [s.box(2, 2)], 0.36, 0.36, .5, 'shrub')
+    cards('thorn', [s.box(3, 2)], 0.55, 0.74, .7, 'shrub')
     k = Cards()
     for x, z, w, l, y in ((0, .12, .95, 1.25, .0), (.10, .38, .80, 1.0, .10)):
         k.hang((x, .18 + y, z), (w, 0, x * -.4), (x * .3, -l, .20), s.box(0, 2), face=unit(np.array([x, .75, 1.])), col=(.9, .05, 0, 1), top=(.75, 1, 0, 1))
     v, n, uv, c, t = k.got()
     land.shape('caper', v, n, t, 'bush', c, uv, kind=True)
     k, g = Cards(), np.random.default_rng(9)
-    for i in range(6):                                         # leaves that lie round the middle, their far edge a little up
+    for i in range(6):                                         # leaves that lie round the middle, their far edge a little up. Steeper or wider they close to a bowl and look like a shell
         a = i * 1.047 + g.normal(0, .12)
         d, e = np.array([np.cos(a), 0, np.sin(a)]), np.array([-np.sin(a), 0, np.cos(a)])
         l = g.uniform(.85, 1.15)
-        k.add(d * .06 + [0, .03 + .02 * (i % 3), 0], e * l * .50, d * l * .92 + [0, l * g.uniform(.34, .60), 0], s.box(1, 2), face=unit(np.array([0, 1, 0]) - d * .2), col=(.75, .02, 0, 1), top=(1, .10, 0, 1))
+        k.add(d * .10 + [0, .05 + .03 * (i % 3), 0], e * l * .38, d * l * .86 + [0, l * g.uniform(.16, .34), 0], s.box(1, 2), face=unit(np.array([0, 1, 0]) - d * .2), col=(.75, .02, 0, 1), top=(1, .10, 0, 1))
     v, n, uv, c, t = k.got()
     land.shape('rhubarb', v, n, t, 'leaf', c, uv, kind=True)
 

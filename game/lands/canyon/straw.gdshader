@@ -48,5 +48,6 @@ void fragment() {
 	vec3 sunny = sun_light * mix(vec3(clamp(dot(way, sun_to) * 0.55 + 0.45, 0.0, 1.0)), vec3(1.25, 1.15, 0.55), through * 0.8) * free * mix(0.25, 1.0, open);
 	col *= from_sky(way) * open + sunny + from_fire(at, vec3(0.0, 1.0, 0.0));
 	ALBEDO = through_air(col, at, eye);
-	ALPHA = 1.0 - smoothstep(gone * 0.55, gone * 0.95, distance(at, eye)) * 0.9;
+	vec3 cut = normalize(cross(dFdx(at), dFdy(at)));          // seen along its face a picture is only a line, and from above a tuft's lines would draw a sign on the ground
+	ALPHA = 1.0 - smoothstep(gone * 0.55, gone * 0.95, distance(at, eye)) * 0.9 * smoothstep(0.10, 0.34, abs(dot(cut, look)));
 }
