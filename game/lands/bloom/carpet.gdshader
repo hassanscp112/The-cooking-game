@@ -57,7 +57,7 @@ void vertex() {
 	vec2 cell = UV2 + many * floor((mid / gap - UV2) / many + 0.5);
 	vec4 luck = vec4(h1(cell), h1(cell + 57.0), h1(cell + 113.0), h1(cell + 211.0));
 	vec2 foot = (cell + 0.5 + (luck.xy - 0.5) * 0.9) * gap;
-	vec2 uv = foot / NEAR_WIDE + 0.5;
+	vec2 uv = in_near(foot);
 	vec4 m = textureLod(lies, uv, 0.0);
 	vec4 b = textureLod(bloom, uv, 0.0);
 	vec4 fc = textureLod(faces, uv, 0.0);
@@ -108,11 +108,11 @@ void vertex() {
 	float cover = (1.0 - smoothstep(0.30, 0.52, m.r)) * (1.0 - smoothstep(0.42, 0.6, m.g)) * mix(0.97, 0.75, shorn);
 	float grown = (0.74 + 0.52 * fract(luck.x * 7.3 + luck.y)) * (0.78 + 0.40 * n) * stays * mix(1.0, 0.7, smoothstep(0.05, 0.3, m.r));
 	tall = s.x * grown;
-	if (luck.y * 0.999 > cover || stays < 0.02 || max(abs(foot.x), abs(foot.y)) > 254.0) {
+	if (luck.y * 0.999 > cover || stays < 0.02 || max(abs(uv.x - 0.5), abs(uv.y - 0.5)) > 0.496) {
 		VERTEX = vec3(0.0, -900.0, 0.0);
 		at = VERTEX;
 	} else {
-		float y = textureLod(ground, (foot / NEAR_WIDE * 1024.0 + 512.5) / 1025.0, 0.0).r;
+		float y = textureLod(ground, uv, 0.0).r;
 		float a = luck.w * 6.28318;
 		vec2 e1 = vec2(cos(a), sin(a));
 		vec2 e2 = vec2(cos(a + 1.9), sin(a + 1.9));

@@ -30,8 +30,8 @@ void fragment() {
 	vec2 a = texture(grit, at.xz * 0.11 + breeze.xy * t * 0.030).rg;
 	vec2 b = texture(grit, at.zx * 0.27 - breeze.yx * t * 0.045).gb;
 	float ring = length(UV - vec2(-1.4, 0.5));                              // where the water comes up out of the ground, soft rings go out
-	float swell = sin(ring * 7.0 - t * 3.2) * exp(-ring * 0.75);
-	vec2 push = ((a - vec2(a.y, a.x)) * 1.3 + (b - vec2(b.y, b.x))) * (0.35 + 1.1 * breeze.z * gust(at.xz)) + normalize(UV + 0.001) * swell * 0.55;
+	float swell = sin(ring * 7.0 + a.x * 9.0 - t * 3.2) * exp(-ring * 0.9) * (0.35 + 1.3 * b.x);
+	vec2 push = ((a - vec2(a.y, a.x)) * 1.3 + (b - vec2(b.y, b.x))) * (0.35 + 1.1 * breeze.z * gust(at.xz)) + normalize(UV + 0.001) * swell * 0.40;
 	vec3 face = normalize(vec3(push.x * 0.20, 1.0, push.y * 0.20));
 	vec3 back = reflect(look, face);
 	back.y = max(back.y, 0.01);

@@ -24,7 +24,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 uv = at.xz / wide + 0.5;
+	vec2 uv = wide < 1000.0 ? in_near(at.xz) : in_far(at.xz);
 	vec3 eye = CAMERA_POSITION_WORLD;
 	float far = distance(at, eye);
 	vec3 look = (at - eye) / far;

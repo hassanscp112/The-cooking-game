@@ -2,7 +2,7 @@ extends RefCounted
 ## How the green flower hills are painted and lit. What each word means: game/lands/README.md. The flowers, the wind and what flutters: game/lands/bloom/
 
 const OWN := "res://lands/bloom/"
-const PETALS := [Vector3(0.46, 0.12, 0.08), Vector3(0.50, 0.43, 0.16), Vector3(0.58, 0.56, 0.48), Vector3(0.27, 0.24, 0.46), Vector3(0.50, 0.50, 0.38)]
+const PETALS := [Vector3(0.46, 0.12, 0.08), Vector3(0.50, 0.43, 0.16), Vector3(0.54, 0.52, 0.45), Vector3(0.27, 0.24, 0.46), Vector3(0.50, 0.50, 0.38)]
 const LOOK := {
 	light = Vector2(1.02, 1.32),
 	grows = 1.15,
@@ -18,7 +18,7 @@ const LOOK := {
 		carpet = {shader = OWN + "carpet.gdshader", maps = "near", picture = "stand.png", many = 96.0, gap = 0.34, ahead = 13.0},
 		carpet_far = {shader = OWN + "carpet.gdshader", maps = "near", picture = "stand.png", many = 80.0, gap = 1.05, ahead = 34.0, from = 22.0, broad = 2.0, sheets = 1},
 		bark = {shader = "rock", planted = 1.0, wrapped = 1.0, which = [6, 4, 0], tint = [Vector3(1.0, 0.96, 0.92), Vector3(0.80, 0.95, 0.60), 1.0], flat_ = 0.2},
-		blossom = {shader = OWN + "blossom.gdshader", picture = "plants.png", sway = 0.10, tint = Vector3(0.86, 0.84, 0.84), other = Vector3(0.90, 0.82, 0.82), lives = 0.25, keeps = 0.45, lifts = 0.62},
+		blossom = {shader = OWN + "blossom.gdshader", picture = "plants.png", sway = 0.10, tint = Vector3(0.86, 0.84, 0.90), other = Vector3(0.90, 0.81, 0.86), lives = 0.25, keeps = 0.30, lifts = 0.80, thin = 0.40},
 		leaves = {shader = OWN + "leaf.gdshader", picture = "plants.png", sway = 0.10, tint = Vector3(0.88, 1.06, 1.6), other = Vector3(1.04, 1.08, 1.45), lives = 0.40},
 		bush = {shader = OWN + "leaf.gdshader", picture = "plants.png", sway = 0.04, tint = Vector3(1.30, 1.36, 1.7), other = Vector3(1.45, 1.38, 1.5), lives = 0.35},
 		may = {shader = OWN + "blossom.gdshader", picture = "plants.png", sway = 0.04, tint = Vector3(1.05, 1.10, 1.25), other = Vector3(1.15, 1.12, 1.15), lives = 0.30, lifts = 0.25},

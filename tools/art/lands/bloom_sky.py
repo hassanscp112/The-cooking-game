@@ -69,15 +69,24 @@ def heaps(seed=7, base=900., wide=2048, many=170, near=2900., out=21000.):
     Never a single ball on a neck (a head), never two dark hollows in a light one (a face), never a smooth cone (a hood)"""
     g = np.random.default_rng(seed)
     who = []
-    for _ in range(9000):
-        r, a = np.sqrt(g.uniform(near ** 2, out ** 2)), g.uniform(0, 2 * np.pi)
-        size = g.uniform(700, 1750) * (1 if g.random() < .7 else .45)
+    for i in range(9000):
+        big = i < 900                                          # the big near ones first, else the far rows leave them no room
+        if big and len(who) == 7:
+            continue
+        r, a = np.sqrt(g.uniform(near ** 2, (8500 if big else out) ** 2)), g.uniform(0, 2 * np.pi)
+        size = g.uniform(1100, 1750) if big else g.uniform(700, 1750) * (1 if g.random() < .7 else .45)
         x, z = r * np.cos(a), r * np.sin(a)
         if len(who) == many or size > r * .46 or any(np.hypot(x - q[0], z - q[1]) < 1.12 * (size + q[2]) for q in who):
             continue
-        # no heap stands straight over another one: a broad one on a stalk is a mushroom of smoke, a small one on top of others a head
-        if r > 9500 or all(np.hypot(q[0], q[1]) > 9500 or np.abs((a - np.arctan2(q[1], q[0]) + 3 * np.pi) % (2 * np.pi) - np.pi) > .98 * (size / r + q[2] / np.hypot(q[0], q[1])) for q in who):
+        # no heap stands straight over another one: a broad one on a stalk is a mushroom of smoke, a small one on top of others a head. Only the low rows far off may overlap at their ends
+        def clear(q):
+            r1 = np.hypot(q[0], q[1])
+            apart = np.abs((a - np.arctan2(q[1], q[0]) + 3 * np.pi) % (2 * np.pi) - np.pi) / (size / r + q[2] / r1)
+            return apart > (.98 if min(r, r1) < 9500 else .62 if min(r, r1) < 16000 else .3)
+        if all(clear(q) for q in who):
             who.append((x, z, size))
+    if seed == 33:                                             # one near heap showed its dark underside like an open mouth
+        who = [q for q in who if np.hypot(q[0], q[1]) > 8500 or abs(np.arctan2(q[1], q[0]) % (2 * np.pi) - 2.14) > .15]
     who.sort(key=lambda q: np.hypot(q[0], q[1]) - q[2])
     balls, first, box = [], [0], []
     for x, z, size in who:

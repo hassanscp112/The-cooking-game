@@ -81,7 +81,7 @@ def make_tiles():
 
 
 def plant_sheet():
-    return kept('plant_sheet', T.plant_sheet, needs=(''.join(inspect.getsource(o) for o in (T.plant_sheet, T.blossom, T.fennel_ball, T.feathers, T.bells, T.blades)),))
+    return kept('plant_sheet', T.plant_sheet, needs=(''.join(inspect.getsource(o) for o in (T.plant_sheet, T.blossom, T.fennel_ball, T.feathers, T.blades)),))
 
 
 def jobs():
@@ -232,7 +232,7 @@ def main():
                 keep.append(o)
         trees += [(o[0], o[1], g.choice([1, 1, 2]), g.uniform(.8, 1.2), g.random() * 6.28) for o in keep]
     c = strew(NEAR - 14, 9.5, np.clip(step(.45, .95, fold_near) * .42 * (noise(q, 60, 63, 2) > .0) * step(12, 24, d), 0, 1), 21, 1.)
-    c = c[away(c, 10.) & (np.hypot(*(c - top).T) > 45) & (np.hypot(*(c - B.TALL).T) > 30)]
+    c = c[away(c, 10.) & (np.hypot(*(c - top).T) > 45) & (np.hypot(*(c - B.TALL).T) > 30) & (np.hypot(*(c - [-24, 34]).T) > 46)]
     trees += [(o[0], o[1], g.choice([3, 3, 4]), g.uniform(.78, 1.14), g.random() * 6.28) for o in c]
     c = strew(NEAR - 14, 6., np.clip(.012 + .10 * step(.3, .8, fold_near) + .03 * (noise(q, 40, 64, 2) > .25), 0, 1) * step(4, 9, d), 22, 1.)
     c = c[away(c, 5.) & (np.hypot(*(c - top).T) > 22)]
@@ -263,7 +263,7 @@ def main():
     land.crowd('far_trees', np.column_stack([fp[:, 0], at(far, fp, FAR) - .35, fp[:, 1]]), [['sprite']], [9000], fs * size_of[fk], 0., sprite=np.stack([fk % 4, fk // 4], 1), paint='far_trees', cell=256)
     say(np.bincount(fk), 'trees far')
 
-    # ------------------------------------------------------------ giant fennel, crown imperials, stones, the swing
+    # ------------------------------------------------------------ giant fennel, stones, the swing
     c = np.concatenate([strew(NEAR, 1.25, np.clip(B.spot(q, B.TALL, 27., 15.) * .8 * step(1.0, 1.9, line_far(q, B.TUNNEL)[0]), 0, 1), 26, 1.),
                         strew(NEAR, 2.2, np.clip(.10 * step(.35, .55, noise(q, 34, 67, 2)) * step(5, 12, d) * step(.55, .2, fold_near), 0, 1), 27, .8)])
     c = c[away(c, 3.4)]
@@ -278,12 +278,6 @@ def main():
         j = fkind == i
         land.crowd('fennel%d' % i, feet(c[j], .04), [['fennel%d_0' % i], ['fennel%d_1' % i]], [20, 120], g.uniform(.72, 1.15, j.sum()), seed=60 + i, cell=24)
     tall = c
-    sheet = plant_sheet()[0]
-    lv, ln, luv, lc, lt = T.imperial(sheet.box(2, 1), None, 3)
-    land.shape('imperial', lv, ln, lt, 'herb', lc, luv, kind=True)
-    c = np.concatenate([np.array(o) + g.normal(0, w_, (m_, 2)) for o, w_, m_ in B.IMPERIALS])
-    c = c[(line_far(c, B.WAY)[0] > 2.4) & (line_far(c, foot)[0] > .9) & (np.hypot(*(c - B.CAMP).T) > 8)]
-    land.crowd('imperials', feet(c, .02), [['imperial']], [70], g.uniform(1.05, 1.35, len(c)), seed=64, cell=32)
     for i in range(3):
         one = made['stone%d' % i]
         for j, off in enumerate((.015, .05, .12)):
@@ -355,7 +349,7 @@ def main():
     say('shade')
     Image.fromarray(kept('sky', sky.heaps, B.SKY, needs=(sky,)), 'RGBA').save(land.file('puffs.png'))
     land.png_import('puffs.png')
-    clouds.horizon(land.file('horizon.png'), [(.86, .27, 8, .55), (.70, .17, 11, .45)], 27, .95)
+    Image.fromarray(T.mountains([(.38, .215, 11, .42), (.12, .100, 17, .80)]), 'RGBA').save(land.file('horizon.png'))
     land.png_import('horizon.png')
     line = lambda l: np.round(np.column_stack([l[:, 0], at(near, l, NEAR), l[:, 1]]), 2).tolist()
     land.told['line'] = line(B.WAY)

@@ -250,33 +250,6 @@ def feathers(d, n, g):
             p, v = q, unit(v + [0, .022])
 
 
-def bells(d, n, g):
-    """crown imperial: a stout dark stalk, a small tuft of green on top, and under it a ring of big rust-red bells that hang upside down, each by itself"""
-    _line(d, (n * .5, n - 1), (n * .5, n * .16), (92, 78, 52), 3)
-    for k in range(34):                                        # leaves up to the middle of the stalk
-        y, s = n * g.uniform(.60, .97), g.choice([-1, 1])
-        p = np.array([n * .5, y])
-        for i in range(7):
-            q = p + [s * g.uniform(2, 5), -4.2 + i * .9]
-            _line(d, p, q, np.array([(78, 108, 56), (68, 98, 48), (92, 120, 64)][g.integers(3)], float) * (.8 + .05 * i), 3 if i < 4 else 2)
-            p = q
-    for k in (1, 3, 0, 2, 4):
-        back = k % 2
-        x, y0 = n * .5 + (k - 2) * n * .125, round(n * (.19 if back else .23) + abs(k - 2) * 2.5)
-        c = np.array((104, 46, 28) if back else (164, 78, 38), float)
-        _line(d, (n * .5, n * .15), (x, y0), (88, 104, 56), 1)
-        for i in range(14):                                    # narrow where it hangs, wide at its mouth
-            h = i / 13
-            r = n * .054 * (.34 + .56 * h ** .55) + (1.2 if i > 11 else 0)
-            d.line([(x - r, y0 + i), (x + r, y0 + i)], fill=f4(np.clip(c * (.84 - .16 * h), 0, 255)))
-            d.line([(x + r * .1, y0 + i), (x + r * .8, y0 + i)], fill=f4(np.clip(c * (1.16 - .16 * h), 0, 255)))
-        _line(d, (x, y0 + 14), (x, y0 + 17), (178, 150, 84))
-    for k in range(13):
-        a = np.pi * (.10 + .80 * (k + g.random()) / 13)
-        e = np.array([n * .5 + np.cos(a) * n * .13, n * .16 - np.sin(a) * n * .13])
-        _line(d, (n * .5 + np.cos(a) * 3, n * .16), e, np.array([(76, 106, 54), (66, 94, 46), (90, 118, 64)][g.integers(3)], float), 3)
-
-
 def plant_sheet():
     from plants import leaf_clump as one
     s = Sheet(4, 3, 128, 7)
@@ -290,7 +263,6 @@ def plant_sheet():
     s.paste(3, 0, full(SCANS, 'leaves_oak-green', 7, many=60, sat=.62, bright=(.36, .80), tint=(1.04, 1., .50), size=.17, spread=.42))
     s.cell(0, 1, fennel_ball)
     s.cell(1, 1, feathers)
-    s.cell(2, 1, bells)
     s.paste(3, 1, full(SCANS, 'leaves_beech', 5, many=130, sat=.50, bright=(.24, .62), tint=(.92, 1., .56), size=.09, spread=.44))
     white = s.a[128:256, 384:512].copy()                      # hawthorn: the same small leaves with white tufts over them
     g = np.random.default_rng(4)
@@ -430,15 +402,28 @@ def fennel(boxes, seed, tall=2.7):
     return dict(whole=whole, stalks=tuple(q[:16] if i < 4 else q[:16] for i, q in enumerate(stalks)), leaves=(lv, ln, lu, lc, lt))
 
 
-def imperial(box, leaf, seed):
-    """a crown imperial: two pictures of it like an open book"""
-    g = np.random.default_rng(seed)
-    k = Cards()
-    for j in range(2):
-        a = seed + j * 1.75
-        r = np.array([np.cos(a), 0, np.sin(a)])
-        k.add(np.array([-r[2], 0, r[0]]) * .05 * (j * 2 - 1), r * .44, np.array([0, .92, 0]), box, face=unit(np.array([-r[2], .8, r[0]])), col=(.85, .06, 0, 1), top=(1, .30, 0, 1))
-    return k.got()
+def mountains(rows, seed=5, wide=2048, tall=128, band=(-.03, .21)):
+    """the snowy mountains far behind the hills, for sky.gdshader: how far (r), which way a slope leans (g), snow (b). Long broad backs with a few summits, not needles.
+    rows, the furthest first: (how far 0 to 1, height in radians, how many mountains all round, from what part of that height on snow lies)"""
+    out = np.zeros((tall, wide, 4), np.uint8)
+    a = np.linspace(0, 2 * np.pi, wide, endpoint=False)
+    up = band[0] + (1 - (np.arange(tall) + .5) / tall)[:, None] * (band[1] - band[0])
+    for k, (far, high, many, snow) in enumerate(rows):
+        def round_(size, s, octaves=1):
+            r = many / size
+            return noise(np.stack([np.cos(a) * r / 6.283, 0 * a, np.sin(a) * r / 6.283], 1), 1., seed + k * 17 + s, octaves)
+        peaks = 1 - np.abs(round_(1., 1)) * 1.5                # one long ridge line with corners at the summits
+        line = high * (.36 + .34 * peaks + .16 * (1 - np.abs(round_(.36, 2)) * 1.6) + .05 * round_(.12, 3, 2)) * (.80 + .35 * round_(2.6, 4))
+        down = np.clip((line[None] - up) / high, 0, 2)         # how far below the ridge
+        turn = a[None] * many + down * 2.2 * np.sign(np.gradient(line))[None] * .3
+        spur = noise(np.stack([np.cos(turn / many) * many * .9, down * .55, np.sin(turn / many) * many * .9], -1), 1., seed + k * 17 + 9, 3)
+        lean = np.clip(.5 + 1.3 * spur, 0, 1)
+        there = up < line[None]
+        out[..., 0][there] = int(far * 255)
+        out[..., 1][there] = (np.round(lean * 5) / 5 * 255).astype(np.uint8)[there]
+        out[..., 2][there] = np.where((up / high + .16 * spur > snow)[there], 255, 0)
+        out[..., 3][there] = 255
+    return out
 
 
 def bush(boxes, seed, tall=1.9, wide=2.8):

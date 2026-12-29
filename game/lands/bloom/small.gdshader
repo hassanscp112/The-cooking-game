@@ -14,7 +14,7 @@ varying flat vec3 mine;
 varying vec2 wings;                                          // on a butterfly: across and along, 9: a petal
 
 float ground_at(vec2 p) {
-	return textureLod(ground, (p / NEAR_WIDE * 1024.0 + 512.5) / 1025.0, 0.0).r;
+	return textureLod(ground, in_near(p), 0.0).r;
 }
 
 void vertex() {
@@ -31,7 +31,7 @@ void vertex() {
 		float a = t * (0.5 + 0.4 * l.z) + l.x * 50.0;
 		p += vec2(sin(a) + 0.6 * sin(a * 2.7 + 1.0), cos(a * 0.8) + 0.5 * sin(a * 3.1)) * 1.6;
 		vec2 next = vec2(cos(a) + 1.62 * cos(a * 2.7 + 1.0), -0.8 * sin(a * 0.8) + 1.55 * cos(a * 3.1));
-		vec4 b = textureLod(bloom, p / NEAR_WIDE + 0.5, 0.0);
+		vec4 b = textureLod(bloom, in_near(p), 0.0);
 		here = moth ? night > 0.5 && b.g > 0.25 : awake > 0.4 && b.r + b.g + b.b + b.a > 0.12;     // where flowers are
 		float beat = moth ? 21.0 : 13.0;
 		float wing = 0.25 + 1.05 * abs(sin(t * beat + l.y * 40.0));
@@ -67,7 +67,7 @@ void vertex() {
 		at += (e1 * VERTEX.x + e2 * VERTEX.y * 0.8) * max(0.020, 0.00125 * far);
 		mine = mix(vec3(0.66, 0.56, 0.55), vec3(0.72, 0.66, 0.62), l.y);
 	}
-	if (!here || max(abs(at.x), abs(at.z)) > 254.0) {
+	if (!here || max(abs(in_near(at.xz).x - 0.5), abs(in_near(at.xz).y - 0.5)) > 0.496) {
 		at = vec3(0.0, -900.0, 0.0);
 	}
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
