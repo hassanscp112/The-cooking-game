@@ -584,11 +584,13 @@ def river(land, line, half):
     cols = np.array([-1., -.62, 0, .62, 1.])
     near = np.abs(p).max(1) < NEAR / 2 + 24
     wild = noise(np.stack([np.arange(len(p)) * 1., 0. * np.arange(len(p))], -1), 9., 131, 2)
+    r = np.abs(p).max(1)
+    lift = 1.0 * step(300, 800, r) + 1.6 * step(700, 1500, r)                # far away the ground is drawn too coarse to have a bed: the water lies on it there, or only scraps of it would show
     v, c = [], []
     for i in range(len(p)):
         for u in cols:
-            reach = w[i] + (4.5 if near[i] else 1.2)
-            v.append([p[i, 0] + o[i, 0] * u * reach, 0., p[i, 1] + o[i, 1] * u * reach])
+            reach = w[i] + (4.5 if near[i] else 1.2 + 9 * step(600, 1600, r[i]))      # and wider, or it is thinner than one dot and falls into dashes
+            v.append([p[i, 0] + o[i, 0] * u * reach, lift[i], p[i, 1] + o[i, 1] * u * reach])
             c.append([np.clip(1.05 - abs(u) * 1.15, 0, 1) * .9, np.clip(.08 + .30 * wild[i], 0, .3) * (abs(u) < .9), 0, 1])
     m = len(cols)
     k = np.arange((len(p) - 1) * m).reshape(-1, m)[:, :-1].ravel()

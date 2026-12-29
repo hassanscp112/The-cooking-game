@@ -111,11 +111,18 @@ near = finer(far)
 d, s, side = line_far(q, WAY)
 k = np.arange(len(WAY))
 path = at(near, np.clip(WAY, -NEAR / 2, NEAR / 2), NEAR)
-run = np.abs(k[:, None] - k[None]) * .068                     # no cart goes up more than 7 in 100: halfway between the lowest and the highest line that keeps to it
-path = ndimage.gaussian_filter1d(((path[None] - run).max(1) + (path[None] + run).min(1)) / 2, 6, mode='nearest')
-path = np.maximum(path, .7)
+run = np.abs(k[:, None] - k[None]) * .074                     # no cart goes up more than 8 in 100: halfway between the lowest and the highest line that keeps to it
+path = ((path[None] - run).max(1) + (path[None] + run).min(1)) / 2
+shore = np.argmax(np.array([np.hypot(*(RIVER - w).T).min() for w in WAY]) < 17)
+path = np.minimum(path, .75 + .074 * np.maximum(shore - k, 0))                      # and it is down in time for the water
+path = np.maximum(ndimage.gaussian_filter1d(path, 6, mode='nearest'), .7)
 print('steepest', np.abs(np.diff(path)).max(), 'from', path.max(), 'to', path.min())
-on = np.interp(s, k, path)
+on, much = np.zeros_like(near), np.zeros_like(near)
+for w, y in zip(WAY[::4], path[::4]):                          # every spot asks the whole way and the closest most: where it bends there would be a sharp fold inside the bend otherwise
+    e = ((q[..., 0] - w[0]) ** 2 + (q[..., 1] - w[1]) ** 2 + 30.) ** -3
+    on += y * e
+    much += e
+on /= much
 near = near + (on - near) * step(12 + 2.2 * np.abs(on - near), 3, d) ** 1.3
 dr2, sr2, _ = line_far(q, RIVER)
 wr = np.interp(sr2, np.arange(len(RIVER)) * 2., WIDE)
@@ -132,11 +139,11 @@ for l, m in zip(lanes, much):
     ruts = np.maximum(ruts, np.exp(-((e - .74) / .25) ** 2) * m)
 near -= .075 * ruts
 bed = step(wr + 5.5, wr - 1., dr2)
-flat = step(46, 12, dr2 - wr)
+flat = step(46, 12, dr2 - wr) * (1 - step(12, 4, d))
 near = near * (1 - flat) + np.minimum(near, .62 + .10 * noise(q, 9, 56, 3) + .016 * np.maximum(dr2 - wr, 0)) * flat
 near = near * (1 - bed) + (-1.0 - .35 * noise(q, 7, 57, 3)) * bed
-ford = step(9, 3, d) * step(wr + 9, wr, dr2)                   # where the way goes through the river it is shallow
-near = np.where(ford > 0, near * (1 - ford) + np.maximum(near, -.24) * ford, near)
+ford = step(9, 3, d) * step(wr + 32, wr + 20, dr2)             # where the way goes through the river it is shallow
+near = near * (1 - ford) + np.interp(dr2 - wr, [-2, 11, 32], [-.24, .72, 2.2]) * ford
 k = rim(NEAR, 40.)
 near = near * k + finer(far) * (1 - k)
 far, near = join_tables(far, near)
@@ -209,9 +216,9 @@ if 'plants' not in os.environ.get('SKIP', ''):
 
 # ------------------------------------------------------------ the water
 things.river(land, RIVER, WIDE)
-top_far, top_near = far.copy(), np.maximum(near, tops_near)
+top_far, top_near = far.copy(), real + np.maximum(tops_near - near, 0)      # over the true ground, not over the drawn one: its flat pieces would throw shade on themselves
 if 'plants' not in os.environ.get('SKIP', ''):
-    stamp(top_near, near, NEAR, [elm['at']], [elm['tall']], [elm['wide']])
+    stamp(top_near, real, NEAR, [elm['at']], [elm['tall']], [elm['wide']])
 land.pictures(far, real, lies_far, lies_near, top_far, top_near)
 say('shade')
 steppe_sky.sky(land.file('puffs.png'))
