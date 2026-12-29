@@ -74,7 +74,7 @@ const FIRE := {
 ## A plain place is on the cart's counter: x from -1.72 to 1.72, z from -0.60 (your side) to 0.60 (the travelers'). With the name of a table before it,
 ## it is on that one: so far along it (to your left when you work there), so far away from you, both from its middle. See spot() and on_counter().
 ## An arm reaches 0.40 m from the edge you stand at, 0.55 with a light lean: what one uses all the time stands in front.
-##   counter  serving. From your right to your left: tea | a tray's place | the pot | salt | knives | the board | bread, and behind them jug and bowls. From z 0.06 on it belongs to the travelers
+##   counter  serving. From your right to your left: tea | a tray's place | the pot | salt | knives | the board | bread, and behind them jug and bowls. From z -0.02 on it belongs to the travelers
 ##   cutting  a second board and knives, free wood, and a tray's place behind
 ##   stoves   noodle bowls | second pot | pan | burgers | room to build them
 const COUNTER := {
@@ -212,7 +212,7 @@ static func by_fire(what: String) -> Vector2:
 
 ## The travelers' strip of the counter, by z: "served" from here on food is theirs, "bowls" where they are set down, "slips" the rail with what
 ## they wrote, "before" where they stand. "rail": the middle of it by x
-const FRONT := {served = 0.06, bowls = 0.20, slips = 0.595, before = 0.96, rail = 0.165}
+const FRONT := {served = -0.02, bowls = 0.20, slips = 0.595, before = 0.96, rail = 0.165}
 
 
 static func front(what: String) -> float:
