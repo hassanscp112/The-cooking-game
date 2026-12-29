@@ -606,6 +606,7 @@ func ride() -> void:
 	await _on_seat(0)
 	t.gait = 2
 	t.v = Travel.TROT
+	await secs(1.2)                                          # until the hands have the reins
 	roll(true)
 	await secs(4.0)
 	await see(c.head + t.cart.global_basis.x * 3.0 + t.cart.global_basis.z * 4.0, 1.2)
@@ -617,10 +618,11 @@ func ride() -> void:
 
 ## the last metres, then the kitchen is set up on the meadow
 func unpack() -> void:
-	_packed(t.way.long - 14.0)
+	_packed(t.way.long - 16.5)
 	await _on_seat(0)
 	t.gait = 2
 	t.v = Travel.TROT
+	await secs(1.2)                                          # until the hands have the reins
 	roll(true)
 	while t.place == "camp":
 		await get_tree().process_frame

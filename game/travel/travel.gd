@@ -394,7 +394,7 @@ func _horse_home() -> void:
 
 func _mind_horse(dt: float) -> void:
 	var on_it := int(poles.where == "cart") + int(pot.where == "cart") + int(wedge.where == "peg")
-	var wanted := way != null and (on_it >= (1 if harnessed() or _calls == 1 else 2) or hitched or not home())      # it sees that you are leaving before you are done
+	var wanted := way != null and (on_it > 0 or hitched or not home())      # the first thing on the cart, and it sees that you are leaving: it is there when you are done
 	if wanted and not harnessed() and _calls != 1:
 		_call_horse(true)
 	elif not wanted and _calls != -1 and (harnessed() or _calls == 1):

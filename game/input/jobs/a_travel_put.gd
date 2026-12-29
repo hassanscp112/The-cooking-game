@@ -171,14 +171,14 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		OPEN:
 			_told += dt
 			_far = clampf(_far + (absf(drag.x) + maxf(0.0, drag.y)) / LONG, 0.0, 1.0)
-			if _self and _t > 0.16:
+			if _self and _t > 0.28:                              # first the hands are at the legs
 				_far = move_toward(_far, 1.0, dt * lerpf(0.9, 2.6, _far))
 			if _far >= 1.0 and _t > 0.20:
 				t.act("open", [1.0])
 				Sfx.buzz(45)
 				_what = DONE
 				_t = 0.0
-			elif _told > 0.07 and _t > 0.12:
+			elif _told > 0.07 and _t > 0.28:
 				_told = 0.0
 				t.act("open", [minf(_far, 0.97)])
 			var p := hold(t.poles, f.cook, h.side)
@@ -279,7 +279,7 @@ func pace() -> float:
 		DOWN:
 			return 0.16
 		OPEN:
-			return lerpf(0.20, 0.05, smoothstep(0.1, 0.4, _t))
+			return lerpf(0.18, 0.012, smoothstep(0.08, 0.30, _t))
 	return 0.12
 
 

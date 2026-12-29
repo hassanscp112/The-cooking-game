@@ -61,7 +61,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	var h := f.hand()
 	if _took:
 		return PUT.carried(f.cook, t.poles)
-	if _t > 0.24:
+	if _t > 0.34:                                            # first the hands are at the legs, then these move
 		_told += dt
 		_far = clampf(_far - (absf(drag.x) + maxf(0.0, -drag.y)) / LONG, 0.0, 1.0)
 		if _self:
@@ -94,7 +94,7 @@ func left(_dt: float) -> Variant:
 func pace() -> float:
 	if _took:
 		return 0.0 if _t == 0.0 else 0.36
-	return lerpf(0.24, 0.05, smoothstep(0.12, 0.42, _t))
+	return lerpf(0.22, 0.012, smoothstep(0.14, 0.36, _t))
 
 
 func stands() -> Variant:
