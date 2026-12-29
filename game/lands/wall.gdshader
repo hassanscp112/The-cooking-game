@@ -1,5 +1,6 @@
-// A cliff hundreds of metres high, seen from hundreds of metres away. Its triangles only know the big ribs and ledges; for every half metre
-// a picture says which way the rock faces along the wall and up (r, g), how much sky it sees (b), and where grass has found a ledge (a).
+// A cliff of limestone hundreds of metres high, seen from hundreds of metres away. Its triangles only know the big ribs and ledges. For every metre two pictures say
+// which way the rock faces along the wall and up (r, g) and how much sky it sees (b); and, `more` layers further on, where water runs down black (r), where a slab broke
+// away not long ago and the stone is still warm (g), where grass has found a ledge (b), and how light this slab is (a).
 shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled;
 
@@ -7,11 +8,12 @@ render_mode unshaded, cull_back, shadows_disabled;
 #include "stuff.gdshaderinc"
 uniform float level = -1e6;
 uniform sampler2DArray reliefs : filter_linear, repeat_disable;
+uniform float more = 8.0;
 uniform float which[3];
 uniform vec3 tint[3];
 uniform vec2 usual = vec2(0.42, 0.10);
-uniform float layered = 0.25;
-uniform float wet = 0.35;                                    // dark streaks where water runs down
+uniform vec3 warm = vec3(1.06, 0.93, 0.80);
+uniform vec3 wet = vec3(0.34, 0.36, 0.38);
 uniform float plain = 0.0;
 varying vec3 at;
 varying vec3 out_;
@@ -31,27 +33,29 @@ void fragment() {
 		discard;
 	}
 	float far = distance(at, eye);
-	vec3 look = (at - eye) / far;
 	vec4 r = texture(reliefs, vec3(UV, piece));
-	vec3 o = normalize(out_);
+	vec4 m = texture(reliefs, vec3(UV, piece + more));
+	vec3 o = normalize(vec3(out_.x, 0.0, out_.z) + 1e-5);
 	vec3 along_ = normalize(cross(vec3(0.0, 1.0, 0.0), o));
 	vec2 f = r.rg * 2.0 - 1.0;
-	vec3 face = normalize(along_ * f.x + vec3(0.0, 1.0, 0.0) * f.y + o * sqrt(max(1.0 - dot(f, f), 0.01)));
+	vec3 face = normalize(along_ * f.x + vec3(0.0, 1.0, 0.0) * f.y + o * sqrt(max(1.0 - dot(f, f), 0.02)));
 	vec2 p = vec2(dot(at, along_), -at.y);
 	vec3 a = stuff(which[0], p, far, 0.8) * tint[0];
 	float bite = clamp((sqrt(dot(a, GREY)) - usual.x) / usual.y * 0.13, -0.4, 0.4);
-	vec3 b = stuff(which[1], p.yx, far, 0.8) * tint[1];
-	float patches = textureLod(drifting, p * 0.0045, 0.0).r * 0.7 + textureLod(drifting, p * 0.019, 0.0).r * 0.3;
-	vec3 col = mix(a, b, step(0.5, smoothstep(0.42, 0.62, patches) - bite));
-	float y = at.y + textureLod(drifting, vec2(p.x * 0.004, 0.2), 0.0).r * 16.0;
-	float band = textureLod(drifting, vec2(y * 0.0093, 0.31), 0.0).r + 0.6 * textureLod(drifting, vec2(y * 0.041, 0.77), 0.0).r;
-	col *= 1.0 + layered * (floor((band - 0.80) * 7.0 + 0.5) / 7.0) * 2.0;
-	float streak = textureLod(drifting, vec2(p.x * 0.021, p.y * 0.0012), 0.0).r * 0.6 + textureLod(drifting, vec2(p.x * 0.083, p.y * 0.003 + 0.4), 0.0).r * 0.4;
-	col *= 1.0 - wet * step(0.56, streak + bite * 0.12);
+	vec3 col = a * (0.78 + 0.44 * m.a);
+	float big = textureLod(drifting, p * 0.0031, 0.0).r;
+	float beds = textureLod(drifting, vec2(p.x * 0.0016, p.y * 0.021), 0.0).r * 0.6 + textureLod(drifting, vec2(p.x * 0.004, p.y * 0.074), 0.0).r * 0.4;      // thin layers, one lighter, one darker
+	col *= 0.80 + 0.24 * big + 0.26 * beds;
+	col = mix(col, col * warm, clamp(m.g * 0.85 - bite * 0.5, 0.0, 1.0));
+	float dark = m.r + (textureLod(drifting, vec2(p.x * 0.090, p.y * 0.0045), 0.0).r - 0.5) * 0.5 * step(0.05, m.r) - bite * 0.5;
+	dark = floor(clamp((dark - 0.22) * 1.9, 0.0, 1.0) * 4.0 + 0.5) / 4.0;
+	col = mix(col, stuff(which[1], p.yx, far, 0.8) * tint[1] * wet * 1.8, dark * 0.86);
 	vec3 g = stuff(which[2], at.xz + at.y, far, 0.8) * tint[2];
-	float green = step(0.5, r.a - bite);
+	float green = step(0.5, m.b - bite * 0.9);
 	col = mix(col, g, green);
+	face = normalize(mix(face, vec3(0.0, 1.0, 0.0) + o * 0.5, green * 0.6));
 	col = mix(col, vec3(0.42), plain);
 	float free = sun_free(at + o * 9.0, up);
-	ALBEDO = through_air(col * (from_sky(face) * r.b + from_sun(face, free * smoothstep(0.1, 0.5, r.b))), at, eye);
+	float open = mix(1.0, r.b, 0.62);
+	ALBEDO = through_air(col * (from_sky(face) * open + from_sun(face, free * smoothstep(0.05, 0.45, r.b))), at, eye);
 }

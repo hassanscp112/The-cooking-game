@@ -5,6 +5,7 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabl
 
 #include "light.gdshaderinc"
 uniform sampler2D grit : filter_linear_mipmap, repeat_enable;
+uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform float thick = 0.8;
 uniform float moves = 0.004;
 uniform float level = -1e6;
@@ -31,6 +32,12 @@ void fragment() {
 			+ textureLod(drifting, UV * vec2(2.9, 2.3) + mine.x * 5.0 + vec2(-t * 2.0, t), 0.0).r * 0.10;
 	float a = smoothstep(0.0, 0.30, (1.0 - r) * 0.42 + n - 0.62) * mine.y * thick;
 	a = floor(a * 7.0 + 0.5) / 7.0;
+	float z = textureLod(scene_depth, SCREEN_UV, 0.0).r;      // it thins out where it meets a wall or a tree, it is not cut off there
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	z = z * 2.0 - 1.0;
+#endif
+	vec4 v = INV_PROJECTION_MATRIX * vec4(0.0, 0.0, z, 1.0);
+	a *= smoothstep(0.0, mix(80.0, 9.0, mine.z), VERTEX.z - v.z / v.w);
 	a *= smoothstep(1.0, 0.72, r) * smoothstep(1.0, 12.0, far);
 	if (a < 0.02 || (eye.y < level && at.y < level)) {
 		discard;
