@@ -87,8 +87,10 @@ void fragment() {
 		light *= 1.0 - 0.13 * smoothstep(0.05, 0.4, deep) + dance(at.xz, deep) * 0.50 * free * smoothstep(160.0, 50.0, far) * (1.0 - c0.b);
 	}
 	col *= light;
-	if (w.x > 0.0 && h > -0.02) {
-		deep = max(deep, w.x);
+	if (w.x > 0.0) {
+		deep = max(deep, w.x * smoothstep(-0.40, -0.12, h));
+		w.w *= smoothstep(-0.12, 0.0, h);                      // out there the sheet mirrors and carries the foam
+		w.z *= step(0.0, h);
 	}
 	if (deep > 0.0) {
 		col = in_water(col, deep, look, c0.b, over);

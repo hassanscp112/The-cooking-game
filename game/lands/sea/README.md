@@ -19,7 +19,8 @@ y = 0 is the sea. It lies towards -x (the sun sets over it) and its swell comes 
 - A beach that draws its own wash sets `ends = 0.0` in its paint: no sheet where the ground is higher than that. The usual -3.0 lets it run up under rocks.
 
 ## Cost
-4 draws and about 24,000 triangles, all of them near the eye (finest 1.25 m, 6 rings, `CELLS`, `FINEST` in sea.gd). Only frustum culling by quarters.
+8 draws and about 22,000 triangles at most, all of them near the eye. It lies in 8 pieces, four round the eye (120 m) and four further out: what lies behind one's back is not drawn, nor a piece
+in whose square there is no open sea (deeper than the paint's `ends`). A land with little sea can say `cells` (48 across each ring), `finest` (1.25 m) and `rings` (6) in its paint "sea"; `cells = 32` is less than half of it.
 
 ## Traps
 - Something that rides on the swell must sample `shore_at` at the same place, or it slides through the waves.

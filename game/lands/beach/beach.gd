@@ -25,6 +25,8 @@ func _init(of: Land) -> void:
 func _ready() -> void:
 	var near := _table("shore.bin")
 	var far := _table("shore_far.bin")
+	for paint in ["fish", "crab", "boat", "flies"]:            # those only this script uses do not exist yet
+		land.mat(paint)
 	for m in land._all:
 		if m.shader.resource_path.begins_with("res://lands/beach/"):
 			m.set_shader_parameter("coast_map", near)
@@ -102,6 +104,7 @@ func _fireflies(them: Array) -> void:
 		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(them[i][0], them[i][1], them[i][2])))
 		mm.set_instance_color(i, Color.WHITE)
 		mm.set_instance_custom_data(i, Color(_luck.randf(), _luck.randf(), 0, 0))
+	_flies.layers = 2 | Mirror.LAYER
 	_flies.visible = false
 
 
@@ -155,7 +158,7 @@ func hour(now: Dictionary) -> void:
 		for paint: String in ["lagoon", "near"]:
 			land.mat(paint).set_shader_parameter("shines", now.glimmer * glimmers)
 		_flies.visible = now.glimmer > 0.05
-		land.mat("flies").set_shader_parameter("much", now.glimmer)
+		land.mat("flies").set_shader_parameter("much", minf(now.glimmer * 2.5, 1.0))
 
 
 func _process(dt: float) -> void:

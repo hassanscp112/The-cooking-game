@@ -516,14 +516,35 @@ def palm_shade(them):
         ij = np.round((q_ / NEAR + .5) * (N - 1)).astype(int)
         there = (ij >= 0).all(1) & (ij < N).all(1)
         s_[ij[there, 1], ij[there, 0]] = 1.7
+        s_ = np.minimum(ndimage.gaussian_filter(s_, .75) * 1.5, 1.7)      # rounds off the steps of the table
+        s_[s_ < .40] = 0
         layers.append((np.sqrt(s_ / SHADE_MOST) * 255 + .5).astype(np.uint8))
     return np.dstack(layers[:4]), np.dstack(layers[4:])
+
+
+def arch_shade():
+    """the heights of the shade know no roof one can walk under: what the arch's roof throws, for the eight hours"""
+    from landkit import SHADE_MOST, SUN_STEPS, sun_to
+    m = (RAG.plan(q) < -.8) & hole
+    i, j = np.nonzero(m)
+    out = []
+    for w in SUN_STEPS:
+        to = sun_to(w)
+        s_ = np.zeros((N, N), np.float32)
+        for h_ in np.arange(3.2, 12, .5):
+            a = np.round(i - to[2] / to[1] * h_ / CELL_NEAR).astype(int)
+            b = np.round(j - to[0] / to[1] * h_ / CELL_NEAR).astype(int)
+            k = (np.abs(a - i) < 60) & (np.abs(b - j) < 60) & (a > 0) & (b > 0) & (a < N) & (b < N)
+            s_[a[k], b[k]] = 2.6
+        s_ = np.minimum(ndimage.gaussian_filter(ndimage.grey_closing(s_, 3), .75) * 1.3, 2.6) * (np.abs(near) < 3)
+        out.append((np.sqrt(s_ / SHADE_MOST) * 255 + .5).astype(np.uint8))
+    return np.dstack(out[:4]), np.dstack(out[4:])
 
 
 for b_ in land.busy:
     b_.result()
 from PIL import Image                                          # noqa: E402
-for k_, one in zip('ab', palm_shade(np.concatenate(palms))):
+for k_, one in zip('ab', [np.maximum(a, b) for a, b in zip(palm_shade(np.concatenate(palms)), arch_shade())]):
     f_ = land.file('shade_near_%s.png' % k_)
     Image.fromarray(np.maximum(np.asarray(Image.open(f_)), one)).save(f_, compress_level=7)
 say('shade')
@@ -562,7 +583,8 @@ land.png_import('puffs.png')
 clouds.horizon(land.file('horizon.png'), [(.95, .012, 5, .4), (.9, .008, 7, .3)], 25, 9.)
 land.png_import('horizon.png')
 land.told['water'] = 0.
-land.told['shoals'] = [[-36., -4., -.55, 26, 0], [-50., 34., -.70, 18, 1], [-58., -26., -.75, 30, 0], [-70., 4., -.80, 20, 1], [-92., -70., -.80, 26, 0], [-42., -120., -.60, 20, 1], [-140., 60., -.6, 20, 0]]
+land.told['shoals'] = [[-36., -4., -.55, 34, 0], [-50., 34., -.70, 24, 1], [-58., -26., -.75, 36, 0], [-70., 4., -.80, 26, 1], [-92., -70., -.75, 34, 0], [-90., -84., -.65, 28, 1], [-96., -62., -.65, 26, 1],
+                       [-42., -120., -.60, 24, 1], [-140., 60., -.6, 26, 0]]
 cr = strew(NEAR, 6., np.clip(step(5, 8, e) * step(17, 12, e) * (basin < .1) * ok * (rag > 2) * step(60, 30, np.abs(q[..., 1] - 20)), 0, 1) * .8, 53, 1.4)
 land.told['crabs'] = np.round(cr[:18], 2).tolist()
 fl_ = np.concatenate([man[a_::2] + g.normal(0, 2.2, (len(man[a_::2]), 2)) for a_ in (0, 1, 0, 1)])

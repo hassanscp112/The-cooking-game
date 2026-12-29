@@ -393,8 +393,8 @@ def small(seed, kind):
         f = lambda p: np.maximum(np.abs(np.linalg.norm((p - [0, -.045, 0]) / [.13, .10, .105], axis=-1) - 1) * .10 - .012, -p[..., 1]) + .004 * np.cos(np.arctan2(p[..., 2], p[..., 0] + .13) * 34)
         box, cell, off = ((-.17, -.02, -.15), (.17, .10, .15)), .011, .003
     else:
-        b = np.random.default_rng(seed)
-        sticks = [((0, .03, 0), (b.uniform(.10, .17) * np.cos(a), b.uniform(.03, .11), b.uniform(.10, .17) * np.sin(a)), .022) for a in np.linspace(.2, 4.4, 5)]
+        # all to one side, thick and of three lengths: a broken twig of coral, never arms round a middle
+        sticks = [((-.13, .035, .01), (.0, .045, 0), .040), ((0, .045, 0), (.15, .05, -.075), .032), ((.02, .045, 0), (.10, .075, .085), .028)]
         from plants import seg
 
         def f(p):

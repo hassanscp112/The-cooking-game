@@ -10,7 +10,7 @@ varying vec3 way;
 varying flat float kind;
 
 vec2 path(float t, vec2 foot) {                              // where the shoal is after t seconds
-	return foot + vec2(sin(t * 0.21) * 5.5 + sin(t * 0.13 + foot.x) * 3.0, sin(t * 0.17 + 1.3) * 4.5 + cos(t * 0.11 + foot.y) * 3.0);
+	return foot + vec2(sin(t * 0.24) * 3.6 + sin(t * 0.15 + foot.x) * 1.8, sin(t * 0.20 + 1.3) * 3.0 + cos(t * 0.13 + foot.y) * 1.8);
 }
 
 void vertex() {

@@ -9,7 +9,7 @@ uniform float apart = 11.0;                                  // metres between t
 uniform vec3 drinks = vec3(0.340, 0.056, 0.031);             // how much of the red, green and blue every metre of clear water takes away
 uniform vec3 gives = vec3(0.0050, 0.0058, 0.0055);           // and how much light it throws back itself
 uniform vec3 creek_drinks = vec3(0.85, 0.62, 1.05);          // the same in the creek, which is brown and green
-uniform vec3 creek_gives = vec3(0.052, 0.058, 0.032);
+uniform vec3 creek_gives = vec3(0.070, 0.080, 0.046);
 
 vec4 coast_raw(vec2 xz) {
 	vec2 n = (xz - near_at.xy) / near_at.z;

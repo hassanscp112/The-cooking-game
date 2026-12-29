@@ -13,7 +13,7 @@ void vertex() {
 	float d = distance(foot, CAMERA_POSITION_WORLD);
 	float beat = fract(TIME * 0.55 + INSTANCE_CUSTOM.y * 0.62);
 	glows = smoothstep(0.0, 0.10, beat) * smoothstep(0.72, 0.30, beat) * much * smoothstep(90.0, 40.0, d);
-	float size = max(0.050, d * 0.0082);                      // never smaller than a dot of the picture
+	float size = max(0.055, d * 0.0100) * 3.4;                // never smaller than a dot of the picture; round it a faint glow
 	vec3 right = INV_VIEW_MATRIX[0].xyz;
 	vec3 up = INV_VIEW_MATRIX[1].xyz;
 	vec3 at = foot + (right * VERTEX.x + up * (VERTEX.y - 0.5)) * size * step(0.02, glows);
@@ -22,5 +22,5 @@ void vertex() {
 
 void fragment() {
 	float r = length(UV - 0.5) * 2.0;
-	ALBEDO = vec3(0.62, 0.80, 0.26) * glows * smoothstep(1.15, 0.5, r) * 1.5;
+	ALBEDO = vec3(0.72, 0.86, 0.30) * glows * (smoothstep(0.34, 0.15, r) * 1.5 + 0.16 * pow(max(1.0 - r, 0.0), 1.6));
 }
