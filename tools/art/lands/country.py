@@ -103,6 +103,26 @@ def skirt(v, t, on, deep):
     return np.concatenate([v, low]), np.concatenate([t, np.stack([b, a, a2], 1), np.stack([b, a2, b2], 1)]), k
 
 
+def same_edge(h, tol=.05):
+    """a square's four edges are straight between points that only the edge itself decides. The neighbour has the same edge and so gets the same points: no step between them, which the ink
+    would draw as a thin line over the ground. Gives the heights and those points"""
+    h, must = h.copy(), np.zeros(h.shape, bool)
+    n = len(h)
+    for side, keep in ((h[0], must[0]), (h[-1], must[-1]), (h[:, 0], must[:, 0]), (h[:, -1], must[:, -1])):
+        need = np.zeros(n, bool)
+        need[[0, -1]] = True
+        s = 2
+        while s < n:                                       # the halves of halves in which `few` cuts, the smallest first
+            mid = np.arange(s // 2, n, s)
+            need[mid] = np.abs(side[mid] - (side[mid - s // 2] + side[mid + s // 2]) / 2) > tol
+            if s > 2:
+                need[mid] |= need[mid - s // 4] | need[mid + s // 4]
+            s *= 2
+        side[:] = np.interp(np.arange(n), np.flatnonzero(need), side[need])
+        keep |= need
+    return h, must
+
+
 class Plot(Land):
     def __init__(self, country, s):
         self.country, self.square = country, s
@@ -112,8 +132,9 @@ class Plot(Land):
 
     def ground(self, near, tol, pieces=4, must=None):
         """near: with its halo. tol: a table without one, or a number"""
-        h = inner(near)
-        m = np.zeros((N, N), bool) if must is None else must.copy()
+        h, m = same_edge(inner(near))
+        if must is not None:
+            m |= must
         k = (N - 1) // pieces
         m[::k, ::32] = m[::32, ::k] = True
         v, t = few(h, NEAR, tol, m)
@@ -226,8 +247,17 @@ class Country(Land):
         """how much each place of the far table belongs to each land's light: (lands, N, N), 0 to 1"""
         np.stack([(np.clip(s[::8, ::8], 0, 1) * 255 + .5).astype(np.uint8) for s in shares]).tofile(self.file('whose.bin'))
 
+    def steps(self):
+        """neighbours must have the same heights where they meet, or the ink draws a line there"""
+        h = {tuple(s[:2]): np.fromfile(self.file('%d_%d/heights.bin' % tuple(s[:2])), np.float32).reshape(N, N) for s in self.squares}
+        for (x, z), a in h.items():
+            for to, mine, theirs in (((x + 1, z), a[:, -1], lambda b: b[:, 0]), ((x, z + 1), a[-1], lambda b: b[0])):
+                if to in h and np.abs(mine - theirs(h[to])).max() > .01:
+                    print('STEP OF %.2f m between the squares %s and %s' % (np.abs(mine - theirs(h[to])).max(), (x, z), to))
+
     def done(self, far):
         super().save(far)
+        self.steps()
         json.dump(self.told, open(self.file('country.json'), 'w'), separators=(',', ':'))
         if os.path.exists(self.file('places.json')):
             os.remove(self.file('places.json'))
