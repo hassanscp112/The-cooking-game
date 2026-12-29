@@ -108,7 +108,7 @@ vec4 water(vec3 eye) {
 		vec2 cell = floor(at.xz * exp2(floor(log2(0.9 / max(dot_, 0.02)))));
 		float t = clock * 2.6 + rnd(cell) * 7.0;
 		float lucky = rnd(cell + floor(t) * vec2(17.0, 31.0));
-		col += sun_light * free * (step(1.0 - share * share * 0.45, lucky) * 0.85 + share * 0.20);
+		col += sun_light * free * (step(1.0 - share * share * mix(0.40, 0.16, smoothstep(0.4, 1.6, dot_)), lucky) * 0.80 + share * 0.20);
 	}
 	// foam
 	float along = dot(at.xz, comes) + s.z;

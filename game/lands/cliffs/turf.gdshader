@@ -44,7 +44,7 @@ void vertex() {
 		rel = abs(foot - eye.xz - ahead * inner * 0.32) / inner;
 		size *= smoothstep(0.34, 0.47, max(rel.x, rel.y));
 	}
-	vec2 uv = foot / NEAR_WIDE + 0.5;
+	vec2 uv = in_near(foot);
 	size *= step(max(abs(uv.x - 0.5), abs(uv.y - 0.5)), 0.496);
 	vec4 m = textureLod(grows_map, uv, 0.0);
 	vec3 f = textureLod(faces, uv, 0.0).rgb;
@@ -74,7 +74,7 @@ void vertex() {
 	mine = hue[int(which)];
 	size *= mix(0.75, 1.25, COLOR.g) * smoothstep(0.45, 0.65, face.y);
 	vec2 to = normalize(foot - eye.xz + vec2(1e-3, 0.0));
-	float a = (UV2.x - 0.5) * 1.8;                            // a tuft is one flat picture: it never turns its edge to the eye
+	float a = (UV2.x - 0.5) * 1.8 * mix(0.3, 1.0, smoothstep(1.0, 7.0, distance(foot, eye.xz)));      // a tuft is one flat picture: it never turns its edge to the eye, and round our feet none lies across another
 	vec2 across = vec2(-to.y, to.x) * cos(a) + to * sin(a);
 	float y = high(foot);
 	float far = distance(eye, vec3(foot.x, y, foot.y));
@@ -99,7 +99,10 @@ void vertex() {
 	float through = pow(max(dot(look, sun_to), 0.0), 3.0);
 	float open = mix(mix(0.90, 0.62, clamp(tall * 2.0, 0.0, 1.0)), 1.06, up);
 	mine *= (0.88 + 0.24 * COLOR.g) * mix(1.0, 1.0 + 0.22 * w, stiff * up);
-	lit = (from_sky(face) * f.b + from_sun(face, free) + sun_light * free * through * up * vec3(0.70, 0.66, 0.42)) * open + from_fire(at, normalize(fire_at - at + vec3(0.0, 0.6, 0.0))) * open;
+	if (which == 9.0 || which == 6.0) {                      // their leaves are painted darker than the turf they lie in
+		open *= mix(1.75, 1.0, up);
+	}
+	lit = (from_sky(face) * f.b + from_sun(face, free) + sun_light * free * through * up * vec3(0.42, 0.40, 0.28)) * open + from_fire(at, normalize(fire_at - at + vec3(0.0, 0.6, 0.0))) * open;
 }
 
 void fragment() {

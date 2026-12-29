@@ -10,7 +10,7 @@ const LOOK := {
 	mist_top = 24.0,
 	near = 0.80,
 	near_sun = 0.52,
-	wind = Vector4(0.62, 0.00125, 0.0085, 0.0026),
+	wind = Vector4(0.62, 0.00105, -0.0105, 0.0028),
 	sky = {climbs = 0.80, far_rock = Vector3(0.25, 0.28, 0.32), far_snow = Vector3(0.25, 0.28, 0.32)},
 	paints = {
 		near = {shader = "ground", maps = "near", which = [0, 2, 1, 10, 7, 4], tint = [Vector3(0.98, 0.98, 0.96), 0.86, Vector3(1.0, 1.0, 0.96), Vector3(0.95, 0.95, 0.95), 0.9, 0.9], steep = Vector2(0.66, 0.52)},
@@ -18,6 +18,8 @@ const LOOK := {
 		cliff = {shader = "res://lands/cliffs/cliff.gdshader", which = [3, 4, 0, 6, 5], tint = [Vector3(0.90, 0.90, 0.89), Vector3(0.90, 0.93, 0.96), Vector3(0.96, 1.0, 0.90), Vector3(0.62, 0.64, 0.66), Vector3(1.35, 1.10, 0.62)]},
 		turf = {shader = "res://lands/cliffs/turf.gdshader", picture = "plants.png", hue = HUES},
 		turf_far = {shader = "res://lands/cliffs/turf.gdshader", picture = "plants.png", hue = HUES},
+		deck = {shader = "res://lands/cliffs/deck.gdshader"},
+		rain = {shader = "res://lands/cliffs/rain.gdshader"},
 		spray = {shader = "res://lands/cliffs/spray.gdshader"},
 		fall = {shader = "res://lands/cliffs/fall.gdshader"},
 		brook = {shader = "res://lands/cliffs/brook.gdshader"},

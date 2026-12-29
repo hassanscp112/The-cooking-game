@@ -77,7 +77,7 @@ def push(p, s, tops, small=1.):
     gap = step(.035, .0, np.minimum(f, 1 - f)) * .5
     o = big + small * (1.05 * ledge + 1.5 * block - gap)
     o = o + .13 * np.clip(tops - p[..., 1], 0, 90) - 1.6
-    o = kit.smax(o, -3.7 + 0 * o, 1.6)                         # never so deep that the ground over it hangs in the air
+    o = kit.smax(o, -3.7 + 1.7 * step(6, 1.5, tops - p[..., 1]), 1.6)                         # never so deep that the ground over it hangs in the air
     w = np.exp(-((p[..., 2] - shape.FALL[1]) / 4.4) ** 2) * (np.abs(p[..., 0] - shape.FALL[0]) < 16)
     o = o * (1 - w) - 3.3 * w                                  # the brook has cut itself a chute, and falls free of the rock
     return o + 2.6 * step(5, -3, p[..., 1]) - 1.5 * np.exp(-((p[..., 1] - 2.2) / 1.7) ** 2)      # the sea has cut a notch at its own height, and under it lies a foot of rock
@@ -109,7 +109,7 @@ def solid(p, e, s, tops):
     """under 0 inside the rock"""
     o = push(p, s, tops)
     a = -(e + o) * .8
-    b = p[..., 1] - tops - .10 * step(4.6, 3., e) + .9 * step(3.9, 5.4, e) + .22 * noise(p, 1.7, 95, 2) * step(3, 1, e)
+    b = p[..., 1] - tops - .10 * step(4.6, 3., e) + .9 * step(4.3, 5.6, e) + .22 * noise(p, 1.7, 95, 2) * step(3, 1, e)
     f = kit.smax(a, b, .7)
     x, y, hx, hy = ARCH
     hx = hx * (1 + .5 * (np.maximum(np.abs(p[..., 2] - 66) - 5, 0) / 14) ** 2)      # wider at both mouths

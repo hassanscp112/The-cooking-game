@@ -35,7 +35,7 @@ void vertex() {
 		float big = sets(dot(from, comes) + s.z) * s.w * high;
 		float t = since_crest(from, s) * period - luck * 0.55 - (kind == 1 ? 0.7 : 0.0);
 		float h = kind == 0 ? big * big * INSTANCE_CUSTOM.z * (0.9 + 3.6 * l2 * l2) : max(big - 0.85, 0.0) * (5.0 + 8.0 * l2);
-		h = min(h, 34.0);
+		h = min(h, 9.0 + 6.0 * smoothstep(9.0, 40.0, h));
 		float v = sqrt(2.0 * 7.5 * h);
 		float whole = 2.0 * v / 7.5 + 0.25;
 		if (t > 0.0 && t < whole && h > 0.5) {
@@ -44,7 +44,7 @@ void vertex() {
 			float near = kind == 0 ? 1.0 : 0.28;
 			at.y += y - 0.6;
 			at.xz += out_.xz * (0.3 + (0.4 + 1.5 * l3) * t * near) + vec2(-out_.z, out_.x) * (l3 - 0.5) * 2.2 * t * near + gale.xy * gale.z * t * t * 1.1;
-			size = (0.9 + 0.20 * h * near + 1.5 * t) * (0.7 + 0.6 * l3) * (kind == 1 ? 0.62 : 1.0);
+			size = (0.8 + 0.13 * h * near + 0.9 * t) * (0.7 + 0.6 * l3) * (kind == 1 ? 0.62 : 1.0);
 			tall = 1.0 + 0.9 * exp(-t * 2.0);
 		}
 	} else if (kind == 2) {
@@ -82,7 +82,7 @@ void fragment() {
 	float stays = mix(0.22, 0.97, old * old * 0.4 + old * 0.6);
 	float a = smoothstep(stays - 0.05, stays + 0.20, c.a) * strong;
 	a = floor(a * 4.0 + 0.5) / 4.0;
-	if (a < 0.1) {
+	if (a < 0.1 || distance(at, CAMERA_POSITION_WORLD) < 2.2) {
 		discard;
 	}
 	vec3 eye = CAMERA_POSITION_WORLD;
@@ -90,5 +90,5 @@ void fragment() {
 	float free = sun_free(at, max(at.y, 0.0) + 1.0);
 	vec3 col = c.rgb * (sky_up * 0.78 + sun_light * free * (0.34 + 0.7 * pow(max(dot(look, sun_to), 0.0), 5.0)));
 	ALBEDO = through_air(min(col, vec3(0.90)), at, eye);
-	ALPHA = a * 0.88;
+	ALPHA = a * 0.88 * smoothstep(2.0, 9.0, distance(at, eye));
 }

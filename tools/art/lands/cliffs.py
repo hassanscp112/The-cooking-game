@@ -7,6 +7,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
+import cliffs_clouds
 import cliffs_plants as plants
 import cliffs_rock as rock
 import cliffs_shape as shape
@@ -81,7 +82,7 @@ land_ = en > 0
 walk = np.where((en + np.where(band, out_top, 0) > .6) & (land_), h, np.where(en > 0, h, bed))
 walk = np.where(wall_there, np.where(en + np.where(band, out_top, 0) > .3, h, bed), np.where(en > 0, h, bed))
 near = np.where(en > 0, h, bed)                              # the jump between them lies inside the rock and is left out: see `off`
-near = near - np.where(wall_there, .4 * step(4.6, 3.6, en) * (en > 0), 0)      # its edge dives under the rock's own top
+near = near - np.where(wall_there, .4 * step(4.2, 3.5, en) * (en > 0), 0)      # its edge dives under the rock's own top
 k = rim(NEAR, 30.)
 near = np.where(np.abs(near - finer(far)) < 12, near * k + finer(far) * (1 - k), near)
 near = np.where((k <= 0) & (en > 7), finer(far), near)
@@ -156,7 +157,7 @@ land.pictures(np.where(e > 0, tops, under), np.where(near > 0, near, walk), lies
 say('shade')
 dist = np.maximum(np.hypot(x, z) - 60, 40)
 near_tol = np.clip(.03 + .006 * np.maximum(np.minimum(dr, ds * 1.5) - 3, 0), .03, .45)
-near_tol = np.where(near < 0, .35, near_tol)
+near_tol = np.where(near < 0, .35, np.minimum(near_tol, .06 + .3 * step(8, 20, en)))
 off = {NEAR: (wall_there & (np.abs(en - 1.2) < 2.2)) | (bed < -5.2) & (en < 0), FAR: e < 3}
 few = landbuild.few
 GROUND = []
@@ -185,6 +186,8 @@ sea.lay(land, sea_far, sea_near, high=1.7, long=62., comes=-9.)
 say('sea')
 clouds.puffs(land.file('puffs.png'), low=900, high=1700, cover=.42, long=2100, flat=.8, seed=12, dense=.012)
 land.png_import('puffs.png')
+cliffs_clouds.fleet(land.file('fleet.png'))
+land.png_import('fleet.png')
 clouds.horizon(land.file('horizon.png'), [(.95, .004, 5, .5)], 12, 9.)
 land.png_import('horizon.png')
 feet = plants.lay(np.where(off[NEAR], -90, walk), np.concatenate(GROUND))
