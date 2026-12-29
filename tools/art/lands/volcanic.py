@@ -158,7 +158,7 @@ for i in range(3):
     m = kb == i
     for far_, k_ in ((260, sb >= .62), (85, sb < .62)):
         n_ = m & k_
-        land.crowd('blocks%d_%d' % (i, far_), feet(bl[n_], .10 + .14 * sb[n_]), [['block%d_0' % i], ['block%d_1' % i], ['block%d_2' % i]], [11, 34, far_], sb[n_], seed=50 + i, cell=24)
+        land.crowd('blocks%d_%d' % (i, far_), feet(bl[n_], .10 + .14 * sb[n_]), [['block%d_0' % i], ['block%d_1' % i], ['block%d_2' % i]], [9, 26, far_], sb[n_], seed=50 + i, cell=24)
 stamp(top_near, true, NEAR, bl, sb * .9, sb * 1.9)
 # the front itself: wherever the ground is steep it is heaps of rubble, one leaning on the other
 steep_ = slope(ndimage.gaussian_filter(true, 3), CELL_NEAR)
@@ -169,7 +169,7 @@ kr = g.choice(3, len(ru))
 sr = g.uniform(.70, 1.12, len(ru)) * (.34 + .66 * step(4.4, 11, dw_at(ru)))      # small ones by the way, so that none reaches into it
 for i in range(3):
     m = kr == i
-    land.crowd('rubble%d' % i, feet(ru[m], .25 * sr[m]), [['rubble%d_0' % i], ['rubble%d_1' % i], ['rubble%d_2' % i]], [13, 36, 420], sr[m], seed=54 + i, cell=24)
+    land.crowd('rubble%d' % i, feet(ru[m], .25 * sr[m]), [['rubble%d_0' % i], ['rubble%d_1' % i], ['rubble%d_2' % i]], [11, 32, 420], sr[m], seed=54 + i, cell=24)
 stamp(top_near, true, NEAR, ru, sr * 1.0, sr * 3.0)
 # small stones that the wheels have pushed aside, along both edges of the way
 kerb = strew(NEAR, 1.5, np.exp(-((o['dw'] - 3.1) / .45) ** 2) * step(-.15, .35, noise(q, 18, 422, 2)) * .5 * (1 - step(.02, .1, sunk)) * (o['wet'] < .1), 25, 1.)
@@ -188,7 +188,7 @@ sp = np.clip(g.lognormal(-.45, .34, len(pl)), .34, 1.25) * (.85 + .45 * step(20,
 bright_ = np.where(g.random(len(pl)) < .5 * at(lies_near[..., 1], pl, NEAR), 1., 0.)
 for i in range(3):
     m = kp == i
-    land.crowd('pillows%d' % i, feet(pl[m], .24 * sp[m]), [['pillow%d_0' % i], ['pillow%d_1' % i], ['pillow%d_2' % i]], [7, 17, 64], sp[m], seed=60 + i, cell=16, squash=g.uniform(.75, 1.15, m.sum()))
+    land.crowd('pillows%d' % i, feet(pl[m], .24 * sp[m]), [['pillow%d_0' % i], ['pillow%d_1' % i], ['pillow%d_2' % i]], [6, 13, 58], sp[m], seed=60 + i, cell=16, squash=g.uniform(.75, 1.15, m.sum()))
 stamp(top_near, true, NEAR, pl, sp * .55, sp * 1.8)
 # broken columns under the cliff
 want = c_ * np.exp(-((o['t'] + 7.5) / 3.2) ** 2) * .8 * free_
@@ -219,6 +219,11 @@ for i, (name, want, gap, (lo, hi), until) in enumerate(KINDS):
     print('   ', name, len(f), end='')
 print()
 say(len(bl), 'blocks', len(pl), 'pillows', len(pr), 'prisms')
+# nothing may reach into the way (2 m to each side), the plank way or the walls
+for name, xz, wide_ in (('blocks', bl, sb * 1.35), ('pillows', pl, sp * 1.35), ('rubble', ru, sr * 3.3), ('prisms', pr, np.full(len(pr), 1.9))):
+    room = np.stack([dw_at(xz) - 2.0, line_far(xz, PLANKS)[0] - .7, round_hut(xz)[0] + .15], 1).min(1) - wide_
+    if room.min() < 0:
+        print('REACHES INTO THE WAY:', name, (room < 0).sum(), 'at', xz[room.argmin()].round(1).tolist(), 'by', round(-room.min(), 2))
 
 # ------------------------------------------------------------ planks, hut, the bathing pool
 seat = []
@@ -354,7 +359,7 @@ low = np.minimum(ndimage.minimum_filter(true, 5), near) - .3
 under_ = np.where(np.abs(q - MID).max(-1) < 61, low, under_)
 gone = (np.abs(q - MID).max(-1) < 58) | ((c_ > .9) & (o['t'] > .3) & (o['t'] < 1.6) & False)
 tol = np.clip(.035 + .0090 * np.maximum(np.minimum(o['dw'], o['dt'] + 6) - 3, 0), .035, .75)
-tol = np.where(o['t'] > 1, tol * (1.8 + 1.0 * step(12, 40, o['dw'])), tol * 1.25)
+tol = np.where(o['t'] > 1, tol * (2.2 + 1.8 * step(8, 34, o['dw'])), tol * 1.25)
 tol = np.where((np.abs(o['t'] + 2) < 7) & (c_ < .5), np.minimum(tol, .42), tol)
 tol = np.where(np.abs(np.abs(q - MID).max(-1) - 62.5) < 1.6, np.minimum(tol, .10), tol)
 land.ground(far, under_, .0090 * reach * np.where(z > 300, 2.5, 1) * np.where(sh['green'] > .3, .6, 1), tol, gone=gone)
