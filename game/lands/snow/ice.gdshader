@@ -34,7 +34,7 @@ void fragment() {
 	} else {                                                    // ribs and streaks that run straight down
 		grain += (textureLod(drifting, vec2(along * 0.21, at.y * 0.010), 0.0).r - 0.5) * 0.34;
 		float ribs = textureLod(drifting, vec2(along * 1.30 + 0.3, at.y * 0.030), 0.0).r - 0.5 + (textureLod(drifting, vec2(along * 3.90, at.y * 0.055 + 0.6), 0.0).r - 0.5) * 0.7;
-		grain += (floor(ribs * 9.0 + 0.5) / 9.0) * 0.80 * smoothstep(40.0, 10.0, far);
+		grain += (floor(ribs * 9.0 + 0.5) / 9.0) * 0.55 * smoothstep(40.0, 10.0, far);
 	}
 	float white = smoothstep(0.30, 0.95, side * 0.55 + COLOR.g * 0.30 + (grain - 0.72) * 1.5 + 0.34);
 	if (sheets > 0.5) {
