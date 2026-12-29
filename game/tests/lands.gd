@@ -2,6 +2,7 @@ extends Node
 ## The lands without the kitchen, in the game's own small picture with its ink lines.
 ##   godot res://tests/lands.tscn -- LAND OUT_DIR "hour 17; cam X Y Z TX TY TZ FOV; shot name; ..."
 ## cam: Y and TY count from the ground when written as +1.6. set SHADER_NAME VALUE changes a number of all paints. plain: without the small picture.
+## walk SECONDS FROM TO HIGH: along the land's way, from one metre of it to another.  cross LAND FROM_Z TO_Z: the light turns into the other land's on the way there.
 ## cart X Z DEGREES, horse X Z DEGREES, who KIND X Z DEGREES: to see how big it all is.  load: what this view costs.
 
 var view := PixelView.new()
@@ -12,6 +13,7 @@ var to := ""
 var hour := 12.0
 var _to := Vector3.ZERO
 var _fire: Hearth
+var _cross := []
 
 
 func _ready() -> void:
@@ -35,6 +37,30 @@ func _ready() -> void:
 		if w.size():
 			await act(w)
 	get_tree().quit()
+
+
+func _walk(w: PackedStringArray) -> void:
+	var c := Curve3D.new()
+	c.bake_interval = 1.0
+	for p in land.line:
+		c.add_point(Vector3(p.x, 0.0, p.z))
+	var many := int(float(w[1]) * 30.0)
+	RenderingServer.render_loop_enabled = true
+	print("FILM ", Engine.get_frames_drawn(), " ", many)
+	for i in many:
+		var on := lerpf(float(w[2]), float(w[3]), float(i) / maxf(many - 1, 1.0))
+		var p := c.sample_baked(on) * 0.5 + (c.sample_baked(on - 3.0) + c.sample_baked(on + 3.0)) * 0.25
+		_to = c.sample_baked(on + 26.0) * 0.6 + c.sample_baked(on + 40.0) * 0.4
+		for k in 9:
+			var q := c.sample_baked(on + k * 0.5 - 2.0)
+			p.y += (land.floor_at(q.x, q.z) + float(w[4])) / 9.0
+			q = c.sample_baked(on + 18.0 + k * 4.0)
+			_to.y += (land.floor_at(q.x, q.z) + float(w[4]) + 0.6) / 9.0
+		cam.look_at_from_position(p, _to)
+		if _cross:
+			land.lean(_cross[1], inverse_lerp(float(_cross[2]), float(_cross[3]), p.z))
+		await get_tree().process_frame
+	RenderingServer.render_loop_enabled = false
 
 
 func _fly(w: PackedStringArray) -> void:
@@ -129,9 +155,21 @@ func act(w: PackedStringArray) -> void:
 			land.own.snowing = float(w[1])
 			land.own.blows = float(w[2])
 			land.show_hour(hour)
-		"own":                                                 # own NAME VALUE: a number that only this land has (steppe: wind, storm)
+		"own":                                                 # own NAME VALUE: a number of the land's own script (wind, storm, rain)
 			land.own.set(w[1], float(w[2]))
 			land.show_hour(hour)
+		"reach":                                               # reach FROM TO: what ends at FROM metres ends at TO, to compare two finenesses of the same trees
+			for c: Throng in land.crowds:
+				for i in c._until.size():
+					if is_equal_approx(c._until[i], float(w[1])):
+						c._until[i] = float(w[2])
+				c._at = Vector3.INF
+		"lean":                                                # lean LAND MUCH: the light on the way to another land
+			land.lean(w[1], float(w[2]))
+		"cross":
+			_cross = Array(w)
+		"walk":
+			await _walk(w)
 		"fly":                                                 # fly SECONDS X Y Z TX TY TZ FOV [HOUR]: from where the eye is now
 			await _fly(w)
 		"shot", "load":
