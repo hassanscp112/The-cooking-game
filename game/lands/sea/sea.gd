@@ -7,9 +7,7 @@ extends Node3D
 ##   sea.high = 3.2                                 a storm
 
 const M := 513
-const CELLS := 48                                            # of each square ring, across
-const FINEST := 1.25                                         # metres
-const RINGS := 6
+const FIRST := 3                                              # so many rings, from the middle, are one piece, and the others a second one: a piece without open sea is not drawn
 const SNAP := 10.0                                           # it moves on in steps of this, so that its corners stay on their waves
 const WIDE := 4900.0
 const PARTS := [1.0, 0.61, 0.37, 0.22]
@@ -30,6 +28,12 @@ var _fed: Array[ShaderMaterial] = []
 var _tables: Array[Image] = []
 var _pictures: Array[ImageTexture] = []
 var _sheet := Node3D.new()
+var _cells := 48                                             # of each square ring, across. These three can stand in the look's paint "sea" as `cells`, `finest`, `rings`
+var _finest := 1.25                                          # metres
+var _rings := 6
+var _pieces := []                                            # [node, its room round the eye]
+var _open: Array[PackedInt32Array] = []                      # for both tables: how many places with open sea lie between a corner and here
+var _stood := Vector3.INF
 
 
 func _init(of: Land) -> void:
@@ -45,6 +49,11 @@ func _init(of: Land) -> void:
 	sharp = p.get("sharp", sharp)
 	uneven = p.get("uneven", uneven)
 	comes = p.get("comes", comes)
+	_cells = p.get("cells", _cells)
+	_finest = p.get("finest", _finest)
+	_rings = p.get("rings", _rings)
+	for i in _tables:
+		_open.append(_count(i, p.get("ends", -3.0)))
 
 
 func _ready() -> void:
@@ -54,12 +63,17 @@ func _ready() -> void:
 	feed(m)
 	add_child(_sheet)
 	for q in 4:
-		var n := MeshInstance3D.new()
-		n.mesh = _quarter(q)
-		n.material_override = m
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		n.layers = 2
-		_sheet.add_child(n)
+		for part: Array in [[0, mini(FIRST, _rings)], [mini(FIRST, _rings), _rings]]:
+			if part[0] == part[1]:
+				continue
+			var n := MeshInstance3D.new()
+			n.mesh = _quarter(q, part[0], part[1])
+			n.material_override = m
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.layers = 2
+			_sheet.add_child(n)
+			var w := _finest * pow(2.0, part[1] - 1) * _cells / 2 if part[1] < _rings else 2040.0
+			_pieces.append([n, Rect2(-w if q % 2 else 0.0, -w if q >= 2 else 0.0, w, w)])
 
 
 func feed(m: ShaderMaterial) -> void:
@@ -73,18 +87,43 @@ func _tell(what: String, v: Variant) -> void:
 		m.set_shader_parameter(what, v)
 
 
-## a quarter of the sheet: square rings round the eye, each twice as coarse as the one inside it, and a plain rim far out
-func _quarter(q: int) -> ArrayMesh:
+const STEP := 4
+const W := (M - 1) / STEP
+
+## sums over a table, so that one can ask at once whether there is any open sea in a square
+static func _count(i: Image, ends: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	out.resize((W + 1) * (W + 1))
+	for z in W:
+		var row := 0
+		for x in W:
+			row += int(i.get_pixel(x * STEP + STEP / 2, z * STEP + STEP / 2).r > ends)
+			out[(z + 1) * (W + 1) + x + 1] = out[z * (W + 1) + x + 1] + row
+	return out
+
+
+## is there any open sea in this square of the land?
+func open_in(r: Rect2) -> bool:
+	var near := absf(r.get_center().x) + r.size.x * 0.5 < 256.0 and absf(r.get_center().y) + r.size.y * 0.5 < 256.0
+	var wide := 512.0 if near else 4096.0
+	var a := Vector2i(((r.position / wide + Vector2(0.5, 0.5)) * W).floor()).clampi(0, W)
+	var b := Vector2i(((r.end / wide + Vector2(0.5, 0.5)) * W).ceil()).clampi(0, W)
+	var o := _open[0 if near else 1]
+	return o[b.y * (W + 1) + b.x] - o[a.y * (W + 1) + b.x] - o[b.y * (W + 1) + a.x] + o[a.y * (W + 1) + a.x] > 0
+
+
+## a quarter of some rings of the sheet: they lie round the eye, each twice as coarse as the one inside it, and the last has a plain rim far out
+func _quarter(q: int, start: int, stop: int) -> ArrayMesh:
 	var sx := 1.0 if q % 2 == 0 else -1.0
 	var sz := 1.0 if q < 2 else -1.0
 	var v := PackedVector3Array()
 	var o := PackedVector2Array()
 	var t := PackedInt32Array()
-	var half := CELLS / 2
+	var half := _cells / 2
 	var tri := func(a: int, b: int, c: int) -> void:
 		t.append_array([a, b, c] if sx * sz > 0.0 else [a, c, b])
-	for r in RINGS:
-		var cell := FINEST * pow(2.0, r)
+	for r in range(start, stop):
+		var cell := _finest * pow(2.0, r)
 		var from := 0 if r == 0 else half / 2
 		var first := v.size()
 		for i in half + 1:
@@ -95,7 +134,7 @@ func _quarter(q: int) -> ArrayMesh:
 					e = Vector2(0.0, cell)
 				elif i == half and j % 2 == 1:
 					e = Vector2(cell, 0.0)
-				o.append(e if r < RINGS - 1 else Vector2.ZERO)
+				o.append(e if r < _rings - 1 else Vector2.ZERO)
 		for i in half:
 			for j in half:
 				if i < from and j < from:
@@ -108,13 +147,14 @@ func _quarter(q: int) -> ArrayMesh:
 				else:
 					tri.call(a, a + 1, b)
 					tri.call(a + 1, b + 1, b)
-	var w := FINEST * pow(2.0, RINGS - 1) * half
-	var k := v.size()
-	for p: Vector2 in [Vector2(w, 0), Vector2(WIDE, 0), Vector2(w, w), Vector2(WIDE, WIDE), Vector2(0, w), Vector2(0, WIDE)]:
-		v.append(Vector3(p.x * sx, 0.0, p.y * sz))
-		o.append(Vector2.ZERO)
-	for c: Array in [[0, 1, 3], [0, 3, 2], [2, 3, 5], [2, 5, 4]]:
-		tri.call(k + c[0], k + c[1], k + c[2])
+	var w := _finest * pow(2.0, _rings - 1) * half
+	if stop == _rings:
+		var k := v.size()
+		for p: Vector2 in [Vector2(w, 0), Vector2(WIDE, 0), Vector2(w, w), Vector2(WIDE, WIDE), Vector2(0, w), Vector2(0, WIDE)]:
+			v.append(Vector3(p.x * sx, 0.0, p.y * sz))
+			o.append(Vector2.ZERO)
+		for c: Array in [[0, 1, 3], [0, 3, 2], [2, 3, 5], [2, 5, 4]]:
+			tri.call(k + c[0], k + c[1], k + c[2])
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = v
@@ -132,6 +172,10 @@ func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		_sheet.position = Vector3(roundf(cam.global_position.x / SNAP) * SNAP, 0.0, roundf(cam.global_position.z / SNAP) * SNAP)
+		if _sheet.position != _stood:
+			_stood = _sheet.position
+			for p: Array in _pieces:
+				p[0].visible = open_in(Rect2(p[1].position + Vector2(_stood.x, _stood.z), p[1].size))
 
 
 ## how deep it is there, metres to the shoreline, how late the swell is (metres), how much of it is left

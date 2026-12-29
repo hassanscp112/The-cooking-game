@@ -8,7 +8,7 @@ void fragment() {
 	vec4 c = water(CAMERA_POSITION_WORLD);
 	vec2 q = floor(FRAGCOORD.xy);
 	float dots = fract(q.x * 0.5 + q.y * 0.75 - 0.25 * step(0.5, fract(q.y * 0.5)));
-	if (c.a < 0.25 + 0.3 * dots) {
+	if (c.a < 0.28 + 0.05 * dots) {
 		discard;
 	}
 	ALBEDO = c.rgb;

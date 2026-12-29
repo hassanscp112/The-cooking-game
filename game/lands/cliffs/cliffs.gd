@@ -14,6 +14,7 @@ var _rain: ShaderMaterial
 var _ships: MultiMesh
 var _fleet := []                                              # each cloud: where, how big, which picture (r), which way round (g), luck (b)
 var _wait := 0.0
+var _awake: Array[ShaderMaterial] = []                        # birds: at night and in a storm they are gone
 var _calm := 1.7                                             # how high the swell is when it does not blow hard
 var _blown: Array[ShaderMaterial] = []
 
@@ -51,10 +52,32 @@ func _ready() -> void:
 		add_child(n)
 		_blown.append(m)
 	_blown.append(land.mat("fall"))
-	land.mat("fall").set_shader_parameter("foam_map", load("res://lands/sea/foam.png"))
+	for w: String in ["fall", "brook"]:
+		land.mat(w).set_shader_parameter("foam_map", load("res://lands/sea/foam.png"))
+	var birds: GDScript = load("res://lands/savanna/savanna.gd")
+	for f: Array in [["wings", 9, Vector3(-96, 47, 30), Vector3(58, 16, 52)], ["wings_", 7, Vector3(-20, 58, -78), Vector3(44, 14, 40)]]:
+		_flock(birds._wings(f[1]), f[0], f[2], f[3])
 	_spray()
 	_calm = sea.high
 	_clouds()
+
+
+## birds that hang in the wind over the edge: two bent wings and nothing between them
+func _flock(mesh: ArrayMesh, paint: String, middle: Vector3, wide: Vector3) -> void:
+	var m := land.mat(paint)
+	m.render_priority = -60
+	m.set_shader_parameter("middle", middle)
+	m.set_shader_parameter("wide", wide)
+	m.set_shader_parameter("quick", 0.17)
+	mesh.custom_aabb = AABB(Vector3(-3000, -400, -3000), Vector3(6000, 3600, 6000))
+	var n := MeshInstance3D.new()
+	n.mesh = mesh
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.layers = 2
+	n.name = paint
+	add_child(n)
+	_awake.append(m)
 
 
 ## the clouds sail in from the sea, each by itself; the painted sky of the shared files is only for neighbours who look over here
@@ -156,6 +179,8 @@ func hour(now: Dictionary) -> void:
 	_deck.set_shader_parameter("under", now.under)
 	_deck.set_shader_parameter("disc", land.sky.get_shader_parameter("disc"))
 	_rain.set_shader_parameter("under", now.under)
+	for m in _awake:
+		m.set_shader_parameter("awake", (1.0 - smoothstep(0.1, 0.4, now.stars)) * (1.0 - smoothstep(0.6, 0.8, gale)))
 	var g := smoothstep(0.45, 0.95, gale)
 	for m: ShaderMaterial in [_deck, _rain]:
 		m.set_shader_parameter("there", 1.0 - smoothstep(0.2, 0.7, land.leans_much))

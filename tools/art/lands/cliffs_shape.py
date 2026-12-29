@@ -27,6 +27,7 @@ STACKS = [                                                    # x, z, half as lo
 FALL = np.array([8., -52.])                                   # where the brook goes over the edge
 BROOK = curve([(1, -52), (8, -52), (22, -49), (34, -52), (47, -55), (60, -50), (78, -56), (96, -48), (120, -56), (150, -46), (186, -58), (226, -50), (262, -60)], 1.)
 CAMP = np.array([3., -2.])
+TO_CAMP = curve([(38, -4), (28, -1), (18, -5), (7, -3)], .5)      # trodden: from the road into its open side
 STAIR = curve([(63, 132), (54, 126), (43, 125), (33, 127), (27, 133), (23, 141), (12, 150)], .5)      # the foot path down to the cove
 
 
