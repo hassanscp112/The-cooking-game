@@ -18,8 +18,8 @@ CACHE = os.environ.get('LANDS_CACHE', '/tmp/lands_cache')
 
 def kept(what, make, *of):
     """what `make` gives, from the last time if nothing that goes into it has changed: trees take a minute, everything else half a minute. of: the functions it uses"""
-    h = hashlib.sha1((repr(what) + ''.join(inspect.getsource(f) for f in of)).encode())
-    for f in ('plants.py', 'landkit.py', 'landbuild.py'):
+    h = hashlib.sha1((repr(what) + ''.join(inspect.getsource(f) for f in (*of, sprite))).encode())
+    for f in ('plants.py', 'landkit.py'):
         h.update(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f), 'rb').read())
     f = os.path.join(CACHE, 'terraces_%s.npy' % h.hexdigest()[:20])
     if not os.path.exists(f):
@@ -276,7 +276,7 @@ class Growth:
 # ------------------------------------------------------------ tea
 def tea_rows(ground, inside, round_, close, gap=1.72):
     """rounded hedges that run round a hill. inside: metres into the garden, round_: a table whose lines of the same height the rows follow (about 1 for every metre)"""
-    V, C, T, k0 = [], [], [], 0
+    V, C, T, B, k0 = [], [], [], [], 0
     lines = []
     for h in np.arange(round_[inside > 0].min(), round_[inside > 0].max(), gap):
         for c in rings_of(round_, h):
@@ -324,13 +324,16 @@ def tea_rows(ground, inside, round_, close, gap=1.72):
         hh = np.clip(full[:, 1] / .75, 0, 1)
         C.append(np.stack([np.tile(.22 + .78 * hh ** 1.3, len(p)), 0 * np.tile(hh, len(p)), 0 * np.tile(hh, len(p)), np.clip(np.tile(full[:, 1], len(p)), 0, 24) / 24], 1))
         T.append(t + k0)
+        run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]) + k0 * .37
+        round__ = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(full, axis=0), axis=1))])
+        B.append(np.stack([np.repeat(run, m), np.tile(round__, len(p))], 1) / 1.15)
         k0 += len(p) * m
     v, t = np.concatenate(V), np.concatenate(T)
     n = np.zeros_like(v)
     w = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
     for i in range(3):
         np.add.at(n, t[:, i], w)
-    return v, unit(n), np.concatenate(C), t, lines
+    return v, unit(n), np.concatenate(C), t, np.concatenate(B), lines
 
 
 # ------------------------------------------------------------ houses
@@ -428,3 +431,47 @@ def _stones(land, seeds=(90, 91, 92)):
         for j, off in enumerate((.03, .13)):
             t2, v2, n2, c2 = thin_more(v, n, c, t, off)
             land.shape('stone%d_%d' % (i, j), v2, n2, t2, 'boulder', c2, kind=True)
+
+
+# ------------------------------------------------------------ water that runs from one field into the next
+def spouts(land):
+    """a split bamboo pole through the bank (spout), and the water that falls from its end (spill: one metre high, the crowd stretches it). Both look to +z"""
+    V, NN, UV, C, T = [], [], [], [], []
+    ring = np.linspace(0, np.pi, 6)
+    for r, up_, k in ((.062, 1., 0), (.048, -1., 1)):              # outside and inside
+        for z, y in ((-.55, .055), (.62, -.045)):
+            n = np.stack([np.cos(ring), -np.sin(ring), 0 * ring], 1)
+            V.append(n * r + [0, y + .045, z])
+            NN.append(n * up_)
+            UV.append(np.stack([ring / np.pi * .22, np.full(6, z * .5)], 1))
+            C.append(np.tile([.9 if k == 0 else .5, 0, 0, 1.], (6, 1)))
+        a = np.arange(5) + k * 12
+        t = np.concatenate([np.stack([a, a + 1, a + 7], 1), np.stack([a, a + 7, a + 6], 1)])
+        w = np.cross(np.concatenate(V)[t[0, 1]] - np.concatenate(V)[t[0, 0]], np.concatenate(V)[t[0, 2]] - np.concatenate(V)[t[0, 0]])
+        T.append(t if (w * np.concatenate(NN)[t[0, 0]]).sum() > 0 else t[:, ::-1])
+    land.shape('spout', np.concatenate(V), np.concatenate(NN), np.concatenate(T), 'pole', np.concatenate(C), np.concatenate(UV), kind=True)
+    V, UV, C, T = [], [], [], []
+    for a in (.0, 1.5):                                        # two narrow bands through each other
+        side = np.array([np.cos(a), 0, np.sin(a) * .5])
+        t = np.linspace(0, 1, 5)
+        mid = np.stack([0 * t, 1 - t * t, .62 + .20 * t], 1)
+        k = len(np.concatenate(V)) if V else 0
+        w = (.036 + .022 * t)[:, None]
+        V.append(np.concatenate([mid - side * w, mid + side * w]))
+        UV.append(np.concatenate([np.stack([0 * t, t], 1), np.stack([0 * t + 1, t], 1)]))
+        C.append(np.zeros((10, 4)))
+        i = np.arange(4) + k
+        T.append(np.concatenate([np.stack([i, i + 5, i + 6], 1), np.stack([i, i + 6, i + 1], 1)]))
+    k = len(np.concatenate(V))
+    V.append(np.array([[-.55, .012, .27], [.55, .012, .27], [.55, .012, 1.37], [-.55, .012, 1.37]]))      # rings on the water below
+    UV.append(np.array([[0, 0], [1, 0], [1, 1], [0, 1.]]))
+    C.append(np.tile([1., 0, 0, 0], (4, 1)))
+    T.append(np.array([[0, 1, 2], [0, 2, 3]]) + k)
+    v = np.concatenate(V)
+    land.shape('spill', v, np.tile([0, 1., 0], (len(v), 1)), np.concatenate(T), 'spill', np.concatenate(C), np.concatenate(UV), kind=True)
+
+
+def smoke(land):
+    """a tall card that always faces the eye (smoke.gdshader)"""
+    v = np.array([[-1.6, 0, 0], [1.6, 0, 0], [1.6, 11, 0], [-1.6, 11, 0]])
+    land.shape('smoke', v, np.tile([0, 0, 1.], (4, 1)), np.array([[0, 1, 2], [0, 2, 3]]), 'smoke', np.ones((4, 4)), np.array([[0, 0], [1, 0], [1, 1], [0, 1.]]), kind=True)

@@ -50,7 +50,7 @@ up_there = (s - 122 + wood_edge * .55) * 1.2                  # the wood over th
 patches = (noise(q, 78, 32, 2) - .50) * 60                     # small woods left between the fields
 patches = np.where(d < 14, -9, patches)
 tea = 47 - rt + wood_edge * .18
-yard = 15 - rh + wood_edge * .1
+yard = 21 - rh + wood_edge * .1
 crown = 7.5 - rk
 low = (5.2 - s) * 4
 wild = np.maximum.reduce([grove, up_there, patches, tea, yard, crown, low])
@@ -66,7 +66,7 @@ stony = step(.12, .30, noise(q, 90, 34, 2) + .5 * step(40, 15, rh) - .2 * step(0
 def bank_colour(v, n, r):
     a = np.stack([v[:, 0], v[:, 2]], 1)
     k_ = noise(a, 7, 41, 3)
-    grass = step(.95, .45, r + .30 * k_) * (.55 + .5 * step(-.3, .3, noise(a, 19, 42, 2)))
+    grass = step(1.10, .55, r + .30 * k_) * (.72 + .5 * step(-.3, .3, noise(a, 19, 42, 2)))
     stone = at(stony, a, NEAR) * step(.45, .62, r) * 0.
     open_ = np.interp(r, [0, .2, .5, .8, 1.], [.8, .95, 1., .74, .42])
     over = np.clip(v[:, 1] - at(true, a, NEAR), 0, 24) / 24
@@ -85,10 +85,12 @@ say('banks', len(bt))
 
 def grows(mid, area, k, luck):
     r = f.g.random()
+    if np.linalg.norm(mid - [-140., 8.]) < 30:                # where one steps out of the bamboo the fields stand empty and show the sky
+        return 2 if r > .86 else 0
     n_ = noise(mid[None], 95, 43, 2)[0]
-    if r < .50 - .25 * n_:
+    if r < .66 - .25 * n_:
         return 0
-    return 1 if r < .80 else 2 if r < .89 else 3
+    return 1 if r < .86 else 2 if r < .92 else 3
 
 
 pv, pn, pc, pt, POOLS = f.pools(grows)
@@ -152,9 +154,9 @@ def plant(a, k, least=None):
 
 along_way = lambda i, off: WAY[i] + off * np.array([-(WAY[min(i + 3, len(WAY) - 1)] - WAY[i - 3])[1], (WAY[min(i + 3, len(WAY) - 1)] - WAY[i - 3])[0]]) / np.linalg.norm(WAY[min(i + 3, len(WAY) - 1)] - WAY[i - 3])
 plant(np.array([KNOLL + [0, 0]]), 3)                           # the one tree on the round hill
-plant(np.array([along_way(i, o) for i, o in VIEW]), 0)
+plant(np.array([along_way(i, o) for i, o in VIEW] + [np.array([-153.2, 16.6])]), 0)
 clear = step(2.7, 3.3, d)
-plant(strew(NEAR - 14, 2.5 + 1.3 * step(8, 26, d), deep(grove) * clear, 11, 2.4), [0, 0, 1], 2.2)
+plant(strew(NEAR - 14, 2.75 + 1.5 * step(8, 24, d), deep(grove) * clear, 11, 2.4), [0, 0, 1], 2.2)
 wood_ = np.maximum(patches, up_there)
 plant(strew(NEAR - 14, 5.2 + 2.6 * step(30, 90, d), deep(wood_) * step(4, 8, d) * (grove < -3), 12, 2.0), [2, 2, 3, 3, 4], 4.)
 rim_ = np.clip(step(-7, -1, wood_) * step(1, -1, wood_) * .4 + .5 * step(0, 3, yard + 7) * step(1, -2, yard) + .16 * step(3.4, 4.5, d) * step(8, 5, d) * (s < 92) + .10 * (np.abs(f.across) < 1) * (inside > 3), 0, 1)
@@ -174,14 +176,11 @@ say(len(places), 'trees near', len(fp), 'far')
 for i, name in enumerate(KINDS):
     j = kind == i
     pole = name.startswith('bamboo')
-    land.crowd(name, feet[j], [[name + '_0', name + '_l0'], [name + '_1', name + '_l1']], [13, 48] if pole else [30, 95], size[j], yaw=g.normal(0, .16, j.sum()) if pole else None, seed=i, cell=12 if pole else 32)
+    land.crowd(name, feet[j], [[name + '_0', name + '_l0'], [name + '_1', name + '_l1']], [10, 34] if pole else [30, 95], size[j], yaw=g.normal(0, .16, j.sum()) if pole else None, seed=i, cell=12 if pole else 32)
 for i, name in enumerate(KINDS):                                # far away only their pictures. They change place at the same step as the shapes: same squares, same reach
     j = kind == i
     if j.any():
-        same = [c['cells'] for c in land.crowds if c['name'] == name][0]
-        land.crowd('far_' + name, feet[j], [[], ['sprite']], [48 if i < 2 else 95, 9000], (size * SIZES[kind])[j], 0., sprite=np.tile([i % 4, i // 4], (j.sum(), 1)), paint='far_bamboo' if i < 2 else 'far_trees', cell=12 if i < 2 else 32)
-        for c, o in zip(land.crowds[-1]['cells'], same):
-            c[:4] = o[:4]
+        land.crowd('far_' + name, feet[j], [[], ['sprite']], [34 if i < 2 else 95, 9000], (size * SIZES[kind])[j], 0., sprite=np.tile([i % 4, i // 4], (j.sum(), 1)), paint='far_bamboo' if i < 2 else 'far_trees', cell=12 if i < 2 else 32)
 allp, alls, allk = ff, fs * SIZES[fk], fk
 cells_ = np.stack([allk % 4, allk // 4], 1)
 pole = allk < 2
@@ -215,14 +214,21 @@ for name, what, (gx, gz), far_ in (('young', 1, (1.26, 1.02), 42.), ('thick', 3,
 
 # ------------------------------------------------------------ tea
 round_ = rt + 9 * noise(q, 70, 61, 2) + 2 * noise(q, 26, 62, 2)
-tv, tn, tc, tt, hedges = things.tea_rows(true, np.minimum(tea - 1., d - 3.4), round_, d)
+tv, tn, tc, tt, tb, hedges = things.tea_rows(true, np.minimum(tea - 1., d - 3.4), round_, d)
 c = ((tv[tt][:, :, [0, 2]].mean(1) - TEA + 60) / 30).astype(int).clip(0, 3)
 for i in range(16):
     mine = tt[(c[:, 0] + c[:, 1] * 4) == i]
     if len(mine):
         j, back = np.unique(mine, return_inverse=True)
-        land.shape('tea_%d' % i, tv[j], tn[j], back.reshape(-1, 3), 'tea', tc[j])
+        land.shape('tea_%d' % i, tv[j], tn[j], back.reshape(-1, 3), 'tea', tc[j], tb[j])
 hp = np.concatenate(hedges)
+grow.tuft('sprig', [grow.sheet.box(2, 2)], .44, .34, 2, .55, 'sprigs')     # young shoots that break the smooth back of the hedges
+near_ = hp[at(d, hp, NEAR) < 32]
+ways = np.repeat(near_, 9, 0) + g.uniform(-.62, .62, (len(near_) * 9, 2))
+lift = at(true, ways, NEAR) + .60 + .12 * g.random(len(ways))
+k_ = np.linalg.norm(ways[:, None] - hp[None], axis=-1).min(1) < .55
+ways, lift = ways[k_], lift[k_]
+land.crowd('sprig', np.column_stack([ways[:, 0], lift, ways[:, 1]]), [['sprig']], [24], g.uniform(.6, 1.2, len(ways)), seed=48, cell=8)
 say('tea', len(tt))
 
 # ------------------------------------------------------------ grass, ferns, silver grass, stones
@@ -231,14 +237,14 @@ for i, (box, wide, tall) in enumerate((((2, 1), .46, .44), ((3, 1), .42, .74))):
 grow.tuft('fern', [grow.sheet.box(0, 2)], .62, .62, 3)
 grow.tuft('silver', [grow.sheet.box(1, 2)], 1.15, 2.2, 3, paint='plume')
 grow.tuft('reed', [grow.sheet.box(0, 3)], .55, 1.7, 2)
-on_bank = (inside > .5) * (true > f.water + .05) * (step(1.1, .5, f.out) + step(.5, .1, f.across) * .7)
+on_bank = (inside > .5) * (true > f.water + .12) * (step(1.1, .5, f.out) + step(.5, .1, f.across) * .7)
 side_ = step(1.55, 2.4, d) * (inside < .4)
-gg = strew(NEAR - 20, .60, np.clip(on_bank * .75 * step(34, 10, d) + side_ * step(28, 8, d) * (.45 + .5 * step(-.2, .3, noise(q, 7, 63, 3))) * (1 - .75 * wild_), 0, 1), 21, .9)
+gg = strew(NEAR - 20, .60, np.clip(on_bank * .55 * step(17, 5, d) + .5 * step(0, 1, crown) + side_ * step(26, 8, d) * (.45 + .5 * step(-.2, .3, noise(q, 7, 63, 3))) * (1 - .75 * wild_), 0, 1), 21, .9)
 gk = g.random(len(gg)) < .30 + .3 * noise(gg, 20, 64, 2)
-yb = at(np.maximum(true, np.where(on_bank > .3, f.water + .16, -99)), gg, NEAR)
+yb = at(true, gg, NEAR) - .02
 gp = np.column_stack([gg[:, 0], yb, gg[:, 1]])
-land.crowd('grass0', gp[~gk], [['grass0']], [36], g.uniform(.6, 1.25, (~gk).sum()), seed=51, cell=10)
-land.crowd('grass1', gp[gk], [['grass1']], [36], g.uniform(.55, 1.1, gk.sum()), seed=52, cell=10)
+land.crowd('grass0', gp[~gk], [['grass0']], [26], g.uniform(.6, 1.25, (~gk).sum()), seed=51, cell=10)
+land.crowd('grass1', gp[gk], [['grass1']], [30], g.uniform(.55, 1.1, gk.sum()), seed=52, cell=10)
 fe = strew(NEAR - 20, 1.25, np.clip(wild_ * step(1.9, 2.8, d) * step(26, 8, d) * .62 + .10 * side_ * step(20, 6, d), 0, 1), 22, .8)
 land.crowd('fern', up(fe), [['fern']], [40], g.uniform(.6, 1.35, len(fe)), seed=53, cell=12)
 sv = strew(NEAR - 20, 1.7, np.clip(side_ * step(2.2, 2.9, d) * step(5.5, 4., d) * step(.05, .30, noise(q, 32, 65, 2)) * (1 - wild_) + .5 * step(-3, 0, crown) * step(1.5, 0, crown) + .45 * (np.abs(inside + .3) < .8) * step(.1, .3, noise(q, 40, 66, 2)), 0, 1) * step(130, 90, d), 23, .8)
@@ -252,6 +258,27 @@ for i in range(3):
     land.crowd('stone%d' % i, up(st[j], -.06), [['stone%d_0' % i], ['stone%d_1' % i]], [18, 130], g.uniform(.16, .46, j.sum()) * (1 + .8 * g.random(j.sum()) ** 4), seed=25 + i, cell=32)
 say(len(gg), 'tufts', len(fe), 'ferns', len(sv), 'silver', len(st), 'stones')
 
+# ------------------------------------------------------------ water from field to field
+things.spouts(land)
+things.smoke(land)
+S = []
+for o in POOLS:
+    c_ = np.asarray(o['p'].exterior.coords)[:-1]
+    if at(d, o['mid'][None], NEAR)[0] > 46 or o['k'] == 0:
+        continue
+    c_ = c_[(at(d, c_, NEAR) > 2.8) & (at(inside, c_, NEAR) > 2.5) & (np.abs(at(s, c_, NEAR) - f.h[o['k']]) < .22) & (at(f.across, c_, NEAR) > 1.2)]
+    if len(c_) and g.random() < .62:
+        c_ = c_[g.integers(len(c_))]
+        v_ = unit(np.array([at(f.down[..., 0], c_[None], NEAR)[0], at(f.down[..., 1], c_[None], NEAR)[0]]))
+        fall = f.h[o['k']] - f.h[o['k'] - 1]
+        end = c_ + v_ * (.42 + .82)
+        if at(true, end[None], NEAR)[0] < f.h[o['k'] - 1] + .25:                # it must not hit the bank
+            S.append([*(c_ + v_ * .42), o['y'], fall, np.arctan2(v_[0], v_[1])])
+S = np.array(S)
+land.crowd('spout', np.column_stack([S[:, 0], S[:, 2] + .06, S[:, 1]]), [['spout']], [45], 1., yaw=S[:, 4], seed=61, cell=24)
+land.crowd('spill', np.column_stack([S[:, 0], S[:, 2] - S[:, 3], S[:, 1]]), [['spill']], [60], 1., yaw=S[:, 4], seed=62, cell=24, squash=S[:, 3] + .06)
+say(len(S), 'spouts')
+
 # ------------------------------------------------------------ houses
 HOME = []
 for j, (a, b, turn, big) in enumerate(((0, 0, 0, 1.), (-9.5, -3.5, .5, .9), (8.8, 3.6, -.35, .94), (-2.5, 9.5, .25, .86), (-12, 7.5, 1.0, .8))):
@@ -261,6 +288,7 @@ for i in range(2):
     j = [n_ for n_ in range(len(HOME)) if n_ % 2 == i]
     at_ = np.array([HOME[n_][0] for n_ in j])
     land.crowd('house%d' % i, np.column_stack([at_[:, 0], at(true, at_, NEAR), at_[:, 1]]), [fine, plain], [30, 9000], np.array([HOME[n_][2] for n_ in j]), yaw=np.array([HOME[n_][1] for n_ in j]), seed=71 + i, cell=64)
+land.crowd('smoke', np.array([[*(HOME[j][0] + .4 * W), 0] for j in (0, 3)])[:, [0, 2, 1]] + np.array([[0, float(at(true, np.array(HOME[j][0])[None], NEAR)[0]) + 5.2 * HOME[j][2], 0] for j in (0, 3)]), [['smoke']], [400], 1., 0., seed=77, cell=64)
 say('houses')
 
 # ------------------------------------------------------------ and write it all
@@ -273,7 +301,7 @@ stamp(top_far, far, FAR, fp, fs * SIZES[fk] * .75, np.where(fk > 4, 22., 8.))
 dist = np.maximum(np.hypot(x, z) - 90, 60)
 land.ground(far, under, .0075 * dist * np.where((np.abs(p) < 250).all(-1), 40, 1), np.clip(.03 + .011 * np.maximum(d - 3, 0), .03, .8) * np.where(inside > 3.5, 40, 1))
 say('triangles', land.tris['near'], land.tris['far'])
-land.pictures(far, true, lies_far, lies_near, top_far, top_near)
+land.pictures(far, true, lies_far, lies_near, top_far, top_near, dark_near=1 + 1.1 * step(-2, 6, grove))      # bamboo lets a lot of light through
 say('shade')
 
 above = np.where((lies_near[..., :1] > .5), [.10, .12, .055], [.17, .19, .085]) * (.8 + .4 * noise(q, 4, 71, 3))[..., None]

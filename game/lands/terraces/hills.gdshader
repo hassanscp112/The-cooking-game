@@ -18,7 +18,7 @@ uniform float tall = 1.45;                                   // how high the pai
 uniform float lanes = 41.0;                                  // and how long about one field is
 uniform vec3 bank_tint = vec3(0.17, 0.19, 0.09);
 uniform vec3 young = vec3(0.27, 0.34, 0.14);
-uniform vec3 fern = vec3(0.26, 0.13, 0.11);
+uniform vec3 fern = vec3(0.21, 0.12, 0.085);
 uniform float plain = 0.0;
 varying vec3 at;
 
@@ -68,7 +68,7 @@ void fragment() {
 		float steep_ = clamp(-look.y, 0.0, 1.0);
 		vec3 water = mix(vec3(0.10, 0.085, 0.065) * (sky_up + sun_light * sun_to.y * free), sky_look(normalize(back)), mix(0.10, 0.94, pow(1.0 - steep_, 2.3)));
 		vec3 flat_light = from_sky(vec3(0.0, 1.0, 0.0)) + from_sun(vec3(0.0, 1.0, 0.0), free);
-		water = mix(water, young * mix(0.7, 1.2, fract(luck * 7.0)) * flat_light, step(0.62, luck) * clamp(0.14 / max(steep_, 0.1), 0.2, 0.85));
+		water = mix(water, young * mix(0.7, 1.2, fract(luck * 7.0)) * flat_light, step(0.74, luck) * clamp(0.14 / max(steep_, 0.1), 0.2, 0.85));
 		water = mix(water, fern * flat_light, step(0.94, luck) * 0.6);
 		float share = mix(0.70, 0.48, smoothstep(0.95, 0.80, face.y));      // of the step is water, the rest its bank
 		float on = smoothstep(share + soft, share - soft, g) * smoothstep(0.0, soft * 1.5, g);

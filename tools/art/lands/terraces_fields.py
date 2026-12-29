@@ -84,10 +84,8 @@ class Fields:
     # -------------------------------------------------- where one field ends and the next on the same step begins
     def _cut_across(self):
         g = self.g
-        m = shapely.unary_union([shapely.make_valid(shapely.Polygon(c)) for c in rings_of(np.where(self.inside > -.5, 1., 0.), .5) if len(c) > 5]) if (self.inside > -.5).any() else shapely.Polygon()
+        m = region(np.where(self.inside > -.5, 1., 0.), .5)         # with its holes: woods, houses and tea stand on ground of their own
         self.where = shapely.box(-NEAR / 2, -NEAR / 2, NEAR / 2, NEAR / 2).intersection(m)
-        for c in rings_of(np.where(self.inside > -.5, 0., 1.)[1:-1, 1:-1], .5) if False else []:
-            pass
         near_tol = .15
         regs = [region(self.s, h).simplify(near_tol) for h in self.h]
         self.pieces, lines = [], []
