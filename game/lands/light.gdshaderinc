@@ -18,6 +18,7 @@ uniform sampler2D drifting : filter_linear, repeat_enable, hint_default_white;  
 uniform vec4 clouds = vec4(0.0);                             // how dark their shade is, how wide they are (1 / m), and how far they have gone
 uniform vec3 fire_at = vec3(0.0, -90.0, 0.0);
 uniform vec3 fire_light = vec3(0.0);
+uniform vec3 blows = vec3(1.0, 0.0, 0.0);                     // loose snow or sand the wind drives over the ground: which way (x, z), how much
 const float NEAR_WIDE = 512.0;
 const float FAR_WIDE = 4096.0;
 const float SHADE_MOST = 400.0;
@@ -69,4 +70,16 @@ vec3 through_air(vec3 col, vec3 at, vec3 eye) {
 
 float rnd(vec2 p) {
 	return fract(52.9829189 * fract(dot(p + 11.0, vec2(0.06711056, 0.00583715))));
+}
+
+/// how thick the loose snow or sand streams over this spot, 0 to 1
+float blown(vec3 at, float far) {
+	float s = dot(at.xz, blows.xy);
+	float c = dot(at.xz, vec2(-blows.y, blows.x));
+	float bent = textureLod(drifting, at.xz * 0.007, 0.0).r * 0.22;
+	float a = textureLod(drifting, vec2(s * 0.013 - TIME * 0.115, c * 0.080 + bent), 0.0).r * 0.48 + textureLod(drifting, vec2(s * 0.034 - TIME * 0.260, c * 0.210 + bent * 2.0 + 0.4), 0.0).r * 0.30
+			+ mix(0.5, textureLod(drifting, vec2(s * 0.13 - TIME * 0.80, c * 1.30 + bent * 6.0 + 0.7), 0.0).r, smoothstep(60.0, 15.0, far)) * 0.22;
+	float gust = smoothstep(0.38, 0.56, textureLod(drifting, at.xz * 0.0045 - blows.xy * TIME * 0.022, 0.0).r);
+	float b = smoothstep(0.46, 0.70, a) * (0.30 + 0.70 * gust) * blows.z * smoothstep(170.0, 60.0, far);
+	return floor(b * 12.0 + 0.5) / 12.0;
 }

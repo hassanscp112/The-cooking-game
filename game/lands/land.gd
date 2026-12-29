@@ -24,6 +24,7 @@ var _all: Array[ShaderMaterial] = []
 var _mats := {}
 var _heights := PackedFloat32Array()
 var _n := 0
+var _t := 0.0
 
 
 func _init(which: String) -> void:
@@ -78,9 +79,10 @@ func _ready() -> void:
 		for n: MeshInstance3D in k.find_children("*", "MeshInstance3D", true, false):
 			kinds[String(n.name)] = [n.mesh, String(n.mesh.surface_get_material(0).resource_name)]
 		k.free()
+		var mirrored: Array = look.paints.keys().filter(func(p: String) -> bool: return glass and look.paints[p].get("mirrored", false))
 		for c: Dictionary in told.crowds:
 			var one := Throng.new()
-			one.set_up(c, rows, kinds, mat, glass != null)
+			one.set_up(c, rows, kinds, mat, mirrored)
 			add_child(one)
 			crowds.append(one)
 	if told.has("veils"):
@@ -161,6 +163,8 @@ func mat(what: String) -> ShaderMaterial:
 				m.set_shader_parameter(k, l[k])
 	_mats[what] = m
 	_all.append(m)
+	if l.shader == "water":
+		m.set_shader_parameter("faces", load(path("near_faces.png")))
 	if l.shader == "water" and glass:
 		glass.waters.append(m)
 	return m
@@ -177,6 +181,7 @@ func _sky() -> void:
 	var q := QuadMesh.new()
 	q.size = Vector2(2, 2)
 	n.mesh = q
+	sky.render_priority = -100                               # before clouds, spray and flakes, which would vanish behind it
 	n.material_override = sky
 	n.extra_cull_margin = 16384.0
 	n.layers = 2 | Mirror.LAYER
@@ -192,6 +197,11 @@ func ground(x: float, z: float) -> float:
 	var j := int(p.y)
 	var f := p - Vector2(i, j)
 	return lerpf(lerpf(_heights[j * _n + i], _heights[j * _n + i + 1], f.x), lerpf(_heights[(j + 1) * _n + i], _heights[(j + 1) * _n + i + 1], f.x), f.y)
+
+
+## the ground, or the ice on the water if the look says it carries
+func floor_at(x: float, z: float) -> float:
+	return maxf(ground(x, z), glass.level) if glass and look.get("carries", false) else ground(x, z)
 
 
 ## this land's own row of hours; everything between two of them is mixed
@@ -217,8 +227,17 @@ func hour_at(hour: float) -> Dictionary:
 	return out
 
 
+## a fire people have lit: where, how strong (0: out)
+func fire(at: Vector3, light: Vector3) -> void:
+	for m in _all:
+		m.set_shader_parameter("fire_at", at)
+		m.set_shader_parameter("fire_light", light)
+
+
 func show_hour(hour: float) -> void:
 	now = hour_at(hour)
+	if own and own.has_method("before"):
+		own.before(now)
 	var way := Hours.way(hour)
 	var to := Sun.to(way)
 	var day := Hours.day(hour)
@@ -276,13 +295,14 @@ func show_hour(hour: float) -> void:
 		ink.set_shader_parameter("crease_fade_end", 14.0)
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		cam.cull_mask &= ~Throng.ONLY_MIRROR
 		for c in crowds:
 			c.see(cam)
 		if look.has("wind"):
-			var t := Time.get_ticks_msec() * 0.001
+			_t += dt
+			var t := _t
 			for m in _all:
 				m.set_shader_parameter("clouds", Vector4(look.wind.x, look.wind.y, t * look.wind.z, t * look.wind.w))

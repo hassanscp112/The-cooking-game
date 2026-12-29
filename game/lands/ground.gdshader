@@ -17,6 +17,7 @@ uniform float ragged = 1.6;
 uniform vec4 ripple = vec4(0.0);                              // waves the wind has drawn: which way (x, z), how long (m), how high
 uniform sampler2D drift_map : filter_linear, repeat_enable, hint_default_white;
 uniform float sparkle = 0.0;
+uniform vec3 blown_tint = vec3(0.92, 0.95, 1.0);
 uniform float plain = 0.0;
 varying vec3 at;
 
@@ -68,6 +69,9 @@ void fragment() {
 	float free = sun_free(at, 0.0);
 	vec3 light = from_sky(face) * f.b + from_sun(face, free) + from_fire(at, face);
 	col *= light;
+	if (blows.z > 0.0 && far < 170.0) {
+		col = mix(col, blown_tint * (from_sky(vec3(0.0, 1.0, 0.0)) * f.b + sun_light * free * 0.62), blown(at, far) * 0.62 * (1.0 - stone) * f.b);
+	}
 	if (sparkle > 0.0 && far < 40.0) {                        // single grains of snow that throw the sun into the eye, never bigger than a dot of the picture
 		vec2 cell = floor(at.xz * exp2(floor(log2(420.0 / far))));
 		vec3 lean = normalize(face + vec3(rnd(cell) - 0.5, 0.3, rnd(cell + 41.0) - 0.5) * 1.7);
