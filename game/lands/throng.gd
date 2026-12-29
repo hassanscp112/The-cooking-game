@@ -7,7 +7,7 @@ const ONLY_MIRROR := 1 << 11
 const ROW := 20                                              # numbers for each: three rows of its place, a colour that stays white (without it this renderer reads rubbish), four for luck and its picture
 var _cells := []                                             # [middle, how far it reaches, rows]
 var _until: Array = []                                       # how far each fineness goes
-var _many: Array = []                                        # the multimeshes of each fineness
+var _many: Array = []                                        # what draws each fineness: [node, multimesh] pairs
 var _at := Vector3.INF
 var _way := Vector3.ZERO
 var _fov := 0.0
@@ -37,7 +37,7 @@ func set_up(told: Dictionary, rows: PackedFloat32Array, kinds: Dictionary, mat: 
 			if mirrored.has(paint):
 				n.layers |= Mirror.LAYER
 			add_child(n)
-			pieces.append(mm)
+			pieces.append([n, mm])
 		_many.append(pieces)
 
 
@@ -78,7 +78,8 @@ func see(cam: Camera3D) -> void:
 				got[i].append_array(c[2])
 				break
 	for i in _many.size():
-		for mm: MultiMesh in _many[i]:
-			mm.instance_count = got[i].size() / ROW
+		for one: Array in _many[i]:
+			one[0].visible = got[i].size() > 0                   # with none of them it would still draw its shape once
+			one[1].instance_count = got[i].size() / ROW
 			if got[i].size():
-				mm.buffer = got[i]
+				one[1].buffer = got[i]
