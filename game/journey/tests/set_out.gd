@@ -9,6 +9,7 @@ func tests() -> Array[Callable]:
 
 
 var _was := {}
+var _rail := Vector3.ZERO
 func _look() -> Dictionary:
 	var out := {}
 	for it in k.items:
@@ -32,6 +33,7 @@ func _endless() -> void:
 	await start_again()
 	await wait(1.0)
 	check("the endless game has the cooking cart", not Journey.on and k.tables[0].half == Kitchen.TABLE)
+	_rail = e.rail.position
 	_was = _look()
 
 
@@ -42,6 +44,7 @@ func _sets_out() -> void:
 	await start_again()
 	await wait(1.0)
 	check("a journey", Journey.on and k.tables[0].half == OpenCart.HALF)
+	check("the rail for the slips is on this cart too", k.tables[0].gap(Vector2(e.rail.position.x, e.rail.position.z + 0.02)) == 0.0 and Evening.SLIP_Z > OpenCart.EDGE - 0.03, e.rail.position)
 	check("no stoves, no shelf wagon, but a back board", k.tables.map(func(t: Table) -> String: return t.spot).all(func(s: String) -> bool: return s in ["", "tray_stand", "tail"] or s.begins_with("shop")), k.tables.map(func(t: Table) -> String: return t.spot))
 	check("one pot, over the fire", k.of("pot").is_empty() and k.of("cauldron").size() == 1)
 	var board := thing("board")
@@ -81,6 +84,7 @@ func _endless_again() -> void:
 	await wait(0.2)
 	await start_again()
 	await wait(1.0)
+	check("the rail for the slips too", e.rail.position == _rail, e.rail.position)
 	var now := _look()
 	for what: String in now:
 		check("the endless game is as before: " + what, now[what] == _was[what], _differ(now[what], _was[what]))
