@@ -7,7 +7,7 @@ const ONLY_MIRROR := 1 << 11
 const BLOCK := 4                                             # so many squares by so many are looked at together
 const WHOLE := 512.0                                         # a square of a country, see plot.gd
 const ENDS := 128.0                                          # the squares by which single trees turn into clumps
-const SLACK := 2.5                                           # it sorts anew after so many metres, so what lies this close to the picture's edge is in, too
+const SLACK := 1.25                                          # it sorts anew after so many metres, so what lies this close to the picture's edge is in, too
 static var whole := false                                    # for tests: leaves nothing out (tests/lands.gd, `missing`)
 const ROW := 20                                              # numbers for each: three rows of its place, a colour that stays white (without it this renderer reads rubbish), four for luck and its picture
 var _cells := []                                             # [middle, how far it reaches, rows, middle of its square on the map, how high its feet stand, how thick and half how tall it is]
@@ -117,6 +117,9 @@ func see(cam: Camera3D) -> bool:
 	var high := half + absf(asin(clampf(w.y, -1.0, 1.0))) + 0.15       # the picture in the water looks up as far as one looks down
 	var flat := Vector3(w.x, 0.0, w.z).normalized()
 	var above := Vector3.UP * cos(high) - flat * sin(high) if high < 1.5 else Vector3.ZERO      # what lies above it: the crowns of the trees beside one
+	var round_right := Vector2(right.x, right.z).length()       # a square is a round tin, a block of them a box
+	var round_left := Vector2(left.x, left.z).length()
+	var round_above := Vector2(above.x, above.z).length()
 	var q := Vector2(p.x, p.z)
 	for b: Array in _blocks:                                 # most blocks lie behind one's back or are all of one fineness: that spares looking at every square
 		var corner := Vector2(b[1].x, b[1].y)
@@ -138,9 +141,8 @@ func see(cam: Camera3D) -> bool:
 		for k: int in b[3]:
 			var c: Array = _cells[k]
 			to = c[0] - p
-			var size := Vector3(c[5], c[6], c[5])
 			low = Vector3(to.x, -absf(to.y) * lean, to.z)
-			if maxf(maxf(_beyond(right, low, size), _beyond(left, low, size)), _beyond(above, to, size)) > SLACK and not whole:
+			if maxf(maxf(right.dot(low) - round_right * c[5] - absf(right.y) * c[6], left.dot(low) - round_left * c[5] - absf(left.y) * c[6]), above.dot(to) - round_above * c[5] - above.y * c[6]) > SLACK and not whole:
 				continue
 			if band >= 0:
 				got[band].append(k)

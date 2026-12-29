@@ -4,7 +4,7 @@ extends Node
 ## cam: Y and TY count from the ground when written as +1.6. set SHADER_NAME VALUE changes a number of all paints. plain: without the small picture.
 ## walk SECONDS FROM TO HIGH: along the land's way, from one metre of it to another.  cross LAND FROM_Z TO_Z: the light turns into the other land's on the way there.
 ## cost STEP: what one sees along the way costs, ahead and to both sides, every STEP metres of it: the least, the middle and the most, and where that was.
-## missing STEP: the same places, each once as the game draws it (sorted a moment ago, from 2.4 m and 7 degrees beside it) and once with nothing left out: how many dots differ.
+## missing STEP: the same places, each once as the game draws it (sorted a moment ago, from as far beside it as it may be, and 7 degrees) and once with nothing left out: how many dots differ.
 ## cart X Z DEGREES, horse X Z DEGREES, who KIND X Z DEGREES: to see how big it all is.  load: what this view costs.
 
 var view := PixelView.new()
@@ -154,7 +154,7 @@ func _missing(step: float) -> void:
 			if land is Country:
 				(land as Country).arrive(p)
 			var b := Basis.from_euler(Vector3(up_down, atan2(-way.x, -way.z) + deg_to_rad(turn), 0.0))
-			var aside := Vector3(randf() - 0.5, 0.0, randf() - 0.5).normalized() * 2.4      # the same for both, or some trees are of another fineness
+			var aside := Vector3(randf() - 0.5, 0.0, randf() - 0.5).normalized() * Throng.SLACK * 0.96      # the same for both, or some trees are of another fineness
 			var turned := Basis(Vector3.UP, 0.12 * signf(randf() - 0.5)) * b
 			var shots: Array[Image] = []
 			for whole: bool in [false, true]:

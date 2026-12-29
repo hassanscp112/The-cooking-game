@@ -7,8 +7,8 @@
 here=$(cd "$(dirname "$0")" && pwd); game=$here/../../../game; godot=${GODOT:-godot}
 show() { xvfb-run -a -s "-screen 0 1280x720x24" "$godot" --audio-driver Dummy --resolution 1280x720 "$@"; }
 case $1 in
-	build) cd "$here" && python3 -W ignore "$2.py" | tail -3 && cd "$game" && "$godot" --headless --import . 2>&1 | grep -E "SCRIPT|ERROR" | head -5 ;;
-	look) mkdir -p "$3"; cd "$game" && show res://tests/lands.tscn -- "$2" "$(realpath "$3")" "$4" 2>&1 | grep -E "draws|SCRIPT|SHADER|error" ;;
+	build) cd "$here" && python3 -W ignore "$2.py" | awk '/CROSS FROM|STEP OF/ { print } { l[NR] = $0 } END { for (i = NR - 2; i <= NR; i++) print l[i] }' && cd "$game" && "$godot" --headless --import . 2>&1 | grep -E "SCRIPT|ERROR" | head -5 ;;
+	look) mkdir -p "$3"; cd "$game" && show res://tests/lands.tscn -- "$2" "$(realpath "$3")" "$4" 2>&1 | grep -E "draws|MISSING|SCRIPT|SHADER|error" ;;
 	film) mkdir -p "$3"; o=$(realpath "$3"); cd "$game" || exit 1
 		export MESA_SHADER_CACHE_DIR=/tmp/mesa_$4 LP_NUM_THREADS=2; mkdir -p "$MESA_SHADER_CACHE_DIR"      # several films at once need a cache each
 		show --fixed-fps 30 --write-movie "$o/$4.avi" res://tests/lands.tscn -- "$2" "$o" "$5" 2>&1 | grep -E "FILM|SCRIPT"

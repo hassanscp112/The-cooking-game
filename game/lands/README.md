@@ -114,7 +114,7 @@ Rules for a land that shall lie in one:
 - Trees near a square's far end need `ends=ENDS + 6` in their picture's crowd, or they stand there as single ones and as clumps.
 
 What it costs (computer without a graphics card, never tried on a phone): reading runs beside the game. Putting up a square is 45 to 60 small steps, the longest of them about 1 ms, and at most `long` (1.5 ms)
-of them in a frame. Sorting the crowds goes square by square. On a walk of 2 km at 12 to 24 m a second the land's own work was under 0.8 ms in half of all frames and under 2.9 ms in 99 of 100, the longest ones
+of them in a frame. Sorting the crowds goes square by square. On a walk of 2 km at 12 to 24 m a second the land's own work was under 1.4 ms in half of all frames and under 2.9 ms in 99 of 100, the longest ones
 4 to 6 ms, once 13. Drawn with software at 160 x 90, frames in which a square came took 51 ms instead of 46, and none of the longest ones was among them. Each square takes 15 MB of graphics memory and 6 MB besides, and there are up to 6 at once. On the disk it is 10 MB, so many squares need smaller tables one day.
 
 Not there yet: water and its mirror, own scripts (falling snow, waterfalls), `lone` things and `wall`s in a square, and sounds. A square knows its ground, its shapes and its crowds.
@@ -148,7 +148,7 @@ the kitchen too, so stay under that, and give every tree three finenesses: an of
 - `strew(wide, ...)` with a width smaller than the table's used to pull everything towards the middle, up to 10 m at the rim, so plants stood on roads. Right since 2026-12-29: the tables are
   as wide as NEAR or FAR. A land built before that gets other places when it is built anew; `over=` with the old width keeps the old ones (snow.py does, because Hassan said yes to those pictures).
 - How much room a crowd's square takes is worked out in `save` from the true size of its shapes: how thick it is and how tall, kept apart (`Land.reaches`). `throng.gd` leaves out what lies beyond the
-  left, the right or the upper side of the picture. A big thing used to vanish when its foot lay behind one's back; after that a ball round every foot drew half the wood behind one's back too.
+  left, the right or the upper side of the picture. It sorts anew every `SLACK` metres one walks, and keeps that much more at the edges. A big thing used to vanish when its foot lay behind one's back; after that a ball round every foot drew half the wood behind one's back too.
   Tall trees with a bare trunk are cheaper as two crowds, trunks and crowns, with the same feet, `seed`, `until` and `cell`: beside one the crown is far above the picture (rainforest.py).
 - Never change the text of a shared shader from a script (`code.replace(...)`): it fails without a word when that text changes. Plants without ink lines have a shader now, `shader = "fine"`,
   otherwise the same as `plant`.
