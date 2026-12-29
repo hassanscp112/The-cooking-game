@@ -132,6 +132,7 @@ near = np.where((db < 6) & (db >= w) & inland, np.maximum(near, level + .10 + .0
 near = np.where((db < w) & inland, level - .10 - .24 * np.sqrt(np.clip(1 - db / w, 0, 1)) + .04 * noise(q, .8, 49, 2), near)
 ub, vb = (q - BRIDGE) @ unit(WAY[kb + 2] - WAY[kb - 2]), (q - BRIDGE) @ (unit(WAY[kb + 2] - WAY[kb - 2])[::-1] * [-1, 1])
 near = np.maximum(near, deck - .14 - 2.4 * np.maximum(np.maximum(2.5 - np.abs(ub), np.abs(vb) - 2.3 - .2 * noise(q, 1.5, 58, 2)), 0) - 9 * (np.abs(ub) > 9))      # the banks carry the bridge
+near += .17 * step(7., 3.4, np.abs(ub)) * step(2.3, 2.7, np.abs(ub)) * step(2.7, 1.9, np.abs(vb))      # and the way meets it without a step
 k = rim(NEAR, 40.)
 near = near * k + finer(far) * (1 - k)
 far, near = join_tables(far, near)
@@ -183,8 +184,8 @@ MODELS = {
     'fan0': (grow.fan_maple(1, 8.2, 10.4, B('maple', 4), size=2.3), 'bark'), 'fan1': (grow.fan_maple(12, 7.0, 8.6, B('maple', 4), stems=2, size=2.1), 'bark'),
     'fan2': (grow.fan_maple(23, 3.6, 4.2, B('maple', 4), 2, .3, .06, 3, 1.35), 'bark'),
     'beech0': (grow.crown_tree(3, 17.5, 11., B('beech', 2), trunk=.30, limbs=15, cards=168), 'bark'), 'beech1': (grow.crown_tree(33, 14.5, 9.4, B('beech', 2), trunk=.24, bare=.30, limbs=14, cards=160), 'bark'),
-    'birch0': (grow.crown_tree(4, 13.5, 6.4, B('birch', 2), .145, .34, 12, 105, 1.8, 1.5, .45, stems=2, moss=.95, stretch=.5, sides=((7, 4, 0, 0), (5, 0, 0, 0))), 'white'),
-    'birch1': (grow.crown_tree(44, 15., 5.6, B('birch', 2), .16, .38, 11, 90, 1.8, 1.5, .45, moss=.95, sides=((7, 4, 0, 0), (5, 0, 0, 0))), 'white'),
+    'birch0': (grow.crown_tree(4, 13.5, 6.4, B('birch', 2), .145, .34, 12, 105, 1.8, 1.5, .45, stems=2, moss=.85, stretch=.5, sides=((7, 4, 0, 0), (5, 0, 0, 0))), 'white'),
+    'birch1': (grow.crown_tree(44, 15., 5.6, B('birch', 2), .16, .38, 11, 90, 1.8, 1.5, .45, moss=.85, sides=((7, 4, 0, 0), (5, 0, 0, 0))), 'white'),
     'aspen0': (grow.crown_tree(5, 15.5, 5.0, B('aspen', 2), .15, .46, 12, 95, 1.7, 1.1, .2, moss=.75, sides=((7, 4, 0, 0), (5, 0, 0, 0))), 'pale'),
     'fir0': (grow.fir(6, 19., .150, B('fir', 2)), 'rough'), 'fir1': (grow.fir(7, 13., .175, B('fir', 2)), 'rough')}
 pics, sizes = [], []
@@ -241,6 +242,7 @@ kind, tone = choose(trees, g)
 size = g.uniform(.80, 1.18, len(trees))
 close = at(d, trees, NEAR) < 6.5                               # whatever stands at the way lets a cart pass under it
 size[close & (kind < 2)] = 1.28
+kind[(kind > 4) & (kind < 8) & (np.linalg.norm(trees - [48, 100], axis=1) < 46)] = 0      # no white trunks in the red hollow
 kind[close & (kind == 2)] = 1
 size[close & (kind == 2)] = 1.28
 low = sow(9., grows * step(4.5, 6.5, d) * step(110, 60, d) * .45, 12, .8)      # young maples under the big ones
@@ -348,7 +350,7 @@ for i in range(2):                                             # near: blades, a
         k.add(o + w_ * .60, w_, (0, .54, 0), box['plume%d' % (j % 2)], face=(0, 1, 0), col=(.8, 1.4, .5, 1), top=(1, 2.2, .5, 1))
     v, n, uv, c, t = k.got()
     land.shape('susuki%d' % i, v, n, t, 'silver', c, uv, kind=True)
-tuft('susuki_', [box['susuki3'], box['susuki3']], .86, 1.95, 'silver', 2, .4, 2.)
+tuft('susuki_', [box['susuki3'], box['susuki3']], .86, 1.95, 'silver', 2, .30, 2.)
 tuft('straw', B('straw', 2), .40, .42, 'straw', 2, .5, .8)
 for i, name in enumerate(('red', 'gold', 'brown')):
     tuft('heap_' + name, [box['heap_' + name]], .55, .42 if i < 2 else .36, 'dry', 2, .55, 0.)
@@ -378,7 +380,7 @@ for i in range(2):                                             # shrubs that hav
         land.shape('bush%d_l%d' % (i, j), lv, ln, lt, 'leaves' + '_' * j, lc, luv, kind=True)
     a = sow(3.4, dry * (db > w + 1.6) * step(3.6, 5., d) * step(80, 40, d) * np.clip(.40 * step(.1, .4, noise(q, 26, 98 + i, 3)) + .55 * step(5, 1.4, np.abs(wet + 2.)) * step(-.1, .3, noise(q, 15, 87 + i, 2)) + .5 * step(.2, .5, lea) * step(.95, .6, lea), 0, 1), 26 + i, .7)
     a = a[apart(a, trees, 1.6) & (np.linalg.norm(a - CAMP, axis=1) > 6) & (np.linalg.norm(a - [-32, 4], axis=1) > 13) & (np.linalg.norm(a - OLD, axis=1) > 5)]
-    land.crowd('bush%d' % i, up(a), [['bush%d_0' % i, 'bush%d_l0' % i], ['bush%d_1' % i, 'bush%d_l1' % i]], [10, 85], g.uniform(.7, 1.35, len(a)), luck=np.column_stack([np.clip(g.normal(.10, .10, len(a)), 0, .5), g.random(len(a))]), seed=40 + i, cell=16)
+    land.crowd('bush%d' % i, up(a), [['bush%d_0' % i, 'bush%d_l0' % i], ['bush%d_1' % i, 'bush%d_l1' % i]], [10, 85], g.uniform(.7, 1.35, len(a)), luck=np.column_stack([np.clip(g.normal(.24, .09, len(a)), .10, .5), g.random(len(a))]), seed=40 + i, cell=16)
 say(len(fern), 'ferns', len(sasa), 'sasa', len(silver), 'silver grass', len(straw), 'straw', len(heaps), 'heaps')
 
 # ------------------------------------------------------------ stones, the brook, the bridge, a fallen trunk

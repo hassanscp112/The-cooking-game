@@ -133,28 +133,32 @@ def bridge(land, where, along, deck, low):
 def log(land, where, turn, floor_at):
     """a trunk that fell years ago, grown over with moss, and flat mushrooms along it like shelves"""
     g = np.random.default_rng(6)
-    long, r0, r1 = 7.4, .46, .30
+    long, r0, r1 = 7.4, .56, .17
     shelves = [(g.uniform(-2.9, 2.9), g.uniform(.10, .55), g.uniform(.10, .21)) for _ in range(15)]
 
     def f(p):
         k = np.clip(p[..., 0] / long + .5, 0, 1)
         r = r0 + (r1 - r0) * k
         q = p * [.22, 1, 1]
-        o = np.hypot(p[..., 1] - .30 - .10 * np.sin(p[..., 0] * .5), p[..., 2] - .22 * np.sin(p[..., 0] * .42)) - r + .06 * noise(q, .42, 50, 3, kind='lump')
+        mid = np.stack([.34 - .05 * p[..., 0] + .13 * np.sin(p[..., 0] * .9), .46 * np.sin(p[..., 0] * .55 + .3)], -1)
+        o = np.linalg.norm(p[..., 1:] - mid, axis=-1) - r + .10 * noise(q, .42, 50, 3, kind='lump')
+        a, b = np.array([1.0, .3, .5]), np.array([1.9, 1.02, .62])      # a bough that broke off long ago
+        t_ = np.clip((p - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
+        o = kit.smin(o, np.linalg.norm(p - a - t_[..., None] * (b - a), axis=-1) - .17 + .09 * t_, .12)
         end = np.abs(p[..., 0]) - long / 2 + .30 * noise(p * [0, 1, 1], .30, 51, 2)
         o = np.maximum(o, end)
         o = np.maximum(o, -(np.hypot(p[..., 1] - .22, p[..., 2] + .10) - .27 + .05 * noise(p, .3, 52, 2) + 2.2 * np.maximum(-2.4 - p[..., 0], -1.3 + 0 * o) * 0 + np.maximum(p[..., 0] + 2.3, 0) * .5))
         for x0, h, w in shelves:
-            c = np.array([x0, .30 + h * .75, r0 * .86 + .02])
+            c = np.array([x0, .30 - .05 * x0 + h * .55, .46 * np.sin(x0 * .55 + .3) + (r0 + (r1 - r0) * (x0 / long + .5)) * .84 + .02])
             e = np.linalg.norm((p - c) / [w, w * .26, w * .95], axis=-1) - 1
             o = np.minimum(o, np.maximum(e * w * .26, -(p[..., 1] - c[1] + w * .05)))
         return o
-    v, n, t = carve(f, (-4, -.4, -.9), (4, 1.2, 1.1), .045, None)
+    v, n, t = carve(f, (-4.2, -.5, -1.3), (4.2, 1.5, 1.3), .05, None)
     shelf = np.zeros(len(v))
     for x0, h, w in shelves:
-        c = np.array([x0, .30 + h * .75, r0 * .86 + .02])
+        c = np.array([x0, .30 - .05 * x0 + h * .55, .46 * np.sin(x0 * .55 + .3) + (r0 + (r1 - r0) * (x0 / long + .5)) * .84 + .02])
         shelf = np.maximum(shelf, (np.linalg.norm((v - c) / [w * 1.15, w * .42, w * 1.15], axis=-1) < 1) * 1.)
-    moss = step(-.15, .45, n[:, 1] + .5 * noise(v, .6, 53, 3)) * (1 - shelf)
+    moss = step(.05, .60, n[:, 1] + .9 * noise(v, .8, 53, 3)) * (1 - shelf)
     leaf = step(.7, .95, n[:, 1] + .3 * noise(v, .5, 54, 3)) * .60 * (1 - shelf)
     c = np.stack([.30 + .70 * nooks(f, v, n, .4, 4), moss, leaf, 0 * moss + .02], 1)
     ca, sa = np.cos(turn), np.sin(turn)

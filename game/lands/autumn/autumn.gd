@@ -53,8 +53,8 @@ func _ready() -> void:
 func hour(now: Dictionary) -> void:
 	land.mat("veil").set_shader_parameter("thick", now.veil)
 	if now.stars < 0.5:                                      # a low sun is gold and not white
-		var s: Vector3 = now.sun / maxf(now.sun.x, 0.001)
-		land.sky.set_shader_parameter("disc", s.lerp(Vector3.ONE, 0.30) * minf(now.sun.length(), 1.0))
+		var low := smoothstep(1.35, 0.75, now.sun.y / maxf(now.sun.x, 0.001) * 1.5)
+		land.sky.set_shader_parameter("disc", Vector3(1.0, 0.95, 0.80).lerp(Vector3(1.0, 0.80, 0.62), low) * minf(now.sun.length(), 1.0) * 1.12)
 
 
 func _process(dt: float) -> void:
