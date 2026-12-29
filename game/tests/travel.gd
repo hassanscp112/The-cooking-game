@@ -194,7 +194,7 @@ func pot_away() -> void:
 	await click(to)
 	check("the pot is in both hands", has(t.pot) and f.other().held == t.pot and t.pot.where == "", how())
 	await secs(0.3)
-	await go_to(-3.05, -0.15, Vector3.INF, [Vector2(-2.3, -2.9)])
+	await go_to(-3.60, -0.15, Vector3.INF, [Vector2(-2.85, -2.9)])
 	await click(t.pot_at("cart") * Vector3(0, 0.35, 0), 0.7)
 	check("it hangs on the cart", t.pot.where == "cart" and f.hand().held == null, how())
 	await secs(0.3)
@@ -218,7 +218,7 @@ func poles_away() -> void:
 
 
 func wedge_away() -> void:
-	await go_to(-1.65, -1.55, t.wedge.global_position)
+	await go_to(-2.05, -1.55, t.wedge.global_position)
 	await click(t.wedge.global_transform * TravelWedge.HANDLE[1], 0.5)
 	check("I have the wedge", has(t.wedge) and t.wedge.where == "", how())
 	await secs(0.25)
@@ -227,7 +227,7 @@ func wedge_away() -> void:
 
 
 func harness_up() -> void:
-	await go_to(3.7, 1.75, Vector3.INF, [Vector2(-3.0, -1.0), Vector2(-3.0, 1.3), Vector2(1.0, 1.9)] if from_cart(c.head).z < 0.0 else [])
+	await go_to(4.25, 1.75, Vector3.INF, [Vector2(-3.6, -1.0), Vector2(-3.6, 1.3), Vector2(1.0, 1.9)] if from_cart(c.head).z < 0.0 else [])
 	var n := 0
 	while not t.ready_for_it() and n < 30 * fps():
 		n += 1
@@ -242,7 +242,7 @@ func harness_up() -> void:
 
 
 func get_on() -> void:
-	await go_to(2.5, 1.35, t.seat_at(0).origin)
+	await go_to(3.05, 1.45, t.seat_at(0).origin)
 	await click(t.seat_at(0).origin)
 	await secs(0.8)
 
@@ -255,7 +255,7 @@ func pack_up() -> void:
 
 
 func set_up() -> void:
-	await go_to(-1.9, -1.55, t.wedge.global_position, [Vector2(3.2, -1.9), Vector2(0, -1.9)])
+	await go_to(-2.2, -1.55, t.wedge.global_position, [Vector2(3.75, -1.9), Vector2(0, -1.9)])
 	await click(t.wedge.global_position, 0.5)
 	check("I have the wedge again", has(t.wedge), how())
 	await click(t.wedge_at("wheel").origin + Vector3.UP * 0.1, 0.6)
@@ -275,11 +275,11 @@ func poles_there() -> void:
 
 
 func pot_there() -> void:
-	await go_to(-3.05, -0.15, Vector3.INF, [Vector2(-2.3, -2.9)])
+	await go_to(-3.60, -0.15, Vector3.INF, [Vector2(-2.85, -2.9)])
 	await click(t.pot.global_transform * Vector3(0, 0.5, 0), 0.6)
 	check("I have the pot again", has(t.pot), how())
 	await secs(0.3)
-	await go_to(0.3, -4.3, Vector3.INF, [Vector2(-2.3, -2.9)])
+	await go_to(0.3, -4.3, Vector3.INF, [Vector2(-2.85, -2.9)])
 	await click(t.spot() + Vector3.UP * 0.75, 0.7)
 	check("it hangs on its chain", t.pot.where == "chain", how())
 

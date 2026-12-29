@@ -16,7 +16,7 @@ const TROT := 2.75               # and two
 const PUSH := 0.80               # how fast it gets faster at most, and slower
 const STOP := 1.5
 const EAGER := 2.4               # and how quickly it makes up its mind: nothing starts or stops with a jolt
-const HORSE := 4.05              # its middle is so far before the cart's
+const HORSE := OpenCart.HALF.x + 2.45              # its middle is so far before the cart's
 const CLEAR := 2.0               # and it needs so much of the way before that again
 const START := 2.6               # the cart's middle on its way in the beginning: there it stands as a kitchen
 const TELL := 0.12               # seconds between two pieces of news
@@ -25,12 +25,15 @@ const DOWN := 0.55               # seconds until you sit, like on a log
 const REACH := 2.7
 const SEATS := 4
 const LIES := Vector3(1.16, 0.95, -0.735)      # the bundle on its two hooks at the cooks' side: its feet, its top is to the back
-const POT := Vector3(-2.27, 0.835, 0)          # the hook for the pot, under the end of the back board: there its handle hangs
-const BENCH := 1.15                            # the board for two at the front
-const SEAT := [[Vector3(2.12, BENCH, -0.32), -90.0], [Vector3(2.12, BENCH, 0.32), -90.0], [Vector3(-0.45, 1.0, 0.42), 180.0], [Vector3(-1.15, 1.0, 0.42), 180.0]]
-const WEDGE := Vector3(-1.246, 0.0, -0.69)     # under the wheel
-const PEG := Vector3(-1.50, 0.86, -0.655)      # and where its handle hangs on the road
-const COMES := [Vector3(-6.2, 0, 1.9), Vector3(1.2, 0, 2.3), Vector3(4.9, 0, 2.3)]      # how the horse walks round the cart until it is before the shafts
+const POT := Vector3(-OpenCart.HALF.x - 0.67, 0.835, 0)          # the hook for the pot, under the end of the back board: there its handle hangs
+const BENCH := 1.15                            # so high is the driver's board at the front,
+const BENCH_X := OpenCart.HALF.x + 0.52        # and there it is
+## The driver in the middle, behind the horse. All others on the side of the bed, their legs over its edge (Hassan, 2026-12-29: "the player driver to be in the
+## middle when he drives, and the others sit like the green guy")
+const SEAT := [[Vector3(BENCH_X, BENCH, 0.0), -90.0], [Vector3(0.64, 1.0, 0.42), 180.0], [Vector3(0.0, 1.0, 0.42), 180.0], [Vector3(-0.64, 1.0, 0.42), 180.0]]      # between the wheels
+const WEDGE := Vector3(-OpenCart.AXLES - 0.266, 0.0, -0.69)     # under the wheel
+const PEG := Vector3(0.10 - OpenCart.HALF.x, 0.86, -0.655)      # and where its handle hangs on the road
+const COMES := [Vector3(-OpenCart.HALF.x - 4.6, 0, 1.9), Vector3(1.2, 0, 2.3), Vector3(OpenCart.HALF.x + 3.3, 0, 2.3)]      # how the horse walks round the cart until it is before the shafts
 const BACK := 1.95               # so far before them it turns round, and then it steps back in between
 const STEPS_BACK := 0.62         # metres a second
 
@@ -147,10 +150,10 @@ func _mine_or_new(kind: String, number: int) -> Item:
 func _build_bench() -> void:
 	_bench = Node3D.new()
 	_bench.name = "Bench"
-	wood.box(_bench, Vector3(0.36, 0.04, 1.26), Vector3(2.12, BENCH - 0.02, 0), 0.95)
+	wood.box(_bench, Vector3(0.36, 0.04, 1.26), Vector3(BENCH_X, BENCH - 0.02, 0), 0.95)
 	for z: float in [-0.44, 0.44]:
-		wood.box(_bench, Vector3(1.10, 0.07, 0.06), Vector3(1.75, OpenCart.TOP - 0.095, z), 0.60)
-		for x: float in [2.02, 2.22]:
+		wood.box(_bench, Vector3(1.10, 0.07, 0.06), Vector3(BENCH_X - 0.37, OpenCart.TOP - 0.095, z), 0.60)
+		for x: float in [BENCH_X - 0.10, BENCH_X + 0.10]:
 			wood.box(_bench, Vector3(0.05, BENCH - OpenCart.TOP + 0.04, 0.05), Vector3(x, (BENCH + OpenCart.TOP) * 0.5 - 0.05, z), 0.62)
 	var b := StaticBody3D.new()
 	b.collision_layer = 1
@@ -158,7 +161,7 @@ func _build_bench() -> void:
 	var bs := CollisionShape3D.new()
 	bs.shape = BoxShape3D.new()
 	bs.shape.size = Vector3(0.36, 0.06, 1.26)
-	bs.position = Vector3(2.12, BENCH - 0.03, 0)
+	bs.position = Vector3(BENCH_X, BENCH - 0.03, 0)
 	b.add_child(bs)
 	_bench.add_child(b)
 	cart.add_child(_bench)
@@ -349,7 +352,7 @@ func _call_horse(come: bool) -> void:
 		var at := Places.at("horse")
 		var back := COMES.duplicate()
 		back.reverse()
-		horse.walk(([Vector3(5.6, 0, -0.17), Vector3(6.1, 0, 0.9)] if in_front else []) + back + [at.origin], at.basis.get_euler().y)
+		horse.walk(([Vector3(OpenCart.HALF.x + 4.0, 0, -0.17), Vector3(OpenCart.HALF.x + 4.5, 0, 0.9)] if in_front else []) + back + [at.origin], at.basis.get_euler().y)
 	_calls = 1 if come else -1
 
 
@@ -703,11 +706,11 @@ func _do_rein(who: int, to: int) -> void:
 	if to > gait:
 		_flick = 1.0
 		harness.flick = 0.0
-		Sfx.play("snap", _pose * Vector3(2.4, 1.2, 0), 0.5, 0.8)
+		Sfx.play("snap", _pose * Vector3(BENCH_X + 0.3, 1.2, 0), 0.5, 0.8)
 		if horse and to == 1:
 			horse.nod()
 	elif to < gait and who:
-		Sfx.play("leather", _pose * Vector3(1.4, 1.1, 0), 0.6)
+		Sfx.play("leather", _pose * Vector3(BENCH_X, 1.1, 0), 0.6)
 	gait = to
 
 
@@ -775,7 +778,7 @@ func _do_reins(_who: int, back: bool) -> void:
 	coil_of = 0
 	if back:
 		Sfx.play("whoosh", horse.global_position + Vector3.UP * 1.3, 0.35, 1.5)
-		Sfx.play("leather", _pose * Vector3(2.2, 1.2, 0), 0.6)
+		Sfx.play("leather", _pose * Vector3(BENCH_X, 1.2, 0), 0.6)
 
 
 func _may_open(_who: int, much: float) -> bool:
@@ -888,7 +891,7 @@ func rein_end(side: float) -> Vector3:
 
 ## on the bench, seen from the cart
 static func rein_lies(side: float) -> Vector3:
-	return Vector3(2.20, BENCH + 0.02, SEAT[0][0].z + 0.13 * side)
+	return Vector3(BENCH_X + 0.08, BENCH + 0.02, 0.13 * side)
 
 
 ## nobody walks through it, and as it comes it pushes you aside
@@ -897,14 +900,14 @@ func _stand_in_the_way() -> void:
 		kitchen.blocks.erase(b)
 	_blocks.clear()
 	if not home():
-		for x: float in [-2.0, -1.15, -0.4, 0.4, 1.15]:
-			_block(_pose * Vector3(x, 0, 0), 0.80 if x > -1.5 else 0.5)
+		for x: float in [-OpenCart.HALF.x - 0.4, -1.65, -0.83, 0.0, 0.83, 1.65]:
+			_block(_pose * Vector3(x, 0, 0), 0.80 if x > -OpenCart.HALF.x else 0.5)
 	if harnessed():
 		for x: float in [-0.55, 0.05, 0.60]:
 			_block(horse.global_transform * Vector3(0, 0, x), 0.46)
 	else:                                                     # the bench at the front
 		for z: float in [-0.42, 0.0, 0.42]:
-			_block(_pose * Vector3(2.12, 0, z), 0.42)
+			_block(_pose * Vector3(BENCH_X, 0, z), 0.42)
 	if poles.where == "stand" and poles.open > 0.9 and not home():
 		for i in 3:
 			_block(poles.global_transform * (poles._legs[i].position), 0.16)
@@ -943,7 +946,7 @@ func is_cart(what: Object) -> bool:
 ## the free seat nearest to this place, or -1
 func seat_near(p: Vector3, who := 0) -> int:
 	var best := -1
-	var least := 0.62
+	var least := 0.72
 	for i in SEATS:
 		if seats.values().has(i) and seats.get(who, -1) != i:
 			continue
@@ -966,7 +969,7 @@ func seat_place(who: int) -> Transform3D:
 
 
 func _may_sit(who: int, i: int) -> bool:
-	return i >= 0 and i < SEATS and (i < 2 or poles.where != "stand") and not seats.values().has(i) and kitchen.cooks.has(who)
+	return i >= 0 and i < SEATS and (i == 0 or poles.where != "stand") and not seats.values().has(i) and kitchen.cooks.has(who)
 
 
 func _do_sit(who: int, i: int) -> void:
@@ -1010,7 +1013,8 @@ func _do_hop(who: int) -> void:
 	c.on_log = {}
 	if c.local:                                                # down beside it, and the eyes come from where they are
 		var was := c.head
-		var p := at.origin + (cart.global_basis.z * signf(SEAT[i][0].z) * 0.92 if i < 2 else cart.global_basis.z * 0.85)
+		var side := 1.0 if i > 0 or (c.facing() * Vector3.FORWARD).dot(cart.global_basis.z) > -0.1 else -1.0      # the driver to where they look, so on either side of the horse
+		var p := at.origin + cart.global_basis.z * side * (0.85 if i > 0 else 1.05)
 		c.place = kitchen.room_for(c.place, Vector2(p.x, p.z), Clearing.high(Vector2(p.x, p.z)))
 		c.stride.feet = Clearing.high(c.place)
 		c.stride.standing = true
@@ -1067,7 +1071,7 @@ func _look_after(dt: float) -> void:
 		n.t += dt
 		if n.t > DOWN * 0.8 and not n.knocked:
 			n.knocked = true
-			_tilt.speed += Vector2(0.10 if seats[who] > 1 else -0.10, 0.10 * signf(SEAT[seats[who]][0].z))
+			_tilt.speed += Vector2(0.03 if seats[who] > 0 else -0.10, 0.10 * signf(SEAT[seats[who]][0].z))
 			Sfx.play("wood", c.head + Vector3.DOWN * 0.8, 0.6, 0.8)
 			Sfx.play("creak", c.head + Vector3.DOWN * 0.8, 0.35)
 		if c.local and not c.gets_out.is_valid() and n.t > DOWN and (kitchen.flat == null or kitchen.flat.walk.length() < 0.3):
