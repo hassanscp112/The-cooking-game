@@ -144,6 +144,7 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 39600 to 39699 | the coin jar, bundles by the road and what comes out of them |
 | 39700 to 39799 | cruets, bowls, jars and sacks of the pantry |
 | 39801, 39802 | the big pot and its ladle |
+| 39803, 39804 | the pot over the camp fire and the bucket for its water |
 | 39810, 39811 | crock and ladle of the pizza shelf |
 | 39820 to 39829 | what travels: poles and wedge, see `travel/README.md` |
 | 39850, 39851 | the oven's peel and its door |

@@ -106,6 +106,9 @@ func _meal() -> void:
 		var room := cut.filter(func(o: Variant) -> bool: return is_instance_valid(o)).map(func(o: Item) -> float: return o.global_position.distance_to(tray.global_transform * q)).min() as float
 		if edge == Vector3.ZERO or room > edge.y:
 			edge = Vector3(q.x, room, q.z)
+	await look(tray.global_transform * Vector3(0, 0.02, -0.13))
+	await wait(0.4)
+	check("at its side by the board you still mean the tray", f.over == tray or f.over is Food, f.over)
 	await press(tray.global_transform * Vector3(edge.x, 0.02, edge.z), 1.6)
 	check("the tray lies on the left hand", c.hands[1].held == tray and tray.holders.size() == 1, [c.hands[0].held, c.hands[1].held])
 	t = await walk_to(Vector2(1.6, -4.4)) + await walk_to(Vector2(0.05, -4.72))
