@@ -57,13 +57,13 @@ func _basics() -> void:
 	for kind: String in ["knife", "long_knife", "cleaver", "board", "salt_cellar", "ladle", "bowl", "tasting_spoon", "pot", "carrot"]:
 		var here: Array = k.of(kind).filter(func(o: Item) -> bool: return k.table_at(Vector2(o.global_position.x, o.global_position.z)).spot == "" and o.global_position.y > 0.99 and o.global_position.y < 1.4)
 		check("on the cart: " + kind, here.size() > 0, here.size())
-	var carrot: Item = k.of("carrot").filter(func(o: Item) -> bool: return absf(o.global_position.z) < 0.5)[0]
+	var carrot: Item = k.of("carrot").filter(func(o: Item) -> bool: return absf(o.global_position.z) < Kitchen.TABLE.y)[0]
 	c.place = Vector2(0.45, -Kitchen.TABLE.y - 0.40)
 	await wait(0.3)
 	await press((k.get_node("Tools") as ToolRest).tool_of("knife", carrot.global_position).global_position, 0.9)
 	check("the cart's knife is in the hand", f.hand().held != null and f.hand().held.kind == "knife", f.hand().held)
 	await _slice(carrot)
-	var cut := k.items.filter(func(o: Item) -> bool: return o is Food and o.id >= 7000 and o.kind == "carrot" and absf(o.global_position.z) < 0.5).size()
+	var cut := k.items.filter(func(o: Item) -> bool: return o is Food and o.id >= 7000 and o.kind == "carrot" and absf(o.global_position.z) < Kitchen.TABLE.y).size()
 	check("it cuts on the cart's board", cut >= 5, cut)
 	await press(ToolRest.stand * Vector3(-0.10, 0.04, -0.08), 1.0)
 	check("and goes back beside it", f.hand().held == null and k.of("knife").filter(func(o: Item) -> bool: return ToolRest.belongs(o)).all(func(o: Item) -> bool: return o.shelved), f.hand().held)
