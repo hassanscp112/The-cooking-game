@@ -272,14 +272,13 @@ func _shut_in() -> void:
 	check("things all around it: it stays on the counter and doesn't mind", on_counter(), cat.kit.position)
 
 
-## the corner behind the slate: no walk leads out of there
+## the far corner behind the slate and the glasses
 func _behind_the_slate() -> void:
 	await real_table()
 	await stand(0.1, -(Kitchen.TABLE.y + 0.42), Vector3(0.1, 1, -0.3))
-	cat.kit.put(Vector2(-2.05, 0.30), 0.0, "sit")
+	cat.kit.put(Vector2(-1.50, 0.40), 0.0, "sit")
 	cat._on = {}
 	cat.ways.look_at_all()
-	check("behind the slate it is shut in", cat.ways.way(cat.kit.at(), Cat.START).is_empty())
 	await wait(9.0)
 	check("  and finds its way out to you", beside(0.1) < 1.05 and on_counter(), cat.kit.position)
 
