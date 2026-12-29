@@ -591,7 +591,8 @@ func _find() -> Dictionary:
 		var i := _space().get_rest_info(s)
 		if i:
 			var o := instance_from_id(i.collider_id)
-			if o is Item and not (big and big.is_vessel() and i.point.y < cook.kitchen.rim_of(big)):
+			var beside: bool = big != null and o is Item and (o.card.has("tray") or o.card.has("two")) and o.inside != big and not (big.card.has("tray") and Heap.lies_on(o, big))      # a board next to the tray you point at is as big as that: you mean the tray
+			if o is Item and not beside and not (big and big.is_vessel() and i.point.y < cook.kitchen.rim_of(big)):
 				return {collider = o, position = i.point, normal = i.normal}
 	if big == null and hit and Journey.on:
 		var one := _journey_piece(hit.position)

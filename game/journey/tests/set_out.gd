@@ -59,6 +59,8 @@ func _sets_out() -> void:
 	var fell := k.items.filter(func(it: Item) -> bool: return it is Food and it.global_position.y < 0.6 and not it.shelved)
 	check("and no food lies on the ground", fell.is_empty(), fell.map(func(it: Item) -> Array: return [it.kind, it.id, it.global_position]))
 	check("nothing hangs where a table was", floating.is_empty(), floating.map(func(it: Item) -> Array: return [it.kind, it.id, it.global_position]))
+	var fallen: Array = k.items.filter(func(it: Item) -> bool: return it.kind in ["lamb", "tail_fat", "meat", "carrot", "onion", "mushroom"] and not it.shelved and it.global_position.y < 0.6)
+	check("no food lies on the ground", fallen.is_empty(), fallen.map(func(it: Item) -> Array: return [it.kind, it.id, it.global_position]))
 	for it in k.items:
 		if it.id < 40000 and it.global_position.y > 0.9 and k.table_at(Vector2(it.global_position.x, it.global_position.z)) and not it is Haul:
 			for q: Pantry.Crate in (k.get_node("Pantry") as Pantry).crates:
