@@ -107,6 +107,8 @@ static func parts() -> Dictionary:
 				if off.call(i) < off.call(win):
 					win = i
 			_made[what[1]][win] = Pieces.moved(m, leg(win, 1.0).affine_inverse() * turned)
+	for i in 3:
+		_made.legs[i] = Pieces.closed(_made.legs[i], -0.07)
 	_made.knot = Pieces.moved(get_.call("Lashing"), Transform3D(Basis(), Vector3(0, -high_at(1.0), 0)) * turned)
 	_made.heaps = Pieces.moved(get_.call("Heaps"), turned)
 	_made.bundle = whole(0.0)

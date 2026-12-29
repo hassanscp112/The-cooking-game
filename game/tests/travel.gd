@@ -601,19 +601,37 @@ func pack_horse() -> void:
 	roll(false)
 
 
+## through the village's bridge with the reins in the hands and a friend beside
 func ride() -> void:
-	_packed(28.0)
+	var o := k.add_cook(70, 1, "")
+	o.place = c.place
+	t._do_sit(70, 1)
+	_packed(t.way.long * 0.42)
 	await _on_seat(0)
 	t.gait = 2
 	t.v = Travel.TROT
+	o.yaw = t.seat_at(1).basis.get_euler().y
 	await secs(1.2)                                          # until the hands have the reins
 	roll(true)
-	await secs(4.0)
-	await see(c.head + t.cart.global_basis.x * 3.0 + t.cart.global_basis.z * 4.0, 1.2)
-	await secs(1.5)
-	await see(c.head + t.cart.global_basis.x * 4.0 + Vector3.DOWN * 0.6, 1.2)
+	await secs(6.0)
+	await turn(-0.95, -0.06, 0.8)
+	await secs(1.4)
+	await turn(0.95, 0.06, 0.8)
 	await secs(3.0)
 	roll(false)
+	k.drop_cook(70)
+
+
+## turns the head so far, whatever the cart does meanwhile
+func turn(yaw: float, pitch: float, s: float) -> void:
+	var n := int(s * fps())
+	var was := 0.0
+	for i in n:
+		var e := smoothstep(0.0, 1.0, (i + 1.0) / n)
+		c.yaw += yaw * (e - was)
+		c.pitch += pitch * (e - was)
+		was = e
+		await get_tree().process_frame
 
 
 ## the last metres, then the kitchen is set up on the meadow
@@ -717,6 +735,11 @@ func pictures() -> void:
 	await _snap(dir + "/poles1.png", Vector3(-1.75, 1.15, -1.45), Vector3(-1.25, 0.85, -0.8))
 	await _snap(dir + "/poles2.png", Vector3(0.4, 1.7, -2.6), Vector3(-0.3, 0.8, -0.7))
 	await _snap(dir + "/poles3.png", Vector3(-1.35, 1.6, -1.15), Vector3(-1.2, 0.85, -0.85))
+	await _snap(dir + "/feet_front.png", Vector3(2.0, 1.4, -1.7), Vector3(1.2, 0.9, -0.7))
+	t.poles.lay("cart", 1.0)                                 # and the other way round
+	await secs(0.4)
+	await _snap(dir + "/feet_back.png", Vector3(-1.9, 1.3, -1.6), Vector3(-1.1, 0.88, -0.75))
+	t.poles.lay("cart", 0.0)
 	for n in 4:
 		k.add_cook(70 + n, n + 1, "")
 		k.cooks[70 + n].place = c.place
