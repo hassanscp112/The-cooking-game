@@ -33,6 +33,7 @@ vec3 air_light(vec3 at) {
 /// what that light looks like on something. An eye gets used to the dark: what one sees falls off much more slowly than the light itself
 vec3 lit(vec3 got, vec3 face) {
 	vec3 g = pow(max(got, vec3(0.0)), vec3(0.76, 0.86, 0.72)) * much_of;
+	g /= vec3(1.0) + g * vec3(0.48, 0.25, 0.30);               // and in the open it does not get brighter than bright
 	vec3 s = mix(sky_down, sky_up, face.y * 0.25 + 0.75) * g.x;
 	return least + mine_glow + s + sun_light * vec3(1.04, 0.98, 0.86) * g.z * 0.62 + lamp_light * g.y;
 }

@@ -1,7 +1,7 @@
 extends RefCounted
 ## How the friendly caves are painted and lit. What each word means: game/lands/README.md. The rock, the water and what grows inside have shaders of their own (lands/caves/).
 
-const STONE := {which = [0, 1, 2, 3, 4, 10], tint = [Vector3(1.14, 1.16, 1.15), Vector3(1.14, 1.13, 1.08), Vector3(0.72, 0.84, 0.52), Vector3(1.08, 1.06, 1.00), Vector3(1.05, 1.05, 1.0), Vector3(1.22, 1.17, 1.06)]}
+const STONE := {which = [0, 1, 2, 3, 4, 10], tint = [Vector3(1.14, 1.16, 1.15), Vector3(1.14, 1.13, 1.08), Vector3(1.05, 1.10, 0.80), Vector3(1.05, 1.03, 0.97), Vector3(1.05, 1.05, 1.0), Vector3(1.22, 1.17, 1.06)]}
 const LOOK := {
 	tiles = "res://assets/lands/caves/tiles.png",
 	light = Vector2(1.0, 1.35),
@@ -19,6 +19,7 @@ const LOOK := {
 		pool = {shader = "res://lands/caves/pool.gdshader"},
 		basin = {shader = "res://lands/caves/pool.gdshader", takes = 0.0},
 		hung = {shader = "res://lands/caves/held.gdshader", mirrored = true, which = [1, 1, 0], tint = [Vector3(1.14, 1.13, 1.08), 1.0, Vector3(1.14, 1.16, 1.15)], runs = 1.0, glows = 0.8},
+		straw = {shader = "res://lands/caves/straw.gdshader", which = [1, 1, 0], tint = [Vector3(1.25, 1.23, 1.16), 1.0, Vector3(1.14, 1.16, 1.15)], runs = 1.0, glows = 0.8},
 		drape = {shader = "res://lands/caves/drape.gdshader", mirrored = true, which = [1], tint = [Vector3(1.14, 1.13, 1.08)]},
 		stone = {shader = "res://lands/caves/held.gdshader", which = [0, 2, 0], tint = [Vector3(1.10, 1.12, 1.10), Vector3(0.72, 0.84, 0.52), 1.0]},
 		clay = {shader = "res://lands/caves/held.gdshader", which = [8, 0, 0], tint = [Vector3(1.45, 1.30, 1.15), 1.0, 1.0]},

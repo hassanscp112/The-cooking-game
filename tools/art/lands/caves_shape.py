@@ -68,7 +68,7 @@ def plan():
     line = lambda a, b: WAY[(np.abs(np.linalg.norm(WAY - np.asarray(a, float), axis=1)).argmin()):(np.abs(np.linalg.norm(WAY - np.asarray(b, float), axis=1)).argmin()) + 1]
     out = lambda m, to, far: m + to * far
     porch = k.egg((66, 45), (16, 11.5), .73, 1.4, 21)
-    mouth = k.pipe(np.array([(66., 46.), EAST - TO_EAST * 4, EAST + TO_EAST * 9]), (9.5, 8.6, 9.2, 11.5), .9, 22)
+    mouth = k.pipe(np.array([(66., 46.), EAST - TO_EAST * 4, EAST + TO_EAST * 9]), (9.5, 8.0, 9.4, 12.5), 2.6, 22, 7.)
     k.room('porch', np.maximum(porch, mouth), 10.8, 9., 2.2)
     k.room('bend', k.pipe(line((62, 42), (34, 11)), (6., 4.6, 4.4, 5.6, 4.7, 6.), 1.0, 23, 7.), 7.2, 4.6, 2.4)
     k.room('nook', k.egg((52, 21), (6.5, 5.), .3, .9, 24, 6.), 5.4, 4., 2.2)      # a pocket in the bend
@@ -76,7 +76,9 @@ def plan():
     k.room('hall', hall, 21.4, 19., 1.85)
     k.room('columns', k.pipe(line((-28, 5), (-60, 32)), (6.5, 6.4, 7.2, 7.0, 6.), 1.2, 28, 8.), 8.6, 6.2, 2.4)
     k.room('still', k.egg(STILL, (23, 16.5), .12, 1.8, 29), 10.6, 13., 2.)
-    k.room('out', np.maximum(k.pipe(line((-80, 37), (-108, 44)), (6., 5., 5.2, 6.4), 1.0, 30, 7.), k.pipe(np.array([WEST - TO_WEST * 8, WEST, WEST + TO_WEST * 9]), (6., 8.2, 11.), .8, 31)), 8.4, 6.2, 2.2)
+    k.room('out', np.maximum(k.pipe(line((-80, 37), (-108, 44)), (6., 5., 5.2, 6.4), 1.0, 30, 7.), k.pipe(np.array([WEST - TO_WEST * 8, WEST, WEST + TO_WEST * 9]), (6., 7.6, 11.), 2.2, 31, 6.)), 8.4, 6.2, 2.2)
+    low = step(14, 11, k.roof)                                 # the smaller rooms: no arch as if drawn with a compass
+    k.roof = np.where(k.roof > 0, np.maximum(k.roof * (1 + low * (.34 * noise(p, 7.5, 37, 3) + .10 * noise(p, 2.6, 38, 2))), np.minimum(k.roof, np.where(walk < 3, 5.2, 0))), k.roof)
     uneven = noise(p, 19, 36, 3)
     k.roof = k.roof - np.maximum(k.roof - 9, 0) * .42 * step(-.25, .45, uneven) * step(.8, 1.5, np.min([np.linalg.norm(p - c, axis=-1) / (a + 3) for c, a, b, _ in HOLES], axis=0))
     # ---------------------------------------------------- the floor
@@ -173,7 +175,7 @@ def build(high, cell=.42):
     beds = noise(warp * [.16, 1, .16], 2.7, 89, 2, .5, kind='lump')      # the old layers of the sea floor it was once: ledges all round
     thinbeds = noise(warp * [.2, 1, .2], .95, 98, 2, .5)
     cut = noise(q + 1.5 * noise(q, 9, 86, 2)[:, None], 3.6, 87, 3, .55, kind='crest')      # the raw hill outside: torn
-    g = np.where(inner, calm * (1.5 * (lump - .1) * (1 - .5 * lime) + .42 * small * (1 - .7 * lime) + .55 * (.35 - run) * lime + 1.9 * bells + (1 - .8 * lime) * (.75 * (beds - .15) + .30 * thinbeds)), -1.5 * (cut - .45) + .5 * small - .5 * (lump - .1))
+    g = np.where(inner, calm * (1.5 * (lump - .1) * (1 - .5 * lime) + .42 * small * (1 - .7 * lime) + .55 * (.35 - run) * lime + 1.9 * bells + (1 - .8 * lime) * (1.15 * (beds - .15) + .42 * thinbeds)), -1.5 * (cut - .45) + .5 * small - .5 * (lump - .1))
     g = g * step(2.6, 1.4, np.abs(f[m]))
     low = walk < 2.7
     g = np.where(low & (up < 4.2) & inner, np.maximum(g, -.1), g)      # nothing grows into the way

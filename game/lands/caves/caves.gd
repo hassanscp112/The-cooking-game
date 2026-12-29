@@ -16,6 +16,19 @@ func _init(l: Land) -> void:
 	land = l
 
 
+func hour(now: Dictionary) -> void:                          # which of the eight hours it is, for light_at
+	var way: float = Hours.way(land._hour)
+	var i := 0
+	while i < 6 and Land.STEPS[i + 1] < way:
+		i += 1
+	var f := clampf(inverse_lerp(Land.STEPS[i], Land.STEPS[i + 1], way), 0.0, 1.0)
+	var w := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	w[i] = 1.0 - f
+	w[i + 1] = f
+	now.hours_a = Vector4(w[0], w[1], w[2], w[3])
+	now.hours_b = Vector4(w[4], w[5], w[6], w[7])
+
+
 func _ready() -> void:
 	told = JSON.parse_string(FileAccess.get_file_as_string(land.path("places.json")))
 	for k: String in ["pool", "flame", "worms", "beam", "falls", "motes"]:
@@ -216,14 +229,81 @@ func part_at(p: Vector3) -> int:
 	return 8 if Vector2(p.x + 4.0, p.z + 20.0).length() < 60.0 and p.y > 14.0 else 9
 
 
-func _process(_dt: float) -> void:
+# ------------------------------------------------------------ the light on what moves in here
+var _air := {}                                               # the three grids as lists of pictures
+var _in := 0.0                                               # 0 out in the open, 1 inside
+var _got := Vector3.ZERO
+var _sunny := 0.0
+
+
+## sky, lamps and sun by way of the walls at a place, as roots
+func light_at(p: Vector3) -> Vector3:
+	if _air.is_empty():
+		for k: String in GRIDS:
+			_air[k] = (load(land.path(k + ".png")) as Texture3D).get_data()
+	var g: Dictionary = told.grid
+	var q := (p - Vector3(g.lo[0], g.lo[1], g.lo[2])) / float(g.cell)
+	var i := Vector3i(clampi(roundi(q.x), 0, int(g.n[0]) - 1), clampi(roundi(q.y), 0, int(g.n[1]) - 1), clampi(roundi(q.z), 0, int(g.n[2]) - 1))
+	var c: Array = GRIDS.map(func(k: String) -> Color: return (_air[k][i.y] as Image).get_pixel(i.x, i.z))
+	var a: Vector4 = land.now.hours_a
+	var b: Vector4 = land.now.hours_b
+	return Vector3(c[0].r, c[0].g, c[1].r * a.x + c[1].g * a.y + c[1].b * a.z + c[1].a * a.w + c[2].r * b.x + c[2].g * b.y + c[2].b * b.z + c[2].a * b.w)
+
+
+## does the sun fall through a hole in the roof or through a mouth onto this place? 0 or 1
+func sun_at(p: Vector3) -> float:
+	var to: Vector3 = land.now.to
+	var h: Array = told.holes.at
+	if to.y > 0.06:
+		var q := p + to * ((float(told.holes.high[0]) - p.y) / to.y)
+		for t: Array in told.holes.them:
+			var d := Vector2(q.x - t[0], q.z - t[1]).rotated(-t[4])
+			if Vector2(d.x / t[2], d.y / t[3]).length() < 1.0:
+				return 1.0
+	for g: Array in told.gates.at:
+		var out := Vector2(g[2], g[3])
+		var along := Vector2(p.x - g[0], p.z - g[1]).dot(out)
+		var ds := Vector2(to.x, to.z).dot(out)
+		if along < 0.0 and ds > 0.03 and to.y > 0.0:
+			var q := p - to * (along / ds)
+			if absf(Vector2(q.x - g[0], q.z - g[1]).dot(Vector2(-out.y, out.x))) < 6.5 and q.y < 7.5 and along > -26.0:
+				return 1.0
+	return 0.0
+
+
+func _light_movers(eye: Vector3, ahead: Vector3, inside: bool, dt: float) -> void:
+	var p := eye + ahead * 3.5
+	var f := minf(dt * 3.0, 1.0) if _in >= 0.0 else 1.0
+	_in = lerpf(_in, 1.0 if inside else 0.0, f)
+	if inside:
+		_got = _got.lerp(light_at(p), f)
+		_sunny = lerpf(_sunny, sun_at(p + Vector3(0, -0.6, 0)), f)
+	var now := land.now
+	var g := Vector3(pow(_got.x, 0.76) * 2.1, pow(_got.y, 0.86) * 1.15, pow(_got.z, 0.72) * 1.5)      # the same as lit() in cave_light.gdshaderinc
+	g = Vector3(g.x / (1.0 + g.x * 0.48), g.y / (1.0 + g.y * 0.25), g.z / (1.0 + g.z * 0.30))
+	var here: Vector3 = Vector3(0.105, 0.100, 0.104) + (now.up * 0.65 + now.down * 0.35) * g.x + now.sun * Vector3(1.04, 0.98, 0.86) * g.z * 0.62 + Vector3(1.12, 0.84, 0.54) * g.y
+	var open: Vector3 = now.up * 0.65 + now.down * 0.35
+	var amb: Vector3 = open.lerp(here, _in)
+	var most := maxf(amb.x, maxf(amb.y, amb.z))
+	land.air.ambient_light_color = Color(amb.x / most, amb.y / most, amb.z / most)
+	land.air.ambient_light_energy = most * now.near
+	var s: Vector3 = now.sun
+	land.high.light_energy = maxf(maxf(s.x, s.y), maxf(s.z, 0.001)) * now.near_sun * lerpf(1.0, _sunny, _in)
+
+
+func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
+	_light_movers(cam.global_position, -cam.global_basis.z, _here >= 0 and _here < 6, dt)
 	var here := part_at(cam.global_position)
 	if here == _here:
 		return
+	if _here < 0:
+		_in = 1.0 if here < 6 else 0.0
 	_here = here
+	for m in _mine:                                          # the glow-worms' own light in the still hall
+		m.set_shader_parameter("mine_glow", Vector3(0.010, 0.060, 0.056) if here == 4 else Vector3.ZERO)
 	var sees: Array = told.sees[here].map(func(v: float) -> int: return int(v)) if here < 9 else [6, 7, 8]
 	if here > 5:                                             # who stands outside sees round the hill, too
 		for i: int in [6, 7, 8]:

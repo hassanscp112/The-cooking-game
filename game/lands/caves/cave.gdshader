@@ -103,7 +103,7 @@ void fragment() {
 			float d = deep * (1.0 + 1.0 / max(-look.y, 0.16)) * 0.62;
 			vec3 through = exp(-clear * d);
 			vec3 glow = water_glow * (lit(vec3(COLOR.rg, bounced), vec3(0.0, 1.0, 0.0)) + sun_light * direct * 0.35);
-			col = col * light * through + glow * (1.0 - exp(-d * 0.13));
+			col = col * light * through + glow * (1.0 - exp(-d * 0.095));
 			light = vec3(1.0);
 			direct = 0.0;
 		} else {

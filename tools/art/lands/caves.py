@@ -20,8 +20,8 @@ from landkit import CELL_FAR, CELL_NEAR, FAR, N, NEAR, at, join_tables, noise, r
 
 T = time.time()
 TILES = {
-    'wall': ('rock_boulder_dry', .50, 1.12, (1.03, 1., .93), None, .7),
-    'lime': ('Snow006', .15, .86, (1.05, .98, .86), None, .9),
+    'wall': ('rock_boulder_dry', .38, 1.16, (1.0, 1., .97), None, .7),
+    'lime': ('Snow006', .10, .95, (1.03, 1., .93), None, .9),
     'moss': ('rocky_terrain_02', .80, .95, (.90, 1.06, .74), None, .6),
     'gravel': ('stadium_limestone_gravel_floor', .50, 1.08, (1.03, 1., .93), None, .6),
     'silt': ('sand_01', .45, 1.02, (1.02, 1., .92), None, .7),

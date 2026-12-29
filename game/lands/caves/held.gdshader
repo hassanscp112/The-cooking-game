@@ -61,7 +61,7 @@ void fragment() {
 	float under = level - at.y;
 	if (under > 0.0) {
 		float d = under * (1.0 + 1.0 / max(-look.y, 0.16)) * 0.62;
-		col = col * light * exp(-vec3(0.26, 0.050, 0.060) * d) + vec3(0.045, 0.300, 0.310) * light * (1.0 - exp(-d * 0.13));
+		col = col * light * exp(-vec3(0.26, 0.050, 0.060) * d) + vec3(0.045, 0.300, 0.310) * light * (1.0 - exp(-d * 0.095));
 		light = vec3(1.0);
 	}
 	ALBEDO = cave_air(col * light, at, eye, got.x);

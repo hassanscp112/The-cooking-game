@@ -50,7 +50,7 @@ def flat(m, lo, cell, y):
             i = len(v)
             x0, x1, z0, z1 = lo[0] + a * cell, lo[0] + b * cell, lo[1] + j * cell, lo[1] + (j + 1) * cell
             v += [(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)]
-            t += [(i, i + 1, i + 2), (i, i + 2, i + 3)]
+            t += [(i, i + 2, i + 1), (i, i + 3, i + 2)]
     return np.array(v, float), np.array(t)
 
 
@@ -233,7 +233,7 @@ def straws(land, name, seed, many, sides):
         n.append(m)
     v, n, t = map(np.concatenate, (v, n, t))
     c = np.column_stack([np.ones(len(v)), step(.1, -1., v[:, 1]), 0 * v[:, 0], np.ones(len(v))])
-    land.shape(name, v, n, t, 'hung', c, kind=True)
+    land.shape(name, v, n, t, 'straw', c, kind=True)
 
 
 def cone(seed, sides):
@@ -255,11 +255,11 @@ def stump(seed):
     g = np.random.default_rng(seed)
     plates, y, w, c = [], -.3, 1.30, np.zeros(2)
     for i in range(g.integers(5, 7)):
-        h = g.uniform(.10, .24) + (.3 if i == 0 else 0)
+        h = g.uniform(.07, .15) + (.3 if i == 0 else 0)
         plates.append((c.copy(), w, y, y + h, i))
         y += h * .92
-        c = c + g.normal(0, .10, 2)
-        w *= g.uniform(.74, .88)
+        c = c + g.normal(0, .16, 2)
+        w *= g.uniform(.66, .90)
 
     def f(p):
         o = np.full(p.shape[:-1], 9.)
@@ -268,7 +268,7 @@ def stump(seed):
             r = np.hypot(q[..., 0], q[..., 1]) * np.array([.82, 1., 1.18])[seed % 3] ** np.where(np.abs(q[..., 0]) > 0, 1, 1)
             a = np.arctan2(q[..., 1], q[..., 0])
             round_ = np.stack([np.cos(a) * 1.4, np.sin(a) * 1.4 + i * 3, 0 * a + seed], -1)
-            edge = w * (1 + .20 * noise(round_, 1.1, seed, 2) + .05 * np.abs(np.sin(a * 9 + i)))
+            edge = w * (1 + .42 * noise(round_, 1.1, seed, 2) + .05 * np.abs(np.sin(a * 9 + i)))
             k = np.clip((y1 - p[..., 1]) / (y1 - y0), 0, 1)
             side = r - edge + .30 * (y1 - y0) * k ** 2 + .05 * (1 - k)      # its rim hangs over a little
             top = p[..., 1] - y1 + .05 * noise(p, .5, seed + i, 2) - .02

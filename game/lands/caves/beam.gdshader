@@ -7,7 +7,7 @@ render_mode unshaded, blend_add, cull_front, depth_draw_never, depth_test_disabl
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec3 lo;
 uniform vec3 hi;
-uniform float thick = 0.030;
+uniform float thick = 0.024;
 varying vec3 at;
 
 void vertex() {
@@ -37,10 +37,10 @@ void fragment() {
 	for (int i = 0; i < MANY; i++) {
 		vec3 q = eye + look * t;
 		float dust = 0.55 + 0.9 * textureLod(drifting, q.xz * 0.035 + vec2(q.y * 0.03, TIME * 0.006), 0.0).r;
-		sum += sun_in(q) * dust * (0.45 + 0.55 * smoothstep(0.0, 22.0, q.y));
+		sum += sun_in(q) * dust * (0.45 + 0.55 * smoothstep(0.0, 14.0, q.y)) * smoothstep(26.0, 19.0, q.y);
 		t += gap;
 	}
 	float much = 1.0 - exp(-sum * gap * thick);
-	much *= 0.75 + 0.9 * pow(max(dot(look, sun_to), 0.0), 3.0);
+	much = min(much * (0.75 + 0.9 * pow(max(dot(look, sun_to), 0.0), 3.0)), 0.55);
 	ALBEDO = sun_light * vec3(1.0, 0.97, 0.88) * floor(much * 28.0 + 0.5) / 28.0;
 }
