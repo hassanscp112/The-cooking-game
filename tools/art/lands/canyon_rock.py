@@ -126,22 +126,36 @@ def inside(p, near=False):
 
 # ------------------------------------------------------------ pillars: what is left of a wall when the gullies behind it have met
 # middle (x, z), half as long, half as wide, turned, how steep, up to which height
-PILLARS = [(-26, 70, 21., 13.5, .55, .42, 32.2), (-7, 54, 12., 8.5, .9, .40, 17.1), (52, 98, 21., 13.5, -.5, .42, 32.2), (38, 118, 12., 8.5, -.2, .42, 17.1),
-           (66, -160, 22., 14., .25, .42, 34.5), (6, -172, 13., 8.5, 1.2, .42, 17.1), (-16, -230, 21., 13.5, .4, .42, 32.2)]
+PILLARS = [(-26, 70, 21., 13.5, .55, .33, 32.2), (-7, 54, 12., 8.5, .9, .33, 17.1), (52, 98, 21., 13.5, -.5, .33, 32.2), (38, 118, 12., 8.5, -.2, .33, 17.1),
+           (66, -160, 22., 14., .25, .33, 34.5), (6, -172, 13., 8.5, 1.2, .33, 17.1), (-16, -230, 21., 13.5, .4, .33, 32.2)]
+
+
+def _pillar(i, p):
+    x, z, a, b, t, *_ = PILLARS[i]
+    c, s = np.cos(t), np.sin(t)
+    q = (p - [x, z]) @ np.array([[c, -s], [s, c]])
+    r = np.sqrt((q[..., 0] / a) ** 2 + (q[..., 1] / b) ** 2)
+    rim_ = q / np.maximum(r, 1e-3)[..., None] + [i * 77., 0]          # its grooves run from the middle outwards, so nothing pointed can stand on it
+    long = 1 + .26 * noise(rim_, 13, 200, 1) + .24 * (noise(rim_, 7.5, 201, 2, .5, kind='lump') - .25)
+    return (1 - r / long) * b * np.where(r > 1, 1.2, 1)
+
+
+ROUND = np.arange(-34, 34.01, .4)                              # a small table round each pillar
+_tongues = []
 
 
 def pillars(p):
-    """the same number for them: how far inside, for each"""
+    """the same number for them: how far inside, for each. Narrow tongues are taken away: on the flat top they were a head, and the grooves under them a cloak"""
     p = np.asarray(p, float)
+    if not _tongues:
+        y, x = np.mgrid[-7:8, -7:8]
+        for i, (x0, z0, *_) in enumerate(PILLARS):
+            d = _pillar(i, np.stack(np.meshgrid(ROUND, ROUND), -1) + [x0, z0])
+            _tongues.append(ndimage.gaussian_filter(ndimage.grey_opening(d, footprint=x * x + y * y <= 49) - d, 1.))
     out = []
-    for i, (x, z, a, b, t, *_) in enumerate(PILLARS):
-        c, s = np.cos(t), np.sin(t)
-        q = (p - [x, z]) @ np.array([[c, -s], [s, c]])
-        r = np.sqrt((q[..., 0] / a) ** 2 + (q[..., 1] / b) ** 2)
-        rim_ = q / np.maximum(r, 1e-3)[..., None] + [i * 77., 0]      # its grooves run from the middle outwards, so nothing pointed can stand on it
-        long = 1 + .26 * noise(rim_, 13, 200, 1) + .30 * (noise(rim_, 7.5, 201, 2, .5, kind='lump') - .25)
-        e = (1 - r / long) * b * np.where(r > 1, 1.2, 1)
-        out.append(e)
+    for i, (x0, z0, *_) in enumerate(PILLARS):
+        q = (p - [x0, z0] - ROUND[0]) / .4
+        out.append(_pillar(i, p) + ndimage.map_coordinates(_tongues[i], [q[..., 1], q[..., 0]], order=1))
     return out
 
 
@@ -158,7 +172,7 @@ def high(p, near=False):
     if near:
         for j, ((x, z, a, b, r, steep, top), d) in enumerate(zip(PILLARS, pillars(p))):
             i = d > 0
-            h[i] = np.maximum(h[i], np.minimum(np.interp(d[i] / steep, _up, Y), top - 3.4 * step(.02, .16, noise(p[i], 19, 45 + j, 1))) - t[i])
+            h[i] = np.maximum(h[i], np.minimum(np.interp(d[i] / steep, _up, Y), top) - t[i])
     return h, e, q
 
 
@@ -208,7 +222,7 @@ def _place(p):
     c['soft'] = .95 * (noise(a, 3.6, 41, 2, .5, kind='lump') - .1)      # rain has drawn grooves down the slopes
     c['joint'] = .85 * (noise(np.stack([s, o * .5], -1), 5.2, 43, 2, .45, kind='lump') - .1) + .5 * noise(p, 14, 44, 2)      # and the cliffs are split from top to bottom
     c['fine'] = .55 + .45 * step(.2, .8, q)
-    c['pillars'] = [(d, r[5], r[6] - 3.4 * step(.02, .16, noise(p, 19, 45 + i, 1)) + .5 * noise(p, 4, 75 + i, 2)) for i, (r, d) in enumerate(zip(PILLARS, pillars(p))) if (d > -3).any()]
+    c['pillars'] = [(d, r[5], r[6] + .5 * noise(p, 4, 75 + i, 2)) for i, (r, d) in enumerate(zip(PILLARS, pillars(p))) if (d > -3).any()]
     return c
 
 
