@@ -61,7 +61,7 @@ def all_plans():
     wall.add([(190, -420), (176, -300), (190, -210), (215, -150), (400, -150), (400, -420)], 262, ragged=12, long=90, seed=5)
     wall.split(.35, 58, (2, 6), 4, deep=60).split(1.75, 62, (2, 7), 5, deep=74, some=.8)
     wall.cut(GORGE, [17, 11, 7, 5.6, 5.2, 4.8, 5.2, 9]).cut(np.array([[214, -30], [222, -24.]]), 22)
-    wall.done(least=420)
+    wall.done(least=420, thin=4.)
     knolls = Plan((-230, -120), (110, 170), .8)
     knolls.add([(-206, 28), (-176, 10), (-142, 18), (-130, 44), (-148, 74), (-184, 78)], 34, ragged=7, long=40, seed=11)
     knolls.add([(-64, -86), (-40, -92), (-24, -80), (-34, -66), (-60, -68)], 7, ragged=5, long=24, seed=12)
@@ -83,7 +83,7 @@ def all_plans():
         q = c * k.uniform(.62, .84, (10, 1)) + [k.normal(0, a * .15), 0]
         pl.add(q @ rot.T + [x0, z0], high, ragged=.10 * min(a, b), long=min(a, b), seed=seed + 3)
         s = .5 + .5 * high / 250
-        pl.split(turn + .3, 62 * s, (4, 13 * s), seed, deep=90 * s).split(turn + 1.8, 70 * s, (4, 14 * s), seed + 1, deep=90 * s).done(2.5 if a > 100 else 1.2, least=.012 * a * b, broad=.15 * min(a, b))
+        pl.split(turn + .3, 70 * s, (5, 14 * s), seed, deep=90 * s).split(turn + 1.8, 80 * s, (5, 15 * s), seed + 1, deep=90 * s).done(2.5 if a > 100 else 1.2, least=.012 * a * b, broad=.19 * min(a, b))
         fars.append((pl, high, seed))
     return wall, knolls, fars
 
@@ -159,7 +159,7 @@ def bridge(p):
     egg = lambda ca, cy, cb, ra, ry, rb: (np.sqrt(((a - ca) / ra) ** 2 + ((y - cy) / ry) ** 2 + ((b - cb) / rb) ** 2) - 1) * min(ra, ry, rb)
     hump = egg(17, -3, 0, 17, 14.5, 10)
     f = smin(hump, egg(27, -4, 5, 15, 9, 13), 3.)
-    pillar = np.hypot(a + 11.5 + .16 * y, b * .9) - (3.9 - .13 * y + .012 * y * y)
+    pillar = np.hypot(a + 11.5 + .16 * y, b * .9) - (5.3 - .17 * y)      # broad below and slim above: never a cap on a neck
     pillar = smax(pillar, y - 13.6, 2.)
     f = smin(f, smin(pillar, egg(-15, -2, 1, 9, 6, 8), 2.), 2.)
     bow_y = 12.4 - .010 * (a + 2) ** 2 + .05 * a
@@ -169,7 +169,7 @@ def bridge(p):
     beam = np.maximum(beam, np.maximum(a - 15, -13.5 - a))
     f = smin(f, beam, 1.6)
     h = p[..., 1] * 3.3 + 40
-    f = f - .55 * BEDS.get(BEDS.out, h) + .8 * BEDS.get(BEDS.soft, h) * step(-.2, .3, n1)
+    f = f - .55 * BEDS.get(BEDS.out, h) * step(11, 9, y) + .8 * BEDS.get(BEDS.soft, h) * step(-.2, .3, n1) * step(10.5, 8.5, y)
     f = f - .75 * n1 - .32 * noise(p, 2.3, 132, 3) - .35 * (noise(p * [1, .22, 1], 2.6, 133, 2, kind='lump') - .1)
     return f
 
@@ -587,7 +587,7 @@ bk = g.choice(4, len(blocks))
 lean_ = g.normal(0, .16, (len(blocks), 2))
 for i in range(4):
     j = bk == i
-    land.crowd('block%d' % i, feet_of(blocks[j]) + np.array([0, .30, 0]) * size_[j][:, None], [['block%d_0' % i], ['block%d_1' % i]], [24, 230], size_[j], lean=lean_[j], seed=30 + i, cell=48)
+    land.crowd('block%d' % i, feet_of(blocks[j]) + np.array([0, .20, 0]) * size_[j][:, None], [['block%d_0' % i], ['block%d_1' % i]], [24, 230], size_[j], lean=lean_[j], seed=30 + i, cell=48)
 stamp(low_shade, near, NEAR, blocks[size_ > .55], size_[size_ > .55] * .95, size_[size_ > .55] * 1.9)
 foot_shade(blocks, size_ * 2.3, .5)
 v, n, t = plants.ball(1., 1, .30, 4)

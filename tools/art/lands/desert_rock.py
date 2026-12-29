@@ -73,7 +73,9 @@ class Plan:
         self.m &= d > w / 2
         return self
 
-    def done(self, soft=.8, least=0., broad=0.):
+    def done(self, soft=.8, least=0., broad=0., thin=0.):
+        if thin:                                               # no fin narrower than twice this stays between two cuts
+            self.m = _edt(~(_edt(self.m, self.cell) > thin), self.cell) < thin
         if least:                                              # blocks smaller than this (square metres) have long fallen
             name, n = ndimage.label(self.m)
             size = np.bincount(name.ravel()) * self.cell ** 2
@@ -249,7 +251,8 @@ class Jebel:
         f = f - 5.5 * k * (big - .15) * (.55 + .45 * sheer)
         f = f - 2.2 * k * noise(three(1, .55), 19, s + 3, 3, .5)
         here = step(-.15, .45, noise(np.stack([xz[:, 0], h * 2.2, xz[:, 1]], 1), 46, s + 4, 2))      # no bed shows all along the wall
-        calm = step(.13, .03, self.plan.at(xz, self.plan.nook)) * step(-.12, .12, big)      # a ledge ends before it comes to a gully or an inner corner: their shades never cross
+        nook = self.plan.at(xz, self.plan.nook)
+        calm = step(.13, .03, nook) * step(-.22, -.08, nook) * step(-.12, .12, big)      # a ledge ends before it comes to a gully or an inner corner: their shades never cross. Nor does it cut under a sharp spur, that leaves a thin lip in the air
         much = (.25 + .75 * here) * (1 - .55 * sheer) * (.25 + .75 * calm)
         wavy = h + .8 * noise(xz, 30, s + 6, 2)
         soft = BEDS.get(BEDS.soft, h + .9 * noise(three(1, .3), 9, s + 5, 2)) * np.maximum(here - .15, 0) / .85 * calm
