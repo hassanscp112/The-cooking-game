@@ -24,6 +24,7 @@ var _all := 1.0
 var _blade := Vector3.FORWARD
 var _rng := RandomNumberGenerator.new()
 var _pressed := false            # the button is still down
+var _aside := NAN                # through the handle of the pot on the tripod, so far to the side. NAN: over its far side, as over any other pot
 var whole := false               # it goes on to the end, however long you have been pressing
 
 
@@ -117,7 +118,7 @@ func _pose() -> Transform3D:
 		var right := _blade.cross(Vector3.UP)
 		return Transform3D(b, c + Vector3.UP * ((RIM if _v and not _flat() else 0.05) + 0.05 * minf(1.0, _lean)) - right * 0.035 * minf(1.0, _lean) - b * (it.card.solid[0].box as Vector3))
 	if it.card.has("two"):
-		return _over_near_edge(it)
+		return _over_near_edge(it) if is_nan(_aside) else _through_its_handle(it)
 	var p := c + Vector3.UP * (RIM + 0.03 if _v and not _flat() else 0.085)
 	p += f.cook.facing().x * 0.04
 	var level := f._turned(p, false)
@@ -144,6 +145,30 @@ func _over_near_edge(it: Item) -> Transform3D:
 	return f.nearer_to_you(it, t) if _v and _v.card.has("hangs") else t      # the tripod's back pole
 
 
+## The narrow side of the tray goes through the handle the pot hangs from. Its near edge stays over the pot before the handle, and so do both arms
+func _through_its_handle(it: Item) -> Transform3D:
+	var g := f.gate(_v)
+	var s := signf(f.hand().use.origin.z * f.hand().side)
+	var level := Basis(-s * g.basis.z, Vector3.UP, s * g.basis.x)
+	var b := Basis(g.basis.x, 0.12 + _lean) * level
+	return Transform3D(b, g * Vector3(_aside, 0.055, 0.020) - b * Vector3(-s * (it.card.tray as Vector3).x, (it.card.tray as Vector3).y, 0))
+
+
+## for that both hands go under it. Is it held at its handles, then it turns on them
+func _bear(it: Item) -> void:
+	var r := f.hand() if f.hand().side > 0.0 else f.other()
+	var ends := absf(r.use.origin.x) > absf(r.use.origin.z)
+	var s := 1.0 if ends else signf(r.use.origin.z)
+	var g := f.gate(_v)
+	var me := g.affine_inverse() * f.cook.head
+	var turn := 0.0 if _aside * me.x < 0.0 else clampf(atan2(me.x, me.z), -0.5, 0.5)      # where you stand: the arms come from there, but not over the ladle
+	var back := Vector3(-s * cos(turn), 0, s * sin(turn))
+	var grips: Array[Transform3D] = []
+	for h in f.cook.hands:
+		grips.append(Grips.borne(it.card, Vector3(0, 0, s * h.side), Vector3(-s, 0, 0), back))
+	f.bear(it, grips, 0.45 if ends else 0.30, ends)
+
+
 func _set_out() -> void:
 	_blade = (f.cook.facing() * Vector3(-0.90, 0, -0.45)).normalized()
 
@@ -155,6 +180,10 @@ func hover(_dt: float) -> Variant:
 	if _flat():
 		_spot = _room_on(_v, _aim)
 	_set_out()
+	var it := f.hand().held
+	_aside = f.gate_free(_v, not is_nan(_aside)) if it and it.card.has("ends") and f.other().held == it else NAN
+	if not is_nan(_aside) and not f.bears(it):
+		_bear(it)
 	if f.hand().held and f.hand().held.card.has("two"):      # only the button pours, never the way there
 		for o in f.hand().held.cargo:
 			o._slide = 0.0
@@ -203,7 +232,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		_done = true
 		return f.hand().aim
 	_t += dt
-	var there := it.global_position.distance_to(_pose().origin) < 0.07 or _t > 0.45
+	var there := it.global_position.distance_to(_pose().origin) < 0.07 or _t > (0.45 if is_nan(_aside) else 1.6)      # through the handle it takes the long way
 	if _done:
 		_lean = move_toward(_lean, 0.0, dt * 5.0)
 		if it.card.has("two"):                                # what was sliding stops at once, it doesn't fall in afterwards
@@ -212,11 +241,11 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	elif it.card.has("two"):
 		if there or _lean > 0.0:
 			if it.card.has("takes") and _pressed and not whole:      # as long as you press, heap after heap, slowly enough to stop in between. A click does it at once
-				_lean = lerpf(_lean, SLOW_LEAN, 1.0 - exp(-8.0 * dt))
+				_lean = lerpf(_lean, SLOW_LEAN + (0.0 if is_nan(_aside) else 0.13), 1.0 - exp(-8.0 * dt))
 				for o in it.cargo:
 					o._slide = minf(o._slide, SLOW)
 			else:
-				_lean = minf(1.12, _lean + dt * (1.5 + maxf(0.0, drag.y) * 10.0))
+				_lean = minf(1.12 if is_nan(_aside) else 0.63, _lean + dt * (1.5 + maxf(0.0, drag.y) * 10.0))
 		if not _food_on(it):
 			_rest += dt                                        # it stays up there until you have seen them fall in
 		if it.cargo.size() < _left:

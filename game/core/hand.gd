@@ -1003,6 +1003,12 @@ func _see_things(w: Vector3) -> void:
 			for q: Dictionary in o.card.solid:
 				if q.has("bar") and (q.bar as Vector3).distance_squared_to(q.to) > 0.02 and absf((o.global_basis * (q.to - q.bar as Vector3).normalized()).y) > 0.35:
 					_sticks.append([o, q.bar, q.to, q.r])
+			if held and held.card.has("ends") and o.card.has("hangs") and o.card.solid[0].has("wall"):      # who tips a tray into it keeps his sleeve off its rim as well
+				var brim: Array = o.card.solid[0].wall[-1]
+				var me := o.global_transform.affine_inverse() * cook.head
+				for i in 4:
+					var a := atan2(me.x, me.z) + (i - 2) * PI / 4.0
+					_sticks.append([o, Vector3(sin(a) * float(brim[0]), float(brim[1]) - 0.01, cos(a) * float(brim[0])), Vector3(sin(a + PI / 4.0) * float(brim[0]), float(brim[1]) - 0.01, cos(a + PI / 4.0) * float(brim[0])), 0.010])
 		if o.holders.is_empty() and o.inside == null and o.carrier == null and o != reach_to and o.skin and o.skin.mesh:
 			var p := o.global_position
 			if Vector2(p.x - w.x, p.z - w.z).length_squared() < 0.30 and absf(p.y - w.y) < 0.5:
