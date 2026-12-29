@@ -136,7 +136,8 @@ land.picture('trees.png', np.concatenate([np.concatenate(pics[:4], 1), np.concat
 
 g = np.random.default_rng(7)
 gap = 3.4 + 5 * step(-.1, .5, noise(q, 60, 67, 3)) + 4 * step(60, 140, d)
-trees = strew(NEAR - 8, gap, grows * (.25 + .75 * step(-.35, .25, noise(q, 28, 68, 3))), 11, 2.2)
+# over=: the places are those of the pictures Hassan said yes to, a few metres nearer the middle than the tables say. A new land leaves it out
+trees = strew(NEAR - 8, gap, grows * (.25 + .75 * step(-.35, .25, noise(q, 28, 68, 3))), 11, 2.2, over=NEAR - 8)
 hero = np.array([(-7.5, 128), (-9.5, 121), (-5., 117.5), (18., 132), (21., 124), (16.5, 119), (24, 116), (-29, 96), (-33, 90), (-12, 70), (-9.5, 64), (14, 62), (36, 34), (40, 28), (33, 22), (12, 8)], float)
 trees = np.concatenate([hero, trees[np.linalg.norm(trees[:, None] - hero[None], axis=-1).min(1) > 3.2]])
 dt, _, _ = line_far(trees, WAY)
@@ -155,7 +156,7 @@ away = np.hypot(x, z)
 gapf = 8 + 7.5 * step(300, 620, away) + 5 * step(900, 1500, away)
 outside = np.maximum(np.abs(x), np.abs(z)) > NEAR / 2
 front = step(-60, 20, -z) + step(620, 520, away)                                   # behind the hill nobody sees the far woods
-ft = strew(FAR - 60, gapf, np.where(outside, np.clip(woods * 1.15, 0, 1) * step(1750, 1300, away) * np.clip(front, 0, 1), 0), 12, 2.4)
+ft = strew(FAR - 60, gapf, np.where(outside, np.clip(woods * 1.15, 0, 1) * step(1750, 1300, away) * np.clip(front, 0, 1), 0), 12, 2.4, over=FAR - 60)
 ff = np.column_stack([ft[:, 0], at(far, ft, FAR) - .3, ft[:, 1]])
 fk = np.where(g.random(len(ft)) < step(380, 520, np.hypot(ft[:, 0], ft[:, 1])), g.integers(6, 8, len(ft)), g.choice(5, len(ft)))
 sizes += [17., 18.]
@@ -182,23 +183,22 @@ for i in range(3):
     for j, o in enumerate((.02, .10)):
         t2, v2, n2, c2 = thin_more(v, n, c, t, o)
         land.shape('stone%d_%d' % (i, j), v2, n2, t2, 'boulder', c2, kind=True)
-stones = strew(NEAR - 20, 9., np.clip(step(4, 9, d) * .30 * step(0, .3, noise(q, 50, 71, 2)) + .5 * step(6, 2, np.abs(lake_near + 1)), 0, 1) * step(6, 2, lake_near), 13, .5)
+stones = strew(NEAR - 20, 9., np.clip(step(4, 9, d) * .30 * step(0, .3, noise(q, 50, 71, 2)) + .5 * step(6, 2, np.abs(lake_near + 1)), 0, 1) * step(6, 2, lake_near), 13, .5, over=NEAR - 20)
 sk = g.choice(3, len(stones))
 for i in range(3):
     m = sk == i
     land.crowd('stone%d' % i, np.column_stack([stones[m, 0], at(near, stones[m], NEAR) - .05, stones[m, 1]]), [['stone%d_0' % i], ['stone%d_1' % i]], [22, 130], g.uniform(.35, 1.5, m.sum()) ** 1.3, seed=20 + i, cell=32)
 
-from plants import Cards                                       # noqa: E402
+from plants import Cards, side_of                              # noqa: E402
 for name, boxes, wide, tall in (('tuft', [sheet.box(3, 0)], .30, .62), ('shrub', [sheet.box(0, 1), sheet.box(1, 1)], .62, 1.25)):
     k = Cards()
     for i in range(3):
-        a = np.pi * i / 3 + .3
-        k.add((0, -.03, 0), np.array([np.cos(a), 0, np.sin(a)]) * wide, (0, tall, 0), boxes[i % len(boxes)], face=(0, 1, 0), col=(.6, 0, 0, 1), top=(1, 1, 1, 1))
+        k.add(*side_of(i, 3, wide, .3, .03), (0, tall, 0), boxes[i % len(boxes)], face=(0, 1, 0), col=(.6, 0, 0, 1), top=(1, 1, 1, 1))
     v, n, uv, c, t = k.got()
     land.shape(name, v, n, t, 'dry', c, uv, kind=True)
-tufts = strew(NEAR - 40, 1.6, land_ * step(3., 5.5, d) * step(60, 20, d) * .55 * step(.05, .4, noise(q, 16, 72, 3)), 14, .9)
+tufts = strew(NEAR - 40, 1.6, land_ * step(3., 5.5, d) * step(60, 20, d) * .55 * step(.05, .4, noise(q, 16, 72, 3)), 14, .9, over=NEAR - 40)
 land.crowd('tufts', np.column_stack([tufts[:, 0], at(near, tufts, NEAR), tufts[:, 1]]), [['tuft']], [40], g.uniform(.6, 1.25, len(tufts)), seed=31, cell=16)
-shrubs = strew(NEAR - 40, 6., land_ * step(3.5, 7, d) * step(120, 40, d) * .5 * step(0, .4, noise(q, 34, 73, 3)), 15, .9)
+shrubs = strew(NEAR - 40, 6., land_ * step(3.5, 7, d) * step(120, 40, d) * .5 * step(0, .4, noise(q, 34, 73, 3)), 15, .9, over=NEAR - 40)
 land.crowd('shrubs', np.column_stack([shrubs[:, 0], at(near, shrubs, NEAR), shrubs[:, 1]]), [['shrub']], [70], g.uniform(.7, 1.5, len(shrubs)), seed=32, cell=32)
 
 # ------------------------------------------------------------ the ice, and the torn seam in it where slabs stand up
