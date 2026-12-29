@@ -4,6 +4,7 @@ extends Node
 ## cam: Y and TY count from the ground when written as +1.6. set SHADER_NAME VALUE changes a number of all paints. plain: without the small picture.
 ## walk SECONDS FROM TO HIGH: along the land's way, from one metre of it to another.  cross LAND FROM_Z TO_Z: the light turns into the other land's on the way there.
 ## cost STEP: what one sees along the way costs, ahead and to both sides, every STEP metres of it: the least, the middle and the most, and where that was.
+## missing STEP: the same places, each once as the game draws it (sorted a moment ago, from 2.4 m and 7 degrees beside it) and once with nothing left out: how many dots differ.
 ## cart X Z DEGREES, horse X Z DEGREES, who KIND X Z DEGREES: to see how big it all is.  load: what this view costs.
 
 var view := PixelView.new()
@@ -131,6 +132,64 @@ func _cost(step: float) -> void:
 	print("COST ", got.size(), " views, with the water: triangles ", got[0][0], " / ", got[got.size() / 2][0], " / ", got[-1][0], " (at ", got[-1][2], "), draws ", d[0], " / ", d[d.size() / 2], " / ", d[-1])
 
 
+func _missing(step: float) -> void:
+	var c := Curve3D.new()
+	for p in land.line:
+		c.add_point(p)
+	Engine.time_scale = 0.0                                  # no wind
+	cam.fov = 64.0
+	seed(7)
+	var views := 0
+	var bad := []
+	var on := 4.0
+	while on < c.get_baked_length() - 12.0:
+		var p := c.sample_baked(on)
+		var way := (c.sample_baked(on + 10.0) - p) * Vector3(1, 0, 1)
+		on += step
+		if maxf(absf(p.x), absf(p.z)) >= Land.NEAR * 0.5 - 4.0 and not land is Country:
+			continue
+		for turn: float in [0.0, 90.0, 180.0, -90.0]:
+			p.y = land.floor_at(p.x, p.z) + [1.65, 1.65, 6.0][randi() % 3]
+			var up_down: float = [0.0, 0.0, 0.45, -0.3, -0.6][randi() % 5]
+			if land is Country:
+				(land as Country).arrive(p)
+			var b := Basis.from_euler(Vector3(up_down, atan2(-way.x, -way.z) + deg_to_rad(turn), 0.0))
+			var aside := Vector3(randf() - 0.5, 0.0, randf() - 0.5).normalized() * 2.4      # the same for both, or some trees are of another fineness
+			var turned := Basis(Vector3.UP, 0.12 * signf(randf() - 0.5)) * b
+			var shots: Array[Image] = []
+			for whole: bool in [false, true]:
+				Throng.whole = whole
+				cam.global_transform = Transform3D(turned, p + aside)
+				for i in 3:
+					await get_tree().process_frame
+				for t: Throng in world.find_children("*", "Throng", true, false):
+					t._at = Vector3.INF
+					t.see(cam)
+				cam.global_transform = Transform3D(b, p)
+				for i in 2:
+					await get_tree().process_frame
+				RenderingServer.render_loop_enabled = true
+				for i in 5:                                  # a picture in the water comes a frame later
+					await RenderingServer.frame_post_draw
+				RenderingServer.render_loop_enabled = false
+				shots.append(get_viewport().get_texture().get_image())
+			var n := 0
+			for y in range(0, shots[0].get_height()):
+				for x in range(0, shots[0].get_width()):
+					var d := shots[0].get_pixel(x, y) - shots[1].get_pixel(x, y)
+					n += int(absf(d.r) + absf(d.g) + absf(d.b) > 0.35)      # less than that is only how the computer rounds: single dots on trees that are in both
+			views += 1
+			if n:
+				bad.append([n, "%d %d, turned %d, up %.2f, high %.1f" % [p.x, p.z, turn, up_down, p.y - land.floor_at(p.x, p.z)]])
+				shots[0].save_png(to.path_join("missing%d_a.png" % bad.size()))
+				shots[1].save_png(to.path_join("missing%d_b.png" % bad.size()))
+	bad.sort()
+	bad.reverse()
+	Throng.whole = false
+	Engine.time_scale = 1.0
+	print("MISSING in ", bad.size(), " of ", views, " views ", bad.slice(0, 6))
+
+
 func up(s: String, x: float, z: float) -> float:
 	return land.floor_at(x, z) + float(s) if s.begins_with("+") else float(s)
 
@@ -218,6 +277,8 @@ func act(w: PackedStringArray) -> void:
 			await _walk(w)
 		"fly":                                                 # fly SECONDS X Y Z TX TY TZ FOV [HOUR]: from where the eye is now
 			await _fly(w)
+		"missing":
+			await _missing(float(w[1]))
 		"cost":
 			await _cost(float(w[1]))
 		"shot", "load":

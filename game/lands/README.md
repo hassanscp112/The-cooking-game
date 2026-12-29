@@ -31,6 +31,8 @@ Materials it takes from `land.mat("PAINT")` in its `_ready` get the hour's light
 `own NAME VALUE` sets a number of the land's own script. `walk SECONDS FROM TO HIGH`: along the land's way, from one metre of it to another. `reach FROM TO`: a fineness
 that ends at FROM metres ends at TO, to see the same trees as shapes and as pictures from one spot. `lean LAND MUCH`, `cross LAND FROM_Z TO_Z`: see Borders.
 `cost STEP`: looks ahead and to both sides every STEP metres of the way and tells the least, middle and most the views cost.
+`missing STEP`: takes every view twice, once as the game sorts it and once with nothing left out, and says in how many something is gone (0 is right; pictures of the others lie in OUT_DIR). For
+every change to `throng.gd` or `Land.reaches`.
 `cam X Y Z TOX TOY TOZ FOV`: a height written `+1.65` counts from the ground, and that is a person's eye. `cart X Z DEG`, `horse X Z DEG`, `who KIND X Z DEG`
 put something there to see how big it all is. `fire X Z [big]`, `weather SNOWING BLOWS` (where the land has weather), `fly SECONDS X Y Z TX TY TZ FOV [HOUR]` for films.
 `tools/art/lands/see.sh` does all this in short: `build`, `look`, `film`, `seconds` (a film as one sheet, to go through it second by second). Every `shot` prints what the view costs (draws and triangles, and those in the water's mirror).
@@ -104,6 +106,8 @@ two finenesses, single trees up to 480 m, clumps of them beyond. Where a square 
 Rules for a land that shall lie in one:
 
 - Everything is asked at places of the whole land (metres), never at places of a square, and what grows somewhere comes from `sow`, which gives the same places whoever asks. So neighbours agree.
+- The ground's edge is made plain by itself (`same_edge`), so neighbours whose heights agree there get the same points. A step of a few centimetres is enough for the ink to draw a thin dotted line over the
+  ground. `Country.done` prints `STEP OF` when two squares do not agree.
 - At a seam both squares must show the same stuffs in the same tints, whatever their looks are called. The tables go on for 128 points over the edge, so that shade and softness are right there, too.
 - A paint with `everywhere = true` in the country's look is the far land's (`far`, `far_trees`), the same for every land. Its ground is only a colour with grain, made from what the squares show (`means()`).
 - Own shaders ask `in_near(at.xz)` and `in_far(at.xz)` (light.gdshaderinc) where they are in the pictures. `NEAR_WIDE` and `FAR_WIDE` are only right for a land that lies alone.

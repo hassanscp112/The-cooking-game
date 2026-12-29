@@ -7,6 +7,8 @@ const ONLY_MIRROR := 1 << 11
 const BLOCK := 4                                             # so many squares by so many are looked at together
 const WHOLE := 512.0                                         # a square of a country, see plot.gd
 const ENDS := 128.0                                          # the squares by which single trees turn into clumps
+const SLACK := 2.5                                           # it sorts anew after so many metres, so what lies this close to the picture's edge is in, too
+static var whole := false                                    # for tests: leaves nothing out (tests/lands.gd, `missing`)
 const ROW := 20                                              # numbers for each: three rows of its place, a colour that stays white (without it this renderer reads rubbish), four for luck and its picture
 var _cells := []                                             # [middle, how far it reaches, rows, middle of its square on the map, how high its feet stand, how thick and half how tall it is]
 var _cell := 0.0
@@ -99,7 +101,7 @@ static func _quad() -> ArrayMesh:
 func see(cam: Camera3D) -> bool:
 	var p := cam.global_position
 	var w := -cam.global_basis.z
-	if p.distance_to(_at) < 2.5 and w.dot(_way) > 0.99 and absf(cam.fov - _fov) < 1.0:
+	if p.distance_to(_at) < SLACK and w.dot(_way) > 0.99 and absf(cam.fov - _fov) < 1.0:
 		return false
 	_at = p
 	_way = w
@@ -127,7 +129,7 @@ func see(cam: Camera3D) -> bool:
 			continue
 		var to: Vector3 = b[4] - p
 		var low := Vector3(to.x, -absf(to.y) * lean, to.z)
-		if maxf(maxf(_beyond(right, low, b[5]), _beyond(left, low, b[5])), _beyond(above, to, b[5])) > 1.0:
+		if maxf(maxf(_beyond(right, low, b[5]), _beyond(left, low, b[5])), _beyond(above, to, b[5])) > SLACK and not whole:
 			continue
 		low.y = -low.y
 		if band >= 0 and maxf(maxf(_beyond(right, low, -b[5]), _beyond(left, low, -b[5])), _beyond(above, to, -b[5])) < 0.0:
@@ -138,7 +140,7 @@ func see(cam: Camera3D) -> bool:
 			to = c[0] - p
 			var size := Vector3(c[5], c[6], c[5])
 			low = Vector3(to.x, -absf(to.y) * lean, to.z)
-			if maxf(maxf(_beyond(right, low, size), _beyond(left, low, size)), _beyond(above, to, size)) > 1.0:
+			if maxf(maxf(_beyond(right, low, size), _beyond(left, low, size)), _beyond(above, to, size)) > SLACK and not whole:
 				continue
 			if band >= 0:
 				got[band].append(k)
