@@ -78,6 +78,8 @@ def push(p, s, tops, small=1.):
     o = big + small * (1.05 * ledge + 1.5 * block - gap)
     o = o + .13 * np.clip(tops - p[..., 1], 0, 90) - 1.6
     o = kit.smax(o, -3.7 + 0 * o, 1.6)                         # never so deep that the ground over it hangs in the air
+    w = np.exp(-((p[..., 2] - shape.FALL[1]) / 4.4) ** 2) * (np.abs(p[..., 0] - shape.FALL[0]) < 16)
+    o = o * (1 - w) - 3.3 * w                                  # the brook has cut itself a chute, and falls free of the rock
     return o + 2.6 * step(5, -3, p[..., 1]) - 1.5 * np.exp(-((p[..., 1] - 2.2) / 1.7) ** 2)      # the sea has cut a notch at its own height, and under it lies a foot of rock
 
 
@@ -89,7 +91,7 @@ def field(p2):
     """over a flat grid: how far inland (stacks and the hole counted in), where along the edge, how high the top is"""
     e, s = shape.coast(p2, True)
     d, _, side = kit.line_far(p2, shape.ROAD)
-    tops = np.minimum(shape.top(p2, e, d, -side), shape.cove(p2))
+    tops = shape.groove(p2, np.minimum(shape.top(p2, e, d, -side), shape.cove(p2)))[0]
     q, a = shape.hole(p2)
     m = q < np.minimum(e, 12)
     e, s = np.where(m, q, e), np.where(m, a, s)
@@ -107,7 +109,7 @@ def solid(p, e, s, tops):
     """under 0 inside the rock"""
     o = push(p, s, tops)
     a = -(e + o) * .8
-    b = p[..., 1] - tops - .10 * step(4.6, 3., e) + .55 * step(3.6, 5.6, e) + .22 * noise(p, 1.7, 95, 2) * step(3, 1, e)
+    b = p[..., 1] - tops - .10 * step(4.6, 3., e) + .9 * step(3.9, 5.4, e) + .22 * noise(p, 1.7, 95, 2) * step(3, 1, e)
     f = kit.smax(a, b, .7)
     x, y, hx, hy = ARCH
     hx = hx * (1 + .5 * (np.maximum(np.abs(p[..., 2] - 66) - 5, 0) / 14) ** 2)      # wider at both mouths
@@ -120,7 +122,7 @@ def solid(p, e, s, tops):
     return np.maximum(f, (2.6 - tops) * 1.5)                           # in the cove there is no wall any more, only shingle
 
 
-def build(lo=(-198., -304.), hi=(34., 304.), chunk=64., offs=(.13, .36, .9)):
+def build(lo=(-198., -304.), hi=(34., 304.), chunk=64., offs=(.13, .36, .7)):
     """near cliffs in square pieces. Gives [(middle, [(v, n, t, c, uv) fine, plainer, plainest])]. The whole cliff is thinned in one go and cut afterwards, so its pieces fit"""
     from skimage import measure
     src = open(__file__).read() + open(shape.__file__).read() + open(kit.__file__).read()
@@ -184,22 +186,28 @@ def build(lo=(-198., -304.), hi=(34., 304.), chunk=64., offs=(.13, .36, .9)):
     wet = step(5.2, 1.6, v[:, 1] + 1.6 * noise(v, 7, 101, 3))
     c = np.stack([open_, np.clip(grass, 0, 1), wet, np.clip((v[:, 1] + 10) / 100., 0, 1)], 1)
     uv = np.stack([grid(s, v) / 64., level(v) / THICK], 1)
-    cut, us = [], np.array([hi[0] - lo[0], hi[1] - lo[1]])
-    for off in offs:
-        t2 = kit.thin.thinner(v, 0 * uv, c * [.45, .8, .3, 0] * min(off * 3, 1.), t, off, crumbs=True)
-        q = np.floor((v[t2].mean(1)[:, [0, 2]] - lo) / chunk).astype(int) @ [100, 1]
-        cut.append((t2, q))
+    w = c * [.45, .8, .3, 0]
+    t = kit.thin.thinner(v, 0 * uv, w * min(offs[0] * 3, 1.), t, offs[0], crumbs=True)
+    t, v, n, c, uv = kit.thin.used(t, v, n, c, uv)
+    q = np.floor((v[t].mean(1)[:, [0, 2]] - lo) / chunk).astype(int) @ [100, 1]
     # a piece with only a few triangles goes to the one beside it
-    big = [k for k in np.unique(cut[1][1]) if (cut[1][1] == k).sum() > 260]
-    mids = np.array([v[cut[1][0][cut[1][1] == k]].mean((0, 1)) for k in big])
-    lone = {k: big[int(np.linalg.norm(mids[:, [0, 2]] - (np.array(divmod(k, 100)) + .5) * chunk - lo, axis=1).argmin())] if k not in big else k for k in np.unique(np.concatenate([q for _, q in cut]))}
+    big = [k for k in np.unique(q) if (q == k).sum() > 900]
+    mids = np.array([v[t[q == k]].mean((0, 1)) for k in big])
+    lone = {k: big[int(np.linalg.norm(mids[:, [0, 2]] - (np.array(divmod(k, 100)) + .5) * chunk - lo, axis=1).argmin())] if k not in big else k for k in np.unique(q)}
+    q = np.array([lone[a] for a in q])
+    # where two pieces meet their corners stay as they are in every fineness, or one would see through between them
+    many = np.zeros(len(v), int)
+    for k in big:
+        many[np.unique(t[q == k])] += 1
     out = []
     for k in big:
-        lods = []
-        for t2, q in cut:
-            t3, *o = kit.thin.used(t2[np.array([lone[a] for a in q]) == k], v, n, c, uv)
-            lods.append((o[0], o[1], t3, o[2], o[3]))
-        out.append(((lods[0][0].min(0) + lods[0][0].max(0)) / 2, lods))
+        t0, *o = kit.thin.used(t[q == k], v, n, c, uv, many > 1)
+        lods = [(o[0], o[1], t0, o[2], o[3])]
+        for off in offs[1:]:
+            t1 = kit.thin.thinner(o[0], 0 * o[3], o[2] * [.45, .8, .3, 0], t0, off, hold=o[4])
+            t1, *r = kit.thin.used(t1, *o[:4])
+            lods.append((r[0], r[1], t1, r[2], r[3]))
+        out.append(((o[0].min(0) + o[0].max(0)) / 2, lods))
     pickle.dump(out, open(note, 'wb'))
     return out
 

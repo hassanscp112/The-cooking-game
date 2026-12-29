@@ -1,6 +1,8 @@
 extends RefCounted
 ## How the cliffs by the cold sea are painted and lit. What each word means: game/lands/README.md, for the sea: game/lands/sea/README.md
 
+const HUES := [Vector3(0.72, 0.74, 0.70), Vector3(0.70, 0.73, 0.72), Vector3(0.72, 0.72, 0.72), Vector3(0.70, 0.72, 0.74), Vector3(0.68, 0.70, 0.74), Vector3(0.70, 0.74, 0.76), Vector3(0.80, 0.80, 0.80), Vector3(0.86, 0.86, 0.86),
+		Vector3(0.70, 0.74, 0.76), Vector3(0.84, 0.82, 0.80), Vector3(0.80, 0.82, 0.86), Vector3(0.74, 0.76, 0.80)]      # turf, long turf, moor grass, heather, ling, bell heather, sea pinks, cotton grass, bracken, vetch, rushes, dry heather
 const LOOK := {
 	tiles = "res://assets/lands/cliffs/tiles.png",
 	light = Vector2(1.25, 1.70),
@@ -11,9 +13,14 @@ const LOOK := {
 	wind = Vector4(0.62, 0.00125, 0.0085, 0.0026),
 	sky = {climbs = 0.80, far_rock = Vector3(0.25, 0.28, 0.32), far_snow = Vector3(0.25, 0.28, 0.32)},
 	paints = {
-		near = {shader = "ground", maps = "near", which = [0, 3, 1, 2, 8, 5], tint = [Vector3(0.84, 0.88, 0.92), 0.86, Vector3(0.88, 0.90, 0.90), Vector3(1.0, 0.92, 0.96), 0.9, 0.9], steep = Vector2(0.66, 0.52)},
-		far = {shader = "ground", maps = "far", which = [0, 2, 11, 1, 9, 5], tint = [Vector3(0.82, 0.86, 0.90), Vector3(1.0, 0.86, 1.0), 1.0, Vector3(0.88, 0.90, 0.88), 0.8, 0.9], steep = Vector2(0.55, 0.42), ragged = 2.0},
-		cliff = {shader = "res://lands/cliffs/cliff.gdshader", which = [4, 5, 0, 7, 6], tint = [Vector3(0.98, 0.95, 0.90), Vector3(0.95, 0.97, 1.0), Vector3(0.96, 1.0, 0.90), Vector3(0.62, 0.64, 0.66), Vector3(1.35, 1.10, 0.62)]},
+		near = {shader = "ground", maps = "near", which = [0, 2, 1, 10, 7, 4], tint = [Vector3(0.98, 0.98, 0.96), 0.86, Vector3(1.0, 1.0, 0.96), Vector3(0.95, 0.95, 0.95), 0.9, 0.9], steep = Vector2(0.66, 0.52)},
+		far = {shader = "ground", maps = "far", which = [0, 10, 11, 1, 8, 4], tint = [Vector3(0.98, 0.98, 0.96), Vector3(0.95, 0.95, 0.95), 1.0, Vector3(1.0, 1.0, 0.96), 0.8, 0.9], steep = Vector2(0.55, 0.42), ragged = 2.0},
+		cliff = {shader = "res://lands/cliffs/cliff.gdshader", which = [3, 4, 0, 6, 5], tint = [Vector3(0.90, 0.90, 0.89), Vector3(0.90, 0.93, 0.96), Vector3(0.96, 1.0, 0.90), Vector3(0.62, 0.64, 0.66), Vector3(1.35, 1.10, 0.62)]},
+		turf = {shader = "res://lands/cliffs/turf.gdshader", picture = "plants.png", hue = HUES},
+		turf_far = {shader = "res://lands/cliffs/turf.gdshader", picture = "plants.png", hue = HUES},
+		spray = {shader = "res://lands/cliffs/spray.gdshader"},
+		fall = {shader = "res://lands/cliffs/fall.gdshader"},
+		brook = {shader = "res://lands/cliffs/brook.gdshader"},
 		sea = {shader = "res://lands/sea/thick.gdshader", high = 1.7, long_ = 62.0, sharp = 0.7, uneven = 0.6, comes = Vector2(0.988, -0.156),
 				deep = Vector3(0.050, 0.105, 0.120), shoal = Vector3(0.10, 0.20, 0.19), clear = 1.6, through = Vector3(0.10, 0.27, 0.23), grey = 0.35, ripples = 0.10, white = 0.42},
 	},

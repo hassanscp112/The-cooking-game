@@ -1,6 +1,7 @@
 """The lie of the land by the cold sea: where the coast runs, how high it stands, the road, the cove, the great bay, the stacks, the hole in the headland.
 Everything asks `inland(p)`: how many metres a spot lies inland of the cliffs' upper edge (under 0: over the sea). A stack is a piece of land of its own, a blowhole a piece of sea."""
 import numpy as np
+from scipy import ndimage
 
 from landkit import FAR, NEAR, curve, line_far, noise, step, unit
 
@@ -24,7 +25,7 @@ STACKS = [                                                    # x, z, half as lo
     (-52., -112., 10., 5.5, 1.1, 13., .16),
     (-136., -232., 13., 7., -.3, 24., .10)]
 FALL = np.array([8., -52.])                                   # where the brook goes over the edge
-BROOK = curve([(8, -52), (22, -49), (34, -52), (47, -55), (60, -50), (78, -56), (96, -48), (120, -56), (150, -46), (186, -58), (226, -50), (262, -60)], 1.)
+BROOK = curve([(1, -52), (8, -52), (22, -49), (34, -52), (47, -55), (60, -50), (78, -56), (96, -48), (120, -56), (150, -46), (186, -58), (226, -50), (262, -60)], 1.)
 CAMP = np.array([17., 2.])
 STAIR = curve([(63, 132), (54, 126), (43, 125), (33, 127), (27, 133), (23, 141), (12, 150)], .5)      # the foot path down to the cove
 
@@ -91,6 +92,27 @@ def top(p, e, e_road, side_road):
 def soft_min(a, b, k):
     q = np.clip(.5 + .5 * (b - a) / k, 0, 1)
     return b + (a - b) * q - k * q * (1 - q)
+
+
+_level = []
+
+
+def brook_level():
+    """how high its water stands at each point of BROOK: it only ever climbs from the fall"""
+    if not _level:
+        e, _ = coast(BROOK)
+        d, _, side = line_far(BROOK, ROAD)
+        h = ndimage.gaussian_filter1d(top(BROOK, np.maximum(e, 0), d, -side), 7, mode='nearest')
+        _level.append(np.maximum.accumulate(h - .50))
+    return _level[0]
+
+
+def groove(p, h):
+    """the land with the bed of the brook in it. Gives also metres from its middle"""
+    d, s, _ = line_far(p, BROOK)
+    cut = step(6.5, 1.3, d)
+    lies = np.interp(s, np.arange(len(BROOK)), brook_level()) - .38 * step(1.5, .5, d)
+    return np.where(d < 6.5, np.minimum(h, h * (1 - cut) + lies * cut), h), d
 
 
 def bed(p, e):

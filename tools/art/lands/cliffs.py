@@ -7,8 +7,10 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
+import cliffs_plants as plants
 import cliffs_rock as rock
 import cliffs_shape as shape
+import cliffs_things as things
 import clouds
 import landkit as kit
 import sea
@@ -26,7 +28,6 @@ land = Land('cliffs')
 TILES = {
     'turf': ('leafy_grass', .62, .62, (.86, 1.04, .72), None, .8),
     'grass': ('Ground037', .66, .56, (.84, 1.04, .66), None, .75),
-    'heath': ('moss_ground', .50, .52, (1.05, .92, .92), None, .6),
     'path': ('coast_sand_01', .55, .86, (1.02, .98, .92), None, .6),
     'flag': ('Rock023', .55, .84, (1.05, 1.0, .92), None, .4),
     'shale': ('Rock050', .6, 1.10, (.98, 1., 1.02), None, .3),
@@ -36,7 +37,7 @@ TILES = {
     'weed': ('coast_sand_rocks_02', .6, .80, (.96, 1., .84), None, .4),
     'peat': ('ground_mud-dark', .7, .80, (1.05, .95, .86), None, .5),
 }
-IS = tiles.pile(SCANS, TILES, land.file('tiles.png'), {'wood': tiles.crowns(4, (.09, .13, .09), (.17, .22, .13), None, 640, (8, 17))}, '/tmp/lands_cliffs_tiles.jpg')
+IS = tiles.pile(SCANS, TILES, land.file('tiles.png'), {'heath': plants.heath_tile(), 'wood': tiles.crowns(4, (.09, .13, .09), (.17, .22, .13), None, 640, (8, 17))}, '/tmp/lands_cliffs_tiles.jpg')
 say(IS)
 
 # ------------------------------------------------------------ the land from far
@@ -75,13 +76,12 @@ h = h + (soft - h) * step(7, 1.6, dr)
 h -= .14 * step(1.8, .8, dr) - .08 * np.exp(-((dr - 2.1) / .5) ** 2) + .06 * np.exp(-((dr - .75) / .2) ** 2)
 hs = np.interp(ss, *(lambda s_: (s_, ndimage.gaussian_filter1d(at(h, shape.STAIR, NEAR), 6, mode='nearest')))(np.arange(len(shape.STAIR)) * .5))
 h = h + (hs - h) * step(2.2, .7, ds)
-level_b = np.interp(sb, np.arange(len(shape.BROOK)), np.maximum.accumulate(ndimage.gaussian_filter1d(at(h, shape.BROOK, NEAR), 8, mode='nearest') - .55))
-cut = step(7, 1.2, db)
-h = np.where(db < 7, np.minimum(h, h * (1 - cut) + (level_b - .35 * step(1.6, .5, db)) * cut), h)
+h, _ = shape.groove(q, h)
 land_ = en > 0
 walk = np.where((en + np.where(band, out_top, 0) > .6) & (land_), h, np.where(en > 0, h, bed))
 walk = np.where(wall_there, np.where(en + np.where(band, out_top, 0) > .3, h, bed), np.where(en > 0, h, bed))
 near = np.where(en > 0, h, bed)                              # the jump between them lies inside the rock and is left out: see `off`
+near = near - np.where(wall_there, .4 * step(4.6, 3.6, en) * (en > 0), 0)      # its edge dives under the rock's own top
 k = rim(NEAR, 30.)
 near = np.where(np.abs(near - finer(far)) < 12, near * k + finer(far) * (1 - k), near)
 near = np.where((k <= 0) & (en > 7), finer(far), near)
@@ -99,7 +99,10 @@ sea_far[inner] = sea_near[ij(p[inner][:, 1]), ij(p[inner][:, 0])]
 say('near')
 
 # ------------------------------------------------------------ the rock
+tops_of_rock = []
 for i, (mid, lods) in enumerate(rock.build()):
+    v, n, t, *_ = lods[0]
+    tops_of_rock.append(v[t][(n[t][:, :, 1] > .55).all(1) & (v[t][:, :, 1] > 6).all(1)])
     land.lone('rock%d' % i, mid, [[(v, n, t, 'cliff', c, uv)] for v, n, t, c, uv in lods], [42, 120, 9000])
 say('rock', [sum(v for k_, v in land.tris.items() if k_.startswith('rock') and k_.endswith('_%d_0' % i)) for i in range(3)])
 for i, m in enumerate((shape.LINE[:, 1] > 292, shape.LINE[:, 1] < -292)):
@@ -138,6 +141,15 @@ long_ = np.clip(.5 + .9 * noise(q, 15, 127, 3) - .5 * step(12, 4, en), 0, 1) * s
 stones = np.maximum((en < .5).astype(float), np.maximum(step(3.4, 1.6, tn), step(1.4, .7, db)))
 lies_near = np.dstack([path_, long_, heath, stones])
 
+# what grows: how much heather (r), how high the grass (g), sea pinks and vetch (b), wet ground with cotton grass and rushes (a)
+rim_ = step(15, 5, en) * step(.5, 1.5, en)
+bare = np.maximum(path_ * 1.4, stones)
+wet = step(.10, .32, noise(q, 40, 128, 3) + .55 * step(16, 3, db) - .12) * step(1.2, 2.4, db) * step(14, 30, en) * step(3, 6, dr)
+tall = np.clip(.16 + .30 * step(3, 9, dr) * step(3, 14, en) * (1 + 1.3 * noise(q, 13, 129, 3)) + .34 * step(.55, .8, long_) * step(6, 16, en) * step(3, 8, dr) + .25 * wet, 0, 1)
+pinks = np.clip((rim_ * 1.0 + .35 * step(40, 15, en)) * step(.02, .22, noise(q, 9, 130, 3) + .10 * rim_), 0, 1) * step(1.5, 3, dr)
+land.picture('grows.png', (np.clip(np.dstack([heath * (1 - bare), tall * (bare < .4), pinks * (bare < .4), wet * (bare < .4)]), 0, 1) * 255 + .5).astype(np.uint8))
+plants.sheet(land)
+
 top_near = walk.copy()
 top_far = walk_far.copy()
 land.pictures(np.where(e > 0, tops, under), np.where(near > 0, near, walk), lies_far, lies_near, top_far, top_near)
@@ -147,6 +159,7 @@ near_tol = np.clip(.03 + .006 * np.maximum(np.minimum(dr, ds * 1.5) - 3, 0), .03
 near_tol = np.where(near < 0, .35, near_tol)
 off = {NEAR: (wall_there & (np.abs(en - 1.2) < 2.2)) | (bed < -5.2) & (en < 0), FAR: e < 3}
 few = landbuild.few
+GROUND = []
 
 
 def few_up_to_the_edge(h_, wide, tol, must, hole):
@@ -154,13 +167,19 @@ def few_up_to_the_edge(h_, wide, tol, must, hole):
     o = off[wide]
     v, t = few(h_ - 25. * o, wide, np.where(ndimage.binary_erosion(o, iterations=3), 1e4, tol), must & ~o if must is not None else None, hole)
     i = np.round((v[:, [0, 2]] / wide + .5) * (N - 1)).astype(int)
-    return v, t[~o[i[:, 1], i[:, 0]][t].any(1)]
+    t = t[~o[i[:, 1], i[:, 0]][t].any(1)]
+    if wide == NEAR:
+        GROUND.append(v[t])
+    return v, t
 
 
 landbuild.few = few_up_to_the_edge
 off[FAR] = np.where(np.abs(z) < 316, e < 5, off[FAR])
 land.ground(far, near, .0052 * dist, near_tol)
 say('triangles', land.tris['near'], land.tris['far'])
+things.brook(land)
+things.fall(land)
+things.surf(land, sea_near)
 land.told['line'] = np.round(np.column_stack([shape.ROAD[:, 0], at(near, shape.ROAD, NEAR), shape.ROAD[:, 1]]), 2).tolist()
 sea.lay(land, sea_far, sea_near, high=1.7, long=62., comes=-9.)
 say('sea')
@@ -168,6 +187,9 @@ clouds.puffs(land.file('puffs.png'), low=900, high=1700, cover=.42, long=2100, f
 land.png_import('puffs.png')
 clouds.horizon(land.file('horizon.png'), [(.95, .004, 5, .5)], 12, 9.)
 land.png_import('horizon.png')
-land.save(walk)
+feet = plants.lay(np.where(off[NEAR], -90, walk), np.concatenate(GROUND))
+feet = plants.lay(feet, np.concatenate(tops_of_rock), True)
+feet = np.where(feet < -50, walk, feet)
+land.save(np.where(np.abs(feet - walk) < 2.5, feet, walk))       # people, carts and grass stand on the triangles one sees
 land.tris = {k_: v for k_, v in land.tris.items() if not k_.startswith(('rock', 'coast'))}
 say('done')
