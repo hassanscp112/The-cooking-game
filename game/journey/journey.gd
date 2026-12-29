@@ -12,6 +12,7 @@ const TAIL_AT := Vector2(-OpenCart.HALF.x - 0.38, OpenCart.EDGE - OpenCart.HALF.
 const AWAY := Vector3(200.0, -20.0, 0.0)     # what doesn't come along has to be somewhere
 const LAMPS := [Vector3(-OpenCart.HALF.x - 0.06, 1.93, 0.36), Vector3(OpenCart.HALF.x + 0.06, 1.93, 0.36)]      # on two poles at the front corners
 const GONE := [1, 2, 4, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 6011, 6012, 6013, 6014, 39861]      # the second pots and boards, cream, bread, nuts: they are for later
+const FIXED := ["rest", "tray"]              # what stands fast on the open cart and goes where it goes: the rest with the knives, the tray with salt and spoon
 const TABLES := ["cutting", "stoves", "end_right"]
 const SLATE := Vector3(-OpenCart.HALF.x - 0.03, 1.30, 0.36)
 const ROOM := 10                             # so many crates go on the open cart
@@ -316,6 +317,7 @@ func _lay(all: bool) -> void:
 			var to := on_tail(-0.30, 0.10) if piece == "rest" else Transform3D(Basis(), AWAY + Vector3(0, 0, {pot = 0.0, pot_2 = 3.0, rest_2 = 6.0}[piece]))
 			counter.put(piece, to)
 			counter._first[piece] = to
+	_firsts.tray = counter.first("tray")                     # it stays where it is, but goes where the first cart goes
 	for spot: String in TABLES:
 		kitchen.take_table(spot)
 	for l: Array in [[0, on_tail(0.20, -0.13, PI * 0.5)], [3, Transform3D(Places.on_counter("jug").basis, Vector3(0.31, 1.002, -0.16))], [6, Transform3D(Basis(), Vector3(1.14, 1.002, -0.02))],
@@ -497,8 +499,9 @@ func _riders(pose: Transform3D) -> Array[Array]:
 		if _aboard(parks * c.global_position) or ground.has(c.kind):      # what stands before it on the ground is pushed along
 			all.append(c)
 	var counter := _pieces()
-	if counter.here("rest"):
-		all.append(counter.line("rest").body.get_parent())
+	for piece: String in FIXED:
+		if counter.here(piece) and _aboard(parks * (counter.line(piece).at as Transform3D).origin):
+			all.append(counter.line(piece).body.get_parent())
 	for n in all:
 		if n is Node3D and not out.any(func(r: Array) -> bool: return r[0] == n):
 			out.append([n, parks * (n as Node3D).global_transform, n.physics_interpolation_mode, n.places.map(func(p: Transform3D) -> Transform3D: return parks * p) if n is Pantry.Crate else []])
@@ -541,16 +544,28 @@ func put_aside(to: Transform3D, all: bool) -> void:
 	for p: Array in kitchen._laid:
 		if _aboard(p[2].origin):
 			p[2] = to * p[2]
-	var counter := _pieces()
-	if counter.here("rest"):
-		ToolRest.stand = counter.line("rest").at
-		counter._first.rest = ToolRest.stand
+	_fixed()
 	var tail := to * Vector3(TAIL_AT.x, 0, TAIL_AT.y)
 	_tail.at = Vector2(tail.x, tail.z)
 	_tail.turn = PI * 0.5 + to.basis.get_euler().y
 	_tail.transform = Transform3D(Basis(Vector3.UP, _tail.turn), Vector3(_tail.at.x, 0, _tail.at.y))
 	_stuff = -1
 	_look_in = 0.0
+
+
+## the knives of the second rest: they come with the kitchen cart
+func second_knives() -> Array[Item]:
+	return kitchen.items.filter(func(it: Item) -> bool: return ToolRest.belongs(it) and ToolRest._on(ToolRest._notch(it)) == 1)
+
+
+## rest and tray belong where the first cart stands now
+func _fixed() -> void:
+	var counter := _pieces()
+	for piece: String in FIXED:
+		if counter.here(piece) and _aboard(stand.affine_inverse() * (counter.line(piece).at as Transform3D).origin):
+			counter._first[piece] = counter.line(piece).at
+			if piece == "rest":
+				ToolRest.stand = counter.line(piece).at
 
 
 ## and back to where a journey begins: it is over, or somebody tells us how things really are
@@ -561,6 +576,7 @@ func comes_back() -> void:
 		_rides = _riders(stand)
 	stand = Transform3D.IDENTITY
 	carry(stand)
+	_fixed()
 	if _rail:
 		_rail.queue_free()
 		_rail = null
@@ -597,9 +613,10 @@ func has_kitchen() -> void:
 	if slate:
 		slate.transform = _slate
 	var counter := _pieces()
-	if _firsts.has("pot") and counter.here("pot"):
-		counter.put("pot", _firsts.pot)
-		counter._first.pot = _firsts.pot
+	for l: Array in [["pot", _firsts.get("pot")], ["rest_2", Places.on_counter("rest")]]:      # it brings knives of its own, the others stay on the storage
+		if _firsts.has(l[0]) and counter.here(l[0]):
+			counter.put(l[0], l[1])
+			counter._first[l[0]] = l[1]
 	for p: Array in _laid:
 		var it := kitchen.thing(p[1])
 		if p[1] in KitchenComes.BRINGS and it == null:
@@ -607,6 +624,15 @@ func has_kitchen() -> void:
 			kitchen._laid.append(p.duplicate())
 		if it and (it.home.origin.y > 0.9 or p[1] in KitchenComes.BRINGS):      # that is where it belongs from now on, wherever it lies
 			it.home = p[2]
+	for it in second_knives():
+		if it.holders.is_empty() and it.global_position.x > AWAY.x * 0.5:
+			it.global_transform = ToolRest.home_of(it)
+			it.shelve(true)
+			it.reset_physics_interpolation()
+		it.home = ToolRest.home_of(it)
+		for p: Array in kitchen._laid:
+			if p[1] == it.id:
+				p[2] = it.home
 	var e := evening()
 	if e and is_instance_valid(e.purse.jar):
 		e.purse.jar.home = Places.on_counter("jar")

@@ -18,6 +18,7 @@ const OUT := 3.10                            # so long are the poles
 const WIDE := 0.385                          # so far from the middle each is, outside of the cart's own short shafts
 const UNDER := Vector3(-1.30, 0.215, 0.32)   # there its hinge is when it lies under the floor
 const LOOPS: Array[float] = [-0.98, 1.02]    # and the iron loops that hold it
+const SHELF := Vector3(0.09, 0.50, -0.74)    # where the bowl for the coins stands on it
 const HEAVES := 3                            # so often one lifts until the roof is up
 const STORE := Vector3(-5.80, 0, -1.70)      # where the first cart stands from then on, its shafts to the road
 const STALL := Vector3(-8.40, 0, 0.95)       # and the second horse, beside ours
@@ -48,6 +49,8 @@ var _blocks: Array[Vector3] = []
 var _store: Table
 var _rope: Rope
 var _by: WeakRef = weakref(null)             # who leads it
+var _paid: Node3D                            # the bowl with all the coins in it, until it is taken along
+var _paid_for := 0.0
 var _told := 0.0
 var _off := 0.0
 var _late := false
@@ -182,11 +185,28 @@ static func old_long() -> float:
 	return _old_to - _old_from
 
 
-## bowl and sign, at the side where the cooks come from
+## bowl and sign, at the side where the cooks come from: they ride along on a shelf, so nobody has to wonder where they come from
 static func for_sale() -> Transform3D:
-	var t := new_at(at_sale())
-	var p := t * Vector3(1.05, 0, -1.30)
-	return Transform3D(Basis(Vector3.UP, atan2(-t.basis.z.x, -t.basis.z.z)), Vector3(p.x, Clearing.high(Vector2(p.x, p.z)), p.z))
+	return shelf_at(new_at(at_sale()))
+
+
+static func shelf_at(cart_: Transform3D) -> Transform3D:
+	return cart_ * Transform3D(Basis(Vector3.UP, PI), SHELF)
+
+
+## The shelf, its top at 0 and the bowl over the middle: one board on two brackets, on the wall between the wheels
+static func shelf() -> Node3D:
+	var n := Node3D.new()
+	var g := Joinery.new()
+	var back_ := SHELF.z + 0.54                               # there the wall is
+	g.box(Vector3(0.085, -0.011, (0.11 + back_) * 0.5), Vector3(0.225, 0.011, (0.11 - back_) * 0.5), 0.33)
+	for x: float in [-0.08, 0.25]:
+		g.box(Vector3(x, -0.082, back_ + 0.012), Vector3(0.016, 0.060, 0.012), 0.26)
+		g.rod(Vector3(x, -0.128, back_ + 0.020), Vector3(x, -0.020, back_ + 0.185), 0.012, 0.28, 6)
+	for x: float in [-0.08, 0.25]:
+		g.metal.rod(Vector3(x, -0.055, back_ + 0.022), Vector3(x, -0.055, back_ + 0.030), 0.008, 0.9, 6)
+	g.show_on(n)
+	return n
 
 
 static func at_sale() -> float:
@@ -220,10 +240,12 @@ func _build() -> void:
 	(_parts.Wheel_Chocks as Node3D).visible = false
 	var look := ThinCart.look()
 	for m in look:
-		if m.name == "Lanterns" or m == look[1]:
-			_lids.add_child(m)
-		else:
+		if m == look[0]:
 			m.free()
+			continue
+		_lids.add_child(m)
+		if m == look[2] and land and land.has_node("Lantern_Glow"):      # they burn on the road as they do in the camp, by the hour
+			m.material_override = (land.get_node("Lantern_Glow") as MeshInstance3D).material_override
 	_loops = Node3D.new()
 	_loops.name = "Loops"
 	cart.add_child(_loops)
@@ -283,7 +305,17 @@ func _load_up() -> void:
 		if p[1] in BRINGS and kitchen.thing(p[1]) == null:
 			var it := kitchen.make(p[0], p[1], p[2])
 			_copy(it.skin, p[2])
+			if soup and p[0] == "pot":                          # its water is in it from the start
+				_water(soup, it, p[2])
 			kitchen.remove_item(p[1])
+	var counter := journey._pieces()
+	if counter.here("rest_2"):                               # its own knives, on their rest
+		var rest := counter.line("rest_2")
+		var to := Places.on_counter("rest") * (rest.at as Transform3D).affine_inverse()
+		var node: Node3D = rest.body.get_parent()
+		_copy(node, to * node.global_transform)
+		for it in journey.second_knives():
+			_copy(it.skin, to * ToolRest.home_of(it))
 	var g := kitchen.get_node_or_null("Gather")
 	for i in range(2, journey._hung.size()):                 # two baskets on its posts
 		_copy(g.hooks[i], journey._hung[i - 2], _lids)
@@ -299,6 +331,20 @@ func _load_up() -> void:
 	rail.material_override = Paint.mat("res://evening/art/rail.png")
 	rail.position = Vector3(Places.FRONT.rail, Kitchen.TOP, Places.FRONT.slips - 0.047)
 	_load.add_child(rail)
+
+
+func _water(soup: Liquids, pot: Item, at: Transform3D) -> void:
+	var b := Brew.new(Liquids.START.pot[0], Liquids.START.pot[1])
+	var top := Surface.new(true)
+	top.mat.set_shader_parameter("pot", Liquids.LOOK.pot)
+	_load.add_child(top)
+	pot.global_transform = at
+	top.place(pot, Hollow.of(pot), b.amount(), 0.0)
+	top.show_brew(b, 0.0)
+	var there := top.global_transform                        # (all this is where it stands in the end, and it rides along from now on)
+	top.top_level = false
+	top.transform = there
+	top.visible = true
 
 
 func _copy(from: Node3D, at: Transform3D, to: Node3D = _load) -> void:
@@ -340,6 +386,7 @@ func clear() -> void:
 		horse.led = Callable()
 		(kitchen.get_node("Stable") as Stable).second_goes()
 	horse = null
+	_paid = null                                             # (it goes with the cart)
 	for n: Node in [harness, cart, _rope, _store] + _ghosts:
 		if is_instance_valid(n):
 			n.queue_free()
@@ -432,13 +479,22 @@ func sold(sign_: Node3D) -> void:
 	Sfx.play("coins", sign_.global_position, 0.6)
 	for b in sign_.find_children("*", "StaticBody3D", true, false):
 		b.queue_free()
-	var t := sign_.create_tween()
-	t.tween_interval(1.4)
-	t.tween_property(sign_, "scale", Vector3.ONE * 0.01, 0.25)
-	t.tween_callback(sign_.queue_free)
+	sign_.reparent(cart)
+	_paid = sign_
+	_paid_for = 0.0
 	if is_instance_valid(horse):
 		horse.nod()
 	say("The cart is yours, and its horse stays with you. Undo its harness.")
+
+
+## The trader takes shelf, bowl and coins along: nothing shrinks or vanishes before anybody's eyes, it is only gone when one looks there again
+func _takes_the_coins(dt: float) -> void:
+	_paid_for += dt
+	var cam := get_viewport().get_camera_3d()
+	var seen := cam != null and cam.global_position.distance_to(_paid.global_position) < 30.0 and cam.is_position_in_frustum(_paid.global_position)
+	if _paid_for > 1.5 and not seen or stage >= IN:
+		_paid.queue_free()
+		_paid = null
 
 
 func say(what: String) -> void:
@@ -787,6 +843,8 @@ func _process(dt: float) -> void:
 		return
 	if _late:
 		_place()
+	if _paid:
+		_takes_the_coins(dt)
 	match stage:
 		IN:
 			_since += dt                                       # nobody holds it up: it slips back to where it caught last

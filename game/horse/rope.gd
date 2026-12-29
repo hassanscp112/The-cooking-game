@@ -5,6 +5,7 @@ extends MeshInstance3D
 const PIECES := 11
 const THICK := 0.011
 const SIDES := 5
+const FINE := 4                                   # so many short straight parts between two pieces
 const DOTS := ["9c835a", "6f5a3b", "b59c70", "8a7049"]           # its strands
 
 var long := 2.7
@@ -16,6 +17,7 @@ var _was := PackedVector3Array()
 var _grab := 0.0                                  # 0 to 1: the end comes up to the hand
 var _from := Vector3.ZERO
 static var _look: ShaderMaterial
+static var _net := PackedInt32Array()
 
 
 ## its paint, for other ropes too: once round it is 1 across, and every fourth of a unit along it one strand
@@ -34,7 +36,7 @@ static func look() -> ShaderMaterial:
 func _init() -> void:
 	top_level = true
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	mesh = ImmediateMesh.new()
+	mesh = ArrayMesh.new()
 	material_override = look()
 	custom_aabb = AABB(Vector3(-60, -5, -60), Vector3(120, 12, 120))
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -98,25 +100,47 @@ func _step(a: Vector3, dt: float) -> void:
 			_was[i].y = low
 
 
+## Drawn as one bent line through its pieces, without corners
 func _draw_it() -> void:
-	var m := mesh as ImmediateMesh
-	m.clear_surfaces()
-	m.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rings: Array[PackedVector3Array] = []
+	var line := PackedVector3Array([_p[0]])
+	for i in PIECES - 1:
+		var before := _p[maxi(i - 1, 0)]
+		var after := _p[mini(i + 2, PIECES - 1)]
+		for k in range(1, FINE + 1):
+			line.append(_p[i].cubic_interpolate(_p[i + 1], before, after, k / float(FINE)))
+	var n := line.size()
+	var at := PackedVector3Array()
+	var out := PackedVector3Array()
+	var uv := PackedVector2Array()
 	var x := Vector3.RIGHT
-	for i in PIECES:
-		var way := (_p[mini(i + 1, PIECES - 1)] - _p[maxi(i - 1, 0)]).normalized()
+	for i in n:
+		if i % FINE:                                             # a bend must not dip into the ground between two pieces
+			line[i].y = maxf(line[i].y, minf(line[i - i % FINE].y, line[i - i % FINE + FINE].y))
+	for i in n:
+		var way := (line[mini(i + 1, n - 1)] - line[maxi(i - 1, 0)]).normalized()
 		x = (x - way * x.dot(way)).normalized()
 		var y := way.cross(x)
-		var r := PackedVector3Array()
-		for s in SIDES:
-			r.append(x * cos(TAU * s / SIDES) + y * sin(TAU * s / SIDES))
-		rings.append(r)
-	for i in PIECES - 1:
-		for s in SIDES:
-			for q: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
-				var n := rings[i + q.x][(s + q.y) % SIDES]
-				m.surface_set_normal(n)
-				m.surface_set_uv(Vector2((s + q.y) / float(SIDES), (i + q.x) * 6.0))
-				m.surface_add_vertex(_p[i + q.x] + n * THICK)
-	m.surface_end()
+		for s in SIDES + 1:
+			var o := x * cos(TAU * s / SIDES) + y * sin(TAU * s / SIDES)
+			out.append(o)
+			at.append(line[i] + o * THICK)
+			uv.append(Vector2(s / float(SIDES), i * 6.0 / FINE))
+	var all := []
+	all.resize(Mesh.ARRAY_MAX)
+	all[Mesh.ARRAY_VERTEX] = at
+	all[Mesh.ARRAY_NORMAL] = out
+	all[Mesh.ARRAY_TEX_UV] = uv
+	all[Mesh.ARRAY_INDEX] = _faces()
+	var m := mesh as ArrayMesh
+	m.clear_surfaces()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all)
+
+
+static func _faces() -> PackedInt32Array:
+	if _net.is_empty():
+		var round_ := SIDES + 1
+		for i in (PIECES - 1) * FINE:
+			for s in SIDES:
+				var a := i * round_ + s
+				_net.append_array([a, a + round_, a + round_ + 1, a, a + round_ + 1, a + 1])
+	return _net

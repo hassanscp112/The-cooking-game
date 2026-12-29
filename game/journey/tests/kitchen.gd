@@ -51,6 +51,9 @@ func _led() -> void:
 		far += 1.0
 		var at_ := kc.cart.global_position
 		var ahead := t.spot.distance_to(at_)
+		var bowl := e.gifts.bowl_at(0)
+		if far > 2.0 and (kc.cart.global_transform.affine_inverse() * bowl).distance_to(KitchenComes.SHELF) > 0.02:
+			odd.append(["the bowl", bowl])
 		if absf(ahead - 7.12) > 0.9 and far > 2.0 and kc.s < KitchenComes.at_sale() - 0.5:
 			odd.append([far, snappedf(ahead, 0.01), snappedf(kc.v, 0.01), snappedf(t.speed, 0.01)])
 		was = at_
@@ -163,6 +166,9 @@ func _aside() -> void:
 	for it in k.items:
 		if it.holders.is_empty() and it.global_position.y > 0.5 and Vector2(it.global_position.x, it.global_position.z).length() < 2.2 and it.global_position.y < 1.6:
 			lost_.append([it.kind, it.id, it.global_position])
+	for piece: String in ["rest", "tray"]:                   # what stands fast on it goes along
+		if j._pieces().here(piece) and j.cart.global_position.distance_to(j._pieces().line(piece).at.origin * Vector3(1, 0, 1)) > 2.2:
+			lost_.append([piece, j._pieces().line(piece).at.origin])
 	check("nothing hangs in the air where it stood", lost_.is_empty(), lost_)
 	await look(Vector3(-1.5, 2.4, -5.0), Vector3(-5.8, 1.0, -1.7), "k8_store")
 	await look(Vector3(-9.5, 2.6, 2.5), Vector3(-5.8, 1.0, -1.7), "k8_store_other")
@@ -347,6 +353,8 @@ func _cooks() -> void:
 	check("guests may come again", Journey.warm() and kc.stage == KitchenComes.DONE)
 	check("nothing hangs in the air", in_the_air().is_empty(), in_the_air())
 	check("the pot is on it", k.of("cauldron").size() >= 1 and k.thing(1) != null and k.thing(6011) != null)
+	var knives := k.items.filter(func(it: Item) -> bool: return it.kind in ["knife", "cleaver"] and Vector2(it.global_position.x, it.global_position.z).length() < 1.6)
+	check("and knives of its own", knives.size() >= 2 and knives.all(func(it: Item) -> bool: return it.global_position.y > 1.0 and it.global_position.y < 1.15 and it.home.origin.distance_to(it.global_position) < 0.01), knives.map(func(it: Item) -> Array: return [it.kind, it.id, it.global_position, it.home.origin]))
 	await look(Vector3(-2.5, 2.2, 5.2), Vector3(0, 1.1, 0), "k13_front")
 	await look(Vector3(2.5, 2.3, -5.2), Vector3(-1.0, 1.0, 0), "k13_back")
 	await until(func() -> bool: return not kc.horse.walking(), 30.0)

@@ -180,7 +180,15 @@ func _film() -> void:
 		var q := kc._poles[i].global_transform
 		var z := 1.0 if i else -1.0
 		var there := flat(q * Vector3(2.7, 0, 0) + Vector3(0, 0, -z * 0.8))
-		await by([Vector2(-5.4, c.place.y)] if i else [], there, q * Vector3(2.6, 0, 0))
+		if i:                                                # (the way round to the other pole isn't in the film)
+			unseen(true)
+			c.place = there + Vector2(0.3, -z * 0.5)
+			look_was = q * Vector3(1.8, 0.4, 0)
+			f.look_to(look_was)
+			await wait(0.4)
+			unseen(false)
+			mark("pole 2 now")
+		await by([], there, q * Vector3(2.6, 0, 0))
 		await wait(0.25)
 		await one_click("a_kitchen_pole.gd", 0.2)
 		await until_(func() -> bool: return kc.stowed[i] >= 1.0, 8.0)
@@ -188,7 +196,15 @@ func _film() -> void:
 		await calm()
 		look_was = c.head - c.gaze().z * 2.0
 	mark("roof")
-	await by([Vector2(-2.6, -2.0)], Vector2(0.3, -1.5), Vector3(0.3, 1.22, -1.05))
+	unseen(true)
+	c.place = Vector2(-0.9, -3.0)
+	look_was = Vector3(0.2, 1.3, -0.6)
+	f.look_to(look_was)
+	await wait(0.5)
+	unseen(false)
+	mark("roof now")
+	await wait(0.4)
+	await by([], Vector2(0.3, -1.5), Vector3(0.3, 1.22, -1.05))
 	for i in 3:
 		await wait(0.25)
 		f.look_to(Vector3(0.3, 1.22 + 0.29 * i, -1.05))
