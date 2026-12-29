@@ -256,10 +256,16 @@ func _off_the_ladle(ladle: Item) -> Array:
 	var inv := ladle.global_transform.affine_inverse()
 	var best := [INF, ""]
 	for h in k.my_cook().hands:
-		for z: float in [-0.05, 0.0, 0.05, 0.10, 0.18]:
-			var d := ShapeMath.distance(ladle.card.solid, inv * (h.shown * Vector3(0, 0, z))) - 0.035
+		var wrist := h.shown * Hand.WRIST
+		var way := h.elbow - wrist
+		var points := [[h.shown * Vector3(0, 0, -0.05), 0.035, "fingers"], [h.shown.origin, 0.035, "palm"], [wrist, 0.040, "wrist"]]
+		for q: float in [0.25, 0.5, 0.75, 1.0]:                   # the sleeve as it is, not as if the wrist were straight
+			points.append([wrist + way * q, 0.050, "forearm %.2f" % q])
+		points.append([h.elbow.lerp(k.my_cook().shoulder(h.side), 0.35), 0.050, "upper arm"])
+		for p: Array in points:
+			var d: float = ShapeMath.distance(ladle.card.solid, inv * (p[0] as Vector3)) - float(p[1])
 			if d < best[0]:
-				best = [d, "%s %.2f" % [h.name, z]]
+				best = [d, "%s %s" % [h.name, p[2]]]
 	for q: float in [-0.09, 0.0, 0.09]:
 		for x: float in [-0.236, 0.236]:
 			var d := ShapeMath.distance(ladle.card.solid, inv * (tray.global_transform * Vector3(x, 0.044, q))) - 0.0135
@@ -269,6 +275,62 @@ func _off_the_ladle(ladle: Item) -> Array:
 
 
 ## the same, but the tray was taken at its long sides
+## a sleeve or the tray, more than a finger deep
+func _in_a_pole() -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.collision_mask = 1
+	for h in k.my_cook().hands:
+		var w: Vector3 = h.shown * Hand.WRIST
+		for part: Array in [[w.lerp(h.elbow, 0.15), h.elbow], [h.elbow, h.elbow.lerp(k.my_cook().shoulder(h.side), 0.8)]]:
+			var c := CapsuleShape3D.new()
+			c.radius = 0.035
+			c.height = (part[0] as Vector3).distance_to(part[1]) + 0.07
+			var y := (part[1] - part[0] as Vector3).normalized()
+			var x := y.cross(Vector3.UP if absf(y.y) < 0.9 else Vector3.RIGHT).normalized()
+			q.shape = c
+			q.transform = Transform3D(Basis(x, y, x.cross(y)), (part[0] + part[1] as Vector3) * 0.5)
+			if not tray.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+				return true
+	var b := BoxShape3D.new()
+	b.size = Vector3(0.35, 0.01, 0.35)
+	q.shape = b
+	q.transform = tray.global_transform.orthonormalized() * Transform3D(Basis(), Vector3(0, 0.01, 0))
+	return not tray.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+## how far tray, sleeves or hands are in the handle the pot hangs from, in its chain or in its rim, metres. Less than nothing: so far away
+func _in_the_bow(big: Item) -> Array:
+	var deep := [-1.0, ""]
+	var bars: Array = big.card.solid.slice(1).map(func(b: Dictionary) -> Array: return [big.global_transform * (b.bar as Vector3), big.global_transform * (b.to as Vector3), float(b.r)])
+	var over: Vector3 = big.global_transform * (big.card.solid[2].to as Vector3)
+	bars.append([over, over + Vector3.UP * 0.5, 0.012])
+	var brim: Array = big.card.solid[0].wall[-1]
+	for h in k.my_cook().hands:                                 # palm, wrist and sleeve over its rim
+		var line := [h.shown * Vector3(0, 0, -0.05), h.shown * Hand.WRIST, h.elbow]
+		for i in 21:
+			var on: Vector3 = (line[0] as Vector3).lerp(line[1], i / 5.0) if i < 5 else (line[1] as Vector3).lerp(line[2], (i - 5) / 15.0)
+			var p: Vector3 = big.global_transform.affine_inverse() * on
+			var d: float = 0.007 + (0.020 if i < 5 else 0.045) - Vector2(Vector2(p.x, p.z).length() - float(brim[0]), p.y - float(brim[1]) + 0.007).length()
+			if d > deep[0]:
+				deep = [d, "%s over the rim %d" % [h.name, i]]
+	for b: Array in bars:
+		for h in k.my_cook().hands:
+			var w: Vector3 = h.shown * Hand.WRIST
+			for part: Array in [["hand", h.shown * Vector3(0, 0, -0.07), h.shown * Vector3(0, 0, 0.03), 0.022], ["forearm", w, h.elbow, 0.045], ["upper arm", h.elbow, h.elbow.lerp(k.my_cook().shoulder(h.side), 0.8), 0.045]]:
+				var c := Geometry3D.get_closest_points_between_segments(part[1], part[2], b[0], b[1])
+				var d: float = b[2] + part[3] - c[0].distance_to(c[1])
+				if d > deep[0]:
+					deep = [d, "%s %s" % [h.name, part[0]]]
+		var inv := tray.global_transform.affine_inverse()
+		for i in 41:                                            # the board as a flat box, its handles left out
+			var p: Vector3 = inv * (b[0] as Vector3).lerp(b[1], i / 40.0)
+			var out := Vector3(maxf(0.0, absf(p.x) - 0.190), maxf(0.0, absf(p.y - 0.012) - 0.012), maxf(0.0, absf(p.z) - 0.190))
+			var d := float(b[2]) - out.length()
+			if d > deep[0]:
+				deep = [d, "tray"]
+	return deep
+
+
 func _tripod_end_on() -> void:
 	await _over_the_fire(Vector2.ZERO)
 
@@ -282,6 +344,7 @@ func _over_the_fire(from: Vector2) -> void:
 		k.my_cook().place = from
 	await wait(0.3)
 	await lift()
+	var held_at := [f.hand().use.origin, f.other().use.origin]
 	print("  held at %v and %v, %s and %s, over %s, job %s" % [f.hand().use.origin, f.other().use.origin, f.hand().held, f.other().held, f.over, f.job])
 	_bent.clear()                                             # what came before is another check
 	var big: Item = k.of("cauldron")[0]
@@ -298,12 +361,24 @@ func _over_the_fire(from: Vector2) -> void:
 			ladle = o
 	var room := INF
 	var when := ""
+	var poles := 0
+	var bow := 0
+	var worst := [-1.0, ""]
+	var rooms := []
+	var back := -INF                                          # so far behind your eyes a hand gets
 	await look(c + Vector3.UP * 0.30)
 	for i in 330:                                             # all the way: over to the pot, tipping, and while it is held again
 		if i in [60, 64]:
 			f.grip = i == 60
 		await get_tree().physics_frame
 		var now := _off_the_ladle(ladle)
+		poles += int(_in_a_pole())
+		rooms.append(now[0])
+		back = maxf(back, _behind_you())
+		var handle := _in_the_bow(big)
+		bow += int(handle[0] > 0.0)
+		if handle[0] > worst[0]:
+			worst = [handle[0], "%s, frame %d, %s" % [handle[1], i, f.job]]
 		if OS.has_environment("TRACE") and i % 5 == 0:
 			print("T %d %.3f %s tilt %.2f at %.2v R %.2v way %.2v aside %d food %d job %s at %.1v" % [i, now[0], now[1], tray.global_basis.y.angle_to(Vector3.UP), tray.global_position, f.hand().shown.origin, f.hand().shown.basis.z, f._rests[f.hand().number].aside, on_it(s), f.job, f._hit.get("position", Vector3.ZERO)])
 		if now[0] < room:
@@ -311,8 +386,24 @@ func _over_the_fire(from: Vector2) -> void:
 			when = "%s, frame %d, %s" % [now[1], i, f.job]
 	trace = false
 	wrists("over the fire")
-	check("neither a hand nor the tray is in the ladle", room > 0.0, "%.3f %s" % [room, when])
+	rooms.sort()
+	check("neither a hand nor the tray is in the ladle", rooms[5] > -0.005 and room > -0.035, "%.3f %s, but for five pictures %.3f" % [room, when, rooms[5]])      # a sleeve may brush it while the tray comes level again
+	check("nor in one of the tripod's poles", poles < 12, "%d of 330 pictures" % poles)      # it brushes them on its way in and out: there is hardly more room than that
+	check("nor in the pot's handle, its chain or its rim", bow < 4, "%d of 330 pictures, %.3f %s" % [bow, worst[0], worst[1]])
+	for i in 110:                                             # and away with it
+		if i < 50:
+			k.my_cook().place += Vector2(k.my_cook().facing().z.x, k.my_cook().facing().z.z) * 0.02
+		await get_tree().physics_frame
+		back = maxf(back, _behind_you())
+	wrists("and away from there")
+	check("no hand gets behind you", back < 0.32, "%.2f" % back)
+	check("away from the pot it is held as before", tray.holders.size() == 2 and f.hand().use.origin.distance_to(held_at[0]) < 0.02 and f.other().use.origin.distance_to(held_at[1]) < 0.02, [f.hand().use.origin, f.other().use.origin, held_at])
 	check("into the pot on the tripod with one click", inside(s, big) >= n and not tray.cargo.any(func(o: Item) -> bool: return o is Food), "%d of %d, left %d, %s" % [inside(s, big), n, tray.cargo.size(), f.job])
+
+
+func _behind_you() -> float:
+	var c := k.my_cook()
+	return c.hands.map(func(h: Hand) -> float: return (c.facing().inverse() * (h.shown.origin - c.head)).z if h.held == tray else -INF).max()
 
 
 ## a knife that lies on it doesn't go into the soup with the carrots

@@ -6,11 +6,11 @@ T=$(mktemp -d)
 play() { timeout 110 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 FULL="journey full; meet full 3"
 END="journey cloth; meet cloth 4; journey do cover .5; wait .3; meet pulled 4; wait 2; journey end; meet over 4"
-play "newcart journey; until 2; wait 1; meet go 2; gather 7; wait 1; throwin; meet some 2; until 3; wait 2; journey half; meet half 3; gather 12; wait 1; throwin; wait 2.5; meet all 3; meet lit 3; wait 4; journey burns; meet burns 3; foods garlic potato parsley lemon tomato beetroot chili; wait 1.5; $FULL; hour 17 2; earn 80; roof bring; wait 3; roof pay 60; wait 1; roof cut; wait 1; meet paid 3; until 4; wait 1.5; journey ordered; meet ordered 4; wait 3.5; $END; wait .5" a &
+play "newcart journey; until 2; wait 1; meet go 2; gather 7; wait 1; meet some 2; until 3; wait 2; journey half; meet half 3; gather 12; wait 2.5; meet all 3; meet lit 3; wait 4; journey burns; meet burns 3; foods garlic potato parsley lemon tomato beetroot chili; wait 1.5; $FULL; hour 17 2; earn 80; roof bring; wait 3; roof pay 60; wait 1; roof cut; wait 1; meet paid 3; until 4; wait 1.5; journey ordered; meet ordered 4; wait 3.5; $END; wait .5" a &
 sleep 0.5
-play "wait 1; join 127.0.0.1; until 2; meet go 2; gather 6; wait 1; throwin; meet some 2; until 3; wait 2; journey half; meet half 3; wait 3; gather 12; throwin; meet all 3; sparks 2; meet lit 3; wait 4; journey burns; meet burns 3; wait 1.5; $FULL; meet paid 3; until 4; wait 1.5; journey ordered; meet ordered 4; journey do hoops 39640; wait 3.5; $END" b &
+play "wait 1; join 127.0.0.1; until 2; meet go 2; gather 6; wait 1; meet some 2; until 3; wait 2; journey half; meet half 3; wait 3; gather 12; wait 2.5; meet all 3; sparks 2; meet lit 3; wait 4; journey burns; meet burns 3; wait 1.5; $FULL; meet paid 3; until 4; wait 1.5; journey ordered; meet ordered 4; journey do hoops 39640; wait 3.5; $END" b &
 sleep 11
-play "wait .5; join 127.0.0.1; until 3; wait 2; journey half; meet half 3; gather 12; wait 1; throwin; wait 2.5; meet all 3; sparks 9; wait 2.5; journey do poles 1.0; meet lit 3; wait 4; journey burns; meet burns 3; wait 1.5; $FULL; meet paid 3; until 4; wait 1.5; journey ordered; meet ordered 4; wait 3.5; $END" c &
+play "wait .5; join 127.0.0.1; until 3; wait 2; journey half; meet half 3; gather 12; wait 2.5; meet all 3; sparks 9; wait 2.5; journey do poles 1.0; meet lit 3; wait 4; journey burns; meet burns 3; wait 1.5; $FULL; meet paid 3; until 4; wait 1.5; journey ordered; meet ordered 4; wait 3.5; $END" c &
 for i in $(seq 90); do [ "$(ls "$T" | grep -c "^meet_paid_")" -ge 3 ] && break; sleep 0.5; done
 play "wait .3; join 127.0.0.1; until 4; wait 1.5; journey ordered; meet ordered 4; wait 3.5; $END" d &
 wait
@@ -35,8 +35,11 @@ for when, who in (("half", "abc"), ("burns", "abc"), ("full", "abc"), ("ordered"
         want(f"{when}: {n} sees what a sees", not diff)
         if diff: print("   ", {k: ([x for x in v[0] if x not in v[1]], [x for x in v[1] if x not in v[0]]) if isinstance(v[0], list) else v for k, v in diff.items()} if isinstance(diff, dict) else diff)
 if all(said.values()):
-    n = sum(said["half"]["fire"]["filled"]) if isinstance(said["half"]["fire"]["filled"], list) else said["half"]["fire"]["filled"].count("1")
-    want("two gathered at once, nothing counts twice: %d pieces, and no fire" % n, 10 <= n <= 13 and not said["half"]["warm"] and said["half"]["wood"] == 0 and not said["half"]["loads"])
+    lie = said["half"]["fire"]["pieces"]
+    lie = [n for n in (json.loads(lie) if isinstance(lie, str) else lie) if n]
+    loose = [i - 39870 + 1 for i in said["half"]["loose"]]
+    want("two lay pieces at once: %d lie in the fire, every one is there once, and nothing burns" % len(lie), 8 <= len(lie) <= 13 and sorted(lie + loose) == list(range(1, 24)) and not said["half"]["warm"] and said["half"]["wood"] == 0)
+    want("only the flints are left over", said["burns"]["loose"] == [39891, 39892])
     want("then it burns, and the pot hangs", said["burns"]["warm"] and said["burns"]["up"])
     want("hoops and cloth are cut loose, the hoops stand, the cloth is over them", [said[w]["roof"] for w in ("ordered", "cloth", "end")] == [0, 2, 3])
     want("and there is more room", said["end"]["room"] == said["full"]["room"] + 6)

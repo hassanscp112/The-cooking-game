@@ -147,6 +147,7 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 39850, 39851 | the oven's peel and its door |
 | 39855, 39856 | the tannour's cushion and hook |
 | 39860 to 39869 | the trays, see `tray/README.md` |
+| 39870 to 39899 | stones, leaves, wood and flints of the first fire, see `journey/README.md` |
 | 39900 to 39999 | what both hands hold of a station (from 39950: of a piece on the cart's table) that is carried, see `moves/README.md` |
 | 40000 and up | what never runs out in its crate |
 

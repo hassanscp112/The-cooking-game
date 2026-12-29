@@ -49,6 +49,7 @@ var closed := false                          # and as long as there is no ring o
 var flame := 1.0
 var embers := 1.0
 var wood: Array[Burning] = []
+var seats := {}                              # number of a log -> where somebody has laid it by hand, see journey/campfire.gd. All others find their place by themselves
 var _mesh := MeshInstance3D.new()
 var _mat := ShaderMaterial.new()
 var _flames := MultiMeshInstance3D.new()
@@ -147,6 +148,8 @@ func place(slot: int) -> Transform3D:
 
 ## They lean in like a tent of five; a second five on top, between them. In a small one they lie side by side
 func _seat(t: Timber, slot: int) -> Transform3D:
+	if seats.has(t.log):
+		return seats[t.log]
 	var r := t.wide() * 0.5
 	var spin := Basis(Vector3.UP, t.log * 2.4 + slot)
 	if small:

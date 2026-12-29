@@ -1,43 +1,50 @@
 class_name CampFire
 extends Node3D
-## The first fire at a camping place. Hassan, 2026-12-28: "the campfire setup isnt fun fix it, make it like the forest".
-##   where it belongs one sees all that is missing, like chalk on glass, and over it how many of each
-##   stones, leaves, sticks and wood lie scattered round the camp. Take one, and all you run past jump onto your arms
-##   at the outline one press throws everything in, faster and faster, each piece to a place that was empty. In any order, by anybody
-##   three strikes with two stones, and it goes up by itself
+## The first fire at a camping place, built by hand. Hassan, 2026-12-29: "the rocks must touch each other", "the carrying of stuff must be real",
+## "i take rocks one by one".
+##   where it belongs one sees all that is missing, like chalk on glass
+##   stones, dry leaves, sticks and wood lie round the camp, each a thing of its own (piece.gd): one takes it, carries it and lays it where one looks
+##   the stones close to a ring without a gap: any of them fits beside any other, see tools/art/fireplace.py
+##   the leaves come first, wood leans on them. A stone may come at any time
+##   a flint in each hand, three strikes over the leaves: they smoulder, and the flame grows from there
 ##   the bundle of poles and the pot lie beside it: one carries them over the fire oneself, see travel/travel.gd
 ## What has happened is told through journey.gd, this is what it is and how it looks. Until the wood burns the place has no fire at all.
 
 const KINDS := ["stone", "leaf", "stick", "log"]
-const NEED := {stone = 9, leaf = 3, stick = 4, log = 4}
-const LIE := {stone = 13, leaf = 5, stick = 7, log = 6}        # some more than one needs: nobody has to search for the last one
-const RING := 0.60
-const STONES := 9
+const NEED := {stone = 11, leaf = 3, stick = 3, log = 4}
+const RING := 0.575                          # the same numbers as in tools/art/fireplace.py
+const SUNK := 0.028
+const STONES := 11
+const GAPS := [1.09, 0.92, 1.12, 0.95, 1.03, 0.88, 1.10, 0.97, 1.06, 0.90, 0.98]      # no two of them are equally wide
+## where they lie at first, from the middle of the fire: x, z, turned by degrees. Stones in three loose heaps, the leaves as the wind has left them
+const LIE := {
+	stone = [[2.25, 1.15, 200], [2.62, 0.86, 235], [2.17, 0.66, 260], [2.55, 0.42, 250], [-2.30, 0.62, 95], [-2.66, 0.30, 70], [-2.28, 0.10, 100], [-2.62, -0.22, 80], [0.10, -2.42, 10], [-0.33, -2.62, -20], [0.54, -2.66, 25]],
+	leaf = [[1.05, 2.00, 0], [1.27, 2.13, 130], [0.98, 2.24, 250]],
+	stick = [[-1.62, -2.18, 20], [-1.56, -2.30, 26], [-1.72, -2.43, 15]],
+	log = [[1.52, -2.20, -32], [1.60, -2.33, -28], [1.68, -2.45, -36], [1.75, -2.58, -30]],
+	flint = [[0.42, 1.12, 40], [0.55, 1.09, 170]],
+}
 const LIES := Vector3(1.55, 0.09, -0.75)     # the bundle of poles beside the ring, seen from the fire
 const STANDS := Vector3(-1.35, 0.0, -0.70)   # and the pot
 const HITS := 0.38                           # what one good strike brings
-const CATCH := 1.3                           # seconds from the last spark to the flames
-const SHUN := [Vector3(0, -5.5, 2.2), Vector3(-0.95, -4.62, 0.7), Vector3(-7.9, -1.8, 1.0), Vector3(-2.0, -10.1, 1.0), Vector3(6.5, -12.4, 1.8), Vector3(1.55, -6.25, 1.5)]      # x, z, how wide: where nothing lies
+const CATCH := 2.6                           # seconds from the last spark to the first flames
+const GROWS := 4.5                           # and from there to a good fire
 
 var journey: Journey
-var filled := PackedByteArray()              # by slot: nine stones, three heaps of leaves, four sticks, four logs
-var gone := PackedByteArray()                # by number in scatter(): somebody took it
+var filled := PackedByteArray()              # by slot, eleven stones, three heaps of leaves, three sticks, four logs: 1 + the number of the piece that lies there, 0: none
 var glow := 0.0                              # 0..1: how well the leaves have caught
 var blown := 0.0                             # 0..1: and how much of it has become a flame
 var burns := false
 var poles := 0.0                             # 1: the tripod stands here, 0: it is a bundle, wherever that is
 var up := false                              # the pot hangs
 var packed := false                          # poles and pot are with the cart, see travel/travel.gd: nothing of them is here
-var flints := Node3D.new()                   # the two stones in somebody's hands
 
 var _slots: Array[MeshInstance3D] = []       # what lies there, or its outline
-var _way := {}                               # slot -> true: it is still in the air
-var _pop := {}                               # slot -> seconds since it landed
-var _handed := false                         # the hearth draws the wood now
-var _loose: Array[MultiMeshInstance3D] = []
-var _many := {}                              # by number in scatter(): [which of _loose, its number in there]
-var _over := Node3D.new()                    # how many are missing
-var _counts := {}
+var _wears := []                             # slot -> the number of the piece whose shape it shows
+var _aimed := -1                             # the gap somebody is about to fill
+var _covered := false                         # and the piece is already in it
+var _aimed_at := 0                           # and in which picture that was said
+var _age := 99.0                             # seconds since the flames came up
 var _blaze := 0.0
 var _flying: Array[Dictionary] = []
 var _sparks: Array[Dictionary] = []
@@ -48,8 +55,34 @@ var _asleep: Array[CollisionShape3D] = []
 var _logs: MeshInstance3D
 var _logs_was: Mesh
 var _blocks: Array[Vector3] = []
-static var _made := {}
 static var _spots: Array[Dictionary] = []
+static var _heap: SphereMesh                 # the outline of a heap of leaves: single leaves would only be a white tangle
+static var _faint: ShaderMaterial            # what is missing
+static var _meant: ShaderMaterial            # what is missing, and you have one in your hands
+static var _here: ShaderMaterial             # and there it would go
+static var _stone: ShaderMaterial            # the ring, that gets black
+static var _tinder: ShaderMaterial           # and the leaves in it
+
+
+static func _paints() -> void:
+	if _faint:
+		return
+	_heap = SphereMesh.new()
+	_heap.radius = 0.12
+	_heap.height = 0.10
+	_heap.is_hemisphere = true
+	_heap.radial_segments = 20
+	_heap.rings = 5
+	_faint = Grey.ghost().duplicate()
+	_meant = Grey.ghost().duplicate()
+	_here = Grey.ghost().duplicate()
+	_faint.set_shader_parameter("want", 0.0)
+	_meant.set_shader_parameter("want", 0.45)
+	_here.set_shader_parameter("want", 1.4)
+	for g: ShaderMaterial in [_faint, _meant, _here]:
+		g.set_shader_parameter("strong", 0.62)
+	_stone = FirePiece.mat().duplicate()
+	_tinder = FirePiece.mat().duplicate()
 
 
 static func slot_kind(slot: int) -> String:
@@ -73,72 +106,34 @@ static func slots() -> int:
 	return first_slot("")
 
 
-## one of each: the same on the ground, in your arms and in the fire. {mesh, mat}
-static func thing(kind: String) -> Dictionary:
-	if _made.has(kind):
-		return _made[kind]
-	var g := Grey.new()
-	match kind:
-		"stone":
-			g.rock(Vector3.ZERO, 0.135, 3, 0.50)
-		"leaf":
-			g.row = 1
-			var r := RandomNumberGenerator.new()
-			r.seed = 6
-			for i in 26:
-				var f := sqrt(r.randf()) * 0.15
-				var a := r.randf_range(0.0, TAU)
-				g.leaf(Transform3D(Basis.from_euler(Vector3(r.randf_range(-0.8, 0.8), a, r.randf_range(-0.8, 0.8))), Vector3(cos(a) * f, 0.12 * (1.0 - f / 0.15) * r.randf_range(0.5, 1.0), sin(a) * f)), r.randf_range(0.045, 0.070), r.randf_range(0.15, 0.95))
-	if kind in ["stone", "leaf"]:
-		_made[kind] = {mesh = g.mesh(), mat = Grey.mat()}
-	else:
-		var t: Timber = timbers()[4 if kind == "stick" else 0]
-		_made[kind] = {mesh = t.mesh(t.middle()), mat = WoodPiece.paint()}
-	return _made[kind]
-
-
-## Where they lie round the camp, the same for everybody: once round the fire, so that one runs a lap and not to and fro. {kind, at}
+## All there is, by number, the same for everybody: {kind, nth, at}. What comes after the slots are the flints
 static func scatter() -> Array[Dictionary]:
 	if _spots:
 		return _spots
-	var r := RandomNumberGenerator.new()
-	r.seed = 21
-	var rest := LIE.duplicate()
-	var all := 0
-	for k: String in KINDS:
-		all += LIE[k]
-	var kind := ""
-	var same := 0
-	for i in all:
-		if same <= 0 or rest[kind] == 0:                     # two or three of a kind lie together
-			var most := 0.0
-			var was := kind
-			for k: String in KINDS:
-				var w: float = rest[k] / float(LIE[k]) + r.randf_range(0.0, 0.25) - (1.0 if k == was else 0.0)
-				if rest[k] > 0 and w > most - 9.0 * float(most == 0.0):
-					most = w
-					kind = k
-			same = r.randi_range(2, 3)
-		same -= 1
-		rest[kind] -= 1
-		var p := Vector2.ZERO
-		for q in 40:
-			var a := TAU * (i + r.randf_range(-0.35, 0.35)) / all
-			p = Vector2(Clearing.FIRE.x, Clearing.FIRE.z) + Vector2.from_angle(a) * (3.9 + 0.8 * sin(a * 3.0) + r.randf_range(-0.6, 0.6) * (1.0 + q * 0.06))
-			if p.y < -1.9 and not SHUN.any(func(s: Vector3) -> bool: return p.distance_to(Vector2(s.x, s.y)) < s.z) and not _spots.any(func(o: Dictionary) -> bool: return Vector2(o.at.origin.x, o.at.origin.z).distance_to(p) < 0.42):
-				break
-		var b := Basis(Vector3.UP, r.randf_range(0.0, TAU))
-		var y := 0.03
-		if kind in ["stick", "log"]:
-			b = b * Basis(Vector3.BACK, PI * 0.5)
-			y = 0.02 if kind == "stick" else 0.05
-		elif kind == "leaf":
-			y = 0.01
-		_spots.append({kind = kind, at = Transform3D(b.scaled(Vector3.ONE * (r.randf_range(0.85, 1.12) if kind == "stone" else 1.0)), Vector3(p.x, Clearing.high(p) + y, p.y))})
+	for kind: String in KINDS + ["flint"]:
+		for i in LIE[kind].size():
+			var l: Array = LIE[kind][i]
+			var p := Vector2(Clearing.FIRE.x + l[0], Clearing.FIRE.z + l[1])
+			var b := Basis(Vector3.UP, deg_to_rad(l[2]))
+			var y := 0.0
+			if kind in ["stick", "log"]:
+				b = b * Basis(Vector3.BACK, PI * 0.5)
+				y = timbers_kept()[_wood(kind, i)].slim() * 0.5
+			_spots.append({kind = kind, nth = i, at = Transform3D(b, Vector3(p.x, Clearing.high(p) + y + 0.004, p.y))})
 	return _spots
 
 
-## four sticks and four split logs: enough for the first soup
+## the shape of wood number `i` in scatter()
+static func timber(i: int) -> Timber:
+	return timbers_kept()[_wood(scatter()[i].kind, scatter()[i].nth)]
+
+
+## logs first, then sticks: as the hearth has them
+static func _wood(kind: String, nth: int) -> int:
+	return nth if kind == "log" else NEED.log + nth
+
+
+## four split logs and three sticks: enough for the first soup
 static func timbers() -> Array[Timber]:
 	var out: Array[Timber] = []
 	for i in 4:
@@ -147,7 +142,7 @@ static func timbers() -> Array[Timber]:
 			var side := t.best_split()
 			t = t.split(side, side.dot(t.middle()), 1 + n)[(i >> n) & 1]
 		out.append(t)
-	for i in 4:
+	for i in 3:
 		out.append(Timber.whole(340 + i, 0.022, 0.40, true))
 	return out
 
@@ -165,37 +160,14 @@ func _tripod() -> Tripod:
 func _ready() -> void:
 	position = Clearing.FIRE
 	filled.resize(slots())
-	gone.resize(scatter().size())
-	var wood := timbers()
+	_paints()
 	for i in slots():
 		var m := MeshInstance3D.new()
-		var kind := slot_kind(i)
 		m.name = "Slot_%d" % i
-		m.mesh = thing(kind).mesh
-		if kind in ["stick", "log"]:                         # each its own shape: just as the hearth draws it later
-			var t: Timber = wood[_hearth_slot(i)]
-			m.mesh = t.mesh(t.middle())
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(m)
 		_slots.append(m)
-	for k: String in KINDS:
-		var n := MultiMeshInstance3D.new()
-		n.name = "Loose_" + k
-		n.multimesh = MultiMesh.new()
-		n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		n.multimesh.mesh = thing(k).mesh
-		n.multimesh.instance_count = LIE[k]
-		n.material_override = thing(k).mat
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		n.top_level = true
-		add_child(n)
-		_loose.append(n)
-		var j := 0
-		for i in scatter().size():
-			if scatter()[i].kind == k:
-				_many[i] = [n.multimesh, j]
-				j += 1
-	_make_counts()
+		_wears.append(-1)
 	_spark_mesh.multimesh = MultiMesh.new()
 	_spark_mesh.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	_spark_mesh.multimesh.use_colors = true
@@ -217,13 +189,6 @@ func _ready() -> void:
 	_light.light_energy = 0.0
 	_light.position = Vector3(0, 0.25, 0)
 	add_child(_light)
-	flints.top_level = true
-	for s in 2:
-		var q := Grey.new()
-		q.rock(Vector3.ZERO, 0.045, 60 + s, 0.22 + 0.2 * s)
-		q.show_on(flints, "Flint_%d" % s)
-	flints.visible = false
-	add_child(flints)
 	_put_away()
 	at_once()
 
@@ -267,6 +232,7 @@ func leave() -> void:
 	for n: Array in _hid:
 		if is_instance_valid(n[0]):
 			n[0].visible = true
+	_hearth().seats.clear()
 	_hearth().cold = false
 	_hearth().closed = false
 
@@ -282,21 +248,46 @@ func missing(kind: String) -> int:
 	return n
 
 
-## and how many of them nobody has in their arms yet
-func wanted(kind: String) -> int:
-	var n := missing(kind)
-	for l in loads():
-		if l.holders:
-			n -= l.count(kind)
-	return maxi(0, n)
-
-
-func loads() -> Array[JourneyLoad]:
-	var out: Array[JourneyLoad] = []
+## the pieces of this kind that lie about or are in somebody's hands
+func pieces(kind := "") -> Array[FirePiece]:
+	var out: Array[FirePiece] = []
 	for it in journey.kitchen.items:
-		if it is JourneyLoad:
+		if it is FirePiece and (kind == "" or it.what() == kind):
 			out.append(it)
 	return out
+
+
+## May one of these be laid now? Wood leans on the leaves, so they come first
+func may(kind: String) -> bool:
+	return kind in KINDS and missing(kind) > 0 and (kind in ["stone", "leaf"] or missing("leaf") == 0)
+
+
+## The empty gap for this kind that is nearest to where one points, or -1. `from`: where the cook stands; nobody lays a stone behind the fire from before it,
+## as long as there is another gap
+func gap(kind: String, p: Vector3, from: Vector2) -> int:
+	if not may(kind):
+		return -1
+	var best := -1
+	var least := INF
+	var me := (from - Vector2(position.x, position.z)).normalized()
+	for i in range(first_slot(kind), first_slot(kind) + NEED[kind]):
+		if filled[i]:
+			continue
+		var o := slot_place(i).origin
+		var d := Vector2(o.x + position.x - p.x, o.z + position.z - p.z).length()
+		if kind == "stone":
+			d += 1.4 * maxf(0.0, 0.25 - Vector2(o.x, o.z).normalized().dot(me))
+		if d < least:
+			least = d
+			best = i
+	return best
+
+
+## this gap is meant right now: its outline is brighter. `there`: the piece itself is in it, so the outline goes
+func aim(slot: int, there := false) -> void:
+	_aimed = slot
+	_covered = there
+	_aimed_at = Engine.get_process_frames()
 
 
 ## all of it is there
@@ -305,7 +296,7 @@ func complete() -> bool:
 
 
 func can_strike() -> bool:
-	return complete() and _way.is_empty() and not burns
+	return complete() and not burns
 
 
 ## is this place in the ring, or right beside it?
@@ -313,92 +304,61 @@ func here(p: Vector3, more := 0.0) -> bool:
 	return Vector2(p.x - position.x, p.z - position.z).length() < RING + 0.35 + more
 
 
-## the nearest loose piece one can use, or -1
-func near(p: Vector3, far: float) -> int:
-	var best := -1
-	var want := {}
-	for i in gone.size():
-		var s := scatter()[i]
-		if gone[i]:
-			continue
-		var d := Vector2(s.at.origin.x - p.x, s.at.origin.z - p.z).length()
-		if d >= far:
-			continue
-		if not want.has(s.kind):
-			want[s.kind] = wanted(s.kind)
-		if want[s.kind] > 0:
+## the nearest piece on the ground that is still needed, or null
+func near(p: Vector3, far: float, kind := "") -> FirePiece:
+	var best: FirePiece = null
+	for it in pieces(kind):
+		var d := Vector2(it.global_position.x - p.x, it.global_position.z - p.z).length()
+		if d < far and it.holders.is_empty() and may(it.what()):
 			far = d
-			best = i
+			best = it
+	return best
+
+
+## the piece that lies right beside this place on the ground, or null: a stick is thin and the ground is uneven, nobody hits it exactly
+func beside(p: Vector3) -> FirePiece:
+	var best: FirePiece = null
+	var far := 0.13
+	for it in pieces():
+		var a := it.global_transform * it.shapes_middle()
+		if it.what() in ["stick", "log"]:
+			var h := it.global_basis.y * timber(it.number()).half
+			a = Geometry3D.get_closest_point_to_segment(p, a - h, a + h)
+		if it.holders.is_empty() and a.distance_to(p) < far:
+			far = a.distance_to(p)
+			best = it
 	return best
 
 
 # ------------------------------------------------------------ and what it does
 
-## All these fly in, one after the other and faster and faster. `all`: [number in scatter() or -1, kind, where it comes from]
-func throw_in(all: Array) -> void:
-	var late := 0.0
-	var n := 0
-	for a: Array in all:
-		var kind: String = a[1]
-		var slot := first_slot(kind)
-		while slot < first_slot(kind) + NEED[kind] and filled[slot]:
-			slot += 1
-		if slot >= first_slot(kind) + NEED[kind]:            # one too many: it lies where it was
-			if a[0] >= 0:
-				gone[a[0]] = 0
-				_set_loose()
-			continue
-		filled[slot] = 1
-		_way[slot] = true
-		var high := n
-		fly(thing(kind), a[2], func() -> Transform3D: return global_transform * slot_place(slot), 0.34, 0.42, _lands.bind(slot, high), late, 1.0 if kind != "log" else 0.5)
-		late += maxf(0.05, 0.19 * pow(0.86, n))
-		n += 1
-	if complete():
-		_give_wood()
-
-
-func _lands(slot: int, n: int) -> void:
-	_way.erase(slot)
-	_pop[slot] = 0.0
+## Piece `n` lies in this gap now: the hands have set it down there, so nothing has to move any more
+func lay(slot: int, n: int) -> void:
+	filled[slot] = n + 1
 	var kind := slot_kind(slot)
 	var at := to_global(slot_place(slot).origin)
-	Sfx.play({stone = "stone", leaf = "leaves_shake", stick = "wood_knock", log = "wood_knock"}[kind], at, 0.9, (0.80 if kind != "stick" else 1.1) + 0.045 * n)
-	Sfx.play("thud", at, 0.22, 1.2)
+	Sfx.play({stone = "stone", leaf = "rustle", stick = "wood_knock", log = "wood_knock"}[kind], at, 0.9, {stone = 0.72, leaf = 0.9, stick = 1.2, log = 0.95}[kind] + 0.02 * (slot % 5))
+	if kind == "stone":
+		Sfx.play("thud", at, 0.45, 0.95)
+		_dust(at, 5, 0.35)
 	Sfx.buzz(12)
-	_dust(at, 5, 0.6)
-	if complete() and _way.is_empty():                       # there it is: everything hops once
-		for i in slots():
-			_pop[i] = -0.012 * i
-		_dust(global_position, 26, 1.5)
-		Sfx.play("thud", global_position, 1.0, 0.8)
-		Sfx.play("puff", global_position, 0.7)
-		Sfx.buzz(50)
+	if complete():
+		_give_wood()
+	_show()
 
 
-## the hearth has it now, but doesn't draw it before all of it has landed
+## the hearth has it now
 func _give_wood() -> void:
 	var h := _hearth()
 	h.wood.clear()
-	for t in timbers():
-		h.add(t, true)
-	_handed = false
-
-
-func _hearth_slot(slot: int) -> int:
-	return slot - first_slot("log") if slot_kind(slot) == "log" else 4 + slot - first_slot("stick")
-
-
-## where slot `i` is, seen from the fire
-func slot_place(i: int) -> Transform3D:
-	match slot_kind(i):
-		"stone":
-			return ring_place(i)
-		"leaf":
-			var a := TAU * i / 3.0 + 0.4
-			return Transform3D(Basis(Vector3.UP, a).scaled(Vector3(1.05, 1.0, 1.05)), Vector3(cos(a) * 0.10, 0.03, sin(a) * 0.10))
-	var h := _hearth()
-	return global_transform.affine_inverse() * h.global_transform * h._seat(timbers_kept()[_hearth_slot(i)], _hearth_slot(i))
+	h.seats.clear()
+	for i in slots():
+		if slot_kind(i) in ["stick", "log"]:
+			var t := timber(filled[i] - 1)
+			h.seats[t.log] = h.global_transform.affine_inverse() * global_transform * slot_place(i)
+			h.add(t, true)
+			h.wood[-1].late = false
+	h._build()
 
 
 static var _timbers: Array[Timber] = []
@@ -409,11 +369,45 @@ static func timbers_kept() -> Array[Timber]:
 	return _timbers
 
 
-## how stone `i` lies in the ring
-func ring_place(i: int) -> Transform3D:
-	var a := TAU * i / STONES + 0.3
-	var r := RING + 0.02 * sin(i * 2.3)
-	return Transform3D(Basis(Vector3.UP, i * 1.9).scaled(Vector3.ONE * (0.98 + 0.12 * sin(i * 2.7))), Vector3(cos(a) * r, 0.055, sin(a) * r))
+## where gap `i` is, seen from the fire
+func slot_place(i: int) -> Transform3D:
+	var nth := i - first_slot(slot_kind(i))
+	match slot_kind(i):
+		"stone":
+			return ring_place(nth)
+		"leaf":
+			var a := TAU * nth / 3.0 + 0.4
+			return Transform3D(Basis(Vector3.UP, a), Vector3(cos(a) * 0.085, 0.0, sin(a) * 0.085))
+	# seven pieces round the leaves, wood and sticks in turn, an odd number: no two of them make one straight line. Their feet stand on the ground, their ends lie on the heap
+	var t := timbers_kept()[_wood(slot_kind(i), nth)] if filled[i] == 0 else timber(filled[i] - 1)
+	var a := TAU * (nth * 2 + int(slot_kind(i) == "stick")) / 7.0 + 0.62 + 0.06 * sin(i * 2.3)
+	var lean := 0.31 + 0.03 * sin(i * 1.7)
+	var out := Vector3(cos(a), 0, sin(a))
+	var d := -out * cos(lean) + Vector3.UP * sin(lean)
+	var foot := out * 0.415 + Vector3.UP * (t.slim() * 0.5 * cos(lean) + 0.006)
+	return Transform3D(Basis(Quaternion(Vector3.UP, d)) * Basis(Vector3.UP, i * 1.9), foot + d * t.half)
+
+
+## how wide the gap for stone `i` is, against one of eleven that are all the same
+static func widen(i: int) -> float:
+	return tan(_turn(i + 1) * 0.5 - _turn(i) * 0.5) / tan(PI / STONES)
+
+
+## where gap `i` begins, radians
+static func _turn(i: int) -> float:
+	var sum := 0.0
+	var to := 0.0
+	for k in STONES:
+		sum += GAPS[k]
+		to += GAPS[k] if k < i else 0.0
+	return TAU * to / sum
+
+
+## How the stone in gap `i` lies, before it is widened. Side by side they always touch: both ends of every one lie on the line to its neighbour
+static func ring_place(i: int) -> Transform3D:
+	var a := (_turn(i) + _turn(i + 1)) * 0.5 + 0.3
+	var out := Vector3(cos(a), 0, sin(a))
+	return Transform3D(Basis(Vector3.UP.cross(out), Vector3.UP, out), out * RING + Vector3.DOWN * SUNK)
 
 
 ## two stones have met: `much` 0..1, how hard
@@ -431,7 +425,7 @@ func strike(much: float, at: Vector3) -> void:
 			Sfx.play("hiss", global_position, 0.25, 1.3)
 
 
-## it burns. `quiet`: it did so already when one came
+## It burns. `quiet`: it did so already when one came. Otherwise the flames come up out of the leaves by and by
 func light(quiet: bool) -> void:
 	burns = true
 	glow = 1.0
@@ -440,25 +434,28 @@ func light(quiet: bool) -> void:
 	h.cold = false
 	h.closed = false
 	if quiet:
+		_age = 99.0
 		return
-	h.flame = 1.0
-	h.embers = 0.45
-	h._shown = Vector2(1.0, 0.45)
+	_age = 0.0
+	h.flame = 0.10
+	h.embers = 0.10
+	h._shown = Vector2(0.10, 0.10)
+	Sfx.play("ember", global_position, 0.8)
+	Sfx.play("whoosh", global_position, 0.30, 0.75)
+	Sfx.buzz(40)
+
+
+## the first seconds: small flames in the leaves, then the sticks catch, then the logs
+func _grow(dt: float) -> void:
+	_age += dt
+	if not burns or _age > GROWS:
+		return
+	var k := _age / GROWS
+	var h := _hearth()
+	h.flame = maxf(h.flame, lerpf(0.10, 1.0, k * k * (3.0 - 2.0 * k)))
+	h.embers = maxf(h.embers, lerpf(0.10, 0.45, k))
 	for b in h.wood:
-		b.lit = maxf(b.lit, 0.6)
-	h._since = 0.0
-	h._fresh = 1.0
-	_blaze = 1.0
-	var r := RandomNumberGenerator.new()
-	r.seed = 3
-	for i in 90:                                             # up it goes
-		var a := r.randf_range(0.0, TAU)
-		_sparks.append({p = global_position + Vector3(cos(a) * 0.12, 0.2, sin(a) * 0.12), v = Vector3(cos(a) * r.randf_range(0.1, 1.3), r.randf_range(1.8, 5.2), sin(a) * r.randf_range(0.1, 1.3)), t = r.randf_range(0.5, 1.5), s = r.randf_range(0.010, 0.022), g = 2.2})
-	_dust(global_position, 20, 2.0)
-	Sfx.play("whoosh", global_position, 1.0, 0.62)
-	Sfx.play("puff", global_position, 1.0, 0.7)
-	Sfx.play("ember", global_position, 1.0)
-	Sfx.buzz(120)
+		b.lit = maxf(b.lit, clampf(k * (1.5 if b.t.twig else 1.0) - (0.0 if b.t.twig else 0.35), 0.0, 0.75))
 
 
 ## what jumps up from the ground
@@ -484,8 +481,7 @@ func at_once() -> void:
 	for f in _flying:
 		f.node.queue_free()
 	_flying.clear()
-	_way.clear()
-	_pop.clear()
+	_age = 99.0
 	up = poles >= 1.0
 	var h := _hearth()
 	h.cold = not burns
@@ -496,23 +492,10 @@ func at_once() -> void:
 			_give_wood()
 		h._build()
 	_solid()
-	_set_loose()
 	_show()
 	var t := journey.kitchen.get_node_or_null("Travel") as Travel
 	if t:
 		t.as_told()
-
-
-func _set_loose() -> void:
-	for i: int in _many:
-		var at: Transform3D = scatter()[i].at
-		_many[i][0].set_instance_transform(_many[i][1], at if gone[i] == 0 else Transform3D(Basis.from_scale(Vector3.ONE * 0.001), at.origin + Vector3.DOWN * 5.0))
-
-
-## somebody has it on their arms now
-func take(i: int) -> void:
-	gone[i] = 1
-	_set_loose()
 
 
 var _firm := false
@@ -534,95 +517,54 @@ func _show() -> void:
 	for n: Array in _hid:
 		if is_instance_valid(n[0]):
 			n[0].visible = _firm if n[1] == "stands" else burns or n[1] == "glows" and glow > 0.0
+	var mine := []
+	var cook: Cook = journey.kitchen.my_cook()
+	for hand in cook.hands if cook else []:
+		if hand.held is FirePiece:
+			mine.append(hand.held.what())
+	if _aimed_at < Engine.get_process_frames() - 1:
+		_aimed = -1
+	var ash := clampf((_age - 0.5) / GROWS, 0.0, 1.0) if burns else 0.0
+	_stone.set_shader_parameter("soot", clampf(_age / 40.0, 0.0, 1.0) if burns else 0.0)
+	_tinder.set_shader_parameter("soot", clampf(0.55 * glow + 0.5 * blown + ash, 0.0, 1.6))
 	for i in slots():
 		var m := _slots[i]
 		var kind := slot_kind(i)
-		var is_ := filled[i] == 1 and not _way.has(i)
-		m.visible = not (burns and kind != "stone") and not (_handed and kind in ["stick", "log"])
-		m.material_override = thing(kind).mat if is_ else Grey.ghost()
-		m.layers = 1 if is_ else 2
+		var lies := filled[i] > 0
+		var wood := kind in ["stick", "log"]
+		m.visible = kind == "stone" or (not wood or not complete()) and ash < 1.0 and (lies or may(kind) or not wood)
+		if i == _aimed and _covered and not lies:
+			m.visible = false
+		if not m.visible:
+			continue
+		var n := filled[i] - 1 if lies else i if kind != "leaf" else -2
+		if _wears[i] != n:
+			_wears[i] = n
+			m.mesh = FirePiece.look(n).mesh if n >= 0 else _heap
+		m.material_override = WoodPiece.paint() if lies and wood else _stone if lies and kind == "stone" else _tinder if lies else _here if i == _aimed else _meant if kind in mine else _faint
+		m.layers = 1 if lies else 2
 		var t := slot_place(i)
-		if _pop.has(i):
-			var k := clampf(_pop[i] / 0.32, 0.0, 1.0)
-			t.origin.y += 0.07 * sin(PI * k) * (1.0 - k)
-			t.basis = Basis.from_scale(Vector3(1.0 + 0.22 * sin(TAU * k) * (1.0 - k), 1.0 - 0.30 * sin(TAU * k) * (1.0 - k), 1.0 + 0.22 * sin(TAU * k) * (1.0 - k))) * t.basis
+		if kind == "stone":
+			t.basis = t.basis * Basis.from_scale(Vector3(widen(i), 1.0, 1.0))
+		elif kind == "leaf":
+			t.basis = t.basis * Basis.from_scale(Vector3(1.0, 1.0 - 0.85 * ash, 1.0))
 		m.transform = t
-	for n in _loose:                                         # what is left over lies there until the next morning
-		n.visible = not burns or Day.number <= 1
-
-
-# ------------------------------------------------------------ how many are missing
-
-func _make_counts() -> void:
-	_over.top_level = true
-	add_child(_over)
-	for k: String in KINDS:
-		var n := Node3D.new()
-		var m := MeshInstance3D.new()
-		m.mesh = thing(k).mesh
-		m.material_override = thing(k).mat
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		m.scale = Vector3.ONE * {stone = 0.62, leaf = 0.55, stick = 0.55, log = 0.62}[k]
-		m.rotation = Vector3(0.35, 0.5, 0.0) if k in ["stone", "leaf"] else Vector3(0.0, 0.0, 0.75)
-		n.add_child(m)
-		var l := Label3D.new()
-		l.font = preload("res://assets/ui/name.ttf")
-		l.font_size = 32
-		l.outline_size = 10
-		l.pixel_size = 0.0062
-		l.modulate = Color(0.95, 0.93, 0.86)
-		l.outline_modulate = Color(0.06, 0.05, 0.04)
-		l.position = Vector3(0.0, -0.19, 0.06)
-		l.layers = 2
-		n.add_child(l)
-		_over.add_child(n)
-		_counts[k] = [n, l]
-
-
-func _count() -> void:
-	var cam := get_viewport().get_camera_3d()
-	_over.visible = cam != null and not complete()
-	if not _over.visible:
-		return
-	var at := global_position + Vector3.UP * 0.98
-	var far := Vector2(cam.global_position.x - at.x, cam.global_position.z - at.z)
-	_over.global_transform = Transform3D(Basis(Vector3.UP, atan2(far.x, far.y)).scaled(Vector3.ONE * clampf(far.length() * 0.34, 0.80, 2.4)), at + Vector3.UP * clampf(far.length() * 0.07, 0.0, 0.50))
-	var full := journey.kitchen.my_cook() and journey.kitchen.my_cook().hands.any(func(h: Hand) -> bool: return h.held is JourneyLoad)
-	Grey.ghost().set_shader_parameter("want", 1.0 if full else 0.0)
-	var row := []
-	for k: String in KINDS:
-		var n := wanted(k)
-		_counts[k][0].visible = n > 0
-		if n > 0:
-			_counts[k][1].text = str(n)
-			row.append(_counts[k][0])
-	for i in row.size():
-		row[i].position = Vector3((i - (row.size() - 1) * 0.5) * 0.34, 0.0, 0.0)
 
 
 func _process(dt: float) -> void:
 	_fly(dt)
 	_glitter(dt)
 	_hearth().closed = not complete()
-	for i: int in _pop.keys():
-		_pop[i] += dt
-		if _pop[i] > 0.32:
-			_pop.erase(i)
-	if complete() and _way.is_empty() and _pop.is_empty() and not _handed:
-		_handed = true
-		for b in _hearth().wood:
-			b.late = false
-		_hearth()._build()
+	_grow(dt)
 	if glow >= 1.0 and not burns:
 		blown = minf(1.0, blown + dt / CATCH)
 		if blown >= 1.0:
 			light(false)
-	_blaze = maxf(0.0, _blaze - dt / 1.1)
+	_blaze = maxf(0.0, _blaze - dt / 0.5)
 	var t := Time.get_ticks_msec() * 0.001
-	_light.light_energy = (0.35 * glow + 1.1 * blown) * (0.8 + 0.2 * sin(t * 9.0)) if not burns else 7.0 * _blaze * _blaze
-	_light.omni_range = 2.2 + 7.0 * _blaze
+	_light.light_energy = (0.35 * glow + 1.1 * blown) * (0.8 + 0.2 * sin(t * 9.0)) if not burns else 1.6 * maxf(0.0, 1.0 - _age / GROWS)
+	_light.light_energy += 0.8 * _blaze
 	_show()
-	_count()
 
 
 ## `to` says every frame where it goes, `then` what happens when it is there
@@ -678,18 +620,6 @@ func _glitter(dt: float) -> void:
 			mm.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3.ONE * g[1]), g[0]))
 			mm.set_instance_color(n, Color(1.0, 0.30 + 0.35 * blown, 0.08))
 			n += 1
-	if not complete():                                       # what one still needs winks now and then
-		var want := {}
-		var now := Time.get_ticks_msec() * 0.001
-		for i in gone.size():
-			var kind: String = scatter()[i].kind
-			if not want.has(kind):
-				want[kind] = wanted(kind)
-			var beat := fposmod(now * 0.45 + i * 0.381, 1.0) * 6.0
-			if gone[i] == 0 and want[kind] > 0 and beat < 1.0 and n < 160:
-				mm.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3.ONE * 0.034 * sin(PI * beat)), scatter()[i].at.origin + Vector3(0.05, 0.13 + 0.10 * beat, 0.02)))
-				mm.set_instance_color(n, Color(0.95, 0.96, 0.88))
-				n += 1
 	mm.visible_instance_count = n
 
 
@@ -704,39 +634,40 @@ func _glows() -> Array:
 
 
 func pack() -> Dictionary:
-	return {filled = filled.duplicate(), gone = gone.duplicate(), glow = glow, blown = blown, burns = burns, poles = poles, packed = packed}
+	return {pieces = filled.duplicate(), glow = glow, blown = blown, burns = burns, poles = poles, packed = packed}
 
 
-## `stones` and `kindled`: how it was told before one could throw everything in in any order
+## `stones` and `kindled`: all of it lies there, as the travel part says it
 func unpack(w: Dictionary) -> void:
 	filled.fill(0)
-	gone.fill(0)
-	if w.has("filled"):
-		for i in mini(filled.size(), w.filled.size()):
-			filled[i] = w.filled[i]
-		for i in mini(gone.size(), w.gone.size()):
-			gone[i] = w.gone[i]
-	else:
+	if w.has("pieces"):
+		for i in mini(filled.size(), w.pieces.size()):
+			filled[i] = w.pieces[i]
+	elif w.has("stones") or w.get("burns", false):
 		for i in slots():
-			filled[i] = int(w.get("stones", 0) == 2 if slot_kind(i) == "stone" else w.get("kindled", false))
+			filled[i] = i + 1 if w.get("burns", false) or (w.get("stones", 0) == 2 if slot_kind(i) == "stone" else w.get("kindled", false)) else 0
 	glow = w.get("glow", 0.0)
 	blown = w.get("blown", 0.0)
 	burns = w.get("burns", false)
 	poles = 1.0 if w.get("poles", 0.0) >= 1.0 else 0.0
 	packed = w.get("packed", false)
+	mend()
 	at_once()
 
 
-## Begun again, and somebody's armful is lost: then enough lies there again
+## Every piece is either in the fire or somewhere in the camp, never both and never lost
 func mend() -> void:
-	for k: String in KINDS:
-		var short := missing(k)
-		for l in loads():
-			short -= l.count(k)
-		for i in gone.size():
-			short -= int(scatter()[i].kind == k and gone[i] == 0)
-		for i in gone.size():
-			if short > 0 and scatter()[i].kind == k and gone[i] and not loads().any(func(l: JourneyLoad) -> bool: return i in l.has):
-				gone[i] = 0
-				short -= 1
-	_set_loose()
+	var k: Kitchen = journey.kitchen
+	for i in scatter().size():
+		var used := i < slots() and (burns or filled.has(i + 1))
+		var it := k.thing(FirePiece.FIRST + i)
+		if used and it:
+			k.remove_item(it.id)
+		elif not used and it == null:
+			k.make("fire_" + scatter()[i].kind, FirePiece.FIRST + i, scatter()[i].at)
+
+
+## the endless camp has none of them
+func clear() -> void:
+	for it in pieces():
+		journey.kitchen.remove_item(it.id)
