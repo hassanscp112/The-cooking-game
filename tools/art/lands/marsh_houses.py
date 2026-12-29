@@ -342,7 +342,7 @@ def round_thing(h, foot, prof, sides, tile, tint, light, open_=.8):
     prof = np.asarray(prof, float)
     a = np.arange(sides + 1) / sides * 2 * np.pi
     v = np.stack([np.cos(a)[None] * prof[:, :1], np.broadcast_to(prof[:, 1:], (len(prof), sides + 1)), np.sin(a)[None] * prof[:, :1]], -1)
-    sheet(h, v + np.asarray(foot, float), tile, tint, light, open_, flip=False, scale=.9)
+    sheet(h, v + np.asarray(foot, float), tile, tint, light, open_, flip=True, scale=.9)
 
 
 def house(w, hi, long, ribs, lod, rib, sheetbox=None, hall=False, seed=1, door_back=False, light=.5, old=0., open_front=False):
@@ -461,6 +461,7 @@ def boat(long, wide, deep, prow, stern, lod, load=0, pics=None, seed=3, studs=Fa
     ring = lambda q, o: np.stack([np.stack([x, y_, z_], 1) for y_, z_ in ((top, -b * q), (keel * .45 + top * .55 + o, -b * .93 * q), (keel + o + .02, -b * .60 * q), (keel + o, b * 0), (keel + o + .02, b * .60 * q), (keel * .45 + top * .55 + o, b * .93 * q), (top, b * q))], 1)
     sheet(h, ring(1., 0.), TAR, PLAIN, .5, np.array([1, .9, .6, .4, .6, .9, 1.])[None], flip=True, turn_uv=False)
     inn = ring(1 - .05 / np.maximum(b, .06)[:, None][:, 0] if False else np.clip(1 - .045 / np.maximum(b, .05), .05, 1), .035)
+    inn[:, :, 1] = np.minimum(np.maximum(inn[:, :, 1], .075), np.maximum(top[:, None] - .01, .075))      # over the water, or one would see that inside
     sheet(h, inn, WOOD, OLD, .42, np.array([.9, .7, .5, .45, .5, .7, .9])[None], flip=False)
     o, i = ring(1., 0.), inn
     for s_, fl in ((0, True), (6, False)):
@@ -554,7 +555,7 @@ def lantern(h, top, s=1., lod=0):
     prof = np.array([[.03, .0], [.10, -.03], [.15, -.12], [.15, -.24], [.10, -.34], [.0, -.36]]) * s
     a = np.arange(9 if lod == 0 else 6) / (8 if lod == 0 else 5) * 2 * np.pi
     v = np.stack([np.cos(a)[None] * prof[:, :1], np.broadcast_to(prof[:, 1:], (len(prof), len(a))), np.sin(a)[None] * prof[:, :1]], -1)
-    sheet(h, v + top, GLOW, PLAIN, .5, 1., flip=True, uv=np.stack(np.broadcast_arrays(np.arange(len(a))[None] / (len(a) - 1) * 1., -prof[:, 1:] * 1.6), -1))
+    sheet(h, v + top, GLOW, PLAIN, .5, 1., flip=False, uv=np.stack(np.broadcast_arrays(np.arange(len(a))[None] / (len(a) - 1) * 1., -prof[:, 1:] * 1.6), -1))
     if lod == 0:
         for y, r in ((-.03, .115), (-.33, .115)):
             tube(h, np.asarray(top) + [[0, (y - .02) * s, 0], [0, (y + .02) * s, 0]], r * s, 8, ROPE, OLD, .4, 1.)
@@ -817,6 +818,16 @@ def furnish(w, HALL, SETS, HOMES, BRIDGES, TUNNEL, arid, boats, STAGES):
     land = w.land
     g = np.random.default_rng(21)
     # boats
+    floats = lambda x, z, yw, L: min(float(np.minimum(at(w.wet, p_[None], NEAR)[0], -at(w.isles, p_[None], NEAR)[0]) - np.maximum(at(w.dam, p_[None], NEAR)[0], -.5) - .5) for u_ in (-.48, -.25, 0, .25, .48) for p_ in [np.array([x + np.cos(yw) * L * u_, z - np.sin(yw) * L * u_])])
+    for i, (x, z, yw, k) in enumerate(boats):                  # none may lie on land: it drifts off until it floats
+        L = (6.2, 6.8, 10.6)[k]
+        r = np.array([(floats(x + a_, z + b_, yw + c_, L) > .35, -np.hypot(a_, b_) - abs(c_) * 2, a_, b_, c_) for a_ in np.arange(-6, 6.1, .75) for b_ in np.arange(-6, 6.1, .75) for c_ in (-.4, 0, .4)])
+        ok = r[r[:, 0] > 0]
+        assert len(ok), (x, z)
+        b_ = ok[np.argmax(ok[:, 1])]
+        if abs(b_[2:]).max() > .1:
+            print('boat', i, 'moved', b_[2:].round(2))
+        boats[i] = (x + b_[2], z + b_[3], yw + b_[4], k)
     kinds = [('mashoof', dict(long=6.2, wide=1.0, deep=.30, prow=.95, stern=.62)), ('loaded', dict(long=6.8, wide=1.15, deep=.32, prow=1.0, stern=.70, load=1)), ('tarada', dict(long=10.6, wide=1.25, deep=.40, prow=2.05, stern=1.15, studs=True))]
     for k, (name, o) in enumerate(kinds):
         rows = [[x, .0, z, yw] for x, z, yw, kk in boats if kk == k]

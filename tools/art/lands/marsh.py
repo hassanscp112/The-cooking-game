@@ -306,7 +306,7 @@ top_near = np.where((into > .4) & (thick > .5), high * .86, top_near)
 stamp(top_near, near, NEAR, trees, ts * big[tk] * .92, np.where(tk < 3, 4.6, 3.6) * ts)
 walk = np.where(wet > 0, np.maximum(near, -.55), near)
 world = houses.World(land, near, top_near, walk, WAY, ALONG, sheet)
-world.isles = isles
+world.isles, world.wet, world.dam = isles, wet, dam
 world.piles = [(-21., 19.8, .62, 4), (-31.5, 5.2, .5, 3), (27., 3.5, 1.3, 3), (-58.5, 36.5, .2, 3), (-88., -10.5, 1.2, 3), (62., -9., 2.0, 3), (12.5, -12.5, 2.4, 3)]
 world.yards = [(-3.5, 14.5, .9), (19.5, 6.5, -1.6), (-60.5, 25.2, 2.2)]
 world.poles = [(5.5, -9.5, 2.5), (2.5, 7., -1.9), (-31.2, 10.2, 2.8), (-37.6, 18.6, 2.9), (-60, 26.8, 1.), (-56, -44, 1.2), (-80, -12, .4), (54.5, -7.8, 1.9), (25, 9, 2.8), (-133, -36, .4), (-114, 40, 1.)]
@@ -326,7 +326,7 @@ land.ground(far, near, .0085 * reach * np.where(w_far > 14, 30, 1), np.clip(.05 
 say('triangles', land.tris['near'], land.tris['far'])
 land.pictures(np.maximum(far, 0), np.maximum(near, 0), lies_far, lies_near, np.maximum(top_far, 0), np.maximum(top_near, 0))      # the shade falls on the water, not on its ground
 say('shade')
-clouds.puffs(land.file('puffs.png'), low=1700, high=2350, cover=.46, long=2100, flat=.40, seed=61, dense=.006)
+clouds.puffs(land.file('puffs.png'), low=1700, high=2350, cover=.44, long=2600, flat=.50, seed=90, dense=.006)
 land.png_import('puffs.png')
 clouds.horizon(land.file('horizon.png'), [(.96, .016, 9, .1), (.90, .010, 14, .1)], 27, 9.)
 land.png_import('horizon.png')

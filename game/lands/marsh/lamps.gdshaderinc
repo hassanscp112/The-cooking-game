@@ -10,7 +10,7 @@ vec3 from_lamps(vec3 at, vec3 face) {
 	for (int i = 0; i < 8; i++) {
 		vec3 to = lamps[i].xyz - at;
 		float d2 = dot(to, to);
-		much += lamps[i].w * clamp(dot(face, to) / sqrt(d2 + 0.01) * 0.7 + 0.3, 0.0, 1.0) / (0.30 + d2 * 0.42) * pow(clamp(1.0 - d2 / 150.0, 0.0, 1.0), 2.0);
+		much += lamps[i].w * clamp(dot(face, to) / sqrt(d2 + 0.01) * 0.7 + 0.3, 0.0, 1.0) / (0.85 + d2 * 0.42) * pow(clamp(1.0 - d2 / 150.0, 0.0, 1.0), 2.0);
 	}
 	return lamp_light * much;
 }

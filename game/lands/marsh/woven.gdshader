@@ -47,10 +47,10 @@ void fragment() {
 	vec3 face = normalize(way);
 	if (tile > 200.0) {                                        // woven of thin strips, a flame behind it
 		vec3 c = stuff(12.0, UV * 2.0, far, 0.8);
-		float gap = smoothstep(0.30, 0.10, dot(c, GREY));
+		float gap = smoothstep(0.20, 0.05, dot(c, GREY));
 		vec3 day = c * mine * (from_sky(face) + from_sun(face, sun_free(at, up + 0.4)));
 		float beat = 0.90 + 0.10 * sin(TIME * 7.0 + at.x * 3.0) * sin(TIME * 4.3 + at.z);
-		ALBEDO = through_air(mix(day, vec3(1.15, 0.66, 0.27) * (0.62 + 0.75 * gap) * beat, flame), at, eye);
+		ALBEDO = through_air(mix(day, vec3(1.15, 0.66, 0.27) * (0.45 + 0.95 * gap) * beat, flame), at, eye);
 	} else {
 		float along = max(dot(-look, face), 0.05);
 		vec3 col = stuff(tile, UV * 2.0, far, along) * mine;
