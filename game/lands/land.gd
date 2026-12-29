@@ -1,0 +1,254 @@
+class_name Land
+extends Node3D
+## One kind of open land to look at: its ground, rocks, plants, water, sky and light, hour by hour. It knows nothing about cooking.
+## The shapes come from tools/art/lands/ (assets/lands/NAME/), how they are painted and lit stands in lands/looks.gd.
+##   var l := Land.new("snow"); add_child(l); l.show_hour(17.0)
+
+const STEPS := [0.05, 0.16, 0.28, 0.42, 0.58, 0.72, 0.84, 0.95]      # SUN_STEPS in tools/art/lands/landkit.py
+const NEAR := 512.0
+const FAR := 4096.0
+const TILES := "res://assets/lands/tiles.png"
+const GRIT := "res://assets/scans/moss.png"
+var land := ""
+var look := {}
+var now := {}
+var sky := ShaderMaterial.new()
+var high := DirectionalLight3D.new()
+var air := Environment.new()
+var glass: Glass
+var crowds: Array[Throng] = []
+var spots := {}                                              # places the builder has named: Vector3
+var ink: ShaderMaterial
+var _all: Array[ShaderMaterial] = []
+var _mats := {}
+var _heights := PackedFloat32Array()
+var _n := 0
+
+
+func _init(which: String) -> void:
+	land = which
+	look = Looks.ALL[which]
+
+
+func path(file: String) -> String:
+	return "res://assets/lands/%s/%s" % [land, file]
+
+
+func _ready() -> void:
+	var we := WorldEnvironment.new()
+	air.background_mode = Environment.BG_COLOR
+	air.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	air.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	air.fog_enabled = true
+	air.fog_mode = Environment.FOG_MODE_DEPTH
+	air.fog_density = 1.0
+	air.fog_sky_affect = 0.0
+	we.environment = air
+	add_child(we)
+	high.light_cull_mask = 1
+	add_child(high)
+	var told: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path("places.json")))
+	for k: String in told.spots:
+		spots[k] = Vector3(told.spots[k][0], told.spots[k][1], told.spots[k][2])
+	_heights = FileAccess.get_file_as_bytes(path("heights.bin")).to_float32_array()
+	_n = int(sqrt(_heights.size()))
+	_sky()
+	var level: float = told.get("water", -1e6)
+	if told.has("water"):
+		glass = Glass.new()
+		glass.level = level
+		add_child(glass)
+	var whole: Node = (load(path("land.glb")) as PackedScene).instantiate()
+	for n: MeshInstance3D in whole.find_children("*", "MeshInstance3D", true, false):
+		var paint := String(n.mesh.surface_get_material(0).resource_name)
+		n.get_parent().remove_child(n)
+		n.owner = null
+		n.material_override = mat(paint)
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.layers = 2
+		if look.paints[paint].get("mirrored", false) and glass:
+			n.layers |= Mirror.LAYER
+		add_child(n)
+	whole.free()
+	if told.crowds:
+		var rows := FileAccess.get_file_as_bytes(path("places.bin")).to_float32_array()
+		var kinds := {}
+		var k: Node = (load(path("kinds.glb")) as PackedScene).instantiate()
+		for n: MeshInstance3D in k.find_children("*", "MeshInstance3D", true, false):
+			kinds[String(n.name)] = [n.mesh, String(n.mesh.surface_get_material(0).resource_name)]
+		k.free()
+		for c: Dictionary in told.crowds:
+			var one := Throng.new()
+			one.set_up(c, rows, kinds, mat, glass != null)
+			add_child(one)
+			crowds.append(one)
+	if glass:
+		for m in _all:
+			m.set_shader_parameter("level", level)
+	show_hour(12.0)
+
+
+## the material for something the builder has painted `what`
+func mat(what: String) -> ShaderMaterial:
+	if _mats.has(what):
+		return _mats[what]
+	var l: Dictionary = look.paints[what]
+	var m := ShaderMaterial.new()
+	m.shader = load("res://lands/%s.gdshader" % l.shader)
+	m.set_shader_parameter("tiles", load(TILES))
+	m.set_shader_parameter("grit", load(GRIT))
+	m.set_shader_parameter("drifting", load("res://assets/lands/drifting.png"))
+	m.set_shader_parameter("drift_map", load("res://assets/lands/drifting.png"))
+	for k: String in ["shade_near_a", "shade_near_b", "shade_far_a", "shade_far_b"]:
+		m.set_shader_parameter(k, load(path(k + ".png")))
+	for k: String in l:
+		match k:
+			"shader", "mirrored":
+				pass
+			"picture":
+				m.set_shader_parameter("sheet", load(path(l[k])))
+			"maps":
+				m.set_shader_parameter("lies", load(path(l[k] + "_lies.png")))
+				m.set_shader_parameter("faces", load(path(l[k] + "_faces.png")))
+				m.set_shader_parameter("wide", NEAR if l[k] == "near" else FAR)
+			"tint":
+				if l[k] is Array:
+					var t := PackedVector3Array()
+					for c: Variant in l[k]:
+						t.append(c if c is Vector3 else Vector3.ONE * c)
+					m.set_shader_parameter(k, t)
+				else:
+					m.set_shader_parameter(k, l[k])
+			"which":
+				m.set_shader_parameter(k, PackedFloat32Array(l[k]))
+				var usual: Array = load("res://assets/lands/tiles.json").data[int(l[k][0])]
+				var t: Variant = l.tint[0]
+				var bright := sqrt((t as Vector3).dot(Vector3(0.3, 0.59, 0.11)) if t is Vector3 else float(t))
+				m.set_shader_parameter("usual", Vector2(usual[0], usual[1]) * bright)
+			_:
+				m.set_shader_parameter(k, l[k])
+	_mats[what] = m
+	_all.append(m)
+	if l.shader == "water" and glass:
+		glass.waters.append(m)
+	return m
+
+
+func _sky() -> void:
+	sky.shader = preload("res://lands/sky.gdshader")
+	sky.set_shader_parameter("grit", load(GRIT))
+	sky.set_shader_parameter("puffs", load(path("puffs.png")))
+	sky.set_shader_parameter("horizon", load(path("horizon.png")))
+	for k: String in look.sky:
+		sky.set_shader_parameter(k, look.sky[k])
+	var n := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(2, 2)
+	n.mesh = q
+	n.material_override = sky
+	n.extra_cull_margin = 16384.0
+	n.layers = 2 | Mirror.LAYER
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
+
+
+## how high the ground is
+func ground(x: float, z: float) -> float:
+	var p := (Vector2(x, z) / NEAR + Vector2(0.5, 0.5)) * (_n - 1)
+	p = p.clamp(Vector2.ZERO, Vector2.ONE * (_n - 1.01))
+	var i := int(p.x)
+	var j := int(p.y)
+	var f := p - Vector2(i, j)
+	return lerpf(lerpf(_heights[j * _n + i], _heights[j * _n + i + 1], f.x), lerpf(_heights[(j + 1) * _n + i], _heights[(j + 1) * _n + i + 1], f.x), f.y)
+
+
+## this land's own row of hours; everything between two of them is mixed
+func hour_at(hour: float) -> Dictionary:
+	var rows: Array = look.hours
+	hour = fposmod(hour, 24.0)
+	var i := rows.size() - 1
+	while i > 0 and rows[i].at > hour:
+		i -= 1
+	if rows[i].at > hour:
+		i = rows.size() - 1
+	var a: Dictionary = rows[i]
+	var b: Dictionary = rows[(i + 1) % rows.size()]
+	var f: float = fposmod(hour - a.at, 24.0) / fposmod(b.at - a.at, 24.0)
+	var out := {}
+	for k: String in a:
+		out[k] = lerp(a[k], b[k], f)
+	out.sun *= smoothstep(0.0, 0.09, Sun.to(Hours.way(hour)).y)
+	var much: Vector2 = look.get("light", Vector2.ONE)
+	out.up *= much.x
+	out.down *= much.x
+	out.sun *= much.y
+	return out
+
+
+func show_hour(hour: float) -> void:
+	now = hour_at(hour)
+	var way := Hours.way(hour)
+	var to := Sun.to(way)
+	var day := Hours.day(hour)
+	var w := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0])
+	var i := 0
+	while i < 6 and STEPS[i + 1] < way:
+		i += 1
+	var f := clampf(inverse_lerp(STEPS[i], STEPS[i + 1], way), 0.0, 1.0)
+	w[i] = 1.0 - f
+	w[i + 1] = f
+	now.to = to
+	for m: ShaderMaterial in _all + [sky]:
+		m.set_shader_parameter("sun_to", to)
+		m.set_shader_parameter("air", now.air)
+		m.set_shader_parameter("air_glow", now.glow)
+		m.set_shader_parameter("sun_light", now.sun)
+		m.set_shader_parameter("top", now.top)
+	for m in _all:
+		m.set_shader_parameter("sky_up", now.up)
+		m.set_shader_parameter("sky_down", now.down)
+		m.set_shader_parameter("hours_a", Vector4(w[0], w[1], w[2], w[3]))
+		m.set_shader_parameter("hours_b", Vector4(w[4], w[5], w[6], w[7]))
+		m.set_shader_parameter("haze", Vector4(now.far, look.get("grows", 1.0), now.mist, look.get("mist_top", 20.0)))
+	sky.set_shader_parameter("cloud", now.cloud)
+	sky.set_shader_parameter("under", now.under)
+	sky.set_shader_parameter("stars", now.stars)
+	sky.set_shader_parameter("moon", 0.0 if day else 1.0)
+	sky.set_shader_parameter("turned", hour / 24.0 * TAU)
+	sky.set_shader_parameter("disc", Vector3(1.0, 0.88, 0.68) * minf(now.sun.length(), 1.3) if day else Vector3(0.80, 0.86, 0.84) * smoothstep(0.0, 0.3, now.sun.length()))
+	if look.sky.has("lights"):
+		sky.set_shader_parameter("lights", look.sky.lights * Vector4(now.stars, 1, 1, 1))
+	# for what moves: the horse, people, the cart
+	var a: Vector3 = now.air
+	air.background_color = Color(a.x, a.y, a.z)
+	air.fog_light_color = air.background_color
+	air.fog_depth_begin = now.far * 0.03
+	air.fog_depth_end = now.far * 2.2
+	air.fog_depth_curve = 1.0
+	var amb: Vector3 = (now.up * 0.65 + now.down * 0.35)
+	var most := maxf(amb.x, maxf(amb.y, amb.z))
+	air.ambient_light_color = Color(amb.x / most, amb.y / most, amb.z / most)
+	air.ambient_light_energy = most * look.get("near", 0.8)
+	var s: Vector3 = now.sun
+	most = maxf(maxf(s.x, s.y), maxf(s.z, 0.001))
+	high.light_color = Color(s.x / most, s.y / most, s.z / most)
+	high.light_energy = most * look.get("near_sun", 0.55)
+	if to.y > 0.001:
+		high.look_at_from_position(to * 5.0, Vector3.ZERO, Vector3.UP)
+	if ink:
+		ink.set_shader_parameter("fade_start", 22.0)
+		ink.set_shader_parameter("fade_end", 60.0)
+		ink.set_shader_parameter("crease_fade_start", 6.0)
+		ink.set_shader_parameter("crease_fade_end", 14.0)
+
+
+func _process(_dt: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		cam.cull_mask &= ~Throng.ONLY_MIRROR
+		for c in crowds:
+			c.see(cam)
+		if look.has("wind"):
+			var t := Time.get_ticks_msec() * 0.001
+			for m in _all:
+				m.set_shader_parameter("clouds", Vector4(look.wind.x, look.wind.y, t * look.wind.z, t * look.wind.w))
