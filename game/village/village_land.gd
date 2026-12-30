@@ -11,6 +11,7 @@ static var _ours := 0.0
 static var _mm := PackedByteArray()
 static var _wet := PackedByteArray()
 static var _may := PackedByteArray()
+static var _carts := PackedByteArray()
 static var _near := {}                                       # squares of the land: the low walls and fences in each
 static var _rooms := []                                      # what one can walk into: from the world into each, and how far its walls are
 
@@ -28,6 +29,7 @@ static func info() -> Dictionary:
 		_mm = Marshalls.base64_to_raw(_info.ground.mm)
 		_wet = Marshalls.base64_to_raw(_info.ground.wet)
 		_may = Marshalls.base64_to_raw(_info.walk.d)
+		_carts = Marshalls.base64_to_raw(_info.carts.d)
 		for b: Dictionary in _info.bars:
 			_file_bar(b)
 		for h: Dictionary in _info.houses:
@@ -93,6 +95,17 @@ static func has(p: Vector2) -> bool:
 		return false
 	var d := (p - _gate).dot(_out)
 	return d > 0.0 or d > _ours and absf((p - _gate).cross(_out)) < 1.9
+
+
+## metres to the nearest place where feet may go and carts may not: ripe wheat, lavender, beds, the stepped passage. Less than 0 inside, 6 and more far from all
+static func cart_room(p: Vector2) -> float:
+	if not has(p):
+		return 100.0
+	var c := _cells(p, _info.carts)
+	var i := int(c.x)
+	var j := i + int(c.y)
+	var d := (lerpf(lerpf(_carts[i], _carts[i + 1], c.z), lerpf(_carts[j], _carts[j + 1], c.z), c.w) - 128.0) * 0.05
+	return d if d < 6.0 else 100.0
 
 
 ## 0: in the wood, 1: in open land

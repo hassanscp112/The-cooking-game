@@ -112,6 +112,21 @@ def bare(q):
     return out
 
 
+def no_cart():
+    """where feet may go and carts may not (ripe wheat, lavender, beds, the stepped passage): (cell, x0, z0, wide, long, metres to the nearest edge in 5 cm, 128 = on it, less = inside)"""
+    from scipy.ndimage import distance_transform_edt
+    cell, n = .5, (SIZE[0] // 2, SIZE[1] // 2)
+    x, z = np.meshgrid(LO[0] + cell * np.arange(n[0]), LO[1] + cell * np.arange(n[1]))
+    q = np.stack([x.ravel(), z.ravel()], 1)
+    k, _ = kinds(q)
+    no = np.isin(k, [NO['wheat'], NO['lavender']]) | (np.abs(at.steps.at(q)[1]) < at.L['steps']['wide'] / 2 + .1) & (at.steps.at(q)[0] > .3) & (at.steps.at(q)[0] < at.steps.s[-1] - .3)
+    for bx, bz, long, t in at.L['beds']:
+        no |= at.box(q, (bx, bz), (long / 2 + .1, .7), np.degrees(-t)) < 0
+    no = no.reshape(n[1], n[0])
+    d = (distance_transform_edt(~no) - distance_transform_edt(no)) * cell
+    return cell, n, np.clip(np.round(d / .05) + 128, 0, 255).astype(np.uint8)
+
+
 def far_kinds(q):
     """the same for the land nobody comes to yet: strips of field, hedges between them (0), pasture and woods"""
     q = np.atleast_2d(q)

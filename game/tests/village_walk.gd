@@ -65,8 +65,11 @@ func _ready() -> void:
 					goals[h.name + " at the hatch"] = [p.call((o.from + o.to) * 0.5, h.inside[1] * 0.5 + h.wall + 0.7), 0.5]
 			var a := deg_to_rad(h.keeper[2])
 			goals[h.name + " at the counter"] = [p.call(h.keeper[0] + sin(a) * 1.8, h.keeper[1] + cos(a) * 1.8), 0.4]
-		else:
-			goals[h.name + "'s house"] = [p.call({keeper = -0.3, sleeper = 1.35, bees = 0.0, two = -2.0, washer = -1.1}[h.name], (h.round if h.has("round") else h.inside[1] * 0.5) + h.wall + 0.75), 0.5]
+		elif v.doors.has(h.name):
+			var d: Dictionary = v.doors[h.name]
+			goals[h.name + "'s door"] = [Vector2(d.at[0], d.at[2]) + Vector2(sin(d.face), cos(d.face)) * 0.2, 0.5]
+		if h.name == "hay":
+			goals["the hay barn"] = [p.call(0.0, h.inside[1] * 0.5 + 0.8), 0.8]
 	for s: Dictionary in v.seats:
 		goals["seat at %.0f %.0f" % [s.at[0], s.at[2]]] = [Vector2(s.at[0], s.at[2]), 0.9]
 	var told := {}

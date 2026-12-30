@@ -25,7 +25,7 @@
   {"name": "butcher", "at": [78.2, 67.0], "turn": 183, "high": 1.75, "plot": [6.6, 6.8, 9.0, 6.2]},
   {"name": "grocery", "at": [105.1, 59.4], "turn": 186, "high": 3.4, "plot": [7.0, 8.0, 10.0, 9.6]},
   {"name": "gear", "at": [163.2, 63.4], "turn": 270, "high": 5.9, "plot": [9.0, 12.6, 13.2, 7.0]},
-  {"name": "keeper", "what": "the bridge keeper's narrow house, tall and leaning over the road", "at": [76.8, 48.2], "turn": 12, "high": 1.95, "plot": [5.2, 4.6, 5.0, 5.6]},
+  {"name": "keeper", "what": "the bridge keeper's narrow house, tall and leaning over the road", "at": [76.74, 47.91], "turn": 12, "high": 1.95, "plot": [5.2, 4.6, 5.0, 5.6]},
   {"name": "sleeper", "what": "long and low, its straw pulled down over its eyes", "at": [88.6, 35.8], "turn": 32, "high": 3.45, "plot": [8.0, 8.0, 7.5, 6.0]},
   {"name": "bees", "what": "the beekeeper's round house, itself a straw hive", "at": [124.4, 25.6], "turn": 12, "high": 5.3, "plot": [9.5, 9.5, 9.5, 9.5]},
   {"name": "two", "what": "two neighbours under one roof, one half combed and one half shaggy", "at": [138.6, 38.6], "turn": -36, "high": 5.9, "plot": [9.0, 9.0, 9.0, 6.0]},

@@ -8,10 +8,12 @@ import sys
 import time
 
 import numpy as np
+from PIL import Image
 from scipy.spatial import cKDTree
 
 import bread_oven
 import bridge
+import fields
 import houses
 import plan as at
 import sky
@@ -21,6 +23,7 @@ from kit import Glb, Shape, mat4, step, store
 from houses import up3
 from shapes import ONE, PLAIN, Pile, quad, slab, wears
 from things import high
+import stand
 
 OUT = sys.argv[1]
 os.makedirs(OUT, exist_ok=True)
@@ -150,7 +153,6 @@ def in_squares(name, s, wear, size=24., far=()):
     v, u, c = (np.concatenate(x) for x in (s.v, s.u, s.c))
     c[:, 3] = warm(v)
     if name == 'Ground':
-        near = np.abs(at.bounds(v[:, [0, 2]])) < 200
         c[:, 0] *= DARK + (1 - DARK) * np.minimum(over.seen(v, [0, 1., 0], RAYS) * 1.06, 1)
     sq = np.floor(v.reshape(-1, 3, 3).mean(1)[:, [0, 2]] / size).astype(int)
     for k in np.unique(sq, axis=0):
@@ -230,13 +232,13 @@ store_all()
 in_squares('Ground', earth, wearing('grass'), far=(.06, .22))
 in_squares('Hills', far_land, wearing('grass'), 200.)
 p = Pile()
-p.of.update(things.tufts())
 for k, v, u, c in blades:
     p[k].v += v
     p[k].u += u
     p[k].c += c
-parts[:] = [('Tufts', p, None)]
-store_all(16.)
+if p.of:                                                         # blades that belong to a house or a bed; the grass of the land is laid out by the game, see fields.py
+    parts[:] = [('Tufts', p, None)]
+    store_all(16.)
 things.wild(leafage)
 v, u, c = (np.concatenate([np.concatenate(q[i]) for q in leafage]) for i in (1, 2, 3))
 c[:, 0] *= .42 + .58 * np.minimum(over.seen(v + [0, .14, 0], [0, 1., 0], RAYS) * 1.1, 1)
@@ -248,6 +250,37 @@ for k in np.unique(sq, axis=0):
 g.save(os.path.join(OUT, 'village.glb'))
 subprocess.run([sys.executable, os.path.join(at.HERE, 'horizon.py'), os.path.join(OUT, 'horizon.png')], check=True)
 at.crowns().save(os.path.join(OUT, 'crowns.png'), optimize=True)
+
+
+def open_sky(q):
+    """how much sky the ground sees here, looked up every half metre"""
+    from scipy.interpolate import RegularGridInterpolator
+    a, b = np.arange(at.MAP_LO[0], at.MAP_LO[0] + at.MAP_CELL * at.MAP_SIZE[0] + 1, .5), np.arange(at.MAP_LO[1], at.MAP_LO[1] + at.MAP_CELL * at.MAP_SIZE[1] + 1, .5)
+    x, z = np.meshgrid(a, b, indexing='ij')
+    g_ = np.stack([x.ravel(), z.ravel()], 1)
+    v = np.stack([g_[:, 0], at.height(g_, feet=False) + .12, g_[:, 1]], 1)
+    s = np.concatenate([over.seen(v[i:i + 30000], [0, 1., 0], RAYS) for i in range(0, len(v), 30000)])
+    s = DARK + (1 - DARK) * np.minimum(s * 1.06, 1)
+    return RegularGridInterpolator((a, b), s.reshape(x.shape), bounds_error=False, fill_value=1.)(q)
+
+
+def lit_ground():
+    """the light of the lanterns on the ground, every half metre"""
+    w, h_ = at.MAP_SIZE[0] // 2, at.MAP_SIZE[1] // 2
+    x, z = np.meshgrid(at.MAP_LO[0] + at.MAP_CELL * (2 * np.arange(w) + .5), at.MAP_LO[1] + at.MAP_CELL * (2 * np.arange(h_) + .5))
+    q_ = np.stack([x.ravel(), z.ravel()], 1)
+    y = at.height(q_, feet=False) + .3
+    c_ = np.stack([q_[:, 0], y, q_[:, 1]], 1)
+    t = np.stack([c_ + [-.01, 0, .01], c_ + [.01, 0, .01], c_ + [0, 0, -.01]], 1).reshape(-1, 3)
+    return Image.fromarray((np.clip(warm(t).reshape(-1, 3).mean(1), 0, 1) * 255).astype(np.uint8).reshape(h_, w), 'L')
+
+
+sheet = stand.sheet()
+Image.fromarray(sheet, 'RGBA').save(os.path.join(OUT, 'stand.png'), optimize=True)
+fields.near_map(open_sky).save(os.path.join(OUT, 'fields.png'), optimize=True)
+fields.far_map().save(os.path.join(OUT, 'fields_far.png'), optimize=True)
+fields.gusts().save(os.path.join(OUT, 'gusts.png'), optimize=True)
+lit_ground().save(os.path.join(OUT, 'glow.png'), optimize=True)
 
 # ------------------------------------------------------------ what the game has to know
 r3 = lambda v: [round(float(x), 3) for x in v]
@@ -285,7 +318,8 @@ G = at.HOUSES['gear']
 heard = dict(brook=[r3([p[0], at.WET, p[1]]) for p in at.brook.point(np.arange(0, at.brook.s[-1], 3.))], trickle=[yy(p) for p in at.road.point(np.linspace(*sorted(float(at.road.at([q])[0][0]) for q in ((119.8, 46.7), (143.3, 59.4))), 7), np.full(7, -np.sign(at.road.at([O['at']])[1][0]) * at.HALF))] + [yy(at.outof(at.HOUSES['butcher']['at'], at.HOUSES['butcher']['turn'], [[3.4, -.3]])[0])],
              oven=[r3([O['at'][0], O['high'] + 1., O['at'][1]])], ladles=[r3([*(lambda q: (q[0], G['high'] + 2.2, q[1]))(at.outof(G['at'], G['turn'], [[G['inside'][0] / 2 + .5, 0.]])[0])])],
              washing=[(lambda q: r3([q[0], float(at.height([q])[0]) + 2.7, q[1]]))(at.outof(at.HOUSES['washer']['at'], at.HOUSES['washer']['turn'], [[x, -6.4]])[0]) for x in (-2.2, .2, 2.5)], timber=[r3([*(lambda q: (q[0], at.WET + 3.4, q[1]))((at._a + at._b) / 2)]), r3([G['at'][0], G['high'] + 4., G['at'][1]])])      # where one hears what, game/village/sounds.gd
-info = dict(leaves=leaves, heard=heard, smoke=[[*r3(q), f] for q, f in smoke], flaps=flaps, marks={k: yy(q) + [r] for k, (q, r) in ((k, (np.ravel(q), r)) for k, (q, r) in marks.items())}, crowns_at=[at.CROWNS[0], at.CROWNS[1], at.CROWNS[2], at.CROWNS[2]], gate=r3(at.GATE['at']), out=r3(at.GATE['out']), ours=at.OURS, seam=at.SEAM, level=at.WET, ground=ground, walk=walk, houses=hs, bars=[dict(a=r3(a), b=r3(b), r=r) for a, b, r in bars], circles=[r3([t[1], t[3], .62 * t[5]]) for t in at.TREES if at.bounds([[t[1], t[3]]])[0] < 2.5 and at.ahead([[t[1], t[3]]])[0] > -1] + [r3(e) for e in rounds], trees=[[t[0], *r3(t[1:6]), 0] for t in at.TREES],
+_c, _n, _d = fields.no_cart()
+info = dict(carts=dict(cell=_c, x=at.MAP_LO[0], z=at.MAP_LO[1], wide=_n[0], long=_n[1], d=b64(_d)), grows=fields.table(sheet), leaves=leaves, heard=heard, smoke=[[*r3(q), f] for q, f in smoke], flaps=flaps, marks={k: yy(q) + [r] for k, (q, r) in ((k, (np.ravel(q), r)) for k, (q, r) in marks.items())}, crowns_at=[at.CROWNS[0], at.CROWNS[1], at.CROWNS[2], at.CROWNS[2]], gate=r3(at.GATE['at']), out=r3(at.GATE['out']), ours=at.OURS, seam=at.SEAM, level=at.WET, ground=ground, walk=walk, houses=hs, bars=[dict(a=r3(a), b=r3(b), r=r) for a, b, r in bars], circles=[r3([t[1], t[3], .62 * t[5]]) for t in at.TREES if at.bounds([[t[1], t[3]]])[0] < 2.5 and at.ahead([[t[1], t[3]]])[0] > -1] + [r3(e) for e in rounds], trees=[[t[0], *r3(t[1:6]), 0] for t in at.TREES],
             seats=[dict(at=yy(s), face=round(np.radians(s[2]), 3), high=s[3]) for s in at.L['seats']] + [dict(name='view', at=yy(s), face=round(np.radians(s[2]), 3), high=s[3]) for s in at.L['view']], loops={k: [yy(p) for p in l] for k, l in at.L['loops'].items()}, raking=yy(at.L['raking']), doors=doors, water=dict(at=yy(at.L['dip']['at']), face=round(np.radians(at.L['dip']['turn']), 3), level=at.WET),
             hill=[yy(p) for p in at.hill.point(np.arange(0, at.hill.at([[96.3, 10.8]])[0][0], 1.6))],
             road=[r3([*p]) for p in at.road.point(np.arange(0, at.road.s[-1], .8))], oven=r3([at.L['oven']['at'][0], at.L['oven']['high'], at.L['oven']['at'][1]]),
