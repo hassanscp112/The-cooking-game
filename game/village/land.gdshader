@@ -8,7 +8,7 @@ render_mode diffuse_lambert, specular_disabled, cull_back;
 #include "fields.gdshaderinc"
 uniform sampler2DArray tiles : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
 uniform float lamp_power = 0.0;
-uniform float deep = 0.55;                                    // how dark the ground is under the grass near the eye
+uniform float deep = 0.74;                                    // how dark the ground is under the grass near the eye
 varying vec3 at;
 
 void vertex() {
@@ -44,9 +44,9 @@ void fragment() {
 	vec2 lean = m.ba * 2.0 - 1.0076;
 	vec3 face = normalize(vec3(lean.x, sqrt(max(1.0 - dot(lean, lean), 0.05)), lean.y));
 	float bite = dot(grit, vec3(0.3, 0.59, 0.11));
-	float green = smoothstep(0.30, 0.62, f.a + n1.z * 0.55 + (bite - 0.32) * 0.7);
+	float green = smoothstep(0.30, 0.62, f.a + n1.z * 0.55 + (bite - 0.20) * 1.1);
 	earth *= mix(vec3(1.0), vec3(0.72, 0.70, 0.68), smoothstep(0.80, 0.62, face.y));      // where it is steep it is bare and dark
-	vec3 turf = f.rgb * mix(0.62 + bite * 1.15, 1.0, smoothstep(10.0, 40.0, d) * 0.6);
+	vec3 turf = f.rgb * mix(0.45 + bite * 2.7, 1.0, 0.25 + smoothstep(10.0, 40.0, d) * 0.45);
 	turf *= 1.0 + n1.x * 0.34;
 	turf *= mix(deep, 1.0, smoothstep(6.0, 34.0, d));
 	vec3 col = mix(earth * (0.92 + n1.y * 0.3), turf, green);

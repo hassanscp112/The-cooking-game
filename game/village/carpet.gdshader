@@ -103,7 +103,7 @@ void vertex() {
 			}
 		}
 		at = vec3(p.x, y - 0.03 + VERTEX.y * tall * (1.0 - 0.45 * press) - 0.14 * blows * bend, p.y);
-		mine = hue[id] * (0.86 + 0.28 * luck.x) * (1.0 + 0.26 * (blows - 0.35) * VERTEX.y);
+		mine = hue[id] * DIM * (0.86 + 0.28 * luck.x) * (1.0 + 0.26 * (blows - 0.35) * VERTEX.y);
 		vec4 m = textureLod(near_soft, (g + 0.5) / wide, 0.0);
 		vec3 look = normalize(at - eye);
 		float through = pow(max(dot(look, sun_to), 0.0), 2.0);

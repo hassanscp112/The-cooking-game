@@ -10,6 +10,7 @@ uniform vec3 near_at = vec3(12.0, -6.0, 4.0);                          // where 
 uniform vec3 far_at = vec3(-80.0, -170.0, 1.0);
 uniform vec3 afar[16];                                                 // the colour of each kind from far away
 uniform sampler2D gusts : filter_linear, repeat_enable;                // cloudy, without an edge
+const float DIM = 0.60;                                                // the plants' own pictures are brighter than everything else here
 const vec4 BREEZE = vec4(0.86, 0.50, 0.55, 3.4);                       // which way the wind goes (x, z), how strong, how fast
 
 /// how hard it blows here just now, 0 to 1: gusts run over the land in waves
@@ -23,7 +24,7 @@ float gust(vec2 p) {
 vec4 _dot(sampler2D map, ivec2 i) {
 	int v = int(texelFetch(map, clamp(i, ivec2(0), textureSize(map, 0) - 1), 0).r * 255.0 + 0.5);
 	float c = float(v & 15) / 15.0;
-	return vec4(afar[v >> 4] * c, c);
+	return vec4(afar[v >> 4] * (DIM * c), c);
 }
 
 /// the four dots round a place, one running into the next

@@ -7,8 +7,8 @@ const GREYS := [0.36, 0.50, 0.34, 0.27, 0.17, 0.38, 0.25, 0.19, 0.13, 0.30, 0.46
 ## where its own pictures of the sun's shade lie, see look/sun.gd and tests/bake_sun.gd
 static var SPOT := {middle = Vector3(119.0, 0.0, 53.0), reach = Vector2(60.0, 45.0), tall = 17.0, dots = Vector2i(896, 896), map = "res://assets/village/sun.png", crowns = "res://assets/village/crowns.png", crowns_at = Vector4(6.0, -44.0, 200.0, 200.0)}
 const FROM := {"Ground": [16.0, 48.0], "": [18.0, 46.0]}     # metres: from there on a piece wears its plainer shape, and then its plainest (world/fineness.gd)
-const PAINTS := {"": [96, 2, 0.34, 13.0, 0.0, 1.0], far = [80, 2, 1.05, 34.0, 22.0, 2.0]}      # the grass before the eye and further off: plants along a side, cards of each, metres between them, how far ahead its middle lies, where it begins, how broad
-const PAINTS_PHONE := {"": [60, 1, 0.42, 10.5, 0.0, 1.25], far = [56, 1, 1.35, 32.0, 19.0, 2.4]}
+const PAINTS := {"": [96, 2, 0.34, 13.0, 0.0, 1.0], "far": [80, 2, 1.05, 34.0, 22.0, 2.0]}      # the grass before the eye and further off: plants along a side, cards of each, metres between them, how far ahead its middle lies, where it begins, how broad
+const PAINTS_PHONE := {"": [60, 1, 0.42, 10.5, 0.0, 1.25], "far": [56, 1, 1.35, 32.0, 19.0, 2.4]}
 const GREEN := 46.0                                          # metres: further away than this no bush and no climbing rose is drawn
 const LENS := 360.0                                          # so far the eye reaches in open land
 static var grey := false                                     # GREY=1 in front of a test: only the shapes
@@ -114,7 +114,7 @@ func _ready() -> void:
 
 
 var _smoke := ShaderMaterial.new()
-const PUFFS := 11
+const PUFFS := 18
 ## hour: how many hearths burn, straight lines in between. The bread oven never goes out
 const COOKING := [[0.0, 0.18], [4.8, 0.10], [6.3, 1.0], [8.5, 0.55], [11.0, 0.45], [12.2, 0.9], [14.0, 0.4], [16.5, 0.6], [18.2, 1.0], [21.0, 0.8], [23.0, 0.3], [24.0, 0.18]]
 

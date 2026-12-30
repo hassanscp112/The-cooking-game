@@ -10,8 +10,8 @@ from scipy import ndimage
 DOTS, WIDE, TALL = 128, 8, 4
 # kinds of field, in the order of KINDS: height and width in metres, how much of the ground it covers, how many of them flower | its pictures: two plain ones, two with flowers | how its colour is turned
 GROWS = dict(none=((.1, .3, 0, 0), (0, 0, 0, 0), (1, 1, 1)),
-             lawn=((.15, .46, .92, .10), (0, 1, 28, 17), (.96, .98, .92)),
-             pasture=((.27, .52, .95, .10), (2, 3, 15, 28), (1.0, .98, .92)),
+             lawn=((.19, .50, 1., .10), (0, 1, 28, 17), (1.0, .95, .98)),
+             pasture=((.29, .54, 1., .10), (2, 3, 15, 28), (1.0, .95, .96)),
              hay=((.62, .66, .97, .34), (4, 5, 14, 16), (.98, .96, .88)),
              mown=((.16, .48, .85, .0), (10, 0, 0, 0), (1.02, .98, .86)),
              wheat=((.98, .60, 1., .025), (8, 9, 13, 12), (.92, .88, .84)),
@@ -205,7 +205,7 @@ def afar(a):
         cells = [a[(k // WIDE) * DOTS:(k // WIDE + 1) * DOTS, (k % WIDE) * DOTS:(k % WIDE + 1) * DOTS].astype(float) for k in looks]
         up = [((c[:80, :, :3] / 255) ** 2.2)[c[:80, :, 3] > 100].mean(0) for c in cells]      # one looks onto their upper halves
         m = (up[0] + up[1]) / 2 * (1 - bloom) + (up[2] + up[3]) / 2 * bloom
-        out.append(m * hue)
+        out.append(m ** (1 / 2.2) * hue)                         # as the screen shows it: the game reckons its light with these numbers
     return np.array(out)
 
 
@@ -216,4 +216,4 @@ if __name__ == '__main__':
         b = Image.new('RGBA', (WIDE * DOTS, TALL * DOTS), (66, 70, 44, 255))
         b.alpha_composite(Image.fromarray(a, 'RGBA'))
         b.convert('RGB').resize((2048, 1024), 0).save(sys.argv[2])
-    print(np.round(afar(a) ** (1 / 2.2) * 255).astype(int).tolist())
+    print(np.round(afar(a) * 255).astype(int).tolist())

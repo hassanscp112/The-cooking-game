@@ -204,7 +204,7 @@ if __name__ == '__main__':
     import sys
     from PIL import ImageDraw
     sheet = stand.sheet()
-    col = (stand.afar(sheet) ** (1 / 2.2) * 255)
+    col = stand.afar(sheet) * 255
     im = np.asarray(near_map(lambda q: np.ones(len(q))))
     k, c = im[..., 0] // 16, (im[..., 0] % 16) / 15.
     a = col[k] * c[..., None] + np.array([120, 92, 66]) * (1 - c[..., None])
