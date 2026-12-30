@@ -1,10 +1,15 @@
 {
- "inside": [
-  8.8,
-  6.8
- ],
+ "inside": [8.8, 6.8],
  "wall": 0.4,
  "walls_high": 2.8,
- "door_out": -1.15,
- "stands": 0.35
+ "stands": 0.35,
+ "open": true,
+ "openings": [
+  {"side": "front", "kind": "door", "from": 1.45, "to": 2.95, "low": 0, "high": 2.35, "stuff": "blue"},
+  {"side": "back", "kind": "door", "from": 0.95, "to": 2.45, "low": 0, "high": 2.35, "stuff": "blue"},
+  {"side": "front", "kind": "window", "from": -3.5, "to": -0.8, "low": 0.95, "high": 2.05}
+ ],
+ "steps": [[1.2, 3.78, 3.2, 4.62, -0.17], [0.7, -4.62, 2.7, -3.78, -0.17], [-5.85, -4.85, -5.05, 0.45, -0.17], [-5.85, 3.05, -5.05, 4.65, -0.17]],
+ "keeper": [-1.55, -1.25, 215],
+ "chimney": [-3.98, -2.98]
 }
