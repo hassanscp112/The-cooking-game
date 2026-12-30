@@ -75,6 +75,11 @@ var _been := {}                  # thing -> the place it was last at: that one h
 var _glass: ShaderMaterial
 var _has_reins := 0.0            # 0 they lie on the bench, 1 the driver has picked them up
 var harness: Harness             # shafts, chains and reins
+var dust: Dust                   # from under hooves and wheels
+var _hears := {}                 # horse -> what listens to its hooves
+var _rolls := 0.0                # metres until the wheels throw up some more
+var _slows := 0.0                # how hard it brakes, 0..1
+var _v_was := 0.0
 var train: Train                 # the food cart behind it and the second horse, see train.gd
 var _from := Transform3D()       # what `way` was made for: Journey.stand
 var tight := 0.0                 # how hard the driver pulls the reins
@@ -148,6 +153,8 @@ func _dress() -> void:
 		_outlines[[o[0], o[1]]] = m
 	horse = (kitchen.get_node("Stable") as Stable).ours
 	harness = Harness.new(self, night)
+	dust = Dust.new(night)
+	add_child(dust)
 	train = Train.new()
 	train.name = "Train"
 	train.kitchen = kitchen
@@ -329,7 +336,11 @@ func _undress() -> void:
 	kitchen.remove_item(TravelWedge.NUMBER)
 	if is_instance_valid(train):
 		train.over()
-	for n: Node in [_bench, harness, train] + _hooks + _outlines.values():
+	for h: Variant in _hears:
+		if is_instance_valid(h):
+			(h as Horse).stepped.disconnect(_hears[h])
+	_hears.clear()
+	for n: Node in [_bench, harness, dust, train] + _hooks + _outlines.values():
 		if is_instance_valid(n):
 			n.queue_free()
 	_hooks.clear()
@@ -755,7 +766,7 @@ func _drive(dt: float) -> void:
 	_push += ((want - v) * EAGER * EAGER - 2.0 * EAGER * _push) * minf(dt, 0.05)
 	_push = clampf(_push, -brake, PUSH if want >= 0.0 else 1.2)
 	v += _push * dt
-	if was * v < 0.0 or want == 0.0 and absf(v) < 0.02:       # it stands before it goes the other way
+	if was * v < 0.0 or want == 0.0 and absf(v) < 0.05:       # it stands before it goes the other way
 		v = 0.0
 		_push = 0.0
 	if v > 0.0:
@@ -791,6 +802,7 @@ func _goes_along(dt: float) -> void:
 	moving = absf(v) > 0.02
 	if not moving:
 		v = 0.0
+	_steers = lerpf(_steers, clampf(way.bend(s + HORSE) / Coachman.sharpest(v), -1.0, 1.0), 1.0 - exp(-6.0 * dt))
 
 
 @rpc("any_peer", "unreliable_ordered")
@@ -1060,8 +1072,8 @@ func _ground(far: float) -> PackedFloat32Array:
 	var out := PackedFloat32Array([0, 0, 0, 0])
 	var all := 0.0
 	var mid := roundi(far / GRAIN)
-	var soft := roundi(lerpf(SOFT, SOFT * 2.3, smoothstep(2.5, GALLOP, absf(v))))
-	for i in range(mid - soft, mid + soft + 1):
+	var soft := lerpf(SOFT, SOFT * 2.8, smoothstep(2.5, GALLOP, absf(v)))      # softer the faster it goes
+	for i in range(mid - ceili(soft), mid + ceili(soft) + 1):
 		if not _land.has(i):
 			var a := way.at(i * GRAIN + OpenCart.AXLES)
 			var b := way.at(i * GRAIN - OpenCart.AXLES)
@@ -1170,8 +1182,43 @@ func _block(p: Vector3, r: float) -> void:
 	_blocks.append(Vector3(p.x, p.z, r + 0.0001 * _blocks.size()))       # each its own number, so that nobody else's is taken away
 
 
+## Dust: a hoof throws up a little, more the faster it goes, and the wheels draw a trail
+func _whirl(dt: float) -> void:
+	for n in train.many():
+		var h := train.horse_of(n)
+		if h and not _hears.has(h):
+			_hears[h] = func(foot: int, _hard: float) -> void: _hoof(h, foot)
+			h.stepped.connect(_hears[h])
+	var fast := absf(v)
+	_slows = move_toward(_slows, 1.0 if gait == -1 else smoothstep(1.5, 3.5, (_v_was - v) * signf(v) / maxf(dt, 0.001)) if fast > 0.3 else 0.0, dt * 3.5)
+	_v_was = v
+	if fast < 2.0 or home():
+		return
+	_rolls -= fast * dt
+	if _rolls < 0.0:
+		_rolls = randf_range(0.35, 0.7) * lerpf(1.6, 0.8, _slows)
+		var side := signf(randf() - 0.5)
+		var p := _pose * Vector3(-OpenCart.AXLES - 0.25 if randf() < 0.7 else OpenCart.AXLES - 0.25, 0, side * 0.74)
+		_cloud(p, 0.16 + 0.05 * fast + 0.12 * _slows, 0.10 * fast)
+
+
+func _hoof(h: Horse, foot: int) -> void:
+	var fast := absf(h.speed)
+	if fast > 1.8 and h.led.is_valid():
+		_cloud(h.global_transform * h.bones.sole[foot].origin, 0.10 + 0.035 * fast, 0.12 * fast)
+
+
+func _cloud(p: Vector3, wide: float, much: float) -> void:
+	var q := Vector2(p.x, p.z)
+	if Clearing.wet(q, Clearing.high(q)) > 0.0:
+		return
+	p.y = Clearing.high(q) + 0.02
+	dust.puff(p, wide * (0.75 if Stable.on_stones(q) else 1.0), minf(0.75, much) * (0.40 if Stable.on_stones(q) else 1.0))
+
+
 func _sounds(dt: float) -> void:
 	_flick = maxf(0.0, _flick - dt * 2.2)
+	_whirl(dt)
 	if absf(v) < 0.05:
 		return
 	var much := minf(1.3, absf(v) / TROT)
@@ -1328,7 +1375,7 @@ func _look_after(dt: float) -> void:
 			_tilt.speed += Vector2(0.03 if seats[who] > 0 else -0.10, 0.10 * signf(SEAT[seats[who]][0].z))
 			Sfx.play("wood", c.head + Vector3.DOWN * 0.8, 0.6, 0.8)
 			Sfx.play("creak", c.head + Vector3.DOWN * 0.8, 0.35)
-		if c.local and not c.gets_out.is_valid() and n.t > DOWN and (kitchen.flat == null or kitchen.flat.walk.length() < 0.3):
+		if c.local and not c.gets_out.is_valid() and n.t > DOWN and (kitchen.flat == null or c.steers or kitchen.flat.walk.length() < 0.3):
 			c.gets_out = func() -> void: act("hop", [])
 
 
@@ -1336,8 +1383,9 @@ func _look_after(dt: float) -> void:
 func rein_place(side: float) -> Transform3D:
 	var t := seat_at(0)
 	var up := sin(PI * minf(1.0, _flick)) * 0.07
+	var pull := maxf(_slows, maxf(0.0, _steers * side) * 0.8)    # both hands come to the belly to brake, the one on that side to turn
 	var turned := Basis(Vector3.UP, side * 0.22) * Basis(Vector3.BACK, -side * 1.05)
-	var drives := Transform3D(turned, Vector3(side * 0.15, 0.585 + up, -0.53 - up * 0.4))
+	var drives := Transform3D(turned, Vector3(side * (0.15 + 0.05 * pull), 0.585 + up + 0.035 * pull, -0.53 - up * 0.4 + 0.15 * pull - 0.05 * maxf(0.0, -_steers * side)))
 	var picks := Transform3D(turned, Vector3(side * 0.13, 0.055, -0.08))
 	return t * picks.interpolate_with(drives, smoothstep(0.25, 1.0, _has_reins))
 

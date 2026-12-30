@@ -13,7 +13,7 @@ const QUICK := 0.75              # how soon it bends more or less, every second
 const LOW := 0.80                # half of what they need between walls and rails that are lower than the roof,
 const TALL := 1.08               # and between trees and houses: so far the straw reaches
 const BRAKES := 3.0              # metres a second squared, before something
-const TRIES := [0.04, 0.09, 0.15, 0.21, 0.27, 0.36, 0.51]      # so much sharper or wider it tries
+const TRIES := [0.04, 0.09, 0.15, 0.21, 0.27]      # so much sharper or wider it tries: round a tree, but not off to somewhere else. Then it rather goes slower
 const CROOKED := 0.42            # the land may be so much higher on one side than on the other, for every metre
 const STEEP := 0.50              # and rise so much
 
@@ -64,7 +64,7 @@ func steer(want: float, v: float, dt: float) -> float:
 			for side: float in [1.0, -1.0]:
 				var t := clampf(to + e * side, -SHARP, SHARP)
 				var r := _reach(t, far)
-				var c := (far - r) * 1.0 + absf(t - to) * 6.0
+				var c := (far - r) * 1.0 + absf(t - want * most) * 14.0
 				if c < cost - 0.01:
 					cost = c
 					best = r
