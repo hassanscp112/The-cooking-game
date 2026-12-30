@@ -101,7 +101,7 @@ func _hand_at(h: Hand) -> Transform3D:
 	if t.pulls[f.cook.peer] != 0:
 		return h.clasp(p, at.basis.z.normalized() if t.pulls[f.cook.peer] == 1 else at.basis.x.normalized(), 0.026)
 	if _lay > 0.0:                                           # up over the pin, and down round it
-		var pin := t.t.cart.global_transform * (Train.HOOK + Vector3(-0.13 if h.side > 0.0 else -0.015, 0.0, -0.07 if h.side > 0.0 else 0.0))
+		var pin := t.t.cart.global_transform * Train.HOOK + at.basis * (Vector3(-0.11, 0, -0.05) if h.side > 0.0 else Vector3(-0.02, 0, 0.02))      # each half of the rope stays on its own side, however the two carts stand to each other
 		var up := lerpf(0.13, 0.03, smoothstep(LAYS[0], LAYS[1], _lay))
 		p = p.lerp(pin + Vector3.UP * up, smoothstep(0.0, LAYS[0], _lay))
 	var along := (at.basis.x + Vector3.DOWN * 0.15).lerp(at.basis * (Train.HOLDS[1][1] - Train.HOLDS[1][0]), t.aside())

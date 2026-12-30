@@ -20,7 +20,8 @@ extends Acts
 const ROPE := 2.36                           # so long: from the end of one shaft to the hook and back to the end of the other
 const HOOK := Vector3(-OpenCart.HALF.x - 0.745, 0.985, 0)      # on the open cart, at the end of its back board
 const TIP := Vector3(2.335, 0.925, 0.31)     # the end of a short shaft, seen from the food cart, +x is where it goes
-const WAITS := 13.7                          # there the first cart waits for the other one, metres of its way
+const WAITS := 9.0                           # there the first cart waits for the other one, metres of its way: just out of its old place, before the bend,
+                                             # so that it stands straight and the driver has the horses right before them
 const SLACK := 0.10                          # so much nearer it is pulled, or the loop wouldn't go over the hook
 const PAIR := 0.47                           # two horses: each is so far from the pole in the middle
 const OUTER := 0.86                          # three: one between the shafts, and one so far out at each side of it

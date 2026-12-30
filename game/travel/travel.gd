@@ -83,6 +83,7 @@ var _pose := Transform3D()
 var _iron: ShaderMaterial
 var _tilt := Soft.new(Vector2.ZERO, 1.5, 0.45)            # pitch and roll: it nods when it stops, and leans back onto the wedge
 var _was_yaw := 0.0
+var _bend := 0.0                 # so far the shafts are turned away from the cart, to its left
 var _knock := Vector2.ZERO
 var _told := 0.0
 var _off := 0.0                  # how far the host's number is from ours
@@ -973,6 +974,7 @@ func _ground(far: float) -> PackedFloat32Array:
 func _place_all(dt: float) -> void:
 	if way == null:
 		_pose = base()
+		_bend = 0.0
 		_tables(true)
 		cart.reset_physics_interpolation()
 		return
@@ -1010,13 +1012,15 @@ func _place_all(dt: float) -> void:
 		w.rotation.z = -(s - START) / OpenCart.WHEEL
 		var under := (cart.global_transform * Vector3(w.position.x, 0, w.position.z)).y
 		w.position.y = OpenCart.WHEEL + (0.0 if home() else clampf(Clearing.high(at[(i + 1) % 2 + (i / 2) * 2]) - under, -0.05, 0.05))
-	# whoever sits on it turns with it and looks where they looked
+	# whoever sits on it turns with it and looks where they looked. The driver turns with the horses: they are before them in every bend
 	var yaw := atan2(-d.x, -d.y)
+	var bend := 0.0 if home() else angle_difference(yaw, _horse_yaw(s))
 	if dt > 0.0:
 		var c := kitchen.my_cook()
 		if c and seats.has(c.peer) and _mine(c):
-			c.yaw += angle_difference(_was_yaw, yaw)
+			c.yaw += angle_difference(_was_yaw, yaw) + (bend - _bend if seats[c.peer] == 0 else 0.0)
 	_was_yaw = yaw
+	_bend = bend
 	cart.reset_physics_interpolation()
 
 
@@ -1077,7 +1081,7 @@ func _sounds(dt: float) -> void:
 
 ## where one sits, in the world
 func seat_at(i: int) -> Transform3D:
-	return cart.global_transform * Transform3D(Basis(Vector3.UP, deg_to_rad(SEAT[i][1])), SEAT[i][0])
+	return cart.global_transform * Transform3D(Basis(Vector3.UP, deg_to_rad(SEAT[i][1]) + (_bend if i == 0 else 0.0)), SEAT[i][0])
 
 
 ## is this something of the cart?

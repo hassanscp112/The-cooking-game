@@ -848,9 +848,19 @@ func close() -> void:
 	await _train([Vector3(4.4, 1.5, 3.8), Vector3(0.6, 2.2, 5.6)], 8.0, 2.0)
 
 
+## from straight ahead: the horse has to be in the middle before the cart
+func front() -> void:
+	hour(16.5)
+	_packed(58.0)
+	await _train(FRONT, 5.0, 1.0)
+
+
 func bridge() -> void:
 	_packed(70.0)
 	await _train([Vector3(7.5, 1.9, -2.2), Vector3(7.0, 1.7, 2.0)], 7.0)
+
+
+const FRONT := [Vector3(9.0, 2.1, 0), Vector3(7.4, 1.9, 0)]
 
 
 func _train(eyes: Array, long: float, mid := 1.4) -> void:

@@ -31,6 +31,8 @@ The pot is the camp's own pot, see `../tripod/hung.gd`: it hangs on the chain, u
 
 With the food cart two horses come, and step 5 and 6 become: push the shafts together into the pole (then both horses step back beside it), draw the bar of each horse under the bench onto its hook, throw the outer rein of each horse to the bench, take the rope from one horse to the other and lift the end of the pole into it. The left rein goes to the left horse, the right rein to the right one. Real pairs also have two inner reins that cross; they are left out, because nothing in this game may make a cross.
 
+The driver turns with the shafts (`Travel._bend`), so the horses are right before them in every bend. The first cart waits for the food cart at `Train.WAITS`, before the bend out of the camp: further on it would stand crooked behind its horses.
+
 At the new place wedge, poles and pot go the other way. An outline shows where a thing belongs once somebody holds it.
 
 **Two traps in a hand job that lets go:** set `f._bare = true`, or `flat_hands.gd` ends the job because the hand is empty; and start the way back from `h.shown`, not from `h.aim`, or the hand turns over on the spot.

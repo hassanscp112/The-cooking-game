@@ -189,12 +189,12 @@ func looks2() -> void:
 	hour(15.0)
 	c.place = Vector2(1.0, -5.0)
 	_outside()
-	for far: float in [13.7, 17.0, 24.0, 32.0]:
+	for far: float in [Train.WAITS, 17.0, 24.0, 32.0]:
 		await _both_packed(far)
 		await secs(0.4)
 		var a := t.cart.global_transform
 		await shot_(dir + "/ride_%d.png" % int(far), a * Vector3(-3.0, 3.6, -7.5), a * Vector3(-1.5, 0.8, 0))
-		if far == 13.7:
+		if far == Train.WAITS:
 			await shot_(dir + "/ride_hook.png", a * Vector3(-3.2, 1.7, -2.0), a * Vector3(-2.6, 0.9, 0))
 			await shot_(dir + "/ride_top.png", a * Vector3(-1.0, 13.0, 0.1), a * Vector3(-1.0, 0, 0))
 
@@ -368,8 +368,10 @@ func on_shaft(x: float, side: float) -> Vector3:
 
 func the_pole() -> void:
 	var me := t._pose * Vector3(OpenCart.HALF.x + 3.9, 0, 0.25)
-	await to_(me.x, me.z, on_shaft(2.9, 0.0), [flat_(t._pose * Vector3(OpenCart.HALF.x + 2.2, 0, -1.5)), flat_(t._pose * Vector3(OpenCart.HALF.x + 3.7, 0, -1.1))])
+	var aside := t._pose * Vector3(OpenCart.HALF.x + 2.2, 0, -1.9)
+	await to_(aside.x, aside.z, t._pose * Vector3(OpenCart.HALF.x + 5.2, 1.0, 0.0))      # beside the pole, eyes on where they come to stand
 	print("   %.1f s until both stand there" % await wait_until(func() -> bool: return tr._here and t.harnessed(), 40.0))
+	await to_(me.x, me.z, on_shaft(2.9, 0.0), [flat_(t._pose * Vector3(OpenCart.HALF.x + 3.7, 0, -1.1))])
 	check("the two wait before the cart", tr._here and t.harnessed() and tr._gap == Train.AHEAD and t._gap == Train.AHEAD, [tr._gap, t._gap])
 	await click(on_shaft(2.8, 1.0), 0.6)
 	check("the shafts are one pole", tr.pole >= 1.0, state())
@@ -381,7 +383,7 @@ func one_bar(n: int) -> void:
 	var one := tr.traces[n]
 	var out := one.outer()
 	if tr._gap > 0.0:                                        # out of their way, round the end of the pole
-		await to_((t._pose * Vector3(4.6, 0, 2.1 * out)).x, (t._pose * Vector3(4.6, 0, 2.1 * out)).z, tr.horse_of(n).position + Vector3.UP, [flat_(t._pose * Vector3(OpenCart.HALF.x + 3.7, 0, 1.2 * out))])
+		await to_((t._pose * Vector3(4.6, 0, 2.1 * out)).x, (t._pose * Vector3(4.6, 0, 2.1 * out)).z, t._pose * Vector3(OpenCart.HALF.x + 3.0, 1.1, Train.PAIR * out), [flat_(t._pose * Vector3(OpenCart.HALF.x + 3.7, 0, 1.2 * out))])
 		print("   %.1f s until both stand beside the pole" % await wait_until(func() -> bool: return tr.second_ready() and t.ready_for_it(), 30.0))
 	check("they stand left and right of it", tr.second_ready() and t.ready_for_it() and tr._gap == 0.0, state())
 	var me := one.bar_at(0.0).origin + tr.horse_of(n).global_basis.x * out * 0.95
@@ -420,7 +422,7 @@ func up_and_off() -> void:
 	var me := t._pose * Vector3(2.62 if side > 0.0 else 2.1, 0, 1.45 * side)
 	var round_ := []
 	if front:
-		round_ = [flat_(t._pose * Vector3(at.x, 0, 1.65)), flat_(t._pose * Vector3(4.0, 0, 1.65))]
+		round_ = [flat_(t._pose * Vector3(at.x + 0.7, 0, 0.9)), flat_(t._pose * Vector3(at.x, 0, 1.8)), flat_(t._pose * Vector3(4.0, 0, 1.75))]
 	elif at.x < 0.0:
 		round_ = [flat_(t._pose * Vector3(-2.4, 0, 1.75 * side)), flat_(t._pose * Vector3(1.4, 0, 1.75 * side))]
 	await to_(me.x, me.z, t.seat_at(0).origin, round_)
@@ -591,7 +593,7 @@ func _room(shape: Dictionary, p: Vector3) -> float:
 
 func far() -> void:
 	await both()
-	await _both_packed(13.7)
+	await _both_packed(Train.WAITS)
 	await _on_seat(0)
 	await secs(0.5)
 	var by := {}                                             # metre of the way -> [[name, points]]
@@ -829,7 +831,7 @@ func f_reins() -> void:
 
 func f_haul() -> void:
 	await _loaded()
-	await _both_packed(13.7)
+	await _both_packed(Train.WAITS)
 	tr.hooked = false
 	tr.u = tr._from
 	await _on_seat(0)
@@ -870,6 +872,13 @@ func f_out() -> void:
 			await get_tree().process_frame
 		roll(false)
 		_drop_friends()
+
+
+## from straight ahead: the two have to be left and right of the middle
+func f_front() -> void:
+	await _loaded()
+	await _both_packed(58.0)
+	await _train(FRONT, 5.0, 1.0)
 
 
 ## from the bench: the two horses, and a look back at what follows
@@ -914,7 +923,7 @@ func f_there() -> void:
 ## how fast the head turns while pulling, degrees a second
 func turns() -> void:
 	await _loaded()
-	await _both_packed(13.7)
+	await _both_packed(Train.WAITS)
 	tr.hooked = false
 	tr.u = tr._from
 	await hop() if c.sits.is_valid() else await secs(0.1)
