@@ -584,6 +584,16 @@ def round_tree(boxes, seed, tall, wide, trunk=.36, fork=.34, lumps=18, cards=13,
     return one
 
 
+def bush(boxes, seed, tall=1.15, wide=1.5):
+    """hazel or young thorn by a wall: leaves from the ground up, in a few round heaps that lean apart"""
+    g = np.random.default_rng(seed)
+    heaps = [(np.array([0, tall * .62, 0]), tall * .40)]
+    for i in range(5):
+        a = i * 1.2566 + g.random() * .6
+        heaps.append((np.array([np.cos(a) * wide * .27, tall * g.uniform(.24, .50), np.sin(a) * wide * .27]), tall * g.uniform(.26, .36)))
+    return dict(leaves=crown(heaps, np.array([0, tall * .35, 0]), [wide * .5, tall * .6, wide * .5], boxes, 8, tall * .56, seed + 1, .85))
+
+
 def fewer_cards(leaves, part, bigger, seed=1):
     """some of the cards, each larger: a crown as one sees it from far away"""
     v, n, uv, c, t = leaves
@@ -609,6 +619,9 @@ KINDS = {                                                      # name: how to ma
     'hedge0': lambda: hedge(BOX['thorn'], 311, 3.2, 1.55),
     'hedge1': lambda: hedge(BOX['thorn'], 312, 3.2, 1.75, .5),
     'hedge2': lambda: hedge(BOX['thorn'], 313, 3.2, 1.35),
+    'bush0': lambda: bush(BOX['beech'], 341),
+    'bush1': lambda: bush(BOX['oak'], 342, 1.0, 1.55),
+    'bush2': lambda: bush(BOX['beech'], 343, 1.35, 1.35),
     'cock0': lambda: haycock(331, BOX['hay'][0]),
     'cock1': lambda: haycock(332, BOX['hay'][0]),
 }

@@ -219,6 +219,7 @@ for n, h in at.HOUSES.items():
         for o in h['openings'] if n not in rooms_far.SELLS else ():
             f = {'front': lambda x, y: up3(x, y, d), 'back': lambda x, y: up3(x, y, -d), 'right': lambda x, y: up3(w, y, x), 'left': lambda x, y: up3(-w, y, x)}[o['side']]
             quad(p['glow'], [f(o['from'], o['low']), f(o['to'], o['low']), f(o['to'], o['high']), f(o['from'], o['high'])], [[0, 0]] * 4, ONE, f(0, 0) * [1, 0, 1])
+            rooms_far.sill(p, n, o, f)
         put('Plug_' + n, p, m)
     if h['open']:                                              # nobody sees this floor, but what falls down in a shop lies on it
         p = Pile()
@@ -263,6 +264,7 @@ print('sky  %.1f s' % (time.time() - t0))
 over = sky.Sky(np.concatenate([q for name, pile, m in parts if not name.startswith(('Plug', 'Floor', 'Brook')) for q in world(pile, m)] + earth.v))
 store_all()
 print('crowns  %.1f s' % (time.time() - t0))
+things.wild(leafage, crowns)
 CROWN = 24.                                                    # metres: the leaves are cut into squares, each with two plainer shapes for further away
 heaps = {}
 for v, u, c, t in crowns:
@@ -291,7 +293,6 @@ if p.of:                                                         # blades that b
     parts[:] = [('Tufts', p, None)]
     store_all(16.)
 print('wild  %.1f s' % (time.time() - t0))
-things.wild(leafage)
 v, u, c = (np.concatenate([np.concatenate(q[i]) for q in leafage]) for i in (1, 2, 3))
 c[:, 0] *= .42 + .58 * np.minimum(over.seen(v + [0, .14, 0], [0, 1., 0], RAYS) * 1.1, 1)
 c[:, 3] = 0

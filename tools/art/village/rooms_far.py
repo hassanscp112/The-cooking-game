@@ -41,3 +41,26 @@ def niche(p, name, h):
                 if g.random() < full:
                     t = tall * g.uniform(.6, 1.15)
                     slab(p[goods[g.integers(len(goods))]], put(x, y + .025 + t / 2, deep - .16), [wide * g.uniform(.75, 1.), t, .2], turn, lit(g.uniform(.38, .56)))
+
+
+def sill(p, name, o, place):
+    """before the lit pane of a home: what stands on its sill and hangs in it, dark against the light, and half a curtain. place(x, y): on the pane"""
+    wide, high = o['to'] - o['from'], o['high'] - o['low']
+    if o['kind'] in ('door', 'gate') or wide < .5:
+        return
+    g = np.random.default_rng(int(abs(o['from'] * 100)) + 7 * len(name))
+    out = place(0, 0) * [1, 0, 1]
+    out = out / np.linalg.norm(out) * .06
+    turn = 0. if o['side'] in ('front', 'back') else np.pi / 2
+    dark = lambda f: ONE * [f, 1, 1, 0]
+    side = o['from'] + .09 * wide if g.random() < .5 else o['to'] - .09 * wide
+    slab(p['cloth:brown'], place(side, o['low'] + high * .55) + out, [.18 * wide, high * .92, .02], turn, dark(.30))
+    x = o['from'] + .24 * wide
+    while x < o['to'] - .22 * wide:
+        t = high * g.uniform(.14, .36)
+        slab(p['clay:char'], place(x, o['low'] + t / 2) + out, [g.uniform(.10, .17), t, .05], turn, dark(.35))
+        x += g.uniform(.22, .55) * (2.6 if wide > 1.5 else 1)
+    if wide > 1.5:                                                 # the washer's: hoods to dry above the tubs
+        for x, t in ((.30, .46), (.44, .28), (.78, .40)):
+            x, t = o['from'] + x * wide, t * high
+            slab(p['cloth:char'], place(x, o['high'] - t / 2) + out, [g.uniform(.20, .30), t, .03], turn, dark(.35))

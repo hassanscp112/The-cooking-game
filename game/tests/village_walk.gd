@@ -59,7 +59,7 @@ func _ready() -> void:
 		var p := func(x: float, z: float) -> Vector2: return Vector2((t * Vector3(x, 0, z)).x, (t * Vector3(x, 0, z)).z)
 		if h.get("shop", false):
 			for o: Dictionary in h.openings:
-				if o.kind == "door":
+				if o.kind in ["door", "gate"]:
 					goals[h.name + " in the door"] = [p.call((o.from + o.to) * 0.5, h.inside[1] * 0.5 + h.wall * 0.5), 0.25]
 				elif o.kind == "hatch":
 					goals[h.name + " at the hatch"] = [p.call((o.from + o.to) * 0.5, h.inside[1] * 0.5 + h.wall + 0.7), 0.5]
@@ -169,4 +169,4 @@ func _feet_and_heads() -> void:
 			wrong.append([q, snappedf(gap, 0.01)])
 	wrong.sort_custom(func(a: Array, b: Array) -> bool: return absf(a[1]) > absf(b[1]))
 	_says(wrong.size() < n * 0.01, "feet stand on what one sees: %d of %d places are more than 17 cm off %s" % [wrong.size(), n, wrong.slice(0, 14)])
-	_says(hit.is_empty(), "a head has room: %d of %d places have something between 1.0 and 1.72 m %s" % [hit.size(), n, hit.slice(0, 14)])
+	_says(hit.is_empty(), "a head has room: %d of %d places have something between 1.0 and 1.72 m %s" % [hit.size(), n, hit.slice(0, 60)])

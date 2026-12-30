@@ -2,6 +2,7 @@
 import numpy as np
 from scipy.spatial import Delaunay, cKDTree
 
+import growing
 import plan as at
 import plants
 from craft import basket, firewood, fleece, lid, pumpkin, rope, small, turned
@@ -424,7 +425,7 @@ def frond(s, m, out, long, seed):
     s.mesh(v, np.concatenate([[[2 * i, 2 * i + 1, 2 * i + 3], [2 * i, 2 * i + 3, 2 * i + 2]] for i in range(3)]), u, c)
 
 
-def wild(out):
+def wild(out, crowns):
     """ferns under the trees, bushes at the edges, flowers on the meadow and green along the water: what nobody planted"""
     g, s = np.random.default_rng(303), Shape()
     ways = lambda q: np.min([np.abs(at.road.at(q)[1]) - at.HALF, np.abs(at.lane.at(q)[1]) - .95, np.abs(at.steps.at(q)[1]) - .85, np.abs(at.hill.at(q)[1]) - .75], 0)
@@ -458,9 +459,11 @@ def wild(out):
         if all(np.hypot(*(m - k)) > 1.3 for k in keep):
             keep.append(m)
     q = np.array(keep)
-    for i, ((x, z), h) in enumerate(zip(q, y(q))):
-        big = .8 + .5 * g.random()
-        plants.clump(s, plants.BUSH, up3(x, h - .05, z), 1.35 * big, .95 * big, g.random() * 3, 3, 900 + i, .42, .92, .3)
+    for (x, z), h in zip(q, y(q)):
+        leaves = growing.shape('bush%d' % g.integers(3))['leaves']
+        a, big = g.random() * 6.28, .8 + .5 * g.random()
+        v = leaves[0] @ (np.array([[np.cos(a), 0, -np.sin(a)], [0, 1, 0], [np.sin(a), 0, np.cos(a)]]) * big) + up3(x, h - .10, z)
+        crowns.append((v, leaves[2], leaves[3] * [g.uniform(.82, 1.05), 1, 1, 1], leaves[4]))
     bushes = len(q)
     # flowers in swathes, each swathe of one kind
     q = np.stack([g.uniform(42, at.TOP[0], 5200), g.uniform(at.LOW[1], at.TOP[1], 5200)], 1)

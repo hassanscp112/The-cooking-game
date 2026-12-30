@@ -238,13 +238,13 @@ func _spot(i: int, k: int) -> Vector2:
 static func _free(p: Vector2) -> Vector2:
 	for c: Variant in 3:
 		var room := VillageLand.room_at(p)
-		if room > 0.15:
+		if room > 0.7:
 			break
 		var e := 0.4
 		var g := Vector2(VillageLand.room_at(p + Vector2(e, 0)) - VillageLand.room_at(p - Vector2(e, 0)), VillageLand.room_at(p + Vector2(0, e)) - VillageLand.room_at(p - Vector2(0, e)))
 		if g.length() < 0.01:
 			break
-		p += g.normalized() * (0.3 - room)
+		p += g.normalized() * (0.85 - room)
 	return p
 
 
