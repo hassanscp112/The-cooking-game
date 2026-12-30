@@ -1,39 +1,17 @@
 {
  "shop": true,
- "inside": [
-  14.0,
-  10.4
- ],
+ "open": true,
+ "inside": [14.0, 10.4],
  "wall": 0.4,
  "walls_high": 3.6,
- "ridge": 7.6,
+ "ridge": 8.6,
  "openings": [
-  {
-   "side": "front",
-   "kind": "gate",
-   "from": -2.4,
-   "to": 0.6,
-   "low": 0,
-   "high": 2.8
-  },
-  {
-   "side": "front",
-   "kind": "hatch",
-   "from": 1.8,
-   "to": 3.6,
-   "low": 0.9,
-   "high": 2.1
-  }
+  {"side": "front", "kind": "gate", "from": -1.8, "to": 1.8, "low": 0, "high": 3.2},
+  {"side": "front", "kind": "hatch", "from": 3.2, "to": 5.8, "low": 0.9, "high": 2.3},
+  {"side": "front", "kind": "loft", "from": -0.1, "to": 1.3, "low": 4.9, "high": 6.35}
  ],
- "keeper": [
-  3.55,
-  0.8,
-  -90
- ],
- "chimney": [
-  3.6,
-  -2.75,
-  0.7
- ],
+ "steps": [[-2.3, 5.5, 2.3, 8.0, 0, -0.35]],
+ "keeper": [4.75, 1.4, -90],
+ "chimney": [2.25, -4.22, 0.4],
  "stands": 0.35
 }
