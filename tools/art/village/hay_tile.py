@@ -1,8 +1,6 @@
 """Hay as a tile: stalks cut one by one out of two CC0 photo scans (dry grass and an old reed roof) and thrown over each other, most of them lying flat, as hay settles.
-2 x 2 metres, 128 dots a metre, can be laid again and again. It is the 25th tile: run this after tiles.py.
-    python hay_tile.py SCANS/grass_withered/colour.jpg SCANS/reed_thatch game/assets/village/tiles.png"""
+2 x 2 metres, 128 dots a metre, can be laid again and again. tiles.py puts it into game/assets/village/tiles.png."""
 import os
-import sys
 
 import numpy as np
 from PIL import Image
@@ -57,10 +55,9 @@ def tile(grass, reed, seed=5, many=5200):
 
 TINT, FULL = np.array([.46, .485, .435]), .74                  # greener and darker than the straw: this is not a bright game
 
-if __name__ == '__main__':
-    p = tile(*sys.argv[1:3])
+
+def picture(scans):
+    """the tile as the village wears it. tiles.py asks for it"""
+    p = tile(os.path.join(scans, 'grass_withered', 'colour.jpg'), os.path.join(scans, 'reed_thatch'))
     g = p.mean(-1, keepdims=True)
-    p = np.clip((g + (p - g) * FULL) * TINT, 0, 1)
-    old = np.asarray(Image.open(sys.argv[3]).convert('RGB'))[:24 * SIZE]
-    Image.fromarray(np.concatenate([old, (p * 255 + .5).astype(np.uint8)])).save(sys.argv[3], optimize=True)
-    print('mean', p.mean((0, 1)))
+    return np.clip((g + (p - g) * FULL) * TINT, 0, 1)

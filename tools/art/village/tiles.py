@@ -56,15 +56,11 @@ def ends(src):
     return np.clip(c * (.74 + .42 * (grey > np.quantile(grey, .40))), 0, 1)      # bright ends, dark between them
 
 
-def hay(src):
-    import hay_tile
-    p = hay_tile.tile(os.path.join(src, 'grass_withered', 'colour.jpg'), os.path.join(src, 'reed_thatch'))
-    g = p.mean(-1, keepdims=True)
-    return np.clip((g + (p - g) * hay_tile.FULL) * hay_tile.TINT, 0, 1)
-
-
 def picture(src, name):
-    return {'ends': ends, 'hay': hay}[name](src) if name in ('ends', 'hay') else shop.tile(src, TILES[name])
+    if name == 'hay':
+        import hay_tile
+        return hay_tile.picture(src)
+    return ends(src) if name == 'ends' else shop.tile(src, TILES[name])
 
 
 if __name__ == '__main__':

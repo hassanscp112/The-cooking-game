@@ -5,7 +5,7 @@ from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
 import plan as at
 from kit import Shape, step, tube, unit
 
-TILES = ('straw', 'plaster', 'field', 'wood', 'beam', 'cobble', 'earth', 'grass', 'iron', 'copper', 'cloth', 'glow', 'bark', 'moss', 'pale', 'stone', 'green', 'blue', 'end', 'wicker', 'fleece', 'clay', 'sack', 'reed', 'hay', 'ends')      # one below the other, game/village/village.gd knows them in this order
+TILES = ('straw', 'plaster', 'field', 'wood', 'beam', 'cobble', 'earth', 'grass', 'iron', 'copper', 'cloth', 'glow', 'bark', 'moss', 'pale', 'stone', 'green', 'blue', 'end', 'wicker', 'fleece', 'clay', 'sack', 'reed', 'ends', 'hay')      # one below the other, game/village/village.gd knows them in this order
 DYES = ('', 'red', 'ochre', 'blue', 'sage', 'pumpkin', 'cream', 'mauve', 'leaf', 'cabbage', 'onion', 'dark', 'char', 'brown', 'snow', 'room')      # what a thing is dyed or painted with, DYES in village.gdshader. room: a window, dark when its people sleep
 ONE = np.array([1., 0., 0., 0.])
 PLAIN = [False]                                                  # True: a house as one sees it from far away, without all the small things. The builder makes both

@@ -68,8 +68,9 @@ func _ready() -> void:
 		elif v.doors.has(h.name):
 			var d: Dictionary = v.doors[h.name]
 			goals[h.name + "'s door"] = [Vector2(d.at[0], d.at[2]) + Vector2(sin(d.face), cos(d.face)) * 0.2, 0.5]
-		if h.name == "hay":
-			goals["the hay barn"] = [p.call(0.0, h.inside[1] * 0.5 + 0.8), 0.8]
+		elif h.name == "hay":                                 # among the hens, and up the steps cut into the hay
+			goals["hay barn"] = [p.call(3.6, 1.2), 0.5]
+			goals["up in the hay"] = [p.call(-5.1, 0.0), 0.5]
 	for s: Dictionary in v.seats:
 		goals["seat at %.0f %.0f" % [s.at[0], s.at[2]]] = [Vector2(s.at[0], s.at[2]), 0.9]
 	var told := {}
