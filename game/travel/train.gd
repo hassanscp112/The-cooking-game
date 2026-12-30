@@ -27,8 +27,9 @@ const PAIR := 0.47                           # two horses: each is so far from t
 const OUTER := 0.86                          # three: one between the shafts, and one so far out at each side of it
 const AHEAD := 3.1                           # so far before their place they wait until the pole is made: a cook needs room between it and them
 const STALL := KitchenComes.STALL
-const LEADS := [Vector3(3.92, 0, 0.0), Vector3(2.80, 0, -0.64)]      # who pulls it walks backwards before it with the rope in both hands, and at the end beside it
-const HOLDS := [[Vector3(3.36, 1.13, -0.07), Vector3(3.42, 1.17, 0.08)], [Vector3(2.96, 1.08, -0.12), Vector3(3.10, 1.09, -0.05)]]      # right hand and left hand, there and there: never one rope over the other
+const LEADS := [Vector3(3.92, 0, 0.0), Vector3(2.80, 0, 0.66)]       # who pulls it walks backwards before it with the rope in both hands, and at the end beside it: on
+                                             # the outer side, the first cart stands across the inner one
+const HOLDS := [[Vector3(3.36, 1.13, -0.07), Vector3(3.42, 1.17, 0.08)], [Vector3(3.10, 1.09, 0.05), Vector3(2.96, 1.08, 0.12)]]      # right hand and left hand, there and there: never one rope over the other
 const ASIDE := [2.9, 0.25]                   # metres before the end where one begins to step aside, and where one is there
 const NOTCHES := KitchenComes.HEAVES
 const FLAGS := 0.45                          # so far the little flags go down into the ridge on the road: the bridge is low

@@ -101,7 +101,7 @@ func _hand_at(h: Hand) -> Transform3D:
 	if t.pulls[f.cook.peer] != 0:
 		return h.clasp(p, at.basis.z.normalized() if t.pulls[f.cook.peer] == 1 else at.basis.x.normalized(), 0.026)
 	if _lay > 0.0:                                           # up over the pin, and down round it
-		var pin := t.t.cart.global_transform * Train.HOOK + at.basis * (Vector3(-0.11, 0, -0.05) if h.side > 0.0 else Vector3(-0.02, 0, 0.02))      # each half of the rope stays on its own side, however the two carts stand to each other
+		var pin := t.t.cart.global_transform * Train.HOOK + at.basis * (Vector3(-0.02, 0, -0.02) if h.side > 0.0 else Vector3(-0.11, 0, 0.05))      # each half of the rope stays on its own side, however the two carts stand to each other
 		var up := lerpf(0.13, 0.03, smoothstep(LAYS[0], LAYS[1], _lay))
 		p = p.lerp(pin + Vector3.UP * up, smoothstep(0.0, LAYS[0], _lay))
 	var along := (at.basis.x + Vector3.DOWN * 0.15).lerp(at.basis * (Train.HOLDS[1][1] - Train.HOLDS[1][0]), t.aside())
@@ -135,7 +135,7 @@ func work_at() -> Vector3:
 	var e := t.turned()
 	var from := atan2(back.x, back.z)
 	var round_ := angle_difference(from, atan2(on.x, on.z))
-	if at.basis.z.dot(Vector3(sin(from + round_ * 0.5), 0, cos(from + round_ * 0.5))) < 0.0:      # over the side where the rope is
+	if at.basis.z.dot(Vector3(sin(from + round_ * 0.5), 0, cos(from + round_ * 0.5))) > 0.0:      # over the side where the rope is
 		round_ -= signf(round_) * TAU
 	var far := lerpf(Vector2(back.x, back.z).length(), Vector2(on.x, on.z).length(), e)
 	return me + Vector3(sin(from + round_ * e) * far, lerpf(back.y, on.y, e), cos(from + round_ * e) * far)

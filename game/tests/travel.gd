@@ -851,7 +851,7 @@ func close() -> void:
 ## from straight ahead: the horse has to be in the middle before the cart
 func front() -> void:
 	hour(16.5)
-	_packed(58.0)
+	_packed(87.0)                                             # a straight piece of the road
 	await _train(FRONT, 5.0, 1.0)
 
 

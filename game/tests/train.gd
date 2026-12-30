@@ -441,7 +441,7 @@ func hop() -> void:
 
 
 func pull_it() -> void:
-	var me := at_kc(Vector3(2.75, 0, -1.0))
+	var me := at_kc(Vector3(2.9, 0, 0.95))
 	var p := at_kc(Vector3(Train.TIP.x, Train.TIP.y - 0.05, 0))
 	await to_(me.x, me.z, p)
 	await see(p, 0.5)
@@ -877,7 +877,7 @@ func f_out() -> void:
 ## from straight ahead: the two have to be left and right of the middle
 func f_front() -> void:
 	await _loaded()
-	await _both_packed(58.0)
+	await _both_packed(87.0)
 	await _train(FRONT, 5.0, 1.0)
 
 
