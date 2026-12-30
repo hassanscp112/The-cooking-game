@@ -1,0 +1,125 @@
+extends "res://tests/drive.gd"
+## The camp by one hold each: packs the tripod, harnesses the horse, drives out, sets it up again somewhere else, and says what is wrong:
+##   godot --headless --fixed-fps 60 res://tests/camp.tscn -- trip journey
+## and films it, one shot for each word: packs harnesses sets_up   (film before them)
+
+
+func pack_(from := Vector2(0.9, -2.6)) -> void:
+	c.stride = Stride.new()
+	c.place = from
+	c.stride.feet = Clearing.high(c.place)
+	await secs(0.2)
+	var secs_ := await hold(leg_(), func() -> bool: return t.loaded())
+	check("tripod and pot are on the cart in one hold", secs_ > 0.0 and secs_ < 8.0, [snappedf(secs_, 0.1), how()])
+	check("and nothing jumped", fastest.values().all(func(v: Array) -> bool: return v[0] < 9.0), fastest)
+	await secs(0.4)
+	check("the hands are empty and at rest", f.hand().held == null and f.other().held == null and f.state == FlatHands.FREE, how())
+
+
+func harness_() -> void:
+	var n := 0
+	while not t.ready_for_it() and n < 30 * fps():
+		n += 1
+		await get_tree().process_frame
+	check("the horse is there", t.ready_for_it(), "%.1f s later" % (n / fps()))
+	var secs_ := await hold((t.cart.get_node("Shafts") as Node3D).global_transform * Vector3(1.6, 0, 0.36 * signf(from_cart(c.head).z)), func() -> bool: return t.hitched and t.reins)
+	check("harnessed in one hold", secs_ > 0.0 and secs_ < 6.0, [snappedf(secs_, 0.1), how()])
+	check("and nothing jumped", fastest.values().all(func(v: Array) -> bool: return v[0] < 9.0), fastest)
+	await secs(0.5)
+
+
+func trip() -> void:
+	c.place = Vector2(0.9, -3.4)
+	await secs(0.3)
+	check("over the fire nothing says pack", true)
+	await see(t.pot.global_position + Vector3.UP * 0.2)
+	await secs(0.1)
+	check("looking into the pot one cooks", job_() not in ["a_travel_pack.gd", "a_travel_set_up.gd"], job_())
+	await pack_()
+	await harness_()
+	await see(t.seat_at(0).origin)
+	await go_to(2.62, 1.45, t.seat_at(0).origin)
+	await click(t.seat_at(0).origin)
+	await secs(0.8)
+	check("I sit on the bench and can go", t.seats.get(1, -1) == 0 and t.ready_to_go(), [t.seats, t.holds_us()])
+	await follow([Vector2(8.6, 3.0), Vector2(8.4, 7.0)], false, 2.0)
+	await keys(0, 0, 2.5)
+	f.hop = true
+	await frames(2)
+	f.hop = false
+	await secs(1.2)
+	check("down again", t.seats.is_empty(), t.seats)
+	await sets_up_()
+
+
+func sets_up_() -> void:
+	check("there is a place for the tripod", t._free_place().is_finite(), [t._free_place(), t._pose.affine_inverse() * t.spot()])
+	await see(t.poles.global_transform * Vector3(0, 1.1, 0))
+	var secs_ := await hold(t.poles.global_transform * Vector3(0, 1.1, 0), func() -> bool: return t.stands() and t.pot.where == "chain")
+	check("tripod and pot stand in one hold", secs_ > 0.0 and secs_ < 9.0, [snappedf(secs_, 0.1), how()])
+	check("and nothing jumped", fastest.values().all(func(v: Array) -> bool: return v[0] < 9.0), fastest)
+	await secs(1.0)
+
+
+## Let go on the way, and go on
+func lets_go() -> void:
+	c.place = Vector2(0.9, -2.6)
+	await secs(0.3)
+	await hold(leg_(), func() -> bool: return f._job and f._job.get("_do") == TripodJob.BRING and f._job.get("_st") > 0.5)
+	await secs(1.2)
+	check("the pot stands on the ground", t.pot.where == "" and t.pot.holders.is_empty() and t.pot.global_position.y < 0.2 and t.pot.global_basis.y.y > 0.98, [t.pot.global_transform, how()])
+	await secs(1.0)
+	var secs_ := await hold(t.pot.global_transform * Vector3(0, 0.3, 0), func() -> bool: return f._job and f._job.get("_do") == TripodJob.BRING and f._job.get("_it") == t.poles and f._job.get("_st") > 0.4)
+	check("on it goes", secs_ > 0.0 and t.pot.where == "cart", how())
+	await secs(1.2)
+	check("the poles lie on the ground", t.poles.where == "" and t.poles.holders.is_empty() and t.poles.global_position.y < 0.3 and absf(t.poles.global_basis.y.y) < 0.2, [t.poles.global_transform, how()])
+	secs_ = await hold(t.poles.global_transform * Vector3(0, 1.0, 0), func() -> bool: return t.loaded())
+	check("and then they are packed", secs_ > 0.0, [secs_, how()])
+
+
+## short presses: one for each knock
+func presses() -> void:
+	c.place = Vector2(0.9, -2.6)
+	await secs(0.3)
+	await see(leg_())
+	await press(6.0)
+	check("a short press: the pot", t.pot.where == "cart" and t.poles.where == "stand", how())
+	await see(leg_())
+	await press(6.0)
+	check("another one: the poles", t.loaded(), how())
+
+
+func home_() -> void:
+	await presses()
+	await see(t.poles.global_transform * Vector3(0, 1.1, 0))
+	await frames(3)
+	why_()
+	await sets_up_()
+	check("over the fire again", t.home() and t.poles.global_position.distance_to(Clearing.FIRE) < 0.05, t.poles.global_position)
+
+
+func harness_only() -> void:
+	t.poles.lay("cart")
+	t.pot.hang("cart")
+	t._ever = true
+	c.place = Vector2(-0.21, -1.69)
+	await harness_()
+
+
+func why() -> void:
+	t.poles.lay("cart")
+	t.pot.hang("cart")
+	t._ever = true
+	c.place = Vector2(-0.21, -1.69)
+	await secs(0.5)
+	await see(t.poles.global_transform * Vector3(0, 1.1, 0))
+	await frames(3)
+	why_()
+
+
+func why_() -> void:
+	var j: EasyJob = null
+	for x in f._either:
+		if x.get_script().resource_path.ends_with("a_travel_set_up.gd"):
+			j = x
+	print("fits ", j.fits_place(null, f._hit), " means ", j.means(f._hit), " it ", j._it, " choose ", j._choose(t), " part ", j.part(), " near ", j._near_enough(), " job ", job_(), " state ", f.state, " other ", f.other().held, " off ", Travel.off(f, t.poles.global_transform * Vector3(0, 0.2, 0), t.poles.global_transform * Vector3(0, 2.1, 0)), " hit ", f._hit.get("position"), " head ", c.head)

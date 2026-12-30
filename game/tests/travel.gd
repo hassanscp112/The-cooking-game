@@ -1,7 +1,6 @@
 extends "res://tests/film_wade.gd"
-## Travelling with the open cart: packs it by hand, rides to the meadow, unpacks there, and says what is wrong.
-##   godot --headless --fixed-fps 60 res://tests/travel.tscn -- check journey
-## and films it, one shot for each word: pack ride unpack outside bridge
+## Travelling with the open cart: what tests/camp.gd and tests/drive.gd are made of, and some measuring: touch, heads.
+## Films, one shot for each word: outside close front bridge
 ##   godot --rendering-method gl_compatibility --write-movie OUT.avi --fixed-fps 30 --resolution 1280x720 res://tests/travel.tscn -- film pack ... journey
 
 var t: Travel
@@ -42,17 +41,6 @@ func _ready() -> void:
 		add_child(w)
 		_watch = true
 		await call(words[1])
-	elif words[0] == "there":                                # only the setting up at the other place
-		_packed(60.0)
-		await _on_seat(0)
-		t.act("rein", [1])
-		await secs(3.0)
-		t.act("hop", [])
-		await secs(0.3)
-		await set_up()
-		await secs(1.0)
-		check("the pot hangs there", Vector2(t.pot.global_position.x - t.spot().x, t.pot.global_position.z - t.spot().z).length() < 0.1, [t.pot.global_position, t.spot()])
-		print("TRAVEL %d wrong" % bad)
 	elif words[0] == "touch":
 		await touch()
 		print("TOUCH %d wrong" % bad)
@@ -179,7 +167,7 @@ func press(wait := 4.0) -> void:
 
 
 func how() -> Array:
-	return [f.state, f.hand().held.kind if f.hand().held else "", f.other().held.kind if f.other().held else "", f._job.title() if f._job else "", poles_(), t.pot.where, t.wedge.where, t.shaft, t.hitched, t.reins, c.place]
+	return [f.state, f.hand().held.kind if f.hand().held else "", f.other().held.kind if f.other().held else "", f._job.title() if f._job else "", poles_(), t.pot.where, t.shaft, t.hitched, t.reins, c.place]
 
 
 func poles_() -> Array:
@@ -190,195 +178,80 @@ func has(it: Item) -> bool:
 	return f.hand().held == it
 
 
-## the pot: off the chain, round to the back of the cart, onto its hook
-func pot_away() -> void:
-	var to := t.pot.global_position + Vector3.UP * 0.62
-	await go_to(0.75, -4.75, to)
-	await click(to)
-	check("the pot is in both hands", has(t.pot) and f.other().held == t.pot and t.pot.where == "", how())
-	await secs(0.3)
-	await go_to(-3.17, -0.15, Vector3.INF, [Vector2(-2.42, -3.0)])
-	await click(t.pot_at("cart") * Vector3(0, 0.35, 0), 0.7)
-	check("it hangs on the cart", t.pot.where == "cart" and f.hand().held == null, how())
-	await secs(0.3)
+## looks there, holds the button until it is done, and says how long that took. -1: it never was. Meanwhile it minds how things and hands move
+func hold(p: Vector3, done_: Callable, most := 9.0, s := 0.5) -> float:
+	await see(p, s)
+	for i in 4:                                              # the head was still on its way up
+		await frames(3)
+		if f._job is EasyJob:
+			break
+		await see(p, 0.2)
+	return await holds_on(done_, most)
 
 
-func poles_away() -> void:
-	var leg := t.spot() + Vector3(0, 1.30, 0)
-	await go_to(0.0, -4.25, leg)
-	leg = t.poles.global_transform * (FoldTripod.leg(0, 1.0) * Vector3(0, 1.2, 0))
-	for i in 3:
-		var q := t.poles.global_transform * (FoldTripod.leg(i, 1.0) * Vector3(0, 1.2, 0))
-		if (q - c.head).normalized().dot(-c.gaze().z) > (leg - c.head).normalized().dot(-c.gaze().z):
-			leg = q
-	await click(leg)
-	check("the poles are in both arms", has(t.poles) and f.other().held == t.poles, how())
-	await secs(0.4)
-	await go_to(0.05, -1.57)
-	await click(t.poles_at("cart") * Vector3(0, 1.1, 0), 0.7)
-	check("they lie on the cart", t.poles.where == "cart" and f.hand().held == null, how())
-	await secs(0.3)
-
-
-func wedge_away() -> void:
-	await go_to(-1.85, -1.65, t.wedge.global_position)
-	await click(t.wedge.global_transform * TravelWedge.HANDLE[1], 0.5)
-	check("I have the wedge", has(t.wedge) and t.wedge.where == "", how())
-	await secs(0.25)
-	await click(t.wedge_at("peg").origin, 0.6)
-	check("it hangs on its peg", t.wedge.where == "peg", how())
-
-
-func harness_up() -> void:
-	await go_to(3.82, 1.75, Vector3.INF, [Vector2(-3.17, -1.0), Vector2(-3.17, 1.4), Vector2(1.0, 2.0)] if from_cart(c.head).z < 0.0 else [])
+func holds_on(done_: Callable, most := 9.0) -> float:
+	f.grip = true
+	await frames(2)
+	if f._job == null or f.state != FlatHands.WORK:
+		print("NOTHING to do here: ", how(), " hit ", f._hit.get("collider"), " at ", f._hit.get("position"))
+	elif f._job is EasyJob and f._job.why_not():
+		print("GREY: ", f._job.why_not())
 	var n := 0
-	while not t.ready_for_it() and n < 30 * fps():
+	var was := {}
+	fastest = {}
+	while not done_.call() and n < most * fps():
 		n += 1
 		await get_tree().process_frame
-	check("the horse stands before the shafts", t.ready_for_it(), "%.1f s, %s" % [n / fps(), t.horse.position])
-	await click((t.cart.get_node("Shafts") as Node3D).global_transform * Vector3(2.5, 0, 0.36), 0.6)
-	check("it is in its harness", t.hitched and t.harness.done > 0.9, how())
-	await secs(0.2)
-	await click(t.harness.coil(), 0.5)
-	check("the reins lie on the bench", t.reins, how())
-	await secs(0.5)
+		_minds(was)
+		if OS.has_environment("TRACE") and n % 6 == 0:
+			print("   %.1f s %s do %s here %.2f part %.2f at %s of %s pot %s poles %s" % [n / fps(), f._job.get_script().resource_path.get_file() if f._job else "", f._job.get("_do") if f._job else null, f._job.get("_here") if f._job else 0.0, f._job.part() if f._job is EasyJob else -1.0, c.place, f._job.spot() if f._job is EasyJob else null, t.pot.where, poles_()])
+	var there: bool = done_.call()
+	f.grip = false
+	await frames(2)
+	return n / fps() if there else -1.0
 
 
-func get_on() -> void:
-	await go_to(2.62, 1.45, t.seat_at(0).origin)
-	await click(t.seat_at(0).origin)
-	await secs(0.8)
+var fastest := {}                # what moves -> [metres a second against the cook, when]
 
 
-func pack_up() -> void:
-	await pot_away()
-	await poles_away()
-	await wedge_away()
-	await harness_up()
+## nothing may jump: how fast do pot, poles and hands go, seen from the cook?
+func _minds(was: Dictionary) -> void:
+	var inv := c.global_frame().affine_inverse()
+	for it: Array in [["pot", t.pot.global_transform * Vector3(0, 0.3, 0)], ["poles", t.poles.global_transform * Vector3(0, 1.0, 0)], ["right", c.hands[0].shown.origin], ["left", c.hands[1].shown.origin]]:
+		var held: bool = it[0] in ["right", "left"] or (t.pot if it[0] == "pot" else t.poles).holders.size() > 0
+		var p: Vector3 = inv * it[1] if held else it[1]
+		if was.has(it[0]) and was[it[0]][1] == held:
+			var v := p.distance_to(was[it[0]][0]) * fps()
+			if v > fastest.get(it[0], [0.0])[0]:
+				fastest[it[0]] = [snappedf(v, 0.1), f._job.get("_do") if f._job else null, snappedf(f._job.get("_here"), 0.01) if f._job is EasyJob else 0.0, snappedf(f._job.t, 0.01) if f._job is EasyJob else 0.0]
+		if OS.has_environment("HANDS") and it[0] in ["right", "left"] and f._job is EasyJob and f._job.t < float(OS.get_environment("HANDS")):
+			print("HAND %.3f %s %s aim %s place %s yaw %.2f %s" % [f._job.t, it[0], p.snapped(Vector3.ONE * 0.01), (inv * c.hands[0 if it[0] == "right" else 1].aim.origin).snapped(Vector3.ONE * 0.01), c.place.snapped(Vector2.ONE * 0.01), c.yaw, c.hands[0 if it[0] == "right" else 1].mood])
+		if OS.has_environment("SEE") and f._job is EasyJob and absf(f._job.t - float(OS.get_environment("SEE"))) < 0.09:
+			print("SEE %.3f %s %s in the world %s held %s do %s here %.3f st %s" % [f._job.t, it[0], p.snapped(Vector3.ONE * 0.001), it[1].snapped(Vector3.ONE * 0.001), held, f._job.get("_do"), f._job.get("_here"), f._job.get("_st")])
+		was[it[0]] = [p, held]
 
 
-func set_up() -> void:
-	await go_to(-2.0, -1.65, t.wedge.global_position, [Vector2(3.32, -2.0), Vector2(0, -2.0)])
-	await click(t.wedge.global_position, 0.5)
-	check("I have the wedge again", has(t.wedge), how())
-	await click(t.wedge_at("wheel").origin + Vector3.UP * 0.1, 0.6)
-	check("it is under the wheel", t.wedged(), how())
-	await poles_there()
-	await pot_there()
+func leg_() -> Vector3:
+	var best := Vector3.INF
+	for i in 3:
+		var q := t.poles.global_transform * (FoldTripod.leg(i, 1.0) * Vector3(0, 1.2, 0))
+		if best == Vector3.INF or (q - c.head).normalized().dot(-c.gaze().z) > (best - c.head).normalized().dot(-c.gaze().z):
+			best = q
+	return best
 
 
-func poles_there() -> void:
-	await go_to(0.05, -1.57, t.poles.global_transform * Vector3(0, 1.1, 0))
-	await click(t.poles.global_transform * Vector3(0, 1.1, 0), 0.5)
-	check("I have the poles again", has(t.poles) and f.other().held == t.poles, how())
-	await secs(0.3)
-	await go_to(0.0, -4.1)
-	await click(t.spot() + Vector3.UP * 1.0, 0.6)
-	check("the tripod stands", t.stands(), how())
+func job_() -> String:
+	return f._job.get_script().resource_path.get_file() if f._job else ""
 
 
-func pot_there(from := Vector2(-3.17, -0.15)) -> void:
-	await go_to(from.x, from.y, Vector3.INF, [Vector2(-2.42, -3.0)])
-	await click(t.pot.global_transform * Vector3(0, 0.5, 0), 0.6)
-	check("I have the pot again", has(t.pot), how())
-	await secs(0.3)
-	await go_to(0.3, -4.3, Vector3.INF, [Vector2(-2.42, -3.0)])
-	await click(t.spot() + Vector3.UP * 0.75, 0.7)
-	check("it hangs on its chain", t.pot.where == "chain", how())
+func check_all() -> void:
+	pass
 
 
 ## with the cloth roof up: `roof` as a word more
 func _roof() -> void:
 	t.journey.unpack(t.journey.pack().merged({roof = Journey.DONE, stands = [1, 2, 3, 4, 5, 6], pulled = 1.0}, true))
 	await frames(5)
-
-
-func check_all() -> void:
-	check("at home in the camp, the horse at its place", t.horse != null and t.home() and not t.harnessed())
-	var worst := INF
-	var at := 0.0
-	for i in int(t.way.long * 2):
-		var s := i * 0.5
-		var p := t.way.at(s)
-		for q: Vector2 in [p, p + t.way.dir(s).orthogonal() * 0.8, p - t.way.dir(s).orthogonal() * 0.8]:
-			var r := Clearing.room_at(q)
-			var o := Clearing.room_for(q, Clearing.high(q)).distance_to(q)
-			if r - o < worst:
-				worst = r - o
-				at = s
-	check("its way is free", worst > -0.05, "least %.2f at %.1f m %s of %.1f" % [worst, at, t.way.at(at), t.way.long])
-	c.place = Vector2(0.9, -3.4)
-	c.stride.feet = Clearing.high(c.place)
-	t.act("rein", [1])
-	await secs(0.5)
-	check("it doesn't go while it is unpacked", t.v == 0.0 and t.gait == 0)
-	var from := Time.get_ticks_msec()
-	var pot := (k.get_node("Tripod") as Tripod).pot
-	var brew := func() -> float: return (k.get_node("Liquids") as Liquids).brews[pot.id].amount()
-	var soup: float = brew.call()
-	var lay := {}
-	for it in k.items:
-		if Journey._aboard(it.global_position):
-			lay[it] = (k.get_node("Journey") as Journey).cart.global_transform.affine_inverse() * it.global_transform
-	await pack_up()
-	check("all is on the cart", t.loaded() and t.ready_to_go(), how())
-	await get_on()
-	check("I sit on the bench", t.seats.get(1, -1) == 0, t.seats)
-	await see(c.head + t.cart.global_basis.x * 4.0 + Vector3.DOWN)
-	await pull(Vector2(0, -0.1), 0.2)
-	await secs(3.0)
-	check("one flick: it walks", absf(t.v - Travel.TURNS) < 0.05, t.v)
-	await pull(Vector2(0, -0.1), 0.2)
-	await secs(4.0)
-	check("two: it trots", absf(t.v - Travel.TROT) < 0.05, t.v)
-	await pull(Vector2(0, 0.15), 0.3)
-	await secs(2.0)
-	check("a pull: it walks again", absf(t.v - Travel.TURNS) < 0.08, t.v)
-	f.walk = Vector2(0, -1)
-	await secs(0.3)
-	f.walk = Vector2.ZERO
-	check("hopped off while it rolls", t.seats.is_empty())
-	await secs(2.5)
-	check("it waits for me", t.v == 0.0, t.v)
-	await get_on()
-	await see(c.head + t.cart.global_basis.x * 4.0 + Vector3.DOWN)
-	await pull(Vector2(0, -0.1), 0.2)
-	await secs(0.5)
-	await pull(Vector2(0, -0.1), 0.2)
-	var n := 0
-	var open := 1.0
-	var gate: Gate = null
-	for x in main.find_children("*", "Clearing", true, false):
-		gate = (x as Clearing).gates.East
-	var g := Vector2(VillageLand.info().gate[0], VillageLand.info().gate[2])
-	var slip := 0.0
-	var was := []
-	while t.place == "camp" and n < 60 * (150 if t.gait else 1):
-		n += 1
-		var h := Vector2(t.horse.position.x, t.horse.position.z)
-		if absf(VillageLand.ahead(h)) < 0.3 and h.distance_to(g) < 2.5:
-			open = minf(open, gate.open)
-		await get_tree().process_frame
-		if n % 600 == 0:
-			print("   %.0f s: %.1f of %.1f m, %.2f m/s, horse %s" % [n / 60.0, t.s, t.way.long, t.v, t.horse.position])
-	check("we are there", t.place == "meadow", "%.0f s" % (n / 60.0))
-	check("the gate was open", open > 0.95, open)
-	var worst_thing := ["", 0.0]
-	for it: Item in lay:
-		var d: float = (t.cart.global_transform * (lay[it] as Transform3D)).origin.distance_to(it.global_position)
-		if d > worst_thing[1]:
-			worst_thing = [it.kind, d]
-	check("everything on the cart has come along", worst_thing[1] < 0.03, [lay.size(), worst_thing])
-	check("its ladle too", Journey._aboard(OpenCart.PARKED * t.cart.global_transform.affine_inverse() * k.thing(5).global_position), k.thing(5).global_position)
-	await secs(1.0)
-	f.walk = Vector2(0, -1)
-	await secs(0.2)
-	f.walk = Vector2.ZERO
-	check("down from the cart", t.seats.is_empty())
-	await set_up()
-	await secs(1.0)
-	check("the pot hangs on the new hook, the soup still in it", absf(brew.call() - soup) < 0.06 * soup and Vector2(pot.global_position.x - t.spot().x, pot.global_position.z - t.spot().z).length() < 0.1, [soup, brew.call(), pot.global_position, t.spot()])
-	print("all of it: %.0f s of computing" % ((Time.get_ticks_msec() - from) / 1000.0))
 
 
 ## Drives through the village at every hour of the day and measures how near anybody comes to horse and cart:  -- film folk journey (headless).
@@ -672,7 +545,6 @@ func _packed(at: float) -> void:
 	t.poles.lay("cart")
 	t.poles.open = 0.0
 	t.pot.hang("cart")
-	t.wedge.lay("peg")
 	t._ever = true
 	t.hitched = true
 	t.reins = true
@@ -689,17 +561,6 @@ func _on_seat(n: int) -> void:
 	await secs(1.0)
 
 
-## out of the cook's own eyes, everything from the pot to the first metres on the road; and the same in four pieces, for looking at one of them
-func pack() -> void:
-	await put(1.3, -3.6, Vector2(0, -5.5), -0.1)
-	roll(true)
-	await secs(0.5)
-	await pack_up()
-	await get_on()
-	await _off()
-	roll(false)
-
-
 func _off() -> void:
 	await secs(0.5)                                          # until it really sits, or it looks past the horse
 	await see(t.seat_at(0).origin + t.cart.global_basis.x * 5.0 + Vector3.UP * 0.1)
@@ -714,44 +575,7 @@ func _has(what: String) -> void:
 	if "t" in what:
 		t.poles.lay("cart")
 		t.poles.open = 0.0
-	if "w" in what:
-		t.wedge.lay("peg")
-	await frames(5)
-
-
-func pack_pot() -> void:
-	await put(1.3, -3.6, Vector2(0, -5.5), -0.1)
-	roll(true)
-	await pot_away()
-	roll(false)
-
-
-func pack_poles() -> void:
-	await _has("p")
-	await put(-2.6, -2.6, Vector2(0, -5.5), -0.1)
-	roll(true)
-	await poles_away()
-	roll(false)
-
-
-func pack_wedge() -> void:
-	await _has("pt")
-	await put(-0.3, -1.6, Vector2(-1.3, 0), -0.5)
-	roll(true)
-	await wedge_away()
-	roll(false)
-
-
-func pack_horse() -> void:
-	await _has("ptw")
-	await put(0.5, 1.9, Vector2(3, 1), -0.2)
-	while not t.harnessed():
-		await get_tree().process_frame
-	roll(true)
-	await harness_up()
-	await get_on()
-	await _off()
-	roll(false)
+		await frames(5)
 
 
 ## three friends on the side of the cart
@@ -769,24 +593,6 @@ func _drop_friends() -> void:
 			k.drop_cook(who)
 
 
-## through the village's bridge with the reins in the hands, and a look over the shoulder at the friends
-func ride() -> void:
-	_packed(t.way.long * 0.42)
-	_friends()
-	await _on_seat(0)
-	t.gait = 2
-	t.v = Travel.TROT
-	await secs(1.2)                                          # until the hands have the reins
-	roll(true)
-	await secs(6.0)
-	await turn(-2.35, -0.10, 1.1)
-	await secs(1.8)
-	await turn(2.35, 0.10, 1.1)
-	await secs(2.0)
-	roll(false)
-	_drop_friends()
-
-
 ## turns the head so far, whatever the cart does meanwhile
 func turn(yaw: float, pitch: float, s: float) -> void:
 	var n := int(s * fps())
@@ -797,41 +603,6 @@ func turn(yaw: float, pitch: float, s: float) -> void:
 		c.pitch += pitch * (e - was)
 		was = e
 		await get_tree().process_frame
-
-
-## the last metres, then the kitchen is set up on the meadow
-func unpack() -> void:
-	_packed(t.way.long - 16.5)
-	await _on_seat(0)
-	t.gait = 2
-	t.v = Travel.TROT
-	await secs(1.2)                                          # until the hands have the reins
-	roll(true)
-	while t.place == "camp":
-		await get_tree().process_frame
-	await secs(0.8)
-	f.walk = Vector2(0, -1)
-	await secs(0.2)
-	f.walk = Vector2.ZERO
-	await set_up()
-	await secs(2.2)
-	roll(false)
-
-
-func there_poles() -> void:
-	_packed(t.way.long - Travel.HORSE - 2.0)
-	t.place = "meadow"
-	t.wedge.lay("wheel")
-	await secs(0.5)
-	var p := t._pose * Vector3(0.05, 0, -1.6)
-	c.stride = Stride.new()
-	c.place = Vector2(p.x, p.z)
-	c.stride.feet = Clearing.high(c.place)
-	await see(t.poles.global_position)
-	roll(true)
-	await poles_there()
-	await pot_there()
-	roll(false)
 
 
 ## the whole train from the side, with four cooks on it

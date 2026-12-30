@@ -31,7 +31,7 @@ func fits_place(held: Item, _hit: Dictionary) -> bool:
 	var t := _travel()
 	if t == null:
 		return false
-	if held or f.other().held or f.cook.sits.is_valid() or not t.hitched or Travel.moving:
+	if held or f.other().held or f.cook.sits.is_valid() or not t.hitched or Travel.moving or not t.harness.pair():      # one horse: a_travel_harness.gd
 		return false
 	for n in 2 if t.harness.pair() else 1:
 		if t.train.reins or t.train.coil_of or not t.train.second_ready() or not t.train.tied if n else t.reins or t.coil_of:

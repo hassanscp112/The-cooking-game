@@ -31,6 +31,7 @@ const LOOKS := {brown = "res://assets/horse/horse.png", grey = "res://assets/hor
 
 var bones: HorseBones
 var pace := 1.25                                  # metres a second
+var brisk := 0.7                                  # how hard it stops, metres a second squared: more when somebody waits for it, then it turns quicker, too
 var ground := func(_p: Vector3) -> float: return 0.0
 var watch := Callable()                           # gives the place it looks at, or null
 var led := Callable()                             # something else says where it is while this is there: led(dt) sets position, yaw, speed and _turning. See travel/travel.gd
@@ -264,7 +265,7 @@ func _travel(dt: float) -> void:
 				arrived.emit()
 		else:
 			turn_to = wrapf(yaw_to(_flat(_ahead(0.35 + 0.65 * speed) - position)) - yaw, -PI, PI)
-			want = minf(pace, sqrt(2.0 * 0.7 * left) + 0.05) * clampf(1.6 - absf(turn_to), 0.12, 1.0)
+			want = minf(pace, sqrt(2.0 * brisk * left) + 0.05) * clampf(1.6 - absf(turn_to), 0.12, 1.0)
 	elif _end != INF:
 		turn_to = wrapf(_end - yaw, -PI, PI)
 		if absf(turn_to) < 0.02:
@@ -272,8 +273,8 @@ func _travel(dt: float) -> void:
 			_end = INF
 			turn_to = 0.0
 			arrived.emit()
-	speed = move_toward(speed, want, dt * (1.6 if want > speed else 2.4))
-	var most := lerpf(0.75, 1.15, _trot)
+	speed = move_toward(speed, want, dt * (0.9 + brisk if want > speed else 1.7 + brisk))
+	var most := lerpf(0.75, 1.15, _trot) * (0.3 + brisk)
 	_turning = move_toward(_turning, clampf(turn_to * 2.2, -most, most), dt * 3.0)
 	yaw = wrapf(yaw + _turning * dt, -PI, PI)
 	position += dir(yaw) * speed * dt
