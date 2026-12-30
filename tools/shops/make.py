@@ -15,6 +15,7 @@ import camp
 import foods
 import light
 import parts
+import room_gear
 import rooms
 from hand import Bag, fine
 from sdfkit import Glb
@@ -70,7 +71,7 @@ def make(name, quick, glb):
     b = rooms.ALL[name]()
     p, u, t, bl, s = b.all()
     raw = len(p)
-    p, u, bl, t, s = fine(p, u, bl, t, s, (.60 if quick else .34) if name != 'gear' else .55)
+    p, u, bl, t, s = fine(p, u, bl, t, s, (.60 if quick else .34) if name != 'gear' else .42)
     l = light.shine(p, u, t, bl, s, b.lamps, b.doors, 24 if quick else 128, 1 if quick else 3)
     k = t[:, 0] == GLOW
     day = k & (np.array([name == 'gear'] * len(k)) & (np.linalg.norm(p.max(1) - p.min(1), axis=1) > .3))
@@ -78,9 +79,9 @@ def make(name, quick, glb):
     l[day] = (0, .8, 0)                                       # the day behind the cracks of the barn
     if 'embers' in b.marks:
         e = b.marks['embers'][0]
-        k = (t[:, 0] == COAL) & (np.linalg.norm(p.mean(1) - e, axis=1) < .36)
+        k = (t[:, 0] == COAL) & (np.linalg.norm(p.mean(1) - e, axis=1) < getattr(b, 'bed', .36))
         r = np.random.default_rng(5)
-        l[k, :, 2] += .25 + 1.1 * np.clip(1 - np.hypot(p[k][..., 0] - e[0], p[k][..., 2] - e[2]) / .30, 0, 1) * r.uniform(.4, 1.3, (k.sum(), 1))
+        l[k, :, 2] += .25 + 1.1 * np.clip(1 - np.hypot(p[k][..., 0] - e[0], p[k][..., 2] - e[2]) / (getattr(b, 'bed', .36) * .84), 0, 1) * r.uniform(.4, 1.3, (k.sum(), 1))
     full = len(p)
     k = seen(p, b)
     v, uv, c, w, tri = corners(p[k], u[k], bl[k], t[k], s[k], l[k])
@@ -95,7 +96,7 @@ def make(name, quick, glb):
         glb.add('Water', V, np.zeros_like(V) + [0, 1, 0], UV, TR, glb.material('water'), colours=C, uv2=W)
     pieces = {'Plank': (parts.plank_part(), 'plank')}              # what turns or goes away once bought, but stands in the same light as all round it
     if name == 'gear':
-        pieces |= {'Pile_' + k: (parts.pile_of_bowls(n), 'pile_' + k) for k, n in (('bowls', 3), ('bowls_2', 4))}
+        pieces |= b.pieces | {'Pile_' + k: (parts.pile_of_bowls(n), 'pile_' + k) for k, n in (('bowls', 3), ('bowls_2', 4))}
     for called, (piece, where) in pieces.items():
         m = rooms.place(b.marks[where][0], np.radians(b.marks[where][1]))
         P, U, T, B, S = piece.all()
@@ -106,7 +107,7 @@ def make(name, quick, glb):
     print('%-8s %6d made, %6d for the light, %6d ever seen, %6d left, %6d corners, %.0f s' % (name, raw, full, can, len(tri), len(v), time.time() - t0), flush=True)
     return dict(marks={k: [[round(float(x), 4) for x in a], round(d, 2)] for k, (a, d) in b.marks.items()}, solid=within_reach(b), show=b.show, tops=b.tops,
                 lamps=[dict(at=[float(x) for x in q.at], power=float(q.power), kind=q.kind) for q in b.lamps],
-                inside=[2 * b.w, 2 * b.d], high=b.h['high'], ridge=b.h['ridge'])
+                inside=[2 * b.w, 2 * b.d], high=b.h['high'], ridge=b.h['ridge'], **getattr(b, 'extra', {}))
 
 
 def seen(p, b, seed=2):
@@ -121,8 +122,8 @@ def seen(p, b, seed=2):
     m = p.mean(1)
     dots = np.stack([m] + [m + (p[:, k] - m) * .86 for k in range(3)] + [(p[:, k] + p[:, (k + 1) % 3]) / 2 * .9 + m * .1 for k in range(3)], 1) + f[:, None] * .0015
     eyes = []
-    for x in np.arange(-b.w + .22, b.w - .2, .5):
-        for z in np.arange(-b.d + .22, b.d - .2, .5):
+    for x in np.arange(-b.w + .22, b.w - .2, getattr(b, 'eyes', .5)):
+        for z in np.arange(-b.d + .22, b.d - .2, getattr(b, 'eyes', .5)):
             for y in (.7, 1.25, 1.62, 2.0):
                 e = np.array([x, y, z]) + r.uniform(-.12, .12, 3) * [1, .4, 1]
                 inside = any((o[0] == 'box' and np.all(np.abs(e - o[1]) < np.array(o[2]) + .02)) or (o[0] == 'drum' and np.hypot(*(e - o[1])[[0, 2]]) < o[2] and abs(e[1] - o[1][1]) < o[3]) for o in b.solid)

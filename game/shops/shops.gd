@@ -77,6 +77,10 @@ func _build(plain: bool) -> void:
 		_brook(plain)
 	if kind == "gear":
 		_hang(plain)
+		paint.set_shader_parameter("gleam", 1.0)
+		var alive: Node3D = preload("res://village/gear/alive.gd").new()      # what answers when somebody walks in
+		alive.shop = self
+		add_child(alive)
 		for id: String in HANG:
 			_skin(self, _model("parts", "Mini_" + id), "Mini_" + id)
 			get_child(-1).transform = marks["mini_" + id].transform
@@ -239,11 +243,32 @@ func lower(id: String, k: float) -> void:
 	var go := clampf(k, 0.0, 1.0)
 	go = clampf(go - sin(go * TAU * 3.0) / (TAU * 3.0) * 0.9, 0.0, 1.0)
 	n.transform = from
+	_low[id] = go
 	if HANG[id].has("ties"):
 		n.position.y -= go * (from.origin.y - LANDING - deep)
 		n.rotate_object_local(Vector3.BACK, 0.02 * sin(k * TAU * 2.0) * sin(k * PI))
+		_leans(id, n)
 	for i: int in _tied[id]:
 		_ropes.set_instance_transform(i, _rope(id, i) if n.visible else Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3.ZERO))
+
+
+## it hangs from the beam, so somebody who comes close makes it sway: so far out to x and to z, radians. See village/gear/alive.gd
+func sways(id: String, out: Vector2) -> void:
+	_sway[id] = out
+	if _low.get(id, 0.0) == 0.0:                               # on its way down the keeper has it on the rope, lower() is called every step
+		lower(id, 0.0)
+
+
+var _sway := {}
+var _low := {}
+
+
+func _leans(id: String, n: Node3D) -> void:
+	var out: Vector2 = _sway.get(id, Vector2.ZERO) * (1.0 - _low[id])
+	if out != Vector2.ZERO:
+		var beam: Vector3 = _v(about.marks["beam_" + id][0])
+		var turn := Basis(Vector3.BACK, out.x) * Basis(Vector3.RIGHT, -out.y)
+		n.transform = Transform3D(turn, beam - turn * beam) * n.transform
 
 
 ## where rope number i of a station goes now: from its place on the beam to where it is tied
