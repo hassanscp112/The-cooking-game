@@ -114,8 +114,9 @@ def channel(p):
     # the water over the gardens
     h = at.HOUSES['butcher']
     w = h['inside'][0] / 2 + h['wall']
-    end, frm = at.outof(h['at'], h['turn'], [[-w + .1, -.325]])[0], np.array(at.L['trough']['from'])
-    y1 = h['high'] + 1.0
+    o = next(o for o in h['openings'] if o['kind'] == 'water' and o['side'] == 'left')
+    end, frm = at.outof(h['at'], h['turn'], [[-w + .1, (o['from'] + o['to']) / 2]])[0], np.array(at.L['trough']['from'])
+    y1 = h['high'] + o['low'] + .06
     y0 = y1 + .02 * np.hypot(*(frm - end))
     n = 6
     bars = []

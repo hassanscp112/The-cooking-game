@@ -1,5 +1,5 @@
 extends Node
-## One house of tools/art/village/one.py in the village, in place of the old one:
+## One house of tools/art/village/one_there.py in the village, in place of the old one:
 ##   xvfb-run godot ... res://village/tests/one.tscn -- HOUSE.glb OUT_DIR HOUR name:x,y,z,tx,ty,tz,fov ...      places in the frame of the house
 
 var see := PixelView.new()

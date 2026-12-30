@@ -149,7 +149,7 @@ def leaf(p, o, wide, high, side):
 
 def own():
     """what moves on the outside: the one sheep that has found the safest place in the village, on the butcher's roof. Its head is down in the grass or turned into its wool,
-    it is black like coal and has no face. one.py writes it to game/village/butcher/own.glb. Zero between its feet, it looks along +z"""
+    it is black like coal and has no face. one_there.py writes it to game/village/butcher/own.glb. Zero between its feet, it looks along +z"""
     b, q = Pile(), Pile()
     g = np.random.default_rng(4)
     m, n = 9, 11
