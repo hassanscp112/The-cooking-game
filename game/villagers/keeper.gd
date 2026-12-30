@@ -13,7 +13,7 @@ signal gave
 signal lowers(id: String, secs: float)    # now the station comes down, in PULLS even pulls: lower() of the shop goes along
 signal down(id: String)
 
-const ROOM := 5.5                          # who is farther away than this has left
+var room := 5.5                            # who is farther away than this has left. The shop says how large it is, see game/market/stall.gd
 const PULLS := 3                           # to let a station down on its rope,
 const PULLING := 1.7                       # which takes so many seconds
 const ARM := 0.97                          # of its whole length: nothing is farther
@@ -173,7 +173,7 @@ func _live() -> void:
 
 
 func _someone() -> bool:
-	_inside = _inside.filter(func(c: Variant) -> bool: return is_instance_valid(c) and (c as Cook).place.distance_to(Vector2(home.x, home.z)) < ROOM)
+	_inside = _inside.filter(func(c: Variant) -> bool: return is_instance_valid(c) and (c as Cook).place.distance_to(Vector2(home.x, home.z)) < room)
 	return not _inside.is_empty()
 
 

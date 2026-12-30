@@ -95,6 +95,12 @@ func walks() -> bool:
 	return false
 
 
+## True: whoever still walks when they press doesn't break it off. They stop for this moment and go on afterwards, so things can be taken in passing.
+## False, as for most: whoever walks away has let go
+func in_passing() -> bool:
+	return false
+
+
 ## what the left hand holds still while this runs: a thing, or null
 func help() -> Item:
 	return null

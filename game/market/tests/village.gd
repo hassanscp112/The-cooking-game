@@ -47,10 +47,10 @@ func _shops_are_open() -> void:
 	check("the butcher has a best place", (m.stalls.butcher as Stall)._cut != "", (m.stalls.butcher as Stall)._cut)
 
 
-## where in the shop a cook can stand so that a click means this. Nearest to the middle first
-func places(p: Vector3, on: Callable) -> Array:
+## From how many places in the shop a look at this point means it: [the good places, how many there are]. The nearest to the middle first
+func places(p: Vector3, on: Callable, rings := [0.75, 0.95, 1.4, 1.9]) -> Array:
 	var all := []
-	for ring: float in [0.75, 0.95, 1.15, 1.4]:
+	for ring: float in rings:
 		for i in 16:
 			var q := Vector2(p.x, p.z) + Vector2.from_angle(TAU * i / 16.0) * ring
 			if Clearing.room_for(q, Clearing.high(q), true).distance_to(q) > 0.03 or q.distance_to(s.centre) > s.wide:
@@ -67,46 +67,44 @@ func places(p: Vector3, on: Callable) -> Array:
 	return [good, all.size()]
 
 
-func grab_here(id: String) -> Item:
+func means_it(id: String) -> bool:
+	return f.job == "take" and f._job.get("_id") == id
+
+
+## press on it, from the middle one of all the places from where one can, and it is in the basket
+func grab_here(id: String) -> void:
 	var it := on_shelf(id)
 	if it == null:
 		check("%s lies there" % id, false, s.stock)
-		return null
+		return
 	var p := it.skin.global_transform * it.skin.mesh.get_aabb().get_center() if it.skin and it.skin.mesh else it.global_position
-	var w: Array = await places(p, func() -> bool: return f.over == it)
+	var w: Array = await places(p, means_it.bind(id))
 	ways[id] = "%d of %d" % [w[0].size(), w[1]]
-	if w[0].is_empty():
-		check("%s: a hand gets at it" % id, false, [p, w[1], f.over])
-		return null
-	await stand(w[0][0].x, w[0][0].y, p)
+	if w[0].size() < 3:
+		check("%s: a look at it is enough" % id, false, [p, w[1], f.job, f._job.get("_id") if f._job else ""])
+		if w[0].is_empty():
+			return
+	var q: Vector2 = w[0][w[0].size() / 2]
+	await stand(q.x, q.y, p)
+	var price: Variant = root_of("price_" + id)
+	if price != null and not Worth.ware(id).has("cut"):
+		await stand(q.x, q.y, price)
+		by_slate[id] = means_it(id)
+		await stand(q.x, q.y, p)
+	var had := s.carries(c).size()
+	var from := Engine.get_physics_frames()
 	await click()
-	await wait(0.6)
-	check("%s: in the hand" % id, f.hand().held == it, [f.hand().held, ways[id]])
-	return it
+	check("%s: in the basket" % id, await until(func() -> bool: return id in s.carries(c) and c.hands[0].held == null and c.hands[1].held == null, 2.5), [s.carries(c), had, c.hands[0].held, c.hands[1].held, ways[id], c.place.distance_to(q)])
+	longest = maxf(longest, (Engine.get_physics_frames() - from) / 60.0)
 
 
-func _tray_here() -> bool:
-	var p := s.table.spot_on() + Vector3.UP * 0.01
-	var w: Array = await places(p, func() -> bool: return f._hit and s.over_tray(f._hit.position))
-	if w[0].is_empty():
-		check("a hand gets at the tray", false, [p, w[1]])
-		return false
-	await stand(w[0][0].x, w[0][0].y, p)
-	await click()
-	await wait(0.9)
-	ways["tray"] = "%d of %d" % [w[0].size(), w[1]]
-	return true
+func root_of(n: String) -> Variant:
+	var at := s.root.find_child(n, true, false) as Node3D
+	return at.global_position if at else null
 
 
-func _purse_here() -> bool:
-	var p := s._pouch.global_position + Vector3.UP * 0.05
-	var w: Array = await places(p, func() -> bool: return f.job == "pay")
-	ways["purse"] = "%d of %d" % [w[0].size(), w[1]]
-	if w[0].is_empty():
-		check("a hand gets at the purse", false, [p, w[1], f.job])
-		return false
-	await stand(w[0][0].x, w[0][0].y, p)
-	return true
+var longest := 0.0
+var by_slate := {}
 
 
 func _buys(shop: String) -> void:
@@ -123,34 +121,74 @@ func _buys(shop: String) -> void:
 		if it and it.global_position.distance_to(s.wares[id].origin) > 0.01:
 			wrong.append(id)
 	check("right where it belongs", wrong.is_empty(), wrong)
-	for id: String in s.wares.keys():
+	# the basket by the door
+	var b: Array = m.lent().filter(func(t: Trug) -> bool: return t.worn == 0 and t.global_position.distance_to(s._basket.origin) < 0.4)
+	check("%s: a basket stands ready" % shop, b.size() == 1, s._basket)
+	if trug():
+		m.takes_back(trug())
+		await wait(0.2)
+	if b:
+		var t: Trug = b[0]
+		var p := t.global_position + Vector3.UP * 0.15
+		var w: Array = await places(p, func() -> bool: return f.job in ["wear", "trug", "take"] and f._hit and f._hit.collider == t)
+		ways.basket = "%d of %d" % [w[0].size(), w[1]]
+		check("one can reach it", w[0].size() > 0, [p, w[1], f.job])
+		if w[0]:
+			await stand(w[0][0].x, w[0][0].y, p)
+			await click()
+			await wait(1.2)
+		check("a press, and it is on the arm", trug() == t, [trug(), f.job, f.hand().held])
+	await wear()
+	# all of it, in rounds of as much as fits
+	var left := s.wares.keys()
+	var secs := []
+	for round in 4:
+		var got := []
+		for id: String in left:
+			var room: bool = trug().room(Market.kind_of(id)) or trug().things.any(func(o: Dictionary) -> bool: return Worth.WARES.has(o.kind) and m.has(o.kind))
+			if not room:
+				continue
+			await grab_here(id)
+			if id in s.carries(c):
+				got.append(id)
 		var had := e.coins
-		var it := await grab_here(id)
-		if it == null or not await _tray_here():
-			if f.hand().held:
-				k.vanish(f.hand().held)
-				await wait(0.1)
-			k.tidy()
-			await wait(0.4)
-			continue
-		check("%s: on the tray, and it costs %d" % [id, Market.price(id)], s.on_tray == [id], [s.on_tray, it.global_position - s.table.spot_on() if is_instance_valid(it) else null, f.hand().held])
-		if not await _purse_here():
-			if f.hand().held:
-				k.vanish(f.hand().held)
-			k.tidy()
-			await wait(0.4)
-			continue
-		await click()
-		var paid := await until(func() -> bool: return s.on_tray.is_empty() and s.inside == 0, 1.5 + Market.price(id) * 0.12)
-		await wait(0.8)
-		check("%s: paid, %d coins less" % [id, Market.price(id)], paid and e.coins == had - Market.price(id), [had, e.coins])
-		check("%s: it is yours" % id, m.has(id) or Worth.ware(id).has("cut"))
-		k.tidy()
-		await wait(0.3)
-	print("       a hand gets at them from so many places: ", ways)
+		var cost := Stall.worth(got)
+		await at_counter()
+		check("%s: at the counter the ring says %d coins" % [shop, cost], f.job == "pay" and (f._job as EasyJob).ring().word == "Buy for %d coins" % cost, [f.job, (f._job as EasyJob).ring() if f._job is EasyJob else {}])
+		secs.append(await buys(9.0))
+		check("%s: %d things paid with one hold" % [shop, got.size()], e.coins == had - cost and got.all(func(id: String) -> bool: return m.has(id) or Worth.ware(id).has("cut")), [had, e.coins, cost, s.on_tray])
+		check("%s: the basket is back on the arm" % shop, await until(func() -> bool: return trug() != null, 1.0))
+		left = left.filter(func(id: String) -> bool: return id not in got)
+		for h in c.hands:
+			if h.held:
+				k.vanish(h.held)
+		await wait(0.4)
+		if left.is_empty():
+			break
+	check("%s: all of it is yours" % shop, left.is_empty(), left)
+	print("       from so many places a look is enough: ", ways)
+	print("       at the slate too: %d of %d %s" % [by_slate.values().count(true), by_slate.size(), by_slate.keys().filter(func(id: String) -> bool: return not by_slate[id])])
+	print("       paying took ", secs.map(func(x: float) -> String: return "%.1f s" % x), ", the longest reach %.1f s" % longest)
+	w_counter()
+	if shop == "gear":
+		var down := []
+		await until(func() -> bool:
+			for id: String in ["tea", "manqal", "mortar", "pan", "flour_table"]:
+				if id not in down and hangs(id) == [false, true]:
+					down.append(id)
+					print("       %.1f s: %s is down" % [Engine.get_physics_frames() / 60.0, id])
+			return down.size() == 5, 25.0)
 	for id: String in ["tea", "manqal", "mortar", "pan", "flour_table"] if shop == "gear" else []:
 		check("%s is gone from its rope and stands on the carved camp" % id, hangs(id) == [false, true], hangs(id))
 	ways = {}
+	by_slate = {}
+	longest = 0.0
+
+
+## what one sees of it: where bell and basket have come to stand
+func w_counter() -> void:
+	var inv := s.root.global_transform.affine_inverse()
+	print("       one stands at %s, the basket at %s, the bell at %s" % [inv * Vector3(s.before().x, s._mid.y, s.before().y), inv * s._basket.origin, inv * s._bell.global_position if s._bell else null])
 
 
 func _new_cart() -> void:

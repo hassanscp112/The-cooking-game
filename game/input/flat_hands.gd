@@ -477,7 +477,7 @@ func _turn(dt: float) -> void:
 	if hop and not working():
 		c.stride.jump()
 	hop = false
-	if working() and walk.length() > 0.5 and _t > 0.15:        # you walk away: nothing holds you
+	if working() and walk.length() > 0.5 and _t > 0.15 and not (state == WORK and _job.in_passing()):        # you walk away: nothing holds you
 		_off = true
 	var step := walk if not working() and c._sits <= 0.0 else Vector2.ZERO
 	var spot: Variant = _job.stands() if state == WORK and _job and not c.sits.is_valid() else null
