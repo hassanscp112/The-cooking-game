@@ -1,0 +1,3 @@
+# Built from the scans in 20 to 60 s: tools/art/lands/see.sh build salt. Like the other built lands it stays out of git (game/lands/README.md).
+*
+!.gitignore
