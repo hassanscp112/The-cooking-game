@@ -167,7 +167,7 @@ func press(wait := 4.0) -> void:
 
 
 func how() -> Array:
-	return [f.state, f.hand().held.kind if f.hand().held else "", f.other().held.kind if f.other().held else "", f._job.title() if f._job else "", poles_(), t.pot.where, t.shaft, t.hitched, t.reins, c.place]
+	return [f.state, job_(), f.hand().held.kind if f.hand().held else "", f.other().held.kind if f.other().held else "", f._job.title() if f._job else "", poles_(), t.pot.where, t.shaft, t.hitched, t.reins, c.place]
 
 
 func poles_() -> Array:
@@ -204,7 +204,7 @@ func holds_on(done_: Callable, most := 9.0) -> float:
 		await get_tree().process_frame
 		_minds(was)
 		if OS.has_environment("TRACE") and n % 6 == 0:
-			print("   %.1f s %s do %s here %.2f part %.2f at %s of %s pot %s poles %s" % [n / fps(), f._job.get_script().resource_path.get_file() if f._job else "", f._job.get("_do") if f._job else null, f._job.get("_here") if f._job else 0.0, f._job.part() if f._job is EasyJob else -1.0, c.place, f._job.spot() if f._job is EasyJob else null, t.pot.where, poles_()])
+			print("   %.1f s %s do %s here %.2f part %.2f at %s of %s pot %s poles %s" % [n / fps(), f._job.get_script().resource_path.get_file() if f._job else "", f._job.get("_do") if f._job else null, f._job.get("_here") if f._job is EasyJob else 0.0, f._job.part() if f._job is EasyJob else -1.0, c.place, f._job.spot() if f._job is EasyJob else null, t.pot.where, poles_()])
 	var there: bool = done_.call()
 	f.grip = false
 	await frames(2)

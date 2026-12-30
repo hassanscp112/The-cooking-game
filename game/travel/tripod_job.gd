@@ -127,6 +127,10 @@ func _step(to: int) -> void:
 	_st = 0.0
 	_here = 0.0
 	_aimed = false
+	_faced = false
+
+
+var _faced := false              # you have turned to it
 
 
 ## let go too soon: what one carries is set down here
@@ -205,6 +209,10 @@ func lost() -> bool:
 func works(dt: float) -> void:
 	var t_ := _travel()
 	_here += dt
+	if _do == TAKE and not _faced:
+		_faced = faces_it()
+		_here = 0.0
+		return
 	match _do:
 		GO:
 			if _it and _can(t_, _it):
@@ -222,7 +230,7 @@ func works(dt: float) -> void:
 						t_.act("open", [_legs_])
 				if _legs_ <= 0.0 and t_.poles.open < 0.02:      # its poles are in the hands already
 					_takes_it()
-			elif _here > 0.14 and _hands_there() or _here > 0.6:
+			elif _here > 0.14 and _hands_there() or _here > 1.2:
 				_takes_it()
 		BRING:
 			var to := _over(t_)
@@ -376,6 +384,8 @@ func holds(h: Hand) -> Variant:
 	if _do == OPEN or _do == TAKE and _it == t_.poles and t_.poles.where == "stand":
 		var p := on_leg(t_.poles, f.cook, h.side)
 		return h.clasp(p[0], p[1], 0.05)
+	if _do == TAKE and not _faced:
+		return null
 	if _do == TAKE:
 		h.push = 0.0
 		h.mood = "reach"
@@ -389,7 +399,7 @@ func holds(h: Hand) -> Variant:
 func _hand(h: Hand) -> Transform3D:
 	if on and _gone < 0.22 and _do == GO:                      # first it stays where the thing is, then it goes along with you
 		var from: Transform3D = _was[h.number]
-		return lets_go(h, from.interpolate_with(f.cook.global_frame() * (_from[h.number] as Transform3D), smoothstep(0.03, 0.20, _gone)), _gone, _way)
+		return lets_go(h, from.interpolate_with(f.cook.global_frame() * (_from[h.number] as Transform3D), smoothstep(0.02, 0.15, _gone)), _gone, _way)
 	return super(h)
 
 
@@ -497,9 +507,15 @@ func eyes_low() -> float:
 	return 0.0 if _it == null else 0.45 if _here_or_there() == "" else 0.22 if _it is Hung and _here_or_there() == "cart" else 0.0
 
 
-## (it is set down where you are)
+## (it is set down where you are. And your eyes stay with the hands until these have let go, or you would drag them round with you)
 func looks() -> Vector3:
-	return _goal * _it.shapes_middle() if _do == DOWN else super()
+	if _do == GO and _gone < 0.13 and on:
+		return _seen
+	_seen = _goal * _it.shapes_middle() if _do == DOWN else super()
+	return _seen
+
+
+var _seen := Vector3.ZERO
 
 
 func near() -> float:

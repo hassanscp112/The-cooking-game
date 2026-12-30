@@ -54,8 +54,11 @@ func trip() -> void:
 
 func sets_up_() -> void:
 	check("there is a place for the tripod", t._free_place().is_finite(), [t._free_place(), t._pose.affine_inverse() * t.spot()])
-	await see(t.poles.global_transform * Vector3(0, 1.1, 0))
-	var secs_ := await hold(t.poles.global_transform * Vector3(0, 1.1, 0), func() -> bool: return t.stands() and t.pot.where == "chain")
+	print("cook ", c.place, " cart ", t._pose.origin, " way ", t._pose.basis.x, " poles ", t.poles.global_position)
+	var at_ := t.poles.global_transform * Vector3(0, 1.1, 0) if t.home() else t.spot() + Vector3.UP
+	if not t.home():
+		check("and one sees its outline", (t._outlines[["poles", "stand"]] as Node3D).visible, t.packing)
+	var secs_ := await hold(at_, func() -> bool: return t.stands() and t.pot.where == "chain")
 	check("tripod and pot stand in one hold", secs_ > 0.0 and secs_ < 9.0, [snappedf(secs_, 0.1), how()])
 	check("and nothing jumped", fastest.values().all(func(v: Array) -> bool: return v[0] < 9.0), fastest)
 	await secs(1.0)

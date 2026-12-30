@@ -587,13 +587,13 @@ func shows(it: Item, where: String) -> void:
 	_shown[["poles" if it == poles else "pot", where]] = Engine.get_process_frames()
 
 
-## The poles have an outline over the first fire already, before anybody takes them
+## The poles have an outline over the first fire already, before anybody takes them, and wherever the cart has stopped and somebody got off
 func _outline() -> void:
 	_glass.set_shader_parameter("want", 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.005))
 	for key: Array in _outlines:
 		var m: MeshInstance3D = _outlines[key]
 		var it: Item = poles if key[0] == "poles" else pot
-		var first: bool = key == ["poles", "stand"] and not _ever and it.where == "" and home()
+		var first: bool = key == ["poles", "stand"] and (not _ever and it.where == "" and home() or it.where == "cart" and not packing and not home() and not moving and gait == 0 and not seats.values().has(0))
 		m.visible = it.where != key[1] and (first and stands_here() or Engine.get_process_frames() - int(_shown.get(key, -9)) < 3)
 		if not m.visible:
 			continue
@@ -689,6 +689,7 @@ func _process(dt: float) -> void:
 		_fresh = false
 	elif way:
 		_drive(dt)
+		packing = packing and not moving                        # on the road: what comes next is setting up
 	_mind_way()
 	_mind_horse(dt)
 	_mind_shafts(dt)
@@ -1061,24 +1062,39 @@ func spot() -> Vector3:
 	return Vector3(p.x, Clearing.high(p), p.y)
 
 
-## The nearest good place for the tripod, with the cart where it is now: at the cooks' side of it, or else behind it or at the other side. INF: there is none
+## The best place for the tripod, with the cart where it is now: at the cooks' side of it as in the camp, or a bit further along, or behind it, and only when all
+## that is full at the other side. INF: there is none
 func _free_place() -> Vector2:
 	if moving or _free_for == s:
 		return _free_at
 	_free_for = s
 	_free_at = Vector2.INF
 	_around()
-	for z: float in [APART.z, -4.6, -3.9, -6.4]:
-		for x: float in [0.0, -1.2, 1.2, -2.4, 2.4, -3.6]:
-			for side: float in [1.0, -1.0]:
-				var q3 := _pose * Vector3(x, 0, z * side)
-				var q := Vector2(q3.x, q3.z)
-				if coach.room(q) + Coachman.LOW > 1.75 and _level(q) and (not _free_at.is_finite() or side > 0.0):
-					if side > 0.0:
-						_free_at = q
-						return q
-					_free_at = q
+	for p in _places():
+		var q3 := _pose * Vector3(p.x, 0, p.y)
+		var q := Vector2(q3.x, q3.z)
+		if coach.room(q) + Coachman.LOW > 1.75 and _level(q):
+			_free_at = q
+			break
 	return _free_at
+
+
+static var _tries: Array[Vector2] = []
+
+
+## where it is looked for, seen from the cart, the best first: the less one has to run with poles and pot the better
+static func _places() -> Array[Vector2]:
+	if _tries.is_empty():
+		for i in range(-13, 8):
+			for k in range(-13, 14):
+				var p := Vector2(i, k) * 0.5
+				if absf(p.y) < 3.7 and (p.x > -4.4 or absf(p.y) > 2.0):      # there is the cart, and the way past it
+					continue
+				_tries.append(p)
+		var cost := func(p: Vector2) -> float:
+			return p.distance_to(Vector2(0.4, -2.2)) + p.distance_to(Vector2(-3.0, 0)) + (3.5 if p.y > 0.5 else 0.0) + 0.9 * p.distance_to(Vector2(APART.x, APART.z))
+		_tries.sort_custom(func(a: Vector2, b: Vector2) -> bool: return cost.call(a) < cost.call(b))
+	return _tries
 
 
 func _level(q: Vector2) -> bool:

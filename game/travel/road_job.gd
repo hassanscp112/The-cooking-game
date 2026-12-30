@@ -60,6 +60,12 @@ func low() -> float:
 
 # ------------------------------------------------------------ the hands
 
+## you have turned to it: before that no hand goes there, or it would be flung round with you
+func faces_it() -> bool:
+	var to := flat(eyes()) - f.cook.place
+	return to.length() < 0.15 or absf(to.angle_to(-flat(f.cook.facing().z))) < 0.5
+
+
 var _away := {}                  # hand -> how far it still is from where it should be, metres
 
 
