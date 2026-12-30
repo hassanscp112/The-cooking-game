@@ -159,6 +159,11 @@ func longer() -> float:
 	return 6.6 if two() and hooked else 0.0
 
 
+## the line goes another way than it did
+func changed() -> void:
+	_land.clear()
+
+
 func has(n: Node3D) -> bool:
 	return two() and (n == cart().cart or n == horse())
 

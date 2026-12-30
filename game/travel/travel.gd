@@ -1,24 +1,25 @@
 class_name Travel
 extends Acts
-## The open cart goes from one camping place to the next: packed by hand, pulled by the horse, ridden by the cooks, unpacked by hand. A piece of the
+## The open cart: packed by the cooks, pulled by the horse, and driven by whoever sits on the bench, wherever they like. A piece of the
 ## kitchen, see part.gd. It belongs to the journey: while `Journey.on` is false it does nothing at all. The cart is the journey's own (journey/open_cart.gd)
 ## and moves with everything on it through Journey.carry(). At home in the camp all is as if this part were not there.
 ##
-## The host drives: it keeps one number, how far along its way (way.gd) the cart is, and tells it. Where the cart, its wheels, the horse and whoever
-## sits on it are comes out of that number, the same for everyone. The food cart that comes later is hooked on behind it, and the second horse goes beside
-## the first: all of that is in train.gd (`train`), which does nothing as long as there is only one cart.
+## The walking keys steer it while somebody sits on the bench: forward, a brake and back in its own track, left and right, and the sprinting key for a gallop
+## (Hassan, 2026-12-30: "horse riding must be WASD, not auto drive horses, it will be an exploration game after all"). Without a key it comes to a stand.
+## The driver's own machine draws the line the horses walk (coachman.gd, way.gd) and tells the others its last piece and one number, how far along it the cart
+## is. Where the cart, its wheels, the horse and whoever sits on it are comes out of that, the same for everyone. The food cart that comes later is hooked on
+## behind it, and the second horse goes beside the first: all of that is in train.gd (`train`), which does nothing as long as there is only one cart.
 ##   Travel.moving            true while it rolls
-##   arrived(place)           it stands at another place
 
-signal arrived(place: String)
-
-const WALK := 1.35               # metres a second, one flick of the reins
-const TROT := 2.75               # and two
-const PUSH := 0.80               # how fast it gets faster at most, and slower
-const STOP := 1.5
-const EAGER := 2.4               # and how quickly it makes up its mind: nothing starts or stops with a jolt
+const TROT := 4.8                # metres a second: faster than one runs,
+const GALLOP := 8.6
+const TURNS := 1.5               # only left or right is held: in a tight bend, slowly
+const BACKS := 1.5               # and back
+const PUSH := 2.3                # how fast it gets faster at most,
+const STOP := 2.4                # slower when nobody holds a key,
+const BRAKE := 4.6               # and when they pull the reins
+const EAGER := 4.0               # and how quickly it makes up its mind: nothing starts or stops with a jolt
 const HORSE := OpenCart.HALF.x + 2.45              # its middle is so far before the cart's
-const CLEAR := 2.0               # and it needs so much of the way before that again
 const START := 2.6               # the cart's middle on its way in the beginning: there it stands as a kitchen
 const TELL := 0.12               # seconds between two pieces of news
 const APART := Vector3(0, 0, -5.50 - OpenCart.EDGE + OpenCart.HALF.y)     # where the tripod stands, seen from the cart: as in the camp
@@ -52,11 +53,13 @@ var wedge: TravelWedge
 var pot: Hung
 var horse: Horse
 var way: TravelWay               # null: there is nowhere to go yet
-var place := "camp"
+var place: String:                # "camp" while it stands in its place there, or "road"
+	get: return "camp" if home() else "road"
+var coach := Coachman.new()
 var s := START                   # how far the cart is, metres
 var v := 0.0
 var _push := 0.0                 # how fast v changes now
-var gait := 0                    # 0 it stands, 1 walks, 2 trots
+var gait := 0                    # what the driver wants: 0 to stand, 1 to go, 2 to gallop, -1 to go back
 var shaft := 0.0                 # how far somebody has lifted the shafts to the horse, 1: up there
 var hitched := false             # the horse is in its harness
 var reins := false               # and the reins lie on the bench, or a driver has them
@@ -91,6 +94,8 @@ var _blocks: Array[Vector3] = []
 var _held_by := 0                # who had the reins a frame ago
 var _still := false
 var _wait := 0.0
+var _stood := 0.0                # so many seconds already it stands
+var _steers := 0.0               # where the driver holds the reins, -1 left, 1 right
 var _land := {}                  # how high it is under the wheels, every GRAIN metres of the way
 var _clank := 0.0
 var _flick := 0.0
@@ -162,8 +167,8 @@ func _find_way() -> void:
 	_from = journey.stand
 	_land.clear()
 	way = null
-	if VillageLand.there():
-		way = TravelWay.to_the_meadow() if _from == Transform3D.IDENTITY else TravelWay.from_the_store(base().origin)
+	var at := base()
+	way = TravelWay.straight(Vector2(at.origin.x, at.origin.z), Vector2(at.basis.x.x, at.basis.x.z), START, HORSE + 3.0, START)
 
 
 ## Its place in the camp has changed: the way begins there now
@@ -247,9 +252,10 @@ var _hooks: Array[Node3D] = []
 
 ## everything as it is in a camp nobody has left yet
 func _begin() -> void:
-	place = "camp"
 	s = START
 	v = 0.0
+	if way:
+		_find_way()
 	gait = 0
 	shaft = 0.0
 	hitched = false
@@ -335,7 +341,7 @@ func _undress() -> void:
 
 ## is the cart where it is a kitchen?
 func home() -> bool:
-	return place == "camp" and s <= START + 0.0005
+	return way == null or s <= START + 0.0005
 
 
 ## the tripod stands, open
@@ -653,7 +659,7 @@ func _tables(back: bool) -> void:
 # ------------------------------------------------------------ driving
 
 func ready_to_go() -> bool:
-	return way != null and loaded() and hitched and reins and ready_for_it() and place == "camp" and train.ready_to_go()
+	return way != null and hitched and reins and ready_for_it() and train.ready_to_go()
 
 
 func driver() -> int:
@@ -692,66 +698,172 @@ func _process(dt: float) -> void:
 	_stand_in_the_way()
 
 
+## Whose machine moves it: the driver's, and the host's while nobody drives
+func _leads() -> bool:
+	var who := driver()
+	return who == kitchen.me() or who == 0 and kitchen.host()
+
+
 func _drive(dt: float) -> void:
-	var end := minf(way.long - HORSE - CLEAR, train.holds())
-	var want: float = [0.0, WALK, TROT][gait]
-	if gait > 0:
-		want = minf(want, sqrt(2.0 * 0.55 * maxf(0.0, end - s)) + 0.04)
-	if kitchen.host():
-		if gait > 0 and seats.is_empty():                       # nobody is on it: it waits for you
-			act("rein", [0])
-		elif gait == 2 and driver() == 0:
-			act("rein", [1])
-		if gait > 0 and _someone_ahead() and _wait < 6.0:
-			want = 0.0
-			_wait += dt
-		else:
-			_wait = maxf(0.0, _wait - dt * 0.5)
-	elif _still:                                              # the host's horse waits for somebody
+	if not _leads():
+		_goes_along(dt)
+		return
+	var c := kitchen.my_cook()
+	var keys := Vector2.ZERO
+	var fast := false
+	if driver() == kitchen.me() and kitchen.flat and _come.get(driver(), {t = 0.0}).t > DOWN * 0.9 and ready_to_go():
+		keys = kitchen.flat.walk
+		fast = kitchen.flat.sprint
+	_stood = _stood + dt if absf(v) < 0.03 else 0.0
+	var to := 0
+	var want := 0.0
+	if keys.y < -0.3:
+		to = 2 if fast else 1
+		want = GALLOP if fast else TROT * minf(1.0, -keys.y * 1.1)
+	elif keys.y > 0.3:
+		if v < 0.03 and (_stood > 0.18 or v < 0.0):
+			to = -1
+			want = -BACKS
+	elif absf(keys.x) > 0.3:
+		to = 1
+		want = TURNS
+	_steers = lerpf(_steers, keys.x, 1.0 - exp(-9.0 * dt))
+	if to != gait:
+		act("rein", [to])
+	if want > 0.0 and _someone_ahead() and _wait < 6.0:       # it waits until they are out of its way
 		want = 0.0
+		_wait += dt
+	else:
+		_wait = maxf(0.0, _wait - dt * 0.5)
+	var brake := STOP
+	if want > 0.0:
+		_around()
+		if v >= 0.0:
+			if coach.take(way, s + HORSE):
+				_changed()
+			var most := coach.steer(keys.x, v, dt)
+			if most < want:
+				want = most
+				brake = Coachman.BRAKES * 1.4
+	elif keys.y > 0.3:
+		brake = BRAKE
+	elif v > 0.0:                                             # it rolls out, and can still be steered
+		if coach.take(way, s + HORSE):
+			_changed()
+		coach.steer(keys.x, v, dt)
+	var was := v
 	_push += ((want - v) * EAGER * EAGER - 2.0 * EAGER * _push) * minf(dt, 0.05)
-	_push = clampf(_push, -STOP, PUSH)
-	v = maxf(0.0, v + _push * dt)
-	if want == 0.0 and v < 0.02 or s >= end:
+	_push = clampf(_push, -brake, PUSH if want >= 0.0 else 1.2)
+	v += _push * dt
+	if was * v < 0.0 or want == 0.0 and absf(v) < 0.02:       # it stands before it goes the other way
 		v = 0.0
 		_push = 0.0
-	s = minf(s + v * dt, end)
-	if not kitchen.host():
-		var e := _off * (1.0 - exp(-3.0 * dt))
-		s += e
-		_off -= e
-	moving = v > 0.02
-	if not moving and gait == 0 and s > end - 0.12:            # at its goal everybody has it in the very same place, whatever the last word from the host was
-		s = move_toward(s, end, 0.10 * dt)
-		_off = 0.0
-	if kitchen.host():
-		if place == "camp" and s > end - 0.05:
-			if train.holds() == INF:
-				act("arrive", ["meadow"])
-			elif gait > 0:                                        # it stands where the food cart can be pulled to it
-				act("rein", [0])
-		_told += dt
-		if _told > TELL and kitchen.linked() and multiplayer.get_peers() and (moving or gait > 0):
+	if v > 0.0:
+		coach.grow(v * dt)
+	s += v * dt
+	if v < 0.0 and s <= _first():                             # further back it has never been
+		s = _first()
+		v = 0.0
+		_push = 0.0
+	moving = absf(v) > 0.02
+	_told += dt
+	if kitchen.linked() and multiplayer.get_peers():
+		if moving and _told > TELL:
 			_told = 0.0
-			_where.rpc(s, v, _wait > 0.0 and want == 0.0)
+			var last := way.tell(coach.l - 11.0)
+			_where.rpc(s, v, last[0], last[1])
+		elif not moving and was != 0.0:                          # it stands: here, for everybody
+			var last := way.tell(coach.l - 30.0)
+			_stands.rpc(s, last[0], last[1])
 
 
-@rpc("authority", "unreliable_ordered")
-func _where(far: float, fast: float, waits: bool) -> void:
-	if cart == null:
+## so far back it can go: its place in the camp, or the oldest piece of its track that is still known
+func _first() -> float:
+	return START if way.base <= 0.001 else way.base + 4.0 + train.longer()
+
+
+## on every other machine it goes where the driver's news say, softly
+func _goes_along(dt: float) -> void:
+	s += v * dt
+	var e := _off * (1.0 - exp(-6.0 * dt))
+	s += e
+	_off -= e
+	moving = absf(v) > 0.02
+	if not moving:
+		v = 0.0
+
+
+@rpc("any_peer", "unreliable_ordered")
+func _where(far: float, fast: float, first: int, points: PackedVector2Array) -> void:
+	if cart == null or way == null or multiplayer.get_remote_sender_id() != driver() or not is_finite(far) or not is_finite(fast):
 		return
-	_off = far + fast * 0.05 - s
-	_still = waits
-	if absf(_off) > 4.0:
+	match way.hear(first, points):
+		0:                                                      # a piece of it was lost
+			_ask_way.rpc_id(driver())
+			return
+		2:
+			_changed()
+	_heard(far + fast * 0.05, fast)
+
+
+@rpc("any_peer", "reliable")
+func _stands(far: float, first: int, points: PackedVector2Array) -> void:
+	if cart == null or way == null or not is_finite(far) or not multiplayer.get_remote_sender_id() in [driver(), 1]:
+		return
+	if way.hear(first, points) == 0:
+		_ask_way.rpc_id(multiplayer.get_remote_sender_id())
+		return
+	_changed()
+	_heard(far, 0.0)
+
+
+@rpc("any_peer", "reliable")
+func _ask_way() -> void:
+	if cart and way:
+		_whole_way.rpc_id(multiplayer.get_remote_sender_id(), s, v, way.base, way.line)
+
+
+@rpc("any_peer", "reliable")
+func _whole_way(far: float, fast: float, from: float, points: PackedVector2Array) -> void:
+	if cart == null or way == null or points.size() < 2 or not is_finite(far):
+		return
+	way.base = from
+	way.line = points
+	_changed()
+	_heard(far, fast)
+
+
+func _heard(far: float, fast: float) -> void:
+	_off = far - s
+	v = fast
+	if absf(_off) > 6.0:
 		s = far
-		v = fast
 		_off = 0.0
+
+
+## The line goes another way than it did: what was looked up about the land there is wrong
+func _changed() -> void:
+	_land.clear()
+	train.changed()
+
+
+## What stands around and isn't of the land: stations, crates, and whatever else a cook can't walk through
+func _around() -> void:
+	coach.others.clear()
+	var from := coach.p if coach.way == way else way.at(s + HORSE)
+	for b in kitchen.blocks:
+		if not b in _blocks and not b in train._blocks and from.distance_squared_to(Vector2(b.x, b.y)) < 200.0:
+			coach.others.append(b)
+	coach.tables.clear()
+	for t in kitchen.tables:
+		if from.distance_squared_to(t.at) < 200.0:
+			coach.tables.append(t)
 
 
 ## Is somebody at `q` where horses and carts are or will be in the next few seconds?
 func _in_its_way(q: Vector2) -> bool:
 	var from := s - OpenCart.HALF.x - 1.1 - train.longer()
-	var to := s + HORSE + 1.7 + v * 3.0
+	var to := s + HORSE + 1.7 + clampf(v * 2.5, 0.0, 11.0)
 	var wide := _strip()
 	while from < to:
 		if q.distance_squared_to(way.at(from)) < wide * wide:
@@ -809,7 +921,7 @@ func _steps_off(who: Neighbour) -> float:
 
 
 func _comes_near(who: Neighbour) -> bool:
-	return way != null and not home() and place == "camp" and who.spot.distance_squared_to(_pose.origin) < 400.0
+	return way != null and not home() and who.spot.distance_squared_to(_pose.origin) < 400.0
 
 
 ## a cook on foot, a traveler or a child right before the horses
@@ -833,30 +945,20 @@ func _someone_ahead() -> bool:
 		return far > 0.6 and far < 2.2 + v * 0.8 and absf(beside) < half)
 
 
-func _do_arrive(_who: int, where: String) -> void:
-	place = where
-	gait = 0
-	v = 0.0
-	moving = false
-	if horse:
-		horse.shake()
-	Sfx.play("snort", cart.global_position + cart.global_basis.x * HORSE + Vector3.UP * 1.4, 0.7)
-	arrived.emit(where)
-
-
 func _may_rein(who: int, to: int) -> bool:
-	return to >= 0 and to <= 2 and seats.get(who, -1) == 0 and (to == 0 or ready_to_go())
+	return to >= -1 and to <= 2 and seats.get(who, -1) == 0 and (to == 0 or ready_to_go())
 
 
+## the driver wants something else of them now, see `gait`
 func _do_rein(who: int, to: int) -> void:
-	if to > gait:
+	if to > gait and to > 0:
 		_flick = 1.0
 		harness.flick = 0.0
-		Sfx.play("snap", _pose * Vector3(BENCH_X + 0.3, 1.2, 0), 0.5, 0.8)
-		if horse and to == 1:
+		Sfx.play("snap", _pose * Vector3(BENCH_X + 0.3, 1.2, 0), 0.5 if to == 1 else 0.8, 0.8)
+		if horse and to == 1 and absf(v) < 0.5:
 			horse.nod()
-	elif to < gait and who:
-		Sfx.play("leather", _pose * Vector3(BENCH_X, 1.1, 0), 0.6)
+	elif to < gait and who and absf(v) > 0.5:
+		Sfx.play("leather", _pose * Vector3(BENCH_X, 1.1, 0), 0.4)
 	gait = to
 
 
@@ -958,13 +1060,14 @@ func _ground(far: float) -> PackedFloat32Array:
 	var out := PackedFloat32Array([0, 0, 0, 0])
 	var all := 0.0
 	var mid := roundi(far / GRAIN)
-	for i in range(mid - SOFT, mid + SOFT + 1):
+	var soft := roundi(lerpf(SOFT, SOFT * 2.3, smoothstep(2.5, GALLOP, absf(v))))
+	for i in range(mid - soft, mid + soft + 1):
 		if not _land.has(i):
 			var a := way.at(i * GRAIN + OpenCart.AXLES)
 			var b := way.at(i * GRAIN - OpenCart.AXLES)
 			var side := (a - b).normalized().orthogonal() * -0.74
 			_land[i] = [a - side, a + side, b - side, b + side].map(func(p: Vector2) -> float: return Clearing.high(p))
-		var u := (i * GRAIN - far) / (SOFT * GRAIN)
+		var u := (i * GRAIN - far) / (soft * GRAIN)
 		var w := pow(maxf(0.0, 1.0 - u * u), 2.0)
 		all += w
 		for n in 4:
@@ -1069,11 +1172,11 @@ func _block(p: Vector3, r: float) -> void:
 
 func _sounds(dt: float) -> void:
 	_flick = maxf(0.0, _flick - dt * 2.2)
-	if v < 0.05:
+	if absf(v) < 0.05:
 		return
-	var much := v / TROT
+	var much := minf(1.3, absf(v) / TROT)
 	Sfx.hold("travel_wheels", "barrow_roll", _pose.origin + Vector3.UP * 0.2, 0.35 + 0.55 * much, 2.4)
-	_clank -= dt * v
+	_clank -= dt * absf(v) * 0.6
 	if _clank < 0.0:                                         # something on it always knocks a little
 		_clank = randf_range(1.8, 5.0)
 		_knock += Vector2(randf_range(-0.05, 0.05), randf_range(-0.09, 0.09)) * (0.4 + much)
@@ -1158,6 +1261,7 @@ func _do_hop(who: int) -> void:
 		return
 	c.sits = Callable()
 	c.gets_out = Callable()
+	c.steers = false
 	c.lap = Callable()
 	c.on_log = {}
 	if c.local:                                                # down beside it, and the eyes come from where they are
@@ -1215,6 +1319,7 @@ func _look_after(dt: float) -> void:
 				act("hop", [])
 			continue
 		c.lap = rein_place if seats[who] == 0 and reins else Callable()
+		c.steers = seats[who] == 0 and (ready_to_go() or absf(v) > 0.02)
 		_under(c, who)
 		var n: Dictionary = _come[who]
 		n.t += dt
@@ -1243,6 +1348,7 @@ func _everybody_down() -> void:
 		if is_instance_valid(c) and _mine(c):
 			c.sits = Callable()
 			c.gets_out = Callable()
+			c.steers = false
 			c.lap = Callable()
 			c.on_log = {}
 	seats.clear()
@@ -1261,7 +1367,7 @@ func _exit_tree() -> void:
 func pack() -> Dictionary:
 	if cart == null:
 		return {}
-	return {train = train.pack(), seats = seats.duplicate(), s = s, v = v, gait = gait, place = place, shaft = shaft, hitched = hitched, reins = reins, ever = _ever, here = harnessed() and _gap <= 0.0, calls = _calls,
+	return {train = train.pack(), seats = seats.duplicate(), s = s, v = v, gait = gait, way = [way.base, way.line.slice(maxi(0, way.line.size() - 400))] if way else [], shaft = shaft, hitched = hitched, reins = reins, ever = _ever, here = harnessed() and _gap <= 0.0, calls = _calls,
 		gear = {poles = [poles.where, poles.turn, poles.spread], pot = [pot.where, pot.turn], wedge = [wedge.where, 0.0]}}
 
 
@@ -1277,12 +1383,16 @@ func unpack(w: Dictionary) -> void:
 			if kitchen.cooks.has(who):
 				_come[who] = {t = DOWN, from = kitchen.cooks[who].head, knocked = true}
 				_seat(who)
-	for k: String in ["s", "v", "gait", "place", "shaft", "hitched", "reins"]:
+	for k: String in ["s", "v", "gait", "shaft", "hitched", "reins"]:
 		set(k, w[k])
 	_ever = w.ever
 	_mind_way()
 	if journey.stand != _from:                                # told in the middle of the way
 		_find_way()
+	if way and w.way and w.s > START + 0.0005:
+		way.line = w.way[1]
+		way.base = w.way[0]
+		_changed()
 	train.unpack(w.get("train", {}))
 	_off = 0.0
 	_fresh = true

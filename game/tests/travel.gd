@@ -43,7 +43,7 @@ func _ready() -> void:
 		_watch = true
 		await call(words[1])
 	elif words[0] == "there":                                # only the setting up at the other place
-		_packed(t.way.long - Travel.HORSE - Travel.CLEAR - 0.3)
+		_packed(60.0)
 		await _on_seat(0)
 		t.act("rein", [1])
 		await secs(3.0)
@@ -327,13 +327,13 @@ func check_all() -> void:
 	await see(c.head + t.cart.global_basis.x * 4.0 + Vector3.DOWN)
 	await pull(Vector2(0, -0.1), 0.2)
 	await secs(3.0)
-	check("one flick: it walks", absf(t.v - Travel.WALK) < 0.05, t.v)
+	check("one flick: it walks", absf(t.v - Travel.TURNS) < 0.05, t.v)
 	await pull(Vector2(0, -0.1), 0.2)
 	await secs(4.0)
 	check("two: it trots", absf(t.v - Travel.TROT) < 0.05, t.v)
 	await pull(Vector2(0, 0.15), 0.3)
 	await secs(2.0)
-	check("a pull: it walks again", absf(t.v - Travel.WALK) < 0.08, t.v)
+	check("a pull: it walks again", absf(t.v - Travel.TURNS) < 0.08, t.v)
 	f.walk = Vector2(0, -1)
 	await secs(0.3)
 	f.walk = Vector2.ZERO
@@ -819,7 +819,7 @@ func unpack() -> void:
 
 
 func there_poles() -> void:
-	_packed(t.way.long - Travel.HORSE - Travel.CLEAR)
+	_packed(t.way.long - Travel.HORSE - 2.0)
 	t.place = "meadow"
 	t.wedge.lay("wheel")
 	await secs(0.5)
