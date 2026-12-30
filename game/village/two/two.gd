@@ -1,14 +1,16 @@
 class_name TwoHomes
 extends Node3D
 ## The inside of the two neighbours' house, both homes, under one node in the frame of the house (zero on the floor in the middle, +z out of the front
-## doors). Shape and light: tools/homes/two.py and make_two.py. `TwoHomes.make()`, then `lit(night)` once. What lives in here: the one fire with its two
+## doors). Shape and light: tools/homes/two.py and make_two.py. The village makes it, places it and calls `lit(night)`; where feet may not go is in game/shops/two.json. What lives in here: the one fire with its two
 ## mouths, the pot over the line, and the boat, which swings when somebody walks into it. It goes by Night.people, so a friend or a neighbour moves it too.
 
 const DIR := "res://village/two/two."
 const SHOULDER := 0.24                                       # half as wide as somebody who walks past
 const HEAVY := 0.55                                          # how fast a swing dies away
 static var _kept := {}
-var about := {}                                              # the json: marks, solid, lamps, doors
+const SEEN := 28.0                                           # metres: so near it is there to see, as the shops
+var about := {}                                              # the house in village.json, from the village
+var room := {}                                               # the json: marks, solid, lamps, doors
 var paint := ShaderMaterial.new()                            # `lamps`, `embers`, `open` as in the shops
 var boat := Node3D.new()
 var marks := {}                                              # name -> Transform3D in the house's frame
@@ -22,14 +24,17 @@ var _goes := Vector2.ZERO
 var _turn := 0.0
 var _turns := 0.0
 var _creaked := 0.0
+var _look := 0.0
 var _long := 2.6                                             # the ropes, metres
 
 
 static func make() -> TwoHomes:
-	var t := TwoHomes.new()
-	t.name = "Inside_two"
-	t._build()
-	return t
+	return TwoHomes.new()
+
+
+func _init() -> void:
+	name = "Inside_two"
+	_build()
 
 
 func lit(night: Night) -> void:
@@ -50,11 +55,11 @@ static func forget() -> void:
 
 
 func _build() -> void:
-	about = (load(DIR + "json") as JSON).data
+	room = (load(DIR + "json") as JSON).data
 	paint.shader = preload("res://village/two/room.gdshader")
 	paint.set_shader_parameter("tiles", preload("res://shops/tiles.png"))
-	for k: String in about.marks:
-		marks[k] = Transform3D(Basis(Vector3.UP, deg_to_rad(about.marks[k][1])), _v(about.marks[k][0]))
+	for k: String in room.marks:
+		marks[k] = Transform3D(Basis(Vector3.UP, deg_to_rad(room.marks[k][1])), _v(room.marks[k][0]))
 	_skin(self, "Left")
 	_skin(self, "Right")
 	_home = marks.boat
@@ -64,7 +69,7 @@ func _build() -> void:
 	_skin(boat, "Boat")
 	_rig()
 	_burn()
-	for l: Dictionary in about.lamps:                        # only for what is real in there: hands, figures, food. The rooms have their own light
+	for l: Dictionary in room.lamps:                        # only for what is real in there: hands, figures, food. The rooms have their own light
 		var o := OmniLight3D.new()
 		o.light_color = Color("ffd9ac") if l.kind == "lamp" else Color("ffad6b")
 		o.light_energy = 0.52 * l.power
@@ -115,7 +120,7 @@ func _rig() -> void:
 
 
 func _under_roof(z: float) -> float:
-	return about.high + (about.ridge[1] - about.high) * pow(1.0 - absf(z) / (about.inside[1] * 0.5), 0.92)
+	return room.high + (room.ridge[1] - room.high) * pow(1.0 - absf(z) / (room.inside[1] * 0.5), 0.92)
 
 
 func _hang() -> void:
@@ -187,6 +192,10 @@ func _burn() -> void:
 
 
 func _process(dt: float) -> void:
+	_look -= dt
+	if _look < 0.0:
+		_look = 0.25
+		_is_near()
 	if not is_visible_in_tree():
 		return
 	_swing(minf(dt, 0.05))
@@ -198,10 +207,21 @@ func _process(dt: float) -> void:
 		Sfx.hold("two_fire", "oven_fire", fire, 0.5, 1.2)
 
 
+## from further away one sees lit panes in its doors instead
+func _is_near() -> void:
+	var eye := get_viewport().get_camera_3d()
+	if eye == null or Clearing.all_near:
+		return
+	visible = eye.global_position.distance_to(global_position) < SEEN + (2.0 if visible else 0.0)
+	var v := get_parent() as Village
+	if v and v._plugs.has("two"):
+		v._plugs.two.visible = not visible
+
+
 func _stop() -> void:
 	var b := StaticBody3D.new()
 	b.name = "Solid"
-	for s: Array in about.solid:
+	for s: Array in room.solid:
 		var c := CollisionShape3D.new()
 		if s[0] == "box":
 			c.shape = BoxShape3D.new()

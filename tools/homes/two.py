@@ -18,7 +18,7 @@ import hand
 from hand import SOFT, TAU, UP, Bag, Noise, place, step, unit, v3
 from tiles import NAMES
 
-DYES = ('', 'red', 'ochre', 'blue', 'sage', 'pumpkin', 'cream', 'mauve', 'leaf', 'char', 'brown', 'snow', 'sky', 'rose', 'lime', 'night')      # DYES in game/village/two/room.gdshader
+DYES = ('', 'red', 'ochre', 'blue', 'sage', 'pumpkin', 'cream', 'mauve', 'leaf', 'char', 'brown', 'snow', 'sky', 'rose', 'lime', 'night', 'pane')      # DYES in game/village/two/room.gdshader
 
 
 def _tris(self, p, u, tile, smooth=0, blend=None):
@@ -76,7 +76,7 @@ def pane(b, side, q):
         L = math.hypot(t1 - t0, y1 - y0)
         face(p, [(0, 0), (0, L), (DEEP, L), (DEEP, 0)], what, m - np.mean(p, 0))
     p = [f(a, lo, DEEP), f(c, lo, DEEP), f(c, hi, DEEP), f(a, hi, DEEP)]
-    face(p, [(0, 0), (c - a, 0), (c - a, hi - lo), (0, hi - lo)], 'horn:cream', m - np.mean(p, 0))
+    face(p, [(0, 0), (c - a, 0), (c - a, hi - lo), (0, hi - lo)], 'horn:pane', m - np.mean(p, 0))
     s0, s1 = f(a - .06, lo - .02, 0), f(c + .06, lo - .02, 0)      # the sill comes out into the room
     out = unit(f(0, 0, 0) - f(0, 0, 1.))
     b.plank(s0 - out * DEEP / 2 + out * .05, s1 - out * DEEP / 2 + out * .05, DEEP + .14, .045, UP, 'warm' if s0[0] < 0 else 'wood', 2, .006, wob=.02 if s0[0] < 0 else .1)
@@ -818,7 +818,7 @@ def untidy(b):
     b.drum((qx, .14, qz), .18, .14)
     stem = b.bend([(qx, .20, qz), (qx + .16, .62, qz + .06), (W - .05, 1.15, qz - .10), (W - .05, 1.95, qz + .02), (W - .04, 2.45, qz - .22), (W - .05, 2.95, qz - .55), (W - .06, 3.55, qz - .62), (W - .10, 4.15, qz - .95), (W - .45, 4.45, qz - 1.15), (W - 1.0, 4.62, qz - 1.18), (W - 1.7, 4.72, qz - 1.02)], 4)
     b.tube(stem, np.linspace(.016, .006, len(stem)), 5, 'leaf', wob=.1)
-    side = b.bend([stem[14], (W - .05, 2.30, .95), (W - .04, 2.42, .20), (W - .05, 2.30, -.45), (W - .05, 2.38, -1.05)], 4)
+    side = b.bend([stem[14], (W - .05, 2.55, 1.10), (W - .04, 2.95, .62), (W - .05, 3.20, .10), (W - .05, 3.62, -.12)], 4)
     b.tube(side, np.linspace(.010, .005, len(side)), 4, 'leaf', wob=.1)
     for line_, n in ((stem, 64), (side, 34)):
         for k in range(n):
@@ -882,8 +882,11 @@ def untidy(b):
     def sketch(x, y, L, ribs):
         t = np.linspace(-1, 1, 13)
         drawn([(x + L / 2 * q, y + L * .11 * abs(q) ** 2.4) for q in t]), drawn([(x + L / 2 * q * (1 - .12 * (1 - abs(q))), y - L * .20 * (1 - abs(q) ** 3.2) + L * .11 * abs(q) ** 2.4) for q in t])
-        drawn([(x + L / 2 * q * .97, y - L * .10 * (1 - abs(q) ** 3) + L * .10 * abs(q) ** 2.4) for q in t])
-    sketch(4.42, 2.16, .34, 0), sketch(4.98, 2.10, .52, 0), sketch(5.10, 1.72, .86, 0), sketch(5.10, 1.26, 1.42, 0)
+    for x, y, L in ((4.13, 1.97, .26), (4.58, 1.94, .40), (5.23, 1.97, .66), (6.23, 1.96, 1.10)):      # in a row: one below the other they made a face
+        sketch(x, y, L, 0)
+        for q in (-.5, -.17, .17, .5):                             # its ribs, from the edge down to the keel
+            y0 = y + L * .11 * abs(q) ** 2.4
+            drawn([(x + L / 2 * q, y0 - .012), (x + L / 2 * q * .96, y0 - L * .20 * (1 - abs(q) ** 3.2) + .012)])
     drawn([(6.12, 1.02), (6.12, 1.56), (6.36, 1.56), (6.36, 1.02)])
     # rope, on two pegs
     for k, (x, y, q, n) in enumerate(((2.98, 1.62, .15, 4), (2.62, 1.50, .12, 3))):
@@ -912,6 +915,7 @@ def untidy(b):
     b.soil(lambda p, f, t: (None, np.where((p[:, 0] > HALF) & (p[:, 1] < .05) & (f[:, 1] > .8), .30 + .5 * SOFT(p, .7), 0)), None, 'moss')
     # the boat itself: see boat()
     b.mark('boat', (4.55, .92, -.98), 9)
+    b.solid.append(['box', [4.55, .62, -.98], [1.15, .5, .12], float(np.radians(9))])      # only its middle stops feet: whoever leans on it pushes it
 
 
 def sock(b, at, out, long, tile, way=1):

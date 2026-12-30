@@ -19,6 +19,7 @@ from sdfkit import Glb
 from tiles import METRES
 
 OFF = .011                                                     # metres: so far a surface may move when it is made of fewer triangles
+HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(two.HERE, '..', '..', 'game', 'village', 'two')
 
 
@@ -97,7 +98,9 @@ def main(quick):
     l = light.shine(p, u, t, bl, s, b.lamps, b.doors, rays, bounces, more=shade)
     l[t[:, 0] == HORN] = (.16, 0, 0)
     pane = (t[:, 0] == HORN) & (np.linalg.norm(p.max(1) - p.min(1), axis=1) > .20)
-    l[pane] = (.02, .42, 0)                                      # the day stands in the windows
+    l[pane] = (0, .13, 0)                                      # the day stands in the windows
+    m = p.mean(1)
+    l[((m[:, 2] > D + .01) | (abs(m[:, 0]) > W + .01)) & (m[:, 1] > .5) & ~pane] *= (1, .22, 1)      # so near to it the niche would be white, at night too
     e = b.marks['embers'][0]
     k = (t[:, 0] == COAL) & (np.linalg.norm(p.mean(1) - e, axis=1) < .50) & (p.mean(1)[:, 1] < e[1] + .14)
     r = np.random.default_rng(5)
@@ -117,9 +120,6 @@ def main(quick):
         glb.add(name, V, np.zeros_like(V) + [0, 1, 0], UV, TR, glb.material('room'), colours=C, uv2=Q)
         left += len(TR)
         print('%-8s %6d left' % (name, len(TR)))
-    if '--count' in sys.argv:                                      # which things cost how much, over the raw triangles
-        for f, n in b.cost:
-            print('   %-40s %6d' % (f, n))
     os.makedirs(OUT, exist_ok=True)
     glb.save(os.path.join(OUT, 'two.glb'))
     marks = dict(b.marks)
@@ -127,6 +127,7 @@ def main(quick):
     num = lambda x: round(float(x), 4)
     json.dump(dict(marks={k: [[num(x) for x in a], round(float(d), 2)] for k, (a, d) in marks.items()}, solid=b.solid, lamps=[dict(at=[num(x) for x in q.at], power=float(q.power), kind=q.kind) for q in b.lamps], inside=[2 * W, 2 * D], half=HALF, high=H, ridge=two.RIDGE,
                    doors=[list(map(float, q)) for q in DOORS], fire=list(two.FIRE)), open(os.path.join(OUT, 'two.json'), 'w'), separators=(',', ':'))
+    json.dump(dict(solid=b.solid), open(os.path.join(HERE, '..', '..', 'game', 'shops', 'two.json'), 'w'), separators=(',', ':'))      # there the land looks for what stops feet
     print('%d made, %d for the light, %d seen, %d left, %.0f s' % (raw, full, vis.sum(), left, time.time() - t0))
 
 
