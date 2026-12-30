@@ -1,5 +1,6 @@
 extends Node3D
 ## One building of the village alone, from tools/art/village/one.py, without waiting for the whole land. In the game's own picture (360 lines, ink) or sharp.
+## "own NAME 0.4 1.5" adds what game/village/NAME/NAME.gd makes (it needs a stand_in(seconds, paint)): the inside and all that moves
 ##   godot res://tests/house_look.tscn -- HOUSE.glb OUT_DIR "hour 15; sharp; only sleeper; cam X Y Z TX TY TZ FOV; shot a; small; shot b"
 
 var see := PixelView.new()
@@ -58,6 +59,13 @@ func _ready() -> void:
 				Day.hour = float(w[1])
 				night.show_hour()
 				paint.set_shader_parameter("lamp_power", Night.lamp(0, Day.hour))
+			"own":                                             # what the house brings itself, NAME how high its floor is and how many seconds have gone by
+				var own: Node3D = load("res://village/%s/%s.gd" % [w[1], w[1]]).new()
+				own.position = Vector3(1000.0, float(w[2]), 0.0)
+				world.add_child(own)
+				own.lit(night)
+				own.stand_in(float(w[3]), paint)
+				night.show_hour()
 			"only":
 				for n: Node in house.find_children("*", "MeshInstance3D", true, false):
 					n.visible = String(n.name).ends_with("_" + w[1])

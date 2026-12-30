@@ -51,6 +51,28 @@ def worn(pile, rays=16):
     return (np.concatenate(x) for x in zip(*out))
 
 
+def shut(n, pile):
+    """hangs its doors in, closed: in the village they are pieces of their own"""
+    from shapes import Pile
+    h = at.HOUSES[n]
+    for o in h.get('openings', ()):
+        if o['kind'] not in ('door', 'gate') or o.get('leaves') == 0:
+            continue
+        two = o.get('leaves', 2 if o['to'] - o['from'] > 1.7 else 1) == 2
+        wide = (o['to'] - o['from']) / (2 if two else 1) - .02
+        t = np.radians(dict(front=0., right=90., back=180., left=270.)[o['side']])
+        out = h['inside'][o['side'] not in ('left', 'right')] / 2 + h['wall'] * .62
+        same = o['side'] in ('front', 'left')
+        for side in ((1, -1) if two else (o.get('hinge', 1),)):
+            q = Pile()
+            houses.leaf(n, q, o, wide, o['high'] - o['low'] - .03, side)
+            x = o['from'] + .01 if (side == 1) == same else o['to'] - .01
+            m = np.eye(4)
+            m[0, 0], m[0, 2], m[2, 0], m[2, 2] = np.cos(t), np.sin(t), -np.sin(t), np.cos(t)
+            m[:3, 3] = m[:3, :3] @ np.array([x if same else -x, o['low'], out])
+            q.into(pile, m)
+
+
 if __name__ == '__main__':
     g = Glb()
     g.b = bytearray()
@@ -62,6 +84,8 @@ if __name__ == '__main__':
             pile = bread_oven.oven() if n == 'oven' else bridge.bridge()[0]
         else:
             pile = houses.outside(n)
+            shut(n, pile)
+            pile.bend(lambda v, y=at.HOUSES[n].get('stands', 0.): v + np.array([0., y, 0.]))      # the ground of the picture is the ground round it
         print(n, {k: s.count() for k, s in pile.of.items() if s.v})
         store(g, 'House_' + n, mat, *worn(pile))
         green = [(np.concatenate(s.v), np.concatenate(s.u), np.concatenate(s.c)) for k, s in pile.of.items() if k[0] == '@' and s.v]
