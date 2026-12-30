@@ -1,11 +1,12 @@
 {
  "round": 3.7,
- "inside": [
-  7.4,
-  7.4
- ],
+ "inside": [7.4, 7.4],
  "wall": 0.5,
  "walls_high": 2.6,
- "door_out": 0.0,
- "stands": 0.35
+ "stands": 0.35,
+ "open": true,
+ "openings": [
+  {"side": "front", "kind": "door", "from": -0.508, "to": 0.508, "low": 0, "high": 2.09, "arch": 0.5, "hinge": -1, "stuff": "wood"}
+ ],
+ "steps": [[-0.92, 4.14, 0.92, 4.80, -0.165], [-1.15, 4.70, 1.15, 5.34, -0.335]]
 }
