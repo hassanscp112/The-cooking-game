@@ -18,6 +18,7 @@ IN, OUT = H['round'], H['round'] + H['wall']                 # the wall's inner 
 FOOT = -H.get('step', .36)                                     # the meadow lies so much lower than the floor
 DOOR = np.pi / 2
 W, SPRING, TOP = 1.36, 1.56, 2.24                              # the hole a cook walks through: how wide, where its arch begins, its highest point
+IN_FROM = .27                                                  # so deep in the wall, from outside, the outer frame ends and that of the room begins
 FRAME = .17                                                    # how thick the frame round it is
 # round windows: angle, middle above the floor, radius of the hole in the wall
 EYES = [(DOOR + 1.12, 1.42, .43), (DOOR - 1.12, 1.42, .43), (DOOR + 2.60, 1.50, .38)]
@@ -132,8 +133,9 @@ def reveals(s, more_out=0., more_in=.10, c=.86):
         if what is None:
             continue
         m0, sd, o, _ = panel(a, b, OUT)
-        m1 = panel(a, b, IN)[0]
-        q0, q1 = outline(what, more_out), outline(what, more_in)
+        k = (IN_FROM if what == 'door' else .12) / (OUT - IN)      # deeper in it is the room's
+        m1 = m0 + (panel(a, b, IN)[0] - m0) * k
+        q0, q1 = outline(what, more_out), outline(what, more_in * k)
         P = np.stack([m0 + q0[:, :1] * sd + q0[:, 1:] * [0, 1., 0], m1 + q1[:, :1] * sd + q1[:, 1:] * [0, 1., 0]], 1)
         mid = (m0 + m1) / 2 + [0, 1.1 if what == 'door' else what[0], 0]
         run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q0, axis=0), axis=1))])
@@ -290,9 +292,9 @@ def comb(p, m, sd, o, r, size=.135, thick=.016, deep=.05, stuff='beam', full=())
             beam_box(p[stuff], (a_ + b_) / 2, d, np.cross(o, d), o, [np.linalg.norm(b_ - a_), thick * 1.7, deep], shade(.9))
 
 
-def leaf(p):
+def leaf(p_):
     """the door itself, in a frame of its own: zero on the floor in its hinge, closed it reaches along -x, +z to the outside. Hinged on the right of who comes in"""
-    g = np.random.default_rng(6)
+    g, p = np.random.default_rng(6), Pile()
     w = W / 2 - FRAME - .012
     q = outline('door', -FRAME - .012, 13)
     top = lambda x: np.interp(x, q[::-1][4:-4, 0], q[::-1][4:-4, 1]) if abs(x) < w - 1e-6 else SPRING
@@ -353,7 +355,10 @@ def leaf(p):
         lump(p['iron'], m + [0, .062, 0], .034, up3(0, 0, sg))
         r = np.linspace(0, TAU, 11)
         tube(p['iron'], m + np.stack([np.sin(r) * .066, np.cos(r) * .066 - .008, sg * (.020 + .012 * np.cos(r))], 1), np.full(11, .010), 5, 2., lambda q, t_, k: np.tile(shade(1.25), (len(q), 1)))
-    return p
+    m = np.eye(4)
+    m[0, 3] = -w
+    p.into(p_, m)
+    return p_
 
 
 def lump(s, m, r, n):
@@ -405,7 +410,7 @@ def bees(h):
     m, sd, o, half = panel(DOOR - PANEL[0], DOOR + PANEL[0], OUT)
     q = outline('door', .0, 7)
     q[[0, -1], 1] -= .02
-    bow(p['beam'], q, m, sd, o, FRAME, .05, -.40, seed=2, foot=0)
+    bow(p['beam'], q, m, sd, o, FRAME, .05, -IN_FROM, seed=2, foot=0)
     slab(p['stone'], m + [0, -.075, -.19], [W + .10, .15, .64])
     for y, z, w, d, a in ((FOOT * .5 - .10, .46, 1.85, .62, .015), (FOOT - .10, .98, 2.3, .66, -.03)):
         tread(p['stone'], m + [.03 * w, y, z], w, d, .22, a, int(w * 10))

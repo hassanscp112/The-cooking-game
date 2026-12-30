@@ -82,7 +82,20 @@ func _swap(file: String) -> void:
 		one.material_override = v._green if String(n.name).begins_with("Plants") else v._paint
 		one.layers = 2
 		v.add_child(one)
+	var leaf: Mesh
+	for n: Node in root.find_children("Door*", "MeshInstance3D", true, false):
+		leaf = n.mesh
 	root.free()
+	for n: Node in v.find_children("Door*", "MeshInstance3D", false, false):
+		n.free()
+	for b: Node in place.find_children("*", "BeeHouse", true, false):
+		b.free()
+	var one := BeeHouse.make(leaf, v._paint)
+	for h: Dictionary in VillageLand.info().houses:
+		if h.name == "bees":
+			one.transform = VillageLand.house(h)
+	v.add_child(one)
+	one.lit(place.night)
 
 
 func _no_haze() -> void:
