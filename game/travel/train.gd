@@ -149,6 +149,11 @@ func ready_to_go() -> bool:
 	return not two() or pole >= 1.0 and tied and reins and strap and hung and second_ready() and (hooked or t.s < WAITS - 0.06)
 
 
+## the same in a few words, "": they can go
+func holds_us() -> String:
+	return "" if ready_to_go() else "Harness the horses first"
+
+
 ## where the first cart has to stop, INF: nowhere
 func holds() -> float:
 	return INF if not two() or hooked else WAITS
@@ -157,6 +162,11 @@ func holds() -> float:
 ## so much longer than the first cart it is behind that one's back
 func longer() -> float:
 	return 6.6 if two() and hooked else 0.0
+
+
+## the line goes another way than it did
+func changed() -> void:
+	_land.clear()
 
 
 func has(n: Node3D) -> bool:

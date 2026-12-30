@@ -147,7 +147,7 @@ func lay(to: String, how := 0.0) -> void:
 
 func settle() -> void:
 	super()
-	if where == "stand":                                     # the hands find its legs by themselves, see input/jobs/a_travel_fold.gd
+	if where == "stand":                                     # the hands find its legs by themselves, see travel/tripod_job.gd
 		collision_layer = 0
 
 

@@ -6,7 +6,6 @@ const LONG := 0.30
 const STANDS := -2.36            # so far behind its middle one kneels
 const COMES := -2.95             # and there one goes down on one's knees: the straw roof hangs low
 const BACK := [0.05, 0.50, 0.72]                  # seconds after it: one goes back, is out from under the straw, and stands
-const PUT = preload("res://input/jobs/a_travel_put.gd")
 
 var _t := 0.0
 var _over := 0.0
@@ -104,7 +103,7 @@ func left(_dt: float) -> Variant:
 
 func _hand_at(h: Hand) -> Transform3D:
 	if _ended:
-		return PUT.lets_go(h, _was[h.number], _over) if _over < 0.24 else f.cook.rest_place(h.number)
+		return TripodJob.lets_go(h, _was[h.number], _over) if _over < 0.24 else f.cook.rest_place(h.number)
 	_was[h.number] = h.aim
 	var at := _at()
 	var side := -h.side * signf(f.cook.facing().x.dot(at.basis.z))      # its model looks the other way

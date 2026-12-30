@@ -470,7 +470,7 @@ func _turn(dt: float) -> void:
 			c.lean_low = _peek.low
 			c.lean_to = _peek.at
 	if c.sits.is_valid():                                     # a step or a jump, and you are out again
-		if (hop or walk.length() > 0.6) and c.gets_out.is_valid():
+		if (hop or walk.length() > 0.6 and not c.steers) and c.gets_out.is_valid():
 			c.gets_out.call()
 		hop = false
 		return

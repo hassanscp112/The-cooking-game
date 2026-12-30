@@ -28,6 +28,7 @@ var stride := Stride.new()       # your own way of getting around
 var air := 0.0                   # how high the feet are off the ground
 var sits := Callable()           # somebody wheels you about: gives the place you sit on, in the world. See wood/barrow.gd
 var gets_out := Callable()       # and what happens when you want to get up again
+var steers := false              # the walking keys belong to what you sit on, so only a jump gets you up. See travel/travel.gd
 var on_log := {}                 # the log you sit on, if it is one: a line of Clearing.camp().bars. See yum/yum.gd
 var chews := 0.0                 # seconds: something is in the mouth
 var lap := Callable()            # sitting, idle hands wait here and not on the knees: lap(side) in the world. The reins, see travel/travel.gd

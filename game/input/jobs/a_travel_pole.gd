@@ -7,7 +7,6 @@ enum { TAKE, PUSH, DONE }
 const LONG := 0.22               # how far you move for all of it, 1 = the height of the picture
 const ON := 3.02                 # where the hands have them, from the hinge
 const STANDS := 3.74             # and you
-const PUT = preload("res://input/jobs/a_travel_put.gd")
 
 var _t := 0.0
 var _far := 0.0
@@ -91,7 +90,7 @@ func left(_dt: float) -> Variant:
 ## each hand has the shaft of its own side, for whoever looks at the cart
 func _hand_at(t: Train, h: Hand) -> Transform3D:
 	if _what == DONE:
-		return PUT.lets_go(h, _was[h.number], _t)
+		return TripodJob.lets_go(h, _was[h.number], _t)
 	_was[h.number] = h.aim
 	var x := t.t.cart.global_basis.x
 	return h.clasp(_on(t, ON, -h.side), x, 0.026)

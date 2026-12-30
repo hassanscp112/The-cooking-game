@@ -7,7 +7,6 @@ enum { TAKE, BRING, BEND, LIFT, DONE }
 
 const STANDS := 0.90             # so far before the rings: between the two heads
 const ON := 2.93                 # where a hand has the pole, from its hinge
-const PUT = preload("res://input/jobs/a_travel_put.gd")
 
 var _t := 0.0
 var _far := 0.0                  # 0 at the second horse, 1 at the ring of the first
@@ -110,7 +109,7 @@ func _on_pole(t: Train) -> Vector3:
 ## the first hand has the end of the rope, and then the pole; the other one the bow of the rope
 func _hand_at(t: Train, h: Hand) -> Transform3D:
 	if _what == DONE:
-		return PUT.lets_go(h, _was[h.number], _t)
+		return TripodJob.lets_go(h, _was[h.number], _t)
 	_was[h.number] = h.aim
 	var x := t.t.cart.global_basis.x
 	var z := t.t.cart.global_basis.z

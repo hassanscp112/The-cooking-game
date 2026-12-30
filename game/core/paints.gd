@@ -126,6 +126,7 @@ const USED := {
 	"tea/glass_top.gdshader": [2, 6],
 	"tea/mint.gdshader": [7],
 	"tea/sugar.gdshader": [6],
+	"travel/dust.gdshader": [3, 7],
 	"travelers/face.gdshader": [0, 2, 4, 6],
 	"travelers/puff.gdshader": [3, 7],
 	"travelers/sleeve.gdshader": [8, 10, 12, 14],

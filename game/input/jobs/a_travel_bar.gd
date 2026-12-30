@@ -8,7 +8,6 @@ enum { DRAW, TIE, UNDO, DONE }
 const LONG := 0.45               # how far you move for all of it, 1 = the height of the picture
 const APART := 0.10              # the hands from the middle of the bar
 const SIDE := 0.80               # and you from it
-const PUT = preload("res://input/jobs/a_travel_put.gd")
 
 var _t := 0.0
 var _far := 0.0
@@ -107,7 +106,7 @@ func left(_dt: float) -> Variant:
 ## one hand behind the other, as the bar lies away from you
 func _hand_at(t: Train, h: Hand) -> Transform3D:
 	if _what == DONE:
-		return PUT.lets_go(h, _was[h.number], _t)
+		return TripodJob.lets_go(h, _was[h.number], _t)
 	_was[h.number] = h.aim
 	var behind: bool = f.cook.facing().x.dot(-t.t.cart.global_basis.x) * h.side > 0.0
 	var far := (APART if behind else -APART) * -t.traces[_n].outer()      # the hand nearer to the cart has the far end
