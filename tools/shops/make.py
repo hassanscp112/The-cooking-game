@@ -24,6 +24,7 @@ from tiles import METRES, NAMES
 
 OUT = os.path.join(HERE, '..', '..', 'game', 'shops')
 GLOW, COAL, HORN, WOOL, ROPE = (NAMES.index(q) for q in ('glow', 'coal', 'horn', 'wool', 'rope'))
+FOOD = NAMES.index('food0')                                      # from here on: skins of foods
 squeeze = lambda x: np.sqrt(np.clip(x, 0, 4) / 4)
 
 
@@ -39,10 +40,13 @@ def corners(p, u, b, t, s, l):
     return P[first], U[first], c[first], np.stack([np.repeat(tiles, 3)[first].astype(float), e[first]], 1), one.reshape(n, 3)
 
 
-def thin(v, u, c, w, t, off, small=None):
-    """small: which triangles belong to something so fine that it would fall flat; there only what lies in one line is joined"""
+def thin(v, u, c, w, t, off, small=None, food=None):
+    """small: which triangles belong to something so fine that it would fall flat; there only what lies in one line is joined. food: which belong to food, that keeps its shape better than the rest"""
     a = np.concatenate([c, w[:, 1:]], 1)
     keep = t[:0] if small is None or not small.any() else np.asarray(thinner(v, u * .1, a * .1, t[small], .0015, crumbs=False)).reshape(-1, 3)
+    if food is not None and food.any():
+        keep = np.concatenate([keep, np.asarray(thinner(v, u * .5, a * [.40, .28, .30, .30, .40], t[food & ~small], min(off, .009), crumbs=False)).reshape(-1, 3)])
+        small = small | food
     t = thinner(v, u * .5, a * [.40, .28, .30, .30, .40], t if small is None else t[~small], off, crumbs=False)
     t = np.concatenate([np.asarray(t).reshape(-1, 3), keep])
     t = foods.real(v, t)
@@ -146,18 +150,22 @@ def make(name, quick, glb):
     v, uv, c, w, tri = corners(p[k], u[k], bl[k], t[k], s[k], l[k])
     can = k.sum()
     small = np.isin(t[k][:, 0], (WOOL, ROPE)) | np.isin(s[k], list(getattr(b, 'fine', ())))
+    food = t[k][:, 0] >= FOOD
     if getattr(b, 'grain', None):
         off, bits, at = by_reach(v, tri, b.grain), [], 0
         for o in np.unique(off):
             q = off == o
-            bits.append(thin(v, uv, c, w, tri[q], o, small[q]))
+            bits.append(thin(v, uv, c, w, tri[q], o, small[q], food[q]))
         for q in bits:
             q[4][:] += at
             at += len(q[0])
         v, uv, c, w, tri = (np.concatenate([q[i] for q in bits]) for i in range(5))
     else:
-        v, uv, c, w, tri = thin(v, uv, c, w, tri, .009, small)
+        v, uv, c, w, tri = thin(v, uv, c, w, tri, getattr(b, 'off', .009), small, food)
     n = np.zeros_like(v) + [0, 1, 0]
+    if hasattr(b, 'hang'):                                     # what hangs on strings, and leaves on their way down: in the same piece, but every corner knows which string it hangs on
+        v, uv, c, w, tri = hanging(b, p, (v, uv, c, w, tri))
+        n = np.zeros_like(v) + [0, 1, 0]
     glb.add(name, v, n, uv, tri, glb.material('room'), colours=c, uv2=w)
     near = [(v, uv, c, w, tri)]
     if swung:
@@ -196,7 +204,31 @@ def make(name, quick, glb):
     print('%-8s %6d made, %6d for the light, %6d ever seen, %6d left, %6d corners, %.0f s' % (name, raw, full, can, len(tri), len(v), time.time() - t0), flush=True)
     return dict(marks={k: [[round(float(x), 4) for x in a], round(d, 2)] for k, (a, d) in b.marks.items()}, solid=within_reach(b), hooks=getattr(b, 'hooks', []), show=b.show, tops=b.tops,
                 lamps=[dict(at=[float(x) for x in q.at], power=float(q.power), kind=q.kind) for q in b.lamps],
-                inside=[2 * b.w, 2 * b.d], high=b.h['high'], ridge=b.h['ridge'], **getattr(b, 'extra', {}))
+                inside=[2 * b.w, 2 * b.d], high=b.h['high'], ridge=b.h['ridge'], **getattr(b, 'extra', {}), **(dict(hang=[[round(float(x), 3) for x in q[:4]] + [k] for q, k in zip(b.hang.from_, b.hang.called)]) if hasattr(b, 'hang') else {}))
+
+
+ONE = 64 ** 3                                                  # number k (from 1 on) of what hangs: k * ONE on top of the three tiles
+
+
+def hanging(b, room, all_):
+    """adds b.hang to the room. b.hang.from_ says for each string where it is tied, how long it is, and how many triangles are its own. Long 0: a falling leaf.
+    b.hang.called: what somebody hears who walks into it, see Shops.brushed"""
+    parts_ = [all_]
+    P, U, T, B, S = b.hang.all()
+    L = light.shine(P, U, T, B, S, b.lamps, b.doors, 48, 2, more=room)
+    a = 0
+    for k, (x, y, z, long, many) in enumerate(b.hang.from_):
+        e = slice(a, a + many)
+        a += many
+        v, u, c, w, tri = corners(P[e], U[e], B[e], T[e], S[e], L[e])
+        if long:
+            v, u, c, w, tri = thin(v, u, c, w, tri, .005, np.isin(T[e][:, 0], (WOOL, ROPE)))
+        w = w.copy()
+        w[:, 0] += (k + 1) * ONE
+        parts_.append((v, u, c, w, tri))
+    base = np.cumsum([0] + [len(q[0]) for q in parts_])
+    print('hanging: %d things, %d triangles' % (len(b.hang.from_), sum(len(q[4]) for q in parts_[1:])))
+    return [np.concatenate([q[i] for q in parts_]) for i in range(4)] + [np.concatenate([q[4] + o for q, o in zip(parts_, base)])]
 
 
 def seen(p, b, seed=2):

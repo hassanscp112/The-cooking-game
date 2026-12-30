@@ -15,6 +15,9 @@ uniform float open = 1.0;                  // 0: door and hatch are shut, no day
 uniform float ragged = 1.6;
 uniform float gleam = 0.0;                  // how much beaten metal shines, only where a shop asks for it
 uniform float plain = 0.0;                 // 1: the grey version, before anything has a colour
+// what hangs on strings (bunches, braids, baskets) and leaves on their way down are part of the same piece: UV2.x carries on top the number of the string
+uniform vec4 strings[64];                  // where it is tied, and how long it is. 0 long: a leaf that falls from there
+uniform vec2 swings[64];                   // how far its lower end is out of plumb now, in metres (shops.gd)
 varying vec3 at;
 varying flat vec3 wears;
 varying vec3 light;
@@ -31,8 +34,29 @@ vec3 shine(vec3 n, vec3 v, float dent, float iron) {
 }
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float w = floor(UV2.x + 0.5);
+	int string = int(floor(w / 262144.0)) - 1;
+	w = mod(w, 262144.0);
+	if (string >= 0) {
+		vec4 tied = strings[string];
+		if (tied.w > 0.0) {
+			float down = clamp((tied.y - VERTEX.y) / tied.w, 0.0, 1.3);
+			vec2 s = swings[string];
+			VERTEX.xz += s * down;
+			VERTEX.y += dot(s, s) * 0.5 * down / tied.w;
+		} else {                               // it rocks from side to side on its way, lies there for a while, and the next one comes
+			float t = fract(TIME / (13.0 + float(string % 5) * 2.7) + float(string) * 0.37) * 2.2;
+			vec3 l = VERTEX - (tied.xyz - vec3(0.0, 4.3, 0.0));
+			float fell = min(t, 1.0);
+			float flies = 1.0 - smoothstep(0.96, 1.0, t);
+			float rock = sin(t * 19.0 + float(string)) * flies;
+			float turn = float(string) + t * 5.0 * flies + 5.0 * (1.0 - flies);
+			l = vec3(l.x * cos(turn) - l.z * sin(turn), l.y + l.x * rock * 0.8, l.x * sin(turn) + l.z * cos(turn));
+			l *= smoothstep(0.0, 0.03, t) * (1.0 - smoothstep(2.0, 2.15, t));
+			VERTEX = tied.xyz + vec3(rock * 0.22 + fell * cos(float(string)) * 0.35, mix(-0.0, 0.02 - tied.y, fell), cos(t * 13.0) * 0.12 * flies + fell * sin(float(string)) * 0.35) + l;
+		}
+	}
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wears = vec3(mod(w, 64.0), mod(floor(w / 64.0), 64.0), floor(w / 4096.0));
 	vec2 l = COLOR.rg * COLOR.rg * 4.0;
 	vec3 day = day_in(sky_up, sky_down, sun_light);
