@@ -9,6 +9,16 @@ PLANKS = (43, 72, 101, 130, 158, 187, 216)                          # dots from 
 shade = lambda f: ONE * [f, 1, 1, 1]
 
 
+def few(n, k=4):
+    """how many of something: seen from far away only every k-th, each so much broader"""
+    return max(1, int(n) // k) if PLAIN[0] else int(n)
+
+
+def dim():
+    """how bright the face behind the single stones is: in their joints it is dark, from far away it is all one sees"""
+    return shade(.84 if PLAIN[0] else .50)
+
+
 def hewn(s, a, b, wide, high=None, edge=.04, c=ONE, long=0., ends=False):
     """a timber from a to b whose four edges are broken with the axe. ends: whether one sees its cut faces. long: so much longer at both ends, for bent rows of them"""
     a, b, high = np.asarray(a, float), np.asarray(b, float), high or wide
@@ -44,21 +54,24 @@ def _frame(d):
     return np.cross(side, d), side
 
 
-def block(s, m, x, y, n, long, high, out, c, uv, bevel=.022):
-    """the face of one stone in a wall: m its middle on the wall, x along, y up, n out of it"""
+def block(s, m, x, y, n, long, high, out, c, uv, bevel=.022, sides=(0, 1, 2, 3)):
+    """the face of one stone in a wall: m its middle on the wall, x along, y up, n out of it. sides: which of its broken edges are made"""
     a = [m + x * long / 2 * i + y * high / 2 * j for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
     b = [m + x * (long / 2 - bevel) * i + y * (high / 2 - bevel) * j + n * out for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
     t = np.array([[0, 0], [long / 2, 0], [long / 2, -high / 2], [0, -high / 2]]) + uv
     quad(s, b, t, c, n)
     if PLAIN[0]:
         return
-    for i, f in ((0, .62), (1, .84), (2, 1.08), (3, .84)):
+    for i in sides:
+        f = (.62, .84, 1.08, .84)[i]
         j = (i + 1) % 4
         quad(s, [a[i], a[j], b[j], b[i]], [t[i], t[j], t[j] + .02, t[i] + .02], c * [f, 1, 1, 1], (a[i] + a[j]) / 2 - m + n * .01)
 
 
 def courses(p, place, n, x0, x1, low, top, free, seed, high=.28, stuff='cobble'):
     """blocks in level beds. place(x): a point on the face at height 0. top(x): where they end. free(x, y): whether there is wall"""
+    if PLAIN[0]:                                                     # whoever calls this lays a plain face behind them
+        return
     g = np.random.default_rng(seed)
     n = np.array(n, float)
     most = max(top(x) for x in np.linspace(x0, x1, 30))
@@ -72,11 +85,11 @@ def courses(p, place, n, x0, x1, low, top, free, seed, high=.28, stuff='cobble')
                 long = x1 - x
             m, hh = x + long / 2, h
             t = top(m)
-            if y + h > t - .06:
+            if y + h > t - .14:
                 hh = t - y
             if hh > .07 and free(m, y + hh / 2):
                 f = 1 if long * hh > .03 else .9
-                block(p[stuff], place(m) + [0, y + hh / 2, 0], unit(place(m + .1) - place(m - .1)), up, n, long - .014, hh - .014, .035 + .045 * g.random(), shade(f * (.66 + .34 * g.random())), g.random(2))
+                block(p[stuff], place(m) + [0, y + hh / 2, 0], unit(place(m + .1) - place(m - .1)), up, n, long - .014, hh - .014, .035 + .045 * g.random(), shade(f * (.66 + .34 * g.random())), g.random(2), sides=(0, 2))
             x += long
         y += h
 
@@ -85,6 +98,7 @@ def arch(p, m, x, n, a, b, thick, deep, many, seed, stuff='stone', part=(0., 1.)
     """a round of wedges. m: the middle between its feet, on the wall. n: out of the wall. a, b: half as wide and how high inside, deep: how far each goes into the wall"""
     g = np.random.default_rng(seed)
     x, n, up = np.array(x, float), np.array(n, float), up3(0, 1, 0)
+    many = few(many, 2)
     an = np.linspace(np.pi, 0, many + 1)
     pt = lambda t, k: m + x * np.cos(t) * (a + k) + up * np.sin(t) * (b + k)
     for i in range(many):
@@ -125,17 +139,19 @@ def wall_line(p, line, low, top, thick, seed, stuff='cobble', cap='stone'):
             n = np.array([-d[1], d[0]]) * sg
             f = lambda t, a=a, d=d, n=n, x=x: up3(*(a + d * (t - x) + n * (thick / 2 - .05))[[0]], 0, (a + d * (t - x) + n * (thick / 2 - .05))[1])
             courses(p, f, (n[0], 0, n[1]), x, x + np.linalg.norm(b - a), y0, lambda t: top(t / L) - .05, lambda *_: True, seed * 7 + int(x * 10) + sg, .24, stuff)
-            quad(p[stuff], [f(x) + [0, y0, 0], f(x1) + [0, y0, 0], f(x1) + [0, top(x1 / L) - .06, 0], f(x) + [0, top(x / L) - .06, 0]], [[0, 0], [.5, 0], [.5, .5], [0, .5]], shade(.35), up3(n[0], 0, n[1]))
+            quad(p[stuff], [f(x) + [0, y0, 0], f(x1) + [0, y0, 0], f(x1) + [0, top(x1 / L) - .06, 0], f(x) + [0, top(x / L) - .06, 0]], [[0, 0], [.5, 0], [.5, .5], [0, .5]], dim(), up3(n[0], 0, n[1]))
             x = x1
     for x, sg in ((0, -1), (L, 1)):
         d = D(x) * sg
         side = up3(-d[1], 0, d[0])
-        for k in range(int((top(x / L) - low(P(x))) / .26)):
-            yy = low(P(x)) + (k + .5) * .26
-            block(p[stuff], up3(P(x)[0], yy, P(x)[1]) - up3(d[0], 0, d[1]) * .03, side, up3(0, 1, 0), up3(d[0], 0, d[1]), thick - .05, .25, .05, shade(.7 + .3 * g.random()), g.random(2))
+        m_ = max(1, int((top(x / L) - low(P(x))) / (3. if PLAIN[0] else .26)))
+        e_ = (top(x / L) - low(P(x))) / m_ if PLAIN[0] else .26
+        for k in range(m_):
+            yy = low(P(x)) + (k + .5) * e_
+            block(p[stuff], up3(P(x)[0], yy, P(x)[1]) - up3(d[0], 0, d[1]) * .03, side, up3(0, 1, 0), up3(d[0], 0, d[1]), thick - .05, e_ - .01, .05, shade(.7 + .3 * g.random()), g.random(2))
     x = -.04
     while x < L + .02:
-        long = .42 + .26 * g.random()
+        long = (.42 + .26 * g.random()) * (3 if PLAIN[0] else 1)
         m = min(x + long / 2, L)
         d, q = D(m), P(m)
         d3 = unit(up3(d[0], (top(min(m / L + .05, 1)) - top(max(m / L - .05, 0))) / (.1 * L), d[1]))
@@ -166,6 +182,8 @@ def board(s, m, long_, wide_, size, c=ONE, seed=0, back=True, ends=True, out=Non
     u = [u0, u0 + min(.09, B)]
     for k in (1, -1) if back else (1,):
         quad(s, [P(-1, -1, k), P(1, -1, k), P(1, 1, k), P(-1, 1, k)], [[u[0], v0], [u[0], v0 - L], [u[1], v0 - L], [u[1], v0]], c, n * k)
+    if PLAIN[0]:
+        return
     for j in (-1, 1):
         quad(s, [P(-1, j, -1), P(1, j, -1), P(1, j, 1), P(-1, j, 1)], [[u[0], v0], [u[0], v0 - L], [u[0] + .02, v0 - L], [u[0] + .02, v0]], c * [.86, 1, 1, 1], w * j)
     for i in (-1, 1) if ends else ():

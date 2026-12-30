@@ -9,7 +9,7 @@ import plants
 from craft import basket, bucket, lid, ring, rope, shade, small, turned
 from houses import hangs, hood, lantern, up3
 from kit import stone, step, tube, unit
-from masonry import arch, board, courses, hewn, plank, wall_line
+from masonry import arch, board, courses, dim, few, hewn, plank, wall_line
 from shapes import ONE, PLAIN, Hood, Pile, beam, beam_box, post, quad, sheet, slab
 
 plain = lambda q, t, k: np.tile(ONE, (len(q), 1))
@@ -67,7 +67,7 @@ def bridge():
     frame(p, r)
     for s in (-1, 1):
         bay(p, r, s)
-    r.thatch(p, rows=6, seed=51, cap=.46), r.hem(p['straw'], .16), r.hem(p['straw'], .16, True)
+    r.thatch(p, rows=4, seed=51, cap=.46, rafters=0, fine=.72, ropes=False), r.hem(p['straw'], .16), r.hem(p['straw'], .16, True)
     hangs(p, r)
     ends(p, r)
     lost(p, r)
@@ -88,13 +88,13 @@ def foot(p):
     for s in (-1, 1):
         f = lambda x, o=0., s=s: up3(x, 0, s * (FACE + o))
         courses(p, f, (0, 0, s), -.05, L + .05, WATER - .75, lambda x: y(x) - .13, free, 11 + s, .36)
-        n = 48                                                      # what one sees in the joints
+        n = few(48)                                                   # what one sees in the joints
         X = np.linspace(-.05, L + .05, n + 1)
         low = lambda x: max([WATER + .10 + b * np.sqrt(max(1 - ((x - c) / a) ** 2, 0)) if abs(x - c) < a else WATER - .8 for (c, a), b in zip(ARCHES, rise)])
-        sheet(p['cobble'], np.array([[up3(x, h, s * (FACE - .06)) for h in (low(x), y(x) - .12)] for x in X]), up3(0, 0, s), c=np.tile(shade(.34), (n + 1, 2, 1)))
+        sheet(p['cobble'], np.array([[up3(x, h, s * (FACE - .06)) for h in (low(x), y(x) - .12)] for x in X]), up3(0, 0, s), c=np.tile(dim(), (n + 1, 2, 1)))
         for (c, a), b in zip(ARCHES, rise):
             arch(p, up3(c, WATER + .10, s * (FACE - .30)), (1, 0, 0), (0, 0, s), a, b, .34, .40, 13, int(c * 10) + s)
-        for i, x in enumerate(np.arange(.0, L, .72)):               # flat stones along the edge of the planks
+        for i, x in enumerate(np.arange(.0, L, .72 if not PLAIN[0] else 99.)):               # flat stones along the edge of the planks
             if abs(x + .36 - MID) > BAY + .1:
                 slab(p['stone'], up3(x + .36, y(x + .36) - .06, s * (FACE - .10)), [.70, .13, .44], .015 * (-1) ** i, shade(.78 + .06 * (i * 5 % 4)), tip=np.arctan2(y(x + .7) - y(x), .7))
         q = FACE                                                    # the pillar stands out into the stream with an edge, and carries the bay
@@ -135,7 +135,7 @@ def ground(q):
 
 def guard(p, m, r, h, seed, lean=0.):
     """a round stone beside the way, polished by a hundred years of wheels"""
-    turned(p['stone'], m - [0, .3, 0], [(r * 1.10, 0), (r * 1.06, .3), (r, h * .55 + .3), (r * .84, h * .82 + .3), (r * .5, h * .97 + .3), (.02, h + .3)], 10, seed, False, .045, seed, (0, -np.sign(m[2]) * -lean))
+    turned(p['stone'], m - [0, .3, 0], [(r * 1.10, 0), (r * 1.06, .3), (r, h * .55 + .3), (r * .80, h * .86 + .3), (.02, h + .3)], 8, seed, False, .045, seed, (0, -np.sign(m[2]) * -lean))
     p.stops.append([m, r, m[1] + h])
 
 
@@ -143,24 +143,24 @@ def guard(p, m, r, h, seed, lean=0.):
 def deck_(p):
     """planks across, worn pale where the wheels run"""
     g = np.random.default_rng(3)
-    n = int(L / .27)
+    n = few(L / .27, 6)
     for i in range(n):
         x = (i + .5) * L / n
         slope = np.arctan2(y(x + .1) - y(x - .1), .2)
         f, up = .74 + .22 * g.random(), .010 * g.random()
         z0 = 0.
-        cuts = sorted(g.uniform(-W * .7, W * .7, size=1)) if i % 3 else []
+        cuts = sorted(g.uniform(-W * .7, W * .7, size=1)) if i % 3 and not PLAIN[0] else []
         for a, b in zip([-W - .06] + cuts, cuts + [W + .06]):       # most are two planks end to end
             board(p['wood'], up3(x, y(x) - .05 + up, (a + b) / 2), (0, 0, 1), (np.cos(slope), np.sin(slope), 0), [b - a - .012, L / n - .018, .10], shade(f * (.92 + .16 * g.random())), i * 7 + int(a * 10) + 90, False, False)
     for s in (-1, 1):
         for z in (.80,):                                            # two broad boards along it: they take the wheels, and they rumble
-            for o, cuts in ((-.13, (.4, 2.6, 5.5, 8.3, 11.2, L - .4)), (.13, (.4, 3.9, 6.7, 9.9, 12.3, L - .4))):      # no two of their joints meet
+            for o, cuts in () if PLAIN[0] else ((-.13, (.4, 2.6, 5.5, 8.3, 11.2, L - .4)), (.13, (.4, 3.9, 6.7, 9.9, 12.3, L - .4))):      # no two of their joints meet
                 for i, (x0, x1) in enumerate(zip(cuts[:-1], cuts[1:])):
                     k = np.linspace(x0 + .008, x1 - .008, 4)
                     for a, b in zip(k[:-1], k[1:]):
                         m = (a + b) / 2
                         board(p['wood'], up3(m, y(m) + .006, s * z + o), up3(b - a, y(b) - y(a), 0), (0, 0, 1), [b - a, .25, .028], shade(.97 - .05 * (i % 3)), i * 11 + 3 * s + int(o * 40) + 50, False, False)
-    X = np.linspace(.0, L, 13)
+    X = np.linspace(.0, L, few(12) + 1)
     for z in (-W * .5, W * .5):
         for a, b in zip(X[:-1], X[1:]):
             beam(p['beam'], up3(a, y(a) - .22, z), up3(b, y(b) - .22, z), .26, .24)
@@ -180,7 +180,7 @@ def sides(p, r):
 
 def low_wall(p, X, long, s):
     g = np.random.default_rng(int(long * 100) + int(X(0) * 7) + s)
-    n = int(long / .24)
+    n = few(long / .24)
     for z, o, up, low in ((W + .025, -1, 0., .04), (W + THICK - .025, 1, 0., -.30)):
         e = np.linspace(0, 1, n + 1) + np.concatenate([[0], g.normal(size=n - 1) * .10 / n, [0]])
         for i in range(n):
@@ -205,7 +205,7 @@ def opening(x, a, b, wide):
 def over(p, r, a, b, s, wide):
     g = np.random.default_rng(int(a * 10) + s)
     z = W + THICK / 2 + .02
-    n = int((b - a) / .20)
+    n = few((b - a) / .20, 3)
     e = np.linspace(a, b, n + 1)
     for i in range(n):
         x = (e[i] + e[i + 1]) / 2
@@ -217,7 +217,7 @@ def over(p, r, a, b, s, wide):
             quad(p['wood'], q, np.array([[.0, 0], [.09, 0], [.09, -(hi - lo[1]) / 2], [0, -(hi - lo[0]) / 2]]) + [plank(g), g.random()], f, up3(0, 0, s * o))
         if not PLAIN[0]:
             quad(p['wood'], [up3(e[i], lo[0], s * (z - .025)), up3(e[i + 1], lo[1], s * (z - .025)), up3(e[i + 1], lo[1], s * (z + .025)), up3(e[i], lo[0], s * (z + .025))], [[0, 0], [.1, 0], [.1, .03], [0, .03]], shade(.6), up3(0, -1, 0))
-    m = 7                                                            # a bent timber follows the edge of the opening
+    m = 4 if PLAIN[0] else 7                                                            # a bent timber follows the edge of the opening
     x = np.linspace(a + .06, b - .06, m)
     h = opening(x, a, b, wide)
     h[0] = h[-1] = SPRING - .30
@@ -228,12 +228,13 @@ def over(p, r, a, b, s, wide):
 def frame(p, r):
     """posts that stand on the low walls and bend over the way until they meet: like standing in an upturned boat"""
     for i, x in enumerate(POSTS):
-        an = np.linspace(0, np.pi, 11)
+        N = few(10, 2)
+        an = np.linspace(0, np.pi, N + 1)
         for s in (-1, 1):
             z = s * (W + THICK / 2 - .06)
             hewn(p['beam'], up3(x, y(x) + SILL + .04, z), up3(x, SPRING + .05, z * .995), .27, .27, .05, shade(.94 + .05 * (i % 2)))
-        R = np.stack([np.full(11, x), SPRING + .12 + (CROWN - SPRING) * np.sin(an), (W + THICK / 2 - .06) * np.cos(an)], 1)
-        for k in range(10):
+        R = np.stack([np.full(N + 1, x), SPRING + .12 + (CROWN - SPRING) * np.sin(an), (W + THICK / 2 - .06) * np.cos(an)], 1)
+        for k in range(N):
             hewn(p['beam'], R[k], R[k + 1], .24, .25, .04, shade(.94 + .05 * (i % 2)), long=.05)
     if PLAIN[0]:
         return
@@ -251,7 +252,7 @@ def bay(p, r, s):
     """a room for two over the water: whoever stands in it lets the carts go by. A bench along its outer wall"""
     g = np.random.default_rng(77 + s)
     z0, z1, f = W - .02, W + OUT, TOP
-    n = int(2 * BAY / .24)
+    n = few(2 * BAY / .24)
     for i in range(n):                                               # its floor
         x = MID - BAY + (i + .5) * 2 * BAY / n
         board(p['wood'], up3(x, f - .045 + .008 * g.random(), s * (z0 + z1) / 2), (0, 0, 1), (1, 0, 0), [z1 - z0, 2 * BAY / n - .014, .09], shade(.70 + .24 * g.random()), i * 5 + s + 300, True, False)
@@ -261,22 +262,25 @@ def bay(p, r, s):
         a = [up3(MID + x * .56, WATER + .55, s * (FACE + .16)), up3(MID + x * .80, WATER + 1.02, s * (FACE + .62)), up3(MID + x, f - .32, s * (z1 - .22))]
         for q0, q1 in zip(a[:-1], a[1:]):
             hewn(p['beam'], q0, q1, .20, .22, .04, long=.04)
-    k = int(2 * BAY / .20)
-    walls = [(up3(MID - BAY, 0, s * z1), up3(MID + BAY, 0, s * z1), k)] + [(up3(MID + q * BAY, 0, s * (W + THICK - .04)), up3(MID + q * BAY, 0, s * z1), 6) for q in (-1, 1)]
+    k = few(2 * BAY / .20)
+    walls = [(up3(MID - BAY, 0, s * z1), up3(MID + BAY, 0, s * z1), k)] + [(up3(MID + q * BAY, 0, s * (W + THICK - .04)), up3(MID + q * BAY, 0, s * z1), few(6)) for q in (-1, 1)]
     for a, b, n in walls:                                            # boards round it
         d, long = unit(b - a), np.linalg.norm(b - a)
-        out = up3(0, 0, s) if n == k else up3(np.sign(a[0] - MID), 0, 0)
+        out = up3(0, 0, s) if abs(d[0]) > .5 else up3(np.sign(a[0] - MID), 0, 0)
         for i in range(n):
             m = a + (b - a) * (i + .5) / n
             low = -.42 - .12 * g.random()
             board(p['wood'], m + [0, f + (SILL - .05 + low) / 2, 0] + out * .012 * g.random(), (0, 1, 0), d, [SILL - .05 - low, long / n - .012, .06], shade(.68 + .30 * g.random()), i * 3 + int(m[0] * 9) + 500)
-        hewn(p['pale'], a + [0, f + SILL, 0] - d * (.10 if n == k else 0), b + [0, f + SILL, 0] + d * (.10 if n == k else -.06), .24, .10, .03, shade(.54), ends=True)
+        hewn(p['pale'], a + [0, f + SILL, 0] - d * (.10 if abs(d[0]) > .5 else 0), b + [0, f + SILL, 0] + d * (.10 if abs(d[0]) > .5 else -.06), .24, .10, .03, shade(.54), ends=True)
     p.stops.append([up3(MID - BAY + .1, f + SILL - .15, s * z1), up3(MID + BAY - .1, f + SILL - .15, s * z1), .15])
     for q in (-1, 1):
         p.stops.append([up3(MID + q * BAY, f + SILL - .15, s * (W + THICK)), up3(MID + q * BAY, f + SILL - .15, s * (z1 - .1)), .15])
         x, z = MID + q * (BAY - .02), s * (z1 - .02)                  # a post at each outer corner, standing on the rail
         hewn(p['beam'], up3(x, f + SILL + .04, z), up3(x - q * .04, float(r.under(x, z)) + .12, z * .995), .19, .19, .04)
         p.stops.append([up3(x, 0, z), .12, None])
+    q = up3(MID + .5 * s, f + 2.42, s * (W + .95))                   # a light over the bench, beside the way
+    rope(p, [q[0], float(r.under(q[0], q[2])) + .05, q[2]], q, 0., .012, n=2)
+    lantern(p, q, .95)
     z = s * (z1 - .30)                                               # the bench
     for i, w in enumerate((-.13, .13)):
         board(p['wood'], up3(MID, f + .44, z + w), (1, 0, 0), (0, 0, 1), [2 * BAY - .16, .25, .07], shade(1. - .08 * i), i + 40)
@@ -289,7 +293,7 @@ def ends(p, r):
     """over each entrance boards close the hood down to the rib, and before them hangs a lantern"""
     g = np.random.default_rng(8)
     for x, sg in ((POSTS[0] - .02, -1), (POSTS[-1] + .02, 1)):
-        n = 22
+        n = few(22, 3)
         e = np.linspace(-W - .32, W + .32, n + 1)
         for i in range(n):
             z = (e[i] + e[i + 1]) / 2
@@ -367,3 +371,9 @@ def solid(u, b):
     d = np.maximum(np.abs(u - MID) - BAY, z - W - OUT)
     rim = np.maximum(np.abs(d) - .12, W + THICK * .6 - z)
     return np.minimum(side, rim)
+
+
+def measures():
+    """for bridges.gd: places in metres of the world"""
+    r = lambda q: [round(float(k), 5) for k in q]
+    return dict(at=r(at._a), way=r(at.BR_DIR), long=round(float(L), 3), free=W, bay=[round(float(MID - BAY), 3), round(float(MID + BAY), 3), W + OUT])
