@@ -17,6 +17,7 @@ const CHALK := Marks.CHALK
 const CARROT := Color(0.93, 0.55, 0.24)
 const FONT := preload("res://assets/ui/chalk.ttf")
 const NAME := preload("res://assets/ui/name.ttf")
+const TAUGHT := 3                # so often the ring says which button
 const STICK := 74.0
 const JUMP := 46.0
 const MENU := 30.0
@@ -48,6 +49,22 @@ var _aim_what := ""
 var _aim_new := false
 var _way := ""
 var _aim_busy := false
+var _ring_now := {}              # see ring()
+var _ring_at := Vector2.INF
+var _ring_was := 0.0             # how full it was
+var _ring_pops := {}             # the piece that has just come -> 1..0
+var _ring_hop := 0.0             # the whole ring jumps a little with it
+var _ring_small := 0.0           # 1: the hands are at work
+var _ring_end := {}              # it is full: {at, t}
+var _ring_done := 0              # so many were filled
+var _row := Control.new()
+var _row_now := {}               # see row()
+var _row_was := {}               # row -> {mark: how far}
+var _row_pops := {}
+var _row_t := 0.0                # so long it still shows
+var _row_a := 0.0
+var _stamp := ""
+var _stamp_t := 0.0
 var _toast_t := 0.0
 var _toast_light := false
 var _note_t := 0.0
@@ -87,11 +104,12 @@ func _init() -> void:
 
 func _ready() -> void:
 	orders.kitchen = kitchen
-	for c: Control in [orders, _names, _burns, _aim, _glass, front, _call]:
+	for c: Control in [orders, _names, _burns, _row, _aim, _glass, front, _call]:
 		c.set_anchors_preset(PRESET_FULL_RECT)
 		c.mouse_filter = MOUSE_FILTER_IGNORE
 		add_child(c)
 	_aim.draw.connect(_draw_aim)
+	_row.draw.connect(_draw_row)
 	_glass.draw.connect(_draw_glass)
 	_names.draw.connect(_draw_names)
 	_burns.draw.connect(_draw_burns)
@@ -237,6 +255,7 @@ func _turned() -> void:
 	front.visible = not _on and not board.open()
 	_glass.visible = _on and touch and not board.open()
 	_aim.visible = _on and not board.open()
+	_row.visible = _aim.visible
 	_names.visible = _on
 	_burns.visible = _on and not board.open()
 	if board.open() or not _on:
@@ -589,7 +608,8 @@ func _draw_burns() -> void:
 func _draw_aim() -> void:
 	_draw_tell()
 	_draw_word()
-	if not touch and not _aim_busy:
+	_draw_ring()
+	if not touch and (not _aim_busy or _ring_now and not _ring_now.busy):
 		var c := (size * 0.5).round()
 		var r := 4.0 if _aim_what in ["", "offer", "put", "throw"] else 6.0
 		_aim.draw_rect(Rect2(c - Vector2(r + 2, r + 2), Vector2(r + 2, r + 2) * 2.0), Color(INK, 0.85))
@@ -666,6 +686,188 @@ func _inked_on(on: Control, what: String, at: Vector2, dot: float) -> void:
 	Marks.draw(on, what, at, dot, CHALK)
 
 
+# ------------------------------------------------------------ all that isn't cooking: hold, and a ring fills up. See input/easy_job.gd
+
+## {what, word, part 0..1, knocks, grey, busy, beat}, or {}: nothing. `at`: where the finger is
+func ring(r: Dictionary, at := Vector2.INF) -> void:
+	if r.is_empty() and _ring_now.is_empty():
+		return
+	if r and _ring_now.get("what", "") == r.what:
+		var n: int = r.knocks
+		for i in range(floori(_ring_was * n + 0.001), floori(r.part * n + 0.001)):
+			_ring_pops[i] = 1.0
+			_ring_hop = 1.0
+			if r.busy:
+				Sfx.buzz(12)
+		if r.part >= 1.0 and _ring_was < 1.0:
+			_ring_end = {at = _ring_middle(), t = 0.0}
+			_ring_done += 1
+	else:
+		if _ring_was > 0.8 and _ring_was < 1.0 and _ring_now.get("busy", false) and _ring_end.is_empty():      # the last knock, and the thing that had the ring is gone with it
+			_ring_end = {at = _ring_middle(), t = 0.0}
+			_ring_done += 1
+		_ring_pops.clear()
+		_ring_hop = 0.0
+	_ring_was = r.get("part", 0.0)
+	_ring_now = r
+	_ring_at = at
+	_aim.queue_redraw()
+
+
+func _ring_middle() -> Vector2:
+	return _ring_at if touch and _ring_at != Vector2.INF else (size * 0.5).round()
+
+
+func _draw_ring() -> void:
+	var wide := 84.0 if touch else lerpf(40.0, 26.0, _ring_small)      # while the hands work one looks at them, not at it
+	if _ring_end:
+		var u: float = _ring_end.t / 0.45
+		var a := 1.0 - u
+		_aim.draw_arc(_ring_end.at, wide + 34.0 * sqrt(u), 0, TAU, 48, Color(CARROT, a), 7.0 * a + 1.0)
+		for i in 11:                                         # an odd number: no two of them lie on one line through the middle
+			var way := Vector2.from_angle(TAU * i / 11.0 + 0.3)
+			var q: Vector2 = _ring_end.at + way * (wide + 14.0 + 52.0 * sqrt(u))
+			_aim.draw_rect(Rect2((q - Vector2(4, 4) * a).round(), Vector2(8, 8) * a), Color(CHALK, a))
+	if _ring_now.is_empty():
+		return
+	var r := _ring_now
+	var c := _ring_middle()
+	var n: int = r.knocks
+	var busy: bool = r.busy
+	var full := Color(0.56, 0.54, 0.50) if r.grey else CARROT
+	var line := 0.5 if busy and not touch else 1.0
+	wide += 5.0 * _ring_hop
+	var gap := 5.0 / wide if n > 1 else 0.0
+	_aim.draw_arc(c, wide, 0, TAU, 64, Color(INK, 0.40), 14.0 * lerpf(1.0, line, 0.8))
+	for i in n:
+		var from := TAU * i / n - PI * 0.5 + gap * 0.5
+		var long := TAU / n - gap
+		var part := clampf(r.part * n - i, 0.0, 1.0)
+		if n > 1 and n * r.part - i < 0.999:                   # a piece comes as a whole. How far the next one is one sees faintly
+			_aim.draw_arc(c, wide, from, from + long, 24, Color(CHALK, 0.30), 4.0)
+			if part > 0.0 and busy:
+				_aim.draw_arc(c, wide, from, from + long * part, 24, Color(CHALK, 0.75), 4.0)
+			continue
+		if n == 1:
+			_aim.draw_arc(c, wide, 0, TAU, 64, Color(CHALK, 0.30), 4.0)
+		if part > 0.0:
+			var pop: float = _ring_pops.get(i, 0.0)
+			_aim.draw_arc(c, wide + 6.0 * pop, from, from + long * part, 64 if n == 1 else 24, Color(full.lerp(Color.WHITE, pop), lerpf(0.8, 1.0, line)), 8.0 * lerpf(1.0, line, 0.7) + 8.0 * pop * line)
+	if r.has("beat"):                                        # a second one closes round it: press when they meet
+		var far: float = r.beat
+		var hot := smoothstep(0.26, 0.0, absf(far))
+		_aim.draw_arc(c, wide * (1.0 + 1.5 * far), 0, TAU, 64, INK, 8.0)
+		_aim.draw_arc(c, wide * (1.0 + 1.5 * far), 0, TAU, 64, Color(CHALK, 0.9).lerp(CARROT, hot), 4.0 + 3.0 * hot)
+	if busy and not r.grey or r.word == "":
+		return
+	var w := FONT.get_string_size(r.word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+	var y := c.y + wide + 46.0 if not touch else c.y - wide - 40.0
+	var x := c.x - w * 0.5
+	if _ring_done < TAUGHT and not r.grey and not touch:
+		_inked_on(_aim, "mouse", Vector2(x - 6.0, y - 9.0), 3.0)
+		x += 20.0
+	_aim.draw_string_outline(FONT, Vector2(x, y), r.word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 10, INK)
+	_aim.draw_string(FONT, Vector2(x, y), r.word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, CHALK if not r.grey else Color(0.72, 0.69, 0.63))
+
+
+## the steps until the camp stands, see ui/steps.gd: {of, stamp, steps}, or {}
+func row(r: Dictionary) -> void:
+	var before: Dictionary = _row_was.get(r.get("of", ""), {})
+	var open := false
+	for s: Dictionary in r.get("steps", []):
+		open = open or s.part < 1.0
+		if s.part >= 1.0 and before.get(s.mark, 1.0) < 1.0:
+			_row_pops[s.mark] = 1.0
+	if r and not open and before.values().any(func(p: float) -> bool: return p < 1.0):
+		_stamp = r.stamp
+		_stamp_t = 0.0
+		Sfx.buzz(60)
+	for of: String in _row_was.keys():                       # what is no longer there begins anew the next time
+		if of != r.get("of", ""):
+			_row_was.erase(of)
+	if r:
+		var is_ := {}
+		for s: Dictionary in r.steps:
+			is_[s.mark] = float(s.part)
+		_row_was[r.of] = is_
+	var told := str(r.steps.map(func(s: Dictionary) -> bool: return s.part >= 1.0)) if open else ""
+	if told != _row_told:
+		_row_told = told
+		_row_t = ROW
+	_row_now = r if open else {}
+	_toast.offset_top = 92.0 if _row_now and _row_a > 0.0 else 26.0
+	_row.queue_redraw()
+
+
+const CHIP := 24.0
+const ROW := 3.5                 # seconds it stays after each step: then one is alone with the camp again
+var _row_told := ""
+const STAMPED := 2.6             # seconds
+
+func _draw_row() -> void:
+	var y := _safe.position.y + 48.0
+	if _row_now and _row_a > 0.0:
+		var f := _row_a
+		var all: Array = _row_now.steps
+		var step := CHIP * 2.0 + 22.0
+		var x := size.x * 0.5 - step * (all.size() - 1) * 0.5
+		var next := true
+		for i in all.size():
+			var s: Dictionary = all[i]
+			var c := Vector2(x + i * step, y).round()
+			var done: bool = s.part >= 1.0
+			var pop: float = _row_pops.get(s.mark, 0.0)
+			var big := CHIP * (1.0 + 0.35 * sin(PI * pop))
+			if i:                                            # two dots lead on to it
+				for k in 2:
+					_row.draw_rect(Rect2((c + Vector2(-step * 0.5 - 6.0 + 9.0 * k, -2.0)).round(), Vector2(4, 4)), Color(CHALK, 0.6 * f))
+			_row.draw_circle(c, big + 3.0, Color(INK, 0.80 * f))
+			_row.draw_circle(c, big, Color(CARROT, f) if done else Color(0.16, 0.13, 0.11, 0.85 * f))
+			if not done:
+				var here := next
+				next = false
+				_row.draw_arc(c, big - 2.0, 0, TAU, 40, Color(CHALK, (0.75 if here else 0.28) * f), 2.5)
+				if s.part > 0.0:
+					_row.draw_arc(c, big - 2.0, -PI * 0.5, -PI * 0.5 + TAU * s.part, 40, Color(CARROT, f), 5.0)
+				Marks.draw(_row, s.mark, c, 3.0, Color(CHALK, (1.0 if here or s.part > 0.0 else 0.45) * f))
+			else:
+				Marks.draw(_row, s.mark, c, 3.0, Color(INK, f))
+	if _stamp:
+		var u := clampf(_stamp_t / 0.14, 0.0, 1.0)
+		var a := minf(u, 1.0) * clampf((STAMPED - _stamp_t) / 0.35, 0.0, 1.0)
+		var k := lerpf(2.1, 1.0, u * u) + 0.05 * sin(clampf((_stamp_t - 0.14) / 0.2, 0.0, 1.0) * PI)
+		_row.draw_set_transform(Vector2(size.x * 0.5, y + 84.0), -0.07, Vector2(k, k))
+		var w := NAME.get_string_size(_stamp, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x
+		var r := Rect2(-w * 0.5 - 26.0, -42.0, w + 52.0, 84.0)
+		_row.draw_rect(r.grow(5.0), Color(INK, a))
+		_row.draw_rect(r, Color(CARROT, a))
+		_row.draw_rect(r.grow(-7.0), Color(INK, a), false, 3.0)
+		_row.draw_string(NAME, Vector2(-w * 0.5, 21.0), _stamp, HORIZONTAL_ALIGNMENT_LEFT, -1, 64, Color(INK, a))
+		_row.draw_set_transform(Vector2.ZERO)
+
+
+func _ring_time(dt: float) -> void:
+	for of: Dictionary in [_ring_pops, _row_pops]:
+		for i: Variant in of.keys():
+			of[i] -= dt / 0.22
+			if of[i] <= 0.0:
+				of.erase(i)
+	_ring_hop = maxf(0.0, _ring_hop - dt / 0.16)
+	_ring_small = move_toward(_ring_small, float(_ring_now.get("busy", false)), dt / 0.18)
+	if _ring_end:
+		_ring_end.t += dt
+		if _ring_end.t > 0.45:
+			_ring_end = {}
+		_aim.queue_redraw()
+	_row_t -= dt
+	_row_a = move_toward(_row_a, float(_row_t > 0.0), dt / 0.35)
+	if _stamp:
+		_stamp_t += dt
+		if _stamp_t > STAMPED:
+			_stamp = ""
+		_row.queue_redraw()
+
+
 # ------------------------------------------------------------ messages
 
 ## `light`: the slate tells it better, so it isn't written across it
@@ -689,6 +891,7 @@ func _process(dt: float) -> void:
 		_away_t -= dt
 		_order_t -= dt
 		_glass.queue_redraw()
+	_ring_time(dt)
 	if _word and _word_t < RESTS + 0.2:
 		_word_t += dt
 		_aim.queue_redraw()

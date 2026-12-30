@@ -277,8 +277,8 @@ func poles_there() -> void:
 	check("the tripod stands", t.stands(), how())
 
 
-func pot_there() -> void:
-	await go_to(-3.17, -0.15, Vector3.INF, [Vector2(-2.42, -3.0)])
+func pot_there(from := Vector2(-3.17, -0.15)) -> void:
+	await go_to(from.x, from.y, Vector3.INF, [Vector2(-2.42, -3.0)])
 	await click(t.pot.global_transform * Vector3(0, 0.5, 0), 0.6)
 	check("I have the pot again", has(t.pot), how())
 	await secs(0.3)
@@ -382,7 +382,7 @@ func check_all() -> void:
 
 
 ## Drives through the village at every hour of the day and measures how near anybody comes to horse and cart:  -- film folk journey (headless).
-## FROM=7 TO=19 the hours, GAIT=1 at a walk, OFF=1 as if nobody waited
+## FROM=7 TO=19 the hours, GAIT=1 at a walk, OFF=1 as if nobody waited, SAYS=1 what somebody did who came too near
 func folk() -> void:
 	if OS.has_environment("OFF"):
 		Neighbour.lets_by = Callable()
@@ -392,7 +392,7 @@ func folk() -> void:
 	for at in range(from, to):
 		hour(at)
 		t.place = "camp"
-		_packed(78.0)
+		await _rides_from(78.0)
 		await _on_seat(0)
 		t.gait = gait
 		var least := {}
@@ -405,7 +405,7 @@ func folk() -> void:
 			for o in Villager.everybody:
 				if not o.visible or not o.is_inside_tree():
 					continue
-				for w: Array in [["cart", t.cart.global_transform, Rect2(-OpenCart.HALF.x - 0.35, -OpenCart.HALF.y - 0.05, OpenCart.HALF.x * 2.0 + 0.9, OpenCart.HALF.y * 2.0 + 0.1)], ["horse", t.horse.global_transform, Rect2(-0.32, -1.15, 0.64, 2.3)]]:
+				for w: Array in _rolls():
 					var q: Vector3 = (w[1] as Transform3D).affine_inverse() * o.global_position
 					var r: Rect2 = w[2]
 					var p := Vector2(q.x, q.z)
@@ -413,6 +413,8 @@ func folk() -> void:
 					var name_ := "%s %s" % [o.kind, w[0]]
 					if far < least.get(name_, [1.0])[0]:
 						least[name_] = [snappedf(far, 0.01), snappedf(t.s, 0.1), p.snapped(Vector2.ONE * 0.01), snappedf(o.speed, 0.01)]
+					if far < 0.18 and OS.has_environment("SAYS") and n % 15 == 0:
+						print("   %s %.2f at %s, cart %.1f m %.1f m/s, it %.2f m/s, waited %.1f" % [name_, far, p.snapped(Vector2.ONE * 0.01), t.s, t.v, o.speed, o.get("_stood") if o is Neighbour else -1.0])
 		for w: String in least:
 			check("%02d:00 %s" % [at, w], least[w][0] > 0.18, least[w])
 		check("%02d:00 there" % at, t.place == "meadow", "%.0f s, stood %.0f s" % [n / 60.0, stood / 60.0])
@@ -420,15 +422,48 @@ func folk() -> void:
 		await secs(0.5)
 
 
+func _rides_from(far: float) -> void:
+	_packed(far)
+
+
+## metres a second squared: the hardest place is the village bridge
+func _bump() -> float:
+	return 2.0
+
+
+func _first_far() -> float:
+	return 3.6
+
+
+func _horses() -> Array[Horse]:
+	return [t.horse]
+
+
+func _pair_too() -> void:
+	pass
+
+
+## `v`: a point of a horse or its blanket at rest, `w`: where it is now
+func _flank(_bones: Skeleton3D, _what: String, _v: Vector3, _w: Vector3) -> void:
+	pass
+
+
+## what of mine rolls there, and how much room each takes on the ground: name, where, from above
+func _rolls() -> Array:
+	return [["cart", t.cart.global_transform, Rect2(-OpenCart.HALF.x - 0.35, -OpenCart.HALF.y - 0.05, OpenCart.HALF.x * 2.0 + 0.9, OpenCart.HALF.y * 2.0 + 0.1)], ["horse", t.horse.global_transform, Rect2(-0.32, -1.15, 0.64, 2.3)]]
+
+
 ## Rides the whole way at a trot and measures on the real shapes, as they are bent in that moment: do the reins go into the horse, do the shafts,
 ## how far apart are horse and cart where they are tied, and how hard is the seat thrown about:  -- touch journey
 func touch() -> void:
 	var h := t.harness
+	await _rides_from(_first_far())
 	var skins := []
-	for m: MeshInstance3D in t.horse.bones.bones.find_children("*", "MeshInstance3D", true, false):
-		if String(m.name) in ["Blanket", "Horse"]:
-			var a := m.mesh.surface_get_arrays(0)
-			skins.append([m, a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_BONES], a[Mesh.ARRAY_WEIGHTS]])
+	for o in _horses():
+		for m: MeshInstance3D in o.bones.bones.find_children("*", "MeshInstance3D", true, false):
+			if String(m.name) in ["Blanket", "Horse"]:
+				var a := m.mesh.surface_get_arrays(0)
+				skins.append([m, a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_BONES], a[Mesh.ARRAY_WEIGHTS], o.bones.bones])
 	var deep := [0.0]
 	var side := [INF]
 	var tie := [0.0]
@@ -437,7 +472,6 @@ func touch() -> void:
 	var hard := 0.0
 	var sum := 0.0
 	var turned := 0.0
-	_packed(3.6)
 	await _on_seat(0)
 	t.act("rein", [1])
 	await secs(1.5)
@@ -461,12 +495,13 @@ func touch() -> void:
 		for i in 2:
 			var tip := shafts.global_transform * (OpenCart.TIP * Vector3(1, 1, 1 if i else -1))
 			var ring := h.on_collar(Harness.RING * Vector3(1 if i else -1, 1, 1))
-			var far := tip.distance_to(ring)
+			var far := tip.distance_to(ring) if _horses().size() == 1 else 0.0      # two have no loops: see _pair_too
 			if far > tie[0]:
 				tie = [far, t.s]
 			var gap := h.points()[i][Harness.HEAD + Harness.BACK].distance_to(t.rein_end(1.0 if i else -1.0))
 			if gap > hand[0]:
 				hand = [gap, t.s]
+		_pair_too()
 		if n % 45:
 			continue
 		var out := shafts.global_transform.affine_inverse()
@@ -476,8 +511,8 @@ func touch() -> void:
 			for b in m.skin.get_bind_count():
 				var id := m.skin.get_bind_bone(b)
 				if id < 0:
-					id = t.horse.bones.bones.find_bone(m.skin.get_bind_name(b))
-				bones.append(t.horse.bones.bones.global_transform * t.horse.bones.bones.get_bone_global_pose(id) * m.skin.get_bind_pose(b))
+					id = (sk[4] as Skeleton3D).find_bone(m.skin.get_bind_name(b))
+				bones.append((sk[4] as Skeleton3D).global_transform * (sk[4] as Skeleton3D).get_bone_global_pose(id) * m.skin.get_bind_pose(b))
 			var per: int = sk[2].size() / sk[1].size()
 			for q in sk[1].size():
 				var v: Vector3 = sk[1][q]
@@ -489,9 +524,10 @@ func touch() -> void:
 					if much > 0.0:
 						w += bones[sk[2][q * per + b]] * v * much
 				var l := out * w
-				var room := 0.36 - 0.034 - absf(l.z)
+				var room := 0.36 - 0.034 - absf(l.z) if _horses().size() == 1 else absf(l.z) - OpenCart.JOINED - 0.034      # one goes between them, two beside the pole
+				_flank(sk[4], m.name, v, w)
 				if absf(l.y) < 0.06 and room < side[0]:
-					side = [room, t.s, m.name, v]
+					side = [room, t.s, m.name, v, l]
 				for r: PackedVector3Array in h.points():
 					for k in range(Harness.HEAD + 1, Harness.HEAD + Harness.BACK - 1):
 						var p := Geometry3D.get_closest_point_to_segment(w, r[k], r[k + 1])
@@ -502,7 +538,7 @@ func touch() -> void:
 	check("nor the shafts into its sides", side[0] > 0.01, side)
 	check("the loops hold: from ring to shaft it is never further than they are long", tie[0] < 0.34, tie)
 	check("the reins end in the hands", hand[0] < 0.05, hand)
-	check("the seat is not thrown about", hard < 2.0, "at most %.2f m/s2 at %.1f m, usual %.2f, %d pictures" % [hard, turned, sqrt(sum / seat.size()), n])
+	check("the seat is not thrown about", hard < _bump(), "at most %.2f m/s2 at %.1f m, usual %.2f, %d pictures" % [hard, turned, sqrt(sum / seat.size()), n])
 
 
 ## how much room is over the cloth roof under everything the road passes: `under roof` instead of check
@@ -812,9 +848,19 @@ func close() -> void:
 	await _train([Vector3(4.4, 1.5, 3.8), Vector3(0.6, 2.2, 5.6)], 8.0, 2.0)
 
 
+## from straight ahead: the horse has to be in the middle before the cart
+func front() -> void:
+	hour(16.5)
+	_packed(87.0)                                             # a straight piece of the road
+	await _train(FRONT, 5.0, 1.0)
+
+
 func bridge() -> void:
 	_packed(70.0)
 	await _train([Vector3(7.5, 1.9, -2.2), Vector3(7.0, 1.7, 2.0)], 7.0)
+
+
+const FRONT := [Vector3(9.0, 2.1, 0), Vector3(7.4, 1.9, 0)]
 
 
 func _train(eyes: Array, long: float, mid := 1.4) -> void:

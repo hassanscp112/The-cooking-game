@@ -101,7 +101,7 @@ func stands() -> Variant:
 	var t := _travel()
 	if t == null or _took:
 		return null
-	var p := t.spot() + t.cart.global_basis.z * lerpf(0.62, 0.86, t.poles.open)
+	var p := t.spot() + t.yard().basis.z * lerpf(0.62, 0.86, t.poles.open)
 	return Vector2(p.x, p.z)
 
 

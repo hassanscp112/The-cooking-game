@@ -1,4 +1,5 @@
-"""For buying in the village: the small leather purse, the slate for prices, a plain wooden tag for a station, and the cloth that closes a honey pot.
+"""For buying in the village: the small leather purse, the slate for prices, a plain wooden tag for a station, the cloth that closes a honey pot, and the
+little brass bell on its iron spring that rings when something is paid (Bell: zero is where it hangs, Bell_Stand: zero is the counter, the bell hangs at 0 | 14.4 | 0).
    python3 tools/art/market.py SCANS_DIR game/market/art
 Shapes in centimetres, saved in metres, Y up. The purse stands on the ground, its mouth on top. Slate and tag: their middle is zero, their faces look along Z, and what stands
 on a slate can be read from both sides (its picture is drawn in the game, see Stall.chalk)."""
@@ -200,5 +201,86 @@ wood = wood * (.62 + .38 * step(0, .06, rim))[..., None] * (1 - .8 * (1 - step(.
 sheet[:S, S:] = wood
 at = lambda u, w: ((S + 1 + u * (S - 2)) / (S * 2), (1 + w * (S - 2)) / (S * 2))
 board('Tag', 5.6, 3.9, .55, lambda x, y: at(.5 + .5 * x, .5 - .5 * y), lambda e, f: at(.1 + .8 * e, .90 + .06 * f), 1.0)
+def turned(line, seg, about=(0, 0, 0)):
+    """a line of [out, up] turned round Y: points, triangles. Both ends are left as they are"""
+    P = [V3(r * math.cos(math.tau * k / seg), y, r * math.sin(math.tau * k / seg)) + V3(*about) for r, y in line for k in range(seg)]
+    T = [t for i in range(len(line) - 1) for k in range(seg) for t in ([i * seg + k, i * seg + (k + 1) % seg, (i + 1) * seg + k], [i * seg + (k + 1) % seg, (i + 1) * seg + (k + 1) % seg, (i + 1) * seg + k])]
+    return np.array(P), np.array(T)
+
+
+def bell_mesh():
+    """a small brass bell, zero is the ring it hangs by: outside down to the lip, inside up again, its tongue, its ring"""
+    out = [(.05, -.80), (.85, -.86), (1.45, -1.15), (1.78, -1.75), (1.92, -2.70), (2.04, -3.60), (2.20, -4.35), (2.52, -5.00), (2.90, -5.42)]
+    into = [(2.74, -5.48), (2.30, -4.95), (1.96, -4.20), (1.72, -2.70), (1.40, -1.60), (.05, -1.30)]
+    v, t = turned(out + into, 14)
+    parts = [(v, t)]
+    parts.append(turned([(.02, -4.80), (.36, -4.98), (.50, -5.35), (.36, -5.72), (.02, -5.88)], 7))
+    parts.append(turned([(.10, -1.3), (.10, -5.0)], 5))
+    v, t = turned([(.42 + .15 * math.cos(b), .15 * math.sin(b)) for b in np.arange(6) * math.tau / 5], 9)
+    parts.append((np.stack([v[:, 0], v[:, 2] - .42, v[:, 1]], -1), t))
+    vs, ts, n = [], [], 0
+    for v, t in parts:
+        vs.append(v), ts.append(t + n)
+        n += len(v)
+    return np.concatenate(vs), np.concatenate(ts)
+
+
+def bell(p):
+    """about the same as a shape, for its shadows"""
+    r, h = np.hypot(p[..., 0], p[..., 2]), -p[..., 1]
+    o = np.interp(h, [.8, .9, 1.15, 1.75, 2.7, 3.6, 4.35, 5.0, 5.45], [.4, .85, 1.45, 1.78, 1.92, 2.04, 2.2, 2.52, 2.9])
+    cup = np.maximum(np.abs(r - o + .10) - .12, np.maximum(h - 5.47, .8 - h))
+    return np.minimum(np.minimum(cup, np.maximum(r - o, np.abs(h - 1.05) - .22)), np.linalg.norm(p - V3(0, -5.35, 0), axis=-1) - .50)
+
+
+BENT = [V3(-3.5, 1.2, 0), V3(-4.1, 4.6, 0), V3(-4.45, 8.2, 0), V3(-4.15, 11.7, 0), V3(-2.9, 14.3, 0), V3(-1.1, 15.4, 0), V3(.12, 14.85, 0), V3(.30, 14.22, 0), V3(-.05, 14.02, 0)]
+
+
+def stand(p):
+    """half a small log, and a strip of iron that comes out of it and bends over"""
+    x, y, z = p[..., 0], p[..., 1], p[..., 2]
+    foot = np.maximum(np.hypot(z, (y + 1.9) * 1.0) - 3.9, np.maximum(np.abs(x + .6) - 4.3 - .12 * N.fbm(p * V3(.2, .8, .8), 1., 2), -y))
+    iron = np.min([cone(p * V3(1, 1, .62), a * V3(1, 1, .62), b * V3(1, 1, .62), .26, .24) for a, b in zip(BENT, BENT[1:])], 0)
+    return np.minimum(foot, iron)
+
+
+brass = scans.Scan(os.path.join(SCANS, 'brass_dull'), .85, .74, (1.16, .98, .64), size=128)
+iron = scans.Scan(os.path.join(SCANS, 'iron_worn-dark'), .5, .85, (1.0, .95, .90), size=128)
+log = scans.Scan(os.path.join(SCANS, 'wood_oiled-dark'), .85, 1.05, (1.05, .94, .80), size=128)
+
+
+def paint_bell(at):
+    r = np.hypot(at['p'][:, 0], at['p'][:, 2])
+    c = (.45 * brass.on(at['p'], at['n'], 1 / 19.) + .55 * brass.on(at['p'], at['n'], 1 / 19.).mean(0)) * (.34 + .66 * at['ao'])[:, None]
+    inner = (at['n'][:, 0] * at['p'][:, 0] + at['n'][:, 2] * at['p'][:, 2] < 0) & (at['p'][:, 1] < -1.4)
+    c = np.where((inner | (r < .7) & (at['p'][:, 1] < -1.4))[:, None], c * .40, c)
+    return c * (1 + .35 * np.exp(-((at['p'][:, 1] + 5.4) / .22) ** 2) * ~inner)[:, None]        # the lip is worn bright
+
+
+def paint_stand(at):
+    p = at['p']
+    wood_ = (p[:, 1] < 1.0) | (p[:, 1] < 2.05) & (np.hypot(p[:, 0] + 3.55, p[:, 2]) > .42)
+    return np.where(wood_[:, None], log.on(p, at['n'], 1 / 11.), iron.on(p, at['n'], 1 / 8.)) * (.36 + .64 * at['ao'])[:, None]
+
+
+PLACES = {'Bell': (34, S + 2), 'Bell_Stand': (34, S + 65)}      # what is still free of the sheet
+for name, f, paint_it in [('Bell', bell, paint_bell), ('Bell_Stand', stand, paint_stand)]:
+    if name == 'Bell':
+        v3, t3 = bell_mesh()
+        n3 = normals(v3, t3)
+        if (n3[14 * 4] * V3(v3[14 * 4][0], 0, v3[14 * 4][2])).sum() < 0:      # which way round the triangles are
+            t3, n3 = t3[:, ::-1], -n3
+    else:
+        v3, t3 = mesh(f, (-5.6, -.5, -4.4), (4.4, 15.8, 4.4), .16, 340)
+        v3[:, 1] = np.maximum(v3[:, 1], 0)
+        n3 = normals_of(f, v3, .06)
+    m, idx, uv = unwrap(v3, t3, 1, 60)
+    v3, n3 = v3[m], n3[m]
+    ox, oy = PLACES[name]
+    sheet[oy:oy + 60, ox:ox + 60] = bake(60, uv, idx, dict(p=v3, n=n3, ao=occlusion(f, v3, n3, 1.2)), paint_it)
+    g.add(name, v3 / 100, n3, (uv * 60 + V3(ox, oy)) / (S * 2), idx, 0)
+    print(name, len(idx))
+
+
 picture(os.path.join(OUT, 'market.png'), sheet)
 g.save(os.path.join(OUT, 'market.glb'))

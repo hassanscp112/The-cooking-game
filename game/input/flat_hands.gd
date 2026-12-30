@@ -477,7 +477,7 @@ func _turn(dt: float) -> void:
 	if hop and not working():
 		c.stride.jump()
 	hop = false
-	if working() and walk.length() > 0.5 and _t > 0.15:        # you walk away: nothing holds you
+	if working() and walk.length() > 0.5 and _t > 0.15 and not (state == WORK and _job.in_passing()):        # you walk away: nothing holds you
 		_off = true
 	var step := walk if not working() and c._sits <= 0.0 else Vector2.ZERO
 	var spot: Variant = _job.stands() if state == WORK and _job and not c.sits.is_valid() else null
@@ -485,7 +485,7 @@ func _turn(dt: float) -> void:
 		var way: Vector2 = spot - c.place
 		var own := c.facing().inverse() * Vector3(way.x, 0, way.y) * 6.0
 		step = Vector2(own.x, own.z).limit_length(1.0) if way.length() > 0.02 else Vector2.ZERO
-	c.stride.frame(c, step, sprint and spot == null, dt)
+	c.stride.frame(c, step, sprint if spot == null else _job is EasyJob and (spot - c.place).length() > 0.9, dt)
 
 
 ## Something with a mouth or a door that you look into while you stand still, such as the oven: you go down on your knees a little, or you would

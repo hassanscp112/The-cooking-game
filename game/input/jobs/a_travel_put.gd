@@ -294,7 +294,7 @@ func stands() -> Variant:
 	var p := Vector3.ZERO
 	match [_kind, _where]:
 		["travel_poles", "stand"]:
-			p = t.spot() + z * lerpf(0.62, 0.86, t.poles.open if _what in [OPEN, DONE] else 0.0)
+			p = t.spot() + t.yard().basis.z * lerpf(0.62, 0.86, t.poles.open if _what in [OPEN, DONE] else 0.0)
 		["travel_poles", "cart"]:
 			p = _to * Vector3(0, (FoldTripod.HANDS[0] + FoldTripod.HANDS[1]) * 0.5, 0) - z * 0.56
 		["cauldron", "cart"]:

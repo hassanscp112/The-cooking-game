@@ -100,6 +100,8 @@ static func spot(i: int) -> Transform3D:
 		var p: Vector2 = BOUGHT[i - BY_ROAD]
 		return Transform3D(Basis(Vector3.UP, 0.21 + 0.25 * sin(i * 2.3)), Vector3(p.x, Clearing.high(p), p.y))
 	var t := Places.at("gifts") * Transform3D(Basis(), Vector3(-APART + 2.0 * APART * i, 0, 0))
+	if Journey.on:                                           # there the two carts drive out where they stand otherwise, see travel/way.gd
+		t.origin.x -= 2.2
 	t.origin.y = Clearing.high(Vector2(t.origin.x, t.origin.z))
 	return t
 

@@ -65,8 +65,7 @@ static func _cards() -> void:
 				c.erase(k)
 			if id == "honey":
 				c.own = "res://market/honey.gd"
-			elif not c.get("two", false):                     # and small ones fit into the basket
-				c.trug = true
+			c.trug = true                                    # and all of them fit into the basket, the small sacks too
 			Cards.all[kind] = c
 	for c: Array in Worth.CUTS:
 		if Cards.all.has(c[0]) and not Cards.all.has("ware_" + c[0]):
@@ -101,7 +100,60 @@ func has(id: String) -> bool:
 
 ## is this from a shop, and not paid?
 func strange(it: Item) -> bool:
-	return it.id >= FIRST and it.id <= LAST and not has(it.kind.trim_prefix("ware_"))
+	return it.id >= FIRST and it.id <= LAST and not it is Trug and not has(it.kind.trim_prefix("ware_"))
+
+
+func gather() -> Gather:
+	return kitchen.get_node_or_null("Gather") as Gather
+
+
+## the shop this cook is in
+func shop_of(c: Cook) -> Stall:
+	for s: Stall in stalls.values():
+		if s.is_in(c):
+			return s
+	return null
+
+
+## Room in this basket for one more of these: what is bought and has a full crate at the cart by now goes out of it first
+func makes_room(t: Trug, kind: String) -> bool:
+	while not t.room(kind):
+		var old := t.things.filter(func(e: Dictionary) -> bool: return Worth.WARES.has(e.kind) and has(e.kind))
+		if old.is_empty():
+			return false
+		_goes_out(t.id, old[0].kind)
+		if kitchen.linked() and multiplayer.get_peers():
+			_goes_out.rpc(t.id, old[0].kind)
+	return true
+
+
+@rpc("any_peer", "reliable")
+func _goes_out(trug: int, kind: String) -> void:
+	var t := kitchen.thing(trug) as Trug
+	if t:
+		t.pop(kind)
+
+
+## A basket of this shop's stands by its door, for whoever has none
+@rpc("authority", "reliable")
+func lends(id: int, at: Transform3D) -> void:
+	if kitchen.thing(id) == null:
+		var t := kitchen.make("trug", id, at) as Trug
+		t.lay(at, false)
+		t._t = 9.0
+
+
+## the baskets the shops have lent
+func lent() -> Array:
+	return gather().trugs().filter(func(t: Trug) -> bool: return t.id >= FIRST and t.id <= LAST) if gather() else []
+
+
+## Somebody left an empty one lying about: it is gone, and the next one stands by the door. Today's cut in it goes to the cart
+func takes_back(t: Trug) -> void:
+	for e: Dictionary in t.things:
+		if (e.kind as String).begins_with("cut_"):
+			all(hands_over, [e.kind, kitchen.new_id(), cut_home(e.kind)])
+	kitchen.vanish(t)
 
 
 ## What the butcher has today and nobody has bought yet, "" if it is gone
@@ -154,22 +206,6 @@ static func hours_at(h: float) -> float:
 func nobody_at_the_cart() -> bool:
 	return not stalls.is_empty() and not kitchen.cooks.is_empty() and kitchen.cooks.values().all(func(c: Cook) -> bool:
 		return stalls.values().any(func(s: Stall) -> bool: return s.centre.distance_to(c.place) < c.place.length()))
-
-
-## the stall this body or this place belongs to: its tray, or where one pays
-func stall_of(hit: Dictionary) -> Stall:
-	for s: Stall in stalls.values():
-		if hit and (s.to_pay(hit) or s.over_tray(hit.position, 0.08)):
-			return s
-	return null
-
-
-## the one that this lies on the shelf of
-func shelf_of(it: Item) -> Stall:
-	for s: Stall in stalls.values():
-		if it.shelved and s.stock.get(s.ware_of(it.kind), -1) == it.id:
-			return s
-	return null
 
 
 func number() -> int:
