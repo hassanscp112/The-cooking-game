@@ -1,0 +1,46 @@
+extends RefCounted
+## How the farm meadow is painted and lit. What each word means: game/lands/README.md. What grows on its fields: game/lands/meadow/meadow.gd
+
+const OWN := "res://lands/meadow/"
+const LOOK := {
+	light = Vector2(1.05, 1.34),
+	grows = 1.15,
+	mist_top = 11.0,
+	near = 0.80,
+	near_sun = 0.50,
+	tiles = "res://assets/lands/meadow/tiles.png",
+	wind = Vector4(0.52, 0.00085, 0.0042, 0.0022),
+	sky = {climbs = 0.72, far_rock = Vector3(0.30, 0.34, 0.33), far_snow = Vector3(0.30, 0.34, 0.33)},
+	paints = {
+		near = {shader = OWN + "land.gdshader", maps = "near", over_tile = [3.0, 6.0, 2.0, 7.0], over_tint = [Vector3(1.0, 0.97, 0.90), Vector3(0.92, 0.90, 0.80), Vector3(0.62, 0.62, 0.56), Vector3(0.90, 0.92, 0.80)]},
+		far = {shader = OWN + "land.gdshader", maps = "far", over_tile = [3.0, 6.0, 2.0, 7.0], over_tint = [Vector3.ONE, Vector3.ONE, Vector3.ONE, Vector3.ONE]},
+		crop = {shader = OWN + "crop.gdshader"},
+		carpet = {shader = OWN + "carpet.gdshader", maps = "near", picture = "stand.png", many = 96.0, gap = 0.34, ahead = 13.0},
+		carpet_far = {shader = OWN + "carpet.gdshader", maps = "near", picture = "stand.png", many = 80.0, gap = 1.05, ahead = 34.0, from = 22.0, broad = 2.0, sheets = 1},
+		brook = {shader = OWN + "brook.gdshader", bed = 6.0, bed_tint = Vector3(1.15, 1.05, 0.75)},
+		bark = {shader = "rock", planted = 1.0, wrapped = 1.0, which = [8, 5, 0], tint = [1.0, Vector3(0.80, 0.92, 0.58), 1.0], flat_ = 0.2},
+		leaves = {shader = OWN + "leaf.gdshader", picture = "plants.png", sway = 0.10, tint = Vector3(1.00, 1.06, 2.0), other = Vector3(1.25, 1.12, 1.75), lives = 0.40},
+		withy = {shader = OWN + "withy.gdshader", picture = "plants.png", sway = 0.30, tint = Vector3(0.66, 0.74, 0.78), other = Vector3(0.78, 0.80, 0.78), lives = 0.40},
+		thorn = {shader = OWN + "leaf.gdshader", picture = "plants.png", sway = 0.04, tint = Vector3(1.45, 1.50, 2.3), other = Vector3(1.70, 1.50, 2.0), lives = 0.35},
+		hedge = {shader = "rock", planted = 1.0, which = [11, 7, 0], tint = [Vector3(2.0, 1.85, 2.1), Vector3(0.8, 0.8, 0.7), 1.0], flat_ = 0.1},
+		far_hedge = {shader = "rock", tall = 120.0, which = [11, 7, 0], tint = [Vector3(1.9, 1.8, 2.1), 1.0, 1.0], flat_ = 0.0},
+		wall = {shader = OWN + "wall.gdshader", picture = "wall.png", tint = Vector3(1.30, 1.28, 1.22)},
+		laid = {shader = "rock", planted = 1.0, which = [4, 5, 0], tint = [Vector3(1.0, 0.98, 0.94), Vector3(0.95, 0.96, 0.80), 1.0], flat_ = 0.25},
+		boulder = {shader = "rock", planted = 1.0, which = [4, 5, 0], tint = [Vector3(0.72, 0.84, 1.0), Vector3(1.1, 1.1, 0.95), 1.0], flat_ = 0.3},
+		hay = {shader = "rock", planted = 1.0, which = [9, 10, 0], tint = [Vector3(1.22, 1.24, 1.12), 1.0, 1.0], flat_ = 0.05},
+		wisps = {shader = "plant", picture = "stand.png", sway = 0.05, tint = Vector3(0.95, 0.98, 0.90), other = Vector3(1.05, 1.04, 0.96), lives = 0.6},
+		hazel = {shader = "rock", planted = 1.0, which = [8, 5, 0], tint = [Vector3(1.30, 1.18, 1.0), 1.0, 1.0], flat_ = 0.1},
+		far_trees = {shader = OWN + "far_tree.gdshader", picture = "trees.png"},
+	},
+	hours = [
+		{at = 0.0, air = Vector3(0.085, 0.120, 0.160), glow = Vector3(0.03, 0.05, 0.07), top = Vector3(0.022, 0.038, 0.072), cloud = Vector3(0.13, 0.18, 0.23), under = Vector3(0.06, 0.09, 0.12), up = Vector3(0.21, 0.30, 0.38), down = Vector3(0.12, 0.16, 0.18), sun = Vector3(0.28, 0.40, 0.50), stars = 1.0, far = 2300.0, mist = 0.30},
+		{at = 5.2, air = Vector3(0.16, 0.20, 0.24), glow = Vector3(0.05, 0.05, 0.06), top = Vector3(0.05, 0.08, 0.13), cloud = Vector3(0.20, 0.25, 0.30), under = Vector3(0.10, 0.13, 0.17), up = Vector3(0.25, 0.34, 0.40), down = Vector3(0.14, 0.17, 0.18), sun = Vector3(0.20, 0.30, 0.38), stars = 0.6, far = 1700.0, mist = 0.80},
+		{at = 6.6, air = Vector3(0.60, 0.53, 0.46), glow = Vector3(0.32, 0.17, 0.06), top = Vector3(0.27, 0.34, 0.42), cloud = Vector3(0.93, 0.71, 0.57), under = Vector3(0.44, 0.42, 0.45), up = Vector3(0.52, 0.56, 0.60), down = Vector3(0.28, 0.27, 0.22), sun = Vector3(1.02, 0.60, 0.34), stars = 0.0, far = 1500.0, mist = 0.85},
+		{at = 9.0, air = Vector3(0.62, 0.64, 0.60), glow = Vector3(0.16, 0.13, 0.06), top = Vector3(0.28, 0.40, 0.52), cloud = Vector3(1.01, 0.95, 0.86), under = Vector3(0.52, 0.54, 0.56), up = Vector3(0.64, 0.71, 0.74), down = Vector3(0.34, 0.35, 0.26), sun = Vector3(1.05, 0.88, 0.66), stars = 0.0, far = 2300.0, mist = 0.25},
+		{at = 13.0, air = Vector3(0.61, 0.66, 0.65), glow = Vector3(0.08, 0.08, 0.05), top = Vector3(0.26, 0.40, 0.54), cloud = Vector3(1.05, 1.03, 0.97), under = Vector3(0.54, 0.57, 0.60), up = Vector3(0.67, 0.75, 0.77), down = Vector3(0.37, 0.39, 0.28), sun = Vector3(0.92, 0.84, 0.67), stars = 0.0, far = 3000.0, mist = 0.0},
+		{at = 16.0, air = Vector3(0.63, 0.63, 0.55), glow = Vector3(0.18, 0.14, 0.05), top = Vector3(0.28, 0.39, 0.50), cloud = Vector3(1.06, 1.01, 0.88), under = Vector3(0.53, 0.55, 0.58), up = Vector3(0.62, 0.68, 0.70), down = Vector3(0.35, 0.36, 0.27), sun = Vector3(1.12, 0.93, 0.66), stars = 0.0, far = 2600.0, mist = 0.0},
+		{at = 18.0, air = Vector3(0.62, 0.52, 0.40), glow = Vector3(0.36, 0.21, 0.07), top = Vector3(0.25, 0.35, 0.48), cloud = Vector3(1.02, 0.83, 0.61), under = Vector3(0.47, 0.45, 0.46), up = Vector3(0.50, 0.54, 0.56), down = Vector3(0.29, 0.28, 0.21), sun = Vector3(1.16, 0.82, 0.50), stars = 0.0, far = 2100.0, mist = 0.18},
+		{at = 19.2, air = Vector3(0.40, 0.36, 0.36), glow = Vector3(0.38, 0.17, 0.05), top = Vector3(0.16, 0.21, 0.31), cloud = Vector3(0.70, 0.45, 0.37), under = Vector3(0.27, 0.27, 0.33), up = Vector3(0.41, 0.48, 0.54), down = Vector3(0.23, 0.23, 0.21), sun = Vector3(0.72, 0.32, 0.16), stars = 0.05, far = 1900.0, mist = 0.45},
+		{at = 21.2, air = Vector3(0.100, 0.140, 0.180), glow = Vector3(0.03, 0.05, 0.07), top = Vector3(0.026, 0.046, 0.085), cloud = Vector3(0.14, 0.19, 0.24), under = Vector3(0.065, 0.095, 0.13), up = Vector3(0.23, 0.32, 0.40), down = Vector3(0.13, 0.17, 0.19), sun = Vector3(0.28, 0.40, 0.50), stars = 0.95, far = 2200.0, mist = 0.35},
+	],
+}
