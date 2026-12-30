@@ -67,7 +67,7 @@ def bridge():
     frame(p, r)
     for s in (-1, 1):
         bay(p, r, s)
-    r.thatch(p, rows=6, seed=51, cap=.46), r.hem(p['straw'], .16), r.hem(p['straw'], .16, True)
+    r.thatch(p, rows=5, seed=51, cap=.46), r.hem(p['straw'], .16), r.hem(p['straw'], .16, True)
     hangs(p, r)
     ends(p, r)
     lost(p, r)
@@ -135,7 +135,7 @@ def ground(q):
 
 def guard(p, m, r, h, seed, lean=0.):
     """a round stone beside the way, polished by a hundred years of wheels"""
-    turned(p['stone'], m - [0, .3, 0], [(r * 1.10, 0), (r * 1.06, .3), (r, h * .55 + .3), (r * .84, h * .82 + .3), (r * .5, h * .97 + .3), (.02, h + .3)], 10, seed, False, .045, seed, (0, -np.sign(m[2]) * -lean))
+    turned(p['stone'], m - [0, .3, 0], [(r * 1.10, 0), (r * 1.06, .3), (r, h * .55 + .3), (r * .80, h * .86 + .3), (.02, h + .3)], 8, seed, False, .045, seed, (0, -np.sign(m[2]) * -lean))
     p.stops.append([m, r, m[1] + h])
 
 

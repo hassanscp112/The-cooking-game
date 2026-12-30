@@ -44,15 +44,16 @@ def _frame(d):
     return np.cross(side, d), side
 
 
-def block(s, m, x, y, n, long, high, out, c, uv, bevel=.022):
-    """the face of one stone in a wall: m its middle on the wall, x along, y up, n out of it"""
+def block(s, m, x, y, n, long, high, out, c, uv, bevel=.022, sides=(0, 1, 2, 3)):
+    """the face of one stone in a wall: m its middle on the wall, x along, y up, n out of it. sides: which of its broken edges are made"""
     a = [m + x * long / 2 * i + y * high / 2 * j for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
     b = [m + x * (long / 2 - bevel) * i + y * (high / 2 - bevel) * j + n * out for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
     t = np.array([[0, 0], [long / 2, 0], [long / 2, -high / 2], [0, -high / 2]]) + uv
     quad(s, b, t, c, n)
     if PLAIN[0]:
         return
-    for i, f in ((0, .62), (1, .84), (2, 1.08), (3, .84)):
+    for i in sides:
+        f = (.62, .84, 1.08, .84)[i]
         j = (i + 1) % 4
         quad(s, [a[i], a[j], b[j], b[i]], [t[i], t[j], t[j] + .02, t[i] + .02], c * [f, 1, 1, 1], (a[i] + a[j]) / 2 - m + n * .01)
 
@@ -76,7 +77,7 @@ def courses(p, place, n, x0, x1, low, top, free, seed, high=.28, stuff='cobble')
                 hh = t - y
             if hh > .07 and free(m, y + hh / 2):
                 f = 1 if long * hh > .03 else .9
-                block(p[stuff], place(m) + [0, y + hh / 2, 0], unit(place(m + .1) - place(m - .1)), up, n, long - .014, hh - .014, .035 + .045 * g.random(), shade(f * (.66 + .34 * g.random())), g.random(2))
+                block(p[stuff], place(m) + [0, y + hh / 2, 0], unit(place(m + .1) - place(m - .1)), up, n, long - .014, hh - .014, .035 + .045 * g.random(), shade(f * (.66 + .34 * g.random())), g.random(2), sides=(0, 2))
             x += long
         y += h
 
