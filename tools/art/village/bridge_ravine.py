@@ -9,7 +9,7 @@ import plants
 from craft import bucket, lid, rope, shade, small, turned
 from houses import lantern
 from kit import tube, unit
-from masonry import board, block, courses, hewn, up3, wall_line
+from masonry import board, courses, dim, few, hewn, plank, up3, wall_line
 from shapes import ONE, PLAIN, Hood, Pile, beam, post, quad, sheet, slab
 
 plain = lambda q, t, k: np.tile(ONE, (len(q), 1))
@@ -80,9 +80,9 @@ def head(p):
         courses(p, lambda x, s=s: up3(x, 0, s * FACE), (0, 0, s), -2.2, 5.0, -4.2, top, free, 21 + s, .40)
         X = np.linspace(-2.2, 5.0, 25)
         low = lambda x: -4.2 if x < AX - A else SPRING + (B + .3) * np.sqrt(max(1 - ((x - AX) / (A + .3)) ** 2, 0))
-        sheet(p['cobble'], np.array([[up3(x, h, s * (FACE - .02)) for h in (low(x), max(top(x), low(x)))] for x in X]), up3(0, 0, s), c=np.tile(shade(.50), (25, 2, 1)))
+        sheet(p['cobble'], np.array([[up3(x, h, s * (FACE - .02)) for h in (low(x), max(top(x), low(x)))] for x in X]), up3(0, 0, s), c=np.tile(dim(), (25, 2, 1)))
     courses(p, lambda z: up3(AX - A, 0, z), (1, 0, 0), -FACE, FACE, -4.2, lambda z: SPRING - .24, lambda *_: True, 27, .40)
-    quad(p['cobble'], [up3(AX - A - .02, h, z) for h, z in ((-4.2, -FACE), (-4.2, FACE), (SPRING, FACE), (SPRING, -FACE))], [[0, 0], [2, 0], [2, 2], [0, 2]], shade(.50), up3(1, 0, 0))
+    quad(p['cobble'], [up3(AX - A - .02, h, z) for h, z in ((-4.2, -FACE), (-4.2, FACE), (SPRING, FACE), (SPRING, -FACE))], [[0, 0], [2, 0], [2, 2], [0, 2]], dim(), up3(1, 0, 0))
     for z in np.linspace(-FACE, FACE, 6)[:-1] + FACE / 5:            # long stones that stand out: the arch and the frame both begin on them
         slab(p['stone'], up3(AX - A + .02, SPRING - .13, z), [.60, .26, 2 * FACE / 5 - .02], 0., shade(.86))
     for (x0, x1, d) in ((3.5, 4.3, .52), (4.3, 5.0, .94)):           # the filling seen from above
@@ -91,7 +91,7 @@ def head(p):
     g = np.random.default_rng(4)
     x = -3.9                                                        # flags on it, up to where the planks begin
     while x < 3.3:
-        long = .55 + .30 * g.random()
+        long = (.55 + .30 * g.random()) * (4 if PLAIN[0] else 1)
         e = np.concatenate([[-W], np.sort(g.uniform(-W * .55, W * .55, 1)), np.sort(g.uniform(W * .56, W * .7, 1)), [W]])
         for a, b in zip(e[:-1], e[1:]):
             slab(p['stone'], up3(x + long / 2, max(D(x + long / 2), ground(x + long / 2, (a + b) / 2) + .025) - .08 + .012 * g.random(), (a + b) / 2), [long - .02, .16, b - a - .02], .01 * g.normal(), shade(.72 + .24 * g.random()))
@@ -119,7 +119,7 @@ def wedge(s, t0, t1, thick, z0, z1, c, g):
 def arch_(p):
     """stone by stone from both sides. The last row is not full"""
     g = np.random.default_rng(6)
-    n = 21
+    n = 21 if not PLAIN[0] else 9
     an = np.linspace(np.pi, 0, n + 1)
     for i in range(n):
         t = (i + .5) / n
@@ -140,10 +140,10 @@ def pier(p):
     top = lambda t: SPRING + (1.05 if t < x0 + 1.2 else .62 if t < x0 + 2.1 else .16)
     for s in (-1, 1):
         courses(p, lambda x, s=s: up3(x, 0, s * FACE), (0, 0, s), x0, x1, y0, top, lambda *_: True, 61 + s, .46)
-        quad(p['cobble'], [up3(x, h, s * (FACE - .02)) for x, h in ((x0, y0), (x1, y0), (x1, top(x1)), (x0, top(x1)))], [[0, 0], [1.5, 0], [1.5, 4], [0, 4]], shade(.50), up3(0, 0, s))
+        quad(p['cobble'], [up3(x, h, s * (FACE - .02)) for x, h in ((x0, y0), (x1, y0), (x1, top(x1)), (x0, top(x1)))], [[0, 0], [1.5, 0], [1.5, 4], [0, 4]], dim(), up3(0, 0, s))
     for x, sg, t in ((x0, -1, SPRING - .24), (x1, 1, top(x1))):
         courses(p, lambda z, x=x: up3(x, 0, z), (sg, 0, 0), -FACE, FACE, y0, lambda z, t=t: t, lambda *_: True, 65 + sg, .46)
-        quad(p['cobble'], [up3(x - sg * .02, h, z) for h, z in ((y0, -FACE), (y0, FACE), (t, FACE), (t, -FACE))], [[0, 0], [2.4, 0], [2.4, 4], [0, 4]], shade(.50), up3(sg, 0, 0))
+        quad(p['cobble'], [up3(x - sg * .02, h, z) for h, z in ((y0, -FACE), (y0, FACE), (t, FACE), (t, -FACE))], [[0, 0], [2.4, 0], [2.4, 4], [0, 4]], dim(), up3(sg, 0, 0))
     for z in np.linspace(-FACE, FACE, 6)[:-1] + FACE / 5:
         slab(p['stone'], up3(x0 - .02, SPRING - .13, z), [.60, .26, 2 * FACE / 5 - .02], 0., shade(.86))
     for a, b in ((x0 + .06, x0 + 1.2), (x0 + 1.2, x0 + 2.1), (x0 + 2.1, x1)):      # its top: rubble between the outer stones
@@ -177,9 +177,9 @@ def far_side(p):
     top = lambda x: deck(FAR) * 0 + (2.5 if x < FAR + .9 else 3.25 if x < FAR + 1.7 else 3.95)
     for s in (-1, 1):
         courses(p, lambda x, s=s: up3(x, 0, s * FACE), (0, 0, s), FAR, FAR + 3.2, -3.4, top, lambda *_: True, 81 + s, .42)
-        quad(p['cobble'], [up3(x, h, s * (FACE - .02)) for x, h in ((FAR, -3.4), (FAR + 3.2, -3.4), (FAR + 3.2, 2.45), (FAR, 2.45))], [[0, 0], [1.5, 0], [1.5, 3], [0, 3]], shade(.50), up3(0, 0, s))
+        quad(p['cobble'], [up3(x, h, s * (FACE - .02)) for x, h in ((FAR, -3.4), (FAR + 3.2, -3.4), (FAR + 3.2, 2.45), (FAR, 2.45))], [[0, 0], [1.5, 0], [1.5, 3], [0, 3]], dim(), up3(0, 0, s))
     courses(p, lambda z: up3(FAR, 0, z), (-1, 0, 0), -FACE, FACE, -3.4, lambda z: 2.5, lambda *_: True, 85, .42)
-    quad(p['cobble'], [up3(FAR + .02, h, z) for h, z in ((-3.4, -FACE), (-3.4, FACE), (2.45, FACE), (2.45, -FACE))], [[0, 0], [2.4, 0], [2.4, 3], [0, 3]], shade(.50), up3(-1, 0, 0))
+    quad(p['cobble'], [up3(FAR + .02, h, z) for h, z in ((-3.4, -FACE), (-3.4, FACE), (2.45, FACE), (2.45, -FACE))], [[0, 0], [2.4, 0], [2.4, 3], [0, 3]], dim(), up3(-1, 0, 0))
     for a, b, h in ((FAR + .05, FAR + .9, 2.47), (FAR + .9, FAR + 1.7, 3.22), (FAR + 1.7, FAR + 3.2, 3.92)):
         quad(p['field'], [up3(a, h, -FACE + .05), up3(b, h, -FACE + .05), up3(b, h, FACE - .05), up3(a, h, FACE - .05)], [[0, 0], [.5, 0], [.5, 2.4], [0, 2.4]], shade(.75), up3(0, 1, 0))
         quad(p['cobble'], [up3(a, h - .8, -FACE + .02), up3(a, h - .8, FACE - .02), up3(a, h, FACE - .02), up3(a, h, -FACE + .02)], [[0, 0], [2.4, 0], [2.4, .4], [0, .4]], shade(.7), up3(-1, 0, 0))
@@ -189,22 +189,22 @@ def far_side(p):
 def centring(p):
     """the frame the arch is laid on: from the long stones on each side struts spread out like fingers and carry three bent ribs, boards over them"""
     in_ = -.10
-    an = np.linspace(np.pi, 0, 11)
+    an = np.linspace(np.pi, 0, few(10, 2) + 1)
     for z in (-1.95, 0., 1.95):
         P = [up3(*round_(t, in_ - .12), z) for t in an]
-        for k in range(10):
+        for k in range(few(10, 2)):
             hewn(p['pale'], P[k], P[k + 1], .22, .24, .035, shade(NEW + .05 * (k % 2)), long=.03)
         for sg in (-1, 1):
             foot = up3(AX + sg * (A - .22), SPRING + .06, z)
             for t in (.20, .335, .47):                               # three struts from one foot
                 q = up3(*round_(np.pi * t if sg > 0 else np.pi * (1 - t), in_ - .24), z)
                 hewn(p['pale'], foot, q, .19, .20, .03, shade(NEW - .06), long=.02)
-    for i in range(34):                                             # the boards the stones lie on
-        t = np.pi * (1 - (i + .5) / 34)
+    for i in range(few(34)):                                             # the boards the stones lie on
+        t = np.pi * (1 - (i + .5) / few(34))
         a, b = np.array(round_(t - .03, in_ + .05)), np.array(round_(t + .03, in_ + .05))
         d = unit(up3(a[0] - b[0], a[1] - b[1], 0))
         m = round_(t, in_ + .03)
-        long = np.pi * (A + B) / 2 / 34
+        long = np.pi * (A + B) / 2 / few(34)
         board(p['wood'], up3(m[0], m[1], .03 * (i * 7 % 3 - 1)), (0, 0, 1), d, [2 * FACE - .1, long * 1.02, .07], shade(NEW + .22 + .05 * (i * 5 % 4)), i + 60)
 
 
@@ -214,7 +214,7 @@ def walk(p):
     for z in (-1.35, 1.35):
         hewn(p['beam'], up3(3.0, D(3.0) - .22, z), up3(END + .25, D(END + .25) - .22, z), .24, .24, .04, ends=True)
         hewn(p['beam'], up3(END - .35, round_(np.pi / 2)[1] - .06, z), up3(END - .35, D(END) - .30, z), .20, .20, .03)      # a short leg on the frame
-    n = int((END - 3.32) / .27)
+    n = few((END - 3.32) / .27)
     for i in range(n):
         x = 3.32 + (i + .5) * (END - 3.32) / n
         w = 2 * W - .45 + .16 * g.random()
@@ -296,9 +296,9 @@ def shelter(p):
     lx, lz = 1.75, 1.25
     def P(u, v):
         x, a, s = u * 2 - 1, np.abs(v), np.sign(v)
-        ridge = 3.35 + .22 * x ** 2 + .15 * x
+        ridge = 3.55 + .22 * x ** 2 + .15 * x
         k = (1 - a) + .12 * np.sin(np.pi * a)
-        return m[0] + x * (lx + .45 + .25 * (1 - a)), g0 + 2.02 + (ridge - 2.02) * k - .10 * np.abs(x) ** 4 * a, m[1] + s * (lz + .55) * (a + .03 * np.sin(np.pi * a))
+        return m[0] + x * (lx + .45 + .25 * (1 - a)), g0 + 2.24 + (ridge - 2.24) * k - .10 * np.abs(x) ** 4 * a, m[1] + s * (lz + .55) * (a + .03 * np.sin(np.pi * a))
     r = Hood(P, 11, 11, .28, .04, 71)
     r.thatch(p, rows=3, seed=71, cap=.34, rafters=0, fine=.5)
     for sx in (-1, 1):
@@ -397,7 +397,6 @@ def wheel():
     x = np.linspace(-R_ - .02, R_ + .02, m + 1)
     h = np.sqrt(np.maximum((R_ + .02) ** 2 - x ** 2, .002))
     g = np.random.default_rng(2)
-    from masonry import plank
     for i in range(m):
         u, f = plank(g), shade(.62 + .26 * g.random())
         for z, sg in ((DEEP / 2 - .10, -1), (DEEP / 2 - .04, 1)):

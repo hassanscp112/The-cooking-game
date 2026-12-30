@@ -16,7 +16,7 @@ import bridge_ravine
 import bridge_roofed
 import sky
 from kit import Glb, step, store
-from shapes import Pile, wears
+from shapes import PLAIN, Pile, wears
 
 WEAR = dict(plaster=('field', 'moss'), straw=('straw', 'moss'), field=('field', 'moss'), stone=('stone', 'moss'), wood=('wood', 'moss'), beam=('beam', 'moss'), pale=('pale', 'moss'), bark=('bark', 'moss'))
 
@@ -65,6 +65,10 @@ def build(out):
     P = np.stack([x, y, z], 2)
     earth = np.concatenate([np.stack([P[:-1, :-1], P[1:, :-1], P[1:, 1:]], 2).reshape(-1, 3), np.stack([P[:-1, :-1], P[1:, 1:], P[:-1, 1:]], 2).reshape(-1, 3)])
     over = sky.Sky(np.concatenate([world(s, m) for _, p, m in all_ for k, s in p.of.items() if s.v and k[0] not in '@~'] + [earth]))
+    if '--far' in sys.argv:                                          # as one sees them from far away
+        PLAIN[0] = True
+        all_ = [('Bridge', *bridge_roofed.bridge()), ('Way_On', still(), None)]
+        PLAIN[0] = False
     for name, p, m in all_:
         lamps = [(q if m is None else m[:3, :3] @ q + m[:3, 3], f) for q, f in p.lamps]
         V, U, C, B = [], [], [], []
