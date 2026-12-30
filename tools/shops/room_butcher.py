@@ -26,6 +26,9 @@ LOFT = 2.95
 
 def build():
     b = Room('butcher', 12)
+    b.swung = Bag(5)                                          # what hangs on hooks is a piece of its own: it swings (game/village/butcher)
+    b.hooks = []                                              # where each of them hangs, and how long it is
+    b.dim = lambda p, t: 1 - .30 * ((t == NAMES.index('dark')) & (p[:, 1] < .9) & (p[:, 2] < Z1 + .05))      # ox blood is a deep red
     w, d, h, crown = b.w, b.d, b.h['high'], b.h['ridge']
     r = np.random.default_rng(6)
     hull = lambda x: h + (crown - h) * np.clip(1 - (np.abs(x) / w) ** 2, 0, 1) ** .6
@@ -35,6 +38,7 @@ def build():
     cold(b, r)
     oven(b, r)
     behind(b, r)
+    over(b)
     front(b, r)
     for x, y, z, s, p in ((.35, 2.30, .05, 1.3, 1.7), (-2.6, 2.35, .10, 1.3, 1.7), (2.3, 2.75, 2.1, 1.3, 1.6), (-3.0, 2.80, 2.3, 1.2, 1.4), (2.5, 2.05, -3.2, 1.0, .75)):
         lantern(b, (x, y, z), s, (hull(x) if z > WALL else 2.42) - y - .05)
@@ -69,7 +73,6 @@ def shell(b, hull):
         q = np.stack([X * .985, hull(X) - .07, 0 * X + z], 1)
         for i in range(0, n - 1, 2):
             b.plank(q[i], q[i + 2] + unit(q[i + 2] - q[i]) * .03, .17, .15, unit(np.array([0, 1.8, z]) - (q[i] + q[i + 2]) / 2), 'wood', 1, .02, -.0, .08)
-    b.plank((0, crown_of(b) - .10, -d), (0, crown_of(b) - .10, d), .20, .16, UP, 'wood', 5, .02, 0, .10)
 
 
 def paint(b, where, much=.60):
@@ -85,6 +88,7 @@ def floor(b):
     w, d = b.w, b.d
     b.quads([[(-w, -.03, d), (w, -.03, d), (w, -.03, -d), (-w, -.03, -d)]], [[(-w, d), (w, d), (w, -d), (-w, -d)]], 'mud')
     stones(b, -w, w, WALL - THICK, d, .84, 'slab', 8, .024, 0., .05, .012, rows=True, uneven=.004, long=1.45)
+    b.soil(lambda p, f, t: (None, 1.05 * step(.62, .25, np.abs(p[:, 2] - Z1 - .30) + .35 * SOFT(p, .5)) * (p[:, 0] < X1 + .3 + .3 * SOFT(p, .4)) * (p[:, 1] < .05) * (f[:, 1] > .5)), None, 'end')      # sawdust
     stones(b, -w, w, -d, WALL - THICK, .62, 'flag', 9, .040, -.015, .05, .014, rows=False, uneven=.006)
 
 
@@ -144,14 +148,40 @@ def counter(b, r):
     b.jar((3.02, top, -.06), .075, .17, 'glaze', 10, lid='wood'), b.jar((2.86, top, -.10), .055, .20, 'clay', 9, lid='linen')
 
 
+def over(b):
+    """a pole over the left end of the counter: what is dry already, for whoever wants to take some along"""
+    y, z = 2.42, .12
+    x0, x1 = -4.35, -.62
+    b.tube([(x0, y + .02, z), (-2.5, y - .01, z), (x1, y + .02, z)], .024, 6, 'wood', wob=.06)
+    for x in (x0 + .12, x1 - .10):
+        b.tube([(x, y - .02, z), (x, crown_of(b) - 2.2 + 1.9 * (1 - (x / b.w) ** 2) ** .6, z)], .011, 4, 'rope')
+    for k, x in enumerate((-4.08, -3.86, -3.62, -3.20, -2.96, -2.28, -2.06, -1.84, -1.40, -1.16, -.90)):
+        t = .15 * math.sin(k * 2.3)
+        if k in (2, 7):
+            s = Bag(30 + k)
+            braid(s, (0, -.02, 0), .52, 'garlic', .034, 11, k)
+            swing(b, s, (x, y, z), t)
+        elif k in (4, 8):
+            s = Bag(30 + k)
+            bundle(s, (0, -.04, 0), .42, .11, 'leaf' if k == 4 else 'moss', k)
+            swing(b, s, (x, y, z), t)
+        else:
+            hung(b, basturma(60 + k) if k in (5, 10) else sausages(50 + k), (x, y, z), t, 0, 1.15, .05)
+
+
 def hung(b, piece, at, turn=0., lean=0., size=1., hook=.10, seed=0):
     """something on an iron hook from a rail at `at`"""
     s = Bag(int(b.r.integers(1e6)))
-    n0 = Bag.count[0]
     s.tube(s.bend([(0, .014, -.014), (0, .013, .018), (0, -.05, .020), (0, -.05 - hook, .004), (0, -.08 - hook, -.02), (0, -.055 - hook, -.04)], 2), .0085, 4, 'iron')
-    b.thin_ones = getattr(b, 'thin_ones', []) + list(range(n0 + 1, Bag.count[0] + 1))
     s.take(piece, place((0, -.062 - hook, -.012), 0., 0., lean, size))
-    b.take(s, place(at, turn))
+    swing(b, s, at, turn)
+
+
+def swing(b, s, at, turn=0.):
+    b.hooks.append([*[round(float(v), 3) for v in at], round(float(-min(p[..., 1].min() for p in s.p)), 3)])
+    for q in s.b:
+        q[..., 1] = len(b.hooks) / 255.
+    b.swung.take(s, place(at, turn))
 
 
 def sausages(seed, long=.36, wide=.085):
@@ -198,7 +228,9 @@ def behind(b, r):
     for x, piece, t, lean, size in ((-2.92, sausages(1), .1, 0, 1.15), (-2.70, sausages(2), -.2, 0, 1.15), (-2.38, leg(1, .40), -.25, .04, 1.45), (-1.92, rack(2, 7, .33, .35), .20, -.03, 1.5), (-1.42, basturma(3), .15, 0, 1.2), (-1.16, basturma(4), -.1, 0, 1.2),
                                     (-.78, leg(5, .37, -1), .30, -.03, 1.4), (-.22, rack(6, 6, .31, .30, -1), -.20, .04, 1.5), (.36, sausages(7), .2, 0, 1.15), (.58, sausages(8), 0, 0, 1.15)):
         hung(b, piece, (x, yr, zr), t, lean, size)
-    braid(b, (.80, yr - .03, zr), .62, 'garlic', .034, 13, 3)
+    s = Bag(8)
+    braid(s, (0, -.03, 0), .62, 'garlic', .034, 13, 3)
+    swing(b, s, (.80, yr, zr))
     # the block
     bx, bz = -1.45, -1.62
     b.lathe([(.50, 0), (.475, .08), (.455, .40), (.46, .78), (.45, .84)], 16, (bx, 0, bz), 'bark', .03)
@@ -226,7 +258,7 @@ def behind(b, r):
         if k % 3 == 1:
             b.barrel((x, LOFT, WALL - .10), .27, .62, 11, 'wood', open_=False)
         elif k % 3 == 2:
-            b.sack((x, LOFT, WALL - .10), .28, .50, 'flour', .10, k)
+            b.sack((x, LOFT, WALL - .10), .28, .50, 'sack', .10, k)
         else:
             b.basket((x, LOFT, WALL - .06), .30, .34, 11, flare=1.12), b.heap((x, LOFT + .26, WALL - .06), .26, .26, .10, 'straw', k, 10, 2, .02)
     for k in range(7):

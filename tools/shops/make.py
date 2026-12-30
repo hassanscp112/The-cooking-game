@@ -72,7 +72,10 @@ def make(name, quick, glb):
     p, u, t, bl, s = b.all()
     raw = len(p)
     p, u, bl, t, s = fine(p, u, bl, t, s, (.60 if quick else .34) if name != 'gear' else .55)
-    l = light.shine(p, u, t, bl, s, b.lamps, b.doors, 24 if quick else 128, 1 if quick else 3)
+    swung = b.swung.all() if getattr(b, 'swung', None) else None      # it moves, so it is a piece of its own; but it throws its shade into the room
+    l = light.shine(p, u, t, bl, s, b.lamps, b.doors, 24 if quick else 128, 1 if quick else 3, more=swung and swung[0])
+    if hasattr(b, 'dim'):                                      # a room may darken what its paint makes too loud
+        l *= np.stack([b.dim(p[:, k], t[:, 0]) for k in range(3)], 1)[..., None] ** 2
     k = t[:, 0] == GLOW
     day = k & (np.array([name == 'gear'] * len(k)) & (np.linalg.norm(p.max(1) - p.min(1), axis=1) > .3))
     l[t[:, 0] == HORN] = (.16, 0, 0)                              # a lantern's horn
@@ -89,6 +92,13 @@ def make(name, quick, glb):
     v, uv, c, w, tri = thin(v, uv, c, w, tri, .009, np.isin(t[k][:, 0], (WOOL, ROPE)) | np.isin(s[k], list(getattr(b, 'fine', ()))))
     n = np.zeros_like(v) + [0, 1, 0]
     glb.add(name, v, n, uv, tri, glb.material('room'), colours=c, uv2=w)
+    if swung:
+        P, U, T, B, S = swung
+        L = light.shine(P, U, T, B, S, b.lamps, b.doors, 24 if quick else 96, 1 if quick else 2, more=p)
+        q = seen(P, b)
+        V, UV, C, W, TR = thin(*corners(P[q], U[q], B[q], T[q], S[q], L[q]), .006, np.ones(int(q.sum()), bool))
+        glb.add('Swung', V, np.zeros_like(V) + [0, 1, 0], UV, TR, glb.material('room'), colours=C, uv2=W)
+        print('         %6d left of what swings' % len(TR))
     if b.water is not None:                                    # it moves, so it is a piece of its own
         P, U, T, B, S = b.water.all()
         L = light.shine(P, U, T, B, S, b.lamps, b.doors, 24, 1, more=p)
@@ -105,7 +115,7 @@ def make(name, quick, glb):
         V, UV, C, W, TR = thin(*corners(P, U, B, T, S, L), .002)
         glb.add(called, V, np.zeros_like(V) + [0, 1, 0], UV, TR, glb.material('room'), colours=C, uv2=W)
     print('%-8s %6d made, %6d for the light, %6d ever seen, %6d left, %6d corners, %.0f s' % (name, raw, full, can, len(tri), len(v), time.time() - t0), flush=True)
-    return dict(marks={k: [[round(float(x), 4) for x in a], round(d, 2)] for k, (a, d) in b.marks.items()}, solid=within_reach(b), show=b.show, tops=b.tops,
+    return dict(marks={k: [[round(float(x), 4) for x in a], round(d, 2)] for k, (a, d) in b.marks.items()}, solid=within_reach(b), hooks=getattr(b, 'hooks', []), show=b.show, tops=b.tops,
                 lamps=[dict(at=[float(x) for x in q.at], power=float(q.power), kind=q.kind) for q in b.lamps],
                 inside=[2 * b.w, 2 * b.d], high=b.h['high'], ridge=b.h['ridge'])
 
