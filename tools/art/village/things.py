@@ -586,7 +586,7 @@ def yard_things(p):
     for k in (-.72, .72):
         slab(p['field'], up3(m[0] + e[0] * k, y + tall / 2 - .15, m[1] + e[1] * k), [.36, tall + .1, .38], np.radians(turn))
     p.stops.append([up3(*(m - e * .9)[[0]], y + tall - .22, (m - e * .9)[1]), up3((m + e * .9)[0], y + tall - .22, (m + e * .9)[1]), .24])
-    for i in (0, 3):                                                 # the other two seats are the oven's shelf and the sleeper's bench
+    for i in (3,):                                                   # the other seats belong to the oven and to the sleeper's bench
         x, z, turn, tall = at.L['seats'][i]
         y = high(x, z)
         turned(p['bark'], up3(x, y, z), [(.27, -.1), (.24, .1), (.24, tall)], 9, 0., False, .05, 90 + i)
