@@ -389,14 +389,13 @@ def stations(b):
     x = -b.w + .10
     for z, r, t, sp in ((4.62, .19, 'iron', .06), (4.10, .15, 'copper', 0), (3.66, .12, 'iron', -.05), (3.30, .17, 'copper', 0), (2.95, .11, 'copper', .08)):
         W.pan(b, (x, 2.30 + r * .5, z), L, r, t, spin=sp)
-    for z in (4.62, 4.10, 3.66, 3.30, 2.95):
-        pass
     b.plank((x - .02, 2.40, 2.80), (x - .02, 2.40, 4.88), .11, .05, L, 'wood', 3, .008, wob=.05)
     for k, z in enumerate((2.24, 2.02, 1.80, 1.58, 1.36, 1.14, .92, .70)):                      # skewers in a row, long and short
         long = (.86, .92, .74, .88, .66, .90, .80, .70)[k]
         b.tube([(x + .02, 2.38, z), (x + .025, 2.36 - long, z)], [.007, .003], 4, 'iron')
         b.ring([(x + .02, 2.40 + .028 * math.sin(a), z + .028 * math.cos(a)) for a in np.linspace(0, TAU, 7)[:-1]], .005, 3, 'iron')
-    b.plank((x - .02, 2.46, .36), (x - .02, 2.46, 2.42), .10, .05, L, 'wood', 3, .008, wob=.05)
+        b.plank((x - .08, 2.40, z), (x + .035, 2.415, z), .030, .030, UP, 'wood', 1, .004)     # on pegs: a rail on both sides of the post was a cross
+    b.plank((x - .08, 2.38, .46), (x + .035, 2.395, .46), .034, .034, UP, 'wood', 1, .004)
     fan(b, (x + .02, 2.38, .46))
     for k, (z, r) in enumerate(((-.50, .16), (-.92, .21), (-1.40, .17), (-1.82, .13))):         # sieves over the mortar
         W.sieve(b, (x, 2.52 - .06 * (k % 2), z), L, r)
@@ -487,8 +486,12 @@ def counter(b):
         b.tube([(cx + .05 - r_ * .9, top + .034 + .022 * k, 3.05 + .02 * k), (cx + .05 - r_ - .12, top + .055 + .022 * k, 3.05 + .05 * k - .06)], [.008, .010], 4, 'iron')
 
 
+def peg(b, x, y, z):
+    b.plank((x - .015, y, z), (x - .085, y + .012, z), .030, .030, UP, 'wood', 1, .004)
+
+
 def copper_wall(b):
-    """behind the seller: two bays of dark green boards full of copper, each with its rails at heights of its own; below them a long bench with shelves"""
+    """behind the seller: two bays of dark green boards full of copper, one with rails, one with pegs; below them a long bench with shelves"""
     x = b.w - .04
     r = np.random.default_rng(31)
     bays = ((.17, 2.43), (2.77, 4.93))
@@ -501,16 +504,18 @@ def copper_wall(b):
     small = (('ladle', .060, .40), ('skimmer', .075, .46), ('turner', .055, .42), ('ladle', .045, .34), ('fork', .06, .44), ('skimmer', .060, .38), ('ladle', .070, .43)), \
             (('skimmer', .070, .42), ('ladle', .050, .36), ('ladle', .065, .44), ('fork', .06, .40), ('turner', .050, .38), ('ladle', .038, .30))
     for k, (za, zc) in enumerate(bays):
-        for y in (y1[k], y2[k]):
+        for y in (y1[k], y2[k]) if k == 0 else ():               # the second bay has pegs: rails on both sides of the post read as a cross through the hatch
             b.plank((x - .035, y, za + .02), (x - .035, y, zc - .02), .085, .05, n, 'wood', 3, .008, wob=.05)
         free = (zc - za - .12 - 2 * sum(q[0] for q in big[k])) / (len(big[k]) - 1)
         z = za + .06
         for rr, t, sp in big[k]:
             W.pan(b, (x - .06, y1[k] - .01, z + rr), n, rr, t, spin=sp, long=.62)
+            if k: peg(b, x, y1[k], z + rr)
             z += 2 * rr + free
         z = za + .16
         for kind, rr, long in small[k]:
             W.spoon(b, (x - .06, y2[k] - .01, z), n, rr, long, kind, 'copper' if kind != 'fork' else 'iron', r.uniform(-.04, .04))
+            if k: peg(b, x, y2[k], z)
             z += (zc - za - .32) / (len(small[k]) - 1)
     # the bench below: a board as deep as an arm on the stones, shelves with what is heavy
     b.plank((x - .32, .90, -.02), (x - .32, .90, 4.96), .58, .06, UP, 'warm', 5, .010, 0, .04)
@@ -614,9 +619,11 @@ def corner_of_the_smith(b):
     for k in range(5):                                         # punches in a wooden cup
         a = TAU * k / 5
         b.tube([(x - .16 + .02 * math.cos(a), y + .03, -1.02 + .02 * math.sin(a)), (x - .16 + .04 * math.cos(a), y + .20 + .02 * (k % 3), -1.02 + .045 * math.sin(a))], .007, 4, 'iron')
-    b.plank((x - .03, 1.78, za + .10), (x - .03, 1.78, zc - .16), .10, .06, R, 'wood', 3, .008, wob=.05)
-    for k, (z, h_, s) in enumerate(((-3.02, .34, .050), (-2.80, .30, .038), (-2.60, .38, .062), (-2.36, .28, .034), (-2.14, .32, .046))):      # heads up, they lie on two nails
+    b.plank((x - .03, 1.78, -2.52), (x - .03, 1.78, zc - .16), .10, .06, R, 'wood', 3, .008, wob=.05)      # begins at the post: going on behind it, it was a cross
+    for k, (z, h_, s) in enumerate(((-3.02, .34, .050), (-2.82, .30, .038), (-2.38, .38, .062), (-2.19, .28, .034), (-2.02, .32, .046))):      # heads up, they lie on two nails
         W.hammer(b, (x - .10, 1.82 - h_, z), (x - .085, 1.86, z), s, n=R)
+        if z < -2.6:
+            peg(b, x, 1.80, z - .035), peg(b, x, 1.80, z + .035)
     for z in (-1.80, -1.56):
         W.tongs(b, (x - .06, 1.80, z), R, .52)
     W.lid(b, (x - .06, 1.80, -1.18), R, .15), W.lid(b, (x - .06, 1.80, -.80), R, .19, 'iron')
