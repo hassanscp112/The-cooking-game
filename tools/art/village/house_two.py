@@ -190,7 +190,7 @@ def courses(p, stuff, at_, low, high, half_, lean, turn, seed, tall_, many):
 def left_side(p, h, roof, under):
     """everything has its place"""
     w, d = half(h)
-    for x in (-5.9, -3.7, -1.5):                              # behind the house three bushes, cut round, all alike
+    for x in (-2.7, -1.2):                              # behind the house two bushes, cut round, one like the other
         turned(p['wood'], up3(x, -.36, -d - .62), [(.24, 0), (.27, .34), (.24, .34)], 9)
         turned(p['earth:dark'], up3(x, -.36, -d - .62), [(.25, .30), (.01, .31)], 9)
         ball(p, up3(x, .36, -d - .62), .38)

@@ -594,7 +594,7 @@ def tidy(b):
         n = 6
         for i in range(n):
             z = z0 + (i + .5) * (z1 - z0) / n
-            b.plank((X - .008, y0, z), (X - .008, y1, z), (z1 - z0) / n - .005, .020, (-1, 0, 0), 'grey:night', 1, wob=.01)
+            b.plank((X - .008, y0, z), (X - .008, y1, z), (z1 - z0) / n + .004, .020, (-1, 0, 0), 'grey:night', 1, 0, wob=0)      # shut: the pale wall in a joint behind a tool that lies across made a cross
     board(.98, 2.02, 1.98, 3.24)
     X -= .022
     line = lambda pts: chalk(b, [(X, y, z) for z, y in pts], .0048)
@@ -607,9 +607,9 @@ def tidy(b):
     z, y = 2.24, 1.27                                           # its handle goes on in the line of its back
     line([(z - .20, y - .075), (z + .055, y - .075), (z + .055, y + .025), (z + .21, y + .025), (z + .21, y + .075), (z - .20, y + .075)])
     b.plank((X - .02, y + .04, z - .18), (X - .02, y + .04, z + .19), .036, .034, UP, 'warm', wob=.02)
-    for k in range(11):
-        q = z - .17 + .02 * k
-        b.tube([(X - .02, y + .03, q), (X - .02, y - .055, q - .004)], [.010, .006], 4, 'straw')
+    for k in range(5):
+        q = z - .160 + .044 * k
+        b.plank((X - .02, y + .03, q), (X - .02, y - .056, q - .004), .042, .022, (-1, 0, 0), 'straw', 1, wob=.08)
     z, y = 2.62, 1.45                                           # the empty one
     a = np.linspace(-2.0, 2.0 + math.pi * 0, 13)
     bowl_ = [(z + .088 * math.sin(q), y - .30 - .088 * math.cos(q)) for q in np.linspace(-2.75, 2.75, 15)]
