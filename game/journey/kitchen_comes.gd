@@ -374,6 +374,7 @@ func _copy(from: Node3D, at: Transform3D, to: Node3D = _load) -> void:
 		for i in m.get_surface_override_material_count():
 			c.set_surface_override_material(i, m.get_surface_override_material(i))
 		c.transform = at * inv * m.global_transform
+		c.set_meta("copy", true)
 		to.add_child(c)
 
 
@@ -1092,7 +1093,7 @@ func unpack(w: Dictionary, all := false) -> void:
 	if all:
 		pulls.clear()
 		v = 0.0
-	_late = not all and back > 0.0
+	_late = not all and back > 0.0 and to == FREE
 	if to >= MOVED:
 		_put_aside(all)
 	if to >= IN:
