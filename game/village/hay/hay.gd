@@ -13,6 +13,9 @@ var _sleeper := MeshInstance3D.new()
 var _chaff := CPUParticles3D.new()
 var _stirred := 0.0                                          # somebody has stepped on the sleeper: seconds until the next breath is a quiet one
 var _breath := 0.0
+var _idle := 0.0                                            # the day only begins when somebody cooks. Until then the hens live on for some minutes, and then the same minutes backwards
+var _back := 1.0
+var _hour := -1.0
 var _feet := {}                                              # number of a person -> [place, metres since the last rustle, how fast it falls]
 
 
@@ -48,6 +51,17 @@ func _process(dt: float) -> void:
 	var eye := get_viewport().get_camera_3d()
 	if eye == null or eye.global_position.distance_squared_to(global_position) > 2300.0:
 		return
+	if Day.hour == _hour:
+		_idle += dt * _back
+		if _idle > 240.0 or _idle < 0.0:
+			_back = -signf(_idle)
+	elif absf(Day.hour - _hour) > 0.2:                           # the clock was put on
+		_idle = 0.0
+		_back = 1.0
+	else:
+		_idle = move_toward(_idle, 0.0, dt * 0.3)
+	_hour = Day.hour
+	hens.clock = hens._seconds(Day.hour) + _idle
 	_walks(dt)
 	_breathes(dt, eye.global_position)
 
@@ -55,7 +69,7 @@ func _process(dt: float) -> void:
 ## in for a third of the time, a snore with it, out for the rest
 func _breathes(dt: float, ears: Vector3) -> void:
 	_stirred = maxf(_stirred - dt, 0.0)
-	var t := fposmod(hens._seconds(Day.hour), BREATHS) / BREATHS
+	var t := fposmod(hens.clock, BREATHS) / BREATHS
 	var goal := smoothstep(0.0, 0.36, t) * smoothstep(1.0, 0.46, t)
 	if _stirred > 1.4:
 		goal = 0.25                                              # holds its breath
@@ -99,7 +113,7 @@ func _walks(dt: float) -> void:
 
 
 static func _near_hay(p: Vector3) -> bool:
-	return p.x < -1.6 or p.x > 1.8 and p.z < 0.2
+	return p.x < -0.9 or p.x > 1.2 and p.z < 0.5
 
 
 ## a handful of stalks that fly up and sink. One more thing to draw, for a second and a half

@@ -96,7 +96,7 @@ void fragment() {
 	vec3 p = at - around;
 	float sky = light * mix(0.50, 1.0, smoothstep(3.0, 5.5, length(p.xz * vec2(0.62, 1.0))));
 	vec3 to = lantern - at;
-	float warm = lamp_power * (0.25 + 0.75 * max(dot(face, normalize(to)), 0.0)) / (1.0 + dot(to, to) / 1.6);
+	float warm = lamp_power * (0.35 + 0.65 * max(dot(face, normalize(to)), 0.0)) / (1.0 + dot(to, to) / 5.0);
 	EMISSION = col * (sky * left.x * from_sky(face) + mix(0.35, 1.0, light) * left.y * from_sun(at, face) + vec3(1.0, 0.60, 0.28) * 2.6 * light * warm);
 	ALBEDO = col * light;
 	FOG = air_to(at, CAMERA_POSITION_WORLD);
