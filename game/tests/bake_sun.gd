@@ -57,11 +57,17 @@ func _ready() -> void:
 	leafy.shader = sh
 	leafy.set_shader_parameter("holes", true)
 	leafy.set_shader_parameter("leaf", load("res://assets/place/leaves.png"))
+	var crowns := ShaderMaterial.new()
+	crowns.shader = sh
+	crowns.set_shader_parameter("holes", true)
+	crowns.set_shader_parameter("leaf", load("res://assets/village/crown.png"))
 	for n: GeometryInstance3D in place.find_children("*", "GeometryInstance3D", true, false):
 		var was := n.material_override as ShaderMaterial
 		var kind: String = was.shader.resource_path.get_file() if was else ""
-		if kind in ["land.gdshader", "world.gdshader", "village.gdshader"] and not String(n.name).get_slice("_", 0) in ["Ground", "Hills"] and n.name != "Lantern_Glow":
+		if kind in ["land.gdshader", "world.gdshader", "village.gdshader", "outdoor.gdshader"] and not String(n.name).get_slice("_", 0) in ["Ground", "Hills"] and n.name != "Lantern_Glow":
 			n.material_override = hard
+		elif String(n.name).begins_with("Crowns"):
+			n.material_override = crowns
 		elif kind == "leaf.gdshader":
 			n.material_override = leafy
 		else:
@@ -87,7 +93,7 @@ func _ready() -> void:
 		cam.far = 10.0
 		var into := Sun.into(i, spot)
 		into.origin.z -= Sun.GAP / (k[5] - k[4])                # the gap belongs to what is lit, not to what shades
-		for m: ShaderMaterial in [hard, leafy]:                   # the squeezed world back to the real one first
+		for m: ShaderMaterial in [hard, leafy, crowns]:                   # the squeezed world back to the real one first
 			m.set_shader_parameter("back", (view.get_child(0) as Node3D).transform.affine_inverse())
 			m.set_shader_parameter("into", into * (view.get_child(0) as Node3D).transform.affine_inverse())
 		for f in 3:

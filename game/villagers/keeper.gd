@@ -13,7 +13,7 @@ signal gave
 signal lowers(id: String, secs: float)    # now the station comes down, in PULLS even pulls: lower() of the shop goes along
 signal down(id: String)
 
-const ROOM := 5.5                          # who is farther away than this has left
+const ROOM := 5.5                          # who is farther away than this has left, in a shop that doesn't say how big it is
 const PULLS := 3                           # to let a station down on its rope,
 const PULLING := 1.7                       # which takes so many seconds
 const ARM := 0.97                          # of its whole length: nothing is farther
@@ -78,6 +78,15 @@ func _settle() -> void:
 		_lines.append(r)
 	_unpack()
 	_live()
+
+
+## and in one that does (Shops.about), from the keeper to its furthest corner
+func _room() -> float:
+	var in_there: Array = shop.about.get("inside", []) if "about" in shop else []
+	if in_there.is_empty():
+		return ROOM
+	var at: Array = shop.about.marks.keeper[0]
+	return maxf(ROOM, Vector2(absf(at[0]) + in_there[0] * 0.5, absf(at[2]) + in_there[1] * 0.5).length())
 
 
 func _node(what: String) -> Node3D:
@@ -173,7 +182,7 @@ func _live() -> void:
 
 
 func _someone() -> bool:
-	_inside = _inside.filter(func(c: Variant) -> bool: return is_instance_valid(c) and (c as Cook).place.distance_to(Vector2(home.x, home.z)) < ROOM)
+	_inside = _inside.filter(func(c: Variant) -> bool: return is_instance_valid(c) and (c as Cook).place.distance_to(Vector2(home.x, home.z)) < _room())
 	return not _inside.is_empty()
 
 

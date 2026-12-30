@@ -115,8 +115,8 @@ static func _look(p: Vector2, wet: bool) -> float:
 
 ## the top of a log under these feet, if they are high enough to stand on it, or -INF
 static func log_top(p: Vector2, feet: float) -> float:
-	var best := -INF
-	for b: Variant in VillageLand.things(p) if VillageLand.has(p) else camp().bars:
+	var best := VillageLand.deck(p, feet)                     # or the upper floor of a house
+	for b: Variant in VillageLand.things(p, feet) if VillageLand.has(p) else camp().bars:
 		if b is Vector4:                                       # a round one: a basin, a tub
 			if b.w < INF and p.distance_to(Vector2(b.x, b.y)) < b.z + 0.09 and feet > b.w - STEP:
 				best = maxf(best, b.w)
@@ -151,11 +151,11 @@ static func _reach(p: Vector2, feet: float) -> float:
 
 ## how high a cook's feet stand here: on the ground, on the bottom of the water, or on the way over a log, a stone or a stump
 static func ground_for(p: Vector2, feet: float) -> float:
-	var ground := bed(p)
+	var ground := maxf(bed(p), VillageLand.deck(p, feet))
 	var water_ := water_at(p) if ground < high(p) - 0.3 else -INF
 	var best := maxf(ground, water_ - WAIST)
 	var reach := _reach(p, feet)
-	for r: Variant in _things(p):
+	for r: Variant in _things(p, feet):
 		var s := _slope(r, p)
 		if s.x > 0.0 and s.y < reach:
 			best = maxf(best, lerpf(ground, s.y, s.x))
@@ -180,12 +180,12 @@ static func _slope(what: Variant, p: Vector2) -> Vector2:
 
 
 ## how fast a cook gets on here, 1 is as fast as ever: slower in water, down to about half, and a little slower over logs
-static func pace(p: Vector2) -> float:
+static func pace(p: Vector2, feet := -INF) -> float:
 	var out := 1.0
 	var ground := bed(p)
 	if ground < high(p) - 0.02:
 		out = lerpf(1.0, 0.52, clampf((water_at(p) - ground) / WAIST, 0.0, 1.0))
-	for r: Variant in _things(p):
+	for r: Variant in _things(p, feet):
 		var s := _slope(r, p)
 		if s.x > 0.0:
 			out = minf(out, lerpf(1.0, 0.45, clampf((s.y - ground) / CLIMB, 0.0, 1.0)))
@@ -201,12 +201,12 @@ static func wet(p: Vector2, feet: float) -> float:
 ## `afoot`: a cook, who wades through any water and climbs over whatever is not higher than CLIMB
 static func room_for(to: Vector2, feet := -INF, afoot := false) -> Vector2:
 	var c := camp()
-	var q := _in_bounds(to, _wade if afoot else _may)
+	var q := _in_bounds(to, _wade if afoot else _may, feet)
 	for turn in 2:
 		q = _off(q, Vector2(FIRE.x, FIRE.z), ring_at(q) + 0.12)
 		q = _off(q, Vector2(CAMP.x, CAMP.z), c.ring + 0.12)
 		q = _off(q, Vector2(c.embers[0], c.embers[2]), 0.30)
-		var near := _things(q)
+		var near := _things(q, feet)
 		var reach := _reach(q, feet) if afoot and not near.is_empty() else -INF
 		for r: Variant in near:
 			if r is Vector4:
@@ -229,8 +229,8 @@ static func ring_at(p: Vector2) -> float:
 
 
 ## the solid things near here
-static func _things(p: Vector2) -> Array:
-	return VillageLand.things(p) if VillageLand.has(p) else _near.get(Vector2i((p / HASH).floor()), [])
+static func _things(p: Vector2, feet := -INF) -> Array:
+	return VillageLand.things(p, feet) if VillageLand.has(p) else _near.get(Vector2i((p / HASH).floor()), [])
 
 
 static func _off(q: Vector2, from: Vector2, r: float) -> Vector2:
@@ -258,9 +258,9 @@ static func _file(what: Variant, box: Rect2) -> void:
 
 
 ## metres to the next place where no one may walk (rock, bank, deep water, a gate), minus if it is one
-static func room_at(p: Vector2, table := _may) -> float:
+static func room_at(p: Vector2, table := _may, feet := -INF) -> float:
 	if VillageLand.has(p):
-		return VillageLand.room_at(p)
+		return VillageLand.room_at(p, feet)
 	var t: Dictionary = camp().walk
 	var u := clampf((p.x - t.x) / t.cell, 0.0, t.wide - 1.001)
 	var w := clampf((p.y - t.z) / t.cell, 0.0, t.long - 1.001)
@@ -270,14 +270,14 @@ static func room_at(p: Vector2, table := _may) -> float:
 	return lerpf(lerpf(table.decode_s8(i), table.decode_s8(i + 1), fu), lerpf(table.decode_s8(i + row), table.decode_s8(i + row + 1), fu), fposmod(w, 1.0)) * float(t.unit)
 
 
-static func _in_bounds(p: Vector2, table: PackedByteArray) -> Vector2:
+static func _in_bounds(p: Vector2, table: PackedByteArray, feet := -INF) -> Vector2:
 	var q := p
 	for turn in 6:
-		var d := room_at(q, table)
+		var d := room_at(q, table, feet)
 		if d >= 0.0:
 			break
 		var e := 0.2
-		var up := Vector2(room_at(q + Vector2(e, 0), table) - room_at(q - Vector2(e, 0), table), room_at(q + Vector2(0, e), table) - room_at(q - Vector2(0, e), table))
+		var up := Vector2(room_at(q + Vector2(e, 0), table, feet) - room_at(q - Vector2(e, 0), table, feet), room_at(q + Vector2(0, e), table, feet) - room_at(q - Vector2(0, e), table, feet))
 		q += (up.normalized() if up.length() > 0.001 else (Vector2(0, 2) - q).normalized()) * (0.004 - d)
 	return q
 

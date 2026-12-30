@@ -98,6 +98,8 @@ def bare(q):
     out = np.maximum(out, step(.10, -.22, at.water(q)))
     for h in at.L['houses']:
         out = np.maximum(out, step(.10, .02, at.of_house(q, h)))
+        for x0, z0, x1, z1 in h.get('mown', ()):                      # paths and floors of its own, in its frame
+            out = np.maximum(out, step(.12, -.05, at.box(at.into(h['at'], h['turn'], q), ((x0 + x1) / 2, (z0 + z1) / 2), (abs(x1 - x0) / 2, abs(z1 - z0) / 2), 0)))
     for x, z, long, t in at.L['beds']:
         out = np.maximum(out, step(.10, -.08, at.box(q, (x, z), (long / 2, .60), np.degrees(-t))))
     o = at.L['oven']
@@ -110,6 +112,21 @@ def bare(q):
     u, b = at.on_bridge(q)
     out = np.maximum(out, (u > -.3) & (u < at.BR_LONG + .3) & (np.abs(b) < at.BR['wide'] / 2 + .3))
     return out
+
+
+def no_cart():
+    """where feet may go and carts may not (ripe wheat, lavender, beds, the stepped passage): (cell, x0, z0, wide, long, metres to the nearest edge in 5 cm, 128 = on it, less = inside)"""
+    from scipy.ndimage import distance_transform_edt
+    cell, n = .5, (SIZE[0] // 2, SIZE[1] // 2)
+    x, z = np.meshgrid(LO[0] + cell * np.arange(n[0]), LO[1] + cell * np.arange(n[1]))
+    q = np.stack([x.ravel(), z.ravel()], 1)
+    k, _ = kinds(q)
+    no = np.isin(k, [NO['wheat'], NO['lavender']]) | (np.abs(at.steps.at(q)[1]) < at.L['steps']['wide'] / 2 + .1) & (at.steps.at(q)[0] > .3) & (at.steps.at(q)[0] < at.steps.s[-1] - .3)
+    for bx, bz, long, t in at.L['beds']:
+        no |= at.box(q, (bx, bz), (long / 2 + .1, .7), np.degrees(-t)) < 0
+    no = no.reshape(n[1], n[0])
+    d = (distance_transform_edt(~no) - distance_transform_edt(no)) * cell
+    return cell, n, np.clip(np.round(d / .05) + 128, 0, 255).astype(np.uint8)
 
 
 def far_kinds(q):
@@ -189,7 +206,7 @@ if __name__ == '__main__':
     import sys
     from PIL import ImageDraw
     sheet = stand.sheet()
-    col = (stand.afar(sheet) ** (1 / 2.2) * 255)
+    col = stand.afar(sheet) * 255
     im = np.asarray(near_map(lambda q: np.ones(len(q))))
     k, c = im[..., 0] // 16, (im[..., 0] % 16) / 15.
     a = col[k] * c[..., None] + np.array([120, 92, 66]) * (1 - c[..., None])

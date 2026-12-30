@@ -23,8 +23,8 @@ void vertex() {
 	at = w;
 	light = from_sky(vec3(0.0, 1.0, 0.0)) * 1.10 + sun_light * 0.30;
 	vec4 v = VIEW_MATRIX * vec4(w, 1.0);
-	seen = clamp(much, 0.0, 1.0) * 0.88 * smoothstep(1.5, 5.0, length(v.xyz));
-	v.xy += VERTEX.xy * (0.24 + life * 1.75) * (0.75 + 0.35 * much);
+	seen = clamp(much, 0.0, 1.0) * 0.62 * smoothstep(1.5, 5.0, length(v.xyz));
+	v.xy += VERTEX.xy * (0.50 + life * 1.95) * (0.75 + 0.35 * much);
 	POSITION = PROJECTION_MATRIX * v;
 }
 
@@ -32,8 +32,8 @@ void fragment() {
 	vec2 q = (floor(UV * 20.0) + 0.5) / 20.0;
 	float r = 1.0 - length(q - 0.5) * 2.0;
 	float torn = texture(grit, q * 0.32 + vec2(own * 7.0, own * 3.0 - TIME * 0.02)).g;
-	float a = clamp(r * 1.9 - (0.42 - torn) * 1.1, 0.0, 1.0) * smoothstep(0.0, 0.10, life) * smoothstep(1.0, 0.45, life);
-	ALBEDO = vec3(0.80, 0.79, 0.76) * light * (0.78 + 0.5 * torn);
+	float a = clamp(r * 1.9 - (0.42 - torn) * 1.1, 0.0, 1.0) * smoothstep(0.0, 0.16, life) * smoothstep(1.0, 0.45, life);
+	ALBEDO = vec3(0.60, 0.59, 0.57) * light * (0.78 + 0.5 * torn);
 	ALPHA = floor(a * 5.0 + 0.5) / 5.0 * seen;
 	FOG = air_to(at, CAMERA_POSITION_WORLD);
 }

@@ -121,6 +121,9 @@ func shades() -> PackedVector4Array:
 ## a hoof on earth, or on the cobbles
 func _step(at: Vector3, loud: float) -> void:
 	var p := Vector2(at.x, at.z)
+	if VillageBridges.underfoot(p):
+		_hear("plank_hoof", at, loud)
+		return
 	var half: float = Clearing.camp().road_half
 	for i in _road.size() - 1:
 		if Geometry2D.get_closest_point_to_segment(p, _road[i], _road[i + 1]).distance_to(p) < half:

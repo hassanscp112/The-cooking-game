@@ -13,10 +13,22 @@ uniform float lamps = 1.0;                 // how strongly the lamps burn, 0 to 
 uniform float embers = 1.0;
 uniform float open = 1.0;                  // 0: door and hatch are shut, no day gets in
 uniform float ragged = 1.6;
+uniform float gleam = 0.0;                  // how much beaten metal shines, only where a shop asks for it
 uniform float plain = 0.0;                 // 1: the grey version, before anything has a colour
 varying vec3 at;
 varying flat vec3 wears;
 varying vec3 light;
+const float COPPER = 17.0;                 // their places in TILES in tools/shops/tiles.py
+const float IRON = 18.0;
+
+// What a beaten pot shows of the room round it: dark below, a warm band where the lanterns hang, broken up as they are. It wanders when one walks by
+vec3 shine(vec3 n, vec3 v, float dent, float iron) {
+	vec3 r = reflect(-v, normalize(n + vec3(dent, dent * 0.6, -dent)));
+	float round_ = atan(r.x, r.z);
+	float band = smoothstep(-0.10, 0.30, r.y) * smoothstep(0.95, 0.45, r.y);
+	float lit = 0.30 + 0.70 * smoothstep(0.25, 0.95, 0.5 + 0.5 * sin(round_ * 5.0 + r.y * 2.0));
+	return mix(vec3(1.0, 0.70, 0.38), vec3(0.62, 0.60, 0.56), iron) * band * lit;
+}
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -37,6 +49,15 @@ void fragment() {
 	vec3 col = mix(a, b, step(0.5, COLOR.b - bite * ragged * step(0.01, COLOR.b)));
 	col = mix(col, c, step(0.5, COLOR.a - bite * ragged * step(0.01, COLOR.a)));
 	vec3 fine = light;
+	if (gleam > 0.0 && (wears.x == COPPER || wears.x == IRON)) {
+		float iron = float(wears.x == IRON);
+		vec3 n = normalize(cross(dFdy(at), dFdx(at)));
+		vec3 v = normalize(CAMERA_POSITION_WORLD - at);
+		n *= sign(dot(n, v));
+		float edge = 1.0 - max(dot(n, v), 0.0);
+		vec3 s = shine(n, v, (dot(a, GREY) - 0.25) * 0.9, iron);
+		col = col * mix(0.74, 0.92, iron) + s * gleam * mix(0.55, 0.16, iron) * (0.55 + 0.45 * edge);
+	}
 	if (plain > 0.5) {
 		col = vec3(0.30 + 0.25 * sqrt(dot(textureLod(tiles, vec3(UV, wears.x), 8.0).rgb, GREY)));
 		fine = vec3(dot(light, GREY)) * vec3(1.04, 1.0, 0.94) + 0.10;

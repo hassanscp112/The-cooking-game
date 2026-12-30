@@ -114,8 +114,9 @@ def channel(p):
     # the water over the gardens
     h = at.HOUSES['butcher']
     w = h['inside'][0] / 2 + h['wall']
-    end, frm = at.outof(h['at'], h['turn'], [[-w + .1, -.325]])[0], np.array(at.L['trough']['from'])
-    y1 = h['high'] + 1.0
+    o = next(o for o in h['openings'] if o['kind'] == 'water' and o['side'] == 'left')
+    end, frm = at.outof(h['at'], h['turn'], [[-w + .1, (o['from'] + o['to']) / 2]])[0], np.array(at.L['trough']['from'])
+    y1 = h['high'] + o['low'] + .06
     y0 = y1 + .02 * np.hypot(*(frm - end))
     n = 6
     bars = []
@@ -194,7 +195,7 @@ def wattle(p, line, tall, seed):
     return [[up3(a[0], ya + tall - .08, a[1]), up3(b[0], yb + tall - .08, b[1]), .08] for a, b, ya, yb in zip(q[:-1:2], q[2::2] if len(q) % 2 else np.concatenate([q[2::2], q[-1:]]), y[:-1:2], y[2::2] if len(q) % 2 else np.concatenate([y[2::2], y[-1:]]))]
 
 
-BEDS = 'cabbage', 'leek', 'pumpkin', 'carrot', 'cabbage', 'leek', 'flower', 'bean', 'lavender'      # in the order of layout.json
+BEDS = 'pumpkin', 'carrot', 'cabbage', 'leek', 'flower', 'bean'      # in the order of layout.json
 
 
 def bed(p, m, long, t, kind, seed):
@@ -284,7 +285,8 @@ def _trod(q, rag=0.):
     """how trodden the earth is"""
     w = lambda line, a, b: 1 - step(a, b, np.abs(line.at(q)[1]) + rag)
     return np.maximum.reduce([w(at.road, at.HALF - .1, at.HALF + 1.2), w(at.lane, .7, 1.5), w(at.steps, .6, 1.3), w(at.hill, .45, 1.1), w(_far_road(), 1.3, 2.3)]
-                             + [1 - step(-.4, .7, at.box(q, f['at'], np.array(f['half']), f['turn']) + rag) for f in at.L['places'] if f['name'] not in ('green', 'lookout')]
+                             + [1 - step(-2.0, -.1, at.box(q, f['at'], np.array(f['half']), f['turn']) + 2.6 * rag) for f in at.L['places'] if f['name'] not in ('green', 'lookout')]
+                             + [1 - step(-.3, .8, at.box(at.into(at.HOUSES[n]['at'], at.HOUSES[n]['turn'], q), (x, z), (a, b), 0) + 1.4 * rag) for n, x, z, a, b in at.L['trodden']]
                              + [1 - step(.3, 1.4, at.of_house(q, h) + rag) for h in at.L['houses']])
 
 
@@ -422,7 +424,8 @@ def wild(out):
     """ferns under the trees, bushes at the edges, flowers on the meadow and green along the water: what nobody planted"""
     g, s = np.random.default_rng(303), Shape()
     ways = lambda q: np.min([np.abs(at.road.at(q)[1]) - at.HALF, np.abs(at.lane.at(q)[1]) - .95, np.abs(at.steps.at(q)[1]) - .85, np.abs(at.hill.at(q)[1]) - .75], 0)
-    free = lambda q, d: (ways(q) > d) & (np.min([at.of_house(q, h) for h in at.L['houses']], 0) > d + .1) & (_trod(q) < .3) & (at.bounds(q) < 12.) & (np.min([at.box(q, b[:2], (b[2] / 2 + .3, .75), np.degrees(-b[3])) for b in at.L['beds']], 0) > d)
+    from fields import bare
+    free = lambda q, d: (bare(q) < .35) & (ways(q) > d) & (np.min([at.of_house(q, h) for h in at.L['houses']], 0) > d + .1) & (_trod(q) < .3) & (at.bounds(q) < 12.) & (np.min([at.box(q, b[:2], (b[2] / 2 + .3, .75), np.degrees(-b[3])) for b in at.L['beds']], 0) > d)
     y = lambda q: at.height(q, feet=False)
     # ferns
     q = []
@@ -585,7 +588,7 @@ def yard_things(p):
     for k in (-.72, .72):
         slab(p['field'], up3(m[0] + e[0] * k, y + tall / 2 - .15, m[1] + e[1] * k), [.36, tall + .1, .38], np.radians(turn))
     p.stops.append([up3(*(m - e * .9)[[0]], y + tall - .22, (m - e * .9)[1]), up3((m + e * .9)[0], y + tall - .22, (m + e * .9)[1]), .24])
-    for i in (0, 3):                                                 # the other two seats are the oven's shelf and the sleeper's bench
+    for i in (3,):                                                   # the other seats belong to the oven and to the sleeper's bench
         x, z, turn, tall = at.L['seats'][i]
         y = high(x, z)
         turned(p['bark'], up3(x, y, z), [(.27, -.1), (.24, .1), (.24, tall)], 9, 0., False, .05, 90 + i)

@@ -37,6 +37,13 @@ func _process(dt: float) -> void:
 	var at := eye.global_position
 	for d: Array in _all:
 		if at.distance_squared_to(d[2]) > LOOK * LOOK:
+			if d[8]:                                             # nobody sees it move from here, but from afar too one sees whether a shop is open
+				var stays: float = -d[4] * WIDE * 1.55 * Market.hours_at(Day.hour)
+				if absf(stays - d[5]) > 0.02:
+					d[5] = stays
+					d[6] = stays
+					d[7] = 0.0
+					(d[0] as Node3D).basis = (d[1] as Basis) * Basis(Vector3.UP, stays)
 			continue
 		var goes := _wants(d)
 		if is_zero_approx(goes - d[5]) and absf(d[7]) < 0.001:

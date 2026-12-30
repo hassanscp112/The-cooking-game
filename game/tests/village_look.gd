@@ -33,6 +33,8 @@ func _ready() -> void:
 						v._plugs[n].visible = false
 				for t: Trees in place.find_children("*", "Trees", true, false):
 					t.far = 200.0
+			"swap":                                             # swap FILE.glb: pieces just built, without importing the whole village anew
+				_swap(w[1])
 			"hide":
 				for n: Node3D in place.find_children(w[1], "", true, false):
 					n.visible = false
@@ -56,6 +58,28 @@ func _ready() -> void:
 				get_viewport().get_texture().get_image().save_png(a[0].path_join(w[1] + ".png"))
 				RenderingServer.render_loop_enabled = false
 	get_tree().quit()
+
+
+func _swap(file: String) -> void:
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	doc.append_from_file(file, state)
+	var fresh := doc.generate_scene(state)
+	for v: Village in place.find_children("*", "Village", true, false):
+		for f in v.find_children("*", "Fineness", true, false):      # its plainer shapes are still the old ones
+			f.set_process(false)
+		for n in fresh.find_children("*", "", true, false):
+			var mesh: Mesh = (n.mesh as ImporterMesh).get_mesh() if n is ImporterMeshInstance3D else n.mesh if n is MeshInstance3D else null
+			if mesh == null or String(n.name).get_slice("_L", 1).is_valid_int():
+				continue
+			var old := v.get_node_or_null(String(n.name)) as MeshInstance3D
+			if old == null:
+				old = MeshInstance3D.new()
+				old.material_override = v._green if String(n.name).begins_with("Plants") else v._paint
+				old.layers = 2
+				v.add_child(old)
+			old.mesh = mesh
+	fresh.free()
 
 
 func _no_haze() -> void:

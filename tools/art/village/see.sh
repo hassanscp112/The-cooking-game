@@ -9,7 +9,7 @@
 H="$(cd "$(dirname "$0")" && pwd)"; G="$H/../../../game"; T="${TMPDIR:-/tmp}/village_see"; mkdir -p "$T"; export MESA_SHADER_CACHE_DIR="$T/mesa"
 X="xvfb-run -a"
 import_() { (cd "$G" && timeout 170 godot --headless --import 2>&1 | grep -E "SCRIPT ERROR|Parse|ERROR: .*village" | head -5); }
-walk_() { (cd "$G" && timeout 170 $X godot --headless --fixed-fps 60 res://tests/village_walk.tscn -- "$T/walk.json" 2>&1 | grep -vE "leak|^$|at:|Leaked|godot-cpu-note|WARNING" | tail -40); }
+walk_() { (cd "$G" && timeout 280 godot --headless --fixed-fps 60 res://tests/village_walk.tscn -- "$T/walk.json" 2>&1 | grep -vE "leak|^$|^ *at: |Leaked|godot-cpu-note|WARNING" | tail -40); }
 case "$1" in
 build) (cd "$H" && { [ "$2" = quick ] && export QUICK=1; python3 build.py "$G/assets/village" > "$T/build.log" 2>&1 || { tail -8 "$T/build.log"; exit 1; }; tail -1 "$T/build.log"; }) && import_ ;;
 sun) (cd "$G" && timeout 170 $X godot res://tests/bake_sun.tscn -- village 2>&1 | grep -E "SCRIPT ERROR|gd:" | head -3); import_ ;;

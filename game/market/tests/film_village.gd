@@ -73,12 +73,12 @@ func shops() -> void:
 	await see("g_front", spot(-0.7, 0.9), there(-0.5, 0.15, 2.1), 0.6)
 	await see("g_counter", spot(-0.35, 1.0), there(0.9, 1.0, 1.0), 0.6)
 	enter("butcher")
-	await see("w", spot(-1.0, 1.0), there(0.0, 0.9, -0.7), 2.5)
-	await see("b_door", spot(-1.2, 1.9), there(0.3, 0.9, -1.2), 0.6)
-	await see("b_left", spot(-1.4, 0.45), there(-1.6, 0.95, -0.7), 0.6)
-	await see("b_cut", spot(-0.42, 0.45), there(-0.42, 1.05, -0.74), 0.6)
-	await see("b_counter", spot(0.5, 0.45), there(0.7, 1.05, -0.8), 0.6)
-	await see("b_bone", spot(1.2, 1.1), there(1.8, 0.2, 0.4), 0.6)
+	await see("w", spot(-1.0, 1.6), there(0.0, 0.9, 0.0), 2.5)
+	await see("b_door", spot(-2.95, 3.6), there(0.3, 0.9, -1.2), 0.6)
+	await see("b_left", spot(-3.1, 1.0), there(-3.1, 0.95, 0.0), 0.6)
+	await see("b_cut", spot(-1.72, 0.95), there(-1.72, 1.05, 0.05), 0.6)
+	await see("b_counter", spot(0.35, 1.0), there(0.35, 1.05, -0.2), 0.6)
+	await see("b_bone", spot(2.3, 1.0), there(2.3, 0.9, 0.1), 0.6)
 	enter("gear")
 	await see("w", spot(0.0, 1.0), there(0.0, 0.9, -2.5), 2.5)
 	await see("r_door", spot(-0.8, 3.0), there(-0.6, 1.0, -2.0), 0.6)
@@ -93,7 +93,7 @@ func cuts() -> void:
 	enter("butcher")
 	for d in Worth.CUTS.size():
 		(k.get_node("Day") as Day).set_to(10.0, d + 1)
-		await see("w", spot(-0.42, 0.45), there(-0.42, 1.05, -0.74), 1.6 if d == 0 else 1.2)
+		await see("w", spot(-1.72, 0.95), there(-1.72, 1.05, 0.05), 1.6 if d == 0 else 1.2)
 		await shot("cut_%d_%s" % [d + 1, m.cut()])
 
 
