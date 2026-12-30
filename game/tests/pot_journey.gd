@@ -199,10 +199,11 @@ func _stream() -> void:
 	var it := k.thing(BUCKET)
 	var found := 0
 	for w in get_tree().get_nodes_in_group("water"):
-		seed(5)
+		var dice := RandomNumberGenerator.new()              # its own: the game throws dice in between
+		dice.seed = int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 5
 		for i in 9000:
-			var p := Vector2(randf_range(-22, 22), randf_range(-26, 14))
-			var q := p + Vector2.from_angle(randf() * TAU) * 0.75
+			var p := Vector2(dice.randf_range(-22, 22), dice.randf_range(-26, 14))
+			var q := p + Vector2.from_angle(dice.randf() * TAU) * 0.75
 			if w.water_at(Vector3(q.x, 0, q.y)) == -INF or Clearing.room_at(p) < 0.1 or w.water_at(Vector3(p.x, 0, p.y)) > -INF:
 				continue
 			found += 1
@@ -224,14 +225,22 @@ func _stream() -> void:
 				var job := f.job
 				var saw := f._hit.duplicate()
 				var wet: Variant = f.jobs.filter(func(x: HandJob) -> bool: return x.get_script().resource_path.ends_with("/fetch.gd"))[0]._meets(l, saw)
+				if saw and saw.position.y > w.water_at(Vector3(q.x, 0, q.y)) + 0.25:      # something stands before it
+					continue
 				await press(0.05)
 				await wait(2.6)
-				check("bucket %d fills at %s" % [id, w.name], ml(it) > 4500.0, [job, ml(it), p, q, saw.get("collider"), saw.get("position"), wet, c.head])
+				check("bucket %d fills at %s" % [id, w.name], ml(it) > 4500.0, [job, ml(it), p, q, saw.get("collider"), saw.get("position"), wet, c.head, job_of()])
 			if found % 8 == 0:
 				break
 	check("there is water", found > 2, found)
 	for h in c.hands:
 		k.release(h)
+
+
+## where the bucket goes in, for the one who looks for a fault
+func job_of() -> Array:
+	var j: HandJob = f.jobs.filter(func(x: HandJob) -> bool: return x.get_script().resource_path.ends_with("/fetch.gd"))[0]
+	return [j._seen, j._at, l.water_at(j._at), j._stand, j._side, k.room_for(c.place, j._stand, c.stride.feet)]
 
 
 func _taken_by_handle() -> void:

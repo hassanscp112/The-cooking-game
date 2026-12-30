@@ -16,6 +16,8 @@ var _done := 0.0                 # seconds since it is full
 var _over := OVER
 var _steep := 1.12               # how far it turns over to let the water in, radians
 var _room := 0.13                # how far you can move it about in there
+var _side := 1.0                 # its mouth goes down on the left, -1: on the right
+var _stand := Vector2.INF        # where you kneel down for it
 var _least := 0.0                # in a shallow pot it can't stand upright below the top
 
 
@@ -35,6 +37,8 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		_busy = false
 		return null
 	_seen = p
+	if _busy and not f._near(_at):                           # you have gone away from where it went in
+		_busy = false
 	return held
 
 
@@ -52,6 +56,13 @@ func _meets(l: Liquids, hit: Dictionary) -> Vector3:
 		if high >= p.y - 0.02 and high > -INF:
 			return Vector3(p.x, high, p.z)
 		s += 0.05
+	if hit:                                                  # on the wet edge: a hand's breadth beside the water still means the water
+		for r: float in [0.08, 0.16]:
+			for i in 8:
+				var p: Vector3 = hit.position + Vector3(r, 0, 0).rotated(Vector3.UP, i * TAU / 8.0)
+				var high := l.water_at(p)
+				if high > -INF and absf(high - hit.position.y) < 0.25:
+					return Vector3(p.x, high, p.z)
 	return Vector3.INF
 
 
@@ -70,22 +81,41 @@ func begin(_on: Item, at: Vector3) -> void:
 	var feet := Vector3(f.cook.place.x, 0, f.cook.place.y)
 	var way := Vector3(at.x, 0, at.z) - feet
 	_at = at
-	var r := Hollow.of(f.hand().held).brim.x
-	var mouth := (f.cook.facing() * _way() * Vector3(1, 0, 1)).normalized() * r      # the water runs in on this side: there has to be some, too
+	var h := Hollow.of(f.hand().held)
+	var r := h.brim.x
+	var out := maxf(r, r * cos(_steep) + h.brim.y * 0.5 * sin(_steep)) + 0.03      # so far beside its middle its mouth is, lying on its side
 	var best := INF
-	for turn: float in [0.0, -0.12, 0.12, -0.25, 0.25, -0.4, 0.4]:
-		var to := way.normalized().rotated(Vector3.UP, turn)
-		for i in 12:                                         # not into the bank, and not farther than the arm
-			var p := feet + to * minf(0.42 + r + i * 0.03, 0.66 + r)
-			var high := l.water_at(p)
-			var there := l.water_at(p + mouth)
-			if high == -INF or there == -INF or l.water_at(p - to * (r + 0.03)) == -INF:
-				continue
-			var off := Vector2(p.x - at.x, p.z - at.z).length() + absf(turn) * 0.3
-			if off < best:
-				best = off
-				_at = Vector3(p.x, minf(high, there), p.z)
+	var sides := [1.0, -1.0] if f.hand().held is Bucket else [1.0]
+	var good := 1.0
+	for step: float in [0.0, 0.2, 0.4, -1.0]:                      # too far from the edge for your arm: you go a little nearer
+		if best < INF:
+			break
+		var arm := 0.66 if step >= 0.0 else 1.0              # something stands in the way: then you stretch
+		var on := feet + way.normalized() * maxf(step, 0.0)
+		if step > 0.0 and f.cook.kitchen.room_for(f.cook.place, Vector2(on.x, on.z), f.cook.stride.feet).distance_to(Vector2(on.x, on.z)) > 0.05:
+			continue
+		_stand = Vector2(on.x, on.z)
+		for side: float in sides:                            # the water runs in on this side: there has to be some, too
+			_side = side
+			var mouth := (f.cook.facing() * _way() * Vector3(1, 0, 1)).normalized() * out
+			for turn: float in [0.0, -0.12, 0.12, -0.25, 0.25, -0.4, 0.4, -0.6, 0.6, -0.8, 0.8]:
+				var to := way.normalized().rotated(Vector3.UP, turn)
+				for i in 20:                                 # not into the bank, and not farther than the arm
+					var p := on + to * minf(0.42 + r + i * 0.03, arm + r)
+					var high := l.water_at(p)
+					var there := l.water_at(p + mouth)
+					if high == -INF or there == -INF:
+						continue
+					var off := Vector2(p.x - at.x, p.z - at.z).length() + absf(turn) * 0.3 + (0.1 if side < 0.0 else 0.0)
+					if l.water_at(p - to * (r + 0.03)) == -INF:      # it would brush the bank: only where the water is that narrow
+						off += 0.5
+					if off < best:
+						best = off
+						good = side
+						_at = Vector3(p.x, minf(high, there), p.z)
+	_side = good
 	if best == INF:
+		_stand = Vector2(feet.x, feet.z)
 		_at.y = l.water_at(_at) if l.water_at(_at) > -INF else at.y
 	_off = Vector2.ZERO
 	_shown = Vector2.ZERO
@@ -127,8 +157,10 @@ func _pose(dt: float) -> Transform3D:
 	var see := f.cook.facing()
 	_shown = _shown.lerp(_off, 1.0 - exp(-12.0 * dt))
 	var full := _full(b, h)
-	if _t > 0.9 and full >= 1.0:
+	if _t > 0.9 and full >= 1.0 or _t > 4.0 and not f.grip:      # full, or no water gets in here: never stuck in it
 		_done += dt
+	if _stand != Vector2.INF and _t < 0.6 and f.cook.place.distance_to(_stand) > 0.005:
+		f.cook.place = f.cook.kitchen.room_for(f.cook.place, f.cook.place.move_toward(_stand, dt * 1.6), f.cook.stride.feet)
 	# its mouth turns to the side you see, down into the water, and up again while it fills
 	var to := (see * _way()).normalized()
 	var level := f._turned(_at, true)
@@ -161,4 +193,4 @@ func _full(b: Brew, h: Hollow) -> float:
 
 ## to which side its mouth turns
 func _way() -> Vector3:
-	return Vector3(-0.94, 0, 0.34)
+	return Vector3(-0.94 * _side, 0, 0.34)
