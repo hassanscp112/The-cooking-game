@@ -85,7 +85,7 @@ def courses(p, line, z0, z1, rows, n, seed, old=0., cols=1.):
 def roof(p):
     for s in (-1, 1):
         line = lambda t, z: up3(s * EAVE * (1 - t), float(under(EAVE * (1 - t), z)) + THICK, z)
-        courses(p, line, lambda t: BACK, lambda t: float(front(EAVE * (1 - t))), 22, 21, 3 + s, (.16, .30)[s > 0])
+        courses(p, line, lambda t: BACK, lambda t: float(front(EAVE * (1 - t))), 22, 20, 3 + s, (.16, .30)[s > 0])
         x = np.linspace(EAVE, 0, 9)
         P = np.array([[up3(s * a, float(under(a, z)), z) for z in np.concatenate([[BACK], np.linspace(-5.7, 5.7, 3), np.linspace(5.75, float(front(a)), 4)])] for a in x])
         sheet(p['wood:dark'], P, up3(0, -1, 0), c=np.tile(dim(.62), P.shape[:2] + (1,)))
@@ -93,11 +93,11 @@ def roof(p):
             a = np.linspace(EAVE + .05, .0, 11)
             for lo, hi, out, st in ((-.20, THICK + .09, .05, 'beam'),):
                 f = np.array([[up3(s * q, float(under(q, zf(q))) + y, float(zf(q)) + o * end) for y, o in ((lo, -.10), (lo, out), (hi, out), (hi, -.10))] for q in a])
-                for j, to in ((0, up3(0, -1, 0)), (1, up3(0, 0, end)), (2, up3(0, 1, 0))):
-                    sheet(p[st], f[:, j:j + 2], to, c=np.tile(dim((.6, .95, .9)[j]), (11, 2, 1)))
+                for j, to in ((0, up3(0, -1, 0)), (1, up3(0, 0, end)), (2, up3(0, 1, 0)), (3, up3(0, 0, -end))):
+                    sheet(p[st], f[:, [j, (j + 1) % 4]], to, c=np.tile(dim((.6, .95, .9, .6)[j]), (11, 2, 1)))
         e = np.array([[up3(s * EAVE, float(under(EAVE, z)) + y, z) for y in (-.02, THICK + .05)] for z in np.linspace(BACK, float(front(EAVE)), 5)])
         sheet(p['beam'], e, up3(s, 0, 0), c=np.tile(dim(.7), (5, 2, 1)))
-        for k, z in enumerate((6.05, 7.05, 7.95)):               # what carries the peak: pairs of rafters, each one shorter
+        for z in (6.05, 7.98):                                   # what carries the peak: two pairs of rafters. The hoist's beam ends before the second one, so that they never lie across each other
             a = np.interp(z + .30, front(np.linspace(8, 0, 40)), np.linspace(8, 0, 40))
             beam(p['beam'], up3(s * min(a, 7.5), float(under(min(a, 7.5), z)) - .08, z), up3(s * .04, float(under(0, z)) - .11, z), .15, .19, dim(.8))
     zz = np.linspace(BACK - .05, float(front(0)) + .12, 9)         # a capping of bent copper sheets along the ridge, green with age here and there
@@ -109,9 +109,13 @@ def roof(p):
 
 def kettle(p):
     """the chimney: a kettle on its pipe, big enough to sleep in"""
-    m, y0 = up3(2.25, 0, -4.22), 7.35
-    turned(p['field'], m, [(.62, 6.2), (.60, 7.05), (.68, 7.12), (.66, 7.24), (.40, 7.26)], 9, .3, False, .05, 2)
-    turned(p['iron'], m, [(.44, 7.2), (.40, y0 + .02)], 11, 0., False)
+    m, y0 = up3(2.25, 0, -4.22), 7.80
+    q = Pile()
+    turned(q['field'], m, [(.62, 6.2), (.60, 7.50), (.68, 7.57), (.66, 7.69), (.40, 7.71)], 9, .3, False, .05, 2)
+    for v in q['field'].v:                                        # its foot follows the slope: from inside nobody sees it
+        v[:, 1] = np.maximum(v[:, 1], under(v[:, 0], v[:, 2]) + .13)
+    q.into(p, np.eye(4))
+    turned(p['iron'], m, [(.44, 7.65), (.40, y0 + .02)], 11, 0., False)
     rings = [(.40, y0), (.86, y0 + .10), (1.10, y0 + .34), (1.16, y0 + .66), (1.06, y0 + 1.00), (.80, y0 + 1.26), (.50, y0 + 1.40), (.46, y0 + 1.46), (.56, y0 + 1.50), (.52, y0 + 1.56), (.22, y0 + 1.72), (.06, y0 + 1.76), (.06, y0 + 1.82), (.13, y0 + 1.90), (.08, y0 + 1.98)]
     turned(p['copper'], m, rings, 15, 0., True, .012, 1)
     turned(p['iron'], m, [(1.09, y0 + .27), (1.17, y0 + .33), (1.18, y0 + .40), (1.10, y0 + .43)], 15, 0., False)
@@ -128,7 +132,7 @@ def shed(p, w):
     """the open shed at the left: here old pans are mended, and the work is still lying there"""
     g = np.random.default_rng(12)
     line = lambda t, z: up3(-11.72 + 4.42 * t, float(shed_under(-11.72 + 4.42 * t)) + .13, z)
-    courses(p, line, lambda t: SHED[0] - .35, lambda t: SHED[1] + .35, 9, 12, 21, .22)
+    courses(p, line, lambda t: SHED[0] - .35, lambda t: SHED[1] + .35, 9, 11, 21, .22)
     xs = np.linspace(-11.68, -7.32, 4)
     zz = np.linspace(SHED[0] - .33, SHED[1] + .33, 5)
     P = np.array([[up3(x, float(shed_under(x)) + .04, z) for z in zz] for x in xs])
@@ -169,9 +173,9 @@ def shed(p, w):
     for k, (zz_, r_, st) in enumerate(((-2.1, .26, 'iron'), (-1.35, .22, 'iron'), (-.6, .25, 'copper:dark'), (.3, .20, 'iron'))):
         turned(p[st], up3(x + .02, LOW + .245, zz_), [(r_ * .5, 0), (r_ * .95, r_ * .4), (r_, r_ * .9), (r_ * .8, r_ * 1.3), (r_ * .9, r_ * 1.36), (r_ * .7, r_ * 1.3)], 10, k, False)
     # hammers, shears and tongs hang along a lath over it, each by its own nail
-    beam(p['pale'], up3(-w - .04, LOW + 1.98, z0 + .1), up3(-w - .04, LOW + 1.98, z1 - .2), .05, .09)
-    for k in range(9):
-        z, long = z0 + .28 + .37 * k, .26 + .10 * (k * 5 % 3)
+    beam(p['wood'], up3(-w - .04, LOW + 1.98, -2.42), up3(-w - .04, LOW + 1.98, -.18), .05, .09)
+    for k in range(7):
+        z, long = -2.30 + .335 * k, .26 + .10 * (k * 5 % 3)
         t = up3(-w - .10, LOW + 1.95, z)
         if k % 3 == 0:
             tube(p['pale'], [t, t - [0, long, 0]], [.014, .018], 5, 2., craft.plain), beam_box(p['iron'], t - [0, long + .03, 0], up3(.2, 0, 1), up3(0, 1, 0), up3(1, 0, -.2), [.15, .07, .06])
@@ -190,7 +194,7 @@ def shed(p, w):
         q = m + [.05, .20 + y_, 0] + o * (.825 if y_ < .7 else .765)
         disc(p[st], q, unit(o + [0, .12 if y_ < .7 else .55, 0]), r_, .02, 7, a)
     p.stops.append([m, .92, None])
-    slab(p['pale'], up3(-10.45, LOW + .44, 1.75), [.42, .06, .34], .5)          # whoever hammers sits here
+    slab(p['wood'], up3(-10.45, LOW + .44, 1.75), [.42, .06, .34], .5)          # whoever hammers sits here
     for k in range(3):
         a = .5 + 2.09 * k
         post(p['wood'], up3(-10.45 + .20 * np.cos(a), LOW, 1.75 + .17 * np.sin(a)), up3(-10.45 + .12 * np.cos(a), LOW + .42, 1.75 + .10 * np.sin(a)), .026, k, 5)
@@ -223,7 +227,7 @@ def outside(h):
     p, (w, d) = Pile(), half(h)
     roof(p), kettle(p)
     hangs(p, Skin(np.array([[up3(s * x, float(under(x, z)), z) for z in np.linspace(BACK, float(front(x)), 12)] for s in (-1, 1) for x in np.linspace(5., EAVE, 6)])))
-    rect_walls(p['wood:brown'], h, under, None, False, low=LOW - .3, over=.12, jambs=p['beam'])
+    rect_walls(p['wood:dark'], h, under, None, False, low=LOW - .3, over=.12, jambs=p['beam'])
     # its foot: stone as high as a hip. Rain has painted it green
     for (a, b, holes) in (((w, d), (-w, d), [(w - 2.05, w + 2.05, -9., 9.)]), ((-w, -d), (w, -d), []), ((-w, d), (-w, -d), []), ((w, -d), (w, d), [])):
         a, b = np.array(a), np.array(b)
@@ -243,7 +247,8 @@ def outside(h):
         beam(p['beam'], up3(x, .85, d + .03), up3(x, float(under(x, d)) + .05, d + .03), .24, .12)
     for x in (-w, w):
         for z in (-5.05, -2.6, 0., 2.6, 5.05):
-            beam(p['beam'], up3(x * 1.004, .85, z), up3(x * 1.004, float(under(x, z)) + .05, z), .24, .12)
+            top = 3.02 if x < 0 and SHED[0] < z < SHED[1] else float(under(x, z)) + .05          # where the shed's plate lies they end under it
+            beam(p['beam'], up3(x * 1.004, .85, z), up3(x * 1.004, top, z), .24, .12)
     for x in (-5.0, -1.7, 1.7, 5.0):
         beam(p['beam'], up3(x, .85, -d - .03), up3(x, float(under(x, -d)) + .05, -d - .03), .24, .12)
     craft.frame(p, -1.8, 1.8, 3.2, d, .4, wide=.30, out=.10, sill=False)
@@ -262,14 +267,14 @@ def outside(h):
     beam(p['beam'], up3(-.30, 6.50, d + .06), up3(1.50, 6.50, d + .06), .20, .17), beam(p['beam'], up3(-.35, 4.83, d + .10), up3(1.55, 4.83, d + .10), .26, .12)
     for i in range(4):
         beam_box(p['wood'], up3(1.52 + .33 * (i + .5), 5.62, d + .13 + .006 * (i % 2)), [0, 1, 0], [1, 0, 0], [0, 0, 1], [1.44 - .03 * (i % 2), .32, .045], dim(.72 + .06 * i))
-    y = float(under(.6, 8.0)) - .42
-    beam(p['beam'], up3(.6, y, d - .3), up3(.6, y, 8.05), .20, .24)
-    turned(p['iron'], up3(.6, y - .30, 7.80), [(.04, .0), (.13, .02), (.13, .10), (.04, .12)], 9, 0., True)
-    post(p['cloth:brown'], up3(.6, 4.25, 7.80), up3(.6, y - .1, 7.80), .020, 1, 4)
-    turned(p['copper'], up3(.6, 3.42, 7.80), [(.16, 0), (.42, .06), (.55, .28), (.50, .56), (.55, .64), (.52, .67), (.45, .54)], 14, 0., False, .015, 3)
-    lid(p['iron'], up3(.6, 3.42, 7.80), .48, .54, 14, 0., .4)
+    y = float(under(-.8, 8.0)) - .36
+    beam(p['beam'], up3(-.8, y, d - .3), up3(-.8, y, 7.80), .20, .24)
+    turned(p['iron'], up3(-.8, y - .30, 7.58), [(.04, .0), (.13, .02), (.13, .10), (.04, .12)], 9, 0., True)
+    post(p['cloth:brown'], up3(-.8, 4.25, 7.58), up3(-.8, y - .1, 7.58), .020, 1, 4)
+    turned(p['copper'], up3(-.8, 3.42, 7.58), [(.16, 0), (.42, .06), (.55, .28), (.50, .56), (.55, .64), (.52, .67), (.45, .54)], 14, 0., False, .015, 3)
+    lid(p['iron'], up3(-.8, 3.42, 7.58), .48, .54, 14, 0., .4)
     a = np.linspace(.0, np.pi, 8)
-    tube(p['iron'], [up3(.6 + .52 * np.cos(q), 4.03 + .26 * np.sin(q), 7.80) for q in a], np.full(8, .020), 4, 2., craft.plain)
+    tube(p['iron'], [up3(-.8 + .52 * np.cos(q), 4.03 + .26 * np.sin(q), 7.58) for q in a], np.full(8, .020), 4, 2., craft.plain)
     flap(p, h, 'wood', 12)
     beam(p['pale'], up3(5.92, .88, d + .26), up3(3.08, .88, d + .26), .56, .09)
     for x in (3.45, 5.55):                                        # two knees carry the board
@@ -318,12 +323,12 @@ def lamps_and_wares(p, w, d):
     p.stops.append([m, .52, y])
     # the right wall: ladles and lids under the eave, where the wind makes them knock, a water barrel, ivy
     x = w + .30
-    rail = up3(x, 2.62, 3.4), up3(x, 2.62, -.6)
+    rail = up3(x, 2.62, 2.36), up3(x, 2.62, .24)
     beam(p['beam'], *rail, .06)
     for q in rail:
         post(p['iron'], q, up3(q[0], float(under(q[0], q[2])), q[2]), .014, 1, 4)
-    for k in range(8):
-        t, long = up3(x, 2.60, 3.15 - k * .49), .42 + .10 * (k * 5 % 3)
+    for k in range(5):
+        t, long = up3(x, 2.60, 2.18 - k * .44), .42 + .10 * (k * 5 % 3)
         if k % 3 == 1:
             post(p['cloth:brown'], t, t - [0, .14, 0], .008, k, 3)
             for s in (-1, 1):
@@ -332,12 +337,13 @@ def lamps_and_wares(p, w, d):
             post(p['iron'], t, t - [0, long, 0], .013, k, 4)
             turned(p['copper' if k % 2 else 'iron'], t - [0, long + .08, 0], [(.02, 0), (.075, .02), (.085, .08), (.07, .08), (.05, .03)], 8, k, False)
     barrel(p, up3(w + .58, LOW, 4.75), .36, .92, 'water', 5)
-    tube(p['copper:dark'], [up3(EAVE + .05, 2.95, 5.35), up3(w + .62, 2.55, 5.0), up3(w + .58, 1.0, 4.78)], [.055, .05, .06], 6, 2., craft.plain)      # rain comes down through old spouts
+    tube(p['copper:dark'], [up3(EAVE - .02, 3.24, 5.35), up3(w + .62, 2.70, 5.0), up3(w + .58, 1.0, 4.78)], [.055, .05, .06], 6, 2., craft.plain)      # rain comes down through old spouts
     firewood(p, up3(w + .14, LOW, -2.6), 2.6, 1.10, .46, np.pi / 2, 4)
     p.stops.append([up3(w + .40, LOW, -3.7), up3(w + .40, LOW, -1.5), .34])
-    climber_on(p, plants.IVY, up3(w, 3.0, 1.2), (0, 0, -1), (1, 0, 0), 1.6, 2.7, 12)
-    # behind: a long ladder for the roof lies on two pegs, charcoal in sacks
-    ladder(p, up3(-4.6, 1.95, -d - .20), up3(1.4, 2.05, -d - .20), .42, 14)
+    climber_on(p, plants.IVY, up3(w, 3.0, -3.9), (0, 0, -1), (1, 0, 0), 1.6, 2.7, 12)
+    # behind: the ladder for the roof leans there, charcoal in sacks
+    ladder(p, up3(-3.5, LOW, -d - 1.25), up3(-3.38, 4.35, -d - .06), .46, 13)
+    p.stops.append([up3(-3.5, LOW, -d - 1.1), .34, None])
     for k, x in enumerate((3.0, 3.6, 4.25)):
         sack(p, up3(x, LOW, -d - .55 - .06 * (k % 2)), .28, .62 - .05 * k, k, ':char')
     p.stops.append([up3(3.0, LOW, -d - .55), up3(4.25, LOW, -d - .55), .32])

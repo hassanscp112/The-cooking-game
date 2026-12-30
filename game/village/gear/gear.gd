@@ -1,3 +1,4 @@
+class_name GearBarn
 extends Node3D
 ## What answers in the gear maker's barn when somebody walks in, without a button and without a word:
 ##   the ladles and lids on the pole over the gate and along the counter swing and knock when one goes under them

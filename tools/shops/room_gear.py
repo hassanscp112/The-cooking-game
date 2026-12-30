@@ -171,13 +171,13 @@ def floor(b):
     cuts = [0, .10, .34, .42, .92, .97, 1.02, 1.30, 1.36, 1.98, 2.12, 2.30, 2.36, 2.41, 2.46, 2.93, x1 - x0]
     g = b.group()
     for k, (a, c) in enumerate(zip(cuts, cuts[1:])):
-        t = 'lislsilsislsisli'[k]
-        t = dict(l='leather', s='sack', i='indigo')[t]
+        t = 'lislsilslsisilsl'[k]
+        t = dict(l='amber', s='sack', i='indigo')[t]
         n = 7
         zz = np.linspace(z0, z1, n)
         P = np.array([[(x0 + s, .020 + .006 * math.sin(3.1 * z + x0 + s), z) for s in (a, c)] for z in zz])
         b.grid(P[::-1], np.stack(np.meshgrid([a, c], zz), -1)[::-1], t, g)
-    b.soil(lambda p, f, t: ((.40 + .45 * SOFT(p, .35)) * ((p[:, 1] > .008) & (p[:, 1] < .05) & (p[:, 0] > x0 - .02) & (p[:, 0] < x1 + .02) & (p[:, 2] > z0 - .15) & (p[:, 2] < z1 + .15) & np.isin(t, [T(q) for q in ('leather', 'sack', 'indigo')])), None), 'mud')      # walked on for years
+    b.soil(lambda p, f, t: ((.40 + .45 * SOFT(p, .35)) * ((p[:, 1] > .008) & (p[:, 1] < .05) & (p[:, 0] > x0 - .02) & (p[:, 0] < x1 + .02) & (p[:, 2] > z0 - .15) & (p[:, 2] < z1 + .15) & np.isin(t, [T(q) for q in ('amber', 'sack', 'indigo')])), None), 'mud')      # walked on for years
     r = np.random.default_rng(3)
     for z, s in ((z0, -1), (z1, 1)):
         for k in range(26):
@@ -493,10 +493,10 @@ def copper_wall(b):
     r = np.random.default_rng(31)
     bays = ((.17, 2.43), (2.77, 4.93))
     for k, (za, zc) in enumerate(bays):
-        painted(b, x - .015, za, zc, PLINTH + .04, 3.30, R, 40 + k)
-        b.plank((x - .02, 3.32, za), (x - .02, 3.32, zc), .10, .08, R, 'wood', 3, .012)
+        painted(b, x - .015, za, zc, PLINTH + .04, (3.30, 3.12)[k], R, 40 + k)
+        b.plank((x - .02, (3.32, 3.14)[k], za), (x - .02, (3.32, 3.14)[k], zc), .10, .08, R, 'wood', 3, .012)
     n = R
-    y1, y2 = (2.98, 2.88), (2.02, 1.94)
+    y1, y2 = (2.98, 2.74), (2.02, 1.78)
     big = (((.245, 'copper', .0), (.200, 'iron', .05), (.235, 'copper', -.03), (.165, 'copper', .0)), ((.150, 'copper', .04), (.215, 'copper', .0), (.180, 'iron', -.05), (.250, 'copper', .0)))
     small = (('ladle', .060, .40), ('skimmer', .075, .46), ('turner', .055, .42), ('ladle', .045, .34), ('fork', .06, .44), ('skimmer', .060, .38), ('ladle', .070, .43)), \
             (('skimmer', .070, .42), ('ladle', .050, .36), ('ladle', .065, .44), ('fork', .06, .40), ('turner', .050, .38), ('ladle', .038, .30))
