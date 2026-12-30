@@ -1,82 +1,117 @@
 class_name RollBoard
 extends DolmaThing
-## The board where leaves are laid out, filled and rolled, five at a time, or five vegetables stand, are cut open, filled and get their caps
-## back. What lies on it is not made of things: it belongs to the board, and every player's board hears the same few words about it (see
-## DolmaStation.tell).
+## The board where dolma are made, one after the other: a leaf is laid on it, gets its filling and is rolled up, or a vegetable stands on it, is
+## cut open, filled and closed. One cook uses the middle, a second one the place beside it. What lies on it is not made of things: it belongs
+## to the board, and every player's board hears the same few words about it (see DolmaStation.tell).
 
-const MANY := 5
-const STEP := 0.130              # from one leaf to the next
+const MANY := 3
+const STEP := 0.130              # from one place to the next
 const TOP := 0.0222
-const STALK := 0.0800            # so far from the middle the stalks lie, on the cook's side
-const FALL := 0.20               # seconds a leaf sails down
-const ROW := 0.018               # where the vegetables stand, on the cook's side of the middle
-const FLY := 0.34                # seconds a cap flies
-const CORER := Vector3(0.225, 0.010, -0.119)             # the corer lies at the far edge
+const STALK := 0.0800            # so far from the middle the stalk lies, on the side of whoever laid it
+const ROW := 0.030               # where a vegetable stands, on the same side
+const BESIDE := 0.072            # its cap lies so far behind it
+const HALF := 0.205              # the board is twice as long
+const CORER := Vector3(0.105, 0.010, -0.122)             # the corer lies at the far edge
 
-var wraps: Array = [null, null, null, null, null]        # Wrap or null
-var s := 0.0                     # how far the filled ones are rolled, as it is shown
-var goal := 0.0                  # and as it is
+var wraps: Array = [null, null, null]                    # Wrap or null
+var s: Array[float] = [0.0, 0.0, 0.0]                    # how far each of them is rolled, as it is shown
+var goal: Array[float] = [0.0, 0.0, 0.0]                 # and as it is; over 1 it is firm
+var turned: Array[bool] = [false, false, false]          # laid from the other side of the table
+var capped: Array[int] = [0, 0, 0]                       # 0 the cap is on it, 1 it lies behind it, 2 somebody has it
+var worker: Array[int] = [0, 0, 0]                       # who works on it
+var worked: Array[float] = [9.0, 9.0, 9.0]               # seconds since
+var corer_away := 0.0                                    # seconds until it is back by itself, if nobody brings it
 var view: WrapsView
-var worker := 0                  # who is rolling just now
-var worked := 9.0                # seconds since
-var hand_leaves := 0             # leaves still in somebody's hand here, to be drawn at `hand_at`
-var hand_stuff := {}             # and filling
-var hand_ml := 0.0
-var hand_at := Transform3D()
-var hand_kind := "leaf"          # what those in the hand are
 var cups: VegView
-var corer_at := Transform3D()    # the corer while somebody works with it
-var corer_out := false
-var _cap: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]       # 0 on it, 1 beside it
-var _bits: Array = []            # what flies out: [seconds, from where, whose]
-var _age: Array[float] = [9.0, 9.0, 9.0, 9.0, 9.0]
-var _from: Array[Transform3D] = [Transform3D(), Transform3D(), Transform3D(), Transform3D(), Transform3D()]
-var _shown: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]     # the filling as it grows
+var _settle: Array[float] = [9.0, 9.0, 9.0]              # seconds since it was laid down
+var _from: Array[Transform3D] = [Transform3D(), Transform3D(), Transform3D()]
+var _shown: Array[float] = [0.0, 0.0, 0.0]               # the filling as it grows
 var _stir := true
+static var _cut: ArrayMesh
 
 
 func _dress() -> void:
 	super._dress()
-	view = WrapsView.new(MANY * 2 + 1)
-	view.room(AABB(Vector3(-0.8, -0.05, -0.8), Vector3(1.6, 0.8, 1.6)))
+	if _cut == null:
+		_cut = _shorter(skin.mesh, HALF)
+	skin.mesh = _cut
+	view = WrapsView.new(MANY)
+	view.room(AABB(Vector3(-0.4, -0.05, -0.4), Vector3(0.8, 0.4, 0.8)))
 	add_child(view)
-	_first_cup()
+	cups = VegView.new(MANY * 2 + 1)
+	cups.room(AABB(Vector3(-0.4, -0.05, -0.4), Vector3(0.8, 0.4, 0.8)))
+	add_child(cups)
 
 
-static func slot(i: int) -> Vector3:
-	return Vector3((i - 2) * STEP, TOP, STALK)
+## one leaf at a time needs no long board. Its ends stay as they are, what is between them is cut out, picture and all
+static func _shorter(m: Mesh, half: float) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for i in m.get_surface_count():
+		var a := m.surface_get_arrays(i)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var long := 0.0
+		for p in v:
+			long = maxf(long, absf(p.x))
+		var by := long - half
+		var new_uv := uv.duplicate()
+		for k in range(0, ix.size(), 3):                     # each face has its picture lying straight on it: how that runs along x
+			var o := ix[k]
+			var e1 := v[ix[k + 1]] - v[o]
+			var e2 := v[ix[k + 2]] - v[o]
+			var n := e1.cross(e2)
+			var d := n.length_squared()
+			if d < 1e-16:
+				continue
+			var x := Vector3.RIGHT - n * (n.x / d)
+			var g := (uv[ix[k + 1]] - uv[o]) * (x.cross(e2).dot(n) / d) + (uv[ix[k + 2]] - uv[o]) * (e1.cross(x).dot(n) / d)
+			for c in 3:
+				new_uv[ix[k + c]] = uv[ix[k + c]] - g * by * signf(v[ix[k + c]].x)
+		for j in v.size():
+			v[j].x -= by * signf(v[j].x)
+		a[Mesh.ARRAY_VERTEX] = v
+		a[Mesh.ARRAY_TEX_UV] = new_uv
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return out
+
+
+# ---------------------------------------------------------------- where things are on it
+
+## A leaf's own space there: its stalk is the zero, and it runs away from whoever laid it
+func spot(i: int, over := false) -> Transform3D:
+	var way := -1.0 if turned[i] or over else 1.0
+	return Transform3D(Basis(Vector3.UP, 0.0 if way > 0.0 else PI), Vector3((i - 1) * STEP, TOP, STALK * way))
 
 
 ## there stands a vegetable, its open end up: x is its long way
-static func stand(i: int, w: Wrap) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, (fract_(w.seed * 5.3) - 0.5) * 0.5) * Basis(Vector3(0, 1, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1)), Vector3((i - 2) * STEP, TOP + w.size().x, ROW))
+func stand(i: int, w: Wrap) -> Transform3D:
+	var way := -1.0 if turned[i] else 1.0
+	return Transform3D(Basis(Vector3.UP, (fract_(w.seed * 5.3) - 0.5) * 0.5) * UPRIGHT, Vector3((i - 1) * STEP, TOP + w.size().x, ROW * way))
 
 
-## "" nothing on it, "leaf" what is rolled, "cup" vegetables
-func group() -> String:
-	for w: Wrap in wraps:
-		if w:
-			return "cup" if w.cup() else "leaf"
-	return ""
+const UPRIGHT := Basis(Vector3(0, 1, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1))
 
 
-## vegetables that nobody has cut open yet
-func shut() -> int:
-	return wraps.filter(func(w: Wrap) -> bool: return w != null and w.cup() and w.open < 0.5).size()
+## its cap, on it or behind it
+func cap_at(i: int, w: Wrap, off: bool) -> Transform3D:
+	var t := stand(i, w)
+	if off:
+		return Transform3D(t.basis, Vector3(t.origin.x, TOP + 0.0005, t.origin.z - BESIDE * (-1.0 if turned[i] else 1.0)))
+	return t * Transform3D(Basis(), Vector3(VegView.rim(w.kind), 0, 0))
 
 
-## how high the vegetables stand, over the board
-func tall() -> float:
-	var h := 0.0
-	for w: Wrap in wraps:
-		if w and w.cup():
-			h = maxf(h, w.size().x * 2.0)
-	return h
+## the middle of what is rolled up there, or of the vegetable
+func middle(i: int) -> Transform3D:
+	var w: Wrap = wraps[i]
+	if w.cup():
+		return stand(i, w)
+	return spot(i) * Transform3D(Basis(), Vector3(0, w.girth(), -Wrap.LONG * w.scale()))
 
 
-## the leaf under this place on the board
+## the place under this point of the board
 static func slot_at(x: float) -> int:
-	return clampi(roundi(x / STEP) + 2, 0, MANY - 1)
+	return clampi(roundi(x / STEP) + 1, 0, MANY - 1)
 
 
 func leaves() -> int:
@@ -88,71 +123,121 @@ func filled() -> int:
 
 
 ## somebody else is at it
-func busy(who: int) -> bool:
-	return worker != who and worked < 1.0
+func busy(i: int, who: int) -> bool:
+	return worker[i] != 0 and worker[i] != who and worked[i] < 1.5
 
 
-## how high it is there, for hands
-func thick() -> float:
-	var t := 0.0
-	if group() == "cup":
-		return tall() * 0.92 + 0.055 * (1.0 - smoothstep(0.0, 1.0, s)) + 0.012
-	for w: Wrap in wraps:
-		if w:
-			t = maxf(t, w.girth() * 2.0 * smoothstep(0.0, 0.5, s) + w.fat() * 1.6 * (1.0 - smoothstep(0.0, 0.5, s)))
-	return t
+## where this cook goes on: with what lies there and nobody else works on, the nearest to `x` first. -1: nothing is begun
+func begun(x: float, who: int) -> int:
+	var best := -1
+	var least := INF
+	for i in MANY:
+		if wraps[i] and not busy(i, who) and absf(x - (i - 1) * STEP) < least:
+			least = absf(x - (i - 1) * STEP)
+			best = i
+	return best
 
 
-## where the roll's front is now
-func front() -> float:
-	if group() == "cup":
-		return ROW - 0.07 * (1.0 - smoothstep(0.0, 1.0, s))  # from where the caps lie onto the vegetables
-	return STALK - Wrap.LONG * maxf(clampf(s, 0.0, 1.0), 0.27) * (Wrap.SHELL if _onions() else 1.0)
+## where the next one goes: into the middle, and beside it while somebody else works there. -1: the board is full
+func open_place(x: float, who: int) -> int:
+	var best := -1
+	var least := INF
+	for i in MANY:
+		var cost := absf(x - (i - 1) * STEP) * 0.1 + (0.0 if i == 1 else 1.0)
+		for k in MANY:
+			if k != i and absi(k - i) == 1 and busy(k, who):
+				cost += 0.5
+		if wraps[i] == null and not busy(i, who) and cost < least:
+			least = cost
+			best = i
+	return best
 
 
-func _onions() -> bool:
-	return wraps.any(func(w: Wrap) -> bool: return w != null and w.kind == "onion")
+## how high this one is, for hands
+func thick(i: int) -> float:
+	var w: Wrap = wraps[i]
+	if w == null:
+		return 0.02
+	if w.cup():
+		return w.size().x * 2.0
+	return w.girth() * 2.0 * smoothstep(0.0, 0.5, s[i]) + w.fat() * 1.6 * (1.0 - smoothstep(0.0, 0.5, s[i]))
+
+
+## how far from the stalk its front is now, while it is rolled
+func front(i: int) -> float:
+	var w: Wrap = wraps[i]
+	return Wrap.LONG * maxf(clampf(s[i], 0.0, 1.0), 0.27) * (w.scale() if w else 1.0)
 
 
 # ---------------------------------------------------------------- what happens to it, the same words on every PC
 
+func _has(a: Array, kinds: Array) -> bool:
+	if a.size() != kinds.size():
+		return false
+	for i in a.size():
+		if typeof(a[i]) != kinds[i] or a[i] is float and not is_finite(a[i]):
+			return false
+	return a[0] is int and a[0] >= 0 and a[0] < MANY and wraps[a[0]] != null
+
+
 func does(what: String, a: Array, who: int) -> void:
-	worker = who
-	worked = 0.0
+	var carry := DolmaStation.at(kitchen).carry
+	if a and a[0] is int and a[0] >= 0 and a[0] < MANY and what != "corer":
+		worker[a[0]] = who
+		worked[a[0]] = 0.0
 	match what:
-		"lay":                                               # [slot, seed, from where, what]
-			if a.size() == 4 and a[0] is int and a[0] >= 0 and a[0] < MANY and a[1] is float and a[2] is Transform3D and a[3] is String and (a[3] == "leaf" or a[3] == "onion" or a[3] in Wrap.CUPS) and wraps[a[0]] == null:
-				var w := Wrap.new()
-				w.kind = a[3]
-				if group() != "" and (group() == "cup") != w.cup():
+		"at":                                                # [slot]: somebody works there now
+			pass
+		"lay":                                               # [slot, seed, what, from the other side, the hand that lays it or -1]
+			if a.size() == 5 and a[0] is int and a[0] >= 0 and a[0] < MANY and a[1] is float and is_finite(a[1]) and a[2] is String and a[3] is bool and a[4] is int and (a[2] == "leaf" or a[2] == "onion" or a[2] in Wrap.CUPS):
+				var from: Variant = carry.gives(who, a[4]) if a[4] >= 0 else null
+				if wraps[a[0]]:
 					return
+				var w := Wrap.new()
+				w.kind = a[2]
 				w.seed = clampf(a[1], 0.0, 3.999)
-				_cap[a[0]] = 0.0
-				wraps[a[0]] = w
-				_age[a[0]] = 0.0
-				_from[a[0]] = a[2]
-				_shown[a[0]] = 0.0
-				if filled() == 0:
-					s = 0.0
-					goal = 0.0
+				_put(a[0], w, a[3], from, 0.0)
 				if w.cup():
-					Sfx.play("wood", global_transform * slot(a[0]), 0.16, randf_range(1.25, 1.5))
-					Sfx.play("knead", global_transform * slot(a[0]), 0.35, 1.3)
+					Sfx.play("wood", global_transform * spot(a[0]).origin, 0.16, randf_range(1.25, 1.5))
+					Sfx.play("knead", global_transform * spot(a[0]).origin, 0.35, 1.3)
 				else:
-					Sfx.play("leaf" if w.kind == "leaf" else "squish", global_transform * slot(a[0]), 0.5 if w.kind == "leaf" else 0.25, randf_range(0.92, 1.1))
+					Sfx.play("leaf" if w.kind == "leaf" else "squish", global_transform * spot(a[0]).origin, 0.5 if w.kind == "leaf" else 0.25, randf_range(0.92, 1.1))
 		"crack":                                             # [slot, how much]: an onion that wasn't boiled long enough
-			if a.size() == 2 and a[0] is int and a[0] >= 0 and a[0] < MANY and a[1] is float and wraps[a[0]] and wraps[a[0]].kind == "onion":
+			if _has(a, [TYPE_INT, TYPE_FLOAT]) and wraps[a[0]].kind == "onion":
 				wraps[a[0]].burst = clampf(a[1], 0.0, 0.8)
-				Sfx.play("snap", global_transform * slot(a[0]), 0.4, 1.3)
-		"core":                                              # [slot]: the cap flies off and its inside comes out
-			if a.size() == 1 and a[0] is int and a[0] >= 0 and a[0] < MANY and wraps[a[0]] and wraps[a[0]].cup() and wraps[a[0]].open < 0.5:
+				Sfx.play("snap", global_transform * spot(a[0]).origin, 0.4, 1.3)
+		"cap":                                               # [slot, 0 onto it, 1 behind it, 2 into the hand; which hand]
+			if _has(a, [TYPE_INT, TYPE_INT, TYPE_INT]) and wraps[a[0]].cup() and a[1] >= 0 and a[1] <= 2:
+				if a[1] == 2:
+					carry.takes(who, a[2], "cap", wraps[a[0]], global_transform * cap_at(a[0], wraps[a[0]], capped[a[0]] == 1))
+				elif carry.what(who, a[2]) == "cap":
+					carry.gives(who, a[2])
+				capped[a[0]] = a[1]
+				if a[1] == 1:
+					Sfx.play("wood", global_transform * spot(a[0]).origin, 0.12, 1.6)
+		"corer":                                             # [the hand that takes it, or -1 - hand: it lies there again]
+			if a.size() == 1 and a[0] is int:
+				if a[0] >= 0:
+					carry.takes(who, a[0], "corer", null, global_transform * corer_place())
+					corer_away = 4.0
+				else:
+					carry.gives(who, -1 - a[0])
+					corer_away = 0.0
+				Sfx.play("wood", global_transform * CORER, 0.25, 1.4)
+		"core":                                              # [slot, the hand with the corer or -1]: its inside comes out
+			if _has(a, [TYPE_INT, TYPE_INT]) and wraps[a[0]].cup() and wraps[a[0]].open < 0.5:
 				var w: Wrap = wraps[a[0]]
 				w.open = 1.0
-				_bits.append([0.0, stand(a[0], w).origin + Vector3.UP * w.size().x, Wrap.CUPS.find(w.kind)])
-				Sfx.play("knife_crisp" if w.kind != "tomato" else "knife_wet", global_transform * slot(a[0]), 0.5, randf_range(0.95, 1.15))
-				Sfx.play("plop", global_transform * slot(a[0]), 0.55, randf_range(1.2, 1.5))
+				carry.plug(who, a[1], Wrap.CUPS.find(w.kind))
+				if a[1] < 0:
+					capped[a[0]] = 1
+				Sfx.play("knife_crisp" if w.kind != "tomato" else "knife_wet", global_transform * spot(a[0]).origin, 0.5, randf_range(0.95, 1.15))
+				Sfx.play("plop", global_transform * spot(a[0]).origin, 0.55, randf_range(1.2, 1.5))
+		"plug":                                              # [slot, hand]: and falls beside the table
+			if _has(a, [TYPE_INT, TYPE_INT]):
+				carry.plug(who, a[1], -1)
 		"fill":                                              # [slot, parts, ml]
-			if a.size() == 3 and a[0] is int and a[0] >= 0 and a[0] < MANY and wraps[a[0]] and a[1] is Dictionary and a[2] is float and Grains._fair({parts = a[1], ml = a[2], share = Color(), tint = Color()}):
+			if _has(a, [TYPE_INT, TYPE_DICTIONARY, TYPE_FLOAT]) and Grains._fair({parts = a[1], ml = a[2], share = Color(), tint = Color()}):
 				var w: Wrap = wraps[a[0]]
 				var parts: Dictionary = w.fill.get("parts", {}).duplicate()
 				for k: String in a[1]:
@@ -160,192 +245,159 @@ func does(what: String, a: Array, who: int) -> void:
 				var l := Lot.look_of(parts)
 				w.fill = {parts = parts, ml = minf(w.ml() + a[2], 160.0), share = l[0], tint = l[1]}
 				_dye(w.fill)
-		"roll":                                              # [how far]
-			if a.size() == 1 and a[0] is float and is_finite(a[0]):
-				goal = clampf(a[0], 0.0, 1.4)
-		"done":                                              # [number of the new thing, how firm]
-			if a.size() == 2 and a[0] is int and a[1] is float and filled() > 0 and (kitchen.thing(a[0]) == null or kitchen.thing(a[0]) is Rolls):
-				_finish(a[0], clampf(a[1], 0.0, 0.4))
-	_more = {}
+		"roll":                                              # [slot, how far]
+			if _has(a, [TYPE_INT, TYPE_FLOAT]):
+				if goal[a[0]] < 1.0 and a[1] >= 1.0:         # this one is closed
+					Sfx.play("squish" if not wraps[a[0]].cup() else "wood", global_transform * spot(a[0]).origin, 0.35, randf_range(1.15, 1.35))
+				goal[a[0]] = clampf(a[1], 0.0, 1.4)
+		"take":                                              # [slot, hand]: the finished one is in that hand
+			if _has(a, [TYPE_INT, TYPE_INT]) and wraps[a[0]].ml() > 0.0:
+				var from := global_transform * middle(a[0])
+				carry.takes(who, a[1], "wrap", _closed(a[0]), from)
+		"back":                                              # [slot, hand, from the other side]: it was only looked at
+			if a.size() == 3 and a[0] is int and a[0] >= 0 and a[0] < MANY and a[1] is int and a[2] is bool and wraps[a[0]] == null and carry.wrap(who, a[1]):
+				var w := carry.wrap(who, a[1])
+				var from: Transform3D = carry.gives(who, a[1])
+				_put(a[0], w, a[2], from * Transform3D(Basis(), Vector3(0, -w.girth(), Wrap.LONG * w.scale())) if w.rolled() else from, 1.0 + w.tight)
+				_shown[a[0]] = clampf(w.ml() / 90.0, 0.0, 1.0)
+				_dye(w.fill)
+		"done":                                              # [slot, number of the thing it becomes]
+			if _has(a, [TYPE_INT, TYPE_INT]) and wraps[a[0]].ml() > 0.0 and kitchen.thing(a[1]) == null:
+				var at := global_transform * middle(a[0])
+				var w := _closed(a[0])
+				if w.cup():
+					at = Transform3D(global_basis, at.origin)
+				var it := kitchen.make("rolls", a[1], at.translated(Vector3.DOWN * (w.girth() - 0.001))) as Rolls
+				it.hold_these([w] as Array[Wrap])
 	_stir = true
 
 
-func _finish(id: int, tight: float) -> void:
-	var out: Array[Wrap] = []
-	var from: Array[Transform3D] = []
-	for i in MANY:
-		var w: Wrap = wraps[i]
-		if w == null or w.ml() <= 0.0:
-			continue
-		w.tight = tight
-		if w.ml() > w.most():                                # too much of it: the leaf splits and some is left on the board
-			if w.rolled():
-				w.burst = clampf(0.35 + (w.ml() - w.most()) / 40.0, 0.35, 1.0)
-			var keep := w.most() / w.ml()
-			for k: String in w.fill.parts:
-				w.fill.parts[k] *= keep
-			w.fill.ml = w.most()
-		out.append(w)
-		from.append(Transform3D(Basis(), slot(i) - Vector3(0, TOP, Wrap.LONG * w.scale())) if w.rolled() else Transform3D(Basis(), Vector3(0, -TOP - w.girth(), 0)) * stand(i, w))
-		wraps[i] = null
-	var here := global_transform * Transform3D(Basis(), Vector3(0, TOP + 0.001, 0))
-	var it := kitchen.thing(id) as Rolls
-	if it:                                                   # they come to the others in your other hand
-		var way := it.global_transform.affine_inverse() * here
-		for i in from.size():
-			from[i] = way * from[i]
-		it.add(out, from)
-	else:
-		it = kitchen.make("rolls", id, here) as Rolls
-		it.hold_these(out, from)
-	s = 0.0
-	goal = 0.0
+func _put(i: int, w: Wrap, over: bool, from: Variant, how_far: float) -> void:
+	wraps[i] = w
+	turned[i] = over
+	capped[i] = 0
+	s[i] = how_far
+	goal[i] = how_far
+	_shown[i] = 0.0
+	_settle[i] = 9.0
+	if from is Transform3D:
+		_settle[i] = 0.0
+		_from[i] = global_transform.affine_inverse() * (from as Transform3D)
+
+
+## it is finished and leaves the board, as it is now
+func _closed(i: int) -> Wrap:
+	var w: Wrap = wraps[i]
+	w.tight = clampf(goal[i] - 1.0, 0.0, 0.4)
+	if w.ml() > w.most():                                    # too much of it: the leaf splits and some is left on the board
+		if w.rolled():
+			w.burst = clampf(0.35 + (w.ml() - w.most()) / 40.0, 0.35, 1.0)
+		var keep := w.most() / w.ml()
+		for k: String in w.fill.parts:
+			w.fill.parts[k] *= keep
+		w.fill.ml = w.most()
+	wraps[i] = null
+	s[i] = 0.0
+	goal[i] = 0.0
+	capped[i] = 0
+	return w
+
+
+static func corer_place() -> Transform3D:
+	return Transform3D(Basis(), CORER + Vector3.UP * TOP)
 
 
 # ---------------------------------------------------------------- what one sees
 
 func _dye(h: Dictionary) -> void:
 	view.dress(h)
-	if cups:
-		cups.dress(h)
+	cups.dress(h)
 
 
 func _process(dt: float) -> void:
-	worked += dt
-	var moving := absf(goal - s) > 0.0005 or not _bits.is_empty() or corer_out
-	s = goal if not moving else lerpf(s, goal, 1.0 - exp(-dt * 26.0))
+	corer_away = maxf(0.0, corer_away - dt)
+	var moving := corer_away > 0.0
 	for i in MANY:
-		var w: Wrap = wraps[i]
-		if w:
-			_age[i] += dt
-			var g := clampf(w.ml() / 90.0, 0.0, 1.0)
-			moving = moving or _age[i] < FALL + 0.1 or absf(_shown[i] - g) > 0.001
-			_shown[i] = lerpf(_shown[i], g, 1.0 - exp(-dt * 20.0))
-			if w.cup():
-				var off := w.open * (1.0 - smoothstep(0.0, 1.0, clampf(s * 1.5 - fract_(w.seed * 3.1) * 0.5, 0.0, 1.0)))
-				if absf(_cap[i] - off) > 0.001:
-					moving = true
-				_cap[i] = move_toward(_cap[i], off, dt / (FLY if goal < 0.01 else 0.07))
-	if not moving and not _stir and hand_leaves == 0 and hand_ml <= 0.0:
+		worked[i] += dt
+		var off_by := absf(goal[i] - s[i])
+		moving = moving or off_by > 0.0005
+		s[i] = goal[i] if off_by <= 0.0005 else lerpf(s[i], goal[i], 1.0 - exp(-dt * 26.0))
+		if wraps[i]:
+			_settle[i] += dt
+			var g := clampf(wraps[i].ml() / 90.0, 0.0, 1.0)
+			moving = moving or _settle[i] < DolmaCarry.SETTLES + 0.1 or absf(_shown[i] - g) > 0.001
+			_shown[i] = move_toward(_shown[i], g, dt * 3.4)
+	var on := 1.0 if skin.material_overlay else 0.0
+	if view.lit != on:
+		view.light_up(on)
+		cups.light_up(on)
+	if not moving and not _stir:
 		return
-	_stir = false
+	_stir = moving
 	var n := 0
-	var m := 1                                               # the corer is the first
+	var m := 0
 	for i in MANY:
 		var w: Wrap = wraps[i]
 		if w == null:
 			continue
-		var t := clampf(_age[i] / (FALL if w.rolled() else FALL * 1.3), 0.0, 1.0)
-		var at := Transform3D(Basis(Vector3.UP, (fract_(w.seed * 7.7) - 0.5) * 0.16 * (1.0 - smoothstep(0.0, 0.4, s))), slot(i)) if w.rolled() else stand(i, w)
-		if t < 1.0:
-			var e := 1.0 - (1.0 - t) * (1.0 - t)
-			at = Transform3D(Basis(_from[i].basis.get_rotation_quaternion().slerp(at.basis.get_rotation_quaternion(), e)), _from[i].origin.lerp(at.origin, e) + Vector3.UP * 0.02 * sin(t * PI))
+		var at := spot(i) * Transform3D(Basis(Vector3.UP, (fract_(w.seed * 7.7) - 0.5) * 0.16 * (1.0 - smoothstep(0.0, 0.4, s[i]))), Vector3.ZERO) if w.rolled() else stand(i, w)
+		var e := smoothstep(0.0, 1.0, clampf(_settle[i] / DolmaCarry.SETTLES, 0.0, 1.0))
+		if e < 1.0:
+			at = _from[i].orthonormalized().interpolate_with(at, e)
 		var full := w.ml()
-		if _more and _more.slot == i:                        # it is just falling
-			full += _more.ml
-			w = Wrap.new()
-			w.kind = wraps[i].kind
-			w.open = wraps[i].open
-			w.burst = wraps[i].burst
-			w.seed = wraps[i].seed
-			w.fill = {ml = full}
+		var part := clampf(_shown[i] * 90.0 / maxf(full, 0.01), 0.0, 1.0) if full > 0.0 else 0.0
 		if w.cup():
-			cups.put(m, at, w, _cap[i], w.level() * clampf(_shown[i] * 90.0 / maxf(full, 0.01), 0.0, 1.0) if full > 0.0 else 0.0)
+			cups.put(m, at, w, capped[i] > 0, w.level() * part)
 			m += 1
+			if capped[i] == 1:
+				cups.cap(m, cap_at(i, w, true), w)
+				m += 1
 			continue
-		view.put(n, at, w, s if full > 0.0 else 0.0, sqrt(clampf(_shown[i] * 90.0 / maxf(full, 0.01), 0.0, 1.0)) if full > 0.0 else 0.0)
+		view.put(n, at, w, s[i] if full > 0.0 else 0.0, sqrt(part), e)
 		n += 1
-	for k in hand_leaves:                                    # still in the hand
-		var w := Wrap.new()
-		if hand_kind == "cup":
-			w.kind = Wrap.CUPS[(k * 3 + leaves()) % 4]
-			w.seed = 0.13 + k * 0.17
-			cups.put(m, hand_at * Transform3D(Basis(Vector3.UP, 0.9 + k * 1.2), Vector3((k % 2) * 0.05 - 0.025, -0.012 + 0.03 * (k / 2), 0.02 * (k % 3) - 0.02)), w)
-			m += 1
-			continue
-		if hand_kind == "onion":
-			continue
-		w.seed = (k % 2) + 0.13 + k * 0.17
-		view.put(n, hand_at * Transform3D(Basis(Vector3.UP, (k - 2) * 0.16), Vector3(0, -0.0015 * k, 0)), w, 0.0, 0.0)
-		n += 1
-	if hand_kind == "onion" and hand_leaves > 0:             # an onion that gets smaller with every shell
-		cups.thing(m, hand_at * Transform3D(Basis(Vector3.UP, 0.5).scaled(Vector3.ONE * (0.72 + 0.10 * hand_leaves)), Vector3.ZERO), "bulb", 0.3)
+	if corer_away <= 0.0:
+		cups.thing(m, corer_place(), "corer")
 		m += 1
-	if hand_ml > 1.0:
-		var w := Wrap.new()
-		w.fill = {ml = hand_ml * 0.55}
-		view.put(n, hand_at, w, 0.0)
-		view.hide_leaf(n)
-		n += 1
 	view.count(n)
-	if cups:
-		for b: Array in _bits:                               # what comes out flies over the bowls and off the table
-			b[0] += dt
-			var q: Vector3 = b[1] + Vector3(0.10 * (fract_(b[1].x * 37.0) - 0.5), 1.6, -1.05) * float(b[0]) + Vector3.DOWN * 3.2 * float(b[0]) * float(b[0])
-			cups.thing(m, Transform3D(Basis(Vector3(0.3, 0.2, 1).normalized(), 1.4 + float(b[0]) * 14.0), q), "core", 0.0, b[2])
-			m += 1
-		_bits = _bits.filter(func(b: Array) -> bool: return b[0] < 0.62)
-		cups.thing(0, corer_at if corer_out else Transform3D(Basis(), CORER + Vector3.UP * TOP), "corer")
-		cups.count(m)
-	var on := 1.0 if skin.material_overlay else 0.0
-	if view.lit != on:
-		view.light_up(on)
-		if cups:
-			cups.light_up(on)
-
-
-func _first_cup() -> void:
-	cups = VegView.new(MANY * 3 + 2)
-	cups.room(AABB(Vector3(-0.8, -0.35, -1.0), Vector3(1.6, 1.1, 1.8)))
-	add_child(cups)
-	for w: Wrap in wraps:
-		if w and w.fill:
-			cups.dress(w.fill)
-
-
-## while it falls: what the others hear a moment later
-var _more := {}
-
-
-func pours(i: int, ml: float, what: Dictionary) -> void:
-	_more = {slot = i, ml = ml, what = what}
-	_stir = true
+	cups.count(m)
 
 
 static func fract_(x: float) -> float:
 	return x - floorf(x)
 
 
-func shown_changes() -> void:
-	_stir = true
-
-
 func clear() -> void:
-	wraps = [null, null, null, null, null]
-	_bits.clear()
-	corer_out = false
-	s = 0.0
-	goal = 0.0
-	hand_leaves = 0
-	hand_ml = 0.0
+	for i in MANY:
+		wraps[i] = null
+		s[i] = 0.0
+		goal[i] = 0.0
+		worker[i] = 0
+		worked[i] = 9.0
+		capped[i] = 0
+	corer_away = 0.0
 	_stir = true
 
 
 func pack() -> PackedByteArray:
-	return var_to_bytes([goal, wraps.map(func(w: Wrap) -> Variant: return w.pack() if w else null)])
+	return var_to_bytes([PackedFloat32Array(goal), wraps.map(func(w: Wrap) -> Variant: return w.pack() if w else null), turned, capped])
 
 
 func unpack(data: PackedByteArray) -> void:
 	clear()
 	var all: Variant = bytes_to_var(data) if data else null
-	if all is Array and all.size() == 2 and all[1] is Array and all[1].size() == MANY:
-		goal = clampf(float(all[0]), 0.0, 1.4)
-		s = goal
-		for i in MANY:
-			wraps[i] = Wrap.from(all[1][i]) if all[1][i] is Array else null
-			_age[i] = 9.0
-			if wraps[i]:
-				_shown[i] = clampf(wraps[i].ml() / 90.0, 0.0, 1.0)
-				_cap[i] = wraps[i].open
-				if wraps[i].fill:
-					_dye(wraps[i].fill)
+	if not all is Array or all.size() != 4 or not all[0] is PackedFloat32Array or all[0].size() != MANY:
+		return
+	for k in range(1, 4):
+		if not all[k] is Array or all[k].size() != MANY:
+			return
+	for i in MANY:
+		goal[i] = clampf(all[0][i], 0.0, 1.4) if is_finite(all[0][i]) else 0.0
+		s[i] = goal[i]
+		wraps[i] = Wrap.from(all[1][i]) if all[1][i] is Array else null
+		turned[i] = all[2][i] is bool and all[2][i]
+		capped[i] = clampi(all[3][i], 0, 1) if all[3][i] is int else 0
+		_settle[i] = 9.0
+		if wraps[i]:
+			_shown[i] = clampf(wraps[i].ml() / 90.0, 0.0, 1.0)
+			if wraps[i].fill:
+				_dye(wraps[i].fill)

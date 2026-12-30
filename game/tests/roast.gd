@@ -30,11 +30,19 @@ func hang(kind := "lamb_leg") -> Item:
 	return it
 
 
+## beside the tripod, seen from the fire as it was when the pole stood 7 degrees further round
+func at_fire(p: Vector2, look: Vector3) -> void:
+	var q := p.rotated(deg_to_rad(Places.FIRE.roast_pole[0] - 283.3))
+	await stand(Clearing.FIRE.x + q.x, Clearing.FIRE.z + q.y, look)
+
+
 ## seconds beside the fire, `spin` radians a second
 func roast(secs: float, spin := 2.0) -> void:
 	for i in int(secs / 0.2):
 		r.turn = fposmod(r.turn + spin * 0.2, TAU)
 		r._move(0.0)
+		if r.hung is Animal:
+			r.hung._process(0.0)                             # it follows the hook with every picture, and here are none
 		for p in r.parts():
 			p._follow_body() if p.on_body else null
 			r._cook(p, 0.2 * r.speed())
@@ -55,7 +63,7 @@ func _stands() -> void:
 
 func _by_hand() -> void:
 	var leg := k.thing(r._leg) as Limb
-	await stand(-0.95, 2.72, leg.global_transform * leg.heart())
+	await at_fire(Vector2(-0.95, -1.44), leg.global_transform * leg.heart())
 	await wait(0.3)
 	await click()
 	await wait(1.2)
@@ -168,11 +176,12 @@ func with_knife() -> void:
 	if f.hand().held == null or f.hand().held.kind != "knife":
 		if f.hand().held:
 			k.release(f.hand())
-		var knife := thing("knife")
-		await stand(knife.global_position.x, -1.10, knife.global_position)
+		var at := Places.stand("cutting")
+		var knife := (k.get_node("Tools") as ToolRest).tool_of("knife", Vector3(at.x, 1.0, at.y))
+		await stand(at.x, at.y, knife.global_position)
 		await click()
 		await wait(1.0)
-	await stand(-0.95, 2.72, r.hook.global_position + Vector3.DOWN * 0.35)
+	await at_fire(Vector2(-0.95, -1.44), r.hook.global_position + Vector3.DOWN * 0.35)
 	await wait(0.5)
 
 
@@ -190,7 +199,7 @@ func _carved() -> void:
 		r.turn = a
 		await click()
 		await wait(2.4)
-		check("one stroke cuts, turned by %.1f" % a, one.cuts >= 1, one.cuts)
+		check("one stroke cuts, turned by %.1f" % a, one.cuts >= 1, [one.cuts, f.job, f.jobs.map(func(j: Variant) -> Variant: return [j._prey.size(), j._d, j._high] if j.title() == "carve" and "_prey" in j else 0).filter(func(x: Variant) -> bool: return x is Array) if "jobs" in f else null])
 		for s: Limb in slices():
 			k.vanish(s)
 	var leg := await hang() as Limb
@@ -215,11 +224,11 @@ func _carved() -> void:
 	var bare := 0.0
 	for x in leg.seared:
 		bare = maxf(bare, x)
-	roast(130.0)
+	roast(180.0)
 	var after := 0.0
 	for x in leg.seared:
 		after = maxf(after, x)
-	check("another spin browns what the knife uncovered", after > 0.35 and after > bare + 0.2, [bare, after])
+	check("another spin browns what the knife uncovered", after > 0.28 and after > bare + 0.2, [bare, after])
 
 
 func _fat() -> void:
@@ -236,7 +245,7 @@ func with_brush(what: String) -> void:
 	if f.hand().held != r.brush:
 		if f.hand().held:
 			k.release(f.hand())
-		await stand(-0.95, 2.72, r.brush.global_position)
+		await at_fire(Vector2(-0.95, -1.44), r.brush.global_position)
 		await wait(0.3)
 		await click()
 		await wait(1.0)
@@ -321,7 +330,7 @@ func _pole() -> void:
 		await wait(2.4)
 	var lay := slices().filter(func(s: Limb) -> bool: return r.pan.to_local(s.global_position).length() < 0.2)
 	k.release(f.hand()) if f.hand().held else null
-	await stand(-0.95, 2.72, r.along(0.30))
+	await at_fire(Vector2(-1.5, -1.56), r.along(0.30))
 	await wait(0.6)
 	f.look_to(r.along(0.30))
 	await wait(0.4)

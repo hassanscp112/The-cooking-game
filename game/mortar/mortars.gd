@@ -501,7 +501,9 @@ func _burst(v: int, id: int, kind: String, grams: float, at: Vector3, done: floa
 	if shell:
 		_crack(v, grams, at, seed_)
 		return
-	if loose:
+	if loose and Crush.KINDS[kind].has("coats"):
+		beds[v].unfold(kind, grams, at, done, loose, seed_)
+	elif loose:
 		beds[v].scatter(kind, grams, at, done, loose, seed_)
 	else:
 		beds[v].burst(kind, grams, at, done, seed_)
@@ -633,6 +635,9 @@ func _toss(v: Item, m: Mash, from: Vector2, to: Vector2) -> void:
 		if q.distance_to(Geometry2D.get_closest_point_to_segment(q, from, to)) > Mash.SPOON + minf(o.wide() * 0.5, 0.02):
 			continue
 		some += 1
+		if o is Food and o.cuts > 0 and o.mine() and Crush.has(Crush.of_item(o.kind)) and Crush.line(Crush.of_item(o.kind)).has("coats") and m.grains.size() < Mash.MOST - 10:
+			_falls_apart(o, v, Vector3(p.x, p.y + 0.01, p.z), clampi(roundi(o.mass * 1000.0 / float(Crush.line(o.kind).coats.one)), 2, 12))
+			continue
 		if o.mine() and not o.freeze and o.linear_velocity.y < 0.25:
 			var up := _rng.randf_range(0.45, 0.85) * lerpf(1.0, 0.6, smoothstep(0.5, 0.9, p.y / m._brim))
 			var air := up / 4.9                               # seconds until it is back at this height: by then it is over the middle again, never over the rim

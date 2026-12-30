@@ -24,10 +24,15 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		return null
 	_w = f.cook.kitchen.get_node_or_null("Shawarma")
 	var s := _w.resting(hit.collider) if _w else null
-	if s == null or not s.on.is_free():
+	if s == null or not s.on.is_free() or not f._near(hit.position):
 		return null
 	_seat = s
 	return s.on.wheel
+
+
+## the spit's wheel may be far from the bench: only the roll has to be near
+func walks() -> bool:
+	return true
 
 
 func begin(_on: Item, at: Vector3) -> void:

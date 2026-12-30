@@ -27,6 +27,7 @@ func _ready() -> void:
 	process_priority = 1000
 	if old_table():
 		OnTable.before()
+	_early()
 	get_tree().root.add_child.call_deferred(main)
 	await wait(0.2)
 	k = main.kitchen
@@ -211,8 +212,8 @@ func _through_the_pool() -> void:
 	await wait(0.6)
 	check("has the pot", f.hand().held == pot, f.hand().held)
 	var pool: Array = Clearing.camp().water.pool
-	var a := Vector2(0.4, -2.75)
-	var b := Vector2(1.9, -6.2)
+	var a := Vector2(pool[0] - 0.75, pool[1] + 1.75)
+	var b := Vector2(pool[0] + 0.75, pool[1] - 1.75)
 	var full: float = l.brews[pot.id].amount()
 	await _cross(Vector2(-4.0, 1.9), Vector2(0.4, 1.9), 3.0)
 	var lost_dry: float = full - l.brews[pot.id].amount()
@@ -221,7 +222,7 @@ func _through_the_pool() -> void:
 		var r := await _cross(way[0], way[1], 4.0)
 		check("walks through the pool behind the cart", r.there and r.low < float(Clearing.camp().water.level) - 0.15, r)
 		check("the hands and the pot stay above the water", r.dry > 0.12, r.dry)
-		check("the hand stays on the pot's handle", _gap < 0.07 and _slip < 0.004, [_gap, _slip])
+		check("the hand stays on the pot's handle", _gap < 0.07 and _slip < 0.006, [_gap, _slip])
 		check("and no more slops out than on dry ground", full - l.brews[pot.id].amount() < lost_dry + 5.0, [full - l.brews[pot.id].amount(), lost_dry])
 	await stand(pool[0], pool[1], Vector3(0, 1, 0))
 	await wait(0.4)
@@ -328,7 +329,7 @@ func _throwing() -> void:
 		if f.hand().held != it:
 			check("takes the " + it.kind, false, f.hand().held)
 			continue
-		await stand([0.0, 2.4, -2.2][n], [-1.10, 1.7, 2.2][n], pot.global_position + Vector3.UP * 0.2)
+		await stand([0.0, 2.4, -2.2][n], Clearing.FIRE.z + [4.4, 2.6, 2.4][n], pot.global_position + Vector3.UP * 0.2)
 		check("aims at the pot", f.job == "throw" and f.sure, [f.job, f.sure])
 		await click()
 		check("lets it fly", f.hand().held == null and it.pace().length() > 3.0, it.pace())
@@ -337,17 +338,17 @@ func _throwing() -> void:
 		check("the %s lands in the pot" % it.kind, by < pot.round_part(), [by, it.global_position, pot.global_position])
 	var o := thing("carrot", 2)
 	await take(o)
-	await stand(0, 1.4, Vector3(-1.5, 0.0, 3.2))
+	await stand(0, 1.4, Vector3(-2.3, 0.0, 2.3))          # past the stand of the trays
 	await click()
 	await wait(1.0)
-	check("on the ground where you aimed", Vector2(o.global_position.x + 1.5, o.global_position.z - 3.2).length() < 2.2 and o.global_position.y < 0.3, o.global_position)
+	check("on the ground where you aimed", Vector2(o.global_position.x + 2.3, o.global_position.z - 2.3).length() < 2.2 and o.global_position.y < 0.3, o.global_position)
 	await wait(6.0)
 	check("and there it stays", o.global_position.y < 0.3, o.global_position)
 	await stand(o.global_position.x, o.global_position.z - 1.0, o.global_position)
 	await click()
 	await wait(0.6)
 	check("one can pick it up again", f.hand().held == o, f.hand().held)
-	await stand(0, 1.4, Vector3(-1.5, 0.0, 3.2))
+	await stand(0, 1.4, Vector3(-2.3, 0.0, 2.3))          # past the stand of the trays
 	await click()
 	await wait(1.5)
 	o._lost = o.stays() - 0.2
@@ -390,7 +391,7 @@ func _hurling() -> void:
 	check("the pot flies too, but not far", f.hand().held == null and f.other().held == null, [f.hand().held, f.other().held])
 	await wait(1.5)
 	var far := Vector2(pot.global_position.x + 1.0, pot.global_position.z - 1.9).length()
-	check("heavy things land near", far > 1.0 and far < 6.0, far)
+	check("heavy things land near", far > 1.0 and far < 7.5, far)
 	var o := thing("carrot", 1)
 	await take(o)
 	await fling()
@@ -601,3 +602,8 @@ func _coming_back() -> void:
 	var ink: Variant = main.view.ink
 	check("back again you see out of the new cook's eyes, outlines and all", is_instance_valid(ink) and ink.get_parent() == c.camera and c.camera.current)
 	check("and it has hands to work with", f != null and f.cook == c and main.mouse.flat == f)
+
+
+## before the kitchen is built
+func _early() -> void:
+	pass

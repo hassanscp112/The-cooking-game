@@ -24,6 +24,9 @@ const SPECIES := {
 	mangar = {meat = "mangar", tastes = {all = "carp"}, holds = {middle = ["front"], loin = ["tail"]}, look = FISH, fish = true},
 }
 const DIR := "res://animals/"
+## What the butcher of the village has for one day, see CUTS in evening/worth.gd: the same parts under a name of their own, so that one still knows it
+## in the soup (cooking/larder.gd). A bird is all of it in one piece: `grows` puts its parts together, and a knife goes through it anywhere
+const CUTS := {cut_hen = "hen", cut_lamb_ribs = "lamb_ribs", cut_duck = "duck", cut_veal_shoulder = "veal_shoulder", cut_lamb_leg = "lamb_leg", cut_goat_shoulder = "goat_shoulder", cut_goat_leg = "goat_leg"}
 
 var cards := {}
 var foods := {}
@@ -34,6 +37,8 @@ var same := {}                                               # for the larder: t
 func _init() -> void:
 	for s: String in SPECIES:
 		_read(s, SPECIES[s])
+	for k: String in CUTS:
+		_cut(k)
 
 
 func _read(s: String, about: Dictionary) -> void:
@@ -49,6 +54,9 @@ func _read(s: String, about: Dictionary) -> void:
 		all += grams
 		cards[k] = {model = p.model, file = DIR + s + ".glb", paint = paint, own = DIR + "limb.gd", mass = snappedf(grams, 0.01), sound = "soft", food = true, goes_in = true, any_way = true,
 			solid = _solid(p, about.has("fish")), grips = _grips(p)}
+		if p.name.begins_with("shoulder"):                       # its shank slants. Level in the fist, or the meat hangs down from it and no wrist likes that
+			var on: Vector3 = cards[k].grips[0].to - cards[k].grips[0].bar
+			cards[k].carry = Vector3(12.0 - rad_to_deg(atan2(on.y, -on.z)), 0, 0)
 		foods[k] = {axis = int(p.axis), hard = 0.004, skins = 0, snap = 1.0, glide = 0.10, saw = true, opens = 0.16, falls = 0.45, out = look.out, juice = 0.55, density = 1050.0, spray = 0.0,
 			sound = "meat", browns = 1.0, dark = look.dark, light = look.light, paint = paint, net = p, shade = look.shade,
 			sheet = Vector4(p.sheet[0], p.sheet[1], p.sheet[2], p.sheet[3])}
@@ -96,6 +104,60 @@ func _read(s: String, about: Dictionary) -> void:
 		cards[s].grips = [{bar = Vector3(0, end.y, hi.z - 0.002), to = Vector3(0, end.y, hi.z - 0.046), r = 0.018, back = Vector3(0, 1, 0), diag = 10.0}]
 
 
+func _cut(k: String) -> void:
+	var of: String = CUTS[k]
+	if not SPECIES.has(of):
+		cards[k] = cards[of].duplicate()
+		if not cards[k].has("lay"):                              # a leg lies on its flat side, on the butcher's board and on yours
+			cards[k].lay = Vector3(0, 0, 90)
+		foods[k] = foods[of].duplicate()
+		shapes[k] = shapes[of]
+		same[k] = same[of]
+		return
+	var bird: Dictionary = cards[of]
+	var body: String = SPECIES[of].meat + "_breast"
+	cards[k] = cards[body].duplicate()
+	cards[k].erase("own")
+	cards[k].merge({mass = bird.mass, solid = bird.solid, grips = bird.grips, trug = true}, true)
+	foods[k] = foods[body].duplicate()
+	foods[k].in_width = foods[body].sheet.z                        # its skin is on the whole picture, its inside is that of the breast
+	for w: String in ["net", "sheet", "bone", "joint"]:
+		foods[k].erase(w)
+	foods[k].grows = DIR + "whole_%s.gd" % of
+	shapes[k] = _around(bird.plan)
+	same[k] = same[body]
+
+
+## how thick a whole bird is from its neck to its tied feet, with its legs and wings on: by that a cut face knows how far in it is meat
+func _around(plan: Array) -> Dictionary:
+	var all := []                                                # [place, half as wide, half as high] of all its slices
+	var lo := INF
+	var hi := -INF
+	for p: Dictionary in plan:
+		var s: Dictionary = shapes[p.kind]
+		for n in 16:
+			var q: Vector3 = p.at * Vector3(s.spine[n].x, s.spine[n].y, lerpf(s.from, s.to, n / 15.0))
+			all.append([q, s.spine[n].z * s.wide.x, s.spine[n].z * s.wide.y])
+			lo = minf(lo, q.z)
+			hi = maxf(hi, q.z)
+	var spine := []
+	var wider := 0.0
+	for n in 16:
+		var z := lerpf(lo, hi, n / 15.0)
+		var from := Vector2(INF, INF)
+		var to := -from
+		for a: Array in all:
+			if absf(a[0].z - z) < (hi - lo) / 20.0:
+				var c := Vector2(a[0].x, a[0].y)
+				var r := Vector2(a[1], a[2])
+				from = from.min(c - r)
+				to = to.max(c + r)
+		var half := (to - from) * 0.5
+		spine.append(Vector3(0.0, (from.y + to.y) * 0.5, sqrt(half.x * half.y)))
+		wider += sqrt(half.x / half.y) / 16.0
+	return {from = lo, to = hi, volume = shapes[plan[0].kind].volume, spine = spine, wide = Vector2(wider, 1.0 / wider)}
+
+
 ## a whole one is carried by its legs, one hand in front and one behind: where a shank is thin enough for a fist
 static func _by_the_legs(parts: Array, plan: Array) -> Array:
 	var out := []
@@ -104,9 +166,10 @@ static func _by_the_legs(parts: Array, plan: Array) -> Array:
 			var s: Array = parts[i].spine
 			var step: float = (parts[i].ends[1] - parts[i].ends[0]) / 15.0
 			var spots := []
-			for n: int in [11, 13]:
+			var near := 11 if parts[i].name.begins_with("shoulder") else 7      # the hind legs are folded forward: further up, or both hands meet under the belly
+			for n: int in [near, near + 2]:
 				spots.append(plan[i].at * Vector3(s[n][0], s[n][1], parts[i].ends[0] + step * n))
-			out.append({bar = spots[1], to = spots[0], r = s[12][2]})
+			out.append({bar = spots[1], to = spots[0], r = s[near + 1][2]})
 	return out
 
 
@@ -152,6 +215,9 @@ static func _grips(p: Dictionary) -> Array:
 	var s: Array = p.spine
 	var end: float = p.ends[1]
 	var long := end - float(p.ends[0])
+	if p.name.begins_with("shoulder"):                         # folded, it is short: exactly where it is thin
+		var step := long / 15.0
+		return [{bar = Vector3(s[14][0], s[14][1], end - step), to = Vector3(s[11][0], s[11][1], end - step * 4.0), r = maxf(s[12][2], 0.02), back = Vector3(0, 1, 0), diag = 10.0}]
 	if long > 0.33 and int(p.axis) == 2:
 		return [{bar = Vector3(s[14][0], s[14][1], end - 0.035), to = Vector3(s[11][0], s[11][1], end - 0.135), r = maxf(s[13][2], 0.02), back = Vector3(0, 1, 0), diag = 10.0}]
 	if long < 0.20 and p.name.trim_suffix("_b") == "leg":
@@ -159,4 +225,4 @@ static func _grips(p: Dictionary) -> Array:
 	if int(p.axis) == 1:                                       # a side of ribs by its backbone
 		return [{bar = Vector3(s[14][0], end - 0.030, -0.075), to = Vector3(s[14][0], end - 0.030, 0.075), r = 0.028}]
 	var mid := Vector3(s[8][0], s[8][1], lerpf(p.ends[0], end, 0.5))
-	return [{ball = mid, r = clampf(s[8][2] * minf(p.wide[0], p.wide[1]), 0.013, 0.105)}]
+	return [{ball = mid, r = clampf(s[8][2] * minf(p.wide[0], p.wide[1]), 0.013, 0.112)}]

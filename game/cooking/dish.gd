@@ -9,13 +9,16 @@ class_name Dish
 ##     thick, cloud    0 to 1, and colour
 ##     raw, right, over, burnt    shares of the food by weight, together 1
 ##     taste     salt in grams in 100 g, everything else as strongly as one feels it (1: clearly there), see Flavour
-##     muddy     0 to 1: too many tastes, none of them leads
+##     muddy     0 to 1: too many things in it with too many tastes, none of them leads
 ##     word      the first thing somebody would say: good, bland, salty, sour, bitter, spicy, sweet, fatty, smoky, muddy
 ##     lumps     0 smooth to 1: flour that nobody stirred in
-##     kinds     {carrot = share by weight ...}, also what is only left of it in the soup
+##     kinds     {carrot = share by weight ...}, also what is only left of it in the soup, or what its broth was made of
+##     broth     what kind of broth it is, {chicken = 0.7, vegetable = 0.3}: the names in liquid/broths.gd. {}: next to none
+##     creamy    0 to 1: how white that broth has boiled
 ##     biggest   centimetres of the biggest piece
 ##     dry       0 juicy to 1
 ##     fills     how filling, 0 to 3
+##     cut       units in 100 g of today's cut from the butcher, see Larder.line(). Only for the pay
 ##     bad       "" or why nobody can eat it: raw, burnt, salt
 ##     parts     a plate with several foods: the same for each of them
 ##
@@ -26,11 +29,13 @@ class_name Dish
 
 const SAFE := 0.6                # meat, fish and egg less done than this are raw
 const DONE := 0.8                # from here on it is as it should be
-const OVER := 1.45               # and up to here
+const OVER := 1.45               # and up to here, if long cooking harms it at all: see "stews" in the Larder
 const RISK := 4.0                # grams of raw meat nobody would swallow
 const SPOILT := 1.0 / 3.0        # more than this part burnt
 const BY_HOW := {pot = "soup", coals = "kebab", pan = "fried", spit = "roast", oven = "roast", fireside = "masgouf", stick = "bread", none = "cold"}
 const COLD_FOOD := ["cold"]
+const STOCK := 0.15              # less broth than this in a soup, and nobody would call it one
+const STAYS := 0.07              # so much of a broth is what it was made of
 
 
 static func of(kitchen: Kitchen, thing: Item) -> Dictionary:
@@ -90,14 +95,26 @@ static func sum(said: Dictionary) -> Dictionary:
 	var hows := {}
 	var warm := brew.heat * brew.amount() if brew else 0.0
 	var c := Vector3.ZERO
+	var stock := {}
 	if brew:
 		for k: String in brew.parts:
 			if k == "burnt":
 				shares.burnt += float(brew.parts[k]) * 6.0        # a little of it is everywhere
 				solid += float(brew.parts[k]) * 6.0
-			if not k in ["water", "broth", "burnt"] and not k.begins_with("~"):
+			if not k in ["water", "broth", "glaze", "burnt"] and not k.begins_with("~"):
 				_more(kinds, k, brew.parts[k])
+			if not k in ["water", "broth", "burnt"] and not k.begins_with("~"):
 				fills += float(brew.parts[k]) * Larder.grams_in(k) * float(Larder.line(k).fills)
+		stock = brew.broth().get("of", {})
+		var ml := float(brew.parts.get("broth", 0.0)) + float(brew.parts.get("glaze", 0.0)) / Stew.LEFT
+		var made := {}
+		for k: String in brew.parts:
+			if Broths.rich(k) > 0.0:
+				_more(made, k, float(brew.parts[k]) * Broths.rich(k))
+		for k: String in made if ml > brew.amount() * STOCK else {}:      # what a broth was made of is in it, also when it was taken out again
+			_more(kinds, k, ml * STAYS * float(made[k]) / maxf(Brew.amount_of(made), 0.001))
+		if ml < brew.amount() * STOCK:
+			stock = {}
 		for k: String in brew.bits:                                # small pieces that were in there from the start, long done
 			var g := 6.0 * int(brew.bits[k])
 			grams += g
@@ -114,7 +131,7 @@ static func sum(said: Dictionary) -> Dictionary:
 			var with := g + brew.water_in(k)
 			grams += g - Brew.room_of("%" + k, g)
 			solid += with
-			shares["burnt" if k == "burnt" else "raw" if done < DONE and l.secs > 0.0 else "over" if done > OVER else "right"] += with
+			shares["burnt" if k == "burnt" else "raw" if done < DONE and l.secs > 0.0 else "over" if done > OVER and _spoils(l, true) else "right"] += with
 			if l.risky and done < SAFE:
 				risky += g
 			_more(kinds, "flour" if k == "lump" else k, with)
@@ -137,9 +154,9 @@ static func sum(said: Dictionary) -> Dictionary:
 		var black := clampf(b.black, 0.0, 1.0)
 		var is_done := "right"
 		if l.secs > 0.0 or b.mix:
-			if b.done < DONE and not (l.fresh and b.how == "" and brew == null):
+			if b.done < DONE and not (l.fresh and brew == null):      # what one can eat raw may be half done, too, but not in a hot soup
 				is_done = "raw"
-			elif b.done > OVER:
+			elif b.done > OVER and _spoils(l, brew != null or b.how == "pot" and not Grain.ALL.has(b.kind)):      # rice that nobody took off the fire is no soup
 				is_done = "over"
 		shares.burnt += g * black
 		shares[is_done] += g * (1.0 - black)
@@ -166,14 +183,17 @@ static func sum(said: Dictionary) -> Dictionary:
 	var how: String = said.get("how", _most(hows, "none"))
 	var feels := Flavour.feel(tastes, grams)
 	var met := Flavour.together(feels)
+	var friends := kinds.keys().filter(func(k: String) -> bool: return k not in ["water", "broth", "oil"] and kinds[k] >= 0.01).size()
+	var mud := Flavour.muddy(feels) * smoothstep(3.0, 6.0, friends)      # four things that belong together are a dish, however much each of them tastes
 	var out := {
 		what = BY_HOW.get(how, "cold"), how = how, grams = grams, heat = warm / grams, cool = false,
 		thick = clampf(brew.thick(), 0.0, 1.0) if brew else 0.0, cloud = brew.cloud() if brew else 0.0,
 		colour = brew.colour() if brew and not brew.empty() else Color(c.x, c.y, c.z) / maxf(solid, 1.0),
 		raw = shares.raw, right = shares.right, over = shares.over, burnt = shares.burnt,
-		taste = met, muddy = Flavour.muddy(feels), word = Flavour.first_word(met, Flavour.muddy(feels)),
+		taste = met, muddy = mud, word = Flavour.first_word(met, mud),
 		lumps = clampf(brew.grams_of("lump") / maxf(grams, 1.0) * 20.0, 0.0, 1.0) if brew else 0.0,
-		kinds = kinds, biggest = big * 100.0, dry = dry / maxf(solid, 1.0), fills = fills / grams, bad = "", parts = [],
+		broth = stock, creamy = brew.creaminess() if brew else 0.0,
+		kinds = kinds, biggest = big * 100.0, dry = dry / maxf(solid, 1.0), fills = fills / grams, cut = float(tastes.get("cut", 0.0)) * 100.0 / grams, bad = "", parts = [],
 	}
 	out.colour.a = 1.0
 	for k: String in said:
@@ -196,15 +216,15 @@ static func plate(parts: Array) -> Dictionary:
 			most = p.grams
 			for k: String in ["what", "how", "cool"]:
 				out[k] = p[k]
-	for k: String in ["heat", "thick", "cloud", "raw", "right", "over", "burnt", "muddy", "dry", "fills"]:
+	for k: String in ["heat", "thick", "cloud", "raw", "right", "over", "burnt", "muddy", "dry", "fills", "cut"]:
 		out[k] = 0.0
 	out.taste = {}
 	out.kinds = {}
 	var c := Vector3.ZERO
 	for p: Dictionary in parts:
 		var w: float = p.grams / grams
-		for k: String in ["heat", "thick", "cloud", "raw", "right", "over", "burnt", "muddy", "dry", "fills"]:
-			out[k] += float(p[k]) * w
+		for k: String in ["heat", "thick", "cloud", "raw", "right", "over", "burnt", "muddy", "dry", "fills", "cut"]:
+			out[k] += float(p.get(k, 0.0)) * w
 		Flavour.add(out.taste, p.taste, w)
 		Flavour.add(out.kinds, p.kinds, w)
 		c += Vector3(p.colour.r, p.colour.g, p.colour.b) * w
@@ -216,6 +236,11 @@ static func plate(parts: Array) -> Dictionary:
 	out.word = Flavour.first_word(out.taste, out.muddy)
 	out.parts = parts
 	return out
+
+
+## cooked far too long, it isn't good any more
+static func _spoils(l: Dictionary, wet: bool) -> bool:
+	return l.stews == "" or l.stews == "soup" and not wet
 
 
 static func _taste_of(b: Dictionary, grams: float, done: float) -> Dictionary:

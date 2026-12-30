@@ -16,7 +16,7 @@ var dishes := {burger = {coins = 8, word = "a burger", names = ["Stack", "Bun", 
 	drip = {say = "It should drip on my knees.", want = {what = ["burger"], has = ["melting_cheese"]}, foods = ["melting_cheese"], no = "My knees are dry."},
 	high = {say = "As high as it goes.", want = {what = ["burger"], grams = [440.0, 99999.0]}, from = 3, no = "I could see over it."},
 }}}
-var gift := {id = "burger", price = 130, look = "Crate", say = "An iron plate. I sat on it.", stands = Vector3(1.0, 1.0, -0.47), makes = ["burger"], foods = ["bun_bottom", "cheese_block"], after = ["pan"]}
+var gift := {id = "burger", price = 130, look = "Crate", say = "An iron plate. I sat on it.", counter = "burgers", makes = ["burger"], foods = ["bun_bottom", "cheese_block"], after = ["pan"]}
 
 var cards := {
 	iron_plate = {model = "Plate", file = IRON, paint = PAINT, mass = 6.0, sound = "iron", hangs = true, pool = true, fries = true, shine = 0.3, most = 120.0,
@@ -34,7 +34,7 @@ var cards := {
 var foods := {
 	bun_bottom = {axis = 1, hard = 0.010, skins = 1, snap = 1.0, glide = 0.30, saw = true, opens = 0.05, falls = 0.5, out = Color(0.80, 0.66, 0.42), juice = 0.03, density = 205.0, spray = 0.0, sound = "soft", paint = "res://burger/art/bunbottom.png"},
 	bun_top = {axis = 1, hard = 0.010, skins = 1, snap = 1.0, glide = 0.30, saw = true, opens = 0.05, falls = 0.5, out = Color(0.80, 0.66, 0.42), juice = 0.03, density = 185.0, spray = 0.0, sound = "soft", paint = "res://burger/art/buntop.png"},
-	cheese_block = {axis = 2, hard = 0.003, skins = 0, snap = 1.0, glide = 0.75, saw = false, opens = 0.03, falls = 0.9, out = Color(0.92, 0.70, 0.30), juice = 0.12, density = 870.0, spray = 0.0, sound = "soft", paint = "res://burger/art/cheese.png"},
+	cheese_block = {axis = 2, hard = 0.003, skins = 0, snap = 1.0, glide = 0.75, saw = false, opens = 0.03, falls = 0.9, out = Color(0.84, 0.69, 0.40), juice = 0.12, density = 870.0, spray = 0.0, sound = "soft", paint = "res://burger/art/cheese.png"},
 }
 var shapes := {
 	bun_top = {from = 0.0000, to = 0.0384, volume = 3.000e-04, spine = [Vector3(0.0000, 0.0000, 0.0602), Vector3(0.0000, 0.0000, 0.0602), Vector3(0.0000, 0.0000, 0.0602), Vector3(0.0000, 0.0000, 0.0602), Vector3(0.0000, 0.0000, 0.0602), Vector3(0.0000, 0.0000, 0.0602), Vector3(0.0000, 0.0000, 0.0602), Vector3(0.0000, 0.0000, 0.0602), Vector3(0.0000, 0.0000, 0.0602), Vector3(0.0000, 0.0000, 0.0602), Vector3(0.0000, 0.0000, 0.0602), Vector3(0.0000, 0.0000, 0.0602), Vector3(0.0000, 0.0000, 0.0602), Vector3(0.0000, 0.0000, 0.0602), Vector3(0.0000, 0.0000, 0.0602), Vector3(0.0000, 0.0000, 0.0602)]},

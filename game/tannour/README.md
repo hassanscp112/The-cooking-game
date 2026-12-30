@@ -15,6 +15,7 @@ and is peeled off with the hook or the bare hand. Left too long it lets go and f
 |---|---|
 | `tannour_take.gd` | the cushion on a dough: press and go round, it gets wide and thin and comes up with the cushion. Of a big lump it takes one bread's worth |
 | `tannour_slap.gd` | press over the jar: the cushion waits before the clay. Sideways goes round the wall, a quick push slaps it on. The faster, the longer it holds |
+| `bake_on_wall.gd` | a dough up to 430 g, or a raw sheet, in the bare hand: a click slaps it on where one looks (`by_hand` in tannour.gd). The cushion makes it wider and thinner |
 | `tannour_peel.gd` | empty hand or hook: press and pull. Fishes out a fallen one too |
 | `tannour_pile.gd` | the hook with up to four breads over a table: they slide off on a pile |
 
@@ -29,4 +30,4 @@ A click does each of them by itself, at least as well as an ordinary try by hand
 - **Numbers**: 39855 cushion, 39856 hook.
 - The model: `python3 tools/art/tannour.py game/tannour`. `FLOOR`, `TOP`, `IN`, `PEGS` in `tannour.gd` come from there. The hook has one bend and no crossbar: nothing may
   look like a cross.
-- Tests: `tests/tannour.tscn`, `tests/tannour_two.sh` (three players, needs the port for itself), pictures and films with `tests/tannour_try.tscn`.
+- Tests: `tests/tannour.tscn`, `tests/tannour_two.sh`, `tests/by_hand_two.sh` (three players, needs the port for itself), pictures and films with `tests/tannour_try.tscn`.

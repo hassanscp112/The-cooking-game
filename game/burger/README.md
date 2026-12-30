@@ -28,5 +28,9 @@ Whoever holds a thing moves it. Everybody is told who put what where, how flat t
 ## Numbers to turn
 How easily a pile falls: `towers.gd` and `tower.gd` at the top. How far cheese runs: `melt.gd`. How hard meat gives way: `input/jobs/burger_smash.gd`. How much a hand takes: `BALL`, `MORE`, `BIG` in `burgers.gd`.
 
+What raw and cooked mince looks like, for burgers and kebab alike: `../kebab/mince.gdshaderinc`. The lamp over the counter is orange: red meat turns to jam under it and yellow cheese to plastic, so both are painted duller than they should look. After a change look at the ball, the flat meat, the basin, the heaps on the block and the skewers, raw and grilled.
+
+The smashing iron waits over a ball, but not over meat that has just been pressed or is flat already: there it stays low at the right, so that one sees the meat. Pressing again brings it back.
+
 ## Tests
 See the list in `../README.md`. Playing by itself and taking pictures: `tests/burger_play.tscn`, its words stand at the top of `burger_play.gd`.

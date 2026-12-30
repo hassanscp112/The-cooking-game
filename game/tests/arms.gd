@@ -16,7 +16,7 @@ func _ready() -> void:
 	l = k.get_node("Liquids")
 	await wait(0.3)
 	var only := OS.get_cmdline_user_args()
-	for f: Callable in [_teapot_first, _glass_first, _swapping, _put_both, _left_works, _soup, _a_click_takes, _one_goes_over, _with_a_finger, _catching, _big_pot, _to_a_traveler, _nothing_lost]:
+	for f: Callable in [_teapot_first, _glass_first, _swapping, _swaps_too_early, _put_both, _left_works, _soup, _a_click_takes, _one_goes_over, _with_a_finger, _catching, _big_pot, _to_a_traveler, _nothing_lost]:
 		if only and String(f.get_method()) not in only:
 			continue
 		await f.call()
@@ -119,6 +119,29 @@ func _swapping() -> void:
 	await swap()
 	check("the other one leads", held() == a and k.flat.second() == o, [held(), k.flat.second()])
 	check("and both stay where they are", right() == a and left() == o)
+
+
+## Q while a bowl still fills by itself: the hand that leads now has an onion in it, and an onion has no inside. A release build stopped there without a word
+func _swaps_too_early() -> void:
+	var c := k.my_cook()
+	var pot := thing("pot")
+	var bowl := thing("bowl", 1)
+	fill(bowl, {})
+	for x: Array in [[c.hands[0], bowl], [c.hands[1], thing("onion")]]:
+		x[0].grip = x[1].easy_grip(x[0].side, Vector3.ZERO, Vector3.BACK)
+		k.grab(x[0], x[1], x[0].grip)
+	await wait(0.4)
+	await look_at_place(func() -> Vector3: return pot.global_position + Vector3.UP * 0.12)
+	await wait(0.5)
+	check("the bowl would be filled", k.flat.job == "dip out", k.flat.job)
+	k.flat.grip = true
+	await wait(0.05)
+	k.flat.grip = false
+	await wait(0.3)
+	check("and fills by itself", k.flat._job._busy and k.flat._posing)
+	await swap()
+	var on := k.flat.jobs.filter(func(j: HandJob) -> bool: return j.get("_busy") is bool and j._busy).map(func(j: HandJob) -> String: return j.title())
+	check("with the onion leading nothing goes on", k.flat.second() == bowl and k.flat.hand().held == thing("onion") and on.is_empty() and not k.flat._posing, [k.flat.job, k.flat.hand().held, on, k.flat._posing])
 
 
 func _put_both() -> void:
@@ -365,7 +388,7 @@ func _nothing_lost() -> void:
 	var c := k.my_cook()
 	for h in c.hands:
 		if h.held:
-			check("the hand is at what it holds", h.shown.origin.distance_to(h.held.global_position) < 0.45 and h in h.held.holders, [h.held.kind, h.shown.origin.distance_to(h.held.global_position)])
+			check("the hand is at what it holds", h.shown.origin.distance_to(h.held.drawn() * h.leads().origin) < 0.06 and h in h.held.holders, [h.held.kind, h.shown.origin.distance_to(h.held.drawn() * h.leads().origin)])
 			check("which is near you", h.held.global_position.distance_to(c.head) < 1.2, h.held.global_position.distance_to(c.head))
 	for it in k.items:
 		check("nobody else has a hand on it", it.holders.all(func(h: Hand) -> bool: return h.held == it), it.kind)

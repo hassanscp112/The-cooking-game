@@ -8,6 +8,7 @@ const REACH := 0.070             # so high over the meat it waits
 const GIVES := 1.9               # metres a second that raw meat gives way under full strength
 const TURN := 0.62                # both arms come from the sides, so the meat between them can be seen
 const HARD := 1.25               # metres a second: with this speed it lands with all its might
+const FLAT := 0.45               # meat that is no higher than this share of its ball has been pressed: the iron doesn't wait over it any more
 
 enum { WAITS, DOWN, UP }
 
@@ -28,6 +29,9 @@ var _turn := TURN
 var _force := 0.0
 var _told := 0.0
 var _over := true
+var _seen: Patty                 # it has just been pressed: the iron stays away from it, so that the cook sees what became of it
+var _comes := false              # the iron is still on its way to the meat
+var _joins := 0.0                # so long the left hand has been coming: without haste, then it stays on the right one
 
 
 func _burgers() -> Burgers:
@@ -48,6 +52,8 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if f.working():
 		return _p
 	var p := _aimed(hit)
+	if p != _seen:
+		_seen = null
 	if p == null:
 		return null
 	_p = p
@@ -101,14 +107,18 @@ func _pose() -> Transform3D:
 
 
 func hover(_dt: float) -> Variant:
-	if not is_instance_valid(_p):
+	if not is_instance_valid(_p) or _p == _seen or _p.high < FLAT * Patty.ball_of(_p.grams()):
 		return null
 	_y = _p.high + REACH
 	_roll = 0.0
-	# its handle is the same both ways round: the way it was taken stays, or the whole arm would turn over
-	var wrist := Basis(Vector3.UP, TURN) * f.hand().grip.basis.z
-	_turn = TURN if wrist.z > 0.0 else TURN - PI
+	_face()
 	return _pose()
+
+
+func _face() -> void:
+	# its handle is the same both ways round: the way it was taken stays, or the whole arm would turn over
+	var wrist := Basis(Vector3.UP, TURN) * f.hand().use.basis.z
+	_turn = TURN if wrist.z > 0.0 else TURN - PI
 
 
 func begin(_on: Item, _at: Vector3) -> void:
@@ -124,8 +134,16 @@ func begin(_on: Item, _at: Vector3) -> void:
 	_force = 0.0
 	_over = false
 	_told = 0.0
+	_roll = 0.0
+	_face()
+	_comes = _away() > 0.05
+	_joins = 0.0
 	var at := _burgers().lies(_p)
 	_pan = at[0] if at else null
+
+
+func _away() -> float:
+	return f.hand().held.global_position.distance_to(_pose().origin) if f.hand().held else 0.0
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
@@ -138,8 +156,11 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		_y += _v * dt
 		_over = _y > _p.high + REACH * 0.8
 		return _pose()
-	_state = DOWN if _t > 0.10 else WAITS
 	_goal = clampf(_goal - drag.y * MOUSE - dt * 0.10, -0.12, _start + REACH + 0.05)
+	if _comes:                                               # what you pull in the meantime isn't lost: it comes down all the harder
+		_comes = _t < 0.35 and _away() > 0.03
+		return _pose()
+	_state = DOWN if _t > 0.10 else WAITS
 	var was := _y
 	if not _met:                                             # through the air it goes as fast as you do
 		_y = lerpf(_y, _goal, 1.0 - exp(-dt * 30.0))
@@ -203,9 +224,10 @@ func _tell(now: bool, dt := 0.0) -> void:
 
 
 ## both hands on it: the left lies on the right
-func left(_dt: float) -> Variant:
-	if _state == UP or not _met and _t < 0.02:
+func left(dt: float) -> Variant:
+	if _state == UP or _comes or not _met and _t < 0.02:
 		return null
+	_joins += dt
 	var o := f.other()
 	o.mood = "press"
 	o.push = 0.4 + 0.5 * _force
@@ -217,7 +239,7 @@ func left(_dt: float) -> Variant:
 	var t := h.aim if h.aim else _pose() * h.grip
 	# it comes from the cook's left, whichever way round the right fist holds the handle
 	var b := f.cook.facing() * Basis(Vector3.UP, -TURN)
-	return [Transform3D(b, t * Vector3(0, 0, -0.030) + Vector3.UP * 0.030) * Transform3D(Basis(), Vector3(0, 0, 0.030)), 0.10]
+	return [Transform3D(b, t * Vector3(0, 0, -0.030) + Vector3.UP * 0.030) * Transform3D(Basis(), Vector3(0, 0, 0.030)), lerpf(0.20, 0.08, smoothstep(0.05, 0.30, _joins))]
 
 
 func end(_m: float, _s: float) -> void:
@@ -225,6 +247,7 @@ func end(_m: float, _s: float) -> void:
 	_v = 0.0
 	if _met and is_instance_valid(_p):
 		_burgers().tell(_p, true)
+		_seen = _p
 
 
 func busy() -> bool:

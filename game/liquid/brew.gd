@@ -10,6 +10,7 @@ extends RefCounted
 ## fat     golden eyes on the surface
 ## cloud   1 hides what is in it, 0 is clear
 ## rich    how golden the broth gets from it: 1 like meat, 0 not at all
+## eye     what it colours the fat on the soup, chili and paprika do that
 ## fades   what it turns into in boiling soup, in `keeps` seconds
 
 static var KINDS := {
@@ -17,19 +18,19 @@ static var KINDS := {
 	broth = {colour = Color(0.91, 0.75, 0.24), tint = 1.0, thick = 0.22, fat = 1.0, cloud = 0.55},
 	glaze = {colour = Color(0.60, 0.34, 0.09), tint = 6.0, thick = 1.6, fat = 3.0, cloud = 0.9},      # what is left of broth when its water has gone
 	cream = {colour = Color(0.97, 0.88, 0.70), tint = 4.0, thick = 0.40, fat = 0.0, cloud = 1.0},
-	beet = {colour = Color(0.62, 0.05, 0.20), tint = 5.0, thick = 0.25, fat = 0.1, cloud = 0.7},
+	beet = {colour = Color(0.74, 0.14, 0.47), tint = 5.0, thick = 0.25, fat = 0.1, cloud = 0.7},
 	oil = {colour = Color(0.80, 0.62, 0.16), tint = 1.2, thick = 0.25, fat = 1.0, cloud = 0.10},
 	honey = {colour = Color(0.92, 0.75, 0.28), thin = Color(0.74, 0.68, 0.22), tint = 2.0, thick = 0.75, fat = 0.0, cloud = 0.25},
 	# ---- what food gives away while it cooks. A millilitre of it is the colour of 4 grams, see Liquids.JUICE
 	carrot = {colour = Color(0.88, 0.42, 0.06), tint = 12.0, thick = 0.3, fat = 0.5, cloud = 0.8},
 	onion = {colour = Color(0.74, 0.50, 0.17), tint = 9.0, thick = 0.3, fat = 0.0, cloud = 0.6},
-	mushroom = {colour = Color(0.52, 0.36, 0.17), tint = 8.0, thick = 0.5, fat = 0.1, cloud = 0.9, rich = 0.8},
+	mushroom = {colour = Color(0.54, 0.42, 0.22), tint = 8.0, thick = 0.5, fat = 0.1, cloud = 0.9, rich = 0.8},
 	potato = {colour = Color(0.92, 0.84, 0.64), tint = 7.0, thick = 2.6, fat = 0.0, cloud = 1.0, rich = 0.15},
-	beetroot = {colour = Color(0.62, 0.05, 0.20), tint = 12.0, thick = 0.3, fat = 0.0, cloud = 0.7, rich = 0.3},
+	beetroot = {colour = Color(0.74, 0.14, 0.47), tint = 12.0, thick = 0.3, fat = 0.0, cloud = 0.7, rich = 0.3},
 	tomato = {colour = Color(0.80, 0.13, 0.04), tint = 9.0, thick = 0.9, fat = 0.0, cloud = 0.9, rich = 0.5},
 	pumpkin = {colour = Color(0.98, 0.57, 0.09), tint = 11.0, thick = 2.4, fat = 0.0, cloud = 1.0, rich = 0.5},
 	garlic = {colour = Color(0.88, 0.80, 0.58), tint = 6.0, thick = 0.3, fat = 0.0, cloud = 0.8, rich = 1.0},
-	chili = {colour = Color(0.80, 0.16, 0.03), tint = 14.0, thick = 0.1, fat = 2.0, cloud = 0.4, rich = 0.4},
+	chili = {colour = Color(0.80, 0.16, 0.03), tint = 14.0, thick = 0.1, fat = 2.0, cloud = 0.4, rich = 0.4, eye = Color(0.92, 0.22, 0.03)},
 	pepper = {colour = Color(0.82, 0.18, 0.04), tint = 6.0, thick = 0.3, fat = 0.0, cloud = 0.6, rich = 0.5},
 	lemon = {colour = Color(0.96, 0.90, 0.50), tint = 2.0, thick = 0.0, fat = 0.0, cloud = 0.3, rich = 0.0},
 	aubergine = {colour = Color(0.46, 0.33, 0.16), tint = 5.0, thick = 1.0, fat = 0.0, cloud = 0.9, rich = 0.5},
@@ -44,13 +45,34 @@ static var KINDS := {
 	wild_garlic = {colour = Color(0.18, 0.47, 0.06), tint = 14.0, thick = 0.4, fat = 0.0, cloud = 0.8, rich = 0.25, fades = "old_green", keeps = 60.0},
 	sorrel = {colour = Color(0.30, 0.46, 0.06), tint = 14.0, thick = 0.5, fat = 0.0, cloud = 0.8, rich = 0.25, fades = "old_green", keeps = 25.0},
 	vine_leaf = {colour = Color(0.36, 0.38, 0.08), tint = 5.0, thick = 0.1, fat = 0.0, cloud = 0.5, rich = 0.2},
+	scallion = {colour = Color(0.50, 0.62, 0.20), tint = 5.0, thick = 0.1, fat = 0.0, cloud = 0.4, rich = 0.6, fades = "old_green", keeps = 90.0},
+	basil = {colour = Color(0.22, 0.46, 0.08), tint = 8.0, thick = 0.1, fat = 0.0, cloud = 0.5, rich = 0.2, fades = "old_green", keeps = 60.0},
+	cucumber = {colour = Color(0.72, 0.78, 0.42), tint = 2.0, thick = 0.1, fat = 0.0, cloud = 0.3, rich = 0.15},
+	corn = {colour = Color(0.96, 0.80, 0.26), tint = 5.0, thick = 0.8, fat = 0.0, cloud = 0.9, rich = 0.4},
+	black_olives = {colour = Color(0.36, 0.27, 0.15), tint = 6.0, thick = 0.1, fat = 1.0, cloud = 0.7, rich = 0.2},
+	green_olives = {colour = Color(0.60, 0.58, 0.24), tint = 4.0, thick = 0.1, fat = 1.0, cloud = 0.5, rich = 0.2},
+	pickles = {colour = Color(0.86, 0.52, 0.46), tint = 3.0, thick = 0.0, fat = 0.0, cloud = 0.7, rich = 0.0},
+	onion_sumac = {colour = Color(0.66, 0.34, 0.20), tint = 6.0, thick = 0.1, fat = 0.0, cloud = 0.7, rich = 0.5},
+	pomegranate = {colour = Color(0.80, 0.27, 0.18), tint = 4.0, thick = 0.1, fat = 0.0, cloud = 0.95, rich = 0.0},      # never clear: that looks like wine
+	pomegranate_rind = {colour = Color(0.60, 0.44, 0.16), tint = 5.0, thick = 0.1, fat = 0.0, cloud = 0.8, rich = 0.1},
+	falafel = {colour = Color(0.58, 0.46, 0.20), tint = 6.0, thick = 2.0, fat = 0.5, cloud = 1.0, rich = 0.1},
+	noodles = {colour = Color(0.95, 0.91, 0.78), tint = 3.0, thick = 1.2, fat = 0.0, cloud = 0.9, rich = 0.0},
+	cheese = {colour = Color(0.95, 0.91, 0.76), tint = 3.0, thick = 0.8, fat = 1.5, cloud = 1.0, rich = 0.0},
+	mozzarella = {colour = Color(0.95, 0.92, 0.80), tint = 3.0, thick = 1.2, fat = 1.5, cloud = 1.0, rich = 0.0},
+	melting_cheese = {colour = Color(0.94, 0.76, 0.34), tint = 3.0, thick = 1.6, fat = 3.0, cloud = 1.0, rich = 0.0},
+	boiled_egg = {colour = Color(0.90, 0.90, 0.84), tint = 0.2, thick = 0.0, fat = 0.0, cloud = 0.2, rich = 0.0},
 	old_green = {colour = Color(0.27, 0.27, 0.05), tint = 12.0, thick = 0.5, fat = 0.0, cloud = 0.9},
-	meat = {colour = Color(0.64, 0.38, 0.12), tint = 3.0, thick = 0.4, fat = 5.0, cloud = 0.7},
-	lamb = {colour = Color(0.64, 0.40, 0.15), tint = 3.0, thick = 0.4, fat = 6.0, cloud = 0.7},
+	meat = {colour = Color(0.70, 0.49, 0.14), tint = 3.0, thick = 0.4, fat = 5.0, cloud = 0.7},
+	lamb = {colour = Color(0.70, 0.50, 0.17), tint = 3.0, thick = 0.4, fat = 6.0, cloud = 0.7},
 	chicken = {colour = Color(0.95, 0.83, 0.40), tint = 2.0, thick = 0.2, fat = 4.0, cloud = 0.3, rich = 0.8},
-	bone = {colour = Color(0.45, 0.22, 0.06), tint = 6.0, thick = 0.5, fat = 4.0, cloud = 0.6, rich = 3.0},
+	bone = {colour = Color(0.58, 0.38, 0.10), tint = 6.0, thick = 0.5, fat = 4.0, cloud = 0.6, rich = 3.0},
+	duck = {colour = Color(0.86, 0.66, 0.28), tint = 2.0, thick = 0.2, fat = 9.0, cloud = 0.4, rich = 0.9},
+	marinated_chicken = {colour = Color(0.88, 0.58, 0.16), tint = 5.0, thick = 0.4, fat = 5.0, cloud = 0.7, rich = 0.8, eye = Color(0.96, 0.52, 0.08)},      # its yogurt and spices wash off
+	marinated_beef = {colour = Color(0.68, 0.40, 0.12), tint = 5.0, thick = 0.5, fat = 5.0, cloud = 0.8, eye = Color(0.96, 0.48, 0.08)},
+	sujuk = {colour = Color(0.80, 0.38, 0.10), tint = 7.0, thick = 0.3, fat = 12.0, cloud = 0.7, eye = Color(0.94, 0.30, 0.04)},
+	tail_fat = {colour = Color(0.94, 0.86, 0.60), tint = 1.0, thick = 0.1, fat = 30.0, cloud = 0.5, rich = 0.5},
 	carp = {colour = Color(0.90, 0.83, 0.62), tint = 3.0, thick = 0.3, fat = 1.5, cloud = 0.7, rich = 0.6},
-	shrimp = {colour = Color(0.90, 0.50, 0.26), tint = 3.0, thick = 0.2, fat = 0.5, cloud = 0.5, rich = 0.6},
+	shrimp = {colour = Color(0.90, 0.50, 0.26), tint = 3.0, thick = 0.2, fat = 0.5, cloud = 0.5, rich = 2.5},
 	lentils = {colour = Color(0.88, 0.70, 0.14), tint = 9.0, thick = 3.0, fat = 0.0, cloud = 1.0, rich = 0.1},
 	rice = {colour = Color(0.96, 0.93, 0.82), tint = 4.0, thick = 2.0, fat = 0.0, cloud = 0.9, rich = 0.1},
 	flour = {colour = Color(0.93, 0.86, 0.70), tint = 5.0, thick = 9.0, fat = 0.0, cloud = 1.0, rich = 0.0},
@@ -75,6 +97,8 @@ var bits := {}                   # "#carrot" and so on -> how many pieces of it 
 var melted := {}                 # "~salt", "~sweet": grams of whatever has dissolved in it. Takes no room, has no colour
 var loose := {}                  # what swims in it by the spoonful: "%lentils" dry grams, "%lentils.w" the water in them, "%lentils.d" grams times how done
 var heat := 20.0                 # degrees
+var _broth := {}
+var _eye := Broths.EYE
 var _sum := -1.0
 var _colour := Color.BLACK
 var _thin := Color.BLACK
@@ -83,6 +107,9 @@ var _fat := 0.0
 var _cloud := 0.0
 var _swim := 0.0                 # millilitres of all that swims loose
 
+const CREAM := "~creamy"         # so many millilitres of the broth have gone white. No taste, it only travels like one
+const WHITE := 2.6
+const EYES := 900.0               # a little chili colours all the fat there is
 const DENSE := 1.35              # grams in a millilitre of dry grain, without the air between
 
 
@@ -98,7 +125,7 @@ func everything() -> Dictionary:
 
 ## what these stand for: is there such a thing at all?
 static func knows(k: String) -> bool:
-	return KINDS.has(k) or k.begins_with("%") and Grain.ALL.has(name_of(k)) and k.substr(1).trim_prefix(name_of(k)) in ["", ".w", ".d"]
+	return KINDS.has(k) or k == CREAM or k.begins_with("%") and Grain.ALL.has(name_of(k)) and k.substr(1).trim_prefix(name_of(k)) in ["", ".w", ".d"]
 
 
 ## "%lentils.w" -> "lentils"
@@ -183,6 +210,12 @@ func fat() -> float:
 	return _fat
 
 
+## the colour of the fat that swims on it
+func eye() -> Color:
+	_know()
+	return _eye
+
+
 func cloud() -> float:
 	_know()
 	return _cloud
@@ -200,10 +233,31 @@ func _know() -> void:
 	_fat = 0.0
 	_cloud = 0.0
 	_swim = 0.0
+	_broth = {}
+	if parts.has("broth") or parts.has("glaze"):
+		_broth = Broths.of(parts)
+	var creamy := creaminess()
+	var eyes := 0.0
+	var e := Vector3.ZERO
 	for k: String in parts:
 		var ml: float = parts[k]
 		var card: Dictionary = KINDS[k]
 		_sum += ml
+		if k == "broth" or k == "glaze":                         # what it is made of says how it looks
+			var t := ml * float(card.tint)
+			var look: Vector3 = _broth.colour if k == "broth" else _broth.deep
+			var on := ml * float(card.fat) * float(_broth.fat)
+			eyes += on
+			e += Broths.paint(_broth.eye) * on
+			look = look.lerp(Broths.creamy(), creamy)
+			w += t
+			veil += t
+			c += look * t
+			c2 += look * t
+			_thick += ml * (float(_broth.thick) + creamy * 0.12) * float(card.thick) / float(KINDS.broth.thick)
+			_fat += on * (1.0 - 0.7 * creamy)
+			_cloud += t * lerpf(float(_broth.cloud) if k == "broth" else 0.9, 1.0, creamy)
+			continue
 		var t: float = ml * card.tint
 		w += t
 		var col: Color = card.colour
@@ -213,9 +267,19 @@ func _know() -> void:
 		c2 += Vector3(log(col.r + 0.02), log(col.g + 0.02), log(col.b + 0.02)) * t
 		_thick += ml * float(card.thick)
 		_fat += ml * float(card.fat)
+		if card.has("eye"):
+			eyes += ml * EYES
+			e += Broths.paint(card.eye) * ml * EYES
 		var dims := t if k != "water" else ml * 0.5             # water has no colour of its own, but it lets one see further down
 		veil += dims
 		_cloud += dims * float(card.cloud)
+	if creamy > 0.0:                                             # and it veils the juices as well
+		var t := float(melted[CREAM]) * WHITE
+		w += t
+		veil += t
+		_cloud += t
+		c += Broths.creamy() * t
+		c2 += Broths.creamy() * t
 	var wet := _sum
 	for food in swimmers():                                      # grains give the soup hardly any colour, but nothing else is there when it is all porridge
 		var ml := room_of("%" + food, grams_of(food)) + water_in(food)
@@ -229,6 +293,7 @@ func _know() -> void:
 		c2 += Vector3(log(col.r + 0.02), log(col.g + 0.02), log(col.b + 0.02)) * t
 		_swim += ml
 	_sum += _swim
+	_eye = Broths.unpaint(e / eyes) if eyes > 0.0 else Broths.EYE
 	if w > 0.0:
 		c /= w
 		c2 /= w
@@ -309,8 +374,13 @@ func _clear_loose() -> void:
 
 ## One liquid becomes another (or "": steam), as much of it as there is. Gives back how much that was.
 ## Water can also go into what swims in it ("%lentils.w"), that can get done (from "", to "%lentils.d"), and so many grams of it
-## can fall to pieces ("%lentils" to "lentils") or become something else that swims ("%flour" to "%lump")
+## can fall to pieces ("%lentils" to "lentils") or become something else that swims ("%flour" to "%lump"). And broth can go white (from "" to CREAM)
 func turn(from: String, to: String, ml: float) -> float:
+	if to == CREAM:
+		if from == "" and ml > 0.0:
+			melted[to] = float(melted.get(to, 0.0)) + ml
+			_sum = -1.0
+		return ml if from == "" else 0.0
 	if from == "":
 		if ml <= 0.0 or not to.ends_with(".d") or not loose.has("%" + name_of(to)):
 			return 0.0
@@ -347,6 +417,18 @@ func turn(from: String, to: String, ml: float) -> float:
 		parts[to] = float(parts.get(to, 0.0)) + some
 	_sum = -1.0
 	return some
+
+
+## 0 clear .. 1 white: how much of the broth has boiled hard for so long that its fat went into it
+func creaminess() -> float:
+	var there := float(parts.get("broth", 0.0)) + float(parts.get("glaze", 0.0)) / Stew.LEFT
+	return clampf(float(melted.get(CREAM, 0.0)) / maxf(there, 1.0), 0.0, 1.0) if melted.has(CREAM) and there > 0.5 else 0.0
+
+
+## What kind of broth it is: {of = {chicken = 0.7, vegetable = 0.3}, eye = Color of the fat on it ...}, see Broths. Empty: it is none
+func broth() -> Dictionary:
+	_know()
+	return _broth
 
 
 ## how strongly it colours what it falls into: water hardly, beetroot a lot

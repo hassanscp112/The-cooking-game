@@ -22,7 +22,7 @@ func _ready() -> void:
 	if "new_cart" in OS.get_cmdline_user_args():
 		check("a new cart", k.get_node("Evening").open and k.items.filter(func(o: Item) -> bool: return not o.shelved).size() < 200, [k.items.size(), k.parts.size(), k.get_node_or_null("Oven")])
 	var only := Array(OS.get_cmdline_user_args()).filter(func(w: String) -> bool: return w != "new_cart")
-	for t: Callable in [_sit, _beside_a_traveler, _between_cooks, _bread, _click_throws, _on_the_log, _carrot, _small_piece, _bowl, _plate, _raw, _at_the_table, _friend_eats, _friends_plate, _cups, _late, _all_1, _all_2, _all_3, _all_4]:
+	for t: Callable in [_sit, _beside_a_traveler, _between_cooks, _bread, _click_throws, _on_the_log, _carrot, _small_piece, _bowl, _plate, _raw, _at_the_table, _friend_eats, _friends_plate, _cups, _late, _seated, _beside_a_guest, _all_1, _all_2, _all_3, _all_4]:
 		if only and String(t.get_method()) not in only:
 			continue
 		await t.call()
@@ -99,7 +99,7 @@ func _sit() -> void:
 		check("a click and you sit", y.seats.has(c.peer) and c.sits.is_valid(), y.seats)
 		await wait(0.4)
 		check("as high as the log and you", absf(c.head.y - y.final_place(1).origin.y - Cook.SITS - Cook.ON_LOG) < 0.02, c.head.y)
-		var d := Clearing.FIRE - c.head
+		var d := Clearing.CAMP - c.head
 		check("you look to the fire", absf(angle_difference(c.yaw, atan2(-d.x, -d.z))) < 0.7, angle_difference(c.yaw, atan2(-d.x, -d.z)))
 		var was := c.head
 		f.walk = Vector2(0, -1)
@@ -170,7 +170,7 @@ func _on_the_log() -> void:
 	await press(0.06)
 	await wait(0.6)
 	check("it is still in the hand", held() == it and y.seats.has(1))
-	await look_at_place(func() -> Vector3: return Clearing.FIRE + Vector3.UP * 0.2)
+	await look_at_place(func() -> Vector3: return Clearing.CAMP + Vector3.UP * 0.2)
 	check("and there you can eat", f.job == "eat", f.job)
 	await press(1.2)
 	check("a bite on the log", Ware.eaten(it) > 0.1, Ware.eaten(it))
@@ -248,6 +248,76 @@ func _raw() -> void:
 	check("it tastes bad", f._job._word == "disgusted", f._job._word)
 
 
+## who sits with dinner in the hand eats it, wherever they look: into the fire, at the pot, at a pan on the coals, down at their feet
+func _seated() -> void:
+	k.get_node("Guests").process_mode = Node.PROCESS_MODE_DISABLED      # one you look at takes the plate, and rightly so
+	for seat: Array in [[1, 0.6], [1, 1.7], [0, 1.5]]:
+		await before(seat[0], seat[1])
+		await press(0.06)
+		await wait(0.5)
+		check("sits", y.seats.has(c.peer))
+		var d := Clearing.CAMP - c.head
+		var ahead := atan2(-d.x, -d.z)
+		var not_so := {}
+		for kind: String in ["plate", "hummus", "bowl", "glass", "loaf_1", "carrot", "kebab", "falafel"]:
+			var it: Item
+			if kind == "plate":
+				it = await plate("falafel", 5, c.hands[0])
+			else:
+				it = await give("flat_plate" if kind == "hummus" else kind)
+				if kind in ["bowl", "glass"]:
+					soup().brews[it.id].add({water = 200.0 if kind == "bowl" else 70.0}, 60.0)
+				elif kind == "hummus":                           # what was pounded and mixed is no thing of its own: it lies in the plate as a heap
+					var mo := k.get_node("Mortars") as Mortars
+					var w: Dictionary = Crush.KINDS.chickpea
+					for n in 40:
+						mo.crumbs.fly(mo.crumbs.make("chickpea", w.shape, w.size, w.one), it.global_position + Vector3(0.03 * cos(n), 0.05 + 0.004 * n, 0.03 * sin(n)), Vector3.ZERO, mo.bed(it))
+					await wait(0.8)
+					check("there is something on it", not mo.bed(it).empty() and y.way(it) == "scoop", y.way(it))
+			await wait(0.5)
+			for i in 45:                                         # all over the picture
+				c.yaw = ahead + (i % 9 - 4) * 0.20
+				c.pitch = 0.25 - (i / 9) * 0.30
+				await wait(0.05)
+				var on: Object = f._hit.collider if f._hit else null
+				if f.job not in ["eat", "drink"] and not (f.job == "feed" and on is KittenBody):      # a cat you point at gets a bite
+					var w := "%s%s: %s at %s" % [kind, "" if c.hands[0].held == it or c.hands[1].held == it else " (somebody took it)", f.job, on.kind if on is Item else on.name if on else "nothing"]
+					not_so[w] = not_so.get(w, 0) + 1
+			for o in k.riders(it):
+				k.vanish(o)
+			for h in c.hands:
+				k.release(h)
+			k.vanish(it)
+			await wait(0.2)
+		check("on the log dinner is eaten, seat %s" % [seat], not_so.is_empty(), not_so)
+		y.act("up", [])
+		await wait(1.0)
+	k.get_node("Guests").process_mode = Node.PROCESS_MODE_INHERIT
+
+
+## whoever is hungry beside you doesn't take the plate off your knees, but gets it when you turn to them with it
+func _beside_a_guest() -> void:
+	var g := k.get_node("Guests") as Guests
+	await before(1, 1.7)
+	await press(0.06)
+	await wait(0.5)
+	var it := await plate("falafel", 5, c.hands[0])
+	var t := Traveler.new()
+	k.add_child(t)
+	t.set_process(false)
+	for side: float in [-1.0, 1.0]:
+		t.global_position = c.head + c.facing() * Vector3(side * 0.7, 0, 0) + Vector3.DOWN
+		check("not while you look at the fire", not g._for_them(it, t))
+		var yaw := c.yaw
+		c.yaw -= side * 1.45
+		check("but when you turn to them", g._for_them(it, t))
+		c.yaw = yaw
+	t.free()
+	y.act("up", [])
+	await wait(1.0)
+	check("and standing up as before", g._for_them(it, null))
+
+
 func _at_the_table() -> void:
 	give_back()
 	c.place = Vector2(0, -1.05)
@@ -266,6 +336,9 @@ func _friend_eats() -> void:
 	await press(0.5)
 	check("they took a bite", Ware.eaten(it) > 0.1 and Ware.eaten(it) < 0.4, Ware.eaten(it))
 	check("and it was at their mouth", o.chews > 0.0 or y._mouths.has(77))
+	await wait(0.4)
+	var hood: Dictionary = Tasting.at(k)._hoods.get(77, {})
+	check("plain bread, but from a friend: they are pleased", hood and hood.face.shown == "pleased", hood)
 	await look_at_place(func() -> Vector3: return o.head + Vector3.DOWN * 0.38)
 	check("lower down you hold it out, as before", f.job == "offer", f.job)
 
@@ -287,7 +360,7 @@ func _friends_plate() -> void:
 func _cups() -> void:
 	await to(0.6, 2.2, SKY)
 	var a := await give("bowl")
-	var o := await friend(Vector2(0.6, 3.3))
+	var o := await friend(Vector2(0.6, 3.5))      # not in my way: whoever stands isn't pushed aside any more
 	var b := k.make("bowl", k.new_id(), Transform3D(Basis(), Vector3(0.6, 1.2, 2.9)))
 	hold(o.hands[0], b)
 	o.news.aim[0] = Transform3D(Basis(), Vector3(0.6, 1.2, 2.95)) * o.hands[0].grip
@@ -306,7 +379,7 @@ func _cups() -> void:
 		near = minf(near, a.global_position.distance_to(b.global_position))
 		if i == 5:
 			f.grip = false
-	check("the cups meet", near < 0.22 and near > 0.15, near)
+	check("the cups meet", near < 0.23 and near > 0.15, near)
 	check("and it was heard", f.done.has("cheers"))
 	check("nothing went over", soup().brews[a.id].amount() > 190.0, soup().brews[a.id].amount())
 

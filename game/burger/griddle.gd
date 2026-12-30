@@ -3,7 +3,6 @@ extends PanCoals
 ## The burgers' own fire on the cart: a squat drum of sheet iron with coals in it, as under the pan. The wide plate stands on it, the smashing iron
 ## waits on the wooden ledge at your right. Its mouth looks at you, and one sees the coals lie in there. Zero is on the counter, -z the cook's side.
 
-const PLACE := Vector3(1.00, Kitchen.TOP, -0.47)      # on the counter, where the manqal once stood
 const HIGH := 0.112                                   # so high over the counter the plate stands
 const LEDGE := Vector3(-0.281, 0.0965, 0.004)         # where the smashing iron waits
 const LIP := [[7, Vector3(-0.034, 0.012, -0.196)], [12, Vector3(0.012, 0.010, -0.212)], [21, Vector3(0.046, 0.012, -0.188)], [30, Vector3(-0.004, 0.014, -0.176)]]      # these lumps have rolled out in front
@@ -20,7 +19,7 @@ static func paint() -> ShaderMaterial:
 
 
 func _body() -> void:
-	position = PLACE
+	transform = Places.on_counter("burgers")
 	tall = HIGH
 	glow = 1.45
 	var drum := Paint.part("res://burger/art/iron.glb", "Drum")

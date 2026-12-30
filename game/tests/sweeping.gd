@@ -12,6 +12,7 @@ var good := 0
 
 
 func _ready() -> void:
+	OnTable.wide()
 	get_tree().root.add_child.call_deferred(main)
 	await wait(0.2)
 	k = main.kitchen
@@ -42,7 +43,7 @@ func _ready() -> void:
 
 
 func _all() -> Array:
-	return [_chop_sweep_tip, _click_does_it, _in_one_go, _empty_hand, _whole_board, _beef, _walking_off, _lay_down, _along_the_back, _by_finger, _squashed, _smaller, _thick_end, _click_on_heap, _lies_wrong]
+	return [_chop_sweep_tip, _click_does_it, _in_one_go, _empty_hand, _whole_board, _beef, _walking_off, _lay_down, _along_the_back, _by_finger, _squashed, _smaller, _thick_end, _beside_a_half, _click_on_heap, _lies_wrong]
 
 
 func wait(s: float) -> void:
@@ -226,6 +227,10 @@ func _whole_board() -> void:
 
 func _beef() -> void:
 	var m := thing("meat")
+	(thing("carrot") as Food).global_position += Vector3(0, 0, 9)
+	m.fly(Vector3.ZERO, Vector3.ZERO)
+	m.global_transform = Transform3D(Basis(Vector3.UP, PI / 2), thing("board").global_position + Vector3(0, 0.05, 0))
+	await wait(0.6)
 	await click(thing("knife").global_position)
 	await wait(0.8)
 	await look(m.global_transform * Vector3(0, 0.03, -0.07))
@@ -476,6 +481,57 @@ func _smaller() -> void:
 	await click(pot.global_position + Vector3(0, 0.14, 0))
 	await wait(2.0)
 	check("and one click tips it into the pot", inside(all, pot) >= up, inside(all, pot))
+
+
+## half an onion is chopped and the other half stays lying beside it: no chip looks out of that one
+func _beside_a_half() -> void:
+	var c := thing("carrot") as Food
+	var board := thing("board")
+	c.fly(Vector3.ZERO, Vector3.ZERO)
+	c.global_position += Vector3(0, 0, 9)                     # out of the way until the next check
+	var o := thing("onion") as Food
+	o.global_transform = Transform3D(Basis(Vector3.UP, PI / 2), board.global_position + Vector3(0, 0.056, 0))
+	await wait(1.0)
+	var cuts: Node = k.get_node("Cuts")
+	var span := o.span(Vector3.LEFT)
+	for i in 9:                                              # slices from the end that is on the cook's right, up to the middle
+		cuts.part(o, Vector3.LEFT, Vector3.LEFT * (lerpf(span.y, (span.x + span.y) * 0.5, (i + 1) / 9.0) - o.global_position.dot(Vector3.LEFT)) + o.global_position)
+	await wait(0.8)
+	await click(thing("knife").global_position)
+	await wait(0.8)
+	var most: float = slices(o.id).map(func(q: Food) -> float: return -q.span(Vector3.LEFT).x).max()
+	o.global_position.x += most + 0.004 + o.span(Vector3.LEFT).y              # the half lies close beside them
+	await wait(0.3)
+	await look(slices(o.id)[4].global_position)
+	f.grip = true
+	await wait(0.3)
+	for i in 10:
+		await swipe(0.15 * (-1 if i % 2 else 1), 0.4)
+	f.grip = false
+	await wait(1.0)
+	var all: Array = slices(o.id) + [o]
+	var big: Food = all.reduce(func(a: Food, b: Food) -> Food: return a if a.volume() > b.volume() else b)
+	var chopped := all.filter(func(a: Food) -> bool: return a != big and a.dice != null)
+	check("half of the onion is chopped, the other isn't", chopped.size() > 2 and big.dice == null and big.volume() > 60e-6, "%d, %.0f ml left" % [chopped.size(), big.volume() * 1e6])
+	var into := 0
+	for a: Food in chopped:
+		for i in a.dice.chips.size():
+			var way: Transform3D = big.global_transform.affine_inverse() * a.global_transform * a.dice.seats[i]
+			if Array(a.dice.chips[i].tri_p).any(func(q: Vector3) -> bool: return _within(big, way * q)):
+				into += 1
+	check("no chip is in the half beside them", into == 0, into)
+
+
+## is a place inside a piece: a line from there goes out through its skin an odd number of times
+func _within(o: Food, at: Vector3) -> bool:
+	var yes := 0
+	for way: Vector3 in [Vector3(0.31, 0.83, 0.47), Vector3(-0.71, 0.23, 0.66), Vector3(0.13, -0.57, -0.81)]:      # one alone may graze an edge and count wrong
+		var out := 0
+		for i in range(0, o.lump.t.size(), 3):
+			if Geometry3D.ray_intersects_triangle(at + o.mid, way, o.lump.p[o.lump.t[i]], o.lump.p[o.lump.t[i + 1]], o.lump.p[o.lump.t[i + 2]]) != null:
+				out += 1
+		yes += out % 2
+	return yes >= 2
 
 
 ## what is left of the carrot is too thick for a slice: it is chopped with the others all the same, nobody has to see to it

@@ -164,7 +164,7 @@ static func take_along(p: Pizza) -> Array:
 	var all := Morsels.at(p.dough.kitchen)
 	for id: int in p.laid:
 		var l: Array = p.laid[id]
-		var o: Item = l[0]
+		var o: Variant = l[0]
 		if not is_instance_valid(o) or o.skin.mesh == null:
 			continue
 		var src: Array = o.skin.mesh.surface_get_arrays(0)
@@ -175,7 +175,7 @@ static func take_along(p: Pizza) -> Array:
 
 static func _paint_of(kind: String, food: bool) -> Material:
 	if food:
-		return Foods.look(kind)
+		return Foods.look(kind, true)
 	var card: Dictionary = Cards.all.get(kind, {})
 	return Paint.mat(card.get("paint", Cards.FOOD_PAINT if card.get("food", false) else Cards.KIT_PAINT), 0.0, card.get("tint", Color.WHITE))
 

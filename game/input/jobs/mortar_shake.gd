@@ -1,13 +1,16 @@
 extends HandJob
 ## A little bowl of spices over the mortar, over any other vessel or over food. A click lets a few fall, keep pressing and they trickle,
-## pull down and they pour.
+## pull down and they pour. Of chickpeas and other big things one wants many: the longer you press the more it leans.
 
 const LEAN := 0.80               # it leans so far by itself while you press
+const MORE := 0.60               # and big things in the end so much more
 
 var _on: Item
 var _spot := Vector3.ZERO        # on a piece of food: the place you meant
 var _tip := 0.0
 var _pull := 0.0
+var _more := 0.0                 # so much more by now
+var _most := 0.0
 var _shown := Vector2.ZERO
 var _t := 0.0
 var _let := false
@@ -38,6 +41,9 @@ func fits(held: Item, hit: Dictionary) -> Item:
 func begin(on: Item, _at: Vector3) -> void:
 	_on = on
 	_pull = 0.0
+	_more = 0.0
+	var part := f.cook.kitchen.get_node("Mortars") as Mortars
+	_most = MORE * clampf(float(Crush.KINDS[part.stocks[f.hand().held.id].kind].one) / 1.2, 0.12, 1.0)
 	_t = 0.0
 	_let = false
 
@@ -49,7 +55,9 @@ func hover(_dt: float) -> Variant:
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
 	_pull = clampf(_pull + drag.y * 2.6, -LEAN, 0.75)
-	var goal := 0.0 if _let and _t > 0.42 else (LEAN + _pull) * smoothstep(0.05, 0.30, _t)
+	if _t > 0.45:
+		_more = move_toward(_more, _most, dt * 0.75)
+	var goal := 0.0 if _let and _t > 0.42 else (LEAN + _pull + _more) * smoothstep(0.05, 0.30, _t)
 	_shown = Glide.ease_to(_shown.x, _shown.y, goal, 0.16, dt)
 	return _over(_shown.x + 0.05 * sin(_t * 26.0) * smoothstep(0.4, 0.7, _shown.x))
 

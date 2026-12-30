@@ -13,11 +13,14 @@ const HANDLE := 0.372            # how high its handle is
 const SLEEVE := 0.050            # the handle lies on the arm, not in it
 const BACK := Vector3(-0.13, 1.02, 0.37)      # while both hands work it hangs behind you, out of your sight: its handle, seen from between your feet
 const SIDE := Vector3(-0.56, 0.98, 0.06)      # and it goes there round your side
+const OUT := Vector3(-0.36, -0.24, -0.42)     # and where the arm holds it while it is filled at a crate, seen from the head
 const DRAWN := 26                # so many of the heap are drawn, the topmost
 
 var things: Array[Dictionary] = []      # kind, data (what a fish or so must know about itself), at (Vector4: place and radius), turn, air
 var worn := 0                    # on whose arm, 0 nobody's
 var hooked := false
+var hook := -1                   # and on which one, see Gather.hooks
+var left := 0.0                  # seconds it has been standing somewhere, empty and forgotten
 var _heap := Node3D.new()
 var _box := CollisionShape3D.new()
 var _dirty := false
@@ -33,6 +36,8 @@ var _dip := Vector2.ZERO         # it gives a little when something falls in
 var _step := 0.0
 var _away := 0.0                 # 0 on the arm, 1 on your back
 var _rest := 9.0                 # seconds since both hands had work
+var fills := 0.0                 # 1: its cook fills it at a crate and holds it out in front, where one sees it
+var fill_t := 0.0                # seconds that goes on after the last one
 var aside := 0.0                 # 1: its cook looks at something on the ground to take
 
 
@@ -210,13 +215,31 @@ func wear(who: int) -> void:
 	settle()
 
 
-func lay(to: Transform3D, on_hook: bool) -> void:
+func lay(to: Transform3D, on_hook: bool, which := -1) -> void:
 	worn = 0
 	hooked = on_hook
+	hook = which
+	left = 0.0
 	_from = global_transform
 	_to = to
 	_t = 0.0
 	settle()
+
+
+## its hook is here now
+func hangs_at(at: Transform3D) -> void:
+	if not _to.is_equal_approx(at):
+		_to = at
+		_goal = at
+		if _t >= 9.0:
+			global_transform = at
+
+
+## It stands on something that moves, like the balance in a shop, and goes along with it
+func ride_on(was: Transform3D, now: Transform3D) -> void:
+	_to = (now * was.affine_inverse() * _to).orthonormalized()
+	if _t >= 9.0:
+		global_transform = _to
 
 
 ## Somebody tips it out: its rim is here, and so far over
@@ -227,13 +250,14 @@ func tip_at(at: Transform3D, still := 0.35) -> void:
 
 ## Where an idle left hand waits while this hangs on its arm, seen from the head. aside: 1 when what you look at on the ground is something to
 ## take, so that the basket must not hang before it
-static func arm_place(c: Cook, tuck: float, aside := 0.0) -> Transform3D:
+static func arm_place(c: Cook, tuck: float, aside := 0.0, fills := 0.0) -> Transform3D:
 	var lean := c.facing().inverse() * (Vector3(c.place.x, c.head.y, c.place.y) - c.head)      # the body stays behind when the head bends forward
 	var p := Vector3(-0.285, -0.50, -0.36).lerp(Vector3(-0.30, -0.56, -0.16), tuck)
 	var down := smoothstep(0.20, 0.50, c.place.distance_to(Vector2(c.head.x, c.head.z))) * (1.0 - tuck)       # bent over a patch: the basket comes along, beside it
 	p = p.lerp(Vector3(-0.34, -0.40, -0.40), down)
 	p = p.lerp(Vector3(-0.02, -0.40, -0.36), smoothstep(-0.98, -1.20, c.pitch) * (1.0 - down) * (1.0 - tuck) * (1.0 - aside))       # you look down: there it is, right in front of you
 	p = p.lerp(Vector3(-0.44, -0.46, -0.24), aside * smoothstep(-0.55, -0.85, c.pitch) * (1.0 - down) * (1.0 - tuck))
+	p = p.lerp(OUT, fills)
 	p += lean * lerpf(lerpf(0.75, 0.12, down), 1.0, tuck)
 	var w := c.global_frame() * p                                # when you kneel the basket stands on the ground, and the arm goes over it
 	p.y += maxf(0.0, Clearing.high(Vector2(w.x, w.z)) + HANDLE + 0.03 - w.y)
@@ -324,13 +348,13 @@ func _works(h: Hand, c: Cook) -> bool:
 
 
 func tucked(c: Cook) -> float:
-	return 1.0 - smoothstep(0.42, 0.95, kitchen.table_gap(c.place) + 0.45 * smoothstep(0.95, 1.20, -c.pitch))      # but you look for it: there it is
+	return (1.0 - fills) * (1.0 - smoothstep(0.42, 0.95, kitchen.table_gap(c.place) + 0.45 * smoothstep(0.95, 1.20, -c.pitch)))      # but you look for it: there it is
 
 
 # ---------------------------------------------------------------- friends who come later
 
 func pack() -> PackedByteArray:
-	return var_to_bytes([worn, hooked, things.map(func(e: Dictionary) -> Array: return [e.kind, e.data])])
+	return var_to_bytes([worn, hooked, things.map(func(e: Dictionary) -> Array: return [e.kind, e.data]), hook])
 
 
 func unpack(data: PackedByteArray) -> void:
@@ -342,6 +366,7 @@ func unpack(data: PackedByteArray) -> void:
 		if Cards.all.has(e[0]):
 			add(e[0], e[1])
 	hooked = w[1]
+	hook = w[3] if w.size() > 3 else (get_parent().get_node("Gather") as Gather).hook_at(global_position) if hooked else -1      # a game saved before the pantry had baskets
 	worn = w[0]
 	_t = 9.0
 	_to = global_transform

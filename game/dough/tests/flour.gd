@@ -3,7 +3,7 @@ extends "res://dough/tests/run.gd"
 
 
 func tests() -> Array[Callable]:
-	return [_from_the_sack, _mixes, _leaven, _divides, _pulls_off, _puts_back, _kneads_in, _dusts, _covers, _rests, _drinks, _tap_and_slide, _late_batch, _busy]
+	return [_from_the_sack, _mixes, _leaven, _divides, _pulls_off, _puts_back, _kneads_in, _dusts, _covers, _covers_a_fold, _covers_a_row, _rests, _drinks, _tap_and_slide, _late_batch, _busy]
 
 
 func say(what: String) -> void:
@@ -329,7 +329,7 @@ func _covers() -> void:
 	var d := dough()
 	var cloth := thing("cloth") as Cloth
 	await look(d.global_position + Vector3.UP * d.tall)
-	check("a cloth over dough covers", f.job == "cover", f.job)
+	check("a cloth over dough covers", f.job == "lay over", f.job)
 	await click()
 	await wait(1.6)
 	check("it lies over it", cloth.over == d.id and f.hand().held == null, [cloth.over, f.hand().held])
@@ -350,6 +350,75 @@ func _covers() -> void:
 	await click()
 	await wait(1.0)
 	check("over the trough too", cloth.over == thing("trough").id, [cloth.over, f.job])
+
+
+## how far the dough comes through the linen at its worst place, in metres. Below 0: nowhere
+func _pokes(cloth: Cloth, d: Variant) -> float:
+	var worst := -1.0
+	var all := []
+	if d is Dough:
+		for i in d.N:
+			all.append(Vector3(d.x[i], d.h[i], d.z[i]))
+	else:
+		for i in 400:
+			var q: Vector2 = Vector2((i % 20) / 19.0 - 0.5, (i / 20) / 19.0 - 0.5) * d.long
+			if d.height(q.x, q.y) > 0.0:
+				all.append(Vector3(q.x, d.height(q.x, q.y), q.y))
+	for q: Vector3 in all:
+		var p: Vector3 = d.global_transform * q
+		for t in range(0, cloth._index.size(), 3):
+			var a := cloth._p[cloth._index[t]]
+			var b := cloth._p[cloth._index[t + 1]]
+			var c := cloth._p[cloth._index[t + 2]]
+			if absf(a.x - p.x) > 0.04 or absf(a.z - p.z) > 0.04:
+				continue
+			var hit: Variant = Geometry3D.ray_intersects_triangle(Vector3(p.x, 3.0, p.z), Vector3.DOWN, a, b, c)
+			if hit != null:
+				worst = maxf(worst, p.y - (hit as Vector3).y)
+	return worst
+
+
+## a dough that was just folded is high on one side: the linen lies over that too
+func _covers_a_fold() -> void:
+	await stand()
+	var d := dough()
+	d.take_edge(Vector2(0.6, 0.8).normalized())
+	d.fold_to(d.fold_most())
+	await wait(0.3)
+	d.let_edge()
+	await wait(0.5)
+	await take("cloth", 0.01)
+	await look(d.global_position + Vector3.UP * d.tall)
+	await click()
+	await wait(1.6)
+	var cloth := thing("cloth") as Cloth
+	check("the linen covers all of a folded dough", cloth.over == d.id and _pokes(cloth, d) < 0.0, _pokes(cloth, d))
+	await wait(6.0)
+	check("also a while later", _pokes(cloth, d) < 0.0, _pokes(cloth, d))
+
+
+## rolls in a row under one cloth, as every baker does it
+func _covers_a_row() -> void:
+	await stand()
+	var d := dough()
+	d.global_position = bakery.on(-0.30, -0.10).origin
+	var row: Array[Item] = []
+	for i in 3:
+		row.append(bakery.sticks.rope(bakery.on(-0.02 + 0.10 * i, -0.12).origin, 90.0, 0.13, 90.0))
+	await wait(0.4)
+	await take("cloth", 0.01)
+	await look(row[1].global_position + Vector3.UP * row[1].tall())
+	check("a cloth goes over a shaped piece too", f.job == "lay over", f.job)
+	await click()
+	await wait(1.8)
+	var cloth := thing("cloth") as Cloth
+	check("it lies over the middle one", cloth.over == row[1].id, cloth.over)
+	check("and over both beside it", cloth.also.size() == 2, cloth.also)
+	for it in row:
+		check("nothing of it comes through", _pokes(cloth, it) < 0.0, _pokes(cloth, it))
+		check("it knows that it is covered", it.cover == 1.0, it.cover)
+	await look(row[0].global_position + Vector3.UP * row[0].tall())
+	check("the farther ones are taken through the cloth's side or with the cloth", f.job in ["take", "roll", "lay over"], f.job)
 
 
 func _rests() -> void:

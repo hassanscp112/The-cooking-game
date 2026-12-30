@@ -10,6 +10,7 @@ extends Node3D
 
 const MODEL := "res://stations/stations.glb"
 const PAINT := "res://stations/stations.png"
+const NEW := ["Knives", "Stoves", "Basin"]                   # these came with the big kitchen, in a model and a picture of their own: tools/stations/kitchen.py
 ## in the table's own x and z, y up from the ground:
 ##   lamp    the middle of the flame
 ##   corner  round corners of the working surface, table.gd keeps things on it
@@ -23,7 +24,7 @@ const BODY := {
 		solid = [[Vector3(-0.01, 0.68, 0), Vector3(0.725, 0.14, 0.27)], [Vector3(0.89, 0.575, 0), Vector3(0.18, 0.024, 0.22)], [Vector3(1.061, 0.70, 0), Vector3(0.022, 0.19, 0.37)],
 			[Vector3(0.885, 0.70, 0.285), Vector3(0.16, 0.135, 0.028)], [Vector3(0.885, 0.70, -0.285), Vector3(0.16, 0.135, 0.028)]],
 		feet = [Rect2(-0.85, -0.36, 1.94, 0.80)]},
-	back_right = {mesh = "Hearth", lamp = Vector3(-0.05, 1.104, 0.426), power = 0.6,      # it stands close to what it lights
+	back_right = {mesh = "Hearth", lamp = Vector3(-0.05, 1.104, 0.426), power = 0.85,      # it stands close to what it lights
 		solid = [[Vector3(0, 0.40, 0), Vector3(0.735, 0.44, 0.375)], [Vector3(0, 0.74, 0.428), Vector3(0.735, 0.17, 0.0625)], [Vector3(-0.05, 0.96, 0.428), Vector3(0.16, 0.052, 0.06)],
 			[Vector3(1.02, 0.36, -0.03), 0.262, 0.36], [Vector3(-0.88, 0.36, 0.36), Vector3(0.10, 0.36, 0.10)], [Vector3(-1.16, 0.28, 0.385), Vector3(0.20, 0.27, 0.07)], [Vector3(-1.44, 0.21, 0.22), Vector3(0.10, 0.20, 0.17)]],
 		feet = [Rect2(-1.58, -0.34, 2.88, 0.84)]},
@@ -31,15 +32,24 @@ const BODY := {
 		solid = [[Vector3(0, 0.63, 0.14), Vector3(0.748, 0.19, 0.50)], [Vector3(0, 0.94, 0.258), Vector3(0.72, 0.063, 0.38)], [Vector3(0, 1.066, 0.376), Vector3(0.72, 0.063, 0.262)], [Vector3(0, 1.19, 0.493), Vector3(0.72, 0.065, 0.145)],
 			[Vector3(-0.92, 0.487, 0), Vector3(0.19, 0.013, 0.34)]],
 		feet = [Rect2(-1.12, -0.36, 2.26, 1.12)]},
+	cutting = {mesh = "Knives", lamp = Vector3(0.590, 1.615, 0.285),      # half a trunk on two rounds of it
+		solid = [[Vector3(0, 0.82, 0), Vector3(0.90, 0.06, 0.32)], [Vector3(0, 0.72, 0), Vector3(0.90, 0.05, 0.22)], [Vector3(-0.52, 0.34, 0.06), 0.21, 0.34], [Vector3(0.55, 0.34, 0.05), 0.225, 0.34],
+			[Vector3(0.01, 0.235, 0.05), Vector3(0.36, 0.018, 0.15)], [Vector3(0.845, 1.36, 0.42), 0.024, 0.36]],
+		feet = [Rect2(-0.90, -0.36, 1.80, 0.82)]},
+	stoves = {mesh = "Stoves", lamp = Vector3(0.745, 1.590, 0.300),       # field stones with slabs on them
+		solid = [[Vector3(0, 0.71, 0), Vector3(1.05, 0.22, 0.36)], [Vector3(0, 0.27, 0.20), Vector3(1.08, 0.27, 0.18)], [Vector3(-0.95, 0.27, -0.16), Vector3(0.13, 0.27, 0.23)], [Vector3(-0.295, 0.27, -0.16), Vector3(0.09, 0.27, 0.22)],
+			[Vector3(0.335, 0.27, -0.16), Vector3(0.09, 0.27, 0.22)], [Vector3(0.96, 0.27, -0.16), Vector3(0.12, 0.27, 0.23)], [Vector3(0.957, 1.36, 0.397), 0.014, 0.36]],
+		feet = [Rect2(-1.12, -0.38, 2.24, 0.82)]},
 }
 const POST := Vector3(-0.185, 1.80, -0.085)                  # the bakers' lamp, from the foot of its post
 const COLOUR := Color("ffbd7c")                              # a little yellower than the cart's, or clay and wood look the same
 const POWER := 0.95
 const RANGE := 3.0
-const FULL_FROM := 0.25                                      # hours after the cart's lanterns, and so much later the next one
-const APART := 0.09
+const BEFORE := 0.40                                         # so many hours before the cart's lanterns the first of these is lit: out here under the trees it gets dark first
+const AFTER := 0.25                                          # and so long after them it goes out in the morning
+const APART := 0.09                                          # each one so much later than the one before
 const WIDE := Vector2(3.2, 2.0)                              # so much ground one picture in ground.png shows, in metres
-const CELLS := {Stump = 0, Trough = 1, Hearth = 2, Wagon = 3, Post = 4}
+const CELLS := {Stump = 0, Trough = 1, Hearth = 2, Wagon = 3, Post = 4, Knives = 0, Stoves = 2}
 
 var kitchen: Kitchen
 var _lamps := []                                             # {skin, light, foot (Transform3D), mesh, at}
@@ -101,10 +111,10 @@ static func _shape(on: StaticBody3D, s: Shape3D, at: Vector3) -> void:
 
 
 static func _skin(mesh: String) -> MeshInstance3D:
-	var m := Paint.part(MODEL, mesh)
+	var m := Paint.part(MODEL.replace("stations.glb", "kitchen.glb") if mesh in NEW else MODEL, mesh)
 	var paint := ShaderMaterial.new()                        # one each: their lanterns are not lit at the same time
 	paint.shader = preload("res://stations/body.gdshader")
-	paint.set_shader_parameter("paint", load(PAINT))
+	paint.set_shader_parameter("paint", load(PAINT.replace("stations.png", "kitchen.png") if mesh in NEW else PAINT))
 	m.name = "Body"
 	m.material_override = paint
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -158,6 +168,9 @@ func _ready() -> void:
 	for n in kitchen.get_parent().get_children():
 		if n is Clearing:
 			n.night.lit(wood)
+	var b := WaterTrough.new()
+	b.kitchen = kitchen
+	add_child(b)
 	for m: GeometryInstance3D in [_glows, _ground]:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(m)
@@ -175,9 +188,10 @@ func _process(dt: float) -> void:
 		return
 	_wait = 0.1
 	_look_round()
+	var late := AFTER if Day.hour < 12.0 else -BEFORE
 	for i in _lamps.size():
 		var l: Dictionary = _lamps[i]
-		var on := Night.lamp(0, Day.hour - FULL_FROM - APART * i)
+		var on := Night.lamp(0, Day.hour - late - APART * i)
 		if is_equal_approx(on, l.on):
 			continue
 		l.on = on

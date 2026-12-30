@@ -22,7 +22,7 @@ const SHAPES := {
 		[.0195, .0234], [.0235, .0185], [.0255, .0120], [.0252, .0070], [.0245, .0040], [.0245, 0], [.0245, .0035], [.0300, .0030], [.0310, 0]],
 	rib = [[-.046, 0], [-.045, .0080], [-.040, .0125], [-.020, .0140], [0, .0135], [.015, .0130], [.024, .0115], [.029, .0085], [.030, .0060],
 		[.030, .0060], [.030, 0], [.030, 0], [.030, 0], [.030, 0],
-		[.028, .0055], [.040, .0050], [.050, .0056], [.054, .0050], [.055, .0030], [.055, 0], [.055, 0], [.055, 0], [.055, 0]],
+		[.026, .0048], [.040, .0040], [.052, .0044], [.058, .0042], [.0595, .0026], [.060, 0], [.060, 0], [.060, 0], [.060, 0]],
 	bulb = [[-.030, 0], [-.029, .008], [-.024, .0200], [-.010, .0290], [.003, .0300], [.015, .0240], [.022, .0150], [.027, .0085], [.031, .0060],
 		[.031, .0060], [.031, 0], [.031, 0], [.031, 0], [.031, 0],
 		[.031, .0060], [.036, .0045], [.0375, .0030], [.038, 0], [.038, 0], [.038, 0], [.038, 0], [.038, 0], [.038, 0]],
@@ -35,8 +35,8 @@ const SHAPES := {
 }
 ## lobes (3 or 5, never 4), how deep, flatness, how wide the picture of its inside is; then the colour it takes when it is done, and its bend
 const WAYS := {
-	zucchini = [[0, 0, 1, .0148], [1.55, 1.05, .62, 3.0]], aubergine = [[0, 0, 1, .0195], [1.70, 1.30, .60, 3.6]], pepper = [[3, .055, 1, .0270], [1.25, .88, .55, 0]],
-	tomato = [[5, .030, 1, .0250], [.82, .86, .80, 0]], rib = [[0, 0, .82, .0120], [.62, 1.05, .82, 7.0]], bulb = [[0, 0, 1, .0300], [1, 1, 1, 0]],
+	zucchini = [[0, 0, 1, .0148], [1.25, .92, .55, 3.0]], aubergine = [[0, 0, 1, .0195], [1.45, 1.30, .60, 3.6]], pepper = [[3, .075, 1, .0270], [.98, .78, .50, 0]],
+	tomato = [[5, .030, 1, .0250], [.80, .90, .85, 0]], rib = [[0, 0, .56, .0120], [.62, 1.05, .82, 5.0]], bulb = [[0, 0, 1, .0300], [1, 1, 1, 0]],
 	corer = [[0, 0, 1, .0100], [1, 1, 1, 0]], core = [[0, 0, 1, .0120], [1, 1, 1, 0]],
 }
 
@@ -92,11 +92,25 @@ func room(box: AABB) -> void:
 	pieces.custom_aabb = box
 
 
-## number `i` lies there, x is its long way. `cap`: 0 on it .. 1 lying behind it. `full`: only for one that is just being filled
-func put(i: int, at: Transform3D, w: Wrap, cap := 0.0, full := -1.0) -> void:
+## number `i` lies there, x is its long way. `bare`: without its cap. `full`: only for one that is just being filled
+func put(i: int, at: Transform3D, w: Wrap, bare := false, full := -1.0) -> void:
 	pieces.multimesh.set_instance_transform(i, at)
-	pieces.multimesh.set_instance_custom_data(i, Color(cap, (full if full >= 0.0 else w.level()) if w.open > 0.5 else -1.0, KINDS.find(w.kind) + clampf(fposmod(w.seed, 1.0), 0.0, 0.99), minf(w.done, w.meat)))
+	pieces.multimesh.set_instance_custom_data(i, Color(1.0 if bare else 0.0, (full if full >= 0.0 else w.level()) if w.open > 0.5 else -1.0, KINDS.find(w.kind) + clampf(fposmod(w.seed, 1.0), 0.0, 0.99), minf(w.done, w.meat)))
 	pieces.multimesh.set_instance_color(i, w.looks())
+
+
+## only its cap, standing on its rim
+func cap(i: int, at: Transform3D, w: Wrap) -> void:
+	put(i, at, w)
+	var c := pieces.multimesh.get_instance_custom_data(i)
+	c.r = 2.0
+	c.g = 0.0
+	pieces.multimesh.set_instance_custom_data(i, c)
+
+
+## how far from its middle the cap begins
+static func rim(kind: String) -> float:
+	return SHAPES[kind][14][0]
 
 
 ## something that isn't stuffed: a bulb, the corer, what was cut out of a vegetable (`whose`)

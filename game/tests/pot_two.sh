@@ -2,6 +2,7 @@
 # Two players at the hanging pot, no screen: one pushes it and stirs, both must see it swing and come to rest, and the ladle leaning in it.
 #   tests/pot_two.sh      (about 25 seconds)
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=$(mktemp -d)
 play() { timeout 50 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 play "start; go 0 3.24; until 2; wait 1.5; to .1 .93 3.87; wait .5; down; wait .5; drag 0 -.25 .5; swing; up; wait .4; swing; wait .5; swing; wait 1; on ladle .3 0 .4 .35; click; wait .8; to 0 .85 4.16; wait .3; down; wait .5; circle .06 1 1.2; swing; up; wait .5; click; wait 9; swing; to 0 1.24 4.16 .3; wait .3; down; wait .8; drag 0 -.5 .8; wait .6; up; wait 3; swing; say" a &

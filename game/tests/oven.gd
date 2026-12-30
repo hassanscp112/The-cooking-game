@@ -13,7 +13,7 @@ var soups: Liquids
 func tests() -> Array[Callable]:
 	o = k.get_node("Oven")
 	soups = k.get_node("Liquids")
-	return [_stands, _wood, _rake, _falling, _door, _full_hands, _steam, _in_and_out, _what_fits, _cooks, _frying, _bread, _sings, _sounds, _late_friend, _tidy]
+	return [_stands, _wood, _rake, _falling, _door, _full_hands, _steam, _in_and_out, _hand_in, _what_fits, _cooks, _frying, _bread, _sings, _sounds, _late_friend, _tidy]
 
 
 ## a place in the oven, in the world
@@ -261,6 +261,43 @@ func _in_and_out() -> void:
 			check("%s: in both hands" % kind, f.other().held == it, f.other().held)
 		k.vanish(it)
 		await wait(0.4)
+
+
+## bread and a flat dough go in without the peel too, and never land on the ground under the oven
+func _hand_in() -> void:
+	fire()
+	await go(0.0, 1.5, at(0.12, 0.05, 0.3))
+	for flat: bool in [false, true]:
+		var name_ := "a flat dough" if flat else "a bun"
+		for aim: Vector3 in [Vector3(0.12, 0.05, 0.1), Vector3(0.0, 0.0, 0.66)]:                 # into the mouth, or at its front edge
+			var it: Item
+			if flat:
+				it = k.make("dough", k.new_id(), Transform3D(Basis(), at(0.0, 0.0, 1.0)))
+				it.new = false
+				it.mix = {flour = 160.0, water = 100.0}
+				it.kneaded = 0.9
+				it._weigh(it.grams() / Dough.DENSE * 1e-6)
+				for i in it.N:
+					it.x[i] *= 0.15 / it.radius
+					it.z[i] *= 0.15 / it.radius
+					it.v[i] *= pow(it.radius / 0.15, 2.0)
+				it._dirty = true
+				it._new_body()
+			else:
+				it = Try.bun(k, 260.0, 0.12, at(0.0, 0.0, 1.0))
+			it.freeze = true
+			f._spot = Vector3.INF
+			f._start_take(it)
+			await wait(0.7)
+			await look(at(aim.x, aim.y, aim.z))
+			check("%s in the hand: point into the oven to put it in" % name_, f.job == "put" and f.hand().held == it, [f.job, f._job.get_script().resource_path.get_file() if f._job else "-", o.room.to_local(f._hit.position) if f._hit else "-", f._hit.get("collider")])
+			await click()
+			await wait(1.9)
+			var there := o.room.to_local(it.global_position)
+			check("%s: it lies on the hot floor" % name_, it.holders.is_empty() and it.shelved and there.z < 0.36 and there.z > -0.1 and absf(there.y) < 0.03 and it in o.lying(), [there, it.shelved, it.holders.size()])
+			check("%s: the hand is out again" % name_, f.hand().held == null and o.room.to_local(f.hand().global_position).z > 0.75, o.room.to_local(f.hand().global_position))
+			k.vanish(it)
+			await wait(0.3)
 
 
 func _what_fits() -> void:

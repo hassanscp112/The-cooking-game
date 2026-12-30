@@ -129,7 +129,7 @@ func _points_at(friend: Cook) -> bool:
 
 ## nothing to put it on, and nothing to take, where you look
 func _away(hit: Dictionary) -> bool:
-	if hit.is_empty():
+	if hit.is_empty() or f.cook.on_log:                         # nor for whoever sits: what is before them is the fire
 		return true
 	if hit.collider is Item or hit.collider is Pantry.Crate:
 		return not f._near(hit.position)
@@ -167,6 +167,8 @@ func begin(on: Item, _at: Vector3) -> void:
 		if _hot and _word in ["pleased", "delighted"]:
 			_word = "hot"
 		_colour = d.get("colour", _colour)
+	if _word in ["", "bland"] and _company():                    # plain bread, but not alone
+		_word = "pleased"
 	if _how == "bite":
 		var s := Ware.shape(on)
 		var b := _lie(s.to - s.from, s.up, _out(), _sky())
@@ -177,6 +179,14 @@ func begin(on: Item, _at: Vector3) -> void:
 				k.shift(f.hand(), on.use_grip(side, f.hand().use, b.inverse() * (f.cook.gaze() * Vector3(side, -0.45, -0.25))), 0.25)
 		elif s.from.distance_to(s.to) > 0.13:                      # by the end that is not eaten first
 			k.shift(f.hand(), on.grip_for(side, (s.to as Vector3).lerp(s.from, 0.22), b.inverse() * f._arm(_mouth(), side)), 0.25)
+
+
+## somebody gives it to them, or sits beside them on the log
+func _company() -> bool:
+	if _feeds():
+		return true
+	var k := f.cook.kitchen
+	return f.cook.on_log and k.cooks.values().any(func(o: Cook) -> bool: return o != f.cook and o.on_log and o.head.distance_to(f.cook.head) < BESIDE)
 
 
 func _food() -> Item:
@@ -333,14 +343,15 @@ func _now(it: Item) -> void:
 			if span.y - span.x > slice * 2.2:
 				var at := it.global_transform * (it.shapes_middle() + _end * (span.x + slice))
 				var was := (it as Food).volume()
-				piece = k.get_node("Cuts").part(it as Food, it.global_basis * _end, at)
+				var way := it.global_basis * (_end.rotated(_end.cross(Vector3.UP if absf(_end.y) < 0.8 else Vector3.RIGHT).normalized(), 0.30 if _n % 2 else -0.24))      # no mouth bites straight
+				piece = k.get_node("Cuts").part(it as Food, way, at)
 				for more in 3:                                        # only the thin tail of a fish, the tip of an onion: that is no bite yet
 					if piece == null or (it as Food).volume() < was * 0.93:
 						break
 					y.act("gone", [piece.id])
 					k.vanish(piece)
 					at += it.global_basis * _end * slice * 0.6
-					piece = k.get_node("Cuts").part(it as Food, it.global_basis * _end, at)
+					piece = k.get_node("Cuts").part(it as Food, way, at)
 			var gone: Item = piece if piece else it
 			y.act("gone", [gone.id])
 			k.vanish(gone)
@@ -389,7 +400,7 @@ static func _tip_for(h: Hollow, ml: float) -> float:
 # ------------------------------------------------------------ from a plate
 
 func _next(it: Item) -> Array:
-	var there := (it.cargo if it.cargo else f.cook.kitchen.riders(it)).filter(func(o: Item) -> bool: return is_instance_valid(o) and o.skin.visible and (o is Food or not o.has_method("eaten_to")))
+	var there := (it.cargo if it.cargo else f.cook.kitchen.riders(it)).filter(func(o: Variant) -> bool: return is_instance_valid(o) and o.skin.visible and (o is Food or not o.has_method("eaten_to")))
 	there.sort_custom(func(a: Item, b: Item) -> bool: return a.global_position.y > b.global_position.y)
 	return there
 

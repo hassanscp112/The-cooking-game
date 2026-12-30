@@ -1,22 +1,13 @@
-extends HandJob
-## Rolls go into the pot: press over it and swipe along where they should lie. Each finds the closest free place there by itself, beside its
-## neighbours and against the wall. All that are in your hand go in; a short click begins at the place you look at and follows the ring.
-
-const STEP := 0.085              # metres of swiping for one roll
-const PACE := 0.075              # seconds between two that go by themselves
-const MOUSE := 0.60
+extends DolmaByHand
+## A handful of dolma goes into a pot: press over it, and your free hand takes one after the other from the heap in the other one and lays it
+## beside the last. A click is one, a movement leads it to where you want it, and as long as you hold still it goes on with the next.
 
 var _on: Item
-var _d: DolmaStation
-var _at := Vector2.ZERO          # where the hand is over the pot, seen from the cook
-var _shown := Vector2.ZERO
-var _v := Vector2.ZERO
-var _t := 0.0
-var _went := 0.0
-var _next := 0.0
-var _auto := false
-var _last := Vector2.INF         # where the last one lies, in the pot's space
-var _turned := 1.0
+var _w: Wrap
+
+
+func _long(_what: String) -> float:
+	return 0.90
 
 
 func title() -> String:
@@ -24,111 +15,91 @@ func title() -> String:
 
 
 func motion() -> String:
-	return "round"
+	return "hold"
+
+
+func spare(held: Item) -> bool:
+	return held is Rolls
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	if not held is Rolls or (held as Rolls).wraps.is_empty() or hit.is_empty():
+	if held != null or hit.is_empty():
+		return null
+	var with: Item = f.other().held if f.hand().held == null else f.hand().held
+	if not with is Rolls or (with as Rolls).wraps.is_empty():
 		return null
 	_d = DolmaStation.at(f.cook.kitchen)
-	var v: Item = hit.collider if hit.collider is Item and hit.collider.is_vessel() else f.cook.kitchen.vessel_at(hit.position, held)
-	if _d == null or v == null or not v.card.get("packs", false) or v.holders or _d.shuts(v):
+	var v: Item = hit.collider if hit.collider is Item and hit.collider.is_vessel() else f.cook.kitchen.vessel_at(hit.position, with)
+	if _d == null or v == null or not v.card.get("packs", false) or v.holders or not _d.takes_more(v):
 		return null
-	if _d.packs.has(v.id) and _d.packs[v.id].top() > DolmaStation._rim(v) - 0.022:      # full
-		return null
+	_ahead = "pack"
 	return v
+
+
+func begin(on: Item, _at: Vector3) -> void:
+	_on = on
+	_pot = on
+	_on_with_it("pack")
+
+
+func lost() -> bool:
+	if is_instance_valid(_on) and not _on.holders and (_heap() or _d.carry.has(_me(), f.hand().number)):
+		return false
+	undo()
+	return true
 
 
 func help() -> Item:
 	return _on
 
 
-func begin(on: Item, at: Vector3) -> void:
-	_on = on
-	var q := f.cook.facing().inverse() * (at - on.global_position)
-	_at = Vector2(q.x, q.z).limit_length(_room())
-	if _at.length() < 0.03:
-		_at = Vector2(0, -_room())
-	_shown = _at
-	_v = Vector2.ZERO
-	_t = 0.0
-	_went = 0.0
-	_next = 0.20
-	_auto = false
-	_last = Vector2.INF
-	_turned = 1.0
+func _starts(_what: String) -> void:
+	_looked = 0.0
+	_w = _heap().wraps[-1] if _heap() and _heap().wraps else null
+	if _w == null:
+		_step = ""
 
 
-func _room() -> float:
-	return float(Grains.inside(_on)[-1][0]) - 0.012
+func _work(dt: float, drag: Vector2) -> void:
+	var heap := _heap()
+	var lies := heap.global_transform * heap.top_one() if heap and heap.wraps and _did == 0 else _from[0]
+	_packs(dt, drag, _w, lies, func(n: int) -> void:
+		_d.tell(heap, "one", [n])
+		if heap.wraps.is_empty():
+			f.cook.kitchen.vanish.call_deferred(heap))
 
 
-func _in_pot(q: Vector2) -> Vector2:
-	var p := _on.global_basis.inverse() * (f.cook.facing() * Vector3(q.x, 0, q.y))
-	return Vector2(p.x, p.z)
+func _then() -> String:
+	return "pack" if is_instance_valid(_heap()) and _heap().wraps and _d.takes_more(_on) else ""
 
 
-func frame(dt: float, drag: Vector2) -> Transform3D:
-	_t += dt
-	var it := f.hand().held as Rolls
-	if not _auto:
-		_at = (_at + drag * MOUSE).limit_length(_room())
-		_went += drag.length() * MOUSE
-	var a := Glide.ease_to(_shown.x, _v.x, _at.x, 0.12, dt)
-	var b := Glide.ease_to(_shown.y, _v.y, _at.y, 0.12, dt)
-	_shown = Vector2(a.x, b.x)
-	_v = Vector2(a.y, b.y)
-	_next -= dt
-	if it and it.wraps and _next <= 0.0 and (_auto or _went >= 0.0):
-		_place(it)
-		_went -= STEP
-		_next = PACE if _auto else 0.05
-	var see := f.cook.facing()
-	var p := _d.packs.get(_on.id) as Pack
-	var high := maxf(DolmaStation._rim(_on), p.top() if p else 0.0) + 0.075
-	var tip := smoothstep(0.05, 0.22, _t) * 0.55
-	return Transform3D(see * Basis(Vector3.RIGHT, tip * 0.8) * Basis(Vector3.BACK, tip * 0.4), _on.global_position + see * Vector3(_shown.x, 0, _shown.y) * 0.72 + Vector3.UP * high)
+func _goes_on() -> bool:
+	return true
 
 
-func _place(it: Rolls) -> void:
-	var p := _d.pack_of(_on)
-	var w := it.wraps[0]
-	var near := _in_pot(_at)
-	if _last != Vector2.INF and _auto:                       # it goes on beside the last one, all the way round
-		near = _last.rotated(0.60 / maxf(_last.length() / 0.13, 0.5))
-	var t := p.place(w, near, fmod(w.seed * 7.31, 1.0))
-	_last = Vector2(t.origin.x, t.origin.z)
-	var q := t.basis.get_rotation_quaternion()
-	var from := _on.global_transform.affine_inverse() * it.global_transform * Vector3(0, 0.02, 0)
-	if not _auto:
-		_at = _at.lerp(_from_pot(_last), 0.0)
-	_d.tell_pot(_on, "add", [it.id, [w.pack()], PackedFloat32Array([t.origin.x, t.origin.y, t.origin.z, q.x, q.y, q.z, q.w]), from])
-	Sfx.buzz(10)
-
-
-func _from_pot(q: Vector2) -> Vector2:
-	var p := f.cook.facing().inverse() * (_on.global_basis * Vector3(q.x, 0, q.y))
-	return Vector2(p.x, p.z)
+func undo() -> void:
+	var w := _d.carry.wrap(_me(), f.hand().number)
+	if w:
+		if _heap() and _heap().wraps.size() < Rolls.MOST:
+			_d.tell(_heap(), "more", [f.hand().number])
+		else:
+			_d.tell_hand([f.hand().number])
+	_step = ""
+	_leave()
 
 
 func work_at() -> Vector3:
 	return _on.global_position + Vector3.UP * 0.10
 
 
+func elbows() -> float:
+	return 1.0
+
+
 func near() -> float:
-	return 0.42
+	return 0.30
 
 
-func end(_moved: float, _seconds: float) -> void:
-	_auto = true                                             # whatever is still in the hand goes in too
-	_next = minf(_next, 0.12)
-
-
-func busy() -> bool:
-	var it := f.hand().held as Rolls
-	if it == null:
-		return false
-	if it.wraps:
-		return _t < 4.0
-	f.cook.kitchen.vanish.call_deferred(it)
-	return false
+## down on a knee: one wants to see it from near
+func low() -> float:
+	return 0.10

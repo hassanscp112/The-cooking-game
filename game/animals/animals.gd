@@ -13,6 +13,7 @@ const MOST := 12                             # so many there may be at once
 const STEP := 0.12                           # each part looks at the fire this often, one after the other
 const TELL := 0.25
 const JUDGE := 0.5
+const THICK := 0.088                         # metres: a part thicker than this still gets done in the same time, a whole back is no log of wood
 const TURN := Basis(Vector3.UP, PI)
 
 var kitchen: Kitchen
@@ -228,17 +229,31 @@ func room_at(it: Item, x: float) -> float:
 	return squeezed(it, x).get(it.id, 9.0)
 
 
-## number of each animal on the bar -> where along it, with this one among them. A large one wants to hang in the middle. {}: they don't fit
+## number of each animal on the bar -> where along it, with this one among them. A large one wants to hang in the middle. {}: they don't fit.
+## It goes between those two where it hangs nearest to x, so that asking again with the answer gives the same answer
 func squeezed(it: Item, x: float) -> Dictionary:
 	var s := spit()
-	var line := [[0.0 if it.card.has("two") else x, it]]
+	var mine := [0.0 if it.card.has("two") else x, it]
+	var others := []
 	if s.load_ == _mount and _mount:
 		for a in turning():
 			if a != it:
-				line.append([a.slide, a])
+				others.append([a.slide, a])
 	elif not s.is_free() and kitchen.get_node_or_null("Shawarma") == null:
 		return {}
-	line.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	others.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var best := {}
+	for i in others.size() + 1:
+		var line := others.duplicate(true)
+		line.insert(i, mine.duplicate())
+		var out := _in_a_row(line)
+		if out and (best.is_empty() or absf(out[it.id] - mine[0]) < absf(best[it.id] - mine[0]) - 0.0001):
+			best = out
+	return best
+
+
+## these in this order, each as near as can be to where it wants to be
+func _in_a_row(line: Array) -> Dictionary:
 	var gap := func(i: int) -> float: return line[i][1].card.long + line[i + 1][1].card.long + 0.012
 	for i in line.size() - 1:
 		line[i + 1][0] = maxf(line[i + 1][0], line[i][0] + gap.call(i))
@@ -276,6 +291,10 @@ func _bar_for(it: Item) -> float:
 
 ## a hand has let go of it here
 func put_down(a: Animal) -> void:
+	var pot := AnimalPots.under(a)
+	if pot:
+		_in_pot.call_deferred(a, pot)
+		return
 	var cord := Roast.at(kitchen)
 	if cord and cord.put_down(a):
 		return
@@ -301,6 +320,66 @@ func _say_on(id: int, angle: float, back: bool, where: Dictionary) -> void:
 	var a := kitchen.thing(id) as Animal
 	if a and is_finite(angle) and where.has(id) and where.values().all(func(x: Variant) -> bool: return x is float and absf(x) < Spit.FREE):
 		_put_on(a, angle, back, where)
+
+
+## Over a pot it goes in: with a splash if there is soup, else down on the bottom
+func _in_pot(a: Animal, v: Item) -> void:
+	if not is_instance_valid(a) or not is_instance_valid(v) or a.holders or a.afloat or not a.mine():
+		return
+	var soups := kitchen.get_node_or_null("Liquids") as Liquids
+	if soups and soups.wet(v):
+		a.shelve(false)
+		_swim(a, v, soups)
+	else:
+		var to := AnimalPots.rests(a, v)
+		_say_rests(a.id, to)
+		if _friends():
+			_say_rests.rpc(a.id, to)
+		kitchen.knock(a, v.card.sound, 0.5)
+
+
+func _swim(a: Animal, v: Item, soups: Liquids) -> void:
+	soups._go(a.id, v.id, a.global_transform * (a.card.solid[0].box as Vector3), Vector3.DOWN * 0.3)
+	await get_tree().create_timer(AnimalPots.FALLS).timeout      # by then everybody has heard that no hand holds it any more
+	if is_instance_valid(a) and is_instance_valid(v) and a.afloat and a.inside == v:
+		soups._plop(a, v.id)
+		soups._send(Liquids.HAND, v.id, {Liquids._name(a.id): 1}, 20.0)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _say_rests(id: int, to: Transform3D) -> void:
+	var a := kitchen.thing(id) as Animal
+	if a and to.is_finite() and a.holders.is_empty() and not a.afloat:
+		a.global_transform = to.orthonormalized()
+		a.reset_physics_interpolation()
+		a.shelve(true)
+
+
+## Those that lie in a pot into which somebody has poured something since
+func _soaks() -> void:
+	var soups := kitchen.get_node_or_null("Liquids") as Liquids
+	for a: Variant in all:
+		if soups and is_instance_valid(a) and a.shelved and not a.afloat and a.seat_on == null and a.holders.is_empty() and a.card.get("flat") == null:
+			var v := kitchen.vessel_at(a.global_transform * (a.card.solid[0].box as Vector3), a)
+			if v and v.holders.is_empty() and soups.wet(v) and AnimalPots.under(a) == v:
+				a.shelve(false)
+				_swim(a, v, soups)
+
+
+## the soup asks how much room is taken in this pot, see Liquids._taken
+func displaces(v: Item) -> Vector2:
+	var there: Array = _big.get(v.id, [])
+	return AnimalPots.room(v, there.filter(func(o: Variant) -> bool: return is_instance_valid(o) and o.inside == v), kitchen.get_node("Liquids")) if there else Vector2.ZERO
+
+
+var _big := {}                               # number of a pot -> what swims in it that is as big as that
+
+
+func _count_big() -> void:
+	_big.clear()
+	for o in kitchen.items:
+		if o.afloat and o.inside and (o is Animal or o is Limb and o.on_body == null and o.mass > 0.4):
+			_big.get_or_add(o.inside.id, []).append(o)
 
 
 @rpc("any_peer", "reliable", "call_remote", 4)
@@ -414,6 +493,9 @@ func _process(dt: float) -> void:
 	if _looks < 0.0:
 		_looks = 0.2
 		_fold()
+		_count_big()
+		if kitchen.host():
+			_soaks()
 	var tool := kitchen.thing(CLEAVER)
 	if tool and tool.holders.is_empty() and not tool.shelved and tool.carrier == null and tool.global_position.distance_to(bench.slit().origin) < 0.02:
 		tool.global_transform = bench.slit()
@@ -507,7 +589,7 @@ func _cook(a: Animal, l: Limb, s: Spit, secs: float) -> void:
 		heats[j] = sqrt(s.rises(p))       # hot air fills the place between the embers and all of it: a thin loin is not left out
 	for j in range(1, RoastCrust.ALONG, 2):
 		heats[j] = (heats[j - 1] + heats[mini(j + 1, RoastCrust.ALONG - 2)]) * 0.5
-	l.crust.cook(n, secs, heats, down, func(i: int) -> bool: return not is_instance_valid(a.limbs[i]) or a.limbs[i].on_body != a)
+	l.crust.cook(n, secs, heats, down, func(i: int) -> bool: return not is_instance_valid(a.limbs[i]) or a.limbs[i].on_body != a, maxf(1.0, n.most / THICK), (s.axle.global_basis.z * at_.basis).normalized())
 	l.crust.show()
 	l.set_fire(l.crust.hot)
 	a.fire = maxf(l.crust.hot, a.fire - 0.02)
@@ -533,6 +615,8 @@ func _came_off(body: Item, part: Food, piece: Food) -> void:
 	if a == null or not part is Limb:
 		return
 	(piece as Limb).set_fire(0.0)
+	part.skin.visible = true                                    # it may have been folded into the one mesh of a raw animal
+	piece.skin.visible = true
 	care.loose.append(piece)
 	var i := a.limbs.find(part)
 	var mine := piece.mine()
@@ -549,10 +633,19 @@ func _came_off(body: Item, part: Food, piece: Food) -> void:
 						cuts.take_off.call_deferred(l)
 	if kitchen.host():
 		care.later.call_deferred(part, piece)
+	if mine and a.afloat and a.inside:                         # it stays in the soup
+		_stays_in.call_deferred(piece, a.inside)
 	if mine and a.seat_on and not (Roast.at(kitchen) and Roast.at(kitchen).falls(a, piece)):
 		_catch(piece, a)
 	if a.left_on() == 0:
 		_empty(a)
+
+
+func _stays_in(piece: Food, v: Item) -> void:
+	var soups := kitchen.get_node_or_null("Liquids") as Liquids
+	if soups and is_instance_valid(piece) and is_instance_valid(v) and piece.holders.is_empty() and not piece.afloat:
+		soups._go(piece.id, v.id)
+		soups._send(Liquids.HAND, v.id, {Liquids._name(piece.id): 1}, 20.0)
 
 
 ## nothing hangs on it any more

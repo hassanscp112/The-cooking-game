@@ -5,6 +5,9 @@ extends RefCounted
 ## `follow` does the same with its own clock, or, for a goal that hops about, runs after it loosely.
 
 const HOP := 0.03                # a goal that jumps further than this in one frame is a new goal
+const TWIST := 0.15              # the same, radians
+const FLEES := 9.0               # metres a second, the fastest a goal may move
+const SPINS := 30.0              # radians a second
 
 var x := Transform3D()           # where it is
 var v := Vector3.ZERO            # metres a second
@@ -22,13 +25,54 @@ var _step := 0                   # 0 new goal, 1 seen once, 2 on the way
 var _left := 0.0
 
 
+## A place that is no place (something divided by nothing, or one that was never found) would stay in here for good, spread to what the hand
+## touches and from there to all friends. So nobody goes there, and the log says who asked for it
+static func lost(at: Transform3D, who: String) -> bool:
+	if at.is_finite():
+		return false
+	push_error("no place for %s: %s" % [who, at])
+	return true
+
+
 func set_to(at: Transform3D) -> void:
+	if lost(at, "a hand"):
+		return
 	x = at.orthonormalized()
 	v = Vector3.ZERO
 	w = Vector3.ZERO
 	turn_to()
 	_a = Vector3.ZERO
 	_aw = Vector3.ZERO
+
+
+## the same movement goes on, only measured from somewhere else on the thing
+func moved_to(at: Transform3D) -> void:
+	if lost(at, "a hand"):
+		return
+	x = at.orthonormalized()
+	turn_to()
+
+
+## everything it is about turned round the middle: that from which it is measured has turned the other way
+func turned_by(b: Basis) -> void:
+	x = Transform3D(b, Vector3.ZERO) * x
+	v = b * v
+	w = b * w
+	_a = b * _a
+	_aw = b * _aw
+	_g = Transform3D(b, Vector3.ZERO) * _g
+	_gv = b * _gv
+	_gw = b * _gw
+	_e = b * _e
+	_ev = b * _ev
+	_r = b * _r
+	_rv = b * _rv
+
+
+## it goes on as before, only no faster down than this, metres a second
+func sinks_no_more(most: float) -> void:
+	v.y = maxf(v.y, -most)
+	_a.y = maxf(_a.y, 0.0)
 
 
 ## the goal is a different one from now on
@@ -38,7 +82,7 @@ func turn_to() -> void:
 
 ## be there in `left` seconds
 func reach(goal: Transform3D, left: float, dt: float) -> void:
-	if dt <= 0.0:
+	if dt <= 0.0 or lost(goal, "a hand on its way"):
 		return
 	goal = goal.orthonormalized()
 	if _step == 0:                                             # one frame just on as before, to see how the goal moves
@@ -48,8 +92,13 @@ func reach(goal: Transform3D, left: float, dt: float) -> void:
 			x.origin += v * dt
 			x.basis = _spin(w * dt) * x.basis
 			return
-	var gv := ((goal.origin - _g.origin) / dt).limit_length(9.0)
-	var gw := (_turned(goal.basis * _g.basis.inverse()) / dt).limit_length(30.0)
+	var gv := (goal.origin - _g.origin) / dt
+	var gw := _turned(goal.basis * _g.basis.inverse()) / dt
+	if gv.length() > FLEES or gw.length() > SPINS:              # no goal moves like that: it is another one. From here to there, or the hand would leap as far as the goal did
+		gv = Vector3.ZERO
+		gw = Vector3.ZERO
+		_g = goal
+		_step = 1
 	if _step == 1:
 		_step = 2
 		_e = x.origin - _g.origin
@@ -82,14 +131,14 @@ func reach(goal: Transform3D, left: float, dt: float) -> void:
 
 ## `time`: seconds until it is there, or as good as there when it is `loose`
 func follow(goal: Transform3D, time: float, dt: float, loose := false) -> void:
-	if dt <= 0.0:
+	if dt <= 0.0 or lost(goal, "a hand that follows"):
 		return
 	if loose:
 		_run_after(goal.orthonormalized(), time, dt)
 		return
 	if _step == 0:
 		_left = time
-	elif _step == 2 and ((goal.origin - _g.origin) - _gv * dt).length() > HOP:
+	elif _step == 2 and (((goal.origin - _g.origin) - _gv * dt).length() > HOP or (_turned(goal.basis.orthonormalized() * _g.basis.inverse()) - _gw * dt).length() > TWIST):
 		_step = 0
 		_left = maxf(_left, time * 0.7)
 	reach(goal, _left, dt)

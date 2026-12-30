@@ -32,12 +32,13 @@ const NO := {
 	fatty = ["A bit dry."], fatty_much = ["It is swimming in fat."],
 	colour = ["That is not the color.", "I asked for %s."], has = ["Where is the %s?", "I see no %s."], none = ["There is %s in it."],
 	what = ["That is not %s."], how = ["That is not how I meant it."], most = ["I counted more things."], least = ["That is all that's in it?"],
+	broth = ["That is not what I meant by broth.", "Something else was in that pot."], creamy = ["It isn't white. It never really boiled."],
 	soft = ["I am still chewing."], cool = ["I wanted it cold."], like = ["That is not the one.", "Good memories taste different."],
 }
 ## and these are for what is wrong with it, whatever they wanted
 const BAD := {
 	raw = ["It moved.", "That was still raw."], burnt = ["That is coal.", "Black. All of it."], salt = ["I ate the sea.", "Salt. Only salt."],
-	hard = ["It fought back.", "Hard as my road."], black = ["It tastes of the fire.", "Burnt at the edges."], mush = ["What was it, before?", "It gave up."],
+	hard = ["It fought back.", "Hard as my road."], black = ["It tastes of the fire.", "Burnt at the edges."], mush = ["What was it, before?", "It gave up."], dry = ["It was juicy, once. So was I.", "Dry as the road in summer."],
 	water = ["This is rain.", "Water. Warm water."], bland = ["It needs salt.", "It tastes of nearly nothing."], salty = ["Too much salt.", "Now I need the whole stream."],
 	cold = ["It went cold.", "Cold. Like the road."], warm = ["That should be cold."], muddy = ["Too many friends in one bowl.", "I taste everything and nothing."],
 	sour = ["Sour. My face went inside out."], spicy = ["It bites back.", "Fire. In my hood."], bitter = ["Bitter as this road."], sweet = ["That is only sugar."],
@@ -49,9 +50,11 @@ const LOVED := ["I didn't ask for that. I should have.", "Not what I said. Bette
 const AGAIN := ["That is the one.", "Just like last time.", "I knew the way back here.", "Yes. I would know it in the dark."]
 const RICHER := ["There is something new in it. Leave it in.", "Better than last time. How?", "You changed it. Good."]
 const HOT := ["Hot! Hot. Good.", "It bit me. I like it."]
+const CUT := ["Where did you get this meat?", "Somebody went to the village for me.", "This meat. I will dream of it.", "The butcher likes you."]      # today's cut is in it
+const FIRES := ["coals", "pan", "fireside", "spit", "oven", "stick"]
 const LOUD := ["sour", "spicy", "bitter", "sweet", "fatty", "smoky"]
 ## the face for what is wrong, see travelers/face.gd
-const LOOKS := {raw = "disgusted", burnt = "burnt", salt = "salty", hard = "hard", black = "burnt", salty = "salty", bland = "bland", water = "bland", muddy = "muddled", sour = "sour", spicy = "spicy", bitter = "bitter"}
+const LOOKS := {raw = "disgusted", burnt = "burnt", salt = "salty", hard = "hard", dry = "hard", black = "burnt", salty = "salty", bland = "bland", water = "bland", muddy = "muddled", sour = "sour", spicy = "spicy", bitter = "bitter"}
 
 ## foods that count as the same for a wish, by their names in cooking/larder.gd
 const GROUPS := {
@@ -63,7 +66,7 @@ const GROUPS := {
 	fish = ["carp", "shrimp"],
 	nut = ["walnut", "sesame"],
 	red = ["beetroot", "tomato", "tomato_paste", "tomato_sauce", "chili", "pomegranate"],
-	egg = ["egg", "egg_white", "egg_yolk", "soft_egg", "boiled_egg"],
+	egg = ["egg", "egg_white", "egg_yolk", "soft_egg", "fried_egg", "boiled_egg"],
 	mushroom = ["mushroom", "chanterelle", "penny_bun", "oyster_mushroom", "truffle"],
 	sour = ["lemon", "tamarind", "sumac", "sorrel", "pomegranate", "pomegranate_molasses", "dried_lime", "yogurt", "lemon_juice", "pickles", "onion_sumac", "amba"],
 	hot = ["chili", "dried_chili", "black_pepper"],
@@ -119,6 +122,11 @@ static func judge(dish: Dictionary, wish: Dictionary, who := "") -> Dictionary:
 		out.coins = ceili(full * 0.5)
 		out.eats = "all"
 		out.face = "pleased"
+	if out.good and dish.get("cut", 0.0) >= Worth.CUT_SHARE:
+		out.coins += ceili(Worth.CUT_PAYS * 0.5) if kid else Worth.CUT_PAYS
+		out.cut = true
+		if out.asked and not kid and out.face == "delighted" and wish.get("want", {}).get("like", {}).is_empty():
+			out.line = _pick(CUT, dish)
 	if wrong:                                                # what is wrong with it says more than what they wanted
 		out.why = wrong
 		out.face = no_kid.get("face", LOOKS.get(wrong, "unsure"))
@@ -150,10 +158,10 @@ static func fault(d: Dictionary, want := {}) -> String:
 		return "cold"
 	if d.get("muddy", 0.0) > Worth.MUDDY:
 		return "muddy"
-	if t.has("salt") and t.salt < Worth.SALT.bland and d.get("what", "") not in ["tea", "bread"] and t.get("sweet", 0.0) < 1.0:
+	if t.has("salt") and Flavour.needs_salt(t) and d.get("what", "") not in ["tea", "bread"]:
 		return "bland"
-	if d.get("over", 0.0) > Worth.MUSH:
-		return "mush"
+	if d.get("over", 0.0) > Worth.MUSH:                      # too long in water, or too long over a fire
+		return "dry" if d.get("how", "pot") in FIRES else "mush"
 	var word: String = d.get("word", "good")                 # one taste shouts everything else down
 	if word in LOUD and not (d.get("what", "") == "tea" and word in ["sweet", "bitter"]) and _find(want, word) == ["that"] and want.get("like", {}).get("word", "") != word:
 		return word
@@ -198,6 +206,13 @@ static func misses(d: Dictionary, want: Dictionary) -> String:
 			"least":
 				if Meal.foods(d).size() < w:
 					return k
+			"broth":                                         # what the water was made into: most of it one of these, see liquid/broths.gd
+				if d.has("broth"):
+					var of := 0.0
+					for kind: String in w:
+						of += float(d.broth.get(kind, 0.0))
+					if of < 0.55:
+						return k
 			"soft":
 				if d.get("raw", 0.0) > 0.08:
 					return k

@@ -12,7 +12,7 @@ func tests() -> Array[Callable]:
 
 
 func _there() -> void:
-	for piece: String in OnCart.ALL:
+	for piece: String in OnCart.ALL.slice(0, -1):            # the second rest stands only in the new kitchen, see new_camp.gd
 		var l := o.line(piece)
 		check("%s is there" % piece, not l.is_empty() and l.body is StaticBody3D)
 		if l:
@@ -47,7 +47,10 @@ func side_of(piece: String) -> bool:
 				for n in 2:
 					await get_tree().process_frame
 				if f._job is Lifts and o.of(f._hit.collider) == piece:
-					return true
+					for n in 30:                             # until the head has come to rest, it may only have passed over it
+						await get_tree().process_frame
+					if f._job is Lifts and o.of(f._hit.collider) == piece:
+						return true
 	return false
 
 
@@ -109,12 +112,12 @@ func _by_hand() -> void:
 	print("   at ", h.global_position, " fits '", h.fits, "'")
 	await look_at_table(Vector2(0.2, 2.0))
 	await wait(0.8)
-	check("never off the table", OnCart.TABLE.grow(0.01).encloses(Rect2(h.global_position.x - 0.2, h.global_position.z - 0.2, 0.4, 0.4)), h.global_position)
+	check("never off the table", Rect2(-Kitchen.TABLE, Kitchen.TABLE * 2.0).grow(0.01).encloses(Rect2(h.global_position.x - 0.2, h.global_position.z - 0.2, 0.4, 0.4)), h.global_position)
 	for p: Vector2 in [Vector2(0.42, -0.24), Vector2(0.60, -0.10), Vector2(0.55, 0.12), Vector2(0.35, -0.42)]:
 		await look_at_table(p)
 		await wait(0.5)
 		print("   looks at ", p, " it is at ", h.global_position.snappedf(0.01), " fits '", h.fits, "'")
-		if h.fits == "" and h.on_ground(h.global_transform).origin.distance_to(base.origin) > 0.10:
+		if h.fits == "" and h.other == "" and h.on_ground(h.global_transform).origin.distance_to(base.origin) > 0.10:      # a free place, not the pot's
 			break
 	check("somewhere else it fits", h.fits == "", h.fits)
 	var on := h.on_ground(h.global_transform).origin
@@ -147,7 +150,7 @@ func _full_ones() -> void:
 
 
 func _every() -> void:
-	for piece: String in OnCart.ALL:
+	for piece: String in OnCart.ALL.slice(0, -1):            # the second rest stands only in the new kitchen, see new_camp.gd
 		var seen := await side_of(piece)
 		check("%s: a hand can lift it" % piece, seen, [f.job, f._hit.get("collider"), f.hand().held])
 		if not seen:
@@ -377,3 +380,8 @@ func _packed() -> void:
 	check("and the fire is under the pot", k.get_node("Liquids").embers.under(k.thing(6012)) > 0.9, k.get_node("Liquids").embers.under(k.thing(6012)))
 	check("and where a thing belongs", k.thing(12).home.origin.distance_to(Vector3(-1.0, Kitchen.TOP, 0.5)) < 0.001)
 	m.kept({})
+
+
+## written for the wide counter with pan and burgers on it
+func _early() -> void:
+	OnTable.wide()

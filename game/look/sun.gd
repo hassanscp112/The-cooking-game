@@ -9,7 +9,7 @@ const DOTS := Vector2i(512, 512)                             # each this wide an
 const HIGHEST := 57.0                                        # degrees over the ground at noon
 const DOWN := Vector3(-0.866, 0.0, 0.50)                     # where it goes down, seen from the camp
 const NOON := Vector3(-0.50, 0.0, -0.866)                    # and where it stands highest
-const MIDDLE := Vector3(0.0, 0.0, 4.0)                       # of what the pictures cover
+const MIDDLE := Vector3(0.0, 0.0, 0.0)                       # of what the pictures cover
 const REACH := Vector2(17.0, 17.0)                           # and how far from there along x and along z, in metres
 const TALL := 8.0
 const GAP := 0.32                                            # nothing shades itself: so much nearer to the light the shade must be
@@ -39,22 +39,25 @@ static func side_of(d: Vector3) -> Basis:
 
 
 ## what picture `i` covers: x0, x1, y0, y1 across the light, z0, z1 towards it
-static func box_of(i: int) -> Array:
+## `spot`: another place that has pictures of its own, with its middle, reach and tall, see village/village.gd
+static func box_of(i: int, spot := {}) -> Array:
+	var reach: Vector2 = spot.get("reach", REACH)
+	var tall: float = spot.get("tall", TALL)
 	var d := to(way_of(i))
 	var up := asin(d.y)
 	var flat := Vector2(d.x, d.z).normalized().abs()
-	var wide := flat.y * REACH.x + flat.x * REACH.y            # across the light, and along it on the ground
-	var long := flat.x * REACH.x + flat.y * REACH.y
-	return [-wide, wide, -long * sin(up) - cos(up), long * sin(up) + TALL * cos(up), -long * cos(up) - 1.0, long * cos(up) + TALL * sin(up)]
+	var wide := flat.y * reach.x + flat.x * reach.y            # across the light, and along it on the ground
+	var long := flat.x * reach.x + flat.y * reach.y
+	return [-wide, wide, -long * sin(up) - cos(up), long * sin(up) + tall * cos(up), -long * cos(up) - 1.0, long * cos(up) + tall * sin(up)]
 
 
 ## a place in the world to a place in picture `i`: x and y 0 to 1, z how near to the light, 0 to 1, with the GAP taken off
-static func into(i: int) -> Transform3D:
+static func into(i: int, spot := {}) -> Transform3D:
 	var b := side_of(to(way_of(i))).transposed()             # world to across, up, towards
-	var k := box_of(i)
+	var k := box_of(i, spot)
 	var size := Vector3(k[1] - k[0], k[3] - k[2], k[5] - k[4])
 	var from := Vector3(k[0], k[2], k[4] - GAP)
-	return Transform3D(Basis.from_scale(Vector3.ONE / size), -from / size) * Transform3D(b, b * -MIDDLE)
+	return Transform3D(Basis.from_scale(Vector3.ONE / size), -from / size) * Transform3D(b, b * -(spot.get("middle", MIDDLE) as Vector3))
 
 
 static func cell(i: int) -> Vector2:

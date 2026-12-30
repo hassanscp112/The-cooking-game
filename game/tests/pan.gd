@@ -102,7 +102,7 @@ func flick(far: float, secs: float) -> Dictionary:
 			var j: HandJob = f._job
 			print("  %.3f state %d job %s js %s fast %.2f most %.2f y %.3f dip %.2f pv %.2f by %.3f bv %.2f air %.2f awake %s" % [s, f.state, f.job, j._state if j and "_state" in j else -1, j._fast if j and "_fast" in j else 0.0, j._most if j and "_most" in j else 0.0, pan.global_position.y - 1.062, j._dip if j and "_dip" in j else 0.0, t.speed.y, t.bits[0].at.origin.y - 1.062, t.bits[0].v.y, t.bits[0].air, t.awake])
 		for b in t.bits:
-			var y := b.at.origin.y - fry.coals.AT.y - PanCoals.TALL
+			var y := b.at.origin.y - fry.coals.position.y - PanCoals.TALL
 			high = maxf(high, y)
 			if b.air > 0.06:
 				flew[b.id] = true
@@ -198,7 +198,7 @@ func _flick() -> void:
 		check("no slice sticks through the wall", through() < 0.010, through())
 		var air := hovers()
 		check("nothing hangs in the air", air < 0.018, air)
-		check("the pan stands on its fire again", pan.holders.is_empty() and pan.global_position.distance_to(PanCoals.AT + Vector3.UP * PanCoals.TALL) < 0.01, pan.global_position)
+		check("the pan stands on its fire again", pan.holders.is_empty() and pan.global_position.distance_to(Places.on_counter("pan").origin + Vector3.UP * PanCoals.TALL) < 0.01, pan.global_position)
 	check("all of it lands in the pan again, one slice may miss it", lost <= 1, lost)
 	check("a good part has turned over each time", turned > all.size() * 0.9, "%d in three tosses, of %d" % [turned, all.size()])
 
@@ -238,7 +238,7 @@ func _shake() -> void:
 	for i in 6:
 		await move(Vector2(0.22 if i % 2 else -0.22, 0), 0.18)
 		for b in t.bits:
-			most = maxf(most, b.at.origin.y - PanCoals.AT.y - PanCoals.TALL)
+			most = maxf(most, b.at.origin.y - Places.on_counter("pan").origin.y - PanCoals.TALL)
 	f.grip = false
 	await wait(0.8)
 	check("shaking slides it about, nothing flies", most < 0.12, most)
@@ -333,7 +333,7 @@ func _by_finger() -> void:
 		s = 0.0
 		while s < 2.4:
 			for b in t.bits:
-				high = maxf(high, b.at.origin.y - PanCoals.AT.y - PanCoals.TALL)
+				high = maxf(high, b.at.origin.y - Places.on_counter("pan").origin.y - PanCoals.TALL)
 			s += get_process_delta_time()
 			await get_tree().process_frame
 		check("a finger that flicks %.2f throws it" % far, high > 0.12 and high < 0.6, high)
@@ -1109,7 +1109,11 @@ func _chopped_spreads() -> void:
 		sum += (t.now.affine_inverse() * b.at.origin).length() / 8.0
 	check("and lie next to each other, not in one heap", t.bits.filter(func(b: Tumble.Bit) -> bool: return b.under).size() < 4 and sum > 0.035, sum)
 	var m: ShaderMaterial = k.thing(t.bits[-1].id).skin.material_override
-	check("every chip for itself", m.shader == PanChips.LOOK and float(m.get_shader_parameter("count")) > 60.0, m.get_shader_parameter("count"))
+	var o := k.thing(t.bits[-1].id) as Food
+	var many: float = m.get_shader_parameter("count")
+	var big := pow(o.lump.volume / many, 1.0 / 3.0)
+	check("every chip for itself", m.shader == PanChips.LOOK and many >= 20.0, many)
+	check("each big enough to see what it is", big > 0.0085 and big < 0.014, big)
 	var c := fry.chips.all[t.bits[0].id] as PanChips.Loose
 	var was := c.stirred
 	var r := await flick(0.24, 0.12)

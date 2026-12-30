@@ -3,6 +3,7 @@
 # fills a narrow iron and strews onion, squeezes a lemon and takes some bites, and the third comes late. Everything has to look alike everywhere.
 #   tests/seafood_two.sh            (needs `godot` on the path; about 30 seconds)
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=$(mktemp -d)
 play() { timeout 60 godot --headless --max-fps 60 res://tests/seafood_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 MADE="both 7001 carp_open 0 1.4 0.4; both 7002 carp_open 2.058 0.68 3.926; both 7003 lemon -0.2 1.05 0.3; both 7011 shrimp -0.5 1.05 0.2; both 7012 shrimp -0.6 1.05 0.2; both 7013 shrimp -0.7 1.05 0.2; both 7014 onion -0.3 1.05 0.1"
@@ -36,7 +37,7 @@ for when in ("one", "two"):
             if k.startswith("ring"): d = max(abs(o[k][0] - first[k][0]), abs(o[k][1] - first[k][1]), min(abs(o[k][2] - first[k][2]), 6.2832 - abs(o[k][2] - first[k][2])))
             if d > .06: bad += 1; print("different at", n, when, k, "\n   ", first[k], "\n   ", o[k])
 last = t[0]["two"]
-if not (last.get("fish7002", [1])[0] < .95 and last["fish7002"][4] > 0.01): bad += 1; print("nobody brushed or ate", last.get("fish7002"))
+if not (last.get("fish7002", [1])[0] < .95 and last["fish7002"][4] > 0.01 and last["fish7002"][6] > 0.005): bad += 1; print("nobody brushed or ate", last.get("fish7002"))
 if sum(k.startswith("iron") for k in last) != 3: bad += 1; print("not three on the iron", list(last))
 print("%d things compared, %d differ" % (len(last), bad))
 sys.exit(1 if bad else 0)

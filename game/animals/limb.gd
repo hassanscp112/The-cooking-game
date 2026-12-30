@@ -4,6 +4,8 @@ extends Food
 ## it moves with that (Food.sit_on). What it doesn't share with other food is its crust: what the fire over the spit did to every place of it.
 
 const LOOK := preload("res://animals/limb.gdshader")
+const DRY := Color(0.86, 0.68, 0.42)      # a bird done over the fire, under its crust, as BIRD in part.gd
+const BROTHY := Color(0.80, 0.63, 0.25)   # and done in the soup: yellow, never the colour of skin
 const DICED := preload("res://animals/limb_diced.gdshader")
 
 var crust: RoastCrust
@@ -63,7 +65,8 @@ func sear(secs: float, at_: Transform3D, heat: Callable) -> float:
 		var h: float = heat.call(at_ * (s[0] as Vector3), at_.basis * (s[1] as Vector3))
 		most = maxf(most, h)
 		_damp[k] = Browning.dry(_damp[k], h, secs)
-		seared[k] = Browning.brown(seared[k], h, _damp[k], secs)
+		h *= lerpf(1.0, RoastCrust.BASTES, smoothstep(RoastCrust.BASTED.x, RoastCrust.BASTED.y, seared[k]))      # as its skin does
+		seared[k] = Browning.brown(seared[k], h, _damp[k], secs * RoastCrust.SEARS)
 	if most > 0.02:
 		_paint.set_shader_parameter("cuts", seared)
 	return most
@@ -93,6 +96,18 @@ func _find_sides() -> void:
 			_sides[k][0] /= _sides[k][2]
 
 
+## which way the largest face looks that a knife made on it, in its own space
+func cut_side() -> Vector3:
+	_find_sides()
+	var best := Vector3.ZERO
+	var large := 0.0
+	for k: int in _sides:
+		if _sides[k][2] > large:
+			large = _sides[k][2]
+			best = _sides[k][1]
+	return (form * best).normalized() if best else best
+
+
 func take_seared(all: PackedFloat32Array) -> void:
 	if all.size() == Lump.FACES:
 		seared = all
@@ -106,13 +121,27 @@ func take_crust(c: RoastCrust) -> void:
 
 
 func set_cooked(much: float) -> void:
-	if on_body:                                              # the crust shows it better
+	var all := soft()                                        # done all through
+	if all > 0.0 and (kind.begins_with("chicken") or kind.begins_with("duck")):
+		_paint.set_shader_parameter("done_light", DRY.lerp(BROTHY, all))
+	if on_body and all <= 0.0:                               # the crust shows it better
 		had = much
 		super(maxf(1.0, much) if much > 1.0 else 0.0)
+	elif much > 1.0:
+		super(much)
 	elif much <= had + 0.01:
-		super(maxf(1.0, much) if much > 1.0 else 0.0)
+		super(all)
 	else:
-		super(much if much > 1.0 else (much - had) / maxf(0.05, 1.0 - had))
+		super(maxf(all, (much - had) / maxf(0.05, 1.0 - had)))
+
+
+## How far soup or a dry pot has cooked it, 0 to 1: that goes through all of it, and is no matter of its crust
+func soft() -> float:
+	var m := Morsels.at(kitchen)
+	if m == null:
+		return 0.0
+	var is_ := m.of(self)
+	return clampf(maxf(is_.gave / maxf(float(Larder.line(kind).gives), 0.01), is_.done if is_.how == "pan" else 0.0), 0.0, 1.0)
 
 
 ## the blade is through: nothing pins it any more
@@ -159,8 +188,10 @@ func goal() -> Vector3:
 	return _leap[1] if homing > 0.0 else global_position
 
 
-func set_fire(much: float) -> void:
+func set_fire(much: float, way := Vector3.DOWN, round_ := 0.0) -> void:
 	_paint.set_shader_parameter("fire", much)
+	_paint.set_shader_parameter("fire_way", way)
+	_paint.set_shader_parameter("fire_round", round_)
 
 
 ## How done the crust makes it, and how brown: what is cut from the middle is rarer than the rim. [done, brown, black]
@@ -195,14 +226,14 @@ func by_crust() -> Array:
 
 
 ## the kitchen's own rules for food hear how done and brown it is. Only the host says it
-func judged() -> void:
+func judged(how := "spit") -> void:
 	var m := Morsels.at(kitchen)
 	if m == null:
 		return
 	var by := by_crust()
-	var more := maxf(0.0, m.of(self).done - had) if not on_body else 0.0
+	var more := maxf(0.0, m.of(self).done - had) if not on_body or soft() > 0.0 else 0.0
 	had = by[0]
-	m.tell(self, {done = by[0] + more, brown = by[1], black = by[2], how = "spit", heat = 30.0 + 55.0 * minf(1.0, by[0])})
+	m.tell(self, {done = by[0] + more, brown = by[1], black = by[2], how = how, heat = 30.0 + 55.0 * minf(1.0, by[0])})
 
 
 ## it hangs beside the camp fire, or was just taken off or put on there

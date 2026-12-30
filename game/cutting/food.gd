@@ -39,11 +39,11 @@ var seeds := false                # I am only what was in it: many small bodies 
 var _grown := false               # no knife has been through me: only asked for what can be smashed
 
 
-func _exit_tree() -> void:
-	if is_queued_for_deletion():
-		for c: Node in _smooth + [_hull]:
-			if c and c.get_parent() == null:
-				c.queue_free()
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:                       # its other shapes hang nowhere, so nobody else puts them away
+		for c in _smooth + [_hull]:
+			if is_instance_valid(c) and c.get_parent() == null:
+				c.free()
 
 
 func _dress() -> void:
@@ -189,7 +189,7 @@ func _fly(yes: bool) -> void:
 
 func settle() -> void:
 	super.settle()
-	if _flies and mine():
+	if _flies and (mine() or on_body):                       # what was hung up somewhere doesn't fly any more, or a friend's brush went through the roast
 		_flies = false
 	if _flies and collision_layer == LAYER:
 		collision_layer = 0
@@ -269,6 +269,10 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 	var is_whole := l == Foods.whole(kind) and form == Basis()
 	if traits.get("smash", false):
 		_grown = not Array(l.uv).any(func(q: Vector2) -> bool: return q.x < -0.5)
+		_paint.set_shader_parameter("peeled", l != Foods.whole(kind))
+	if traits.has("sinks"):
+		_paint.set_shader_parameter("sinks", traits.sinks if is_whole else 0.0)          # its cut faces would not come along
+	if traits.get("paper", false):
 		_paint.set_shader_parameter("peeled", l != Foods.whole(kind))
 	_pts = l.hull(at)
 	if form != Basis():

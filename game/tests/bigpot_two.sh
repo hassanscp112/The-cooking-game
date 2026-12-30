@@ -2,14 +2,15 @@
 # Two players at the big pot, no screen: one stirs, the other comes to help, both let go. Both must see the same ladle and the same soup, and each other's hands on it.
 #   tests/bigpot_two.sh      (about 28 seconds)
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=$(mktemp -d)
 N=$(($(date +%s) + 3))
 play() { timeout 50 godot --headless --max-fps 60 res://tests/bigpot_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 early() { echo "at $((N + 11)).0; ladle one; at $((N + 11)).5; ladle one"; }
 later() { echo "at $((N + 16)).0; ladle two; at $((N + 16)).5; ladle two; at $((N + 17)).0; ladle two; at $((N + 19)).5; ladle free; at $((N + 22)).0; ladle rest"; }
-play "start; go -3.80 2.02; until 2; to -2.95 0.72 2.5; at $((N + 8)).0; down; keep 9.5; $(early); $(later)" a &
+play "start; go -4.27 2.04; until 2; to -3.42 0.72 2.52; at $((N + 8)).0; down; keep 9.5; $(early); $(later)" a &
 sleep 0.5
-play "wait 1; join 127.0.0.1; until 2; go -2.6 3.4; to -2.95 0.72 2.5; $(early); at $((N + 13)).0; down; keep 4.5; $(later)" b &
+play "wait 1; join 127.0.0.1; until 2; go -3.05 3.42; to -3.42 0.72 2.52; $(early); at $((N + 13)).0; down; keep 4.5; $(later)" b &
 wait
 grep -hE "SCRIPT ERROR|rpc" "$T/a" "$T/b"
 paste -d'|' <(grep "^LADLE" "$T/a") <(grep "^LADLE" "$T/b") | sed 's/LADLE/ /g'

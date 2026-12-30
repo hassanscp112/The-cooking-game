@@ -16,8 +16,8 @@ var lit := 0.0
 ## `light`: for a pot full of them, where nobody sees one being rolled
 func _init(many: int, light := false) -> void:
 	if _fine == null:
-		_fine = _sheet(16, 18)
-		_light = _sheet(8, 13)
+		_fine = _sheet([0.0, 0.08, 0.138, 0.182, 0.218, 0.245, 0.264, 0.2756, 0.31, 0.37, 0.43, 0.5], 20)
+		_light = _sheet([0.0, 0.11, 0.182, 0.226, 0.259, 0.2756, 0.5], 14)
 		_finger = _sausage()
 	mat.shader = preload("res://dolma/wrap.gdshader")
 	mat.set_shader_parameter("leaf", preload("res://dolma/leaf.png"))
@@ -57,12 +57,14 @@ func room(box: AABB) -> void:
 	stuff.custom_aabb = box
 
 
-## number `i` lies there and is rolled so far
-func put(i: int, at: Transform3D, w: Wrap, s: float, shown := 1.0) -> void:
+## number `i` lies there and is rolled so far. `lies`: 1 flat on the board .. 0 it hangs from the fingers that hold it at its stalk
+func put(i: int, at: Transform3D, w: Wrap, s: float, shown := 1.0, lies := 1.0) -> void:
 	if w.kind == "onion":                                    # the same, only smaller
 		at = at * Transform3D(Basis.from_scale(Vector3.ONE * w.scale()), Vector3.ZERO)
 	leaves.multimesh.set_instance_transform(i, at)
-	leaves.multimesh.set_instance_custom_data(i, w.numbers(s))
+	var so := w.numbers(s)
+	so.a = lies
+	leaves.multimesh.set_instance_custom_data(i, so)
 	leaves.multimesh.set_instance_color(i, w.looks())
 	var fat := w.numbers(s)
 	fat.g *= shown * (1.0 + 0.16 * w.burst)                # it swells out of the tear
@@ -109,14 +111,17 @@ static func colour(m: ShaderMaterial, h: Dictionary) -> void:
 
 # ---------------------------------------------------------------- the nets
 
-static func _sheet(nx: int, nz: int) -> ArrayMesh:
+## `half`: where its columns are, from the middle out. Close together where a finished roll ends
+static func _sheet(half: Array, nz: int) -> ArrayMesh:
+	var nx := half.size() * 2 - 2
+	var m := half.size() - 1
 	var v := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var n := PackedVector3Array()
 	var ix := PackedInt32Array()
 	for z in nz + 1:
 		for x in nx + 1:
-			var p := Vector2(float(x) / nx, float(z) / nz)
+			var p := Vector2(0.5 + (float(half[x - m]) if x >= m else -float(half[m - x])), float(z) / nz)
 			v.append(Vector3(p.x - 0.5, 0, p.y - 0.5))
 			uv.append(p)
 			n.append(Vector3.UP)

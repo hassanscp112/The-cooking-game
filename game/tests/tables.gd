@@ -54,7 +54,7 @@ func _putting() -> void:
 		for o: Item in k.items.duplicate():                  # whatever another part keeps there makes room
 			if t.gap(Vector2(o.global_position.x, o.global_position.z)) == 0.0:
 				k.vanish(o)
-		for kind: String in ["onion", "bowl", "pot"]:
+		for kind: String in ["mushroom", "bowl", "pot"]:
 			var it := thing(kind, 1 if kind == "bowl" else 0)          # the first bowl stands behind the manqal
 			await take(it)
 			var to: Vector3 = await at_table(t, Vector2(-0.2, 0.05))
@@ -130,6 +130,10 @@ func _cutting() -> void:
 	var board := thing("board")
 	var carrot := thing("carrot", 1)
 	var p := t.out(Vector2(0.1, 0.05))
+	for o: Item in k.items.duplicate():                      # the bowl for the filling would stand right before the carrot
+		if t.gap(Vector2(o.global_position.x, o.global_position.z)) == 0.0:
+			k.vanish(o)
+	await wait(0.5)
 	for o: Array in [[board, 0.004], [carrot, 0.060]]:
 		o[0].global_transform = Transform3D(Basis(Vector3.UP, PI / 2), Vector3(p.x, t.top + o[1], p.y))
 		o[0].linear_velocity = Vector3.ZERO
@@ -157,5 +161,6 @@ func _a_late_friend() -> void:
 	other.view = k.view
 	world.add_child(other)
 	other.become(w)
-	check("a friend who comes late has the same tables", other.tables.map(func(t: Table) -> String: return t.spot) == k.tables.map(func(t: Table) -> String: return t.spot))
+	var ours := func(of: Kitchen) -> Array: return of.tables.map(func(t: Table) -> String: return t.spot).filter(func(n: String) -> bool: return not n.begins_with("shop_"))      # those of the village belong to its market, everybody builds that alone
+	check("a friend who comes late has the same tables", ours.call(other) == ours.call(k), [ours.call(other), ours.call(k)])
 	box.queue_free()

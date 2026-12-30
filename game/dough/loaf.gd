@@ -165,7 +165,7 @@ func _toasts(dt: float, sweet: float) -> bool:
 		toast_wet.fill(0.35)
 	for i in 6:
 		var n: Vector3 = _turn[i % 3] * (1.0 if i < 3 else -1.0)
-		heats.append(minf(1.0, Heat.at(kitchen, t * (heart() + n * _half[i % 3]), t.basis * n) * 1.1))
+		heats.append(Crusting.kinder(minf(1.0, Heat.at(kitchen, t * (heart() + n * _half[i % 3]), t.basis * n) * 1.1), toast[i]))
 		baking.hot += heats[i] / 6.0
 	var sugar := PackedFloat32Array()
 	if sweet > 0.01:

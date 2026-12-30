@@ -52,7 +52,7 @@ func _ready() -> void:
 	_tag = tag
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = Paint.part(MODEL, "Coin").mesh
+	mm.mesh = Paint.mesh(MODEL, "Coin")
 	mm.instance_count = MOST
 	mm.visible_instance_count = 0
 	mm.custom_aabb = AABB(Vector3(-9, 0, -4), Vector3(18, 3, 16))
@@ -107,7 +107,7 @@ func by(p: Vector3) -> bool:
 ## Down at the road no coin gets to it. Other things stay where a cook puts them down, but this one comes back, or nobody could take the coins
 func _back(dt: float) -> void:
 	var lost := jar.mine() and jar.holders.is_empty() and jar.carrier == null and jar.inside == null and not jar.shelved and not jar.freeze \
-		and _way.is_empty() and not (by(Vector3(-COUNTER, 0, 0.6)) and by(Vector3(COUNTER, 0, 0.6)))
+		and _way.is_empty() and not (by(Vector3(-COUNTER, 0, Places.front("bowls"))) and by(Vector3(COUNTER, 0, Places.front("bowls"))))
 	_alone = _alone + dt if lost else 0.0
 	if _alone > ALONE:
 		_alone = 0.0

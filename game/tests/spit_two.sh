@@ -3,6 +3,7 @@
 # the third comes while it still turns, and then the first lifts the rest off. All three have to see the same parts, as done and as brown.
 #   tests/spit_two.sh            (needs `godot` on the path; about 60 seconds)
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=${KEEP:-$(mktemp -d)}; mkdir -p "$T"
 play() { timeout 100 godot --headless --max-fps 60 res://tests/spit_try.tscn -- "$T" "$1" 2>&1 | while IFS= read -r l; do echo "$(( ($(date +%s%N) - T0) / 1000000 )) $l"; done > "$T/$2"; }
 T0=$(date +%s%N)
@@ -26,12 +27,15 @@ def tables(f):
     return out
 t = [tables(f) for f in sys.argv[1:]]
 bad = []
+new = set(t[0].get("last", {})) - set(t[0].get("first", {}))
 for when in ("first", "last"):
     a = t[0].get(when, {})
     if len(a) < 10: bad.append("only %d parts at a, %s" % (len(a), when))
     for n, o in zip("bc", t[1:]):
         o = o.get(when, {})
-        if set(o) != set(a): bad.append("%s, other parts at %s: %s" % (when, n, sorted(set(o) ^ set(a))))
+        odd = set(o) ^ set(a)
+        if when == "first": odd -= new & set(o)                      # a fresh sheep came to the cart after the first one looked, 2 s before the third did
+        if odd: bad.append("%s, other parts at %s: %s" % (when, n, sorted(odd)))
         for i in set(o) & set(a):
             p, q = a[i], o[i]
             far = 0.05 if when == "last" else 0.35                    # it still turns the first time, and nobody looks at the same moment

@@ -14,6 +14,10 @@ func title() -> String:
 	return "pour"
 
 
+func on_tray() -> bool:
+	return true
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held == null or hit.is_empty() or held.card.has("spout") or Hollow.of(held) == null or not f.cook.kitchen.ask("pours", held):      # a teapot has its own way, see tea_pour.gd
 		return null
@@ -66,6 +70,10 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	return _over(_shown.x)
 
 
+func lost() -> bool:
+	return typeof(_on) == TYPE_OBJECT and not is_instance_valid(_on)
+
+
 func end(_moved: float, _seconds: float) -> void:
 	_stop = 0.0
 
@@ -76,6 +84,11 @@ func busy() -> bool:
 
 func work_at() -> Vector3:
 	return _on.global_position + Vector3.UP * 0.13
+
+
+## a pot whose card says `bends`: there one wants to see from near where it runs
+func low() -> float:
+	return float(_on.card.get("bends", 0.0))
 
 
 ## it runs out over this place on the ground, at this height; Vector3.INF: over what it is poured into
@@ -98,12 +111,12 @@ func _over(tip: float, place := Vector3.INF) -> Transform3D:
 	else:
 		level = f._turned(place if place != Vector3.INF else _on.global_position, true)
 		to = see * Vector3(-0.92, 0, -0.39)
-		if it.kind == "jug":                                 # its handle stays behind
+		if it.card.grips[0].has("mug"):                      # its handle stays behind
 			level = Basis(Vector3.UP, f.cook.yaw - 0.40)
 			to = level * Vector3.LEFT
-	if place != Vector3.INF and it.card.has("two"):          # onto the ground: more to the side, where you see it fly
-		to = see * Vector3(-0.92, 0, -0.39)
-		level = Basis(Vector3.UP, 0.32) * level
+	if place != Vector3.INF and it.card.has("two"):          # onto the ground: forward and to your left, so that you see it fly and neither arm lies across the picture
+		to = see * Vector3(-0.64, 0, -0.76)
+		level = Basis(Vector3.UP, -0.35) * level
 	to = to.normalized()
 	var b := Basis(Vector3.UP.cross(to).normalized(), tip) * level
 	var lip := b * (level.inverse() * to * brim.x + Vector3.UP * brim.y)

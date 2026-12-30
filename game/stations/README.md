@@ -8,6 +8,9 @@ The four tables round the cart used to be the same plain table. Each spot has a 
 | `end_left` | a floury wooden trough on grown legs: dough | on a bent rod at the open flour |
 | `back_right` | a low clay hearth: rice and dolma | on the hump of its low wall, towards the cart |
 | `end_right` | a small wagon with steps for shelves and a straw roof: the pantry | under the front of its roof |
+| `cutting` | a trunk split in two, flat side up: knives and boards. 1.00 m high | on a bent branch at the end of its far edge |
+| `stoves` | a hearth of field stones with three mouths: second pot, pan, burgers. 1.00 m high | the same, at the end of its far edge |
+| the trough | a hollow trunk full of water beside the tripod, `water_trough.gd`. Pots and buckets are filled there, it never runs dry. Its place is `trough` in `core/places.gd` | |
 | `Stations.bring_post(kitchen)` | a lantern on a post, for tannour and oven together. Its place is `lamp` in `core/places.gd` | |
 
 ## What a part may count on
@@ -21,11 +24,12 @@ All in the table's own x and z, metres, y from the ground. The working side is -
 - Everything a part makes for itself where a body now is (a lantern, a stand, step boards) should stay away: `if not ResourceLoader.exists("res://stations/part.gd")`, or take it out.
 
 ## What it costs
-About 5,900 triangles for all of it, one draw for each body, one for all light in the damp air, one for all that lies on the ground. Each lantern is one light without shadows, dark from morning to dusk (`Night.lamp`).
+About 5,900 triangles for all of it, one draw for each body, one for all light in the damp air, one for all that lies on the ground. Each lantern is one light without shadows, dark from morning to dusk (`Night.lamp`). They are lit a little before the cart's own, because it gets dark under the trees first (`BEFORE` in `stations.gd`).
 
 ## How to change it
     python tools/stations/make.py TILES --shapes     # only builds the shapes, counts them and looks for holes. 10 seconds
     python tools/stations/make.py TILES              # paints them too, two minutes. TILES: see tools/cart/photo/make_tiles.py
+    python tools/stations/make.py TILES kitchen      # the three of tools/stations/kitchen.py, into kitchen.glb and kitchen.png
     STATIONS_TMP=DIR python tools/stations/make.py coat     # only the last coat (flour, soot, moss, joints, ground.png), from a bake that was made with the same DIR
     godot --headless --fixed-fps 60 res://stations/tests/run.tscn     # heights, solid shapes, feet, lanterns, cost
     godot res://tests/play.tscn -- OUT_DIR "start; hour 22.5; table back_left; table post; wait 1; cam 2.56 1.62 -3.62 2.38 0.95 -2.80 78; shot a"

@@ -4,7 +4,7 @@ extends RefCounted
 const TACKLE := "res://fishing/art/tackle.glb"
 const BODY := "res://seafood/art/fish.glb"                     # the seafood part's fish: the same body goes into the pan later
 
-const ROD := {model = "Rod", file = TACKLE, own = "res://fishing/rod.gd", mass = 0.6, sound = "wood", two = true,
+const ROD := {model = "Rod", file = TACKLE, own = "res://fishing/rod.gd", mass = 0.6, sound = "wood", two = true, tips = true,      # held by both hands, and yet it may point up to get past something
 	solid = [{bar = Vector3(0, 0, 0.40), to = Vector3(0, 0, -1.0), r = 0.014}, {bar = Vector3(0, 0, -1.0), to = Vector3(0, 0, -2.0), r = 0.008}],
 	grips = [{bar = Vector3(0, 0, 0.03), to = Vector3(0, 0, -0.03), r = 0.0165, back = Vector3(1.0, 0.35, 0), diag = 30.0},
 		{bar = Vector3(0, 0, 0.35), to = Vector3(0, 0, 0.29), r = 0.0175, back = Vector3(1.0, 0.2, 0), diag = 24.0}]}
@@ -14,10 +14,10 @@ var node := "res://fishing/fishing.gd"
 var sounds := "res://fishing/sound/"
 var cards := {
 	rod = ROD,
-	hazel_stick = {model = "Stick", file = TACKLE, own = "res://fishing/hazel_stick.gd", mass = 0.6, sound = "wood", solid = ROD.solid, grips = [ROD.grips[0]], carry = Vector3(62, 0, 0), points = 0.12},
+	hazel_stick = {model = "Stick", file = TACKLE, own = "res://fishing/hazel_stick.gd", mass = 0.6, sound = "wood", solid = ROD.solid, grips = [ROD.grips[0]], carry = Vector3(7, 0, 0), points = 0.12},
 	# its wall comes second: so nobody takes it for a bowl for soup or rice
 	bait_bowl = {model = "Bait_Bowl", file = TACKLE, own = "res://fishing/bait_bowl.gd", mass = 0.4, sound = "wood", solid = [{box = Vector3(0, 0.007, 0), half = Vector3(0.036, 0.006, 0.036)}, {wall = [[0.046, 0.013], [0.074, 0.033], [0.086, 0.054]], thick = 0.006, floor = 0.012}], grips = [{rim = 0.090, y = 0.040}]},
-	used_hood = _hood("Hood_Shut", 0.42, 0.05, "soft"), used_helmet = _hood("Helmet", 1.0, 2.0, "iron"),
+	used_hood = _hood("Hood_Shut", 0.42, 0.05, "soft"), used_helmet = _helmet(),
 	# carried by its bow, which lies before its bottom
 	used_cauldron = {model = "Cauldron", file = TACKLE, own = "res://fishing/used_hood.gd", mass = 4.0, sound = "iron", solid = [{bar = Vector3(0, 0, -0.09), to = Vector3(0, 0, 0.01), r = 0.130}],
 		grips = [{bar = Vector3(0.004, -0.045, -0.281), to = Vector3(0.004, 0.045, -0.281), r = 0.0105, back = Vector3(0, 0, -1), diag = 0.0}], carry = Vector3(80, 0, 0)},
@@ -45,6 +45,18 @@ static func _hood(model: String, small: float, kg: float, sound: String) -> Dict
 	return {model = model, file = TACKLE, own = "res://fishing/used_hood.gd", small = small, mass = kg, sound = sound,
 		solid = [{bar = Vector3(0, 0, -0.14) * small, to = Vector3(0, 0, 0.05) * small, r = (0.075 if model == "Hood_Shut" else 0.125) * small}],
 		grips = [{bar = Vector3(0, 0, -0.10) * small, to = Vector3(0, 0, 0.02) * small, r = 0.032, back = Vector3(0, 1, 0), diag = 40.0, any = true}]}
+
+
+## as wide as a bucket: one carries it by its rim, on the side where one stands, and its top hangs down
+static func _helmet() -> Dictionary:
+	var out := _hood("Helmet", 1.0, 2.0, "iron")
+	out.grips = []
+	for way: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN]:
+		var at := way * Vector3(0.148, 0.216, 0) + Vector3(0, 0, 0.138)
+		var along := way.cross(Vector3.BACK) * 0.045
+		out.grips.append({bar = at - along, to = at + along, r = 0.012, back = Vector3.BACK, diag = 0.0})
+	out.carry = Vector3(-80, 0, 0)
+	return out
 
 
 static func _fish(model: String, kg: float, long: float) -> Dictionary:

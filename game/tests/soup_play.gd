@@ -8,7 +8,7 @@ extends "res://tests/play.gd"
 ## boil SECONDS (so much later at once),
 ## fresh KIND#N (its colour is what is in it, at once), known WORD.. (no hint for this motion),
 ## season KIND#N ~salt GRAMS, soak KIND#N ML (rice drinks so much),
-## meal WATER FOOD=GRAMS ... (the pot holds a soup of this, all of it done)
+## meal WATER FOOD=GRAMS ... (the pot holds a soup of this, all of it done), meal_in KIND#N WATER FOOD=GRAMS ... (another vessel does)
 
 
 func _ready() -> void:
@@ -60,6 +60,12 @@ func _do(c: String) -> void:
 			for o in main.kitchen.items:
 				if o.kind == w[1]:
 					Morsels.at(main.kitchen).tell(o, {done = float(w[2])})
+		"swims":                                            # how every piece swims: how deep, how slanted, and how high the soup stands there
+			var by: Liquids = main.kitchen.get_node("Liquids")
+			for b in by.bits.things.values():
+				var top: Surface = by.tops.get(b.home)
+				if top and not b.falls:
+					print("SWIMS %d %s p %.2f %.2f size %.3f level %.4f sink %.2f dive %.4f heap %.4f flat %.4f slant %.2f" % [b.thing.id, b.thing.kind, b.p.x, b.p.y, b.size / top.wide, b.level, b.sink, b.dive, b.heap, b.flat, b.lean.y.angle_to(Vector3.UP)])
 		"lies":                                             # where every piece of food lies in the pot, and how far the wall is there
 			var pot := thing("pot")
 			var h := Hollow.of(pot)
@@ -105,8 +111,10 @@ func _do(c: String) -> void:
 					await get_tree().create_timer(0.1).timeout
 		"soak":                                             # soak KIND#N ML: so much of it is drunk. Only on the host
 			print("SOAKED ", l.soak(thing(w[1]), float(w[2])))
-		"meal":                                             # meal WATER FOOD=GRAMS ...: the pot holds a soup of this, all of it done
-			var pot := thing("pot")
+		"meal", "meal_in":                                  # meal WATER FOOD=GRAMS ...: the pot holds a soup of this, all of it done. meal_in KIND#N WATER ...: that vessel
+			var pot := thing("pot" if w[0] == "meal" else w[1])
+			if w[0] == "meal_in":
+				w = w.slice(1)
 			var b := Brew.new({water = float(w[1])}, 100.0)
 			for one in w.slice(2):
 				var part := one.split("=")
@@ -115,9 +123,10 @@ func _do(c: String) -> void:
 				else:
 					var ml := float(part[1]) * (1.0 if Larder.line(part[0]).flows else Liquids.JUICE / 1000.0)
 					b.add({part[0]: ml}, 100.0)
-					b.enrich(ml * Liquids.RICH * float(Brew.KINDS[part[0]].get("rich", 0.0 if Larder.line(part[0]).flows else 1.0)))
+					b.enrich(ml * Liquids.RICH * Broths.rich(part[0]))
 			l.brews[pot.id] = b
-			l.flows[pot.id].begin(b.colour())
+			if l.flows.has(pot.id):
+				l.flows[pot.id].begin(b.colour())
 			print("MEAL %s: %.0f ml, thick %.2f, cloud %.2f, fat %.2f, #%s" % [" ".join(w.slice(2)), b.amount(), b.thick(), b.cloud(), b.fat(), b.colour().to_html(false)])
 		"boil":                                             # boil SECONDS: so much later at once, with everything that swims in there getting on
 			var all := Morsels.at(main.kitchen)
@@ -165,6 +174,8 @@ func _do(c: String) -> void:
 					heap.append(pc)
 					if main.kitchen.linked() and main.kitchen.multiplayer.get_peers():
 						cuts._hear_cut.rpc(f.id, f.cuts, axis, d, pc.id, true)
+			for o: Food in heap.duplicate():                      # a mushroom's stalk is not in one piece with its rim
+				heap.append_array(main.kitchen.get_node("Cuts")._part_ways(o).slice(1))
 			var up := maxf(Kitchen.TOP, pot.global_position.y) + 0.5
 			for i in heap.size():
 				for t in 12:                                     # up first, then across: on the friends' tables it must not go through the pot's wall

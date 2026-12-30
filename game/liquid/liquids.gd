@@ -10,6 +10,7 @@ const START := {pot = [{water = 6400.0}, 86.0], pot_2 = [{water = 6400.0}, 86.0]
 	cauldron = [{"broth": 17000.0, "~salt": 136.0, "#carrot": 40, "#potato": 44, "#meat": 38, "#green": 32}, 97.0], jug = [{cream = 3060.0}, 18.0], jug_2 = [{water = 3060.0}, 14.0]}
 const LOOK := {pot = Vector3(0.23, 0.085, 0.035), cauldron = Vector3(0.055, 0.045, 0.04), bowl = Vector3(0.16, 0.10, 0.06), jug = Vector3(0.045, 0.095, 0.060), ladle = Vector3(0.10, 0.06, 0.03), bucket = Vector3(0.25, 0.115, 0.048)}
 const MOST := {ladle = 230.0, bowl = 300.0, jug = 330.0, pot = 900.0, cauldron = 1200.0, bucket = 1100.0}      # millilitres a second
+const BUCKET := 39804            # the number of the water bucket, the same for everybody; nobody else gives it away
 const TELL := 0.1
 const NAP := 0.25
 const JUICE := 260.0             # millilitres of colour in a kilo of food
@@ -39,7 +40,7 @@ var bits := Bits.new()
 var embers: Embers
 var sounds := LiquidSounds.new()
 var _vessels: Array[Item] = []
-var _known := Vector2i(-1, -1)      # how many things there are, and the newest
+var _known := -1                     # Kitchen.comings
 var _fires := []                 # whatever else warms a pot: it has heat_under(vessel) -> 0..1. Open coals may also have high(place): how high they lie on the table,
 # and wetted(place, millilitres): true if that fell onto them
 var _solids := []                # whatever stands in a pot like stones: it has displaces(vessel) -> Vector2(millilitres, how high it reaches above the pot's zero)
@@ -78,6 +79,7 @@ var _slopped := {}               # way -> the direction: what went there in this
 var _hissed := 0.0
 var really := {}                 # vessel id -> Brew: what is in there while the title shows a soup of its own. This is what gets saved
 var _smoke := []                 # like steam, but from what burns
+var _whose := {}                 # vessel id -> which one it is, get_instance_id()
 var crusts := {}                 # vessel id -> Crust: what dried on its wall and burned on its bottom
 var _rolls := {}                 # vessel id -> how hard the fire makes it boil, 0..1: it dies down quickly when the pot is taken off
 var _turned := {}                # [vessel, from, to] -> millilitres that became something else, the others don't know yet
@@ -117,7 +119,7 @@ func _ready() -> void:
 	drops.into = func(p: Vector3) -> Dictionary: return under(p, null)
 	drops.hit = _drop_in
 	var b := Bucket.new()
-	b.setup("bucket", kitchen.new_id() if kitchen.by_id.has(kitchen.items.size()) else kitchen.items.size(), _bucket_place(), kitchen)
+	b.setup("bucket", BUCKET, _bucket_place(), kitchen)
 	kitchen.add_item(b)
 	kitchen.child_entered_tree.connect(_new_piece)
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -138,28 +140,30 @@ func stocked() -> Array:
 
 ## it waits beside the place where you dip it
 func _bucket_place() -> Transform3D:
-	var p := Vector2(0.74, -2.80)                            # beside the way to the stream, clear of the butcher's block
+	var p: Vector2 = Places.ground("trough").at + Vector2(0.95, 0.10)
 	return Transform3D(Basis(Vector3.UP, 0.5), Vector3(p.x, Clearing.high(p) + 0.004, p.y))
 
 
 ## a station has gone, and with it perhaps a fire: nobody may ask that one any more, see Kitchen.drop_part()
 func look_again() -> void:
-	_known = Vector2i(-1, -1)
+	_known = -1
 	_look_round()
 
 
 ## new things on the table?
 func _look_round() -> void:
-	var now := Vector2i(kitchen.items.size(), kitchen.items[-1].id if kitchen.items else -1)
-	if _known == now:
+	if _known == kitchen.comings:
 		return
-	_known = now
+	_known = kitchen.comings
 	_fires = kitchen.get_children().filter(func(n: Node) -> bool: return n.has_method("heat_under"))
 	_solids = kitchen.get_children().filter(func(n: Node) -> bool: return n.has_method("displaces"))
 	_vessels.clear()
 	for it in kitchen.items:
 		if Hollow.of(it):
 			_vessels.append(it)
+			if _whose.get(it.id, it.get_instance_id()) != it.get_instance_id():
+				_other_one(it.id)
+			_whose[it.id] = it.get_instance_id()
 			if not brews.has(it.id):
 				var s := _at_first(it)
 				brews[it.id] = Brew.new(s[0], s[1])
@@ -168,6 +172,16 @@ func _look_round() -> void:
 	for id: int in brews.keys():
 		if kitchen.thing(id) == null:
 			_forget(id)
+
+
+## Its vessel went and came again with the same number between two pictures, when a kitchen is built anew: what one sees of its soup
+## belonged to the old one, and went with it
+func _other_one(id: int) -> void:
+	for m: Dictionary in [tops, flows, streams, _bubbles, crusts]:
+		if m.has(id) and is_instance_valid(m[id]):
+			m[id].queue_free()
+		m.erase(id)
+	_naps.erase(id)
 
 
 ## this vessel is gone, and its soup with it
@@ -1362,7 +1376,7 @@ func _land(from: Item, at: Vector3, speed: Vector3, ml: float) -> void:
 			_ringed = 0.0
 			sounds.shot("spill", at, 0.35 * strong)
 		if _rng.randf() < 0.3:
-			drops.splash(at + Vector3.UP * 0.002, c, (0.15 if at.y > 0.5 else 0.4) * strong, 0.012 + 0.03 * strong)
+			drops.splash(at + Vector3.UP * 0.002, c, (0.4 if Item.near_ground(at, 0.5) else 0.15) * strong, 0.012 + 0.03 * strong)
 		return
 	if not u.has("surface"):
 		if _rng.randf() < 0.25:
@@ -1734,7 +1748,10 @@ func _who_swims() -> void:
 				loose[k] = [o]
 	var now := {}
 	for v in _vessels:
-		if not is_instance_valid(v) or v.card.has("dips") or v.holders or not wet(v) or not tops.has(v.id):
+		if not is_instance_valid(v) or v.card.has("dips") or v.holders or not tops.has(v.id):
+			continue
+		var dry := not wet(v)
+		if dry and v.wide() < 0.10:                          # no ladle stands in a bowl
 			continue
 		var top: Surface = tops[v.id]
 		var r := v.wide() + 0.05
@@ -1748,9 +1765,15 @@ func _who_swims() -> void:
 					near.append_array(loose[Vector2i(kx, kz)])
 		for o in near:
 			var p := o.global_position
-			if p.y > top.high and o is Food and not _slipping.has(o.id) and Vector2(p.x - mid.x, p.z - mid.y).length() < v.round_part():      # it must not end up dry on the ladle that stands in there
-				_slipping[o.id] = true
-				_apart(o, true)
+			if (dry or p.y > top.high) and o is Food and not _slipping.has(o.id) and Vector2(p.x - mid.x, p.z - mid.y).length() < v.round_part():      # it must not end up dry on the ladle that stands in there
+				var lies := _on_ladle(o)
+				if lies or not dry:
+					_slipping[o.id] = true
+					_apart(o, true)
+				if lies:
+					o.sleeping = false
+			if dry:
+				continue
 			if p.y > top.high + 0.10 or absf(p.x - v.global_position.x) > r or absf(p.z - v.global_position.z) > r \
 					or p.y > top.high + 0.004 and not _stands_in(o, top.high, v.wide() * 2.0) or not kitchen._lies_in(v, o):
 				continue
@@ -1777,6 +1800,16 @@ func _who_swims() -> void:
 
 
 var _slipping := {}                                       # food on its way down into a pot
+
+
+## it came to rest on a ladle that stands in a pot
+func _on_ladle(o: Item) -> bool:
+	for l in _vessels:
+		if l.card.has("dips") and l.holders.is_empty():
+			var d := o.global_position - l.global_position
+			if d.y > 0.0 and d.y < 0.10 and Vector2(d.x, d.z).length() < l.wide() + 0.02:
+				return true
+	return false
 
 
 ## a big steak that came to rest leaning on the wall, its lower end in the soup, slides in as well. A whole carp is too long for that
@@ -1895,7 +1928,9 @@ func _hear_juice(vessel: int, id: int, kind: String, ml: float) -> void:
 		_given[id] = minf(float(_given.get(id, 1.0)) + ml / (o.mass * float(Stew.MUSH.get(Stew.name_of(o), 100.0))), 2.0)
 		return
 	_given[id] = minf(float(_given.get(id, 0.0)) + ml / (o.mass * JUICE), 1.0)
-	brews[vessel].enrich(ml * RICH * float(Brew.KINDS[kind].get("rich", 1.0)))
+	if o.kind.begins_with("cut_"):                         # of today's cut the soup has as much as the meat in it
+		brews[vessel].add({"~cut": Larder.cut_in(o.kind, ml / JUICE) * float(Larder.line(o.kind).gives)}, brews[vessel].heat)
+	brews[vessel].enrich(ml * RICH * Broths.rich(kind))
 	_show_done(id)
 	if flows.has(vessel):
 		# a cloud of its colour around it, as strong as its juice really is

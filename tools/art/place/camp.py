@@ -8,25 +8,30 @@ FIRE = at.FIRE
 RING = at.RING
 
 
-def soot(p):
-    return step(.70, .40, np.hypot(p[:, 0] - FIRE[0], p[:, 2] - FIRE[2]))
+def soot(p, mid):
+    return step(.70, .40, np.hypot(p[:, 0] - mid[0], p[:, 2] - mid[2]))
 
 
-def fire_stones():
-    """eight stones and a gap where a ninth would lie: through it the embers are raked out to the kettle's place. Sunk in, none higher than 26 cm, nothing further out than the ring: the tripod stands round them"""
+def fire_stones(mid=FIRE, cooks=True):
+    """eight stones and a gap where a ninth would lie: through it the embers are raked out to the kettle's place. Sunk in, none higher than 26 cm, nothing further out than the ring: the tripod stands round them.
+    `cooks`: towards the cart they are small and lie close to the flames, so that the feet of whoever stirs get near the pot. at.COOK is how far out those are"""
     s, g = Shape(), np.random.default_rng(3)
     n = 9
     for k in range(n):
-        an = 2 * np.pi * (k + .5) / n + g.normal() * .05
+        gap = np.arctan2(at.EMBERS[2] - FIRE[2], at.EMBERS[0] - FIRE[0])
+        an = gap + 2 * np.pi * (k - 7) / n + g.normal() * .05
         w = np.array([.41 + .06 * g.random(), .33 + .07 * g.random(), .28 + .03 * g.random()])
-        r = RING - w[2] / 2 - .015
-        c = FIRE + [np.cos(an) * r, 0, np.sin(an) * r]
+        out = RING
+        if cooks and np.sin(an) > .55:                                  # +z: the side of the cart
+            w, out = w * [.72, .62, .50], at.COOK
+        r = out - w[2] / 2 - .015
+        c = mid + [np.cos(an) * r, 0, np.sin(an) * r]
 
         def paint(p, nn):
-            face = step(-.25, .5, (FIRE - p)[:, [0, 2]] @ nn[[0, 2]] / .5)
-            return np.stack([.45 + .55 * step(-.02, .10, p[:, 1]), np.clip(soot(p) * 1.2, 0, 1) * face, np.full(3, step(.70, .52, soot(p).mean()) * (nn[1] < .8) * ((k * 5 + int(nn[0] * 3)) % 3 == 0) * .62), np.ones(3)], 1)
+            face = step(-.25, .5, (mid - p)[:, [0, 2]] @ nn[[0, 2]] / .5)
+            return np.stack([.45 + .55 * step(-.02, .10, p[:, 1]), np.clip(soot(p, mid) * 1.2, 0, 1) * face, np.full(3, step(.70, .52, soot(p, mid).mean()) * (nn[1] < .8) * ((k * 5 + int(nn[0] * 3)) % 3 == 0) * .62), np.ones(3)], 1)
         turn = np.pi / 2 - an + g.normal() * .12
-        if k != 7:
+        if k != 7 or not cooks:
             stone(s, c, w, 140 + k, 1., paint, .24, 18, turn=turn)
     return s
 
@@ -46,7 +51,7 @@ def ember_stones():
     return s
 
 
-def fire_wood(bark, ends):
+def fire_wood(bark, ends, FIRE=FIRE):
     g = np.random.default_rng(8)
     char = lambda p, t, a: np.stack([np.full(len(p), .95), step(.44, .26, np.hypot(p[:, 0] - FIRE[0], p[:, 2] - FIRE[2])), 0 * t, .10 + .90 * step(.20, .40, np.hypot(p[:, 0] - FIRE[0], p[:, 2] - FIRE[2]))], 1)      # burnt black toward the middle
     for k in range(7):                                                 # a star of split logs that are pushed in as they burn down

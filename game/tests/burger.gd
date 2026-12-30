@@ -280,6 +280,10 @@ func _smash() -> void:
 	check("it stays on the plate", not b.lies(p).is_empty(), b.lies(p))
 	var high := p.high
 	await look(func() -> Vector3: return p.global_position + Vector3.UP * 0.01)
+	await wait(0.4)
+	var eye := f.cook.camera
+	var gap := eye.unproject_position(hold().global_position).distance_to(eye.unproject_position(p.global_position)) / eye.unproject_position(p.global_position).distance_to(eye.unproject_position(p.global_position + eye.global_basis.x * (p.broad + 0.055)))
+	check("the iron is out of the way, so one sees the meat", gap > 1.0, gap)
 	f.grip = true
 	await wait(0.15)
 	await pull(0.5, 0.3)
@@ -562,7 +566,7 @@ func _bun() -> void:
 	check("buns lie in the pantry", bun != null)
 	if bun == null:
 		return
-	await stand(-2.70, bun.global_position.z + 0.10)          # beside the wagon's shafts, on a pile of empty crates
+	await stand(Places.stand("end_right").x, bun.global_position.z + 0.10)
 	await look(func() -> Vector3: return bun.global_position + Vector3.UP * 0.02)
 	await click()
 	await wait(1.0)
@@ -655,8 +659,8 @@ func _new_cart() -> void:
 	var salted := patty(Vector3(-0.3, 1.2, -0.5))
 	b._mixed(salted, Mix.new({beef = 100.0, "~salt" = 1.2}, 1.0, 0.6))
 	check("salt from the basin is a taste, not a food", is_equal_approx(Morsels.at(k).of(salted).tastes.get("salt", 0.0), 1.2) and not Morsels.at(k).of(salted).mix.has("~salt"))
-	var there := Griddle.PLACE + Vector3.UP * Griddle.HIGH
-	check("travelers set it up where it stands", (Plugs.all().filter(func(p: RefCounted) -> bool: return p.get("title") == "Burger")[0].gift.stands as Vector3).distance_to(Griddle.PLACE) < 0.001)
+	var there := Places.on_counter("burgers").origin + Vector3.UP * Griddle.HIGH
+	check("travelers set it up where it stands", Plugs.all().filter(func(p: RefCounted) -> bool: return p.get("title") == "Burger")[0].gift.get("counter", "") == "burgers")
 	k.drop_part("Burger")
 	await wait(0.3)
 	check("without it no plate, no iron and no fire", k.thing(Burgers.FIRST) == null and k.thing(Burgers.FIRST + 1) == null and Heat.at(k, there) < 0.05, Heat.at(k, there))

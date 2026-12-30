@@ -3,6 +3,7 @@
 # The friend looks on (`give` is only told to who joins afterwards, so the leg has to lie there before they come), and a third player comes when it is done. Then the three tables have to be the same.
 #   tests/bone_two.sh            (needs `godot` on the path; about 40 seconds)
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=$(mktemp -d)
 play() { timeout 90 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 clear="gone carrot#0; gone carrot#0; gone onion#0; gone onion#0; gone mushroom#0; gone mushroom#0; gone mushroom#0; gone meat#0"

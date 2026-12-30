@@ -6,12 +6,17 @@ extends Node3D
 
 const FILE := "res://counter/counter.glb"
 const FIRST := 6011                          # board, pot, and the two ladles after them. See "Numbers" in the README
-const LEANS := {pot = Vector3(0.62, 0, 0.78), pot_2 = Vector3(0.42, 0, 0.90)}      # away from the boards and the slate, so no handle is in anybody's way
+## Where the long handle of a ladle points that lies across its pot: to the cook's right, both the same way, over what is low there. Not towards the
+## fire: standing up in the pot the two were the first thing one saw of the guests. And never towards each other, or they cross
+const POINTS := {pot = Vector3(-1, 0, 0), pot_2 = Vector3(-0.944, 0, -0.33)}
+const BACK := 0.045                          # so far behind the middle of the pot, for whoever reaches into it
 
 static var away := false                     # for tests that need the cart as it was before
 
 var kitchen: Kitchen
 var tray: Node3D
+var _ladles := []                            # {it, held, t: on its way down 0 to 1, pot, from, to}
+var _ladles_of := -1
 
 
 func _ready() -> void:
@@ -37,8 +42,8 @@ func _ready() -> void:
 	_lay("board", FIRST, Places.on_counter("board_2", 0.002))
 	_lay("pot", FIRST + 1, Places.on_counter("pot_2", Embers.TALL + 0.002))
 	for i in 2:
-		var spot: String = LEANS.keys()[i]
-		var l := _lay("ladle", FIRST + 2 + i, Places.on_counter(spot, Embers.TALL + 0.002) * _leaning(Places.on_counter(spot).basis.inverse() * LEANS[spot]))
+		var spot: String = POINTS.keys()[i]
+		var l := _lay("ladle", FIRST + 2 + i, Places.on_counter(spot, Embers.TALL + 0.002) * across(Places.on_counter(spot).basis.inverse() * POINTS[spot]))
 		l.skin.material_override = Tripod.iron("res://assets/scans/wood.png")
 
 
@@ -58,18 +63,76 @@ func _lay(kind: String, id: int, at: Transform3D) -> Item:
 	return kitchen.make(kind, id, at)
 
 
-## a ladle that waits in a pot: its bowl on the bottom, its long handle over the rim on the side of `arm`. In the pot's own space
-static func _leaning(arm: Vector3) -> Transform3D:
+## A ladle that waits on its pot: it lies across it, the bowl on the far rim and the handle on the near one, flat over the soup. In the pot's own
+## space. `arm`: where the handle points
+static func across(arm: Vector3) -> Transform3D:
 	var ladle: Dictionary = Cards.all.ladle
-	var pot: Dictionary = Cards.all.pot.solid[0]
-	var rim := Vector2(pot.wall[-1][0], pot.wall[-1][1])
+	var wall: Array = Cards.all.pot.solid[0].wall[-1]
+	var rim := Vector2(wall[0], wall[1])
 	var bar: Vector3 = ladle.solid[1].bar
 	var stick: Vector3 = (ladle.solid[1].to - bar).normalized()
 	arm = arm.normalized()
+	var beside := arm.cross(Vector3.UP)
+	beside *= BACK * (1.0 if beside.dot(Vector3.BACK) > 0.0 else -1.0)
+	var half := sqrt(rim.x * rim.x - BACK * BACK)
 	var level := Basis(Vector3.UP, atan2(arm.x, arm.z))
-	var low := arm * 0.030 + Vector3.UP * (float(pot.floor) + 0.050)
-	var rest := arm * (rim.x - 0.004) + Vector3.UP * (rim.y + 0.013)
+	var low := beside - arm * (half - 0.008) + Vector3.UP * (rim.y + 0.051)
+	var rest := beside + arm * (half + 0.006) + Vector3.UP * (rim.y + 0.012)
 	var b := level
-	for i in 4:                                              # the handle does not start in the middle of the bowl
+	for i in 6:                                              # the handle does not start in the middle of the bowl
 		b = Basis(Quaternion(level * stick, (rest - (low + b * bar)).normalized())) * level
 	return Transform3D(b, low)
+
+
+## Whoever lets go of a ladle over a pot finds it lying across again
+func _physics_process(dt: float) -> void:
+	if _ladles_of != kitchen.comings:
+		_ladles_of = kitchen.comings
+		_ladles.clear()
+		for it in kitchen.items:
+			if it.kind == "ladle":
+				_ladles.append({it = it, held = false, t = -1.0})
+	for l: Dictionary in _ladles:
+		var there: Variant = l.it
+		if not is_instance_valid(there):                     # one ladle gone and one new in the same moment
+			_ladles_of = -1
+			continue
+		var it: Item = there
+		if it.holders:
+			l.held = true
+			l.t = -1.0
+		elif l.held:
+			l.held = false
+			var v := kitchen.vessel_at(it.global_position, it) if it.mine() and it.inside == null else null
+			if v and v.kind == "pot" and v.holders.is_empty() and it.global_position.y < kitchen.rim_of(v) + 0.16:
+				l.t = 0.0
+				l.pot = v
+				l.from = v.global_transform.affine_inverse() * it.global_transform
+				l.to = across(_way(v))
+		if l.t < 0.0:
+			continue
+		if not it.mine() or not is_instance_valid(l.pot) or l.pot.holders:
+			l.t = -1.0
+			it.settle()
+			continue
+		l.t += dt / 0.28
+		var k := smoothstep(0.0, 1.0, l.t)
+		var from: Transform3D = l.from
+		var to: Transform3D = l.to
+		it.freeze = true
+		it.global_transform = l.pot.global_transform * Transform3D(Basis(from.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), k)), from.origin.lerp(to.origin, k) + Vector3.UP * 0.05 * sin(PI * k))
+		if l.t >= 1.0:
+			l.t = -1.0
+			it.settle()
+			kitchen.knock(it, l.pot.card.sound, 0.25)
+
+
+## where the handle points: on the cart's two pots as it was laid out, elsewhere to the right of who let it go
+func _way(pot: Item) -> Vector3:
+	var turn := pot.global_basis.inverse()
+	if pot.id == 1 or pot.id == FIRST + 1:
+		var spot := "pot" if pot.id == 1 else "pot_2"
+		if pot.global_position.distance_to(Places.on_counter(spot).origin) < 0.15:
+			return turn * (POINTS[spot] as Vector3)
+	var c := kitchen.my_cook()
+	return turn * (c.global_basis.x if c else Vector3.LEFT)

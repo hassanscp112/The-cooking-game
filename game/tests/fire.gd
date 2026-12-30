@@ -109,8 +109,8 @@ func _pull() -> void:
 	await press()
 	await calm()
 	check("it is in the hand", f.hand().held == rake)
-	k.my_cook().place = Vector2(1.0, 2.3)
-	await look(Vector3(0.4, 0.05, 3.6))
+	k.my_cook().place = OnTable.by("fire", Vector2(1.0, 2.3))
+	await look(OnTable.beside("fire", Vector3(0.4, 0.05, 3.6)))
 	check("it rakes the fire", f.job == "rake", f.job)
 	f.grip = true
 	for i in 40:
@@ -121,7 +121,7 @@ func _pull() -> void:
 	check("one pull brings embers", Fire.patch > 0.5, Fire.patch)
 	check("they are missing in the fire", fire.camp.embers < 0.95, fire.camp.embers)
 	var was := Fire.patch
-	await look(Vector3(0.4, 0.05, 3.6))
+	await look(OnTable.beside("fire", Vector3(0.4, 0.05, 3.6)))
 	await press()
 	await calm()
 	check("a click pulls by itself", Fire.patch > was + 0.1, [was, Fire.patch])

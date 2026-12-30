@@ -9,7 +9,7 @@ var _laid := false
 
 
 func title() -> String:
-	return "cover"
+	return "lay over"      # not "cover": that one is a lid on its pot, see FlatHands._hold_out
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
@@ -21,6 +21,8 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		return null
 	if it is Dough and it.lies() and not it.taken():
 		return bakery.trough_under(it) if bakery.trough_under(it) else it
+	if it is ShapedDough and it.lies():
+		return it
 	return it if bakery.takes(it) and it.is_vessel() else null
 
 
@@ -35,7 +37,7 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 	var h := f.hand()
 	if not is_instance_valid(_on):
 		return h.aim
-	var top := (f.cook.kitchen.rim_of(_on) if _on.is_vessel() else _on.global_position.y + (_on as Dough).tall)
+	var top := (f.cook.kitchen.rim_of(_on) if _on.is_vessel() else _on.global_position.y + ((_on as Dough).tall if _on is Dough else (_on as ShapedDough).tall()))
 	if _t > DOWN and not _laid:
 		_laid = true
 		var bakery := f.cook.kitchen.get_node("Bakery") as Bakery

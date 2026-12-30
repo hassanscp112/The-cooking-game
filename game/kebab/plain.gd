@@ -26,7 +26,7 @@ func _process(dt: float) -> void:
 		return
 	_alone += dt
 	var far := global_position.distance_to(home.origin)
-	if far < card.peg and _alone > 0.05 or global_position.y < 0.5 and _alone > 1.5:
+	if far < card.peg and _alone > 0.05 or _alone > 1.5 and Item.near_ground(global_position, 0.5):
 		global_transform = home
 		shelve(true)
 

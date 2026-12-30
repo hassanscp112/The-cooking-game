@@ -74,6 +74,8 @@ func _process(dt: float) -> void:
 
 ## the one that hangs over the fire. A cart without it has no side dish
 func the_pot() -> Item:
+	if Clearing.FIRE.z < 0.0:                                # it hangs behind the counter: only the cooks go there (Hassan, 2026-12-27)
+		return null
 	var there := kitchen.get_node_or_null("Tripod")
 	return there.pot if there and is_instance_valid(there.pot) else null
 

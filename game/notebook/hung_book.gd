@@ -6,8 +6,8 @@ extends Node3D
 ## Somebody asks for one of its dishes again: it opens there where it hangs. At the left the dish and who asks for it, at the right
 ## roughly what went in, one to three of each. No steps, nothing to tick off: how it is made, the cook knows.
 
-const AT := Vector3(-1.462, 1.77, -0.622)       # the peg, on the inner side of the column
-const FACES := PI / 2 + 0.42                    # to the cooks behind the counter
+static var AT: Vector3 = ThinCart.post(-1.0, -1.0) + Vector3(1, 0, -1) * (ThinCart.post_half() - ThinCart.info().post_cut * 0.5) + Vector3.UP * 0.97     # the peg, on the cut corner of the column that looks to the cooks. High enough to strew tea into the pot below it
+const FACES := PI * 0.75                        # to the cooks behind the counter
 const SIZE := Vector3(0.216, 0.306, 0.040)
 const DROP := 0.085                             # from the peg to the top of the book
 const PICTURE := "res://notebook/hung.png"
@@ -201,7 +201,7 @@ func _changed(from: Object) -> void:
 # ------------------------------------------------------------ a new page
 
 func _send(p: Dictionary) -> void:
-	var from := Clearing.FIRE + Vector3(0, 1.1, 0)
+	var from := Clearing.CAMP + Vector3(0, 1.1, 0)
 	var g := kitchen.get_node_or_null("Guests") as Guests
 	if g:
 		var best := INF

@@ -106,10 +106,11 @@ func _faces() -> void:
 	for g: Dictionary in Worth.gifts():
 		if Gifts.there(g):
 			brought.append_array(g.get("foods", []))
+	brought.append_array(Worth.WARES.keys())
 	for k: String in brought.duplicate():
 		brought.append_array(Pantry.lines().get(k, {}).get("also", []))
 	var never := Pantry.lines().keys().filter(func(k: String) -> bool: return k not in brought)
-	check("and every food in the pantry is brought by somebody, one day", never.is_empty(), never)
+	check("and every food in the pantry is in a shop, or brought by somebody, one day", never.is_empty(), never)
 	print("       in no group: ", Larder.ALL.keys().filter(func(k: String) -> bool: return not Judge.GROUPS.values().any(func(g: Array) -> bool: return k in g)))
 	for k: String in Judge.BAD:
 		check("a line for %s" % k, Judge.BAD[k].size() > 0)
@@ -120,7 +121,7 @@ func _whys() -> void:
 	check("delicious", t.call({}) == "", t.call({}))
 	check("hard", t.call({raw = 0.5}) == "hard")
 	check("burnt at the edges", t.call({burnt = 0.2}) == "black")
-	check("mush", t.call({over = 0.8}) == "mush")
+	check("too long in water it is mush, over a fire it dries out", t.call({over = 0.8}) == "mush" and t.call({over = 0.8, how = "pan"}) == "dry" and t.call({over = 0.8, how = "coals"}) == "dry")
 	check("no salt", t.call({taste = {salt = 0.2}, how = "pan"}) == "bland")
 	check("in a pot too", t.call({taste = {salt = 0.2}}) == "bland")
 	check("salt is right from 0.4 to 1.6", t.call({taste = {salt = 0.5}}) == "" and t.call({taste = {salt = 1.5}}) == "")
@@ -128,7 +129,7 @@ func _whys() -> void:
 	check("fighting tastes", t.call({muddy = 0.7}) == "muddy")
 	check("one taste shouts", t.call({word = "sour"}) == "sour", Judge.judge(soup({word = "sour"}), {}).line)
 	check("unless they asked for it", Judge.judge(soup({word = "sour", taste = {salt = 0.8, sour = 1.8}}), {want = Wishes.ALL.wake.want}).coins == 5)
-	check("a spoonful", t.call({grams = 20.0}) == "little")
+	check("a spoonful, but one egg is a meal", t.call({grams = 20.0}) == "little" and t.call({grams = 54.0, how = "pan"}) == "")
 	check("only water", t.call({kinds = {water = 1.0}}) == "water")
 	check("hummus is cold and right", t.call({what = "cold", cool = true, heat = 15.0}) == "")
 	check("and warm it is not", t.call({what = "cold", cool = true, heat = 70.0}) == "warm")
@@ -301,6 +302,7 @@ func _fitting(want: Dictionary) -> Dictionary:
 			"least": d.kinds = {broth = 0.4, carrot = 0.1, onion = 0.1, beef = 0.1, mushroom = 0.1, bread = 0.1}
 			"colour": d.colour = {orange = Color(0.9, 0.5, 0.1), red = Color(0.7, 0.1, 0.15), white = Color(0.95, 0.9, 0.8), dark = Color(0.2, 0.1, 0.05), brown = Color(0.5, 0.3, 0.12), green = Color(0.3, 0.5, 0.15)}[v[0]]
 			"soft": pass
+			"broth": d.broth = {v[0]: 1.0}
 			"cool": d.cool = true
 			_: 
 				var mid: float = (v[0] + minf(v[1], v[0] + 1.0)) * 0.5 if v[1] < 100 else v[0] + 5.0
@@ -380,7 +382,7 @@ func _words() -> void:
 	for m: Dictionary in Kids.MINDS + Kids.OWN.kid_egg:
 		all.append_array(m.say)
 	all.append_array(Kids.YES + Kids.SAME + Kids.LOVED + Kids.HOT + Kids.AFTER.values())
-	all.append_array(Judge.YES + Judge.LOVED + Judge.HOT + Judge.AGAIN + Judge.RICHER + Wishes.HEARD)
+	all.append_array(Judge.YES + Judge.CUT + Judge.LOVED + Judge.HOT + Judge.AGAIN + Judge.RICHER + Wishes.HEARD)
 	for lines: Array in Wishes.BACK.values():
 		all.append_array(lines)
 	for k: String in Judge.TASTES:

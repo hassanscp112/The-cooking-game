@@ -33,7 +33,7 @@ static func is_bread(it: Item) -> bool:
 
 ## may a skewer be pulled out over this?
 static func takes(it: Item) -> bool:
-	return it != null and it.holders.is_empty() and it.inside == null and it.global_position.y > 0.5 and (is_bread(it) or it.kind == "board" or _is_plate(it))
+	return it != null and it.holders.is_empty() and it.inside == null and (is_bread(it) or it.kind == "board" or _is_plate(it)) and not Item.near_ground(it.global_position, 0.5)
 
 
 static func _is_plate(it: Item) -> bool:
@@ -179,7 +179,7 @@ func _process(dt: float) -> void:
 ## lies on the fire's side of the counter, where a traveler takes it: what is on it goes along
 static func _served(it: Item) -> bool:
 	var p := it.global_position
-	return p.z > 0.20 and p.y > 0.9 and absf(p.x) < 1.35 and it.holders.is_empty() and it.inside == null and not it.shelved and it.quiet > 0.2 and it.boss != Guests.NOBODY
+	return p.z > Places.front("served") and p.y > 0.9 and absf(p.x) < Kitchen.TABLE.x - 0.37 and it.holders.is_empty() and it.inside == null and not it.shelved and it.quiet > 0.2 and it.boss != Guests.NOBODY
 
 
 # ------------------------------------------------------------ how far it is closed

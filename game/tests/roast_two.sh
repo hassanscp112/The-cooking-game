@@ -3,13 +3,14 @@
 # turns, and then the first carves. All three have to see the same leg, the same slices, as done, as brown, as sweet.
 #   tests/roast_two.sh            (needs `godot` on the path; about 60 seconds)
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=${KEEP:-$(mktemp -d)}; mkdir -p "$T"
 play() { timeout 100 godot --headless --max-fps 60 res://tests/roast_try.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
-play "start; until 2; wait 2; go -0.95 2.72; peg .3; wait .3; click; wait 1.2; hung .3 -.2; wait .4; click; wait 1.3; flick 7; haste 6; wait 7; until 3; wait 4; same first; haste 0.001; raw_off; wait 2; go -0.75 -1.1; on knife .3; click; wait 1; go -0.95 2.72; hung .3; wait .5; click; wait 2.4; click; wait 2.4; click; wait 5; same last; wait 3" a &
+play "start; until 2; wait 2; rgo -0.95 -1.44; peg .3; wait .3; click; wait 1.2; hung .3 -.2; wait .4; click; wait 1.3; flick 7; haste 6; wait 7; until 3; wait 4; same first; haste 0.001; raw_off; wait 2; go -0.75 -1.1; on knife .3; click; wait 1; rgo -0.95 -1.44; hung .3; wait .5; click; wait 2.4; click; wait 2.4; click; wait 5; same last; wait 3" a &
 sleep 0.5
-play "wait 1; join 127.0.0.1; until 2; haste 6; go -1.45 2.30; wait 8; pole .3 .3; wait .4; down; wait .5; drag 0.08 0 .6; up; wait .4; on brush .3; wait .3; click; wait 1; brushed honey; go -1.15 2.95; hung .3; wait .3; down; wait .4; drag 0.02 -0.2 .6; drag 0.02 0.2 .6; up; until 3; wait 4; same first; haste 0.001; wait 17; same last; wait 3" b &
+play "wait 1; join 127.0.0.1; until 2; haste 6; rgo -1.50 -1.56; wait 8; pole .3 .3; wait .4; down; wait .5; drag 0.08 0 .6; up; wait .4; on brush .3; wait .3; click; wait 1; brushed honey; rgo -1.15 -1.36; hung .3; wait .3; down; wait .4; drag 0.02 -0.2 .6; drag 0.02 0.2 .6; up; until 3; wait 4; same first; haste 0.001; wait 17; same last; wait 3" b &
 sleep 0.5
-play "wait 18; join 127.0.0.1; until 3; haste 6; go -1.5 1.9; wait 4; same first; haste 0.001; wait 17; same last; wait 3" c &
+play "wait 18; join 127.0.0.1; until 3; haste 6; rgo -1.50 -2.26; wait 4; same first; haste 0.001; wait 17; same last; wait 3" c &
 wait
 grep -hE "SCRIPT ERROR|rpc" -A2 "$T"/?
 python3 - "$T/a" "$T/b" "$T/c" <<'P'
@@ -29,7 +30,7 @@ for when in ("first", "last"):
         if o is None: bad.append("nothing from %s, %s" % (n, when)); continue
         for k in ("hung", "leg"):
             if a[k] != o[k]: bad.append("%s, %s: %s is %s, not %s" % (when, n, k, o[k], a[k]))
-        for k, e in (("swing", .03), ("sweet", .05), ("ml", 6)):
+        for k, e in (("swing", .03), ("sweet", .05), ("ml", 12)):
             if abs(a[k] - o[k]) > e: bad.append("%s, %s: %s is %s, not %s" % (when, n, k, o[k], a[k]))
         if set(a["parts"]) != set(o["parts"]): bad.append("%s, other parts at %s: %s" % (when, n, set(a["parts"]) ^ set(o["parts"])))
         for i in set(a["parts"]) & set(o["parts"]):

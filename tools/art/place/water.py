@@ -80,7 +80,7 @@ def stones():
         an, r = g.random() * 6.28, 1 + .16 * g.random()
         q = np.array([at.POOL[0] + np.cos(an) * at.POOL[2] * r, at.POOL[1] + np.sin(an) * at.POOL[3] * r]) if i % 2 else at.stream.point(at._sp - 9 + 17 * g.random(), (.45 + .25 * g.random()) * (1 if g.random() < .5 else -1))
         b = at.brim([q])[0][0]
-        if not -.10 < b < .16 or (at.DIP[0] - .35 < q[0] < at.DIP[1] + .35 and q[1] > -4.):
+        if not -.10 < b < .16 or (at.DIP[0] - .35 < q[0] < at.DIP[1] + .35 and q[1] > at.DIP[2] - .7):
             continue
         w = .12 + .22 * g.random() ** 2
         y = float(at.level(at.brim([q])[1])[0])

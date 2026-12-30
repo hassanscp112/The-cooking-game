@@ -11,9 +11,9 @@ const FRONT := 0.28              # and never closer in front of you, where you w
 const FAR := 0.75                # further away than this, and it comes after you
 const FAR_NAP := 1.2             # when it has lain down, it lets you go a little further
 const ARM := 1.50                # so far away you can still pet it, FlatHands.REACH and a bit less
-const NEAR_EDGE := 0.56          # its favourite line along your side of the counter
-const START := Vector2(-0.06, 0.25)          # behind the pot, between its lid and the breads: from everywhere at the counter you see it there, and it hides nothing
-const SERVED := Rect2(-0.85, 0.38, 1.65, 0.36)              # here the travelers take their bowls and lay their coins, and behind it are the slips
+static var NEAR_EDGE := Kitchen.TABLE.y - 0.18      # its favourite line along your side of the counter
+const START := Vector2(-1.02, 0.24)          # beside the jar of coins, where no bowl is put down: from everywhere at the counter you see it there, and it hides nothing
+static var SERVED := Rect2(Places.front("rail") - 0.845, Places.front("bowls") - 0.14, 1.65, Kitchen.TABLE.y - Places.front("bowls") + 0.14)              # here the travelers take their bowls and lay their coins, and behind it are the slips
 const PILE := Rect2(0.23, -0.25, 0.22, 0.48)                # from the hot iron plate: here the burgers are piled up
 const CHOPS := Rect2(-0.16, 0.17, 0.36, 0.35)               # from every board: here goes what was cut
 const BROAD := 0.10              # so far around its middle it takes up room
@@ -31,6 +31,7 @@ var _look_again := 0.0
 var _on := {}                    # it is not there yet, only as far as one walk or one leap goes: {to, speed, away, legs}
 var _new := 0                    # it has just been put where it starts: so many looks until it is known whether that is free
 # everybody's part
+var rides := false               # its counter rolls, or stands somewhere else: it stays where it sits on it, see ride()
 var _alone := 0.0                # seconds since its cook was at the counter
 
 
@@ -49,8 +50,31 @@ func _home() -> void:
 	_new = 3
 
 
+## The counter goes away with everything on it, and the kitten sits tight. `pose`: how far the counter was moved from its place, null: it is back.
+## In the journey the first cart is pushed aside for good; then it goes home(), to the new counter, when nobody looks
+func ride(pose: Variant) -> void:
+	if pose == null:
+		if rides:
+			rides = false
+			transform = Transform3D.IDENTITY
+			kit.ground = ways.ground
+		return
+	if not rides:
+		rides = true
+		_on = {}
+		var high := kit.position.y
+		kit.ground = func(_p: Vector2) -> float: return high
+		kit.put(kit.at(), kit.way, "sit" if kit.pose not in ["loaf", "sleep"] else kit.pose)
+	transform = pose
+
+
+func home() -> void:
+	ride(null)
+	_home()
+
+
 func _physics_process(_dt: float) -> void:
-	if not _leads():
+	if not _leads() or rides:
 		return
 	if _new == 0:
 		ways.look()
@@ -71,7 +95,7 @@ func _say_starts(at: Vector2, way: float) -> void:
 
 func _process(dt: float) -> void:
 	_feel(dt)
-	if _leads() and not kitchen.cooks.is_empty():
+	if _leads() and not rides and not kitchen.cooks.is_empty():
 		_decide(dt)
 
 
@@ -344,7 +368,7 @@ func _something_else(c: Cook) -> void:
 
 ## mostly up at a cook; or at a hand, at what lies there, at a traveler, at the fire, at nothing
 func _something() -> Array:
-	var many := [[0, ""], [0, ""], [Clearing.FIRE + Vector3.UP * 0.7, "spot"]]
+	var many := [[0, ""], [0, ""], [Clearing.CAMP + Vector3.UP * 0.7, "spot"]]
 	var c := friend()
 	if c and c.head.distance_to(kit.position) < 3.0:
 		for i in 5:

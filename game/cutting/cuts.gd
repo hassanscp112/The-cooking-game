@@ -50,6 +50,8 @@ var boning: Boning                        # takes the bone out of a leg
 var knocking: Knocking                    # knocks the seeds out of a pomegranate
 var flakes: Flakes                        # and dry paper that flies when a bulb of garlic bursts
 var _retold := false                      # what happened before I came: it is done again without any noise
+var _leans := 0.0                         # how much higher the middle of the blade is meant to be than its point, see leans()
+var _leant := -9                          # and in which frame that was said
 var last := 0                             # when a cut of mine went through, milliseconds
 var made := 0                             # and how many
 var slits := {}                           # number of the food -> Slit, only for my own knives
@@ -170,6 +172,8 @@ func _touch(knife: Item) -> void:
 	if go.y > 0.0005 and kitchen.flat == null:
 		_skid.clear()
 	if go.y > -0.00005 or (kitchen.flat and Engine.get_process_frames() - _meant > 1):
+		return
+	if kitchen.flat == null and absf(go.dot(now.basis.x)) > -go.y * 1.5:      # a real hand sweeps with the flat side
 		return
 	if _meant_sure and kitchen.flat:
 		for food in _meant_for:
@@ -448,6 +452,12 @@ func go_in(food: Food, knife: Item) -> void:
 		_bite(food, knife.global_transform, knife.global_transform * (e[0] as Vector3), knife.global_transform * (e[1] as Vector3))
 
 
+## A job holds the blade askew on purpose, its point down and its middle so much higher. Said anew in every frame: it never outlives the stroke
+func leans(by: float) -> void:
+	_leans = by
+	_leant = Engine.get_process_frames()
+
+
 ## a new stroke: what the last one went through can be cut again
 func new_stroke() -> void:
 	_skid.clear()
@@ -589,7 +599,7 @@ func _deeper(s: Slit, heel: Vector3, tip: Vector3) -> void:
 		s.limp = Sheets.bend(s.deep, hi - at)
 		s.paints[s.sheet].set_shader_parameter("limp", s.limp)
 	_hear(s, heel, tip)
-	if at < lo + minf(TOUCH, (hi - lo) * 0.5) or s.from == Vector3.UP and (heel.y + tip.y) * 0.5 < s.ground + 0.0016:
+	if at < lo + minf(TOUCH, (hi - lo) * 0.5) or s.from == Vector3.UP and (heel.y + tip.y) * 0.5 < s.ground + 0.0016 + (_leans if Engine.get_process_frames() - _leant < 2 else 0.0):
 		_finish(s)
 
 
@@ -801,7 +811,7 @@ func _on_board() -> Transform3D:
 	for it in kitchen.items:
 		if it.kind == "board":
 			return Transform3D(Basis(), it.global_position + Vector3.UP * 0.06)
-	return Transform3D(Basis(), Vector3(-0.40, Kitchen.TOP + 0.06, -0.47))
+	return Transform3D(Basis(), Places.on_counter("board", 0.06).origin)
 
 
 ## the board remembers it
@@ -859,6 +869,9 @@ func _split(food: Food, dir: Vector3, d: float, id: int, over: bool, who: int, p
 	var was := food.mid
 	var at := food.global_transform
 	var piece := _sprout(food, go, id, who)
+	if food.cuts == 0 and food.traits.get("paper", false) and not _retold and not food.on_body and food.inside == null:      # its dry paper is off before the first slice falls
+		flakes.throw(at * food.heart(), food.traits, food.kind)
+		Sfx.play("garlic", at.origin, 0.35, 1.15)
 	food.cuts += 1
 	food.kept = Time.get_ticks_msec() + 1500
 	piece.kept = food.kept

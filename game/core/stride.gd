@@ -16,6 +16,9 @@ const WIDE := 0.27               # half a cook: two of them don't fit into one p
 const BUMP := 2.4                # from this speed on, running into a friend sends them off
 const SHOVE := 4.6               # how fast they go when you shove them on purpose
 const HOP := 1.5                 # and how fast up
+const ROUND := 3.6               # metres one goes round what is in the way by oneself: the bay between two things, a fire
+const AFAR := -0.42              # looking further down than this you are at work, not on your way
+const FEEL := 0.06               # metres: so far the feet feel ahead
 
 # how much the hands feel of it: they lag behind when you start, and swing on when you stop
 const SWAY := 0.17
@@ -35,6 +38,14 @@ var _sway_v := Vector3.ZERO
 var _steps := 0.0
 var _jump := 0.0                 # pressed a moment ago, seconds left
 var _ledge := 0.0                # stood on something a moment ago, the same
+var _side := 0                   # caught, and going round it now: 1 turns one way, -1 the other
+var _pace := 0.0                 # metres a second you really get, whatever you want
+var _turn := 0.0                 # and how far it has turned away from where you want to go
+var _went := 0.0                 # so far already
+var _clear := 0.0                # and so far straight ahead since
+var _still := 0.0                # seconds that something has been in the way
+var _no := Vector2.ZERO          # there was no way round in this direction: not asked again until you turn or have moved
+var _no_at := Vector2.INF
 var _hit := {}                   # friends just bumped into: seconds until it counts again
 
 
@@ -50,6 +61,11 @@ func shoved(push: Vector2) -> void:
 		standing = false
 
 
+## with my own feet, not only pushed aside
+func walks() -> bool:
+	return v.length() > 0.4
+
+
 ## one drawn frame. `way`: where you want to go, seen from your body, length 0..1
 func frame(c: Cook, way: Vector2, sprint: bool, dt: float) -> void:
 	if dt <= 0.0:
@@ -57,7 +73,7 @@ func frame(c: Cook, way: Vector2, sprint: bool, dt: float) -> void:
 	var k := c.kitchen
 	var speed := (SPRINT if sprint and way.y < 0.3 else AT_WORK if k.by_work(c.place, 0.45) else RUN) * Clearing.pace(c.place)      # water and logs slow you down
 	var f := c.facing() * Vector3(way.x, 0, way.y)
-	var want := Vector2(f.x, f.z).limit_length(1.0) * speed
+	var want := _round(c, Vector2(f.x, f.z).limit_length(1.0) * speed, dt)
 	var was := Vector3(v.x, up, v.y)
 	var fast := smoothstep(RUN + 0.2, SPRINT, v.length())
 	var ahead := v.normalized().dot(want.normalized()) if want != Vector2.ZERO else 0.0
@@ -69,6 +85,81 @@ func frame(c: Cook, way: Vector2, sprint: bool, dt: float) -> void:
 	_feel(c, Vector3(v.x, up, v.y) - was, dt)
 
 
+## Things that stand close together hold you in the bay between them, although each alone would let you slide past. Then the feet find the way round
+## by themselves, along the edge, as long as you want to go on. Whoever looks down at their work or stands at the counter stays there
+func _round(c: Cook, want: Vector2, dt: float) -> Vector2:
+	if want.length() < 0.5 or not standing or c.pitch < AFAR:
+		_side = 0
+		_still = 0.0
+		return want
+	var dir := want.normalized()
+	if _side == 0:
+		_still = _still + dt if _pace < want.length() * 0.15 else 0.0
+		if _still < 0.08 or _no.dot(dir) > 0.985 and _no_at.distance_to(c.place) < 0.10:
+			return want
+		_still = 0.0
+		_side = _shorter(c, dir)
+		_went = 0.0
+		_clear = 0.0
+		_turn = 0.0
+		_no = dir
+		_no_at = c.place
+		if _side == 0:
+			return want
+	var turned := _no.dot(dir) < 0.7                         # you want to go somewhere else. Slowly, as one keeps looking at the same thing, is no matter
+	_no = _no.lerp(dir, 1.0 - exp(-6.0 * dt)).normalized()
+	_turn = _feel_way(c, c.place, dir, _side, _turn, want.length() * dt)
+	_went += _pace * dt
+	_clear = _clear + _pace * dt if _turn == 0.0 else 0.0
+	if is_inf(_turn) or _went > ROUND * 1.3 or _clear > 0.5 or turned:
+		_side = 0
+		return want
+	return want.rotated(_turn * _side)
+
+
+## which side is the shorter way round. 0: you stand at the counter, or both ways are too long
+func _shorter(c: Cook, dir: Vector2) -> int:
+	var cart := c.kitchen.tables[0]                          # there one also looks at the travelers and not only down at one's hands
+	if cart.gap(c.place) < 0.42 and absf(cart.mine(c.place).x) < cart.half.x:
+		return 0
+	var best := 0
+	var least := ROUND
+	for side: int in [1, -1]:
+		var p := c.place
+		var far := 0.0
+		var free := 0
+		var turn := 0.0
+		while far < ROUND and free < 9:
+			turn = _feel_way(c, p, dir, side, turn, FEEL)
+			if is_inf(turn):
+				break
+			free = free + 1 if turn == 0.0 else 0
+			p = _goes(c, p, p + dir.rotated(turn * side) * FEEL)
+			far += FEEL
+		if free < 9:
+			continue
+		if far < least:
+			best = side
+			least = far
+	return best
+
+
+## where one gets to who wants to go from here to there. In VR one gets closer to things: vr/cook.gd
+func _goes(c: Cook, from: Vector2, to: Vector2) -> Vector2:
+	return c.kitchen.way_for(from, to, feet)
+
+
+## Along the edge of what is in the way: how far one has to turn to this side to get on. `last`: how far it was a moment ago
+func _feel_way(c: Cook, p: Vector2, dir: Vector2, side: int, last: float, step: float) -> float:
+	var turn := maxf(0.0, last - 0.8)
+	while turn < 3.6:
+		var way := dir.rotated(turn * side)
+		if (_goes(c, p, p + way * step) - p).dot(way) > step * 0.8:
+			return turn
+		turn += 0.2
+	return INF
+
+
 func _go(c: Cook, dt: float) -> void:
 	if v.length() < 0.01:
 		v = Vector2.ZERO
@@ -77,6 +168,7 @@ func _go(c: Cook, dt: float) -> void:
 	to = on + (to - on).limit_length(9.0 * dt)                # off a log you slip, you don't jump
 	var real := (to - c.place) / dt
 	c.place = to
+	_pace = real.length()
 	if real.length() < v.length():                            # along the wall, not into it
 		v = v.lerp(real, 1.0 - exp(-30.0 * dt))
 
@@ -93,6 +185,8 @@ func _friends(c: Cook, to: Vector2, dt: float) -> Vector2:
 		var d := to - o.place
 		var far := d.length()
 		if far >= WIDE * 2.0:
+			continue
+		if not walks() and not o.news.get("walks", false) and c.peer < o.peer:        # both only stand: one of them stays. Each sees the other a moment late, and if both gave way they could run off together
 			continue
 		var away := d / far if far > 0.01 else Vector2.from_angle(float(c.seat) * 2.0)
 		var closing := -v.dot(away)

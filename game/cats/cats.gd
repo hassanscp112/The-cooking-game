@@ -15,7 +15,7 @@ const WHO := {
 	Ash = {body = "kitten", fur = "ash", voice = 1.16, long = 0.5, quick = 1.35, slow = 1.4, lazy = 0.55, home = Vector2(-0.6, 6.7), likes = {mother = 4.0, hunt = 1.6, log = 0.0, water = 0.4, roam = 0.5}},
 }
 const KITTENS := ["Saffron", "Ash"]
-static var FIRE := Vector2(Clearing.FIRE.x, Clearing.FIRE.z)
+static var FIRE := Vector2(Clearing.CAMP.x, Clearing.CAMP.z)
 
 var kitchen: Kitchen
 var cats: Array[CampCat] = []
@@ -112,6 +112,8 @@ func _who_walks(dt: float) -> void:
 		var v: Vector2 = w[1].lerp((p - w[0]) / maxf(dt, 0.001), 1.0 - exp(-12.0 * dt))
 		_was[id] = [p, v, w[2] + dt if v.length() < 0.25 else 0.0]
 		feet.append([p, v, now[id][1]])
+	for part: Node in (get_parent() as Kitchen).who("treads") if get_parent() is Kitchen else []:      # carts that are pushed
+		feet.append_array(part.treads())
 	for id: int in _was.keys():
 		if not now.has(id):
 			_was.erase(id)
@@ -127,7 +129,7 @@ func guests(sitting := true) -> Array:
 	var g := kitchen.get_node_or_null("Guests")
 	if g == null:
 		return []
-	return g.who.values().filter(func(t: Traveler) -> bool: return is_instance_valid(t) and t.visible and (not sitting or t.sitting > 0.5))
+	return g.who.values().filter(func(t: Variant) -> bool: return is_instance_valid(t) and t.visible and (not sitting or t.sitting > 0.5))
 
 
 func guest_for(c: CampCat) -> Traveler:
@@ -207,7 +209,7 @@ func _find_crumbs() -> void:
 	var items := kitchen.items
 	for i in mini(6, items.size()):
 		_turn = (_turn + 1) % items.size()
-		if items[_turn].global_position.y < 0.6 and lies_about(items[_turn]) and items[_turn] not in _crumbs:
+		if lies_about(items[_turn]) and items[_turn] not in _crumbs:
 			_crumbs.append(items[_turn])
 	if _crumbs and not (is_instance_valid(_crumbs[0]) and lies_about(_crumbs[0])):
 		_crumbs.pop_front()
@@ -215,7 +217,7 @@ func _find_crumbs() -> void:
 
 ## a small tasty thing on the bare ground, and nobody has picked it up again
 func lies_about(it: Item) -> bool:
-	return it.holders.is_empty() and it.inside == null and it.global_position.y < 0.6 and it.quiet > 2.5 and cats[0].tasty(it) and cats[0].fits(it) \
+	return it.holders.is_empty() and it.inside == null and it.quiet > 2.5 and cats[0].tasty(it) and cats[0].fits(it) \
 		and it.global_position.y < Clearing.high(Vector2(it.global_position.x, it.global_position.z)) + 0.12
 
 

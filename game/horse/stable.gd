@@ -17,6 +17,7 @@ const THEIRS := ["grey", "dun", "black"]
 
 var kitchen: Kitchen
 var ours := Horse.new(1)
+var second: Horse                                 # the one that came with the food cart, see journey/kitchen_comes.gd: it is ours too
 var visit: Visit                                  # the traveler's horse, if there is one
 var next_look := ""                               # the next traveler brings this one, for tests
 var _seen := {}                                   # travelers who had their chance to bring one
@@ -50,6 +51,25 @@ func _ready() -> void:
 	stays(ours)
 	for p: Array in Clearing.camp().road:
 		_road.append(Vector2(p[0], p[1]))
+
+
+## somebody leads another one in, and it may stay
+func gets_second(at: Vector3, facing: float) -> Horse:
+	if second == null:
+		second = Horse.new(2)
+		_new(second)
+		second.dress("grey", ["Packs"])
+		second.stand_at(at, facing)                              # first this, then its body, see _solid()
+		second.add_child(HorseBody.new(second))
+	return second
+
+
+func second_goes() -> void:
+	if second:
+		goes(second)
+		_minds.erase(second)
+		second.queue_free()
+		second = null
 
 
 func _new(h: Horse) -> void:
@@ -162,10 +182,10 @@ func _think(h: Horse, m: Mind, dt: float) -> void:
 		elif h.feels() == "calm":
 			_hear("snort", mouth, 0.4)
 			h.nod()
-	m.grazes = m.grazes - dt if h != ours and far > 3.6 and m.smell == null and m.fondness <= 0.0 else minf(m.grazes, 4.0)
+	m.grazes = m.grazes - dt if h != ours and h != second and far > 3.6 and m.smell == null and m.fondness <= 0.0 else minf(m.grazes, 4.0)
 	if m.grazes < -9.0:                                          # a mouthful of grass, a look round, the next
 		m.grazes = _luck.randf_range(2.0, 7.0)
-	if m.grazes < 0.0 and h != ours and far > 3.6 and h.quiet < 0.1:
+	if m.grazes < 0.0 and h != ours and h != second and far > 3.6 and h.quiet < 0.1:
 		h.low = 1.75
 		m.at = Callable()
 		m.until = 0.5
@@ -195,7 +215,7 @@ func _something(near: Cook) -> Callable:
 	if g:
 		for t: Node3D in g.who.values():
 			many.append(_eyes_on(t, func(o: Node3D) -> Vector3: return o.global_position + Vector3.UP * 1.4))
-	many.append(func() -> Variant: return Clearing.FIRE + Vector3.UP * 0.7)
+	many.append(func() -> Variant: return Clearing.CAMP + Vector3.UP * 0.7)
 	many.append(Callable())
 	return many.pick_random()
 
@@ -279,11 +299,11 @@ func _all(what: Callable, args: Array) -> void:
 
 
 func _name(h: Horse) -> int:
-	return 0 if h == ours else 1
+	return 0 if h == ours else 2 if h == second else 1
 
 
 func _horse(n: int) -> Horse:
-	return ours if n == 0 else visit.horse if visit else null
+	return ours if n == 0 else second if n == 2 else visit.horse if visit else null
 
 
 # ------------------------------------------------------------ travelers who come with a horse
@@ -300,7 +320,7 @@ func _visits() -> void:
 			if _seen.has(n):
 				continue
 			_seen[n] = true
-			if visit == null and g.who[n].state == "coming" and (next_look or _luck.randf() < SHARE):
+			if visit == null and not KitchenComes.led and g.who[n].state == "coming" and (next_look or _luck.randf() < SHARE):
 				_all(_bring, [n, next_look if next_look else THEIRS.pick_random()])
 				next_look = ""
 	if visit == null:

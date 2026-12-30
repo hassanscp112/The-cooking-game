@@ -15,14 +15,18 @@ const SEE_IT := 1.7
 const LOW := 0.36                                         # flames so low that somebody by the fire throws a stick on it,
 const BY_GATE := 5.4                                     # metres: the leaves swing out towards those who come
 const SWING := 1.3                                       # seconds
+const COOK_BACK := 9.5                                   # metres: for a cook who runs home, see _cook_near
 const AGAIN := 120.0                                     # but not more often than this
 const STAYS := 60.0                                      # who has had soup waits so long for a glass of tea, or the other way round
 
 ## where one stands at the counter, and where a bowl goes back to. Seats and ways come from the camp, see paths.gd
-const PUT_Z := 0.47
+static var PUT_Z: float:
+	get:
+		return Places.front("bowls")
 
 const FAMILY := 0.28                                     # so many of the grown-ups bring a child along, if there is room for one
 const TWO := 0.35                                        # and so many of those bring two, when there are cooks enough
+const SPLASH := 0.08                                     # a vessel less full than this isn't served: something ran in there while its neighbour was filled
 enum {GOES, STAYS_ON, RESTS}                             # what somebody does after its meal: see _done
 
 var seats := Paths.seats()
@@ -213,7 +217,7 @@ func _mind_gates(dt: float) -> void:
 					_gate_at[c.gates[g.name]] = Vector3(g.at[0], 0, g.at[2])
 	var all := get_tree().get_nodes_in_group("passes")
 	for g: Gate in _gates:
-		var to := float(all.any(func(n: Node3D) -> bool: return (n.global_position * Vector3(1, 0, 1)).distance_to(_gate_at[g]) < BY_GATE))
+		var to := float(all.any(func(n: Node3D) -> bool: return (n.global_position * Vector3(1, 0, 1)).distance_to(_gate_at[g]) < BY_GATE) or g.for_cooks and _cook_near(g))
 		var now: float = _ajar.get(g, 0.0)
 		if now == to:
 			continue
@@ -221,6 +225,12 @@ func _mind_gates(dt: float) -> void:
 			Sfx.play("gate", _gate_at[g] + Vector3(0, 1.5, 0), 1.0)
 		_ajar[g] = move_toward(now, to, dt / SWING)
 		g.open = smoothstep(0.0, 1.0, _ajar[g])
+
+
+## a cook is on the way to the village or comes back from it. They run, and coming back the leaves swing towards them, so it opens sooner than for travelers
+func _cook_near(g: Gate) -> bool:
+	var at := Vector2(_gate_at[g].x, _gate_at[g].z)
+	return kitchen.cooks.values().any(func(c: Cook) -> bool: return c.place.distance_to(at) < (COOK_BACK if VillageLand.ahead(c.place) > 0.0 else BY_GATE))
 
 
 ## the fire (game/fire/, when it is there) is low, and somebody sits beside it and has nothing to do
@@ -292,13 +302,20 @@ func _keep_bowls() -> void:
 
 func food_in(b: Item) -> Dictionary:
 	var out := _wet_in(b).duplicate()
+	var drops: bool = out.get("amount", 1.0) < SPLASH
+	if drops:
+		out = {}
 	if out.is_empty() and b.cargo.is_empty() and kitchen.riders(b).is_empty():
 		var dish := {} if Ware.eaten(b) > 0.95 else Dish.of(kitchen, b)          # rice, dolma: not things of their own, their part knows of them
+		if drops and dish.get("what", "") == "soup":
+			return {}
 		if dish:
 			return {amount = 1.0 - Ware.eaten(b), parts = dish.kinds, alone = true}
 		return {} if Ware.eaten(b) > 0.95 or b.card.solid[0].has("wall") else {amount = 1.0 - Ware.eaten(b), parts = {b.kind: 1.0}, alone = true}
 	var parts: Dictionary = out.get("parts", {}).duplicate()
 	for o in kitchen.riders(b) if b.cargo.is_empty() else b.cargo:
+		if o.card.solid[0].has("wall"):                      # a bowl in a bowl is a pile of clean dishes and no meal
+			continue
 		parts[o.kind] = parts.get(o.kind, 0.0) + 0.2
 	if parts:
 		out.parts = parts
@@ -336,7 +353,7 @@ func _on_counter() -> Array[int]:
 
 func _stands_there(it: Item) -> bool:
 	var p := it.position
-	return p.z > 0.20 and p.y > 0.9 and absf(p.x) < 1.35 and it.quiet > 0.35 and it.holders.is_empty() and it.inside == null and it.carrier == null and it.basis.y.y > 0.9 and not _left.has(it.id)
+	return p.z > Places.front("served") and p.y > 0.9 and absf(p.x) < Kitchen.TABLE.x - 0.37 and it.quiet > 0.35 and it.holders.is_empty() and it.inside == null and it.carrier == null and it.basis.y.y > 0.9 and not _left.has(it.id)
 
 
 ## a loaf in the bread basket isn't served
@@ -393,7 +410,7 @@ func _hand_over(n: int) -> bool:
 	var out := t.wants_at()
 	var best: Item = null
 	for it in kitchen.items:
-		if it.holders:
+		if it.holders and _for_them(it, t):
 			for o: Item in _of(it):
 				var far := o.global_position.distance_to(out)
 				if far < SEE_IT and (best == null or far < best.global_position.distance_to(out)) and _for(t, o):
@@ -412,6 +429,15 @@ func _hand_over(n: int) -> bool:
 		_meals[n] = {bowl = best.id}
 		_all(_accept, [n, best.id])
 	return true
+
+
+## a cook beside them on the log has dinner of their own on their knees. It is only for somebody else when the cook looks at them with it
+func _for_them(it: Item, t: Traveler) -> bool:
+	var c: Cook = it.holders[0].cook
+	if c.on_log.is_empty():
+		return true
+	var to := t.global_position - c.head
+	return absf(angle_difference(c.yaw, atan2(-to.x, -to.z))) < 0.45
 
 
 func _held_still(it: Item) -> bool:
@@ -458,7 +484,10 @@ func _brings(t: Traveler, gift: String) -> void:
 	var e := _evening()
 	if gift and e:
 		t.gift = gift
-		t.carry(e.bundle(gift), e.bundle_place.bind(gift))
+		if gift == "kitchen":                                # not on its back: a horse and a cart behind it
+			(kitchen.get_node("Journey") as Journey).kitchen_cart.led_by(t)
+		else:
+			t.carry(e.bundle(gift), e.bundle_place.bind(gift))
 		t.unloads.connect(func() -> void:
 			t.gift = ""
 			if _evening(): _evening().lay_bundle(gift))
@@ -483,7 +512,7 @@ func _new(n: int, seat: int, kind: String, parent: Traveler = null) -> Traveler:
 	if not Figure.KINDS.has(kind):                           # a friend with another version of the game
 		kind = Figure.travelers()[0]
 	t.dress(figure.call(kind), kind)
-	t.fire = Clearing.FIRE + Vector3(0, 0.35, 0)
+	t.fire = Clearing.CAMP + Vector3(0, 0.35, 0)
 	t.cook = _nearest_cook.bind(t)
 	t.taken = _on_its_seat.bind(t)
 	t.belongs_on(seat, seats[seat])
@@ -546,7 +575,7 @@ func _on_gathered(n: int) -> void:
 
 
 func _on_pulls(place: Vector2, t: Traveler) -> void:
-	var it: Item = t.feast.get("tray")
+	var it: Variant = t.feast.get("tray")
 	if _boss() and is_instance_valid(it) and Feast.food(kitchen, it):
 		Feast.part(kitchen, it).bite(Feast.food(kitchen, it), place, Feast.WIDE)
 
@@ -634,7 +663,7 @@ func _on_spits(t: Traveler) -> void:
 
 func _on_swallowed(bits: Array) -> void:
 	if _boss():
-		for o: Item in bits:
+		for o: Variant in bits:
 			if is_instance_valid(o):
 				kitchen.vanish(o)
 
@@ -702,7 +731,7 @@ func _bitten(id: int, share: float) -> void:
 ## where they are, x and z, how far a cook keeps away from their middle, and how high the top of the hood is: core/stride.gd, input/flat_hands.gd
 func people() -> PackedVector4Array:
 	var out := PackedVector4Array()
-	for t: Traveler in who.values():
+	for t: Variant in who.values():
 		if is_instance_valid(t) and t.visible:
 			out.append(Vector4(t.global_position.x, t.global_position.z, 0.54, t.top()))
 	return out

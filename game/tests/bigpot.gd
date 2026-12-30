@@ -10,7 +10,7 @@ func tests() -> Array[Callable]:
 	l = k.get_node("Liquids")
 	pot = k.thing(BigPotPlace.POT)
 	ladle = k.thing(BigPotPlace.LADLE)
-	return [_place, _starts_slowly, _both_ways, _a_straight_pull, _hands_and_shaft, _lets_go, _dipping, _filling, _friends, _late, _with_a_finger, _alone, _comes_and_goes]
+	return [_place, _starts_slowly, _both_ways, _a_straight_pull, _hands_and_shaft, _lets_go, _dipping, _filling, _a_piece, _friends, _late, _with_a_finger, _alone, _comes_and_goes]
 
 
 ## only when asked for: how fast everything gets
@@ -220,12 +220,46 @@ func _filling() -> void:
 	await wait(0.5)
 	var o := thing("carrot", 1)
 	await hold(o)
-	await stand(-1.2, 1.3, pot.global_position + Vector3.UP * 0.5)
+	await stand(pot.global_position.x + 1.6, pot.global_position.z + 2.0, pot.global_position + Vector3.UP * 0.5)
 	await wait(0.2)
 	job = f.job
 	await click()
 	await wait(2.0)
 	check("a carrot thrown at it swims in it", o.inside == pot, [job, o.inside, o.global_position - pot.global_position])
+
+
+## a piece swims right where you press: held it is stirred with the rest, only a click fishes it out
+func _a_piece() -> void:
+	still()
+	k.release(f.hand())
+	var o := thing("carrot", 1)
+	if o.inside != pot:
+		await hold(o)
+		await stand(pot.global_position.x + 1.6, pot.global_position.z + 2.0, pot.global_position + Vector3.UP * 0.5)
+		await click()
+	await wait(3.0)
+	for held: bool in [true, false]:
+		var m := Vector2(pot.global_position.x, pot.global_position.z)
+		for i in 8:                                      # it drifts a little, and the ladle may hide it from one side
+			var from := m + (Places.GROUND.big_pot.cook - m).normalized().rotated((i / 2) * (0.4 if i % 2 else -0.4)) * 0.96
+			await stand(from.x, from.y, o.global_position)
+			if f._hit and f._hit.collider == o:
+				break
+		check("the pointer is on the carrot, and that means the ladle", f._hit and f._hit.collider == o and f.job == "stir big", [f._hit.get("collider"), f.job, o.by_spoon])
+		if held:
+			f.grip = true
+			await wait(0.5)
+			await circles(1.0, 1.5)
+			check("pressing on a swimming piece stirs", f.hand().held == null and ladle.pulls.size() == 1 and ladle.u.length() > 0.3, [f.hand().held, ladle.u.length()])
+			f.grip = false
+			await wait(4.0)
+		else:
+			await click()
+			await wait(1.2)
+			check("a click on it fishes it out", f.hand().held == o, f.hand().held)
+	k.release(f.hand())
+	k.tidy()
+	await wait(0.5)
 
 
 ## friends pull at the same shaft: stronger together, against each other nothing much happens

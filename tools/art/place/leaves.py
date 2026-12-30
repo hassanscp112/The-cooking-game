@@ -298,8 +298,8 @@ def litter(high):
     q = here + (g.random((26000, 2)) * 2 - 1) * 12
     o = at.outside(q)
     d, td = np.abs(at.road.at(q)[1]), np.abs(at.track.at(q)[1])
-    fire = np.hypot(q[:, 0] - at.FIRE[0], q[:, 1] - at.FIRE[2])
-    cart = np.hypot(np.maximum(np.abs(q[:, 0]) - 1.6, 0), np.maximum(np.abs(q[:, 1]) - .6, 0))
+    fire = np.minimum(np.hypot(q[:, 0] - at.FIRE[0], q[:, 1] - at.FIRE[2]), np.hypot(q[:, 0] - at.CAMP_FIRE[0], q[:, 1] - at.CAMP_FIRE[2]))
+    cart = np.hypot(np.maximum(np.abs(q[:, 0]) - 1.6, 0), np.maximum(np.abs(q[:, 1]) - .3, 0))
     heap = at.N1.fbm(at.lift(q, 11.), .7, 3)
     want = .030 + .10 * step(-1.2, 1., o) + .10 * step(.52, .66, heap)
     for i in range(len(at.L['logs'])):                               # blown against the logs from outside
@@ -382,6 +382,21 @@ def wild_green(have):
             continue
         near.setdefault(c, []).append((q[i][0], q[i][1], size))
         out.append(('Fern' if g.random() < .52 + .35 * dip[i] else 'Bush', q[i][0], q[i][1], size, g.random() * 6.28))
+    return out
+
+
+def on_the_banks(have):
+    """and between the steep banks behind the east gate, where everybody walks by on the way to the next land"""
+    g = np.random.default_rng(23)
+    q = at._at + g.random((900, 2)) @ np.array([[6.6, 0.], [0., 9.6]]) @ np.stack([at._way, [-at._way[1], at._way[0]]]) + at._way * -.3 - np.array([-at._way[1], at._way[0]]) * 4.8
+    d = np.abs(at.road.at(q)[1])
+    want = .9 * step(at.HALF + .30, at.HALF + .45, d) * (.25 + .75 * step(4.6, 2.2, d)) * (at.near_trunk(q) > 1.1)
+    want = want * ~((at.past(q) < .9) & (d < 3.9))                        # the gate swings there
+    out = []
+    for i in np.flatnonzero(g.random(len(q)) < want):
+        size = .55 + .55 * g.random()
+        if all(np.hypot(q[i][0] - x, q[i][1] - z) > .62 * (size + s) for _, x, z, s, _ in have + out):
+            out.append(('Fern' if g.random() < .7 else 'Bush', q[i][0], q[i][1], size, g.random() * 6.28))
     return out
 
 

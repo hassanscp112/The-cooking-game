@@ -17,6 +17,7 @@ Travelers come down the road, lay a slip with a wish on the counter, eat what a 
 
 ## A new dish, wish or thing to buy
 - A dish is judged by its summary (`cooking/dish.gd`), never by its recipe. Two questions, both yes: full price and it bounces. One yes: half. None: nothing. Not to be eaten at all: spat out.
+- A simple dish made well earns everything: long cooking makes a soup and vegetables better, meat, fish and egg dry out over a fire ("dry"), noodles and dumplings turn to mush in water ("mush"). Which food does what: `stews` in `cooking/larder.gd`. `table.tscn` cooks 90 dishes by numbers and says who loses coins after a change.
 - Another folder brings its own lines in its `part.gd`, nothing here changes. No class of the game may be named in a `part.gd`: it is read before all of them are there.
 
 ```gdscript
@@ -30,6 +31,7 @@ var gift := {id = "burger", price = 130, look = "Crate", say = "An iron plate. I
 - `after = "pan"` or `after = ["pan", "manqal"]`: nobody brings it before the cart has those. `parts = ["Spit", "Shawarma"]` if it is more than the folder it stands in.
 - `foods = ["marinated_beef"]`: what lies in the pantry from then on. A new crate in the pantry has to come with somebody, or an empty cart never gets it; `rules.tscn` says which one was forgotten.
 - A new food that is meat, an egg, something green ... also belongs in `Judge.GROUPS`, or nobody who asks for meat counts it.
+- What the shops of the village sell stands in `WARES` in `worth.gd`, and no traveler brings it any more. Those bring cozy things, food from far away and the big stations, until there are bigger places that sell them. See `market/README.md`.
 - `id` is its word in the save: never change one that is out there. Nobody shall bring it any more: `gone = true`, and the line stays. `look` is one of the bundles in `art/gifts.json`.
 - A piece of the kitchen that wants to be remembered with a new version of the game has `keep()` and `kept(what)`.
 - Things have fixed numbers here: 39600 the jar, 39601 to 39639 what comes out of crates, 39640 and 39641 the bundles.
@@ -73,6 +75,7 @@ Nothing here may look like a cross: ropes side by side, plain discs for wheels, 
 ## Tests
 
 	godot --headless --fixed-fps 60 res://evening/tests/rules.tscn      # wishes, judging, names, prices
+	godot --headless --fixed-fps 60 res://evening/tests/table.tscn      # does what is made well earn everything, and what is made badly not?
 	godot --headless --fixed-fps 60 res://evening/tests/cart.tscn       # visits, coins, the notebook, a day, the lantern
 	godot --headless --fixed-fps 60 res://evening/tests/save.tscn       # stop and go on, broken files, old carts
 	godot --headless --fixed-fps 60 res://evening/tests/gifts.tscn      # bundles from the road to their place

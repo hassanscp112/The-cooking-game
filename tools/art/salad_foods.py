@@ -171,7 +171,7 @@ def aubergine():
 
 
 # ------------------------------------------------------------ pomegranate: lying, with a crown of five teeth. Three bodies in one place: the whole fruit, whose cut
-# is a picture; its empty rind with five ribs; and its seeds, each a closed body. The game changes from the first to the other two when somebody knocks on it
+# is a picture; its empty rind with low crooked ribs where the walls were; and its seeds, each a closed body. The game changes from the first to the other two when somebody knocks on it
 class Shell:
     """grids of places, closed round their width; each has its own part of the sheet"""
     def __init__(self):
@@ -221,6 +221,17 @@ class Shell:
 WALLS = lambda a: np.abs(way(a, .3 + np.round((a - .3) / (2 * np.pi / 5)) * 2 * np.pi / 5)) / (np.pi / 5)      # 0 on one of the five walls .. 1 between two
 
 
+# the same rooms as in game/cutting/rooms.gdshaderinc: crooked, each of another size. Five even ribs looked like a wheel
+ROOM = np.array([(.09, -.07, .03), (.72, .16, .16), (.22, .66, .32), (-.52, .52, -.04), (-.70, -.20, .24), (-.10, -.72, .18), (.42, .40, -.56), (-.26, .24, -.76),
+                 (-.36, -.44, -.50), (.56, -.44, -.30), (.02, -.12, .78)])
+
+
+def from_wall(p):
+    """how far a place is from the nearest wall between two rooms, 1 is as far as the fruit is wide; where three rooms meet there is none"""
+    d = np.sort(np.linalg.norm(p[..., None, :] - ROOM, axis=-1), axis=-1)
+    return (d[..., 1] - d[..., 0]) / 2 + .10 * step(.16, .02, d[..., 2] - d[..., 0])
+
+
 def spread(n, seed, box, ok, rounds=60):
     """so many places, all about as far from each other"""
     r = np.random.default_rng(seed)
@@ -267,21 +278,23 @@ def pomegranate():
     L0, L1 = -.0364, .0365
     spine = [np.append(lean(z) - [0, low], max(Rz(np.clip(z, -.0350, .0345)), .0125)) for z in np.linspace(L0, L1, 16)]
 
-    # the rind: the same outside, and a room with five ribs that reach in from the wall
-    KI = 30
+    # the rind: the same outside, and a room with ribs that reach in from the wall
+    KI = 40
     ai = turn(KI)
     rind = Shell()
     rind.grid(P, SKIN)
-    I = []
+    I, ribs = [], []
     zs = [-.0322, -.0320, -.0285, -.0215, -.0110, .0015, .0130, .0215, .0270, .0292, .0294]
     for i, z in enumerate(zs):
         r = (Rz(z) - .0042) * (0 if i in (0, 10) else .55 if i in (1, 9) else 1)
-        rib = np.clip(1 - WALLS(ai) / .34, 0, 1) ** .8
-        r = r * (1 - .52 * rib) * (1 + .02 * np.sin(ai * 7 + z * 200))
+        n = np.stack([np.cos(ai) * r / R0, np.sin(ai) * r / R0, np.full(KI, (z - (L0 + L1) / 2) / ((L1 - L0) / 2))], -1) * .92
+        rib = np.clip(1 - from_wall(n) / .105, 0, 1) ** .8 * step(.80, .35, abs(i - 5) / 5)          # none at its two ends: four of them could meet there
+        ribs.append(rib)
+        r = r * (1 - .27 * rib) * (1 + .02 * np.sin(ai * 7 + z * 200))
         q = np.stack([np.cos(ai) * r, np.sin(ai) * r, np.full(KI, z)], -1)
         q[:, :2] += lean(z) - [0, low]
         I.append(q)
-    rind.grid(np.array(I), (.508, .508, .992, .992), True)
+    room_run = rind.grid(np.array(I), (.508, .508, .992, .992), True)
 
     # the seeds: packed between the walls, their thin ends towards the wall they grew on
     def free(p):
@@ -382,10 +395,11 @@ def pomegranate():
         cx = np.floor(gx + .5 * (row % 2))
         ux, uy = gx + .5 * (row % 2) - cx - .5, gy - row - .5
         dent = np.hypot(ux, uy)
-        there = step(.10, .30, WALLS(xx * 2 * np.pi)) * step(.0, .12, yy) * step(1.0, .9, yy)
+        rib = at(np.array(ribs)[:, :], xx * KI, np.clip(np.interp(yy, room_run, np.arange(len(zs))), 0, len(zs) - 1.001))
+        there = step(.45, .10, rib) * step(.0, .12, yy) * step(1.0, .9, yy)
         q = mix(q, hexc('#a98a52'), L3(step(.50, .36, dent) * there * .55))
         q = mix(q, hexc('#b0523f'), L3(step(.16, .05, dent) * there * .65))
-        q = mix(q, hexc('#c98f72'), L3(step(.35, .05, WALLS(xx * 2 * np.pi)) * .18))
+        q = mix(q, hexc('#c98f72'), L3(step(.4, 1., rib) * .18))
         sheet[130:130 + m, 130:130 + m] = q * L3(.86 + .14 * step(0, .3, yy) * step(1, .7, yy))
         return sheet
     whole.touch = seed_skin

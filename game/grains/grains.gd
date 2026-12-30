@@ -22,7 +22,7 @@ var lots := {}                   # item id -> Lot
 var views := {}                  # item id -> HeapView
 var rain := GrainRain.new()
 var steam := Wisps.new()
-var _known := Vector2i(-1, -1)
+var _known := -1
 var _open: Array[Item] = []      # whatever can hold something
 var _was_up := {}                # item id -> which way was up, seen from it
 var _falling := []               # [seconds left, to, handful, place in it, how wide]
@@ -101,10 +101,9 @@ var _rooms := {}
 # ---------------------------------------------------------------- things come and go
 
 func _look_round() -> void:
-	var now := Vector2i(kitchen.items.size(), kitchen.items[-1].id if kitchen.items else -1)
-	if _known == now:
+	if _known == kitchen.comings:
 		return
-	_known = now
+	_known = kitchen.comings
 	_open.clear()
 	for it in kitchen.items:
 		if not inside(it).is_empty():
@@ -223,7 +222,9 @@ func _bed(it: Item, l: Lot) -> void:
 	var low: float = w[0][1]
 	var y := l.heap.high_at(0, 0) * 0.5 + (l.heap.high_at(l.heap.rim.x * 0.5, 0) + l.heap.high_at(-l.heap.rim.x * 0.5, 0)) * 0.25
 	y = maxf(y, l.heap.high_at(0, 0) - 0.002)
-	var c: CollisionShape3D = _beds.get(it.id)
+	var c: CollisionShape3D = null
+	if is_instance_valid(_beds.get(it.id)):                  # another table was laid: the pot with this number is a new one
+		c = _beds[it.id]
 	if l.empty() or y - low < 0.012:
 		if c:
 			c.disabled = true
@@ -372,7 +373,10 @@ func _washes(it: Item, l: Lot, where: Vector2, way: Vector2, len: float) -> void
 	var ml := off * l.grains() * 0.22
 	_soup.turn(it, "water", "starch", ml)
 	if f and off > 0.002:
-		f.drop(where / wide * 0.95 + Vector2(_rng.randf_range(-0.1, 0.1), _rng.randf_range(-0.1, 0.1)), _rng.randf_range(0.10, 0.22), Color(0.93, 0.92, 0.87), clampf(off * 14.0, 0.15, 0.8))
+		var white := Color(0.97, 0.94, 0.86)
+		f.drop(where / wide * 0.95 + Vector2(_rng.randf_range(-0.1, 0.1), _rng.randf_range(-0.1, 0.1)), _rng.randf_range(0.10, 0.22), white, clampf(off * 14.0, 0.15, 0.8))
+		for k in 2:                                          # and all of it gets cloudy
+			f.drop(Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(0.2, 0.9), _rng.randf_range(0.35, 0.60), white, clampf(off * 16.0, 0.12, 0.55))
 		f.goal = b.colour()
 
 
@@ -500,8 +504,9 @@ func shut(it: Item) -> bool:
 
 
 func _show(it: Item, l: Lot, dt: float, far: float) -> void:
-	var v: HeapView = views.get(it.id)
-	if v == null or not is_instance_valid(v):
+	var there: Variant = views.get(it.id)
+	var v: HeapView = there if is_instance_valid(there) else null
+	if v == null:
 		v = HeapView.new(l.heap)
 		it.add_child(v)
 		views[it.id] = v
@@ -558,13 +563,13 @@ func _runs_out(it: Item, l: Lot, dt: float) -> void:
 	var wide := minf(l.heap.rim.x * 0.30, 0.035)
 	if h.get("done", 0.0) > 0.5:                             # it falls apart on its way, if it was washed
 		h.loose = maxf(h.loose, 0.85 * (1.0 - 0.7 * float(h.starch)))
-	var to: Item = _aims[it.id][0] if _aims.has(it.id) else null
+	var to: Variant = _aims[it.id][0] if _aims.has(it.id) else null
 	if is_instance_valid(to) and to.round_part() < 0.12:     # nobody has to hit a plate exactly
 		var r: float = inside(to)[-1][0]
 		var w := lots[to.id].heap.high_at(0, 0) as float if lots.has(to.id) else float(inside(to)[0][1])
 		var t := sqrt(maxf(lip.y - to.global_position.y - w, 0.005) / 4.9)
 		var a := Time.get_ticks_msec() * 0.0053
-		var way := (to.global_position + Vector3(cos(a), 0, sin(a * 1.31)) * r * 0.28 - lip) / t
+		var way: Vector3 = (to.global_position + Vector3(cos(a), 0, sin(a * 1.31)) * r * 0.28 - lip) / t
 		v = Vector3(way.x, 0, way.z).limit_length(1.1)
 		wide = maxf(wide, r * 0.50)
 	drop(it.id, h, lip, v, at_lip, wide)
@@ -731,6 +736,41 @@ func handful(it: Item) -> Node3D:
 static var _pinch: ArrayMesh
 
 
+## Several eat from one big tray, see travelers/feast.gd. Rolls that lie on it come first, their part answers then
+func fish_on(tray: Item) -> HeapView:
+	var l := lot(tray)
+	return views.get(tray.id) if l and not l.empty() and tray.card.get("takes_flip", false) and not kitchen.ask("speaks_for", tray) else null
+
+
+const FINGERS := 42.0            # millilitres they take at a time
+
+
+func bite(food: HeapView, place: Vector2, _wide: float) -> void:
+	var it := food.get_parent() as Item
+	if it == null or lot(it) == null:
+		return
+	_eats(it, place)
+	if kitchen.linked() and not multiplayer.get_peers().is_empty():
+		_hear_eats.rpc(it.id, place)
+
+
+@rpc("authority", "reliable", "call_remote", 6)
+func _hear_eats(id: int, place: Vector2) -> void:
+	var it := kitchen.thing(id)
+	if it and lots.has(id) and place.is_finite():
+		_eats(it, place)
+
+
+func _eats(it: Item, place: Vector2) -> void:
+	var l := lot(it)
+	if l.heap.ml < FINGERS * 1.5:
+		l.clear()
+	else:
+		l.take(FINGERS, place, 0.030)
+	_fresh[it.id] = 0.0
+	_dirty[it.id] = true
+
+
 ## what something falls into that starts here and flies this way: {y, item (or none), x, z}
 func below(p: Vector3, v: Vector3, but: Item) -> Dictionary:
 	var y := kitchen.top_at(Vector2(p.x, p.z)) if kitchen.table_gap(Vector2(p.x, p.z)) < 0.01 else Clearing.high(Vector2(p.x, p.z))
@@ -763,7 +803,7 @@ static func powder(h: Dictionary) -> bool:
 
 
 ## a few colours as they are in this handful, for what flies
-func colours(h: Dictionary) -> Array:
+static func colours(h: Dictionary) -> Array:
 	var out := []
 	var s: Color = h.share
 	var t: Color = h.tint
