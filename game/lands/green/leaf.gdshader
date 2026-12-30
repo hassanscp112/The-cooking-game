@@ -19,12 +19,12 @@ varying float up;
 varying flat vec3 mine;
 
 void vertex() {
-	vec3 foot = MODEL_MATRIX[3].xyz;
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 foot = (MODEL_MATRIX[3].xyz - land_at);
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 	way = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	float luck = fract(NORMAL.x * 57.3 + NORMAL.y * 13.7 + NORMAL.z * 91.1);
 	if (turns > 0.5) {
-		vec3 to = normalize(CAMERA_POSITION_WORLD - at);
+		vec3 to = normalize((CAMERA_POSITION_WORLD - land_at) - at);
 		vec3 right = normalize(vec3(to.z, 0.0, -to.x) + vec3(0.0001));
 		vec3 high = cross(to, right);
 		vec2 q = step(0.5, fract(UV * 4.0)) * 2.0 - 1.0;      // which corner
@@ -37,8 +37,8 @@ void vertex() {
 	float gust = 0.5 + 0.5 * sin(TIME * 0.7 - dot(foot.xz, vec2(0.050, 0.031)));      // the wind comes in waves over the land
 	float t = TIME * 1.7 + foot.x * 0.9 + foot.z * 1.3;
 	at.xz += (vec2(sin(t + at.y), 0.7 * cos(t * 0.8 + at.x)) * 0.5 + vec2(0.9, 0.45) * gust) * sway * COLOR.g;
-	at.y -= up * smoothstep(gone * 0.75, gone, distance(foot, CAMERA_POSITION_WORLD)) * 1.05;
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	at.y -= up * smoothstep(gone * 0.75, gone, distance(foot, (CAMERA_POSITION_WORLD - land_at))) * 1.05;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 	mine = mix(tint, other, clamp(INSTANCE_CUSTOM.x * 0.75 + luck * 0.35, 0.0, 1.0)) * (0.80 + 0.30 * INSTANCE_CUSTOM.y + 0.16 * luck);
 }
 
@@ -47,7 +47,7 @@ void fragment() {
 	if (c.a < 0.42) {
 		discard;
 	}
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 look = normalize(at - eye);
 	vec3 col = mix(c.rgb, vec3(0.42), plain) * mine;
 	float free = sun_free(at, up + 0.35);

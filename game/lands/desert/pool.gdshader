@@ -12,11 +12,11 @@ uniform float plain = 0.0;
 varying vec3 at;
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 look = normalize(at - eye);
 	vec2 p = at.xz;
 	float a = textureLod(drifting, p * 0.17 + vec2(TIME * 0.011, TIME * 0.007), 0.0).r + textureLod(drifting, p * 0.31 - vec2(TIME * 0.009, 0.0), 0.0).r;

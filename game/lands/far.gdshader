@@ -16,14 +16,14 @@ uniform vec2 steep = vec2(0.80, 0.60);
 varying vec3 at;
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
-	if (CAMERA_POSITION_WORLD.y < level && at.y < level) {
+	if ((CAMERA_POSITION_WORLD.y - land_at.y) < level && at.y < level) {
 		discard;
 	}
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float far = distance(at, eye);
 	vec3 look = (at - eye) / far;
 	vec2 uv = in_far(at.xz);

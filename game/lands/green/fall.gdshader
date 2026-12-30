@@ -12,23 +12,23 @@ varying float half_;
 
 void vertex() {
 	c0 = COLOR;
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 	out_ = NORMAL;
 	float d = UV.y;
 	float layer = floor(COLOR.b * 4.0 + 0.5);
 	half_ = COLOR.g * 40.0 * (0.26 + 0.16 * layer) + d * (0.018 + 0.030 * layer);
-	vec3 to = CAMERA_POSITION_WORLD - at;
+	vec3 to = (CAMERA_POSITION_WORLD - land_at) - at;
 	vec3 aside = normalize(vec3(-to.z, 0.0, to.x));
 	aside = normalize(mix(aside, vec3(-NORMAL.z, 0.0, NORMAL.x) * sign(dot(aside, vec3(-NORMAL.z, 0.0, NORMAL.x))), 0.35));
 	at += aside * UV.x * half_;
 	float s = d * 0.010;
 	vec2 blow = vec2(sin(TIME * 0.31 + d * 0.013 + COLOR.r * 9.0), cos(TIME * 0.23 + d * 0.017 + COLOR.r * 5.0));
 	at.xz += (vec2(-NORMAL.z, NORMAL.x) * blow.x * (1.0 + layer * 0.7) + NORMAL.xz * (blow.y + 0.6) * 0.8) * s * s * 1.5;      // the wind plays with its lower end
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float d = max(UV.y, 0.0);
 	float layer = floor(c0.b * 4.0 + 0.5);
 	float x = UV.x * half_;                                   // metres

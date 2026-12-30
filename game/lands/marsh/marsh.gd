@@ -162,7 +162,7 @@ func _process(_dt: float) -> void:
 				p[1].multimesh.instance_count = many
 				p[1].multimesh.buffer = p[0].multimesh.buffer
 				p[1].set_meta("at", c._at)
-	var cam := get_viewport().get_camera_3d()
+	var cam := land.eye()
 	if cam and _beams:
 		var at := cam.global_position - Vector3(_hall[0], _hall[1], _hall[2])
 		var u := at.x * float(_hall[3]) + at.z * float(_hall[4])

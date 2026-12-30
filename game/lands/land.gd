@@ -34,6 +34,11 @@ var _mats := {}
 var _heights := PackedFloat32Array()
 var _n := 0
 var _hour := 12.0
+var realm: Realm                                             # the big map it lies on (lands/realm.gd), or nothing. That one has the sky, the sun and the far ground, and says what the light is
+var place := Vector3.ZERO                                    # where its own (0, 0, 0) is there. All its scripts and shaders go on counting from it
+var owner_is := -1.0                                         # its number there
+var _eye := LandEye.new()
+var _todo: Array[Callable] = []
 
 
 ## a land that stands alone, or many squares of land that come and go (lands/country.gd)
@@ -55,6 +60,9 @@ func path(file: String) -> String:
 
 
 func _ready() -> void:
+	position = place
+	if realm:
+		return                                               # the big map has sky, sun and air, and puts this land up bit by bit
 	var we := WorldEnvironment.new()
 	air.background_mode = Environment.BG_COLOR
 	air.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -68,38 +76,57 @@ func _ready() -> void:
 	high.light_cull_mask = 1
 	add_child(high)
 	_stand()
+	while _todo:
+		_todo.pop_front().call()
 	show_hour(12.0)
 
 
-## everything that stands there
+## the eye, as this land counts places
+func eye() -> LandEye:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	return _eye.be(cam, place) if cam else null
+
+
+## everything that stands there: puts it on the list, so that on a big map it can be done bit by bit
 func _stand() -> void:
 	var told: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path("places.json")))
+	_place(told, FileAccess.get_file_as_bytes(path("heights.bin")).to_float32_array(), FileAccess.get_file_as_bytes(path("places.bin")).to_float32_array() if told.crowds else PackedFloat32Array())
+
+
+func _place(told: Dictionary, heights: PackedFloat32Array, rows: PackedFloat32Array) -> void:
 	for k: String in told.spots:
 		spots[k] = Vector3(told.spots[k][0], told.spots[k][1], told.spots[k][2])
 	for p: Array in told.get("line", []):
 		line.append(Vector3(p[0], p[1], p[2]))
-	_heights = FileAccess.get_file_as_bytes(path("heights.bin")).to_float32_array()
+	_heights = heights
 	_n = int(sqrt(_heights.size()))
-	_sky(path("puffs.png"), path("horizon.png"))
+	if not realm:
+		_sky(path("puffs.png"), path("horizon.png"))
 	var level: float = told.get("water", -1e6)
 	if told.has("water"):
 		glass = Glass.new()
 		glass.level = level
+		glass.place = place
 		add_child(glass)
 	var whole: Node = (load(path("land.glb")) as PackedScene).instantiate()
 	for n: MeshInstance3D in whole.find_children("*", "MeshInstance3D", true, false):
 		var paint := String(n.mesh.surface_get_material(0).resource_name)
 		n.get_parent().remove_child(n)
 		n.owner = null
-		n.material_override = mat(paint)
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		n.layers = 2
-		if look.paints[paint].get("mirrored", false) and glass:
-			n.layers |= Mirror.LAYER
-		add_child(n)
+		if realm and realm.not_here(self, String(n.name), n.mesh.get_aabb()):
+			n.free()
+			continue
+		if realm:                                              # what of it still has a place there
+			n.mesh = realm.part_of(land, String(n.name), n.mesh)
+		_todo.append(func() -> void:
+			n.material_override = mat(paint)
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.layers = 2
+			if look.paints[paint].get("mirrored", false) and glass:
+				n.layers |= Mirror.LAYER
+			add_child(n))
 	whole.free()
 	if told.crowds:
-		var rows := FileAccess.get_file_as_bytes(path("places.bin")).to_float32_array()
 		var kinds := {}
 		var k: Node = (load(path("kinds.glb")) as PackedScene).instantiate()
 		for n: MeshInstance3D in k.find_children("*", "MeshInstance3D", true, false):
@@ -107,19 +134,24 @@ func _stand() -> void:
 		k.free()
 		var mirrored: Array = look.paints.keys().filter(func(p: String) -> bool: return glass and look.paints[p].get("mirrored", false))
 		for c: Dictionary in told.crowds:
-			var one := Throng.new()
-			one.set_up(c, rows, kinds, mat, mirrored)
-			add_child(one)
-			crowds.append(one)
+			_todo.append(func() -> void:
+				var one := Throng.new()
+				one.set_up(c, rows, kinds, mat, mirrored)
+				add_child(one)
+				crowds.append(one))
 	if told.has("veils"):
-		_veils(told.veils)
-	if glass:
-		for m in _all:
-			m.set_shader_parameter("level", level)
-	var mine := "res://lands/%s/%s.gd" % [land, land]
-	if ResourceLoader.exists(mine):
-		own = load(mine).new(self)
-		add_child(own)
+		_todo.append(_veils.bind(told.veils))
+	_todo.append(func() -> void:
+		if glass:
+			for m in _all:
+				m.set_shader_parameter("level", level)
+		var mine := "res://lands/%s/%s.gd" % [land, land]
+		if ResourceLoader.exists(mine):
+			own = load(mine).new(self)
+			add_child(own)
+			for n: GeometryInstance3D in own.find_children("*", "GeometryInstance3D", true, false):
+				if n.material_override is ShaderMaterial:   # also what it made without mat()
+					n.material_override.set_shader_parameter("land_at", place))
 
 
 ## clouds on the walls, spray under a waterfall: sheets that face the eye. Each: x, y, z, wide, high, luck, how thick, spray or not
@@ -152,12 +184,13 @@ func mat(what: String) -> ShaderMaterial:
 	return _mats[what]
 
 
-## a new one. from: whose look. pictures, near, far: the folders of its own pictures, of the near ones and of the far ones
-func new_mat(from: Dictionary, what: String, pictures: String, near: String, far: String) -> ShaderMaterial:
+## a new one. from: whose look. pictures, near, far: the folders of its own pictures, of the near ones and of the far ones. lies: of the picture of what lies where, if it is another
+func new_mat(from: Dictionary, what: String, pictures: String, near: String, far: String, lies := "") -> ShaderMaterial:
 	var l: Dictionary = from.paints[what]
 	var m := ShaderMaterial.new()
 	var tiles: String = from.get("tiles", TILES)
 	m.shader = load(l.shader if (l.shader as String).begins_with("res://") else "res://lands/%s.gdshader" % l.shader)
+	m.set_shader_parameter("land_at", place)
 	m.set_shader_parameter("tiles", load(tiles))
 	m.set_shader_parameter("grit", load(GRIT))
 	m.set_shader_parameter("drifting", load("res://assets/lands/drifting.png"))
@@ -180,7 +213,7 @@ func new_mat(from: Dictionary, what: String, pictures: String, near: String, far
 				if l.shader == "far":
 					m.set_shader_parameter("colours", load(there + "_colours.png"))
 				else:
-					m.set_shader_parameter("lies", load(there + "_lies.png"))
+					m.set_shader_parameter("lies", load((lies + l[k] if lies else there) + "_lies.png"))
 				m.set_shader_parameter("faces", load(there + "_faces.png"))
 				m.set_shader_parameter("wide", NEAR if l[k] == "near" else FAR)
 			"tint":
@@ -207,6 +240,8 @@ func new_mat(from: Dictionary, what: String, pictures: String, near: String, far
 	if l.shader == "sprite" and not l.has("cells"):         # a cell is 128 dots, unless the look says otherwise
 		m.set_shader_parameter("cells", (load(pictures + l.picture) as Texture2D).get_size() / 128.0)
 	_all.append(m)
+	if realm:
+		realm.settle(self, m)
 	if l.shader == "fine":
 		m.render_priority = -90                              # after the sky (-100), before clouds and dust
 	if l.shader == "water":
@@ -317,6 +352,20 @@ func show_hour(hour: float) -> void:
 	now = hour_at(hour)
 	if own and own.has_method("before"):
 		own.before(now)
+	_shine_all(hour)
+
+
+## the big map says what the light is here
+func shown(what: Dictionary, hour: float) -> void:
+	_hour = hour
+	now = what
+	if own and own.has_method("before"):
+		own.before(now)
+	_shine_all(hour)
+
+
+## `now` goes to everything that stands here
+func _shine_all(hour: float) -> void:
 	var way := Hours.way(hour)
 	var to := Sun.to(way)
 	var day := Hours.day(hour)
@@ -333,6 +382,13 @@ func show_hour(hour: float) -> void:
 	now.to = to
 	for m in _all:
 		shine(m)
+	if realm:                                                # the sky is the big map's, but own scripts may ask this one, and may say what they would do with it
+		sky.set_shader_parameter("moon", 0.0 if day else 1.0)
+		sky.set_shader_parameter("disc", _disc(day))
+		sky.set_shader_parameter("hidden", 0.0)
+		if own and own.has_method("hour"):
+			own.hour(now)
+		return
 	for k: String in ["sun_to", "top", "air", "air_glow", "sun_light"]:
 		sky.set_shader_parameter(k, _shines[k])
 	sky.set_shader_parameter("cloud", now.cloud)
@@ -340,7 +396,7 @@ func show_hour(hour: float) -> void:
 	sky.set_shader_parameter("stars", now.stars)
 	sky.set_shader_parameter("moon", 0.0 if day else 1.0)
 	sky.set_shader_parameter("turned", hour / 24.0 * TAU)
-	sky.set_shader_parameter("disc", Vector3(1.0, 0.88, 0.68) * minf(now.sun.length(), 1.3) if day else Vector3(0.80, 0.86, 0.84) * smoothstep(0.0, 0.3, now.sun.length()))
+	sky.set_shader_parameter("disc", _disc(day))
 	var much := smoothstep(0.25, 1.0, leans_much)
 	sky.set_shader_parameter("next_much", much)
 	for k: String in look.sky.keys() + (_next.sky.keys() if much > 0.0 else []):
@@ -379,16 +435,20 @@ func show_hour(hour: float) -> void:
 		ink.set_shader_parameter("crease_fade_end", 14.0)
 
 
+func _disc(day: bool) -> Vector3:
+	return Vector3(1.0, 0.88, 0.68) * minf(now.sun.length(), 1.3) if day else Vector3(0.80, 0.86, 0.84) * smoothstep(0.0, 0.3, now.sun.length())
+
+
 ## every crowd shows what one can see from here
-func _sort(cam: Camera3D) -> void:
+func _sort(cam: LandEye) -> void:
 	for c in crowds:
 		c.see(cam)
 
 
 func _process(dt: float) -> void:
-	var cam := get_viewport().get_camera_3d()
+	var cam := eye()
 	if cam:
-		cam.cull_mask &= ~Throng.ONLY_MIRROR
+		get_viewport().get_camera_3d().cull_mask &= ~Throng.ONLY_MIRROR
 		_sort(cam)
 		if now.wind != Vector4.ZERO:
 			_gone += Vector2(now.wind.z, now.wind.w) * dt

@@ -13,8 +13,8 @@ varying vec3 at;
 varying flat vec4 mine;
 
 void vertex() {
-	vec3 mid = MODEL_MATRIX[3].xyz;
-	vec3 to = CAMERA_POSITION_WORLD - mid;
+	vec3 mid = (MODEL_MATRIX[3].xyz - land_at);
+	vec3 to = (CAMERA_POSITION_WORLD - land_at) - mid;
 	float wide = length(MODEL_MATRIX[0].xyz);
 	float off = length(to);
 	to /= max(off, 0.01);
@@ -26,11 +26,11 @@ void vertex() {
 	vec3 right = normalize(vec3(to.z, 0.0, -to.x));
 	vec3 up = mix(vec3(0.0, 1.0, 0.0), cross(to, right), 1.0 - mine.z);      // clouds face the eye from below too: an upright sheet would run away in streaks
 	at = mid + right * VERTEX.x * wide + up * VERTEX.y * length(MODEL_MATRIX[1].xyz);
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 }
 
 float cloud_free(vec3 p) {                                    // the shade of the walls creeps softly over a cloud, without the edge it has on the ground
-	vec2 q = p.xz / FAR_WIDE + 0.5;
+	vec2 q = in_far(p.xz);
 	float s = dot(textureLod(shade_far_a, q, 0.0), hours_a) + dot(textureLod(shade_far_b, q, 0.0), hours_b);
 	return 1.0 - smoothstep(-45.0, 45.0, s * s * SHADE_MOST - p.y);
 }
@@ -38,7 +38,7 @@ float cloud_free(vec3 p) {                                    // the shade of th
 void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
 	float r = dot(q, q);
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float far = distance(at, eye);
 	float t = TIME * moves;
 	float n = textureLod(drifting, UV * vec2(0.42, 0.26) + mine.x * 7.0 + vec2(t, 0.0), 0.0).r * 0.62

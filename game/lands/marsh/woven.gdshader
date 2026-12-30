@@ -23,12 +23,12 @@ const vec3 TINTS[11] = vec3[11](vec3(1.02, 0.97, 0.94), vec3(1.10, 1.05, 1.02), 
 void vertex() {
 	vec3 p = VERTEX;
 	if (INSTANCE_CUSTOM.z > 0.002) {                          // it floats
-		vec3 foot = MODEL_MATRIX[3].xyz;
+		vec3 foot = (MODEL_MATRIX[3].xyz - land_at);
 		float t = TIME * 0.7 + foot.x;
 		p.y += 0.018 * sin(t) + p.x * 0.006 * sin(t * 0.73 + 1.0) + p.z * 0.035 * sin(t * 0.91);
 		VERTEX = p;
 	}
-	at = (MODEL_MATRIX * vec4(p, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(p, 1.0)).xyz;
 	way = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	up = COLOR.a * 12.0;
 	open = COLOR.r;
@@ -38,10 +38,10 @@ void vertex() {
 }
 
 void fragment() {
-	if (CAMERA_POSITION_WORLD.y < level && at.y < level) {
+	if ((CAMERA_POSITION_WORLD.y - land_at.y) < level && at.y < level) {
 		discard;
 	}
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float far = distance(at, eye);
 	vec3 look = (at - eye) / far;
 	vec3 face = normalize(way);

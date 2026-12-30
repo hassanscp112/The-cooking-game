@@ -97,7 +97,7 @@ func hour(_now: Dictionary) -> void:
 
 ## which pieces lie before the eye; each stands where its corner is, the tufts find the ground themselves
 func _process(_dt: float) -> void:
-	var cam := get_viewport().get_camera_3d()
+	var cam := land.eye()
 	if cam == null:
 		return
 	var e := cam.global_position

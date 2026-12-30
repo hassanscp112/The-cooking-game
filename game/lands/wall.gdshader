@@ -21,7 +21,7 @@ varying flat float piece;
 varying float up;
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 	out_ = NORMAL;
 	piece = floor(COLOR.r * 255.0 + 0.5);
 	up = COLOR.a * 400.0;
@@ -38,7 +38,7 @@ float wall_free(vec3 p, vec3 o, vec3 along_, float over) {
 		if (max(off.x, off.y) < 0.495) {
 			r = dot(textureLod(shade_near_a, near, 0.0), hours_a) + dot(textureLod(shade_near_b, near, 0.0), hours_b);
 		} else {
-			vec2 far = q / FAR_WIDE + 0.5;
+			vec2 far = in_far(q);
 			r = dot(textureLod(shade_far_a, far, 0.0), hours_a) + dot(textureLod(shade_far_b, far, 0.0), hours_b);
 		}
 		s += r * r * SHADE_MOST * 0.25;
@@ -52,7 +52,7 @@ float wall_free(vec3 p, vec3 o, vec3 along_, float over) {
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	if (eye.y < level && at.y < level) {
 		discard;
 	}

@@ -9,7 +9,7 @@ varying vec3 at;
 varying float shine;
 
 void vertex() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 ahead = -INV_VIEW_MATRIX[2].xyz;
 	vec3 mid = eye + vec3(ahead.x * box.x * 0.42, 0.35, ahead.z * box.z * 0.42);
 	vec3 p = VERTEX * box;

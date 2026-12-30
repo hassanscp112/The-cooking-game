@@ -117,7 +117,7 @@ static func _mesh(v: PackedVector3Array, uv: PackedVector2Array, l: PackedVector
 
 ## the mirror in the waterhole is only taken while one can see the water
 func _process(_dt: float) -> void:
-	var cam := get_viewport().get_camera_3d()
+	var cam := land.eye()
 	if cam and land.glass:
 		var at: Vector3 = land.spots.pool
 		var d := cam.global_position.distance_to(at)

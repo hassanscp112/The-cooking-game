@@ -281,6 +281,9 @@ top_far = np.maximum(far, tops_of([(v[1][0], v[1][2]) for v in rocks.values()], 
 top_near = np.maximum(near, tops_of([(rocks[n][1][0], rocks[n][1][2]) for n in NEAR_ROCKS], NEAR, N))
 
 
+ALL_ROUND = bool(os.environ.get('ALL_ROUND'))                # for the big map: there one also rides past behind the wall
+
+
 # <light>
 def lit():
     out = {}
@@ -296,7 +299,7 @@ def lit():
         t, v = lighter(v, t.astype(np.int64), np.clip(away * (GAP if not away_ else GAP * 1.35), {'wall': .09, 'knolls': .15}.get(n, .09), 10), .06)
         if away_:                                            # nobody gets behind them in this scene: leave this out when they stand in a map
             t, v = kit.thin.used(seen_from(v, np.asarray(t, np.int64), (-250, 0, -250), (130, 90, 250)), v)
-        elif n == 'wall':
+        elif n == 'wall' and not ALL_ROUND:
             g_ = line_far(v[t].mean(1)[:, [0, 2]], GORGE)[0] < 45
             t = np.asarray(t, np.int64)
             t, v = kit.thin.used(np.concatenate([t[g_], seen_from(v, t[~g_], (-250, 0, -250), (130, 90, 250))]), v)
@@ -307,7 +310,7 @@ def lit():
     return out
 
 
-light = kept('light', (part('plans', 'floor'), part('shapes', 'growing'), part('light', 'ground'), HOW, near.tobytes(), far.tobytes(), GAP), lit)
+light = kept('light', (part('plans', 'floor'), part('shapes', 'growing'), part('light', 'ground'), HOW, near.tobytes(), far.tobytes(), GAP) + (('all round',) if ALL_ROUND else ()), lit)
 squares = {}
 for n, (v, nn, t, sky, sun, up) in light.items():
     away_, h = n.startswith('far'), layers[n](v)
@@ -372,6 +375,7 @@ def pictures(lies_far, lies_near, plants_far=None, plants_near=None):
     from landkit import SHADE_MOST, SUN_STEPS, shade_pictures, shade_top, sky_seen, slope_picture, sun_to
     seen = sky_seen(far, FAR) * (.3 + .7 * sky_seen(np.where(top_far > far + 3, far, top_far), FAR, (2, 4, 8, 16)))
     land.picture('far_faces.png', slope_picture(far, FAR, seen))
+    land.keep(far=far, near=near, lies_far=lies_far, lies_near=lies_near, top_far=np.maximum(top_far, far if plants_far is None else plants_far), top_near=top_near)
     land.picture('far_lies.png', (np.clip(lies_far, 0, 1) * 255 + .5).astype(np.uint8))
     land.picture('near_faces.png', slope_picture(near, NEAR, sky_near * np.maximum(sky_seen(near, NEAR), step(16, 6, d_g)) * (1 - feet_dark)))
     land.picture('near_lies.png', (np.clip(lies_near, 0, 1) * 255 + .5).astype(np.uint8))

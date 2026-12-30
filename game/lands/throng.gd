@@ -98,7 +98,7 @@ static func _quad() -> ArrayMesh:
 
 
 ## sorts them anew when the eye has moved or turned. True: it had to
-func see(cam: Camera3D) -> bool:
+func see(cam: LandEye) -> bool:
 	var p := cam.global_position
 	var w := -cam.global_basis.z
 	if p.distance_to(_at) < SLACK and w.dot(_way) > 0.99 and absf(cam.fov - _fov) < 1.0:

@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/lands_shift.gd" id="1"]
+
+[node name="Shift" type="Node"]
+script = ExtResource("1")

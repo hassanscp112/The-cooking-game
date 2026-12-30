@@ -12,9 +12,9 @@ varying flat vec3 foot;
 varying flat vec4 mine;
 
 void vertex() {
-	foot = MODEL_MATRIX[3].xyz;
+	foot = (MODEL_MATRIX[3].xyz - land_at);
 	vec3 way = normalize(vec3(sun_to.x, max(sun_to.y, 0.20), sun_to.z));
-	vec3 to = normalize(CAMERA_POSITION_WORLD - foot);
+	vec3 to = normalize((CAMERA_POSITION_WORLD - land_at) - foot);
 	vec3 side = normalize(cross(way, to) + vec3(1e-4, 0.0, 0.0));
 	mine = INSTANCE_CUSTOM;
 	float long = min(13.0 / way.y, 34.0);
@@ -22,11 +22,11 @@ void vertex() {
 	if (much < 0.01 || sun_free(foot, 1.5) < 0.3) {
 		at = foot;
 	}
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float far = distance(at, eye);
 	vec3 look = (at - eye) / far;
 	float x = UV.x * 2.0 - 1.0;

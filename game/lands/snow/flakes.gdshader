@@ -11,7 +11,7 @@ varying vec3 at;
 varying float near;
 
 void vertex() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 ahead = -INV_VIEW_MATRIX[2].xyz;
 	vec3 mid = eye + vec3(ahead.x, ahead.y * 0.6, ahead.z) * box.x * 0.40;
 	vec3 p = VERTEX * box;
@@ -30,10 +30,10 @@ void vertex() {
 }
 
 void fragment() {
-	if (near < 1.6 && dot(UV, UV) > 1.0 || CAMERA_POSITION_WORLD.y < level) {
+	if (near < 1.6 && dot(UV, UV) > 1.0 || (CAMERA_POSITION_WORLD.y - land_at.y) < level) {
 		discard;
 	}
 	vec3 col = sky_up * 1.05 + sun_light * 0.30 + from_fire(at, normalize(fire_at - at));
-	ALBEDO = through_air(min(col, vec3(0.95)), at, CAMERA_POSITION_WORLD);
+	ALBEDO = through_air(min(col, vec3(0.95)), at, (CAMERA_POSITION_WORLD - land_at));
 	ALPHA = 0.96;
 }

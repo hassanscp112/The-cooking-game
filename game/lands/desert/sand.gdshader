@@ -29,7 +29,7 @@ float shade_of(ivec2 c) {
 
 /// sun_free of light.gdshaderinc, for the ground by one's feet
 float free_here() {
-	vec2 g = (at.xz / NEAR_WIDE + 0.5) * vec2(textureSize(shade_near_a, 0)) - 0.5;
+	vec2 g = in_near(at.xz) * vec2(textureSize(shade_near_a, 0)) - 0.5;
 	ivec2 c = ivec2(floor(g));
 	vec2 k = fract(g);
 	float s = mix(mix(shade_of(c), shade_of(c + ivec2(1, 0)), k.x), mix(shade_of(c + ivec2(0, 1)), shade_of(c + ivec2(1, 1)), k.x), k.y);
@@ -38,7 +38,7 @@ float free_here() {
 }
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 }
 
 /// waves about `long` metres apart: how much the ground leans, along the wind. Two sets that cross at a sharp angle make them fork and end.
@@ -59,15 +59,18 @@ float waves(vec2 p, float long, float bend) {
 }
 
 void fragment() {
-	vec2 uv = at.xz / wide + 0.5;
-	vec3 eye = CAMERA_POSITION_WORLD;
+	if (not_mine(at.xz)) {
+		discard;
+	}
+	vec2 uv = on_faces(at.xz, wide);
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float far = distance(at, eye);
 	vec3 look = (at - eye) / far;
 	vec3 f = texture(faces, uv).rgb;
 	vec3 face = vec3(f.r * 2.0 - 1.0, 0.0, f.g * 2.0 - 1.0);
 	face.y = sqrt(max(1.0 - dot(face, face), 0.0025));
 	face = normalize(face);
-	vec4 m = texture(lies, uv);
+	vec4 m = with_way(texture(lies, lying(at.xz, uv)), at.xz);
 	float stone = smoothstep(steep.x, steep.y, face.y);
 	float n1 = textureLod(drifting, at.xz * 0.0041, 0.0).r;
 	float n2 = textureLod(drifting, at.xz * 0.019 + 0.4, 0.0).r;
