@@ -40,7 +40,7 @@ void fragment() {
 	vec3 face = vec3(f.r * 2.0 - 1.0, 0.0, f.g * 2.0 - 1.0);
 	face.y = sqrt(max(1.0 - dot(face, face), 0.0025));
 	face = normalize(face);
-	vec4 m = texture(lies, lying(at.xz, uv));
+	vec4 m = with_way(texture(lies, lying(at.xz, uv)), at.xz);
 	float stone = smoothstep(steep.x, steep.y, face.y);
 	float waves = 0.0;
 	if (ripple.w > 0.0 && far < 90.0) {

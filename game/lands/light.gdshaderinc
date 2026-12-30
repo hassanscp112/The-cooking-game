@@ -25,6 +25,9 @@ uniform vec3 land_at = vec3(0.0);                             // where this land
 uniform sampler2D owners : filter_nearest, repeat_disable, hint_default_black;      // where lands meet: whose ground this is (r: the land's number / 255)
 uniform vec4 owners_at = vec4(0.0, 0.0, 512.0, 1.0);          // like near_at
 uniform float owner = -1.0;                                   // this land's number. Below 0: all of it is its own
+uniform float folds = 0.0;                                     // 1: this is ground of a border, see own_xz
+uniform sampler2D ways : filter_linear, repeat_disable, hint_default_black;      // the same picture, soft: how much of a spot is trodden way (g)
+uniform vec4 way_is = vec4(0.0);                              // which of the four of `lies` such a way is
 uniform vec4 lies_at = vec4(0.0);                             // like near_at, when `lies` is another table than `faces`. 0: it is the same
 const float NEAR_WIDE = 512.0;                                 // only for lands that stand alone; ask in_near and in_far instead
 // A roof of leaves over the near ground, for woods (lands/README.md, "A roof of leaves"). r: how open it is where the sun comes through, g: how much sky the ground under it sees
@@ -50,8 +53,24 @@ mat4 homely(mat4 m) {
 	return m;
 }
 
+/// a place beyond the land's edge looks like the one just as far within it, so that a border needs no pictures of its own for what lies where
+vec2 own_xz(vec2 xz) {
+	return folds < 0.5 ? xz : 256.0 - abs(mod(xz + 256.0, 1024.0) - 512.0);
+}
+
+/// where a place lies on the pictures of how the ground faces
+vec2 on_faces(vec2 xz, float wide_) {
+	if (wide_ < 1000.0) {
+		return folds > 0.5 ? in_near(xz) : xz / wide_ + 0.5;
+	}
+	return far_at.z > 4097.0 ? in_far(xz) : xz / wide_ + 0.5;
+}
+
 /// where a place lies on the picture of what lies where. uv: where it is on the others
 vec2 lying(vec2 xz, vec2 uv) {
+	if (folds > 0.5) {
+		return own_xz(xz) * (1024.0 / 1025.0 / 512.0) + 0.5;
+	}
 	return lies_at.w > 0.0 ? (xz - lies_at.xy) * (lies_at.w / lies_at.z) + 0.5 : uv;
 }
 
@@ -65,6 +84,15 @@ bool not_mine(vec2 xz) {
 	stir += (vec2(fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453), fract(sin(dot(p, vec2(39.346, 11.135))) * 24634.6345)) - 0.5) * 0.35;
 	vec2 q = (p + stir * 2.6 * owners_at.z / 512.0 - owners_at.xy) * (owners_at.w / owners_at.z) + 0.5;
 	return abs(textureLod(owners, q, 0.0).r * 255.0 - owner) > 0.5;
+}
+
+/// what lies here, with the big map's roads in it
+vec4 with_way(vec4 m, vec2 xz) {
+	if (dot(way_is, vec4(1.0)) < 0.5) {
+		return m;
+	}
+	float r = texture(ways, (xz - owners_at.xy) * (owners_at.w / owners_at.z) + 0.5).g;
+	return mix(m, way_is, r);
 }
 
 vec3 from_sky(vec3 face) {

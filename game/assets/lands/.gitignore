@@ -8,3 +8,10 @@
 /sunny/
 /marsh/
 /bloom/
+/canyon/
+/rainforest/
+/towers/
+/volcanic/
+# the big test map: tools/art/lands/world.py plan, squares, far. What the lands give their paints (tests/world_dress.tscn) is kept
+/world/*
+!/world/dress.txt

@@ -34,7 +34,7 @@ var _mats := {}
 var _heights := PackedFloat32Array()
 var _n := 0
 var _hour := 12.0
-var realm: Node3D                                            # the big map it lies on (lands/realm.gd), or nothing. That one has the sky, the sun and the far ground, and says what the light is
+var realm: Realm                                             # the big map it lies on (lands/realm.gd), or nothing. That one has the sky, the sun and the far ground, and says what the light is
 var place := Vector3.ZERO                                    # where its own (0, 0, 0) is there. All its scripts and shaders go on counting from it
 var owner_is := -1.0                                         # its number there
 var _eye := LandEye.new()
@@ -113,7 +113,7 @@ func _place(told: Dictionary, heights: PackedFloat32Array, rows: PackedFloat32Ar
 		var paint := String(n.mesh.surface_get_material(0).resource_name)
 		n.get_parent().remove_child(n)
 		n.owner = null
-		if realm and realm.not_here(self, String(n.name), paint):
+		if realm and realm.not_here(self, String(n.name), n.mesh.get_aabb()):
 			n.free()
 			continue
 		_todo.append(func() -> void:
@@ -182,8 +182,8 @@ func mat(what: String) -> ShaderMaterial:
 	return _mats[what]
 
 
-## a new one. from: whose look. pictures, near, far: the folders of its own pictures, of the near ones and of the far ones
-func new_mat(from: Dictionary, what: String, pictures: String, near: String, far: String) -> ShaderMaterial:
+## a new one. from: whose look. pictures, near, far: the folders of its own pictures, of the near ones and of the far ones. lies: of the picture of what lies where, if it is another
+func new_mat(from: Dictionary, what: String, pictures: String, near: String, far: String, lies := "") -> ShaderMaterial:
 	var l: Dictionary = from.paints[what]
 	var m := ShaderMaterial.new()
 	var tiles: String = from.get("tiles", TILES)
@@ -211,7 +211,7 @@ func new_mat(from: Dictionary, what: String, pictures: String, near: String, far
 				if l.shader == "far":
 					m.set_shader_parameter("colours", load(there + "_colours.png"))
 				else:
-					m.set_shader_parameter("lies", load(there + "_lies.png"))
+					m.set_shader_parameter("lies", load((lies + l[k] if lies else there) + "_lies.png"))
 				m.set_shader_parameter("faces", load(there + "_faces.png"))
 				m.set_shader_parameter("wide", NEAR if l[k] == "near" else FAR)
 			"tint":
@@ -353,6 +353,15 @@ func show_hour(hour: float) -> void:
 	_shine_all(hour)
 
 
+## the big map says what the light is here
+func shown(what: Dictionary, hour: float) -> void:
+	_hour = hour
+	now = what
+	if own and own.has_method("before"):
+		own.before(now)
+	_shine_all(hour)
+
+
 ## `now` goes to everything that stands here
 func _shine_all(hour: float) -> void:
 	var way := Hours.way(hour)
@@ -371,6 +380,13 @@ func _shine_all(hour: float) -> void:
 	now.to = to
 	for m in _all:
 		shine(m)
+	if realm:                                                # the sky is the big map's, but own scripts may ask this one, and may say what they would do with it
+		sky.set_shader_parameter("moon", 0.0 if day else 1.0)
+		sky.set_shader_parameter("disc", _disc(day))
+		sky.set_shader_parameter("hidden", 0.0)
+		if own and own.has_method("hour"):
+			own.hour(now)
+		return
 	for k: String in ["sun_to", "top", "air", "air_glow", "sun_light"]:
 		sky.set_shader_parameter(k, _shines[k])
 	sky.set_shader_parameter("cloud", now.cloud)
@@ -378,7 +394,7 @@ func _shine_all(hour: float) -> void:
 	sky.set_shader_parameter("stars", now.stars)
 	sky.set_shader_parameter("moon", 0.0 if day else 1.0)
 	sky.set_shader_parameter("turned", hour / 24.0 * TAU)
-	sky.set_shader_parameter("disc", Vector3(1.0, 0.88, 0.68) * minf(now.sun.length(), 1.3) if day else Vector3(0.80, 0.86, 0.84) * smoothstep(0.0, 0.3, now.sun.length()))
+	sky.set_shader_parameter("disc", _disc(day))
 	var much := smoothstep(0.25, 1.0, leans_much)
 	sky.set_shader_parameter("next_much", much)
 	for k: String in look.sky.keys() + (_next.sky.keys() if much > 0.0 else []):
@@ -415,6 +431,10 @@ func _shine_all(hour: float) -> void:
 		ink.set_shader_parameter("fade_end", 60.0)
 		ink.set_shader_parameter("crease_fade_start", 6.0)
 		ink.set_shader_parameter("crease_fade_end", 14.0)
+
+
+func _disc(day: bool) -> Vector3:
+	return Vector3(1.0, 0.88, 0.68) * minf(now.sun.length(), 1.3) if day else Vector3(0.80, 0.86, 0.84) * smoothstep(0.0, 0.3, now.sun.length())
 
 
 ## every crowd shows what one can see from here

@@ -61,7 +61,7 @@ vec3 from_wall(vec3 at, vec3 face, float open) {
 
 /// the red water that comes over the rim when it pours: its colour, and how much of the rock it hides (a). The colour it leaves beside it is only wet
 vec4 water_over(vec3 at, vec3 face) {
-	vec3 r = textureLod(runs, in_near(at.xz), 0.0).rgb;
+	vec3 r = textureLod(runs, own_xz(at.xz) / NEAR_WIDE + 0.5, 0.0).rgb;
 	if (r.g < 0.03) {
 		return vec4(0.0);
 	}

@@ -39,7 +39,7 @@ void fragment() {
 	vec3 face = vec3(f.r * 2.0 - 1.0, 0.0, f.g * 2.0 - 1.0);
 	face.y = sqrt(max(1.0 - dot(face, face), 0.0025));
 	face = normalize(face);
-	vec4 m = texture(lies, lying(at.xz, uv));
+	vec4 m = with_way(texture(lies, lying(at.xz, uv)), at.xz);
 	vec4 n = texture(more, lying(at.xz, uv));
 	float along = max(dot(-look, face), 0.05);
 	vec3 a = stuff(which[0], at.xz, far, along);

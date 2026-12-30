@@ -30,7 +30,7 @@ void fragment() {
 	if (not_mine(at.xz)) {
 		discard;
 	}
-	vec2 uv = at.xz / wide + 0.5;
+	vec2 uv = on_faces(at.xz, wide);
 	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float far = distance(at, eye);
 	vec3 look = (at - eye) / far;
@@ -38,7 +38,7 @@ void fragment() {
 	vec3 face = vec3(f.r * 2.0 - 1.0, 0.0, f.g * 2.0 - 1.0);
 	face.y = sqrt(max(1.0 - dot(face, face), 0.0025));
 	face = normalize(face);
-	vec4 m = texture(lies, lying(at.xz, uv));
+	vec4 m = with_way(texture(lies, lying(at.xz, uv)), at.xz);
 	float stone = smoothstep(steep.x, steep.y, face.y);
 	float along = max(dot(-look, face), 0.05);
 	vec3 a = stuff(which[0], at.xz, far, along) * tint[0];

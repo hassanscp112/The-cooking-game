@@ -36,8 +36,8 @@ void fragment() {
 	face.y = sqrt(max(1.0 - dot(face, face), 0.0025));
 	face = normalize(face);
 	float along = max(dot(-look, face), 0.05);
-	vec4 m = texture(lies, lying(at.xz, uv));
-	vec4 b = texture(bloom, uv);
+	vec4 m = with_way(texture(lies, lying(at.xz, uv)), at.xz);
+	vec4 b = texture(bloom, lying(at.xz, uv));
 	float patchy = textureLod(drifting, at.xz * 0.0043, 0.0).r * 0.55 + textureLod(drifting, at.xz * 0.027 + 0.3, 0.0).r * 0.45;
 	float wet = clamp((0.90 - f.b) * 3.2, 0.0, 1.0);
 	vec3 grass = stuff(which[0], at.xz, far, along) * tint[0];

@@ -12,11 +12,12 @@ uniform vec3 creek_drinks = vec3(0.85, 0.62, 1.05);          // the same in the 
 uniform vec3 creek_gives = vec3(0.070, 0.080, 0.046);
 
 vec4 coast_raw(vec2 xz) {
-	vec2 n = (xz - near_at.xy) / near_at.z;
+	xz = own_xz(xz);
+	vec2 n = xz / NEAR_WIDE;
 	if (max(abs(n.x), abs(n.y)) < 0.4985) {
 		return textureLod(coast_map, n * (512.0 / 513.0) + 0.5, 0.0);
 	}
-	return textureLod(coast_far, (xz - far_at.xy) / far_at.z * (512.0 / 513.0) + 0.5, 0.0);
+	return textureLod(coast_far, xz / FAR_WIDE * (512.0 / 513.0) + 0.5, 0.0);
 }
 
 vec4 coast_at(vec2 xz) {

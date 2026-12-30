@@ -70,7 +70,7 @@ void fragment() {
 	if (eye.y < 0.0 && at.y < 0.02) {                          // the mirror's eye looks from under the flat
 		discard;
 	}
-	vec2 uv = at.xz / wide + 0.5;
+	vec2 uv = on_faces(at.xz, wide);
 	float far = distance(at, eye);
 	vec3 look = (at - eye) / far;
 	vec3 f = texture(faces, uv).rgb;
@@ -78,7 +78,7 @@ void fragment() {
 	face.y = sqrt(max(1.0 - dot(face, face), 0.0025));
 	face = normalize(face);
 	vec3 hill = face;
-	vec4 m = texture(lies, lying(at.xz, uv));
+	vec4 m = with_way(texture(lies, lying(at.xz, uv)), at.xz);
 	float off = (m.a * 2.0 - 1.0) * way_wide;                    // from the middle of the way
 	float on_way = step(0.004, m.a) * step(m.a, 0.996) * (1.0 - streaks) * smoothstep(255.0, 246.0, max(abs(at.x), abs(at.z)));
 	float along = max(dot(-look, face), 0.05);

@@ -27,9 +27,15 @@ func _init(of: Country, at: Vector2i, which: String) -> void:
 	country = of
 	square = at
 	name = "%d_%d" % [at.x, at.y]
-	look = Land.look_of(which)
+	if which:
+		look = Land.look_of(which)
 	_folder = "%s%s/" % [of.path(""), name]
 	visible = false
+	_begin()
+
+
+## what has to be read, all of it beside the game
+func _begin() -> void:
 	_reads = WorkerThreadPool.add_task(_read)
 	for f: String in ["near_faces.png", "near_lies.png", "shade_near_a.png", "shade_near_b.png", "land.glb"]:
 		_wants.append(_folder + f)
@@ -157,6 +163,11 @@ func take_down(long: int) -> bool:
 	while get_child_count() and Time.get_ticks_usec() - began < long:
 		get_child(get_child_count() - 1).free()
 	return get_child_count() == 0
+
+
+## the eye as its crowds count places
+func eye() -> LandEye:
+	return country.eye()
 
 
 func ground(x: float, z: float) -> float:

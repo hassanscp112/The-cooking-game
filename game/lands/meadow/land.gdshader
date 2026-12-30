@@ -22,7 +22,7 @@ void fragment() {
 	if (not_mine(at.xz)) {
 		discard;
 	}
-	vec2 uv = at.xz / wide + 0.5;
+	vec2 uv = on_faces(at.xz, wide);
 	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float far = distance(at, eye);
 	vec3 look = (at - eye) / far;
@@ -32,7 +32,7 @@ void fragment() {
 	face = normalize(face);
 	float along = max(dot(-look, face), 0.05);
 	vec2 torn = (textureLod(grit, at.xz * 0.31, 0.0).rg - 0.25) * (wide > 1000.0 ? 2.4 : 1.1);      // no field has an edge like a ruler
-	vec2 field = field_at(at.xz + torn, wide);
+	vec2 field = field_at(own_xz(at.xz + torn), wide);
 	int id = crop_of(field.x);
 	vec2 lay = at.xz;
 	float bare = 0.0;
@@ -55,7 +55,7 @@ void fragment() {
 	}
 	col *= 1.0 + 0.34 * breeze.z * (wave - 0.35 * crop_rows[id].w);
 	if (wide < 1000.0) {
-		vec4 m = texture(lies, lying(at.xz, uv));
+		vec4 m = with_way(texture(lies, lying(at.xz, uv)), at.xz);
 		for (int i = 0; i < 4; i++) {
 			if (m[i] > 0.02) {
 				vec3 b = stuff(over_tile[i], at.xz, far, along) * over_tint[i];
