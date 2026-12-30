@@ -156,3 +156,81 @@ func film_pack_side() -> void:
 	await harness_()
 	await secs(0.6)
 	roll(false)
+
+
+## A trip and back: packs, drives a few metres out, turns and comes back, and rolls it in from there
+func back() -> void:
+	await _gone(Vector2(8.6, 3.0), Vector2(0.25, 0.97))
+	await rolls_in_()
+
+
+func _gone(at: Vector2, dir: Vector2) -> void:
+	t.poles.lay("cart")
+	t.pot.hang("cart")
+	t._ever = true
+	await at_place(at, dir)
+	await secs(0.6)
+	f.hop = true
+	await frames(2)
+	f.hop = false
+	await secs(1.5)
+
+
+func rolls_in_() -> void:
+	var n := 0
+	while t.rolls.path == null and not t.rolls.none and n < 600:
+		n += 1
+		await get_tree().process_frame
+	check("there is a way home", t.rolls.path != null, [n, t.rolls.path.long() if t.rolls.path else 0.0, t._pose.origin])
+	if t.rolls.path == null:
+		return
+	var secs_ := await hold(t.base() * Vector3(0, 0.8, 0), func() -> bool: return t.home(), 16.0)
+	check("the cart is home in one hold", secs_ > 0.0, [snappedf(secs_, 0.1), how(), t.rolls.l, t.rolls.on])
+	check("and nothing jumped", fastest.values().all(func(v: Array) -> bool: return v[0] < 9.0), fastest)
+	await secs(1.0)
+	check("it stands exactly where it stood", t.cart.global_transform.is_equal_approx(t.base()) and t.shaft == 0.0, [t.cart.global_transform, t.base(), t.shaft])
+	n = 0
+	while t._calls != 0 and n < 900:
+		n += 1
+		await get_tree().process_frame
+	check("the horse is in its place", t.horse.position.distance_to(Places.at("horse").origin) < 0.05 and not t.harnessed(), [n, t.horse.position])
+	await secs(0.5)
+	await sets_up_()
+	check("over the fire again", t.home() and t.stands() and t.pot.where == "chain", how())
+
+
+func back_all() -> void:
+	for at: Array in [[Vector2(6.5, 1.5), Vector2(-1.0, -0.2)], [Vector2(7.0, 6.0), Vector2(-0.6, -0.8)], [Vector2(-5.6, -5.6), Vector2(0.3, 0.9)], [Vector2(5.0, -0.2), Vector2(1, 0)]]:
+		await _gone(at[0], at[1])
+		var n := 0
+		while t.rolls.path == null and not t.rolls.none and n < 600:
+			n += 1
+			await get_tree().process_frame
+		if t.rolls.path == null:
+			check("there is a way home from %s" % at[0], false, t.coach.room(at[0]))
+			continue
+		var long := t.rolls.path.long()
+		print("SITS ", c.sits.is_valid(), " seats ", t.seats, " free ", f.state, " moving ", Travel.moving, " gait ", t.gait, " held ", f.hand().held, f.other().held)
+		var secs_ := await hold(t.base() * Vector3(0, 0.8, 0), func() -> bool: return t.home(), 20.0)
+		check("home from %s" % at[0], secs_ > 0.0, [snappedf(secs_, 0.1), snappedf(long, 0.1), n, how()])
+		check("and nothing jumped", fastest.values().all(func(v: Array) -> bool: return v[0] < 9.0), fastest)
+		n = 0
+		while t._calls != 0 and n < 1200:
+			n += 1
+			await get_tree().process_frame
+		check("the horse is in its place", t.horse.position.distance_to(Places.at("horse").origin) < 0.05, [n, t.horse.position])
+
+
+func film_back() -> void:
+	await _gone(Vector2(8.6, 3.0), Vector2(0.25, 0.97))
+	while t.rolls.path == null:
+		await get_tree().process_frame
+	await see(t.base() * Vector3(0, 0.8, 0), 0.8)
+	roll(true)
+	await secs(0.6)
+	await hold(t.base() * Vector3(0, 0.8, 0), func() -> bool: return t.home(), 16.0)
+	await secs(0.4)
+	await see(t.spot() + Vector3.UP, 0.6)
+	await hold(t.poles.global_transform * Vector3(0, 1.1, 0), func() -> bool: return t.stands() and t.pot.where == "chain")
+	await secs(0.8)
+	roll(false)

@@ -79,6 +79,7 @@ var _hears := {}                 # horse -> what listens to its hooves
 var _rolls := 0.0                # metres until the wheels throw up some more
 var _slows := 0.0                # how hard it brakes, 0..1
 var _v_was := 0.0
+var rolls: RollHome              # the last few metres back into its place, by hand, see roll_home.gd
 var train: Train                 # the food cart behind it and the second horse, see train.gd
 var _from := Transform3D()       # what `way` was made for: Journey.stand
 var tight := 0.0                 # how hard the driver pulls the reins
@@ -157,6 +158,11 @@ func _dress() -> void:
 	train.kitchen = kitchen
 	train.t = self
 	add_child(train)
+	rolls = RollHome.new()
+	rolls.name = "Rolls"
+	rolls.kitchen = kitchen
+	rolls.t = self
+	add_child(rolls)
 	_begin()
 	_place_all(0.0)
 	add_child(harness)
@@ -263,6 +269,7 @@ func _begin() -> void:
 	_off = 0.0
 	_pose = base()
 	train.begin()
+	rolls.begin()
 	as_told(true)
 
 
@@ -329,19 +336,32 @@ func _undress() -> void:
 		if is_instance_valid(h):
 			(h as Horse).stepped.disconnect(_hears[h])
 	_hears.clear()
-	for n: Node in [_bench, harness, dust, train] + _hooks + _outlines.values():
+	for n: Node in [_bench, harness, dust, train, rolls] + _hooks + _outlines.values():
 		if is_instance_valid(n):
 			n.queue_free()
 	_hooks.clear()
 	_outlines.clear()
 	cart = null
 	train = null
+	rolls = null
 	journey = null
 
 
 ## is the cart where it is a kitchen?
 func home() -> bool:
 	return way == null or s <= START + 0.0005
+
+
+## it has come back and stands where it stood
+func is_home() -> void:
+	s = START
+	v = 0.0
+	_push = 0.0
+	_off = 0.0
+	packing = false
+	camp_at = Vector2.INF
+	_find_way()
+	_pose = base()
 
 
 ## the tripod stands, open
@@ -405,6 +425,8 @@ func _call_horse(come: bool) -> void:
 		_gap = Train.AHEAD if come else _gap
 		var way_ := train.first_walks(come, in_front)
 		horse.walk(way_[0], way_[1])
+	elif not come and not home():
+		horse.walk(_leads_home(), Places.at("horse").basis.get_euler().y)
 	elif come:
 		var to := _harness_at(BACK)
 		_gap = BACK
@@ -415,6 +437,47 @@ func _call_horse(come: bool) -> void:
 		back.reverse()
 		horse.walk(([Vector3(OpenCart.HALF.x + 4.0, 0, OpenCart.PARKED.origin.z), Vector3(OpenCart.HALF.x + 4.5, 0, 0.9)] if in_front else []) + back + [at.origin], at.basis.get_euler().y)
 	_calls = 1 if come else -1
+
+
+## From somewhere near the camp the horse goes out of the shafts and then the shortest way to its place that has room for it
+func _leads_home() -> Array:
+	var to := Places.at("horse").origin
+	var from := horse.position
+	var out := from - Basis(Vector3.UP, horse.yaw).z * 1.5
+	var eyes := Coachman.new()
+	_around(Vector2(to.x + from.x, to.z + from.z) * 0.5, eyes)
+	var cart_ := _pose.affine_inverse()
+	var net := AStarGrid2D.new()
+	var box := Rect2(Vector2(from.x, from.z), Vector2.ZERO).expand(Vector2(to.x, to.z)).grow(4.0)
+	net.region = Rect2i(Vector2i.ZERO, Vector2i((box.size / 0.5).ceil()))
+	net.cell_size = Vector2(0.5, 0.5)
+	net.offset = box.position
+	net.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	net.update()
+	var free := func(q: Vector2) -> bool:
+		var c := cart_ * Vector3(q.x, 0, q.y)
+		return eyes.room(q) > -0.30 and not (absf(c.x) < OpenCart.HALF.x + 0.9 and absf(c.z) < OpenCart.HALF.y + 0.55)
+	for x in net.region.size.x:
+		for y in net.region.size.y:
+			net.set_point_solid(Vector2i(x, y), not free.call(net.get_point_position(Vector2i(x, y))))
+	var cell := func(p: Vector3) -> Vector2i: return Vector2i(((Vector2(p.x, p.z) - box.position) / 0.5).round()).clamp(Vector2i.ZERO, net.region.size - Vector2i.ONE)
+	for p: Vector3 in [out, to]:
+		net.set_point_solid(cell.call(p), false)
+	var all := net.get_point_path(cell.call(out), cell.call(to), true)
+	var way_: Array = [out]
+	var here := Vector2(out.x, out.z)
+	var i := 0
+	while i < all.size():                                     # straight on as far as there is room
+		var far := i
+		for k in range(i + 1, all.size()):
+			var n := ceili(here.distance_to(all[k]) / 0.4)
+			if range(1, n).all(func(m: int) -> bool: return free.call(here.lerp(all[k], m / float(n)))):
+				far = k
+		here = all[far]
+		way_.append(Vector3(here.x, 0, here.y))
+		i = far + 1
+	way_.append(to)
+	return way_
 
 
 var _calls := 0                  # it is on its way: 1 to the cart, -1 home
@@ -461,7 +524,7 @@ func _horse_home() -> void:
 func _mind_horse(dt: float) -> void:
 	var on_it := int(poles.where == "cart") + int(pot.where == "cart")
 	_begun = maxf(0.0, _begun - dt)
-	var needs := way != null and may_pack() and (on_it > 0 or _begun > 0.0 or hitched or train.tied or not home())      # you begin to pack, and it sees that you are leaving: it is there when you are done
+	var needs := way != null and may_pack() and not rolls.on and (on_it > 0 and packing or _begun > 0.0 or hitched or train.tied or not home())      # you begin to pack, and it sees that you are leaving: it is there when you are done
 	wanted = needs
 	if wanted and not harnessed() and _calls != 1:
 		if train.first_may_come():
@@ -593,7 +656,7 @@ func _outline() -> void:
 	for key: Array in _outlines:
 		var m: MeshInstance3D = _outlines[key]
 		var it: Item = poles if key[0] == "poles" else pot
-		var first: bool = key == ["poles", "stand"] and (not _ever and it.where == "" and home() or it.where == "cart" and not packing and not home() and not moving and gait == 0 and not seats.values().has(0))
+		var first: bool = key == ["poles", "stand"] and (not _ever and it.where == "" and home() or it.where == "cart" and not packing and not moving and gait == 0 and not seats.values().has(0))
 		m.visible = it.where != key[1] and (first and stands_here() or Engine.get_process_frames() - int(_shown.get(key, -9)) < 3)
 		if not m.visible:
 			continue
@@ -624,7 +687,7 @@ func _mind_fire(dt: float) -> void:
 
 ## can the tripod stand here? In the camp not before there is a fire
 func stands_here() -> bool:
-	return journey != null and journey.fire != null and (journey.fire.burns if home() else poles.where == "stand" or _free_place().is_finite())
+	return journey != null and journey.fire != null and not rolls.on and rolls.path == null and (journey.fire.burns if home() else poles.where == "stand" or _free_place().is_finite())
 
 
 func _feet_down() -> void:
@@ -662,7 +725,7 @@ func ready_to_go() -> bool:
 
 ## why the horse can't go yet, in a few words. "": it can
 func holds_us() -> String:
-	return "Pack the tripod first" if not loaded() else train.holds_us() if train.two() else "Harness the horse first" if not (hitched and reins and ready_for_it()) else ""
+	return "Roll the cart to its place first" if rolls.on else "Pack the tripod first" if not loaded() else train.holds_us() if train.two() else "Harness the horse first" if not (hitched and reins and ready_for_it()) else ""
 
 
 func driver() -> int:
@@ -689,11 +752,13 @@ func _process(dt: float) -> void:
 		_fresh = false
 	elif way:
 		_drive(dt)
+		rolls.goes(dt)
 		packing = packing and not moving                        # on the road: what comes next is setting up
 	_mind_way()
 	_mind_horse(dt)
 	_mind_shafts(dt)
 	_place_all(dt)
+	rolls.looks_for_it()
 	train.follows(dt)
 	_mind_fire(dt)
 	_outline()
@@ -709,6 +774,10 @@ func _leads() -> bool:
 
 
 func _drive(dt: float) -> void:
+	if rolls.on:                                              # it is moved by hand
+		v = 0.0
+		moving = false
+		return
 	if not _leads():
 		_goes_along(dt)
 		return
@@ -853,16 +922,15 @@ func _changed() -> void:
 
 
 ## What stands around and isn't of the land: stations, crates, and whatever else a cook can't walk through
-func _around() -> void:
-	coach.others.clear()
-	var from := coach.p if coach.way == way else way.at(s + HORSE)
+func _around(from := coach.p if coach.way == way else way.at(s + HORSE), into := coach) -> void:
+	into.others.clear()
 	for b in kitchen.blocks:
 		if not b in _blocks and not b in train._blocks and from.distance_squared_to(Vector2(b.x, b.y)) < 200.0:
-			coach.others.append(b)
-	coach.tables.clear()
+			into.others.append(b)
+	into.tables.clear()
 	for t in kitchen.tables:
 		if from.distance_squared_to(t.at) < 200.0:
-			coach.tables.append(t)
+			into.tables.append(t)
 
 
 ## Is somebody at `q` where horses and carts are or will be in the next few seconds?
@@ -999,7 +1067,10 @@ func _do_hitch(_who: int, done: bool) -> void:
 ## nobody holds them: they sink to the ground
 func _mind_shafts(dt: float) -> void:
 	_lifted += dt
-	if hitched:
+	if rolls.who:
+		shaft = move_toward(shaft, RollHome.LIFTED, dt * 2.6)
+		_lifted = 0.0
+	elif hitched:
 		shaft = float(not train.two())                         # with two they are a pole, see train.gd
 	elif shaft > 0.0 and _lifted > 0.30:
 		shaft = maxf(0.0, shaft - dt * 1.6)
@@ -1129,6 +1200,23 @@ func _ground(far: float) -> PackedFloat32Array:
 	return out
 
 
+## the same where no way was drawn, as soft, along where it stands
+func _ground_under(a: Vector2, b: Vector2, side: Vector2) -> PackedFloat32Array:
+	var out := PackedFloat32Array([0, 0, 0, 0])
+	var d := (a - b).normalized()
+	var all := 0.0
+	for i in range(-6, 7):
+		var w := pow(1.0 - (i / 7.0) * (i / 7.0), 2.0)
+		all += w
+		var k := 0
+		for p: Vector2 in [a - side, a + side, b - side, b + side]:
+			out[k] += Clearing.high(p + d * i * 0.2) * w
+			k += 1
+	for k in 4:
+		out[k] /= all
+	return out
+
+
 func _place_all(dt: float) -> void:
 	if way == null:
 		_pose = base()
@@ -1138,9 +1226,13 @@ func _place_all(dt: float) -> void:
 		return
 	var a := way.at(s + OpenCart.AXLES)
 	var b := way.at(s - OpenCart.AXLES)
+	if rolls.on:
+		var p := rolls.pose()
+		a = Vector2(p.x, p.y) + Vector2.from_angle(p.z) * OpenCart.AXLES
+		b = a - Vector2.from_angle(p.z) * OpenCart.AXLES * 2.0
 	var d := (a - b).normalized()
 	var side := Vector2(-d.y, d.x) * 0.74
-	var h := _ground(s)
+	var h := _ground(s) if not rolls.on else _ground_under(a, b, side)
 	var up_front := (h[0] + h[1]) * 0.5
 	var up_back := (h[2] + h[3]) * 0.5
 	var part := _knock * (1.0 - exp(-7.0 * dt))               # a knock is spread too: it rocks, it doesn't jolt
@@ -1153,6 +1245,8 @@ func _place_all(dt: float) -> void:
 	var y := z.cross(x).normalized()
 	z = x.cross(y)
 	_pose = Transform3D(Basis(x, y, z), Vector3((a.x + b.x) * 0.5, (up_front + up_back) * 0.5, (a.y + b.y) * 0.5))
+	if rolls.on and rolls.path:                               # and onto it again
+		_pose = _pose.interpolate_with(base(), smoothstep(1.2, 0.0, rolls.path.long() - rolls.l))
 	if place == "camp" and s < START + 0.8:                     # out of the camp's flat ground softly onto the real one
 		_pose = base().interpolate_with(_pose, smoothstep(START, START + 0.8, s))
 	_tables(home())
@@ -1167,12 +1261,12 @@ func _place_all(dt: float) -> void:
 	var at := [a + side, a - side, b + side, b - side]
 	for i in 4:                                                # each wheel goes over its own bumps, the bed floats above them
 		var w := cart.wheels[i]
-		w.rotation.z = -(s - START) / OpenCart.WHEEL
+		w.rotation.z = -(s - START + rolls.spun) / OpenCart.WHEEL
 		var under := (cart.global_transform * Vector3(w.position.x, 0, w.position.z)).y
 		w.position.y = OpenCart.WHEEL + (0.0 if home() else clampf(Clearing.high(at[(i + 1) % 2 + (i / 2) * 2]) - under, -0.05, 0.05))
 	# whoever sits on it turns with it and looks where they looked. The driver turns with the horses: they are before them in every bend
 	var yaw := atan2(-d.x, -d.y)
-	var bend := 0.0 if home() else angle_difference(yaw, _horse_yaw(s))
+	var bend := 0.0 if home() else rolls.bend if rolls.on else angle_difference(yaw, _horse_yaw(s))
 	if dt > 0.0:
 		var c := kitchen.my_cook()
 		if c and seats.has(c.peer) and _mine(c):
@@ -1366,9 +1460,9 @@ func _do_hop(who: int) -> void:
 
 
 ## how far the look of these hands passes the line from `a` to `b`, metres. What stands before it hides it
-static func off(hands: FlatHands, a: Vector3, b: Vector3) -> float:
+static func off(hands: FlatHands, a: Vector3, b: Vector3, most := 7.0) -> float:
 	var from := hands.cook.camera.project_ray_origin(hands.at)
-	var far := minf(7.0, from.distance_to(hands._hit.position) + 0.30) if hands._hit else 7.0
+	var far := minf(most, from.distance_to(hands._hit.position) + 0.30) if hands._hit else most
 	var p := Geometry3D.get_closest_points_between_segments(from, from + hands.cook.camera.project_ray_normal(hands.at) * far, a, b)
 	return p[0].distance_to(p[1])
 
@@ -1443,7 +1537,7 @@ func _exit_tree() -> void:
 func pack() -> Dictionary:
 	if cart == null:
 		return {}
-	return {train = train.pack(), seats = seats.duplicate(), s = s, v = v, gait = gait, way = [way.base, way.line.slice(maxi(0, way.line.size() - 400))] if way else [], shaft = shaft, hitched = hitched, reins = reins, ever = _ever, here = harnessed() and _gap <= 0.0, calls = _calls,
+	return {train = train.pack(), rolls = rolls.pack(), seats = seats.duplicate(), s = s, v = v, gait = gait, way = [way.base, way.line.slice(maxi(0, way.line.size() - 400))] if way else [], shaft = shaft, hitched = hitched, reins = reins, ever = _ever, here = harnessed() and _gap <= 0.0, calls = _calls,
 		gear = {poles = [poles.where, poles.turn, poles.spread], pot = [pot.where, pot.turn]}, packing = packing, camp_at = camp_at}
 
 
@@ -1472,6 +1566,7 @@ func unpack(w: Dictionary) -> void:
 		way.base = w.way[0]
 		_changed()
 	train.unpack(w.get("train", {}))
+	rolls.unpack(w.get("rolls", {}))
 	_off = 0.0
 	_fresh = true
 	_late = not home() and not journey.rolls()

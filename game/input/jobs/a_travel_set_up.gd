@@ -14,6 +14,8 @@ func why_not() -> String:
 
 func means(_hit: Dictionary) -> bool:
 	var t_ := _travel()
+	if t_.rolls.on or t_.rolls.path:                        # here it is nearly home
+		return false
 	var there := _things(t_).any(func(it: Item) -> bool: return not _is_there(t_, it) and _looked_at(t_, it))
 	if t_.poles.where != "stand" and t_.stands_here():
 		there = there or Travel.off(f, t_.spot() + Vector3.UP * 0.2, t_.spot() + Vector3.UP * 1.8) < 0.45

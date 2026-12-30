@@ -429,7 +429,7 @@ func pace() -> float:
 	if f.hand().held and _do == BRING and _st == 0.0:
 		return 0.0
 	if f.hand().held:
-		return maxf({BRING: 0.30, PUT: 0.14, DOWN: 0.24}.get(_do, 0.3), _swing * 0.42 if _do == BRING else 0.0)      # a long swing takes its time
+		return maxf({BRING: 0.30, PUT: 0.14, DOWN: 0.24}.get(_do, 0.3), _swing * 0.55 if _do == BRING else 0.0)      # a long swing takes its time
 	if _do == OPEN or _do == TAKE:
 		return calm(lerpf(0.18, 0.04 if _do == TAKE else 0.012, smoothstep(0.04, 0.26, _here)))
 	return calm(0.20)

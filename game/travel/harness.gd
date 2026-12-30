@@ -50,6 +50,7 @@ func _init(holder: Node3D, night: Night) -> void:
 	name = "Harness"
 	t = holder
 	process_priority = 100
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # it is put to the shafts and the horse in every picture: or the chains come after them
 	_iron = Tripod.iron()
 	if night:
 		night.lit(_iron)
@@ -277,9 +278,11 @@ func _collar() -> Vector2:
 
 func _shafts(_dt: float) -> void:
 	var shafts := t.cart.get_node("Shafts") as Node3D
-	var at := _collar() if t.ready_for_it() and (pair() == null or pair().second_ready()) else Vector2.ZERO
+	var by_hand: bool = t is Travel and (t as Travel).rolls and (t as Travel).rolls.on
+	var at := Vector2(t._bend, 0.0) if by_hand else _collar() if t.ready_for_it() and (pair() == null or pair().second_ready()) else Vector2.ZERO
 	var e := maxf(up, done)
-	shafts.rotation = Vector3(0, at.x * smoothstep(0.5, 1.0, e), lerpf(-OpenCart.LIES, at.y, e) + 0.05 * sin(PI * _joined))      # pushed together they are lifted a little
+	shafts.rotation = Vector3(0, at.x * (1.0 if by_hand else smoothstep(0.5, 1.0, e)), lerpf(-OpenCart.LIES, at.y, e) + 0.05 * sin(PI * _joined))      # pushed together they are lifted a little
+	shafts.reset_physics_interpolation()                      # or one sees them where they were before they turned
 
 
 ## One of the two, 0 the one at -z, with its zero in the middle between them. The food cart's come off it one by one
