@@ -156,3 +156,20 @@ the kitchen too, so stay under that, and give every tree three finenesses: an of
 - The haze of the air lies on unshaded paints of others, too: far storms, birds and dust need `fog_disabled`.
 - A name of a class exists once in the whole game: `Crowd` was already taken, look with grep first.
 - In `tools/art/place` there are modules called kit and build. Give new files here other names.
+
+## The big map: whole lands side by side (test map)
+
+`Realm` (lands/realm.gd) puts finished lands on one map without a loading screen. A land needs no change for it: everything it draws goes on counting from its own middle.
+
+- **Play it**: `godot res://lands/roam/roam.tscn`. WASD, mouse, Shift, E on and off the horse, F calls it, M map, T lets the hours run. Windows: preset "Windows map" (its own feature `roam` starts this scene and not the kitchen).
+- **Build it** (after all lands are built with `LANDS_KEEP=~/.cache/world/keep`, landbuild.keep): `tools/art/lands/world.py plan` (heights, roads, `~/.cache/world/map.png`), `squares` (86 squares between the lands), `far` (far land, far trees, `clips`), then import. `world.py X_Z` builds one square. `PLAN` says which land lies where: that is the throwaway part.
+- **Look at it**: `tests/world.tscn -- OUT "hour 15; at snow 0 100 0; shot a; road 3 200 0; shot b; walk 5 0 400 12"`. `walk` measures how long the frames take. `roam.tscn -- OUT "road 5 0; key W+Shift 10; shot a"` plays with real keys.
+- `Stay` is a whole land in its square, put up bit by bit; `Border` a square between lands: its ground is drawn once per neighbour in that land's own paint, only where it owns the dots (`owners.png`), and its plants are the neighbours' plants. Its light is the mix of all lands with a share there (`Realm._feel`).
+- **What a land does for it**
+  - Places in a shader are `at` in the land's own count: `homely(MODEL_MATRIX)`, `CAMERA_POSITION_WORLD - land_at`, never the world's.
+  - A script asks `land.eye()` for the camera, never `get_viewport().get_camera_3d()`.
+  - Ground paints read faces with `on_faces(at.xz, wide)`, lies with `with_way(texture(lies, lying(at.xz, uv)), at.xz)`: beyond its square a land's own pattern goes on, folded, and the map's roads are laid into it.
+  - What a script hands to a paint at the start is written down once by `tests/world_dress.tscn` (`assets/lands/world/dress.txt`): run it for a land whose script changed.
+  - Rivers, walls and falls beyond the square are cut to where the land still owns the ground (`world.py clips`).
+- `Solids` (lands/roam/solids.gd) makes trees, rocks, houses and bridges solid out of the drawn shapes, by the names of the crowds.
+- Not in it: the camp and the village (their light is another one, look/night.gd, and they stand at their own heights), water in border squares, sounds of the lands.

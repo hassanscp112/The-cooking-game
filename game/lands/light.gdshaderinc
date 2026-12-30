@@ -79,10 +79,10 @@ bool not_mine(vec2 xz) {
 	if (owner < 0.0) {
 		return false;
 	}
-	vec2 p = (floor(xz * 28.0) + 0.5) / 28.0;
+	vec2 p = (floor((xz - owners_at.xy) * 28.0) + 0.5) / 28.0;       // counted from the picture's middle: every neighbour must come to the same answer, or there are holes
 	vec2 stir = vec2(textureLod(drifting, p * 0.083, 0.0).r + 0.5 * textureLod(drifting, p * 0.61, 0.0).r, textureLod(drifting, p * 0.083 + 0.37, 0.0).r + 0.5 * textureLod(drifting, p * 0.61 + 0.37, 0.0).r) - 0.75;
 	stir += (vec2(fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453), fract(sin(dot(p, vec2(39.346, 11.135))) * 24634.6345)) - 0.5) * 0.35;
-	vec2 q = (p + stir * 2.6 * owners_at.z / 512.0 - owners_at.xy) * (owners_at.w / owners_at.z) + 0.5;
+	vec2 q = (p + stir * 2.6 * owners_at.z / 512.0) * (owners_at.w / owners_at.z) + 0.5;
 	return abs(textureLod(owners, q, 0.0).r * 255.0 - owner) > 0.5;
 }
 

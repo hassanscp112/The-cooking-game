@@ -67,7 +67,7 @@ void fragment() {
 		discard;
 	}
 	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
-	if (eye.y < 0.0 && at.y < 0.02) {                          // the mirror's eye looks from under the flat
+	if (eye.y < 0.0 && at.y < 0.02 && max(abs(at.x), abs(at.z)) < 256.0) {                          // the mirror's eye looks from under the flat
 		discard;
 	}
 	vec2 uv = on_faces(at.xz, wide);

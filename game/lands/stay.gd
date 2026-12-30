@@ -18,6 +18,9 @@ func _begin() -> void:
 		var n := f.trim_suffix(".import").trim_suffix(".remap")
 		if n != f and not n.begins_with("far_faces") and not n.begins_with("shade_far") and not n.begins_with("horizon"):
 			_wants.append(_folder + n)
+	var more := (country as Realm).path("parts_%s.glb" % which)
+	if ResourceLoader.exists(more):
+		_wants.append(more)
 	ResourceLoader.load_threaded_request(_wants[0])
 
 
@@ -37,12 +40,13 @@ func _read() -> void:
 
 func _plan() -> void:
 	var r := country as Realm
+	r.fetch_parts(which)
 	land = Land.new(which)
 	land.realm = r
 	land.place = r.each[which].at
 	land.owner_is = r.each[which].k
-	land.set_process(false)
 	add_child(land)
+	land.set_process(false)                                  # only now: entering the tree switches it on
 	land._place(told, _heights, PackedFloat32Array())
 	_todo = land._todo
 	_todo.append(func() -> void:

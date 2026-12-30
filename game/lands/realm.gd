@@ -14,6 +14,8 @@ var _far_mats := {}                                          # [land, what, whol
 var _mix := {}                                               # land: how much of its light there is here, 0 to 1
 var _behind := []                                            # lands whose paints still have yesterday's light
 var _since := 0
+var _parts := {}                                             # "land/shape": what is left of it here
+var _without: Dictionary = {}                                # land: shapes nothing is left of
 var _blank: Texture2D
 
 
@@ -35,6 +37,7 @@ func _ready() -> void:
 	_blank = ImageTexture.create_from_image(img)
 	if Sfx._world == null:                                   # or the first land that comes would take the sounds with it when it goes
 		Sfx.move_in(self)
+	_without = JSON.parse_string(FileAccess.get_file_as_string(path("gone.json")))
 	super()
 
 
@@ -137,11 +140,29 @@ func forget_own(l: String, m: ShaderMaterial) -> void:
 
 ## a finished land asks: is this shape of yours not wanted here? Its far ground, its far trees and the sea are the world's
 func not_here(which: Land, what: String, room: AABB) -> bool:
-	if what.begins_with("far_") or which.land == "rainforest" and what == "sea":
+	if what.begins_with("far_") or which.land == "rainforest" and what == "sea" or what in _without.get(which.land, []):
 		return true
+	if _parts.has(which.land + "/" + what):
+		return false
 	var c := room.get_center() + which.place
 	var s := maxf(absf(room.get_center().x), absf(room.get_center().z))
 	return s > 300.0 and s < 2000.0 and owner_at(c.x, c.z) != which.land
+
+
+## a land's river or wall as far as it is wanted here (world.py, clips)
+func part_of(l: String, what: String, mesh: Mesh) -> Mesh:
+	return _parts.get(l + "/" + what, mesh)
+
+
+func fetch_parts(l: String) -> void:
+	var f := path("parts_%s.glb" % l)
+	if _parts.has(l) or not ResourceLoader.exists(f):
+		return
+	_parts[l] = true
+	var whole: Node = (load(f) as PackedScene).instantiate()
+	for n: MeshInstance3D in whole.find_children("*", "MeshInstance3D", true, false):
+		_parts[l + "/" + String(n.name)] = n.mesh
+	whole.free()
 
 
 ## whose land it is
@@ -161,6 +182,13 @@ func settle(which: Land, m: ShaderMaterial) -> void:
 	m.set_shader_parameter("far_at", Vector4(-at.x, -at.z, _wide, (POINTS - 1.0) / POINTS))
 	m.set_shader_parameter("shade_far_a", load(path("shade_far_a.png")))
 	m.set_shader_parameter("shade_far_b", load(path("shade_far_b.png")))
+	if m == which._mats.get("near"):                          # the map's roads run along its edge and into it
+		var w := Vector4.ZERO
+		if each[which.land].ways >= 0:
+			w[each[which.land].ways] = 1.0
+		m.set_shader_parameter("way_is", w)
+		m.set_shader_parameter("ways", load(path("owners.png")))
+		m.set_shader_parameter("owners_at", Vector4(-at.x, -at.z, _wide, (POINTS - 1.0) / POINTS))
 
 
 func _fetch(e: Vector3) -> void:
@@ -267,6 +295,10 @@ func show_hour(hour: float) -> void:
 func _light_up(l: String, hour: float) -> void:
 	var at: Vector3 = each[l].at
 	var mine := now.duplicate()
+	var own_ := hour_of(each[l].look, hour)                    # what only this land's own script knows of
+	for k: String in own_:
+		if not mine.has(k):
+			mine[k] = own_[k]
 	mine.mist_top -= at.y
 	var s := _shines.duplicate()
 	s.haze = Vector4(now.far, now.grows, now.mist, mine.mist_top)

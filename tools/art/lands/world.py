@@ -37,6 +37,7 @@ PLAN = [['cliffs', 'pine', 'snow', 'volcanic', ''],
 DRY = ('rainforest',)                                          # its water lies in a hollow of its own, not at the edge
 SEA = ('cliffs', 'beach')                                      # these lie at the sea: never lifted
 ROOM = dict(green=(180, 60), desert=(150, 60))                    # so many metres beyond its square (x, z) a land's own shape goes on untouched
+WALLS = dict(green=9, desert=5)                               # lands whose rock walls stand before the ground: so many cells it steps back
 WAYS = dict(volcanic=3, desert=3, salt=-1, terraces=1, towers=1, caves=1)                     # which channel of `lies` is the trodden way, if not the first
 # what may go on growing beyond a land's edge: everything that stands there more than eight times, but not these
 NOT = ('prints', 'hall', 'home', 'bridge', 'mashoof', 'loaded', 'tarada', 'buffalo', 'yard', 'stage', 'log', 'pole', 'tunnel', 'hurdle', 'slabs', 'gourd', 'seam', 'swims', 'pads', 'crab', 'fish', 'boat', 'stake', 'lamp',
@@ -61,6 +62,10 @@ class Known:
         self.water = self.told.get('water')
         self.room = np.array(ROOM.get(name, (0, 0)), float)
         self.k = 0
+        if name in WALLS:                                      # beyond its square the ground climbs behind the rock and not through it: it steps back
+            q = np.abs(table(FAR, len(self.far))).max(-1)
+            back = ndimage.grey_erosion(self.far, footprint=np.hypot(*np.mgrid[-WALLS[name]:WALLS[name] + 1, -WALLS[name]:WALLS[name] + 1]) <= WALLS[name])
+            self.far = np.where(q > NEAR / 2 + 1, back, self.far)
 
     def off(self, p, room=True):
         """how far places are from its square"""
@@ -317,19 +322,23 @@ def plan():
     h = way.carve(h, p)
     own = whose(p)
     np.savez(f, h=h.astype(np.float32), own=own.astype(np.uint8), roads=np.concatenate([np.column_stack([q, np.full(len(q), i)]) for i, q in enumerate(them)]), y=way.y)
-    gz, gx = np.gradient(h, 4.)
+    calm = h if 'rainforest' not in lands else np.where(own == lands['rainforest'].k, ndimage.gaussian_filter(h, 14), h)      # its brooks lie across each other on the map
+    gz, gx = np.gradient(calm, 4.)
     light = np.clip(.75 - gx * .5 + gz * .3, .2, 1.3)
     g = np.random.default_rng(4)
-    c = g.uniform(.35, .95, (32, 3))[own] * light[..., None]
+    look = dict(cliffs=(.45, .50, .42), pine=(.20, .32, .24), snow=(.86, .89, .93), volcanic=(.24, .25, .25), autumn=(.72, .36, .16), green=(.34, .55, .24), caves=(.47, .52, .40), steppe=(.66, .62, .34), terraces=(.40, .58, .38),
+                meadow=(.60, .66, .30), canyon=(.72, .34, .20), towers=(.36, .50, .36), bloom=(.66, .42, .40), sunny=(.76, .66, .36), salt=(.90, .88, .84), beach=(.86, .78, .58), rainforest=(.14, .38, .18), marsh=(.46, .52, .34),
+                savanna=(.78, .60, .28), desert=(.86, .66, .44))
+    tints = np.full((32, 3), .5)
+    for l in lands.values():
+        tints[l.k] = look[l.name]
+    c = tints[own] * light[..., None]
     c[h < 0] = [.2, .4, .6]
     im = (np.clip(c, 0, 1) * 255).astype(np.uint8)
     for q in them:
         a = np.round((q / WORLD + .5) * (M - 1)).astype(int).clip(1, M - 2)
         for dx in (-1, 0, 1):
-            im[a[:, 1], a[:, 0] + dx] = im[a[:, 1] + dx, a[:, 0]] = [255, 40, 20]
-    for l in lands.values():
-        a = np.round((np.array([l.middle - 256, l.middle + 256]) / WORLD + .5) * (M - 1)).astype(int)
-        im[a[0, 1]:a[1, 1], a[0, 0]] = im[a[0, 1]:a[1, 1], a[1, 0]] = im[a[0, 1], a[0, 0]:a[1, 0]] = im[a[1, 1], a[0, 0]:a[1, 0]] = 255
+            im[a[:, 1], a[:, 0] + dx] = im[a[:, 1] + dx, a[:, 0]] = [84, 52, 32]
     Image.fromarray(im[300:1820, 300:1820]).save(CACHE + 'map.png')
     steep = [np.abs(np.gradient(way.y[way.id == i]) / 2).max() for i in range(len(them))]
     print({n: l.high for n, l in lands.items()}, 'steepest', np.round(steep, 2))
@@ -537,7 +546,7 @@ def square(s):
             many += len(r)
             if size[1] * np.abs(r[:, 5]).max() > 1.6 and not far:
                 from landkit import stamp
-                stamp(top, h, WIDE_, r[:, [3, 11]] - mid, size[1] * np.abs(r[:, 5]) * .96, 2 * size[2] * np.sqrt((r[:, [0, 2]] ** 2).sum(1)) * .9)
+                stamp(top, h, WIDE_, r[:, [3, 11]] - mid, size[1] * np.abs(r[:, 5]) * .96, 2 * size[2] * np.sqrt((r[:, [0, 2]] ** 2).sum(1)) * .62)
         told.append(dict(land=l.name, crowds=mine))
     for n in pieces:
         l = next(l for l in lands.values() if l.k == n)
@@ -545,7 +554,7 @@ def square(s):
             told.append(dict(land=l.name, crowds=[]))
     for t_ in told:
         t_['pieces'] = pieces.get(lands[t_['land']].k, [])
-    seen = sky_seen(h, WIDE_) * (.25 + .75 * np.clip(sky_seen(top, WIDE_, (2, 4, 8, 16)) + (top > h + .3) * .5, 0, 1))
+    seen = sky_seen(h, WIDE_) * (.50 + .50 * np.clip(sky_seen(top, WIDE_, (2, 4, 8, 16)) + (top > h + .3) * .5, 0, 1))
     o.picture('near_faces.png', small(inner(slope_picture(h, WIDE_, seen))))
     out = z['h'].astype(float)
     out = out[::2, ::2].copy()
@@ -635,7 +644,7 @@ def far():
         print(l.name, sum(len(c['cells']) for c in mine), 'cells', flush=True)
     np.concatenate(rows).tofile(o.file('places.bin'))
     print(many, 'far trees', flush=True)
-    seen = sky_seen(h, WORLD) * (.25 + .75 * np.clip(sky_seen(top, WORLD, (2, 4, 8, 16)) + (top > h + .3) * .5, 0, 1))
+    seen = sky_seen(h, WORLD) * (.50 + .50 * np.clip(sky_seen(top, WORLD, (2, 4, 8, 16)) + (top > h + .3) * .5, 0, 1))
     o.picture('far_faces.png', slope_picture(h, WORLD, seen))
     for n, e in zip('ab', shade_pictures(top, WORLD, .7, h)):
         o.picture('shade_far_%s.png' % n, e)
@@ -659,6 +668,90 @@ def far():
         open(o.file('land.glb.import'), 'w').write(GLB_IMPORT)
 
 
+WATERY = 'brook river trickle flood lakes lake mere ice pool water'.split()
+OPEN = ('beach',)                                              # its sea goes on as far as one sees
+
+
+def clips():
+    """a finished land's rivers, walls and falls go on far beyond its square, over ground that is somebody else's here. What of them still has a place goes into parts_LAND.glb"""
+    z = np.load(CACHE + 'plan.npz')
+    h, own = z['h'].astype(float), z['own']
+    told = {}
+    for l in lands.values():
+        if l.name in OPEN:
+            continue
+        j, raw = glb(os.path.join(GAME, l.name, 'land.glb'))
+        gone, nodes, meshes, views, acc, blob = [], [], [], [], [], bytearray()
+
+        def read_(i):
+            a, v = j['accessors'][i], j['bufferViews'][j['accessors'][i]['bufferView']]
+            t = {5126: 'f4', 5125: 'u4', 5123: 'u2', 5121: 'u1', 5122: 'i2', 5120: 'i1'}[a['componentType']]
+            n = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}[a['type']]
+            size = np.dtype(t).itemsize * n
+            step = v.get('byteStride', size)
+            at_ = v.get('byteOffset', 0) + a.get('byteOffset', 0)
+            b = np.frombuffer(raw, np.uint8, step * (a['count'] - 1) + size, at_)
+            b = np.lib.stride_tricks.as_strided(b, (a['count'], size), (step, 1)).copy()
+            return b.view(t).reshape(a['count'], n), a
+
+        def put(x, a, target):
+            while len(blob) % 4:
+                blob.append(0)
+            b = x.tobytes()
+            views.append(dict(buffer=0, byteOffset=len(blob), byteLength=len(b), target=target))
+            blob.extend(b)
+            e = dict(bufferView=len(views) - 1, componentType=a['componentType'], count=len(x), type=a['type'])
+            if a.get('normalized'):
+                e['normalized'] = True
+            if a['type'] == 'VEC3' and a['componentType'] == 5126:
+                e['min'], e['max'] = x.min(0).tolist(), x.max(0).tolist()
+            acc.append(e)
+            return len(acc) - 1
+        for n in j['nodes']:
+            if 'mesh' not in n or n['name'].startswith(('near_', 'far', 'coast', 'isle', 'sea')):
+                continue
+            p = j['meshes'][n['mesh']]['primitives'][0]
+            v, _ = read_(p['attributes']['POSITION'])
+            if np.abs(v[:, [0, 2]]).max() < NEAR / 2 + 14:
+                continue
+            t, ia = read_(p['indices'])
+            t = t.reshape(-1, 3)
+            mid = v[t].mean(1) + n.get('translation', [0, 0, 0])
+            q = mid[:, [0, 2]] + l.middle
+            i = np.round((q / WORLD + .5) * (M - 1)).astype(int).clip(0, M - 1)
+            bad = own[i[:, 1], i[:, 0]] != l.k
+            if n['name'].startswith(tuple(WATERY)):
+                over = mid[:, 1] + l.high - at(h, q, wide=WORLD)
+                bad |= (over < .05) | (over > 9)
+            keep = ~(bad & (np.abs(mid[:, [0, 2]]).max(1) > NEAR / 2 + 1))
+            if keep.all():
+                continue
+            if keep.sum() < 3:
+                gone.append(n['name'])
+                continue
+            u, back = np.unique(t[keep], return_inverse=True)
+            e = {k: put(read_(i_)[0][u], read_(i_)[1], 34962) for k, i_ in p['attributes'].items()}
+            meshes.append(dict(name=n['name'], primitives=[dict(attributes=e, indices=put(back.reshape(-1).astype(np.uint32), dict(componentType=5125, type='SCALAR'), 34963), material=p['material'])]))
+            nodes.append(dict({k: x for k, x in n.items() if k != 'mesh'}, mesh=len(meshes) - 1))
+            print(l.name, n['name'], int(keep.sum()), 'of', len(t))
+        told[l.name] = gone
+        f = os.path.join(GAME, 'world', 'parts_%s.glb' % l.name)
+        if not nodes:
+            if os.path.exists(f):
+                os.remove(f)
+            continue
+        while len(blob) % 4:
+            blob.append(0)
+        a = json.dumps(dict(asset=dict(version='2.0'), scene=0, scenes=[dict(nodes=list(range(len(nodes))))], nodes=nodes, meshes=meshes, materials=j['materials'], accessors=acc, bufferViews=views,
+                            buffers=[dict(byteLength=len(blob))], **{k: j[k] for k in ('extensionsUsed',) if k in j})).encode()
+        a += b' ' * (-len(a) % 4)
+        with open(f, 'wb') as o:
+            o.write(struct.pack('<4sII', b'glTF', 2, 28 + len(a) + len(blob)) + struct.pack('<I4s', len(a), b'JSON') + a + struct.pack('<I4s', len(blob), b'BIN\0') + bytes(blob))
+        if not os.path.exists(f + '.import'):
+            open(f + '.import', 'w').write(GLB_IMPORT)
+    json.dump(told, open(os.path.join(GAME, 'world', 'gone.json'), 'w'))
+
+
 if __name__ == '__main__':
     what = sys.argv[1:]
     if what == ['plan'] or not what:
@@ -667,6 +760,9 @@ if __name__ == '__main__':
         read()
     if not what or 'far' in what:
         far()
+        clips()
+    if 'clips' in what:
+        clips()
     some = [tuple(map(int, w.split('_'))) for w in what if '_' in w]
     if not what or 'squares' in what or some:
         with Pool(int(os.environ.get('HANDS', 4))) as pool:

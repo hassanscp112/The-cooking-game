@@ -116,6 +116,8 @@ func _place(told: Dictionary, heights: PackedFloat32Array, rows: PackedFloat32Ar
 		if realm and realm.not_here(self, String(n.name), n.mesh.get_aabb()):
 			n.free()
 			continue
+		if realm:                                              # what of it still has a place there
+			n.mesh = realm.part_of(land, String(n.name), n.mesh)
 		_todo.append(func() -> void:
 			n.material_override = mat(paint)
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
