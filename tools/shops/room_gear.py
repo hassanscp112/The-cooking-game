@@ -11,8 +11,9 @@ import wares as W
 from hand import SOFT, TAU, UP, Bag, place, step, unit, v3
 from light import Door, Lamp
 from parts import lantern, seesaw, stones, wall
+from room import HOUSES, Room
 
-HOUSE = dict(inside=(14.0, 10.4), high=3.6, ridge=8.2, door=(-1.8, 1.8, 0, 3.2), hatch=(3.2, 5.8, .9, 2.3), loft=(-.10, 1.30, 4.9, 6.35), keeper=(4.75, 1.4, -90))
+HOUSES['gear'] = dict(inside=(14.0, 10.4), high=3.6, ridge=8.2, door=(-1.8, 1.8, 0, 3.2), hatch=(3.2, 5.8, .9, 2.3), loft=(-.10, 1.30, 4.9, 6.35), keeper=(4.75, 1.4, -90))
 FRAMES = (-5.06, -2.6, 0., 2.6, 5.06)                           # where the posts and the beams over the room stand
 FORGE = (2.25, -4.22)                                          # the middle of the hearth; the chimney goes up from here
 PLINTH = .84
@@ -71,8 +72,7 @@ def nails(b, places, n, r=.012):
         b.lathe([(r, 0), (r * .8, r * .7), (.001, r)], 5, p, 'iron', 0, axis=n)
 
 
-def gear():
-    from rooms import Room
+def build():
     b = Room('gear', 13)
     b.bed = .52                                                # how far the glow reaches from the middle of the embers
     b.eyes = .75
@@ -729,7 +729,6 @@ def by_the_gate(b):
         b.sack((x, 0, z), rr, h_, 'coal', .10, s, turn=s)
         lumps(b, (x, h_ * .84, z), rr * .62, rr * .62, .08, 9, s, size=(.04, .07))
         b.drum((x, h_ / 2, z), rr, h_ / 2)
-    from rooms import wheel
     wheel(b, (-4.32, .56, d - .22), .55, 0.)
     b.stop((-4.32, .5, d - .22), (.42, .5, .10))
     # beside the shelves, in the corner behind the trough: jars as high as a child
@@ -817,3 +816,20 @@ def swinging(b):
         b.mark(name.lower(), at, 0)
         b.pieces[name] = (q, name.lower())
         b.extra['swings'][name] = [round(long * 1.07 + r, 3), tile, 0 if k < len(gate) else 1]
+
+
+def wheel(b, at, r, lean, spokes=11):
+    """leans on the wall, its face to -z. An uneven number of spokes, so that none runs on into another"""
+    at = np.asarray(at, float)
+    n = 22
+    t = np.linspace(0, TAU, n + 1)
+    ring = lambda q, z: np.stack([np.cos(t) * q, np.sin(t) * q, t * 0 + z], 1) + at
+    o, i = r, r - .075
+    rows = np.array([ring(i, .03), ring(o, .035), ring(o, -.035), ring(i, -.03), ring(i, .03)])
+    U = np.stack(np.meshgrid(t * r, [0, .07, .14, .21, .27]), -1)[..., ::-1]
+    b.grid(rows[:2], U[:2], 'wood', flip=True), b.grid(rows[1:3], U[1:3], 'iron', flip=True), b.grid(rows[2:], U[2:], 'wood', flip=True)
+    for k in range(spokes):
+        a = TAU * (k + .3) / spokes
+        q = v3(math.cos(a), math.sin(a), 0)
+        b.plank(at + q * .07, at + q * (i + .01), .045, .032, (0, 0, 1), 'warm', wob=.1)
+    b.lathe([(.001, -.09), (.06, -.085), (.09, -.04), (.09, .04), (.06, .06), (.001, .06)], 10, at, 'wood', .01, axis=(0, 0, 1))

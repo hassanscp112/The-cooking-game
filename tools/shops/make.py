@@ -1,5 +1,5 @@
-"""Builds the insides of the three shops: shape (rooms.py), light (light.py), fewer triangles, and out into game/shops/<name>.glb and shops.json.
-python make.py [grocery butcher gear] [--quick]      --quick: little light, only for looking at shapes
+"""Builds the insides of the village's houses: shape (room_NAME.py), light (light.py), fewer triangles, and out into game/shops/<name>.glb and shops.json.
+python make.py [NAME ...] [--quick]      --quick: little light, only for looking at shapes
 What a corner carries: COLOR = light of lamps, of the day, how much of the second tile, how much of the third. UV2 = the three tiles (first + 64 *
 second + 4096 * third) and the light of embers. Light is kept as the square root of a quarter of itself, so that dark places have enough steps."""
 import json
@@ -15,7 +15,7 @@ import camp
 import foods
 import light
 import parts
-import room_gear
+import room_butcher
 import rooms
 from hand import Bag, fine
 from sdfkit import Glb
@@ -169,7 +169,7 @@ if __name__ == '__main__':
     g = Glb()
     for k in (0, 1):
         q = Bag(3 + k)
-        rooms.boat(q, (0, 0, 0), (.21, .18)[k], 0, k == 0)
+        room_butcher.boat(q, (0, 0, 0), (.21, .18)[k], 0, k == 0)
         part('Boat_%d' % k, q, g)
     for k in camp.MINI:
         part('Mini_' + k, camp.mini(k), g)

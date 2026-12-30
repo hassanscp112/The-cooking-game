@@ -1,5 +1,5 @@
 """Lets the foods fall into their baskets, crates and bowls (Blender's rigid bodies), so that every heap lies the way such a heap lies.
-python piles.py grocery      reads the piles of rooms.py, writes heaps_grocery.json: [{kind, ware, at: [x, y, z, qx, qy, qz, qw] each}], the topmost one last
+python piles.py grocery      reads the piles of room_grocery.py, writes heaps_grocery.json: [{kind, ware, at: [x, y, z, qx, qy, qz, qw] each}], the topmost one last
 Only what has changed is let go again. pip install bpy"""
 import hashlib
 import json

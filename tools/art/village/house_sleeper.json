@@ -1,0 +1,10 @@
+{
+ "inside": [
+  11.6,
+  5.6
+ ],
+ "wall": 0.4,
+ "walls_high": 2.4,
+ "door_out": 1.35,
+ "stands": 0.4
+}
