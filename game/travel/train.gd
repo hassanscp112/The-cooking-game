@@ -1,14 +1,15 @@
 class_name Train
 extends Acts
-## Two carts on the road: the open one with the horse in front, and the food cart hooked on behind it. A child of Travel, which drives the first cart and asks
+## Two carts on the road: the open one with two horses in front, and the food cart hooked on behind it. A child of Travel, which drives the first cart and asks
 ## here for everything that has to do with the second one. As long as there is no food cart (`two()` is false) it does nothing at all.
 ##
 ## By hand, in any order that is possible (input/jobs/a_travel_*.gd):
 ##   roof     the straw roof is let down notch by notch, or lifted           kitchen_cart.high
 ##   wedges   both are pulled out from the wheels and hung up, or put back    `out`
-##   bar      the second horse stands beside the first; its bar is drawn to the cart and the chain done up      `bar`, `tied`      (traces.gd)
-##   reins    its rein is thrown to the bench too                            `reins`      (harness.gd)
-##   strap    and a short rope from its collar is hung into the ring on the collar of the first one: now they turn together      `strap`      (traces.gd)
+##   pole     the two shafts are pushed together in the middle: now they are one pole, and the horses step back, one at each side of it      `pole`
+##   bar      each horse has a bar on its back; it is drawn to the cart and hung into the rail there      `bars`, `tied`, for the first one Travel.hitched      (traces.gd)
+##   reins    the rein of the second one is thrown to the bench too          `reins`      (harness.gd)
+##   strap    a short rope ties the two collars together, and the end of the pole is lifted into it       `strap`, `lift`, `hung`      (couple.gd)
 ##   haul     when the first cart has driven out a few metres and waits, the food cart is pulled to it by its rope      `u`, `pulls`
 ##   loop     and the rope is laid over the hook at its back                 `hooked`
 ## From then on the rope pulls it: `u`, how far it is on its own way, comes out of how far the first one is.
@@ -21,8 +22,9 @@ const HOOK := Vector3(-OpenCart.HALF.x - 0.745, 0.985, 0)      # on the open car
 const TIP := Vector3(2.335, 0.925, 0.31)     # the end of a short shaft, seen from the food cart, +x is where it goes
 const WAITS := 13.7                          # there the first cart waits for the other one, metres of its way
 const SLACK := 0.10                          # so much nearer it is pulled, or the loop wouldn't go over the hook
-const BESIDE := 0.78                         # the second horse is so far to the left of the first
-const AHEAD := 2.45                          # and waits so far before it until that one has its harness on: one needs the room between them for that
+const PAIR := 0.47                           # two horses: each is so far from the pole in the middle
+const OUTER := 0.86                          # three: one between the shafts, and one so far out at each side of it
+const AHEAD := 3.1                           # so far before their place they wait until the pole is made: a cook needs room between it and them
 const STALL := KitchenComes.STALL
 const LEADS := [Vector3(3.92, 0, 0.0), Vector3(2.80, 0, -0.64)]      # who pulls it walks backwards before it with the rope in both hands, and at the end beside it
 const HOLDS := [[Vector3(3.36, 1.13, -0.07), Vector3(3.42, 1.17, 0.08)], [Vector3(2.96, 1.08, -0.12), Vector3(3.10, 1.09, -0.05)]]      # right hand and left hand, there and there: never one rope over the other
@@ -35,14 +37,18 @@ const SPEEDS: Array[float] = [0.0, 1.05, 1.45, 1.75, 1.95]
 const TELL := 0.12
 
 var t: Travel
-var traces: Traces
+var traces: Array[Traces] = []               # what each of the two pulls with: 0 the first horse, 1 the second one
+var couple: Couple                           # the rope between them
+var pole := 0.0                              # 0 the shafts are apart as for one horse, 1 they are one pole
 var out := 0.0                               # 0 both wedges are under its wheels, 1 they hang at its back wall
-var bar := 0.0                               # 0 the bar lies on the second horse, 1 it is at the cart
-var tied := false                            # and in its chain
+var bars: Array[float] = [0.0, 0.0]          # 0 the bar lies on that horse's back, 1 it is at the cart
+var tied := false                            # that of the second horse hangs in its hook. The first one's: Travel.hitched
 var reins := false                           # its rein lies on the bench, or a driver has it
 var coil_of := 0                             # who has just taken that off its collar
 var strap := false                           # the two horses are tied together
 var strap_of := 0                            # who has the end of that rope in the hand
+var lift := 0.0                              # so far somebody has lifted the end of the pole to it
+var hung := false                            # and there it hangs
 var hooked := false                          # the food cart hangs on the first one
 var u := 0.0                                 # how far the food cart is, metres of its own way
 var v := 0.0                                 # and how fast, while hands pull it
@@ -66,10 +72,12 @@ var _calls := 0                              # the second horse is on its way: 1
 var _here := false                           # it stands at the cart, or steps back there
 var _gap := 0.0
 var _step_v := 0.0
+var _free := false                           # nobody stands where the two have to go
 var _asks := 0.0                             # it waits so long already for somebody to go out of its way
 var _held := 0.0                             # nobody has touched the roof for so long
 var _sinks := false                          # and they were letting it down
-var _bar_held := 0.0
+var _bar_held: Array[float] = [0.0, 0.0]
+var _pole_held := 0.0
 var _told := 0.0
 var _off := 0.0
 var _grip := 0.0
@@ -94,6 +102,36 @@ func two() -> bool:
 	return t != null and t.cart != null and t.way != null and cart() != null and cart().stage == KitchenComes.DONE and t.journey.stand != Transform3D.IDENTITY and horse() != null
 
 
+## how many horses are before the first cart
+func many() -> int:
+	return 2 if two() else 1
+
+
+## So far to the right of the middle a horse walks, less than nothing: to the left. `n`: 0 the first one, `of`: how many there are. The middle of all of them is always
+## the middle of the cart: one between the shafts, two left and right of the pole, three: one between the shafts and one at each side
+static func side(n: int, of: int) -> float:
+	match of:
+		2:
+			return PAIR if n == 0 else -PAIR
+		3:
+			return [0.0, -OUTER, OUTER][n]
+	return 0.0
+
+
+func horse_of(n: int) -> Horse:
+	return horse() if n else t.horse
+
+
+## it stands at its place, and somebody can put something on it
+func in_place(n: int) -> bool:
+	return second_ready() if n else t.ready_for_it()
+
+
+## it is joined to the cart
+func fast(n: int) -> bool:
+	return tied if n else t.hitched
+
+
 ## it has left its place in the camp
 func rolled() -> bool:
 	return u > _from + 0.0005
@@ -105,7 +143,7 @@ func apart() -> bool:
 
 
 func ready_to_go() -> bool:
-	return not two() or tied and reins and strap and second_ready() and (hooked or t.s < WAITS - 0.06)
+	return not two() or pole >= 1.0 and tied and reins and strap and hung and second_ready() and (hooked or t.s < WAITS - 0.06)
 
 
 ## where the first cart has to stop, INF: nowhere
@@ -124,12 +162,15 @@ func has(n: Node3D) -> bool:
 
 func begin() -> void:
 	out = 0.0
-	bar = 0.0
+	pole = 0.0
+	bars = [0.0, 0.0]
 	tied = false
 	reins = false
 	coil_of = 0
 	strap = false
 	strap_of = 0
+	lift = 0.0
+	hung = false
 	hooked = false
 	v = 0.0
 	pulls.clear()
@@ -163,17 +204,20 @@ func over() -> void:
 
 
 func _make() -> void:
-	if traces:
+	if couple:
 		return
 	var here := t.journey.land()
-	traces = Traces.new(self, here.night if here else null)
-	add_child(traces)
+	for n in 2:
+		traces.append(Traces.new(self, n, here.night if here else null))
+		add_child(traces[n])
+	couple = Couple.new(self, here.night if here else null)
+	add_child(couple)
 	_strand = Cords.new()
 	add_child(_strand)
 	_peg = MeshInstance3D.new()                               # a flat iron on the end of the back board, a pin stands on it
 	_peg.name = "Train_Hook"
 	_peg.mesh = Pieces.rods([[HOOK + Vector3(0.05, -0.015, 0), HOOK + Vector3(0.0, -0.025, 0), 0.014], [HOOK + Vector3(0, -0.035, 0), HOOK + Vector3(0, 0.055, 0), 0.010], [HOOK + Vector3(0, 0.050, 0), HOOK + Vector3(0, 0.062, 0), 0.015]])
-	traces._metal(_peg, t.cart)
+	traces[0]._metal(_peg, t.cart)
 
 
 # ------------------------------------------------------------ its way
@@ -230,17 +274,6 @@ func goal() -> float:
 
 # ------------------------------------------------------------ the second horse
 
-## where it stands before the cart, and which way it looks: beside the first one
-func _beside(more := 0.0) -> Array:
-	var p := t.way.at(t.s + Travel.HORSE + more)
-	var yaw := t._horse_yaw(t.s)
-	var turn := Basis(Vector3.UP, yaw)
-	# where the cart turns the hook is ahead of the first horse's, or behind it
-	var on := t.way.dir(t.s)
-	var bend := Vector3(on.x, 0, on.y).signed_angle_to(-turn.z, Vector3.UP)
-	return [Vector3(p.x, 0, p.y) - turn.x * BESIDE + turn.z * -BESIDE * sin(bend), yaw]
-
-
 func second_ready() -> bool:
 	return _here and _gap <= 0.0
 
@@ -248,11 +281,11 @@ func second_ready() -> bool:
 ## The way of the first horse from its place to the cart when that is the storage, or back: [points, where it looks in the end]
 func first_walks(come: bool, in_front: bool) -> Array:
 	if come:
-		var to := t._harness_at(Travel.BACK)
-		return [[Vector3(-7.55, 0, 0.35), Vector3(-7.05, 0, 2.3), Vector3(-6.3, 0, 3.7), to[0]], to[1]]
+		var to := t._harness_at(AHEAD)
+		return [[Vector3(-7.55, 0, 0.35), Vector3(-7.35, 0, 2.6), Vector3(-6.75, 0, 4.3), to[0]], to[1]]
 	var at := Places.at("horse")
-	var p: Array = [Vector3(-6.3, 0, 4.9), Vector3(-7.2, 0, 2.9), Vector3(-7.7, 0, 0.6), at.origin]
-	return [([t._harness_at(2.2)[0]] if in_front else []) + p, at.basis.get_euler().y]
+	var p: Array = [Vector3(-7.2, 0, 5.4), Vector3(-7.7, 0, 3.4), Vector3(-7.7, 0, 0.6), at.origin]
+	return [([t._harness_at(AHEAD)[0]] if in_front else []) + p, at.basis.get_euler().y]
 
 
 ## the second one goes first: it stands nearer to the road
@@ -267,11 +300,11 @@ func _call(come: bool) -> void:
 	h.led = Callable()
 	h.pace = 2.2
 	if come:
-		var to := _beside(AHEAD)
+		var to := t._harness_at(AHEAD, 1)
 		_gap = AHEAD
-		h.walk([Vector3(-6.95, 0, 1.75), Vector3(-5.75, 0, 3.5), to[0]], to[1])
+		h.walk([Vector3(-7.15, 0, 1.75), Vector3(-6.9, 0, 3.3), Vector3(-5.9, 0, 4.4), to[0]], to[1])
 	else:
-		h.walk(([_beside(3.2)[0]] if _here else []) + [Vector3(-6.2, 0, 4.6), Vector3(-7.4, 0, 2.6), STALL], deg_to_rad(-75.0))
+		h.walk(([t._harness_at(AHEAD + 0.8, 1)[0]] if _here else []) + [Vector3(-6.6, 0, 5.6), Vector3(-7.4, 0, 2.9), STALL], deg_to_rad(-75.0))
 	_here = false
 	_calls = 1 if come else -1
 
@@ -281,7 +314,7 @@ func _stands_here(at_once := false) -> void:
 	(kitchen.get_node("Stable") as Stable).goes(h)
 	if at_once:
 		_gap = 0.0
-		var to := _beside()
+		var to := t._harness_at(0.0, 1)
 		h.stand_at(to[0], to[1])
 	h.led = _lead
 	h.pace = 1.25
@@ -306,12 +339,17 @@ func _home() -> void:
 
 func _lead(_dt: float) -> void:
 	var h := horse()
-	var to := _beside(_gap)
+	var to := t._harness_at(_gap, 1)
 	h.speed = t.v if _gap <= 0.0 else _step_v
 	h._turning = t.horse._turning
 	h.yaw = to[1]
 	h.position.x = to[0].x
 	h.position.z = to[0].z
+
+
+## The two wait before the cart until the shafts are one pole. Then both step back at the same moment, as soon as nobody stands there
+func may_step_back() -> bool:
+	return not two() or _free
 
 
 func _mind_second(dt: float) -> void:
@@ -325,80 +363,112 @@ func _mind_second(dt: float) -> void:
 			_stands_here()
 		else:
 			_home()
+	var come := pole >= 1.0 and _here and t.harnessed() and (_gap > 0.0 or t._gap > 0.0) and (wanted or t.hitched)
+	_free = come and (_free or not _somebody_between())
+	_asks = _asks + dt if come and not _free else 0.0
+	if _asks > 1.5 and _asks - dt <= 1.5:
+		horse().nod()
+		t.horse.nod()
+		cart().say("The two horses want to step back in there.")
 	if _here:
-		var goal_ := 0.0 if tied or strap or t.wanted and t.hitched and t.reins else AHEAD
-		var waits := _gap != goal_ and _step_v == 0.0 and goal_ < _gap and _somebody_between()
-		_asks = _asks + dt if waits else 0.0
-		if _asks > 1.5 and _asks - dt <= 1.5:
-			horse().nod()
-			cart().say("The second horse wants to step in there.")
-		if _gap != goal_ and not waits:                          # `_step_v` is how fast it walks: back to the cart is less than nothing
+		var goal_ := 0.0 if pole >= 1.0 and (wanted or t.hitched) else AHEAD
+		if _gap != goal_ and (goal_ > _gap or _free):            # `_step_v` is how fast it walks: back to the cart is less than nothing
 			var left := goal_ - _gap
 			_step_v = move_toward(_step_v, signf(left) * minf(Travel.STEPS_BACK, sqrt(2.0 * 0.35 * absf(left)) + 0.04), dt * 0.8)
 			_gap = move_toward(_gap, goal_, absf(_step_v) * dt)
 			if _gap == goal_:
 				_step_v = 0.0
 				horse().nod()
-	_bar_held += dt
-	if tied:
-		bar = 1.0
-	elif bar > 0.0 and _bar_held > 0.35:                      # nobody has it: it slides back onto the horse
-		bar = maxf(0.0, bar - dt * 2.0)
+	for n in 2:
+		_bar_held[n] += dt
+		if fast(n):
+			bars[n] = 1.0
+		elif bars[n] > 0.0 and _bar_held[n] > 0.35:             # nobody has it: it slides back onto the horse
+			bars[n] = maxf(0.0, bars[n] - dt * 2.0)
 	if tied and not _here:
 		tied = false
-	if not _here or not t.hitched:                            # they part again
+	if not tied:
 		reins = false
+	if not tied or not t.hitched:                             # they part again
 		strap = false
+	_pole_held += dt
+	if not strap:
+		hung = false
+	if hung:
+		lift = 1.0
+	elif lift > 0.0 and (_pole_held > 0.30 or not strap):     # nobody holds it: it sinks to the ground
+		lift = maxf(0.0, lift - dt * 1.6)
+		if lift == 0.0:
+			Sfx.play("wood_knock", couple.pole_end(), 0.7, 0.8)
 	if strap_of and (strap or not _here or not kitchen.cooks.has(strap_of)):
 		strap_of = 0
 	if coil_of and (reins or not _here or not kitchen.cooks.has(coil_of)):
 		coil_of = 0
 
 
-## nobody can stand at the left of the first horse now
-func in_the_way() -> bool:
-	return two() and _here and _gap < AHEAD - 0.1
-
-
-## a cook stands where it has to go
+## a cook stands where the two have to go: behind them, or between them
 func _somebody_between() -> bool:
-	var at := Transform3D(Basis(Vector3.UP, _beside()[1]), _beside()[0]).affine_inverse()
+	var p := t.way.at(t.s + Travel.HORSE)
+	var at := Transform3D(Basis(Vector3.UP, t._horse_yaw(t.s)), Vector3(p.x, 0, p.y)).affine_inverse()
 	for c: Cook in kitchen.cooks.values():
-		var p := at * Vector3(c.place.x, 0, c.place.y)
-		if absf(p.x) < 0.55 and absf(p.z) < 1.5:
+		var q := at * Vector3(c.place.x, 0, c.place.y)
+		if absf(q.x) < PAIR + 0.55 and q.z > 1.0 - AHEAD and q.z < 1.35:
 			return true
 	return false
 
 
-func _may_draw(_who: int, much: float) -> bool:
-	return two() and second_ready() and not tied and is_finite(much)
+func _may_join(_who: int, much: float) -> bool:
+	return is_finite(much) and two() and pole < 1.0 and t.home() and not t.moving
 
 
-## the bar is drawn from the horse's back to the cart
-func _do_draw(_who: int, much: float) -> void:
-	if tied or not is_finite(much):
+## the two shafts are pushed together in the middle
+func _do_join(_who: int, much: float) -> void:
+	if not is_finite(much) or pole >= 1.0:
 		return
-	if bar <= 0.0 and much > 0.0:
-		Sfx.play("rope", traces.grip(0.0), 0.5)
-	bar = clampf(much, 0.0, 1.0)
-	_bar_held = 0.0
+	if pole <= 0.0 and much > 0.0:
+		Sfx.play("creak", t.cart.global_transform * Vector3(OpenCart.HALF.x + 0.1, 0.8, 0), 0.5)
+	pole = maxf(pole, clampf(much, 0.0, 1.0))
+	if pole >= 1.0:
+		var end := t.cart.global_transform * Vector3(OpenCart.HALF.x + 2.9, 0.1, 0)
+		Sfx.play("wood_knock", end, 0.9, 1.1)
+		Sfx.play("iron", end, 0.4, 1.3)
 
 
-func _may_tie(_who: int, on: bool) -> bool:
-	return two() and on != tied and (second_ready() if on else t.home() and not t.loaded())
+func _may_draw(_who: int, n: int, much: float) -> bool:
+	return is_finite(much) and (n == 0 or n == 1) and two() and pole >= 1.0 and in_place(n) and not fast(n)
 
 
-func _do_tie(_who: int, on: bool) -> void:
-	tied = on
-	bar = 1.0
-	_bar_held = 0.0
-	Sfx.play("chain", traces.hook(), 0.8, 1.15)
-	if on and horse():
-		horse().shake()
+## a bar is drawn from its horse's back to the cart
+func _do_draw(_who: int, n: int, much: float) -> void:
+	if n < 0 or n > 1 or fast(n) or not is_finite(much):
+		return
+	if bars[n] <= 0.0 and much > 0.0:
+		Sfx.play("rope", traces[n].grip(0.0), 0.5)
+	bars[n] = clampf(much, 0.0, 1.0)
+	_bar_held[n] = 0.0
+
+
+func _may_tie(_who: int, n: int, on: bool) -> bool:
+	return (n == 0 or n == 1) and two() and on != fast(n) and not t.moving and (pole >= 1.0 and in_place(n) if on else t.home() and not t.loaded())
+
+
+func _do_tie(_who: int, n: int, on: bool) -> void:
+	if n == 1:
+		tied = on
+	else:
+		t.hitched = on
+		if not on:
+			t.reins = false
+	bars[n] = 1.0
+	_bar_held[n] = 0.0
+	Sfx.play("iron", traces[n].hook(), 0.6, 0.9)
+	Sfx.play("wood_tap", traces[n].hook(), 0.5)
+	if on and horse_of(n):
+		horse_of(n).shake()
 
 
 func _may_coil(_who: int, takes: bool) -> bool:
-	return two() and second_ready() and t.hitched and not reins and (coil_of == 0 if takes else true)
+	return two() and second_ready() and tied and not reins and (coil_of == 0 if takes else true)
 
 
 ## the rein of the second horse, coiled up at its left: somebody takes it off there,
@@ -409,7 +479,7 @@ func _do_coil(who: int, takes: bool) -> void:
 
 
 func _may_reins(_who: int) -> bool:
-	return two() and second_ready() and t.hitched and not reins and not t.moving
+	return two() and second_ready() and tied and not reins and not t.moving
 
 
 ## and throws it to the bench
@@ -420,29 +490,50 @@ func _do_reins(_who: int) -> void:
 	Sfx.play("leather", t.cart.global_transform * Vector3(Travel.BENCH_X, 1.2, 0), 0.6)
 
 
+## both are joined to the cart: now one can tie them to each other
+func side_by_side() -> bool:
+	return two() and tied and t.hitched and second_ready() and t.ready_for_it()
+
+
 func _may_take_strap(who: int, takes: bool) -> bool:
-	return two() and second_ready() and t.hitched and not strap and (strap_of == 0 if takes else strap_of == who)
+	return side_by_side() and not strap and (strap_of == 0 if takes else strap_of == who)
 
 
-## the short rope that hangs from the second one's collar: a hand has its end,
+## the short rope that hangs at the second one's collar: a hand has its end,
 func _do_take_strap(who: int, takes: bool) -> void:
 	strap_of = who if takes else 0
 	if takes:
-		Sfx.play("rope", traces.strap_end(), 0.5, 1.2)
+		Sfx.play("rope", couple.end(), 0.5, 1.2)
 
 
 func _may_strap(_who: int) -> bool:
-	return two() and second_ready() and t.hitched and not strap and not t.moving
+	return side_by_side() and not strap and not t.moving
 
 
 ## and hangs it into the ring on the first one's collar
 func _do_strap(_who: int) -> void:
 	strap = true
 	strap_of = 0
-	Sfx.play("iron", traces.ring_of_first(), 0.6, 1.3)
-	Sfx.play("leather", traces.ring_of_first(), 0.5)
-	if horse():
+	Sfx.play("iron", couple.ring(0), 0.6, 1.3)
+	Sfx.play("leather", couple.ring(0), 0.5)
+
+
+func _may_hang(_who: int, much: float) -> bool:
+	return is_finite(much) and side_by_side() and strap and not hung and not t.moving
+
+
+## The end of the pole is lifted into that rope, so that the two carry it between them
+func _do_hang(_who: int, much: float) -> void:
+	if hung or not is_finite(much):
+		return
+	lift = clampf(much, 0.0, 1.0)
+	_pole_held = 0.0
+	if lift >= 1.0:
+		hung = true
+		Sfx.play("wood_tap", couple.pole_end(), 0.7)
+		Sfx.play("rope", couple.pole_end(), 0.6)
 		horse().nod()
+		t.horse.nod()
 
 
 # ------------------------------------------------------------ roof and wedges
@@ -1002,13 +1093,14 @@ func _say_what_next() -> void:
 	elif not t.home() and t.s >= WAITS - 0.1 and not t.moving:
 		next = 4 if held_up() == "" else 3
 	elif t.loaded() and t.home():
-		next = 1 if cart().high > 0.0 or out < 1.0 else 2 if not tied else 8 if not (reins and strap) else 9
+		next = 1 if cart().high > 0.0 or out < 1.0 else 2 if pole < 1.0 else 8 if not (tied and t.hitched) else 10 if not (reins and t.reins) else 11 if not hung else 9
 	if next == _hint:
 		return
 	var first := _hint < 0
 	_hint = next
-	var line: String = ["", "Let the straw roof down, and pull the wedges from its wheels.", "Now the horses. The second one has a bar on its back: draw it to the cart.", "Let the roof of the food cart down, and pull its wedges out.",
-		"Take the rope of the food cart, and pull it here.", "It is hooked on. Up on the bench!", "Lift the straw roof again.", "", "Throw its rein to the bench too, and tie the two horses together from the front.", "All is ready. Up on the bench!"][next]
+	var line: String = ["", "Let the straw roof down, and pull the wedges from its wheels.", "Now the horses. Push the two shafts together in the middle: they need one pole.", "Let the roof of the food cart down, and pull its wedges out.",
+		"Take the rope of the food cart, and pull it here.", "It is hooked on. Up on the bench!", "Lift the straw roof again.", "", "Each horse has a bar on its back. Draw it back to the cart.", "All is ready. Up on the bench!",
+		"Throw both reins to the bench.", "Tie the two horses together from the front, and hang the pole into the rope."][next]
 	if line and not first:
 		cart().say(line)
 
@@ -1026,7 +1118,7 @@ func _sounds(dt: float) -> void:
 # ------------------------------------------------------------ a late friend
 
 func pack() -> Dictionary:
-	return {out = out, bar = bar, tied = tied, reins = reins, strap = strap, hooked = hooked, u = u - _from, v = v, pulls = pulls.duplicate(), here = second_ready(), calls = _calls, high = cart().high} if two() else {}
+	return {out = out, pole = pole, bars = bars.duplicate(), tied = tied, reins = reins, strap = strap, hung = hung, hooked = hooked, u = u - _from, v = v, pulls = pulls.duplicate(), here = second_ready(), calls = _calls, high = cart().high} if two() else {}
 
 
 func unpack(w: Dictionary) -> void:
@@ -1035,10 +1127,13 @@ func unpack(w: Dictionary) -> void:
 	_make()
 	_find_way()
 	out = w.out
-	bar = w.bar
+	pole = w.pole
+	bars.assign(w.bars)
 	tied = w.tied
 	reins = w.reins
 	strap = w.strap
+	hung = w.hung
+	lift = float(hung)
 	strap_of = 0
 	coil_of = 0
 	hooked = w.hooked
@@ -1052,5 +1147,7 @@ func unpack(w: Dictionary) -> void:
 			_stands_here(true)
 	elif _here and w.calls != 1:
 		_home()
-	traces.jump()
+	for one in traces:
+		one.jump()
+	couple.jump()
 	_wound = 0.0 if hooked else 1.0

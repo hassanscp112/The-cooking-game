@@ -70,7 +70,7 @@ func _of_train(t: Travel) -> Dictionary:
 	var w := t.train.pack()
 	var at := t.train.cart().cart.global_position
 	var h := t.train.horse().position
-	return {out = snappedf(w.out, 0.01), bar = snappedf(w.bar, 0.01), tied = w.tied, reins = w.reins, strap = w.strap, hooked = w.hooked, high = snappedf(w.high, 0.001), here = w.here, u = snappedf(w.u, 0.001), v = snappedf(w.v, 0.01), pulls = w.pulls.values(),
+	return {out = snappedf(w.out, 0.01), pole = snappedf(w.pole, 0.01), bars = w.bars.map(func(b: float) -> float: return snappedf(b, 0.01)), tied = w.tied, reins = w.reins, strap = w.strap, hung = w.hung, hooked = w.hooked, high = snappedf(w.high, 0.001), here = w.here, u = snappedf(w.u, 0.001), v = snappedf(w.v, 0.01), pulls = w.pulls.values(),
 		cart = [snappedf(at.x, 0.001), snappedf(at.y, 0.001), snappedf(at.z, 0.001)], horse = [snappedf(h.x, 0.01), snappedf(h.z, 0.01)]}
 
 
@@ -92,17 +92,33 @@ func _train(t: Travel, w: PackedStringArray) -> void:
 			tr.act("wedge", [0.5])
 			await main.get_tree().create_timer(0.3).timeout
 			tr.act("wedge", [float(w[2])])
-		"draw":
-			tr.act("draw", [0.5])
+		"pole":
+			while not (tr._here and t.harnessed()):
+				await tick
+			for k in 3:
+				tr.act("join", [(k + 1) / 3.0])
+				await main.get_tree().create_timer(0.2).timeout
+		"bar":                                                   # that of this horse
+			var n := int(w[2])
+			while not tr.in_place(n):
+				await tick
+			tr.act("draw", [n, 0.5])
 			await main.get_tree().create_timer(0.3).timeout
-			tr.act("draw", [1.0])
-			tr.act("tie", [true])
+			tr.act("draw", [n, 1.0])
+			tr.act("tie", [n, true])
+			await main.get_tree().create_timer(0.3).timeout
+		"rein":
 			tr.act("coil", [true])
 			await main.get_tree().create_timer(0.3).timeout
 			tr.act("reins", [])
+		"tie":
 			tr.act("take_strap", [true])
 			await main.get_tree().create_timer(0.3).timeout
 			tr.act("strap", [])
+			await main.get_tree().create_timer(0.3).timeout
+			tr.act("hang", [0.5])
+			await main.get_tree().create_timer(0.2).timeout
+			tr.act("hang", [1.0])
 		"second":
 			while not tr.second_ready():
 				await tick

@@ -372,11 +372,14 @@ func _the_pot() -> Variant:
 
 # ------------------------------------------------------------ the horse
 
-func _harness_at(more := 0.0) -> Array:
+## Where a horse stands before the cart, and which way it looks. `n`: which of them, see Train.side: alone it is in the middle, two stand left and right of it.
+## The rail they pull at turns with them (journey/open_cart.gd), so they are side by side in every bend
+func _harness_at(more := 0.0, n := 0) -> Array:
 	if way == null:
 		return [base() * Vector3(HORSE + more, 0, 0), -PI / 2]
 	var p := way.at(s + HORSE + more)
-	return [Vector3(p.x, 0, p.y), _horse_yaw(s)]
+	var yaw := _horse_yaw(s)
+	return [Vector3(p.x, 0, p.y) + Basis(Vector3.UP, yaw).x * Train.side(n, train.many()), yaw]
 
 
 ## it looks where the shafts look: from their hinge to its middle, so it never stands askew between them
@@ -395,7 +398,7 @@ func _call_horse(come: bool) -> void:
 	stable.goes(horse)
 	horse.pace = 2.4
 	if train.two():
-		_gap = BACK if come else _gap
+		_gap = Train.AHEAD if come else _gap
 		var way_ := train.first_walks(come, in_front)
 		horse.walk(way_[0], way_[1])
 	elif come:
@@ -451,7 +454,7 @@ func _horse_home() -> void:
 
 func _mind_horse(dt: float) -> void:
 	var on_it := int(poles.where == "cart") + int(pot.where == "cart") + int(wedge.where == "peg")
-	var needs := way != null and may_pack() and (on_it > 0 or hitched or not home())      # the first thing on the cart, and it sees that you are leaving: it is there when you are done
+	var needs := way != null and may_pack() and (on_it > 0 or hitched or train.tied or not home())      # the first thing on the cart, and it sees that you are leaving: it is there when you are done
 	wanted = needs
 	if wanted and not harnessed() and _calls != 1:
 		if train.first_may_come():
@@ -463,7 +466,7 @@ func _mind_horse(dt: float) -> void:
 			_harness()
 		else:
 			_horse_home()
-	if harnessed() and _gap > 0.0:
+	if harnessed() and _gap > 0.0 and (_step_v > 0.0 or train.may_step_back()):
 		var was := _gap
 		_step_v = move_toward(_step_v, minf(STEPS_BACK, sqrt(2.0 * 0.35 * _gap) + 0.04), dt * 0.8)
 		_gap = maxf(0.0, _gap - _step_v * dt)
@@ -659,14 +662,14 @@ func driver() -> int:
 	return 0
 
 
-## the horse: exactly where the way is
+## the horse: exactly where the way is, or beside it when there are two
 func _lead(_dt: float) -> void:
-	var p := way.at(s + HORSE + _gap)
+	var to := _harness_at(_gap)
 	horse.speed = v if _gap <= 0.0 else -_step_v
 	horse._turning = angle_difference(_horse_yaw(s), _horse_yaw(s + v * 0.2)) / 0.2 if v > 0.05 else 0.0
-	horse.yaw = _horse_yaw(s)
-	horse.position.x = p.x
-	horse.position.z = p.y
+	horse.yaw = to[1]
+	horse.position.x = to[0].x
+	horse.position.z = to[0].z
 
 
 func _process(dt: float) -> void:
@@ -819,11 +822,11 @@ func _someone_ahead() -> bool:
 	for n: Node3D in get_tree().get_nodes_in_group("passes"):
 		if n != cart and n != horse and not train.has(n):
 			there.append(Vector2(n.global_position.x, n.global_position.z))
-	var left := 0.75 + (Train.BESIDE if train.two() and train.hooked else 0.0)
+	var half := 0.75 if train.many() == 1 else Train.PAIR + 0.40
 	return there.any(func(q: Vector2) -> bool:
 		var far := (q - p).dot(d)
 		var beside := (q - p).cross(d)
-		return far > 0.6 and far < 2.2 + v * 0.8 and beside > -0.75 and beside < left)
+		return far > 0.6 and far < 2.2 + v * 0.8 and absf(beside) < half)
 
 
 func _do_arrive(_who: int, where: String) -> void:
@@ -856,7 +859,7 @@ func _do_rein(who: int, to: int) -> void:
 # ------------------------------------------------------------ shafts and reins
 
 func _may_lift(_who: int, _much: float) -> bool:
-	return ready_for_it() and not hitched
+	return ready_for_it() and not hitched and not train.two()
 
 
 ## somebody lifts the shafts to the horse's collar
@@ -867,7 +870,7 @@ func _do_lift(_who: int, much: float) -> void:
 
 
 func _may_hitch(_who: int, done: bool) -> bool:
-	return done != hitched and not moving and gait == 0 and (ready_for_it() if done else not loaded() or not reins)
+	return not train.two() and done != hitched and not moving and gait == 0 and (ready_for_it() if done else not loaded() or not reins)
 
 
 func _do_hitch(_who: int, done: bool) -> void:
@@ -886,7 +889,7 @@ func _do_hitch(_who: int, done: bool) -> void:
 func _mind_shafts(dt: float) -> void:
 	_lifted += dt
 	if hitched:
-		shaft = 1.0
+		shaft = float(not train.two())                         # with two they are a pole, see train.gd
 	elif shaft > 0.0 and _lifted > 0.30:
 		shaft = maxf(0.0, shaft - dt * 1.6)
 		if shaft == 0.0:

@@ -6,8 +6,9 @@ extends Node3D
 ## chain, and throws the reins back to the bench (input/jobs/a_travel_shafts.gd, a_travel_reins_back.gd).
 ## Places on the horse are given in its skeleton at rest: x to its right, -z to its head.
 ##
-## With two horses the driver still has two reins: the left one goes to the left horse, the right one to the right horse, and a short rope ties the two together
-## between them (travel/traces.gd). Really each rein splits in two and goes to both, but the two inner pieces would cross.
+## With two horses the shafts are one pole between them (travel/train.gd), and each has its own bar and ropes (travel/traces.gd). The driver still has two reins: the left
+## one goes to the left horse, the right one to the right horse, and a short rope ties the two together (travel/couple.gd). Really each rein splits in two and goes to
+## both, but the two inner pieces would cross.
 
 const RING := Vector3(0.273, 1.189, -0.535)        # the iron ring that is on the collar already
 const HAME := Vector3(0.150, 1.475, -0.440)        # and the one the reins run through, high on its wood
@@ -29,6 +30,7 @@ var up := 0.0                                      # 0 the shafts lie on the gro
 var done := 0.0                                    # 1: loop and chain are done up, and it carries them
 var thrown := 0.0                                  # 0 the reins are coiled up on its collar, 1 they lie on the bench
 var thrown_left := 0.0                             # the same for the one of the second horse
+var _joined := 0.0                                 # 1: the two shafts are one pole, see OpenCart.join
 var flick := 1.0                                   # a flick runs along the reins: 0 at the hands, 1 it has arrived
 var _iron: ShaderMaterial
 var _loops: Array[MeshInstance3D] = []
@@ -73,8 +75,10 @@ func _init(holder: Node3D, night: Night) -> void:
 			band.mesh.radial_segments = 9
 			band.mesh.rings = 1
 			_iron_piece(band)
-			band.reparent(t.cart.get_node("Shafts"), false)
-			band.transform = Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(x, OpenCart.TIP.y * (0.4 if x < OpenCart.TIP.x else 1.15), (0.364 if x < OpenCart.TIP.x else 0.375) * (1.0 if i else -1.0)))
+			var whole: Node3D = t.cart.get_node("Shafts")
+			var one: Node3D = whole.get_node_or_null("Shaft_r" if i else "Shaft_l")
+			band.reparent(one if one else whole, false)
+			band.transform = Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(x, OpenCart.TIP.y * (0.4 if x < OpenCart.TIP.x else 1.15), ((0.364 if x < OpenCart.TIP.x else 0.375) - (OpenCart.APART if one else 0.0)) * (1.0 if i else -1.0)))
 			_bands.append(band)
 		for n in 17:
 			var l := MeshInstance3D.new()
@@ -167,9 +171,9 @@ func _coil(h: Horse, there: bool, side: float) -> void:
 	(c[0] as MeshInstance3D).mesh = c[2] if not there else c[1] if side > 0.0 else c[3]
 
 
-## at which side of the horse its reins are coiled up: 1 its right
-func coil_side() -> float:
-	return -1.0 if pair() else 1.0
+## at which side of a horse its reins are coiled up: 1 its right. In a pair at the outer one
+func coil_side(n := 0) -> float:
+	return pair().traces[n].outer() if pair() and pair().couple else 1.0
 
 
 ## Leaves out the three loops: the only pieces that lie wholly at its right side and are longer than a hand. Or hangs them on its other side
@@ -221,19 +225,24 @@ static func without_coil(from: Mesh, other_side := false) -> Mesh:
 func _process(dt: float) -> void:
 	if t.cart == null or not is_instance_valid(t.horse) or t.horse.bones == null:
 		return
-	up = lerpf(up, t.shaft, 1.0 - exp(-18.0 * dt)) if absf(up - t.shaft) > 0.002 else t.shaft
-	done = move_toward(done, float(t.hitched), dt / 0.32)
+	var two := pair()
+	var high: float = two.lift if two else t.shaft
+	up = lerpf(up, high, 1.0 - exp(-18.0 * dt)) if absf(up - high) > 0.002 else high
+	done = move_toward(done, float(two.hung if two else t.hitched), dt / 0.32)
+	if t.cart is OpenCart:
+		var to: float = two.pole if two else 0.0
+		_joined = lerpf(_joined, to, 1.0 - exp(-18.0 * dt)) if absf(_joined - to) > 0.002 else to
+		(t.cart as OpenCart).join(_joined)
 	thrown = move_toward(thrown, float(t.reins), dt / 0.75)
 	flick = minf(1.0, flick + dt / 0.45)
 	t.horse.reined = t.hitched
 	_coil(t.horse, thrown <= 0.0 and t.coil_of == 0, coil_side())
-	var two := pair()
 	thrown_left = move_toward(thrown_left, float(two.reins), dt / 0.75) if two else 0.0
 	for r in _rings:
 		r.visible = two != null
 	if two:
 		two.horse().reined = two.tied
-		_coil(two.horse(), thrown_left <= 0.0 and two.coil_of == 0, -1.0)
+		_coil(two.horse(), thrown_left <= 0.0 and two.coil_of == 0, coil_side(1))
 		for i in 2:
 			_rings[i].global_transform = Transform3D(two.horse().global_basis * Basis(Vector3.RIGHT, PI * 0.5), on_collar(HAME * Vector3(1.0 if i else -1.0, 1, 1), 1))
 	else:
@@ -247,8 +256,9 @@ func _process(dt: float) -> void:
 
 ## it is like this already: a late friend, a saved evening
 func jump() -> void:
-	up = t.shaft
-	done = float(t.hitched)
+	up = pair().lift if pair() else t.shaft
+	done = float(pair().hung if pair() else t.hitched)
+	_joined = pair().pole if pair() else 0.0
 	thrown = float(t.reins)
 	thrown_left = float(pair() != null and pair().reins)
 
@@ -256,23 +266,30 @@ func jump() -> void:
 ## the angle at which their ends are at its collar, and how far they turn to the side for it
 func _collar() -> Vector2:
 	var shafts := t.cart.get_node("Shafts") as Node3D
+	var two := pair()
+	if two and two.couple:                                    # the end of the pole hangs in the rope between the two
+		var hangs_: Vector3 = t.cart.global_transform.affine_inverse() * (two.couple.middle() + Vector3.DOWN * two.couple.low()) - shafts.position
+		return Vector2(-atan2(hangs_.z, hangs_.x), atan2(hangs_.y, Vector2(hangs_.x, hangs_.z).length()) - atan2(Couple.END.y, Couple.END.x))
 	var to: Vector3 = t.cart.global_transform.affine_inverse() * on("front", TIP) - shafts.position
 	return Vector2(-atan2(to.z, to.x), atan2(to.y - OpenCart.TIP.y, Vector2(to.x, to.z).length()))
 
 
 func _shafts(_dt: float) -> void:
 	var shafts := t.cart.get_node("Shafts") as Node3D
-	var at := _collar() if t.ready_for_it() else Vector2.ZERO
+	var at := _collar() if t.ready_for_it() and (pair() == null or pair().second_ready()) else Vector2.ZERO
 	var e := maxf(up, done)
-	shafts.rotation = Vector3(0, at.x * smoothstep(0.5, 1.0, e), lerpf(-OpenCart.LIES, at.y, e))
+	shafts.rotation = Vector3(0, at.x * smoothstep(0.5, 1.0, e), lerpf(-OpenCart.LIES, at.y, e) + 0.05 * sin(PI * _joined))      # pushed together they are lifted a little
 
 
-## one of the two, 0 the one at -z. Both are one piece, unless they come off the cart one by one
+## One of the two, 0 the one at -z, with its zero in the middle between them. The food cart's come off it one by one
 func _pole(i: int) -> Transform3D:
-	return t.pole(i) if t.has_method("pole") else (t.cart.get_node("Shafts") as Node3D).global_transform
+	if t.has_method("pole"):
+		return t.pole(i)
+	return (t.cart.get_node("Shafts/Shaft_r" if i else "Shafts/Shaft_l") as Node3D).global_transform * Transform3D(Basis(), Vector3(0, 0, OpenCart.APART * (-1.0 if i else 1.0)))
 
 
 func _ties() -> void:
+	var two := pair() != null                                 # then the loops are not there, and the two chains lie on the pole
 	for i in 2:
 		var shaft := _pole(i)
 		var side := 1.0 if i else -1.0                        # the cart's z and the horse's x are the same side
@@ -285,7 +302,8 @@ func _ties() -> void:
 		var along := shaft.basis.x.normalized()
 		# the leather loop hangs from the ring, and goes round the end of the shaft
 		var l := _loops[i]
-		var e := smoothstep(0.0, 1.0, done)
+		var e := 0.0 if two else smoothstep(0.0, 1.0, done)
+		l.visible = not two
 		var low := (ring + Vector3.DOWN * 0.232).lerp(tip, e)
 		var y := (ring - low).normalized()
 		var x := y.cross(along).normalized()
@@ -317,11 +335,11 @@ func coil(n := 0) -> Vector3:
 	var c: Cook = t.kitchen.cooks.get(pair().coil_of if n else t.coil_of)
 	if c:
 		return c.hands[0].shown * Vector3(0, -0.05, -0.03) + Vector3.DOWN * 0.10
-	return on_collar(hangs(), n)
+	return on_collar(hangs(0.0, n), n)
 
 
-func hangs(over_it := 0.0) -> Vector3:
-	return COIL * Vector3(coil_side(), 1, 1) + Vector3(0, over_it, 0)
+func hangs(over_it := 0.0, n := 0) -> Vector3:
+	return COIL * Vector3(coil_side(n), 1, 1) + Vector3(0, over_it, 0)
 
 
 ## where a chain is held while it is done up. `side`: 1 the cart's z
@@ -406,7 +424,7 @@ func _draw_reins(dt: float) -> void:
 		if goes < 1.0:                                         # it flies there in a bow
 			var mid: Vector3 = _from[n] if goes > 0.0 else coil(n)
 			_from[n] = mid
-			var s_ := coil_side()
+			var s_ := coil_side(n)
 			var far_ := (i == 0) == (s_ > 0.0)                       # it comes from the other side
 			for k in range(HEAD + 1, p.size()):
 				var u := (k - HEAD) / float(BACK)                    # its end is thrown, the rest runs out behind it
@@ -419,16 +437,15 @@ func _draw_reins(dt: float) -> void:
 				p[k] = lies.lerp(p[k], e) + Vector3.UP * 0.55 * sin(PI * e) * u
 			p = _soft(p, body, from_body, smoothstep(0.0, 0.12, goes))
 		ends.append(p)
-	# between the hands the rest hangs in a bow. As long as the left horse still has its own that is the loose end of the right one
-	var alone := two != null and thrown_left < 1.0
-	var a: Vector3 = cart * (_hand[0] as Vector3) if alone else ends[0][-1]
-	var b := ends[1][-1]
+	# between the hands the rest hangs in a bow. As long as one of two horses still has its own that is the loose end of the other one's
+	var a: Vector3 = cart * (_hand[0] as Vector3) if two and thrown_left < 1.0 else ends[0][-1]
+	var b: Vector3 = cart * (_hand[1] as Vector3) if two and thrown < 1.0 else ends[1][-1]
 	var low := 0.15 if t.driver() else 0.0
 	var bow := PackedVector3Array()
 	for k in range(1, LOOP * 2):
 		var u := k / float(LOOP * 2)
 		bow.append(a.lerp(b, u) + (Vector3.DOWN * low + cart.basis.x * (0.05 if low else -0.10)) * sin(PI * u))
-	if alone:
+	if two and thrown_left < 1.0:
 		bow.reverse()
 		if thrown >= 1.0:
 			ends[1].append_array(bow + PackedVector3Array([a]))

@@ -443,6 +443,11 @@ func _pair_too() -> void:
 	pass
 
 
+## `v`: a point of a horse or its blanket at rest, `w`: where it is now
+func _flank(_bones: Skeleton3D, _what: String, _v: Vector3, _w: Vector3) -> void:
+	pass
+
+
 ## what of mine rolls there, and how much room each takes on the ground: name, where, from above
 func _rolls() -> Array:
 	return [["cart", t.cart.global_transform, Rect2(-OpenCart.HALF.x - 0.35, -OpenCart.HALF.y - 0.05, OpenCart.HALF.x * 2.0 + 0.9, OpenCart.HALF.y * 2.0 + 0.1)], ["horse", t.horse.global_transform, Rect2(-0.32, -1.15, 0.64, 2.3)]]
@@ -490,7 +495,7 @@ func touch() -> void:
 		for i in 2:
 			var tip := shafts.global_transform * (OpenCart.TIP * Vector3(1, 1, 1 if i else -1))
 			var ring := h.on_collar(Harness.RING * Vector3(1 if i else -1, 1, 1))
-			var far := tip.distance_to(ring)
+			var far := tip.distance_to(ring) if _horses().size() == 1 else 0.0      # two have no loops: see _pair_too
 			if far > tie[0]:
 				tie = [far, t.s]
 			var gap := h.points()[i][Harness.HEAD + Harness.BACK].distance_to(t.rein_end(1.0 if i else -1.0))
@@ -519,7 +524,8 @@ func touch() -> void:
 					if much > 0.0:
 						w += bones[sk[2][q * per + b]] * v * much
 				var l := out * w
-				var room := 0.36 - 0.034 - absf(l.z) if sk[4] == t.horse.bones.bones else -l.z - 0.36 - 0.034      # the first one goes between them, the second one beside
+				var room := 0.36 - 0.034 - absf(l.z) if _horses().size() == 1 else absf(l.z) - OpenCart.JOINED - 0.034      # one goes between them, two beside the pole
+				_flank(sk[4], m.name, v, w)
 				if absf(l.y) < 0.06 and room < side[0]:
 					side = [room, t.s, m.name, v, l]
 				for r: PackedVector3Array in h.points():

@@ -1,5 +1,5 @@
 extends "res://tests/travel.gd"
-## The same with two carts: the open one in front, the food cart hooked on behind it, and the second horse beside the first.
+## The same with two carts: the open one in front, the food cart hooked on behind it, and the two horses left and right of the pole.
 ##   godot --headless --fixed-fps 60 res://tests/train.tscn -- film whole journey       by hand from the camp to the meadow, and says what is wrong
 ##   ... -- film far journey          rides the whole way and measures how near the two carts come to each other and to what stands beside the road
 
@@ -31,16 +31,22 @@ func _both_packed(far: float) -> void:
 	_packed(far)
 	kc.high = 0.0
 	tr.out = 1.0
-	tr.bar = 1.0
+	tr.pole = 1.0
+	tr.bars.assign([1.0, 1.0])
 	tr.tied = true
 	tr.reins = true
 	tr.strap = true
+	tr.hung = true
+	tr.lift = 1.0
 	if far > Train.WAITS - 0.2:                              # at once, or the first cart is held where it waits for the second
 		tr._make()
 		tr._find_way()
 		tr.u = tr.behind(far)
 		tr.hooked = true
 	tr._stands_here(true)
+	t.harness.jump()
+	if tr.couple:
+		tr.couple.jump()
 	t.v = 0.0
 	await frames(12)
 	if absf(t.s - far) > 0.1:
@@ -66,17 +72,59 @@ func _horses() -> Array[Horse]:
 	return [t.horse, tr.horse()]
 
 
-var _strap := [INF, 0.0]                                    # shortest and longest it had to be, metres
+var _strap := [INF, 0.0]                                    # shortest and longest the way between the two rings was, metres
+var _under := [0.0, 0.0]                                    # and how long the rope is drawn, round the end of the pole
+var _side := [INF]
+var _middle := [0.0, 0.0, 0.0, 0.0]                                   # how far the middle of all horses is from the middle of the cart's pole
 
 func _pair_too() -> void:
-	var far := tr.traces.ring_of_first().distance_to(tr.traces.ring_of_second())
+	var far := tr.couple.ring(0).distance_to(tr.couple.ring(1))
 	_strap = [minf(_strap[0], far), maxf(_strap[1], far)]
+	var off := absf((tr.couple.shafts().affine_inverse() * ((t.horse.global_position + tr.horse().global_position) * 0.5)).z)
+	_middle[2] += off
+	_middle[3] += 1.0
+	if off > _middle[0]:
+		_middle[0] = off
+		_middle[1] = t.s
+	var p: PackedVector3Array = tr.couple.line
+	var long := 0.0
+	for i in p.size() - 1:
+		long += p[i].distance_to(p[i + 1])
+	if long > _under[0]:
+		_under = [long, t.s, tr.couple.shafts().affine_inverse() * tr.couple.middle()]
 
 
-## -- touch journey : the reins on both horses, the shafts between them, and the rope that ties the two together
+## do the ropes a horse pulls with run through its flanks?
+func _flank(bones: Skeleton3D, what: String, v: Vector3, w: Vector3) -> void:
+	for one in tr.traces:
+		if one.horse().bones.bones != bones:
+			continue
+		var back := one.horse().global_transform.affine_inverse()
+		var q := back * w
+		for p: PackedVector3Array in one.lines:
+			for i in Traces.PIECES:
+				var a := back * p[i]
+				var b := back * p[i + 1]
+				if a.x * q.x < 0.0 or q.z < a.z or q.z > b.z:
+					continue
+				var on := a.lerp(b, (q.z - a.z) / maxf(0.001, b.z - a.z))
+				var room := absf(on.x) - absf(q.x) - 0.011
+				if absf(on.y - q.y) < 0.02 and room < _side[0]:
+					_side = [room, t.s, one.n, what, v]
+
+
+## -- touch journey : the reins on both horses, the pole between them, and the rope that ties the two together
 func touch() -> void:
 	await super()
-	check("the rope between the horses is long enough everywhere", _strap[1] < Traces.STRAP + 0.01 and _strap[0] > 0.3, _strap)
+	check("the rope between the horses is long enough everywhere", _strap[1] < Couple.LONG - 0.10 and _strap[0] > 0.3, _strap)
+	check("the middle of the two horses is always the middle of the cart", _middle[0] < 0.08 and _middle[2] / _middle[3] < 0.02, "at most %.3f m at %.1f m, usually %.3f" % [_middle[0], _middle[1], _middle[2] / _middle[3]])
+	for of in [1, 2, 3]:
+		var sum := 0.0
+		for i in of:
+			sum += Train.side(i, of)
+		check("with %d horses too" % of, absf(sum) < 0.001, sum)
+	check("and never drawn longer than it is", _under[0] < Couple.LONG + 0.03, _under)
+	check("the ropes of the bars lie beside the horses, not in them", _side[0] > -0.004, _side)
 
 
 func _rolls() -> Array:
@@ -108,15 +156,15 @@ func looks() -> void:
 	await frames(5)
 	await shot_(dir + "/two_wedges2.png", Vector3(3.0, 1.0, -1.6), Vector3(1.4, 0.4, 0))
 	await _both_packed(2.6)
-	tr.bar = 0.0
+	tr.bars[1] = 0.0
 	tr.tied = false
 	await frames(40)
 	await shot_(dir + "/two_horses.png", Vector3(-1.4, 2.0, 4.4), Vector3(-5.2, 0.9, 1.6))
 	await shot_(dir + "/two_bar0.png", Vector3(-3.5, 1.7, 0.6), Vector3(-5.0, 1.1, 1.7))
-	tr._do_draw(1, 0.5)
+	tr._do_draw(1, 1, 0.5)
 	await frames(12)
 	await shot_(dir + "/two_bar1.png", Vector3(-3.5, 1.7, 0.6), Vector3(-5.0, 1.1, 1.7))
-	tr._do_tie(1, true)
+	tr._do_tie(1, 1, true)
 	await frames(60)
 	await shot_(dir + "/two_bar2.png", Vector3(-3.5, 1.5, -0.6), Vector3(-5.0, 0.8, 0.9))
 
@@ -218,7 +266,7 @@ func at_kc(p: Vector3) -> Vector3:
 
 
 func state() -> Array:
-	return [how(), "high %.2f out %.2f bar %.2f tied %s hooked %s u %.2f s %.2f second %s pulls %s" % [kc.high, tr.out, tr.bar, tr.tied, tr.hooked, tr.u, t.s, tr.second_ready(), tr.pulls]]
+	return [how(), "high %.2f out %.2f pole %.2f bars %s tied %s hung %s hooked %s u %.2f s %.2f second %s pulls %s" % [kc.high, tr.out, tr.pole, tr.bars, tr.tied, tr.hung, tr.hooked, tr.u, t.s, tr.second_ready(), tr.pulls]]
 
 
 func wait_until(ok: Callable, most: float) -> float:
@@ -303,48 +351,76 @@ func wedges_() -> void:
 	check("both wedges are %s" % ("hung up" if goes else "under the wheels"), tr.out == (1.0 if goes else 0.0), state())
 
 
-func second_horse() -> void:
-	print("   %.1f s until it stands there" % await wait_until(tr.second_ready, 40.0))
-	check("the second horse stands beside the first", tr.second_ready(), state())
-	var g := tr.traces.grip(0.0)
-	var me := tr.traces.bar_at(0.0).origin - tr.horse().global_basis.x * 0.95
-	await to_(me.x, me.z, g)
-	await click(tr.traces.grip(0.0), 0.5, 6.0)
-	check("its bar is in the chain", tr.tied, state())
-	var side := t.harness.coil(1) - tr.horse().global_basis.x * 0.95
-	await to_(side.x, side.z, t.harness.coil(1))
-	await click(t.harness.coil(1), 0.6)
-	check("its rein lies on the bench too", tr.reins, how())
+## all that belongs to the two horses, alone and by hand
+func the_pair() -> void:
+	await the_pole()
+	for n in [1, 0]:
+		await one_bar(n)
+	for n in [0, 1]:
+		await one_rein(n)
 	check("one can't drive yet", not t.ready_to_go(), state())
+	await the_rope()
+
+
+func on_shaft(x: float, side: float) -> Vector3:
+	return (t.cart.get_node("Shafts/Shaft_r" if side > 0.0 else "Shafts/Shaft_l") as Node3D).global_transform * Vector3(x, 0.05, 0)
+
+
+func the_pole() -> void:
+	var me := t._pose * Vector3(OpenCart.HALF.x + 3.9, 0, 0.25)
+	await to_(me.x, me.z, on_shaft(2.9, 0.0), [flat_(t._pose * Vector3(OpenCart.HALF.x + 2.2, 0, -1.5)), flat_(t._pose * Vector3(OpenCart.HALF.x + 3.7, 0, -1.1))])
+	print("   %.1f s until both stand there" % await wait_until(func() -> bool: return tr._here and t.harnessed(), 40.0))
+	check("the two wait before the cart", tr._here and t.harnessed() and tr._gap == Train.AHEAD and t._gap == Train.AHEAD, [tr._gap, t._gap])
+	await click(on_shaft(2.8, 1.0), 0.6)
+	check("the shafts are one pole", tr.pole >= 1.0, state())
+	await secs(0.3)
+	check("nobody steps on me", tr._gap == Train.AHEAD and t._gap == Train.AHEAD, [tr._gap, t._gap])
+
+
+func one_bar(n: int) -> void:
+	var one := tr.traces[n]
+	var out := one.outer()
+	if tr._gap > 0.0:                                        # out of their way, round the end of the pole
+		await to_((t._pose * Vector3(4.6, 0, 2.1 * out)).x, (t._pose * Vector3(4.6, 0, 2.1 * out)).z, tr.horse_of(n).position + Vector3.UP, [flat_(t._pose * Vector3(OpenCart.HALF.x + 3.7, 0, 1.2 * out))])
+		print("   %.1f s until both stand beside the pole" % await wait_until(func() -> bool: return tr.second_ready() and t.ready_for_it(), 30.0))
+	check("they stand left and right of it", tr.second_ready() and t.ready_for_it() and tr._gap == 0.0, state())
+	var me := one.bar_at(0.0).origin + tr.horse_of(n).global_basis.x * out * 0.95
+	await to_(me.x, me.z, one.grip(0.0))
+	await click(one.grip(0.0), 0.5, 6.0)
+	check("the bar of horse %d is at the cart" % n, tr.fast(n), state())
+
+
+func one_rein(n: int) -> void:
+	var out := tr.traces[n].outer()
+	var side := t.harness.coil(n) + tr.horse_of(n).global_basis.x * out * 0.95
+	var round_ := []
+	if from_cart(c.head).z * out < 0.0:                      # it is the other side: round their heads
+		for z: float in [-1.6, 1.6]:
+			round_.append(flat_(t._pose * Vector3(6.6, 0, z * out)))
+	await to_(side.x, side.z, t.harness.coil(n), round_)
+	await click(t.harness.coil(n), 0.6)
+	check("the rein of horse %d lies on the bench" % n, tr.reins if n else t.reins, how())
+
+
+func the_rope() -> void:
 	var fwd := -tr.horse().global_basis.z
-	var mid := (tr.traces.ring_of_first() + tr.traces.ring_of_second()) * 0.5
-	me = mid + fwd * 1.35
-	await to_(me.x, me.z, mid, [flat_(mid + fwd * 1.5 - tr.horse().global_basis.x * 1.35)])
-	await click(tr.traces.strap_end().lerp(tr.traces.ring_of_second(), 0.4), 0.6)
-	check("the two horses are tied together", tr.strap and tr.traces.strapped >= 1.0, state())
-
-
-func first_horse() -> void:
-	var sh := (t.cart.get_node("Shafts") as Node3D).global_transform
-	var me := sh * Vector3(2.4, 0, -1.45)
-	await to_(me.x, me.z, sh * Vector3(2.5, 0.4, -0.36))
-	print("   %.1f s until it stands there" % await wait_until(t.ready_for_it, 40.0))
-	check("the first horse stands before the shafts", t.ready_for_it(), state())
-	await click((t.cart.get_node("Shafts") as Node3D).global_transform * Vector3(2.5, 0, -0.36), 0.6)
-	check("it is in its harness", t.hitched and t.harness.done > 0.9, how())
-	await secs(0.2)
-	await click(t.harness.coil(), 0.5)
-	check("the reins lie on the bench", t.reins, how())
+	var mid := tr.couple.middle()
+	var side := signf(from_cart(c.head).z)
+	var me := mid + fwd * 1.35
+	await to_(me.x, me.z, mid, [flat_(mid + fwd * 1.5 + tr.horse().global_basis.x * side * 1.35)])
+	await click(tr.couple.end(), 0.6, 8.0)
+	check("the two horses are tied together", tr.strap and tr.couple.tied >= 1.0, state())
+	check("the pole hangs between them", tr.hung and t.harness.done > 0.5, state())
 
 
 func up_and_off() -> void:
 	var at := from_cart(c.head)
 	var front := at.x > 4.2                                  # from before the horses' heads: round the first one
-	var side := 1.0 if front else signf(at.z)
+	var side := 1.0 if front else signf(at.z)                # one gets up behind the horse, before the wheel
 	var me := t._pose * Vector3(2.62 if side > 0.0 else 2.1, 0, 1.45 * side)
 	var round_ := []
 	if front:
-		round_ = [flat_(t._pose * Vector3(at.x, 0, 1.45))]
+		round_ = [flat_(t._pose * Vector3(at.x, 0, 1.65)), flat_(t._pose * Vector3(4.0, 0, 1.65))]
 	elif at.x < 0.0:
 		round_ = [flat_(t._pose * Vector3(-2.4, 0, 1.75 * side)), flat_(t._pose * Vector3(1.4, 0, 1.75 * side))]
 	await to_(me.x, me.z, t.seat_at(0).origin, round_)
@@ -413,8 +489,7 @@ func whole() -> void:
 	await roof_(false)
 	await wedges_()
 	print("== food cart ready ", time.call(), " ", state())
-	await first_horse()
-	await second_horse()
+	await the_pair()
 	print("== horses ", time.call(), " ", state())
 	await up_and_off()
 	print("   %.1f s" % await wait_until(func() -> bool: return t.s > Train.WAITS - 0.1 and t.v < 0.01, 25.0))
@@ -556,11 +631,10 @@ func far() -> void:
 	while t.place == "camp" and n < 60 * 130:
 		n += 1
 		await get_tree().process_frame
-		var tip := (t.cart.get_node("Shafts") as Node3D).global_transform * OpenCart.TIP
-		var tie := tip.distance_to(t.harness.on_collar(Harness.RING))
+		var tie := tr.couple.pole_end().distance_to(tr.couple.middle())      # and how far the rope has to reach
 		if tie > strain[0]:
 			strain = [tie, t.s]
-		var links := tr.traces.chain_end().distance_to(tr.traces.hook())
+		var links := tr.traces[1].on_collar(Harness.RING).distance_to(tr.traces[1].grip(-0.285))
 		if links < chain[0]:
 			chain = [links, t.s]
 		if links > chain_most[0]:
@@ -600,7 +674,7 @@ func far() -> void:
 							says.call(h[0], absf(q.x) - 0.33, _path(o), p)
 	for key: String in least:
 		check(key, least[key][0] > 0.02, least[key])
-	print("   collar to shaft at most %s, chain of the second one %s to %s, the two carts turn %s" % [strain, chain, chain_most, bends])
+	print("   collar to pole at most %s, rope of the left one %s to %s, the two carts turn %s" % [strain, chain, chain_most, bends])
 	check("we are there", t.place == "meadow", t.s)
 	print("FAR %d wrong" % bad)
 
@@ -717,10 +791,9 @@ func f_horses() -> void:
 	await _loaded()
 	_low()
 	await put(-3.6, 1.5, Vector2(-5.8, 3.5), -0.1)
-	await wait_until(t.ready_for_it, 60.0)
+	await wait_until(func() -> bool: return tr._here and t._calls == 1 and not t.harnessed() and t.horse.position.z > 3.0, 60.0)      # the last steps of the first one
 	roll(true)
-	await first_horse()
-	await second_horse()
+	await the_pair()
 	await up_and_off()
 	await secs(2.5)
 	roll(false)
@@ -731,8 +804,7 @@ func horses() -> void:
 	await _loaded()
 	_low()
 	await put(-3.6, 1.5, Vector2(-5.8, 3.5), -0.1)
-	await first_horse()
-	await second_horse()
+	await the_pair()
 	check("one can drive now", t.ready_to_go(), state())
 
 
@@ -742,6 +814,8 @@ func f_reins() -> void:
 	await _both_packed(2.6)
 	tr.reins = false
 	tr.strap = false
+	tr.hung = false
+	tr.lift = 0.0
 	t.harness.jump()
 	var side := t.harness.coil(1) - tr.horse().global_basis.x * 0.95
 	await put(side.x - 0.4, side.z + 0.8, Vector2(tr.horse().position.x, tr.horse().position.z), -0.1)
@@ -889,3 +963,31 @@ func bundles() -> void:
 			var w := q.transform * Vector3(c_.x, 0, c_.y)
 			ground.append(snappedf(Clearing.high(Vector2(w.x, w.z)), 0.01))
 		print("BUNDLES %s at %s: %s, %.2f m from the lane's middle, ground %s" % [off, p, hits, near, ground])
+
+
+## -- film undo journey : it is all taken off again, by hand, and both horses go home
+func undo() -> void:
+	await _loaded()
+	_low()
+	await put(-3.6, 1.5, Vector2(-5.8, 3.5), -0.1)
+	await the_pair()
+	t.poles.lay("")                                          # something isn't on the cart any more: now it can be undone
+	await frames(4)
+	for n in [0, 1]:
+		var one := tr.traces[n]
+		var out := one.outer()
+		var me := one.bar_at(1.0).origin + tr.horse_of(n).global_basis.x * out * 0.95
+		var round_ := [flat_(t._pose * Vector3(6.6, 0, 1.6 * out)), flat_(t._pose * Vector3(4.4, 0, 1.6 * out))]
+		if n == 1:
+			round_ = [flat_(t._pose * Vector3(4.4, 0, 1.6)), flat_(t._pose * Vector3(6.6, 0, 1.6)), flat_(t._pose * Vector3(6.6, 0, -1.6)), flat_(t._pose * Vector3(4.4, 0, -1.6))]
+		await to_(me.x, me.z, one.grip(0.0), round_)
+		await click(one.grip(0.0), 0.5, 6.0)
+		check("the bar of horse %d is off the cart" % n, not tr.fast(n), state())
+	check("they are not tied together any more", not tr.strap and not tr.hung and not t.reins and not tr.reins, state())
+	t.pot.hang("chain")
+	t.wedge.lay("wheel")
+	print("   %.1f s until both are home" % await wait_until(func() -> bool: return not tr._here and not t.harnessed() and tr._calls == 0 and t._calls == 0, 60.0))
+	check("both are home", t.horse.position.distance_to(Places.at("horse").origin) < 0.2 and tr.horse().position.distance_to(Train.STALL) < 0.2, [t.horse.position, tr.horse().position])
+	await secs(1.0)
+	check("the pole lies on the ground", t.harness.up == 0.0 and tr.lift == 0.0, [t.harness.up, tr.lift])
+	print("UNDO %d wrong" % bad)
