@@ -594,17 +594,7 @@ func _find() -> Dictionary:
 			var beside: bool = big != null and o is Item and (o.card.has("tray") or o.card.has("two")) and o.inside != big and not (big.card.has("tray") and Heap.lies_on(o, big))      # a board next to the tray you point at is as big as that: you mean the tray
 			if o is Item and not beside and not (big and big.is_vessel() and i.point.y < cook.kitchen.rim_of(big)):
 				return {collider = o, position = i.point, normal = i.normal}
-	if big == null and hit and Journey.on:
-		var one := _journey_piece(hit.position)
-		if one:
-			return {collider = one, position = hit.position, normal = Vector3.UP}
 	return hit
-
-
-## a stone, stick or handful of leaves for the first fire that lies right there
-func _journey_piece(p: Vector3) -> FirePiece:
-	var fire := (cook.kitchen.get_node("Journey") as Journey).fire
-	return fire.beside(p) if fire else null
 
 
 func _near(p: Vector3) -> bool:
@@ -754,8 +744,6 @@ func _see() -> void:
 			it = _hit.collider.gives(_hit.position)
 		if (it == null or not _could_take(it)) and not back:
 			it = _find_small()
-			if it == null and held is FirePiece:                 # one more stick for the other hand: they are thin, and lie close together
-				it = _journey_piece(p)
 		if it and it.card.has("bulk"):
 			var full := cook.kitchen.vessel_at(it.global_position, it)
 			it = full if full else it
@@ -901,7 +889,7 @@ func _see_far(held: Item) -> void:
 
 ## does a mere click toss it?
 func _flies(held: Item) -> bool:
-	return held.cargo.is_empty() and not held.card.has("two") and not cook.kitchen.ask("pours", held) \
+	return held.cargo.is_empty() and not held.card.has("two") and not held is FireLoad and not cook.kitchen.ask("pours", held) \
 			and (held is Food or not held.card.grips.any(func(g: Dictionary) -> bool: return g.has("bar")))
 
 
@@ -1562,6 +1550,8 @@ func _in_hand(dt: float, h: Hand) -> Transform3D:
 	if it is RoofPart and it.hoop():                          # taller than you are
 		var on_way: Transform3D = it.carried(cook, hand(), dt if h == hand() else 0.0)
 		return it.off_eyes(cook, on_way, _clear_of(dt, h, on_way))
+	if it is FireLoad:                                        # a stack of stones, or an armful of wood: always upright
+		return _clear_of(dt, h, it.carried(cook, h.side))
 	var k := _rests[h.number]
 	var v := cook.facing() * Basis(Vector3.RIGHT, cook.pitch * 0.72)
 	var w := it.wide()
@@ -1582,9 +1572,6 @@ func _in_hand(dt: float, h: Hand) -> Transform3D:
 		spot.x -= 0.09
 	spot.x *= h.side
 	var p := cook.head + v * spot
-	if it is FirePiece and it.card.has("two"):               # you stoop for it, and then the ground is close: it goes further out before you, not up into your face
-		var down := clampf(cook.head.y - p.y, 0.0, maxf(0.10, cook.head.y - 0.20))
-		p = cook.head + cook.facing() * Vector3(0, 0, -sqrt(maxf(0.05, spot.length_squared() - down * down))) + Vector3.DOWN * down
 	if it.card.has("left"):
 		p = tray.pose().origin
 	var b := _turned(p, false, h)
@@ -2427,6 +2414,10 @@ func _find_place(anywhere := false) -> void:
 		return
 	_place_for = _spot
 	var it := hand().held
+	if it is FireLoad:                                        # upright on the ground, whatever is left of it
+		_place = it.stands(cook, _spot)
+		_place_ok = true
+		return
 	if tray.gets(it):
 		_place_for = Vector3.INF                               # that one moves about with you
 		_bed = tray.seat_for(it, _spot)

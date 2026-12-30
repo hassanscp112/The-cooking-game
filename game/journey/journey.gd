@@ -387,37 +387,60 @@ func _in_pot(it: Item) -> Transform3D:
 	return pot.global_transform * pot.leaning(it, Vector3(1, 0, 0.8).normalized())
 
 
-## A piece goes from the hand into a gap. Two may want the same one at once, so here the host says who has it; until then it stays in the hand
-func lay(id: int, slot: int) -> void:
+## A piece goes into a gap of the first fire. Two may want the same one at once, so here the host says who has it
+func lay(piece: int, slot: int) -> void:
 	if kitchen.linked() and not kitchen.host():
-		_please.rpc_id(1, id, slot)
+		_please.rpc_id(1, piece, slot)
 	else:
-		_grant(id, slot)
+		_grant(piece, slot)
 
 
 @rpc("any_peer", "reliable")
-func _please(id: int, slot: int) -> void:
+func _please(piece: int, slot: int) -> void:
 	if kitchen.host() and kitchen.cooks.has(multiplayer.get_remote_sender_id()):
-		_grant(id, slot)
+		_grant(piece, slot)
 
 
-func _grant(id: int, slot: int) -> void:
-	var it := kitchen.thing(id) as FirePiece
-	if on and it and slot >= 0 and slot < CampFire.slots() and fire.filled[slot] == 0 and CampFire.slot_kind(slot) == it.what() and fire.may(it.what()):
-		act("lay", [id, slot])
+func _grant(piece: int, slot: int) -> void:
+	if on and piece >= 0 and piece < CampFire.slots() and slot >= 0 and slot < CampFire.slots() and fire.filled[slot] == 0 and not fire.filled.has(piece + 1) \
+			and CampFire.slot_kind(slot) == CampFire.slot_kind(piece) and (CampFire.slot_kind(slot) in ["stone", "leaf"] or fire.missing("leaf") == 0):
+		act("lay", [piece, slot])
 
 
-func _may_lay(who: int, _id: int, _slot: int) -> bool:
+func _may_lay(who: int, _piece: int, _slot: int) -> bool:
 	return who == 1
 
 
-func _do_lay(_who: int, id: int, slot: int) -> void:
-	kitchen.remove_item(id)
-	fire.lay(slot, id - FirePiece.FIRST)
+func _do_lay(_who: int, piece: int, slot: int) -> void:
+	fire.lay(slot, piece)
+	var from := kitchen.thing(FireLoad.FIRST + FireLoad.of(piece)) as FireLoad
+	if from and FireLoad.OF[from.number()].all(func(i: int) -> bool: return fire.filled.has(i + 1)):      # nothing left of it
+		kitchen.remove_item(from.id)
+
+
+## somebody's hand brings a piece of wood from their arm into the fire, so that everybody sees it
+func _may_pass(who: int, piece: int, slot: int, hand: int) -> bool:
+	return piece < 0 or piece < CampFire.slots() and slot >= 0 and slot < CampFire.slots() and hand in [0, 1] and kitchen.cooks.has(who)
+
+
+func _do_pass(who: int, piece: int, slot: int, hand: int) -> void:
+	fire.pass_on(who, piece, slot, hand)
+
+
+func _may_flints(who: int, yes: bool) -> bool:
+	return fire.striker == 0 and fire.can_strike() if yes else fire.striker == who
+
+
+func _do_flints(who: int, yes: bool) -> void:
+	fire.striker = who if yes else 0
 
 
 func _do_strike(_who: int, much: float, at: Vector3) -> void:
 	fire.strike(clampf(much, 0.0, 1.0), at)
+
+
+static func fire_now() -> CampFire:
+	return _fire if on and is_instance_valid(_fire) else null
 
 
 func _process(dt: float) -> void:
@@ -446,11 +469,11 @@ func _hint(dt: float) -> void:
 	var was := _idle
 	_idle += dt
 	var late := 3.0 if step == 0 else 7.0
-	if was >= late or _idle < late or not kitchen.my_cook() or kitchen.my_cook().hands.any(func(h: Hand) -> bool: return h.held is FirePiece and h.held.what() != "flint"):
+	if was >= late or _idle < late or not kitchen.my_cook() or kitchen.my_cook().hands.any(func(h: Hand) -> bool: return h.held is FireLoad) or fire.striker:
 		return
 	var main := kitchen.get_parent()
 	if step < 9 and "hud" in main:
-		main.hud.toast(["The camp is cold. Lay the stones to a ring, one beside the other.", "Now the dry leaves, into the middle.", "Sticks and wood lean on the leaves.", "A flint in each hand, and strike them over the leaves.", "The poles are still on the ground."][step], 6.0)
+		main.hud.toast(["The camp is cold. Bring the stones to the ring.", "Now the wood and the dry leaves.", "Now the wood and the dry leaves.", "Now it only needs a spark.", "The poles are still on the ground."][step], 6.0)
 
 
 ## what is still to be done until the camp stands, and until the new kitchen is open: the row at the top, see ui/steps.gd. The travel part adds poles and pot

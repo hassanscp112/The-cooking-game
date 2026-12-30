@@ -290,17 +290,18 @@ func _do(c: String) -> void:
 				var q: Pantry = main.kitchen.get_node("Pantry")
 				var ev: Evening = main.kitchen.get_node("Evening")
 				print("JOURNEY ", w[1], " ", JSON.stringify({on = Journey.on, ground = j.ground, fire = j.fire.pack() if j.fire else {}, warm = Journey.warm(), wood = j.fire._hearth().wood.size() if j.fire else 0, up = j.fire.up if j.fire else false,
-					loose = j.fire.pieces().map(func(it: Item) -> int: return it.id) if j.fire else [], roof = j.roof, stands = Array(j.stands), pulled = snappedf(j.pulled, 0.01), hung = j.hung,
+					loose = j.fire.loads().map(func(it: FireLoad) -> Array: return it.pieces()) if j.fire else [], roof = j.roof, stands = Array(j.stands), pulled = snappedf(j.pulled, 0.01), hung = j.hung,
 					parts = j.parts().map(func(it: Item) -> Array: return [it.id, it.global_position.snappedf(0.1)]) if j.cart else [], room = j.room() if j.cart else 0,
 					rain = snappedf(JourneyRain.now, 0.1), coins = ev.coins, slots = ev.gifts.slots.slice(0, 2).map(func(g: Dictionary) -> Array: return [g.get("id", ""), g.get("paid", 0)]), owned = ev.gifts.owned,
 					crates = q.crates.map(func(c: Pantry.Crate) -> Array: return [c.kind, c.position.snappedf(0.01)]), pot = main.kitchen.of("cauldron")[0].global_position.snappedf(0.1), ladle = main.kitchen.thing(5).home.origin.snappedf(0.1)}))
 		"gather":                                           # gather N: lays so many pieces into the first fire, one after the other, whatever is still wanted
 			var j := main.kitchen.get_node("Journey") as Journey
 			for i in int(w[1]):
-				var one := j.fire.near(j.fire.global_position, 20.0)
-				if one == null:
+				var left := range(CampFire.slots()).filter(func(n: int) -> bool: return not j.fire.has(n) and j.fire.may(CampFire.slot_kind(n)))
+				if left.is_empty():
 					break
-				j.lay(one.id, j.fire.gap(one.what(), one.global_position, main.kitchen.my_cook().place))
+				var one: int = left[0]
+				j.lay(one, j.fire.gap(CampFire.slot_kind(one), main.kitchen.my_cook().place))
 				await get_tree().create_timer(0.05).timeout
 		"tripod":                                           # tripod: poles and pot over the first fire, as if by hand
 			var tr := main.kitchen.get_node("Travel") as Travel

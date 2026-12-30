@@ -137,7 +137,7 @@ var _ready := Vector2.ZERO
 
 # ------------------------------------------------------------ where it lies
 
-## it stays where it was put or fell, see FirePiece.stays()
+## it stays where it was put or fell, see FireLoad.stays()
 func stays() -> float:
 	var s := super()
 	return s if s < 3.0 else INF
