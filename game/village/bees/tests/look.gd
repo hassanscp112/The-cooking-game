@@ -37,8 +37,16 @@ func _ready() -> void:
 			"swap":
 				_swap(w[1])
 			"bees":                                          # what lives and moves there; seconds that have gone by
-				for b: Node in place.find_children("*", "BeeHouse", true, false):
-					b.call("stand_in", w.slice(1))
+				_v().own.bees.stand_in()
+			"people":                                        # x z of the world, two by two
+				Night.people.clear()
+				for i in range(1, w.size(), 2):
+					var q := Vector2(float(w[i]), float(w[i + 1]))
+					Night.people.append(Vector4(q.x, VillageLand.high(q), q.y, 1.6))
+			"door":                                          # how far it stands open
+				for d: Array in _v().doors._all:
+					if String(d[0].name).begins_with("bees"):
+						d[0].basis = d[1] * Basis(Vector3.UP, float(w[1]))
 			"hide":
 				for n: Node3D in place.find_children(w[1], "", true, false):
 					n.visible = false
@@ -64,8 +72,12 @@ func _ready() -> void:
 	get_tree().quit()
 
 
+func _v() -> Village:
+	return place.find_children("*", "Village", true, false)[0]
+
+
 func _swap(file: String) -> void:
-	var v: Village = place.find_children("*", "Village", true, false)[0]
+	var v := _v()
 	v.set_process(false)
 	for n: Node3D in v.find_children("House_bees*", "", true, false):
 		n.free()
@@ -82,20 +94,8 @@ func _swap(file: String) -> void:
 		one.material_override = v._green if String(n.name).begins_with("Plants") else v._paint
 		one.layers = 2
 		v.add_child(one)
-	var leaf: Mesh
-	for n: Node in root.find_children("Door*", "MeshInstance3D", true, false):
-		leaf = n.mesh
 	root.free()
-	for n: Node in v.find_children("Door*", "MeshInstance3D", false, false):
-		n.free()
-	for b: Node in place.find_children("*", "BeeHouse", true, false):
-		b.free()
-	var one := BeeHouse.make(leaf, v._paint)
-	for h: Dictionary in VillageLand.info().houses:
-		if h.name == "bees":
-			one.transform = VillageLand.house(h)
-	v.add_child(one)
-	one.lit(place.night)
+	v.doors.set_process(false)
 
 
 func _no_haze() -> void:

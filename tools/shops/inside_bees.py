@@ -12,13 +12,13 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, '..', 'art'), os.path.join(HERE, '..', 'art', 'place'), os.path.join(HERE, '..', 'art', 'village')]
-if 'plan' not in sys.modules:                                 # the whole land takes long to work out, and only the measures of this house are needed
-    import kit
-    sys.modules['plan'] = types.SimpleNamespace(curve=kit.curve, HOUSES={h['name']: h for h in json.load(open(os.path.join(HERE, '..', 'art', 'village', 'layout.json')))['houses']})
-import house_bees as out
 from hand import SOFT, TAU, UP, Bag, place, step, unit, v3
 from light import Door, Lamp
 from parts import bundle, lantern, stones
+if 'plan' not in sys.modules:                                 # the whole land takes long to work out, and only the measures of this house are needed
+    import kit
+    sys.modules['plan'] = types.SimpleNamespace(curve=kit.curve, HOUSES={'bees': json.load(open(os.path.join(HERE, '..', 'art', 'village', 'house_bees.json')))})
+import house_bees as out
 
 IN, DOOR = out.IN, out.DOOR
 HONEY = ('honey', 'capped', 'empty', 'syrup', 'wax')           # pages of game/village/bees/comb.png, for the bags of `combs`
@@ -81,7 +81,7 @@ def room():
 # ------------------------------------------------------------ what holds it all
 def walls(b):
     rows = np.array([-.06, .08, .52, .98, 1.44, 1.90, 2.36, 2.72])
-    out.wall(Skin(b, 'plaster'), IN, rows, .08, -1., bulge=.03, seed=5)
+    out.wall(Skin(b, 'plaster'), IN, rows, .08, -1., bulge=.03, seed=5, over=.38)
     dirt = lambda p, f, t: (.85 * step(.34, .02, p[:, 1] + .10 * SOFT(p, .5) + .05 * SOFT(p, .14)), .75 * step(2.0, 3.0, p[:, 1] + .5 * SOFT(p, .7)))
     b.soil(dirt, 'mud', 'coal')                                 # trodden low, smoked high
     for a0, a1, what in out.pieces():
@@ -117,7 +117,7 @@ def dome(b):
     """the roof from inside: one rope above the other, darker the higher one looks"""
     n = 34
     a = np.linspace(0, TAU, n + 1)
-    t0 = out._t_at(IN + .32)
+    t0 = out._t_at(IN + .30)
     k = 15
     lift = lambda t: -out.THICK * .80 - .05 * step(t0, t0 + .1, t)
     top = .965
@@ -140,10 +140,10 @@ def dome(b):
     m = out.bell(np.linspace(0, TAU, 9)[:-1], top, lift(top)).mean(0)
     e = out.bell(np.linspace(0, TAU, n + 1), top, lift(top))
     b.tris(np.stack([np.repeat(m[None], n, 0) - UP * .05, e[:-1], e[1:]], 1), np.stack([np.repeat(m[None, [0, 2]], n, 0), e[:-1][:, [0, 2]], e[1:][:, [0, 2]]], 1), 'coal')
-    b.soil(lambda p, f, t: (None, np.where(p[:, 1] > 2.9, .85 * step(3.6, 6.4, p[:, 1] + .6 * SOFT(p, .8)) + .8 * step(1.3, .5, np.hypot(p[:, 0] - 1.65, p[:, 2] + 2.05)), 0)), None, 'coal')
+    b.soil(lambda p, f, t: (None, np.where(p[:, 1] > 2.9, .70 * step(4.6, 6.6, p[:, 1] + .6 * SOFT(p, .8)) + .7 * step(1.1, .4, np.hypot(p[:, 0] - 1.65, p[:, 2] + 2.05)), 0)), None, 'coal')
     # one beam, for everything that wants to hang
     y, z = 2.74, 1.30
-    x = math.sqrt((IN + .1) ** 2 - z * z)
+    x = math.sqrt((IN + .28) ** 2 - z * z)
     b.plank((-x, y, z), (x, y + .05, z + .05), .19, .21, UP, 'dark', 6, .035, .05, wob=.14)
     b.mark('beam', (0, y - .1, z))
 
@@ -249,7 +249,7 @@ def curved(b, a0, a1, r0, r1, y, thick, tile='wood', n=9):
         b.quads(e[None], np.array([[[0, 0], [.2, 0], [.2, .04], [0, .04]]]), 'end', 0, flip=nrm @ (np.array([-math.sin(a_), 0, math.cos(a_)]) * s) < 0)
 
 
-JARS = []                                                       # what glows: (place, radius, how dark the honey is) for make_bees
+JARS = []                                                       # jars of honey: (place, radius, height, how old it is)
 
 
 def shelves(b, r):
@@ -275,7 +275,7 @@ def shelves(b, r):
                 a += .05
     at = v3(math.cos(4.70) * 3.50, 1.06, math.sin(4.70) * 3.50)
     candle(b, at, .035, .11)
-    b.lamps.append(Lamp(at + UP * .16 + v3(0, 0, .06), .16, .03))
+    b.lamps.append(Lamp(at + UP * .16 + v3(0, 0, .06), .085, .03))
     M = there(4.71, 3.54)
     b.stop(M[:3, 3] + UP * 1.0, (1.02, .98, .20))
     # below them the big stone jars, too heavy to lift
@@ -287,8 +287,7 @@ def glass(b, at, R, h, r):
     """a jar of honey with a cloth tied over it"""
     n = 9
     at = np.asarray(at, float)
-    b.lathe([(.86 * R, .0), (R, .02), (R, h * .74), (.80 * R, h * .88)], n, at, 'horn', .01)
-    JARS.append((at + UP * h * .45, R * 1.02, h * .47, float(np.clip(r.beta(1.6, 1.8), .05, 1))))
+    JARS.append((at, R, h, float(np.clip(r.beta(1.2, 1.3), .0, 1))))
     c = ('linen', 'sack', 'indigo', 'wool')[int(r.integers(4))]
     b.lathe([(1.02 * R, h * .80), (.98 * R, h * .86), (.78 * R, h * .89), (.80 * R, h * .97), (.5 * R, h * 1.02), (.001, h * 1.03)], n, at, c, .05)
     b.lathe([(.80 * R, h * .865), (.86 * R, h * .885), (.80 * R, h * .905)], n, at, 'rope', .01)
@@ -390,7 +389,7 @@ def bench(b, r):
     b.stop(M[:3, 3] + UP * .43, (.95, .43, .36), turn)
     f = M[:3, :3] @ v3(.62, .87, -.20) + M[:3, 3]
     candle(b, f, .030, .15)
-    b.lamps.append(Lamp(f + UP * .20 + M[:3, 2] * .05, .20, .03))
+    b.lamps.append(Lamp(f + UP * .20 + M[:3, 2] * .05, .12, .03))
     # a stool, and sheaves of straw against the wall
     k = M[:3, :3] @ v3(-.12, 0, .62) + M[:3, 3]
     stool(b, k)
@@ -425,10 +424,10 @@ def table(b, r):
     b.bowl(at + v3(-.16, y, .10), .10, .06, 'wood')
     b.bowl(at + v3(.12, y, -.17), .085, .055, 'clay')
     glass(b, at + v3(.17, y, .12), .070, .15, r)
-    JARS[-1] = JARS[-1][:3] + (.35,)
+    JARS[-1] = JARS[-1][:3] + (.25,)
     b.lathe([(.10, .0), (.125, .035), (.115, .07), (.06, .095), (.001, .10)], 11, at + v3(-.13, y, -.15), 'food1', .06)      # a round loaf
     candle(b, at + v3(.02, y, .0), .026, .13)
-    b.lamps.append(Lamp(at + v3(.02, y + .19, .0), .20, .03))
+    b.lamps.append(Lamp(at + v3(.02, y + .19, .0), .12, .03))
     stool(b, at + v3(.36, 0, -.52), .42)
 
 
@@ -453,15 +452,44 @@ def corner(b, r):
     s.lathe([(.12, .0), (.11, .16), (.05, .38), (.028, .46), (.001, .46)], 9, (0, 0, .02), 'straw', .08, None, (1.2, .5))
     s.lathe([(.056, .34), (.062, .37), (.050, .40)], 9, (0, 0, .02), 'rope', .02, None, (1.2, .6))
     b.take(s, N)
-    # hives of last winter, one put over the other
-    M = there(5.52, 3.22)
+    # a chest under the small window, and on it the hives of last winter, one put over the other
+    M = there(4.10, 3.22)
+    s = Bag(46)
+    for k in range(3):
+        s.plank((-.42, .10 + .15 * k, .22), (.42, .10 + .15 * k, .22), .145, .03, (0, 0, 1), 'wood', 2, .006, wob=.08)
+    for x in (-.42, .42):
+        s.plank((x, .24, -.22), (x, .24, .235), .44, .035, (1, 0, 0), 'wood', 1, .006)
+    s.plank((-.47, .485, .0), (.47, .485, .0), .52, .045, UP, 'warm', 3, .012, wob=.06)
+    s.plank((.0, .40, .245), (.0, .53, .245), .07, .014, (0, 0, 1), 'iron')
+    skep(s, (-.17, .51, .0), .20, .27, 6, 11, 8)
+    skep(s, (-.16, .665, .01), .195, .26, 6, 11, 9, lean=(.06, 0))
+    skep(s, (.25, .51, .05), .15, .22, 5, 10, 10)
+    b.take(s, M)
+    b.stop(M[:3, 3] + UP * .26, (.47, .26, .26), math.atan2(M[0, 2], M[2, 2]))
+    # over the sheaves a board with cakes of wax and candles that are done
+    curved(b, .72, 1.12, 3.40, 3.72, 1.62, .045, 'wood', 6)
+    for a in (.80, 1.03):
+        q = v3(math.cos(a), 0, math.sin(a))
+        b.tube([q * 3.72 + UP * 1.46, q * 3.47 + UP * 1.575], [.026, .020], 5, 'dark')
+    for a, q0, h in ((.77, .075, .05), (.77, .070, .04), (.83, .085, .06)):
+        b.lathe([(q0, 0), (q0 * .92, h), (.001, h)], 9, (math.cos(a) * 3.55, 1.62 + (.05 if h == .04 else 0), math.sin(a) * 3.55), 'food3', .03)
+    for k in range(9):
+        a = .90 + .022 * k
+        h = .15 + .05 * r.random()
+        b.lathe([(.015, 0), (.013, h), (.001, h + .01)], 6, (math.cos(a) * (3.52 + .05 * (k % 2)), 1.62, math.sin(a) * (3.52 + .05 * (k % 2))), 'flour', .02)
     # from the beam: herbs, a lantern
     y = 2.66
-    for x, l, tile in ((-2.35, .42, 'leaf'), (-2.08, .36, 'amber'), (1.10, .40, 'leaf'), (2.45, .36, 'moss')):
+    for x, l, tile in ((-2.75, .34, 'moss'), (-2.42, .42, 'leaf'), (-2.12, .36, 'amber'), (.62, .30, 'amber'), (2.45, .40, 'leaf'), (2.78, .34, 'moss')):
         bundle(b, (x, y - .10, 1.32), l, .10, tile, int(abs(x) * 10))
     at = v3(-.98, 2.22, 1.32)
     lantern(b, at, 1.15, .40)
-    b.lamps.append(Lamp(at, .55, .05))
+    b.lamps.append(Lamp(at, .34, .05))
+
+
+def honey(c):
+    """what is in the jars, into the bag of the bees' own tiles"""
+    for at, R, h, old in JARS:
+        c.lathe([(.86 * R, .0), (R, .02), (R, h * .74), (.80 * R, h * .88)], 9, at, 'syrup', .01)
 
 
 # ------------------------------------------------------------ what the bees have made, in tiles of their own
@@ -473,7 +501,7 @@ def combs(b):
     X, Z = v3(math.cos(turn), 0, -math.sin(turn)), v3(math.sin(turn), 0, math.cos(turn))
     low = None
     for i, (o, wide, down) in enumerate(((-.82, .34, 4.15), (-.55, .56, 3.36), (-.28, .74, 2.78), (.0, .82, 2.36), (.27, .70, 2.66), (.54, .58, 3.22), (.80, .32, 4.05))):
-        n, k = 15, 13
+        n, k = (13, 11) if wide > .5 else (9, 6)
         up = 6.12 - .5 * abs(o) ** 2
         f = np.linspace(0, 1, n)                               # from the top down
         t = np.linspace(-1, 1, k)

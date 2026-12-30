@@ -1,6 +1,6 @@
 """The beekeeper's house: a beehive one can live in. Its roof is one straw rope wound round and round and sewn with bramble, as a hive is, and it wears it like a hat:
 over the door the brim is pushed up. Its wall is as thick as an arm is long, it stands on stones two steps above the meadow, and wild bees live in the roof above
-the beekeeper: they fly in and out at a little hole over the door. The room comes from tools/shops/room_bees.py, what moves from game/village/bees/.
+the beekeeper: they fly in and out at a little hole over the door. The room comes from tools/shops/inside_bees.py, what moves from game/village/bees/.
 In the frame of the house: zero on the floor in the middle, +z out of the door. Angles run from +x (0) over +z (the door, a quarter) on."""
 import numpy as np
 
@@ -75,12 +75,12 @@ def under_roof(a, r):
     return bell(a, _t_at(r), -THICK * .8)[..., 1]
 
 
-def wall(s, r, rows=ROWS, more=0., away=1., bulge=.05, c=1., seed=3, dent=.022):
+def wall(s, r, rows=ROWS, more=0., away=1., bulge=.05, c=1., seed=3, dent=.022, over=.10):
     """a skin all round with a hole for the door and each window. away: 1 one looks at it from outside, -1 from inside"""
     g = np.random.default_rng(seed)
     wob = lambda a, y: r + away * (bulge * np.sin(np.pi * np.clip(y / 3., 0, 1)) + dent * (np.sin(3 * a + 2.1 * y + seed) + np.sin(5 * a - 1.7 * y) * .7))
     n = len(rows)
-    up = lambda w, y: np.where(y > 2.3, 2.3 + (y - 2.3) / (rows[-1] - 2.3) * (under_roof(w, r) + .10 - 2.3), y)      # its upper edge follows the roof
+    up = lambda w, y: np.where(y > 2.3, 2.3 + (y - 2.3) / (rows[-1] - 2.3) * (under_roof(w, r) + over - 2.3), y)      # its upper edge follows the roof
     for a, b, what in pieces():
         if what is None:
             k = max(2, int(round((b - a) * r / .55)))
@@ -89,7 +89,7 @@ def wall(s, r, rows=ROWS, more=0., away=1., bulge=.05, c=1., seed=3, dent=.022):
             R = r + (wob(A, Y) - r) * f
             Y = up(A, Y)
             P = np.stack([np.cos(A) * R, Y, np.sin(A) * R], 2)
-            sheet(s, P, out_of(A) * away, uv=np.stack([A * r, -Y], 2) / 2., c=np.tile(shade(c), (k + 1, n, 1)))
+            sheet(s, P, out_of(A) * away, uv=np.stack([A * r, -Y], 2) / 2., c=_bare(P, c))
             continue
         m, sd, o, half = panel(a, b, r)
         q = outline(what, more)
@@ -118,7 +118,13 @@ def wall(s, r, rows=ROWS, more=0., away=1., bulge=.05, c=1., seed=3, dent=.022):
         L = [q, q + (e - q) * .30, q + (e - q) * .64, e]
         P = np.stack([m + x[:, :1] * sd + x[:, 1:] * [0, 1., 0] + o * away * (.0, .012, .016, 0)[i] for i, x in enumerate(L)], 1)
         uv = np.stack([np.stack([(a + b) / 2 * r - x[:, 0] * (b - a) / 2 / np.sin((b - a) / 2), -x[:, 1]], 1) for x in L], 1) / 2.
-        sheet(s, P, o * away, uv=uv, c=np.tile(shade(c), (*P.shape[:2], 1)))
+        sheet(s, P, o * away, uv=uv, c=_bare(P, c))
+
+
+def _bare(P, c):
+    """here and there the plaster has come off and the stones behind it look out"""
+    n = np.sin(P[..., 0] * 1.9 + 1.3) * np.sin(P[..., 1] * 2.6 + P[..., 0] * .7) * np.sin(P[..., 2] * 1.7 + .4) + .5 * np.sin(P[..., 0] * 5.1 + P[..., 1] * 4.3 + P[..., 2] * 3.7)
+    return np.stack([c * (.96 + .05 * n), np.clip(.55 * n - .22 + .25 * step(.6, .0, P[..., 1]), 0, .62), 0 * n, 0 * n], -1)
 
 
 def _spread(q, n):
@@ -223,7 +229,7 @@ def roof(p):
     if not PLAIN[0]:
         for i in range(22):                                        # rafters: they end under the brim
             w = (i + .5) / 22 * TAU
-            e = [under(w, r) - [0, .055, 0] for r in (OUT - .25, 4.4, 4.92)]
+            e = [under(w, r) - [0, .055, 0] for r in (OUT - .08, 4.5, 4.92)]
             tube(p['beam'], e, [.062, .058, .050], 5, 2., lambda q, t, k: np.tile(shade(.62), (len(q), 1)), .10, i, close=True)
     # the end of the rope is tied into a knot on top, and the rest of it hangs over
     t = bell(0., 1.) * 0 + bell(np.linspace(0, TAU, 9)[:-1], 1.).mean(0)
@@ -546,19 +552,20 @@ def hive(p, m, r, h, face, seed, hat=True):
     return q + o * .10
 
 
-def blossom(p, m, high, r, dye, seed, petals=6, heart='beam', droop=.35):
+def blossom(p, m, high, r, dye, seed, petals=6, heart='beam', droop=.35, looks=None, notch=.46):
     """one real flower: a stalk, petals round a heart. It turns a little to the light"""
     g = np.random.default_rng(seed)
     a0 = g.random() * TAU
     bow = np.array([np.cos(a0), 0, np.sin(a0)]) * high * .12
     way = np.array([m - [0, .05, 0], m + bow * .3 + [0, high * .55, 0], m + bow + [0, high, 0]])
-    tube(p['moss:leaf'], way, [.012 + r * .05, .010 + r * .03, .008 + r * .02], 3, 2., lambda q, t, k: np.tile(shade(.8), (len(q), 1)))
+    tube(p['cloth:leaf'], way, [.012 + r * .05, .010 + r * .03, .008 + r * .02], 3, 2., even)
     n = unit(up3(.25 + .5 * g.normal() * .4, 1., .55 + .4 * g.normal() * .4))
-    u = unit(np.cross(n, [0, 0, 1.]))
+    n = n if looks is None else unit(np.asarray(looks) + [0, .25 - .3 * g.random(), 0])
+    u = unit(np.cross(n, [.1, 0, 1.]))
     v = np.cross(n, u)
     k = way[-1] + n * r * .10
     a = np.arange(2 * petals + 1) * np.pi / petals + a0
-    q = np.where(np.arange(2 * petals + 1) % 2, r, r * .46)
+    q = np.where(np.arange(2 * petals + 1) % 2, r, r * notch)
     e = k + np.outer(np.cos(a) * q, u) + np.outer(np.sin(a) * q, v) - np.outer(np.where(np.arange(2 * petals + 1) % 2, droop * r, 0), n)
     c = .86 + .2 * g.random()
     for i in range(2 * petals):
@@ -627,9 +634,9 @@ def yard(p_):
     m = on(-1.9, 5.0)
     a, b = on(-2.75, 4.62), on(-1.55, 5.02)
     bench(p, a, b, .44, .36, 'pale')
-    firewood(p, on(4.72, -1.02) * [1, 1, 1], 1.7, .95, .42, 1.85, 4)
+    firewood(p, on(*(out_of(-.21) * (OUT + .13))[[0, 2]]), 1.5, .85, .42, np.pi / 2 + .21, 4)
     # beds: a ring of bloom round the wall, broader in front, with stones laid round it
-    ways = [DOOR, np.arctan2(-1.02, 4.72) % TAU]
+    ways = [DOOR, -.21 % TAU]
     free = lambda w, z: min(abs(float(turn_to(w, k))) for k in ways) > z
     from craft import tall
     for k in range(64):
@@ -659,7 +666,7 @@ def yard(p_):
     for k, w in enumerate((.86, .72, .60, 2.62, 2.78, 5.0)):
         x, _, z = out_of(w) * (OUT + .50 + .12 * (k % 2))
         tall_ = 1.55 + .55 * g.random()
-        q = blossom(p, on(x, z), tall_, .17 + .05 * g.random(), 'ochre', 90 + k, 11, 'beam', .12)
+        q = blossom(p, on(x, z), tall_, .17 + .05 * g.random(), 'onion', 90 + k, 11, 'beam:brown', .10, out_of(w + .2 * g.normal()), .74)
         blooms.append(q)
         for j in range(4):
             a = j * 2.3 + k

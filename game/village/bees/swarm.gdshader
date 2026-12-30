@@ -5,6 +5,7 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 #include "../../look/evening.gdshaderinc"
 uniform float size = 1.35;
 uniform float still = -1.0;                  // for pictures: the time stands here
+uniform vec3 house = vec3(0.0, -99.0, 0.0);    // the middle of its floor: they fly round it, not through it
 varying vec3 at;
 
 // a way through the air: up a little, a bow to the side, and never quite steady
@@ -35,6 +36,12 @@ void vertex() {
 	else if (k < 4.8) { p = g; q = g + vec3(cos(own.z * 30.0 + floor(k * 4.0)), 0.0, sin(own.z * 30.0 + floor(k * 4.0))) * 0.1; sits = 1.0; }
 	else if (k < 6.2) { p = way(g, hive, (k - 4.8) / 1.4, own.zyx, s); q = way(g, hive, min((k - 4.8) / 1.4 + 0.02, 1.0), own.zyx, s + 0.05); }
 	else { p = hive; q = hive + vec3(0.0, 0.0, 1.0); there = 0.0; }
+	for (int i = 0; i < 2; i++) {
+		vec3 d = ((i == 0 ? p : q) - house - vec3(0.0, 1.0, 0.0)) / vec3(4.55, 5.7, 4.55);
+		float l = length(d);
+		vec3 o = l < 1.0 ? (d / max(l, 0.01) - d) * vec3(4.55, 5.7, 4.55) : vec3(0.0);
+		if (i == 0) p += o; else q += o;
+	}
 	// nobody is stung: they swing round whoever stands there
 	for (int i = 0; i < people_n; i++) {
 		vec3 d = p - people[i].xyz;
