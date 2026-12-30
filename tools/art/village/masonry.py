@@ -73,7 +73,7 @@ def courses(p, place, n, x0, x1, low, top, free, seed, high=.28, stuff='cobble')
                 long = x1 - x
             m, hh = x + long / 2, h
             t = top(m)
-            if y + h > t - .06:
+            if y + h > t - .14:
                 hh = t - y
             if hh > .07 and free(m, y + hh / 2):
                 f = 1 if long * hh > .03 else .9
@@ -126,7 +126,7 @@ def wall_line(p, line, low, top, thick, seed, stuff='cobble', cap='stone'):
             n = np.array([-d[1], d[0]]) * sg
             f = lambda t, a=a, d=d, n=n, x=x: up3(*(a + d * (t - x) + n * (thick / 2 - .05))[[0]], 0, (a + d * (t - x) + n * (thick / 2 - .05))[1])
             courses(p, f, (n[0], 0, n[1]), x, x + np.linalg.norm(b - a), y0, lambda t: top(t / L) - .05, lambda *_: True, seed * 7 + int(x * 10) + sg, .24, stuff)
-            quad(p[stuff], [f(x) + [0, y0, 0], f(x1) + [0, y0, 0], f(x1) + [0, top(x1 / L) - .06, 0], f(x) + [0, top(x / L) - .06, 0]], [[0, 0], [.5, 0], [.5, .5], [0, .5]], shade(.35), up3(n[0], 0, n[1]))
+            quad(p[stuff], [f(x) + [0, y0, 0], f(x1) + [0, y0, 0], f(x1) + [0, top(x1 / L) - .06, 0], f(x) + [0, top(x / L) - .06, 0]], [[0, 0], [.5, 0], [.5, .5], [0, .5]], shade(.50), up3(n[0], 0, n[1]))
             x = x1
     for x, sg in ((0, -1), (L, 1)):
         d = D(x) * sg

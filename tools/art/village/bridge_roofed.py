@@ -67,7 +67,7 @@ def bridge():
     frame(p, r)
     for s in (-1, 1):
         bay(p, r, s)
-    r.thatch(p, rows=5, seed=51, cap=.46), r.hem(p['straw'], .16), r.hem(p['straw'], .16, True)
+    r.thatch(p, rows=4, seed=51, cap=.46, rafters=0, fine=.72, ropes=False), r.hem(p['straw'], .16), r.hem(p['straw'], .16, True)
     hangs(p, r)
     ends(p, r)
     lost(p, r)
@@ -91,7 +91,7 @@ def foot(p):
         n = 48                                                      # what one sees in the joints
         X = np.linspace(-.05, L + .05, n + 1)
         low = lambda x: max([WATER + .10 + b * np.sqrt(max(1 - ((x - c) / a) ** 2, 0)) if abs(x - c) < a else WATER - .8 for (c, a), b in zip(ARCHES, rise)])
-        sheet(p['cobble'], np.array([[up3(x, h, s * (FACE - .06)) for h in (low(x), y(x) - .12)] for x in X]), up3(0, 0, s), c=np.tile(shade(.34), (n + 1, 2, 1)))
+        sheet(p['cobble'], np.array([[up3(x, h, s * (FACE - .06)) for h in (low(x), y(x) - .12)] for x in X]), up3(0, 0, s), c=np.tile(shade(.50), (n + 1, 2, 1)))
         for (c, a), b in zip(ARCHES, rise):
             arch(p, up3(c, WATER + .10, s * (FACE - .30)), (1, 0, 0), (0, 0, s), a, b, .34, .40, 13, int(c * 10) + s)
         for i, x in enumerate(np.arange(.0, L, .72)):               # flat stones along the edge of the planks
@@ -367,3 +367,9 @@ def solid(u, b):
     d = np.maximum(np.abs(u - MID) - BAY, z - W - OUT)
     rim = np.maximum(np.abs(d) - .12, W + THICK * .6 - z)
     return np.minimum(side, rim)
+
+
+def measures():
+    """for bridges.gd: places in metres of the world"""
+    r = lambda q: [round(float(k), 5) for k in q]
+    return dict(at=r(at._a), way=r(at.BR_DIR), long=round(float(L), 3), free=W, bay=[round(float(MID - BAY), 3), round(float(MID + BAY), 3), W + OUT])
