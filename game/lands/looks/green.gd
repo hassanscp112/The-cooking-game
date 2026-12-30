@@ -1,0 +1,42 @@
+extends RefCounted
+## How the green valley is painted and lit. A first try, nothing in it is settled. What each word means: game/lands/README.md
+
+const LOOK := {
+	light = Vector2(1.20, 1.20),
+	grows = 1.2,
+	mist_top = 30.0,
+	near = 0.80,
+	near_sun = 0.50,
+	wind = Vector4(0.55, 0.0009, 0.0040, 0.0016),
+	sky = {climbs = 0.8, far_rock = Vector3(0.30, 0.34, 0.38), far_snow = Vector3(0.80, 0.86, 0.92)},
+	paints = {
+		near = {shader = "ground", maps = "near", which = [7, 11, 8, 12, 5, 9], tint = [Vector3(1.16, 1.14, 1.30), Vector3(0.90, 0.85, 0.77), Vector3(0.76, 0.88, 1.40), Vector3(0.98, 1.06, 1.26), Vector3(0.90, 0.92, 0.72), Vector3(0.84, 0.90, 0.72)], steep = Vector2(0.62, 0.50)},
+		far = {shader = "ground", maps = "far", which = [7, 23, 0, 8, 3, 10], tint = [Vector3(1.12, 1.10, 1.30), Vector3(0.80, 0.86, 0.78), Vector3(0.88, 0.92, 0.98), Vector3(0.74, 0.86, 1.40), Vector3(0.78, 0.80, 0.80), Vector3(0.78, 0.80, 0.82)], steep = Vector2(0.37, 0.27)},
+		wall = {shader = "wall", reliefs = "reliefs.png", which = [10, 4, 7], tint = [Vector3(1.02, 1.06, 1.12), Vector3(0.70, 0.73, 0.75), Vector3(0.70, 0.78, 0.52)]},
+		fall = {shader = "res://lands/green/fall.gdshader"},
+		veil = {shader = "veil"},
+		river = {shader = "res://lands/green/river.gdshader"},
+		brook = {shader = "res://lands/green/river.gdshader", quick = 1.8, rough = 0.20, fine = 2.6},
+		sward = {shader = "res://lands/green/sward.gdshader", picture = "plants.png", tint = Vector3(0.86, 0.94, 1.02), dry = Vector3(1.10, 1.00, 0.96)},
+		bark = {shader = "rock", planted = 1.0, wrapped = 1.0, which = [20, 9, 0], tint = [Vector3(0.84, 0.83, 0.78), Vector3(0.66, 0.78, 0.48), 1.0], flat_ = 0.2},
+		trunk = {shader = "rock", planted = 1.0, wrapped = 1.0, which = [6, 9, 0], tint = [0.7, 1.0, 1.0], flat_ = 0.0},
+		leaves = {shader = "res://lands/green/leaf.gdshader", picture = "plants.png", sway = 0.10, tint = Vector3(0.74, 0.80, 0.80), other = Vector3(0.88, 0.85, 0.72), lives = 0.8},
+		bushes = {shader = "res://lands/green/leaf.gdshader", picture = "plants.png", sway = 0.06, tint = Vector3(0.70, 0.75, 0.64), other = Vector3(0.85, 0.80, 0.58), lives = 0.5},
+		needles = {shader = "res://lands/green/leaf.gdshader", turns = 0.0, picture = "plants.png", sway = 0.05, tint = Vector3(0.92, 0.98, 0.92), other = Vector3(0.80, 0.92, 0.88), lives = 0.3},
+		boulder = {shader = "rock", planted = 1.0, which = [3, 9, 0], tint = [Vector3(1.08, 1.12, 1.12), Vector3(0.70, 0.84, 0.60), 1.0], flat_ = 0.3},
+		laid = {shader = "rock", planted = 1.0, which = [3, 9, 0], tint = [Vector3(1.36, 1.34, 1.26), Vector3(0.64, 0.78, 0.46), 1.0], flat_ = 0.2},
+		bridge = {shader = "res://lands/green/masonry.gdshader", which = [3, 9, 11], tint = [Vector3(1.06, 1.05, 0.98), Vector3(0.62, 0.76, 0.44), Vector3(0.90, 0.85, 0.77)], flat_ = 0.25},
+		far_trees = {shader = "res://lands/green/tree.gdshader", picture = "trees.png", leaf_dark = Vector3(0.052, 0.085, 0.032), leaf_light = Vector3(0.165, 0.225, 0.090), needle_dark = Vector3(0.040, 0.070, 0.046), needle_light = Vector3(0.120, 0.175, 0.100)},
+	},
+	hours = [
+		{at = 0.0, air = Vector3(0.085, 0.125, 0.165), glow = Vector3(0.03, 0.05, 0.07), top = Vector3(0.022, 0.040, 0.072), cloud = Vector3(0.13, 0.18, 0.23), under = Vector3(0.06, 0.09, 0.12), up = Vector3(0.23, 0.29, 0.42), down = Vector3(0.13, 0.15, 0.20), sun = Vector3(0.33, 0.39, 0.54), stars = 1.0, far = 2300.0, mist = 0.18},
+		{at = 5.2, air = Vector3(0.15, 0.20, 0.24), glow = Vector3(0.05, 0.05, 0.06), top = Vector3(0.05, 0.08, 0.13), cloud = Vector3(0.20, 0.25, 0.30), under = Vector3(0.10, 0.13, 0.17), up = Vector3(0.25, 0.35, 0.40), down = Vector3(0.14, 0.17, 0.18), sun = Vector3(0.20, 0.30, 0.38), stars = 0.6, far = 1800.0, mist = 0.55},
+		{at = 6.6, air = Vector3(0.54, 0.52, 0.50), glow = Vector3(0.34, 0.17, 0.07), top = Vector3(0.24, 0.32, 0.42), cloud = Vector3(0.84, 0.64, 0.55), under = Vector3(0.40, 0.40, 0.45), up = Vector3(0.52, 0.58, 0.62), down = Vector3(0.26, 0.28, 0.24), sun = Vector3(1.00, 0.56, 0.32), stars = 0.0, far = 1500.0, mist = 0.70},
+		{at = 9.0, air = Vector3(0.50, 0.59, 0.65), glow = Vector3(0.18, 0.14, 0.07), top = Vector3(0.25, 0.38, 0.50), cloud = Vector3(0.88, 0.84, 0.78), under = Vector3(0.48, 0.52, 0.55), up = Vector3(0.66, 0.74, 0.76), down = Vector3(0.34, 0.38, 0.28), sun = Vector3(1.05, 0.84, 0.58), stars = 0.0, far = 2900.0, mist = 0.30},
+		{at = 13.0, air = Vector3(0.48, 0.60, 0.70), glow = Vector3(0.09, 0.09, 0.06), top = Vector3(0.23, 0.38, 0.52), cloud = Vector3(0.90, 0.89, 0.85), under = Vector3(0.50, 0.55, 0.59), up = Vector3(0.70, 0.80, 0.80), down = Vector3(0.38, 0.43, 0.30), sun = Vector3(1.02, 0.90, 0.66), stars = 0.0, far = 3700.0, mist = 0.08},
+		{at = 16.0, air = Vector3(0.52, 0.59, 0.62), glow = Vector3(0.20, 0.15, 0.06), top = Vector3(0.25, 0.37, 0.48), cloud = Vector3(0.92, 0.84, 0.70), under = Vector3(0.48, 0.50, 0.52), up = Vector3(0.64, 0.71, 0.70), down = Vector3(0.36, 0.38, 0.26), sun = Vector3(1.16, 0.88, 0.54), stars = 0.0, far = 3100.0, mist = 0.10},
+		{at = 18.0, air = Vector3(0.62, 0.50, 0.42), glow = Vector3(0.38, 0.21, 0.06), top = Vector3(0.27, 0.34, 0.46), cloud = Vector3(0.98, 0.70, 0.50), under = Vector3(0.46, 0.41, 0.46), up = Vector3(0.62, 0.62, 0.64), down = Vector3(0.34, 0.31, 0.24), sun = Vector3(1.25, 0.70, 0.32), stars = 0.0, far = 2500.0, mist = 0.20},
+		{at = 19.2, air = Vector3(0.40, 0.35, 0.40), glow = Vector3(0.38, 0.17, 0.07), top = Vector3(0.16, 0.21, 0.34), cloud = Vector3(0.76, 0.46, 0.40), under = Vector3(0.28, 0.27, 0.36), up = Vector3(0.42, 0.45, 0.54), down = Vector3(0.20, 0.21, 0.19), sun = Vector3(0.70, 0.30, 0.15), stars = 0.05, far = 1800.0, mist = 0.35},
+		{at = 21.2, air = Vector3(0.10, 0.145, 0.185), glow = Vector3(0.03, 0.05, 0.07), top = Vector3(0.026, 0.048, 0.085), cloud = Vector3(0.14, 0.19, 0.24), under = Vector3(0.065, 0.095, 0.13), up = Vector3(0.25, 0.31, 0.44), down = Vector3(0.14, 0.16, 0.21), sun = Vector3(0.33, 0.39, 0.54), stars = 0.95, far = 2200.0, mist = 0.20},
+	],
+}
