@@ -333,7 +333,7 @@ func _do(c: String) -> void:
 					await get_tree().create_timer(0.08).timeout
 			else:
 				gi._in_bowl(0, int(w[2]))
-		"kitchen":                                          # kitchen ready | lead | pay N | wedge: on the host. kitchen home: everybody has eaten, on every device. kitchen stage N: goes on when it is that far. kitchen do NAME ARG..: a deed as if by hand. kitchen LABEL: how far it is
+		"kitchen":                                          # kitchen ready | lead | pay N: on the host. kitchen home: everybody has eaten, on every device. kitchen stage N: goes on when it is that far. kitchen do NAME ARG..: a deed as if by hand. kitchen LABEL: how far it is
 			await _kitchen(w)
 		"crates":                                           # everybody lifts every crate that waits on the ground onto the cart
 			var j := main.kitchen.get_node("Journey") as Journey
@@ -1388,9 +1388,6 @@ func _kitchen(w: Array) -> void:
 			e.gifts._in_bowl(0, int(w[2]))
 		"home":                                             # everybody who eats has gone. On every device
 			e._send_home()
-		"wedge":
-			var t := kc._travel()
-			t.act("lay", [t.wedge.id, "peg", 0.0])
 		"stage":
 			while kc.stage < int(w[2]):
 				await get_tree().process_frame

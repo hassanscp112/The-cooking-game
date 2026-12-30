@@ -134,11 +134,6 @@ func unhitched() -> void:
 
 func _aside() -> void:
 	await unhitched()
-	var t := kc._travel()
-	check("the wedge first", kc.held_up().begins_with("Take the wedge"), kc.held_up())
-	t.act("lay", [t.wedge.id, "peg", 0.0])
-	await wait(0.4)
-	print("  held up: ", kc.held_up(), " wedge ", t.wedge.where)
 	await until(func() -> bool: return kc.held_up() == "", 6.0)
 	check("now it can be moved", kc.held_up() == "", kc.held_up())
 	var sh := (j.cart.get_node("Shafts") as Node3D).global_transform

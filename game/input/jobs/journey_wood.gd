@@ -55,7 +55,7 @@ func _load() -> FireLoad:
 
 func starts() -> void:
 	_j = f.cook.kitchen.get_node("Journey")
-	_side = (_beside(_mid(), (f.cook.place - _mid()).normalized(), STAND, 1.2) - _mid()).normalized()
+	_side = (_stand_by(_mid(), (f.cook.place - _mid()).normalized(), STAND, 1.2) - _mid()).normalized()
 	_next()
 
 

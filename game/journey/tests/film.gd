@@ -115,9 +115,23 @@ func _fire_film() -> void:
 	await keep(func() -> bool: return j.fire.glow >= 1.0, 6.0)
 	mark("glows")
 	await go(Vector2(0.2, -3.7), fire + Vector3.UP * 0.35, 1.6)
-	await wait(6.0)
+	await wait(3.6)
+	mark("tripod")
+	await go(Vector2(0.2, -3.7), fire + Vector3.UP * 1.0, 0.5)
+	await keep(func() -> bool: return j.fire.up, 12.0, 0.6)
+	await go(Vector2(0.2, -3.0), fire + Vector3.UP * 0.7, 1.4)
+	await wait(2.6)
 	mark("burns")
 	print("END ", Engine.get_process_frames())
+
+
+## tripod and pot stand over the fire already
+func _pot_up() -> void:
+	var tr := k.get_node("Travel") as Travel
+	for deed: Array in [["lay", tr.poles.id, "stand", 0.0], ["open", 1.0], ["lay", tr.pot.id, "chain", 0.0]]:
+		if not j.fire.up:
+			tr.act(deed[0], deed.slice(1))
+			await wait(0.3)
 
 
 ## to a piece of the roof, and one click takes it with both hands
@@ -142,11 +156,7 @@ func _roof_film() -> void:
 	c.place = Vector2(-1.4, 4.4)
 	await go(Vector2(-1.9, 3.7), Vector3(-0.2, 0.95, 0.0), 2.4)      # an open cart in the rain
 	await wait(0.5)
-	var tr := k.get_node("Travel")
-	for deed: Array in [["lay", tr.poles.id, "stand", 0.0], ["open", 1.0], ["lay", tr.pot.id, "chain", 0.0]]:
-		if tr.poles.id and j.fire.poles < 1.0 or deed[0] != "open" and not j.fire.up:
-			tr.act(deed[0], deed.slice(1))
-			await wait(0.3)
+	await _pot_up()
 	e.gifts.bring(0, "roof")                                 # somebody comes down the road with it
 	g.call_one("roof")
 	await wait(0.1)

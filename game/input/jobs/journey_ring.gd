@@ -80,7 +80,7 @@ func _next() -> void:
 
 func _stand(slot: int) -> Vector2:
 	var o := _j.fire.slot_place(slot).origin
-	return _beside(_mid(), Vector2(o.x, o.z).normalized(), STAND)
+	return _stand_by(_mid(), Vector2(o.x, o.z).normalized(), STAND)
 
 
 ## the empty gap with the shortest way there; and one after the other along the ring

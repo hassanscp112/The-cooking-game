@@ -476,7 +476,7 @@ func _hint(dt: float) -> void:
 		main.hud.toast(["The camp is cold. Bring the stones to the ring.", "Now the wood and the dry leaves.", "Now the wood and the dry leaves.", "Now it only needs a spark.", "The poles are still on the ground."][step], 6.0)
 
 
-## what is still to be done until the camp stands, and until the new kitchen is open: the row at the top, see ui/steps.gd. The travel part adds poles and pot
+## what is still to be done until the camp stands, and until the new kitchen is open: the row at the top, see ui/steps.gd.
 func steps() -> Array:
 	var out := []
 	if not on:
@@ -485,6 +485,9 @@ func steps() -> Array:
 		var parts := {stones = 1.0 - fire.missing("stone") / float(CampFire.NEED.stone), wood = 1.0 - (fire.missing("leaf") + fire.missing("stick") + fire.missing("log")) / float(CampFire.NEED.leaf + CampFire.NEED.stick + CampFire.NEED.log), flame = clampf(fire.glow * 0.99, 0.0, 0.99) if not fire.burns else 1.0}
 		for m: String in parts:
 			out.append({of = "camp", at = 10 + 10 * parts.keys().find(m), mark = m, part = parts[m]})
+		var t := kitchen.get_node_or_null("Travel") as Travel
+		if t:                                                # once it hung there the camp is done, also when they pack it again
+			out.append({of = "camp", at = 40, mark = "pot", part = 1.0 if fire.up else 0.5 if t.stands() else 0.0})
 	var k := kitchen_cart
 	if k and k.stage >= KitchenComes.PAID:
 		var a := {strap = float(k.stage > KitchenComes.PAID), push = k.back / KitchenComes.old_long() if k.stage == KitchenComes.FREE else float(k.stage > KitchenComes.FREE),

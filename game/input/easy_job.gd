@@ -306,7 +306,7 @@ func _free(p: Vector2) -> bool:
 
 ## The place `far` from this middle that you stand at for something in this direction: right behind it, or, if something stands there, a little to one side.
 ## `most`: no further to the side than this, radians
-func _beside(mid: Vector2, dir: Vector2, far: float, most := 0.66) -> Vector2:
+func _stand_by(mid: Vector2, dir: Vector2, far: float, most := 0.66) -> Vector2:
 	for i in 21:
 		var p := mid + dir.rotated(most * ceilf(i / 2.0) / 10.0 * (1.0 if i % 2 else -1.0)) * far
 		if _free(p):
@@ -318,11 +318,14 @@ func _beside(mid: Vector2, dir: Vector2, far: float, most := 0.66) -> Vector2:
 func _turns(mid: Vector2, far: float, to: Vector2) -> float:
 	var me := f.cook.place - mid
 	var a := me.angle_to(to - mid)
-	var out := me.normalized()
 	for turn: float in [a, a - signf(a) * TAU]:
-		if range(1, 9).all(func(i: int) -> bool: return _free(mid + out.rotated(turn * i / 9.0) * far)):
+		if _open(mid, far, me.normalized(), turn):
 			return turn
 	return a
+
+
+func _open(mid: Vector2, far: float, out: Vector2, turn: float) -> bool:
+	return range(1, 9).all(func(i: int) -> bool: return _free(mid + out.rotated(turn * i / 9.0) * far))
 
 
 ## The next step to there, not across this middle but round it

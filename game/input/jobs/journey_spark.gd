@@ -3,8 +3,8 @@ extends EasyJob
 ## and again; three times are enough. A second ring closes with every stroke: whoever lets go just then gets one big spark, and it burns at once. Too early or
 ## too late is no mistake, it is an ordinary stroke. Then the hands put the flints back. See journey/campfire.gd
 
-const TAKES := 0.24              # seconds until both flints are in the hands
-const UP := 0.46                 # and until they are over the leaves
+const TAKES := 0.38              # seconds until both flints are in the hands
+const UP := 0.76                 # and until they are over the leaves
 const BEAT := 0.78               # from one stroke to the next
 const JUST := 0.15               # so many seconds before and after it is the right moment
 const APART := 0.16              # metres between them when they are farthest apart
@@ -124,7 +124,7 @@ func _over() -> Vector3:
 func _strikes(h: Hand, far: float) -> Transform3D:
 	var me := _me()
 	var right := Vector3.UP.cross(me).normalized()
-	var z := (me * 0.62 + right * h.side * 0.70 + Vector3.UP * 0.30).normalized()      # towards the elbow
+	var z := (me * 0.84 + right * h.side * 0.46 + Vector3.UP * 0.36).normalized()      # towards the elbow
 	var y := Vector3.UP + right * h.side * 0.55
 	y = (y - z * y.dot(z)).normalized()
 	var b := Basis(y.cross(z), y, z)
@@ -176,8 +176,10 @@ func gone() -> void:
 	_j.act("flints", [false])
 
 
+## first at the flints, as you take them
 func looks() -> Vector3:
-	return _mid() + Vector3.UP * 0.16
+	var a := _fire().flint_lies(0).origin.lerp(_fire().flint_lies(1).origin, 0.5) - _me() * 0.16
+	return a.lerp(_mid() + Vector3.UP * 0.16, smoothstep(TAKES * 0.8, UP, _s)) if on else _mid() + Vector3.UP * 0.16
 
 
 func near() -> float:
@@ -190,3 +192,8 @@ func low() -> float:
 
 func pace() -> float:
 	return 0.05 if at_it and t > 0.4 or not on else 0.16
+
+
+## you lean over the leaves all the time, also while you look at the flints
+func work_at() -> Vector3:
+	return _mid() + Vector3.UP * 0.16
