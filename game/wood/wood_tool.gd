@@ -15,6 +15,8 @@ func _physics_process(dt: float) -> void:
 	super(dt)
 	if mine() and holders.is_empty() and global_position.y < -2.0:
 		kitchen.go_home(self)
+	if not stuck and kind != "axe" and mine() and holders.is_empty() and global_position.distance_to(home.origin) < 0.03 and global_basis.y.dot(home.basis.y) > 0.97:
+		came_home()                                           # a hand has laid it back exactly there
 
 
 func stick(at: Transform3D) -> void:
@@ -24,9 +26,10 @@ func stick(at: Transform3D) -> void:
 	reset_physics_interpolation()
 
 
-## it flew back to its place, see ease/homeward.gd: the axe into the block again
+## it flew back to its place, see ease/homeward.gd: the axe into the block again, a saw to its trunk
 func came_home() -> void:
-	if kind == "axe":
+	var w := kitchen.get_node_or_null("Woods") as Woods
+	if kind == "axe" or w and w.rests(kind):
 		stick(home)
 
 

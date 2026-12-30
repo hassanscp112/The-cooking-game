@@ -43,8 +43,7 @@ func _ready() -> void:
 	_lay("pot", FIRST + 1, Places.on_counter("pot_2", Embers.TALL + 0.002))
 	for i in 2:
 		var spot: String = POINTS.keys()[i]
-		var l := _lay("ladle", FIRST + 2 + i, Places.on_counter(spot, Embers.TALL + 0.002) * across(Places.on_counter(spot).basis.inverse() * POINTS[spot]))
-		l.skin.material_override = Tripod.iron("res://assets/scans/wood.png")
+		_lay("ladle", FIRST + 2 + i, Places.on_counter(spot, Embers.TALL + 0.002) * across(Places.on_counter(spot).basis.inverse() * POINTS[spot]))
 
 
 ## it can be moved, see moves/on_cart.gd

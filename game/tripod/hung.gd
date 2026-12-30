@@ -22,6 +22,10 @@ var pull := Vector2.INF          # a hand holds it out here (radians), INF: nobo
 var where := "chain"             # "chain", "cart": on the hook there, "": in somebody's hands, or it stands where they put it
 var hook := Callable()           # the hook of the cart: gives the place from which the pot hangs there. Valid only on a journey, see travel/travel.gd
 var turn := 0.0                  # how it hangs, seen from above: as the hands brought it
+var square := 0.0                # over the fire it turns on its hook until its handle lies across the cook's view: this way, or the other way round. Else that would hang right over the soup
+var _turns := false
+const WAITS := Vector3(1, 0, 0.8)      # to this side a ladle leans that waits in it, seen from the camp: at a cook's right hand, beside the pole
+const POLE := 0.42               # so far from a pole, seen from the middle, is room for a ladle's handle and a fist, radians
 var _free := Soft.new(Vector2.ZERO, 0.75, 0.20)      # the empty chain swings by itself
 var _nod := Soft.new(Vector2.ZERO, 0.62, 0.22)       # and the pot under the hands that carry it, or on the cart's hook
 var _held_at := Vector3.INF
@@ -97,12 +101,17 @@ func hang(place: String, how := 0.0) -> void:
 	_slides = TravelGear.SLIDES if hook.is_valid() else 0.0
 	where = place
 	turn = how if is_finite(how) else 0.0
+	_turns = place == "chain"
 	lift = 0.0
 	_lift_to = 0.0
 	lean = Vector2.ZERO
 	speed = Vector2.ZERO
 	pull = Vector2.INF
 	_held_at = Vector3.INF
+	if place == "chain":                                 # its ladle came along on any side: now it waits where one gets at it
+		for o in cargo:
+			if o.kind == "ladle":
+				_rest[o.id] = leaning(o, waits())
 	if hook.is_valid():
 		mass = 30.0
 		if place == "chain":
@@ -150,6 +159,34 @@ func use_grip(side: float, was: Transform3D, arm: Vector3) -> Transform3D:
 
 func easy_grip(side: float, near: Vector3, arm: Vector3, at := global_transform) -> Transform3D:
 	return under(side, at) if hook.is_valid() else super(side, near, arm, at)
+
+
+## a hand on its rim: while one stirs or pours nobody holds it by its handle, that stands over the soup
+func rim_grip(side: float, near: Vector3, arm: Vector3) -> Transform3D:
+	return super.easy_grip(side, near, arm)
+
+
+## A ladle is to lean to this side of the world, but not into one of the poles: the same in the pot's own space, however that hangs
+func beside_poles(arm: Vector3) -> Vector3:
+	var a := atan2(arm.x, arm.z)
+	if where == "chain":
+		for d: float in Tripod.TURN:
+			var pole := atan2(sin(deg_to_rad(d)), -cos(deg_to_rad(d))) + square
+			var gap := angle_difference(pole, a)
+			if absf(gap) < POLE:
+				a = pole + (POLE if gap >= 0.0 else -POLE)
+				break
+	return (global_basis.inverse() * Vector3(sin(a), 0, cos(a)) * Vector3(1, 0, 1)).normalized()
+
+
+## where a waiting ladle leans, in its own space, once it hangs still
+func waits() -> Vector3:
+	return (Basis(Vector3.UP, _still_turn()).inverse() * Basis(Vector3.UP, square) * WAITS).normalized()
+
+
+## as it was brought its handle is nearer to one end or to the other
+func _still_turn() -> float:
+	return square + (0.0 if absf(angle_difference(square, turn)) <= PI * 0.5 else PI)
 
 
 ## nobody forgets it, and it never hops anywhere by itself
@@ -229,7 +266,7 @@ static func heat(at: float) -> float:
 
 ## what a friend who comes later must know
 func pack() -> PackedByteArray:
-	return var_to_bytes([_lift_to, where, turn] if hook.is_valid() else _lift_to)
+	return var_to_bytes([_lift_to, where, _still_turn() if where == "chain" else turn] if hook.is_valid() else _lift_to)
 
 
 func unpack(data: PackedByteArray) -> void:
@@ -295,6 +332,12 @@ func _process(dt: float) -> void:
 		_tilt_v += (-_tilt * 60.0 - _tilt_v * 3.2 - acc * 0.16) * h
 		_tilt += _tilt_v * h
 	_tilt = _tilt.limit_length(0.05)
+	if _turns:
+		var to := _still_turn()
+		turn = lerp_angle(turn, to, 1.0 - exp(-5.0 * dt))
+		if absf(angle_difference(turn, to)) < 0.002:
+			turn = to
+			_turns = false
 	_raise(dt)
 	global_transform = hanging(lean, _tilt)
 	if _slides > 0.0:
