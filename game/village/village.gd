@@ -111,6 +111,9 @@ func _ready() -> void:
 	add_child(doors)
 	_own()
 	add_child(preload("res://village/sounds.gd").new())
+	life = VillageLife.new()
+	add_child(life)
+	life.lit(night)
 	place.free()
 	_solid(skin)
 	_trees()
@@ -118,6 +121,7 @@ func _ready() -> void:
 		get_tree().node_added.connect(_not_from_afar)
 
 
+var life: VillageLife
 var _smoke := ShaderMaterial.new()
 const PUFFS := 18
 ## hour: how many hearths burn, straight lines in between. The bread oven never goes out
