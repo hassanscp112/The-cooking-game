@@ -26,7 +26,7 @@ for a in sys.argv[2:]:
     print('%s %s %.2f %.2f %.2f %.2f %.3f' % (name, hour, *q[0], *q[1], v[4]))
 P
 )
-	(cd "$G" && timeout 280 $X godot --fixed-fps 60 --resolution 1280x720 res://tests/film_village.tscn -- "$T/walk.json" stills "$O" "${A[@]}" 2>&1 | grep -E "LOAD|SCRIPT|gd:") ;;
+	(cd "$G" && timeout 280 $X godot --fixed-fps 60 --resolution 1280x720 res://tests/film_village.tscn -- "$T/walk.json" stills "$O" "${A[@]}" 2>&1 | grep -E "LOAD|PARTS|SCRIPT|gd:") ;;
 walk) walk_ ;;
 *) sed -n 2,12p "$0" ;;
 esac

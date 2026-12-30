@@ -4,7 +4,6 @@ extends Node3D
 
 const DIR := "res://village/keeper/keeper.glb"
 const FILE := "res://shops/keeper.json"
-const SEEN := 26.0                                           # metres: so near the inside is there to see
 const AWAY := 2.6                                            # upstairs, so far from the stairs nobody sees the floor below
 var about := {}                                              # the house's entry in village.json
 var paint := ShaderMaterial.new()
@@ -115,7 +114,7 @@ func _process(dt: float) -> void:
 	if eye == null:
 		return
 	var at := global_transform.affine_inverse() * eye.global_position
-	var near := at.length() < SEEN
+	var near := Village.sees_home(about, eye.global_position, _is.Above.visible)
 	var up: float = _all.upper
 	var well := Vector2(clampf(at.x, _stairs.well[0], _stairs.well[2]), clampf(at.z, _stairs.well[1], _stairs.well[3])).distance_to(Vector2(at.x, at.z))
 	var home := absf(at.x) < 2.8 and absf(at.z) < 4.0

@@ -8,7 +8,6 @@ const DIR := "res://village/two/two."
 const SHOULDER := 0.24                                       # half as wide as somebody who walks past
 const HEAVY := 0.55                                          # how fast a swing dies away
 static var _kept := {}
-const SEEN := 28.0                                           # metres: so near it is there to see, as the shops
 var about := {}                                              # the house in village.json, from the village
 var room := {}                                               # the json: marks, solid, lamps, doors
 var paint := ShaderMaterial.new()                            # `lamps`, `embers`, `open` as in the shops
@@ -212,7 +211,7 @@ func _is_near() -> void:
 	var eye := get_viewport().get_camera_3d()
 	if eye == null or Clearing.all_near:
 		return
-	visible = eye.global_position.distance_to(global_position) < SEEN + (2.0 if visible else 0.0)
+	visible = Village.sees_home(about, eye.global_position, visible)
 	var v := get_parent() as Village
 	if v and v._plugs.has("two"):
 		v._plugs.two.visible = not visible

@@ -216,7 +216,48 @@ func stills(more: Array) -> void:
 		get_viewport().get_texture().get_image().save_png(more[0].path_join(w[0] + ".png"))
 		print("LOAD %s: %d draws, %d triangles" % [w[0], RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+		if OS.has_environment("PARTS"):
+			_parts()
 		RenderingServer.render_loop_enabled = false
+
+
+## what of all that is in the picture belongs to what: PARTS=1 in the environment
+func _parts() -> void:
+	var there := (get_tree().root.find_child("Village", true, false) as Node3D).get_viewport()
+	var eye := there.get_camera_3d()
+	var planes := eye.get_frustum()
+	var sums := {}
+	for g: GeometryInstance3D in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		if not g.is_visible_in_tree() or g.get_viewport() != there:
+			continue
+		var mesh: Mesh = g.mesh if g is MeshInstance3D else g.multimesh.mesh if g is MultiMeshInstance3D and g.multimesh else null
+		if mesh == null or mesh is not ArrayMesh:
+			continue
+		var box := g.global_transform * (g.custom_aabb if g.custom_aabb.size != Vector3.ZERO else g.get_aabb())
+		var far := eye.global_position.distance_to(box.get_center())
+		if g.visibility_range_end > 0.0 and far > g.visibility_range_end or far < g.visibility_range_begin:
+			continue
+		var out := false
+		for p in planes:
+			if p.is_point_over(box.get_support(-p.normal)):
+				out = true
+		if out:
+			continue
+		var n := 0
+		for i in mesh.get_surface_count():
+			n += (mesh.surface_get_array_index_len(i) if mesh.surface_get_array_index_len(i) > 0 else mesh.surface_get_array_len(i)) / 3
+		if g is MultiMeshInstance3D:
+			n *= g.multimesh.instance_count if g.multimesh.visible_instance_count < 0 else g.multimesh.visible_instance_count
+		var v := g
+		var path := String(g.get_path()).trim_prefix("/root/")
+		var called := path.get_slice("Village/", 1) if path.contains("Village/") else path
+		called = called.get_slice("/", 0) + ("/" + called.get_slice("/", 1).rstrip("0123456789_") if called.contains("/") and called.begins_with("Own") else "")
+		called = called.get_slice("_", 0) if called.get_slice("_", 0) in ["Things", "Ground", "Crowns", "Plants", "Tufts", "Street", "Hills"] else called
+		var was: Array = sums.get(called, [0, 0])
+		sums[called] = [was[0] + n, was[1] + 1]
+	var all := sums.keys()
+	all.sort_custom(func(x: String, y: String) -> bool: return sums[x][0] > sums[y][0])
+	print("PARTS " + ", ".join(all.slice(0, 26).map(func(x: String) -> String: return "%s %d in %d" % [x, sums[x][0], sums[x][1]])))
 
 
 ## what the village costs a slow machine in every frame, without drawing: cost

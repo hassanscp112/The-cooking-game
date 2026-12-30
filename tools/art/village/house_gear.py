@@ -89,6 +89,8 @@ def roof(p):
         x = np.linspace(EAVE, 0, 9)
         P = np.array([[up3(s * a, float(under(a, z)), z) for z in np.concatenate([[BACK], np.linspace(-5.7, 5.7, 3), np.linspace(5.75, float(front(a)), 4)])] for a in x])
         sheet(p['wood:dark'], P, up3(0, -1, 0), c=np.tile(dim(.62), P.shape[:2] + (1,)))
+        if PLAIN[0]:                                             # from far away single shingles are lost: no sky through the roof
+            sheet(p['wood:dark'], P + up3(0, THICK + .02, 0), up3(0, 1, 0), c=np.tile(dim(.8), P.shape[:2] + (1,)))
         for end, zf in ((1, front), (-1, lambda a: BACK)):       # the boards along both slopes at front and back, thick as a hand and a bit wavy
             a = np.linspace(EAVE + .05, .0, 11)
             for lo, hi, out, st in ((-.20, THICK + .09, .05, 'beam'),):

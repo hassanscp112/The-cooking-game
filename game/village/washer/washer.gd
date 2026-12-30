@@ -98,7 +98,7 @@ func _process(dt: float) -> void:
 		_look = 0.2
 		var near := absf(at.x) < HALF.x and absf(at.z) < HALF.z and at.y < HALF.y
 		for d in DOORS:
-			near = near or at.distance_to(d) < (ACROSS if d == DOORS[1] and at.z > d.z else NEAR) + (1.5 if room.visible else 0.0)
+			near = near or at.distance_to(d) < (ACROSS if d == DOORS[1] and at.z > d.z else NEAR) * (0.45 if Village.weak else 1.0) + (1.5 if room.visible else 0.0)
 		room.visible = near
 		if _plug:                                               # a grey sheet behind the window while nobody is near enough to see the room
 			_plug.visible = not near

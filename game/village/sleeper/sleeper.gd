@@ -5,7 +5,6 @@ extends Node3D
 ## tools/shops/make_sleeper.py. Nobody has to do anything for any of this and nothing is sent: every device looks where people stand (Night.people) and does the same.
 
 const DIR := "res://village/sleeper/"
-const SEEN := 28.0                                           # metres: so near the room is there to see
 const MATS := 55.0                                           # and so near the mats move
 const BREATH := 5.4                                          # seconds from one breath to the next
 const LOUDEST := 0.34                                        # of the snoring, beside the bed
@@ -197,7 +196,7 @@ func _process(dt: float) -> void:
 		return
 	var way := eye.global_position.distance_to(global_position)
 	_t += dt
-	_inside.visible = way < SEEN + (2.0 if _inside.visible else 0.0)
+	_inside.visible = Village.sees_home(about, eye.global_position, _inside.visible)
 	_plug(not _inside.visible)
 	if way > MATS:
 		return

@@ -486,7 +486,7 @@ def hedge(boxes, seed, long=3.2, tall=1.75, rosy=None):
         for c, r in lumps:
             o = smin(o, np.linalg.norm((p - c) * [1, .92, 1], axis=-1) - r, .16)
         return o + .10 * noise(p, .55, seed, 3, kind='lump')
-    v, n, t = carve(f, (-long / 2 - .3, -.15, -1.1), (long / 2 + .3, tall * 1.25, 1.1), .125, .03)
+    v, n, t = carve(f, (-long / 2 - .3, -.15, -1.1), (long / 2 + .3, tall * 1.25, 1.1), .125, .055)
     open_ = nooks(f, v, n, .5, 4) * (.50 + .50 * step(.1, tall * .8, v[:, 1]))
     c = np.stack([open_, .75 * step(.45, .05, v[:, 1] + .2 * noise(v, .5, seed, 2)), 0 * open_, 0 * open_ + 1], 1)
     k = Cards()
@@ -514,7 +514,7 @@ def haycock(seed, box):
             o = smin(o, np.linalg.norm((p - c) * [1, 1.15, 1], axis=-1) - r, .22)
         q = p * [1, .30, 1]
         return o + .13 * noise(q, .42, seed, 3, kind='lump') + .04 * noise(q, .12, seed + 4, 2)
-    v, n, t = carve(f, (-2, -.15, -2), (2, 2., 2), .09, .02)
+    v, n, t = carve(f, (-2, -.15, -2), (2, 2., 2), .09, .034)
     c = np.stack([(.42 + .58 * nooks(f, v, n, .5, 4)) * (.62 + .38 * step(0, .8, v[:, 1])), 0 * v[:, 0], 0 * v[:, 0], 0 * v[:, 0] + 1], 1)
     k, lie = Cards(), []
     side = np.flatnonzero((v[:, 1] > .42) & (n[:, 1] < .80) & (n[:, 1] > -.2))
@@ -556,7 +556,7 @@ def fruit_tree(boxes, seed, tall=4.6, wide=4.8, trunk=.15):
         a, q = i * 2.39996, np.sqrt((i + .5) / 7)
         heaps.append((np.array([np.cos(a) * q * wide * .30, tall * (.84 - .17 * q * q), np.sin(a) * q * wide * .30]) + k0 * [1, 0, 1], wide * g.uniform(.14, .18)))
         sticks.append((k0, heaps[-1][0], trunk * .42, trunk * .12))
-    one = wood_of(sticks, seed, trunk * 2, [-wide * .46, -.4, -wide * .46], [wide * .46, tall * .86, wide * .46], .055, .014, tall * .5)
+    one = wood_of(sticks, seed, trunk * 2, [-wide * .46, -.4, -wide * .46], [wide * .46, tall * .86, wide * .46], .055, .024, tall * .5)
     one['leaves'] = crown(heaps, np.array([k0[0], tall * .56, k0[2]]), [wide * .5, tall * .42, wide * .5], boxes, 12, wide * .235, seed + 1, .72)
     return one
 
@@ -579,7 +579,7 @@ def round_tree(boxes, seed, tall, wide, trunk=.36, fork=.34, lumps=18, cards=13,
         b = k0 + (c - k0) * .5 + np.array([0, -.25 - .4 * g.random(), 0])
         sticks.append((k0 - [0, .35, 0], b, trunk * .52, trunk * .30))
         sticks.append((b, c, trunk * .30, trunk * .10))
-    one = wood_of(sticks, seed, trunk * 1.6, [-wide * .42, -.4, -wide * .42], [wide * .42, tall * .92, wide * .42], max(trunk * .24, .06), trunk * .06, tall * .4)
+    one = wood_of(sticks, seed, trunk * 1.6, [-wide * .42, -.4, -wide * .42], [wide * .42, tall * .92, wide * .42], max(trunk * .24, .06), trunk * .11, tall * .4)
     one['leaves'] = crown(heaps, mid, [wide * .5, tall * .34, wide * .5], boxes, cards, card, seed + 1)
     return one
 
