@@ -3,7 +3,7 @@ extends Node3D
 ## The first village: one street that climbs from a roofed bridge to the gear maker, houses that wear their straw like hoods. Behind the camp's east gate,
 ## in the same world. Everything stands where tools/art/village/layout.json says; build.py there makes village.glb (shapes) and village.json (numbers).
 
-const GREYS := [0.36, 0.50, 0.34, 0.27, 0.17, 0.38, 0.25, 0.19, 0.13, 0.30, 0.46, 0.60, 0.22, 0.27, 0.42, 0.42, 0.25, 0.25, 0.38, 0.30, 0.50, 0.34, 0.40, 0.22]      # TILES in tools/art/village/shapes.py
+const GREYS := [0.36, 0.50, 0.34, 0.27, 0.17, 0.38, 0.25, 0.19, 0.13, 0.30, 0.46, 0.60, 0.22, 0.27, 0.42, 0.42, 0.25, 0.25, 0.38, 0.30, 0.50, 0.34, 0.40, 0.22, 0.26]      # TILES in tools/art/village/shapes.py
 ## where its own pictures of the sun's shade lie, see look/sun.gd and tests/bake_sun.gd
 static var SPOT := {middle = Vector3(107.0, 0.0, 53.0), reach = Vector2(48.0, 36.0), tall = 17.0, dots = Vector2i(768, 768), map = "res://assets/village/sun.png", crowns = "res://assets/village/crowns.png", crowns_at = Vector4(8.0, -32.0, 180.0, 180.0)}
 const FROM := {"Ground": [16.0, 48.0], "": [18.0, 46.0]}     # metres: from there on a piece wears its plainer shape, and then its plainest (world/fineness.gd)
