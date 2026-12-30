@@ -13,7 +13,7 @@ signal gave
 signal lowers(id: String, secs: float)    # now the station comes down, in PULLS even pulls: lower() of the shop goes along
 signal down(id: String)
 
-var room := 5.5                            # who is farther away than this has left. The shop says how large it is, see game/market/stall.gd
+const ROOM := 5.5                          # who is farther away than this has left
 const PULLS := 3                           # to let a station down on its rope,
 const PULLING := 1.7                       # which takes so many seconds
 const ARM := 0.97                          # of its whole length: nothing is farther
@@ -68,7 +68,7 @@ func _settle() -> void:
 		tool = _node("tool").global_transform.orthonormalized()
 	if coins != Vector3.INF:
 		counter = coins.y - home.y - 0.07
-	for i in 2:
+	for i in 4:
 		var r := MeshInstance3D.new()
 		r.mesh = _rope()
 		r.top_level = true
@@ -173,7 +173,7 @@ func _live() -> void:
 
 
 func _someone() -> bool:
-	_inside = _inside.filter(func(c: Variant) -> bool: return is_instance_valid(c) and (c as Cook).place.distance_to(Vector2(home.x, home.z)) < room)
+	_inside = _inside.filter(func(c: Variant) -> bool: return is_instance_valid(c) and (c as Cook).place.distance_to(Vector2(home.x, home.z)) < ROOM)
 	return not _inside.is_empty()
 
 
@@ -404,6 +404,7 @@ func _lets_down(run: int, id: String) -> void:
 	for r in _lines:
 		r.visible = true
 	_lines_to = what
+	_lines_for = id
 	lowers.emit(id, PULLING)
 	var t := 0.0
 	var last := -1
@@ -429,8 +430,9 @@ func _lets_down(run: int, id: String) -> void:
 
 
 var _pull := 0.0
-var _lines: Array[MeshInstance3D] = []      # the rope in its hands: up to where it hangs, and down to its feet
+var _lines: Array[MeshInstance3D] = []      # the rope in its hands: up over the beam, down to its feet, along to the station, and down to it
 var _lines_to := Vector3.ZERO
+var _lines_for := ""
 
 
 ## how far the station on its rope has come down: 0 it hangs, 1 it stands
@@ -451,8 +453,15 @@ func _rope_at(high: float) -> Vector3:
 func _hangs_rope() -> void:
 	if _lines.is_empty() or not _lines[0].visible:
 		return
-	_span(_lines[0], _rope_at(0.24), mine(_lines_to))
+	var beam := _node("beam_" + str(_lines_for))              # up over the beam, along under the roof, and down: never through whoever stands there
+	var high := mine(beam.global_position if beam else _lines_to + Vector3.UP * 1.6)
+	high.y = maxf(high.y, 2.5)
+	var over := Vector3(0.02, high.y, -0.30)
+	_span(_lines[0], _rope_at(0.24), over)
 	_span(_lines[1], _rope_at(0.26), Vector3(0.05, 0.02, -0.36))
+	_span(_lines[2], over, high)
+	_span(_lines[3], high, mine(_lines_to))
+	_lines[3].visible = beam == null                          # those with a beam of their own have their own ropes
 
 
 # ------------------------------------------------------------ evening

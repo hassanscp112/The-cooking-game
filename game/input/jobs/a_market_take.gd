@@ -58,6 +58,8 @@ func fits_place(_held: Item, hit: Dictionary) -> bool:
 	if _s == null:
 		return false
 	_id = ""
+	if hit and hit.collider is Trug and hit.collider.worn == c.peer:      # your own basket only hangs in front of it
+		hit = {}
 	if hit and hit.collider is Item:
 		if not hit.collider.shelved or hit.collider is Trug:
 			return false

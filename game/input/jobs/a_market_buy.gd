@@ -64,6 +64,8 @@ func fits_place(_held: Item, hit: Dictionary) -> bool:
 	var c := f.cook
 	_m = c.kitchen.get_node_or_null("Market") as Market
 	_s = _m.shop_of(c) if _m and not c.sits.is_valid() else null
+	if hit and hit.collider is Trug and hit.collider.worn == c.peer:      # your own basket only hangs in front of it
+		hit = {}
 	if _s == null or hit and hit.collider is Item and hit.collider.shelved and not hit.collider is Trug:
 		return false
 	var from := c.camera.project_ray_origin(f.at)
@@ -258,7 +260,8 @@ func _more() -> void:
 			return
 		if beside > 0.0:
 			_basket = _g.trug_of(f.cook.peer)
-			_hand_basket = 0 if f.cook.hands[0].held == null else 1
+			_hand_basket = 1 if f.cook.hands[1].held == null else 0      # the arm it hangs on sets it down, and the other one is at the purse already
+			_hand_pays = _payer()
 			var side := -0.10 if not _s.on_tray.is_empty() else 0.0
 			_g.act("lay", [_basket.id, Transform3D(Basis(Vector3.UP.cross(_s._toward), Vector3.UP, _s._toward), _s.on_tray_at(side, 0.0)), false])
 			_go(STAND)
@@ -380,7 +383,7 @@ func _pose(h: Hand, dt: float) -> Transform3D:
 		if h == _jar() and _step in [PAY, SHORT]:
 			return _s.over_it(f.cook, Purse.MOUTH, smoothstep(0.0, 1.0, _k if _step == PAY else minf(1.0, _p * 3.2)))
 		return f._in_hand(dt, h)
-	if h.number == _hand_pays and _jar() == null and _step in [PAY, SHORT, DOWN]:
+	if h.number == _hand_pays and _jar() == null and (_step in [PAY, SHORT, DOWN] or _step in [STAND, WEIGH] and not _only_lays and _hand_basket != _hand_pays):
 		var n := _s.neck()
 		return h.clasp(n[0], n[1], Stall.THICK)
 	h.push = 0.0

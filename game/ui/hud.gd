@@ -703,7 +703,7 @@ func ring(r: Dictionary, at := Vector2.INF) -> void:
 			_ring_end = {at = _ring_middle(), t = 0.0}
 			_ring_done += 1
 	else:
-		if _ring_was > 0.8 and _ring_now.get("busy", false) and _ring_end.is_empty():      # the last knock, and the thing that had the ring is gone with it
+		if _ring_was > 0.8 and _ring_was < 1.0 and _ring_now.get("busy", false) and _ring_end.is_empty():      # the last knock, and the thing that had the ring is gone with it
 			_ring_end = {at = _ring_middle(), t = 0.0}
 			_ring_done += 1
 		_ring_pops.clear()

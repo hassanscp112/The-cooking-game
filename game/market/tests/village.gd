@@ -90,6 +90,8 @@ func grab_here(id: String) -> void:
 	if price != null and not Worth.ware(id).has("cut"):
 		await stand(q.x, q.y, price)
 		by_slate[id] = means_it(id)
+		if not by_slate[id]:
+			print("       the slate of %s, %.2f m away: %s %s, there is %s" % [id, c.head.distance_to(price), f.job, f._job.get("_id") if f._job else "", f._hit.get("collider")])
 		await stand(q.x, q.y, p)
 	var had := s.carries(c).size()
 	var from := Engine.get_physics_frames()
@@ -174,12 +176,16 @@ func _buys(shop: String) -> void:
 		var down := []
 		await until(func() -> bool:
 			for id: String in ["tea", "manqal", "mortar", "pan", "flour_table"]:
-				if id not in down and hangs(id) == [false, true]:
+				if id not in down and hangs(id) == [true, true]:
 					down.append(id)
 					print("       %.1f s: %s is down" % [Engine.get_physics_frames() / 60.0, id])
 			return down.size() == 5, 25.0)
+		check("all five have come down, one after the other", down.size() == 5, down)
+		var out := s.centre + (Vector2(root_of("door").x, root_of("door").z) - s.centre).normalized() * (s.wide + 7.0)
+		await stand(out.x, out.y, s.table.spot_on())
+		await wait(0.5)
 	for id: String in ["tea", "manqal", "mortar", "pan", "flour_table"] if shop == "gear" else []:
-		check("%s is gone from its rope and stands on the carved camp" % id, hangs(id) == [false, true], hangs(id))
+		check("%s is gone when you have left, and stands on the carved camp" % id, hangs(id) == [false, true], hangs(id))
 	ways = {}
 	by_slate = {}
 	longest = 0.0

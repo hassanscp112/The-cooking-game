@@ -19,6 +19,7 @@ const LEAVES := 25.0                                         # seconds after the
 const SOON := 0.9                                            # and so long until the next one lies on the shelf
 const LOOSE := 3                                             # not more of one ware lie about
 const OUT := 1.2                                             # so far outside the shop
+const SEEN := 6.0                                            # so far from the shop nobody sees what goes on in there
 const LOST := 14.0                                           # and not farther than this: a thing hops back
 const TRAY := 0.25                                           # half its width
 const BOWL := 0.085
@@ -164,6 +165,7 @@ func _ready() -> void:
 	mm.visible_instance_count = 0
 	_coins.multimesh = mm
 	_coins.material_override = Paint.mat(Purse.COIN)
+	_coins.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_coins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_coins)
 	if _bowl:
@@ -175,8 +177,6 @@ func _ready() -> void:
 	_find_basket.call_deferred()
 	if is_instance_valid(keeper) and keeper.has_signal("lowers"):
 		keeper.lowers.connect(func(id: String, _secs: float) -> void: _pulls = id)
-	if is_instance_valid(keeper) and "room" in keeper:       # it knows how large its shop is
-		keeper.room = wide + 1.0 + Vector2(keeper.home.x, keeper.home.z).distance_to(centre) if "home" in keeper else wide * 2.0
 
 
 func _counter() -> void:
@@ -333,7 +333,7 @@ func aimed(from: Vector3, way: Vector3, far: float) -> String:
 	for id: String in wares:
 		for w: Array in _aims(id):                           # [where, how far around that]
 			var along: float = (w[0] - from).dot(way)
-			if along < 0.15 or along > far + w[1]:
+			if along < 0.15 or along > far + maxf(w[1], 0.25):     # (the solid of a shelf is a plain box and often sticks out in front of the slate)
 				continue
 			var off: float = (from + way * along).distance_to(w[0]) / w[1]
 			if off < least:
@@ -703,10 +703,13 @@ func _hang(dt: float) -> void:
 				w[1] += dt / DOWN
 			if root.has_method("lower"):
 				root.lower(id, minf(1.0, w[1]))
-			if w[1] < 1.15:                                  # a moment on the straw, and it is off to the cart
+			if w[1] < 1.15:                                  # a moment on the straw
 				continue
+			if root.has_node("Mini_" + id):                  # on the carved camp one sees where it will stand
+				(root.get_node("Mini_" + id) as Node3D).visible = true
+			if w[0] < 600.0 and kitchen.cooks.values().any(func(c: Cook) -> bool: return c.place.distance_to(centre) < wide + SEEN):
+				continue                                     # and it goes to the cart when nobody looks: nothing vanishes before your eyes
 			_coming.erase(id)
-			Sfx.play("puff", (root.find_child("rope_" + id, true, false) as Node3D).global_position, 0.6)
 		var yes := market.has(id)
 		if _gone_home.get(id) == yes:
 			continue
@@ -863,9 +866,9 @@ func _hang_bell() -> void:
 	var at := Transform3D(Basis(Vector3.UP.cross(_toward), Vector3.UP, _toward), bowl_at())
 	if own:
 		at.origin = own.global_position
-	else:                                                    # behind the bowl, on the wood
+	else:                                                    # beside the bowl, on the wood
 		var away := _bowl.global_position - _tray.global_position if _tray else Vector3.ZERO
-		at.origin += Vector3(away.x, 0, away.z).normalized() * 0.05 - _toward * 0.18
+		at.origin += Vector3(away.x, 0, away.z).normalized() * 0.20 - _toward * 0.12
 		at.origin.y = _lies.origin.y
 	var stand := Paint.part(Market.MODEL, "Bell_Stand")
 	stand.material_override = Paint.mat(Market.PAINT)
