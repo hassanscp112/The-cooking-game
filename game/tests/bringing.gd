@@ -3,7 +3,7 @@ extends "res://tests/wood.gd"
 
 
 func _tests() -> Array[Callable]:
-	return [_sticks, _saw, _saw_by_hand, _long_saw, _barrow, _barrow_load, _barrow_ways, _barrow_calm, _barrow_wrists, _barrow_friend, _morning, _late]
+	return [_sticks, _saws_home, _saw, _saw_by_hand, _long_saw, _barrow, _barrow_load, _barrow_ways, _barrow_calm, _barrow_wrists, _barrow_friend, _morning, _late]
 
 
 func _sticks() -> void:
@@ -73,11 +73,50 @@ func take(id: int) -> Item:
 	return it
 
 
+## put away with one key they wait at their trunks again, and the small one slides off when somebody saws where it lies
+func _saws_home() -> void:
+	var t := w.trunks[0]
+	for far: float in [4.0, 1.0]:                             # from afar it flies, from near a hand lays it there
+		for id: int in [Woods.SAW, Woods.LONG_SAW]:
+			var it := k.thing(id) as WoodTool
+			await go(Vector2(it.home.origin.x - 0.6 * far, it.home.origin.z + 0.8 * far))
+			await look(it.home.origin)
+			take(id)
+			await wait(0.9)
+			check("in the hand it is free: %s from %s m" % [it.kind, far], it.holders.size() > 0 and not it.stuck)
+			f._put_away()
+			await wait(3.0)
+			check("and home again at its trunk", it.stuck and it.holders.is_empty() and it.global_position.distance_to(it.home.origin) < 0.01, [it.stuck, it.holders.size(), it.global_position.distance_to(it.home.origin)])
+	var s := k.thing(Woods.SAW) as WoodTool
+	w.act("sawn", [0, 1, 0, k.new_id()])
+	w.act("kerf", [0, 1, 0.02])
+	await wait(0.5)
+	check("the second round leaves it in peace", s.stuck and s.global_position.distance_to(s.home.origin) < 0.01)
+	w.act("sawn", [0, 1, 1, k.new_id()])
+	await wait(0.5)
+	check("and it doesn't mind the end of the log being near", s.stuck and t.off[1] == 2)
+	w.act("kerf", [0, 1, 0.02])
+	await wait(2.5)
+	var up := s.global_position.y - Clearing.high(Vector2(s.global_position.x, s.global_position.z))
+	check("for the third it slides off the log to the ground", not s.stuck and up < 0.12 and s.global_position.distance_to(s.home.origin) < 1.6, [s.stuck, up, s.global_position.distance_to(s.home.origin)])
+	t.fresh(1)
+	take(Woods.SAW)
+	await wait(0.6)
+	f._put_away()
+	await wait(3.0)
+	check("on a new morning's tree it can lie again", s.stuck)
+	k.tidy()
+	await wait(0.3)
+
+
 func _saw() -> void:
 	var t := w.trunks[0]
 	var s := k.thing(Woods.SAW) as WoodTool
 	check("the small saw waits on a trunk", s.stuck and s.global_position.distance_to(t.global_transform * Vector3(1.0, 0, 0)) < 0.5, s.global_position)
 	check("along it, never across", absf(s.global_basis.z.dot(t.global_basis.x)) > 0.98 and absf(k.thing(Woods.LONG_SAW).global_basis.z.dot(w.trunks[1].global_basis.x)) > 0.98)
+	var long: Item = k.thing(Woods.LONG_SAW)
+	var ends := [Vector3(0, 0.24, 0.675), Vector3(0, 0.24, -0.675)].map(func(p: Vector3) -> float: return (w.trunks[1].global_transform.affine_inverse() * (long.global_transform * p)).y)
+	check("no handle stands up over the log, from afar that was a rifle", ends.max() < 0.0 and absf(s.global_basis.y.y) < 0.35, [ends, s.global_basis.y.y])
 	var beside := s.global_position + t.global_basis.z * 0.9
 	await go(Vector2(beside.x, beside.z))
 	await look(s.global_transform * Vector3(0, 0, -0.1))
