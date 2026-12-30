@@ -253,8 +253,8 @@ def counter(b, r):
     zc = 1.75
     seesaw(b, (cx, 0, zc), -Q, .95)
     b.mark('counter', (cx, .95, zc), -90)
-    b.mark('slate', (cx + .05, .95, zc + .80), -90)
-    b.mark('bell', (cx + .16, .95, zc + .58), -90)
+    b.mark('slate', (cx + .05, .95, zc + 1.02), -108)       # clear of the bell, turned to whoever buys
+    b.mark('bell', (cx - .14, .95, zc + .67), -90)          # beside the bowl for whoever buys, before the slate
     b.mark('work', (cx + .12, .95, zc - .66), -90)
     b.mark('tool', (cx + .14, .95, zc - .92), -90)
     # its other end: a jar of dried flowers, a bowl of nuts to help oneself, a stack of baskets below
