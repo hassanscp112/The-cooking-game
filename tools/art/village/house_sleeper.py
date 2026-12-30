@@ -159,7 +159,7 @@ def outside(h):
         slab(p['stone'], up3((x0 + x1) / 2, (y + LOW) / 2 - .06, (z0 + z1) / 2), [x1 - x0, y - LOW + .12, z1 - z0], .02)
     slab(p['stone'], up3(DOOR, -.06, d - .16), [o['to'] - o['from'] + .10, .12, .52])
     # the chimney, field stones with a collar of straw where it comes out
-    stack(p['field'], CHIMNEY, 3.4, 6.35, .56, .36, 19, (-.14, 0), 9)
+    stack(p['field'], CHIMNEY, 5.0, 6.35, .45, .36, 19, (-.14, 0), 9)
     q = r.on(np.array([.105]), np.array([.12]))[0][0]
     p.smoke.append([up3(CHIMNEY[0] - .14, 6.35, CHIMNEY[1]), .4])
     # the pole under the nightcap: a young tree with a fork
