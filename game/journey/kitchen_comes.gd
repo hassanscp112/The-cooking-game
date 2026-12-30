@@ -27,7 +27,7 @@ const FALLS := 0.84                          # that part of a heave is lifting, 
 const SETTLES := 0.91                        # and from here on the roof goes down on them
 const STORE := Vector3(-5.80, 0, -1.70)      # where the first cart stands from then on, its shafts to the road
 const STALL := Vector3(-8.40, 0, 0.95)       # and the second horse, beside ours
-const SPEEDS: Array[float] = [0.0, 1.15, 1.55, 1.85, 2.05]      # metres a second with so many cooks
+const SPEEDS: Array[float] = [0.0, 2.6, 3.1, 3.5, 3.8]      # metres a second with so many cooks: one runs with it
 const TELL := 0.12
 const BRINGS: Array[int] = [1, 8, 9, 10, 6011]         # what comes along: a pot, a basket with two loaves, a board
 const NEW := Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)      # it goes to -x, like in the endless game
@@ -606,6 +606,11 @@ func to_move() -> Node3D:
 	return journey.cart if stage == FREE else cart if stage == MOVED else null
 
 
+## its two poles still stick out before it
+func poles_out() -> bool:
+	return stage == IN and (stowed[0] < 1.0 or stowed[1] < 1.0)
+
+
 ## why nobody can move it yet, "": now
 func held_up() -> String:
 	var t := _travel()
@@ -690,7 +695,7 @@ func _haul(dt: float) -> void:
 		if not kitchen.cooks.has(who):
 			pulls.erase(who)
 	_grip = minf(_grip + dt, 1.0) if led_ else 0.0
-	var lift := move_toward(shaft if stage == MOVED else _travel().shaft if _travel() else 0.0, 1.0 if led_ else 0.0, dt / 0.45)
+	var lift := move_toward(shaft if stage == MOVED else _travel().shaft if _travel() else 0.0, 1.0 if led_ else 0.0, dt / 0.25)
 	if stage == MOVED:
 		shaft = lift
 	elif _travel():
@@ -700,10 +705,10 @@ func _haul(dt: float) -> void:
 			shaft = move_toward(shaft, 0.0, dt / 0.55)
 		_undone += dt
 	var left := (old_long() - back) if stage == FREE else _at_end - s
-	var want: float = SPEEDS[mini(pulls.size(), 4)] if led_ and _grip > 0.55 else 0.0
-	want = minf(want, sqrt(2.0 * 0.45 * maxf(0.0, left)) + 0.03)
+	var want: float = SPEEDS[mini(pulls.size(), 4)] if led_ and _grip > 0.30 else 0.0
+	want = minf(want, sqrt(2.0 * 1.7 * maxf(0.0, left)) + 0.03)
 	if kitchen.host():
-		v = move_toward(v, want, dt * (0.75 if want > v else 2.2))
+		v = move_toward(v, want, dt * (2.4 if want > v else 3.0))
 	var step := minf(v * dt, left)
 	if not kitchen.host():
 		var e := _off * (1.0 - exp(-4.0 * dt))
@@ -774,7 +779,7 @@ func _settle(dt: float) -> void:
 	_since += dt
 	var done := floorf(high * HEAVES + 0.001)
 	if caught(high):
-		high = minf((done + 1.0) / HEAVES, high + dt * 0.16)
+		high = minf((done + 1.0) / HEAVES, high + dt * 0.30)
 		if not caught(high):
 			high = (done + 1.0) / HEAVES                         # and not a hair less, or the kitchen is never ready
 			Sfx.play("wood_knock", cart.global_position + Vector3.UP * 1.5, 0.8, 1.0 + 0.12 * done)

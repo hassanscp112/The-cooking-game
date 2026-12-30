@@ -453,6 +453,24 @@ func _hint(dt: float) -> void:
 		main.hud.toast(["The camp is cold. Lay the stones to a ring, one beside the other.", "Now the dry leaves, into the middle.", "Sticks and wood lean on the leaves.", "A flint in each hand, and strike them over the leaves.", "The poles are still on the ground."][step], 6.0)
 
 
+## what is still to be done until the camp stands, and until the new kitchen is open: the row at the top, see ui/steps.gd. The travel part adds poles and pot
+func steps() -> Array:
+	var out := []
+	if not on:
+		return out
+	if not fire.packed:
+		var parts := {stones = 1.0 - fire.missing("stone") / float(CampFire.NEED.stone), wood = 1.0 - (fire.missing("leaf") + fire.missing("stick") + fire.missing("log")) / float(CampFire.NEED.leaf + CampFire.NEED.stick + CampFire.NEED.log), flame = clampf(fire.glow * 0.99, 0.0, 0.99) if not fire.burns else 1.0}
+		for m: String in parts:
+			out.append({of = "camp", at = 10 + 10 * parts.keys().find(m), mark = m, part = parts[m]})
+	var k := kitchen_cart
+	if k and k.stage >= KitchenComes.PAID:
+		var a := {strap = float(k.stage > KitchenComes.PAID), push = k.back / KitchenComes.old_long() if k.stage == KitchenComes.FREE else float(k.stage > KitchenComes.FREE),
+			wheel = float(k.stage >= KitchenComes.IN and not k.poles_out()) if k.stage != KitchenComes.MOVED else 0.8 * inverse_lerp(KitchenComes.at_sale(), k._at_end, k.s), roof = k.high if k.stage < KitchenComes.DONE else 1.0}
+		for m: String in a:
+			out.append({of = "kitchen", at = 10 + 10 * a.keys().find(m), mark = m, part = clampf(a[m], 0.0, 1.0)})
+	return out
+
+
 # ------------------------------------------------------------ on the road
 
 ## The cart with everything on it, moved by `pose` from where it stands parked. IDENTITY: it is parked again, and all is as it was. (Or `stand`, when it is the storage.)
