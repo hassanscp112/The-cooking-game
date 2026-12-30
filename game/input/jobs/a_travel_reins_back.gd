@@ -77,14 +77,16 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 				_what = SWING
 				_t = 0.0
 			return h.clasp(t.harness.on_collar(t.harness.hangs(0.09), _n), t.cart.global_basis.x, 0.035)
-		SWING:                                               # to you, and away from the cart: that is how one takes a run
+		SWING:                                               # up and to you, and away from the cart: that is how one takes a run. High, so that the rope never hangs down across shaft or chain
 			if _t > 0.42 and _self or _t > 0.30 and drag.length() > 0.012:
 				_act("reins", [true])
 				Sfx.buzz(35)
 				_what = THROW
 				_t = 0.0
 			var e := smoothstep(0.0, 0.42, _t)
-			var p: Vector3 = f.cook.head + see * Vector3(0.20, -0.50, -0.42) + t.cart.global_basis.x * 0.16 * e
+			var to_it := t.harness.on_collar(t.harness.hangs(), _n) - f.cook.head
+			to_it.y = 0.0
+			var p: Vector3 = f.cook.head + to_it.normalized() * 0.42 + Vector3.DOWN * 0.13 + t.cart.global_basis.x * 0.16 * e
 			return h.clasp(p, t.cart.global_basis.x.lerp(see * Vector3.FORWARD, 0.35).normalized(), 0.03)
 		THROW:
 			if _t > 0.42:

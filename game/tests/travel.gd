@@ -426,6 +426,11 @@ func _rides_from(far: float) -> void:
 	_packed(far)
 
 
+## metres a second squared: the hardest place is the village bridge
+func _bump() -> float:
+	return 2.0
+
+
 func _first_far() -> float:
 	return 3.6
 
@@ -527,7 +532,7 @@ func touch() -> void:
 	check("nor the shafts into its sides", side[0] > 0.01, side)
 	check("the loops hold: from ring to shaft it is never further than they are long", tie[0] < 0.34, tie)
 	check("the reins end in the hands", hand[0] < 0.05, hand)
-	check("the seat is not thrown about", hard < 2.0, "at most %.2f m/s2 at %.1f m, usual %.2f, %d pictures" % [hard, turned, sqrt(sum / seat.size()), n])
+	check("the seat is not thrown about", hard < _bump(), "at most %.2f m/s2 at %.1f m, usual %.2f, %d pictures" % [hard, turned, sqrt(sum / seat.size()), n])
 
 
 ## how much room is over the cloth roof under everything the road passes: `under roof` instead of check

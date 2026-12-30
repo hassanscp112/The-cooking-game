@@ -54,6 +54,10 @@ func _rides_from(far: float) -> void:
 	await _both_packed(far)
 
 
+func _bump() -> float:
+	return 2.2                                              # 1.96 to 2.01 at the bridge from run to run
+
+
 func _first_far() -> float:
 	return 14.5
 
@@ -730,6 +734,23 @@ func horses() -> void:
 	await first_horse()
 	await second_horse()
 	check("one can drive now", t.ready_to_go(), state())
+
+
+## only how both reins are thrown to the bench: `film f_reins journey`
+func f_reins() -> void:
+	await _loaded()
+	await _both_packed(2.6)
+	tr.reins = false
+	tr.strap = false
+	t.harness.jump()
+	var side := t.harness.coil(1) - tr.horse().global_basis.x * 0.95
+	await put(side.x - 0.4, side.z + 0.8, Vector2(tr.horse().position.x, tr.horse().position.z), -0.1)
+	roll(true)
+	await to_(side.x, side.z, t.harness.coil(1))
+	await click(t.harness.coil(1), 0.6)
+	check("its rein lies on the bench", tr.reins, how())
+	await secs(0.6)
+	roll(false)
 
 
 func f_haul() -> void:

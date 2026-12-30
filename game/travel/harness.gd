@@ -417,6 +417,7 @@ func _draw_reins(dt: float) -> void:
 					var q: Vector3 = OVER[k - HEAD - 1]
 					lies = on_collar(Vector3((q.x if far_ else maxf(q.x, 0.16 + 0.03 * (k - HEAD))) * s_, q.y if far_ else 1.45 - 0.07 * (k - HEAD), q.z), n)
 				p[k] = lies.lerp(p[k], e) + Vector3.UP * 0.55 * sin(PI * e) * u
+			p = _soft(p, body, from_body, smoothstep(0.0, 0.12, goes))
 		ends.append(p)
 	# between the hands the rest hangs in a bow. As long as the left horse still has its own that is the loose end of the right one
 	var alone := two != null and thrown_left < 1.0
@@ -439,6 +440,25 @@ func _draw_reins(dt: float) -> void:
 		if there[i]:
 			_tube(m, ends[i])
 	m.surface_end()
+
+
+## A rope on its way has no corners. `much`: 0 it is coiled up and only rounder, 1 it flies, and what is drawn into it straightens out
+func _soft(p: PackedVector3Array, body: Transform3D, from_body: Transform3D, much: float) -> PackedVector3Array:
+	for turn in 6 if much > 0.0 else 0:
+		var was := p.duplicate()
+		for k in range(HEAD + 1, p.size() - 1):
+			var q := was[k].lerp((was[k - 1] + was[k + 1]) * 0.5, 0.7 * much)
+			var r := from_body * q
+			var floor_ := over(r)
+			if floor_ > r.y:
+				q = body * Vector3(r.x, floor_, r.z)
+			p[k] = q
+	var fine := p.slice(0, HEAD)
+	for k in range(HEAD, p.size() - 1):
+		for n in 3:
+			fine.append(p[k].cubic_interpolate(p[k + 1], p[k - 1], p[mini(k + 2, p.size() - 1)], n / 3.0))
+	fine.append(p[-1])
+	return fine
 
 
 func _tube(m: ImmediateMesh, p: PackedVector3Array) -> void:
