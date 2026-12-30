@@ -3,6 +3,7 @@
  "wall": 0.4,
  "walls_high": 2.4,
  "stands": 0.4,
+ "open": true,
  "openings": [
   {"side": "front", "kind": "door", "from": 0.7, "to": 2.0, "low": 0, "high": 2.12, "arch": 0.3, "hinge": 1, "stuff": "green"}
  ],

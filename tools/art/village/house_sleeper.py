@@ -12,7 +12,7 @@ from craft import barrel, bench, bucket, climber_on, firewood, frame, pumpkin, r
 from houses import half, hangs, lantern, up3
 from kit import stone, step, tube, unit
 from plants import clump
-from shapes import ONE, PLAIN, Hood, Pile, beam, beam_box, post, quad, rect_walls, slab, stack
+from shapes import ONE, PLAIN, Hood, Pile, beam, beam_box, post, quad, rect_walls, sheet, slab, stack
 
 LOW = -.4                                                        # the ground round it
 DOOR = 1.35                                                      # its middle
@@ -42,11 +42,12 @@ def nightcap(p):
     way = at.curve(np.array([(4.6, 4.05, -.2), (5.9, 3.98, -.2), (6.85, 3.95, -.02), (7.42, 3.55, .45), (7.62, 2.85, 1.10), (7.66, 2.20, 1.75), TIP]), .20)
     k = np.linspace(0, 1, len(way))
     r = np.interp(k, [0, .25, .45, .65, .85, 1], [.86, .84, .68, .46, .27, .15])
-    many = 9
-    bind = np.linspace(.30, .93, many)
+    many = 7
+    bind = np.linspace(.34, .93, many)
     waist = sum(np.exp(-((k - b) / .012) ** 2) for b in bind)
-    full = r * (1 + .06 * np.abs(np.sin((k - .30) / .63 * np.pi * (many - 1)))) * (1 - .10 * waist)
-    tube(p['straw'], way, full, 14 if not PLAIN[0] else 7, 2., lambda q, t, a: np.tile(ONE * [.95, 1, 1, 1], (len(q), 1)), .03, 3)
+    full = r * (1 + .06 * np.abs(np.sin((k - .34) / .59 * np.pi * (many - 1)))) * (1 - .10 * waist)
+    out = way[:, 0] > 6.22                                          # it begins in the overhang: inside one must not see it
+    tube(p['straw'], way[out], full[out], 14 if not PLAIN[0] else 7, 2., lambda q, t, a: np.tile(ONE * [.95, 1, 1, 1], (len(q), 1)), .03, 3)
     tube(p['ends'], [way[-1] - (way[-1] - way[-2]) * .2, way[-1] + (way[-1] - way[-2]) * .1], [full[-1] * .98, full[-1] * .7], 10, 2., craft.plain, .05, 4, close=True)
     if PLAIN[0]:
         return
@@ -54,7 +55,7 @@ def nightcap(p):
     for b in bind:                                                 # its ropes
         q = np.array([np.interp(b, k, way[:, i]) for i in range(3)])
         n = unit(np.array([np.interp(b, k, d[:, i]) for i in range(3)]))
-        ring(p['wicker'], q, np.interp(b, k, full) + .012, .024, 9, n, .8)
+        ring(p['wicker'], q, np.interp(b, k, full) + .014, .028, 8, n, .8)
     g = np.random.default_rng(6)
     for _ in range(26):                                            # and straws that got loose at its end
         a = g.random() * 6.28
@@ -95,12 +96,29 @@ def lids():
     return [(at_wall(side)[0](s, y + h / 2 + .02, .085), at_wall(side)[1], w + .12, h + .02) for side, s, y, w, h in WINDOWS]
 
 
+def lid(wide=1.17, long=.82):
+    """what hangs before a window: a mat of straw between two rods. Zero is the middle of its hinge, it hangs down, its front is +z. All windows are of one size"""
+    p = Pile()
+    x, y = np.linspace(-wide / 2, wide / 2, 9), np.linspace(0, -long, 6)
+    for s in (1, -1):
+        P = np.array([[up3(a, b + (.012 * np.sin(a * 21) if k == 5 else 0), s * (.026 + .006 * np.cos(a * 34 + k * 3.1))) for a in x] for k, b in enumerate(y)])
+        sheet(p['straw'], P, up3(0, 0, s), 1.2)
+    for a, b in ((-wide / 2, -1), (wide / 2, 1)):
+        quad(p['straw'], [up3(a, 0, -.026), up3(a, 0, .026), up3(a, -long, .026), up3(a, -long, -.026)], [[0, 0], [.05, 0], [.05, .5], [0, .5]], ONE, up3(b, 0, 0))
+    for b in (-.012, -long + .03):
+        tube(p['wood'], [up3(-wide / 2 - .05, b, .0), up3(wide / 2 + .05, b, .0)], [.040, .036], 6, 2., craft.plain, .06, 3, close=True)
+    return p
+
+
 def leaf(p, o, wide, high, side):
     """its door: broad old planks under a bent top, with a round hole to look out through, stopped with a rag because it draws"""
     g, n = np.random.default_rng(5), 5
     e = np.linspace(0, wide, n + 1) + np.concatenate([[0], g.normal(size=n - 1) * .014, [0]])
-    top = lambda t: high - .02 - o['arch'] * np.abs(2 * t / wide - 1) ** 2
+    top = lambda t: high - .005 - o['arch'] * .63 * np.abs(2 * t / wide - 1) ** 2      # as the lintel over it bends, see craft.frame
     P = lambda x, y, z: up3(side * x, y, z)
+    for q in e[1:-1]:                                              # a strip behind each joint: no light gets through
+        for z in (1, -1):
+            quad(p['green'], [P(q - .02, .02, .001 * z), P(q + .02, .02, .001 * z), P(q + .02, top(q) - .01, .001 * z), P(q - .02, top(q) - .01, .001 * z)], [[0, 0], [.02, 0], [.02, 1], [0, 1]], shade(.5), up3(0, 0, z))
     for i in range(n):
         a, b, m = e[i] + .004, e[i + 1] - .004, (e[i] + e[i + 1]) / 2
         c, u, z = shade(.78 + .22 * g.random()), .125 * int(g.integers(8)) + .02, .030 + .006 * g.random()
@@ -125,7 +143,7 @@ def leaf(p, o, wide, high, side):
 def outside(h):
     p, (w, d) = Pile(), half(h)
     r = roof()
-    r.thatch(p, rows=6, lift=.080, rag=.09, seed=17, fine=.40, fringe=(.05, .15), cap=.50)
+    r.thatch(p, rows=6, lift=.080, rag=.09, seed=17, fine=.46, fringe=(.05, .15), cap=.50)
     hangs(p, r)
     nightcap(p)
     holes = {}
@@ -193,13 +211,32 @@ def things(p, w, d, r):
     slipper(p, up3(2.02, -.13, d + .30), .15), slipper(p, up3(2.20, -.13, d + .34), -.25)
     lantern(p, up3(2.62, 2.10, d + .30), .9)
     post(p['iron'], up3(2.62, 2.11, d - .02), up3(2.62, 2.12, d + .33), .014, 2, 4)
-    firewood(p, up3(w + .13, LOW, -1.1), 2.7, 1.30, .46, np.pi / 2, 5, True)
+    firewood(p, up3(w + .13, LOW, -1.35), 2.1, 1.10, .46, np.pi / 2, 5, True)
     barrel(p, up3(-w - .50, LOW, d - .35), .36, .92, 'water', 3)
     bucket(p, up3(-w - .62, LOW, d + .42), .16, .27, 2, water=False)
     climber_on(p, plants.ROSE, up3(5.05, 2.0, d + .02), (1, 0, 0), (0, 0, 1), 1.1, 1.5, 11)
     climber_on(p, plants.IVY, up3(-w - .02, 2.5, -.4), (0, 0, -1), (-1, 0, 0), 2.2, 2.7, 12)
     tall(p, [(5.35 + .33 * k, LOW, d + .55 + .10 * (k % 2)) for k in range(4)], 2, 1.8, (0, 1, 2))
     pumpkins(p, w, d, r)
+    behind(p, w, d)
+
+
+def behind(p, w, d):
+    """the back of the house: a blanket that airs under the eave and was forgotten there, flowers that sowed themselves, a bench nobody sat on for years"""
+    x0, x1, z = -3.35, -1.55, -d - .20
+    tube(p['wood'], [up3(x0 - .25, 1.60, z), up3(x1 + .22, 1.57, z)], [.030, .026], 6, 2., craft.plain, .05, 2, close=True)
+    for x in (x0 - .12, x1 + .10):
+        post(p['wood'], up3(x, 1.57, -d + .02), up3(x, 1.59, z - .02), .022, 3, 5)
+    xs, ys = np.linspace(x0, x1, 9), np.array([1.63, 1.36, 1.20, .92, .76, .50, .34])
+    for k in range(len(ys) - 1):                                   # stripes across it, nothing down it
+        P = np.array([[up3(x, y - .03 * np.sin(1.75 * (x - x0)) * (1.63 - y), z - .036 - .035 * np.sin(x * 9 + y) * min((1.64 - y) * 1.5, 1)) for x in xs] for y in ys[k:k + 2]])
+        for o in (0, .012):
+            sheet(p['cloth:' + ('red', 'cream', 'blue', 'cream', 'ochre', 'cream')[k]], P + [0, 0, o], up3(0, 0, -1 if o == 0 else 1), 1.)
+    tall(p, [(2.1 + .36 * k, LOW, -d - .42 - .12 * (k % 2)) for k in range(5)], 9, 1.7, (0, 1, 2))
+    tall(p, [(-4.6 + .30 * k, LOW, -d - .40 - .10 * (k % 2)) for k in range(3)], 14, 1.5, (0, 1, 2))
+    climber_on(p, plants.IVY, up3(w - 1.0, 1.75, -d - .02), (-1, 0, 0), (0, 0, -1), 1.7, 1.9, 15)
+    bench(p, up3(-.65, LOW, -d - .45), up3(1.75, LOW, -d - .45), .40, .38)
+    bucket(p, up3(1.30, LOW + .40, -d - .45), .15, .25, 5, water=True)
 
 
 def pumpkins(p, w, d, r):
