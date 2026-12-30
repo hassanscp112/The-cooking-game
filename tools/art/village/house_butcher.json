@@ -1,0 +1,49 @@
+{
+ "shop": true,
+ "inside": [
+  9.6,
+  8.6
+ ],
+ "wall": 0.5,
+ "walls_high": 3.0,
+ "openings": [
+  {
+   "side": "front",
+   "kind": "door",
+   "from": -2.3,
+   "to": -0.8,
+   "low": 0,
+   "high": 2.35
+  },
+  {
+   "side": "front",
+   "kind": "hatch",
+   "from": 0.2,
+   "to": 2.0,
+   "low": 0.9,
+   "high": 2.1
+  },
+  {
+   "side": "left",
+   "kind": "water",
+   "from": -0.46,
+   "to": -0.19,
+   "low": 0.84,
+   "high": 1.12
+  },
+  {
+   "side": "right",
+   "kind": "water",
+   "from": -0.46,
+   "to": -0.19,
+   "low": 0.78,
+   "high": 1.06
+  }
+ ],
+ "keeper": [
+  0.2,
+  -1.42,
+  0
+ ],
+ "stands": 0.35
+}

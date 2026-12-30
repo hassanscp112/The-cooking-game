@@ -5,7 +5,8 @@ In the frame of the house: zero on the floor in the middle, +z out of the door. 
 import numpy as np
 
 import plan as at
-from craft import lid, turned
+import plants
+from craft import bench, broom, firewood, lid, ring, turned
 from kit import step, stone, tube, unit
 from shapes import ONE, PLAIN, Pile, beam_box, quad, sheet, slab
 
@@ -15,10 +16,10 @@ even = lambda q, t, k: np.tile(ONE, (len(q), 1))
 TAU = 2 * np.pi
 H = at.HOUSES['bees']
 IN, OUT = H['round'], H['round'] + H['wall']                 # the wall's inner and outer face
-FOOT = -H.get('step', .36)                                     # the meadow lies so much lower than the floor
+FOOT = -H['stands']                                     # the meadow lies so much lower than the floor
 DOOR = np.pi / 2
 W, SPRING, TOP = 1.36, 1.56, 2.24                              # the hole a cook walks through: how wide, where its arch begins, its highest point
-IN_FROM = .27                                                  # so deep in the wall, from outside, the outer frame ends and that of the room begins
+IN_FROM = .10                                                  # so deep in the wall, from outside, the outer frame ends and that of the room begins
 FRAME = .17                                                    # how thick the frame round it is
 # round windows: angle, middle above the floor, radius of the hole in the wall
 EYES = [(DOOR + 1.12, 1.42, .43), (DOOR - 1.12, 1.42, .43), (DOOR + 2.60, 1.50, .38)]
@@ -174,18 +175,18 @@ def roof(p):
     """one rope of straw after the other. Straw runs along the rope; bramble sews each one to the one below"""
     g = np.random.default_rng(8)
     s = p['straw']
-    n = 60
+    n = 44
     a = np.linspace(0, TAU, n + 1)
     fat = LONG / ROPES
     for i in range(ROPES):
         wind = lambda x: (i + (x / TAU if 0 < i < ROPES - 1 else (x / TAU * (i == 0)) * 0)) / ROPES      # it climbs as it goes round
         t0 = i / ROPES
-        k = n if i < 11 else n // 2 if i < 15 else n // 4
+        k = n if i < 10 else n // 2 if i < 15 else n // 4
         A = np.linspace(0, TAU, k + 1)
         big = .105 * (1 + .16 * (np.random.default_rng(i).random(k + 1) - .5))
         big[-1] = big[0]
         P, N, C, V = [], [], [], []
-        for v, o, dark in ((-.04, .1, .40), (.10, .66, .74), (.36, 1.0, .97), (.68, .92, 1.04), (.92, .38, .86), (1.04, -.1, .46)):
+        for v, o, dark in ((-.03, .1, .42), (.18, .86, .84), (.62, 1.0, 1.04), (1.02, .0, .60)):
             q = bell(A, t0 + v / ROPES, big * o)
             P.append(q), N.append(bell(A, t0 + v / ROPES, 1. + 0 * A) - bell(A, t0 + v / ROPES, 0 * A)), C.append(np.full(k + 1, dark)), V.append(v * fat * 1.3)
         P, N, C = np.stack(P, 1), np.stack(N, 1), np.stack(C, 1)
@@ -198,13 +199,13 @@ def roof(p):
         if PLAIN[0] or r < .8:
             continue
         # the bramble: a strip over the rope every hand's breadth, slanting, never one above the other
-        many = int(TAU * r / .52)
+        many = int(TAU * r / .78)
         for j in range(many):
             w = (j + .5 * (i % 2) + .22 * g.random()) / many * TAU
             d = .020 / r
-            e = [(w, .02, .5), (w + .035 / r, .36, 1.12), (w + .075 / r, .70, 1.06), (w + .10 / r, .99, .30)]
+            e = [(w, .02, .42), (w + .05 / r, .40, 1.14), (w + .10 / r, .99, .30)]
             L = np.array([[bell(x - d, t0 + v / ROPES, .105 * o + .012), bell(x + d, t0 + v / ROPES, .105 * o + .012)] for x, v, o in e])
-            sheet(p['bark'], L, out_of(w) + [0, .4, 0], uv=np.stack(np.meshgrid([0, .02], [0, .05, .10, .15]), 2), c=np.tile(np.array([.7, 1., 1., .7])[:, None, None] * [1, 0, 0, 0], (1, 2, 1)))
+            sheet(p['bark'], L, out_of(w) + [0, .4, 0], uv=np.stack(np.meshgrid([0, .02], [0, .07, .15]), 2), c=np.tile(np.array([.7, 1., .7])[:, None, None] * [1, 0, 0, 0], (1, 2, 1)))
     # its brim from below: straw, and the ends of the rafters it lies on
     under = lambda a, r: bell(a, np.interp(r, [OUT - .35, 5.16], [_t_at(OUT - .35), 0.]), -THICK * np.interp(r, [OUT - .3, 5.16], [1., .45]))
     rr = np.array([5.17, 4.95, 4.6, 4.25, OUT - .35])
@@ -212,18 +213,18 @@ def roof(p):
     run = np.round(TAU * 4.6 / 2) * a / TAU
     sheet(p['reed'], P, np.array([0, -1., 0]), uv=np.stack([np.repeat(run[:, None], 5, 1), np.tile(np.array([0, .12, .3, .5, .75]), (n + 1, 1))], 2), c=np.tile(np.array([.80, .72, .62, .52, .4])[None, :, None] * [1, 0, 0, 0], (n + 1, 1, 1)))
     # here and there a loose straw hangs from the brim
-    for k in range(0 if PLAIN[0] else 110):
-        x, w, b = TAU * (k + g.random()) / 110, .0022 + .0016 * g.random(), .05 + .13 * g.random() ** 2
+    for k in range(0 if PLAIN[0] else 90):
+        x, w, b = TAU * (k + g.random()) / 90, .0022 + .0016 * g.random(), .05 + .13 * g.random() ** 2
         m = bell(x, 0., .01) + [0, .02, 0]
         d = out_of(x) * b * .3 + out_of(x + np.pi / 2) * b * .5 * g.normal() + [0, -b, 0]
         t = np.array([bell(x - w, 0., .01) + [0, .02, 0], bell(x + w, 0., .01) + [0, .02, 0], m + d])
         for q in (t, t[::-1]):
             s.tris([q], [[[x, 0], [x + .01, 0], [x, .08]]], [np.array([[.7, 0, 0, 0]] * 2 + [[1.05, 0, 0, 0]])[:: 1 if q is t else -1]])
     if not PLAIN[0]:
-        for i in range(26):                                        # rafters: they end under the brim
-            w = (i + .5) / 26 * TAU
+        for i in range(22):                                        # rafters: they end under the brim
+            w = (i + .5) / 22 * TAU
             e = [under(w, r) - [0, .055, 0] for r in (OUT - .25, 4.4, 4.92)]
-            tube(p['beam'], e, [.062, .058, .050], 6, 2., lambda q, t, k: np.tile(shade(.62), (len(q), 1)), .10, i, close=True)
+            tube(p['beam'], e, [.062, .058, .050], 5, 2., lambda q, t, k: np.tile(shade(.62), (len(q), 1)), .10, i, close=True)
     # the end of the rope is tied into a knot on top, and the rest of it hangs over
     t = bell(0., 1.) * 0 + bell(np.linspace(0, TAU, 9)[:-1], 1.).mean(0)
     way = at.curve(np.array([t - [0, .20, 0], t + [0, .16, 0], t + [-.06, .42, -.03], t + [-.30, .56, -.14], t + [-.58, .46, -.28], t + [-.72, .16, -.36]]), .11)
@@ -292,7 +293,7 @@ def comb(p, m, sd, o, r, size=.135, thick=.016, deep=.05, stuff='beam', full=())
             beam_box(p[stuff], (a_ + b_) / 2, d, np.cross(o, d), o, [np.linalg.norm(b_ - a_), thick * 1.7, deep], shade(.9))
 
 
-def leaf(p_):
+def leaf(p_, o=None, wide=None, high=None, side=-1):
     """the door itself, in a frame of its own: zero on the floor in its hinge, closed it reaches along -x, +z to the outside. Hinged on the right of who comes in"""
     g, p = np.random.default_rng(6), Pile()
     w = W / 2 - FRAME - .012
@@ -375,13 +376,12 @@ def lump(s, m, r, n):
 
 
 def hinge():
-    """where the door hangs, in the frame of the house: half way into the wall"""
-    m, sd, o, _ = panel(DOOR - PANEL[0], DOOR + PANEL[0], OUT)
-    return m + o * -.20 + sd * (W / 2 - FRAME - .012)
+    """where the door hangs, in the frame of the house (build.py works out the same from "openings" in house_bees.json)"""
+    return up3(W / 2 - FRAME - .012, 0, IN + H['wall'] * .62)
 
 
 # ------------------------------------------------------------ all of it
-def bees(h):
+def outside(h):
     p = Pile()
     wall(p['plaster'], OUT)
     reveals(p['plaster'])
@@ -401,7 +401,7 @@ def bees(h):
         for row, (y, tall) in enumerate(((FOOT - .06, .40), (FOOT + .27, .26))):
             x = DOOR + .19 + .05 * row
             while x < DOOR + TAU - .20:
-                w = (.34 + .34 * g.random()) * (1.15 if row == 0 else .9)
+                w = (.40 + .42 * g.random()) * (1.15 if row == 0 else .9)
                 w = min(w, (DOOR + TAU - .16 - x) * OUT)
                 q = x + w / 2 / OUT
                 laid(foot if g.random() < .7 else p['cobble'], out_of(q) * (OUT + .07 - .03 * row) + [0, y + tall / 2, 0], q, w * .97, tall * (.92 + .14 * g.random()), .30, int(g.integers(1 << 30)))
@@ -410,7 +410,7 @@ def bees(h):
     m, sd, o, half = panel(DOOR - PANEL[0], DOOR + PANEL[0], OUT)
     q = outline('door', .0, 7)
     q[[0, -1], 1] -= .02
-    bow(p['beam'], q, m, sd, o, FRAME, .05, -IN_FROM, seed=2, foot=0)
+    bow(p['beam'], q, m, sd, o, FRAME, .10, -IN_FROM, seed=2, foot=0)
     slab(p['stone'], m + [0, -.075, -.19], [W + .10, .15, .64])
     for y, z, w, d, a in ((FOOT * .5 - .10, .46, 1.85, .62, .015), (FOOT - .10, .98, 2.3, .66, -.03)):
         tread(p['stone'], m + [.03 * w, y, z], w, d, .22, a, int(w * 10))
@@ -423,8 +423,6 @@ def bees(h):
         p.lamps.append((m + [0, what[0], 0] + o * .55, .5))
         ledge = m + [0, what[0] - what[1] - .05, 0] + o * .06       # a stone to lean on
         beam_box(p['stone'], ledge, sd, [0, 1, 0], o, [what[1] * 1.9, .07, .24], shade(.95))
-    q = np.stack([m for m in (hinge(),)])[0]
-    p.lamps.append((q + [-.5, 1.6, .9], .35))
     chimney(p)
     flight(p)
     p.smoke.append([CHIMNEY[-1] + [0, .1, 0], .35])
@@ -435,21 +433,21 @@ def laid(s, m, a, w, tall, deep, seed):
     """a stone in a wall: broad face outwards, its edges knocked off"""
     g = np.random.default_rng(seed)
     o, sd = out_of(a), out_of(a - np.pi / 2)
-    e = np.array([[-1, -1], [-.3, -1.06], [.35, -1.0], [1, -.92], [1.03, .1], [.94, .95], [.2, 1.05], [-.5, 1.], [-1, .90], [-1.05, -.1]]) * [w / 2, tall / 2]
+    e = np.array([[-1, -.98], [.1, -1.06], [1, -.92], [1.04, .3], [.62, 1.03], [-.5, 1.02], [-1.03, .55]]) * [w / 2, tall / 2]
     e = e * (1 + .07 * g.normal(size=e.shape))
     y = np.array([0, 1., 0])
     P = lambda q, z: m + q[:, :1] * sd + q[:, 1:] * y + o * z
     n = len(e)
-    r = [P(e, -deep / 2), P(e, .02), P(e * [1 - .035 / w * 2, 1 - .035 / tall * 2], .058 + .02 * g.random()), P(e * .45, .075 + .03 * g.random())]
+    r = [P(e, -.10), P(e, .015), P(e * [1 - .045 / w * 2, 1 - .045 / tall * 2], .062 + .025 * g.random())]
     R = np.stack([np.concatenate([x, x[:1]]) for x in r], 1)
     off = g.random(2)
     far = unit(e)
-    uv = np.stack([np.concatenate([x, x[:1]]) for x in (e + far * .24, e + far * .07, e * .97, e * .45)], 1) / 2 + off
+    uv = np.stack([np.concatenate([x, x[:1]]) for x in (e + far * .10, e + far * .05, e * .97)], 1) / 2 + off
     f = .74 + .30 * g.random()
-    sheet(s, R, (R - m) + o * .2, uv=uv, c=np.tile(np.array([.4, .72, 1., 1.])[None, :, None] * f * [1, 0, 0, 0], (n + 1, 1, 1)))
+    sheet(s, R, (R - m) + o * .2, uv=uv, c=np.tile(np.array([.45, .74, 1.])[None, :, None] * f * [1, 0, 0, 0], (n + 1, 1, 1)))
     k = P(np.zeros((1, 2)), .085 + .03 * g.random())[0]
     for i in range(n):
-        s.tris([[k, r[3][(i + 1) % n], r[3][i]][:: -1 if np.cross(r[3][(i + 1) % n] - k, r[3][i] - k) @ o < 0 else 1]], [[off, off + e[(i + 1) % n] * .22, off + e[i] * .22]], [np.tile(shade(f), (3, 1))])
+        s.tris([[k, r[2][(i + 1) % n], r[2][i]][:: -1 if np.cross(r[2][(i + 1) % n] - k, r[2][i] - k) @ o < 0 else 1]], [[off, off + e[(i + 1) % n] * .48, off + e[i] * .48]], [np.tile(shade(f), (3, 1))])
 
 
 def tread(s, m, w, d, tall, turn, seed):
@@ -508,3 +506,193 @@ def flight(p):
         p['iron:char'].tris([q if np.cross(q[1] - q[0], q[2] - q[0]) @ n > 0 else q[::-1]], [[[0, 0], [.1, 0], [.1, .1]]], [np.tile(shade(.25), (3, 1))])
     beam_box(p['pale'], m - v * .235 + n * .20, sd, unit(v - n * .12), unit(n + v * .12), [.42, .035, .26], ONE)
     p.flight = m
+
+
+# ------------------------------------------------------------ the garden, for the bees
+STAND = dict(at=(-6.35, 2.35), turn=1.02)                          # the long stone with the hives on it: they look into the morning
+HIVES = [(-1.12, .27, .50, 1), (-.42, .31, .60, 2), (.36, .25, .44, 3), (1.05, .30, .56, 4)]      # along it, how wide, how high
+LOGS = [(5.55, -2.10, .23, 1.05), (6.15, -1.40, .20, .86), (5.35, -3.0, .25, 1.22)]      # and hollow trunks, as it was done before there were ropes
+BASIN = 3.95, 5.35
+
+
+def hive(p, m, r, h, face, seed, hat=True):
+    """a hive of straw rope, a hole low in front, a board to land on. It has a hood of its own against the rain, and the tip hangs over"""
+    g = np.random.default_rng(seed)
+    n, k = 5, 11
+    f = np.linspace(0, 1, n + 1)
+    R = lambda x: r * np.sqrt(np.clip(1 - (np.maximum(x - .35, 0) / .68) ** 2, 0, 1)) * (.94 + .06 * np.clip(x / .35, 0, 1))
+    P = []
+    for a, b in zip(f, f[1:]):
+        P += [(R(a) - .008, h * a), (R(a * .5 + b * .5) + .020, h * (a * .5 + b * .5))]
+    turned(p['straw'], m, P + [(R(.98), h)], k, seed, True, .015, seed)
+    o = up3(np.cos(face), 0, np.sin(face))
+    sd = np.cross([0, 1., 0], o)
+    q = m + o * (r + .006) + [0, .055, 0]
+    a = np.linspace(0, np.pi, 5)
+    e = q + np.outer(np.cos(a) * .042, sd) + np.outer(np.sin(a) * .05 - .02, [0, 1., 0]) + o * .012
+    for i in range(3):
+        t = np.array([e[0], e[i + 1], e[i + 2]])
+        p['iron:char'].tris([t if np.cross(t[1] - t[0], t[2] - t[0]) @ o > 0 else t[::-1]], [[[0, 0], [.1, 0], [.1, .1]]], [np.tile(shade(.2), (3, 1))])
+    slab(p['pale'], m + o * (r + .06) + [0, .012, 0], [.17, .022, .13], np.pi / 2 - face)
+    if hat:                                                          # a sheaf, opened over it
+        w = g.random() * TAU
+        lean = np.array([np.cos(w), 0, np.sin(w)]) * .05
+        turned(p['reed'], m, [(r * 1.34, h * .56), (r * 1.28, h * .60), (r * .74, h * .98), (r * .30, h * 1.26), (r * .22, h * 1.32)], 10, seed, False, .07, seed, lean=lean[[0, 2]] / (h * .8))
+        turned(p['straw'], m, [(r * .95, h * .60), (r * 1.33, h * .555)], 10, seed, False, .07, seed)
+        t = m + lean + [0, h * 1.26, 0]
+        way = np.array([t, t + [0, .09, 0], t + lean * 1.6 + [0, .15, 0], t + lean * 3.6 + [0, .13, 0], t + lean * 5.0 + [0, .03, 0]])
+        tube(p['reed'], way, [r * .27, r * .24, r * .20, r * .13, .012], 6, 2., even, .06, seed, close=True)
+        ring(p['bark'], t + [0, .02, 0], r * .275, .014, 7, (0, 1, 0))
+    return q + o * .10
+
+
+def blossom(p, m, high, r, dye, seed, petals=6, heart='beam', droop=.35):
+    """one real flower: a stalk, petals round a heart. It turns a little to the light"""
+    g = np.random.default_rng(seed)
+    a0 = g.random() * TAU
+    bow = np.array([np.cos(a0), 0, np.sin(a0)]) * high * .12
+    way = np.array([m - [0, .05, 0], m + bow * .3 + [0, high * .55, 0], m + bow + [0, high, 0]])
+    tube(p['moss:leaf'], way, [.012 + r * .05, .010 + r * .03, .008 + r * .02], 3, 2., lambda q, t, k: np.tile(shade(.8), (len(q), 1)))
+    n = unit(up3(.25 + .5 * g.normal() * .4, 1., .55 + .4 * g.normal() * .4))
+    u = unit(np.cross(n, [0, 0, 1.]))
+    v = np.cross(n, u)
+    k = way[-1] + n * r * .10
+    a = np.arange(2 * petals + 1) * np.pi / petals + a0
+    q = np.where(np.arange(2 * petals + 1) % 2, r, r * .46)
+    e = k + np.outer(np.cos(a) * q, u) + np.outer(np.sin(a) * q, v) - np.outer(np.where(np.arange(2 * petals + 1) % 2, droop * r, 0), n)
+    c = .86 + .2 * g.random()
+    for i in range(2 * petals):
+        for t, f in ((np.array([k, e[i], e[i + 1]]), c), (np.array([k, e[i + 1], e[i]]), c * .6)):
+            up = np.cross(t[1] - t[0], t[2] - t[0]) @ n > 0
+            p['cloth:' + dye].tris([t], [[[.3, .3], [.3 + .1 * np.cos(a[i]), .3 + .1 * np.sin(a[i])], [.3 + .1 * np.cos(a[i + 1]), .3 + .1 * np.sin(a[i + 1])]]], [np.array([[.72 * f, 0, 0, 0], [f, 0, 0, 0], [f, 0, 0, 0]])])
+    lump(p[heart], k + n * .003, r * .34, n)
+    return k + n * r * .2
+
+
+def yard(p_):
+    """what stands and blooms round the house. Also writes down where bees live and where they fly (game/village/bees/garden.json)"""
+    import json
+    import os
+    h = H
+    p = Pile()
+    g = np.random.default_rng(24)
+    high = lambda x, z: float(at.height(at.outof(h['at'], h['turn'], [[x, z]]), feet=False)[0]) - h['high']
+    on = lambda x, z, y=0.: up3(x, high(x, z) + y, z)
+    homes, blooms = [], []
+    s = p['@']
+    # flat stones from the steps to the road, each one where a foot falls
+    for i, z in enumerate(np.arange(5.75, 9.3, .62)):
+        x = .16 * np.sin(z * 1.7) - .05 * (z - 5)
+        a = np.arange(8) * TAU / 8 + g.random()
+        e = np.stack([np.cos(a) * (.40 + .08 * g.random()), np.sin(a) * .27], 1) * (1 + .10 * g.normal(size=(8, 1)))
+        m = on(x, z)
+        R = np.stack([np.concatenate([q, q[:1]]) for q in (m + np.stack([e[:, 0] * k, 0 * a + y, e[:, 1] * k], 1) for k, y in ((1.02, -.12), (1., .015), (.90, .035)))], 1)
+        sheet(p['stone'], R, (R - m) * [1, 0, 1] + [0, .1, 0], c=np.tile(np.array([.5, .85, 1.])[None, :, None] * [1, 0, 0, 0], (9, 1, 1)))
+        lid(p['stone'], m, 0., .035) if 0 else None
+        for j in range(8):
+            t = np.array([m + [0, .032, 0], R[j + 1, 2], R[j, 2]])
+            p['stone'].tris([t if np.cross(t[1] - t[0], t[2] - t[0])[1] > 0 else t[::-1]], [t[:, [0, 2]] / 2.], [np.tile(shade(.92 + .1 * (i % 2)), (3, 1))])
+    # the hives on their long stone
+    c, t = np.cos(STAND['turn']), np.sin(STAND['turn'])
+    along, out = up3(c, 0, -t), up3(t, 0, c)
+    m = on(*STAND['at'])
+    slab(p['stone'], m + [0, .40, 0], [3.1, .13, .74], STAND['turn'])
+    for k in (-1.1, .08, 1.15):
+        laid(p['field'], m + along * k + [0, .12, 0] + out * .02, np.arctan2(out[2], out[0]), .52, .52, .30, int(k * 10) + 40)
+        slab(p['field'], m + along * k + [0, .14, 0] - out * .10, [.46, .46, .44], STAND['turn'], shade(.7))
+    p.stops.append([m - along * 1.3 + [0, .3, 0], m + along * 1.3 + [0, .3, 0], .40])
+    for x, r, tall_, k in HIVES:
+        homes.append(hive(p, m + along * x + [0, .465, 0] + out * .02, r, tall_, np.arctan2(out[2], out[0]) + .06 * g.normal(), k, hat=k != 3))
+    for i, (x, z, r, tall_) in enumerate(LOGS):                          # upright, a slate on top, a stone on the slate
+        q = on(x, z)
+        slab(p['stone'], q + [0, .04, 0], [r * 2.7, .16, r * 2.6], i * .4)
+        turned(p['bark'], q, [(r * 1.08, .10), (r, .3), (r * .97, tall_)], 9, i, True, .05, 60 + i)
+        slab(p['stone'], q + [0, tall_ + .03, 0], [r * 2.7, .05, r * 2.5], i * .7 + .2, tip=.05)
+        turned(p['field'], q + [.04, tall_ + .05, 0], [(.10, 0), (.12, .05), (.06, .11)], 6, i, True, .12, i)
+        o = unit(up3(.25 + .2 * i, 0, 1.))
+        turned(p['iron:char'], q + o * (r + .004) + [0, .34, 0], [(.026, 0), (.026, .035)], 5, 0., True)
+        slab(p['pale'], q + o * (r + .05) + [0, .325, 0], [.14, .02, .12], np.arctan2(o[0], o[2]))
+        homes.append(q + o * (r + .12) + [0, .36, 0])
+        p.stops.append([q, r * 1.2, None])
+    # a stone bowl with pebbles in it, so that they can drink and not drown
+    q = on(*BASIN)
+    turned(p['stone'], q, [(.30, -.1), (.26, .10), (.22, .26), (.46, .42), (.50, .50), (.42, .50), (.34, .44)], 11, .2, False, .03, 5)
+    lid(p['iron:blue'], q, .40, .465, 11, .2)
+    for k in range(7):
+        a = k * 2.4
+        turned(p['field'], q + [np.cos(a) * .06 * k ** .8, .44, np.sin(a) * .06 * k ** .8], [(.055, 0), (.06, .025), (.03, .055)], 6, k, True, .15, k)
+    p.stops.append([q, .50, None])
+    blooms.append(q + [.05, .51, .05])
+    # beside the door: a bench for the evening, and what one wants when it rains
+    m = on(-1.9, 5.0)
+    a, b = on(-2.75, 4.62), on(-1.55, 5.02)
+    bench(p, a, b, .44, .36, 'pale')
+    firewood(p, on(4.72, -1.02) * [1, 1, 1], 1.7, .95, .42, 1.85, 4)
+    # beds: a ring of bloom round the wall, broader in front, with stones laid round it
+    ways = [DOOR, np.arctan2(-1.02, 4.72) % TAU]
+    free = lambda w, z: min(abs(float(turn_to(w, k))) for k in ways) > z
+    from craft import tall
+    for k in range(64):
+        w = TAU * (k + .5 * g.random()) / 64
+        o = out_of(w)
+        front = np.exp(-(float(turn_to(w, DOOR)) / 1.35) ** 2)
+        if not free(w, .36) or (abs(float(turn_to(w, 2.02))) < .24):
+            continue
+        for row, (r, big) in enumerate(((OUT + .42, 1.15), (OUT + .78, .92), (OUT + 1.16, .74))):
+            if row == 2 and g.random() > .25 + .75 * front:
+                continue
+            x, _, z = o * (r + .10 * g.normal())
+            kind = [(plants.WEED, plants.LAVENDER, plants.LAVENDER, plants.POPPY), (plants.LAVENDER, plants.DAISY, plants.POPPY, plants.FLAT), (plants.DAISY, plants.FLAT, plants.CARROT, plants.POPPY)][row][int((k * .23 + g.random()) % 1 * 4)]
+            tall_ = (.50 + .16 * g.random()) * big
+            plants.clump(s, kind, on(x, z), (.60 + .2 * g.random()) * big, tall_, g.random() * 3, 3, 700 + k * 3 + row, .38)
+            if kind is not plants.FLAT and kind is not plants.WEED and g.random() < .6:
+                blooms.append(on(x, z, tall_ * .86))
+    # flowers one could pick
+    for k in range(46):
+        w = DOOR + (-1) ** k * (.42 + 1.5 * g.random() ** 1.3)
+        x, _, z = out_of(w) * (OUT + .50 + .85 * g.random())
+        if abs(float(turn_to(w, 2.02))) < .24:
+            continue
+        dye, r, tall_, n = [('red', .055, .50, 5), ('cream', .050, .42, 8), ('ochre', .048, .46, 6), ('mauve', .055, .58, 5), ('blue', .042, .52, 6)][k % 5]
+        blooms.append(blossom(p, on(x, z), tall_ * (.85 + .4 * g.random()), r * (.9 + .4 * g.random()), dye, k, n, 'cloth:ochre' if dye != 'ochre' else 'beam'))
+    # giants at the wall, heavier than their necks
+    for k, w in enumerate((.86, .72, .60, 2.62, 2.78, 5.0)):
+        x, _, z = out_of(w) * (OUT + .50 + .12 * (k % 2))
+        tall_ = 1.55 + .55 * g.random()
+        q = blossom(p, on(x, z), tall_, .17 + .05 * g.random(), 'ochre', 90 + k, 11, 'beam', .12)
+        blooms.append(q)
+        for j in range(4):
+            a = j * 2.3 + k
+            o = out_of(a)
+            plants.card(s, plants.CABBAGE, on(x, z, tall_ * (.25 + .16 * j)), np.cross([0, 1., 0], o) * .13, [[0, 0, 0], o * .16 + [0, .05, 0], o * .30 - [0, .03, 0]], .6, 1., .4)
+    tall(p, [on(*(out_of(w) * (OUT + .34))[[0, 2]]) for w in (3.35, 3.5, 3.72, 5.35, 5.5, 5.62)], 7, 1.7)
+    # islands of bloom in the grass before the hives and at the basin
+    for k in range(34):
+        c0 = [(-4.3, 5.7), (-7.9, .2), (4.9, 4.4), (6.7, .4), (-6.2, 5.9)][k % 5]
+        x, z = np.array(c0) + g.normal(size=2) * [.62, .5]
+        if np.hypot(x - BASIN[0], z - BASIN[1]) < .75 or np.hypot(x, z) > 9.2:
+            continue
+        kind = (plants.LAVENDER, plants.POPPY, plants.DAISY, plants.LAVENDER, plants.DAISY)[k % 5]
+        tall_ = .42 + .16 * g.random()
+        plants.clump(s, kind, on(x, z), .62, tall_, g.random() * 3, 3, 900 + k, .40)
+        blooms.append(on(x, z, tall_ * .86))
+    # roses climb where no window is
+    for w, wide in ((5.62, 1.5), (3.42, 1.3)):
+        P = lambda t_, y_: out_of(w - t_ * wide / 2 / OUT) * (OUT + .06) + up3(0, 2.25 - y_, 0)
+        plants.climber(s, plants.ROSE, P, out_of(w), wide, 2.3, int(w * 10))
+    m = np.eye(4)
+    turn = np.radians(h['turn'])
+    m[:3, :3] = [[np.cos(turn), 0, np.sin(turn)], [0, 1, 0], [-np.sin(turn), 0, np.cos(turn)]]
+    m[:3, 3] = h['at'][0], h['high'], h['at'][1]
+    p.into(p_, m)
+    r3 = lambda q: [round(float(v), 3) for v in q]
+    homes.append(p_door_hole())
+    json.dump(dict(homes=[r3(q) for q in homes], blooms=[r3(q) for q in blooms]), open(os.path.join(at.HERE, '../../../game/village/bees/garden.json'), 'w'), separators=(',', ':'))
+    return []
+
+
+def p_door_hole():
+    """where the wild ones come out, high over the door"""
+    q = Pile()
+    flight(q)
+    return q.flight + out_of(HOLE[0]) * .15
