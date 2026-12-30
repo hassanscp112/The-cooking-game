@@ -6,7 +6,7 @@ extends "res://evening/tests/save.gd"
 
 func tests() -> Array[Callable]:
 	super()
-	return [_first_day, _second_day, _clean_up]
+	return [_first_day, _every_job, _second_day, _clean_up]
 
 
 func _begin() -> void:
@@ -21,6 +21,24 @@ func _first_day() -> void:
 	await _begin()
 	_nothing("the first morning")
 	_write("first")
+
+
+class Errors extends Logger:
+	var seen: Array[String] = []
+
+	func _log_error(_function: String, file: String, line: int, _code: String, _why: String, _notify: bool, _type: int, _traces: Array[ScriptBacktrace]) -> void:
+		seen.append("%s:%d" % [file.get_file(), line])
+
+
+## Carrying salt past a carrot asks EVERY job for its title, also those of the journey. One that answers with an error shuts the phone's game.
+func _every_job() -> void:
+	var errors := Errors.new()
+	OS.add_logger(errors)
+	for j: HandJob in k.flat.jobs:
+		for ask: String in ["title", "motion", "either", "walks", "needs_room", "on_tray", "last", "click_takes", "only_carries"]:
+			j.call(ask)
+	OS.remove_logger(errors)
+	check("every job answers in the endless game too", k.flat.jobs.size() > 50 and errors.seen.is_empty(), [k.flat.jobs.size(), errors.seen])
 
 
 func _second_day() -> void:
