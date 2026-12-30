@@ -43,6 +43,17 @@ func _ready() -> void:
 				cam.fov = float(w[7])
 				cam.near = 0.05
 				cam.look_at_from_position(Vector3(float(w[1]), float(w[2]), float(w[3])), Vector3(float(w[4]), float(w[5]), float(w[6])))
+			"sheep", "duck":                                    # sheep 0 DX UP DZ FOV: from there, relative to where it is just now
+				cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+				cam.near = 0.05
+				cam.position = Vector3(90, 5, 5)
+				for i in 40:
+					await get_tree().process_frame
+				var l: VillageLife = place.find_children("Life", "", true, false)[0]
+				var of: MultiMeshInstance3D = l._sheep if w[0] == "sheep" else l._ducks
+				var m := of.multimesh.get_instance_transform(int(w[1])).origin
+				cam.fov = float(w[5])
+				cam.look_at_from_position(m + Vector3(float(w[2]), float(w[3]), float(w[4])), m + Vector3.UP * (0.45 if w[0] == "sheep" else 0.05))
 			"top":
 				cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 				cam.keep_aspect = Camera3D.KEEP_WIDTH

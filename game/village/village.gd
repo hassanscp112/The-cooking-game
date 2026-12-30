@@ -374,9 +374,25 @@ func _process(dt: float) -> void:
 	for n: String in shops:
 		var one: Node3D = shops[n]
 		var way := at.distance_to(one.global_position)
-		one.visible = way < SEEN + (2.0 if one.visible else 0.0)
+		one.visible = way < SEEN + (2.0 if one.visible else 0.0) and sees_into(VillageLand.about(n), at)
 		if _plugs.has(n):
 			_plugs[n].visible = not one.visible and way < far + 8.0
+
+
+## whether somebody whose eye is there can look into this house: through one of its openings, or from inside. Behind it, its whole inside need not be drawn
+static func sees_into(h: Dictionary, eye: Vector3) -> bool:
+	var q := VillageLand.house(h).affine_inverse() * eye
+	var wall: float = h.wall
+	var half := Vector2(h.inside[0], h.inside[1]) * 0.5
+	if absf(q.x) < half.x + wall and absf(q.z) < half.y + wall and q.y > -1.5:
+		return true
+	for o: Dictionary in h.openings:
+		var out: float = {front = q.z - half.y, back = -q.z - half.y, right = q.x - half.x, left = -q.x - half.x}[o.side]
+		var along: float = q.x if o.side in ["front", "back"] else q.z
+		var beside := maxf(0.0, maxf(o.from - along, along - o.to))      # a thick wall lets nobody look in from the side
+		if out > 0.0 and beside * wall < (out + 0.3) * (o.to - o.from) * 1.2:
+			return true
+	return false
 
 
 ## what the hour does: the lids of the shops go up and down, and late at night people blow out their light

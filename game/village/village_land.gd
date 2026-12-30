@@ -48,6 +48,14 @@ static func _file_bar(b: Dictionary) -> void:
 	_file(b, Rect2(b.a[0], b.a[2], 0, 0).expand(Vector2(b.b[0], b.b[2])).grow(b.r + Clearing.SHOULDER + 0.1))
 
 
+## the house of this name
+static func about(called: String) -> Dictionary:
+	for h: Dictionary in info().houses:
+		if h.name == called:
+			return h
+	return {}
+
+
 ## where a house stands: its zero is on the floor in the middle, +z goes out of the front door
 static func house(h: Dictionary) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, deg_to_rad(h.turn)), Vector3(h.at[0], h.at[1], h.at[2]))

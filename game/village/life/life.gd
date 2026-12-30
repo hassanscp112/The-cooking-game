@@ -6,7 +6,7 @@ extends Node3D
 
 const HENS := preload("res://village/hay/hens.gd")
 ## wool; a: 1 it wears the bell
-const WOOL: Array[Color] = [Color(0.50, 0.455, 0.37, 1.0), Color(0.46, 0.42, 0.345, 0.0), Color(0.52, 0.485, 0.41, 0.0), Color(0.155, 0.12, 0.095, 0.0), Color(0.43, 0.385, 0.31, 0.0), Color(0.34, 0.30, 0.25, 0.0)]
+const WOOL: Array[Color] = [Color(0.40, 0.36, 0.29, 1.0), Color(0.36, 0.325, 0.265, 0.0), Color(0.42, 0.385, 0.32, 0.0), Color(0.135, 0.105, 0.083, 0.0), Color(0.34, 0.30, 0.24, 0.0), Color(0.265, 0.235, 0.195, 0.0)]
 const BIG: Array[float] = [1.06, 1.0, 0.95, 0.98, 0.90, 0.84]
 const BOLD: Array[int] = [0, 3]
 ## where the flock grazes, one place after the other, and where it sleeps

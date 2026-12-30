@@ -198,8 +198,12 @@ def wattle(p, line, tall, seed):
 BEDS = 'pumpkin', 'carrot', 'cabbage', 'leek', 'flower', 'bean'      # in the order of layout.json
 
 
+DUG = []                                                       # every bed there is, for the grass: x, z, how long, turned how far
+
+
 def bed(p, m, long, t, kind, seed):
     """a long heap of dark earth and what grows on it"""
+    DUG.append((float(m[0]), float(m[1]), long, t))
     g = np.random.default_rng(seed + 200)
     d = np.array([np.cos(t), np.sin(t)])
     e = np.array([-d[1], d[0]])
