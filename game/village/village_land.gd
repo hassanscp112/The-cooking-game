@@ -12,7 +12,7 @@ static var _mm := PackedByteArray()
 static var _wet := PackedByteArray()
 static var _may := PackedByteArray()
 static var _near := {}                                       # squares of the land: the low walls and fences in each
-static var _rooms := []                                      # the shops: from the world into each, and how far its walls are
+static var _rooms := []                                      # what one can walk into: from the world into each, and how far its walls are
 
 
 static func there() -> bool:
@@ -31,7 +31,7 @@ static func info() -> Dictionary:
 		for b: Dictionary in _info.bars:
 			_file_bar(b)
 		for h: Dictionary in _info.houses:
-			if h.get("shop", false):
+			if h.get("open", h.get("shop", false)):
 				_furnish(h)
 				_rooms.append([house(h).affine_inverse(), Vector2(h.inside[0], h.inside[1]) * 0.5 + Vector2.ONE * 0.1])
 		for r: Array in _info.circles:
@@ -100,7 +100,7 @@ static func open_at(p: Vector2) -> float:
 	return smoothstep(OPENS.x, OPENS.y, p.x) if has(p) else 0.0
 
 
-## whether this is in one of the shops, under its roof
+## whether this is in one of the houses, under its roof
 static func indoors(p: Vector3) -> bool:
 	if not has(Vector2(p.x, p.z)):
 		return false

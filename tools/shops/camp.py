@@ -77,6 +77,8 @@ def _band(b, m, line, half, tile, y):
     on = np.all(np.abs(p) < lim + [.05, 0, .05], 1)
     i = np.nonzero(on)[0]
     L, R = np.clip(p - side, -lim, lim), np.clip(p + side, -lim, lim)
+    if not len(i):                                               # it runs past the table since the camp was laid out anew
+        return
     P = np.stack([R, L], 1)[i[0]:i[-1] + 1]
     P[..., 1] = TOP + y
     run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P.mean(1), axis=0), axis=1))])

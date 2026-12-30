@@ -1,0 +1,39 @@
+{
+ "shop": true,
+ "inside": [
+  14.0,
+  10.4
+ ],
+ "wall": 0.4,
+ "walls_high": 3.6,
+ "ridge": 7.6,
+ "openings": [
+  {
+   "side": "front",
+   "kind": "gate",
+   "from": -2.4,
+   "to": 0.6,
+   "low": 0,
+   "high": 2.8
+  },
+  {
+   "side": "front",
+   "kind": "hatch",
+   "from": 1.8,
+   "to": 3.6,
+   "low": 0.9,
+   "high": 2.1
+  }
+ ],
+ "keeper": [
+  3.55,
+  0.8,
+  -90
+ ],
+ "chimney": [
+  3.6,
+  -2.75,
+  0.7
+ ],
+ "stands": 0.35
+}

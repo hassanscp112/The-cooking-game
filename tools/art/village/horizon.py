@@ -10,7 +10,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 W, H, LOW, HIGH = 2048, 125, -4., 18.                          # from where to where it reaches up, in degrees, as BAND in the shader says
-EYE = np.array([96., 53.])
+EYE = np.array([103., 53.])
 world = json.load(open(os.path.join(HERE, 'world.json')))
 im = np.zeros((H, W, 4))
 AZ = (np.arange(W) + .5) / W * 360                               # 0: east, 90: south
