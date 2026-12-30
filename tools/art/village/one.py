@@ -1,4 +1,4 @@
-"""One building alone, quickly, to look at while one works on it: python one.py OUT.glb NAME [NAME ...]     (names from houses.ALL, or bridge, oven)
+"""One building alone, quickly, to look at while one works on it: python one.py OUT.glb NAME [NAME ...]     (a house: house_NAME.py, or bridge, oven)
 It stands on flat ground in its own frame. tests/house_look.tscn takes the pictures. What it looks like in the village only build.py knows."""
 import json
 import os
@@ -14,7 +14,7 @@ from kit import Noise, curve, step, unit  # noqa: E402
 if not {'bridge', 'oven'} & set(sys.argv[2:]):                  # those two ask for the brook and the road
     at = types.ModuleType('plan')                                  # the real one works out the whole land first, that takes a minute
     at.HERE, at.L = HERE, json.load(open(os.path.join(HERE, 'layout.json')))
-    at.HOUSES = {h['name']: h for h in at.L['houses']}
+    at.HOUSES = {h['name']: {**h, **json.load(open(os.path.join(HERE, 'house_%s.json' % h['name'])))} for h in at.L['houses']}
     at.N1, at.N2, at.N3 = Noise(4), Noise(21), Noise(35)
     at.curve, at.step, at.unit = curve, step, unit
     at.lift = lambda q, k: np.stack([np.atleast_2d(q)[:, 0], np.full(len(np.atleast_2d(q)), float(k)), np.atleast_2d(q)[:, 1]], 1)
@@ -57,10 +57,11 @@ if __name__ == '__main__':
     mat = g.material('Land')
     for n in sys.argv[2:]:
         if n in ('bridge', 'oven'):
-            import things
-            pile = things.oven() if n == 'oven' else things.bridge()[0]
+            import bread_oven
+            import bridge
+            pile = bread_oven.oven() if n == 'oven' else bridge.bridge()[0]
         else:
-            pile = houses.ALL[n](at.HOUSES[n])
+            pile = houses.outside(n)
         print(n, {k: s.count() for k, s in pile.of.items() if s.v})
         store(g, 'House_' + n, mat, *worn(pile))
         green = [(np.concatenate(s.v), np.concatenate(s.u), np.concatenate(s.c)) for k, s in pile.of.items() if k[0] == '@' and s.v]

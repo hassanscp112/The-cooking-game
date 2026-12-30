@@ -129,7 +129,8 @@ class Hood:
             return
         g = np.random.default_rng(seed + 500)
         mid = np.linalg.norm(np.diff(self.out, axis=0), axis=2).sum(0)
-        nu = max(int(np.ceil(mid.max() / fine)), 6) + 1
+        self.big = float(np.clip(mid.max() / 10.5, 1, 1.5))                # a very long roof has wider bows and fewer loose straws, so that it doesn't cost more than its house may
+        nu = max(int(np.ceil(mid.max() / fine / self.big)), 6) + 1
         U = np.linspace(0, 1, nu)
         s = p[stuff]
         soft = np.clip(np.minimum(U, 1 - U) / .05, .2, 1.)                # at both ends the courses lie flatter
@@ -217,7 +218,7 @@ class Hood:
             if L[i] > .35 and (often >= 1 or g.random() < often * .5):
                 f = lambda T, q: np.array([np.interp(q, run, T[:, k]) for k in range(3)])
                 m, d, o = f(line, x + w / 2), f(down, x), f(away, x)
-                a, b = f(line, x), f(line, x + w)
+                a, b = f(line, x + w * .22), f(line, x + w * .78)          # slim, or an eave seen from below has teeth
                 h = long[0] + (long[1] - long[0]) * g.random() ** 2.2
                 d = unit(d + [0, -.45, 0] + unit(b - a) * .5 * (g.random() - .5) + o * .2 * (g.random() - .3))
                 a, b, t = a - d * .035, b - d * .035, m + d * h
@@ -231,7 +232,7 @@ class Hood:
                 s.tris([[a, b, t]], [uv], [c])
                 if under:
                     s.tris([[b, a, t]], [uv[[1, 0, 2]]], [c * [.85, 1, 1, 1]])
-            x += w * (.85 + .7 * g.random())
+            x += w * (.85 + .7 * g.random()) * self.big
 
     def _rafters(self, s, U, sg, L, run, long, gap=.78):
         """poles under the straw, a hand's breadth of them deep in it. Those of one side never meet those of the other, and nothing lies across them"""
@@ -248,7 +249,7 @@ class Hood:
     def _cap(self, p, s, cap, lift, g, ropes):
         """a second layer over the ridge, its lower edge cut in bows. It goes down into the straw all round, so that nothing shows through"""
         long = np.linalg.norm(np.diff(self.out[:, self.out.shape[1] // 2], axis=0), axis=1).sum()
-        bows = max(3, int(round(long / .62)))
+        bows = max(3, int(round(long / .62 / self.big)))
         n = bows * 4 + 1
         W = np.linspace(0, 1, n)
         t = np.linspace(0, 1, 30)

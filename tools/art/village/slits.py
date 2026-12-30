@@ -52,9 +52,9 @@ if __name__ == '__main__':
         found.append(q)
         return real(self, p, *a, **k)
     shapes.Hood.thatch = thatch
-    for n in names or [k for k in houses.ALL]:
+    for n in names or list(one.at.HOUSES):
         found.clear()
-        houses.ALL[n](one.at.HOUSES[n])
+        houses.outside(n)
         for q in found:
             much, where = look(q)
             print('%-9s %.5f %% gaps%s' % (n, much * 100, ('  around ' + ' '.join(str(p) for p in np.round(where[:4], 1).tolist())) if len(where) else ''))
