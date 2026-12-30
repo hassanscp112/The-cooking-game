@@ -83,8 +83,11 @@ def main():
     b, c = R.room(), of_honey()
     drip = R.combs(c)
     R.pot(b, c, drip)
-    of_jars = c.size()
+    R.cakes(c)
+    of_jars = len(c.all()[0])
     R.honey(c)
+    per_jar = (len(c.all()[0]) - of_jars) // len(R.JARS)
+    assert per_jar * len(R.JARS) == len(c.all()[0]) - of_jars
     b.marks |= c.marks
     p, u, t, bl, s = b.all()
     p, u, bl, t, s = fine(p, u, bl, t, s, .60 if quick else .36)
@@ -105,24 +108,26 @@ def main():
     q = seen(p, b)
     glb = Glb()
     v, uv, col, w, tri = corners(p[q], u[q], bl[q], t[q], s[q], l[q])
-    v, uv, col, w, tri = thin(v, uv, col, w, tri, .009)
+    v, uv, col, w, tri = thin(v, uv, col, w, tri, .015)
     glb.add('Room', v, np.zeros_like(v) + [0, 1, 0], uv, tri, glb.material('room'), colours=col, uv2=w)
     print('Room  %6d for the light, %6d ever seen, %6d left' % (full, q.sum(), len(tri)))
     # the combs: a cell is as wide as two fingers
     L = light.shine(cp, cu, ct * 0, cb, cs, lamps, b.doors, rays, 1, more=p)
     wet = np.isin(ct[:, 0], (0, 3))
     got = L.sum(2, keepdims=True)
-    L[..., 2:] += np.where(wet[:, None, None], .016 + .55 * got, 0)
-    L[..., :2] *= np.where(wet[:, None, None], .40, 1)
+    L[..., 2:] += np.where(wet[:, None, None], .010 + .16 * got, 0)
+    L[..., :2] *= np.where(wet[:, None, None], .62, 1)
     # a jar: light goes in and comes out again, less where the honey is older, more low down where it collects
     i = of_jars
     for at, r, h, old in R.JARS:
-        n = 9 * 3 * 2
+        n = per_jar
         q = slice(i, i + n)
         up = np.clip((cp[q][..., 1] - at[1]) / h, 0, 1)
-        g = .10 + .8 * got[q].mean()
-        L[q, :, 2] = g * np.interp(old, [0, .5, 1], [1.5, .62, .12]) * (1.25 - .6 * up)
-        L[q, :, 0] = L[q, :, 0] * .25 + g * np.interp(old, [0, .5, 1], [.22, .03, .004])
+        g = .006 + .55 * got[q].mean()
+        deep = 1.30 - .75 * up
+        L[q, :, 0] = L[q, :, 0] * np.interp(old, [0, 1], [.22, .05]) + g * np.interp(old, [0, .5, 1], [1.5, .55, .10]) * deep
+        L[q, :, 1] *= np.interp(old, [0, 1], [.6, .15])
+        L[q, :, 2] = L[q, :, 2] * .1 + g * np.interp(old, [0, .5, 1], [.02, .10, .06]) * deep
         i += n
     v, uv, col, w, tri = corners(cp, cu * 1.7, cb, ct, cs, L)
     glb.add('Combs', v, np.zeros_like(v) + [0, 1, 0], uv, tri, glb.material('comb'), colours=col, uv2=w)

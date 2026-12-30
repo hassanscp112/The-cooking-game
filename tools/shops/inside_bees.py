@@ -71,7 +71,7 @@ def room():
     shelves(b, r)
     bed(b, r)
     bench(b, r)
-    b.mark('wheel', (1.55, 2.64, 1.33))
+    b.mark('wheel', trunk(1.55) - UP * .10)
     table(b, r)
     corner(b, r)
     b.mark('hinge', out.hinge()), b.mark('door', (0, 0, 3.95))
@@ -113,6 +113,11 @@ def walls(b):
             b.plank(sill - sd * w * 1.05, sill + sd * w * 1.05, .20, .05, UP, 'wood', 2, .01, wob=.10)
 
 
+def trunk(x):
+    """the middle of the crooked tree that lies from wall to wall, there where one hangs up what has to dry"""
+    return v3(x, 2.64 + .44 * math.cos(x / 3.9 * math.pi / 2) ** 1.5 + .05 * math.sin(2.1 * x), 1.30 + .24 * math.sin(.85 * x + .4))
+
+
 def dome(b):
     """the roof from inside: one rope above the other, darker the higher one looks"""
     n = 34
@@ -142,9 +147,13 @@ def dome(b):
     b.tris(np.stack([np.repeat(m[None], n, 0) - UP * .05, e[:-1], e[1:]], 1), np.stack([np.repeat(m[None, [0, 2]], n, 0), e[:-1][:, [0, 2]], e[1:][:, [0, 2]]], 1), 'coal')
     b.soil(lambda p, f, t: (None, np.where(p[:, 1] > 2.9, .70 * step(4.6, 6.6, p[:, 1] + .6 * SOFT(p, .8)) + .7 * step(1.1, .4, np.hypot(p[:, 0] - 1.65, p[:, 2] + 2.05)), 0)), None, 'coal')
     # one beam, for everything that wants to hang
-    y, z = 2.74, 1.30
-    x = math.sqrt((IN + .28) ** 2 - z * z)
-    b.plank((-x, y, z), (x, y + .05, z + .05), .19, .21, UP, 'dark', 6, .035, .05, wob=.14)
+    x = math.sqrt((IN + .28) ** 2 - 1.3 ** 2)
+    way = [trunk(q) for q in np.linspace(-x, x, 13)]
+    b.tube(way, np.linspace(.135, .085, 13) * (1 + .10 * np.sin(np.arange(13) * 2.3)), 8, 'bark', wob=.06)
+    for q, d, l in ((-1.55, v3(.42, .50, .55), .55), (1.75, v3(-.55, .62, -.30), .48)):      # stumps of its branches
+        o = trunk(q)
+        b.tube([o, o + d * l * .5, o + d * l + UP * .03], [.060, .046, .036], 6, 'bark', wob=.05)
+    y, z = trunk(0)[1:]
     b.mark('beam', (0, y - .1, z))
 
 
@@ -471,25 +480,46 @@ def corner(b, r):
     for a in (.80, 1.03):
         q = v3(math.cos(a), 0, math.sin(a))
         b.tube([q * 3.72 + UP * 1.46, q * 3.47 + UP * 1.575], [.026, .020], 5, 'dark')
-    for a, q0, h in ((.77, .075, .05), (.77, .070, .04), (.83, .085, .06)):
-        b.lathe([(q0, 0), (q0 * .92, h), (.001, h)], 9, (math.cos(a) * 3.55, 1.62 + (.05 if h == .04 else 0), math.sin(a) * 3.55), 'food3', .03)
     for k in range(9):
         a = .90 + .022 * k
         h = .15 + .05 * r.random()
         b.lathe([(.015, 0), (.013, h), (.001, h + .01)], 6, (math.cos(a) * (3.52 + .05 * (k % 2)), 1.62, math.sin(a) * (3.52 + .05 * (k % 2))), 'flour', .02)
     # from the beam: herbs, a lantern
-    y = 2.66
-    for x, l, tile in ((-2.75, .34, 'moss'), (-2.42, .42, 'leaf'), (-2.12, .36, 'amber'), (.62, .30, 'amber'), (2.45, .40, 'leaf'), (2.78, .34, 'moss')):
-        bundle(b, (x, y - .10, 1.32), l, .10, tile, int(abs(x) * 10))
-    at = v3(-.98, 2.22, 1.32)
+    for x, l, tile in ((-2.75, .34, 'moss'), (-2.42, .42, 'straw'), (-2.12, .36, 'amber'), (.62, .30, 'amber'), (2.45, .40, 'moss'), (2.78, .34, 'straw')):
+        herbs(b, trunk(x) - UP * .20, l, tile, int(abs(x) * 10))
+    at = trunk(-.98) - UP * .62
     lantern(b, at, 1.15, .40)
     b.lamps.append(Lamp(at, .34, .05))
+
+
+def herbs(b, at, l, tile, seed):
+    """a bunch hung up to dry: every stalk a thin blade of its own, tied with a thread, the leaves low and wide"""
+    r = np.random.default_rng(seed)
+    at = np.asarray(at, float)
+    b.tube([at + UP * .10, at], .004, 3, 'rope', caps=False)
+    b.lathe([(.020, -.035), (.026, -.02), (.020, .0)], 6, at, 'rope', .02)
+    for k in range(17):
+        a = TAU * k / 17 + r.normal() * .2
+        o, t = v3(math.cos(a), 0, math.sin(a)), v3(-math.sin(a), 0, math.cos(a))
+        fan, h = r.uniform(.03, .125), l * r.uniform(.72, 1.05)
+        w = r.uniform(.018, .034)
+        p = [at + o * .012 - UP * .01, at + o * fan * .55 - UP * h * .5, at + o * fan - UP * h]
+        G = np.array([[p[0] - t * .003, p[0] + t * .003], [p[1] - t * w, p[1] + t * w], [p[2] - t * .004, p[2] + t * .004]])
+        U = np.array([[0, 0], [.03, 0], [-.02, h * .5], [.05, h * .5], [.01, h], [.02, h]]).reshape(3, 2, 2) + r.random(2)
+        for flip in (False, True):
+            b.grid(G, U, (tile, 'straw', 'straw') if k % 4 == 0 else tile, b.group(), flip=flip)
 
 
 def honey(c):
     """what is in the jars, into the bag of the bees' own tiles"""
     for at, R, h, old in JARS:
         c.lathe([(.86 * R, .0), (R, .02), (R, h * .74), (.80 * R, h * .88)], 9, at, 'syrup', .01)
+
+
+def cakes(c):
+    """clean wax, poured into bowls and turned out: on the board over the sheaves"""
+    for a, q0, y, h in ((.77, .080, 0, .05), (.77, .072, .05, .045), (.83, .088, 0, .06)):
+        c.lathe([(q0, 0), (q0 * .90, h * .8), (q0 * .78, h), (.001, h)], 9, (math.cos(a) * 3.55, 1.62 + y, math.sin(a) * 3.55), 'wax', .02)
 
 
 # ------------------------------------------------------------ what the bees have made, in tiles of their own

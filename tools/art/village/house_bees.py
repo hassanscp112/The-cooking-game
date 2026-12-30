@@ -81,15 +81,16 @@ def wall(s, r, rows=ROWS, more=0., away=1., bulge=.05, c=1., seed=3, dent=.022, 
     wob = lambda a, y: r + away * (bulge * np.sin(np.pi * np.clip(y / 3., 0, 1)) + dent * (np.sin(3 * a + 2.1 * y + seed) + np.sin(5 * a - 1.7 * y) * .7))
     n = len(rows)
     up = lambda w, y: np.where(y > 2.3, 2.3 + (y - 2.3) / (rows[-1] - 2.3) * (under_roof(w, r) + over - 2.3), y)      # its upper edge follows the roof
+    round_ = np.round(TAU * r / 2) / (TAU * r / 2)            # the picture meets itself after once round
     for a, b, what in pieces():
         if what is None:
-            k = max(2, int(round((b - a) * r / .55)))
+            k = max(2, int(round((b - a) * r / .46)))
             A, Y = np.meshgrid(np.linspace(a, b, k + 1), rows, indexing='ij')
-            f = np.minimum(1, np.minimum(np.arange(k + 1), np.arange(k + 1)[::-1]) / 1.)[:, None]      # at a flat piece both meet
+            f = np.sin(np.linspace(0, np.pi, k + 1))[:, None]      # at a flat piece both meet
             R = r + (wob(A, Y) - r) * f
             Y = up(A, Y)
             P = np.stack([np.cos(A) * R, Y, np.sin(A) * R], 2)
-            sheet(s, P, out_of(A) * away, uv=np.stack([A * r, -Y], 2) / 2., c=_bare(P, c))
+            sheet(s, P, out_of(A) * away, uv=np.stack([A * r * round_, -Y], 2) / 2., c=_bare(P, c))
             continue
         m, sd, o, half = panel(a, b, r)
         q = outline(what, more)
@@ -106,7 +107,7 @@ def wall(s, r, rows=ROWS, more=0., away=1., bulge=.05, c=1., seed=3, dent=.022, 
             if len(low) > 1:                                      # what is under the threshold
                 low = np.append(low[low < 0], 0.)
                 X, Y = np.meshgrid([half, 0., -half], low, indexing='ij')
-                sheet(s, m + X[..., None] * sd + Y[..., None] * [0, 1., 0], o * away, uv=np.stack([(a + b) / 2 * r - X * (b - a) / 2 / np.sin((b - a) / 2), -Y], 2) / 2., c=np.tile(shade(c), (3, len(low), 1)))
+                sheet(s, m + X[..., None] * sd + Y[..., None] * [0, 1., 0], o * away, uv=np.stack([(a + b) / 2 * r * round_ - round_ * X * (b - a) / 2 / np.sin((b - a) / 2), -Y], 2) / 2., c=np.tile(shade(c), (3, len(low), 1)))
         else:
             y = rows
             t = np.linspace(half, -half, 5)[1:-1]
@@ -116,8 +117,10 @@ def wall(s, r, rows=ROWS, more=0., away=1., bulge=.05, c=1., seed=3, dent=.022, 
             w = np.unwrap(w)
             q = np.stack([np.cos(w) * (what[1] + more), what[0] + np.sin(w) * (what[1] + more)], 1)
         L = [q, q + (e - q) * .30, q + (e - q) * .64, e]
-        P = np.stack([m + x[:, :1] * sd + x[:, 1:] * [0, 1., 0] + o * away * (.0, .012, .016, 0)[i] for i, x in enumerate(L)], 1)
-        uv = np.stack([np.stack([(a + b) / 2 * r - x[:, 0] * (b - a) / 2 / np.sin((b - a) / 2), -x[:, 1]], 1) for x in L], 1) / 2.
+        flat = half / np.tan((b - a) / 2)
+        curve = lambda x: np.sqrt(np.maximum(r * r - x[:, :1] ** 2, 0)) - flat      # away from the hole it is round again like the rest
+        P = np.stack([m + x[:, :1] * sd + x[:, 1:] * [0, 1., 0] + o * (away * (.0, .006, .010, 0)[i] + curve(x) * (.0, .45, .85, 1.)[i]) for i, x in enumerate(L)], 1)
+        uv = np.stack([np.stack([(a + b) / 2 * r * round_ - round_ * x[:, 0] * (b - a) / 2 / np.sin((b - a) / 2), -x[:, 1]], 1) for x in L], 1) / 2.
         sheet(s, P, o * away, uv=uv, c=_bare(P, c))
 
 
@@ -181,7 +184,7 @@ def roof(p):
     """one rope of straw after the other. Straw runs along the rope; bramble sews each one to the one below"""
     g = np.random.default_rng(8)
     s = p['straw']
-    n = 44
+    n = 40
     a = np.linspace(0, TAU, n + 1)
     fat = LONG / ROPES
     for i in range(ROPES):
@@ -256,11 +259,11 @@ def bow(s, q, m, sd, o, wide, front, back, k=1.13, seed=1, foot=None):
     nor = np.where(((mid - q) * nor).sum(1, keepdims=True) < 0, -nor, nor)      # into the hole
     run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))])
     P = lambda x, z: m + x[..., :1] * sd + x[..., 1:] * [0, 1., 0] + o * z
-    e = [(q - nor * .035, front - .02), (q - nor * .02, front + .035), (q + nor * (wide - .03), front + .035), (q + nor * wide, front), (q + nor * wide, back)]
+    e = [(q - nor * .035, -.05), (q - nor * .035, front - .02), (q - nor * .02, front + .035), (q + nor * (wide - .03), front + .035), (q + nor * wide, front), (q + nor * wide, back)]
     T = np.stack([P(a, z) for a, z in e], 1)
-    N = np.stack([P(a, z) for a, z in ((q - nor * .3, front), (q, front + 1), (q + nor * .1, front + 1), (q + nor * 1., front), (q + nor * 1., back))], 1) - T
-    v = np.array([0, .05, .05 + wide, .09 + wide, .09 + wide + front - back])
-    sheet(s, T, N, uv=np.stack([np.broadcast_to(v[None], (n, 5)) / 2 + .11 * seed, np.repeat(run[:, None], 5, 1) / 2], 2), c=np.tile(np.array([.55, .92, 1., .9, .6])[None, :, None] * [1, 0, 0, 0], (n, 1, 1)))
+    N = np.stack([P(a, z) for a, z in ((q - nor * .3, 0), (q - nor * .3, front), (q, front + 1), (q + nor * .1, front + 1), (q + nor * 1., front), (q + nor * 1., back))], 1) - T
+    v = np.array([-front - .05, 0, .05, .05 + wide, .09 + wide, .09 + wide + front - back])
+    sheet(s, T, N, uv=np.stack([np.broadcast_to(v[None], (n, 6)) / 2 + .11 * seed, np.repeat(run[:, None], 6, 1) / 2], 2), c=np.tile(np.array([.45, .55, .92, 1., .9, .6])[None, :, None] * [1, 0, 0, 0], (n, 1, 1)))
     return T
 
 
@@ -429,6 +432,14 @@ def outside(h):
         p.lamps.append((m + [0, what[0], 0] + o * .55, .5))
         ledge = m + [0, what[0] - what[1] - .05, 0] + o * .06       # a stone to lean on
         beam_box(p['stone'], ledge, sd, [0, 1, 0], o, [what[1] * 1.9, .07, .24], shade(.95))
+    # a lantern on a crooked branch beside the door
+    if not PLAIN[0]:
+        from houses import lantern
+        w = DOOR + .245
+        q, o = out_of(w) * OUT, out_of(w)
+        way = at.curve(np.array([q - o * .10 + [0, 2.02, 0], q + o * .16 + [0, 2.16, 0], q + o * .34 + [0, 2.40, 0], q + o * .52 + [0, 2.41, 0]]), .12)
+        tube(p['bark'], way, np.linspace(.042, .014, len(way)), 5, 2., even, .06, 3, close=True)
+        lantern(p, q + o * .49 + [0, 2.40, 0], .80)
     chimney(p)
     flight(p)
     p.smoke.append([CHIMNEY[-1] + [0, .1, 0], .35])
@@ -444,16 +455,16 @@ def laid(s, m, a, w, tall, deep, seed):
     y = np.array([0, 1., 0])
     P = lambda q, z: m + q[:, :1] * sd + q[:, 1:] * y + o * z
     n = len(e)
-    r = [P(e, -.10), P(e, .015), P(e * [1 - .045 / w * 2, 1 - .045 / tall * 2], .062 + .025 * g.random())]
+    r = [P(e * 1.02, -.07), P(e * [1 - .040 / w * 2, 1 - .040 / tall * 2], .062 + .025 * g.random())]
     R = np.stack([np.concatenate([x, x[:1]]) for x in r], 1)
     off = g.random(2)
     far = unit(e)
-    uv = np.stack([np.concatenate([x, x[:1]]) for x in (e + far * .10, e + far * .05, e * .97)], 1) / 2 + off
+    uv = np.stack([np.concatenate([x, x[:1]]) for x in (e + far * .11, e * .97)], 1) / 2 + off
     f = .74 + .30 * g.random()
-    sheet(s, R, (R - m) + o * .2, uv=uv, c=np.tile(np.array([.45, .74, 1.])[None, :, None] * f * [1, 0, 0, 0], (n + 1, 1, 1)))
+    sheet(s, R, (R - m) + o * .2, uv=uv, c=np.tile(np.array([.50, 1.])[None, :, None] * f * [1, 0, 0, 0], (n + 1, 1, 1)))
     k = P(np.zeros((1, 2)), .085 + .03 * g.random())[0]
     for i in range(n):
-        s.tris([[k, r[2][(i + 1) % n], r[2][i]][:: -1 if np.cross(r[2][(i + 1) % n] - k, r[2][i] - k) @ o < 0 else 1]], [[off, off + e[(i + 1) % n] * .48, off + e[i] * .48]], [np.tile(shade(f), (3, 1))])
+        s.tris([[k, r[1][(i + 1) % n], r[1][i]][:: -1 if np.cross(r[1][(i + 1) % n] - k, r[1][i] - k) @ o < 0 else 1]], [[off, off + e[(i + 1) % n] * .48, off + e[i] * .48]], [np.tile(shade(f), (3, 1))])
 
 
 def tread(s, m, w, d, tall, turn, seed):
@@ -552,7 +563,7 @@ def hive(p, m, r, h, face, seed, hat=True):
     return q + o * .10
 
 
-def blossom(p, m, high, r, dye, seed, petals=6, heart='beam', droop=.35, looks=None, notch=.46):
+def blossom(p, m, high, r, dye, seed, petals=6, heart='beam', droop=.35, looks=None, notch=.46, of='cloth'):
     """one real flower: a stalk, petals round a heart. It turns a little to the light"""
     g = np.random.default_rng(seed)
     a0 = g.random() * TAU
@@ -571,7 +582,7 @@ def blossom(p, m, high, r, dye, seed, petals=6, heart='beam', droop=.35, looks=N
     for i in range(2 * petals):
         for t, f in ((np.array([k, e[i], e[i + 1]]), c), (np.array([k, e[i + 1], e[i]]), c * .6)):
             up = np.cross(t[1] - t[0], t[2] - t[0]) @ n > 0
-            p['cloth:' + dye].tris([t], [[[.3, .3], [.3 + .1 * np.cos(a[i]), .3 + .1 * np.sin(a[i])], [.3 + .1 * np.cos(a[i + 1]), .3 + .1 * np.sin(a[i + 1])]]], [np.array([[.72 * f, 0, 0, 0], [f, 0, 0, 0], [f, 0, 0, 0]])])
+            p[of + ':' + dye].tris([t], [[[.3, .3], [.3 + .1 * np.cos(a[i]), .3 + .1 * np.sin(a[i])], [.3 + .1 * np.cos(a[i + 1]), .3 + .1 * np.sin(a[i + 1])]]], [np.array([[.72 * f, 0, 0, 0], [f, 0, 0, 0], [f, 0, 0, 0]])])
     lump(p[heart], k + n * .003, r * .34, n)
     return k + n * r * .2
 
@@ -655,7 +666,7 @@ def yard(p_):
             if kind is not plants.FLAT and kind is not plants.WEED and g.random() < .6:
                 blooms.append(on(x, z, tall_ * .86))
     # flowers one could pick
-    for k in range(46):
+    for k in range(32):
         w = DOOR + (-1) ** k * (.42 + 1.5 * g.random() ** 1.3)
         x, _, z = out_of(w) * (OUT + .50 + .85 * g.random())
         if abs(float(turn_to(w, 2.02))) < .24:
@@ -666,7 +677,7 @@ def yard(p_):
     for k, w in enumerate((.86, .72, .60, 2.62, 2.78, 5.0)):
         x, _, z = out_of(w) * (OUT + .50 + .12 * (k % 2))
         tall_ = 1.55 + .55 * g.random()
-        q = blossom(p, on(x, z), tall_, .17 + .05 * g.random(), 'onion', 90 + k, 11, 'beam:brown', .10, out_of(w + .2 * g.normal()), .74)
+        q = blossom(p, on(x, z), tall_, .17 + .05 * g.random(), 'ochre', 90 + k, 11, 'beam:brown', .10, out_of(w + .2 * g.normal()), .74, 'fleece')
         blooms.append(q)
         for j in range(4):
             a = j * 2.3 + k
