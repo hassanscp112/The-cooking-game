@@ -17,6 +17,9 @@ const WHEEL := 0.42                          # half as high as a wheel
 const AXLES := 1.05
 const TRACK := 0.60                          # the wheels run under the edge of the bed, so that legs can hang over it
 const TIP := Vector3(2.985, 0.05, 0.372)     # where the horse's collar holds the shafts, from their hinge
+const APART := 0.36                          # each of them from the middle, at the rail they turn round
+const JOINED := 0.035                        # and when they are one pole
+const RAIL := Vector3(0.075, -0.050, 0)      # that one, from their hinge: under the bed, so that it can turn
 const LIES := 0.245                          # radians they hang down when their ends lie on the ground
 
 ## where crates stand on it: x and z by the middle of the bed. The first four belong to what a journey begins with. The row along the cooks' edge ends 1 cm before it,
@@ -46,6 +49,9 @@ func _init() -> void:
 	for x: float in [-AXLES, AXLES]:
 		g.box(Vector3(x, 0.63, 0), Vector3(0.07, 0.21, 0.40), 0.27)
 		g.rod(Vector3(x, WHEEL, -TRACK), Vector3(x, WHEEL, TRACK), 0.035, 0.22)
+	g.box(Vector3(HALF.x - 0.15, 0.87, 0), Vector3(0.07, 0.07, 0.06), 0.26)      # under its front a block with a bolt: round that the shafts turn
+	g.metal.rod(Vector3(HALF.x - 0.10, 0.92, 0), Vector3(HALF.x, 0.92, 0), 0.012, 0.8, 7)
+	g.metal.rod(Vector3(HALF.x, 0.925, 0), Vector3(HALF.x, 0.715, 0), 0.011, 0.8, 7)
 	g.show_on(self, "Bed")
 	for i in 4:
 		var w := Node3D.new()
@@ -86,19 +92,27 @@ func _init() -> void:
 		q.metal.rod(Vector3(-0.036, 0.56, z), Vector3(-0.036, 0.65, z), 0.012, 0.9, 6)
 	q.show_on(legs)
 	tail.add_child(legs)
-	var shafts := Node3D.new()
+	var shafts := Node3D.new()                               # they turn round a rail before the cart, to the side and up and down
 	shafts.name = "Shafts"
 	shafts.position = Vector3(HALF.x, 0.80, 0)
 	q = Joinery.new()
-	for z: float in [-0.36, 0.36]:
-		var s := signf(z)                                      # long enough for a horse to stand between them, and bent up a little at its shoulders
-		var bow := [Vector3(0, 0, 0.36), Vector3(1.2, -0.012, 0.36), Vector3(2.2, 0.0, 0.362), Vector3(2.7, 0.025, 0.366), TIP, Vector3(3.10, 0.075, 0.385)]
-		for i in bow.size() - 1:
-			q.rod(bow[i] * Vector3(1, 1, s), bow[i + 1] * Vector3(1, 1, s), 0.034 - 0.0025 * i, 0.33, 8, 0.034 - 0.0025 * (i + 1))
-		q.metal.rod(Vector3(-0.02, 0, z * 1.0), Vector3(0.06, 0, z), 0.038, 0.9, 9)
-	q.box(Vector3(0.12, 0, 0), Vector3(0.035, 0.03, 0.42), 0.28)
-	q.show_on(shafts)
+	q.box(RAIL, Vector3(0.032, 0.024, 0.55), 0.28)
+	q.metal.rod(Vector3(0, RAIL.y, 0), Vector3(0.075, RAIL.y, 0), 0.022, 0.8, 8)
+	q.show_on(shafts, "Rail")
 	add_child(shafts)
+	for s: float in [-1.0, 1.0]:                             # each its own piece, with its zero on the rail: for two horses they are pushed together and are one pole
+		var one := Node3D.new()
+		one.name = "Shaft_l" if s < 0.0 else "Shaft_r"
+		q = Joinery.new()                                      # long enough for a horse to stand between them, and bent up a little at its shoulders
+		var bow := [Vector3(0.02, 0, 0.36), Vector3(1.2, -0.012, 0.36), Vector3(2.2, 0.0, 0.362), Vector3(2.7, 0.025, 0.366), TIP, Vector3(3.10, 0.075, 0.385)]
+		for i in bow.size() - 1:
+			var from: Vector3 = bow[i] - Vector3(0, 0, APART)
+			var to: Vector3 = bow[i + 1] - Vector3(0, 0, APART)
+			q.rod(from * Vector3(1, 1, s), to * Vector3(1, 1, s), 0.034 - 0.0025 * i, 0.33, 8, 0.034 - 0.0025 * (i + 1))
+		q.metal.rod(Vector3(0.025, 0, 0), Vector3(0.12, 0, 0), 0.038, 0.9, 9)
+		q.show_on(one)
+		shafts.add_child(one)
+	join(0.0)
 	for m: Array in [["Pull", Vector3(HALF.x + 1.95, 0.95, 0)], ["Wedge", Vector3(-AXLES - WHEEL * 0.8, 0.0, TRACK)]]:
 		var n := Node3D.new()
 		n.name = m[0]
@@ -120,6 +134,16 @@ func parked(k: float) -> void:
 	get_node("Side_r").rotation.x = PI * 0.985 * k
 	get_node("Tail").rotation.z = PI * 0.5 * k
 	get_node("Shafts").rotation.z = lerpf(0.0, -LIES, k)
+
+
+## The two shafts pushed together in the middle: 0 a horse stands between them, 1 they are one pole, and a horse stands at each side of it. Their ends go first
+func join(k: float) -> void:
+	var tip := lerpf(TIP.z, JOINED - 0.007, smoothstep(0.0, 0.86, k))
+	var foot := lerpf(APART, JOINED, smoothstep(0.14, 1.0, k))
+	for s: float in [-1.0, 1.0]:
+		var one := get_node("Shafts/Shaft_l" if s < 0.0 else "Shafts/Shaft_r") as Node3D
+		one.position = Vector3(0, 0, foot * s)
+		one.rotation.y = -s * (tip - foot - (TIP.z - APART)) / TIP.x
 
 
 ## 0: light, 1: as full as it can be, more: too full

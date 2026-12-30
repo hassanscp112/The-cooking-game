@@ -469,6 +469,15 @@ func _hints() -> void:
 	if f == null or hud.paused() or _check:
 		hud.aim("", false)
 		hud.named("")
+		hud.ring({})
+		return
+	hud.row(Steps.now(kitchen))
+	var easy := f._job as EasyJob if f.state in [FlatHands.FREE, FlatHands.CARRY, FlatHands.WORK] else null
+	hud.ring(easy.ring() if easy else {}, f.at * hud.size / f.view_size if f.by_finger else Vector2.INF)
+	if easy:                                                   # the ring says all there is to say
+		hud.aim("easy", false, true)
+		hud.named("")
+		hud.hands(false, f.done)
 		return
 	var what := ""
 	if f.working():

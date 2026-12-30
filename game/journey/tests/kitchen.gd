@@ -146,18 +146,8 @@ func _aside() -> void:
 	await wait(0.2)
 	check("one can take its shafts", job() == "a_kitchen_haul.gd", [job(), c.place])
 	await shot("k6_shafts")
-	f.grip = true
-	await wait(0.05)
-	f.grip = false
-	var secs := 0.0
-	var bad := 0
-	while kc.stage == KitchenComes.FREE and secs < 20.0:
-		await wait(0.5)
-		secs += 0.5
-		if secs in [1.0, 2.5, 4.5, 6.5]:
-			await shot("k7_push_%d" % int(secs * 2))
-			await look(Vector3(-1.0, 4.5, -7.5), Vector3(-2.5, 0.5, -0.5), "k7_above_%d" % int(secs * 2))
-		bad += int(secs > 1.0 and kc.pulls.is_empty() and kc.stage == KitchenComes.FREE)
+	var secs := await held(func() -> bool: return kc.stage != KitchenComes.FREE, 8.0, "k7_push", [0.5, 1.2, 2.2, 3.2], Vector3(-1.0, 4.5, -7.5), Vector3(-2.5, 0.5, -0.5))
+	var bad := int(secs > 5.5)
 	check("it goes back, and stands there", kc.stage == KitchenComes.MOVED and bad == 0, [secs, kc.back, KitchenComes.old_long(), bad])
 	print("  that took ", secs)
 	await wait(1.0)
@@ -286,21 +276,31 @@ func _pulled_in() -> void:
 	await at(sh * Vector3(2.4, 0.0, -0.385), flat(sh * Vector3(2.6, 0, -1.2)))
 	await wait(0.2)
 	check("one can take the new one's poles", job() == "a_kitchen_haul.gd", [job(), c.place, kc.held_up()])
-	f.grip = true
-	await wait(0.05)
-	f.grip = false
-	var secs := 0.0
-	while kc.stage == KitchenComes.MOVED and secs < 25.0:
-		await wait(0.5)
-		secs += 0.5
-		if secs in [1.0, 3.0, 6.0, 9.0, 11.0]:
-			await shot("k9_pull_%d" % int(secs))
-			var at_ := kc.cart.global_position
-			await look(at_ + Vector3(-6.5, 3.0, 1.5), at_ + Vector3(-1.0, 0.8, 0), "k9_from_%d" % int(secs))
+	var secs := await held(func() -> bool: return kc.stage == KitchenComes.IN and not kc.poles_out(), 14.0, "k9_pull", [0.6, 1.5, 3.0, 4.5, 6.0, 6.5, 7.0, 7.3, 7.6, 8.0], Vector3(-6.4, 2.8, -4.4), Vector3(-2.0, 0.7, 0))
 	check("it stands in the middle", kc.stage == KitchenComes.IN and kc.cart.global_position.length() < 0.01, [secs, kc.s, kc.cart.global_position])
 	print("  that took ", secs)
+	check("and its poles are away, all in one go", not kc.poles_out() and secs < 9.0, [secs, kc.stowed])
 	await wait(0.8)
 	await look(Vector3(-6.0, 2.6, -4.0), Vector3(-1.0, 0.9, 0), "k10_in")
+
+
+## keeps the button down until `done`, and says how long that took. `eye`: also seen from there
+func held(done: Callable, most: float, name_: String, at_: Array, eye := Vector3.INF, to := Vector3.ZERO) -> float:
+	var secs := 0.0
+	f.grip = true
+	while not done.call() and secs < most:
+		await get_tree().process_frame
+		secs += get_process_delta_time()
+		for n in at_.size():
+			if secs >= at_[n] and secs - get_process_delta_time() < at_[n]:
+				await shot("%s_%d" % [name_, n])
+				if eye != Vector3.INF:
+					await look(eye, to, "%s_from_%d" % [name_, n])
+	await wait(0.3)
+	check("nobody is held fast when it is done", not f.working(), [name_, f.state])
+	f.grip = false
+	await wait(0.1)
+	return secs
 
 
 func pulled_in() -> void:
@@ -351,34 +351,22 @@ func _ironwork() -> void:
 func _set_up() -> void:
 	await pulled_in()
 	_ironwork()
-	for i in 2:
-		var q := kc._poles[i].global_transform
-		var z := 1.0 if i else -1.0
-		await at(q * Vector3(2.6, 0, 0), flat(q * Vector3(2.7, 0, 0) + Vector3(0, 0, -z * 0.8)))
-		await wait(0.2)
-		check("a pole can be taken", job() == "a_kitchen_pole.gd", [job(), c.place, kc.stowed])
-		f.grip = true
-		await wait(0.05)
-		f.grip = false
-		for n in 3:
-			await wait(1.05)
-			await shot("k11_pole_%d%d" % [i, n])
-			await look(Vector3(-4.0, 1.5, 3.4), Vector3(-2.4, 0.5, 0), "k11_side_%d%d" % [i, n])
-		await until(func() -> bool: return kc.stowed[i] >= 1.0, 5.0)
-		await calm()
-		check("it is under the cart", kc.stowed[i] >= 1.0, kc.stowed)
-	for n in 3:
-		await at(Vector3(0.3, 1.22, -1.05), Vector2(0.3, -1.5))
-		await wait(0.2)
-		check("the roof can be lifted", job() == "a_kitchen_roof.gd", [job(), kc.high, f._hit.get("position")])
-		f.grip = true
-		await wait(0.05)
-		f.grip = false
-		await wait(0.45)
-		await shot("k12_roof_%d" % n)
-		await look(Vector3(-3.6, 1.6, -3.4), Vector3(0, 1.4, 0), "k12_side_%d" % n)
-		await calm()
-		check("up by one notch", absf(kc.high - (n + 1) / 3.0) < 0.01, kc.high)
+	var q := kc._poles[0].global_transform
+	await at(q * Vector3(2.6, 0, 0), flat(q * Vector3(2.7, 0, 0) + Vector3(0, 0, 1.2)))
+	await wait(0.2)
+	check("left lying, the poles can still be pushed in", job() == "a_kitchen_haul.gd", [job(), c.place, kc.stowed])
+	await held(func() -> bool: return not kc.poles_out(), 5.0, "k11_poles", [0.6, 1.0, 1.4, 1.8], Vector3(-4.0, 1.5, 3.4), Vector3(-2.4, 0.5, 0))
+	check("they are under the cart", not kc.poles_out(), kc.stowed)
+	await at(Vector3(0.3, 1.22, -1.05), Vector2(0.3, -1.9))
+	await wait(0.2)
+	check("the roof can be lifted", job() == "a_kitchen_roof.gd", [job(), kc.high, f._hit.get("position")])
+	await shot("k12_before")
+	press()
+	await wait(1.2)
+	check("a short press is one notch", absf(kc.high - 1.0 / 3.0) < 0.01, kc.high)
+	var secs := await held(func() -> bool: return kc.high >= 1.0, 5.0, "k12_roof", [0.35, 0.6, 0.85, 1.1], Vector3(-3.6, 1.6, -3.4), Vector3(0, 1.4, 0))
+	check("and the rest in one go", secs < 3.0, secs)
+	await shot("k12_stamp")
 	check("it is a kitchen", kc.stage == KitchenComes.DONE, kc.stage)
 
 
