@@ -221,11 +221,13 @@
    "what": "the beekeeper's round house, itself a straw hive",
    "at": [111.6, 30.6],
    "turn": 12,
-   "round": 2.7,
-   "inside": [5.4, 5.4],
-   "wall": 0.35,
-   "walls_high": 2.0,
-   "high": 4.75
+   "round": 3.7,
+   "inside": [7.4, 7.4],
+   "wall": 0.5,
+   "walls_high": 2.7,
+   "step": 0.36,
+   "open": true,
+   "high": 5.1
   },
   {
    "name": "two",
