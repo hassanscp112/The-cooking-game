@@ -1,9 +1,9 @@
 extends HandJob
 ## An empty hand on the rim of the hanging pot: it swings where you push it, and on by itself when you let go.
+## It never comes off its hook from here, also on a journey: a click at the soup is meant for the soup. That is done at its handle, see lift_pot.gd
 
 var _on: Hung
 var _off := Vector2.ZERO         # how far the hand has gone, metres
-var _takes := false               # a click on a journey: both hands take it off its hook
 var _grip := Transform3D()       # where it holds the rim, in the pot's own space
 
 
@@ -24,7 +24,6 @@ func fits(held: Item, hit: Dictionary) -> Item:
 func begin(on: Item, at: Vector3) -> void:
 	_on = on
 	_off = _on.lean * Hung.LONG
-	_takes = false
 	var inv := on.global_transform.affine_inverse()
 	var see := f.cook.facing()
 	var p := inv * at
@@ -65,12 +64,7 @@ func work_at() -> Vector3:
 	return _on.top + Vector3(0, 0.27 - _on.long(), 0)
 
 
-func end(moved: float, seconds: float) -> void:
-	_takes = moved < 0.03 and seconds < 0.3 and Travel.comes_off(f, _on)
+func end(_moved: float, _seconds: float) -> void:
 	_on.held_out(Vector2.INF)
 	f.hand().reach_to = null
 	f.hand().mood = "rest"
-
-
-func grabs() -> Item:
-	return _on if _takes and is_instance_valid(_on) and _on.where == "chain" else null
