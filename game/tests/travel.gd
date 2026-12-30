@@ -426,6 +426,18 @@ func _rides_from(far: float) -> void:
 	_packed(far)
 
 
+func _first_far() -> float:
+	return 3.6
+
+
+func _horses() -> Array[Horse]:
+	return [t.horse]
+
+
+func _pair_too() -> void:
+	pass
+
+
 ## what of mine rolls there, and how much room each takes on the ground: name, where, from above
 func _rolls() -> Array:
 	return [["cart", t.cart.global_transform, Rect2(-OpenCart.HALF.x - 0.35, -OpenCart.HALF.y - 0.05, OpenCart.HALF.x * 2.0 + 0.9, OpenCart.HALF.y * 2.0 + 0.1)], ["horse", t.horse.global_transform, Rect2(-0.32, -1.15, 0.64, 2.3)]]
@@ -435,11 +447,13 @@ func _rolls() -> Array:
 ## how far apart are horse and cart where they are tied, and how hard is the seat thrown about:  -- touch journey
 func touch() -> void:
 	var h := t.harness
+	await _rides_from(_first_far())
 	var skins := []
-	for m: MeshInstance3D in t.horse.bones.bones.find_children("*", "MeshInstance3D", true, false):
-		if String(m.name) in ["Blanket", "Horse"]:
-			var a := m.mesh.surface_get_arrays(0)
-			skins.append([m, a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_BONES], a[Mesh.ARRAY_WEIGHTS]])
+	for o in _horses():
+		for m: MeshInstance3D in o.bones.bones.find_children("*", "MeshInstance3D", true, false):
+			if String(m.name) in ["Blanket", "Horse"]:
+				var a := m.mesh.surface_get_arrays(0)
+				skins.append([m, a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_BONES], a[Mesh.ARRAY_WEIGHTS], o.bones.bones])
 	var deep := [0.0]
 	var side := [INF]
 	var tie := [0.0]
@@ -448,7 +462,6 @@ func touch() -> void:
 	var hard := 0.0
 	var sum := 0.0
 	var turned := 0.0
-	_packed(3.6)
 	await _on_seat(0)
 	t.act("rein", [1])
 	await secs(1.5)
@@ -478,6 +491,7 @@ func touch() -> void:
 			var gap := h.points()[i][Harness.HEAD + Harness.BACK].distance_to(t.rein_end(1.0 if i else -1.0))
 			if gap > hand[0]:
 				hand = [gap, t.s]
+		_pair_too()
 		if n % 45:
 			continue
 		var out := shafts.global_transform.affine_inverse()
@@ -487,8 +501,8 @@ func touch() -> void:
 			for b in m.skin.get_bind_count():
 				var id := m.skin.get_bind_bone(b)
 				if id < 0:
-					id = t.horse.bones.bones.find_bone(m.skin.get_bind_name(b))
-				bones.append(t.horse.bones.bones.global_transform * t.horse.bones.bones.get_bone_global_pose(id) * m.skin.get_bind_pose(b))
+					id = (sk[4] as Skeleton3D).find_bone(m.skin.get_bind_name(b))
+				bones.append((sk[4] as Skeleton3D).global_transform * (sk[4] as Skeleton3D).get_bone_global_pose(id) * m.skin.get_bind_pose(b))
 			var per: int = sk[2].size() / sk[1].size()
 			for q in sk[1].size():
 				var v: Vector3 = sk[1][q]
@@ -500,9 +514,9 @@ func touch() -> void:
 					if much > 0.0:
 						w += bones[sk[2][q * per + b]] * v * much
 				var l := out * w
-				var room := 0.36 - 0.034 - absf(l.z)
+				var room := 0.36 - 0.034 - absf(l.z) if sk[4] == t.horse.bones.bones else -l.z - 0.36 - 0.034      # the first one goes between them, the second one beside
 				if absf(l.y) < 0.06 and room < side[0]:
-					side = [room, t.s, m.name, v]
+					side = [room, t.s, m.name, v, l]
 				for r: PackedVector3Array in h.points():
 					for k in range(Harness.HEAD + 1, Harness.HEAD + Harness.BACK - 1):
 						var p := Geometry3D.get_closest_point_to_segment(w, r[k], r[k + 1])

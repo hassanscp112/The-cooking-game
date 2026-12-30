@@ -70,7 +70,7 @@ func _of_train(t: Travel) -> Dictionary:
 	var w := t.train.pack()
 	var at := t.train.cart().cart.global_position
 	var h := t.train.horse().position
-	return {out = snappedf(w.out, 0.01), bar = snappedf(w.bar, 0.01), tied = w.tied, hooked = w.hooked, high = snappedf(w.high, 0.001), here = w.here, u = snappedf(w.u, 0.001), v = snappedf(w.v, 0.01), pulls = w.pulls.values(),
+	return {out = snappedf(w.out, 0.01), bar = snappedf(w.bar, 0.01), tied = w.tied, reins = w.reins, strap = w.strap, hooked = w.hooked, high = snappedf(w.high, 0.001), here = w.here, u = snappedf(w.u, 0.001), v = snappedf(w.v, 0.01), pulls = w.pulls.values(),
 		cart = [snappedf(at.x, 0.001), snappedf(at.y, 0.001), snappedf(at.z, 0.001)], horse = [snappedf(h.x, 0.01), snappedf(h.z, 0.01)]}
 
 
@@ -97,6 +97,12 @@ func _train(t: Travel, w: PackedStringArray) -> void:
 			await main.get_tree().create_timer(0.3).timeout
 			tr.act("draw", [1.0])
 			tr.act("tie", [true])
+			tr.act("coil", [true])
+			await main.get_tree().create_timer(0.3).timeout
+			tr.act("reins", [])
+			tr.act("take_strap", [true])
+			await main.get_tree().create_timer(0.3).timeout
+			tr.act("strap", [])
 		"second":
 			while not tr.second_ready():
 				await tick

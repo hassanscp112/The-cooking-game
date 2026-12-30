@@ -1,12 +1,13 @@
 extends HandJob
 ## The reins are coiled up on the horse's collar: you take the coil off, swing it, and throw it back to the bench. A click does it.
-## See travel/travel.gd and travel/harness.gd
+## With two horses each has its own: the second one's goes the same way once it stands beside the first. See travel/travel.gd, travel/train.gd and travel/harness.gd
 
 enum { TAKE, SWING, THROW, DONE }
 
 var _t := 0.0
 var _what := DONE
 var _self := false
+var _n := 0                      # 0 the first horse, 1 the second one
 
 
 func title() -> String:
@@ -30,11 +31,26 @@ func fits_place(held: Item, _hit: Dictionary) -> bool:
 	var t := _travel()
 	if t == null:
 		return false
-	if held or f.other().held or f.cook.sits.is_valid() or not t.hitched or t.reins or t.coil_of or Travel.moving:
+	if held or f.other().held or f.cook.sits.is_valid() or not t.hitched or Travel.moving:
 		return false
-	var c := t.harness.coil()
-	return Travel.off(f, c + Vector3.UP * 0.12, c + Vector3.DOWN * 0.12) < 0.20 and Vector2(c.x - f.cook.place.x, c.z - f.cook.place.y).length() < 1.9 \
-		and (t.cart.global_transform.affine_inverse() * Vector3(f.cook.place.x, 0, f.cook.place.y)).z * t.harness.coil_side() > 0.0
+	for n in 2 if t.harness.pair() else 1:
+		if t.train.reins or t.train.coil_of or not t.train.second_ready() if n else t.reins or t.coil_of:
+			continue
+		var c := t.harness.coil(n)
+		var h := t.harness.horse_of(n)
+		if Travel.off(f, c + Vector3.UP * 0.12, c + Vector3.DOWN * 0.12) < 0.20 and Vector2(c.x - f.cook.place.x, c.z - f.cook.place.y).length() < 1.9 \
+				and (h.global_transform.affine_inverse() * Vector3(f.cook.place.x, h.global_position.y, f.cook.place.y)).x * t.harness.coil_side() > 0.0:
+			_n = n
+			return true
+	return false
+
+
+func _act(what: String, more: Array) -> void:
+	var t := _travel()
+	if _n:
+		t.train.act(what, more if what == "coil" else [])
+	else:
+		t.act(what, more)
 
 
 func begin(_on: Item, _at: Vector3) -> void:
@@ -45,7 +61,7 @@ func begin(_on: Item, _at: Vector3) -> void:
 
 func lost() -> bool:
 	var t := _travel()
-	return t == null or _what in [TAKE, SWING] and not t.hitched
+	return t == null or _what in [TAKE, SWING] and (not t.hitched or _n == 1 and not (t.harness.pair() and t.train.second_ready()))
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
@@ -56,14 +72,14 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	h.mood = "steady"
 	match _what:
 		TAKE:
-			if _t > 0.34 and h.aim.origin.distance_to(t.harness.coil()) < 0.14 or _t > 0.9:
-				t.act("coil", [true])
+			if _t > 0.34 and h.aim.origin.distance_to(t.harness.coil(_n)) < 0.14 or _t > 0.9:
+				_act("coil", [true])
 				_what = SWING
 				_t = 0.0
-			return h.clasp(t.harness.on_collar(t.harness.hangs(0.09)), t.cart.global_basis.x, 0.035)
+			return h.clasp(t.harness.on_collar(t.harness.hangs(0.09), _n), t.cart.global_basis.x, 0.035)
 		SWING:                                               # to you, and away from the cart: that is how one takes a run
 			if _t > 0.42 and _self or _t > 0.30 and drag.length() > 0.012:
-				t.act("reins", [true])
+				_act("reins", [true])
 				Sfx.buzz(35)
 				_what = THROW
 				_t = 0.0
@@ -89,19 +105,19 @@ func pace() -> float:
 
 func stands() -> Variant:
 	var t := _travel()
-	if t == null or _what == DONE or _what != TAKE and not t.train.two():
+	if t == null or _what == DONE or _what != TAKE and not (t.train.two() and _n == 0):
 		return null
 	if _what != TAKE:                                        # a step back with it: the second horse comes in here
 		var q := t.horse.global_position + t.horse.global_basis.x * t.harness.coil_side() * 1.62 - t.horse.global_basis.z * 0.35
 		return Vector2(q.x, q.z)
-	var p := t.harness.coil() + t.cart.global_basis.z * t.harness.coil_side() * 0.62
+	var p := t.harness.coil(_n) + t.cart.global_basis.z * t.harness.coil_side() * 0.62
 	return Vector2(p.x, p.z)
 
 
 ## the eyes go after the rope
 func work_at() -> Vector3:
 	var t := _travel()
-	var c := t.harness.coil()
+	var c := t.harness.coil(_n)
 	return c if _what in [TAKE, SWING] else c.lerp(t.cart.global_transform * Vector3(Travel.BENCH_X + 0.08, Travel.BENCH, 0), 0.45)
 
 
@@ -120,7 +136,9 @@ func busy() -> bool:
 func forget() -> void:
 	super()
 	var t := _travel()
-	if t and t.coil_of == f.cook.peer and not t.reins:       # called away: it hangs there again
-		t.act("coil", [false])
+	if t and _n == 0 and t.coil_of == f.cook.peer and not t.reins:       # called away: it hangs there again
+		_act("coil", [false])
+	elif t and _n == 1 and t.train.coil_of == f.cook.peer and not t.train.reins:
+		_act("coil", [false])
 	_what = DONE
 	f.hand().push = 0.0

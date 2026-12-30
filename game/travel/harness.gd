@@ -5,6 +5,9 @@ extends Node3D
 ## every picture. See travel/travel.gd, which says how far it is done up. Nothing of it moves by itself: a hand lifts the shafts, does up the
 ## chain, and throws the reins back to the bench (input/jobs/a_travel_shafts.gd, a_travel_reins_back.gd).
 ## Places on the horse are given in its skeleton at rest: x to its right, -z to its head.
+##
+## With two horses the driver still has two reins: the left one goes to the left horse, the right one to the right horse, and a short rope ties the two together
+## between them (travel/traces.gd). Really each rein splits in two and goes to both, but the two inner pieces would cross.
 
 const RING := Vector3(0.273, 1.189, -0.535)        # the iron ring that is on the collar already
 const HAME := Vector3(0.150, 1.475, -0.440)        # and the one the reins run through, high on its wood
@@ -25,19 +28,19 @@ var t: Node3D                                      # who has it: Travel, or whoe
 var up := 0.0                                      # 0 the shafts lie on the ground, 1 somebody holds them at its collar
 var done := 0.0                                    # 1: loop and chain are done up, and it carries them
 var thrown := 0.0                                  # 0 the reins are coiled up on its collar, 1 they lie on the bench
+var thrown_left := 0.0                             # the same for the one of the second horse
 var flick := 1.0                                   # a flick runs along the reins: 0 at the hands, 1 it has arrived
 var _iron: ShaderMaterial
 var _loops: Array[MeshInstance3D] = []
 var _bands: Array[MeshInstance3D] = []
 var _chains: Array = [[], []]
 var _reins := MeshInstance3D.new()
-var _from := Vector3.ZERO                          # where the coil was when it was thrown
+var _from := [Vector3.ZERO, Vector3.ZERO]          # where the coil was when it was thrown, of the first horse and of the second
 var _ends := [Vector3.ZERO, Vector3.ZERO]          # the front ends of the two chains
 var _hand := [Vector3.ZERO, Vector3.ZERO]          # where the reins are held, seen from the cart
 var _hang := Soft.new(0.05, 1.1, 0.35)             # how much they sag
-var _whole: Mesh                                   # the collar with its coil of rope, and without
-var _bare: Mesh
-var _other: Mesh                                   # and with the coil at its left: there one stands when a second horse comes beside it
+var _collars := {}                                 # horse -> [its collar, that with its coil of rope, without, and with the coil at its left: there one stands when there are two]
+var _rings: Array[MeshInstance3D] = []             # the two on the second horse's collar
 var _paint: Material
 
 
@@ -78,6 +81,12 @@ func _init(holder: Node3D, night: Night) -> void:
 			l.mesh = link
 			_iron_piece(l)
 			_chains[i].append(l)
+	for i in 2:
+		var ring := MeshInstance3D.new()
+		ring.mesh = (get_node("Ring%d" % i) as MeshInstance3D).mesh
+		_iron_piece(ring)
+		ring.visible = false
+		_rings.append(ring)
 	_reins.mesh = ImmediateMesh.new()
 	_reins.top_level = true
 	_reins.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -121,30 +130,46 @@ static func chain_link(high: float, wide: float, r: float) -> ArrayMesh:
 	return st.commit()
 
 
+## who has the second horse, null: there is only one
+func pair() -> Train:
+	return (t as Travel).train if t is Travel and is_instance_valid((t as Travel).train) and (t as Travel).train.two() else null
+
+
+## 0 the first horse, 1 the one at its left
+func horse_of(n: int) -> Horse:
+	return pair().horse() if n else t.horse
+
+
+## the horse a rein goes to. `i`: 0 the left one, 1 the right one
+func _has(i: int) -> int:
+	return 1 if i == 0 and pair() else 0
+
+
 ## a place on the horse, as it moves now
-func on(bone: String, p: Vector3) -> Vector3:
-	return t.horse.global_transform * t.horse.bones.carried(bone, p)
+func on(bone: String, p: Vector3, n := 0) -> Vector3:
+	var h := horse_of(n)
+	return h.global_transform * h.bones.carried(bone, p)
 
 
 ## and one on its collar, which goes with its chest and a little with its neck
-func on_collar(p: Vector3) -> Vector3:
-	return on("neck_a", p).lerp(on("front", p), 0.28)
+func on_collar(p: Vector3, n := 0) -> Vector3:
+	return on("neck_a", p, n).lerp(on("front", p, n), 0.28)
 
 
 ## The horse wears its collar with a coil of rope on it, for the evening. That rope is the reins now
-func _coil(there: bool) -> void:
-	for m: MeshInstance3D in t.horse.bones.bones.find_children("Collar", "MeshInstance3D", true, false):
-		if _whole == null:
-			_whole = m.mesh
-			_bare = without_coil(m.mesh)
-		if there and _other == null and coil_side() < 0.0:
-			_other = without_coil(_whole, true)
-		m.mesh = _bare if not there else _whole if coil_side() > 0.0 else _other
+func _coil(h: Horse, there: bool, side: float) -> void:
+	if not _collars.has(h):
+		var m := h.bones.bones.find_children("Collar", "MeshInstance3D", true, false)[0] as MeshInstance3D
+		_collars[h] = [m, m.mesh, without_coil(m.mesh), null]
+	var c: Array = _collars[h]
+	if there and side < 0.0 and c[3] == null:
+		c[3] = without_coil(c[1], true)
+	(c[0] as MeshInstance3D).mesh = c[2] if not there else c[1] if side > 0.0 else c[3]
 
 
 ## at which side of the horse its reins are coiled up: 1 its right
 func coil_side() -> float:
-	return -1.0 if t is Travel and is_instance_valid((t as Travel).train) and (t as Travel).train.two() else 1.0
+	return -1.0 if pair() else 1.0
 
 
 ## Leaves out the three loops: the only pieces that lie wholly at its right side and are longer than a hand. Or hangs them on its other side
@@ -201,7 +226,20 @@ func _process(dt: float) -> void:
 	thrown = move_toward(thrown, float(t.reins), dt / 0.75)
 	flick = minf(1.0, flick + dt / 0.45)
 	t.horse.reined = t.hitched
-	_coil(thrown <= 0.0 and t.coil_of == 0)
+	_coil(t.horse, thrown <= 0.0 and t.coil_of == 0, coil_side())
+	var two := pair()
+	thrown_left = move_toward(thrown_left, float(two.reins), dt / 0.75) if two else 0.0
+	for r in _rings:
+		r.visible = two != null
+	if two:
+		two.horse().reined = two.tied
+		_coil(two.horse(), thrown_left <= 0.0 and two.coil_of == 0, -1.0)
+		for i in 2:
+			_rings[i].global_transform = Transform3D(two.horse().global_basis * Basis(Vector3.RIGHT, PI * 0.5), on_collar(HAME * Vector3(1.0 if i else -1.0, 1, 1), 1))
+	else:
+		for h: Horse in _collars.keys():                   # the journey is over: it has its coil where it was
+			if h != t.horse:
+				_leaves(h)
 	_shafts(dt)
 	_ties()
 	_draw_reins(dt)
@@ -212,6 +250,7 @@ func jump() -> void:
 	up = t.shaft
 	done = float(t.hitched)
 	thrown = float(t.reins)
+	thrown_left = float(pair() != null and pair().reins)
 
 
 ## the angle at which their ends are at its collar, and how far they turn to the side for it
@@ -273,12 +312,12 @@ func _ties() -> void:
 			link.global_position.y = maxf(link.global_position.y, ground)
 
 
-## the middle of the coil: on its collar, or in the hand of whoever took it off there
-func coil() -> Vector3:
-	var c: Cook = t.kitchen.cooks.get(t.coil_of)
+## the middle of the coil: on its collar, or in the hand of whoever took it off there. `n`: 1 that of the second horse
+func coil(n := 0) -> Vector3:
+	var c: Cook = t.kitchen.cooks.get(pair().coil_of if n else t.coil_of)
 	if c:
 		return c.hands[0].shown * Vector3(0, -0.05, -0.03) + Vector3.DOWN * 0.10
-	return on_collar(hangs())
+	return on_collar(hangs(), n)
 
 
 func hangs(over_it := 0.0) -> Vector3:
@@ -311,7 +350,10 @@ static func over(p: Vector3) -> float:
 func _draw_reins(dt: float) -> void:
 	var m := _reins.mesh as ImmediateMesh
 	m.clear_surfaces()
-	_reins.visible = thrown > 0.0 or t.coil_of != 0
+	var two := pair()
+	var far_out := [thrown_left if two else thrown, thrown]    # how far each of the two is thrown
+	var there := [thrown_left > 0.0 or two.coil_of != 0 if two else thrown > 0.0 or t.coil_of != 0, thrown > 0.0 or t.coil_of != 0]
+	_reins.visible = there[0] or there[1]
 	if not _reins.visible:
 		return
 	_reins.global_transform = Transform3D(Basis(), t.cart.global_position)      # near by: what is far away from its own zero isn't drawn
@@ -320,25 +362,27 @@ func _draw_reins(dt: float) -> void:
 	var cart: Transform3D = t.cart.global_transform
 	var back := cart.affine_inverse()
 	var held: Array[Vector3] = [t.rein_end(-1.0), t.rein_end(1.0)]
-	var body: Transform3D = t.horse.global_transform * Transform3D(t.horse.bones.turn[t.horse.bones.at.body], t.horse.bones.carried("body", Vector3.ZERO))
-	var from_body := body.affine_inverse()
 	_hang.follow(0.085 if t.driver() == 0 else 0.055 - 0.05 * t.tight, dt)
 	var ends: Array[PackedVector3Array] = []
 	for i in 2:
 		var side := 1.0 if i else -1.0
+		var n := _has(i)
+		var h := horse_of(n)
+		var body: Transform3D = h.global_transform * Transform3D(h.bones.turn[h.bones.at.body], h.bones.carried("body", Vector3.ZERO))
+		var from_body := body.affine_inverse()
 		var want := back * (held[i] as Vector3)
 		_hand[i] = want if _hand[i] == Vector3.ZERO or dt == 0.0 else (_hand[i] as Vector3).lerp(want, 1.0 - exp(-22.0 * dt))
 		var hand: Vector3 = cart * (_hand[i] as Vector3)
-		var hame: Vector3 = on_collar(HAME * Vector3(side, 1, 1))
-		var bit: Vector3 = on_collar(UNDER * Vector3(side, 1, 1))
+		var hame: Vector3 = on_collar(HAME * Vector3(side, 1, 1), n)
+		var bit: Vector3 = on_collar(UNDER * Vector3(side, 1, 1), n)
 		var p := PackedVector3Array()
-		var out: Vector3 = t.horse.global_basis.x * side
+		var out: Vector3 = h.global_basis.x * side
 		for k in HEAD:                                        # in under the hem
 			var u := k / float(HEAD)
 			p.append(bit.lerp(hame, u) + out * 0.02 * sin(PI * u))
 		var y := PackedFloat32Array()
 		var least := PackedFloat32Array()
-		var sway: float = 0.010 * sin(TAU * t.horse._beat + i) * clampf(t.v, 0.0, 1.0)
+		var sway: float = 0.010 * sin(TAU * h._beat + i) * clampf(t.v, 0.0, 1.0)
 		for k in BACK + 1:
 			var u := k / float(BACK)
 			var q := hame.lerp(hand, u)
@@ -358,33 +402,42 @@ func _draw_reins(dt: float) -> void:
 					y[k] = maxf(maxf(least[k], p[HEAD + k].y), (y[k - 1] + y[k + 1]) * 0.5 - 0.0012)
 		for k in range(1, BACK):
 			p[HEAD + k].y = y[k]
-		if thrown < 1.0:                                       # it flies there in a bow
-			var mid := _from if thrown > 0.0 else coil()
-			_from = mid
+		var goes: float = far_out[i]
+		if goes < 1.0:                                         # it flies there in a bow
+			var mid: Vector3 = _from[n] if goes > 0.0 else coil(n)
+			_from[n] = mid
 			var s_ := coil_side()
 			var far_ := (i == 0) == (s_ > 0.0)                       # it comes from the other side
 			for k in range(HEAD + 1, p.size()):
 				var u := (k - HEAD) / float(BACK)                    # its end is thrown, the rest runs out behind it
-				var e := smoothstep(0.0, 1.0, clampf(thrown * 1.45 - 0.45 * (1.0 - u), 0.0, 1.0))
+				var e := smoothstep(0.0, 1.0, clampf(goes * 1.45 - 0.45 * (1.0 - u), 0.0, 1.0))
 				var a := (k - HEAD) * 0.85 + i * 0.4                 # round and round, as one coils a rope up
 				var lies := mid + Vector3.UP * 0.10 * cos(a) + cart.basis.x * 0.05 * sin(a) + cart.basis.z * s_ * (0.004 * (k - HEAD) - 0.05 + 0.02 * i)
 				if k - HEAD <= OVER.size():                          # from its other side it comes over the neck
 					var q: Vector3 = OVER[k - HEAD - 1]
-					lies = on_collar(Vector3((q.x if far_ else maxf(q.x, 0.16 + 0.03 * (k - HEAD))) * s_, q.y if far_ else 1.45 - 0.07 * (k - HEAD), q.z))
+					lies = on_collar(Vector3((q.x if far_ else maxf(q.x, 0.16 + 0.03 * (k - HEAD))) * s_, q.y if far_ else 1.45 - 0.07 * (k - HEAD), q.z), n)
 				p[k] = lies.lerp(p[k], e) + Vector3.UP * 0.55 * sin(PI * e) * u
 		ends.append(p)
-	# between the hands the rest hangs in a bow
-	var a := ends[0][-1]
+	# between the hands the rest hangs in a bow. As long as the left horse still has its own that is the loose end of the right one
+	var alone := two != null and thrown_left < 1.0
+	var a: Vector3 = cart * (_hand[0] as Vector3) if alone else ends[0][-1]
 	var b := ends[1][-1]
 	var low := 0.15 if t.driver() else 0.0
+	var bow := PackedVector3Array()
 	for k in range(1, LOOP * 2):
 		var u := k / float(LOOP * 2)
-		ends[0].append(a.lerp(b, u) + (Vector3.DOWN * low + cart.basis.x * (0.05 if low else -0.10)) * sin(PI * u))
-	ends[0].append(b)
+		bow.append(a.lerp(b, u) + (Vector3.DOWN * low + cart.basis.x * (0.05 if low else -0.10)) * sin(PI * u))
+	if alone:
+		bow.reverse()
+		if thrown >= 1.0:
+			ends[1].append_array(bow + PackedVector3Array([a]))
+	else:
+		ends[0].append_array(bow + PackedVector3Array([b]))
 	_last = ends
 	m.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _paint)
-	for p in ends:
-		_tube(m, p)
+	for i in 2:
+		if there[i]:
+			_tube(m, ends[i])
 	m.surface_end()
 
 
@@ -424,6 +477,13 @@ func _exit_tree() -> void:
 	for b in _bands:
 		if is_instance_valid(b):
 			b.queue_free()
-	if _whole and is_instance_valid(t) and is_instance_valid(t.horse):
-		_coil(true)
-		t.horse.reined = false
+	for h in _collars.keys():
+		if is_instance_valid(h):
+			_leaves(h)
+
+
+func _leaves(h: Horse) -> void:
+	if is_instance_valid(_collars[h][0]):
+		(_collars[h][0] as MeshInstance3D).mesh = _collars[h][1]
+	h.reined = false
+	_collars.erase(h)

@@ -30,7 +30,7 @@ for at in ("folded", "low", "ready", "late", "near", "hooked", "rolls", "there",
         off = abs(p["s"] + p["v"] * (q["clock"] - p["clock"]) - q["s"])      # it rolled on between the two pictures
         most = max(most, off)
         if off > 0.25: wrong(at, n, "cart apart", round(off, 3), p["s"], q["s"])
-        for k in ("out", "bar", "tied", "hooked", "high", "here"):
+        for k in ("out", "bar", "tied", "reins", "strap", "hooked", "high", "here"):
             if p["train"][k] != q["train"][k]: wrong(at, n, "train", k, p["train"][k], q["train"][k])
         off = abs(p["train"]["u"] + p["v"] * (q["clock"] - p["clock"]) - q["train"]["u"])
         behind = max(behind, off)
@@ -45,7 +45,7 @@ for at in ("folded", "low", "ready", "late", "near", "hooked", "rolls", "there",
                 if v[0] >= 0 and sum((x - z) ** 2 for x, z in zip(v[1:], q["cooks"][k][1:])) ** .5 > 0.05: wrong(at, n, "heads apart", v, q["cooks"][k])
 a = t[0]
 if a.get("low", {}).get("train", {}).get("high") != 0: wrong("the roof is not down", a.get("low"))
-if not a.get("ready", {}).get("train", {}).get("tied"): wrong("the second horse is not in", a.get("ready"))
+if not all(a.get("ready", {}).get("train", {}).get(k) for k in ("tied", "reins", "strap")): wrong("the second horse is not in", a.get("ready"))
 if not 2 < a.get("late", {}).get("train", {}).get("u", 0) < 7: wrong("the third did not come half way", a.get("late"))
 if sorted(a.get("near", {}).get("train", {}).get("pulls", [])) != [0, 1, 2]: wrong("not all three pull and push", a.get("near"))
 if not a.get("hooked", {}).get("train", {}).get("hooked"): wrong("not hooked on", a.get("hooked"))

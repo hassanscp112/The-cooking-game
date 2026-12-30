@@ -7,6 +7,8 @@ extends Acts
 ##   roof     the straw roof is let down notch by notch, or lifted           kitchen_cart.high
 ##   wedges   both are pulled out from the wheels and hung up, or put back    `out`
 ##   bar      the second horse stands beside the first; its bar is drawn to the cart and the chain done up      `bar`, `tied`      (traces.gd)
+##   reins    its rein is thrown to the bench too                            `reins`      (harness.gd)
+##   strap    and a short rope from its collar is hung into the ring on the collar of the first one: now they turn together      `strap`      (traces.gd)
 ##   haul     when the first cart has driven out a few metres and waits, the food cart is pulled to it by its rope      `u`, `pulls`
 ##   loop     and the rope is laid over the hook at its back                 `hooked`
 ## From then on the rope pulls it: `u`, how far it is on its own way, comes out of how far the first one is.
@@ -37,6 +39,10 @@ var traces: Traces
 var out := 0.0                               # 0 both wedges are under its wheels, 1 they hang at its back wall
 var bar := 0.0                               # 0 the bar lies on the second horse, 1 it is at the cart
 var tied := false                            # and in its chain
+var reins := false                           # its rein lies on the bench, or a driver has it
+var coil_of := 0                             # who has just taken that off its collar
+var strap := false                           # the two horses are tied together
+var strap_of := 0                            # who has the end of that rope in the hand
 var hooked := false                          # the food cart hangs on the first one
 var u := 0.0                                 # how far the food cart is, metres of its own way
 var v := 0.0                                 # and how fast, while hands pull it
@@ -99,7 +105,7 @@ func apart() -> bool:
 
 
 func ready_to_go() -> bool:
-	return not two() or tied and second_ready() and (hooked or t.s < WAITS - 0.06)
+	return not two() or tied and reins and strap and second_ready() and (hooked or t.s < WAITS - 0.06)
 
 
 ## where the first cart has to stop, INF: nowhere
@@ -120,6 +126,10 @@ func begin() -> void:
 	out = 0.0
 	bar = 0.0
 	tied = false
+	reins = false
+	coil_of = 0
+	strap = false
+	strap_of = 0
 	hooked = false
 	v = 0.0
 	pulls.clear()
@@ -316,7 +326,7 @@ func _mind_second(dt: float) -> void:
 		else:
 			_home()
 	if _here:
-		var goal_ := 0.0 if tied or t.wanted and t.hitched and t.reins else AHEAD
+		var goal_ := 0.0 if tied or strap or t.wanted and t.hitched and t.reins else AHEAD
 		var waits := _gap != goal_ and _step_v == 0.0 and goal_ < _gap and _somebody_between()
 		_asks = _asks + dt if waits else 0.0
 		if _asks > 1.5 and _asks - dt <= 1.5:
@@ -336,6 +346,13 @@ func _mind_second(dt: float) -> void:
 		bar = maxf(0.0, bar - dt * 2.0)
 	if tied and not _here:
 		tied = false
+	if not _here or not t.hitched:                            # they part again
+		reins = false
+		strap = false
+	if strap_of and (strap or not _here or not kitchen.cooks.has(strap_of)):
+		strap_of = 0
+	if coil_of and (reins or not _here or not kitchen.cooks.has(coil_of)):
+		coil_of = 0
 
 
 ## nobody can stand at the left of the first horse now
@@ -378,6 +395,54 @@ func _do_tie(_who: int, on: bool) -> void:
 	Sfx.play("chain", traces.hook(), 0.8, 1.15)
 	if on and horse():
 		horse().shake()
+
+
+func _may_coil(_who: int, takes: bool) -> bool:
+	return two() and second_ready() and t.hitched and not reins and (coil_of == 0 if takes else true)
+
+
+## the rein of the second horse, coiled up at its left: somebody takes it off there,
+func _do_coil(who: int, takes: bool) -> void:
+	coil_of = who if takes else 0
+	if takes:
+		Sfx.play("rope", t.harness.coil(1), 0.7)
+
+
+func _may_reins(_who: int) -> bool:
+	return two() and second_ready() and t.hitched and not reins and not t.moving
+
+
+## and throws it to the bench
+func _do_reins(_who: int) -> void:
+	reins = true
+	coil_of = 0
+	Sfx.play("whoosh", horse().global_position + Vector3.UP * 1.3, 0.35, 1.5)
+	Sfx.play("leather", t.cart.global_transform * Vector3(Travel.BENCH_X, 1.2, 0), 0.6)
+
+
+func _may_take_strap(who: int, takes: bool) -> bool:
+	return two() and second_ready() and t.hitched and not strap and (strap_of == 0 if takes else strap_of == who)
+
+
+## the short rope that hangs from the second one's collar: a hand has its end,
+func _do_take_strap(who: int, takes: bool) -> void:
+	strap_of = who if takes else 0
+	if takes:
+		Sfx.play("rope", traces.strap_end(), 0.5, 1.2)
+
+
+func _may_strap(_who: int) -> bool:
+	return two() and second_ready() and t.hitched and not strap and not t.moving
+
+
+## and hangs it into the ring on the first one's collar
+func _do_strap(_who: int) -> void:
+	strap = true
+	strap_of = 0
+	Sfx.play("iron", traces.ring_of_first(), 0.6, 1.3)
+	Sfx.play("leather", traces.ring_of_first(), 0.5)
+	if horse():
+		horse().nod()
 
 
 # ------------------------------------------------------------ roof and wedges
@@ -937,13 +1002,13 @@ func _say_what_next() -> void:
 	elif not t.home() and t.s >= WAITS - 0.1 and not t.moving:
 		next = 4 if held_up() == "" else 3
 	elif t.loaded() and t.home():
-		next = 1 if cart().high > 0.0 or out < 1.0 else 2
+		next = 1 if cart().high > 0.0 or out < 1.0 else 2 if not tied else 8 if not (reins and strap) else 9
 	if next == _hint:
 		return
 	var first := _hint < 0
 	_hint = next
 	var line: String = ["", "Let the straw roof down, and pull the wedges from its wheels.", "Now the horses. The second one has a bar on its back: draw it to the cart.", "Let the roof of the food cart down, and pull its wedges out.",
-		"Take the rope of the food cart, and pull it here.", "It is hooked on. Up on the bench!", "Lift the straw roof again.", ""][next]
+		"Take the rope of the food cart, and pull it here.", "It is hooked on. Up on the bench!", "Lift the straw roof again.", "", "Throw its rein to the bench too, and tie the two horses together from the front.", "All is ready. Up on the bench!"][next]
 	if line and not first:
 		cart().say(line)
 
@@ -961,7 +1026,7 @@ func _sounds(dt: float) -> void:
 # ------------------------------------------------------------ a late friend
 
 func pack() -> Dictionary:
-	return {out = out, bar = bar, tied = tied, hooked = hooked, u = u - _from, v = v, pulls = pulls.duplicate(), here = second_ready(), calls = _calls, high = cart().high} if two() else {}
+	return {out = out, bar = bar, tied = tied, reins = reins, strap = strap, hooked = hooked, u = u - _from, v = v, pulls = pulls.duplicate(), here = second_ready(), calls = _calls, high = cart().high} if two() else {}
 
 
 func unpack(w: Dictionary) -> void:
@@ -972,6 +1037,10 @@ func unpack(w: Dictionary) -> void:
 	out = w.out
 	bar = w.bar
 	tied = w.tied
+	reins = w.reins
+	strap = w.strap
+	strap_of = 0
+	coil_of = 0
 	hooked = w.hooked
 	pulls = w.pulls.duplicate()
 	v = w.v

@@ -33,6 +33,8 @@ func _both_packed(far: float) -> void:
 	tr.out = 1.0
 	tr.bar = 1.0
 	tr.tied = true
+	tr.reins = true
+	tr.strap = true
 	if far > Train.WAITS - 0.2:                              # at once, or the first cart is held where it waits for the second
 		tr._make()
 		tr._find_way()
@@ -50,6 +52,27 @@ func _rides_from(far: float) -> void:
 	if tr == null:
 		await both()
 	await _both_packed(far)
+
+
+func _first_far() -> float:
+	return 14.5
+
+
+func _horses() -> Array[Horse]:
+	return [t.horse, tr.horse()]
+
+
+var _strap := [INF, 0.0]                                    # shortest and longest it had to be, metres
+
+func _pair_too() -> void:
+	var far := tr.traces.ring_of_first().distance_to(tr.traces.ring_of_second())
+	_strap = [minf(_strap[0], far), maxf(_strap[1], far)]
+
+
+## -- touch journey : the reins on both horses, the shafts between them, and the rope that ties the two together
+func touch() -> void:
+	await super()
+	check("the rope between the horses is long enough everywhere", _strap[1] < Traces.STRAP + 0.01 and _strap[0] > 0.3, _strap)
 
 
 func _rolls() -> Array:
@@ -128,6 +151,23 @@ func looks2() -> void:
 func shot_(file: String, eye: Vector3, to: Vector3) -> void:
 	var back := t._pose.affine_inverse()
 	await _snap(file, back * eye, back * to)
+
+
+## -- film pair journey, OUT=folder: the two horses from near by, with their reins
+func pair() -> void:
+	var dir := OS.get_environment("OUT")
+	await both()
+	hour(14.0)
+	c.place = Vector2(-1.0, -5.0)
+	_outside()
+	await _both_packed(float(OS.get_environment("AT")) if OS.has_environment("AT") else 2.6)
+	await secs(1.0)
+	var m: Vector3 = (t.horse.position + tr.horse().position) * 0.5
+	var fwd := -t.horse.global_basis.z
+	var left := -t.horse.global_basis.x
+	for w: Array in [["front", fwd * 2.3 + Vector3.UP * 1.65, fwd * 0.4 + Vector3.UP * 1.25], ["slot", fwd * 1.75 + Vector3.UP * 1.6, fwd * 0.45 + Vector3.UP * 1.3], ["top", fwd * -0.4 + Vector3.UP * 4.2, fwd * -0.35 + Vector3.UP],
+			["bench", fwd * -3.4 + Vector3.UP * 2.2, fwd * 0.3 + Vector3.UP * 1.35], ["left", left * 1.7 + fwd * 0.45 + Vector3.UP * 1.6, left * 0.4 + fwd * 0.45 + Vector3.UP * 1.3], ["behind", left * 1.9 + fwd * -1.9 + Vector3.UP * 2.1, fwd * -0.5 + Vector3.UP * 1.2]]:
+		await shot_("%s/pair_%s.png" % [dir, w[0]], m + (w[1] as Vector3), m + (w[2] as Vector3))
 
 
 func where() -> void:
@@ -267,6 +307,17 @@ func second_horse() -> void:
 	await to_(me.x, me.z, g)
 	await click(tr.traces.grip(0.0), 0.5, 6.0)
 	check("its bar is in the chain", tr.tied, state())
+	var side := t.harness.coil(1) - tr.horse().global_basis.x * 0.95
+	await to_(side.x, side.z, t.harness.coil(1))
+	await click(t.harness.coil(1), 0.6)
+	check("its rein lies on the bench too", tr.reins, how())
+	check("one can't drive yet", not t.ready_to_go(), state())
+	var fwd := -tr.horse().global_basis.z
+	var mid := (tr.traces.ring_of_first() + tr.traces.ring_of_second()) * 0.5
+	me = mid + fwd * 1.35
+	await to_(me.x, me.z, mid, [flat_(mid + fwd * 1.5 - tr.horse().global_basis.x * 1.35)])
+	await click(tr.traces.strap_end().lerp(tr.traces.ring_of_second(), 0.4), 0.6)
+	check("the two horses are tied together", tr.strap and tr.traces.strapped >= 1.0, state())
 
 
 func first_horse() -> void:
@@ -283,9 +334,16 @@ func first_horse() -> void:
 
 
 func up_and_off() -> void:
-	var side := signf(from_cart(c.head).z)
+	var at := from_cart(c.head)
+	var front := at.x > 4.2                                  # from before the horses' heads: round the first one
+	var side := 1.0 if front else signf(at.z)
 	var me := t._pose * Vector3(2.62 if side > 0.0 else 2.1, 0, 1.45 * side)
-	await to_(me.x, me.z, t.seat_at(0).origin, [flat_(t._pose * Vector3(-2.4, 0, 1.75 * side)), flat_(t._pose * Vector3(1.4, 0, 1.75 * side))] if from_cart(c.head).x < 0.0 else [])
+	var round_ := []
+	if front:
+		round_ = [flat_(t._pose * Vector3(at.x, 0, 1.45))]
+	elif at.x < 0.0:
+		round_ = [flat_(t._pose * Vector3(-2.4, 0, 1.75 * side)), flat_(t._pose * Vector3(1.4, 0, 1.75 * side))]
+	await to_(me.x, me.z, t.seat_at(0).origin, round_)
 	await click(t.seat_at(0).origin)
 	await secs(0.8)
 	check("I sit on the bench", t.seats.get(1, -1) == 0, t.seats)
@@ -662,6 +720,16 @@ func f_horses() -> void:
 	await up_and_off()
 	await secs(2.5)
 	roll(false)
+
+
+## -- film horses journey : only the part with the two horses
+func horses() -> void:
+	await _loaded()
+	_low()
+	await put(-3.6, 1.5, Vector2(-5.8, 3.5), -0.1)
+	await first_horse()
+	await second_horse()
+	check("one can drive now", t.ready_to_go(), state())
 
 
 func f_haul() -> void:

@@ -13,10 +13,15 @@ const CHAIN := 0.54                              # so long it is
 const LINKS := 13
 const LAYER := 4.0                               # so many turns lie side by side
 const ROUND := 0.037                             # the middle of a rope that is wound round the bar
+const STRAP := 0.63                              # the rope between the two horses: from the ring on this one's collar to that on the first one's. In a bend one is ahead
+const DOWN := [Vector3(0.262, 1.24, -0.515), Vector3(0.302, 1.00, -0.50)]      # so it hangs over its collar until then
 
 var train: Train
 var drawn := 0.0                                 # 0 on its back, 1 at the cart: follows train.bar softly
 var done := 0.0                                  # 1 its ring is in the chain
+var strapped := 0.0                              # 1 the two horses are tied together
+var _catch := MeshInstance3D.new()               # the iron at its end
+var _strap_end := Vector3.ZERO
 var _bar := Node3D.new()
 var _ropes := Cords.new()
 var _chain: Array[MeshInstance3D] = []
@@ -49,6 +54,8 @@ func _init(of: Train, night: Night) -> void:
 	_metal(band, _bar)
 	add_child(_bar)
 	add_child(_ropes)
+	_catch.mesh = Pieces.rods(_ring(Vector3.ZERO, Vector3.UP, Vector3.BACK, 0.021, 0.0055))
+	_metal(_catch, self)
 	var link := Harness.chain_link(0.052, 0.031, 0.0045)
 	for i in LINKS:
 		var l := MeshInstance3D.new()
@@ -85,6 +92,26 @@ func _exit_tree() -> void:
 func jump() -> void:
 	drawn = train.bar
 	done = float(train.tied)
+	strapped = float(train.strap)
+
+
+## where it is hung in: the ring at the left of the first horse's collar
+func ring_of_first() -> Vector3:
+	return train.t.harness.on_collar(Harness.HAME * Vector3(-1, 1, 1))
+
+
+func ring_of_second() -> Vector3:
+	return on_collar(Harness.HAME)
+
+
+## where its end hangs as long as nobody has it: from there a hand begins
+func held_first() -> Vector3:
+	return on_collar(DOWN[1])
+
+
+## the end of the rope between the two, where a hand has it
+func strap_end() -> Vector3:
+	return _strap_end
 
 
 ## a place on its collar, as it moves now
@@ -171,6 +198,7 @@ func _process(dt: float) -> void:
 			var along_ := w if w < LAYER else 2.0 * LAYER - w
 			p.append(_bar.global_transform * Vector3(side * (HALF - 0.045 - 0.0215 * along_), cos(a) * (ROUND + 0.019 * over), sin(a) * (ROUND + 0.019 * over)))
 		ropes.append(p)
+	ropes.append(_between(dt))
 	_ropes.show_ropes(train.t.cart.global_position, ropes)
 	# the chain: from the hook on the cart it hangs down, or goes to the ring on the bar
 	var from := hook() + train.t.cart.global_basis.x * 0.02
@@ -189,3 +217,29 @@ func _process(dt: float) -> void:
 		if k % 2:
 			basis_ = basis_ * Basis(Vector3.UP, PI * 0.5)
 		_chain[k].global_transform = Transform3D(basis_ * Basis.from_scale(Vector3(1, clampf(a.distance_to(b) / 0.0425, 0.7, 1.25), 1)), (a + b) * 0.5)
+
+
+## The rope between the two horses. It hangs from the inner ring on this one's collar, a hand brings its end over, and then it is tied to the first one
+func _between(dt: float) -> PackedVector3Array:
+	strapped = move_toward(strapped, float(train.strap), dt / 0.22)
+	var c: Cook = train.kitchen.cooks.get(train.strap_of)
+	var from := on_collar(Harness.HAME)
+	var knee := on_collar(DOWN[0])
+	var rests := on_collar(DOWN[1])
+	var to := rests
+	if c:
+		to = c.hands[0].shown * Vector3(0, -0.02, -0.02)
+	if strapped > 0.0:
+		to = to.lerp(ring_of_first() + Vector3.DOWN * 0.018, smoothstep(0.0, 1.0, strapped))
+	_strap_end = _strap_end.lerp(to, 1.0 - exp(-24.0 * dt)) if strapped < 1.0 and dt > 0.0 and _strap_end.distance_to(to) < 1.0 else to
+	var free := clampf(_strap_end.distance_to(rests) / 0.25, 0.0, 1.0)      # how far it is off the collar
+	var straight := Cords.bow(from, _strap_end, STRAP, 12)
+	var p := PackedVector3Array()
+	for i in straight.size():
+		var u := i / float(straight.size() - 1)
+		var over := from.lerp(knee, u * 2.0) if u < 0.5 else knee.lerp(_strap_end, u * 2.0 - 1.0)
+		p.append(over.lerp(straight[i], smoothstep(0.0, 1.0, free)))
+	var y := (p[-2] - p[-1]).normalized()
+	var x := y.cross(train.t.cart.global_basis.x).normalized() if absf(y.dot(train.t.cart.global_basis.x)) < 0.95 else y.cross(Vector3.UP).normalized()
+	_catch.global_transform = Transform3D(Basis(x, y, x.cross(y)), _strap_end - y * 0.012)
+	return p
