@@ -68,6 +68,9 @@ func _dress() -> void:
 	var food: bool = card.get("food", false)
 	skin = Paint.part(card.get("file", Cards.FOOD if food else Cards.KIT), card.model)
 	skin.material_override = Paint.mat(card.get("paint", Cards.FOOD_PAINT if food else Cards.KIT_PAINT), 0.0, card.get("tint", Color.WHITE))
+	if card.get("dips", false) and card.get("file", "") == Tripod.MODEL:
+		skin.material_override = Tripod.spoon()
+		skin.layers = 2                                      # its light comes from its own picture, not from the fire's lamp
 	add_child(skin)
 	var b := skin.mesh.get_aabb()
 	_wide = maxf(b.size.x, b.size.z) * 0.5
