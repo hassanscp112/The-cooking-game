@@ -6,7 +6,7 @@ extends Node3D
 const GREYS := [0.36, 0.50, 0.34, 0.27, 0.17, 0.38, 0.25, 0.19, 0.13, 0.30, 0.46, 0.60, 0.22, 0.27, 0.42, 0.42, 0.25, 0.25, 0.38, 0.30, 0.50, 0.34, 0.40, 0.22, 0.26, 0.42]      # TILES in tools/art/village/shapes.py
 ## where its own pictures of the sun's shade lie, see look/sun.gd and tests/bake_sun.gd
 static var SPOT := {middle = Vector3(119.0, 0.0, 53.0), reach = Vector2(60.0, 45.0), tall = 17.0, dots = Vector2i(896, 896), map = "res://assets/village/sun.png", crowns = "res://assets/village/crowns.png", crowns_at = Vector4(6.0, -44.0, 200.0, 200.0)}
-const FROM := {"Ground": [16.0, 48.0], "": [18.0, 46.0]}     # metres: from there on a piece wears its plainer shape, and then its plainest (world/fineness.gd)
+const FROM := {"Ground": [16.0, 48.0], "Crowns": [15.0, 38.0], "": [18.0, 46.0]}     # metres: from there on a piece wears its plainer shape, and then its plainest (world/fineness.gd)
 const PAINTS := {"": [96, 2, 0.34, 13.0, 0.0, 1.0], "far": [80, 2, 1.05, 34.0, 22.0, 2.0]}      # the grass before the eye and further off: plants along a side, cards of each, metres between them, how far ahead its middle lies, where it begins, how broad
 const PAINTS_PHONE := {"": [60, 1, 0.42, 10.5, 0.0, 1.25], "far": [56, 1, 1.35, 32.0, 19.0, 2.4]}
 const GREEN := 46.0                                          # metres: further away than this no bush and no climbing rose is drawn
@@ -23,6 +23,7 @@ var own := {}                                                # name -> what a bu
 var _paint := ShaderMaterial.new()
 var _grass := ShaderMaterial.new()
 var _land := ShaderMaterial.new()                            # the ground and the hills
+var _crown := ShaderMaterial.new()
 var _green := ShaderMaterial.new()                           # what grows on walls and in beds: cards with assets/village/plants.png
 var _water := ShaderMaterial.new()                           # the brook runs like the stream in the camp
 var _lids := {}                                              # name of a shop -> [the lid of its hatch, its ropes, where it hangs, how wide, how long]
@@ -51,6 +52,10 @@ func _ready() -> void:
 	_green.set_shader_parameter("sheet", load("res://assets/village/plants.png"))
 	_green.render_priority = 102
 	night.lit(_green, SPOT)
+	_crown.shader = _green.shader                            # crowns, hedges, ears of wheat, reeds
+	_crown.set_shader_parameter("sheet", load("res://assets/village/crown.png"))
+	_crown.render_priority = 102
+	night.lit(_crown, SPOT)
 	night.lit(_land, SPOT)
 	_carpets()
 	_water.shader = preload("res://look/stream.gdshader")
@@ -81,7 +86,7 @@ func _ready() -> void:
 		var one := MeshInstance3D.new()
 		one.name = n.name
 		one.mesh = n.mesh
-		one.material_override = {Tufts = _grass, Plants = _green, Brook = _water, Ground = _land, Hills = _land}.get(first, _paint)
+		one.material_override = {Tufts = _grass, Plants = _green, Crowns = _crown, Brook = _water, Ground = _land, Hills = _land}.get(first, _paint)
 		one.layers = 2
 		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(one)
@@ -98,7 +103,7 @@ func _ready() -> void:
 		_pieces.append([one, one.transform * n.mesh.get_aabb(), n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if first == "Hills" else PackedVector3Array(), {Tufts = TALL, Plants = GREEN}.get(first, INF)])
 		if plainer.has(String(n.name)) and not Clearing.all_near:
 			fineness.add(one, plainer[String(n.name)], FROM.get(first, FROM[""]))
-		if first not in ["Brook", "Hills", "Tufts", "Plants"]:
+		if first not in ["Brook", "Hills", "Tufts", "Plants", "Crowns"]:
 			skin.append_array(n.mesh.get_faces())
 	add_child(fineness)
 	_smokes()

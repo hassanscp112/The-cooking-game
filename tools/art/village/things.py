@@ -194,7 +194,7 @@ def wattle(p, line, tall, seed):
     return [[up3(a[0], ya + tall - .08, a[1]), up3(b[0], yb + tall - .08, b[1]), .08] for a, b, ya, yb in zip(q[:-1:2], q[2::2] if len(q) % 2 else np.concatenate([q[2::2], q[-1:]]), y[:-1:2], y[2::2] if len(q) % 2 else np.concatenate([y[2::2], y[-1:]]))]
 
 
-BEDS = 'cabbage', 'leek', 'pumpkin', 'carrot', 'cabbage', 'leek', 'flower', 'bean', 'lavender'      # in the order of layout.json
+BEDS = 'pumpkin', 'carrot', 'cabbage', 'leek', 'flower', 'bean'      # in the order of layout.json
 
 
 def bed(p, m, long, t, kind, seed):

@@ -12,14 +12,17 @@ from PIL import Image
 from scipy.spatial import cKDTree
 
 import bread_oven
-import bridge
+import bridge_ravine
+import bridge_roofed
 import fields
 import houses
+import land_things
 import plan as at
 import sky
 import thin
 import things
-from kit import Glb, Shape, mat4, step, store
+import growing
+from kit import Glb, mat4, step, store
 from houses import up3
 from shapes import ONE, PLAIN, Pile, quad, slab, wears
 from things import high
@@ -167,6 +170,10 @@ for i, s in enumerate(things.cobbles()):
     p = Pile()
     p.of['cobble'] = s
     put('Street_%d' % i, p)
+for i, s in enumerate(land_things.flags()):
+    p = Pile()
+    p.of['cobble'] = s
+    put('Street_%d' % (100 + i), p)
 for n, h in at.HOUSES.items():
     turn = np.radians(h['turn'])
     m = mat4(h['at'][0], h['high'], h['at'][1], turn)
@@ -209,11 +216,11 @@ for n, h in at.HOUSES.items():
         w, d = np.array(h['inside']) / 2 + h['wall'] * .98
         slab(p['stone'], [0, -.05, 0], [2 * w, .10, 2 * d])
         put('Floor_' + n, p, m)
-p, m = bridge.bridge()
+p, m = bridge_roofed.bridge()
 put('Bridge', p, m)
 o = at.L['oven']
 put('Oven', bread_oven.oven(), mat4(o['at'][0], o['high'], o['at'][1], np.radians(o['turn'])))
-put('Way_On', bridge.unfinished())
+put('Way_On', bridge_ravine.unfinished())
 p = Pile()
 bars += things.channel(p)
 things.risers(p)
@@ -224,6 +231,12 @@ for i, (tall, *line) in enumerate(at.L['walls']):
     bars += things.dry_wall(p['field'], line, tall, i + 1)
 things.yard_things(p)
 things.cliffs(p['stone'])
+crowns = []                                                    # leaves of trees and hedges, ears of wheat, reeds: cards with crown.png, in the world's frame
+land_things.round_trees(p, crowns)
+bars += land_things.hedges(p, crowns)
+land_things.harvest(p, crowns)
+land_things.reeds(crowns)
+land_things.works(p)
 put('Things', p)
 p = Pile()
 p.of['iron'] = things.brook_skin()
@@ -231,6 +244,22 @@ put('Brook', p)
 earth, far_land = things.ground(), things.hills()
 over = sky.Sky(np.concatenate([q for name, pile, m in parts if not name.startswith(('Plug', 'Floor', 'Brook')) for q in world(pile, m)] + earth.v))
 store_all()
+CROWN = 24.                                                    # metres: the leaves are cut into squares, each with two plainer shapes for further away
+heaps = {}
+for v, u, c, t in crowns:
+    mid = np.floor(v[:, [0, 2]].mean(0) / CROWN).astype(int)
+    heaps.setdefault(tuple(mid), []).append((v, u, c, t))
+for k, all_ in heaps.items():
+    many = np.cumsum([0] + [len(x[0]) for x in all_])
+    v, u, c = (np.concatenate([x[i] for x in all_]) for i in range(3))
+    t = np.concatenate([x[3] + n for x, n in zip(all_, many)])
+    mids = v.reshape(-1, 4, 3).mean(1)
+    c[:, 0] *= np.repeat(.55 + .45 * np.minimum(over.seen(mids, [0, 1., 0], RAYS) * 1.15, 1), 4)      # what stands under a roof or in the lee of a house is darker
+    c[:, 3] = np.repeat(warm(np.repeat(mids, 3, 0) + np.tile([[-.01, 0, .01], [.01, 0, .01], [0, 0, -.01]], (len(mids), 1))).reshape(-1, 3).mean(1), 4)
+    for name, part, big in (('', 1., 1.), ('_L1', .50, 1.38), ('_L2', .22, 2.0)):
+        q = (v, v, u, c, t) if part == 1. else growing.fewer_cards((v, v, u, c, t), part, big, 5)
+        n = q[4].reshape(-1)
+        store(g, 'Crowns_%d_%d%s' % (*k, name), mat, q[0][n], q[2][n], q[3][n], np.zeros((len(n), 2)))
 in_squares('Ground', earth, wearing('grass'), far=(.06, .22))
 in_squares('Hills', far_land, wearing('grass'), 200.)
 p = Pile()

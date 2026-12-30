@@ -1,22 +1,21 @@
 """What fills the land between the houses, harvest time: apple trees and field trees with round crowns, hedges, wheat in stooks, haycocks, flagstones before the shops, a
-trough, handcarts, baskets, tools left where somebody works. Where it all stands: layout.json. How a tree is made: trees.py."""
+trough, handcarts, baskets, tools left where somebody works. Where it all stands: layout.json. How a tree is made: growing.py."""
 import numpy as np
 
 import plan as at
-import plants
-import trees
-from craft import basket, crate, ladder, lid, pumpkin, sack, turned
+import growing
+from craft import basket, crate, ladder, pumpkin, sack, turned
 from kit import Shape, step, tube, unit
-from shapes import ONE, beam, beam_box, post, slab
+from shapes import ONE, beam, beam_box, post
 from things import high, up3
 
 plain = lambda q, t, k: np.tile(ONE, (len(q), 1))
 
 
-# ------------------------------------------------------------ trees, hedges, haycocks: made in trees.py, set down here
+# ------------------------------------------------------------ trees, hedges, haycocks: made in growing.py, set down here
 def set_down(p, crowns, kind, x, z, size=1., turn=0., stuff='bark', tall=1., sink=.0, lie=False):
     """crowns: a list that gets the leaves in the world's frame, they are pieces of their own. lie: it follows the ground under it"""
-    d = trees.shape(kind)
+    d = growing.shape(kind)
     c, s = np.cos(turn), np.sin(turn)
     R = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
     y0 = float(at.height([[x, z]], feet=False)[0]) - sink
@@ -88,7 +87,7 @@ def sheaf(p, crowns, foot, head, r, seed):
     tube(p['straw'], [b - d * .035, b + d * .035], np.array([[r * .80] * 8] * 2), 8, 1., plain, .02, seed, start=side, close=False)
     out = unit(d * [1, 0, 1] + 1e-6)
     e = np.array([-out[2], 0, out[0]])
-    x0, y0, x1, y1 = trees.BOX['ears'][0]
+    x0, y0, x1, y1 = growing.BOX['ears'][0]
     v, u, c, t = [], [], [], []
     for i in range(3):                                             # the ears stand in rows behind each other, all the same way: never through each other
         m = foot + d * long * .62 + out * (i - 1) * r * .62
@@ -129,7 +128,7 @@ def reeds(crowns):
     g = np.random.default_rng(33)
     s = np.arange(6., at.brook.s[-1] - 40, .8)
     n = at.N1.fbm(np.stack([s * .11, 0 * s + 3.3, 0 * s], 1), 1., 2)
-    x0, y0, x1, y1 = trees.BOX['reeds'][0]
+    x0, y0, x1, y1 = growing.BOX['reeds'][0]
     for a in s[n > .53]:
         for side in (-1, 1):
             if g.random() < .30:
