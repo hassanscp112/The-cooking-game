@@ -31,7 +31,22 @@ if __name__ == '__main__':
     from shapes import PLAIN, wears  # noqa: E402
 
     thin.LIGHT, thin.PHOTO = .04, .06
-    WEAR = dict(earth=('moss',), straw=('straw', 'moss'), field=('field', 'moss'), stone=('stone', 'moss'), wood=('wood', 'moss'), beam=('beam', 'moss'), pale=('pale', 'moss'), bark=('bark', 'moss'))
+    WEAR = dict(grass=('earth', 'moss'), earth=('moss',), plaster=('field', 'moss'), straw=('straw', 'moss'), field=('field', 'moss'), stone=('stone', 'moss'), cobble=('cobble', 'moss'), wood=('wood', 'moss'), beam=('beam', 'moss'),
+                pale=('pale', 'moss'), bark=('bark', 'moss'))         # what looks through where the corner colours say so
+    wearing = lambda stuff: wears(*stuff.split('>')) if '>' in stuff else wears(stuff, *WEAR.get(stuff.partition(':')[0], ()))      # 'earth>hay>moss': these three, and the corners say how much of each
+    leaves, leafage, blades = [], [], []                                       # what grows, in the world's frame: cards with plants.png, and blades of grass
+    smoke, flaps, plain = [], {}, {}
+    bars = []
+    
+    
+    parts = []                                                     # [name, pile, where]
+    lamps = []
+    stops, low = [], []
+    
+    
+    def put(name, pile, m=None):
+        for k in [k for k in pile.of if k[0] in '@~']:                # plants are pieces of their own
+            s = pile.of.pop(k)
     wearing = lambda s: wears(*s.split('>')) if '>' in s else wears(s, *WEAR.get(s.partition(':')[0], ()))
     flat = lambda v: np.repeat(sky.unit(np.cross(v[1::3] - v[0::3], v[2::3] - v[0::3])), 3, 0)
     RAYS = int(os.environ.get('RAYS', 16))

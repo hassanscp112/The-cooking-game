@@ -142,7 +142,7 @@ def wisp(s, q, n, long, g, many=4):
         w = unit(np.cross(o, n)) * (.008 + .006 * g.random())
         m = q + n * l * .42 + o * l * .30
         e = m + (n * .25 + o * .62 - up3(0, .5, 0)) * l * .6
-        i, v, f = len(P), g.random(), .75 + .35 * g.random()
+        i, v, f = len(P), g.random(), (.75 + .35 * g.random()) * (.50 + .50 * max(n[1], 0))      # what hangs on a wall is in its shade
         P += [q - n * .02, m - w, m + w, e]
         U += [[v, 0], [v, .1], [v + .02, .1], [v + .01, .2]]
         C += [[f * .7, 0, 0, 0]] + [[f, .5, 0, 0]] * 2 + [[f, 1., 0, 0]]
@@ -291,7 +291,7 @@ def breath():
     p = Pile()
     def f(q):
         x, y, z = q.T
-        h = .50 * np.exp(-(x / .42) ** 2 * .9) * step(.80, .30, z) * step(-1.05, -.5, z) * (1 + .22 * np.exp(-((z + .15) / .35) ** 2))
+        h = .50 * np.exp(-np.abs(x / .47) ** 3.2) * step(.80, .30, z) * step(-1.05, -.5, z) * (1 + .22 * np.exp(-((z + .15) / .35) ** 2))
         return (y - h + (fbm(q + [BED[0], 0, BED[1]], 1.6, 3, 2.) - .5) * .16) * .75
     heaped(p['hay'], f, [-.8, -.12, -1.1], [.8, .9, .95], .07, 260, 7)
     return p, up3(BED[0], .22, BED[1])
@@ -548,7 +548,7 @@ def things_(p):
     rake(p, q + [.30, .02, -.75], q + [.19, 1.78, -.13], 6, unit(up3(.25, 0, 1.)))
     peg = q + [.02, 1.86, .16]
     post(p['pale'], peg - [0, .02, .02], peg + [0, .04, .13], .015, 4, 4)
-    hood(p, peg + [0, .02, .10], up3(1, 0, 0), .80, 'ochre', (0, 0, 1), True)
+    hood(p, peg + [0, .02, .10], up3(1, 0, 0), .80, 'sage', (0, 0, 1), True)
     # the scythe on the last post
     q = up3(X[3], 0, Z)
     peg = q + [-.10, 1.95, .16]
@@ -578,12 +578,17 @@ def things_(p):
     turned(p['stone'], m, [(.26, -.05), (.27, .10), (.24, .13), (.18, .13), (.13, .06), (.0, .055)], 9, .3, False, .05, 4)
     lid(p['iron:blue'], m, .172, .105, 9, .3)
     p.stops.append([m, .27, .13])
-    sack(p, up3(4.45, 0, 3.15), .25, .58, 4), sack(p, up3(4.98, 0, 3.28), .22, .46, 9)
+    m, a = up3(4.45, 0, 3.15), .27                                     # one stands open, its rim rolled down
+    turned(p['sack'], m, [(a * .92, 0), (a * 1.08, .09), (a * 1.04, .26), (a * .90, .43), (a * .98, .47), (a * .93, .51), (a * .78, .49), (a * .70, .42)], 10, .4, False, .07, 4, (.05, .03))
+    lid(p['straw'], m + [.02, 0, .01], a * .80, .43, 9, .2, .85)
+    m, a = up3(4.98, 0, 3.28), .24                                     # and one is tied
+    turned(p['sack'], m, [(a * .95, 0), (a * 1.12, .08), (a * 1.06, .22), (a * .80, .36), (a * .34, .43), (a * .26, .46), (a * .52, .54), (a * .46, .56), (a * .10, .50)], 10, 1.1, False, .10, 9, (-.10, .06))
+    turned(p['cloth:brown'], m, [(a * .32, .435), (a * .40, .455), (a * .32, .475)], 7, 0, False, 0., 0, (-.10, .06))
     p.stops.append([up3(4.45, 0, 3.15), .28, None]), p.stops.append([up3(4.98, 0, 3.28), .25, None])
     g = np.random.default_rng(3)
     for k in range(16):                                               # it runs out
         a, r = g.normal() * .7 + 1.9, .24 + .34 * g.random() ** .7
-        stone(p['plaster:ochre'], up3(4.45 + np.cos(a) * r, .012, 3.15 + np.sin(a) * r), np.array([.024, .016, .018]), k, .5, None, 0., 6)
+        stone(p['straw'], up3(4.45 + np.cos(a) * r, .012, 3.15 + np.sin(a) * r), np.array([.024, .016, .018]), k, .5, None, 0., 6)
     bucket(p, up3(2.62, 0, 2.55), .15, .27, 3)
     basket(p, up3(3.10, 0, 3.32), .24, .20, None, 4)
     turned(p['hay'], up3(3.10, .12, 3.32), [(.20, 0), (.16, .06), (.0, .05)], 9, 0, False, .1, 3)
@@ -642,7 +647,7 @@ def outside(h):
 
 def barn():
     p, r = Pile(), roof()
-    r.thatch(p, rows=5, seed=71, cap=.55, lift=.09)
+    r.thatch(p, rows=4, seed=71, cap=.55, lift=.10, rafters=0, fine=.6)
     p.low.append(np.stack([r.inn[:, 0], r.inn[:, -1]], 1).reshape(-1, 3))
     frame(p, r)
     big_hay(p, r), low_hay(p)
@@ -652,6 +657,7 @@ def barn():
         m = up3(1.35, TIE + .16, Z)
         rope(p, m, m - [0, .62, 0], 0., .010, n=2)
         lantern(p, m - [0, .60, 0], 1.1)
+        p.lamps.append((m - [-.3, 1.7, .5], 1.5))                      # it hangs high: what the straw throws back lights the floor
     return p
 
 

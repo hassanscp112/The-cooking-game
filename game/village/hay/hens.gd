@@ -16,9 +16,10 @@ const GRAIN := Vector2(4.33, 3.55)
 const ROUND: Array[Vector3] = [Vector3(2.1, 3.75, 0.42), Vector3(6.0, 3.75, 0.42), Vector3(-2.1, 3.75, 0.42), Vector3(3.05, 1.75, 0.36), Vector3(4.45, 3.15, 0.40), Vector3(4.98, 3.28, 0.36), Vector3(3.10, 3.32, 0.38), Vector3(2.62, 2.55, 0.32), Vector3(5.35, 1.5, 0.80), Vector3(4.55, -0.42, 0.34), Vector3(0.4, 2.3, 0.3), Vector3(-0.4, 2.3, 0.3)]
 ## seats: the way up to it place by place, the last one is the seat, and which way one looks there
 const NEST := [[Vector3(4.55, 0, 0.62), Vector3(5.30, 0.49, 0.61), Vector3(5.52, 0.36, 0.61)], -PI / 2]
-const BELLY := [[Vector3(2.70, 0, -0.10), Vector3(2.75, 0.45, -1.35), Vector3(3.76, 0.78, -1.62)], 0.35]
+const BELLY := [[Vector3(2.70, 0, -0.10), Vector3(2.75, 0.45, -1.35), Vector3(3.76, 0.78, -1.62)], 1.75]
 const LOAD := [[Vector3(2.75, 0, -0.3), Vector3(2.65, 1.30, -2.9), Vector3(1.05, 3.05, -1.75), Vector3(0.10, 3.33, -0.90)], 0.5]
 const FEAR := 1.25                                           # metres
+var clock := 0.0                                             # seconds since midnight, hay.gd counts them
 var stirs := {}                                              # what the sleeper does to the one who sits there: height
 var _all := []                                               # of each: what it does today, [second, seat or nothing], and where it is just now
 var _low := 0.0                                              # how high the barn's floor lies in the world
@@ -75,6 +76,7 @@ func _ready() -> void:
 	_shades.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_shades.custom_aabb = custom_aabb
 	_shades.visibility_range_end = 24.0
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # moved in _process, for the shades too
 	add_child(_shades)
 	_home = global_transform
 	_low = _home.origin.y
@@ -193,7 +195,7 @@ func _process(dt: float) -> void:
 	var eye := get_viewport().get_camera_3d()
 	if eye == null or eye.global_position.distance_squared_to(_home.origin) > 2300.0:
 		return
-	var t := _seconds(Day.hour)
+	var t := clock
 	var feet := _who(dt)
 	for i in _all.size():
 		_one(i, t, dt, feet)

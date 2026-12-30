@@ -33,10 +33,10 @@ void fragment() {
 	NORMAL = dot(flat_n, NORMAL) < 0.0 ? -flat_n : flat_n;
 	vec3 face = mat3(INV_VIEW_MATRIX) * NORMAL;
 	vec3 col = texture(tiles, vec3(UV, wears.x)).rgb * DYES[int(wears.y)];
-	float light = COLOR.r * 0.62;                                // it lies under the roof
+	float light = COLOR.r * 0.80;                                // it lies under the roof
 	vec3 left = past_people(at);
 	vec3 to = lantern - at;
-	float warm = lamp_power * (0.25 + 0.75 * max(dot(face, normalize(to)), 0.0)) / (1.0 + dot(to, to) / 1.6);
+	float warm = lamp_power * (0.35 + 0.65 * max(dot(face, normalize(to)), 0.0)) / (1.0 + dot(to, to) / 5.0);
 	EMISSION = col * (light * left.x * from_sky(face) + mix(0.35, 1.0, light) * left.y * from_sun(at, face) + vec3(1.0, 0.60, 0.28) * 2.6 * light * warm);
 	ALBEDO = col * light;
 	FOG = air_to(at, CAMERA_POSITION_WORLD);
