@@ -85,6 +85,11 @@ def eye(p, side, s, y, w, h):
     m = f(s, y, -DEEP)
     p.lamps.append((f(s, y, .45), .45))
     quad(p['glow:room'], [f(s - w / 2, y - h / 2, -DEEP), f(s + w / 2, y - h / 2, -DEEP), f(s + w / 2, y + h / 2, -DEEP), f(s - w / 2, y + h / 2, -DEEP)], [[0, 0], [.2, 0], [.2, .2], [0, .2]], ONE, out)
+    dye = ('mauve', 'sage', 'ochre', 'blue')[[tuple(q) for q in WINDOWS].index((side, s, y, w, h))]      # the curtains one also sees from inside: a window with nothing in it is a black hole
+    for a, b in ((-w / 2, -w / 2 + .40), (w / 2 - .34, w / 2)):
+        t = np.linspace(a, b, 7)
+        P = np.array([[f(s + e, y + v * h / 2, -DEEP + .035 + .020 * np.cos(i * 2.9)) for i, e in enumerate(t)] for v in (-1, 1)])
+        sheet(p['cloth:' + dye], P, out, 1.)
     for k in (-1, 1):
         beam_box(p['beam'], f(s + k * (w / 2 + .03), y, -DEEP / 2 + .02), [0, 1, 0], along, out, [h + .04, .13, DEEP + .08], shade(.9))
     beam_box(p['beam'], f(s, y + h / 2 + .07, -DEEP / 2 + .03), along, [0, 1, 0], out, [w + .34, .17, DEEP + .12], shade(.95))
