@@ -2,6 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://b7klddslqg7lu"
+path="res://.godot/imported/crown.png-24a74036dbfc04c73a6229f43db8d85c.ctex"
+metadata={
+"vram_texture": false
+}
+
+[deps]
+
+source_file="res://assets/village/crown.png"
+dest_files=["res://.godot/imported/crown.png-24a74036dbfc04c73a6229f43db8d85c.ctex"]
 
 [params]
 

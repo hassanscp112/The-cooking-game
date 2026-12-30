@@ -491,11 +491,11 @@ def hedge(boxes, seed, long=3.2, tall=1.75, rosy=None):
     c = np.stack([open_, .75 * step(.45, .05, v[:, 1] + .2 * noise(v, .5, seed, 2)), 0 * open_, 0 * open_ + 1], 1)
     k = Cards()
     up = np.nonzero(v[:, 1] > .2)[0]
-    for i in g.choice(up, 40, replace=len(up) < 40):
+    for i in g.choice(up, 120, replace=len(up) < 120):
         d = unit(n[i] + g.normal(0, .25, 3) + [0, .15, 0])
         e = unit(np.cross(d, g.normal(0, 1, 3)))
         w = unit(np.cross(d, e) + d * .55)
-        s = g.uniform(.30, .44)
+        s = g.uniform(.26, .40)
         b = boxes[-1] if rosy and g.random() < rosy else boxes[g.integers(len(boxes) - 1)]
         k.add(v[i] - w * s * .75 - d * .04, e * s, w * s * 2, b, face=unit(d + [0, .3, 0]), col=(min(open_[i] + .1, 1), .15, 0, 1), top=(min(open_[i] + .3, 1), .5, 0, 1))
     return dict(v=v, n=n, c=c, t=t, leaves=k.got())
@@ -518,13 +518,13 @@ def haycock(seed, box):
     c = np.stack([(.42 + .58 * nooks(f, v, n, .5, 4)) * (.62 + .38 * step(0, .8, v[:, 1])), 0 * v[:, 0], 0 * v[:, 0], 0 * v[:, 0] + 1], 1)
     k, lie = Cards(), []
     side = np.flatnonzero((v[:, 1] > .42) & (n[:, 1] < .80) & (n[:, 1] > -.2))
-    for i in g.permutation(side)[:900]:                        # long straws that hang down over one another, like thatch
+    for i in g.permutation(side)[:3000]:                        # long straws that hang down over one another, like thatch
         d = unit(n[i] * [1, 0, 1])
         e = unit(np.cross([0, 1, 0], d) + g.normal(0, .08, 3))
-        s = g.uniform(.26, .40)
+        s = g.uniform(.22, .36)
         at = v[i] - n[i] * .03                                 # rooted in the heap, only the ends hang free
         one = (at - e * s)[[0, 2]], (at + e * s)[[0, 2]]
-        if len(lie) >= 60 or any(_cross(*one, *o, 0.) for o in lie):      # no wisp goes across another, seen from above
+        if len(lie) >= 150 or any(_cross(*one, *o, 0.) for o in lie):      # no wisp goes across another, seen from above
             continue
         lie.append(one)
         fall = unit(d * g.uniform(.30, .55) - [0, 1, 0])
@@ -587,7 +587,8 @@ def round_tree(boxes, seed, tall, wide, trunk=.36, fork=.34, lumps=18, cards=13,
 def fewer_cards(leaves, part, bigger, seed=1):
     """some of the cards, each larger: a crown as one sees it from far away"""
     v, n, uv, c, t = leaves
-    keep = np.nonzero(np.random.default_rng(seed).random(len(v) // 4) < part)[0]
+    n_ = len(v) // 4
+    keep = np.sort(np.random.default_rng(seed).permutation(n_)[:max(1, round(n_ * part))])
     q = v.reshape(-1, 4, 3)[keep]
     q = q.mean(1, keepdims=True) + (q - q.mean(1, keepdims=True)) * bigger
     pick = lambda x: x.reshape(-1, 4, x.shape[-1])[keep].reshape(-1, x.shape[-1])

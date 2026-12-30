@@ -25,7 +25,6 @@ import growing
 from kit import Glb, mat4, step, store
 from houses import up3
 from shapes import ONE, PLAIN, Pile, quad, slab, wears
-from things import high
 import stand
 
 OUT = sys.argv[1]
@@ -214,7 +213,11 @@ for n, h in at.HOUSES.items():
     if h['open']:                                              # nobody sees this floor, but what falls down in a shop lies on it
         p = Pile()
         w, d = np.array(h['inside']) / 2 + h['wall'] * .98
-        slab(p['stone'], [0, -.05, 0], [2 * w, .10, 2 * d])
+        if 'round' in h:
+            a, r = np.arange(17) * np.pi / 8, h['round'] + h['wall'] * .98
+            p['stone'].tris([[[0, 0, 0], up3(np.cos(b) * r, 0, np.sin(b) * r), up3(np.cos(c) * r, 0, np.sin(c) * r)] for b, c in zip(a[1:], a[:-1])], [[[0, 0]] * 3] * 16, [np.tile(ONE, (3, 1))] * 16)
+        else:
+            slab(p['stone'], [0, -.05, 0], [2 * w, .10, 2 * d])
         put('Floor_' + n, p, m)
 p, m = bridge_roofed.bridge()
 put('Bridge', p, m)
@@ -241,9 +244,12 @@ put('Things', p)
 p = Pile()
 p.of['iron'] = things.brook_skin()
 put('Brook', p)
+print('ground  %.1f s' % (time.time() - t0))
 earth, far_land = things.ground(), things.hills()
+print('sky  %.1f s' % (time.time() - t0))
 over = sky.Sky(np.concatenate([q for name, pile, m in parts if not name.startswith(('Plug', 'Floor', 'Brook')) for q in world(pile, m)] + earth.v))
 store_all()
+print('crowns  %.1f s' % (time.time() - t0))
 CROWN = 24.                                                    # metres: the leaves are cut into squares, each with two plainer shapes for further away
 heaps = {}
 for v, u, c, t in crowns:
@@ -260,6 +266,7 @@ for k, all_ in heaps.items():
         q = (v, v, u, c, t) if part == 1. else growing.fewer_cards((v, v, u, c, t), part, big, 5)
         n = q[4].reshape(-1)
         store(g, 'Crowns_%d_%d%s' % (*k, name), mat, q[0][n], q[2][n], q[3][n], np.zeros((len(n), 2)))
+print('ground from here  %.1f s' % (time.time() - t0))
 in_squares('Ground', earth, wearing('grass'), far=(.06, .22))
 in_squares('Hills', far_land, wearing('grass'), 200.)
 p = Pile()
@@ -270,6 +277,7 @@ for k, v, u, c in blades:
 if p.of:                                                         # blades that belong to a house or a bed; the grass of the land is laid out by the game, see fields.py
     parts[:] = [('Tufts', p, None)]
     store_all(16.)
+print('wild  %.1f s' % (time.time() - t0))
 things.wild(leafage)
 v, u, c = (np.concatenate([np.concatenate(q[i]) for q in leafage]) for i in (1, 2, 3))
 c[:, 0] *= .42 + .58 * np.minimum(over.seen(v + [0, .14, 0], [0, 1., 0], RAYS) * 1.1, 1)
@@ -306,6 +314,7 @@ def lit_ground():
     return Image.fromarray((np.clip(warm(t).reshape(-1, 3).mean(1), 0, 1) * 255).astype(np.uint8).reshape(h_, w), 'L')
 
 
+print('fields  %.1f s' % (time.time() - t0))
 sheet = stand.sheet()
 Image.fromarray(sheet, 'RGBA').save(os.path.join(OUT, 'stand.png'), optimize=True)
 fields.near_map(open_sky).save(os.path.join(OUT, 'fields.png'), optimize=True)

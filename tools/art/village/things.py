@@ -284,7 +284,8 @@ def _trod(q, rag=0.):
     """how trodden the earth is"""
     w = lambda line, a, b: 1 - step(a, b, np.abs(line.at(q)[1]) + rag)
     return np.maximum.reduce([w(at.road, at.HALF - .1, at.HALF + 1.2), w(at.lane, .7, 1.5), w(at.steps, .6, 1.3), w(at.hill, .45, 1.1), w(_far_road(), 1.3, 2.3)]
-                             + [1 - step(-.4, .7, at.box(q, f['at'], np.array(f['half']), f['turn']) + rag) for f in at.L['places'] if f['name'] not in ('green', 'lookout')]
+                             + [1 - step(-2.0, -.1, at.box(q, f['at'], np.array(f['half']), f['turn']) + 2.6 * rag) for f in at.L['places'] if f['name'] not in ('green', 'lookout')]
+                             + [1 - step(-.3, .8, at.box(at.into(at.HOUSES[n]['at'], at.HOUSES[n]['turn'], q), (x, z), (a, b), 0) + 1.4 * rag) for n, x, z, a, b in at.L['trodden']]
                              + [1 - step(.3, 1.4, at.of_house(q, h) + rag) for h in at.L['houses']])
 
 

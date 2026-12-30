@@ -129,6 +129,8 @@
  ],
  "green_trough": [100.9, 36.6, 20],
  "handcarts": [[99.0, 54.6, 70, "pumpkin"], [104.8, 76.9, 8, "sacks"], [148.0, 87.4, -50, "hay"], [152.4, 71.0, 200, null]],
+ "trodden_note": "bare earth that belongs to a house, in its frame: [house, middle x, z, half its width, half its length]",
+ "trodden": [["hay", 0, 1.5, 1.6, 9.5], ["hay", 4.0, 6.2, 2.0, 1.6], ["grocery", -1.9, -7.6, 0.8, 4.2]],
  "picking": 6,
  "tools_note": "[x, z, how far its head leans over in x and z, how high, rake | fork | scythe]",
  "tools": [[146.6, 85.3, -0.55, -0.35, 1.25, "rake"], [139.9, 92.0, 0.5, -0.6, 1.3, "fork"], [152.1, 40.9, 0.1, -0.5, 1.2, "scythe"]]

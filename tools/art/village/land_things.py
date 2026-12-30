@@ -25,15 +25,18 @@ def set_down(p, crowns, kind, x, z, size=1., turn=0., stuff='bark', tall=1., sin
         up = at.height(v[:, [0, 2]] + [x, z], feet=False) - sink if lie else y0
         return np.stack([v[:, 0] + x, v[:, 1] + up, v[:, 2] + z], 1)
     v = go(d['v'])
-    n = d['n'] @ R.T
-    if 'uv' in d:
-        uv = d['uv'] * [1, size]
-    else:                                                          # laid on from the side it looks to
-        a = np.abs(n)
-        uv = np.where((a[:, 1:2] > .6), v[:, [0, 2]], np.where(a[:, :1] > a[:, 2:3], v[:, [2, 1]], v[:, [0, 1]])) / 2.
     col = np.stack([d['c'][:, 0], d['c'][:, 1], 0 * d['c'][:, 0], 0 * d['c'][:, 0]], 1)
     t = d['t'].reshape(-1)
-    p[stuff].v.append(v[t]), p[stuff].u.append(uv[t]), p[stuff].c.append(col[t])
+    if 'uv' in d:
+        uv = (d['uv'] * [1, size])[t]
+        q = uv.reshape(-1, 3, 2)                                   # where the bark closes round the trunk
+        wide = q[:, :, 0].max(1, keepdims=True) - q[:, :, 0] > .5 * np.ptp(d['uv'][:, 0])
+        q[:, :, 0] += wide * np.ptp(d['uv'][:, 0])
+    else:                                                          # laid on from the side each face looks to
+        w = v[t].reshape(-1, 3, 3)
+        a = np.abs(np.cross(w[:, 1] - w[:, 0], w[:, 2] - w[:, 0]))[:, None]
+        uv = (np.where(a[..., 1:2] > np.maximum(a[..., :1], a[..., 2:3]), w[..., [0, 2]], np.where(a[..., :1] > a[..., 2:3], w[..., [2, 1]], w[..., [0, 1]])) / 2.).reshape(-1, 2)
+    p[stuff].v.append(v[t]), p[stuff].u.append(uv), p[stuff].c.append(col[t])
     lv, _, luv, lc, lt = d['leaves']
     crowns.append((go(lv), luv, np.stack([lc[:, 0], lc[:, 1], 0 * lc[:, 0], 0 * lc[:, 0]], 1), lt))
 
@@ -64,7 +67,7 @@ def hedges(p, crowns):
             if g.random() < .06 and 0 < i < len(q) - 1:            # a gap where sheep get through
                 continue
             size = g.uniform(.88, 1.12)
-            set_down(p, crowns, 'hedge%d' % g.choice(3, p=[.4, .25, .35]), *q[i], size, a[i] + (np.pi if g.random() < .5 else 0), 'moss', g.uniform(.85, 1.2), .08, True)
+            set_down(p, crowns, 'hedge%d' % g.choice(3, p=[.4, .25, .35]), *q[i], size, a[i] + (np.pi if g.random() < .5 else 0), 'moss:leaf', g.uniform(.85, 1.2), .08, True)
             e = np.array([np.cos(a[i]), -np.sin(a[i])]) * 1.15
             u, w = q[i] - e, q[i] + e
             bars.append([up3(u[0], high(*u) + .6, u[1]), up3(w[0], high(*w) + .6, w[1]), .55])
@@ -82,7 +85,7 @@ def sheaf(p, crowns, foot, head, r, seed):
     side = unit(np.cross(d, [g.normal(), .1, g.normal()]))
     path = [foot + d * long * f for f in (0, .22, .50, .60, .72, .82)]
     rib = lambda k: k * r * (1 + .16 * g.normal(size=8))
-    tube(p['reed:ochre'], path, np.array([rib(k) for k in (1.12, .98, .74, .70, .92, 1.16)]), 8, 1., lambda q, t, k: np.tile(ONE, (len(q), 1)) * np.stack([.40 + .50 * np.clip(t * 1.3, 0, 1), 0 * t, 0 * t, 0 * t], 1), .10, seed, start=side, close=True)
+    tube(p['reed'], path, np.array([rib(k) for k in (1.12, .98, .74, .70, .92, 1.16)]), 8, 1., lambda q, t, k: np.tile(ONE, (len(q), 1)) * np.stack([.40 + .50 * np.clip(t * 1.3, 0, 1), 0 * t, 0 * t, 0 * t], 1), .10, seed, start=side, close=True)
     b = foot + d * long * .585
     tube(p['straw'], [b - d * .035, b + d * .035], np.array([[r * .80] * 8] * 2), 8, 1., plain, .02, seed, start=side, close=False)
     out = unit(d * [1, 0, 1] + 1e-6)
@@ -155,7 +158,7 @@ def flags():
         m, half, turn = np.array(f['at']), np.array(f['half']), np.radians(f['turn'])
         d = np.array([np.cos(turn), -np.sin(turn)])
         class Mine:
-            road, HALF, N1, N2, N3, lift = at.Line(np.array([m - d * half[0], m, m + d * half[0]])), half[1], at.N1, at.N2, at.N3, staticmethod(at.lift)
+            road, HALF, N1, N2, N3, lift = at.Line(m + d * np.linspace(-half[0] - 3, half[0] + 3, 9)[:, None], 4), half[1], at.N1, at.N2, at.N3, staticmethod(at.lift)
         paving.at = Mine
         s, g = Shape(), np.random.default_rng(300 + i)
         door = np.array(f['door'])
@@ -165,7 +168,7 @@ def flags():
             edge = max(abs(mid[0]) / half[0], abs(mid[1]) / half[1])
             far = np.hypot(*(c - door)) / np.hypot(*half)
             lost = at.N2.fbm(np.array([[c[0] * .5, 7.3, c[1] * .5]]), 1., 2)[0] - .5
-            if edge + 1.1 * lost > .96 or g.random() < .02 + .75 * step(.45, 1.15, .5 * edge + .55 * far + 1.3 * lost):
+            if edge + .9 * lost > 1.0 or g.random() < .02 + .60 * step(.62, 1.25, .5 * edge + .55 * far + 1.1 * lost):
                 continue
             if np.abs(at.road.at([c])[1][0]) < at.HALF + .22 or np.abs(at.lane.at([c])[1][0]) < .5 or at.solid(np.array([c]))[0] < .30:
                 continue
