@@ -526,17 +526,35 @@ def boat(b, at, long, turn, laden=True):
 
 
 def cleaver(b, at, s):
-    """hangs with its back to the wall, blade down. s: how long the blade is"""
+    """hangs with its back to the wall, blade down: a broad blade with a ground edge and a hole. s: how long the blade is"""
     at = np.asarray(at, float)
-    hh = s * .62
-    pts = [(0, 0), (s * .52, -.02 * s), (s * .55, -s * .98), (0, -s)]
-    q = np.array([(0, a, c) for c, a in pts])
-    z = v3(-.006 - s * .015, 0, 0)
-    P = np.stack([np.zeros(4), [p[1] for p in pts], [-s * .27 + p[0] for p in pts]], 1) + at - UP * .02
-    u = np.array([(p[0], p[1]) for p in pts])
-    b.quads([P + z], [u], 'iron', flip=False), b.quads([P], [u], 'iron', flip=True)
+    t = .008 + s * .016
+    # along z and y: the back of the blade is straight, its edge a little round, the lower corner cut off
+    q = np.array([(-.27, .0), (.20, -.02), (.255, -.12), (.285, -.40), (.285, -.72), (.24, -.99), (-.17, -1.0), (-.27, -.90)]) * s
+    e = np.array([(.20, -.02), (.255, -.12), (.285, -.40), (.285, -.72), (.24, -.99)]) * s                      # the edge, ground bright
+    inner = e - np.array([.055, 0]) * s
+    put = lambda k, x: np.stack([np.zeros(len(k)) + x, k[:, 1], k[:, 0]], 1) + at
+    g = b.group()
+    b.fine = getattr(b, 'fine', []) + [g]
+    face = np.array([q[0], *inner, q[6], q[7]])
+    m = face.mean(0)
+    tri = lambda a, c, x: np.array([[*put(np.array([a]), x), *put(np.array([m]), x), *put(np.array([c]), x)]])
+    for k in range(len(face)):
+        a, c = face[k], face[(k + 1) % len(face)]
+        b.tris(tri(a, c, -t), np.array([[a, m, c]]) + .3, 'slab', g)
     for k in range(4):
-        j = (k + 1) % 4
-        b.quads([[P[k], P[j], P[j] + z, P[k] + z]], [[u[k], u[j], u[j] + .01, u[k] + .01]], 'iron')
-    m = at + v3(-.004 - s * .007, 0, -s * .10)
-    b.tube([m - UP * .03, m + UP * s * .30, m + UP * s * .62], [.012 + s * .05, .010 + s * .04, .014 + s * .055], 6, 'wood')
+        b.quads([[*put(np.array([inner[k], inner[k + 1]]), -t), *put(np.array([e[k + 1], e[k]]), -t * .45)]], [[inner[k], inner[k + 1], e[k + 1], e[k]]], 'plaster', g)
+    for k in range(len(q)):
+        a, c = q[k], q[(k + 1) % len(q)]
+        x0 = -t if k in (0, 5, 6, 7) else -t * .45
+        b.quads([[*put(np.array([a, c]), 0), *put(np.array([c, a]), x0)]], [[a, c, c + .01, a + .01]], 'iron', g)
+    if s > .2:
+        n = 7
+        o = np.array([-.17, -.90]) * s
+        ring = o + .035 * s * np.stack([np.cos(np.arange(n) * TAU / n), np.sin(np.arange(n) * TAU / n)], 1)
+        P = put(ring, -t - .002)
+        b.tris(np.array([[P[0], P[j], P[j + 1]] for j in range(1, n - 1)]), np.array([[ring[0], ring[j], ring[j + 1]] for j in range(1, n - 1)]), 'coal', g)
+    m = at + v3(-t * .5, 0, -s * .10)
+    b.tube([m - UP * .03 * s, m + UP * s * .30, m + UP * s * .62], [.010 + s * .042, .008 + s * .034, .011 + s * .046], 7, 'wood')
+    for y in (.12, .40):
+        b.tube([m + UP * s * y - v3(.012 + s * .045, 0, 0), m + UP * s * y], .004 + s * .008, 5, 'iron')

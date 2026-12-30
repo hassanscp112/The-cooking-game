@@ -4,7 +4,7 @@ extends Node3D
 ## has thought about it. Nothing of it is sent: every device sees the same people walk. Shapes from tools/shops/room_butcher.py and own() in tools/art/village/house_butcher.py.
 
 const NEAR := 14.0                                           # metres from the eye: further away nothing swings
-const ROOF := Vector3(0.35, 6.80, 5.55)                      # where the sheep stands
+const ROOF := Vector3(0.20, 6.68, 5.80)                      # where the sheep stands
 const BODY := 0.27                                           # how thick somebody is
 var about := {}
 var _paint := ShaderMaterial.new()
