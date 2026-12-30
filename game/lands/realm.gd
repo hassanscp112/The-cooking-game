@@ -35,8 +35,9 @@ func _init(which: String) -> void:
 func _ready() -> void:
 	var img := Image.create(4, 4, false, Image.FORMAT_RGBA8)
 	_blank = ImageTexture.create_from_image(img)
-	if Sfx._world == null:                                   # or the first land that comes would take the sounds with it when it goes
-		Sfx.move_in(self)
+	var sfx := get_node_or_null("/root/Sfx")                 # not by its name: then no land would compile in a test script that runs without the game
+	if sfx and sfx._world == null:                           # or the first land that comes would take the sounds with it when it goes
+		sfx.move_in(self)
 	_without = JSON.parse_string(FileAccess.get_file_as_string(path("gone.json")))
 	super()
 

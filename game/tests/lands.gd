@@ -164,7 +164,7 @@ func _missing(step: float) -> void:
 					await get_tree().process_frame
 				for t: Throng in world.find_children("*", "Throng", true, false):
 					t._at = Vector3.INF
-					t.see(cam)
+					t.see(land.eye())
 				cam.global_transform = Transform3D(b, p)
 				for i in 2:
 					await get_tree().process_frame

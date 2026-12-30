@@ -161,6 +161,10 @@ the kitchen too, so stay under that, and give every tree three finenesses: an of
 
 `Realm` (lands/realm.gd) puts finished lands on one map without a loading screen. A land needs no change for it: everything it draws goes on counting from its own middle.
 
+Here are the shared parts of it (`Realm`, `Stay`, `Border`, `LandEye`, the shaders, `world.py`). The map one can play, `lands/roam/`, `pack.py` and `pack_world.gd` stand on branch claude/project-thread-43ozh0, with the lands that are not joined here yet, already made ready for it.
+
+A land that stands alone looks as before (162 views of eight lands and the border, before and after: only rounding, and shadow edges in the desert and on the valley's walls, which used to lie up to half a dot of the shadow picture beside their place). `tests/lands_shift.tscn -- LAND OUT X Y Z` draws a land at home and far away on the map and compares. A ground paint now reads up to 12 pictures; phones promise 16, so four more at most.
+
 - **Play it**: `godot res://lands/roam/roam.tscn`. WASD, mouse, Shift, E on and off the horse, F calls it, M map, T lets the hours run. Windows: preset "Windows map" (its own feature `roam` starts this scene and not the kitchen).
 - **Build it** (after all lands are built with `LANDS_KEEP=~/.cache/world/keep`, landbuild.keep): `tools/art/lands/world.py plan` (heights, roads, `~/.cache/world/map.png`), `squares` (86 squares between the lands), `far` (far land, far trees, `clips`), then import. `world.py X_Z` builds one square. `PLAN` says which land lies where: that is the throwaway part.
 - **Look at it**: `tests/world.tscn -- OUT "hour 15; at snow 0 100 0; shot a; road 3 200 0; shot b; walk 5 0 400 12"`. `walk` measures how long the frames take. `roam.tscn -- OUT "road 5 0; key W+Shift 10; shot a"` plays with real keys.
