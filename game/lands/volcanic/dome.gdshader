@@ -18,14 +18,14 @@ void vertex() {
 	float y = dome * (1.0 - pow(1.0 - k, 1.6)) * 0.95;
 	y += stirred * 0.10 * sin(r * 9.0 - TIME * 7.0) * (1.0 - r);
 	float s = dome * 2.2 * r * step(r, 0.72);
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + vec3(0.0, y, 0.0);
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz + vec3(0.0, y, 0.0);
 	way = normalize(vec3(to.x * s * 0.6, 1.0, to.y * s * 0.6));
 	rim_ = r;
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 look = normalize(at - eye);
 	vec2 q = at.xz * 0.5;
 	vec2 push = vec2(textureLod(drifting, q + TIME * 0.05, 0.0).r, textureLod(drifting, q.yx - TIME * 0.04, 0.0).r) - 0.5;

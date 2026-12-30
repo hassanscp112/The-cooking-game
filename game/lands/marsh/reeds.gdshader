@@ -21,8 +21,8 @@ varying flat vec3 mine;
 varying vec3 warm;
 
 void vertex() {
-	vec3 foot = MODEL_MATRIX[3].xyz;
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 foot = (MODEL_MATRIX[3].xyz - land_at);
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 	way = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	up = max(at.y - max(foot.y, level), 0.0);
 	float g = gust(foot.xz);
@@ -31,19 +31,19 @@ void vertex() {
 	at.xz += bend * sway * COLOR.g;
 	at.y -= dot(bend, bend) * sway * 0.22 * COLOR.g;
 	warm = from_lamps(at, vec3(0.0));
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 	mine = mix(tint, other, INSTANCE_CUSTOM.x) * (0.82 + 0.34 * INSTANCE_CUSTOM.y) * (1.0 + 0.10 * g * COLOR.b);
 }
 
 void fragment() {
-	if (CAMERA_POSITION_WORLD.y < level && at.y < level) {
+	if ((CAMERA_POSITION_WORLD.y - land_at.y) < level && at.y < level) {
 		discard;
 	}
 	vec4 c = texture(sheet, UV);
 	if (c.a < 0.42) {
 		discard;
 	}
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 look = normalize(at - eye);
 	float high = smoothstep(0.0, dark_to, up);
 	vec3 col = c.rgb * mine * mix(low_tint, vec3(1.0), high);

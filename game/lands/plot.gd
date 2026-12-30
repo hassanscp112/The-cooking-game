@@ -138,7 +138,7 @@ func _plan() -> void:
 			add_child(one)
 			crowds.append(one))
 		_todo.append(func() -> void:
-			crowds.back().see(get_viewport().get_camera_3d()))
+			crowds.back().see(country.eye()))
 
 
 ## takes itself apart, bit by bit. True: nothing is left

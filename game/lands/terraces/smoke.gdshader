@@ -8,17 +8,17 @@ varying vec3 at;
 varying flat vec2 luck;
 
 void vertex() {
-	vec3 foot = MODEL_MATRIX[3].xyz;
-	vec3 to = CAMERA_POSITION_WORLD - foot;
+	vec3 foot = (MODEL_MATRIX[3].xyz - land_at);
+	vec3 to = (CAMERA_POSITION_WORLD - land_at) - foot;
 	vec3 right = normalize(vec3(to.z, 0.0, -to.x));
 	at = foot + right * VERTEX.x + vec3(0.0, VERTEX.y, 0.0);
 	at.xz += vec2(0.9, 0.45) * UV.y * UV.y * 5.0;
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 	luck = INSTANCE_CUSTOM.xy;
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float y = UV.y;
 	float bend = (textureLod(drifting, vec2(luck.x, y * 0.55 - TIME * 0.045), 0.0).r - 0.5) * 2.0 * smoothstep(0.03, 0.5, y);
 	float x = (UV.x * 2.0 - 1.0 + bend) / mix(0.10, 0.60, sqrt(y));

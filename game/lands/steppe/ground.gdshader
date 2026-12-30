@@ -21,11 +21,14 @@ uniform float plain = 0.0;
 varying vec3 at;
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	if (not_mine(at.xz)) {
+		discard;
+	}
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	if (eye.y < level && at.y < level) {
 		discard;
 	}
@@ -36,8 +39,8 @@ void fragment() {
 	vec3 face = vec3(f.r * 2.0 - 1.0, 0.0, f.g * 2.0 - 1.0);
 	face.y = sqrt(max(1.0 - dot(face, face), 0.0025));
 	face = normalize(face);
-	vec4 m = texture(lies, uv);
-	vec4 n = texture(more, uv);
+	vec4 m = texture(lies, lying(at.xz, uv));
+	vec4 n = texture(more, lying(at.xz, uv));
 	float along = max(dot(-look, face), 0.05);
 	vec3 a = stuff(which[0], at.xz, far, along);
 	float bite = clamp((sqrt(dot(a * tint[0], GREY)) - usual.x) / usual.y * 0.13, -0.4, 0.4) * ragged;

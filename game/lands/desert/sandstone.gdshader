@@ -25,13 +25,13 @@ varying vec3 way;
 varying float free;
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 	way = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	free = dot(CUSTOM0, hours_a) + dot(CUSTOM1, hours_b);
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float far = distance(at, eye);
 	vec3 look = (at - eye) / far;
 	vec3 cut = mat3(INV_VIEW_MATRIX) * normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));

@@ -8,14 +8,14 @@ const int STEPS = 11;
 varying vec3 at;
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
 	vec2 ax = hall.zw;
 	vec2 side = vec2(-ax.y, ax.x);
 	vec3 mid = vec3(hall.x, hall_is.w, hall.y);
-	vec3 a = CAMERA_POSITION_WORLD - mid;
+	vec3 a = (CAMERA_POSITION_WORLD - land_at) - mid;
 	vec3 b = at - mid;
 	vec3 p = vec3(dot(a.xz, ax), a.y, dot(a.xz, side));
 	vec3 to = vec3(dot(b.xz, ax), b.y, dot(b.xz, side)) - p;
@@ -33,7 +33,7 @@ void fragment() {
 		}
 	}
 	much *= length(to) / float(STEPS) * 2.0;
-	vec3 look = normalize(at - CAMERA_POSITION_WORLD);
+	vec3 look = normalize(at - (CAMERA_POSITION_WORLD - land_at));
 	float ahead = 0.35 + 0.65 * pow(max(dot(look, sun_to), 0.0), 2.0);
 	ALBEDO = sun_light * floor(much * 0.17 * ahead * 24.0 + 0.5) / 24.0 * smoothstep(0.50, 0.25, sun_to.y);
 }

@@ -21,7 +21,7 @@ varying vec3 at;
 varying vec4 c0;
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 	c0 = COLOR;                                              // how deep it is (r), foam (g), snow on the ice (b)
 }
 
@@ -60,7 +60,7 @@ vec3 net(vec2 p) {                                           // a torn sheet: ho
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float far = distance(at, eye);
 	vec3 look = (at - eye) / far;
 	vec3 face = vec3(0.0, 1.0, 0.0);

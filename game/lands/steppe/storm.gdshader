@@ -17,11 +17,11 @@ const float FOOT = 0.142;                                     // how high the cl
 varying vec3 at;
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
-	vec3 way = normalize(at - CAMERA_POSITION_WORLD);
+	vec3 way = normalize(at - (CAMERA_POSITION_WORLD - land_at));
 	float side = atan(dot(way.xz, vec2(-middle.y, middle.x)), dot(way.xz, middle));
 	float up = asin(clamp(way.y, -1.0, 1.0));
 	vec3 low = air + air_glow * pow(max(dot(normalize(vec3(way.x, 0.0, way.z)), sun_to), 0.0), 4.0);

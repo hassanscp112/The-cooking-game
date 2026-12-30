@@ -197,12 +197,12 @@ func hour(now: Dictionary) -> void:
 func _process(dt: float) -> void:
 	_t += dt
 	land.sky.set_shader_parameter("drift", _t * 0.00006)
-	var cam := get_viewport().get_camera_3d()
+	var cam := land.eye()
 	if cam:
 		_roll(dt, cam.global_position)
 	if _far.visible:
 		if cam:
-			_far.global_position = cam.global_position
+			_far.position = cam.global_position
 		_since += dt
 		if _since > _next:                                   # one soft glow, seldom: never a flicker
 			_since = 0.0

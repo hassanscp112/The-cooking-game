@@ -16,7 +16,7 @@ vec3 path(vec4 l, float t) {
 void vertex() {
 	vec4 l = INSTANCE_CUSTOM;
 	float t = TIME;
-	vec3 mid = MODEL_MATRIX[3].xyz;
+	vec3 mid = (MODEL_MATRIX[3].xyz - land_at);
 	vec3 p = path(l, t);
 	vec3 v = path(l, t + 0.05) - p;
 	vec3 w = path(l, t + 0.30) - path(l, t + 0.25);
@@ -33,10 +33,10 @@ void vertex() {
 	if (awake < 0.02) {
 		at.y = -900.0;
 	}
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 }
 
 void fragment() {
-	ALBEDO = through_air(vec3(0.075, 0.066, 0.058) * (sky_up * 0.6 + sky_down * 0.4 + sun_light * 0.25), at, CAMERA_POSITION_WORLD);
+	ALBEDO = through_air(vec3(0.075, 0.066, 0.058) * (sky_up * 0.6 + sky_down * 0.4 + sun_light * 0.25), at, (CAMERA_POSITION_WORLD - land_at));
 	ALPHA = 1.0;
 }

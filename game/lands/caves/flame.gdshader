@@ -2,21 +2,26 @@
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
 
+uniform vec3 land_at = vec3(0.0);
+mat4 homely(mat4 m) {
+	m[3].xyz -= land_at;
+	return m;
+}
 uniform float level = -1e6;
 varying float luck;
 varying vec3 at;
 
 void vertex() {
-	vec3 foot = MODEL_MATRIX[3].xyz;
+	vec3 foot = (MODEL_MATRIX[3].xyz - land_at);
 	vec3 right = INV_VIEW_MATRIX[0].xyz;
 	vec3 up = INV_VIEW_MATRIX[1].xyz;
-	at = foot + (right * VERTEX.x + up * VERTEX.y) * 1.5 + normalize(CAMERA_POSITION_WORLD - foot) * 0.12;
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	at = foot + (right * VERTEX.x + up * VERTEX.y) * 1.5 + normalize((CAMERA_POSITION_WORLD - land_at) - foot) * 0.12;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 	luck = INSTANCE_CUSTOM.x * 37.0;
 }
 
 void fragment() {
-	if (CAMERA_POSITION_WORLD.y < level && at.y < level) {
+	if ((CAMERA_POSITION_WORLD.y - land_at.y) < level && at.y < level) {
 		discard;
 	}
 	vec2 p = (UV - 0.5) * vec2(1.5, -1.5);                     // metres round the wick

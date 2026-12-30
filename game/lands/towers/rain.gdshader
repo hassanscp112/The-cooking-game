@@ -11,7 +11,7 @@ uniform vec4 dry = vec4(-107.5, 112.0, 6.6, 49.0);            // the hollow way:
 varying float near;
 
 void vertex() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 ahead = -INV_VIEW_MATRIX[2].xyz;
 	vec3 mid = eye + vec3(ahead.x, ahead.y * 0.5, ahead.z) * box.x * 0.42;
 	float luck = UV2.x;
@@ -30,9 +30,9 @@ void vertex() {
 }
 
 void fragment() {
-	if (CAMERA_POSITION_WORLD.y < level) {
+	if ((CAMERA_POSITION_WORLD.y - land_at.y) < level) {
 		discard;
 	}
-	ALBEDO = sky_up * 0.95 + from_fire(CAMERA_POSITION_WORLD, vec3(0.0, 1.0, 0.0)) * 0.3;
+	ALBEDO = sky_up * 0.95 + from_fire((CAMERA_POSITION_WORLD - land_at), vec3(0.0, 1.0, 0.0)) * 0.3;
 	ALPHA = 0.42 * smoothstep(13.0, 5.0, near);
 }

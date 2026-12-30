@@ -10,7 +10,7 @@ varying vec3 at;
 varying float turns;
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 	turns = smoothstep(0.55, 0.85, gale.z);
 	float d = UV.y;
 	float sway = sin(TIME * 0.9 + d * 0.13) * 0.5 + sin(TIME * 2.3 - d * 0.31) * 0.2;
@@ -18,11 +18,11 @@ void vertex() {
 	at.xz += gale.xy * gale.z * s * s * 2.6 + vec2(0.0, sway * s * (0.6 + gale.z));
 	float f = d / 9.0;
 	at = mix(at, vec3(at.x + 1.3 * f * f, at.y + d * 0.35 * f + sway * f * 0.4, at.z + sway * f * 0.5), turns * step(d, 13.0));
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float x = UV.x * 2.0 - 1.0;
 	float d = UV.y;
 	float fell = sqrt(d + 1.5) * 2.4 - TIME * 4.4;

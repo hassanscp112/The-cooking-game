@@ -19,28 +19,28 @@ varying float up;
 varying flat vec3 mine;
 
 void vertex() {
-	vec3 foot = MODEL_MATRIX[3].xyz;
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 foot = (MODEL_MATRIX[3].xyz - land_at);
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 	way = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	up = max(at.y - foot.y, 0.0);
 	float t = TIME * 6.2831853 / period + dot(foot.xz, vec2(0.21, 0.13));
 	at.xz += (vec2(sin(t), 0.35 * sin(t * 0.7 + 1.0)) + 0.25 * vec2(sin(TIME * 1.9 + foot.z * 2.0 + up * 4.0), 0.0)) * sway * COLOR.g;
 	float ends = gone * (0.72 + 0.28 * fract(INSTANCE_CUSTOM.y * 7.31));      // each at its own distance and quickly: a tuft that is half sunk is only a few dots, and those may look like a cross
-	float sinks = smoothstep(ends - 1.2, ends, distance(foot, CAMERA_POSITION_WORLD));
+	float sinks = smoothstep(ends - 1.2, ends, distance(foot, (CAMERA_POSITION_WORLD - land_at)));
 	at.y -= (up + 4.0 * step(0.45, sinks)) * sinks;
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 	mine = mix(tint, other, INSTANCE_CUSTOM.x) * (0.80 + 0.40 * INSTANCE_CUSTOM.y);
 }
 
 void fragment() {
-	if (CAMERA_POSITION_WORLD.y < level && at.y < level) {
+	if ((CAMERA_POSITION_WORLD.y - land_at.y) < level && at.y < level) {
 		discard;
 	}
 	vec4 c = texture(sheet, UV);
 	if (c.a < 0.42) {
 		discard;
 	}
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 look = normalize(at - eye);
 	vec3 col = mix(c.rgb, vec3(0.42), plain) * mine;
 	float free = sun_free(at, 0.6);

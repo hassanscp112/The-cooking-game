@@ -16,20 +16,20 @@ varying float side;
 varying flat float which;
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 	up = COLOR.g;
 	at.y -= 0.10 * gust(at.xz) * breeze.z * up;
 	if (int(floor(COLOR.r * 255.0 + 0.5)) == 12) {           // the tall green by the water: close by its single blades stand there alone
-		at.y -= (0.15 + 1.1 * up) * (1.0 - smoothstep(7.0, 17.0, distance(at.xz, CAMERA_POSITION_WORLD.xz)));
+		at.y -= (0.15 + 1.1 * up) * (1.0 - smoothstep(7.0, 17.0, distance(at.xz, (CAMERA_POSITION_WORLD.xz - land_at.xz))));
 	}
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 	way = NORMAL;
 	side = COLOR.b;
 	which = floor(COLOR.r * 255.0 + 0.5);
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float far = distance(at, eye);
 	vec3 look = (at - eye) / far;
 	vec3 face = normalize(way);

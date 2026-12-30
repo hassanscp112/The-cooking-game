@@ -20,7 +20,7 @@ float ground_at(vec2 p) {
 
 void vertex() {
 	vec4 l = INSTANCE_CUSTOM;
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 right = INV_VIEW_MATRIX[0].xyz;
 	vec3 over = INV_VIEW_MATRIX[1].xyz;
 	float t = TIME;
@@ -71,7 +71,7 @@ void vertex() {
 	if (!here || max(abs(at.x), abs(at.z)) > 254.0) {
 		at = vec3(0.0, -900.0, 0.0);
 	}
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 }
 
 void fragment() {
@@ -83,7 +83,7 @@ void fragment() {
 			discard;
 		}
 	}
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 look = normalize(at - eye);
 	float free = sun_free(at, 0.6);
 	float through = pow(max(dot(look, sun_to), 0.0), 6.0);

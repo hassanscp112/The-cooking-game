@@ -550,6 +550,7 @@ def pictures():
     from landkit import SHADE_MOST, SUN_STEPS, shade_pictures, shade_top, sky_seen, slope_picture, sun_to
     seen = sky_seen(far0, FAR) * (.3 + .7 * sky_seen(np.where(top_far > far + 3, far0, top_far), FAR, (2, 4, 8, 16)))
     land.picture('far_faces.png', slope_picture(far, FAR, seen))
+    land.keep(far=far0, near=near, lies_far=lies_far, lies_near=lies_near, top_far=np.maximum(top_far, plants_far), top_near=every)
     land.picture('far_lies.png', (np.clip(lies_far, 0, 1) * 255 + .5).astype(np.uint8))
     under = np.clip(sky_seen(green, NEAR, (2, 4, 8, 16)) + (green > ground0 + .3) * .45, 0, 1)
     solid = sky_seen(np.where(hall, ground0, np.minimum(every, ground0 + 60)), NEAR, (2, 4, 8, 16, 32))

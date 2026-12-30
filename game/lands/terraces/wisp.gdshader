@@ -10,12 +10,12 @@ varying float sideways;
 varying flat vec4 mine;
 
 void vertex() {
-	vec3 mid = MODEL_MATRIX[3].xyz;
-	vec3 to = CAMERA_POSITION_WORLD - mid;
+	vec3 mid = (MODEL_MATRIX[3].xyz - land_at);
+	vec3 to = (CAMERA_POSITION_WORLD - land_at) - mid;
 	vec3 right = normalize(vec3(to.z, 0.0, -to.x));
 	sideways = VERTEX.x * length(MODEL_MATRIX[0].xyz);
 	at = mid + right * sideways + vec3(0.0, VERTEX.y * length(MODEL_MATRIX[1].xyz), 0.0);
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 	mine = INSTANCE_CUSTOM;
 }
 
@@ -27,7 +27,7 @@ float rags(vec2 p, float t) {
 
 void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float far = distance(at, eye);
 	float t = TIME * 0.0011;
 	vec2 p = vec2(sideways, at.y + sideways * (mine.x - 0.5) * 0.24);
@@ -41,7 +41,7 @@ void fragment() {
 	}
 	vec3 look = (at - eye) / far;
 	float to_sun = max(dot(look, sun_to), 0.0);
-	vec2 u = at.xz / FAR_WIDE + 0.5;
+	vec2 u = in_far(at.xz);
 	float s = dot(textureLod(shade_far_a, u, 0.0), hours_a) + dot(textureLod(shade_far_b, u, 0.0), hours_b);
 	float free = 1.0 - smoothstep(20.0, 90.0, s * s * SHADE_MOST - 30.0);
 	float lit = clamp(0.5 + (n - rags(p + vec2(0.0, 26.0), t)) * 2.6, 0.0, 1.0);        // its upper rims catch the light

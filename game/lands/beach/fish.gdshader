@@ -14,7 +14,7 @@ vec2 path(float t, vec2 foot) {                              // where the shoal 
 }
 
 void vertex() {
-	vec3 foot = MODEL_MATRIX[3].xyz;
+	vec3 foot = (MODEL_MATRIX[3].xyz - land_at);
 	vec4 l = INSTANCE_CUSTOM;
 	float t = TIME * 1.0 + foot.x * 3.0 - l.z * 0.8;
 	vec2 a = path(t, foot.xz);
@@ -29,14 +29,14 @@ void vertex() {
 	at.y = max(at.y, coast_at(at.xz).r + 0.12);
 	way = normalize(vec3(d.x * NORMAL.x - d.y * NORMAL.z, NORMAL.y, d.y * NORMAL.x + d.x * NORMAL.z));
 	kind = l.w;
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 }
 
 void fragment() {
 	if (at.y > -0.05) {
 		discard;
 	}
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 look = normalize(at - eye);
 	vec3 col = kind < 0.5 ? mix(vec3(0.34, 0.42, 0.46), vec3(0.030, 0.055, 0.075), COLOR.g) : mix(vec3(0.16, 0.15, 0.12), vec3(0.86, 0.56, 0.08), COLOR.g);
 	float free = sun_free(at, 0.5);

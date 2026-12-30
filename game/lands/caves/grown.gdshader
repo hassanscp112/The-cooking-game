@@ -18,19 +18,19 @@ varying vec3 got;
 varying flat vec3 mine;
 
 void vertex() {
-	vec3 foot = MODEL_MATRIX[3].xyz;
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 foot = (MODEL_MATRIX[3].xyz - land_at);
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 	way = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	float t = TIME * 1.1 + foot.x * 0.9 + foot.z * 1.3;
 	at.xz += vec2(sin(t + at.y * 0.6), 0.7 * cos(t * 0.8 + at.x)) * sway * COLOR.g;
-	at.y -= max(at.y - foot.y, 0.0) * smoothstep(gone * 0.75, gone, distance(foot, CAMERA_POSITION_WORLD)) * 1.05;
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	at.y -= max(at.y - foot.y, 0.0) * smoothstep(gone * 0.75, gone, distance(foot, (CAMERA_POSITION_WORLD - land_at))) * 1.05;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 	got = air_light(at + vec3(0.0, 0.6, 0.0));
 	mine = mix(tint, other, INSTANCE_CUSTOM.x) * (0.80 + 0.40 * INSTANCE_CUSTOM.y);
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	if (eye.y < level && at.y < level) {
 		discard;
 	}

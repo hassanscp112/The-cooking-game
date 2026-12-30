@@ -18,8 +18,8 @@ varying flat vec3 mine;
 varying float high;
 
 void vertex() {
-	vec3 foot = MODEL_MATRIX[3].xyz;
-	vec3 to = CAMERA_POSITION_WORLD - foot;
+	vec3 foot = (MODEL_MATRIX[3].xyz - land_at);
+	vec3 to = (CAMERA_POSITION_WORLD - land_at) - foot;
 	vec3 right = normalize(vec3(to.z, 0.0, -to.x));
 	float s = length(MODEL_MATRIX[1].xyz);
 	high = VERTEX.y;
@@ -27,7 +27,7 @@ void vertex() {
 	float g = gust(foot.xz);
 	at.xz += wind_way * g * 0.35 * VERTEX.y;
 	up = max(at.y - max(foot.y, level), 0.0);
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 	int i = int(INSTANCE_CUSTOM.x * 2.999);
 	vec2 q = UV;
 	if (fract(INSTANCE_CUSTOM.x * 37.0) > 0.5) {
@@ -38,14 +38,14 @@ void vertex() {
 }
 
 void fragment() {
-	if (CAMERA_POSITION_WORLD.y < level && at.y < level) {
+	if ((CAMERA_POSITION_WORLD.y - land_at.y) < level && at.y < level) {
 		discard;
 	}
 	vec4 c = texture(sheet, UV);
 	if (c.a < 0.45) {
 		discard;
 	}
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 look = normalize(at - eye);
 	vec3 way = normalize(vec3(-look.x, 0.5, -look.z));
 	float h = smoothstep(0.0, 0.50, high);

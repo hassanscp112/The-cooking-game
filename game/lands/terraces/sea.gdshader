@@ -28,7 +28,7 @@ float ground_at(vec2 p) {
 
 /// The two tables of shade do not meet exactly, which drew a straight line over the whole sea: here only the far one counts, and softly.
 float sun_on(vec2 p) {
-	vec2 q = p / FAR_WIDE + 0.5;
+	vec2 q = in_far(p);
 	float s = dot(textureLod(shade_far_a, q, 0.0), hours_a) + dot(textureLod(shade_far_b, q, 0.0), hours_b);
 	s = s * s * SHADE_MOST;
 	return 1.0 - smoothstep(8.0, 60.0, s);
@@ -36,13 +36,13 @@ float sun_on(vec2 p) {
 
 void vertex() {
 	mine = INSTANCE_CUSTOM.x;
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 	at.y = level_ - mine * 5.5 + top_of(at.xz);
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float far = distance(at, eye);
 	float deep = at.y - ground_at(at.xz);
 	vec2 p = at.xz + vec2(0.9, 0.45) * TIME * 0.6;

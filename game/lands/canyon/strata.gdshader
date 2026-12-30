@@ -18,10 +18,10 @@ varying float own_;
 varying flat vec4 mine;
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 	way = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	mine = INSTANCE_CUSTOM;
-	up = fallen > 0.5 ? max(at.y - MODEL_MATRIX[3].y, 0.0) : COLOR.a * tall;
+	up = fallen > 0.5 ? max(at.y - (MODEL_MATRIX[3].y - land_at.y), 0.0) : COLOR.a * tall;
 	own_ = 0.0;
 	if (fallen > 0.5) {
 		vec3 lean = normalize(vec3(sin(mine.x * 40.0) * 0.8, 1.0, cos(mine.x * 57.0) * 0.8));
@@ -30,10 +30,10 @@ void vertex() {
 }
 
 void fragment() {
-	if (CAMERA_POSITION_WORLD.y < level && at.y < level) {
+	if ((CAMERA_POSITION_WORLD.y - land_at.y) < level && at.y < level) {
 		discard;
 	}
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float far = distance(at, eye);
 	vec3 cut = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	cut = mat3(INV_VIEW_MATRIX) * cut;

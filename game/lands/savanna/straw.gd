@@ -88,13 +88,13 @@ static func _patch(r: Dictionary) -> ArrayMesh:
 
 
 func _process(_dt: float) -> void:
-	var cam := get_viewport().get_camera_3d()
+	var cam := land.eye()
 	if cam:
 		lay(cam)
 
 
 ## puts the patches where one looks
-func lay(cam: Camera3D) -> void:
+func lay(cam: LandEye) -> void:
 	var p := cam.global_position
 	var w := -cam.global_basis.z
 	var flat := Vector2(w.x, w.z)

@@ -9,11 +9,11 @@ uniform sampler2D foam_map : filter_linear_mipmap, repeat_enable, hint_default_b
 varying vec3 at;
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 look = normalize(at - eye);
 	float x = UV.x * 2.0 - 1.0;
 	float run = UV.y + TIME * 1.7 * (1.0 - 0.5 * x * x);

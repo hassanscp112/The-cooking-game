@@ -21,14 +21,14 @@ varying vec3 got;
 varying flat vec4 mine;
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 	way = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	got = air_light(at + way * 0.7 - vec3(0.0, runs * 0.8, 0.0));
 	mine = INSTANCE_CUSTOM;
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	if (eye.y < level && at.y < level) {
 		discard;
 	}

@@ -11,7 +11,7 @@ varying vec3 at;
 varying float there;
 
 void vertex() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 p = VERTEX * BOX;
 	float v = 1.6 + 1.6 * UV2.x;
 	p.xz += WIND_GO * TIME * v * (0.4 + 0.8 * wind_much);
@@ -22,11 +22,11 @@ void vertex() {
 	at = eye + p;
 	float s = max(0.007, length(p) * 0.0029 / max(abs(PROJECTION_MATRIX[1][1]), 0.1));      // never less than a dot, never a tilted one
 	at += (INV_VIEW_MATRIX[0].xyz * UV.x + INV_VIEW_MATRIX[1].xyz * UV.y) * s;
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float behind = pow(max(dot(normalize(at - eye), sun_to), 0.0), 3.0);
 	vec3 col = tint * (sky_up * 0.65 + sun_light * sun_free(at, 2.0) * (0.35 + 1.1 * behind) + from_fire(at, normalize(fire_at - at)));
 	ALBEDO = through_air(col, at, eye);

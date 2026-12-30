@@ -40,7 +40,7 @@ float combed(vec2 p) {
 }
 
 void vertex() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 f = -INV_VIEW_MATRIX[2].xyz;
 	vec2 fwd = f.xz / max(length(f.xz), 0.25);
 	vec2 mid = eye.xz + fwd * ahead;
@@ -79,7 +79,7 @@ void vertex() {
 		p += (breeze.xy * (0.10 + 0.46 * g) + vec2(sin(t), cos(t * 0.83)) * (0.05 + 0.05 * g)) * bend;
 		at = vec3(p.x, y - 0.03 + VERTEX.y * tall - 0.14 * g * bend, p.y);
 		mine = hue[id] * (0.86 + 0.28 * luck.x) * (1.0 + 0.30 * breeze.z * (g - 0.35) * VERTEX.y);
-		VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+		VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 	}
 	vec3 fc = textureLod(faces, uv, 0.0).rgb;
 	open = fc.b;
@@ -93,7 +93,7 @@ void fragment() {
 	if (c.a < 0.40) {
 		discard;
 	}
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 look = normalize(at - eye);
 	vec3 col = mix(c.rgb, vec3(0.42), plain) * mine;
 	float free = sun_free(at, up * tall + 0.25);

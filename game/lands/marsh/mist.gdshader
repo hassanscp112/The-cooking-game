@@ -9,16 +9,16 @@ varying vec3 at;
 varying flat float luck;
 
 void vertex() {
-	vec3 mid = MODEL_MATRIX[3].xyz;
-	vec2 to = CAMERA_POSITION_WORLD.xz - mid.xz;
+	vec3 mid = (MODEL_MATRIX[3].xyz - land_at);
+	vec2 to = (CAMERA_POSITION_WORLD.xz - land_at.xz) - mid.xz;
 	vec3 right = normalize(vec3(to.y, 0.0, -to.x));
 	luck = INSTANCE_CUSTOM.x;
 	at = mid + right * VERTEX.x * length(MODEL_MATRIX[0].xyz) + vec3(0.0, (VERTEX.y + 0.5) * length(MODEL_MATRIX[1].xyz), 0.0);
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	if (eye.y < level) {
 		discard;
 	}

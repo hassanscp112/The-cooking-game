@@ -10,9 +10,9 @@ varying vec3 got;
 varying flat vec4 mine;
 
 void vertex() {
-	vec3 foot = MODEL_MATRIX[3].xyz;
+	vec3 foot = (MODEL_MATRIX[3].xyz - land_at);
 	mine = INSTANCE_CUSTOM;                                    // after how many seconds (x * 10), how deep it falls (y * 30), which one (z), thread (w)
-	vec3 right = normalize(vec3(CAMERA_POSITION_WORLD.z - foot.z, 0.0, foot.x - CAMERA_POSITION_WORLD.x));
+	vec3 right = normalize(vec3((CAMERA_POSITION_WORLD.z - land_at.z) - foot.z, 0.0, foot.x - (CAMERA_POSITION_WORLD.x - land_at.x)));
 	float deep = mine.y * 30.0;
 	if (mine.w > 0.5) {
 		at = foot + right * VERTEX.x * 0.34 - vec3(0.0, deep * (0.5 - VERTEX.y), 0.0);
@@ -23,12 +23,12 @@ void vertex() {
 		float there = step(0.0, t);
 		at = foot + right * VERTEX.x * 0.030 * there - vec3(0.0, fell - VERTEX.y * 0.55 * there, 0.0);
 	}
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 	got = air_light(at);
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	if (at.y < level) {
 		discard;
 	}

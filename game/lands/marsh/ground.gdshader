@@ -20,22 +20,25 @@ uniform float plain = 0.0;
 varying vec3 at;
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
-	if (CAMERA_POSITION_WORLD.y < level && at.y < level) {
+	if (not_mine(at.xz)) {
+		discard;
+	}
+	if ((CAMERA_POSITION_WORLD.y - land_at.y) < level && at.y < level) {
 		discard;
 	}
 	vec2 uv = at.xz / wide + 0.5;
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float far = distance(at, eye);
 	vec3 look = (at - eye) / far;
 	vec3 f = texture(faces, uv).rgb;
 	vec3 face = vec3(f.r * 2.0 - 1.0, 0.0, f.g * 2.0 - 1.0);
 	face.y = sqrt(max(1.0 - dot(face, face), 0.0025));
 	face = normalize(face);
-	vec4 m = texture(lies, uv);
+	vec4 m = texture(lies, lying(at.xz, uv));
 	float stone = smoothstep(steep.x, steep.y, face.y);
 	float along = max(dot(-look, face), 0.05);
 	vec3 a = stuff(which[0], at.xz, far, along) * tint[0];

@@ -20,21 +20,21 @@ varying float tone;
 varying flat float bright;
 
 void vertex() {
-	vec3 foot = MODEL_MATRIX[3].xyz;
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 foot = (MODEL_MATRIX[3].xyz - land_at);
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 	way = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	up = max(at.y - foot.y, 0.0);
 	float gust = 0.5 + 0.5 * sin(TIME * 0.7 - dot(foot.xz, vec2(0.050, 0.031)));      // the wind comes in waves over the land
 	float t = TIME * 1.7 + foot.x * 0.9 + foot.z * 1.3;
 	at.xz += (vec2(sin(t + at.y), 0.7 * cos(t * 0.8 + at.x)) * 0.5 + vec2(0.9, 0.45) * gust) * sway * COLOR.g;
 	at.y += sin(t * 1.3 + at.x * 1.7) * 0.25 * sway * COLOR.g;
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 	tone = INSTANCE_CUSTOM.x + (COLOR.b - 0.5) * spread;
 	bright = 0.86 + 0.28 * INSTANCE_CUSTOM.y;
 }
 
 void fragment() {
-	if (CAMERA_POSITION_WORLD.y < level && at.y < level) {
+	if ((CAMERA_POSITION_WORLD.y - land_at.y) < level && at.y < level) {
 		discard;
 	}
 	vec2 big = vec2(textureSize(sheet, 0));                     // a card seen from its edge would turn into smears: how small its dots are goes by its area
@@ -44,7 +44,7 @@ void fragment() {
 	if (c.a < 0.42) {
 		discard;
 	}
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 look = normalize(at - eye);
 	float dye = (c.r - c.b) / max(c.r + c.b, 0.01);          // no two leaves of a bough have turned equally far
 	float q = clamp(tone < 0.9 ? min(tone + dye * 0.75, 0.77) : tone, 0.0, 0.985) * 7.0;

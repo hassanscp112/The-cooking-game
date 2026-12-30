@@ -20,12 +20,15 @@ uniform float plain = 0.0;
 varying vec3 at;
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
+	if (not_mine(at.xz)) {
+		discard;
+	}
 	vec2 uv = wide < 1000.0 ? in_near(at.xz) : in_far(at.xz);
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float far = distance(at, eye);
 	vec3 look = (at - eye) / far;
 	vec3 f = texture(faces, uv).rgb;
@@ -33,7 +36,7 @@ void fragment() {
 	face.y = sqrt(max(1.0 - dot(face, face), 0.0025));
 	face = normalize(face);
 	float along = max(dot(-look, face), 0.05);
-	vec4 m = texture(lies, uv);
+	vec4 m = texture(lies, lying(at.xz, uv));
 	vec4 b = texture(bloom, uv);
 	float patchy = textureLod(drifting, at.xz * 0.0043, 0.0).r * 0.55 + textureLod(drifting, at.xz * 0.027 + 0.3, 0.0).r * 0.45;
 	float wet = clamp((0.90 - f.b) * 3.2, 0.0, 1.0);

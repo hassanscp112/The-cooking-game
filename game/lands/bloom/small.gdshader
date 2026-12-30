@@ -19,7 +19,7 @@ float ground_at(vec2 p) {
 
 void vertex() {
 	vec4 l = INSTANCE_CUSTOM;
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float t = TIME;
 	bool here = true;
 	wings = vec2(9.0);
@@ -45,7 +45,7 @@ void vertex() {
 		at += (s * VERTEX.x * cos(wing) + vec3(0.0, abs(VERTEX.x) * sin(wing), 0.0) + vec3(f.x, 0.0, f.y) * VERTEX.y) * big;
 		mine = moth ? vec3(0.60, 0.60, 0.50) : (l.z < 0.36 ? vec3(0.28, 0.33, 0.50) : (l.z < 0.70 ? vec3(0.46, 0.25, 0.09) : vec3(0.60, 0.57, 0.44)));
 	} else {
-		vec3 tree = MODEL_MATRIX[3].xyz;
+		vec3 tree = (MODEL_MATRIX[3].xyz - land_at);
 		float r = length(MODEL_MATRIX[0].xyz);
 		float long_ = 7.0 + 6.0 * l.z;                                      // seconds from the bough to the grass
 		float run = t / long_ + l.x * 7.0;
@@ -70,7 +70,7 @@ void vertex() {
 	if (!here || max(abs(in_near(at.xz).x - 0.5), abs(in_near(at.xz).y - 0.5)) > 0.496) {
 		at = vec3(0.0, -900.0, 0.0);
 	}
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 }
 
 void fragment() {
@@ -82,7 +82,7 @@ void fragment() {
 			discard;
 		}
 	}
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 look = normalize(at - eye);
 	float free = sun_free(at, 1.5);
 	float through = pow(max(dot(look, sun_to), 0.0), 6.0);

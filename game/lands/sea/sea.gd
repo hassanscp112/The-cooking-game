@@ -169,7 +169,7 @@ func _quarter(q: int, start: int, stop: int) -> ArrayMesh:
 func _process(dt: float) -> void:
 	clock += dt * speed
 	_tell("clock", clock)
-	var cam := get_viewport().get_camera_3d()
+	var cam := land.eye()
 	if cam:
 		_sheet.position = Vector3(roundf(cam.global_position.x / SNAP) * SNAP, 0.0, roundf(cam.global_position.z / SNAP) * SNAP)
 		if _sheet.position != _stood:

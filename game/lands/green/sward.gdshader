@@ -27,7 +27,7 @@ varying float sky;
 varying float dim;                                           // how dark it is down between the blades
 
 void vertex() {
-	vec3 mid = MODEL_MATRIX[3].xyz;
+	vec3 mid = (MODEL_MATRIX[3].xyz - land_at);
 	vec2 foot = mid.xz + UV2 * piece;
 	vec2 cell = floor(foot * 3.7);
 	float a = COLOR.r;
@@ -43,7 +43,7 @@ void vertex() {
 	face = vec3(n.r * 2.0 - 1.0, 0.0, n.g * 2.0 - 1.0);
 	face.y = sqrt(max(1.0 - dot(face, face), 0.01));
 	sky = n.b;
-	float d = distance(vec3(foot.x, h, foot.y), CAMERA_POSITION_WORLD);
+	float d = distance(vec3(foot.x, h, foot.y), (CAMERA_POSITION_WORLD - land_at));
 	float there = smoothstep(from_to.x * 0.82, from_to.x * 1.0 + 0.001, d) * smoothstep(from_to.y, from_to.y * 0.84, d);
 	there = from_to.x < 0.5 ? smoothstep(from_to.y, from_to.y * 0.84, d) * smoothstep(0.25, 0.7, d) : there;
 	float tall = s.r;
@@ -63,7 +63,7 @@ void vertex() {
 	UV = mix(box.xy, box.zw, UV);
 	float turn = a * 6.2831853 * 3.0;
 	vec2 aside = vec2(cos(turn), sin(turn));
-	vec2 to = normalize(CAMERA_POSITION_WORLD.xz - foot + 0.001);      // a card seen from its edge is no grass: they all turn a little to the eye
+	vec2 to = normalize((CAMERA_POSITION_WORLD.xz - land_at.xz) - foot + 0.001);      // a card seen from its edge is no grass: they all turn a little to the eye
 	aside = normalize(aside + vec2(-to.y, to.x) * (dot(aside, vec2(-to.y, to.x)) < 0.0 ? -0.9 : 0.9));
 	vec2 lean = vec2(-aside.y, aside.x) * (b - 0.5) * 0.5;
 	up = VERTEX.y;
@@ -78,7 +78,7 @@ void vertex() {
 	dim = mix(1.02, 0.66, smoothstep(0.25, 0.75, tall));
 	mine = mix(tint, dry, clamp(textureLod(drifting, foot * 0.013, 0.0).r * 1.8 - 0.55 + (b - 0.5) * 0.5, 0.0, 1.0)) * (0.86 + 0.28 * a);
 	mine = mix(mine, vec3(1.0), bloom * 0.6 * step(0.45, up));
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 }
 
 void fragment() {
@@ -86,7 +86,7 @@ void fragment() {
 	if (c.a < 0.40 || over < 0.02) {
 		discard;
 	}
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 look = normalize(at - eye);
 	float low = mix(dim, 1.08, up);
 	low = mix(low, 1.08, smoothstep(0.12, 0.45, -look.y) * smoothstep(8.0, 30.0, distance(at, eye)));      // from above and afar one sees no feet

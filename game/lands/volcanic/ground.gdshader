@@ -23,7 +23,7 @@ uniform float plain = 0.0;
 varying vec3 at;
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 }
 
 float lay(float share, float bite) {
@@ -31,7 +31,10 @@ float lay(float share, float bite) {
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	if (not_mine(at.xz)) {
+		discard;
+	}
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec2 uv = (at.xz - mid) / wide + 0.5;
 	float far = distance(at, eye);
 	vec3 look = (at - eye) / far;
@@ -39,8 +42,8 @@ void fragment() {
 	vec3 face = vec3(f.r * 2.0 - 1.0, 0.0, f.g * 2.0 - 1.0);
 	face.y = sqrt(max(1.0 - dot(face, face), 0.0025));
 	face = normalize(face);
-	vec4 m = texture(lies, uv);
-	vec4 n = texture(more, uv);
+	vec4 m = texture(lies, lying(at.xz, uv));
+	vec4 n = texture(more, lying(at.xz, uv));
 	float stone = smoothstep(steep.x, steep.y, face.y);
 	float bare = (1.0 - max(max(m.r, m.g), max(m.b, m.a))) * (1.0 - max(max(n.r, n.g), n.a)) * (1.0 - stone);
 	if (ripple.w > 0.0 && far < 80.0) {

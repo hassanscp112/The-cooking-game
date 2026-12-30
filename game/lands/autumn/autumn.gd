@@ -71,7 +71,7 @@ func _process(dt: float) -> void:
 
 ## the pond's mirror costs as much as half a picture: it rests while nobody sees the water
 func _mirror() -> void:
-	var cam := get_viewport().get_camera_3d()
+	var cam := land.eye()
 	if cam == null or land.glass == null:
 		return
 	var p := cam.global_position

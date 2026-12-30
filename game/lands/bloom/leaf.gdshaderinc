@@ -18,14 +18,14 @@ varying float up;
 varying flat vec3 mine;
 
 void vertex() {
-	vec3 foot = MODEL_MATRIX[3].xyz;
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 foot = (MODEL_MATRIX[3].xyz - land_at);
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 	way = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	up = max(at.y - foot.y, 0.0);
 	float g = gust(foot.xz);
 	float t = TIME * 1.7 + foot.x * 0.9 + foot.z * 1.3;
 	at.xz += (vec2(sin(t + at.y), 0.7 * cos(t * 0.8 + at.x)) * (0.35 + 0.5 * g) + breeze.xy * (0.2 + 1.3 * g)) * sway * COLOR.g * (0.4 + breeze.z);
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 	mine = mix(tint, other, INSTANCE_CUSTOM.x) * (0.86 + 0.28 * INSTANCE_CUSTOM.y);
 }
 
@@ -34,7 +34,7 @@ void fragment() {
 	if (c.a < 0.42) {
 		discard;
 	}
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 look = normalize(at - eye);
 	if (abs(dot(normalize(cross(dFdx(at), dFdy(at))), look)) < thin) {
 		discard;

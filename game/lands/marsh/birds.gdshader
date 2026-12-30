@@ -40,7 +40,7 @@ void vertex() {
 		span = 0.95;
 		beat = sin(TIME * 7.5 + row * 0.8);
 	}
-	float d = distance(p, CAMERA_POSITION_WORLD);
+	float d = distance(p, (CAMERA_POSITION_WORLD - land_at));
 	span = max(span, d * 0.0020) * step(n, much * 1.01);
 	vec3 side_ = normalize(cross(ahead, vec3(0.0, 1.0, 0.0)));
 	at = p + ahead * UV.y * span * 0.62 + side_ * UV.x * span + vec3(0.0, abs(UV.x) * beat * span * 0.55, 0.0);
@@ -48,8 +48,8 @@ void vertex() {
 }
 
 void fragment() {
-	if (CAMERA_POSITION_WORLD.y < level && at.y < level) {
+	if ((CAMERA_POSITION_WORLD.y - land_at.y) < level && at.y < level) {
 		discard;
 	}
-	ALBEDO = through_air(vec3(0.05, 0.045, 0.045) + sky_down * 0.10, at, CAMERA_POSITION_WORLD);
+	ALBEDO = through_air(vec3(0.05, 0.045, 0.045) + sky_down * 0.10, at, (CAMERA_POSITION_WORLD - land_at));
 }

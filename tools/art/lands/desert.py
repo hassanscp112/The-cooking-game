@@ -372,6 +372,7 @@ def pictures(lies_far, lies_near, plants_far=None, plants_near=None):
     from landkit import SHADE_MOST, SUN_STEPS, shade_pictures, shade_top, sky_seen, slope_picture, sun_to
     seen = sky_seen(far, FAR) * (.3 + .7 * sky_seen(np.where(top_far > far + 3, far, top_far), FAR, (2, 4, 8, 16)))
     land.picture('far_faces.png', slope_picture(far, FAR, seen))
+    land.keep(far=far, near=near, lies_far=lies_far, lies_near=lies_near, top_far=np.maximum(top_far, far if plants_far is None else plants_far), top_near=top_near)
     land.picture('far_lies.png', (np.clip(lies_far, 0, 1) * 255 + .5).astype(np.uint8))
     land.picture('near_faces.png', slope_picture(near, NEAR, sky_near * np.maximum(sky_seen(near, NEAR), step(16, 6, d_g)) * (1 - feet_dark)))
     land.picture('near_lies.png', (np.clip(lies_near, 0, 1) * 255 + .5).astype(np.uint8))

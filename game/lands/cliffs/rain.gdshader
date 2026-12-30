@@ -15,8 +15,8 @@ void vertex() {
 	on = VERTEX.xy;                                           // -1 to 1 across, 0 to 1 up
 	vec3 d = vec3(mine.x, 0.0, mine.y);
 	vec3 side = vec3(-mine.y, 0.0, mine.x);
-	vec3 at = CAMERA_POSITION_WORLD + 5000.0 * (d + side * (VERTEX.x * mine.z - VERTEX.y * 0.05) + vec3(0.0, VERTEX.y * 0.19 - 0.004, 0.0));
-	VERTEX = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
+	vec3 at = (CAMERA_POSITION_WORLD - land_at) + 5000.0 * (d + side * (VERTEX.x * mine.z - VERTEX.y * 0.05) + vec3(0.0, VERTEX.y * 0.19 - 0.004, 0.0));
+	VERTEX = (VIEW_MATRIX * vec4(at + land_at, 1.0)).xyz;
 	POSITION = PROJECTION_MATRIX * vec4(VERTEX, 1.0);
 	POSITION.z = POSITION.w * 1e-6;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY

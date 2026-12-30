@@ -20,12 +20,12 @@ void vertex() {
 	v.x += sin(t * 0.7 + 1.0) * 0.07 * COLOR.b;
 	v.y += sin(t * 0.5) * 0.012 * (1.0 - COLOR.a) * (1.0 - COLOR.b);
 	VERTEX = v;
-	at = (MODEL_MATRIX * vec4(v, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(v, 1.0)).xyz;
 	way = normalize(mat3(MODEL_MATRIX) * NORMAL);
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	if (at.y < 0.004) {
 		discard;
 	}

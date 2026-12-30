@@ -18,7 +18,7 @@ vec3 path(float t) {
 }
 
 void vertex() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	there = awake;
 	if (dots > 0.5) {
 		float t = TIME * quick - UV2.x * 0.34;                 // those behind follow those before them
@@ -48,9 +48,9 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 look = normalize(at - CAMERA_POSITION_WORLD);
+	vec3 look = normalize(at - (CAMERA_POSITION_WORLD - land_at));
 	vec3 col = vec3(0.115, 0.095, 0.080) * (from_sky(vec3(0.0, 0.2, 0.0)) + sun_light * 0.35);
-	ALBEDO = mix(through_air(col, at, CAMERA_POSITION_WORLD), col, 0.35);
+	ALBEDO = mix(through_air(col, at, (CAMERA_POSITION_WORLD - land_at)), col, 0.35);
 	ALPHA = there * 0.95;
 	if (there < 0.02) {
 		discard;

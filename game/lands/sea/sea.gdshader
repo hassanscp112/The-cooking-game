@@ -5,7 +5,7 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabl
 #include "sheet.gdshaderinc"
 
 void fragment() {
-	vec4 c = water(CAMERA_POSITION_WORLD);
+	vec4 c = water((CAMERA_POSITION_WORLD - land_at));
 	ALBEDO = c.rgb;
 	ALPHA = c.a;
 }

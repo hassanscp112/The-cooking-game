@@ -15,12 +15,15 @@ uniform float plain = 0.0;
 varying vec3 at;
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
+	if (not_mine(at.xz)) {
+		discard;
+	}
 	vec2 uv = at.xz / wide + 0.5;
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float far = distance(at, eye);
 	vec3 look = (at - eye) / far;
 	vec3 f = texture(faces, uv).rgb;
@@ -52,7 +55,7 @@ void fragment() {
 	}
 	col *= 1.0 + 0.34 * breeze.z * (wave - 0.35 * crop_rows[id].w);
 	if (wide < 1000.0) {
-		vec4 m = texture(lies, uv);
+		vec4 m = texture(lies, lying(at.xz, uv));
 		for (int i = 0; i < 4; i++) {
 			if (m[i] > 0.02) {
 				vec3 b = stuff(over_tile[i], at.xz, far, along) * over_tint[i];

@@ -144,7 +144,7 @@ func _off(eye: Vector3, at: Vector2i) -> float:
 
 
 func _process(dt: float) -> void:
-	var cam := get_viewport().get_camera_3d()
+	var cam := self.eye()
 	if cam == null:
 		return
 	var eye := cam.global_position
@@ -177,7 +177,7 @@ func _process(dt: float) -> void:
 
 ## one square's crowds after the other's, a frame or two later than the eye moved, or all of them after a leap. They look a little further round than one sees, so nobody notices.
 ## Never half a square: where a tree's shape ends its picture begins, and both must have been sorted from the same spot
-func _sort(cam: Camera3D) -> void:
+func _sort(cam: LandEye) -> void:
 	var eye := cam.global_position
 	var all := eye.distance_to(_stood) > 8.0
 	_stood = eye

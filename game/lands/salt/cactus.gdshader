@@ -17,14 +17,14 @@ varying float up;
 varying flat vec2 mine;
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 	way = normalize(mat3(MODEL_MATRIX) * NORMAL);
-	up = max(at.y - MODEL_MATRIX[3].y, 0.0);
+	up = max(at.y - (MODEL_MATRIX[3].y - land_at.y), 0.0);
 	mine = INSTANCE_CUSTOM.xy;
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	if (eye.y < level && at.y < level) {
 		discard;
 	}

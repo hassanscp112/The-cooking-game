@@ -11,19 +11,19 @@ varying float half_;
 
 void vertex() {
 	c0 = COLOR;
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 	float layer = floor(COLOR.b * 4.0 + 0.5);
 	half_ = COLOR.g * 10.0 * (0.70 + 0.20 * layer) + UV.y * (0.012 + 0.030 * layer);
-	vec3 to = CAMERA_POSITION_WORLD - at;
+	vec3 to = (CAMERA_POSITION_WORLD - land_at) - at;
 	vec3 aside = normalize(vec3(-to.z, 0.0, to.x));
 	vec3 flat_ = vec3(-NORMAL.z, 0.0, NORMAL.x);
 	aside = normalize(mix(aside, flat_ * sign(dot(aside, flat_)), 0.45));
 	at += aside * UV.x * half_;
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float d = max(UV.y, 0.0);
 	float layer = floor(c0.b * 4.0 + 0.5);
 	float x = UV.x * half_;

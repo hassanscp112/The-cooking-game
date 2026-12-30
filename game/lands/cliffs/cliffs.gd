@@ -137,7 +137,7 @@ func _clouds() -> void:
 
 ## the furthest cloud first, or a far one would be drawn over a near one. They sail slowly: now and then is enough
 func _line_up() -> void:
-	var c := get_viewport().get_camera_3d()
+	var c := land.eye()
 	if not c or not _ships:
 		return
 	var w: Vector4 = _deck.get_shader_parameter("clouds")

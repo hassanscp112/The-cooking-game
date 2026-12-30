@@ -30,7 +30,7 @@ uniform float plain = 0.0;
 varying vec3 at;
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 }
 
 vec3 mirrored_in(vec3 look, float far, vec2 push) {
@@ -63,7 +63,10 @@ vec3 strewn(float layer, vec2 p, float far, float along) {
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	if (not_mine(at.xz)) {
+		discard;
+	}
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	if (eye.y < 0.0 && at.y < 0.02) {                          // the mirror's eye looks from under the flat
 		discard;
 	}
@@ -75,7 +78,7 @@ void fragment() {
 	face.y = sqrt(max(1.0 - dot(face, face), 0.0025));
 	face = normalize(face);
 	vec3 hill = face;
-	vec4 m = texture(lies, uv);
+	vec4 m = texture(lies, lying(at.xz, uv));
 	float off = (m.a * 2.0 - 1.0) * way_wide;                    // from the middle of the way
 	float on_way = step(0.004, m.a) * step(m.a, 0.996) * (1.0 - streaks) * smoothstep(255.0, 246.0, max(abs(at.x), abs(at.z)));
 	float along = max(dot(-look, face), 0.05);

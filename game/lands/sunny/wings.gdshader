@@ -28,7 +28,7 @@ void vertex() {
 	vec3 ahead = normalize(vec3(on.x, on.y * 0.5, on.z) + vec3(1e-4, 0.0, 0.0));
 	vec3 side = normalize(cross(ahead, vec3(0.0, 1.0, 0.0)));
 	vec3 high = cross(side, ahead);
-	float far = distance(p, CAMERA_POSITION_WORLD);
+	float far = distance(p, (CAMERA_POSITION_WORLD - land_at));
 	vec3 off;
 	if (swift) {                                               // a sickle: both wings swept back, no tail to speak of
 		float beat = 0.35 * sin(t * 26.0) * smoothstep(0.1, 0.5, sin(t * 0.9 + l * 20.0));
@@ -44,11 +44,11 @@ void vertex() {
 		paint = mix(vec3(0.50, 0.48, 0.38), vec3(0.55, 0.40, 0.17), step(0.62, fract(l * 7.0)));
 	}
 	at = p + off;
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 }
 
 void fragment() {
 	vec3 col = paint * (from_sky(vec3(0.0, 1.0, 0.0)) + sun_light * 0.7 * sun_free(at, 3.0));
-	ALBEDO = through_air(col, at, CAMERA_POSITION_WORLD);
+	ALBEDO = through_air(col, at, (CAMERA_POSITION_WORLD - land_at));
 	ALPHA = 1.0;
 }

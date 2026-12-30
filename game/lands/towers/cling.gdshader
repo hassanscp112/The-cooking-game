@@ -16,13 +16,13 @@ varying flat vec4 mine;                                       // tone, sky, sun,
 varying float up;
 
 void vertex() {
-	vec3 foot = MODEL_MATRIX[3].xyz;
-	vec3 to = CAMERA_POSITION_WORLD - foot;
+	vec3 foot = (MODEL_MATRIX[3].xyz - land_at);
+	vec3 to = (CAMERA_POSITION_WORLD - land_at) - foot;
 	right = normalize(vec3(to.z, 0.0, -to.x));
 	float s = length(MODEL_MATRIX[1].xyz);
 	at = foot + right * VERTEX.x * s + vec3(0.0, VERTEX.y * s, 0.0);
 	up = VERTEX.y;
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 	UV = (UV + vec2(floor(INSTANCE_CUSTOM.z * 255.0 + 0.5), floor(INSTANCE_CUSTOM.w * 255.0 + 0.5))) / cells;
 	int a = int(INSTANCE_CUSTOM.x + 0.5);
 	int b = int(INSTANCE_CUSTOM.y + 0.5);
@@ -35,10 +35,10 @@ void vertex() {
 
 void fragment() {
 	vec4 c = texture(sheet, UV);
-	if (c.a < 0.45 || (CAMERA_POSITION_WORLD.y < level && at.y < level)) {
+	if (c.a < 0.45 || ((CAMERA_POSITION_WORLD.y - land_at.y) < level && at.y < level)) {
 		discard;
 	}
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec2 f = c.gb * 2.0 - 1.0;
 	vec3 out_ = normalize(vec3(eye.x - at.x, 0.0, eye.z - at.z));
 	vec3 face = normalize(right * f.x + vec3(0.0, f.y, 0.0) + out_ * sqrt(max(1.0 - dot(f, f), 0.02)));

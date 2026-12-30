@@ -11,7 +11,7 @@ varying vec3 at;
 varying flat float shine;
 
 void vertex() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 ahead = -INV_VIEW_MATRIX[2].xyz;
 	vec3 mid = vec3(eye.x, 2.6, eye.z) + vec3(ahead.x, 0.0, ahead.z) * box.x * 0.42;
 	float luck = UV2.x;
@@ -29,10 +29,10 @@ void vertex() {
 }
 
 void fragment() {
-	if (CAMERA_POSITION_WORLD.y < level) {
+	if ((CAMERA_POSITION_WORLD.y - land_at.y) < level) {
 		discard;
 	}
-	vec3 look = normalize(at - CAMERA_POSITION_WORLD);
+	vec3 look = normalize(at - (CAMERA_POSITION_WORLD - land_at));
 	float through = pow(max(dot(look, sun_to), 0.0), 3.0);
 	vec3 day = sky_up * 0.75 + sun_light * sun_free(at, 1.5) * (0.35 + 1.1 * through);
 	ALBEDO = mix(min(day, vec3(1.0)), vec3(0.86, 0.95, 0.38), night);

@@ -11,17 +11,17 @@ varying vec3 at;
 varying flat vec4 mine;
 
 void vertex() {
-	vec3 mid = MODEL_MATRIX[3].xyz;
-	vec3 to = CAMERA_POSITION_WORLD - mid;
+	vec3 mid = (MODEL_MATRIX[3].xyz - land_at);
+	vec3 to = (CAMERA_POSITION_WORLD - land_at) - mid;
 	vec3 right = normalize(vec3(to.z, 0.0, -to.x));
 	at = mid + right * VERTEX.x * length(MODEL_MATRIX[0].xyz) + vec3(0.0, VERTEX.y * length(MODEL_MATRIX[1].xyz), 0.0);
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 	mine = INSTANCE_CUSTOM;
 }
 
 void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float far = distance(at, eye);
 	float t = TIME * moves;
 	float n = textureLod(drifting, UV * vec2(0.50, 0.10) + mine.x * 7.0 + vec2(t, 0.0), 0.0).r * 0.60

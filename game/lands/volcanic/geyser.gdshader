@@ -15,7 +15,7 @@ varying float age_;
 varying float over;
 
 void vertex() {
-	vec3 mouth = MODEL_MATRIX[3].xyz;
+	vec3 mouth = (MODEL_MATRIX[3].xyz - land_at);
 	luck = COLOR;
 	float leaves = UV2.x * 3.6;
 	float beat = 0.60 + 0.40 * pow(abs(cos(leaves * 1.75)), 0.7);               // three thrusts. The first water is the fastest: what overtook it would gather above into a ball on a neck
@@ -52,12 +52,12 @@ void vertex() {
 			thick = smoothstep(0.0, 0.08, t) * pow(1.0 - t, 1.3) * 0.72;
 		}
 	}
-	vec3 look = normalize(CAMERA_POSITION_WORLD - mid);
+	vec3 look = normalize((CAMERA_POSITION_WORLD - land_at) - mid);
 	vec3 right = normalize(cross(along, look) + vec3(1e-4, 0.0, 0.0));
 	vec3 up_ = luck.a < 0.5 ? along : normalize(cross(look, right));
 	at = mid + right * VERTEX.x * half_.x + up_ * VERTEX.y * half_.y;
 	over = at.y - mouth.y;
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 }
 
 void fragment() {
@@ -66,7 +66,7 @@ void fragment() {
 	}
 	vec2 q = UV * 2.0 - 1.0;
 	float r = dot(q, q);
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	bool steam = luck.a > 0.5;
 	vec2 s = UV * (steam ? 0.36 : 0.30) + luck.rg * 7.0 + (steam ? vec2(0.0, -age_ * 0.02) : vec2(0.0, age_ * 0.10));
 	float n = textureLod(drifting, s, 0.0).r * 0.5 + textureLod(drifting, s * 3.1 + 0.3, 0.0).r * 0.30 + textureLod(drifting, s * 8.3, 0.0).r * 0.20;

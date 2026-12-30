@@ -222,6 +222,7 @@ class Land:
 
     def pictures(self, far, near, lies_far, lies_near, top_far=None, top_near=None, dark_far=1., dark_near=1.):
         """what lies where, how the ground faces, and the shade for eight hours. top_...: the heights with trees and rocks on them"""
+        self.keep(far=far, near=near, lies_far=lies_far, lies_near=lies_near, top_far=far if top_far is None else top_far, top_near=near if top_near is None else top_near)
         for h, wide, lies, top, dark, name in ((far, FAR, lies_far, top_far, dark_far, 'far'), (near, NEAR, lies_near, top_near, dark_near, 'near')):
             top = h if top is None else top
             seen = sky_seen(h, wide) * (.25 + .75 * np.clip(sky_seen(top, wide, (2, 4, 8, 16)) + (top > h + .3) * .5, 0, 1)) * dark
@@ -239,6 +240,12 @@ class Land:
             return ndimage.map_coordinates(shade_top(out, FAR, to, 2500.) + out, [z, x], order=1)
         for k, s in zip('ab', shade_pictures(near if top_near is None else top_near, NEAR, .5, near, mountains)):
             self.picture('shade_near_%s.png' % k, s)
+
+    def keep(self, **them):
+        """LANDS_KEEP=FOLDER: the tables themselves, for whoever joins lands (world.py). Pictures and shapes are only made from them"""
+        if os.environ.get('LANDS_KEEP'):
+            os.makedirs(os.environ['LANDS_KEEP'], exist_ok=True)
+            np.savez(os.path.join(os.environ['LANDS_KEEP'], self.name.replace('/', '_')), **{k: np.asarray(v, np.float32) for k, v in them.items()})
 
     def crowd(self, name, p, lods, until, size=1., yaw=None, lean=None, luck=None, sprite=None, paint=None, cell=32., seed=5, squash=1., rise=None, **more):
         """many of a kind. p: feet (n, 3), lods: for each fineness the names of its shapes, or 'sprite', until: metres each goes. sprite: its cell in the picture.

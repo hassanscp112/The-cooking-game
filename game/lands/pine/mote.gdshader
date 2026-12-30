@@ -15,17 +15,17 @@ void vertex() {
 	float t = TIME;
 	vec3 p = VERTEX * WIDE + vec3(t * 0.16, -t * 0.05, t * 0.09)
 			+ vec3(sin(t * 0.9 + luck * 40.0), sin(t * 1.3 + luck * 71.0), cos(t * 0.7 + luck * 23.0)) * 0.35;
-	vec3 mid = CAMERA_POSITION_WORLD;
+	vec3 mid = (CAMERA_POSITION_WORLD - land_at);
 	p = mod(p - mid + WIDE * 0.5, WIDE) - WIDE * 0.5 + mid;
 	float far = distance(p, mid);
 	float s = (UV2.y < much ? 1.0 : 0.0) * max(0.007, far * 0.0016);
 	at = p + (INV_VIEW_MATRIX[0].xyz * UV.x + INV_VIEW_MATRIX[1].xyz * UV.y) * s;
 	up = 1.5;
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float far = distance(at, eye);
 	float free = sun_free(at, 1.2 + max(at.y - eye.y, -1.0));
 	float to = pow(max(dot((at - eye) / far, sun_to), 0.0), 2.0);

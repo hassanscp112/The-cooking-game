@@ -162,7 +162,7 @@ func hour(now: Dictionary) -> void:
 
 
 func _process(dt: float) -> void:
-	var cam := get_viewport().get_camera_3d()
+	var cam := land.eye()
 	if cam == null:
 		return
 	_walk(dt, cam.global_position)

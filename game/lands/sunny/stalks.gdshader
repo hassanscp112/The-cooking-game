@@ -5,6 +5,6 @@ render_mode unshaded, cull_disabled, shadows_disabled, blend_mix, depth_draw_alw
 #include "res://lands/sunny/leaf.gdshaderinc"
 
 void fragment() {
-	ALBEDO = leaf(UV, COLOR, CAMERA_POSITION_WORLD);
+	ALBEDO = leaf(UV, COLOR, (CAMERA_POSITION_WORLD - land_at));
 	ALPHA = 1.0;
 }

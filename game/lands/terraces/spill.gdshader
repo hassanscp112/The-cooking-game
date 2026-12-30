@@ -8,13 +8,13 @@ varying flat vec2 luck;
 varying flat float rings;
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 	luck = INSTANCE_CUSTOM.xy;
 	rings = COLOR.r;
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float far = distance(at, eye);
 	float a;
 	float light;

@@ -28,8 +28,8 @@ vec2 bend_at(vec2 p, vec4 s) {
 }
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float d = distance(at.xz, CAMERA_POSITION_WORLD.xz);
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
+	float d = distance(at.xz, (CAMERA_POSITION_WORLD.xz - land_at.xz));
 	float on = 1.0 - smoothstep(flat_far * 0.45, flat_far, d);
 	lift = 0.0;
 	tilt = vec2(0.0);
@@ -44,7 +44,7 @@ void vertex() {
 		lift = w.x * on;
 		at.y += lift;
 	}
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 }
 
 vec3 sky_in(vec3 way) {

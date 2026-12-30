@@ -21,6 +21,11 @@ uniform vec3 fire_light = vec3(0.0);
 uniform vec3 blows = vec3(1.0, 0.0, 0.0);                     // loose snow or sand the wind drives over the ground: which way (x, z), how much
 uniform vec4 near_at = vec4(0.0, 0.0, 512.0, 0.99902439);     // where the middle of the near pictures lies (x, z), how wide they are, and 1024 / 1025: their outermost dots lie on the edge itself
 uniform vec4 far_at = vec4(0.0, 0.0, 4096.0, 0.99902439);
+uniform vec3 land_at = vec3(0.0);                             // where this land's own (0, 0, 0) lies on a big map. Everything a shader calls `at`, `foot` or `eye` counts from there
+uniform sampler2D owners : filter_nearest, repeat_disable, hint_default_black;      // where lands meet: whose ground this is (r: the land's number / 255)
+uniform vec4 owners_at = vec4(0.0, 0.0, 512.0, 1.0);          // like near_at
+uniform float owner = -1.0;                                   // this land's number. Below 0: all of it is its own
+uniform vec4 lies_at = vec4(0.0);                             // like near_at, when `lies` is another table than `faces`. 0: it is the same
 const float NEAR_WIDE = 512.0;                                 // only for lands that stand alone; ask in_near and in_far instead
 // A roof of leaves over the near ground, for woods (lands/README.md, "A roof of leaves"). r: how open it is where the sun comes through, g: how much sky the ground under it sees
 uniform sampler2D roof : filter_linear, repeat_disable, hint_default_white;
@@ -37,6 +42,29 @@ vec2 in_near(vec2 xz) {
 
 vec2 in_far(vec2 xz) {
 	return (xz - far_at.xy) * (far_at.w / far_at.z) + 0.5;
+}
+
+/// a thing's place as its own land counts
+mat4 homely(mat4 m) {
+	m[3].xyz -= land_at;
+	return m;
+}
+
+/// where a place lies on the picture of what lies where. uv: where it is on the others
+vec2 lying(vec2 xz, vec2 uv) {
+	return lies_at.w > 0.0 ? (xz - lies_at.xy) * (lies_at.w / lies_at.z) + 0.5 : uv;
+}
+
+/// on a border this spot is the neighbour's. Its edge is ragged like that between two stuffs, in whole dots of a tile
+bool not_mine(vec2 xz) {
+	if (owner < 0.0) {
+		return false;
+	}
+	vec2 p = (floor(xz * 28.0) + 0.5) / 28.0;
+	vec2 stir = vec2(textureLod(drifting, p * 0.083, 0.0).r + 0.5 * textureLod(drifting, p * 0.61, 0.0).r, textureLod(drifting, p * 0.083 + 0.37, 0.0).r + 0.5 * textureLod(drifting, p * 0.61 + 0.37, 0.0).r) - 0.75;
+	stir += (vec2(fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453), fract(sin(dot(p, vec2(39.346, 11.135))) * 24634.6345)) - 0.5) * 0.35;
+	vec2 q = (p + stir * 2.6 * owners_at.z / 512.0 - owners_at.xy) * (owners_at.w / owners_at.z) + 0.5;
+	return abs(textureLod(owners, q, 0.0).r * 255.0 - owner) > 0.5;
 }
 
 vec3 from_sky(vec3 face) {

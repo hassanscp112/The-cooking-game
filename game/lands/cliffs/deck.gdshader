@@ -20,8 +20,8 @@ varying flat vec4 who;                                        // which cloud, wh
 varying flat vec3 to_it;
 
 void vertex() {
-	vec3 eye = CAMERA_POSITION_WORLD;
-	vec3 at = MODEL_MATRIX[3].xyz;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
+	vec3 at = (MODEL_MATRIX[3].xyz - land_at);
 	vec2 gone = -clouds.zw / max(clouds.y, 1e-6);
 	at.xz = fract((at.xz + gone - eye.xz) / box + 0.5) * box - box * 0.5;      // the same few come again and again, but never within one look
 	float edge = 1.0 - smoothstep(0.40, 0.49, length(at.xz) / box);
@@ -37,7 +37,7 @@ void vertex() {
 	who = vec4(floor(INSTANCE_CUSTOM.x * 7.99), float(row), turned, edge * smoothstep(1.30, 1.02, up) * there * smoothstep(-0.04, 0.0, cover - INSTANCE_CUSTOM.z));
 	to_it = way;
 	at += (right * VERTEX.x + over * VERTEX.y * 0.625) * size;
-	VERTEX = (VIEW_MATRIX * vec4(at + eye, 1.0)).xyz;
+	VERTEX = (VIEW_MATRIX * vec4(at + land_at + eye, 1.0)).xyz;
 	POSITION = PROJECTION_MATRIX * vec4(VERTEX, 1.0);
 	POSITION.z = POSITION.w * 1e-6;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY

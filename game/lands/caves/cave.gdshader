@@ -25,7 +25,7 @@ varying float bounced;
 varying float straight;
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 	way = NORMAL;
 	bounced = dot(CUSTOM0, hours_a) + dot(CUSTOM1, hours_b);
 	straight = UV2.x;
@@ -38,7 +38,7 @@ float weave(vec2 p) {                                          // light that wav
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	if (eye.y < level && at.y < level - 0.2) {             // a hand's breadth more than there is, or the sky shows along the shore
 		discard;
 	}

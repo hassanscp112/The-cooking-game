@@ -166,7 +166,7 @@ func gust_at(p: Vector2) -> float:
 
 
 func _hear() -> void:
-	var cam := get_viewport().get_camera_3d()
+	var cam := land.eye()
 	if not cam or not Sfx.on:
 		return
 	var ears := cam.global_position

@@ -26,18 +26,18 @@ void vertex() {
 	vec3 side = normalize(cross(ahead, vec3(0.0, 1.0, 0.0)));
 	vec3 over = normalize(cross(side, ahead) + side * clamp(dot(turn, side) * 60.0, -1.1, 1.1));      // it leans into its bend
 	side = normalize(cross(ahead, over));
-	float d = distance(p, CAMERA_POSITION_WORLD);
+	float d = distance(p, (CAMERA_POSITION_WORLD - land_at));
 	float big = max(0.24, d * 0.0030) * step(luck.x, much);
 	float beat = sin(TIME * 34.0 + luck.x * 50.0) * smoothstep(0.1, 0.5, sin(TIME * (0.9 + luck.x) + luck.y * 30.0));
 	float w = abs(VERTEX.x);
 	at = p + (side * VERTEX.x + ahead * VERTEX.z + over * (0.10 + 0.55 * beat) * w * w) * big;
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 }
 
 void fragment() {
-	if (CAMERA_POSITION_WORLD.y < level) {
+	if ((CAMERA_POSITION_WORLD.y - land_at.y) < level) {
 		discard;
 	}
-	ALBEDO = through_air(vec3(0.055, 0.055, 0.060), at, CAMERA_POSITION_WORLD);
+	ALBEDO = through_air(vec3(0.055, 0.055, 0.060), at, (CAMERA_POSITION_WORLD - land_at));
 	ALPHA = 1.0;
 }

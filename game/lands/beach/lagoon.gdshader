@@ -43,7 +43,7 @@ float luck(vec2 p) {                                         // like rnd, for ve
 }
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 	inside = UV.x;
 	lift = 0.0;
 	if (inside < 48.0) {
@@ -53,14 +53,14 @@ void vertex() {
 		lift = mix(swell_at(at.xz, s, vec2(0.0), 2.0).x, bump(r.x) * r.y, smoothstep(-15.0, -7.0, inside)) * step(h, -0.02);
 		at.y += lift;
 	}
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 }
 
 void fragment() {
-	if (CAMERA_POSITION_WORLD.y < 0.0) {                       // the mirror's eye
+	if ((CAMERA_POSITION_WORLD.y - land_at.y) < 0.0) {                       // the mirror's eye
 		discard;
 	}
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float far = distance(at, eye);
 	vec3 look = (at - eye) / far;
 	vec4 c0 = coast_raw(at.xz);

@@ -23,7 +23,7 @@ varying vec3 at;
 varying vec2 flow;
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 	flow = COLOR.gb * 2.0 - 1.0;
 }
 
@@ -48,7 +48,7 @@ vec2 rings(vec2 p, float big, float every, float luck, float grows_, float some)
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float far = distance(at, eye);
 	vec3 look = (at - eye) / far;
 	vec2 here = in_near(at.xz);

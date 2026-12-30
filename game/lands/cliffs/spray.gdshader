@@ -17,7 +17,7 @@ float h1(float a) {
 }
 
 void vertex() {
-	vec3 foot = MODEL_MATRIX[3].xyz;
+	vec3 foot = (MODEL_MATRIX[3].xyz - land_at);
 	vec3 out_ = MODEL_MATRIX[0].xyz;
 	float luck = INSTANCE_CUSTOM.x;
 	int kind = int(INSTANCE_CUSTOM.y * 4.0 + 0.5);
@@ -70,12 +70,12 @@ void vertex() {
 		size = (1.6 + 2.4 * t) * (1.0 - smoothstep(0.55, 0.85, gale.z));
 		strong = 0.7;
 	}
-	vec3 to = CAMERA_POSITION_WORLD - at;
+	vec3 to = (CAMERA_POSITION_WORLD - land_at) - at;
 	vec3 right = normalize(vec3(to.z, 0.0, -to.x) + 1e-5);
 	vec3 up = normalize(mix(vec3(0.0, 1.0, 0.0), normalize(cross(to, right)), kind < 2 ? 0.0 : 0.6));
 	at += (right * VERTEX.x * (l2 > 0.5 ? 1.0 : -1.0) + up * VERTEX.y * tall) * size;
 	at.xz += wind * (VERTEX.y * 0.5 + 0.5);
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 	if (size <= 0.0) {
 		VERTEX = vec3(0.0, -900.0, 0.0);
 	}
@@ -87,10 +87,10 @@ void fragment() {
 	float stays = mix(0.22, 0.97, old * old * 0.4 + old * 0.6);
 	float a = smoothstep(stays - 0.05, stays + 0.20, c.a) * strong;
 	a = floor(a * 4.0 + 0.5) / 4.0;
-	if (a < 0.1 || distance(at, CAMERA_POSITION_WORLD) < 2.2) {
+	if (a < 0.1 || distance(at, (CAMERA_POSITION_WORLD - land_at)) < 2.2) {
 		discard;
 	}
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 look = normalize(at - eye);
 	float free = sun_free(at, max(at.y, 0.0) + 1.0);
 	vec3 col = c.rgb * (sky_up * 0.78 + sun_light * free * (0.34 + 0.7 * pow(max(dot(look, sun_to), 0.0), 5.0)));

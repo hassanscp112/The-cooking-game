@@ -10,17 +10,17 @@ varying vec2 q;
 
 void vertex() {
 	q = vec2(UV.x, UV.y * 2.0 - 1.0);
-	vec3 mid = MODEL_MATRIX[3].xyz + vec3(0.0, 0.10, 0.0);
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 mid = (MODEL_MATRIX[3].xyz - land_at) + vec3(0.0, 0.10, 0.0);
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	mid += normalize(eye - mid) * 0.12;
 	far = distance(mid, eye);
 	float s = 0.95 * step(0.02, night) * step(far, 34.0);
-	VERTEX = mid + (INV_VIEW_MATRIX[0].xyz * q.x + INV_VIEW_MATRIX[1].xyz * q.y) * s - MODEL_MATRIX[3].xyz;      // each only stands somewhere, none is turned
+	VERTEX = mid + (INV_VIEW_MATRIX[0].xyz * q.x + INV_VIEW_MATRIX[1].xyz * q.y) * s - (MODEL_MATRIX[3].xyz - land_at);      // each only stands somewhere, none is turned
 }
 
 void fragment() {
 	float r = length(q);
-	if (r > 1.0 || CAMERA_POSITION_WORLD.y < level) {
+	if (r > 1.0 || (CAMERA_POSITION_WORLD.y - land_at.y) < level) {
 		discard;
 	}
 	float a = pow(1.0 - r, 2.0) * night * smoothstep(34.0, 16.0, far);

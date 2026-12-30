@@ -15,7 +15,7 @@ varying flat float size;
 varying float over;
 
 void vertex() {
-	vec3 vent = MODEL_MATRIX[3].xyz;
+	vec3 vent = (MODEL_MATRIX[3].xyz - land_at);
 	float from = length(MODEL_MATRIX[0].xyz);
 	float high = length(MODEL_MATRIX[1].xyz);
 	float to = length(MODEL_MATRIX[2].xyz);
@@ -32,7 +32,7 @@ void vertex() {
 	mid.y += high * pow(t, 0.80) + size * mix(0.30, 0.16, mine.w);
 	mid.xz += wind * windy * gust * high * (0.25 * t + 0.95 * t * t) * mix(1.0, 1.6, mine.w);
 	mid.xz += vec2(sin(t * 5.0 + luck * 6.0), cos(t * 4.0 + luck2 * 6.0)) * size * 0.10;
-	vec3 look = normalize(CAMERA_POSITION_WORLD - mid);
+	vec3 look = normalize((CAMERA_POSITION_WORLD - land_at) - mid);
 	vec3 right = normalize(vec3(look.z, 0.0, -look.x));
 	vec3 up_ = normalize(cross(look, right));
 	up_ *= sign(up_.y + 1e-4);
@@ -40,14 +40,14 @@ void vertex() {
 	vec2 c = VERTEX.xy * mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn)));
 	at = mid + (right * c.x * mix(1.0, 1.7, mine.w) + up_ * c.y * mix(1.0, 0.42, mine.w)) * size;
 	over = at.y - vent.y;
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 	life = vec2(t, luck);
 }
 
 void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
 	float r = dot(q, q);
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	float far = distance(at, eye);
 	float t = life.x;
 	vec2 s = UV * 0.34 + vec2(life.y * 7.0, mine.x * 5.0) - vec2(0.0, t * 0.22);

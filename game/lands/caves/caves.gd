@@ -290,7 +290,7 @@ func _light_movers(eye: Vector3, ahead: Vector3, inside: bool, dt: float) -> voi
 
 
 func _process(dt: float) -> void:
-	var cam := get_viewport().get_camera_3d()
+	var cam := land.eye()
 	if cam == null:
 		return
 	_light_movers(cam.global_position, -cam.global_basis.z, _here >= 0 and _here < 6, dt)

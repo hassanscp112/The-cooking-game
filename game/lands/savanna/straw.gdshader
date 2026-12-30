@@ -38,9 +38,9 @@ vec2 luck2(vec2 p) {
 }
 
 void vertex() {
-	vec3 eye = CAMERA_POSITION_WORLD;
-	vec3 foot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	vec2 cell = floor(MODEL_MATRIX[3].xz / patch_ + 0.5);
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
+	vec3 foot = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
+	vec2 cell = floor((MODEL_MATRIX[3].xz - land_at.xz) / patch_ + 0.5);
 	vec2 l = luck2(cell * 7.31 + UV2 * 91.7);                  // no two patches have the same luck
 	foot.xz += (l - 0.5) * patch_ * 0.10;
 	vec2 at = foot.xz / NEAR_WIDE + 0.5;
@@ -90,7 +90,7 @@ void vertex() {
 	float aside = smoothstep(1.25, 0.25, near) * step(abs(walker.y - 1.6 - foot.y), 2.2);
 	p.xz += push / max(near, 0.05) * aside * 0.55 * up;
 	p.y -= aside * h * 0.62;
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(p, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(p, 1.0)).xyz;
 	float pick = floor(l.y * 3.999);
 	UV = cells.x > cells.y ? vec2((pick + side * 0.984 + 0.008) / cells.x, 1.0 - up) : vec2(side, (pick + (1.0 - up) * 0.98 + 0.01) / cells.y);
 	// light: worked out at the corners, a blade is no wider than a dot

@@ -15,7 +15,7 @@ varying vec3 own;
 varying vec2 leaf;
 
 void vertex() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 ahead = -INV_VIEW_MATRIX[2].xyz;
 	vec3 mid = eye + vec3(ahead.x, ahead.y * 0.5, ahead.z) * box.x * 0.42 + vec3(0.0, 2.0, 0.0);
 	vec3 p = VERTEX * box;
@@ -46,10 +46,10 @@ void vertex() {
 }
 
 void fragment() {
-	if (abs(leaf.x) + abs(leaf.y) * 0.62 > 0.86 - 0.30 * leaf.y || CAMERA_POSITION_WORLD.y < level) {      // pointed at one end, broad at the other
+	if (abs(leaf.x) + abs(leaf.y) * 0.62 > 0.86 - 0.30 * leaf.y || (CAMERA_POSITION_WORLD.y - land_at.y) < level) {      // pointed at one end, broad at the other
 		discard;
 	}
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 look = normalize(at - eye);
 	float free = sun_free(at, 3.0);
 	float through = pow(max(dot(look, sun_to), 0.0), 2.0);

@@ -132,7 +132,7 @@ func hour(now: Dictionary) -> void:
 
 ## how much of the sky the eye stands under: the air near it takes its colour from that
 func _process(dt: float) -> void:
-	var cam := get_viewport().get_camera_3d()
+	var cam := land.eye()
 	if cam == null:
 		return
 	var p := cam.global_position

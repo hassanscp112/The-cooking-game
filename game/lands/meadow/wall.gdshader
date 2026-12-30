@@ -13,13 +13,13 @@ varying vec3 way;
 varying float up;
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 	way = normalize(mat3(MODEL_MATRIX) * NORMAL);
-	up = max(at.y - MODEL_MATRIX[3].y, 0.0);
+	up = max(at.y - (MODEL_MATRIX[3].y - land_at.y), 0.0);
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 face = normalize(way);
 	float far = distance(at, eye);
 	vec3 col = texture(sheet, UV, -1.0).rgb * tint;

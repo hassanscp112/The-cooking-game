@@ -12,7 +12,7 @@ varying float bright;
 varying flat float fly;
 
 void vertex() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 ahead = -INV_VIEW_MATRIX[2].xyz;
 	fly = step(UV2.y, 0.46) * night;
 	vec3 size_ = box * mix(1.0, 1.7, fly);
@@ -38,7 +38,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (CAMERA_POSITION_WORLD.y < level) {
+	if ((CAMERA_POSITION_WORLD.y - land_at.y) < level) {
 		discard;
 	}
 	ALBEDO = mix(sun_light * vec3(0.85, 0.80, 0.55), vec3(0.80, 0.98, 0.38) * (0.35 + 0.65 * bright), fly);

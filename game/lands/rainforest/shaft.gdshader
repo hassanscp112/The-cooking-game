@@ -11,21 +11,21 @@ varying flat vec2 mine;
 varying flat float lit;
 
 void vertex() {
-	vec3 foot = MODEL_MATRIX[3].xyz;
+	vec3 foot = (MODEL_MATRIX[3].xyz - land_at);
 	vec3 to = vec3(sun_to.xz / max(sun_to.y, 0.24), 1.0).xzy;      // for every metre up
 	float high = roof_is.y;
 	vec3 hole_ = foot + vec3(0.0, high, 0.0);
 	float wide = INSTANCE_CUSTOM.x * 5.0;
 	vec3 p = hole_ - to * high * (1.0 - UV.y) * 1.04;
-	vec3 side = cross(normalize(to), normalize(CAMERA_POSITION_WORLD - mix(hole_ - to * high, hole_, 0.4)));
+	vec3 side = cross(normalize(to), normalize((CAMERA_POSITION_WORLD - land_at) - mix(hole_ - to * high, hole_, 0.4)));
 	at = p + normalize(side) * UV.x * wide;
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 	mine = INSTANCE_CUSTOM.xy;
 	lit = sun_free(hole_, high * 1.3) * smoothstep(0.03, 0.20, sun_to.y);
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	if (eye.y < level) {
 		discard;
 	}

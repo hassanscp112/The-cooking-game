@@ -219,7 +219,7 @@ func _process(_dt: float) -> void:
 				p[1].multimesh.instance_count = many
 				p[1].multimesh.buffer = p[0].multimesh.buffer
 				p[1].set_meta("at", c._at)
-	var cam := get_viewport().get_camera_3d()
+	var cam := land.eye()
 	if cam == null or cam.global_position.distance_to(_seen) < 1.0:
 		return
 	_seen = cam.global_position

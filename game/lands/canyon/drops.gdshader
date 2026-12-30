@@ -10,7 +10,7 @@ uniform vec3 box = vec3(19.0, 12.0, 19.0);
 varying vec3 at;
 
 void vertex() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec3 ahead = -INV_VIEW_MATRIX[2].xyz;
 	vec3 mid = eye + vec3(ahead.x, ahead.y * 0.6, ahead.z) * box.x * 0.40;
 	float luck = UV2.x;
@@ -28,6 +28,6 @@ void vertex() {
 
 void fragment() {
 	vec3 col = sky_up * 0.95 + sun_light * 0.20 + from_fire(at, normalize(fire_at - at));
-	ALBEDO = through_air(min(col, vec3(0.80)), at, CAMERA_POSITION_WORLD);
+	ALBEDO = through_air(min(col, vec3(0.80)), at, (CAMERA_POSITION_WORLD - land_at));
 	ALPHA = 0.30;
 }

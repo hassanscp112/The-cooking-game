@@ -13,7 +13,7 @@ float grain(vec2 p) {
 }
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
@@ -32,7 +32,7 @@ void fragment() {
 	float thick = smoothstep(-0.25, 0.45, grain(vec2(lean * 1.30 + t * 1.5, 0.63)) + 0.35 * grain(vec2(lean * 4.3 + t * 2.0, 0.11)) + (much - 0.45) * 0.9);
 	float thread = 0.80 + 0.20 * grain(vec2(lean * 26.0 + t * 4.0, y * 1.3 + TIME * 0.05)) + 0.14 * grain(vec2(lean * 70.0, y * 2.1 + TIME * 0.09));
 	float rain = thick * thread * rim * smoothstep(belly + 0.03, belly - 0.02, y) * mix(0.62, 0.92, y / belly) * smoothstep(0.0, 0.2, much);
-	vec3 way = normalize(at - CAMERA_POSITION_WORLD);
+	vec3 way = normalize(at - (CAMERA_POSITION_WORLD - land_at));
 	float across = max(dot(-way.xz, sun_to.xz), 0.0);          // the sun stands at the other side: the wall of rain is lit from here
 	float day = dot(sky_up, vec3(0.3, 0.4, 0.3));
 	vec3 slate = vec3(0.330, 0.370, 0.420) * day;            // blue grey, the one cold colour over all the gold

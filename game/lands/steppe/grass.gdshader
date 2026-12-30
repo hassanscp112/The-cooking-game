@@ -36,7 +36,7 @@ float high(vec2 p) {
 }
 
 void vertex() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (CAMERA_POSITION_WORLD - land_at);
 	vec2 ahead = normalize(-INV_VIEW_MATRIX[2].xz + vec2(1e-4, 0.0));
 	vec2 mid = eye.xz + ahead * box * 0.32;
 	vec2 foot = VERTEX.xz * box;
@@ -90,7 +90,7 @@ void vertex() {
 	at.xz += across * (COLOR.g - 0.5) * 0.7 * up * tall;
 	at.xz += to * up * tall * 0.62 * smoothstep(9.0, 1.5, far);      // near our feet it leans away from the eye, or we would look down on an edge
 	at.y += up * tall * (1.0 - 0.34 * w * up);
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 	if (size < 0.04) {
 		VERTEX = vec3(0.0, -900.0, 0.0);
 	}
@@ -111,6 +111,6 @@ void fragment() {
 	if (c.a < 0.40) {
 		discard;
 	}
-	ALBEDO = through_air(mix(c.rgb, vec3(0.42), plain) * mine * lit, at, CAMERA_POSITION_WORLD);
+	ALBEDO = through_air(mix(c.rgb, vec3(0.42), plain) * mine * lit, at, (CAMERA_POSITION_WORLD - land_at));
 	ALPHA = 1.0;
 }
