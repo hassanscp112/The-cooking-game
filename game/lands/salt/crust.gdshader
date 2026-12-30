@@ -195,6 +195,9 @@ void fragment() {
 
 	// ------------------------------------------------ the water on it
 	float depth = (m.r - 1.0 + wet) * SPREADS - high * HIGH - at.y - max(m.g - 0.2, 0.0) * 0.2;
+	if (at.y < -0.04 && max(abs(at.x), abs(at.z)) > 256.0) {      // on the big map the ground may fall away beyond the flat: that is a slope, not a sea
+		depth = -1.0;
+	}
 	float damp = smoothstep(-0.028, 0.0, depth);
 	float water = max(smoothstep(0.0, 0.0025 + far * 0.00004, depth), brine);
 	col *= mix(vec3(1.0), vec3(0.80, 0.83, 0.85), damp);

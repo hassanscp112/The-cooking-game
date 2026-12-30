@@ -83,7 +83,8 @@ bool not_mine(vec2 xz) {
 	vec2 stir = vec2(textureLod(drifting, p * 0.083, 0.0).r + 0.5 * textureLod(drifting, p * 0.61, 0.0).r, textureLod(drifting, p * 0.083 + 0.37, 0.0).r + 0.5 * textureLod(drifting, p * 0.61 + 0.37, 0.0).r) - 0.75;
 	stir += (vec2(fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453), fract(sin(dot(p, vec2(39.346, 11.135))) * 24634.6345)) - 0.5) * 0.35;
 	vec2 q = (p + stir * 2.6 * owners_at.z / 512.0) * (owners_at.w / owners_at.z) + 0.5;
-	return abs(textureLod(owners, q, 0.0).r * 255.0 - owner) > 0.5;
+	ivec2 size = textureSize(owners, 0);                         // dot by dot, not `textureLod`: this renderer gives a picture one filter, and `ways` asks for the soft one
+	return abs(texelFetch(owners, clamp(ivec2(floor(q * vec2(size))), ivec2(0), size - 1), 0).r * 255.0 - owner) > 0.5;
 }
 
 /// what lies here, with the big map's roads in it

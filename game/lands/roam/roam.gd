@@ -10,6 +10,7 @@ const TALL := 1.64
 const SADDLE := 2.32                                         # your eyes over the ground up there
 const HOURS := 36.0                                          # real minutes a whole day takes
 
+var _whole := _join()                                    # before anything asks for the ground between the lands
 var view := PixelView.new()
 var world := Node3D.new()
 var cam := Camera3D.new()
@@ -33,6 +34,19 @@ var _dot: Control
 var _hint := Label.new()
 var _wait: ColorRect
 var _bird := 0.0
+
+
+## the packed game carries the ground between the lands in a second file beside it (tests/pack_world.gd)
+static func _join() -> bool:
+	if OS.has_feature("editor") and FileAccess.file_exists("res://assets/lands/world/country.json"):
+		return true
+	for at: String in [OS.get_executable_path().get_base_dir(), "."]:
+		if FileAccess.file_exists(at.path_join("World.pck")) and ProjectSettings.load_resource_pack(at.path_join("World.pck")):
+			return true
+	if not FileAccess.file_exists("res://assets/lands/world/country.json"):
+		OS.alert("World.pck is missing. Unpack both zip files into the same folder.", "The big test map")
+		OS.kill(OS.get_process_id())
+	return true
 
 
 func _ready() -> void:

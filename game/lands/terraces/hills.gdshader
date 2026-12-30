@@ -39,6 +39,7 @@ void fragment() {
 	face.y = sqrt(max(1.0 - dot(face, face), 0.0025));
 	face = normalize(face);
 	vec4 m = with_way(texture(lies, lying(at.xz, uv)), at.xz);
+	m.a *= mix(1.0, smoothstep(110.0, 280.0, far), folds);      // on the big map one can ride up to the slopes that were painted to be seen from far away
 	float stone = smoothstep(steep.x, steep.y, face.y);
 	float along = max(dot(-look, face), 0.05);
 	vec3 a = stuff(which[0], at.xz, far, along) * tint[0];

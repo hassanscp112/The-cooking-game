@@ -172,4 +172,8 @@ the kitchen too, so stay under that, and give every tree three finenesses: an of
   - What a script hands to a paint at the start is written down once by `tests/world_dress.tscn` (`assets/lands/world/dress.txt`): run it for a land whose script changed.
   - Rivers, walls and falls beyond the square are cut to where the land still owns the ground (`world.py clips`).
 - `Solids` (lands/roam/solids.gd) makes trees, rocks, houses and bridges solid out of the drawn shapes, by the names of the crowds.
+- **Before building**: the desert with `ALL_ROUND=1 python3 desert.py` (its great wall is thrown away at the back otherwise, and here one walks round it).
+- **Give it away**: `tools/art/lands/pack.py` (rounds heights and places so they pack smaller), import, `godot --headless --export-debug "Windows map" build/map/TestMap.exe`, `godot --headless -s tests/pack_world.gd` (the squares, as World.pck beside the exe; two packs because one zip grew over 500 MB).
+- **Does the horse get through**: `roam.tscn -- OUT "follow N"` rides road N to its end and says where it got stuck and how long the frames took.
+- Trap: the renderer has one filter per picture. A picture read softly in one place and dot by dot in another needs `texelFetch` for the second, or every border has a gap a metre wide that nobody draws.
 - Not in it: the camp and the village (their light is another one, look/night.gd, and they stand at their own heights), water in border squares, sounds of the lands.

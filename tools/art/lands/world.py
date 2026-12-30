@@ -321,6 +321,12 @@ def plan():
     way = Way(them, h)
     h = way.carve(h, p)
     own = whose(p)
+    if 'green' in lands:                                        # north of the valley no rock stands before its ground any more, and a step of 150 m on a net of 4 m is a row of spikes: it leans back
+        l = lands['green']
+        steep = ndimage.gaussian_filter(ndimage.binary_dilation(np.hypot(*np.gradient(h, 4.)) > 1.8, iterations=5).astype(float), 3)
+        steep *= np.clip((l.middle[1] - NEAR / 2 - 70 - p[..., 1]) / 60, 0, 1) * (np.abs(p[..., 0] - l.middle[0]) < 700) * (p[..., 1] > l.middle[1] - 900)
+        steep *= np.clip((way.off(p.reshape(-1, 2))[0].reshape(h.shape) - 14) / 30, 0, 1)
+        h += (ndimage.gaussian_filter(h, 7) - h) * np.clip(steep, 0, 1)
     np.savez(f, h=h.astype(np.float32), own=own.astype(np.uint8), roads=np.concatenate([np.column_stack([q, np.full(len(q), i)]) for i, q in enumerate(them)]), y=way.y)
     calm = h if 'rainforest' not in lands else np.where(own == lands['rainforest'].k, ndimage.gaussian_filter(h, 14), h)      # its brooks lie across each other on the map
     gz, gx = np.gradient(calm, 4.)
@@ -676,7 +682,7 @@ def clips():
     """a finished land's rivers, walls and falls go on far beyond its square, over ground that is somebody else's here. What of them still has a place goes into parts_LAND.glb"""
     z = np.load(CACHE + 'plan.npz')
     h, own = z['h'].astype(float), z['own']
-    round_, across = ndimage.maximum_filter(h, 25), ndimage.maximum_filter(h, (3, 25))      # green's walls run north and south: only what lies straight behind them counts
+    across = ndimage.maximum_filter(h, (3, 25))      # the green valley's walls run north and south: this is what lies straight behind them
     told = {}
     for l in lands.values():
         if l.name in OPEN:
@@ -726,13 +732,16 @@ def clips():
                 bad |= (over < .05) | (over > 9)
             keep = ~(bad & (np.abs(mid[:, [0, 2]]).max(1) > NEAR / 2 + 1))
             low = {}
-            if n['name'].startswith('wall'):                       # it stands no higher than the land behind it: where that sinks to a neighbour, the rock does
+            if n['name'].startswith('wall') and l.name == 'green':      # it stands no higher than the land straight behind it: where that sinks to a neighbour, the rock does
                 a_ = v[:, [0, 2]] + l.middle
-                cap = at(across if l.name == 'green' else round_, a_, wide=WORLD) + 4 - l.high
-                if l.name == 'green':                              # and it runs down into the ground where the valley ends
-                    inside = ndimage.distance_transform_edt(own == l.k) * WORLD / (M - 1)
-                    cap = np.where(v[:, 2] < 0, cap, np.minimum(cap, at(h, a_, wide=WORLD) - l.high - 6 + np.maximum(at(inside, a_, wide=WORLD) - 24, 0) * 1.1))     # only its south end: at the other the hill goes on behind it
+                cap = at(across, a_, wide=WORLD) + 4 - l.high
+                # and at the south end it runs down into the ground where its land ends. At the other end the hill goes on behind it
+                inside = at(ndimage.distance_transform_edt(own == l.k) * WORLD / (M - 1), a_, wide=WORLD)
+                cap = np.where(v[:, 2] < 0, cap, np.minimum(cap, at(h, a_, wide=WORLD) - l.high - 6 + np.maximum(inside - 24, 0) * 1.1))
                 low = {'POSITION': np.where((np.abs(v[:, [0, 2]]).max(1) > NEAR / 2 + 2)[:, None] & (v[:, 1] > cap)[:, None], np.stack([v[:, 0], cap, v[:, 2]], 1), v).astype(np.float32)}
+            if n['name'].startswith('row'):                        # hedges and rows go up and down with the new ground
+                a_ = v[:, [0, 2]]
+                low = {'POSITION': np.column_stack([v[:, 0], v[:, 1] + np.where(np.abs(a_).max(1) > NEAR / 2, at(h, a_ + l.middle, wide=WORLD) - l.high - at(l.far, a_, wide=FAR), 0), v[:, 2]]).astype(np.float32)}
             if keep.all() and not low:
                 continue
             if keep.sum() < 3:
@@ -746,8 +755,9 @@ def clips():
         told[l.name] = gone
         f = os.path.join(GAME, 'world', 'parts_%s.glb' % l.name)
         if not nodes:
-            if os.path.exists(f):
-                os.remove(f)
+            for e in (f, f + '.import'):                       # with the second one still there the game goes on using what it took from the first
+                if os.path.exists(e):
+                    os.remove(e)
             continue
         while len(blob) % 4:
             blob.append(0)
