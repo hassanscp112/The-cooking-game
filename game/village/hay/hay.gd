@@ -110,7 +110,7 @@ func _stalks() -> void:
 	a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-0.004, -0.06, 0), Vector3(0.004, 0.0, 0.012), Vector3(0.0, 0.07, 0), Vector3(0.0, 0.07, 0), Vector3(0.004, 0.0, 0.012), Vector3(-0.004, -0.06, 0)])
 	a[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK, Vector3.FORWARD, Vector3.FORWARD, Vector3.FORWARD])
 	a[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0.1, 0.1), Vector2(0.12, 0.12), Vector2(0.1, 0.15), Vector2(0.1, 0.15), Vector2(0.12, 0.12), Vector2(0.1, 0.1)])
-	a[Mesh.ARRAY_TEX_UV2] = PackedVector2Array([Vector2(24, 0), Vector2(24, 0), Vector2(24, 0), Vector2(24, 0), Vector2(24, 0), Vector2(24, 0)])      # the tile of hay, TILES in shapes.py
+	a[Mesh.ARRAY_TEX_UV2] = PackedVector2Array([Vector2(25, 0), Vector2(25, 0), Vector2(25, 0), Vector2(25, 0), Vector2(25, 0), Vector2(25, 0)])      # the tile of hay, TILES in shapes.py
 	a[Mesh.ARRAY_COLOR] = PackedColorArray([Color(1, 0.01, 0), Color(1, 0.01, 0), Color(1, 0.01, 0), Color(1, 0.01, 0), Color(1, 0.01, 0), Color(1, 0.01, 0)])
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	_chaff.name = "Chaff"
