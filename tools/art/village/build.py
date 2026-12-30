@@ -34,7 +34,7 @@ thin.LIGHT, thin.PHOTO = .04, .06                              # from further aw
 mat = g.material('Land')
 WEAR = dict(grass=('earth', 'moss'), earth=('moss',), plaster=('field', 'moss'), straw=('straw', 'moss'), field=('field', 'moss'), stone=('stone', 'moss'), cobble=('cobble', 'moss'), wood=('wood', 'moss'), beam=('beam', 'moss'),
             pale=('pale', 'moss'), bark=('bark', 'moss'))         # what looks through where the corner colours say so
-wearing = lambda stuff: wears(stuff, *WEAR.get(stuff.partition(':')[0], ()))
+wearing = lambda stuff: wears(*stuff.split('>')) if '>' in stuff else wears(stuff, *WEAR.get(stuff.partition(':')[0], ()))      # 'earth>hay>moss': these three, and the corners say how much of each
 leaves, leafage, blades = [], [], []                                       # what grows, in the world's frame: cards with plants.png, and blades of grass
 smoke, flaps, plain = [], {}, {}
 bars = []
