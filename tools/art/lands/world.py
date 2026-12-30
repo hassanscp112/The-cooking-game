@@ -676,6 +676,7 @@ def clips():
     """a finished land's rivers, walls and falls go on far beyond its square, over ground that is somebody else's here. What of them still has a place goes into parts_LAND.glb"""
     z = np.load(CACHE + 'plan.npz')
     h, own = z['h'].astype(float), z['own']
+    round_, across = ndimage.maximum_filter(h, 25), ndimage.maximum_filter(h, (3, 25))      # green's walls run north and south: only what lies straight behind them counts
     told = {}
     for l in lands.values():
         if l.name in OPEN:
@@ -724,13 +725,21 @@ def clips():
                 over = mid[:, 1] + l.high - at(h, q, wide=WORLD)
                 bad |= (over < .05) | (over > 9)
             keep = ~(bad & (np.abs(mid[:, [0, 2]]).max(1) > NEAR / 2 + 1))
-            if keep.all():
+            low = {}
+            if n['name'].startswith('wall'):                       # it stands no higher than the land behind it: where that sinks to a neighbour, the rock does
+                a_ = v[:, [0, 2]] + l.middle
+                cap = at(across if l.name == 'green' else round_, a_, wide=WORLD) + 4 - l.high
+                if l.name == 'green':                              # and it runs down into the ground where the valley ends
+                    inside = ndimage.distance_transform_edt(own == l.k) * WORLD / (M - 1)
+                    cap = np.where(v[:, 2] < 0, cap, np.minimum(cap, at(h, a_, wide=WORLD) - l.high - 6 + np.maximum(at(inside, a_, wide=WORLD) - 24, 0) * 1.1))     # only its south end: at the other the hill goes on behind it
+                low = {'POSITION': np.where((np.abs(v[:, [0, 2]]).max(1) > NEAR / 2 + 2)[:, None] & (v[:, 1] > cap)[:, None], np.stack([v[:, 0], cap, v[:, 2]], 1), v).astype(np.float32)}
+            if keep.all() and not low:
                 continue
             if keep.sum() < 3:
                 gone.append(n['name'])
                 continue
             u, back = np.unique(t[keep], return_inverse=True)
-            e = {k: put(read_(i_)[0][u], read_(i_)[1], 34962) for k, i_ in p['attributes'].items()}
+            e = {k: put(low.get(k, read_(i_)[0])[u], read_(i_)[1], 34962) for k, i_ in p['attributes'].items()}
             meshes.append(dict(name=n['name'], primitives=[dict(attributes=e, indices=put(back.reshape(-1).astype(np.uint32), dict(componentType=5125, type='SCALAR'), 34963), material=p['material'])]))
             nodes.append(dict({k: x for k, x in n.items() if k != 'mesh'}, mesh=len(meshes) - 1))
             print(l.name, n['name'], int(keep.sum()), 'of', len(t))

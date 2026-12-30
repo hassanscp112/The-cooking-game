@@ -537,6 +537,43 @@ func _test(a: PackedStringArray) -> void:
 					most = maxf(most, (Time.get_ticks_usec() - t) / 1000.0)
 				_keys.clear()
 				print("ROAM %s for %s s: from %s to %s, %.1f m, solid %d, %s, longest frame %.0f ms" % [w[1], w[2], from.snapped(Vector3.ONE * 0.1), feet.snapped(Vector3.ONE * 0.1), from.distance_to(feet), solids._up.size(), "riding" if riding else "on foot", most])
+			"follow":                                        # follow N [FROM]: rides along the whole road and says where it does not get on
+				RenderingServer.render_loop_enabled = false
+				var r: Array = realm.told.roads[int(w[1])]
+				var i := int(float(w[2]) / 8.0) if w.size() > 2 else 0
+				go_to(Vector3(r[i][0], 0, r[i][1]), 0.0)
+				_keys = {"W": true}
+				var stuck := []
+				var since := 0
+				var times := []
+				while i < r.size() - 1:
+					var to := Vector3(r[i + 1][0] - feet.x, 0, r[i + 1][1] - feet.z)
+					horse.yaw = Horse.yaw_to(to)
+					yaw = horse.yaw
+					_keys.erase("Shift") if to.length() < 3.0 else _keys.set("Shift", true)
+					var t := Time.get_ticks_usec()
+					_process(1.0 / 20.0)
+					horse._process(1.0 / 20.0)
+					await get_tree().physics_frame
+					times.append((Time.get_ticks_usec() - t) / 1000.0)
+					since += 1
+					if to.length() < 4.0:
+						i += 1
+						since = 0
+					elif since > 90:
+						var what := ""
+						body.global_position = feet
+						var hit := body.move_and_collide(to.normalized() * 2.0, true)
+						if hit:
+							what = "solid at %s" % hit.get_position().snapped(Vector3.ONE * 0.1)
+						stuck.append("%s %s, ground from %.1f to %.1f %s" % [i * 8, feet.snapped(Vector3.ONE * 0.1), feet.y, realm.floor_at(r[i + 1][0], r[i + 1][1]), what])
+						i += 2
+						go_to(Vector3(r[mini(i, r.size() - 1)][0], 0, r[mini(i, r.size() - 1)][1]), 0.0)
+						since = 0
+				_keys.clear()
+				times.sort()
+				print("ROAM road %s, %d m, stuck %d times: %s; frames: middle %.1f ms, longest %.1f ms" % [w[1], r.size() * 8, stuck.size(), stuck, times[times.size() / 2], times[-1]])
+				RenderingServer.render_loop_enabled = true
 			"shot":
 				_dot.queue_redraw()
 				for i in 6:
