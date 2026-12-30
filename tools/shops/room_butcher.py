@@ -40,6 +40,9 @@ def build():
     behind(b, r)
     over(b)
     front(b, r)
+    s = Bag(3)                                                # the last one does not hang: the tail of the mouse, it slips into the wall
+    s.tube([(.02, .016, 0), (-.03, .010, .006), (-.075, .007, .030), (-.105, .007, .018), (-.135, .008, -.012)], [.0075, .0068, .0055, .004, .0022], 5, 'leather')
+    swing(b, s, (w - .035, 0, .775))
     for x, y, z, s, p in ((.35, 2.30, .05, 1.3, 1.7), (-2.6, 2.35, .10, 1.3, 1.7), (2.3, 2.75, 2.1, 1.3, 1.6), (-3.0, 2.80, 2.3, 1.2, 1.4), (2.5, 2.05, -3.2, 1.0, .75)):
         lantern(b, (x, y, z), s, (hull(x) if z > WALL else 2.42) - y - .05)
         b.lamps.append(Lamp((x, y, z), p))
@@ -55,7 +58,7 @@ def shell(b, hull):
     wall(b, (w, 0, -d), (0, 0, 1), 2 * d, h, stone, bulge=.03, seed=2, holes=[(d + WET[0], d + WET[1], .78, 1.08), (d + SLOT[0], d + SLOT[1], SLOT[2], SLOT[3])], cell=.6)
     for z, dx, hol, s in ((-d, 1, [], 1), (d, -1, b.holes(), 4)):
         wall(b, (-w * dx, 0, z), (dx, 0, 0), 2 * w, h, stone, hol, bulge=.03, seed=s, cell=.6)
-        xs = np.linspace(-w, w, 15)
+        xs = np.sin(np.linspace(-1, 1, 17) * np.pi / 2) * w      # the same corners as the hull has, else the sky looks in
         for x0, x1 in zip(xs, xs[1:]):
             q = [(x0, h, z), (x1, h, z), (x1, hull(x1 * .985) + .10, z), (x0, hull(x0 * .985) + .10, z)]
             b.quads([q], [[(p[0] * dx + w + s * .37, -p[1]) for p in q]], stone, flip=dx < 0)
@@ -202,10 +205,10 @@ def basturma(seed, long=.42):
         m = np.array([0, -long * .5, z * 1.35])
         T = np.array([[m, (*q[i], z), (*q[(i + 1) % 8], z)] for i in range(8)])
         T = T if f else T[:, ::-1]
-        s.tris(T, T[..., :2] + .3, 'copper', 1 + 0 * s.group() + Bag.count[0])
+        s.tris(T, T[..., :2] + .3, 'rust', 1 + 0 * s.group() + Bag.count[0])
     for i in range(8):
         a, c = q[i], q[(i + 1) % 8]
-        s.quads([[(*a, -.022), (*a, .022), (*c, .022), (*c, -.022)]], [[(0, 0), (.044, 0), (.044, .15), (0, .15)]], 'copper', Bag.count[0], flip=False)
+        s.quads([[(*a, -.022), (*a, .022), (*c, .022), (*c, -.022)]], [[(0, 0), (.044, 0), (.044, .15), (0, .15)]], 'rust', Bag.count[0], flip=False)
     s.tube([(-.02, -.02, 0), (0, .06, 0), (.02, -.01, 0)], .004, 3, 'rope')
     return s
 

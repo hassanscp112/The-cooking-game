@@ -92,4 +92,12 @@ for i, o in enumerate(h['openings']):                            # the leaves as
         m = m0 @ mat4(o['from'] + .01 if side == 1 else o['to'] - .01, o['low'], h['inside'][1] / 2 + h['wall'] * .62, -side * 1.75 * 1.55)
         piece('Leaf_%d_%d' % (i, k), q.of)
 g.save(out)
+if hasattr(sys.modules['house_' + name], 'own'):                 # what moves by its own script (game/village/NAME/NAME.gd) and wears the village's paint
+    g, m, lamps = Glb(), np.eye(4), []
+    g.b = bytearray()
+    mat = g.material('Land')
+    for called, q in sys.modules['house_' + name].own().items():
+        over = sky.Sky(np.concatenate([np.concatenate(s.v) for s in q.of.values() if s.v]))
+        piece(called, q.of)
+    g.save(os.path.join(HERE, '..', '..', '..', 'game', 'village', name, 'own.glb'))
 json.dump(dict(at=[h['at'][0], h['high'], h['at'][1]], turn=h['turn'], name=name, inside=h['inside']), open(out + '.json', 'w'))

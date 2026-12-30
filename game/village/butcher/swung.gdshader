@@ -11,6 +11,7 @@ uniform vec3 ember_light = vec3(4.2, 1.75, 0.62);
 const int MOST = 48;
 uniform vec3 hooks[MOST];                  // where they hang
 uniform vec3 leans[MOST];                  // how far each hangs out of the straight now: sideways, to the front, turned
+uniform int tail = -1;                     // the last one lies on the floor and slips into the wall: here the first number is how far
 varying vec3 at;
 varying flat float wears;
 varying vec3 light;
@@ -22,6 +23,10 @@ void vertex() {
 	vec3 p = VERTEX - h;
 	float c = cos(l.z), s = sin(l.z);
 	p = vec3(c * p.x + s * p.z, p.y, c * p.z - s * p.x);
+	if (k == tail) {
+		p.x += l.x;
+		l.xy = vec2(0.0);
+	}
 	c = cos(l.x); s = sin(l.x);
 	p = vec3(c * p.x - s * p.y, c * p.y + s * p.x, p.z);
 	c = cos(l.y); s = sin(l.y);

@@ -147,6 +147,33 @@ def leaf(p, o, wide, high, side):
     craft.leaf(p, wide, high, RED, side, .16, 3, .07)
 
 
+def own():
+    """what moves on the outside: the one sheep that has found the safest place in the village, on the butcher's roof. Its head is down in the grass or turned into its wool,
+    it is black like coal and has no face. one.py writes it to game/village/butcher/own.glb. Zero between its feet, it looks along +z"""
+    b, q = Pile(), Pile()
+    g = np.random.default_rng(4)
+    m, n = 9, 11
+    t, a = np.linspace(0, np.pi, m), np.linspace(0, 2 * np.pi, n + 1)
+    lump = 1 + .055 * g.normal(size=(m, n))
+    lump = np.concatenate([lump, lump[:, :1]], 1)
+    R = np.sin(t)[:, None] ** .62 * lump
+    P = np.stack([.29 * R * np.cos(a), .66 + .30 * R * np.sin(a) + .03 * np.cos(t)[:, None] ** 2, -.47 * np.cos(t)[:, None] * (1 + .03 * g.normal(size=(m, n + 1)))], -1)
+    P[:, -1] = P[:, 0]
+    c = np.clip(.80 + .22 * (P[..., 1:2] - .6) / .27, .45, 1) * [1, 0, 0, 0]
+    i, k = np.meshgrid(np.arange(m - 1), np.arange(n), indexing='ij')
+    e, w = (i * (n + 1) + k).ravel(), n + 1
+    uv = np.stack(np.broadcast_arrays(a / 2 / np.pi, t[:, None] * .25), -1).reshape(-1, 2)
+    b['fleece'].mesh(P.reshape(-1, 3), np.concatenate([np.stack([e, e + 1, e + w + 1], 1), np.stack([e, e + w + 1, e + w], 1)]), uv, c.reshape(-1, 4))
+    for x, z, bow in ((-.12, .30, .03), (.13, .33, -.02), (-.13, -.31, -.03), (.12, -.29, .02)):
+        tube(b['iron'], [up3(x, .52, z), up3(x * 1.02, .26, z + bow), up3(x, .03, z), up3(x, 0, z + .03)], [.050, .034, .028, .036], 6, 2., plain)
+    # the neck and the head, hung from where the neck begins (zero there)
+    tube(q['fleece'], [up3(0, .03, -.10), up3(0, -.05, .06), up3(0, -.16, .15)], [.15, .125, .085], 8, 2., plain)
+    tube(q['iron'], [up3(0, -.13, .13), up3(0, -.22, .185), up3(0, -.36, .235), up3(0, -.43, .25), up3(0, -.45, .25)], [.070, .078, .058, .046, .02], 7, 2., plain)
+    for sg in (-1, 1):
+        tube(q['iron'], [up3(sg * .06, -.17, .15), up3(sg * .13, -.185, .13), up3(sg * .19, -.215, .13)], [.022, .032, .008], 5, 2., plain)
+    return dict(Sheep=b, Head=q)
+
+
 def outside(h):
     p, (w, d) = Pile(), np.array(h['inside']) / 2 + h['wall']
     door, hatch = (next(o for o in h['openings'] if o['kind'] == k) for k in ('door', 'hatch'))
