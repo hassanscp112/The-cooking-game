@@ -24,6 +24,7 @@ var _says := ""
 var _no := ""
 var _point: Item                 # right on this thing on the tray you pressed
 var _want: Item
+var _fetch: Trug                 # nothing is to be paid, only this basket stands there
 var _way := {}                   # hand -> [thing, where it goes]
 var _hand_pays := 0
 var _hand_basket := 0
@@ -74,7 +75,24 @@ func fits_place(_held: Item, hit: Dictionary) -> bool:
 	_g = _m.gather()
 	_mine = _s.carries(c)
 	_sold = false
-	return (not _mine.is_empty() or _s.left() > 0) and c.place.distance_to(_s.before()) < far()
+	_fetch = null
+	if _mine.is_empty() and _s.left() == 0:                  # all is paid. A friend's basket that still stands there one can take
+		_fetch = _aims_at(hit) as Trug if _g and _g.trug_of(c.peer) == null and _free() >= 0 else null
+		return _fetch != null
+	return c.place.distance_to(_s.before()) < far()
+
+
+## what on the tray you look right at
+func _aims_at(hit: Dictionary) -> Item:
+	var on: Variant = hit.get("collider")
+	if on is Item and (not on.shelved or on is Trug) and _s.over_tray(on.global_position) and f._near(on.global_position):
+		return on
+	var t := _s.basket()
+	if t and f._near(t.global_position):                     # one looks through its handle, that has no body
+		var b := t.global_transform
+		if off(b * Vector3(0, 0.12, 0), b * Vector3(0, Trug.HANDLE, 0)) < 0.09:
+			return t
+	return null
 
 
 # ------------------------------------------------------------ what the ring says
@@ -88,12 +106,14 @@ func _on_now() -> bool:
 
 
 func word() -> String:
-	return _says if _on_now() else "Buy for %d coins" % (Stall.worth(_all()) - _s.inside)
+	return _says if _on_now() else "Take the basket" if is_instance_valid(_fetch) else "Buy for %d coins" % (Stall.worth(_all()) - _s.inside)
 
 
 func why_not() -> String:
 	if _on_now():
 		return _no
+	if is_instance_valid(_fetch):
+		return ""
 	if _s.payer not in [0, f.cook.kitchen.me()]:
 		return "One moment"
 	if _jar() == null and _free() < 0:
@@ -146,15 +166,12 @@ func begin(_it: Item, _at: Vector3) -> void:
 	_cut = ""
 	_way = {}
 	f._bare = true
-	var on: Variant = f._hit.get("collider")
-	_point = on if on is Item and (not on.shelved or on is Trug) and _s.over_tray(on.global_position) and f._near(on.global_position) else null
-	if _point == null and _s.basket():                       # one looks through its handle, that has no body
-		var b := _s.basket().global_transform
-		if off(b * Vector3(0, 0.12, 0), b * Vector3(0, Trug.HANDLE, 0)) < 0.09:
-			_point = _s.basket()
+	_point = _aims_at(f._hit)
 	if _point and f.hand().held and f.other().held == null:
 		f._lead_with(1 - f.lead)
 	_go(COME if _no == "" or _short else END)
+	if is_instance_valid(_fetch):
+		_wear(_fetch)
 
 
 func _go(to: int) -> void:
@@ -347,13 +364,18 @@ func _after() -> void:
 		_more()
 		return
 	if _basket and is_instance_valid(_basket) and _basket.worn == 0 and _g.trug_of(f.cook.peer) == null:
-		_hand_basket = 0 if f.cook.hands[0].held == null else 1
-		_g.act("wear", [_basket.id])
-		_go(WEAR)
+		_wear(_basket)
 	elif _cut and f.cook.hands[_cut_by].held == null:
 		_go(TAKE)
 	else:
 		_go(END)
+
+
+func _wear(t: Trug) -> void:
+	_basket = t
+	_hand_basket = 0 if f.cook.hands[0].held == null else 1
+	_g.act("wear", [t.id])
+	_go(WEAR)
 
 
 func _take_cut() -> void:
@@ -460,10 +482,7 @@ func end(_moved: float, seconds: float) -> void:
 	elif is_instance_valid(_point) and _step == COME:
 		if _point is Trug:
 			if _g.trug_of(f.cook.peer) == null:
-				_basket = _point
-				_hand_basket = 0 if f.cook.hands[0].held == null else 1
-				_g.act("wear", [_point.id])
-				_go(WEAR)
+				_wear(_point)
 				return
 		else:
 			_want = _point
