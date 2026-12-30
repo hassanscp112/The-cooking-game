@@ -18,7 +18,7 @@ TILES = {k: shop.TILES[k] for k in keep}
 TILES |= {
     'plaster': ('mortar_plaster-broken', None, 2., 0, .40, .84, (1.02, 1., .95)),
     'fieldstone': ('stone_wall-field', None, 2., 0, .45, .66, (1.0, 1., .97)),
-    'copper': ('iron_rust-smooth', (.30, .15, .95, .80), 1., 0, .60, 1.30, (1.16, .92, .74)),
+    'copper': ('iron_rust-smooth', (.30, .15, .95, .80), 1., 0, .60, 1.02, (1.04, .92, .80)),
     'soot': ('ground_burned', None, 1., 0, .3, .62, (1.05, .97, .9)),
     'blue': ('wood_paint-blue', None, 2., 1, .62, .72, (.92, 1., 1.02)),
     'undyed': LINEN + (.6, .72, (1.10, .94, .70)),            # as it comes from the sheep and the field: never white

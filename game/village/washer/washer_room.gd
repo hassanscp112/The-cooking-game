@@ -21,6 +21,7 @@ var _drum: Node3D
 var _lumps: Array[Node3D] = []
 var fell: Array[Vector3] = []                                # where a hood has just dropped into the water; whoever makes the sound empties it
 var _was := PackedFloat32Array()
+var t := -1.0                                                # seconds; washer.gd sets it, so that wheel and drum are on one axle
 
 
 static func info() -> Dictionary:
@@ -169,18 +170,18 @@ func _fire() -> void:
 
 func _process(_dt: float) -> void:
 	if is_visible_in_tree():
-		var t := Time.get_ticks_msec() * 0.001
-		_turn(t)
-		paint.set_shader_parameter("embers", 0.88 + 0.10 * sin(t * 7.3) * sin(t * 3.1) + 0.06 * sin(t * 13.7))
+		var s := t if t >= 0.0 else Time.get_ticks_msec() * 0.001
+		_turn(s)
+		paint.set_shader_parameter("embers", 0.88 + 0.10 * sin(s * 7.3) * sin(s * 3.1) + 0.06 * sin(s * 13.7))
 
 
 ## the drum turns, and each hood in it is carried up its side until it slips and falls back into the water
-func _turn(t: float) -> void:
-	_drum.rotation.x = t * TURNS
+func _turn(now: float) -> void:
+	_drum.rotation.x = now * TURNS
 	var one := LIFTED / TURNS + FALLS
 	for i in _lumps.size():
 		var home := _v(about.lumps[i])
-		var s := fposmod(t + i * one * 0.37 + i, one)
+		var s := fposmod(now + i * one * 0.37 + i, one)
 		var lift := LIFTED / TURNS
 		var from := -0.35
 		var a := from + minf(s, lift) * TURNS

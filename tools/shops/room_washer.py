@@ -51,7 +51,7 @@ def smooth(rows, n):
     return PchipInterpolator(t, q)(np.linspace(0, t[-1], n))
 
 
-def hood(b, m, along, out, s=1., dye='red', up=False, seed=0, cols=8, rows=11, inner='coal', trim=None, lean=0.):
+def hood(b, m, along, out, s=1., dye='red', up=False, seed=0, cols=7, rows=9, inner='coal', trim=None, lean=0.):
     """somebody's hood. m: where it hangs, along: to the right when one looks at its face, out: where the face hole looks.
     up: from a peg by its tip, else head down by its shoulders, as it dries best"""
     r = np.random.default_rng(seed)
@@ -74,7 +74,7 @@ def hood(b, m, along, out, s=1., dye='red', up=False, seed=0, cols=8, rows=11, i
     else:                                                       # two pegs hold it, between them it sags
         Y = Y + hem[:, None] * .022 * (np.cos(x * math.pi * 1.25) * .5 + .5)[None] * (1 - t[:, None])
     fold = hem[:, None] * .028 * np.sin(x * k1 + k2)[None]
-    T = q[:, 2:3] * (1 - x[None] ** 2) ** .75 + .004
+    T = q[:, 2:3] * (1 - x[None] ** 2) ** .75 + .004 * (1 - x[None] ** 8)      # at the seams front and back are one
     Z = lambda sg: sg * T + fold + lean * Y
     U = np.stack([X * s, Y * s], -1) + r.random(2) * 2
     # the hole for the face: the net of the front is drawn to its edge and the middle left out
@@ -126,10 +126,9 @@ def cloth(b, m, along, out, w, h, tile, seed=0, cols=9, rows=8, second=None):
     U = np.stack([x * w / 2, y], -1) + r.random(2) * 2
     g, g2 = b.group(), b.group()
     flip = np.cross(f, -UP) @ o > 0
-    b.grid(P, U, tile, g, flip=not flip), b.grid(P - o * .006, U, tile, g2, flip=flip)
-    if second:                                                  # a stripe woven in near its edge
-        i = slice(rows - 3, rows - 1)
-        b.grid(P[i] + o * .004, U[i], second, 0, flip=not flip), b.grid(P[i] - o * .010, U[i], second, 0, flip=flip)
+    cut = [(0, rows, tile)] if not second else [(0, rows - 2, tile), (rows - 3, rows - 1, second), (rows - 2, rows, tile)]      # a stripe woven in near its edge
+    for i, j, what in cut:
+        b.grid(P[i:j], U[i:j], what, g, flip=not flip), b.grid(P[i:j] - o * .006, U[i:j], what, g2, flip=flip)
 
 
 def mitten(b, m, along, out, s, tile):
@@ -227,6 +226,7 @@ class Wash(Bag):
 
 
 def shell(b, r):
+    b.quads([[v3(-W - .06, -.075, D + .06), v3(W + .06, -.075, D + .06), v3(W + .06, -.075, -D - .06), v3(-W - .06, -.075, -D - .06)]], [[(0, 0), (8.9, 0), (8.9, 6.9), (0, 6.9)]], 'mud')      # what one sees between the stones
     flip = lambda q: (W - q[1], W - q[0], q[2], q[3])
     back = lambda q: (W + q[0], W + q[1], q[2], q[3])
     end = lambda s: float(roof(s - W))
@@ -273,7 +273,6 @@ def shell(b, r):
         b.plank((x, q[2] + .01, D - .015), (x, q[3] + .02, D - .015), .11, .09, (0, 0, 1), 'dark', 2, .015, wob=.12)
     b.plank((q[0] - .18, q[3] + .07, D - .02), (q[1] + .18, q[3] + .07, D - .02), .16, .12, (0, 0, 1), 'dark', 3, .02, .012, wob=.12)
     # the floor: wet field stones, and a runnel through it that takes away what drips
-    b.quads([[(-W, -.10, D), (W, -.10, D), (W, -.10, -D), (-W, -.10, -D)]], [[(-W, D), (W, D), (W, -D), (-W, -D)]], 'mud')
     X0, X1 = -2.00, -1.76
     stones(b, -W, X0, -D, D, .78, 'flag', 3, .030, 0., .10, .014, rows=False, uneven=.006, keep=lambda m: math.hypot(m[0] - POT[0], m[1] - POT[2]) > .75)
     stones(b, X1, W, -D, D, .88, 'flag', 5, .030, 0., .10, .014, rows=False, uneven=.006)
@@ -428,7 +427,7 @@ def boiler(b, r):
     b.quads([[c + s * -.36 + f * .55 + UP * .57, c + s * .36 + f * .55 + UP * .57, c + s * .36 + f * 1.0 + UP * .57, c + s * -.36 + f * 1.0 + UP * .57]], [[(0, 0), (.7, 0), (.7, .4), (0, .4)]], 'soot', flip=False)
     b.quads([[c + s * -.36 + f * .55 + UP * .57, c + s * .36 + f * .55 + UP * .57, c + s * .36 + f * 1.0 + UP * .57, c + s * -.36 + f * 1.0 + UP * .57]], [[(0, 0), (.7, 0), (.7, .4), (0, .4)]], 'soot', flip=True)
     b.slab([tuple((c + s * a + f * g)[[0, 2]]) for a, g in ((-.42, .95), (.42, .95), (.50, 1.38), (-.46, 1.42))], -.05, .035, 'slab', bev=.02)
-    b.quads([[c + s * -.6 + f * -.6 + UP * .02, c + s * .6 + f * -.6 + UP * .02, c + s * .6 + f * 1. + UP * .02, c + s * -.6 + f * 1. + UP * .02]], [[(0, 0), (1.2, 0), (1.2, 1.6), (0, 1.6)]], 'coal', flip=True)
+    b.quads([[c + s * -.6 + f * -.6 + UP * .02, c + s * .6 + f * -.6 + UP * .02, c + s * .6 + f * 1. + UP * .02, c + s * -.6 + f * 1. + UP * .02]], [[(0, 0), (1.2, 0), (1.2, 1.6), (0, 1.6)]], 'coal')
     e = c + f * .42
     b.heap(e + UP * .02, .34, .34, .12, 'coal', 2, 12, 4, .05)
     b.mark('embers', e + UP * .13)
@@ -862,7 +861,7 @@ def main(quick):
     t0 = time.time()
     b = build()
     whole = []                                                  # (name, p, u, tiles, blend, smooth, extra)
-    longest = .60 if quick else .34
+    longest = .60 if quick else .46
 
     def add(name, bag, off=(0, 0, 0), extra=None, cut=longest):
         p, u, t, bl, s = bag.all()
@@ -908,9 +907,9 @@ def main(quick):
         v, uv, c, w, tri = corners(P[ok], U[ok], B[ok], T[ok], S[ok], L[ok])
         if name == 'room':
             small = np.isin(T[ok][:, 0], [N_(q) for q in ('rope', 'lavender')])
-            v, uv, c, w, tri = thin_(v, uv, c, w, tri, .012, small)
+            v, uv, c, w, tri = thin_(v, uv, c, w, tri, .020, small)
         elif name != 'water':
-            v, uv, c, w, tri = thin_(v, uv, c, w, tri, .004 if name == 'cloth' else .003)
+            v, uv, c, w, tri = thin_(v, uv, c, w, tri, .009 if name == 'cloth' else .005)
         n = ups(v)
         if name == 'cloth':                                     # how far below its line, and which way it swings, travel in the normal
             a = np.clip((extra[1] - v[:, 1]) / 2.5, 0, 1) * .9 * math.pi

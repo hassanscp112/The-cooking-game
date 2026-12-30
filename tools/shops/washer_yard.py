@@ -33,11 +33,11 @@ def lines(items, all_):
     # (what, where along x, size, colour, more)
     rows = [
         [(HOOD, -4.75, 1.05, 'red', 'ochre'), (HOOD, -4.05, .95, 'indigo', None), (HOOD, -3.35, 1.1, 'brown', 'red'), (SHEET, -2.05, 1.55, 'sage', 'ochre'),
-         *[(SMALL, -.95 + .40 * k, .50 + .035 * k, q, None) for k, q in enumerate(('pumpkin', 'mauve', 'blue', 'ochre'))],
-         (TOWEL, 2.78, .55, 'undyed', 'red'), (HOOD, 3.45, 1.0, 'mauve', None), (HOOD, 4.15, 1.12, 'ochre', 'brown'), (TOWEL, 4.80, .5, 'blue', 'undyed')],
+         *[(SMALL, -.95 + .40 * k, .50 + .035 * k, q, None) for k, q in enumerate(('pumpkin', 'mauve', 'indigo', 'ochre'))],
+         (TOWEL, 2.78, .55, 'undyed', 'red'), (HOOD, 3.45, 1.0, 'mauve', None), (HOOD, 4.15, 1.12, 'ochre', 'brown'), (TOWEL, 4.80, .5, 'indigo', 'undyed')],
         [(SHEET, -4.35, 1.75, 'indigo', 'undyed'), *[(MITT, -3.10 + .24 * k, 1.05, q, None) for k, q in enumerate(('red', 'brown', 'sage', 'ochre', 'indigo'))],
          (HOOD, -1.35, 2.05, 'sage', 'brown'), (HOOD, .25, 1.0, 'pumpkin', None), (HOOD, 2.95, .95, 'red', None), (SHEET, 4.25, 1.5, 'ochre', 'red')],
-        [(TOWEL, -4.75, .6, 'red', 'undyed'), (HOOD, -4.0, 1.1, 'blue', 'ochre'), (HOOD, -3.2, .9, 'sage', None), (HOOD, -2.5, 1.0, 'red', None), (SHEET, -1.15, 1.6, 'mauve', 'indigo'), (HOOD, .30, 1.1, 'brown', 'ochre'),
+        [(TOWEL, -4.75, .6, 'red', 'undyed'), (HOOD, -4.0, 1.1, 'indigo', 'ochre'), (HOOD, -3.2, .9, 'sage', None), (HOOD, -2.5, 1.0, 'red', None), (SHEET, -1.15, 1.6, 'mauve', 'indigo'), (HOOD, .30, 1.1, 'brown', 'ochre'),
          (HOOD, 2.85, 1.0, 'indigo', None), (HOOD, 3.6, 1.08, 'ochre', None), (HOOD, 4.35, .92, 'mauve', 'red')]]
     for i, ((a, c, b), row) in enumerate(zip(all_, rows)):
         a, c, b = (np.array(q) for q in (a, c, b))
@@ -64,13 +64,13 @@ def lines(items, all_):
 def by_the_door(items, sign):
     m = v3(*sign)
     q = Bag(500)
-    hood(q, m - UP * .06, (0, 0, -1), (1, 0, 0), 1.25, 'sage', seed=77, cols=8, rows=10, trim='ochre')
-    q.tube([m + v3(0, .06, -.24), m + v3(0, -.05, -.24)], .012, 4, 'rope'), q.tube([m + v3(0, .06, .06), m + v3(0, -.05, .22)], .012, 4, 'rope')
+    hood(q, m - UP * .06, (.42, 0, -.91), (.91, 0, .42), 1.25, 'sage', seed=77, cols=10, rows=11, trim='ochre')
+    q.tube([m + v3(0, .06, -.24), m + v3(.10, -.05, -.22)], .012, 4, 'rope'), q.tube([m + v3(0, .06, .06), m + v3(-.10, -.05, .22)], .012, 4, 'rope')
     items.append((q, v3(1, 0, 0), float(m[1])))
-    for k, (x, dye, s) in enumerate(((.12, 'red', .92), (.52, 'pumpkin', .72), (.92, 'indigo', 1.))):
+    for k, (x, dye, s) in enumerate(((.70, 'pumpkin', .74), (1.06, 'indigo', 1.))):
         q = Bag(510 + k)
-        p = v3(x, 1.93, 3.8 + .115)
-        hood(q, p, (1, 0, 0), (0, 0, 1), s, dye, True, 80 + k, 7, 9)
+        p = v3(x, 1.93, 3.8 + .06 + .13 * s)
+        hood(q, p, (1, 0, 0), (0, 0, 1), s, dye, True, 80 + k, 9, 9)
         items.append((q, v3(1, 0, 0), 1.93))
 
 
@@ -121,17 +121,33 @@ def main():
 def made(q, out, top):
     p, u, t, bl, s = q.all()
     p, u, bl, t, s = fine(p, u, bl, t, s, 9.)
-    # what the sky sees of it: folds, and the dark in a hood, stand in `coal`; the rest is open to it, a little less near the ground
-    l = np.zeros(p.shape[:2] + (3,))
-    l[..., 1] = .80
-    v, uv, c, w, tri = rw.corners(p, u, bl, t, s, l)
+    v, uv, c, w, tri = rw.corners(p, u, bl, t, s, np.zeros(p.shape[:2] + (3,)))
     v, uv, c, w, tri = rw.thin_(v, uv, c, w, tri, .005)
+    c = np.array(c, float)
+    c[:, :2] = folded_up(round_(v, tri)) * .5 + .5             # its real normal, because NORMAL says how it swings
     if out is None:
         n = np.zeros_like(v) + UP
     else:
         a = np.clip((top - v[:, 1]) / 2.5, 0, 1) * .9 * math.pi
         n = np.stack([np.sin(a) * out[0], np.cos(a), np.sin(a) * out[2]], 1)
     return v, n, uv, c, w, tri
+
+
+def round_(v, tri):
+    """a normal for each corner, over the seams of its picture too"""
+    f = np.cross(v[tri[:, 1]] - v[tri[:, 0]], v[tri[:, 2]] - v[tri[:, 0]])
+    _, one = np.unique(np.round(v * 1000).astype(np.int64), axis=0, return_inverse=True)
+    n = np.zeros((one.max() + 1, 3))
+    for k in range(3):
+        np.add.at(n, one.reshape(-1)[tri[:, k]], f)
+    n = n[one.reshape(-1)]
+    return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+
+
+def folded_up(n):
+    """a direction in two numbers (octahedron)"""
+    n = n / np.abs(n).sum(1, keepdims=True)
+    return np.where(n[:, 1:2] >= 0, n[:, [0, 2]], (1 - np.abs(n[:, [2, 0]])) * np.where(n[:, [0, 2]] >= 0, 1, -1))
 
 
 def put(glb, name, acc):
