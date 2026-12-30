@@ -13,6 +13,7 @@ static var _wet := PackedByteArray()
 static var _may := PackedByteArray()
 static var _near := {}                                       # squares of the land: the low walls and fences in each
 static var _rooms := []                                      # what one can walk into: from the world into each, and how far its walls are
+static var _storeys := []                                    # upper floors: [from the world into the house, how high the house stands, what its file says, what stands up there]
 
 
 static func there() -> bool:
@@ -32,6 +33,8 @@ static func info() -> Dictionary:
 			_file_bar(b)
 		for h: Dictionary in _info.houses:
 			if h.get("open", h.get("shop", false)):
+				for u: Dictionary in h.get("storeys", []):
+					_storeys.append([house(h).affine_inverse(), float(h.at[1]), u, []])
 				_furnish(h)
 				_rooms.append([house(h).affine_inverse(), Vector2(h.inside[0], h.inside[1]) * 0.5 + Vector2.ONE * 0.1])
 		for r: Array in _info.circles:
@@ -51,28 +54,82 @@ static func house(h: Dictionary) -> Transform3D:
 const TOO_HIGH := 0.7                                        # what stands higher in a shop is a counter or a shelf: nobody climbs over it
 
 
+const TREAD := 0.45                                          # so much higher than the feet a stair may be and still be under them: at a run they are a little behind
+const UPSTAIRS := 0.8                                        # metres below an upper floor: from there on feet go by what stands up there and not by what stands below
+
+
+## A house may have upper floors. Its file (tools/art/village/house_NAME.json) then says under `storeys`, in the house's frame and in metres over its ground floor:
+## {floor: how high, inside: [x0, z0, x1, z1], well: [the hole the stairs come up through], stairs: [x0, z at the foot, x1, z at the top]}.
+## The ground's table knows one height for each place, so whoever asks for these says how high the feet are
+
+## how high the stairs or the upper floor are under these feet, -INF if there are none
+static func deck(p: Vector2, feet: float) -> float:
+	for u: Array in _storeys:
+		var q: Vector3 = u[0] * Vector3(p.x, 0.0, p.y)
+		var i: Array = u[2].inside
+		if q.x < i[0] or q.x > i[2] or q.z < i[1] or q.z > i[3]:
+			continue
+		var s: Array = u[2].stairs
+		var w: Array = u[2].well
+		var hole: bool = q.x > w[0] and q.x < w[2] and q.z > w[1] and q.z < w[3]
+		if not hole and u[1] + u[2].floor <= feet + TREAD:
+			return u[1] + u[2].floor
+		if q.x > s[0] and q.x < s[2] and q.z > minf(s[1], s[3]) and q.z < maxf(s[1], s[3]):
+			var y: float = u[1] + u[2].floor * (q.z - s[1]) / (s[3] - s[1])
+			if y <= feet + TREAD:
+				return y
+	return -INF
+
+
+## the upper floor these feet are on, or nearly
+static func _upstairs(p: Vector2, feet: float) -> Array:
+	for u: Array in _storeys:
+		if feet > u[1] + u[2].floor - UPSTAIRS:
+			var q: Vector3 = u[0] * Vector3(p.x, 0.0, p.y)
+			var i: Array = u[2].inside
+			if q.x > i[0] - 0.3 and q.x < i[2] + 0.3 and q.z > i[1] - 0.3 and q.z < i[3] + 0.3:
+				return u
+	return []
+
+
 ## the counters and crates of a shop, from its own list (game/shops/<name>.json, "solid")
 static func _furnish(h: Dictionary) -> void:
 	var file := "res://shops/%s.json" % h.name
 	if not ResourceLoader.exists(file):
 		return
 	var stands := house(h)
+	var above: Array = _storeys.filter(func(u: Array) -> bool: return h.get("storeys", []).has(u[2]))
 	for s: Array in (load(file) as JSON).data.solid:
 		var m := Vector3(s[1][0], s[1][1], s[1][2])
 		var box: bool = s[0] == "box"
 		var half := Vector3(s[2][0], s[2][1], s[2][2]) if box else Vector3(s[2], s[3], s[2])
-		if m.y - half.y > 1.5:
+		var floor_ := 0.0
+		var up: Array = []
+		for u: Array in above:
+			var st: Array = u[2].stairs
+			if m.y - half.y > u[2].floor - 0.3:
+				floor_ = u[2].floor
+				up = u[3]
+			elif m.x - half.x > st[0] and m.x < st[2] and m.z > minf(st[1], st[3]) and m.z < maxf(st[1], st[3]) and m.y - half.y < 0.1:
+				floor_ = -9.0                                # stands under the stairs, where no feet get
+		if floor_ < 0.0 or m.y - half.y - floor_ > 1.5:
 			continue                                         # hangs over the heads
-		var top: float = m.y + half.y if m.y + half.y < TOO_HIGH else 50.0
+		var top: float = m.y + half.y if m.y + half.y - floor_ < TOO_HIGH else 50.0
 		if not box:
 			var c := stands * Vector3(m.x, top, m.z)
-			_file(Vector4(c.x, c.z, half.x, c.y), Rect2(c.x, c.z, 0, 0).grow(half.x + Clearing.SHOULDER + 0.1))
+			if floor_ > 0.0:
+				up.append(Vector4(c.x, c.z, half.x, c.y))
+			else:
+				_file(Vector4(c.x, c.z, half.x, c.y), Rect2(c.x, c.z, 0, 0).grow(half.x + Clearing.SHOULDER + 0.1))
 			continue
 		var r := minf(half.x, half.z)
 		var along := Basis(Vector3.UP, s[3]) * (Vector3(half.x - r, 0, 0) if half.x > half.z else Vector3(0, 0, half.z - r))
 		var a := stands * (Vector3(m.x, top - r, m.z) - along)
 		var b := stands * (Vector3(m.x, top - r, m.z) + along)
-		_file_bar({a = [a.x, a.y, a.z], b = [b.x, b.y, b.z], r = r})
+		if floor_ > 0.0:
+			up.append({a = [a.x, a.y, a.z], b = [b.x, b.y, b.z], r = r})
+		else:
+			_file_bar({a = [a.x, a.y, a.z], b = [b.x, b.y, b.z], r = r})
 
 
 static func _file(what: Variant, box: Rect2) -> void:
@@ -147,14 +204,22 @@ static func water_at(p: Vector2) -> float:
 	return float(info().level) if _deep(p) > 0.01 else -INF
 
 
-## the low walls and fences near here
-static func things(p: Vector2) -> Array:
+## the low walls and fences near here. `feet`: how high they are, upstairs other things are in the way
+static func things(p: Vector2, feet := -INF) -> Array:
 	info()
+	var up := _upstairs(p, feet)
+	if up:
+		return up[3]
 	return _near.get(Vector2i((p / Clearing.HASH).floor()), [])
 
 
 ## metres to the next place where no one may walk, minus if it is one
-static func room_at(p: Vector2) -> float:
+static func room_at(p: Vector2, feet := -INF) -> float:
+	var up := _upstairs(p, feet)
+	if up:
+		var q: Vector3 = up[0] * Vector3(p.x, 0.0, p.y)
+		var i: Array = up[2].inside
+		return minf(minf(q.x - i[0], i[2] - q.x), minf(q.z - i[1], i[3] - q.z)) - Clearing.SHOULDER
 	var c := _cells(p, info().walk)
 	var i := int(c.x)
 	var j := i + int(c.y)

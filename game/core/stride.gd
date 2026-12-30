@@ -71,7 +71,7 @@ func frame(c: Cook, way: Vector2, sprint: bool, dt: float) -> void:
 	if dt <= 0.0:
 		return
 	var k := c.kitchen
-	var speed := (SPRINT if sprint and way.y < 0.3 else AT_WORK if k.by_work(c.place, 0.45) else RUN) * Clearing.pace(c.place)      # water and logs slow you down
+	var speed := (SPRINT if sprint and way.y < 0.3 else AT_WORK if k.by_work(c.place, 0.45) else RUN) * Clearing.pace(c.place, feet)      # water and logs slow you down
 	var f := c.facing() * Vector3(way.x, 0, way.y)
 	var want := _round(c, Vector2(f.x, f.z).limit_length(1.0) * speed, dt)
 	var was := Vector3(v.x, up, v.y)
@@ -218,7 +218,7 @@ func _rise(c: Cook, dt: float) -> void:
 		standing = false
 		Sfx.play("step", Vector3(c.place.x, feet, c.place.y), 1.0, 1.15)
 	if standing:
-		if floor_y < feet - 0.14:                              # stepped off a log
+		if floor_y < feet - (0.30 if VillageLand.deck(c.place, feet) > -INF else 0.14):      # stepped off a log. Down a stair the feet are a little behind, and stay on it
 			standing = false
 			up = 0.0
 		else:
