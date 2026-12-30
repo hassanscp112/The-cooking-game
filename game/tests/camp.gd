@@ -126,3 +126,33 @@ func why_() -> void:
 		if x.get_script().resource_path.ends_with("a_travel_set_up.gd"):
 			j = x
 	print("fits ", j.fits_place(null, f._hit), " means ", j.means(f._hit), " it ", j._it, " choose ", j._choose(t), " part ", j.part(), " near ", j._near_enough(), " job ", job_(), " state ", f.state, " other ", f.other().held, " off ", Travel.off(f, t.poles.global_transform * Vector3(0, 0.2, 0), t.poles.global_transform * Vector3(0, 2.1, 0)), " hit ", f._hit.get("position"), " head ", c.head)
+
+
+# ------------------------------------------------------------ films
+
+## through your own eyes: pack, harness
+func film_pack() -> void:
+	c.place = Vector2(1.6, -3.0)
+	await see(leg_(), 0.8)
+	roll(true)
+	await secs(0.6)
+	await pack_()
+	await secs(0.3)
+	await harness_()
+	await secs(0.8)
+	roll(false)
+
+
+## the same from beside it
+func film_pack_side() -> void:
+	c.place = Vector2(1.6, -3.0)
+	await see(leg_(), 0.8)
+	_outside()
+	cam.look_at_from_position(Vector3(-4.6, 2.3, -4.6), Vector3(-0.4, 0.8, -2.2))
+	roll(true)
+	await secs(0.4)
+	await pack_()
+	cam.look_at_from_position(Vector3(6.4, 1.9, 3.4), Vector3(2.9, 0.9, 0.0))
+	await harness_()
+	await secs(0.6)
+	roll(false)

@@ -171,9 +171,10 @@ func _coil(h: Horse, there: bool, side: float) -> void:
 	(c[0] as MeshInstance3D).mesh = c[2] if not there else c[1] if side > 0.0 else c[3]
 
 
-## at which side of a horse its reins are coiled up: 1 its right. In a pair at the outer one
+## at which side of a horse its reins are coiled up: 1 its right. In a pair at the outer one, else at the left one: that is where the cooks come from when all
+## is packed, and nobody has to run round the cart
 func coil_side(n := 0) -> float:
-	return pair().traces[n].outer() if pair() and pair().couple else 1.0
+	return pair().traces[n].outer() if pair() and pair().couple else -1.0
 
 
 ## Leaves out the three loops: the only pieces that lie wholly at its right side and are longer than a hand. Or hangs them on its other side

@@ -293,7 +293,14 @@ func thing(dt: float) -> Transform3D:
 		_swing = _it.global_transform.translated_local(_it.shapes_middle()).origin.distance_to(to * _it.shapes_middle()) + 0.5 * _it.global_basis.get_rotation_quaternion().angle_to(to.basis.get_rotation_quaternion())
 		return to
 	_swing = 0.0
-	return carried(f.cook, _it) if _it is FoldTripod else f._in_hand(dt, f.hand())
+	return carried(f.cook, _it) if _it is FoldTripod else carried_low(f.cook, _it)
+
+
+## A full pot hangs low before you, however far you look down: one still sees where one goes
+static func carried_low(c: Cook, it: Item) -> Transform3D:
+	var see := c.facing()
+	var yaw := atan2(see.z.x, see.z.z) + (0.0 if it.global_basis.x.dot(see.x) >= 0.0 else PI)
+	return Transform3D(Basis(Vector3.UP, yaw), Vector3(c.place.x, c.head.y - 0.70 - Hung.BAIL, c.place.y) - see.z * 0.50)
 
 
 ## A thing as long as that goes over the shoulder, its feet low before you
