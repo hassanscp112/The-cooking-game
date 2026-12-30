@@ -23,7 +23,7 @@ func _ready() -> void:
 	var where := Vector3(about.at[0], about.at[1], about.at[2])
 	for n in village.get_children():                         # the old one goes, with what grew on it
 		var green := String(n.name).begins_with("Plants") or String(n.name).begins_with("Tufts")
-		if (String(n.name).ends_with("_" + about.name) and not (OS.has_environment("INSIDE") and String(n.name).begins_with("Inside"))) or (green and (n as MeshInstance3D).get_aabb().grow(-3.0).has_point(where)):
+		if (String(n.name).ends_with("_" + about.name) and not (OS.has_environment("INSIDE") and String(n.name).begins_with("Inside"))) or (green and (n as MeshInstance3D).get_aabb().intersects(AABB(where - Vector3(6.5, 1, 8), Vector3(13, 9, 14)))):
 			n.queue_free()
 	for n in village.find_children(about.name + "_*", "MeshInstance3D", true, false):
 		n.hide()

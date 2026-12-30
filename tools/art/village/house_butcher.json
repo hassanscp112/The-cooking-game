@@ -27,23 +27,31 @@
   {
    "side": "left",
    "kind": "water",
-   "from": -3.86,
-   "to": -3.56,
+   "from": -4.12,
+   "to": -3.82,
    "low": 0.84,
    "high": 1.14
   },
   {
    "side": "right",
    "kind": "water",
-   "from": -3.86,
-   "to": -3.56,
+   "from": -4.12,
+   "to": -3.82,
    "low": 0.78,
    "high": 1.08
+  },
+  {
+   "side": "right",
+   "kind": "light",
+   "from": -3.55,
+   "to": -2.95,
+   "low": 1.45,
+   "high": 2.15
   }
  ],
  "keeper": [
-  0.3,
-  -1.15,
+  0.35,
+  -0.62,
   0
  ],
  "stands": 0.35,
