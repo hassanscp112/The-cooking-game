@@ -441,23 +441,23 @@ def table(b, r):
 
 
 def corner(b, r):
-    """beside the door: what a beekeeper puts on. Hoods of sack with a plate of wicker before the face, on pegs. And a broom"""
-    for i, (a, y) in enumerate(((2.06, 1.66), (2.22, 1.58))):
-        M = there(a, 3.66, y)
+    """beside the door: what a beekeeper puts on. Broad straw hats with a blue veil, on pegs. And a broom"""
+    for i, (a, y) in enumerate(((2.06, 1.66), (2.24, 1.56))):
+        M = there(a, 3.585, y)
         s = Bag(40 + i)
-        s.tube([(0, .20, -.05), (0, .225, .10)], [.018, .014], 5, 'dark')
-        k = 11
-        prof = [(.17, -.52), (.165, -.42), (.14, -.24), (.135, -.10), (.125, .04), (.09, .14), (.04, .20), (.001, .215)]
-        s.lathe(prof, k, (0, 0, .07), 'sack', .05, None, (1.08, .52), lean=(.03 * (1 - 2 * i), 0))
-        for j in range(4):                                     # the plate, woven round and round
-            q0, q1 = .108 - .026 * j, .108 - .026 * (j + 1)
-            P = np.array([[(math.cos(w) * q, math.sin(w) * q * 1.1 - .10, .150 + d) for w in np.linspace(0, TAU, 13)] for q, d in ((q0, -.004 + .004 * j), ((q0 + q1) / 2, .010 + .004 * j), (max(q1, .001), .004 * j))])
-            U = np.stack(np.meshgrid(np.linspace(0, .7, 13), [0, .03, .06]), -1) + j * .1
-            s.grid(P, U, 'wicker', s.group(), flip=False)
+        R = (.235, .215)[i]
+        s.tube([(0, .02, -.12), (0, .03, .02)], [.018, .014], 5, 'dark')
+        # its crown looks into the room, the brim lies at the wall
+        s.lathe([(R * .98, .0), (R * 1.02, .020), (R * .74, .050), (R * .50, .062), (R * .47, .130), (R * .30, .172), (.001, .182)], 13, (0, 0, .012), 'straw', .025, None, axis=(0, .10, 1))
+        s.lathe([(R * .55, .058), (R * .54, .100), (R * .47, .104)], 13, (0, .003, .012), 'indigo', .01, None, axis=(0, .10, 1))
+        x = np.linspace(-1, 1, 9)                                  # the veil hangs down in folds from under it
+        G = np.array([[(q * w * R, -h, .028 + .030 * math.sin(q * 8 + i + h * 4) * f) for q in x] for h, w, f in ((R * .30, .92, .2), (R * 1.02, .80, .7), (.34, .74, 1.), (.47 - .03 * i, .84, 1.2))])
+        U = np.stack(np.meshgrid(x * R, [0, .16, .30, .44]), -1)
+        s.grid(G, U, 'indigo', s.group(), flip=False), s.grid(G, U, 'indigo', s.group(), flip=True)
         b.take(s, M)
     N = there(1.98, 3.50)                                      # the broom leans in its corner
     s = Bag(44)
-    s.tube([(0, .42, 0), (.03, 1.42, -.13)], .015, 5, 'wood')
+    s.tube([(0, .42, 0), (.03, 1.42, -.03)], .021, 6, 'wood')
     s.lathe([(.12, .0), (.11, .16), (.05, .38), (.028, .46), (.001, .46)], 9, (0, 0, .02), 'straw', .08, None, (1.2, .5))
     s.lathe([(.056, .34), (.062, .37), (.050, .40)], 9, (0, 0, .02), 'rope', .02, None, (1.2, .6))
     b.take(s, N)
