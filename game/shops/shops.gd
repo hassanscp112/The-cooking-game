@@ -98,6 +98,7 @@ func _build(plain: bool) -> void:
 		o.position = _v(l.at)
 		o.light_cull_mask = 1
 		add_child(o)
+	_tie()
 	_stop()
 
 
@@ -154,9 +155,71 @@ func _float(t: float) -> void:
 		_boats[i].rotation = Vector3(0.05 * sin(t * 1.3 + i), 0.16 * cos(x * 2.3 + i * 1.9), 0.04 * sin(t * 1.9 + i * 3.0))
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	if _boats and is_visible_in_tree():
 		_float(Time.get_ticks_msec() * 0.001)
+	if _strings and is_visible_in_tree():
+		_swing(minf(dt, 0.05))
+
+
+# ---- what hangs on strings moves a little in the draught, and swings when somebody walks past or jumps up against it. Only to look at: nothing is
+# sent, and nothing stops a cook
+const PASS := 0.75                                           # as near as this somebody's head and shoulders stir the air
+var _strings := PackedVector4Array()
+var _swings := PackedVector2Array()
+var _speeds := PackedVector2Array()
+var kitchen: Kitchen                                         # whose cooks walk about here; the market says so
+var _heads := {}                                             # who was where a moment ago
+
+
+func _tie() -> void:
+	for a: Array in about.get("hang", []):
+		_strings.append(Vector4(a[0], a[1], a[2], a[3]))
+	if not _strings:
+		return
+	_swings.resize(_strings.size())
+	_speeds.resize(_strings.size())
+	var all := _strings.duplicate()
+	all.resize(64)
+	paint.set_shader_parameter("strings", all)
+	_push()
+
+
+func _push() -> void:
+	var all := _swings.duplicate()
+	all.resize(64)
+	paint.set_shader_parameter("swings", all)
+
+
+## somebody's head at this place (in the world) moving this fast: everything near is taken along
+func stir(at: Vector3, speed: Vector3, dt: float) -> void:
+	var h := to_local(at)
+	var v := global_basis.inverse() * speed
+	for i in _strings.size():
+		var s := _strings[i]
+		if s.w <= 0.0 or h.y < s.y - s.w - 0.75:
+			continue
+		var d := Vector2(s.x + _swings[i].x - h.x, s.z + _swings[i].y - h.z)
+		var near := 1.0 - d.length() / PASS
+		if near > 0.0:
+			_speeds[i] += (Vector2(v.x, v.z) * 2.2 + d.normalized() * v.length() * 1.6) * near * dt
+
+
+func _swing(dt: float) -> void:
+	for c: Cook in kitchen.cooks.values() if kitchen else []:
+		var at := c.head
+		if _heads.has(c) and at.distance_squared_to(global_position) < 90.0:
+			stir(at, ((at - _heads[c]) / maxf(dt, 0.001)).limit_length(5.0), dt)
+		_heads[c] = at
+	var t := Time.get_ticks_msec() * 0.001
+	for i in _strings.size():
+		var long := _strings[i].w
+		if long <= 0.0:
+			continue
+		var draught := Vector2(sin(t * 0.7 + i * 1.9), cos(t * 0.53 + i * 2.7)) * 0.10
+		_speeds[i] += (draught - _swings[i] * 9.8 / long - _speeds[i] * 0.9) * dt
+		_swings[i] = (_swings[i] + _speeds[i] * dt).limit_length(long * 0.35)
+	_push()
 
 
 var hung := {}                                               # id -> the node of the station that hangs there

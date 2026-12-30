@@ -43,6 +43,7 @@ func _moves_in() -> void:
 	if v == null:
 		return
 	for shop: String in v.shops:
+		v.shops[shop].set("kitchen", kitchen)                  # what hangs there swings when a cook walks past
 		open_stall(shop, v.shops[shop], Keeper.for_shop(shop, v.shops[shop], kitchen))
 
 

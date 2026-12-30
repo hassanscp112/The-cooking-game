@@ -86,8 +86,11 @@ def make(name, quick, glb):
     k = seen(p, b)
     v, uv, c, w, tri = corners(p[k], u[k], bl[k], t[k], s[k], l[k])
     can = k.sum()
-    v, uv, c, w, tri = thin(v, uv, c, w, tri, .009, np.isin(t[k][:, 0], (WOOL, ROPE)) | np.isin(s[k], list(getattr(b, 'fine', ()))))
+    v, uv, c, w, tri = thin(v, uv, c, w, tri, getattr(b, 'off', .009), np.isin(t[k][:, 0], (WOOL, ROPE)) | np.isin(s[k], list(getattr(b, 'fine', ()))))
     n = np.zeros_like(v) + [0, 1, 0]
+    if hasattr(b, 'hang'):                                     # what hangs on strings, and leaves on their way down: in the same piece, but every corner knows which string it hangs on
+        v, uv, c, w, tri = hanging(b, p, (v, uv, c, w, tri))
+        n = np.zeros_like(v) + [0, 1, 0]
     glb.add(name, v, n, uv, tri, glb.material('room'), colours=c, uv2=w)
     if b.water is not None:                                    # it moves, so it is a piece of its own
         P, U, T, B, S = b.water.all()
@@ -107,7 +110,30 @@ def make(name, quick, glb):
     print('%-8s %6d made, %6d for the light, %6d ever seen, %6d left, %6d corners, %.0f s' % (name, raw, full, can, len(tri), len(v), time.time() - t0), flush=True)
     return dict(marks={k: [[round(float(x), 4) for x in a], round(d, 2)] for k, (a, d) in b.marks.items()}, solid=within_reach(b), show=b.show, tops=b.tops,
                 lamps=[dict(at=[float(x) for x in q.at], power=float(q.power), kind=q.kind) for q in b.lamps],
-                inside=[2 * b.w, 2 * b.d], high=b.h['high'], ridge=b.h['ridge'])
+                inside=[2 * b.w, 2 * b.d], high=b.h['high'], ridge=b.h['ridge'], **(dict(hang=[[round(float(x), 3) for x in q[:4]] for q in b.hang.from_]) if hasattr(b, 'hang') else {}))
+
+
+ONE = 64 ** 3                                                  # number k (from 1 on) of what hangs: k * ONE on top of the three tiles
+
+
+def hanging(b, room, all_):
+    """adds b.hang to the room. b.hang.from_ says for each string where it is tied, how long it is, and how many triangles are its own. Long 0: a falling leaf"""
+    parts_ = [all_]
+    P, U, T, B, S = b.hang.all()
+    L = light.shine(P, U, T, B, S, b.lamps, b.doors, 48, 2, more=room)
+    a = 0
+    for k, (x, y, z, long, many) in enumerate(b.hang.from_):
+        e = slice(a, a + many)
+        a += many
+        v, u, c, w, tri = corners(P[e], U[e], B[e], T[e], S[e], L[e])
+        if long:
+            v, u, c, w, tri = thin(v, u, c, w, tri, .005, np.isin(T[e][:, 0], (WOOL, ROPE)))
+        w = w.copy()
+        w[:, 0] += (k + 1) * ONE
+        parts_.append((v, u, c, w, tri))
+    base = np.cumsum([0] + [len(q[0]) for q in parts_])
+    print('hanging: %d things, %d triangles' % (len(b.hang.from_), sum(len(q[4]) for q in parts_[1:])))
+    return [np.concatenate([q[i] for q in parts_]) for i in range(4)] + [np.concatenate([q[4] + o for q, o in zip(parts_, base)])]
 
 
 def seen(p, b, seed=2):
