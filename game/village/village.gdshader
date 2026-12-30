@@ -23,7 +23,8 @@ void vertex() {
 
 void fragment() {
 	vec3 flat_n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
-	NORMAL = dot(flat_n, NORMAL) < 0.0 ? -flat_n : flat_n;
+	flat_n = dot(flat_n, NORMAL) < 0.0 ? -flat_n : flat_n;
+	NORMAL = wears.x < 0.5 && wears.w < 0.5 && lit > 0.5 ? normalize(NORMAL) : flat_n;      // straw is soft over its bends, everything else is cut or hewn
 	vec3 face = mat3(INV_VIEW_MATRIX) * NORMAL;
 	const vec3 GREY = vec3(0.3, 0.59, 0.11);
 	vec3 a = texture(tiles, vec3(UV, wears.x)).rgb * DYES[int(wears.w)];
