@@ -141,13 +141,13 @@ func beside(id: String, n: int) -> Array:
 
 func butcher() -> void:
 	(k.get_node("Gather")).act("wear", [0])
-	await enter("butcher", -1.3, 2.6)
+	await enter("butcher", -2.95, 5.0)
 	rolls("butcher", true)
-	await steps(spot(-0.5, 0.55), lying(s._cut), 2.0)
+	await steps(spot(-1.72, 0.95), lying(s._cut), 2.0)
 	await frames(8)
 	await press()
 	await frames(20)
-	await steps(spot(0.35, 0.45), s.table.spot_on(), 0.9)
+	await steps(spot(0.35, 0.95), s.table.spot_on(), 0.9)
 	await frames(4)
 	await press()
 	await frames(36)
