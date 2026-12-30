@@ -45,9 +45,31 @@ TILES = {
     'reed': ('reed_thatch', (0, .0, .5, .5), .5, 1, .4, .80, (1.22, 1.02, .68)),
 }
 
+
+
+def ends(src):
+    """where straw is cut off one looks at the ends of it: every spot here is another stalk of the same scan"""
+    a, g = shop.tile(src, TILES['straw']), np.random.default_rng(5)
+    c = a[g.integers(0, SIZE, (SIZE, SIZE)), np.arange(SIZE)[None] + 0 * g.integers(0, 2, (SIZE, SIZE))]
+    c = .62 * c + .38 * np.roll(c, 1, 0)                         # a stalk is a little more than one dot
+    grey = c.mean(2, keepdims=True)
+    return np.clip(c * (.74 + .42 * (grey > np.quantile(grey, .40))), 0, 1)      # bright ends, dark between them
+
+
+def hay(src):
+    import hay_tile
+    p = hay_tile.tile(os.path.join(src, 'grass_withered', 'colour.jpg'), os.path.join(src, 'reed_thatch'))
+    g = p.mean(-1, keepdims=True)
+    return np.clip((g + (p - g) * hay_tile.FULL) * hay_tile.TINT, 0, 1)
+
+
+def picture(src, name):
+    return {'ends': ends, 'hay': hay}[name](src) if name in ('ends', 'hay') else shop.tile(src, TILES[name])
+
+
 if __name__ == '__main__':
     src, out = sys.argv[1:3]
-    pile = np.concatenate([shop.tile(src, TILES[n]) for n in ORDER], 0)
+    pile = np.concatenate([picture(src, n) for n in ORDER], 0)
     Image.fromarray((pile * 255 + .5).astype('uint8')).save(out, optimize=True)
     if not os.path.exists(out + '.import'):
         with open(out + '.import', 'w') as f:
@@ -55,7 +77,7 @@ if __name__ == '__main__':
     for i, n in enumerate(ORDER):
         print('%2d %-8s mean %3d' % (i, n, pile[i * SIZE:(i + 1) * SIZE].mean() * 255))
     if len(sys.argv) > 3:
-        s = Image.new('RGB', (4 * 516, 6 * 516))
+        s = Image.new('RGB', (4 * 516, 7 * 516))
         for i in range(len(ORDER)):
             s.paste(Image.fromarray((pile[i * SIZE:(i + 1) * SIZE] * 255).astype('uint8')).resize((512, 512), 0), (i % 4 * 516, i // 4 * 516))
         s.save(sys.argv[3], quality=92)

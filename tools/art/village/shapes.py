@@ -5,7 +5,7 @@ from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
 import plan as at
 from kit import Shape, step, tube, unit
 
-TILES = ('straw', 'plaster', 'field', 'wood', 'beam', 'cobble', 'earth', 'grass', 'iron', 'copper', 'cloth', 'glow', 'bark', 'moss', 'pale', 'stone', 'green', 'blue', 'end', 'wicker', 'fleece', 'clay', 'sack', 'reed', 'hay')      # one below the other, game/village/village.gd knows them in this order
+TILES = ('straw', 'plaster', 'field', 'wood', 'beam', 'cobble', 'earth', 'grass', 'iron', 'copper', 'cloth', 'glow', 'bark', 'moss', 'pale', 'stone', 'green', 'blue', 'end', 'wicker', 'fleece', 'clay', 'sack', 'reed', 'hay', 'ends')      # one below the other, game/village/village.gd knows them in this order
 DYES = ('', 'red', 'ochre', 'blue', 'sage', 'pumpkin', 'cream', 'mauve', 'leaf', 'cabbage', 'onion', 'dark', 'char', 'brown', 'snow', 'room')      # what a thing is dyed or painted with, DYES in village.gdshader. room: a window, dark when its people sleep
 ONE = np.array([1., 0., 0., 0.])
 PLAIN = [False]                                                  # True: a house as one sees it from far away, without all the small things. The builder makes both
@@ -73,20 +73,35 @@ def sheet(s, P, to, tile=2., c=None, uv=None):
 
 class Hood:
     """a roof as a hood: a thick skin of straw, P(u, v) its outside. u: from front to back or from end to end, v: from eave over the ridge to eave.
-    under(x, z): how high its inside is there, for the walls that end below it"""
+    under(x, z): how high its inside is there, for the walls that end below it. thick: of the straw. eave: how thick it is where it is cut off, a good hand more than on the way there"""
 
-    def __init__(self, P, nu=15, nv=17, thick=.30, rough=.05, seed=1, us=None, vs=None):
+    def __init__(self, P, nu=15, nv=17, thick=.30, rough=.05, seed=1, us=None, vs=None, eave=None):
+        from scipy.interpolate import RectBivariateSpline
         u, v = np.meshgrid(np.linspace(0, 1, nu) if us is None else us, np.linspace(-1, 1, nv) if vs is None else vs, indexing='ij')
         out = np.stack(np.broadcast_arrays(*P(u, v)), 2).astype(float)
         g = np.random.default_rng(seed)
         n = unit(np.cross(np.gradient(out, axis=0), np.gradient(out, axis=1)))
-        if n[nu // 2, nv // 2][1] < 0:
-            n = -n
+        self.sign = -1. if n[nu // 2, nv // 2][1] < 0 else 1.
+        n = n * self.sign
         out = out + n * (g.random(out.shape[:2])[..., None] - .5) * 2 * rough
-        self.out, self.inn = out, out - n * thick * (1 - .35 * step(.6, 1., np.abs(v)))[..., None]
+        k = step(.6, 1., np.abs(v))
+        wide = np.linalg.norm(np.diff(out, axis=1), axis=2).sum(1)[:, None] / 2      # where it runs out into a tip there is no room for a thick edge
+        self.inn = out - n * np.minimum(thick * (1 - .35 * k), .42 * wide)[..., None]
+        self.eave = min(max(thick * 1.22, .16), .42) if eave is None else eave
+        self.out = out + n * (np.maximum(self.eave - .65 * thick, 0) * step(.45, 1., np.abs(v)) * step(.3, 1.6, wide))[..., None]
         a = self.inn.reshape(-1, 3)
         self._y, self._near = LinearNDInterpolator(a[:, [0, 2]], a[:, 1]), NearestNDInterpolator(a[:, [0, 2]], a[:, 1])
         self.n = n
+        gu, gv = np.linspace(0, 1, nu), np.linspace(-1, 1, nv)
+        self._out, self._inn = ([RectBivariateSpline(gu, gv, t[:, :, k], kx=min(3, nu - 1), ky=min(3, nv - 1)) for k in range(3)] for t in (self.out, self.inn))
+
+    def skin(self, u, v, inner=False):
+        """places on its outside (or its inside) and which way is away from it there: soft between the points it was made of"""
+        u, v = (np.clip(q, lo, 1.) for q, lo in zip(np.broadcast_arrays(np.asarray(u, float), np.asarray(v, float)), (0., -1.)))
+        f = self._inn if inner else self._out
+        p = np.stack([k.ev(u, v) for k in f], -1)
+        n = np.cross(np.stack([k.ev(u, v, dx=1) for k in f], -1), np.stack([k.ev(u, v, dy=1) for k in f], -1)) * self.sign
+        return p, unit(n)
 
     def under(self, x, z):
         q = np.stack(np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float)), -1)
@@ -104,95 +119,188 @@ class Hood:
         for a, b, o in ((self.out[0], self.inn[0], self.out[1]), (self.out[-1], self.inn[-1], self.out[-2]), (self.out[:, 0], self.inn[:, 0], self.out[:, 1]), (self.out[:, -1], self.inn[:, -1], self.out[:, -2])):
             sheet(rim, np.stack([a, b], 1), np.stack([a - o, a - o], 1), c=np.tile([.86, 0, 0, 0], (len(a), 2, 1)))
 
-    def thatch(self, p, stuff='straw', rows=4, lift=.075, rag=.05, seed=0, cap=.42, fringe=(.05, .15), per=1, inside='straw', wild=0., cap_stuff=None):
-        """straw as it is laid: in courses from the eave up, the lower edge of each one thick and ragged, a cap with a scalloped edge over the ridge, and loose ends that hang from the
-        eaves. rows: courses on each side. lift: how thick an edge is. rag: how uneven. cap: half as wide, in metres. wild: how much single bundles stick out"""
+    def thatch(self, p, stuff='straw', rows=4, lift=.075, rag=.05, seed=0, cap=.42, fringe=(.05, .15), per=1, inside='straw', wild=0., cap_stuff=None, rafters=.95, fine=.36, ropes=True):
+        """straw as it is laid, all one closed skin: courses from the eave up that swell softly over each other, a cap with a scalloped edge and two bindings over the ridge, an eave
+        that is rounded above, cut off below and full of loose ends. rows: courses on each side. lift: how much a course stands out. rag: how uneven its edge runs. cap: half as wide,
+        in metres, 0: none. fringe: how long the loose ends are. wild: how much single bundles stick out. rafters: poles under the eaves, so many metres up from the edge (99: up to
+        the ridge, for a roof one stands under). fine: metres between its corners"""
         if PLAIN[0]:
-            self.put(p[stuff])
+            self.put(p[stuff], p['ends'])
             return
-        from scipy.interpolate import RegularGridInterpolator
         g = np.random.default_rng(seed + 500)
-        nu, nv = self.out.shape[:2]
-        U = np.linspace(0, 1, (nu - 1) * per + 1)
-        grid = np.linspace(0, 1, nu), np.linspace(-1, 1, nv)
-        at_, n_ = RegularGridInterpolator(grid, self.out), RegularGridInterpolator(grid, self.n)
-        long = np.linalg.norm(np.diff(self.out, axis=1), axis=2)
+        mid = np.linalg.norm(np.diff(self.out, axis=0), axis=2).sum(0)
+        self.big = float(np.clip(mid.max() / 10.5, 1, 1.5))                # a very long roof has wider bows and fewer loose straws, so that it doesn't cost more than its house may
+        nu = max(int(np.ceil(mid.max() / fine / self.big)), 6) + 1
+        U = np.linspace(0, 1, nu)
         s = p[stuff]
-        soft = np.clip(np.minimum(U, 1 - U) / .04, .35, 1.)                # at both ends the courses lie flatter
+        soft = np.clip(np.minimum(U, 1 - U) / .05, .2, 1.)                # at both ends the courses lie flatter
+        noise = lambda many: np.interp(U, np.linspace(0, 1, many), g.random(many) * 2 - 1)
+        t = np.linspace(0, 1, 40)
+        R = p['ends']
         for sg in (-1, 1):
-            half_ = nv // 2
-            l = long[:, half_:] if sg > 0 else long[:, :nv - 1 - half_][:, ::-1]
-            c = np.concatenate([np.zeros((nu, 1)), np.cumsum(l, 1)], 1)
-            L = np.interp(U, grid[0], c[:, -1])
-            mid = c[int(nu * .3)]
-            a = np.interp(np.linspace(0, mid[-1], rows + 1), mid, np.abs(grid[1][half_:]))
-            for j in range(rows):
-                jag = rag * (g.random(len(U)) * 2 - 1) / L if j < rows - 1 else 0 * U
-                fat = lift * soft * (1 + .5 * (g.random(len(U)) - .5) + wild * np.maximum(g.normal(size=len(U)), 0))
-                lo = np.clip(a[j + 1] + jag, 0, 1)
-                P, N, C, V = [], [], [], []
-                for v, o, dark in ((np.full(len(U), a[j]), .012 + 0 * U, .74), ((a[j] + lo) / 2, fat * .62, .95), (lo, fat, 1.), (lo, .004 + 0 * U, .50)):
-                    q = np.stack([U, np.clip(v, 0, 1) * sg], 1)
-                    P.append(at_(q) + n_(q) * o[:, None]), N.append(n_(q)), C.append(np.full(len(U), dark)), V.append(v * L)
-                P, N, C = np.stack(P, 1), np.stack(N, 1), np.stack(C, 1)
-                run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P[:, 2], axis=0), axis=1))])
-                uv = np.stack([np.repeat(run[:, None], 4, 1) + .37 * j, np.stack(V, 1) + .61 * j], 2) / 2.
-                sheet(s, P, N, uv=uv, c=np.stack([C, 0 * C, 0 * C, 0 * C], 2))
-                for e, o in ((0, 1), (-1, -2)):                      # the ends of the courses
-                    q = np.stack([np.full(3, U[e]), np.array([a[j], (a[j] + lo[e]) / 2, lo[e]]) * sg], 1)
-                    E = np.stack([P[e, :3], at_(q)], 1)
-                    sheet(s, E, np.stack([P[e, :3] - P[o, :3]] * 2, 1), c=np.tile([.7, 0, 0, 0], (3, 2, 1)))
+            q = self.skin(U[:, None], t[None] * sg)[0]
+            far = np.concatenate([np.zeros((nu, 1)), np.cumsum(np.linalg.norm(np.diff(q, axis=1), axis=2), 1)], 1)      # metres down from the ridge
+            L = far[:, -1]
+            k = int(nu * .3)
+            a = np.interp(np.linspace(0, L[k], rows + 1), far[k], t)
+            P, N, C, V, W = [], [], [], [], []
+            def row(v, up, dark):
+                v = np.clip(v, 0, 1)
+                q, n = self.skin(U, v * sg)
+                P.append(q + n * np.broadcast_to(up, (nu,))[:, None]), N.append(n), C.append(np.broadcast_to(dark, (nu,))), V.append(np.array([np.interp(k, t, f) for k, f in zip(np.broadcast_to(v, (nu,)), far)]))
+            def lay():                                                # what has been collected becomes one soft piece; the next begins on the very same points
+                p_, n_, c_, v_ = np.stack(P, 1), np.stack(N, 1), np.stack(C, 1), np.stack(V, 1)
+                run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p_[:, -1], axis=0), axis=1))])
+                z = 0 * c_
+                sheet(s, p_, n_, uv=np.stack([np.repeat(run[:, None], p_.shape[1], 1) + .37 * len(W), v_ + .23 * len(W)], 2) / 2., c=np.stack([c_, z, z, z], 2))
+                W.append(1)
+                last = P[-1], N[-1], C[-1], V[-1]
+                for k, x in zip((P, N, C, V), last):
+                    k[:] = [x]
+            row(np.zeros(nu), 0., 1.)
+            for j in range(rows - 1):
+                swell = .62 * lift * soft * (1 + .35 * noise(max(nu // 2, 3)) + wild * np.maximum(g.normal(size=nu), 0))
+                lo = np.clip(a[j + 1] + (rag * noise(max(nu // 3, 3)) + .5 * rag * noise(nu)) / L, a[j] + .3 * (a[j + 1] - a[j]), 1)
+                row(a[j] + (lo - a[j]) * .45, swell * .55, .93), row(lo - .07 / L, swell * .98, 1.), row(lo, swell * .80, .92)
+                slope = unit(P[-1] - P[-2])
+                lay()                                                 # a crease here: the edge of the course
+                self._loose(s, P[-1] + N[-1] * .004, slope, N[-1], np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P[-1], axis=0), axis=1))]), (.03, .07), g, L, wild, .36, False)
+                C[-1] = np.full(nu, .74)
+                row(lo + .030 / L, 0., .70)
+                lay()
+                C[-1] = np.full(nu, .78)
+            e = self.eave * step(.3, 1.2, L)                          # the last one runs out over the edge, round, and is cut off
+            swell = lift * soft * (.8 + .3 * noise(max(nu // 2, 3)) + wild * np.maximum(g.normal(size=nu), 0))
+            row(a[rows - 1] + (1 - a[rows - 1]) * .5, swell * .7, .94), row(1 - .20 / np.maximum(L, .4), swell, 1.), row(1 - .06 / np.maximum(L, .4), swell * .8 - .03 * e, .98)
+            edge, away = self.skin(U, np.full(nu, 1. * sg))
+            inn, _ = self.skin(U, np.full(nu, 1. * sg), True)
+            down = unit(edge - self.skin(U, np.full(nu, .96 * sg))[0])
+            down = unit(down + .0 * away)
+            lip = edge + down * (.10 * e)[:, None] - away * (.30 * e)[:, None] + down * (rag * .5 * noise(nu) * soft)[:, None]
+            P.append(lip), N.append(unit(away + down)), C.append(np.full(nu, .86)), V.append(L + .06)
+            lay()
+            back = inn - down * (.05 * e)[:, None] - away * 0.
+            m = lip * .5 + back * .5 + down * (.02 * e)[:, None]
+            run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(lip, axis=0), axis=1))])
+            deep = np.linalg.norm(lip - back, axis=1)
+            F = np.stack([lip, m, back], 1)
+            sheet(R, F, np.stack([down * .6 - away] * 3, 1), uv=np.stack([np.repeat(run[:, None], 3, 1), np.stack([0 * deep, deep / 2, deep], 1)], 2) / 2., c=np.tile(np.array([.92, .80, .55])[None, :, None] * [1, 0, 0, 0], (nu, 1, 1)))
             if fringe:
-                e = (self.out[:, -1 if sg > 0 else 0] * .6 + self.inn[:, -1 if sg > 0 else 0] * .4)
-                run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(e, axis=0), axis=1))])
-                away = unit((self.out[:, -1] - self.out[:, -2]) if sg > 0 else (self.out[:, 0] - self.out[:, 1]))
-                x = 0.
-                while x < run[-1] - .1:
-                    w = .10 + .13 * g.random()
-                    q = np.stack([np.interp([x, x + w, x + w * (.55 + .4 * g.random()), x + w * .1], run, e[:, k]) for k in range(3)], 1)
-                    d = np.stack([np.interp(x, run, away[:, k]) for k in range(3)]) * .55 + [0, -.75, 0]
-                    b = (fringe[0] + (fringe[1] - fringe[0]) * g.random()) * d
-                    q[2:] += b
-                    q[2] += b * .3 * g.random()
-                    q[:2] -= d * .06
-                    t = [[x / 2, 0], [(x + w) / 2, 0], [(x + w) / 2, .1], [x / 2, .1]]
-                    c = np.array([[.62, 0, 0, 0]] * 2 + [[.98, 0, 0, 0]] * 2)
-                    quad(s, q, t, c), quad(s, q[::-1], t[::-1], c[::-1] * [.7, 1, 1, 1])
-                    x += w * (.85 + .5 * g.random())
+                self._loose(s, lip, down, away, run, fringe, g, L, wild)
+                self._loose(s, m, down, away, run, (fringe[0] * .5, fringe[1] * .8), g, L, wild, .26)
+            if rafters:
+                self._rafters(p['bark'], U, sg, L, run, rafters)
+            # the inside, from the ridge down to this edge
+            v = np.concatenate([np.linspace(0, 1, max(4, int(self.inn.shape[1] // 3) + 1))])
+            q, n = self.skin(U[:, None], v[None] * sg, True)
+            q[:, -1] = back
+            sheet(p[inside], q, -n, c=np.tile(np.interp(v, [0, .7, 1.], [.62, .74, .60])[None, :, None] * [1, 0, 0, 0], (nu, 1, 1)))
+            for i in (0, -1):                                         # and both ends: the straw is cut here too
+                v = np.linspace(0, 1, 19)
+                w = np.full(19, U[i])
+                (a_, n_), (b_, _) = self.skin(w, v * sg), self.skin(w, v * sg, True)
+                o = unit(a_ - self.skin(np.full(19, U[1 if i == 0 else -2]), v * sg)[0])
+                a_ = a_ + n_ * np.interp(v, [0, .8, 1], [.022, .022, .0])[:, None] - o * .004
+                b_ = b_ - n_ * .02 - o * .004                    # its rims stand over those of the skins
+                a_[-1], b_[-1] = lip[i] - o[-1] * .004, back[i] - o[-1] * .004
+                w = np.linalg.norm(a_ - b_, axis=1)
+                r_ = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(a_, axis=0), axis=1))])
+                sheet(R, np.stack([a_, b_], 1), np.stack([o] * 2, 1), uv=np.stack([np.repeat(r_[:, None], 2, 1), np.stack([0 * w, w], 1)], 2) / 2., c=np.tile(np.array([.90, .62])[None, :, None] * [1, 0, 0, 0], (19, 1, 1)))
         if cap:
-            s = p[cap_stuff or stuff]
-            W = np.linspace(0, 1, (nu - 1) * 2 + 1)
-            L = np.interp(W, grid[0], long.sum(1) / 2)
-            c = np.minimum(cap * (1 + .30 * np.where(np.arange(len(W)) % 2, 1, -1)) / L, .72)
-            P, N, C = [], [], []
-            for v, o, dark in ((-c, .02, .5), (-c, .12, 1.), (-c * .5, .15, .96), (0 * c, .17, 1.), (c * .5, .15, .96), (c, .12, 1.), (c, .02, .5)):
-                q = np.stack([W, v], 1)
-                P.append(at_(q) + n_(q) * o), N.append(n_(q)), C.append(np.full(len(W), dark))
-            P, N, C = np.stack(P, 1), np.stack(N, 1), np.stack(C, 1)
-            sheet(s, P, N, c=np.stack([C, 0 * C, 0 * C, 0 * C], 2))
-            for e, o in ((0, 1), (-1, -2)):
-                q = np.stack([np.full(5, W[e]), np.array([-c[e], -c[e] * .5, 0, c[e] * .5, c[e]])], 1)
-                sheet(s, np.stack([P[e, 1:6], at_(q)], 1), np.stack([P[e, 1:6] - P[o, 1:6]] * 2, 1), c=np.tile([.8, 0, 0, 0], (5, 2, 1)))
-        sheet(p[inside], self.inn, -self.n, c=np.tile([.80, 0, 0, 0], (nu, nv, 1)))
-        for a, b, o in ((self.out[0], self.inn[0], self.out[1]), (self.out[-1], self.inn[-1], self.out[-2]), (self.out[:, 0], self.inn[:, 0], self.out[:, 1]), (self.out[:, -1], self.inn[:, -1], self.out[:, -2])):
-            sheet(p['reed'], np.stack([a, b], 1), np.stack([a - o, a - o], 1), c=np.tile([.86, 0, 0, 0], (len(a), 2, 1)))
+            self._cap(p, p[cap_stuff or stuff], cap, lift, g, ropes and not wild)
+
+    def _loose(self, s, line, down, away, run, long, g, L, wild=0., often=1., under=True):
+        """single straws and thin bundles that stick out of an edge, each one its own length"""
+        x = .02
+        while x < run[-1] - .02:
+            w = (.016 + .026 * g.random()) * (1 + .5 * wild)
+            i = min(np.searchsorted(run, x), len(run) - 1)
+            if L[i] > .35 and (often >= 1 or g.random() < often * .5):
+                f = lambda T, q: np.array([np.interp(q, run, T[:, k]) for k in range(3)])
+                m, d, o = f(line, x + w / 2), f(down, x), f(away, x)
+                a, b = f(line, x + w * .22), f(line, x + w * .78)          # slim, or an eave seen from below has teeth
+                h = long[0] + (long[1] - long[0]) * g.random() ** 2.2
+                d = unit(d + [0, -.45, 0] + unit(b - a) * .5 * (g.random() - .5) + o * .2 * (g.random() - .3))
+                a, b, t = a - d * .035, b - d * .035, m + d * h
+                if often < 1:
+                    a, b = m + (a - m) * .6, m + (b - m) * .6
+                u0 = g.random()
+                uv = np.array([[u0, 0], [u0 + w / 2, 0], [u0 + w / 4, h / 2]])
+                c = np.array([[.80, 0, 0, 0]] * 2 + [[1., 0, 0, 0]]) * [.80 + .28 * g.random(), 1, 1, 1]
+                if np.cross(b - a, t - a) @ o < 0:
+                    a, b = b, a
+                s.tris([[a, b, t]], [uv], [c])
+                if under:
+                    s.tris([[b, a, t]], [uv[[1, 0, 2]]], [c * [.85, 1, 1, 1]])
+            x += w * (.85 + .7 * g.random()) * self.big
+
+    def _rafters(self, s, U, sg, L, run, long, gap=.78):
+        """poles under the straw, a hand's breadth of them deep in it. Those of one side never meet those of the other, and nothing lies across them"""
+        many = max(1, int(round(run[-1] / gap)))
+        for k in range(many):
+            u = np.interp((k + (.30 if sg < 0 else .70)) * run[-1] / many, run, U)
+            l = np.interp(u, U, L)
+            if l < 1.1 or not .02 < u < .98:
+                continue
+            v = 1 - np.linspace(.09, min(long, l * .97), 7 if long > 2 else 4) / l
+            q, n = self.skin(np.full(len(v), u), v * sg, True)
+            tube(s, q - n * .055, np.linspace(.056, .048, len(v)), 5, 2., lambda p, t, k: np.tile(ONE * [.72, 1, 1, 1], (len(p), 1)), .06, k, close=True)
+
+    def _cap(self, p, s, cap, lift, g, ropes):
+        """a second layer over the ridge, its lower edge cut in bows. It goes down into the straw all round, so that nothing shows through"""
+        long = np.linalg.norm(np.diff(self.out[:, self.out.shape[1] // 2], axis=0), axis=1).sum()
+        bows = max(3, int(round(long / .62 / self.big)))
+        n = bows * 4 + 1
+        W = np.linspace(0, 1, n)
+        t = np.linspace(0, 1, 30)
+        up = min(lift * .8 + .035, cap * .2)
+        sides = []
+        for sg in (-1, 1):
+            q = self.skin(W[:, None], t[None] * sg)[0]
+            far = np.concatenate([np.zeros((n, 1)), np.cumsum(np.linalg.norm(np.diff(q, axis=1), axis=2), 1)], 1)
+            c = cap * (1 + .26 * np.abs(np.sin(np.pi * bows * W + (.0 if sg < 0 else np.pi / 2))) ** .8)
+            sides.append([np.array([np.interp(min(q_ * c[i], far[i, -1] * .74), far[i], t) for i in range(n)]) * sg for q_ in (1.0, .93, .5)])
+        A, B = sides
+        z0 = np.zeros(n)
+        P, N, C = [], [], []
+        for v, o, dark in ((A[0] * 1.02, -.03, .48), (A[0], up * .85, .88), (A[1], up * 1.15, 1.), (A[2], up * 1.15, .95), (z0, up * 1.3, 1.), (B[2], up * 1.15, .95), (B[1], up * 1.15, 1.), (B[0], up * .85, .88), (B[0] * 1.02, -.03, .48)):
+            q, m = self.skin(W, v)
+            P.append(q + m * o), N.append(m), C.append(np.full(n, dark))
+        P, N, C = np.stack(P, 1), np.stack(N, 1), np.stack(C, 1)
+        run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P[:, 4], axis=0), axis=1))])
+        w = np.concatenate([np.zeros((n, 1)), np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=2), 1)], 1)
+        uv = np.stack([np.repeat(run[:, None], 9, 1), np.abs(w - w[:, 4:5])], 2) / 2.
+        for i0, i1 in ((0, 2), (1, 8), (7, 9)):                          # the cut edge is a crease
+            sheet(s, P[:, i0:i1], N[:, i0:i1], uv=uv[:, i0:i1] + .31 * i0, c=np.stack([C, 0 * C, 0 * C, 0 * C], 2)[:, i0:i1])
+        for i, o in ((0, 1), (-1, -2)):
+            q = np.stack([P[i, 1:8], self.skin(np.full(7, W[i]), np.array([A[0][i], A[1][i], A[2][i], 0, B[2][i], B[1][i], B[0][i]]))[0] - N[i, 1:8] * .03], 1)
+            sheet(p['ends'], q, np.stack([P[i, 1:8] - P[o, 1:8]] * 2, 1), c=np.tile([.85, 0, 0, 0], (7, 2, 1)))
+        if ropes:
+            k = np.arange(2, n - 2, 2)
+            for v in (A, B):                                          # two bindings that hold it, side by side with the ridge
+                q, m = self.skin(W[k], (v[0] * .62)[k])
+                tube(p['wicker'], q + m * (up * 1.15 + .008), np.full(len(k), .020), 4, 2., lambda p, t, k: np.tile(ONE * [.8, 1, 1, 1], (len(p), 1)), .0, 3, close=True)
 
     def on(self, u, v, up=0.):
         """a place on its outside, and which way is away from it there"""
-        nu, nv = self.out.shape[:2]
-        i, k = np.clip(u * (nu - 1), 0, nu - 1.001), np.clip((v + 1) / 2 * (nv - 1), 0, nv - 1.001)
-        a, b, s, t = int(i), int(k), i % 1, k % 1
-        f = lambda T: (T[a, b] * (1 - s) + T[a + 1, b] * s) * (1 - t) + (T[a, b + 1] * (1 - s) + T[a + 1, b + 1] * s) * t
-        n = unit(f(self.n))
-        return f(self.out) + n * up, n
+        p, n = self.skin(u, v)
+        return p + n * up, n
 
     def hem(self, s, r=.15, back=False):
-        """the rim of a hood is rolled and bound: a rope of straw along its opening"""
-        a = (self.out[-1] + self.inn[-1]) / 2 if back else (self.out[0] + self.inn[0]) / 2
-        a = np.stack([np.interp(np.linspace(0, 1, 2 * len(a) - 1), np.linspace(0, 1, len(a)), a[:, k]) for k in range(3)], 1)
-        n = len(a)
-        rr = r * (1 + .22 * (np.arange(n) % 2 == 0))                  # bound every hand's breadth
-        tube(s, a, rr, 7, 2., lambda p, t, k: np.tile(ONE, (len(p), 1)), .03, 3, close=True, start=[0, 0, 1])
+        """the rim of a hood is rolled and bound: a fat rope of straw all along its opening. It is as thick as the straw there, so nothing shows behind it. r: at least"""
+        if PLAIN[0]:
+            v = np.linspace(-1, 1, 11)
+        else:
+            many = int(np.linalg.norm(np.diff(self.out[-1 if back else 0], axis=0), axis=1).sum() / .26)
+            v = np.linspace(-1, 1, 2 * (many // 2) + 1)
+        u = np.full(len(v), 1. if back else 0.)
+        a, b = self.skin(u, v)[0], self.skin(u, v, True)[0]
+        q = self.skin(np.abs(u - .03), v)[0]
+        m = (a + b) / 2 + unit(q - a) * r * .35
+        end = np.minimum(1, (1 - np.abs(v)) / .02 + .80)
+        rr = np.maximum(np.linalg.norm(a - b, axis=1) / 2 + .025, r) * end
+        rr = rr * (1 + .07 * (np.arange(len(v)) % 2 == 0))            # bound every two hands' breadths
+        tube(s, m, rr, 8, 2., lambda p, t, k: np.tile(ONE, (len(p), 1)), .03, 3, ends=s, start=[0, 0, 1])
 
 
 def wall(s, a, b, low, top, thick, holes=(), inner=True, tile=2., wavy=0., seed=0, jambs=None):
