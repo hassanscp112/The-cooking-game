@@ -109,6 +109,10 @@ func _sold() -> void:
 	check("both stand on the ground, nothing in it and nothing in the air", bad.is_empty(), bad)
 	await calm()
 	await shot("r4_loose")
+	var hood: RoofPart = j.parts().filter(func(q: RoofPart) -> bool: return q.hoop())[0]
+	var top := hood.global_transform * Vector3(0, JourneyRoof.LEG + 0.25, 0)
+	await look(top + hood.global_transform.basis * Vector3(1.1, 0.35, 0.75), top + Vector3(0, -0.15, 0), "r4_near")
+	await look(top + hood.global_transform.basis * Vector3(0.45, 0.0, 1.35), top + Vector3(0, -0.35, 0), "r4_side")
 
 
 func flat(p: Vector3) -> Vector2:
@@ -174,6 +178,7 @@ func pull(done: Callable, most: float, name_: String, at_: Array, eye := Vector3
 				_when = "%s at %.2f s, %s from %s" % [o.number, secs, o.global_position, c.place]
 		for n in at_.size():
 			if secs >= at_[n] and secs - get_process_delta_time() < at_[n]:
+				print("       at %.2f: head %s looks %s, hands %s %s" % [secs, c.head, c.gaze().z, c.hands[0].shown.origin, c.hands[1].shown.origin])
 				await shot("%s_%d" % [name_, n])
 				if eye != Vector3.INF:
 					await look(eye, to, "%s_from_%d" % [name_, n])

@@ -9,7 +9,9 @@ const OVER := 0.66               # over its place,
 const DOWN := 0.94               # and down
 const EYES := 0.46               # metres
 const BEHIND := 0.16             # so far behind the first hoop you walk
-const STAND := 0.66              # and so far from the cart's side
+const STAND := 0.80              # and so far from the cart's side
+const AHEAD := 1.46              # so high is the hand at the first hoop: you see it,
+const AFTER := 1.32              # and the other one
 
 var _j: Journey
 var _s := 0.0
@@ -140,8 +142,8 @@ func holds(h: Hand) -> Variant:
 	var way := -_j.hung                                      # 1: towards +x
 	var ahead := h.side * _side * way > 0.0                   # is this the hand on the side where you go?
 	var p := _j._roof.lead() if ahead else _j._roof.trail()
-	p += Vector3(0, 0, _side) * RoofPart._leg(1.0, RoofPart.HIGH if ahead else RoofPart.LOW + 0.06)
-	p.y = JourneyRoof.LEG + (RoofPart.HIGH if ahead else RoofPart.LOW + 0.06)
+	var high := (AHEAD if ahead else AFTER) - p.y
+	p += RoofPart._leg(_side, high)
 	return h.clasp(p, Vector3.UP, JourneyRoof.THICK)
 
 
@@ -149,7 +151,7 @@ func looks() -> Vector3:
 	if not _put:
 		return _lies.origin + Vector3(0, 0.62, _side * 0.5)
 	var x: float = _j._roof.lead().x if _j._roof else _lies.origin.x
-	return Vector3(x + _j.hung * 0.42, 1.72, JourneyRoof.PARKED.z)
+	return Vector3(x + _j.hung * 0.16, 1.60, JourneyRoof.PARKED.z)
 
 
 func near() -> float:

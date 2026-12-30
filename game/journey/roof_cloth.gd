@@ -239,7 +239,7 @@ static func over_hoop(m: float) -> Vector3:
 ## `a`, `b`: from where to where along the cart, `from`, `to`: which part of the cloth that is, `high`: so far the folds stand out
 static func gather(l: Linen, a: float, b: float, from: float, to: float, high: float) -> void:
 	_columns()
-	var many := FOLDS * 4
+	var many := FOLDS * 5
 	var first := l.p.size()
 	for r in ROWS:
 		var m := _row(r)
@@ -251,10 +251,11 @@ static func gather(l: Linen, a: float, b: float, from: float, to: float, high: f
 		for i in many + 1:
 			var u := float(i) / many
 			var fold := u * FOLDS
-			var ridge := absf(sin(PI * fold))
-			var own := _noise.get_noise_2d(floorf(fold) * 310.0 + 40.0, m * 190.0)      # each is a little different, and none quite straight
-			var up := high * (0.10 + ridge * (0.72 + 0.75 * own)) * lerpf(1.0, 0.72, side)
-			var x := lerpf(a, b, u) + (b - a) * 0.05 * _noise.get_noise_2d(500.0 + m * 260.0, fold * 90.0)
-			var lower := -0.05 * ridge * (1.0 - e / ALONG) * (0.6 + own) if e < ALONG else 0.0      # and the folds hang down unevenly at the sides
+			var ridge := 0.5 - 0.5 * cos(TAU * fold)                    # round where it turns, outside and inside: cloth has no edges
+			var own := _noise.get_noise_2d(fold * 74.0 + 40.0, m * 150.0)      # none is like the next one: here one sinks in between two others, there one falls over
+			var up := high * (0.12 + ridge * clampf(0.62 + 1.25 * own, 0.10, 1.25)) * lerpf(1.0, 0.72, side)
+			var over := sin(PI * u) * (0.16 * _noise.get_noise_2d(500.0 + m * 190.0, fold * 30.0) + 0.05 * ridge * signf(own))
+			var x := lerpf(a, b, u) + (b - a) * over
+			var lower := -0.035 * (1.0 - e / ALONG) * (0.5 + 1.4 * _noise.get_noise_2d(fold * 52.0, 700.0)) if e < ALONG else 0.0      # and they hang down unevenly at the sides
 			l.put(Vector3(x, bow.y + lower, bow.z) + out_ * up, Color(lerpf(0.46, 0.98, ridge), 0.0, 0.3, 1), Vector2((lerpf(from, to, u) + JourneyRoof.LONG) / Linen.loom(), m * 1.97 / Linen.loom()), e * 1.97, clampf(0.30 + 0.5 * own + 0.4 * exp(-e * 1.97 / 0.10), 0.0, 1.0))
 	l.net(first, many + 1, b < a)
