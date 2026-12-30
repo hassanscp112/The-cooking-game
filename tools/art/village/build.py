@@ -140,9 +140,9 @@ def store_all(size=32.):
     for name, pile, m in parts:
         v, u, c, w = worn(name, pile, m)
         far = FAR.get(name.split('_')[0], ())
-        if name.startswith('House_'):
+        if name in plain or name.startswith('House_'):
             store(g, name, mat, v, u, c, w, far=far[:1])
-            store(g, name + '_L2', mat, *worn(name, plain[name[6:]], m), itself=(far[1], -99.))
+            store(g, name + '_L2', mat, *worn(name, plain[name if name in plain else name[6:]], m), itself=(far[1], -99.))
             continue
         if name not in ('Things', 'Tufts'):
             store(g, name, mat, v, u, c, w, far=far)
@@ -219,6 +219,9 @@ for n, h in at.HOUSES.items():
         else:
             slab(p['stone'], [0, -.05, 0], [2 * w, .10, 2 * d])
         put('Floor_' + n, p, m)
+PLAIN[0] = True
+plain['Bridge'], plain['Way_On'] = bridge_roofed.bridge()[0], bridge_ravine.unfinished()      # as one sees them from far away
+PLAIN[0] = False
 p, m = bridge_roofed.bridge()
 put('Bridge', p, m)
 o = at.L['oven']

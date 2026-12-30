@@ -214,7 +214,7 @@ def _cut(src, folder, turn, least):
     return _leaves[folder, turn]
 
 
-def leaf_clump(src, folder, seed, dots=128, many=34, sat=.7, bright=(.5, .85), tint=(.92, 1., .7), size=.26, turn=0, spread=.36, least=.004):
+def leaf_clump(src, folder, seed, dots=128, many=34, sat=.7, bright=(.5, .85), tint=(.92, 1., .7), size=.26, turn=0, spread=.36, least=.004, amber=0.):
     """the end of a bough with many leaves, seen from outside the crown"""
     import leaves
     g = np.random.default_rng(seed)
@@ -224,7 +224,7 @@ def leaf_clump(src, folder, seed, dots=128, many=34, sat=.7, bright=(.5, .85), t
     for i in range(many):
         a, r = g.random() * 2 * np.pi, (g.random() ** .6) * spread * (1 - .25 * i / many)
         foot = np.array([.5 + np.cos(a) * r, .5 - np.sin(a) * r * .92]) * dots * k
-        leaf = leaves.tone(all_[g.integers(len(all_))], sat, bright[0] + (bright[1] - bright[0]) * (i / many) * g.uniform(.7, 1.1), tint)
+        leaf = leaves.tone(all_[g.integers(len(all_))], sat, bright[0] + (bright[1] - bright[0]) * (i / many) * g.uniform(.7, 1.1), (1.12, .84, .46) if g.random() < amber else tint)
         leaves.lay(im, leaf, foot, a + g.normal(0, .7), dots * k * size * g.uniform(.75, 1.15))
     a = np.asarray(im, float)
     q = np.concatenate([a[..., :3] * a[..., 3:] / 255, a[..., 3:]], -1).reshape(dots, k, dots, k, 4).mean((1, 3))
@@ -240,10 +240,10 @@ def leaf_sheet():
         one = leaf_clump
         top, low = one(*a, **k), one(*a, **{**k, 'spread': k['spread'] * .55, 'many': k['many'] // 2, 'bright': tuple(v * .82 for v in k['bright'])})
         return np.where(top[..., 3:] > 0, top, low)
-    s.paste(0, 0, full(SCANS, 'leaves_oak-green', 2, many=78, sat=.62, bright=(.26, .60), tint=(.96, 1., .60), size=.17, spread=.42))
-    s.paste(1, 0, full(SCANS, 'leaves_oak-green', 7, many=60, sat=.60, bright=(.32, .70), tint=(1., 1., .58), size=.17, spread=.42))
-    s.paste(2, 0, full(SCANS, 'leaves_beech', 1, many=90, sat=.52, bright=(.24, .58), tint=(.90, 1., .62), size=.13, spread=.43))
-    s.paste(3, 0, full(SCANS, 'leaves_beech', 3, many=74, sat=.50, bright=(.30, .68), tint=(.96, 1., .60), size=.13, spread=.42))
+    s.paste(0, 0, full(SCANS, 'leaves_oak-green', 2, many=78, sat=.56, bright=(.20, .46), tint=(.90, 1., .62), amber=.10, size=.17, spread=.42))
+    s.paste(1, 0, full(SCANS, 'leaves_oak-green', 7, many=60, sat=.56, bright=(.23, .54), tint=(.95, 1., .60), amber=.22, size=.17, spread=.42))
+    s.paste(2, 0, full(SCANS, 'leaves_beech', 1, many=90, sat=.48, bright=(.19, .46), tint=(.88, 1., .64), amber=.06, size=.13, spread=.43))
+    s.paste(3, 0, full(SCANS, 'leaves_beech', 3, many=74, sat=.48, bright=(.23, .53), tint=(.95, 1., .60), amber=.20, size=.13, spread=.42))
 
     def withy(d, n, g):                                        # a willow's long thin leaves on hanging twigs
         for k in range(9):
@@ -269,7 +269,7 @@ def leaf_sheet():
         thorn[m, :3] = (206, 168, 164)
         thorn[(r < 1.3) & (thorn[..., 3] > 0), :3] = (190, 160, 92)
     s.paste(3, 1, thorn)
-    apple = full(SCANS, 'leaves_beech', 9, many=96, sat=.58, bright=(.28, .64), tint=(1., 1., .56), size=.12, spread=.43)
+    apple = full(SCANS, 'leaves_beech', 9, many=96, sat=.58, bright=(.21, .50), tint=(.94, 1., .60), size=.12, spread=.43, amber=.08)
     hang = Image.new('RGBA', (512, 512))
     d = ImageDraw.Draw(hang)
     for x, y in ((.30, .34), (.62, .28), (.46, .58), (.73, .60), (.24, .66), (.55, .80)):       # apples between the leaves: round, with a light and a dark side, half behind a leaf
@@ -279,7 +279,7 @@ def leaf_sheet():
         d.ellipse([x - r * .92, y - r * .98, x + r * .74, y + r * .66], fill=tuple(int(v) for v in red) + (255,))
         d.ellipse([x - r * .55, y - r * .66, x - r * .02, y - r * .12], fill=tuple(int(min(v * 1.32 + 12, 255)) for v in red) + (255,))
     fruit = np.asarray(hang.resize((128, 128), Image.BOX))
-    leaf = full(SCANS, 'leaves_beech', 10, many=22, sat=.58, bright=(.40, .68), tint=(1., 1., .56), size=.12, spread=.40)
+    leaf = full(SCANS, 'leaves_beech', 10, many=22, sat=.58, bright=(.30, .54), tint=(.94, 1., .60), size=.12, spread=.40, amber=.08)
     one = np.where(fruit[..., 3:] > 128, np.dstack([fruit[..., :3], np.full((128, 128, 1), 255, np.uint8)]), apple)
     s.paste(0, 2, np.where(leaf[..., 3:] > 0, leaf, one).astype(np.uint8))
 

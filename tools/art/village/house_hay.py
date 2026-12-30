@@ -11,7 +11,7 @@ import plan as at
 import sdfkit as sd
 from craft import basket, bucket, ladder, lid, plain, rope, sack, shade, small, turned
 from houses import along, blades, hood, lantern, up3
-from kit import Noise, step, tube, unit
+from kit import Noise, step, stone, tube, unit
 from shapes import ONE, PLAIN, Hood, Pile, beam_box, post, quad, sheet, slab
 
 FILE = os.path.join(at.HERE, 'house_hay.json')
@@ -538,6 +538,17 @@ def boards(p):
         p.stops.append([up3(X[3] + .05, 0, z), .20, None])
 
 
+def loaf(p, m, r, turn, seed):
+    """somebody's bread, with three cuts side by side"""
+    q = Pile()
+    stone(q['plaster:onion'], up3(0, r * .55, 0), np.array([2.9, 1.35, 1.9]) * r, seed + 70, 1., None, 0., 14)
+    for k in (-1, 0, 1):
+        tube(q['plaster:cream'], [up3(k * r * .55 - .02, r * 1.02, -r * .55), up3(k * r * .55, r * 1.16, 0), up3(k * r * .55 + .02, r * 1.02, r * .55)], [.006, r * .13, .006], 4, 2., plain)
+    M, c, s = np.eye(4), np.cos(turn), np.sin(turn)
+    M[:3, :3], M[:3, 3] = [[c, 0, s], [0, 1, 0], [-s, 0, c]], m
+    q.into(p, M)
+
+
 @small
 def things_(p):
     """what people left here today"""
@@ -569,7 +580,6 @@ def things_(p):
     turned(p['wood'], m, [(.17, .34), (.18, .36), (.18, .40), (.0, .405)], 9, 0, False)
     for a in (.4, 2.5, 4.6):
         post(p['wood'], m + up3(np.cos(a) * .19, 0, np.sin(a) * .19), m + up3(np.cos(a) * .10, .36, np.sin(a) * .10), .020, 3, 5)
-    from bread_oven import loaf
     loaf(p, m + [.03, .405, .02], .085, .7, 4)
     turned(p['clay'], m + [.30, 0, .16], [(.06, 0), (.10, .07), (.105, .13), (.06, .20), (.05, .24), (.062, .26), (.045, .26), (.04, .18)], 9, 1, False)
     p.stops.append([m, .20, .42])

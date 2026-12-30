@@ -424,7 +424,8 @@ def wild(out):
     """ferns under the trees, bushes at the edges, flowers on the meadow and green along the water: what nobody planted"""
     g, s = np.random.default_rng(303), Shape()
     ways = lambda q: np.min([np.abs(at.road.at(q)[1]) - at.HALF, np.abs(at.lane.at(q)[1]) - .95, np.abs(at.steps.at(q)[1]) - .85, np.abs(at.hill.at(q)[1]) - .75], 0)
-    free = lambda q, d: (ways(q) > d) & (np.min([at.of_house(q, h) for h in at.L['houses']], 0) > d + .1) & (_trod(q) < .3) & (at.bounds(q) < 12.) & (np.min([at.box(q, b[:2], (b[2] / 2 + .3, .75), np.degrees(-b[3])) for b in at.L['beds']], 0) > d)
+    from fields import bare
+    free = lambda q, d: (bare(q) < .35) & (ways(q) > d) & (np.min([at.of_house(q, h) for h in at.L['houses']], 0) > d + .1) & (_trod(q) < .3) & (at.bounds(q) < 12.) & (np.min([at.box(q, b[:2], (b[2] / 2 + .3, .75), np.degrees(-b[3])) for b in at.L['beds']], 0) > d)
     y = lambda q: at.height(q, feet=False)
     # ferns
     q = []

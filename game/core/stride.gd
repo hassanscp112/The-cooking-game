@@ -227,7 +227,7 @@ func _rise(c: Cook, dt: float) -> void:
 		up -= FALL * dt
 		feet += up * dt
 		if feet <= floor_y and up <= 0.0:
-			Sfx.play("step", Vector3(c.place.x, feet, c.place.y), clampf(-up * 0.35, 0.5, 1.6), 0.85)
+			Sfx.play("plank" if VillageBridges.underfoot(c.place) else "step", Vector3(c.place.x, feet, c.place.y), clampf(-up * 0.35, 0.5, 1.6), 0.85)
 			feet = floor_y
 			up = 0.0
 			standing = true

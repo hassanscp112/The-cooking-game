@@ -36,7 +36,7 @@ for _h in L['houses']:                                         # where it stands
 N1, N2, N3 = Noise(4), Noise(21), Noise(35)
 X0, Z0, X1, Z1 = 8., -34., 212., 144.                          # the ground is made in here; further out it is only hills
 CELL = .125                                                    # of the tables in this file
-LOW, TOP = np.array([14., -4.]), np.array([179., 110.])          # feet go nowhere outside of this
+LOW, TOP = np.array([14., -4.]), np.array([189., 110.])          # feet go nowhere outside of this
 MAP_CELL, MAP_LO, MAP_SIZE = .25, (12., -6.), (688, 480)         # the net of heights the game reads, and of what grows
 Line, lift = camp.Line, camp.lift
 road, lane, steps, brook, hill, ravine = (Line(curve(L[k] if k == 'road' else L[k]['line'], .2)) for k in ('road', 'lane', 'steps', 'brook', 'hill', 'ravine'))
@@ -266,9 +266,10 @@ def height(q, feet=True):
     if feet:
         h = np.where((w < 0) & (h < WET - .03), WET - .03, h)
         u, b = on_bridge(q)
+        import bridge_ravine
         import bridge_roofed
-        on = bridge_roofed.floor(u, b)
-        h = np.where(np.isnan(on), h, on)
+        for on in (bridge_roofed.floor(u, b), bridge_ravine.floor(*bridge_ravine.own(q))):
+            h = np.where(np.isnan(on), h, on)
         h = np.where(on_ford(q) < 0, FORD_HIGH, h)
         for g in L['houses']:
             if g['open']:
@@ -341,8 +342,9 @@ def solid(q):
     o = L['oven']
     out = np.minimum(out, np.hypot(*(q - o['at']).T) - o['r'] - .1)
     u, b = on_bridge(q)
+    import bridge_ravine
     import bridge_roofed
-    out = np.minimum(out, bridge_roofed.solid(u, b))
+    out = np.minimum(np.minimum(out, bridge_roofed.solid(u, b)), bridge_ravine.solid(*bridge_ravine.own(q)))
     return out
 
 
@@ -356,7 +358,8 @@ def walk(cell=.25, low=None):
     a = ahead(q)
     side = np.abs((q - GATE_AT) @ np.array([-OUT[1], OUT[0]]))
     posts = (np.abs(a) < .25 + SHOULDER) & (side > GATE['wide'] / 2 - SHOULDER)
-    ok = (((camp.bounds(q) < -.12) & (a < 0)) | (a >= 0) & (camp.inside(BOUNDS[:, :2], q)) & (bounds(q) < -.12) | (a >= 0) & (a < 3.5) & (side < GATE['wide'] / 2 - .1)) & ~posts & (solid(q) > SHOULDER)
+    import bridge_ravine
+    ok = ((bridge_ravine.free(*bridge_ravine.own(q)) < -.12) | ((camp.bounds(q) < -.12) & (a < 0)) | (a >= 0) & (camp.inside(BOUNDS[:, :2], q)) & (bounds(q) < -.12) | (a >= 0) & (a < 3.5) & (side < GATE['wide'] / 2 - .1)) & ~posts & (solid(q) > SHOULDER)
     if low is not None:
         ok &= cKDTree(low).query(q)[0] > .27
     ok = ok.reshape(n[1], n[0])
