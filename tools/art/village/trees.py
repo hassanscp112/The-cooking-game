@@ -233,16 +233,17 @@ def leaf_clump(src, folder, seed, dots=128, many=34, sat=.7, bright=(.5, .85), t
 
 
 def leaf_sheet():
-    s = Sheet(4, 2)
+    """assets/village/crown.png. Row 0: oak, oak, beech, beech. Row 1: willow, willow, thorn, thorn with roses. Row 2: apple, ears of wheat, hay, reeds"""
+    s = Sheet(4, 3)
 
-    def leaf_clump(*a, **k):                                   # full in the middle, too
+    def full(*a, **k):                                         # full in the middle, too
         one = leaf_clump
         top, low = one(*a, **k), one(*a, **{**k, 'spread': k['spread'] * .55, 'many': k['many'] // 2, 'bright': tuple(v * .82 for v in k['bright'])})
         return np.where(top[..., 3:] > 0, top, low)
-    s.paste(0, 0, leaf_clump(SCANS, 'leaves_oak-green', 2, many=78, sat=.62, bright=(.26, .60), tint=(.96, 1., .60), size=.17, spread=.42))
-    s.paste(1, 0, leaf_clump(SCANS, 'leaves_oak-green', 7, many=60, sat=.60, bright=(.32, .70), tint=(1., 1., .58), size=.17, spread=.42))
-    s.paste(2, 0, leaf_clump(SCANS, 'leaves_beech', 1, many=90, sat=.52, bright=(.24, .58), tint=(.90, 1., .62), size=.13, spread=.43))
-    s.paste(3, 0, leaf_clump(SCANS, 'leaves_beech', 3, many=74, sat=.50, bright=(.30, .68), tint=(.96, 1., .60), size=.13, spread=.42))
+    s.paste(0, 0, full(SCANS, 'leaves_oak-green', 2, many=78, sat=.62, bright=(.26, .60), tint=(.96, 1., .60), size=.17, spread=.42))
+    s.paste(1, 0, full(SCANS, 'leaves_oak-green', 7, many=60, sat=.60, bright=(.32, .70), tint=(1., 1., .58), size=.17, spread=.42))
+    s.paste(2, 0, full(SCANS, 'leaves_beech', 1, many=90, sat=.52, bright=(.24, .58), tint=(.90, 1., .62), size=.13, spread=.43))
+    s.paste(3, 0, full(SCANS, 'leaves_beech', 3, many=74, sat=.50, bright=(.30, .68), tint=(.96, 1., .60), size=.13, spread=.42))
 
     def withy(d, n, g):                                        # a willow's long thin leaves on hanging twigs
         for k in range(9):
@@ -257,7 +258,7 @@ def leaf_sheet():
                 p = q
     s.cell(0, 1, withy)
     s.cell(1, 1, withy)
-    s.paste(2, 1, leaf_clump(SCANS, 'leaves_beech', 5, many=130, sat=.46, bright=(.20, .54), tint=(.88, 1., .62), size=.09, spread=.44))
+    s.paste(2, 1, full(SCANS, 'leaves_beech', 5, many=130, sat=.46, bright=(.20, .54), tint=(.88, 1., .62), size=.09, spread=.44))
     thorn = leaf_clump(SCANS, 'leaves_beech', 6, many=120, sat=.46, bright=(.22, .56), tint=(.88, 1., .64), size=.09, spread=.43).copy()
     g = np.random.default_rng(3)                               # the same with dog roses in it: pale round blots
     on = np.argwhere(thorn[..., 3] > 0)
@@ -268,6 +269,68 @@ def leaf_sheet():
         thorn[m, :3] = (206, 168, 164)
         thorn[(r < 1.3) & (thorn[..., 3] > 0), :3] = (190, 160, 92)
     s.paste(3, 1, thorn)
+    apple = full(SCANS, 'leaves_beech', 9, many=96, sat=.58, bright=(.28, .64), tint=(1., 1., .56), size=.12, spread=.43)
+    hang = Image.new('RGBA', (512, 512))
+    d = ImageDraw.Draw(hang)
+    for x, y in ((.30, .34), (.62, .28), (.46, .58), (.73, .60), (.24, .66), (.55, .80)):       # apples between the leaves: round, with a light and a dark side, half behind a leaf
+        x, y, r = x * 512, y * 512, g.uniform(20, 25)
+        red = np.array([(132, 42, 30), (150, 58, 34), (142, 84, 40)][g.integers(3)])
+        d.ellipse([x - r, y - r, x + r, y + r], fill=tuple(int(v * .62) for v in red) + (255,))
+        d.ellipse([x - r * .92, y - r * .98, x + r * .74, y + r * .66], fill=tuple(int(v) for v in red) + (255,))
+        d.ellipse([x - r * .55, y - r * .66, x - r * .02, y - r * .12], fill=tuple(int(min(v * 1.32 + 12, 255)) for v in red) + (255,))
+    fruit = np.asarray(hang.resize((128, 128), Image.BOX))
+    leaf = full(SCANS, 'leaves_beech', 10, many=22, sat=.58, bright=(.40, .68), tint=(1., 1., .56), size=.12, spread=.40)
+    one = np.where(fruit[..., 3:] > 128, np.dstack([fruit[..., :3], np.full((128, 128, 1), 255, np.uint8)]), apple)
+    s.paste(0, 2, np.where(leaf[..., 3:] > 0, leaf, one).astype(np.uint8))
+
+    def ears(d, n, g):                                         # a handful of ripe wheat, its heads nodding outward
+        stalks = []
+        for k in range(26):
+            x = g.normal(0, .11)
+            a = x * 2.6 + g.normal(0, .10)
+            stalks.append((g.random(), n * (.5 + x * .8), a, n * g.uniform(.58, .90)))
+        for _, x, a, long in sorted(stalks):
+            p, v = np.array([x, n - 1.]), np.array([np.sin(a), -np.cos(a)])
+            c = np.array([(150, 118, 62), (134, 104, 52), (164, 132, 74)][g.integers(3)]) * g.uniform(.72, 1.)
+            for i in range(int(long / 2)):
+                f = i * 2 / long
+                q = p + v * 2
+                _line(d, p, q, c * (.62 + .38 * f))
+                if f > .70:                                    # the head: grains to both sides, long awns
+                    side = np.array([-v[1], v[0]]) * (1 if i % 2 else -1)
+                    _line(d, q, q + side * 2.2 + v * 2.2, np.array((176, 138, 76)) * g.uniform(.8, 1.05), 2)
+                    if i % 3 == 0:
+                        _line(d, q, q + side * 3.2 + v * 8, np.array((158, 126, 76)) * .9)
+                    v = unit(v + np.array([np.sign(a) * .05, .035]))
+                p = q
+    s.cell(1, 2, ears)
+
+    def hay(d, n, g):                                          # stalks that hang down or stand up out of a heap
+        for k in range(70):
+            x = n * g.uniform(.08, .92)
+            p, v = np.array([x, n - 1.]), np.array([g.normal(0, .30), -1.])
+            c = np.array([(120, 112, 66), (104, 100, 60), (136, 124, 78), (92, 92, 54)][g.integers(4)]) * g.uniform(.7, 1.)
+            for i in range(int(n * g.uniform(.25, .95) * (1 - 1.1 * abs(x / n - .5)) / 3)):
+                q = p + v * 3
+                _line(d, p, q, c * (.7 + .012 * i))
+                p, v = q, unit(v + g.normal(0, .09, 2))
+    s.cell(2, 2, hay)
+
+    def reeds(d, n, g):                                        # broad blades and brown heads
+        for k in range(24):
+            x = n * (.5 + g.normal(0, .15))
+            a = (x / n - .5) * 1.5 + g.normal(0, .10)
+            p, v = np.array([x, n - 1.]), np.array([np.sin(a), -np.cos(a)])
+            long = n * g.uniform(.45, .92)
+            c = np.array([(84, 98, 52), (98, 108, 58), (112, 112, 64), (70, 86, 48)][g.integers(4)]) * g.uniform(.75, 1.05)
+            for i in range(int(long / 3)):
+                q = p + v * 3
+                _line(d, p, q, c * (.55 + .5 * i * 3 / long), 2 if i * 3 < long * .7 else 1)
+                p, v = q, unit(v + np.array([np.sign(a) * .014, .004]))
+            if k % 5 == 0:
+                d.line([tuple(p), tuple(p + v * 13)], fill=(82, 56, 36, 255), width=4)
+                _line(d, p + v * 13, p + v * 18, (110, 90, 60))
+    s.cell(3, 2, reeds)
     return s, s.done()
 
 
@@ -467,3 +530,106 @@ def haycock(seed, box):
         fall = unit(d * g.uniform(.30, .55) - [0, 1, 0])
         k.add(at, e * s, fall * min(s * g.uniform(1.2, 1.7), at[1] - .04), box, face=unit(n[i] + [0, .3, 0]), col=(.72, .5, 0, 1), top=(.80, 0, 0, 1))
     return dict(v=v, n=n, c=c, t=t, leaves=k.got())
+
+
+def fruit_tree(boxes, seed, tall=4.6, wide=4.8, trunk=.15):
+    """an old apple tree: a short crooked trunk, arms that bend down under their load, a low broad crown one can reach into"""
+    g = np.random.default_rng(seed)
+    lean = g.normal(0, .16, 2)
+    k0 = np.array([lean[0], tall * .30, lean[1]])
+    sticks = [((0, -.4, 0), k0 * [.3, .5, .3], trunk * 1.35, trunk * 1.0), (k0 * [.3, .5, .3], k0, trunk * 1.0, trunk * .95)]
+    for i in range(4):
+        a = 2 * np.pi * (i + g.random() * .6) / 4
+        sticks.append(((np.cos(a) * trunk * 2.4, -.16, np.sin(a) * trunk * 2.4), (0, trunk * 1.8, 0), trunk * .20, trunk * .6))
+    heaps = []
+    arms = 5
+    for i in range(arms):
+        a = 2 * np.pi * (i + .5 * g.random()) / arms
+        d = np.array([np.cos(a), 0, np.sin(a)])
+        p, r = k0, trunk * .72
+        for f in (.36, .70, 1.):
+            q = k0 + d * wide * .40 * f + [0, tall * (.30 * np.sin(f * 2.2)), 0] + g.normal(0, .07, 3)
+            sticks.append((p, q, r, r * .66))
+            p, r = q, r * .66
+            heaps.append((q + [0, .18, 0], wide * g.uniform(.13, .17)))
+    for i in range(7):
+        a, q = i * 2.39996, np.sqrt((i + .5) / 7)
+        heaps.append((np.array([np.cos(a) * q * wide * .30, tall * (.84 - .17 * q * q), np.sin(a) * q * wide * .30]) + k0 * [1, 0, 1], wide * g.uniform(.14, .18)))
+        sticks.append((k0, heaps[-1][0], trunk * .42, trunk * .12))
+    one = wood_of(sticks, seed, trunk * 2, [-wide * .46, -.4, -wide * .46], [wide * .46, tall * .86, wide * .46], .055, .014, tall * .5)
+    one['leaves'] = crown(heaps, np.array([k0[0], tall * .56, k0[2]]), [wide * .5, tall * .42, wide * .5], boxes, 12, wide * .235, seed + 1, .72)
+    return one
+
+
+def round_tree(boxes, seed, tall, wide, trunk=.36, fork=.34, lumps=18, cards=13, card=1.9):
+    """a field tree with a broad round crown: oak, beech, ash"""
+    g = np.random.default_rng(seed)
+    k0 = np.array([g.normal(0, .25), tall * fork, g.normal(0, .25)])
+    sticks = [((0, -.5, 0), k0, trunk * 1.25, trunk * .80)]
+    for i in range(6):
+        a = 2 * np.pi * (i + g.random() * .6) / 6
+        sticks.append(((np.cos(a) * trunk * 2.1, -.25, np.sin(a) * trunk * 2.1), (0, trunk * 1.9, 0), trunk * .16, trunk * .62))
+    mid, heaps = np.array([0, tall * .66, 0]), []
+    for i in range(lumps):
+        y = 1 - 1.62 * (i + .5) / lumps
+        r, a = np.sqrt(max(1 - y * y, 0)), i * 2.39996 + g.normal(0, .25)
+        heaps.append((mid + np.array([np.cos(a) * r * wide * .37, y * tall * .28, np.sin(a) * r * wide * .37]) * g.uniform(.84, 1.12), wide * g.uniform(.150, .205)))
+    for i in range(7):
+        c, r = heaps[(i * 2 + 1) % lumps]
+        b = k0 + (c - k0) * .5 + np.array([0, -.25 - .4 * g.random(), 0])
+        sticks.append((k0 - [0, .35, 0], b, trunk * .52, trunk * .30))
+        sticks.append((b, c, trunk * .30, trunk * .10))
+    one = wood_of(sticks, seed, trunk * 1.6, [-wide * .42, -.4, -wide * .42], [wide * .42, tall * .92, wide * .42], max(trunk * .24, .06), trunk * .06, tall * .4)
+    one['leaves'] = crown(heaps, mid, [wide * .5, tall * .34, wide * .5], boxes, cards, card, seed + 1)
+    return one
+
+
+def fewer_cards(leaves, part, bigger, seed=1):
+    """some of the cards, each larger: a crown as one sees it from far away"""
+    v, n, uv, c, t = leaves
+    keep = np.nonzero(np.random.default_rng(seed).random(len(v) // 4) < part)[0]
+    q = v.reshape(-1, 4, 3)[keep]
+    q = q.mean(1, keepdims=True) + (q - q.mean(1, keepdims=True)) * bigger
+    pick = lambda x: x.reshape(-1, 4, x.shape[-1])[keep].reshape(-1, x.shape[-1])
+    return q.reshape(-1, 3), pick(n), pick(uv), pick(c), (np.array([[0, 1, 2], [0, 2, 3]])[None] + np.arange(len(keep))[:, None, None] * 4).reshape(-1, 3)
+
+
+SHEET = Sheet(4, 3)                                            # only for the places of the pictures
+BOX = {k: [SHEET.box(i, j) for i, j in w] for k, w in dict(oak=((0, 0), (1, 0)), beech=((2, 0), (3, 0)), willow=((0, 1), (1, 1)), thorn=((2, 1), (2, 1), (3, 1)), apple=((3, 0), (0, 2), (0, 2)), ears=((1, 2),), hay=((2, 2),), reeds=((3, 2),)).items()}
+KINDS = {                                                      # name: how to make it
+    'green_oak': lambda: round_tree(BOX['oak'], 77, 9.6, 11.0, .58, .42, 24, 14, 2.2),
+    'oak': lambda: round_tree(BOX['oak'], 301, 8.8, 8.6, .36),
+    'oak2': lambda: round_tree(BOX['oak'], 306, 7.6, 7.4, .30, .36, 15, 13, 1.8),
+    'beech': lambda: round_tree(BOX['beech'], 303, 9.6, 7.8, .34, .30, 18, 13, 1.8),
+    'willow': lambda: willow(BOX['willow'], 306, 7.4, 8.0),
+    'apple0': lambda: fruit_tree(BOX['apple'], 311),
+    'apple1': lambda: fruit_tree(BOX['apple'], 312, 4.2, 5.0, .17),
+    'apple2': lambda: fruit_tree(BOX['apple'], 315, 4.9, 4.4, .14),
+    'hedge0': lambda: hedge(BOX['thorn'], 311, 3.2, 1.55),
+    'hedge1': lambda: hedge(BOX['thorn'], 312, 3.2, 1.75, .5),
+    'hedge2': lambda: hedge(BOX['thorn'], 313, 3.2, 1.35),
+    'cock0': lambda: haycock(331, BOX['hay'][0]),
+    'cock1': lambda: haycock(332, BOX['hay'][0]),
+}
+_made = {}
+
+
+def shape(kind):
+    """one of KINDS, made once and kept for the next build"""
+    import hashlib
+    import pickle
+    if kind not in _made:
+        key = hashlib.md5(open(__file__, 'rb').read() + kind.encode()).hexdigest()[:16]
+        f = os.path.join('/tmp/village_shapes', key)
+        if not os.path.exists(f):
+            os.makedirs('/tmp/village_shapes', exist_ok=True)
+            d = {k: v for k, v in KINDS[kind]().items() if k != 'f'}
+            with open(f, 'wb') as o:
+                pickle.dump(d, o)
+        with open(f, 'rb') as o:
+            _made[kind] = pickle.load(o)
+    return _made[kind]
+
+
+if __name__ == '__main__':
+    Image.fromarray(leaf_sheet()[1], 'RGBA').save(sys.argv[1], optimize=True)
