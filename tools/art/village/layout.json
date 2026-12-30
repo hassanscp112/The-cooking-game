@@ -30,7 +30,7 @@
   {"name": "bees", "what": "the beekeeper's round house, itself a straw hive", "at": [124.4, 25.6], "turn": 12, "high": 5.3, "plot": [9.5, 9.5, 9.5, 9.5]},
   {"name": "two", "what": "two neighbours under one roof, one half combed and one half shaggy", "at": [138.6, 38.6], "turn": -36, "high": 5.9, "plot": [9.0, 9.0, 9.0, 6.0]},
   {"name": "washer", "what": "washes the village's hoods, they dry on lines behind the house", "at": [126.4, 61.0], "turn": 170, "high": 4.85, "plot": [6.6, 6.4, 7.0, 11.6]},
-  {"name": "hay", "at": [134.2, 84.4], "turn": -12, "high": 3.95, "plot": [8.5, 8.5, 7.0, 7.0]}
+  {"name": "hay", "at": [134.2, 84.4], "turn": 168, "high": 3.95, "plot": [8.5, 8.5, 7.0, 7.0]}
  ],
  "oven": {"at": [106.8, 31.6], "turn": -8, "r": 2.0, "high": 3.2},
  "way_on": {"note": "the road to the bigger places ends at the ravine: the bridge over it is not finished", "at": [175.1, 85.23]},
