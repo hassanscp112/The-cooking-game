@@ -4,9 +4,12 @@ extends RefCounted
 ## one is done. Any part of the kitchen can have some: it has steps(), and gives back a list of
 ##   {of = "camp", at = 10, mark = "stones", part = 0.4}
 ## of: which row it belongs to, see STAMPS; at: its place in there; mark: a picture in Marks; part: how far it is, 0..1.
-## A row is drawn from the moment one of its steps is open until all of them are done. Of two open rows the first in STAMPS is shown.
+## A row is drawn from the moment one of its steps is open until all of them are done. Of two open rows the first in STAMPS is shown. One that is done stays
+## in the list with all its steps, or nobody would see that it is.
 
-const STAMPS := {kitchen = "Kitchen open", roof = "Roof is up", road = "Ready to go", camp = "Camp ready"}
+const STAMPS := {kitchen = "Kitchen open", road = "Ready to go", camp = "Camp ready", roof = "Roof is up"}
+
+static var _open := ""                      # the row that was shown a moment ago
 
 
 ## {of, stamp, steps}, or {} if there is nothing to do
@@ -19,13 +22,18 @@ static func now(k: Kitchen) -> Dictionary:
 			if not rows.has(s.of):
 				rows[s.of] = []
 			rows[s.of].append(s)
-	var all := {}
+	for of: String in rows:
+		rows[of].sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at < b.at)
+	var was := _open
+	_open = ""
+	if rows.has(was) and _done(rows[was]):                   # for one picture: that is when it gets its stamp
+		return {of = was, stamp = STAMPS[was], steps = rows[was]}
 	for of: String in STAMPS:
-		if rows.has(of):
-			rows[of].sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at < b.at)
-			var row := {of = of, stamp = STAMPS[of], steps = rows[of]}
-			if rows[of].any(func(s: Dictionary) -> bool: return s.part < 1.0):
-				return row
-			if all.is_empty():
-				all = row
-	return all
+		if rows.has(of) and not _done(rows[of]):
+			_open = of
+			return {of = of, stamp = STAMPS[of], steps = rows[of]}
+	return {}
+
+
+static func _done(row: Array) -> bool:
+	return row.all(func(s: Dictionary) -> bool: return s.part >= 1.0)

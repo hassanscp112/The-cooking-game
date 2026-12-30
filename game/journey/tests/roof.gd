@@ -97,17 +97,16 @@ func _sold() -> void:
 	await at(out * Vector3(0, 0.5, 0.4), c.place)
 	await shot("r4_falls")
 	await wait(1.4)
-	check("it falls apart: four hoops, a shelf, the cloth", j.roof == Journey.LOOSE and j.parts().size() == 6 and j._outlines.size() == 5 and "roof" in e.gifts.owned and e.gifts.slots[0].is_empty() and k.thing(Gifts.FIRST) == null, [j.roof, j.parts().size(), j._outlines.size()])
+	check("the rope is gone: the folded roof and a shelf", j.roof == Journey.LOOSE and j.parts().size() == 2 and j._outlines.size() == 2 and "roof" in e.gifts.owned and e.gifts.slots[0].is_empty() and k.thing(Gifts.FIRST) == null, [j.roof, j.parts().size(), j._outlines.size()])
 	var bad := []
 	for it in j.parts():
 		var low := 9.0
 		for q: Vector3 in it.skin.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 			var w := it.global_transform * q
 			low = minf(low, w.y - Clearing.high(Vector2(w.x, w.z)))
-		var up := 0.5 if it.kind == "roof_cloth" else 0.0
-		if low < up - 0.03 or low > up + (0.17 if it.hoop() else 0.02):
+		if low < -0.04 or low > 0.04:
 			bad.append([it.number(), low])
-	check("all of it lies on the ground, nothing in it and nothing in the air", bad.is_empty(), bad)
+	check("both stand on the ground, nothing in it and nothing in the air", bad.is_empty(), bad)
 	await calm()
 	await shot("r4_loose")
 
@@ -120,13 +119,13 @@ func flat(p: Vector3) -> Vector2:
 func fetch_part(kind: String) -> RoofPart:
 	var it: RoofPart = null
 	for o in j.parts():
-		if o.kind == kind and o.holders.is_empty() and (it == null or o.global_position.y > it.global_position.y):
+		if o.kind == kind and o.holders.is_empty():
 			it = o
-	var m := it.global_transform * (it.shapes_middle() if not it.hoop() else Vector3(0, 0.6, 0.6))
+	var m := it.global_transform * (it.shapes_middle() if not it.hoop() else Vector3(0, 0.7, JourneyRoof.BENT))
 	var from := flat(m) + (c.place - flat(m)).normalized() * 0.95
 	if it.hoop():                                            # beside it, not in it
-		var side := (it.global_transform * Vector3(0, 0.6, 1.0) - it.global_transform * Vector3(0, 0.6, 0.0)).normalized()
-		from = flat(m + side * 0.80)
+		var side := (it.global_transform.basis * Vector3(0.3, 0, 1.0)).normalized()
+		from = flat(m + side * 0.85)
 	await at(m, from)
 	await wait(0.15)
 	if f.over != it:
@@ -137,24 +136,6 @@ func fetch_part(kind: String) -> RoofPart:
 	await calm()
 	check("%s: in both hands" % kind, it != null and f.hand().held == it and f.other().held == it, [f.hand().held, f.other().held, job()])
 	return it
-
-
-## goes to the cart with it and puts it there
-func onto(p: Vector3, from: Vector2, shots := "") -> void:
-	await at(p, from)
-	await wait(0.5)
-	if shots:
-		await shot(shots + "_before")
-	if job() != "journey_roof.gd":
-		print("  it goes nowhere: ", [job(), f.hand().held, f._hit.get("position"), p, c.place])
-	await hold(0.05)
-	if shots:
-		await watch(0.5)
-		await shot(shots + "_over")
-		await watch(0.62)
-		await shot(shots + "_down")
-	await watch(1.6 if not shots else 0.6)
-	await calm()
 
 
 func watch(secs: float) -> void:
@@ -168,93 +149,101 @@ func watch(secs: float) -> void:
 
 
 var eyes := 9.0                              # how near a hand came to the eyes meanwhile,
-var arm := 9.0                               # and an arm, all the time a piece is carried or put
+var sleeve := 9.0                               # and an arm, all the time a piece is carried or put
 
 
 func _process(_dt: float) -> void:
 	if is_instance_valid(c) and is_instance_valid(f) and f.hand().held is RoofPart:
 		for o in c.hands:
 			for bone: Array in [[o.shown.origin, o.elbow], [o.elbow, c.shoulder(o.side)]]:
-				arm = minf(arm, Geometry3D.get_closest_point_to_segment(c.head, bone[0], bone[1]).distance_to(c.head))
+				sleeve = minf(sleeve, Geometry3D.get_closest_point_to_segment(c.head, bone[0], bone[1]).distance_to(c.head))
+
+
+## `look_`: pictures at these moments, from your eyes and from `eye`
+func pull(done: Callable, most: float, name_: String, at_: Array, eye := Vector3.INF, to := Vector3.ZERO) -> float:
+	var secs := 0.0
+	arms = 0.0
+	f.grip = true
+	while not done.call() and secs < most:
+		await get_tree().process_frame
+		secs += get_process_delta_time()
+		for o in c.hands:
+			eyes = minf(eyes, o.shown.origin.distance_to(c.head))
+			if secs > 0.4 and o.global_position.distance_to(c.shoulder(o.side)) > arms:
+				arms = o.global_position.distance_to(c.shoulder(o.side))
+				_when = "%s at %.2f s, %s from %s" % [o.number, secs, o.global_position, c.place]
+		for n in at_.size():
+			if secs >= at_[n] and secs - get_process_delta_time() < at_[n]:
+				await shot("%s_%d" % [name_, n])
+				if eye != Vector3.INF:
+					await look(eye, to, "%s_from_%d" % [name_, n])
+	for i in 24:
+		await get_tree().process_frame
+	f.grip = false
+	await wait(0.2)
+	if not done.call():
+		print("       not done: ", [f._job.on if f._job is EasyJob else f._job, f._job.at_it if f._job is EasyJob else 0, f._job.spot() if f._job is EasyJob else 0, c.place, f.state, j._roof.shown if j._roof else -1.0])
+	print("       %s: %.2f s, longest arm %.2f (%s)" % [name_, secs, arms, _when])
+	return secs
+
+
+var arms := 0.0
 
 
 func _onto_the_cart() -> void:
-	var it := await fetch_part("roof_cloth")                 # in the wrong order first: it has nothing to lie on
-	await at(Vector3(0.3, 1.05, 0.3), Vector2(0.3, 1.5))
-	await wait(0.3)
-	await shot("r5_roll")
-	check("no cloth without hoops", job() != "journey_roof.gd" and j.roof_gap(it, Vector3(0, 1.0, 0.3)) == -1, job())
-	await at(Vector3(-2.6, 0.0, 3.0), Vector2(-2.6, 2.0))
-	await hold(0.05)
-	await calm()
-	check("so it is laid down", it.holders.is_empty(), job())
-	await wait(0.6)
-	for i in 4:
-		it = await fetch_part("roof_hoop")
-		if i == 0:
-			await shot("r5_hoop")
-			c.place = Vector2(-2.9, 2.6)
-			await at(Vector3(0, 1.2, 0), c.place)
-			await wait(0.5)
-			await shot("r5_hoop_carried")
-		var x := JourneyRoof.HOOPS[[2, 0, 3, 1][i]]
-		var road := i != 2
-		if not road:
-			c.place = Vector2(OpenCart.HALF.x + 1.8, 1.5)
-			await wait(0.3)
-			c.place = Vector2(OpenCart.HALF.x + 1.4, -1.6)
-			await wait(0.3)
-		await onto(Vector3(x - 0.08 * signf(x), 1.6, 0.42 if road else -0.75), Vector2(x, 1.35 if road else -1.6), "r5_%d" % i if i in [0, 2] else "")
-		check("hoop %d stands" % (i + 1), it == null or not is_instance_valid(it) or k.thing(it.id) == null, j.stands)
-		if not road:
-			c.place = Vector2(OpenCart.HALF.x + 1.4, 1.8)
-			await wait(0.3)
-	check("four of them, and now the cloth has its outline", not Array(j.stands.slice(0, 4)).has(0) and j._outlines.has(5) and not j.dry()[1], [j.stands, j._outlines.keys()])
+	var it := await fetch_part("roof_hood")
+	await shot("r5_roof")
+	c.place = Vector2(-2.9, 2.6)
+	await at(Vector3(0, 1.2, 0), c.place)
+	await wait(0.5)
+	await shot("r5_carried")
+	await look(Vector3(-0.6, 1.9, 4.6), Vector3(-2.6, 1.2, 1.6), "r5_carried_from")
+	await at(Vector3(-0.8, 1.2, 0.0), Vector2(-1.7, 2.0))
+	await wait(0.4)
+	await shot("r5_before")
+	check("the ring says what to do", job() == "journey_roof.gd", job())
+	await press()
+	check("a click sets it onto the end of the cart", j.hooped() and j.pulled == 0.0 and not j.covered() and k.thing(RoofPart.FIRST) == null and f.hand().held == null, [j.stands, j.pulled, f.hand().held])
+	await shot("r5_on")
 	var off := []
 	for q in k.items:
 		if q.id < 39000 and not q.shelved and q.holders.is_empty() and q.kind not in ["bucket", "ladle", "cauldron"] and q.global_position.distance_to(q.home.origin) > 0.05:
 			off.append([q.kind, q.global_position])
-	check("and push nothing away", off.is_empty(), off)
-	it = await fetch_part("roof_cloth")
-	await onto(Vector3(0.2, 1.02, 0.30), Vector2(0.2, 1.35), "r6")
-	check("the cloth hangs at them", j.hooped() and j.pulled == 0.0 and not j.covered())
+	check("and pushes nothing away", off.is_empty(), off)
+	await at(j._roof.trail() + Vector3(0, 0.6, 0.7), Vector2(-1.6, 1.2))
+	await wait(0.3)
+	check("one can take hold of it again", job() == "journey_roof.gd", job())
+	f.grip = true
+	await until(func() -> bool: return JourneyRoof.standing(j._roof.shown, j.hung) == 2, 3.0)
+	await wait(0.4)
+	f.grip = false
+	await wait(0.5)
+	var far := j.pulled
+	check("let go, and it stays as far as it is", far > 0.2 and far < 0.6 and not f.working(), [far, f.state])
+	await shot("r6_half")
+	await look(Vector3(-0.4, 1.7, 3.9), Vector3(-0.2, 1.6, 0), "r6_half_from")
 	var w := j.pack()
 	j.unpack(w)
-	check("a friend who comes now sees the same", j.hooped() and j.pulled == 0.0 and j.parts().size() == 1 and j.stands[4] == 0)
-	await _pull()
+	check("a friend who comes now sees the same", j.hooped() and j.pulled == far and j.parts().size() == 1 and not j.shelved() and absf(j._roof.shown - far) < 0.02, [j.pulled, j._roof.shown])
+	await at(j._roof.trail() + Vector3(0, 0.6, 0.7), Vector2(0.0, 1.2))
+	await wait(0.2)
+	var secs := await pull(func() -> bool: return j.covered(), 5.0, "r6_pull", [0.4, 0.9, 1.5, 2.0], Vector3(2.2, 2.0, 4.1), Vector3(0.0, 1.6, 0))
+	check("and then it is over the whole cart", j.covered() and j._cloth == null and not j.roofed() and secs < 3.4, [j.pulled, secs])
+	await wait(0.5)
+	await shot("r6_done")
+	check("every hoop stands in its place", range(4).all(func(i: int) -> bool: return absf(j._roof._hoops[i].position.x - JourneyRoof.HOOPS[i]) < 0.001) and j._roof.shown == 1.0)
 	it = await fetch_part("roof_shelf")
 	await shot("r7_shelf_carried")
-	await onto(Vector3(JourneyRoof.RACK.x + 0.29, 1.02, 0.25), Vector2(JourneyRoof.RACK.x, 1.5), "r7")
-	check("no hand came right before the eyes", eyes > 0.36, eyes)
-	check("and no arm, also on the way to the cart", arm > 0.14, arm)      # a sleeve is 6 cm thick and the picture begins at 6: nearer, one sees into it
+	await at(Vector3(JourneyRoof.RACK.x + 0.29, 1.02, 0.25), Vector2(JourneyRoof.RACK.x + 0.2, 1.9))
+	await wait(0.4)
+	check("the shelf has its place", job() == "journey_shelf.gd", job())
+	await pull(func() -> bool: return j.shelved(), 3.0, "r7_shelf", [0.5, 0.8])
+	check("no hand came right before the eyes", eyes > 0.30, eyes)
+	check("and no arm, also on the way to the cart", sleeve > 0.14, sleeve)      # a sleeve is 6 cm thick and the picture begins at 6: nearer, one sees into it
 	check("the shelf is on: all of the roof is there", j.roofed() and j.shelved() and j.parts().is_empty() and j._outlines.is_empty(), [j.roof, j.stands])
 
 
-func _pull() -> void:
-	await at(Vector3(0.0, 2.05, 0.45), Vector2(0.0, 1.0))
-	await wait(0.3)
-	check("one can take hold of the cloth", job() == "journey_cover.gd", job())
-	f.grip = true
-	var up := -9.0
-	for i in 30:                                             # the hands shoot up from below to take hold: an elbow above its hand would fill the picture
-		await get_tree().process_frame
-		for o in c.hands:
-			if o.shown.origin.y > c.head.y - 0.05:
-				up = maxf(up, o.elbow.y - o.shown.origin.y)
-	check("no elbow flies up while the hands take hold", up < 0.0, up)
-	await drag(Vector2(0, 0.14), 0.3)
-	await wait(0.1)
-	await shot("r6b_open")
-	await drag(Vector2(0, 0.36), 0.4)
-	await wait(0.1)
-	await shot("r6c_pull")
-	await drag(Vector2(0, 0.5), 0.4)
-	f.grip = false
-	await wait(0.8)
-	check("and it is over them", j.covered() and j._cloth == null and not j.roofed(), j.pulled)
-
-
-## the other way round: the roll put on from the camp, and a hoop laid down on the way
+## the other way round: begun at the horse's end, from the camp, in one go. And the folded roof put down on the way
 func _from_the_camp() -> void:
 	main.to_front()
 	Saved.start_new(false, true)
@@ -266,36 +255,22 @@ func _from_the_camp() -> void:
 	await wait(0.6)
 	j.comes_loose(Journey.roof_stands())
 	await wait(1.2)
-	var it := await fetch_part("roof_cloth")
-	await at(Vector3(-2.9, 0, 3.3), Vector2(-2.9, 2.2))
-	await hold(0.05)
-	await calm()
-	it = await fetch_part("roof_hoop")
-	await at(Vector3(-2.2, 0, 3.6), Vector2(-2.2, 2.4))
+	var it := await fetch_part("roof_hood")
+	await at(Vector3(-2.2, 0, 3.9), Vector2(-2.2, 2.6))
 	await wait(0.3)
 	await hold(0.05)
 	await calm()
-	await wait(0.5)
-	check("a hoop put down lies flat", it.holders.is_empty() and absf(it.global_basis.x.y) > 0.97 and Item.near_ground(it.global_position, 0.1), [it.global_transform])
+	await wait(1.2)
+	check("put down it lies still, and not in the ground", it.holders.is_empty() and it.global_position.y > -0.1 and it.global_position.y < 1.0, [it.global_transform])
 	await shot("r8_laid_down")
-	for i in 4:
-		j.put(RoofPart.FIRST + i, i, 1.0)
-	await wait(0.2)
-	it = k.thing(RoofPart.FIRST + 5)
-	it.global_transform = Transform3D(Basis(), Vector3(0.2, 0.02, -2.6))
-	await wait(0.2)
-	await fetch_part("roof_cloth")
-	await onto(Vector3(0.0, 1.02, -0.55), Vector2(0.0, -1.6), "r8")
-	check("the cloth hangs at the side of the camp", j.hooped() and j.hung == -1.0, [j.stands, j.hung])
-	await at(Vector3(0.0, 2.05, -0.80), Vector2(0.0, -1.35))
-	await wait(0.3)
-	f.grip = true
-	await drag(Vector2(0, 0.5), 0.5)
-	await shot("r8_pull")
-	await drag(Vector2(0, 0.6), 0.5)
-	f.grip = false
-	await wait(0.8)
-	check("and goes over to the road", j.covered() and j.dry()[1] == JourneyRoof.DRY)
+	await fetch_part("roof_hood")
+	c.place = Vector2(2.9, -1.9)
+	await at(Vector3(1.4, 1.1, -0.3), Vector2(2.2, -1.7))
+	await wait(0.4)
+	check("from the camp too", job() == "journey_roof.gd", job())
+	var secs := await pull(func() -> bool: return j.covered(), 7.0, "r8_pull", [0.5, 0.85, 1.6, 2.6, 3.8], Vector3(-2.0, 2.0, -4.1), Vector3(0.2, 1.6, 0))
+	check("in one go", j.covered() and j.hung == 1.0 and secs < 5.4 and j.dry()[1] == JourneyRoof.DRY, [j.pulled, j.hung, secs])
+	await wait(0.5)
 	await shot("r8_done")
 
 

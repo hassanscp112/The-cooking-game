@@ -315,7 +315,7 @@ func _do(c: String) -> void:
 				await get_tree().create_timer(0.08).timeout
 		"crates_of":                                          # crates_of KIND..: from now on there are crates of it. On the host
 			(main.kitchen.get_node("Pantry") as Pantry).bring(Array(w.slice(1)))
-		"roof":                                             # roof bring | roof pay N | roof cut: hoops and cloth beside the cart. On the host. roof put N: tries so many times to put a piece of it on the cart
+		"roof":                                             # roof bring | roof pay N | roof cut: hoops and cloth beside the cart. On the host. roof put N: tries so many times to put roof and shelf on the cart; roof pull N: pulls it N tenths
 			var gi := (main.kitchen.get_node("Evening") as Evening).gifts
 			if w[1] == "bring":
 				gi.bring(0, "roof")
@@ -325,10 +325,12 @@ func _do(c: String) -> void:
 				var j := main.kitchen.get_node("Journey") as Journey
 				for i in int(w[2]):
 					for one in j.parts():
-						if j.roof_gap(one, Vector3(0.3 * i, 1.0, 0.3)) >= 0:
-							j.put(one.id, j.roof_gap(one, Vector3(0.3 * i, 1.0, 0.3)), 1.0)
-							break
+						j.put(one.id, one.number(), -1.0)
 					await get_tree().create_timer(0.12).timeout
+			elif w[1] == "pull":                             # so many times a tenth of the way
+				for i in int(w[2]):
+					(main.kitchen.get_node("Journey") as Journey).act("cover", [0.1])
+					await get_tree().create_timer(0.08).timeout
 			else:
 				gi._in_bowl(0, int(w[2]))
 		"kitchen":                                          # kitchen ready | lead | pay N | wedge: on the host. kitchen home: everybody has eaten, on every device. kitchen stage N: goes on when it is that far. kitchen do NAME ARG..: a deed as if by hand. kitchen LABEL: how far it is
