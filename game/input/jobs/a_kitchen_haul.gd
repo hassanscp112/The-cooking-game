@@ -15,7 +15,8 @@ var _at := KitchenComes.NONE     # which cart
 
 
 func title() -> String:
-	return "pull" if _cart().stage == KitchenComes.MOVED else "push"
+	var k := _cart()             # there is none in the endless game, and every job is asked for its title there too
+	return "pull" if k and k.stage == KitchenComes.MOVED else "push"
 
 
 func motion() -> String:
