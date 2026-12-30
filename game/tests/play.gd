@@ -305,7 +305,11 @@ func _do(c: String) -> void:
 				await get_tree().create_timer(0.05).timeout
 		"tripod":                                           # tripod: poles and pot over the first fire, as if by hand
 			var tr := main.kitchen.get_node("Travel") as Travel
-			for deed: Array in [["lay", tr.poles.id, "stand", 0.0], ["open", 1.0], ["lay", tr.pot.id, "chain", 0.0]]:
+			for deed: Array in [["lay", tr.poles.id, "stand", 0.0, Vector2.INF], ["open", 1.0], ["lay", tr.pot.id, "chain", 0.0, Vector2.INF]]:
+				var n := 0
+				while deed[1] is int and deed[1] == tr.pot.id and not tr.stands() and n < 180:      # the pot waits until the poles stand
+					n += 1
+					await get_tree().process_frame
 				tr.act(deed[0], deed.slice(1))
 				await get_tree().create_timer(0.3).timeout
 		"sparks":                                           # sparks N: so many strikes at the first fire

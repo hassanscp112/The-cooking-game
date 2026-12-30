@@ -30,15 +30,6 @@ func until_(ok: Callable, secs: float, look := Callable()) -> void:
 		print("NEVER ", t)
 
 
-func one_click(what: String, then: float) -> void:
-	if job() != what:
-		print("NOT MEANT ", what, " but ", job(), " ", f._hit.get("position"), " ", c.place)
-	f.grip = true
-	await wait(0.05)
-	f.grip = false
-	await wait(then)
-
-
 ## what isn't in the film: the picture stands still meanwhile
 func unseen(on: bool) -> void:
 	RenderingServer.render_loop_enabled = not on
@@ -119,7 +110,7 @@ func _film() -> void:
 	await wait(0.5)
 	await walk(flat(sh * Vector3(2.6, 0, -1.15)), tip)
 	await wait(0.3)
-	await one_click("a_travel_shafts.gd", 1.4)
+	await keep(func() -> bool: return not kc.hitched, 4.0, 0.3)
 	mark("free")
 	await until_(func() -> bool: return false if kc.horse.walking() else true, 4.2, func() -> Vector3: return kc.horse.global_position + Vector3.UP * 1.0)
 	await wait(0.2)
