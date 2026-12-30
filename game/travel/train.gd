@@ -27,6 +27,7 @@ const PAIR := 0.47                           # two horses: each is so far from t
 const OUTER := 0.86                          # three: one between the shafts, and one so far out at each side of it
 const AHEAD := 3.1                           # so far before their place they wait until the pole is made: a cook needs room between it and them
 const STALL := KitchenComes.STALL
+const STRAW := 1.10                          # so far to each side the straw roof reaches
 const LEADS := [Vector3(3.92, 0, 0.0), Vector3(2.80, 0, 0.66)]       # who pulls it walks backwards before it with the rope in both hands, and at the end beside it: on
                                              # the outer side, the first cart stands across the inner one
 const HOLDS := [[Vector3(3.36, 1.13, -0.07), Vector3(3.42, 1.17, 0.08)], [Vector3(3.10, 1.09, 0.05), Vector3(2.96, 1.08, 0.12)]]      # right hand and left hand, there and there: never one rope over the other
@@ -1067,9 +1068,15 @@ func _stand_in_the_way() -> void:
 	for b in _blocks:
 		kitchen.blocks.erase(b)
 	_blocks.clear()
+	var low := 1.0 - smoothstep(0.35, 0.70, cart().high) if two() else 0.0
 	if rolled():
 		for x: float in [-1.35, -0.68, 0.0, 0.68, 1.35]:
 			_block(cart().cart.global_transform * Vector3(x, 0, 0), KitchenComes.wide() + 0.18)
+	if low > 0.0:                                            # the straw hangs at breast height: nobody's head goes through it
+		for x: float in [-1.05, -0.52, 0.0, 0.52, 1.05]:
+			_block(cart().cart.global_transform * Vector3(x, 0, 0), lerpf(KitchenComes.wide() + 0.18, STRAW + 0.17, low))
+		for i in 4:
+			_block(cart().cart.global_transform * Vector3(2.15 if i % 2 else -2.15, 0, STRAW - 0.30 if i / 2 else 0.30 - STRAW), 0.50 * low)      # and its corners. In the middle of its ends one kneels and pulls
 	if hooked and not t.moving:                              # and nobody through the rope between the two carts: one goes round
 		var from := cart().cart.global_transform * Vector3(TIP.x, 0, 0)
 		var to := t.cart.global_transform * Vector3(HOOK.x, 0, 0)

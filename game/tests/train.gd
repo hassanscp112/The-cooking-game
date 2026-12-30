@@ -330,12 +330,16 @@ func roof_(up: bool, side := -1.0) -> void:
 
 
 var _in_straw := 0
+var _straw_at := []
 
 
 func _no_straw() -> void:
 	var p := kc.cart.global_transform.affine_inverse() * c.camera.global_position
-	if absf(p.x) < 2.42 and absf(p.z) < 1.2 and p.y > 1.12 + KitchenComes.raised(kc.high) and p.y < 2.3:
+	var up := p.y - KitchenComes.raised(kc.high) - 1.52       # over the edge it goes in like a tent, measured on assets/cart/thin_parts.glb
+	var far := Vector2(2.34, 1.13) if up < 0.02 else Vector2(2.32, 1.12) - Vector2(2.9, 2.25) * minf(up, 0.2)
+	if absf(p.x) < far.x and absf(p.z) < far.y and up > -0.42 and up < 0.8:
 		_in_straw += 1
+		_straw_at = [p.snapped(Vector3.ONE * 0.01), f._job.title() if f._job else "", f.walk]
 
 
 func wedges_() -> void:
@@ -347,7 +351,7 @@ func wedges_() -> void:
 	await click((tr.ring_at(-1.0) + tr.ring_at(1.0)) * 0.5 if goes else tr.ring_at(1.0), 0.5, 5.0)
 	await secs(0.8)
 	get_tree().process_frame.disconnect(_no_straw)
-	check("the head never comes into the straw", _in_straw == 0, _in_straw)
+	check("the head never comes into the straw", _in_straw == 0, [_in_straw, _straw_at])
 	check("both wedges are %s" % ("hung up" if goes else "under the wheels"), tr.out == (1.0 if goes else 0.0), state())
 
 
@@ -418,13 +422,13 @@ func the_rope() -> void:
 func up_and_off() -> void:
 	var at := from_cart(c.head)
 	var front := at.x > 4.2                                  # from before the horses' heads: round the first one
-	var side := 1.0 if front else signf(at.z)                # one gets up behind the horse, before the wheel
+	var side := 1.0 if front or tr.hooked and at.x < 0.0 else signf(at.z)      # one gets up behind the horse, before the wheel. From the hook one goes round the open side
 	var me := t._pose * Vector3(2.62 if side > 0.0 else 2.1, 0, 1.45 * side)
 	var round_ := []
 	if front:
 		round_ = [flat_(t._pose * Vector3(at.x + 0.7, 0, 0.9)), flat_(t._pose * Vector3(at.x, 0, 1.8)), flat_(t._pose * Vector3(4.0, 0, 1.75))]
 	elif at.x < 0.0:
-		round_ = [flat_(t._pose * Vector3(-2.4, 0, 1.75 * side)), flat_(t._pose * Vector3(1.4, 0, 1.75 * side))]
+		round_ = [flat_(t._pose * Vector3(-3.0, 0, 1.2 * side)), flat_(t._pose * Vector3(-2.2, 0, 1.75 * side)), flat_(t._pose * Vector3(1.4, 0, 1.75 * side))]
 	await to_(me.x, me.z, t.seat_at(0).origin, round_)
 	await click(t.seat_at(0).origin)
 	await secs(0.8)
@@ -491,7 +495,10 @@ func whole() -> void:
 	await roof_(false)
 	await wedges_()
 	print("== food cart ready ", time.call(), " ", state())
+	_in_straw = 0
+	get_tree().process_frame.connect(_no_straw)
 	await the_pair()
+	check("and never on the way to the horses", _in_straw == 0, [_in_straw, _straw_at])
 	print("== horses ", time.call(), " ", state())
 	await up_and_off()
 	print("   %.1f s" % await wait_until(func() -> bool: return t.s > Train.WAITS - 0.1 and t.v < 0.01, 25.0))
@@ -500,6 +507,8 @@ func whole() -> void:
 	await pull_it()
 	print("== hooked ", time.call(), " ", state())
 	await up_and_off()
+	get_tree().process_frame.disconnect(_no_straw)
+	check("and never on the way to the bench either", _in_straw == 0, [_in_straw, _straw_at])
 	await secs(1.0)
 	await pull(Vector2(0, -0.1), 0.2)
 	await drive()

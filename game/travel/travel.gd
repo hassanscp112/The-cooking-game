@@ -721,6 +721,9 @@ func _drive(dt: float) -> void:
 		s += e
 		_off -= e
 	moving = v > 0.02
+	if not moving and gait == 0 and s > end - 0.12:            # at its goal everybody has it in the very same place, whatever the last word from the host was
+		s = move_toward(s, end, 0.10 * dt)
+		_off = 0.0
 	if kitchen.host():
 		if place == "camp" and s > end - 0.05:
 			if train.holds() == INF:

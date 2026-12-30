@@ -46,7 +46,7 @@ for at in ("folded", "low", "ready", "late", "near", "hooked", "rolls", "there",
 a = t[0]
 if a.get("low", {}).get("train", {}).get("high") != 0: wrong("the roof is not down", a.get("low"))
 if not all(a.get("ready", {}).get("train", {}).get(k) for k in ("tied", "reins", "strap", "hung")): wrong("the two horses are not in", a.get("ready"))
-if not 2 < a.get("late", {}).get("train", {}).get("u", 0) < 7: wrong("the third did not come half way", a.get("late"))
+if not 0.6 < a.get("late", {}).get("train", {}).get("u", 0) < 2.7: wrong("the third did not come half way", a.get("late"))
 if sorted(a.get("near", {}).get("train", {}).get("pulls", [])) != [0, 1, 2]: wrong("not all three pull and push", a.get("near"))
 if not a.get("hooked", {}).get("train", {}).get("hooked"): wrong("not hooked on", a.get("hooked"))
 if a.get("rolls", {}).get("v", 0) < 1.5: wrong("it should trot", a.get("rolls"))
