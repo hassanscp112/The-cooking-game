@@ -384,7 +384,7 @@ func _ladle() -> void:
 
 func _in_pot(it: Item) -> Transform3D:
 	var pot := (kitchen.get_node("Tripod") as Tripod).pot
-	return pot.global_transform * pot.leaning(it, Vector3(1, 0, 0.8).normalized())
+	return pot.hanging(Vector2.ZERO) * Transform3D(Basis(Vector3.UP, pot._still_turn() - pot.turn), Vector3.ZERO) * pot.leaning(it, pot.waits())      # as it will hang once it is still
 
 
 ## A piece goes into a gap of the first fire. Two may want the same one at once, so here the host says who has it

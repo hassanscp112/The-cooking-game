@@ -2662,7 +2662,7 @@ func _leave_ladle() -> void:
 	arm.y = 0.0
 	arm = arm.normalized()
 	if _vessel is Hung:
-		_place = _vessel.global_transform * _vessel.leaning(it, arm)
+		_place = _vessel.global_transform * _vessel.leaning(it, _vessel.beside_poles(arm))
 		_start_put()
 		return
 	var wide := _vessel.round_part()
@@ -2717,6 +2717,8 @@ func _steady_grip(it: Item) -> Transform3D:
 	var inv := it.global_transform.affine_inverse()
 	var p := it.global_position
 	var side := cook.facing() * Vector3(-1, 0, 1.0 if it is Hung else 0.0).normalized()      # a hanging pot's handle stands at its sides: hold it in front of that
+	if it is Hung:
+		return it.rim_grip(-1.0, inv * (p + side * it.wide()), inv.basis * _arm(p, -1.0))
 	return it.easy_grip(-1.0, inv * (p + side * it.wide()), inv.basis * _arm(p, -1.0))
 
 

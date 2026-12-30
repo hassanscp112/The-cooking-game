@@ -6,6 +6,7 @@ const OVER := 0.16               # how high its lip waits over the water, metres
 const DEEP := 0.022              # and how deep it goes under
 
 var _at := Vector3.ZERO          # where it goes in, on the water
+var _seen := Vector3.INF         # where the look met the water
 var _off := Vector2.ZERO         # how far you have moved it from there
 var _shown := Vector2.ZERO
 var _t := 0.0
@@ -23,17 +24,35 @@ func title() -> String:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	if held == null or hit.is_empty() or hit.collider is Item or not Hollow.of(held) or held.card.has("hangs"):
+	if held == null or hit and hit.collider is Item or not Hollow.of(held) or held.card.has("hangs"):
 		_busy = false
 		return null
 	var l := f.cook.kitchen.get_node_or_null("Liquids") as Liquids
 	if l == null:
 		return null
-	var p: Vector3 = hit.position
-	if l.water_at(p) < p.y or not f._near(p):
+	var p := _meets(l, hit)
+	if p == Vector3.INF or not f._near(p):
 		_busy = false
 		return null
+	_seen = p
 	return held
+
+
+## Where your look goes into the water. The water stops no ray: behind it that finds the bottom, or the far bank, and it is not about those
+func _meets(l: Liquids, hit: Dictionary) -> Vector3:
+	var a := f.cook.camera.project_ray_origin(f.at)
+	var n := f.cook.camera.project_ray_normal(f.at)
+	if n.y > -0.05:
+		return Vector3.INF
+	var far := a.distance_to(hit.position) + 0.02 if hit else 3.0
+	var s := 0.4
+	while s < far + 0.05:
+		var p := a + n * minf(s, far)
+		var high := l.water_at(p)
+		if high >= p.y - 0.02 and high > -INF:
+			return Vector3(p.x, high, p.z)
+		s += 0.05
+	return Vector3.INF
 
 
 ## down between the banks: begin() has looked for a place where it fits
@@ -45,17 +64,29 @@ func knows_its_way() -> bool:
 func begin(_on: Item, at: Vector3) -> void:
 	if _busy:
 		return
+	if _seen != Vector3.INF:
+		at = _seen
 	var l: Liquids = f.cook.kitchen.get_node("Liquids")
 	var feet := Vector3(f.cook.place.x, 0, f.cook.place.y)
 	var way := Vector3(at.x, 0, at.z) - feet
 	_at = at
 	var r := Hollow.of(f.hand().held).brim.x
-	for i in 12:                                             # not into the bank, and not farther than the arm
-		var p := feet + way.normalized() * clampf(way.length(), 0.42 + r + i * 0.03, 0.66 + r)
-		if l.water_at(p) > -INF and l.water_at(p - way.normalized() * (r + 0.03)) > -INF:
-			_at = p
-			break
-	_at.y = l.water_at(_at) if l.water_at(_at) > -INF else at.y
+	var mouth := (f.cook.facing() * _way() * Vector3(1, 0, 1)).normalized() * r      # the water runs in on this side: there has to be some, too
+	var best := INF
+	for turn: float in [0.0, -0.12, 0.12, -0.25, 0.25, -0.4, 0.4]:
+		var to := way.normalized().rotated(Vector3.UP, turn)
+		for i in 12:                                         # not into the bank, and not farther than the arm
+			var p := feet + to * minf(0.42 + r + i * 0.03, 0.66 + r)
+			var high := l.water_at(p)
+			var there := l.water_at(p + mouth)
+			if high == -INF or there == -INF or l.water_at(p - to * (r + 0.03)) == -INF:
+				continue
+			var off := Vector2(p.x - at.x, p.z - at.z).length() + absf(turn) * 0.3
+			if off < best:
+				best = off
+				_at = Vector3(p.x, minf(high, there), p.z)
+	if best == INF:
+		_at.y = l.water_at(_at) if l.water_at(_at) > -INF else at.y
 	_off = Vector2.ZERO
 	_shown = Vector2.ZERO
 	_t = 0.0
