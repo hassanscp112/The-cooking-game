@@ -22,7 +22,7 @@ Q = math.pi / 2
 def build():
     b = Room('grocery', 11)
     b.hang = Bag(77)                                           # what hangs on strings: a piece of its own, because it sways. Its marks: from where each thing hangs
-    b.hang.from_ = []
+    b.hang.from_, b.hang.called = [], []
     r = np.random.default_rng(4)
     shell(b, r)
     twigs = tree(b, r)
@@ -36,7 +36,7 @@ def build():
     lamps(b)
     tx, tz = b.h['tree'][:2]
     b.soil(lambda p, f, t: (None, .8 * step(1.9, .7, np.hypot(p[:, 0] - tx, p[:, 2] - tz) + .5 * SOFT(p, .35)) * step(1.1, .1, p[:, 1])), None, 'moss')
-    b.off = .014
+    b.off = .042
     return b
 
 
@@ -161,6 +161,8 @@ def tree(b, r):
     k = np.linspace(0, 1, len(trunk))
     rad = np.interp(k, [0, .12, .22, .4, .6, .82, 1], [1.62, 1.34, 1.12, .98, .92, 1.02, .92]) * tr
     # deep furrows: the trunk is not round, it is made of what were once several stems
+    top = trunk[-1]                                          # its shoulder is round: the limbs come out of it
+    trunk, rad = np.concatenate([trunk, top + UP * [[.13], [.24], [.31]]]), np.concatenate([rad, rad[-1] * np.array([.86, .60, .12])])
     n = 17
     an = np.linspace(0, TAU, n + 1)
     lobes = 1 + .085 * np.sin(an * 5 + .4) + .05 * np.sin(an * 3 + 1.7)
@@ -183,11 +185,11 @@ def tree(b, r):
     # up there it parts. One limb goes out through the straw, the others stay in and carry the roof
     f = v3(tx, 2.75, tz)
     limbs = {
-        'out': ([f - UP * .25, f + v3(.10, .55, -.05), v3(tx + .30, 4.3, tz - .18), v3(tx + .12, 5.4, tz - .05), v3(tx - .10, 6.6, tz + .10), v3(tx - .05, 7.4, tz + .1)], .40, .27, 10),
-        'left': ([f - UP * .30 - v3(.10, 0, 0), f + v3(-.42, .38, .22), v3(.35, 3.75, -.35), v3(-.75, 4.15, .05), v3(-1.75, 4.42, .35), v3(-2.55, 4.52, .75), v3(-3.05, 4.42, 1.3)], .34, .06, 9),
-        'desk': ([f - UP * .30 + v3(.1, 0, .1), f + v3(.38, .35, .45), v3(2.45, 3.45, .25), v3(2.85, 3.66, 1.15), v3(3.35, 3.86, 2.0), v3(3.45, 3.95, 2.9)], .28, .055, 8),
-        'loft': ([f - UP * .28 + v3(.1, 0, -.1), f + v3(.52, .22, -.42), v3(2.85, 3.18, -2.05), v3(3.45, 3.62, -2.75), v3(3.5, 3.95, -3.45)], .27, .08, 8),
-        'back': ([f - UP * .28 - v3(.05, 0, .1), f + v3(-.35, .42, -.50), v3(.85, 3.75, -2.1), v3(.15, 4.05, -2.75), v3(-.75, 4.15, -3.2)], .25, .05, 8)}
+        'out': ([f - UP * .25, f + v3(.10, .55, -.05), v3(tx + .30, 4.3, tz - .18), v3(tx + .12, 5.4, tz - .05), v3(tx - .10, 6.6, tz + .10), v3(tx - .05, 7.4, tz + .1)], .44, .27, 10),
+        'left': ([f - UP * .30 - v3(.10, 0, 0), f + v3(-.42, .38, .22), v3(.35, 3.75, -.35), v3(-.75, 4.15, .05), v3(-1.75, 4.42, .35), v3(-2.55, 4.52, .75), v3(-3.05, 4.42, 1.3)], .40, .06, 9),
+        'desk': ([f - UP * .30 + v3(.1, 0, .1), f + v3(.38, .35, .45), v3(2.45, 3.45, .25), v3(2.85, 3.66, 1.15), v3(3.35, 3.86, 2.0), v3(3.45, 3.95, 2.9)], .36, .055, 8),
+        'loft': ([f - UP * .28 + v3(.1, 0, -.1), f + v3(.52, .22, -.42), v3(2.85, 3.18, -2.05), v3(3.45, 3.62, -2.75), v3(3.5, 3.95, -3.45)], .34, .08, 8),
+        'back': ([f - UP * .28 - v3(.05, 0, .1), f + v3(-.35, .42, -.50), v3(.85, 3.75, -2.1), v3(.15, 4.05, -2.75), v3(-.75, 4.15, -3.2)], .32, .05, 8)}
     lines = {}
     for name, (pts, r0, r1, m) in limbs.items():
         q = b.bend(pts, 3)
@@ -326,11 +328,11 @@ def stairs(b, r):
     z = -3.05
     b.barrel((lowx + .02, y0, z), .265, .22, 13, 'wood', full=None, hoops=(.22, .78), belly=1.05)
     b.heap((lowx + .02, y0 + .13, z), .24, .24, .02, 'straw', 1, 11, 2, .012)
-    b.pile('potato', (lowx + .02, y0 + .16, z), (.18, .18), 28, round_=True)
+    b.pile('potato', (lowx + .02, y0 + .16, z), (.18, .18), 23, round_=True)
     b.crate((lowx + .01, y0 + .035, -2.32), (.34, .15, .25), Q, .12, 'wood')
-    b.pile('tomato', (lowx + .01, y0 + .12, -2.32), (.27, .18), 28, Q)
+    b.pile('tomato', (lowx + .01, y0 + .12, -2.32), (.27, .18), 24, Q)
     b.basket((lowx, y0, -1.50), .29, .13, 14, flare=1.10, squash=(.92, 1.15), floor=.065)
-    b.pile('beetroot', (lowx, y0 + .11, -1.50), (.17, .19), 24, round_=True)
+    b.pile('beetroot', (lowx, y0 + .11, -1.50), (.17, .19), 20, round_=True)
     trough(b, (lowx, y0, -.55), .95, .24, Q)
     b.pile('cucumber', (lowx, y0 + .10, -.55), (.34, .10), 22, Q, lies='x')
     b.crate((lowx + .01, y0 + .035, .62), (.32, .14, .24), Q, .10, 'grey')
@@ -341,13 +343,13 @@ def stairs(b, r):
     b.bowl((midx + .02, y1, -3.10), .21, .13, 'glaze', 13)
     b.pile('lemon', (midx + .02, y1 + .07, -3.10), (.12, .12), 19, round_=True)
     b.crate((midx, y1 + .02, -2.50), (.27, .12, .20), Q, .08, 'grey')
-    b.pile('pepper', (midx, y1 + .08, -2.50), (.21, .14), 16, Q)
+    b.pile('pepper', (midx, y1 + .08, -2.50), (.21, .14), 13, Q)
     b.basket((midx + .02, y1, -1.82), .20, .12, 12, floor=.075)
-    b.pile('garlic', (midx + .02, y1 + .11, -1.82), (.13, .13), 22, round_=True)
+    b.pile('garlic', (midx + .02, y1 + .11, -1.82), (.13, .13), 19, round_=True)
     b.bowl((midx + .02, y1, -1.24), .20, .075, 'wood', 12, .5)
     b.pile('chili', (midx + .02, y1 + .06, -1.24), (.11, .12), 24, round_=True, lies='x')
     b.crate((midx, y1 + .02, -.52), (.28, .12, .20), Q, .08, 'wood')
-    b.pile('mushroom', (midx, y1 + .08, -.52), (.22, .14), 22, Q)
+    b.pile('mushroom', (midx, y1 + .08, -.52), (.22, .14), 18, Q)
     b.jar((midx, y1, .10), .125, .24, 'clay', 12, .78, .84, lid='linen')
     b.basket((midx, y1, .62), .19, .15, 12, flare=1.2)
     b.heap((midx, y1 + .10, .62), .155, .155, .05, 'amber', 9, 10, 2, .03)
@@ -502,8 +504,8 @@ def barrow(b, r):
     m = place((-.70, 0, .62), .16)
     b.take(s, m)
     to = lambda x, yy, z: m[:3, :3] @ v3(x, yy, z) + m[:3, 3]
-    b.stop(tuple(to(0, .42, 0)), (W + .10, .42, L + .08), .16)
-    b.pile('pumpkin', to(0, y + .13, -.06), (.27, .56), 22, .16)
+    b.stop(tuple(to(0, .385, 0)), (W + .10, .385, L + .08), .16)
+    b.pile('pumpkin', to(0, y + .13, -.06), (.27, .56), 19, .16)
     b.mark('price_pumpkin', to(W + .032, y + .11, .15), 90 + math.degrees(.16))
     # the big ones, that nobody can lift, sit on the floor
     for x, z, q, k in ((-.62, -1.02, .30, 0), (-.10, -1.30, .21, 1), (.52, -.55, .17, 2)):
@@ -534,9 +536,9 @@ def cabbages(b, r, at, wide, many):
         c = np.asarray(at) + v3(math.cos(a) * wide * q, .05 * (1 - q) + .02, math.sin(a) * wide * q)
         s = .085 * r.uniform(.9, 1.15)
         b.lathe([(.001, -s * .9), (s * .75, -s * .55), (s, 0), (s * .8, s * .6), (.001, s * .92)], 8, c, 'leaf', .05)
-        for i in range(9):
+        for i in range(7):
             e = i * 2.399963
-            y = -.5 + 1.0 * i / 9
+            y = -.5 + 1.0 * i / 7
             o = v3(math.cos(e), 0, math.sin(e))
             leaf(b, c + o * s * .72 + UP * (y * s * .8 - .02), o * (.75 - .5 * y) + UP * (.9 + .4 * y), o, s * 1.5, s * 1.45, 'leaf' if i % 3 else 'moss', .5)
 
@@ -561,7 +563,7 @@ def front(b, r):
         b.basket((.22, .0 + .085 * k, zf - .36), .25 - .008 * k, .22, 13, flare=1.18, handle=.20 if k == 2 else None, turn=.4)
     b.drum((.22, .18, zf - .36), .26, .18)
     b.crate((.92, .0, zf - .34), (.30, .26, .22), .06, 0, 'wood')
-    b.pile('beetroot', (.92, .12, zf - .34), (.22, .15), 15, .06, ware=False)
+    b.pile('beetroot', (.92, .12, zf - .34), (.22, .15), 12, .06, ware=False)
     b.stop((.92, .15, zf - .34), (.31, .15, .23), .06)
     # left of the door: firewood's place in winter, now a bench with tools of the garden
     x0, x1 = -b.w + .22, -3.95
@@ -581,16 +583,17 @@ def front(b, r):
 # ------------------------------------------------------------ what hangs: from limbs, poles and rafters. It sways, so each piece says from where it hangs
 def above(b, r, twigs):
     h = b.hang
-    def hung(at, long, make):
+    def hung(at, long, make, called='bunch'):
         q = Bag(int(r.integers(1e6)))
         q.r = np.random.default_rng(int(r.integers(1e6)))
         make(q, np.asarray(at, float))
         h.take(q)
         h.from_.append([*[float(v) for v in at], float(long), sum(len(x) for x in q.p)])
+        h.called.append(called)
     L, D, F, K = (b.limbs[k] for k in ('left', 'desk', 'loft', 'back'))
     low = lambda line, i: np.array(line[i]) - UP * .06
     # over the counter and the way to it: garlic and onions
-    for line, i, long, what, rr, n in ((D, 7, 1.25, 'garlic', .040, 10), (D, 9, 1.05, 'onion', .046, 9), (D, 12, 1.30, 'garlic', .040, 10), (L, 6, 1.30, 'onion', .046, 9), (L, 9, 1.10, 'garlic', .038, 9)):
+    for line, i, long, what, rr, n in ((D, 7, 1.25, 'garlic', .046, 8), (D, 9, 1.05, 'onion', .052, 7), (D, 12, 1.30, 'garlic', .046, 8), (L, 6, 1.30, 'onion', .052, 7), (L, 9, 1.10, 'garlic', .044, 7)):
         at = low(line, i)
         def make(q, a, long=long, what=what, rr=rr, n=n, i=i):
             q.tube([a, a - UP * (long - .72)], .008, 4, 'rope')
@@ -603,7 +606,7 @@ def above(b, r, twigs):
             long = .95 + .22 * (k * 7 % 4) / 3 if x < 0 else .72
             def make(q, a, long=long, k=k):
                 q.tube([a, a - UP * (long - .34)], .006, 4, 'rope')
-                bundle(q, a - UP * (long - .36), .36 + .05 * (k % 2), .115, ('leaf', 'moss', 'amber', 'leaf')[k % 4], k, 9)
+                bundle(q, a - UP * (long - .36), .36 + .05 * (k % 2), .115, ('leaf', 'moss', 'amber', 'leaf')[k % 4], k, 7)
             hung(a, long, make)
     # chilies on strings, down from the rafters by the front wall
     for k, x in enumerate((-.75, -.35, .05)):
@@ -621,22 +624,22 @@ def above(b, r, twigs):
             q.rope(c + UP * (rr * .62 + .42), a, 0, .012, 2)
             if kind:
                 q.heap(c + UP * rr * .42, rr * .8, rr * .8, .09, kind, 3, 10, 2, .04)
-        hung(at, at[1] - y, make)
+        hung(at, at[1] - y, make, 'wicker')
     # something green has come in at the left window and gone on under the straw
     way = b.bend([(-b.w + .05, 1.85, -.18), (-b.w + .05, 2.35, .06), (-b.w + .07, 2.62, .55), (-b.w + .09, 2.60, 1.5), (-b.w + .08, 2.48, 2.3), (-b.w + .06, 2.1, 2.75)], 4)
     b.tube(way, np.linspace(.018, .006, len(way)), 4, 'bark')
-    for k in range(95):
+    for k in range(78):
         t = r.uniform(.02, 1) * (len(way) - 1)
         i = min(int(t), len(way) - 2)
         p = way[i] + (way[i + 1] - way[i]) * (t - i) + v3(r.uniform(.0, .10), r.normal() * .11 - .05, r.normal() * .09)
-        leaf(b, p, v3(.35, -1, r.normal() * .6), v3(1, .3, 0), r.uniform(.12, .20), r.uniform(.10, .16), 'leaf' if k % 6 else 'moss', .3)
+        leaf(b, p, v3(.35, -1, r.normal() * .6), v3(1, .3, 0), r.uniform(.12, .18), r.uniform(.085, .125), 'leaf' if k % 6 else 'moss', .3)
     # leaves, most of them green still, some turned; and some lie on the floor where they came down
     for q in twigs:
-        for _ in range(19):
+        for _ in range(14):
             t = r.uniform(.2, 1.08)
             p = q[0] + (q[-1] - q[0]) * min(t, 1) + r.normal(size=3) * [.16, .09, .16]
             p[1] = min(p[1], float(roof(b, p[0])) - .16)
-            leaf(b, p, unit(q[-1] - q[0]) * .5 + r.normal(size=3) * .6 + v3(0, -.55, 0), UP + r.normal(size=3) * .3, r.uniform(.16, .26), r.uniform(.10, .155), 'leaf' if r.random() < .78 else 'amber')
+            leaf(b, p, unit(q[-1] - q[0]) * .5 + r.normal(size=3) * .6 + v3(0, -.55, 0), UP + r.normal(size=3) * .3, r.uniform(.18, .29), r.uniform(.115, .17), 'leaf' if r.random() < .78 else 'amber')
     tx, tz = b.h['tree'][:2]
     # and some are on their way down through the hole, one now and then. The shader lets them fall
     for k in range(9):
@@ -646,7 +649,8 @@ def above(b, r, twigs):
         leaf(q, (at + [0, -4.3, 0]), v3(1, 0, 0), UP, .15, .09, ('leaf', 'amber', 'amber')[k % 3], .3)
         h.take(q)
         h.from_.append([*[float(v) for v in at], 0., sum(len(x) for x in q.p)])
-    for _ in range(46):
+        h.called.append('')
+    for _ in range(34):
         a, q = r.uniform(0, TAU), 1.0 + abs(r.normal()) * .8
         p = v3(tx + math.cos(a) * q, .012, tz + math.sin(a) * q)
         if abs(p[0]) < b.w - .3 and abs(p[2]) < b.d - .3 and not (p[0] > 1.9 and p[2] > .3) and p[0] < 4.5:
@@ -665,7 +669,7 @@ def lamps(b):
             else:
                 up = float(roof(b, at[0])) - .1 - at[1]
         lantern(b, at, size, up)
-        b.lamps.append(Lamp(at, power))
+        b.lamps.append(Lamp(at, power * 1.3))
 
 
 def trough(b, at, long, wide, turn, tile='warm', high=.15):

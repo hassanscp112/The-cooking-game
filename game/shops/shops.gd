@@ -26,6 +26,9 @@ const LANDING := 0.15                                        # how high a landin
 const BOATS := 3                                             # parcels that travel along the butcher's brook
 const RUNS := 0.085                                          # how fast, metres in a second
 
+## somebody has walked into something that hangs: what it is called in the room's list, where, and how hard (0 to 1)
+signal brushed(what: String, at: Vector3, force: float)
+
 static var _kept := {}
 var kind := ""
 var about := {}                                              # the json: marks, solid, heaps, lamps
@@ -170,6 +173,7 @@ var _swings := PackedVector2Array()
 var _speeds := PackedVector2Array()
 var kitchen: Kitchen                                         # whose cooks walk about here; the market says so
 var _heads := {}                                             # who was where a moment ago
+var _heard := {}                                             # which string was heard, and until when it keeps quiet
 
 
 func _tie() -> void:
@@ -197,12 +201,16 @@ func stir(at: Vector3, speed: Vector3, dt: float) -> void:
 	var v := global_basis.inverse() * speed
 	for i in _strings.size():
 		var s := _strings[i]
-		if s.w <= 0.0 or h.y < s.y - s.w - 0.75:
+		if s.w <= 0.0 or h.y < s.y - s.w - 1.2:
 			continue
 		var d := Vector2(s.x + _swings[i].x - h.x, s.z + _swings[i].y - h.z)
 		var near := 1.0 - d.length() / PASS
 		if near > 0.0:
 			_speeds[i] += (Vector2(v.x, v.z) * 2.2 + d.normalized() * v.length() * 1.6) * near * dt
+			var now := Time.get_ticks_msec()
+			if _speeds[i].length() > 0.7 and now > _heard.get(i, 0):
+				_heard[i] = now + 1400
+				brushed.emit(about.hang[i][4], to_global(Vector3(s.x, s.y - s.w * 0.7, s.z)), clampf(_speeds[i].length() / 2.0, 0.3, 1.0))
 
 
 func _swing(dt: float) -> void:

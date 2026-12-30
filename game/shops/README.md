@@ -30,5 +30,6 @@ street. A second argument `true` gives the grey version. Walls, roof and door le
     shops/tests/look.sh OUT 17.6 real grocery butcher:door                      # pictures; `there` in place of `real`: in their houses in the village
 
 - One shop is one mesh and one paint: the light of lamps, day and embers is worked out beforehand and lies in the corners, `room.gdshader` only says how strong each is now.
+- What hangs in a room (`b.hang` in its `room_NAME.py`) is part of the same mesh, but swings: `hang` in the json says where each string is tied, how long it is and what it is called, `Shops.stir()` pushes it when a cook walks past, `brushed` tells who wants to be heard. Length 0: a leaf that falls from there, again and again.
 - The `.import` files need `meshes/force_disable_compression=true`, or the numbers of the tiles come out wrong.
 - No cross anywhere: nothing upright runs on over a rail or a board, odd numbers of spokes, no string tied crosswise.
