@@ -71,6 +71,8 @@ def warm(v):
         nl = np.clip((n[i] * d[i]).sum(1) / np.maximum(l, .05) * .75 + .25, 0, 1)
         see = np.ones(len(i))
         for h in at.L['houses']:                                  # no light through a house
+            if h.get('posts'):                                    # it has no walls
+                continue
             a, b = at.into(h['at'], h['turn'], v[i][:, [0, 2]]), at.into(h['at'], h['turn'], [q[[0, 2]]])[0]
             half = np.array(h['inside']) / 2 + h['wall'] - .06
             lo = np.array([-half[0], h['high'] - 1., -half[1]])
