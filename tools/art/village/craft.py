@@ -84,6 +84,50 @@ def door(p, x, w, h, z, wood='wood', y=0., arch=.22, hole=.0, hinge=-1, frame='b
         slab(p['stone'], up3(x + .04, y - .05, z + .18 + .34), [w + .34, .15, .66], .03 * g.normal())
 
 
+def leaf(p, w, h, stuff='wood', side=1, arch=.0, seed=0, thick=.055, ringed=True, room=False):
+    """a door that swings: the game hangs it into its hinge and turns it (game/village/doors.gd). Its own frame: zero at the foot of the hinge, it lies along +x (side 1) or -x
+    (side -1), closed, +z to the street. Planks on both faces, two straps, a ring on each side. arch: how much lower its top is at the hinge than at the other edge (two leaves
+    together make a round top); a single leaf stays straight"""
+    g = np.random.default_rng(seed + int(w * 100))
+    n = max(3, int(round(w / .19)))
+    e = np.linspace(0, w, n + 1) + np.concatenate([[0], g.normal(size=n - 1) * .012, [0]])
+    top = lambda t: h - arch * (1 - t / w) ** 2
+    for i in range(n):
+        a, b = e[i] + .004, e[i + 1] - .004
+        c, u, o = shade(.80 + .20 * g.random()), .125 * int(g.integers(8)) + .02, .007 * g.random()
+        P = lambda x, y, z: up3(side * x, y, z)
+        for z, to in ((thick / 2 + o, 1.), (-thick / 2 - o, -1.)):
+            quad(p[stuff], [P(a, .02, z), P(b, .02, z), P(b, top(b), z), P(a, top(a), z)], [[u, 0], [u + .085, 0], [u + .085, -h / 2], [u, -h / 2]], c, up3(0, 0, to))
+        z = thick / 2 + o
+        quad(p[stuff], [P(a, top(a), -z), P(b, top(b), -z), P(b, top(b), z), P(a, top(a), z)], [[0, 0], [.1, 0], [.1, .03], [0, .03]], c, up3(0, 1, 0))
+        for x, to in ((a, -1.), (b, 1.)):
+            quad(p[stuff], [P(x, .02, -z), P(x, .02, z), P(x, top(x), z), P(x, top(x), -z)], [[0, 0], [.03, 0], [.03, -h / 2], [0, -h / 2]], shade(.55), up3(side * to, 0, 0))
+    for z, to in ((thick / 2 + .012, 1.), (-thick / 2 - .012, -1.)):
+        for y in (h * .17, h * .80 - arch * .5):                  # the straps: broad at the hinge, thin where they end
+            quad(p['iron'], [up3(0, y - .05, z), up3(side * w * .62, y - .014, z), up3(side * w * .62, y + .014, z), up3(0, y + .05, z)], [[0, 0], [.3, 0], [.3, .05], [0, .05]], ONE, up3(0, 0, to))
+            turned_disc(p['iron'], up3(side * w * .62, y, z + .004 * to), .045, 7, (0, 0, to))
+        if ringed:
+            ring(p['iron'], up3(side * (w - .13), h * .45, z + .02 * to), .062, .011, 7, (0, 0, to))
+            turned_disc(p['iron'], up3(side * (w - .13), h * .45 + .062, z + .004 * to), .032, 7, (0, 0, to))
+
+
+def frame(p, x0, x1, h, z, thick, stuff='beam', wide=.17, arch=.0, out=.05, sill=True):
+    """what a door hangs in: two posts and a bent lintel that fill the wall's whole thickness, so that there is no gap between door and wall. x0, x1: the opening, z: the wall's outer
+    face. The posts end under the lintel: a post that ran on over it would be a cross"""
+    d, m = thick + 2 * out, z - thick / 2
+    for x, sg in ((x0, -1), (x1, 1)):
+        beam_box(p[stuff], up3(x + sg * (wide / 2 - .03), (h - arch) / 2, m), [0, 1, 0], [1, 0, 0], [0, 0, 1], [h - arch + .02, wide, d], shade(.9))
+    k = 6 if arch else 1
+    t = np.linspace(-1, 1, k + 1) * ((x1 - x0) / 2 + wide - .03)
+    ys = h + wide / 2 - .02 - arch * (np.abs(t) / t[-1]) ** 2
+    c = (x0 + x1) / 2
+    for i in range(k):
+        beam_box(p[stuff], up3(c + (t[i] + t[i + 1]) / 2, (ys[i] + ys[i + 1]) / 2, m), [t[i + 1] - t[i], ys[i + 1] - ys[i], 0], [ys[i] - ys[i + 1], t[i + 1] - t[i], 0], [0, 0, 1],
+                 [np.hypot(t[i + 1] - t[i], ys[i + 1] - ys[i]) + .01, wide, d + .02], shade(.95))
+    if sill:
+        slab(p['stone'], up3(c, -.03, m), [x1 - x0 + .10, .08, d + .12])
+
+
 @small
 def turned_disc(s, m, r, sides=7, n=(0, 0, 1)):
     a = 2 * np.pi * np.arange(sides + 1) / sides

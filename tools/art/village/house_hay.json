@@ -1,0 +1,12 @@
+{
+ "inside": [
+  11.0,
+  7.5
+ ],
+ "wall": 0.2,
+ "walls_high": 3.4,
+ "open": true,
+ "openings": [],
+ "stands": 0.2,
+ "posts": true
+}

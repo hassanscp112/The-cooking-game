@@ -5,7 +5,7 @@ extends Node3D
 
 const GREYS := [0.36, 0.50, 0.34, 0.27, 0.17, 0.38, 0.25, 0.19, 0.13, 0.30, 0.46, 0.60, 0.22, 0.27, 0.42, 0.42, 0.25, 0.25, 0.38, 0.30, 0.50, 0.34, 0.40, 0.22, 0.26]      # TILES in tools/art/village/shapes.py
 ## where its own pictures of the sun's shade lie, see look/sun.gd and tests/bake_sun.gd
-static var SPOT := {middle = Vector3(107.0, 0.0, 53.0), reach = Vector2(48.0, 36.0), tall = 17.0, dots = Vector2i(768, 768), map = "res://assets/village/sun.png", crowns = "res://assets/village/crowns.png", crowns_at = Vector4(8.0, -32.0, 180.0, 180.0)}
+static var SPOT := {middle = Vector3(119.0, 0.0, 53.0), reach = Vector2(60.0, 45.0), tall = 17.0, dots = Vector2i(896, 896), map = "res://assets/village/sun.png", crowns = "res://assets/village/crowns.png", crowns_at = Vector4(6.0, -44.0, 200.0, 200.0)}
 const FROM := {"Ground": [16.0, 48.0], "": [18.0, 46.0]}     # metres: from there on a piece wears its plainer shape, and then its plainest (world/fineness.gd)
 const GREEN := 46.0                                          # metres: further away than this no bush and no climbing rose is drawn
 const LENS := 360.0                                          # so far the eye reaches in open land
@@ -16,6 +16,8 @@ var shops := {}                                              # name -> its insid
 var bark: Material                                           # and what they wear
 var leaves: Material
 var trees := Trees.new()
+var doors := VillageDoors.new()
+var own := {}                                                # name -> what a building brings itself, from game/village/<name>/<name>.gd
 var _paint := ShaderMaterial.new()
 var _grass := ShaderMaterial.new()
 var _green := ShaderMaterial.new()                           # what grows on walls and in beds: cards with assets/village/plants.png
@@ -57,6 +59,7 @@ func _ready() -> void:
 	_insides()
 	_people()
 	var plainer := {}
+	var leaves_ := {}
 	var fineness := Fineness.new()
 	for n: MeshInstance3D in place.get_children():
 		if String(n.name).get_slice("_L", 1).is_valid_int():
@@ -75,6 +78,10 @@ func _ready() -> void:
 		one.layers = 2
 		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(one)
+		if first == "Leaf":                                       # doors.gd hangs them
+			leaves_[String(n.name)] = n.mesh
+			one.queue_free()
+			continue
 		if first == "Flap":
 			_lid(String(n.name).get_slice("_", 1), one)
 			continue
@@ -88,6 +95,9 @@ func _ready() -> void:
 			skin.append_array(n.mesh.get_faces())
 	add_child(fineness)
 	_smokes()
+	doors.hang(VillageLand.info(), leaves_, _paint)
+	add_child(doors)
+	_own()
 	add_child(preload("res://village/sounds.gd").new())
 	place.free()
 	_solid(skin)
@@ -179,13 +189,37 @@ func _tiles(pile: TextureLayered) -> void:
 	_grass.set_shader_parameter("tiles", pile)
 
 
-## the shops' insides hang in their houses. Only the ones nearby are there to see: they are small and full
+## what a building has of its own: things that move, burn or live. game/village/<name>/<name>.gd extends Node3D, its zero is the building's own. `lit(night)` is called
+## once if it is there, to give its paints their light; `about` gets the building's entry in village.json if it is there
+func _own() -> void:
+	var all: Array = VillageLand.info().houses.duplicate()
+	var o: Dictionary = VillageLand.info().get("oven_at", {})
+	if o:
+		all.append(o)
+	for n: String in ["bridges"]:                               # these two stand in the world's own frame
+		all.append({name = n, at = [0.0, 0.0, 0.0], turn = 0.0})
+	for h: Dictionary in all:
+		var file := "res://village/%s/%s.gd" % [h.name, h.name]
+		if not ResourceLoader.exists(file):
+			continue
+		var one: Node3D = load(file).new()
+		one.name = "Own_" + String(h.name)
+		one.transform = VillageLand.house(h)
+		if "about" in one:
+			one.about = h
+		add_child(one)
+		if one.has_method("lit"):
+			one.lit(night)
+		own[h.name] = one
+
+
+## the insides hang in their houses. Only the ones nearby are there to see: they are small and full
 func _insides() -> void:
 	const FROM := "res://shops/shops.gd"
 	if not ResourceLoader.exists(FROM):
 		return
 	for h: Dictionary in VillageLand.info().houses:
-		if h.get("shop", false):
+		if ResourceLoader.exists("res://shops/%s.glb" % h.name):
 			var one: Node3D = load(FROM).make(h.name)
 			one.transform = VillageLand.house(h)
 			add_child(one)
