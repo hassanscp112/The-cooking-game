@@ -266,8 +266,9 @@ def height(q, feet=True):
     if feet:
         h = np.where((w < 0) & (h < WET - .03), WET - .03, h)
         u, b = on_bridge(q)
-        on = (u > -.1) & (u < BR_LONG + .1) & (np.abs(b) < BR['wide'] / 2 + .05)
-        h = np.where(on, deck(u), h)
+        import bridge_roofed
+        on = bridge_roofed.floor(u, b)
+        h = np.where(np.isnan(on), h, on)
         h = np.where(on_ford(q) < 0, FORD_HIGH, h)
         for g in L['houses']:
             if g['open']:
@@ -298,7 +299,8 @@ def wading(q):
     """how much deeper than `height` feet go: to the brook's bottom"""
     q = np.atleast_2d(q)
     u, b = on_bridge(q)
-    on = (u > -.1) & (u < BR_LONG + .1) & (np.abs(b) < BR['wide'] / 2 + .05)
+    import bridge_roofed
+    on = ~np.isnan(bridge_roofed.floor(u, b))
     return np.where((water(q) < 0) & ~on & (on_ford(q) > 0), height(q) - height(q, feet=False), 0.)
 
 
@@ -339,7 +341,8 @@ def solid(q):
     o = L['oven']
     out = np.minimum(out, np.hypot(*(q - o['at']).T) - o['r'] - .1)
     u, b = on_bridge(q)
-    out = np.minimum(out, np.maximum(np.maximum(-u, u - BR_LONG), np.abs(np.abs(b) - BR['wide'] / 2) - .06))
+    import bridge_roofed
+    out = np.minimum(out, bridge_roofed.solid(u, b))
     return out
 
 
