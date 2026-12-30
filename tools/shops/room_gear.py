@@ -20,8 +20,8 @@ PLINTH = .84
 L, R, F, B = v3(1, 0, 0), v3(-1, 0, 0), v3(0, 0, -1), v3(0, 0, 1)      # what the left wall looks at, the right, the front, the back
 
 
-def boards(b, o, dx, long, low, top, holes=(), seed=0, tile=('grey', 'grey', 'grey', 'dark', 'grey', 'wood'), wide=(.24, .38), cracks=True):
-    """upright boards on the frame. Behind them the day waits, some don't stand close"""
+def boards(b, o, dx, long, low, top, holes=(), seed=0, tile=('grey',), wide=(.24, .38)):
+    """upright boards on the frame, no two quite in one line"""
     q = np.random.default_rng(seed)
     o, dx = np.asarray(o, float), unit(dx)
     n = np.cross(dx, UP)
@@ -41,10 +41,10 @@ def boards(b, o, dx, long, low, top, holes=(), seed=0, tile=('grey', 'grey', 'gr
             if a[0] < m < a[1]:
                 parts = [y for lo, hi in parts for y in ((lo, min(hi, a[2])), (max(lo, a[3]), hi)) if y[1] - y[0] > .02]
         t = tile[int(q.integers(len(tile)))]
-        out, gap = q.choice([-.010, .0, .008, .018]), q.choice([0, 0, 0, 0, 0, 0, 0, .034]) if cracks else 0
+        out = q.choice([-.010, .0, .008, .018])
         for lo, hi in parts:
             a, c = o + dx * m + UP * lo, o + dx * m + UP * (hi + .02)
-            b.plank(a - n * .015 + n * out, c - n * .015 + n * (out + q.uniform(-.004, .004)), ww - gap + (.006 if not gap else 0), .03, n, t, 3 if hi - lo > 2.5 else 1, wob=.02, ends='dark')
+            b.plank(a - n * .015 + n * out, c - n * .015 + n * (out + q.uniform(-.004, .004)), ww + .006, .03, n, t, 3 if hi - lo > 2.5 else 1, wob=.02, ends='dark')
         s += ww
         k += 1
 
@@ -76,6 +76,8 @@ def build():
     b = Room('gear', 13)
     b.bed = .52                                                # how far the glow reaches from the middle of the embers
     b.eyes = .75
+    b.far = .055
+    b.grain = ((0, .013), (2.2, .026), (3.5, .055))            # metres: how rough a shape may become, from this height on
     shell(b), roof(b), floor(b)
     forge(b)
     bellows(b)
@@ -104,12 +106,6 @@ def shell(b):
     boards(b, (w, 0, -d), (0, 0, 1), 2 * d, low, lambda s: h + .16, seed=2)
     boards(b, (-w, 0, d), (0, 0, -1), 2 * d, low, lambda s: h + .16, seed=3)
     boards(b, (w, 0, d), (-1, 0, 0), 2 * w, low, lambda s: roof_(s - w) + .12, holes, seed=4)
-    for o, dx, long, top in (((-w, 0, -d), (1, 0, 0), 2 * w, lambda s: roof_(s - w)), ((w, 0, -d), (0, 0, 1), 2 * d, lambda s: h), ((-w, 0, d), (0, 0, -1), 2 * d, lambda s: h)):
-        o, dx = np.asarray(o, float), unit(dx)                 # what one sees through the cracks: `glow` that only the day lights
-        n = np.cross(dx, UP)
-        S = np.linspace(0, long, 7)
-        P = np.array([[o + dx * s + UP * (PLINTH - .1 + y * (top(s) - PLINTH)) - n * .045 for s in S] for y in (0, 1)])
-        b.grid(P, np.stack(np.meshgrid(S, [0, 1]), -1), 'glow')
     # the foot of the walls: field stones a hand deep, one broad board on top where things stand
     door = b.h['door']
     for o, dx, long, seed in (((-w, 0, -d), B, 0, 0),) if False else (((-w, 0, -d + .13), (1, 0, 0), 2 * w, 5), ((w - .13, 0, -d), (0, 0, 1), 2 * d, 6), ((-w + .13, 0, d), (0, 0, -1), 2 * d, 7),
@@ -175,12 +171,13 @@ def floor(b):
     cuts = [0, .10, .34, .42, .92, .97, 1.02, 1.30, 1.36, 1.98, 2.12, 2.30, 2.36, 2.41, 2.46, 2.93, x1 - x0]
     g = b.group()
     for k, (a, c) in enumerate(zip(cuts, cuts[1:])):
-        t = 'wsisahsiwshswsiw'[k]
-        t = dict(w='wool', s='sack', i='indigo', a='amber', h='wool')[t]
+        t = 'lislsilsislsisli'[k]
+        t = dict(l='leather', s='sack', i='indigo')[t]
         n = 7
         zz = np.linspace(z0, z1, n)
         P = np.array([[(x0 + s, .020 + .006 * math.sin(3.1 * z + x0 + s), z) for s in (a, c)] for z in zz])
         b.grid(P[::-1], np.stack(np.meshgrid([a, c], zz), -1)[::-1], t, g)
+    b.soil(lambda p, f, t: ((.40 + .45 * SOFT(p, .35)) * ((p[:, 1] > .008) & (p[:, 1] < .05) & (p[:, 0] > x0 - .02) & (p[:, 0] < x1 + .02) & (p[:, 2] > z0 - .15) & (p[:, 2] < z1 + .15) & np.isin(t, [T(q) for q in ('leather', 'sack', 'indigo')])), None), 'mud')      # walked on for years
     r = np.random.default_rng(3)
     for z, s in ((z0, -1), (z1, 1)):
         for k in range(26):
@@ -467,8 +464,8 @@ def counter(b):
         W.pot(b, (cx + .06, .44, z), rr, hh, 1.2, t, t if hh < .25 else None)
     for z, rr, t in ((-.22, .19, 'iron'), (.30, .14, 'copper'), (1.06, .22, 'iron'), (1.62, .15, 'copper'), (2.50, .20, 'iron')):
         W.cauldron(b, (cx + .08, .08, z), rr, t, False)
-    seesaw(b, (cx - .02, 0, 1.4), -math.pi / 2, top)
-    b.mark('counter', (cx, top, 1.4), -90), b.mark('slate', (cx - .02, top, 2.36), -90)
+    seesaw(b, (cx - .07, 0, 1.4), -math.pi / 2, top)
+    b.mark('counter', (cx, top, 1.4), -90), b.mark('slate', (cx - .02, top, 2.36), -90), b.mark('bell', (cx - .10, top, 2.06), -90)
     # a cloth over its far end, and small things that sell themselves
     zc, wd = -.24, .52
     g = b.group()
@@ -612,7 +609,7 @@ def corner_of_the_smith(b):
     W.hammer(b, (x - .58, y + .03, -1.26), (x - .30, y + .05, -1.42), .040, n=UP)
     for k in range(3):
         b.lathe([(.10 - .02 * k, 0), (.102 - .02 * k, .008), (.001, .010)], 9, (x - .52 + .03 * k, y + .010 * k, -.86 + .02 * k), ('copper', 'iron', 'copper')[k], .05)
-    b.jar((x - .18, y, -2.62), .075, .15, 'clay', 9), b.jar((x - .22, y, -2.84), .06, .11, 'glaze', 9)
+    b.jar((x - .18, y, -2.62), .075, .15, 'clay', 9), b.jar((x - .22, y, -2.84), .06, .11, 'iron', 9)
     b.lathe([(.05, 0), (.052, .12), (.044, .12), (.042, .02), (.001, .02)], 9, (x - .16, y, -1.02), 'warm', .02)
     for k in range(5):                                         # punches in a wooden cup
         a = TAU * k / 5
@@ -656,9 +653,9 @@ def shelves(b):
         W.cauldron(b, (x, y, z), s, t, True)
     def kettle(x, y, s, t):
         W.kettle(b, (x, y, z), s, r.uniform(-2.2, -.9), t, up=True)
-    what = {(0, 0): ((crock, .19, 'clay'), (cauldron, .19, 'iron'), (crock, .17, 'glaze')), (0, 1): ((jug, .10, 'clay'), (jug, .12, 'iron'), (jug, .09, 'clay'), (bowls, .11, 'warm')), (0, 2): ((bowls, .12, 'clay'), (pot, .13, 'copper'), (bowls, .10, 'warm'), (jug, .09, 'clay')),
+    what = {(0, 0): ((crock, .19, 'clay'), (cauldron, .19, 'iron'), (crock, .17, 'clay')), (0, 1): ((jug, .10, 'clay'), (jug, .12, 'iron'), (jug, .09, 'clay'), (bowls, .11, 'warm')), (0, 2): ((bowls, .12, 'clay'), (pot, .13, 'copper'), (bowls, .10, 'warm'), (jug, .09, 'clay')),
             (0, 3): ((kettle, .11, 'copper'), (kettle, .13, 'iron'), (jug, .10, 'clay')), (0, 4): ((basket, .19, 0), (crock, .13, 'clay'), (basket, .16, 0)),
-            (1, 0): ((basket, .20, 0), (crock, .18, 'clay'), (pot, .16, 'iron')), (1, 1): ((pot, .14, 'copper'), (bowls, .12, 'warm'), (jug, .10, 'clay'), (jug, .08, 'glaze')), (1, 2): ((jug, .11, 'clay'), (bowls, .10, 'clay'), (crock, .11, 'iron'), (jug, .09, 'clay')),
+            (1, 0): ((basket, .20, 0), (crock, .18, 'clay'), (pot, .16, 'iron')), (1, 1): ((pot, .14, 'copper'), (bowls, .12, 'warm'), (jug, .10, 'clay'), (jug, .08, 'iron')), (1, 2): ((jug, .11, 'clay'), (bowls, .10, 'clay'), (crock, .11, 'iron'), (jug, .09, 'clay')),
             (1, 3): ((pot, .13, 'copper'), (pot, .10, 'iron'), (kettle, .11, 'copper')), (1, 4): ((basket, .17, 0), (basket, .15, 0), (jug, .12, 'clay'))}
     for (k, i), line in what.items():
         a, c = xs[k] + .05, xs[k + 1] - .05
@@ -731,9 +728,16 @@ def by_the_gate(b):
         b.drum((x, h_ / 2, z), rr, h_ / 2)
     wheel(b, (-4.32, .56, d - .22), .55, 0.)
     b.stop((-4.32, .5, d - .22), (.42, .5, .10))
-    # beside the shelves, in the corner behind the trough: jars as high as a child
-    # between shelf and bellows: wood for the fire
-    x0, x1 = -1.38, -.72
+    # first thing inside: a low bench with the baskets one takes along. The game puts the lent one on `basket`
+    x, z0, z1, y = -2.44, 2.98, 4.22, .40
+    b.plank((x, y - .03, z0), (x, y - .03, z1), .42, .06, UP, 'warm', 3, .008, wob=.05)
+    for z in (z0 + .16, z1 - .16):
+        for s in (-1, 1):
+            b.plank((x + s * .11, y - .05, z), (x + s * .15, 0, z), .07, .07, (0, 0, 1), 'wood', 1)
+    b.stop((x, y / 2, (z0 + z1) / 2), (.22, y / 2, (z1 - z0) / 2))
+    b.mark('basket', (x, y, z0 + .34), 90)
+    for k in range(4):                                         # one in the other, none quite straight
+        b.basket((x + .010 * (-1) ** k, y + .075 * k, z1 - .30 + .008 * k), .185 - .002 * k, .20, 11, flare=1.22, squash=(1., 1.18), turn=.3 * k)
 
 
 def overhead(b):
@@ -780,7 +784,7 @@ def lights(b):
 # ------------------------------------------------------------ what answers when one walks by
 def swinging(b):
     """a row of small things on a pole over the gate, just above the hoods, and one along the counter. Each is a piece of its own that hangs from its
-    nail, the game lets it swing (game/village/gear/alive.gd). extra goes into gear.json"""
+    nail, the game lets it swing (game/village/gear/gear.gd). extra goes into gear.json"""
     b.extra = dict(swings={})
     b.pieces = {'Bellows': (bellows_part(), 'bellows'), 'Pedal': (pedal_part(), 'pedal')}
     z, y = b.d - .52, 3.04

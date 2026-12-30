@@ -76,7 +76,7 @@ def _band(b, m, line, half, tile, y):
     q = np.gradient(p, axis=0)
     side = unit(np.cross(q, UP)) * half * K
     lim = np.array([HALF[0] - .02, 9, HALF[1] - .02])
-    on = np.all(np.abs(p) < lim + [.05, 0, .05], 1)
+    on = np.all(np.abs(p) < lim + np.array([1, 0, 1]) * half * K, 1)
     i = np.nonzero(on)[0]
     L, R = np.clip(p - side, -lim, lim), np.clip(p + side, -lim, lim)
     if not len(i):                                               # it runs past the table since the camp was laid out anew
@@ -114,9 +114,10 @@ def table(room, at, turn=0.):
         with np.errstate(divide='ignore', invalid='ignore'):
             x = (c[:, 0] - a[:, 0]) * (p[1] - a[:, 1]) / (c[:, 1] - a[:, 1]) + a[:, 0]
         return (k & (p[0] < x)).sum() % 2 == 1
+    within_all = lambda P: np.array([within((x / K + MID[0], z / K + MID[1])) for x, z in P[:, [0, 2]]], float)
     q = np.array([to(*p) for p in clear if abs(p[1] - MID[1]) * K < l + .3])                    # the ground they have trodden bare
     q = np.stack([q[:, 0].clip(-w + .03, w - .03), q[:, 2].clip(-l + .03, l - .03)], 1) * .97
-    b.slab(q, TOP, TOP + .012, 'mud', skirt=True)
+    b.slab(q, TOP, TOP + .012, 'straw', skirt=True)
     road, stream = np.array(d['road'], float), np.array(d['stream'], float)
 
     def off(p, line):
@@ -131,11 +132,12 @@ def table(room, at, turn=0.):
         stand.append(p)
         o, h = to(*p) + v3(0, .008, 0), r.uniform(.12, .21)
         if r.random() < .62:
-            b.lathe([(.042, h * .22), (.018, h * .56), (.034, h * .52), (.001, h)], 6, o, 'leaf', .10, smooth=False)
+            b.lathe([(.042, h * .22), (.018, h * .56), (.034, h * .52), (.001, h)], 6, o, 'green', .10, smooth=False)
             b.lathe([(.010, 0), (.009, h * .3)], 4, o, 'end', 0)
         else:
-            b.lathe([(.012, h * .30), (.044, h * .48), (.040, h * .72), (.001, h * .86)], 6, o, 'amber' if r.random() < .5 else 'leaf', .10, smooth=False)
+            b.lathe([(.012, h * .30), (.044, h * .48), (.040, h * .72), (.001, h * .86)], 6, o, 'amber' if r.random() < .5 else 'moss', .10, smooth=False)
             b.lathe([(.010, 0), (.009, h * .4)], 4, o, 'end', 0)
+    b.soil(lambda p, f, t: ((.42 + .5 * SOFT(p, .22)) * (np.abs(p[:, 1] - TOP) < .03) * (f[:, 1] > .8) * within_all(p), None), 'mud')      # trodden bare in places
     # the cart: its straw roof, and wood for the rest
     v, t = shape([('assets/cart/thin.glb', 'Cart', (0, 0, 0))], 620)
     high = v[t].mean(1)[:, 1]

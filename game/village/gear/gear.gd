@@ -14,7 +14,8 @@ const DOWN := 0.10                                           # radians the board
 const FLARE := 1.9                                           # how much brighter the embers get
 const KNOCKS := {copper = "ladles", iron = "ladles"}
 
-var shop: Shops
+var about := {}                                              # the barn's entry in village.json
+var shop: Shops                                              # its inside, the village hangs it in before it calls this
 var kitchen: Kitchen
 var _hung := []                                              # {node, long, row, a: Vector2 how far it hangs out to x and z, v: how fast}
 var _sway := {}                                              # id of a station -> the same
@@ -33,7 +34,13 @@ var _sparks: Sparks
 
 
 func _ready() -> void:
-	name = "Alive"
+	if shop == null and get_parent() is Village:
+		shop = get_parent().shops.get("gear")
+	if shop == null:
+		set_process(false)
+		return
+	Sfx.learn("res://village/sound/")
+	Sfx.learn("res://kebab/sound/")                          # one stroke of a fan: so the bellows breathe
 	for k: String in shop.about.get("swings", {}):
 		var s: Array = shop.about.swings[k]
 		var m := _piece(k)
@@ -56,6 +63,7 @@ func _ready() -> void:
 func _piece(called: String) -> MeshInstance3D:
 	shop._skin(self, Shops._model("gear", called), called)
 	var m: MeshInstance3D = get_child(-1)
+	m.visibility_range_end = Shops.FAR                       # the plainer room has them too, hanging still
 	var at: Array = shop.about.marks[called.to_lower()]
 	m.position = Shops._v(at[0])
 	m.rotation.y = deg_to_rad(at[1])
@@ -63,8 +71,10 @@ func _piece(called: String) -> MeshInstance3D:
 
 
 func _process(dt: float) -> void:
-	if not is_visible_in_tree():
+	if not shop.is_visible_in_tree():
+		visible = false
 		return
+	visible = true
 	dt = minf(dt, 0.05)
 	_look -= dt
 	if kitchen == null and _look < 0.0:

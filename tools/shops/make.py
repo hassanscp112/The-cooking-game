@@ -50,6 +50,62 @@ def thin(v, u, c, w, t, off, small=None):
     return v, u, c, w, t
 
 
+def from_afar(v, tri, b):
+    """which triangles can be seen through the openings from the street"""
+    from embreex import rtcore_scene as rtcs
+    from embreex.mesh_construction import TriangleMesh
+    r = np.random.default_rng(6)
+    p = v[tri]
+    sc = rtcs.EmbreeScene()
+    TriangleMesh(sc, p.astype(np.float32))
+    m = p.mean(1)
+    dots = np.stack([m] + [m * .3 + p[:, k] * .7 for k in range(3)], 1)
+    ok = np.zeros(len(p), bool)
+    holes = [b.h['door'], b.h['hatch']] + ([b.h['loft']] if 'loft' in b.h else [])
+    for k in range(90):
+        e = np.array([r.uniform(-1, 1) * 16, r.uniform(.5, 3.5), b.d + r.uniform(4.0, 22.)])
+        i = np.nonzero(~ok)[0]
+        o = dots[i].reshape(-1, 3)
+        t = (b.d + .1 - o[:, 2]) / (e[2] - o[:, 2])
+        x, y = o[:, 0] + (e[0] - o[:, 0]) * t, o[:, 1] + (e[1] - o[:, 1]) * t
+        see = np.zeros(len(o), bool)
+        for h in holes:
+            see |= (x > h[0] - .1) & (x < h[1] + .1) & (y > h[2] - .1) & (y < h[3] + .1)
+        j = np.nonzero(see)[0]
+        if len(j):
+            d = e - o[j]
+            hit = np.asarray(sc.run((o[j] + d * .003).astype(np.float32), d.astype(np.float32), dists=np.full(len(j), .99, np.float32), query='OCCLUDED'))
+            see[j] = hit < 0
+        ok[i] = see.reshape(len(i), -1).any(1)
+    return ok
+
+
+def pieces_of(v, tri):
+    """which piece each corner belongs to"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    e = np.concatenate([tri[:, :2], tri[:, 1:]])
+    return connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (len(v), len(v))), directed=False)[1]
+
+
+def by_size(v, tri):
+    """how long the piece is that each triangle belongs to"""
+    of = pieces_of(v, tri)
+    lo, hi = np.full((of.max() + 1, 3), 1e9), np.full((of.max() + 1, 3), -1e9)
+    np.minimum.at(lo, of, v), np.maximum.at(hi, of, v)
+    return (hi - lo).max(1)[of[tri[:, 0]]]
+
+
+def by_reach(v, tri, grain):
+    """how rough each triangle may become: what hangs or stands out of reach is seen from further away. grain: [(from this height on, metres), ...]"""
+    of = pieces_of(v, tri)
+    high = (np.bincount(of, v[:, 1]) / np.maximum(np.bincount(of), 1))[of[tri[:, 0]]]
+    out = np.full(len(tri), grain[0][1])
+    for y, off in grain[1:]:
+        out[high > y] = off
+    return out
+
+
 def within_reach(b):
     """a basket or a sack is a solid drum. Where something in it is for sale the drum ends just under that, else a hand meets the drum first"""
     out = []
@@ -86,9 +142,21 @@ def make(name, quick, glb):
     k = seen(p, b)
     v, uv, c, w, tri = corners(p[k], u[k], bl[k], t[k], s[k], l[k])
     can = k.sum()
-    v, uv, c, w, tri = thin(v, uv, c, w, tri, .009, np.isin(t[k][:, 0], (WOOL, ROPE)) | np.isin(s[k], list(getattr(b, 'fine', ()))))
+    small = np.isin(t[k][:, 0], (WOOL, ROPE)) | np.isin(s[k], list(getattr(b, 'fine', ())))
+    if getattr(b, 'grain', None):
+        off, bits, at = by_reach(v, tri, b.grain), [], 0
+        for o in np.unique(off):
+            q = off == o
+            bits.append(thin(v, uv, c, w, tri[q], o, small[q]))
+        for q in bits:
+            q[4][:] += at
+            at += len(q[0])
+        v, uv, c, w, tri = (np.concatenate([q[i] for q in bits]) for i in range(5))
+    else:
+        v, uv, c, w, tri = thin(v, uv, c, w, tri, .009, small)
     n = np.zeros_like(v) + [0, 1, 0]
     glb.add(name, v, n, uv, tri, glb.material('room'), colours=c, uv2=w)
+    near = [(v, uv, c, w, tri)]
     if b.water is not None:                                    # it moves, so it is a piece of its own
         P, U, T, B, S = b.water.all()
         L = light.shine(P, U, T, B, S, b.lamps, b.doors, 24, 1, more=p)
@@ -104,6 +172,17 @@ def make(name, quick, glb):
         L = light.shine(P @ m[:3, :3].T + m[:3, 3], U, T, B, S, b.lamps, b.doors, 64, 2, more=p)
         V, UV, C, W, TR = thin(*corners(P, U, B, T, S, L), .002)
         glb.add(called, V, np.zeros_like(V) + [0, 1, 0], UV, TR, glb.material('room'), colours=C, uv2=W)
+        if called.startswith(('Swing', 'Bellows', 'Pedal')):
+            near.append((V @ m[:3, :3].T + m[:3, 3], UV, C, W, TR))
+    if getattr(b, 'far', None):                                # from the street the room is a plainer one, everything in one piece, see FAR in shops.gd
+        at = np.cumsum([0] + [len(q[0]) for q in near])
+        V, UV, C, W = (np.concatenate([q[i] for q in near]) for i in range(4))
+        TR = np.concatenate([q[4] + o for q, o in zip(near, at)])
+        TR = TR[from_afar(V, TR, b)]
+        big = by_size(V, TR)
+        V, UV, C, W, TR = thin(V, UV, C, W, TR[big > .16], b.far)
+        glb.add('Far', V, np.zeros_like(V) + [0, 1, 0], UV, TR, glb.material('room'), colours=C, uv2=W)
+        print('%-8s %6d of them from the street' % (name, len(TR)))
     print('%-8s %6d made, %6d for the light, %6d ever seen, %6d left, %6d corners, %.0f s' % (name, raw, full, can, len(tri), len(v), time.time() - t0), flush=True)
     return dict(marks={k: [[round(float(x), 4) for x in a], round(d, 2)] for k, (a, d) in b.marks.items()}, solid=within_reach(b), show=b.show, tops=b.tops,
                 lamps=[dict(at=[float(x) for x in q.at], power=float(q.power), kind=q.kind) for q in b.lamps],
