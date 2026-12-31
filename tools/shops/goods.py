@@ -47,8 +47,8 @@ def pages():
     out = foods.tiles(True)[0]
     assert len(out) == 2, len(out)
     r = np.random.default_rng(12)
-    out.append(_seeds(r, 1500, 8.2, (.66, .30, .13), .10, 1.12))                         # lentils, the colours of grains/grain.gd
-    out.append(_seeds(r, 620, 12.5, (.50, .56, .25), .08, 1.0))                          # peas
+    out.append(_seeds(r, 1500, 8.2, (.47, .205, .075), .12, 1.12))                         # lentils, the colours of grains/grain.gd
+    out.append(_seeds(r, 620, 12.5, (.41, .46, .20), .10, 1.0))                          # peas
     out.append(_seeds(r, 1900, 6.4, (.21, .165, .135), .22, 1.0, .10, .35))              # peppercorns
     a, b, d = _soft(r, SIZE, (128, 128)), _soft(r, SIZE, (40, 40)), _soft(r, SIZE, (9, 9))
     out.append(np.clip(np.array([.76, .47, .10]) * (1 + .07 * a + .07 * b + .06 * d)[..., None], 0, 1))      # turmeric

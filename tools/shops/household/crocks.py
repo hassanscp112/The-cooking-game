@@ -91,8 +91,12 @@ def curve(points, n=2):
     return Bag(0).bend([(x, y, 0) for x, y in points], n)[:, :2]
 
 
+GRAIN = {'lentils': 12., 'peas': 15., 'peppercorn': 13.}      # how small the picture must lie so that a lentil is as big as the ones one buys
+
+
 def mound(b, at, r, high, tile, scale=5., n=N, squash=(1., 1.), rough=.004, seed=0):
     """seed or spice in a pot, up to its rim and over it: lentils, peas, peppercorn, turmeric, flour, straw ..."""
+    scale = GRAIN.get(tile, scale)
     no = Noise(300 + seed, 16)
     rings = 4
     an = np.linspace(0, TAU, n + 1)

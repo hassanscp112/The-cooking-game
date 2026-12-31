@@ -11,9 +11,10 @@ import numpy as np
 import foods
 import parts
 from hand import Bag, fine, unit
+from tiles import NAMES
 from household import crocks
 
-SIDES, SHARE, THREAD = 10, .31, .0085
+SIDES, SHARE, THREAD = 10, .32, .0085
 
 
 def line(p, tol):
@@ -71,7 +72,7 @@ def simpler():
         k = k + [top + i for i in line(prof[top:], tol * 1.6)[1:]]
         small = prof[:, 0].max() < .035
         crocks.PLAINER[0] = False                              # so it knows that it comes off the wheel
-        return get(crocks, 'turned')(b, prof[k], at, tile, 7 if small else SIDES, *a, **q)
+        return get(crocks, 'turned')(b, prof[k], at, tile, 7 if small else SIDES - 2 if at[1] > 1.9 else SIDES, *a, **q)
 
     def mound(b, at, r, high, tile, scale=5., n=20, **q):
         return get(crocks, 'mound')(b, at, r, high, tile, scale, 10 if r > .2 else SIDES, **q)
@@ -123,9 +124,14 @@ def room(name, quick=False, off=.02, fair=.05, goal=26000):
     # what is off lies flat or nearly so: a thing of its own keeps its few sides
     v, uv, c, w, tri = make.corners(p[k], u[k], bl[k], t[k], s[k], l[k])
     n = len(tri)
-    whole, food = np.isin(s[k], list(set(getattr(b, 'fine', ())) | set(Bag.fine))), np.isin(t[k][:, 0], make.FOOD)      # what comes off the wheel has no side too many
-    for f in (fair, fair * 1.6, fair * 2.4):
-        got = make.thin(v, uv, c, w, tri, off, whole, food, f)
+    whole, food = np.isin(s[k], list(set(getattr(b, 'fine', ())) | set(Bag.fine))), np.isin(t[k][:, 0], list(make.FOOD) + [NAMES.index(q) for q in ('turmeric', 'lentils', 'peas', 'peppercorn', 'flour')])      # what comes off the wheel has no side too many
+    # two triangles each: to make them fewer would be to pluck them. Elsewhere nobody misses one; b.leafy: (middle, how far) of what is full of them
+    m = p[k].mean(1)
+    leaves = (t[k][:, 0] == NAMES.index('leaf')) & np.any([np.linalg.norm(m - q[0], axis=1) < q[1] for q in getattr(b, 'leafy', [((0, 0, 0), 0)])], 0)
+    for f in (fair, fair * 1.6, fair * 2.9):
+        got = make.thin(v, uv, c, w, tri[~leaves], off, whole[~leaves], food[~leaves], f)
+        T, *more = make.used(tri[leaves], v, uv, c, w)
+        got = [np.concatenate([x, y]) for x, y in zip(got, (*more, T + len(got[0])))]
         print('%-8s simpler: %d made, %d seen, %d left at %.0f %%' % (name, len(p), n, len(got[4]), f * 100))
         if len(got[4]) <= goal:
             break
@@ -134,6 +140,9 @@ def room(name, quick=False, off=.02, fair=.05, goal=26000):
         v, uv, c, w, tri = make.hanging(b, p, (v, uv, c, w, tri))
         nn = np.concatenate([nn, np.zeros_like(v[len(nn):]) + [0, 1, 0]])
     print('%-8s simpler: %d with what hangs' % (name, len(tri)))
+    most = b.h.get('weak', 22000)
+    if len(tri) > most:                                        # make.add would then leave it out, or tear it, and say nothing
+        print('%-8s TOO MANY for the phone: %d of %d. Lower SHARE' % (name, len(tri), most))
     return v, uv, c, w, tri, nn
 
 

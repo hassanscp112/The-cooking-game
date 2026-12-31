@@ -20,6 +20,7 @@ from parts import leaf, seesaw, stones, wall
 HOUSES['grocery'] = dict(weak=40000, jars=.013, inside=(10.4, 8.0), high=3.0, ridge=7.0, door=(-3.7, -1.7, 0, 2.45), hatch=(1.35, 4.25, .95, 2.2), tree=(1.7, -1.1, .66), keeper=(3.22, 1.75, -90),
              back=(-3.0, -1.6, 0, 2.2), left=(-1.35, -.05, 1.78, 2.42), pane=(3.05, 4.15, 1.45, 2.25), hole=1.30)
 Q = math.pi / 2
+SEEDS = [NAMES.index(q) for q in ('lentils', 'peas', 'peppercorn')]
 LOUD = [i for i, q in enumerate(NAMES) if q.startswith(('food', 'more')) or q in ('pot', 'pour')]
 
 
@@ -43,7 +44,7 @@ def build():
     b.soil(lambda p, f, t: (None, .8 * step(1.9, .7, np.hypot(p[:, 0] - tx, p[:, 2] - tz) + .5 * SOFT(p, .35)) * step(1.1, .1, p[:, 1])), None, 'moss')
     for u, t in zip(b.u, b.t):                                  # the plaster's chips as big as a hand, not as a head
         u[t[:, 0] == NAMES.index('plaster')] *= 1.5
-    b.dim = lambda p, t: np.where(np.isin(t, LOUD), .72, 1.)                                 # sun-red clay and food as bright as the picture says would be louder than the real ones one takes out of the heap
+    b.dim = lambda p, t: np.where(np.isin(t, LOUD), .72, np.where(np.isin(t, SEEDS), .80, 1.))                                 # sun-red clay and food as bright as the picture says would be louder than the real ones one takes out of the heap
     b.off = .025                                               # walls, trunks and floor; every thing is held to its own share besides, see thin.fairly
     b.extra = dict(by_day=.25, by_night=1.6)                                  # by day the lanterns only glimmer, see _process in game/shops/shops.gd
     b.plain = True                                             # for weak phones it is built a second time from simpler shapes: plain.py
@@ -645,19 +646,46 @@ def gourd(b, at, q, k):
 
 
 # ------------------------------------------------------------ between door and hatch: tubs of water with green in them
+LEAF = leaf                                                     # plain.py puts a simpler one in its place
+
+
+def broad(b, at, to, up, long, wide, tile='leaf', bow=.25):
+    """a spinach leaf: round, not a dart. Folded along its rib, seen from both sides"""
+    at, d = np.asarray(at, float), unit(to)
+    s = unit(np.cross(d, up))
+    n = np.cross(s, d)
+    rib = [at, at + d * long * .34 + n * long * bow * .34, at + d * long * .70 + n * long * bow * .36, at + d * long]
+    T, U = [], []
+    for k in (-1, 1):
+        e = [at + d * long * f + s * wide * k * w + n * long * bow * h for f, w, h in ((.26, .46, .42), (.66, .43, .40))]
+        x = .12 + k * .10
+        for q, w in (((rib[0], e[0], rib[1]), ((.12, 0), (x, .07), (.12, .09))), ((rib[1], e[0], e[1]), ((.12, .09), (x, .07), (x, .17))),
+                     ((rib[1], e[1], rib[2]), ((.12, .09), (x, .17), (.12, .18))), ((rib[2], e[1], rib[3]), ((.12, .18), (x, .17), (.12, .25)))):
+            T.append(q), U.append(w)
+    T, U = np.array(T), np.array(U)
+    b.tris(T, U, tile), b.tris(T[:, ::-1], U[:, ::-1], tile)
+
+
 def front(b, r):
     zf = b.d - .10
     for x, kind, rr, hh in ((-1.12, 'spinach', .23, .46), (-.52, 'parsley', .20, .38)):
         z = zf - .34
         b.barrel((x, 0, z), rr, hh, 18, 'wood', full=None, hoops=(.2, .82), belly=1.04)
-        b.heap((x, hh * .84, z), rr - .02, rr - .02, .045, 'leaf', 1, 18, 3, .02)
-        for i in range(20):
-            a, q = i * 2.399963, math.sqrt((i + .6) / 38)
+        b.heap((x, hh * .80, z), rr - .02, rr - .02, .03, 'moss', 1, 12, 2, .01)
+        # leaf over leaf: in the middle they stand up a little, at the rim they lie over it and hang. None may point straight up, from above it would only be a line
+        many, big, blade = (62, (.150, .110), broad) if kind == 'spinach' else (104, (.092, .080), leaf)
+        if leaf is not LEAF:                                     # the phone's room
+            b.leafy = getattr(b, 'leafy', []) + [((x, hh, z), .45)]
+            many, blade = 42 if kind == 'spinach' else 62, leaf
+            big = (big[0] * 1.35, big[1] * 1.6)
+        for i in range(many):
+            a, q = i * 2.399963, math.sqrt((i + .5) / many)
             o = v3(math.cos(a), 0, math.sin(a))
-            big = (.15, .095) if kind == 'spinach' else (.092, .066)
-            leaf(b, v3(x, hh * .84 + .045, z) + o * rr * .80 * q, o * (.35 + .9 * q) + UP * (1.1 - .75 * q) + r.normal(size=3) * .12, UP + r.normal(size=3) * .25, big[0] * r.uniform(.8, 1.15), big[1] * r.uniform(.8, 1.15), 'leaf' if r.random() < .75 else 'moss')
+            t = math.radians(42 - 70 * q + r.uniform(-10, 10))
+            at = v3(x, hh * (.97 - .03 * q) + .055 * (1 - q * q) + r.uniform(-.012, .012), z) + o * (rr * .86 * q - big[0] * (.30 + .45 * (1 - q) ** 2))
+            blade(b, at, o * math.cos(t) + UP * math.sin(t) + r.normal(size=3) * .14, UP + r.normal(size=3) * .22, big[0] * r.uniform(.85, 1.15), big[1] * r.uniform(.85, 1.15), 'leaf', .35)
         b.drum((x, hh / 2, z), rr + .01, hh / 2)
-        b.pile(kind, (x, hh * .82, z), (rr * .62, rr * .62), 11, round_=True, lies='stand', up=.145)
+        b.pile(kind, (x, hh * .82, z), (rr * .62, rr * .62), 5, round_=True, lies='stand', up=.145)
         b.mark('price_' + kind, (x, hh * .45, z - rr - .02), 180)
     # empty baskets to carry things in, one in the other, and a crate of beetroot that nobody has carried to its place yet
     for k in range(2):

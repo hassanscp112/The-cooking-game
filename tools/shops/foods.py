@@ -178,6 +178,8 @@ def tiles(more=False):
         if name == 'tail_fat':                                 # a red streak in it would make bacon of it
             pink = np.clip((c[..., :1] - c[..., 1:2] - 16) / 8, 0, 1)
             c = c * (1 - pink) + np.array([198, 184, 160.]) * pink
+        if name == 'lemon':                                    # beside the real one in its own light the picture is too light and too cold
+            c = c * [.90, .80, .68]
         c = np.pad(np.asarray(c, float) / 255, ((2, 2), (2, 2), (0, 0)), 'edge')
         if not free:
             pages.append(np.zeros((256, 256, 3)))
