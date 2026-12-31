@@ -11,16 +11,15 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, '..', 'art'), os.path.join(HERE, '..', 'art', 'place')]
+from tiles import METRES, NAMES                                 # before the rooms: the washer's house brings tiles of its own under the same name
 import camp
 import foods
 import light
 import parts
-import room_butcher
 import rooms
 from hand import Bag, fine
 from sdfkit import Glb
 from thin import thinner, used
-from tiles import METRES, NAMES
 
 OUT = os.path.join(HERE, '..', '..', 'game', 'shops')
 GLOW, COAL, HORN, WOOL, ROPE = (NAMES.index(q) for q in ('glow', 'coal', 'horn', 'wool', 'rope'))
@@ -288,10 +287,6 @@ if __name__ == '__main__':
         g.save(os.path.join(OUT, n + '.glb'))
         json.dump(j, open(os.path.join(OUT, n + '.json'), 'w'), separators=(',', ':'))
     g = Glb(2048)
-    for k in (0, 1):
-        q = Bag(3 + k)
-        room_butcher.boat(q, (0, 0, 0), (.21, .18)[k], 0, k == 0)
-        part('Boat_%d' % k, q, g)
     for k in camp.MINI:
         part('Mini_' + k, camp.mini(k), g)
     g.save(os.path.join(OUT, 'parts.glb'))
