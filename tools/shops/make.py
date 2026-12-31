@@ -69,20 +69,32 @@ def thin(v, u, c, w, t, off, small=None, food=None, fair=FAIR[1]):
     return v, u, c, w, t
 
 
-def rougher(v, uv, c, w, tri, goal):
-    """the same things in the same places with at most `goal` triangles, for whoever sees them from the street or on a weak phone: each thing first by its own size, crumbs go, and at last all alike"""
-    a = np.concatenate([c, w[:, 1:]], 1) * [.40, .28, .30, .30, .40]
-    t = np.asarray(tri).reshape(-1, 3)
-    for fair, off, crumbs in ((.012, .015, .03), (.02, .02, .035), (.03, .03, .04), (.045, .04, .05), (.065, .055, .06), (.09, .08, .08), (.12, .11, .10)):
+def welded(v, uv, c, w, n, tri):
+    """corners at one place with one piece of photo become one, their light is averaged: a hard step in the light would else keep an edge nobody sees"""
+    k = np.concatenate([np.round(v * 1000), np.round(uv * 256), w[:, :1]], 1).astype(np.int64)
+    _, first, at = np.unique(k, axis=0, return_index=True, return_inverse=True)
+    at = at.reshape(-1)
+    many = np.bincount(at)
+    mean = lambda x: np.stack([np.bincount(at, x[:, i]) / many for i in range(x.shape[1])], 1)
+    t = at[np.asarray(tri).reshape(-1, 3)]
+    return mean(v), mean(uv), mean(c), mean(w), None if n is None else n[first], t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]
+
+
+def rougher(v, uv, c, w, tri, goal, n=None):
+    """the same things in the same places with at most `goal` triangles, for whoever sees them from the street or on a weak phone: (corners, photo, colours, tiles, bends, triangles, how much things are off).
+    First every thing by its own size, so a jug stays a jug; then big things lose what is less than a finger's width. Never all alike with one big number: that tears gaps between boards"""
+    v, uv, c, w, n, t = welded(v, uv, c, w, n, tri)
+    a = np.concatenate([c, w[:, 1:]], 1) * [.10, .07, .08, .08, .10]
+    fair = 0
+    for fair, off, crumbs, last in ((.03, .02, .03, 0), (.045, .03, .035, 0), (.065, .04, .045, .008), (.065, .04, .045, .012), (.065, .04, .045, .016), (.08, .05, .06, .021), (.10, .06, .08, .028), (.12, .08, .10, .038), (.16, .10, .13, .05), (.20, .12, .18, .07)):
         if len(t) <= goal:
-            return t, fair
+            break
         t = t[lengths(v, t) > crumbs]
-        t = np.asarray(fairly(v, uv * .5, a, t, off, fair)).reshape(-1, 3)
-    for off in (.012, .017, .024, .034, .048):
-        if len(t) > goal:
-            fair = max(fair, off / .25)
-            t = np.asarray(thinner(v, uv * .3, a * .6, t, off, crumbs=True)).reshape(-1, 3)
-    return t, fair
+        t = np.asarray(fairly(v, uv * .1, a, t, off, fair)).reshape(-1, 3)
+        if last and len(t) > goal:
+            t = np.asarray(fairly(v, uv * .1, a, t, last, .5, least=last * .6, thick=False)).reshape(-1, 3)
+    t, v, uv, c, w, n = used(t, v, uv, c, w, n)
+    return v, uv, c, w, n, t, fair
 
 
 def add(glb, name, v, uv, c, w, tri, goal=22000, n=None):
@@ -91,8 +103,7 @@ def add(glb, name, v, uv, c, w, tri, goal=22000, n=None):
     glb.add(name, v, n, uv, tri, glb.material('room'), colours=c, uv2=w)
     if len(tri) <= goal * 1.1:
         return
-    t, fair = rougher(v, uv, c, w, tri, goal)
-    t, v, uv, c, w, n = used(t, v, uv, c, w, n)
+    v, uv, c, w, n, t, fair = rougher(v, uv, c, w, tri, goal, n)
     glb.add(name + '_Weak', v, n, uv, t, glb.material('room'), colours=c, uv2=w)
     print('%-8s %6d for a weak phone, things off by up to %.1f %% of their length' % (name, len(t), fair * 100))
 
@@ -215,7 +226,7 @@ def make(name, quick, glb):
     if hasattr(b, 'hang'):                                     # what hangs on strings, and leaves on their way down: in the same piece, but every corner knows which string it hangs on
         v, uv, c, w, tri = hanging(b, whole, (v, uv, c, w, tri))
         n = np.concatenate([n, np.zeros_like(v[len(n):]) + [0, 1, 0]])
-    add(glb, name, v, uv, c, w, tri, n=n)
+    add(glb, name, v, uv, c, w, tri, b.h.get('weak', 22000), n)
     near = [(v, uv, c, w, tri)]
     if swung:
         P, U, T, B, S = swung
@@ -247,8 +258,7 @@ def make(name, quick, glb):
         V, UV, C, W = (np.concatenate([q[i] for q in near]) for i in range(4))
         TR = np.concatenate([q[4] + o for q, o in zip(near, at)])
         TR = TR[from_afar(V, TR, b)]
-        TR = rougher(V, UV, C, W, TR[by_size(V, TR) > .16], FAR)[0]
-        TR, V, UV, C, W = used(TR, V, UV, C, W)
+        V, UV, C, W, _, TR, _ = rougher(V, UV, C, W, TR[by_size(V, TR) > .16], FAR)
         glb.add('Far', V, np.zeros_like(V) + [0, 1, 0], UV, TR, glb.material('room'), colours=C, uv2=W)
         print('%-8s %6d of them from the street' % (name, len(TR)))
     print('%-8s %6d made, %6d ever seen, %6d for the light, %6d left, %6d corners, %.0f s' % (name, raw, can, full, len(tri), len(v), time.time() - t0), flush=True)

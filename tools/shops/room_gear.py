@@ -15,7 +15,7 @@ from light import Door, Lamp
 from parts import seesaw, stones, wall
 from room import HOUSES, Room
 
-HOUSES['gear'] = dict(inside=(14.0, 10.4), high=3.6, ridge=8.2, door=(-1.8, 1.8, 0, 3.2), hatch=(3.2, 5.8, .9, 2.3), loft=(-.10, 1.30, 4.9, 6.35), keeper=(4.75, 1.4, -90))
+HOUSES['gear'] = dict(weak=41000, inside=(14.0, 10.4), high=3.6, ridge=8.2, door=(-1.8, 1.8, 0, 3.2), hatch=(3.2, 5.8, .9, 2.3), loft=(-.10, 1.30, 4.9, 6.35), keeper=(4.75, 1.4, -90))
 FRAMES = (-5.06, -2.6, 0., 2.6, 5.06)                           # where the posts and the beams over the room stand
 FORGE = (2.25, -4.22)                                          # the middle of the hearth; the chimney goes up from here
 PLINTH = .84
@@ -171,7 +171,7 @@ def roof(b):
                 b.plank((s * 3.0, h + .10, z), (s * 2.62, h + (ridge - h) * (1 - 2.62 / w) - .10, z), .17, .16, (1, 0, 0), 'wood', 2, .02, 0, .1)      # two struts that lean in, none in the middle
         if inner:
             b.plank((-w + .02, h - .02, z), (w - .02, h - .02, z), .26, .32, UP, 'wood', 9, .035, .06, .10)
-    b.plank((0, ridge - .16, -d), (0, ridge - .16, d), .16, .22, UP, 'wood', 6, .02, -.04, .08)
+    # no ridge beam under the rafters: from below it would run on past the point where they meet and draw a cross
 
 
 def floor(b):
