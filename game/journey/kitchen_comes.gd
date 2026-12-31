@@ -333,9 +333,11 @@ func _load_up() -> void:
 		for t: Trug in g.trugs():
 			if t.id == g.TRUGS[i]:
 				_copy(t.skin, journey._hung[i - 2] * Transform3D(Basis(), Vector3(0, 0.021 - Trug.HANDLE, g.PEG)), _lids)
-	var slate := kitchen.get_node_or_null("Slate") as Node3D      # it has its own slate and book
+	var slate := kitchen.get_node_or_null("Slate") as Slate      # it has its own slate and book
 	if slate:
+		slate.held_by("rail")
 		_copy(slate, journey._slate, _lids)
+		slate.held_by("post")
 	for n: Node3D in kitchen.find_children("*", "HungBook", true, false):
 		_copy(n, journey.stand.affine_inverse() * n.global_transform, _lids)
 	var rail := Paint.part(Papers.MODEL, "Rail")
