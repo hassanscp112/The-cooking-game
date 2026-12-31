@@ -1,5 +1,5 @@
 """Builds the inside of the beekeeper's house: shape (inside_bees.py), light (light.py), fewer triangles, out into game/village/bees/room.glb and room.json, and the picture
-of comb and honey, comb.png.   python make_bees.py [--quick] [--comb]     --quick: little light. --comb: draws the picture anew
+of comb and honey, comb.png.   python make_bees.py [--quick] [--only] [--comb]     --quick: little light. --only: without the plain room for weak phones. --comb: draws the picture anew
 Corners carry the same as in the shops (make.py). What glows is honey: it takes its light from the third lamp, the one that is as orange as embers."""
 import json
 import os
@@ -13,7 +13,9 @@ import inside_bees as R
 import light
 import tiles
 from hand import Bag, fine
-from make import corners, seen, thin
+from household import wax
+from make import corners, seen, used
+from thin import fairly
 from sdfkit import Glb
 
 OUT = os.path.join(R.HERE, '..', '..', 'game', 'village', 'bees')
@@ -75,24 +77,38 @@ def of_honey():
     return b
 
 
-def main():
-    quick = '--quick' in sys.argv
-    if '--comb' in sys.argv or not os.path.exists(os.path.join(OUT, 'comb.png')):
-        comb_png(os.path.join(OUT, 'comb.png'))
-    t0 = time.time()
+def lighter(v, u, c, w, t, off, fair):
+    """leaves out corners nobody would miss: no thing is off by more than the share `fair` of its own length (thin.py)"""
+    a = np.concatenate([c, w[:, 1:]], 1)
+    t = np.asarray(fairly(v, u * .5, a * [.40, .28, .30, .30, .40], t, off, fair=fair)).reshape(-1, 3)
+    t, v, u, c, w = used(t, v, u, c, w)
+    return v, u, c, w, t
+
+
+def fewer(b_):
+    """round things with fewer sides, for the plain room"""
+    k = {n: getattr(b_, n) for n in ('lathe', 'tube', 'ring')}
+    few = lambda n: n if n < 7 else max(6, int(round(n * .42)))
+    b_.lathe = lambda self, prof, n, *a, **q: k['lathe'](self, prof, few(n), *a, **q)
+    b_.tube = lambda self, p, r, n, *a, **q: k['tube'](self, p, r, few(n), *a, **q)
+    b_.ring = lambda self, p, r, n=6, *a, **q: k['ring'](self, p, r, max(4, n // 2), *a, **q)
+    return k
+
+
+def bake(glb, tail, longest, rays, bounces, fair, offs):
+    """the whole room once: shape, light, corners. tail '_Weak': for weak phones"""
+    R.PLAIN[0] = tail != ''
+    was = fewer(Bag) if tail else {}
     b, c = R.room(), of_honey()
     drip = R.combs(c)
     R.pot(b, c, drip)
-    R.cakes(c)
-    of_jars = len(c.all()[0])
-    R.honey(c)
-    per_jar = (len(c.all()[0]) - of_jars) // len(R.JARS)
-    assert per_jar * len(R.JARS) == len(c.all()[0]) - of_jars
+    W = R.wheel()
+    for k, f in was.items():
+        setattr(Bag, k, f)
     b.marks |= c.marks
     p, u, t, bl, s = b.all()
-    p, u, bl, t, s = fine(p, u, bl, t, s, .60 if quick else .36)
+    p, u, bl, t, s = fine(p, u, bl, t, s, longest)
     cp, cu, ct, cb, cs = c.all()
-    rays, bounces = (24, 1) if quick else (128, 3)
     lamps = b.lamps + [light.Lamp(b.marks['embers'][0] + R.UP * .16, .20, .12, 'ember')]
     l = light.shine(p, u, t, bl, s, lamps, b.doors, rays, bounces, more=cp)
     m = p.mean(1)
@@ -104,42 +120,41 @@ def main():
     lantern = b.marks['lamp_0'][0]
     q = k & (np.linalg.norm(m - lantern, axis=1) < .2)
     l[q] = (.16, 0, 0)
-    full = len(p)
+    wax.glow(p, t, l, b.marks)
     q = seen(p, b)
-    glb = Glb(2048)
-    v, uv, col, w, tri = corners(p[q], u[q], bl[q], t[q], s[q], l[q])
-    v, uv, col, w, tri = thin(v, uv, col, w, tri, .015)
-    glb.add('Room', v, np.zeros_like(v) + [0, 1, 0], uv, tri, glb.material('room'), colours=col, uv2=w)
-    print('Room  %6d for the light, %6d ever seen, %6d left' % (full, q.sum(), len(tri)))
-    # the combs: a cell is as wide as two fingers
+    room = corners(p[q], u[q], bl[q], t[q], s[q], l[q])
     L = light.shine(cp, cu, ct * 0, cb, cs, lamps, b.doors, rays, 1, more=p)
     wet = np.isin(ct[:, 0], (0, 3))
     got = L.sum(2, keepdims=True)
     L[..., 2:] += np.where(wet[:, None, None], .010 + .16 * got, 0)
     L[..., :2] *= np.where(wet[:, None, None], .62, 1)
-    # a jar: light goes in and comes out again, less where the honey is older, more low down where it collects
-    i = of_jars
-    for at, r, h, old in R.JARS:
-        n = per_jar
-        q = slice(i, i + n)
-        up = np.clip((cp[q][..., 1] - at[1]) / h, 0, 1)
-        g = .006 + .55 * got[q].mean()
-        deep = 1.30 - .75 * up
-        L[q, :, 0] = L[q, :, 0] * np.interp(old, [0, 1], [.22, .05]) + g * np.interp(old, [0, .5, 1], [1.5, .55, .10]) * deep
-        L[q, :, 1] *= np.interp(old, [0, 1], [.6, .15])
-        L[q, :, 2] = L[q, :, 2] * .1 + g * np.interp(old, [0, .5, 1], [.02, .10, .06]) * deep
-        i += n
-    v, uv, col, w, tri = corners(cp, cu * 1.7, cb, ct, cs, L)
-    glb.add('Combs', v, np.zeros_like(v) + [0, 1, 0], uv, tri, glb.material('comb'), colours=col, uv2=w)
-    print('Combs %6d' % len(tri))
+    q = seen(cp, b)
+    hive = corners(cp[q], cu[q] * R.SCALE, cb[q], ct[q], cs[q], L[q])
     # what swings stands in the light of its place
-    W = R.wheel()
     at = np.array(b.marks['wheel'][0])
     P, U, T, B, S = W.all()
     L = light.shine(P + at, U, T, B, S, lamps, b.doors, 48, 1, more=np.concatenate([p, cp]))
-    v, uv, col, w, tri = corners(P, U, B, T, S, L)
-    glb.add('Wheel', v, np.zeros_like(v) + [0, 1, 0], uv, tri, glb.material('room'), colours=col, uv2=w)
-    print('Wheel %6d' % len(tri))
+    wax.glow(P, T, L)
+    hoop = corners(P, U, B, T, S, L)
+    n = 0
+    for name, made, (v, uv, col, w, tri), wears, off in (('Room', len(p), room, 'room', offs[0]), ('Combs', len(cp), hive, 'comb', offs[1]), ('Wheel', len(P), hoop, 'room', offs[2])):
+        V, UV, C, WW, X = lighter(v, uv, col, w, tri, off, fair)
+        glb.add(name + tail, V, np.zeros_like(V) + [0, 1, 0], UV, X, glb.material(wears), colours=C, uv2=WW)
+        print('%-12s %6d made, %6d ever seen, %6d kept, %6d corners' % (name + tail, made, len(tri), len(X), len(V)))
+        n += len(X)
+    print('%-12s %6d' % ('all' + tail, n), flush=True)
+    return b, lamps
+
+
+def main():
+    quick = '--quick' in sys.argv
+    if '--comb' in sys.argv or not os.path.exists(os.path.join(OUT, 'comb.png')):
+        comb_png(os.path.join(OUT, 'comb.png'))
+    t0 = time.time()
+    glb = Glb(2048)
+    b, lamps = bake(glb, '', .60 if quick else .36, *((24, 1) if quick else (128, 3)), .0045, (.009, .004, .003))
+    if '--only' not in sys.argv:
+        bake(glb, '_Weak', .80, *((24, 1) if quick else (128, 3)), .03, (.05, .05, .02))
     glb.save(os.path.join(OUT, 'room.glb'))
     json.dump(dict(marks={k: [[round(float(x), 4) for x in a], round(d, 2)] for k, (a, d) in b.marks.items()}, solid=b.solid,
                    lamps=[dict(at=[round(float(x), 3) for x in q.at], power=float(q.power), kind=q.kind) for q in lamps], round=R.IN), open(os.path.join(OUT, 'room.json'), 'w'), separators=(',', ':'))
