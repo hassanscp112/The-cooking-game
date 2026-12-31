@@ -46,6 +46,7 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(rain)
 	add_child(steam)
+	kitchen.went.connect(_lost)
 	_look_round()
 
 
@@ -170,6 +171,12 @@ func steams_there(place: Vector3, wide: float, much: float) -> void:
 
 
 var _guests := []
+
+
+## its picture sat on it, and went with it
+func _lost(id: int) -> void:
+	views.erase(id)
+	_beds.erase(id)
 
 
 func _forget(id: int) -> void:
