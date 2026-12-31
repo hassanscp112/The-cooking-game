@@ -37,7 +37,7 @@ Let go of the button and it stays where it is. Anybody can go on from there. Whi
 - **`assets/travel/eaves.json`** says where roofs and signs of the village hang so low that the carts would touch them. Bake it again whenever the village moves: `tests/eaves.tscn -- bake journey`, then `-- check_ journey`.
 - **People:** whoever stands beside the road is driven round, whoever walks waits at the edge (`_lets_by`, `_steps_off`), and the horses stop for everybody who is or soon will be before them (`_someone_ahead`), but for six seconds at most.
 - **Travelers at the camp:** there are always some who wait. While somebody holds the button nobody new sets off (`Journey.warm()`). Once the tripod is folded (`breaks_up()`) whoever waits goes on along the road, whoever has food finishes it and pays (`Guests.goes_on()`), and the counter goes only when nobody needs it (`who_is_left()`). One click takes only the pot down: then they stay.
-- With its cloth roof the first cart has 5 cm to spare under the village's bridge.
+- **Room under the village's roofed bridge**, both carts: 1.7 m over their roofs, 24 cm at the sides for whoever drives right along its wall (bridge of 2026-12-31). `tests/under_bridge.tscn` measures it on the real shapes.
 
 ## Checks
 
@@ -49,6 +49,7 @@ All of them without a screen; films need one, and `--write-movie`. `KITCHEN=1` b
 | `KITCHEN=1 tests/camp.tscn -- alone`; `KITCHEN=1 tests/both.tscn -- whole`, `pairs`, `back2`, `stays_here` | both carts; the kitchen may also stay at home |
 | `KITCHEN=1 tests/both.tscn -- folk` with `START=50 FROM=7 TO=20` | past everybody in the village at every hour. `tests/drive.tscn` is the same with one cart |
 | `KITCHEN=1 tests/both.tscn -- far`, `touch` | the whole village by keys, measured on the real shapes. Slow, `PART=2` only until that part, `SKIP=2` or `3` begins there |
+| `KITCHEN=1 tests/under_bridge.tscn -- rooms` | the room under the roofed bridge, both ways, in the middle and along each wall. `ASIDE=0`, `1.4` or `-1.4`: only that one, 45 s each |
 | `tests/folk_leave.tscn -- leaves`, `again`, `arrives`, `stays_` | the same with travelers there: all other checks have none, and that hid that one could never leave. `KITCHEN=1` for both carts |
 | `tests/ride_folk.sh` | three players and real travelers |
 | `tests/ride_two.sh`, `tests/travel_train.sh` (`out` or `home`) | three players, one late; one cart, both carts. Alone on the machine |

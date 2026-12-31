@@ -293,44 +293,6 @@ func _rolls() -> Array:
 	return [["cart", t.cart.global_transform, Rect2(-OpenCart.HALF.x - 0.35, -OpenCart.HALF.y - 0.05, OpenCart.HALF.x * 2.0 + 0.9, OpenCart.HALF.y * 2.0 + 0.1)], ["horse", t.horse.global_transform, Rect2(-0.32, -1.15, 0.64, 2.3)]]
 
 
-## how much room is over the cloth roof under everything the road passes: `under roof` instead of check
-func under() -> void:
-	var p := t.way.at(84.0)
-	_packed(84.0)
-	await secs(0.5)
-	var solid: Array = []
-	for m: MeshInstance3D in main.find_children("*", "MeshInstance3D", true, false):
-		if m.mesh == null or m.skin or t.journey.is_ancestor_of(m) or t.is_ancestor_of(m):
-			continue
-		if not ["Bridge", "Things", "House", "Gate"].any(func(w: String) -> bool: return String(m.name).begins_with(w)):
-			continue
-		var box := m.global_transform * m.mesh.get_aabb()
-		if box.end.y > Clearing.high(p) + 1.5 and box.position.x < 110 and box.end.x > 60 and box.size.y > 0.2:
-			solid.append([m, m.mesh.generate_triangle_mesh()])
-	print("   %d shapes near the bridge" % solid.size())
-	var roof := t.journey._roof
-	var worst := [INF]
-	for i in 100:
-		t.s = 80.0 + i * 0.3
-		await get_tree().process_frame
-		for r: MeshInstance3D in roof.find_children("*", "MeshInstance3D", true, false):
-			if r.mesh == null or not r.is_visible_in_tree():
-				continue
-			var q := r.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array
-			for n in range(0, q.size(), 7):
-				var w := r.global_transform * q[n]
-				if (roof.global_transform.affine_inverse() * w).y < 1.9:
-					continue
-				for o: Array in solid:
-					var back := (o[0] as Node3D).global_transform.affine_inverse()
-					var hit: Dictionary = (o[1] as TriangleMesh).intersect_ray(back * (w - Vector3.UP * 0.5), (back.basis * Vector3.UP).normalized())
-					if hit:
-						var gap: float = ((o[0] as Node3D).global_transform * (hit.position as Vector3)).y - w.y
-						if gap < worst[0]:
-							worst = [gap, t.s, o[0].name, q[n], r.name]
-	check("the roof fits under everything", worst[0] > 0.02 and worst[0] < INF, worst)      # INF: there is no roof on it, or no bridge
-
-
 ## Does everybody who sits on the side have room under the cloth roof, whoever sits where? `heads roof` instead of check
 func heads() -> void:
 	_packed(t.way.long * 0.3)
