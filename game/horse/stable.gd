@@ -21,7 +21,6 @@ var second: Horse                                 # the one that came with the f
 var visit: Visit                                  # the traveler's horse, if there is one
 var next_look := ""                               # the next traveler brings this one, for tests
 var _seen := {}                                   # travelers who had their chance to bring one
-var _road: Array[Vector2] = []
 var _minds := {}                                  # horse -> what goes on in its head
 var _luck := RandomNumberGenerator.new()
 
@@ -49,8 +48,6 @@ func _ready() -> void:
 	ours.stand_at(place.origin, place.basis.get_euler().y)
 	ours.add_child(HorseBody.new(ours))
 	stays(ours)
-	for p: Array in Clearing.camp().road:
-		_road.append(Vector2(p[0], p[1]))
 
 
 ## somebody leads another one in, and it may stay
@@ -121,15 +118,27 @@ func shades() -> PackedVector4Array:
 ## a hoof on earth, or on the cobbles
 func _step(at: Vector3, loud: float) -> void:
 	var p := Vector2(at.x, at.z)
-	if VillageBridges.underfoot(p):
-		_hear("plank_hoof", at, loud)
-		return
-	var half: float = Clearing.camp().road_half
-	for i in _road.size() - 1:
-		if Geometry2D.get_closest_point_to_segment(p, _road[i], _road[i + 1]).distance_to(p) < half:
-			_hear("clop", at, loud)
-			return
-	_hear("hoof", at, loud)
+	_hear("plank_hoof" if VillageBridges.underfoot(p) else "clop" if on_stones(p) else "hoof", at, loud)
+
+
+## are there cobbles under this place? In the camp's wood, and all the way through the village
+static func on_stones(p: Vector2) -> bool:
+	if _cobbles.is_empty():
+		var half: float = Clearing.camp().road_half
+		for road: Array in [Clearing.camp().road, VillageLand.info().road]:
+			for i in road.size() - 1:
+				var a := Vector2(road[i][0], road[i][1])
+				var b := Vector2(road[i + 1][0], road[i + 1][1])
+				for k in ceili(a.distance_to(b) / 0.5):
+					var q := a.lerp(b, k * 0.5 / a.distance_to(b))
+					for x in range(-3, 4):
+						for y in range(-3, 4):
+							if Vector2(x, y).length() * 0.5 <= half:
+								_cobbles[Vector2i((q * 2.0).round()) + Vector2i(x, y)] = true
+	return _cobbles.has(Vector2i((p * 2.0).round()))
+
+
+static var _cobbles := {}
 
 
 func _hear(what: String, at: Vector3, loud: float) -> void:

@@ -492,7 +492,7 @@ func _hints() -> void:
 	if what == "add":                                          # not the pot: what goes in next
 		see = f.tray.next
 	hud.named(Names.of(see) if Settings.now.names else "")
-	hud.hands(f.hand().held != null and f.state != FlatHands.TAKING, f.done, not f.hand().held is Haul, what == "add" or f.tray.pot != null, what != "take")
+	hud.hands(f.hand().held != null and f.state != FlatHands.TAKING, f.done, not (f.hand().held is Haul or f.hand().held is FireLoad), what == "add" or f.tray.pot != null, what != "take")
 
 
 # ------------------------------------------------------------ measuring

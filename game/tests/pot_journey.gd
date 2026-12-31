@@ -249,7 +249,7 @@ func _taken_by_handle() -> void:
 	await side(0, Vector3(0, 0.62, 0))
 	await press(0.05)
 	await wait(1.0)
-	check("a click at its handle still takes the pot off", pot.where == "" and f.hand().held == pot and f.other().held == pot, [pot.where, f.job])
+	check("a click at its handle leaves the pot on its chain, packing takes it off", pot.where == "chain" and f.hand().held == null and f.other().held == null, [pot.where, f.job])
 	for h in c.hands:
 		k.release(h)
 	await hang(0.8)

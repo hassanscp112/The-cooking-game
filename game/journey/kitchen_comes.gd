@@ -593,7 +593,7 @@ func _do_hitch(_who: int, done: bool) -> void:
 	Sfx.play("leather", cart.global_position, 0.4)
 	if is_instance_valid(horse):
 		_horse_free()
-	say("Now make room: take the wedge from the wheel of your old cart, and push it back." if _travel() and _travel().wedged() else "Now make room: push your old cart back.")
+	say("Now make room: push your old cart back.")
 
 
 func _travel() -> Travel:
@@ -616,8 +616,6 @@ func held_up() -> String:
 	var t := _travel()
 	if t == null or to_move() == null:
 		return "no"
-	if stage == FREE and t.wedged():
-		return "Take the wedge from its wheel first."
 	if not t.nobody_eats():
 		return "Somebody is still here to eat."
 	if stage == FREE and (not t.home() or not t.seats.is_empty() or t.poles.where == "cart" or t.pot.where == "cart"):

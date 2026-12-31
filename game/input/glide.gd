@@ -75,6 +75,11 @@ func sinks_no_more(most: float) -> void:
 	_a.y = maxf(_a.y, 0.0)
 
 
+## no later than in so many seconds: you stop here, and what is on a longer way would fly on without you
+func there_by(secs: float) -> void:
+	_left = minf(_left, secs)
+
+
 ## the goal is a different one from now on
 func turn_to() -> void:
 	_step = 0

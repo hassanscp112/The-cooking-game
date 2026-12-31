@@ -8,6 +8,10 @@ var kc: KitchenComes
 var tr: Train
 
 
+func _init() -> void:
+	Train.built = true
+
+
 ## The kitchen stands, and the first cart is the storage at its side
 func both() -> void:
 	j = k.get_node("Journey")

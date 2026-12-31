@@ -4,7 +4,6 @@ extends HandJob
 
 const FAR := 3.4                 # from so far you go to it by yourself
 const LAYS := [0.42, 0.70]       # seconds until the loop is over the pin, and until it lies round it
-const PUT = preload("res://input/jobs/a_travel_put.gd")
 
 var _t := 0.0
 var _self := false
@@ -29,7 +28,7 @@ func walks() -> bool:
 
 func _train() -> Train:
 	var t := f.cook.kitchen.get_node_or_null("Travel") as Travel
-	return t.train if t and t.cart and t.train.two() else null
+	return t.train if t and t.cart and t.train.two() and Train.built else null
 
 
 func _at() -> Transform3D:
@@ -91,7 +90,7 @@ func left(_dt: float) -> Variant:
 
 func _hand_at(h: Hand) -> Transform3D:
 	if not _on or not _has():
-		return PUT.lets_go(h, _was[h.number], _over) if not _on or _had else f.cook.rest_place(h.number)      # it may hang there already, and we hear it only in the next frame
+		return TripodJob.lets_go(h, _was[h.number], _over) if not _on or _had else f.cook.rest_place(h.number)      # it may hang there already, and we hear it only in the next frame
 	_had = true
 	_was[h.number] = h.aim
 	var t := _train()

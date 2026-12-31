@@ -1,15 +1,28 @@
 class_name TravelWay
 extends RefCounted
-## A road from one camping place to another as one smooth line, measured in metres from its beginning. Everything that rolls asks here where it is,
-## so every player's cart stands in the same place when only one number is told.
+## The track of the horses as one smooth line, measured in metres. Whoever drives draws it further with every step (travel/coachman.gd), and everything that rolls
+## asks here where it is: carts run in the track of their horses, and stand in the same place for every player when only the line and one number are told.
 
 const STEP := 0.25               # metres between two of its points
+
 const ROUND := 9                 # so many points on both sides are mixed into each one: no corner is left
 
 var line := PackedVector2Array()
-var long := 0.0
+var base := 0.0                  # how many metres its first point has: a friend who comes late hears only the last piece of it
+var long: float:                 # how far it goes
+	get: return base + (line.size() - 1) * STEP
 
 
+## straight on: so far behind `from` it begins, there it has `at_from` metres, and so far before it it ends
+static func straight(from: Vector2, to: Vector2, behind_: float, ahead: float, at_from: float) -> TravelWay:
+	var w := TravelWay.new()
+	w.base = at_from - behind_
+	for i in ceili((behind_ + ahead) / STEP) + 1:
+		w.line.append(from + to.normalized() * (i * STEP - behind_))
+	return w
+
+
+## a line through these places without corners
 static func through(points: PackedVector2Array) -> TravelWay:
 	var w := TravelWay.new()
 	var even := PackedVector2Array()
@@ -30,18 +43,28 @@ static func through(points: PackedVector2Array) -> TravelWay:
 			soft[i] = sum / (2 * n + 1)
 		even = soft
 	w.line = even
-	w.long = (even.size() - 1) * STEP
 	return w
 
 
 func at(s: float) -> Vector2:
-	var u := s / STEP
+	var u := (s - base) / STEP
 	var i := clampi(int(floorf(u)), 0, line.size() - 2)
 	return line[i] + (line[i + 1] - line[i]) * (u - i)       # before and behind it goes straight on
 
 
 func dir(s: float) -> Vector2:
 	return (at(s + 0.3) - at(s - 0.3)).normalized()
+
+
+## how sharp it bends there, one through the radius: more than 0 to the right
+func bend(s: float) -> float:
+	var a := at(s) - at(s - 0.5)
+	return a.angle_to(at(s + 0.5) - at(s)) / 0.5
+
+
+## nothing of it is left beyond this place
+func cut(s: float) -> void:
+	line.resize(clampi(int(floorf((s - base) / STEP + 0.0001)) + 1, 2, line.size()))
 
 
 ## how far along the way the place is that is nearest to `q`, between these two
@@ -57,42 +80,22 @@ func near(q: Vector2, from: float, to: float) -> float:
 	return best
 
 
-## From where the cart stands as a kitchen, past the camp's left edge onto the road, through the east gate, over the roofed bridge and up the village street to the meadow above it.
-## Only land that was there already
-static func to_the_meadow() -> TravelWay:
-	# straight on until the horse is well in front of the cart, or whoever sits on the bench looks past it
-	var z := OpenCart.PARKED.origin.z
-	var p := PackedVector2Array([Vector2(-2.6, z)])
-	for i in 7:                                              # round to the road, as wide as there is room
-		p.append(Vector2(4.8, z + 5.6) + Vector2.from_angle(-PI * 0.5 + PI * 0.5 * i / 6.0) * 5.6)
-	p.append_array([Vector2(10.2, 8.2), Vector2(9.7, 11.4)])
-	return through(_by_the_road(p))
+## its points from here on: [number of the first one, the points]
+func tell(from: float) -> Array:
+	var i := clampi(int(floorf((from - base) / STEP)), 0, line.size() - 2)
+	return [roundi(base / STEP) + i, line.slice(i)]
 
 
-## The same from where the first cart stands as the storage: straight ahead, and round the camp's front to the road. The food cart is pulled onto this line
-## behind it, see behind()
-static func from_the_store(store: Vector3) -> TravelWay:
-	var p := PackedVector2Array([Vector2(store.x, store.z - BEFORE)])
-	for i in 9:
-		p.append(Vector2(store.x + 5.6, 7.2) + Vector2.from_angle(PI - PI * 0.5 * i / 8.0) * 5.6)
-	p.append_array([Vector2(2.5, 13.5), Vector2(4.8, 13.6), Vector2(7.08, 14.27), Vector2(8.82, 15.78)])
-	return through(_by_the_road(p))
-
-
-const BEFORE := 2.6              # so far before the cart's middle a way begins
-
-
-## and from the camp's edge to the meadow, for both
-static func _by_the_road(p: PackedVector2Array) -> PackedVector2Array:
-	for q: Array in Clearing.camp().road:
-		if q[1] > 16.8 and q[0] > 9.0 and VillageLand.ahead(Vector2(q[0], q[1])) < 0.5:
-			p.append(Vector2(q[0], q[1]))
-	for q: Array in VillageLand.info().road:
-		if q[0] > 121.0:
-			break
-		p.append(Vector2(q[0], q[1]))
-	p.append_array([Vector2(126.0, 52.6), Vector2(131.0, 51.7), Vector2(136.0, 50.8), Vector2(141.0, 49.7), Vector2(146.0, 48.4), Vector2(148.5, 47.7)])
-	return p
+## The same from a friend: from the first one on it goes like this now. 0: a piece between is missing, 1: it goes on as it was, 2: what was known of it is wrong
+func hear(first: int, points: PackedVector2Array) -> int:
+	var i := first - roundi(base / STEP)
+	if i < 0 or i > line.size() or points.size() < 2:
+		return 0
+	var both := mini(line.size() - i, points.size())
+	var other := both > 0 and line[i + both - 1].distance_to(points[both - 1]) > 0.002
+	line.resize(i)
+	line.append_array(points)
+	return 2 if other else 1
 
 
 ## The way of a cart that stands in the middle of the camp, looks to -x and is pulled onto this one: straight, a quarter turn to its left, and from there on
@@ -113,7 +116,6 @@ func behind(middle: Vector2) -> TravelWay:
 	back.reverse()
 	var w := TravelWay.new()
 	w.line = back + line.slice(k)
-	w.long = (w.line.size() - 1) * STEP
 	w.more = (back.size() - k) * STEP
 	return w
 

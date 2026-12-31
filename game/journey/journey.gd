@@ -56,6 +56,7 @@ func sets_out(w: Dictionary) -> void:
 	_dress()
 	_lay(true)
 	pantry().set_out(_stands)
+	_plain_water()
 	_kept = true
 	unpack(w)
 	_kept = false
@@ -65,6 +66,16 @@ func sets_out(w: Dictionary) -> void:
 	if ladle:
 		ladle.global_transform = ladle.home
 		ladle.reset_physics_interpolation()
+
+
+## Nobody has cooked yet, and the pot stands beside a fire that has to be built first: there is cold water in it and no soup
+func _plain_water() -> void:
+	var liquids := kitchen.get_node_or_null("Liquids") as Liquids
+	for pot: Item in kitchen.of("cauldron"):
+		if liquids and liquids.brews.has(pot.id):
+			liquids.brews[pot.id] = Brew.new({water = 9000.0}, 14.0)
+			if liquids.flows.has(pot.id):
+				liquids.flows[pot.id].begin(liquids.brews[pot.id].colour())
 
 
 func over() -> void:
@@ -105,9 +116,9 @@ func unpack(w: Dictionary) -> void:
 		fire.unpack(w.get("fire", {}))
 		_ladle()
 		roof = w.get("roof", NONE)
-		stands = PackedByteArray(Array(w.get("stands", [1, 2, 3, 4, 5, 6] if roof == DONE else [0, 0, 0, 0, 0, 0])))
-		hung = w.get("hung", 1.0)
-		pulled = w.get("pulled", 1.0 if roof == DONE else 0.0)
+		stands = PackedByteArray([1, 1] if roof == DONE else Array(w.get("stands", [0, 0])).slice(0, JourneyRoof.SLOTS))
+		hung = w.get("hung", -1.0)
+		pulled = w.get("pulled", 0.0) if roof != DONE else 1.0
 		untied = w.get("untied", roof_stands())
 		ground = w.get("ground", {}).duplicate()
 		_lifts.clear()
@@ -387,37 +398,60 @@ func _in_pot(it: Item) -> Transform3D:
 	return pot.hanging(Vector2.ZERO) * Transform3D(Basis(Vector3.UP, pot._still_turn() - pot.turn), Vector3.ZERO) * pot.leaning(it, pot.waits())      # as it will hang once it is still
 
 
-## A piece goes from the hand into a gap. Two may want the same one at once, so here the host says who has it; until then it stays in the hand
-func lay(id: int, slot: int) -> void:
+## A piece goes into a gap of the first fire. Two may want the same one at once, so here the host says who has it
+func lay(piece: int, slot: int) -> void:
 	if kitchen.linked() and not kitchen.host():
-		_please.rpc_id(1, id, slot)
+		_please.rpc_id(1, piece, slot)
 	else:
-		_grant(id, slot)
+		_grant(piece, slot)
 
 
 @rpc("any_peer", "reliable")
-func _please(id: int, slot: int) -> void:
+func _please(piece: int, slot: int) -> void:
 	if kitchen.host() and kitchen.cooks.has(multiplayer.get_remote_sender_id()):
-		_grant(id, slot)
+		_grant(piece, slot)
 
 
-func _grant(id: int, slot: int) -> void:
-	var it := kitchen.thing(id) as FirePiece
-	if on and it and slot >= 0 and slot < CampFire.slots() and fire.filled[slot] == 0 and CampFire.slot_kind(slot) == it.what() and fire.may(it.what()):
-		act("lay", [id, slot])
+func _grant(piece: int, slot: int) -> void:
+	if on and piece >= 0 and piece < CampFire.slots() and slot >= 0 and slot < CampFire.slots() and fire.filled[slot] == 0 and not fire.filled.has(piece + 1) \
+			and CampFire.slot_kind(slot) == CampFire.slot_kind(piece) and (CampFire.slot_kind(slot) in ["stone", "leaf"] or fire.missing("leaf") == 0):
+		act("lay", [piece, slot])
 
 
-func _may_lay(who: int, _id: int, _slot: int) -> bool:
+func _may_lay(who: int, _piece: int, _slot: int) -> bool:
 	return who == 1
 
 
-func _do_lay(_who: int, id: int, slot: int) -> void:
-	kitchen.remove_item(id)
-	fire.lay(slot, id - FirePiece.FIRST)
+func _do_lay(_who: int, piece: int, slot: int) -> void:
+	fire.lay(slot, piece)
+	var from := kitchen.thing(FireLoad.FIRST + FireLoad.of(piece)) as FireLoad
+	if from and FireLoad.OF[from.number()].all(func(i: int) -> bool: return fire.filled.has(i + 1)):      # nothing left of it
+		kitchen.remove_item(from.id)
+
+
+## somebody's hand brings a piece of wood from their arm into the fire, so that everybody sees it
+func _may_pass(who: int, piece: int, slot: int, hand: int) -> bool:
+	return piece < 0 or piece < CampFire.slots() and slot >= 0 and slot < CampFire.slots() and hand in [0, 1] and kitchen.cooks.has(who)
+
+
+func _do_pass(who: int, piece: int, slot: int, hand: int) -> void:
+	fire.pass_on(who, piece, slot, hand)
+
+
+func _may_flints(who: int, yes: bool) -> bool:
+	return fire.striker == 0 and fire.can_strike() if yes else fire.striker == who
+
+
+func _do_flints(who: int, yes: bool) -> void:
+	fire.striker = who if yes else 0
 
 
 func _do_strike(_who: int, much: float, at: Vector3) -> void:
 	fire.strike(clampf(much, 0.0, 1.0), at)
+
+
+static func fire_now() -> CampFire:
+	return _fire if on and is_instance_valid(_fire) else null
 
 
 func _process(dt: float) -> void:
@@ -446,14 +480,14 @@ func _hint(dt: float) -> void:
 	var was := _idle
 	_idle += dt
 	var late := 3.0 if step == 0 else 7.0
-	if was >= late or _idle < late or not kitchen.my_cook() or kitchen.my_cook().hands.any(func(h: Hand) -> bool: return h.held is FirePiece and h.held.what() != "flint"):
+	if was >= late or _idle < late or not kitchen.my_cook() or kitchen.my_cook().hands.any(func(h: Hand) -> bool: return h.held is FireLoad) or fire.striker:
 		return
 	var main := kitchen.get_parent()
 	if step < 9 and "hud" in main:
-		main.hud.toast(["The camp is cold. Lay the stones to a ring, one beside the other.", "Now the dry leaves, into the middle.", "Sticks and wood lean on the leaves.", "A flint in each hand, and strike them over the leaves.", "The poles are still on the ground."][step], 6.0)
+		main.hud.toast(["The camp is cold. Bring the stones to the ring.", "Now the wood and the dry leaves.", "Now the wood and the dry leaves.", "Now it only needs a spark.", "The poles are still on the ground."][step], 6.0)
 
 
-## what is still to be done until the camp stands, and until the new kitchen is open: the row at the top, see ui/steps.gd. The travel part adds poles and pot
+## what is still to be done until the camp stands, and until the new kitchen is open: the row at the top, see ui/steps.gd.
 func steps() -> Array:
 	var out := []
 	if not on:
@@ -462,12 +496,18 @@ func steps() -> Array:
 		var parts := {stones = 1.0 - fire.missing("stone") / float(CampFire.NEED.stone), wood = 1.0 - (fire.missing("leaf") + fire.missing("stick") + fire.missing("log")) / float(CampFire.NEED.leaf + CampFire.NEED.stick + CampFire.NEED.log), flame = clampf(fire.glow * 0.99, 0.0, 0.99) if not fire.burns else 1.0}
 		for m: String in parts:
 			out.append({of = "camp", at = 10 + 10 * parts.keys().find(m), mark = m, part = parts[m]})
+		var t := kitchen.get_node_or_null("Travel") as Travel
+		if t:                                                # once it hung there the camp is done, also when they pack it again
+			out.append({of = "camp", at = 40, mark = "pot", part = 1.0 if fire.up else 0.5 if t.stands() else 0.0})
 	var k := kitchen_cart
 	if k and k.stage >= KitchenComes.PAID:
 		var a := {strap = float(k.stage > KitchenComes.PAID), push = k.back / KitchenComes.old_long() if k.stage == KitchenComes.FREE else float(k.stage > KitchenComes.FREE),
 			wheel = float(k.stage >= KitchenComes.IN and not k.poles_out()) if k.stage != KitchenComes.MOVED else 0.8 * inverse_lerp(KitchenComes.at_sale(), k._at_end, k.s), roof = k.high if k.stage < KitchenComes.DONE else 1.0}
 		for m: String in a:
 			out.append({of = "kitchen", at = 10 + 10 * a.keys().find(m), mark = m, part = clampf(a[m], 0.0, 1.0)})
+	if roof != NONE:
+		out.append({of = "roof", at = 10, mark = "roof", part = JourneyRoof.part(pulled, hung) if stands[JourneyRoof.HOOD] else 0.0})
+		out.append({of = "roof", at = 20, mark = "shelf", part = float(stands[JourneyRoof.SHELF])})
 	return out
 
 
@@ -480,6 +520,7 @@ func carry(pose: Transform3D, late := false) -> void:
 		return
 	if _rides.is_empty():
 		_rides = _riders(pose if late else stand)
+		told = {}
 	for r: Array in _rides:
 		if is_instance_valid(r[0]):
 			(r[0] as Node3D).global_transform = pose * (r[1] as Transform3D)
@@ -498,6 +539,19 @@ func carry(pose: Transform3D, late := false) -> void:
 			for i in r[0].places.size() if is_instance_valid(r[0]) and r[0] is Pantry.Crate else 0:
 				r[0].places[i] = pose * (r[3][i] as Transform3D)
 		_rides.clear()
+
+
+## where each thing that rides along lies on it, by its number: for a friend who comes while it rolls. From where they see it they would
+## get it wrong by as much as the cart is elsewhere for them in that moment
+func lies() -> Dictionary:
+	var out := {}
+	for r: Array in _rides:
+		if is_instance_valid(r[0]) and r[0] is Item:
+			out[r[0].id] = r[1]
+	return out
+
+
+var told := {}                               # what the host said about it
 
 
 func kitten() -> Cat:
@@ -537,8 +591,7 @@ func _riders(pose: Transform3D) -> Array[Array]:
 			n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # drawn exactly where it is put, every frame
 	var back := pose.affine_inverse()
 	for it in kitchen.items:
-		var parked := it.global_transform
-		parked = back * parked
+		var parked: Transform3D = told.get(it.id, back * it.global_transform)
 		if it is TravelGear or it is Hung or it is Trug and it.hooked:                  # they say themselves where they are, see travel/gear.gd
 			continue
 		if it.holders.is_empty() and _aboard(parked.origin):
@@ -764,9 +817,9 @@ var _said_full := false
 
 enum {NONE, LOOSE, DONE}                     # nobody has sold it yet; it is here in pieces, by the road and on the cart; all of it is on the cart
 var roof := NONE
-var stands := PackedByteArray([0, 0, 0, 0, 0, 0])      # what is on the cart, see JourneyRoof.stands
-var hung := 1.0                              # which side of the cart the roll of cloth was put on
-var pulled := 0.0                            # how far the cloth is over the hoops
+var stands := PackedByteArray([0, 0])        # what is on the cart, see JourneyRoof.stands
+var hung := -1.0                             # onto which end of the cart it was set
+var pulled := 0.0                            # and how far it is pulled along
 var untied := Transform3D()                  # where the bundle stood when its rope was cut
 var _rain: JourneyRain
 var _roof: JourneyRoof
@@ -784,17 +837,17 @@ func roofed() -> bool:
 
 ## the shelf is on: six more places
 func shelved() -> bool:
-	return on and stands[4] > 0
+	return on and stands[JourneyRoof.SHELF] > 0
 
 
 ## the cloth is over the hoops
 func covered() -> bool:
-	return on and stands[5] > 0 and pulled >= 1.0
+	return on and stands[JourneyRoof.HOOD] > 0 and pulled >= 1.0
 
 
 ## the hoops stand, and the cloth waits for somebody who pulls it over them
 func hooped() -> bool:
-	return on and stands[5] > 0 and pulled < 1.0
+	return on and stands[JourneyRoof.HOOD] > 0 and pulled < 1.0
 
 
 ## what rain doesn't reach
@@ -828,7 +881,7 @@ static func roof_stands() -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, deg_to_rad(-50.0)), Vector3(p.x, Clearing.high(p), p.y))
 
 
-## its rope is cut, everybody hears of it at once: from now on there are six things, see roof_part.gd
+## its rope is cut, everybody hears of it at once: from now on there are two things, see roof_part.gd
 func comes_loose(at: Transform3D) -> void:
 	if roof != NONE:
 		return
@@ -837,8 +890,8 @@ func comes_loose(at: Transform3D) -> void:
 	_mend_roof()
 	for i in JourneyRoof.SLOTS:
 		var it := kitchen.thing(RoofPart.FIRST + i) as RoofPart
-		if it and i < 4:
-			it.falls(func(k: float) -> Transform3D: return JourneyRoof.falls(i, at, k), 0.12 + 0.13 * (3 - i))
+		if it and i == JourneyRoof.HOOD:
+			it.falls(func(k: float) -> Transform3D: return JourneyRoof.falls(i, at, k), 0.15)
 	_raise()
 
 
@@ -846,7 +899,7 @@ func comes_loose(at: Transform3D) -> void:
 func _mend_roof() -> void:
 	for i in JourneyRoof.SLOTS:
 		var it := kitchen.thing(RoofPart.FIRST + i)
-		var there := roof == LOOSE and not stands.has(i + 1)
+		var there := roof == LOOSE and stands[i] == 0
 		if it and not there:
 			kitchen.remove_item(it.id)
 		elif there and it == null:
@@ -872,7 +925,7 @@ func _offer() -> void:
 		if h.held is RoofPart:
 			mine = h.held.kind
 	for i in JourneyRoof.SLOTS:
-		var show_ := roof == LOOSE and stands[i] == 0 and not rolls() and (i < 5 or not stands.slice(0, 4).has(0))      # the cloth only when it has something to lie on
+		var show_ := roof == LOOSE and stands[i] == 0 and not rolls()
 		if show_ and not _outlines.has(i):
 			_outlines[i] = JourneyRoof.outline(i)
 			add_child(_outlines[i])
@@ -891,18 +944,9 @@ func aim(slot: int, there_ := false) -> void:
 	_aimed_at = Engine.get_process_frames()
 
 
-## The place for this piece you point at, -1: none. A hoop goes into the nearest of the four, the cloth only onto all of them
+## The place for this piece when you point there, -1: none
 func roof_gap(it: RoofPart, p: Vector3) -> int:
-	if roof != LOOSE or rolls() or not at_cart(p):
-		return -1
-	if not it.hoop():
-		var i := 4 if it.kind == "roof_shelf" else 5
-		return i if stands[i] == 0 and (i == 4 or not stands.slice(0, 4).has(0)) else -1
-	var win := -1
-	for i in 4:
-		if stands[i] == 0 and (win < 0 or absf(JourneyRoof.HOOPS[i] - p.x) < absf(JourneyRoof.HOOPS[win] - p.x)):
-			win = i
-	return win
+	return it.number() if roof == LOOSE and not rolls() and at_cart(p) and stands[it.number()] == 0 else -1
 
 
 ## With a piece of the roof in your hands you point at the whole roof to be, not only at what is there already
@@ -920,24 +964,16 @@ func pointed(from: Vector3, way: Vector3, hit: Dictionary) -> Dictionary:
 	return win
 
 
-## Which of them you mean when you point there: a hoop is thin, so inside its bow is near enough, and of a heap one takes the uppermost.
-## With the roll still on the shelf it is the roll
+## Which of them you mean when you point there: hoops are thin, so inside their bow is near enough
 func meant(it: RoofPart, p: Vector3) -> RoofPart:
-	var all := parts().filter(func(o: RoofPart) -> bool: return o.holders.is_empty())
-	if it and it.kind == "roof_shelf":
-		for o: RoofPart in all:
-			if o.kind == "roof_cloth" and (it.global_transform.affine_inverse() * o.global_position).length() < 0.75:
-				return o
-	if it and not it.hoop():
+	if it:
 		return it
-	var win := it
-	for o: RoofPart in all:
-		if not o.hoop() or absf(o.global_basis.x.y) < 0.7:
-			continue
-		var q := o.global_transform.affine_inverse() * p
-		if absf(q.x) < 0.30 and absf(q.z) < 0.70 and q.y > -0.12 and q.y < 1.66 and (win == null or o.global_position.y > win.global_position.y + 0.01):
-			win = o
-	return win
+	for o in parts():
+		if o.hoop() and o.holders.is_empty():
+			var q := o.global_transform.affine_inverse() * p
+			if absf(q.x) < 0.35 and absf(q.z) < 0.75 and q.y > -0.05 and q.y < 1.66:
+				return o
+	return null
 
 
 ## is this place at the cart?
@@ -946,38 +982,38 @@ static func at_cart(p: Vector3) -> bool:
 
 
 ## A piece goes from your hands to its place. Two may want the same one at once, so the host says who has it, like lay()
-func put(id: int, slot: int, side: float) -> void:
+func put(id: int, slot: int, from: float) -> void:
 	if kitchen.linked() and not kitchen.host():
-		_please_put.rpc_id(1, id, slot, side)
+		_please_put.rpc_id(1, id, slot, from)
 	else:
-		_grant_put(id, slot, side)
+		_grant_put(id, slot, from)
 
 
 @rpc("any_peer", "reliable")
-func _please_put(id: int, slot: int, side: float) -> void:
+func _please_put(id: int, slot: int, from: float) -> void:
 	if kitchen.host() and kitchen.cooks.has(multiplayer.get_remote_sender_id()):
-		_grant_put(id, slot, side)
+		_grant_put(id, slot, from)
 
 
-func _grant_put(id: int, slot: int, side: float) -> void:
+func _grant_put(id: int, slot: int, from: float) -> void:
 	var it := kitchen.thing(id) as RoofPart
-	if on and roof == LOOSE and it and slot >= 0 and slot < JourneyRoof.SLOTS and stands[slot] == 0 and it.kind == JourneyRoof.kind_of(slot) and (slot < 5 or not stands.slice(0, 4).has(0)):
-		act("put", [id, slot, side])
+	if on and roof == LOOSE and it and slot == it.number() and stands[slot] == 0:
+		act("put", [id, slot, from])
 
 
-func _may_put(who: int, _id: int, _slot: int, _side: float) -> bool:
+func _may_put(who: int, _id: int, _slot: int, _from: float) -> bool:
 	return who == 1
 
 
-func _do_put(_who: int, id: int, slot: int, side: float) -> void:
+func _do_put(_who: int, id: int, slot: int, from: float) -> void:
 	kitchen.remove_item(id)
-	stands[slot] = 1 + id - RoofPart.FIRST
-	if slot == 5:
-		hung = signf(side)
+	stands[slot] = 1
+	if slot == JourneyRoof.HOOD:
+		hung = signf(from)
 		pulled = 0.0
 	_raise()
 	_roof.lands(slot)
-	if slot == 4 and ground and "hud" in kitchen.get_parent():
+	if slot == JourneyRoof.SHELF and ground and "hud" in kitchen.get_parent():
 		kitchen.get_parent().hud.toast("There is room on the shelf now. Press and hold a crate to lift it up there.", 6.0)
 	_look_in = 0.0
 	_ready_yet()
@@ -1001,7 +1037,7 @@ func _raise() -> void:
 		_roof.transform = stand
 		add_child(_roof)
 	_roof.wears(stands, hung)
-	_roof.pull(pulled)
+	_roof.pull(pulled, _roof.shown == 0.0)
 	var slate := kitchen.get_node_or_null("Slate") as Node3D
 	if slate and not rolls() and stand == Transform3D.IDENTITY:                                # the shelf stands before its old place
 		slate.position.z = SLATE.z - (0.52 if shelved() else 0.0)
@@ -1024,7 +1060,6 @@ func _do_cover(_who: int, much: float) -> void:
 	if not hooped():
 		return
 	pulled = minf(1.0, pulled + clampf(much, 0.0, 0.5))
-	Sfx.play("rustle", _roof.edge(pulled, 0.0), 0.5, 0.75)
 	_roof.pull(pulled)
 	if pulled >= 1.0:
 		_raise()

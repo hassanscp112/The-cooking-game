@@ -14,6 +14,7 @@ const BEND := [Vector3(0.001, 0, 0.020), Vector3(0.024, 0, 0.010), Vector3(-0.01
 const OVER := 0.30               # so high the feet hang over the ground until they are apart: there may be a fire under them
 const THICK := 0.106             # half as thick as the bundle, at the hands
 const HANDS := [1.18, 0.74]      # where they have it, metres from its feet: right, left
+const STEEP := 0.40              # so much higher or lower than its middle a foot can stand
 const HEAPS := 0.90              # so far open the feet bite into the earth
 
 var spread := 0.0                # how far it is open, as it was told
@@ -21,7 +22,9 @@ var open := 0.0                  # and as one sees it
 var hung := Node3D.new()         # the top of the chain. The pot moves it, see tripod/hung.gd
 var _legs: Array[Node3D] = []
 var _knot := Node3D.new()
-var _heaps := Node3D.new()
+var _heaps: Array[Node3D] = []
+var _slope := Vector3.ZERO       # how much higher or lower than its middle the ground is under each foot
+var _slope_at := Vector3.INF     # there
 var _shape: CollisionShape3D
 static var _made := {}
 
@@ -37,10 +40,12 @@ func _dress() -> void:
 		_legs.append(l)
 		_show(l, p.legs[i], t.get_node("Poles"))
 		_show(l, p.ends[i], t.get_node("Pole_Ends"))
+		var h := Node3D.new()
+		add_child(h)
+		_heaps.append(h)
+		_show(h, p.heaps[i], t.get_node("Heaps"))
 	add_child(_knot)
 	_show(_knot, p.knot, t.get_node("Lashing"))
-	add_child(_heaps)
-	_show(_heaps, p.heaps, t.get_node("Heaps"))
 	add_child(hung)
 	hung.name = "Hung"
 	hung.top_level = true
@@ -69,13 +74,15 @@ func _show(to: Node3D, mesh: Mesh, like: MeshInstance3D) -> void:
 	to.add_child(m)
 
 
-## how pole `i` stands when it is this far open: its zero is its foot, it goes up along +y
-static func leg(i: int, much: float) -> Transform3D:
+## How pole `i` stands when it is this far open: its zero is its foot, it goes up along +y. `up`: so much higher its foot stands than the middle. All are
+## tied at the same height, so uphill more of the pole looks out over the knot, as when somebody really sets one up on a slope
+static func leg(i: int, much: float, up := 0.0) -> Transform3D:
 	var a := deg_to_rad(Tripod.TURN[i])
 	var r := lerpf(SLIM, Tripod.FOOT, much)
 	var foot := Vector3(sin(a), 0, -cos(a)) * r
 	var round_ := Vector3(cos(a), 0, sin(a))
 	var top := Vector3(0, high_at(much), 0) + (foot.normalized() * cos(much * PI * 0.5) + round_ * sin(much * PI * 0.5)) * lerpf(TIED, Tripod.PASS, much)
+	foot.y = up
 	var y := (top - foot).normalized()
 	var x := y.cross(Vector3.FORWARD).normalized()
 	var b := Basis(x, y, x.cross(y))
@@ -110,7 +117,13 @@ static func parts() -> Dictionary:
 	for i in 3:
 		_made.legs[i] = _wiped(Pieces.closed(_made.legs[i], -0.07))
 	_made.knot = Pieces.moved(get_.call("Lashing"), Transform3D(Basis(), Vector3(0, -high_at(1.0), 0)) * turned)
-	_made.heaps = Pieces.moved(get_.call("Heaps"), turned)
+	var heaps := [[], [], []]                                # the earth at each foot
+	for m in Pieces.split(get_.call("Heaps")):
+		var mid := turned * m.get_aabb().get_center()
+		var near := [0, 1, 2]
+		near.sort_custom(func(a: int, b: int) -> bool: return leg(a, 1.0).origin.distance_squared_to(mid) < leg(b, 1.0).origin.distance_squared_to(mid))
+		heaps[near[0]].append([m, Transform3D(Basis(), -leg(near[0], 1.0).origin) * turned])
+	_made.heaps = heaps.map(func(all: Array) -> Mesh: return Pieces.joined(all))
 	_made.bundle = whole(0.0)
 	return _made
 
@@ -128,12 +141,12 @@ static func _wiped(m: ArrayMesh) -> ArrayMesh:
 
 
 ## all of it as one mesh, for an outline
-static func whole(much: float) -> ArrayMesh:
+static func whole(much: float, slope := Vector3.ZERO) -> ArrayMesh:
 	var p := parts() if _made.has("knot") else _made
 	var all := []
 	for i in 3:
-		all.append([p.legs[i], leg(i, much)])
-		all.append([p.ends[i], leg(i, much)])
+		all.append([p.legs[i], leg(i, much, slope[i])])
+		all.append([p.ends[i], leg(i, much, slope[i])])
 	all.append([p.knot, Transform3D(Basis(), Vector3(0, high_at(much), 0))])
 	return Pieces.joined(all)
 
@@ -147,7 +160,7 @@ func lay(to: String, how := 0.0) -> void:
 
 func settle() -> void:
 	super()
-	if where == "stand":                                     # the hands find its legs by themselves, see input/jobs/a_travel_fold.gd
+	if where == "stand":                                     # the hands find its legs by themselves, see travel/tripod_job.gd
 		collision_layer = 0
 
 
@@ -183,13 +196,34 @@ static func over(much: float) -> float:
 
 
 func _stretch() -> void:
+	if open > 0.0 and is_inside_tree() and global_position.distance_to(_slope_at) > 0.02:
+		_slope_at = global_position
+		_slope = under(drawn())
 	for i in 3:
-		_legs[i].transform = leg(i, open)
+		_legs[i].transform = leg_now(i)
+		_heaps[i].position = _legs[i].position
+		_heaps[i].visible = open > HEAPS
+		_heaps[i].scale.y = maxf(0.01, smoothstep(HEAPS, 1.0, open))
 	_knot.position.y = high_at(open)
-	_heaps.visible = open > HEAPS
-	_heaps.scale.y = maxf(0.01, smoothstep(HEAPS, 1.0, open))
 	if is_inside_tree():
 		hung.global_transform = Transform3D(chain_way(Basis()), pivot())
+
+
+## how pole `i` stands now
+func leg_now(i: int) -> Transform3D:
+	return leg(i, open, _slope[i] * smoothstep(0.0, 1.0, open))
+
+
+## how much higher the ground is under each foot than under the middle, if it stands there
+static func under(at: Transform3D) -> Vector3:
+	var out := Vector3.ZERO
+	var p := Vector2(at.origin.x, at.origin.z)
+	if p.distance_to(Vector2(Clearing.FIRE.x, Clearing.FIRE.z)) < 0.5:      # at home it stands as it always stood
+		return out
+	for i in 3:
+		var foot := at * leg(i, 1.0).origin
+		out[i] = clampf(Clearing.high(Vector2(foot.x, foot.z)) - Clearing.high(p), -STEEP, STEEP)
+	return out
 
 
 ## where its chain hangs from

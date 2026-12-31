@@ -6,7 +6,6 @@ extends HandJob
 const EDGE := 1.03               # so far out the hands take the thick edge of the straw, as in a_kitchen_roof.gd
 const LOW := 1.31                # so high they take it while the roof is down: just under the thick straw, only its thin tips hang lower
 const LONG := 0.30               # how far you move for one notch, 1 = the height of the picture
-const PUT = preload("res://input/jobs/a_travel_put.gd")
 
 var _x := 0.0
 var _side := -1.0
@@ -33,7 +32,7 @@ func walks() -> bool:
 
 func _train() -> Train:
 	var t := f.cook.kitchen.get_node_or_null("Travel") as Travel
-	return t.train if t and t.cart and t.train.two() else null
+	return t.train if t and t.cart and t.train.two() and Train.built else null
 
 
 func _at() -> Transform3D:
@@ -116,7 +115,7 @@ func left(_dt: float) -> Variant:
 
 func _hand_at(h: Hand) -> Transform3D:
 	if _done():
-		return PUT.lets_go(h, _was[h.number], _over)
+		return TripodJob.lets_go(h, _was[h.number], _over)
 	_was[h.number] = h.aim
 	var at := _at()
 	var x := _x + h.side * signf(f.cook.facing().x.dot(at.basis.x)) * 0.27

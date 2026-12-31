@@ -8,7 +8,6 @@ var _on: Hung
 var _goal := 0.0
 var _grip := Transform3D()       # where it holds the handle, in the pot's own space
 var _went := 0.0
-var _takes := false               # a click on a journey: both hands take it off its hook
 
 
 func title() -> String:
@@ -47,7 +46,6 @@ func begin(on: Item, _at: Vector3) -> void:
 	_on = on
 	_goal = _on.lift
 	_went = 0.0
-	_takes = false
 	var inv := on.global_transform.affine_inverse()
 	var side := 1.0 if (inv.basis * f.cook.facing().x).x > 0.0 else -1.0       # the half of the handle on this hand's side
 	var bar := {bar = Vector3(side * 0.045, 0.583, 0), to = Vector3(side * 0.185, 0.512, 0), r = 0.012, back = Vector3.UP, diag = 0.0}
@@ -78,13 +76,8 @@ func near() -> float:
 
 
 func end(moved: float, _seconds: float) -> void:
-	_takes = moved < 0.03 and _seconds < 0.3 and Travel.comes_off(f, _on)
-	if _went < 0.02 and not _takes:                          # only touched: it rattles
+	if _went < 0.02:                          # only touched: it rattles
 		_on.nudge(Vector2(0.03, 0.02))
 	_on.hook_in()
 	f.hand().reach_to = null
 	f.hand().mood = "rest"
-
-
-func grabs() -> Item:
-	return _on if _takes and is_instance_valid(_on) and _on.where == "chain" else null

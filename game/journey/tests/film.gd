@@ -1,11 +1,11 @@
 extends "res://journey/tests/roof.gd"
-## The first fire and the first roof as a film, through the cook's eyes. FILM=fire or FILM=roof in the environment:
+## The first fire and the first roof as a film, through the cook's eyes, as a player does it: walk, click, hold. FILM=fire or FILM=roof in the environment:
 ##   FILM=fire godot --write-movie OUT.avi --fixed-fps 30 --resolution 1280x720 res://journey/tests/film.tscn
 
 
 func tests() -> Array[Callable]:
 	super()
-	return [_fire_film if OS.get_environment("FILM") == "fire" else _roof_film]
+	return [{fire = _fire_film, spark = _spark_film}.get(OS.get_environment("FILM"), _roof_film)]
 
 
 ## walks there and looks at something on the way
@@ -59,139 +59,101 @@ func walk(to: Vector2, look: Vector3) -> void:
 		f.look_to(was.lerp(look, smoothstep(0.0, 1.0, minf(1.0, t / secs * 1.2))))
 
 
-## beside this place, where nothing stands between: pot and stool are not in the picture
-func clear(p: Vector2, off: Vector2) -> Vector2:
-	var pot := Vector2(j.fire.global_position.x + CampFire.STANDS.x, j.fire.global_position.z + CampFire.STANDS.z)
-	for i in 24:
-		var q := p + off.rotated(0.13 * ceilf(i * 0.5) * (1 if i % 2 else -1))
-		var free := q.distance_to(pot) > 0.62 and (p.distance_to(pot) > 1.0 or Geometry2D.get_closest_point_to_segment(pot, q, p).distance_to(pot) > 0.45)
-		for b in k.blocks:
-			free = free and Vector2(b.x, b.y).distance_to(q) > b.z + 0.42
-		if free and k.table_gap(q) > 0.40:
-			return q
-	return p + off
-
-
-## to the nearest one of these, and one click takes it
-func pick(kind: String) -> void:
-	var it: FirePiece = null
-	var far := 99.0
-	for o in j.fire.pieces(kind):
-		var d := Vector2(o.global_position.x, o.global_position.z).distance_to(c.place)
-		if o.holders.is_empty() and d < far:
-			far = d
-			it = o
-	var o := it.global_transform * it.shapes_middle()
-	await walk(clear(Vector2(o.x, o.z), (c.place - Vector2(o.x, o.z)).normalized() * 0.85), o)
-	await wait(0.10)
-	await hold(0.05)
-	await wait(0.35)
-	await calm()
-	if it.holders.is_empty():
-		print("NOT TAKEN ", it.kind, " ", f._hit.get("collider"), " ", job(), " ", o, c.place, f._hit.get("position"), f._hit.get("collider").global_position if f._hit else "")
-
-
-## to the gap that is nearest, and one click lays it there
-func put_in() -> void:
-	var what := (f.hand().held as FirePiece).what()
-	var i := j.fire.gap(what, Vector3(c.place.x, 0, c.place.y), c.place)
-	var o := j.fire.to_global(j.fire.slot_place(i).origin)
-	var out := (Vector2(o.x, o.z) if what == "stone" else c.place) - Vector2(j.fire.global_position.x, j.fire.global_position.z)
-	await walk(clear(Vector2(j.fire.global_position.x, j.fire.global_position.z), out.normalized() * 1.62), o)
-	await wait(0.10)
-	await hold(0.05)
-	await wait(0.75)
-	await calm()
-
-
 func mark(what: String) -> void:
 	print("MARK ", what, " ", Engine.get_process_frames())
+
+
+## to the nearest stack, or to the wood, and one click takes it
+func pick(wood := false) -> void:
+	var it := j.fire.near(Vector3(c.place.x, 0, c.place.y), 20.0, wood)
+	var o := it.global_transform * it.shapes_middle()
+	var way := Vector2(o.x, o.z)
+	await walk(way + (c.place - way).normalized() * 0.95, o)
+	await wait(0.08)
+	await hold(0.05)
+	await wait(0.45)
+	if it.holders.is_empty():
+		print("NOT TAKEN ", it.kind, " ", job(), " ", o, c.place, f._hit.get("position"))
+
+
+## holds the button until it is done, and lets go
+func keep(done: Callable, most: float, then := 0.35) -> void:
+	await wait(0.12)
+	print("HOLD ", job(), " ", Engine.get_process_frames())
+	f.grip = true
+	var t := 0.0
+	while not done.call() and t < most:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	await wait(0.10)
+	f.grip = false
+	print("HELD %.2f %s" % [t, "" if done.call() else "NEVER"])
+	await wait(then)
+	look_was = c.head - c.gaze().z * 2.0
 
 
 func _fire_film() -> void:
 	await _start()
 	var fire := j.fire.global_position
-	c.place = Vector2(0.4, -1.5)
-	look_was = Vector3(0, 0.8, -6.5)
-	await go(Vector2(0.9, -2.2), fire + Vector3.UP * 0.35, 2.4)
-	await wait(0.3)
-	mark("stones")
-	for i in CampFire.STONES:
-		await pick("stone")
-		await put_in()
-		if i in [2, CampFire.STONES - 2]:
-			mark("stone %d" % (i + 1))
-	await go(c.place, fire, 0.5)
-	await wait(0.8)
-	mark("leaves")
-	await pick("leaf")
-	await put_in()
-	await pick("leaf")
-	await pick("leaf")
-	await put_in()
-	await put_in()
-	mark("wood")
-	await pick("stick")
-	await pick("stick")
-	await put_in()
-	await put_in()
-	await pick("stick")
-	await pick("log")
-	await put_in()
-	await put_in()
-	mark("logs")
-	await pick("log")
-	await pick("log")
-	await put_in()
-	await put_in()
-	await pick("log")
-	await put_in()
-	mark("flints")
-	await pick("flint")
-	await pick("flint")
-	await walk(Vector2(0.1, -4.35), fire + Vector3.UP * 0.1)
-	await wait(0.3)
-	f.grip = true
+	c.place = Vector2(0.4, -1.3)
+	look_was = Vector3(-0.6, 0.9, -7.0)
 	await wait(0.4)
-	var n := 0
-	while j.fire.glow < 1.0 and n < 30:
-		await drag(Vector2(0.17 if n % 2 == 0 else -0.17, 0), 0.16)
-		await wait(0.14)
-		n += 1
-	f.grip = false
-	print("ALL THERE ", j.fire.complete(), " GLOWS ", j.fire.glow)
+	mark("start")
+	await go(Vector2(0.7, -2.0), fire + Vector3.UP * 0.25, 2.2)
+	await wait(0.4)
+	while j.fire.missing("stone") > 0:
+		mark("stones %d" % j.fire.missing("stone"))
+		await pick()
+		await walk(c.place + (flat(fire) - c.place).normalized() * 0.4, fire + Vector3.UP * 0.1)
+		await keep(func() -> bool: return f.hand().held == null, 6.0)
+	mark("wood")
+	await pick(true)
+	await walk(c.place + (flat(fire) - c.place).normalized() * 0.4, fire + Vector3.UP * 0.1)
+	await keep(func() -> bool: return j.fire.missing("log") == 0, 8.0)
+	mark("spark")
+	await walk(Vector2(-0.6, -4.1), fire + Vector3.UP * 0.1)
+	await keep(func() -> bool: return j.fire.glow >= 1.0, 6.0)
 	mark("glows")
-	await go(Vector2(0.35, -4.15), fire + Vector3.UP * 0.25, 1.4)
-	await wait(6.5)
+	await go(Vector2(0.2, -3.7), fire + Vector3.UP * 0.35, 1.6)
+	await wait(3.6)
+	mark("tripod")
+	await go(Vector2(0.2, -3.7), fire + Vector3.UP * 1.0, 0.5)
+	await keep(func() -> bool: return j.fire.up, 12.0, 0.6)
+	await go(Vector2(0.2, -3.0), fire + Vector3.UP * 0.7, 1.4)
+	await wait(2.6)
 	mark("burns")
 	print("END ", Engine.get_process_frames())
 
 
-## to a piece of the roof that lies there, and one click takes it with both hands. `from`: where one stands for that
-func take_part(kind: String) -> void:
-	var it: RoofPart = null
-	for o in j.parts():
-		if o.kind == kind and (it == null or o.global_position.y > it.global_position.y):
-			it = o
-	var out := Journey.roof_stands()
-	var m := out * Vector3(0.58, 0.05, 0.90) if it.hoop() else it.global_transform * it.shapes_middle()
-	await walk(flat(out * (Vector3(1.38, 0, 0.85) if it.hoop() else Vector3(0.1, 0, -1.25))), m)
-	await wait(0.12)
+## only the spark, for whoever changes how it is struck
+func _spark_film() -> void:
+	await _start()
+	j.unpack({fire = {stones = 2, kindled = true}})
+	var fire := j.fire.global_position
+	c.place = Vector2(-0.8, -3.6)
+	await wait(0.6)
+	await walk(Vector2(-0.6, -4.1), fire + Vector3.UP * 0.1)
+	await keep(func() -> bool: return j.fire.glow >= 1.0, 6.0)
+	await go(Vector2(0.2, -3.7), fire + Vector3.UP * 0.35, 1.6)
+	await wait(12.0)
+
+
+## tripod and pot stand over the fire already
+func _pot_up() -> void:
+	var tr := k.get_node("Travel") as Travel
+	for deed: Array in [["lay", tr.poles.id, "stand", 0.0, Vector2.INF], ["open", 1.0], ["lay", tr.pot.id, "chain", 0.0, Vector2.INF]]:
+		if not j.fire.up:
+			tr.act(deed[0], deed.slice(1))
+			await wait(0.6)
+
+
+## to a piece of the roof, and one click takes it with both hands
+func take_part(kind: String, from: Vector2, at_: Vector3) -> void:
+	await walk(from, at_)
+	await wait(0.08)
 	await hold(0.05)
 	await wait(0.55)
-	await calm()
-	if it.holders.is_empty():
-		print("NOT TAKEN ", kind, " ", f.over, " ", job(), " ", f._hit.get("position"), m)
-
-
-func put_part(p: Vector3, from: Vector2) -> void:
-	await walk(from, p)
-	await wait(0.25)
-	if job() != "journey_roof.gd":
-		print("NOWHERE ", job(), " ", f._hit.get("position"), p)
-	await hold(0.05)
-	await wait(1.5)
-	await calm()
+	print("TAKEN ", f.hand().held, " ", job())
 
 
 func _roof_film() -> void:
@@ -207,11 +169,7 @@ func _roof_film() -> void:
 	c.place = Vector2(-1.4, 4.4)
 	await go(Vector2(-1.9, 3.7), Vector3(-0.2, 0.95, 0.0), 2.4)      # an open cart in the rain
 	await wait(0.5)
-	var tr := k.get_node("Travel")
-	for deed: Array in [["lay", tr.poles.id, "stand", 0.0], ["open", 1.0], ["lay", tr.pot.id, "chain", 0.0]]:
-		if tr.poles.id and j.fire.poles < 1.0 or deed[0] != "open" and not j.fire.up:
-			tr.act(deed[0], deed.slice(1))
-			await wait(0.3)
+	await _pot_up()
 	e.gifts.bring(0, "roof")                                 # somebody comes down the road with it
 	g.call_one("roof")
 	await wait(0.1)
@@ -260,61 +218,25 @@ func _roof_film() -> void:
 	await walk(flat(out * Vector3(0, 0, -1.25)), out * Vector3(0, 0.40, -0.35))
 	await wait(0.2)
 	await hold(0.05)                                         # the rope
-	await wait(0.15)
-	await go(flat(out * Vector3(0.3, 0, -1.7)), out * Vector3(0, 0.5, 0.5), 0.5)
-	await wait(1.6)
-	for i in 4:
-		mark("hoop %d" % (i + 1))
-		await take_part("roof_hoop")
-		var x := JourneyRoof.HOOPS[3 - i]
-		await put_part(Vector3(x, 1.5, 0.42), Vector2(x - 0.1, 1.42))
-	mark("cloth")
-	await take_part("roof_cloth")
-	await put_part(Vector3(0.0, 1.5, 0.42), Vector2(0.0, 1.38))
-	await go(Vector2(0.0, 1.05), Vector3(0.0, 2.05, 0.45), 0.5)
-	await wait(0.2)
-	f.grip = true
-	await wait(0.2)
-	await drag(Vector2(0, 0.24), 0.8)
-	await wait(0.15)
-	await drag(Vector2(0, 0.60), 1.3)
-	f.grip = false
-	await wait(0.6)
+	await wait(0.9)
+	var hood: RoofPart = null
+	for q in j.parts():
+		if q.hoop():
+			hood = q
+	var leg := hood.global_transform * Vector3(0, 0.75, JourneyRoof.BENT)
+	mark("roof")
+	await take_part("roof_hood", flat(leg + (hood.global_transform.basis * Vector3(0.3, 0, 1.0)).normalized() * 0.85), leg)
+	await walk(Vector2(-2.3, 2.1), Vector3(-0.8, 1.2, 0.0))
+	mark("pull")
+	await keep(func() -> bool: return j.covered(), 8.0, 0.8)
 	mark("shelf")
-	await take_part("roof_shelf")
-	await put_part(Vector3(JourneyRoof.RACK.x + 0.09, 1.1, 0.6), Vector2(JourneyRoof.RACK.x, 1.65))
-	await wait(0.3)
-	mark("crates")
-	while j.ground:
-		var o: Vector3 = p().crate(j.ground.keys()[0]).position
-		await walk(Vector2(o.x + 0.1, o.z + 1.0), o)
-		await wait(0.2)
-		await hold(0.5)
-		await wait(1.7)
-		await calm()
+	var sh: RoofPart = j.parts()[0]
+	var m := sh.global_transform * sh.shapes_middle()
+	await take_part("roof_shelf", flat(m) + (c.place - flat(m)).normalized() * 0.95, m)
+	await walk(Vector2(JourneyRoof.RACK.x + 0.1, 1.9), Vector3(JourneyRoof.RACK.x + 0.2, 1.02, 0.25))
+	await keep(func() -> bool: return j.shelved(), 4.0, 0.7)
 	mark("done")
-	await go(Vector2(-2.0, 3.4), Vector3(-0.3, 1.5, 0), 1.2)
-	await go(Vector2(1.6, 4.4), Vector3(-0.3, 1.4, 0), 2.6)
+	await go(Vector2(-2.0, 3.4), Vector3(-0.3, 1.95, 0), 1.2)
+	await go(Vector2(1.6, 4.4), Vector3(-0.3, 1.85, 0), 2.6)
 	await wait(1.2)
-	for hour: Array in [["morning", 9.2, 6], ["night", 22.3, 6]]:       # the cloth from near by: dry in the sun, and in the light of the fire
-		RenderingServer.render_loop_enabled = false
-		day.set_to(hour[1], hour[2])
-		Linen.soak(0.0)
-		c.place = Vector2(2.9, 3.6)
-		look_was = Vector3(0.2, 1.7, 0.0)
-		await go(c.place, look_was, 0.3)
-		await wait(4.0)
-		RenderingServer.render_loop_enabled = true
-		mark(hour[0])
-		await go(Vector2(1.7, 1.75), Vector3(0.6, 2.05, 0.2), 2.4)
-		await go(Vector2(0.4, 1.6), Vector3(-0.7, 2.1, 0.1), 1.8)
-		await wait(0.4)
-		RenderingServer.render_loop_enabled = false
-		c.place = Vector2(-0.9, -1.75)
-		await go(c.place, Vector3(-0.2, 2.2, -0.3), 0.2)
-		RenderingServer.render_loop_enabled = true
-		mark(hour[0] + " inside")
-		await go(Vector2(0.5, -1.65), Vector3(-0.1, 2.3, 0.0), 2.4)
-		await go(Vector2(0.5, -1.65), Vector3(0.0, 1.3, 0.6), 1.2)
-		await wait(0.5)
 	print("END ", Engine.get_process_frames())
