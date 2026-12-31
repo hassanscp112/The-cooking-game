@@ -213,25 +213,24 @@ func in_between() -> Array:
 ## Nobody walks through the fire, and beside the first one a small table stands, too: then you go round the other way
 func stands() -> Variant:
 	var t_ := _travel()
-	var to: Variant = spot() if on else null
-	if t_ == null or to == null:
+	if t_ == null or not on or spot() == null:
 		return null
+	var to: Vector2 = super()                                # round the cart, if it is in between
 	var fire := flat(t_.spot())
-	if _clear(f.cook.place, to):
-		return super()
 	if _st < _seen_at or to.distance_to(_seen_to) > 0.6:      # (where one stands at the cart moves along a little while one runs)
 		_seen_to = to
-		_turned = false
-		_corner = _by_one_corner(fire, to)
+		_corner = to if _clear(f.cook.place, to) else _by_one_corner(fire, to)
+		_turned = _corner == to
 	_seen_at = _st
 	if _corner.is_finite():
 		_turned = _turned or f.cook.place.distance_to(_corner) < 0.08      # from here it is free, even if one brushes along something
-		return super() if _turned else _corner
+		return to if _turned else _corner
+	if _clear(f.cook.place, to):
+		return to
 	for far_: float in [1.05, 1.3, ROUND]:                   # as close to the fire as one gets round it
 		if far_ == ROUND or _open(fire, far_, (f.cook.place - fire).normalized(), _turns(fire, far_, to)):
-			var next := _about(fire, far_, to)
-			return next if next != to else super()
-	return super()
+			return _about(fire, far_, to)
+	return to
 
 
 var _corner := Vector2.INF       # where one turns on the way,
