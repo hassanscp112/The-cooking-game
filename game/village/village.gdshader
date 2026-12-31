@@ -38,7 +38,7 @@ void fragment() {
 	float shines = step(abs(wears.x - GLOW), 0.5) * lit;
 	vec3 warm = vec3(1.0, 0.60, 0.28);
 	float burning = lamp_power * (wears.w > 14.5 ? rooms : wears.w > 10.5 ? 0.0 : 1.0);
-	EMISSION = col * (COLOR.r * left.x * from_sky(face) + mix(0.35, 1.0, COLOR.r) * left.y * from_sun(at, face) + warm * (2.6 * COLOR.a * lamp_power * lit));
+	EMISSION = col * (COLOR.r * left.x * from_sky(face) + mix(0.35, 1.0, COLOR.r) * left.y * from_sun(at, face) + warm * (2.6 * COLOR.a * lamp_power * lit * (wears.w > 14.5 ? rooms : 1.0)));      // the dye 'room': the lamps in homes, out when everybody sleeps
 	EMISSION = mix(EMISSION, mix(EMISSION * vec3(0.10, 0.095, 0.08), warm * 1.25, burning), shines);      // by day old glass, smoky and dark
 	ALBEDO = col * COLOR.r * mix(vec3(1.0), vec3(0.10, 0.095, 0.08), shines);
 	FOG = air_to(at, CAMERA_POSITION_WORLD);

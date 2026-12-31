@@ -25,8 +25,6 @@ const HANG := {
 const FAR := 13.0                                            # metres from the middle of the room: from there on the plainer room does, if there is one
 const MOST := 2200                                           # triangles of one station that hangs there: nobody sees it closer than from the floor
 const LANDING := 0.15                                        # how high a landing of straw is
-const BOATS := 3                                             # parcels that travel along the butcher's brook
-const RUNS := 0.085                                          # how fast, metres in a second
 
 ## somebody has walked into something that hangs: what it is called in the room's list, where, and how hard (0 to 1)
 signal brushed(what: String, at: Vector3, force: float)
@@ -71,7 +69,7 @@ func _build(plain: bool) -> void:
 	paint.set_shader_parameter("tiles", preload("res://shops/tiles.png"))
 	paint.set_shader_parameter("plain", 1.0 if plain else 0.0)
 	paint.set_shader_parameter("gleam", 1.0)
-	_skin(self, _model(kind, kind), "Room")
+	_skin(self, _model(kind, kind + "_Weak") if Village.weak and _model(kind, kind + "_Weak") else _model(kind, kind), "Room")
 	var far := _model(kind, "Far")                             # a room as full as the barn is a plainer one for whoever still stands in the street
 	if far:
 		var near: MeshInstance3D = get_node("Room")
@@ -111,8 +109,32 @@ func _build(plain: bool) -> void:
 		o.position = _v(l.at)
 		o.light_cull_mask = 1
 		add_child(o)
+	_flames()
 	_tie()
 	_stop()
+
+
+## a flame on every candle: marks called flame_0, flame_1 ... (tools/shops/household/wax.py)
+func _flames() -> void:
+	var all := marks.keys().filter(func(k: String) -> bool: return k.begins_with("flame_"))
+	if all.is_empty():
+		return
+	var m := MultiMesh.new()
+	m.transform_format = MultiMesh.TRANSFORM_3D
+	m.mesh = QuadMesh.new()
+	m.instance_count = all.size()
+	for i in all.size():
+		m.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(0.034, 0.066, 0.034)), marks[all[i]].position))
+	var f := ShaderMaterial.new()
+	f.shader = preload("res://look/flame.gdshader")
+	f.set_shader_parameter("grit", load("res://assets/scans/stone.png"))
+	var o := MultiMeshInstance3D.new()
+	o.name = "Flames"
+	o.multimesh = m
+	o.material_override = f
+	o.layers = 2
+	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(o)
 
 
 func _skin(to: Node3D, mesh: Mesh, called: String) -> void:
@@ -138,7 +160,6 @@ func show_tops() -> void:
 
 
 var _water: ShaderMaterial
-var _boats: Array[MeshInstance3D] = []
 
 
 func _brook(plain: bool) -> void:
@@ -152,25 +173,9 @@ func _brook(plain: bool) -> void:
 	_water.set_shader_parameter("lanterns", all)
 	_skin(self, _model(kind, "Water"), "Water")
 	get_node("Water").material_override = _water
-	for i in BOATS:
-		_skin(self, _model("parts", "Boat_%d" % (i % 2)), "Boat%d" % i)
-		_boats.append(get_child(-1))
-	_float(0.0)
-
-
-## everybody sees them at the same place, because they go by the clock of the game's day and nothing has to be sent
-func _float(t: float) -> void:
-	var from: Vector3 = _v(about.marks.boats[0])
-	var half: float = about.inside[0] * 0.5 + 0.25
-	for i in _boats.size():
-		var x := fposmod(t * RUNS + i * half * 2.0 / BOATS + i * i * 0.23, half * 2.0) - half
-		_boats[i].position = from + Vector3(x, 0.006 + 0.004 * sin(t * 1.7 + i * 2.0), 0.035 * sin(x * 2.3 + i * 1.9))
-		_boats[i].rotation = Vector3(0.05 * sin(t * 1.3 + i), 0.16 * cos(x * 2.3 + i * 1.9), 0.04 * sin(t * 1.9 + i * 3.0))
 
 
 func _process(dt: float) -> void:
-	if _boats and is_visible_in_tree():
-		_float(Time.get_ticks_msec() * 0.001)
 	if _strings and is_visible_in_tree():
 		_swing(minf(dt, 0.05))
 

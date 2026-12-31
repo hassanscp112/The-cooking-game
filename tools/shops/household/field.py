@@ -4,7 +4,7 @@
 b: a Bag (hand.py). A tool with a handle goes from `foot` (the end of its handle) to `top` (where its working end begins); `face` is the way its teeth, tines or blade look.
 So whoever wants it to stand with its teeth up gives the floor as foot, and whoever hangs it head down gives the nail as foot. Returned is what turns a place of the tool into the room.
 Handles are grown, not turned on a machine: a little bent, thick at the head, worn thin and dark where the hands go. Teeth are pegs, tines are round and pointed.
-Look at them alone:  python -m household.show field OUT.glb   (see show.py)
+Look at them alone:  python -m household.alone field OUT.glb   (see show.py)
 No crosses: nothing here has a bar across the middle of a shaft, a wheel has an odd number of spokes. Never lean two of them so that they cross each other."""
 import math
 
@@ -18,7 +18,7 @@ GREY, OILED, FRESH = 'grey', 'warm', 'end'                    # weathered wood, 
 # ------------------------------------------------------------ what they are made with
 def keep(b, q):
     """the round parts of q stay round when the room is thinned (make.py, `fine`)"""
-    b.fine = set(getattr(b, 'fine', ())) | (set(np.unique(np.concatenate(q.s)).tolist()) - {0})
+    b.round(set(np.unique(np.concatenate(q.s)).tolist()) - {0})
 
 
 def along(foot, top, face=(0, 0, 1)):
