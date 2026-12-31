@@ -848,7 +848,7 @@ def folded(b, m, wide=.42, deep=.30, tiles=('wool', 'linen'), thick=.022, seed=0
         s = Bag(int(g.integers(1e9)))
         layers = int(g.integers(2, 4))
         w, d, t = wide * g.uniform(.90, 1.0), deep * g.uniform(.90, 1.0), thick * g.uniform(.85, 1.2) / 2
-        nx = 9
+        nx = 5
         fx = np.linspace(-1, 1, nx)
         # seen from the side: a cloth laid to and fro, every bend a round one
         pts = []
@@ -856,9 +856,9 @@ def folded(b, m, wide=.42, deep=.30, tiles=('wool', 'linen'), thick=.022, seed=0
             yy = t + 2 * t * 1.03 * k
             z0, z1 = (d / 2, -d / 2) if k % 2 else (-d / 2, d / 2)
             z1 += g.uniform(-.006, .006)
-            for v in np.linspace(0, 1, 7)[:-1 if k < layers - 1 else None]:
+            for v in np.linspace(0, 1, 5)[:-1 if k < layers - 1 else None]:
                 pts.append((z0 + (z1 - z0) * v, yy + .0025 * math.sin(v * 6 + i + k)))
-        way = q.bend(np.array([(0, yy, zz) for zz, yy in pts]), 3)
+        way = q.bend(np.array([(0, yy, zz) for zz, yy in pts]), 2)
         dd = unit(np.gradient(way, axis=0))
         nn = np.stack([0 * dd[:, 0], dd[:, 2], -dd[:, 1]], 1)
         r = t * .93
@@ -872,9 +872,9 @@ def folded(b, m, wide=.42, deep=.30, tiles=('wool', 'linen'), thick=.022, seed=0
         s.grid(B, U, tile, s.group())
         rim = np.concatenate([(A[:, 0] + B[:, 0]) / 2]), np.concatenate([(A[:, -1] + B[:, -1]) / 2])
         for e in rim:
-            s.tube(e, r * 1.03, 7, hem or tile, up=v3(1, 0, 0))
+            s.tube(e, r * 1.03, 5, hem or tile, up=v3(1, 0, 0))
         for e in (0, -1):
-            s.tube((A[e] + B[e]) / 2, r * 1.03, 7, hem or tile, up=UP)
+            s.tube((A[e] + B[e]) / 2, r * 1.03, 5, hem or tile, up=UP)
         q.take(s, place((g.uniform(-.012, .012), y, g.uniform(-.008, .008)), g.uniform(-.05, .05)))
         y += 2 * t * 1.03 * layers + .001
     b.take(q, m)
