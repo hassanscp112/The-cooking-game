@@ -14,6 +14,7 @@ BEDS = np.array([-.05, .13, .24, .43, .52, .72, .86, 1.])         # where one be
 TONE = [.72, .92, .78, 1.0, .74, .95, .84]
 SOFT = [0., .30, -.06, .22, -.10, .26, .0]                         # so much further back a softer bed lies
 MID = float(R.at(at.road.point(at.road.s[-1:]))[0][0])             # where the bridge crosses it
+HOME = float(np.sign(R.at(at.road.point(at.road.s[-1:] - 4.))[1][0]))      # the side one comes from
 NEAR = 34.                                                         # metres along it from there: finer up to here
 
 
@@ -60,7 +61,9 @@ def side(s, b, seed, spots):
         f = np.array([gr.out(np.linspace(a, c, 4), bed(gr, k, np.linspace(a, c, 4)) - .1).min() for a, c in zip(C[:-1], C[1:])]) - .22 + SOFT[k] * .8 - .55 * g.random(m) ** 1.6
         mids = (C[:-1] + C[1:]) / 2
         f = f - 1.5 * step(-.05, .22, n1.fbm(at.lift(np.stack([mids, 0 * mids + 9 * b], 1), 77.), .085, 2) - .5) - .25 * (g.random(m) < .16)      # whole piers stand out, others have fallen
-        lean, tip, high = g.normal(size=m) * .20, g.normal(size=m) * .16, np.clip(g.normal(size=m) * .24, -.42, .34) - .05
+        head = step(6.5, 3.6, np.abs(mids - MID) - np.diff(C) / 2) * (b == HOME)      # behind the bridge's own masonry it keeps back
+        f = f + head * (f * 0 + 2.2)
+        lean, tip, high = g.normal(size=m) * .20, g.normal(size=m) * .16, np.clip(g.normal(size=m) * .24, -.42, .34) - .05 - .5 * head * (k > 4)
         ridge, sharp = g.uniform(-.30, .30, m), g.uniform(.05, .34, m)       # where a face breaks into two, and how much
         slant = np.append(g.normal(size=m), 0.) * .22                        # a crack does not run straight down
         tone = TONE[k] * g.uniform(.84, 1.10, m)
@@ -105,6 +108,8 @@ def side(s, b, seed, spots):
         cc = np.stack([col[:, -1], col[:, -1] * [.92, 1, 1, 1], col[:, -1] * [.6, 1, 1, 1]], 1)
         sheet(s, e, up3(0, 1, 0), c=cc, uv=d)
         for i in np.flatnonzero((D == 0) & (abs(X - MID) < NEAR)):
+            if b == HOME and abs(X[i] - MID) < 5.2:
+                continue
             spots.append((k, b, X[i], P[i, -1], P[i, -1] - up3(*np.append(inw[i], 0)[[0, 2, 1]]) * .35, unit(to[i] * [1, 0, 1])))
 
 

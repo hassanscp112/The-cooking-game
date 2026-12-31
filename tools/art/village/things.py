@@ -49,6 +49,10 @@ def cobbles():
         seen = staticmethod(lambda p, **_: np.zeros(len(p)))
         banks = staticmethod(lambda p: at.ahead(p) < 14.)          # between the steep banks at the gate the stones at the edge stay flat
     paving.at = Mine
+    if not hasattr(paving, 'any_slab'):
+        paving.any_slab = paving.slab
+    free = [at.outof(at.HOUSES['butcher']['at'], at.HOUSES['butcher']['turn'], [[3.45, 8.79]])[0]]      # the butcher's stump stands at the street's edge: no stone within a step of it
+    paving.slab = lambda s, top, *a, **k: None if min(np.hypot(*(np.asarray(top)[:, [0, 2]].mean(0) - q)) for q in free) < 1.35 else paving.any_slab(s, top, *a, **k)
     out, g = [], np.random.default_rng(3)
     end = at.road.s[-1]
     b0, b1 = (float(at.road.at([e])[0][0]) for e in (at._a, at._b))
@@ -179,12 +183,17 @@ def dry_wall(s, line, tall, seed, thick=.44):
     bars = []
     lay = lambda x, long: (pt(x + long / 2), pt(min(x + long, L[-1])) - pt(x))
     for r, h in enumerate(high_):
-        x = .25 * g.random()
-        while x < L[-1] - .12:
-            long = g.uniform(.26, .58) * (1.15 - .13 * r)
+        d = thick * (1.10 - .10 * r)
+        ends = [.30 + .16 * ((r + k) % 2) for k in (0, 1)]          # a wall ends in big squared stones, a long one on a short one, or it would look torn off
+        for k in (0, 1):
+            q, e = lay(0 if k == 0 else L[-1] - ends[k], ends[k])
+            e = unit(e)
+            rough_stone(s, up3(q[0], at.height([q], feet=False)[0] + y0 + h * .5, q[1]), up3(e[0], 0, e[1]), up3(-e[1], 0, e[0]), [ends[k] * 1.02, h * 1.10, d * 1.10], g, g.uniform(.74, 1.))
+        x = ends[0]
+        while x < L[-1] - ends[1] - .06:
+            long = min(g.uniform(.26, .58) * (1.15 - .13 * r), L[-1] - ends[1] - x)
             q, e = lay(x, long)
             e = unit(e)
-            d = thick * (1.10 - .10 * r)
             rough_stone(s, up3(q[0], at.height([q], feet=False)[0] + y0 + h * .5, q[1]), up3(e[0], 0, e[1]), up3(-e[1], 0, e[0]), [long * .98, h * 1.10, d + .07 * g.normal()], g, g.uniform(.62, .98))
             x += long
         y0 += h
