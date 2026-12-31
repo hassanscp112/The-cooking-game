@@ -382,7 +382,9 @@ def pan(b, how, r=.15, seed=0, metal='copper', deep=.27, long=1.45, front='insid
 
 
 def nailhead(b, at, n, out=.03, r=.0045):
-    """an iron nail in the wall that stands out so far, its head beaten flat"""
+    """an iron nail in the wall that stands out so far, its head beaten flat. A bag that is `bare` gets none: what is in it hangs from something else"""
+    if getattr(b, 'bare', False):
+        return
     n = unit(n)
     at = np.asarray(at, float)
     b.lathe([(r * .8, -.01), (r * .75, out), (r * 1.9, out + .0005), (r * 1.7, out + .004), (.001, out + .006)], 6, at, 'iron', .08, axis=n)
@@ -546,6 +548,28 @@ def basin(b, how, r=.20, seed=0, metal='copper', holes=False):
         up = unit(UP * math.cos(spin) + s * math.sin(spin))
         b.take(q, frame(at + n * .004, up, n, np.cross(up, n), (r * 1.10, 0, 0)))
         nailhead(b, at, n, h * .75)
+    else:
+        b.take(q, place(how[1], how[2]))
+
+
+def sieve(b, how, r=.17, seed=0, deep=.075):
+    """a hoop of bent wood, its ends sewn over each other, a second thinner one that holds the woven bottom. hang: its open side looks into the room"""
+    q, g = _new(seed)
+    t = .006
+    q.lathe([(r - t, .004), (r, 0), (r + .001, deep), (r - t * .5, deep + .001), (r - t, deep), (r - t, .010)], 30, (0, 0, 0), 'warm', 0, 0.)
+    q.lathe([(r + .001, -.002), (r + t, -.001), (r + t, .022), (r + .001, .023)], 30, (0, 0, 0), 'wood', 0, 1.)
+    for y, up in ((.006, True), (.004, False)):
+        q.lathe([(.001, y), (r - .003, y)] if not up else [(r - .003, y), (.001, y)], 30, (0, 0, 0), 'linen', 0, 0.)
+    a = g.uniform(0, TAU)
+    for k in range(5):                                          # the seam
+        o, s = _round(a + .018 / r * (k % 2))
+        q.tube([o * (r + .0015) + UP * (deep * (.36 + .13 * k)), o * (r + .0035) + UP * deep * (.40 + .13 * k) + s * .006, o * (r + .0015) + UP * deep * (.44 + .13 * k) + s * .010], .0022, 5, 'leather')
+    if how[0] == 'hang':
+        _, at, n, spin = how
+        s = unit(np.cross(UP, n))
+        up = unit(UP * math.cos(spin) + s * math.sin(spin))
+        b.take(q, frame(at + n * .004, up, n, np.cross(up, n), (r - t - .001, 0, 0)))
+        nailhead(b, at, n, deep * .7)
     else:
         b.take(q, place(how[1], how[2]))
 
@@ -1135,6 +1159,7 @@ SHOW = [
     ('basin holes', 'hang', lambda b, at: basin(b, hang(at, F), .14, 2, 'copper', True)),
     ('mould', 'stand', lambda b, at: mould(b, lie(at), .09, 1)),
     ('mould hung', 'hang', lambda b, at: mould(b, hang(at, F), .08, 2)),
+    ('sieve', 'hang', lambda b, at: sieve(b, hang(at, F), .15, 1)),
     ('ladle', 'hang', lambda b, at: ladle(b, hang(at, F, .03), .05, .34, 1)),
     ('ladle lies', 'stand', lambda b, at: ladle(b, lie(at, .3), .045, .30, 2)),
     ('skimmer', 'hang', lambda b, at: skimmer(b, hang(at, F), .06, .34, 1)),

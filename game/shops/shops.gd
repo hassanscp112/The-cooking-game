@@ -36,6 +36,9 @@ var paint: ShaderMaterial                                    # `lamps`, `embers`
 var marks := {}                                              # name -> Marker3D
 var plank: Node3D                                            # the turning part of the balance
 
+## The colour of lamps and embers where a room's own is not the shader's: among copper and brown boards a yellower lamp, else pots and walls are one orange
+const GLOW := {"gear": [Vector3(13.0, 10.6, 7.8), Vector3(3.2, 1.5, 0.66)]}
+
 
 static func make(what: String, plain := false) -> Shops:
 	var s := Shops.new()
@@ -69,8 +72,13 @@ func _build(plain: bool) -> void:
 	paint.set_shader_parameter("tiles", preload("res://shops/tiles.png"))
 	paint.set_shader_parameter("plain", 1.0 if plain else 0.0)
 	paint.set_shader_parameter("gleam", 1.0)
+	if kind in GLOW:
+		paint.set_shader_parameter("lamp_light", GLOW[kind][0])
+		paint.set_shader_parameter("ember_light", GLOW[kind][1])
 	paint.set_shader_parameter("blades", 2.2 if kind == "butcher" else 0.0)
 	_skin(self, _model(kind, kind + "_Weak") if Village.weak and _model(kind, kind + "_Weak") else _model(kind, kind), "Room")
+	if not Village.weak:
+		LooseStraw.of(self, _model(kind, "Loose"), paint)       # stalks lie about where the stations stand
 	var far := _model(kind, "Far")                             # a room as full as the barn is a plainer one for whoever still stands in the street
 	if far:
 		var near: MeshInstance3D = get_node("Room")

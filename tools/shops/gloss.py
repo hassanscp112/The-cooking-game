@@ -59,10 +59,11 @@ def bends(v, u, c, w, t, sharp=48.):
 
 
 def keen(v, u, a, w, t, off, food):
-    """whatever is beaten from metal keeps its round better than the rest: 2 mm at most, 8 mm in a metre, sixteen sides and more. -> (its triangles, thinner; food, and what of it is done)"""
+    """whatever is beaten from metal keeps its round better than the rest: 3 mm at most where one comes close (off .013): one line of the picture from 60 cm. Its own
+    normals (bends) hide the corners that are left. -> (its triangles, thinner; food, and what of it is done)"""
     from thin import fairly
     t = np.asarray(t).reshape(-1, 3)
     on = beaten(v, w, t, True)
     if food is not None:
         on &= ~food
-    return fairly(v, u, a, t[on], min(off, .009), fair=.008, most=.002), on
+    return fairly(v, u, a, t[on], off, fair=.011 * max(1., off / .013), least=.15 * min(off, .0215), most=.225 * off, thick=False), on
