@@ -1103,7 +1103,7 @@ func _do_lift(_who: int, much: float) -> void:
 
 
 func _may_hitch(_who: int, done: bool) -> bool:
-	return not train.two() and done != hitched and not moving and gait == 0 and (ready_for_it() if done else not loaded() or not reins)
+	return not train.two() and done != hitched and not moving and gait == 0 and (ready_for_it() if done else home())
 
 
 func _do_hitch(_who: int, done: bool) -> void:
