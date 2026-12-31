@@ -29,15 +29,20 @@ def thinner(v, u, c, t, off, hold=None, crumbs=False):
 FAIR = .012                                                    # of its own length a thing may be off: a jug of 25 cm by 3 mm. So whatever is round keeps twelve sides, and what lies in a bowl still reaches its rim
 
 
-def lengths(v, t):
-    """how long the thing is that each triangle belongs to. Things hang together where their corners lie in the same place"""
+def pieces(v, t):
+    """which thing each triangle belongs to. Things hang together where their corners lie in the same place"""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
     _, at = np.unique(np.round(np.asarray(v, float) * 2000).astype(np.int64), axis=0, return_inverse=True)
     q = at.reshape(-1)[np.asarray(t)]
     e = np.concatenate([q[:, :2], q[:, 1:]])
     n = q.max() + 1
-    of = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)), directed=False)[1][q[:, 0]]
+    return connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)), directed=False)[1][q[:, 0]]
+
+
+def lengths(v, t):
+    """how long the thing is that each triangle belongs to"""
+    of = pieces(v, t)
     lo, hi = np.full((of.max() + 1, 3), 1e9), np.full((of.max() + 1, 3), -1e9)
     for k in range(3):
         np.minimum.at(lo, of, v[t[:, k]]), np.maximum.at(hi, of, v[t[:, k]])

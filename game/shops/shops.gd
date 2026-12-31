@@ -70,6 +70,7 @@ func _build(plain: bool) -> void:
 	paint.shader = preload("res://shops/room.gdshader")
 	paint.set_shader_parameter("tiles", preload("res://shops/tiles.png"))
 	paint.set_shader_parameter("plain", 1.0 if plain else 0.0)
+	paint.set_shader_parameter("gleam", 1.0)
 	_skin(self, _model(kind, kind), "Room")
 	var far := _model(kind, "Far")                             # a room as full as the barn is a plainer one for whoever still stands in the street
 	if far:
@@ -89,7 +90,6 @@ func _build(plain: bool) -> void:
 		_brook(plain)
 	if kind == "gear":
 		_hang(plain)
-		paint.set_shader_parameter("gleam", 1.0)
 		for id: String in HANG:
 			_skin(self, _model("parts", "Mini_" + id), "Mini_" + id)
 			get_child(-1).transform = marks["mini_" + id].transform

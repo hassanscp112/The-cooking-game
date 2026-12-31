@@ -13,6 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, '..', 'art'), os.path.join(HERE, '..', 'art', 'place')]
 import camp
 import foods
+import gloss
 import light
 import parts
 import room_butcher
@@ -47,6 +48,8 @@ def thin(v, u, c, w, t, off, small=None, food=None):
     if food is not None and food.any():
         keep = np.concatenate([keep, fairly(v, u * .5, a * [.40, .28, .30, .30, .40], t[food & ~small], min(off, .009), most=.002)])
         small = small | food
+    metal, on = gloss.keen(v, u * .5, a * [.40, .28, .30, .30, .40], w, t, off, small)
+    keep, small = np.concatenate([keep, metal]), on if small is None else small | on
     t = fairly(v, u * .5, a * [.40, .28, .30, .30, .40], t if small is None else t[~small], off)
     t = np.concatenate([np.asarray(t).reshape(-1, 3), keep])
     t = foods.real(v, t)
@@ -162,10 +165,10 @@ def make(name, quick, glb):
         v, uv, c, w, tri = (np.concatenate([q[i] for q in bits]) for i in range(5))
     else:
         v, uv, c, w, tri = thin(v, uv, c, w, tri, getattr(b, 'off', .009), small, food)
-    n = np.zeros_like(v) + [0, 1, 0]
+    v, uv, c, w, tri, n = gloss.bends(v, uv, c, w, tri)          # metal knows how it is bent, so it shines like something round
     if hasattr(b, 'hang'):                                     # what hangs on strings, and leaves on their way down: in the same piece, but every corner knows which string it hangs on
         v, uv, c, w, tri = hanging(b, p, (v, uv, c, w, tri))
-        n = np.zeros_like(v) + [0, 1, 0]
+        n = np.concatenate([n, np.zeros_like(v[len(n):]) + [0, 1, 0]])
     glb.add(name, v, n, uv, tri, glb.material('room'), colours=c, uv2=w)
     near = [(v, uv, c, w, tri)]
     if swung:
@@ -188,8 +191,8 @@ def make(name, quick, glb):
         P, U, T, B, S = piece.all()
         P, U, B, T, S = fine(P, U, B, T, S, .16)
         L = light.shine(P @ m[:3, :3].T + m[:3, 3], U, T, B, S, b.lamps, b.doors, 64, 2, more=p)
-        V, UV, C, W, TR = thin(*corners(P, U, B, T, S, L), .002)
-        glb.add(called, V, np.zeros_like(V) + [0, 1, 0], UV, TR, glb.material('room'), colours=C, uv2=W)
+        V, UV, C, W, TR, N = gloss.bends(*thin(*corners(P, U, B, T, S, L), .002))
+        glb.add(called, V, N, UV, TR, glb.material('room'), colours=C, uv2=W)
         if called.startswith(('Swing', 'Bellows', 'Pedal')):
             near.append((V @ m[:3, :3].T + m[:3, 3], UV, C, W, TR))
     if getattr(b, 'far', None):                                # from the street the room is a plainer one, everything in one piece, see FAR in shops.gd
