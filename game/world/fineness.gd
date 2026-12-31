@@ -9,6 +9,11 @@ const STEP := 0.3                                            # so far one may wa
 
 var _all := []                                               # each: [node, its box, its shapes from fine to plain, from where on, which one it wears]
 var _from := Vector3.INF
+var haste := 1.0:                                            # so many times further away everything counts: indoors on a weak phone, where walls hide most of it
+	set(v):
+		if v != haste:
+			haste = v
+			_from = Vector3.INF
 
 
 func add(n: MeshInstance3D, plainer: Array, from := []) -> void:
@@ -31,7 +36,7 @@ func _look() -> void:
 	if at.distance_squared_to(_from) < STEP * STEP:
 		return
 	_from = at
-	var sharp := 0.5 if get_viewport().use_xr else 1.0       # glasses show finer dots
+	var sharp := 0.5 if get_viewport().use_xr else haste       # glasses show finer dots
 	for one: Array in _all:
 		var box: AABB = one[1]
 		var way := at.distance_to(at.clamp(box.position, box.end)) * sharp
