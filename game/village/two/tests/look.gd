@@ -29,6 +29,19 @@ func _ready() -> void:
 	see.view.add_child(two)
 	if OS.has_environment("OUT"):
 		_outside(night, two)
+	if OS.has_environment("BENCH"):                             # household things alone, from tools/homes/bench.py
+		var d := GLTFDocument.new()
+		var st := GLTFState.new()
+		d.append_from_file(ProjectSettings.globalize_path("res://village/two/tests/tmp/bench.glb"), st, 64)      # 64: its second UVs carry whole numbers, nothing may pack them
+		var part: Node = d.generate_scene(st).get_child(0)
+		var one := MeshInstance3D.new()
+		one.mesh = part.mesh.get_mesh() if part is ImporterMeshInstance3D else part.mesh
+		one.material_override = two.paint
+		one.layers = 2
+		for c in two.get_children():
+			if c is Node3D:
+				c.visible = false
+		two.add_child(one)
 	two.lit(night)
 	night.show_hour()
 	for w: String in (CAMS.keys().filter(func(k: String) -> bool: return k.begins_with("o_") == OS.has_environment("OUT")) if a.size() < 3 else Array(a.slice(2))):
