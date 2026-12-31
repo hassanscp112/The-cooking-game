@@ -1,7 +1,8 @@
 extends "res://tests/pan_play.gd"
 ## pan_play.gd with a word more for travelling, for ride_two.sh:
 ##   deed WHAT ARGS...     does it as if by hand: deed rein 1, deed sit 0, deed hop, deed hitch true, deed reins true, deed open 1.0
-##   take poles, lay poles cart    with real hands: the poles or the pot. lay poles stand sets them up at the best place there is
+##   hold WHAT [PART]      pack, harness, set_up or home, with real hands: looks there and holds the button until it is done, or so far
+##   lay poles cart        as if by hand: the poles or the pot. lay poles stand sets them up at the best place there is
 ##   steer X,Z X,Z ...     the driver, by the keys only: left, right or nothing, past these places, and then no key at all.  steer fast X,Z ...: at a gallop
 ##   place X Z DX DZ       everybody: the cart stands packed and harnessed there, and looks there
 ##   push PART             rolls the cart home so far, 1: until it is there
@@ -53,16 +54,10 @@ func _do(line: String) -> void:
 			print("TRAVEL ", JSON.stringify({at = w[1], s = snappedf(t.s, 0.001), v = snappedf(t.v, 0.01), gait = t.gait, place = t.place, poles = t.poles.where, pot = t.pot.where, hitched = t.hitched, reins = t.reins, shaft = snappedf(t.shaft, 0.01), roof = t.journey.roofed() if t.journey else false,
 				open = snappedf(t.poles.open, 0.01), held = [t.poles, t.pot].map(func(it: Item) -> int: return it.holders.size()), camp = [snappedf(t.spot().x, 0.01), snappedf(t.spot().z, 0.01)],
 				cart = [snappedf(t.cart.global_position.x, 0.001), snappedf(t.cart.global_position.y, 0.001), snappedf(t.cart.global_position.z, 0.001)], rolls = [t.rolls.on, t.rolls.who, snappedf(t.rolls.l, 0.01), snappedf(t.rolls.v, 0.01)], home = t.home(), horse = [snappedf(t.horse.position.x, 0.01), snappedf(t.horse.position.z, 0.01)], cooks = cooks, things = things, train = _of_train(t), clock = Time.get_unix_time_from_system()}))
-		"take":                                                  # take poles: into my hands, the way the hands do it
+		"hold":                                                  # hold pack|harness|set_up|home [PART]: looks there and holds the button until it is done, or so far
+			await _hold(t, w[1], float(w[2]) if w.size() > 2 else 1.0)
+		"lay":                                                   # lay poles cart: at once, as if by hand
 			var it := _gear(t, w[1])
-			for h: Hand in main.kitchen.my_cook().hands.slice(0, 2 if it.card.has("two") else 1):
-				h.aim = it.global_transform * it.easy_grip(h.side, Vector3.ZERO, Vector3.BACK)
-				main.kitchen.grab(h, it, it.global_transform.affine_inverse() * h.aim)
-		"lay":                                                   # lay poles cart: out of my hands and onto its place
-			var it := _gear(t, w[1])
-			for h: Hand in main.kitchen.my_cook().hands:
-				if h.held == it:
-					main.kitchen.release(h)
 			t.act("means", [w[2] == "cart"])
 			t.act("lay", [it.id, w[2], 0.0, Vector2(t._free_place().x, t._free_place().y) if w[2] == "stand" and not t.home() and t._free_place().is_finite() else Vector2.INF])
 		"steer":
@@ -97,6 +92,45 @@ func _do(line: String) -> void:
 				r.act("rolled", [r.path.long() if float(w[1]) >= 1.0 else r.l])
 		_:
 			await super(line)
+
+
+func _hold(t: Travel, what: String, much: float) -> void:
+	var f := main.kitchen.flat
+	var c := main.kitchen.my_cook()
+	var tick := main.get_tree().process_frame
+	var file := {pack = "a_travel_pack.gd", harness = "a_travel_harness.gd", set_up = "a_travel_set_up.gd", home = "a_travel_home.gd"}[what] as String
+	var n := 0
+	while n < 900 and not (f._job is EasyJob and f._job.get_script().resource_path.ends_with(file) and f._job.why_not() == ""):
+		n += 1
+		var p: Vector3
+		match what:
+			"pack":
+				p = t.poles.global_transform * (FoldTripod.leg(n / 40 % 3, 1.0) * Vector3(0, 1.2, 0)) if t.poles.where == "stand" else t.poles.global_transform * Vector3(0, 1.1, 0)
+				if c.place.distance_to(Vector2(p.x, p.z)) > 1.9:
+					c.place = c.place.move_toward(Vector2(p.x, p.z), 0.05)
+			"harness":
+				var side := signf((t._pose.affine_inverse() * c.head).z)
+				p = (t.cart.get_node("Shafts") as Node3D).global_transform * Vector3(1.6, 0, 0.36 * side)
+				var stands := t._pose * Vector3(OpenCart.HALF.x + 1.6, 0, 1.5 * side)
+				c.place = c.place.move_toward(Vector2(stands.x, stands.z), 0.05)
+			"set_up":
+				p = t.spot() + Vector3.UP if t.poles.where != "stand" else t.spot() + Vector3.UP * 0.6
+			"home":
+				p = t.base() * Vector3(0, 0.8, 0)
+		var d := p - c.head
+		c.yaw = atan2(-d.x, -d.z)
+		c.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+		await tick
+	if n >= 900:
+		print("STUCK: no ", what, ", but ", f._job.get_script().resource_path if f._job else "nothing", " at ", c.place, " ", f._job.why_not() if f._job is EasyJob else "")
+		return
+	f.grip = true
+	n = 0
+	while n < 1500 and f._job is EasyJob and f._job.part() < much - 0.0001:
+		n += 1
+		await tick
+	f.grip = false
+	await tick
 
 
 func _steer(t: Travel, points: Array, fast: bool) -> void:

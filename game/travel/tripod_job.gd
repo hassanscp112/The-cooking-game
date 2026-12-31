@@ -219,11 +219,46 @@ func stands() -> Variant:
 	var fire := flat(t_.spot())
 	if _clear(f.cook.place, to):
 		return super()
+	if _st < _seen_at or to.distance_to(_seen_to) > 0.6:      # (where one stands at the cart moves along a little while one runs)
+		_seen_to = to
+		_turned = false
+		_corner = _by_one_corner(fire, to)
+	_seen_at = _st
+	if _corner.is_finite():
+		_turned = _turned or f.cook.place.distance_to(_corner) < 0.08      # from here it is free, even if one brushes along something
+		return super() if _turned else _corner
 	for far_: float in [1.05, 1.3, ROUND]:                   # as close to the fire as one gets round it
 		if far_ == ROUND or _open(fire, far_, (f.cook.place - fire).normalized(), _turns(fire, far_, to)):
 			var next := _about(fire, far_, to)
 			return next if next != to else super()
 	return super()
+
+
+var _corner := Vector2.INF       # where one turns on the way,
+var _turned := false             # one has been there,
+var _seen_to := Vector2.INF      # to this place
+var _seen_at := 0.0
+
+
+## With one turn on the way: the shortest one. INF: it takes more than that
+func _by_one_corner(fire: Vector2, to: Vector2) -> Vector2:
+	var me := f.cook.place
+	var best := Vector2.INF
+	var least := INF
+	for far_: float in [0.8, 1.1, 1.5, 2.0]:
+		for i in 20:
+			var p := fire + Vector2.from_angle(TAU * i / 20.0) * far_
+			var long := me.distance_to(p) + p.distance_to(to)
+			if long < least and me.distance_to(p) > 0.15 and _free(p) and _roomy(me, p) and _roomy(p, to):
+				least = long
+				best = p
+	return best
+
+
+## nothing stands in the straight way there, nor right beside it, where one would brush along it and stay behind
+func _roomy(a: Vector2, b: Vector2) -> bool:
+	var out := (b - a).normalized().orthogonal() * 0.13
+	return _clear(a, b) and range(2, 8).all(func(n: int) -> bool: return _free(a.lerp(b, n / 9.0) + out) and _free(a.lerp(b, n / 9.0) - out)) and (_free(a + out) and _free(a - out) or a == f.cook.place)
 
 
 ## nothing stands in the straight way there
@@ -336,11 +371,13 @@ func thing(dt: float) -> Transform3D:
 	if _st == 0.0:                                           # just taken: from here it goes on
 		return _it.global_transform
 	if _do == BRING and f.cook.place.distance_to(_beside(t_, _it)) < NEAR:
-		var to := _over(t_)
-		_swing = _it.global_transform.translated_local(_it.shapes_middle()).origin.distance_to(to * _it.shapes_middle()) + 0.5 * _it.global_basis.get_rotation_quaternion().angle_to(to.basis.get_rotation_quaternion())
-		return to
-	_swing = 0.0
-	return carried(f.cook, _it) if _it is FoldTripod else carried_low(f.cook, _it)
+		return _swings(_over(t_))
+	return _swings(carried(f.cook, _it) if _it is FoldTripod else carried_low(f.cook, _it))
+
+
+func _swings(to: Transform3D) -> Transform3D:
+	_swing = _it.global_transform.translated_local(_it.shapes_middle()).origin.distance_to(to * _it.shapes_middle()) + 0.5 * _it.global_basis.get_rotation_quaternion().angle_to(to.basis.get_rotation_quaternion())
+	return to
 
 
 ## A full pot hangs low before you, however far you look down: one still sees where one goes

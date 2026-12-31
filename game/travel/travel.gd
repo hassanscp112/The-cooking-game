@@ -737,7 +737,7 @@ func steps() -> Array:
 	if packing:
 		return [{of = "road", at = 10, mark = "pot", part = on_it[0]}, {of = "road", at = 20, mark = "poles", part = on_it[1]},
 			{of = "road", at = 30, mark = "strap", part = 1.0 if ready_to_go() else 0.3 * float(hitched) + 0.6 * float(hitched and reins)}]
-	if seats.values().has(0):
+	if seats.values().has(0) or home() and not journey.fire.packed:      # there the first fire has its own row, see journey.gd
 		return []
 	return [{of = "camp", at = 40, mark = "poles", part = poles.open if poles.where == "stand" else 0.0}, {of = "camp", at = 50, mark = "pot", part = float(pot.where == "chain")}]
 
