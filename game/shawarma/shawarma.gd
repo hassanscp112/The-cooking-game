@@ -1001,7 +1001,7 @@ func unpack(w: Array) -> void:
 		if at[2] >= seats[i].moves and at[0] != seats[i].away:
 			_place(seats[i], at[0], at[1], at[2], false)
 		seats[i].moves = maxi(seats[i].moves, at[2])
-	if _friends():
+	if _friends() and not kitchen.host():                    # (the host unpacks too, when it opens a saved cart)
 		for s in seats:
 			_ask.rpc_id(1, s.number)
 			_ask_pile.rpc_id(1, s.number)
