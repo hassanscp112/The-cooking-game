@@ -4,7 +4,6 @@ extends Node3D
 
 const DIR := "res://village/keeper/keeper.glb"
 const FILE := "res://shops/keeper.json"
-const AWAY := 2.6                                            # upstairs, so far from the stairs nobody sees the floor below
 var about := {}                                              # the house's entry in village.json
 var paint := ShaderMaterial.new()
 var marks := {}
@@ -114,13 +113,16 @@ func _process(dt: float) -> void:
 	if eye == null:
 		return
 	var at := global_transform.affine_inverse() * eye.global_position
-	var near := Village.sees_home(about, eye.global_position, _is.Above.visible)
+	var near := Village.sees_home(about, eye.global_position, not _is.Far.visible)
 	var up: float = _all.upper
-	var well := Vector2(clampf(at.x, _stairs.well[0], _stairs.well[2]), clampf(at.z, _stairs.well[1], _stairs.well[3])).distance_to(Vector2(at.x, at.z))
-	var home := absf(at.x) < 2.8 and absf(at.z) < 4.0
-	_is.Below.visible = near and not (home and at.y > up and well > AWAY)
-	_is.Above.visible = near
-	_is.Fire.visible = near and _is.Below.visible and at.length() < 14.0
+	var home := absf(at.x) < 3.4 and absf(at.z) < 4.4
+	var low := at.y < up + 0.80                              # inside_keeper.py seen(): who has not come up yet, who has. On the stairs in between both
+	var high := at.y > up + 0.20
+	_is.Low.visible = near and home and low
+	_is.High.visible = near and home and high
+	_is.Both.visible = near and home
+	_is.Out.visible = near and not home                      # the same rooms, plainer and only what shows through door and windows
+	_is.Fire.visible = near and at.length() < 14.0 and (low or not home)
 	_is.Far.visible = not near
 	var plug := get_parent().get_node_or_null("Plug_keeper")      # what one sees in the windows below from far away belongs to the village
 	if plug:
