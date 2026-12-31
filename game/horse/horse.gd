@@ -35,6 +35,7 @@ var brisk := 0.7                                  # how hard it stops, metres a 
 var ground := func(_p: Vector3) -> float: return 0.0
 var watch := Callable()                           # gives the place it looks at, or null
 var led := Callable()                             # something else says where it is while this is there: led(dt) sets position, yaw, speed and _turning. See travel/travel.gd
+var turns := Vector2(-1.75, 1.75)                  # so far its head turns, to the right and to the left: less where somebody stands beside it
 var reined := false                               # it is before a cart: it looks where it goes, and the collar holds its blanket
 var nose := Callable()                            # gives the place its nose wants to be at, or null
 var low := 0.0                                    # how low it carries its head: 0 as usual, 1 at the height of a table, 2 at its hooves
@@ -149,7 +150,7 @@ func _order(n: int) -> float:
 
 
 func _stands() -> float:
-	return minf(lerpf(DOWN, QUICK, _trot), 0.64 / (0.52 + 0.40 * speed))      # and never longer than its legs reach
+	return minf(lerpf(DOWN, QUICK, _trot), 0.64 / (0.52 + 0.40 * absf(speed)))      # and never longer than its legs reach
 
 
 func _home(n: int, p: Vector3, a: float) -> Vector3:
@@ -427,12 +428,13 @@ func _look(dt: float) -> void:
 	if to != null:
 		var from := bones.place[bones.at.head] + Vector3(0, -0.25, -0.2)
 		var d: Vector3 = global_transform.affine_inverse() * (to as Vector3) - from
-		want = Vector2(clampf(atan2(d.y, Vector2(d.x, d.z).length()) - NOSE_DOWN, -0.85, 0.32), clampf(atan2(-d.x, -d.z), -1.75, 1.75))
+		want = Vector2(clampf(atan2(d.y, Vector2(d.x, d.z).length()) - NOSE_DOWN, -0.85, 0.32), atan2(-d.x, -d.z))
 	if there != null:                                        # the nose goes first
 		var d: Vector3 = global_transform.affine_inverse() * (there as Vector3) - bones.place[bones.at.head]
 		want = Vector2(0.08, clampf(atan2(-d.x, -d.z), -1.6, 1.6))
 	if reined:
 		want = Vector2(clampf(want.x, -0.35, 0.0), clampf(want.y, -0.30, 0.30) + clampf(_turning * 0.35, -0.2, 0.2))
+	want.y = clampf(want.y, turns.x, turns.y)
 	_aim.follow(want, dt)
 	var a: Vector2 = _aim.now
 	var nod := lerpf(lerpf(0.045, 0.018, _trot) * cos(2.0 * TAU * _beat + 2.4), 0.075 * cos(TAU * _beat - 0.4), _jump) * go - 0.24 * sin(_nod * TAU * 2.0) * minf(1.0, _nod * 3.0)

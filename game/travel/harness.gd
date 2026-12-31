@@ -3,7 +3,7 @@ extends Node3D
 ## What joins the horse to the cart: the two shafts, a leather loop and a chain on each side that hold them to its collar, and the reins.
 ## All of it is worked out after the horse has made its step and the cooks have moved their hands (process_priority), so everything touches in
 ## every picture. See travel/travel.gd, which says how far it is done up. Nothing of it moves by itself: a hand lifts the shafts, does up the
-## chain, and throws the reins back to the bench (input/jobs/a_travel_shafts.gd, a_travel_reins_back.gd).
+## chain, and throws the reins back to the bench (input/jobs/a_travel_harness.gd, a_travel_pair.gd).
 ## Places on the horse are given in its skeleton at rest: x to its right, -z to its head.
 ##
 ## With two horses the shafts are one pole between them (travel/train.gd), and each has its own bar and ropes (travel/traces.gd). The driver still has two reins: the left
@@ -29,7 +29,7 @@ var t: Node3D                                      # who has it: Travel, or whoe
 var up := 0.0                                      # 0 the shafts lie on the ground, 1 somebody holds them at its collar
 var done := 0.0                                    # 1: loop and chain are done up, and it carries them
 var thrown := 0.0                                  # 0 the reins are coiled up on its collar, 1 they lie on the bench
-var thrown_left := 0.0                             # the same for the one of the second horse
+var thrown_two := 0.0                             # the same for the one of the second horse
 var _joined := 0.0                                 # 1: the two shafts are one pole, see OpenCart.join
 var flick := 1.0                                   # a flick runs along the reins: 0 at the hands, 1 it has arrived
 var _iron: ShaderMaterial
@@ -140,14 +140,14 @@ func pair() -> Train:
 	return (t as Travel).train if t is Travel and is_instance_valid((t as Travel).train) and (t as Travel).train.two() else null
 
 
-## 0 the first horse, 1 the one at its left
+## 0 the first horse, 1 the one at its right
 func horse_of(n: int) -> Horse:
 	return pair().horse() if n else t.horse
 
 
 ## the horse a rein goes to. `i`: 0 the left one, 1 the right one
 func _has(i: int) -> int:
-	return 1 if i == 0 and pair() else 0
+	return i if pair() else 0
 
 
 ## a place on the horse, as it moves now
@@ -228,23 +228,24 @@ func _process(dt: float) -> void:
 	if t.cart == null or not is_instance_valid(t.horse) or t.horse.bones == null:
 		return
 	var two := pair()
-	var high: float = two.lift if two else t.shaft
+	var by_hand: bool = t is Travel and (t as Travel).rolls and (t as Travel).rolls.on      # somebody rolls it home, and has a shaft in each hand
+	var high: float = two.lift if two and not by_hand else t.shaft
 	up = lerpf(up, high, 1.0 - exp(-18.0 * dt)) if absf(up - high) > 0.002 else high
 	done = move_toward(done, float(two.hung if two else t.hitched), dt / 0.32)
 	if t.cart is OpenCart:
-		var to: float = two.pole if two else 0.0
+		var to: float = (t as Travel).train.pole if t is Travel and (t as Travel).train else 0.0
 		_joined = lerpf(_joined, to, 1.0 - exp(-18.0 * dt)) if absf(_joined - to) > 0.002 else to
 		(t.cart as OpenCart).join(_joined)
 	thrown = move_toward(thrown, float(t.reins), dt / 0.75)
 	flick = minf(1.0, flick + dt / 0.45)
 	t.horse.reined = t.hitched
 	_coil(t.horse, thrown <= 0.0 and t.coil_of == 0, coil_side())
-	thrown_left = move_toward(thrown_left, float(two.reins), dt / 0.75) if two else 0.0
+	thrown_two = move_toward(thrown_two, float(two.reins), dt / 0.75) if two else 0.0
 	for r in _rings:
 		r.visible = two != null
 	if two:
 		two.horse().reined = two.tied
-		_coil(two.horse(), thrown_left <= 0.0 and two.coil_of == 0, coil_side(1))
+		_coil(two.horse(), thrown_two <= 0.0 and two.coil_of == 0, coil_side(1))
 		for i in 2:
 			_rings[i].global_transform = Transform3D(two.horse().global_basis * Basis(Vector3.RIGHT, PI * 0.5), on_collar(HAME * Vector3(1.0 if i else -1.0, 1, 1), 1))
 	else:
@@ -258,11 +259,11 @@ func _process(dt: float) -> void:
 
 ## it is like this already: a late friend, a saved evening
 func jump() -> void:
-	up = pair().lift if pair() else t.shaft
+	up = pair().lift if pair() and not (t as Travel).rolls.on else t.shaft
 	done = float(pair().hung if pair() else t.hitched)
-	_joined = pair().pole if pair() else 0.0
+	_joined = (t as Travel).train.pole if t is Travel and (t as Travel).train else 0.0
 	thrown = float(t.reins)
-	thrown_left = float(pair() != null and pair().reins)
+	thrown_two = float(pair() != null and pair().reins)
 
 
 ## the angle at which their ends are at its collar, and how far they turn to the side for it
@@ -373,8 +374,8 @@ func _draw_reins(dt: float) -> void:
 	var m := _reins.mesh as ImmediateMesh
 	m.clear_surfaces()
 	var two := pair()
-	var far_out := [thrown_left if two else thrown, thrown]    # how far each of the two is thrown
-	var there := [thrown_left > 0.0 or two.coil_of != 0 if two else thrown > 0.0 or t.coil_of != 0, thrown > 0.0 or t.coil_of != 0]
+	var far_out := [thrown, thrown_two if two else thrown]    # how far each of the two is thrown
+	var there := [thrown > 0.0 or t.coil_of != 0, thrown_two > 0.0 or two.coil_of != 0 if two else thrown > 0.0 or t.coil_of != 0]
 	_reins.visible = there[0] or there[1]
 	if not _reins.visible:
 		return
@@ -442,16 +443,16 @@ func _draw_reins(dt: float) -> void:
 			p = _soft(p, body, from_body, smoothstep(0.0, 0.12, goes))
 		ends.append(p)
 	# between the hands the rest hangs in a bow. As long as one of two horses still has its own that is the loose end of the other one's
-	var a: Vector3 = cart * (_hand[0] as Vector3) if two and thrown_left < 1.0 else ends[0][-1]
-	var b: Vector3 = cart * (_hand[1] as Vector3) if two and thrown < 1.0 else ends[1][-1]
+	var a: Vector3 = cart * (_hand[0] as Vector3) if two and thrown < 1.0 else ends[0][-1]
+	var b: Vector3 = cart * (_hand[1] as Vector3) if two and thrown_two < 1.0 else ends[1][-1]
 	var low := 0.15 if t.driver() else 0.0
 	var bow := PackedVector3Array()
 	for k in range(1, LOOP * 2):
 		var u := k / float(LOOP * 2)
 		bow.append(a.lerp(b, u) + (Vector3.DOWN * low + cart.basis.x * (0.05 if low else -0.10)) * sin(PI * u))
-	if two and thrown_left < 1.0:
+	if two and thrown < 1.0:
 		bow.reverse()
-		if thrown >= 1.0:
+		if thrown_two >= 1.0:
 			ends[1].append_array(bow + PackedVector3Array([a]))
 	else:
 		ends[0].append_array(bow + PackedVector3Array([b]))

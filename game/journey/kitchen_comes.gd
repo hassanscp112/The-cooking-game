@@ -931,7 +931,7 @@ func _process(dt: float) -> void:
 			_haul(dt)
 	if stage < DONE:
 		_place()
-	elif kitchen.host() and journey.kitten() and journey.kitten().rides and _nobody_sees():
+	elif kitchen.host() and journey.kitten() and journey.kitten().rides and cart.global_position.distance_to(NEW.origin) < 0.01 and _nobody_sees():      # (on the road it stays on its counter)
 		act("kitten", [])
 	if _goes_home and is_instance_valid(horse) and not horse.walking():
 		_horse_home()
@@ -1104,7 +1104,7 @@ func unpack(w: Dictionary, all := false) -> void:
 	_mend()
 	if to == DONE:
 		_opens()
-		if journey.kitten():
+		if journey.kitten() and journey.kitten().rides:      # (else it sits where the host says)
 			journey.kitten().home()
 	_off = 0.0
 	if not _late:                                            # the old cart is under way: only when all that lies on it is where the host said, see _place()

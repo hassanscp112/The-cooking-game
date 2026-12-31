@@ -486,6 +486,7 @@ func _turn(dt: float) -> void:
 		var way: Vector2 = spot - c.place
 		var own := c.facing().inverse() * Vector3(way.x, 0, way.y) * 6.0
 		step = Vector2(own.x, own.z).limit_length(1.0) if way.length() > 0.02 else Vector2.ZERO
+	c.stride.led = spot != null and _job is EasyJob and (spot - c.place).length() > 0.12
 	c.stride.frame(c, step, sprint if spot == null else _job is EasyJob and (spot - c.place).length() > 0.9, dt)
 
 

@@ -14,7 +14,7 @@ func why_not() -> String:
 
 func means(_hit: Dictionary) -> bool:
 	var t_ := _travel()
-	if t_.rolls.on or t_.rolls.path:                        # here it is nearly home
+	if t_.rolls.on or t_.rolls.plan:                        # here it is nearly home
 		return false
 	var there := _things(t_).any(func(it: Item) -> bool: return not _is_there(t_, it) and _looked_at(t_, it))
 	if t_.poles.where != "stand" and t_.stands_here():

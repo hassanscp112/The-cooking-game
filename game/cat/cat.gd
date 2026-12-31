@@ -64,8 +64,17 @@ func ride(pose: Variant) -> void:
 		_on = {}
 		var high := kit.position.y
 		kit.ground = func(_p: Vector2) -> float: return high
-		kit.put(kit.at(), kit.way, "sit" if kit.pose not in ["loaf", "sleep"] else kit.pose)
+		var how := "sit" if kit.pose not in ["loaf", "sleep"] else kit.pose
+		kit.put(kit.at(), kit.way, how)
+		if _leads():                                         # on its way somewhere it is never quite in the same place for everybody
+			_say_stays.rpc(kit.at(), kit.way, how)
 	transform = pose
+
+
+@rpc("authority", "reliable")
+func _say_stays(at: Vector2, way: float, how: String) -> void:
+	_on = {}
+	kit.put(at, way, how)
 
 
 func home() -> void:
