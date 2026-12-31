@@ -39,7 +39,9 @@ func _shops_are_open() -> void:
 	check("all three shops are there", m.stalls.size() == 3, m.stalls.keys())
 	for shop: String in m.stalls:
 		var st: Stall = m.stalls[shop]
-		var mine := Worth.WARES.keys().filter(func(id: String) -> bool: return Worth.WARES[id].shop == shop)
+		var mine := Worth.for_sale(shop)
+		var free := st.wares.keys().filter(func(id: String) -> bool: return Worth.ware(id).has("start"))
+		check("what every cart has costs nothing there: %s" % [free], free.all(func(id: String) -> bool: return m.has(id) and st._slates.has(id) and st._slates[id][2] == "have"), free)
 		check("the %s has a place for each of its %d wares" % [shop, mine.size()], mine.all(func(id: String) -> bool: return st.wares.has(id)), mine.filter(func(id: String) -> bool: return not st.wares.has(id)))
 		check("and a slate for each", mine.all(func(id: String) -> bool: return st._slates.has(id)), mine.filter(func(id: String) -> bool: return not st._slates.has(id)))
 		check("somebody stands behind the counter", is_instance_valid(st.keeper) and st.keeper is Keeper)
@@ -94,10 +96,16 @@ func grab_here(id: String) -> void:
 			print("       the slate of %s, %.2f m away: %s %s, there is %s" % [id, c.head.distance_to(price), f.job, f._job.get("_id") if f._job else "", f._hit.get("collider")])
 		await stand(q.x, q.y, p)
 	var had := s.carries(c).size()
+	var kinds := lies_in(id)
 	var from := Engine.get_physics_frames()
 	await click()
-	check("%s: in the basket" % id, await until(func() -> bool: return id in s.carries(c) and c.hands[0].held == null and c.hands[1].held == null, 2.5), [s.carries(c), had, c.hands[0].held, c.hands[1].held, ways[id], c.place.distance_to(q)])
+	check("%s: in the basket" % id, await until(func() -> bool: return lies_in(id) > kinds and c.hands[0].held == null and c.hands[1].held == null, 2.5), [s.carries(c), had, c.hands[0].held, c.hands[1].held, ways[id], c.place.distance_to(q)])
 	longest = maxf(longest, (Engine.get_physics_frames() - from) / 60.0)
+
+
+## so many of these are in the basket
+func lies_in(id: String) -> int:
+	return trug().things.filter(func(o: Dictionary) -> bool: return o.kind == Market.kind_of(id)).size() if trug() else 0
 
 
 func root_of(n: String) -> Variant:
@@ -150,8 +158,9 @@ func _buys(shop: String) -> void:
 			var room: bool = trug().room(Market.kind_of(id)) or trug().things.any(func(o: Dictionary) -> bool: return Worth.WARES.has(o.kind) and m.has(o.kind))
 			if not room:
 				continue
+			var was := lies_in(id)
 			await grab_here(id)
-			if id in s.carries(c):
+			if lies_in(id) > was:
 				got.append(id)
 		var had := e.coins
 		var cost := Stall.worth(got)
@@ -205,5 +214,5 @@ func _new_cart() -> void:
 	await wait(0.2)
 	for id: String in ["tea", "manqal", "mortar", "pan", "flour_table"]:
 		check("%s hangs there again" % id, hangs(id) == [true, false], hangs(id))
-	check("a new cart: nothing is bought", not Worth.WARES.keys().any(func(id: String) -> bool: return m.has(id)), y().owned)
+	check("a new cart: nothing is bought", not Worth.for_sale().any(func(id: String) -> bool: return m.has(id)), y().owned)
 	check("the shops are still there", m.stalls.size() == 3 and m.stalls.values().all(func(st: Stall) -> bool: return is_instance_valid(st.keeper)))

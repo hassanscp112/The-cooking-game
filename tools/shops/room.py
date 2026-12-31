@@ -78,6 +78,6 @@ def finished(make, name):
                         b.tops[h['kind']] = [round(float(x), 4) for x in m[:3].T.reshape(-1)]
                         b.mark('ware_' + h['kind'], q[:3])
                     else:
-                        foods.into(b, h['kind'], m)
+                        foods.into(b, h['kind'], m, getattr(b, 'near', False))
         return b
     return f

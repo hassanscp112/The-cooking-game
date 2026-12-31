@@ -37,7 +37,7 @@ func _process(dt: float) -> void:
 		bought.append(cut)
 		shops.butcher = true
 		_special = 14                                      # a pot of six litres in bowls of 420 ml
-	var list := Worth.WARES.keys().filter(func(id: String) -> bool: return not id in _has)
+	var list := Worth.for_sale().filter(func(id: String) -> bool: return not id in _has)
 	list.sort_custom(func(a: String, b: String) -> bool: return Worth.WARES[a].price < Worth.WARES[b].price)
 	for id: String in list:
 		if cost + int(Worth.WARES[id].price) > e.coins:
@@ -57,7 +57,7 @@ func _process(dt: float) -> void:
 	e.coins -= cost
 	var st: Stall = m.stalls.butcher
 	k.my_cook().place = st.centre
-	print("MARKET day %d, %.1f o'clock: %d coins, spends %d, away for %d s, %d of %d things. %s" % [Day.number, Day.hour, c0, cost, _away, _has.size(), Worth.WARES.size(), " ".join(bought)])
+	print("MARKET day %d, %.1f o'clock: %d coins, spends %d, away for %d s, %d of %d things. %s" % [Day.number, Day.hour, c0, cost, _away, _has.size(), Worth.for_sale().size(), " ".join(bought)])
 
 
 func _serve(n: int) -> void:
