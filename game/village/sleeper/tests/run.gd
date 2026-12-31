@@ -14,7 +14,8 @@ func _ready() -> void:
 	cam.make_current()
 	Day.hour = 14.0
 	Night.people.clear()
-	house._lift.fill(house._by_day())
+	for i in house._lift.size():
+		house._lift[i] = house._by_day(i)
 	await _wait(6.0)
 	_says(house._start > 5.0, "alone nobody startles")
 	var most := 0.0
@@ -28,7 +29,7 @@ func _ready() -> void:
 	var was: float = house._lift[0]
 	await _walk(Vector3(-2.0, -0.3, 8.0), Vector3(-2.0, -0.3, 4.6))
 	await _wait(2.0)
-	_says(house._lift[0] > was + 0.25 and house._lift[2] < was + 0.05, "one mat lifts for whoever stands before it: %.2f to %.2f" % [was, house._lift[0]])
+	_says(house._lift[0] > was + 0.25 and house._lift[3] < was + 0.05, "one mat lifts for whoever stands before it: %.2f to %.2f" % [was, house._lift[0]])
 	await _walk(Vector3(1.35, 0, 4.0), Vector3(1.0, 0, 0.6))
 	var swung := 0.0
 	house._start = 99.0
@@ -45,7 +46,7 @@ func _ready() -> void:
 	Day.hour = 23.0
 	Night.people.clear()
 	await _wait(6.0)
-	_says(house._lift[0] < 0.2, "at night the mats are down: %.2f" % house._lift[0])
+	_says(Array(house._lift).max() < 0.2, "at night the mats are down: %.2f" % Array(house._lift).max())
 	cam.position.z = 60.0
 	await _wait(0.2)
 	_says(not house._inside.visible, "from far away the room is not drawn")

@@ -12,12 +12,13 @@ import inside_sleeper as R                                     # first: it teach
 import light
 import make
 from hand import fine
+from household import lights, wax
 from make import COAL, HORN, squeeze
 from sdfkit import Glb
 from tiles import METRES, NAMES
 
 OUT = os.path.join(R.HERE, '..', '..', 'game', 'village', 'sleeper')
-KEEP = [NAMES.index(q) for q in ('rope',)]
+GOAL = 107000                                                  # triangles of the room, what moves comes on top
 
 
 def corners(p, u, b, t, s, l, part=0):
@@ -31,13 +32,34 @@ def corners(p, u, b, t, s, l, part=0):
     return P[first], U[first], c[first], np.stack([np.repeat(tiles, 3)[first].astype(float), e[first] + part], 1), one.reshape(n, 3)
 
 
-def thin(v, u, c, w, t, off, small):
+def thin(v, u, c, w, t, off, small, fair=.012):
     a = np.concatenate([c, w[:, 1:]], 1)
     keep = np.asarray(make.thinner(v, u * .1, a * .1, t[small], .0025, crumbs=False)).reshape(-1, 3) if small.any() else t[:0]
-    t = make.fairly(v, u * .3, a * [.26, .20, .22, .22, .26], t[~small], off)      # by the length and the thickness of each thing (thin.py)
+    n = w[t[:, 0], 0].astype(int)
+    body = (n % 64 == NAMES.index('plaster')) & (n // 262144 == R.DYES.index('clay'))                    # the stove is one thing of four metres, and one stands before it
+    if (body & ~small).any():
+        keep = np.concatenate([keep, np.asarray(make.thinner(v, u * .1, a * .1, t[body & ~small], .0022)).reshape(-1, 3)])
+        small = small | body
+    t = make.fairly(v, u * .3, a * [.26, .20, .22, .22, .26], t[~small], off, fair)      # by the length and the thickness of each thing (thin.py)
     t = make.foods.real(v, np.concatenate([np.asarray(t).reshape(-1, 3), keep]))
     t, v, u, c, w = make.used(t, v, u, c, w)
     return v, u, c, w, t
+
+
+def soften(p, t, l, on, rounds=6):
+    """clay takes its light from its neighbours too: where something lies on it, the last corner is black and the next one bright, which would show as teeth"""
+    i = np.flatnonzero(on)
+    q = p[i].reshape(-1, 3)
+    _, at = np.unique(np.round(q * 1000).astype(np.int64), axis=0, return_inverse=True)
+    at = at.reshape(-1, 3)
+    n = at.max() + 1
+    many = np.bincount(at.reshape(-1), minlength=n)[:, None]
+    L = np.stack([np.bincount(at.reshape(-1), l[i][..., k].reshape(-1), n) for k in range(3)], 1) / many
+    for _ in range(rounds):
+        m = L[at].mean(1)
+        m = np.stack([np.bincount(at.reshape(-1), np.repeat(m[:, k], 3), n) for k in range(3)], 1) / many
+        L = np.maximum(L, m * .93)
+    l[i] = np.maximum(l[i], L[at])
 
 
 def main(quick):
@@ -46,37 +68,50 @@ def main(quick):
     b.w, b.d, b.h = R.W, R.D, dict(door=R.DOOR, hatch=R.DOOR)
     moving = R.pieces()
     lies = [(name, *q.all(), m) for name, q, m in moving]
+    burns = {name: q for name, q, m in moving}
     shade = np.concatenate([P @ m[:3, :3].T + m[:3, 3] for name, P, U, T, B, S, m in lies if name != 'lamp'])
     p, u, t, bl, s = b.all()
     raw = len(p)
     p, u, bl, t, s = fine(p, u, bl, t, s, .60 if quick else .42)
     rays, bounces = (24, 1) if quick else (128, 3)
     l = light.shine(p, u, t, bl, s, b.lamps, b.doors, rays, bounces, more=shade)
-    big = np.linalg.norm(p.max(1) - p.min(1), axis=1) > .20
-    k = t[:, 0] == HORN
-    l[k] = (.16, 0, 0)
-    y = p[k & big][..., 1]                                       # the day stands in the windows, less of it above, where the mats hang
-    l[k & big] = np.stack([np.full(y.shape, .012), np.interp(y, [.9, 1.75], [.22, .07]), 0 * y], -1)
+    l[t[:, 0] == HORN] = (.16, 0, 0)
+    lights.glow(b, p, t, l), wax.glow(p, t, l, b.marks)
+    soften(p, t, l, (t[:, 0] == NAMES.index('plaster')) & (t[:, 3] == R.DYES.index('clay')))
+    l[(t[:, 0] == NAMES.index('straw')) & (p[..., 1].min(1) > 2.2), :, :2] *= 1.5      # so that one sees the bundles of the roof
     e = b.marks['embers'][0]
     k = (t[:, 0] == COAL) & (np.linalg.norm(p.mean(1) - e, axis=1) < .50) & (p.mean(1)[:, 1] < e[1] + .12)
     g = np.random.default_rng(5)
     l[k, :, 2] += .20 + 1.1 * np.clip(1 - np.hypot(p[k][..., 0] - e[0], p[k][..., 2] - e[2]) / .36, 0, 1) * g.uniform(.4, 1.3, (k.sum(), 1))
     k = make.seen(p, b)
     v, uv, c, w, tri = corners(p[k], u[k], bl[k], t[k], s[k], l[k])
-    v, uv, c, w, tri = thin(v, uv, c, w, tri, .008, np.zeros(k.sum(), bool))
+    whole = v, uv, c, w, tri
+    for fair in (.008, .010, .012, .0145, .0175, .021, .024):         # as fine as fits
+        v, uv, c, w, tri = thin(*whole, .008, np.zeros(k.sum(), bool), fair)
+        if len(tri) <= GOAL:
+            break
+    print('things of the room are off by up to %.1f %% of their length' % (fair * 100))
     glb = Glb(2048)
-    glb.add('Room', v, np.zeros_like(v) + [0, 1, 0], uv, tri, glb.material('room'), colours=c, uv2=w)
+    make.add(glb, 'Room', v, uv, c, w, tri)
     print('Room   %6d made, %6d for the light, %6d ever seen, %6d left' % (raw, len(p), k.sum(), len(tri)))
     all_, n = [], 0
+    W = [P @ m[:3, :3].T + m[:3, 3] for name, P, U, T, B, S, m in lies]
+    there = np.split(make.seen(np.concatenate(W + [p]), b)[:sum(map(len, W))], np.cumsum([len(q) for q in W])[:-1])      # nobody sees a sock from within
     for i, (name, P, U, T, B, S, m) in enumerate(lies):
         L = light.shine(P @ m[:3, :3].T + m[:3, 3], U, T, B, S, b.lamps, b.doors, 48 if quick else 96, 1 if quick else 2, more=p)
         L[T[:, 0] == HORN] = (.16, 0, 0)
-        V, UV, C, Q, TR = thin(*corners(P, U, B, T, S, L, i), .004, np.zeros(len(P), bool))
+        lights.glow(burns[name], P, T, L)
+        o = there[i]
+        whole = corners(P[o], U[o], B[o], T[o], S[o], L[o], i)
+        for fair in (.012, .016, .021):
+            V, UV, C, Q, TR = thin(*whole, .004, np.zeros(o.sum(), bool), fair)
+            if len(TR) < (7000 if name == 'quilts' else 4000):
+                break
         all_.append((V, UV, C, Q, TR + n))
         n += len(V)
         print('  %-8s %6d' % (name, len(TR)))
     V, UV, C, Q, TR = (np.concatenate(x) for x in zip(*all_))
-    glb.add('Moves', V, np.zeros_like(V) + [0, 1, 0], UV, TR, glb.material('room'), colours=C, uv2=Q)
+    make.add(glb, 'Moves', V, UV, C, Q, TR, 6000)
     R.one.store(glb, 'Lid', glb.material('village'), *R.one.worn(R.OUTSIDE.lid()))
     os.makedirs(OUT, exist_ok=True)
     glb.save(os.path.join(OUT, 'room.glb'))

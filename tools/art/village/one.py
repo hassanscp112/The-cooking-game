@@ -30,12 +30,12 @@ WEAR = dict(earth=('moss',), plaster=('field', 'moss'), straw=('straw', 'moss'),
 
 
 def worn(pile, rays=16):
-    solid = [np.concatenate(s.v) for k, s in pile.of.items() if s.v and k[0] not in '@~']
+    solid = [np.concatenate(s.v) for k, s in pile.of.items() if s.v and k[0] not in '@~%']
     floor = np.array([[-30, -.02, -30], [-30, -.02, 30], [30, -.02, 30], [-30, -.02, -30], [30, -.02, 30], [30, -.02, -30]], float)
     over = sky.Sky(np.concatenate(solid + [floor]))
     out = []
     for stuff, s in pile.of.items():
-        if not s.v or stuff[0] in '@~':
+        if not s.v or stuff[0] in '@~%':
             continue
         v, u, c = (np.concatenate(x) for x in (s.v, s.u, s.c))
         n = np.cross(v[1::3] - v[0::3], v[2::3] - v[0::3])

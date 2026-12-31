@@ -26,7 +26,7 @@ from tiles import METRES, NAMES
 OUT = os.path.join(HERE, '..', '..', 'game', 'shops')
 GLOW, COAL, HORN, WOOL, ROPE = (NAMES.index(q) for q in ('glow', 'coal', 'horn', 'wool', 'rope'))
 FOOD = [i for i, q in enumerate(NAMES) if q.startswith(('food', 'more'))]     # skins of foods
-FAIR, MOST = (.004, .006, .008, .012), 112000                      # how far off a thing may be, as a share of its length: as little as fits into so many triangles
+FAIR, MOST = (.004, .006, .008, .012, .018), 118000                      # how far off a thing may be, as a share of its length: as little as fits into so many triangles
 FAR = 14000                                                    # triangles of a full room for whoever still stands in the street
 squeeze = lambda x: np.sqrt(np.clip(x, 0, 4) / 4)
 
@@ -43,12 +43,12 @@ def corners(p, u, b, t, s, l):
     return P[first], U[first], c[first], np.stack([np.repeat(tiles, 3)[first].astype(float), e[first]], 1), one.reshape(n, 3)
 
 
-def thin(v, u, c, w, t, off, small=None, food=None, fair=FAIR[1]):
+def thin(v, u, c, w, t, off, small=None, food=None, fair=FAIR[1], most=.002):
     """small: which triangles belong to something so fine that it would fall flat; there only what lies in one line is joined. food: which belong to food, that keeps its shape better than the rest"""
     a = np.concatenate([c, w[:, 1:]], 1)
     keep = t[:0] if small is None or not small.any() else np.asarray(thinner(v, u * .1, a * .1, t[small], .0015, crumbs=False)).reshape(-1, 3)
     if food is not None and food.any():
-        keep = np.concatenate([keep, fairly(v, u * .5, a * [.40, .28, .30, .30, .40], t[food & ~small], min(off, .009), min(fair, .008), most=.002)])
+        keep = np.concatenate([keep, fairly(v, u * .5, a * [.40, .28, .30, .30, .40], t[food & ~small], min(off, .009), min(fair, .008 if most < .003 else fair), most=most)])
         small = small | food
     metal, on = gloss.keen(v, u * .5, a * [.40, .28, .30, .30, .40], w, t, off, small)
     keep, small = np.concatenate([keep, metal]), on if small is None else small | on
@@ -187,6 +187,14 @@ def make(name, quick, glb):
     small = np.isin(t[k][:, 0], (WOOL, ROPE)) | np.isin(s[k], list(set(getattr(b, 'fine', ())) | set(getattr(Bag, 'fine', ()))))
     food = np.isin(t[k][:, 0], FOOD)
     all_, off = (v, uv, c, w, tri), by_reach(v, tri, b.grain) if getattr(b, 'grain', None) else np.full(len(tri), getattr(b, 'off', .009))
+    most = MOST
+    if swung:                                                  # what swings counts too, and the room gets what is left
+        P, U, T, B, S = swung
+        L = light.shine(P, U, T, B, S, b.lamps, b.doors, 24 if quick else 96, 1 if quick else 2, more=p)
+        q = seen(P, b)
+        meats = np.isin(T[q][:, 0], FOOD)
+        V_, UV_, C_, W_, TR_ = thin(*corners(P[q], U[q], B[q], T[q], S[q], L[q]), .006, ~meats, meats, .018, .0045)
+        most -= len(TR_)
     for fair in FAIR:
         bits, at = [], 0
         for o in np.unique(off):
@@ -197,7 +205,7 @@ def make(name, quick, glb):
             at += len(q[0])
         v, uv, c, w = (np.concatenate([q[i] for q in bits]) for i in range(4))
         left = np.concatenate([q[4] for q in bits])
-        if len(left) <= MOST:
+        if len(left) <= most:
             break
     tri = left
     print('%-8s nothing is off by more than %.1f %% of its length' % (name, fair * 100))
@@ -208,12 +216,8 @@ def make(name, quick, glb):
     add(glb, name, v, uv, c, w, tri, n=n)
     near = [(v, uv, c, w, tri)]
     if swung:
-        P, U, T, B, S = swung
-        L = light.shine(P, U, T, B, S, b.lamps, b.doors, 24 if quick else 96, 1 if quick else 2, more=p)
-        q = seen(P, b)
-        V, UV, C, W, TR = thin(*corners(P[q], U[q], B[q], T[q], S[q], L[q]), .006, np.ones(int(q.sum()), bool))
-        glb.add('Swung', V, np.zeros_like(V) + [0, 1, 0], UV, TR, glb.material('room'), colours=C, uv2=W)
-        print('         %6d left of what swings' % len(TR))
+        glb.add('Swung', V_, np.zeros_like(V_) + [0, 1, 0], UV_, TR_, glb.material('room'), colours=C_, uv2=W_)
+        print('         %6d left of what swings' % len(TR_))
     loose(b, glb, p, b.lamps, b.doors, 24 if quick else 64)
     if b.water is not None:                                    # it moves, so it is a piece of its own
         P, U, T, B, S = b.water.all()

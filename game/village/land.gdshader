@@ -46,7 +46,7 @@ void fragment() {
 	float bite = dot(grit, vec3(0.3, 0.59, 0.11));
 	float green = smoothstep(0.30, 0.62, f.a + n1.z * 0.55 + (bite - 0.20) * 1.1);
 	earth *= mix(vec3(1.0), vec3(0.72, 0.70, 0.68), smoothstep(0.80, 0.62, face.y));      // where it is steep it is bare and dark
-	vec3 turf = f.rgb * mix(0.45 + bite * 2.7, 1.0, 0.25 + smoothstep(10.0, 40.0, d) * 0.45);
+	vec3 turf = f.rgb * mix(0.45 + bite * 2.7, 1.0, smoothstep(8.0, 40.0, d) * 0.70);
 	turf *= 1.0 + n1.x * 0.34;
 	turf *= mix(deep, 1.0, smoothstep(6.0, 34.0, d));
 	vec3 col = mix(earth * (0.92 + n1.y * 0.3), turf, green);

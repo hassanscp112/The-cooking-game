@@ -67,6 +67,7 @@ def weather(stuff, v, n, c, lawn=True):
     elif stuff in ('field', 'stone', 'cobble'):
         a = noise(v, 31., .9)
         trod = (n[:, 1] > .6) & (up < .6)                              # where feet go moss only keeps to a few places
+        a = a - .34 * ((n[:, 1] > .6) & (up > .5) & (up < 1.7))           # sills, ledges and boards one leans on: hands and brooms keep them clean
         c[:, 2] = np.maximum(c[:, 2] * (stuff == 'cobble'), np.where(trod, step(.60, .80, a) * .72, np.clip(step(.44, .72, a + .24 * step(.5, .0, up) + .14 * (n[:, 1] > .6)) * .9, 0, 1)))
     elif stuff in ('wood', 'beam', 'pale', 'bark'):
         c[:, 2] = np.clip(step(.42, .02, up + .5 * (noise(v, 41., 1.6) - .5)) * .8, 0, 1) * np.where(n[:, 1] > .6, .35, 1.)
