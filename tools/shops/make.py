@@ -283,11 +283,11 @@ if __name__ == '__main__':
     quick = '--quick' in sys.argv
     names = [a for a in sys.argv[1:] if a in rooms.ALL] or list(rooms.ALL)
     for n in names:
-        g = Glb()
+        g = Glb(2048)
         j = make(n, quick, g)
         g.save(os.path.join(OUT, n + '.glb'))
         json.dump(j, open(os.path.join(OUT, n + '.json'), 'w'), separators=(',', ':'))
-    g = Glb()
+    g = Glb(2048)
     for k in (0, 1):
         q = Bag(3 + k)
         room_butcher.boat(q, (0, 0, 0), (.21, .18)[k], 0, k == 0)

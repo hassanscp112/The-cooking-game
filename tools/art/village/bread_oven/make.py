@@ -26,7 +26,7 @@ if __name__ == '__main__':
     col, nor = carve.bake(all_, size)
     pic = lambda n, a: Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).save(os.path.join(OUT, n), optimize=True)
     pic('bread_oven.png', col), pic('bread_oven_skin.png', np.stack([nor[i::2, j::2] for i in (0, 1) for j in (0, 1)]).mean(0) * .5 + .5)
-    glb = carve.Glb()
+    glb = carve.Glb(2048)
     m = glb.material('Oven')
     carve.join(glb, 'Oven', m, all_, masonry.inside, hood.daylight)
     hood.make(glb, SCANS, OUT)

@@ -107,7 +107,7 @@ def main():
     o = json.load(open(kept)) if '--kept' in sys.argv else json.loads(subprocess.run([sys.executable, '-c', ASK], cwd=ART, capture_output=True, text=True, check=True).stdout.strip().splitlines()[-1])
     items = []
     lines(items, o['lines']), by_the_door(items, o['sign'])
-    glb = Glb()
+    glb = Glb(2048)
     acc, off = [], 0
     for q, out, top in items:
         acc.append(made(q, out, top) + (off,))

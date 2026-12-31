@@ -71,3 +71,8 @@ openxr/default_action_map="res://vr/actions.tres"
 openxr/startup_alert=false
 shaders/enabled=false
 shaders/enabled.vr=true
+
+[compression]
+
+formats/zstd/compression_level=3
+formats/zstd/compression_level.editor_hint=19

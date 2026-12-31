@@ -828,7 +828,7 @@ def main(quick):
         n[on] = unit(v3(q[0] / 4, 1, q[2] / 4))
     v = form.lean(v)
     os.makedirs(OUT, exist_ok=True)
-    g = Glb()
+    g = Glb(2048)
     up = v[tri].mean(1)[:, 1] > CEIL + .03
     for name, on in (('Below', ~up), ('Above', up)):               # two pieces, so that from one floor the other is not drawn
         i, back = np.unique(tri[on], return_inverse=True)

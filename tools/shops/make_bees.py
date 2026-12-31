@@ -106,7 +106,7 @@ def main():
     l[q] = (.16, 0, 0)
     full = len(p)
     q = seen(p, b)
-    glb = Glb()
+    glb = Glb(2048)
     v, uv, col, w, tri = corners(p[q], u[q], bl[q], t[q], s[q], l[q])
     v, uv, col, w, tri = thin(v, uv, col, w, tri, .015)
     glb.add('Room', v, np.zeros_like(v) + [0, 1, 0], uv, tri, glb.material('room'), colours=col, uv2=w)

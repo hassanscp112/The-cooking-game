@@ -895,7 +895,7 @@ def main(quick):
     l[k, :, 2] += .2 + 1.2 * np.clip(1 - np.hypot(p[k][..., 0] - e[0], p[k][..., 2] - e[2]) / .38, 0, 1) * r.uniform(.3, 1.4, (k.sum(), 1))
     k = (t[:, 0] == N_('copper')) & (p.mean(1)[:, 1] > .80)
     l[k, :, 2] *= .10
-    glb, n0, out = Glb(), 0, {}
+    glb, n0, out = Glb(2048), 0, {}
     ups = lambda v: np.zeros_like(v) + [0, 1, 0]
     room_p = whole[0][1]
     see = seen(p, b)

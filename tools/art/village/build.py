@@ -31,7 +31,7 @@ import stand
 OUT = sys.argv[1]
 os.makedirs(OUT, exist_ok=True)
 t0 = time.time()
-g = Glb()
+g = Glb(2048)
 g.b = bytearray()                                            # grows in place
 thin.LIGHT, thin.PHOTO = .04, .06                              # from further away a shade that is a little off counts less than a shape
 mat = g.material('Land')

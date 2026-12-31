@@ -337,6 +337,8 @@ First `bash tests/paints.sh` (a minute, needs xvfb, libegl1, libgles2 and libegl
     godot --headless --export-debug Windows build/CookingHands.exe
     godot --headless --export-release Android build/CookingHands.apk
 
+Pictures and shapes are packed as hard as it goes while they are imported (`[compression]` in `project.godot`, only for the editor; the running game packs quickly as before). What was imported before that setting stays as large as it was: delete `game/.godot/imported` once and run `godot --headless --import` (a minute) before a build. How to keep a new shape or picture small: "Small files" in `tools/art/village/BUILDINGS.md`.
+
 Android needs `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `_USER` and `_PASSWORD`. Always sign with the same key, or phones refuse the update. Keys never go into this repository.
 
 ## Pictures and models
