@@ -269,6 +269,17 @@ def outside(h):
     beam(p['beam'], up3(-.30, 6.50, d + .06), up3(1.50, 6.50, d + .06), .20, .17), beam(p['beam'], up3(-.35, 4.83, d + .10), up3(1.55, 4.83, d + .10), .26, .12)
     for i in range(4):
         beam_box(p['wood'], up3(1.52 + .33 * (i + .5), 5.62, d + .13 + .006 * (i % 2)), [0, 1, 0], [1, 0, 0], [0, 0, 1], [1.44 - .03 * (i % 2), .32, .045], dim(.72 + .06 * i))
+    # sacking hangs behind the opening: the braces of the roof cross behind it, and seen from the right they stood in the frame like a slanted cross
+    x = np.linspace(-.12, 1.32, 13)
+    P = np.array([[up3(t, 6.40 - 1.46 * k, d - .29 + .035 * (.4 + k) * np.sin(i * 1.9 + k)) for i, t in enumerate(x)] for k in (0., .5, 1.)])
+    c = np.array([[[f * (.80 + .20 * np.sin(i * 1.9 + 1.2)), 1, 1, 0] for i in range(13)] for f in (.50, .72, .84)])
+    for o in (1, -1):
+        sheet(p['sack'], P + up3(0, 0, .004 * o), up3(0, 0, o), c=c)
+    if not PLAIN[0]:                                               # and before it stands what goes up and down there
+        sack(p, up3(.18, 4.93, d - .10), .20, .56, 3)
+        for k, (r, t) in enumerate(((.25, .17), (.21, .16), (.17, .15))):
+            turned(p['copper' if k != 1 else 'iron'], up3(.86, 4.93 + .13 * k, d - .04), [(r * .84, 0), (r, t * .22), (r, t * .90), (r * 1.07, t * .93), (r * 1.07, t), (r * .92, t)], 11, k, False)
+        lid(p['iron'], up3(.86, 5.19, d - .04), .16, .14, 11, 0, .4)
     y = float(under(-.8, 8.0)) - .36
     beam(p['beam'], up3(-.8, y, d - .3), up3(-.8, y, 7.80), .20, .24)
     turned(p['iron'], up3(-.8, y - .30, 7.58), [(.04, .0), (.13, .02), (.13, .10), (.04, .12)], 9, 0., True)
