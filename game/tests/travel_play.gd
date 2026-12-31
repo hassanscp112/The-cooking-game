@@ -12,6 +12,7 @@ extends "res://tests/pan_play.gd"
 ##   ahead METRES          the host only: the cart is so far already
 ##   burning              the first evening is over: the fire burns, the tripod stands, and nobody comes to eat
 ##   burning roof kitchen  the same with both carts: the food cart stands, the open one is the storage beside it
+##   folk NAME             one line about the travelers that are there
 ##   travel NAME           one line about all of it, to compare the players
 
 func _do(line: String) -> void:
@@ -35,6 +36,13 @@ func _do(line: String) -> void:
 					j.unpack(j.pack().merged({stands = [1, 2, 3, 4, 5, 6], pulled = 1.0, kitchen = {stage = KitchenComes.DONE, high = 1.0, stowed = [1.0, 1.0], back = KitchenComes.old_long(), s = 99.0}}, true))
 					j._kept = false
 				j.unpack(j.pack())
+		"folk":                                                 # who is there and what they do, to compare the players
+			var g := main.kitchen.get_node("Guests") as Guests
+			var e := main.kitchen.get_node("Evening") as Evening
+			var all := {}
+			for n: int in g.who:
+				all[n] = [g.who[n].kind, "off" if Guests.is_off(g.who[n]) else g.who[n].state, snappedf(g.who[n].spot.x, 0.01), snappedf(g.who[n].spot.z, 0.01), e.papers.has(n)]
+			print("FOLK ", JSON.stringify({at = w[1], who = all, eats = not t.nobody_eats(), coins = e.coins, warm = Journey.warm()}))
 		"gas":
 			main.kitchen.flat.walk = Vector2(0, -1)
 			await main.get_tree().create_timer(float(w[1])).timeout

@@ -12,7 +12,8 @@ func word() -> String:
 
 func why_not() -> String:
 	var t_ := _travel()
-	return "Somebody is still waiting for soup" if t_ and t_.home() and not t_.nobody_eats() else ""
+	var g := t_.kitchen.get_node_or_null("Guests") as Guests if t_ else null
+	return "Somebody is just bringing you a cart" if g and t_.home() and g.who.values().any(func(o: Traveler) -> bool: return o.gift == "kitchen") else ""      # all others go on, or eat up first: see Travel.breaks_up()
 
 
 func _may(t_: Travel) -> bool:

@@ -148,13 +148,16 @@ func follow(points: Array, fast := false, near := 3.0, until := 90.0, round_ := 
 		if h.distance_to(to) < near or not round_ and i + 1 < points.size() and (to - h).dot((points[i + 1] as Vector2) - to) < 0.0 and h.distance_to(to) < near * 2.5:
 			i += 1
 			continue
+		if round_ and (h.distance_to(points[i + 1]) < h.distance_to(to) if i + 1 < points.size() else (to - h).dot(d) < 0.0 and h.distance_to(to) < near * 2.5):
+			i += 1                                              # they went round something and are past it: nobody would turn back for that
+			continue
 		var off := d.angle_to(to - h)
 		f.walk = Vector2(0.0 if absf(off) < 0.09 else signf(off), -1)
 		f.sprint = fast
 		await get_tree().process_frame
 		_mind()
 		if n % 60 == 0 and OS.has_environment("TRACE"):
-			print("   ", what(), " to ", to)
+			print("   ", what(), " to ", to, " k %.2f avoids %s others %s land %.2f" % [t.coach.k, t.coach.avoids, t.coach.others, t.coach.room(t.coach.p)])
 		slow = slow + 1 if absf(t.v) < 0.1 else 0
 		if slow > 90:
 			var q := t.coach.p + Vector2.from_angle(t.coach.h) * 0.6

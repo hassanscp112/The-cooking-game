@@ -204,14 +204,17 @@ static func _survey() -> void:
 				_file(Vector2(t.x, t.y), null, t.z + (LOW if t.w - Clearing.high(Vector2(t.x, t.y)) < 1.3 else TALL))
 			elif t is Dictionary and not seen.has([t.a, t.b]):
 				seen[[t.a, t.b]] = true
-				_bar(t)
+				_bar(t, true)
 
 
-static func _bar(b: Dictionary) -> void:
+## `corners`: a trough, a bench, a box in the village has some, further out than the round end it is told with, and round such a thing they bend sharply
+static func _bar(b: Dictionary, corners := false) -> void:
 	var from := Vector2(b.a[0], b.a[2])
 	var to := Vector2(b.b[0], b.b[2])
 	var high := (float(b.a[1]) + float(b.b[1])) * 0.5 + float(b.r) - Clearing.high((from + to) * 0.5)
-	_file(from, to, float(b.r) + (LOW if high < 1.3 else TALL))
+	var short := corners and high < 1.3 and from.distance_to(to) < 3.0
+	var on := from.direction_to(to) * float(b.r) * 0.6 if short else Vector2.ZERO
+	_file(from - on, to + on, float(b.r) + (0.15 if short else 0.0) + (LOW if high < 1.3 else TALL))
 
 
 static func _file(from: Vector2, to: Variant, away: float) -> void:

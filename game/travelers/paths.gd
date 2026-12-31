@@ -87,6 +87,24 @@ static func way_out() -> Array:
 	return in_ + road
 
 
+## and for somebody who doesn't stay: from the road it goes on along the road, past the camp
+static func way_on(from: Vector3) -> Array:
+	var road := _road("East")
+	var p := Vector2(from.x, from.z)
+	var best := 1.5
+	var next := -1
+	for i in road.size() - 1:
+		var far := Geometry2D.get_closest_point_to_segment(p, Vector2(road[i].x, road[i].z), Vector2(road[i + 1].x, road[i + 1].z)).distance_to(p)
+		if far < best:
+			best = far
+			next = i + 1
+	if next < 0:
+		return way_out()
+	var on := _road("West")
+	on.reverse()
+	return road.slice(next) + on
+
+
 static func _path_in() -> Array:
 	var out := []
 	for v: Array in Clearing.camp().path_in:
