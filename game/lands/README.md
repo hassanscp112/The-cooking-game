@@ -161,7 +161,7 @@ the kitchen too, so stay under that, and give every tree three finenesses: an of
 
 `Realm` (lands/realm.gd) puts finished lands on one map without a loading screen. A land needs no change for it: everything it draws goes on counting from its own middle.
 
-Here are the shared parts of it (`Realm`, `Stay`, `Border`, `LandEye`, the shaders, `world.py`). The map one can play, `lands/roam/`, `pack.py` and `pack_world.gd` stand on branch claude/project-thread-43ozh0, with the lands that are not joined here yet, already made ready for it.
+Here are the shared parts of it (`Realm`, `Stay`, `Border`, `LandEye`, the shaders, `world.py`). The map one can play, `lands/roam/`, with friends, `hands.py`, `pack.py` and `pack_world.gd` stand on branch claude/project-thread-43ozh0, with the lands that are not joined here yet, already made ready for it.
 
 A land that stands alone looks as before (162 views of eight lands and the border, before and after: only rounding, and shadow edges in the desert and on the valley's walls, which used to lie up to half a dot of the shadow picture beside their place). `tests/lands_shift.tscn -- LAND OUT X Y Z` draws a land at home and far away on the map and compares. A ground paint now reads up to 12 pictures; phones promise 16, so four more at most.
 
