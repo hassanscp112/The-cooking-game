@@ -4,8 +4,8 @@ extends Node3D
 
 const E := 0.1
 const GOALS := {"left: at the fire": Vector2(-1.9, -0.6), "left: at the bed": Vector2(-5.3, -2.3), "left: at the dresser": Vector2(-3.9, -2.4), "left: at the hoods": Vector2(-6.2, 2.0),
-	"left: at the table": Vector2(-2.6, 2.1), "right: at the fire": Vector2(1.7, -0.9), "right: at the boat": Vector2(4.4, 0.1), "right: behind the boat": Vector2(4.6, -2.2),
-	"right: at the bench": Vector2(2.4, -2.2), "right: at the shoes": Vector2(5.5, 2.4), "right: at the table": Vector2(2.9, 1.0)}
+	"left: at the table": Vector2(-2.6, 2.1), "left: at the basin": Vector2(-1.0, 1.1), "left: at the tools": Vector2(-0.9, 2.5), "right: at the fire": Vector2(1.7, -0.9), "right: at the boat": Vector2(4.4, 0.1), "right: behind the boat": Vector2(4.6, -2.2),
+	"right: at the bench": Vector2(2.4, -2.2), "right: at the shoes": Vector2(5.5, 2.4), "right: at the table": Vector2(3.5, 0.9), "right: at the tub": Vector2(0.95, 0.5), "right: at the larder": Vector2(0.85, 1.35)}
 var bad := 0
 
 
@@ -35,7 +35,7 @@ func _ready() -> void:
 			for k in row:
 				for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 					var n := k + d
-					if seen.has(n) or absi(n.x) > 90 or n.y < -60 or n.y > 97 or absf(n.x * E) < 0.45 and n.y > 38:      # never over the line between the gardens
+					if seen.has(n) or absi(n.x) > 90 or n.y < -60 or n.y > 97 or absf(n.x * E) < 0.45 and absi(n.y) > 33:      # never over the line between the gardens
 						continue
 					if free.call(n):
 						seen[n] = true
@@ -48,6 +48,11 @@ func _ready() -> void:
 					if k.y < 34:
 						near = minf(near, (Vector2(k) * E).distance_to(GOALS[g]))
 				_says(near < 0.35, "%s (%.2f m)" % [g, near])
+		var across := 0
+		for k: Vector2i in seen:
+			if k.y < 34 and k.y > -34 and absi(k.x) < 70 and (k.x > 0) == (start[0] == "left"):
+				across += 1
+		_says(across == 0, "%s: no way through the wall into the other home (%d places)" % [start[0], across])
 		var high := -INF
 		for k: Vector2i in seen:
 			var w := stands * Vector3(k.x * E, 0, k.y * E)

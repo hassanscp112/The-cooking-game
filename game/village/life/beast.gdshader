@@ -11,6 +11,8 @@ varying vec3 at;
 varying flat vec4 coat;
 varying flat float part;
 varying float light;
+varying vec3 rest;                                          // where a corner is while the sheep stands: the wool's curls hang on that
+varying vec3 rest_n;
 
 vec3 turn_x(vec3 v, vec3 m, float a) {                       // forward and down
 	v -= m;
@@ -23,20 +25,26 @@ vec3 turn_y(vec3 v, vec3 m, float a) {
 }
 
 void vertex() {
+	rest = VERTEX;
+	rest_n = NORMAL;
 	vec4 how = INSTANCE_CUSTOM;
 	part = floor(UV2.x / 100.0 + 0.001);
 	light = fract(UV2.x / 100.0 + 0.001) / 0.99;
 	float share = UV2.y / 100.0;
 	coat = COLOR;
 	vec3 v = VERTEX;
+	vec3 n = NORMAL;
+	const vec3 O = vec3(0.0);
 	if (swims) {
 		if (part == 1.0) {
 			v = turn_y(v, vec3(0.0, 0.1, 0.05), how.y * share * 0.35);
+			n = turn_y(n, O, how.y * share * 0.35);
 			v.y -= 0.05 * how.x * share;
 		} else if (part == 3.0) {
 			v = turn_x(v, vec3(0.0, -0.03, -0.08), -how.x * (0.9 + 0.5 * how.z * (share * 2.0 - 1.0)));
 		}
 		v = turn_x(v, vec3(0.0, 0.02, -0.03), how.x * 1.75);
+		n = turn_x(n, O, how.x * 1.75);
 		v.y -= 0.03 * how.x;
 	} else {
 		float legs = part == 2.0 || part == 5.0 ? 1.0 : part == 3.0 || part == 4.0 ? -1.0 : 0.0;
@@ -46,6 +54,7 @@ void vertex() {
 			float swing = how.x * legs;
 			v.y += abs(swing) * 0.03 * step(v.y, 0.25);
 			v = turn_x(v, hip, -swing * 0.50);
+			n = turn_x(n, O, -swing * 0.50);
 			v = mix(v, vec3(v.x * 1.25, 0.03 + v.y * 0.24, v.z + mix(0.10, 0.12, back) * (1.0 - v.y / 0.42)), how.w);
 		} else {
 			if (part == 1.0 || part == 7.0 || part == 8.0) {
@@ -54,6 +63,7 @@ void vertex() {
 				}
 				v = turn_y(v, vec3(0.0, 0.62, 0.36), how.z * share);
 				v = turn_x(v, vec3(0.0, 0.60, 0.33), how.y * 1.18 * share);
+				n = turn_x(turn_y(n, O, how.z * share), O, how.y * 1.18 * share);
 				v.y -= 0.12 * how.y * share;
 			}
 			v.y -= 0.045 * how.y * smoothstep(-0.2, 0.45, VERTEX.z) + 0.30 * how.w;
@@ -62,6 +72,7 @@ void vertex() {
 		}
 	}
 	VERTEX = v;
+	NORMAL = n;
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
@@ -70,8 +81,7 @@ float hash(vec2 p) {
 }
 
 void fragment() {
-	vec3 flat_n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
-	NORMAL = dot(flat_n, NORMAL) < 0.0 ? -flat_n : flat_n;
+	NORMAL = normalize(NORMAL);
 	vec3 face = mat3(INV_VIEW_MATRIX) * NORMAL;
 	vec2 spot = floor(UV * 150.0);
 	vec3 col;
@@ -89,12 +99,14 @@ void fragment() {
 			col *= 0.80;
 		}
 	} else {
-		float grain = dot(texture(tiles, vec3(UV * 1.15, 20.0)).rgb, vec3(0.3, 0.59, 0.11)) / 0.46;
-		col = coat.rgb * mix(1.0, grain, 0.95) * (0.92 + 0.14 * hash(floor(UV * 16.0)));
+		vec3 side = abs(rest_n);                            // curls from the side they are seen from, so that none is stretched
+		vec2 q = side.y > max(side.x, side.z) ? rest.xz : side.x > side.z ? rest.zy : rest.xy;
+		float grain = dot(texture(tiles, vec3(q * 1.15, 20.0)).rgb, vec3(0.3, 0.59, 0.11)) / 0.46;
+		col = coat.rgb * mix(1.0, grain, 0.75) * (0.94 + 0.12 * hash(floor(q * 60.0)));
 		if (part >= 1.0 && part < 6.0) {
 			col = vec3(0.062, 0.054, 0.048) * (0.8 + 0.45 * hash(spot));
 		} else if (part == 7.0) {
-			col = vec3(0.42, 0.25, 0.11) * (0.8 + 0.4 * hash(spot));
+			col = (UV.x > 8.0 ? vec3(0.13, 0.075, 0.04) : vec3(0.42, 0.25, 0.11)) * (0.8 + 0.4 * hash(floor(rest.xy * 150.0)));      // the strap, the bell
 		}
 	}
 	vec3 left = past_people(at);

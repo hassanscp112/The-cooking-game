@@ -7,9 +7,19 @@ const GREYS := [0.36, 0.50, 0.34, 0.27, 0.17, 0.38, 0.25, 0.19, 0.13, 0.30, 0.46
 ## where its own pictures of the sun's shade lie, see look/sun.gd and tests/bake_sun.gd
 static var SPOT := {middle = Vector3(119.0, 0.0, 53.0), reach = Vector2(60.0, 45.0), tall = 17.0, dots = Vector2i(896, 896), map = "res://assets/village/sun.png", crowns = "res://assets/village/crowns.png", crowns_at = Vector4(6.0, -44.0, 200.0, 200.0)}
 const FROM := {"Ground": [16.0, 48.0], "Crowns": [15.0, 38.0], "": [18.0, 46.0]}     # metres: from there on a piece wears its plainer shape, and then its plainest (world/fineness.gd)
-const FROM_WEAK := {"Ground": [9.0, 30.0], "Crowns": [9.0, 24.0], "Things": [6.5, 19.0], "": [7.5, 26.0]}
+const FROM_WEAK := {"Ground": [9.0, 30.0], "Crowns": [9.0, 24.0], "Things": [5.0, 15.0], "": [6.0, 21.0]}
+const TREES_WEAK := [[6.0, 11.0, 21.0], [6.0, 11.0, 21.0]]      # world/trees.gd: ends
+const TREES_INDOORS := [[1.0, 4.0, 11.0], [1.0, 4.0, 11.0]]
 static var weak := OS.has_feature("mobile") or OS.has_environment("PHONE")      # a phone: everything sooner in its plainer shape
-const PAINTS := {"": [96, 2, 0.34, 13.0, 0.0, 1.0], "far": [80, 2, 1.05, 34.0, 22.0, 2.0]}      # the grass before the eye and further off: plants along a side, cards of each, metres between them, how far ahead its middle lies, where it begins, how broad
+
+
+## the shape called so in a model, or its plainer one NAME_Weak on a weak phone (tools/shops/make.py: add)
+static func shape(model: Node, called: String) -> Mesh:
+	var n := model.get_node_or_null(called + "_Weak") as MeshInstance3D if weak else null
+	return (n if n else model.get_node(called) as MeshInstance3D).mesh
+
+
+const PAINTS := {"close": [64, 2, 0.17, 4.4, 0.0, 0.85], "": [96, 2, 0.34, 13.0, 0.0, 1.0], "far": [80, 2, 1.05, 34.0, 22.0, 2.0]}      # the grass at one's feet, before the eye and further off: plants along a side, cards of each, metres between them, how far ahead its middle lies, where it begins, how broad
 const PAINTS_PHONE := {"": [60, 1, 0.42, 10.5, 0.0, 1.25], "far": [56, 1, 1.35, 32.0, 19.0, 2.4]}
 const GREEN := 46.0                                          # metres: further away than this no bush and no climbing rose is drawn
 const LENS := 360.0                                          # so far the eye reaches in open land
@@ -28,11 +38,14 @@ var _land := ShaderMaterial.new()                            # the ground and th
 var _crown := ShaderMaterial.new()
 var _green := ShaderMaterial.new()                           # what grows on walls and in beds: cards with assets/village/plants.png
 var _water := ShaderMaterial.new()                           # the brook runs like the stream in the camp
+var _glass := ShaderMaterial.new()                           # all windows
 var _lids := {}                                              # name of a shop -> [the lid of its hatch, its ropes, where it hangs, how wide, how long]
 var _pieces := []                                            # [a piece, its box, all corners of a hill, no further than this]: what the mist has swallowed is not drawn
 var _plugs := {}                                             # name of a shop -> what one sees in its doors while its inside is not drawn
 var _carpet := []
 var _far := 0.0
+var _stood := Vector3.INF
+var _fine := Fineness.new()
 var _folk := []
 
 
@@ -68,16 +81,25 @@ func _ready() -> void:
 	still.resize(8)
 	_water.set_shader_parameter("rings", still)
 	night.lit(_water, SPOT)
+	_glass.shader = preload("res://village/glass.gdshader")
+	_glass.render_priority = 103                             # over the ink of what stands behind it
+	night.lit(_glass, SPOT)
 	var place: Node = (load("res://assets/village/village.glb") as PackedScene).instantiate()
 	var skin := PackedVector3Array()
 	_insides()
 	_people()
 	var plainer := {}
 	var leaves_ := {}
-	var fineness := Fineness.new()
 	for n: MeshInstance3D in place.get_children():
 		if String(n.name).get_slice("_L", 1).is_valid_int():
 			(plainer.get_or_add(String(n.name).get_slice("_L", 0), []) as Array).append(n.mesh)
+	var close := {}                                               # a weak phone's own shapes of what stands close by
+	for n: MeshInstance3D in place.get_children():
+		if String(n.name).ends_with("_Weak"):
+			if weak:
+				close[String(n.name).trim_suffix("_Weak")] = n.mesh
+			place.remove_child(n)
+			n.queue_free()
 	for n: MeshInstance3D in place.get_children():
 		var first := String(n.name).get_slice("_", 0)
 		if first == "Floor":                                      # only to stand and lie on
@@ -87,8 +109,8 @@ func _ready() -> void:
 			continue
 		var one := MeshInstance3D.new()
 		one.name = n.name
-		one.mesh = n.mesh
-		one.material_override = {Tufts = _grass, Plants = _green, Crowns = _crown, Brook = _water, Ground = _land, Hills = _land}.get(first, _paint)
+		one.mesh = close.get(String(n.name), n.mesh)
+		one.material_override = {Tufts = _grass, Plants = _green, Crowns = _crown, Brook = _water, Glass = _glass, Ground = _land, Hills = _land}.get(first, _paint)
 		one.layers = 2
 		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(one)
@@ -104,10 +126,10 @@ func _ready() -> void:
 			continue
 		_pieces.append([one, one.transform * n.mesh.get_aabb(), n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if first == "Hills" else PackedVector3Array(), {Tufts = TALL, Plants = GREEN}.get(first, INF)])
 		if plainer.has(String(n.name)) and not Clearing.all_near:
-			fineness.add(one, plainer[String(n.name)], (FROM_WEAK if weak else FROM).get(first, (FROM_WEAK if weak else FROM)[""]))
-		if first not in ["Brook", "Hills", "Tufts", "Plants", "Crowns"]:
+			_fine.add(one, plainer[String(n.name)], (FROM_WEAK if weak else FROM).get(first, (FROM_WEAK if weak else FROM)[""]))
+		if first not in ["Brook", "Glass", "Hills", "Tufts", "Plants", "Crowns"]:
 			skin.append_array(n.mesh.get_faces())
-	add_child(fineness)
+	add_child(_fine)
 	_smokes()
 	doors.hang(VillageLand.info(), leaves_, _paint)
 	add_child(doors)
@@ -363,15 +385,24 @@ func _process(dt: float) -> void:
 			if is_instance_valid(g):
 				g.visibility_range_end = 100.0 if Night.open > 0.0 else Clearing.MIST + 2.0
 	_look -= dt
-	if _look > 0.0:
+	var at := eye.global_position
+	if _look > 0.0 and at.distance_squared_to(_stood) < 0.25:
 		return
 	_look = 0.25
-	var at := eye.global_position
+	_stood = at
 	_hours()
+	if weak:
+		var home := VillageLand.indoors(at)
+		_fine.haste = 2.6 if home else 1.0
+		trees.ends = TREES_INDOORS if home else TREES_WEAK
 	for c: Node3D in _carpet:
 		c.visible = at.x > 4.0
+	var gaps := _gaps(at)
 	for p: Array in _pieces:                                 # asked is the nearest edge
 		var box: AABB = p[1]
+		if gaps and not gaps.any(func(g: Array) -> bool: return g.all(func(side: Plane) -> bool: return not side.is_point_over(box.get_support(-side.normal)))):
+			(p[0] as Node3D).visible = false                 # there is a wall before it
+			continue
 		(p[0] as Node3D).visible = at.distance_to(at.clamp(box.position, box.end)) < minf(far + 2.0, p[3]) and (Night.open > 0.0 or p[2].is_empty() or _nears(p[2], at, far + 2.0))
 	for n: String in shops:
 		var one: Node3D = shops[n]
@@ -379,6 +410,36 @@ func _process(dt: float) -> void:
 		one.visible = way < (SEEN * 0.46 if weak else SEEN) + (2.0 if one.visible else 0.0) and sees_into(VillageLand.about(n), at)
 		if _plugs.has(n):
 			_plugs[n].visible = not one.visible and way < far + 8.0
+
+
+## What somebody inside a shop sees of the village: for each opening the four sides of what lies behind it, seen from this eye. Empty: everything counts,
+## because the eye is outside, or stands in an opening, or in a home, where windows are not written down
+func _gaps(eye: Vector3) -> Array:
+	for n: String in shops:
+		var h := VillageLand.about(n)
+		var there := VillageLand.house(h)
+		var q := there.affine_inverse() * eye
+		var half := Vector2(h.inside[0], h.inside[1]) * 0.5
+		if absf(q.x) > half.x or absf(q.z) > half.y or q.y < 0.0 or q.y > 5.5:
+			continue
+		var all := []
+		for o: Dictionary in h.openings:
+			var front: bool = o.side in ["front", "back"]
+			var turn := 1.0 if o.side in ["front", "right"] else -1.0
+			var wall: float = ((half.y if front else half.x) + h.wall * 0.5) * turn
+			if absf(wall - (q.z if front else q.x)) < 1.3 and (q.x if front else q.z) > o.from - 1.5 and (q.x if front else q.z) < o.to + 1.5:
+				return []
+			var ends := []                                   # wider than the hole by as much as one walks until somebody asks again
+			for c: Vector2 in [Vector2(o.from - 0.7, o.low - 0.7), Vector2(o.to + 0.7, o.low - 0.7), Vector2(o.to + 0.7, o.high + 0.7), Vector2(o.from - 0.7, o.high + 0.7)]:
+				ends.append(there * (Vector3(c.x, c.y, wall) if front else Vector3(wall, c.y, c.x)))
+			var middle: Vector3 = (ends[0] + ends[2]) * 0.5
+			var sides := []
+			for i in 4:
+				var side := Plane(eye, ends[i], ends[(i + 1) % 4])
+				sides.append(-side if side.is_point_over(middle) else side)
+			all.append(sides)
+		return all
+	return []
 
 
 ## whether somebody whose eye is there can look into this house: through one of its openings, or from inside. Behind it, its whole inside need not be drawn
@@ -424,6 +485,7 @@ func _hours() -> void:
 		if h >= COOKING[i][0] and h <= COOKING[i + 1][0]:
 			_smoke.set_shader_parameter("hearths", remap(h, COOKING[i][0], COOKING[i + 1][0], COOKING[i][1], COOKING[i + 1][1]))
 	_paint.set_shader_parameter("rooms", maxf(smoothstep(23.6, 23.2, h) * float(h > 12.0), smoothstep(4.6, 5.0, h) * float(h < 12.0)))
+	_glass.set_shader_parameter("rooms", maxf(smoothstep(23.6, 23.2, h) * float(h > 12.0), smoothstep(4.6, 5.0, h) * float(h < 12.0)))
 
 
 ## a square of the hills is so wide that its box reaches over the cart: in the wood, where one doesn't see far, its corners are asked

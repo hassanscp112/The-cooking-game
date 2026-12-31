@@ -15,6 +15,7 @@ import foods
 import rooms
 from hand import place, unit
 
+NEAR = False                                                   # the room says so: foods with more triangles, as they are drawn there
 BIG = 10.                                                      # Bullet likes things the size of boxes better than the size of garlic
 
 
@@ -25,7 +26,7 @@ def quat(m):
 
 def standing(p, r):
     """bunches of green standing in their tub, heads outward: nothing falls there"""
-    v = foods.model(p['kind'])[0]
+    v = foods.model(p['kind'], NEAR)[0]
     axis = int(np.ptp(v, axis=0).argmax())
     out = []
     n = p['many']
@@ -75,7 +76,7 @@ def fall(p, tri, r):
         o.rigid_body.friction = .75
         return o
     body('room', (q - at).reshape(-1, 3) * BIG, np.arange(len(q) * 3).reshape(-1, 3), 'PASSIVE', 'MESH')
-    v, _, f, _ = foods.model(p['kind'])
+    v, _, f, _ = foods.model(p['kind'], NEAR)
     c = (v.max(0) + v.min(0)) / 2
     size = np.ptp(v, axis=0)
     long = int(size.argmax())
@@ -132,6 +133,7 @@ def fall(p, tri, r):
 if __name__ == '__main__':
     name = sys.argv[1]
     b = rooms.ALL[name](with_heaps=False)
+    NEAR = getattr(b, 'near', False)
     tri = np.concatenate(b.p)
     file = os.path.join(HERE, 'heaps_%s.json' % name)
     old = {h['key']: h for h in json.load(open(file))} if os.path.exists(file) and '--all' not in sys.argv else {}

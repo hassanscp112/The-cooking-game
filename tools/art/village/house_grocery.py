@@ -204,36 +204,21 @@ def front(p, r, h, w, d):
 # ------------------------------------------------------------ what came from the fields this morning
 @small
 def market(p, w, d, ledge):
-    # between door and hatch: crates on a low trestle, tipped so that one sees into them
-    beam(p['pale'], up3(-.62, .40, d + .62), up3(1.02, .40, d + .62), .62, .05), beam(p['pale'], up3(-.62, .78, d + .30), up3(1.02, .78, d + .30), .40, .05)
-    for x in (-.48, .90):
-        slab(p['wood'], up3(x, .19, d + .60), [.06, .38, .54]), slab(p['wood'], up3(x, .38, d + .22), [.06, .76, .20])
-    crate(p, up3(-.26, .44, d + .66), (.70, .22, .50), .04, 'cabbage', 5, .11, 1, .14), crate(p, up3(.62, .44, d + .66), (.76, .22, .50), -.05, 'turnip', 7, .092, 3, .14)
-    basket(p, up3(-.36, .81, d + .30), .19, .17, 'onion', 5, 5, .070), basket(p, up3(.12, .81, d + .29), .17, .15, 'potato', 6, 5, .068), basket(p, up3(.66, .81, d + .30), .20, .18, 'apple', 7, 6, .064)
+    # crates and baskets between door and hatch, sacks right of it, broom, pots and the strings under the roof are made like what lies inside, because one comes as near:
+    # tools/shops/porch_grocery.py. Here is only what feet run into
     p.stops.append([up3(-.40, .0, d + .55), up3(.80, .0, d + .55), .42])
     # left of the door: a barrel of rain, brooms, a bench with pots of herbs
     bench(p, up3(-5.0, 0, d + .42), up3(-4.02, 0, d + .42), .44, .36)
     for k, (x, b) in enumerate(((-4.86, plants.LAVENDER), (-4.34, plants.DAISY))):
-        pot(p, up3(x, .46, d + .40 + .04 * (k % 2)), .13, .20, (b, .40, .36), k)
+        clump(p['@'], b, up3(x, .64, d + .40 + .04 * (k % 2)), .40, .36, .3, 2, k, .55)
     p.stops.append([up3(-4.9, .0, d + .42), up3(-4.1, .0, d + .42), .24])
-    broom(p, up3(-1.40, .02, d + .46), up3(-1.30, 1.55, d + .10), 3)
-    # right of the hatch: sacks, and full baskets one on the other
-    sack(p, up3(4.72, .0, d + .36), .25, .60, 1), sack(p, up3(5.22, .0, d + .40), .23, .50, 2)
-    basket(p, up3(4.98, .0, d + .92), .29, .26, 'potato', 9, 7, .095)
-    p.stops.append([up3(4.98, 0, d + .55), .50, None])
-    # the biggest pumpkins of the year sit before the house, and nobody may buy them
-    pumpkin(p, up3(5.72, -.10, d + 1.62), .52, 5), craft.heap(p, up3(6.30, .02, d + 1.18), .001, 'pumpkin', 1, .29, 6), craft.heap(p, up3(5.60, .0, d + 2.42), .001, 'pumpkin', 1, .24, 7), craft.heap(p, up3(6.42, -.02, d + 1.92), .001, 'pumpkin', 1, .20, 8)
-    p.stops += [[up3(5.75, 0, d + 1.62), .58, .60], [up3(6.32, 0, d + 1.4), .40, .40], [up3(5.6, 0, d + 2.42), .28, .32]]
+    for x, out, r in ((6.55, 2.35, .47), (7.22, 1.86, .27), (6.02, 3.12, .22), (7.14, 2.86, .19)):      # the big pumpkins, PUMPKINS in porch_grocery.py
+        p.stops.append([up3(x, 0, d + out), r + .04, None])
     # the board of the hatch, wide enough to lean on
     beam(p['pale'], up3(4.36, .905, d + .24), up3(1.24, .905, d + .24), .56, .09)
     for x in (1.72, 3.88):
         beam(p['wood'], up3(x, .86, d + .42), up3(x, .52, d + .03), .10)
     p.stops.append([up3(1.5, 0, d + .20), up3(4.1, 0, d + .20), .30, None][:3])
-    # strings of what keeps through the winter hang along the edge of the lower roof, high enough for every hat
-    for k, (x, kind, long) in enumerate(((-4.25, 'garlic', .42), (-.10, 'onion', .46), (.30, 'chilli', .42), (.72, 'garlic', .42), (4.52, 'garlic', .46), (4.74, 'onion', .40))):
-        z = d + (.46 if x < 1.2 and x > -1 else .60)
-        y = ledge(z)
-        bunch(p, up3(x, y - .06, z), kind, long, k)
 
 
 # ------------------------------------------------------------ beds on the sunny side of the straw: boards that hold earth
@@ -270,6 +255,8 @@ def sides(p, r, h, w, d):
     barrel(p, up3(-w - .48, -.05, 2.75), .36, .86, 'water', 2)
     p.stops += [[up3(-w - .48, 0, 2.75), .40, None]]
     for z0, z1, y0, y1, x in ((-1.35, -.05, 1.78, 2.42, -w),):          # the window: its frame, its board, two shutters flat on the wall
+        craft.glass(p, up3(x + .15, (y0 + y1) / 2, (z0 + z1) / 2), [0, 0, 1], z1 - z0, y1 - y0, 'round', .3, 1., 1)
+        p.lamps.append((up3(x - .5, (y0 + y1) / 2, (z0 + z1) / 2), .4))
         for z in (z0 - .04, z1 + .04):
             beam_box(p['beam'], up3(x - .02, (y0 + y1) / 2, z), [0, 1, 0], [0, 0, 1], [1, 0, 0], [y1 - y0 + .06, .10, .12])
         beam_box(p['beam'], up3(x - .02, y1 + .05, (z0 + z1) / 2), [0, 0, 1], [0, 1, 0], [1, 0, 0], [z1 - z0 + .30, .12, .14])
@@ -293,6 +280,8 @@ def sides(p, r, h, w, d):
     craft.frame(q, 1.6, 3.0, 2.2, d, h['wall'])
     q.into(p, np.diag([-1., 1, -1, 1]))
     slab(p['stone'], up3(-2.3, -.09, z - .50), [1.7, .16, .84])
+    craft.glass(p, up3(3.6, 1.85, z + .15), [-1, 0, 0], 1.1, .8, 'round', .3, 1., 4)
+    p.lamps.append((up3(3.6, 1.85, z - .5), .4))
     for x in (3.0, 4.2):
         beam_box(p['beam'], up3(x, 1.85, z - .02), [0, 1, 0], [1, 0, 0], [0, 0, 1], [.86, .10, .12])
     beam_box(p['beam'], up3(3.6, 2.31, z - .02), [1, 0, 0], [0, 1, 0], [0, 0, 1], [1.5, .12, .14])

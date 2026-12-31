@@ -5,6 +5,7 @@ In the frame of the house: zero on the floor in the middle, +z out of the door. 
 import numpy as np
 
 import plan as at
+import craft
 import plants
 from craft import bench, broom, firewood, lid, ring, turned
 from kit import step, stone, tube, unit
@@ -217,7 +218,7 @@ def roof(p):
             sheet(p['bark'], L, out_of(w) + [0, .4, 0], uv=np.stack(np.meshgrid([0, .02], [0, .07, .15]), 2), c=np.tile(np.array([.7, 1., .7])[:, None, None] * [1, 0, 0, 0], (1, 2, 1)))
     # its brim from below: straw, and the ends of the rafters it lies on
     under = lambda a, r: bell(a, np.interp(r, [OUT - .35, 5.16], [_t_at(OUT - .35), 0.]), -THICK * np.interp(r, [OUT - .3, 5.16], [1., .45]))
-    rr = np.array([5.17, 4.95, 4.6, 4.25, OUT - .35])
+    rr = np.array([5.17, 4.95, 4.6, 4.25, OUT - .10])            # it ends in the wall: any further and one sees it in the room
     P = np.stack([bell(a, 0. * a, -.06)] + [under(a, r) for r in rr[1:]], 1)
     run = np.round(TAU * 4.6 / 2) * a / TAU
     sheet(p['reed'], P, np.array([0, -1., 0]), uv=np.stack([np.repeat(run[:, None], 5, 1), np.tile(np.array([0, .12, .3, .5, .75]), (n + 1, 1))], 2), c=np.tile(np.array([.80, .72, .62, .52, .4])[None, :, None] * [1, 0, 0, 0], (n + 1, 1, 1)))
@@ -268,8 +269,10 @@ def bow(s, q, m, sd, o, wide, front, back, k=1.13, seed=1, foot=None):
 
 
 def comb(p, m, sd, o, r, size=.135, thick=.016, deep=.05, stuff='beam', full=()):
-    """a window like a honeycomb: thin laths round six-sided holes. Some are filled with horn, through the others one looks into the room"""
+    """a window like a honeycomb: thin laths round six-sided holes, honey-coloured glass behind them"""
     y = np.array([0, 1., 0])
+    w = np.arange(12) * np.pi / 6
+    craft.glass(p, m, sd, 0, 0, 'plain', .15, 1., float(m[0]), shape=np.stack([np.cos(w), np.sin(w)], 1) * r)
     seen = set()
     cells = [(0, 0)] + [(np.sqrt(3) * size * np.cos(k * np.pi / 3), np.sqrt(3) * size * np.sin(k * np.pi / 3)) for k in range(6)]
     for i, c in enumerate(cells):
@@ -284,15 +287,6 @@ def comb(p, m, sd, o, r, size=.135, thick=.016, deep=.05, stuff='beam', full=())
             a_, b_ = m + a[0] * sd + a[1] * y, m + b[0] * sd + b[1] * y
             d = unit(b_ - a_)
             beam_box(p[stuff], (a_ + b_) / 2, d, np.cross(o, d), o, [np.linalg.norm(b_ - a_) + thick * .6, thick * 1.7, deep], shade(.9))
-        if i in full:
-            for sg in (-1, 1):
-                f = [m + q[0] * sd + q[1] * y + o * .004 * sg for q in e]
-                k = m + c[0] * sd + c[1] * y + o * .004 * sg
-                for j in range(6):
-                    t = np.array([k, f[j], f[(j + 1) % 6]])
-                    if np.cross(t[1] - t[0], t[2] - t[0]) @ o * sg < 0:
-                        t = t[::-1]
-                    p['glow:room'].tris([t], [[[.1, .1], [.13, .1], [.13, .13]]], [np.tile(shade(.8), (3, 1))])
     for k in range(6):                                              # six short laths tie the comb to its ring
         w = np.pi / 6 + k * np.pi / 3
         a, b = np.array([np.cos(w), np.sin(w)]) * 2 * size, np.array([np.cos(w), np.sin(w)]) * r
@@ -481,7 +475,7 @@ def tread(s, m, w, d, tall, turn, seed):
     sheet(s, R, (R - m) * [1, 0, 1] + [0, .3, 0], uv=uv, c=np.tile(np.array([.5, .8, 1., 1., .96])[None, :, None] * [1, 0, 0, 0], (19, 1, 1)))
 
 
-CHIMNEY = np.array([[1.62, 4.6, -2.02], [1.66, 5.6, -2.08], [1.72, 6.5, -2.12], [1.70, 7.0, -2.12], [1.62, 7.35, -2.08]])      # the hearth stands under it
+CHIMNEY = np.array([[1.655, 5.42, -2.075], [1.66, 5.6, -2.08], [1.72, 6.5, -2.12], [1.70, 7.0, -2.12], [1.62, 7.35, -2.08]])      # the hearth stands under it
 
 
 def chimney(p):
@@ -489,7 +483,7 @@ def chimney(p):
     k = 11
     way = at.curve(CHIMNEY, .30)
     t = np.linspace(0, 1, len(way))
-    r = np.interp(t, [0, .45, .85, .9, 1.], [.56, .42, .34, .40, .40])
+    r = np.interp(t, [0, .30, .77, .84, 1.], [.48, .42, .34, .40, .40])
     ring = tube(p['plaster'], way, r, k, 2., lambda q, t_, a: np.tile(shade(.88), (len(q), 1)), .06, 6)
     m = ring[-1][:k].mean(0)
     for i in range(k):                                                 # its mouth: a rim and the dark in it
@@ -498,7 +492,7 @@ def chimney(p):
         quad(p['clay'], [a, b, ib, ia], [[0, 0], [.1, 0], [.1, .1], [0, .1]], shade(.8), up3(0, 1, 0))
         quad(p['iron:char'], [ia, ib, ib - [0, .3, 0], ia - [0, .3, 0]], [[0, 0], [.1, 0], [.1, .1], [0, .1]], shade(.5), m - (a + b) / 2)
     q = way[0] + (way[-1] - way[0]) * .30
-    for i, y in enumerate((5.78, 5.92)):                               # where it comes out of the roof straw is packed round it
+    for i, y in enumerate((5.86, 5.98)):                               # where it comes out of the roof straw is packed round it
         c = np.array([np.interp(y, way[:, 1], way[:, j]) for j in range(3)])
         w = np.linspace(0, TAU, 15)
         tube(p['straw'], c + np.stack([np.cos(w) * (.52 - .05 * i), .22 * np.cos(w - .9) * -1 - .05, np.sin(w) * (.52 - .05 * i)], 1), np.full(15, .11), 6, 2., even, .06, i, start=[0, 1, 0])

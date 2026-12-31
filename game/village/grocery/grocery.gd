@@ -14,10 +14,24 @@ var _flies := MultiMeshInstance3D.new()
 var _gust := 4.0
 var _creak := 9.0
 var _shop: Node
+var _front := ShaderMaterial.new()                          # what stands before the house, see tools/shops/porch_grocery.py
 
 
 func _ready() -> void:
 	Sfx.learn("res://village/grocery/sound/")
+	_front.shader = preload("res://shops/room.gdshader")
+	_front.set_shader_parameter("tiles", preload("res://shops/tiles.png"))
+	_front.set_shader_parameter("gleam", 1.0)
+	var all: Node = (preload("res://village/grocery/front.glb") as PackedScene).instantiate()
+	var goods := MeshInstance3D.new()
+	goods.name = "Front"
+	goods.mesh = Village.shape(all, "Front")
+	goods.material_override = _front
+	goods.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	goods.layers = 2
+	goods.visibility_range_end = 20.0
+	add_child(goods)
+	all.free()
 	var wings := ArrayMesh.new()
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
@@ -47,10 +61,12 @@ func lit(night: Night) -> void:
 	p.shader = preload("butterfly.gdshader")
 	_flies.material_override = p
 	night.lit(p)
+	night.lit(_front)
 
 
 func _process(dt: float) -> void:
 	_flies.visible = Day.hour > 8.0 and Day.hour < 18.5
+	_front.set_shader_parameter("lamps", maxf(smoothstep(16.5, 19.0, Day.hour), smoothstep(8.0, 6.0, Day.hour)))
 	if _shop == null and get_parent() and "shops" in get_parent() and get_parent().shops.has("grocery"):
 		_shop = get_parent().shops.grocery
 		_shop.brushed.connect(_brushed)

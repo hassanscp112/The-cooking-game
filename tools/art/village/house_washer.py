@@ -24,6 +24,7 @@ SIGN = up3(1.12, 3.16, 4.62)                                      # the hood tha
 VENT = -1.05
 # the lines behind the house: from, to (x, z), and how high over the ground there. They fan out like fingers, and none of them stands in the way through
 LINES = (((-5.35, -6.95), (5.25, -6.60), 2.42), ((-5.55, -8.65), (5.35, -8.25), 2.38), ((-5.30, -10.45), (5.30, -10.0), 2.40))
+BARROW = (4.05, 5.75, -.55)                                      # x, z, turn
 PROPS = (.40, .52, .36)                                          # where on its way each one is held up by a forked stick
 
 
@@ -90,7 +91,7 @@ def outside(h):
     hangs(p, r)
     wrung(p, r)
     win = (-3.5, -.8, .95, 2.05)
-    rect_walls(p['plaster'], h, r.under, {'left': [(SPOUT[1] - .13, SPOUT[1] + .13, SPOUT[0] - .10, SPOUT[0] + .16)]}, False, jambs=p['beam'])
+    rect_walls(p['plaster'], h, r.under, {'front': [(-.075, .775, 3.80, 4.60)], 'left': [(SPOUT[1] - .13, SPOUT[1] + .13, SPOUT[0] - .10, SPOUT[0] + .16)]}, False, jambs=p['beam'])
     # it stands on field stone, up to where water splashes
     doors = {'front': [(1.45, 2.95)], 'back': [(.95, 2.45)], 'left': [], 'right': []}
     for name, (a, b, along) in {'front': ((w, d), (-w, d), lambda x: w - x), 'back': ((-w, -d), (w, -d), lambda x: x + w), 'left': ((-w, d), (-w, -d), None), 'right': ((w, -d), (w, d), None)}.items():
@@ -120,7 +121,7 @@ def outside(h):
             beam_box(p['blue'], up3(x, 1.50, d + .06) + dr * (i + .5) * .27, [0, 1, 0], dr, n, [1.14 + .02 * (i % 2), .255, .04], ONE * [.84 + .05 * (i * 3 % 4), 1, 1, 1])
         for y in (1.18, 1.82):
             beam_box(p['iron'], up3(x, y, d + .06) + dr * .42 + n * sg * -.028, dr, [0, 1, 0], n, [.84, .055, .018])
-    craft.window(p, .35, 4.20, .85, .80, d - .15, shut=('blue', 2.7, 2.9), box=[(plants.DAISY, .36, .30), (plants.LAVENDER, .4, .36)], seed=9)
+    craft.window(p, .35, 4.20, .85, .80, d - .15, shut=('blue', 2.7, 2.9), box=[(plants.DAISY, .36, .30), (plants.LAVENDER, .4, .36)], seed=9, panes='scale')
     # timbers at the corners that carry the hem
     for x in (-w + .10, w - .10):
         for z in (d + .03, -d - .03):
@@ -207,9 +208,6 @@ def basin(p):
     beam_box(p['wood'], q + f * .20, f, s, n, [.66, .38, .028])
     for k in range(8):
         beam_box(p['pale'], q + f * (-.04 + .062 * k) + n * .022, s, f, n, [.32, .030, .028], ONE * [.78 + .04 * (k % 3), 1, 1, 1])
-    g = np.random.default_rng(5)
-    for k, (x, z, t, a) in enumerate(((.66, .22, 'red', .30), (.80, -.10, 'blue', .34), (.60, -.18, 'brown', .26))):
-        stone(p['cloth:' + t], m + up3(x, H + .11 + .02 * k, z), np.array([a, .17, a * .8]), 60 + k, 2., None, .16, 16)
     from craft import turned_disc
     for k in range(3):                                           # soap on the rim
         slab(p['fleece'], m + up3(-.92 + .13 * k, H + .045, -W / 2 + .08), [.09, .055, .065], .4 * k)
@@ -222,8 +220,6 @@ def basin(p):
     p.stops.append([up3(x, LOW, z), .15, LOW + .36])
     e = up3(b['x'] + 1.62, LOW, b['z'] + .30)
     basket(p, e, .33, .36, None, 5)
-    for k, t in enumerate(('ochre', 'mauve', 'sage', 'brown', 'pumpkin')):
-        stone(p['cloth:' + t], e + up3(.13 * np.sin(k * 1.9), .32 + .03 * (k % 2), .13 * np.cos(k * 1.9)), np.array([.34, .20, .28]), 50 + k, 2., None, .16, 14)
     p.stops.append([e, .34, LOW + .42])
     q = m + up3(.98, H + .06, .16)
     beam_box(p['pale'], q, [.3, .02, 1.], [1, 0, 0], [0, 1, 0], [.30, .15, .045]), post(p['pale'], q + up3(.04, 0, .13), q + up3(.12, .0, .36), .017, 4, 5)
@@ -266,8 +262,6 @@ def by_the_wall(p, w, d):
     bench(p, up3(3.15, LOW, -d - .55), up3(4.75, LOW, -d - .52), .44, .36)
     p.stops.append([up3(3.3, LOW, -d - .54), up3(4.6, LOW, -d - .54), .2])
     basket(p, up3(4.25, LOW + .45, -d - .53), .23, .22, None, 6)
-    for k, t in enumerate(('sage', 'red', 'brown')):
-        stone(p['cloth:' + t], up3(4.25 + .08 * np.sin(k * 2.1), LOW + .66, -d - .53 + .08 * np.cos(k * 2.1)), np.array([.26, .16, .22]), 80 + k, 2., None, .16, 12)
 
 
 def world(q):
@@ -291,6 +285,15 @@ def lines():
         c = [a[i] + (b[i] - a[i]) * k for i in (0, 1)]
         out.append([up3(q[0], ground(*q) + y + e, q[1]) for q, e in ((a, .0), (c, .12), (b, .0))])
     return out
+
+
+def washing():
+    """where washing lies about, in the house's frame. The cloth itself is made by tools/shops/washer_yard.py, with folds and hems"""
+    d = half(at.HOUSES['washer'])[1]
+    b = BASIN
+    low = lambda x, z: [x, ground(x, z), z]
+    return dict(stone=[b['x'] + .72, LOW + b['high'] + .055, b['z'] + .06], front=[b['x'] + 1.62, LOW, b['z'] + .30], bench=[4.25, LOW + .45, -d - .53], lines=low(2.75, -8.75), barrow=[*low(*BARROW[:2]), BARROW[2]],
+                fell=[low(3.05, 6.15), low(1.45, 5.55), low(2.75, 5.05)], wall=d)
 
 
 def sagging(a, b, n=13, sag=.13):
@@ -350,9 +353,7 @@ def yard(p):
         a_ = k / 6
         u, v = 2.2 - 1.15 * a_ ** 1.4 + .13 * (-1) ** k, 5.05 + 3.9 * a_
         slab(q['stone'], up3(u, ground(u, v) - .015, v), [.62 + .12 * g.random(), .09, .42 + .10 * g.random()], .5 * g.normal(), ONE * [.85 + .15 * g.random(), 1, 1, 1])
-    barrow(q, 4.05, 5.75, -.55)
-    for u, v, t in ((3.05, 6.15, 'red'), (1.45, 5.55, 'ochre'), (2.75, 5.05, 'mauve')):
-        stone(q['cloth:' + t], up3(u, ground(u, v) + .02, v), np.array([.24, .09, .15]), int(u * 40), 2., None, .2, 14)
+    barrow(q, *BARROW)
     for k in range(5):
         clump(q['@'], (plants.LAVENDER, plants.DAISY)[k % 2], up3(3.35 + .24 * k, LOW, 4.02 + .05 * (k % 2)), .55, .46, k, 2, 150 + k, .4)
     # the lines: a post at each end, a forked stick where it would sag
@@ -383,8 +384,6 @@ def yard(p):
     # a barrow's worth of wet things in a basket, set down half way
     e = up3(2.75, ground(2.75, -8.75), -8.75)
     basket(q, e, .34, .34, None, 15)
-    for k, t in enumerate(('blue', 'red', 'sage', 'ochre')):
-        stone(q['cloth:' + t], e + up3(.12 * np.sin(k * 1.7), .31 + .03 * (k % 2), .12 * np.cos(k * 1.7)), np.array([.36, .20, .30]), 150 + k, 2., None, .16, 14)
     q.stops.append([e, .34, e[1] + .4])
     h = at.HOUSES['washer']
     t = np.radians(h['turn'])
@@ -412,8 +411,6 @@ def barrow(p, x, z, turn):
     turned(q['iron'], up3(0, -.030, 0), [(.243, 0), (.252, .01), (.252, .05), (.243, .06)], 12, .2, False)
     m = P(0, .80, .24)
     q.into(p, np.array([[0, A[0], -B[0], m[0]], [1., 0, 0, m[1]], [0, A[2], -B[2], m[2]], [0, 0, 0, 1.]]))
-    for k, (a, b, h, t) in enumerate(((-.16, -.24, .60, 'brown'), (.17, -.12, .62, 'blue'), (-.12, .18, .60, 'ochre'), (.15, .26, .58, 'sage'), (.0, .0, .80, 'red'))):
-        stone(p['cloth:' + t], P(a, b, h), np.array([.42, .30, .38]), 170 + k, 2., None, .15, 20)
     p.stops.append([P(0, -.55, 0), P(0, .6, 0), .34])
 
 

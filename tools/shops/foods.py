@@ -24,6 +24,17 @@ FOODS = {
     'chicken': (C % 'foods.glb', 'Chicken', C % 'chicken.png', 100, 128), 'bone': (C % 'foods.glb', 'Bone', C % 'bone.png', 66, 128),
     'meat': (F % 'food.glb', 'Meat', F % 'meat.png', 100, 128),
 }
+# These came later. They lie on pages of their own behind all others, so that the numbers of the old ones stay as they are (see goods.py)
+S = 'pantry/art/spices.%s'
+MORE = {
+    'cloth': ('market/art/market.glb', 'Cloth', 'market/art/market.png', 160, 128),
+    'oil_cruet': (S % 'glb', 'Oil_Cruet', S % 'png', 200, 256), 'honey_pot': (S % 'glb', 'Honey_Pot', S % 'png', 200, 256),
+    'pepper_bowl': (S % 'glb', 'Pepper_Bowl', S % 'png', 140, 256), 'turmeric_bowl': (S % 'glb', 'Turmeric_Bowl', S % 'png', 140, 256),
+}
+FOODS |= MORE
+# triangles for one that lies where a nose comes close: from 16 corners round on the ink sees a round thing and not its faces
+NEAR = {'carrot': 68, 'onion': 76, 'mushroom': 80, 'potato': 66, 'beetroot': 68, 'pepper': 104, 'garlic': 88, 'spinach': 90, 'parsley': 104, 'cucumber': 58, 'tomato': 68, 'lemon': 70, 'chili': 30,
+        'pumpkin': 130, 'cloth': 120, 'oil_cruet': 180, 'honey_pot': 160, 'pepper_bowl': 100, 'turmeric_bowl': 100}
 _kept = {}
 
 
@@ -115,25 +126,25 @@ def rounder(v, u, t, many, paint=True):
     return P[first], U[first], w.reshape(-1, 3)
 
 
-def model(name):
-    """corners, places on its own small tile (0 to 1), triangles"""
-    if name in _kept:
-        return _kept[name]
-    import fast_simplification
+def model(name, near=False):
+    """corners, places on its own small tile (0 to 1), triangles. near: with as many triangles as NEAR says; .6: with six tenths of them, for one that lies under others or hangs high"""
+    if (name, near) in _kept:
+        return _kept[name, near]
     file, mesh, paint, many, dots = FOODS[name]
+    many = max(16, int(NEAR.get(name, many) * near)) if near else many
     j, acc = read_glb(os.path.join(GAME, file))
     m = next(x for x in j['meshes'] if x['name'] == mesh)
     q = m['primitives'][0]
     v, u, t = acc(q['attributes']['POSITION']).astype(float), acc(q['attributes']['TEXCOORD_0']).astype(float), acc(q['indices']).reshape(-1, 3)
     from thin import thinner, used
     t = outside(v, t)
-    lo, hi = u.min(0), u.max(0)
+    lo, hi = (u.min(0), u.max(0)) if dots < 256 else (np.zeros(2), np.ones(2))      # one picture for several things stays whole
     size = np.linalg.norm(np.ptp(v, axis=0))
     un = (u - lo) / (hi - lo)
-    if name not in ('spinach', 'parsley', 'carrot'):
+    if name not in ('spinach', 'parsley', 'cloth') + (() if near else ('carrot',)):
         v, un, t = rounder(v, un, t, many)
-        _kept[name] = v, un, t, (lo, hi)
-        return _kept[name]
+        _kept[name, near] = v, un, t, (lo, hi)
+        return _kept[name, near]
     best = t
     for off in np.geomspace(.002, .30, 60) * size:             # as many as allowed, not one more
         got = real(v, thinner(v, un * .10, np.zeros((len(v), 1)), t, off, crumbs=True))
@@ -141,15 +152,15 @@ def model(name):
         if len(got) <= many:
             break
     t, v, un = used(best, v, un)
-    _kept[name] = v, un, t, (lo, hi)
-    return _kept[name]
+    _kept[name, near] = v, un, t, (lo, hi)
+    return _kept[name, near]
 
 
-def tiles():
-    """small tiles packed on pictures of 256 x 256. -> (pictures, name -> (picture, x, y, width) in 0..1)"""
-    import meat
-    pages, where, free = [meat.page()], {}, []                 # the first page belongs to what hangs at the butcher's
-    for name, (file, mesh, paint, many, dots) in sorted(FOODS.items(), key=lambda x: -x[1][4]):
+def tiles(more=False):
+    """small tiles packed on pictures of 256 x 256. -> (pictures, name -> (picture, x, y, width) in 0..1). more: those of MORE"""
+    from household import meat
+    pages, where, free = [] if more else [meat.page()], {}, []                 # the first page belongs to what hangs at the butcher's
+    for name, (file, mesh, paint, many, dots) in sorted(((k, q) for k, q in FOODS.items() if (k in MORE) == more), key=lambda x: -x[1][4]):
         lo, hi = model(name)[3]
         same = next((n for n in where if FOODS[n][2] == paint and np.allclose(where[n][4], lo, atol=.02) and np.allclose(where[n][5], hi, atol=.02)), None)
         if same:
@@ -178,17 +189,17 @@ def tiles():
     return pages, where
 
 
-def into(bag, name, m):
+def into(bag, name, m, near=False):
     """lays one of them into the room, m: 4 x 4"""
     global _where
     if _where is None:
-        _where = tiles()[1]
-    v, un, t, _ = model(name)
+        _where = {k: ('food%d' % q[0], *q[1:]) for k, q in tiles()[1].items()} | {k: ('more%d' % q[0], *q[1:]) for k, q in tiles(True)[1].items()}
+    v, un, t, _ = model(name, near)
     k, x, y, w = _where[name][:4]
     e = 2 / 256
     q = (np.array([x, y]) + e + un * (w - 2 * e)) * 2.         # a tile is 2 m
     p = v @ m[:3, :3].T + m[:3, 3]
-    bag.tris(p[t], q[t], 'food%d' % k, bag.group())
+    bag.tris(p[t], q[t], k, bag.group())
 
 
 _where = None

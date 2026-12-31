@@ -95,7 +95,7 @@ class Shape:
         store(glb, name, mat, *(np.concatenate(x) for x in (self.v, self.u, self.c)), None if wears is None else np.tile(np.asarray(wears, float), (3 * self.count(), 1)), **far)
 
 
-def store(glb, name, mat, v, u, c, w=None, far=(), edge=None, itself=None, few=None):
+def store(glb, name, mat, v, u, c, w=None, far=(), edge=None, itself=None, few=None, weak=None):
     """corners that are the same are stored once; the game makes every face flat by itself.
     far: the same once more for each of these numbers, with corners that may be so many metres off, called NAME_L1, NAME_L2 ... see world/fineness.gd
     edge(v): corners that must not move, because another piece goes on there. itself: (how much may the shape itself be off, from which height on).
@@ -118,6 +118,12 @@ def store(glb, name, mat, v, u, c, w=None, far=(), edge=None, itself=None, few=N
     t0, *all_ = thin.used(t, v, n, u, c, w)
     glb.add(name, all_[0], all_[1], all_[2], t0, mat, colours=all_[3], uv2=all_[4])
     hold = None if edge is None else edge(v)
+    if weak is not None:                                            # NAME_Weak: what a weak phone draws from close by instead. How much of its own size a thing may be off, see thin.fairly
+        less = thin.fairly(v, u, c, t[thin.lengths(v, t) >= .15], .05, weak)      # nails, pegs and crumbs are not there at all
+        if len(less) < .86 * len(t):
+            many.append('weak %d' % len(less))
+            less, *all_ = thin.used(less, v, n, u, c, w)
+            glb.add(name + '_Weak', all_[0], all_[1], all_[2], less, mat, colours=all_[3], uv2=all_[4])
     for k, off in enumerate(far):
         less = t
         if few is not None and k == len(far) - 1:

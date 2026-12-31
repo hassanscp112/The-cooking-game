@@ -2,6 +2,8 @@ class_name Stall
 extends Node3D
 ## One shop: its shelves, the balance on its counter, and who is told about it. Made by Market.open_stall() from the empty nodes in `root`:
 ##   ware_<id>   how the top one of these lies, on the shelf        price_<id>  where its small slate goes
+##   ware_<id>_2, _3 ..    more places where a real one lies, anywhere in the shop; and price_<id>_2, if it has a slate of its own there
+##   also_<id>_1, _2 ..    more of the same, only painted: a row of jars. A press there takes the real one nearest to it, so at most a step away
 ##   tag_<id>    the same for a station: there hangs its wooden tag  rope_<id>   where the station itself hangs, its middle
 ##   ware_cut, price_cut    only at the butcher's: the best place, for today's cut
 ##   plank       what turns, round its own z                         tray, bowl  on the plank: goods on one side, coins on the other
@@ -47,8 +49,8 @@ var keeper: Object
 var open := 1.0
 var centre := Vector2.ZERO
 var wide := 2.0
-var wares := {}                                              # id -> how it lies, in the world
-var stock := {}                                              # id -> the number of the one on the shelf
+var wares := {}                                              # place -> how it lies there, in the world. A place is called like its ware, a second one oil_2: see food()
+var stock := {}                                              # place -> the number of the one that lies there
 var on_tray: Array = []                                      # ids that lie there and nobody has paid
 var inside := 0                                              # coins in the bowl
 var table := Tray.new()
@@ -118,13 +120,13 @@ func _ready() -> void:
 		if str(n.name) == "ware_cut":
 			_best = (n as Node3D).global_transform.orthonormalized()
 			spots.append(Vector2(_best.origin.x, _best.origin.z))
-		elif id != str(n.name) and Worth.WARES.get(id, {}).get("shop", "") == shop:
+		elif id != str(n.name) and Worth.WARES.get(food(id), {}).get("shop", "") == shop:
 			wares[id] = _top(id, n)
 			spots.append(Vector2(wares[id].origin.x, wares[id].origin.z))
 		elif str(n.name) in ["door", "keeper", "tray"]:
 			spots.append(Vector2(n.global_position.x, n.global_position.z))
-	for id: String in Worth.WARES:
-		if Worth.WARES[id].shop == shop and not wares.has(id):
+	for id: String in Worth.for_sale(shop):
+		if not wares.has(id):
 			push_warning("the %s has no place for %s" % [shop, id])
 	for p in spots:
 		centre += p / spots.size()
@@ -243,7 +245,7 @@ func _purse() -> void:
 
 func leave() -> void:
 	kitchen.tables.erase(table)
-	for id: String in wares:
+	for id: String in foods():
 		for it: Item in _about(id):
 			if market.strange(it) and it.holders.is_empty():
 				kitchen.remove_item(it.id)
@@ -326,7 +328,23 @@ static func _apart(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> float:
 	return p[0].distance_to(p[1])
 
 
-## The ware this line of sight means: itself, the heap it lies on, its small slate, or the station on its ropes. "" if none
+## what lies at this place: "oil_2" is oil, "bowls_2" is a ware of its own
+static func food(place: String) -> String:
+	return place if Worth.ware(place) or not "_" in place else place.rsplit("_", true, 1)[0]
+
+
+## every ware of this shop once, however many places it has
+func foods() -> Array:
+	return wares.keys().filter(func(place: String) -> bool: return food(place) == place)
+
+
+## where this one lies on the shelf, "" if it doesn't
+func place_of(it: Item) -> String:
+	var place: Variant = stock.find_key(it.id)
+	return place if place is String and wares.has(place) else ""
+
+
+## The place this line of sight means: what lies there, the heap it lies on, its small slate, or the station on its ropes. "" if none
 func aimed(from: Vector3, way: Vector3, far: float) -> String:
 	var best := ""
 	var least := 1.0
@@ -346,10 +364,17 @@ func _aims(id: String) -> Array:
 	if not _aim.has(id):
 		var all := [[(wares[id] as Transform3D).origin + Vector3.UP * 0.02, 0.17]]
 		var called := "cut" if Worth.ware(id).has("cut") else id
+		var what := "cut" if called == "cut" else food(id)
 		for w: Array in [["price_", 0.09], ["rope_", 0.42], ["pile_", 0.20]]:
 			var n := root.find_child(w[0] + called, true, false) as Node3D
 			if n:
 				all.append([n.global_position, w[1]])
+		var here: Vector3 = wares[id].origin
+		for n: Node3D in root.find_children("also_%s_*" % what, "Node3D", true, false):
+			var p := n.global_position                       # it belongs to the nearest place of that food
+			var nearer := func(o: String) -> bool: return food(o) == food(id) and p.distance_to(wares[o].origin) < p.distance_to(here)
+			if str(n.name).trim_prefix("also_%s_" % what).is_valid_int() and not wares.keys().any(nearer):
+				all.append([p, 0.20])
 		_aim[id] = all
 	return _aim[id]
 
@@ -469,7 +494,7 @@ func _fill(dt: float) -> void:
 			_gone[id] = 0.0
 			continue
 		_gone[id] = _gone.get(id, SOON) + dt
-		if _gone[id] >= SOON and _about(id).size() < (LOOSE if id != _cut else 1):
+		if _gone[id] >= SOON and _about(food(id)).size() < (LOOSE if id != _cut else 1):
 			_gone[id] = 0.0
 			market.all(market.puts, [shop, id, market.number()])
 
@@ -598,10 +623,11 @@ func _clear_away() -> void:
 	for t: Trug in market.lent():
 		if t.worn == 0 and Vector2(t.global_position.x, t.global_position.z).distance_to(centre) < wide + LOST:
 			market.takes_back(t)
-	for id: String in wares:
+	for id: String in foods():
 		for it: Item in _about(id):
 			if it.holders.is_empty() and not it is Trug:
 				kitchen.vanish(it)
+	for id: String in wares:
 		if kitchen.thing(stock.get(id, -1)):
 			kitchen.vanish(kitchen.thing(stock[id]))
 
@@ -611,7 +637,7 @@ func _clear_away() -> void:
 func on_put(ware: String, id: int) -> void:
 	if not wares.has(ware) or kitchen.thing(id):
 		return
-	var it := kitchen.make(Market.kind_of(ware), id, wares[ware])
+	var it := kitchen.make(Market.kind_of(food(ware)), id, wares[ware])
 	it.shelve(true)
 	stock[ware] = id
 	var full := it.skin.scale                                # a sack isn't drawn as large as it was made
@@ -984,7 +1010,7 @@ func _slate(at: Node3D, big: float) -> Array:
 func _draw_slates() -> void:
 	for id: String in _slates:
 		var s: Array = _slates[id]
-		var ware: String = _cut if id == "cut" else id
+		var ware: String = _cut if id == "cut" else food(id)
 		var say := str(Market.price(ware)) if id else ""
 		if id == "":                                         # on the counter: all that somebody has off the shelves
 			var due := worth(together(on_tray, _out)) - inside

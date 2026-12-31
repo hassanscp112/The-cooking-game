@@ -4,7 +4,6 @@ extends Node3D
 
 const DIR := "res://village/keeper/keeper.glb"
 const FILE := "res://shops/keeper.json"
-const AWAY := 2.6                                            # upstairs, so far from the stairs nobody sees the floor below
 var about := {}                                              # the house's entry in village.json
 var paint := ShaderMaterial.new()
 var marks := {}
@@ -25,6 +24,8 @@ func _ready() -> void:
 	paint.set_shader_parameter("hooks", Vector3(_all.hooks, _all.upper, 0.62))
 	var n: Node = (load(DIR) as PackedScene).instantiate()
 	for c: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		if Village.weak and String(c.name) in ["Low", "Both", "High"]:      # a weak phone only gets the plainer rooms
+			continue
 		var m := MeshInstance3D.new()
 		m.name = c.name
 		m.mesh = c.mesh
@@ -114,14 +115,20 @@ func _process(dt: float) -> void:
 	if eye == null:
 		return
 	var at := global_transform.affine_inverse() * eye.global_position
-	var near := Village.sees_home(about, eye.global_position, _is.Above.visible)
+	var near := Village.sees_home(about, eye.global_position, _is.WeakLow.visible or (_is.has("Both") and _is.Both.visible))
 	var up: float = _all.upper
-	var well := Vector2(clampf(at.x, _stairs.well[0], _stairs.well[2]), clampf(at.z, _stairs.well[1], _stairs.well[3])).distance_to(Vector2(at.x, at.z))
-	var home := absf(at.x) < 2.8 and absf(at.z) < 4.0
-	_is.Below.visible = near and not (home and at.y > up and well > AWAY)
-	_is.Above.visible = near
-	_is.Fire.visible = near and _is.Below.visible and at.length() < 14.0
-	_is.Far.visible = not near
+	var home := absf(at.x) < 3.4 and absf(at.z) < 4.4
+	var low := at.y < up + 0.80                              # inside_keeper.py seen(): who has not come up yet, who has. On the stairs in between both
+	var high := at.y > up + 0.20
+	if not Village.weak:
+		_is.Low.visible = near and home and low
+		_is.High.visible = near and home and high
+		_is.Both.visible = near and home
+	# the same rooms, plainer: for a weak phone one floor at a time, and for whoever only looks in from the road
+	_is.WeakLow.visible = near and (at.y < up + 0.5 if home else true) and (Village.weak or not home)
+	_is.WeakHigh.visible = near and (at.y >= up + 0.5 if home else not Village.weak) and (Village.weak or not home)
+	_is.Fire.visible = near and at.length() < 14.0 and (low or not home)
+	_is.Far.visible = not near or (Village.weak and not home)
 	var plug := get_parent().get_node_or_null("Plug_keeper")      # what one sees in the windows below from far away belongs to the village
 	if plug:
 		plug.visible = not near and at.length() < Village.LENS

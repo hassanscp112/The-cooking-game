@@ -4,8 +4,8 @@ extends Node
 const CAMS := {
 	o_top = [-2.0, 9.5, 7.0, 0, 7.4, -1.4, 50], o_up = [0, 30.0, 3.0, 0, 0, 2.0, 40],
 	o_street = [-1.5, 1.6, 15.0, 0, 2.4, 0, 62], o_left = [-7.5, 1.4, 9.8, -4.4, 1.5, 2.0, 66], o_right = [7.6, 1.4, 10.0, 3.6, 1.6, 2.0, 66], o_doorl = [-4.0, 1.4, 6.9, -4.0, 1.3, 3.0, 66], o_doorr = [4.1, 1.4, 7.1, 4.1, 1.3, 3.0, 66], o_gl = [-13.5, 1.5, 1.0, -7.0, 2.6, 0, 62], o_gr = [14.0, 1.5, 2.0, 7.0, 2.4, 0, 62], o_back = [2.0, 1.6, -13.0, 0, 2.6, 0, 66], o_far = [-14.0, 3.0, 37.0, 0, 2.5, 0, 26],
-	l_door = [-4.0, 1.62, 3.3, -3.4, 1.05, -1.0, 78], l_back = [-3.2, 1.62, .9, -4.6, 1.05, -3.2, 72], l_fire = [-3.2, 1.62, -.2, -.3, .95, -.6, 74], l_bed = [-3.8, 1.62, -.6, -6.9, .9, -2.4, 72], l_hoods = [-3.9, 1.62, .3, -6.9, 1.1, 2.4, 72], l_wall = [-2.6, 1.62, .6, -.2, 1.2, 2.6, 74], l_front = [-3.6, 1.62, -1.4, -3.0, .9, 3.4, 76], l_up = [-4.6, 1.62, 2.9, -3.4, 3.4, -1.0, 80],
-	r_door = [4.1, 1.62, 3.3, 3.5, 1.05, -1.0, 78], r_back = [3.0, 1.62, .9, 2.6, .9, -3.2, 72], r_fire = [2.7, 1.62, .1, .3, .95, -1.0, 76], r_boat = [5.9, 1.62, 1.5, 3.8, .9, -1.2, 72], r_hoods = [3.6, 1.62, .4, 5.7, .9, 3.2, 74], r_table = [2.9, 1.62, -.2, .3, .8, 1.6, 74], r_front = [4.0, 1.62, .2, 1.8, .8, 3.4, 74], r_up = [4.6, 1.62, 3.0, 3.6, 3.4, -1.0, 80], r_bean = [4.0, 1.62, 1.0, 6.9, 1.8, .4, 76],
+	l_door = [-4.0, 1.62, 3.3, -3.4, 1.05, -1.0, 78], l_back = [-3.2, 1.62, .9, -4.6, 1.05, -3.2, 72], l_fire = [-3.2, 1.62, -.2, -.3, .95, -.6, 74], l_bed = [-3.8, 1.62, -.6, -6.9, .9, -2.4, 72], l_hoods = [-3.9, 1.62, .3, -6.9, 1.1, 2.4, 72], l_wall = [-3.4, 1.62, .4, -.2, .9, 1.7, 74], l_front = [-3.6, 1.62, -1.4, -3.0, .9, 3.4, 76], l_up = [-4.6, 1.62, 2.9, -3.4, 3.4, -1.0, 80],
+	r_door = [4.1, 1.62, 3.3, 3.5, 1.05, -1.0, 78], r_back = [3.0, 1.62, .9, 2.6, .9, -3.2, 72], r_fire = [2.7, 1.62, .1, .3, .95, -1.0, 76], r_boat = [5.9, 1.62, 1.5, 3.8, .9, -1.2, 72], r_hoods = [3.6, 1.62, .4, 5.7, .9, 3.2, 74], r_table = [3.6, 1.62, -.3, .6, .75, 1.3, 74], r_front = [4.0, 1.62, .2, 1.8, .8, 3.4, 74], r_up = [4.6, 1.62, 3.0, 3.6, 3.4, -1.0, 80], r_bean = [4.0, 1.62, 1.0, 6.9, 1.8, .4, 76],
 }
 var see := PixelView.new()
 
@@ -29,6 +29,19 @@ func _ready() -> void:
 	see.view.add_child(two)
 	if OS.has_environment("OUT"):
 		_outside(night, two)
+	if OS.has_environment("BENCH"):                             # household things alone, from tools/homes/bench.py
+		var d := GLTFDocument.new()
+		var st := GLTFState.new()
+		d.append_from_file(ProjectSettings.globalize_path("res://village/two/tests/tmp/bench.glb"), st, 64)      # 64: its second UVs carry whole numbers, nothing may pack them
+		var part: Node = d.generate_scene(st).get_child(0)
+		var one := MeshInstance3D.new()
+		one.mesh = part.mesh.get_mesh() if part is ImporterMeshInstance3D else part.mesh
+		one.material_override = two.paint
+		one.layers = 2
+		for c in two.get_children():
+			if c is Node3D:
+				c.visible = false
+		two.add_child(one)
 	two.lit(night)
 	night.show_hour()
 	for w: String in (CAMS.keys().filter(func(k: String) -> bool: return k.begins_with("o_") == OS.has_environment("OUT")) if a.size() < 3 else Array(a.slice(2))):

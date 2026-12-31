@@ -1,10 +1,11 @@
 extends Node3D
 ## What moves in the long low house: somebody sleeps there under all the quilts there are, and goes on sleeping whoever comes in. The quilts go up and down, the toes twitch,
-## the lamp and the wool on their strings swing when one walks past, one board creaks, and then the snoring stops for a moment. The straw mats before the windows hang half down
-## by day, lift a little for whoever comes near, and close at night. Village hangs this into the house: zero on the floor in the middle, +z out of the door. The room is made by
+## the lamp and the wool on their strings swing when one walks past, one board creaks, and then the snoring stops for a moment. The straw mats before the windows are half down
+## or up by day, lift a little for whoever comes near, and close at night. Village hangs this into the house: zero on the floor in the middle, +z out of the door. The room is made by
 ## tools/shops/make_sleeper.py. Nobody has to do anything for any of this and nothing is sent: every device looks where people stand (Night.people) and does the same.
 
 const DIR := "res://village/sleeper/"
+const WIDE := [1, 2]                                         # the windows whose mats are up: numbers in room.json, lids
 const MATS := 55.0                                           # and so near the mats move
 const BREATH := 5.4                                          # seconds from one breath to the next
 const LOUDEST := 0.34                                        # of the snoring, beside the bed
@@ -67,8 +68,8 @@ func _build() -> void:
 	loose.set_shader_parameter("many", true)
 	var model: Node = (load(DIR + "room.glb") as PackedScene).instantiate()
 	var parts := {}
-	for m: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		parts[String(m.name)] = m.mesh
+	for n: String in ["Room", "Moves", "Lid"]:
+		parts[n] = Village.shape(model, n)
 	model.free()
 	_skin(parts.Room, paint, "Room")
 	_skin(parts.Moves, loose, "Moves").custom_aabb = AABB(Vector3(-6, 0, -3), Vector3(12, 5, 6))
@@ -155,7 +156,7 @@ func _hang_mats(mesh: Mesh) -> void:
 	for l: Array in room.lids:
 		var out := _v(l[1])
 		_hinges.append(Transform3D(Basis(Vector3.UP.cross(out), Vector3.UP, out), _v(l[0])))
-		_lift.append(_by_day())
+		_lift.append(_by_day(_lift.size()))
 	_mats = MultiMeshInstance3D.new()
 	_mats.name = "Mats"
 	_mats.multimesh = m
@@ -166,9 +167,10 @@ func _hang_mats(mesh: Mesh) -> void:
 	_show_mats()
 
 
-## radians a mat stands off from its window: half down by day, closed in the night
-static func _by_day() -> float:
-	return lerpf(0.10, 0.80, smoothstep(6.0, 8.0, Day.hour) * smoothstep(21.5, 20.0, Day.hour))
+## radians a mat stands off from its window: by day two hang half down, where somebody sleeps, and two are up until late, so that one sees the warm room from outside. All are closed in the night
+static func _by_day(i := 0) -> float:
+	var up := i in WIDE
+	return lerpf(0.10, 1.38 if up else 0.80, smoothstep(6.0, 8.0, Day.hour) * smoothstep(23.0 if up else 21.5, 22.0 if up else 20.0, Day.hour))
 
 
 func _show_mats() -> void:
@@ -231,10 +233,10 @@ static func indoors(p: Vector3) -> bool:
 ## a mat lifts for whoever comes near its window, as if the house opened one eye
 func _blink(here: Array[Vector3], dt: float) -> void:
 	for i in _hinges.size():
-		var goes := _by_day()
+		var goes := _by_day(i)
 		for p in here:
 			if not indoors(p) and Vector2(p.x - _hinges[i].origin.x, p.z - _hinges[i].origin.z).length() < 3.2:
-				goes += 0.38
+				goes = minf(goes + 0.38, 1.46)
 				break
 		_lift[i] += (goes - _lift[i]) * (1.0 - exp(-dt * (2.6 if goes > _lift[i] else 0.9)))
 	_show_mats()
@@ -319,8 +321,8 @@ func _now() -> Array[Transform3D]:
 		var from := o.origin + Vector3.UP * (float(HUNG[n][0]) * 0.8 if n == "lamp" else 0.0)      # the lamp's zero is the lamp itself, its string begins far above
 		all[i] = Transform3D(turn * o.basis, from + turn * (o.origin - from))
 	var q: int = _part.quilts
-	all[q].basis = all[q].basis * Basis.from_scale(Vector3(1.0, 1.0 + 0.16 * _full, 1.0 + 0.02 * _full))
-	all[_part.cap].origin += Vector3(0.0, 0.022, 0.006) * _full
+	all[q].basis = all[q].basis * Basis.from_scale(Vector3(1.0, 1.0 + 0.065 * _full, 1.0 + 0.006 * _full))
+	all[_part.cap].origin += Vector3(0.0, 0.014, 0.004) * _full
 	var curl := smoothstep(0.0, 0.12, _start) * (1.0 - smoothstep(1.6, 2.6, _start))
 	for side: String in ["foot_l", "foot_r"]:
 		var i: int = _part[side]
@@ -342,6 +344,6 @@ func stand_in(seconds := 1.4, paint_of_mats: Material = null) -> void:
 		_breathe(0.04)
 		_hang([], 0.04)
 	for i in _lift.size():
-		_lift[i] = _by_day()
+		_lift[i] = _by_day(i)
 	_show_mats()
 	_put(_now())

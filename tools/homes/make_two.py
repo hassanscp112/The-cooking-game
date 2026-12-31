@@ -13,10 +13,11 @@ import two                                                     # first: it teach
 from two import D, DOORS, HALF, H, W, place, v3
 import light
 import make
-from hand import fine
+from hand import Bag, fine
 from make import COAL, HORN, ROPE, squeeze
 from sdfkit import Glb
-from tiles import METRES
+from tiles import METRES, NAMES
+from household import lights, wax
 
 OFF = .011                                                     # metres: so far a surface may move when it is made of fewer triangles
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -34,14 +35,85 @@ def corners(p, u, b, t, s, l):
     return P[first], U[first], c[first], np.stack([np.repeat(tiles, 3)[first].astype(float), e[first]], 1), one.reshape(n, 3)
 
 
-def thin(v, u, c, w, t, off, small):
-    """as in make.py, but the light may be a little coarser: there are two homes to draw at once"""
-    a = np.concatenate([c, w[:, 1:]], 1)
-    keep = np.asarray(make.thinner(v, u * .1, a * .1, t[small], .0015, crumbs=False)).reshape(-1, 3) if small.any() else t[:0]
-    t = make.thinner(v, u * .3, a * [.24, .18, .22, .22, .24], t[~small], off, crumbs=False)
-    t = make.foods.real(v, np.concatenate([np.asarray(t).reshape(-1, 3), keep]))
-    t, v, u, c, w = make.used(t, v, u, c, w)
-    return v, u, c, w, t
+MOST = 80600                                                   # triangles of one home. Only the one somebody is in is drawn like that, the other one as its shape for weak phones (two.gd)
+
+
+SOFT = [NAMES.index(q) for q in ('linen', 'wool', 'sage', 'ochre', 'red', 'brown', 'indigo', 'sack', 'leaf', 'leather', 'green', 'straw', 'undyed') if q in NAMES]
+
+
+def soft(v, u, c, w, t, share, most):
+    """cloth, straw and leaves are thin and long. By their thickness nothing could go: here only their length counts, and a hand's breadth keeps its folds"""
+    a = np.concatenate([c, w[:, 1:]], 1) * [.24, .18, .22, .22, .24]
+    may = np.clip(make.lengths(v, t) * share, .0007, most)
+    step = np.ceil(np.log(may / .0007) / np.log(1.35) - 1e-6)
+    out = [t[:0]]
+    for k in np.unique(step):
+        o = float(may[step == k].max())
+        out.append(np.asarray(make.thinner(v, u * .3 * o / OFF, a * o / OFF, t[step == k], o)).reshape(-1, 3))
+    return np.concatenate(out)
+
+
+def home(q, small, food):
+    """one home with as little lost as fits into MOST: every thing by its own size, as in make.py"""
+    v, u, c, w, t = q
+    cloth = np.isin(w[t[:, 0], 0].astype(int) % 64, SOFT) & ~food & ~small
+    for fair, share, most in ((.006, .008, .003), (.009, .010, .0035), (.012, .012, .004), (.016, .014, .005), (.022, .016, .006), (.030, .020, .007), (.032, .021, .0072), (.035, .022, .0075), (.040, .025, .008)):
+        a = soft(v, u, c, w, t[cloth], share, most)
+        V, U, C, Q, T = make.thin(v, u, c, w, t[~cloth], OFF, small[~cloth], food[~cloth], fair)
+        n = len(T) + len(a)
+        print('         %6d with %.1f %%' % (n, fair * 100))
+        if n <= MOST:
+            break
+    a, v, u, c, w = make.used(a, v, u, c, w)
+    return (np.concatenate([V, v]), np.concatenate([U, u]), np.concatenate([C, c]), np.concatenate([Q, w]), np.concatenate([T, a + len(V)])), fair
+
+
+def gathered(v, t, goal):
+    """cloth, straw and leaves with about `goal` triangles, each piece for itself: its corners are gathered into small cells"""
+    import meshoptimizer as mo
+    from thin import pieces
+    if not len(t):
+        return t
+    of = pieces(v, t)
+    many = np.bincount(of).astype(float)
+    p = v[t]
+    skin = np.bincount(of, np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1) / 2)      # what is big gets more
+    share = np.sqrt(skin)
+    want = np.minimum(np.maximum(share / share.sum() * goal, 12), many)
+    out = [t[:0]]
+    for k in range(len(many)):
+        q = t[of == k]
+        to = np.zeros(q.size, np.uint32)
+        use, back = np.unique(q, return_inverse=True)
+        n = mo.simplify_sloppy(to, back.reshape(-1).astype(np.uint32), np.ascontiguousarray(v[use], np.float32), target_index_count=int(want[k]) * 3, target_error=.30)
+        out.append(use[to[:n]].reshape(-1, 3))
+    return np.concatenate(out)
+
+
+def plainer(v, u, c, w, t, goal):
+    """for weak phones, and for the home one only looks into: whole things keep their outline, laces, stalks and crumbs go first. What make.rougher leaves is still too much, there are so many small things"""
+    from thin import pieces, thickness
+    a = np.concatenate([c, w[:, 1:]], 1) * .2
+    cloth = np.isin(w[t[:, 0], 0].astype(int) % 64, SOFT)       # folds and weaves don't let go of a corner
+    long = make.lengths(v, t)
+    cells = gathered(v, t[cloth & (long > .10)], int(goal * .30))
+    t = t[~cloth]
+    of = pieces(v, t)
+    long, thick = make.lengths(v, t, of), thickness(v, t, of)
+    for crumb, share in ((.04, .02), (.05, .03), (.06, .04), (.07, .05), (.08, .06), (.10, .08), (.12, .10), (.14, .12), (.17, .14)):
+        out = [t[:0]]
+        may = np.clip(np.minimum(long * share, thick * (.25 + share)), .002, .05)      # a leg stays a leg, with three sides if it must
+        step = np.ceil(np.log(may / .002) / np.log(1.5) - 1e-6)
+        for k in np.unique(step):
+            on = (step == k) & (long > crumb)
+            if on.any():
+                out.append(np.asarray(make.thinner(v, u * .1, a * .3, t[on], float(may[on].max()), crumbs=False)).reshape(-1, 3))
+        q = np.concatenate([*out, cells])
+        if len(q) <= goal:
+            break
+    print('         %6d plainer: nothing under %.0f cm, off by %.1f %%' % (len(q), crumb * 100, share * 100))
+    q, v, u, c, w = make.used(q, v, u, c, w)
+    return v, u, c, w, q
 
 
 def seen(p, solid, seed=2):
@@ -97,27 +169,35 @@ def main(quick):
     rays, bounces = (24, 1) if quick else (128, 3)
     l = light.shine(p, u, t, bl, s, b.lamps, b.doors, rays, bounces, more=shade)
     l[t[:, 0] == HORN] = (.16, 0, 0)
-    pane = (t[:, 0] == HORN) & (np.linalg.norm(p.max(1) - p.min(1), axis=1) > .20)
-    l[pane] = (0, .13, 0)                                      # the day stands in the windows
+    l = lights.glow(b, p, t, l)
+    l = wax.glow(p, t, l, {'flame_%d' % k: (q[0], 0.) for k, q in enumerate(b.burn) if q[2] == 'candle'})
     m = p.mean(1)
-    l[((m[:, 2] > D + .01) | (abs(m[:, 0]) > W + .01)) & (m[:, 1] > .5) & ~pane] *= (1, .22, 1)      # so near to it the niche would be white, at night too
-    e = b.marks['embers'][0]
-    k = (t[:, 0] == COAL) & (np.linalg.norm(p.mean(1) - e, axis=1) < .50) & (p.mean(1)[:, 1] < e[1] + .14)
+    l[((m[:, 2] > D + .01) | (abs(m[:, 0]) > W + .01)) & (m[:, 1] > .5)] *= (1, .22, 1)      # so near to it the niche would be white, at night too
     r = np.random.default_rng(5)
-    l[k, :, 2] += .25 + 1.1 * np.clip(1 - np.hypot(p[k][..., 0] - e[0], p[k][..., 2] - e[2]) / .42, 0, 1) * r.uniform(.4, 1.3, (k.sum(), 1))
+    for q in 'lr':
+        e = b.marks['embers_' + q][0]
+        k = (t[:, 0] == COAL) & (np.linalg.norm(m - e, axis=1) < .46) & (m[:, 1] < e[1] + .14) & (abs(m[:, 0]) > two.BACK + .01)
+        l[k, :, 2] += .9 + 3.4 * np.clip(1 - np.hypot(p[k][..., 0] - e[0], p[k][..., 2] - e[2]) / .46, 0, 1) * r.uniform(.15, 1.3, (k.sum(), 1))
     full, vis = len(p), seen(p, b.solid)
     left = 0
     for name, half in (('Left', p.mean(1)[:, 0] < 0), ('Right', p.mean(1)[:, 0] >= 0)):
         k = vis & half
         v, uv, c, w, tri = corners(p[k], u[k], bl[k], t[k], s[k], l[k])
-        v, uv, c, w, tri = thin(v, uv, c, w, tri, OFF, t[k][:, 0] == ROPE)
-        glb.add(name, v, np.zeros_like(v) + [0, 1, 0], uv, tri, glb.material('room'), colours=c, uv2=w)
+        small = (t[k][:, 0] == ROPE) | np.isin(s[k], list(set(getattr(b, 'fine', None) or ()) | set(getattr(Bag, 'fine', ()) or ())))
+        if os.environ.get('KEEP'):                                # for finding out what weighs how much
+            np.savez(os.path.join(os.environ['KEEP'], name), v=v, uv=uv, c=c, w=w, tri=tri, small=small, food=np.isin(t[k][:, 0], make.FOOD))
+        (v, uv, c, w, tri), fair = home((v, uv, c, w, tri), small, np.isin(t[k][:, 0], make.FOOD))
+        v, uv, c, w, tri, n = make.gloss.bends(v, uv, c, w, tri)
+        make.add(glb, name, v, uv, c, w, tri, 1e9, n)
+        q = plainer(v, uv, c, w, tri, 21000)
+        glb.add(name + '_Weak', q[0], np.zeros_like(q[0]) + [0, 1, 0], q[1], q[4], glb.material('room'), colours=q[2], uv2=q[3])
+        print('%-8s %6d for a weak phone' % (name, len(q[4])))
         left += len(tri)
-        print('%-8s %6d left' % (name, len(tri)))
+        print('%-8s %6d left, off by at most %.1f %% of a length' % (name, len(tri), fair * 100))
     for P, U, T, B, S, at, name, off in pieces:
         L = light.shine(P @ at[:3, :3].T + at[:3, 3], U, T, B, S, b.lamps, b.doors, 48 if quick else 96, 1 if quick else 2, more=p)
-        V, UV, C, Q, TR = thin(*corners(P, U, B, T, S, L), off, T[:, 0] == ROPE)
-        glb.add(name, V, np.zeros_like(V) + [0, 1, 0], UV, TR, glb.material('room'), colours=C, uv2=Q)
+        V, UV, C, Q, TR = make.thin(*corners(P, U, B, T, S, L), off, T[:, 0] == ROPE, None, .008)
+        make.add(glb, name, V, UV, C, Q, TR, 1500)
         left += len(TR)
         print('%-8s %6d left' % (name, len(TR)))
     os.makedirs(OUT, exist_ok=True)

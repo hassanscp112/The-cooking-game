@@ -45,7 +45,7 @@ func set_up(mesh: Mesh, paint: Material) -> void:
 	layers = 2
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	custom_aabb = AABB(Vector3(-9, -1, -5), Vector3(20, 5, 16))
-	visibility_range_end = 45.0
+	visibility_range_end = 26.0 if Village.weak else 45.0
 	for i in COATS.size():
 		multimesh.set_instance_color(i, COATS[i])
 		var bar: Array = [[-0.55, 0.0, 0.52], [-0.32, 0.36], [-0.5, 0.15]][0 if i < 3 else 1 if i < 5 else 2]
