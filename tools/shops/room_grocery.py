@@ -321,8 +321,8 @@ def counter(b, r):
     b.mark('bell', (cx - .14, .95, zc + .67), -90)          # beside the bowl for whoever buys, before the slate
     b.mark('work', (cx + .12, .95, zc - .66), -90)
     b.mark('tool', (cx + .14, .95, zc - .92), -90)
-    # its other end: a pot of dried flowers
-    crocks.crock(b, (cx - .02, .95, z1 - .22), .080, .19, 'straw', heap=.012, look='milk', seed=2)
+    # its other end: a pot of dried flowers. Green: red with a white rim it was a glass of beer from the door
+    crocks.crock(b, (cx - .02, .95, z1 - .22), .080, .19, 'straw', heap=.012, look='green', seed=2)
     for i in range(9):
         a = i * 2.4
         p = v3(cx - .02, 1.12, z1 - .22) + v3(math.cos(a), 0, math.sin(a)) * .02
