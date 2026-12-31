@@ -753,10 +753,9 @@ var _told_why := -9.0
 ## the driver pulls at the reins, but something is not done yet
 func _says_why() -> void:
 	var now := Time.get_ticks_msec() * 0.001
-	var main := kitchen.get_parent()
-	if now - _told_why > 5.0 and "hud" in main:
+	if now - _told_why > 5.0:
 		_told_why = now
-		main.hud.toast(holds_us() + ".", 3.0)
+		kitchen.say(holds_us() + ".", 3.0)
 
 
 func driver() -> int:

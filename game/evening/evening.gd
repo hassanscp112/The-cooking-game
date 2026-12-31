@@ -732,6 +732,8 @@ func begin() -> void:
 	var journey := kitchen.get_node_or_null("Journey") as Journey
 	if journey and (c.get("parts", {}).has("Journey") if c else Saved.journey) and not same:
 		journey.sets_out(c.get("parts", {}).get("Journey", {}))
+	if journey:
+		journey.first_look()
 	coins = c.get("coins", 0) + (0 if purse.heaps else c.get("lying", 0)) + (0 if same else gifts.back)
 	var market := kitchen.get_node_or_null("Market") as Market
 	if market:                                               # those in the bowl of a shop count as the cooks', and here they lie in it again

@@ -9,6 +9,7 @@ extends Node3D
 ## - Your own hands never wait for the network.
 
 signal cooks_changed
+signal says(what: String, secs: float)                            # a line for whoever plays here, see `say`
 signal stirred(vessel: Item, ladle: Item, turn: float)          # every physics step while a ladle moves in a vessel; turn: radians a second
 signal left(thing: Item, from: Item, into: Item)                # fell over the lip of `from`, over `into` (may be null)
 
@@ -32,6 +33,13 @@ var _still := {}                                     # things whose resting plac
 
 
 var my_id := 1
+
+
+var looks := false               # whoever plays here sees through the cook's eyes: not in the menu, on the way up from there or behind the cover
+
+## A short line at the top for the cook on this device
+func say(what: String, secs := 6.0) -> void:
+	says.emit(what, secs)
 
 
 func me() -> int:

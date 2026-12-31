@@ -38,6 +38,7 @@ func _ready() -> void:
 	kitchen.name = "Kitchen"
 	kitchen.view = view
 	world.add_child(kitchen)
+	kitchen.says.connect(func(what: String, secs: float) -> void: hud.toast(what, secs))
 	Net.kitchen = kitchen
 	if VillageLand.there():
 		Villagers.move_in(VillageLand.info(), kitchen)
@@ -246,6 +247,7 @@ func to_front() -> void:
 	warm.idle = false
 	hud.board.let_go()
 	mouse.flat = null
+	kitchen.looks = false
 	touch.flat = null
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	title_cam.make_current()
@@ -330,6 +332,10 @@ func _sit_down() -> void:
 	cooking = true
 	warm.idle = true
 	hud.board.put_away()
+	kitchen.looks = false
+	var journey := kitchen.get_node_or_null("Journey") as Journey
+	if journey:
+		journey.first_look()
 	var quick := warm.waiting() > 0                           # quicker than the paints
 	if quick:
 		await _paints_first()
@@ -355,6 +361,7 @@ func _arrive() -> void:
 	kitchen.my_cook().camera.make_current()
 	view.use_camera(kitchen.my_cook().camera)
 	mouse.flat = kitchen.flat
+	kitchen.looks = true
 	touch.flat = kitchen.flat
 	hud.cooking(true)
 	_company()

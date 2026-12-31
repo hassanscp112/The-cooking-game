@@ -510,8 +510,7 @@ func _takes_the_coins(dt: float) -> void:
 
 
 func say(what: String) -> void:
-	if "hud" in kitchen.get_parent():
-		kitchen.get_parent().hud.toast(what, 6.0)
+	kitchen.say(what)
 
 
 # ------------------------------------------------------------ the horse
