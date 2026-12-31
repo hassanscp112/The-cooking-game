@@ -143,6 +143,62 @@ func film_pack() -> void:
 	roll(false)
 
 
+## all in one: pack, harness, up onto the bench, out by the gate
+func film_start() -> void:
+	c.place = Vector2(1.6, -3.0)
+	await see(leg_(), 0.8)
+	roll(true)
+	await secs(0.6)
+	await hold(leg_(), func() -> bool: return t.loaded())
+	while not t.ready_for_it():
+		await get_tree().process_frame
+	await hold((t.cart.get_node("Shafts") as Node3D).global_transform * Vector3(1.6, 0, 0.36 * signf(from_cart(c.head).z)), func() -> bool: return t.hitched and t.reins)
+	await secs(0.2)
+	await see(t.seat_at(0).origin)
+	await go_to(2.62, 1.45, t.seat_at(0).origin)
+	await click(t.seat_at(0).origin)
+	await secs(1.2)
+	var out := [Vector2(8.6, 3.0), Vector2(8.4, 7.0), Vector2(8.2, 11.0)]
+	for p: Array in Clearing.camp().road:
+		if p[0] > 8.5 and p[0] < 18.0 and (out[-1] as Vector2).distance_to(Vector2(p[0], p[1])) > 3.0:
+			out.append(Vector2(p[0], p[1]))
+	await follow(out, false, 2.0)
+	var g: Vector2 = VillageLand._gate
+	print("GATE ", what(), " in %.1f s" % await follow([g - VillageLand._out * 4.0, g, g + VillageLand._out * 5.0], false))
+	roll(false)
+
+
+## off the road and over the land at a gallop, a stop where one likes, and the camp stands there
+func film_free() -> void:
+	await at_place(Vector2(66.0, 55.4), Vector2(1.0, 0.05))
+	await secs(0.6)
+	roll(true)
+	await secs(0.3)
+	print("FREE %.1f s " % await follow([Vector2(74, 54), Vector2(79, 49), Vector2(79, 42)], false), what())
+	print("FREE %.1f s " % await follow([Vector2(76, 34), Vector2(77, 25), Vector2(83, 19), Vector2(91, 22), Vector2(92, 30)], true, 4.0), what())
+	await keys(0, 0, 0.6)
+	await keys(0, 1, 0.9)
+	await keys(0, 0, 0.8)
+	f.hop = true
+	await frames(2)
+	f.hop = false
+	await secs(1.0)
+	await sets_up_()
+	await secs(0.5)
+	roll(false)
+
+
+## over the bridge and up the street
+func film_street() -> void:
+	await at_place(Vector2(86.0, 51.8), Vector2(0.9, -0.42))
+	await secs(0.6)
+	roll(true)
+	await secs(0.2)
+	print("STREET %.1f s " % await follow(lane(24.0, 150.0).filter(func(p: Vector2) -> bool: return p.x > 92.0 and p.x < 142.0), false), what())
+	await keys(0, 0, 1.4)
+	roll(false)
+
+
 ## the same from beside it
 func film_pack_side() -> void:
 	c.place = Vector2(1.6, -3.0)
