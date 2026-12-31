@@ -45,18 +45,28 @@ def _faces(b, q, u, tile, to, smooth=0):
     b.quads(q, u, tile, smooth)
 
 
-def _lathe(b, prof, n, at, tile, wob=.004, turn=0., smooth=True, axis=None, shape=None):
-    """like Bag.lathe, but the picture runs round to the far side and back, so there is no seam"""
+def round_(b, prof, n, at, tile, wob=.004, turn=0., smooth=True, axis=None, shape=None):
+    """like Bag.lathe, but one skin from the first ring to the last: the picture runs round to the far side and back and on over every rim. So there is no seam to see, and
+    a baked room needs half as many corners for it"""
     n += n % 2
-    i = len(b.p)
-    b.lathe(prof, n, at, tile, wob, turn, smooth=smooth, axis=axis, shape=shape)
-    q = np.asarray(prof, float)
-    round_ = np.flatnonzero(~(np.abs(np.diff(q[:, 1])) < np.abs(np.diff(q[:, 0])) * .3))
-    if len(b.p) - i == len(q) - 1 and len(round_):
-        lo, hi = min(b.u[i + j][..., 0].min() for j in round_), max(b.u[i + j][..., 0].max() for j in round_)
-        for j in round_:
-            x = b.u[i + j][..., 0] - lo
-            b.u[i + j][..., 0] = lo + np.minimum(x, hi - lo - x)
+    prof = np.asarray(prof, float)
+    an = np.linspace(0, TAU, n + 1) + turn
+    f = 1 + (b.r.random(n + 1) - .5) * 2 * wob
+    f[-1] = f[0]
+    A, R = np.meshgrid(an, prof[:, 0])
+    H = np.repeat(prof[:, 1:], n + 1, 1)
+    W = R * f[None] * (1 if shape is None else shape(A, H))
+    P = np.stack([np.cos(A) * W, H, -np.sin(A) * W], -1)
+    if axis is not None:
+        y = unit(axis)
+        x = unit(np.cross(y, [0, 0, 1] if abs(y[2]) < .8 else [1, 0, 0]))
+        P = P @ np.stack([x, y, np.cross(x, y)])
+    L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(prof, axis=0), axis=1))])
+    a = np.minimum(an - turn, TAU - (an - turn)) * prof[:, 0].max() * .9
+    b.grid(P + np.asarray(at, float), np.stack(np.meshgrid(a, -L), -1) + b.r.random(2), tile, b.group() if smooth else 0)
+
+
+_lathe = round_
 
 
 def flame(b, at, s=1., wick=True):
@@ -159,6 +169,8 @@ def pierced(b, r, bands, m, tile, thick=.006, inner=None, turn=0.):
     Y = np.select([side == 0, side == 1, side == 2], [-1 + 0 * f, f, 1 + 0 * f], -f)
     t = np.arctan2(Y, X)
     g, h = b.group(), b.group()
+    R0 = max(float(r(e)) for q in bands for e in q[:2])
+    round_u = lambda A: np.abs((A - turn) % TAU - math.pi) * R0
     for y0, y1, hole, shift in bands:
         if hole is None:
             n = 4 * m
@@ -168,14 +180,14 @@ def pierced(b, r, bands, m, tile, thick=.006, inner=None, turn=0.):
             for d, gr, s, ti in ((0., g, 1, tile), (thick, h, -1, inner)):
                 if hole is None:
                     Q = P(A, H, d)
-                    U = np.stack([np.abs((A - turn) % TAU - math.pi) * r((y0 + y1) / 2), -H], -1)
+                    U = np.stack([round_u(A), -H], -1)
                 else:
                     c = turn + (2 * j + 1 + 2 * shift) * half
                     hx, hy = hole(t)
                     A = np.stack([c + X * half, c + hx * half])
                     H = np.stack([(y0 + y1) / 2 + Y * (y1 - y0) / 2, (y0 + y1) / 2 + hy * (y1 - y0) / 2])
                     Q = P(A, H, d)
-                    U = np.stack([A * r((y0 + y1) / 2), -H], -1)
+                    U = np.stack([round_u(A), -H], -1)
                 q = np.stack([Q[:-1, :-1], Q[:-1, 1:], Q[1:, 1:], Q[1:, :-1]], 2).reshape(-1, 4, 3)
                 u = np.stack([U[:-1, :-1], U[:-1, 1:], U[1:, 1:], U[1:, :-1]], 2).reshape(-1, 4, 2)
                 _faces(b, q, u, ti, q.mean(1) * [s, 0, s], gr)

@@ -17,6 +17,7 @@ sys.path.append(os.path.join(HERE, '..', 'art', 'village'))
 import keeper_form as form
 from hand import SOFT, TAU, UP, Bag, place, step, unit, v3
 from keeper_form import BU, D, F, JET, M, OPEN, W, WU
+from household import lights
 from light import Door, Lamp
 from parts import stones, wall
 from tiles import NAMES
@@ -36,18 +37,10 @@ class Round(Bag):
     def lathe(self, prof, n, *a, **k):
         w = max(q[0] for q in prof)
         n = max(n, 16 if w > .07 else 12 if w > .03 else 8)
-        n += n % 2
-        i = len(self.p)
-        P = super().lathe(prof, n, *a, **k)
-        q = np.asarray(prof, float)
-        flat = np.abs(np.diff(q[:, 1])) < np.abs(np.diff(q[:, 0])) * .3
-        if len(self.p) - i == len(flat) and k.get('arc', TAU) == TAU:      # the picture runs round to the far side and back, so it meets itself without a seam
-            lo = min([self.u[i + j][..., 0].min() for j in np.flatnonzero(~flat)], default=0)
-            hi = max([self.u[i + j][..., 0].max() for j in np.flatnonzero(~flat)], default=0)
-            for j in np.flatnonzero(~flat):
-                x = self.u[i + j][..., 0] - lo
-                self.u[i + j][..., 0] = lo + np.minimum(x, hi - lo - x)
-        return P
+        if w < .16 and not (set(k) - {'wob', 'turn', 'axis', 'smooth'}) and len(a) < 5 and k.get('smooth', True):
+            at, tile, wob, turn = [x if i >= len(a) else a[i] for i, x in enumerate(((0, 0, 0), 'clay', k.get('wob', .02), k.get('turn')))]
+            return lights.round_(self, prof, n, at, tile, wob, self.r.random() * TAU if turn is None else turn, axis=k.get('axis'))
+        return super().lathe(prof, n, *a, **k)
 
     def tube(self, path, rad, n=5, *a, **k):
         w = float(np.max(rad))
@@ -63,7 +56,7 @@ class Round(Bag):
 class Home(Round):
     def __init__(self):
         super().__init__(31)
-        self.lamps, self.doors, self.big, self.lit, self.hooks = [], [], [], [], []
+        self.lamps, self.doors, self.big, self.burn, self.hooks = [], [], [], [], []
 
     def house(self, fn, *a):
         """what the house itself is made of, not the things in it: big faces that may be simplified more"""
@@ -73,40 +66,12 @@ class Home(Round):
 
 
 # ------------------------------------------------------------ lanterns
-def straw_hat(b, at, r, h, flop=(.0, .0), n=12, tile='straw', thick=.012):
-    """the little hood a lantern wears: its brim ragged, its tip flopped over"""
-    at = np.asarray(at, float)
-    t = b.r.random() * TAU
-    an = np.linspace(0, TAU, n + 1) + t
-    rag = 1 + (b.r.random(n + 1) - .5) * .16
-    rag[-1] = rag[0]
-    rows = [(.80, .06, 0), (1.0, -.05, 0), (.98, .06, 0), (.62, .42, .05), (.26, .80, .35), (.07, 1.0, 1.)]
-    P = np.array([[at + v3(math.cos(a) * r * f * (q if i < 4 else 1) + flop[0] * k, h * y - (.10 * h * (q - 1) / .08 if i == 1 else 0), -math.sin(a) * r * f * (q if i < 4 else 1) + flop[1] * k) for a, q in zip(an, rag)] for i, (f, y, k) in enumerate(rows)])
-    U = np.stack([np.repeat(((an - t) / TAU * max(.5, round(r * TAU * 4) / 4))[None], 6, 0), np.repeat(-np.array([.1, 0, .05, .45, .85, 1.1])[:, None] * h * 1.3, n + 1, 1)], -1) + b.r.random(2)
-    b.grid(P, U, tile, b.group())
-
-
-def light(b, at, size=1., rope=None, lit=0., tile='iron', hat=True, kind=0):
-    """a lantern: horn between two plates and three thin uprights, under a hood of straw. at: the flame. rope: up to where it hangs. kind: slim, round or squat"""
-    at, s = np.asarray(at, float), size
-    w, h = ((.060, .085), (.078, .070), (.092, .055))[kind]
-    w, h = w * s, h * s
-    b.lathe([(w * .72, -h), (w, -h * .10), (w * .66, h)], 7, at, 'horn' if lit or b.r.random() < .5 else 'linen', 0, .3)
-    b.lathe([(.001, -h - .030 * s), (w * .9, -h - .026 * s), (w * 1.12, -h - .004 * s), (.7 * w, -h + .004)], 7, at, tile, 0, .3)
-    for k in range(3):
-        a = .3 + TAU * (k + .5) / 3
-        o = v3(math.cos(a), 0, -math.sin(a)) * w * 1.10
-        b.tube([at + o - UP * h * 1.05, at + o + UP * h * 1.1], .0055 * s, 3, tile, caps=False)
-    f = b.r.uniform(0, TAU)
-    if hat:
-        straw_hat(b, at + UP * h * 1.02, w * 1.75, .150 * s, (.045 * s * math.cos(f), .045 * s * math.sin(f)))
-    top = at + UP * (h * 1.02 + (.13 if hat else .03) * s)
-    if rope is not None:
-        b.tube([top, v3(top[0], rope, top[2])], .006, 3, 'rope', caps=False)
-        b.hooks.append((top[0], top[2], w * 2.1 + .05 * s, at[1] - h - .04 * s, rope))
-    if lit:
-        b.lit.append(at)
-        b.lamps.append(Lamp(at, lit))
+def hung(b, x, z, high, kind, size, seed, lit=0., drop=0., by=None, hook=True):
+    """a lantern on a hook in the beam (high: its underside), and what the game needs to let it sway"""
+    top = lights.beam_hook(b, (x, high, z)) if hook else v3(x, high, z)
+    at = lights.hang(b, top, kind, size, seed, lit, drop, by=by)
+    b.hooks.append((x, z, .22 * size + .02, at[1] - .26 * size, high - .004))
+    return at
 
 
 # ------------------------------------------------------------ the ground floor
@@ -161,7 +126,7 @@ def hearth(b):
         elif what == 1:
             b.bowl(p, .10, .06, 'copper', 11), b.heap(p + UP * .035, .08, .08, .02, 'linen', 5, 9, 2, .012)
         elif what == 2:
-            light(b, p + UP * .118, 1.05, None, .55, kind=1)
+            lights.stand(b, p, 'clay', .82, 31, .22)
         elif what == 3:
             for j in range(4):
                 b.tube([p + v3(.02 * (j % 2), .02 + .036 * (j // 2), -.10 + .01 * j), p + v3(.02 * (j % 2), .02 + .036 * (j // 2), .10 + .01 * j)], .018, 6, 'linen')
@@ -258,14 +223,8 @@ def bench(b):
     b.jar((.12, .22, z), .13, .32, 'clay', 11, lid='linen', ears=2), b.jar((.44, .22, z + .04), .11, .26, 'clay', 11, lid='wood'), b.jar((.76, .22, z - .04), .12, .36, 'glaze', 11, lid='wood')
     # above: the patient
     p = v3(-.12, y + .035, z + .06)
-    c = p + v3(-.02, .07, 0)
-    b.lathe([(.001, 0), (.12, .004), (.13, .03), (.10, .04), (.001, .042)], 9, p + v3(-.28, 0, -.02), 'iron', .01)
-    for k in range(3):
-        a = TAU * k / 3 + .4
-        q = p + v3(-.28, .03, -.02) + v3(math.cos(a), 0, math.sin(a)) * .11
-        b.tube([q, q + v3(.01 * k, .24, .0)], .008, 4, 'iron')
-    b.lathe([(.001, .0), (.05, .004), (.055, .03), (.03, .05), (.012, .055), (.012, .09)], 8, p + v3(-.28, .045, -.02), 'copper', .01)
-    straw_hat(b, p + v3(.10, .02, .12), .17, .20, (.05, .04), 16)
+    lights.stand(b, p + v3(-.28, 0, -.02), 'cage', 1.05, 12, 0, 1.2, bare=True)
+    lights.straw_hood(b, p + v3(.10, .012, .10), .155, .17, 5)
     for k, (dx, dz, w) in enumerate(((.34, -.05, .16), (.42, .04, .14), (.36, .11, .12))):     # panes of horn, thin and bent
         q = p + v3(dx, .004 + .006 * k, dz)
         t = .5 * k
@@ -282,7 +241,7 @@ def bench(b):
     b.jar(p + v3(-1.10, 0, -.06), .07, .20, 'copper', 10, neck=.4, mouth=.35, ears=1, turn=1.2)
     b.lathe([(.05, 0), (.055, .02), (.02, .03), (.018, .12), (.05, .13), (.045, .14), (.001, .14)], 8, p + v3(-.94, 0, .16), 'iron', .01)
     b.lathe([(.022, 0), (.020, .10), (.001, .105)], 7, p + v3(-.94, .14, .16), 'linen', .06)
-    light(b, p + v3(1.12, .155, -.05), 1.25, None, .75, kind=0)
+    lights.stand(b, p + v3(1.10, 0, -.05), 'horn', 1.1, 8, .50, metal='copper')
     b.mark('work', p + v3(-.1, 0, .1), 180)
     # a stool with three legs before it, pushed back a little
     s = v3(-.30, 0, z + .80)
@@ -293,8 +252,12 @@ def bench(b):
         b.tube([s + o * .10 + UP * .43, s + o * .19], [.020, .016], 5, 'wood', caps=False)
     b.drum((s[0], .24, s[2]), .17, .24)
     b.mark('keeper', (-.30, 0, z + .80), 180)
-    # tools on the wall to both sides of the window, each on its own nail
-    zz = -D + .03
+    for x0_, x1_ in ((-1.72, -.86), (.66, 1.30)):                    # boards on the wall to both sides of the window, tools on them, each on its own nail
+        n_ = round((x1_ - x0_) / .17)
+        for k in range(n_):
+            x = x0_ + (x1_ - x0_) * (k + .5) / n_
+            b.plank((x, 1.22 + .012 * (k * 5 % 3), -D + .022), (x, 2.02 - .015 * (k * 3 % 4), -D + .022), (x1_ - x0_) / n_ - .005, .030, (0, 0, 1), ('warm', 'dark', 'wood')[k * 2 % 3], 2, .005, 0, .03)
+    zz = -D + .055
     for k, (x, y0, l, t, bl) in enumerate(((-1.52, 1.72, .30, 'warm', 'iron'), (-1.30, 1.80, .24, 'wood', 'copper'), (-1.08, 1.70, .34, 'warm', 'iron'), (.86, 1.78, .28, 'wood', 'iron'), (1.08, 1.70, .36, 'warm', 'copper'))):
         q = v3(x, y0, zz + .02)
         b.tube([q + v3(0, .02, -.03), q + v3(0, .03, .03)], .008, 4, 'iron')
@@ -382,22 +345,19 @@ def workshop(b):
     b.house(ceiling), hearth(b), bench(b), stairs(b), pebbles(b)
     # ---- the lanterns under the beams: where one walks they hang high, over bench and window lower
     k = 0
-    lit = {(1, 2): .55, (4, 4): .95, (6, 1): .85, (7, 5): .5}
-    for i, z in enumerate(b.beams):
-        end = WELL['x'][0] - .16 if WELL['z'][0] - .1 < z < WELL['z'][1] + .1 else W - .25
-        xs = np.arange(-W + .30 + .24 * (i % 2), end, .50)
-        for j, x in enumerate(xs):
-            if r.random() < .16 and (i, j) not in lit:
-                continue
-            if x < -W + .75 and abs(z - hz) < .8:                # not into the chimney
-                continue
-            if z > 1.9 and x > 1.3 or (z > 1.0 and x > SX0 - .2):   # over the foot of the stairs
-                continue
-            s = r.uniform(.85, 1.25)
-            low = z < -2.0 and x < 1.2
-            y = CEIL - .17 - .19 * s - (r.uniform(.18, .42) if low else r.uniform(.0, .10))
-            light(b, (x + r.uniform(-.04, .04), y, z + r.uniform(-.02, .02)), s, CEIL - .12, lit.get((i, j), 0.), ('iron', 'copper', 'iron', 'rust')[k % 4], kind=int(r.integers(3)))
-            k += 1
+    high = CEIL - .168                                           # the underside of the beams
+    # x, beam, kind, size, how strong it burns, how much chain. Over the bench they hang low, where one walks high
+    for x, i, kind, size, lit, drop in (
+            (-2.05, 0, 'cage', .95, 0, .16), (-1.50, 0, 'horn', 1.0, 0, .05), (-1.02, 0, 'copper', .92, 0, .20), (.86, 0, 'clay', .90, 0, .10), (1.36, 0, 'brim', .95, 0, .20),
+            (-1.78, 1, 'brim', .95, .22, .10), (-1.18, 1, 'clay', .92, 0, .03), (-.52, 1, 'horn', 1.05, 0, 0), (.10, 1, 'cage', .92, 0, 0), (.72, 1, 'copper', .95, 0, .06), (1.30, 1, 'horn', .90, 0, .10),
+            (-1.30, 2, 'cage', .90, 0, 0), (-.66, 2, 'copper', .85, 0, 0), (.02, 2, 'box', .84, 0, 0), (.80, 2, 'brim', .90, 0, 0),
+            (-.98, 3, 'horn', .95, 0, 0), (.42, 3, 'clay', .85, 0, 0), (1.06, 3, 'cage', .90, 0, 0),
+            (-1.42, 4, 'clay', .84, 0, 0), (-.30, 4, 'brim', .90, 0, 0), (.62, 4, 'horn', 1.0, .62, 0),
+            (-1.96, 5, 'box', .84, 0, 0), (-.86, 5, 'cage', .92, 0, 0), (.16, 5, 'copper', .88, 0, 0), (1.04, 5, 'clay', .86, 0, 0),
+            (-2.10, 6, 'horn', .96, .55, 0), (-1.40, 6, 'copper', .85, 0, 0), (-.46, 6, 'box', .82, 0, 0), (.72, 6, 'cage', .90, .16, 0),
+            (-2.22, 7, 'brim', .92, 0, 0), (.34, 7, 'horn', .92, 0, 0), (1.02, 7, 'copper', .85, 0, 0)):
+        hung(b, x, b.beams[i], high, kind, size, 100 + 7 * k, lit, drop)
+        k += 1
     b.hung = k
     # ---- a rug before the hearth, a chair of bent branches with a fleece on it, a basket of wool beside it
     rug(b, (-.62, .012, .38), .78, .56, .12)
@@ -684,7 +644,7 @@ def rail(b):
         b.stop((m_[0], F + H / 2, m_[2]), (max(half[0], .05), H / 2, max(half[2], .05)))
     for p in (v3(x, F, z0 - .02), v3(x, F, z1)):                  # a thick post at the free end and one in the corner, both under the rail
         b.plank(p, p + UP * (H - .02), .105, .105, (0, 0, 1), 'dark', 2, .016, 0, .05)
-    light(b, v3(x, F + H + .155, z1), 1.25, None, .6, kind=1)
+    lights.stand(b, v3(x, F + H + .028, z1), 'horn', 1.05, 41, .6)
 
 
 def bed(b):
@@ -738,10 +698,11 @@ def bed(b):
     b.grid(P, np.stack(np.meshgrid(np.arange(k + 1) * .15, [0, .1]), -1), 'wool', b.group())
     for dx, dz, t, f in ((-.26, -.60, .25, 'linen'), (.22, -.62, -.2, 'sack')):
         pillow(b, q + v3(dx, .262, dz), (.23, .155), .085, f, t, 9, -.10)
-    b.lit.append(c + UP * 1.3)
     f = p(A[4], 1.70, .52)
-    light(b, c + v3(-.10, y1 - .16, -.18), 1.15, F + y1 + .75, 1.1, 'copper', kind=1)
+    at = lights.hang(b, c + v3(-.10, y1 + .72, -.18), 'copper', 1.15, 43, 1.1, .50)
     b.lamps[-1].r = .10
+    b.lamps.append(Lamp(at - UP * .30, .5, .10))                  # thin copper lets it through below
+    b.lamps[-2].power = .6
     for t in np.linspace(0, TAU, 7)[:-1]:                         # to stand on when one climbs in
         pass
     s0 = p((A[0] + A[1]) / 2 - .0, 0, 1.33)
@@ -788,9 +749,9 @@ def seat(b):
     b.tube(b.bend([s + v3(.036, .06, 0), s + v3(.066, .045, 0), s + v3(.038, .015, 0)], 3), .006, 4, 'clay')
     b.mark('seat', (0, y + .10, z), 0)
     b.basket((-1.88, F, ZF - .30), .24, .30, 13, flare=1.12, handle=None), b.drum((-1.88, F + .15, ZF - .30), .24, .15)
-    for k in range(9):                                            # finished little hoods, waiting for their lanterns
+    for k in range(6):                                            # finished little hoods, waiting for their lanterns
         a = k * 2.4
-        straw_hat(b, v3(-1.88 + math.cos(a) * .09, F + .22 + .035 * k * .6, ZF - .30 + math.sin(a) * .09), .12, .14, (.03, .02), 12)
+        lights.straw_hood(b, v3(-1.88 + math.cos(a) * .10, F + .21 + .034 * k, ZF - .30 + math.sin(a) * .10), .11, .12, 60 + k)
 
 
 def winch(b):
@@ -921,7 +882,7 @@ def chamber(b):
         q = v3(-XU + .14, y + .045 + .05 * (k > 2), .02 + .062 * (k % 3) + .03 * (k > 2))
         b.tube([q - v3(.10, 0, 0), q + v3(.12, 0, .01)], .027, 6, 'linen')
     b.jar((-XU + .13, y + .018, .325), .085, .19, 'clay', 10, lid='wood')
-    light(b, (-XU + .13, y + .115, .54), .95, None, .5, 'copper', kind=2), light(b, (-XU + .13, y + .125, .80), 1., kind=0)
+    lights.stand(b, (-XU + .13, y + .018, .55), 'clay', .82, 17, .5), lights.stand(b, (-XU + .14, y + .018, .79), 'cage', .80, 18, metal='copper')
     b.jar((-XU + .13, y + .018, 1.0), .06, .15, 'glaze', 9)
     # beneath it sheaves of straw for the hoods stand against the wall
     for k, z in enumerate((-.45, -.16, .16, .50, .82)):
@@ -934,12 +895,12 @@ def chamber(b):
     b.lathe([(.001, .66), (.40, .66), (.425, .68), (.42, .705), (.001, .70)], 14, c, 'warm', .02)
     b.lathe([(.16, 0), (.12, .06), (.055, .16), (.05, .50), (.11, .62), (.16, .66)], 9, c, 'dark', .02)
     b.bowl(c + v3(-.16, .70, .10), .10, .06, 'clay', 11), b.tube([c + v3(-.20, .72, .10), c + v3(-.05, .775, .16)], [.012, .007], 5, 'warm')
-    straw_hat(b, c + v3(.17, .735, -.06), .115, .15, (.03, .02), 16)          # a hood half bound, its cord and the needle
+    lights.straw_hood(b, c + v3(.17, .712, -.06), .12, .13, 71)          # a hood half bound, its cord and the needle
     q = c + v3(.10, .742, .18)
     b.lathe([(.001, -.036), (.028, -.024), (.038, 0), (.028, .024), (.001, .036)], 11, q, 'rope', .03)
     b.tube(b.bend([q + v3(.03, -.02, 0), q + v3(.09, -.032, -.03), q + v3(.13, -.033, -.09), q + v3(.10, -.02, -.15)], 4), .0045, 4, 'rope')
     b.tube([c + v3(-.02, .710, -.10), c + v3(-.13, .712, -.05)], [.0045, .002], 5, 'iron')
-    light(b, c + v3(.02, .80, -.31) + v3(0, .012, 0), .95, None, .7, 'copper', kind=1)
+    lights.stand(b, c + v3(.02, .704, -.27), 'brim', .92, 21, .7)
     b.drum((c[0], F + .35, c[2]), .40, .35)
     for a in (2.5, 5.3):
         q = c + v3(math.cos(a) * .72, 0, -math.sin(a) * .72)
@@ -971,15 +932,12 @@ def chamber(b):
     b.rope(a, e, .07, .009, 6)
     for k in range(6):
         t = (k + .6) / 6.2
-        straw_hat(b, a + (e - a) * t + UP * (-.28 * t * (1 - t) - .19) + v3(.04, 0, 0), .10 + .012 * (k * 3 % 4), .17, (.03, .02 * (-1) ** k), 14)
+        lights.straw_hood(b, a + (e - a) * t + UP * (-.28 * t * (1 - t) - .16) + v3(.04, 0, 0), .10 + .010 * (k * 3 % 4), .13 + .012 * (k % 3), 80 + k)
     # high up, where the smoke would go: lanterns that nobody has come back for, herbs, the longest braid of dried apple rings
-    for i in range(17):
-        x, z = r.uniform(-1.9, 1.95), r.uniform(-2.6, 3.0)
-        t = at(x, z)
-        if math.hypot(x + 1.5, z + 2.06) < 1.5 or t < 6.2 or abs(x + .9) < .35 and z > 1.7:
-            continue
-        y = r.uniform(max(5.45, t - 2.6), t - .5)
-        light(b, (x, y, z), r.uniform(.9, 1.5), t - .02, .8 if i == 5 else 0, ('iron', 'copper')[i % 2], kind=int(r.integers(3)))
+    for i, (x, z, y, kind, size, lit) in enumerate(((1.55, .55, 5.75, 'horn', 1.25, .8), (.95, -1.30, 6.05, 'copper', 1.2, 0), (-1.25, .95, 5.70, 'cage', 1.15, 0), (.30, 1.95, 6.20, 'brim', 1.2, 0),
+                                                     (1.20, 2.60, 5.75, 'clay', 1.15, 0), (-.45, -.55, 6.35, 'horn', 1.1, 0), (1.05, -.10, 6.45, 'cage', 1.1, 0), (.55, .75, 5.95, 'copper', 1.0, .6))):
+        t = at(x, z) - .03
+        hung(b, x, z, t, kind, size, 300 + 11 * i, lit, max(.1, t - y - .45 * size), 'chain' if kind == 'cage' else 'cord', False)
     for i, (x, z) in enumerate(((1.95, -2.02), (2.12, -1.62), (1.62, -2.42), (1.45, -2.02), (2.0, -1.2))):      # each on its cord from a rafter
         t = at(x, z) - .05
         y = min(t - .10, F + 2.35 + .1 * (i % 3))
@@ -1025,12 +983,8 @@ def main(quick):
     l = li.shine(p, u, t, bl, s, b.lamps, b.doors, 24 if quick else 96, 1 if quick else 3)
     m = p.mean(1)
     horn = t[:, 0] == NAMES.index('horn')
-    near = np.zeros(len(p), bool)
-    for q in b.lit:
-        near |= np.linalg.norm(m - q, axis=1) < .16
-    l[horn & ~near] *= .36
-    l[horn & near] = (.17, 0, 0)
-    c = b.lit[[i for i, q in enumerate(b.lit) if q[1] > F + 1.2 and q[2] < -2][0]]
+    l[horn] *= .36
+    l = lights.glow(b, p, t, l)
     pane = horn & (np.hypot(m[:, 0] + 1.52, m[:, 2] + 2.06) > .9) & (np.hypot(m[:, 0] + 1.52, m[:, 2] + 2.06) < 1.15) & (m[:, 1] > F + .3)
     l[pane, :, 0] = .050 + .035 * np.exp(-((p[pane][..., 1] - F - 1.75) / .55) ** 2)      # the bed glows through its panes
     e = b.marks['embers'][0]
@@ -1050,23 +1004,28 @@ def main(quick):
     pieces = dict(Low=see[0] & ~see[1], Both=see[0] & see[1], High=see[1] & ~see[0], Out=see[2])
     use = sum((np.bincount(np.unique(tri[pieces[x]]), minlength=len(v)) for x in ('Low', 'Both', 'High')))
     sure = (use > 1).astype(np.uint8)                              # where two pieces meet nothing moves
-    LIGHT_, HOUSE, THING, HUNG = np.array([.40, .28, .30, .30, .40]), float(os.environ.get('THIN', .012)), float(os.environ.get('THING', .0022)), .005
+    LIGHT_, HOUSE, THING, HUNG = np.array([.40, .28, .30, .30, .40]), float(os.environ.get('THIN', .010)), float(os.environ.get('THING', .0026)), .005
     size = np.where(big, 9., lengths(v, tri))
 
-    def fair(at, off, light_, photo, hold, share=FAIR):
+    def fair(at, off, light_, photo, hold, share=float(os.environ.get('SHARE', FAIR))):
         """nothing may be off by more than its share of its own length (thin.fairly), and where two pieces meet by nothing at all"""
         may = np.clip(size[at] * share, .0007, off)
         may = .0007 * 1.35 ** np.floor(np.log(may / .0007) / np.log(1.35) + 1e-6)
-        return np.concatenate([np.asarray(thinner(v, uv * photo * (o / off), a * light_ * (o / off), tri[at][may == o], float(o), hold)).reshape(-1, 3) for o in np.unique(may)])
+        out = []
+        for o in np.unique(may):
+            i, q = np.unique(tri[at][may == o], return_inverse=True)
+            out.append(i[np.asarray(thinner(v[i], uv[i] * photo * (o / off), a[i] * light_ * (o / off), q.reshape(-1, 3), float(o), None if hold is None else hold[i])).reshape(-1, 3)])
+        return np.concatenate(out)
 
     parts_ = {}
     for name, on in pieces.items():
         o = []
-        for of, off, light_, photo in ((big, HOUSE, LIGHT_, .5), (~big & near_, THING, .10, .1), (~big & ~near_, HUNG, .15, .1)) if name != 'Out' else ((big, .02, LIGHT_, .5), (~big, .011, .20, .2)):
-            q = on & of
+        for of, off, light_, photo in ((big, HOUSE, LIGHT_, .5), (~big & near_, THING, .10, .1), (~big & ~near_, HUNG, .15, .1)) if name != 'Out' else ((big, .03, LIGHT_, .5), (~big, .025, .08, .1)):
+            q = on & of & ((size > .10) | (name != 'Out'))
             if q.any():
-                o.append(fair(q, off, light_, photo, *((sure,) if name != 'Out' else (None, .035))))
+                o.append(fair(q, off, light_, photo, *((sure,) if name != 'Out' else (None, .06))))
         parts_[name] = np.concatenate(o)
+        print('%-5s %6d corners' % (name, len(np.unique(parts_[name]))), end=' ')
         print('%-5s %6d of %6d, house %d' % (name, len(parts_[name]), on.sum(), len(o[0])))
     n = np.zeros((len(v), 3)) - [0, 1, 0]                          # what hangs says in its normal from where, see keeper.gd's paint
     for x, z, far, lo, hi in b.hooks:
@@ -1090,7 +1049,7 @@ def main(quick):
     g.save(os.path.join(OUT, 'keeper.glb'))
     fl = lambda a: [round(float(x), 4) for x in form.lean(np.asarray(a, float))]
     json.dump(dict(marks={k: [fl(a), round(d, 2)] for k, (a, d) in b.marks.items()}, solid=[[o[0], fl(o[1]), *o[2:]] for o in b.solid],
-                   lamps=[dict(at=fl(q.at), power=float(q.power), kind=q.kind, real=bool(q.power > .8)) for q in b.lamps], upper=round(CEIL + .03, 3), hooks=round(CEIL - .12, 3), floors=floors()), open(os.path.join(HERE, '..', '..', 'game', 'shops', 'keeper.json'), 'w'), separators=(',', ':'))
+                   lamps=[dict(at=fl(q.at), power=float(q.power), kind=q.kind, real=bool(q.power > .8)) for q in b.lamps], upper=round(CEIL + .03, 3), hooks=round(CEIL - .168, 3), floors=floors()), open(os.path.join(HERE, '..', '..', 'game', 'shops', 'keeper.json'), 'w'), separators=(',', ':'))
     print('%d lanterns below. %d made, %d for the light, %d ever seen, %.0f s' % (b.hung, raw, full, k.sum(), time.time() - t0))
 
 
