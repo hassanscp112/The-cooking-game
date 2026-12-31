@@ -63,7 +63,7 @@ def main(module, out, only):
     json.dump(cams, open(os.path.join(out, 'cams.json'), 'w'))
     for k, (name, _, _) in enumerate(show):
         print('%2d %-20s made %5d, in the room %5d' % (k, name, sizes[k], left[k]))
-    r = subprocess.run(['xvfb-run', '-a', '-s', '-screen 0 1280x720x24', 'godot', '--rendering-driver', 'opengl3', '--audio-driver', 'Dummy', '--resolution', '1280x720', 'res://shops/tests/things.tscn', '--', os.path.abspath(out)], cwd=GAME, capture_output=True, text=True, timeout=110)
+    r = subprocess.run(['xvfb-run', '-a', '-s', '-screen 0 1280x720x24', 'godot', '--rendering-driver', 'opengl3', '--audio-driver', 'Dummy', '--resolution', '1280x720', 'res://shops/tests/alone.tscn', '--', os.path.abspath(out)], cwd=GAME, capture_output=True, text=True, timeout=110)
     print('\n'.join(x for x in (r.stdout + r.stderr).splitlines() if 'rror' in x)[:800])
     sheet(module, out, [s[0] for s in show])
 
