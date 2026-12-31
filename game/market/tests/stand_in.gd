@@ -58,8 +58,11 @@ static func build(k: Kitchen, shop: String, at: Vector3, yaw: float) -> StandInS
 		if tag and not ids[i].begins_with("bowls"):
 			n.call("rope_" + ids[i], Vector3(x, 2.3, z))
 		n.call("price_" + ids[i], Vector3(x - side * 0.15, y - 0.05, z), Basis(Vector3.UP, -side * PI / 2))
-	if shop == "grocery":                                    # a second row of honey, high up behind whoever stands there
-		n.call("also_honey_1", Vector3(0.6, 1.9, 1.9))
+	if shop == "grocery":                                    # honey stands in a second place too, behind whoever is at the counter, and a painted row beside it
+		r._board(Vector3(1.1, 1.18, 2.4), Vector3(0.6, 0.02, 0.15))
+		n.call("ware_honey_2", Vector3(0.9, 1.20, 2.4))
+		n.call("price_honey_2", Vector3(0.9, 1.14, 2.24), Basis(Vector3.UP, PI))
+		n.call("also_honey_1", Vector3(1.4, 1.25, 2.4))
 	if shop == "butcher":
 		r._board(Vector3(-1.45, 0.78, 0.45), Vector3(0.20, 0.02, 0.32))
 		n.call("ware_cut", Vector3(-1.45, 0.80, 0.45), Basis(Vector3.UP, PI / 2))

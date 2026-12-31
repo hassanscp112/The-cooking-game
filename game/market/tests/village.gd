@@ -40,7 +40,7 @@ func _shops_are_open() -> void:
 	for shop: String in m.stalls:
 		var st: Stall = m.stalls[shop]
 		var mine := Worth.for_sale(shop)
-		var free := st.wares.keys().filter(func(id: String) -> bool: return Worth.ware(id).has("start"))
+		var free := st.foods().filter(func(id: String) -> bool: return Worth.ware(id).has("start"))
 		check("what every cart has costs nothing there: %s" % [free], free.all(func(id: String) -> bool: return m.has(id) and st._slates.has(id) and st._slates[id][2] == "have"), free)
 		check("the %s has a place for each of its %d wares" % [shop, mine.size()], mine.all(func(id: String) -> bool: return st.wares.has(id)), mine.filter(func(id: String) -> bool: return not st.wares.has(id)))
 		check("and a slate for each", mine.all(func(id: String) -> bool: return st._slates.has(id)), mine.filter(func(id: String) -> bool: return not st._slates.has(id)))
@@ -70,7 +70,7 @@ func places(p: Vector3, on: Callable, rings := [0.75, 0.95, 1.4, 1.9]) -> Array:
 
 
 func means_it(id: String) -> bool:
-	return f.job == "take" and f._job.get("_id") == id
+	return f.job == "take" and f._job.get("_at") == id
 
 
 ## press on it, from the middle one of all the places from where one can, and it is in the basket
@@ -105,7 +105,7 @@ func grab_here(id: String) -> void:
 
 ## so many of these are in the basket
 func lies_in(id: String) -> int:
-	return trug().things.filter(func(o: Dictionary) -> bool: return o.kind == Market.kind_of(id)).size() if trug() else 0
+	return trug().things.filter(func(o: Dictionary) -> bool: return o.kind == Market.kind_of(Stall.food(id))).size() if trug() else 0
 
 
 func root_of(n: String) -> Variant:
@@ -150,7 +150,7 @@ func _buys(shop: String) -> void:
 		check("a press, and it is on the arm", trug() == t, [trug(), f.job, f.hand().held])
 	await wear()
 	# all of it, in rounds of as much as fits
-	var left := s.wares.keys()
+	var left := s.foods()
 	var secs := []
 	for round in 4:
 		var got := []
@@ -177,6 +177,9 @@ func _buys(shop: String) -> void:
 		if left.is_empty():
 			break
 	check("%s: all of it is yours" % shop, left.is_empty(), left)
+	for place: String in s.wares:                            # the same food somewhere else in the shop
+		if Stall.food(place) != place:
+			await grab_here(place)
 	print("       from so many places a look is enough: ", ways)
 	print("       at the slate too: %d of %d %s" % [by_slate.values().count(true), by_slate.size(), by_slate.keys().filter(func(id: String) -> bool: return not by_slate[id])])
 	print("       paying took ", secs.map(func(x: float) -> String: return "%.1f s" % x), ", the longest reach %.1f s" % longest)

@@ -11,7 +11,8 @@ const AGAIN := 0.9               # seconds: a second quick press on the same thi
 var _m: Market
 var _s: Stall
 var _g: Gather
-var _id := ""
+var _id := ""                    # what it is
+var _at := ""                    # and at which of its places, see Stall.wares
 var _on: Item                    # on the shelf, or what goes back there
 var _n := 0                      # the hand that does it
 var _what := OVER
@@ -58,17 +59,19 @@ func fits_place(_held: Item, hit: Dictionary) -> bool:
 	if _s == null:
 		return false
 	_id = ""
+	_at = ""
 	if hit and hit.collider is Trug and hit.collider.worn == c.peer:      # your own basket only hangs in front of it
 		hit = {}
 	if hit and hit.collider is Item:
 		if not hit.collider.shelved or hit.collider is Trug:
 			return false
-		_id = _s.ware_of(hit.collider.kind)
-	if _id == "":
+		_at = _s.place_of(hit.collider)
+	if _at == "":
 		var from := c.camera.project_ray_origin(f.at)
-		_id = _s.aimed(from, c.camera.project_ray_normal(f.at), from.distance_to(hit.position) if hit else 3.0)
-	if _id == "" or not _s.wares.has(_id) or c.place.distance_to(_there()) > FAR:
+		_at = _s.aimed(from, c.camera.project_ray_normal(f.at), from.distance_to(hit.position) if hit else 3.0)
+	if _at == "" or c.place.distance_to(_there()) > FAR:
 		return false
+	_id = Stall.food(_at)
 	_g = _m.gather()
 	_first = _means()
 	if _first == FULL:                                       # a_market_take_full.gd says that
@@ -78,7 +81,7 @@ func fits_place(_held: Item, hit: Dictionary) -> bool:
 
 
 func _there() -> Vector2:
-	var p: Vector3 = _s.wares[_id].origin
+	var p: Vector3 = _s.wares[_at].origin
 	return Vector2(p.x, p.z)
 
 
@@ -100,7 +103,7 @@ func _means() -> int:
 		if t and free >= 0 and t.things.any(func(e: Dictionary) -> bool: return e.kind == kind):
 			_n = free
 			return OUT
-	_on = c.kitchen.thing(_s.stock.get(_id, -1))
+	_on = c.kitchen.thing(_s.stock.get(_at, -1))
 	if _on == null or not _on.shelved:
 		return OVER
 	if free < 0:
@@ -136,7 +139,7 @@ func _next(to: int) -> void:
 
 
 func work_at() -> Vector3:
-	return _s.wares[_id].origin if is_instance_valid(_s) and _s.wares.has(_id) else f.cook.head + f.cook.gaze() * Vector3.FORWARD
+	return _s.wares[_at].origin if is_instance_valid(_s) and _s.wares.has(_at) else f.cook.head + f.cook.gaze() * Vector3.FORWARD
 
 
 func near() -> float:
@@ -155,7 +158,7 @@ func stands() -> Variant:
 func lost() -> bool:
 	if _what == OVER:
 		return _p > 0.06
-	if not is_instance_valid(_s) or not _s.wares.has(_id):
+	if not is_instance_valid(_s) or not _s.wares.has(_at):
 		return true
 	_near_it = _near_it or f.cook.place.distance_to(_there()) < CLOSE or _t > 1.6
 	if _what == HAND and _near_it:
@@ -218,7 +221,7 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 			if h.held == null:
 				_next(OVER)
 				return _rest(h)
-			var to: Transform3D = _s.wares[_id]
+			var to: Transform3D = _s.wares[_at]
 			if h.held.global_position.distance_to(to.origin) < 0.06 or _p > 0.6:
 				var it := h.held
 				f._let_go_left()
