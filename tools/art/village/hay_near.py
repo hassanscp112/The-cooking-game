@@ -172,8 +172,11 @@ def water(b, m):
     no = Noise(66, 16)
     m = np.asarray(m, float)
     prof = [(.245, -.06), (.275, .0), (.290, .06), (.285, .115), (.262, .142), (.232, .146), (.205, .135), (.180, .10), (.12, .070), (.001, .062)]
+    b, all_ = Bag(67), b
     b.lathe(prof, 26, m, ('fieldstone', 'moss'), .0, .3, shape=lambda A, H: 1 + .16 * no(np.stack([np.cos(A), H * 3, np.sin(A)], -1), .7) + .05 * no(np.stack([np.cos(A) + 4, H * 4, np.sin(A)], -1), .22))
+    field.keep(b, b)
     b.lathe([(.203, .112), (.001, .112)], 26, m, cloth.has('water'), 0, .3)
+    all_.take(b)
 
 
 # ------------------------------------------------------------ what people left here
@@ -328,7 +331,7 @@ def loose(b, big, low, load, much=1.):
 
 
 # ------------------------------------------------------------ out
-def skin(b, over, lamps, off, rays, goal=0):
+def skin(b, over, lamps, off, rays, goal, plain=False):
     p, u, t, bl, s = b.all()
     p, u, bl, t, s = fine(p, u, bl, t, s, .60)
     f = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
@@ -356,13 +359,15 @@ def skin(b, over, lamps, off, rays, goal=0):
     v, U, c, tile, n, tri = v[first], U[first], np.clip(c[first], 0, 1), tile[first].astype(float), n[first], one.reshape(-1, 3)
     kinds = np.isin(t[:, 0], [NAMES.index(q) for q in ('wool', 'rope')]) | np.isin(s, list(getattr(b, 'fine', ())))
     a = np.concatenate([c * [.35, .25, .30, .30], n * .03], 1)
-    if goal:                                                           # what plainly() made is plain enough, only cloth, sacks and pots give way
+    w = np.stack([tile, 0 * tile], 1)
+    if plain:                                                          # what plainly() made is plain enough, only cloth, sacks and pots give way
         done = np.isin(s, list(b.fine))
-        w = np.stack([tile, 0 * tile], 1)
         parts = [tri[done], make.rougher(v, U, c, w, tri[~done], goal - done.sum())[0]]
-        print('of those plain from the start: %d' % done.sum())
-    else:
+    else:                                                              # gently first: in one go it would eat shafts and rungs. What is round keeps its curves
         parts = [np.asarray(thin.thinner(v, U * .1, a, tri[kinds], off * .45, crumbs=False)).reshape(-1, 3), np.asarray(thin.fairly(v, U * .5, a, tri[~kinds], off)).reshape(-1, 3)]
+        few = [len(q) for q in parts]
+        parts[1] = make.rougher(v, U, c, w, parts[1], goal - few[0])[0]
+        print('round: %d, the rest: %d, then %d' % (*few, len(parts[1])))
     tri, v, U, c, n, tile = thin.used(np.concatenate(parts), v, U, c, n, tile)
     return v, n, U, tri, c, np.stack([tile, 0 * tile], 1)
 
@@ -465,16 +470,14 @@ if __name__ == '__main__':
     g = Glb(2048)
     mat = g.material('Near')
     for name in ('Near', 'Mid'):
-        v, n, u, t, c, w = skin(b, over, p.lamps, .004, rays) if name == 'Near' else skin(plainly(), over, p.lamps, 0, rays, 21000)
-        if name == 'Near':
-            t = make.rougher(v, u, c, w, t, 66000)[0]
+        v, n, u, t, c, w = skin(b, over, p.lamps, .004, rays, 84000) if name == 'Near' else skin(plainly(), over, p.lamps, 0, rays, 21000, True)
         q, *a = thin.used(t, v, n, u, c, w)
         g.add(name, a[0], a[1], a[2], q, mat, colours=a[3], uv2=a[4])
         print('%-10s %6d triangles %6d corners' % (name, len(q), len(a[0])))
     own = b.loose
-    for name, much in (('Loose', 1.), ('Loose_Weak', .09)):
+    for name, much in (('Loose', .62), ('Loose_Weak', .09)):
         b.loose = Bag(8)
-        if much == 1.:
+        if name == 'Loose':
             b.loose.take(own)
         loose(b, *hay.skins(p), much)
         v, n, u, t, c, w = stalks(b, over, rays // 2)
