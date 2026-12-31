@@ -6,7 +6,7 @@ import numpy as np
 import craft
 import plants
 from craft import barrel, bench, bracket, broom, bucket, climber_on, firewood, ladder, lid, ring, rope, sack, small, turned, turned_disc
-from houses import disc, flap, half, hangs, lantern, up3
+from houses import flap, half, hangs, lantern, up3
 from kit import stone, step, tube, unit
 from shapes import ONE, PLAIN, Pile, beam, beam_box, post, quad, rect_walls, sheet, slab, wall
 
@@ -74,7 +74,7 @@ def courses(p, line, z0, z1, rows, n, seed, old=0., cols=1.):
     for m, nn, r, what, k in pans if not PLAIN[0] else ():        # a lid still has its knob, a pan its stump of a handle
         s = p['copper' if what < .42 else 'copper:dark' if what < .62 else 'iron']
         nn = unit(nn)
-        disc(s, m, nn, r, .045 + .05 * (what * 7 % 1), 9, what * 20)
+        round_pan(s, m, nn, r, .045 + .05 * (what * 7 % 1), 10, what * 20, True)
         if k % 3 == 0:
             tube(p['iron'], [m + nn * .05, m + nn * .13], [.03, .045], 5, 2., craft.plain, close=True)
         elif k % 3 == 1:
@@ -119,8 +119,8 @@ def kettle(p):
     q.into(p, np.eye(4))
     turned(p['iron'], m, [(.44, 7.65), (.40, y0 + .02)], 11, 0., False)
     rings = [(.40, y0), (.86, y0 + .10), (1.10, y0 + .34), (1.16, y0 + .66), (1.06, y0 + 1.00), (.80, y0 + 1.26), (.50, y0 + 1.40), (.46, y0 + 1.46), (.56, y0 + 1.50), (.52, y0 + 1.56), (.22, y0 + 1.72), (.06, y0 + 1.76), (.06, y0 + 1.82), (.13, y0 + 1.90), (.08, y0 + 1.98)]
-    turned(p['copper'], m, rings, 15, 0., True, .012, 1)
-    turned(p['iron'], m, [(1.09, y0 + .27), (1.17, y0 + .33), (1.18, y0 + .40), (1.10, y0 + .43)], 15, 0., False)
+    turned(p['copper'], m, rings, 26, 0., True, .006, 1)
+    turned(p['iron'], m, [(1.09, y0 + .27), (1.17, y0 + .33), (1.18, y0 + .40), (1.10, y0 + .43)], 26, 0., False)
     s = up3(.80, 0, .60)
     tube(p['copper'], [m + s * .95 + [0, y0 + .45, 0], m + s * 1.55 + [0, y0 + .66, 0], m + s * 1.85 + [0, y0 + 1.15, 0], m + s * 2.22 + [0, y0 + 1.55, 0], m + s * 2.40 + [0, y0 + 1.60, 0]], [.25, .19, .14, .13, .15], 9, 2., craft.plain, 0., 2)
     tube(p['iron:char'], [m + s * 2.37 + [0, y0 + 1.595, 0], m + s * 2.41 + [0, y0 + 1.602, 0]], [.125, .02], 7, 2., craft.plain)
@@ -166,14 +166,14 @@ def shed(p, w):
         slab(p['beam'], up3(x, LOW + .41, z), [.56, .84, .13], 0, dim(.75))
     slab(p['wood:dark'], up3(x, LOW + .22, (z0 + z1) / 2), [.54, .05, z1 - z0 - .3])
     p.stops.append([up3(x, LOW, z0 + .3), up3(x, LOW, z1 - .3), .42])
-    turned(p['copper'], up3(x - .02, y, -.35), [(.17, .0), (.25, .08), (.26, .20), (.19, .31), (.12, .33), (.10, .30)], 11, 0., False, .02, 4)
+    turned(p['copper'], up3(x - .02, y, -.35), [(.004, .0), (.17, .003), (.25, .08), (.26, .20), (.19, .31), (.12, .33), (.10, .30), (.17, .20), (.004, .03)], 24, 0., False)
     tube(p['copper'], [up3(x - .20, y + .12, -.22), up3(x - .34, y + .20, -.12), up3(x - .38, y + .32, -.09)], [.06, .04, .03], 6, 2., craft.plain)
-    disc(p['copper'], up3(x + .10, y + .02, .15), up3(.1, 1, 0), .20, .015, 11), disc(p['iron'], up3(x - .14, y + .025, .52), up3(-.1, 1, .1), .15, .02, 9)
+    round_pan(p['copper'], up3(x + .10, y + .02, .15), up3(.1, 1, 0), .20, .015, 20), round_pan(p['iron'], up3(x - .14, y + .025, .52), up3(-.1, 1, .1), .15, .02, 18)
     beam_box(p['iron'], up3(x - .12, y + .035, .05), up3(1, 0, .5), up3(0, 1, 0), up3(-.5, 0, 1), [.13, .07, .06]), beam_box(p['pale'], up3(x - .02, y + .03, .26), up3(.3, 0, 1), up3(0, 1, 0), up3(1, 0, -.3), [.36, .032, .032])
     for k, (zz_, r_, st) in enumerate(((-2.20, .23, 'iron'), (-1.62, .27, 'copper'), (-1.05, .19, 'copper:dark'))):          # they wait for their turn
-        turned(p[st], up3(x + .03, y, zz_), [(r_ * .8, 0), (r_, r_ * .5), (r_, r_ * 1.1), (r_ * 1.09, r_ * 1.13), (r_ * .93, r_ * 1.13), (r_ * .86, .03)], 11, k, False)
+        turned(p[st], up3(x + .03, y, zz_), [(.004, 0), (r_ * .8, 0), (r_, r_ * .5), (r_, r_ * 1.1), (r_ * 1.09, r_ * 1.13), (r_ * .93, r_ * 1.13), (r_ * .86, .03), (.004, .03)], 16, k, False)
     for k, (zz_, r_, st) in enumerate(((-2.1, .26, 'iron'), (-1.35, .22, 'iron'), (-.6, .25, 'copper:dark'), (.3, .20, 'iron'))):
-        turned(p[st], up3(x + .02, LOW + .245, zz_), [(r_ * .5, 0), (r_ * .95, r_ * .4), (r_, r_ * .9), (r_ * .8, r_ * 1.3), (r_ * .9, r_ * 1.36), (r_ * .7, r_ * 1.3)], 10, k, False)
+        turned(p[st], up3(x + .02, LOW + .245, zz_), [(r_ * .5, 0), (r_ * .95, r_ * .4), (r_, r_ * .9), (r_ * .8, r_ * 1.3), (r_ * .9, r_ * 1.36), (r_ * .7, r_ * 1.3), (r_ * .85, r_ * .8), (.004, .03)], 14, k, False)
     # hammers, shears and tongs hang along a lath over it, each by its own nail
     beam(p['wood'], up3(-w - .04, LOW + 1.98, -2.42), up3(-w - .04, LOW + 1.98, -.18), .05, .09)
     for k in range(7):
@@ -185,16 +185,16 @@ def shed(p, w):
             for q in (-1, 1):
                 tube(p['iron'], [t + [0, 0, q * .012], t + [-.01, -long * .7, q * .045], t + [-.01, -long - .12, q * .012]], [.010, .011, .008], 4, 2., craft.plain)
         else:
-            tube(p['cloth:brown'], [t, t - [0, .06, 0]], [.006, .006], 3, 2., craft.plain), disc(p['copper'], t - [.01, .06 + long * .55, 0], up3(-1, 0, 0), long * .55, .035, 11)
+            tube(p['cloth:brown'], [t, t - [0, .06, 0]], [.006, .006], 3, 2., craft.plain), round_pan(p['copper'], t - [.01, .06 + long * .55, 0], up3(-1, 0, 0), long * .55, .035, 16)
     # a stump with the biggest cauldron of the village turned over on it: three patches, the fourth is being nailed on
     m = up3(-9.55, LOW, 2.55)
     turned(p['bark'], m, [(.47, 0), (.40, .14), (.38, .52)], 10, .4, False, .05, 3), lid(p['end'], m, .38, .52, 10, .4)
     big = [(.80, .30), (.86, .33), (.83, .40), (.80, .70), (.66, 1.02), (.38, 1.20), (.05, 1.25)]
-    turned(p['iron'], m + [.05, .20, 0], big, 15, 0., False, .012, 5)
+    turned(p['iron'], m + [.05, .20, 0], big, 30, 0., False, .006, 5)
     for a, y_, r_, st in ((2.4, .60, .20, 'copper'), (3.4, .84, .17, 'copper:dark'), (4.5, .56, .15, 'copper')):
         o = up3(np.cos(a), 0, np.sin(a))
         q = m + [.05, .20 + y_, 0] + o * (.825 if y_ < .7 else .765)
-        disc(p[st], q, unit(o + [0, .12 if y_ < .7 else .55, 0]), r_, .02, 7, a)
+        round_pan(p[st], q, unit(o + [0, .12 if y_ < .7 else .55, 0]), r_, .02, 16, a)
     p.stops.append([m, .92, None])
     slab(p['wood'], up3(-10.45, LOW + .44, 1.75), [.42, .06, .34], .5)          # whoever hammers sits here
     for k in range(3):
@@ -206,18 +206,18 @@ def shed(p, w):
     for z in (-.21, .21):
         beam(p['beam'], m + [-.42, 0, z], m + [-.05, .82, z], .09, .10), beam(p['beam'], m + [.42, 0, z], m + [.05, .82, z], .09, .10)
     o = m + [0, .86, 0]
-    a = np.linspace(0, 2 * np.pi, 17)
+    a = np.linspace(0, 2 * np.pi, 27)
     e = np.stack([np.cos(a), np.sin(a), 0 * a], 1) * .37
     sheet(p['stone'], np.stack([o + e - [0, 0, .065], o + e + [0, 0, .065]], 1), np.stack([e, e], 1))
     for q in (-1, 1):
-        turned_disc(p['stone'], o + [0, 0, .066 * q], .37, 16, (0, 0, q))
+        turned_disc(p['stone'], o + [0, 0, .066 * q], .37, 26, (0, 0, q))
     tube(p['iron'], [o + [0, 0, -.34], o + [0, 0, .40], o + [.20, -.06, .42], o + [.20, -.06, .56]], [.022, .022, .02, .03], 5, 2., craft.plain, close=True)
     p.stops.append([m, .46, None])
     # what waits: broken pans in a heap, iron bars, coal
     c = up3(-10.35, LOW, -3.05)
-    for k in range(26):
-        a, q = 2.4 * k, .62 * np.sqrt((k + .5) / 26)
-        disc(p[('iron', 'copper:dark', 'iron', 'copper')[k % 4]], c + up3(np.cos(a) * q * 1.1, .10 + .46 * (1 - (q / .62) ** 1.5) + .04 * g.random(), np.sin(a) * q * .8), up3(np.cos(a) * .7 + .3 * g.normal(), .9, np.sin(a) * .7 + .3 * g.normal()), .19 + .11 * g.random(), .05, 8, k)
+    for k in range(15):
+        a, q = 2.4 * k, .62 * np.sqrt((k + .5) / 15)
+        round_pan(p[('iron', 'copper:dark', 'iron', 'copper')[k % 4]], c + up3(np.cos(a) * q * 1.1, .10 + .46 * (1 - (q / .62) ** 1.5) + .04 * g.random(), np.sin(a) * q * .8), up3(np.cos(a) * .7 + .3 * g.normal(), .9, np.sin(a) * .7 + .3 * g.normal()), .21 + .11 * g.random(), .029, 14, k)
     turned(p['iron:char'], c, [(.70, 0), (.55, .22), (.25, .42), (.02, .48)], 9, 0., False, .08, 4)
     p.stops.append([c, .72, .55])
     for k in range(7):
@@ -230,6 +230,7 @@ def outside(h):
     roof(p), kettle(p)
     hangs(p, Skin(np.array([[up3(s * x, float(under(x, z)), z) for z in np.linspace(BACK, float(front(x)), 12)] for s in (-1, 1) for x in np.linspace(5., EAVE, 6)])))
     rect_walls(p['wood:dark'], h, under, None, False, low=LOW - .3, over=.12, jambs=p['beam'])
+    g_ = np.random.default_rng(17)
     # its foot: stone as high as a hip. Rain has painted it green
     for (a, b, holes) in (((w, d), (-w, d), [(w - 2.05, w + 2.05, -9., 9.)]), ((-w, -d), (w, -d), []), ((-w, d), (-w, -d), []), ((w, -d), (w, d), [])):
         a, b = np.array(a), np.array(b)
@@ -243,7 +244,12 @@ def outside(h):
             for i in range(k):
                 x = x0 + (x1 - x0) * (i + .5) / k
                 q = a + n * .06 + dr * (x - .13)
-                beam_box(p['stone'], up3(q[0], .83 + .02 * np.sin(i * 4. + a[0]), q[1]), up3(dr[0], 0, dr[1]), up3(n[0] * .25, 1, n[1] * .25), up3(n[0], -.25, n[1]), [(x1 - x0) / k - .015, .09, .32], dim(.92, .35 * abs(np.sin(i * 2.3))))
+                beam_box(p['stone:cream'], up3(q[0], .83 + .02 * np.sin(i * 4. + a[0]), q[1]), up3(dr[0], 0, dr[1]), up3(n[0] * .25, 1, n[1] * .25), up3(n[0], -.25, n[1]), [(x1 - x0) / k - .015, .09, .32], dim(.70 + .16 * abs(np.sin(i * 2.3)), 0))
+                if i and i % 3 == 1 and not PLAIN[0]:                # real cushions of moss, only where two stones meet and water stays
+                    for u in range(2):
+                        o = a + n * (.02 + .10 * g_.random()) + dr * (x0 + (x1 - x0) * i / k - .13 + g_.uniform(-.09, .09))
+                        e = g_.uniform(.035, .085)
+                        turned(p['moss'], up3(o[0], .868 + .02 * np.sin(i * 4. + a[0]), o[1]), [(e, 0), (e * .80, e * .34), (e * .05, e * .50)], 7, u, False, .10, u + i)
     # the frame shows: uprights only, nothing runs across them
     for x in (-w + .13, -4.55, 2.62, 6.35, w - .13):
         beam(p['beam'], up3(x, .85, d + .03), up3(x, float(under(x, d)) + .05, d + .03), .24, .12)
@@ -278,16 +284,15 @@ def outside(h):
     if not PLAIN[0]:                                               # and before it stands what goes up and down there
         sack(p, up3(.18, 4.93, d - .10), .20, .56, 3)
         for k, (r, t) in enumerate(((.25, .17), (.21, .16), (.17, .15))):
-            turned(p['copper' if k != 1 else 'iron'], up3(.86, 4.93 + .13 * k, d - .04), [(r * .84, 0), (r, t * .22), (r, t * .90), (r * 1.07, t * .93), (r * 1.07, t), (r * .92, t)], 11, k, False)
-        lid(p['iron'], up3(.86, 5.19, d - .04), .16, .14, 11, 0, .4)
+            turned(p['copper' if k != 1 else 'iron'], up3(.86, 4.93 + .13 * k, d - .04), [(r * .84, 0), (r, t * .22), (r, t * .90), (r * 1.07, t * .93), (r * 1.07, t), (r * .95, t), (r * .90, t * .5)], 16, k, False)
+        lid(p['iron'], up3(.86, 5.19, d - .04), .16, .14, 20, 0, .4)
     y = float(under(-.8, 8.0)) - .36
     beam(p['beam'], up3(-.8, y, d - .3), up3(-.8, y, 7.80), .20, .24)
-    turned(p['iron'], up3(-.8, y - .30, 7.58), [(.04, .0), (.13, .02), (.13, .10), (.04, .12)], 9, 0., True)
+    turned(p['iron'], up3(-.8, y - .30, 7.58), [(.04, .0), (.13, .02), (.13, .10), (.04, .12)], 16, 0., True)
     post(p['cloth:brown'], up3(-.8, 4.25, 7.58), up3(-.8, y - .1, 7.58), .034, 1, 4)
-    turned(p['copper'], up3(-.8, 3.42, 7.58), [(.16, 0), (.42, .06), (.55, .28), (.50, .56), (.55, .64), (.52, .67), (.45, .54)], 14, 0., False, .015, 3)
-    lid(p['iron'], up3(-.8, 3.42, 7.58), .48, .54, 14, 0., .4)
-    a = np.linspace(.0, np.pi, 8)
-    tube(p['iron'], [up3(-.8 + .52 * np.cos(q), 4.03 + .26 * np.sin(q), 7.58) for q in a], np.full(8, .020), 4, 2., craft.plain)
+    turned(p['copper'], up3(-.8, 3.42, 7.58), [(.004, 0), (.34, .03), (.46, .10), (.54, .21), (.55, .32), (.51, .54), (.57, .64), (.55, .67), (.48, .54), (.52, .30), (.38, .09), (.004, .04)], 26, 0., False)
+    a = np.linspace(.0, np.pi, 13)
+    tube(p['iron'], [up3(-.8 + .54 * np.cos(q), 4.03 + .26 * np.sin(q), 7.58) for q in a], np.full(13, .020), 6, 2., craft.plain)
     flap(p, h, 'wood', 12)
     beam(p['pale'], up3(5.92, .88, d + .26), up3(3.08, .88, d + .26), .56, .09)
     for x in (3.45, 5.55):                                        # two knees carry the board
@@ -299,6 +304,47 @@ def outside(h):
     return p
 
 
+def round_pan(s, m, n, r, thick, sides=16, turn=0., nailed=False):
+    """a round sheet seen from both sides, n looks out of it: a pan with a rim, or, thinner than 3 cm, a hammered patch. nailed: nobody ever sees its back. The photo lies flat on it"""
+    n = unit(np.array(n, float))
+    a = unit(np.cross(n, [0, 0, 1] if abs(n[2]) < .8 else [1, 0, 0]))
+    b = np.cross(n, a)
+    t = np.array([(0, .25), (.80, .25), (.93, 1.), (1., 1.), (.99, .8), (.84, 0), (0, 0)] if thick >= .03 else [(0, 1.), (.6, .9), (.93, .5), (1., 0), (0, -.2)])
+    if nailed:
+        t = np.array([(0, .5), (.84, .5), (1., 0)] if r > .26 else [(0, .5), (1., .5)])      # a small one is only a round sheet: from the street nobody sees more
+    q, h = t[:, 0] * r, t[:, 1] * thick
+    an = turn + 2 * np.pi * np.arange(sides + 1) / sides
+    P = m + q[:, None, None] * (a * np.cos(an)[:, None] + b * np.sin(an)[:, None]) + h[:, None, None] * n
+    d = np.gradient(t * [r, thick], axis=0)
+    N = -d[:, 1][:, None, None] * (a * np.cos(an)[:, None] + b * np.sin(an)[:, None]) + d[:, 0][:, None, None] * n
+    uv = np.stack([.12 + .37 * ((P - m) @ a + r) / max(2 * r, .75), .1 + .37 * ((P - m) @ b + r) / max(2 * r, .75)], -1)
+    i, w = np.arange(sides), sides + 1
+    t_ = [np.stack([i, w + i, w + i + 1], 1)] + [x for k in range(1, len(t) - 1 - (not nailed)) for x in (np.stack([k * w + i, (k + 1) * w + i, (k + 1) * w + i + 1], 1), np.stack([k * w + i, (k + 1) * w + i + 1, k * w + i + 1], 1))]
+    if not nailed:
+        k = len(t) - 2
+        t_.append(np.stack([k * w + i, (k + 1) * w + i, k * w + i + 1], 1))
+    t_, v = np.concatenate(t_), P.reshape(-1, 3)
+    if (np.cross(v[t_[:, 1]] - v[t_[:, 0]], v[t_[:, 2]] - v[t_[:, 0]]) * N.reshape(-1, 3)[t_[:, 0]]).sum() < 0:
+        t_ = t_[:, ::-1]
+    s.mesh(v, t_, uv.reshape(-1, 2), np.tile(ONE, (len(v), 1)))
+
+
+def cast(p, m, rings, sides, seed=0):
+    """a pot of cast iron, not one grey: soot below, dull and rubbed places above, the grain of the sand it was poured in"""
+    g = np.random.default_rng(seed)
+    r, y = np.array(rings).T
+    a = np.linspace(0, 2 * np.pi, sides + 1)
+    f = np.stack([sum(np.sin(a * n + g.uniform(0, 6.3) + i * g.uniform(.2, .9)) / n ** .5 for n in (2, 3, 5, 8, 11)) for i in range(len(r))]) / 3.
+    q = r[:, None] * (1 + .003 * f)
+    P = np.stack([m[0] + q * np.cos(a), np.repeat((m[1] + y)[:, None], sides + 1, 1), m[2] - q * np.sin(a)], 2)
+    d = np.stack([np.gradient(r), np.gradient(y)], 1)
+    d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
+    N = np.stack([np.cos(a) * d[:, 1:], np.repeat(-d[:, :1], sides + 1, 1), -np.sin(a) * d[:, 1:]], 2)
+    dark = (.34 + .62 * step(.12, .5, y))[:, None] * (.92 + .30 * f)
+    c = np.stack([np.clip(dark, .22, 1.2), 0 * f, 0 * f, 0 * f], 2)
+    sheet(p['stone:dark'], P, N, .9, c=c)                         # the grain of a stone in the colour of iron: `iron` itself is smooth, hammered stuff
+
+
 def lamps_and_wares(p, w, d):
     e = bracket(p, up3(-2.30, 2.95, d + .10), .62)
     lantern(p, e, 1.35)
@@ -306,10 +352,13 @@ def lamps_and_wares(p, w, d):
     lantern(p, e, 1.1)
     # the sign of the house: a pan as wide as a cart wheel, hung by its handle at the left of the gate
     m = up3(-5.75, 2.35, d + .16)
-    turned_ = [(.80, .015), (.86, .05), (.93, .17), (.97, .18), (.95, .21), (.90, .19), (.82, .08), (.05, .07)]
-    a = np.linspace(0, 2 * np.pi, 19)
+    turned_ = [(.70, .010), (.835, .028), (.875, .070), (.93, .165), (.955, .172), (.970, .188), (.955, .205), (.925, .200), (.90, .185), (.845, .085), (.80, .062), (.40, .058), (0, .056)]
+    a = np.linspace(0, 2 * np.pi, 37)
     P = np.array([[m + up3(np.cos(q) * r, np.sin(q) * r, y) for q in a] for r, y in turned_])
-    sheet(p['copper'], P, np.array([[up3(np.cos(q) * (.8 if k in (2, 3) else -.5 if k > 4 else 0), np.sin(q) * (.8 if k in (2, 3) else -.5 if k > 4 else 0), 1) for q in a] for k in range(8)]))
+    dd = np.gradient(np.array(turned_), axis=0)
+    dd /= np.linalg.norm(dd, axis=1, keepdims=True)
+    flat = lambda x, y: np.stack([.33 + (.85 * x + .53 * y) / 3.7, .42 + (.85 * y - .53 * x) / 3.7], -1)      # less than half a photo and turned: the photo repeats, and its seams would draw a cross on the round
+    sheet(p['copper'], P, np.array([[up3(np.cos(q) * t[1], np.sin(q) * t[1], -t[0]) for q in a] for t in dd]), uv=flat(P[..., 0] - m[0], P[..., 1] - m[1]))
     tube(p['iron'], [m + up3(.0, .88, .12), m + up3(.02, 1.20, .10), m + up3(.03, 1.86, .07)], [.075, .05, .055], 6, 2., craft.plain, close=True)
     ring(p['iron'], m + up3(.03, 1.95, .06), .075, .016, 9)
     beam(p['iron'], m + up3(.03, 2.01, -.06), m + up3(.03, 2.03, .16), .035)
@@ -317,20 +366,25 @@ def lamps_and_wares(p, w, d):
     bench(p, up3(-6.95, LOW, d + .62), up3(-4.75, LOW, d + .62), .46, .46, 'pale', True)
     for k, (x, r, t, st) in enumerate(((-6.68, .20, .24, 'copper'), (-6.18, .24, .30, 'iron'), (-5.68, .17, .20, 'copper'), (-5.30, .15, .26, 'copper:dark'), (-4.96, .13, .15, 'iron'))):
         q = up3(x, LOW + .46, d + .60 + .03 * (k % 2))
-        turned(p[st], q, [(r * .84, 0), (r, t * .22), (r, t * .90), (r * 1.07, t * .93), (r * 1.07, t), (r * .92, t)], 11, k, False)
+        turned(p[st], q, [(r * .84, 0), (r, t * .22), (r, t * .90), (r * 1.07, t * .93), (r * 1.07, t), (r * .95, t), (r * .90, t * .5)], 16, k, False)
         lid(p['iron'], q, r * .95, t * .97, 11, k, .4) if k % 2 == 0 else lid(p[st], q, r * .9, t * .10, 11, k, .5)
     m = up3(-4.10, LOW, d + .75)
-    turned(p['iron'], m, [(.20, .10), (.42, .16), (.52, .40), (.49, .66), (.42, .78), (.49, .84), (.46, .87), (.38, .78), (.44, .5)], 13, 0., False, .012, 8)
-    lid(p['iron:blue'], m, .42, .60, 13, 0., .8)                      # rain water stands in it
+    cast(p, m, [(.05, .105), (.22, .110), (.36, .135), (.455, .200), (.507, .290), (.525, .400), (.533, .404), (.533, .424), (.524, .430), (.512, .560), (.482, .670), (.448, .742), (.432, .775), (.440, .800), (.478, .832), (.498, .842),
+                (.500, .858), (.484, .868), (.455, .856), (.415, .800), (.408, .760), (.440, .690), (.470, .600)], 32, 4)
+    lid(p['iron:blue'], m, .468, .61, 26, 0., .8)                      # rain water stands in it
     for k in range(3):
         q = .4 + 2.09 * k
-        tube(p['iron'], [m + up3(np.cos(q) * .30, .20, np.sin(q) * .30), m + up3(np.cos(q) * .38, 0, np.sin(q) * .38)], [.045, .035], 5, 2., craft.plain, close=True)
+        tube(p['iron'], [m + up3(np.cos(q) * .33, .23, np.sin(q) * .33), m + up3(np.cos(q) * .385, .11, np.sin(q) * .385), m + up3(np.cos(q) * .40, .025, np.sin(q) * .40), m + up3(np.cos(q) * .43, 0, np.sin(q) * .43)], [.058, .042, .034, .046], 11, 2., craft.plain, close=True)
+    for q in (.0, np.pi):                                          # two ears one could put a pole through
+        a = np.linspace(-.1, np.pi + .1, 11)
+        o, t = up3(np.cos(q), 0, np.sin(q)), up3(-np.sin(q), 0, np.cos(q))
+        tube(p['iron'], [m + o * (.470 + .085 * np.sin(g)) + t * .085 * np.cos(g) + [0, .72 + .03 * np.sin(g), 0] for g in a], np.full(11, .017), 9, 2., craft.plain)
     p.stops.append([m, .55, .8])
     # at the right of the hatch pots stand in each other, the smallest one on top of all
     m, y = up3(6.62, LOW, d + .62), 0.
     for k, (q, t) in enumerate(((.46, .46), (.38, .36), (.30, .30), (.22, .23), (.15, .17), (.10, .12))):
         o = m + up3(.03 * np.sin(k * 2.), y, .02 * np.cos(k * 3.))
-        turned(p[('iron', 'copper', 'iron', 'copper', 'copper:dark', 'copper')[k]], o, [(q * .82, 0), (q * .97, t * .25), (q, t * .92), (q * 1.08, t * .94), (q * 1.08, t), (q * .94, t)], 12, k, False)
+        turned(p[('iron', 'copper', 'iron', 'copper', 'copper:dark', 'copper')[k]], o, [(q * .82, 0), (q * .97, t * .25), (q, t * .92), (q * 1.08, t * .94), (q * 1.08, t), (q * .94, t)], 18, k, False)
         lid(p['iron'], o, q * .95, t * .96, 12, k, .35)
         y += t * .87
     p.stops.append([m, .52, y])
@@ -345,10 +399,10 @@ def lamps_and_wares(p, w, d):
         if k % 3 == 1:
             post(p['cloth:brown'], t, t - [0, .14, 0], .008, k, 3)
             for s in (-1, 1):
-                disc(p['copper'], t - [0, .36, 0], up3(s, 0, 0), .22, .04, 11)
+                round_pan(p['copper'], t - [0, .36, 0], up3(s, 0, 0), .22, .04, 14)
         else:
             post(p['iron'], t, t - [0, long, 0], .013, k, 4)
-            turned(p['copper' if k % 2 else 'iron'], t - [0, long + .08, 0], [(.02, 0), (.075, .02), (.085, .08), (.07, .08), (.05, .03)], 8, k, False)
+            turned(p['copper' if k % 2 else 'iron'], t - [0, long + .08, 0], [(.004, 0), (.075, .02), (.085, .08), (.07, .08), (.05, .03), (.004, .02)], 10, k, False)
     barrel(p, up3(w + .58, LOW, 4.75), .36, .92, 'water', 5)
     tube(p['copper:dark'], [up3(EAVE - .02, 3.24, 5.35), up3(w + .62, 2.70, 5.0), up3(w + .58, 1.0, 4.78)], [.055, .05, .06], 6, 2., craft.plain)      # rain comes down through old spouts
     firewood(p, up3(w + .14, LOW, -2.6), 2.6, 1.10, .46, np.pi / 2, 4)

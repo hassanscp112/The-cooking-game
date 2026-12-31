@@ -42,6 +42,7 @@ var _pieces := []                                            # [a piece, its box
 var _plugs := {}                                             # name of a shop -> what one sees in its doors while its inside is not drawn
 var _carpet := []
 var _far := 0.0
+var _fine := Fineness.new()
 var _folk := []
 
 
@@ -86,10 +87,16 @@ func _ready() -> void:
 	_people()
 	var plainer := {}
 	var leaves_ := {}
-	var fineness := Fineness.new()
 	for n: MeshInstance3D in place.get_children():
 		if String(n.name).get_slice("_L", 1).is_valid_int():
 			(plainer.get_or_add(String(n.name).get_slice("_L", 0), []) as Array).append(n.mesh)
+	var close := {}                                               # a weak phone's own shapes of what stands close by
+	for n: MeshInstance3D in place.get_children():
+		if String(n.name).ends_with("_Weak"):
+			if weak:
+				close[String(n.name).trim_suffix("_Weak")] = n.mesh
+			place.remove_child(n)
+			n.queue_free()
 	for n: MeshInstance3D in place.get_children():
 		var first := String(n.name).get_slice("_", 0)
 		if first == "Floor":                                      # only to stand and lie on
@@ -99,7 +106,7 @@ func _ready() -> void:
 			continue
 		var one := MeshInstance3D.new()
 		one.name = n.name
-		one.mesh = n.mesh
+		one.mesh = close.get(String(n.name), n.mesh)
 		one.material_override = {Tufts = _grass, Plants = _green, Crowns = _crown, Brook = _water, Glass = _glass, Ground = _land, Hills = _land}.get(first, _paint)
 		one.layers = 2
 		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -116,10 +123,10 @@ func _ready() -> void:
 			continue
 		_pieces.append([one, one.transform * n.mesh.get_aabb(), n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if first == "Hills" else PackedVector3Array(), {Tufts = TALL, Plants = GREEN}.get(first, INF)])
 		if plainer.has(String(n.name)) and not Clearing.all_near:
-			fineness.add(one, plainer[String(n.name)], (FROM_WEAK if weak else FROM).get(first, (FROM_WEAK if weak else FROM)[""]))
+			_fine.add(one, plainer[String(n.name)], (FROM_WEAK if weak else FROM).get(first, (FROM_WEAK if weak else FROM)[""]))
 		if first not in ["Brook", "Glass", "Hills", "Tufts", "Plants", "Crowns"]:
 			skin.append_array(n.mesh.get_faces())
-	add_child(fineness)
+	add_child(_fine)
 	_smokes()
 	doors.hang(VillageLand.info(), leaves_, _paint)
 	add_child(doors)
@@ -380,6 +387,8 @@ func _process(dt: float) -> void:
 	_look = 0.25
 	var at := eye.global_position
 	_hours()
+	if weak:
+		_fine.haste = 2.6 if VillageLand.indoors(at) else 1.0
 	for c: Node3D in _carpet:
 		c.visible = at.x > 4.0
 	for p: Array in _pieces:                                 # asked is the nearest edge

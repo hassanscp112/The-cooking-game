@@ -94,7 +94,7 @@ def table(room, at, turn=0.):
     # what carries it: four turned legs and a frame, all from one oak
     for x in (-1, 1):
         for z in (-1, 1):
-            b.lathe([(.045, 0), (.055, .03), (.036, .12), (.050, .30), (.034, .44), (.052, .52), (.052, TOP - .09)], 8, (x * (w - .10), 0, z * (l - .10)), 'warm', .02)
+            b.lathe([(.045, 0), (.055, .03), (.036, .12), (.050, .30), (.034, .44), (.052, .52), (.052, TOP - .09)], 16, (x * (w - .10), 0, z * (l - .10)), 'warm', .02)
     for s in (-1, 1):
         b.plank((-w - .03, TOP - .035, s * (l + .012)), (w + .03, TOP - .035, s * (l + .012)), .13, .045, (0, 0, s), 'warm', 2, .004, wob=.06)
         b.plank((s * (w + .012), TOP - .035, -l + .01), (s * (w + .012), TOP - .035, l - .01), .13, .045, (s, 0, 0), 'warm', 2, .004, wob=.06)
@@ -117,7 +117,7 @@ def table(room, at, turn=0.):
     within_all = lambda P: np.array([within((x / K + MID[0], z / K + MID[1])) for x, z in P[:, [0, 2]]], float)
     q = np.array([to(*p) for p in clear if abs(p[1] - MID[1]) * K < l + .3])                    # the ground they have trodden bare
     q = np.stack([q[:, 0].clip(-w + .03, w - .03), q[:, 2].clip(-l + .03, l - .03)], 1) * .97
-    b.slab(q, TOP, TOP + .012, 'straw', skirt=True)
+    b.slab(q, TOP, TOP + .012, 'mud', skirt=True)
     road, stream = np.array(d['road'], float), np.array(d['stream'], float)
 
     def off(p, line):
@@ -127,16 +127,17 @@ def table(room, at, turn=0.):
     stand = []
     for _ in range(900):                                       # the forest round it, small carved firs and round ones
         p = np.array([r.uniform(-w, w) * .93 / K + MID[0], r.uniform(-l, l) * .93 / K + MID[1]])
-        if within(p) or off(p, road) < 2.3 or off(p, stream) < 1.15 or any(np.hypot(*(p - q)) < 1.45 for q in stand):
+        if within(p) or off(p, road) < 2.3 or off(p, stream) < 1.15 or any(np.hypot(*(p - q)) < 1.7 for q in stand):
             continue
         stand.append(p)
         o, h = to(*p) + v3(0, .008, 0), r.uniform(.12, .21)
         if r.random() < .62:
-            b.lathe([(.042, h * .22), (.018, h * .56), (.034, h * .52), (.001, h)], 6, o, 'green', .10, smooth=False)
-            b.lathe([(.010, 0), (.009, h * .3)], 4, o, 'end', 0)
+            f = r.uniform(.85, 1.15)                               # carved in three skirts, each cut under the one above
+            b.lathe([(.008, h * .20), (.040 * f, h * .19), (.017 * f, h * .47), (.031 * f, h * .45), (.012 * f, h * .72), (.021 * f, h * .70), (.001, h)], 9, o, 'moss', .05, shape=lambda A, H, k=r.uniform(0, 6): 1 + .07 * np.sin(A * 4 + k))
+            b.lathe([(.010, 0), (.008, h * .22)], 7, o, 'end', 0)
         else:
-            b.lathe([(.012, h * .30), (.044, h * .48), (.040, h * .72), (.001, h * .86)], 6, o, 'amber' if r.random() < .5 else 'moss', .10, smooth=False)
-            b.lathe([(.010, 0), (.009, h * .4)], 4, o, 'end', 0)
+            b.lathe([(.008, h * .33), (.030, h * .37), (.043, h * .50), (.041, h * .66), (.026, h * .80), (.001, h * .85)], 9, o, 'warm' if r.random() < .4 else 'moss', .04, shape=lambda A, H, k=r.uniform(0, 6): 1 + .10 * np.sin(A * 3 + k + H * 30))
+            b.lathe([(.011, 0), (.008, h * .36)], 7, o, 'end', 0)
     b.soil(lambda p, f, t: ((.42 + .5 * SOFT(p, .22)) * (np.abs(p[:, 1] - TOP) < .03) * (f[:, 1] > .8) * within_all(p), None), 'mud')      # trodden bare in places
     # the cart: its straw roof, and wood for the rest
     v, t = shape([('assets/cart/thin.glb', 'Cart', (0, 0, 0))], 620)

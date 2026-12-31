@@ -1,5 +1,5 @@
 extends Node
-## Things of the household set from close by. tools/shops/gallery.py makes them and calls this:   godot res://shops/tests/things.tscn -- DIR
+## Things of the household set from close by. tools/shops/gallery.py makes them and calls this:   godot res://shops/tests/alone.tscn -- DIR
 ## DIR/things.glb and DIR/cams.json ([[x, y, z, looks at x, y, z, how wide], ...]) in, DIR/thing_0.png ... out
 var see := PixelView.new()
 
