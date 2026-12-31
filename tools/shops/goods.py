@@ -1,0 +1,108 @@
+"""The pictures for clay, glaze, willow and what lies in heaps (household/crocks.py), painted here. They come behind the scans of tiles.py.
+python goods.py       puts these pictures behind the others in game/shops/tiles.png, without the scans"""
+import math
+import os
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SIZE = 256
+
+
+# ------------------------------------------------------------ pictures
+def _soft(r, n, cells):
+    """round noise that goes on over the edges, about 0 +- 1. cells: (up, across)"""
+    from PIL import Image
+    g = r.normal(size=(cells[0], cells[1]))
+    g = np.tile(g, (3, 3))
+    c = np.asarray(Image.fromarray(g.astype('f4')).resize((n * 3, n * 3), Image.BICUBIC))[n:2 * n, n:2 * n]
+    return (c - c.mean()) / c.std()
+
+
+def _seeds(r, many, size, colour, vary, long=1.0, wrinkled=0., dark=.30):
+    """seeds in heaps, one over the other, lit from above"""
+    c = np.zeros((SIZE, SIZE, 3)) + np.array(colour) * dark
+    Y, X = np.mgrid[:SIZE, :SIZE] + .5
+    n = _soft(r, SIZE, (64, 64))
+    for k in range(many):
+        x, y, a = r.uniform(0, SIZE), r.uniform(0, SIZE), r.uniform(0, math.pi)
+        s = size * r.uniform(.85, 1.15)
+        dx, dy = (X - x + SIZE / 2) % SIZE - SIZE / 2, (Y - y + SIZE / 2) % SIZE - SIZE / 2
+        u, v = (dx * math.cos(a) + dy * math.sin(a)) / (s * long), (-dx * math.sin(a) + dy * math.cos(a)) / s
+        q = u * u + v * v
+        on = q < 1
+        h = np.sqrt(np.clip(1 - q, 0, 1))
+        light = .50 + .42 * h - .20 * dy / s + wrinkled * n
+        rim = np.clip((1 - q) / .22, .55, 1)
+        me = np.array(colour) * (1 + r.normal() * vary) * (1 + r.normal(size=3) * vary * .35)
+        c[on] = (me * (light * rim)[..., None])[on]
+    return np.clip(c, 0, 1)
+
+
+def pages():
+    """in the order of GOODS in tiles.py"""
+    from PIL import Image
+    import foods
+    out = foods.tiles(True)[0]
+    assert len(out) == 2, len(out)
+    r = np.random.default_rng(12)
+    out.append(_seeds(r, 1500, 8.2, (.66, .30, .13), .10, 1.12))                         # lentils, the colours of grains/grain.gd
+    out.append(_seeds(r, 620, 12.5, (.50, .56, .25), .08, 1.0))                          # peas
+    out.append(_seeds(r, 1900, 6.4, (.21, .165, .135), .22, 1.0, .10, .35))              # peppercorns
+    a, b, d = _soft(r, SIZE, (128, 128)), _soft(r, SIZE, (40, 40)), _soft(r, SIZE, (9, 9))
+    out.append(np.clip(np.array([.76, .47, .10]) * (1 + .07 * a + .07 * b + .06 * d)[..., None], 0, 1))      # turmeric
+    # a pot off the wheel: rings the fingers left, darker where the fire was, small chips
+    rings = _soft(r, SIZE, (52, 2)) * .6 + _soft(r, SIZE, (19, 3)) * .5
+    cloud, fine, chips = _soft(r, SIZE, (5, 5)), _soft(r, SIZE, (110, 90)), _soft(r, SIZE, (46, 40))
+    k = (1 + .085 * rings + .10 * cloud + .05 * fine)[..., None]
+    pot = np.array([.53, .305, .185]) * k
+    pot = pot * (1 - .10 * np.clip(cloud, 0, 2)[..., None] * np.array([0, .5, 1]))
+    pot = np.where((chips > 2.35)[..., None], np.array([.68, .50, .36]) * k, pot)
+    out.append(np.clip(pot, 0, 1))
+    # what was poured over it: green that ran down in streaks, brown where it is thin
+    run, sag, spot = _soft(r, SIZE, (3, 46)) * .6 + _soft(r, SIZE, (7, 90)) * .4, _soft(r, SIZE, (6, 7)), _soft(r, SIZE, (90, 90))
+    thin = np.clip(.5 + .34 * run + .28 * sag, 0, 1)[..., None]
+    pour = (np.array([.33, .29, .14]) * (1 - thin) + np.array([.205, .335, .215]) * thin) * (1 + .10 * run + .045 * spot)[..., None]
+    out.append(np.clip(pour, 0, 1))
+    # willow: the weave and the plaited rim of the basket one gathers with, the same as in one's hand
+    im = np.asarray(Image.open(os.path.join(foods.GAME, 'gather/gather.png')).convert('RGB'), float) / 255
+    weave = im[0:48, 0:256]
+    out.append(np.tile(weave, (6, 1, 1))[:SIZE])
+    plait = im[49:63, 0:256]
+    out.append(np.tile(np.asarray(Image.fromarray((plait * 255).astype('uint8')).resize((256, 16), Image.NEAREST), float) / 255, (16, 1, 1)))
+    # pale clay, with rust where iron was in it
+    rings, cloud, fine, rust = _soft(r, SIZE, (48, 2)) * .6 + _soft(r, SIZE, (22, 3)) * .4, _soft(r, SIZE, (5, 6)), _soft(r, SIZE, (110, 100)), _soft(r, SIZE, (64, 60))
+    k = (1 + .065 * rings + .07 * cloud + .045 * fine)[..., None]
+    buff = np.array([.55, .455, .325]) * k
+    out.append(np.clip(np.where((rust > 2.2)[..., None], np.array([.42, .27, .16]) * k, buff), 0, 1))
+    # milk-white slip, thin on the edges of the rings, so that the clay shines through, a few fine cracks
+    cloud, fine, thin = _soft(r, SIZE, (6, 6)), _soft(r, SIZE, (100, 100)), _soft(r, SIZE, (40, 3)) * .7 + _soft(r, SIZE, (30, 30)) * .6
+    crack = np.abs(_soft(r, SIZE, (14, 14))) < .028
+    slip = np.array([.66, .625, .53]) * (1 + .05 * cloud + .035 * fine)[..., None]
+    slip = np.where((thin > 1.75)[..., None], np.array([.56, .43, .31]), slip)
+    out.append(np.clip(np.where(crack[..., None], slip * [.80, .77, .72], slip), 0, 1))
+    # honey glaze: amber where it is thin, near black where it gathered
+    run, sag, spot = _soft(r, SIZE, (3, 40)) * .6 + _soft(r, SIZE, (8, 80)) * .4, _soft(r, SIZE, (6, 6)), _soft(r, SIZE, (90, 90))
+    k = np.clip(.5 + .30 * run + .30 * sag, 0, 1)[..., None]
+    out.append(np.clip((np.array([.50, .285, .10]) * k + np.array([.23, .125, .065]) * (1 - k)) * (1 + .06 * spot)[..., None], 0, 1))
+    return out
+
+
+if __name__ == '__main__':
+    import sys
+    sys.path[:0] = [HERE, os.path.join(HERE, '..', 'art'), os.path.join(HERE, '..', 'art', 'place')]
+    from PIL import Image
+    from tiles import GOODS, NAMES
+    FIRST = NAMES.index(GOODS[0])
+    f = os.path.join(HERE, '..', '..', 'game', 'shops', 'tiles.png')
+    old = np.asarray(Image.open(f).convert('RGB'))[:(FIRST) * SIZE]
+    pile = np.concatenate([old] + [(p * 255 + .5).astype('uint8') for p in pages()])
+    Image.fromarray(pile).save(f, optimize=True)
+    s = open(f + '.import').read().splitlines()
+    open(f + '.import', 'w').write('\n'.join('slices/vertical=%d' % len(NAMES) if q.startswith('slices/vertical') else q for q in s) + '\n')
+    m = os.path.join(HERE, 'mean.npy')
+    mean = pile.reshape(len(NAMES), -1, 3).mean(1) / 255
+    was = np.load(m)
+    mean[:FIRST] = was[:FIRST]
+    np.save(m, mean)
+    sys.exit()

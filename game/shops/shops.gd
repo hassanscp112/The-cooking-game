@@ -68,7 +68,8 @@ func _build(plain: bool) -> void:
 	paint.shader = preload("res://shops/room.gdshader")
 	paint.set_shader_parameter("tiles", preload("res://shops/tiles.png"))
 	paint.set_shader_parameter("plain", 1.0 if plain else 0.0)
-	_skin(self, _model(kind, kind), "Room")
+	paint.set_shader_parameter("gleam", 1.0)
+	_skin(self, _model(kind, kind + "_Weak") if Village.weak and _model(kind, kind + "_Weak") else _model(kind, kind), "Room")
 	var far := _model(kind, "Far")                             # a room as full as the barn is a plainer one for whoever still stands in the street
 	if far:
 		var near: MeshInstance3D = get_node("Room")
@@ -87,7 +88,6 @@ func _build(plain: bool) -> void:
 		_brook(plain)
 	if kind == "gear":
 		_hang(plain)
-		paint.set_shader_parameter("gleam", 1.0)
 		for id: String in HANG:
 			_skin(self, _model("parts", "Mini_" + id), "Mini_" + id)
 			get_child(-1).transform = marks["mini_" + id].transform
@@ -109,8 +109,32 @@ func _build(plain: bool) -> void:
 		o.position = _v(l.at)
 		o.light_cull_mask = 1
 		add_child(o)
+	_flames()
 	_tie()
 	_stop()
+
+
+## a flame on every candle: marks called flame_0, flame_1 ... (tools/shops/household/wax.py)
+func _flames() -> void:
+	var all := marks.keys().filter(func(k: String) -> bool: return k.begins_with("flame_"))
+	if all.is_empty():
+		return
+	var m := MultiMesh.new()
+	m.transform_format = MultiMesh.TRANSFORM_3D
+	m.mesh = QuadMesh.new()
+	m.instance_count = all.size()
+	for i in all.size():
+		m.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(0.034, 0.066, 0.034)), marks[all[i]].position))
+	var f := ShaderMaterial.new()
+	f.shader = preload("res://look/flame.gdshader")
+	f.set_shader_parameter("grit", load("res://assets/scans/stone.png"))
+	var o := MultiMeshInstance3D.new()
+	o.name = "Flames"
+	o.multimesh = m
+	o.material_override = f
+	o.layers = 2
+	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(o)
 
 
 func _skin(to: Node3D, mesh: Mesh, called: String) -> void:

@@ -14,3 +14,6 @@ game/android/
 # Epic's add-on, the engine with Steam and the game's keys: fetched by tools/online/get.sh, never in here
 game/addons/epic-online-services-godot/
 game/online/
+
+# household/show.py
+game/shops/stage.*

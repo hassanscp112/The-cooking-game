@@ -5,6 +5,7 @@ In the frame of the house: zero on the floor in the middle, +z out of the door. 
 import numpy as np
 
 import plan as at
+import craft
 import plants
 from craft import bench, broom, firewood, lid, ring, turned
 from kit import step, stone, tube, unit
@@ -268,8 +269,10 @@ def bow(s, q, m, sd, o, wide, front, back, k=1.13, seed=1, foot=None):
 
 
 def comb(p, m, sd, o, r, size=.135, thick=.016, deep=.05, stuff='beam', full=()):
-    """a window like a honeycomb: thin laths round six-sided holes. Some are filled with horn, through the others one looks into the room"""
+    """a window like a honeycomb: thin laths round six-sided holes, honey-coloured glass behind them"""
     y = np.array([0, 1., 0])
+    w = np.arange(12) * np.pi / 6
+    craft.glass(p, m, sd, 0, 0, 'plain', .15, 1., float(m[0]), shape=np.stack([np.cos(w), np.sin(w)], 1) * r)
     seen = set()
     cells = [(0, 0)] + [(np.sqrt(3) * size * np.cos(k * np.pi / 3), np.sqrt(3) * size * np.sin(k * np.pi / 3)) for k in range(6)]
     for i, c in enumerate(cells):
@@ -284,15 +287,6 @@ def comb(p, m, sd, o, r, size=.135, thick=.016, deep=.05, stuff='beam', full=())
             a_, b_ = m + a[0] * sd + a[1] * y, m + b[0] * sd + b[1] * y
             d = unit(b_ - a_)
             beam_box(p[stuff], (a_ + b_) / 2, d, np.cross(o, d), o, [np.linalg.norm(b_ - a_) + thick * .6, thick * 1.7, deep], shade(.9))
-        if i in full:
-            for sg in (-1, 1):
-                f = [m + q[0] * sd + q[1] * y + o * .004 * sg for q in e]
-                k = m + c[0] * sd + c[1] * y + o * .004 * sg
-                for j in range(6):
-                    t = np.array([k, f[j], f[(j + 1) % 6]])
-                    if np.cross(t[1] - t[0], t[2] - t[0]) @ o * sg < 0:
-                        t = t[::-1]
-                    p['glow:room'].tris([t], [[[.1, .1], [.13, .1], [.13, .13]]], [np.tile(shade(.8), (3, 1))])
     for k in range(6):                                              # six short laths tie the comb to its ring
         w = np.pi / 6 + k * np.pi / 3
         a, b = np.array([np.cos(w), np.sin(w)]) * 2 * size, np.array([np.cos(w), np.sin(w)]) * r
