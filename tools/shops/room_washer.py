@@ -488,7 +488,7 @@ def vats(b, r):
             streak = np.maximum(0, np.sin(a * 9 + k * 2) * .6 + .5 * np.sin(a * 23 + k)) * step(.1, .75, p[:, 1])
             splash = .95 * step(.75, .42, near + .18 * SOFT(p + k * 3, .16)) * (p[:, 1] < .03)
             on = np.isin(t, (N_('dark'), N_('iron'))) & (near < .50) & (p[:, 1] < .9)
-            return np.where(on, streak * 1.2, np.where((t == N_('flag')) & (p[:, 2] > -2.7), splash, 0) + np.isin(t, (N_('plaster'),)) * (p[:, 2] < -3.) * 1.1 * step(.50, .15, np.hypot((p[:, 0] - x) * .9, (p[:, 1] - 1.0) * 1.0) + .34 * SOFT(p + k * 5, .15))), None
+            return np.where(on, streak * 1.2, np.where((t == N_('flag')) & (p[:, 2] > -2.7), splash, 0) + np.isin(t, (N_('plaster'),)) * (p[:, 2] < -3.) * 1.1 * step(.46, .16, np.hypot((p[:, 0] - x) * .9, (p[:, 1] - 1.0) * 1.0) + .16 * SOFT(p + (0, 27, 10)[k], .30) + .06 * SOFT(p + (0, 31, 18)[k], .15))), None
         b.soil(run, dye)
     # the pole with the wool, on two ropes from the rafters
     y, z = 2.02, -2.62

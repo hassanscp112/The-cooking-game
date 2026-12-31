@@ -9,6 +9,7 @@ import sys
 
 import numpy as np
 
+os.environ['WASHER'] = '1'                                      # its own tiles, or everything comes out orange and black
 import room_washer as rw
 from hand import SOFT, TAU, UP, Bag, fine, place, step, unit, v3
 from household import cloth as hh

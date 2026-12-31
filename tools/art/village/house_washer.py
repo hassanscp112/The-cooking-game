@@ -121,7 +121,7 @@ def outside(h):
             beam_box(p['blue'], up3(x, 1.50, d + .06) + dr * (i + .5) * .27, [0, 1, 0], dr, n, [1.14 + .02 * (i % 2), .255, .04], ONE * [.84 + .05 * (i * 3 % 4), 1, 1, 1])
         for y in (1.18, 1.82):
             beam_box(p['iron'], up3(x, y, d + .06) + dr * .42 + n * sg * -.028, dr, [0, 1, 0], n, [.84, .055, .018])
-    craft.window(p, .35, 4.20, .85, .80, d - .15, shut=('blue', 2.7, 2.9), box=[(plants.DAISY, .36, .30), (plants.LAVENDER, .4, .36)], seed=9, panes='scale', behind=True)
+    craft.window(p, .35, 4.20, .85, .80, d - .15, shut=('blue', 2.7, 2.9), box=[(plants.DAISY, .36, .30), (plants.LAVENDER, .4, .36)], seed=9, panes='scale')
     # timbers at the corners that carry the hem
     for x in (-w + .10, w - .10):
         for z in (d + .03, -d - .03):
