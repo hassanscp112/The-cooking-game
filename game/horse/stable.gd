@@ -117,7 +117,8 @@ func shades() -> PackedVector4Array:
 
 ## a hoof on earth, or on the cobbles
 func _step(at: Vector3, loud: float) -> void:
-	_hear("clop" if on_stones(Vector2(at.x, at.z)) else "hoof", at, loud)
+	var p := Vector2(at.x, at.z)
+	_hear("plank_hoof" if VillageBridges.underfoot(p) else "clop" if on_stones(p) else "hoof", at, loud)
 
 
 ## are there cobbles under this place? In the camp's wood, and all the way through the village

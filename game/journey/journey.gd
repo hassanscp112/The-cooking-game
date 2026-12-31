@@ -520,6 +520,7 @@ func carry(pose: Transform3D, late := false) -> void:
 		return
 	if _rides.is_empty():
 		_rides = _riders(pose if late else stand)
+		told = {}
 	for r: Array in _rides:
 		if is_instance_valid(r[0]):
 			(r[0] as Node3D).global_transform = pose * (r[1] as Transform3D)
@@ -538,6 +539,19 @@ func carry(pose: Transform3D, late := false) -> void:
 			for i in r[0].places.size() if is_instance_valid(r[0]) and r[0] is Pantry.Crate else 0:
 				r[0].places[i] = pose * (r[3][i] as Transform3D)
 		_rides.clear()
+
+
+## where each thing that rides along lies on it, by its number: for a friend who comes while it rolls. From where they see it they would
+## get it wrong by as much as the cart is elsewhere for them in that moment
+func lies() -> Dictionary:
+	var out := {}
+	for r: Array in _rides:
+		if is_instance_valid(r[0]) and r[0] is Item:
+			out[r[0].id] = r[1]
+	return out
+
+
+var told := {}                               # what the host said about it
 
 
 func kitten() -> Cat:
@@ -577,8 +591,7 @@ func _riders(pose: Transform3D) -> Array[Array]:
 			n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # drawn exactly where it is put, every frame
 	var back := pose.affine_inverse()
 	for it in kitchen.items:
-		var parked := it.global_transform
-		parked = back * parked
+		var parked: Transform3D = told.get(it.id, back * it.global_transform)
 		if it is TravelGear or it is Hung or it is Trug and it.hooked:                  # they say themselves where they are, see travel/gear.gd
 			continue
 		if it.holders.is_empty() and _aboard(parked.origin):

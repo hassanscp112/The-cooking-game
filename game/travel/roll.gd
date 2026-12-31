@@ -12,6 +12,7 @@ const STEP := R * TURN           # with every step
 const GRID := 0.42
 const NEAR := 0.36               # it begins so near to where the search arrives: the rest is spread over the first metres
 const FINE := 5                  # so many places within a step
+const SLIM := 0.40               # so much less room somebody on foot needs than a cart
 const MOST := 26000              # so many it looks at before it gives up
 
 var at := PackedVector3Array()
@@ -23,6 +24,7 @@ var over := false                # it knows: found, or there is no way
 var _from: Vector3               # where the cart is,
 var _to: Vector3                 # and where it belongs
 var _room: Callable              # q: Vector2 -> metres to spare
+var man := 0.0                   # so far ahead of its middle somebody walks between the shafts, and must not be led through a table. 0: nobody
 var _ends: Array                 # which points of the cart, along it, need room
 var _rooms := {}
 var _best := {}
@@ -128,13 +130,13 @@ func _free(q: Vector2, a: float) -> bool:
 	if q.distance_to(Vector2(_from.x, _from.y)) < 0.7:
 		return true
 	var d := Vector2.from_angle(a)
-	return _ends.all(func(e: float) -> bool: return _has_room(q + d * e))
+	return _ends.all(func(e: float) -> bool: return _room_at(q + d * e) >= 0.0) and (man == 0.0 or _room_at(q + d * man) >= -SLIM)
 
 
-func _has_room(q: Vector2) -> bool:
+func _room_at(q: Vector2) -> float:
 	var key := Vector2i((q / 0.22).round())
 	if not _rooms.has(key):
-		_rooms[key] = _room.call(Vector2(key) * 0.22) >= 0.0
+		_rooms[key] = _room.call(Vector2(key) * 0.22)
 	return _rooms[key]
 
 

@@ -31,7 +31,7 @@ func walks() -> bool:
 
 func _train() -> Train:
 	var t := f.cook.kitchen.get_node_or_null("Travel") as Travel
-	return t.train if t and t.cart and t.train.two() and t.train.couple else null
+	return t.train if t and t.cart and t.train.two() and Train.built and t.train.couple else null
 
 
 func fits_place(held: Item, _hit: Dictionary) -> bool:

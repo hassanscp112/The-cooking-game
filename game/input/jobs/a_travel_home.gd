@@ -6,6 +6,7 @@ enum { UNDO, STEP_IN, ROLL }
 
 const ON := [2.78, 2.38]         # where the hands have a shaft while the horse is let out, from its hinge,
 const HOLDS := 2.42              # and where they have both of them to roll it
+const FAR := 2.2                 # so far ahead one looks then
 const LONG := 0.40               # seconds until the chain is open
 
 var _do := UNDO
@@ -40,7 +41,7 @@ func part() -> float:
 
 func why_not() -> String:
 	var r := _home()
-	return "" if r == null or r.on or r.path or on else "There is no way in from here"
+	return "There is no way in from here" if r and r.none and not (r.on or r.path or on or _rolled or r.t.home()) else ""
 
 
 func means(hit: Dictionary) -> bool:
@@ -125,7 +126,9 @@ func holds(h: Hand) -> Variant:
 
 
 func pace() -> float:
-	return calm(lerpf(0.18, 0.03, smoothstep(0.0, 0.25, _here))) if _do != ROLL else 0.03
+	if _do == ROLL:                                           # and when it stands, the hands come back to you in peace
+		return 0.03 if _home() and _home().who == f.cook.peer else calm(0.24)
+	return calm(lerpf(0.18, 0.03, smoothstep(0.0, 0.25, _here)))
 
 
 func spot() -> Variant:
@@ -138,7 +141,7 @@ func spot() -> Variant:
 		var p := bed * Vector3(OpenCart.HALF.x + (ON[0] + ON[1]) * 0.5, 0, _side * 1.02)
 		return flat(p)
 	var shafts := t_.cart.get_node("Shafts") as Node3D
-	var in_ := flat(shafts.global_position) + flat(shafts.global_basis.x).normalized() * (HOLDS + 0.06)
+	var in_ := flat(shafts.global_position) + flat(shafts.global_basis.x).normalized() * (HOLDS - 0.44)
 	if _do == STEP_IN and t_.horse and flat(t_.horse.global_position).distance_to(in_) < 1.9 and r.who == 0:      # it is still in there
 		return f.cook.place
 	return in_
@@ -152,12 +155,13 @@ func eyes() -> Vector3:
 	if _do == UNDO:
 		return (_on_shaft(t_, ON[0], _side) + _on_shaft(t_, ON[1], _side)) * 0.5 + Vector3.UP * 0.10
 	var shafts := t_.cart.get_node("Shafts") as Node3D
-	var ahead := flat(shafts.global_basis.x).normalized()
-	return f.cook.head + Vector3(ahead.x, -0.42, ahead.y) * 2.0
+	var ahead := flat(shafts.global_basis.x).normalized() * FAR
+	return Vector3(f.cook.place.x + ahead.x, f.cook.head.y - 1.0, f.cook.place.y + ahead.y)
 
 
+## (as far as eyes() is: or one would lean back, away from one's own hands)
 func eyes_near() -> float:
-	return 0.7 if _do == UNDO else 2.2
+	return 0.7 if _do == UNDO else FAR
 
 
 func on_the_way() -> bool:

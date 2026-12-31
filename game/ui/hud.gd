@@ -619,6 +619,9 @@ func _draw_aim() -> void:
 	# a mouse with its left button down, or a finger, that moves the way you should
 	var t := fmod(Time.get_ticks_msec() / 1000.0, 1.6) / 1.6
 	var at := Vector2(size.x * 0.5, size.y - 104.0).round()
+	if _way.begins_with("drive"):
+		_draw_drive(at, t, "S" if _way == "drive_back" else "W")
+		return
 	var way := Vector2.ZERO
 	var dots := []
 	var tips := []               # broad arrow heads, in steps. Never dots to the left and right of a line: that would be a cross
@@ -679,6 +682,24 @@ func _draw_aim() -> void:
 		_aim.draw_rect(Rect2((at + dots[0]).round() - Vector2(4, 7), Vector2(8, 14)), CARROT)
 
 
+## The keys that drive the horses: W goes down again and again, and Shift beside them for a gallop. On glass the stick, pushed forwards
+func _draw_drive(at: Vector2, t: float, key: String) -> void:
+	var down := smoothstep(0.12, 0.22, t) * (1.0 - smoothstep(0.70, 0.82, t))
+	if touch:
+		_ring(at, 44.0, 0.9)
+		var k := at + Vector2(0, (-26.0 if key == "W" else 26.0) * down)
+		_aim.draw_circle(k, 19.0, INK)
+		_aim.draw_circle(k, 16.0, CHALK.lerp(CARROT, down))
+		return
+	for k: Array in [["W", Vector2(0, -22), 38.0], ["A", Vector2(-44, 22), 38.0], ["S", Vector2(0, 22), 38.0], ["D", Vector2(44, 22), 38.0], ["Shift", Vector2(-126, 22), 92.0]]:
+		var on := down if k[0] == key else 0.0
+		var r := Rect2((at + k[1] - Vector2(k[2] * 0.5, 19.0 - 3.0 * on)).round(), Vector2(k[2], 38.0))
+		_aim.draw_rect(r.grow(3.0), INK)
+		_aim.draw_rect(r, CHALK.lerp(CARROT, on))
+		_aim.draw_rect(r.grow(-3.0), Color(INK, 1.0).lerp(CARROT, on * 0.55))
+		_aim.draw_string(FONT, r.position + Vector2(0, 28), k[0], HORIZONTAL_ALIGNMENT_CENTER, k[2], 26, CHALK)
+
+
 ## a chalk picture with a dark line round it, to stand on anything
 func _inked_on(on: Control, what: String, at: Vector2, dot: float) -> void:
 	for o: Vector2 in [Vector2(-3, 0), Vector2(3, 0), Vector2(0, -3), Vector2(0, 3)]:
@@ -703,7 +724,7 @@ func ring(r: Dictionary, at := Vector2.INF) -> void:
 			_ring_end = {at = _ring_middle(), t = 0.0}
 			_ring_done += 1
 	else:
-		if _ring_was > 0.8 and _ring_now.get("busy", false) and _ring_end.is_empty():      # the last knock, and the thing that had the ring is gone with it
+		if _ring_was > 0.8 and _ring_was < 1.0 and _ring_now.get("busy", false) and _ring_end.is_empty():      # the last knock, and the thing that had the ring is gone with it
 			_ring_end = {at = _ring_middle(), t = 0.0}
 			_ring_done += 1
 		_ring_pops.clear()

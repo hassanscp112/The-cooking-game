@@ -214,6 +214,14 @@ func holds_on(done_: Callable, most := 9.0) -> float:
 var fastest := {}                # what moves -> [metres a second against the cook, when]
 
 
+var longest := {}                # what one does -> [how far a hand was from the eyes at most, metres, which, when]
+
+
+## Things go no faster than an arm swings them. A hand that comes along while you spin about may be a little quicker
+func smooth() -> bool:
+	return fastest.keys().all(func(it: String) -> bool: return fastest[it][0] < (16.0 if it in ["right", "left"] else 9.0)) and longest.values().all(func(v: Array) -> bool: return v[0] < 1.5)
+
+
 ## nothing may jump: how fast do pot, poles and hands go, seen from the cook?
 func _minds(was: Dictionary) -> void:
 	var inv := c.global_frame().affine_inverse()
@@ -229,6 +237,11 @@ func _minds(was: Dictionary) -> void:
 		if OS.has_environment("SEE") and f._job is EasyJob and absf(f._job.t - float(OS.get_environment("SEE"))) < 0.09:
 			print("SEE %.3f %s %s in the world %s held %s do %s here %.3f st %s" % [f._job.t, it[0], p.snapped(Vector3.ONE * 0.001), it[1].snapped(Vector3.ONE * 0.001), held, f._job.get("_do"), f._job.get("_here"), f._job.get("_st")])
 		was[it[0]] = [p, held]
+	for h in c.hands:                                         # an arm is no rubber band
+		var d := h.shown.origin.distance_to(c.head)
+		var in_ := "%s %s" % [job_().trim_prefix("a_travel_").trim_suffix(".gd"), f._job.get("_do") if f._job else ""]
+		if d > longest.get(in_, [0.0])[0]:
+			longest[in_] = [snappedf(d, 0.01), "right" if h.side > 0.0 else "left", snappedf(f._job.t, 0.01) if f._job is EasyJob else 0.0]
 
 
 func leg_() -> Vector3:

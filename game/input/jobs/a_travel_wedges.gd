@@ -31,7 +31,7 @@ func walks() -> bool:
 
 func _train() -> Train:
 	var t := f.cook.kitchen.get_node_or_null("Travel") as Travel
-	return t.train if t and t.cart and t.train.two() else null
+	return t.train if t and t.cart and t.train.two() and Train.built else null
 
 
 func _at() -> Transform3D:

@@ -13,9 +13,12 @@ const QUICK := 0.75              # how soon it bends more or less, every second
 const LOW := 0.80                # half of what they need between walls and rails that are lower than the roof,
 const TALL := 1.08               # and between trees and houses: so far the straw reaches
 const BRAKES := 3.0              # metres a second squared, before something
+const SHIES := 11.0              # and that hard they stop at worst: when they thought there was a way round, and there is none
+const SEES := 4.6                # so far at least they look when they only go ahead: nearer than that there is no more going round a thing
 const TRIES := [0.04, 0.09, 0.15, 0.21, 0.27]      # so much sharper or wider it tries: round a tree, but not off to somewhere else. Then it rather goes slower
 const CROOKED := 0.42            # the land may be so much higher on one side than on the other, for every metre
 const STEEP := 0.50              # and rise so much
+const BANK := 1.0                # and so high is the bank of a brook at most: that they go down and up again
 
 var way: TravelWay
 var p := Vector2.ZERO
@@ -54,7 +57,7 @@ static func sharpest(v: float) -> float:
 func steer(want: float, v: float, dt: float) -> float:
 	var most := sharpest(v)
 	var to := want * most
-	var far := clampf(v * v / (2.0 * BRAKES) + 1.6, 2.4, 11.0)
+	var far := clampf(v * v / (2.0 * BRAKES) + 1.6, 2.4 if want else SEES, 11.0)
 	free = _reach(to, far)
 	avoids = false
 	if free < far:
@@ -97,7 +100,8 @@ func _reach(to: float, far: float) -> float:
 	var b := k
 	var s := 0.0
 	var high := Clearing.high(q)
-	var stuck := room(q)                                       # already too near to something: then only nearer is wrong
+	var was := room(q)
+	var stuck := was                                          # already too near to something: then only nearer is wrong
 	while s < far:
 		b = move_toward(b, to, 0.16)
 		a += b * 0.5
@@ -105,16 +109,25 @@ func _reach(to: float, far: float) -> float:
 		s += 0.5
 		var r := room(q)
 		if r < 0.0 and r < stuck - 0.02:
-			return s - 0.5
+			return s - 0.5 + 0.5 * maxf(0.0, was) / (maxf(0.0, was) - r)
+		was = r
 		stuck = minf(r, 0.0) if stuck < 0.0 else 0.0
 		var up := Clearing.high(q)
-		if absf(up - high) > STEEP * 0.5:
+		if absf(up - high) > STEEP * 0.5 and not _only_a_bank(q, a, up, high):
 			return s - 0.5
 		high = up
 		var side := Vector2.from_angle(a).orthogonal() * 0.75
-		if absf(Clearing.high(q + side) - Clearing.high(q - side)) > CROOKED * 1.5:
+		var tips := absf(Clearing.high(q + side) - Clearing.high(q - side))
+		if tips > CROOKED * 1.5 and (tips > 0.85 or not _only_a_bank(q, a + PI * 0.5, up, up)):
 			return s - 0.5
 	return far
+
+
+## The bank of a brook: steep, but not for long, and nowhere deeper than a horse walks through. What goes on being steep is a wall
+static func _only_a_bank(q: Vector2, a: float, up: float, was: float) -> bool:
+	var way_ := Vector2.from_angle(a)
+	return absf(up - was) < 0.5 and range(1, 6).all(func(i: int) -> bool: return absf(Clearing.high(q + way_ * i * 0.5) - was) < BANK) \
+		and range(1, 6).all(func(i: int) -> bool: return absf(Clearing.high(q - way_ * i * 0.5) - was) < BANK)
 
 
 ## So much more room there is here than horses and carts need, less than 0: too little
@@ -132,7 +145,7 @@ static func land(q: Vector2) -> float:
 	if _solid.is_empty():
 		_survey()
 	var there := VillageLand.has(q)
-	var r := Clearing.room_at(q) - LOW
+	var r := minf(Clearing.room_at(q), VillageLand.cart_room(q)) - LOW
 	var past := VillageLand.ahead(q)
 	if absf(past) < 2.2:                                      # in the gate each of the two lands ends for its own table
 		var beside := absf((q - VillageLand._gate).cross(VillageLand._out))

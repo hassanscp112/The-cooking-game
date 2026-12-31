@@ -11,6 +11,8 @@ const PLACES := {travel_poles = ["stand", "cart"], cauldron = ["chain", "cart"]}
 const ON_LEG := 1.15             # where a hand has a leg, metres from its foot
 const FOLDS := 0.42              # seconds until the poles are together, or apart
 const ROUND := 1.60              # so far from the middle of the fire you go round it, when the poles stand there
+const SHOULDERS := 0.42          # seconds for swinging the poles up before a short way
+const ARRIVES := 0.50            # seconds from there until it is over its place
 const NEAR := 0.62               # so near to its place it is already on its way out of the carrying arms
 
 var packs := false
@@ -94,7 +96,7 @@ func _looked_at(t_: Travel, it: Item) -> bool:
 	if it.where == "cart":
 		return Travel.off(f, it.global_transform * Vector3(0, 0.2, 0), it.global_transform * Vector3(0, 2.1, 0)) < 0.24
 	return range(3).any(func(i: int) -> bool:
-		var leg := t_.poles.global_transform * FoldTripod.leg(i, t_.poles.open)
+		var leg := t_.poles.global_transform * t_.poles.leg_now(i)
 		return Travel.off(f, leg * Vector3(0, 0.5, 0), leg * Vector3(0, 2.2, 0)) < 0.13)
 
 
@@ -212,18 +214,59 @@ func in_between() -> Array:
 
 ## Nobody walks through the fire, and beside the first one a small table stands, too: then you go round the other way
 func stands() -> Variant:
+	var to: Variant = _where_to()
+	if to != null and _do == BRING and _st < SHOULDERS and _swing > 1.2 and f.cook.place.distance_to(_beside(_travel(), _it)) < 2.6:
+		return f.cook.place + (to - f.cook.place).limit_length(0.05)      # first the long poles are round and up, then you go: on a short way they would fly past you
+	return to
+
+
+func _where_to() -> Variant:
 	var t_ := _travel()
-	var to: Variant = spot() if on else null
-	if t_ == null or to == null:
+	if t_ == null or not on or spot() == null:
 		return null
+	var to: Vector2 = super.stands()                         # round the cart, if it is in between
 	var fire := flat(t_.spot())
+	if _st < _seen_at or to.distance_to(_seen_to) > 0.6:      # (where one stands at the cart moves along a little while one runs)
+		_seen_to = to
+		_corner = to if _clear(f.cook.place, to) else _by_one_corner(fire, to)
+		_turned = _corner == to
+	_seen_at = _st
+	if _corner.is_finite():
+		_turned = _turned or f.cook.place.distance_to(_corner) < 0.08      # from here it is free, even if one brushes along something
+		return to if _turned else _corner
 	if _clear(f.cook.place, to):
-		return super()
+		return to
 	for far_: float in [1.05, 1.3, ROUND]:                   # as close to the fire as one gets round it
 		if far_ == ROUND or _open(fire, far_, (f.cook.place - fire).normalized(), _turns(fire, far_, to)):
-			var next := _about(fire, far_, to)
-			return next if next != to else super()
-	return super()
+			return _about(fire, far_, to)
+	return to
+
+
+var _corner := Vector2.INF       # where one turns on the way,
+var _turned := false             # one has been there,
+var _seen_to := Vector2.INF      # to this place
+var _seen_at := 0.0
+
+
+## With one turn on the way: the shortest one. INF: it takes more than that
+func _by_one_corner(fire: Vector2, to: Vector2) -> Vector2:
+	var me := f.cook.place
+	var best := Vector2.INF
+	var least := INF
+	for far_: float in [0.8, 1.1, 1.5, 2.0]:
+		for i in 20:
+			var p := fire + Vector2.from_angle(TAU * i / 20.0) * far_
+			var long := me.distance_to(p) + p.distance_to(to)
+			if long < least and me.distance_to(p) > 0.15 and _free(p) and _roomy(me, p) and _roomy(p, to):
+				least = long
+				best = p
+	return best
+
+
+## nothing stands in the straight way there, nor right beside it, where one would brush along it and stay behind
+func _roomy(a: Vector2, b: Vector2) -> bool:
+	var out := (b - a).normalized().orthogonal() * 0.13
+	return _clear(a, b) and range(2, 8).all(func(n: int) -> bool: return _free(a.lerp(b, n / 9.0) + out) and _free(a.lerp(b, n / 9.0) - out)) and (_free(a + out) and _free(a - out) or a == f.cook.place)
 
 
 ## nothing stands in the straight way there
@@ -296,6 +339,7 @@ func works(dt: float) -> void:
 
 
 var _swing := 0.0                # how far it still goes through the air, turning counted in
+var _far := INF                  # how far you still are from where you stand for it
 
 
 func _hands_there() -> bool:
@@ -334,13 +378,21 @@ func thing(dt: float) -> Transform3D:
 			return f.hand().aim
 		return _goal
 	if _st == 0.0:                                           # just taken: from here it goes on
+		_far = INF
 		return _it.global_transform
-	if _do == BRING and f.cook.place.distance_to(_beside(t_, _it)) < NEAR:
-		var to := _over(t_)
-		_swing = _it.global_transform.translated_local(_it.shapes_middle()).origin.distance_to(to * _it.shapes_middle()) + 0.5 * _it.global_basis.get_rotation_quaternion().angle_to(to.basis.get_rotation_quaternion())
-		return to
-	_swing = 0.0
-	return carried(f.cook, _it) if _it is FoldTripod else carried_low(f.cook, _it)
+	var to := carried(f.cook, _it) if _it is FoldTripod else carried_low(f.cook, _it)
+	var far_ := f.cook.place.distance_to(_beside(t_, _it))
+	if _do == BRING and far_ < NEAR and _far >= NEAR:
+		f._r.there_by(ARRIVES)
+	_far = far_
+	if _do == BRING and far_ < NEAR:                         # over the fire: the nearer you are the further out, for arms only reach so far
+		to = _over(t_) if packs else to.interpolate_with(_over(t_), smoothstep(NEAR, 0.16, far_))
+	return _swings(to)
+
+
+func _swings(to: Transform3D) -> Transform3D:
+	_swing = _it.global_transform.translated_local(_it.shapes_middle()).origin.distance_to(to * _it.shapes_middle()) + 0.5 * _it.global_basis.get_rotation_quaternion().angle_to(to.basis.get_rotation_quaternion())
+	return to
 
 
 ## A full pot hangs low before you, however far you look down: one still sees where one goes
@@ -468,7 +520,7 @@ static func on_leg(it: FoldTripod, c: Cook, side: float) -> Array:
 		if much > most:
 			most = much
 			best = i
-	var leg := g * FoldTripod.leg(best, it.open)
+	var leg := g * it.leg_now(best)
 	return [leg * Vector3(0, ON_LEG, 0), leg.basis.y]
 
 
@@ -476,10 +528,12 @@ func pace() -> float:
 	if f.hand().held and _do == BRING and _st == 0.0:
 		return 0.0
 	if f.hand().held:
-		return maxf({BRING: 0.30, PUT: 0.14, DOWN: 0.24}.get(_do, 0.3), _swing * 0.55 if _do == BRING else 0.0)      # a long swing takes its time
-	if _do == OPEN or _do == TAKE:
+		if _do != BRING:
+			return {PUT: 0.14, DOWN: 0.24}.get(_do, 0.3)
+		return maxf(0.30, minf(_swing * 0.55, INF if _far > NEAR else ARRIVES * 0.7))      # a long swing takes its time. But not where you stop: it would go on without you
+	if _do == OPEN or _do == TAKE and _faced:
 		return calm(lerpf(0.18, 0.04 if _do == TAKE else 0.012, smoothstep(0.04, 0.26, _here)))
-	return calm(0.20)
+	return calm(0.20, 0.26)                                  # they only come along with you
 
 
 # ------------------------------------------------------------ set down on the way

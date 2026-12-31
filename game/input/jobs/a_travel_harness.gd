@@ -151,6 +151,12 @@ func in_between() -> Array:
 	return [_travel().cart.global_transform * Transform3D(Basis(), Vector3(mid, 0, 0)), Vector2(mid + OpenCart.HALF.x, 0.62)]
 
 
+## round its head you run with your eyes on it
+func watches() -> Variant:
+	var h := _travel().horse
+	return h.global_transform * Vector3(0, 1.15, -0.55) if h else null
+
+
 func pace() -> float:
 	return calm({COIL: 0.16, SWING: 0.24, THROW: 0.14}.get(_do, lerpf(0.18, 0.03, smoothstep(0.02, 0.22, _here))))
 

@@ -23,7 +23,9 @@ void vertex() {
 
 void fragment() {
 	vec3 flat_n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
-	NORMAL = dot(flat_n, NORMAL) < 0.0 ? -flat_n : flat_n;
+	flat_n = dot(flat_n, NORMAL) < 0.0 ? -flat_n : flat_n;
+	vec3 round_n = normalize(NORMAL);
+	NORMAL = lit < 0.5 ? flat_n : (wears.x < 0.5 || wears.x > 24.5) && wears.w < 0.5 ? round_n : normalize(mix(flat_n, round_n, smoothstep(0.72, 0.90, dot(flat_n, round_n))));      // straw and hay (0, 25) are soft over their bends; other things keep their edges, and what is round (a trunk, a stone, a dome) shows no hard corners
 	vec3 face = mat3(INV_VIEW_MATRIX) * NORMAL;
 	const vec3 GREY = vec3(0.3, 0.59, 0.11);
 	vec3 a = texture(tiles, vec3(UV, wears.x)).rgb * DYES[int(wears.w)];
@@ -37,7 +39,7 @@ void fragment() {
 	vec3 warm = vec3(1.0, 0.60, 0.28);
 	float burning = lamp_power * (wears.w > 14.5 ? rooms : wears.w > 10.5 ? 0.0 : 1.0);
 	EMISSION = col * (COLOR.r * left.x * from_sky(face) + mix(0.35, 1.0, COLOR.r) * left.y * from_sun(at, face) + warm * (2.6 * COLOR.a * lamp_power * lit));
-	EMISSION = mix(EMISSION, mix(EMISSION * vec3(0.20, 0.19, 0.15), warm * 1.25, burning), shines);      // by day old glass, smoky and dark
-	ALBEDO = col * COLOR.r * mix(vec3(1.0), vec3(0.20, 0.19, 0.15), shines);
+	EMISSION = mix(EMISSION, mix(EMISSION * vec3(0.10, 0.095, 0.08), warm * 1.25, burning), shines);      // by day old glass, smoky and dark
+	ALBEDO = col * COLOR.r * mix(vec3(1.0), vec3(0.10, 0.095, 0.08), shines);
 	FOG = air_to(at, CAMERA_POSITION_WORLD);
 }

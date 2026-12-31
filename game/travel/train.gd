@@ -66,6 +66,7 @@ var _rides: Array[Array] = []                # the same for what lies on it
 var _pieces := {}                            # name -> where it stood
 var _table_at: Variant = null
 var _late := false
+var _told_lies := {}              # and where the host said they lie on it
 var _wedges: Array[MeshInstance3D] = []
 var _strand: Cords
 var _peg: MeshInstance3D
@@ -100,9 +101,19 @@ func horse() -> Horse:
 	return cart().horse if is_instance_valid(cart().horse) else null
 
 
-## there are two carts now, and somewhere to go
-func two() -> bool:
+## The food cart stands in the camp, ready, and the first cart beside it as the storage
+func there() -> bool:
 	return t != null and t.cart != null and t.way != null and cart() != null and cart().stage == KitchenComes.DONE and t.journey.stand != Transform3D.IDENTITY and horse() != null
+
+
+## Hooking the food cart on behind is not made as easy as the rest yet: only the tests switch it on
+static var built := false
+
+
+## Two carts are on their way, or somebody packs the second one: its roof is not up, or it isn't at its place. As long as its roof is up the kitchen stays at home,
+## and one rides out with the first cart and one horse, as before
+func two() -> bool:
+	return there() and (cart().high < 1.0 or out > 0.0 or hooked or tied or rolled())
 
 
 ## how many horses are before the first cart
@@ -199,7 +210,7 @@ func home_again() -> void:
 		_show(false)
 	if cart() and cart().stage == KitchenComes.DONE:
 		cart().high = 1.0
-	if two() and (_here or _calls != 0):
+	if there() and (_here or _calls != 0):
 		_home()
 	begin()
 
@@ -294,11 +305,11 @@ func second_ready() -> bool:
 ## The way of the first horse from its place to the cart when that is the storage, or back: [points, where it looks in the end]
 func first_walks(come: bool, in_front: bool) -> Array:
 	if come:
-		var to := t._harness_at(AHEAD)
+		var to := t._harness_at(t._gap)
 		return [[Vector3(-7.55, 0, 0.35), Vector3(-7.35, 0, 2.6), Vector3(-6.75, 0, 4.3), to[0]], to[1]]
 	var at := Places.at("horse")
 	var p: Array = [Vector3(-7.2, 0, 5.4), Vector3(-7.7, 0, 3.4), Vector3(-7.7, 0, 0.6), at.origin]
-	return [([t._harness_at(AHEAD)[0]] if in_front else []) + p, at.basis.get_euler().y]
+	return [([t._harness_at(AHEAD if two() else 2.6)[0]] if in_front else []) + p, at.basis.get_euler().y]
 
 
 ## the second one goes first: it stands nearer to the road
@@ -366,7 +377,7 @@ func may_step_back() -> bool:
 
 
 func _mind_second(dt: float) -> void:
-	var wanted := t.wanted or tied
+	var wanted := t.wanted and two() or tied
 	if wanted and not _here and _calls != 1:
 		_call(true)
 	elif not wanted and _calls != -1 and (_here and _gap >= AHEAD or _calls == 1) and t._calls == 0 and not t.harnessed():      # the first one goes home first
@@ -553,7 +564,7 @@ func _do_hang(_who: int, much: float) -> void:
 
 ## Which way does the roof go now? -1 down for the road, 1 up, 0: it is where it belongs
 func roof_goes() -> int:
-	if not two() or pulls or hooked and t.place == "camp" or t.moving:
+	if not there() or not built or pulls or hooked and t.place == "camp" or t.moving:
 		return 0
 	if rolled():
 		return 1 if t.place != "camp" and cart().high < 1.0 else 0
@@ -563,13 +574,13 @@ func roof_goes() -> int:
 
 
 func _may_sink(_who: int, much: float) -> bool:
-	return is_finite(much) and two() and signf(much) == roof_goes() and (much > 0.0 or cart().high < 1.0 or t.nobody_eats())
+	return is_finite(much) and there() and signf(much) == roof_goes() and (much > 0.0 or cart().high < 1.0 or t.nobody_eats())
 
 
 ## Somebody lifts the roof a little, as in the camp when it was new (KitchenComes.raised), or lets it down the same way back: up over its notch, the iron tongues
 ## tip out, and down to the next one
 func _do_sink(_who: int, much: float) -> void:
-	if not two() or not is_finite(much):
+	if not there() or not is_finite(much):
 		return
 	var k := cart()
 	_held = 0.0
@@ -588,7 +599,7 @@ func _do_sink(_who: int, much: float) -> void:
 
 ## the host says where it lies, or it would lie a notch lower for one of us
 func _may_rests(who: int, n: int) -> bool:
-	return who == 1 and n >= 0 and n <= NOTCHES and two()
+	return who == 1 and n >= 0 and n <= NOTCHES and there()
 
 
 func _do_rests(_who: int, n: int) -> void:
@@ -620,7 +631,7 @@ func _settle(dt: float) -> void:
 
 ## 1: the wedges can go out, -1: they can go back under the wheels, 0: neither
 func wedges_go() -> int:
-	if not two() or pulls or t.moving:
+	if not there() or not built or pulls or t.moving:
 		return 0
 	if rolled():
 		return -1 if t.place != "camp" and out > 0.0 else 0
@@ -766,7 +777,7 @@ func _haul(dt: float) -> void:
 # ------------------------------------------------------------ every frame, asked for by Travel after the first cart has its place
 
 func follows(dt: float) -> void:
-	if not two():
+	if not there():
 		return
 	_make()
 	_find_way()
@@ -987,12 +998,13 @@ func _load_up() -> void:
 	for r in _rides:
 		r[0].physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	for it in kitchen.items:
-		var parked := back * it.global_transform
+		var parked: Transform3D = _told_lies.get(it.id, back * it.global_transform)
 		if it is TravelGear or it is Hung or it is Haul or it is Trug and it.hooked or with.has(it) or not it.holders.is_empty() or not _aboard(parked.origin):
 			continue
 		_rides.append([it, parked, it.physics_interpolation_mode])
 		it.on_the_road = true
 		it.settle()
+	_told_lies = {}
 
 
 static func _aboard(p: Vector3) -> bool:
@@ -1126,7 +1138,7 @@ func _say_what_next() -> void:
 
 func _sounds(dt: float) -> void:
 	var at := cart().cart.global_position
-	Sfx.hold("train_wheels", "barrow_roll", at + Vector3.UP * 0.2, 0.30 + 0.35 * minf(1.0, v / Travel.TROT), 2.4)
+	Travel.wheels("train_wheels", at, 0.30 + 0.35 * minf(1.0, v / Travel.TROT))
 	_clank -= dt * v
 	if _clank < 0.0:
 		_clank = randf_range(1.8, 4.5)
@@ -1136,8 +1148,17 @@ func _sounds(dt: float) -> void:
 
 # ------------------------------------------------------------ a late friend
 
+## where each thing lies on it, by its number, see Journey.lies()
+func lies() -> Dictionary:
+	var out_ := {}
+	for r: Array in _rides:
+		if is_instance_valid(r[0]) and r[0] is Item:
+			out_[r[0].id] = r[1]
+	return out_
+
+
 func pack() -> Dictionary:
-	return {out = out, pole = pole, bars = bars.duplicate(), tied = tied, reins = reins, strap = strap, hung = hung, hooked = hooked, u = u - _from, v = v, pulls = pulls.duplicate(), here = second_ready(), calls = _calls, high = cart().high} if two() else {}
+	return {out = out, pole = pole, bars = bars.duplicate(), tied = tied, reins = reins, strap = strap, hung = hung, hooked = hooked, u = u - _from, v = v, pulls = pulls.duplicate(), here = second_ready(), calls = _calls, high = cart().high, lies = lies()} if two() else {}
 
 
 func unpack(w: Dictionary) -> void:
@@ -1160,6 +1181,7 @@ func unpack(w: Dictionary) -> void:
 	v = w.v
 	cart().high = w.high
 	_late = _table_at == null and w.u > 0.0005
+	_told_lies = w.get("lies", {}) if _late else {}
 	u = _from + w.u
 	if w.here:
 		if not second_ready():

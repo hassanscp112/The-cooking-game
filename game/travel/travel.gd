@@ -36,7 +36,7 @@ const SIT := OpenCart.HALF.y - 0.33            # so far in that no hood touches 
 const SEAT := [[Vector3(BENCH_X, BENCH, 0.0), -90.0], [Vector3(0.62, 1.0, SIT), 180.0], [Vector3(0.0, 1.0, SIT), 180.0], [Vector3(-0.62, 1.0, SIT), 180.0]]
 const COMES := [Vector3(-OpenCart.HALF.x - 4.6, 0, 1.9), Vector3(1.2, 0, 2.3), Vector3(OpenCart.HALF.x + 3.3, 0, 2.3)]      # how the horse walks round the cart until it is before the shafts
 const BACK := 1.75               # so far before them it turns round, and then it steps back in between
-const STEPS_BACK := 1.0          # metres a second
+const STEPS_BACK := 1.4          # metres a second
 
 const GRAIN := 0.1
 const SOFT := 14                 # so many grains to both sides are mixed
@@ -58,6 +58,7 @@ var coach := Coachman.new()
 var s := START                   # how far the cart is, metres
 var v := 0.0
 var _push := 0.0                 # how fast v changes now
+var _seen_v := 0.0               # the speed the cart leans by, where only the driver's news say it
 var gait := 0                    # what the driver wants: 0 to stand, 1 to go, 2 to gallop, -1 to go back
 var shaft := 0.0                 # how far somebody has lifted the shafts to the horse, 1: up there
 var hitched := false             # the horse is in its harness
@@ -104,6 +105,7 @@ var _steers := 0.0               # where the driver holds the reins, -1 left, 1 
 var _land := {}                  # how high it is under the wheels, every GRAIN metres of the way
 var _clank := 0.0
 var _flick := 0.0
+var _drove := 0.0                # seconds that you have driven yourself
 
 
 func _ready() -> void:
@@ -189,7 +191,7 @@ func _mind_way() -> void:
 		_tables(true)
 
 
-## may things be packed? Not between the day the food cart is paid for and the day it stands
+## May things be packed? Not between the day the food cart is paid for and the day it stands
 func may_pack() -> bool:
 	return journey.kitchen_cart.stage < KitchenComes.PAID or journey.kitchen_cart.stage == KitchenComes.DONE
 
@@ -420,9 +422,9 @@ func _call_horse(come: bool) -> void:
 	horse.led = Callable()
 	stable.goes(horse)
 	horse.pace = 4.4 if come else 2.4
-	horse.brisk = 1.5 if come else 0.7
-	if train.two():
-		_gap = Train.AHEAD if come else _gap
+	horse.brisk = 2.2 if come else 0.7
+	if home() and journey.stand != Transform3D.IDENTITY:     # from beside the kitchen
+		_gap = (Train.AHEAD if train.two() else BACK) if come else _gap
 		var way_ := train.first_walks(come, in_front)
 		horse.walk(way_[0], way_[1])
 	elif not come and not home():
@@ -524,7 +526,7 @@ func _horse_home() -> void:
 func _mind_horse(dt: float) -> void:
 	var on_it := int(poles.where == "cart") + int(pot.where == "cart")
 	_begun = maxf(0.0, _begun - dt)
-	var needs := way != null and may_pack() and not rolls.on and (on_it > 0 and packing or _begun > 0.0 or hitched or train.tied or not home())      # you begin to pack, and it sees that you are leaving: it is there when you are done
+	var needs := way != null and (may_pack() or not home()) and not rolls.on and (on_it > 0 and packing or _begun > 0.0 or hitched or train.tied or not home())      # you begin to pack, and it sees that you are leaving: it is there when you are done
 	wanted = needs
 	if wanted and not harnessed() and _calls != 1:
 		if train.first_may_come():
@@ -664,6 +666,10 @@ func _outline() -> void:
 			m.global_transform = pot_at(key[1])
 		else:
 			m.global_transform = poles_at("cart") if key[1] == "cart" else Transform3D(poles_at("stand").basis, spot())
+			var slope := FoldTripod.under(m.global_transform)
+			if key[1] == "stand" and not slope.is_equal_approx(_outline_on):      # each foot on the ground there
+				_outline_on = slope
+				m.mesh = FoldTripod.whole(1.0, slope)
 
 
 # ------------------------------------------------------------ the fire
@@ -729,6 +735,30 @@ func holds_us() -> String:
 	return "Roll the cart to its place first" if rolls.on else "Pack the tripod first" if not loaded() else train.holds_us() if train.two() else "Harness the horse first" if not (hitched and reins and ready_for_it()) else ""
 
 
+## what is still to be done until they can go, or until the camp stands at a new place: the row at the top, see ui/steps.gd
+func steps() -> Array:
+	if cart == null or journey == null or way == null or moving or rolls.on or train.two():
+		return []
+	var on_it := [float(pot.where == "cart"), float(poles.where == "cart")]
+	if packing:
+		return [{of = "road", at = 10, mark = "pot", part = on_it[0]}, {of = "road", at = 20, mark = "poles", part = on_it[1]},
+			{of = "road", at = 30, mark = "strap", part = 1.0 if ready_to_go() else 0.3 * float(hitched) + 0.6 * float(hitched and reins)}]
+	if seats.values().has(0) or home() and not journey.fire.packed:      # there the first fire has its own row, see journey.gd
+		return []
+	return [{of = "camp", at = 40, mark = "poles", part = poles.open if poles.where == "stand" else 0.0}, {of = "camp", at = 50, mark = "pot", part = float(pot.where == "chain")}]
+
+
+var _told_why := -9.0
+
+## the driver pulls at the reins, but something is not done yet
+func _says_why() -> void:
+	var now := Time.get_ticks_msec() * 0.001
+	var main := kitchen.get_parent()
+	if now - _told_why > 5.0 and "hud" in main:
+		_told_why = now
+		main.hud.toast(holds_us() + ".", 3.0)
+
+
 func driver() -> int:
 	for who: int in seats:
 		if seats[who] == 0:
@@ -774,6 +804,14 @@ func _leads() -> bool:
 	return who == kitchen.me() or who == 0 and kitchen.host()
 
 
+## you would like to go on, and something is in the way
+func stuck() -> bool:
+	return _stuck > 0.6
+
+
+var _stuck := 0.0
+
+
 func _drive(dt: float) -> void:
 	if rolls.on:                                              # it is moved by hand
 		v = 0.0
@@ -785,9 +823,12 @@ func _drive(dt: float) -> void:
 	var c := kitchen.my_cook()
 	var keys := Vector2.ZERO
 	var fast := false
-	if driver() == kitchen.me() and kitchen.flat and _come.get(driver(), {t = 0.0}).t > DOWN * 0.9 and ready_to_go():
-		keys = kitchen.flat.walk
-		fast = kitchen.flat.sprint
+	if driver() == kitchen.me() and kitchen.flat and _come.get(driver(), {t = 0.0}).t > DOWN * 0.9:
+		if ready_to_go():
+			keys = kitchen.flat.walk
+			fast = kitchen.flat.sprint
+		elif kitchen.flat.walk.y < -0.3:
+			_says_why()
 	_stood = _stood + dt if absf(v) < 0.03 else 0.0
 	var to := 0
 	var want := 0.0
@@ -804,6 +845,14 @@ func _drive(dt: float) -> void:
 	_steers = lerpf(_steers, keys.x, 1.0 - exp(-9.0 * dt))
 	if to != gait:
 		act("rein", [to])
+	if to > 0 and v > 1.0:                                    # you know how it goes: the picture of the keys may leave
+		_drove += dt
+		if _drove > 3.0:
+			kitchen.flat.done["reins"] = true
+	if to > 0 and absf(v) < 0.06 and coach.free < 0.5:        # there is no way on: the keys come up again and show how to get away from there
+		_stuck = minf(_stuck + dt, 1.0)
+	elif v < -0.6 or v > 1.0:
+		_stuck = 0.0
 	if want > 0.0 and _someone_ahead() and _wait < 6.0:       # it waits until they are out of its way
 		want = 0.0
 		_wait += dt
@@ -818,7 +867,8 @@ func _drive(dt: float) -> void:
 			var most := coach.steer(keys.x, v, dt)
 			if most < want:
 				want = most
-				brake = Coachman.BRAKES * 1.4
+				brake = clampf(v * v / maxf(0.1, 2.0 * coach.free), Coachman.BRAKES * 1.4, Coachman.SHIES)
+				v = minf(v, sqrt(2.0 * Coachman.SHIES * maxf(0.0, coach.free - 0.02)))
 	elif keys.y > 0.3:
 		brake = BRAKE
 	elif v > 0.0:                                             # it rolls out, and can still be steered
@@ -840,6 +890,7 @@ func _drive(dt: float) -> void:
 		v = 0.0
 		_push = 0.0
 	moving = absf(v) > 0.02
+	_seen_v = v
 	_told += dt
 	if kitchen.linked() and multiplayer.get_peers():
 		if moving and _told > TELL:
@@ -865,6 +916,8 @@ func _goes_along(dt: float) -> void:
 	moving = absf(v) > 0.02
 	if not moving:
 		v = 0.0
+	_push = clampf((v - _seen_v) * 5.0, -Coachman.SHIES, PUSH)      # it leans here as it does for the driver, and stands straight in the end
+	_seen_v += (v - _seen_v) * (1.0 - exp(-5.0 * dt))
 	_steers = lerpf(_steers, clampf(way.bend(s + HORSE) / Coachman.sharpest(v), -1.0, 1.0), 1.0 - exp(-6.0 * dt))
 
 
@@ -1171,9 +1224,10 @@ static func _places() -> Array[Vector2]:
 
 func _level(q: Vector2) -> bool:
 	var h := Clearing.high(q)
-	return Clearing.wet(q, h) <= 0.0 and range(8).all(func(i: int) -> bool: return absf(Clearing.high(q + Vector2.from_angle(i * TAU / 8.0) * 1.1) - h) < 0.22)
+	return Clearing.wet(q, h) <= 0.0 and range(8).all(func(i: int) -> bool: return absf(Clearing.high(q + Vector2.from_angle(i * TAU / 8.0) * 1.1) - h) < FoldTripod.STEEP * 0.9)
 
 
+var _outline_on := Vector3.ZERO
 var _free_at := Vector2.INF
 var _free_for := -INF
 
@@ -1351,13 +1405,19 @@ func _cloud(p: Vector3, wide: float, much: float) -> void:
 	dust.puff(p, wide * (0.75 if Stable.on_stones(q) else 1.0), minf(0.75, much) * (0.40 if Stable.on_stones(q) else 1.0))
 
 
+## how wheels sound here: on earth and stones, or rumbling over the hollow planks of a bridge
+static func wheels(key: String, at: Vector3, loud: float) -> void:
+	var hollow := VillageBridges.underfoot(Vector2(at.x, at.z)) != ""
+	Sfx.hold(key + ("_planks" if hollow else ""), "plank_wheels" if hollow else "barrow_roll", at + Vector3.UP * 0.2, loud, 2.4)
+
+
 func _sounds(dt: float) -> void:
 	_flick = maxf(0.0, _flick - dt * 2.2)
 	_whirl(dt)
 	if absf(v) < 0.05:
 		return
 	var much := minf(1.3, absf(v) / TROT)
-	Sfx.hold("travel_wheels", "barrow_roll", _pose.origin + Vector3.UP * 0.2, 0.35 + 0.55 * much, 2.4)
+	wheels("travel_wheels", _pose.origin, 0.35 + 0.55 * much)
 	_clank -= dt * absf(v) * 0.6
 	if _clank < 0.0:                                         # something on it always knocks a little
 		_clank = randf_range(1.8, 5.0)
@@ -1539,7 +1599,7 @@ func pack() -> Dictionary:
 	if cart == null:
 		return {}
 	return {train = train.pack(), rolls = rolls.pack(), seats = seats.duplicate(), s = s, v = v, gait = gait, way = [way.base, way.line.slice(maxi(0, way.line.size() - 400))] if way else [], shaft = shaft, hitched = hitched, reins = reins, ever = _ever, here = harnessed() and _gap <= 0.0, calls = _calls,
-		gear = {poles = [poles.where, poles.turn, poles.spread], pot = [pot.where, pot.turn]}, packing = packing, camp_at = camp_at}
+		gear = {poles = [poles.where, poles.turn, poles.spread], pot = [pot.where, pot.turn]}, packing = packing, camp_at = camp_at, lies = journey.lies()}
 
 
 func unpack(w: Dictionary) -> void:
@@ -1571,6 +1631,7 @@ func unpack(w: Dictionary) -> void:
 	_off = 0.0
 	_fresh = true
 	_late = not home() and not journey.rolls()
+	journey.told = w.get("lies", {}) if _late else {}
 	for what: String in w.gear:
 		var it: Item = {poles = poles, pot = pot}.get(what)
 		var to: Array = w.gear[what]

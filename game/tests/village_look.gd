@@ -33,6 +33,8 @@ func _ready() -> void:
 						v._plugs[n].visible = false
 				for t: Trees in place.find_children("*", "Trees", true, false):
 					t.far = 200.0
+			"swap":                                             # swap FILE.glb: pieces just built, without importing the whole village anew
+				_swap(w[1])
 			"hide":
 				for n: Node3D in place.find_children(w[1], "", true, false):
 					n.visible = false
@@ -41,6 +43,17 @@ func _ready() -> void:
 				cam.fov = float(w[7])
 				cam.near = 0.05
 				cam.look_at_from_position(Vector3(float(w[1]), float(w[2]), float(w[3])), Vector3(float(w[4]), float(w[5]), float(w[6])))
+			"sheep", "duck":                                    # sheep 0 DX UP DZ FOV: from there, relative to where it is just now
+				cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+				cam.near = 0.05
+				cam.position = Vector3(90, 5, 5)
+				for i in 40:
+					await get_tree().process_frame
+				var l: VillageLife = place.find_children("Life", "", true, false)[0]
+				var of: MultiMeshInstance3D = l._sheep if w[0] == "sheep" else l._ducks
+				var m := of.multimesh.get_instance_transform(int(w[1])).origin
+				cam.fov = float(w[5])
+				cam.look_at_from_position(m + Vector3(float(w[2]), float(w[3]), float(w[4])), m + Vector3.UP * (0.45 if w[0] == "sheep" else 0.05))
 			"top":
 				cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 				cam.keep_aspect = Camera3D.KEEP_WIDTH
@@ -56,6 +69,28 @@ func _ready() -> void:
 				get_viewport().get_texture().get_image().save_png(a[0].path_join(w[1] + ".png"))
 				RenderingServer.render_loop_enabled = false
 	get_tree().quit()
+
+
+func _swap(file: String) -> void:
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	doc.append_from_file(file, state)
+	var fresh := doc.generate_scene(state)
+	for v: Village in place.find_children("*", "Village", true, false):
+		for f in v.find_children("*", "Fineness", true, false):      # its plainer shapes are still the old ones
+			f.set_process(false)
+		for n in fresh.find_children("*", "", true, false):
+			var mesh: Mesh = (n.mesh as ImporterMesh).get_mesh() if n is ImporterMeshInstance3D else n.mesh if n is MeshInstance3D else null
+			if mesh == null or String(n.name).get_slice("_L", 1).is_valid_int():
+				continue
+			var old := v.get_node_or_null(String(n.name)) as MeshInstance3D
+			if old == null:
+				old = MeshInstance3D.new()
+				old.material_override = v._green if String(n.name).begins_with("Plants") else v._paint
+				old.layers = 2
+				v.add_child(old)
+			old.mesh = mesh
+	fresh.free()
 
 
 func _no_haze() -> void:

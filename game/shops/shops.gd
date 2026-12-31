@@ -22,9 +22,14 @@ const HANG := {
 	flour_table = {of = [[STATIONS + ".glb", STATIONS + ".png", [["Trough", Vector3(-0.13, 0.07, 0), Vector3.ZERO]]]],
 		ties = [Vector3(-0.80, 0.70, 0.24), Vector3(-0.80, 0.70, -0.24), Vector3(0.56, 0.70, 0.24), Vector3(0.56, 0.70, -0.24)]},
 }
+const FAR := 13.0                                            # metres from the middle of the room: from there on the plainer room does, if there is one
+const MOST := 2200                                           # triangles of one station that hangs there: nobody sees it closer than from the floor
 const LANDING := 0.15                                        # how high a landing of straw is
 const BOATS := 3                                             # parcels that travel along the butcher's brook
 const RUNS := 0.085                                          # how fast, metres in a second
+
+## somebody has walked into something that hangs: what it is called in the room's list, where, and how hard (0 to 1)
+signal brushed(what: String, at: Vector3, force: float)
 
 static var _kept := {}
 var kind := ""
@@ -56,7 +61,7 @@ static func _model(what: String, part: String) -> Mesh:
 		for c in n.find_children("*", "MeshInstance3D", true, false):
 			_kept[what + "/" + c.name] = c.mesh
 		n.free()
-	return _kept[k]
+	return _kept.get(k)
 
 
 func _build(plain: bool) -> void:
@@ -66,6 +71,13 @@ func _build(plain: bool) -> void:
 	paint.set_shader_parameter("tiles", preload("res://shops/tiles.png"))
 	paint.set_shader_parameter("plain", 1.0 if plain else 0.0)
 	_skin(self, _model(kind, kind), "Room")
+	var far := _model(kind, "Far")                             # a room as full as the barn is a plainer one for whoever still stands in the street
+	if far:
+		var near: MeshInstance3D = get_node("Room")
+		near.visibility_range_end = FAR
+		_skin(self, far, "Far")
+		var plainer: MeshInstance3D = get_node("Far")
+		plainer.visibility_range_begin = FAR
 	for k: String in about.marks:
 		var m := Marker3D.new()
 		m.name = k
@@ -77,6 +89,7 @@ func _build(plain: bool) -> void:
 		_brook(plain)
 	if kind == "gear":
 		_hang(plain)
+		paint.set_shader_parameter("gleam", 1.0)
 		for id: String in HANG:
 			_skin(self, _model("parts", "Mini_" + id), "Mini_" + id)
 			get_child(-1).transform = marks["mini_" + id].transform
@@ -98,6 +111,7 @@ func _build(plain: bool) -> void:
 		o.position = _v(l.at)
 		o.light_cull_mask = 1
 		add_child(o)
+	_tie()
 	_stop()
 
 
@@ -154,9 +168,76 @@ func _float(t: float) -> void:
 		_boats[i].rotation = Vector3(0.05 * sin(t * 1.3 + i), 0.16 * cos(x * 2.3 + i * 1.9), 0.04 * sin(t * 1.9 + i * 3.0))
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	if _boats and is_visible_in_tree():
 		_float(Time.get_ticks_msec() * 0.001)
+	if _strings and is_visible_in_tree():
+		_swing(minf(dt, 0.05))
+
+
+# ---- what hangs on strings moves a little in the draught, and swings when somebody walks past or jumps up against it. Only to look at: nothing is
+# sent, and nothing stops a cook
+const PASS := 0.75                                           # as near as this somebody's head and shoulders stir the air
+var _strings := PackedVector4Array()
+var _swings := PackedVector2Array()
+var _speeds := PackedVector2Array()
+var kitchen: Kitchen                                         # whose cooks walk about here; the market says so
+var _heads := {}                                             # who was where a moment ago
+var _heard := {}                                             # which string was heard, and until when it keeps quiet
+
+
+func _tie() -> void:
+	for a: Array in about.get("hang", []):
+		_strings.append(Vector4(a[0], a[1], a[2], a[3]))
+	if not _strings:
+		return
+	_swings.resize(_strings.size())
+	_speeds.resize(_strings.size())
+	var all := _strings.duplicate()
+	all.resize(64)
+	paint.set_shader_parameter("strings", all)
+	_push()
+
+
+func _push() -> void:
+	var all := _swings.duplicate()
+	all.resize(64)
+	paint.set_shader_parameter("swings", all)
+
+
+## somebody's head at this place (in the world) moving this fast: everything near is taken along
+func stir(at: Vector3, speed: Vector3, dt: float) -> void:
+	var h := to_local(at)
+	var v := global_basis.inverse() * speed
+	for i in _strings.size():
+		var s := _strings[i]
+		if s.w <= 0.0 or h.y < s.y - s.w - 1.2:
+			continue
+		var d := Vector2(s.x + _swings[i].x - h.x, s.z + _swings[i].y - h.z)
+		var near := 1.0 - d.length() / PASS
+		if near > 0.0:
+			_speeds[i] += (Vector2(v.x, v.z) * 2.2 + d.normalized() * v.length() * 1.6) * near * dt
+			var now := Time.get_ticks_msec()
+			if _speeds[i].length() > 0.7 and now > _heard.get(i, 0):
+				_heard[i] = now + 1400
+				brushed.emit(about.hang[i][4], to_global(Vector3(s.x, s.y - s.w * 0.7, s.z)), clampf(_speeds[i].length() / 2.0, 0.3, 1.0))
+
+
+func _swing(dt: float) -> void:
+	for c: Cook in kitchen.cooks.values() if kitchen else []:
+		var at := c.head
+		if _heads.has(c) and at.distance_squared_to(global_position) < 90.0:
+			stir(at, ((at - _heads[c]) / maxf(dt, 0.001)).limit_length(5.0), dt)
+		_heads[c] = at
+	var t := Time.get_ticks_msec() * 0.001
+	for i in _strings.size():
+		var long := _strings[i].w
+		if long <= 0.0:
+			continue
+		var draught := Vector2(sin(t * 0.7 + i * 1.9), cos(t * 0.53 + i * 2.7)) * 0.10
+		_speeds[i] += (draught - _swings[i] * 9.8 / long - _speeds[i] * 0.9) * dt
+		_swings[i] = (_swings[i] + _speeds[i] * dt).limit_length(long * 0.35)
+	_push()
 
 
 var hung := {}                                               # id -> the node of the station that hangs there
@@ -239,11 +320,32 @@ func lower(id: String, k: float) -> void:
 	var go := clampf(k, 0.0, 1.0)
 	go = clampf(go - sin(go * TAU * 3.0) / (TAU * 3.0) * 0.9, 0.0, 1.0)
 	n.transform = from
+	_low[id] = go
 	if HANG[id].has("ties"):
 		n.position.y -= go * (from.origin.y - LANDING - deep)
 		n.rotate_object_local(Vector3.BACK, 0.02 * sin(k * TAU * 2.0) * sin(k * PI))
+		_leans(id, n)
 	for i: int in _tied[id]:
 		_ropes.set_instance_transform(i, _rope(id, i) if n.visible else Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3.ZERO))
+
+
+## it hangs from the beam, so somebody who comes close makes it sway: so far out to x and to z, radians. See village/gear/gear.gd
+func sways(id: String, out: Vector2) -> void:
+	_sway[id] = out
+	if _low.get(id, 0.0) == 0.0:                               # on its way down the keeper has it on the rope, lower() is called every step
+		lower(id, 0.0)
+
+
+var _sway := {}
+var _low := {}
+
+
+func _leans(id: String, n: Node3D) -> void:
+	var out: Vector2 = _sway.get(id, Vector2.ZERO) * (1.0 - _low[id])
+	if out != Vector2.ZERO:
+		var beam: Vector3 = _v(about.marks["beam_" + id][0])
+		var turn := Basis(Vector3.BACK, out.x) * Basis(Vector3.RIGHT, -out.y)
+		n.transform = Transform3D(turn, beam - turn * beam) * n.transform
 
 
 ## where rope number i of a station goes now: from its place on the beam to where it is tied
@@ -271,6 +373,16 @@ static func _joined(called: String, f: Array) -> Mesh:
 		var with := ImporterMesh.new()                         # simpler ones for further away, as every model from a file has
 		with.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
 		with.generate_lods(60.0, 25.0, [])
+		for i in with.get_surface_lod_count(0):
+			var few := with.get_surface_lod_indices(0, i)
+			if few.size() <= MOST * 3 or i == with.get_surface_lod_count(0) - 1:
+				var a := with.get_surface_arrays(0)
+				if (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() > MOST * 3:
+					a[Mesh.ARRAY_INDEX] = few
+					with = ImporterMesh.new()
+					with.add_surface(Mesh.PRIMITIVE_TRIANGLES, a)
+					with.generate_lods(60.0, 25.0, [])
+				break
 		_kept[called] = with.get_mesh()
 	return _kept[called]
 

@@ -178,7 +178,7 @@ func in_the_air() -> Array:
 	var out := []
 	for it in k.items:
 		var q := it.global_position
-		if it.holders.is_empty() and it.is_visible_in_tree() and it.inside == null and q.y > 0.7 and q.y < 1.35 and not it is Hung and not (it is Trug and it.hooked) and not it is TravelGear:
+		if it.holders.is_empty() and it.is_visible_in_tree() and it.inside == null and q.y > 0.7 and q.y < 1.35 and not it is Hung and not (it is Trug and it.hooked) and not it is TravelGear and not (it is WoodTool and it.stuck):
 			if not k.tables.any(func(t: Table) -> bool: return t.gap(flat(q)) < 0.12):
 				out.append([it.kind, it.id, q.snappedf(0.01)])
 	return out

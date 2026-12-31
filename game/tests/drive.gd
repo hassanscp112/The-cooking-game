@@ -37,11 +37,15 @@ func _ready() -> void:
 	await frames(30)
 	t = k.get_node("Travel")
 	(k.get_node("Journey") as Journey).fire.unpack({stones = 2, kindled = true, burns = true, poles = 1.0})
+	if OS.has_environment("KITCHEN"):                         # the food cart stands already
+		var j := k.get_node("Journey") as Journey
+		j.unpack(j.pack().merged({roof = Journey.DONE, stands = [1, 2, 3, 4, 5, 6], pulled = 1.0, kitchen = {stage = KitchenComes.DONE, high = 1.0, stowed = [1.0, 1.0], back = KitchenComes.old_long(), s = 99.0}}, true))
 	await frames(10)
 	hour(16.0)
 	words.erase("journey")
 	words.erase("film")
 	await call_words(words)
+	print("LONGEST arm ", longest)
 	print("DRIVE %d wrong" % bad)
 	get_tree().quit(1 if bad else 0)
 
@@ -61,11 +65,18 @@ var _seat_was: Array[Vector3] = []
 
 
 func _mind() -> void:
-	tight_ = minf(tight_, minf(Coachman.land(t.way.at(t.s + Travel.HORSE)), Coachman.land(t.way.at(t.s))))
+	var tight := minf(Coachman.land(t.way.at(t.s + Travel.HORSE)), Coachman.land(t.way.at(t.s)))
+	if OS.has_environment("JOLTS") and tight < tight_ - 0.02 and tight < -0.1:
+		print("  tight %.2f horse %.2f cart %.2f %s" % [tight, Coachman.land(t.way.at(t.s + Travel.HORSE)), Coachman.land(t.way.at(t.s)), what()])
+	if OS.has_environment("JOLTS") and t.v > 0.0 and t.coach.room(t.coach.p) < -0.04:
+		print("  in p %s %.2f free %.2f k %.2f h %.2f l %.2f end %.2f bed %.2f feet %.2f %s" % [t.coach.p, t.coach.room(t.coach.p), t.coach.free, t.coach.k, t.coach.h, t.coach.l, t.way.long, VillageLand.cart_room(t.coach.p), Clearing.room_at(t.coach.p), what()])
+	tight_ = minf(tight_, tight)
 	_seat_was.append(t.seat_at(0).origin)
 	if _seat_was.size() > 12:
 		_seat_was.pop_front()
 		var a := (_seat_was[11] - 2.0 * _seat_was[6] + _seat_was[1]) / pow(5.0 * get_process_delta_time(), 2.0)
+		if OS.has_environment("JOLTS") and absf(a.y) > 15.0:
+			print("  jolt %.1f %s y %s" % [a.y, what(), _seat_was.map(func(q: Vector3) -> float: return snappedf(q.y, 0.001))])
 		if absf(a.y) > jolt:
 			jolt = absf(a.y)
 			_worst = what()
@@ -117,16 +128,18 @@ func start() -> void:
 
 
 ## Somebody at a keyboard who wants to go along these places: left, right or nothing, never half. Gives back how many seconds it took, -1: they gave up
-func follow(points: Array, fast := false, near := 3.0, until := 90.0) -> float:
+func follow(points: Array, fast := false, near := 3.0, until := 90.0, round_ := false) -> float:
 	var n := 0
 	var i := 0
 	var slow := 0
+	var again := 0.0                                          # seconds they back up: further every time it was not enough
+	var stood := Vector2.INF
 	while i < points.size() and n < until * fps():
 		n += 1
 		var h := t.way.at(t.s + Travel.HORSE)
 		var d := t.way.dir(t.s + Travel.HORSE)
 		var to: Vector2 = points[i]
-		if h.distance_to(to) < near or i + 1 < points.size() and (to - h).dot((points[i + 1] as Vector2) - to) < 0.0 and h.distance_to(to) < near * 2.5:
+		if h.distance_to(to) < near or not round_ and i + 1 < points.size() and (to - h).dot((points[i + 1] as Vector2) - to) < 0.0 and h.distance_to(to) < near * 2.5:
 			i += 1
 			continue
 		var off := d.angle_to(to - h)
@@ -138,11 +151,15 @@ func follow(points: Array, fast := false, near := 3.0, until := 90.0) -> float:
 			print("   ", what(), " to ", to)
 		slow = slow + 1 if absf(t.v) < 0.1 else 0
 		if slow > 90:
-			print("   stands before something: ", what())
+			var q := t.coach.p + Vector2.from_angle(t.coach.h) * 0.6
+			print("   stands before something: ", what(), " land %.2f there %.2f beds %.2f walk %.2f others %s tables %d" % [Coachman.land(q), t.coach.room(q), VillageLand.cart_room(q), Clearing.room_at(q), t.coach.others.filter(func(o: Vector3) -> bool: return q.distance_to(Vector2(o.x, o.y)) < o.z + 1.5), t.coach.tables.size()])
 			slow = 0
 			f.walk = Vector2(0, 1)
-			for k_ in int(3.0 * fps()):
+			again = again + 3.0 if h.distance_to(stood) < 4.0 else 3.0
+			stood = h
+			for k_ in int(again * fps()):
 				await get_tree().process_frame
+				_mind()
 	f.walk = Vector2.ZERO
 	f.sprint = false
 	return n / fps() if i >= points.size() else -1.0
@@ -182,6 +199,59 @@ func road() -> void:
 		t._do_hop(1)
 
 
+## All of the village by the keys: over the bridge, up the street, round the place before the gear shop, back, once round the bread oven, and home over the bridge
+func tour() -> void:
+	var o: Array = VillageLand.info().oven_at.at
+	var oven := Vector2(o[0], o[2])
+	var there := lane(24.0, 172.0)
+	var back := lane(24.0, 150.0)
+	back.reverse()
+	var ring := []
+	for a in range(60, 60 - 361, -30):
+		ring.append(oven + Vector2.from_angle(deg_to_rad(a)) * 7.6)
+	var yard := []
+	for a in range(230, 230 + 361, 30):
+		yard.append(Vector2(148.0, 61.0) + Vector2.from_angle(deg_to_rad(a)) * 5.0)
+	var parts := {"up to the gear shop": there.slice(2).filter(func(p: Vector2) -> bool: return p.x < 143.5), "round before the gear shop": yard,
+		"to the end of the road": there.filter(func(p: Vector2) -> bool: return p.x > 149.0 and p.x < 160.0), "and round there": [Vector2(165.0, 86.5), Vector2(160.5, 91), Vector2(156.5, 87), Vector2(151, 78.5)],
+		"back to the green": back.filter(func(p: Vector2) -> bool: return p.x < 143.0 and p.x > 111.0), "round the oven": ring,
+		"and out over the bridge": back.filter(func(p: Vector2) -> bool: return p.x < 95.0)}
+	await at_place(there[0], there[1] - there[0])
+	for n: String in parts:
+		if OS.has_environment("UNTIL") and n.begins_with(OS.get_environment("UNTIL")):
+			break
+		tight_ = INF
+		jolt = 0.0
+		var from := t.s
+		var secs_ := await follow(parts[n], OS.has_environment("FAST") and not n.begins_with("round"), 4.5 if n.begins_with("round") else 3.0, 90.0, n.begins_with("round"))
+		print("%s %.0f m in %.0f s, tightest %.2f, jolt %.1f at %s" % [n, t.s - from, secs_, tight_, jolt, _worst])
+		check(n, secs_ > 0.0 and tight_ > -0.2, what())
+
+
+func beds() -> void:
+	for to: Vector2 in [Vector2(-0.9, -0.3), Vector2(-0.8, -0.6), Vector2(-1.0, -0.1), Vector2(-1.0, 0.2)]:
+		for x: float in [0.0, 0.5, -0.5]:
+			await at_place(Vector2(145.0, 33.0), to)
+			tight_ = INF
+			for i in 40:
+				await keys(x, -1, 0.1, true)
+				var c_ := t.coach
+				if c_.room(c_.p) < -0.05:
+					print("   p %s %.2f free %.2f k %.2f h %.2f v %.2f bed %.2f" % [c_.p, c_.room(c_.p), c_.free, c_.k, c_.h, t.v, VillageLand.cart_room(c_.p)])
+			check("no bed is driven over %s %.1f" % [to, x], tight_ > -0.25, [tight_, what()])
+
+
+## Into a corner, back in its own track, and out another way. JOLTS=1 prints each picture that is too rough
+func corner() -> void:
+	await at_place(Vector2(143.0, 58.0), Vector2(1.0, 0.25))
+	for k in 5:
+		await keys([1.0, -1.0, 0.6, -0.4, 1.0][k], -1, 5.0, k % 2 == 1)
+		await keys(0, 1, 2.0 + 1.5 * k)
+		check("in and back %d" % k, tight_ > -0.25 and jolt < 20.0, [what(), snappedf(tight_, 0.01), jolt, _worst])
+		tight_ = INF
+		jolt = 0.0
+
+
 ## out of the camp by the gate, by the keys
 func gate() -> void:
 	await ready_cart()
@@ -199,7 +269,13 @@ func gate() -> void:
 ## by chance, some minutes
 func about() -> void:
 	seed(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 3)
-	await ready_cart()
+	if OS.has_environment("VILLAGE"):                         # somewhere on its street
+		var l := lane(24.0, 172.0)
+		var i := randi_range(1, l.size() - 2)
+		await at_place(l[i], l[i + 1] - l[i])
+	else:
+		await ready_cart()
+	tight_ = INF
 	var still := 0.0
 	var stuck := 0
 	var far := 0.0
@@ -240,30 +316,43 @@ func eyes() -> void:
 	roll(false)
 
 
-## from beside it, the camera goes along: trot, gallop, and from behind
+## from beside it, the camera goes along: trot and gallop through the village, a gallop over the meadow, and from behind. Two friends ride along
 func side() -> void:
+	var meadow := [Vector2(52, 41), Vector2(55, 38), Vector2(61, 29), Vector2(66, 20), Vector2(71, 13)]
 	if not OS.has_environment("SHORT"):
 		await _beside([4.6, 1.5, 4.4], [2.9, 0.95, 0.0], false)
 		await _beside([4.6, 1.3, 4.4], [2.9, 0.95, 0.0], true)
 		await _beside([-4.8, 2.2, 3.4], [2.0, 0.9, 0.0], true)
-	await _beside([5.2, 0.9, 2.6], [1.0, 1.0, 0.0], true, Vector2(100, 52), Vector2(0.9, 0.5))
+	await _beside([6.2, 1.6, -5.2], [2.2, 0.95, 0.0], true, meadow)
 
 
-func _beside(from: Array, to: Array, fast: bool, start_ := Vector2.ZERO, dir := Vector2.ZERO) -> void:
-	var l := lane(66.0, 160.0)
-	if start_ != Vector2.ZERO:
-		l = [start_, start_ + dir * 5.0, start_ + dir * 40.0]
+func _beside(from: Array, to: Array, fast: bool, over := []) -> void:
+	var l: Array = over if over else lane(66.0, 160.0)
 	await at_place(l[0], l[1] - l[0])
 	t.v = Travel.GALLOP if fast else Travel.TROT
+	if c.runner == null:                                      # from out here one sees who drives
+		c._dress_up()
+		for n in 2:
+			k.add_cook(70 + n, n + 1, "")
+	for n in 2:
+		k.cooks[70 + n].place = c.place
+		t._do_sit(70 + n, n + 1)
+		k.cooks[70 + n].yaw = t.seat_at(n + 1).basis.get_euler().y
 	_outside()
 	var on := [true]
 	var film := func() -> void:
+		var eye := INF
 		while on[0]:
 			var b := Transform3D(Basis(Vector3.UP, atan2(-t._pose.basis.x.z, t._pose.basis.x.x)), t._pose.origin)
-			cam.look_at_from_position(b * Vector3(from[0], from[1], from[2]), b * Vector3(to[0], to[1], to[2]))
+			var at := b * Vector3(from[0], from[1], from[2])
+			at.y = maxf(at.y, Clearing.high(Vector2(at.x, at.z)) + 1.0)
+			var y := at.y if is_inf(eye) else lerpf(eye, at.y, 1.0 - exp(-4.0 * get_process_delta_time()))
+			eye = y
+			cam.look_at_from_position(Vector3(at.x, y, at.z), b * Vector3(to[0], to[1], to[2]))
+			c.runner.follow(get_process_delta_time())                # a figure of one's own does not move by itself
 			await get_tree().process_frame
 	film.call()
-	follow(l.slice(2), fast, 5.0, 5.4)
+	follow(l.slice(1 if over else 2), fast, 5.0, 5.4)
 	await secs(1.2)
 	roll(true)
 	await secs(3.6)

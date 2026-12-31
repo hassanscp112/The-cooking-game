@@ -48,9 +48,6 @@ func fetches(from: Vector3, facing: float, surface: float, to: Array[Transform3D
 	_face_of_it.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	b.add_child(_face_of_it)
 	_was = global_position
-	for h in houses:
-		var far := h.origin.distance_to(home) * 1.3
-		trips.append(ON_THE_SPOT + _secs_empty(far) + _secs_full(far))
 
 
 func _secs_empty(far: float) -> float:
@@ -63,6 +60,14 @@ func _secs_full(far: float) -> float:
 
 ## which bucket of water this is, and how many seconds ago it began
 func now() -> Vector2:
+	if trips.is_empty():                                     # by the real way there: guessed too long, it stood at the brook for a minute
+		for h in houses:
+			var far := 0.0
+			var at := home
+			for p: Vector3 in Lanes.way(home, h.origin):
+				far += at.distance_to(p)
+				at = p
+			trips.append(ON_THE_SPOT + (_secs_empty(far) + _secs_full(far)) * 1.08)
 	var all := 0.0
 	for t in trips:
 		all += t

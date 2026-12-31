@@ -5,11 +5,11 @@
 W=$(realpath "$1"); cd "$(dirname "$0")/.."
 T=$(mktemp -d)
 play() { mkdir -p "$T/$1"; timeout 160 godot --headless --max-fps 60 res://tests/village_two.tscn -- "$T/$1" "$2" > "$T/$1.log" 2>&1; }
-play a "cart save; ways $W; start; until 2; calm; coins 20; stall grocery; wait 1; run grocery at the counter; flag there; after both; who; stand ware garlic; click; wait 1; stand tray; click; wait 1; need tray 1; flag weighed; after paid; need tray 0; wait 1; market end; run back grocery at the counter; flag home; after home2; wait 1; market home; who; wait 2" &
-play b "cart save; ways $W; wait 1.5; join 127.0.0.1; until 2; stall grocery; wait 2.5; run grocery at the counter; flag both; after there; who; after weighed; need tray 1; stand purse; click; wait 2.5; need tray 0; flag paid; wait 1; market end; wait 1; run back grocery at the counter; flag home2; after home; wait 1; market home; who; wait 1" &
+play a "cart save; ways $W; start; until 2; calm; coins 20; shop grocery; wait 1; run grocery at the counter; flag there; after both; who; need ware garlic; near ware garlic; click; need with garlic; wait 1; near counter; click; need tray 1; near counter 1; flag weighed; after paid; need has garlic; wait 1; market end; run back grocery at the counter; flag home; after home2; wait 1; market home; who; wait 2" &
+play b "cart save; ways $W; wait 1.5; join 127.0.0.1; until 2; shop grocery; wait 2.5; run grocery at the counter; flag both; after there; who; after weighed; need tray 1; near counter; hold; wait 2.5; need has garlic; flag paid; wait 1; market end; wait 1; run back grocery at the counter; flag home2; after home; wait 1; market home; who; wait 1" &
 wait
 grep -hE "SCRIPT ERROR|NEVER SEEN|rpc|LINE CUT" "$T"/*.log | sort | uniq -c | head -20
-grep -HE "^(RUN|WHO|STAND)" "$T"/*.log | sed "s|$T/||"
+grep -HE "^(RUN|WHO|NEAR|HELD)" "$T"/*.log | sed "s|$T/||"
 python3 - "$T" <<'P'
 import json, math, sys
 T = sys.argv[1]; bad = 0
