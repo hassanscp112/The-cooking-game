@@ -539,7 +539,7 @@ def glow(b, p, t, l):
     y = q[..., 1] - a[:, None, 1]
     side = np.hypot(q[..., 0] - a[:, None, 0], q[..., 2] - a[:, None, 2])
     fire = (side.max(1) < .018) & (np.abs(y).max(1) < .075)
-    g = .105 * np.exp(-(np.abs(y + .012) / (R[k][:, None] * .30)) ** 1.5)      # brightest before the flame, brown towards the rims
+    g = .014 + .100 * np.exp(-(np.abs(y + .012) / (R[k][:, None] * .30)) ** 1.5)      # brightest before the flame, brown towards the rims
     g = np.where(fire[:, None], .55, g)
     l[on[near]] = 0
     l[on[near], :, 0] = g[near]
