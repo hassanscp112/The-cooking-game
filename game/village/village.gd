@@ -44,6 +44,7 @@ var _pieces := []                                            # [a piece, its box
 var _plugs := {}                                             # name of a shop -> what one sees in its doors while its inside is not drawn
 var _carpet := []
 var _far := 0.0
+var _stood := Vector3.INF
 var _fine := Fineness.new()
 var _folk := []
 
@@ -384,10 +385,11 @@ func _process(dt: float) -> void:
 			if is_instance_valid(g):
 				g.visibility_range_end = 100.0 if Night.open > 0.0 else Clearing.MIST + 2.0
 	_look -= dt
-	if _look > 0.0:
+	var at := eye.global_position
+	if _look > 0.0 and at.distance_squared_to(_stood) < 0.25:
 		return
 	_look = 0.25
-	var at := eye.global_position
+	_stood = at
 	_hours()
 	if weak:
 		var home := VillageLand.indoors(at)
@@ -395,8 +397,12 @@ func _process(dt: float) -> void:
 		trees.ends = TREES_INDOORS if home else TREES_WEAK
 	for c: Node3D in _carpet:
 		c.visible = at.x > 4.0
+	var gaps := _gaps(at)
 	for p: Array in _pieces:                                 # asked is the nearest edge
 		var box: AABB = p[1]
+		if gaps and not gaps.any(func(g: Array) -> bool: return g.all(func(side: Plane) -> bool: return not side.is_point_over(box.get_support(-side.normal)))):
+			(p[0] as Node3D).visible = false                 # there is a wall before it
+			continue
 		(p[0] as Node3D).visible = at.distance_to(at.clamp(box.position, box.end)) < minf(far + 2.0, p[3]) and (Night.open > 0.0 or p[2].is_empty() or _nears(p[2], at, far + 2.0))
 	for n: String in shops:
 		var one: Node3D = shops[n]
@@ -404,6 +410,36 @@ func _process(dt: float) -> void:
 		one.visible = way < (SEEN * 0.46 if weak else SEEN) + (2.0 if one.visible else 0.0) and sees_into(VillageLand.about(n), at)
 		if _plugs.has(n):
 			_plugs[n].visible = not one.visible and way < far + 8.0
+
+
+## What somebody inside a shop sees of the village: for each opening the four sides of what lies behind it, seen from this eye. Empty: everything counts,
+## because the eye is outside, or stands in an opening, or in a home, where windows are not written down
+func _gaps(eye: Vector3) -> Array:
+	for n: String in shops:
+		var h := VillageLand.about(n)
+		var there := VillageLand.house(h)
+		var q := there.affine_inverse() * eye
+		var half := Vector2(h.inside[0], h.inside[1]) * 0.5
+		if absf(q.x) > half.x or absf(q.z) > half.y or q.y < 0.0 or q.y > 5.5:
+			continue
+		var all := []
+		for o: Dictionary in h.openings:
+			var front: bool = o.side in ["front", "back"]
+			var turn := 1.0 if o.side in ["front", "right"] else -1.0
+			var wall: float = ((half.y if front else half.x) + h.wall * 0.5) * turn
+			if absf(wall - (q.z if front else q.x)) < 1.3 and (q.x if front else q.z) > o.from - 1.5 and (q.x if front else q.z) < o.to + 1.5:
+				return []
+			var ends := []                                   # wider than the hole by as much as one walks until somebody asks again
+			for c: Vector2 in [Vector2(o.from - 0.7, o.low - 0.7), Vector2(o.to + 0.7, o.low - 0.7), Vector2(o.to + 0.7, o.high + 0.7), Vector2(o.from - 0.7, o.high + 0.7)]:
+				ends.append(there * (Vector3(c.x, c.y, wall) if front else Vector3(wall, c.y, c.x)))
+			var middle: Vector3 = (ends[0] + ends[2]) * 0.5
+			var sides := []
+			for i in 4:
+				var side := Plane(eye, ends[i], ends[(i + 1) % 4])
+				sides.append(-side if side.is_point_over(middle) else side)
+			all.append(sides)
+		return all
+	return []
 
 
 ## whether somebody whose eye is there can look into this house: through one of its openings, or from inside. Behind it, its whole inside need not be drawn
