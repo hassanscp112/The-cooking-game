@@ -977,7 +977,7 @@ def slim(p, u, t, bl, s, keep):
 
 
 FAIR = .024                                               # how far a thing may be off, as a share of its length
-WEAK = {'room': 15000, 'cloth': 3300, 'Drum': 1200, 'Lump': 160}      # triangles for a weak phone
+WEAK = {'room': 26500, 'cloth': 7000, 'Drum': 1200, 'Lump': 160}      # triangles for a weak phone
 
 
 def bake(b, quick, weak, t0):
