@@ -22,9 +22,9 @@ import thin  # noqa: E402
 from sdfkit import Glb  # noqa: E402
 
 sys.path.append(SHOPS)
-import foods  # noqa: E402
+import make  # noqa: E402
 from hand import TAU, UP, Bag, Noise, fine, place, step, unit, v3  # noqa: E402
-from household import cloth, crocks, field, furniture  # noqa: E402
+from household import cloth, crocks, field, furniture, lights  # noqa: E402
 from tiles import METRES, NAMES  # noqa: E402
 
 X, Z, TIE = hay.X, hay.Z, hay.TIE
@@ -75,7 +75,7 @@ def cart(b):
     for sg in (-1, 1):                                             # and pins through its ends
         field.wedge(c, (sg * .44, .52, 1.98), (0, 1, 0), (.10, .018, .012))
     for sg, z, dz, turn in ((1, -1.35, .60, 1), (-1, -1.35, -.60, -1), (1, -1.35, -.60, -1), (-1, -1.35, .60, 1)):      # wooden chocks under the big wheels, or it rolls down to the lane
-        chock(c, (sg * .86, .0, z + dz), turn, 5 + sg)
+        chock(c, (sg * .86, .0, z + dz * .60), turn, 5 + sg)
     for line in hay.load_ropes():                                  # ropes over the load, tied to the rails
         field.rope(c, line, .013, 5, 4, (False, False))
         for e in (line[0], line[-1]):
@@ -150,6 +150,10 @@ def roost(b):
     """a broad ladder leans on the last posts: whoever comes first in the evening gets the highest bar"""
     for z in (.68, 2.32):
         furniture.beam(b, [(4.52, .0, z), (5.20, .905, z + .01), (5.88, 1.83, z)], .075, .085, up=(0, 0, 1), tile='grey', edge=.010)
+    for z in (.60, 2.40):                                          # on two stakes rammed into the ground
+        field.stick(b, [(5.99, -.10, z), (5.965, .9, z + .012), (5.955, 1.98, z)], [.046, .043, .036], 14, 'bark', 14, .05)
+        o, k = v3(5.93, 1.80, z + (.04 if z < 1 else -.04)), np.linspace(0, 3 * TAU, 36)
+        field.rope(b, np.stack([o[0] + np.cos(k) * .088, o[1] + (k / TAU - 1.5) * .02 + .02 * np.cos(k), o[2] + np.sin(k) * .095], 1), .0075, 21, 1, (False, True))
     for i, (x, y, z) in enumerate(hay.PERCH):
         p = [(x, y - .012, z - .93), (x + .004, y - .022, z - .4), (x, y - .030, z), (x - .004, y - .020, z + .45), (x, y - .012, z + .93)]
         q = Bag(400 + i)
@@ -180,7 +184,7 @@ def tools(b):
     field.rake(b, q + v3(.34, .0, -.72), q + v3(.20, 1.80, -.12), 6, face=(.95, .1, -.3))
     p = q + v3(.0, 1.90, .150)
     field.peg(b, p, (0, 0, 1), .13, .014, 4)
-    cloth.hood(b, p + v3(0, .028, .085), 'indigo', 0., 1., 3, trim='leather', lining='sack')
+    cloth.hood(b, p + v3(0, .028, .085), 'indigo', 0., 1., 3, trim='leather', lining='indigo')
     # the scythe on the last post, its horn with the whetstone beside it
     q = v3(X[3], 0, Z)
     a = q + v3(.0, 1.98, .150)
@@ -235,8 +239,11 @@ def loaf(b, at, turn):
 
 
 def stores(b):
-    crocks.sack(b, (4.45, 0, 3.15), .26, .58, 'lentils', 4, (.03, .02), .06)
-    crocks.shut_sack(b, (4.99, 0, 3.30), .24, .66, 3, (-.10, .05))
+    q = Bag(71)
+    crocks.sack(q, (4.45, 0, 3.15), .26, .58, 'lentils', 4, (.03, .02), .06, n=30)
+    crocks.shut_sack(q, (4.99, 0, 3.30), .24, .66, 3, (-.10, .05), 30)
+    field.keep(q, q)
+    b.take(q)
     g = np.random.default_rng(3)
     for k in range(150):                                            # it has run out, and the hens know
         a, r = g.normal() * .75 + 1.9, .27 + .44 * g.random() ** 1.3
@@ -289,11 +296,21 @@ def shed(b, g, tris, many, long=(.10, .30), out=.35):
         field.stalk(b, q + n[i] * .006, o, g.uniform(*long), g.uniform(.0022, .0040), g.normal() * .5, 'straw', g.random() < .03, n[i])
 
 
+def lantern(b):
+    """over the way in, a good way from the hay. By day its flame is not there, see near.gdshader"""
+    m = v3(*hay.LANTERN)
+    field.rope(b, [m + UP * .10, m - UP * .16, m - UP * .34], .008, 3, 1, (False, True))
+    lights.hang(b, m - UP * .34, 'cage', 1.15, 4, 1.)
+
+
 def loose(b, big, low, load, much=1.):
     g = np.random.default_rng(21)
-    shed(b, g, big, int(3600 * much)), shed(b, g, low, int(1500 * much)), shed(b, g, load, int(2000 * much), (.12, .36), .45)
+    shed(b, g, big, int(2300 * much)), shed(b, g, low, int(1100 * much)), shed(b, g, load, int(1400 * much), (.12, .36), .45)
+    m = low.mean(1) - [hay.BED[0], 0, hay.BED[1] - .15]                # where the sleeper's hill goes over into the rest
+    ring = low[np.abs(np.hypot(m[:, 0], m[:, 2] * .72) - .72) < .20]
+    shed(b, g, ring, int(420 * much), (.12, .30), .6)
     F = hay.on_floor
-    at, take = 0, int(2600 * much)
+    at, take = 0, int(1500 * much)
     while at < take:                                                # on the floor, thick where it fell from the cart and from the steps
         x, z = g.uniform(-7, 7), g.uniform(-4.9, 5.0)
         y, k = F(x, z)
@@ -311,7 +328,7 @@ def loose(b, big, low, load, much=1.):
 
 
 # ------------------------------------------------------------ out
-def skin(b, over, lamps, off, rays):
+def skin(b, over, lamps, off, rays, goal=0):
     p, u, t, bl, s = b.all()
     p, u, bl, t, s = fine(p, u, bl, t, s, .60)
     f = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
@@ -339,7 +356,13 @@ def skin(b, over, lamps, off, rays):
     v, U, c, tile, n, tri = v[first], U[first], np.clip(c[first], 0, 1), tile[first].astype(float), n[first], one.reshape(-1, 3)
     kinds = np.isin(t[:, 0], [NAMES.index(q) for q in ('wool', 'rope')]) | np.isin(s, list(getattr(b, 'fine', ())))
     a = np.concatenate([c * [.35, .25, .30, .30], n * .03], 1)
-    parts = [np.asarray(thin.thinner(v, U * .1, a, tri[kinds], .0015 if off < .02 else off * .35, crumbs=False)).reshape(-1, 3), np.asarray(thin.fairly(v, U * .5, a, tri[~kinds], off)).reshape(-1, 3)]
+    if goal:                                                           # what plainly() made is plain enough, only cloth, sacks and pots give way
+        done = np.isin(s, list(b.fine))
+        w = np.stack([tile, 0 * tile], 1)
+        parts = [tri[done], make.rougher(v, U, c, w, tri[~done], goal - done.sum())[0]]
+        print('of those plain from the start: %d' % done.sum())
+    else:
+        parts = [np.asarray(thin.thinner(v, U * .1, a, tri[kinds], off * .45, crumbs=False)).reshape(-1, 3), np.asarray(thin.fairly(v, U * .5, a, tri[~kinds], off)).reshape(-1, 3)]
     tri, v, U, c, n, tile = thin.used(np.concatenate(parts), v, U, c, n, tile)
     return v, n, U, tri, c, np.stack([tile, 0 * tile], 1)
 
@@ -360,8 +383,71 @@ def stalks(b, over, rays):
 
 def all_of_it():
     b = Bag(5)
-    cart(b), nests(b), roost(b), water(b, (3.05, 0, 1.75)), tools(b), meal(b), stores(b), swallows(b)
+    cart(b), nests(b), roost(b), water(b, (3.05, 0, 1.75)), tools(b), meal(b), stores(b), swallows(b), lantern(b)
     return b
+
+
+def plainly():
+    """the same things made with few corners from the start, for weak phones and for whoever stands in the lane. Thinning the good ones ate the shafts and the stool's legs. -> Bag, whose round() parts are done and stay as they are"""
+    def bar(b, path, wide, thick, up=UP, tile='wood', **k):
+        P = np.asarray(path, float)
+        d = unit(np.gradient(P, axis=0)) if len(P) > 2 else np.repeat(unit(P[1:] - P[:1]), len(P), 0)
+        y = unit(np.asarray(up, float) - d * np.sum(np.asarray(up, float) * d, 1)[:, None])
+        x = np.cross(d, y)
+        w, t = (np.interp(np.linspace(0, 1, len(P)), np.linspace(0, 1, np.size(v)), np.ravel(v))[:, None] / 2 for v in (wide, thick))
+        C = np.stack([P + x * w * a + y * t * c for a, c in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1))], 1)
+        run, L = np.array([0, 2 * w[0, 0], 2 * t[0, 0], 2 * w[0, 0], 2 * t[0, 0]]).cumsum(), np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
+        for i in range(4):
+            g = b.group()
+            b.round([g])
+            b.grid(C[:, i:i + 2], np.stack(np.meshgrid(run[i:i + 2], L), -1) + b.r.random(2), tile, g, flip=True)
+        g = b.group()
+        b.round([g])
+        for e, j in ((0, [[0, 1, 2], [0, 2, 3]]), (-1, [[2, 1, 0], [3, 2, 0]])):
+            b.tris(C[e][np.array(j)], np.array([[0, 0], [w[0, 0], 0], [w[0, 0], t[0, 0]], [0, t[0, 0]]])[np.array(j)] * 2, 'end', g)
+    def pole(b, pts, rad, n=12, tile='grey', seg=6, wob=.03, butt=(True, True), flat=1., up=None):
+        P = np.asarray(pts, float)
+        q = Bag(3)
+        q.tube(P, np.broadcast_to(np.asarray(rad, float), (len(P),)), 6 if np.max(rad) > .012 else 4, tile, wob=0)
+        keep(b, q)
+        b.take(q)
+    def round_(self, prof, n, *a, **k):
+        return lathe(self, prof, max(8, min(n, 12)) if len(prof) > 2 else max(6, n // 3), *a, **k)
+    def wheel(b, at, r=.55, axis=(1, 0, 0), spokes=11, seed=0, turn=0., axle=True, wide=.062, dish=.035, tyre=True):
+        q = Bag(seed + 111)
+        n = .105 * (r / .55) ** .5
+        lathe(q, [(.001, -.15), (n * .8, -.148), (n * 1.1, -.02), (n * .7, .105), (n * .42, .15), (n * .4, .21), (.001, .214)], 9, (0, 0, 0), 'wood', 0)
+        for i in range(spokes):
+            t = TAU * i / spokes + turn
+            d = v3(math.cos(t), 0, math.sin(t))
+            bar(q, [d * n * .9, d * (r - .07) + UP * dish * .8], .030, .036, UP, 'grey' if i % 4 else 'wood')
+        t = np.linspace(0, TAU, 23)
+        w = wide / 2
+        c = [(r - .085, -w), (r, -w), (r, w), (r - .085, w), (r - .085, -w)]
+        for i, tile in enumerate(('wood', 'iron', 'wood', 'wood')):
+            g = q.group()
+            q.grid(np.stack([np.stack([np.array([c[i][0], c[i + 1][0]]) * math.cos(s), np.array([c[i][1], c[i + 1][1]]) + dish * .8, np.array([c[i][0], c[i + 1][0]]) * math.sin(s)], 1) for s in t]), np.stack(np.meshgrid([0, .08], t * r), -1), tile, g)
+        y = unit(np.asarray(axis, float))
+        x = unit(np.cross(y, UP))
+        m = np.eye(4)
+        m[:3, :3], m[:3, 3] = np.stack([x, y, np.cross(x, y)], 1), np.asarray(at, float)
+        keep(q, q)
+        b.take(q, m)
+        return m
+    none = lambda *a, **k: None
+    lathe, keep = Bag.lathe, field.keep
+    was = [(field, 'keep', none), (furniture, 'beam', bar), (field, 'stick', pole), (field, 'wheel', wheel), (field, 'bridle', none), (field, 'hay_knife', none), (field, 'nail', none), (field, 'wedge', none), (Bag, 'lathe', round_)]
+    old = [getattr(m, k) for m, k, _ in was]
+    more = globals()['swallows'], list(field.ROPE)
+    try:
+        for m, k, f in was:
+            setattr(m, k, f)
+        globals()['swallows'], field.ROPE[:] = none, (4, .8)
+        return all_of_it()
+    finally:
+        for (m, k, _), f in zip(was, old):
+            setattr(m, k, f)
+        globals()['swallows'], field.ROPE[:] = more
 
 
 if __name__ == '__main__':
@@ -369,6 +455,7 @@ if __name__ == '__main__':
     out = next((a for a in sys.argv[1:] if a.endswith('.glb')), OUT)
     sky.at.height = lambda q, feet=True: np.zeros(len(np.atleast_2d(q)))
     p = hay.barn()
+    field.ROPE[:] = 6, 4.
     b = all_of_it()
     T = lambda k: np.concatenate(k).reshape(-1, 3, 3)
     ground = np.array([[[-20, -.2, -20], [-20, -.2, 20], [20, -.2, 20]], [[-20, -.2, -20], [20, -.2, 20], [20, -.2, -20]]], float)
@@ -377,14 +464,15 @@ if __name__ == '__main__':
     rays = 12 if quick else 48
     g = Glb(2048)
     mat = g.material('Near')
-    plain = Bag(6)
-    plain.loose = None
-    for name, off in (('Near', .006), ('Mid', .022)):
-        v, n, u, t, c, w = skin(b, over, p.lamps, off, rays)
-        g.add(name, v, n, u, t, mat, colours=c, uv2=w)
-        print('%-10s %6d triangles %6d corners' % (name, len(t), len(v)))
+    for name in ('Near', 'Mid'):
+        v, n, u, t, c, w = skin(b, over, p.lamps, .004, rays) if name == 'Near' else skin(plainly(), over, p.lamps, 0, rays, 21000)
+        if name == 'Near':
+            t = make.rougher(v, u, c, w, t, 66000)[0]
+        q, *a = thin.used(t, v, n, u, c, w)
+        g.add(name, a[0], a[1], a[2], q, mat, colours=a[3], uv2=a[4])
+        print('%-10s %6d triangles %6d corners' % (name, len(q), len(a[0])))
     own = b.loose
-    for name, much in (('Loose', 1.), ('Loose_Weak', .22)):
+    for name, much in (('Loose', 1.), ('Loose_Weak', .09)):
         b.loose = Bag(8)
         if much == 1.:
             b.loose.take(own)

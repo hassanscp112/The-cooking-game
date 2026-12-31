@@ -9,12 +9,14 @@ uniform sampler2DArray tiles : source_color, filter_nearest_mipmap_anisotropic, 
 uniform float lamp_power = 0.0;
 uniform float ragged = 1.6;
 varying vec3 at;
+const float GLOW = 31.0;                                      // the tile of flames, NAMES in tools/shops/tiles.py
 varying flat vec3 wears;
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float w = floor(UV2.x + 0.5);
 	wears = vec3(mod(w, 64.0), mod(floor(w / 64.0), 64.0), floor(w / 4096.0));
+	VERTEX *= abs(wears.x - GLOW) < 0.5 && lamp_power < 0.02 ? 0.0 : 1.0;      // by day no flame
 }
 
 void fragment() {
@@ -29,6 +31,7 @@ void fragment() {
 	vec3 face = mat3(INV_VIEW_MATRIX) * NORMAL;
 	vec3 left = past_people(at);
 	EMISSION = col * (COLOR.r * left.x * from_sky(face) + mix(0.35, 1.0, COLOR.r) * left.y * from_sun(at, face) + vec3(1.0, 0.60, 0.28) * (2.6 * COLOR.g * lamp_power));
+	EMISSION = mix(EMISSION, vec3(1.0, 0.72, 0.36) * 1.5 * lamp_power, step(abs(wears.x - GLOW), 0.5));
 	ALBEDO = col * COLOR.r;
 	FOG = air_to(at, CAMERA_POSITION_WORLD);
 }

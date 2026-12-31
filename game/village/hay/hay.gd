@@ -34,14 +34,14 @@ func _ready() -> void:
 		m.set_shader_parameter("lantern", global_transform * LANTERN)
 	_hen.set_shader_parameter("around", global_position)
 	_sleeper.name = "Sleeper"
-	_sleeper.mesh = (life.get_node("Sleeper") as MeshInstance3D).mesh
+	_sleeper.mesh = Village.shape(life, "Sleeper")
 	_sleeper.material_override = _hay
 	_sleeper.position = BED
 	_sleeper.layers = 2
 	_sleeper.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_sleeper.visibility_range_end = 45.0
 	add_child(_sleeper)
-	hens.set_up((life.get_node("Hen_Weak" if Village.weak else "Hen") as MeshInstance3D).mesh, _hen)
+	hens.set_up(Village.shape(life, "Hen"), _hen)
 	add_child(hens)
 	life.free()
 	_stalks()

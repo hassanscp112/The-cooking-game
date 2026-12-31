@@ -9,8 +9,8 @@ import numpy as np
 
 import plan as at
 import sdfkit as sd
-from craft import plain, rope, shade, turned
-from houses import along, lantern, up3
+from craft import plain, shade, turned
+from houses import along, up3
 from kit import Noise, step, tube, unit
 from shapes import ONE, PLAIN, Hood, Pile, beam_box, quad, sheet
 
@@ -213,7 +213,10 @@ def stone_foot(p, m, seed):
     P[..., 0], P[..., 2] = m[0] + q[..., 0] * k, m[2] + q[..., 2] * k
     P[:, -1] = P[:, 0]
     run = np.concatenate([[0], np.cumsum([np.hypot(b[0] - c[0], b[1] - c[1]) for b, c in zip(rows, rows[1:])])])
-    sheet(p['stone'], P, P - m - up3(0, .1, 0), uv=np.stack([np.broadcast_to(a / 6.283 * 1.05, P.shape[:2]), np.broadcast_to(run[:, None] / 2, P.shape[:2])], 2) + seed * .37)
+    dark = np.concatenate([.62 + .26 * fbm(P * [1, 1.6, 1] + seed, 5., 3, 8.)[..., None], np.zeros(P.shape[:2] + (3,))], 2)      # worn, not limewashed
+    t = 2 if PLAIN[0] else 4                                            # the photo goes round the sides, and lies flat on top
+    sheet(p['stone'], P[:t], P[:t] - m - up3(0, .1, 0), uv=np.stack([np.broadcast_to(np.round(6.283 * .33 / 2 * 2) / 2 * a / 6.283, P[:t].shape[:2]), np.broadcast_to(run[:t, None] / 2, P[:t].shape[:2])], 2) + seed * .37, c=dark[:t])
+    sheet(p['stone'], P[t - 1:], up3(0, 1, 0), uv=P[t - 1:][..., [0, 2]] / 2 + seed * .37, c=dark[t - 1:])
 
 
 # ------------------------------------------------------------ the hay
@@ -242,12 +245,13 @@ def big_hay(p, r):
         d = smin(back, side, .18)
         cut = 9 + 0 * d
         for z, y in STEPS:
-            cut = np.minimum(cut, rounded(q, [x0, -1., -1.], [-4.10, y, z + .40], .09))
+            cut = np.minimum(cut, rounded(q + np.stack([0 * q[:, 0], .05 * np.sin(q[:, 0] * 2.1 + z * 3) ** 2, 0 * q[:, 0]], 1), [x0, -1., -1.], [-4.10, y, z + .40], .13))
         seat = rounded(q, [x0, -1., -1.4], [-4.0, SEAT[1], .86], .12)
         hollow = np.linalg.norm((q - [-5.1, SEAT[1] + .95, -.05]) / [1., 1., .95], axis=1) - 1.02      # where many have sat
-        d = smin(d + lump, np.minimum(cut + .35 * lump, seat + .3 * lump), .07)
+        tuft = (fbm(q, 3.6, 2, 13.) - .5) * .11                          # and no wall of it is flat
+        d = smin(d + lump + tuft, np.minimum(cut + .45 * lump + tuft * .8, seat + .3 * lump + tuft * .5), .07)
         return np.maximum(d, -hollow * .8) * .8
-    SKINS['big'] = heaped(p['hay'], f, [-6.9, -.3, -4.75], [-1.95, 6.0, 4.35], .11, 1600, 5, p['~hay'], 360, .26, lambda v: .86 + .5 * (fbm(v * [1, 3., 1], 1.4, 2, 9.) - .5))
+    SKINS['big'] = heaped(p['hay'], f, [-6.9, -.3, -4.75], [-1.95, 6.0, 4.35], .085, 4200, 5, p['~hay'], 360, .26, lambda v: .86 + .5 * (fbm(v * [1, 3., 1], 1.4, 2, 9.) - .5))
     for z in (-3.6, -2.7, -1.8, -1.1):
         for x in (-5.75, -4.9, -4.05, -3.1):
             p.stops.append([up3(x, 0, z), .55, None])
@@ -262,10 +266,12 @@ def low_hay(p):
     def f(q):
         x, y, z = q.T
         h = 1.75 * step(-1.15, -3.5, z + .30 * np.sin(x * 1.3)) + .30 * step(-.35, -1.6, z) + .30 * np.sin(x * 1.1 + 1.) * step(-1., -3., z)
-        h = h * step(2.25, 2.9, x) * (1 - .25 * step(5.1, 6.1, x))
-        h -= .16 * np.exp(-((x - BED[0]) / .55) ** 4) * step(-.3, -.8, z) * step(-3.3, -2.3, z)      # where the sleeper lies
-        return (y - h + (fbm(q, 1.1, 3, 5.) - .5) * .34) * .75
-    SKINS['low'] = heaped(p['hay'], f, [2.0, -.25, -4.1], [6.25, 2.6, -.05], .10, 640, 6, p['~hay'], 170, .24, lambda v: .88 + .5 * (fbm(v, 1.4, 2, 9.) - .5))
+        h = h * step(2.25, 2.9, x) * (1 - .42 * step(4.8, 6.0, x)) * (1 - .22 * step(-3.0, -3.7, z))      # lower where only the boards hold it
+        h -= .06 * np.exp(-((x - BED[0]) / .7) ** 2) * step(-.3, -.8, z) * step(-3.3, -2.3, z)      # where the sleeper lies
+        h -= .22 * step(-.75, .30, z) + .30 * step(2.35, 2.0, x)
+        d = (y - h + (fbm(q, 1.1, 3, 5.) - .5) * .34 * step(.3, -.8, z)) * .75
+        return np.maximum(np.maximum(d, x - 6.0), -3.71 - z)      # and none of it goes through them
+    SKINS['low'] = heaped(p['hay'], f, [1.8, -.25, -4.1], [6.25, 2.6, .55], .08, 1500, 6, p['~hay'], 170, .24, lambda v: .88 + .5 * (fbm(v, 1.4, 2, 9.) - .5))
     return f
 
 
@@ -274,26 +280,51 @@ SKINS = {}                                                       # the triangles
 
 
 def boot(p, heel, turn, seed):
-    """two of them stick out of the hay, soles to the lane; hay_life.py makes them and the hill over the one who wears them, for they move. It lies on its heel, the toes up and a little apart. A patched sole looks at whoever comes"""
-    from kit import stone
+    """two of them stick out of the hay, soles to the lane; hay_life.py makes them and the hill over the one who wears them, for they move. It lies on its heel, the toes up and a little
+    apart. A worn sole with nails looks at whoever comes"""
     c, s_ = np.cos(turn), np.sin(turn)
-    R = np.array([[c, 0, s_], [0, 1, 0], [-s_, 0, c]])
-    W = lambda x, y, z: heel + R @ np.array([x, y, z])
-    L = p['cloth:brown']
-    # the leg, back into the hay
-    tube(L, [W(0, .05, -.52), W(0, .06, -.30), W(0, .05, -.10), W(0, .04, .0)], [.085, .088, .078, .070], 8, 2., plain, .04, seed)
-    # the foot stands up from the heel
-    tube(L, [W(0, .02, -.04), W(0, .10, -.02), W(0, .20, .0), W(0, .27, .015), W(0, .31, .02)], [[.060] * 8, [.070] * 8, [.066] * 8, [.060] * 8, [.03] * 8], 8, 2., plain, .03, seed + 1, close=True)
-    a = np.linspace(0, 2 * np.pi, 13)
-    e = np.array([W(.058 * np.cos(t) * (1 - .18 * np.sin(t - .5)), .145 + .185 * np.sin(t), .075 + .012 * np.sin(t)) for t in a])      # the sole
-    m = e[:-1].mean(0)
-    o = R @ np.array([0, .05, 1.])
-    for i in range(12):
-        q = np.array([m, e[i], e[i + 1]])
-        p['pale'].tris([q if np.cross(q[1] - q[0], q[2] - q[0]) @ o > 0 else q[::-1]], [[[.5, .5], [.5 + .1 * np.cos(a[i]), .5 + .2 * np.sin(a[i])], [.5 + .1 * np.cos(a[i + 1]), .5 + .2 * np.sin(a[i + 1])]]], [np.tile(shade(.8), (3, 1))])
-        quad(p['cloth:dark'], [e[i], e[i + 1], e[i + 1] - o * .035, e[i] - o * .035], [[0, 0], [.03, 0], [.03, .02], [0, .02]], shade(.6), e[i] - m)
-    if seed > 3:                                                      # one has a hole, and a big toe of a red sock comes out of it
-        stone(p['cloth:red'], W(-.012, .245, .085), np.array([.055, .06, .05]), 5, .5, None, .0, 12)
+    M = np.eye(4)
+    M[:3, :3], M[:3, 3] = [[c, 0, s_], [0, 1, 0], [-s_, 0, c]], heel
+    V = lambda *a: np.array(a, float)
+    torn = seed > 3                                                    # one has a hole, and a big toe of a red sock comes out of it
+    T = V(-.014, .247, .070)
+    hole = lambda q: np.maximum(np.linalg.norm((q - T)[:, :2] * [1., .85], axis=1) - .021 - .004 * np.sin(np.arctan2(q[:, 1] - T[1], q[:, 0] - T[0]) * 5), .035 - q[:, 2])
+    k = lambda q: sd.smin(sd.cone(q, V(.0, .052, -.02), V(.002, .20, -.004), .056, .050), sd.cone(q, V(.002, .20, -.004), V(-.004, .272, .012), .050, .038), .02)
+    crease = lambda q: .0035 * np.sin(q[:, 1] * 105 + 9 * q[:, 0]) * np.exp(-((q[:, 1] - .165) / .045) ** 2) * step(.02, -.03, q[:, 2])
+    def upper(q):
+        leg = sd.cone(q, V(0, .055, -.03), V(0, .060, -.52), .060, .084) + .006 * np.sin(q[:, 2] * 62 + 3 * np.sin(q[:, 1] * 30)) * np.exp(-((q[:, 2] + .13) / .09) ** 2)
+        d = np.maximum(sd.smin(k(q), leg, .035) + crease(q) + (fbm(q, 14., 2, 4.) - .5) * .006, q[:, 2] - .056)
+        return np.maximum(d, -hole(q)) if torn else d
+    def print_(q, by=0.):                                              # the outline of the foot
+        e = q * [1, 1, 0]
+        return sd.smin(sd.cone(e, V(0, .043, 0), V(.004, .10, 0), .043, .036), sd.cone(e, V(.004, .165, 0), V(-.004, .262, 0), .052, .050), .045) - by
+    def slab_(q, z0, z1, by, r=.004):
+        w = np.stack([print_(q, by) + r, np.abs(q[:, 2] - (z0 + z1) / 2) - (z1 - z0) / 2 + r], 1)
+        return np.linalg.norm(np.maximum(w, 0), axis=1) + np.minimum(w.max(1), 0) - r
+    def sole(q):
+        d = np.minimum(slab_(q, .052, .066, .010), np.maximum(slab_(q, .060, .086, .006), q[:, 1] - .088))
+        d = d + .0025 * np.exp(-((q[:, :2] - [0, .225]) ** 2).sum(1) / .03 ** 2) * (q[:, 2] > .058)      # worn hollow under the ball
+        return np.maximum(d, -hole(q)) if torn else d
+    def skin(stuff, f, lo, hi, cell, many, light=1.):
+        t = Pile()
+        heaped(t[stuff], lambda q: f(q), np.array(lo, float), np.array(hi, float), cell, many, light=lambda v: np.full(len(v), light))
+        t.of[stuff].u = [u * 2.2 for u in t.of[stuff].u]
+        p[stuff].take(t.of[stuff], M)
+    skin('cloth:brown', upper, (-.12, -.06, -.56), (.12, .34, .09), .0075, 1000, .95)
+    skin('wood', sole, (-.10, -.03, .035), (.10, .34, .10), .0055, 640, .80)
+    if torn:
+        skin('cloth:red', lambda q: sd.ellipsoid(q, T - [0, .004, .012], (.026, .029, .030)) + (fbm(q, 40., 2) - .5) * .003, (-.06, .19, .01), (.04, .31, .11), .006, 260)
+    I = p['iron']
+    for a in np.linspace(0, 2 * np.pi, 13)[:-1] if not PLAIN[0] else ():                       # nails round the ball, five in the heel
+        for m, r1, r2, z in ((V(0, .222), .034, .062, .0655), (V(0, .044), .026, .026, .0858)):
+            q = V(m[0] + np.cos(a) * r1, m[1] + np.sin(a) * r2, z)
+            if (torn and hole(q[None])[0] < .012) or (m[1] < .1 and int(a * 2) % 2) or print_(q[None])[0] > -.006:
+                continue
+            t = Pile()
+            turned(t['iron'], [0, 0, 0], [(.0046, -.002), (.0040, .0014), (.0, .0022)], 8, 0)
+            R = np.eye(4)
+            R[:3, :3], R[:3, 3] = [[1, 0, 0], [0, 0, -1], [0, 1, 0]], q
+            I.take(t.of['iron'], M @ R)
 
 
 def breath():
@@ -301,9 +332,9 @@ def breath():
     p = Pile()
     def f(q):
         x, y, z = q.T
-        h = .50 * np.exp(-np.abs(x / .47) ** 3.2) * step(.80, .30, z) * step(-1.05, -.5, z) * (1 + .22 * np.exp(-((z + .15) / .35) ** 2))
+        h = .40 * np.exp(-np.abs(x / .50) ** 2.) * step(.90, .20, z) * step(-1.25, -.3, z) * (1 + .16 * np.exp(-((z + .15) / .35) ** 2)) - .34 * step(.42, 1.04, np.hypot(x, (z + .15) * .80))      # its rim goes well under the hay it lies in
         return (y - h + (fbm(q + [BED[0], 0, BED[1]], 1.6, 3, 2.) - .5) * .16) * .75
-    heaped(p['hay'], f, [-.8, -.12, -1.1], [.8, .9, .95], .07, 260, 7)
+    heaped(p['hay'], f, [-1.1, -.40, -1.5], [1.1, .75, 1.2], .055, 1300, 7)
     return p, up3(BED[0], .22, BED[1])
 
 
@@ -418,6 +449,7 @@ def cart(p):
     for z in (-2.05, -1.2, -.35, .5, .9):
         p.stops.append([CART + [-.42, 0, z], .72, None]), p.stops.append([CART + [.42, 0, z], .72, None])
     for sg in (-1, 1):
+        p.stops.append([CART + [sg * .42, 0, 1.75], .22, None])
         p.stops.append([CART + [sg * .42, .12, 2.2], CART + [sg * .44, -.05, 3.85], .10])
 
 
@@ -432,6 +464,7 @@ def plain_cart(q):
             m.into(q, M)
 
 
+LANTERN = (1.35, TIE + .16, Z)
 PERCH = [(5.62, 1.55, 1.50), (5.28, 1.12, 1.50), (4.94, .68, 1.50)]     # the three bars hens sleep on: x, y, the middle along z
 
 
@@ -464,6 +497,7 @@ def stops(p):
         p.stops.append([up3(5.55, 0, z), .34, None])                  # nests
     for z in (.75, 1.25, 1.75, 2.25):
         p.stops.append([up3(5.3, 0, z), .42, None])                   # the hens' ladder
+    p.stops.append([up3(5.97, 0, .60), .14, None]), p.stops.append([up3(5.97, 0, 2.40), .14, None])      # and its stakes
     p.stops.append([up3(-3.35, 0, 3.35), .24, None])                  # the ladder
     p.stops.append([up3(4.55, 0, -.40), .20, .42])                    # a stool
     p.stops.append([up3(3.05, 0, 1.75), .28, .15])                    # the stone with water
@@ -516,9 +550,7 @@ def barn():
     cart(p), boards(p), stops(p)
     floor(p)
     if not PLAIN[0]:                                                   # one lantern, over the way in, a good way from the hay
-        m = up3(1.35, TIE + .16, Z)
-        rope(p, m, m - [0, .62, 0], 0., .010, n=2)
-        lantern(p, m - [0, .60, 0], 1.1)
+        m = up3(*LANTERN)                                             # its iron and glass are in hay_near.py
         p.lamps.append((m - [-.3, 1.7, .5], 1.5))                      # it hangs high: what the straw throws back lights the floor
     return p
 

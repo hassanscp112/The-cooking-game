@@ -127,20 +127,24 @@ def strap(b, path, wide, up, thick=.0045, tile='leather', seg=5, buckle=None, ho
 
 
 # ------------------------------------------------------------ rope
+ROPE = [9, 5.]                                                   # corners round a rope, and rings in one turn of its strands. A place with many ropes, or one seen from afar, may ask for less
+
+
 def rope(b, pts, r=.011, seed=0, seg=0, ends=(True, True), tile='rope', whipped=True):
     """a laid rope of three strands, twisted: one sees them wind round each other. pts: the places it goes through. seg: how finely the way between two of them is bent"""
     pts = np.asarray(pts, float)
     p = b.bend(pts, seg or 6) if len(pts) > 2 else pts
     L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
     pitch = r * 8.5                                            # one strand comes round once in this length
-    n = max(int(L[-1] / (pitch / 5)), 4)
+    n = max(int(L[-1] / (pitch / ROPE[1])), 4)
     s = np.linspace(0, L[-1], n + 1)
     p = np.stack([np.interp(s, L, p[:, k]) for k in range(3)], 1)
     d = unit(np.gradient(p, axis=0))
     a = unit(np.cross(d[0], [1, 0, 0] if abs(d[0][0]) < .8 else [0, 0, 1]))
-    m = 9
+    m = ROPE[0]
     an = np.linspace(0, TAU, m + 1)
-    lobe = np.array([1.04, .90, .90] * 3 + [1.04]) * r             # three strands, two corners each in the groove between them
+    lobe = np.array(([1.04, .90, .90] * 3 if m == 9 else [1.05, .86] * 3 if m == 6 else [1.] * m) + [1.]) * r             # three strands, two corners each in the groove between them
+    lobe[-1] = lobe[0]
     P, U = [], []
     for i in range(n + 1):
         a = unit(a - (a @ d[i]) * d[i])
@@ -713,7 +717,7 @@ def hay(b, at, rx, rz=None, high=.35, seed=0, stalks=None, tile='straw', lean=0.
         return 1 + .22 * no(c, .55) + .09 * no(c + 3, .16)
     def top(x, z, r):
         p = np.stack([x, 0 * x, z], -1)
-        y = high * np.clip(1 - r ** 1.5, 0, 1) ** .9 * (1 + .45 * no(p, .26))
+        y = high * np.clip(1 - np.maximum(r, 0) ** 1.5, 0, 1) ** .9 * (1 + .45 * no(p, .26))
         y = y + (.055 * no(p + 7, .10) + .020 * no(p + 3, .045)) * step(1., .75, r) * min(1., high / .25) + lean * x * (1 - r)
         if dent:
             y = y - dent[3] * np.exp(-((x - dent[0]) ** 2 + (z - dent[1]) ** 2) / dent[2] ** 2)

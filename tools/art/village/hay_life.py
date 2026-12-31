@@ -69,6 +69,8 @@ def sleeper():
         p = Pile()
         hay.boot(p, up3(sg * .125, .32, .88), .22 * sg, 3 + sg)
         for k, b in p.of.items():
+            if not b.v:
+                continue
             a, _, dye = k.partition(':')
             v = np.concatenate(b.v)
             s.v.append(v), s.u.append(np.concatenate(b.u))
@@ -85,7 +87,10 @@ if __name__ == '__main__':
     import hay_hen
     hay_hen.put(g, 'Hen', mat)
     hay_hen.put(g, 'Hen_Weak', mat, .2)
-    for name, (s, w) in dict(Sleeper=sleeper()).items():
+    from shapes import PLAIN
+    for name in ('Sleeper', 'Sleeper_Weak'):
+        PLAIN[0] = name.endswith('Weak')
+        s, w = sleeper()
         v, u, c = np.concatenate(s.v), np.concatenate(s.u), np.concatenate(s.c)
         store(g, name, mat, v, u, c, w)
         print(name, len(v) // 3)
