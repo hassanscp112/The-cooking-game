@@ -36,8 +36,7 @@ NEVER commit `game/assets/village/village.glb`, `village.json`, `sun.png`, `crow
 - Pale plaster and domes stay below the brightness of a lit road: this is not a bright game.
 - No crosses, from no side: posts end under lintels, no window bars, no braces, no upright beam over a crossbeam above a door, no roof with four ridges. No faces, no statues, no
   white pointed hoods, nothing with pork or alcohol. Look from 40 m and straight from above too.
-- Triangles: outside 14,000 near (grocery 16,000 with its tree, gear 18,000), 4,000 from 18 m on, 1,000 from 46 m on (made by themselves from yours, look at them). Inside 25,000 (gear and
-  grocery 30,000), drawn only near the door. As few materials as today: one draw for a house, one for its inside, at most three for what moves.
+- Triangles: outside 14,000 near (grocery 16,000 with its tree, gear 18,000), 4,000 from 18 m on, 1,000 from 46 m on (made by themselves from yours, look at them). Inside: see "Insides" below, drawn only near the door. As few materials as today: one draw for a house, one for its inside, at most three for what moves.
 - Your plot (`plot` in layout.json: metres right, left, front, back of the middle, in the house's frame) is yours: garden, wood pile, bench. Outside it is the lead's.
 
 ## Looking and trying
@@ -47,12 +46,34 @@ Then: `see.sh walk` must say "all good".
 ## Handing over
 Branch off the lead's branch `claude/project-thread-hor9jh`, commit your files, send the lead the commit and three pictures: from the street, from inside, from 40 m.
 
-## Nothing may be thinned out of shape
+## Insides: what counts since 2026-12-31
 
-Hassan, 2026-12-31, about jugs with five sides and baskets with holes: "what is this low effort models?" They were modelled round. The bake left out corners by one number for the whole room, up to 4.2 cm, on a jug of 10 cm.
-- `thin.fairly` (`tools/art/place/thin.py`) is the only way to thin what somebody can come close to: no thing may be off by more than 1.2 % of its own length, food never by more than 2 mm. `off` and `grain` now only say how rough big things and light may be. Never `thinner` with one number for a whole room.
-- A room may have about 60,000 triangles on the PC.
-- After every bake look at the finished `.glb` in the game from half a metre, at every shelf, table and wall: nothing with fewer than ten sides that should be round, nothing open, nothing hovering, nothing missing that still stops feet (`solid` in the json).
+Hassan: "everything inside is low quality / DEPLOY THE TEAMS TO FIX ALL BUILDINGS INTERIOR", "what is this low effort models?", "i want proper stuff not this / i mean the windows".
+The things were modelled round, but the bake left out corners by one number for the whole room, up to 4.2 cm, on a jug of 10 cm. And much was filler: one shape many times, nothing to look at twice.
+
+**Detail.** Two shapes of every room, one for the PC and one for weak phones:
+- PC: whatever the room needs to hold from half a metre, up to 120,000 triangles and 4 MB for the `.glb`. What is round has 14 sides or more where a hand would be, 20 where one looks from close by (jug, bowl, lantern, wheel). Edges of boards and stones are broken, not sharp. Lids have knobs and sit, handles are tubes and grow out of the thing, cloth has folds and a hem.
+- Phone (`Village.weak`): the same things in the same places with at most 22,000 triangles. `make.py` makes it by itself from yours and calls it NAME_Weak (`thin.fairly` with a bigger share). You don't model it, you only look at it with PHONE=1.
+- `thin.fairly` is the only way to thin what one can come close to: no thing is off by more than 1.2 % of its own length, food never by more than 2 mm. Never one number for a whole room.
+
+**No filler.** Every thing in the room is there because somebody lives or works there, and one can say what it is from half a metre. Six well made things in a group say more than thirty blobs. Never the same shape twice side by side: the makers below take a `seed`.
+
+**One set for all**, in `tools/shops/household/`, one file for each maker, so nobody edits the same file. Each function takes a `Bag` (hand.py), a place, a size and a seed, uses the tile names of tiles.py (a room with tiles of its own passes others). Need something of another maker? Take it from the set, ask the maker for what is missing, don't make a second one.
+| file | maker | what |
+|---|---|---|
+| `lights.py` | bridge keeper | lanterns (iron, copper, clay; hanging, standing, burning or not), oil lamps, wicks, chains, hooks |
+| `crocks.py` | grocery | jugs, jars, crocks, bowls, plates, cups, bottles, all in clay and wood, with lids; baskets, sacks, crates; bunches of herbs, strings of onions; all fruits and vegetables |
+| `metal.py` | gear | pots, kettles, pans, ladles, knives, tongs, hammers and other tools, nails, barrels with hoops |
+| `furniture.py` | long straw house | chairs, stools, tables, benches, shelves, chests, beds with pillows, blankets and quilts |
+| `cloth.py` | washer | buckets, tubs, brooms, brushes, soap, towels, folded and hanging cloth, clothes, hoods, aprons |
+| `home.py` | two neighbours | curtains, rugs, shoes, books and paper, toys, sewing things, plants in pots |
+| `wax.py` | beekeeper | candles in every state, honey, wax, hives |
+| `meat.py` | butcher | meat, sausages of beef and lamb, hides, butcher's blocks and hooks |
+| `field.py` | hay barn | rakes, forks, scythes, ropes, harness, wheels, hay and straw on a floor |
+| `craft.glass` | village lead | all windows: glass in lead, looked through from both sides. No room makes a pane of its own |
+First make your part of the set, at its best, look at it alone from 40 cm, send the lead the commit (at most an hour): it goes to everybody. Meanwhile build your room; what comes from others goes in last.
+
+**Before you hand over**, eight pictures from half a metre at eye height, one for each wall, table and shelf, and look at each in full size: nothing with corners that should be round, nothing open or hovering, no daylight through roof or wall, nothing missing that still stops feet (`solid` in the json), no texture stretched. If you would not want to show one of them to Hassan, it isn't ready.
 
 ## Small files
 
