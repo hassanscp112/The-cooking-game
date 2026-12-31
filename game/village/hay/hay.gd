@@ -4,11 +4,16 @@ extends Node3D
 
 const BED := Vector3(3.75, 0.0, -1.55)
 const LANTERN := Vector3(1.35, 3.32, 3.75)
+const NEAR := 17.0                                           # metres from the middle of the barn: from there on its things are plainer
+const MID := 46.0                                            # and from there on they are part of the far barn in village.glb (village.gd, FROM)
+const MID_WEAK := 26.0
 const BREATHS := 4.4                                         # seconds from one to the next
 var about := {}
 var hens := preload("res://village/hay/hens.gd").new()
 var _hen := ShaderMaterial.new()
 var _hay := ShaderMaterial.new()
+var _near := ShaderMaterial.new()                             # carts, tools, nests ... (near.gdshader)
+var _loose := ShaderMaterial.new()                            # stalks thinner than two dots
 var _sleeper := MeshInstance3D.new()
 var _chaff := CPUParticles3D.new()
 var _stirred := 0.0                                          # somebody has stepped on the sleeper: seconds until the next breath is a quiet one
@@ -40,11 +45,49 @@ func _ready() -> void:
 	add_child(hens)
 	life.free()
 	_stalks()
+	_things("res://village/hay/near.glb")
+
+
+## Everything one gets close to: tools/art/village/hay_near.py. The barn itself is in village.glb and gets plainer at the same distances
+func _things(from: String) -> void:
+	_near.shader = preload("res://village/hay/near.gdshader")
+	_near.set_shader_parameter("tiles", preload("res://shops/tiles.png"))
+	_loose.shader = preload("res://village/grass.gdshader")
+	_loose.set_shader_parameter("tiles", load("res://assets/village/tiles.png"))
+	_loose.render_priority = 101                             # over the ink
+	var all: Node = (load(from) as PackedScene).instantiate()
+	hang_up(all)
+	all.free()
+
+
+func hang_up(all: Node) -> void:
+	for k in ["Near", "Mid", "Loose"]:
+		if has_node(k):
+			get_node(k).free()
+	var ends := MID_WEAK if Village.weak else MID
+	if not Village.weak:
+		_hang("Near", all.find_child("Near", true, false), _near, 0.0, NEAR)
+	_hang("Mid", all.find_child("Mid", true, false), _near, 0.0 if Village.weak else NEAR, ends)
+	_hang("Loose", all.find_child("Loose_Weak" if Village.weak else "Loose", true, false), _loose, 0.0, 9.0 if Village.weak else 15.0)
+
+
+func _hang(n: String, what: MeshInstance3D, paint: Material, from: float, to: float) -> void:
+	var one := MeshInstance3D.new()
+	one.name = n
+	one.mesh = what.mesh
+	one.material_override = paint
+	one.layers = 2
+	one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	one.visibility_range_begin = from
+	one.visibility_range_end = to
+	add_child(one)
 
 
 func lit(night: Node) -> void:
 	night.lit(_hen, Village.SPOT)
 	night.lit(_hay, Village.SPOT)
+	night.lit(_near, Village.SPOT)
+	night.lit(_loose, Village.SPOT)
 
 
 func _process(dt: float) -> void:
