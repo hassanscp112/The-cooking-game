@@ -347,6 +347,11 @@ ground = dict(cell=CELL, x=LO[0], z=LO[1], wide=n[0], long=n[1], mm=b64((top * 1
 low = np.concatenate(low)
 under = low[:, 1] - at.height(low[:, [0, 2]])
 low = low[(under < 1.97) & (under > -.5)][:, [0, 2]]              # no head goes through a roof that hangs lower than this
+g_ = np.stack(np.meshgrid(np.arange(20., at.TOP[0], .2), np.arange(at.LOW[1], at.TOP[1], .2)), -1).reshape(-1, 2)      # and through no bough, beam or edge of straw: asked from every place there is
+g_ = g_[(at.of_house(g_, at.HOUSES['hay']) > 4.) & (np.min([np.abs(w.at(g_)[1]) for w in (at.road, at.lane, at.steps, at.hill)], 0) > 1.) & (at.solid(g_) > -.3) & (np.min([at.of_house(g_, h) for h in at.HOUSES.values() if not h.get('posts')], 0) > 0)]
+hit = over.scene.run(np.stack([g_[:, 0], at.height(g_) + 1.0, g_[:, 1]], 1).astype(np.float32), np.tile(np.float32([0, .84, 0]), (len(g_), 1)), query='DISTANCE') < 1.
+print('%d places where a head would meet something' % hit.sum())
+low = np.concatenate([low, g_[hit]])
 far, lo, cell = at.walk(low=low)
 bars += [e for e in stops if np.ndim(e[1])]
 rounds = [[e[0][0], e[0][2], e[1]] + ([] if e[2] is None else [e[2]]) for e in stops if not np.ndim(e[1])]

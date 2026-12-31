@@ -121,7 +121,7 @@ def no_cart():
     x, z = np.meshgrid(LO[0] + cell * np.arange(n[0]), LO[1] + cell * np.arange(n[1]))
     q = np.stack([x.ravel(), z.ravel()], 1)
     k, _ = kinds(q)
-    no = np.isin(k, [NO['wheat'], NO['lavender']]) | (np.abs(at.steps.at(q)[1]) < at.L['steps']['wide'] / 2 + .1) & (at.steps.at(q)[0] > .3) & (at.steps.at(q)[0] < at.steps.s[-1] - .3)
+    no = np.isin(k, [NO['wheat'], NO['lavender']]) | (np.abs(at.steps.at(q)[1]) < at.L['steps']['wide'] / 2 + .1) & (at.steps.at(q)[0] > 2.4) & (at.steps.at(q)[0] < at.steps.s[-1] - .3)
     from things import DUG
     for bx, bz, long, t in at.L['beds'] + DUG:
         no |= at.box(q, (bx, bz), (long / 2 + .1, .7), np.degrees(-t)) < 0

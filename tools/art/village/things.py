@@ -154,22 +154,47 @@ def channel(p):
     return bars
 
 
-def dry_wall(s, line, tall, seed, thick=.42):
-    """a wall of stones without mortar along a line of places"""
+def rough_stone(s, m, along, wide, size, g, shade_, lean=0.):
+    """a stone as it comes out of the field: a block with no corner where it should be. Its underside is left out"""
+    e = np.array([[i, j, k] for i in (-.5, .5) for j in (-.5, .5) for k in (-.5, .5)]) + g.uniform(-.13, .13, (8, 3))
+    e[:, 0] *= np.where(e[:, 1] > 0, g.uniform(.72, 1.), 1.)        # narrower at the top, on one side more
+    e = e * size
+    v = m + e[:, :1] * along + e[:, 1:2] * up3(0, 1, 0) + e[:, 2:] * wide + e[:, 1:2] * lean * along
+    u0 = g.random(2) * 4
+    for f, (a, b), to in (((0, 4, 6, 2), (0, 1), -wide), ((1, 5, 7, 3), (0, 1), wide), ((2, 6, 7, 3), (0, 2), up3(0, 1, 0)), ((0, 1, 3, 2), (2, 1), -along), ((4, 5, 7, 6), (2, 1), along)):
+        f = list(f)
+        quad(s, v[f], u0 + e[f][:, [a, b]] / 1.3, ONE * [shade_ * (1. if to[1] < .5 else 1.06), 1, 1, 1], to)
+
+
+def dry_wall(s, line, tall, seed, thick=.44):
+    """a wall of field stones without mortar along a line of places: long ones below, small ones above, and on its back a row of flat ones on edge that all lean one way"""
     g = np.random.default_rng(seed)
     c = at.curve(np.array(line, float), .1)
     L = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(c, axis=0).T))])
     pt = lambda x: np.array([np.interp(x, L, c[:, 0]), np.interp(x, L, c[:, 1])])
-    rows = max(2, int(round(tall / .26)))
+    body = tall - .17
+    high_ = np.array([1.25, 1., .85, .8][:max(2, int(round(body / .17)))])
+    high_ *= (body + .08) / high_.sum()
+    y0 = -.08
     bars = []
-    for r in range(rows):
-        x = .3 * g.random()
-        while x < L[-1] - .1:
-            long = .32 + .34 * g.random()
-            q, e = pt(x + long / 2), pt(min(x + long, L[-1])) - pt(x)
-            y = at.height([q], feet=False)[0]
-            slab(s, up3(q[0], y + (r + .5) * tall / rows - .06, q[1]), [long - .02, tall / rows * (1.02 + .1 * g.random()), thick * (1 - .12 * r / rows) + .06 * g.random()], -np.arctan2(e[1], e[0]) + g.normal() * .05, ONE * [.72 + .28 * g.random(), 1, 1, 1], tip=g.normal() * .03)
+    lay = lambda x, long: (pt(x + long / 2), pt(min(x + long, L[-1])) - pt(x))
+    for r, h in enumerate(high_):
+        x = .25 * g.random()
+        while x < L[-1] - .12:
+            long = g.uniform(.26, .58) * (1.15 - .13 * r)
+            q, e = lay(x, long)
+            e = unit(e)
+            d = thick * (1.10 - .10 * r)
+            rough_stone(s, up3(q[0], at.height([q], feet=False)[0] + y0 + h * .5, q[1]), up3(e[0], 0, e[1]), up3(-e[1], 0, e[0]), [long * .98, h * 1.10, d + .07 * g.normal()], g, g.uniform(.62, .98))
             x += long
+        y0 += h
+    x = .05
+    while x < L[-1] - .1:
+        long, h = g.uniform(.10, .19), g.uniform(.17, .27)
+        q, e = lay(x, long)
+        e = unit(e)
+        rough_stone(s, up3(q[0], at.height([q], feet=False)[0] + y0 + h * .40, q[1]), up3(e[0], 0, e[1]), up3(-e[1], 0, e[0]), [long, h, thick * g.uniform(.78, .98)], g, g.uniform(.66, .96), .42)
+        x += long * 1.06
     for a in np.arange(0, L[-1] - .2, 1.6):
         b = min(a + 1.6, L[-1])
         qa, qb = pt(a), pt(b)

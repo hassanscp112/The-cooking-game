@@ -399,6 +399,8 @@ static func sees_into(h: Dictionary, eye: Vector3) -> bool:
 
 ## A home keeps its door shut until somebody comes, so its inside is only there for who stands before it. `there`: it is to see already
 static func sees_home(h: Dictionary, eye: Vector3, there := false) -> bool:
+	if h.is_empty():                                         # alone, in its own test
+		return eye.length() < 26.0
 	var q := VillageLand.house(h).affine_inverse() * eye
 	var off := Vector2(maxf(absf(q.x) - h.inside[0] * 0.5 - h.wall, 0.0), maxf(absf(q.z) - h.inside[1] * 0.5 - h.wall, 0.0)).length()
 	return off < (6.0 if weak else 9.0) + (1.5 if there else 0.0)
