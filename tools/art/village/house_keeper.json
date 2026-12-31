@@ -1,0 +1,26 @@
+{
+ "note": "The bridge keeper's house in its own frame: zero on the ground floor in the middle, +z out of the door, +x to the right for somebody in the road. house_keeper.py builds its outside, tools/shops/inside_keeper.py its inside, village_land.gd walks up its stairs.",
+ "inside": [5.0, 6.2],
+ "wall": 0.4,
+ "walls_high": 2.75,
+ "stands": 0.2,
+ "open": true,
+ "openings": [
+  {"side": "front", "kind": "door", "from": -1.85, "to": -0.65, "low": 0, "high": 2.2},
+  {"side": "front", "kind": "window", "from": 0.25, "to": 1.35, "low": 1.0, "high": 1.98},
+  {"side": "back", "kind": "window", "from": -0.7, "to": 0.5, "low": 1.2, "high": 2.0}
+ ],
+ "storeys_note": "what feet and things ask in the game: the upper floor, the hole the stairs come up through, the stairs from foot to top",
+ "storeys": [{"floor": 3.0, "inside": [-2.73, -3.33, 2.73, 3.93], "well": [1.38, -1.6, 2.5, 1.0], "stairs": [1.45, 2.0, 2.5, -1.6]}],
+ "lean_note": "metres to the side for each metre up",
+ "lean": [-0.006, 0.026],
+ "upper": {"floor": 3.0, "out": 0.65, "wall": 0.2, "eave_left": 4.3, "eave_right": 4.98},
+ "stairs": {"x": [1.45, 2.5], "from": 2.0, "to": -1.6, "steps": 13},
+ "well": {"x": [1.38, 2.5], "z": [-1.6, 1.0]},
+ "hearth": [-2.5, 0, -0.7],
+ "openings_above": [
+  {"side": "up_front", "kind": "window", "from": -1.05, "to": 0.85, "low": 3.62, "high": 4.82},
+  {"side": "up_front", "kind": "slot", "from": 0.02, "to": 0.4, "low": 6.35, "high": 6.95},
+  {"side": "up_right", "kind": "window", "from": -0.55, "to": 0.45, "low": 3.85, "high": 4.7}
+ ]
+}

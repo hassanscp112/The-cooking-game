@@ -23,7 +23,9 @@ void vertex() {
 
 void fragment() {
 	vec3 flat_n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
-	NORMAL = dot(flat_n, NORMAL) < 0.0 ? -flat_n : flat_n;
+	flat_n = dot(flat_n, NORMAL) < 0.0 ? -flat_n : flat_n;
+	vec3 round_n = normalize(NORMAL);
+	NORMAL = lit < 0.5 ? flat_n : (wears.x < 0.5 || wears.x > 24.5) && wears.w < 0.5 ? round_n : normalize(mix(flat_n, round_n, smoothstep(0.72, 0.90, dot(flat_n, round_n))));      // straw and hay (0, 25) are soft over their bends; other things keep their edges, and what is round (a trunk, a stone, a dome) shows no hard corners
 	vec3 face = mat3(INV_VIEW_MATRIX) * NORMAL;
 	const vec3 GREY = vec3(0.3, 0.59, 0.11);
 	vec3 a = texture(tiles, vec3(UV, wears.x)).rgb * DYES[int(wears.w)];

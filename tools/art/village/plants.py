@@ -219,15 +219,16 @@ def card(s, b, foot, side, up, dark=.45, light=1., sway=1., n=1):
 
 
 def clump(s, b, m, wide, high, turn=0., cards=2, seed=0, dark=.40, light=1., sway=1.):
-    """a plant that stands: two or three cards that lean apart like an open book, so that they never run through each other"""
+    """a plant that stands: two or three cards side by side that open a little like a book. They never run through each other: seen from above that would be a cross"""
     g = np.random.default_rng(seed)
     m = np.asarray(m, float)
     for k in range(cards):
-        a = turn + np.pi * k / cards + g.normal() * .15
-        d, o = np.array([np.cos(a), 0, np.sin(a)]), np.array([-np.sin(a), 0, np.cos(a)])
+        e = 2 * k / (cards - 1) - 1 if cards > 1 else 0.            # -1 to 1
+        a = turn + .30 * e + g.normal() * .04
+        d, o = np.array([np.cos(a), 0, np.sin(a)]), np.array([-np.sin(turn), 0, np.cos(turn)])
         h = high * (.86 + .28 * g.random())
-        f = m + o * wide * .10 * (-1) ** k - [0, .03, 0]
-        card(s, b, f, d * wide / 2 * (.9 + .2 * g.random()), o * wide * .16 * (-1) ** k + [0, h, 0], dark, light * (.88 + .2 * g.random()), sway)
+        f = m - o * wide * (.21 if cards < 3 else .26) * e - [0, .03, 0]
+        card(s, b, f, d * wide / 2 * (.9 + .2 * g.random()), -o * wide * .16 * e + [0, h, 0], dark, light * (.88 + .2 * g.random()), sway)
 
 
 def climber(s, b, at_, out, wide, high, seed=0, rows=3, hug=.05, flip=None):

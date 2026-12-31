@@ -17,10 +17,11 @@ street. A second argument `true` gives the grey version. Walls, roof and door le
   whenever it changes. `lower(id, k)` lets one down on its ropes, k from 0 to 1.
 - `paint` has `lamps`, `embers` and `open` (0: door and hatch shut, no daylight), each 0 to 1.
 - The butcher's bark boats go by the clock, nothing is sent.
+- What hangs on the butcher's hooks is a mesh of its own (`Swung`, places in `hooks` of butcher.json) and swings in `village/butcher/butcher.gd`; check: `village/tests/butcher.tscn`. New empty marks there: `basket` by the door, `bell` beside the bowl.
 
 ## How it is made: `tools/shops/`
 
-`rooms.py` says where everything stands, `camp.py` carves the camp, `hand.py` and `parts.py` are the tools for it, `foods.py` brings the game's own foods with fewer triangles, `meat.py` makes what hangs on the butcher's rail (the sheep's own pieces read as bacon from the counter).
+`room_NAME.py` says where everything stands, one file for each house (`room.py` is what they share), `camp.py` carves the camp, `hand.py` and `parts.py` are the tools for it, `foods.py` brings the game's own foods with fewer triangles, `meat.py` makes what hangs on the butcher's rail (the sheep's own pieces read as bacon from the counter).
 
     python3 tiles.py /mnt/project-files/cc0/scans ../../game/shops/tiles.png     # only after changing a material or a food
     python3 piles.py grocery                                                    # only after changing or moving a heap: lets the food fall

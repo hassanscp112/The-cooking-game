@@ -1126,7 +1126,7 @@ func _say_what_next() -> void:
 
 func _sounds(dt: float) -> void:
 	var at := cart().cart.global_position
-	Sfx.hold("train_wheels", "barrow_roll", at + Vector3.UP * 0.2, 0.30 + 0.35 * minf(1.0, v / Travel.TROT), 2.4)
+	Travel.wheels("train_wheels", at, 0.30 + 0.35 * minf(1.0, v / Travel.TROT))
 	_clank -= dt * v
 	if _clank < 0.0:
 		_clank = randf_range(1.8, 4.5)

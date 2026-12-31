@@ -104,7 +104,7 @@ func film(more: Array) -> void:
 		"way":
 			await put(gate.x - out.x * 7.0, gate.y - out.y * 7.0, gate, -0.05)
 		"grocery":
-			await put(_house("butcher", Vector2(-1.8, 4.6)).x, _house("butcher", Vector2(-1.8, 4.6)).y, _road(v, 62.0, 78.0)[1], -0.03)
+			await put(_house("butcher", Vector2(-2.95, 7.9)).x, _house("butcher", Vector2(-2.95, 7.9)).y, _road(v, 62.0, 78.0)[1], -0.03)
 		"gear":
 			await put(_house("grocery", Vector2(-2.2, 4.4)).x, _house("grocery", Vector2(-2.2, 4.4)).y, _road(v, 82.0, 121.0)[1], -0.03)
 		"end":
@@ -136,9 +136,9 @@ func _way(v: Dictionary) -> void:
 
 
 func _butcher(_v: Dictionary) -> void:
-	await walk([_house("butcher", Vector2(-1.55, 3.9)), _house("butcher", Vector2(-1.55, 1.3))], false, -0.05)
-	await _look(_house("butcher", Vector2(0.9, -1.0)), 2.6, -0.16)
-	await walk([_house("butcher", Vector2(-1.55, 3.0)), _house("butcher", Vector2(-1.8, 4.6))], false, -0.05)
+	await walk([_house("butcher", Vector2(-2.95, 4.4)), _house("butcher", Vector2(-1.6, 1.9))], false, -0.05)
+	await _look(_house("butcher", Vector2(0.35, -0.9)), 2.6, -0.16)
+	await walk([_house("butcher", Vector2(-2.95, 3.4)), _house("butcher", Vector2(-2.95, 7.9))], false, -0.05)
 
 
 func _grocery(v: Dictionary) -> void:

@@ -728,6 +728,30 @@ func holds_us() -> String:
 	return "Roll the cart to its place first" if rolls.on else "Pack the tripod first" if not loaded() else train.holds_us() if train.two() else "Harness the horse first" if not (hitched and reins and ready_for_it()) else ""
 
 
+## what is still to be done until they can go, or until the camp stands at a new place: the row at the top, see ui/steps.gd
+func steps() -> Array:
+	if cart == null or journey == null or way == null or moving or rolls.on or train.two():
+		return []
+	var on_it := [float(pot.where == "cart"), float(poles.where == "cart")]
+	if packing:
+		return [{of = "road", at = 10, mark = "pot", part = on_it[0]}, {of = "road", at = 20, mark = "poles", part = on_it[1]},
+			{of = "road", at = 30, mark = "strap", part = 1.0 if ready_to_go() else 0.3 * float(hitched) + 0.6 * float(hitched and reins)}]
+	if seats.values().has(0):
+		return []
+	return [{of = "camp", at = 40, mark = "poles", part = poles.open if poles.where == "stand" else 0.0}, {of = "camp", at = 50, mark = "pot", part = float(pot.where == "chain")}]
+
+
+var _told_why := -9.0
+
+## the driver pulls at the reins, but something is not done yet
+func _says_why() -> void:
+	var now := Time.get_ticks_msec() * 0.001
+	var main := kitchen.get_parent()
+	if now - _told_why > 5.0 and "hud" in main:
+		_told_why = now
+		main.hud.toast(holds_us() + ".", 3.0)
+
+
 func driver() -> int:
 	for who: int in seats:
 		if seats[who] == 0:
@@ -784,9 +808,12 @@ func _drive(dt: float) -> void:
 	var c := kitchen.my_cook()
 	var keys := Vector2.ZERO
 	var fast := false
-	if driver() == kitchen.me() and kitchen.flat and _come.get(driver(), {t = 0.0}).t > DOWN * 0.9 and ready_to_go():
-		keys = kitchen.flat.walk
-		fast = kitchen.flat.sprint
+	if driver() == kitchen.me() and kitchen.flat and _come.get(driver(), {t = 0.0}).t > DOWN * 0.9:
+		if ready_to_go():
+			keys = kitchen.flat.walk
+			fast = kitchen.flat.sprint
+		elif kitchen.flat.walk.y < -0.3:
+			_says_why()
 	_stood = _stood + dt if absf(v) < 0.03 else 0.0
 	var to := 0
 	var want := 0.0
@@ -817,7 +844,8 @@ func _drive(dt: float) -> void:
 			var most := coach.steer(keys.x, v, dt)
 			if most < want:
 				want = most
-				brake = Coachman.BRAKES * 1.4
+				brake = clampf(v * v / maxf(0.1, 2.0 * coach.free), Coachman.BRAKES * 1.4, Coachman.SHIES)
+				v = minf(v, sqrt(2.0 * Coachman.SHIES * maxf(0.0, coach.free - 0.02)))
 	elif keys.y > 0.3:
 		brake = BRAKE
 	elif v > 0.0:                                             # it rolls out, and can still be steered
@@ -1350,13 +1378,19 @@ func _cloud(p: Vector3, wide: float, much: float) -> void:
 	dust.puff(p, wide * (0.75 if Stable.on_stones(q) else 1.0), minf(0.75, much) * (0.40 if Stable.on_stones(q) else 1.0))
 
 
+## how wheels sound here: on earth and stones, or rumbling over the hollow planks of a bridge
+static func wheels(key: String, at: Vector3, loud: float) -> void:
+	var hollow := VillageBridges.underfoot(Vector2(at.x, at.z)) != ""
+	Sfx.hold(key + ("_planks" if hollow else ""), "plank_wheels" if hollow else "barrow_roll", at + Vector3.UP * 0.2, loud, 2.4)
+
+
 func _sounds(dt: float) -> void:
 	_flick = maxf(0.0, _flick - dt * 2.2)
 	_whirl(dt)
 	if absf(v) < 0.05:
 		return
 	var much := minf(1.3, absf(v) / TROT)
-	Sfx.hold("travel_wheels", "barrow_roll", _pose.origin + Vector3.UP * 0.2, 0.35 + 0.55 * much, 2.4)
+	wheels("travel_wheels", _pose.origin, 0.35 + 0.55 * much)
 	_clank -= dt * absf(v) * 0.6
 	if _clank < 0.0:                                         # something on it always knocks a little
 		_clank = randf_range(1.8, 5.0)

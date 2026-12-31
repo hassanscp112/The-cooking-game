@@ -325,7 +325,7 @@ var laid := false                # somebody put it down here, it didn't fall
 
 ## Is that place on the ground or close over it? Outside the camp the ground is up to a few metres higher, so never ask for y alone
 static func near_ground(p: Vector3, up := 0.6) -> bool:
-	return p.y - Clearing.high(Vector2(p.x, p.z)) < up
+	return p.y - maxf(Clearing.high(Vector2(p.x, p.z)), VillageLand.deck(Vector2(p.x, p.z), p.y)) < up
 
 
 ## So many seconds it may lie on the ground. Where nobody gets at it, only a moment. What was put down there on purpose stays

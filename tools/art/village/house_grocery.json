@@ -1,0 +1,38 @@
+{
+ "shop": true,
+ "inside": [
+  10.4,
+  8.0
+ ],
+ "wall": 0.45,
+ "walls_high": 3.0,
+ "openings": [
+  {
+   "side": "front",
+   "kind": "door",
+   "from": -2.9,
+   "to": -1.4,
+   "low": 0,
+   "high": 2.35
+  },
+  {
+   "side": "front",
+   "kind": "hatch",
+   "from": 0.5,
+   "to": 2.9,
+   "low": 0.9,
+   "high": 2.1
+  }
+ ],
+ "tree": [
+  2.45,
+  -1.75,
+  0.35
+ ],
+ "keeper": [
+  1.45,
+  1.0,
+  -90
+ ],
+ "stands": 0.35
+}
