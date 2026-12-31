@@ -13,7 +13,7 @@ var ear := StandInShop.Listens.new()
 func tests() -> Array[Callable]:
 	super()
 	m = k.get_node("Market")
-	return [_every_ware, _full_shelves, _by_hand, _put_back, _both_hands, _basket, _one_round, _press_by_press, _not_enough, _with_the_jar, _nobody_steals, _friend_later, _borrowed, _a_station, _sets_it_up, _todays_cut, _cut_in_the_basket, _every_cut_lies_still, _in_a_pot, _nobody_at_the_cart, _saved, _hours, _everybody_gone]
+	return [_every_ware, _full_shelves, _by_hand, _put_back, _both_hands, _basket, _every_cart_has_it, _more_of_the_same, _one_round, _press_by_press, _not_enough, _with_the_jar, _nobody_steals, _friend_later, _borrowed, _a_station, _sets_it_up, _todays_cut, _cut_in_the_basket, _every_cut_lies_still, _in_a_pot, _nobody_at_the_cart, _saved, _hours, _everybody_gone]
 
 
 func opens(shop: String) -> void:
@@ -127,7 +127,7 @@ func _full_shelves() -> void:
 	check("nothing lies there while nobody is near", s.stock.is_empty() and not k.items.any(func(it: Item) -> bool: return it.id >= Market.FIRST and it.id <= Market.LAST))
 	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
 	await wait(1.4)
-	check("one of everything lies on the shelf", s.stock.size() == s.wares.size() and s.wares.size() == 18, [s.stock.size(), s.wares.size()])
+	check("one of everything lies on the shelf", s.stock.size() == s.wares.size() and s.wares.size() == Worth.for_sale("grocery").size() + 1, [s.stock.size(), s.wares.size()])
 	var off := []
 	for id: String in s.stock:
 		var it := on_shelf(id)
@@ -136,7 +136,9 @@ func _full_shelves() -> void:
 	check("right where it belongs", off.is_empty(), off)
 	check("the keeper saw somebody come in", ear.heard.has("came_in"), ear.heard)
 	check("the purse lies on the counter", s._pouch.visible and s._pouch.collision_layer == 1)
-	check("what is there from the start costs nothing", not Worth.WARES.has("carrot") and m.has("garlic") == false)
+	var free := Worth.WARES.keys().filter(func(id: String) -> bool: return Worth.WARES[id].has("start"))
+	check("what every cart has from the first morning costs nothing", free.size() == 3 and free.all(func(id: String) -> bool: return id in Pantry.MORNING and Worth.WARES[id].price == 0 and m.has(id)), free)
+	check("and its slate says so", s._slates["onion"][2] == "have" and s._slates["garlic"][2] == "2", [s._slates["onion"][2], s._slates["garlic"][2]])
 
 
 func _by_hand() -> void:
@@ -259,6 +261,47 @@ func _basket() -> void:
 	await wait(0.5)
 	check("nothing of it is taken away outside", t.things.size() == 2, t.things.size())
 	check("nobody asks for what only lies in the shop", "tomato" in e.can().foods and "honey" not in e.can().foods and "pumpkin" not in e.can().foods, e.can().foods)
+
+
+## an onion lies there too: one may take it, and nobody wants coins for it
+func _every_cart_has_it() -> void:
+	await wear()
+	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
+	await wait(1.4)
+	var n := trug().things.size()
+	var onions := func() -> int: return trug().things.filter(func(o: Dictionary) -> bool: return o.kind == "onion").size()
+	await grab("onion")
+	await wait(0.4)
+	check("an onion is in the basket", onions.call() == 1 and trug().things.size() == n + 1, trug().things)
+	await wait(1.2)
+	check("and the next one lies on the shelf", on_shelf("onion") != null and on_shelf("onion").shelved)
+	check("there is nothing to pay", s.carries(c).is_empty() and s._slates[""][2] == "", [s.carries(c), s._slates[""][2]])
+	await at_counter()
+	await wait(0.2)
+	check("and at the counter nobody asks for anything", f.job != "pay", f.job)
+	await stand(AT.x, AT.y + 8.0, Vector3(AT.x, 1.0, AT.y + 12.0))
+	await wait(1.0)
+	check("outside it is still there", onions.call() == 1, trug().things)
+
+
+## a row of pots that is only painted: a press there takes the real one from its place
+func _more_of_the_same() -> void:
+	await wear()
+	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
+	await wait(1.4)
+	var p: Vector3 = (r.find_child("also_honey_1", true, false) as Node3D).global_position
+	await at(p + Vector3(0.10, 0.05, 0), 0.4, 0.9)
+	await wait(0.1)
+	check("a look at any of them means honey", f.job == "take" and f._job.get("_id") == "honey", [f.job, f._job.get("_id") if f._job else ""])
+	await at(p + Vector3(0.45, 0.0, 0), 0.4, 0.9)
+	await wait(0.1)
+	check("beside them it doesn't", f.job != "take", f.job)
+	await at(p, 0.4, 0.9)
+	await click()
+	check("and a press takes it", await until(func() -> bool: return "honey" in s.carries(c), 2.5), s.carries(c))
+	await wait(1.4)
+	await grab("honey")
+	check("the same again, and it is back", await until(func() -> bool: return "honey" not in s.carries(c), 1.5), s.carries(c))
 
 
 ## all that is left in this shop, in one round
