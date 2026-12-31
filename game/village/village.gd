@@ -17,7 +17,7 @@ static func shape(model: Node, called: String) -> Mesh:
 	return (n if n else model.get_node(called) as MeshInstance3D).mesh
 
 
-const PAINTS := {"": [96, 2, 0.34, 13.0, 0.0, 1.0], "far": [80, 2, 1.05, 34.0, 22.0, 2.0]}      # the grass before the eye and further off: plants along a side, cards of each, metres between them, how far ahead its middle lies, where it begins, how broad
+const PAINTS := {"close": [64, 2, 0.17, 4.4, 0.0, 0.85], "": [96, 2, 0.34, 13.0, 0.0, 1.0], "far": [80, 2, 1.05, 34.0, 22.0, 2.0]}      # the grass at one's feet, before the eye and further off: plants along a side, cards of each, metres between them, how far ahead its middle lies, where it begins, how broad
 const PAINTS_PHONE := {"": [60, 1, 0.42, 10.5, 0.0, 1.25], "far": [56, 1, 1.35, 32.0, 19.0, 2.4]}
 const GREEN := 46.0                                          # metres: further away than this no bush and no climbing rose is drawn
 const LENS := 360.0                                          # so far the eye reaches in open land
