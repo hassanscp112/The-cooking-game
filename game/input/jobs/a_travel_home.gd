@@ -64,10 +64,15 @@ func _on_shaft(t_: Travel, x: float, side: float) -> Vector3:
 	return t_.cart.on_shaft(x, side)
 
 
-## two horses are let out: which of them is at your side, else -1
+## two horses are let out: which of them is at your side, else -1. As soon as they are free it is the one that was
 func _pair() -> int:
 	var r := _home()
-	return (1 if _side > 0.0 else 0) if r and r.t.train.fast(1) else -1
+	if r and not r.on:
+		_n = (1 if _side > 0.0 else 0) if r.t.train.fast(1) else -1
+	return _n if r and (not r.on or on and _do == UNDO) else -1
+
+
+var _n := -1
 
 
 func starts() -> void:
@@ -88,14 +93,15 @@ func works(dt: float) -> void:
 	_here += dt
 	match _do:
 		UNDO:
-			if not has_it() and _here < 0.8:
+			if r.on:                                              # they are free, and go
+				if _here > LONG + 0.12:
+					_step(STEP_IN)
+			elif not has_it() and _here < 0.8:
 				_here = minf(_here, 0.02)
 			elif _here > LONG and not _asked and r.plan:
 				_asked = true
 				r.act("let_out", r.plan.tell())
 				Sfx.buzz(40)
-			if r.on and _here > LONG + 0.12:
-				_step(STEP_IN)
 		STEP_IN:
 			if not r.on:                                          # the host says no
 				_step(UNDO)
@@ -122,7 +128,7 @@ func holds(h: Hand) -> Variant:
 	var t_ := r.t
 	var way := (t_.cart.get_node("Shafts") as Node3D).global_basis.x.normalized()
 	if _do == UNDO:
-		if f.cook.place.distance_to(spot()) > 0.7 or not faces_it():
+		if r.on or f.cook.place.distance_to(spot()) > 0.7 or not faces_it():
 			return null
 		var ahead: bool = f.cook.facing().x.dot(t_.cart.global_basis.x) * h.side > 0.0
 		if _pair() >= 0:                                         # both hands have the bar of this one, and lift it off its hook

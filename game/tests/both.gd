@@ -904,3 +904,18 @@ func _goes_along() -> void:
 
 
 var _goes_to := Vector3.ZERO
+
+
+## only the first cart rolled home, own eyes; the kitchen has stayed there:   film rolls
+func film_rolls() -> void:
+	await pack_()
+	await roof_()
+	await go_to(2.6, -2.4, t.cart.on_shaft(1.6, -1.0))
+	await pair_()
+	await sit_()
+	await follow([Vector2(4, 3), Vector2(1, 4), Vector2(-3, 4)], false, 2.5, 20.0)
+	await down_()
+	print("SEE ", how())
+	roll(true)
+	await rolls_home_()
+	roll(false)
