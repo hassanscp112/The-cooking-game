@@ -8,7 +8,7 @@ play host & play friend & wait
 grep -hE "SCRIPT ERROR|at: .*villagers" "$T"/*.log | sort | uniq -c | head
 python3 - "$T" <<'P'
 import sys
-FAR = dict(knitter=0.3, raker=0.3, carrier=3.6, kid_lamb=0.6, kid_sprout=0.6)      # metres
+FAR = dict(knitter=0.3, raker=0.3, carrier=1.0, kid_lamb=1.0, kid_sprout=1.0)      # metres. Whoever walks or runs: less than half a second of its way
 def book(n):
     out = {}
     for l in open(sys.argv[1] + "/" + n):

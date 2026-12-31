@@ -322,7 +322,7 @@ class Kid extends Neighbour:
 		hands[0].go(_at_hoop, 0.3)
 		var end := chase.half() * (n + 1.0)
 		walk(chase.from_to(_here(n) + 1.5, end))
-		led = func() -> float: return clampf(SPEED + (left_to_go() - _left(n)) * 0.8, 0.5, 3.6)
+		led = func() -> float: return clampf(SPEED + (left_to_go() - _left(n)) * 0.8, 0.5, 4.4)
 		if not await _until(func() -> bool: return left_to_go() < 0.7, run):
 			chase.lets_go()
 			return false
@@ -350,7 +350,7 @@ class Kid extends Neighbour:
 			if _here(n) > other._here(n):                               # it got in front: slower, not faster, or it runs away all alone
 				gap = -gap
 			var want := lerpf(0.75, 1.5 + 0.5 * sin(Villager.clock() * 0.9), smoothstep(2.0, 12.0, _left(n)))
-			return clampf(other.speed + (gap - want) * 1.6, 0.0, 3.8)
+			return clampf(other.speed + (gap - want) * 1.6, 0.0, 4.6)
 		hands[1].go(_grabs, 0.4)
 		see(func() -> Vector3: return other.global_position + Vector3(0, 0.8, 0))
 		if not await _arrived(run): return false
