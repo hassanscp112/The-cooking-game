@@ -17,7 +17,6 @@ var _maps := VBoxContainer.new()
 var _steam := VBoxContainer.new()
 var _back: Button
 var _look := 0.0
-var _shown := ""
 
 
 func _init() -> void:
@@ -101,6 +100,7 @@ func _button(t: String, does: Callable) -> Button:
 	var b := Button.new()
 	b.text = t
 	b.focus_mode = FOCUS_NONE
+	b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS      # so no click is lost when the list changes or the window only just comes to the front
 	b.pressed.connect(does)
 	return b
 
@@ -134,24 +134,32 @@ func _process(dt: float) -> void:
 	if not visible:
 		return
 	var c := Net.code
-	_code.text = c.substr(0, 3) + " " + c.substr(3) if c else "getting a code ..." if Net.reaching else "no code (no internet?)"
+	_code.text = c.substr(0, 3) + " " + c.substr(3) if c else "getting a code ..." if Net.reaching or not Net.hosting else "no code (no internet?)"
 	var names := band.friends().map(func(f: Fellow) -> String: return f.title)
 	_who.text = "Here with you: " + ", ".join(names) if names else "Nobody else is here yet. Up to four can play."
-	_back.visible = not Net.hosting
+	_back.visible = not Net.hosting and not names.is_empty()
 	_look -= dt
 	if _look > 0.0:
 		return
 	_look = 1.0
-	var others := Net.found.keys().filter(func(k: String) -> bool: return Net.found[k].name != Net.my_name() and Net.found[k].name not in names)      # not the one we are on
-	var now := str(others.map(func(k: String) -> Dictionary: return Net.found[k]), Net.pals.friends() if Net.pals.can_invite() else [])
-	if now == _shown:                                        # a button that is just being pressed stays
-		return
-	_shown = now
-	for n in _maps.get_children() + _steam.get_children():
-		n.queue_free()
-	for k: String in others:
+	var want := {}                                           # what the button says: [on what, what it does]
+	for k: String in Net.found:
 		var f: Dictionary = Net.found[k]
-		_maps.add_child(_button("Go to %s's map (%d there)" % [f.name, f.cooks], func() -> void: wants.emit(k)))
+		if f.name != Net.my_name() and f.name not in names:     # not the one we are on
+			want["Go to %s's map (%d there)" % [f.name, f.cooks]] = [_maps, func() -> void: wants.emit(k)]
 	if Net.pals.can_invite():
 		for f: Dictionary in Net.pals.friends().slice(0, 5):
-			_steam.add_child(_button("Invite %s on Steam" % f.name, func() -> void: note("Invited %s." % f.name if Net.pals.invite(f.id) else "Steam didn't take the invitation.")))
+			want["Invite %s on Steam" % f.name] = [_steam, func() -> void: note("Invited %s." % f.name if Net.pals.invite(f.id) else "Steam didn't take the invitation.")]
+	for n: Button in _maps.get_children() + _steam.get_children():      # a button that is there stays, it may just be under a finger
+		if n.text not in want and not n.button_pressed:
+			n.queue_free()
+		want.erase(n.text)
+	for t: String in want:
+		want[t][0].add_child(_button(t, want[t][1]))
+
+
+## before the field for the code gets it: Tab would only go from button to button there
+func _input(e: InputEvent) -> void:
+	if visible and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_ESCAPE, KEY_TAB]:
+		get_viewport().set_input_as_handled()
+		get_parent().open_friends(false)

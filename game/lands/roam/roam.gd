@@ -199,8 +199,6 @@ func _unhandled_input(e: InputEvent) -> void:
 	if _still:
 		return
 	if _slate.visible:
-		if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_ESCAPE, KEY_TAB]:
-			open_friends(false)
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		yaw = wrapf(yaw - e.relative.x * 0.0024, -PI, PI)
