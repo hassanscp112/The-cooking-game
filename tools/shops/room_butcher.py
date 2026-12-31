@@ -9,7 +9,7 @@ import numpy as np
 
 import camp
 import foods
-import meat
+from household import meat
 
 from hand import SOFT, TAU, UP, Bag, Noise, place, step, unit, v3
 from light import Door, Lamp
@@ -348,10 +348,10 @@ def behind(b, r):
         b.box((x, yr + .06, z + .010), (.035, .13, .012), 'iron', bev=.004, along=1)
         b.tube([(x, yr + .13, z), (x, yr + .10, zr - .10), (x, yr + .02, zr)], .012, 5, 'iron')
         b.tube([(x, yr - .05, z + .01), (x, yr + .06, z + .17)], .010, 5, 'iron')
-    for x, piece, t, size, rr in ((-2.36, meat.shin(1), .5, 1.22, .022), (-2.08, meat.shin(2, .44, -1), -.4, 1.18, .022), (-1.60, meat.roast(3, 5, .30), .95, 1.22, .055), (-.86, meat.roast(4, 5, .30, -1), -1.0, 1.22, .055),
-                                  (-.34, meat.roast(5, 6, .27), .8, .92, .055), (.04, meat.roast(6, 6, .27), -.70, .92, .055)):
+    for x, piece, t, size, rr in ((-2.36, meat.shin.alone(1), .5, 1.22, .022), (-2.08, meat.shin.alone(2, .44, -1), -.4, 1.18, .022), (-1.60, meat.roast.alone(3, 5, .30), .95, 1.22, .055), (-.86, meat.roast.alone(4, 5, .30, -1), -1.0, 1.22, .055),
+                                  (-.34, meat.roast.alone(5, 6, .27), .8, .92, .055), (.04, meat.roast.alone(6, 6, .27), -.70, .92, .055)):
         hung(b, piece, (x, yr, zr), t, size, .09, rr)
-    for x, piece, t in ((.36, meat.dried(3), .15), (.58, meat.dried(4), -.2), (.80, sausages(7), .25), (.98, sausages(8), -.1)):
+    for x, piece, t in ((.36, meat.dried.alone(3), .15), (.58, meat.dried.alone(4), -.2), (.80, sausages(7), .25), (.98, sausages(8), -.1)):
         hung(b, piece, (x, yr, zr), t, 1.12, .05, .018)
     # the board with the tools
     b.plank((-2.50, 1.44, z + .025), (1.10, 1.44, z + .025), .12, .045, (0, 0, 1), 'warm', 4, .008, wob=.05)
@@ -524,7 +524,7 @@ def cold(b, r):
     for x in (-.75, 1.10, 2.36, 4.40):
         b.tube([(x, y + .01, z), (x, y + .20, z), (x, top + .02, z)], .013, 5, 'iron')
         b.box((x, top - .010, z), (.05, .012, .05), 'iron')
-    for x, piece, t, rr, h in ((-.42, meat.hind(11), .30, .030, .03), (.16, meat.fore(12), 2.80, .055, .05), (.80, meat.hind(13, 1.16, -1), -.35, .030, .03), (1.38, meat.hind(17, 1.20), 3.4, .030, .03), (2.00, meat.fore(14, 1.04, -1), .30, .055, .05), (2.70, meat.hind(15, 1.18), 3.40, .030, .03), (3.30, meat.fore(16, 1.0), -.25, .055, .05), (3.90, meat.hind(18, 1.14, -1), .25, .030, .03)):
+    for x, piece, t, rr, h in ((-.42, meat.hind.alone(11), .30, .030, .03), (.16, meat.fore.alone(12), 2.80, .055, .05), (.80, meat.hind.alone(13, 1.16, -1), -.35, .030, .03), (1.38, meat.hind.alone(17, 1.20), 3.4, .030, .03), (2.00, meat.fore.alone(14, 1.04, -1), .30, .055, .05), (2.70, meat.hind.alone(15, 1.18), 3.40, .030, .03), (3.30, meat.fore.alone(16, 1.0), -.25, .055, .05), (3.90, meat.hind.alone(18, 1.14, -1), .25, .030, .03)):
         hung(b, piece, (x, y, z), t, 1., h, rr)
     # the salting table under a shelf
     ta, tb, tz = -1.02, .92, z0 - .30
@@ -539,7 +539,7 @@ def cold(b, r):
     b.heap((q[0], .99, tz), .435, .185, .035, 'flour', 14, 14, 4, .016, flat=.75)
     b.quads([[(q[0] - .44, .985, tz + .19), (q[0] + .44, .985, tz + .19), (q[0] + .44, .985, tz - .19), (q[0] - .44, .985, tz - .19)]], [[(0, 0), (.9, 0), (.9, .4), (0, .4)]], 'flour')
     for x, t, k in ((-.62, .25, 21), (-.24, -.35, 22)):
-        b.take(meat.fore(k, .84), place((x + .13 * (-1 if k == 21 else 1), 1.006, tz + .01), (1 if k == 21 else -1) * math.pi / 2 + t * .3, -math.pi / 2, 0, .33))
+        b.take(meat.fore.alone(k, .84), place((x + .13 * (-1 if k == 21 else 1), 1.006, tz + .01), (1 if k == 21 else -1) * math.pi / 2 + t * .3, -math.pi / 2, 0, .33))
     b.bowl((.30, .90, tz + .05), .14, .09, 'wood', 13), b.heap((.30, .955, tz + .05), .12, .12, .05, 'flour', 4, 10, 3, .008)
     b.plank((.33, 1.01, tz + .02), (.44, 1.10, tz - .10), .05, .012, UP, 'warm')                        # a scoop in it
     crock(b, (.62, .90, tz + .10), .085, .20), b.jar((.76, .90, tz - .08), .065, .15, 'clay', 11, lid='linen')
@@ -600,7 +600,7 @@ def loft(b, r):
         for x in np.linspace(-half + .32, half - .32, 15 if z > WALL - .2 else 9):
             k += 1
             if z > WALL - .2 and k % 5 == 0:
-                b.take(meat.dried(80 + k), place((x, y - .075, z), r.uniform(-.3, .3), 0, 0, 1.15))
+                b.take(meat.dried.alone(80 + k), place((x, y - .075, z), r.uniform(-.3, .3), 0, 0, 1.15))
             else:
                 b.take(sausages(80 + k, .36 + .03 * (k % 3), many=7, n=5), place((x, y - .045, z), r.uniform(-.35, .35), 0, 0, 1.15))
     for x, kind in ((-2.35, 0), (-1.70, 1), (3.0, 1), (3.62, 0)):
@@ -710,8 +710,8 @@ def front(b, r):
     b.tube([(a - .05, y, z), ((a + c) / 2, y + .01, z), (c + .05, y, z)], .017, 6, 'iron')
     for x in (a + .02, (a + c) / 2 + .1, c - .02):
         b.tube(b.bend([(x, y + .24, d + .01), (x, y + .20, z + .10), (x, y + .03, z + .01), (x, y - .02, z)], 2), .013, 5, 'iron')
-    for x, piece, t, size, rr in ((a + .26, sausages(31), .1, 1.15, .018), (a + .48, sausages(32), -.15, 1.15, .018), (a + .92, meat.shin(33), .3, 1.15, .022), (a + 1.22, meat.shin(34, .44, -1), 2.9, 1.10, .022), (a + 1.76, meat.roast(35, 5, .30), .45, 1.15, .055), (a + 2.62, meat.roast(36, 5, .30, -1), 2.70, 1.15, .055),
-                                (a + 3.12, meat.dried(37), 3.0, 1.12, .018), (a + 3.36, meat.dried(38), .2, 1.12, .018), (a + 3.72, meat.roast(39, 6, .27), 2.6, .92, .055), (a + 4.18, sausages(40), .2, 1.15, .018)):
+    for x, piece, t, size, rr in ((a + .26, sausages(31), .1, 1.15, .018), (a + .48, sausages(32), -.15, 1.15, .018), (a + .92, meat.shin.alone(33), .3, 1.15, .022), (a + 1.22, meat.shin.alone(34, .44, -1), 2.9, 1.10, .022), (a + 1.76, meat.roast.alone(35, 5, .30), .45, 1.15, .055), (a + 2.62, meat.roast.alone(36, 5, .30, -1), 2.70, 1.15, .055),
+                                (a + 3.12, meat.dried.alone(37), 3.0, 1.12, .018), (a + 3.36, meat.dried.alone(38), .2, 1.12, .018), (a + 3.72, meat.roast.alone(39, 6, .27), 2.6, .92, .055), (a + 4.18, sausages(40), .2, 1.15, .018)):
         hung(b, piece, (x, y, z), t, size, .05, rr)
     for x, rr, hh, t, l in ((a + .25, .11, .20, 'glaze', 'wood'), (c - .3, .12, .24, 'clay', 'linen'), (c - .6, .09, .18, 'glaze', 'wood')):
         b.jar((x, lo - .02, d - .24), rr, hh, t, 10, lid=l)

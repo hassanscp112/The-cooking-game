@@ -147,7 +147,7 @@ def model(name):
 
 def tiles():
     """small tiles packed on pictures of 256 x 256. -> (pictures, name -> (picture, x, y, width) in 0..1)"""
-    import meat
+    from household import meat
     pages, where, free = [meat.page()], {}, []                 # the first page belongs to what hangs at the butcher's
     for name, (file, mesh, paint, many, dots) in sorted(FOODS.items(), key=lambda x: -x[1][4]):
         lo, hi = model(name)[3]

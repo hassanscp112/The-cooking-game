@@ -9,7 +9,7 @@ import numpy as np
 
 import camp
 import foods
-import meat
+from household import meat
 
 from hand import SOFT, TAU, UP, Bag, Noise, place, step, unit, v3
 from light import Door, Lamp
