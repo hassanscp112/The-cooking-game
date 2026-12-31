@@ -51,9 +51,10 @@ def build():
     s = Own(3)                                                # the last one does not hang: the tail of the mouse, it slips into the wall
     s.tube([(.02, .016, 0), (-.03, .010, .006), (-.075, .007, .030), (-.105, .007, .018), (-.135, .008, -.012)], [.0075, .0068, .0055, .004, .0022], 5, 'leather')
     swing(b, s, (w - .035, 0, .775))
-    for x, y, z, s, p in ((.35, 2.35, ZC, 1.3, 1.7), (-2.6, 2.40, ZC, 1.3, 1.7), (2.3, 2.75, 2.5, 1.3, 1.6), (-3.0, 2.80, 2.7, 1.2, 1.4), (-1.2, 2.14, -2.75, 1.15, 3.2), (2.9, 2.14, -2.65, 1.15, 2.1), (.6, 3.72, WALL - .42, 1.0, .75)):
+    for x, y, z, s, p in ((.35, 2.35, ZC, 1.3, .32), (-2.6, 2.40, ZC, 1.3, .28), (2.3, 2.75, 2.5, 1.3, .32), (-3.0, 2.80, 2.7, 1.2, .19), (-1.2, 2.14, -2.75, 1.15, .75), (2.9, 2.14, -2.65, 1.15, .55)):
         up = hull(x) - .02 if z > WALL or y > LOFT else LOFT - .06
-        lights.hang(b, (x, up, z), 'cage' if z > WALL else 'horn', s, int(x * 10) % 17, p, max(.03, up - y - .20 * s), by='cord')
+        lights.hang(b, (x, up, z), 'horn', s, int(x * 10) % 17, p, max(.03, up - y - .20 * s), by='cord')
+    lights.oil(b, (.75, LOFT, WALL - .30), .6, 1.5, .30)           # up in the loft only a saucer of oil
     return b
 
 
@@ -140,7 +141,7 @@ def under(b, top):
     pots(b, .488, ((-2.12, 'crock', .12, .25), (-1.60, 'tub', .13, .20), (.90, 'linen', .10, .24), (2.02, 'tub', .14, .22)), along, zz)
     aside(b, lambda b: pots(b, .108, ((-2.10, 'tub', .16, .27), (-1.60, 'wood', .13, .30), (.34, 'crock', .14, .29)), along, zz))
     crocks.bowls(b, (-.88, .488, zz), .135, .085, 3, 3, 'wood'), crocks.bowls(b, (-.46, .488, zz - .02), .10, .07, 2, 5)
-    cloth.pile(b, (.32, .488, zz), .32, .24, ('undyed', 'linen', 'undyed'), .02, 7)      # to wrap the meat in
+    cloth.pile(b, (.32, .488, zz), .32, .24, ('undyed', 'linen'), .02, 7)      # to wrap the meat in
     b.lathe([(.045, 0), (.058, .02), (.062, .05), (.058, .08), (.045, .10), (.012, .10), (.001, .09)], 14, (.62, .488, zz), 'rope', .01)      # twine
     crocks.basket(b, (1.52, .488, zz), .17, .16), crocks.mound(b, (1.52, .60, zz), .15, .05, 'straw', seed=5, rough=.015)
     aside(b, lambda b: crocks.basket(b, (-.78, .108, zz), .19, .22)), crocks.mound(b, (-.78, .27, zz), .165, .05, 'straw', seed=6, rough=.015)
@@ -228,7 +229,7 @@ def counter(b, r):
     crocks.basket(b, (x, top, ZC + .02), .28, .13, 1.10)
     crocks.mound(b, (x, top + .05, ZC + .02), .25, .015, 'straw', seed=1, rough=.012)
     b.pile('bone', (x, top + .09, ZC + .02), (.13, .13), 14, round_=True), price('bone', x)
-    meat.parcel(b, (2.96, top, ZC - .02), 1., 14, .25), meat.parcel(b, (2.98, top + .088, ZC - .03), .8, 15, -.2), meat.parcel(b, (3.10, top, ZC + .17), .7, 16, 1.1)
+    meat.parcel(b, (2.96, top, ZC - .02), 1., 14, .25), meat.parcel(b, (2.98, top + .088, ZC - .03), .8, 15, -.2)
 
 
 def hung(b, piece, at, turn=0., size=1., hook=.10, r=.03, lean=0.):
@@ -236,7 +237,7 @@ def hung(b, piece, at, turn=0., size=1., hook=.10, r=.03, lean=0.):
     s = Own(int(b.r.integers(1e6)))
     r = r * size
     y = -.055 - hook
-    s.tube(s.bend([(0, -.012, .017), (0, .013, .016), (0, .013, -.014), (0, -.05, -.020), (0, y, -r - .010), (0, y - .045, -r * .7), (0, y - .058, 0), (0, y - .040, r * .8), (0, y - .004, r + .014), (0, y + .022, r + .020)], 3), .0068, 7, 'iron')
+    s.tube(s.bend([(0, -.012, .017), (0, .013, .016), (0, .013, -.014), (0, -.05, -.020), (0, y, -r - .010), (0, y - .045, -r * .7), (0, y - .058, 0), (0, y - .040, r * .8), (0, y - .004, r + .014), (0, y + .022, r + .020)], 2), .0068, 5, 'iron')
     s.take(piece, place((0, y, 0), 0., lean, 0., size))
     swing(b, s, at, turn)
 
@@ -394,7 +395,7 @@ def behind(b, r):
     meat.coil(b, (.62, ty, z + .235), 1.0, 9, 1.2, dark=True)
     crock(b, (.98, ty, z + .15), .075, .17), crocks.jug(b, (.99, ty, z + .35), .055, .13, seed=12)
     aside(b, lambda b: pots(b, .253, ((-.36, 'crock', .13, .31), (-.06, 'tub', .125, .22), (.88, 'linen', .13, .32)), lambda q, y, z: (q, y, z), z + .23))
-    aside(b, lambda b: crocks.basket(b, (.42, .253, z + .24), .19, .19)), cloth.heap(b, (.42, .37, z + .24), .13, 'undyed', 6, high=.10)
+    aside(b, lambda b: crocks.basket(b, (.42, .253, z + .24), .19, .19)), crocks.mound(b, (.42, .40, z + .24), .165, .05, 'straw', seed=9, rough=.015)
     # the block, worn hollow, with a band of iron, chips and sawdust round it
     bx, bz = -1.42, -.66
     meat.block(b, (bx, 0, bz), 1., 17, .4)
@@ -406,7 +407,7 @@ def behind(b, r):
     # beside the arch a leather apron, and the birch broom under it
     ax, y = 4.60, 1.86
     cloth.wooden_peg(b, (ax - .10, y, z), .10)
-    cloth.apron(b, (ax - .10, y, z + .06), 'brown', 0., 5, .95, 'leather')
+    aside(b, lambda b: cloth.apron(b, (ax - .10, y, z + .06), 'brown', 0., 5, .95, 'leather'))
 
 
 def _on_page(b, box):
@@ -536,7 +537,7 @@ def cold(b, r):
     crocks.bowl(b, (.30, .90, tz + .05), .14, .09, 'flour', .04, seed=8)
     b.plank((.33, 1.01, tz + .02), (.44, 1.10, tz - .10), .05, .012, UP, 'warm')                        # a scoop in it
     crock(b, (.62, .90, tz + .10), .085, .20), crocks.jug(b, (.76, .90, tz - .08), .065, .16, 'cloth', seed=15)
-    crocks.sack(b, (-.05, 0, tz + .02), .20, .46, 'flour', 3), metal.barrel(b, (.42, 0, tz + .02), .20, .52, 3)
+    crocks.sack(b, (-.05, 0, tz + .02), .20, .46, 'flour', 3), aside(b, lambda b: crocks.jug(b, (.42, 0, tz + .02), .19, .50, 'cloth', look='pale', seed=31))
     b.plank((ta + .05, 1.66, z0 - .13), (tb - .05, 1.66, z0 - .13), .24, .045, UP, 'warm', 3, .008, wob=.05)
     for x in (ta + .25, tb - .25):
         b.plank((x, 1.63, z0 - .02), (x, 1.63, z0 - .22), .05, .05, UP, 'wood'), b.plank((x, 1.40, z0 - .015), (x, 1.61, z0 - .19), .045, .04, (0, 0, -1), 'wood')
@@ -591,7 +592,7 @@ def loft(b, r):
         if kind:
             aside(b, lambda b: crocks.shut_sack(b, (x, LOFT, WALL - .55), .27, .60, int(x * 7) % 9))
         else:
-            aside(b, lambda b: metal.barrel(b, (x, LOFT, WALL - .55), .25, .62, int(x * 5) % 9))
+            b.barrel((x, LOFT, WALL - .55), .25, .62, 14, 'wood', open_=False)
     # the chimney of the smoking oven goes up through it
     x0, x1, z1, z0, top = -4.50, -3.22, WALL - .25, WALL - 1.25, 4.75
     f = lambda a, c, u: b.quads([[(*a, LOFT - .02), (*c, LOFT - .02), (*c, top), (*a, top)]], [[(0, 0), (u, 0), (u, -1.8), (0, -1.8)]], 'fieldstone')
@@ -620,14 +621,14 @@ def oven(b, r):
     b.tube([c + v3(-.24, .10, .06), c + v3(.02, .15, .02), c + v3(.24, .12, -.04)], [.050, .054, .046], 7, 'bark', wob=.08)
     b.tube([c + v3(-.16, .12, -.14), c + v3(.18, .18, -.10)], [.045, .050], 7, 'bark', wob=.08)
     b.mark('embers', (c[0], c[1] + .11, c[2] + .02), 0)
-    b.lamps.append(Lamp((c[0], c[1] + .30, c[2] + .10), .32, .10, 'ember'))
-    b.lamps.append(Lamp((c[0], c[1] + .34, z + .14), .03, .10, 'ember'))
+    b.lamps.append(Lamp((c[0], c[1] + .30, c[2] + .02), .26, .10, 'ember'))
+    b.lamps.append(Lamp((c[0], c[1] + .34, z + .14), .010, .10, 'ember'))
     b.lamps.append(Lamp((c[0], cup[2] + .16, z - .36), .34, .10, 'ember'))
     # the cupboard: a grate through which the smoke comes, two poles, sausages
     for k in range(6):
         x = cup[0] + .09 + .16 * k
         b.tube([(x, cup[2] + .03, z - .06), (x, cup[2] + .03, z - .74)], .012, 5, 'iron')
-    for zz, m in ((z - .26, 4), (z - .54, 3)):
+    for zz, m in ((z - .26, 4), (z - .54, 2)):
         b.tube([(cup[0], cup[3] - .14, zz), (cup[1], cup[3] - .14, zz)], .016, 6, 'wood')
         for i in range(m):
             b.take(meat.links.alone(20 + i + m, 7, .135, near=False), place((cup[0] + .10 + (.80 / (m - 1)) * i, cup[3] - .150, zz), math.pi / 2 + r.uniform(-.3, .3), 0, 0, 1.0))
@@ -696,7 +697,7 @@ def front(b, r):
                                 (a + 3.12, meat.dried.alone(37), 3.0, 1.12, .018), (a + 3.36, meat.dried.alone(38), .2, 1.12, .018), (a + 3.72, meat.roast.alone(39, 6, .27), 2.6, .92, .055), (a + 4.16, meat.links.alone(40, 6), .2, 1.1, .010)):
         hung(b, piece, (x, y, z), t, size, .05, rr)
     crock(b, (a + .22, lo - .02, d - .22), .10, .24), crock(b, (a + .45, lo - .02, d - .26), .08, .17, 1), tub(b, (c - .30, lo - .02, d - .24), .12, .20, .4), crocks.jug(b, (c - .62, lo - .02, d - .23), .10, .25, 'cloth', look='milk', seed=9)
-    meat.parcel(b, (a + 3.05, lo - .02, d - .25), 1., 21, .2), meat.parcel(b, (a + 3.33, lo - .02, d - .22), .85, 22, -.4)
+    meat.parcel(b, (a + 3.05, lo - .02, d - .25), 1., 21, .2)
     crocks.bowl(b, (a + 1.5, lo - .02, d - .25), .20, .10, 'flour', .05, seed=11, t=.012)
     # the bench on the right with a fleece on it
     zb = 2.45
@@ -721,9 +722,7 @@ def front(b, r):
     b.drum((tx, .215, tz), .24, .215)
     crocks.plate(b, (tx - .04, .436, tz - .05), .105, 'milk', 3), b.lathe([(.050, .442), (.066, .455), (.066, .474), (.048, .492), (.001, .498)], 16, (tx - .04, 0, tz - .05), 'end', .04)      # a small round loaf
     crocks.cup(b, (tx + .12, .436, tz + .07), .034, .07, 'green', 4, full='amber')
-    # a hide on the left wall, stretched to dry
-    b.tube([(-w - .02, 2.36, 1.95), (-w + .13, 2.36, 1.95), (-w + .15, 2.40, 1.95)], .012, 9, 'wood'), b.tube([(-w - .02, 2.36, 3.35), (-w + .13, 2.36, 3.35), (-w + .15, 2.40, 3.35)], .012, 9, 'wood')
-    meat.drying(b, (-w + .115, 2.398, 2.65), 1., 20, math.pi / 2, wide=1.25)
+    chart(b, (-w + .035, 1.72, 2.62))
     # bay and thyme between window and corner
     for k, (z, y) in enumerate(((3.72, 2.42), (3.98, 2.36))):
         b.tube([(w + .01, y + .10, z), (w - .16, y + .12, z)], .010, 5, 'wood')
@@ -740,10 +739,67 @@ def front(b, r):
     metal.barrel(b, (-w + .36, 0, 1.80), .29, .78, 21, open_=True, full='flour'), b.drum((-w + .36, .39, 1.80), .32, .39)
     metal.barrel(b, (-w + .33, 0, 2.46), .25, .60, 22), b.drum((-w + .33, .30, 2.46), .28, .30)
     crocks.basket(b, (-w + .33, .59, 2.46), .20, .20, handle=.16)
-    for k, (x, y, t) in enumerate(((.17, 0, .04), (.38, 0, -.03), (.27, .165, .02))):      # rolled hides under the one that dries
-        meat.hide(b, (-w + x, y, 3.32), 1., 40 + k, math.pi / 2 + t)
+    for k, (x, y, t) in enumerate(((.17, 0, .04), (.38, 0, -.03), (.27, .165, .02))):      # rolled hides
+        aside(b, lambda b: meat.hide(b, (-w + x, y, 3.32), 1., 40 + k, math.pi / 2 + t))
     b.stop((-w + .26, .17, 3.32), (.22, .17, .42))
 
+
+
+# the same board cow as on the gable (tools/art/village/house_butcher.py), from the side, head to the left, without a face
+COW = np.array([(-1.42, .47), (-1.36, .60), (-1.20, .73), (-1.10, .76), (-1.17, .86), (-1.20, .99), (-1.11, .92), (-1.02, .82), (-.90, .84), (-.74, .84), (-.45, .90), (-.10, .86), (.35, .84), (.80, .88), (1.02, .86), (1.13, .76),
+                     (1.19, .52), (1.20, .20), (1.17, .00), (1.24, -.22), (1.19, -.55), (1.21, -.76), (1.03, -.76), (1.01, -.52), (.93, -.24), (.72, -.10), (.60, -.20), (.48, -.12), (.10, -.18), (-.30, -.18), (-.46, -.10),
+                     (-.48, -.38), (-.46, -.76), (-.64, -.76), (-.66, -.40), (-.74, -.06), (-.88, .10), (-.96, .34), (-1.10, .40), (-1.30, .38)])
+
+
+def ears(q):
+    """cuts an outline into triangles"""
+    q = np.asarray(q, float)
+    area = lambda a, b, c: (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    i = list(range(len(q)))
+    if sum(area(q[0], q[k], q[k + 1]) for k in range(1, len(q) - 1)) < 0:
+        i = i[::-1]
+    out = []
+    while len(i) > 3:
+        for k in range(len(i)):
+            a, b, c = i[k - 1], i[k], i[(k + 1) % len(i)]
+            if area(q[a], q[b], q[c]) <= 1e-9:
+                continue
+            if any(min(area(q[a], q[b], q[p]), area(q[b], q[c], q[p]), area(q[c], q[a], q[p])) >= 0 for p in i if p not in (a, b, c)):
+                continue
+            out.append((a, b, c))
+            i.pop(k)
+            break
+        else:
+            break
+    return out + [tuple(i)]
+
+
+def chart(b, at, size=.50):
+    """the butcher's board on the left wall: a flat cow sawn out of wood on dark planks, red lines part its cuts. They end where they meet another, so none cross"""
+    at = np.asarray(at, float)
+    X, O = v3(0, 0, -1), v3(1, 0, 0)
+    P = lambda q, o: at + np.asarray(q, float)[..., :1] * X + np.asarray(q, float)[..., 1:] * UP + O * o
+    for k in range(4):                                             # four planks one over the other, on two battens
+        y = -.375 + .25 * k
+        b.plank(P((-.80 + .012 * (k % 2), y), 0), P((.80 - .010 * (k % 3), y), 0), .243, .030, O, 'dark', 2, .006, wob=.03, ends='dark')
+    for x in (-.62, .62):
+        b.plank(P((x, -.46), -.022), P((x, .46), -.022), .07, .025, O, 'wood')
+        for y in (-.375, .375):
+            b.box(P((x, y), .017), (.006, .011, .011), 'iron', bev=.003)
+    q = COW * size + [.05, -.02]
+    T = np.array(ears(q))
+    b.tris(P(q[T], .034), q[T] + 2, 'buff')
+    n = np.roll(q, -1, 0)
+    a = np.sum(q[:, 0] * n[:, 1] - n[:, 0] * q[:, 1]) > 0
+    side = np.stack([P(q, .012), P(n, .012), P(n, .034), P(q, .034)], 1)
+    b.quads(side, np.stack([np.stack([k * 0 + o, k], 1) for k, o in ((q.sum(1), 0), (n.sum(1), 0), (n.sum(1), .02), (q.sum(1), .02))], 1), 'wood', flip=not a)
+    for l in ([(-.80, .82), (-.72, .30), (-.80, .02)], [(-.20, .86), (-.26, .28)], [(.22, .82), (.20, .30)], [(.66, .84), (.56, .30), (.66, -.10)], [(-.72, .30), (-.26, .28), (.20, .30), (.56, .30)], [(-.02, .27), (-.06, -.15)], [(.61, .52), (1.16, .44)], [(-.44, .02), (-.05, .03)]):
+        l = np.array(l) * size + [.05, -.02]
+        for u, e in zip(l, l[1:]):
+            d = unit(e - u)
+            m = np.array([-d[1], d[0]]) * .009
+            r = np.array([u - m - d * .005, e - m + d * .005, e + m + d * .005, u + m - d * .005])
+            b.quads([P(r, .0365)], [r + 2], 'red')
 
 
 def cleaver(b, at, s):
