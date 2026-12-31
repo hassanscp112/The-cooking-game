@@ -36,9 +36,15 @@ def stands(f):
     return g
 
 
+def round_(r, sides):
+    """how many sides something as wide as that needs, so that nobody can count them from half a metre: a cup 10, a bucket 14, a barrel 20"""
+    return max(sides, min(20, int(8 + 38 * r)))
+
+
 def turned(s, m, rings, sides=9, turn=0., close=True, rough=0., seed=0, lean=(0., 0.)):
     """a round thing that stands: rings = [(radius, height)] from its foot up"""
     g = np.random.default_rng(seed)
+    sides = round_(max(q for q, _ in rings), sides) if sides > 4 else sides
     r, y = np.array([[max(q, .004), h] for q, h in rings]).T                # its wall may go up outside and down again inside: a pot is open
     n, a = len(r), turn + 2 * np.pi * np.arange(sides + 1) / sides
     q = r[:, None] * (1 + rough * (g.random((n, sides)) * 2 - 1))
@@ -57,6 +63,7 @@ def turned(s, m, rings, sides=9, turn=0., close=True, rough=0., seed=0, lean=(0.
 
 def lid(s, m, r, y, sides=9, turn=0., f=1.):
     """a round face that looks up"""
+    sides = round_(r, sides)
     a = turn + 2 * np.pi * np.arange(sides + 1) / sides
     e = np.stack([m[0] + r * np.cos(a), np.full(sides + 1, m[1] + y), m[2] + r * np.sin(a)], 1)
     for i in range(sides):
@@ -221,20 +228,55 @@ def window(p, x, y, w, h, z, frame='beam', shut=('green', 1.9, 1.75), box=None, 
 
 
 # ------------------------------------------------------------ things
+def staves(s, m, r_, h, n, seed=0, lean=(0., 0.), thick=.020, open_=True, stuff=None):
+    """boards on end side by side, each with its own colour and its own length, bent like the belly of a barrel. r_, h: radius at each height"""
+    g = np.random.default_rng(seed)
+    r_, h = np.asarray(r_, float), np.asarray(h, float)
+    f = 2 * np.pi / n
+    k = len(h)
+    mid = lambda y: m + up3(lean[0] * y, y, lean[1] * y)
+    M = np.array([mid(y) for y in h])
+    for i in range(n):
+        a0, a1 = f * i, f * (i + 1)
+        am = (a0 + a1) / 2
+        o = lambda a: np.array([np.cos(a), 0, -np.sin(a)])
+        top = g.normal() * .004
+        y = h + np.where(np.arange(k) == k - 1, top, 0)
+        P = np.array([[M[q] + o(a) * r_[q] * w + [0, y[q] - h[q], 0] for a, w in ((a0, .985), (a0 + .16 * f, 1.004), (a1 - .16 * f, 1.004), (a1, .985))] for q in range(k)])
+        c = shade(.74 + .30 * g.random())
+        u0 = g.random()
+        U = np.array([[(u0 + x * r_.max() * f / 2, -h[q] / 2) for x in (0, .16, .84, 1)] for q in range(k)])
+        t = np.concatenate([[[4 * q + e, 4 * q + e + 1, 4 * q + e + 5], [4 * q + e, 4 * q + e + 5, 4 * q + e + 4]] for q in range(k - 1) for e in range(3)])
+        s.mesh(P.reshape(-1, 3), t, U.reshape(-1, 2), np.tile(np.array([c * [w, 1, 1, 1] for w in (.42, 1, 1, .42)]), (k, 1)))      # dark where two boards meet
+        if open_:                                                    # its upper end and its inner side
+            q = k - 1
+            ri = r_[q] - thick
+            inn = [M[q] + o(a) * ri + [0, top, 0] for a in (a0, a1)]
+            low = [M[q - 1] + o(a) * (r_[q - 1] - thick) for a in (a0, a1)]
+            quad(s, [P[q][0], P[q][3], inn[1], inn[0]], [(0, 0), (.05, 0), (.05, .01), (0, .01)], c * [1.15, 1, 1, 1], np.array([0, 1., 0]))
+            quad(s, [inn[0], inn[1], low[1], low[0]], [(u0, 0), (u0 + .05, 0), (u0 + .05, .1), (u0, .1)], c * [.62, 1, 1, 1], -o(am))
+
+
+def hoop(s, m, r, y, wide=.034, thick=.006, lean=(0., 0.), n=18, slope=0., seed=0):
+    """an iron band round something, with the two nails where its ends lie over each other"""
+    m = m + up3(lean[0] * y, 0, lean[1] * y)
+    turned(s, m, [(r - .004, y - wide / 2), (r + thick, y - wide / 2 + .001), (r + thick + slope * wide, y + wide / 2 - .001), (r - .004, y + wide / 2)], n, 0., False)
+
+
 @small
 @stands
 def barrel(p, m, r=.30, h=.78, full='water', seed=0, open_=True, lean=(0, 0)):
     m = np.asarray(m, float)
-    y = np.array([0, .18, .5, .82, 1.]) * h
-    q = r * np.array([.84, .95, 1., .95, .85])
-    turned(p['wood'], m, list(zip(q, y)) + ([(r * .76, h), (r * .74, h * .86)] if open_ else [(r * .80, h - .03)]), 10, seed, False, lean=lean)
-    for k in (.14, .80):
-        a = np.interp([k - .035, k + .035], y / h, q) + .012
-        turned(p['iron'], m, [(a[0] - .01, (k - .036) * h), (a[0], (k - .035) * h), (a[1], (k + .035) * h), (a[1] - .012, (k + .036) * h)], 10, seed, False, lean=lean)
+    y = np.array([0, .22, .5, .78, 1.]) * h
+    q = r * np.array([.84, .965, 1., .965, .85])
+    n = max(11, int(r * 46))
+    staves(p['wood'], m, q, y, n, seed, lean, open_=open_)
+    for k, wide in ((.055, .040), (.26, .034), (.74, .034), (.945, .040)):
+        hoop(p['iron'], m, np.interp(k * h, y, q), k * h, wide, .006, lean, seed=seed)
     if full == 'water':
-        lid(p['iron:blue'], m, r * .78, h * .90, 10, seed)
+        lid(p['iron:blue'], m + up3(lean[0] * h * .88, 0, lean[1] * h * .88), r * .90, h * .86, 14, seed)
     elif full:
-        lid(p[full], m, r * .82, h - .03, 10, seed)
+        lid(p[full], m + up3(lean[0] * h, 0, lean[1] * h), r * .84, h - .035, 14, seed, .66)
     if m[1] < .4:
         p.stops.append([m, r + .04, None])                         # it stands under an eave: whoever climbed on it would have their head in the straw
 
@@ -243,26 +285,84 @@ def barrel(p, m, r=.30, h=.78, full='water', seed=0, open_=True, lean=(0, 0)):
 @stands
 def bucket(p, m, r=.15, h=.26, seed=0, handle=True, stuff='wood', water=True):
     m = np.asarray(m, float)
-    turned(p[stuff], m, [(r * .78, 0), (r, h), (r * .86, h), (r * .80, h * .5)], 9, seed, False)
-    turned(p['iron'], m, [(r * .93 - .01, h * .70), (r * .945 + .010, h * .70), (r * .965 + .010, h * .80), (r * .96 - .01, h * .80)], 9, seed, False)
+    if stuff == 'wood':
+        staves(p[stuff], m, [r * .78, r * .89, r], [0, h * .5, h], max(9, int(r * 72)), seed, thick=.014)
+    else:
+        turned(p[stuff], m, [(r * .78, 0), (r, h), (r * .92, h), (r * .80, h * .4)], 12, seed, False)
+    for k in (.20, .74):
+        hoop(p['iron'], m, r * (.78 + .22 * k), h * k, .020, .004, n=14, slope=.22 * r / h)
     if water:
-        lid(p['iron:blue'], m, r * .84, h * .72, 9, seed)
+        lid(p['iron:blue'], m, r * .88, h * .74, 12, seed)
     if handle:                                                       # it has fallen to one side
-        a = np.linspace(0, np.pi, 7)
+        a = np.linspace(0, np.pi, 9)
         c, s_ = np.cos(seed), np.sin(seed)
-        e = np.stack([np.cos(a) * r, h - .01 + 0 * a, np.sin(a) * r * 1.05], 1)
-        e = np.stack([e[:, 0] * c - e[:, 2] * s_, e[:, 1] - .02 * np.sin(a), e[:, 0] * s_ + e[:, 2] * c], 1)
-        tube(p['iron'], m + e, np.full(7, .009), 3, 2., plain)
+        e = np.stack([np.cos(a) * r * 1.03, h - .015 + 0 * a, np.sin(a) * r * 1.08], 1)
+        e = np.stack([e[:, 0] * c - e[:, 2] * s_, e[:, 1] + .018 * np.sin(a), e[:, 0] * s_ + e[:, 2] * c], 1)
+        tube(p['iron'], m + e, np.full(9, .0065), 4, 2., plain)
+        for k in (0, -1):                                            # the ears it hangs in
+            o = e[k] * [1, 0, 1] / np.linalg.norm(e[k] * [1, 0, 1])
+            beam_box(p['iron'], m + e[k] - [0, .012, 0] - o * .004, [0, 1, 0], [-o[2], 0, o[0]], o, [.06, .034, .008])
 
 
 @small
 @stands
 def basket(p, m, r=.26, h=.22, fill=None, seed=0, many=9, size=.085):
+    """willow: a belly, a plaited rim that is thicker than the wall, and two ears to carry it"""
     m = np.asarray(m, float)
-    turned(p['wicker'], m, [(r * .72, 0), (r * .90, h * .5), (r, h * .95), (r * 1.05, h), (r * .90, h * 1.02), (r * .82, h * .6)], 10, seed, False)
-    lid(p['wicker'], m, r * .84, h * .55, 10, seed, .4)
+    g = np.random.default_rng(seed)
+    turned(p['wicker'], m, [(r * .66, 0), (r * .80, h * .18), (r * .93, h * .52), (r * 1.0, h * .96), (r * .94, h * .97), (r * .86, h * .5)], 14, seed, False, .012, seed)
+    n = 26
+    a = 2 * np.pi * np.arange(n + 1) / n
+    for ph in (0., np.pi):                                           # the rim: two strands round each other
+        w = np.arange(n + 1) * 2 * np.pi * 7 / n + ph
+        e = np.stack([np.cos(a) * (r * .985 + .010 * np.cos(w)), h + .010 * np.sin(w), -np.sin(a) * (r * .985 + .010 * np.cos(w))], 1)
+        tube(p['wicker'], m + e, np.full(n + 1, .0125), 4, 2., lambda q, t, k, f=.92 + .16 * g.random(): np.tile(shade(f), (len(q), 1)))
+    b0 = seed * 1.3
+    for sd in (0, np.pi):
+        t = np.linspace(-1, 1, 7)
+        e = np.stack([np.cos(b0 + sd + t * .30) * r * (1.0 + .10 * (1 - t ** 2)), h + .068 * (1 - t ** 4) - .01, -np.sin(b0 + sd + t * .30) * r * (1.0 + .10 * (1 - t ** 2))], 1)
+        tube(p['wicker'], m + e, np.full(7, .0105), 5, 2., plain)
+    lid(p['wicker'], m, r * .88, h * .55, 14, seed, .4)
     if fill:
-        heap(p, m + [0, h * .62, 0], r * .72, fill, many, size, seed)
+        heap(p, m + [0, h * .66, 0], r * .74, fill, many, size, seed)
+
+
+# what grows, once round its own middle: [(radius, height)] for a size of 1, then how flat, stuff, ribs
+GROWN = {'onion': ([(.14, .0), (.62, .10), (.97, .42), (.95, .72), (.60, 1.05), (.20, 1.24), (.09, 1.62)], 'plaster:onion', 0), 'apple': ([(.30, .04), (.74, .10), (1., .55), (.94, .98), (.60, 1.32), (.22, 1.30), (.06, 1.16)], 'plaster:red', 0),
+         'turnip': ([(.02, -.35), (.16, .05), (.72, .30), (1., .72), (.88, 1.12), (.40, 1.34), (.16, 1.36)], 'plaster:mauve', 0), 'garlic': ([(.20, .0), (.78, .12), (.96, .45), (.70, .85), (.26, 1.20), (.10, 1.62)], 'plaster:cream', .10)}
+
+
+def grown(p, m, s, kind, seed=0, lie=.5):
+    """one onion, apple, turnip or head of garlic: round, a little crooked, leaning as it fell"""
+    g = np.random.default_rng(seed)
+    prof, stuff, ribs = GROWN[kind]
+    n = 9 if s < .06 else 11
+    a, q = g.random() * 6.283, g.normal() * lie
+    up = unit(up3(np.sin(q) * np.cos(a), np.cos(q), np.sin(q) * np.sin(a)))
+    path = [np.asarray(m, float) + up * s * (y - .6) for _, y in prof]
+    k = 1 - ribs * (np.arange(n) % 2) + .05 * (g.random(n) - .5)
+    tone_ = .80 + .34 * g.random()
+    tube(p[stuff], path, np.array([r * s * k for r, _ in prof]), n, 2., lambda q, t, k: shade(tone_) * np.stack([.60 + .42 * np.clip(t * 1.5, 0, 1), 0 * t + 1, 0 * t + 1, 0 * t + 1], 1), .03, seed, close=True)
+    if kind in ('apple', 'turnip'):                                  # its stalk
+        e = path[-1] - up * s * .1
+        tube(p['bark' if kind == 'apple' else 'moss'], [e, e + up * s * .42 + up3(.10, 0, .06) * s], [s * .07, s * .055], 3, 2., plain)
+
+
+def loaf(p, m, s, seed=0, turn=None):
+    """bread as the oven gives it: long or round, floured, with the cuts that opened"""
+    g = np.random.default_rng(seed)
+    t = g.random() * 3.14 if turn is None else turn
+    d = up3(np.cos(t), 0, np.sin(t))
+    long = 1.5 + .5 * g.random()
+    k = np.linspace(-1, 1, 8)
+    wide = np.sqrt(np.clip(1 - np.abs(k) ** 2.6, .03, 1))
+    path = [np.asarray(m, float) + d * x * s * long + up3(0, .10 * s * (1 - x * x), 0) for x in k]
+    flat = 1 - .28 * np.abs(np.sin(2 * np.pi * np.arange(9) / 9))
+    tube(p['plaster:onion'], path, np.array([w * s * .92 * flat for w in wide]), 9, 2., lambda q, t, k: np.tile(ONE, (len(q), 1)) * np.stack([.50 + .55 * np.clip((q[:, 1] - m[1]) / s, 0, 1), 0 * t + 1, 0 * t + 1, 0 * t + 1], 1), .02, seed, start=[0, 1, 0], close=True)
+    for x in (-.5, 0., .5):
+        e = np.asarray(m, float) + d * x * s * long + up3(0, s * .97, 0)
+        c = unit(d * .5 + up3(-d[2], 0, d[0]))
+        tube(p['plaster:cream'], [e - c * s * .42 - [0, .10 * s, 0], e, e + c * s * .42 - [0, .10 * s, 0]], [s * .02, s * .09, s * .02], 4, 2., plain)
 
 
 @small
@@ -270,38 +370,56 @@ def basket(p, m, r=.26, h=.22, fill=None, seed=0, many=9, size=.085):
 def heap(p, m, r, fill, many=9, size=.085, seed=0, long=None):
     """vegetables, each one a piece of its own. r: how far they lie from the middle, or half the length and half the width of a crate"""
     g = np.random.default_rng(seed + 9)
-    kind = {'pumpkin': 'plaster:pumpkin', 'onion': 'plaster:onion', 'apple': 'plaster:red', 'cabbage': 'moss:cabbage', 'turnip': 'plaster:mauve', 'garlic': 'plaster:cream', 'potato': 'sack:onion', 'log': 'bark', 'bread': 'plaster:onion'}[fill]
     rx, rz = (r, r) if np.ndim(r) == 0 else r
     for k in range(many):
         a, q = 2.4 * k + g.random(), np.sqrt((k + .5) / many)
         up = size * (.55 + 1.0 * (1 - q)) + size * .3 * g.random()
         x, z = (np.cos(a) * q * rx, np.sin(a) * q * rz) if np.ndim(r) == 0 else (g.uniform(-1, 1) * (rx - size), g.uniform(-1, 1) * (rz - size))
         at_ = np.asarray(m) + [x, up - size * .6, z]
+        s = size * (.85 + .3 * g.random())
+        n = seed * 10 + k
         if fill == 'cabbage':
-            plants.cabbage(p, at_, size, seed * 10 + k)
-        else:
-            s = size * (.85 + .3 * g.random())
-            stone(p[kind], at_, np.array([s * 2, s * (1.7 if fill not in ('potato', 'bread') else 1.3), s * 2 * (1 if fill not in ('potato', 'bread') else .75)]), seed * 10 + k, .5, None, .0, 12)
+            plants.cabbage(p, at_, size, n)
+        elif fill == 'pumpkin':
+            pumpkin(p, at_ - [0, s * .55, 0], s, n, g.normal() * .25)
+        elif fill == 'bread':
+            loaf(p, at_ - [0, s * .2, 0], s * .8, n)
+        elif fill in GROWN:
+            grown(p, at_, s, fill, n)
+        else:                                                        # potatoes, short logs
+            kind = {'potato': 'sack:onion', 'log': 'bark'}[fill]
+            stone(p[kind], at_, np.array([s * 2, s * 1.4, s * 1.5]), n, .5, None, .0, 26 if fill == 'potato' else 14)
 
 
 def pumpkin(p, m, r, seed=0, tip=0.):
-    """ribbed, a little flat, with its stalk"""
+    """ribs with deep furrows, the hollow above and below, and the stalk with its five edges, dry and bent. Small ones have fewer corners"""
     g = np.random.default_rng(seed)
     m = np.asarray(m, float)
-    n = 12
-    rib = 1 - .10 * (np.arange(n) % 2)
-    pts = [(.30, .02), (.78, .12), (1., .42), (.92, .78), (.55, 1.0), (.14, .96)]
-    path = [m + up3(tip * (y - .4) * r, y * r * 1.35, 0) for _, y in pts]
-    tube(p['plaster:pumpkin'], path, np.array([[q * r * k for k in rib] for q, _ in pts]), n, 2., lambda q, t, k: np.tile(ONE, (len(q), 1)) * np.stack([.62 + .38 * np.clip(t * 1.6, 0, 1), 0 * t, 0 * t, 0 * t], 1) + 0, .03, seed, start=[1, 0, 0], close=True)
-    a = path[-1] - [0, .03 * r, 0]
-    tube(p['bark'], [a, a + up3(.05, .22, .02) * r * 1.5, a + up3(.22, .34, .10) * r * 1.4], [r * .13, r * .09, r * .10], 5, 2., plain, .1, seed, close=True)
+    ribs = 8 if r < .13 else 10
+    per = 2 if r < .13 else 4
+    n = ribs * per
+    a = np.arange(n) / per
+    rib = (1 - (.13 if per > 2 else .10) * (1 - np.abs(np.sin(np.pi * a))) ** 1.4) * np.repeat(1 + .05 * g.normal(size=ribs), per)
+    pts = [(.20, .10), (.52, .01), (.86, .14), (1., .44), (.95, .72), (.74, .94), (.42, 1.03), (.16, .93)] if r >= .13 else [(.30, .04), (.84, .16), (1., .48), (.80, .88), (.40, 1.02), (.14, .93)]
+    deep = np.array([.35, .7, 1, 1, 1, 1, .9, .5, .3, .3])[:len(pts)]
+    high = 1.22 + .22 * g.random()
+    path = [m + up3(tip * (y - .4) * r, y * r * high, tip * .4 * y * r) for _, y in pts]
+    table = np.array([[q * r * (1 - (1 - k) * e) for k in rib] for (q, _), e in zip(pts, deep)])
+    f = np.append(np.clip((rib / rib.max() - .84) / .16, 0, 1), np.clip((rib[0] / rib.max() - .84) / .16, 0, 1))      # dark in the furrows
+    f = np.tile(f, len(pts))
+    tube(p['plaster:pumpkin'], path, table, n, 2., lambda q, t, k: np.tile(ONE, (len(q), 1)) * np.stack([(.55 + .47 * np.clip(t * 1.5, 0, 1)) * (.68 + .36 * f), 0 * t, 0 * t, 0 * t], 1), .006, seed, start=[1, 0, 0], close=True)
+    e = path[-1] - [0, .05 * r, 0]
+    b = g.random() * 6.283
+    o = up3(np.cos(b), 0, np.sin(b))
+    star = np.array([1.25, .8] * 5)
+    tube(p['bark'], [e, e + up3(0, .12, 0) * r, e + (up3(0, .30, 0) + o * .07) * r, e + (up3(0, .42, 0) + o * .22) * r], np.array([w * r * star for w in (.17, .095, .075, .095)]), 10, 2., lambda q, t, k: shade(1.1) * np.tile(ONE, (len(q), 1)), .04, seed, close=True)
 
 
 @small
 @stands
 def pot(p, m, r=.15, h=.24, what=None, seed=0, stuff='clay', broken=False):
     m = np.asarray(m, float)
-    turned(p[stuff], m, [(r * .62, 0), (r * .92, h * .55), (r * .98, h * .86), (r * 1.10, h * .88), (r * 1.10, h), (r * .92, h), (r * .88, h * .8)], 9, seed, False, .02 if not broken else .10, seed)
+    turned(p[stuff], m, [(r * .60, 0), (r * .74, h * .22), (r * .92, h * .60), (r * .98, h * .84), (r * 1.08, h * .86), (r * 1.12, h * .93), (r * 1.08, h), (r * .95, h), (r * .88, h * .8)], 12, seed, False, .008 if not broken else .10, seed)
     lid(p['earth'], m, r * .90, h * .86, 9, seed, .7)
     if what:
         plants.clump(p['@'], what[0], m + [0, h * .84, 0], what[1], what[2], seed * .7, 2, seed, .5)
@@ -425,8 +543,25 @@ def ladder(p, a, b, wide=.40, rungs=8, gone=(), seed=3):
 @small
 @stands
 def sack(p, m, r=.22, h=.50, seed=0, dye='', stuff='sack'):
+    """full and tied: it sags on the ground, the neck is gathered in folds under a string, and the ears stand up"""
     m = np.asarray(m, float)
-    turned(p[stuff + dye], m, [(r * .80, 0), (r * 1.05, h * .15), (r * 1.0, h * .45), (r * .80, h * .72), (r * .26, h * .86), (r * .36, h * .98), (r * .30, h)], 9, seed, True, .07, seed, (.12 * np.sin(seed), .1))
+    g = np.random.default_rng(seed)
+    n = 18
+    lean = np.array([.12 * np.sin(seed), .1])
+    prof = [(.72, 0), (1.03, .05), (1.10, .16), (1.05, .36), (.90, .58), (.62, .74), (.30, .82), (.23, .855), (.33, .90), (.46, .97)]
+    a = np.arange(n) * 2 * np.pi / n
+    lump = 1 + .05 * np.sin(2 * a + seed) + .035 * np.sin(3 * a + 2.1 * seed)
+    fold = np.array([1., .80] * (n // 2)) * (1 + .10 * g.normal(size=n))
+    k = np.interp([y for _, y in prof], [.45, .80], [0, 1])
+    table = np.array([[q * r * (lump[i] * (1 - w) + fold[i] * w) for i in range(n)] for (q, _), w in zip(prof, k)])
+    path = [m + up3(lean[0] * y * h, y * h, lean[1] * y * h) for _, y in prof]
+    f = np.append(fold, fold[0]) / fold.max()
+    dark = np.concatenate([(1 - w) + w * (.62 + .42 * f) for w in k])
+    tube(p[stuff + dye], path, table, n, 2., lambda q, t, _: np.tile(ONE, (len(q), 1)) * np.stack([dark * (.54 + .28 * np.clip(t * 3, 0, 1)), 0 * t + 1, 0 * t + 1, 0 * t + 1], 1), .015, seed, start=[1, 0, 0])
+    lid(p[stuff + dye], path[-1] - [0, .05 * h, 0], r * .34, 0, 9, seed, .35)
+    e = path[-3]
+    ring(p['reed'], e, r * .25, .010, 9, (lean[0], 1., lean[1]))
+    ring(p['reed'], e + [0, .016, 0], r * .25, .009, 9, (lean[0], 1., lean[1]))
 
 
 @small

@@ -102,6 +102,7 @@ def tower(p):
             h = min(.25 + .13 * g.random(), top - y)
             a, b = (.34, .19) if k % 2 else (.19, .34)
             a, b = a * (.9 + .3 * g.random()), b * (.9 + .3 * g.random())
+            a, b = (a, min(b, (T + .02) / 2)) if k % 2 else (min(a, (T + .02) / 2), b)      # the short side stays within the wall, or it looks into the room
             foot = .16 * np.clip(1.0 - (y + h / 2), 0, 1.4) ** 1.6
             block(p['stone'], up3(x * (WO + foot + .045 - a), y + h / 2, z * (DO + foot + .045 - b)), np.array([a, h / 2 - .008, b]), 100 * i + k, .02 * g.normal())
             y, k = y + h, k + 1
@@ -222,7 +223,7 @@ def boards(p, r):
 
 
 def frame(p, side, o, face, sill=.34, shut=('green', 2.9, 2.5), box=None, seed=0):
-    """a window without glass: a hewn frame, a sill, two shutters that stand open"""
+    """a window from outside (its glass: outside()): a hewn frame, a sill, two shutters that stand open"""
     q = Pile()
     x, w, y0, y1 = 0., o['to'] - o['from'], o['low'], o['high']
     h, y = y1 - y0, (y0 + y1) / 2
@@ -324,6 +325,12 @@ def outside(h):
     for k in ('front', 'back'):
         for o in OPEN[k][k == 'front':]:
             shutters(p, k, o, DO + .06, 7 if k == 'front' else 8)
+    for k in ('front', 'back', 'up_front', 'up_right'):             # glass in lead, a hand deep in the wall. The slot stays open: the great lantern's rope goes through it
+        for o in OPEN[k]:
+            if o['kind'] == 'window':
+                m, y, w, h = (o['from'] + o['to']) / 2, (o['low'] + o['high']) / 2, o['to'] - o['from'], o['high'] - o['low']
+                m, a = {'front': (up3(m, y, DO - .15), up3(1, 0, 0)), 'back': (up3(m, y, -DO + .15), up3(-1, 0, 0)), 'up_front': (up3(m, y, JET - .13), up3(1, 0, 0)), 'up_right': (up3(WU - .13, y, m), up3(0, 0, -1))}[k]
+                craft.glass(p, m, a, w, h, 'brick', .35, 1., m[0] * 3 + y)
     chimney(p, r)
     things(p, r)
     # the great lantern on its chain, from the very tip

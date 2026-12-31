@@ -33,7 +33,7 @@ void fragment() {
 	NORMAL = dot(flat_n, NORMAL) < 0.0 ? -flat_n : flat_n;
 	vec3 face = mat3(INV_VIEW_MATRIX) * NORMAL;
 	vec3 col = texture(tiles, vec3(UV, wears.x)).rgb * DYES[int(wears.y)];
-	float light = COLOR.r * 0.80;                                // it lies under the roof
+	float light = COLOR.r * 0.98;                                // it lies under the roof
 	vec3 left = past_people(at);
 	vec3 to = lantern - at;
 	float warm = lamp_power * (0.35 + 0.65 * max(dot(face, normalize(to)), 0.0)) / (1.0 + dot(to, to) / 5.0);

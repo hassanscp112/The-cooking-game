@@ -8,6 +8,7 @@ lamb and the bone the game already has; it lies in tiles.png as food0, so a room
     meat.steak.alone(3)                              # the same as a Bag of its own, to hang it on something that swings
 
 Hangs, (0, 0, 0) is where the hook goes through, the covered side is +z: hind fore roast shin dried horseshoe links
+Over a pole: drying (a cowhide with its hair on)
 Lies, (0, 0, 0) is the middle of its underside: steak chop mince coil marrow parcel hide fleece
 Furniture: block (a stump), bench (upright beams on four legs), hook, rail"""
 import functools
@@ -308,14 +309,14 @@ def _skin(b, path, rad, n=10, box=INNER, dark=None):
 
 
 @_set
-def horseshoe(seed=7, long=.36, wide=.095):
+def horseshoe(seed=7, long=.36, wide=.095, near=True):
     """sujuk: beef with garlic in a horseshoe, dark and dry, both ends tied to one string"""
     b = Bag(seed)
-    t = np.linspace(-1, 1, 19)
+    t = np.linspace(-1, 1, 19 if near else 11)
     h = (t + 1) * math.pi / 2
     pts = np.stack([-wide * np.cos(h) * (1 + .22 * np.sin(h) ** 2), -np.sin(h) ** .62 * long, .012 * np.sin(t * 3 + seed)], 1)
     rad = np.interp(t, np.linspace(-1, 1, 9), [.008, .020, .024, .025, .0245, .025, .024, .020, .008]) * (1 + .05 * np.sin(t * 17 + seed))
-    _skin(b, pts, rad, 10, dark='leather')
+    _skin(b, pts, rad, 10 if near else 6, dark='leather')
     for x in (-1, 1):                                          # the ends are tied off
         b.lathe([(.009, -.006), (.011, 0), (.009, .006)], 8, (x * wide, -.004, pts[0 if x < 0 else -1][2]), 'rope')
     b.tube(b.bend([(-wide, 0, 0), (-.02, .045, 0), (0, .052, 0), (.02, .045, 0), (wide, 0, 0)], 3), .0035, 5, 'rope')
@@ -323,8 +324,8 @@ def horseshoe(seed=7, long=.36, wide=.095):
 
 
 @_set
-def links(seed=8, many=5, long=.125, r=.019):
-    """fresh sausages of lamb and beef in a row, twisted apart, over a hook by their middle"""
+def links(seed=8, many=5, long=.125, r=.019, near=True):
+    """fresh sausages of lamb and beef in a row, twisted apart, over a hook by their middle. near=False: plainer, for where nobody comes close"""
     b = Bag(seed)
     g = b.r
     side = {-1: (many + 1) // 2, 1: many // 2}
@@ -334,10 +335,10 @@ def links(seed=8, many=5, long=.125, r=.019):
             l = long * g.uniform(.92, 1.08)
             a = s * g.uniform(.02, .16)
             q = p + v3(math.sin(a) * l, -math.cos(a) * l, g.uniform(-.010, .010))
-            t = np.array([.01, .07, .18, .34, .5, .66, .82, .93, .99])
+            t = np.array([.01, .07, .18, .34, .5, .66, .82, .93, .99])[slice(None, None, 1 if near else 2)]
             bow = s * .014 * np.sin(t * math.pi) * g.uniform(.4, 1.2)
             path = p + (q - p) * t[:, None] + np.stack([bow, 0 * t, .3 * bow], 1)
-            _skin(b, path, r * np.array([.24, .80, .98, 1., 1.04, 1.02, .97, .78, .24]) * g.uniform(.95, 1.05), 12, INNER)
+            _skin(b, path, r * np.array([.24, .80, .98, 1., 1.04, 1.02, .97, .78, .24])[slice(None, None, 1 if near else 2)] * g.uniform(.95, 1.05), 12 if near else 8, INNER)
             b.lathe([(.0052, -.004), (.0066, 0), (.0052, .004)], 7, q, 'rope')
             p = q
     b.tube(b.bend([(-.020, -.004, 0), (0, .014, 0), (.020, -.004, 0)], 3), .004, 6, 'rope')
@@ -524,6 +525,49 @@ def hide(seed=15, long=.80, turns=2.3, r=.095):
 
 
 @_set
+def drying(seed=20, wide=1.35, long=.95, back=.45, r=.026, patches=.5):
+    """a cowhide with its hair on, thrown over a pole to dry: (0, 0, 0) is the middle of the pole, the long side falls down in front (+z). patches: how much of it is white"""
+    b = Bag(seed)
+    no = Noise(1000 + seed, 32)
+    n, m = 41, 36
+    x = np.linspace(-1, 1, n)
+    leg = np.exp(-((np.abs(x) - .80) / .13) ** 2)
+    end = [long * (.80 + .10 * np.cos(x * 5 + seed) * (np.abs(x) < .8) + .34 * leg - .30 * np.clip(np.abs(x) - .90, 0, 1) * 10) , back * (.86 + .07 * np.sin(x * 4 + seed) + .30 * leg - .25 * np.clip(np.abs(x) - .90, 0, 1) * 10)]
+    q = np.linspace(-1, 1, m)
+    lap = r + .006
+    P = np.zeros((m, n, 3))
+    for i, k in enumerate(q):                                  # from behind over the pole to the front
+        side = 0 if k > 0 else 1
+        d = np.abs(k) * (end[side] + lap * math.pi / 2)
+        t = np.minimum(d / lap, math.pi / 2)
+        down = np.maximum(0, d - lap * math.pi / 2)
+        fall = np.clip(down / .35, 0, 1)
+        fold = (.026 * np.sin(x * 9 + seed + .8 * side) + .016 * np.sin(x * 17 + 2 * seed)) * fall
+        s = 1 if side == 0 else -1
+        z = s * (np.sin(t) * lap + .012 * fall) + fold * (1 if side == 0 else .35)
+        P[i] = np.stack([x * wide / 2 * (1 - .06 * np.clip(down, 0, 1) ** .7 * (1 - leg)) + .010 * no(np.stack([x * 3, 0 * x + d, 0 * x], -1), .3), np.cos(t) * lap - down, z], 1)
+    N = np.cross(np.gradient(P, axis=0), np.gradient(P, axis=1))
+    N = unit(N * np.sign((N * (P - v3(0, -.4, 0))).sum(-1, keepdims=True).mean()))
+    U = np.stack([P[..., 0], -np.abs(q)[:, None] * long + 0 * P[..., 0]], -1)
+    g = b.group()
+    out = P + N * .0035
+    b.grid(out[::-1], U[::-1], 'brown', g)
+    where = b.p[-1]                                             # white patches as cows have them, the belly's edge pale
+    w = no(where * [1, 1, .0] + [seed, 0, 0], .34) + .35 * no(where * [1, 1, .0] + 7, .12)
+    b.b[-1][..., 0] = np.clip((w - .62 + patches) * 9, 0, 1)
+    b.t[-1][:, 1] = NAMES.index('linen')
+    b.grid((P - N * .0035)[::-1], U[::-1], 'sack', b.group(), flip=True)
+    a, c = out, P - N * .0035
+    for A, C, turn in ((a[-1], c[-1], False), (a[0], c[0], True), (a[:, 0], c[:, 0], False), (a[:, -1], c[:, -1], True)):
+        t = np.linspace(0, wide, len(A))
+        b.grid(np.array([C, A]), np.stack([np.array([t, t]), np.array([0 * t, 0 * t + .007])], -1), 'sack', 0, flip=turn)
+        b.grid(np.array([C, A]), np.stack([np.array([t, t]), np.array([0 * t, 0 * t + .007])], -1), 'sack', 0, flip=not turn)
+    b.round([g, g + 1])
+    b.tube([(-wide / 2 - .12, .003, 0), (0, 0, 0), (wide / 2 + .12, .004, 0)], [r, r * 1.05, r * .95], 12, 'bark', wob=.03)
+    return b
+
+
+@_set
 def fleece(seed=16, wide=.50, deep=.80, thick=.034, over=None, tile='linen'):
     """a sheep's fleece to sit on: curls all over, the edge thick and round. over(x, z): how far it hangs down there"""
     b = Bag(seed)
@@ -536,12 +580,12 @@ def fleece(seed=16, wide=.50, deep=.80, thick=.034, over=None, tile='linen'):
     X, Z = np.cos(A) * K * edge(A) * wide * .47, -np.sin(A) * K * edge(A) * deep * .47
     b.grid(np.stack([X, np.array([0, .008, .018, .020, .020])[:, None] - down(X, Z), Z], -1), np.stack([X, Z], -1), 'sack', b.group())
     # locks of wool, one beside the other, each a lump of its own
-    c = np.stack(np.meshgrid(np.arange(-wide * .6, wide * .6, .052), np.arange(-deep * .6, deep * .6, .045)), -1)
-    c[1::2, :, 0] += .026
+    c = np.stack(np.meshgrid(np.arange(-wide * .6, wide * .6, .062), np.arange(-deep * .6, deep * .6, .053)), -1)
+    c[1::2, :, 0] += .031
     c = c.reshape(-1, 2) + g.uniform(-.010, .010, (c.size // 2, 2))
     q = np.hypot(c[:, 0] / wide * 2, c[:, 1] / deep * 2) / edge(np.arctan2(-c[:, 1] / deep, c[:, 0] / wide))
     for x, z in c[q < .97]:
-        l, h, t = g.uniform(.036, .050), thick * g.uniform(.70, 1.1), g.uniform(0, TAU)
+        l, h, t = g.uniform(.042, .057), thick * g.uniform(.70, 1.1), g.uniform(0, TAU)
         a, k = np.linspace(0, TAU, 11) + t, np.array([[1., 0], [.94, .42], [.72, .76], [.38, .95], [.001, 1.]])
         r = l * k[:, :1] * (1 + .10 * np.sin(2 * a + t))
         px, pz = x + np.cos(a) * r, z - np.sin(a) * r * .92
@@ -666,5 +710,5 @@ if __name__ == '__main__':                                        # python3 meat
         np.save(m, a)
     else:
         Image.fromarray((page() * 255 + .5).astype('uint8')).resize((1024, 1024), Image.NEAREST).save(sys.argv[1])
-    for q in (k.alone() for k in (hind, fore, roast, shin, dried, horseshoe, links, coil, steak, chop, mince, marrow, parcel, hide, fleece, block, bench, hook)):
+    for q in (k.alone() for k in (hind, fore, roast, shin, dried, horseshoe, links, coil, steak, chop, mince, marrow, parcel, hide, drying, fleece, block, bench, hook)):
         print(sum(len(p) for p in q.p), 'triangles', np.ptp(np.concatenate(q.p).reshape(-1, 3), axis=0).round(3))
