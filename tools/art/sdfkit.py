@@ -172,8 +172,9 @@ def picture(path, img):
 
 # ------------------------------------------------------------ glTF (pictures are saved beside it)
 class Glb:
-    def __init__(self):
-        self.b = b''
+    def __init__(self, grid=None):
+        """grid 2048: corners lie on whole 2048ths of a metre. One can't see it, and the file in the finished game is a quarter smaller. Not for a hand or an eye"""
+        self.b, self.grid = b'', grid
         self.j = dict(asset=dict(version='2.0', generator='the-cooking-game tools/art'), scene=0, scenes=[dict(nodes=[])], nodes=[], meshes=[],
                       accessors=[], bufferViews=[], materials=[], skins=[])
 
@@ -202,6 +203,8 @@ class Glb:
         return len(self.j['materials']) - 1
 
     def add(self, name, v, n, uv, t, mat, skin=None, joints=None, weights=None, at=(0, 0, 0), colours=None, uv2=None):
+        if self.grid:
+            v, n, uv = np.round(v * self.grid) / self.grid, np.round(n * 128) / 128, np.round(uv * 2048) / 2048
         at_ = dict(POSITION=self.acc(v.astype(np.float32), 'VEC3', 34962), NORMAL=self.acc(n.astype(np.float32), 'VEC3', 34962),
                    TEXCOORD_0=self.acc(uv.astype(np.float32), 'VEC2', 34962))
         if uv2 is not None:

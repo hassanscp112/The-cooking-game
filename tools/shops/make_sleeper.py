@@ -64,7 +64,7 @@ def main(quick):
     k = make.seen(p, b)
     v, uv, c, w, tri = corners(p[k], u[k], bl[k], t[k], s[k], l[k])
     v, uv, c, w, tri = thin(v, uv, c, w, tri, .008, np.zeros(k.sum(), bool))
-    glb = Glb()
+    glb = Glb(2048)
     glb.add('Room', v, np.zeros_like(v) + [0, 1, 0], uv, tri, glb.material('room'), colours=c, uv2=w)
     print('Room   %6d made, %6d for the light, %6d ever seen, %6d left' % (raw, len(p), k.sum(), len(tri)))
     all_, n = [], 0

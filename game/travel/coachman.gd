@@ -7,7 +7,8 @@ extends RefCounted
 ## In numbers: `p`, `h`, `k` are the end of the line, where it looks, and how sharp it bends (one through the radius, more than 0 to the right).
 
 const LEAD := 1.0                # so far before the middle of the horses the line is ready
-const SHARP := 1.0 / 3.9         # no bend is sharper than this
+const SHARP := 1.0 / 3.9         # no bend is sharper than this,
+const TWO := 1.0 / 5.8           # and none than this with two carts
 const ASIDE := 4.2               # metres a second squared to the side, at most: at speed the bends get wide
 const QUICK := 0.75              # how soon it bends more or less, every second
 const LOW := 0.80                # half of what they need between walls and rails that are lower than the roof,
@@ -15,7 +16,7 @@ const TALL := 1.08               # and between trees and houses: so far the stra
 const BRAKES := 3.0              # metres a second squared, before something
 const SHIES := 11.0              # and that hard they stop at worst: when they thought there was a way round, and there is none
 const SEES := 4.6                # so far at least they look when they only go ahead: nearer than that there is no more going round a thing
-const TRIES := [0.04, 0.09, 0.15, 0.21, 0.27]      # so much sharper or wider it tries: round a tree, but not off to somewhere else. Then it rather goes slower
+const TRIES := [0.04, 0.09, 0.15, 0.21, 0.27, 0.34]      # so much sharper or wider it tries: round a tree, but not off to somewhere else. Then it rather goes slower
 const CROOKED := 0.42            # the land may be so much higher on one side than on the other, for every metre
 const STEEP := 0.50              # and rise so much
 const BANK := 1.0                # and so high is the bank of a brook at most: that they go down and up again
@@ -27,6 +28,8 @@ var k := 0.0
 var l := 0.0                     # how many metres the way has at its end
 var free := INF                  # so far there is nothing in the way
 var avoids := false              # it goes round something right now
+var wide := 0.0                  # so much more room they need: two horses side by side
+var sharp := SHARP               # and with a second cart behind they go round in wider bends: it comes so near to the first one otherwise that its straw is in the shelf there
 var others: Array[Vector3] = []  # what stands around and isn't of the land: x, z, radius,
 var tables: Array[Table] = []    # and the tables
 
@@ -43,14 +46,14 @@ func take(on: TravelWay, s: float) -> bool:
 			way.line.append(way.line[-1] * 2.0 - way.line[-2])
 	p = way.at(l)
 	h = (way.at(l) - way.at(l - 0.3)).angle()
-	k = clampf(way.bend(l - 0.6), -SHARP, SHARP)
+	k = clampf(way.bend(l - 0.6), -sharp, sharp)
 	way.cut(l)
 	return was > l + 1.0
 
 
 ## how sharp it may bend at this speed
-static func sharpest(v: float) -> float:
-	return minf(SHARP, ASIDE / maxf(v * v, 0.01))
+func sharpest(v: float) -> float:
+	return minf(sharp, ASIDE / maxf(v * v, 0.01))
 
 
 ## `want`: where the driver steers, -1 left, 1 right. Gives back how fast they may go
@@ -63,11 +66,12 @@ func steer(want: float, v: float, dt: float) -> float:
 	if free < far:
 		var best := free
 		var cost := (far - free) * 1.0
+		var hold_ := lerpf(4.0, 14.0 * pow(sharp / SHARP, 2.0), clampf((absf(v) - 0.6) / 2.0, 0.0, 1.0))      # at a walk they rather go along a wall than stand before it. And who bends wider has to begin earlier
 		for e: float in TRIES:
 			for side: float in [1.0, -1.0]:
-				var t := clampf(to + e * side, -SHARP, SHARP)
+				var t := clampf(to + e * side, -sharp, sharp)
 				var r := _reach(t, far)
-				var c := (far - r) * 1.0 + absf(t - want * most) * 14.0
+				var c := (far - r) * 1.0 + absf(t - want * most) * hold_
 				if c < cost - 0.01:
 					cost = c
 					best = r
@@ -137,7 +141,7 @@ func room(q: Vector2) -> float:
 		r = minf(r, q.distance_to(Vector2(o.x, o.y)) - o.z - LOW)
 	for t in tables:
 		r = minf(r, t.gap(q) - LOW)
-	return r
+	return r - wide
 
 
 ## the same with nothing but the land and what grows and is built on it
@@ -145,7 +149,7 @@ static func land(q: Vector2) -> float:
 	if _solid.is_empty():
 		_survey()
 	var there := VillageLand.has(q)
-	var r := minf(Clearing.room_at(q), VillageLand.cart_room(q)) - LOW
+	var r := minf(minf(Clearing.room_at(q), VillageLand.cart_room(q)) - LOW, eaves(q) if there else INF)
 	var past := VillageLand.ahead(q)
 	if absf(past) < 2.2:                                      # in the gate each of the two lands ends for its own table
 		var beside := absf((q - VillageLand._gate).cross(VillageLand._out))
@@ -154,6 +158,29 @@ static func land(q: Vector2) -> float:
 	for t: Array in _solid.get(Vector2i((q / CELL).floor()), []):
 		r = minf(r, q.distance_to(t[0] if t[1] == null else Geometry2D.get_closest_point_to_segment(q, t[0], t[1])) - t[2])
 	return r
+
+
+const EAVES := "res://assets/travel/eaves.json"      # what hangs over the ways of the village so low that the carts' roofs touch it: measured by tests/eaves.gd
+const LOWEST := 1.2
+static var _table := {}
+static var _eaves := PackedByteArray()
+
+
+## so much more room there is here than they need between eaves, signs and washing lines
+static func eaves(q: Vector2) -> float:
+	if _eaves.is_empty():
+		_table = (load(EAVES) as JSON).data if ResourceLoader.exists(EAVES) else {}
+		_eaves = Marshalls.base64_to_raw(_table.d) if _table else PackedByteArray([255])
+	if _eaves.size() < 2:
+		return INF
+	var u: float = (q.x - _table.x) / _table.cell
+	var w: float = (q.y - _table.z) / _table.cell
+	if u < 0.0 or w < 0.0 or u >= _table.wide - 1.0 or w >= _table.long - 1.0:
+		return INF
+	var i := int(w) * int(_table.wide) + int(u)
+	var j := i + int(_table.wide)
+	var r := lerpf(lerpf(_eaves[i], _eaves[i + 1], u - int(u)), lerpf(_eaves[j], _eaves[j + 1], u - int(u)), w - int(w)) * 0.01 - LOWEST
+	return r if r < 1.3 else INF
 
 
 const CELL := 4.0

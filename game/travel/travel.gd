@@ -397,14 +397,14 @@ func _the_pot() -> Variant:
 
 # ------------------------------------------------------------ the horse
 
-## Where a horse stands before the cart, and which way it looks. `n`: which of them, see Train.side: alone it is in the middle, two stand left and right of it.
+## Where a horse stands before the cart, and which way it looks. `n`: which of them, see Train.beside: alone it is in the middle, two stand left and right of it.
 ## The rail they pull at turns with them (journey/open_cart.gd), so they are side by side in every bend
 func _harness_at(more := 0.0, n := 0) -> Array:
 	if way == null:
 		return [base() * Vector3(HORSE + more, 0, 0), -PI / 2]
 	var p := way.at(s + HORSE + more)
 	var yaw := _horse_yaw(s)
-	return [Vector3(p.x, 0, p.y) + Basis(Vector3.UP, yaw).x * Train.side(n, train.many()), yaw]
+	return [Vector3(p.x, 0, p.y) + Basis(Vector3.UP, yaw).x * train.beside(n, more), yaw]
 
 
 ## it looks where the shafts look: from their hinge to its middle, so it never stands askew between them
@@ -420,15 +420,16 @@ func _call_horse(come: bool) -> void:
 	var stable := kitchen.get_node("Stable") as Stable
 	var in_front := harnessed()
 	horse.led = Callable()
+	horse.supple = 0.14
 	stable.goes(horse)
 	horse.pace = 4.4 if come else 2.4
 	horse.brisk = 2.2 if come else 0.7
 	if home() and journey.stand != Transform3D.IDENTITY:     # from beside the kitchen
-		_gap = (Train.AHEAD if train.two() else BACK) if come else _gap
+		_gap = (Train.AHEAD if train.two() or train.pole > 0.0 else BACK) if come else _gap
 		var way_ := train.first_walks(come, in_front)
 		horse.walk(way_[0], way_[1])
 	elif not come and not home():
-		horse.walk(_leads_home(), Places.at("horse").basis.get_euler().y)
+		horse.walk(_leads_home(horse, Places.at("horse").origin), Places.at("horse").basis.get_euler().y)
 	elif come:
 		var to := _harness_at(BACK)
 		_gap = BACK
@@ -441,11 +442,10 @@ func _call_horse(come: bool) -> void:
 	_calls = 1 if come else -1
 
 
-## From somewhere near the camp the horse goes out of the shafts and then the shortest way to its place that has room for it
-func _leads_home() -> Array:
-	var to := Places.at("horse").origin
-	var from := horse.position
-	var out := from - Basis(Vector3.UP, horse.yaw).z * 1.5
+## From somewhere near the camp a horse goes out of the shafts and then the shortest way to its place that has room for it
+func _leads_home(h: Horse, to: Vector3) -> Array:
+	var from := h.position
+	var out := from - Basis(Vector3.UP, h.yaw).z * 1.5
 	var eyes := Coachman.new()
 	_around(Vector2(to.x + from.x, to.z + from.z) * 0.5, eyes)
 	var cart_ := _pose.affine_inverse()
@@ -495,16 +495,18 @@ func ready_for_it() -> bool:
 	return harnessed() and _gap <= 0.0
 
 
-func _harness(at_once := false) -> void:
+## `gap`: so far before its place it still waits
+func _harness(at_once := false, gap := 0.0) -> void:
 	(kitchen.get_node("Stable") as Stable).goes(horse)
 	if at_once:
-		_gap = 0.0
-		var to := _harness_at()
+		_gap = gap
+		var to := _harness_at(gap)
 		horse.stand_at(to[0], to[1])
 	horse.led = _lead
 	horse.pace = 1.25
 	horse.brisk = 0.7
 	_calls = 0
+	_step_v = 0.0
 	if not horse.is_in_group("passes"):
 		horse.add_to_group("passes")
 
@@ -512,6 +514,7 @@ func _harness(at_once := false) -> void:
 func _horse_home() -> void:
 	var stable := kitchen.get_node("Stable") as Stable
 	horse.led = Callable()
+	horse.supple = 0.14
 	horse.pace = 1.25
 	horse.brisk = 0.7
 	horse.remove_from_group("passes")
@@ -529,26 +532,26 @@ func _mind_horse(dt: float) -> void:
 	var needs := way != null and (may_pack() or not home()) and not rolls.on and (on_it > 0 and packing or _begun > 0.0 or hitched or train.tied or not home())      # you begin to pack, and it sees that you are leaving: it is there when you are done
 	wanted = needs
 	if wanted and not harnessed() and _calls != 1:
-		if train.first_may_come():
-			_call_horse(true)
-	elif not wanted and _calls != -1 and (harnessed() or _calls == 1):
+		_call_horse(true)
+	elif not wanted and _calls != -1 and (harnessed() or _calls == 1) and train.first_may_go():
 		_call_horse(false)
 	if _calls != 0 and not horse.walking():
 		if _calls == 1:
 			_harness()
 		else:
 			_horse_home()
-	if harnessed() and _gap > 0.0 and (_step_v > 0.0 or train.may_step_back()):
+	var to := train.first_goal(dt)
+	if harnessed() and (_gap > 0.0 or to > 0.0):
 		var was := _gap
-		_step_v = move_toward(_step_v, minf(STEPS_BACK, sqrt(2.0 * 0.7 * _gap) + 0.05), dt * 1.4)
-		_gap = maxf(0.0, _gap - _step_v * dt)
+		var on := Train.steps(_gap, _step_v, to, Train.STEPS if train.two() else STEPS_BACK, dt)
+		_gap = on[0]
+		_step_v = on[1]
 		if _gap <= 0.0 and was > 0.0:
-			_step_v = 0.0
 			horse.nod()
 			Sfx.play("snort", horse.global_position + Vector3.UP * 1.4, 0.5)
 
 
-var _step_v := 0.0
+var _step_v := 0.0               # how fast `_gap` changes: less than nothing, it steps back to the cart
 var _begun := 0.0                # seconds left in which it believes that somebody is packing
 var wanted := false              # something is on the cart: the horses come
 
@@ -655,10 +658,11 @@ func shows(it: Item, where: String) -> void:
 ## The poles have an outline over the first fire already, before anybody takes them, and wherever the cart has stopped and somebody got off
 func _outline() -> void:
 	_glass.set_shader_parameter("want", 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.005))
+	var next := train and train.roll and (train.roll.on or train.roll.plan and train.roll.goal() != 0)      # the food cart comes first, that has its own
 	for key: Array in _outlines:
 		var m: MeshInstance3D = _outlines[key]
 		var it: Item = poles if key[0] == "poles" else pot
-		var first: bool = key == ["poles", "stand"] and (not _ever and it.where == "" and home() or it.where == "cart" and not packing and not moving and gait == 0 and not seats.values().has(0))
+		var first: bool = key == ["poles", "stand"] and (not _ever and it.where == "" and home() or it.where == "cart" and not packing and not next and not moving and gait == 0 and not seats.values().has(0))
 		m.visible = it.where != key[1] and (first and stands_here() or Engine.get_process_frames() - int(_shown.get(key, -9)) < 3)
 		if not m.visible:
 			continue
@@ -694,7 +698,7 @@ func _mind_fire(dt: float) -> void:
 
 ## can the tripod stand here? In the camp not before there is a fire
 func stands_here() -> bool:
-	return journey != null and journey.fire != null and not rolls.on and rolls.path == null and (journey.fire.burns if home() else poles.where == "stand" or _free_place().is_finite())
+	return journey != null and journey.fire != null and not rolls.on and rolls.plan == null and (journey.fire.burns if home() else poles.where == "stand" or _free_place().is_finite())
 
 
 func _feet_down() -> void:
@@ -737,15 +741,19 @@ func holds_us() -> String:
 
 ## what is still to be done until they can go, or until the camp stands at a new place: the row at the top, see ui/steps.gd
 func steps() -> Array:
-	if cart == null or journey == null or way == null or moving or rolls.on or train.two():
+	if cart == null or journey == null or way == null or moving or rolls.on:
 		return []
+	var both := train.two()
 	var on_it := [float(pot.where == "cart"), float(poles.where == "cart")]
+	var roof: Dictionary = {of = "road", at = 25, mark = "roof", part = 1.0 - train.cart().high} if both else {}
+	if both and not home():                                   # the first cart stands out there, and the kitchen still has to come
+		return [] if train.hooked or train.cart().high > 0.0 or seats.values().has(0) else [{of = "road", at = 40, mark = "wheel", part = 0.9 * train.roll.part()}]
 	if packing:
-		return [{of = "road", at = 10, mark = "pot", part = on_it[0]}, {of = "road", at = 20, mark = "poles", part = on_it[1]},
-			{of = "road", at = 30, mark = "strap", part = 1.0 if ready_to_go() else 0.3 * float(hitched) + 0.6 * float(hitched and reins)}]
+		var ready := 1.0 if ready_to_go() else (train.piece(0) + train.piece(1) + train.piece(2) + train.piece(3)) * 0.25 if both else 0.3 * float(hitched) + 0.6 * float(hitched and reins)
+		return [{of = "road", at = 10, mark = "pot", part = on_it[0]}, {of = "road", at = 20, mark = "poles", part = on_it[1]}] + ([roof] if both else []) + [{of = "road", at = 30, mark = "strap", part = ready}]
 	if seats.values().has(0) or home() and not journey.fire.packed:      # there the first fire has its own row, see journey.gd
 		return []
-	return [{of = "camp", at = 40, mark = "poles", part = poles.open if poles.where == "stand" else 0.0}, {of = "camp", at = 50, mark = "pot", part = float(pot.where == "chain")}]
+	return ([{of = "camp", at = 30, mark = "roof", part = train.cart().high}] if both else []) + [{of = "camp", at = 40, mark = "poles", part = poles.open if poles.where == "stand" else 0.0}, {of = "camp", at = 50, mark = "pot", part = float(pot.where == "chain")}]
 
 
 var _told_why := -9.0
@@ -768,7 +776,8 @@ func driver() -> int:
 ## the horse: exactly where the way is, or beside it when there are two
 func _lead(_dt: float) -> void:
 	var to := _harness_at(_gap)
-	horse.speed = v if _gap <= 0.0 else -_step_v
+	horse.speed = v if _gap <= 0.0 else _step_v
+	horse.supple = 0.14 if train.paired() else 0.04           # alone it goes between the shafts, and they are at its flanks
 	horse._turning = angle_difference(_horse_yaw(s), _horse_yaw(s + v * 0.2)) / 0.2 if v > 0.05 else 0.0
 	horse.yaw = to[1]
 	horse.position.x = to[0].x
@@ -852,12 +861,14 @@ func _drive(dt: float) -> void:
 		_stuck = minf(_stuck + dt, 1.0)
 	elif v < -0.6 or v > 1.0:
 		_stuck = 0.0
-	if want > 0.0 and _someone_ahead() and _wait < 6.0:       # it waits until they are out of its way
-		want = 0.0
+	var brake := STOP
+	var who := _someone_ahead() if v > 0.0 or want > 0.0 else INF
+	if who < INF and _wait < 6.0:                             # it waits until they are out of its way, a step before them
+		want = minf(want, 0.0)
+		brake = clampf(v * v / maxf(0.4, 2.0 * (who - 2.0)), STOP, Coachman.SHIES * 0.7)
 		_wait += dt
 	else:
 		_wait = maxf(0.0, _wait - dt * 0.5)
-	var brake := STOP
 	if want > 0.0:
 		_around()
 		if v >= 0.0:
@@ -869,7 +880,7 @@ func _drive(dt: float) -> void:
 				brake = clampf(v * v / maxf(0.1, 2.0 * coach.free), Coachman.BRAKES * 1.4, Coachman.SHIES)
 				v = minf(v, sqrt(2.0 * Coachman.SHIES * maxf(0.0, coach.free - 0.02)))
 	elif keys.y > 0.3:
-		brake = BRAKE
+		brake = maxf(brake, BRAKE)
 	elif v > 0.0:                                             # it rolls out, and can still be steered
 		if coach.take(way, s + HORSE):
 			_changed()
@@ -903,7 +914,7 @@ func _drive(dt: float) -> void:
 
 ## so far back it can go: its place in the camp, or the oldest piece of its track that is still known
 func _first() -> float:
-	return START if way.base <= 0.001 else way.base + 4.0 + train.longer()
+	return START + train.longer() if way.base <= 0.001 else way.base + 4.0 + train.longer()
 
 
 ## on every other machine it goes where the driver's news say, softly
@@ -917,7 +928,8 @@ func _goes_along(dt: float) -> void:
 		v = 0.0
 	_push = clampf((v - _seen_v) * 5.0, -Coachman.SHIES, PUSH)      # it leans here as it does for the driver, and stands straight in the end
 	_seen_v += (v - _seen_v) * (1.0 - exp(-5.0 * dt))
-	_steers = lerpf(_steers, clampf(way.bend(s + HORSE) / Coachman.sharpest(v), -1.0, 1.0), 1.0 - exp(-6.0 * dt))
+	coach.sharp = Coachman.TWO if _long() else Coachman.SHARP
+	_steers = lerpf(_steers, clampf(way.bend(s + HORSE) / coach.sharpest(v), -1.0, 1.0), 1.0 - exp(-6.0 * dt))
 
 
 @rpc("any_peer", "unreliable_ordered")
@@ -974,12 +986,23 @@ func _changed() -> void:
 	train.changed()
 
 
+## two horses, two carts
+func _long() -> bool:
+	return train.hooked or train.paired()
+
+
 ## What stands around and isn't of the land: stations, crates, and whatever else a cook can't walk through
 func _around(from := coach.p if coach.way == way else way.at(s + HORSE), into := coach) -> void:
 	into.others.clear()
 	for b in kitchen.blocks:
-		if not b in _blocks and not b in train._blocks and from.distance_squared_to(Vector2(b.x, b.y)) < 200.0:
+		if not b in _blocks and not b in train.horse_blocks and not (train.hooked and b in train._blocks) and from.distance_squared_to(Vector2(b.x, b.y)) < 200.0:
 			into.others.append(b)
+	if into == coach:                                         # who stands beside the road, also: one drives round them. Who walks waits, or the horses do
+		for o in Villager.everybody:
+			if o.visible and o.speed < 0.15 and from.distance_squared_to(Vector2(o.spot.x, o.spot.z)) < 200.0:
+				into.others.append(Vector3(o.spot.x, o.spot.z, 0.34))
+	into.wide = 0.10 if _long() else 0.0                      # two of them, and the straw
+	into.sharp = Coachman.TWO if _long() else Coachman.SHARP
 	into.tables.clear()
 	for t in kitchen.tables:
 		if from.distance_squared_to(t.at) < 200.0:
@@ -988,14 +1011,18 @@ func _around(from := coach.p if coach.way == way else way.at(s + HORSE), into :=
 
 ## Is somebody at `q` where horses and carts are or will be in the next few seconds?
 func _in_its_way(q: Vector2) -> bool:
+	return _beside_it(q) < _strip()
+
+
+## how far that is from the line they go along in the next few seconds. INF: they are past, or far away
+func _beside_it(q: Vector2) -> float:
 	var from := s - OpenCart.HALF.x - 1.1 - train.longer()
 	var to := s + HORSE + 1.7 + clampf(v * 2.5, 0.0, 11.0)
-	var wide := _strip()
+	var least := INF
 	while from < to:
-		if q.distance_squared_to(way.at(from)) < wide * wide:
-			return true
+		least = minf(least, q.distance_squared_to(way.at(from)))
 		from += 0.5
-	return false
+	return sqrt(least) if least < 25.0 else INF
 
 
 ## half of the strip they need, with somebody's shoulders beside it: the second horse and the straw reach further out than the first cart
@@ -1007,15 +1034,16 @@ func _strip() -> float:
 func _lets_by(who: Neighbour) -> bool:
 	if not _comes_near(who):
 		return false
-	var here := Vector2(who.spot.x, who.spot.z)
-	if _in_its_way(here):
+	var here := _beside_it(Vector2(who.spot.x, who.spot.z))
+	var least := minf(_strip(), here - 0.04)                  # whoever stands close beside the road already lets them by there, and comes no nearer
+	if here < 1.0:                                            # right before them: then rather quickly out of the way
 		return false
 	var d := who._gone
 	var far := minf(d + 1.0 + who.speed * who.speed * 0.2, who._way.get_baked_length())
 	while d < far:
 		d = minf(d + 0.3, far)
 		var p := who._way.sample_baked(d)
-		if _in_its_way(Vector2(p.x, p.z)):
+		if _beside_it(Vector2(p.x, p.z)) < least:
 			return true
 	return false
 
@@ -1050,8 +1078,8 @@ func _comes_near(who: Neighbour) -> bool:
 	return way != null and not home() and who.spot.distance_squared_to(_pose.origin) < 400.0
 
 
-## a cook on foot, a traveler or a child right before the horses
-func _someone_ahead() -> bool:
+## how far before the middle of the horses a cook on foot, a traveler, a child or one of the village is. INF: nobody
+func _someone_ahead() -> float:
 	var p := way.at(s + HORSE)
 	var d := way.dir(s + HORSE)
 	var there: Array[Vector2] = []
@@ -1060,15 +1088,19 @@ func _someone_ahead() -> bool:
 			there.append(c.place)
 	for o in Villager.everybody:
 		if o.visible and o.is_inside_tree():
-			there.append(Vector2(o.global_position.x, o.global_position.z))
+			var q := Vector2(o.global_position.x, o.global_position.z)
+			var goes := Vector2(-sin(o.yaw), -cos(o.yaw)) * o.speed
+			there.append_array([q, q + goes * 0.5, q + goes])      # and where they are in a moment: horses see somebody coming from the side
 	for n: Node3D in get_tree().get_nodes_in_group("passes"):
 		if n != cart and n != horse and not train.has(n):
 			there.append(Vector2(n.global_position.x, n.global_position.z))
 	var half := 0.75 if train.many() == 1 else Train.PAIR + 0.40
-	return there.any(func(q: Vector2) -> bool:
+	var least := INF
+	for q in there:
 		var far := (q - p).dot(d)
-		var beside := (q - p).cross(d)
-		return far > 0.6 and far < 2.2 + v * 0.8 and absf(beside) < half)
+		if far > 0.6 and far < 3.4 + v and absf((q - p).cross(d)) < half:
+			least = minf(least, far)
+	return least
 
 
 func _may_rein(who: int, to: int) -> bool:
@@ -1129,18 +1161,19 @@ func _mind_shafts(dt: float) -> void:
 		shaft = maxf(0.0, shaft - dt * 1.6)
 		if shaft == 0.0:
 			Sfx.play("wood_knock", _pose * Vector3(OpenCart.HALF.x + 2.9, 0.1, 0), 0.7, 0.8)
-	if hitched and not harnessed():                          # it isn't there any more
+	if not harnessed():                                      # it isn't there any more
 		hitched = false
+		reins = false
 	if coil_of and not kitchen.cooks.has(coil_of):
 		coil_of = 0
 
 
 func _may_reins(_who: int, back: bool) -> bool:
-	return back != reins and hitched and not moving
+	return back != reins and (hitched or train.two() and ready_for_it()) and not moving
 
 
 func _may_coil(_who: int, takes: bool) -> bool:
-	return hitched and not reins and (coil_of == 0 if takes else true)
+	return (hitched or train.two() and ready_for_it()) and not reins and (coil_of == 0 if takes else true)
 
 
 func _do_coil(who: int, takes: bool) -> void:
@@ -1592,12 +1625,13 @@ func _exit_tree() -> void:
 	_everybody_down()
 	if is_instance_valid(horse):
 		horse.led = Callable()
+		horse.supple = 0.14
 
 
 func pack() -> Dictionary:
 	if cart == null:
 		return {}
-	return {train = train.pack(), rolls = rolls.pack(), seats = seats.duplicate(), s = s, v = v, gait = gait, way = [way.base, way.line.slice(maxi(0, way.line.size() - 400))] if way else [], shaft = shaft, hitched = hitched, reins = reins, ever = _ever, here = harnessed() and _gap <= 0.0, calls = _calls,
+	return {train = train.pack(), rolls = rolls.pack(), seats = seats.duplicate(), s = s, v = v, gait = gait, way = [way.base, way.line.slice(maxi(0, way.line.size() - 400))] if way else [], shaft = shaft, hitched = hitched, reins = reins, ever = _ever, here = harnessed() and _gap <= 0.0, waits = harnessed(), gap = _gap, calls = _calls,
 		gear = {poles = [poles.where, poles.turn, poles.spread], pot = [pot.where, pot.turn]}, packing = packing, camp_at = camp_at, lies = journey.lies()}
 
 
@@ -1647,6 +1681,9 @@ func unpack(w: Dictionary) -> void:
 	if hitched or not home() or w.here:
 		if not ready_for_it():
 			_harness(true)
+	elif w.get("waits", false):                              # it stands a few steps before its place
+		if not harnessed():
+			_harness(true, w.gap)
 	elif harnessed() and w.calls != 1:                       # on its way there it is left alone: it walks by itself for everybody
 		_horse_home()
 	harness.jump()

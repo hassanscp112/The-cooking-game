@@ -80,7 +80,7 @@ def seen(p, solid, seed=2):
 
 def main(quick):
     t0 = time.time()
-    glb = Glb()
+    glb = Glb(2048)
     b = two.build()
     m = place(b.marks['boat'][0], math.radians(b.marks['boat'][1]))
     boat = two.boat()

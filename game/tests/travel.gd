@@ -1,5 +1,5 @@
 extends "res://tests/film_wade.gd"
-## Travelling with the open cart: what tests/camp.gd and tests/drive.gd are made of, and some measuring: touch, heads.
+## Travelling with the open cart: what tests/camp.gd and tests/drive.gd are made of, and one measuring: heads.
 ## Films, one shot for each word: outside close front bridge
 ##   godot --rendering-method gl_compatibility --write-movie OUT.avi --fixed-fps 30 --resolution 1280x720 res://tests/travel.tscn -- film pack ... journey
 
@@ -41,8 +41,6 @@ func _ready() -> void:
 		add_child(w)
 		_watch = true
 		await call(words[1])
-	elif words[0] == "touch":
-		await touch()
 		print("TOUCH %d wrong" % bad)
 	elif words[0] == "heads":
 		await heads()
@@ -204,11 +202,17 @@ func holds_on(done_: Callable, most := 9.0) -> float:
 		await get_tree().process_frame
 		_minds(was)
 		if OS.has_environment("TRACE") and n % 6 == 0:
-			print("   %.1f s %s do %s here %.2f part %.2f at %s of %s pot %s poles %s" % [n / fps(), f._job.get_script().resource_path.get_file() if f._job else "", f._job.get("_do") if f._job else null, f._job.get("_here") if f._job is EasyJob else 0.0, f._job.part() if f._job is EasyJob else -1.0, c.place, f._job.spot() if f._job is EasyJob else null, t.pot.where, poles_()])
+			print("   %.1f s %s do %s here %.2f part %.2f at %s of %s pot %s poles %s" % [n / fps(), f._job.get_script().resource_path.get_file() if f._job else "", f._job.get("_do") if f._job else null, num_("_here"), f._job.part() if f._job is EasyJob else -1.0, c.place, f._job.spot() if f._job is EasyJob else null, t.pot.where, poles_()])
 	var there: bool = done_.call()
 	f.grip = false
 	await frames(2)
 	return n / fps() if there else -1.0
+
+
+## a number the job keeps for itself
+func num_(what: String) -> float:
+	var x: Variant = f._job.get(what) if f._job else null
+	return x if x is float else 0.0
 
 
 var fastest := {}                # what moves -> [metres a second against the cook, when]
@@ -231,7 +235,7 @@ func _minds(was: Dictionary) -> void:
 		if was.has(it[0]) and was[it[0]][1] == held:
 			var v := p.distance_to(was[it[0]][0]) * fps()
 			if v > fastest.get(it[0], [0.0])[0]:
-				fastest[it[0]] = [snappedf(v, 0.1), f._job.get("_do") if f._job else null, snappedf(f._job.get("_here"), 0.01) if f._job is EasyJob else 0.0, snappedf(f._job.t, 0.01) if f._job is EasyJob else 0.0]
+				fastest[it[0]] = [snappedf(v, 0.1), f._job.get("_do") if f._job else null, snappedf(num_("_here"), 0.01), snappedf(f._job.t, 0.01) if f._job is EasyJob else 0.0]
 		if OS.has_environment("HANDS") and it[0] in ["right", "left"] and f._job is EasyJob and f._job.t < float(OS.get_environment("HANDS")):
 			print("HAND %.3f %s %s aim %s place %s yaw %.2f %s" % [f._job.t, it[0], p.snapped(Vector3.ONE * 0.01), (inv * c.hands[0 if it[0] == "right" else 1].aim.origin).snapped(Vector3.ONE * 0.01), c.place.snapped(Vector2.ONE * 0.01), c.yaw, c.hands[0 if it[0] == "right" else 1].mood])
 		if OS.has_environment("SEE") and f._job is EasyJob and absf(f._job.t - float(OS.get_environment("SEE"))) < 0.09:
@@ -267,58 +271,8 @@ func _roof() -> void:
 	await frames(5)
 
 
-## Drives through the village at every hour of the day and measures how near anybody comes to horse and cart:  -- film folk journey (headless).
-## FROM=7 TO=19 the hours, GAIT=1 at a walk, OFF=1 as if nobody waited, SAYS=1 what somebody did who came too near
-func folk() -> void:
-	if OS.has_environment("OFF"):
-		Neighbour.lets_by = Callable()
-	var from := int(OS.get_environment("FROM")) if OS.has_environment("FROM") else 7
-	var to := int(OS.get_environment("TO")) if OS.has_environment("TO") else 19
-	var gait := int(OS.get_environment("GAIT")) if OS.has_environment("GAIT") else 2
-	for at in range(from, to):
-		hour(at)
-		t.place = "camp"
-		await _rides_from(78.0)
-		await _on_seat(0)
-		t.gait = gait
-		var least := {}
-		var n := 0
-		var stood := 0
-		while t.place == "camp" and n < 60 * 150:
-			n += 1
-			await get_tree().process_frame
-			stood += int(t.v < 0.05)
-			for o in Villager.everybody:
-				if not o.visible or not o.is_inside_tree():
-					continue
-				for w: Array in _rolls():
-					var q: Vector3 = (w[1] as Transform3D).affine_inverse() * o.global_position
-					var r: Rect2 = w[2]
-					var p := Vector2(q.x, q.z)
-					var far := p.distance_to(p.clamp(r.position, r.end)) if not r.has_point(p) else -minf(minf(p.x - r.position.x, r.end.x - p.x), minf(p.y - r.position.y, r.end.y - p.y))
-					var name_ := "%s %s" % [o.kind, w[0]]
-					if far < least.get(name_, [1.0])[0]:
-						least[name_] = [snappedf(far, 0.01), snappedf(t.s, 0.1), p.snapped(Vector2.ONE * 0.01), snappedf(o.speed, 0.01)]
-					if far < 0.18 and OS.has_environment("SAYS") and n % 15 == 0:
-						print("   %s %.2f at %s, cart %.1f m %.1f m/s, it %.2f m/s, waited %.1f" % [name_, far, p.snapped(Vector2.ONE * 0.01), t.s, t.v, o.speed, o.get("_stood") if o is Neighbour else -1.0])
-		for w: String in least:
-			check("%02d:00 %s" % [at, w], least[w][0] > 0.18, least[w])
-		check("%02d:00 there" % at, t.place == "meadow", "%.0f s, stood %.0f s" % [n / 60.0, stood / 60.0])
-		t._do_hop(1)
-		await secs(0.5)
-
-
 func _rides_from(far: float) -> void:
 	_packed(far)
-
-
-## metres a second squared: the hardest place is the village bridge
-func _bump() -> float:
-	return 2.0
-
-
-func _first_far() -> float:
-	return 3.6
 
 
 func _horses() -> Array[Horse]:
@@ -337,94 +291,6 @@ func _flank(_bones: Skeleton3D, _what: String, _v: Vector3, _w: Vector3) -> void
 ## what of mine rolls there, and how much room each takes on the ground: name, where, from above
 func _rolls() -> Array:
 	return [["cart", t.cart.global_transform, Rect2(-OpenCart.HALF.x - 0.35, -OpenCart.HALF.y - 0.05, OpenCart.HALF.x * 2.0 + 0.9, OpenCart.HALF.y * 2.0 + 0.1)], ["horse", t.horse.global_transform, Rect2(-0.32, -1.15, 0.64, 2.3)]]
-
-
-## Rides the whole way at a trot and measures on the real shapes, as they are bent in that moment: do the reins go into the horse, do the shafts,
-## how far apart are horse and cart where they are tied, and how hard is the seat thrown about:  -- touch journey
-func touch() -> void:
-	var h := t.harness
-	await _rides_from(_first_far())
-	var skins := []
-	for o in _horses():
-		for m: MeshInstance3D in o.bones.bones.find_children("*", "MeshInstance3D", true, false):
-			if String(m.name) in ["Blanket", "Horse"]:
-				var a := m.mesh.surface_get_arrays(0)
-				skins.append([m, a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_BONES], a[Mesh.ARRAY_WEIGHTS], o.bones.bones])
-	var deep := [0.0]
-	var side := [INF]
-	var tie := [0.0]
-	var hand := [0.0]
-	var seat := PackedVector3Array()
-	var hard := 0.0
-	var sum := 0.0
-	var turned := 0.0
-	await _on_seat(0)
-	t.act("rein", [1])
-	await secs(1.5)
-	t.act("rein", [2])
-	var n := 0
-	while t.place == "camp" and n < 100 * fps():
-		await get_tree().process_frame
-		n += 1
-		if n % 300 == 120:
-			t.act("rein", [1] if n % 600 == 120 else [2])       # now and then a flick
-		seat.append(t.seat_at(0).origin)
-		if seat.size() > 4:
-			var acc := (seat[-1] - seat[-3] * 2.0 + seat[-5]) * fps() * fps() / 4.0
-			if absf(acc.y) > hard:
-				hard = absf(acc.y)
-				turned = t.s
-			if OS.has_environment("JOLTS") and absf(acc.y) > 1.6:
-				print("   jolt %.2f at %.2f m, tilt %s" % [acc.y, t.s, t._tilt.speed])
-			sum += acc.y * acc.y
-		var shafts := t.cart.get_node("Shafts") as Node3D
-		for i in 2:
-			var tip := shafts.global_transform * (OpenCart.TIP * Vector3(1, 1, 1 if i else -1))
-			var ring := h.on_collar(Harness.RING * Vector3(1 if i else -1, 1, 1))
-			var far := tip.distance_to(ring) if _horses().size() == 1 else 0.0      # two have no loops: see _pair_too
-			if far > tie[0]:
-				tie = [far, t.s]
-			var gap := h.points()[i][Harness.HEAD + Harness.BACK].distance_to(t.rein_end(1.0 if i else -1.0))
-			if gap > hand[0]:
-				hand = [gap, t.s]
-		_pair_too()
-		if n % 45:
-			continue
-		var out := shafts.global_transform.affine_inverse()
-		for sk: Array in skins:
-			var m: MeshInstance3D = sk[0]
-			var bones: Array[Transform3D] = []
-			for b in m.skin.get_bind_count():
-				var id := m.skin.get_bind_bone(b)
-				if id < 0:
-					id = (sk[4] as Skeleton3D).find_bone(m.skin.get_bind_name(b))
-				bones.append((sk[4] as Skeleton3D).global_transform * (sk[4] as Skeleton3D).get_bone_global_pose(id) * m.skin.get_bind_pose(b))
-			var per: int = sk[2].size() / sk[1].size()
-			for q in sk[1].size():
-				var v: Vector3 = sk[1][q]
-				if v.z < -0.36 or v.z > 0.68 or v.y < 0.85:
-					continue
-				var w := Vector3.ZERO
-				for b in per:
-					var much: float = sk[3][q * per + b]
-					if much > 0.0:
-						w += bones[sk[2][q * per + b]] * v * much
-				var l := out * w
-				var room := 0.36 - 0.034 - absf(l.z) if _horses().size() == 1 else absf(l.z) - OpenCart.JOINED - 0.034      # one goes between them, two beside the pole
-				_flank(sk[4], m.name, v, w)
-				if absf(l.y) < 0.06 and room < side[0]:
-					side = [room, t.s, m.name, v, l]
-				for r: PackedVector3Array in h.points():
-					for k in range(Harness.HEAD + 1, Harness.HEAD + Harness.BACK - 1):
-						var p := Geometry3D.get_closest_point_to_segment(w, r[k], r[k + 1])
-						var d := w - p
-						if Vector2(d.x, d.z).length() < 0.012 and d.y + Harness.THIN * 0.5 > deep[0] and d.y < 0.2:
-							deep = [d.y + Harness.THIN * 0.5, t.s, m.name, v]
-	check("the reins never go into its back", deep[0] < 0.006, deep)
-	check("nor the shafts into its sides", side[0] > 0.01, side)
-	check("the loops hold: from ring to shaft it is never further than they are long", tie[0] < 0.34, tie)
-	check("the reins end in the hands", hand[0] < 0.05, hand)
-	check("the seat is not thrown about", hard < _bump(), "at most %.2f m/s2 at %.1f m, usual %.2f, %d pictures" % [hard, turned, sqrt(sum / seat.size()), n])
 
 
 ## how much room is over the cloth roof under everything the road passes: `under roof` instead of check

@@ -469,6 +469,7 @@ func _process(dt: float) -> void:
 var _was_up := false
 var _step := -1                              # how far the fire was when we last looked
 var _idle := 0.0                             # and how long nothing has gone on since
+var _camped := false                         # the pot has hung over the fire once: they know how it goes
 
 
 ## A cold camp: one begins with the stones and the empty fireplace before one's eyes, not with the food
@@ -485,10 +486,13 @@ func _hint(dt: float) -> void:
 	if step != _step:
 		_idle = 0.0
 		_step = step
+	_camped = _camped or step == 9
 	var was := _idle
 	_idle += dt
 	var late := 3.0 if step == 0 else 7.0
 	if was >= late or _idle < late or not kitchen.my_cook() or kitchen.my_cook().hands.any(func(h: Hand) -> bool: return h.held is FireLoad) or fire.striker:
+		return
+	if step == 4 and (_camped or fire.packed or kitchen_cart and kitchen_cart.stage == KitchenComes.DONE):      # they take it down themselves, to travel on
 		return
 	if step < 9:
 		kitchen.say(["The camp is cold. Bring the stones to the ring.", "Now the wood and the dry leaves.", "Now the wood and the dry leaves.", "Now it only needs a spark.", "The poles are still on the ground."][step])

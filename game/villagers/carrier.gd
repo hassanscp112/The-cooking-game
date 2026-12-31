@@ -3,10 +3,15 @@ extends Neighbour
 ## Brings water from the brook to the houses, one bucket at a time. The other bucket, the one with the hole, it wears. Half of the water gets lost
 ## on the way anyhow, and it wonders every time where it went.
 
-const ON_THE_SPOT := 24.0                  # of that at the water and before the door
+## how long everything takes, in seconds, measured: whoever comes later finds it where the others see it
+const DIPS := 4.4                          # on its knees at the water
+const TURNS := 1.4                         # lost while it turns round to go
+const PUFFS := 4.4                         # sets it down, shakes its hand, lifts it again
+const ROLLS_ON := 0.87                     # metres it still goes when it wants to stop
+const POURS := 7.3                         # before the door
+const SPARE := 11.0                       # and then it looks into the water for a while
 const HEAVY := 0.62                        # so much slower with a full bucket,
-const RESTS := 1.25                        # and so much longer with all the setting down
-const STRIDE := 1.4                        # metres a second at a pace of 1, measured
+const STRIDE := 1.5                        # metres a second at a pace of 1, measured
 const FULL := 0.225                        # so high the water stands in it,
 const EMPTY := 0.03
 const HANDLE_UP := 0.364                   # the handle above the bucket's bottom
@@ -14,6 +19,9 @@ const HANDLE_UP := 0.364                   # the handle above the bucket's botto
 var trips: Array[float] = []               # seconds for the way to each house, back, and all that belongs to it: everybody sees it on the same trip
 var water := Vector3.ZERO                  # the water's surface where it is fetched
 var houses: Array[Transform3D] = []        # before their doors, -Z looks at the door
+var _rests := RandomNumberGenerator.new()
+var _next := 9.0                           # seconds until it sets the bucket down again
+var _still := 0.0                          # somebody came while it stood somewhere: so long it still does
 var _way_there: Curve3D                    # to the house of this round
 var _way_of := -1.0
 var _full := 0.0                           # 0 empty .. 1
@@ -54,8 +62,33 @@ func _secs_empty(far: float) -> float:
 	return far / (_light() * STRIDE)
 
 
-func _secs_full(far: float) -> float:
-	return _secs_empty(far) / HEAVY * RESTS
+## the first rest comes soon. The others by the number of the house: on the way there it always rests at the same places
+func _begins_way(house: int) -> void:
+	_rests.seed = 31 + house
+	_next = 9.0
+
+
+## `secs` after it lifted the full bucket, on a way of so many metres: how far it is, and when it was there (or -1)
+func _came(house: int, secs: float, far: float) -> Vector2:
+	var fast := _light() * HEAVY * STRIDE
+	var d := -TURNS * fast
+	var t := 0.0
+	_begins_way(house)
+	_still = 0.0
+	while far - d - fast * _next > 4.0:
+		if secs < t + _next:
+			_next -= secs - t
+			return Vector2(maxf(0.0, d + fast * (secs - t)), -1.0)
+		t += _next
+		d += fast * _next + ROLLS_ON
+		_next = _rests.randf_range(10.0, 14.0)
+		if secs < t + PUFFS:
+			_still = t + PUFFS - secs
+			return Vector2(d, -1.0)
+		t += PUFFS
+	var there := t + (far - d) / fast + 0.6
+	_next = INF
+	return Vector2(far, there) if secs >= there else Vector2(clampf(d + fast * (secs - t), 0.0, far), -1.0)
 
 
 ## which bucket of water this is, and how many seconds ago it began
@@ -67,7 +100,7 @@ func now() -> Vector2:
 			for p: Vector3 in Lanes.way(home, h.origin):
 				far += at.distance_to(p)
 				at = p
-			trips.append(ON_THE_SPOT + (_secs_empty(far) + _secs_full(far)) * 1.08)
+			trips.append(DIPS + _came(trips.size(), INF, far).y + POURS + _secs_empty(far) + SPARE)
 	var all := 0.0
 	for t in trips:
 		all += t
@@ -83,6 +116,11 @@ func now() -> Vector2:
 	return Vector2((n + 1.0) * trips.size(), 0.0)
 
 
+## in the evening: it would not be back before everybody is asleep, so this one it leaves alone
+func _too_late(r: Vector2) -> bool:
+	return Day.hour + (trips[posmod(int(r.x), trips.size())] - r.y) * Day.pace_at(Day.hour) > in_at + 0.5
+
+
 ## the clock says how far it is on its way
 func _is_there_already() -> void:
 	var r := now()
@@ -93,13 +131,20 @@ func _is_there_already() -> void:
 		for p: Vector3 in Lanes.way(home, _house().origin):
 			_way_there.add_point(p)
 	var l := _way_there.get_baked_length()
-	var t := r.y
-	var there := _secs_full(l)
-	var share := clampf((t - 12.0) / there, 0.0, 1.0)
-	_full = 1.0 - 0.7 * share if t > 12.0 else 0.0
-	if t > there + 19.0:
-		share = clampf(1.0 - (t - there - 19.0) / _secs_empty(l), 0.0, 1.0)
-		_full = 0.0
+	var house := posmod(int(r.x), houses.size())
+	var t := r.y - DIPS
+	var share := 0.0
+	_full = 0.0
+	_still = 0.0
+	if t > 0.0 and not _too_late(r):
+		var came := _came(house, t, l)
+		share = came.x / l
+		_full = 1.0 - 0.7 * share
+		if came.y >= 0.0:                                                    # it was there: the bucket is empty, or as good as
+			var back := t - _came(house, INF, l).y - POURS
+			_full = 0.0
+			_still = maxf(0.0, -back)
+			share = clampf(1.0 - back / _secs_empty(l), 0.0, 1.0)
 	var p := _way_there.sample_baked(l * share)
 	var q := _way_there.sample_baked(minf(l, l * share + 0.3))
 	stand_at(p, Body.yaw_to(q - p) if q.distance_to(p) > 0.01 and share > 0.0 else home_yaw)
@@ -177,7 +222,10 @@ func _day(run: int) -> void:
 	var to := _house()
 	if things.bucket.on != RIGHT:
 		if not await _lifts(run): return
-	if _full <= 0.12 and r.y > trips[posmod(int(r.x), trips.size())] * 0.35:   # this one is over: back, and wait for the next
+	if _still > 0.0:
+		if not await rest(_still * TEMPO, run): return
+		_still = 0.0
+	if _full <= 0.12 and (r.y > trips[posmod(int(r.x), trips.size())] * 0.35 or _too_late(r)):   # this one is over: back, and wait for the next
 		_loaded(false)
 		pace = _light()
 		if not await _goes_to(home, home_yaw, run): return
@@ -186,16 +234,16 @@ func _day(run: int) -> void:
 	if _full <= 0.12:
 		if not await _goes_to(home, home_yaw, run): return
 		if not await _dips(run): return
+		_begins_way(posmod(int(r.x), trips.size()))
 	_loaded(true)
 	pace = _light() * HEAVY
 	walk(way_to(to.origin), Body.yaw_to(-to.basis.z))
-	var next := 9.0
 	while walking():
 		await get_tree().process_frame
 		if not is_inside_tree() or run != _run: return
-		next -= get_process_delta_time()
-		if next <= 0.0 and left_to_go() > 4.0:
-			next = _luck.randf_range(10.0, 14.0)
+		_next -= get_process_delta_time()
+		if _next <= 0.0 and left_to_go() > 4.0:
+			_next = _rests.randf_range(10.0, 14.0)
 			var rest_of_way := way_to(to.origin)
 			stop()
 			if not await _arrived(run): return
@@ -220,6 +268,8 @@ func _goes_to(p: Vector3, facing: float, run: int) -> bool:
 func _waits_for_next(round_: float, run: int) -> bool:
 	see(null)
 	while now().x == round_ and _is_day():
+		if trips[posmod(int(round_), trips.size())] - now().y < 5.5:          # no time for that any more: the next bucket begins when it begins for everybody
+			return await _until(func() -> bool: return now().x != round_ or not _is_day(), run)
 		match _luck.randi() % 3:
 			0:                                                           # somebody in there wears a bucket, too
 				see(water)
