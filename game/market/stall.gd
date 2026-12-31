@@ -563,11 +563,19 @@ func _sell() -> void:
 			kitchen.vanish(it, true)
 
 
+var _outside := {}                                          # id -> for how many looks it has been out there
+
+
 func _nobody_steals() -> void:
+	var was := _outside
+	_outside = {}
 	for it: Item in kitchen.items.duplicate():
 		var p := Vector2(it.global_position.x, it.global_position.z)
 		var far := p.distance_to(centre) - wide
 		if far < OUT or far > LOST:
+			continue
+		_outside[it.id] = was.get(it.id, 0) + 1
+		if _outside[it.id] < 4:                                # where a friend is one sees a moment late: they reach for the shelf already, and here they are still in the street
 			continue
 		if it is Trug:
 			var kinds := []

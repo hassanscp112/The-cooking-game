@@ -89,8 +89,11 @@ func full() -> Array:
 
 func _by_hand() -> void:
 	await lay()
+	var rest := thing("knife").global_transform
 	var s := await chop()
 	k.release(f.hand())
+	thing("knife").global_transform = rest                      # else it falls onto the slices now and then, and the click takes the knife
+	thing("knife").linear_velocity = Vector3.ZERO
 	await wait(0.6)
 	var pile: Array = s.filter(func(o: Item) -> bool: return heap.loose(o))
 	await click(pile[pile.size() / 2].global_position)

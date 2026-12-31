@@ -269,7 +269,7 @@ func tell(what: String, a: Array) -> void:
 
 @rpc("any_peer", "reliable", "call_remote", 4)
 func _hear(what: String, a: Array) -> void:
-	if a.is_empty() or not a[0] is int:
+	if a.is_empty() or not a[0] is int or not kitchen.knows():
 		return
 	var who := multiplayer.get_remote_sender_id()
 	var it := kitchen.thing(a[0])

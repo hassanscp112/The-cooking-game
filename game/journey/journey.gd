@@ -471,8 +471,16 @@ var _step := -1                              # how far the fire was when we last
 var _idle := 0.0                             # and how long nothing has gone on since
 
 
+## A cold camp: one begins with the stones and the empty fireplace before one's eyes, not with the food
+func first_look() -> void:
+	if on and not fire.up and kitchen.flat:
+		kitchen.flat.look_to(fire.global_position + Vector3.UP * 0.7)
+
+
 ## The first fire: only somebody who stands there and doesn't know gets a line. The little picture of the motion says the rest
 func _hint(dt: float) -> void:
+	if not kitchen.looks:                                   # the cover is still there, or one only comes up from the menu
+		return
 	var step := 9 if fire.burns and fire.up else 4 if fire.burns else 3 if fire.complete() else 2 if fire.missing("leaf") == 0 and fire.missing("stone") == 0 else 1 if fire.missing("stone") == 0 else 0
 	if step != _step:
 		_idle = 0.0
@@ -482,9 +490,8 @@ func _hint(dt: float) -> void:
 	var late := 3.0 if step == 0 else 7.0
 	if was >= late or _idle < late or not kitchen.my_cook() or kitchen.my_cook().hands.any(func(h: Hand) -> bool: return h.held is FireLoad) or fire.striker:
 		return
-	var main := kitchen.get_parent()
-	if step < 9 and "hud" in main:
-		main.hud.toast(["The camp is cold. Bring the stones to the ring.", "Now the wood and the dry leaves.", "Now the wood and the dry leaves.", "Now it only needs a spark.", "The poles are still on the ground."][step], 6.0)
+	if step < 9:
+		kitchen.say(["The camp is cold. Bring the stones to the ring.", "Now the wood and the dry leaves.", "Now the wood and the dry leaves.", "Now it only needs a spark.", "The poles are still on the ground."][step])
 
 
 ## what is still to be done until the camp stands, and until the new kitchen is open: the row at the top, see ui/steps.gd.
@@ -801,8 +808,8 @@ func _load(dt: float) -> void:
 	var on_it := pantry().stood.size()
 	cart.sag(float(on_it + stuff()) / all_room())
 	var too_many := on_it > room()
-	if too_many and not _said_full and "hud" in kitchen.get_parent():
-		kitchen.get_parent().hud.toast("The cart is full. What doesn't fit waits beside it.", 6.0)
+	if too_many and not _said_full:
+		kitchen.say("The cart is full. What doesn't fit waits beside it.")
 	_said_full = too_many
 
 
@@ -1013,8 +1020,8 @@ func _do_put(_who: int, id: int, slot: int, from: float) -> void:
 		pulled = 0.0
 	_raise()
 	_roof.lands(slot)
-	if slot == JourneyRoof.SHELF and ground and "hud" in kitchen.get_parent():
-		kitchen.get_parent().hud.toast("There is room on the shelf now. Press and hold a crate to lift it up there.", 6.0)
+	if slot == JourneyRoof.SHELF and ground:
+		kitchen.say("There is room on the shelf now. Press and hold a crate to lift it up there.")
 	_look_in = 0.0
 	_ready_yet()
 

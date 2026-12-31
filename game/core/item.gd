@@ -310,6 +310,8 @@ func _physics_process(dt: float) -> void:
 	var fast := collision_mask != 0 and (mass < 0.1 or linear_velocity.length_squared() > 6.0)
 	if fast != continuous_cd:
 		continuous_cd = fast
+	if fast and linear_velocity.length_squared() > 6.0:
+		_not_through()
 	quiet = quiet + dt if linear_velocity.length_squared() < 0.0004 and angular_velocity.length_squared() < 0.01 else 0.0
 	if global_position.distance_squared_to(home.origin) > 0.09 and near_ground(global_position):      # on the ground: anybody can pick it up again. Forgotten there, it comes back
 		_lost += dt
@@ -321,6 +323,17 @@ func _physics_process(dt: float) -> void:
 				kitchen.go_home(self)
 	else:
 		_lost = 0.0
+
+
+## thrown so hard that it got through the skin of the ground after all: it lies on it, where it went in
+func _not_through() -> void:
+	var p := Vector2(global_position.x, global_position.z)
+	var ground := Clearing.bed(p)
+	if global_position.y > ground - 0.12:
+		return
+	global_position.y = ground + 0.08
+	linear_velocity = Vector3(linear_velocity.x * 0.3, 0.4, linear_velocity.z * 0.3)
+	reset_physics_interpolation()
 
 
 var laid := false                # somebody put it down here, it didn't fall

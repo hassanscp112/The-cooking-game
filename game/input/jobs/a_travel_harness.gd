@@ -13,7 +13,13 @@ var _far := 0.0
 
 
 func word() -> String:
-	return "Harness the horse"
+	return "Harness the horse" if _comes() else "Call the horse"
+
+
+## it is there, or on its way. When you have come home with everything still on the cart it went to its place, and has to be called for the next trip
+func _comes() -> bool:
+	var t_ := _travel()
+	return t_ == null or t_.wanted or t_.harnessed()
 
 
 func knocks() -> int:
@@ -32,7 +38,7 @@ func part() -> float:
 
 
 func why_not() -> String:
-	return "" if _travel() == null or _travel().ready_for_it() else "The horse is still coming"
+	return "" if _travel() == null or _travel().ready_for_it() or not _comes() else "The horse is still coming"
 
 
 func means(hit: Dictionary) -> bool:
@@ -63,6 +69,10 @@ func _step(to: int) -> void:
 
 func starts() -> void:
 	var t_ := _travel()
+	if not _comes():
+		t_.act("means", [true])
+		Sfx.play("snort", t_.horse.global_position + Vector3.UP * 1.4, 0.7)
+		return
 	_far = t_.shaft
 	_step(COIL if t_.hitched else LIFT)
 
