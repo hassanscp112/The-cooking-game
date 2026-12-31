@@ -32,7 +32,7 @@ FAIR = .012                                                    # of its own leng
 THICK, MOST = .035, .0025                                      # and of its own thickness, but never more than 2.5 mm: a chair's leg is long, 1.2 % of that would leave it four sides
 
 
-def things(v, t):
+def pieces(v, t):
     """which thing each triangle belongs to. Things hang together where their corners lie in the same place"""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
@@ -45,7 +45,7 @@ def things(v, t):
 
 def lengths(v, t, of=None):
     """how long the thing is that each triangle belongs to"""
-    of = things(v, t) if of is None else of
+    of = pieces(v, t) if of is None else of
     lo, hi = np.full((of.max() + 1, 3), 1e9), np.full((of.max() + 1, 3), -1e9)
     for k in range(3):
         np.minimum.at(lo, of, v[t[:, k]]), np.maximum.at(hi, of, v[t[:, k]])
@@ -54,7 +54,7 @@ def lengths(v, t, of=None):
 
 def thickness(v, t, of=None):
     """how thick the thing is that each triangle belongs to, from its volume and its skin: a leg of 4 cm has 4 cm however long it is. What is no closed body (a wall, a leaf): 9"""
-    of = things(v, t) if of is None else of
+    of = pieces(v, t) if of is None else of
     p = np.asarray(v, float)[t]
     lo = np.full((of.max() + 1, 3), 1e9)
     np.minimum.at(lo, of, p.min(1))
@@ -72,7 +72,7 @@ def fairly(v, u, c, t, off, fair=FAIR, least=.0007, most=9.):
     t = np.asarray(t).reshape(-1, 3)
     if not len(t):
         return t
-    of, k = things(v, t), fair / FAIR
+    of, k = pieces(v, t), fair / FAIR
     d = thickness(v, t, of)
     may = np.minimum(lengths(v, t, of) * fair, np.where(d < 9, np.minimum(d * THICK * k, MOST * k), 9.))
     may = np.clip(may, least, min(off, most))
