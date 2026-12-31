@@ -35,13 +35,14 @@ func _ask(what: String, args: Array) -> void:
 
 @rpc("authority", "reliable")
 func _hear(what: String, args: Array, who: int) -> void:
-	if has_method("_do_" + what) and who != kitchen.me():
+	if has_method("_do_" + what) and who != kitchen.me() and kitchen.knows():
 		callv("_do_" + what, [who] + args)
 
 
 @rpc("authority", "reliable")
 func _again(w: Variant) -> void:
-	call("unpack", w)
+	if kitchen.knows():
+		call("unpack", w)
 
 
 ## sounds of its own: a folder with SOURCES.md, played by their names like all others

@@ -38,6 +38,12 @@ func me() -> int:
 	return my_id
 
 
+## False for a friend who is only just coming in. They hear already what the others do, and there is nothing here yet that could change: how everything is
+## follows in one piece, see `become`
+func knows() -> bool:
+	return cooks.has(multiplayer.get_unique_id())
+
+
 func host() -> bool:
 	return my_id == 1
 
