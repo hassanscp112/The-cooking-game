@@ -103,7 +103,7 @@ func film(more: Array) -> void:
 	var from_ := {                                             # each part can be filmed by itself, several at once: where it begins, and what one looks at there
 		way = [gate - out * 7.0, gate], butcher = [_road(v, 56.0, 60.0)[0], _road(v, 64.0, 68.0)[0]], grocery = [_house("butcher", Vector2(-2.95, 7.9)), _road(v, 66.0, 78.0)[1]],
 		oven = [_house("grocery", Vector2(-2.7, 6.6)), Vector2(106.4, 34.6)], gear = [_road(v, 98.0, 102.0)[0], _road(v, 108.0, 112.0)[0]], end = [_house("gear", Vector2(-0.6, 9.0)), _road(v, 144.0, 160.0)[1]],
-		hill = [_path(v, 0)[0], _path(v, 0)[1]], lane = [Vector2(145.4, 66.0), Vector2(144.0, 71.0)]}
+		hill = [_path(v, 0)[0], _path(v, 0)[1]], lane = [Vector2(145.4, 66.0), Vector2(144.0, 71.0)], night = [_road(v, 68.0, 72.0)[0], _road(v, 76.0, 80.0)[0]]}
 	await put(from_[more[1]][0].x, from_[more[1]][0].y, from_[more[1]][1], -0.03)
 	await frames(60)
 	roll(true)
@@ -169,9 +169,15 @@ func _hill(v: Dictionary) -> void:
 	await _look(Vector2(104, 48), 2.4, -0.07)
 	var from_: float = Day.hour
 	for i in 330:                                              # the evening goes by: lamps, windows, and the shops shut
-		hour(lerpf(from_, 22.2, smoothstep(0.0, 1.0, i / 330.0)))
+		hour(lerpf(from_, 20.6, smoothstep(0.0, 1.0, i / 330.0)))
 		await get_tree().process_frame
 	await _look(Vector2(104, 48), 1.6, -0.07)
+
+
+## by night down the street to the oven, whose fire never goes out
+func _night(v: Dictionary) -> void:
+	await walk(_road(v, 70.0, 84.0) + [Vector2(101.6, 44.6), Vector2(104.4, 38.6), Vector2(105.6, 35.4)], false, 0.0)
+	await _look(Vector2(106.8, 31.6), 3.6, -0.04)
 
 
 func _path(v: Dictionary, from_: int) -> Array:
