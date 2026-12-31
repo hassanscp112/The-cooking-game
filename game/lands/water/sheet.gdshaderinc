@@ -16,6 +16,65 @@ uniform float glitter = 1.0;
 uniform float glimmer = 0.0;                                  // sea fire: at night foam lights up by itself, as real water full of tiny living things does
 uniform float raining = 0.0;                                  // 0 to 1: rings, and a sea beaten flat and dull
 
+uniform float weed = 0.0;                                     // rafts of drifting weed: 0 none, 1 many
+uniform vec4 dry[12];                                         // hulls: there is no water inside them. Three rows each: from the land's places to the hull's own, where it goes from -1 to 1 along and across, and from 0 (keel) to 1 (rim)
+uniform int hulls = 0;
+uniform vec4 wake[32];                                        // where something has gone through the water: x, z (of the still water), when, how fast. The newest last. Speed 0: a new line begins
+uniform int waked = 0;
+uniform vec4 wake_in = vec4(0.0);                             // they all lie in here: x, z, x, z
+
+bool inside(vec3 at) {
+	for (int i = 0; i < hulls; i++) {
+		vec3 q = vec3(dot(dry[i * 3].xyz, at) + dry[i * 3].w, dot(dry[i * 3 + 1].xyz, at) + dry[i * 3 + 1].w, dot(dry[i * 3 + 2].xyz, at) + dry[i * 3 + 2].w);
+		float x = abs(q.x);
+		if (x < 0.985 && q.y > 0.0) {                                // a boat's shape: sharp at both ends, and its keel and its rim rise there
+			float keel = 3.55 * pow(max(x - 0.55, 0.0), 1.7);
+			float f = clamp((q.y - keel) / (1.0 + 0.80 * pow(x, 2.6) - keel), 0.0, 1.0);
+			if (f > 0.0 && abs(q.z) < 0.965 * pow(1.0 - pow(x, 2.5), 0.82) * pow(sin(pow(f, 0.74) * 1.5708), 0.72)) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+/// foam where a boat has gone: x: a churned band behind it that lies long, y: the two waves that run off to the sides
+vec2 waking(vec2 p) {
+	vec2 o = vec2(0.0);
+	if (waked < 2 || p.x < wake_in.x || p.y < wake_in.y || p.x > wake_in.z || p.y > wake_in.w) {
+		return o;
+	}
+	for (int i = 1; i < waked; i++) {
+		vec4 a = wake[i - 1];
+		vec4 b = wake[i];
+		if (b.w <= 0.0) {
+			continue;
+		}
+		vec2 d = b.xy - a.xy;
+		float f = clamp(dot(p - a.xy, d) / max(dot(d, d), 1e-4), 0.0, 1.0);
+		float off = distance(p, a.xy + d * f);
+		float age = clock - mix(a.z, b.z, f);
+		float fast = b.w;
+		float hard = smoothstep(0.5, 4.0, fast);
+		o.x = max(o.x, smoothstep(0.75 + 0.16 * age, 0.10, off) * exp(-age * 0.16) * hard);
+		float arm = 0.55 + age * min(fast, 5.0) * 0.30;
+		o.y = max(o.y, exp(-pow((off - arm) / (0.16 + 0.05 * age), 2.0)) * exp(-age * 0.42) * hard);
+	}
+	return o;
+}
+
+/// rafts of weed that has torn loose somewhere and drifts along the wind in rows
+float weed_at(vec2 p, float dot_) {
+	vec2 q = vec2(dot(p, wind_to), dot(p, vec2(-wind_to.y, wind_to.x)));
+	float where = textureLod(drifting, q * vec2(0.0016, 0.0063) + 0.4, 0.0).r;
+	float on = smoothstep(0.70, 0.86, where) * weed * smoothstep(0.36, 0.60, textureLod(drifting, q * 0.031, 0.0).r);
+	if (on <= 0.0) {
+		return 0.0;
+	}
+	float n = textureLod(foam_map, q * vec2(0.11, 0.16), max(log2(dot_ * 0.16 * 256.0), 0.0)).r * 0.6 + textureLod(foam_map, q * 0.47, max(log2(dot_ * 0.47 * 256.0), 0.0)).r * 0.4;
+	return step(1.0 - on * 0.62, n) * smoothstep(2.5, 0.6, dot_);
+}
+
 vec3 sky_in(vec3 way) {
 	float to_sun = max(dot(way, sun_to), 0.0);
 	vec3 c = mix(air + air_glow * pow(to_sun, 4.0), top, pow(clamp(way.y / 0.8, 0.0, 1.0), 0.55));
@@ -106,6 +165,10 @@ vec4 open_water(vec2 p, vec3 at, vec3 eye) {
 	float c = fresh * 0.42 + old * 0.46;
 	c = mix(gale * 0.12, c, seen);
 	c = max(c, gale * smoothstep(0.66 - 0.16 * gale, 1.0, rows) * 0.50);
+	vec2 gone = waking(p);
+	fresh = max(fresh, gone.x * 0.9);
+	old = max(old, gone.x);
+	c = max(c, max(gone.x * 0.62, gone.y * 0.55));
 	c = clamp(c * froth, 0.0, 0.86) * (1.0 - 0.45 * raining);
 
 	// ------------------------------------------------ into it
@@ -144,6 +207,19 @@ vec4 open_water(vec2 p, vec3 at, vec3 eye) {
 		col += sun_light * free * (step(1.0 - share * share * mix(0.34, 0.16, smoothstep(0.4, 1.6, dot_)), lucky) * mix(0.45, 0.95, strong) + share * mix(0.05, 0.24, strong));
 	}
 
+	// ------------------------------------------------ a lamp or a fire near the water: a broken trail of its light towards the eye
+	if (fire_light.r > 0.0) {
+		vec3 to = fire_at - at;
+		float near = length(to);
+		if (near < 45.0) {
+			vec3 mid = normalize(to / near - look);
+			vec2 miss = mid.xz / max(mid.y, 0.05) - face.xz / max(face.y, 0.2);
+			float w = rough + 0.05;
+			col += fire_light * exp(-dot(miss, miss) / (2.0 * w * w)) * (0.25 + 1.3 * pow(1.0 - max(dot(mid, -look), 0.0), 3.0)) * smoothstep(45.0, 8.0, near) * 1.6;
+			col += from_fire(at, face) * vec3(0.020, 0.060, 0.050);
+		}
+	}
+
 	// ------------------------------------------------ and the foam on top
 	float on = 0.0;
 	if (c > 0.01) {
@@ -164,8 +240,13 @@ vec4 open_water(vec2 p, vec3 at, vec3 eye) {
 		on = smoothstep(1.0 - c - soft * 0.5, 1.0 - c + soft * 0.5, mix(n, 0.5, blur * 0.65)) * mix(1.0, c + 0.15, blur);
 		on = floor(clamp(on, 0.0, 1.0) * 5.0 + 0.5) / 5.0;
 		vec3 up_ = normalize(face + vec3(0.0, 0.5, 0.0));
-		vec3 white = foam_tint * (from_sky(up_) + from_sun(up_, free) * 0.9) * mix(0.74, 1.05, a) * mix(1.0, 0.78 + 0.40 * fine, close) * mix(0.80, 1.0, smoothstep(0.2, 0.8, c));
+		vec3 white = foam_tint * (from_sky(up_) + from_sun(up_, free) * 0.9 + from_fire(at, up_)) * mix(0.74, 1.05, a) * mix(1.0, 0.78 + 0.40 * fine, close) * mix(0.80, 1.0, smoothstep(0.2, 0.8, c));
 		col = mix(col, white, on * 0.93);
+	}
+	float raft = weed > 0.0 ? weed_at(p, dot_) : 0.0;
+	if (raft > 0.0) {
+		float leaf = textureLod(foam_map, p * 1.7, 0.0).r;
+		col = mix(vec3(0.050, 0.052, 0.026), vec3(0.115, 0.100, 0.042), step(0.5, leaf)) * (from_sky(face) + from_sun(face, free));
 	}
 	col += vec3(0.05, 0.42, 0.55) * glimmer * (on * fresh * 1.3 + fresh * 0.25);
 	return vec4(col, on);

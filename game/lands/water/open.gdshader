@@ -23,6 +23,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (inside(at)) {
+		discard;
+	}
 	vec3 eye = CAMERA_POSITION_WORLD - land_at;
 	ALBEDO = through_air(open_water(still, at, eye).rgb, at, eye);
 }

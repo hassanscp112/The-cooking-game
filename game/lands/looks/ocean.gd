@@ -14,6 +14,12 @@ const LOOK := {
 		open = {shader = "res://lands/water/open.gdshader", cells = 128, finest = 0.4, rings = 8},
 		deck = {shader = "res://lands/cliffs/deck.gdshader"},
 		overcast = {shader = "res://lands/ocean/overcast.gdshader"},
+		boat = {shader = "res://lands/water/afloat.gdshader"},
+		whale = {shader = "res://lands/water/afloat.gdshader"},
+		spume = {shader = "res://lands/water/spume.gdshader"},
+		downpour = {shader = "res://lands/water/downpour.gdshader"},
+		glider = {shader = "res://lands/ocean/glider.gdshader"},
+		breath = {shader = "res://lands/ocean/breath.gdshader"},
 		rain = {shader = "res://lands/cliffs/rain.gdshader"},
 	},
 	hours = [

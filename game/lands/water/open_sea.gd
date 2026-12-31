@@ -11,6 +11,7 @@ var waves := Waves.new()
 var _cells := 128
 var _finest := 0.4
 var _rings := 8
+var hulls: Array[Floater] = []                               # what floats and is hollow: no water stands in it, and it leaves a wake
 var _sheet: Array[MeshInstance3D] = []
 
 
@@ -98,9 +99,35 @@ func _piece(q: int, r: int) -> ArrayMesh:
 
 func _process(dt: float) -> void:
 	waves.step(dt)
+	_hulls()
 	var cam := land.eye()
 	if not cam:
 		return
 	# all of it moves on in steps of two of the coarsest near cells, so its corners stay where they are on the water; further out no wave is shorter than three cells, and one doesn't see them move
 	var snap := _finest * 8.0
 	position = Vector3(roundf(cam.global_position.x / snap) * snap, 0.0, roundf(cam.global_position.z / snap) * snap)
+
+
+func _hulls() -> void:
+	var m := land.mat("open")
+	var dry := PackedVector4Array()
+	var wake := PackedVector4Array()
+	var low := Vector2.INF
+	var top := -Vector2.INF
+	for f in hulls.slice(0, 4):
+		var b: Transform3D = f.hull.affine_inverse() * Transform3D(f.global_basis, f.global_position - land.place).affine_inverse()
+		for r in 3:
+			dry.append(Vector4(b.basis.x[r], b.basis.y[r], b.basis.z[r], b.origin[r]))
+		for i in f.trail.size():
+			var t: Vector4 = f.trail[i]
+			wake.append(Vector4(t.x, t.y, t.z, 0.0 if i == 0 else t.w))
+			low = low.min(Vector2(t.x, t.y))
+			top = top.max(Vector2(t.x, t.y))
+	m.set_shader_parameter("hulls", dry.size() / 3)
+	dry.resize(12)
+	m.set_shader_parameter("dry", dry)
+	var many := mini(wake.size(), 32)
+	wake.resize(32)
+	m.set_shader_parameter("wake", wake)
+	m.set_shader_parameter("waked", many)
+	m.set_shader_parameter("wake_in", Vector4(low.x - 22, low.y - 22, top.x + 22, top.y + 22) if many else Vector4.ZERO)
