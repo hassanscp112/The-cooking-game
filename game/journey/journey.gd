@@ -379,7 +379,25 @@ func on_tail(side: float, off: float, turn := 0.0) -> Transform3D:
 
 ## does anybody come? Not to a cold camp, nor to one where the carts are being moved
 static func warm() -> bool:
-	return not on or is_instance_valid(_fire) and _fire.burns and not _fire.packed and _fire.journey.kitchen_cart.stage not in [KitchenComes.PAID, KitchenComes.FREE, KitchenComes.MOVED, KitchenComes.IN] and (_fire.journey.kitchen_cart.high >= 1.0 or _fire.journey.kitchen_cart.high <= 0.0 and _fire.journey.kitchen_cart.stage != KitchenComes.DONE)
+	return not on or is_instance_valid(_fire) and _fire.burns and (not _fire.packed or _travel().poles.where == "stand") and not _moves() and not _travel().begins_to() and (_fire.journey.kitchen_cart.high >= 1.0 or _fire.journey.kitchen_cart.high <= 0.0 and _fire.journey.kitchen_cart.stage != KitchenComes.DONE)
+
+
+static func _moves() -> bool:
+	return _fire.journey.kitchen_cart.stage in [KitchenComes.PAID, KitchenComes.FREE, KitchenComes.MOVED, KitchenComes.IN]
+
+
+static func _travel() -> Travel:
+	return _fire.journey.kitchen.get_node("Travel")
+
+
+## The camp breaks up, or its carts change places: who still waits for food goes on, or they would sit there for ever and the carts could never go. See evening/evening.gd
+static func breaks_up() -> bool:
+	return on and is_instance_valid(_fire) and _fire.burns and (_moves() or _travel().breaks_up())
+
+
+## and the counter goes away with all that lies on it
+static func takes_counter() -> bool:
+	return breaks_up() and (_moves() or _travel().takes_counter())
 
 
 ## as long as there is no pot over the fire its ladle lies on the cart

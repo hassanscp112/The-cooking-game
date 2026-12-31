@@ -691,7 +691,7 @@ func roof_goes() -> int:
 func roof_waits() -> String:
 	if t.hitched or tied:
 		return "Unharness the horse%s first" % ("s" if two() else "")
-	return "Somebody is still eating" if roof_goes() < 0 and cart().high >= 1.0 and not t.nobody_eats() else ""
+	return t.who_is_left() if roof_goes() < 0 and cart().high >= 1.0 else ""
 
 
 func _may_sink(_who: int, much: float) -> bool:

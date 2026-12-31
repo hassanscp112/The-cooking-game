@@ -312,7 +312,7 @@ func _room(shape: Dictionary, p: Vector3) -> float:
 
 
 ## Drives both carts over the bridge, round the bread oven and back, and measures on the real shapes how near they come to each other and to everything that
-## stands beside the way:   -- far journey      (PART=n only that part of it)
+## stands beside the way:   -- far journey      (PART=n only until that part of it, SKIP=2 begins at the oven)
 func far() -> void:
 	var o: Array = VillageLand.info().oven_at.at
 	var oven := Vector2(o[0], o[2])
@@ -321,12 +321,14 @@ func far() -> void:
 	back.reverse()
 	var ring := []
 	for a in range(60, 60 - 361, -30):
-		ring.append(oven + Vector2.from_angle(deg_to_rad(a)) * 7.6)
+		ring.append(oven + Vector2.from_angle(deg_to_rad(a)) * 5.7)      # between the oven and the trough
 	var parts := [["to the bridge and over it", there.slice(2).filter(func(p: Vector2) -> bool: return p.x < 84.0), false],
 		["up the street", there.filter(func(p: Vector2) -> bool: return p.x >= 84.0 and p.x < oven.x - 9.0), false],
 		["round the oven", ring, true],
 		["back down the street", back.filter(func(p: Vector2) -> bool: return p.x < 111.0 and p.x > 72.0), false],
 		["over the bridge again", back.filter(func(p: Vector2) -> bool: return p.x <= 72.0 and p.x > 40.0), false]]
+	if OS.has_environment("SKIP"):                            # begins right before that part
+		there = lane(82.0, 150.0) if OS.get_environment("SKIP") == "2" else back.filter(func(p: Vector2) -> bool: return p.x < 116.0) if OS.get_environment("SKIP") == "3" else there
 	await at_place(there[0], there[1] - there[0])
 	await secs(0.5)
 	_shapes()
@@ -334,6 +336,8 @@ func far() -> void:
 		var part: Array = parts[i]
 		if OS.has_environment("PART") and i > int(OS.get_environment("PART")):
 			break
+		if OS.has_environment("SKIP") and i < int(OS.get_environment("SKIP")):
+			continue
 		_stands_beside(part[1])
 		_least = {}
 		_last = -9.0
@@ -341,7 +345,7 @@ func far() -> void:
 		jolt = 0.0
 		var from := t.s
 		_measures = true
-		var secs_ := await follow(part[1], OS.has_environment("FAST"), 4.5 if part[2] else 3.0, 90.0, part[2])
+		var secs_ := await follow(part[1], OS.has_environment("FAST"), 3.0, 90.0, part[2])
 		_measures = false
 		print("%s: %.0f m in %.0f s, tightest %.2f, jolt %.1f" % [part[0], t.s - from, secs_, tight_, jolt])
 		check(part[0], secs_ > 0.0, what())

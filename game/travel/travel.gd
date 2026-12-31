@@ -529,6 +529,8 @@ func _horse_home() -> void:
 func _mind_horse(dt: float) -> void:
 	var on_it := int(poles.where == "cart") + int(pot.where == "cart")
 	_begun = maxf(0.0, _begun - dt)
+	if packing and _begun <= 0.0 and poles.where == "stand" and pot.where == "chain" and not breaks_up():      # they only had a look at it: it is a camp as before
+		packing = false
 	var needs := way != null and (may_pack() or not home()) and not rolls.on and (on_it > 0 and packing or _begun > 0.0 or hitched or train.tied or not home())      # you begin to pack, and it sees that you are leaving: it is there when you are done
 	wanted = needs
 	if wanted and not harnessed() and _calls != 1:
@@ -707,10 +709,31 @@ func _feet_down() -> void:
 	pot._free.speed += Vector2(0.5, 0.2)
 
 
-## nobody is here for soup, and nobody is coming to the cart
+## The tripod is folded, or the carts are away: whoever still waits for food goes on along the road, see Guests.goes_on(). With only the pot on the cart one may still
+## change one's mind: a single click does that
+func breaks_up() -> bool:
+	return cart != null and way != null and _ever and (not home() or hitched or train.two() or packing and poles.where != "stand")
+
+
+## and as soon as somebody holds the button for it nobody new sets off
+func begins_to() -> bool:
+	return _begun > 0.0 or breaks_up()
+
+
+## nobody needs the counter any more: they are gone, or on their way
 func nobody_eats() -> bool:
-	var g := kitchen.get_node_or_null("Guests")
-	return g == null or g.who.is_empty()
+	return who_is_left() == ""
+
+
+## who still does, in a few words
+func who_is_left() -> String:
+	var g := kitchen.get_node_or_null("Guests") as Guests
+	return "" if g == null or g.nobody_left() else "Somebody is still bringing something" if g.who.values().any(func(o: Traveler) -> bool: return o.gift != "") else "Somebody is still eating"
+
+
+## the counter with its slips and bowls goes along now, or doesn't it: the kitchen may stay at home
+func takes_counter() -> bool:
+	return not train.there() or train.two()
 
 
 ## while the cart is away nobody runs into the counter that was there
@@ -736,7 +759,7 @@ func ready_to_go() -> bool:
 
 ## why the horse can't go yet, in a few words. "": it can
 func holds_us() -> String:
-	return "Roll the cart to its place first" if rolls.on else "Pack the tripod first" if not loaded() else train.holds_us() if train.two() else "Harness the horse first" if not (hitched and reins and ready_for_it()) else ""
+	return "Roll the cart to its place first" if rolls.on else "Pack the tripod first" if not loaded() else who_is_left() if home() and takes_counter() and not nobody_eats() else train.holds_us() if train.two() else "Harness the horse first" if not (hitched and reins and ready_for_it()) else ""
 
 
 ## what is still to be done until they can go, or until the camp stands at a new place: the row at the top, see ui/steps.gd
