@@ -2,7 +2,7 @@
 brooms, brushes, soap. Made by the washer's house. Cloth has really fallen into its folds (drape.py), it is as thick as cloth and has a hem.
 Every function takes a Bag (hand.py), a place, a turn (degrees of a circle in radians, 0: it looks along +z) and a seed. Colours are names of tiles.py; a
 colour the room's own pile of tiles doesn't have is taken from the nearest one it has. NEVER a white or cream hood, and a hood's tip always flops over.
-Look at them all: python3 look.py OUT_DIR cloth"""
+Look at them all: python3 near.py OUT_DIR cloth"""
 import math
 
 import numpy as np

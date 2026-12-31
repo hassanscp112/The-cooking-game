@@ -1,5 +1,5 @@
 extends Node
-## Single things of the household (tools/shops/household/look.py calls this): from the front at a slant, and from behind or above.
+## Single things of the household (tools/shops/household/near.py calls this): from the front at a slant, and from behind or above.
 ##   res://shops/tests/things.tscn -- THINGS.glb OUT_DIR TILES name:x,y,z,size ...
 
 var see := PixelView.new()

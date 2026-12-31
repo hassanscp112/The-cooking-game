@@ -1,4 +1,4 @@
-"""Every thing of the household alone, as the game draws it, from 40 cm:   python3 look.py OUT_DIR [cloth | lights | ...] [name ...]    WASHER=1: with the washer's own tiles
+"""Every thing of the household alone, as the game draws it, from 40 cm:   python3 near.py OUT_DIR [cloth | lights | ...] [name ...]    WASHER=1: with the washer's own tiles
 A file of the household says what it has in ALL = {name: fn(bag)}; each stands round (0, 0, 0) on the floor."""
 import importlib
 import math

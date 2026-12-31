@@ -32,13 +32,25 @@ TILES |= {
     'lavender': ('ground_moss-and-roots', None, .7, 0, .0, .95, (.98, .80, 1.25)),
     'foam': ('food_flour', None, 1., 0, .2, .80, (.95, 1., .98)),
 }
+# what the household's makers ask for, behind all others, so that the yard's numbers stay
+TILES |= {k: shop.TILES[k] for k in ('flour', 'linen', 'leather', 'green')}
+TILES |= {k: None for k in ('pot', 'pour', 'weave', 'plait', 'buff', 'slip', 'honeyed')}      # painted, see goods.py
 NAMES = list(TILES)
 CLOTH = ('undyed', 'red', 'ochre', 'sage', 'mauve', 'indigo', 'brown', 'pumpkin')
 assert len(NAMES) < 64
 
 
+def _goods(name, kept=[]):
+    import goods
+    if not kept:
+        kept += goods.pages()
+    return kept[('more0', 'more1', 'lentils', 'peas', 'peppercorn', 'turmeric', 'pot', 'pour', 'weave', 'plait', 'buff', 'slip', 'honeyed').index(name)]
+
+
 def tile(src, name):
     """cloth that has been washed a hundred times is not of one colour any more: the big soft spots of a felt scan lie over it"""
+    if TILES[name] is None:
+        return _goods(name)
     c = shop.tile(src, TILES[name])
     if name in CLOTH:
         k = CLOTH.index(name)
