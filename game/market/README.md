@@ -29,7 +29,8 @@ One motion each: press on a thing and it is in your basket, hold at the counter 
 ## Something new to buy
 - A food: one line in `WARES`, and in the shop's room an empty node `ware_<id>` (how the top one lies) and `price_<id>`, at least 0.3 m from the next one. Without a crate in the pantry it is worth nothing.
 - What every cart has from the first morning (`Pantry.MORNING`) can lie in a shop too: `price = 0, start = true`, and the same two nodes. It costs nothing and its slate says it is yours. So nothing on a shelf only looks like food. Hassan about shelves with filler goods, 2026-12-31: "why only one reel ingredints and the others are low effort".
-- More of the same that is only painted, a row of jars or a second heap: `also_<id>_1`, `also_<id>_2` in its middle, at most a step from `ware_<id>`. A press there takes that food.
+- The same food in more places: `ware_<id>_2`, `ware_<id>_3`, anywhere in the shop, with or without a slate `price_<id>_2`. In each of them lies a real one that one takes right there.
+- More of the same that is only painted, a row of jars: `also_<id>_1`, `also_<id>_2` in its middle. A press there takes the real one nearest to it, so at most a step away.
 - A station: `gift = "<id>"` in its line, and `tag_<id>`, `rope_<id>`, `price_<id>` in the room. Travelers stop bringing it by themselves.
 - Another place later on (larger village, town, capital): open its shops with `open_stall`. Give a gift `shop = true` when it moves into one.
 - Never: a price that changes with time, something drawn by lot, something owed.
