@@ -46,7 +46,7 @@ def thin(v, u, c, w, t, off, small, fair=.012):
     return v, u, c, w, t
 
 
-def soften(p, t, l, on, rounds=3):
+def soften(p, t, l, on, rounds=6):
     """clay takes its light from its neighbours too: where something lies on it, the last corner is black and the next one bright, which would show as teeth"""
     i = np.flatnonzero(on)
     q = p[i].reshape(-1, 3)
@@ -58,7 +58,7 @@ def soften(p, t, l, on, rounds=3):
     for _ in range(rounds):
         m = L[at].mean(1)
         m = np.stack([np.bincount(at.reshape(-1), np.repeat(m[:, k], 3), n) for k in range(3)], 1) / many
-        L = np.maximum(L, m * .80)
+        L = np.maximum(L, m * .93)
     l[i] = np.maximum(l[i], L[at])
 
 
