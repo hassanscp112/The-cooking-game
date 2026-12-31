@@ -11,6 +11,7 @@ import numpy as np
 import inside_sleeper as R                                     # first: it teaches the shops' tools to dye
 import light
 import make
+import thin as fewer
 from hand import fine
 from make import COAL, HORN, squeeze
 from sdfkit import Glb
@@ -31,10 +32,38 @@ def corners(p, u, b, t, s, l, part=0):
     return P[first], U[first], c[first], np.stack([np.repeat(tiles, 3)[first].astype(float), e[first] + part], 1), one.reshape(n, 3)
 
 
+def stout(v, t, share=.035, least=.0005, most=.0025):
+    """how many metres each triangle may be off, from how thick its thing is: a leg of 4 cm by 1.4 mm, however long it is, so what is round stays round. What is no closed body: 9"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    _, at = np.unique(np.round(np.asarray(v, float) * 2000).astype(np.int64), axis=0, return_inverse=True)
+    q = at.reshape(-1)[t]
+    n = q.max() + 1
+    e = np.concatenate([q[:, :2], q[:, 1:]])
+    of = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)), directed=False)[1][q[:, 0]]
+    p = np.asarray(v, float)[t]
+    lo = np.full((of.max() + 1, 3), 1e9)
+    np.minimum.at(lo, of, p.min(1))
+    p = p - lo[of][:, None]
+    x = np.cross(p[:, 1], p[:, 2])
+    much = np.abs(np.bincount(of, np.sum(p[:, 0] * x, 1) / 6))
+    skin = np.bincount(of, np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1) / 2)
+    thick = 4 * much / np.maximum(skin, 1e-9)
+    return np.where(thick > .001, np.clip(thick * share, least, most), 9.)[of]
+
+
 def thin(v, u, c, w, t, off, small):
     a = np.concatenate([c, w[:, 1:]], 1)
     keep = np.asarray(make.thinner(v, u * .1, a * .1, t[small], .0025, crumbs=False)).reshape(-1, 3) if small.any() else t[:0]
-    t = make.fairly(v, u * .3, a * [.26, .20, .22, .22, .26], t[~small], off)
+    t = t[~small]
+    may = np.minimum(np.minimum(stout(v, t), fewer.lengths(v, t) * fewer.FAIR), off)
+    step = np.ceil(np.log(may / .0005) / np.log(1.4) - 1e-6)
+    out = []
+    for k in np.unique(step):
+        i = step == k
+        o = float(min(may[i].max(), off))
+        out.append(np.asarray(make.thinner(v, u * .3 * o / off, a * [.26, .20, .22, .22, .26] * o / off, t[i], o)).reshape(-1, 3))
+    t = np.concatenate(out)
     t = make.foods.real(v, np.concatenate([np.asarray(t).reshape(-1, 3), keep]))
     t, v, u, c, w = make.used(t, v, u, c, w)
     return v, u, c, w, t
