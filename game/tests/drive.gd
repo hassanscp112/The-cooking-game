@@ -312,30 +312,43 @@ func eyes() -> void:
 	roll(false)
 
 
-## from beside it, the camera goes along: trot, gallop, and from behind
+## from beside it, the camera goes along: trot and gallop through the village, a gallop over the meadow, and from behind. Two friends ride along
 func side() -> void:
+	var meadow := [Vector2(52, 41), Vector2(55, 38), Vector2(61, 29), Vector2(66, 20), Vector2(71, 13)]
 	if not OS.has_environment("SHORT"):
 		await _beside([4.6, 1.5, 4.4], [2.9, 0.95, 0.0], false)
 		await _beside([4.6, 1.3, 4.4], [2.9, 0.95, 0.0], true)
 		await _beside([-4.8, 2.2, 3.4], [2.0, 0.9, 0.0], true)
-	await _beside([5.2, 0.9, 2.6], [1.0, 1.0, 0.0], true, Vector2(100, 52), Vector2(0.9, 0.5))
+	await _beside([6.2, 1.6, -5.2], [2.2, 0.95, 0.0], true, meadow)
 
 
-func _beside(from: Array, to: Array, fast: bool, start_ := Vector2.ZERO, dir := Vector2.ZERO) -> void:
-	var l := lane(66.0, 160.0)
-	if start_ != Vector2.ZERO:
-		l = [start_, start_ + dir * 5.0, start_ + dir * 40.0]
+func _beside(from: Array, to: Array, fast: bool, over := []) -> void:
+	var l: Array = over if over else lane(66.0, 160.0)
 	await at_place(l[0], l[1] - l[0])
 	t.v = Travel.GALLOP if fast else Travel.TROT
+	if c.runner == null:                                      # from out here one sees who drives
+		c._dress_up()
+		for n in 2:
+			k.add_cook(70 + n, n + 1, "")
+	for n in 2:
+		k.cooks[70 + n].place = c.place
+		t._do_sit(70 + n, n + 1)
+		k.cooks[70 + n].yaw = t.seat_at(n + 1).basis.get_euler().y
 	_outside()
 	var on := [true]
 	var film := func() -> void:
+		var eye := INF
 		while on[0]:
 			var b := Transform3D(Basis(Vector3.UP, atan2(-t._pose.basis.x.z, t._pose.basis.x.x)), t._pose.origin)
-			cam.look_at_from_position(b * Vector3(from[0], from[1], from[2]), b * Vector3(to[0], to[1], to[2]))
+			var at := b * Vector3(from[0], from[1], from[2])
+			at.y = maxf(at.y, Clearing.high(Vector2(at.x, at.z)) + 1.0)
+			var y := at.y if is_inf(eye) else lerpf(eye, at.y, 1.0 - exp(-4.0 * get_process_delta_time()))
+			eye = y
+			cam.look_at_from_position(Vector3(at.x, y, at.z), b * Vector3(to[0], to[1], to[2]))
+			c.runner.follow(get_process_delta_time())                # a figure of one's own does not move by itself
 			await get_tree().process_frame
 	film.call()
-	follow(l.slice(2), fast, 5.0, 5.4)
+	follow(l.slice(1 if over else 2), fast, 5.0, 5.4)
 	await secs(1.2)
 	roll(true)
 	await secs(3.6)
