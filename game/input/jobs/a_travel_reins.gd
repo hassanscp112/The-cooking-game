@@ -10,11 +10,12 @@ var _did := false
 
 func title() -> String:
 	var t := _travel()
-	return "reins" if t else ""
+	return "" if t == null else "reins_free" if t.stuck() else "reins"
 
 
 func motion() -> String:
-	return "drive"
+	var t := _travel()
+	return "drive_back" if t and t.stuck() else "drive"
 
 
 func _travel() -> Travel:

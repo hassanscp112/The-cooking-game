@@ -37,11 +37,15 @@ func _ready() -> void:
 	await frames(30)
 	t = k.get_node("Travel")
 	(k.get_node("Journey") as Journey).fire.unpack({stones = 2, kindled = true, burns = true, poles = 1.0})
+	if OS.has_environment("KITCHEN"):                         # the food cart stands already
+		var j := k.get_node("Journey") as Journey
+		j.unpack(j.pack().merged({roof = Journey.DONE, stands = [1, 2, 3, 4, 5, 6], pulled = 1.0, kitchen = {stage = KitchenComes.DONE, high = 1.0, stowed = [1.0, 1.0], back = KitchenComes.old_long(), s = 99.0}}, true))
 	await frames(10)
 	hour(16.0)
 	words.erase("journey")
 	words.erase("film")
 	await call_words(words)
+	print("LONGEST arm ", longest)
 	print("DRIVE %d wrong" % bad)
 	get_tree().quit(1 if bad else 0)
 

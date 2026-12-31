@@ -10,6 +10,7 @@ const NEAR := 10.0               # metres from its place
 const LONG := 17.0               # so far one rolls it at most
 const PACE := 2.7                # metres a second,
 const SOFT := 2.6                # and how quickly it gets there and stops
+const MAN := 3.70                # and stands so far before the middle of the cart
 const LIFTED := 0.80             # so high one has the shafts: 1 is a horse's collar
 
 var t: Travel
@@ -86,6 +87,7 @@ func looks_for_it() -> void:
 		var b := t.base()
 		t._around(Vector2(b.origin.x, b.origin.z), _eyes)
 		_seeks = RollPath.new(RollPath.flat(t._pose), RollPath.flat(b), _eyes.room, [-1.4, -0.5, 0.5, 1.4])
+		_seeks.man = MAN
 	elif not _seeks.over:
 		if _seeks.look(3000):
 			none = not _seeks.found or _seeks.long() > LONG

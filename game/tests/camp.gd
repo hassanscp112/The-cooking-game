@@ -11,7 +11,7 @@ func pack_(from := Vector2(0.9, -2.6)) -> void:
 	await secs(0.2)
 	var secs_ := await hold(leg_(), func() -> bool: return t.loaded())
 	check("tripod and pot are on the cart in one hold", secs_ > 0.0 and secs_ < 8.0, [snappedf(secs_, 0.1), how()])
-	check("and nothing jumped", fastest.values().all(func(v: Array) -> bool: return v[0] < 9.0), fastest)
+	check("and nothing jumped", smooth(), fastest)
 	await secs(0.4)
 	check("the hands are empty and at rest", f.hand().held == null and f.other().held == null and f.state == FlatHands.FREE, how())
 
@@ -24,7 +24,7 @@ func harness_() -> void:
 	check("the horse is there", t.ready_for_it(), "%.1f s later" % (n / fps()))
 	var secs_ := await hold((t.cart.get_node("Shafts") as Node3D).global_transform * Vector3(1.6, 0, 0.36 * signf(from_cart(c.head).z)), func() -> bool: return t.hitched and t.reins)
 	check("harnessed in one hold", secs_ > 0.0 and secs_ < 6.0, [snappedf(secs_, 0.1), how()])
-	check("and nothing jumped", fastest.values().all(func(v: Array) -> bool: return v[0] < 9.0), fastest)
+	check("and nothing jumped", smooth(), fastest)
 	await secs(0.5)
 
 
@@ -52,6 +52,96 @@ func trip() -> void:
 	await sets_up_()
 
 
+## how much room horses and carts have round the camp, from above: # none, + less than a hand, . enough
+func room_map() -> void:
+	t._around(Vector2(-3, 6))
+	for z in range(-6, 17):
+		var row := ""
+		for x in range(-24, 25):
+			var r := t.coach.room(Vector2(x * 0.5, z))
+			var e := Coachman.land(Vector2(x * 0.5, z))
+			row += "." if r > 0.1 else "+" if r > -0.05 else "#" if e < 0.1 else "o"
+		print("%4d %s" % [z, row])
+	for z in range(0, 34):
+		var row := ""
+		for x in range(-52, 14):
+			var r := t.coach.room(Vector2(x * 0.25, z * 0.5))
+			row += "." if r > 0.1 else "+" if r > 0.0 else "#" if Coachman.land(Vector2(x * 0.25, z * 0.5)) < 0.0 else "o"
+		print("F%5.1f %s" % [z * 0.5, row])
+	var c_ := Clearing.camp()
+	for q: Array in c_.circles:
+		if q[0] > -10.0 and q[0] < 5.0 and q[1] > 2.0 and q[1] < 16.0:
+			print("CIRCLE ", q, " ground ", Clearing.high(Vector2(q[0], q[1])))
+	for q: Dictionary in c_.bars:
+		if q.a[0] > -10.0 and q.a[0] < 5.0 and q.a[2] > 2.0 and q.a[2] < 16.0:
+			print("BAR ", q)
+	print("others ", t.coach.others)
+	print("tables ", t.coach.tables.map(func(q: Table) -> Array: return [q.at, q.half]))
+	var e := k.get_node("Evening")
+	print("spots ", e.gifts.slots)
+	for n: Node3D in get_tree().root.find_children("*", "StaticBody3D", true, false):
+		var q := n.global_position
+		if q.x > -9.0 and q.x < -2.5 and q.z > 3.0 and q.z < 9.0:
+			print(n.get_path(), " ", q)
+
+
+## The kitchen stands already and stays at home: one rides out with the storage cart alone, and comes back.   KITCHEN=1 ... -- alone journey
+func alone() -> void:
+	check("the kitchen stands", t.train.there() and not t.train.two() and t.home(), [t.train.there(), t._pose.origin, t._pose.basis.x])
+	await pack_()
+	check("it is still one cart", t.train.many() == 1 and not t.train.two())
+	await harness_()
+	check("and the second horse stays where it is", not t.train._here and t.train._calls == 0 and t.train.horse().position.distance_to(KitchenComes.STALL) < 0.6, t.train.horse().position)
+	await see(t.seat_at(0).origin)
+	await go_to(2.62, 1.45 * signf(from_cart(c.head).z), t.seat_at(0).origin)
+	await click(t.seat_at(0).origin)
+	await secs(0.8)
+	check("I sit on the bench and can go", t.seats.get(1, -1) == 0 and t.ready_to_go(), [t.seats, t.holds_us()])
+	await out_by_keys(float(OS.get_environment("TURN")) if OS.has_environment("TURN") else 8.0)
+	await keys(0, 0, 2.5)
+	f.hop = true
+	await frames(2)
+	f.hop = false
+	await secs(1.2)
+	if t._free_place().is_finite():
+		await go_to(0.6, -2.4, t.spot() + Vector3.UP, [Vector2(4.6, -2.2)] if from_cart(c.head).z > 0.0 else [])
+		await sets_up_()
+		await secs(0.5)
+		await pack_(c.place)
+	await _gone(Vector2(-5.0, 5.5), Vector2(0, -1))           # back again, as one comes in from the road
+	await rolls_in_()
+	check("the kitchen is as it was", t.train.there() and not t.train.two() and t.train.cart().high == 1.0 and k.tables[0].at == Vector2.ZERO, [t.train.cart().high, k.tables[0].at])
+
+
+## Out of the camp as somebody at the keys would: straight on until the horse is past the logs, then to the left until it looks along the road, then straight on
+func out_by_keys(turn: float) -> void:
+	var n := 0
+	var stood := 0
+	var backs := 0
+	var at_ := func() -> Vector2: return t.way.at(t.s + Travel.HORSE)
+	while n < 30 * fps() and at_.call().x < 6.0:
+		n += 1
+		var h: Vector2 = at_.call()
+		var a := t.way.dir(t.s + Travel.HORSE).angle()
+		f.walk = Vector2(-1.0 if h.y > turn and a > 0.10 else 0.0, -1)
+		await get_tree().process_frame
+		_mind()
+		stood = stood + 1 if absf(t.v) < 0.1 else 0
+		if n % 60 == 0:
+			print("   ", what(), " looks %.0f" % rad_to_deg(a), " free %.1f" % t.coach.free, " avoids" if t.coach.avoids else "")
+		if stood > 60:                                        # one came too late round the corner
+			backs += 1
+			await frames(3)
+			check("where it can't go on the keys show the way back", t.stuck() and main.hud._way == "drive_back" and main.hud._aim_new, [t._stuck, main.hud._way, main.hud._aim_new])
+			if backs > 2:
+				break
+			await keys(0, 1, 2.6)
+			stood = 0
+			turn -= 1.5                                         # and turns sooner
+	f.walk = Vector2.ZERO
+	check("out of the camp by the keys, turning at %.1f" % turn, at_.call().x >= 6.0, [at_.call(), n / fps(), backs])
+
+
 func sets_up_() -> void:
 	check("there is a place for the tripod", t._free_place().is_finite(), [t._free_place(), t._pose.affine_inverse() * t.spot()])
 	print("cook ", c.place, " cart ", t._pose.origin, " way ", t._pose.basis.x, " poles ", t.poles.global_position)
@@ -60,7 +150,7 @@ func sets_up_() -> void:
 		check("and one sees its outline", (t._outlines[["poles", "stand"]] as Node3D).visible, t.packing)
 	var secs_ := await hold(at_, func() -> bool: return t.stands() and t.pot.where == "chain")
 	check("tripod and pot stand in one hold", secs_ > 0.0 and secs_ < 9.0, [snappedf(secs_, 0.1), how()])
-	check("and nothing jumped", fastest.values().all(func(v: Array) -> bool: return v[0] < 9.0), fastest)
+	check("and nothing jumped", smooth(), fastest)
 	await secs(1.0)
 
 
@@ -257,7 +347,7 @@ func rolls_in_() -> void:
 		return
 	var secs_ := await hold(t.base() * Vector3(0, 0.8, 0), func() -> bool: return t.home(), 16.0)
 	check("the cart is home in one hold", secs_ > 0.0, [snappedf(secs_, 0.1), how(), t.rolls.l, t.rolls.on])
-	check("and nothing jumped", fastest.values().all(func(v: Array) -> bool: return v[0] < 9.0), fastest)
+	check("and nothing jumped", smooth(), fastest)
 	await secs(1.0)
 	check("it stands exactly where it stood", t.cart.global_transform.is_equal_approx(t.base()) and t.shaft == 0.0, [t.cart.global_transform, t.base(), t.shaft])
 	n = 0
@@ -266,6 +356,7 @@ func rolls_in_() -> void:
 		await get_tree().process_frame
 	check("the horse is in its place", t.horse.position.distance_to(Places.at("horse").origin) < 0.05 and not t.harnessed(), [n, t.horse.position])
 	await secs(0.5)
+	await go_to(1.0, -1.7, t.poles.global_transform * Vector3(0, 1.1, 0))      # (its horse may have pushed you aside on its way)
 	await sets_up_()
 	check("over the fire again", t.home() and t.stands() and t.pot.where == "chain", how())
 
@@ -284,12 +375,43 @@ func back_all() -> void:
 		print("SITS ", c.sits.is_valid(), " seats ", t.seats, " free ", f.state, " moving ", Travel.moving, " gait ", t.gait, " held ", f.hand().held, f.other().held)
 		var secs_ := await hold(t.base() * Vector3(0, 0.8, 0), func() -> bool: return t.home(), 20.0)
 		check("home from %s" % at[0], secs_ > 0.0, [snappedf(secs_, 0.1), snappedf(long, 0.1), n, how()])
-		check("and nothing jumped", fastest.values().all(func(v: Array) -> bool: return v[0] < 9.0), fastest)
+		check("and nothing jumped", smooth(), fastest)
 		n = 0
 		while t._calls != 0 and n < 1200:
 			n += 1
 			await get_tree().process_frame
 		check("the horse is in its place", t.horse.position.distance_to(Places.at("horse").origin) < 0.05, [n, t.horse.position])
+
+
+## Only a few metres out, and in again: the shortest way home there is.   KITCHEN=1 for the storage cart's place
+func short_way() -> void:
+	await pack_()
+	await harness_()
+	await see(t.seat_at(0).origin)
+	await go_to(2.62, 1.45 * signf(from_cart(c.head).z), t.seat_at(0).origin)
+	await click(t.seat_at(0).origin)
+	await secs(0.8)
+	await keys(0, -1, 2.0)
+	await keys(0, 0, 1.5)
+	f.hop = true
+	await frames(2)
+	f.hop = false
+	await secs(1.2)
+	print("SHORT ", what())
+	await rolls_in_()
+
+
+## Which ways home there are when the kitchen stands: only looked for, not gone.   KITCHEN=1 ... -- ways_home journey
+func ways_home() -> void:
+	for at: Array in [[Vector2(-5.1, 7.6), Vector2(0, -1)], [Vector2(-5.0, 5.5), Vector2(0, -1)], [Vector2(-4.6, 3.5), Vector2(0.2, -1)], [Vector2(-5.6, 3.5), Vector2(0, 1)], [Vector2(-5.6, 7.0), Vector2(0, 1)],
+			[Vector2(-1.0, 3.0), Vector2(-1, 0)], [Vector2(3.0, 3.0), Vector2(-1, 0)], [Vector2(-9.5, 3.8), Vector2(1, 0)], [Vector2(-3.0, -5.0), Vector2(-1, 0)], [Vector2(-5.0, 12.6), Vector2(-1, 0)], [Vector2(-5.2, 10.5), Vector2(-0.4, -1)]]:
+		await _gone(at[0], at[1])
+		var n := 0
+		while t.rolls.path == null and not t.rolls.none and n < 900:
+			n += 1
+			await get_tree().process_frame
+		var s_ := t.rolls._seeks
+		print("HOME from %s to %s: %s, %.1f m, %d frames, room %.2f, away %.1f" % [at[0], at[1], "yes" if t.rolls.path else "NO", s_.long() if s_ and s_.found else -1.0, n, t.coach.room(at[0]), (at[0] as Vector2).distance_to(Vector2(t.base().origin.x, t.base().origin.z))])
 
 
 func film_back() -> void:

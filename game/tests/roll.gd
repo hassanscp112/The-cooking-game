@@ -23,6 +23,7 @@ func all() -> void:
 					continue
 				free += 1
 				var r := RollPath.new(from, home, t.coach.room, [-1.4, -0.5, 0.5, 1.4])
+				r.man = RollHome.MAN
 				var t0 := Time.get_ticks_usec()
 				r.look(100000000)
 				worst = maxi(worst, Time.get_ticks_usec() - t0)
@@ -45,6 +46,7 @@ func one() -> void:
 	t._around(Vector2(0, 0))
 	for from: Vector3 in [Vector3(6, 4, 0.1), Vector3(8, 4, 0.1), Vector3(6, 0, 0.1), Vector3(4, 0, 0.1)]:
 		var r := RollPath.new(from, RollPath.flat(t.base()), t.coach.room, [-1.4, -0.5, 0.5, 1.4])
+		r.man = RollHome.MAN
 		r.look(100000000)
 		var near := INF
 		var k := -1

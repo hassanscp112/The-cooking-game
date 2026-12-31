@@ -14,6 +14,7 @@ const LOW := 0.80                # half of what they need between walls and rail
 const TALL := 1.08               # and between trees and houses: so far the straw reaches
 const BRAKES := 3.0              # metres a second squared, before something
 const SHIES := 11.0              # and that hard they stop at worst: when they thought there was a way round, and there is none
+const SEES := 4.6                # so far at least they look when they only go ahead: nearer than that there is no more going round a thing
 const TRIES := [0.04, 0.09, 0.15, 0.21, 0.27]      # so much sharper or wider it tries: round a tree, but not off to somewhere else. Then it rather goes slower
 const CROOKED := 0.42            # the land may be so much higher on one side than on the other, for every metre
 const STEEP := 0.50              # and rise so much
@@ -56,7 +57,7 @@ static func sharpest(v: float) -> float:
 func steer(want: float, v: float, dt: float) -> float:
 	var most := sharpest(v)
 	var to := want * most
-	var far := clampf(v * v / (2.0 * BRAKES) + 1.6, 2.4, 11.0)
+	var far := clampf(v * v / (2.0 * BRAKES) + 1.6, 2.4 if want else SEES, 11.0)
 	free = _reach(to, far)
 	avoids = false
 	if free < far:

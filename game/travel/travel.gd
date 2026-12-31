@@ -191,9 +191,9 @@ func _mind_way() -> void:
 		_tables(true)
 
 
-## May things be packed? Not between the day the food cart is paid for and the day it stands, and then not before one can travel with both
+## May things be packed? Not between the day the food cart is paid for and the day it stands
 func may_pack() -> bool:
-	return journey.kitchen_cart.stage < KitchenComes.PAID or journey.kitchen_cart.stage == KitchenComes.DONE and Train.built
+	return journey.kitchen_cart.stage < KitchenComes.PAID or journey.kitchen_cart.stage == KitchenComes.DONE
 
 
 ## a friend who comes late has made it already, from the list of all things
@@ -423,8 +423,8 @@ func _call_horse(come: bool) -> void:
 	stable.goes(horse)
 	horse.pace = 4.4 if come else 2.4
 	horse.brisk = 2.2 if come else 0.7
-	if train.two():
-		_gap = Train.AHEAD if come else _gap
+	if home() and journey.stand != Transform3D.IDENTITY:     # from beside the kitchen
+		_gap = (Train.AHEAD if train.two() else BACK) if come else _gap
 		var way_ := train.first_walks(come, in_front)
 		horse.walk(way_[0], way_[1])
 	elif not come and not home():
@@ -804,6 +804,14 @@ func _leads() -> bool:
 	return who == kitchen.me() or who == 0 and kitchen.host()
 
 
+## you would like to go on, and something is in the way
+func stuck() -> bool:
+	return _stuck > 0.6
+
+
+var _stuck := 0.0
+
+
 func _drive(dt: float) -> void:
 	if rolls.on:                                              # it is moved by hand
 		v = 0.0
@@ -841,6 +849,10 @@ func _drive(dt: float) -> void:
 		_drove += dt
 		if _drove > 3.0:
 			kitchen.flat.done["reins"] = true
+	if to > 0 and absf(v) < 0.06 and coach.free < 0.5:        # there is no way on: the keys come up again and show how to get away from there
+		_stuck = minf(_stuck + dt, 1.0)
+	elif v < -0.6 or v > 1.0:
+		_stuck = 0.0
 	if want > 0.0 and _someone_ahead() and _wait < 6.0:       # it waits until they are out of its way
 		want = 0.0
 		_wait += dt

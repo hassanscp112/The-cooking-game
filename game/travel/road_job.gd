@@ -90,6 +90,10 @@ func has_it(close := 0.05) -> bool:
 	return _away.values().all(func(d: float) -> bool: return d < close)
 
 
-## A long way takes a hand longer than a short one: never faster than one would really reach out
-func calm(usual: float) -> float:
-	return maxf(usual, _away.values().reduce(func(a: float, b: float) -> float: return maxf(a, b), 0.0) * 0.55)
+## A long way takes a hand longer than a short one: never faster than one would really reach out. But not without end: a hand that is still being swung round
+## with you when it gets all the time in the world only comes to a stop metres away
+func calm(usual: float, most := LONGEST) -> float:
+	return clampf(_away.values().reduce(func(a: float, b: float) -> float: return maxf(a, b), 0.0) * 0.55, usual, maxf(usual, most))
+
+
+const LONGEST := 0.42

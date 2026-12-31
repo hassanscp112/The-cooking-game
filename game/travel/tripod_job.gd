@@ -369,9 +369,11 @@ func thing(dt: float) -> Transform3D:
 		return _goal
 	if _st == 0.0:                                           # just taken: from here it goes on
 		return _it.global_transform
-	if _do == BRING and f.cook.place.distance_to(_beside(t_, _it)) < NEAR:
-		return _swings(_over(t_))
-	return _swings(carried(f.cook, _it) if _it is FoldTripod else carried_low(f.cook, _it))
+	var to := carried(f.cook, _it) if _it is FoldTripod else carried_low(f.cook, _it)
+	var far_ := f.cook.place.distance_to(_beside(t_, _it))
+	if _do == BRING and far_ < NEAR:                         # over the fire: the nearer you are the further out, for arms only reach so far
+		to = _over(t_) if packs else to.interpolate_with(_over(t_), smoothstep(NEAR, 0.16, far_))
+	return _swings(to)
 
 
 func _swings(to: Transform3D) -> Transform3D:
@@ -513,9 +515,9 @@ func pace() -> float:
 		return 0.0
 	if f.hand().held:
 		return maxf({BRING: 0.30, PUT: 0.14, DOWN: 0.24}.get(_do, 0.3), _swing * 0.55 if _do == BRING else 0.0)      # a long swing takes its time
-	if _do == OPEN or _do == TAKE:
+	if _do == OPEN or _do == TAKE and _faced:
 		return calm(lerpf(0.18, 0.04 if _do == TAKE else 0.012, smoothstep(0.04, 0.26, _here)))
-	return calm(0.20)
+	return calm(0.20, 0.26)                                  # they only come along with you
 
 
 # ------------------------------------------------------------ set down on the way
