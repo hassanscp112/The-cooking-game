@@ -94,7 +94,7 @@ func _looked_at(t_: Travel, it: Item) -> bool:
 	if it.where == "cart":
 		return Travel.off(f, it.global_transform * Vector3(0, 0.2, 0), it.global_transform * Vector3(0, 2.1, 0)) < 0.24
 	return range(3).any(func(i: int) -> bool:
-		var leg := t_.poles.global_transform * FoldTripod.leg(i, t_.poles.open)
+		var leg := t_.poles.global_transform * t_.poles.leg_now(i)
 		return Travel.off(f, leg * Vector3(0, 0.5, 0), leg * Vector3(0, 2.2, 0)) < 0.13)
 
 
@@ -504,7 +504,7 @@ static func on_leg(it: FoldTripod, c: Cook, side: float) -> Array:
 		if much > most:
 			most = much
 			best = i
-	var leg := g * FoldTripod.leg(best, it.open)
+	var leg := g * it.leg_now(best)
 	return [leg * Vector3(0, ON_LEG, 0), leg.basis.y]
 
 

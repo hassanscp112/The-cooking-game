@@ -170,15 +170,18 @@ func film_start() -> void:
 
 ## off the road and over the land at a gallop, a stop where one likes, and the camp stands there
 func film_free() -> void:
-	await at_place(Vector2(66.0, 55.4), Vector2(1.0, 0.05))
+	await at_place(Vector2(36.0, 49.6), Vector2(1.0, 0.25))
 	await secs(0.6)
 	roll(true)
 	await secs(0.3)
-	print("FREE %.1f s " % await follow([Vector2(74, 54), Vector2(79, 49), Vector2(79, 42)], false), what())
-	print("FREE %.1f s " % await follow([Vector2(76, 34), Vector2(77, 25), Vector2(83, 19), Vector2(91, 22), Vector2(92, 30)], true, 4.0), what())
-	await keys(0, 0, 0.6)
-	await keys(0, 1, 0.9)
-	await keys(0, 0, 0.8)
+	print("FREE %.1f s " % await follow([Vector2(44, 49), Vector2(50, 43)], false), what())
+	print("FREE %.1f s " % await follow([Vector2(55, 38), Vector2(59, 31)], true, 4.0), what())
+	await keys(0, 0, 0.3)
+	while t.v > 0.8:
+		await keys(0, 1, 0.05)
+	while t.v != 0.0:
+		await keys(0, 0, 0.05)
+	await secs(0.3)
 	f.hop = true
 	await frames(2)
 	f.hop = false

@@ -77,7 +77,7 @@ func fits_place(_held: Item, hit: Dictionary) -> bool:
 	_sold = false
 	_fetch = null
 	if _mine.is_empty() and _s.left() == 0:                  # all is paid. A friend's basket that still stands there one can take
-		_fetch = _aims_at(hit) as Trug if _g and _g.trug_of(c.peer) == null and _free() >= 0 else null
+		_fetch = _aims_at(hit) as Trug if _g and _g.trug_of(c.peer) == null and _free_basket() >= 0 else null
 		return _fetch != null
 	return c.place.distance_to(_s.before()) < far()
 
@@ -116,7 +116,7 @@ func why_not() -> String:
 		return ""
 	if _s.payer not in [0, f.cook.kitchen.me()]:
 		return "One moment"
-	if _jar() == null and _free() < 0:
+	if _jar() == null and _free_basket() < 0:
 		return "Your hands are full"
 	var more := Stall.worth(_all()) - _s.inside - _m.purse()
 	return "%d coins short" % more if more > 0 else ""
@@ -138,7 +138,7 @@ func _jar() -> Hand:
 
 
 ## a hand that has nothing in it, or only what goes onto the balance anyway. -1: none
-func _free() -> int:
+func _free_basket() -> int:
 	for n: int in [0, 1]:
 		var it := f.cook.hands[n].held
 		if it == null or _s.ware_of(it.kind) in _mine:
@@ -255,7 +255,7 @@ func _more() -> void:
 		return
 	var other := _s.basket()
 	if other and other != _basket and not _mine.is_empty() and _s.left() == 0:      # a friend's, and paid: it makes room
-		_hand_basket = maxi(_free(), 0)
+		_hand_basket = maxi(_free_basket(), 0)
 		var p := _s.before() + Vector2(_s._toward.z, -_s._toward.x) * 0.75
 		_g.act("lay", [other.id, Transform3D(Basis(Vector3.UP, f.cook.yaw), Vector3(p.x, Clearing.high(p), p.y)), false])
 		_basket = other

@@ -665,6 +665,10 @@ func _outline() -> void:
 			m.global_transform = pot_at(key[1])
 		else:
 			m.global_transform = poles_at("cart") if key[1] == "cart" else Transform3D(poles_at("stand").basis, spot())
+			var slope := FoldTripod.under(m.global_transform)
+			if key[1] == "stand" and not slope.is_equal_approx(_outline_on):      # each foot on the ground there
+				_outline_on = slope
+				m.mesh = FoldTripod.whole(1.0, slope)
 
 
 # ------------------------------------------------------------ the fire
@@ -1203,9 +1207,10 @@ static func _places() -> Array[Vector2]:
 
 func _level(q: Vector2) -> bool:
 	var h := Clearing.high(q)
-	return Clearing.wet(q, h) <= 0.0 and range(8).all(func(i: int) -> bool: return absf(Clearing.high(q + Vector2.from_angle(i * TAU / 8.0) * 1.1) - h) < 0.22)
+	return Clearing.wet(q, h) <= 0.0 and range(8).all(func(i: int) -> bool: return absf(Clearing.high(q + Vector2.from_angle(i * TAU / 8.0) * 1.1) - h) < FoldTripod.STEEP * 0.9)
 
 
+var _outline_on := Vector3.ZERO
 var _free_at := Vector2.INF
 var _free_for := -INF
 
