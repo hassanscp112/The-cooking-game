@@ -108,8 +108,6 @@ func _swap(file: String) -> void:
 	doc.append_from_file(file, state)
 	var fresh := doc.generate_scene(state)
 	for v: Village in place.find_children("*", "Village", true, false):
-		for f in v.find_children("*", "Fineness", true, false):      # its plainer shapes are still the old ones
-			f.set_process(false)
 		for n in fresh.find_children("*", "", true, false):
 			var mesh: Mesh = (n.mesh as ImporterMesh).get_mesh() if n is ImporterMeshInstance3D else n.mesh if n is MeshInstance3D else null
 			if mesh == null or String(n.name).get_slice("_L", 1).is_valid_int():
@@ -120,6 +118,8 @@ func _swap(file: String) -> void:
 				old.material_override = v._green if String(n.name).begins_with("Plants") else v._paint
 				old.layers = 2
 				v.add_child(old)
+			for f: Fineness in place.find_children("*", "Fineness", true, false):      # its plainer shapes are still the old ones
+				f._all = f._all.filter(func(one: Array) -> bool: return one[0] != old)
 			old.mesh = mesh
 	fresh.free()
 

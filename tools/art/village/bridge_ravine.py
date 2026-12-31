@@ -6,10 +6,9 @@ import numpy as np
 
 import plan as at
 import plants
-from craft import bucket, lid, rope, shade, small, turned
-from houses import lantern
+from craft import shade, small, turned
 from kit import tube, unit
-from masonry import board, courses, dim, few, hewn, plank, up3, wall_line
+from masonry import ashlar, bent, board, cord, courses, dim, few, hewn, lamp, pail, plank, pole, prism, up3, wall_line
 from shapes import ONE, PLAIN, Hood, Pile, beam, post, quad, sheet, slab
 
 plain = lambda q, t, k: np.tile(ONE, (len(q), 1))
@@ -84,7 +83,7 @@ def head(p):
     courses(p, lambda z: up3(AX - A, 0, z), (1, 0, 0), -FACE, FACE, -4.2, lambda z: SPRING - .24, lambda *_: True, 27, .40)
     quad(p['cobble'], [up3(AX - A - .02, h, z) for h, z in ((-4.2, -FACE), (-4.2, FACE), (SPRING, FACE), (SPRING, -FACE))], [[0, 0], [2, 0], [2, 2], [0, 2]], dim(), up3(1, 0, 0))
     for z in np.linspace(-FACE, FACE, 6)[:-1] + FACE / 5:            # long stones that stand out: the arch and the frame both begin on them
-        slab(p['stone'], up3(AX - A + .02, SPRING - .13, z), [.60, .26, 2 * FACE / 5 - .02], 0., shade(.86))
+        ashlar(p['stone'], up3(AX - A + .02, SPRING - .13, z), np.eye(3), [.60, .26, 2 * FACE / 5 - .014], shade(.86), .025)
     for (x0, x1, d) in ((3.5, 4.3, .52), (4.3, 5.0, .94)):           # the filling seen from above
         sheet(p['field'], np.array([[up3(x, D(x) - d - .04, z) for z in (-FACE + .05, 0, FACE - .05)] for x in (x0, x1)]), up3(0, 1, 0), c=np.tile(shade(.62), (2, 3, 1)))
         quad(p['cobble'], [up3(x0, D(x0) - d - .05, -FACE), up3(x0, D(x0) - d - .05, FACE), up3(x0, D(x0) - d + .42, FACE), up3(x0, D(x0) - d + .42, -FACE)], [[0, 0], [2.4, 0], [2.4, .2], [0, .2]], shade(.8), up3(1, 0, 0))
@@ -94,7 +93,9 @@ def head(p):
         long = (.55 + .30 * g.random()) * (4 if PLAIN[0] else 1)
         e = np.concatenate([[-W], np.sort(g.uniform(-W * .55, W * .55, 1)), np.sort(g.uniform(W * .56, W * .7, 1)), [W]])
         for a, b in zip(e[:-1], e[1:]):
-            slab(p['stone'], up3(x + long / 2, max(D(x + long / 2), ground(x + long / 2, (a + b) / 2) + .025) - .08 + .012 * g.random(), (a + b) / 2), [long - .02, .16, b - a - .02], .01 * g.normal(), shade(.72 + .24 * g.random()))
+            t = .01 * g.normal()
+            ashlar(p['stone'], up3(x + long / 2, max(D(x + long / 2), ground(x + long / 2, (a + b) / 2) + .025) - .08 + .008 * g.random(), (a + b) / 2), ([np.cos(t), -.085, np.sin(t)], [.085, 1, 0], [-np.sin(t), 0, np.cos(t)]),
+                   [long - .014, .16, b - a - .014], shade(.72 + .24 * g.random()), .02, False)
         x += long
     for s in (-1, 1):                                               # the low walls: whole at the road, then two courses, then one
         z = s * (W + .22)
@@ -139,13 +140,13 @@ def pier(p):
     y0 = FLOOR - .6
     top = lambda t: SPRING + (1.05 if t < x0 + 1.2 else .62 if t < x0 + 2.1 else .16)
     for s in (-1, 1):
-        courses(p, lambda x, s=s: up3(x, 0, s * FACE), (0, 0, s), x0, x1, y0, top, lambda *_: True, 61 + s, .46)
+        courses(p, lambda x, s=s: up3(x, 0, s * FACE), (0, 0, s), x0, x1, y0, top, lambda *_: True, 61 + s, .46, sides=(0, 2))
         quad(p['cobble'], [up3(x, h, s * (FACE - .02)) for x, h in ((x0, y0), (x1, y0), (x1, top(x1)), (x0, top(x1)))], [[0, 0], [1.5, 0], [1.5, 4], [0, 4]], dim(), up3(0, 0, s))
     for x, sg, t in ((x0, -1, SPRING - .24), (x1, 1, top(x1))):
-        courses(p, lambda z, x=x: up3(x, 0, z), (sg, 0, 0), -FACE, FACE, y0, lambda z, t=t: t, lambda *_: True, 65 + sg, .46)
+        courses(p, lambda z, x=x: up3(x, 0, z), (sg, 0, 0), -FACE, FACE, y0, lambda z, t=t: t, lambda *_: True, 65 + sg, .46, sides=(0, 2))
         quad(p['cobble'], [up3(x - sg * .02, h, z) for h, z in ((y0, -FACE), (y0, FACE), (t, FACE), (t, -FACE))], [[0, 0], [2.4, 0], [2.4, 4], [0, 4]], dim(), up3(sg, 0, 0))
     for z in np.linspace(-FACE, FACE, 6)[:-1] + FACE / 5:
-        slab(p['stone'], up3(x0 - .02, SPRING - .13, z), [.60, .26, 2 * FACE / 5 - .02], 0., shade(.86))
+        ashlar(p['stone'], up3(x0 - .02, SPRING - .13, z), np.eye(3), [.60, .26, 2 * FACE / 5 - .014], shade(.86), .025)
     for a, b in ((x0 + .06, x0 + 1.2), (x0 + 1.2, x0 + 2.1), (x0 + 2.1, x1)):      # its top: rubble between the outer stones
         h = top(b - .01) - .03
         quad(p['field'], [up3(a, h, -FACE + .05), up3(b, h, -FACE + .05), up3(b, h, FACE - .05), up3(a, h, FACE - .05)], [[0, 0], [.5, 0], [.5, 2.4], [0, 2.4]], shade(.7), up3(0, 1, 0))
@@ -153,13 +154,13 @@ def pier(p):
     y = SPRING - .55                                                # a floor of planks along its side, on poles that stick in the stone
     zz = FACE + 1.15
     for x in (x0 + .35, x0 + 1.5, x1 - .35):
-        post(p['bark'], up3(x, y - .10, FACE - .1), up3(x, y - .10, zz + .22), .07, int(x * 5), 6)
-        post(p['bark'], up3(x + .12, FLOOR - .2, zz + .10), up3(x + .03, y - .17, zz), .09, int(x * 7), 6)
+        pole(p, up3(x, y - .10, FACE - .1), up3(x, y - .10, zz + .22), .07, int(x * 5))
+        pole(p, up3(x + .12, FLOOR - .2, zz + .10), up3(x + .03, y - .16, zz), .09, int(x * 7))
     for k in range(4):
         board(p['wood'], up3((x0 + x1) / 2 + .06 * (k % 2), y, FACE + .24 + .27 * k), (1, 0, 0), (0, 0, 1), [x1 - x0 + .5, .25, .05], shade(NEW + .2 + .05 * (k * 3 % 4)), k + 8)
-    bucket(p, up3(x1 - .5, y + .03, FACE + .5), .16, .26, 4)
+    pail(p, up3(x1 - .5, y + .025, FACE + .5), .16, .26, 4)
     for k, (dx, dz) in enumerate(((.5, .45), (1.05, .5), (.76, .46))):
-        slab(p['stone'], up3(x0 + dx, y + .16 + .26 * (k == 2), FACE + dz), [.46, .25, .38], .1 * k, shade(.9 - .05 * k))
+        ashlar(p['stone'], up3(x0 + dx, y + .15 + .25 * (k == 2), FACE + dz), ([np.cos(.1 * k), 0, -np.sin(.1 * k)], [0, 1, 0], [np.sin(.1 * k), 0, np.cos(.1 * k)]), [.46, .25, .38], shade(.9 - .05 * k))
     ladder_(p, up3(x0 - .9, FLOOR - .1, zz + .45), up3(x0 - .16, y + .75, zz - .25))
 
 
@@ -167,7 +168,7 @@ def ladder_(p, a, b):
     a, b = np.asarray(a, float), np.asarray(b, float)
     s = unit(np.cross(b - a, up3(0, 1, 0))) * .22
     for k in (-1, 1):
-        post(p['pale'], a + s * k, b + s * k, .035, k + 3, 4)
+        pole(p, a + s * k, b + s * k, .036, k + 3, 'pale')
     for t in np.linspace(.05, .93, 1 if PLAIN[0] else 20):             # the rungs end in the rails, they don't pass them
         beam(p['wood'], a + (b - a) * t - s * .92, a + (b - a) * t + s * .92, .04, .035, shade(.8))
 
@@ -176,9 +177,9 @@ def far_side(p):
     """over there only the lowest courses lie. The road beyond is a promise"""
     top = lambda x: deck(FAR) * 0 + (2.5 if x < FAR + .9 else 3.25 if x < FAR + 1.7 else 3.95)
     for s in (-1, 1):
-        courses(p, lambda x, s=s: up3(x, 0, s * FACE), (0, 0, s), FAR, FAR + 3.2, -3.4, top, lambda *_: True, 81 + s, .42)
+        courses(p, lambda x, s=s: up3(x, 0, s * FACE), (0, 0, s), FAR, FAR + 3.2, -3.4, top, lambda *_: True, 81 + s, .42, sides=(0, 2))
         quad(p['cobble'], [up3(x, h, s * (FACE - .02)) for x, h in ((FAR, -3.4), (FAR + 3.2, -3.4), (FAR + 3.2, 2.45), (FAR, 2.45))], [[0, 0], [1.5, 0], [1.5, 3], [0, 3]], dim(), up3(0, 0, s))
-    courses(p, lambda z: up3(FAR, 0, z), (-1, 0, 0), -FACE, FACE, -3.4, lambda z: 2.5, lambda *_: True, 85, .42)
+    courses(p, lambda z: up3(FAR, 0, z), (-1, 0, 0), -FACE, FACE, -3.4, lambda z: 2.5, lambda *_: True, 85, .42, sides=(0, 2))
     quad(p['cobble'], [up3(FAR + .02, h, z) for h, z in ((-3.4, -FACE), (-3.4, FACE), (2.45, FACE), (2.45, -FACE))], [[0, 0], [2.4, 0], [2.4, 3], [0, 3]], dim(), up3(-1, 0, 0))
     for a, b, h in ((FAR + .05, FAR + .9, 2.47), (FAR + .9, FAR + 1.7, 3.22), (FAR + 1.7, FAR + 3.2, 3.92)):
         quad(p['field'], [up3(a, h, -FACE + .05), up3(b, h, -FACE + .05), up3(b, h, FACE - .05), up3(a, h, FACE - .05)], [[0, 0], [.5, 0], [.5, 2.4], [0, 2.4]], shade(.75), up3(0, 1, 0))
@@ -189,11 +190,9 @@ def far_side(p):
 def centring(p):
     """the frame the arch is laid on: from the long stones on each side struts spread out like fingers and carry three bent ribs, boards over them"""
     in_ = -.10
-    an = np.linspace(np.pi, 0, few(10, 2) + 1)
+    an = np.linspace(np.pi, 0, few(18, 3) + 1)
     for z in (-1.95, 0., 1.95):
-        P = [up3(*round_(t, in_ - .12), z) for t in an]
-        for k in range(few(10, 2)):
-            hewn(p['pale'], P[k], P[k + 1], .22, .24, .035, shade(NEW + .05 * (k % 2)), long=.03)
+        bent(p['pale'], [up3(*round_(t, in_ - .12), z) for t in an], (0, 0, 1), .24, .22, .035, shade(NEW + .03))
         for sg in (-1, 1):
             foot = up3(AX + sg * (A - .22), SPRING + .06, z)
             for t in (.20, .335, .47):                               # three struts from one foot
@@ -212,7 +211,7 @@ def walk(p):
     """planks laid out over what is built, as far as one dares: from here one looks down into the ravine and over to the other side"""
     g = np.random.default_rng(9)
     for z in (-1.35, 1.35):
-        hewn(p['beam'], up3(3.0, D(3.0) - .22, z), up3(END + .25, D(END + .25) - .22, z), .24, .24, .04, ends=True)
+        hewn(p['beam'], up3(3.0, D(3.0) - .22, z), up3(END + .03, D(END + .03) - .22, z), .24, .24, .04, ends=True)
         hewn(p['beam'], up3(END - .35, round_(np.pi / 2)[1] - .06, z), up3(END - .35, D(END) - .30, z), .20, .20, .03)      # a short leg on the frame
     n = few((END - 3.32) / .27)
     for i in range(n):
@@ -223,15 +222,21 @@ def walk(p):
     for s in (-1, 1):                                               # posts with a rope along the side
         q = [up3(x, D(x), s * (W - .30)) for x in X]
         for x, a in zip(X, q):
-            post(p['bark'], a - [0, .16, 0], a + [0, .98, 0], .055, int(x * 5) + s, 6)
+            pole(p, a - [0, .16, 0], a + [0, .98, 0], .055, int(x * 5) + s)
             p.stops.append([a, .10, a[1] + 1.])
         for a, b in zip(q[:-1], q[1:]):
-            tube(p['cloth'], [a + (b - a) * t + [0, .86 - .16 * np.sin(np.pi * t), 0] for t in np.linspace(0, 1, 6)], np.full(6, .020), 4, 2., plain)
+            cord(p, [a + (b - a) * t + [0, .86 - .16 * np.sin(np.pi * t), 0] for t in np.linspace(0, 1, 11)], .017)
+            for e in (a, b):                                         # it goes twice round every post
+                w = np.linspace(0, 4 * np.pi, 17)
+                cord(p, np.stack([e[0] + np.cos(w) * .066, e[1] + .835 + .05 * w / w[-1], e[2] + np.sin(w) * .066], 1), .015, sides=6)
             p.stops.append([a + [0, .70, 0], b + [0, .70, 0], .10])
     a, b = up3(END - .12, D(END) + 1.02, -W + .10), up3(END - .12, D(END) + 1.02, W - .10)      # a pole across: here it ends
-    post(p['bark'], a, b, .055, 5, 6)
+    pole(p, a, b, .055, 5)
     p.stops.append([a - [0, .30, 0], b - [0, .30, 0], .14])
-    lantern(p, b + [-.02, -.05, -.62], .95)                           # and a light on it, so that nobody walks on in the dark
+    q = b + [.02, -.05, -.62]
+    w = np.linspace(-.5 * np.pi, 1.5 * np.pi, 13)
+    cord(p, np.stack([q[0] + np.cos(w) * .064, q[1] + .05 + np.sin(w) * .064, q[2] + 0 * w], 1), .009)
+    lamp(p, q + [0, -.045, 0], .95)                                   # and a light on it, so that nobody walks on in the dark
 
 
 def quad_box(p, x, z, long, deep, low, top):
@@ -249,14 +254,19 @@ def crane(p):
         hewn(p['beam'], a, top - [0, 1.5, 0] + unit(a - top) * [.17, 0, .17], .22, .22, .04)
         p.stops.append([a + [0, .25, 0], .20, a[1] + 1.6])
     out = unit(up3(TIP[0] - MAST[0], 0, TIP[1] - MAST[1]))
-    foot, tip = up3(MAST[0], Y0 + .9, MAST[1]) + out * .17, up3(TIP[0], TIP_Y, TIP[1])
+    foot, tip = up3(MAST[0], Y0 + .9, MAST[1]) + out * .06, up3(TIP[0], TIP_Y, TIP[1])
     hewn(p['beam'], foot, tip, .26, .28, .04, ends=True)
+    side = up3(-out[2], 0, out[0])
+    ashlar(p['beam'], up3(MAST[0], Y0 + .70, MAST[1]) + out * .24, (out, [0, 1, 0], side), [.20, .26, .30], shade(.8), .03)      # a block pegged to the mast carries its foot
     for q in (top + [0, -.18, 0] + out * .24, tip - [0, .24, 0]):       # blocks with a wheel in them, the rope runs over it
-        slab(p['wood'], q, [.24, .30, .16], -np.arctan2(out[2], out[0]), shade(.8))
-    tube(p['cloth'], [top + out * .2 - [0, .10, 0], tip + [0, .12, 0]], [.022] * 2, 4, 2., plain)      # the rope that holds the beam up
+        for k in (-1, 1):
+            ashlar(p['wood'], q + side * .062 * k, (out, [0, 1, 0], side), [.22, .32, .035], shade(.8), .008)
+        tube(p['wood'], [q - side * .040 + [0, .02, 0], q + side * .040 + [0, .02, 0]], [.10, .10], 12, 2., plain, ends=p['end'])
+        tube(p['iron'], [q - side * .095 + [0, .02, 0], q + side * .095 + [0, .02, 0]], [.018, .018], 10, 2., plain, ends=p['iron'])
+    cord(p, [top + out * .16 - [0, .06, 0], tip + [0, .11, 0] - out * .10], .024)      # the rope that holds the beam up
     axle = up3(WHEEL[0] + .06, WHEEL_Y + .19, WHEEL[1] + DEEP / 2 + .32)
     b0, b1 = top + [0, -.06, 0] + out * .24, tip - [0, .12, 0]          # the rope that lifts: from the axle over both blocks
-    tube(p['cloth'], [axle, b0], [.022] * 2, 4, 2., plain), tube(p['cloth'], [b0, b1], [.022] * 2, 4, 2., plain)
+    cord(p, [axle, b0], .022), cord(p, [b0, b1], .022)
     c = up3(WHEEL[0], WHEEL_Y, WHEEL[1])
     z = WHEEL[1] + DEEP / 2 + .62                                   # behind the wheel two legs carry the end of its axle
     for sg in (-1, 1):
@@ -272,7 +282,7 @@ def crane(p):
         for sg in (-1, 1):
             t = .42 * sg
             m = c + up3(np.sin(t), -np.cos(t), 0) * (R_ + .13 + .12)
-            tube(p['bark'], [m - [0, 0, .09], m + [0, 0, .09]], [.12, .12], 8, 2., plain, .01, 5, close=True)
+            tube(p['bark'], [m - [0, 0, .09], m + [0, 0, .09]], [.12, .12], 14, 2., plain, .01, 5, ends=p['end'])
             for dz in (-.13, .13):
                 hewn(p['beam'], up3(m[0], ground(m[0], zz) - .2, zz + dz), up3(m[0], m[1] + .02, zz + dz), .09, .20, .02)
 
@@ -283,9 +293,9 @@ def line(p):
     a, b = up3(.7, D(.7), -FACE - .55), up3(FAR + 2.4, 3.95, -FACE - .55)
     a[1], b[1] = ground(a[0], a[2]), ground(b[0], b[2])
     for q, k in ((a, 1), (b, 2)):
-        post(p['bark'], q - [0, .8, 0], q + [0, 2.5, 0], .12, 21 + k, 7)
+        pole(p, q - [0, .8, 0], q + [0, 2.5, 0], .12, 21 + k)
     p.stops.append([a, .16, None])
-    tube(p['cloth'], [line_at(x) for x in np.linspace(a[0], b[0], 13)], np.full(13, .022), 4, 2., plain)
+    cord(p, [line_at(x) for x in np.linspace(a[0], b[0], 21)], .020, sides=5)
 
 
 # ------------------------------------------------------------ the masons' things
@@ -305,29 +315,29 @@ def shelter(p):
         for sz in (-1, 1):
             q = up3(m[0] + sx * lx, ground(m[0] + sx * lx, m[1] + sz * lz), m[1] + sz * lz)
             t = up3(q[0] - .04 * sx, float(r.under(q[0], q[2])) + .06, q[2])
-            post(p['bark'], q - [0, .4, 0], t, .095, 70 + sx + 3 * sz, 7)
+            pole(p, q - [0, .4, 0], t, .095, 70 + sx + 3 * sz)
             p.stops.append([q, .14, None])
     for sz in (-1, 1):
         x = lx + .15
         h = float(r.under(m[0], m[1] + sz * (lz - .02))) - .02
-        post(p['bark'], up3(m[0] - x, h, m[1] + sz * (lz - .10)), up3(m[0] + x, h + .04, m[1] + sz * (lz - .10)), .075, 77 + sz, 6)
-    lantern(p, up3(m[0] - .55, float(r.under(m[0] - .55, m[1])) - .10, m[1]), 1.1)
+        pole(p, up3(m[0] - x, h, m[1] + sz * (lz - .10)), up3(m[0] + x, h + .04, m[1] + sz * (lz - .10)), .075, 77 + sz)
+    q = up3(m[0] - .55, 0, m[1])
+    q[1] = float(r.under(q[0], q[2]))
+    cord(p, [q + [0, .10, 0], q - [0, .24, 0]], .010)
+    lamp(p, q - [0, .28, 0], 1.05)
     c = up3(m[0] + .1, g0, m[1] + .1)                                 # a rough block as a table, a stone of the arch on it, half of it done
-    slab(p['cobble'], c + [0, .26, 0], [1.15, .72, .74], .06, shade(.70))
-    q = [up3(-.42, 0, 0), up3(.42, 0, 0), up3(.34, .40, 0), up3(-.34, .40, 0)]
-    for z, sg in ((-.26, -1), (.26, 1)):
-        quad(p['stone'], [c + e + [.05, .62, z] for e in q], [[0, 0], [.4, 0], [.36, .2], [.04, .2]], shade(1.05), up3(0, 0, sg))
-    for i, f in ((1, .95), (2, 1.12), (3, .95)):
-        a, b = c + q[i] + [.05, .62, 0], c + q[(i + 1) % 4] + [.05, .62, 0]
-        o = (a + b) / 2 - (c + [.05, .82, 0])
-        quad(p['stone'], [a - [0, 0, .26], b - [0, 0, .26], b + [0, 0, .26], a + [0, 0, .26]], [[0, 0], [.3, 0], [.3, .26], [0, .26]], shade(f), o)
+    ashlar(p['cobble'], c + [0, .26, 0], ([1, 0, -.06], [0, 1, 0], [.06, 0, 1]), [1.15, .72, .74], shade(.74), .045, False)
+    M = np.eye(4)[:3]
+    M[:, 3] = c + [.05, .82, 0]
+    prism(p['stone'], [(-.42, -.20), (.42, -.20), (.34, .20), (-.34, .20)], .52, M, shade(1.0), .018)
     p.stops.append([c + [-.3, .3, 0], c + [.3, .3, 0], .42])
     chips(p, c)
-    for k, x in enumerate((-1.28, -1.02)):                            # patterns of the stones, cut from boards, lean at the post
-        z, y = m[1] - lz + .24, ground(m[0] + x, m[1] - lz)
-        t = up3(m[0] + x, y, z)
-        quad(p['wood'], [t + [-.26, 0, .10], t + [.26, 0, .10], t + [.20, .52, -.10], t + [-.20, .52, -.10]], [[.18, 0], [.27, 0], [.26, .26], [.19, .26]], shade(1.02 - .2 * k), up3(0, .3, 1))
-        quad(p['wood'], [t + [-.26, 0, .09], t + [.26, 0, .09], t + [.20, .52, -.12], t + [-.20, .52, -.12]], [[.18, 0], [.27, 0], [.26, .26], [.19, .26]], shade(.7), up3(0, -.3, -1))
+    for k in range(2):                                                # patterns of the stones, cut from boards, lean against the block
+        t = np.radians(17 + 4 * k)
+        foot = up3(c[0] - .16 + .24 * k, 0, c[2] - .37 - .24 - .05 * k)
+        foot[1] = ground(foot[0], foot[2])
+        M = np.stack([up3(1, 0, .10 * k), up3(0, np.cos(t), np.sin(t)), up3(0, -np.sin(t), np.cos(t)), foot + [0, .30, .09]], 1)
+        prism(p['wood'], [(-.27, -.30), (.27, -.30), (.21, .30), (-.21, .30)], .030, M, shade(1.0 - .2 * k), .005)
 
 
 @small
@@ -337,28 +347,33 @@ def chips(p, c):
         a, r = g.random() * 6.28, .72 + .9 * g.random() ** 2
         x, z = c[0] + np.cos(a) * r, c[2] + np.sin(a) * r * .8
         s = .025 + .05 * g.random()
-        slab(p['stone'], up3(x, ground(x, z) + s * .3, z), [s * 2, s, s * 1.4], a, shade(1.0))
-    a, b = c + [.40, 1.06, .10], c + [.62, .98, -.16]                  # the mallet lies on the stone
-    turned(p['wood'], c + [.0, 1.02, .02], [(.07, 0), (.085, .06), (.08, .15), (.05, .17)], 8, 0., True, .02, 3)
-    post(p['pale'], c + [.0, 1.10, .02], c + [.22, 1.055, .20], .016, 3, 4)
+        M = np.stack([up3(np.cos(a), 0, np.sin(a)), up3(-np.sin(a), 0, np.cos(a)), up3(0, 1, 0), up3(x, ground(x, z) + s * .35, z)], 1)
+        w = np.sort(g.random(5) * .9 + np.arange(5)) * 6.283 / 5
+        prism(p['stone'], np.stack([np.cos(w) * s * 1.3, np.sin(w) * s * .9], 1), s * .9, M, shade(1.0), s * .2)
+    k = unit(up3(.55, 0, .83))                                       # its head is a turned piece of wood, the handle goes through it
+    h = c + [-.04, 1.095, -.04]
+    tube(p['wood'], [h - k * .085, h - k * .06, h + k * .06, h + k * .085], [.060, .072, .072, .060], 14, 2., plain, .01, 3, ends=p['end'])
+    d = up3(k[2], 0, -k[0])
+    tube(p['pale'], [h - d * .085, h + d * .10, h + d * .30 - [0, .012, 0]], [.017, .016, .019], 10, 2., plain, ends=p['end'])
 
 
 def stores(p):
     """stones that are done, trunks and boards: everything waits where the next step needs it"""
     g = np.random.default_rng(15)
     z0 = -3.95
-    for r, n in ((0, 4), (1, 3), (2, 1)):                             # stones in a row on two poles, so that they can be lifted
+    for r, n in ((0, 3), (1, 2), (2, 1)):                             # stones in a row on two poles, so that they can be lifted
         for i in range(n):
-            x = -5.1 - .92 * i - .40 * r
+            x = -6.2 - .92 * i - .46 * r
             y = ground(x, z0) + .12 + .20 + .40 * r
-            slab(p['stone'], up3(x, y, z0 + .05 * g.normal()), [.80 + .06 * g.random(), .385, .62], .03 * g.normal(), shade(.84 + .22 * g.random()))
+            t = .02 * g.normal()
+            ashlar(p['stone'], up3(x, y, z0 + .03 * g.normal()), ([np.cos(t), 0, np.sin(t)], [0, 1, 0], [-np.sin(t), 0, np.cos(t)]), [.80 + .05 * g.random(), .392, .62], shade(.84 + .22 * g.random()), .028)
     for z in (z0 - .2, z0 + .2):
-        post(p['bark'], up3(-8.4, ground(-8.4, z) + .05, z), up3(-4.6, ground(-4.6, z) + .05, z), .07, int(z * 9) + 90, 6)
-    p.stops.append([up3(-7.9, ground(-7.9, z0) + .5, z0), up3(-5.1, ground(-5.1, z0) + .5, z0), .42])
+        pole(p, up3(-8.7, ground(-8.7, z) + .05, z), up3(-5.6, ground(-5.6, z) + .05, z), .07, int(z * 9) + 90)
+    p.stops.append([up3(-8.1, ground(-8.1, z0) + .5, z0), up3(-6.15, ground(-6.15, z0) + .5, z0), .42])
     zt = 7.9                                                         # trunks behind the wheel, two wedges keep them
     for i, (z, y) in enumerate(((0., .20), (.44, .20), (.88, .19), (.22, .57), (.66, .57))):
         y0 = ground(-4.4, zt + z)
-        tube(p['bark'], [up3(-7.0 + .2 * (i % 2), y0 + y, zt + z), up3(-4.6, y0 + y + .01, zt + z), up3(-2.2 - .25 * (i % 3), ground(-2.2, zt + z) + y, zt + z)], [.215, .21, .195], 8, 2., plain, .03, 71 + i, ends=p['end'])
+        tube(p['bark'], [up3(-7.0 + .2 * (i % 2), y0 + y, zt + z), up3(-4.6, y0 + y + .01, zt + z), up3(-2.2 - .25 * (i % 3), ground(-2.2, zt + z) + y, zt + z)], [.215, .21, .195], few(16), 2., plain, .02, 71 + i, ends=p['end'])
     p.stops.append([up3(-6.9, ground(-6.9, zt + .4) + .4, zt + .44), up3(-2.4, ground(-2.4, zt + .4) + .4, zt + .44), .62])
     m = up3(-5.1, 0, 3.55)                                            # a trough with lime, boards beside it
     m[1] = ground(m[0], m[2])
@@ -370,21 +385,25 @@ def stores(p):
     p.stops.append([m + [-.45, .1, 0], m + [.45, .1, 0], .40])
     for i in range(5):                                               # and a pile of planks for the frame
         x, z = -10.4, -3.9
-        slab(p['wood'], up3(x + .04 * (i * 3 % 4), ground(x, z) + .07 + .075 * i, z + .03 * (i * 5 % 3)), [2.3, .065, .82 - .04 * i], .03 * (i % 3 - 1), shade(.80 + .06 * (i * 7 % 4)))
+        for k in range(3):
+            t = .025 * (i % 3 - 1) + .01 * (k - 1)
+            board(p['wood'], up3(x + .05 * (i * 3 % 4) - .04 * k, ground(x, z) + .10 + .058 * i, z + .27 * (k - 1) + .02 * (i * 5 % 3)), (np.cos(t), 0, np.sin(t)), (-np.sin(t), 0, np.cos(t)), [2.3 - .1 * ((i + k) % 2), .25, .052], shade(.78 + .07 * ((i * 7 + k * 3) % 4)), i * 7 + k)
+    for x in (-11.2, -9.6):                                          # on two billets, so that they stay dry
+        ashlar(p['beam'], up3(x, ground(x, -3.9) + .02, -3.9), np.eye(3), [.12, .11, .95], shade(.8), .015)
     p.stops.append([up3(-11.2, ground(-11.2, -3.9) + .2, -3.9), up3(-9.6, ground(-9.6, -3.9) + .2, -3.9), .42])
-    bucket(p, up3(-4.1, ground(-4.1, 3.35), 3.35), .16, .27, 6)
+    pail(p, up3(-4.1, ground(-4.1, 3.35), 3.35), .16, .27, 6)
 
 
 # ------------------------------------------------------------ what moves: shapes around their own zero, for bridges.gd
 def wheel():
     """a drum one can walk in, open to the road, its back boarded shut. Its axle runs along z"""
     p = Pile()
-    n = 28
+    n = 40
     a = 2 * np.pi * np.arange(n) / n
     long = 2 * np.pi * R_ / n
     for i, t in enumerate(a):
         e = up3(np.cos(t), np.sin(t), 0)
-        board(p['wood'], e * (R_ + .03), (0, 0, 1), up3(-e[1], e[0], 0), [DEEP - .10, long * 1.03, .06], shade(.70 + .06 * (i * 5 % 5)), i + 90, True, False, -e)
+        board(p['wood'], e * (R_ + .03), (0, 0, 1), up3(-e[1], e[0], 0), [DEEP - .10, long * 1.045, .06], shade(.70 + .06 * (i * 5 % 5)), i + 90, True, False, -e)
         if i % 2 == 0:                                               # a slat to put one's foot against
             beam(p['pale'], e * (R_ - .012) - [0, 0, DEEP / 2 - .1], e * (R_ - .012) + [0, 0, DEEP / 2 - .1], .06, .035, shade(.52))
     for z in (-DEEP / 2, DEEP / 2 - .16):                            # the two rims
@@ -392,8 +411,21 @@ def wheel():
         for k in range(4):
             f = P[:, k:k + 2]
             mid = np.array([[up3(np.cos(t) * (R_ + .035), np.sin(t) * (R_ + .035), z + .08)] * 2 for t in np.append(a, 0)])
-            sheet(p['beam'], f, f.mean(1, keepdims=True) - mid, c=np.tile(shade((.9, .8, .9, .7)[k]), (n + 1, 2, 1)))
-    m = 15                                                           # the back, boards upright beside each other
+            w = np.linalg.norm(f[0, 1] - f[0, 0]) / 2
+            sheet(p['beam'], f, f.mean(1, keepdims=True) - mid, c=np.tile(shade((.9, .8, .9, .7)[k]), (n + 1, 2, 1)),
+                  uv=np.stack([np.tile([.1 + .21 * k, .1 + .21 * k + w], (n + 1, 1)), np.repeat(np.arange(n + 1)[:, None] * long / 2, 2, 1)], 2))      # the grain runs round it
+        for k in range(8):                                           # it is made of eight bent pieces, a dowel on each side of every joint
+            for dz in (-.004, .164):
+                for o in (-.045, .045):
+                    t = 2 * np.pi * (k + .5) / 8 + o
+                    q = up3(np.cos(t) * (R_ + .035), np.sin(t) * (R_ + .035), z + dz)
+                    tube(p['pale'], [q - [0, 0, .006], q + [0, 0, .006]], [.022, .022], 10, 2., plain, ends=p['end'])
+            t = 2 * np.pi * (k + .5) / 8
+            e = up3(np.cos(t), np.sin(t), 0)
+            for zz, sg in ((z - .002, -1), (z + .162, 1)):
+                a_, b_, w_ = e * (R_ - .055), e * (R_ + .125), up3(-e[1], e[0], 0) * .004
+                quad(p['beam'], [a_ - w_ + [0, 0, zz], a_ + w_ + [0, 0, zz], b_ + w_ + [0, 0, zz], b_ - w_ + [0, 0, zz]], [[0, 0], [.01, 0], [.01, .1], [0, .1]], shade(.2), up3(0, 0, sg))
+    m = 16                                                           # the back, boards upright beside each other
     x = np.linspace(-R_ - .02, R_ + .02, m + 1)
     h = np.sqrt(np.maximum((R_ + .02) ** 2 - x ** 2, .002))
     g = np.random.default_rng(2)
@@ -402,10 +434,9 @@ def wheel():
         for z, sg in ((DEEP / 2 - .10, -1), (DEEP / 2 - .04, 1)):
             q = [up3(x[i], -h[i], z), up3(x[i + 1], -h[i + 1], z), up3(x[i + 1], h[i + 1], z), up3(x[i], h[i], z)]
             quad(p['wood'], q, [[u, h[i] / 2], [u + .09, h[i + 1] / 2], [u + .09, -h[i + 1] / 2], [u, -h[i] / 2]], f, up3(0, 0, sg))
-    tube(p['bark'], [up3(0, 0, DEEP / 2 - .06), up3(0, 0, DEEP / 2 + .74)], [.17, .15], 10, 2., plain, .01, 4, close=True)
-    for k in range(5):                                               # the rope lies round the axle
-        t = np.linspace(0, 2 * np.pi, 11)
-        tube(p['cloth'], np.stack([np.cos(t) * .185, np.sin(t) * .185, DEEP / 2 + .22 + .045 * k + 0 * t], 1), np.full(11, .022), 4, 2., plain)
+    tube(p['bark'], [up3(0, 0, DEEP / 2 - .06), up3(0, 0, DEEP / 2 + .74)], [.17, .16], 18, 2., plain, .01, 4, ends=p['end'])
+    t = np.linspace(0, 12 * np.pi, 97)                               # the rope lies round the axle, turn beside turn
+    cord(p, np.stack([np.cos(t) * .186, np.sin(t) * .186, DEEP / 2 + .20 + .044 * t / (2 * np.pi)], 1), .022)
     return p
 
 
@@ -413,10 +444,14 @@ def stone_():
     """what hangs on the rope: a stone of the arch in two loops. Its zero is where the rope holds it"""
     p = Pile()
     y = -1.05
-    slab(p['stone'], up3(0, y, 0), [.82, .46, .60], 0., shade(.98))
+    ashlar(p['stone'], up3(0, y, 0), np.eye(3), [.82, .46, .60], shade(.98), .03)
     for x in (-.24, .24):
-        L = [up3(0, 0, 0), up3(x, y + .25, .315), up3(x, y - .245, .315), up3(x, y - .245, -.315), up3(x, y + .25, -.315), up3(0, 0, 0)]
-        tube(p['cloth'], L, [.018] * 6, 4, 2., plain)
+        L = [(0, 0)] + [(.12 * k, y + .25 + (1.05 - .25) * (1 - k) * .98) for k in (.5,)] + [(.30, y + .252), (.318, y + .215), (.318, y - .20), (.30, y - .242), (.26, y - .247)]
+        P = [up3(x * min(1, abs(b_) / .8), b_, a_) for a_, b_ in L]
+        P = P + [up3(q[0], q[1], -q[2]) for q in P[::-1]]
+        cord(p, P, .018)
+    a = np.linspace(0, 2 * np.pi, 13)                                # an iron ring takes all four
+    tube(p['iron'], np.stack([np.cos(a) * .05, .03 + np.sin(a) * .05, 0 * a], 1), np.full(13, .012), 8, 2., plain)
     return p
 
 
@@ -424,8 +459,8 @@ def basket_():
     """a basket with bread for whoever works on the pillar. Its zero is on the rope"""
     p = Pile()
     for q in (-.18, .18):
-        post(p['cloth'], up3(0, 0, 0), up3(q, -.55, 0), .012, 3, 3)
-    turned(p['wicker'], up3(0, -.92, 0), [(.20, 0), (.27, .16), (.30, .38), (.27, .38), (.22, .10)], 10, 0., True, .03, 2)
+        cord(p, [up3(0, .02, 0), up3(q * .6, -.30, 0), up3(q * 1.55, -.56, 0)], .010)
+    turned(p['wicker'], up3(0, -.92, 0), [(.004, 0), (.20, 0), (.27, .16), (.30, .36), (.31, .38), (.27, .39), (.22, .10)], 16, 0., True, .015, 2)
     return p
 
 
@@ -455,6 +490,18 @@ def solid(x, z):
     side = np.maximum(np.abs(u - 1.64) - .22, np.abs(v) - DEEP / 2)
     back = np.maximum(u - 1.86, np.abs(v - DEEP / 2 - .02) - .10)
     return np.minimum(side, back)
+
+
+def trod(x, z):
+    """metres from the masons' yard: there the earth is bare, and nothing grows through what stands in it"""
+    def way(a, b, r):
+        a, b = np.array(a, float), np.array(b, float)
+        d = b - a
+        t = np.clip(((x - a[0]) * d[0] + (z - a[1]) * d[1]) / (d @ d + 1e-9), 0, 1)
+        return np.hypot(x - a[0] - d[0] * t, z - a[1] - d[1] * t) - r
+    on = np.maximum(np.maximum(-3.9 - x, x - END - .3), np.abs(z) - W - .5)
+    return np.minimum.reduce([on, way((-4.4, 5.0), (1.2, 5.2), 1.5), way((-9.2, 5.1), (-7.2, 5.1), 1.75), way((-7., 5.), (-4., 4.2), 1.1), way((-8.3, -3.95), (-6.0, -3.95), .62), way((-.55, 7.4), (-.55, 6.), .9), way((-11.2, -3.9), (-9.4, -3.9), .62),
+                              way((-7., 8.35), (-2.2, 8.35), .8), way((-5.4, 1.4), (-5.6, 4.4), .9)])
 
 
 def measures():
