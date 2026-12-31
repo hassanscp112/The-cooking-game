@@ -101,6 +101,11 @@ func horse() -> Horse:
 	return cart().horse if is_instance_valid(cart().horse) else null
 
 
+## Hooking the food cart on behind is still the old way with its many moves, and nobody can come home with both. Until that is made as easy as the rest,
+## the camp stays where it is once the food cart is bought. Only the tests switch it on
+static var built := false
+
+
 ## there are two carts now, and somewhere to go
 func two() -> bool:
 	return t != null and t.cart != null and t.way != null and cart() != null and cart().stage == KitchenComes.DONE and t.journey.stand != Transform3D.IDENTITY and horse() != null

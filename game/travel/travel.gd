@@ -190,9 +190,9 @@ func _mind_way() -> void:
 		_tables(true)
 
 
-## may things be packed? Not between the day the food cart is paid for and the day it stands
+## May things be packed? Not between the day the food cart is paid for and the day it stands, and then not before one can travel with both
 func may_pack() -> bool:
-	return journey.kitchen_cart.stage < KitchenComes.PAID or journey.kitchen_cart.stage == KitchenComes.DONE
+	return journey.kitchen_cart.stage < KitchenComes.PAID or journey.kitchen_cart.stage == KitchenComes.DONE and Train.built
 
 
 ## a friend who comes late has made it already, from the list of all things
@@ -525,7 +525,7 @@ func _horse_home() -> void:
 func _mind_horse(dt: float) -> void:
 	var on_it := int(poles.where == "cart") + int(pot.where == "cart")
 	_begun = maxf(0.0, _begun - dt)
-	var needs := way != null and may_pack() and not rolls.on and (on_it > 0 and packing or _begun > 0.0 or hitched or train.tied or not home())      # you begin to pack, and it sees that you are leaving: it is there when you are done
+	var needs := way != null and (may_pack() or not home()) and not rolls.on and (on_it > 0 and packing or _begun > 0.0 or hitched or train.tied or not home())      # you begin to pack, and it sees that you are leaving: it is there when you are done
 	wanted = needs
 	if wanted and not harnessed() and _calls != 1:
 		if train.first_may_come():
