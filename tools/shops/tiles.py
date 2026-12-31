@@ -46,7 +46,7 @@ TILES = {
     'glow': ('food_flour', None, 2., 0, .0, 1.35, (1., 1., 1.)),
 }
 NAMES = list(TILES) + ['food%d' % k for k in range(6)]           # the last ones: the skins of all foods, see foods.py
-GOODS = ('more0', 'more1', 'lentils', 'peas', 'peppercorn', 'turmeric', 'pot', 'pour', 'weave', 'plait')      # what came later, behind all others: more skins, and what goods.py paints
+GOODS = ('more0', 'more1', 'lentils', 'peas', 'peppercorn', 'turmeric', 'pot', 'pour', 'weave', 'plait', 'buff', 'slip', 'honeyed')      # what came later, behind all others: more skins, and what goods.py paints
 NAMES += list(GOODS)
 
 
