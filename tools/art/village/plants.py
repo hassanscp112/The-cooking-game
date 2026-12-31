@@ -18,6 +18,7 @@ LAVENDER, DAISY = box(256, 192, 128, 96), box(384, 192, 128, 96)
 CARROT, WEED = box(0, 288, 128, 96), box(128, 288, 160, 128)
 BUNCH, POPPY = box(288, 288, 64, 128), box(352, 288, 160, 96)
 LEEK, FLAT = box(0, 384, 128, 128), box(128, 416, 160, 96)
+SPRIG, SHOOT, ROSY = box(288, 416, 88, 96), box(376, 416, 44, 96), box(420, 416, 92, 96)      # a handful of ivy, the end of a shoot, a handful of rose
 OAK, FERN = [(0, 0, 256, 256), (256, 0, 512, 256)], [(0, 256, 320, 306), (0, 306, 320, 356)]      # the camp's, see ../place/leaves.py
 BUSH = (0, 356, 256, 512)
 
@@ -192,6 +193,32 @@ def sheet(src, path):
         m = m.crop((int(m.width * .36), 0, int(m.width * .64), m.height)).resize((m.width // 7, m.height))
         lay(im, m, (w * (.5 + .10 * u), h - 2), np.pi / 2 - u * .75, h * (.92 - .28 * abs(u)))
     put(im, LEEK)
+    # what climbers are put together from. Their leaves are as big as real ones, and no edge is straight
+    for b, kind in ((SPRIG, 'ivy'), (ROSY, 'beech')):
+        im = canvas(b)
+        w, h = im.size
+        for k in range(3):                                           # stems, from below in the middle
+            a = np.pi / 2 + (k - 1) * .24
+            t = np.linspace(0, 1, 6)[:, None]
+            twig(im, np.array([w / 2, h - 4]) + np.array([np.cos(a), -np.sin(a)]) * h * .70 * t, 5, (58, 46, 33))
+        spots = sorted(((r, a) for r, a in zip(g.random(64) ** .62, g.random(64) * 6.283)), key=lambda q: -q[0])
+        for r, a in spots:                                           # from the rim inwards, each leaf points away from the stem's end
+            q = np.array([w * (.5 + .36 * r * np.cos(a)), h * (.53 + .37 * r * np.sin(a))])
+            up = np.arctan2(h * .92 - q[1], q[0] - w / 2)
+            lay(im, leaf(kind, .35 * g.random() ** 2), q, up + g.normal() * .55, h * (.165 + .07 * g.random()) * (1.05 - .25 * r))
+        if kind == 'beech':
+            for x, y, r in ((.36, .36, .085), (.64, .60, .075)):
+                bloom(im, (w * x, h * y), h * r, CREAM if y < .5 else PINK, many=8)
+        put(im, b)
+    im = canvas(SHOOT)
+    w, h = im.size
+    t = np.linspace(0, 1, 16)
+    q = np.stack([w * (.5 + .10 * np.sin(t * 5)), h * (.98 - .90 * t)], 1)
+    twig(im, q, 7, (62, 54, 34))
+    for j in range(1, 15):
+        sd = 1 if j % 2 else -1
+        lay(im, leaf('ivy', .3 * g.random()), q[j], np.pi / 2 - sd * (1.05 - .03 * j), h * (.185 - .0075 * j))
+    put(im, SHOOT)
     # the colour goes on under the holes, so that no dark or light rim shows from far away
     from scipy import ndimage
     a = np.asarray(out).copy()
@@ -231,20 +258,41 @@ def clump(s, b, m, wide, high, turn=0., cards=2, seed=0, dark=.40, light=1., swa
         card(s, b, f, d * wide / 2 * (.9 + .2 * g.random()), -o * wide * .16 * e + [0, h, 0], dark, light * (.88 + .2 * g.random()), sway)
 
 
-def climber(s, b, at_, out, wide, high, seed=0, rows=3, hug=.05, flip=None):
-    """something that hangs on a wall. at_(t, y): the place on the wall, t from -1 to 1 over its width, y in metres down from its upper edge. out: away from the wall"""
+def climber(s, b, at_, out, wide, high, seed=0, hug=.03):
+    """something that climbs a wall: stems from the foot of the wall that fan out, hands of leaves along them that lift from the wall, and at the ends shoots that try the next stones.
+    b: IVY or ROSE. at_(t, y): the place on the wall, t from -1 to 1 over its width, y in metres down from its upper edge. out: away from the wall"""
     g = np.random.default_rng(seed)
-    n = 4
-    t, k = np.linspace(-1, 1, n + 1), np.linspace(0, 1, rows + 1)
-    v = np.array([[np.asarray(at_(x, high * y)) + np.asarray(out) * (hug + .10 * np.sin(np.pi * y) * (.4 + .9 * g.random()) + .05 * g.random()) for x in t] for y in k])
-    u = (t + 1) / 2
-    if g.random() < .5 if flip is None else flip:
-        u = 1 - u
-    m = np.stack([uv(b, u, np.full(n + 1, y)) for y in k])
-    c = np.stack([np.tile([.72 + .30 * g.random(), .35 * y, 0, 0], (n + 1, 1)) * [1, 1, 1, 1] for y in k])
-    i, j = np.meshgrid(np.arange(rows), np.arange(n), indexing='ij')
-    a = (i * (n + 1) + j).ravel()
-    s.mesh(v.reshape(-1, 3), np.concatenate([np.stack([a, a + 1, a + n + 2], 1), np.stack([a, a + n + 2, a + n + 1], 1)]), m.reshape(-1, 2), c.reshape(-1, 4))
+    out = unit(np.asarray(out, float))
+    n = max(5, int(round(wide / .21)))
+    foot = g.uniform(-.35, .35)
+    spots = []
+    for k in range(n):
+        e = 2 * (k + .5) / n - 1 + g.normal() * .06                 # where it wants to go
+        top = high * (.02 + .30 * abs(e) ** 1.5 + .38 * g.random() ** 1.6)
+        m = max(3, int(np.hypot(high - top, (e - foot * .5) * wide / 2 * 1.15) / .17))
+        r = np.linspace(0, 1, m)
+        t = foot * .5 + (e - foot * .5) * r ** .75 + np.cumsum(g.normal(size=m)) * .030
+        y = high - (high - top) * r
+        for i in range(m):
+            spots.append((t[i], y[i], i == m - 1, r[i]))
+    place = lambda t, y: np.asarray(at_(t, y), float)
+    for t, y, last, r in spots:
+        if not last and g.random() < .10:                            # a gap where one sees the wall
+            continue
+        m = place(t + g.normal() * .10 / wide, y + g.normal() * .05)
+        right, up = place(t + .02, y) - place(t - .02, y), place(t, y - .05) - place(t, y + .05)
+        right, up = unit(right), unit(up)
+        a = g.normal() * .55 + .45 * (t - foot) * r
+        d, q = up * np.cos(a) + right * np.sin(a), right * np.cos(a) - up * np.sin(a)
+        end = b is IVY and (last or g.random() < .10)
+        what = SHOOT if end else SPRIG if b is IVY else ROSY
+        h = g.uniform(.34, .46) * (1.05 if end else 1.)
+        w = h * (what[2] - what[0]) / (what[3] - what[1])
+        lift = g.uniform(.015, .085) if not end else .02
+        near = m + out * (hug + lift)
+        lean = out * h * (g.uniform(.02, .22) if not end else .06) + q * h * g.normal() * .05
+        light = (.40 + 4.2 * lift) * g.uniform(.84, 1.10) * (.92 if b is IVY else 1.05)            # what lies behind is darker
+        card(s, what, near - d * h * .5, q * w / 2, d * h + lean, light * .80, light, .30 * g.random())
 
 
 def cabbage(p, m, r, seed):
