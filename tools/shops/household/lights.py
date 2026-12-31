@@ -109,6 +109,7 @@ def chain(b, a, c, long=.034, r=.0028, tile=None):
     d = unit(c - a)
     s = unit(np.cross(d, [0, 0, 1] if abs(d[2]) < .8 else [1, 0, 0]))
     w = np.cross(d, s)
+    b.tube([a, c], r * .5, 3, 'iron', caps=False)                # a wire within, nobody sees it: from afar, where the links are left out, it is the chain
     for k in range(n):
         link(b, a + (c - a) * (k + .5) / n, d, s if k % 2 else w, L / n * 1.28, r)
 

@@ -348,13 +348,13 @@ def workshop(b):
     high = CEIL - .168                                           # the underside of the beams
     # x, beam, kind, size, how strong it burns, how much chain. Over the bench they hang low, where one walks high
     for x, i, kind, size, lit, drop in (
-            (-2.05, 0, 'cage', .95, 0, .16), (-1.50, 0, 'horn', 1.0, 0, .05), (-1.02, 0, 'copper', .92, 0, .20), (.86, 0, 'clay', .90, 0, .10), (1.36, 0, 'brim', .95, 0, .20),
-            (-1.78, 1, 'brim', .95, .22, .10), (-1.18, 1, 'clay', .92, 0, .03), (-.52, 1, 'horn', 1.05, 0, 0), (.10, 1, 'cage', .92, 0, 0), (.72, 1, 'copper', .95, 0, .06), (1.30, 1, 'horn', .90, 0, .10),
-            (-1.30, 2, 'cage', .90, 0, 0), (-.66, 2, 'copper', .85, 0, 0), (.02, 2, 'box', .84, 0, 0), (.80, 2, 'brim', .90, 0, 0),
-            (-.98, 3, 'horn', .95, 0, 0), (.42, 3, 'clay', .85, 0, 0), (1.06, 3, 'cage', .90, 0, 0),
+            (-2.05, 0, 'cage', .95, 0, .16), (-1.50, 0, 'horn', 1.0, 0, .05), (.86, 0, 'clay', .90, 0, .10), (1.36, 0, 'brim', .95, 0, .20),
+            (-1.78, 1, 'brim', .95, .22, .10), (-1.18, 1, 'clay', .92, 0, .03), (.10, 1, 'cage', .92, 0, 0), (.72, 1, 'copper', .95, 0, .06), (1.30, 1, 'horn', .90, 0, .10),
+            (-1.30, 2, 'cage', .90, 0, 0), (.02, 2, 'box', .84, 0, 0), (.80, 2, 'brim', .90, 0, 0),
+            (-.98, 3, 'horn', .95, 0, 0), (.42, 3, 'clay', .85, 0, 0),
             (-1.42, 4, 'clay', .84, 0, 0), (-.30, 4, 'brim', .90, 0, 0), (.62, 4, 'horn', 1.0, .62, 0),
-            (-1.96, 5, 'box', .84, 0, 0), (-.86, 5, 'cage', .92, 0, 0), (.16, 5, 'copper', .88, 0, 0), (1.04, 5, 'clay', .86, 0, 0),
-            (-2.10, 6, 'horn', .96, .55, 0), (-1.40, 6, 'copper', .85, 0, 0), (-.46, 6, 'box', .82, 0, 0), (.72, 6, 'cage', .90, .16, 0),
+            (-1.96, 5, 'box', .84, 0, 0), (.16, 5, 'copper', .88, 0, 0), (1.04, 5, 'clay', .86, 0, 0),
+            (-2.10, 6, 'horn', .96, .55, 0), (-.46, 6, 'box', .82, 0, 0), (.72, 6, 'cage', .90, .16, 0),
             (-2.22, 7, 'brim', .92, 0, 0), (.34, 7, 'horn', .92, 0, 0), (1.02, 7, 'copper', .85, 0, 0)):
         hung(b, x, b.beams[i], high, kind, size, 100 + 7 * k, lit, drop)
         k += 1
@@ -991,20 +991,22 @@ def main(quick):
     k = (t[:, 0] == NAMES.index('coal')) & (np.linalg.norm(m - e, axis=1) < .30)
     l[k, :, 2] += .15 + 1.0 * np.clip(1 - np.hypot(p[k][..., 0] - e[0], p[k][..., 2] - e[2]) / .26, 0, 1) * np.random.default_rng(5).uniform(.3, 1.3, (k.sum(), 1))
     full = len(p)
+    print('light %.0f s' % (time.time() - t0), flush=True)
     see = seen(p, b, ~big)                                         # from below, from above, from the road
     long = np.linalg.norm(p - np.roll(p, 1, 1), axis=2).max(1) > .24
     see[0] |= pane & (m[:, 1] < 0)
     see[1] |= pane
+    print('seen %.0f s' % (time.time() - t0), flush=True)
     lost = long & ~see[0] & ~see[1]
     see[:2] |= lost                                                # so big that a corner of it may show where nobody looked
     k = see.any(0)
     v, uv, c, w, tri = mk.corners(p[k], u[k], bl[k], t[k], s[k], l[k])
     a, big, see, near_ = np.concatenate([c, w[:, 1:]], 1), big[k], see[:, k], (m[k, 1] < 1.98) | (m[k, 1] > CEIL + .03)
     # pieces, so that nobody has to draw what they can't see: from below only, from both floors, from above only. And all that shows from the road once more, plainer
-    pieces = dict(Low=see[0] & ~see[1], Both=see[0] & see[1], High=see[1] & ~see[0], Out=see[2])
+    pieces = dict(Low=see[0] & ~see[1], Both=see[0] & see[1], High=see[1] & ~see[0], WeakLow=see[0] | see[2] & (m[k, 1] < CEIL), WeakHigh=see[1] | see[2] & (m[k, 1] >= CEIL))      # the last two: for weak phones, and for who stands outside
     use = sum((np.bincount(np.unique(tri[pieces[x]]), minlength=len(v)) for x in ('Low', 'Both', 'High')))
     sure = (use > 1).astype(np.uint8)                              # where two pieces meet nothing moves
-    LIGHT_, HOUSE, THING, HUNG = np.array([.40, .28, .30, .30, .40]), float(os.environ.get('THIN', .010)), float(os.environ.get('THING', .0026)), .005
+    LIGHT_, HOUSE, THING, HUNG = np.array([.40, .28, .30, .30, .40]), float(os.environ.get('THIN', .010)), float(os.environ.get('THING', .0030)), .006
     size = np.where(big, 9., lengths(v, tri))
 
     def fair(at, off, light_, photo, hold, share=float(os.environ.get('SHARE', FAIR))):
@@ -1017,13 +1019,13 @@ def main(quick):
             out.append(i[np.asarray(thinner(v[i], uv[i] * photo * (o / off), a[i] * light_ * (o / off), q.reshape(-1, 3), float(o), None if hold is None else hold[i])).reshape(-1, 3)])
         return np.concatenate(out)
 
-    parts_ = {}
+    parts_, sharp = {}, ('Low', 'Both', 'High')
     for name, on in pieces.items():
         o = []
-        for of, off, light_, photo in ((big, HOUSE, LIGHT_, .5), (~big & near_, THING, .10, .1), (~big & ~near_, HUNG, .15, .1)) if name != 'Out' else ((big, .03, LIGHT_, .5), (~big, .025, .08, .1)):
-            q = on & of & ((size > .10) | (name != 'Out'))
+        for of, off, light_, photo in ((big, HOUSE, LIGHT_, .5), (~big & near_, THING, .10, .1), (~big & ~near_, HUNG, .15, .1)) if name in sharp else ((big, .04, LIGHT_ * .7, .3), (~big, .035, .05, .05)):
+            q = on & of & ((size > .05) | (name in sharp))
             if q.any():
-                o.append(fair(q, off, light_, photo, *((sure,) if name != 'Out' else (None, .06))))
+                o.append(fair(q, off, light_, photo, *((sure, FAIR if off != HUNG else .020) if name in sharp else (None, .085))))
         parts_[name] = np.concatenate(o)
         print('%-5s %6d corners' % (name, len(np.unique(parts_[name]))), end=' ')
         print('%-5s %6d of %6d, house %d' % (name, len(parts_[name]), on.sum(), len(o[0])))
@@ -1049,7 +1051,7 @@ def main(quick):
     g.save(os.path.join(OUT, 'keeper.glb'))
     fl = lambda a: [round(float(x), 4) for x in form.lean(np.asarray(a, float))]
     json.dump(dict(marks={k: [fl(a), round(d, 2)] for k, (a, d) in b.marks.items()}, solid=[[o[0], fl(o[1]), *o[2:]] for o in b.solid],
-                   lamps=[dict(at=fl(q.at), power=float(q.power), kind=q.kind, real=bool(q.power > .8)) for q in b.lamps], upper=round(CEIL + .03, 3), hooks=round(CEIL - .168, 3), floors=floors()), open(os.path.join(HERE, '..', '..', 'game', 'shops', 'keeper.json'), 'w'), separators=(',', ':'))
+                   lamps=[dict(at=fl(q.at), power=float(q.power), kind=q.kind, real=bool(q.power >= .6)) for q in b.lamps], upper=round(CEIL + .03, 3), hooks=round(CEIL - .168, 3), floors=floors()), open(os.path.join(HERE, '..', '..', 'game', 'shops', 'keeper.json'), 'w'), separators=(',', ':'))
     print('%d lanterns below. %d made, %d for the light, %d ever seen, %.0f s' % (b.hung, raw, full, k.sum(), time.time() - t0))
 
 
@@ -1102,17 +1104,34 @@ def seen(p, b, things):
     for k in range(20):
         out.append(v3(W + r.uniform(1.5, 7), r.uniform(1.4, 3.), r.uniform(-3, 3)))
         out.append(v3(r.uniform(-2, 2), r.uniform(1.4, 2.4), -D - r.uniform(1.2, 6)))
-    def look(es, see, of):
-        r.shuffle(es)
+    def look(es, see, of, far=99.):
+        np.random.default_rng(3).shuffle(es)
         for e in es:
-            i = np.nonzero(of & ~see & (np.sum((e - m) * f, 1) > 0))[0]
+            i = np.flatnonzero(of & ~see)
+            d = e - m[i]
+            i = i[(np.sum(d * f[i], 1) > 0) & (np.sum(d * d, 1) < far * far)]
             if len(i):
                 o = dots[i].reshape(-1, 3)
                 q = np.asarray(sc.run(o.astype(np.float32), (e - o).astype(np.float32), dists=np.full(len(o), .999, np.float32), query='OCCLUDED'))
                 see[i] = (q < 0).reshape(len(i), -1).any(1)
         return see
     every, none = np.ones(len(p), bool), lambda: np.zeros(len(p), bool)
-    return np.array([look(near, look(low, none(), every), things), look(near_up, look(up, none(), every), things), look(out, none(), every)])
+    jobs = (lambda: look(near, look(low, none(), every), things, 1.7), lambda: look(near_up, look(up, none(), every), things, 1.7), lambda: look(out, none(), every))
+    ways = []
+    for job in jobs:                                              # each on a processor of its own
+        a, c = os.pipe()
+        if os.fork() == 0:
+            os.close(a)
+            with os.fdopen(c, 'wb') as w:
+                w.write(np.packbits(job()).tobytes())
+            os._exit(0)
+        os.close(c)
+        ways.append(a)
+    got = [np.unpackbits(np.frombuffer(os.fdopen(a, 'rb').read(), np.uint8))[:len(p)].astype(bool) for a in ways]
+    for _ in ways:
+        os.wait()
+    assert all(len(g) == len(p) for g in got)
+    return np.array(got)
 
 
 if __name__ == '__main__':
