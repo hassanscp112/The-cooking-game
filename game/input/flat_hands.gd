@@ -101,6 +101,7 @@ var _fling := 0.0                # seconds left of the arm's swing after a throw
 var _again := 0.0                # until the next shove
 var _threw: Item                 # and what you threw last
 var _threw_t := 0.0
+var _threw_up := false           # straight up, to catch it again yourself
 var _with_it: Array[Item] = []    # with all that lay in it
 var _vessel: Item                # what you pour into or stir in
 var _tip := 0.0                  # radians
@@ -986,6 +987,7 @@ func _throw() -> void:
 	h.squeeze = 0.0
 	_threw = it
 	_threw_t = 0.0
+	_threw_up = v.y > Vector2(v.x, v.z).length() * 1.7
 	_fling = 0.24
 	done["throw"] = true
 	done["hurl"] = done.has("hurl") or state == HURL
@@ -1006,10 +1008,13 @@ func _shove() -> void:
 func _flying() -> void:
 	if state != FREE and state != CARRY or cook._sits > 0.0:
 		return
+	if is_instance_valid(_threw) and not _threw.holders.is_empty():      # somebody has it: what comes back now comes from them
+		_threw = null
+		_with_it = []
 	var some := cook.kitchen.items if cook.kitchen.cooks.size() > 1 else cook.kitchen.moving_ones()      # what a friend threw isn't moved by the physics here
 	for it in some:
-		if it.shelved or it.sleeping or not it.holders.is_empty() or it.inside or it.carrier or _threw_t < 0.45 and (it == _threw or it in _with_it):
-			continue
+		if it.shelved or it.sleeping or not it.holders.is_empty() or it.inside or it.carrier or _threw_t < (0.45 if _threw_up else 3.0) and (it == _threw or it in _with_it):
+			continue                                         # what you threw away and bounces back from the cart doesn't end in your hand again
 		var v := it.pace()
 		if Vector2(v.x, v.z).length() < 1.8 or it.card.has("dips") and cook.kitchen.vessel_at(it.global_position, it):      # a ladle that got a knock stays in its pot
 			continue
@@ -1031,6 +1036,7 @@ func _flying() -> void:
 				it.fly(Vector3(-v.x * 0.25, 1.4, -v.z * 0.25), Vector3(5, 0, 3))
 				_threw = it
 				_threw_t = 0.0
+				_threw_up = false
 				cook.kitchen.shove(cook, Vector2(v.x, v.z).limit_length(6.0) * clampf(it.mass, 0.15, 0.6))
 			return
 
@@ -2301,6 +2307,7 @@ func _put_away() -> void:
 		Homeward.at(cook.kitchen).send(it, to)
 		_threw = it
 		_threw_t = 0.0
+		_threw_up = false
 		_go(FREE)
 	else:
 		_hit = {}
