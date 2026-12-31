@@ -99,7 +99,7 @@ def skein(b, top, long, dye, seed=0, wide=.075):
 
 
 def pane(b, side, a, c, lo, hi):
-    """a window seen from inside: its niche, slanting so that more light comes in, and the horn"""
+    """a window seen from inside: its niche, slanting so that more light comes in, open to the glass: the glass itself comes with the outside (craft.glass)"""
     f = {'front': lambda t, y, o: v3(t, y, D + o), 'back': lambda t, y, o: v3(t, y, -D - o), 'left': lambda t, y, o: v3(-W - o, y, t), 'right': lambda t, y, o: v3(W + o, y, t)}[side]
     m = f((a + c) / 2, (lo + hi) / 2, DEEP / 2)
     def face(p, uv, tile):
@@ -110,7 +110,6 @@ def pane(b, side, a, c, lo, hi):
     for t0, y0, t1, y1, what in ((a, lo, a, hi, 'plaster'), (c, lo, c, hi, 'plaster'), (a, hi, c, hi, 'wood')):
         L = math.hypot(t1 - t0, y1 - y0)
         face([f(t0, y0, 0), f(t1, y1, 0), f(t1, y1, DEEP), f(t0, y0, DEEP)], [(0, 0), (0, L), (DEEP, L), (DEEP, 0)], what)
-    face([f(a, lo, DEEP), f(c, lo, DEEP), f(c, hi, DEEP), f(a, hi, DEEP)], [(0, 0), (c - a, 0), (c - a, hi - lo), (0, hi - lo)], 'horn:cream')
     out = unit(f(0, 0, 0) - f(0, 0, 1.))
     s0, s1 = f(a - .07, lo - .02, -.05), f(c + .07, lo - .02, -.05)
     b.plank(s0 - out * DEEP / 2, s1 - out * DEEP / 2, DEEP + .16, .05, UP, 'wood', 2, .008, wob=.08)

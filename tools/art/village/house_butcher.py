@@ -102,15 +102,15 @@ def cleaver(p, m, long, d, up, out=ONE):
     tube(p['iron'], [a - d * .03 * s, a - d * .10 * s], [.066 * s] * 2, 8, 2., plain, close=True)
 
 
-def stump(p, m, r, h, seed=0):
+def stump(p, m, r, h, seed=0, roots=(1.1, 2.8, 4.5, 6.2)):
+    """roots: which way each of them goes, in radians from +x towards +z"""
     g = np.random.default_rng(seed)
     turned(p['bark'], m, [(r * 1.30, -.3), (r * 1.18, .02), (r * 1.02, h * .3), (r, h * .7), (r * .97, h - .05), (r * .93, h)], 14, .2, False, .05, seed)
     a = .2 + 2 * np.pi * np.arange(15) / 14
     e = np.stack([np.cos(a), 0 * a, -np.sin(a)], 1) * r * .94 + m + [0, h, 0]
     for i in range(14):
         p['end'].tris([[m + [0, h + .015, 0], e[i], e[i + 1]]], [[[.5, .5], [.5 + r / 2 * np.cos(a[i]), .5 + r / 2 * np.sin(a[i])], [.5 + r / 2 * np.cos(a[i + 1]), .5 + r / 2 * np.sin(a[i + 1])]]], [np.tile(ONE, (3, 1))])
-    for k in range(4):                                                # roots
-        b = 1.1 + 1.7 * k + g.normal() * .2
+    for k, b in enumerate(roots):
         o = up3(np.cos(b), 0, np.sin(b))
         tube(p['bark'], [m + o * r * .8 + [0, .26, 0], m + o * r * 1.3 + [0, .10, 0], m + o * r * (1.75 + .2 * g.random()) - [0, .10, 0]], [.20, .13, .05], 6, 2., plain, .06, k)
 
@@ -236,12 +236,12 @@ def outside(h):
     slab(p['stone'], up3((a + b) / 2, lo - .05, d + .10), [b - a + .5, .12, .44], 0.)
     flap(p, h, RED, 4)
     # ---- before it the biggest cleaver
-    m = up3(w - .55, -h['stands'] - .05, d + PORCH + 1.45)
-    stump(p, m, .88, .74, 4)
+    m = up3(3.45, -h['stands'] - .05, d + PORCH + 1.65)                 # clear of the bridge's low wall and of the porch, all roots run towards the street
+    stump(p, m, .80, .74, 4, (-.10, .75, 1.75, 2.75))
     t = np.radians(-28)
     dd = up3(np.cos(t), -.16, np.sin(t))
     cleaver(p, m + [0, .68, 0] - dd * .80, 1.62, dd, unit(Y + dd * .17 + Z * .10))
-    p.stops.append([m, .98, None])
+    p.stops.append([m, .90, None])
     for k in range(9):                                                # chips round it
         q = m + up3(np.cos(k * 2.4), 0, np.sin(k * 2.4)) * (1.1 + .5 * g.random())
         slab(p['end'], q + [0, .055, 0], [.10 + .10 * g.random(), .03, .06], g.random() * 6, ONE, tip=g.normal() * .3)

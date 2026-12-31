@@ -21,6 +21,21 @@ def small(f):
     return g
 
 
+def stands(f):
+    """something that stands on whatever is under it: the ground, a step, a crate. The builder sets it down there (settle.py), so nobody has to know how high the ground is outside"""
+    import functools
+    @functools.wraps(f)
+    def g(p, *a, **k):
+        had, n = {q: len(s.v) for q, s in p.of.items()}, len(p.stops)
+        r = f(p, *a, **k)
+        new = {q: (had.get(q, 0), len(s.v)) for q, s in p.of.items() if len(s.v) > had.get(q, 0)}
+        p.stood = [e for e in p.stood if not any(q in new and e[0][q][0] >= new[q][0] for q in e[0])]      # what it is made of doesn't stand by itself
+        if new:
+            p.stood.append([new, n, len(p.stops)])
+        return r
+    return g
+
+
 def turned(s, m, rings, sides=9, turn=0., close=True, rough=0., seed=0, lean=(0., 0.)):
     """a round thing that stands: rings = [(radius, height)] from its foot up"""
     g = np.random.default_rng(seed)
@@ -149,11 +164,37 @@ def ring(s, m, r, thick, sides=7, n=(0, 0, 1), c=1.):
     tube(s, e, np.full(sides + 1, thick), 4, 2., lambda q, t, k: np.tile(shade(c), (len(q), 1)), start=n)
 
 
-def window(p, x, y, w, h, z, frame='beam', shut=('green', 1.9, 1.75), box=None, seed=0, sill=True):
-    """a window of horn, one piece, in a hewn frame. shut: what its two shutters are made of and how far each stands open (0 closed, 3.1 flat on the wall). box: what grows on its sill"""
+GLASS = ('round', 'brick', 'scale', 'tall', 'comb', 'plain')   # how its small panes lie in the lead: seams end at each other and never cross. plain: one pane without lead
+
+
+def glass(p, m, along, w, h, kind='round', green=.3, lit=1., seed=0, sash=.045, wood='beam', shape=None, behind=False):
+    """glass in lead that one looks through from both sides, in a thin sash. m: its middle, along: which way is right for somebody outside, w and h with the sash. The game paints it
+    (game/village/glass.gdshader), and behind it is whatever is there: the room, its lamps, a curtain. So the hole in the wall stays open, inside too: no pane, no board behind it.
+    shape: corners (n, 2) in metres from the middle, once round, if it isn't a rectangle; then there is no sash. lit: how much lamplight it catches in the evening.
+    behind: there is no room to look into (an attic), so rooms_far.home builds a small one that is always there"""
+    m, a = np.asarray(m, float), unit(np.asarray(along, float))
+    out = np.cross(a, [0, 1., 0])
+    q = np.array([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]]) if shape is None else np.asarray(shape, float)
+    c = np.tile(np.array([GLASS.index(kind) / 8, (seed * .37 + .11) % 1, green, lit]), (3, 1))
+    at_ = lambda t: m + a * t[0] + up3(0, t[1], 0)
+    p.panes.append([m, out, float(np.ptp(q[:, 0])), float(np.ptp(q[:, 1])), behind])
+    for i in range(1, len(q) - 1):
+        t = q[[0, i, i + 1]]
+        v = np.array([at_(e) for e in t])
+        if np.cross(v[1] - v[0], v[2] - v[0]) @ out < 0:              # outside is its front
+            v, t = v[::-1], t[::-1]
+        p['%glass'].tris([v], [t], [c])
+    if shape is None and sash:
+        for k in (-1, 1):
+            beam_box(p[wood], m + a * k * (w / 2 - sash / 2), [0, 1, 0], a, out, [h, sash, .045], shade(.80))
+            beam_box(p[wood], m + up3(0, k * (h / 2 - sash / 2), 0), a, [0, 1, 0], out, [w - 2 * sash, sash, .043], shade(.85))
+
+
+def window(p, x, y, w, h, z, frame='beam', shut=('green', 1.9, 1.75), box=None, seed=0, sill=True, panes='round', green=.3, behind=False):
+    """a window of glass in lead (panes: one of GLASS), in a hewn frame. shut: what its two shutters are made of and how far each stands open (0 closed, 3.1 flat on the wall). box: what grows on its sill"""
     g = np.random.default_rng(seed)
     p.lamps.append((up3(x, y, z + .5), .45))
-    quad(p['glow:room'], [[x - w / 2, y - h / 2, z], [x + w / 2, y - h / 2, z], [x + w / 2, y + h / 2, z], [x - w / 2, y + h / 2, z]], [[0, 0], [.2, 0], [.2, .2], [0, .2]])
+    glass(p, up3(x, y, z), [1, 0, 0], w, h, panes, green, 1., seed, behind=behind)
     d = z + .15                                                       # the wall's face
     for sg in (-1, 1):
         beam_box(p[frame], up3(x + sg * (w / 2 + .03), y, d + .02), [0, 1, 0], [sg, 0, 0], [0, 0, 1], [h + .02, .10, .14], shade(.9))
@@ -181,6 +222,7 @@ def window(p, x, y, w, h, z, frame='beam', shut=('green', 1.9, 1.75), box=None, 
 
 # ------------------------------------------------------------ things
 @small
+@stands
 def barrel(p, m, r=.30, h=.78, full='water', seed=0, open_=True, lean=(0, 0)):
     m = np.asarray(m, float)
     y = np.array([0, .18, .5, .82, 1.]) * h
@@ -198,6 +240,7 @@ def barrel(p, m, r=.30, h=.78, full='water', seed=0, open_=True, lean=(0, 0)):
 
 
 @small
+@stands
 def bucket(p, m, r=.15, h=.26, seed=0, handle=True, stuff='wood', water=True):
     m = np.asarray(m, float)
     turned(p[stuff], m, [(r * .78, 0), (r, h), (r * .86, h), (r * .80, h * .5)], 9, seed, False)
@@ -213,6 +256,7 @@ def bucket(p, m, r=.15, h=.26, seed=0, handle=True, stuff='wood', water=True):
 
 
 @small
+@stands
 def basket(p, m, r=.26, h=.22, fill=None, seed=0, many=9, size=.085):
     m = np.asarray(m, float)
     turned(p['wicker'], m, [(r * .72, 0), (r * .90, h * .5), (r, h * .95), (r * 1.05, h), (r * .90, h * 1.02), (r * .82, h * .6)], 10, seed, False)
@@ -222,6 +266,7 @@ def basket(p, m, r=.26, h=.22, fill=None, seed=0, many=9, size=.085):
 
 
 @small
+@stands
 def heap(p, m, r, fill, many=9, size=.085, seed=0, long=None):
     """vegetables, each one a piece of its own. r: how far they lie from the middle, or half the length and half the width of a crate"""
     g = np.random.default_rng(seed + 9)
@@ -253,6 +298,7 @@ def pumpkin(p, m, r, seed=0, tip=0.):
 
 
 @small
+@stands
 def pot(p, m, r=.15, h=.24, what=None, seed=0, stuff='clay', broken=False):
     m = np.asarray(m, float)
     turned(p[stuff], m, [(r * .62, 0), (r * .92, h * .55), (r * .98, h * .86), (r * 1.10, h * .88), (r * 1.10, h), (r * .92, h), (r * .88, h * .8)], 9, seed, False, .02 if not broken else .10, seed)
@@ -262,6 +308,7 @@ def pot(p, m, r=.15, h=.24, what=None, seed=0, stuff='clay', broken=False):
 
 
 @small
+@stands
 def crate(p, m, size=(.70, .30, .46), turn=0., fill=None, many=9, big=.085, seed=0, tip=0.):
     """boards nailed together, open above. tip: leans back, so that one sees what is in it"""
     g = np.random.default_rng(seed)
@@ -376,12 +423,14 @@ def ladder(p, a, b, wide=.40, rungs=8, gone=(), seed=3):
 
 
 @small
+@stands
 def sack(p, m, r=.22, h=.50, seed=0, dye='', stuff='sack'):
     m = np.asarray(m, float)
     turned(p[stuff + dye], m, [(r * .80, 0), (r * 1.05, h * .15), (r * 1.0, h * .45), (r * .80, h * .72), (r * .26, h * .86), (r * .36, h * .98), (r * .30, h)], 9, seed, True, .07, seed, (.12 * np.sin(seed), .1))
 
 
 @small
+@stands
 def bench(p, a, b, high=.42, wide=.34, stuff='wood', under=False):
     """a thick board on two blocks"""
     a, b = np.asarray(a, float), np.asarray(b, float)
@@ -444,13 +493,19 @@ def rope(p, a, b, sag=.1, r=.011, stuff='cloth:brown', n=7):
 def tall(p, places, seed=0, high=1.7, kinds=(0, 1, 2)):
     """tall stalks full of flowers that stand against a wall"""
     g = np.random.default_rng(seed)
-    for k, (x, y, z) in enumerate(places):
-        h = high * (.8 + .4 * g.random())
-        a = g.normal() * .5
-        d = np.array([np.cos(a), 0, np.sin(a)])
-        for j in range(2):                                          # two cards like an open book, no matter from where one looks
-            e = np.array([np.cos(a + 1.2 * (2 * j - 1)), 0, np.sin(a + 1.2 * (2 * j - 1))])
-            plants.card(p['@'], plants.HOLLY[kinds[(k + seed) % len(kinds)]], up3(x, y - .05, z) + d * .02 * (2 * j - 1), e * h * .115, [[0, 0, 0], [.02, h * .5, .02], [.05 * g.normal(), h, .06]], .45, 1.)
+    for k, q in enumerate(places):
+        _stalk(p, q, g, high, kinds[(k + seed) % len(kinds)])
+
+
+@stands
+def _stalk(p, q, g, high, kind):
+    x, y, z = q
+    h = high * (.8 + .4 * g.random())
+    a = g.normal() * .5
+    d = np.array([np.cos(a), 0, np.sin(a)])
+    for j in range(2):                                              # two cards like an open book, no matter from where one looks
+        e = np.array([np.cos(a + 1.2 * (2 * j - 1)), 0, np.sin(a + 1.2 * (2 * j - 1))])
+        plants.card(p['@'], plants.HOLLY[kind], up3(x, y - .05, z) + d * .02 * (2 * j - 1), e * h * .115, [[0, 0, 0], [.02, h * .5, .02], [.05 * g.normal(), h, .06]], .45, 1.)
 
 
 def climber_on(p, what, m, side, out, wide, high, seed=0):
