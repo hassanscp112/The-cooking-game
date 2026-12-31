@@ -179,6 +179,8 @@ func _buys(shop: String) -> void:
 	check("%s: all of it is yours" % shop, left.is_empty(), left)
 	for place: String in s.wares:                            # the same food somewhere else in the shop
 		if Stall.food(place) != place:
+			while trug().things and not trug().room(Market.kind_of(Stall.food(place))):      # a shop may have more places than a basket holds
+				trug().pop()
 			await grab_here(place)
 	print("       from so many places a look is enough: ", ways)
 	print("       at the slate too: %d of %d %s" % [by_slate.values().count(true), by_slate.size(), by_slate.keys().filter(func(id: String) -> bool: return not by_slate[id])])

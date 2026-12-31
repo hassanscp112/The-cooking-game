@@ -46,6 +46,7 @@ def build():
     b.dim = lambda p, t: np.where(np.isin(t, LOUD), .72, 1.)                                 # sun-red clay and food as bright as the picture says would be louder than the real ones one takes out of the heap
     b.off = .025                                               # walls, trunks and floor; every thing is held to its own share besides, see thin.fairly
     b.extra = dict(by_day=.25, by_night=1.6)                                  # by day the lanterns only glimmer, see _process in game/shops/shops.gd
+    b.plain = True                                             # for weak phones it is built a second time from simpler shapes: plain.py
     b.near = True                                              # foods with as many triangles as the real ones on top of them need for company
     return b
 

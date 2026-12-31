@@ -11,6 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, '..', 'art'), os.path.join(HERE, '..', 'art', 'place')]
 import light
 import make
+import plain
 import foods
 from hand import UP, Bag, fine, place, v3
 from household import cloth, crocks, home
@@ -113,26 +114,31 @@ def seen(p):
     return see
 
 
-def run(quick):
-    b = goods()
+def lit(b, rays, bounces, longest, off, fair):
     p, u, t, bl, s = b.all()
-    p, u, bl, t, s = fine(p, u, bl, t, s, .34)
+    p, u, bl, t, s = fine(p, u, bl, t, s, longest)
     out = [Door((0, 4.6, D + 7.0), (9, 0, 0), (0, 4.6, 0), (0, 0, -1), SKY)]
     lamps = [Lamp((-.62, under(-.62, .95) - .45, D + .95), .9), Lamp((4.92, under(4.92, 1.) - .45, D + 1.0), .8)]
-    l = light.shine(p, u, t, bl, s, lamps, out, 24 if quick else 128, 2, more=round_it())
+    l = light.shine(p, u, t, bl, s, lamps, out, rays, bounces, more=round_it())
     loud = np.isin(t[:, 0], [i for i, q in enumerate(NAMES) if q.startswith(('food', 'more')) or q in ('pot', 'pour')])
     l[loud] *= .66 ** 2
     l[np.isin(t[:, 0], [NAMES.index('sack'), NAMES.index('linen')])] *= .62 ** 2
     k = seen(p)
     p, u, bl, t, s, l = (q[k] for q in (p, u, bl, t, s, l))
-    v, uv, c, w, tri = make.corners(p, u, bl, t, s, l)
     small = np.isin(t[:, 0], [NAMES.index('rope')]) | np.isin(s, list(set(getattr(b, 'fine', ())) | set(Bag.fine)))
-    v, uv, c, w, tri = make.thin(v, uv, c, w, tri, .02, small, np.isin(t[:, 0], make.FOOD), .008)
+    return make.thin(*make.corners(p, u, bl, t, s, l), off, small, np.isin(t[:, 0], make.FOOD), fair)
+
+
+def run(quick):
+    v, uv, c, w, tri = lit(goods(), *((24, 1) if quick else (128, 2)), .34, .02, .008)
+    with plain.simpler():                                      # and once more for weak phones
+        b = goods()
+    V, UV, C, W, TR = lit(b, *((24, 1) if quick else (96, 2)), .7, .02, .06)
     g = Glb(2048)
-    make.add(g, 'Front', v, uv, c, w, tri, goal=4000)
+    make.add(g, 'Front', v, uv, c, w, tri, weak=(V, UV, C, W, TR, np.zeros_like(V) + [0, 1, 0]))
     f = os.path.join(HERE, '..', '..', 'game', 'village', 'grocery', 'front.glb')
     g.save(f)
-    print('front: %d triangles, %d corners, %.2f MB' % (len(tri), len(v), os.path.getsize(f) / 1e6))
+    print('front: %d triangles, for weak phones %d, %.2f MB' % (len(tri), len(TR), os.path.getsize(f) / 1e6))
 
 
 if __name__ == '__main__':
