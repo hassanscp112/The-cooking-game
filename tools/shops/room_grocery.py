@@ -7,16 +7,20 @@ import math
 
 import numpy as np
 
+import foods
+import goods
 from hand import SOFT, TAU, UP, Bag, Noise, place, step, unit, v3
 from light import Door, Lamp
 
 from room import HOUSES, Room
 from room_gear import wheel
-from parts import braid, bundle, lantern, leaf, seesaw, stones, string_of, wall
+from tiles import NAMES
+from parts import braid, lantern, leaf, seesaw, stones, wall
 
 HOUSES['grocery'] = dict(inside=(10.4, 8.0), high=3.0, ridge=7.0, door=(-3.7, -1.7, 0, 2.45), hatch=(1.35, 4.25, .95, 2.2), tree=(1.7, -1.1, .66), keeper=(3.22, 1.75, -90),
              back=(-3.0, -1.6, 0, 2.2), left=(-1.35, -.05, 1.78, 2.42), pane=(3.05, 4.15, 1.45, 2.25), hole=1.30)
 Q = math.pi / 2
+LOUD = [i for i, q in enumerate(NAMES) if q.startswith(('food', 'more')) or q in ('pot', 'pour')]
 
 
 def build():
@@ -37,6 +41,8 @@ def build():
     tx, tz = b.h['tree'][:2]
     b.soil(lambda p, f, t: (None, .8 * step(1.9, .7, np.hypot(p[:, 0] - tx, p[:, 2] - tz) + .5 * SOFT(p, .35)) * step(1.1, .1, p[:, 1])), None, 'moss')
     b.off = .042
+    b.dim = lambda p, t: np.where(np.isin(t, LOUD), .76, 1.)                                 # sun-red clay and food as bright as the picture says would be louder than the real ones one takes out of the heap
+    b.near = True                                              # foods with as many triangles as the real ones on top of them need for company
     return b
 
 
@@ -257,16 +263,14 @@ def counter(b, r):
     b.mark('bell', (cx - .14, .95, zc + .67), -90)          # beside the bowl for whoever buys, before the slate
     b.mark('work', (cx + .12, .95, zc - .66), -90)
     b.mark('tool', (cx + .14, .95, zc - .92), -90)
-    # its other end: a jar of dried flowers, a bowl of nuts to help oneself, a stack of baskets below
-    b.jar((cx - .02, .95, z1 - .22), .085, .20, 'glaze', 10, .5, .6)
+    # its other end: a pot of dried flowers
+    goods.crock(b, (cx - .02, .95, z1 - .22), .080, .19, 'straw', heap=.012)
     for i in range(9):
         a = i * 2.4
-        p = v3(cx - .02, 1.13, z1 - .22) + v3(math.cos(a), 0, math.sin(a)) * .02
+        p = v3(cx - .02, 1.12, z1 - .22) + v3(math.cos(a), 0, math.sin(a)) * .02
         q = p + v3(math.cos(a) * .10, .20 + .05 * (i % 3), math.sin(a) * .10)
-        b.tube([p, (p + q) / 2 + UP * .02, q], .004, 3, 'straw')
-        b.lathe([(.001, -.02), (.020, 0), (.012, .022), (.001, .026)], 5, q, ('amber', 'wool', 'straw')[i % 3], .1)
-    b.bowl((cx - .12, .95, z0 + .10), .12, .06, 'wood', 12)
-    b.heap((cx - .12, .985, z0 + .10), .10, .10, .035, 'bark', 6, 10, 2, .018)
+        b.tube([p, (p + q) / 2 + UP * .02, q], .004, 4, 'straw')
+        b.lathe([(.001, -.022), (.012, -.014), (.021, .002), (.016, .016), (.001, .012)], 9, q, ('turmeric', 'wool', 'turmeric')[i % 3], .1)
     # ---- small drawers behind the grocer, up to where a hand reaches, and over them what one needs once a year
     x, a0, a1, high = w - .24, .30, 3.55, 1.78
     b.plank((x, .02, (a0 + a1) / 2), (x, high, (a0 + a1) / 2), a1 - a0, .42, (1, 0, 0), 'dark', wob=.01)
@@ -286,15 +290,22 @@ def counter(b, r):
             if open_:
                 for s in (-1, 1):
                     b.plank((f + .01, y - .01, z + s * (ww / 2 - .012)), (x - .19, y - .01, z + s * (ww / 2 - .012)), hh * .8, .012, (0, 0, 1), 'wood')
-                b.heap((f + out * .5, y + hh * .15, z), .062, ww * .42, .03, ('amber', 'flour', 'bark')[j % 3], 2, 8, 2, .006)
+                b.heap((f + out * .5, y + hh * .15, z), .062, ww * .42, .03, ('turmeric', 'peppercorn', 'lentils')[j % 3], 2, 12, 3, .004)
             b.lathe([(.016, 0), (.027, .024), (.001, .036)], 4, (f - .010, y, z), 'iron', axis=(-1, 0, 0))
     b.stop((x, high / 2, (a0 + a1) / 2), (.23, high / 2 + .02, (a1 - a0) / 2 + .05))
-    for k, (rr, hh, t, z) in enumerate(((.12, .30, 'glaze', .56), (.085, .21, 'clay', .86), (.135, .25, 'glaze', 1.22), (.10, .32, 'clay', 1.60), (.075, .17, 'glaze', 2.45), (.12, .27, 'clay', 2.76))):
-        b.jar((x - .02, high + .045, z), rr, hh, t, 11, lid='wood' if k % 2 else 'linen')
-    b.basket((x - .02, high + .045, 2.06), .20, .17, 11, squash=(.9, 1.1))
-    b.basket((x - .02, high + .045, 3.22), .21, .13, 11, squash=(.9, 1.15))
+    top = high + .045
+    for k, (rr, hh, z) in enumerate(((.115, .34, .54), (.10, .29, .80), (.12, .36, 1.08))):
+        goods.jug(b, (x - .02, top, z), rr, hh, turn=k * .8)
+    b.mark('also_oil_1', (x - .10, top + .17, .80), -90)
+    for z, q, k in ((1.50, 1.7, 0), (1.80, 2.1, 1), (2.03, 1.0, 2)):
+        goods.real(b, 'pumpkin', (x - .02 - .05 * (k == 2), top, z), k * 1.9, q)
+    b.mark('also_pumpkin_1', (x - .10, top + .06, 1.72), -90)
+    goods.crock(b, (x - .02, top, 2.33), .12, .21, top='lid'), goods.crock(b, (x - .02, top, 2.62), .105, .18, top='cloth', glaze=False)
+    b.mark('also_honey_1', (x - .10, top + .10, 2.48), -90)
+    goods.basket(b, (x - .02, top, 3.10), .20, .15, squash=(.9, 1.1))
+
     # a stool, worn hollow
-    b.lathe([(.155, .43), (.17, .445), (.165, .475), (.09, .468), (.001, .462)], 12, (3.72, 0, 3.42), 'warm', .02)
+    b.lathe([(.155, .43), (.17, .445), (.165, .475), (.09, .468), (.001, .462)], 18, (3.72, 0, 3.42), 'warm', .02)
     for k in range(3):
         a = .5 + TAU * k / 3
         o = v3(math.cos(a), 0, -math.sin(a))
@@ -324,77 +335,88 @@ def stairs(b, r):
         b.stop(((a[0] + a[1]) / 2, y / 2, (z0 + z1) / 2), (deep / 2, y / 2 + .018, (z1 - z0) / 2))
     lowx, midx, topx = [(q[0] + q[1]) / 2 for q in f]
     y0, y1, y2 = [q[2] for q in f]
-    # lowest: potatoes in half a barrel, tomatoes in a crate, beetroot in a flat basket, cucumbers in a hollowed log, onions and carrots (the cart has those from the beginning)
+    # lowest: potatoes in half a barrel, tomatoes in a crate, beetroot in a flat basket, cucumbers in a hollowed log, onions and carrots (the cart has those from the beginning, and mushrooms)
     z = -3.05
-    b.barrel((lowx + .02, y0, z), .265, .22, 13, 'wood', full=None, hoops=(.22, .78), belly=1.05)
-    b.heap((lowx + .02, y0 + .13, z), .24, .24, .02, 'straw', 1, 11, 2, .012)
-    b.pile('potato', (lowx + .02, y0 + .16, z), (.18, .18), 23, round_=True)
+    b.barrel((lowx + .02, y0, z), .265, .22, 18, 'wood', full=None, hoops=(.22, .78), belly=1.05)
+    b.heap((lowx + .02, y0 + .15, z), .245, .245, .05, 'straw', 1, 18, 3, .010)
+    b.pile('potato', (lowx + .02, y0 + .20, z), (.18, .18), 27, round_=True)
+    bed = lambda x, y, z, rx, rz, high, seed: b.heap((x, y, z), rx, rz, high, 'straw', seed, 18, 4, .008, flat=.80)       # straw under them: so the box looks as full as it is
     b.crate((lowx + .01, y0 + .035, -2.32), (.34, .15, .25), Q, .12, 'wood')
-    b.pile('tomato', (lowx + .01, y0 + .12, -2.32), (.27, .18), 24, Q)
-    b.basket((lowx, y0, -1.50), .29, .13, 14, flare=1.10, squash=(.92, 1.15), floor=.065)
-    b.pile('beetroot', (lowx, y0 + .11, -1.50), (.17, .19), 20, round_=True)
+    goods.litter(b, (lowx + .01, y0 + .045, -2.32), .23, .32, .065, 2, Q)
+    b.pile('tomato', (lowx + .01, y0 + .15, -2.32), (.28, .19), 50, Q)
+    goods.basket(b, (lowx, y0, -1.50), .29, .13, flare=1.10, squash=(.92, 1.15), floor=.065)
+    bed(lowx, y0 + .055, -1.50, .25, .30, .045, 3)
+    b.pile('beetroot', (lowx, y0 + .13, -1.50), (.21, .25), 42, round_=True)
     trough(b, (lowx, y0, -.55), .95, .24, Q)
-    b.pile('cucumber', (lowx, y0 + .10, -.55), (.34, .10), 22, Q, lies='x')
+    bed(lowx, y0 + .045, -.55, .15, .42, .050, 4)
+    b.pile('cucumber', (lowx, y0 + .12, -.55), (.36, .10), 31, Q, lies='x')
     b.crate((lowx + .01, y0 + .035, .62), (.32, .14, .24), Q, .10, 'grey')
-    b.pile('onion', (lowx + .01, y0 + .11, .62), (.25, .17), 21, Q, ware=False)
-    b.basket((lowx, y0, 1.32), .27, .14, 13, flare=1.14, squash=(.95, 1.1), floor=.06)
-    b.pile('carrot', (lowx, y0 + .11, 1.32), (.15, .16), 17, Q, ware=False, lies='z')
+    goods.litter(b, (lowx + .01, y0 + .045, .62), .22, .30, .060, 5, Q)
+    b.pile('onion', (lowx + .01, y0 + .14, .62), (.26, .18), 38, Q)
+    goods.basket(b, (lowx, y0, 1.32), .27, .14, flare=1.12, squash=(.95, 1.1), floor=.06)
+    bed(lowx, y0 + .055, 1.32, .20, .23, .045, 6)
+    b.pile('carrot', (lowx, y0 + .13, 1.32), (.15, .16), 26, Q, lies='z')
     # middle
-    b.bowl((midx + .02, y1, -3.10), .21, .13, 'glaze', 13)
-    b.pile('lemon', (midx + .02, y1 + .07, -3.10), (.12, .12), 19, round_=True)
+    goods.bowl(b, (midx + .02, y1, -3.10), .21, .13, 'pot', glaze='pour', scale=4., t=.013)
+    bed(midx + .02, y1 + .055, -3.10, .15, .15, .035, 7)
+    b.pile('lemon', (midx + .02, y1 + .10, -3.10), (.12, .12), 24, round_=True)
     b.crate((midx, y1 + .02, -2.50), (.27, .12, .20), Q, .08, 'grey')
-    b.pile('pepper', (midx, y1 + .08, -2.50), (.21, .14), 13, Q)
-    b.basket((midx + .02, y1, -1.82), .20, .12, 12, floor=.075)
-    b.pile('garlic', (midx + .02, y1 + .11, -1.82), (.13, .13), 19, round_=True)
-    b.bowl((midx + .02, y1, -1.24), .20, .075, 'wood', 12, .5)
-    b.pile('chili', (midx + .02, y1 + .06, -1.24), (.11, .12), 24, round_=True, lies='x')
+    bed(midx + .03, y1 + .03, -2.50, .17, .235, .055, 8)
+    b.pile('pepper', (midx, y1 + .10, -2.50), (.21, .14), 17, Q)
+    goods.basket(b, (midx + .02, y1, -1.82), .20, .12, floor=.075)
+    bed(midx + .02, y1 + .06, -1.82, .18, .18, .030, 9)
+    b.pile('garlic', (midx + .02, y1 + .12, -1.82), (.13, .13), 26, round_=True)
+    goods.bowl(b, (midx + .02, y1, -1.24), .20, .080, 'warm')
+    b.pile('chili', (midx + .02, y1 + .07, -1.24), (.11, .12), 40, round_=True, lies='x')
     b.crate((midx, y1 + .02, -.52), (.28, .12, .20), Q, .08, 'wood')
-    b.pile('mushroom', (midx, y1 + .08, -.52), (.22, .14), 18, Q)
-    b.jar((midx, y1, .10), .125, .24, 'clay', 12, .78, .84, lid='linen')
-    b.basket((midx, y1, .62), .19, .15, 12, flare=1.2)
-    b.heap((midx, y1 + .10, .62), .155, .155, .05, 'amber', 9, 10, 2, .03)
-    b.bowl((midx + .02, y1, 1.20), .18, .10, 'clay', 12)
-    b.heap((midx + .02, y1 + .055, 1.20), .145, .145, .05, 'bark', 5, 10, 2, .025)
-    # highest: what stands in jars, and lamplight behind it
-    for k, (z, rr, hh, t, lid, ears) in enumerate(((-3.20, .14, .36, 'glaze', None, 3), (-2.84, .12, .29, 'glaze', None, 3), (-2.42, .13, .21, 'clay', 'wood', 0), (-2.10, .10, .25, 'clay', 'linen', 0), (-1.66, .15, .30, 'glaze', 'wood', 0),
-                                                  (.30, .12, .33, 'clay', 'linen', 0), (.62, .10, .22, 'glaze', 'wood', 0), (1.40, .135, .28, 'clay', None, 3))):
-        b.jar((topx + r.uniform(-.02, .02), y2, z), rr, hh, t, 12, .5, .58, lid=lid, ears=ears, turn=k * .7)
-    b.basket((topx, y2, 1.00), .16, .20, 11, flare=1.2)
-    for name, z in (('potato', -3.05), ('tomato', -2.32), ('beetroot', -1.50), ('cucumber', -.55)):
+    bed(midx + .03, y1 + .03, -.52, .17, .245, .055, 10)
+    b.pile('mushroom', (midx, y1 + .10, -.52), (.22, .14), 24, Q)
+    # the pots one gets here, as they stand in one's own pantry: oil and honey, filled this morning
+    for k, (dx, z) in enumerate(((.06, .06), (-.09, .16), (.05, .29), (-.08, .41), (.07, .52))):
+        goods.real(b, 'oil_cruet', (midx + dx, y1, z), 1.2 + k * 1.7)
+    for k, (dx, z) in enumerate(((.05, .92), (-.09, 1.03), (.06, 1.14), (-.07, 1.27), (.05, 1.40))):
+        goods.real(b, 'honey_pot', (midx + dx, y1, z), k * 1.1)
+    b.mark('also_oil_2', (midx, y1 + .06, .29), 90), b.mark('also_honey_2', (midx, y1 + .06, 1.17), 90)
+    # highest: the store. Oil in big jars, seed and spice in open pots
+    for k, (z, rr, hh) in enumerate(((-3.20, .135, .40), (-2.86, .11, .33), (-2.56, .125, .37), (1.16, .115, .34), (1.47, .13, .39))):
+        goods.jug(b, (topx + r.uniform(-.015, .015), y2, z), rr, hh, 'cork' if k != 1 else 'cloth', k * .9, 2 if k != 2 else 3)
+    b.mark('also_oil_3', (topx, y2 + .17, -2.86), 90), b.mark('also_oil_4', (topx, y2 + .17, 1.32), 90)
+    for k, (z, rr, hh, full) in enumerate(((-2.13, .145, .20, 'peas'), (-1.76, .13, .23, 'lentils'), (-1.36, .14, .18, 'flour'), (-.70, .115, .17, 'peppercorn'), (-.40, .11, .20, 'turmeric'))):
+        goods.crock(b, (topx + .01, y2, z), rr, hh, full, heap=.055, seed=k, turn=k * 1.3, glaze=k != 2)
+        b.mark('also_%s_1' % dict(peppercorn='black_pepper').get(full, full), (topx + .01, y2 + hh, z), 90)
+    goods.crock(b, (topx, y2, .08), .125, .25, top='cloth', glaze=False), goods.crock(b, (topx + .01, y2, .40), .11, .20, top='lid'), goods.crock(b, (topx, y2, .70), .12, .23, top='cloth')
+    b.mark('also_honey_3', (topx, y2 + .12, .40), 90)
+    for name, z in (('potato', -3.05), ('tomato', -2.32), ('beetroot', -1.50), ('cucumber', -.55), ('onion', .62), ('carrot', 1.32)):
         b.mark('price_' + name, (f[0][1] + .012, y0 - .058, z), 90)
-    for name, z in (('lemon', -3.10), ('pepper', -2.50), ('garlic', -1.82), ('chili', -1.24)):
+    for name, z in (('lemon', -3.10), ('pepper', -2.50), ('garlic', -1.82), ('chili', -1.24), ('mushroom', -.52)):
         b.mark('price_' + name, (f[1][1] + .012, y1 - .058, z), 90)
 
 
 # ------------------------------------------------------------ the back wall: open sacks and a bin with grain
 def back(b, r):
     zb = -b.d + .12
-    for k, (kind, inside, x, rr, hh, sl) in enumerate((('lentils', 'amber', -1.02, .29, .56, (.02, .05)), ('peas', 'leaf', -.30, .26, .50, (-.03, .06)), ('flour', 'flour', .48, .33, .66, (.03, .04)))):
+    for k, (kind, inside, x, rr, hh, sl) in enumerate((('lentils', 'lentils', -1.02, .29, .56, (.02, .05)), ('peas', 'peas', -.30, .26, .50, (-.03, .06)), ('flour', 'flour', .48, .33, .66, (.03, .04)))):
         z = zb + .42 - .03 * (k % 2)
-        b.sack((x, 0, z), rr, hh, inside, .08, k, 'sack', k * 1.7, (.08, .06, .08, .05), slump=sl)
+        goods.sack(b, (x, 0, z), rr, hh, inside, k, sl, .085)
         b.drum((x, hh * .5, z), rr * 1.03, hh * .5)
-        b.mark('ware_' + kind, (x + hh * sl[0], hh * .84 + .06, z + hh * sl[1]), 0)
+        b.mark('ware_' + kind, (x + hh * sl[0], hh * .87 + .06, z + hh * sl[1]), 0)
         b.mark('price_' + kind, (x, hh * .52, z + rr * 1.06 + hh * sl[1] * .6), 0)
-    for x, z, rr, hh, k, inside in ((1.20, zb + .36, .27, .52, 5, 'straw'), (.86, zb + .98, .22, .40, 6, 'amber')):        # and those that wait behind them
-        b.sack((x, 0, z), rr, hh, inside, .07, k, 'sack', k * 1.1, slump=(-.03, .05))
-        b.drum((x, hh * .5, z), rr * 1.02, hh * .5)
+    for x, z, rr, hh, k in ((1.20, zb + .36, .27, .66, 5), (.86, zb + .98, .22, .54, 6)):        # and those that wait behind them, still tied
+        goods.shut_sack(b, (x, 0, z), rr, hh, k, (-.03, .05))
+        b.drum((x, hh * .42, z), rr * 1.02, hh * .42)
     # flat baskets for sieving grain hang on the wall, no two of one size, none over the other
     for x, y, q in ((-.95, 2.50, .27), (-.28, 2.72, .20), (.28, 2.38, .235), (-3.75, 1.62, .25), (-4.05, 2.22, .19)):
         c = v3(x, y, -b.d + .02)
-        b.lathe([(q * .96, 0), (q, .035), (q * .93, .055), (q * .86, .022), (.001, .014)], 14, c, 'wicker', .02, axis=(0, .06, 1))
+        sieve(b, c, q)
     # over the back door a board with what isn't needed before next autumn
     y, z = 2.62, -b.d + .17
     b.plank((-4.15, y, z), (-1.32, y, z), .30, .04, UP, 'warm', 3, .008, -.01, .04)
     for x in (-3.9, -1.55):
         b.plank((x, y - .02, z - .15), (x, y - .24, z - .14), .05, .04, (0, 0, 1), 'wood'), b.plank((x, y - .23, z - .14), (x, y - .025, z + .11), .045, .035, UP, 'wood')
     for k, (x, q, hh) in enumerate(((-3.72, .17, .20), (-3.32, .14, .15), (-2.92, .165, .24), (-1.78, .15, .19))):
-        b.basket((x, y + .02, z), q, hh, 11, flare=1.2, handle=.15 if k == 1 else None)
-    gourd2 = ((-2.52, .11), (-2.24, .085))
-    for k, (x, q) in enumerate(gourd2):
-        n0 = len(b.solid)
-        s = Bag(60 + k)
-        gourd(s, (0, 0, 0), q, k)
-        b.take(s, place((x, y + .02, z), 0))
+        goods.basket(b, (x, y + .02, z), q, hh, flare=1.18, handle=.15 if k == 1 else None)
+    for k, (x, q) in enumerate(((-2.55, 1.5), (-2.22, 1.15))):
+        goods.real(b, 'pumpkin', (x, y + .02, z), k * 2.1, q)
     # a shelf over them that ends where the trunk stands before it
     y, dp = 1.32, .30
     for y, x0, x1, dp in ((1.30, -1.42, 1.02, .30), (1.80, -1.30, .72, .25)):
@@ -402,23 +424,30 @@ def back(b, r):
         b.plank((x0, y, z + dp / 2 + .01), (x1, y, z + dp / 2 + .01), dp, .036, UP, 'warm', 3, .006, -.012, .04)
         for x in (x0 + .22, x1 - .20):
             b.plank((x, y - .02, z + .015), (x, y - .22, z + .03), .05, .04, (0, 0, 1), 'wood'), b.plank((x, y - .21, z + .03), (x, y - .025, z + dp - .04), .045, .035, UP, 'wood')
-    kit = (('jar', .11, .26, 'clay'), ('jar', .08, .20, 'glaze'), ('box', .12, .14, 'green'), ('jar', .12, .18, 'glaze'), ('bas', .15, .14, 'wicker'), ('jar', .085, .28, 'clay'), ('jar', .105, .16, 'clay'), ('box', .11, .17, 'warm'), ('jar', .09, .24, 'glaze'), ('bas', .13, .17, 'wicker'))
-    for y, dp, xs, o in ((1.318, .30, np.linspace(-1.26, .86, 8), 0), (1.818, .25, np.linspace(-1.14, .56, 6), 4)):
-        for k, x in enumerate(xs):
-            what, rr, hh, t = kit[(k * 3 + o) % len(kit)]
-            ware(b, r, (x + r.uniform(-.03, .03), y, -b.d + dp * .5 + r.uniform(-.01, .02)), what, rr, hh, t, k)
+    z = -b.d + .16
+    for k, (x, rr, hh) in enumerate(((-1.24, .100, .29), (-1.00, .085, .24), (-.77, .095, .27), (-.55, .080, .23))):
+        goods.jug(b, (x, 1.318, z), rr, hh, 'cork' if k % 3 else 'cloth', k * .9)
+    for k, (x, rr, hh) in enumerate(((-.22, .105, .20), (.03, .090, .17), (.27, .10, .22))):
+        goods.crock(b, (x, 1.318, z), rr, hh, top=('lid', 'cloth', 'lid')[k], glaze=k != 1)
+    for k, (dx, x) in enumerate(((.03, .52), (-.05, .67), (.02, .82))):
+        goods.real(b, 'honey_pot', (x, 1.318, z + dx), k * 1.3)
+    b.mark('also_oil_5', (-.90, 1.45, z), 0), b.mark('also_honey_4', (.03, 1.42, z), 0), b.mark('also_honey_5', (.67, 1.38, z), 0)
+    z = -b.d + .135
+    for k, x in enumerate((-1.18, -1.00, -.82, -.63)):
+        goods.real(b, 'honey_pot', (x, 1.818, z + .02 * (k % 2)), k * 2.2)
+    for k, (x, rr, hh) in enumerate(((-.30, .085, .24), (-.08, .095, .28), (.15, .08, .22))):
+        goods.jug(b, (x, 1.818, z), rr, hh, turn=k * 1.4)
+    goods.basket(b, (.50, 1.818, z), .13, .13)
+    b.mark('also_honey_6', (-.90, 1.88, z), 0), b.mark('also_oil_6', (-.08, 1.94, z), 0)
 
 
-def ware(b, r, at, what, rr, hh, t, k):
-    x, y, z = at
-    if what == 'jar':
-        b.jar((x, y, z), rr * .92, hh, t, 9, lid=('wood', 'linen', None)[k % 3], ears=0)
-    elif what == 'bas':
-        b.basket((x, y, z), rr * .85, hh, 10)
-    else:
-        a = r.uniform(-.15, .15)
-        o = v3(math.sin(a), 0, math.cos(a))
-        b.plank((x, y, z), (x, y + hh, z), rr * 1.8, .16, o, t, wob=.04), b.plank((x, y + hh, z), (x, y + hh + .02, z), rr * 1.9, .175, o, 'wood', wob=.04)
+def sieve(b, at, q):
+    """a flat basket for sieving grain, hung on the wall with its hollow to the room"""
+    s = Bag(int(b.r.integers(1e6)))
+    goods.turned(s, [(q * .93, 0), (q * .99, .022), (q, .045), (q - .012, .045), (q * .95 - .012, .024), (.001, .012)], (0, 0, 0), 'weave', scale=5.)
+    a = np.linspace(0, TAU, goods.N + 1)[:-1]
+    goods.plait(s, np.stack([np.cos(a) * (q - .006), 0 * a + .047, np.sin(a) * (q - .006)], -1), .010)
+    b.take(s, place(at, 0, Q - .06))
 
 
 # ------------------------------------------------------------ behind the tree: what is precious
@@ -442,28 +471,46 @@ def nook(b, r):
     for name, z in (('oil', -3.10), ('honey', -2.35), ('black_pepper', -1.62), ('turmeric', -.92)):
         b.mark('ware_' + name, (f, y, z), -90)
         b.mark('price_' + name, (x - .325, top - .055, z), -90)
-    # beside each what it comes out of: big oil jars, combs in a bowl, two open crocks with spice
-    b.jar((x + .02, y, -3.38), .125, .40, 'glaze', 12, .42, .50, ears=3, turn=.5), b.jar((x + .06, y, -2.82), .11, .34, 'glaze', 12, .42, .50, ears=3, turn=1.1)
-    b.jar((x + .06, y, -2.10), .12, .22, 'clay', 12, .78, .84, lid='wood'), b.jar((x + .08, y, -2.60), .095, .19, 'clay', 12, .78, .84, lid='linen')
-    b.bowl((x + .02, y, -1.32), .12, .07, 'clay', 12), b.heap((x + .02, y + .04, -1.32), .095, .095, .045, 'coal', 3, 10, 2, .012)
-    b.bowl((x + .02, y, -.58), .125, .07, 'copper', 12), b.heap((x + .02, y + .04, -.58), .10, .10, .05, 'amber', 4, 10, 2, .010)
-    for yy, dp, a0, a1, o in ((1.52, .26, -3.45, -.62, 2), (1.98, .22, -3.30, -.95, 7)):
+    # beside each what it comes out of: big oil jars, honey in closed pots, two open ones with spice
+    goods.jug(b, (x + .02, y, -3.39), .125, .40, turn=.5), goods.jug(b, (x + .06, y, -2.82), .11, .34, 'cloth', 1.1)
+    goods.crock(b, (x + .06, y, -2.09), .12, .21, top='lid'), goods.crock(b, (x + .08, y, -2.60), .095, .18, top='cloth', glaze=False)
+    goods.crock(b, (x + .03, y, -1.33), .115, .13, 'peppercorn', heap=.05, seed=3), goods.crock(b, (x + .03, y, -.60), .12, .12, 'turmeric', heap=.06, seed=4)
+    for k, (what, z) in enumerate((('oil', -3.39), ('oil', -2.82), ('honey', -2.09), ('honey', -2.60), ('black_pepper', -1.33), ('turmeric', -.60))):
+        b.mark('also_%s_%d' % (what, 11 + k), (x, y + .12, z), -90)
+    for yy, dp, a0, a1 in ((1.52, .26, -3.45, -.62), (1.98, .22, -3.30, -.95)):
         b.plank((w - dp / 2 - .01, yy, a0), (w - dp / 2 - .01, yy, a1), dp, .034, UP, 'warm', 3, .006, -.012, .04)
         for z in (a0 + .3, a1 - .25):
             b.plank((w - .015, yy - .02, z), (w - .03, yy - .20, z), .05, .04, (1, 0, 0), 'wood'), b.plank((w - .03, yy - .19, z), (w - dp + .04, yy - .025, z), .045, .035, UP, 'wood')
-        kit = (('jar', .10, .25, 'glaze'), ('jar', .075, .19, 'clay'), ('jar', .115, .17, 'glaze'), ('jar', .08, .27, 'clay'), ('bas', .13, .13, 'wicker'), ('jar', .10, .15, 'clay'), ('jar', .085, .22, 'glaze'))
-        for k, z in enumerate(np.linspace(a0 + .14, a1 - .14, 10 if yy < 1.7 else 8)):
-            what, rr, hh, t = kit[(k * 3 + o) % len(kit)]
-            ware(b, r, (w - dp * .5 - .01, yy + .018, z + r.uniform(-.03, .03)), what, rr, hh, t, k)
+        xx, y_ = w - dp * .5 - .01, yy + .018
+        if yy < 1.7:
+            for k, (z, rr, hh) in enumerate(((-3.31, .085, .25), (-3.09, .095, .28), (-2.86, .08, .23))):
+                goods.jug(b, (xx, y_, z), rr, hh, turn=k)
+            for k, z in enumerate((-2.60, -2.44, -2.28, -2.11)):
+                goods.real(b, 'honey_pot', (xx + .02 * (k % 2), y_, z), k * 1.9)
+            for k, z in enumerate((-1.86, -1.72, -1.58, -1.44)):
+                goods.real(b, 'pepper_bowl', (xx - .03 + .05 * (k % 2), y_, z), k * 1.7)
+            for k, z in enumerate((-1.20, -1.06, -.92, -.77)):
+                goods.real(b, 'turmeric_bowl', (xx - .03 + .05 * (k % 2), y_, z), k * 2.3)
+            for k, (what, z) in enumerate((('oil', -3.09), ('honey', -2.36), ('black_pepper', -1.65), ('turmeric', -.99))):
+                b.mark('also_%s_%d' % (what, 21 + k), (xx, y_ + .06, z), -90)
+        else:
+            for k, (z, rr, hh) in enumerate(((-3.18, .09, .18), (-2.95, .08, .15), (-2.72, .095, .20))):
+                goods.crock(b, (xx, y_, z), rr, hh, top=('cloth', 'lid', 'cloth')[k], glaze=k != 1)
+            for k, (z, rr, hh) in enumerate(((-2.36, .08, .23), (-2.14, .09, .26), (-1.92, .075, .21))):
+                goods.jug(b, (xx, y_, z), rr, hh, turn=k * 1.2)
+            for k, z in enumerate((-1.60, -1.44, -1.28, -1.11)):
+                goods.real(b, 'oil_cruet', (xx, y_, z), k * 1.4)
+            for k, (what, z) in enumerate((('honey', -2.95), ('oil', -2.14), ('oil', -1.36))):
+                b.mark('also_%s_%d' % (what, 31 + k), (xx, y_ + .08, z), -90)
     # under the window a chest to sit down on, with a cushion, and a candle that has run down on the sill
     b.plank((2.95, .22, -d + .40), (4.35, .22, -d + .40), .52, .40, UP, 'wood', 2, .012, wob=.03)
     b.plank((2.90, .445, -d + .40), (4.40, .445, -d + .40), .58, .05, UP, 'warm', 2, .012, wob=.03)
     c = v3(3.45, .475, -d + .42)
-    b.lathe([(.23, 0), (.27, .035), (.25, .085), (.12, .105), (.001, .098)], 12, c, 'indigo', .05, squash=(1.15, .85))
+    b.lathe([(.21, 0), (.255, .018), (.27, .045), (.25, .078), (.19, .098), (.10, .106), (.001, .100)], 20, c, 'indigo', .05, squash=(1.15, .85))
     b.stop((3.65, .235, -d + .40), (.75, .235, .29))
     q = v3(3.22, b.h['pane'][2] + .005, -d + .08)
-    b.lathe([(.05, 0), (.045, .008), (.022, .014), (.020, .07), (.014, .078), (.001, .072)], 8, q, 'flour', .05)
-    b.jar((3.86, b.h['pane'][2] + .005, -d + .07), .06, .10, 'clay', 9, .8, .9)
+    b.lathe([(.05, 0), (.045, .008), (.022, .014), (.020, .07), (.014, .078), (.001, .072)], 14, q, 'flour', .05)
+    goods.crock(b, (3.86, b.h['pane'][2] + .005, -d + .07), .062, .105, 'mud', heap=.008, glaze=False)
     for i in range(12):
         a = i * 2.4
         leaf(b, v3(3.86, b.h['pane'][2] + .11, -d + .07) + v3(math.cos(a), 0, math.sin(a)) * .025, v3(math.cos(a), .9, math.sin(a)) + r.normal(size=3) * .2, UP, .085, .05, 'leaf')
@@ -476,8 +523,8 @@ def nook(b, r):
     b.tube([(2.95, y - .09, -d - .02), (2.98, y - .10, -3.2), (2.95, y - .09, zl + .12)], [.062, .066, .06], 6, 'bark', wob=.06)
     b.tube([(4.6, y - .09, -d - .02), (4.62, y - .10, -3.2), (4.6, y - .09, zl + .12)], [.055, .06, .055], 6, 'bark', wob=.06)
     b.heap((3.9, y + .02, -3.35), 1.0, .62, .42, 'straw', 7, 14, 4, .10)
-    b.basket((3.12, y + .02, -2.78), .24, .22, 12, flare=1.2, handle=.20, turn=.6)
-    b.basket((3.70, y + .02, -2.66), .19, .16, 11, flare=1.2)
+    goods.basket(b, (3.12, y + .02, -2.78), .24, .22, handle=.20, turn=.6)
+    goods.basket(b, (3.70, y + .02, -2.66), .19, .16)
     b.crate((4.42, y + .02, -2.76), (.30, .22, .20), .12, 0, 'wood', straw=False)
 
 
@@ -500,47 +547,32 @@ def barrow(b, r):
         u = Bag(50 + q)
         wheel(u, (0, 0, 0), .36, 0, 9)
         s.take(u, place((q * (W + .10), .36, -.30), Q))
-    s.heap((0, y + .06, 0), W - .02, L - .02, .05, 'straw', 3, 14, 3, .03, flat=.6)
+    goods.litter(s, (0, y + .02, 0), W, L, .085, 3)
+    for x, z, q, k in ((-.17, -.50, .165, 3), (.19, -.47, .145, 4), (.02, -.22, .125, 5)):      # the heavy ones at the back, over the wheels
+        goods.real(s, 'pumpkin', (x, y + .085, z), k * 2.1, q / .072)
     m = place((-.70, 0, .62), .16)
     b.take(s, m)
     to = lambda x, yy, z: m[:3, :3] @ v3(x, yy, z) + m[:3, 3]
     b.stop(tuple(to(0, .385, 0)), (W + .10, .385, L + .08), .16)
-    b.pile('pumpkin', to(0, y + .13, -.06), (.27, .56), 19, .16)
+    b.pile('pumpkin', to(0, y + .13, -.06), (.27, .56), 34, .16)
     b.mark('price_pumpkin', to(W + .032, y + .11, .15), 90 + math.degrees(.16))
     # the big ones, that nobody can lift, sit on the floor
     for x, z, q, k in ((-.62, -1.02, .30, 0), (-.10, -1.30, .21, 1), (.52, -.55, .17, 2)):
         gourd(b, to(x, 0, z), q, k)
     # some have rolled off
     b.pile('pumpkin', to(-.10, .06, 1.62) * [1, 0, 1] + UP * .06, (.12, .12), 3, .3, ware=False)
-    b.basket(to(.72, 0, -.98) * [1, 0, 1], .27, .24, 14, flare=1.14)
+    goods.basket(b, to(.72, 0, -.98) * [1, 0, 1], .27, .24, floor=.12)
     c = to(.72, .2, -.98)
     b.drum(tuple(c * [1, 0, 1] + UP * .12), .29, .12)
-    cabbages(b, r, c * [1, 0, 1] + UP * .20, .16, 5)
+    b.heap(c * [1, 0, 1] + UP * .10, .235, .235, .07, 'straw', 11, 18, 3, .010, flat=.5)
+    b.pile('potato', c * [1, 0, 1] + UP * .21, (.16, .16), 26, round_=True, ware=False)
+    b.mark('also_potato_1', c * [1, 0, 1] + UP * .26, 0)
 
 
 def gourd(b, at, q, k):
-    """a big pumpkin: ribs, a dent at the top, a stalk that has dried"""
-    ribs = 9 + k % 2
-    f = lambda a, y: 1 + .075 * abs(np.cos(a * ribs / 2)) ** .7 - .05
-    b.lathe([(q * .45, 0), (q * .88, q * .16), (q * 1.05, q * .52), (q * .92, q * .98), (q * .52, q * 1.22), (q * .14, q * 1.14), (.001, q * 1.10)], ribs * 2, np.asarray(at) * [1, 0, 1], 'clay', .015, squash=(1.05, .95), shape=f)
-    a = np.asarray(at) * [1, 0, 1] + UP * q * 1.08
-    b.tube([a, a + v3(.01, q * .22, .0), a + v3(q * .20, q * .36, q * .08)], [q * .11, q * .06, q * .07], 5, 'moss')
+    """a big pumpkin, as many a one grows behind the house: the small ones' own shape"""
+    goods.real(b, 'pumpkin', np.asarray(at) * [1, 0, 1], k * 2.1 + .4, q / .072)
     b.drum((at[0], q * .6, at[2]), q, q * .6)
-
-
-def cabbages(b, r, at, wide, many):
-    """heads of cabbage: leaves round a ball"""
-    for k in range(many):
-        a = k * 2.4
-        q = math.sqrt((k + .3) / many)
-        c = np.asarray(at) + v3(math.cos(a) * wide * q, .05 * (1 - q) + .02, math.sin(a) * wide * q)
-        s = .085 * r.uniform(.9, 1.15)
-        b.lathe([(.001, -s * .9), (s * .75, -s * .55), (s, 0), (s * .8, s * .6), (.001, s * .92)], 8, c, 'leaf', .05)
-        for i in range(7):
-            e = i * 2.399963
-            y = -.5 + 1.0 * i / 7
-            o = v3(math.cos(e), 0, math.sin(e))
-            leaf(b, c + o * s * .72 + UP * (y * s * .8 - .02), o * (.75 - .5 * y) + UP * (.9 + .4 * y), o, s * 1.5, s * 1.45, 'leaf' if i % 3 else 'moss', .5)
 
 
 # ------------------------------------------------------------ between door and hatch: tubs of water with green in them
@@ -548,22 +580,24 @@ def front(b, r):
     zf = b.d - .10
     for x, kind, rr, hh in ((-1.12, 'spinach', .23, .46), (-.52, 'parsley', .20, .38)):
         z = zf - .34
-        b.barrel((x, 0, z), rr, hh, 13, 'wood', full=None, hoops=(.2, .82), belly=1.04)
-        b.heap((x, hh * .84, z), rr - .02, rr - .02, .045, 'leaf', 1, 10, 2, .03)
+        b.barrel((x, 0, z), rr, hh, 18, 'wood', full=None, hoops=(.2, .82), belly=1.04)
+        b.heap((x, hh * .84, z), rr - .02, rr - .02, .045, 'leaf', 1, 18, 3, .02)
         for i in range(26):
             a, q = i * 2.399963, math.sqrt((i + .6) / 38)
             o = v3(math.cos(a), 0, math.sin(a))
             big = (.15, .095) if kind == 'spinach' else (.092, .066)
             leaf(b, v3(x, hh * .84 + .045, z) + o * rr * .80 * q, o * (.35 + .9 * q) + UP * (1.1 - .75 * q) + r.normal(size=3) * .12, UP + r.normal(size=3) * .25, big[0] * r.uniform(.8, 1.15), big[1] * r.uniform(.8, 1.15), 'leaf' if r.random() < .75 else 'moss')
         b.drum((x, hh / 2, z), rr + .01, hh / 2)
-        b.pile(kind, (x, hh * .82, z), (rr * .5, rr * .5), 9, round_=True, lies='stand', up=.145)
+        b.pile(kind, (x, hh * .82, z), (rr * .62, rr * .62), 15, round_=True, lies='stand', up=.145)
         b.mark('price_' + kind, (x, hh * .45, z - rr - .02), 180)
-    # empty baskets to carry things in, one in the other, and a crate with last apples... that nobody has sorted yet
+    # empty baskets to carry things in, one in the other, and a crate of beetroot that nobody has carried to its place yet
     for k in range(3):
-        b.basket((.22, .0 + .085 * k, zf - .36), .25 - .008 * k, .22, 13, flare=1.18, handle=.20 if k == 2 else None, turn=.4)
+        goods.basket(b, (.22, .0 + .085 * k, zf - .36), .25 - .008 * k, .22, flare=1.2, handle=.20 if k == 2 else None, turn=.4)
     b.drum((.22, .18, zf - .36), .26, .18)
     b.crate((.92, .0, zf - .34), (.30, .26, .22), .06, 0, 'wood')
-    b.pile('beetroot', (.92, .12, zf - .34), (.22, .15), 12, .06, ware=False)
+    goods.litter(b, (.92, .02, zf - .34), .28, .20, .10, 12, .06)
+    b.pile('beetroot', (.92, .17, zf - .34), (.22, .14), 32, .06, ware=False)
+    b.mark('also_beetroot_1', (.92, .24, zf - .34), 180)
     b.stop((.92, .15, zf - .34), (.31, .15, .23), .06)
     # left of the door: firewood's place in winter, now a bench with tools of the garden
     x0, x1 = -b.w + .22, -3.95
@@ -572,12 +606,58 @@ def front(b, r):
         b.plank((x, .0, zf - .24), (x, .40, zf - .24), .09, .30, (0, 0, 1), 'wood', wob=.05)
     b.stop(((x0 + x1) / 2, .23, zf - .24), ((x1 - x0) / 2, .23, .19))
     for k in range(4):                                           # baskets to borrow, one in the other. The next one stands beside them, the market puts it there
-        b.basket((x0 + .30, .46 + .07 * k, zf - .24), .20 - .004 * k, .17, 11, flare=1.2, turn=.3 * k, handle=.16 if k == 3 else None)
+        goods.basket(b, (x0 + .30, .46 + .07 * k, zf - .24), .20 - .004 * k, .17, flare=1.2, turn=.3 * k, handle=.16 if k == 3 else None)
     b.mark('basket', (x1 - .30, .463, zf - .24), 180)
     # a spade and a rake lean in the corner. Each alone, so that they don't cross
     c = v3(-b.w + .16, 0, 2.55)
     b.tube([c + v3(.10, .02, 0), c + v3(.0, 1.45, .04)], [.017, .015], 5, 'wood')
     b.plank(c + v3(.115, .0, 0), c + v3(.095, .30, .008), .19, .014, (1, 0, 0), 'iron', wob=.06, taper=1.05)
+
+
+def chilies(b, a, long, n, seed):
+    """real ones, threaded by their stalks, all the way round the string"""
+    r = np.random.default_rng(90 + seed)
+    b.tube([a, a - UP * long * .5, a - UP * long], .005, 5, 'rope')
+    v = foods.model('chili', True)[0]
+    ax = int(np.ptp(v, axis=0).argmax())
+    lo, hi = v[:, ax].min(), v[:, ax].max()
+    tip = np.ptp(v[v[:, ax] < lo + .2 * (hi - lo)], axis=0).max() < np.ptp(v[v[:, ax] > hi - .2 * (hi - lo)], axis=0).max()      # which end is the thin one
+    for k in range(n):
+        e = k * 2.4 + r.uniform(-.3, .3)
+        o = v3(math.cos(e), 0, math.sin(e))
+        d = unit(UP * -1 + o * r.uniform(.45, .8))              # from the stalk to the tip
+        z = -d if tip else d
+        x = unit(np.cross(z, v3(math.sin(e * 1.7), .2, math.cos(e))))
+        m = np.eye(4)
+        c = [0, 0, 0]
+        c[ax], c[(ax + 1) % 3], c[(ax + 2) % 3] = z, x, np.cross(z, x)
+        m[:3, :3] = np.stack(c, 1)
+        head = (v.max(0) + v.min(0)) / 2
+        head[ax] = hi if tip else lo
+        m[:3, 3] = a - UP * long * (.36 + .62 * k / (n - 1)) + o * .008 - m[:3, :3] @ head
+        foods.into(b, 'chili', m, True)
+
+
+def herbs(b, a, what, seed):
+    """a bunch hung up to dry, its leaves down, a string round the stalks"""
+    v = foods.model(what, True)[0]
+    ax = int(np.ptp(v, axis=0).argmax())
+    r = np.random.default_rng(70 + seed)
+    size = 1.45
+    mid = (v.max(0) + v.min(0)) / 2
+    for k in range(3):
+        e = k * TAU / 3 + seed
+        o = v3(math.cos(e), 0, math.sin(e))
+        z = unit(UP * -1 + o * .16)
+        x = unit(np.cross(z, o))
+        m = np.eye(4)
+        m[:3, :3] = np.stack([x, np.cross(z, x), z], 1) * size * r.uniform(.94, 1.08)
+        foot = mid.copy()
+        foot[ax] = v[:, ax].min()
+        m[:3, 3] = a + o * .018 - m[:3, :3] @ foot
+        foods.into(b, what, m, True)
+    b.lathe([(.016, -.052), (.030, -.045), (.030, -.030), (.016, -.024)], 10, a, 'rope')
+    b.tube([a + UP * .03, a - UP * .05], .010, 5, 'rope')
 
 
 # ------------------------------------------------------------ what hangs: from limbs, poles and rafters. It sways, so each piece says from where it hangs
@@ -597,7 +677,7 @@ def above(b, r, twigs):
         at = low(line, i)
         def make(q, a, long=long, what=what, rr=rr, n=n, i=i):
             q.tube([a, a - UP * (long - .72)], .008, 4, 'rope')
-            braid(q, a - UP * (long - .74), .74, what, rr, n, i)
+            braid(q, a - UP * (long - .74), .74, what, rr, n + 2, i, True)
         hung(at, long, make)
     # herbs in rows along the two poles
     for x, zs in ((-2.55, (-3.3, -2.85, -2.35, -1.75, -1.2, 1.75, 2.35, 2.95)), (3.42, (-.55, .05, .60))):
@@ -606,24 +686,24 @@ def above(b, r, twigs):
             long = .95 + .22 * (k * 7 % 4) / 3 if x < 0 else .72
             def make(q, a, long=long, k=k):
                 q.tube([a, a - UP * (long - .34)], .006, 4, 'rope')
-                bundle(q, a - UP * (long - .36), .36 + .05 * (k % 2), .115, ('leaf', 'moss', 'amber', 'leaf')[k % 4], k, 7)
+                herbs(q, a - UP * (long - .36), ('parsley', 'spinach', 'parsley')[k % 3], k)
             hung(a, long, make)
     # chilies on strings, down from the rafters by the front wall
     for k, x in enumerate((-.75, -.35, .05)):
         a = v3(x, 3.55 + .1 * k, b.d - .30)
         def make(q, a, k=k):
-            string_of(q, a, a - UP * (1.0 + .1 * k), 0, 10, .13, .026, 'wool', 5 + k)
+            chilies(q, a, 1.0 + .1 * k, 24, k)
         hung(a, 1.1, make)
     # baskets on ropes: the hoist over the barrow, and two smaller ones
-    for at, y, rr, kind in ((low(L, 11), 2.42, .30, 'straw'), (low(K, 10), 2.55, .24, None), (v3(-2.55, float(roof(b, 2.55)) - .33, .55), 2.45, .22, 'amber')):
+    for at, y, rr, kind in ((low(L, 11), 2.42, .30, 'straw'), (low(K, 10), 2.55, .24, None), (v3(-2.55, float(roof(b, 2.55)) - .33, .55), 2.45, .22, 'straw')):
         def make(q, a, y=y, rr=rr, kind=kind):
             c = v3(a[0], y, a[2])
-            q.basket(c, rr, rr * .62, 12, flare=1.25)
+            goods.basket(q, c, rr, rr * .62, flare=1.25)
             for e in (.4, 2.5, 4.6):
                 q.rope(c + v3(math.cos(e) * rr, rr * .62, -math.sin(e) * rr), c + UP * (rr * .62 + .42), 0, .010, 2)
             q.rope(c + UP * (rr * .62 + .42), a, 0, .012, 2)
             if kind:
-                q.heap(c + UP * rr * .42, rr * .8, rr * .8, .09, kind, 3, 10, 2, .04)
+                q.heap(c + UP * rr * .42, rr * .8, rr * .8, .09, kind, 3, 14, 3, .03)
         hung(at, at[1] - y, make, 'wicker')
     # something green has come in at the left window and gone on under the straw
     way = b.bend([(-b.w + .05, 1.85, -.18), (-b.w + .05, 2.35, .06), (-b.w + .07, 2.62, .55), (-b.w + .09, 2.60, 1.5), (-b.w + .08, 2.48, 2.3), (-b.w + .06, 2.1, 2.75)], 4)
@@ -675,7 +755,7 @@ def lamps(b):
 def trough(b, at, long, wide, turn, tile='warm', high=.15):
     """a log hollowed out: half a tube, thick, its bark outside"""
     s = Bag(int(b.r.integers(1e6)))
-    n = 6
+    n = 10
     t = np.linspace(math.pi, TAU, n + 1)
     out = np.stack([np.cos(t) * wide, np.sin(t) * high + high], 1)
     ins = np.stack([np.cos(t) * (wide - .03), np.sin(t) * (high - .035) + high], 1)

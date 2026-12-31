@@ -165,7 +165,7 @@ def pile_of_bowls(n):
     return b
 
 
-def braid(b, at, long, what, r, n, seed=0):
+def braid(b, at, long, what, r, n, seed=0, near=False):
     """bulbs on a plaited string, garlic or onions. what: tile"""
     r_ = np.random.default_rng(seed)
     at = np.asarray(at, float)
@@ -181,7 +181,7 @@ def braid(b, at, long, what, r, n, seed=0):
             x_ = unit(np.cross(y_, v3(math.sin(k * 1.7), .1, math.cos(k * 1.7))))
             m[:3, :3] = np.stack([x_, y_, np.cross(x_, y_)], 1) * d / (.036 if what == 'onion' else .030)
             m[:3, 3] = at + o + UP * y
-            foods.into(b, what, m)
+            foods.into(b, what, m, near)
             continue
         b.lathe([(.001, -d * .8), (d * .92, -d * .30), (d * .80, d * .50), (d * .12, d * 1.15)], 6, at + o + UP * y, what, .04, axis=unit(UP * 1.2 - o / d * .55), squash=(1, 1))
 
