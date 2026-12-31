@@ -13,6 +13,7 @@ from scipy.spatial import cKDTree
 
 import bread_oven
 import bridge_ravine
+import ravine_rock
 import bridge_roofed
 import fields
 import houses
@@ -264,7 +265,7 @@ bars += things.gardens(p)
 for i, (tall, *line) in enumerate(at.L['walls']):
     bars += things.dry_wall(p['field'], line, tall, i + 1)
 things.yard_things(p)
-things.cliffs(p['stone'])
+ravine_rock.rock(p)
 crowns = []                                                    # leaves of trees and hedges, ears of wheat, reeds: cards with crown.png, in the world's frame
 land_things.round_trees(p, crowns)
 bars += land_things.hedges(p, crowns)

@@ -235,6 +235,8 @@ def outside(h):
         beam_box(p['beam'], up3(x, (lo + hi) / 2, d + .02), Y, X, Z, [hi - lo + .2, .18, .18])
     slab(p['stone'], up3((a + b) / 2, lo - .05, d + .10), [b - a + .5, .12, .44], 0.)
     flap(p, h, RED, 4)
+    q = next(o for o in h['openings'] if o['kind'] == 'light')           # the cold room's window, to the north: glass in lead, the room behind it
+    craft.glass(p, up3(w - .20, (q['low'] + q['high']) / 2, (q['from'] + q['to']) / 2), -Z, q['to'] - q['from'], q['high'] - q['low'], 'scale', .4, .8, 5)
     # ---- before it the biggest cleaver
     m = up3(3.45, -h['stands'] - .05, d + PORCH + 1.65)                 # clear of the bridge's low wall and of the porch, all roots run towards the street
     stump(p, m, .80, .74, 4, (-.10, .75, 1.75, 2.75))

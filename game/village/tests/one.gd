@@ -40,7 +40,7 @@ func _ready() -> void:
 	for n: Node in house.find_children("*", "MeshInstance3D", true, false) + house.find_children("*", "ImporterMeshInstance3D", true, false):
 		var one := MeshInstance3D.new()
 		one.mesh = n.mesh.get_mesh() if n is ImporterMeshInstance3D else n.mesh
-		one.material_override = {Tufts = village._grass, Plants = village._green}.get(String(n.name), village._paint)
+		one.material_override = {Tufts = village._grass, Plants = village._green, Glass = village._glass}.get(String(n.name), village._paint)
 		one.layers = 2
 		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		village.add_child(one)

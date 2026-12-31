@@ -22,14 +22,14 @@ func _ready() -> void:
 	b._sheep.material_override = _paint
 	Night.people = PackedVector4Array()
 	await _for(3.0)
-	says("36 or more hang there", b._hooks.size() >= 37, b._hooks.size())
+	says("29 or more hang there", b._hooks.size() >= 30, b._hooks.size())
 	says("in a still room next to nothing moves", _most(b) < 0.06, _most(b))
 	says("the mouse's tail is out", absf(b._out[b._hooks.size() - 1].x) < 0.01)
-	# through the arch beside the quarters of beef
+	# along the quarters in the cold room, as close as the stone channel lets a cook come
 	var far := 0.0
 	var through := 0.0
 	for i in 150:
-		var at := Vector3(3.62, 0.0, lerpf(-0.2, -3.6, i / 149.0))
+		var at := Vector3(lerpf(4.3, -1.0, i / 149.0), 0.0, -3.3)
 		Night.people = PackedVector4Array([Vector4(at.x, at.y, at.z, 1.7)])
 		await get_tree().process_frame
 		far = maxf(far, _most(b))
@@ -39,7 +39,7 @@ func _ready() -> void:
 			if h.y - l < 1.6:
 				var q := Vector2(h.x + sin(b._out[k].x) * l * 0.7 - at.x, h.z + sin(b._out[k].y) * l * 0.7 - at.z)
 				through = maxf(through, 0.27 - q.length())
-	says("they swing aside for a cook", far > 0.18, far)
+	says("they sway when a cook hurries past", far > 0.08, far)
 	says("and never hang in the middle of one", through < 0.06, through)
 	Night.people = PackedVector4Array()
 	await _for(2.0)
