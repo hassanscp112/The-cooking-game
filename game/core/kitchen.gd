@@ -12,6 +12,7 @@ signal cooks_changed
 signal says(what: String, secs: float)                            # a line for whoever plays here, see `say`
 signal stirred(vessel: Item, ladle: Item, turn: float)          # every physics step while a ladle moves in a vessel; turn: radians a second
 signal left(thing: Item, from: Item, into: Item)                # fell over the lip of `from`, over `into` (may be null)
+signal went(number: int)                                         # this thing is gone, and with it all that others have hung on it. One with the same number may come in the same moment: a new one
 
 const SEND := 1.0 / 25.0
 const TOP := 1.0                                     # height of the cart's counter
@@ -316,6 +317,7 @@ func remove_item(id: int) -> void:
 	shades.forget(id)
 	it.tree_exited.connect(_orphans.call_deferred, CONNECT_ONE_SHOT)
 	it.queue_free()
+	went.emit(id)
 
 
 ## Whatever still counts as lying in a thing that is gone now: until the end of its last picture somebody may have put it in.

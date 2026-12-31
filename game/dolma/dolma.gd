@@ -44,6 +44,7 @@ func _ready() -> void:
 	_build_bench()
 	carry.kitchen = kitchen
 	add_child(carry)
+	kitchen.went.connect(_lost)
 	_lay()
 
 
@@ -795,6 +796,8 @@ func pack_of(v: Item) -> Pack:
 		var w := hollow(v)
 		packs[v.id] = Pack.new(float(w[1][0]) - 0.001, float(w[0][1])) if v.round_part() > 0.13 else Pack.new(float(w[-1][0]), float(w[0][1]), w)
 		_show(v)
+	elif not _views.has(v.id):
+		_show(v)
 	return packs[v.id]
 
 
@@ -899,6 +902,12 @@ func _clear() -> void:
 	flips.clear()
 
 
+## what one sees of it sat on that vessel, and went with it. Another one with this number shows it anew
+func _lost(id: int) -> void:
+	_views.erase(id)
+	_beds.erase(id)
+
+
 func _forget(id: int) -> void:
 	packs.erase(id)
 	_meals.erase(id)
@@ -939,6 +948,9 @@ func _process(dt: float) -> void:
 	for it: Item in _of_mine().packs:                        # the lid is tied on: only the sauce gets out
 		it.piled = it.cargo.size() > 0 and lid_on(it) != null
 	var eye := get_viewport().get_camera_3d() if is_inside_tree() else null
+	for id: int in packs:
+		if not _views.has(id) and kitchen.thing(id):
+			_show(kitchen.thing(id))
 	for id: int in _views.keys():
 		var v := kitchen.thing(id)
 		if v == null:

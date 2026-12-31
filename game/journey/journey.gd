@@ -14,7 +14,7 @@ const LAMPS := [Vector3(-OpenCart.HALF.x - 0.06, 1.93, 0.36), Vector3(OpenCart.H
 const GONE := [1, 2, 4, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 6006, 6007, 6011, 6012, 6013, 6014, 39861]      # the second pots and boards, cream, bread, nuts, what doubles in the second rest: they are for later
 const FIXED := ["rest", "tray"]              # what stands fast on the open cart and goes where it goes: the rest with the knives, the tray with salt and spoon
 const TABLES := ["cutting", "stoves", "end_right"]
-const SLATE := Vector3(-OpenCart.HALF.x - 0.03, 1.30, 0.36)
+const SLATE := Vector3(-OpenCart.HALF.x + 0.02, OpenCart.TOP + Slate.HANGS, 0.10)      # on a post of its own: between the two poles, so that none stands before it, beside the shelf, and inside of the back board when that is folded up
 const ROOM := 10                             # so many crates go on the open cart
 
 static var on := false
@@ -217,9 +217,10 @@ func _dress() -> void:
 	kitchen_cart.journey = self
 	add_child(kitchen_cart)
 	_light(LAMPS)
-	var slate := kitchen.get_node_or_null("Slate") as Node3D
+	var slate := kitchen.get_node_or_null("Slate") as Slate
 	if slate:
 		_slate = slate.transform
+		slate.held_by("post")
 		slate.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), SLATE)
 
 
@@ -267,9 +268,10 @@ func _undress() -> void:
 	_hidden.clear()
 	_asleep.clear()
 	_light(Clearing.LAMPS)
-	var slate := kitchen.get_node_or_null("Slate") as Node3D
+	var slate := kitchen.get_node_or_null("Slate") as Slate
 	if slate:
 		slate.transform = _slate
+		slate.held_by("rail")
 	kitchen._laid = _laid
 	var counter := _pieces()
 	for piece: String in _firsts:
@@ -400,14 +402,14 @@ static func takes_counter() -> bool:
 	return breaks_up() and (_moves() or _travel().takes_counter())
 
 
-## as long as there is no pot over the fire its ladle lies on the cart
+## as long as there is no pot over the fire its ladle lies on the cart, its handle past the post of the slate
 func _ladle() -> void:
 	var it := kitchen.thing(5)
 	if it == null:
 		return
 	var there := fire.up or fire.packed                      # it hangs over the fire, or travels with its ladle in it
 	var leans := not there and it.holders.is_empty() and (it.inside is Hung or it.global_position.distance_to(fire.global_position) < 1.6 or it.global_position.y < -5.0)
-	it.home = _in_pot(it) if there else Transform3D(Basis(Vector3.UP, 0.12) * Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.50 - OpenCart.HALF.x, OpenCart.TOP + 0.052, 0.0))
+	it.home = _in_pot(it) if there else Transform3D(Basis(Vector3.UP, 0.38) * Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.50 - OpenCart.HALF.x, OpenCart.TOP + 0.052, 0.0))
 	if leans:                                                # the pot goes away with the cart, its ladle lies down on it
 		if it.inside is Hung:
 			it.inside.cargo.erase(it)
@@ -728,6 +730,10 @@ func comes_back() -> void:
 	_tail.transform = Transform3D(Basis(Vector3.UP, _tail.turn), Vector3(_tail.at.x, 0, _tail.at.y))
 	_front(OpenCart.EDGE)
 	_light(LAMPS)
+	var slate := kitchen.get_node_or_null("Slate") as Slate
+	if slate:
+		slate.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), SLATE)
+		slate.held_by("post")
 	for i in range(2, _hung.size()):
 		_hooks()[i].transform = NOWHERE
 
@@ -747,9 +753,10 @@ func has_kitchen() -> void:
 	var back := stand.affine_inverse()
 	for n in kitchen.find_children("*", "HungBook", true, false):
 		n.global_transform = back * n.global_transform
-	var slate := kitchen.get_node_or_null("Slate") as Node3D
+	var slate := kitchen.get_node_or_null("Slate") as Slate
 	if slate:
 		slate.transform = _slate
+		slate.held_by("rail")
 	var counter := _pieces()
 	for l: Array in [["pot", _firsts.get("pot")], ["rest_2", Places.on_counter("rest")]]:      # it brings knives of its own, the others stay on the storage
 		if _firsts.has(l[0]) and counter.here(l[0]):
@@ -1074,9 +1081,6 @@ func _raise() -> void:
 		add_child(_roof)
 	_roof.wears(stands, hung)
 	_roof.pull(pulled, _roof.shown == 0.0)
-	var slate := kitchen.get_node_or_null("Slate") as Node3D
-	if slate and not rolls() and stand == Transform3D.IDENTITY:                                # the shelf stands before its old place
-		slate.position.z = SLATE.z - (0.52 if shelved() else 0.0)
 	if hooped():                                             # over your head, so that nothing on the table is in its way
 		_cloth = StaticBody3D.new()
 		_cloth.name = "Cloth"

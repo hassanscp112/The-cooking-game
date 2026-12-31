@@ -51,6 +51,7 @@ func _ready() -> void:
 	liquids = kitchen.get_node_or_null("Liquids")
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_trough()
+	kitchen.went.connect(_lost)
 	for p in _places():
 		if kitchen.thing(p[1]) == null:
 			kitchen.make(p[0], p[1], p[2])
@@ -351,6 +352,12 @@ func _on_tray(it: Item) -> bool:
 		if o.card.has("tray") and Vector2(o.global_position.x - it.global_position.x, o.global_position.z - it.global_position.z).length() < 0.16 and absf(o.global_position.y - it.global_position.y) < 0.05:
 			return true
 	return false
+
+
+## what is in a glass, and the lid, sat on them and went with them
+func _lost(id: int) -> void:
+	glasses.erase(id)
+	lids.erase(id)
 
 
 ## new glasses on the table, or gone ones?
