@@ -29,29 +29,53 @@ def thinner(v, u, c, t, off, hold=None, crumbs=False):
 FAIR = .012                                                    # of its own length a thing may be off: a jug of 25 cm by 3 mm. So whatever is round keeps twelve sides, and what lies in a bowl still reaches its rim
 
 
-def lengths(v, t):
-    """how long the thing is that each triangle belongs to. Things hang together where their corners lie in the same place"""
+THICK, MOST = .035, .0025                                      # and of its own thickness, but never more than 2.5 mm: a chair's leg is long, 1.2 % of that would leave it four sides
+
+
+def things(v, t):
+    """which thing each triangle belongs to. Things hang together where their corners lie in the same place"""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
     _, at = np.unique(np.round(np.asarray(v, float) * 2000).astype(np.int64), axis=0, return_inverse=True)
     q = at.reshape(-1)[np.asarray(t)]
     e = np.concatenate([q[:, :2], q[:, 1:]])
     n = q.max() + 1
-    of = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)), directed=False)[1][q[:, 0]]
+    return connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)), directed=False)[1][q[:, 0]]
+
+
+def lengths(v, t, of=None):
+    """how long the thing is that each triangle belongs to"""
+    of = things(v, t) if of is None else of
     lo, hi = np.full((of.max() + 1, 3), 1e9), np.full((of.max() + 1, 3), -1e9)
     for k in range(3):
         np.minimum.at(lo, of, v[t[:, k]]), np.maximum.at(hi, of, v[t[:, k]])
     return np.linalg.norm(hi - lo, axis=1)[of]
 
 
+def thickness(v, t, of=None):
+    """how thick the thing is that each triangle belongs to, from its volume and its skin: a leg of 4 cm has 4 cm however long it is. What is no closed body (a wall, a leaf): 9"""
+    of = things(v, t) if of is None else of
+    p = np.asarray(v, float)[t]
+    lo = np.full((of.max() + 1, 3), 1e9)
+    np.minimum.at(lo, of, p.min(1))
+    p = p - lo[of][:, None]
+    much = np.abs(np.bincount(of, np.einsum('ij,ij->i', p[:, 0], np.cross(p[:, 1], p[:, 2])) / 6))
+    skin = np.bincount(of, np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1) / 2)
+    d = 4 * much / np.maximum(skin, 1e-9)
+    return np.where(d > .001, d, 9.)[of]
+
+
 def fairly(v, u, c, t, off, fair=FAIR, least=.0007, most=9.):
-    """like thinner, but no thing may be off by more than its share of its own length, however much `off` allows. For everything somebody can come close to:
+    """like thinner, but no thing may be off by more than its share of its own length and of its own thickness, however much `off` allows. For everything somebody can come close to:
     with one number for all, a wall that may be 4 cm off turns the jug before it into a box. Light and photo may be as wrong as `off` lets them, on small things too.
     most: nothing may be off by more, whatever it is"""
     t = np.asarray(t).reshape(-1, 3)
     if not len(t):
         return t
-    may = np.clip(lengths(v, t) * fair, least, min(off, most))
+    of, k = things(v, t), fair / FAIR
+    d = thickness(v, t, of)
+    may = np.minimum(lengths(v, t, of) * fair, np.where(d < 9, np.minimum(d * THICK * k, MOST * k), 9.))
+    may = np.clip(may, least, min(off, most))
     step = np.minimum(np.ceil(np.log(may / least) / np.log(1.35) - 1e-6), 99)
     out = []
     for k in np.unique(step):

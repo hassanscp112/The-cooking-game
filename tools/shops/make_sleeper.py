@@ -34,7 +34,7 @@ def corners(p, u, b, t, s, l, part=0):
 def thin(v, u, c, w, t, off, small):
     a = np.concatenate([c, w[:, 1:]], 1)
     keep = np.asarray(make.thinner(v, u * .1, a * .1, t[small], .0025, crumbs=False)).reshape(-1, 3) if small.any() else t[:0]
-    t = make.fairly(v, u * .3, a * [.26, .20, .22, .22, .26], t[~small], off)
+    t = make.fairly(v, u * .3, a * [.26, .20, .22, .22, .26], t[~small], off)      # by the length and the thickness of each thing (thin.py)
     t = make.foods.real(v, np.concatenate([np.asarray(t).reshape(-1, 3), keep]))
     t, v, u, c, w = make.used(t, v, u, c, w)
     return v, u, c, w, t
