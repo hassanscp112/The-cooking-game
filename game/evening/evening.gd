@@ -719,7 +719,7 @@ func begin() -> void:
 		guests().crowd.begin()
 	_save_in = OFTEN
 	var w := Saved.read()
-	var c: Dictionary = w.get("cart", {})
+	var c: Dictionary = w.get("cart", Journey.with_both_carts() if Saved.journey and Saved.both_carts else {})
 	var same: bool = w.get("game", "") == Saved.game() and w.get("whole", {})
 	if same:
 		_become(w.whole)

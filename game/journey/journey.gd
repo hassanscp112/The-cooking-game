@@ -68,6 +68,13 @@ func sets_out(w: Dictionary) -> void:
 		ladle.reset_physics_interpolation()
 
 
+## A new cart for those who want to try the road at once: the kitchen stands, the first cart has its roof, and the fire burns. As in a save, see Evening.to_keep()
+static func with_both_carts() -> Dictionary:
+	var fire_ := {burns = true, poles = 1.0}
+	var kitchen_ := {stage = KitchenComes.DONE, high = 1.0, stowed = [1.0, 1.0], back = KitchenComes.old_long()}
+	return {gifts = {everything = false, owned = ["kitchen"], shops = true}, parts = {Journey = {on = true, fire = fire_, roof = DONE, pulled = 1.0, kitchen = kitchen_}}}
+
+
 ## Nobody has cooked yet, and the pot stands beside a fire that has to be built first: there is cold water in it and no soup
 func _plain_water() -> void:
 	var liquids := kitchen.get_node_or_null("Liquids") as Liquids

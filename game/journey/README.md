@@ -2,6 +2,8 @@
 
 A mode of its own beside the endless game. `Journey.on` says which one it is; with it false nothing in this folder does anything.
 
+At the start: JOURNEY, then EMPTY CART (an open cart and a cold fireplace) or FULL CART (both carts stand, the fire burns: to try the road at once, see `with_both_carts()`).
+
 | File | What |
 |---|---|
 | `journey.gd` | begins, ends, saves; what lies where on the open cart; `carry(pose)` for the road; every deed of the fire |

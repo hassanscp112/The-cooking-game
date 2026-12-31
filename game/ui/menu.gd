@@ -37,8 +37,12 @@ func _which_way() -> void:
 	hud.cart({})
 
 
-## the endless one: from the first morning with a pot and a knife, or with everything one can cook with
-func _what_cart() -> void:
+var _journey := false            # the two words after JOURNEY or after ENDLESS
+
+## The endless one: from the first morning with a pot and a knife, or with everything one can cook with.
+## A journey: from the cold fireplace on, or with both carts and a camp that stands, to try the road at once
+func _what_cart(journey := false) -> void:
+	_journey = journey
 	_keys = _keys and title.over != ""
 	title.turn_over(["EMPTY CART", "FULL CART", "BACK"] as Array[String])
 	hud.cart({})
@@ -164,15 +168,15 @@ func choose(w: String) -> void:
 			_words_before()
 		"COOK", "NEW CART":
 			_which_way()
-		"ENDLESS":
-			_what_cart()
-		"GO ON", "JOURNEY", "EMPTY CART", "FULL CART":
+		"JOURNEY", "ENDLESS":
+			_what_cart(w == "JOURNEY")
+		"GO ON", "EMPTY CART", "FULL CART":
 			_busy = true
 			hud.cart({})
 			if w == "GO ON":
 				Saved.go_on()
 			else:
-				Saved.start_new(w == "FULL CART", w == "JOURNEY")            # the old one is laid aside
+				Saved.start_new(w == "FULL CART", _journey)                  # the old one is laid aside
 			await get_tree().create_timer(0.30).timeout
 			start.emit()
 		"OLD CARTS":
