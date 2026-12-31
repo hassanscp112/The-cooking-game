@@ -1,20 +1,20 @@
 #!/bin/bash
 # Four cooks and the kitchen cart, no screen: a traveler leads it in, two undo the harness at once, all push and pull, one comes when it is still on the road,
-# one when the old cart is half way (LATE=1: when the new one is). Every one of them must see the same.
+# one when the old cart is half way and they wait for them (LATE=1: when the new one is). Every one of them must see the same.
 #   journey/tests/four_kitchen.sh       (alone on the machine; about 70 seconds)
 cd "$(dirname "$0")/../.."
 T=$(mktemp -d)
 N=4; [ -n "$LATE" ] && N=3
 play() { timeout 118 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 MOVED="kitchen stage 5; wait 1.5; kitchen moved; meet moved $N; kitchen do grab yes; wait 1; kitchen pulling; kitchen stage 6"
-END="wait 1.5; kitchen in; meet in 4; %s; kitchen do heave 0.34; wait .6; kitchen do heave 0.34; wait .6; kitchen do heave 0.34; kitchen stage 7; wait 2; kitchen done; meet done 4"
+END="wait 1.5; kitchen in; meet in 4; %s; kitchen do heave 0.34; wait .6; kitchen do heave 0.34; wait .6; kitchen do heave 0.34; kitchen stage 7; wait 4; kitchen done; meet done 4"
 FREE="kitchen stage 4; wait 2; kitchen free; meet free 3"
 WAITS="kitchen stage 2; until 3; wait 2; kitchen waits; meet waits 3; kitchen home"
-play "newcart journey; wait .5; kitchen ready; wait .5; meet ready 2; until 2; wait 1; kitchen lead; $WAITS; earn 200; kitchen pay 180; kitchen stage 3; wait 1; meet paid 3; kitchen do hitch no; kitchen stage 4; wait .5; kitchen wedge; $FREE; kitchen do grab yes; kitchen far 0.7; meet rolls 1; $MOVED; ${END/\%s/kitchen do stow 0 1.0}; wait .5" a &
+play "newcart journey; wait .5; kitchen ready; wait .5; meet ready 2; until 2; wait 1; kitchen lead; $WAITS; earn 200; kitchen pay 180; kitchen stage 3; wait 1; meet paid 3; kitchen do hitch no; kitchen stage 4; wait .5; $FREE; kitchen do grab yes; kitchen far 0.7; kitchen do grab no; meet rolls 1; until $N; wait .5; kitchen do grab yes; $MOVED; ${END/\%s/kitchen do stow 0 1.0}; wait .5" a &
 sleep 0.5
-play "meet ready 2; join 127.0.0.1; until 2; $WAITS; kitchen stage 3; wait 1; meet paid 3; kitchen do hitch no; $FREE; wait .5; kitchen do grab yes; $MOVED; ${END/\%s/kitchen do stow 1 1.0}" b &
+play "meet ready 2; join 127.0.0.1; until 2; $WAITS; kitchen stage 3; wait 1; meet paid 3; kitchen do hitch no; $FREE; until $N; wait .5; kitchen do grab yes; $MOVED; ${END/\%s/kitchen do stow 1 1.0}" b &
 sleep 13
-play "wait .3; join 127.0.0.1; until 3; kitchen joins; $WAITS; kitchen stage 3; wait 1; meet paid 3; kitchen do hitch no; $FREE; wait 1; kitchen do grab yes; $MOVED; ${END/\%s/wait .1}" c &
+play "wait .3; join 127.0.0.1; until 3; kitchen joins; $WAITS; kitchen stage 3; wait 1; meet paid 3; kitchen do hitch no; $FREE; until $N; wait 1; kitchen do grab yes; $MOVED; ${END/\%s/wait .1}" c &
 for i in $(seq 160); do [ "$(ls "$T" | grep -c "^meet_waits_")" -ge 2 ] && break; sleep 0.5; done
 if [ -n "$LATE" ]; then play "once moved 3; wait 3; join 127.0.0.1; until 4; kitchen joins; kitchen stage 6; ${END/\%s/wait .1}" d &
 else play "once rolls 1; join 127.0.0.1; until 4; kitchen joins; $MOVED; ${END/\%s/wait .1}" d & fi

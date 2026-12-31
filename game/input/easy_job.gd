@@ -24,6 +24,7 @@ var _to := INF                   # a short press: go on until part() is here
 var _began := 0.0                # part() when it began
 var _much := 0.0                 # what works() has not told yet
 var _told := 0.0
+var _back := false               # the hands still put something back
 var _was := [Transform3D(), Transform3D()]
 
 
@@ -59,9 +60,33 @@ func laden(_held: Item, _hit: Dictionary) -> bool:
 	return false
 
 
+## The thing for laden() is in one hand, and the other one is empty and does the work
+func one() -> bool:
+	return false
+
+
+## Seconds in which the hands still put something back after it is over; leaves() says where they are then, and gone() that it is done
+func after() -> float:
+	return 0.0
+
+
+func leaves(_h: Hand, _k: float) -> Variant:
+	return null
+
+
+func gone() -> void:
+	pass
+
+
 ## where you stand for it (x and z in the world), or null: right where you are
 func spot() -> Variant:
 	return null
+
+
+## do you stand there?
+func there() -> bool:
+	var s: Variant = spot()
+	return s == null or f.cook.place.distance_to(s) < (0.45 if at_it else 0.22)
 
 
 ## you are taken there from so far away, metres
@@ -161,7 +186,7 @@ func fits_place(held: Item, hit: Dictionary) -> bool:
 	if not Journey.on or f.cook.sits.is_valid():
 		return false
 	if held:
-		return f.other().held == held and laden(held, hit) and _near_enough()
+		return f.other().held == (null if one() else held) and laden(held, hit) and part() < 1.0 and _near_enough()
 	return f.other().held == null and means(hit) and part() < 1.0 and _near_enough()
 
 
@@ -190,12 +215,13 @@ func _stop() -> void:
 		on = false
 		at_it = false
 		over = 0.0
+		_back = after() > 0.0
 		stops()
 
 
 ## it is done, and the hands are back: whoever still holds the button looks around again
 func lost() -> bool:
-	return not on and over > LET_GO and t > 0.1
+	return not on and over > after() + LET_GO and t > 0.1
 
 
 func frame(dt: float, _drag: Vector2) -> Transform3D:
@@ -204,9 +230,11 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 		_stop()
 	if not on:
 		over += dt
+		if _back and over >= after():
+			_back = false
+			gone()
 	else:
-		var s: Variant = spot()
-		at_it = t > REACH_IT and (s == null or f.cook.place.distance_to(s) < (0.45 if at_it else 0.22))
+		at_it = t > REACH_IT and there()
 		if at_it:
 			works(dt)
 	if f.hand().held:
@@ -223,14 +251,19 @@ func _hand(h: Hand) -> Transform3D:
 	if g != null:
 		_was[h.number] = h.aim
 		return g
-	if on or over > LET_GO:
+	if not on and over < after():
+		var l: Variant = leaves(h, over / after())
+		if l != null:
+			_was[h.number] = h.aim
+			return l
+	if on or over > after() + LET_GO:
 		h.push = 0.0
 		h.mood = "rest"
 		return f.cook.rest_place(h.number)
 	h.push = 0.0                                             # an open hand goes straight back from what it held, before it hangs down again
 	h.mood = "busy"
 	var w: Transform3D = _was[h.number]
-	return Transform3D(w.basis, w.origin + w.basis.y.normalized() * 0.11 * smoothstep(0.0, LET_GO, over))
+	return Transform3D(w.basis, w.origin + w.basis.y.normalized() * 0.11 * smoothstep(0.0, LET_GO, over - after()))
 
 
 func pace() -> float:
@@ -266,6 +299,42 @@ func _round(box: Transform3D, half: Vector2, to: Vector2) -> Vector2:
 	return Vector2(w.x, w.z)
 
 
+## nothing stands there
+func _free(p: Vector2) -> bool:
+	return f.cook.kitchen.way_for(p, p, 0.0).distance_to(p) < 0.03
+
+
+## The place `far` from this middle that you stand at for something in this direction: right behind it, or, if something stands there, a little to one side.
+## `most`: no further to the side than this, radians
+func _stand_by(mid: Vector2, dir: Vector2, far: float, most := 0.66) -> Vector2:
+	for i in 21:
+		var p := mid + dir.rotated(most * ceilf(i / 2.0) / 10.0 * (1.0 if i % 2 else -1.0)) * far
+		if _free(p):
+			return p
+	return mid + dir * far
+
+
+## How far one turns round this middle to get there, radians: the shorter way, or the other one if something stands in it
+func _turns(mid: Vector2, far: float, to: Vector2) -> float:
+	var me := f.cook.place - mid
+	var a := me.angle_to(to - mid)
+	for turn: float in [a, a - signf(a) * TAU]:
+		if _open(mid, far, me.normalized(), turn):
+			return turn
+	return a
+
+
+func _open(mid: Vector2, far: float, out: Vector2, turn: float) -> bool:
+	return range(1, 9).all(func(i: int) -> bool: return _free(mid + out.rotated(turn * i / 9.0) * far))
+
+
+## The next step to there, not across this middle but round it
+func _about(mid: Vector2, far: float, to: Vector2) -> Vector2:
+	if absf((f.cook.place - mid).angle_to(to - mid)) < 0.40 or Geometry2D.get_closest_point_to_segment(mid, f.cook.place, to).distance_to(mid) > far * 0.86:
+		return to
+	return mid + (f.cook.place - mid).normalized().rotated(clampf(_turns(mid, far, to), -0.45, 0.45)) * far
+
+
 static func _through(a: Vector2, b: Vector2, half: Vector2) -> bool:
 	for i in range(1, 16):                                   # (not where it begins: one may stand close to it)
 		var p := a.lerp(b, i / 16.0)
@@ -294,11 +363,14 @@ func end(_moved: float, seconds: float) -> void:
 
 
 func busy() -> bool:
-	return on or over < LET_GO
+	return on or over < after() + LET_GO
 
 
 func forget() -> void:
 	_stop()
+	if _back:                                                # no time left for that
+		_back = false
+		gone()
 	for h: Hand in [f.hand(), f.other()]:
 		if h.held == null:
 			h.push = 0.0

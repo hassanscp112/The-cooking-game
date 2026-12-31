@@ -1,14 +1,15 @@
 class_name JourneyRoof
 extends Node3D
-## The cloth roof of the open cart. Hassan, 2026-12-28: "the cloth roof doesnt make sense where did it come out from?", and 2026-12-29 about carrying:
-## "must be real, not them flying into my hands". So one sees all of it arrive, and does all of it by hand: a traveler has four hoops, a shelf and a
-## roll of cloth on the back and sets them down by the cart. The rope is cut, the bundle falls apart into six things (roof_part.gd), the cook takes them
-## one by one, puts each where its outline is, and pulls the cloth over the hoops.
-##   wears(stands, side)    what of it is on the cart; `side`: 1 the roll was hung up from the road, -1 from the camp
-##   pull(0..1)             how far the cloth is: first it is folded open to both sides, then it goes over the hoops
-##   place(slot, side)      where a piece belongs, in the world as long as the cart stands
+## The cloth roof of the open cart. Hassan, 2026-12-28: "the cloth roof doesnt make sense where did it come out from?"; 2026-12-30: "more easy and gamified",
+## "i still want immersion in stuff that are effortless to the player". So one sees all of it arrive, and then it takes two moves: a traveler has it on the
+## back, four hoops pushed together with the cloth folded on them, and a shelf, and sets it down by the cart. The rope is cut, and one takes the roof, sets it
+## onto one end of the cart and pulls it along: hoop after hoop drops into its place, and the cloth opens behind them. The shelf one hangs up beside it.
+##   wears(stands, from)    what of it is on the cart; `from`: -1 the roof was set onto the end where one cuts, 1 onto the horse's end
+##   pull(0..1)             how far it is pulled. `shown` follows that calmly, for everybody
+##   place(slot, from)      where a piece belongs, in the world as long as the cart stands
 ## All of it follows the size of the cart, OpenCart.HALF. No higher than now: the village's roofed bridge leaves only a few centimetres.
 
+const PARKED := OpenCart.PARKED.origin       # the middle of the cart, on the ground
 const LONG := OpenCart.HALF.x + 0.12         # half of the cloth, along the cart
 const DRY := Vector4(-0.45, OpenCart.PARKED.origin.z + 0.12, OpenCart.HALF.x + 0.70, OpenCart.HALF.y + 0.39)      # what stays dry: x, z, half of it along x and z
 const RACK := Vector2(-OpenCart.HALF.x - 0.59, 0.57)      # six more crates beside the back board, at the right hand of who cuts there: its middle. The horse's end stays free for the driver
@@ -21,21 +22,28 @@ const LEG := OpenCart.TOP - 0.1              # so high begins a hoop,
 const SIDE := 1.98                           # so high the bow begins,
 const BOW := 0.44                            # and so much higher is its top
 const HIGH := SIDE + BOW - LEG               # a whole hoop
-const KIT := {bowl = [0.36, 0.0, -0.56], knot = [0.0, 0.30, -0.40], half = [0.62, 0.32], high = HIGH}
+const KIT := {bowl = [0.36, 0.0, -0.56], knot = [0.0, 0.30, -0.40], half = [0.62, 0.32], high = HIGH + 0.06}
 const THICK := 0.022
 const BOARD := 0.082                         # so high above its feet is the lower board of the shelf,
 const NEXT := 0.42                           # and the other one above that
-const ROLL := 0.105                          # how thick the cloth is, folded in three and rolled up,
-const HALF := 0.60                           # and half as long as that
-const SPREAD := 0.28                         # so much of the pulling folds it open
-const SLOTS := 6                             # four hoops, the shelf, the cloth
+const APART := 0.060                         # from hoop to hoop when they are pushed together
+const LAST := 0.95                           # so far it is pulled when all hoops stand: then the last bit of cloth comes over the end
+const FOLD := 0.070                          # so high the folds stand when all of it is folded
+const TAKES := 3.4                           # seconds one cook pulls it from end to end
+const HOOD := 0                              # what it is made of, and what `stands` counts: the roof itself,
+const SHELF := 1                             # and the shelf
+const SLOTS := 2
 
-var stands := PackedByteArray([0, 0, 0, 0, 0, 0])      # by slot: 1 + the number of the piece that is there, 0: none
-var side := 1.0
-var _parts: Array[MeshInstance3D] = []       # the hoops, the shelf
+var stands := PackedByteArray([0, 0])        # 1: it is on the cart
+var from_ := -1.0
+var shown := 0.0                             # how far it is pulled, as one sees it
+var _want := 0.0
+var _hoops: Array[MeshInstance3D] = []
+var _shelf: MeshInstance3D
 var _t := 1.0                                # since the last piece came
 var _cloth := MeshInstance3D.new()
-var _far := -1.0
+var _drawn := -1.0
+var _heard := 0.0                            # how far it was when the cloth was heard last
 var _solid := StaticBody3D.new()
 
 
@@ -67,33 +75,31 @@ static func shelf(g: Grey) -> void:
 		g.rod(Vector3(0.50, 0.026, z), Vector3(0.84, 0.026, -0.27 if z < 0.0 else -0.20), 0.022, 0.36, 6)
 
 
+## The roof as it is brought and carried: four hoops side by side, and all the cloth folded on their bows. Its zero is between their feet
+static func hood(g: Grey, l: Linen) -> void:
+	for n in 4:
+		g.on = Transform3D(Basis(), Vector3((n - 1.5) * APART, 0, 0))
+		hoop(g)
+	l.on = Transform3D(Basis(), -PARKED - Vector3(0, LEG, 0))
+	RoofCloth.gather(l, -1.5 * APART - 0.035, 1.5 * APART + 0.035, -LONG, LONG, FOLD)
+	l.on = Transform3D()
+
+
 # ------------------------------------------------------------ as somebody brings it
 
 ## where piece `i` is in the bundle. The bundle's zero is on the ground under its middle, whoever unties it stands at its -z
 static func in_kit(i: int) -> Transform3D:
-	match i:
-		4: return Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.0, -0.19))
-		5: return Transform3D(Basis(Vector3.UP, PI), Vector3(0, BOARD + NEXT, -0.19))
-	return Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, THICK, 0.045 + 0.046 * i))
+	if i == SHELF:
+		return Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.0, -0.19))
+	return Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, THICK, 0.135))
 
 
-## And where it lies when the rope is gone: the shelf stands there with the roll on it, the hoops tip over backwards, one after the other.
-## `k`: 0 they still stand, 1 they lie
+## And where it is when the rope is gone: the shelf stands there, and the roof leans against it. `k`: 0 it still stands, 1 it leans
 static func falls(i: int, at: Transform3D, k: float) -> Transform3D:
-	if i > 3:
-		return on_ground(at * in_kit(i), 0.0 if i == 4 else BOARD + NEXT)
-	var turn: float = [0.10, -0.07, 0.05, -0.03][i]
-	var foot := Vector3([-0.05, 0.06, -0.03, 0.0][i] * k, 0, lerpf(0.045 + 0.046 * i, [0.16, 0.30, 0.20, 0.36][i], k))
-	var t := at * Transform3D(Basis(Vector3.UP, turn * k), foot)
-	var ahead := (t.basis * Vector3(0, 0, 1)).normalized()
-	var a := Vector2(t.origin.x, t.origin.z)
-	var out := Vector2(ahead.x, ahead.z)
-	var rise := (Clearing.high(a + out * HIGH) - Clearing.high(a)) / HIGH      # it lies as the ground lies, on whatever is highest there
-	var up := 0.0
-	for q: Vector2 in [Vector2(-FOOT, 0.0), Vector2(FOOT, 0.0), Vector2(-BENT, 0.6), Vector2(BENT, 0.6), Vector2(-0.54, 1.3), Vector2(0.54, 1.3), Vector2(0.0, HIGH - 0.02)]:
-		up = maxf(up, Clearing.high(a + out * q.y + Vector2(out.y, -out.x) * q.x) - Clearing.high(a) - rise * q.y)
-	t.origin.y = Clearing.high(a) + up * k + THICK + (3 - i) * 0.047 * k
-	return t * Transform3D(Basis(Vector3.RIGHT, k * (PI * 0.5 - atan(rise))) * Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
+	var t := at * in_kit(i)
+	if i == HOOD:
+		t.basis = at.basis * Basis(Vector3.RIGHT, -0.066 * k) * Basis(Vector3.UP, PI * 0.5)
+	return on_ground(t, THICK if i == HOOD else 0.0)
 
 
 static func on_ground(t: Transform3D, up: float) -> Transform3D:
@@ -103,31 +109,28 @@ static func on_ground(t: Transform3D, up: float) -> Transform3D:
 
 static func kit() -> MeshInstance3D:
 	var g := Joinery.new()
-	for i in 5:
-		g.on = in_kit(i)
-		if i < 4:
-			hoop(g)
-		else:
-			shelf(g)
+	g.on = in_kit(SHELF)
+	shelf(g)
 	var m := MeshInstance3D.new()
 	m.mesh = g.mesh()
 	m.material_override = Joinery.wood()
-	var cloth := MeshInstance3D.new()
-	cloth.name = "Cloth"
-	cloth.mesh = RoofPart.look(5)
-	cloth.transform = in_kit(5)
-	cloth.material_override = Linen.mat()
-	m.add_child(cloth)
+	for i in 2:
+		var q := MeshInstance3D.new()
+		q.name = ["Hoops", "Cloth"][i]
+		q.mesh = RoofPart.look(HOOD) if i == 0 else RoofPart.cloth()
+		q.transform = in_kit(HOOD)
+		q.material_override = Joinery.wood() if i == 0 else Linen.mat()
+		m.add_child(q)
 	return m
 
 
 ## two ropes round it, one above the other and never across
 static func kit_rope() -> MeshInstance3D:
 	var l := Linen.new()
-	for y: float in [0.24, 0.60]:
-		var front := -0.375 if y < 0.5 else -0.305
+	for y: float in [0.24, 0.46]:
+		var front := -0.375
 		var wide := FOOT + 0.035
-		var q := [Vector3(-0.56, y, front), Vector3(0.56, y, front), Vector3(wide, y, 0.02), Vector3(wide, y, 0.215), Vector3(-wide, y, 0.215), Vector3(-wide, y, 0.02)]
+		var q := [Vector3(-0.56, y, front), Vector3(0.56, y, front), Vector3(wide, y, 0.02), Vector3(wide, y, 0.262), Vector3(-wide, y, 0.262), Vector3(-wide, y, 0.02)]
 		q.append(q[0])
 		l.rope(PackedVector3Array(q), 0.012, 0.92, 6)
 		l.rope(PackedVector3Array([Vector3(-0.026, y + 0.014, front - 0.012), Vector3(0, y, front - 0.020), Vector3(0.026, y - 0.014, front - 0.012)]), 0.016, 0.98, 6)      # the knot
@@ -140,29 +143,68 @@ static func kit_rope() -> MeshInstance3D:
 
 # ------------------------------------------------------------ on the cart
 
+## The hoops in the order in which they come to stand
+static func order(from: float) -> Array:
+	return [0, 1, 2, 3] if from < 0.0 else [3, 2, 1, 0]
+
+
+## Where every hoop is along the cart, by hoop, when it is pulled so far. What stands stays, the others go along pushed together
+static func hoops_at(k: float, from: float) -> PackedFloat32Array:
+	var o := order(from)
+	var i := standing(k, from) - 1
+	var out := PackedFloat32Array([0, 0, 0, 0])
+	var gone := 2.0 * FAR * clampf(k / LAST, 0.0, 1.0)
+	for n in 4:
+		out[o[n]] = HOOPS[o[n]]
+		if n > i:
+			var a: float = absf(HOOPS[o[i]] - HOOPS[o[0]])
+			var b: float = absf(HOOPS[o[i + 1]] - HOOPS[o[0]])
+			var next := lerpf(a + APART, b, inverse_lerp(a, b, gone))
+			out[o[n]] = HOOPS[o[0]] - from * (next + APART * (n - i - 1))
+	return out
+
+
+## so many of them stand
+static func standing(k: float, from: float) -> int:
+	var o := order(from)
+	var gone := 2.0 * FAR * clampf(k / LAST, 0.0, 1.0) + 0.0005
+	return o.filter(func(i: int) -> bool: return absf(HOOPS[i] - HOOPS[o[0]]) <= gone).size()
+
+
+## how far that is for the ring, 0..1: a quarter for each hoop
+static func part(k: float, from: float) -> float:
+	if k >= 1.0:
+		return 1.0
+	var n := standing(k, from)
+	if n == 4:
+		return 0.999
+	var o := order(from)
+	var a: float = absf(HOOPS[o[n - 1]] - HOOPS[o[0]])
+	var b: float = absf(HOOPS[o[n]] - HOOPS[o[0]])
+	return minf(0.25 * (n + inverse_lerp(a, b, 2.0 * FAR * k / LAST)), 0.999)
+
+
 ## what goes there
 static func kind_of(slot: int) -> String:
 	return RoofPart.KINDS[slot]
 
 
-static func place(slot: int, side_ := 1.0) -> Transform3D:
-	if slot < 4:
-		return Transform3D(Basis(), OpenCart.PARKED.origin + Vector3(HOOPS[slot], LEG, 0))
-	if slot == 4:
+static func place(slot: int, from := -1.0) -> Transform3D:
+	if slot == SHELF:
 		return Transform3D(Basis(), Vector3(RACK.x, OpenCart.TOP - BOARD, RACK.y))
-	return Transform3D(Basis(Vector3.UP, 0.0 if side_ > 0.0 else PI), RoofCloth.smooth(0.0, 0.0 if side_ > 0.0 else 1.0) + Vector3(0, 0, side_) * ROLL - Vector3(0, ROLL, 0))
+	return Transform3D(Basis(), PARKED + Vector3(HOOPS[order(from)[0]] - from * 1.5 * APART, LEG, 0))
 
 
-## The outline of what is still missing in this slot. For the cloth it is the whole roof
+## The outline of what is still missing in this slot: the whole roof, or the shelf
 static func outline(slot: int) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.name = "Outline_%d" % slot
-	if slot < 5:
+	if slot == SHELF:
 		m.mesh = RoofPart.look(slot)
 		m.transform = place(slot)
 	else:
 		var l := Linen.new()
-		RoofCloth.lay(l, 1.0, 1.0)
+		RoofCloth.lay(l, -LONG, LONG, [])
 		m.mesh = l.mesh()
 	m.layers = 2
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -171,16 +213,22 @@ static func outline(slot: int) -> MeshInstance3D:
 
 func _init() -> void:
 	name = "Roof"
+	var g := Joinery.new()
+	hoop(g)
+	var one := g.mesh()
 	for i in 5:
 		var m := MeshInstance3D.new()
 		m.name = "Hoop_%d" % (i + 1) if i < 4 else "Shelf"
-		m.mesh = RoofPart.look(i)
-		m.material_override = RoofPart.mat(i)
+		m.mesh = one if i < 4 else RoofPart.look(SHELF)
+		m.material_override = Joinery.wood()
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		m.transform = place(i)
+		m.transform = place(SHELF)
 		m.visible = false
 		add_child(m)
-		_parts.append(m)
+		if i < 4:
+			_hoops.append(m)
+		else:
+			_shelf = m
 	_cloth.name = "Cloth"
 	_cloth.material_override = Linen.mat()
 	_cloth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -199,27 +247,27 @@ func _init() -> void:
 	add_child(_solid)
 
 
-func wears(stands_: PackedByteArray, side_: float) -> void:
+func wears(stands_: PackedByteArray, from: float) -> void:
 	stands = stands_.duplicate()
-	if side != side_:
-		side = side_
-		_far = -1.0
-	for i in 5:
-		_parts[i].visible = stands[i] > 0
-	_cloth.visible = stands[5] > 0
-	_solid.collision_layer = 1 if stands[4] > 0 else 0
+	if from_ != from:
+		from_ = from
+		_drawn = -1.0
+	for m in _hoops:
+		m.visible = stands[HOOD] > 0
+	_cloth.visible = stands[HOOD] > 0
+	_shelf.visible = stands[SHELF] > 0
+	_solid.collision_layer = 1 if stands[SHELF] > 0 else 0
 
 
 ## a piece was just put there: the whole of it shakes a little, and one hears it
 func lands(slot: int) -> void:
+	_knock(place(slot, from_).origin + Vector3.UP * (0.6 if slot == HOOD else 0.1), 1)
+
+
+func _knock(at: Vector3, nth: int) -> void:
 	_t = 0.0
-	var at := global_transform * place(slot, side).origin + Vector3.UP * (0.6 if slot < 4 else 0.1)
-	if slot < 5:
-		Sfx.play("wood_knock", at, 1.0, 0.85 + 0.09 * slot)
-		Sfx.play("creak", at, 0.35, 1.2)
-	else:
-		Sfx.play("soft", at, 1.0, 0.8)
-		Sfx.play("rustle", at, 0.8, 0.8)
+	Sfx.play("wood_knock", global_transform * at, 1.0, 0.80 + 0.07 * nth)
+	Sfx.play("creak", global_transform * at, 0.35, 1.2)
 
 
 func _process(dt: float) -> void:
@@ -228,40 +276,60 @@ func _process(dt: float) -> void:
 	if _t < 1.0:
 		_t = minf(1.0, _t + dt / 0.4)
 		position.y = 0.0 if _t >= 1.0 else -0.008 * sin(TAU * 2.0 * _t) * (1.0 - _t)
+	if shown != _want:                                       # what one hears of comes in steps, what one sees doesn't
+		var was := standing(shown, from_)
+		shown = move_toward(shown, _want, dt * maxf(1.6 / TAKES, (_want - shown) * 9.0))
+		var now := standing(shown, from_)
+		if now > was:
+			_knock(place(HOOD).origin * Vector3(0, 1, 1) + Vector3(HOOPS[order(from_)[now - 1]], 0.6, 0), now)
+		if shown - _heard > 0.13:
+			_heard = shown
+			Sfx.play("rustle", global_transform * Vector3(lead().x, 2.1, PARKED.z), 0.55, 0.78)
+		_draw()
 
 
-static func _open(k: float) -> float:
-	return clampf(k / SPREAD, 0.0, 1.0)
+## `at_once`: that is how it is, nobody pulls
+func pull(k: float, at_once := false) -> void:
+	_want = clampf(k, 0.0, 1.0)
+	if at_once or _want < shown:
+		shown = _want
+		_heard = shown
+		_draw()
 
 
-static func _over(k: float) -> float:
-	return clampf((k - SPREAD) / (1.0 - SPREAD), 0.0, 1.0)
-
-
-## 0: the cloth hangs rolled up at the side it came from. 1: it is over all the hoops, down to the other side
-func pull(k: float) -> void:
-	k = clampf(k, 0.0, 1.0)
-	if k == _far:
+func _draw() -> void:
+	if shown == _drawn:
 		return
-	_far = k
+	_drawn = shown
+	var at := hoops_at(shown, from_)
+	for i in 4:
+		_hoops[i].transform = Transform3D(Basis(), PARKED + Vector3(at[i], LEG, 0))
 	var l := Linen.new()
-	if k <= 0.0:                                             # as it was brought
-		l.on = place(5, side)
-		RoofCloth.roll(l)
-		l.on = Transform3D()
-		RoofCloth.hang(l, side)
+	var n := standing(shown, from_)
+	var o := order(from_)
+	var way := -from_                                        # 1: it is pulled towards +x
+	var ties := o.slice(0, n)
+	if shown >= 1.0:
+		RoofCloth.lay(l, -LONG, LONG, ties)
 	else:
-		var over := _over(k)
-		RoofCloth.lay(l, over, side)
-		if over < 1.0:                                       # what is not over the hoops is still rolled up, and first one draws that apart
-			RoofCloth.rolled(l, _open(k), over, lerpf(ROLL, 0.022 + 0.046 * sqrt(1.0 - over), _open(k)), side)
+		var over := smoothstep(LAST, 1.0, shown)             # the last bit comes over the end
+		var first: float = at[o[0]] - way * (LONG - FAR) * smoothstep(0.0, 0.06, shown)      # and the first bit hangs over the other end
+		var edge: float = at[o[n]] if n < 4 else at[o[3]] + way * (LONG - FAR) * over
+		var end: float = at[o[3]] + way * 0.035 if n < 4 else edge + way * lerpf(0.050, 0.012, over)
+		RoofCloth.lay(l, minf(first, edge), maxf(first, edge), ties)
+		var rest := absf(way * LONG - edge) / (2.0 * LONG)      # how much is still folded
+		RoofCloth.gather(l, edge - way * 0.035, end, edge, way * LONG, lerpf(0.012, FOLD, sqrt(rest)))
 	_cloth.mesh = l.mesh()
 
 
-## where the edge of the cloth is, for a hand that has it `x` from the middle of the cart
-func edge(k: float, x: float) -> Vector3:
-	var half := lerpf(HALF, LONG, _open(k)) - 0.14
-	return global_transform * RoofCloth.smooth(clampf(x, -half, half), _over(k) if side > 0.0 else 1.0 - _over(k))
+## the hoop that goes ahead, where it is now: its foot on the side of the road is at +z
+func lead() -> Vector3:
+	return PARKED + Vector3(hoops_at(shown, from_)[order(from_)[3]], LEG, 0)
+
+
+## and the last one of those that still go along
+func trail() -> Vector3:
+	return PARKED + Vector3(hoops_at(shown, from_)[order(from_)[mini(standing(shown, from_), 3)]], LEG, 0)
 
 
 ## where six more crates stand, by the middle of the camp

@@ -10,6 +10,7 @@ enum { GO, TAKE, BRING, PUT, OPEN, DOWN }
 const PLACES := {travel_poles = ["stand", "cart"], cauldron = ["chain", "cart"]}
 const ON_LEG := 1.15             # where a hand has a leg, metres from its foot
 const FOLDS := 0.42              # seconds until the poles are together, or apart
+const ROUND := 1.60              # so far from the middle of the fire you go round it, when the poles stand there
 const NEAR := 0.62               # so near to its place it is already on its way out of the carrying arms
 
 var packs := false
@@ -159,7 +160,32 @@ func _before(t_: Travel, it: Item) -> Vector2:
 	if it == t_.poles:                                       # from the side: it lies there
 		var along := flat(own.basis.y).normalized()
 		way -= along * way.dot(along)
-	return mid + (way.normalized() if way.length() > 0.05 else Vector2.DOWN) * (0.42 if it == t_.poles else 0.56)
+		return mid + (way.normalized() if way.length() > 0.05 else Vector2.DOWN) * 0.42
+	if _side.is_empty() or _side[0] != it or absf(_side[1] - _st) > 0.25 or mid.distance_to(_side[2]) > 0.1:
+		_side = [it, _st, mid, _nearest_to(flat(t_.spot()), mid)]
+	return _side[3]
+
+
+var _side := []                  # which thing, when, where it was, and from where one takes it
+
+
+## From which side it is taken: the one you get to soonest, round the fire and the legs of its tripod if they are between
+func _nearest_to(fire: Vector2, thing_: Vector2) -> Vector2:
+	var me := f.cook.place
+	var best := thing_ + (me - thing_).normalized() * 0.56
+	var least := INF
+	for i in 12:
+		var p := thing_ + Vector2.from_angle(TAU * i / 12.0) * 0.56
+		if not _free(p):
+			continue
+		var far_ := me.distance_to(p)
+		if not _clear(me, p):
+			var turn := _turns(fire, ROUND, p)
+			far_ = absf(turn) * ROUND + absf(p.distance_to(fire) - ROUND) if _open(fire, ROUND, (me - fire).normalized(), turn) else far_ + 20.0
+		if far_ < least:
+			least = far_
+			best = p
+	return best
 
 
 ## to put it there
@@ -182,6 +208,27 @@ func in_between() -> Array:
 	var ahead := Travel.HORSE + 1.5 if t_.harnessed() else OpenCart.HALF.x
 	var mid := (ahead - OpenCart.HALF.x) * 0.5
 	return [t_.cart.global_transform * Transform3D(Basis(), Vector3(mid, 0, 0)), Vector2((ahead + OpenCart.HALF.x) * 0.5, OpenCart.HALF.y)]
+
+
+## Nobody walks through the fire, and beside the first one a small table stands, too: then you go round the other way
+func stands() -> Variant:
+	var t_ := _travel()
+	var to: Variant = spot() if on else null
+	if t_ == null or to == null:
+		return null
+	var fire := flat(t_.spot())
+	if _clear(f.cook.place, to):
+		return super()
+	for far_: float in [1.05, 1.3, ROUND]:                   # as close to the fire as one gets round it
+		if far_ == ROUND or _open(fire, far_, (f.cook.place - fire).normalized(), _turns(fire, far_, to)):
+			var next := _about(fire, far_, to)
+			return next if next != to else super()
+	return super()
+
+
+## nothing stands in the straight way there
+func _clear(a: Vector2, b: Vector2) -> bool:
+	return range(1, 9).all(func(n: int) -> bool: return _free(a.lerp(b, n / 9.0)))
 
 
 # ------------------------------------------------------------ what the hands do

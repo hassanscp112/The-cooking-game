@@ -1,5 +1,6 @@
 extends HandJob
 ## An empty hand on the rim of the hanging pot: it swings where you push it, and on by itself when you let go.
+## It never comes off its hook from here, also on a journey: a click at the soup is meant for the soup. That is done at its handle, see lift_pot.gd
 
 var _on: Hung
 var _off := Vector2.ZERO         # how far the hand has gone, metres
@@ -63,7 +64,7 @@ func work_at() -> Vector3:
 	return _on.top + Vector3(0, 0.27 - _on.long(), 0)
 
 
-func end(moved: float, seconds: float) -> void:
+func end(_moved: float, _seconds: float) -> void:
 	_on.held_out(Vector2.INF)
 	f.hand().reach_to = null
 	f.hand().mood = "rest"

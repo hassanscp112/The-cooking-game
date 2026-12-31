@@ -77,8 +77,7 @@ func _set_table() -> void:
 	if kitchen.by_id.has(CROCK) or kitchen.by_id.has(CROCK + 1):           # a friend told us already
 		return
 	kitchen.make("sauce_crock", CROCK, spot.call(-0.22, 0.0, 0.3))
-	var l := kitchen.make("ladle", CROCK + 1, _in_crock())
-	l.skin.material_override = Tripod.iron("res://assets/scans/wood.png")
+	kitchen.make("ladle", CROCK + 1, _in_crock())
 
 
 ## where the ladle waits: in the crock, its long handle over the rim to your right and away from you, so that it lies over nothing

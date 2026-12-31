@@ -290,21 +290,26 @@ func _do(c: String) -> void:
 				var q: Pantry = main.kitchen.get_node("Pantry")
 				var ev: Evening = main.kitchen.get_node("Evening")
 				print("JOURNEY ", w[1], " ", JSON.stringify({on = Journey.on, ground = j.ground, fire = j.fire.pack() if j.fire else {}, warm = Journey.warm(), wood = j.fire._hearth().wood.size() if j.fire else 0, up = j.fire.up if j.fire else false,
-					loose = j.fire.pieces().map(func(it: Item) -> int: return it.id) if j.fire else [], roof = j.roof, stands = Array(j.stands), pulled = snappedf(j.pulled, 0.01), hung = j.hung,
+					loose = j.fire.loads().map(func(it: FireLoad) -> Array: return it.pieces()) if j.fire else [], roof = j.roof, stands = Array(j.stands), pulled = snappedf(j.pulled, 0.01), hung = j.hung,
 					parts = j.parts().map(func(it: Item) -> Array: return [it.id, it.global_position.snappedf(0.1)]) if j.cart else [], room = j.room() if j.cart else 0,
 					rain = snappedf(JourneyRain.now, 0.1), coins = ev.coins, slots = ev.gifts.slots.slice(0, 2).map(func(g: Dictionary) -> Array: return [g.get("id", ""), g.get("paid", 0)]), owned = ev.gifts.owned,
 					crates = q.crates.map(func(c: Pantry.Crate) -> Array: return [c.kind, c.position.snappedf(0.01)]), pot = main.kitchen.of("cauldron")[0].global_position.snappedf(0.1), ladle = main.kitchen.thing(5).home.origin.snappedf(0.1)}))
 		"gather":                                           # gather N: lays so many pieces into the first fire, one after the other, whatever is still wanted
 			var j := main.kitchen.get_node("Journey") as Journey
 			for i in int(w[1]):
-				var one := j.fire.near(j.fire.global_position, 20.0)
-				if one == null:
+				var left := range(CampFire.slots()).filter(func(n: int) -> bool: return not j.fire.has(n) and j.fire.may(CampFire.slot_kind(n)))
+				if left.is_empty():
 					break
-				j.lay(one.id, j.fire.gap(one.what(), one.global_position, main.kitchen.my_cook().place))
+				var one: int = left[0]
+				j.lay(one, j.fire.gap(CampFire.slot_kind(one), main.kitchen.my_cook().place))
 				await get_tree().create_timer(0.05).timeout
 		"tripod":                                           # tripod: poles and pot over the first fire, as if by hand
 			var tr := main.kitchen.get_node("Travel") as Travel
-			for deed: Array in [["lay", tr.poles.id, "stand", 0.0], ["open", 1.0], ["lay", tr.pot.id, "chain", 0.0]]:
+			for deed: Array in [["lay", tr.poles.id, "stand", 0.0, Vector2.INF], ["open", 1.0], ["lay", tr.pot.id, "chain", 0.0, Vector2.INF]]:
+				var n := 0
+				while deed[1] is int and deed[1] == tr.pot.id and not tr.stands() and n < 180:      # the pot waits until the poles stand
+					n += 1
+					await get_tree().process_frame
 				tr.act(deed[0], deed.slice(1))
 				await get_tree().create_timer(0.3).timeout
 		"sparks":                                           # sparks N: so many strikes at the first fire
@@ -314,7 +319,7 @@ func _do(c: String) -> void:
 				await get_tree().create_timer(0.08).timeout
 		"crates_of":                                          # crates_of KIND..: from now on there are crates of it. On the host
 			(main.kitchen.get_node("Pantry") as Pantry).bring(Array(w.slice(1)))
-		"roof":                                             # roof bring | roof pay N | roof cut: hoops and cloth beside the cart. On the host. roof put N: tries so many times to put a piece of it on the cart
+		"roof":                                             # roof bring | roof pay N | roof cut: hoops and cloth beside the cart. On the host. roof put N: tries so many times to put roof and shelf on the cart; roof pull N: pulls it N tenths
 			var gi := (main.kitchen.get_node("Evening") as Evening).gifts
 			if w[1] == "bring":
 				gi.bring(0, "roof")
@@ -324,13 +329,15 @@ func _do(c: String) -> void:
 				var j := main.kitchen.get_node("Journey") as Journey
 				for i in int(w[2]):
 					for one in j.parts():
-						if j.roof_gap(one, Vector3(0.3 * i, 1.0, 0.3)) >= 0:
-							j.put(one.id, j.roof_gap(one, Vector3(0.3 * i, 1.0, 0.3)), 1.0)
-							break
+						j.put(one.id, one.number(), -1.0)
 					await get_tree().create_timer(0.12).timeout
+			elif w[1] == "pull":                             # so many times a tenth of the way
+				for i in int(w[2]):
+					(main.kitchen.get_node("Journey") as Journey).act("cover", [0.1])
+					await get_tree().create_timer(0.08).timeout
 			else:
 				gi._in_bowl(0, int(w[2]))
-		"kitchen":                                          # kitchen ready | lead | pay N | wedge: on the host. kitchen home: everybody has eaten, on every device. kitchen stage N: goes on when it is that far. kitchen do NAME ARG..: a deed as if by hand. kitchen LABEL: how far it is
+		"kitchen":                                          # kitchen ready | lead | pay N: on the host. kitchen home: everybody has eaten, on every device. kitchen stage N: goes on when it is that far. kitchen do NAME ARG..: a deed as if by hand. kitchen LABEL: how far it is
 			await _kitchen(w)
 		"crates":                                           # everybody lifts every crate that waits on the ground onto the cart
 			var j := main.kitchen.get_node("Journey") as Journey
@@ -1385,9 +1392,6 @@ func _kitchen(w: Array) -> void:
 			e.gifts._in_bowl(0, int(w[2]))
 		"home":                                             # everybody who eats has gone. On every device
 			e._send_home()
-		"wedge":
-			var t := kc._travel()
-			t.act("lay", [t.wedge.id, "peg", 0.0])
 		"stage":
 			while kc.stage < int(w[2]):
 				await get_tree().process_frame

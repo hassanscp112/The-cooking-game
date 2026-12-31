@@ -18,6 +18,16 @@ var _shine := OmniLight3D.new()
 var _fire: OmniLight3D
 
 
+## Every ladle looks like this, whenever it is made: with any other picture on it, its handle is all patches
+static func spoon() -> ShaderMaterial:
+	if _spoon == null:
+		_spoon = iron("res://assets/scans/wood.png")
+	return _spoon
+
+
+static var _spoon: ShaderMaterial
+
+
 static func iron(third := "") -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://tripod/iron.gdshader")
@@ -62,17 +72,14 @@ func _ready() -> void:
 	pot.chain = _still("Chain", metal, null)
 	pot.chain.position = Vector3(0, PIVOT, 0)
 	pot.chain.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	var spoon := iron("res://assets/scans/wood.png")
-	for m: ShaderMaterial in [metal, spoon]:
+	for m: ShaderMaterial in [metal, spoon()]:
 		if night:
 			night.lit(m)
 		m.set_shader_parameter("fire_at", position + Vector3(0, 0.30, 0))
 	for it in kitchen.items:
 		if it.kind == "ladle" and not it.has_meta("on_table") and it.id < 1000:      # the cart's own: the bakers have another one
-			it.skin.material_override = spoon
-			it.skin.layers = 2
 			it.set_meta("on_table", it.home)                 # its place on the cart, for the tests
-			it.home = pot.global_transform * pot.leaning(it, Vector3(1, 0, 0.8).normalized())
+			it.home = pot.global_transform * pot.leaning(it, pot.waits())
 			it.global_transform = it.home
 
 

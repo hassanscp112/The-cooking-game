@@ -30,35 +30,9 @@ func until_(ok: Callable, secs: float, look := Callable()) -> void:
 		print("NEVER ", t)
 
 
-func one_click(what: String, then: float) -> void:
-	if job() != what:
-		print("NOT MEANT ", what, " but ", job(), " ", f._hit.get("position"), " ", c.place)
-	f.grip = true
-	await wait(0.05)
-	f.grip = false
-	await wait(then)
-
-
 ## what isn't in the film: the picture stands still meanwhile
 func unseen(on: bool) -> void:
 	RenderingServer.render_loop_enabled = not on
-
-
-## a look at the ironwork from close by, seen from the cart. No cook sees it like that, so it is only for what one's own hands are far from
-func close_by(eye: Vector3, to: Vector3, wide: float) -> void:
-	main.set_process(false)
-	main.hud.visible = false
-	main.title_cam.fov = wide
-	main.title_cam.make_current()
-	main.view.use_camera(main.title_cam)
-	main.title_cam.look_at_from_position(kc.cart.global_transform * eye, kc.cart.global_transform * to)
-
-
-func own_eyes() -> void:
-	main.hud.visible = true
-	main.set_process(true)
-	c.camera.make_current()
-	main.view.use_camera(c.camera)
 
 
 func _film() -> void:
@@ -136,30 +110,12 @@ func _film() -> void:
 	await wait(0.5)
 	await walk(flat(sh * Vector3(2.6, 0, -1.15)), tip)
 	await wait(0.3)
-	await one_click("a_travel_shafts.gd", 1.4)
+	await keep(func() -> bool: return not kc.hitched, 4.0, 0.3)
 	mark("free")
 	await until_(func() -> bool: return false if kc.horse.walking() else true, 4.2, func() -> Vector3: return kc.horse.global_position + Vector3.UP * 1.0)
 	await wait(0.2)
-	mark("wedge")
 	unseen(true)
-	await until_(func() -> bool: return not kc.horse.walking(), 30.0)
-	c.place = Vector2(-2.7, -2.2)
-	look_was = tr.wedge.global_position
-	f.look_to(look_was)
-	await wait(0.4)
-	unseen(false)
-	mark("wedge goes")
-	await walk(Vector2(-1.85, -1.65), tr.wedge.global_transform * TravelWedge.HANDLE[1])
-	await wait(0.2)
-	await hold(0.05)
-	await wait(0.6)
-	print("WEDGE ", f.hand().held, f.other().held)
-	await go(c.place, tr.wedge_at("peg").origin, 0.5)
-	await wait(0.2)
-	await hold(0.05)
-	await wait(0.8)
-	await calm()
-	print("PEG ", tr.wedge.where, " ", kc.held_up())
+	await until_(func() -> bool: return not kc.horse.walking() and kc.held_up() == "", 30.0)
 	mark("old cart")
 	sh = (j.cart.get_node("Shafts") as Node3D).global_transform
 	unseen(true)
@@ -170,9 +126,7 @@ func _film() -> void:
 	unseen(false)
 	mark("old cart goes")
 	await walk(flat(sh * Vector3(2.4, 0, 1.2)), sh * Vector3(2.0, 0.1, 0.37))
-	await wait(0.25)
-	await one_click("a_kitchen_haul.gd", 0.5)
-	await until_(func() -> bool: return kc.stage == KitchenComes.MOVED, 25.0)
+	await keep(func() -> bool: return kc.stage == KitchenComes.MOVED, 12.0, 0.3)
 	await wait(1.0)
 	look_was = c.head - c.gaze().z * 2.0
 	mark("stored")
@@ -186,40 +140,8 @@ func _film() -> void:
 	unseen(false)
 	mark("new cart")
 	await walk(flat(sh * Vector3(2.6, 0, -1.2)), sh * Vector3(2.4, 0.0, -0.385))
-	await wait(0.25)
-	await one_click("a_kitchen_haul.gd", 0.5)
-	await until_(func() -> bool: return kc.stage == KitchenComes.IN, 25.0)
-	await wait(0.8)
-	look_was = c.head - c.gaze().z * 2.0
+	await keep(func() -> bool: return kc.stage == KitchenComes.IN and not kc.poles_out(), 14.0, 0.8)
 	await go(c.place + Vector2(-0.9, 0.2), Vector3(-0.5, 0.9, 0), 1.0)
-	for i in 2:
-		mark("pole %d" % (i + 1))
-		var q := kc._poles[i].global_transform
-		var z := 1.0 if i else -1.0
-		var there := flat(q * Vector3(2.7, 0, 0) + Vector3(0, 0, -z * 0.8))
-		if i:                                                # (the way round to the other pole isn't in the film)
-			unseen(true)
-			c.place = there + Vector2(0.3, -z * 0.5)
-			look_was = q * Vector3(1.8, 0.4, 0)
-			f.look_to(look_was)
-			await wait(0.4)
-			unseen(false)
-			mark("pole 2 now")
-		await by([], there, q * Vector3(2.6, 0, 0))
-		await wait(0.25)
-		await one_click("a_kitchen_pole.gd", 0.2)
-		if i:
-			await until_(func() -> bool: return kc.stowed[i] >= 0.26, 8.0)
-			mark("rings")
-			close_by(Vector3(-1.95, 0.19, 0.02), Vector3(0.6, 0.27, 0.30), 42.0)
-		await until_(func() -> bool: return kc.stowed[i] >= 1.0, 8.0)
-		if i:
-			await wait(0.5)
-			mark("own eyes")
-			own_eyes()
-		await wait(0.3)
-		await calm()
-		look_was = c.head - c.gaze().z * 2.0
 	mark("roof")
 	unseen(true)
 	c.place = Vector2(-0.9, -3.0)
@@ -230,19 +152,7 @@ func _film() -> void:
 	mark("roof now")
 	await wait(0.4)
 	await by([], Vector2(0.3, -1.5), Vector3(0.3, 1.22, -1.05))
-	for i in 3:
-		await wait(0.25)
-		f.look_to(Vector3(0.3, 1.22 + 0.29 * i, -1.05))
-		await wait(0.2)
-		await one_click("a_kitchen_roof.gd", 0.12)
-		if i == 1:                                           # one of the four tongues at work
-			mark("tongue")
-			close_by(Vector3(1.13, 1.24, -0.34), Vector3(1.55, 1.12, -0.54), 42.0)
-		await wait(1.4)
-		if i == 1:
-			mark("own eyes again")
-			own_eyes()
-		await calm()
+	await keep(func() -> bool: return kc.high >= 1.0, 6.0, 1.4)
 	print("STAGE ", kc.stage, " ", kc.high, " ", kc.stowed)
 	look_was = c.head - c.gaze().z * 2.0
 	mark("stands")

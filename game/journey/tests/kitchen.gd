@@ -107,14 +107,10 @@ func _paid() -> void:
 	var tip := sh * Vector3(2.78, 0.03, -KitchenComes.WIDE)
 	await at(tip, flat(sh * Vector3(2.6, 0, -1.15)))
 	await wait(0.2)
-	check("its harness can be undone", job() == "a_travel_shafts.gd", [job(), c.place, tip])
+	check("its harness can be undone", job() == "a_travel_undo.gd", [job(), c.place, tip])
 	await shot("k4_harness")
-	f.grip = true
-	await wait(0.05)
-	f.grip = false
-	await wait(0.25)
-	await shot("k4_undoes")
-	await until(func() -> bool: return kc.stage == KitchenComes.FREE, 3.0)
+	var undo_ := await held(func() -> bool: return kc.stage == KitchenComes.FREE, 4.0, "k4_undoes", [0.4])
+	check("in one short hold", undo_ < 2.5, undo_)
 	check("undone, and the horse goes", kc.stage == KitchenComes.FREE and not kc.hitched and kc.horse.walking(), [kc.stage])
 	await wait(1.6)
 	await look(kc.cart.global_position + Vector3(-5.5, 2.2, -4.5), kc.cart.global_position + Vector3(0, 0.6, -3.4), "k5_free")
@@ -134,11 +130,6 @@ func unhitched() -> void:
 
 func _aside() -> void:
 	await unhitched()
-	var t := kc._travel()
-	check("the wedge first", kc.held_up().begins_with("Take the wedge"), kc.held_up())
-	t.act("lay", [t.wedge.id, "peg", 0.0])
-	await wait(0.4)
-	print("  held up: ", kc.held_up(), " wedge ", t.wedge.where)
 	await until(func() -> bool: return kc.held_up() == "", 6.0)
 	check("now it can be moved", kc.held_up() == "", kc.held_up())
 	var sh := (j.cart.get_node("Shafts") as Node3D).global_transform
