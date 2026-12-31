@@ -1,11 +1,14 @@
 extends Node
 ## The big test map to play: on foot and on a horse through every land there is, without a loading screen. A test of feel, ways and borders and nothing else.
-## WASD and the mouse, Shift is faster, E on and off the horse, F calls it, M the map (a click there goes there), T lets the hours run.
+## WASD and the mouse, Shift is fast, Space very fast, E on and off the horse, F calls it, M the map (a click there goes there), T lets the hours run,
+## Tab friends (band.gd, slate.gd), G to a friend.
 ## For tests: godot res://lands/roam/roam.tscn -- OUT_DIR "at snow 0 100 0; hour 15; key W 3; shot a"
 
-const WALK := 4.2                                            # metres a second
-const RUN := 8.0
-const RIDE := [1.5, 5.0, 11.5]                               # it walks, trots, runs
+const WALK := 5.0                                            # metres a second
+const RUN := 12.0
+const DASH := 26.0                                           # Space: nobody runs like that, but the map is eight kilometres wide
+const RIDE := [1.5, 7.0, 23.0]                               # it walks, trots, runs
+const RUSH := 60.0
 const TALL := 1.64
 const SADDLE := 2.32                                         # your eyes over the ground up there
 const HOURS := 36.0                                          # real minutes a whole day takes
@@ -34,6 +37,11 @@ var _dot: Control
 var _hint := Label.new()
 var _wait: ColorRect
 var _bird := 0.0
+var band := Band.new()
+var _slate := FriendSlate.new()
+var _names := Control.new()
+var _asks := ""                                              # somebody on Steam wants us on their map: where
+var _leaps := false
 
 
 ## the packed game carries the ground between the lands in a second file beside it (tests/pack_world.gd)
@@ -84,14 +92,9 @@ func _ready() -> void:
 	body.collision_mask = 1
 	body.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	world.add_child(body)
-	horse = Horse.new(3)
-	horse.ground = func(p: Vector3) -> float: return solids.floor_at(Vector3(p.x, maxf(p.y, horse.position.y), p.z))
-	horse.reined = true
-	world.add_child(horse)
-	horse.dress("brown", ["Collar", "Packs"])
-	horse.led = _lead
-	horse.stepped.connect(_hoof)
+	_saddle_up(0)
 	_draw_map()
+	_meet()
 	var a := OS.get_cmdline_user_args()
 	if a.size() < 2:
 		await _warm()
@@ -108,7 +111,10 @@ func _ready() -> void:
 	for i in 8:
 		await get_tree().process_frame
 	_uncover(0.8)
-	_say("WASD rides, the mouse looks, Shift is faster, E gets off\nM opens the map, hold T and the hours run", 14.0)
+	band.home()
+	if Net.pals.called():                                    # Steam started us to bring us to a friend
+		_visit(Pals.WAY + str(Net.pals.called()))
+	_say("WASD rides, Shift is fast, SPACE is very fast, E gets off\nTab: play with friends    M: the map    hold T: the hours run", 18.0)
 
 
 ## every paint there is once before the eye while the picture is still covered: the graphics card makes them ready now and not on the road
@@ -154,6 +160,21 @@ func _warm() -> void:
 	all.queue_free()
 
 
+## a horse in the colour of one's seat
+func _saddle_up(seat: int) -> void:
+	var old := horse
+	horse = Horse.new(3)
+	horse.ground = func(p: Vector3) -> float: return solids.floor_at(Vector3(p.x, maxf(p.y, horse.position.y), p.z))
+	horse.reined = true
+	world.add_child(horse)
+	horse.dress(Fellow.HORSES[seat % 4], ["Collar", "Packs"])
+	horse.led = _lead
+	horse.stepped.connect(_hoof)
+	if old:
+		horse.stand_at(old.position, old.yaw)
+		old.queue_free()
+
+
 func go_to(p: Vector3, turn: float) -> void:
 	realm.arrive(p)
 	p.y = realm.floor_at(p.x, p.z)
@@ -171,11 +192,15 @@ func go_to(p: Vector3, turn: float) -> void:
 
 
 func _held(k: String) -> bool:
-	return _keys.has(k) or not _still and Input.is_physical_key_pressed(OS.find_keycode_from_string(k))
+	return _keys.has(k) or not _still and not _slate.visible and Input.is_physical_key_pressed(OS.find_keycode_from_string(k))
 
 
 func _unhandled_input(e: InputEvent) -> void:
 	if _still:
+		return
+	if _slate.visible:
+		if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_ESCAPE, KEY_TAB]:
+			open_friends(false)
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		yaw = wrapf(yaw - e.relative.x * 0.0024, -PI, PI)
@@ -194,6 +219,16 @@ func press(k: int) -> void:
 		KEY_F:
 			if not riding:
 				_call()
+		KEY_TAB:
+			if not _leaps:
+				_open_map(false)
+				open_friends(true)
+		KEY_G:
+			_to_friend()
+		KEY_Y:
+			if _asks:
+				_visit(_asks)
+				_asks = ""
 		KEY_M:
 			_open_map(not _map.visible)
 		KEY_F11:
@@ -206,6 +241,7 @@ func press(k: int) -> void:
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 				_say("Esc again closes the game. A click goes on.", 0.0)
 			else:
+				await Net.give_up()
 				get_tree().quit()
 
 
@@ -256,6 +292,10 @@ func _process(dt: float) -> void:
 	if horse == null or horse.bones == null:
 		return
 	hour = fposmod(hour + dt * 24.0 / 60.0 / HOURS * (90.0 if _held("T") else 1.0), 24.0)
+	if _held("T") and Engine.get_process_frames() % 6 == 0:
+		band.tell_hour()
+	realm.long = int(lerpf(1500.0, 4500.0, clampf(_pace() / 40.0, 0.0, 1.0)))      # the faster one goes, the quicker the land has to come
+	_names.queue_redraw()
 	if not _still or _held("T"):
 		if absf(hour - realm._hour) > 0.012:
 			realm.show_hour(hour)
@@ -274,9 +314,39 @@ func _process(dt: float) -> void:
 
 
 func _wish() -> Vector2:
-	if _map.visible:
+	if _map.visible or _slate.visible or _leaps:
 		return Vector2.ZERO
 	return Vector2(float(_held("D")) - float(_held("A")), float(_held("S")) - float(_held("W")))
+
+
+## the same in pieces no longer than a stride and a half; and whoever is fast goes round what stands before them instead of standing still
+var _dodged := 0.0
+
+
+func _go(p: Vector3, by: Vector3, wide: float) -> Vector3:
+	_dodged = 0.0
+	var n := ceili(by.length() / 1.5)
+	for i in n:
+		var one := by / n
+		var q := _move(p, one, wide)
+		if _pace() > 9.0 and _flat(q - p) < one.length() * 0.6:
+			for a: float in [0.4, -0.4, 0.8, -0.8, 1.25, -1.25]:
+				var r := _move(p, one.rotated(Vector3.UP, a), wide)
+				if _flat(r - p) > one.length() * 0.7:
+					q = r
+					_dodged = a
+					break
+		p = q
+	return p
+
+
+static func _flat(v: Vector3) -> float:
+	return Vector2(v.x, v.z).length()
+
+
+## how fast one goes
+func _pace() -> float:
+	return absf(horse.speed) if riding else going.length()
 
 
 ## over the ground: as far as nothing stands in the way, slower uphill, and not where it is too steep or too deep
@@ -322,16 +392,16 @@ func _deep(p: Vector3, g: float) -> bool:
 
 func _walk(dt: float) -> void:
 	var w := _wish()
-	var want := Basis(Vector3.UP, yaw) * Vector3(w.x, 0, w.y).limit_length(1.0) * (RUN if _held("Shift") else WALK)
-	going = going.lerp(want, 1.0 - exp(-11.0 * dt))
+	var want := Basis(Vector3.UP, yaw) * Vector3(w.x, 0, w.y).limit_length(1.0) * (DASH if _held("Space") else RUN if _held("Shift") else 1.6 if _held("Ctrl") else WALK)
+	going = going.lerp(want, 1.0 - exp(-(4.0 if going.length() > RUN else 11.0) * dt))
 	if going.length() < 0.02:
 		going = Vector3.ZERO
 		return
 	var was := feet
-	feet = _move(feet, going * dt, 0.3)
+	feet = _go(feet, going * dt, 0.3)
 	var far := Vector2(feet.x - was.x, feet.z - was.z).length()
 	_step += far
-	if _step > (2.0 if going.length() > 6.0 else 1.45):
+	if _step > maxf(1.45, going.length() * 0.27):
 		_step = 0.0
 		Sfx.play("step", feet, 0.7, 1.05)
 
@@ -345,10 +415,11 @@ func _lead(dt: float) -> void:
 	var w := _wish()
 	var want := 0.0
 	if w.y < 0.0:
-		want = RIDE[2] if _held("Shift") else RIDE[0] if _held("Ctrl") else RIDE[1]
+		want = RUSH if _held("Space") else RIDE[2] if _held("Shift") else RIDE[0] if _held("Ctrl") else RIDE[1]
 	elif w.y > 0.0:
 		want = -1.2 if horse.speed < 0.2 else 0.0
-	horse.speed = move_toward(horse.speed, want, dt * (4.2 if absf(want) > absf(horse.speed) else 6.5 if w.y > 0.0 else 3.2))
+	var brisk := absf(horse.speed)                            # from very fast it slows down in the same two seconds
+	horse.speed = move_toward(horse.speed, want, dt * (4.2 + brisk * 0.6 if absf(want) > brisk else 6.5 + brisk * 1.2 if w.y > 0.0 else 3.2 + brisk * 0.6))
 	var most := lerpf(1.7, 1.05, clampf(absf(horse.speed) / RIDE[2], 0.0, 1.0))
 	horse._turning = move_toward(horse._turning, -w.x * most, dt * 5.0)
 	var turn: float = horse._turning * dt
@@ -362,7 +433,9 @@ func _lead(dt: float) -> void:
 			horse._turning = move_toward(horse._turning, by / maxf(dt, 0.001), dt * 6.0)
 	var was := horse.position
 	var by := Horse.dir(horse.yaw) * horse.speed * dt
-	var p := _move(was, by, 0.55)
+	var p := _go(was, by, 0.55)
+	if absf(_dodged) > 0.0:
+		horse.yaw += _dodged * minf(1.0, 5.0 * dt)
 	var far := Vector2(p.x - was.x, p.z - was.z).length()
 	if dt > 0.0 and far < by.length() * 0.5:                 # it stands before what it can't pass
 		horse.speed = move_toward(horse.speed, 0.0, dt * 30.0)
@@ -477,6 +550,15 @@ func _draw_map() -> void:
 			var c := p.position + p.size * 0.5 + Vector2(o.x, o.z) / SHOWS * wide
 			_dot.draw_string_outline(f, c - Vector2(60, -6), NAMES.get(l, l), HORIZONTAL_ALIGNMENT_CENTER, 120, 17, 7, Color(0.07, 0.05, 0.04))
 			_dot.draw_string(f, c - Vector2(60, -6), NAMES.get(l, l), HORIZONTAL_ALIGNMENT_CENTER, 120, 17, Color(0.96, 0.92, 0.84)))
+	_dot.draw.connect(func() -> void:                        # friends
+		var wide := minf(p.size.x, p.size.y)
+		var f: Font = load("res://assets/ui/chalk.ttf")
+		for one in band.friends():
+			var at := p.position + p.size * 0.5 + Vector2(one.at.x, one.at.z) / SHOWS * wide
+			_dot.draw_circle(at, 9.0, Color(0.07, 0.05, 0.04))
+			_dot.draw_circle(at, 7.0, _bright(one.seat))
+			_dot.draw_string_outline(f, at + Vector2(13, 7), one.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 8, Color(0.07, 0.05, 0.04))
+			_dot.draw_string(f, at + Vector2(13, 7), one.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, _bright(one.seat)))
 	_map.add_child(_dot)
 	_map.hide()
 	add_child(_map)
@@ -495,15 +577,30 @@ func _open_map(open: bool) -> void:
 
 
 func _jump(q: Vector2) -> void:
+	_open_map(false)
+	for f in band.friends():                                 # a click on a friend: right beside them
+		if Vector2(f.at.x, f.at.z).distance_to(q) < 110.0:
+			_beside(f.at, f.yaw)
+			return
+	leap(_dry(Vector3(q.x, 0.0, q.y)), yaw)
+
+
+## to a far place, with the picture covered. Bit by bit, or a friend's game would think that we are gone
+func leap(p: Vector3, turn: float) -> void:
+	if _leaps:
+		return
+	_leaps = true
 	_wait.modulate.a = 1.0
 	_wait.show()
-	_open_map(false)
-	await get_tree().process_frame
-	await get_tree().process_frame
-	go_to(_dry(Vector3(q.x, 0.0, q.y)), yaw)
+	for i in 4000:
+		await get_tree().process_frame
+		if realm.comes(p, 60000):
+			break
+	go_to(p, turn)
 	realm.show_hour(hour)
 	for i in 4:
 		await get_tree().process_frame
+	_leaps = false
 	_uncover(0.5)
 
 
@@ -522,6 +619,129 @@ func _dry(p: Vector3) -> Vector3:
 			if q.distance_to(p) < best.distance_to(p):
 				best = q
 	return best if best.distance_to(p) < 260.0 or realm.ground(p.x, p.z) < 0.5 else p
+
+
+# ------------------------------------------------------------ friends
+
+func _meet() -> void:
+	band.name = "Band"
+	band.roam = self
+	add_child(band)
+	_names.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_names.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_names.draw.connect(_draw_names)
+	add_child(_names)
+	move_child(_names, view.get_index() + 1)
+	_slate.band = band
+	add_child(_slate)
+	_slate.wants.connect(_visit)
+	_slate.leaves.connect(func() -> void:
+		open_friends(false)
+		await Net.give_up()
+		band.home()
+		_say("Back on your own map"))
+	band.entered.connect(_entered)
+	band.alone.connect(func(why: String) -> void:
+		if why:
+			_say(why, 8.0)
+			_slate.note(why))
+	band.hour_told.connect(func(h: float) -> void:
+		if not _held("T"):
+			hour = h)
+	band.changed.connect(_who_is_here)
+	Net.lost.connect(func() -> void: _say("Connection lost. Coming back ...", 30.0))
+	Net.strange.connect(func(who: String) -> void: _say("%s needs the same version of the map." % who, 8.0))
+	Net.asked.connect(_visit)
+	Net.invited.connect(func(title: String, where: String) -> void:
+		_asks = where
+		_say("%s invites you to their map.  Y: go there" % title, 20.0))
+
+
+func open_friends(open: bool) -> void:
+	_slate.open(open)
+	if not _still:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
+
+
+func _visit(where: String) -> void:
+	if Net.online and where in [Net.address, Net.code]:
+		return
+	_slate.note("Knocking ...")
+	_say("Knocking ...", 20.0)
+	Net.join(where)
+
+
+var _known := {}                                             # number: name
+
+
+func _who_is_here() -> void:
+	var now := {}
+	for f in band.friends():
+		now[f.peer] = f.title
+		if not _known.has(f.peer) and Net.hosting:
+			_say("%s is here.  G: go to them" % f.title, 8.0)
+	for who: int in _known:
+		if not now.has(who) and (Net.hosting or Net.online):
+			_say("%s left" % _known[who], 5.0)
+	_known = now
+
+
+## on a friend's map: beside them, or, after the line was cut, where one was
+var _been := ""
+
+
+func _entered(w: Dictionary) -> void:
+	open_friends(false)
+	hour = w.hour
+	_saddle_up(band.mine().seat)
+	if _been == Net.address:
+		_say("Back again", 4.0)
+	else:
+		_been = Net.address
+		await _beside(w.at, w.yaw)
+		_say("You are on %s's map.  G: go to a friend" % w.cooks[0][2], 8.0)
+
+
+func _beside(at: Vector3, turn: float) -> void:
+	var side := Basis(Vector3.UP, turn) * Vector3(2.6 * (1.0 if band.mine().seat % 2 else -1.0), 0.0, 1.5)
+	await leap(at + side, turn)
+
+
+var _next := 0
+
+
+func _to_friend() -> void:
+	var all := band.friends().filter(func(f: Fellow) -> bool: return f.there)
+	if all.is_empty():
+		_say("Nobody else is here yet.  Tab: play with friends")
+		return
+	_next += 1
+	var f: Fellow = all[_next % all.size()]
+	_beside(f.at, f.yaw)
+
+
+static func _bright(seat: int) -> Color:
+	return Cook.COLORS[seat % 4].lerp(Color(1.0, 0.95, 0.85), 0.35)
+
+
+## the name over every friend, however far away they are, with how far that is
+func _draw_names() -> void:
+	if _map.visible or _slate.visible or _wait.visible and _wait.modulate.a > 0.5:
+		return
+	var f: Font = load("res://assets/ui/chalk.ttf")
+	var k := _names.size / Vector2(view.view.size)
+	for one in band.friends():
+		if not one.there:
+			continue
+		var p := one.at + Vector3.UP * (2.75 if one.riding else 2.15)
+		if cam.is_position_behind(p):
+			continue
+		var far := cam.global_position.distance_to(p)
+		var t := one.title if far < 60.0 else "%s  %d m" % [one.title, int(far / 10.0) * 10] if far < 1000.0 else "%s  %.1f km" % [one.title, far / 1000.0]
+		var big := int(lerpf(24.0, 17.0, clampf(far / 80.0, 0.0, 1.0)))
+		var at := cam.unproject_position(p) * k - Vector2(f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x * 0.5, 0.0)
+		_names.draw_string_outline(f, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 7, Color(0.07, 0.05, 0.04, 0.9))
+		_names.draw_string(f, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, big, _bright(one.seat))
 
 
 # ------------------------------------------------------------ tests
@@ -565,21 +785,29 @@ func _test(a: PackedStringArray) -> void:
 				var i := int(float(w[2]) / 8.0) if w.size() > 2 else 0
 				go_to(Vector3(r[i][0], 0, r[i][1]), 0.0)
 				_keys = {"W": true}
+				var fast := w[3] if w.size() > 3 else "Shift"       # or Space
+				var bare := 0.0                                      # metres over land that had not come yet
+				var went := 0.0
 				var stuck := []
 				var since := 0
 				var times := []
+				var worst := []
 				while i < r.size() - 1:
 					var to := Vector3(r[i + 1][0] - feet.x, 0, r[i + 1][1] - feet.z)
 					horse.yaw = Horse.yaw_to(to)
 					yaw = horse.yaw
-					_keys.erase("Shift") if to.length() < 3.0 else _keys.set("Shift", true)
+					_keys.erase(fast) if to.length() < (3.0 if fast == "Shift" else 1.5) else _keys.set(fast, true)
 					var t := Time.get_ticks_usec()
 					_process(1.0 / 20.0)
 					horse._process(1.0 / 20.0)
 					await get_tree().physics_frame
 					times.append((Time.get_ticks_usec() - t) / 1000.0)
+					worst.append([times[-1], i * 8])
 					since += 1
-					if to.length() < 4.0:
+					var on: Plot = realm.plots.get(Vector2i(floori(feet.x / Country.SQUARE), floori(feet.z / Country.SQUARE)))
+					went += horse.speed / 20.0
+					bare += horse.speed / 20.0 if on == null or not on.there else 0.0
+					if to.length() < (4.0 if fast == "Shift" else 7.0):
 						i += 1
 						since = 0
 					elif since > 90:
@@ -594,8 +822,52 @@ func _test(a: PackedStringArray) -> void:
 						since = 0
 				_keys.clear()
 				times.sort()
-				print("ROAM road %s, %d m, stuck %d times: %s; frames: middle %.1f ms, longest %.1f ms" % [w[1], r.size() * 8, stuck.size(), stuck, times[times.size() / 2], times[-1]])
+				worst.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
+				print("ROAM longest at metre: ", worst.slice(0, 6))
+				print("ROAM road %s, %d m, stuck %d times: %s; frames: middle %.1f ms, longest %.1f ms, bare %.0f of %.0f m" % [w[1], r.size() * 8, stuck.size(), stuck, times[times.size() / 2], times[-1], bare, went])
 				RenderingServer.render_loop_enabled = true
+			"friend":                                        # friend ride|walk SPEED TURN SEAT NAME: one goes by five metres before us; four pictures
+				var f: Fellow = band.add_cook(99 + int(w[4]), int(w[4]), "Friend")
+				var a_ := yaw + deg_to_rad(float(w[3]))
+				var go_ := Horse.dir(a_) * float(w[2])
+				var mid := feet + Horse.dir(yaw) * 5.0
+				var n := 90
+				for i in n:
+					var p := mid + go_ * (i - 75) / 30.0
+					p.y = solids.floor_at(Vector3(p.x, feet.y + 1.0, p.z))
+					if i % 2 == 0:
+						f.tell({at = p, going = go_, yaw = a_, pitch = 0.0, riding = w[1] == "ride", horse = [p if w[1] == "ride" else p + Vector3(3, 0, 0), a_, float(w[2]) if w[1] == "ride" else 0.0, 0.0]})
+					f.go_on(1.0 / 30.0, cam.global_position)
+					f.horse._process(1.0 / 30.0)
+					f.news_age -= get_process_delta_time()
+					if i in [72, 75, 78, 81]:
+						for k in 2:
+							await RenderingServer.frame_post_draw
+						get_viewport().get_texture().get_image().save_png(a[0].path_join("%s_%d.png" % [w[5], i]))
+				band.drop(f.peer)
+			"home":
+				band.home()
+			"code":                                          # until there is a code
+				while Net.code == "":
+					await get_tree().process_frame
+				print("ROAM code ", Net.code)
+			"visit":
+				_visit(w[1])
+			"until":                                         # until N are here
+				while band.cooks.size() != int(w[1]) or _leaps or band.friends().any(func(f: Fellow) -> bool: return not f.there):
+					await get_tree().process_frame
+			"wait":
+				await get_tree().create_timer(float(w[1])).timeout
+			"to":                                            # beside a friend
+				_to_friend()
+				while _leaps:
+					await get_tree().process_frame
+			"turn":
+				yaw += deg_to_rad(float(w[1]))
+			"tab":
+				open_friends(not _slate.visible)
+			"who":
+				print("ROAM %s: at %s yaw %.2f hour %.2f %s, sees %s" % [Net.my_name(), feet.snapped(Vector3.ONE * 0.1), horse.yaw if riding else yaw, hour, "host" if Net.hosting else "guest" if Net.online else "ALONE", band.friends().map(func(f: Fellow) -> Array: return [f.title, f.at.snapped(Vector3.ONE * 0.1), f.riding, snappedf(f.horse.yaw, 0.01)])])
 			"shot":
 				_dot.queue_redraw()
 				for i in 6:

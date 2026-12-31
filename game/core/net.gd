@@ -25,7 +25,7 @@ const DIGITS := 6                    # a number this long is a code for the inte
 const PATIENCE := 15.0               # seconds until a friend far away counts as not answering
 
 var version := VERSION
-var kitchen: Kitchen
+var kitchen: Node                    # a Kitchen, or whatever else has cooks, add_cook, free_seat and whole (lands/roam/band.gd)
 var hosting := false
 var online := false              # connected to somebody else's kitchen
 var port := 0
@@ -290,7 +290,7 @@ func _answer() -> void:
 		var p := _ear.get_packet().get_string_from_utf8()
 		if p == "COOK?" + version:
 			_ear.set_dest_address(_ear.get_packet_ip(), _ear.get_packet_port())
-			var cooks := kitchen.cooks.size() if kitchen else 1
+			var cooks: int = kitchen.cooks.size() if kitchen else 1
 			_ear.put_packet(("COOK!%s|%d|%d|%s" % [version, port, cooks, my_name().replace("|", " ")]).to_utf8_buffer())
 
 
@@ -458,7 +458,7 @@ func _enter(theirs: String, who_name: String, was := 0) -> void:
 		return
 	if was > 1 and was != who and kitchen.cooks.has(was):    # back before anybody noticed they were gone: their old self gives up its place
 		_doors.forget(was)
-	var seat := kitchen.free_seat()
+	var seat: int = kitchen.free_seat()
 	if seat < 0:
 		_no.rpc_id(who, "That kitchen is full.")
 		return

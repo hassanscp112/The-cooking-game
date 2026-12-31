@@ -130,6 +130,18 @@ func arrive(eye: Vector3) -> void:
 		OS.delay_msec(1)
 
 
+## the same bit by bit: true once everything is there. Asked in every frame for a leap that others are waiting through
+func comes(eye: Vector3, micros: int) -> bool:
+	_fetch(eye)
+	var began := Time.get_ticks_usec()
+	for p: Plot in plots.values():
+		if not p.goes and not p.there:
+			var left := micros - int(Time.get_ticks_usec() - began)
+			if left < 0 or not p.go_on(left):
+				return false
+	return true
+
+
 func _fetch(eye: Vector3) -> void:
 	for a: Array in told.squares:                            # x, z, look
 		var at := Vector2i(a[0], a[1])
