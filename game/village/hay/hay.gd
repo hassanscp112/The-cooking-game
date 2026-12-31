@@ -36,7 +36,7 @@ func _ready() -> void:
 	_sleeper.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_sleeper.visibility_range_end = 45.0
 	add_child(_sleeper)
-	hens.set_up((life.get_node("Hen") as MeshInstance3D).mesh, _hen)
+	hens.set_up((life.get_node("Hen_Weak" if Village.weak else "Hen") as MeshInstance3D).mesh, _hen)
 	add_child(hens)
 	life.free()
 	_stalks()
