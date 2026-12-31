@@ -337,15 +337,15 @@ def glass(b, at, r=.055, h=.13, seed=0, age=None, lid='cloth', n=22):
         _cap(b, P[-1], at + UP * (y + .031 * h), t)
         I = P[:3][::-1]                                        # and from below
         _rows(b, I - 0, t, flip=False)
-        c = np.linspace(0, TAU, 21)[:-1]
+        c = np.linspace(0, TAU, 17)[:-1]
         for dy in (-.0022, .0022):
-            b.ring(np.stack([np.cos(c) * w * 1.055, 0 * c + tie + dy, -np.sin(c) * w * 1.055], 1) + at, .0021, 6, 'rope')
+            b.ring(np.stack([np.cos(c) * w * 1.055, 0 * c + tie + dy, -np.sin(c) * w * 1.055], 1) + at, .0022, 5, 'rope')
         o = v3(math.cos(g), 0, -math.sin(g))                     # a bow
         s_ = np.cross(UP, o)
         c0 = at + o * w * 1.09 + UP * tie
         for sg in (-1, 1):
-            b.tube(b.bend([c0, c0 + s_ * sg * .012 + UP * .008 + o * .003, c0 + s_ * sg * .022 + UP * .001 + o * .004, c0 + s_ * sg * .012 - UP * .005 + o * .005, c0 + o * .002], 3), .0015, 6, 'rope')
-            b.tube(b.bend([c0, c0 + s_ * sg * .006 - UP * .012 + o * .006, c0 + s_ * sg * .010 - UP * .026 + o * .006], 3), .0014, 6, 'rope')
+            b.tube(b.bend([c0, c0 + s_ * sg * .012 + UP * .008 + o * .003, c0 + s_ * sg * .022 + UP * .001 + o * .004, c0 + s_ * sg * .012 - UP * .005 + o * .005, c0 + o * .002], 2), .0016, 5, 'rope')
+            b.tube(b.bend([c0, c0 + s_ * sg * .006 - UP * .012 + o * .006, c0 + s_ * sg * .010 - UP * .026 + o * .006], 2), .0015, 5, 'rope')
     elif lid == 'cork':
         P = _round([(w * .93, y - .03 * h), (w * .97, y + .05 * h), (w * .99, y + .085 * h), (w * .93, y + .10 * h), (w * .5, y + .104 * h)], n, at, lambda A, H: 1 + .012 * np.sin(5 * A + seed), lean=(.02, .01))
         _rows(b, P, 'end')
@@ -582,12 +582,12 @@ def skep(b, at, r=.20, h=.28, seed=0, turn=0., door=True, made=1., n=26, rope=.0
         turns.append((c, d, out))
     for i, (c, d, out) in enumerate(turns):
         w = 1 + .05 * q.normal()
-        f = [c + out * R2 * w * math.cos(x) * 1.0 + d * R2 * math.sin(x) * 1.10 + (UP[1] * np.array([0, R2])) for x in (-1.25, -.72, -.22, .28, .78, 1.25)]
+        f = [c + out * R2 * w * math.cos(x) * 1.0 + d * R2 * math.sin(x) * 1.10 + (UP[1] * np.array([0, R2])) for x in (-1.25, -.62, 0, .62, 1.25)]
         shape = lambda A, H: 1 + .010 * np.sin(3 * A + i * 2.1 + seed) + .006 * np.sin(9 * A + i)
         P = _round(f, n, at, shape, lean, turn=a[0])
         rad = max(c[0], .02)
         run = np.round(TAU * rad * 2) / 2 * np.linspace(0, 1, n + 1)
-        U = np.stack([np.repeat(np.linspace(0, .055, 6)[:, None], n + 1, 1) + .37 * i, np.repeat(run[None], 6, 0) + q.random()], -1)
+        U = np.stack([np.repeat(np.linspace(0, .055, 5)[:, None], n + 1, 1) + .37 * i, np.repeat(run[None], 5, 0) + q.random()], -1)
         g = b.group()
         cut = hole if i in (0, 1) else []
         for x0, x1 in _spans(n, cut):
@@ -609,7 +609,7 @@ def skep(b, at, r=.20, h=.28, seed=0, turn=0., door=True, made=1., n=26, rope=.0
                 continue
             slant = .012 / max(c[0], .03)
             path = []
-            for x, e in ((-1.35, 0), (-.7, .3), (0, .55), (.7, .8), (1.35, 1.)):
+            for x, e in ((-1.35, 0), (-.5, .33), (.5, .67), (1.35, 1.)):
                 z = c + out * (R2 * math.cos(x) + .0016) + d * R2 * math.sin(x) * 1.10 + np.array([0, R2])
                 A = w_ + slant * (e - .5)
                 m = z[0] * (1 + .010 * math.sin(3 * A + i * 2.1 + seed) + .006 * math.sin(9 * A + i))
@@ -617,7 +617,7 @@ def skep(b, at, r=.20, h=.28, seed=0, turn=0., door=True, made=1., n=26, rope=.0
             path = np.array(path) + at
             side = v3(-math.sin(w_), 0, -math.cos(w_)) * .0036
             G = np.stack([path - side, path + side], 1)
-            b.grid(G, np.stack(np.meshgrid([0, .008], np.linspace(0, .05, 5)), -1) + q.random(2), sewn, b.group())
+            b.grid(G, np.stack(np.meshgrid([0, .008], np.linspace(0, .05, 4)), -1) + q.random(2), sewn, b.group())
     if made >= 1:                                              # the rope's beginning: a small knob, and a loop to lift it by
         c = turns[-1][0]
         top = at + v3(lean[0] * h, 0, lean[1] * h)

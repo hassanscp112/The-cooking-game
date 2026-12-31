@@ -55,16 +55,14 @@ func _build() -> void:
 	wax.shader = paint.shader
 	wax.set_shader_parameter("tiles", load(DIR + "comb.png"))
 	var model: Node = (load(DIR + "room.glb") as PackedScene).instantiate()
-	var parts := {}
-	for m: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		parts[String(m.name)] = m.mesh
-	model.free()
-	_skin(_inside, parts.Room, paint, "Room")
-	_skin(_inside, parts.Combs, wax, "Combs")
+	_skin(_inside, Village.shape(model, "Room"), paint, "Room")
+	_skin(_inside, Village.shape(model, "Combs"), wax, "Combs")
+	LooseStraw.of(_inside, Village.shape(model, "Loose"), paint)
 	wheel.name = "Wheel"
 	wheel.position = at("wheel")
 	_inside.add_child(wheel)
-	_skin(wheel, parts.Wheel, paint, "Skin")
+	_skin(wheel, Village.shape(model, "Wheel"), paint, "Skin")
+	model.free()
 	_honey()
 	_fires()
 	for l: Dictionary in room.lamps:
@@ -114,31 +112,38 @@ func _stop() -> void:
 # ------------------------------------------------------------ fire and honey
 
 func _fires() -> void:
+	var candles: Array[Transform3D] = []
+	for k: String in room.marks:
+		if k.begins_with("flame_"):
+			candles.append(Transform3D(Basis.from_scale(Vector3(0.026, 0.062, 0.026)), at(k)))
+	_cards("Candles", candles, preload("res://look/candle.gdshader"))
+	var e := at("embers")
+	var fire: Array[Transform3D] = []
+	for t: Array in [[0.02, 0.0, 0.46, 0.34], [-0.13, 0.09, 0.34, 0.26], [0.14, -0.08, 0.36, 0.28]]:
+		fire.append(Transform3D(Basis.from_scale(Vector3(t[2], t[3], t[2])), e + Vector3(t[0], -0.02, t[1])))
+	_cards("Flames", fire, preload("res://look/flame.gdshader")).set_shader_parameter("grit", load("res://assets/scans/stone.png"))
+
+
+## cards that turn to the eye, one draw for all
+func _cards(called: String, all: Array[Transform3D], shader: Shader) -> ShaderMaterial:
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE
 	var m := MultiMesh.new()
 	m.transform_format = MultiMesh.TRANSFORM_3D
 	m.mesh = q
-	var all: Array[Transform3D] = []
-	for k: String in room.marks:
-		if k.begins_with("flame_"):
-			all.append(Transform3D(Basis.from_scale(Vector3(0.034, 0.066, 0.034)), at(k)))
-	var e := at("embers")
-	for t: Array in [[0.02, 0.0, 0.46, 0.34], [-0.13, 0.09, 0.34, 0.26], [0.14, -0.08, 0.36, 0.28]]:
-		all.append(Transform3D(Basis.from_scale(Vector3(t[2], t[3], t[2])), e + Vector3(t[0], -0.02, t[1])))
 	m.instance_count = all.size()
 	for i in all.size():
 		m.set_instance_transform(i, all[i])
 	var f := ShaderMaterial.new()
-	f.shader = preload("res://look/flame.gdshader")
-	f.set_shader_parameter("grit", load("res://assets/scans/stone.png"))
+	f.shader = shader
 	var o := MultiMeshInstance3D.new()
-	o.name = "Flames"
+	o.name = called
 	o.multimesh = m
 	o.material_override = f
 	o.layers = 2
 	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_inside.add_child(o)
+	return f
 
 
 ## a little thing of honey in the tiles of the combs: page 3 is honey, its light is the orange one
@@ -149,7 +154,7 @@ static func _of_honey(m: PrimitiveMesh, light: float) -> ArrayMesh:
 	var w := PackedVector2Array()
 	c.resize(n)
 	w.resize(n)
-	c.fill(Color(0.06, 0.0, 0.0, 0.0))
+	c.fill(Color(0.17, 0.05, 0.0, 0.0))
 	w.fill(Vector2(3.0 * (1.0 + 64.0 + 4096.0), light))
 	a[Mesh.ARRAY_COLOR] = c
 	a[Mesh.ARRAY_TEX_UV2] = w

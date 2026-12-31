@@ -13,12 +13,12 @@ import inside_bees as R
 import light
 import tiles
 from hand import Bag, fine
-from household import wax
-from make import corners, seen, used
-from thin import fairly
+from household import lights, wax
+from make import corners, loose, rougher, seen, thin, used
 from sdfkit import Glb
 
 OUT = os.path.join(R.HERE, '..', '..', 'game', 'village', 'bees')
+FAIR = .011                                                     # how far off a thing may be, as a share of its length (thin.py)
 HORN, COAL = tiles.NAMES.index('horn'), tiles.NAMES.index('coal')
 
 
@@ -77,14 +77,6 @@ def of_honey():
     return b
 
 
-def lighter(v, u, c, w, t, off, fair):
-    """leaves out corners nobody would miss: no thing is off by more than the share `fair` of its own length (thin.py)"""
-    a = np.concatenate([c, w[:, 1:]], 1)
-    t = np.asarray(fairly(v, u * .5, a * [.40, .28, .30, .30, .40], t, off, fair=fair)).reshape(-1, 3)
-    t, v, u, c, w = used(t, v, u, c, w)
-    return v, u, c, w, t
-
-
 def fewer(b_):
     """round things with fewer sides, for the plain room"""
     k = {n: getattr(b_, n) for n in ('lathe', 'tube', 'ring')}
@@ -95,7 +87,7 @@ def fewer(b_):
     return k
 
 
-def bake(glb, tail, longest, rays, bounces, fair, offs):
+def bake(glb, tail, longest, rays, bounces, offs, goals):
     """the whole room once: shape, light, corners. tail '_Weak': for weak phones"""
     R.PLAIN[0] = tail != ''
     was = fewer(Bag) if tail else {}
@@ -117,12 +109,11 @@ def bake(glb, tail, longest, rays, bounces, fair, offs):
     q = ((t[:, 0] == COAL) | (t[:, 2] == HORN)) & (np.linalg.norm(m - e, axis=1) < .40)
     g = np.random.default_rng(5)
     l[q, :, 2] += .25 + 1.1 * np.clip(1 - np.hypot(p[q][..., 0] - e[0], p[q][..., 2] - e[2]) / .32, 0, 1) * g.uniform(.4, 1.3, (q.sum(), 1))
-    lantern = b.marks['lamp_0'][0]
-    q = k & (np.linalg.norm(m - lantern, axis=1) < .2)
-    l[q] = (.16, 0, 0)
+    l = lights.glow(b, p, t, l)
     wax.glow(p, t, l, b.marks)
     q = seen(p, b)
     room = corners(p[q], u[q], bl[q], t[q], s[q], l[q])
+    round_ = np.isin(s[q], b.fine)
     L = light.shine(cp, cu, ct * 0, cb, cs, lamps, b.doors, rays, 1, more=p)
     wet = np.isin(ct[:, 0], (0, 3))
     got = L.sum(2, keepdims=True)
@@ -137,11 +128,15 @@ def bake(glb, tail, longest, rays, bounces, fair, offs):
     wax.glow(P, T, L)
     hoop = corners(P, U, B, T, S, L)
     n = 0
-    for name, made, (v, uv, col, w, tri), wears, off in (('Room', len(p), room, 'room', offs[0]), ('Combs', len(cp), hive, 'comb', offs[1]), ('Wheel', len(P), hoop, 'room', offs[2])):
-        V, UV, C, WW, X = lighter(v, uv, col, w, tri, off, fair)
+    for name, made, (v, uv, col, w, tri), wears, off, goal in (('Room', len(p), room, 'room', offs[0], goals[0]), ('Combs', len(cp), hive, 'comb', offs[1], goals[1]), ('Wheel', len(P), hoop, 'room', offs[2], goals[2])):
+        V, UV, C, WW, X = thin(v, uv, col, w, tri, off, round_ if name == 'Room' and not tail else None, fair=FAIR)
+        if tail:
+            X, fair = rougher(V, UV, C, WW, X, goal)
+            X, V, UV, C, WW = used(X, V, UV, C, WW)
         glb.add(name + tail, V, np.zeros_like(V) + [0, 1, 0], UV, X, glb.material(wears), colours=C, uv2=WW)
         print('%-12s %6d made, %6d ever seen, %6d kept, %6d corners' % (name + tail, made, len(tri), len(X), len(V)))
         n += len(X)
+    loose(b, glb, p, lamps, b.doors, 24 if rays < 60 else 64, 'Loose' + tail)
     print('%-12s %6d' % ('all' + tail, n), flush=True)
     return b, lamps
 
@@ -152,9 +147,9 @@ def main():
         comb_png(os.path.join(OUT, 'comb.png'))
     t0 = time.time()
     glb = Glb(2048)
-    b, lamps = bake(glb, '', .60 if quick else .36, *((24, 1) if quick else (128, 3)), .0045, (.009, .004, .003))
+    b, lamps = bake(glb, '', .60 if quick else .36, *((24, 1) if quick else (128, 3)), (.009, .004, .003), (0, 0, 0))
     if '--only' not in sys.argv:
-        bake(glb, '_Weak', .80, *((24, 1) if quick else (128, 3)), .03, (.05, .05, .02))
+        bake(glb, '_Weak', .80, *((24, 1) if quick else (128, 3)), (.02, .02, .01), (15800, 700, 1100))
     glb.save(os.path.join(OUT, 'room.glb'))
     json.dump(dict(marks={k: [[round(float(x), 4) for x in a], round(d, 2)] for k, (a, d) in b.marks.items()}, solid=b.solid,
                    lamps=[dict(at=[round(float(x), 3) for x in q.at], power=float(q.power), kind=q.kind) for q in lamps], round=R.IN), open(os.path.join(OUT, 'room.json'), 'w'), separators=(',', ':'))
@@ -167,7 +162,7 @@ def main():
     ring = []
     for k in range(22):
         a = R.DOOR + .22 + (R.TAU - .44) * (k + .5) / 22
-        ring.append(['box', [round(float(np.cos(a) * (R.IN + .25)), 3), 1.3, round(float(np.sin(a) * (R.IN + .25)), 3)], [.58, 1.3, .16], round(float(np.pi / 2 - a), 4)])
+        ring.append(['box', [round(float(np.cos(a) * (R.IN + .19)), 3), 1.3, round(float(np.sin(a) * (R.IN + .19)), 3)], [.58, 1.3, .16], round(float(np.pi / 2 - a), 4)])
     json.dump(dict(solid=b.solid + ring), open(os.path.join(R.HERE, '..', '..', 'game', 'shops', 'bees.json'), 'w'), separators=(',', ':'))
     print('%.0f s' % (time.time() - t0))
 
