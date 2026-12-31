@@ -56,9 +56,9 @@ func _ready() -> void:
 				see.material.set_shader_parameter("grain", 0.5)
 		for o: String in shops if not there else {}:
 			shops[o].visible = o == what
-		var which: Array = [s.get_slice(":", 1)] if ":" in s else CAMS[what].keys()
+		var which: Array = [s.get_slice(":", 1)] if ":" in s else CAMS.get(what, {}).keys()
 		for w: String in which:
-			var c: Array = CAMS[what][w] if CAMS[what].has(w) else Array(w.split_floats(","))
+			var c: Array = CAMS[what][w] if CAMS.get(what, {}).has(w) else Array(w.split_floats(","))
 			cam.fov = c[6]
 			var h: Transform3D = shops[what].global_transform
 			cam.look_at_from_position(h * Vector3(c[0], c[1], c[2]), h * Vector3(c[3], c[4], c[5]))

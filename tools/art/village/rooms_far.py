@@ -43,24 +43,48 @@ def niche(p, name, h):
                     slab(p[goods[g.integers(len(goods))]], put(x, y + .025 + t / 2, deep - .16), [wide * g.uniform(.75, 1.), t, .2], turn, lit(g.uniform(.38, .56)))
 
 
-def sill(p, name, o, place):
-    """before the lit pane of a home: what stands on its sill and hangs in it, dark against the light, and half a curtain. place(x, y): on the pane"""
-    wide, high = o['to'] - o['from'], o['high'] - o['low']
-    if o['kind'] in ('door', 'gate') or wide < .5:
-        return
-    g = np.random.default_rng(int(abs(o['from'] * 100)) + 7 * len(name))
-    out = place(0, 0) * [1, 0, 1]
-    out = out / np.linalg.norm(out) * .06
-    turn = 0. if o['side'] in ('front', 'back') else np.pi / 2
-    dark = lambda f: ONE * [f, 1, 1, 0]
-    side = o['from'] + .09 * wide if g.random() < .5 else o['to'] - .09 * wide
-    slab(p['cloth:brown'], place(side, o['low'] + high * .55) + out, [.18 * wide, high * .92, .02], turn, dark(.30))
-    x = o['from'] + .24 * wide
-    while x < o['to'] - .22 * wide:
-        t = high * g.uniform(.14, .36)
-        slab(p['clay:char'], place(x, o['low'] + t / 2) + out, [g.uniform(.10, .17), t, .05], turn, dark(.35))
-        x += g.uniform(.22, .55) * (2.6 if wide > 1.5 else 1)
-    if wide > 1.5:                                                 # the washer's: hoods to dry above the tubs
-        for x, t in ((.30, .46), (.44, .28), (.78, .40)):
-            x, t = o['from'] + x * wide, t * high
-            slab(p['cloth:char'], place(x, o['high'] - t / 2) + out, [g.uniform(.20, .30), t, .03], turn, dark(.35))
+def home(p, m, out, wide, high, door=False, seed=0):
+    """a home's window or door from afar: a small lit room behind the glass, with a lamp, a board with crocks on its back wall and a curtain. Everything wears the dye 'room': it goes dark
+    when everybody sleeps. m: the middle of the glass, out: the way out"""
+    m, out = np.asarray(m, float), np.asarray(out, float)
+    g = np.random.default_rng(int(abs(m[0] * 97 + m[1] * 31 + m[2] * 57)) + seed)
+    side = np.cross([0, 1., 0], out)
+    put = lambda x, y, z: m + side * x + up3(0, y, 0) - out * z
+    turn = np.arctan2(-side[2], side[0])
+    a, b, low, high_ = -wide / 2 - .30, wide / 2 + .30, -high / 2 - (0. if door else .28), high / 2 + .30
+    deep, near = 1.7, .03
+    lit = lambda f, warm: ONE * [f, 1, 1, 0] + [0, 0, 0, warm]
+    lamp = np.array([a + (.28 if g.random() < .5 else .72) * (b - a), high * (.24 if not door else .3), .85])      # where its lamp hangs
+    mid = put((a + b) / 2, (low + high_) / 2, deep / 2)
+    def wall_(q, stuff, f):
+        q = np.array(q, float)                                     # brighter where the lamp is near
+        n = 5
+        s, t = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 1, n))
+        P = q[0] * ((1 - s) * (1 - t))[..., None] + q[1] * (s * (1 - t))[..., None] + q[2] * (s * t)[..., None] + q[3] * ((1 - s) * t)[..., None]
+        warm = f * .50 / (.35 + ((P - lamp) ** 2).sum(-1))
+        V = np.array([[put(*e) for e in r] for r in P])
+        L, H = np.linalg.norm(q[1] - q[0]), np.linalg.norm(q[3] - q[0])
+        for i in range(n - 1):
+            for j in range(n - 1):
+                k = [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)]
+                quad(p[stuff], [V[e] for e in k], [[s[e] * L / 2, -t[e] * H / 2] for e in k], np.array([[.16, 0, 0, min(warm[e], .85)] for e in k]), mid - V[i, j])
+    wall_([(a, low, deep), (b, low, deep), (b, high_, deep), (a, high_, deep)], 'plaster:room', 1.)
+    wall_([(a, low, near), (a, low, deep), (a, high_, deep), (a, high_, near)], 'plaster:room', 1.)
+    wall_([(b, low, near), (b, low, deep), (b, high_, deep), (b, high_, near)], 'plaster:room', 1.)
+    wall_([(a, low, near), (b, low, near), (b, low, deep), (a, low, deep)], 'wood:room', .9)
+    wall_([(a, high_, near), (b, high_, near), (b, high_, deep), (a, high_, deep)], 'wood:room', .7)
+    slab(p['glow:room'], put(*lamp), [.10, .13, .10], turn, ONE)
+    slab(p['iron:room'], put(lamp[0], lamp[1] + .09, lamp[2]), [.14, .03, .14], turn, lit(.2, .1))
+    slab(p['iron:room'], put(lamp[0], (lamp[1] + .1 + high_) / 2, lamp[2]), [.015, high_ - lamp[1] - .1, .015], turn, lit(.1, .1))
+    y = -high * .16                                      # a board with crocks and folded things
+    slab(p['wood:room'], put((a + b) / 2, y, deep - .13), [b - a - .06, .04, .24], turn, lit(.2, .30))
+    x = a + .16
+    while x < b - .14:
+        t = g.uniform(.10, .24)
+        slab(p[('clay:room', 'copper:room', 'cloth:room', 'clay:room')[g.integers(4)]], put(x, y + .02 + t / 2, deep - .14), [g.uniform(.10, .18), t, .14], turn + g.uniform(-.2, .2), lit(.2, g.uniform(.22, .42)))
+        x += g.uniform(.20, .42)
+    if not door and wide > .5:                                     # half a curtain close behind the glass
+        e = 1 if g.random() < .5 else -1
+        x = e * .40 * wide
+        slab(p['cloth:room'], put(x, .02 * high, near + .10), [.20 * wide, high * .98, .02], turn, lit(.25, .22))
+

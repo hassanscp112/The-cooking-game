@@ -53,7 +53,7 @@ def main(out, which, names):
     f = os.path.join(out, 'things.glb')
     glb.save(f)
     game = os.path.join(HERE, '..', '..', '..', 'game')
-    r = subprocess.run(['xvfb-run', '-a', '-s', '-screen 0 1280x720x24', 'godot', '--rendering-driver', 'opengl3', '--audio-driver', 'Dummy', '--resolution', '1280x720', '--path', game, 'res://shops/tests/things.tscn', '--',
+    r = subprocess.run(['xvfb-run', '-a', '-s', '-screen 0 1280x720x24', 'godot', '--rendering-driver', 'opengl3', '--audio-driver', 'Dummy', '--resolution', '1280x720', '--path', game, 'res://shops/tests/things_near.tscn', '--',
                         f, out, 'res://village/washer/tiles.png' if os.environ.get('WASHER') else 'res://shops/tiles.png', *say], capture_output=True, text=True, timeout=600)
     print('\n'.join(x for x in (r.stdout + r.stderr).splitlines() if 'rror' in x or 'at:' in x)[:3000])
     from PIL import Image
