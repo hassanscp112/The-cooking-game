@@ -86,6 +86,11 @@ def pages():
     run, sag, spot = _soft(r, SIZE, (3, 40)) * .6 + _soft(r, SIZE, (8, 80)) * .4, _soft(r, SIZE, (6, 6)), _soft(r, SIZE, (90, 90))
     k = np.clip(.5 + .30 * run + .30 * sag, 0, 1)[..., None]
     out.append(np.clip((np.array([.50, .285, .10]) * k + np.array([.23, .125, .065]) * (1 - k)) * (1 + .06 * spot)[..., None], 0, 1))
+    return out
+
+
+def knit():
+    r = np.random.default_rng(31)
     # a scarf knitted with thick needles: 16 stitches across, each a V, a milk-white stripe near both its edges
     Y, X = np.mgrid[:SIZE, :SIZE] + .5
     sx, sy = (X / 16) % 1, (Y / 12.8 + np.abs((X / 16) % 1 - .5) * 1.1) % 1
@@ -93,8 +98,7 @@ def pages():
     row = np.floor(Y / 12.8 + np.abs((X / 16) % 1 - .5) * 1.1)
     stripe = np.isin(row, (3, 4, 15, 16))[..., None]
     wool = np.where(stripe, np.array([.60, .53, .42]), np.array([.47, .19, .125]))
-    out.append(np.clip(wool * (.34 + .74 * round_)[..., None] * (1 + .06 * _soft(r, SIZE, (120, 120)) + .05 * _soft(r, SIZE, (12, 12)))[..., None], 0, 1))
-    return out
+    return (np.clip(wool * (.34 + .74 * round_)[..., None] * (1 + .06 * _soft(r, SIZE, (120, 120)) + .05 * _soft(r, SIZE, (12, 12)))[..., None], 0, 1))
 
 
 if __name__ == '__main__':
@@ -102,16 +106,20 @@ if __name__ == '__main__':
     sys.path[:0] = [HERE, os.path.join(HERE, '..', 'art'), os.path.join(HERE, '..', 'art', 'place')]
     from PIL import Image
     from tiles import GOODS, NAMES
-    FIRST = NAMES.index(GOODS[0])
     f = os.path.join(HERE, '..', '..', 'game', 'shops', 'tiles.png')
-    old = np.asarray(Image.open(f).convert('RGB'))[:(FIRST) * SIZE]
-    pile = np.concatenate([old] + [(p * 255 + .5).astype('uint8') for p in pages()])
+    old = np.asarray(Image.open(f).convert('RGB'))
+    pile = np.zeros((len(NAMES) * SIZE, SIZE, 3), 'uint8')      # every page that isn't from here stays as it is
+    pile[:min(len(old), len(pile))] = old[:len(pile)]
+    mine = dict(zip(GOODS, pages()), knit=knit())
+    m = os.path.join(HERE, 'mean.npy')
+    was = np.load(m)
+    mean = np.zeros((len(NAMES), 3))
+    mean[:min(len(was), len(mean))] = was[:len(mean)]
+    for n, q in mine.items():
+        k = NAMES.index(n)
+        pile[k * SIZE:(k + 1) * SIZE] = (q * 255 + .5).astype('uint8')
+        mean[k] = q.reshape(-1, 3).mean(0)
     Image.fromarray(pile).save(f, optimize=True)
     s = open(f + '.import').read().splitlines()
     open(f + '.import', 'w').write('\n'.join('slices/vertical=%d' % len(NAMES) if q.startswith('slices/vertical') else q for q in s) + '\n')
-    m = os.path.join(HERE, 'mean.npy')
-    mean = pile.reshape(len(NAMES), -1, 3).mean(1) / 255
-    was = np.load(m)
-    mean[:FIRST] = was[:FIRST]
     np.save(m, mean)
-    sys.exit()

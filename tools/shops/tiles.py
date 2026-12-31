@@ -46,8 +46,13 @@ TILES = {
     'glow': ('food_flour', None, 2., 0, .0, 1.35, (1., 1., 1.)),
 }
 NAMES = list(TILES) + ['food%d' % k for k in range(6)]           # the last ones: the skins of all foods, see foods.py
-GOODS = ('more0', 'more1', 'lentils', 'peas', 'peppercorn', 'turmeric', 'pot', 'pour', 'weave', 'plait', 'buff', 'slip', 'honeyed', 'knit')      # what came later, behind all others: more skins, and what goods.py paints
+GOODS = ('more0', 'more1', 'lentils', 'peas', 'peppercorn', 'turmeric', 'pot', 'pour', 'weave', 'plait', 'buff', 'slip', 'honeyed')      # what came later, behind all others: more skins, and what goods.py paints
 NAMES += list(GOODS)
+WAX = ('honey', 'comb', 'wax')
+NAMES += list(WAX)                             # what bees make, drawn by wax_tiles.py
+CLOTH = ('red', 'ochre', 'sage', 'brown')
+NAMES += list(CLOTH)                           # wool dyed with roots, onion skins, nettles and walnuts, by cloth_tiles.py
+NAMES += ['knit']                               # the scarf of the grocery's tree, by goods.py
 
 
 def seamless(c):
@@ -91,10 +96,11 @@ if __name__ == '__main__':
     src, out = sys.argv[1:3]
     import foods
     pages = foods.tiles()[0]
-    assert len(pages) == len(NAMES) - len(TILES) - len(GOODS), len(pages)
+    assert len(pages) == len(NAMES) - len(TILES) - len(GOODS) - len(WAX) - len(CLOTH) - 1, len(pages)
     pile = np.concatenate([tile(src, l) for l in TILES.values()] + pages, 0)
     import goods
-    pile = np.concatenate([pile] + goods.pages(), 0)
+    import wax_tiles
+    pile = np.concatenate([pile] + goods.pages() + wax_tiles.pages(), 0)
     Image.fromarray((pile * 255 + .5).astype('uint8')).save(out, optimize=True)
     with open(out + '.import', 'w') as f:
         f.write('[remap]\n\nimporter="2d_array_texture"\ntype="CompressedTexture2DArray"\n\n[params]\n\ncompress/mode=0\nmipmaps/generate=true\nslices/horizontal=1\nslices/vertical=%d\n' % len(NAMES))

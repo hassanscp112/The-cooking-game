@@ -29,12 +29,14 @@ class Skin:
         self.v.append(q), self.u.append(u)
         self.c.append(np.stack([light, np.full(3, (part + .5) / 8), share, np.ones(3)], 1))
 
-    def rings(self, R, part, share, light, mid=None, size=1., shift=0.):
-        """R: (rings, sides, 3), a skin round them. u runs round it and v along it, in metres"""
+    def rings(self, R, part, share, light, mid=None, size=1., shift=0., shut=False):
+        """R: (rings, sides, 3), a skin round them. u runs round it and v along it, in metres. shut: the first and the last ring are closed"""
         n, k = R.shape[:2]
         mid = R.mean(1) if mid is None else mid
         round_ = np.linalg.norm(R - np.roll(R, 1, 1), axis=2).sum(1).max()
         along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(R, axis=0), axis=2).mean(1))]) + shift
+        a, b = R[:-1], R[1:]                               # which way round is outside? Asked once for the whole skin: where it closes, a single face can't tell
+        turn = np.sum(np.cross(np.roll(a, -1, 1) - a, b - a) * ((a + b) / 2 - (mid[:-1] + mid[1:])[:, None] / 2)) < 0
         share, light = np.broadcast_to(np.asarray(share, float).reshape(-1, 1) if np.ndim(share) == 1 else share, (n, k)), np.broadcast_to(np.asarray(light, float).reshape(-1, 1) if np.ndim(light) == 1 else light, (n, k))
         for i in range(n - 1):
             for j in range(k):
@@ -44,10 +46,14 @@ class Skin:
                 P = np.array([R[a] for a in q])
                 U = np.array([[a / k * round_ * size, along[b]] for a, b in w])
                 S, L = np.array([share[a] for a in q]), np.array([light[a] for a in q])
-                to = P.mean(0) - (mid[i] + mid[i + 1]) / 2
                 for t in ([0, 1, 2], [0, 2, 3]):
+                    t = t[::-1] if turn else t
                     if np.linalg.norm(np.cross(P[t[1]] - P[t[0]], P[t[2]] - P[t[0]])) > 1e-9:
-                        self.tri(P[t], U[t], part, S[t], L[t], to)
+                        self.tri(P[t], U[t], part, S[t], L[t])
+        for i in (0, n - 1) if shut else ():
+            for j in range(1, k - 1):
+                t = [0, j + 1, j] if (i == 0) != turn else [0, j, j + 1]
+                self.tri(R[i, t], np.full((3, 2), along[i]), part, share[i, t], light[i, t])
 
 
 def hen():

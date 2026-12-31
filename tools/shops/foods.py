@@ -158,7 +158,7 @@ def model(name, near=False):
 
 def tiles(more=False):
     """small tiles packed on pictures of 256 x 256. -> (pictures, name -> (picture, x, y, width) in 0..1). more: those of MORE"""
-    import meat
+    from household import meat
     pages, where, free = [] if more else [meat.page()], {}, []                 # the first page belongs to what hangs at the butcher's
     for name, (file, mesh, paint, many, dots) in sorted(((k, q) for k, q in FOODS.items() if (k in MORE) == more), key=lambda x: -x[1][4]):
         lo, hi = model(name)[3]
