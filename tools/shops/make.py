@@ -178,6 +178,7 @@ def make(name, quick, glb):
         V, UV, C, W, TR = thin(*corners(P[q], U[q], B[q], T[q], S[q], L[q]), .006, np.ones(int(q.sum()), bool))
         glb.add('Swung', V, np.zeros_like(V) + [0, 1, 0], UV, TR, glb.material('room'), colours=C, uv2=W)
         print('         %6d left of what swings' % len(TR))
+    loose(b, glb, p, b.lamps, b.doors, 24 if quick else 64)
     if b.water is not None:                                    # it moves, so it is a piece of its own
         P, U, T, B, S = b.water.all()
         L = light.shine(P, U, T, B, S, b.lamps, b.doors, 24, 1, more=p)
@@ -208,6 +209,19 @@ def make(name, quick, glb):
     return dict(marks={k: [[round(float(x), 4) for x in a], round(d, 2)] for k, (a, d) in b.marks.items()}, solid=within_reach(b), hooks=getattr(b, 'hooks', []), show=b.show, tops=b.tops,
                 lamps=[dict(at=[float(x) for x in q.at], power=float(q.power), kind=q.kind) for q in b.lamps],
                 inside=[2 * b.w, 2 * b.d], high=b.h['high'], ridge=b.h['ridge'], **getattr(b, 'extra', {}), **(dict(hang=[[round(float(x), 3) for x in q[:4]] + [k] for q, k in zip(b.hang.from_, b.hang.called)]) if hasattr(b, 'hang') else {}))
+
+
+def loose(b, glb, room, lamps, doors, rays, called='Loose'):
+    """stalks of hay and straw: a piece of its own without ink, game/shops/loose.gd hangs it into the room"""
+    if b.loose is None or not b.loose.size():
+        return
+    P, U, T, B, S = b.loose.all()
+    L = light.shine(P, U, T, B * 0, S, lamps, doors, rays, 1, more=room)
+    M = light.shine(P[:, ::-1], U, T, B * 0, S, lamps, doors, rays, 1, more=room)[:, ::-1]      # a stalk is lit from behind too
+    L = np.maximum(L, M) * .75 + (L + M) * .125
+    V, UV, C, W, TR = corners(P, U, B, T, S, L)
+    glb.add(called, V, np.zeros_like(V) + [0, 1, 0], UV, TR, glb.material('room'), colours=C, uv2=W)
+    print('         %6d loose stalks\' triangles' % len(TR))
 
 
 ONE = 64 ** 3                                                  # number k (from 1 on) of what hangs: k * ONE on top of the three tiles
