@@ -66,6 +66,7 @@ var _rides: Array[Array] = []                # the same for what lies on it
 var _pieces := {}                            # name -> where it stood
 var _table_at: Variant = null
 var _late := false
+var _told_lies := {}              # and where the host said they lie on it
 var _wedges: Array[MeshInstance3D] = []
 var _strand: Cords
 var _peg: MeshInstance3D
@@ -987,12 +988,13 @@ func _load_up() -> void:
 	for r in _rides:
 		r[0].physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	for it in kitchen.items:
-		var parked := back * it.global_transform
+		var parked: Transform3D = _told_lies.get(it.id, back * it.global_transform)
 		if it is TravelGear or it is Hung or it is Haul or it is Trug and it.hooked or with.has(it) or not it.holders.is_empty() or not _aboard(parked.origin):
 			continue
 		_rides.append([it, parked, it.physics_interpolation_mode])
 		it.on_the_road = true
 		it.settle()
+	_told_lies = {}
 
 
 static func _aboard(p: Vector3) -> bool:
@@ -1136,8 +1138,17 @@ func _sounds(dt: float) -> void:
 
 # ------------------------------------------------------------ a late friend
 
+## where each thing lies on it, by its number, see Journey.lies()
+func lies() -> Dictionary:
+	var out_ := {}
+	for r: Array in _rides:
+		if is_instance_valid(r[0]) and r[0] is Item:
+			out_[r[0].id] = r[1]
+	return out_
+
+
 func pack() -> Dictionary:
-	return {out = out, pole = pole, bars = bars.duplicate(), tied = tied, reins = reins, strap = strap, hung = hung, hooked = hooked, u = u - _from, v = v, pulls = pulls.duplicate(), here = second_ready(), calls = _calls, high = cart().high} if two() else {}
+	return {out = out, pole = pole, bars = bars.duplicate(), tied = tied, reins = reins, strap = strap, hung = hung, hooked = hooked, u = u - _from, v = v, pulls = pulls.duplicate(), here = second_ready(), calls = _calls, high = cart().high, lies = lies()} if two() else {}
 
 
 func unpack(w: Dictionary) -> void:
@@ -1160,6 +1171,7 @@ func unpack(w: Dictionary) -> void:
 	v = w.v
 	cart().high = w.high
 	_late = _table_at == null and w.u > 0.0005
+	_told_lies = w.get("lies", {}) if _late else {}
 	u = _from + w.u
 	if w.here:
 		if not second_ready():

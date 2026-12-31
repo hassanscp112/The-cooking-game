@@ -58,6 +58,7 @@ var coach := Coachman.new()
 var s := START                   # how far the cart is, metres
 var v := 0.0
 var _push := 0.0                 # how fast v changes now
+var _seen_v := 0.0               # the speed the cart leans by, where only the driver's news say it
 var gait := 0                    # what the driver wants: 0 to stand, 1 to go, 2 to gallop, -1 to go back
 var shaft := 0.0                 # how far somebody has lifted the shafts to the horse, 1: up there
 var hitched := false             # the horse is in its harness
@@ -868,6 +869,7 @@ func _drive(dt: float) -> void:
 		v = 0.0
 		_push = 0.0
 	moving = absf(v) > 0.02
+	_seen_v = v
 	_told += dt
 	if kitchen.linked() and multiplayer.get_peers():
 		if moving and _told > TELL:
@@ -893,6 +895,8 @@ func _goes_along(dt: float) -> void:
 	moving = absf(v) > 0.02
 	if not moving:
 		v = 0.0
+	_push = clampf((v - _seen_v) * 5.0, -Coachman.SHIES, PUSH)      # it leans here as it does for the driver, and stands straight in the end
+	_seen_v += (v - _seen_v) * (1.0 - exp(-5.0 * dt))
 	_steers = lerpf(_steers, clampf(way.bend(s + HORSE) / Coachman.sharpest(v), -1.0, 1.0), 1.0 - exp(-6.0 * dt))
 
 
@@ -1573,7 +1577,7 @@ func pack() -> Dictionary:
 	if cart == null:
 		return {}
 	return {train = train.pack(), rolls = rolls.pack(), seats = seats.duplicate(), s = s, v = v, gait = gait, way = [way.base, way.line.slice(maxi(0, way.line.size() - 400))] if way else [], shaft = shaft, hitched = hitched, reins = reins, ever = _ever, here = harnessed() and _gap <= 0.0, calls = _calls,
-		gear = {poles = [poles.where, poles.turn, poles.spread], pot = [pot.where, pot.turn]}, packing = packing, camp_at = camp_at}
+		gear = {poles = [poles.where, poles.turn, poles.spread], pot = [pot.where, pot.turn]}, packing = packing, camp_at = camp_at, lies = journey.lies()}
 
 
 func unpack(w: Dictionary) -> void:
@@ -1605,6 +1609,7 @@ func unpack(w: Dictionary) -> void:
 	_off = 0.0
 	_fresh = true
 	_late = not home() and not journey.rolls()
+	journey.told = w.get("lies", {}) if _late else {}
 	for what: String in w.gear:
 		var it: Item = {poles = poles, pot = pot}.get(what)
 		var to: Array = w.gear[what]
