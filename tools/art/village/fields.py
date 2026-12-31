@@ -98,7 +98,7 @@ def bare(q):
     out = np.maximum(out, step(.10, -.22, at.water(q)))
     for h in at.L['houses']:
         out = np.maximum(out, step(.10, .02, at.of_house(q, h)))
-        for x0, z0, x1, z1 in h.get('mown', ()):                      # paths and floors of its own, in its frame
+        for x0, z0, x1, z1 in list(h.get('mown', ())) + [st[:4] for st in at.HOUSES[h['name']].get('steps', ())]:      # paths, floors and paving of its own, in its frame
             out = np.maximum(out, step(.12, -.05, at.box(at.into(h['at'], h['turn'], q), ((x0 + x1) / 2, (z0 + z1) / 2), (abs(x1 - x0) / 2, abs(z1 - z0) / 2), 0)))
     for x, z, long, t in at.L['beds'] + DUG:
         out = np.maximum(out, step(.10, -.08, at.box(q, (x, z), (long / 2, .60), np.degrees(-t))))
