@@ -128,7 +128,7 @@
   {"at": [106.9, 34.2], "half": [5.4, 3.4], "turn": -8, "door": [106.6, 34.0]}
  ],
  "green_trough": [100.9, 36.6, 20],
- "handcarts": [[99.0, 54.6, 70, "pumpkin"], [104.8, 76.9, 8, "sacks"], [148.0, 87.4, -50, "hay"], [152.4, 71.0, 200, null]],
+ "handcarts": [[96.9, 56.5, 58, "pumpkin"], [104.8, 76.9, 8, "sacks"], [148.0, 87.4, -50, "hay"], [152.4, 71.0, 200, null]],
  "trodden_note": "bare earth that belongs to a house, in its frame: [house, middle x, z, half its width, half its length]",
  "trodden": [["hay", 0, 1.5, 1.6, 9.5], ["hay", 4.0, 6.2, 2.0, 1.6], ["gear", -9.55, 0.35, 2.3, 4.4], ["grocery", -2.3, -7.7, 0.75, 3.2]],
  "picking": 6,
