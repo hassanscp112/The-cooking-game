@@ -161,7 +161,7 @@ the kitchen too, so stay under that, and give every tree three finenesses: an of
 
 `Realm` (lands/realm.gd) puts finished lands on one map without a loading screen. A land needs no change for it: everything it draws goes on counting from its own middle.
 
-Here are the shared parts of it (`Realm`, `Stay`, `Border`, `LandEye`, the shaders, `world.py`). The map one can play, `lands/roam/`, `pack.py` and `pack_world.gd` stand on branch claude/project-thread-43ozh0, with the lands that are not joined here yet, already made ready for it.
+Here are the shared parts of it (`Realm`, `Stay`, `Border`, `LandEye`, the shaders, `world.py`). The map one can play, `lands/roam/`, with friends, `hands.py`, `pack.py` and `pack_world.gd` stand on branch claude/project-thread-43ozh0, with the lands that are not joined here yet, already made ready for it.
 
 A land that stands alone looks as before (162 views of eight lands and the border, before and after: only rounding, and shadow edges in the desert and on the valley's walls, which used to lie up to half a dot of the shadow picture beside their place). `tests/lands_shift.tscn -- LAND OUT X Y Z` draws a land at home and far away on the map and compares. A ground paint now reads up to 12 pictures; phones promise 16, so four more at most.
 
@@ -178,6 +178,10 @@ A land that stands alone looks as before (162 views of eight lands and the borde
 - `Solids` (lands/roam/solids.gd) makes trees, rocks, houses and bridges solid out of the drawn shapes, by the names of the crowds.
 - **Before building**: the desert with `ALL_ROUND=1 python3 desert.py` (its great wall is thrown away at the back otherwise, and here one walks round it).
 - **Give it away**: `tools/art/lands/pack.py` (rounds heights and places so they pack smaller), import, `godot --headless --export-debug "Windows map" build/map/TestMap.exe`, `godot --headless -s tests/pack_world.gd` (the squares, as World.pck beside the exe; two packs because one zip grew over 500 MB).
+- **Before giving it away, play it with a real mouse**: `xvfb-run -s "-screen 0 1280x720x24" python3 tools/art/lands/hands.py OUT godot --audio-driver Dummy --resolution 1280x720 res://lands/roam/roam.tscn` (python-xlib, 1 minute, ten pictures). The words of the tests go past the mouse, so they never saw that a faded cover swallowed it.
 - **Does the horse get through**: `roam.tscn -- OUT "follow N"` rides road N to its end and says where it got stuck and how long the frames took.
+- **Friends**: `roam/band.gd` is to `core/net.gd` what a kitchen is, so the map is joined by the kitchen's own three doors (Wi-Fi, code, Steam); `Net.version` is `Band.NAME`: raise it when two versions can't meet. `fellow.gd` is a friend's body and horse, `slate.gd` the page behind Tab. Everybody loads the land for themselves; a leap loads it bit by bit (`Country.comes`), since a device that stands still for 6 s is cut off.
+- Test it with several copies, each with its own HOME: `roam.tscn -- OUT "road 9 40; home; code; until 3; wait 5; who; shot a"` and `"home; visit CODE; until 3; wait 5; who"`. `friend ride 60 90 1 NAME` lets one go by before the camera, `follow N 0 Space` rides at full speed and tells how much of the land came too late.
+- `tools/online/get.sh` before the export; five files then lie beside the exe and must travel along (tools/online/README.md).
 - Trap: the renderer has one filter per picture. A picture read softly in one place and dot by dot in another needs `texelFetch` for the second, or every border has a gap a metre wide that nobody draws.
 - Not in it: the camp and the village (their light is another one, look/night.gd, and they stand at their own heights), water in border squares, sounds of the lands.
