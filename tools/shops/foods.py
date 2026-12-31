@@ -2,6 +2,7 @@
 the shops' pile of pictures. So a whole heap is part of the room, with the light and the shade of the room on it, and costs nothing extra to draw.
 FOODS: name -> (model file, mesh, paint, triangles it may have, dots its tile has)"""
 import json
+import math
 import os
 import struct
 
@@ -154,6 +155,60 @@ def model(name, near=False):
     t, v, un = used(best, v, un)
     _kept[name, near] = v, un, t, (lo, hi)
     return _kept[name, near]
+
+
+def sprig(name):
+    """a bunch of 'spinach' or 'parsley' for the phone, a quarter of the triangles: every leaf whole, only with fewer corners round its edge, and three of its stalks. Thinning would tear the leaves"""
+    if ('sprig', name) in _kept:
+        return _kept['sprig', name]
+    from make import pieces
+    file, mesh = FOODS[name][:2]
+    j, acc = read_glb(os.path.join(GAME, file))
+    q = next(x for x in j['meshes'] if x['name'] == mesh)['primitives'][0]
+    v, u, t = acc(q['attributes']['POSITION']).astype(float), acc(q['attributes']['TEXCOORD_0']).astype(float), acc(q['indices']).reshape(-1, 3)
+    lo, hi = u.min(0), u.max(0)
+    of, V, U, T = pieces(v, t), [], [], []
+    corners, stalks = (9, 4) if name == 'spinach' else (5, 3)
+
+    def add(p, w, tri):
+        n = sum(len(x) for x in V)
+        V.append(np.asarray(p)), U.append(np.asarray(w)), T.append(np.asarray(tri) + n)
+    for g in range(of.max() + 1):
+        mine = t[of == g]
+        if np.ptp(u[np.unique(mine)], axis=0).max() < .3:      # a stalk
+            stalks -= 1
+            if stalks < 0:
+                continue
+            i = np.unique(mine)
+            z = v[i, 2]
+            a, b = i[z > z.max() - .004], i[z < z.min() + .012]
+            c = [v[a].mean(0), v[b].mean(0)]
+            ring = np.array([[math.cos(k * math.tau / 3) * .0042, math.sin(k * math.tau / 3) * .0042, 0] for k in range(3)])
+            w = [u[a].mean(0), u[b].mean(0)]
+            add(np.r_[c[0] + ring, c[1] + ring], [w[0]] * 3 + [w[1]] * 3, [x for k in range(3) for x in ((k, k + 3, (k + 1) % 3), ((k + 1) % 3, k + 3, (k + 1) % 3 + 3))])
+            continue
+        half = u[mine].mean(1)[:, 0] > (lo[0] + hi[0]) / 2
+        for side in (mine[half], mine[~half]):                 # its upper side, which has its own half of the picture. The other one lies towards the floor
+            if np.cross(v[side[:, 1]] - v[side[:, 0]], v[side[:, 2]] - v[side[:, 0]]).sum(0)[1] > 0:
+                continue
+            place_ = {}
+            for i in np.unique(side):
+                place_.setdefault(tuple(np.round(v[i] * 1e5).astype(int)), i)
+            same = {i: place_[tuple(np.round(v[i] * 1e5).astype(int))] for i in np.unique(side)}
+            edges = {(same[x[k]], same[x[(k + 1) % 3]]) for x in side for k in range(3)}
+            after = {a: b for a, b in edges if (b, a) not in edges}
+            ring = [next(iter(after))]
+            while after[ring[-1]] != ring[0] and len(ring) < len(after):
+                ring.append(after[ring[-1]])
+            while len(ring) > corners:                         # the corner that says least goes first
+                p = v[ring]
+                ring.pop(int(np.argmin(np.linalg.norm(np.cross(p - np.roll(p, 1, 0), np.roll(p, -1, 0) - p), axis=1))))
+            n = len(ring)
+            r = int(np.argmax(v[ring, 2]))                     # where the stalk comes in, all its triangles meet there
+            ring = ring[r:] + ring[:r]
+            add(v[ring], u[ring], [(0, k, k + 1) for k in range(1, n - 1)])
+    _kept['sprig', name] = np.concatenate(V), (np.concatenate(U) - lo) / (hi - lo), np.concatenate(T), (lo, hi)
+    return _kept['sprig', name]
 
 
 def tiles(more=False):

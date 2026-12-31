@@ -44,9 +44,9 @@ def build():
     b.soil(lambda p, f, t: (None, .8 * step(1.9, .7, np.hypot(p[:, 0] - tx, p[:, 2] - tz) + .5 * SOFT(p, .35)) * step(1.1, .1, p[:, 1])), None, 'moss')
     for u, t in zip(b.u, b.t):                                  # the plaster's chips as big as a hand, not as a head
         u[t[:, 0] == NAMES.index('plaster')] *= 1.5
-    b.dim = lambda p, t: np.where(np.isin(t, LOUD), .72, np.where(np.isin(t, SEEDS), .80, 1.))                                 # sun-red clay and food as bright as the picture says would be louder than the real ones one takes out of the heap
+    b.dim = lambda p, t: np.where(np.isin(t, LOUD), np.where((np.abs(p[:, 0] + .87) < .48) & (p[:, 2] > 3.2) & (p[:, 1] < .75), .64, .72), np.where(np.isin(t, SEEDS), .80, 1.))                                 # sun-red clay and food as bright as the picture says would be louder than the real ones one takes out of the heap
     b.off = .025                                               # walls, trunks and floor; every thing is held to its own share besides, see thin.fairly
-    b.extra = dict(by_day=.25, by_night=1.6)                                  # by day the lanterns only glimmer, see _process in game/shops/shops.gd
+    b.extra = dict(by_day=.25, by_night=1.6, daylight=[[-.9, 1.7, 2.5, 2.1, 2.2]])                                  # by day the lanterns only glimmer, see _process in game/shops/shops.gd
     b.plain = True                                             # for weak phones it is built a second time from simpler shapes: plain.py
     b.near = True                                              # foods with as many triangles as the real ones on top of them need for company
     return b
@@ -646,46 +646,45 @@ def gourd(b, at, q, k):
 
 
 # ------------------------------------------------------------ between door and hatch: tubs of water with green in them
-LEAF = leaf                                                     # plain.py puts a simpler one in its place
+MODEL = foods.model                                             # plain.py puts a simpler one in its place
 
 
-def broad(b, at, to, up, long, wide, tile='leaf', bow=.25):
-    """a spinach leaf: round, not a dart. Folded along its rib, seen from both sides"""
-    at, d = np.asarray(at, float), unit(to)
-    s = unit(np.cross(d, up))
-    n = np.cross(s, d)
-    rib = [at, at + d * long * .34 + n * long * bow * .34, at + d * long * .70 + n * long * bow * .36, at + d * long]
-    T, U = [], []
-    for k in (-1, 1):
-        e = [at + d * long * f + s * wide * k * w + n * long * bow * h for f, w, h in ((.26, .46, .42), (.66, .43, .40))]
-        x = .12 + k * .10
-        for q, w in (((rib[0], e[0], rib[1]), ((.12, 0), (x, .07), (.12, .09))), ((rib[1], e[0], e[1]), ((.12, .09), (x, .07), (x, .17))),
-                     ((rib[1], e[1], rib[2]), ((.12, .09), (x, .17), (.12, .18))), ((rib[2], e[1], rib[3]), ((.12, .18), (x, .17), (.12, .25)))):
-            T.append(q), U.append(w)
-    T, U = np.array(T), np.array(U)
-    b.tris(T, U, tile), b.tris(T[:, ::-1], U[:, ::-1], tile)
+def bunches(b, kind, at, r, high, rings, near):
+    """the game's own bunches close together in a tub: stalks down, leaves up and out over the rim, nothing through the wall. at: the middle of its foot, r: inside its wall. rings: (how many, how far out the stalks stand, how high, lean in degrees)"""
+    v = foods.model(kind, near)[0]
+    lo, hi = v.min(0), v.max(0)
+    e = np.random.default_rng(len(kind))
+    for k, (n, out, foot, lean) in enumerate(rings):
+        for i in range(n):
+            a = (i + .5 * (k % 2) + e.uniform(-.12, .12)) * TAU / n + k
+            o, l = v3(math.cos(a), 0, math.sin(a)), math.radians(lean + e.uniform(-6, 6))
+            z = -unit(o * math.sin(l) + UP * math.cos(l))      # its stalks lie along +z, so that way goes down
+            t = e.uniform(-.35, .35)                           # turned a little about itself
+            y = unit(np.cross(z, np.cross(o, z)))
+            y = y * math.cos(t) + np.cross(z, y) * math.sin(t)
+            m = np.eye(4)
+            m[:3, :3] = np.stack([np.cross(y, z), y, z], 1) * e.uniform(.96, 1.10)
+            m[:3, 3] = np.asarray(at, float) + o * out + UP * foot - m[:3, :3] @ v3((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, hi[2])
+            for _ in range(60):                                # up, until it lies on the rim and does not go through it
+                p = v @ m[:3, :3].T + m[:3, 3] - at
+                if not ((np.hypot(p[:, 0], p[:, 2]) > r - .004) & (p[:, 1] < high + .006)).any():
+                    break
+                m[1, 3] += .003
+            foods.into(b, kind, m, near)
 
 
 def front(b, r):
     zf = b.d - .10
-    for x, kind, rr, hh in ((-1.12, 'spinach', .23, .46), (-.52, 'parsley', .20, .38)):
+    for x, kind, rr, hh in ((-1.12, 'spinach', .178, .42), (-.62, 'parsley', .155, .35)):
         z = zf - .34
         b.barrel((x, 0, z), rr, hh, 18, 'wood', full=None, hoops=(.2, .82), belly=1.04)
-        b.heap((x, hh * .80, z), rr - .02, rr - .02, .03, 'moss', 1, 12, 2, .01)
-        # leaf over leaf: in the middle they stand up a little, at the rim they lie over it and hang. None may point straight up, from above it would only be a line
-        many, big, blade = (62, (.150, .110), broad) if kind == 'spinach' else (104, (.092, .080), leaf)
-        if leaf is not LEAF:                                     # the phone's room
-            b.leafy = getattr(b, 'leafy', []) + [((x, hh, z), .45)]
-            many, blade = 42 if kind == 'spinach' else 62, leaf
-            big = (big[0] * 1.35, big[1] * 1.6)
-        for i in range(many):
-            a, q = i * 2.399963, math.sqrt((i + .5) / many)
-            o = v3(math.cos(a), 0, math.sin(a))
-            t = math.radians(42 - 70 * q + r.uniform(-10, 10))
-            at = v3(x, hh * (.97 - .03 * q) + .055 * (1 - q * q) + r.uniform(-.012, .012), z) + o * (rr * .86 * q - big[0] * (.30 + .45 * (1 - q) ** 2))
-            blade(b, at, o * math.cos(t) + UP * math.sin(t) + r.normal(size=3) * .14, UP + r.normal(size=3) * .22, big[0] * r.uniform(.85, 1.15), big[1] * r.uniform(.85, 1.15), 'leaf', .35)
+        few = foods.model is not MODEL                           # the phone's room
+        b.leafy = getattr(b, 'leafy', []) + [((x, hh, z), .36)]
+        # like shingles: the outer ones lie out over the rim, the inner ones over their stalks, and on top the one that can be taken
+        rings = ((8, .04, hh - .055, 57), (5, -.03, hh - .015, 52)) if kind == 'spinach' else ((8, .035, hh - .06, 56), (6, -.012, hh - .035, 54), (3, -.055, hh - .005, 48))      # parsley has the smaller heads
+        bunches(b, kind, v3(x, 0, z), rr - .022, hh, [((n * 3 + 2) // 4 if few else n, *q) for n, *q in rings], 3.3 if kind == 'spinach' else 2.6)
         b.drum((x, hh / 2, z), rr + .01, hh / 2)
-        b.pile(kind, (x, hh * .82, z), (rr * .62, rr * .62), 5, round_=True, lies='stand', up=.145)
+        b.pile(kind, (x, hh + .015, z), (.01, .01), 1, math.pi / 2, round_=True, lies='stand', up=.085)      # it leans to the wall, its face to whoever stands before it
         b.mark('price_' + kind, (x, hh * .45, z - rr - .02), 180)
     # empty baskets to carry things in, one in the other, and a crate of beetroot that nobody has carried to its place yet
     for k in range(2):

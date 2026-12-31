@@ -118,6 +118,16 @@ func _build(plain: bool) -> void:
 		o.position = _v(l.at)
 		o.light_cull_mask = 1
 		add_child(o)
+	for l: Array in about.get("daylight", []):                  # what falls in through door and hatch, for real goods too: [x, y, z, how strong, how far]
+		var o := OmniLight3D.new()
+		o.light_color = Color("f1f0e4")
+		o.omni_range = l[4]
+		o.omni_attenuation = 0.8
+		o.position = Vector3(l[0], l[1], l[2])
+		o.light_cull_mask = 1
+		o.set_meta("strong", l[3])
+		add_child(o)
+		_days.append(o)
 	_flames()
 	_tie()
 	_stop()
@@ -170,6 +180,7 @@ func show_tops() -> void:
 
 
 var _water: ShaderMaterial
+var _days: Array[OmniLight3D] = []
 
 
 func _brook(plain: bool) -> void:
@@ -188,7 +199,10 @@ func _brook(plain: bool) -> void:
 func _process(dt: float) -> void:
 	if about.has("by_day"):                                   # full of windows and doors: the day is enough, the lanterns only glimmer until the evening
 		var h := Day.hour
-		paint.set_shader_parameter("lamps", lerpf(about.by_day, about.get("by_night", 1.0), maxf(smoothstep(16.5, 19.0, h), smoothstep(8.0, 6.0, h))))
+		var night := maxf(smoothstep(16.5, 19.0, h), smoothstep(8.0, 6.0, h))
+		paint.set_shader_parameter("lamps", lerpf(about.by_day, about.get("by_night", 1.0), night))
+		for o in _days:
+			o.light_energy = o.get_meta("strong") * (1.0 - 0.35 * night)      # in the evening it is what the walls throw back of the lanterns
 	if _strings and is_visible_in_tree():
 		_swing(minf(dt, 0.05))
 

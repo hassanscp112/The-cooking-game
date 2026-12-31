@@ -15,6 +15,7 @@ street. A second argument `true` gives the grey version. Walls, roof and door le
 - `lit(night)`: once, when the shop is hung into the world. Without it the room has no haze and always the same hour.
 - `owned(id, yes)`: yes, the station is gone from its ropes and stands small on the carved camp; no, it hangs there. Call it on every device when the shop opens and
   whenever it changes. `lower(id, k)` lets one down on its ropes, k from 0 to 1.
+- `daylight` in the json (from `b.extra`): lights for real goods only, `[x, y, z, how strong, how far]`, where the painted ones lie in the light of a door and the real one would be darker.
 - `paint` has `lamps`, `embers` and `open` (0: door and hatch shut, no daylight), each 0 to 1.
 - What hangs on the butcher's hooks is a mesh of its own (`Swung`, places in `hooks` of butcher.json) and swings in `village/butcher/butcher.gd`; check: `village/tests/butcher.tscn`. New empty marks there: `basket` by the door, `bell` beside the bowl.
 

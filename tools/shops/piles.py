@@ -31,13 +31,13 @@ def standing(p, r):
     out = []
     n = p['many']
     for k in range(n):
-        a = k * 2.399963 + r.uniform(-.2, .2)
+        a = k * 2.399963 + p.get('turn', 0.) + r.uniform(-.2, .2)
         d = math.sqrt((k + .35) / n)
         lean = .12 + .62 * d
         o = np.array([math.cos(a), 0, math.sin(a)])
         up = unit(np.array([0, 1, 0]) * math.cos(lean) + o * math.sin(lean))
         # the leaves (the end of the bunch away from its zero) go up; their flat side looks outward
-        z = up * p.get('head', 1)
+        z = up * p.get('head', -1)
         y = unit(o - z * (o @ z))
         m = np.stack([np.cross(y, z), y, z], 1)
         at = np.array(p['at']) + o * d * np.array([p['half'][0], 0, p['half'][1]]) + up * (p['up'] - .02 * d) - m @ (v.max(0) + v.min(0)) / 2

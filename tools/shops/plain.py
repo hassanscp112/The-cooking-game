@@ -14,7 +14,7 @@ from hand import Bag, fine, unit
 from tiles import NAMES
 from household import crocks
 
-SIDES, SHARE, THREAD = 10, .32, .0085
+SIDES, SHARE, THREAD = 9, .30, .0085
 
 
 def line(p, tol):
@@ -93,7 +93,7 @@ def simpler():
             was[o, 'leaf'] = parts.leaf
     for (o, k), f in was.items():
         setattr(o, k, dict(leaf=leaf, lathe=lathe, tube=tube, ring=ring, plank=plank, turned=turned, mound=mound, basket=basket, N=SIDES,
-                           model=lambda name, near=False: get(foods, 'model')(name, round((.45 if name in ('spinach', 'parsley', 'cloth') else SHARE) * (1 if near is True or not near else min(float(near), .6)), 3)))[k])
+                           model=lambda name, near=False: foods.sprig(name) if near > 1 else get(foods, 'model')(name, round((.45 if name in ('spinach', 'parsley', 'cloth') else SHARE) * (1 if near is True or not near else min(float(near), .6)), 3)))[k])
     level, crocks.PLAINER[0] = crocks.PLAINER[0], False
     try:
         yield
@@ -125,9 +125,9 @@ def room(name, quick=False, off=.02, fair=.05, goal=26000):
     v, uv, c, w, tri = make.corners(p[k], u[k], bl[k], t[k], s[k], l[k])
     n = len(tri)
     whole, food = np.isin(s[k], list(set(getattr(b, 'fine', ())) | set(Bag.fine))), np.isin(t[k][:, 0], list(make.FOOD) + [NAMES.index(q) for q in ('turmeric', 'lentils', 'peas', 'peppercorn', 'flour')])      # what comes off the wheel has no side too many
-    # two triangles each: to make them fewer would be to pluck them. Elsewhere nobody misses one; b.leafy: (middle, how far) of what is full of them
+    # bunches of leaves: to make them fewer would be to pluck them. b.leafy: (middle, how far) of what is full of them
     m = p[k].mean(1)
-    leaves = (t[k][:, 0] == NAMES.index('leaf')) & np.any([np.linalg.norm(m - q[0], axis=1) < q[1] for q in getattr(b, 'leafy', [((0, 0, 0), 0)])], 0)
+    leaves = np.isin(t[k][:, 0], make.FOOD) & np.any([np.linalg.norm(m - q[0], axis=1) < q[1] for q in getattr(b, 'leafy', [((0, 0, 0), 0)])], 0)
     for f in (fair, fair * 1.6, fair * 2.9):
         got = make.thin(v, uv, c, w, tri[~leaves], off, whole[~leaves], food[~leaves], f)
         T, *more = make.used(tri[leaves], v, uv, c, w)
