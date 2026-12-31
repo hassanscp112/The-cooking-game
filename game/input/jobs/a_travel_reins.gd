@@ -1,9 +1,8 @@
 extends HandJob
-## With the reins in your hands: a flick, and the horse walks; another one, and it trots. Pull them to you, and it goes slower, then stands.
-## Asked before all others (a_), or a flick would pet the horse. A click is a flick. The view stays where you look, see travel/travel.gd
+## With the reins in your hands the keys drive (travel/travel.gd, _drive). The button only plays with the reins: up, and they snap; to you, and they tighten.
+## Asked before all others (a_), or a click would pet the horse. The view stays where you look.
 
 const FLICK := 0.05              # how far it has to go, 1 = the height of the picture
-const PULL := 0.09
 
 var _way := 0.0
 var _did := false
@@ -15,7 +14,7 @@ func title() -> String:
 
 
 func motion() -> String:
-	return "up"
+	return "drive"
 
 
 func _travel() -> Travel:
@@ -46,9 +45,7 @@ func frame(_dt: float, drag: Vector2) -> Transform3D:
 	var t := _travel()
 	var p := t.rein_place(f.hand().side)
 	if not _did and _way < -FLICK:
-		_go(1)
-	elif not _did and _way > PULL:
-		_go(-1)
+		_snaps()
 	p.origin += t.seat_at(0).basis.z * (clampf(_way, 0.0, 0.14) * 1.4) + Vector3.UP * clampf(-_way, 0.0, 0.1) * 0.5
 	return p
 
@@ -60,15 +57,13 @@ func left(_dt: float) -> Variant:
 	return p
 
 
-func _go(more: int) -> void:
+func _snaps() -> void:
 	_did = true
 	var t := _travel()
-	var to := clampi(t.gait + more, 0, 2)
-	if to > 0 and not t.ready_to_go():                       # something still stands or holds it: it only shakes its head
-		t.horse.shake()
-		Sfx.play("snort", t.horse.global_position + Vector3.UP * 1.4, 0.6)
-	elif to != t.gait:
-		t.act("rein", [to])
+	t.harness.flick = 0.0
+	Sfx.play("snap", t.seat_at(0).origin + Vector3.UP * 0.3, 0.35, 0.8)
+	if t.horse and absf(t.v) < 0.5:
+		t.horse.nod()
 
 
 func work_at() -> Vector3:
@@ -86,4 +81,4 @@ func lost() -> bool:
 
 func end(moved: float, _seconds: float) -> void:
 	if not _did and moved < 0.03:
-		_go(1)
+		_snaps()

@@ -27,6 +27,11 @@ func eyes_low() -> float:
 	return 0.0
 
 
+## What you keep your eyes on while you run there, or null: then you look where you run. For a way round something big: with your eyes on it you never spin about
+func watches() -> Variant:
+	return null
+
+
 ## you are still running there
 func on_the_way() -> bool:
 	var s: Variant = spot()
@@ -39,6 +44,9 @@ func looks() -> Vector3:
 	if on:
 		if not on_the_way():
 			return eyes()
+		var it: Variant = watches()
+		if it != null:
+			return it
 		var to: Variant = stands()
 		if to != null:
 			way = Vector3(to.x - f.cook.place.x, 0, to.y - f.cook.place.y)
@@ -51,6 +59,8 @@ func _ahead() -> float:
 
 ## (as far as looks() is away, or you would bend, or take steps back)
 func near() -> float:
+	if on and on_the_way() and watches() != null:
+		return maxf(0.3, f.cook.head.distance_to(watches()) - 0.05)
 	return eyes_near() if on and not on_the_way() else _ahead()
 
 

@@ -105,6 +105,7 @@ var _steers := 0.0               # where the driver holds the reins, -1 left, 1 
 var _land := {}                  # how high it is under the wheels, every GRAIN metres of the way
 var _clank := 0.0
 var _flick := 0.0
+var _drove := 0.0                # seconds that you have driven yourself
 
 
 func _ready() -> void:
@@ -836,6 +837,10 @@ func _drive(dt: float) -> void:
 	_steers = lerpf(_steers, keys.x, 1.0 - exp(-9.0 * dt))
 	if to != gait:
 		act("rein", [to])
+	if to > 0 and v > 1.0:                                    # you know how it goes: the picture of the keys may leave
+		_drove += dt
+		if _drove > 3.0:
+			kitchen.flat.done["reins"] = true
 	if want > 0.0 and _someone_ahead() and _wait < 6.0:       # it waits until they are out of its way
 		want = 0.0
 		_wait += dt

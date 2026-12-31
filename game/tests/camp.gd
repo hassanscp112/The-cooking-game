@@ -179,7 +179,7 @@ func film_start() -> void:
 ## off the road and over the land at a gallop, a stop where one likes, and the camp stands there
 func film_free() -> void:
 	await at_place(Vector2(36.0, 49.6), Vector2(1.0, 0.25))
-	await secs(0.6)
+	await secs(3.4)
 	roll(true)
 	await secs(0.3)
 	print("FREE %.1f s " % await follow([Vector2(44, 49), Vector2(50, 43)], false), what())
@@ -203,7 +203,7 @@ func film_free() -> void:
 ## over the bridge, and at a gallop up to the green
 func film_street() -> void:
 	await at_place(Vector2(38.0, 50.0), Vector2(1.0, 0.1))
-	await secs(0.6)
+	await secs(3.4)
 	roll(true)
 	await secs(0.2)
 	var l := lane(24.0, 172.0)
