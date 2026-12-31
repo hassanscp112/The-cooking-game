@@ -1,44 +1,56 @@
-# Travelling with the open cart
+# Travelling with the carts
 
-Only on a journey (`Journey.on`). Nothing here moves by itself: whatever changes its place is taken, carried and laid down by hands. Only the horse walks on its own feet.
+Only on a journey (`Journey.on`). The rule (Hassan, 2026-12-30): *easy for the player, but it still feels real*. So every step is one short hold of one button, and in that hold the hands really do the work: they lift, carry, hook in, pull. Nothing flies or moves by itself. Only the horses walk on their own feet, and only while somebody holds a key.
+
+## How it goes
+
+1. **Pack** (hold): pot and poles go onto the cart. With the kitchen cart also: **roof down** (hold).
+2. **Harness** (hold): one horse between two shafts, or two beside one pole. They come by themselves with the first thing that is packed.
+3. Sit on the bench. **W A S D** drive, **Shift** gallops, **S** brakes and backs up, jump gets off. Over all the land there is, not only along the lane.
+4. With the kitchen cart: drive a few metres out, get off, **bring the kitchen cart** (hold). It is pulled by its rope, then it hangs on the hook.
+5. Anywhere there is room: **set up the tripod** (hold). Cooking there isn't built.
+6. **Home again**: near its place an outline shows. Hold, and you let the horses out and roll it in between its shafts. The kitchen cart goes first.
+
+Let go of the button and it stays where it is. Anybody can go on from there. While a job takes you to a place where a friend stands idle, the friend makes room (`core/stride.gd`, `led`).
+
+## Files
 
 | File | What |
 |---|---|
-| `travel.gd` | where poles, pot and wedge belong, the way to the next place, horse, every deed, and `SEAT`: the driver alone in the middle of the bench, the others on the side of the cart. `Travel.moving`, signal `arrived(place)` |
-| `gear.gd` | a held thing that knows its places: `where` is "cart", "stand", "wheel", "peg", or "" when it lies anywhere |
-| `fold_tripod.gd`, `pieces.gd` | the camp's own tripod taken apart into its poles, and how it folds |
-| `wedge.gd` | the wedge under the wheel |
-| `harness.gd` | shafts, leather loops, chains and reins, on the bent shape of the horse |
-| `train.gd` | both carts: the second horse, the pole, the food cart's roof, wedges and rope, and every deed with them. One number told by the host moves it all |
-| `traces.gd` | the bar behind a horse of a pair and its two ropes; one for each horse |
-| `couple.gd` | the rope between two horses, with the end of the pole hanging in its middle |
-| `cords.gd` | how a rope hangs, lies on something and is drawn |
-| `way.gd` | the line the cart drives, in metres |
+| `travel.gd` | the first cart, the horse, who sits where (`SEAT`), the keys, and every deed with them. `Travel.moving`, signal `arrived(place)` |
+| `coachman.gd` | what the keys do to the horses: draws their line, goes round trees, houses and people who stand there, stops before what it can't go round |
+| `way.gd` | that line, in metres. Everything that rolls asks here where it is |
+| `train.gd` | the kitchen cart and the second horse on the road, and every deed with them |
+| `rolled_cart.gd`, `roll_home.gd`, `roll_kitchen.gd`, `roll.gd` | a cart rolled by hand, its two kinds, and the search for its way |
+| `tripod_job.gd`, `road_job.gd` | what the hand jobs `input/jobs/a_travel_*.gd` have in common |
+| `gear.gd`, `fold_tripod.gd`, `pieces.gd` | things that know their places on the cart; the camp's own tripod taken apart |
+| `harness.gd`, `traces.gd`, `couple.gd`, `cords.gd` | shafts, chains and reins; the bar behind each of two horses; the rope between them; how ropes are drawn |
+| `dust.gd`, `planks.gd` | dust under hooves and wheels; plain wooden pieces |
 
-The pot is the camp's own pot, see `../tripod/hung.gd`: it hangs on the chain, under the cart's back board, or stands on the ground.
+## What to know before changing it
 
-**The hands** are in `input/jobs/a_travel_*.gd`, `travel_seat.gd`, `lift_pot.gd` and `push_pot.gd`:
+- **Horses always stand centered** (Hassan): `Train.side(n, of)` is the one rule. One between the shafts; two left and right of one pole in the middle; for three only the rule is there.
+- **No crosses:** real pairs have two inner reins that cross, they are left out. Each hand has the rope of its own side, or two rope halves make an X.
+- **A refused deed sends the whole state again**, so `pack()` has to say everything, also half done things and horses that wait. Test with a friend who comes late.
+- **Never work out where you look from where you look now** (`f.cook.head`): it builds up. Jobs say `eyes()` from places in the world.
+- **Order in every picture:** Travel before the cooks (-10), harness and ropes after them (100 to 102), or the rope lags behind the fists.
+- **`assets/travel/eaves.json`** says where roofs and signs of the village hang so low that the carts would touch them. Bake it again whenever the village moves: `tests/eaves.tscn -- bake journey`, then `-- check_ journey`.
+- **People:** whoever stands beside the road is driven round, whoever walks waits at the edge (`_lets_by`, `_steps_off`), and the horses stop for everybody who is or soon will be before them (`_someone_ahead`), but for six seconds at most.
+- **Travelers at the camp:** there are always some who wait. While somebody holds the button nobody new sets off (`Journey.warm()`). Once the tripod is folded (`breaks_up()`) whoever waits goes on along the road, whoever has food finishes it and pays (`Guests.goes_on()`), and the counter goes only when nobody needs it (`who_is_left()`). One click takes only the pot down: then they stay.
+- With its cloth roof the first cart has 5 cm to spare under the village's bridge.
 
-1. the pot off its hook and under the back board, 2. the poles closed and onto the two hooks at the side, 3. the wedge onto its peg, in any order, by anybody
-4. the horse comes with the first thing that is on the cart
-5. the shafts lifted, which does up loop and chain, 6. the coiled reins taken off the collar and thrown to the bench, 7. up onto the seat, a flick of the reins
+## Checks
 
-**Horses always stand centered before the cart**, whether one, two or three. `Train.side(n, of)` says how far beside the middle each one stands, and `Travel._harness_at` is the only place that uses it:
+All of them without a screen; films need one, and `--write-movie`. `KITCHEN=1` before a call begins with the finished kitchen cart.
 
-- One: in the middle, between the two shafts.
-- Two: one left and one right of a single pole in the middle. The pole is the two shafts pushed together (`OpenCart.join`).
-- Three: the middle one between the shafts, one outside on each side. Only the rule is there, no third horse yet.
+| Call | What |
+|---|---|
+| `tests/camp.tscn -- trip`, `changes_mind`, `back_all` (each with `journey`) | one cart: out and home by hand, stop half way, home from many places |
+| `KITCHEN=1 tests/camp.tscn -- alone`; `KITCHEN=1 tests/both.tscn -- whole`, `pairs`, `back2`, `stays_here` | both carts; the kitchen may also stay at home |
+| `KITCHEN=1 tests/both.tscn -- folk` with `START=50 FROM=7 TO=20` | past everybody in the village at every hour. `tests/drive.tscn` is the same with one cart |
+| `KITCHEN=1 tests/both.tscn -- far`, `touch` | the whole village by keys, measured on the real shapes. Slow, `PART=2` only until that part, `SKIP=2` or `3` begins there |
+| `tests/folk_leave.tscn -- leaves`, `again`, `arrives`, `stays_` | the same with travelers there: all other checks have none, and that hid that one could never leave. `KITCHEN=1` for both carts |
+| `tests/ride_folk.sh` | three players and real travelers |
+| `tests/ride_two.sh`, `tests/travel_train.sh` (`out` or `home`) | three players, one late; one cart, both carts. Alone on the machine |
 
-With the food cart two horses come, and step 5 and 6 become: push the shafts together into the pole (then both horses step back beside it), draw the bar of each horse under the bench onto its hook, throw the outer rein of each horse to the bench, take the rope from one horse to the other and lift the end of the pole into it. The left rein goes to the left horse, the right rein to the right one. Real pairs also have two inner reins that cross; they are left out, because nothing in this game may make a cross.
-
-The driver turns with the shafts (`Travel._bend`), so the horses are right before them in every bend. The first cart waits for the food cart at `Train.WAITS`, before the bend out of the camp: further on it would stand crooked behind its horses.
-
-At the new place wedge, poles and pot go the other way. An outline shows where a thing belongs once somebody holds it.
-
-**Two traps in a hand job that lets go:** set `f._bare = true`, or `flat_hands.gd` ends the job because the hand is empty; and start the way back from `h.shown`, not from `h.aim`, or the hand turns over on the spot.
-
-**Height:** with its cloth roof the cart has 5 cm to spare under the village's bridge.
-
-Checks: `tests/travel.tscn -- check journey` (the whole trip, played through the hands; `check journey roof` with the cloth roof), `-- touch journey` (do horse, shafts, chains and reins touch, and does nothing go through anything), `-- film under journey roof` (space under the bridge), `tests/travel_two.sh` (three players, alone on the machine). Films need a screen and `--write-movie`: `-- film pack journey`, also `ride`, `unpack`, `outside`, `close`, `bridge`.
-
-With both carts: `tests/train.tscn -- film whole journey` (alone, by hand, camp to meadow), `-- film horses journey` (only the harness), `-- film undo journey` (and back again), `-- film far journey` (measures the whole drive, also whether the pair stays centered), `-- touch journey`, `tests/travel_train.sh` (three players, alone on the machine).
+Not there yet: cooking at a new place, saving on the road, a third horse. Never tried: a phone, VR, a real graphics card.

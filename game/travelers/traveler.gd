@@ -57,6 +57,7 @@ var rests := false                         # and sits by the fire until its fami
 var goes := false                          # has eaten and only brings the bowl back and pays: its seat is free
 var sets_off := false                      # it goes, with all who belong to it
 var stays := 0.0                           # sits on for so many seconds, though it has eaten
+var goes_on := false                       # without having eaten: the camp breaks up, see Guests.goes_on()
 var brisk := false                         # somebody else is waiting for a place by the fire
 var eats := "all"                          # spits, half, all or bounce: what it does with its food. Comes with the taste
 var why := ""                              # and the face of the first bite
@@ -1858,6 +1859,7 @@ func leave(way: Array) -> void:
 	state = "leaving"
 	breath = 1.0
 	lean = Vector3.ZERO
+	if goes_on and not await _wish_away(run): return
 	if eats == "bounce" and why and sitting == 0.0 and not await Moods.hop(self, run): return
 	if is_down() and not await _get_up(run): return
 	see(cook if cook.is_valid() else null)
@@ -1876,6 +1878,22 @@ func leave(way: Array) -> void:
 	visible = false
 	state = "away"
 	gone.emit()
+
+
+## it has its wish in its hand already, and goes on without having laid it down: back into the bag with it. Whatever else its hands were doing is over, too
+func _wish_away(run: int) -> bool:
+	reaching = false
+	if not is_instance_valid(_sheet):
+		if not is_down():
+			hands_free(0.5)
+		return true
+	_sheet_way.go(_sheet_in_bag, 0.45)
+	if not await rest(0.5, run): return false
+	if is_instance_valid(_sheet):
+		_sheet.visible = false
+	_sheet = null
+	hands_free(0.5)
+	return true
 
 
 ## somebody took the bowl out of its hands

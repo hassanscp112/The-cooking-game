@@ -7,6 +7,8 @@ extends Node3D
 
 const SPEED := 2.35                        # metres a second
 const PAUSE := 9.0                         # seconds they stand about when the hoop has fallen over
+const SOON := 6.0                          # so long before a round the hoop must be up already, or the pat and the picking up last into it
+const TOO_FAR := 16.0                         # metres from where the clock says: too far to catch up
 const LEFT := 0.35
 const R := 0.28                            # the hoop
 
@@ -89,7 +91,7 @@ func begins() -> void:
 	_gather = -1
 
 
-## one of them is not where it should be: the other one stops too, and they come together again
+## one of them is not where it should be: the other one stops too, wherever it is, and they come together again
 func stops() -> void:
 	playing = false
 	if how == "rolls":
@@ -98,6 +100,8 @@ func stops() -> void:
 		how = "lies"
 		_tilt = PI / 2
 		by = null
+	for k in both:
+		k.starts_over()
 
 
 ## a little to the left of the middle: everybody else walks on the right
@@ -128,7 +132,7 @@ func lets_go() -> void:
 		return
 	how = "coasts"
 	_fast = maxf(by.speed, 1.2)
-	_to = 1.0 if by._luck.randf() < 0.5 else -1.0
+	_to = 1.0 if hash(int(now().x)) % 2 == 0 else -1.0                   # to the same side for everybody who plays
 	_t = 0.0
 	by = null
 
@@ -213,16 +217,34 @@ class Kid extends Neighbour:
 			return
 		chase.begins()
 		var w := chase.now()
-		var d := chase.half() * w.x + minf(w.y * SPEED, chase.half())
+		var d := chase.half() * w.x + (w.y * SPEED if w.y < chase.runs() - 2.0 else chase.half())      # the last steps nobody runs any more
 		if not _drives_it(w.x):
 			d -= 1.5
 		var p := chase.at(d)
+		var left := chase.runs() + PAUSE - w.y
+		if left < SOON and not _drives_it(w.x):                             # the next one begins at once: the pat is over, and it has the hoop
+			p = chase.at(chase.half() * (w.x + 1.0) + 0.3)
 		stand_at(p, Body.yaw_to(chase.at(d + 0.4) - p))
 		if _drives_it(w.x):
 			chase.lies_at(chase.at(d + 0.8))
 			if w.y < chase.runs() - 2.0:                                    # in the middle of it: it has the hoop already
-				chase.how = "held"
-				chase.by = self
+				chase.stands_up(self, 1.0)
+			elif left < SOON:
+				chase.stands_up(chase.both[1 - me], 1.0)
+
+	## leaves everything as it is
+	func starts_over() -> void:
+		if inside or not _is_day():
+			return
+		stop()
+		if is_down():
+			unkneel(0.4)
+		lean = Vector3.ZERO
+		tilt = Vector3.ZERO
+		breath = 1.0
+		hands_free(0.4)
+		_dark()
+		_live()
 
 	func new_run() -> int:
 		led = Callable()
@@ -264,7 +286,7 @@ class Kid extends Neighbour:
 			await _gathers(run)
 			return
 		var w := chase.now()
-		if spot.distance_to(chase.at(chase.half() * w.x + minf(w.y * SPEED, chase.half()))) > 9.0:
+		if spot.distance_to(chase.at(chase.half() * w.x + minf(w.y * SPEED, chase.half()))) > TOO_FAR:
 			chase.stops()
 			return
 		var mine_ := _drives_it(w.x)
@@ -300,7 +322,7 @@ class Kid extends Neighbour:
 		hands[0].go(_at_hoop, 0.3)
 		var end := chase.half() * (n + 1.0)
 		walk(chase.from_to(_here(n) + 1.5, end))
-		led = func() -> float: return clampf(SPEED + (left_to_go() - _left(n)) * 0.8, 0.5, 3.6)
+		led = func() -> float: return clampf(SPEED + (left_to_go() - _left(n)) * 0.8, 0.5, 4.4)
 		if not await _until(func() -> bool: return left_to_go() < 0.7, run):
 			chase.lets_go()
 			return false
@@ -318,15 +340,17 @@ class Kid extends Neighbour:
 
 	func _is_after_it(n: float, run: int) -> bool:
 		var other := chase.both[1 - me]
-		if not await _until(func() -> bool: return other.walking() or chase.now().x != n, run): return false
+		if not await _until(func() -> bool: return chase.how == "rolls" or chase.now().x != n, run): return false
 		var end := chase.half() * (n + 1.0)
 		walk(chase.from_to(_here(n) + 1.0, end - 0.62))
 		led = func() -> float:
 			if not other.walking():
 				return 1.6
 			var gap := other.spot.distance_to(spot)
-			var want := lerpf(0.75, 1.5 + 0.5 * sin(beat * 0.9), smoothstep(2.0, 12.0, _left(n)))
-			return clampf(other.speed + (gap - want) * 1.6, 0.0, 3.8)
+			if _here(n) > other._here(n):                               # it got in front: slower, not faster, or it runs away all alone
+				gap = -gap
+			var want := lerpf(0.75, 1.5 + 0.5 * sin(Villager.clock() * 0.9), smoothstep(2.0, 12.0, _left(n)))
+			return clampf(other.speed + (gap - want) * 1.6, 0.0, 4.6)
 		hands[1].go(_grabs, 0.4)
 		see(func() -> Vector3: return other.global_position + Vector3(0, 0.8, 0))
 		if not await _arrived(run): return false
@@ -370,6 +394,9 @@ class Kid extends Neighbour:
 	## got it! The hoop is its own now
 	func _caught(n: float, run: int) -> void:
 		var other := chase.both[1 - me]
+		if chase.how == "held" and chase.by == self:
+			await _until(func() -> bool: return chase.now().x != n or not _is_day(), run)
+			return
 		hands[1].go(func() -> Transform3D:
 			var top_ := mine(other.global_transform * (other.puppet.joint("head") + Vector3(0, float(Figure.of(other.kind, "top")) * 0.72, 0)))
 			var from := arm_root(1)

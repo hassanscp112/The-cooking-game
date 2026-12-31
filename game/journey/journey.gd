@@ -68,6 +68,13 @@ func sets_out(w: Dictionary) -> void:
 		ladle.reset_physics_interpolation()
 
 
+## A new cart for those who want to try the road at once: the kitchen stands, the first cart has its roof, and the fire burns. As in a save, see Evening.to_keep()
+static func with_both_carts() -> Dictionary:
+	var fire_ := {burns = true, poles = 1.0}
+	var kitchen_ := {stage = KitchenComes.DONE, high = 1.0, stowed = [1.0, 1.0], back = KitchenComes.old_long()}
+	return {gifts = {everything = false, owned = ["kitchen"], shops = true}, parts = {Journey = {on = true, fire = fire_, roof = DONE, pulled = 1.0, kitchen = kitchen_}}}
+
+
 ## Nobody has cooked yet, and the pot stands beside a fire that has to be built first: there is cold water in it and no soup
 func _plain_water() -> void:
 	var liquids := kitchen.get_node_or_null("Liquids") as Liquids
@@ -372,7 +379,25 @@ func on_tail(side: float, off: float, turn := 0.0) -> Transform3D:
 
 ## does anybody come? Not to a cold camp, nor to one where the carts are being moved
 static func warm() -> bool:
-	return not on or is_instance_valid(_fire) and _fire.burns and not _fire.packed and _fire.journey.kitchen_cart.stage not in [KitchenComes.PAID, KitchenComes.FREE, KitchenComes.MOVED, KitchenComes.IN] and (_fire.journey.kitchen_cart.high >= 1.0 or _fire.journey.kitchen_cart.high <= 0.0 and _fire.journey.kitchen_cart.stage != KitchenComes.DONE)
+	return not on or is_instance_valid(_fire) and _fire.burns and (not _fire.packed or _travel().poles.where == "stand") and not _moves() and not _travel().begins_to() and (_fire.journey.kitchen_cart.high >= 1.0 or _fire.journey.kitchen_cart.high <= 0.0 and _fire.journey.kitchen_cart.stage != KitchenComes.DONE)
+
+
+static func _moves() -> bool:
+	return _fire.journey.kitchen_cart.stage in [KitchenComes.PAID, KitchenComes.FREE, KitchenComes.MOVED, KitchenComes.IN]
+
+
+static func _travel() -> Travel:
+	return _fire.journey.kitchen.get_node("Travel")
+
+
+## The camp breaks up, or its carts change places: who still waits for food goes on, or they would sit there for ever and the carts could never go. See evening/evening.gd
+static func breaks_up() -> bool:
+	return on and is_instance_valid(_fire) and _fire.burns and (_moves() or _travel().breaks_up())
+
+
+## and the counter goes away with all that lies on it
+static func takes_counter() -> bool:
+	return breaks_up() and (_moves() or _travel().takes_counter())
 
 
 ## as long as there is no pot over the fire its ladle lies on the cart
@@ -469,6 +494,7 @@ func _process(dt: float) -> void:
 var _was_up := false
 var _step := -1                              # how far the fire was when we last looked
 var _idle := 0.0                             # and how long nothing has gone on since
+var _camped := false                         # the pot has hung over the fire once: they know how it goes
 
 
 ## A cold camp: one begins with the stones and the empty fireplace before one's eyes, not with the food
@@ -485,10 +511,13 @@ func _hint(dt: float) -> void:
 	if step != _step:
 		_idle = 0.0
 		_step = step
+	_camped = _camped or step == 9
 	var was := _idle
 	_idle += dt
 	var late := 3.0 if step == 0 else 7.0
 	if was >= late or _idle < late or not kitchen.my_cook() or kitchen.my_cook().hands.any(func(h: Hand) -> bool: return h.held is FireLoad) or fire.striker:
+		return
+	if step == 4 and (_camped or fire.packed or kitchen_cart and kitchen_cart.stage == KitchenComes.DONE):      # they take it down themselves, to travel on
 		return
 	if step < 9:
 		kitchen.say(["The camp is cold. Bring the stones to the ring.", "Now the wood and the dry leaves.", "Now the wood and the dry leaves.", "Now it only needs a spark.", "The poles are still on the ground."][step])

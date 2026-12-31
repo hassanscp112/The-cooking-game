@@ -143,6 +143,7 @@ func _process(dt: float) -> void:
 		for n: int in g.who if on else {}:
 			if not slips.has(n):
 				_wishes(n, g.who[n].kind)
+		_breaks_up(g, dt)
 	for n: int in g.who:
 		var t: Traveler = g.who[n]
 		if not _seen.has(n):
@@ -180,6 +181,35 @@ func _arrivals(g: Guests, dt: float) -> void:
 	if id:
 		gifts.bring(place, id)
 	g.call_one(id)
+
+
+var _look_in := 0.0
+
+## The camp is packed, or its carts change places: whoever still waits goes on. Once nobody needs the counter any more the coins on it go into the jar, as every morning,
+## and the last slips are done with: then it can go
+func _breaks_up(g: Guests, dt: float) -> void:
+	_look_in -= dt
+	if _look_in > 0.0 or not Journey.breaks_up():
+		return
+	_look_in = 0.25
+	g.goes_on()
+	if g.nobody_left() and Journey.takes_counter():
+		if purse.heaps:
+			_in_with(PackedInt32Array(purse.heaps.keys()))
+		if slips.keys().any(papers.has):
+			_all(_no_slips, [])
+
+
+@rpc("authority", "reliable")
+func _no_slips() -> void:
+	for n: int in slips:
+		takes_back(n)
+
+
+## it goes on without having eaten: its slip isn't needed any more
+func takes_back(n: int) -> void:
+	if _seen.get(n, {}).get("slip", false):
+		papers.take_away(n)
 
 
 # ------------------------------------------------------------ what they wish for
@@ -719,7 +749,7 @@ func begin() -> void:
 		guests().crowd.begin()
 	_save_in = OFTEN
 	var w := Saved.read()
-	var c: Dictionary = w.get("cart", {})
+	var c: Dictionary = w.get("cart", Journey.with_both_carts() if Saved.journey and Saved.both_carts else {})
 	var same: bool = w.get("game", "") == Saved.game() and w.get("whole", {})
 	if same:
 		_become(w.whole)

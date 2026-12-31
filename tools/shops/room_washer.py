@@ -938,10 +938,10 @@ def main(quick):
 
 def thin_(v, u, c, w, t, off, small=None):
     """like make.thin, without what only the heaps of food need"""
-    from thin import thinner, used
+    from thin import fairly, thinner, used
     a = np.concatenate([c, w[:, 1:]], 1)
     rest = t if small is None else t[~small]
-    q = [np.asarray(thinner(v, u * .5, a * [.40, .28, .30, .30, .40], rest, off, crumbs=False)).reshape(-1, 3)]
+    q = [fairly(v, u * .5, a * [.40, .28, .30, .30, .40], rest, off)]
     if small is not None and small.any():
         q.append(np.asarray(thinner(v, u * .1, a * .1, t[small], .0015, crumbs=False)).reshape(-1, 3))
     t, v, u, c, w = used(np.concatenate(q), v, u, c, w)

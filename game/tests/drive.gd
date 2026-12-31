@@ -39,7 +39,9 @@ func _ready() -> void:
 	(k.get_node("Journey") as Journey).fire.unpack({stones = 2, kindled = true, burns = true, poles = 1.0})
 	if OS.has_environment("KITCHEN"):                         # the food cart stands already
 		var j := k.get_node("Journey") as Journey
+		j._kept = true                                          # all that lies on the first cart goes aside with it, as when a saved evening is opened
 		j.unpack(j.pack().merged({roof = Journey.DONE, stands = [1, 2, 3, 4, 5, 6], pulled = 1.0, kitchen = {stage = KitchenComes.DONE, high = 1.0, stowed = [1.0, 1.0], back = KitchenComes.old_long(), s = 99.0}}, true))
+		j._kept = false
 	await frames(10)
 	hour(16.0)
 	words.erase("journey")
@@ -65,6 +67,10 @@ var _seat_was: Array[Vector3] = []
 
 
 func _mind() -> void:
+	if _people != null:
+		_who_comes_near()
+	if _touches >= 0:
+		_touch()
 	var tight := minf(Coachman.land(t.way.at(t.s + Travel.HORSE)), Coachman.land(t.way.at(t.s)))
 	if OS.has_environment("JOLTS") and tight < tight_ - 0.02 and tight < -0.1:
 		print("  tight %.2f horse %.2f cart %.2f %s" % [tight, Coachman.land(t.way.at(t.s + Travel.HORSE)), Coachman.land(t.way.at(t.s)), what()])
@@ -142,17 +148,20 @@ func follow(points: Array, fast := false, near := 3.0, until := 90.0, round_ := 
 		if h.distance_to(to) < near or not round_ and i + 1 < points.size() and (to - h).dot((points[i + 1] as Vector2) - to) < 0.0 and h.distance_to(to) < near * 2.5:
 			i += 1
 			continue
+		if round_ and (h.distance_to(points[i + 1]) < h.distance_to(to) if i + 1 < points.size() else (to - h).dot(d) < 0.0 and h.distance_to(to) < near * 2.5):
+			i += 1                                              # they went round something and are past it: nobody would turn back for that
+			continue
 		var off := d.angle_to(to - h)
 		f.walk = Vector2(0.0 if absf(off) < 0.09 else signf(off), -1)
 		f.sprint = fast
 		await get_tree().process_frame
 		_mind()
 		if n % 60 == 0 and OS.has_environment("TRACE"):
-			print("   ", what(), " to ", to)
+			print("   ", what(), " to ", to, " k %.2f avoids %s others %s land %.2f" % [t.coach.k, t.coach.avoids, t.coach.others, t.coach.room(t.coach.p)])
 		slow = slow + 1 if absf(t.v) < 0.1 else 0
 		if slow > 90:
 			var q := t.coach.p + Vector2.from_angle(t.coach.h) * 0.6
-			print("   stands before something: ", what(), " land %.2f there %.2f beds %.2f walk %.2f others %s tables %d" % [Coachman.land(q), t.coach.room(q), VillageLand.cart_room(q), Clearing.room_at(q), t.coach.others.filter(func(o: Vector3) -> bool: return q.distance_to(Vector2(o.x, o.y)) < o.z + 1.5), t.coach.tables.size()])
+			print("   stands before something: ", what(), " there %s looks %.0f wants %s," % [q.snapped(Vector2.ONE * 0.1), rad_to_deg(t.coach.h), to], " land %.2f there %.2f beds %.2f walk %.2f others %s tables %d" % [Coachman.land(q), t.coach.room(q), VillageLand.cart_room(q), Clearing.room_at(q), t.coach.others.filter(func(o: Vector3) -> bool: return q.distance_to(Vector2(o.x, o.y)) < o.z + 1.5), t.coach.tables.size()])
 			slow = 0
 			f.walk = Vector2(0, 1)
 			again = again + 3.0 if h.distance_to(stood) < 4.0 else 3.0
@@ -299,6 +308,136 @@ func about() -> void:
 	check("it never gets stuck for long", worst < 4.0, worst)
 	check("and never goes through anything", tight_ > -0.45, tight_)
 	print("ABOUT %.0f m, %d times before something, tightest %.2f, jolt %.1f, frame %.2f ms" % [far, stuck, tight_, jolt, 0.0])
+
+
+## Drives through the village at every hour of the day and measures how near anybody comes to horses and carts:  -- folk journey.
+## FROM=7 TO=19 the hours, FAST=1 at a gallop, OFF=1 as if nobody waited, SAYS=1 what somebody did who came too near
+func folk() -> void:
+	if OS.has_environment("OFF"):
+		Neighbour.lets_by = Callable()
+	var from := int(OS.get_environment("FROM")) if OS.has_environment("FROM") else 7
+	var to := int(OS.get_environment("TO")) if OS.has_environment("TO") else 19
+	var l := lane(float(OS.get_environment("START")) if OS.has_environment("START") else 70.0, 150.0)      # whoever stands just there is in the middle of them at once: then begin elsewhere
+	for at in range(from, to):
+		hour(at)
+		await at_place(l[0], l[1] - l[0])
+		_people = {}
+		_stood = 0
+		var secs_ := await follow(l.slice(2), OS.has_environment("FAST"))
+		for w: String in _people:
+			check("%02d:00 %s" % [at, w], _people[w][0] > 0.18, _people[w])
+		check("%02d:00 there" % at, secs_ > 0.0, "%.0f s, stood %.0f s" % [secs_, _stood / fps()])
+		_people = null
+		t._do_hop(1)
+		await secs(0.5)
+
+
+var _people: Variant = null      # who -> how near they came. null: nobody asks
+var _stood := 0
+
+
+func _who_comes_near() -> void:
+	_stood += int(t.v < 0.05)
+	for o in Villager.everybody:
+		if not o.visible or not o.is_inside_tree():
+			continue
+		for w: Array in _rolls():
+			var q: Vector3 = (w[1] as Transform3D).affine_inverse() * o.global_position
+			var r: Rect2 = w[2]
+			var p := Vector2(q.x, q.z)
+			var far := p.distance_to(p.clamp(r.position, r.end)) if not r.has_point(p) else -minf(minf(p.x - r.position.x, r.end.x - p.x), minf(p.y - r.position.y, r.end.y - p.y))
+			var name_ := "%s %s" % [o.kind, w[0]]
+			if far < _people.get(name_, [1.0])[0]:
+				_people[name_] = [snappedf(far, 0.01), snappedf(t.s, 0.1), p.snapped(Vector2.ONE * 0.01), snappedf(o.speed, 0.01)]
+			if far < 5.0 and OS.has_environment("SAYS") and o.kind == OS.get_environment("SAYS") and Engine.get_process_frames() % 20 == 0 and w == _rolls()[0]:
+				print("   %s at %s heads %.2f, beside %.2f, the horse at %s v %.2f, edge %.2f, stops %s, gone %.1f of %.1f, room %.2f" % [o.kind, Vector2(o.spot.x, o.spot.z).snapped(Vector2.ONE * 0.01), o.yaw, t._beside_it(Vector2(o.spot.x, o.spot.z)), t.way.at(t.s + Travel.HORSE).snapped(Vector2.ONE * 0.01), t.v, t._steps_off(o) if o._way else 0.0, o._way != null and t._lets_by(o), o._gone, o._way.get_baked_length() if o._way else -1.0, Clearing.room_at(Vector2(o.spot.x, o.spot.z))])
+			if far < 0.18 and OS.has_environment("SAYS") and _stood % 15 == 0:
+				print("   %s %.2f at %s, cart %.1f m %.1f m/s, it %.2f m/s, waited %.1f" % [name_, far, p.snapped(Vector2.ONE * 0.01), t.s, t.v, o.speed, o.get("_stood") if o is Neighbour else -1.0])
+
+
+## Rides along the lane and round the oven and measures on the real shapes, as they are bent in that moment: do the reins go into a horse, do the shafts,
+## how far apart are horse and cart where they are tied, and how hard is the seat thrown about:   -- touch journey
+func touch() -> void:
+	var l := lane(24.0, 150.0)
+	await at_place(l[0], l[1] - l[0])
+	_skins = []
+	for o in _horses():
+		for m: MeshInstance3D in o.bones.bones.find_children("*", "MeshInstance3D", true, false):
+			if String(m.name) in ["Blanket", "Horse"]:
+				var a := m.mesh.surface_get_arrays(0)
+				_skins.append([m, a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_BONES], a[Mesh.ARRAY_WEIGHTS], o.bones.bones])
+	await secs(1.0)                                           # until the hands have the reins
+	_touches = 0
+	jolt = 0.0
+	var o_: Array = VillageLand.info().oven_at.at
+	var ring := []
+	for a in range(60, 60 - 361, -30):
+		ring.append(Vector2(o_[0], o_[2]) + Vector2.from_angle(deg_to_rad(a)) * 7.6)
+	var there := await follow(l.slice(2).filter(func(q: Vector2) -> bool: return q.distance_to(Vector2(o_[0], o_[2])) > 8.0 and q.x < o_[0]))
+	await follow(ring, false, 4.5, 60.0, true)
+	check("the whole way", there > 0.0, what())
+	check("the reins never go into a back", _deep[0] < 0.006, _deep)
+	check("nor the shafts into its sides", _flanks[0] > 0.01, _flanks)
+	check("the loops hold: from ring to shaft it is never further than they are long", _tie[0] < 0.34, _tie)
+	check("the reins end in the hands", _in_hand[0] < 0.05, _in_hand)
+	print("seat thrown %.1f m/s2 at most" % jolt)
+	_touches = -1
+
+
+var _skins := []
+var _touches := -1               # pictures measured, -1: nobody asks
+var _deep := [0.0]
+var _flanks := [INF]
+var _tie := [0.0]
+var _in_hand := [0.0]
+
+
+func _touch() -> void:
+	_touches += 1
+	var h := t.harness
+	var shafts := t.cart.get_node("Shafts") as Node3D
+	for i in 2:
+		var tip := shafts.global_transform * (OpenCart.TIP * Vector3(1, 1, 1 if i else -1))
+		var ring := h.on_collar(Harness.RING * Vector3(1 if i else -1, 1, 1))
+		var far := tip.distance_to(ring) if _horses().size() == 1 else 0.0      # two have no loops: see _pair_too
+		if far > _tie[0]:
+			_tie = [far, t.s]
+		var gap := h.points()[i][Harness.HEAD + Harness.BACK].distance_to(t.rein_end(1.0 if i else -1.0))
+		if gap > _in_hand[0]:
+			_in_hand = [gap, t.s]
+	_pair_too()
+	if _touches % 45:
+		return
+	var out := shafts.global_transform.affine_inverse()
+	for sk: Array in _skins:
+		var m: MeshInstance3D = sk[0]
+		var bones: Array[Transform3D] = []
+		for b in m.skin.get_bind_count():
+			var id := m.skin.get_bind_bone(b)
+			if id < 0:
+				id = (sk[4] as Skeleton3D).find_bone(m.skin.get_bind_name(b))
+			bones.append((sk[4] as Skeleton3D).global_transform * (sk[4] as Skeleton3D).get_bone_global_pose(id) * m.skin.get_bind_pose(b))
+		var per: int = sk[2].size() / sk[1].size()
+		for q in sk[1].size():
+			var v: Vector3 = sk[1][q]
+			if v.z < -0.36 or v.z > 0.68 or v.y < 0.85:
+				continue
+			var w := Vector3.ZERO
+			for b in per:
+				var much: float = sk[3][q * per + b]
+				if much > 0.0:
+					w += bones[sk[2][q * per + b]] * v * much
+			var l := out * w
+			var room := 0.36 - 0.034 - absf(l.z) if _horses().size() == 1 else absf(l.z) - OpenCart.JOINED - 0.034      # one goes between them, two beside the pole
+			_flank(sk[4], m.name, v, w)
+			if absf(l.y) < 0.06 and room < _flanks[0]:
+				_flanks = [room, t.s, m.name, v, l]
+			for r: PackedVector3Array in h.points():
+				for k in range(Harness.HEAD + 1, Harness.HEAD + Harness.BACK - 1):
+					var p := Geometry3D.get_closest_point_to_segment(w, r[k], r[k + 1])
+					var d := w - p
+					if Vector2(d.x, d.z).length() < 0.012 and d.y + Harness.THIN * 0.5 > _deep[0] and d.y < 0.2:
+						_deep = [d.y + Harness.THIN * 0.5, t.s, m.name, v]
 
 
 # ------------------------------------------------------------ films

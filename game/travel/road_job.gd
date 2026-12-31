@@ -22,6 +22,11 @@ func eyes_near() -> float:
 	return 0.70
 
 
+## the same for something further off, while you stand upright: any nearer and you would bend down to it, any further and you would lean back
+func upright() -> float:
+	return Vector3(f.cook.place.x, Cook.TALL + f.cook.stride.feet, f.cook.place.y).distance_to(eyes())
+
+
 ## how far you go down on your knees
 func eyes_low() -> float:
 	return 0.0
@@ -36,6 +41,21 @@ func watches() -> Variant:
 func on_the_way() -> bool:
 	var s: Variant = spot()
 	return s != null and f.cook.place.distance_to(s) > 1.1
+
+
+func stands() -> Variant:
+	return past_kitchen(super())
+
+
+## the same way, but round the kitchen when that is in between: you may come from its other side
+func past_kitchen(to: Variant) -> Variant:
+	var t_ := _travel()
+	if to == null or t_ == null or not t_.train.there() or t_.train.rolled():
+		return to
+	return _round(KitchenComes.NEW, OUTSIDE, to)
+
+
+const OUTSIDE := Vector2(1.95, 0.92)                            # half of it, so that you can walk 30 cm outside of that
 
 
 func looks() -> Vector3:
@@ -76,18 +96,20 @@ func faces_it() -> bool:
 	return to.length() < 0.15 or absf(to.angle_to(-flat(f.cook.facing().z))) < 0.5
 
 
-var _away := {}                  # hand -> how far it still is from where it should be, metres
+var _away := {}                  # hand -> how far it still is from where it should be, metres,
+var _goes := {}                  # and whether there is something for it to hold
 
 
 func _hand(h: Hand) -> Transform3D:
 	var to := super(h)
 	_away[h.number] = h.shown.origin.distance_to(to.origin)
+	_goes[h.number] = h.mood != "rest"
 	return to
 
 
-## both hands have it (or hang where they should)
+## both hands have it, or one has it and the other one hangs where it should
 func has_it(close := 0.05) -> bool:
-	return _away.values().all(func(d: float) -> bool: return d < close)
+	return _goes.values().has(true) and _away.values().all(func(d: float) -> bool: return d < close)
 
 
 ## A long way takes a hand longer than a short one: never faster than one would really reach out. But not without end: a hand that is still being swung round

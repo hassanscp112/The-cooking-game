@@ -47,6 +47,13 @@ Then: `see.sh walk` must say "all good".
 ## Handing over
 Branch off the lead's branch `claude/project-thread-hor9jh`, commit your files, send the lead the commit and three pictures: from the street, from inside, from 40 m.
 
+## Nothing may be thinned out of shape
+
+Hassan, 2026-12-31, about jugs with five sides and baskets with holes: "what is this low effort models?" They were modelled round. The bake left out corners by one number for the whole room, up to 4.2 cm, on a jug of 10 cm.
+- `thin.fairly` (`tools/art/place/thin.py`) is the only way to thin what somebody can come close to: no thing may be off by more than 1.2 % of its own length, food never by more than 2 mm. `off` and `grain` now only say how rough big things and light may be. Never `thinner` with one number for a whole room.
+- A room may have about 60,000 triangles on the PC.
+- After every bake look at the finished `.glb` in the game from half a metre, at every shelf, table and wall: nothing with fewer than ten sides that should be round, nothing open, nothing hovering, nothing missing that still stops feet (`solid` in the json).
+
 ## Small files
 
 The finished game packs what Godot imports, so a building's size is decided in three places. Together with the harder packing in `project.godot` they made the village 21 MB smaller, and nobody can see it.

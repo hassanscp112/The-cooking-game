@@ -339,11 +339,11 @@ func _gone(at: Vector2, dir: Vector2) -> void:
 
 func rolls_in_() -> void:
 	var n := 0
-	while t.rolls.path == null and not t.rolls.none and n < 600:
+	while t.rolls.plan == null and not t.rolls.none and n < 600:
 		n += 1
 		await get_tree().process_frame
-	check("there is a way home", t.rolls.path != null, [n, t.rolls.path.long() if t.rolls.path else 0.0, t._pose.origin])
-	if t.rolls.path == null:
+	check("there is a way home", t.rolls.plan != null, [n, t.rolls.plan.long() if t.rolls.plan else 0.0, t._pose.origin])
+	if t.rolls.plan == null:
 		return
 	var secs_ := await hold(t.base() * Vector3(0, 0.8, 0), func() -> bool: return t.home(), 16.0)
 	check("the cart is home in one hold", secs_ > 0.0, [snappedf(secs_, 0.1), how(), t.rolls.l, t.rolls.on])
@@ -365,13 +365,13 @@ func back_all() -> void:
 	for at: Array in [[Vector2(6.5, 1.5), Vector2(-1.0, -0.2)], [Vector2(7.0, 6.0), Vector2(-0.6, -0.8)], [Vector2(-5.6, -5.6), Vector2(0.3, 0.9)], [Vector2(5.0, -0.2), Vector2(1, 0)]]:
 		await _gone(at[0], at[1])
 		var n := 0
-		while t.rolls.path == null and not t.rolls.none and n < 600:
+		while t.rolls.plan == null and not t.rolls.none and n < 600:
 			n += 1
 			await get_tree().process_frame
-		if t.rolls.path == null:
+		if t.rolls.plan == null:
 			check("there is a way home from %s" % at[0], false, t.coach.room(at[0]))
 			continue
-		var long := t.rolls.path.long()
+		var long := t.rolls.plan.long()
 		print("SITS ", c.sits.is_valid(), " seats ", t.seats, " free ", f.state, " moving ", Travel.moving, " gait ", t.gait, " held ", f.hand().held, f.other().held)
 		var secs_ := await hold(t.base() * Vector3(0, 0.8, 0), func() -> bool: return t.home(), 20.0)
 		check("home from %s" % at[0], secs_ > 0.0, [snappedf(secs_, 0.1), snappedf(long, 0.1), n, how()])
@@ -407,16 +407,16 @@ func ways_home() -> void:
 			[Vector2(-1.0, 3.0), Vector2(-1, 0)], [Vector2(3.0, 3.0), Vector2(-1, 0)], [Vector2(-9.5, 3.8), Vector2(1, 0)], [Vector2(-3.0, -5.0), Vector2(-1, 0)], [Vector2(-5.0, 12.6), Vector2(-1, 0)], [Vector2(-5.2, 10.5), Vector2(-0.4, -1)]]:
 		await _gone(at[0], at[1])
 		var n := 0
-		while t.rolls.path == null and not t.rolls.none and n < 900:
+		while t.rolls.plan == null and not t.rolls.none and n < 900:
 			n += 1
 			await get_tree().process_frame
 		var s_ := t.rolls._seeks
-		print("HOME from %s to %s: %s, %.1f m, %d frames, room %.2f, away %.1f" % [at[0], at[1], "yes" if t.rolls.path else "NO", s_.long() if s_ and s_.found else -1.0, n, t.coach.room(at[0]), (at[0] as Vector2).distance_to(Vector2(t.base().origin.x, t.base().origin.z))])
+		print("HOME from %s to %s: %s, %.1f m, %d frames, room %.2f, away %.1f" % [at[0], at[1], "yes" if t.rolls.plan else "NO", s_.long() if s_ and s_.found else -1.0, n, t.coach.room(at[0]), (at[0] as Vector2).distance_to(Vector2(t.base().origin.x, t.base().origin.z))])
 
 
 func film_back() -> void:
 	await _gone(Vector2(8.6, 3.0), Vector2(0.25, 0.97))
-	while t.rolls.path == null:
+	while t.rolls.plan == null:
 		await get_tree().process_frame
 	await see(t.base() * Vector3(0, 0.8, 0), 0.8)
 	roll(true)
@@ -444,7 +444,7 @@ func changes_mind() -> void:
 	await harness_()
 	await _gone(Vector2(7.0, 6.0), Vector2(-0.6, -0.8))
 	var n := 0
-	while t.rolls.path == null and n < 600:
+	while t.rolls.plan == null and n < 600:
 		n += 1
 		await get_tree().process_frame
 	var home := await hold(t.base() * Vector3(0, 0.8, 0), func() -> bool: return t.home(), 20.0)

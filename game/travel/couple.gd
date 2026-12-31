@@ -1,7 +1,7 @@
 class_name Couple
 extends Node3D
 ## What makes a pair of two horses: a short rope from the inner side of one collar to that of the other, and the end of the pole that hangs in its bow. So they carry it
-## between them and turn together. Until a cook takes it both ends of the rope hang on the second horse's ring. See input/jobs/a_travel_strap.gd and travel/train.gd
+## between them and turn together. Until a cook takes it both ends of the rope hang on the second horse's ring. See input/jobs/a_travel_pair.gd and travel/train.gd
 
 const LONG := 0.72
 const END := Vector3(3.062, 0.066, 0)            # there the rope goes round the pole, seen from the hinge of the shafts: at its very end, further back it would cross it
@@ -77,7 +77,7 @@ func low() -> float:
 
 
 func _process(dt: float) -> void:
-	visible = train.two() and train.traces[1].visible and train.traces[0].visible
+	visible = train.wears(1) and train.traces[1].visible
 	if not visible:
 		return
 	tied = move_toward(tied, float(train.strap), dt / 0.22)
@@ -103,7 +103,7 @@ func _process(dt: float) -> void:
 		_mid = free.lerp(before, smoothstep(0.05, 0.45, k)).lerp(under, smoothstep(0.80, 1.0, k))
 		var open := smoothstep(0.80, 1.0, k)
 		if k > 0.0:
-			var z := at.basis.z * WIDE * open
+			var z := at.basis.z * WIDE * open * -train.traces[1].outer()
 			var a := _mid - z + Vector3.UP * 0.008 * open
 			var b := _mid + z + Vector3.UP * 0.008 * open
 			var each := (LONG - a.distance_to(b)) * 0.5
