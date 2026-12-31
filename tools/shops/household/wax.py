@@ -695,7 +695,7 @@ def glow(p, t, l, marks=None, s=None):
     return l
 
 
-# ------------------------------------------------------------ to look at them: python household/look.py wax
+# ------------------------------------------------------------ to look at them: python household/look_in_game.py wax
 def show():
     """name -> (what puts it before the eye, how far away one looks from, how high over the table one looks at)"""
     def f(fn):

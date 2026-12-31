@@ -1,9 +1,8 @@
-"""Looks at things of the set alone, from as close as a player gets, in the game's own picture.
-python household/look.py FILE OUT_DIR [NAME ...] [--far .38] [--bare] [--fair .004]     FILE: wax, lights ... It needs a function show() -> {name: Bag}: each thing or group, standing round zero on y 0
-For each one: from the front, from the right behind and from above, by candlelight and some day. OUT_DIR/FILE.png is one sheet with all of them. --bare: no thinning. --fair: how far off a thing may be, as a share of its length"""
+"""Looks at things alone and from close by, without the game: the same tiles, the same light, seen by rays.   python -m household.look MODULE.SHOW OUT.jpg
+SHOW(b) puts things into a Bag and returns a list of views: (eye, to, opening in degrees). Or from Python: look.shoot(bag, views, 'OUT.jpg')"""
 import importlib
+import math
 import os
-import subprocess
 import sys
 
 import numpy as np
@@ -11,80 +10,68 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, '..'), os.path.join(HERE, '..', '..', 'art'), os.path.join(HERE, '..', '..', 'art', 'place')]
 import light
-from hand import UP, Bag, fine
-from sdfkit import Glb
-from tiles import NAMES
-
-GAME = os.path.join(HERE, '..', '..', '..', 'game')
+from hand import Bag, fine, unit
+from tiles import METRES, NAMES
 
 
-def main():
-    import functools
-
-    import make
-    from make import corners, thin
-    num = lambda w, d: float(sys.argv[sys.argv.index(w) + 1]) if w in sys.argv else d
-    if '--fair' in sys.argv:
-        make.fairly = functools.partial(make.fairly, fair=num('--fair', .012))
-    word = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith('--') and sys.argv[i - 1] not in ('--far', '--fair')]
-    far = num('--far', .38)
-    maker, out, names = importlib.import_module('household.' + word[0]), os.path.abspath(word[1]), word[2:]
-    os.makedirs(out, exist_ok=True)
-    glb, cams, fires = Glb(4096), [], []
-    for i, (name, b) in enumerate((n, q) for n, q in maker.show().items() if not names or n in names):
-        p = np.concatenate(b.p)
-        lo, hi = p.reshape(-1, 3).min(0), p.reshape(-1, 3).max(0)
-        table = Bag(1)
-        n = 0
-        for k in range(4):
-            table.plank((-.6, -.02 + .001 * (k % 2), -.33 + .22 * k), (.6, -.02, -.33 + .22 * k), .216, .04, UP, 'wood', 3, .005)
-        wall = Bag(2)
-        wall.quads([[(-.9, -.5, -.6), (.9, -.5, -.6), (.9, 1.0, -.6), (-.9, 1.0, -.6)]], [[(0, 1.5), (1.8, 1.5), (1.8, 0), (0, 0)]], 'plaster')
-        table.take(wall)
-        tp, tu, tt, tb, ts = table.all()
-        tp, tu, tb, tt, ts = fine(tp, tu, tb, tt, ts, .10)
-        p, u, t, bl, s = b.all()
-        n = len(p)
-        many = len(p)
-        p, u, bl, t, s = fine(p, u, bl, t, s, .12)
-        n = len(p)
-        P, U, T, B, S = (np.concatenate(x) for x in ((p, tp), (u, tu), (t, tt), (bl, tb), (s, ts)))
-        lamps = [light.Lamp((.55, .75, .7), .042, .04)] + [light.Lamp(a + UP * .03, .006, .012, soft=.02) for k, (a, _) in b.marks.items() if k.startswith('flame_')]
-        doors = [light.Door(np.array([-1.6, .9, 1.2]), np.array([.4, 0, .5]), UP * .6, np.array([.8, -.2, -.6]), 1.2)]
-        l = light.shine(P, U, T, B, S, lamps, doors, 64, 2)
-        if hasattr(maker, 'glow'):
-            maker.glow(P, T, l, b.marks)
-        v, uv, c, w, tri = corners(P[:n], U[:n], B[:n], T[:n], S[:n], l[:n])
-        left = len(tri)
-        if '--bare' not in sys.argv:
-            v, uv, c, w, tri = thin(v, uv, c, w, tri, .009)
-        print('%-14s %6d modelled, %6d in the room' % (name, many, len(tri)))
-        at = np.array([i * 4., 0, 0])
-        glb.add('T%d' % i, v + at, np.zeros_like(v) + [0, 1, 0], uv, tri, glb.material('room'), colours=c, uv2=w)
-        v, uv, c, w, tri = corners(P[n:], U[n:], B[n:], T[n:], S[n:], l[n:])
-        glb.add('W%d' % i, v + at, np.zeros_like(v) + [0, 1, 0], uv, tri, glb.material('room'), colours=c, uv2=w)
-        fires += ['%.4f,%.4f,%.4f' % tuple(a + at) for k, (a, _) in b.marks.items() if k.startswith('flame_')]
-        m = (lo + hi) / 2
-        big = max(hi - lo) / 2
-        for k, d in (('a', (.12, .35, 1.)), ('b', (.95, .30, .35)), ('c', (-.35, 1.2, .55))):
-            d = np.array(d) / np.linalg.norm(d)
-            e = m + d * (far + big * .55)
-            cams.append('%s_%s %.3f %.3f %.3f %.3f %.3f %.3f' % (name, k, *(e + at), *(m + at)))
-        _ = left
-    f = os.path.join(out, word[0] + '.glb')
-    glb.save(f)
-    env = dict(os.environ)
-    subprocess.run(['xvfb-run', '-a', '-s', '-screen 0 1280x720x24', 'godot', '--audio-driver', 'Dummy', '--resolution', '1280x720', 'res://shops/tests/set_look.tscn', '--', f, out, ';'.join(cams), ';'.join(fires)],
-                   cwd=GAME, env=env, timeout=280, stdout=open(os.path.join(out, 'log.txt'), 'w'), stderr=subprocess.STDOUT)
-    from PIL import Image, ImageDraw
-    who = [c.split()[0] for c in cams]
-    s = Image.new('RGB', (3 * 960, len(who) // 3 * 540))
-    for i, q in enumerate(who):
-        g = Image.open(os.path.join(out, q + '.png')).convert('RGB').resize((960, 540), Image.LANCZOS)
-        ImageDraw.Draw(g).text((6, 4), q, fill=(255, 255, 255))
-        s.paste(g, (i % 3 * 960, i // 3 * 540))
-    s.save(os.path.join(out, word[0] + '.png'))
+def shoot(b, views, out, size=(760, 760), columns=3, rays=32, longest=.12):
+    from embreex import rtcore_scene as rtcs
+    from embreex.mesh_construction import TriangleMesh
+    from PIL import Image
+    from household import lights
+    P, U, T, B, S = b.all()
+    p, u, bl, t, s = fine(P, U, B, T, S, longest)
+    l = light.shine(p, u, t, bl, s, getattr(b, 'lamps', []), getattr(b, 'doors', []), rays, 1)
+    l = lights.glow(b, p, t, l)
+    pile = np.asarray(Image.open(os.path.join(HERE, '..', '..', '..', 'game', 'shops', 'tiles.png')).convert('RGB'), float) / 255
+    pile = pile.reshape(-1, 256, 256, 3) ** 2.2
+    sc = rtcs.EmbreeScene()
+    TriangleMesh(sc, p.astype(np.float32))
+    face = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+    W, H = size
+    shots = []
+    for eye, to, wide in views:
+        eye, to = np.asarray(eye, float), np.asarray(to, float)
+        f = unit(to - eye)
+        r = unit(np.cross(f, [0, 1, 0]))
+        q = np.cross(r, f)
+        k = math.tan(math.radians(wide) / 2)
+        x, y = np.meshgrid((np.arange(W) + .5) / W * 2 - 1, 1 - (np.arange(H) + .5) / H * 2)
+        d = unit(f + (x[..., None] * r * k * W / H + y[..., None] * q * k)).reshape(-1, 3)
+        o = np.repeat(eye[None], len(d), 0)
+        col, left = np.full((len(d), 3), .03), np.arange(len(d))
+        for _ in range(4):                                       # backs are not drawn: go on behind them, as the game does
+            h = sc.run(o[left].astype(np.float32), d[left].astype(np.float32), output=1)
+            i = h['primID'].astype(np.int64)
+            ok = (i >= 0) & (i < len(p))
+            left, i, a, c = left[ok], i[ok], h['u'][ok], h['v'][ok]
+            front = np.sum(face[i] * d[left], 1) < 0
+            j, n = i[front], left[front]
+            w = np.stack([1 - a - c, a, c], 1)[front]
+            mix = lambda z: np.einsum('ij,ij...->i...', w, z[j])
+            uv, li, bb = mix(u) / METRES, mix(l), mix(bl)
+            tx = (np.floor(uv % 1 * 256)).astype(int) % 256
+            pick = lambda e: pile[t[j, e], tx[:, 1], tx[:, 0]]
+            c0 = pick(0)
+            bite = np.sqrt(c0 @ [.3, .59, .11]) - .38
+            for e in (0, 1):
+                c0 = np.where((bb[:, e] - bite * 1.6 * (bb[:, e] > .01) >= .5)[:, None], pick(e + 1), c0)
+            L = li[:, :1] * [15.5, 11., 6.6] + li[:, 1:2] * [3.2, 3.4, 3.6] + li[:, 2:] * [4.2, 1.75, .62] + [.15, .135, .12]
+            m = L.max(1) + .02
+            v = c0 * L * (2.6 * m ** -.25 / (1 + .62 * m))[:, None]       # as in game/shops/rest.gdshaderinc
+            col[n] = v / np.maximum(1, v.max(1) * 1.02)[:, None]
+            t_ = h['tfar'][ok][~front]
+            left = left[~front]
+            o[left] = o[left] + d[left] * (t_[:, None] + 1e-4)
+        shots.append((np.clip(col, 0, 1) ** (1 / 2.2) * 255).astype('uint8').reshape(H, W, 3))
+    rows = [np.concatenate(shots[i:i + columns] + [np.zeros_like(shots[0])] * (columns - len(shots[i:i + columns])), 1) for i in range(0, len(shots), columns)]
+    Image.fromarray(np.concatenate(rows, 0)).save(out, quality=92)
+    print('%d triangles as made' % len(P))
 
 
 if __name__ == '__main__':
-    main()
+    m, f = sys.argv[1].rsplit('.', 1)
+    b = Bag(1)
+    b.lamps, b.doors = [], []
+    v = getattr(importlib.import_module('household.' + m), f)(b)
+    shoot(b, v, sys.argv[2])

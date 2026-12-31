@@ -13,18 +13,21 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, '..', 'art'), os.path.join(HERE, '..', 'art', 'place')]
 import camp
 import foods
+import gloss
 import light
 import parts
-import room_butcher
 import rooms
+from household import lights, wax
 from hand import Bag, fine
 from sdfkit import Glb
-from thin import fairly, thinner, used  # noqa: F401
+from thin import fairly, lengths, thinner, used  # noqa: F401
 from tiles import METRES, NAMES
 
 OUT = os.path.join(HERE, '..', '..', 'game', 'shops')
 GLOW, COAL, HORN, WOOL, ROPE = (NAMES.index(q) for q in ('glow', 'coal', 'horn', 'wool', 'rope'))
 FOOD = [i for i, q in enumerate(NAMES) if q.startswith(('food', 'more'))]     # skins of foods
+FAIR, MOST = (.004, .006, .008, .012), 112000                      # how far off a thing may be, as a share of its length: as little as fits into so many triangles
+FAR = 14000                                                    # triangles of a full room for whoever still stands in the street
 squeeze = lambda x: np.sqrt(np.clip(x, 0, 4) / 4)
 
 
@@ -40,18 +43,48 @@ def corners(p, u, b, t, s, l):
     return P[first], U[first], c[first], np.stack([np.repeat(tiles, 3)[first].astype(float), e[first]], 1), one.reshape(n, 3)
 
 
-def thin(v, u, c, w, t, off, small=None, food=None):
+def thin(v, u, c, w, t, off, small=None, food=None, fair=FAIR[1]):
     """small: which triangles belong to something so fine that it would fall flat; there only what lies in one line is joined. food: which belong to food, that keeps its shape better than the rest"""
     a = np.concatenate([c, w[:, 1:]], 1)
     keep = t[:0] if small is None or not small.any() else np.asarray(thinner(v, u * .1, a * .1, t[small], .0015, crumbs=False)).reshape(-1, 3)
     if food is not None and food.any():
-        keep = np.concatenate([keep, fairly(v, u * .5, a * [.40, .28, .30, .30, .40], t[food & ~small], min(off, .009), most=.002)])
+        keep = np.concatenate([keep, fairly(v, u * .5, a * [.40, .28, .30, .30, .40], t[food & ~small], min(off, .009), min(fair, .008), most=.002)])
         small = small | food
-    t = fairly(v, u * .5, a * [.40, .28, .30, .30, .40], t if small is None else t[~small], off)
+    metal, on = gloss.keen(v, u * .5, a * [.40, .28, .30, .30, .40], w, t, off, small)
+    keep, small = np.concatenate([keep, metal]), on if small is None else small | on
+    t = fairly(v, u * .5, a * [.40, .28, .30, .30, .40], t if small is None else t[~small], off, fair)
     t = np.concatenate([np.asarray(t).reshape(-1, 3), keep])
     t = foods.real(v, t)
     t, v, u, c, w = used(t, v, u, c, w)
     return v, u, c, w, t
+
+
+def rougher(v, uv, c, w, tri, goal):
+    """the same things in the same places with at most `goal` triangles, for whoever sees them from the street or on a weak phone: each thing first by its own size, crumbs go, and at last all alike"""
+    a = np.concatenate([c, w[:, 1:]], 1) * [.40, .28, .30, .30, .40]
+    t = np.asarray(tri).reshape(-1, 3)
+    for fair, off, crumbs in ((.012, .015, .03), (.02, .02, .035), (.03, .03, .04), (.045, .04, .05), (.065, .055, .06), (.09, .08, .08), (.12, .11, .10)):
+        if len(t) <= goal:
+            return t, fair
+        t = t[lengths(v, t) > crumbs]
+        t = np.asarray(fairly(v, uv * .5, a, t, off, fair)).reshape(-1, 3)
+    for off in (.012, .017, .024, .034, .048):
+        if len(t) > goal:
+            fair = max(fair, off / .25)
+            t = np.asarray(thinner(v, uv * .3, a * .6, t, off, crumbs=True)).reshape(-1, 3)
+    return t, fair
+
+
+def add(glb, name, v, uv, c, w, tri, goal=22000, n=None):
+    """a room's shape, and once more as NAME_Weak for weak phones, with at most `goal` triangles: the same things in the same places, only rougher. The game asks Village.shape(model, NAME) for the one it needs"""
+    n = np.zeros_like(v) + [0, 1, 0] if n is None else n
+    glb.add(name, v, n, uv, tri, glb.material('room'), colours=c, uv2=w)
+    if len(tri) <= goal * 1.1:
+        return
+    t, fair = rougher(v, uv, c, w, tri, goal)
+    t, v, uv, c, w, n = used(t, v, uv, c, w, n)
+    glb.add(name + '_Weak', v, n, uv, t, glb.material('room'), colours=c, uv2=w)
+    print('%-8s %6d for a weak phone, things off by up to %.1f %% of their length' % (name, len(t), fair * 100))
 
 
 def from_afar(v, tri, b):
@@ -139,6 +172,8 @@ def make(name, quick, glb):
     k = t[:, 0] == GLOW
     day = k & (np.array([name == 'gear'] * len(k)) & (np.linalg.norm(p.max(1) - p.min(1), axis=1) > .3))
     l[t[:, 0] == HORN] = (.16, 0, 0)                              # a lantern's horn
+    l = lights.glow(b, p, t, l)                                 # and what burns behind it
+    l = wax.glow(p, t, l, b.marks)
     l[day] = (0, .8, 0)                                       # the day behind the cracks of the barn
     if 'embers' in b.marks:
         e = b.marks['embers'][0]
@@ -149,24 +184,28 @@ def make(name, quick, glb):
     k = seen(p, b)
     v, uv, c, w, tri = corners(p[k], u[k], bl[k], t[k], s[k], l[k])
     can = k.sum()
-    small = np.isin(t[k][:, 0], (WOOL, ROPE)) | np.isin(s[k], list(getattr(b, 'fine', ())))
+    small = np.isin(t[k][:, 0], (WOOL, ROPE)) | np.isin(s[k], list(set(getattr(b, 'fine', ())) | set(getattr(Bag, 'fine', ()))))
     food = np.isin(t[k][:, 0], FOOD)
-    if getattr(b, 'grain', None):
-        off, bits, at = by_reach(v, tri, b.grain), [], 0
+    all_, off = (v, uv, c, w, tri), by_reach(v, tri, b.grain) if getattr(b, 'grain', None) else np.full(len(tri), getattr(b, 'off', .009))
+    for fair in FAIR:
+        bits, at = [], 0
         for o in np.unique(off):
             q = off == o
-            bits.append(thin(v, uv, c, w, tri[q], o, small[q], food[q]))
+            bits.append(thin(*all_[:4], tri[q], o, small[q], food[q], fair))
         for q in bits:
             q[4][:] += at
             at += len(q[0])
-        v, uv, c, w, tri = (np.concatenate([q[i] for q in bits]) for i in range(5))
-    else:
-        v, uv, c, w, tri = thin(v, uv, c, w, tri, getattr(b, 'off', .009), small, food)
-    n = np.zeros_like(v) + [0, 1, 0]
+        v, uv, c, w = (np.concatenate([q[i] for q in bits]) for i in range(4))
+        left = np.concatenate([q[4] for q in bits])
+        if len(left) <= MOST:
+            break
+    tri = left
+    print('%-8s nothing is off by more than %.1f %% of its length' % (name, fair * 100))
+    v, uv, c, w, tri, n = gloss.bends(v, uv, c, w, tri)          # metal knows how it is bent, so it shines like something round
     if hasattr(b, 'hang'):                                     # what hangs on strings, and leaves on their way down: in the same piece, but every corner knows which string it hangs on
         v, uv, c, w, tri = hanging(b, p, (v, uv, c, w, tri))
-        n = np.zeros_like(v) + [0, 1, 0]
-    glb.add(name, v, n, uv, tri, glb.material('room'), colours=c, uv2=w)
+        n = np.concatenate([n, np.zeros_like(v[len(n):]) + [0, 1, 0]])
+    add(glb, name, v, uv, c, w, tri, n=n)
     near = [(v, uv, c, w, tri)]
     if swung:
         P, U, T, B, S = swung
@@ -175,6 +214,7 @@ def make(name, quick, glb):
         V, UV, C, W, TR = thin(*corners(P[q], U[q], B[q], T[q], S[q], L[q]), .006, np.ones(int(q.sum()), bool))
         glb.add('Swung', V, np.zeros_like(V) + [0, 1, 0], UV, TR, glb.material('room'), colours=C, uv2=W)
         print('         %6d left of what swings' % len(TR))
+    loose(b, glb, p, b.lamps, b.doors, 24 if quick else 64)
     if b.water is not None:                                    # it moves, so it is a piece of its own
         P, U, T, B, S = b.water.all()
         L = light.shine(P, U, T, B, S, b.lamps, b.doors, 24, 1, more=p)
@@ -188,23 +228,36 @@ def make(name, quick, glb):
         P, U, T, B, S = piece.all()
         P, U, B, T, S = fine(P, U, B, T, S, .16)
         L = light.shine(P @ m[:3, :3].T + m[:3, 3], U, T, B, S, b.lamps, b.doors, 64, 2, more=p)
-        V, UV, C, W, TR = thin(*corners(P, U, B, T, S, L), .002)
-        glb.add(called, V, np.zeros_like(V) + [0, 1, 0], UV, TR, glb.material('room'), colours=C, uv2=W)
+        V, UV, C, W, TR, N = gloss.bends(*thin(*corners(P, U, B, T, S, L), .002))
+        glb.add(called, V, N, UV, TR, glb.material('room'), colours=C, uv2=W)
         if called.startswith(('Swing', 'Bellows', 'Pedal')):
             near.append((V @ m[:3, :3].T + m[:3, 3], UV, C, W, TR))
-    if getattr(b, 'far', None):                                # from the street the room is a plainer one, everything in one piece, see FAR in shops.gd
+    if getattr(b, 'far', None) or len(tri) > 40000:                # from the street the room is a plainer one, everything in one piece, see FAR in shops.gd
         at = np.cumsum([0] + [len(q[0]) for q in near])
         V, UV, C, W = (np.concatenate([q[i] for q in near]) for i in range(4))
         TR = np.concatenate([q[4] + o for q, o in zip(near, at)])
         TR = TR[from_afar(V, TR, b)]
-        big = by_size(V, TR)
-        V, UV, C, W, TR = thin(V, UV, C, W, TR[big > .16], b.far)
+        TR = rougher(V, UV, C, W, TR[by_size(V, TR) > .16], FAR)[0]
+        TR, V, UV, C, W = used(TR, V, UV, C, W)
         glb.add('Far', V, np.zeros_like(V) + [0, 1, 0], UV, TR, glb.material('room'), colours=C, uv2=W)
         print('%-8s %6d of them from the street' % (name, len(TR)))
     print('%-8s %6d made, %6d for the light, %6d ever seen, %6d left, %6d corners, %.0f s' % (name, raw, full, can, len(tri), len(v), time.time() - t0), flush=True)
     return dict(marks={k: [[round(float(x), 4) for x in a], round(d, 2)] for k, (a, d) in b.marks.items()}, solid=within_reach(b), hooks=getattr(b, 'hooks', []), show=b.show, tops=b.tops,
                 lamps=[dict(at=[float(x) for x in q.at], power=float(q.power), kind=q.kind) for q in b.lamps],
                 inside=[2 * b.w, 2 * b.d], high=b.h['high'], ridge=b.h['ridge'], **getattr(b, 'extra', {}), **(dict(hang=[[round(float(x), 3) for x in q[:4]] + [k] for q, k in zip(b.hang.from_, b.hang.called)]) if hasattr(b, 'hang') else {}))
+
+
+def loose(b, glb, room, lamps, doors, rays, called='Loose'):
+    """stalks of hay and straw: a piece of its own without ink, game/shops/loose.gd hangs it into the room"""
+    if b.loose is None or not b.loose.size():
+        return
+    P, U, T, B, S = b.loose.all()
+    L = light.shine(P, U, T, B * 0, S, lamps, doors, rays, 1, more=room)
+    M = light.shine(P[:, ::-1], U, T, B * 0, S, lamps, doors, rays, 1, more=room)[:, ::-1]      # a stalk is lit from behind too
+    L = np.maximum(L, M) * .75 + (L + M) * .125
+    V, UV, C, W, TR = corners(P, U, B, T, S, L)
+    glb.add(called, V, np.zeros_like(V) + [0, 1, 0], UV, TR, glb.material('room'), colours=C, uv2=W)
+    print('         %6d loose stalks\' triangles' % len(TR))
 
 
 ONE = 64 ** 3                                                  # number k (from 1 on) of what hangs: k * ONE on top of the three tiles
@@ -288,10 +341,6 @@ if __name__ == '__main__':
         g.save(os.path.join(OUT, n + '.glb'))
         json.dump(j, open(os.path.join(OUT, n + '.json'), 'w'), separators=(',', ':'))
     g = Glb(2048)
-    for k in (0, 1):
-        q = Bag(3 + k)
-        room_butcher.boat(q, (0, 0, 0), (.21, .18)[k], 0, k == 0)
-        part('Boat_%d' % k, q, g)
     for k in camp.MINI:
         part('Mini_' + k, camp.mini(k), g)
     g.save(os.path.join(OUT, 'parts.glb'))

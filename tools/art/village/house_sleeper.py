@@ -79,16 +79,16 @@ def at_wall(side):
 
 
 def eye(p, side, s, y, w, h):
-    """a window deep in the wall: one pane of horn, no bar in it, a hewn frame, a sill of stone. Its lid hangs on the lintel and belongs to the game"""
+    """a window deep in the wall: old green glass in lead, a hewn frame, a sill of stone. Its lid hangs on the lintel and belongs to the game"""
     f, out = at_wall(side)
     along = unit(f(1, 0, 0) - f(0, 0, 0))
     m = f(s, y, -DEEP)
     p.lamps.append((f(s, y, .45), .45))
-    quad(p['glow:room'], [f(s - w / 2, y - h / 2, -DEEP), f(s + w / 2, y - h / 2, -DEEP), f(s + w / 2, y + h / 2, -DEEP), f(s - w / 2, y + h / 2, -DEEP)], [[0, 0], [.2, 0], [.2, .2], [0, .2]], ONE, out)
+    craft.glass(p, m, along, w, h, 'brick', .5, 1., s * 3 + y, wood='wood')      # one looks into the room, and from bed at the garden
     dye = ('mauve', 'sage', 'ochre', 'blue')[[tuple(q) for q in WINDOWS].index((side, s, y, w, h))]      # the curtains one also sees from inside: a window with nothing in it is a black hole
     for a, b in ((-w / 2, -w / 2 + .40), (w / 2 - .34, w / 2)):
         t = np.linspace(a, b, 7)
-        P = np.array([[f(s + e, y + v * h / 2, -DEEP + .035 + .020 * np.cos(i * 2.9)) for i, e in enumerate(t)] for v in (-1, 1)])
+        P = np.array([[f(s + e, y + v * h / 2, -DEEP - .060 + .020 * np.cos(i * 2.9)) for i, e in enumerate(t)] for v in (-1, 1)])
         sheet(p['cloth:' + dye], P, out, 1.)
     for k in (-1, 1):
         beam_box(p['beam'], f(s + k * (w / 2 + .03), y, -DEEP / 2 + .02), [0, 1, 0], along, out, [h + .04, .13, DEEP + .08], shade(.9))

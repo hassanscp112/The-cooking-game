@@ -21,8 +21,10 @@ uniform vec2 swings[64];                   // how far its lower end is out of pl
 varying vec3 at;
 varying flat vec3 wears;
 varying vec3 light;
+varying vec3 bend;                         // the true bend of metal; straight up: not known (tools/shops/gloss.py)
 const float COPPER = 17.0;                 // their places in TILES in tools/shops/tiles.py
 const float IRON = 18.0;
+const float TIN = 2.0;
 
 // What a beaten pot shows of the room round it: dark below, a warm band where the lanterns hang, broken up as they are. It wanders when one walks by
 vec3 shine(vec3 n, vec3 v, float dent, float iron) {
@@ -57,6 +59,7 @@ void vertex() {
 		}
 	}
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	bend = NORMAL.y > 0.9998 ? vec3(0.0) : normalize(mat3(MODEL_MATRIX) * NORMAL);
 	wears = vec3(mod(w, 64.0), mod(floor(w / 64.0), 64.0), floor(w / 4096.0));
 	vec2 l = COLOR.rg * COLOR.rg * 4.0;
 	vec3 day = day_in(sky_up, sky_down, sun_light);
@@ -73,14 +76,20 @@ void fragment() {
 	vec3 col = mix(a, b, step(0.5, COLOR.b - bite * ragged * step(0.01, COLOR.b)));
 	col = mix(col, c, step(0.5, COLOR.a - bite * ragged * step(0.01, COLOR.a)));
 	vec3 fine = light;
-	if (gleam > 0.0 && (wears.x == COPPER || wears.x == IRON)) {
-		float iron = float(wears.x == IRON);
+	bool known = dot(bend, bend) > 0.5;
+	if (gleam > 0.0 && (wears.x == COPPER || wears.x == IRON || known)) {
+		float iron = float(wears.x != COPPER);
+		float tin = float(wears.x == TIN);         // tin inside of copper, ground edges: the pale stone, without its grain
+		col = mix(col, vec3(0.27, 0.265, 0.255), 0.72 * tin);
 		vec3 n = normalize(cross(dFdy(at), dFdx(at)));
 		vec3 v = normalize(CAMERA_POSITION_WORLD - at);
 		n *= sign(dot(n, v));
+		if (known) {
+			n = normalize(bend);
+		}
 		float edge = 1.0 - max(dot(n, v), 0.0);
 		vec3 s = shine(n, v, (dot(a, GREY) - 0.25) * 0.9, iron);
-		col = col * mix(0.74, 0.92, iron) + s * gleam * mix(0.55, 0.16, iron) * (0.55 + 0.45 * edge);
+		col = col * mix(0.74, 0.92, iron) + s * gleam * mix(0.55, 0.16 + 0.16 * tin, iron) * (0.55 + 0.45 * edge);
 	}
 	if (plain > 0.5) {
 		col = vec3(0.30 + 0.25 * sqrt(dot(textureLod(tiles, vec3(UV, wears.x), 8.0).rgb, GREY)));

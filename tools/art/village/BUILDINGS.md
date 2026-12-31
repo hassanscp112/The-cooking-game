@@ -54,7 +54,8 @@ The things were modelled round, but the bake left out corners by one number for 
 **Detail.** Two shapes of every room, one for the PC and one for weak phones:
 - PC: whatever the room needs to hold from half a metre, up to 120,000 triangles and 4 MB for the `.glb`. What is round has 14 sides or more where a hand would be, 20 where one looks from close by (jug, bowl, lantern, wheel). Edges of boards and stones are broken, not sharp. Lids have knobs and sit, handles are tubes and grow out of the thing, cloth has folds and a hem.
 - Phone (`Village.weak`): the same things in the same places with at most 22,000 triangles. `make.py` makes it by itself from yours and calls it NAME_Weak (`thin.fairly` with a bigger share). You don't model it, you only look at it with PHONE=1.
-- `thin.fairly` is the only way to thin what one can come close to: no thing is off by more than 1.2 % of its own length, food never by more than 2 mm. Never one number for a whole room.
+- `thin.fairly` is the only way to thin what one can come close to: no thing is off by more than 1.2 % of its own length and 3.5 % of its own thickness (2.5 mm at most), food and metal never by more than 2 mm. Never one number for a whole room. `make.py` starts with a third of that and only gets rougher until the room fits.
+- A room with a bake of its own: `make.add(glb, NAME, v, uv, c, w, tri, n=normals)` in place of `glb.add` writes NAME and NAME_Weak, `make.rougher(..., goal)` makes the one for the street. In the game `Village.shape(model, "Room")` gives the right one of the two.
 
 **No filler.** Every thing in the room is there because somebody lives or works there, and one can say what it is from half a metre. Six well made things in a group say more than thirty blobs. Never the same shape twice side by side: the makers below take a `seed`.
 
@@ -71,6 +72,13 @@ The things were modelled round, but the bake left out corners by one number for 
 | `meat.py` | butcher | meat, sausages of beef and lamb, hides, butcher's blocks and hooks |
 | `field.py` | hay barn | rakes, forks, scythes, ropes, harness, wheels, hay and straw on a floor |
 | `craft.glass` | village lead | all windows: glass in lead, looked through from both sides. No room makes a pane of its own |
+
+**Windows.** `glass(p, middle, along, w, h, kind, sash=..., wood=...)` in your `house_NAME.py` (or `window(..., panes=KIND)`), kinds round, brick, scale, tall, comb, plain. The game paints the glass from both sides. So the wall stays open there, outside AND inside: no horn, no `glow` tile, no board in the hole, and what stands behind it in your room is seen from the street: a curtain (`home.curtain`), a jug on the sill, a lantern. Bars never make a cross. An attic without a room: `behind=True`. Seen from afar the village puts a small lit room behind it by itself.
+
+**Using it** (all of it is on this branch since 2026-12-31, 17:10 UTC). `from household import lights, crocks, metal, furniture, cloth, home, wax, meat, field`; the head of each file says how its things are placed, `SHOW` or `ALL` at its end has one call of each. What is round or thin tells the bake by itself (`Bag.round(groups)`), so a room never sets `b.fine = []` or `b.off`. Lamps: `lights.glow` and candles: `wax.glow` after `light.shine` (`make.py` does both). Loose straw: `Bag.fluff()`, drawn without ink by `game/shops/loose.gd`. Cloth over something: `falling.py`, cloth that hangs: `drape.py`.
+Pictures of single things: `gallery.py MODULE OUT_DIR` (metal, crocks: SHOW as a list), `household/see.py furniture NAME`, `household/near.py OUT_DIR cloth NAME`, `household/look_in_game.py` (wax), `household/look.py lights.SHOW OUT.jpg`.
+**Photo tiles.** One pile for all rooms, 58 pages (64 is the most): tiles.py says which. New since then: red, ochre, sage, brown (wool), pot, pour, buff, slip, honeyed (clay and glaze), weave, plait (willow), honey, comb, wax, lentils, peas, peppercorn, turmeric. Only the lead adds pages: ask.
+
 First make your part of the set, at its best, look at it alone from 40 cm, send the lead the commit (at most an hour): it goes to everybody. Meanwhile build your room; what comes from others goes in last.
 
 **Before you hand over**, eight pictures from half a metre at eye height, one for each wall, table and shelf, and look at each in full size: nothing with corners that should be round, nothing open or hovering, no daylight through roof or wall, nothing missing that still stops feet (`solid` in the json), no texture stretched. If you would not want to show one of them to Hassan, it isn't ready.

@@ -44,8 +44,8 @@ func _ready() -> void:
 		m.shader = preload("res://village/life/beast.gdshader")
 		m.set_shader_parameter("tiles", load("res://assets/village/tiles.png"))
 	_down.set_shader_parameter("swims", true)
-	_herd(_sheep, "Sheep", (life.get_node("Sheep") as MeshInstance3D).mesh, _wool, WOOL, SEEN)
-	_herd(_ducks, "Ducks", (life.get_node("Duck") as MeshInstance3D).mesh, _down, FEATHERS, 45.0)
+	_herd(_sheep, "Sheep", Village.shape(life, "Sheep"), _wool, WOOL, SEEN)
+	_herd(_ducks, "Ducks", Village.shape(life, "Duck"), _down, FEATHERS, 45.0)
 	life.free()
 	_shade()
 	for i in WOOL.size():
