@@ -40,7 +40,7 @@ func part() -> float:
 
 func why_not() -> String:
 	var r := _home()
-	return "" if r == null or r.on or r.path or on else "There is no way in from here"
+	return "There is no way in from here" if r and r.none and not (r.on or r.path or on or _rolled or r.t.home()) else ""
 
 
 func means(hit: Dictionary) -> bool:
