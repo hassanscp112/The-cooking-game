@@ -2,6 +2,7 @@ class_name Stall
 extends Node3D
 ## One shop: its shelves, the balance on its counter, and who is told about it. Made by Market.open_stall() from the empty nodes in `root`:
 ##   ware_<id>   how the top one of these lies, on the shelf        price_<id>  where its small slate goes
+##   also_<id>_1, _2 ..    more of the same, painted: a row of jars, a second heap. A press there takes the one at ware_<id>, so at most a step away from it
 ##   tag_<id>    the same for a station: there hangs its wooden tag  rope_<id>   where the station itself hangs, its middle
 ##   ware_cut, price_cut    only at the butcher's: the best place, for today's cut
 ##   plank       what turns, round its own z                         tray, bowl  on the plank: goods on one side, coins on the other
@@ -123,8 +124,8 @@ func _ready() -> void:
 			spots.append(Vector2(wares[id].origin.x, wares[id].origin.z))
 		elif str(n.name) in ["door", "keeper", "tray"]:
 			spots.append(Vector2(n.global_position.x, n.global_position.z))
-	for id: String in Worth.WARES:
-		if Worth.WARES[id].shop == shop and not wares.has(id):
+	for id: String in Worth.for_sale(shop):
+		if not wares.has(id):
 			push_warning("the %s has no place for %s" % [shop, id])
 	for p in spots:
 		centre += p / spots.size()
@@ -350,6 +351,8 @@ func _aims(id: String) -> Array:
 			var n := root.find_child(w[0] + called, true, false) as Node3D
 			if n:
 				all.append([n.global_position, w[1]])
+		for n: Node3D in root.find_children("also_%s_*" % called, "Node3D", true, false):
+			all.append([n.global_position, 0.20])
 		_aim[id] = all
 	return _aim[id]
 
