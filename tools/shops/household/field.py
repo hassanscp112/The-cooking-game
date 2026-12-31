@@ -456,7 +456,7 @@ def horn(b, at, seed=0, face=(0, 0, 1)):
 
 
 def ladder(b, foot, top, seed=0, wide=.42, rungs=9, face=(0, 0, 1)):
-    """two halves of one split pole, their round sides outwards, and rungs through them, thick in the middle and worn there"""
+    """two halves of one split pole, their round sides outwards, and rungs let into them, thick in the middle and worn there. None sticks out on the far side: one pole with a rung across it would read as a cross"""
     long = np.linalg.norm(np.asarray(top, float) - foot)
     q = Bag(seed + 101)
     for sg in (-1, 1):
@@ -466,13 +466,11 @@ def ladder(b, foot, top, seed=0, wide=.42, rungs=9, face=(0, 0, 1)):
         q.tube(p, np.linspace(.034, .027, len(p)), 12, GREY, wob=.02, flat=.86, up=(1, 0, 0))
     for k in range(rungs):
         y = long * (k + .65) / (rungs + .15)
-        w = wide / 2 + .018 - .035 * y / long + .042
+        w = wide / 2 + .018 - .035 * y / long + .004
         r = Bag(seed + k)
         stick(r, [v3(-w, y, 0), v3(-w * .55, y - .002, 0), v3(0, y - .004 - .003 * r.r.random(), 0), v3(w * .55, y - .002, 0), v3(w, y, 0)], [.0110, .0150, .0165, .0150, .0110], 11, GREY, 3, .03)
         r.soil(lambda p, f, t: (.85 * np.exp(-(p[:, 0] / (wide * .30)) ** 4) * step(-.2, .5, f[:, 1]), None), OILED)
         q.take(r)
-        for sg in (-1, 1):                                      # a small wedge keeps each from turning
-            wedge(q, v3(sg * (w - .002), y, 0), (0, 0, 1), (.020, .004, .006))
     m = along(foot, top, face)
     keep(b, q)
     b.take(q, m)

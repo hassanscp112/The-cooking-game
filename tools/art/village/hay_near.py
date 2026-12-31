@@ -60,7 +60,7 @@ def cart(b):
         for i, z in enumerate(np.linspace(-1.80, 1.58, 13)):
             a, e = lo(z + .01 * g.normal()), hi(z + .015 * g.normal())
             d = unit(e - a)
-            field.stick(c, [a - d * .02, (a + e) / 2 + v3(0, 0, .006 * g.normal()), e + d * .075], [.018, .021, .013], 11, 'grey', 4, .04)
+            field.stick(c, [a - d * .02, (a + e) / 2 + v3(0, 0, .006 * g.normal()), e], [.018, .021, .017], 11, 'grey', 4, .04)      # up into the rail and not through it
         for z in (-1.3, 1.1):                                      # stakes hold them from below
             B(c, [(sg * .50, y0 - .135, z), (sg * .74, y0 - .125, z), (sg * .86, y0 + .10, z + .01), (sg * .985, y0 + .56, z + .01)], .06, .045, up=(0, 0, 1), tile='wood', edge=.007)
     for sg, z in ((-1, -2.02), (1, 1.80)):                         # a high ladder at each end
@@ -71,9 +71,7 @@ def cart(b):
         for q in (.62, .80):
             i = int(q * (len(p) - 1))
             c.lathe([(.040, -.017), (.046, -.014), (.046, .014), (.040, .017)], 18, p[i], 'iron', .02, axis=unit(p[i + 1] - p[i]))
-    field.stick(c, [(-.46, .515, 1.98), (0, .52, 1.99), (.46, .515, 1.98)], [.024, .030, .024], 12, 'grey', 4, .03)
-    for sg in (-1, 1):                                             # and pins through its ends
-        field.wedge(c, (sg * .44, .52, 1.98), (0, 1, 0), (.10, .018, .012))
+    field.stick(c, [(-.40, .515, 1.98), (0, .52, 1.99), (.40, .515, 1.98)], [.024, .030, .024], 12, 'grey', 4, .03)
     for sg, z, dz, turn in ((1, -1.35, .60, 1), (-1, -1.35, -.60, -1), (1, -1.35, -.60, -1), (-1, -1.35, .60, 1)):      # wooden chocks under the big wheels, or it rolls down to the lane
         chock(c, (sg * .86, .0, z + dz * .60), turn, 5 + sg)
     for line in hay.load_ropes():                                  # ropes over the load, tied to the rails
@@ -149,22 +147,17 @@ def nests(b):
 def roost(b):
     """a broad ladder leans on the last posts: whoever comes first in the evening gets the highest bar"""
     for z in (.68, 2.32):
-        furniture.beam(b, [(4.52, .0, z), (5.20, .905, z + .01), (5.88, 1.83, z)], .075, .085, up=(0, 0, 1), tile='grey', edge=.010)
+        furniture.beam(b, [(4.43, .0, z), (5.20, .978, z + .01), (5.89, 1.862, z)], .075, .085, up=(0, 0, 1), tile='grey', edge=.010)
     for z in (.60, 2.40):                                          # on two stakes rammed into the ground
         field.stick(b, [(5.99, -.10, z), (5.965, .9, z + .012), (5.955, 1.98, z)], [.046, .043, .036], 14, 'bark', 14, .05)
         o, k = v3(5.93, 1.80, z + (.04 if z < 1 else -.04)), np.linspace(0, 3 * TAU, 36)
         field.rope(b, np.stack([o[0] + np.cos(k) * .088, o[1] + (k / TAU - 1.5) * .02 + .02 * np.cos(k), o[2] + np.sin(k) * .095], 1), .0075, 21, 1, (False, True))
     for i, (x, y, z) in enumerate(hay.PERCH):
-        p = [(x, y - .012, z - .93), (x + .004, y - .022, z - .4), (x, y - .030, z), (x - .004, y - .020, z + .45), (x, y - .012, z + .93)]
+        p = [(x, y - .024, z - .784), (x + .004, y - .022, z - .4), (x, y - .030, z), (x - .004, y - .020, z + .45), (x, y - .024, z + .784)]      # each ends in the upright, or upright and bar would read as a cross
         q = Bag(400 + i)
-        field.stick(q, p, [.026, .029, .030, .028, .025], 14, 'bark', 4, .05)
+        field.stick(q, p, [.021, .029, .030, .028, .021], 14, 'bark', 4, .05)
         q.soil(lambda v, f, k: (.95 * step(.1, .7, f[:, 1]) * (np.abs(v[:, 2] - z) < .72), None), 'warm')      # claws have worn the bark off
         b.take(q)
-        for sz in (.68, 2.32):                                      # tied on
-            a = np.linspace(0, 3 * TAU, 36)
-            o = v3(x + .012, y - .026, sz)
-            u, w = unit(v3(1.34, 1.80, 0)), unit(v3(-1.80, 1.34, 0))
-            field.rope(b, np.stack([o + u * (math.cos(t) * .046) + w * (math.sin(t) * .062 - .02) + v3(0, 0, (t / TAU - 1.5) * .021) for t in a]), .0075, i, 1, (False, True))
 
 
 def water(b, m):
@@ -191,7 +184,10 @@ def tools(b):
     # the scythe on the last post, its horn with the whetstone beside it
     q = v3(X[3], 0, Z)
     a = q + v3(.0, 1.98, .150)
-    field.peg(b, a, (0, 0, 1), .15, .015, 5)
+    k = a + UP * .24                                                # by a loop of cord, well over its upper grip; the peg ends before the wood
+    field.peg(b, k, (0, 0, 1), .062, .015, 5)
+    t = np.linspace(0, TAU, 22)
+    field.rope(b, np.stack([k[0] + .010 + np.cos(t) * .024, k[1] + .016 + 0 * t, k[2] + .062 + np.sin(t) * .036], 1), .005, 5, 1, (False, False))
     field.scythe(b, a + v3(.02, .40, .070), a + v3(-.02, -1.16, .085), 7, face=(0, 0, 1))
     m = q + v3(-.155, 1.30, .02)
     field.peg(b, m, (-1, 0, 0), .10, .012, 6)
