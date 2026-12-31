@@ -136,15 +136,15 @@ def outside(h):
     post(p['beam'], up3(0, -.4, d), up3(0, float(under(-.05, d)) + .1, d), .13, 3, 6)      # and one where the one ends and the other begins
     # windows. Left they are all one size and stand open at one angle
     for k, (m, a, lo, hi) in enumerate(FRONT[:2]):
-        window(p, m, (lo + hi) / 2, 2 * a, hi - lo, d - .15, shut=(BLUE, 2.95, 2.95), box=[(plants.DAISY, .36, .30)] * 3, seed=4 + k)
+        window(p, m, (lo + hi) / 2, 2 * a, hi - lo, d - .15, shut=(BLUE, 2.95, 2.95), box=[(plants.DAISY, .36, .30)] * 3, seed=4 + k, panes='round')
     m, a, lo, hi = LEFT
-    side_window(p, -w, (lo + hi) / 2, m, 2 * a, hi - lo, 7, (BLUE, 2.95, 2.95), [(plants.DAISY, .36, .30)] * 3)
+    side_window(p, -w, (lo + hi) / 2, m, 2 * a, hi - lo, 7, (BLUE, 2.95, 2.95), [(plants.DAISY, .36, .30)] * 3, panes='round')
     m, a, lo, hi = FRONT[2]
-    window(p, m, (lo + hi) / 2, 2 * a, hi - lo, d - .15, shut=('wood', 2.2, None), box=[(plants.WEED, .7, .55), (plants.POPPY, .5, .5)], seed=9)
+    window(p, m, (lo + hi) / 2, 2 * a, hi - lo, d - .15, shut=('wood', 2.2, None), box=[(plants.WEED, .7, .55), (plants.POPPY, .5, .5)], seed=9, panes='tall')
     m, a, lo, hi = FRONT[3]
-    window(p, m, (lo + hi) / 2, 2 * a, hi - lo, d - .15, shut=('green', None, 1.7), seed=10)
+    window(p, m, (lo + hi) / 2, 2 * a, hi - lo, d - .15, shut=('green', None, 1.7), seed=10, panes='tall')
     m, a, lo, hi = RIGHT
-    side_window(p, w, (lo + hi) / 2, m, 2 * a, hi - lo, 8, ('wood', 2.4, 1.2))
+    side_window(p, w, (lo + hi) / 2, m, 2 * a, hi - lo, 8, ('wood', 2.4, 1.2), panes='tall')
     chimneys(p, under)
     left_side(p, h, neat, under), right_side(p, h, wild, under)
     return p

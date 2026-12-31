@@ -142,13 +142,13 @@ def rug(b, at, w=1.9, d=1.2, colours=('wool', 'indigo', 'linen', 'indigo', 'wool
         q = P(np.array([e * w / 2]), np.array([.0095]))[:, 0]
         s.grid(np.stack([q * [1, 0, 1], q]), np.stack(np.meshgrid(zz * d / 2, [0, .01]), -1), c[0], 0, flip=e > 0)
         if fringe:
-            n = int(d / .038)
+            n = int(d / .046)
             for k in range(n):
                 z = -d / 2 + .018 + (d - .036) * k / (n - 1)
                 o = r.uniform(-.010, .010)
                 s.lathe([(.002, 0), (.0062, .004), (.0062, .011), (.003, .016)], 6, (e * (w / 2 - .002), .0065, z), 'linen' if fringe is True else fringe, .1, axis=(e, 0, 0))
                 for j in (-1, 0, 1):
-                    s.tube([(e * (w / 2 + .012), .006, z), (e * (w / 2 + .035), .005, z + .005 * j + o * .5), (e * (w / 2 + r.uniform(.060, .076)), .003, z + .009 * j + o)], [.0028, .0026, .0016], 4, 'linen' if fringe is True else fringe, caps=False)
+                    s.tube([(e * (w / 2 + .012), .006, z), (e * (w / 2 + .035), .005, z + .005 * j + o * .5), (e * (w / 2 + r.uniform(.060, .076)), .003, z + .009 * j + o)], [.0030, .0028, .0018], 3, 'linen' if fringe is True else fringe, caps=False)
     _put(b, s, at, turn)
 
 

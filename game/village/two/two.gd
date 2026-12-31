@@ -24,6 +24,7 @@ var _turn := 0.0
 var _turns := 0.0
 var _creaked := 0.0
 var _look := 0.0
+var _mine := 0                                               # on whose side the eye is: -1 the left home, 1 the right one
 var _long := 2.6                                             # the ropes, metres
 
 
@@ -40,13 +41,14 @@ func lit(night: Night) -> void:
 	night.lit(paint)
 
 
-static func _mesh(part: String) -> Mesh:
+## `plain`: its shape for weak phones, and for the home one only looks into
+static func _mesh(part: String, plain := false) -> Mesh:
 	if _kept.is_empty():
 		var n: Node = (load(DIR + "glb") as PackedScene).instantiate()
 		for c in n.find_children("*", "MeshInstance3D", true, false):
 			_kept[String(c.name)] = c.mesh
 		n.free()
-	return _kept[part]
+	return _kept[part + "_Weak"] if plain and _kept.has(part + "_Weak") else _kept[part]
 
 
 static func forget() -> void:
@@ -57,6 +59,7 @@ func _build() -> void:
 	room = (load(DIR + "json") as JSON).data
 	paint.shader = preload("res://village/two/room.gdshader")
 	paint.set_shader_parameter("tiles", preload("res://shops/tiles.png"))
+	paint.set_shader_parameter("gleam", 1.0)
 	for k: String in room.marks:
 		marks[k] = Transform3D(Basis(Vector3.UP, deg_to_rad(room.marks[k][1])), _v(room.marks[k][0]))
 	_skin(self, "Left")
@@ -83,7 +86,7 @@ func _build() -> void:
 func _skin(to: Node3D, part: String) -> void:
 	var m := MeshInstance3D.new()
 	m.name = "Skin_" + part
-	m.mesh = _mesh(part)
+	m.mesh = _mesh(part, Village.weak)
 	m.material_override = paint
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.layers = 2
@@ -204,6 +207,7 @@ func _process(dt: float) -> void:
 	var eye := get_viewport().get_camera_3d()
 	if eye == null:
 		return
+	_whose(to_local(eye.global_position))
 	var fire: Vector3 = global_transform * (marks.fire_l if to_local(eye.global_position).x < 0.0 else marks.fire_r).origin
 	if eye.global_position.distance_to(fire) < 11.0:
 		Sfx.hold("two_fire", "oven_fire", fire, 0.5, 1.2)
@@ -218,6 +222,26 @@ func _is_near() -> void:
 	var v := get_parent() as Village
 	if v and v._plugs.has("two"):
 		v._plugs.two.visible = not visible
+
+
+## Whoever is in one home sees nothing of the other: the wall between them is closed. From outside the nearer one is there in full, and the other one too as
+## soon as one can look in through its door from less than 8 m away; from further off or from the side its plainer shape does
+func _whose(eye: Vector3) -> void:
+	if absf(eye.x) > 0.3 or _mine == 0:
+		_mine = -1 if eye.x < 0.0 else 1
+	var inside: bool = absf(eye.x) < room.inside[0] * 0.5 + 0.1 and absf(eye.z) < room.inside[1] * 0.5 + 0.1
+	for part: String in ["Left", "Right"]:
+		var own := (part == "Left") == (_mine < 0)
+		var door: Vector3 = marks["door_0" if part == "Left" else "door_1"].origin
+		var off := Vector2(eye.x - door.x, eye.z - door.z)
+		var looks_in := off.y > 0.0 and absf(off.x) < off.y * 1.6 + 1.2 and off.length() < 8.0
+		var skin := get_node("Skin_" + part) as MeshInstance3D
+		skin.visible = own or (not inside and (looks_in or not Village.weak))
+		var shape := _mesh(part, Village.weak or not (own or looks_in))
+		if skin.mesh != shape:
+			skin.mesh = shape
+	boat.visible = (get_node("Skin_Right") as MeshInstance3D).visible
+	get_node("Ropes").visible = boat.visible
 
 
 func _stop() -> void:
