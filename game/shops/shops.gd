@@ -75,6 +75,7 @@ func _build(plain: bool) -> void:
 	if kind in GLOW:
 		paint.set_shader_parameter("lamp_light", GLOW[kind][0])
 		paint.set_shader_parameter("ember_light", GLOW[kind][1])
+	paint.set_shader_parameter("blades", 2.2 if kind == "butcher" else 0.0)
 	_skin(self, _model(kind, kind + "_Weak") if Village.weak and _model(kind, kind + "_Weak") else _model(kind, kind), "Room")
 	if not Village.weak:
 		LooseStraw.of(self, _model(kind, "Loose"), paint)       # stalks lie about where the stations stand

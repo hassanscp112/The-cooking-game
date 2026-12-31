@@ -49,6 +49,10 @@ def cobbles():
         seen = staticmethod(lambda p, **_: np.zeros(len(p)))
         banks = staticmethod(lambda p: at.ahead(p) < 14.)          # between the steep banks at the gate the stones at the edge stay flat
     paving.at = Mine
+    if not hasattr(paving, 'any_slab'):
+        paving.any_slab = paving.slab
+    free = [at.outof(at.HOUSES['butcher']['at'], at.HOUSES['butcher']['turn'], [[3.45, 8.79]])[0]]      # the butcher's stump stands at the street's edge: no stone within a step of it
+    paving.slab = lambda s, top, *a, **k: None if min(np.hypot(*(np.asarray(top)[:, [0, 2]].mean(0) - q)) for q in free) < 1.35 else paving.any_slab(s, top, *a, **k)
     out, g = [], np.random.default_rng(3)
     end = at.road.s[-1]
     b0, b1 = (float(at.road.at([e])[0][0]) for e in (at._a, at._b))
@@ -179,12 +183,17 @@ def dry_wall(s, line, tall, seed, thick=.44):
     bars = []
     lay = lambda x, long: (pt(x + long / 2), pt(min(x + long, L[-1])) - pt(x))
     for r, h in enumerate(high_):
-        x = .25 * g.random()
-        while x < L[-1] - .12:
-            long = g.uniform(.26, .58) * (1.15 - .13 * r)
+        d = thick * (1.10 - .10 * r)
+        ends = [.30 + .16 * ((r + k) % 2) for k in (0, 1)]          # a wall ends in big squared stones, a long one on a short one, or it would look torn off
+        for k in (0, 1):
+            q, e = lay(0 if k == 0 else L[-1] - ends[k], ends[k])
+            e = unit(e)
+            rough_stone(s, up3(q[0], at.height([q], feet=False)[0] + y0 + h * .5, q[1]), up3(e[0], 0, e[1]), up3(-e[1], 0, e[0]), [ends[k] * 1.02, h * 1.10, d * 1.10], g, g.uniform(.74, 1.))
+        x = ends[0]
+        while x < L[-1] - ends[1] - .06:
+            long = min(g.uniform(.26, .58) * (1.15 - .13 * r), L[-1] - ends[1] - x)
             q, e = lay(x, long)
             e = unit(e)
-            d = thick * (1.10 - .10 * r)
             rough_stone(s, up3(q[0], at.height([q], feet=False)[0] + y0 + h * .5, q[1]), up3(e[0], 0, e[1]), up3(-e[1], 0, e[0]), [long * .98, h * 1.10, d + .07 * g.normal()], g, g.uniform(.62, .98))
             x += long
         y0 += h
@@ -529,47 +538,6 @@ def _skin(q, y, most):
     n = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
     t = np.where((n[:, 1] < 0)[:, None], t[:, ::-1], t)
     return v, t[np.linalg.norm(q[t] - np.roll(q[t], 1, 1), axis=2).max(1) < most]
-
-
-def cliffs(s):
-    """the walls of the ravine: beds of rock that lie on each other a little askew, each of blocks that broke off at different places. The beds go on on the other side"""
-    g = np.random.default_rng(61)
-    R, half, floor = at.ravine, at.L['ravine']['half'], at.L['ravine']['floor']
-    S, O = np.arange(0, R.s[-1], .8), np.arange(half - 2.5, half + 9., .1)
-    beds = np.array([-.04, .15, .31, .52, .66, .85, 1.])
-    tone = [.62, .80, .68, .92, .74, .98]
-    mid = np.interp(70., R.point(R.s, 0 * R.s)[:, 1] if R.point(R.s[-1:], [0.])[0, 1] > R.point([0.], [0.])[0, 1] else -R.point(R.s, 0 * R.s)[:, 1], R.s)
-    for b in (-1, 1):
-        H = at.height(np.concatenate([R.point(S, np.full(len(S), b * o)) for o in O]), feet=False).reshape(len(O), -1)
-        H = np.maximum.accumulate(H, 0)
-        top = H[np.searchsorted(O, half + 4.6)] - .62
-        out = lambda x, y: np.interp(y, H[:, min(int(round(x / .8)), len(S) - 1)] + 1e-4 * np.arange(len(O)), O)      # how far from the middle the ground is so high
-        bed = lambda k, x: floor + (np.interp(x, S, top) - floor) * beds[k] + .30 * np.sin(x / 8.5 + .7 * k) + .16 * np.sin(x / 3.1 + 2.1 * k)
-        for k in range(len(beds) - 1):
-            x = -g.random() * 2
-            while x < R.s[-1] - 3:
-                long = (1.1 + 2.6 * g.random()) * (1 + .022 * max(abs(x - mid) - 25, 0))
-                x0, x1 = max(x, 0), x + long
-                x += long
-                m = (x0 + x1) / 2
-                y0, y1 = bed(k, m) - .25, bed(k + 1, m) + g.normal() * .15
-                f = min(out(x0, y0 + .25), out(x1, y0 + .25), out(m, y0 + .25)) - .10 - .42 * g.random()      # so far it stands out
-                r = max(out(x0, y1), out(x1, y1)) + .5
-                a0, a1 = g.normal(size=2) * .20
-                q = R.point([x0 - .04, x1 + .04, x1 + .04, x0 - .04], b * np.array([f + a0, f + a1, r, r]))
-                t = R.point([x0 + .05, x1 - .05, x1 - .05, x0 + .05], b * np.array([f + a0 + .10, f + a1 + .10, r, r]))
-                lo = np.stack([q[:, 0], np.full(4, y0), q[:, 1]], 1)
-                hi = np.stack([t[:, 0], y1 + g.normal(size=4) * .05, t[:, 1]], 1)
-                c = ONE * [tone[k] * g.uniform(.86, 1.08), 1, 1, 1]
-                c[1:3] = 0, .25 * g.random()
-                in_ = np.append(R.point([m], [0.])[0], y0)[[0, 2, 1]]
-                w, u = np.linalg.norm(q[1] - q[0]) / 2., g.random(2)
-                for i, j in ((0, 1), (1, 2), (3, 0)):
-                    n = unit(np.cross(hi[i] - lo[i], lo[j] - lo[i]))
-                    n = n * np.sign((n * ((lo[i] + lo[j]) / 2 - lo.mean(0))).sum() or 1)
-                    l = np.linalg.norm(lo[j] - lo[i]) / 2.
-                    quad(s, [lo[i], lo[j], hi[j], hi[i]], np.array([[0, 0], [l, 0], [l, (y1 - y0) / 2.], [0, (y1 - y0) / 2.]]) + u, c, n)
-                quad(s, list(hi), np.array([[0, 0], [w, 0], [w, .5], [0, .5]]) + u, c, [0, 1, 0])
 
 
 def hills():

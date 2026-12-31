@@ -1,11 +1,12 @@
 extends Node3D
 ## Looks at the hay barn, its sleeper and its hens, without the kitchen.
-##   godot --fixed-fps 30 --resolution 1280x720 res://village/hay/tests/look.tscn -- OUT_DIR "hour 15; run 4; own X Y Z TX TY TZ FOV; shot a; who 3 1; run 1; shot b" [BARN.glb]
+##   godot --fixed-fps 30 --resolution 1280x720 res://village/hay/tests/look.tscn -- OUT_DIR "hour 15; run 4; own X Y Z TX TY TZ FOV; shot a; who 3 1; run 1; shot b" [BARN.glb [NEAR.glb]]
 ## own: the eye in the barn's own frame, floor 0, +z to the lane. who X Z [Y]: somebody stands there (who: nobody). go X Z S: and walks there in S seconds. run S: so long the clock goes on.
 ## BARN.glb: a barn fresh from tools/art/village/hay_look.py instead of the one in village.glb
 
 var place := Clearing.new()
 var cam := Camera3D.new()
+var see := PixelView.new()
 var house: Transform3D
 var out: String
 
@@ -14,8 +15,9 @@ func _ready() -> void:
 	RenderingServer.render_loop_enabled = false
 	var a := OS.get_cmdline_user_args()
 	out = a[0]
-	add_child(place)
-	add_child(cam)
+	add_child(see)                                           # small and with ink, as in the game
+	see.view.add_child(place)
+	see.view.add_child(cam)
 	cam.far = 360.0
 	cam.near = 0.05
 	cam.make_current()
@@ -25,6 +27,13 @@ func _ready() -> void:
 			house = VillageLand.house(h)
 	if a.size() > 2:
 		_fresh(v, a[2])
+	if a.size() > 3:                                          # and the things in it, fresh from hay_near.py
+		var d := GLTFDocument.new()
+		var s := GLTFState.new()
+		d.append_from_file(a[3], s, 64)
+		v.own.hay.hang_up(d.generate_scene(s))
+	see.view.add_child(see.ink)
+	place.night.ink = see.ink.material_override
 	place.night.clear_air()
 	Night.open = 1.0
 	cam.global_position = house.origin + Vector3.UP * 2.0

@@ -475,7 +475,7 @@ def tread(s, m, w, d, tall, turn, seed):
     sheet(s, R, (R - m) * [1, 0, 1] + [0, .3, 0], uv=uv, c=np.tile(np.array([.5, .8, 1., 1., .96])[None, :, None] * [1, 0, 0, 0], (19, 1, 1)))
 
 
-CHIMNEY = np.array([[1.62, 4.6, -2.02], [1.66, 5.6, -2.08], [1.72, 6.5, -2.12], [1.70, 7.0, -2.12], [1.62, 7.35, -2.08]])      # the hearth stands under it
+CHIMNEY = np.array([[1.655, 5.42, -2.075], [1.66, 5.6, -2.08], [1.72, 6.5, -2.12], [1.70, 7.0, -2.12], [1.62, 7.35, -2.08]])      # the hearth stands under it
 
 
 def chimney(p):
@@ -483,7 +483,7 @@ def chimney(p):
     k = 11
     way = at.curve(CHIMNEY, .30)
     t = np.linspace(0, 1, len(way))
-    r = np.interp(t, [0, .45, .85, .9, 1.], [.56, .42, .34, .40, .40])
+    r = np.interp(t, [0, .30, .77, .84, 1.], [.48, .42, .34, .40, .40])
     ring = tube(p['plaster'], way, r, k, 2., lambda q, t_, a: np.tile(shade(.88), (len(q), 1)), .06, 6)
     m = ring[-1][:k].mean(0)
     for i in range(k):                                                 # its mouth: a rim and the dark in it

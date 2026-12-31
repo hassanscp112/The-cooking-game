@@ -172,10 +172,10 @@ def lengths(X):
     return np.linalg.norm(np.diff(X, axis=0), axis=2).sum(0).mean(), np.linalg.norm(np.diff(X, axis=1), axis=2).sum(1).mean()
 
 
-def sheet(b, X, thick=.004, tiles=('linen',), widths=None, hem=None, every=.045, puff=None, thread=None, back=None, seed=0, hemmed=None, turned_back=None):
+def sheet(b, X, thick=.004, tiles=('linen',), widths=None, hem=None, every=.045, puff=None, thread=None, back=None, seed=0, hemmed=None, turned_back=None, stitch=.026):
     """a fallen sheet as real cloth: two sides, a hem all round, so it is never open or thin as paper.
     tiles: its strips, side by side along its rows (each a tile name), widths: how wide each is compared to the others. puff: (metres between two seams, how fat between them): a quilt.
-    thread: tile of the stitches one sees along the seams and the hem; hem: tile of its hem; back: tile of its other side"""
+    thread: tile of the stitches one sees along the seams and the hem; stitch: metres from one stitch to the next; hem: tile of its hem; back: tile of its other side"""
     g = np.random.default_rng(seed)
     cloth = Laid(X, turned_back)
     long, wide = cloth.long, cloth.wide
@@ -217,20 +217,21 @@ def sheet(b, X, thick=.004, tiles=('linen',), widths=None, hem=None, every=.045,
         i = np.nonzero((cols >= at[j] - 1e-9) & (cols <= at[j + 1] + 1e-9))[0]
         b.grid(top[:, i], U[:, i], t, s, flip=turned)
     q = np.unique(np.concatenate([np.arange(0, len(cols), 3 if puff else 1), [len(cols) - 1]]))
-    b.grid(low[:, q], U[:, q], back or tiles[0], b.group(), flip=not turned)
+    j = np.unique(np.concatenate([np.arange(0, nr + 1, 2 if puff else 1), [nr]]))      # one hardly sees a quilt from below
+    b.grid(low[j][:, q], U[j][:, q], back or tiles[0], b.group(), flip=not turned)
     r = thick + .0025
     ring = np.concatenate([Y[0, :-1], Y[:-1, -1], Y[-1, :0:-1], Y[:0:-1, 0]])
     keep = np.concatenate([[True], np.linalg.norm(np.diff(ring, axis=0), axis=1) > .012])
-    b.ring(ring[keep], max(r, .004), 6, hem or tiles[0])
+    b.ring(ring[keep], max(r, .004), 5, hem or tiles[0])
     if thread:
-        def dash(p, d, n, half=.0065, fine=.0016):
+        def dash(p, d, n, half=min(stitch / 4, .010), fine=.0016):
             e = np.cross(n, d)
             e = e / np.maximum(np.linalg.norm(e, axis=1, keepdims=True), 1e-9)
             p = p + n * .0022
             q = np.stack([p - d * half - e * fine, p + d * half - e * fine, p + d * half + e * fine, p - d * half + e * fine], 1)
             b.quads(q, np.stack([q[..., 0], q[..., 2]], -1), thread)
         for u in (seams[1:-1] if puff else []):
-            many = max(2, int(long / .026))
+            many = max(2, int(long / stitch))
             v = (np.arange(many) + .5 + g.uniform(-.12, .12, many)) / many
             d = cloth(np.minimum(v + .002, 1), u + 0 * v) - cloth(np.minimum(v + .002, 1) - .002, u + 0 * v)
             c = int(np.argmin(np.abs(cols - u)))
@@ -241,7 +242,7 @@ def sheet(b, X, thick=.004, tiles=('linen',), widths=None, hem=None, every=.045,
         if hemmed is None or hemmed:                            # a stitch over the hem, every three centimetres
             for line, inn, over in ((Y[0], Y[1], N[0]), (Y[-1], Y[-2], N[-1]), (Y[:, 0], Y[:, 1], N[:, 0]), (Y[:, -1], Y[:, -2], N[:, -1])):
                 L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
-                x = np.arange(.02, L[-1] - .01, .030)
+                x = np.arange(.02, L[-1] - .01, stitch + .004)
                 on = lambda F: np.stack([np.interp(x, L, F[:, i]) for i in range(3)], 1)
                 p, nn = on(line), on(over)
                 d = on(inn) - p

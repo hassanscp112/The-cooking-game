@@ -22,6 +22,7 @@ static func of(where: Node3D, what: Mesh, paint: ShaderMaterial) -> LooseStraw:
 	for u: Dictionary in o.own.shader.get_shader_uniform_list():
 		o._same.append(StringName(u.name))
 	o.follow()
+	o.own.render_priority = 101                                 # over the ink, or each stalk gets a black line
 	o.material_override = o.own
 	o.layers = 2
 	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
