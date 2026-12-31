@@ -27,6 +27,7 @@ var _dripped := -1
 
 func _init() -> void:
 	name = "BeeHouse"
+	physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF      # what moves here is set anew for every picture: else the ring of a drop comes flying from the floor, a metre wide
 	_build()
 
 

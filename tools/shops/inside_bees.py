@@ -144,7 +144,7 @@ def panels(b):
     free = lambda a: abs((a - fire + math.pi) % TAU - math.pi) > .36
     a = a0
     while a < a1 - .01:
-        w = r.uniform(.105, .185)
+        w = r.uniform(.105, .185) * (1.45 if PLAIN[0] else 1)
         d = w / (IN - .03)
         if a + d > a1:
             d = a1 - a
@@ -178,7 +178,7 @@ def trunk(x):
 
 def dome(b):
     """the roof from inside: one rope above the other, darker the higher one looks"""
-    n = 20 if PLAIN[0] else 36
+    n = 16 if PLAIN[0] else 36
     a = np.linspace(0, TAU, n + 1)
     t0 = out._t_at(IN + .30)
     k = 15
@@ -187,11 +187,12 @@ def dome(b):
     ts = np.linspace(t0, top, k + 1)
     for i in range(k):
         u, w = ts[i], ts[i + 1]
-        rows = [out.bell(a, x + (w - u) / k * 0, lift(x) - d) for x, d in ((u, .0), (u + (w - u) * .30, .075), (u + (w - u) * .72, .075), (w, .0))]
+        rows = [out.bell(a, x + (w - u) / k * 0, lift(x) - d) for x, d in (((u, .0), (u + (w - u) * .5, .085), (w, .0)) if PLAIN[0] else ((u, .0), (u + (w - u) * .30, .075), (u + (w - u) * .72, .075), (w, .0)))]
         P = np.array(rows)
         rad = np.hypot(P[1][:, 0], P[1][:, 2]).mean()
         run = np.round(TAU * rad / 2) * 2 * a / TAU
-        U = np.stack([np.broadcast_to(np.array([0, .10, .24, .34])[:, None] + .37 * i, (4, n + 1)), np.broadcast_to(run[None], (4, n + 1))], -1)
+        m_ = len(rows)
+        U = np.stack([np.broadcast_to((np.array([0, .17, .34]) if m_ == 3 else np.array([0, .10, .24, .34]))[:, None] + .37 * i, (m_, n + 1)), np.broadcast_to(run[None], (m_, n + 1))], -1)
         b.grid(P, U, 'straw', b.group(), flip=False)
         if i < k - 2 and not PLAIN[0]:                         # bramble stitches
             many = max(6, int(rad * TAU / .80))
@@ -215,23 +216,38 @@ def dome(b):
     b.mark('beam', (0, y - .1, z))
 
 
+class Six:
+    """stands before a bag while stones are laid: no stone has more than six corners"""
+    def __init__(self, b):
+        self.b = b
+
+    def slab(self, q, *a, **k):
+        q = [np.asarray(x, float) for x in q]
+        while len(q) > 6:                                      # the flattest corner goes
+            e = [abs(np.cross(np.append(q[i] - q[i - 1], 0), np.append(q[(i + 1) % len(q)] - q[i], 0))[2]) for i in range(len(q))]
+            q.pop(int(np.argmin(e)))
+        self.b.slab(np.array(q), *a, **k)
+
+
 def floor(b, r):
     b.lathe([(4.1, -.035), (.001, -.03)], 24, (0, 0, 0), 'mud', 0)
-    stones(b, -4.0, 4.0, -4.0, 4.0, .56, 'flag', 11, .035, .0, .05, .016, rows=False, keep=lambda m: np.hypot(*m) < 3.98 and not (abs(m[0]) < .5 and m[1] > 3.7))
+    stones(Six(b) if PLAIN[0] else b, -4.0, 4.0, -4.0, 4.0, .95 if PLAIN[0] else .56, 'flag', 11, .035, .0, .05, .016, rows=False, keep=lambda m: np.hypot(*m) < 3.98 and not (abs(m[0]) < .5 and m[1] > 3.7))
     b.soil(lambda p, f, t: (.8 * step(3.1, 3.7, np.hypot(p[:, 0], p[:, 2]) + .5 * SOFT(p, .6)) * (p[:, 1] < .05) * (f[:, 1] > .5), None), 'mud')
     # a rug: one braid of rags, wound up like everything else in here, before the bed
     m = v3(-1.72, 0, -.35)
     rags = ('wool', 'linen', 'indigo', 'wool', 'sack', 'linen', 'wool', 'indigo', 'linen', 'wool', 'sack', 'indigo', 'wool')
     for i in range(13):
         R = .72 - .055 * i
-        n = max(14, int(R * 44))
+        n = max(8, int(R * 22)) if PLAIN[0] else max(14, int(R * 44))
         g = b.group()
         a = np.linspace(0, TAU, n + 1)
         x = np.array([.0275, .018, 0, -.018, -.0275])
         y = np.array([.004, .021, .028, .021, .004])
+        if PLAIN[0]:
+            x, y = x[[0, -1]] * 1.06, np.array([.012, .026])
         P = np.array([np.stack([np.cos(a) * (R + q), 0 * a + h + .0025 * np.sin(a * n / 2 * 1.0 + 2 * k), -np.sin(a) * (R + q) * .88], -1) for k, (q, h) in enumerate(zip(x, y))])
         P[:, -1] = P[:, 0]
-        U = np.stack(np.meshgrid(a * R + i, np.linspace(0, .08, 5)), -1)
+        U = np.stack(np.meshgrid(a * R + i, np.linspace(0, .08, len(x))), -1)
         U[..., 1] += np.arange(n + 1)[None] % 2 * .012
         b.grid(P + m + UP * .002, U, rags[i], g)
 
@@ -242,8 +258,8 @@ HEARTH = 1.62, -2.02
 
 def rock(b, at, size, seed, tile='fieldstone', turn=0., n=14):
     """a stone from the field: round, a little flat, no two alike. size: half of x, y, z"""
-    a = np.linspace(0, TAU, n + 1) + turn
-    v = np.linspace(-1, 1, 9) * math.pi / 2
+    a = np.linspace(0, TAU, (7 if PLAIN[0] else n) + 1) + turn
+    v = np.linspace(-1, 1, 5 if PLAIN[0] else 9) * math.pi / 2
     A, V = np.meshgrid(a, v)
     D = np.stack([np.cos(A) * np.cos(V), np.sin(V), -np.sin(A) * np.cos(V)], -1)
     no = wax.NO
@@ -262,7 +278,7 @@ def log(b, a, z, r, seed, split=False, bark='bark', n=14):
     a, z = np.asarray(a, float), np.asarray(z, float)
     if not split:
         p = [a + (z - a) * t + q.normal(size=3) * .003 for t in (0, .33, .67, 1.)]
-        b.tube(p, r * np.array([1., .97, 1.02, .98]), n, bark, wob=.05)
+        b.tube(p[::3] if PLAIN[0] else p, r * np.array([1., .97, 1.02, .98])[::3 if PLAIN[0] else 1], n, bark, wob=.05)
         return
     d = unit(z - a)
     u = unit(np.cross(d, UP if abs(d[1]) < .8 else [1, 0, 0]))
@@ -307,12 +323,13 @@ def hearth(b, r):
         p = np.array([v3(x, .628 + .012 * k, z) + o * .43, v3(x, .612 + .010 * k, z) + o * .27, v3(x, .600 + .012 * k, z) + o * .10])
         b.tube(p, [.029, .027, .022], 12, 'bark', wob=.08)
         b.tube([p[1] * .55 + p[2] * .45, p[2] - o * .012], [.0275, .0215], 12, 'coal', wob=.10)
-    way = out.at.curve(np.array([[x, 1.62, z], [x, 2.1, z], [x + .02, 3.0, z - .02], [x + .02, 4.2, z - .03], [x + .05, 6.35, z - .06]]), .22)
+    way = out.at.curve(np.array([[x, 1.62, z], [x, 2.1, z], [x + .02, 3.0, z - .02], [x + .02, 4.2, z - .03], [x + .05, 6.35, z - .06]]), .40 if PLAIN[0] else .22)
     wide = lambda y: np.interp(y, [1.62, 1.74, 1.9, 2.05, 2.25, 2.5, 3.2, 4.7, 5.1, 5.4, 6.4], [.755, .755, .69, .60, .51, .44, .365, .375, .42, .535, .55])
     rad = wide(way[:, 1])
     b.tube(way, rad * (1 + .012 * np.sin(np.arange(len(way)) * 1.9)), 32, 'plaster', wob=.0, caps=False)
     n = len(b.p)                                               # its inside, black with soot
-    b.tube(way[:8], rad[:8] - .055, 32, 'coal', wob=.0, caps=False)
+    k = 5 if PLAIN[0] else 8
+    b.tube(way[:k], rad[:k] - .055, 32, 'coal', wob=.0, caps=False)
     for i in range(n, len(b.p)):
         b.p[i], b.u[i], b.b[i] = b.p[i][:, ::-1], b.u[i][:, ::-1], b.b[i][:, ::-1]
     b.lathe([(.690, 1.640), (.700, 1.612), (.730, 1.598), (.775, 1.600), (.800, 1.622), (.804, 1.655), (.788, 1.685), (.752, 1.700), (.735, 1.712)], 36, (x, 0, z), 'clay', .0, .0, shape=wob)
@@ -321,7 +338,8 @@ def hearth(b, r):
     a = math.atan2(z - .06, x + .05)
     t = out._t_at(math.hypot(x + .05, z - .06))
     ring, lay = [], []
-    for q in np.linspace(0, TAU, 33):
+    m_ = 17 if PLAIN[0] else 33
+    for q in np.linspace(0, TAU, m_):
         for R, L in ((.525, ring), (.76, lay)):
             p = v3(x + .045 + math.cos(q) * R, 0, z - .055 - math.sin(q) * R)
             ts = np.linspace(.3, 1, 200)
@@ -331,7 +349,7 @@ def hearth(b, r):
     ring, lay = np.array(ring), np.array(lay)
     P = np.array([lay + UP * .05, lay - UP * .05, lay * .45 + ring * .55 - UP * .15, ring - UP * .20, ring - UP * .17])
     k = np.array([0, .1, .25, .38, .42])
-    b.grid(P, np.stack(np.meshgrid(np.linspace(0, 3, 33), -k), -1), 'clay', b.group(), flip=True)
+    b.grid(P, np.stack(np.meshgrid(np.linspace(0, 3, m_), -k), -1), 'clay', b.group(), flip=True)
     for a in (.35, 2.35, 4.4):                                 # three thin trees carry it, their bark peeled off
         o = v3(math.cos(a), 0, math.sin(a))
         p = [v3(x, .57, z) + o * .66, v3(x, .95, z) + o * .672 + v3(.008, 0, -.006), v3(x, 1.32, z) + o * .70 + v3(-.006, 0, .008), v3(x, 1.635, z) + o * .725]
@@ -457,8 +475,8 @@ def crock(b, at, R, h, seed, tile, cloth='linen'):
     for s in (-1, 1):                                          # two ears
         p = [at + v3(s * R * .84, h * .82, 0), at + v3(s * R * 1.12, h * .83, 0), at + v3(s * R * 1.24, h * .74, 0), at + v3(s * R * 1.14, h * .62, 0), at + v3(s * R * .98, h * .58, 0)]
         b.tube(b.bend(p, 4), .017, 12, tile)
-    w, g, folds = R * .80, seed * 1., 13
-    m = folds * 3
+    w, g, folds = R * .80, seed * 1., 5 if PLAIN[0] else 13
+    m = 15 if PLAIN[0] else folds * 3
     y = h * .985
     wave = lambda A, H: 1 + np.interp(H, [h * .80, h * .895, h * .905, h * .95, y], [.085, .02, .015, .015, .0]) * (np.sin(folds * A + g) + .4 * np.sin(3 * A + g))
     P = wax._round([(w * 1.16, h * .800), (w * 1.18, h * .802), (w * 1.10, h * .855), (w * 1.0, h * .895), (w * 1.0, h * .905), (w * 1.06, h * .945), (w * 1.07, h * .975), (w * .99, y + .006), (w * .5, y + .011)], m, at, wave)
@@ -468,7 +486,7 @@ def crock(b, at, R, h, seed, tile, cloth='linen'):
     wax._cap(b, P[-1], at + UP * (y + .012), cloth)
     wax._rows(b, P[:3][::-1], cloth)
     c = np.linspace(0, TAU, 25)[:-1]
-    for d in (-.004, .004):
+    for d in () if PLAIN[0] else (-.004, .004):
         b.ring(np.stack([np.cos(c) * w * 1.03, 0 * c + h * .90 + d, -np.sin(c) * w * 1.03], 1) + at, .0044, 6, 'rope')
 
 
@@ -491,7 +509,7 @@ def bed(b, r):
         x = -L + .16 + k * (2 * L - .32) / 6
         board(s, (x, .335, -W + .01), (x, .335, W - .01), .13, .022, UP, 'wood', 1)
     # straw sack, bulging over the boards, a seam round it
-    nx, nz = 27, 17
+    nx, nz = (11, 9) if PLAIN[0] else (27, 17)
     X, Z = np.meshgrid(np.linspace(-L + .045, L - .045, nx), np.linspace(-W + .030, W - .030, nz), indexing='ij')
     e = np.minimum(np.minimum(L - .045 - np.abs(X), W - .030 - np.abs(Z)) / .11, 1)
     Y = .40 + .125 * np.sqrt(np.clip(e, 0, 1)) + .016 * SOFT(np.stack([X, X * 0, Z], -1), .25) * e
@@ -503,7 +521,7 @@ def bed(b, r):
     s.grid(np.stack([edge, low]), np.stack([U, np.repeat([[0], [.06]], len(edge), 1)], -1), 'sack', s.group(), flip=False)
     quilt(s, L, W)
     # pillow: full of chaff, a dent where the head was, a seam round it
-    n, m = 25, 13
+    n, m = (11, 7) if PLAIN[0] else (25, 13)
     u, v = np.linspace(-1, 1, m), np.linspace(-1, 1, n)
     Up, V = np.meshgrid(u, v, indexing='ij')
     k = np.clip((1 - np.abs(Up) ** 3.2) * (1 - np.abs(V) ** 4), 0, 1) ** .5
@@ -518,7 +536,7 @@ def bed(b, r):
     rim = np.concatenate([T[:, 0], T[-1, 1:], T[::-1, -1][1:], T[0, ::-1][1:-1]])
     s.ring(rim - UP * .004, .0055, 6, 'indigo')
     # the half hive over the pillow, wound and sewn like the others
-    n, k = 23, 10
+    n, k = (11, 5) if PLAIN[0] else (23, 10)
     w = np.linspace(-.16, math.pi + .16, n)
     shell = lambda f, d: np.stack([L + .14 - (.70 + d * .5) * (1 - math.sin(f)) + 0 * w, .50 + np.sin(w) * (.62 * math.cos(f) ** .75 + d), np.cos(w) * (.62 * math.cos(f) ** .75 + d) * .84], -1)
     for i in range(k):
@@ -562,7 +580,7 @@ def quilt(s, L, W):
         y = y - (1 - np.cos(a)) * r - down
         n = np.stack([0 * u, np.cos(a), np.sin(a)], -1)
         return np.stack([u, y, z], -1) + n * np.asarray(up)[..., None]
-    R = .058
+    R = .084 if PLAIN[0] else .058
     hx = np.array([(math.cos(math.pi / 6 + k * math.pi / 3), math.sin(math.pi / 6 + k * math.pi / 3)) for k in range(7)])
     dx, dy = R * math.sqrt(3), R * 1.5
     k = np.arange(6)
@@ -588,10 +606,10 @@ def quilt(s, L, W):
             s.quads(np.stack([A[k + 1], A[k], B[k], B[k + 1]], 1), np.stack([f(o[k + 1]), f(o[k]), f(w[k]), f(w[k + 1])], 1), t, g)
             s.tris(np.stack([np.repeat(C[None], 6, 0), B[k + 1], B[k]], 1), np.stack([np.repeat(f(c)[None], 6, 0), f(w[k + 1]), f(w[k])], 1), t, g)
     # a hem of cloth all round, and the turned back end: it is lined with linen
-    u, v = np.linspace(x0, x1, 25), np.linspace(0, total, 31)
+    u, v = np.linspace(x0, x1, 9 if PLAIN[0] else 25), np.linspace(0, total, 13 if PLAIN[0] else 31)
     for line in (np.stack([u, 0 * u], 1), np.stack([0 * v + x0, v], 1), np.stack([u, 0 * u + total], 1)):
         s.tube(lie(line[:, 0], line[:, 1], .001), .0085, 9, 'indigo')
-    f = np.linspace(0, 1, 9)
+    f = np.array([0, .1, .2, .3, 1.]) if PLAIN[0] else np.linspace(0, 1, 9)
     V, F = np.meshgrid(v, f)
     ang = np.clip(F / .30, 0, 1) * math.pi
     back = np.clip((F - .30) / .70, 0, 1) * (.17 + .018 * np.sin(V * 6))
@@ -610,7 +628,7 @@ def sheaf(b, m, h=1.15, seed=0, r=.13):
     q = np.random.default_rng(seed)
     s = Bag(int(q.integers(1e6)))
     wide = lambda y: np.interp(y / h, [0, .2, .42, .62, .84, 1.], [1., .86, .60, .78, 1.0, 1.16]) * r
-    y = np.linspace(0, h * .97, 12)
+    y = np.linspace(0, h * .97, 6 if PLAIN[0] else 12)
     no = lambda A, H: 1 + .05 * np.sin(9 * A + seed) + .04 * np.sin(17 * A + 2 * seed + H * 3)
     s.lathe([(wide(v) * .93, v) for v in y] + [(wide(h) * .5, h * .955), (.001, h * .94)], 26, (0, 0, 0), 'straw', .02, shape=no)
     n = 0 if PLAIN[0] else 60
@@ -628,7 +646,7 @@ def sheaf(b, m, h=1.15, seed=0, r=.13):
         field.strand(s, [p, p + v3(math.cos(a) * .03, q.uniform(.04, .10), math.sin(a) * .03)], [.0050, .0038], v3(math.cos(w), .1, math.sin(w)), 'straw')
     for v in (.42,):
         for d in (-.008, .008):
-            c = np.linspace(0, TAU, 21)[:-1]
+            c = np.linspace(0, TAU, 11 if PLAIN[0] else 21)[:-1]
             s.ring(np.stack([np.cos(c) * (wide(v * h) * 1.05 + .004), 0 * c + v * h + d + .004 * np.sin(c), np.sin(c) * (wide(v * h) * 1.05 + .004)], 1), .0085, 6, 'straw')
     b.take(s, m)
 
@@ -648,7 +666,7 @@ def bench(b, r):
     for k in range(3):
         board(s, (-.80, .240, -.145 + .135 * k), (.80, .240, -.150 + .135 * k), .128, .026, UP, ('wood', 'grey', 'wood')[k], 4)
     wax.skep(s, (-.40, .864, -.01), .185, .27, 3, 0, False, .50, n=24, rope=.038)
-    t = np.linspace(0, TAU * 3.6, 58)                          # split bramble, wound up
+    t = np.linspace(0, TAU * 3.6, 24 if PLAIN[0] else 58)                          # split bramble, wound up
     s.tube(np.stack([.30 + np.cos(t) * (.074 + .004 * np.sin(t * .37)), .870 + t * .00085, -.13 + np.sin(t) * (.074 + .004 * np.cos(t * .29))], 1), .0042, 7, 'bark')
     s.tube([(-.06, .871, .13), (.01, .872, .155), (.10, .871, .185)], [.0062, .0058, .0012], 9, 'flour')      # a needle of bone, threaded
     s.tube(s.bend([(-.052, .872, .133), (-.09, .870, .10), (-.05, .869, .04), (.06, .869, .02), (.18, .869, -.04), (.226, .872, -.12)], 5), .0018, 6, 'bark')
@@ -705,7 +723,7 @@ def basket(b, at, r, h, seed=0, tile='wicker', n=18):
         b.lathe([(wide(v), v) for v in (0, h * .5, h)], n, at, tile, .0)
     b.lathe([(wide(0) * .5, .001), (wide(0) - .004, .004), (wide(0) + .002, .012)], n, at, tile, .0)
     for e in range(1 if PLAIN[0] else 2):                      # its rim, two rods twisted round each other
-        c = np.linspace(0, TAU, 41)[:-1]
+        c = np.linspace(0, TAU, 15 if PLAIN[0] else 41)[:-1]
         k = c * 10 + e * math.pi
         R = wide(h) + np.cos(k) * .0055
         b.ring(np.stack([np.cos(c) * R, h + .002 + np.sin(k) * .0055, -np.sin(c) * R], 1) + at, .0074, 6, tile)
@@ -773,12 +791,13 @@ def table(b, r):
     at = v3(math.cos(a) * 2.86, 0, math.sin(a) * 2.86)
     edge = lambda A, H: 1 + .012 * np.sin(3 * A + 1) + .008 * np.sin(7 * A)
     b.lathe([(.12, .662), (.402, .660)], 44, at, 'end', .0, shape=edge)
-    A, Rr = np.linspace(0, TAU, 45), np.array([.396, .26, .13, .04, .012])      # its top: the rings of the tree, the grain of a board bent round and round
+    m_ = 17 if PLAIN[0] else 45
+    A, Rr = np.linspace(0, TAU, m_), np.array([.424, .13, .012] if PLAIN[0] else [.396, .26, .13, .04, .012])      # its top: the rings of the tree, the grain of a board bent round and round
     P = np.stack([np.cos(A)[None] * Rr[:, None] * edge(A, 0), 0 * A[None] + .722 - .0006 * (Rr[:, None] < .39), -np.sin(A)[None] * Rr[:, None] * edge(A, 0)], -1) + at
-    U = np.stack([np.repeat(Rr[:, None] * 1.0, 45, 1), np.repeat(A[None] / math.pi, 5, 0)], -1)
+    U = np.stack([np.repeat(Rr[:, None] * 1.0, m_, 1), np.repeat(A[None] / math.pi, len(Rr), 0)], -1)
     g = b.group()
     b.grid(P, U, 'wood', g), b.round([g]), wax._cap(b, P[-1], P[-1][:-1].mean(0), 'dark')
-    b.lathe([(.400, .660), (.4225, .668), (.4325, .684), (.4305, .703), (.421, .7135), (.408, .719), (.394, .7215)], 44, at, 'bark', .0, shape=edge)
+    b.lathe([(.400, .660), (.4225, .668), (.4325, .684), (.4305, .703), (.421, .7135), (.408, .719), (.394, .7215)][:4 if PLAIN[0] else 7], 44, at, 'bark', .0, shape=edge)
     root = lambda A, H: 1 + (.24 * np.cos(5 * A + .6) + .10 * np.cos(3 * A)) * np.clip(1 - H / .30, 0, 1) ** 1.5 + .045 * np.sin(7 * A + H * 5) + .03 * np.sin(13 * A)
     b.lathe([(.245, -.01), (.215, .05), (.175, .14), (.150, .28), (.146, .42), (.158, .56), (.190, .665)], 32, at, 'bark', .01, shape=root)
     b.drum(at + UP * .36, .42, .36)
@@ -819,13 +838,13 @@ def hat(b, m, R, seed, veil=True):
     path = [(R, .012), (R * .97, .022), (R * .80, .034), (R * .56, .046), (R * .50, .062), (R * .485, .10), (R * .44, .135), (R * .32, .160), (R * .16, .172), (.002, .174)]
     T = np.array([[1., 0, 0], [0, 0, 1.], [0, 1., 0]]) @ np.diag([1., 1., 1.])
     T = np.stack([v3(1, 0, 0), v3(0, .07, 1.) / np.linalg.norm([.07, 1.]), np.cross(v3(1, 0, 0), v3(0, .07, 1.) / np.linalg.norm([.07, 1.]))], 1)
-    coil(s, path, .06 if PLAIN[0] else .026, 32, (0, 0, .0), 'straw', T, shape=warp)
-    P = wax._round([(R, .012), (R * .9, .010), (R * .5, .026), (R * .47, .02)], 32, (0, 0, 0), warp) @ T.T
-    s.grid(P, np.stack(np.meshgrid(np.linspace(0, 1.4, 33), [0, .03, .1, .12]), -1), 'straw', s.group(), flip=True)      # the brim's other side
-    band = wax._round([(R * .545, .050), (R * .528, .060), (R * .520, .078), (R * .510, .092), (R * .470, .094)], 32, (0, 0, 0), warp) @ T.T
+    coil(s, path, .09 if PLAIN[0] else .026, 16 if PLAIN[0] else 32, (0, 0, .0), 'straw', T, shape=warp)
+    P = wax._round([(R, .012), (R * .9, .010), (R * .5, .026), (R * .47, .02)], 16 if PLAIN[0] else 32, (0, 0, 0), warp) @ T.T
+    s.grid(P, np.stack(np.meshgrid(np.linspace(0, 1.4, P.shape[1]), [0, .03, .1, .12]), -1), 'straw', s.group(), flip=True)      # the brim's other side
+    band = wax._round([(R * .545, .050), (R * .528, .060), (R * .520, .078), (R * .510, .092), (R * .470, .094)][::2 if PLAIN[0] else 1], 16 if PLAIN[0] else 32, (0, 0, 0), warp) @ T.T
     wax._rows(s, band, 'indigo')
     if veil:                                                   # a hanging bag of net: closed all round, folds that get deeper on the way down
-        n, folds = (36, 9) if PLAIN[0] else (72, 12)
+        n, folds = (18, 6) if PLAIN[0] else (72, 12)
         a = np.linspace(0, TAU, n + 1)
         rows, us = [], []
         L = .50 - .05 * (seed % 2)
@@ -843,7 +862,8 @@ def hat(b, m, R, seed, veil=True):
         run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P[2], axis=0), axis=1))])
         U = np.stack(np.meshgrid(run, -np.array([1., .94, .38, .26, .14, .05, 0]) * L), -1)
         s.grid(P, U, 'indigo', s.group(), flip=True), s.grid(P, U, 'indigo', s.group())
-        s.ring(P[0][:-1], .0042, 6, 'indigo')
+        if not PLAIN[0]:
+            s.ring(P[0][:-1], .0042, 6, 'indigo')
         c = P[-2][:-1]
         s.ring(c + [0, 0, .001], .0035, 6, 'rope')
     b.take(s, m)
@@ -863,7 +883,7 @@ def broom(b, m, seed=0):
         p = [o * .024 + UP * q.uniform(.49, .54), o * .036 + UP * .42, o * .060 * w + UP * .24, o * .086 * w + UP * (.10 + e), o * .100 * w + UP * (.012 + e)]
         field.strand(s, p, [.0036, .0044, .0042, .0034, .0020], o + UP * .1, 'bark')
     for y, r in ((.475, .036), (.485, .0345), (.415, .044), (.425, .0425)):
-        c = np.linspace(0, TAU, 21)[:-1]
+        c = np.linspace(0, TAU, 11 if PLAIN[0] else 21)[:-1]
         s.ring(np.stack([np.cos(c) * r * 1.13, 0 * c + y, np.sin(c) * r * .82], 1), .0050, 7, 'rope')
     b.take(s, m)
 
@@ -1023,7 +1043,7 @@ def combs(b):
     hx = hx * [CELL / math.sqrt(3), row / 1.5]
     for i, (o, wide, down) in enumerate(((-.82, .34, 4.15), (-.55, .56, 3.36), (-.28, .74, 2.78), (.0, .82, 2.36), (.27, .70, 2.66), (.54, .58, 3.22), (.80, .32, 4.05))):
         up = 6.12 - .5 * abs(o) ** 2
-        n, k = ((9, 5) if PLAIN[0] else (16, 9)) if wide < .5 or PLAIN[0] else (30, 19)
+        n, k = ((7, 5) if PLAIN[0] else (16, 9)) if wide < .5 or PLAIN[0] else (30, 19)
 
         def half(F):
             w = wide * np.sqrt(np.clip(1 - np.clip((F - .30) / .70, 0, 1) ** 2.4, 0, 1)) * (.82 + .18 * np.clip(F / .3, 0, 1))
@@ -1158,7 +1178,7 @@ def pot(b, c, drip):
 def wheel():
     """a hoop that hangs from the beam with candles by their wicks, two on a thread, so that they cool. It is a thing of its own: it swings when somebody walks by"""
     b = Bag(50)
-    n = 32
+    n = 14 if PLAIN[0] else 32
     a = np.linspace(0, TAU, n + 1)[:-1]
     b.ring(np.stack([np.cos(a) * .33, 0 * a - .42 + .004 * np.sin(2 * a), np.sin(a) * .33], 1), .0125, 8, 'warm')
     for k in range(3):
@@ -1166,7 +1186,7 @@ def wheel():
         o = v3(math.cos(w), 0, math.sin(w))
         b.tube([o * .33 - UP * .408, o * .16 - UP * .23, -UP * .055], .0035, 7, 'rope', caps=False)
         t = np.linspace(0, TAU, 9)[:-1]
-        for d in (-.0045, .0045):
+        for d in () if PLAIN[0] else (-.0045, .0045):
             s = np.cross(o, UP)
             b.ring(np.stack([np.cos(t) * .0155, np.sin(t) * .0155, 0 * t + d], 1) @ np.stack([o, UP, s]) + o * .33 - UP * .42, .0042, 5, 'rope')
     b.lathe([(.003, -.072), (.0085, -.066), (.0100, -.056), (.0075, -.046), (.003, -.040)], 12, (0, 0, 0), 'rope', .04)

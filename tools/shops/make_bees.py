@@ -14,11 +14,12 @@ import light
 import tiles
 from hand import Bag, fine
 from household import lights, wax
-from make import corners, loose, rougher, seen, thin, used
+from make import corners, fairly, lengths, loose, seen, thin, used
 from sdfkit import Glb
 
 OUT = os.path.join(R.HERE, '..', '..', 'game', 'village', 'bees')
-FAIR = .011                                                     # how far off a thing may be, as a share of its length (thin.py)
+WEAK = (18000, 700, 1100)                                       # at most so many triangles for a weak phone: room, combs, wheel
+FAIR = .0125                                                    # how far off a thing may be, as a share of its length (thin.py)
 HORN, COAL = tiles.NAMES.index('horn'), tiles.NAMES.index('coal')
 
 
@@ -87,9 +88,66 @@ def fewer(b_):
     return k
 
 
+def sewn(v, x, tile, *more, near=.012):
+    """where two pieces of the wall meet, each has lost other corners than its neighbour. A crack of a hair between them is a row of black dots, for the ink draws a line round every hole:
+    so each corner on such a seam becomes one of both pieces. tile: which triangles are wall. Returns the triangles and all lists of corners"""
+    all_ = [v, *more]
+    rest, t = x[~tile], [list(map(int, q)) for q in x[tile]]
+    at = lambda i: all_[0][i]
+    n = 0
+    for _ in range(40):
+        key = lambda i: tuple(np.round(at(i) * 5000).astype(int))
+        keys = {i: key(i) for q in t for i in q}
+        edges = {}
+        for k, q in enumerate(t):
+            for j in range(3):
+                e = frozenset((keys[q[j]], keys[q[(j + 1) % 3]]))
+                edges.setdefault(e, []).append((k, j))
+        free = [h[0] for e, h in edges.items() if len(h) == 1 and len(e) == 2]
+        ends = {}
+        for k, j in free:
+            for i in (t[k][j], t[k][(j + 1) % 3]):
+                ends[keys[i]] = i
+        K, I = list(ends), np.array(list(ends.values()))
+        P = all_[0][I]
+        cut, new = {}, []
+        for k, j in free:
+            if k in cut:
+                continue
+            a, z = t[k][j], t[k][(j + 1) % 3]
+            d = at(z) - at(a)
+            L = np.linalg.norm(d)
+            f = (P - at(a)) @ d / L ** 2
+            off = np.linalg.norm(P - at(a) - f[:, None] * d, axis=1)
+            ok = (f * L > .004) & (f * L < L - .004) & (off < near)
+            for g in np.flatnonzero(ok):
+                if K[g] in (keys[a], keys[z]):
+                    ok[g] = False
+            if ok.any():
+                g = np.flatnonzero(ok)[np.argmin(np.abs(f[ok] - .5))]
+                m = len(all_[0]) + len(new)
+                new.append([P[g]] + [q[a] * (1 - f[g]) + q[z] * f[g] for q in all_[1:]])
+                cut[k] = (j, m)
+        if not cut:
+            break
+        n += len(cut)
+        all_ = [np.concatenate([q, np.array([w[i] for w in new])]) for i, q in enumerate(all_)]
+        out = []
+        for k, q in enumerate(t):
+            if k in cut:
+                j, m = cut[k]
+                a, z, o = q[j], q[(j + 1) % 3], q[(j + 2) % 3]
+                out += [[a, m, o], [m, z, o]]
+            else:
+                out.append(q)
+        t = out
+    print('%-12s %6d corners sewn' % ('', n))
+    return np.concatenate([rest, np.array(t, x.dtype)]), *all_
+
+
 def bake(glb, tail, longest, rays, bounces, offs, goals):
     """the whole room once: shape, light, corners. tail '_Weak': for weak phones"""
-    R.PLAIN[0] = tail != ''
+    R.PLAIN[0] = wax.PLAIN[0] = tail != ''
     was = fewer(Bag) if tail else {}
     b, c = R.room(), of_honey()
     drip = R.combs(c)
@@ -129,14 +187,25 @@ def bake(glb, tail, longest, rays, bounces, offs, goals):
     hoop = corners(P, U, B, T, S, L)
     n = 0
     for name, made, (v, uv, col, w, tri), wears, off, goal in (('Room', len(p), room, 'room', offs[0], goals[0]), ('Combs', len(cp), hive, 'comb', offs[1], goals[1]), ('Wheel', len(P), hoop, 'room', offs[2], goals[2])):
-        V, UV, C, WW, X = thin(v, uv, col, w, tri, off, round_ if name == 'Room' and not tail else None, fair=FAIR)
+        V, UV, C, WW, X = thin(v, uv, col, w, tri, off, round_ if name == 'Room' and not tail else None, fair=.03 if tail else FAIR)
         if tail:
-            X, fair = rougher(V, UV, C, WW, X, goal)
+            for fair in (.035, .04, .045, .05, .055, .06, .065, .07):      # never all alike: that tears small things apart. What is still too much must be modelled plainer
+                print('%14s%.3f %6d' % ('', fair, len(X)))
+                if len(X) <= goal:
+                    break
+                small = lengths(V, X) < .55 if fair > .035 else np.zeros(len(X), bool)      # a jug has given all it can
+                if small.all():
+                    break
+                X = np.concatenate([X[small], fairly(V, UV * .25, np.concatenate([C, WW[:, 1:]], 1) * [.20, .14, .10, .10, .20], X[~small], off * fair / .03, fair)])
             X, V, UV, C, WW = used(X, V, UV, C, WW)
-        glb.add(name + tail, V, np.zeros_like(V) + [0, 1, 0], UV, X, glb.material(wears), colours=C, uv2=WW)
+        if name == 'Room':
+            X, V, UV, C, WW = sewn(V, X, (WW[X[:, 0], 0].astype(int) % 64 == 0) & (np.hypot(V[X][..., 0], V[X][..., 2]).min(1) > R.IN - .16), UV, C, WW)
+        if glb:
+            glb.add(name + tail, V, np.zeros_like(V) + [0, 1, 0], UV, X, glb.material(wears), colours=C, uv2=WW)
         print('%-12s %6d made, %6d ever seen, %6d kept, %6d corners' % (name + tail, made, len(tri), len(X), len(V)))
         n += len(X)
-    loose(b, glb, p, lamps, b.doors, 24 if rays < 60 else 64, 'Loose' + tail)
+    if glb:
+        loose(b, glb, p, lamps, b.doors, 24 if rays < 60 else 64, 'Loose' + tail)
     print('%-12s %6d' % ('all' + tail, n), flush=True)
     return b, lamps
 
@@ -147,9 +216,11 @@ def main():
         comb_png(os.path.join(OUT, 'comb.png'))
     t0 = time.time()
     glb = Glb(2048)
+    if '--weak' in sys.argv:                                   # only to see its numbers
+        return bake(None, '_Weak', 1.3, 24, 1, (.02, .02, .01), WEAK)
     b, lamps = bake(glb, '', .60 if quick else .36, *((24, 1) if quick else (128, 3)), (.009, .004, .003), (0, 0, 0))
     if '--only' not in sys.argv:
-        bake(glb, '_Weak', .80, *((24, 1) if quick else (128, 3)), (.02, .02, .01), (15800, 700, 1100))
+        bake(glb, '_Weak', 1.3, *((24, 1) if quick else (128, 3)), (.02, .02, .01), WEAK)
     glb.save(os.path.join(OUT, 'room.glb'))
     json.dump(dict(marks={k: [[round(float(x), 4) for x in a], round(d, 2)] for k, (a, d) in b.marks.items()}, solid=b.solid,
                    lamps=[dict(at=[round(float(x), 3) for x in q.at], power=float(q.power), kind=q.kind) for q in lamps], round=R.IN), open(os.path.join(OUT, 'room.json'), 'w'), separators=(',', ':'))

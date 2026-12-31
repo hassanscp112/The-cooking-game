@@ -36,6 +36,9 @@ func _ready() -> void:
 				_house(see.view, night, w[1])
 				night.show_hour()
 				night.clear_air()
+			"hide":                                              # Room, Combs, Loose, Flames ...: to find out whose fault something is
+				for n: Node in own.find_children(w[1], "", true, false):
+					n.hide()
 			"cam":
 				cam.fov = float(w[7])
 				cam.look_at_from_position(Vector3(float(w[1]), float(w[2]), float(w[3])), Vector3(float(w[4]), float(w[5]), float(w[6])))

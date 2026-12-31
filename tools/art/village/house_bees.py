@@ -218,7 +218,7 @@ def roof(p):
             sheet(p['bark'], L, out_of(w) + [0, .4, 0], uv=np.stack(np.meshgrid([0, .02], [0, .07, .15]), 2), c=np.tile(np.array([.7, 1., .7])[:, None, None] * [1, 0, 0, 0], (1, 2, 1)))
     # its brim from below: straw, and the ends of the rafters it lies on
     under = lambda a, r: bell(a, np.interp(r, [OUT - .35, 5.16], [_t_at(OUT - .35), 0.]), -THICK * np.interp(r, [OUT - .3, 5.16], [1., .45]))
-    rr = np.array([5.17, 4.95, 4.6, 4.25, OUT - .35])
+    rr = np.array([5.17, 4.95, 4.6, 4.25, OUT - .10])            # it ends in the wall: any further and one sees it in the room
     P = np.stack([bell(a, 0. * a, -.06)] + [under(a, r) for r in rr[1:]], 1)
     run = np.round(TAU * 4.6 / 2) * a / TAU
     sheet(p['reed'], P, np.array([0, -1., 0]), uv=np.stack([np.repeat(run[:, None], 5, 1), np.tile(np.array([0, .12, .3, .5, .75]), (n + 1, 1))], 2), c=np.tile(np.array([.80, .72, .62, .52, .4])[None, :, None] * [1, 0, 0, 0], (n + 1, 1, 1)))
@@ -492,7 +492,7 @@ def chimney(p):
         quad(p['clay'], [a, b, ib, ia], [[0, 0], [.1, 0], [.1, .1], [0, .1]], shade(.8), up3(0, 1, 0))
         quad(p['iron:char'], [ia, ib, ib - [0, .3, 0], ia - [0, .3, 0]], [[0, 0], [.1, 0], [.1, .1], [0, .1]], shade(.5), m - (a + b) / 2)
     q = way[0] + (way[-1] - way[0]) * .30
-    for i, y in enumerate((5.78, 5.92)):                               # where it comes out of the roof straw is packed round it
+    for i, y in enumerate((5.86, 5.98)):                               # where it comes out of the roof straw is packed round it
         c = np.array([np.interp(y, way[:, 1], way[:, j]) for j in range(3)])
         w = np.linspace(0, TAU, 15)
         tube(p['straw'], c + np.stack([np.cos(w) * (.52 - .05 * i), .22 * np.cos(w - .9) * -1 - .05, np.sin(w) * (.52 - .05 * i)], 1), np.full(15, .11), 6, 2., even, .06, i, start=[0, 1, 0])
