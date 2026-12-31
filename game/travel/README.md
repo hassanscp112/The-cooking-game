@@ -37,7 +37,7 @@ Let go of the button and it stays where it is. Anybody can go on from there. Whi
 - **`assets/travel/eaves.json`** says where roofs and signs of the village hang so low that the carts would touch them. Bake it again whenever the village moves: `tests/eaves.tscn -- bake journey`, then `-- check_ journey`.
 - **People:** whoever stands beside the road is driven round, whoever walks waits at the edge (`_lets_by`, `_steps_off`), and the horses stop for everybody who is or soon will be before them (`_someone_ahead`), but for six seconds at most.
 - **Travelers at the camp:** there are always some who wait. While somebody holds the button nobody new sets off (`Journey.warm()`). Once the tripod is folded (`breaks_up()`) whoever waits goes on along the road, whoever has food finishes it and pays (`Guests.goes_on()`), and the counter goes only when nobody needs it (`who_is_left()`). One click takes only the pot down: then they stay.
-- **Room under the village's roofed bridge**, both carts: 1.6 m over their roofs, 10 cm at the sides for whoever drives right along its wall (village of 2026-12-31). `tests/under_bridge.tscn` measures it on the real shapes.
+- **Room under the village's roofed bridge**, both carts: 1.5 m over their roofs, 10 cm at the sides for whoever drives right along its wall (village of 2026-12-31). `tests/under_bridge.tscn` measures it on the real shapes.
 
 ## Checks
 
