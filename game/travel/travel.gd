@@ -36,7 +36,7 @@ const SIT := OpenCart.HALF.y - 0.33            # so far in that no hood touches 
 const SEAT := [[Vector3(BENCH_X, BENCH, 0.0), -90.0], [Vector3(0.62, 1.0, SIT), 180.0], [Vector3(0.0, 1.0, SIT), 180.0], [Vector3(-0.62, 1.0, SIT), 180.0]]
 const COMES := [Vector3(-OpenCart.HALF.x - 4.6, 0, 1.9), Vector3(1.2, 0, 2.3), Vector3(OpenCart.HALF.x + 3.3, 0, 2.3)]      # how the horse walks round the cart until it is before the shafts
 const BACK := 1.75               # so far before them it turns round, and then it steps back in between
-const STEPS_BACK := 1.0          # metres a second
+const STEPS_BACK := 1.4          # metres a second
 
 const GRAIN := 0.1
 const SOFT := 14                 # so many grains to both sides are mixed
@@ -421,7 +421,7 @@ func _call_horse(come: bool) -> void:
 	horse.led = Callable()
 	stable.goes(horse)
 	horse.pace = 4.4 if come else 2.4
-	horse.brisk = 1.5 if come else 0.7
+	horse.brisk = 2.2 if come else 0.7
 	if train.two():
 		_gap = Train.AHEAD if come else _gap
 		var way_ := train.first_walks(come, in_front)

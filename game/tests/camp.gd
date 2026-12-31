@@ -130,6 +130,12 @@ func why_() -> void:
 
 # ------------------------------------------------------------ films
 
+## with the ring and the row of small pictures, as one sees it when playing
+func roll(on: bool) -> void:
+	main.hud.visible = cam == null or not cam.current
+	super(on)
+
+
 ## through your own eyes: pack, harness
 func film_pack() -> void:
 	c.place = Vector2(1.6, -3.0)
@@ -150,6 +156,8 @@ func film_start() -> void:
 	roll(true)
 	await secs(0.6)
 	await hold(leg_(), func() -> bool: return t.loaded())
+	await secs(0.2)
+	await go_to(3.2, 1.75, Vector3(6.0, 1.2, 0.0))
 	while not t.ready_for_it():
 		await get_tree().process_frame
 	await hold((t.cart.get_node("Shafts") as Node3D).global_transform * Vector3(1.6, 0, 0.36 * signf(from_cart(c.head).z)), func() -> bool: return t.hitched and t.reins)
@@ -175,13 +183,14 @@ func film_free() -> void:
 	roll(true)
 	await secs(0.3)
 	print("FREE %.1f s " % await follow([Vector2(44, 49), Vector2(50, 43)], false), what())
-	print("FREE %.1f s " % await follow([Vector2(55, 38), Vector2(59, 31)], true, 4.0), what())
+	print("FREE %.1f s " % await follow([Vector2(55, 38), Vector2(61, 29), Vector2(66, 20), Vector2(71, 13)], true, 4.0), what())
 	await keys(0, 0, 0.3)
 	while t.v > 0.8:
 		await keys(0, 1, 0.05)
 	while t.v != 0.0:
 		await keys(0, 0, 0.05)
 	await secs(0.3)
+	await see(t.spot() + Vector3.UP, 0.9)                    # one gets off to where one looks
 	f.hop = true
 	await frames(2)
 	f.hop = false
@@ -191,14 +200,17 @@ func film_free() -> void:
 	roll(false)
 
 
-## over the bridge and up the street
+## over the bridge, and at a gallop up to the green
 func film_street() -> void:
-	await at_place(Vector2(86.0, 51.8), Vector2(0.9, -0.42))
+	await at_place(Vector2(38.0, 50.0), Vector2(1.0, 0.1))
 	await secs(0.6)
 	roll(true)
 	await secs(0.2)
-	print("STREET %.1f s " % await follow(lane(24.0, 150.0).filter(func(p: Vector2) -> bool: return p.x > 92.0 and p.x < 142.0), false), what())
-	await keys(0, 0, 1.4)
+	var l := lane(24.0, 172.0)
+	print("STREET %.1f s " % await follow(l.filter(func(p: Vector2) -> bool: return p.x > 44.0 and p.x < 70.0), false), what())
+	print("STREET %.1f s " % await follow(l.filter(func(p: Vector2) -> bool: return p.x > 70.0 and p.x < 108.0), true, 5.0), what())
+	print("STREET %.1f s " % await follow(l.filter(func(p: Vector2) -> bool: return p.x > 108.0 and p.x < 141.0), false), what())
+	await keys(0, 0, 1.6)
 	roll(false)
 
 

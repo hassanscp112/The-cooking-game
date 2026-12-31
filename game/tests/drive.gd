@@ -147,7 +147,8 @@ func follow(points: Array, fast := false, near := 3.0, until := 90.0, round_ := 
 			print("   ", what(), " to ", to)
 		slow = slow + 1 if absf(t.v) < 0.1 else 0
 		if slow > 90:
-			print("   stands before something: ", what())
+			var q := t.coach.p + Vector2.from_angle(t.coach.h) * 0.6
+			print("   stands before something: ", what(), " land %.2f there %.2f beds %.2f walk %.2f others %s tables %d" % [Coachman.land(q), t.coach.room(q), VillageLand.cart_room(q), Clearing.room_at(q), t.coach.others.filter(func(o: Vector3) -> bool: return q.distance_to(Vector2(o.x, o.y)) < o.z + 1.5), t.coach.tables.size()])
 			slow = 0
 			f.walk = Vector2(0, 1)
 			again = again + 3.0 if h.distance_to(stood) < 4.0 else 3.0

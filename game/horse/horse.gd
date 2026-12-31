@@ -122,8 +122,12 @@ func stand_at(p: Vector3, facing: float) -> void:
 	_apply()
 
 
+var _goal := Vector3.ZERO                         # where it was told to end
+
+
 func walk(points: Array, facing := INF) -> void:
 	_path.assign(points)
+	_goal = _path[-1] if _path else position
 	_from = position
 	_end = facing
 
@@ -259,8 +263,8 @@ func _travel(dt: float) -> void:
 		var left := d.length()
 		for i in _path.size() - 1:
 			left += _flat(_path[i] - _path[i + 1]).length()
-		if _path.size() == 1 and (d.length() < 0.03 or d.dot(dir(yaw)) < 0.0 and d.length() < 0.3):
-			_path.pop_front()
+		if _path.size() == 1 and (d.length() < (0.03 if brisk <= 1.0 or _end == INF else 0.45) or d.dot(dir(yaw)) < 0.0 and d.length() < 0.3):
+			_goal = _path.pop_front()
 			if _path.is_empty() and _end == INF:
 				arrived.emit()
 		else:
@@ -268,14 +272,16 @@ func _travel(dt: float) -> void:
 			want = minf(pace, sqrt(2.0 * brisk * left) + 0.05) * clampf(1.6 - absf(turn_to), 0.12, 1.0)
 	elif _end != INF:
 		turn_to = wrapf(_end - yaw, -PI, PI)
-		if absf(turn_to) < 0.02:
+		if brisk > 1.0:                                       # in a hurry it takes the last steps while it turns
+			position = position.move_toward(Vector3(_goal.x, position.y, _goal.z), dt * 0.6)
+		if absf(turn_to) < 0.02 and (brisk <= 1.0 or _flat(_goal - position).length() < 0.02):
 			yaw = _end
 			_end = INF
 			turn_to = 0.0
 			arrived.emit()
 	speed = move_toward(speed, want, dt * (0.9 + brisk if want > speed else 1.7 + brisk))
 	var most := lerpf(0.75, 1.15, _trot) * (0.3 + brisk)
-	_turning = move_toward(_turning, clampf(turn_to * 2.2, -most, most), dt * 3.0)
+	_turning = move_toward(_turning, clampf(turn_to * 2.2 * clampf(brisk, 1.0, 2.0), -most, most), dt * 3.0 * clampf(brisk, 1.0, 2.0))
 	yaw = wrapf(yaw + _turning * dt, -PI, PI)
 	position += dir(yaw) * speed * dt
 

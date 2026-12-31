@@ -17,6 +17,7 @@ const SHIES := 11.0              # and that hard they stop at worst: when they t
 const TRIES := [0.04, 0.09, 0.15, 0.21, 0.27]      # so much sharper or wider it tries: round a tree, but not off to somewhere else. Then it rather goes slower
 const CROOKED := 0.42            # the land may be so much higher on one side than on the other, for every metre
 const STEEP := 0.50              # and rise so much
+const BANK := 1.0                # and so high is the bank of a brook at most: that they go down and up again
 
 var way: TravelWay
 var p := Vector2.ZERO
@@ -111,13 +112,21 @@ func _reach(to: float, far: float) -> float:
 		was = r
 		stuck = minf(r, 0.0) if stuck < 0.0 else 0.0
 		var up := Clearing.high(q)
-		if absf(up - high) > STEEP * 0.5:
+		if absf(up - high) > STEEP * 0.5 and not _only_a_bank(q, a, up, high):
 			return s - 0.5
 		high = up
 		var side := Vector2.from_angle(a).orthogonal() * 0.75
-		if absf(Clearing.high(q + side) - Clearing.high(q - side)) > CROOKED * 1.5:
+		var tips := absf(Clearing.high(q + side) - Clearing.high(q - side))
+		if tips > CROOKED * 1.5 and (tips > 0.85 or not _only_a_bank(q, a + PI * 0.5, up, up)):
 			return s - 0.5
 	return far
+
+
+## The bank of a brook: steep, but not for long, and nowhere deeper than a horse walks through. What goes on being steep is a wall
+static func _only_a_bank(q: Vector2, a: float, up: float, was: float) -> bool:
+	var way_ := Vector2.from_angle(a)
+	return absf(up - was) < 0.5 and range(1, 6).all(func(i: int) -> bool: return absf(Clearing.high(q + way_ * i * 0.5) - was) < BANK) \
+		and range(1, 6).all(func(i: int) -> bool: return absf(Clearing.high(q - way_ * i * 0.5) - was) < BANK)
 
 
 ## So much more room there is here than horses and carts need, less than 0: too little
