@@ -17,9 +17,10 @@ import light
 import parts
 import room_butcher
 import rooms
+from household import lights
 from hand import Bag, fine
 from sdfkit import Glb
-from thin import fairly, thinner, used  # noqa: F401
+from thin import fairly, lengths, thinner, used  # noqa: F401
 from tiles import METRES, NAMES
 
 OUT = os.path.join(HERE, '..', '..', 'game', 'shops')
@@ -52,6 +53,22 @@ def thin(v, u, c, w, t, off, small=None, food=None):
     t = foods.real(v, t)
     t, v, u, c, w = used(t, v, u, c, w)
     return v, u, c, w, t
+
+
+def add(glb, name, v, uv, c, w, tri, goal=22000):
+    """a room's shape, and once more as NAME_Weak for weak phones, with at most `goal` triangles: the same things in the same places, only rougher. The game asks Village.shape(model, NAME) for the one it needs"""
+    glb.add(name, v, np.zeros_like(v) + [0, 1, 0], uv, tri, glb.material('room'), colours=c, uv2=w)
+    if len(tri) <= goal * 1.1:
+        return
+    a = np.concatenate([c, w[:, 1:]], 1) * [.40, .28, .30, .30, .40]
+    t = tri[lengths(v, tri) > .035]                            # crumbs first
+    for fair, off in ((.012, .015), (.02, .02), (.03, .03), (.045, .04), (.065, .055), (.09, .08), (.12, .11)):
+        t = np.asarray(fairly(v, uv * .5, a, t, off, fair)).reshape(-1, 3)
+        if len(t) <= goal:
+            break
+    t, v, uv, c, w = used(t, v, uv, c, w)
+    glb.add(name + '_Weak', v, np.zeros_like(v) + [0, 1, 0], uv, t, glb.material('room'), colours=c, uv2=w)
+    print('%-8s %6d for a weak phone, things off by up to %.1f %% of their length' % (name, len(t), fair * 100))
 
 
 def from_afar(v, tri, b):
@@ -139,6 +156,7 @@ def make(name, quick, glb):
     k = t[:, 0] == GLOW
     day = k & (np.array([name == 'gear'] * len(k)) & (np.linalg.norm(p.max(1) - p.min(1), axis=1) > .3))
     l[t[:, 0] == HORN] = (.16, 0, 0)                              # a lantern's horn
+    l = lights.glow(b, p, t, l)                                 # and what burns behind it
     l[day] = (0, .8, 0)                                       # the day behind the cracks of the barn
     if 'embers' in b.marks:
         e = b.marks['embers'][0]
@@ -162,11 +180,9 @@ def make(name, quick, glb):
         v, uv, c, w, tri = (np.concatenate([q[i] for q in bits]) for i in range(5))
     else:
         v, uv, c, w, tri = thin(v, uv, c, w, tri, getattr(b, 'off', .009), small, food)
-    n = np.zeros_like(v) + [0, 1, 0]
     if hasattr(b, 'hang'):                                     # what hangs on strings, and leaves on their way down: in the same piece, but every corner knows which string it hangs on
         v, uv, c, w, tri = hanging(b, p, (v, uv, c, w, tri))
-        n = np.zeros_like(v) + [0, 1, 0]
-    glb.add(name, v, n, uv, tri, glb.material('room'), colours=c, uv2=w)
+    add(glb, name, v, uv, c, w, tri)
     near = [(v, uv, c, w, tri)]
     if swung:
         P, U, T, B, S = swung

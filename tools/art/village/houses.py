@@ -141,10 +141,10 @@ def disc(s, m, n, r, thick, sides=9, turn=0.):
 # ------------------------------------------------------------ the homes
 
 
-def side_window(p, x, y, z, w, h, seed=0, shut=('green', 2.8, 2.6), box=None):
+def side_window(p, x, y, z, w, h, seed=0, shut=('green', 2.8, 2.6), box=None, **more):
     """the same window in the wall on the right (x > 0) or on the left"""
     q = Pile()
-    window(q, 0, y, w, h, abs(x) - .15, shut=shut, seed=seed, box=box)
+    window(q, 0, y, w, h, abs(x) - .15, shut=shut, seed=seed, box=box, **more)
     m = np.eye(4)
     m[:3, 0], m[:3, 2], m[:3, 3] = ([0, 0, -1], [1, 0, 0], [0, 0, z]) if x > 0 else ([0, 0, 1], [-1, 0, 0], [0, 0, z])
     q.into(p, m)
