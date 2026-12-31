@@ -33,8 +33,8 @@ MORE = {
 }
 FOODS |= MORE
 # triangles for one that lies where a nose comes close: from 16 corners round on the ink sees a round thing and not its faces
-NEAR = {'carrot': 90, 'onion': 124, 'mushroom': 120, 'potato': 84, 'beetroot': 100, 'pepper': 150, 'garlic': 160, 'spinach': 170, 'parsley': 190, 'cucumber': 76, 'tomato': 92, 'lemon': 84, 'chili': 40,
-        'pumpkin': 230, 'cloth': 260, 'oil_cruet': 260, 'honey_pot': 260, 'pepper_bowl': 180, 'turmeric_bowl': 180}
+NEAR = {'carrot': 68, 'onion': 76, 'mushroom': 80, 'potato': 66, 'beetroot': 68, 'pepper': 104, 'garlic': 88, 'spinach': 90, 'parsley': 104, 'cucumber': 58, 'tomato': 68, 'lemon': 70, 'chili': 30,
+        'pumpkin': 130, 'cloth': 120, 'oil_cruet': 180, 'honey_pot': 160, 'pepper_bowl': 100, 'turmeric_bowl': 100}
 _kept = {}
 
 
@@ -127,11 +127,11 @@ def rounder(v, u, t, many, paint=True):
 
 
 def model(name, near=False):
-    """corners, places on its own small tile (0 to 1), triangles. near: with as many triangles as NEAR says"""
+    """corners, places on its own small tile (0 to 1), triangles. near: with as many triangles as NEAR says; .6: with six tenths of them, for one that lies under others or hangs high"""
     if (name, near) in _kept:
         return _kept[name, near]
     file, mesh, paint, many, dots = FOODS[name]
-    many = NEAR.get(name, many) if near else many
+    many = max(16, int(NEAR.get(name, many) * near)) if near else many
     j, acc = read_glb(os.path.join(GAME, file))
     m = next(x for x in j['meshes'] if x['name'] == mesh)
     q = m['primitives'][0]

@@ -162,8 +162,9 @@ func show_tops() -> void:
 		var a: Array = about.tops[k]
 		var m := MeshInstance3D.new()
 		m.name = "Top_" + k
-		m.mesh = Foods.skin(k)
-		m.material_override = Foods.look(k)
+		var id := k if not k.get_slice("_", k.get_slice_count("_") - 1).is_valid_int() else k.left(k.rfind("_"))      # "potato_2": a second heap
+		m.mesh = Foods.skin(id)
+		m.material_override = Foods.look(id)
 		m.transform = Transform3D(Vector3(a[0], a[1], a[2]), Vector3(a[3], a[4], a[5]), Vector3(a[6], a[7], a[8]), Vector3(a[9], a[10], a[11]))
 		add_child(m)
 
@@ -185,6 +186,9 @@ func _brook(plain: bool) -> void:
 
 
 func _process(dt: float) -> void:
+	if about.has("by_day"):                                   # full of windows and doors: the day is enough, the lanterns only glimmer until the evening
+		var h := Day.hour
+		paint.set_shader_parameter("lamps", lerpf(about.by_day, about.get("by_night", 1.0), maxf(smoothstep(16.5, 19.0, h), smoothstep(8.0, 6.0, h))))
 	if _strings and is_visible_in_tree():
 		_swing(minf(dt, 0.05))
 

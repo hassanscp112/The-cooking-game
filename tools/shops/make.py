@@ -118,10 +118,14 @@ def rougher(v, uv, c, w, tri, goal, n=None, jars=None):
     return v, uv, c, w, n, t, fair
 
 
-def add(glb, name, v, uv, c, w, tri, goal=22000, n=None, jars=None):
+def add(glb, name, v, uv, c, w, tri, goal=22000, n=None, jars=None, weak=None):
     """a room's shape, and once more as NAME_Weak for weak phones, with at most `goal` triangles: the same things in the same places, only rougher. The game asks Village.shape(model, NAME) for the one it needs"""
     n = np.zeros_like(v) + [0, 1, 0] if n is None else n
     glb.add(name, v, n, uv, tri, glb.material('room'), colours=c, uv2=w)
+    if weak is not None:                                       # built a second time from simpler shapes that are all whole: plain.py
+        v, uv, c, w, tri, n = weak
+        glb.add(name + '_Weak', v, n, uv, tri, glb.material('room'), colours=c, uv2=w)
+        return
     if len(tri) <= goal * 1.1:
         return
     v, uv, c, w, n, t, fair = rougher(v, uv, c, w, tri, goal, n, jars)
@@ -255,7 +259,11 @@ def make(name, quick, glb):
     if hasattr(b, 'hang'):                                     # what hangs on strings, and leaves on their way down: in the same piece, but every corner knows which string it hangs on
         v, uv, c, w, tri = hanging(b, whole, (v, uv, c, w, tri))
         n = np.concatenate([n, np.zeros_like(v[len(n):]) + [0, 1, 0]])
-    add(glb, name, v, uv, c, w, tri, b.h.get('weak', 22000), n, b.h.get('jars'))
+    weak = None
+    if getattr(b, 'plain', False):
+        import plain
+        weak = plain.room(name, quick)
+    add(glb, name, v, uv, c, w, tri, b.h.get('weak', 22000), n, b.h.get('jars'), weak)
     near = [(v, uv, c, w, tri)]
     if swung:
         add(glb, 'Swung', V_, UV_, C_, W_, TR_, b.h.get('weak_swung', 8000))

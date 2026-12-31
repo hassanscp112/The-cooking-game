@@ -13,7 +13,7 @@ var ear := StandInShop.Listens.new()
 func tests() -> Array[Callable]:
 	super()
 	m = k.get_node("Market")
-	return [_every_ware, _full_shelves, _by_hand, _put_back, _both_hands, _basket, _every_cart_has_it, _more_of_the_same, _one_round, _press_by_press, _not_enough, _with_the_jar, _nobody_steals, _friend_later, _borrowed, _a_station, _sets_it_up, _todays_cut, _cut_in_the_basket, _every_cut_lies_still, _in_a_pot, _nobody_at_the_cart, _saved, _hours, _everybody_gone]
+	return [_every_ware, _full_shelves, _by_hand, _put_back, _both_hands, _basket, _every_cart_has_it, _in_two_places, _one_round, _press_by_press, _not_enough, _with_the_jar, _nobody_steals, _friend_later, _borrowed, _a_station, _sets_it_up, _todays_cut, _cut_in_the_basket, _every_cut_lies_still, _in_a_pot, _nobody_at_the_cart, _saved, _hours, _everybody_gone]
 
 
 func opens(shop: String) -> void:
@@ -127,7 +127,7 @@ func _full_shelves() -> void:
 	check("nothing lies there while nobody is near", s.stock.is_empty() and not k.items.any(func(it: Item) -> bool: return it.id >= Market.FIRST and it.id <= Market.LAST))
 	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
 	await wait(1.4)
-	check("one of everything lies on the shelf", s.stock.size() == s.wares.size() and s.wares.size() == Worth.for_sale("grocery").size() + 1, [s.stock.size(), s.wares.size()])
+	check("one of everything lies on the shelf", s.stock.size() == s.wares.size() and s.foods().size() == Worth.for_sale("grocery").size() + 1, [s.stock.size(), s.wares.size(), s.foods().size()])
 	var off := []
 	for id: String in s.stock:
 		var it := on_shelf(id)
@@ -284,24 +284,31 @@ func _every_cart_has_it() -> void:
 	check("outside it is still there", onions.call() == 1, trug().things)
 
 
-## a row of pots that is only painted: a press there takes the real one from its place
-func _more_of_the_same() -> void:
+## honey stands in two places, and beside the second one there is a row that is only painted: one can take it wherever one sees it
+func _in_two_places() -> void:
 	await wear()
 	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
 	await wait(1.4)
-	var p: Vector3 = (r.find_child("also_honey_1", true, false) as Node3D).global_position
-	await at(p + Vector3(0.10, 0.05, 0), 0.4, 0.9)
-	await wait(0.1)
-	check("a look at any of them means honey", f.job == "take" and f._job.get("_id") == "honey", [f.job, f._job.get("_id") if f._job else ""])
-	await at(p + Vector3(0.45, 0.0, 0), 0.4, 0.9)
+	check("one lies in either place", on_shelf("honey") != null and on_shelf("honey_2") != null and s.foods().count("honey") == 1 and "honey_2" not in s.foods(), s.stock)
+	check("either has its slate", s._slates["honey"][2] == "12" and s._slates["honey_2"][2] == "12", [s._slates["honey"][2], s._slates["honey_2"][2]])
+	var first := on_shelf("honey")
+	var it := on_shelf("honey_2")
+	var row: Vector3 = (r.find_child("also_honey_1", true, false) as Node3D).global_position
+	for w: Array in [["the pot", it.global_position + Vector3.UP * 0.05], ["its slate", (r.find_child("price_honey_2", true, false) as Node3D).global_position], ["the painted ones beside it", row + Vector3(0.1, 0.03, 0)]]:
+		await at(w[1], 1.0, 1.5)
+		await wait(0.1)
+		check("a look at %s means the honey there" % w[0], f.job == "take" and f._job.get("_id") == "honey" and f._job.get("_at") == "honey_2", [f.job, f._job.get("_id") if f._job else "", f._job.get("_at") if f._job else ""])
+	await at(row + Vector3(0.5, 0.0, 0), 1.0, 1.5)
 	await wait(0.1)
 	check("beside them it doesn't", f.job != "take", f.job)
-	await at(p, 0.4, 0.9)
+	await at(row, 1.0, 1.5)
 	await click()
-	check("and a press takes it", await until(func() -> bool: return "honey" in s.carries(c), 2.5), s.carries(c))
+	check("a press takes the one that stands there", await until(func() -> bool: return "honey" in s.carries(c), 2.5) and (not is_instance_valid(it) or not it.shelved) and on_shelf("honey") == first and first.shelved, [s.carries(c), it])
 	await wait(1.4)
+	check("and the next one is there", on_shelf("honey_2") != null and on_shelf("honey_2") != it and on_shelf("honey_2").shelved)
+	check("both slates say that somebody has it", s._slates["honey"][2] == "12b" and s._slates["honey_2"][2] == "12b", [s._slates["honey"][2], s._slates["honey_2"][2]])
 	await grab("honey")
-	check("the same again, and it is back", await until(func() -> bool: return "honey" not in s.carries(c), 1.5), s.carries(c))
+	check("in the other place it goes back too", await until(func() -> bool: return "honey" not in s.carries(c), 1.5), s.carries(c))
 
 
 ## all that is left in this shop, in one round
@@ -312,7 +319,7 @@ func _one_round() -> void:
 	await wait(1.4)
 	var had := e.coins
 	var cost := 0
-	var list := s.wares.keys().filter(func(id: String) -> bool: return not m.has(id) and id not in ["honey", "lemon", "parsley"])
+	var list := s.foods().filter(func(id: String) -> bool: return not m.has(id) and id not in ["honey", "lemon", "parsley"])
 	for id: String in list:
 		cost += Market.price(id)
 		await grab(id)

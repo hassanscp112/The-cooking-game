@@ -37,7 +37,7 @@ class Room(Bag):
         return [(self.w - q[1], self.w - q[0], q[2], q[3]) for q in (self.h['door'], self.h['hatch'])]
 
     def pile(self, kind, at, half, many, turn=0., round_=False, layers=None, ware=True, up=.10, lies=None):
-        """so many of a food let go over a box of `half` (x, z) round `at`: they fall and come to lie, see piles.py. ware: the topmost one can be taken"""
+        """so many of a food let go over a box of `half` (x, z) round `at`: they fall and come to lie, see piles.py. ware: the topmost one can be taken; 'potato_2' if there is another heap of it"""
         self.piles.append(dict(kind=kind, at=[float(v) for v in at], half=[float(v) for v in half], many=many, turn=float(turn), round=round_, ware=ware, up=up, lies=lies))
 
     def model(self, file, mesh, at, turn=0., tilt=0., roll=0., size=1., paint=None):
@@ -70,14 +70,20 @@ def finished(make, name):
         if with_heaps and os.path.exists(file):
             from scipy.spatial.transform import Rotation
             for h in json.load(open(file)):
+                A = np.array([q[:3] for q in h['at']])
                 for i, q in enumerate(h['at']):
                     m = np.eye(4)
                     m[:3, :3], m[:3, 3] = Rotation.from_quat(q[3:]).as_matrix(), q[:3]
                     last = i == len(h['at']) - 1 and h['ware']
                     if last:                                   # the topmost one is a real one, the game puts it there
-                        b.tops[h['kind']] = [round(float(x), 4) for x in m[:3].T.reshape(-1)]
-                        b.mark('ware_' + h['kind'], q[:3])
+                        name_ = h['ware'] if isinstance(h['ware'], str) else h['kind']      # 'potato_2': a second place for the same food
+                        b.tops[name_] = [round(float(x), 4) for x in m[:3].T.reshape(-1)]
+                        b.mark('ware_' + name_, q[:3])
                     else:
-                        foods.into(b, h['kind'], m, getattr(b, 'near', False))
+                        near = getattr(b, 'near', False)
+                        d = A - A[i]
+                        if near and len(A) > 6 and ((np.hypot(d[:, 0], d[:, 2]) < np.maximum(d[:, 1], 0) * 1.1 + .012) & (d[:, 1] > .025)).any():      # others lie on it, so little of it shows
+                            near = .4
+                        foods.into(b, h['kind'], m, near)
         return b
     return f
