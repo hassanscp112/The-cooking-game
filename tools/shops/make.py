@@ -17,7 +17,7 @@ import light
 import parts
 import room_butcher
 import rooms
-from household import lights
+from household import lights, wax
 from hand import Bag, fine
 from sdfkit import Glb
 from thin import fairly, lengths, thinner, used  # noqa: F401
@@ -26,6 +26,7 @@ from tiles import METRES, NAMES
 OUT = os.path.join(HERE, '..', '..', 'game', 'shops')
 GLOW, COAL, HORN, WOOL, ROPE = (NAMES.index(q) for q in ('glow', 'coal', 'horn', 'wool', 'rope'))
 FOOD = [i for i, q in enumerate(NAMES) if q.startswith(('food', 'more'))]     # skins of foods
+FAIR, MOST = (.004, .006, .008, .012), 112000                      # how far off a thing may be, as a share of its length: as little as fits into so many triangles
 squeeze = lambda x: np.sqrt(np.clip(x, 0, 4) / 4)
 
 
@@ -41,14 +42,14 @@ def corners(p, u, b, t, s, l):
     return P[first], U[first], c[first], np.stack([np.repeat(tiles, 3)[first].astype(float), e[first]], 1), one.reshape(n, 3)
 
 
-def thin(v, u, c, w, t, off, small=None, food=None):
+def thin(v, u, c, w, t, off, small=None, food=None, fair=FAIR[1]):
     """small: which triangles belong to something so fine that it would fall flat; there only what lies in one line is joined. food: which belong to food, that keeps its shape better than the rest"""
     a = np.concatenate([c, w[:, 1:]], 1)
     keep = t[:0] if small is None or not small.any() else np.asarray(thinner(v, u * .1, a * .1, t[small], .0015, crumbs=False)).reshape(-1, 3)
     if food is not None and food.any():
-        keep = np.concatenate([keep, fairly(v, u * .5, a * [.40, .28, .30, .30, .40], t[food & ~small], min(off, .009), most=.002)])
+        keep = np.concatenate([keep, fairly(v, u * .5, a * [.40, .28, .30, .30, .40], t[food & ~small], min(off, .009), min(fair, .008), most=.002)])
         small = small | food
-    t = fairly(v, u * .5, a * [.40, .28, .30, .30, .40], t if small is None else t[~small], off)
+    t = fairly(v, u * .5, a * [.40, .28, .30, .30, .40], t if small is None else t[~small], off, fair)
     t = np.concatenate([np.asarray(t).reshape(-1, 3), keep])
     t = foods.real(v, t)
     t, v, u, c, w = used(t, v, u, c, w)
@@ -61,8 +62,9 @@ def add(glb, name, v, uv, c, w, tri, goal=22000):
     if len(tri) <= goal * 1.1:
         return
     a = np.concatenate([c, w[:, 1:]], 1) * [.40, .28, .30, .30, .40]
-    t = tri[lengths(v, tri) > .035]                            # crumbs first
-    for fair, off in ((.012, .015), (.02, .02), (.03, .03), (.045, .04), (.065, .055), (.09, .08), (.12, .11)):
+    t = tri
+    for fair, off, crumbs in ((.012, .015, .03), (.02, .02, .035), (.03, .03, .04), (.045, .04, .05), (.065, .055, .06), (.09, .08, .08), (.12, .11, .10), (.12, .11, .14)):
+        t = t[lengths(v, t) > crumbs]
         t = np.asarray(fairly(v, uv * .5, a, t, off, fair)).reshape(-1, 3)
         if len(t) <= goal:
             break
@@ -157,6 +159,7 @@ def make(name, quick, glb):
     day = k & (np.array([name == 'gear'] * len(k)) & (np.linalg.norm(p.max(1) - p.min(1), axis=1) > .3))
     l[t[:, 0] == HORN] = (.16, 0, 0)                              # a lantern's horn
     l = lights.glow(b, p, t, l)                                 # and what burns behind it
+    l = wax.glow(p, t, l, b.marks)
     l[day] = (0, .8, 0)                                       # the day behind the cracks of the barn
     if 'embers' in b.marks:
         e = b.marks['embers'][0]
@@ -169,17 +172,21 @@ def make(name, quick, glb):
     can = k.sum()
     small = np.isin(t[k][:, 0], (WOOL, ROPE)) | np.isin(s[k], list(getattr(b, 'fine', ())))
     food = np.isin(t[k][:, 0], FOOD)
-    if getattr(b, 'grain', None):
-        off, bits, at = by_reach(v, tri, b.grain), [], 0
+    all_, off = (v, uv, c, w, tri), by_reach(v, tri, b.grain) if getattr(b, 'grain', None) else np.full(len(tri), getattr(b, 'off', .009))
+    for fair in FAIR:
+        bits, at = [], 0
         for o in np.unique(off):
             q = off == o
-            bits.append(thin(v, uv, c, w, tri[q], o, small[q], food[q]))
+            bits.append(thin(*all_[:4], tri[q], o, small[q], food[q], fair))
         for q in bits:
             q[4][:] += at
             at += len(q[0])
-        v, uv, c, w, tri = (np.concatenate([q[i] for q in bits]) for i in range(5))
-    else:
-        v, uv, c, w, tri = thin(v, uv, c, w, tri, getattr(b, 'off', .009), small, food)
+        v, uv, c, w = (np.concatenate([q[i] for q in bits]) for i in range(4))
+        left = np.concatenate([q[4] for q in bits])
+        if len(left) <= MOST:
+            break
+    tri = left
+    print('%-8s nothing is off by more than %.1f %% of its length' % (name, fair * 100))
     if hasattr(b, 'hang'):                                     # what hangs on strings, and leaves on their way down: in the same piece, but every corner knows which string it hangs on
         v, uv, c, w, tri = hanging(b, p, (v, uv, c, w, tri))
     add(glb, name, v, uv, c, w, tri)
