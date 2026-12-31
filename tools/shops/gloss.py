@@ -16,7 +16,7 @@ def beaten(v, w, t, all_=False):
     if not on.any():
         return on
     of = pieces(v, t)
-    whole = (np.bincount(of, on) / np.bincount(of))[of] > .3
+    whole = (np.bincount(of, on) / np.maximum(np.bincount(of), 1))[of] > .3
     return whole if all_ else on | whole & (skin == BRIGHT)
 
 
