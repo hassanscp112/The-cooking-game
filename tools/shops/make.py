@@ -124,8 +124,9 @@ def add(glb, name, v, uv, c, w, tri, goal=22000, n=None, jars=None, weak=None):
     glb.add(name, v, n, uv, tri, glb.material('room'), colours=c, uv2=w)
     if weak is not None:                                       # built a second time from simpler shapes that are all whole: plain.py
         v, uv, c, w, tri, n = weak
-        glb.add(name + '_Weak', v, n, uv, tri, glb.material('room'), colours=c, uv2=w)
-        return
+        if len(tri) <= goal:
+            glb.add(name + '_Weak', v, n, uv, tri, glb.material('room'), colours=c, uv2=w)
+            return
     if len(tri) <= goal * 1.1:
         return
     v, uv, c, w, n, t, fair = rougher(v, uv, c, w, tri, goal, n, jars)
