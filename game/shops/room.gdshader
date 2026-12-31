@@ -14,6 +14,7 @@ uniform float embers = 1.0;
 uniform float open = 1.0;                  // 0: door and hatch are shut, no day gets in
 uniform float ragged = 1.6;
 uniform float gleam = 0.0;                  // how much beaten metal shines, only where a shop asks for it
+uniform float blades = 0.0;                 // where steel hangs flat on a wall and one looks down on it: how much of the lit floor it shows (the butcher)
 uniform float plain = 0.0;                 // 1: the grey version, before anything has a colour
 // what hangs on strings (bunches, braids, baskets) and leaves on their way down are part of the same piece: UV2.x carries on top the number of the string
 uniform vec4 strings[64];                  // where it is tied, and how long it is. 0 long: a leaf that falls from there
@@ -32,7 +33,8 @@ vec3 shine(vec3 n, vec3 v, float dent, float iron) {
 	float round_ = atan(r.x, r.z);
 	float band = smoothstep(-0.10, 0.30, r.y) * smoothstep(0.95, 0.45, r.y);
 	float lit = 0.30 + 0.70 * smoothstep(0.25, 0.95, 0.5 + 0.5 * sin(round_ * 5.0 + r.y * 2.0));
-	return mix(vec3(1.0, 0.70, 0.38), vec3(0.62, 0.60, 0.56), iron) * band * lit;
+	float below = blades * iron * smoothstep(-1.0, -0.2, r.y) * (1.0 - band) * smoothstep(0.35, 1.0, 0.5 + 0.5 * sin(round_ * 4.0 + r.y * 7.0));
+	return mix(vec3(1.0, 0.70, 0.38), vec3(0.62, 0.60, 0.56), iron) * (band * lit + below);
 }
 
 void vertex() {

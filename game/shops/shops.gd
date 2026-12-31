@@ -69,6 +69,7 @@ func _build(plain: bool) -> void:
 	paint.set_shader_parameter("tiles", preload("res://shops/tiles.png"))
 	paint.set_shader_parameter("plain", 1.0 if plain else 0.0)
 	paint.set_shader_parameter("gleam", 1.0)
+	paint.set_shader_parameter("blades", 2.2 if kind == "butcher" else 0.0)
 	_skin(self, _model(kind, kind + "_Weak") if Village.weak and _model(kind, kind + "_Weak") else _model(kind, kind), "Room")
 	var far := _model(kind, "Far")                             # a room as full as the barn is a plainer one for whoever still stands in the street
 	if far:

@@ -35,7 +35,7 @@ def build():
     b.swung = Bag(5)                                          # what hangs on hooks is a piece of its own: it swings (game/village/butcher)
     b.hooks = []                                              # where each of them hangs, and how long it is
     b.steel = []                                               # where blades hang: from, to. There the iron is ground bright
-    b.dim = lambda p, t: (1 - .30 * ((t == NAMES.index('dark')) & (p[:, 1] < .9) & (p[:, 2] < Z1 + .05) & (p[:, 2] > Z1 - .12))) * (1 + .85 * ((t == NAMES.index('iron')) & np.any([np.all((p > lo) & (p < hi), 1) for lo, hi in b.steel], 0)))      # ox blood is a deep red
+    b.dim = lambda p, t: (1 - .30 * ((t == NAMES.index('dark')) & (p[:, 1] < .9) & (p[:, 2] < Z1 + .05) & (p[:, 2] > Z1 - .12))) * (1 + .15 * ((t == NAMES.index('iron')) & np.any([np.all((p > lo) & (p < hi), 1) for lo, hi in b.steel], 0)))      # ox blood is a deep red
     w, d, h, crown = b.w, b.d, b.h['high'], b.h['ridge']
     r = np.random.default_rng(6)
     hull = lambda x: h + (crown - h) * np.clip(1 - (np.abs(x) / w) ** 2, 0, 1) ** .6
@@ -325,26 +325,30 @@ def hole(b, q, z, deep, tile, floor_=None):
     b.quads([[(a, lo, z), (c, lo, z), (c, lo, e), (a, lo, e)]], [[(0, 0), (w, 0), (w, deep), (0, deep)]], floor_ or tile)
 
 
-def knife(b, at, long, wide=.030, hook=True):
-    """hangs flat on a wall that looks to +z, blade down"""
-    x, y, z = at
-    g = b.group()
-    b.round([g])
-    q = np.array([(-wide / 2, 0), (wide / 2, 0), (wide / 2, -long * .62), (-wide * .12, -long), (-wide / 2, -long * .9)])
-    P = np.stack([q[:, 0] + x, q[:, 1] + y, np.full(5, z + .012)], 1)
-    b.tris(np.array([[P[0], P[k + 1], P[k]] for k in range(1, 4)]), np.array([[q[0], q[k + 1], q[k]] for k in range(1, 4)]), 'iron', g)
-    b.quads([[P[1], P[1] - v3(0, 0, .010), P[2] - v3(0, 0, .010), P[2]]], [[(0, 0), (.01, 0), (.01, .1), (0, .1)]], 'plaster', g)
-    b.tube([(x, y - .008, z + .010), (x, y + .055, z + .011), (x, y + .115, z + .010)], [.011, .013, .015], 6, 'wood')
-
-
 def saw(b, at, long=.52):
-    """a bone saw: a bow of iron, a thin blade in it, a wooden grip"""
+    """a bone saw: a bow of iron, a thin blade stretched in it with bright teeth, a grip of wood with two pins"""
     x, y, z = at
-    b.tube([(x - long / 2, y - .15, z), (x - long / 2, y - .03, z), (x - long * .42, y, z), (x + long * .42, y, z), (x + long / 2, y - .03, z), (x + long / 2, y - .17, z)], .009, 5, 'iron')
-    g = b.group()
-    b.round([g])
-    b.quads([[(x - long / 2, y - .175, z + .012), (x + long / 2, y - .175, z + .012), (x + long / 2, y - .115, z + .012), (x - long / 2, y - .115, z + .012)]], [[(0, 0), (long, 0), (long, .04), (0, .04)]], 'iron', g)
-    b.tube([(x + long / 2, y - .02, z + .004), (x + long / 2 + .055, y - .045, z + .004), (x + long / 2 + .065, y - .10, z + .004), (x + long / 2 + .01, y - .155, z + .004)], .016, 6, 'wood')
+    q = Own(77)
+    h = long / 2
+    q.tube(q.bend([(-h, -.158, 0), (-h, -.04, 0), (-h * .84, -.004, 0), (0, .002, 0), (h * .84, -.004, 0), (h, -.04, 0), (h, -.172, 0)], 2), .0078, 9, 'iron')
+    n = int(long / .017)
+    xs = np.linspace(-h - .012, h + .012, 2 * n + 1)
+    o = 0 * xs
+    tip = -.178 + np.where(np.arange(len(xs)) % 2, .009, 0)
+    for s in (1, -1):
+        P = np.stack([np.stack([xs, v, o + s * w], -1) for v, w in ((tip, .0004), (o - .156, .0014), (o - .122, .0018))])
+        U = np.stack([np.stack([xs, v], -1) for v in (tip, o - .156, o - .122)]) + .3
+        a, c = q.group(), q.group()
+        q.round([a, c])
+        q.grid(P[:2], U[:2], 'slab', a, flip=s < 0), q.grid(P[1:], U[1:], 'iron', c, flip=s < 0)
+    q.grid(np.stack([np.stack([xs, o - .122, o + .0018], -1), np.stack([xs, o - .122, o - .0018], -1)]), np.stack([np.stack([xs, o], -1), np.stack([xs, o + .004], -1)]), 'iron')
+    for v in (-h, h):                                              # a pin with a wing nut's flat head holds each end
+        q.lathe([(.011, 0), (.011, .006), (.007, .010), (.001, .011)], 10, (v, -.143, .004), 'iron', axis=(0, 0, 1))
+    metal.haft(q2 := Own(78), 0, .135, .0170, .0135, 4, 'warm', pins=2, ferrule=False)
+    q.take(q2, np.array([[1, 0, 0, h + .032], [0, 1, 0, -.172], [0, 0, 1, 0], [0, 0, 0, 1.]]) @ place((0, 0, 0), 0, 0, .10))
+    for v in (-.035, -.160):
+        q.box((h + .018, v, 0), (.020, .008, .006), 'iron', bev=.002)
+    b.take(q, place((x, y, z)))
 
 
 def behind(b, r):
@@ -368,10 +372,8 @@ def behind(b, r):
         b.tube([(x, 1.455, z + .040), (x, 1.448, z + .072), (x, 1.462, z + .078)], .0035, 7, 'iron')
         metal.knife(b, metal.hang((x, 1.452, z + .055), (0, 0, 1), .02 * (-1) ** k), kind, 11 + k, z_)
     s = Own(5)                                                     # two cleavers: the shape is made for the right wall, so it is turned
-    s.fine = []
     cleaver(s, (-.07, 0, 0), .20), cleaver(s, (-.07, -.02, .36), .25)
     b.take(s, place((-.86, 1.24, z + .005), -math.pi / 2))
-    b.round(s.fine)
     for x, make in ((-.20, metal.ladle), (-.05, metal.skimmer)):
         b.tube([(x, 1.455, z + .040), (x, 1.448, z + .072), (x, 1.462, z + .078)], .0035, 7, 'iron')
         make(b, metal.hang((x, 1.452, z + .055), (0, 0, 1), .03), .055, .34, 7, 'iron' if make is metal.skimmer else 'copper')
@@ -803,35 +805,59 @@ def chart(b, at, size=.50):
 
 
 def cleaver(b, at, s):
-    """hangs with its back to the wall, blade down: a broad blade with a ground edge and a hole. s: how long the blade is"""
+    """hangs with its back to the wall, blade down. Forged: a thick spine, the upper part dark and dented by the hammer, from the grinding line on a second slope down to the bright edge.
+    s: how long the blade is"""
     at = np.asarray(at, float)
-    t = .008 + s * .016
-    # along z and y: the back of the blade is straight, its edge a little round, the lower corner cut off
-    q = np.array([(-.27, .0), (.20, -.02), (.255, -.12), (.285, -.40), (.285, -.72), (.24, -.99), (-.17, -1.0), (-.27, -.90)]) * s
-    e = np.array([(.20, -.02), (.255, -.12), (.285, -.40), (.285, -.72), (.24, -.99)]) * s                      # the edge, ground bright
-    inner = e - np.array([.055, 0]) * s
-    put = lambda k, x: np.stack([np.zeros(len(k)) + x, k[:, 1], k[:, 0]], 1) + at
-    g = b.group()
-    b.round([g])
-    face = np.array([q[0], *inner, q[6], q[7]])
-    m = face.mean(0)
-    tri = lambda a, c, x: np.array([[*put(np.array([a]), x), *put(np.array([m]), x), *put(np.array([c]), x)]])
-    for k in range(len(face)):
-        a, c = face[k], face[(k + 1) % len(face)]
-        b.tris(tri(a, c, -t), np.array([[a, m, c]]) + .3, 'iron', g)
-    for k in range(4):
-        b.quads([[*put(np.array([inner[k], inner[k + 1]]), -t), *put(np.array([e[k + 1], e[k]]), -t * .45)]], [[inner[k], inner[k + 1], e[k + 1], e[k]]], 'slab', g)
-    for k in range(len(q)):
-        a, c = q[k], q[(k + 1) % len(q)]
-        x0 = -t if k in (0, 5, 6, 7) else -t * .45
-        b.quads([[*put(np.array([a, c]), 0), *put(np.array([c, a]), x0)]], [[a, c, c + .01, a + .01]], 'iron', g)
-    if s > .2:
-        n = 7
-        o = np.array([-.17, -.90]) * s
-        ring = o + .035 * s * np.stack([np.cos(np.arange(n) * TAU / n), np.sin(np.arange(n) * TAU / n)], 1)
-        P = put(ring, -t - .002)
-        b.tris(np.array([[P[0], P[j], P[j + 1]] for j in range(1, n - 1)]), np.array([[ring[0], ring[j], ring[j + 1]] for j in range(1, n - 1)]), 'coal', g)
-    m = at + v3(-t * .5, 0, -s * .10)
-    b.tube([m - UP * .03 * s, m + UP * s * .30, m + UP * s * .62], [.010 + s * .042, .008 + s * .034, .011 + s * .046], 7, 'wood')
-    for y in (.12, .40):
-        b.tube([m + UP * s * y - v3(.012 + s * .045, 0, 0), m + UP * s * y], .004 + s * .008, 5, 'iron')
+    q = Own(int(s * 1000) + 7)
+    k = s / .25                                                    # made as one of 25 cm, then as large as it is wanted
+    T = .0125 / k ** .35                                           # a giant's is not as thick for its size
+    big = s > .3
+    rows, cols = (27, 13) if s > .6 else (19, 9) if big else (9, 5) if s > .18 else (4, 3)
+    y = np.concatenate([[0, .006, .02], np.linspace(.05, .97, rows), [.992, 1.]])
+    edge = np.interp(y, [0, .02, .12, .40, .72, .97, 1.], [.20, .205, .255, .285, .285, .247, .240])
+    spine = np.interp(y, [0, .88, .95, 1.], [-.27, -.27, -.245, -.17])
+    line = edge - .085 + .006 * np.sin(y * 9 + s * 20)              # where the grindstone began, by eye
+    u = np.concatenate([[0, .025], np.linspace(.09, 1, cols)])
+    Z_ = (spine[:, None] + (line - spine)[:, None] * u) * .25
+    Y_ = np.repeat(-y[:, None] * .25, len(u), 1)
+    deep = T * (1 - .30 * u) * np.interp(u, [0, .025, 1], [.80, 1, 1])      # the spine's own corner is broken
+    deep = np.repeat(deep[None], len(y), 0) * np.interp(y, [0, .006, .99, 1], [.8, 1, 1, .8])[:, None]
+    # the hammer's marks: shallow round hollows, close by each other, fewer towards the grinding line
+    r = .066 / k if big else .030
+    c = np.array([(yy + .3 * r * q.r.uniform(-1, 1), zz + (r * .85 if m % 2 else 0) + .4 * r * q.r.uniform(-1, 1)) for m, yy in enumerate(np.arange(-.25, 0, r * 1.5)) for zz in np.arange(-.07, .06, r * 1.7)])
+    d2 = ((Y_[..., None] - c[:, 0]) ** 2 + (Z_[..., None] - c[:, 1]) ** 2) / r ** 2
+    deep = deep - .080 * r * np.clip(1 - d2.min(-1), 0, 1) * np.clip((1 - u) * 5, 0, 1) * (u > .03)
+    front = np.stack([-deep, Y_, Z_], -1)
+    g, h, e = q.group(), q.group(), q.group()
+
+    def skin(P, U, tile, smooth, out):                             # a grid that looks towards `out`
+        n = np.cross(P[:-1, 1:] - P[:-1, :-1], P[1:, 1:] - P[:-1, :-1]).sum((0, 1))
+        q.grid(P, U, tile, smooth, flip=n @ np.array(out) < 0)
+    U = np.stack([Z_, Y_], -1) * k + .3
+    skin(front, U, 'iron', g, (-1, 0, 0))
+    black = lambda p, f, t: (.95 * step(.62, .30, (p[:, 2] + .0675) / .115 + .34 * SOFT(p + s * 7, .045) + .20 * SOFT(p + s * 3, .018)) * (f[:, 0] < -.5), None)
+    q.soil(black, 'coal')                                          # scale from the forge, black, worn off towards the edge
+    # the ground part: a slope of its own, then the very edge once more steeper
+    mid = edge - .020
+    skin(np.stack([np.stack([-deep[:, -1], Y_[:, 0], line * .25], -1), np.stack([-T * .38 - T * .06 * np.ones(len(y)), Y_[:, 0], mid * .25], -1)], 1), np.stack([np.stack([line, y], 1), np.stack([mid, y], 1)], 1) * s, 'slab', h, (-1, 0, 0))
+    skin(np.stack([np.stack([-T * .44 * np.ones(len(y)), Y_[:, 0], mid * .25], -1), np.stack([-T * .20 * np.ones(len(y)), Y_[:, 0], edge * .25], -1)], 1), np.stack([np.stack([mid, y], 1), np.stack([edge, y], 1)], 1) * s, 'slab', e, (-1, 0, 0))
+    # its sides: the spine one sees when one stands beside it, the lower end, the shoulder
+    o = 0 * y
+    rim = lambda x0, z0, x1, z1: np.stack([np.stack([x0 + o, Y_[:, 0], z0 * .25 + o], -1), np.stack([x1 + o, Y_[:, 0], z1 * .25 + o], -1)], 1)
+    skin(rim(0, spine, -deep[:, 0], spine), np.stack([np.stack([o, y], 1), np.stack([o + .05, y], 1)], 1) * s, 'iron', q.group(), (0, 0, -1))
+    skin(rim(-T * .20, edge, 0, edge - .03), np.stack([np.stack([o, y], 1), np.stack([o + .03, y], 1)], 1) * s, 'slab', 0, (0, 0, 1))
+    for n, turn in ((0, False), (-1, True)):
+        a = np.concatenate([front[n], [[-T * .44, Y_[n, 0], mid[n] * .25], [-T * .20, Y_[n, 0], edge[n] * .25]]])
+        w_ = a * [0, 1, 1]
+        q.quads(np.stack([w_[:-1], w_[1:], a[1:], a[:-1]], 1), np.stack([np.stack([v[:, 2] * k, v[:, 0] * k], 1) for v in (w_[:-1], w_[1:], a[1:], a[:-1])], 1), 'iron', flip=turn)
+    if big:                                                        # the hole to hang it by when it is wet
+        ring = np.array([(-T - .0006, -.225 + .0088 * math.cos(x), -.0425 + .0088 * math.sin(x)) for x in np.arange(12) * TAU / 12])
+        q.tris(np.array([[ring[0], ring[n], ring[n + 1]] for n in range(1, 11)])[:, ::-1], np.zeros((10, 3, 2)) + .2, 'coal')
+    grip = Own(int(s * 100) + 3)
+    metal.haft(grip, -.004, .160, .0165, .0125, int(s * 50), ('warm', 'dark', 'wood')[int(s * 50) % 3], pins=3 if s > .18 else 0, ferrule=s > .18)
+    q.take(grip, np.array([[0, 0, -1, -T * .5], [0, 1, 0, 0], [1, 0, 0, -.025], [0, 0, 0, 1.]]))
+    for n in range(len(q.p)):
+        q.p[n] = q.p[n] * k
+    if s > .18:
+        q.round([g, h, e])
+    b.take(q, place(at))
