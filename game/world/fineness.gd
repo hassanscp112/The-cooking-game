@@ -39,7 +39,7 @@ func _look() -> void:
 	var sharp := 0.5 if get_viewport().use_xr else haste       # glasses show finer dots
 	for one: Array in _all:
 		var box: AABB = one[1]
-		var way := at.distance_to(at.clamp(box.position, box.end)) * sharp
+		var way := maxf(at.distance_to(at.clamp(box.position, box.end)), 3.0 if haste > 1.0 else 0.0) * sharp      # indoors nothing of it stands before one's feet
 		var k := 0
 		while k < one[3].size() and k + 1 < one[2].size() and way >= one[3][k]:
 			k += 1
