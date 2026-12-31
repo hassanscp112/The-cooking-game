@@ -1,8 +1,8 @@
 class_name TwoHomes
 extends Node3D
 ## The inside of the two neighbours' house, both homes, under one node in the frame of the house (zero on the floor in the middle, +z out of the front
-## doors). Shape and light: tools/homes/two.py and make_two.py. The village makes it, places it and calls `lit(night)`; where feet may not go is in game/shops/two.json. What lives in here: the one fire with its two
-## mouths, the pot over the line, and the boat, which swings when somebody walks into it. It goes by Night.people, so a friend or a neighbour moves it too.
+## doors). Shape and light: tools/homes/two.py and make_two.py. The village makes it, places it and calls `lit(night)`; where feet may not go is in game/shops/two.json. What lives in here: the two
+## fires, one in each home, and the boat, which swings when somebody walks into it. It goes by Night.people, so a friend or a neighbour moves it too.
 
 const DIR := "res://village/two/two."
 const SHOULDER := 0.24                                       # half as wide as somebody who walks past
@@ -175,18 +175,19 @@ func _burn() -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.mesh = QuadMesh.new()
-	mm.instance_count = 3
-	var at: Vector3 = marks.fire.origin
-	for i in 3:
-		var z := (i - 1) * 0.21
-		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(0.40, 0.50 - 0.16 * absf(i - 1.0), 0.40)), at + Vector3(0.05 * (1 - i), -0.02, z)))
-		mm.set_instance_custom_data(i, Color(0.85, 0.21 + 0.31 * i, 0.0, 0.0))
+	mm.instance_count = 6
+	for k in 6:
+		var at: Vector3 = (marks.fire_l if k < 3 else marks.fire_r).origin
+		var i := k % 3
+		var z := (i - 1) * 0.17
+		mm.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3(0.56, 0.60 - 0.20 * absf(i - 1.0), 0.56)), at + Vector3(signf(at.x) * (0.17 - 0.05 * absf(i - 1.0)), -0.03, z)))
+		mm.set_instance_custom_data(k, Color(0.85, fposmod(0.21 + 0.31 * i + 0.47 * floorf(k / 3.0), 1.0), 0.0, 0.0))
 	_flames.name = "Flames"
 	_flames.multimesh = mm
 	_flames.material_override = m
 	_flames.layers = 2
 	_flames.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_flames.custom_aabb = AABB(at - Vector3(0.6, 0.1, 0.7), Vector3(1.2, 1.0, 1.4))
+	_flames.custom_aabb = AABB(marks.fire_l.origin - Vector3(0.4, 0.1, 0.7), Vector3(1.6, 1.0, 1.4))
 	add_child(_flames)
 
 
@@ -201,8 +202,10 @@ func _process(dt: float) -> void:
 	var t := floorf(Time.get_ticks_msec() * 0.012) / 12.0     # as often as the flames: twelve times a second
 	paint.set_shader_parameter("embers", 1.0 + 0.10 * sin(t * 5.3) + 0.07 * sin(t * 11.9 + 1.0))
 	var eye := get_viewport().get_camera_3d()
-	var fire: Vector3 = global_transform * marks.fire.origin
-	if eye and eye.global_position.distance_to(fire) < 11.0:
+	if eye == null:
+		return
+	var fire: Vector3 = global_transform * (marks.fire_l if to_local(eye.global_position).x < 0.0 else marks.fire_r).origin
+	if eye.global_position.distance_to(fire) < 11.0:
 		Sfx.hold("two_fire", "oven_fire", fire, 0.5, 1.2)
 
 

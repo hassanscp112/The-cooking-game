@@ -19,7 +19,7 @@ BLUE = 'blue'
 # (middle, half as wide, low, high): as WINDOWS in tools/homes/two.py
 FRONT = ((-5.95, .50, 1.0, 1.95), (-2.05, .50, 1.0, 1.95), (1.825, .475, .95, 1.78), (6.05, .30, 1.22, 1.80))
 LEFT, RIGHT = (-.05, .50, 1.0, 1.95), (.65, .50, 1.05, 1.90)
-FIRE = -1.45                                                       # z of the one hearth in the wall between them
+FIRE = -1.45                                                       # z of the two hearths, back to back at the wall between them
 
 
 def roofs(h):
@@ -151,19 +151,20 @@ def outside(h):
 
 
 def chimneys(p, under):
-    """one fire, so one chimney. But over the roof each has a flue of their own, and those lean away from each other"""
-    top = 7.45
-    courses(p, 'field', (0, FIRE), 5.6, top, (.56, .50), (0, 0), 0., 34, .46, 3)
-    slab(p['stone'], up3(0, top + .07, FIRE), [1.34, .15, 1.20], .0, shade(.85))
-    courses(p, 'stone', (-.33, FIRE), top + .14, top + 1.10, (.215, .215), (0, 0), 0., 35, .32, 1)       # left: straight as a candle, a lid on four feet
-    for x in (-.15, .15):
-        for z in (-.15, .15):
-            slab(p['stone'], up3(-.33 + x, top + 1.17, FIRE + z), [.10, .17, .10], 0., shade(.7))
-    slab(p['stone'], up3(-.33, top + 1.29, FIRE), [.58, .08, .58], 0., shade(.95))
-    courses(p, 'field', (.36, FIRE), top + .14, top + .86, (.27, .21), (.26, .07), .18, 36, .20, 1)     # right: as the stones came, and on it a pot that has slipped
-    m = up3(.36 + .27, top + .84, FIRE + .07)
-    tube(p['clay'], [m, m + [.05, .16, 0], m + [.12, .34, .02]], [.17, .16, .18], 9, 1., plain, .02, 5), turned_disc(p['cloth:char'], m + [.121, .345, .02], .155, 9, (.33, .94, .05))
-    p.smoke += [[up3(-.33, top + 1.36, FIRE), .30], [m + [.13, .40, .02], .65]]
+    """two homes, two fires, two chimneys: each comes out of the straw on its own side of the wall, and there is air between them"""
+    x, z = -.72, FIRE                                              # left: cut stone, straight as a candle, a lid on four feet
+    courses(p, 'stone', (x, z), 5.0, 7.30, (.34, .34), (0, 0), 0., 35, .33, 2)
+    slab(p['stone'], up3(x, 7.36, z), [.86, .12, .86], 0., shade(.85))
+    for a in (-.22, .22):
+        for b in (-.22, .22):
+            slab(p['stone'], up3(x + a, 7.51, z + b), [.12, .20, .12], 0., shade(.7))
+    slab(p['stone'], up3(x, 7.65, z), [.80, .09, .80], 0., shade(.95))
+    p.smoke.append([up3(x, 7.72, z), .30])
+    x, z = .80, FIRE + .10                                         # right: field stones as they came. It leans away, and on it sits a pot that has slipped
+    courses(p, 'field', (x, z), 4.8, 6.75, (.46, .33), (.20, .05), .20, 36, .30, 2)
+    m = up3(x + .22, 6.72, z + .05)
+    tube(p['clay'], [m, m + [.05, .20, 0], m + [.13, .44, .02]], [.21, .19, .22], 9, 1., plain, .02, 5), turned_disc(p['cloth:char'], m + [.131, .445, .02], .19, 9, (.33, .94, .05))
+    p.smoke.append([m + [.14, .50, .02], .65])
 
 
 @small

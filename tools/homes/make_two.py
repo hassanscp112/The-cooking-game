@@ -101,10 +101,11 @@ def main(quick):
     l[pane] = (0, .13, 0)                                      # the day stands in the windows
     m = p.mean(1)
     l[((m[:, 2] > D + .01) | (abs(m[:, 0]) > W + .01)) & (m[:, 1] > .5) & ~pane] *= (1, .22, 1)      # so near to it the niche would be white, at night too
-    e = b.marks['embers'][0]
-    k = (t[:, 0] == COAL) & (np.linalg.norm(p.mean(1) - e, axis=1) < .50) & (p.mean(1)[:, 1] < e[1] + .14)
     r = np.random.default_rng(5)
-    l[k, :, 2] += .25 + 1.1 * np.clip(1 - np.hypot(p[k][..., 0] - e[0], p[k][..., 2] - e[2]) / .42, 0, 1) * r.uniform(.4, 1.3, (k.sum(), 1))
+    for q in 'lr':
+        e = b.marks['embers_' + q][0]
+        k = (t[:, 0] == COAL) & (np.linalg.norm(m - e, axis=1) < .46) & (m[:, 1] < e[1] + .14) & (abs(m[:, 0]) > two.BACK + .01)
+        l[k, :, 2] += .9 + 3.4 * np.clip(1 - np.hypot(p[k][..., 0] - e[0], p[k][..., 2] - e[2]) / .46, 0, 1) * r.uniform(.15, 1.3, (k.sum(), 1))
     full, vis = len(p), seen(p, b.solid)
     left = 0
     for name, half in (('Left', p.mean(1)[:, 0] < 0), ('Right', p.mean(1)[:, 0] >= 0)):
