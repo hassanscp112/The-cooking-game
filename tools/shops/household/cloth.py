@@ -54,10 +54,10 @@ def _lines(at, ws):
     return [w[i] * (1 - f)[:, None, None] + w[i + 1] * f[:, None, None] for w in ws]
 
 
-def skin(b, P, U, tile, thick=.006, hem=(1, 1, 1, 1), wide=.022, bands=(), wrap=False, inside=None, holes=None, trim=None, plump=None):
+def skin(b, P, U, tile, thick=.006, hem=(1, 1, 1, 1), wide=.022, bands=(), wrap=False, inside=None, holes=None, trim=None, plump=None, inside_from=None):
     """P (rows, columns, 3): the middle of the cloth, rows go down, U (rows, columns, 2): the same net laid flat, in metres. It gets a front, a back and an edge.
     hem: which of its edges (first row, last row, first column, last column) are turned over and sewn. bands: ((from, to, tile), ...) stripes, metres of U's second.
-    wrap: its last column is its first one again (a sleeve). holes: cells (rows, columns) that are left out. inside: another colour behind"""
+    wrap: its last column is its first one again (a sleeve). holes: cells (rows, columns) that are left out. inside: another colour behind, inside_from: only further down than this (U's second)"""
     P, U = np.asarray(P, float), np.asarray(U, float)
     n, m = P.shape[:2]
     F = np.full((n, m), 1.) if plump is None else np.broadcast_to(np.asarray(plump, float), (n, m)).copy()
@@ -119,8 +119,11 @@ def skin(b, P, U, tile, thick=.006, hem=(1, 1, 1, 1), wide=.022, bands=(), wrap=
             continue
         it = iter(go.reshape(-1))
         b.grid(front, U, what, g, flip=True, hole=lambda _: next(it))
-        it = iter(go.reshape(-1))
-        b.grid(back, U, has(inside) if inside else what, g2, flip=False, hole=lambda _: next(it))
+        deep = np.full(y.shape, bool(inside)) if inside_from is None or not inside else y > inside_from
+        for part, colour in ((deep, inside), (~deep, what)):
+            if (part & ~go).any():
+                it = iter((go | ~part).reshape(-1))
+                b.grid(back, U, has(colour), g2, flip=False, hole=lambda _: next(it))
     edge = has(trim) if trim else kinds[0]
 
     def side(f, k, u, flip, gone):
@@ -274,6 +277,39 @@ def heap(b, at, r=.22, tile='red', seed=0, size=None, cell=.036, turn=0., high=.
     skin(q, *_cat(P, np.stack([X, Y], -1), 2), tile, .007)
     _into(b, q, at, turn)
     return float(P[..., 1].max())
+
+
+def bundle(b, at, r=.20, tile='red', turn=0., seed=0, knot=None):
+    """somebody's washing, tied up in a cloth: pleats run up into the knot, its corners stick out of it and flop over"""
+    rr = np.random.default_rng(seed + 900)
+    q = Bag(seed + 900)
+    many = int(rr.integers(8, 12))
+    ph, am = rr.uniform(0, TAU, 5), rr.uniform(.5, 1., 5)
+    lump = lambda A, h: .10 * np.sin(A * 2 + ph[0]) * am[0] + .06 * np.sin(A * 3 + ph[1])
+
+    def folds(A, h):
+        t = np.clip(h / (1.40 * r), 0, 1)
+        a = A + .25 * np.sin(A * 2 + ph[2])
+        return 1 + lump(A, h) * (1 - t) + (.03 + .26 * t ** 2.2) * (np.abs(np.sin(a * many / 2 + ph[3])) - .6) + .03 * np.sin(A * 5 + h / r * 3 + ph[4])
+    prof = [(.001, .002), (.55 * r, 0), (.80 * r, .06 * r), (.97 * r, .28 * r), (1.0 * r, .52 * r), (.90 * r, .78 * r), (.70 * r, .98 * r), (.46 * r, 1.14 * r), (.27 * r, 1.27 * r), (.17 * r, 1.36 * r), (.15 * r, 1.42 * r)]
+    q.lathe(prof, many * 4, (0, 0, 0), has(tile), 0., 0., shape=folds)
+    top = v3(0, 1.40 * r, 0)
+    an = np.linspace(0, TAU, 13)[:-1]
+    for k in range(2):                                           # the knot: one corner round the others, twice
+        q.ring(np.array([top + v3(math.cos(a) * .15 * r, (.03 - .10 * k) * r + .05 * r * math.sin(a + k * 2.4), math.sin(a) * .15 * r) for a in an]), .068 * r, 8, has(knot or tile))
+    n = 3 if seed % 3 else 4
+    for k in range(n):
+        a = TAU * k / n + rr.uniform(-.35, .35)
+        o, s = v3(math.cos(a), 0, math.sin(a)), v3(-math.sin(a), 0, math.cos(a))
+        long, up = r * rr.uniform(.75, 1.15), rr.uniform(.35, .8)
+        t = np.linspace(0, 1, 6)
+        w = r * np.array([.11, .24, .33, .30, .19, .03])
+        mid = top + UP * .03 * r + t[:, None] * long * .75 * o + (np.sin(t * 2.5) * up * r * .55 - t ** 2 * r * .55)[:, None] * UP
+        x = np.linspace(-1, 1, 5)
+        P = np.array([[m + s * w_ * e + UP * (abs(e) ** 1.5 * .55 * w_ * (1 if k % 2 else -1) * (.4 + tt)) for e in x] for m, w_, tt in zip(mid, w, t)])
+        U = np.array([[(w_ * e + .5 + k, tt * long) for e in x] for w_, tt in zip(w, t)])
+        skin(q, *_cat(P, U, 2), has(tile), .006)
+    _into(b, q, at, turn)
 
 
 # ------------------------------------------------------------ folded
@@ -477,7 +513,19 @@ def _hood_fall(how, seed, cols=24):
             x = x @ np.array([[math.cos(b_), -math.sin(b_), 0], [math.sin(b_), math.cos(b_), 0], [0, 0, 1]]).T
         x = x @ np.array([[1, 0, 0], [0, math.cos(a), -math.sin(a)], [0, math.sin(a), math.cos(a)]]).T
         x[:, 1] += -x[:, 1].min() + .01
-        got = drape.fall(rest, x, e, k, (), None, [drape.floor(.006)], bend=.20, air=1.3, faces=faces, near=.022, seed=seed, steps=240, grip=.8)
+        # its face stays above its back: from the back of the head both ways round to the seam
+        under = np.array([(i, j) for i in range(int(n * .60)) for j in range(cols) if math.cos(TAU * j / cols) > .05])
+        lower, upper = ids[under[:, 0], under[:, 1]], ids[under[:, 0], (cols // 2 - under[:, 1]) % cols]
+        there = ~inner.reshape(-1)[upper] & ~inner.reshape(-1)[lower]
+        lower, upper = lower[there], upper[there]
+
+        def apart(x):
+            y = x.copy()
+            d = np.maximum(0, .012 - (x[upper, 1] - x[lower, 1]))
+            y[upper, 1] += d
+            return y
+        apart.key = 'face up, tail free'
+        got = drape.fall(rest, x, e, k, (), None, [drape.floor(.006), apart], bend=.20, air=1.3, faces=faces, near=.022, seed=seed, steps=240, grip=.8)
         got[:, [0, 2]] -= got[~inner.reshape(-1)].mean(0)[[0, 2]]
     Q = got.reshape(n, cols, 3)
     Q = np.concatenate([Q, Q[:, :1]], 1)
@@ -497,9 +545,9 @@ def _hood(b, how, s, tile, trim, lining, seed, thick, patch, cols):
     if mirror:
         A, V, H = A[:, ::-1], V[:, ::-1], H[:, ::-1]
     A = _patched(A, H)
-    Ha = np.repeat(np.repeat(H, 2, 0), 2, 1)
-    A2, V2 = _round(A, V)
-    front, N = skin(b, A2, V2, tile, thick, (0, 1, 0, 0), wide=.024 * s, wrap=True, inside=lining, holes=Ha, trim=trim)
+    Ha = H if COARSE[0] else np.repeat(np.repeat(H, 2, 0), 2, 1)
+    A2, V2 = (A, V) if COARSE[0] else _round(A, V)
+    front, N = skin(b, A2, V2, tile, thick, (0, 1, 0, 0), wide=.024 * s, wrap=True, inside=lining, holes=Ha, trim=trim, inside_from=V[int(len(V) * .33), 0, 1])      # nobody looks into its tail
     P2 = A2[::-1] if not mirror else A2[::-1, ::-1]
     # a cord sewn round the face
     ring = np.array([P2[i, j] for i, j in _twice(loop)])
@@ -511,8 +559,13 @@ def _hood(b, how, s, tile, trim, lining, seed, thick, patch, cols):
     return P
 
 
+COARSE = [False]                                              # for a weak phone, see plainer.py
+
+
 def _twice(loop):
     """the same way round the hole in a net of twice as many points"""
+    if COARSE[0]:
+        return loop
     out = []
     for (i, j), (k, l) in zip(loop, loop[1:] + loop[:1]):
         out += [(2 * i, 2 * j), (i + k, j + l)]
@@ -569,8 +622,9 @@ def hood_on_line(b, at, tile='red', turn=0., s=1., seed=0, trim=None, lining=Non
 
 
 def hood_lying(b, at, tile='red', turn=0., s=1., seed=0, trim=None, lining=None, side=False, thick=.007, cols=24):
-    """on a table, a shelf or the floor. side: another five ways of lying"""
+    """on a table, a shelf or the floor. side: another five ways of lying. It is lined with a darker wool, so that one sees where one looks into it"""
     q = Bag(seed + 60)
+    lining = lining or dict(brown='indigo', mauve='indigo').get(_hood_colour(tile), 'brown')
     _hood(q, 'lies', s, tile, trim, lining, seed % 5 + (5 if side else 0), thick, None, cols)
     _into(b, q, at, turn)
 
@@ -1025,7 +1079,7 @@ def sponge(b, at, turn=0., seed=0, tile='ochre', s=1.):
     b.lathe([(.030, 0), (.047, .010), (.050, .024), (.040, .038), (.018, .045), (.001, .046)], 14, at, has(tile), .02, turn, (1.2 * s, .9 * s), shape=lambda A, h: 1 + .16 * no(np.stack([np.cos(A), h * 20, np.sin(A)], -1), .6))
 
 
-ALL = dict(
+ALL = dict(bundle=lambda b: bundle(b, (0, 0, 0)), 
     sheet=lambda b: sheet(b, (0, .85, 0), .8, .7, 'indigo', bands=((.06, .12, 'undyed'),)), towel=lambda b: towel(b, (0, .7, 0)), on_peg=lambda b: on_peg(b, (0, .75, 0), tile='ochre'),
     over_edge=lambda b: (b.box((0, .30, -.25), (.4, .30, .25), 'warm'), over_edge(b, (0, .60, 0), .5, .7, 'red', deep=.5)), heap=lambda b: heap(b, (0, 0, 0), .24, 'sage', 1), pile=lambda b: pile(b, (0, 0, 0), tiles=('red', 'ochre', 'sage', 'indigo')),
     roll=lambda b: roll(b, (0, 0, 0)), rag=lambda b: rag(b, (0, 0, 0)), hood=lambda b: hood(b, (0, .55, 0), 'red', trim='ochre', peg=True), hood_on_line=lambda b: hood_on_line(b, (0, .85, 0), 'sage', trim='brown'), hood_lying=lambda b: hood_lying(b, (0, 0, 0), 'indigo', trim='red'),

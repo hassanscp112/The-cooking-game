@@ -6,6 +6,8 @@ import numpy as np
 import washer_tiles
 from hand import SOFT, TAU, UP, Bag, Noise, place, step, unit, v3
 
+PLAIN = False                                                   # for a weak phone, see plainer.py
+
 
 def masonry(b, f, L, H, courses, long=.34, seed=0, tiles=('slab', 'flag'), proud=.018, joint=.034, gaps=(), mortar='mud', ends=(False, False), n=5):
     """a wall of single stones. f(s, y, d) -> where the place s along it, y up and d out of it is in the room. gaps: (from, to) of s where there is no wall"""
@@ -23,6 +25,9 @@ def masonry(b, f, L, H, courses, long=.34, seed=0, tiles=('slab', 'flag'), proud
     tri = 0
     for lo, hi in runs:
         x = np.linspace(lo, hi, max(2, int((hi - lo) / .5) + 2))
+        if PLAIN:                                               # the stones are only painted
+            b.grid(f(np.repeat(x[None], 2, 0), np.repeat(np.array([[-.05], [H - .01]]), len(x), 1), np.full((2, len(x)), .004)), np.stack(np.meshgrid(x, [.05, -H]), -1), 'fieldstone', b.group())
+            continue
         P = f(np.repeat(x[None], 2, 0), np.repeat(np.array([[-.05], [H - .01]]), len(x), 1), np.full((2, len(x)), -joint * .62))
         b.grid(P, np.stack(np.meshgrid(x, [.05, -H]), -1), mortar, b.group())
         for k in range(courses):
@@ -104,8 +109,8 @@ def disc_of_boards(b, at, axis, up, R, boards, thick, tile='warm', half=False, b
         cut_board(b, p[keep], thick * r.uniform(.94, 1.04), frame(at, x, axis), tile if r.random() < .8 else 'wood', bev)
 
 
-def rivet(b, at, out, r=.010, tile='iron', n=8):
-    b.lathe([(r, 0), (r * .86, r * .42), (r * .45, r * .66), (.001, r * .72)], n, at, tile, .02, axis=out)
+def rivet(b, at, out, r=.010, tile='iron', n=7):
+    b.lathe([(r, 0), (r * .72, r * .52), (.001, r * .72)], n, at, tile, .02, axis=out)
 
 
 def rolled(rad, z, w, th):
@@ -134,9 +139,13 @@ def log(b, a, d, l, r0, kind, turn, seed=0):
         bark = np.arange(len(p)) < n - 1
     c, s = math.cos(turn), math.sin(turn)
     p = p @ np.array([[c, s], [-s, c]])
+    if PLAIN:
+        k = np.arange(0, len(p), 3) if kind == 'round' else np.unique([0, n // 2, *range(n - 1, len(p))])
+        p, bark = p[k], bark[k] if kind == 'round' else np.arange(len(k)) < 2
     n = len(p)
-    bend = r.normal(size=(5, 2)) * r0 * .05
-    ts = np.linspace(0, 1, 5)
+    many = 2 if PLAIN else 5
+    bend = r.normal(size=(many, 2)) * r0 * .05
+    ts = np.linspace(0, 1, many)
     rows = np.array([np.asarray(a, float) + d * l * t + ((p * (1 + .03 * r.normal(size=(n, 1)) * (kind != 'x'))) + k) @ np.stack([x, y]) for t, k in zip(ts, bend)])
     rows[0] += d * r.normal(size=(n, 1)) * .004
     per = np.concatenate([[0], np.cumsum(np.linalg.norm(np.roll(p, -1, 0) - p, axis=1))])
@@ -144,8 +153,8 @@ def log(b, a, d, l, r0, kind, turn, seed=0):
     U = np.stack(np.meshgrid(per, ts * l), -1) + r.random(2) * 2
     g = b.group()
     for j in range(n):
-        b.grid(P[:, j:j + 2], U[:, j:j + 2], 'bark' if bark[j] else 'end', g if bark[j] else b.group(), flip=False)
-    for q, fl in ((rows[0], True), (rows[-1], False)):
+        b.grid(P[:, j:j + 2], U[:, j:j + 2], 'bark' if bark[j] else 'end', g if bark[j] else b.group(), flip=True)
+    for q, fl in ((rows[0], False), (rows[-1], True)):
         i = np.array([(n, j, (j + 1) % n) for j in range(n)])
         q = np.concatenate([q, q.mean(0)[None]])
         uv = np.concatenate([p, p.mean(0)[None]]) * 1.6 + r.random(2)
@@ -191,6 +200,8 @@ def stacked(z0, z1, high, seed=0, lo=.042, hi=.078):
 
 def gear(b, at, axis, r, teeth, w, tile='iron', turn=0., spokes=5):
     """a cast wheel with teeth, a hub, and holes between its spokes"""
+    if PLAIN:
+        return b.lathe([(.001, -w / 2), (r * .94, -w / 2), (r * .94, w / 2), (.001, w / 2)], 10, at, tile, 0, 0, axis=axis)
     an = np.linspace(0, TAU, teeth, endpoint=False)
     s = TAU / teeth
     pts = np.concatenate([np.stack([np.cos(a + s * k) * q, np.sin(a + s * k) * q], 0)[None] for a in an for k, q in ((-.30, r * .87), (-.14, r), (.14, r), (.30, r * .87))])
@@ -219,6 +230,8 @@ def gear(b, at, axis, r, teeth, w, tile='iron', turn=0., spokes=5):
 
 def hank(C, at, long, tile, seed=0, strands=11, wide=.085):
     """wool to be dyed, wound to a loop and hung over the pole, thread by thread; tied once with its own thread. at: on top of the pole"""
+    if PLAIN:
+        return PLAIN_HANK(C, at, long, tile)
     r = np.random.default_rng(seed)
     at = np.asarray(at, float)
     t = np.linspace(0, TAU, 21)[:-1]

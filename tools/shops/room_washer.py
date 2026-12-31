@@ -27,6 +27,7 @@ from washer_parts import cut_board, disc_of_boards, frame, gear, hank, lavender,
 from household import cloth as hh
 from household import crocks, home, lights
 
+import gloss
 if MINE:                                                        # nobody else gets the washer's tiles by reading this file
     sys.modules['tiles'] = _shared
     light.MEAN = np.load(os.path.join(HERE, 'washer_mean.npy'))
@@ -35,6 +36,7 @@ OUT = os.path.join(HERE, '..', '..', 'game', 'village', 'washer')
 W, D, H, RIDGE = 4.4, 3.4, 2.8, 5.7                             # half its width, half its depth, how high the walls and the ridge are, inside
 # what the outside has to leave open: (from x, to x, low, high)
 FRONT_DOOR, WINDOW, BACK_DOOR = (1.45, 2.95, 0., 2.35), (-3.5, -.8, .95, 2.05), (.95, 2.45, 0., 2.35)
+GABLE = (-.075, .775, 3.80, 4.60)                              # the window in the front gable: glass and sash belong to the outside
 AXLE = (1.10, 1.75)                                             # height and z of the axle that comes in through the wall at -x
 SPOUT = (1.72, 1.18)                                            # and of the wooden spout
 CHIMNEY = (-3.98, -2.98)
@@ -92,17 +94,33 @@ def fit(q, fn, w, h, d, turn=0., most=1.):
 
 
 def shell(b, r):
-    b.quads([[v3(-W - .06, -.040, D + .06), v3(W + .06, -.040, D + .06), v3(W + .06, -.040, -D - .06), v3(-W - .06, -.040, -D - .06)]], [[(0, 0), (8.9, 0), (8.9, 6.9), (0, 6.9)]], 'mud')      # what one sees between the stones
+    for x0, x1 in ((-W - .06, -2.01), (-1.75, W + .06)):         # what one sees between the stones
+        b.quads([[v3(x0, -.016, D + .06), v3(x1, -.016, D + .06), v3(x1, -.016, -D - .06), v3(x0, -.016, -D - .06)]], [[(x0, 0), (x1, 0), (x1, 6.9), (x0, 6.9)]], 'mud')
     flip = lambda q: (W - q[1], W - q[0], q[2], q[3])
     back = lambda q: (W + q[0], W + q[1], q[2], q[3])
     end = lambda s: float(roof(s - W))
-    wall(b, (-W, 0, -D), (1, 0, 0), 2 * W, H, 'plaster', [back(BACK_DOOR)], cell=.32, bulge=.022, top=end, seed=1)
+    wall(b, (-W, 0, -D), (1, 0, 0), 2 * W, H, 'plaster', [back(BACK_DOOR)], cell=.11, bulge=.022, top=end, seed=1)
     wall(b, (W, 0, -D), (0, 0, 1), 2 * D, H, 'plaster', cell=.32, bulge=.032, seed=2)
     wall(b, (-W, 0, D), (0, 0, -1), 2 * D, H, 'plaster', cell=.32, bulge=.032, seed=3)
-    wall(b, (W, 0, D), (-1, 0, 0), 2 * W, H, 'plaster', [flip(FRONT_DOOR), flip(WINDOW)], cell=.32, bulge=.022, top=end, seed=4)
+    wall(b, (W, 0, D), (-1, 0, 0), 2 * W, H, 'plaster', [flip(FRONT_DOOR), flip(WINDOW)], cell=.32, bulge=.022, seed=4, free=True)
+    for x, f in ((-W - .075, False), (W + .075, True)):           # behind the plaster, where two of its pieces meet
+        b.quads([[(x, -.05, D + .07), (x, -.05, -D - .07), (x, H + .05, -D - .07), (x, H + .05, D + .07)]], [[(0, 0), (6.9, 0), (6.9, -H), (0, -H)]], 'plaster', flip=f)
+    q = GABLE                                                   # its gable, with the hole for the window up there
+    xs, ys = (np.unique(np.round(np.concatenate([np.linspace(lo, hi, n), marks]), 3)) for lo, hi, n, marks in ((-W, W, 31, q[:2]), (H, RIDGE + .07, 11, q[2:])))
+    X, Y = np.meshgrid(xs, ys)
+    Y2 = np.minimum(Y, roof(X) + .07)
+    far = np.hypot(np.maximum(np.maximum(q[0] - X, X - q[1]), 0), np.maximum(np.maximum(q[2] - Y2, Y2 - q[3]), 0))
+    P = np.stack([X, Y2, D - SOFT(np.stack([X, Y2, 0 * X + D], -1) + 4 * 7.3, .9) * .022 * 1.6 * step(0, .5, far) * step(0, .4, Y2 - H)], -1)
+    mid = lambda a: (a[:-1, :-1] + a[1:, 1:]) / 2
+    it = iter(((mid(X) > q[0]) & (mid(X) < q[1]) & (mid(Y) > q[2]) & (mid(Y) < q[3])).reshape(-1))
+    b.grid(P, np.stack([W - X + 4 * .37, -Y2], -1), 'plaster', b.group(), flip=True, hole=lambda _: next(it))
+    for x in (q[0] - .035, q[1] + .035):
+        board(b, (x, q[2] - .01, D - .01), (x, q[3] + .01, D - .01), .08, .07, (0, 0, 1), 'dark', 2, .010)
+    for y in (q[2] - .035, q[3] + .035):
+        board(b, (q[0] - .12, y, D - .015), (q[1] + .12, y, D - .015), .08, .09, (0, 0, 1), 'dark', 3, .012)
     # the lower part is laid of field stones, as high as water splashes, and a hand's width further in; mortar runs from it up to the plaster
     t = .058
-    for k, (o, dx, w, gaps) in enumerate((((-W, 0, -D), (1, 0, 0), 2 * W, [(W + BACK_DOOR[0] - .11, W + BACK_DOOR[1] + .11)]), ((W, 0, -D), (0, 0, 1), 2 * D, []), ((-W, 0, D), (0, 0, -1), 2 * D, []),
+    for k, (o, dx, w, gaps) in enumerate((((-W, 0, -D), (1, 0, 0), 2 * W, [(W + BACK_DOOR[0] - .11, W + BACK_DOOR[1] + .11)]), ((W, 0, -D), (0, 0, 1), 2 * D, [(D - 3.03, D + .79)]), ((-W, 0, D), (0, 0, -1), 2 * D, []),
                                           ((W, 0, D), (-1, 0, 0), 2 * W, [(W - FRONT_DOOR[1] - .11, W - FRONT_DOOR[0] + .11)]))):
         f = straight(o, dx, t)
         masonry(b, f, w, .86, 4, .40, 10 + k, gaps=gaps)
@@ -111,7 +129,7 @@ def shell(b, r):
             if g0 - s > .06:
                 x = np.linspace(s, g0, max(2, int((g0 - s) / .22)))
                 up = .012 * SOFT(np.stack([x, 0 * x + k, 0 * x], -1), .3)
-                rows = [(.845, -.022), (.868, -.004), (.885, -.016), (.915, -.036), (.955, -t - .004)]
+                rows = [(.845, -.022), (.868, -.004), (.885, -.016), (.915, -.036), (.955, -t - .045)]
                 P = np.array([f(x, y + up * (j > 0), 0 * x + d_) for j, (y, d_) in enumerate(rows)])
                 b.grid(P, np.stack(np.meshgrid(x, [-y for y, _ in rows]), -1), 'plaster', b.group())
             s = g1
@@ -441,7 +459,7 @@ def boiler(b, r):
         for x in (-3.48, -2.92):
             board(b, (x, 0, z), (x, h - .042, z), .25, .042, (1, 0, 0), 'wood', 2, .007, wob=.06)
             for g in (-.07, .07):
-                b.lathe([(.007, 0), (.006, .002), (.001, .003)], 8, (x, h + .002, z + g), 'iron', 0)
+                b.lathe([(.007, 0), (.001, .0035)], 7, (x, h + .002, z + g), 'iron', 0)
         b.stop((-3.2, h / 2, z), (.35, h / 2, .145))
     z0, z1 = -.42, .80
     for k, (z, y, q) in enumerate(stacked(z0 + .05, z1 - .05, .82, 8)):
@@ -470,7 +488,7 @@ def vats(b, r):
             streak = np.maximum(0, np.sin(a * 9 + k * 2) * .6 + .5 * np.sin(a * 23 + k)) * step(.1, .75, p[:, 1])
             splash = .95 * step(.75, .42, near + .18 * SOFT(p + k * 3, .16)) * (p[:, 1] < .03)
             on = np.isin(t, (N_('dark'), N_('iron'))) & (near < .50) & (p[:, 1] < .9)
-            return np.where(on, streak * 1.2, np.where((t == N_('flag')) & (p[:, 2] > -2.7), splash, 0) + np.isin(t, (N_('plaster'),)) * (p[:, 2] < -3.) * 1.1 * step(.50, .15, np.hypot((p[:, 0] - x) * .9, (p[:, 1] - 1.0) * 1.0) + .55 * SOFT(p + k * 5, .15))), None
+            return np.where(on, streak * 1.2, np.where((t == N_('flag')) & (p[:, 2] > -2.7), splash, 0) + np.isin(t, (N_('plaster'),)) * (p[:, 2] < -3.) * 1.1 * step(.50, .15, np.hypot((p[:, 0] - x) * .9, (p[:, 1] - 1.0) * 1.0) + .34 * SOFT(p + k * 5, .15))), None
         b.soil(run, dye)
     # the pole with the wool, on two ropes from the rafters
     y, z = 2.02, -2.62
@@ -499,8 +517,8 @@ def vats(b, r):
     crocks.jug(b, on(-1.62, -.01), .085, .235, 'cork', seed=3)
     crocks.bowl(b, on(-1.36, .02), .095, .065, 'red', .035, 'wood', 1)
     crocks.crock(b, on(-1.10), .080, .165, None, 'cloth', seed=5)
-    lavender(b, on(-.90, -.05) + v3(-.03, .018, 0), (.95, .02, .30), .31, 24, 3)
-    lavender(b, on(-.88, .03) + v3(-.03, .020, 0), (.98, .04, .02), .28, 20, 4)
+    lavender(b, on(-.90, -.05) + v3(-.03, .018, 0), (.95, .02, .30), .31, 14, 3)
+    lavender(b, on(-.88, .03) + v3(-.03, .020, 0), (.98, .04, .02), .28, 12, 4)
     crocks.bowl(b, on(-.42, .01), .105, .060, 'indigo', .040, 'wood', 4)
     crocks.jug(b, on(-.17, -.02), .070, .190, 'cloth', seed=8)
     crocks.bowl(b, on(.05, .03), .080, .055, 'pumpkin', .030, 'red', 6)
@@ -624,8 +642,8 @@ def table(b, r):
     for k in (-1, 1):
         b.tube([p + v3(k * .055, .040, 0), p + v3(k * .052, .080, 0)], .006, 8, 'iron')
     b.tube([p + v3(-.075, .084, 0), p + v3(-.06, .085, 0), p + v3(0, .087, 0), p + v3(.06, .085, 0), p + v3(.075, .084, 0)], [.010, .0145, .0165, .0145, .010], 12, 'warm')
-    lavender(b, m + v3(-.62, y + .018, .22), (.96, .03, .22), .30, 26, 11)
-    lavender(b, m + v3(-.60, y + .020, .31), (.99, .03, -.08), .27, 20, 12)
+    lavender(b, m + v3(-.62, y + .018, .22), (.96, .03, .22), .30, 15, 11)
+    lavender(b, m + v3(-.60, y + .020, .31), (.99, .03, -.08), .27, 12, 12)
     hh.brush(b, m + v3(.44, y, .33), .4, 3, handle=.13)
     crocks.bowl(b, m + v3(-.80, y, .30), .070, .050, 'lavender', .02, 'green', 5)
     home.wool_ball(b, m + v3(.02, y, .35), .038, 'red', 3)
@@ -809,7 +827,7 @@ def rest_(b, r, rafters):
     hh.soap_dish(b, (.30, y, D - .24), .3, 2)
     hh.brush(b, (.50, y, D - .30), -.35, 4)
     hh.sponge(b, (.70, y, D - .23), .2, 5)
-    hh.fold(b, (-.32, y, D - .26), .26, .24, 3, 'undyed', .05, 6, band='red')
+    hh.fold(b, (-.32, y, D - .26), .26, .24, 3, 'undyed', .05, 6, band=((.03, .045, 'red'), (.055, .062, 'red')))
     # pails, washboards at the wall, a broom, the stick to stir with
     for x, z, k in ((-1.45, .55, 0), (-1.34, 2.90, 1)):
         hh.bucket(b, (x, 0, z), turn=(.4, 2.1)[k], seed=k, handle=('down', 'up')[k], tile=('grey', 'wood')[k])
@@ -824,7 +842,7 @@ def rest_(b, r, rafters):
         x = 1.02 + .02 * k
         top = v3(x, 2.80 + .015 * k, z)
         b.rope(top - UP * .02, (x, float(roof(x)) - .0, z), 0, .0045, n=6)
-        lavender(b, top, (.06, -1, .04), .40, 30, 30 + k, spread=.075, tie=.16)
+        lavender(b, top, (.06, -1, .04), .40, 14, 30 + k, spread=.075, tie=.16)
     # boards to walk on, because the stones are always wet
     for k, (x, z, turn, n) in enumerate(((2.16, 1.55, .03, 8), (1.92, -.72, -.05, 9), (-1.42, -1.62, math.pi / 2 + .06, 6))):
         q = Bag(800 + k)
@@ -833,12 +851,12 @@ def rest_(b, r, rafters):
             board(q, (-.44 + r.uniform(-.02, .02), .042, (j - (n - 1) / 2) * .175), (.44 + r.uniform(-.02, .02), .042 + e, (j - (n - 1) / 2) * .175 + r.uniform(-.010, .010)), .150, .026, UP, 'grey' if (j * 3 + k) % 5 else 'wood', 3, .006, wob=.05)
             for sx in (-1, 1):
                 for g in (-.035, .035):
-                    q.lathe([(.0075, 0), (.006, .002), (.001, .003)], 7, (sx * .33, .055, (j - (n - 1) / 2) * .175 + g), 'iron', 0)
+                    q.lathe([(.0075, 0), (.001, .0035)], 6, (sx * .33, .055, (j - (n - 1) / 2) * .175 + g), 'iron', 0)
         for sx in (-1, 1):
             board(q, (sx * .33, .013, -(n - 1) / 2 * .175 - .04), (sx * .33, .013, (n - 1) / 2 * .175 + .04), .06, .03, UP, 'dark', 3, .006)
         b.take(q, place((x, .003, z), turn))
     # light: over the table, before the wringer, and by the window
-    for k, (x, y, i, kind, p) in enumerate(((-.62, 2.42, 3, 'horn', 1.15), (2.75, 2.42, 5, 'cage', 1.0), (-1.75, 2.42, 6, 'horn', .9))):
+    for k, (x, y, i, kind, p) in enumerate(((-.62, 2.42, 3, 'horn', .80), (2.75, 2.42, 5, 'horn', .70), (-1.75, 2.42, 6, 'horn', .60))):
         z = rafters[i]
         hook = lights.beam_hook(b, (x, float(roof(x)) - .165, z), 1.3)
         lights.hang(b, hook, kind, 1.15, 3 + k, p, hook[1] - y)
@@ -869,19 +887,43 @@ def build():
 squeeze = lambda x: np.sqrt(np.clip(x, 0, 4) / 4)
 
 
-def corners(p, u, b, t, s, l):
-    """corners that are the same in everything become one"""
+def corners(p, u, b, t, s, l, same=.10):
+    """corners that are the same in everything become one. same: so far apart may their light be, else a seam stays there, and a thing full of seams can't be thinned"""
     n = len(p)
     tiles = t[:, 0] + 64 * t[:, 1] + 4096 * t[:, 2]
     c = np.concatenate([squeeze(l[..., :2]), b], 2).reshape(-1, 4)
     e = squeeze(l[..., 2]).reshape(-1)
     P, U = p.reshape(-1, 3), u.reshape(-1, 2) / washer_tiles.METRES
-    k = np.concatenate([np.round(P * 2000), np.round(U * 512), np.repeat(tiles, 3)[:, None], np.round(c * 40), np.round(e[:, None] * 40)], 1).astype(np.int64)
+    k = np.concatenate([np.round(P * 2000), np.round(U * 512), np.repeat(tiles, 3)[:, None], np.round(c[:, 2:] * 40)], 1).astype(np.int64)
+    one = np.unique(k, axis=0, return_inverse=True)[1].reshape(-1)
+    L, m = np.stack([c[:, 0], c[:, 1], e], 1), one.max() + 1
+    lo, hi = np.full((m, 3), 9.), np.full((m, 3), -9.)
+    np.minimum.at(lo, one, L), np.maximum.at(hi, one, L)
+    near = ((hi - lo).max(1) < same)[one]
+    mean = np.stack([np.bincount(one, L[:, j]) for j in range(3)], 1) / np.bincount(one)[:, None]
+    L = np.where(near[:, None], mean[one], L)
+    c[:, :2], e = L[:, :2], L[:, 2]
+    k = np.concatenate([one[:, None], np.round(L * 40).astype(np.int64)], 1)
     _, first, one = np.unique(k, axis=0, return_index=True, return_inverse=True)
     return P[first], U[first], c[first], np.stack([np.repeat(tiles, 3)[first].astype(float), e[first]], 1), one.reshape(n, 3)
 
 
-def seen(p, b, seed=2):
+def all_round(p, l):
+    """what turns has no side that lies in the shade for good: every place on the drum gets what its whole ring gets"""
+    q = p - DRUM
+    f = unit(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]))
+    m = q.mean(1)
+    out = (f[:, 1] * m[:, 1] + f[:, 2] * m[:, 2]) / np.maximum(np.hypot(m[:, 1], m[:, 2]), 1e-6)
+    P = q.reshape(-1, 3)
+    k = np.stack([np.round(P[:, 0] * 8), np.round(np.hypot(P[:, 1], P[:, 2]) * 10), np.repeat(np.round(f[:, 0]), 3), np.repeat(np.round(out), 3)], 1)
+    _, i = np.unique(k, axis=0, return_inverse=True)
+    i = i.reshape(-1)
+    L = l.reshape(-1, 3)
+    n = np.bincount(i)
+    return np.stack([(np.bincount(i, L[:, j]) / n)[i] for j in range(3)], 1).reshape(l.shape)
+
+
+def seen(p, b, seed=2, step_=.45):
     """which triangles anybody can ever see, wherever they stand, sit or jump in there: backs of jars, undersides and buried potatoes are not drawn"""
     from embreex import rtcore_scene as rtcs
     from embreex.mesh_construction import TriangleMesh
@@ -893,9 +935,9 @@ def seen(p, b, seed=2):
     m = p.mean(1)
     dots = np.stack([m] + [m + (p[:, k] - m) * .86 for k in range(3)] + [(p[:, k] + p[:, (k + 1) % 3]) / 2 * .9 + m * .1 for k in range(3)], 1) + f[:, None] * .0015
     eyes = []
-    for x in np.arange(-b.w + .22, b.w - .2, .5):
-        for z in np.arange(-b.d + .22, b.d - .2, .5):
-            for y in (.7, 1.25, 1.62, 2.1, 2.6):
+    for x in np.arange(-b.w + .22, b.w - .2, step_):
+        for z in np.arange(-b.d + .22, b.d - .2, step_):
+            for y in (.8, 1.25, 1.62, 2.4):
                 e = np.array([x, y, z]) + r.uniform(-.12, .12, 3) * [1, .4, 1]
                 inside = any((o[0] == 'box' and np.all(np.abs(e - o[1]) < np.array(o[2]) + .02)) or (o[0] == 'drum' and np.hypot(*(e - o[1])[[0, 2]]) < o[2] and abs(e[1] - o[1][1]) < o[3]) for o in b.solid)
                 if not inside:
@@ -915,19 +957,44 @@ def seen(p, b, seed=2):
     return see
 
 
-def main(quick):
-    from sdfkit import Glb
-    t0 = time.time()
-    b = build()
+SOFT_ONES = [N_(k) for k in (*washer_tiles.CLOTH, 'linen', 'wool')]
+
+
+def slim(p, u, t, bl, s, keep):
+    """cloth falls in a fine net. What lies flat of it is joined before the light is worked out, else that takes an hour. keep: groups that stay as they are"""
+    from thin import fairly
+    P, U, B = p.reshape(-1, 3), u.reshape(-1, 2), bl.reshape(-1, 2)
+    of = np.repeat(np.unique(np.concatenate([t, s[:, None]], 1), axis=0, return_inverse=True)[1].reshape(-1), 3)
+    k = np.concatenate([np.round(P * 4000), np.round(U * 1000), np.round(B * 60), of[:, None]], 1).astype(np.int64)
+    _, first, one = np.unique(k, axis=0, return_index=True, return_inverse=True)
+    tri = one.reshape(-1, 3)
+    fine_ = np.isin(s, list(keep)) | (t[:, 0] == N_('plaster')) & (bl.max((1, 2)) > .02) & (p[:, :, 2].max(1) < -3.2)      # and the dye on the wall
+    soft = np.isin(t[:, 0], SOFT_ONES) & ~fine_
+    go = lambda q, *a: np.asarray(fairly(P[first], U[first] * .5, B[first] * .3, tri[q], *a)).reshape(-1, 3)
+    q = np.concatenate([tri[fine_], go(soft, .006, .005, .0019), go(~soft & ~fine_, .006, .0035)])
+    f = first[q]
+    return P[f], U[f], t[f[:, 0] // 3], B[f], s[f[:, 0] // 3]
+
+
+FAIR = .024                                               # how far a thing may be off, as a share of its length
+WEAK = {'room': 15000, 'cloth': 3300, 'Drum': 1200, 'Lump': 160}      # triangles for a weak phone
+
+
+def bake(b, quick, weak, t0):
+    """what is built, lit and thinned: {name: (v, n, uv, c, w, tri)}, corners in place. weak: b was built with plainer.strokes, only the light and the last crumbs are left to do"""
+    import plainer
+    import make
+    from thin import fairly, lengths, thinner, used
     whole = []                                                  # (name, p, u, tiles, blend, smooth, extra)
-    longest = .60 if quick else .46
+    longest = 1.6 if weak else .60 if quick else .46
 
     def add(name, bag, off=(0, 0, 0), extra=None, cut=longest):
         p, u, t, bl, s = bag.all()
+        if name != 'water':
+            p, u, t, bl, s = slim(p, u, t, bl, s, set(getattr(bag, 'fine', ())) | set(getattr(Bag, 'fine', ())))
         p, u, bl, t, s = fine(p + np.asarray(off, float), u, bl, t, s, cut)
         whole.append([name, p, u, t, bl, s, extra])
     add('room', b)
-    raw = b.size()
     for i, (c, out, top) in enumerate(b.cloths):
         if c.wets:                                              # wool that has been in the vat up to its middle
             y, tile, _ = c.wets[0]
@@ -936,8 +1003,6 @@ def main(quick):
     add('Drum', b.wheel, DRUM)
     for i, (u, at) in enumerate(b.lumps):
         add('Lump_%d' % i, u, at)
-    k0 = 0
-    kinds = np.concatenate([np.full(len(p), k) for p, k in zip(b.water.p, b.kinds)])
     for k in sorted(set(b.kinds)):
         w = Bag(1)
         for j, kk in enumerate(b.kinds):
@@ -945,8 +1010,12 @@ def main(quick):
                 w.p.append(b.water.p[j]), w.u.append(b.water.u[j]), w.t.append(b.water.t[j]), w.b.append(b.water.b[j]), w.s.append(b.water.s[j])
         add('water', w, extra=k, cut=.5)
     p, u, t, bl, s = (np.concatenate([w[i] for w in whole]) for i in range(1, 6))
-    l = light.shine(p, u, t, bl, s, b.lamps, b.doors, 24 if quick else 128, 1 if quick else 3)
-    l[t[:, 0] == N_('horn')] = (.16, 0, 0)
+    print('%d for the light, %.0f s' % (len(p), time.time() - t0), flush=True)
+    horn = t[:, 0] == N_('horn')
+    q = np.where(horn[:, None, None], p * .001 - [0, 90, 0], p)      # thin horn lets the flame through: for the light it is not there
+    l = light.shine(q, u, t, bl, s, b.lamps, b.doors, 24 if quick else 64 if weak else 128, 1 if quick else 3)
+    l[horn] = (.16, 0, 0)
+    l = lights.glow(b, p, t, l)
     l[t[:, 0] == N_('glow')] = (0, .9, 0)
     e = b.marks['embers'][0]
     k = (t[:, 0] == N_('coal')) & (np.linalg.norm(p.mean(1) - e, axis=1) < .48)
@@ -954,22 +1023,53 @@ def main(quick):
     l[k, :, 2] += .2 + 1.2 * np.clip(1 - np.hypot(p[k][..., 0] - e[0], p[k][..., 2] - e[2]) / .38, 0, 1) * r.uniform(.3, 1.4, (k.sum(), 1))
     k = (t[:, 0] == N_('copper')) & (p.mean(1)[:, 1] > .80)
     l[k, :, 2] *= .10
-    glb, n0, out = Glb(2048), 0, {}
+    n0, out = 0, {}
+    print('lit, %.0f s' % (time.time() - t0), flush=True)
     ups = lambda v: np.zeros_like(v) + [0, 1, 0]
-    room_p = whole[0][1]
-    see = seen(p, b)
     for name, P, U, T, B, S, extra in whole:
-        L, ok = l[n0:n0 + len(P)], see[n0:n0 + len(P)]
+        L = l[n0:n0 + len(P)]
         n0 += len(P)
-        if name in ('Drum',) or name.startswith('Lump') or name in ('water', 'cloth'):
-            ok = np.ones(len(P), bool)
-        v, uv, c, w, tri = corners(P[ok], U[ok], B[ok], T[ok], S[ok], L[ok])
-        if name == 'room':
-            small = np.isin(T[ok][:, 0], [N_(q) for q in ('rope', 'lavender')])
-            v, uv, c, w, tri = thin_(v, uv, c, w, tri, .020, small)
+        if name == 'Drum':
+            L = all_round(P, L)
+        v, uv, c, w, tri = corners(P, U, B, T, S, L, 9. if weak else .10)
+        if name != 'water' and weak:
+            many = len(b.cloths) if name == 'cloth' else 1
+            goal = WEAK[name.split('_')[0]] / many
+            a = np.concatenate([c, w[:, 1:]], 1) * [.12, .12, .30, .30, .12]
+            soft, big = np.isin(T[:, 0], SOFT_ONES + [N_(k) for k in ('leather', 'foam', 'coal')]) & (S != 0), np.isin(T[:, 0], [N_('plaster'), N_('straw'), N_('mud')])
+            go = lambda q, off, fair: plainer.loosely(v, uv * .3, a, tri[q], off, fair) if q.any() else tri[:0]
+            look = lambda t_: t_[seen(v[t_], b, step_=.8)] if name == 'room' else t_
+            firm = np.concatenate([np.asarray(thinner(v, uv * .2, a * .5, tri[big], .035)).reshape(-1, 3) if big.any() else tri[:0], look(np.asarray(fairly(v, uv * .4, a * .12, tri[~soft & ~big], .012, .016)).reshape(-1, 3))])      # these were made with few corners, they need nearly every one
+            for k in (1., 1.4, 1.9, 2.6, 3.4):                      # cloth a little rougher all over until it is light enough
+                t_ = np.concatenate([firm, look(go(soft, .012 * k, .030 * k))])
+                if len(t_) <= goal:
+                    break
+            if name == 'room':
+                print('cloth for a weak phone off by %.1f times, %d of %d triangles are firm' % (k, len(firm), len(t_)), flush=True)
+            if name == 'room':                                  # crumbs under the size of an egg are no more than a dot on a phone
+                t_ = t_[lengths(v, t_) > .065]
+            tri, v, uv, c, w = used(t_, v, uv, c, w)
         elif name != 'water':
-            v, uv, c, w, tri = thin_(v, uv, c, w, tri, .009 if name == 'cloth' else .005)
+            small = np.isin(T[:, 0], [N_('rope')]) | np.isin(S, list(set(getattr(b, 'fine', ())) | set(getattr(Bag, 'fine', ()))))
+            soft = np.isin(T[:, 0], SOFT_ONES) & ~small          # both sides of a cloth move together, so its thickness says nothing about how far
+            dyed = T[:, 0] == N_('plaster')                          # walls in one piece, else light shines through the joints, and what splashed on them has its own outline
+            high = v[tri][..., 1].min(1) > 2.1                       # nobody's eyes come nearer than a metre to that
+            a = np.concatenate([c, w[:, 1:]], 1) * [.40, .28, .30, .30, .40]
+            got = [make.thin(v, uv, c, w, tri[q], .009 * k, small[q], None, FAIR * k) for q, k in ((~soft & ~high & ~dyed, 1.), (~soft & high & ~dyed, 2.), (dyed, .12)) if q.any()]
+            for q, how in ((soft & ~high, (.024, .042, .0085)), (soft & high, (.026, .055, .013))):
+                t_ = np.asarray(fairly(v, uv * .5, a, tri[q], *how)).reshape(-1, 3) if q.any() else ()
+                if len(t_):
+                    t_, *rest = used(t_, v, uv, c, w)
+                    got.append((*rest, t_))
+            o = np.cumsum([0] + [len(g[0]) for g in got])
+            tri = np.concatenate([g[4] + k for g, k in zip(got, o)])
+            v, uv, c, w = (np.concatenate([g[k] for g in got]) for k in range(4))
+        if name == 'room' and not weak:                         # only now: a thing with a hole in its back can't be thinned well
+            ok = seen(v[tri], b, step_=.8 if quick else .45)
+            tri, v, uv, c, w = used(tri[ok], v, uv, c, w)
         n = ups(v)
+        if name in ('room', 'Drum'):
+            v, uv, c, w, tri, n = gloss.bends(v, uv, c, w, tri)
         if name == 'cloth':                                     # how far below its line, and which way it swings, travel in the normal
             a = np.clip((extra[1] - v[:, 1]) / 2.5, 0, 1) * .9 * math.pi
             n = np.stack([np.sin(a) * extra[0][0], np.cos(a), np.sin(a) * extra[0][2]], 1)
@@ -980,31 +1080,31 @@ def main(quick):
         if name.startswith('Lump'):
             v = v - b.lumps[int(name[-1])][1]
         out.setdefault(name, []).append((v, n, uv, c, w, tri))
+    whole = {}
     for name, parts in out.items():
-        o, acc = 0, []
-        for v, n, uv, c, w, tri in parts:
-            acc.append((v, n, uv, c, w, tri + o))
-            o += len(v)
-        v, n, uv, c, w, tri = (np.concatenate(x) for x in zip(*acc))
+        o = np.cumsum([0] + [len(q[0]) for q in parts])
+        whole[name] = (*(np.concatenate([q[k] for q in parts]) for k in range(5)), np.concatenate([q[5] + k for q, k in zip(parts, o)]))
+        print('%-8s %6d triangles %6d corners%s' % (name, len(whole[name][5]), len(whole[name][0]), ' for a weak phone' if weak else ''))
+    return whole
+
+
+def main(quick, only=''):
+    from sdfkit import Glb
+    import plainer
+    t0 = time.time()
+    b = build()
+    glb = Glb(2048)
+    for name, (v, n, uv, c, w, tri) in bake(b, quick, False, t0).items():
         glb.add(name.capitalize(), v, n, uv, tri, glb.material(name.split('_')[0].lower()), colours=c, uv2=w)
-        print('%-8s %6d triangles %6d corners' % (name, len(tri), len(v)))
+    with plainer.strokes():
+        for name, (v, n, uv, c, w, tri) in bake(build(), quick, True, t0).items():
+            if name != 'water':
+                glb.add(name.capitalize() + '_Weak', v, n, uv, tri, glb.material(name.split('_')[0].lower()), colours=c, uv2=w)
     glb.save(os.path.join(OUT, 'inside.glb'))
     json.dump(dict(marks={k: [[round(float(x), 4) for x in a], round(d, 2)] for k, (a, d) in b.marks.items()}, solid=b.solid, lamps=[dict(at=[float(x) for x in q.at], power=float(q.power), kind=q.kind) for q in b.lamps],
                    inside=[2 * W, 2 * D], high=H, ridge=RIDGE, lumps=[[round(float(x), 4) for x in at] for _, at in b.lumps], drum=[float(x) for x in DRUM]), open(os.path.join(OUT, 'inside.json'), 'w'), separators=(',', ':'))
     json.dump(dict(solid=b.solid), open(os.path.join(HERE, '..', '..', 'game', 'shops', 'washer.json'), 'w'), separators=(',', ':'))      # where feet stop, for village_land.gd
-    print('%d made, %d for the light, %.0f s' % (raw, len(p), time.time() - t0))
-
-
-def thin_(v, u, c, w, t, off, small=None):
-    """like make.thin, without what only the heaps of food need"""
-    from thin import fairly, thinner, used
-    a = np.concatenate([c, w[:, 1:]], 1)
-    rest = t if small is None else t[~small]
-    q = [fairly(v, u * .5, a * [.40, .28, .30, .30, .40], rest, off)]
-    if small is not None and small.any():
-        q.append(np.asarray(thinner(v, u * .1, a * .1, t[small], .0015, crumbs=False)).reshape(-1, 3))
-    t, v, u, c, w = used(np.concatenate(q), v, u, c, w)
-    return v, u, c, w, t
+    print('%.0f s' % (time.time() - t0))
 
 
 if __name__ == '__main__':
