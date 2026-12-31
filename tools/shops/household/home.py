@@ -4,6 +4,7 @@ Every tile can be another one, and where a room can dye its stuffs ('wool:sage')
     curtains(b, at, w, h)    curtain(b, at, w, h, way)           at: the middle of the rod (one half: its outer end), it hangs down from there and looks to +z
     rug(b, at, w, d, colours)    braided_rug(b, at, rx, rz, colours)                                at: the middle, on the floor
     shoes(b, at, kind)    shoe(b, at, kind)    kind: 'clog', 'slipper', 'boot'                       at: between the heels, on the floor; toes to +z
+    sock(b, at, long)    it hangs from `at`
     book(b, at, size)    books(b, at, wide)    pile_of_books(b, at)    open_book(b, at)    papers(b, at)    scroll(b, at)    ink(b, at)
     top(b, at)    blocks(b, at)    ball(b, at)    ring_tower(b, at)    toy_cart(b, at)
     wool_ball(b, at, r)    spool(b, at)    pincushion(b, at)    scissors(b, at)    sewing_box(b, at)    knitting(b, at)
@@ -301,6 +302,44 @@ def shoes(b, at, kind='clog', tile=None, seed=0, turn=0., size=1., tidy=1., **k)
         shoe(b, q, kind, tile, seed + (3 if e > 0 else 0), turn + (1 - tidy) * r.uniform(-.7, .7) + e * .03, size, e < 0, **k)
 
 
+def sock(b, at, long=.24, tile='wool', seed=0, turn=0., band=None, way=1):
+    """a knitted sock that hangs from its upper edge (`at`), its foot to +x (way -1: to -x). band: what its cuff and its tip are knitted of"""
+    r = rng(seed)
+    s = Bag(seed + 29)
+    band = band or tile
+    k = .85 + .15 * long / .24
+    path = s.bend([(0, 0, 0), (.004, -long * .35, .003), (-.002, -long * .70, 0), (.004, -long * .90, .002), (.030 * k, -long * 1.0, .004), (.075 * k, -long * 1.01, .003), (.118 * k, -long * .985, 0)], 4)
+    f = np.linspace(0, 1, len(path))
+    wide = np.interp(f, [0, .12, .5, .66, .78, .92, 1.], [.036, .033, .030, .035, .031, .029, .010]) * k
+    d = unit(np.gradient(path, axis=0))
+    n = 14
+    a = np.linspace(0, TAU, n + 1)
+    rows = []
+    for i, p in enumerate(path):
+        side = unit(np.cross([0, 0, 1.], d[i]))
+        fold = 1 + .10 * np.sin(a * 2 + i * .9 + seed)
+        rows.append(p + side * (np.cos(a) * wide[i])[:, None] + v3(0, 0, 1) * (np.sin(a) * wide[i] * .46 * fold)[:, None])
+    P = np.array(rows)
+    L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
+    U = np.stack(np.meshgrid(a * .03, -L), -1) + r.random(2)
+    tip = len(path) - 5
+    s.grid(P[:tip + 1], U[:tip + 1], tile, s.group(), flip=True), s.grid(P[tip:], U[tip:], band, s.group(), flip=True)
+    s.tris(*[q[:, ::1] for q in _cap(P[-1], d[-1])], band)
+    C = np.array([P[0] + UP * .001 + (P[0] - path[0]) * e for e in (-.12, .10)] + [P[i] + (P[i] - path[i]) * .14 for i in (1, 2, 3)] + [P[3]])      # its ribbed cuff, turned down once
+    s.grid(C, np.stack(np.meshgrid(a * .03, np.arange(6) * .01), -1), band, s.group(), flip=True)
+    s.tris(*_cap(P[1] * .92 + path[1] * .08, UP), 'coal')
+    b.take(s, place(at, turn + (math.pi if way < 0 else 0)))
+
+
+def _cap(ring, out):
+    q = ring[:-1]
+    i = np.array([(0, k, k + 1) for k in range(1, len(q) - 1)])
+    p = q[i]
+    if (np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]) @ np.asarray(out, float)).sum() < 0:
+        p = p[:, ::-1]
+    return p, p[..., [0, 1]]
+
+
 # ============================================================ books and paper
 COVERS = ('leather', 'indigo', 'wool', 'leather', 'moss', 'sack')
 
@@ -575,14 +614,14 @@ def toy_cart(b, at, long=.17, tiles=('warm', 'wool'), seed=0, turn=0., load=True
 
 
 # ============================================================ sewing things
-def wool_ball(b, at, r_=.055, tile='wool', seed=0, turn=0., tail=True):
+def wool_ball(b, at, r_=.055, tile='wool', seed=0, turn=0., tail=True, wound=6):
     """wound from one thread: one sees where it went round last"""
     r = rng(seed)
     s = Bag(seed + 71)
     v = np.linspace(-.5, .5, 9) * math.pi
     s.lathe([(math.cos(q) * r_ * .97 + 1e-3, math.sin(q) * r_ * .94) for q in v], 18, (0, 0, 0), tile, .012)
     way = r.normal(size=3)
-    for k in range(6):                                         # bundles of thread, each in its own direction
+    for k in range(wound):                                     # bundles of thread, each in its own direction
         n = unit(way + r.normal(size=3) * 1.1)
         x = unit(np.cross(n, [.3, 1., .2]))
         y = np.cross(n, x)
