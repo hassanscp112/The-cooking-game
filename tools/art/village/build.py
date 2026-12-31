@@ -19,6 +19,7 @@ import houses
 import land_things
 import plan as at
 import rooms_far
+import settle
 import sky
 import thin
 import things
@@ -38,6 +39,7 @@ mat = g.material('Land')
 WEAR = dict(grass=('earth', 'moss'), earth=('moss',), plaster=('field', 'moss'), straw=('straw', 'moss'), field=('field', 'moss'), stone=('stone', 'moss'), cobble=('cobble', 'moss'), wood=('wood', 'moss'), beam=('beam', 'moss'),
             pale=('pale', 'moss'), bark=('bark', 'moss'))         # what looks through where the corner colours say so
 wearing = lambda stuff: wears(*stuff.split('>')) if '>' in stuff else wears(stuff, *WEAR.get(stuff.partition(':')[0], ()))      # 'earth>hay>moss': these three, and the corners say how much of each
+glass = []
 leaves, leafage, blades = [], [], []                                       # what grows, in the world's frame: cards with plants.png, and blades of grass
 smoke, flaps, plain = [], {}, {}
 bars = []
@@ -49,6 +51,9 @@ stops, low = [], []
 
 
 def put(name, pile, m=None):
+    s = pile.of.pop('%glass', None)                              # window glass is one piece for the whole village, see craft.glass
+    if s and s.v:
+        glass.append(([v if m is None else v @ m[:3, :3].T + m[:3, 3] for v in s.v], s.u, s.c))
     for k in [k for k in pile.of if k[0] in '@~']:                # plants are pieces of their own
         s = pile.of.pop(k)
         (leafage if k[0] == '@' else blades).append((k[1:], [v if m is None else v @ m[:3, :3].T + m[:3, 3] for v in s.v], s.u, s.c))
@@ -114,14 +119,15 @@ def worn(name, pile, m):
     v, u, c, w = [], [], [], []
     dull = name.startswith(('Plug', 'Floor', 'Brook', 'Tufts'))
     for stuff, s in pile.of.items():
-        if not s.v or stuff[0] in '@~':
+        if not s.v or stuff[0] in '@~%':
             continue
         a = np.concatenate(s.v)
         a = a if m is None else a @ m[:3, :3].T + m[:3, 3]
         k = np.concatenate(s.c)
         v.append(a), u.append(np.concatenate(s.u)), c.append(k if dull else sky.weather(stuff, a, corners(a), k)), w.append(np.tile(np.array(wearing(stuff), float), (len(a), 1)))
     v, u, c, w = (np.concatenate(x) for x in (v, u, c, w))
-    c[:, 3] = 0 if name == 'Brook' else warm(v)
+    room = np.where(w[:, 1] % 16 == 15, c[:, 3], 0)                # rooms_far.home has a lamp of its own
+    c[:, 3] = 0 if name == 'Brook' else np.maximum(room, warm(v))
     if not dull:
         c[:, 0] *= DARK + (1 - DARK) * np.minimum(over.seen(v, rays=RAYS) * 1.12, 1)
         c = shared(v, u, c, w)
@@ -188,6 +194,12 @@ for n, h in at.HOUSES.items():
     plain[n] = houses.outside(n)                                    # as one sees it from far away
     PLAIN[0] = False
     house = houses.outside(n)
+    settle.settle(n, house, m)
+    panes = list(house.panes)
+    for p in (house, plain[n]):
+        for q in list(p.panes):
+            if q[4]:
+                rooms_far.home(p, *q[:4])
     put('House_' + n, house, m)
     if house.flap:                                                 # hangs in its hinges, the game moves it
         f = house.flap
@@ -215,11 +227,16 @@ for n, h in at.HOUSES.items():
         p = Pile()
         if n in rooms_far.SELLS:
             rooms_far.niche(p, n, h)
-        w, d = np.array(h['inside']) / 2 + h['wall'] * .55
-        for o in h['openings'] if n not in rooms_far.SELLS else ():
-            f = {'front': lambda x, y: up3(x, y, d), 'back': lambda x, y: up3(x, y, -d), 'right': lambda x, y: up3(w, y, x), 'left': lambda x, y: up3(-w, y, x)}[o['side']]
-            quad(p['glow'], [f(o['from'], o['low']), f(o['to'], o['low']), f(o['to'], o['high']), f(o['from'], o['high'])], [[0, 0]] * 4, ONE, f(0, 0) * [1, 0, 1])
-            rooms_far.sill(p, n, o, f)
+        else:
+            w, d = np.array(h['inside']) / 2 + h['wall'] * .7
+            for o in h['openings']:
+                if o['kind'] == 'door' or o['kind'] == 'window' and not panes:
+                    f = {'front': (o['from'] + o['to'], d, 0, 1), 'back': (o['from'] + o['to'], -d, 0, -1), 'right': (w, o['from'] + o['to'], 1, 0), 'left': (-w, o['from'] + o['to'], -1, 0)}[o['side']]
+                    q = up3(f[0], 0, f[1]) * ([.5, 1, 1] if f[3] else [1, 1, .5]) + [0, (o['low'] + o['high']) / 2, 0]
+                    rooms_far.home(p, q, up3(f[2], 0, f[3]), o['to'] - o['from'], o['high'] - o['low'], o['kind'] == 'door')
+            for q in panes:
+                if not q[4]:
+                    rooms_far.home(p, *q[:4])
         put('Plug_' + n, p, m)
     if h['open']:                                              # nobody sees this floor, but what falls down in a shop lies on it
         p = Pile()
@@ -254,6 +271,7 @@ bars += land_things.hedges(p, crowns)
 land_things.harvest(p, crowns)
 land_things.reeds(crowns)
 land_things.works(p)
+settle.settle('things', p)
 put('Things', p)
 p = Pile()
 p.of['iron'] = things.brook_skin()
@@ -300,6 +318,8 @@ sq = np.repeat(np.floor(v.reshape(-1, 3, 3).mean(1)[:, [0, 2]] / 20.).astype(int
 for k in np.unique(sq, axis=0):
     of = (sq == k).all(1)
     store(g, 'Plants_%d_%d' % tuple(k), mat, v[of], u[of], c[of], np.zeros((of.sum(), 2)))
+v, u, c = (np.concatenate([np.concatenate(q[i]) for q in glass]) for i in range(3))
+store(g, 'Glass', mat, v, u, c, np.zeros((len(v), 2)))
 g.save(os.path.join(OUT, 'village.glb'))
 subprocess.run([sys.executable, os.path.join(at.HERE, 'horizon.py'), os.path.join(OUT, 'horizon.png')], check=True)
 at.crowns().save(os.path.join(OUT, 'crowns.png'), optimize=True)

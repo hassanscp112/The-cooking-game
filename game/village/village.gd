@@ -9,6 +9,14 @@ static var SPOT := {middle = Vector3(119.0, 0.0, 53.0), reach = Vector2(60.0, 45
 const FROM := {"Ground": [16.0, 48.0], "Crowns": [15.0, 38.0], "": [18.0, 46.0]}     # metres: from there on a piece wears its plainer shape, and then its plainest (world/fineness.gd)
 const FROM_WEAK := {"Ground": [9.0, 30.0], "Crowns": [9.0, 24.0], "Things": [6.5, 19.0], "": [7.5, 26.0]}
 static var weak := OS.has_feature("mobile") or OS.has_environment("PHONE")      # a phone: everything sooner in its plainer shape
+
+
+## the shape called so in a model, or its plainer one NAME_Weak on a weak phone (tools/shops/make.py: add)
+static func shape(model: Node, called: String) -> Mesh:
+	var n := model.get_node_or_null(called + "_Weak") as MeshInstance3D if weak else null
+	return (n if n else model.get_node(called) as MeshInstance3D).mesh
+
+
 const PAINTS := {"": [96, 2, 0.34, 13.0, 0.0, 1.0], "far": [80, 2, 1.05, 34.0, 22.0, 2.0]}      # the grass before the eye and further off: plants along a side, cards of each, metres between them, how far ahead its middle lies, where it begins, how broad
 const PAINTS_PHONE := {"": [60, 1, 0.42, 10.5, 0.0, 1.25], "far": [56, 1, 1.35, 32.0, 19.0, 2.4]}
 const GREEN := 46.0                                          # metres: further away than this no bush and no climbing rose is drawn
@@ -28,6 +36,7 @@ var _land := ShaderMaterial.new()                            # the ground and th
 var _crown := ShaderMaterial.new()
 var _green := ShaderMaterial.new()                           # what grows on walls and in beds: cards with assets/village/plants.png
 var _water := ShaderMaterial.new()                           # the brook runs like the stream in the camp
+var _glass := ShaderMaterial.new()                           # all windows
 var _lids := {}                                              # name of a shop -> [the lid of its hatch, its ropes, where it hangs, how wide, how long]
 var _pieces := []                                            # [a piece, its box, all corners of a hill, no further than this]: what the mist has swallowed is not drawn
 var _plugs := {}                                             # name of a shop -> what one sees in its doors while its inside is not drawn
@@ -68,6 +77,9 @@ func _ready() -> void:
 	still.resize(8)
 	_water.set_shader_parameter("rings", still)
 	night.lit(_water, SPOT)
+	_glass.shader = preload("res://village/glass.gdshader")
+	_glass.render_priority = 103                             # over the ink of what stands behind it
+	night.lit(_glass, SPOT)
 	var place: Node = (load("res://assets/village/village.glb") as PackedScene).instantiate()
 	var skin := PackedVector3Array()
 	_insides()
@@ -88,7 +100,7 @@ func _ready() -> void:
 		var one := MeshInstance3D.new()
 		one.name = n.name
 		one.mesh = n.mesh
-		one.material_override = {Tufts = _grass, Plants = _green, Crowns = _crown, Brook = _water, Ground = _land, Hills = _land}.get(first, _paint)
+		one.material_override = {Tufts = _grass, Plants = _green, Crowns = _crown, Brook = _water, Glass = _glass, Ground = _land, Hills = _land}.get(first, _paint)
 		one.layers = 2
 		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(one)
@@ -105,7 +117,7 @@ func _ready() -> void:
 		_pieces.append([one, one.transform * n.mesh.get_aabb(), n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if first == "Hills" else PackedVector3Array(), {Tufts = TALL, Plants = GREEN}.get(first, INF)])
 		if plainer.has(String(n.name)) and not Clearing.all_near:
 			fineness.add(one, plainer[String(n.name)], (FROM_WEAK if weak else FROM).get(first, (FROM_WEAK if weak else FROM)[""]))
-		if first not in ["Brook", "Hills", "Tufts", "Plants", "Crowns"]:
+		if first not in ["Brook", "Glass", "Hills", "Tufts", "Plants", "Crowns"]:
 			skin.append_array(n.mesh.get_faces())
 	add_child(fineness)
 	_smokes()
@@ -424,6 +436,7 @@ func _hours() -> void:
 		if h >= COOKING[i][0] and h <= COOKING[i + 1][0]:
 			_smoke.set_shader_parameter("hearths", remap(h, COOKING[i][0], COOKING[i + 1][0], COOKING[i][1], COOKING[i + 1][1]))
 	_paint.set_shader_parameter("rooms", maxf(smoothstep(23.6, 23.2, h) * float(h > 12.0), smoothstep(4.6, 5.0, h) * float(h < 12.0)))
+	_glass.set_shader_parameter("rooms", maxf(smoothstep(23.6, 23.2, h) * float(h > 12.0), smoothstep(4.6, 5.0, h) * float(h < 12.0)))
 
 
 ## a square of the hills is so wide that its box reaches over the cart: in the wood, where one doesn't see far, its corners are asked

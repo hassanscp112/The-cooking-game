@@ -25,6 +25,8 @@ class Pile:
         self.lamps = []                                              # [place, how strong]: what gives warm light at night
         self.stops = []                                              # what feet run into: [place on its foot, radius, how high its top is or None] or a low thing one climbs over: [end, end, radius]
         self.smoke = []                                              # [mouth of a chimney, how much]
+        self.stood = []                                              # what stands on something: [stuff -> (from, to) in that stuff's lists, from, to in stops], see settle.py
+        self.panes = []                                              # craft.glass: [its middle, the way out, wide, high, is there no real room behind it]
         self.flap = None                                             # of a shop: the lid of its hatch, see houses.flap
         self.low = []                                                # skins that hang so low that a head may meet them
 
@@ -38,6 +40,9 @@ class Pile:
         self.smoke = [[how(np.array([m]))[0], f] for m, f in self.smoke]
 
     def into(self, other, m):
+        at = {k: len(other[k].v) for k in self.of}
+        n = len(other.stops)
+        other.stood += [[{k: (a + at[k], b + at[k]) for k, (a, b) in q.items()}, i + n, j + n] for q, i, j in self.stood]
         for k, s in self.of.items():
             other[k].take(s, m)
         w = lambda q: m[:3, :3] @ np.asarray(q, float) + m[:3, 3]
@@ -45,6 +50,7 @@ class Pile:
         other.low += [v @ m[:3, :3].T + m[:3, 3] for v in self.low]
         other.lamps += [(m[:3, :3] @ q + m[:3, 3], f) for q, f in self.lamps]
         other.smoke += [[w(q), f] for q, f in self.smoke]
+        other.panes += [[w(q), m[:3, :3] @ o, *e] for q, o, *e in self.panes]
 
 
 def quad(s, p, uv, c=ONE, to=None):

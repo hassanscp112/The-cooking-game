@@ -14,14 +14,19 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, '..', 'art'), os.path.join(HERE, '..', 'art', 'place')]
 import washer_tiles
-sys.modules['tiles'] = washer_tiles                             # this house has a pile of its own, the kit asks for `tiles`
+MINE = __name__ == '__main__' or bool(os.environ.get('WASHER'))
+if MINE:
+    import tiles as _shared
+    sys.modules['tiles'] = washer_tiles                         # this house has a pile of its own, the kit asks for `tiles`
 import hand
 import light
 from hand import SOFT, TAU, UP, Bag, Noise, fine, place, step, unit, v3
 from light import Door, Lamp
 from parts import bundle, lantern, stones, wall
 
-light.MEAN = np.load(os.path.join(HERE, 'washer_mean.npy'))
+if MINE:                                                        # nobody else gets the washer's tiles by reading this file
+    sys.modules['tiles'] = _shared
+    light.MEAN = np.load(os.path.join(HERE, 'washer_mean.npy'))
 N_ = washer_tiles.NAMES.index
 OUT = os.path.join(HERE, '..', '..', 'game', 'village', 'washer')
 W, D, H, RIDGE = 4.4, 3.4, 2.8, 5.7                             # half its width, half its depth, how high the walls and the ridge are, inside
