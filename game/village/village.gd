@@ -90,6 +90,13 @@ func _ready() -> void:
 	for n: MeshInstance3D in place.get_children():
 		if String(n.name).get_slice("_L", 1).is_valid_int():
 			(plainer.get_or_add(String(n.name).get_slice("_L", 0), []) as Array).append(n.mesh)
+	var close := {}                                               # a weak phone's own shapes of what stands close by
+	for n: MeshInstance3D in place.get_children():
+		if String(n.name).ends_with("_Weak"):
+			if weak:
+				close[String(n.name).trim_suffix("_Weak")] = n.mesh
+			place.remove_child(n)
+			n.queue_free()
 	for n: MeshInstance3D in place.get_children():
 		var first := String(n.name).get_slice("_", 0)
 		if first == "Floor":                                      # only to stand and lie on
@@ -99,7 +106,7 @@ func _ready() -> void:
 			continue
 		var one := MeshInstance3D.new()
 		one.name = n.name
-		one.mesh = n.mesh
+		one.mesh = close.get(String(n.name), n.mesh)
 		one.material_override = {Tufts = _grass, Plants = _green, Crowns = _crown, Brook = _water, Glass = _glass, Ground = _land, Hills = _land}.get(first, _paint)
 		one.layers = 2
 		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

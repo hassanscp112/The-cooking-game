@@ -98,6 +98,7 @@ def warm(v):
     return np.clip(out, 0, 1)
 
 
+WEAK = .14                                                     # what stands close by on a weak phone may be off by so much of its own size
 FAR = dict(House=(.07, .24), Street=(.05, .15), Bridge=(.07, .24), Oven=(.07, .24), Hay=(.07, .24), Way=(.07, .24), Things=(.07, .24))      # plainer shapes for further away, see kit.store and world/fineness.gd
 
 
@@ -149,7 +150,7 @@ def store_all(size=32.):
         v, u, c, w = worn(name, pile, m)
         far = FAR.get(name.split('_')[0], ())
         if name in plain or name.startswith('House_'):
-            store(g, name, mat, v, u, c, w, far=far[:1])
+            store(g, name, mat, v, u, c, w, far=far[:1], weak=WEAK)
             store(g, name + '_L2', mat, *worn(name, plain[name if name in plain else name[6:]], m), itself=(far[1], -99.))
             continue
         if name.startswith('Street'):                              # from further away only the backs of the stones: their steep sides would stand there as black dashes
@@ -160,12 +161,12 @@ def store_all(size=32.):
             store(g, name + '_L2', mat, v[of], u[of], c[of], w[of], itself=(.05, -99.))
             continue
         if name not in ('Things', 'Tufts'):
-            store(g, name, mat, v, u, c, w, far=far)
+            store(g, name, mat, v, u, c, w, far=far, weak=WEAK if far else None)
             continue
         sq = np.repeat(np.floor(v.reshape(-1, 3, 3).mean(1)[:, [0, 2]] / size).astype(int), 3, 0)      # in squares, so that what is behind one's back is not drawn
         for k in np.unique(sq, axis=0):
             of = (sq == k).all(1)
-            store(g, name + '_%d_%d' % tuple(k), mat, v[of], u[of], c[of], w[of], far=far)
+            store(g, name + '_%d_%d' % tuple(k), mat, v[of], u[of], c[of], w[of], far=far, weak=WEAK if name == 'Things' else None)
 
 
 def in_squares(name, s, wear, size=24., far=()):
