@@ -25,6 +25,7 @@ var _leaves := {}                                            # and [the one of i
 var _was := PackedInt32Array()                               # what was drawn last: tree * 16 + its crowd
 var _from := Transform3D()
 var _lens := Vector3.ZERO
+var _ends := []
 
 
 ## `at`: Array of [shape, place, 1 if it is one of the camp's own, 1 if its bark is pale]. Shape 3 is the old oak, which has only one fineness.
@@ -111,10 +112,11 @@ func _look() -> void:
 	var at := cam.get_camera_transform()
 	var over := cam.get_viewport()
 	var lens := Vector3(cam.fov, far, over.get_visible_rect().size.aspect())
-	if lens == _lens and at.origin.distance_squared_to(_from.origin) < 0.04 and at.basis.z.dot(_from.basis.z) > SAME and at.basis.x.dot(_from.basis.x) > SAME:
+	if lens == _lens and ends == _ends and at.origin.distance_squared_to(_from.origin) < 0.04 and at.basis.z.dot(_from.basis.z) > SAME and at.basis.x.dot(_from.basis.x) > SAME:
 		return
 	_from = at
 	_lens = lens
+	_ends = ends
 	# the sides of the picture, and how much each one has to give because a tree is tall
 	var sides: Array[Plane] = []
 	if over.use_xr:                                          # two eyes, and glasses that see far to the side: only what is behind is left out

@@ -28,6 +28,10 @@ AGES = ('light', 'amber', 'dark')
 FIELD = {'clean': (.5, .5), 'lid': (1.5, .5), 'honey': (.5, 1.5), 'old': (1.5, 1.5), 'full': (1.5, 1.84), 'plain': (.5, 1.84)}      # their middles on the pages
 
 
+PLAIN = [False]                                                 # True while a room for weak phones is made: the same things, whole and closed, with fewer sides and without strings, stitches and drips
+few = lambda n, least=7: max(least, int(round(n * .36))) if PLAIN[0] else n
+
+
 # ------------------------------------------------------------ help
 def _rows(b, P, tile, U=None, flip=False, smooth=True, group=None):
     """a grid closed all round, rows from below to above, seen from outside; its picture runs round it"""
@@ -89,6 +93,7 @@ def candle(b, at, r=.022, h=.16, seed=0, burnt=.3, burns=False, tile='wax', foot
     lean = q.normal(size=2) * .018 * min(1, h / .1)
     if burnt <= .02:
         return taper(b, at, h, seed, r, tile)
+    n = few(n)
     low, turn, deep = q.uniform(0, TAU), q.uniform(0, TAU), min(.45 * r + .006 * burnt, h * .45)
     a = np.linspace(0, TAU, n + 1)
     rim = h - (.10 + .30 * burnt) * r * (1 + np.cos(a - low)) - .10 * r * np.sin(3 * a + turn) - .05 * r * np.sin(5 * a + 2 * turn)
@@ -96,7 +101,7 @@ def candle(b, at, r=.022, h=.16, seed=0, burnt=.3, burns=False, tile='wax', foot
     wide = 1 + .035 * np.sin(2 * a + turn) + .02 * np.sin(5 * a)
     wide[-1] = wide[0]
     P = []
-    for f, w, d in ((0, 1.03, 0), (.10, 1.0, 0), (.40, .99, 0), (.72, .975, 0), (1, .965, -.10 * r), (1, .90, .03 * r), (1, .78, .0), (1, .62, -.40 * deep), (1, .40, -.86 * deep), (1, .12, -deep)):
+    for f, w, d in ((0, 1.03, 0), (.10, 1.0, 0), (.40, .99, 0), (.72, .975, 0), (1, .965, -.10 * r), (1, .90, .03 * r), (1, .78, .0), (1, .62, -.40 * deep), (1, .40, -.86 * deep), (1, .12, -deep)) if not PLAIN[0] else ((0, 1.03, 0), (1, .965, -.10 * r), (1, .78, .0), (1, .12, -deep)):
         y = rim * f + d if f < 1 else rim + d if d > -.35 * deep else (h - .2 * r) * 1. + d + (rim - h) * max(0, 1 + d / deep) * .6
         x = np.cos(a) * r * wide * w + lean[0] * y
         z = -np.sin(a) * r * wide * w + lean[1] * y
@@ -105,7 +110,7 @@ def candle(b, at, r=.022, h=.16, seed=0, burnt=.3, burns=False, tile='wax', foot
     floor = P[-1][:-1].mean(0)
     _cap(b, P[-1], floor, tile)
     # what has run over: most where the rim is lowest
-    k = int(round(2 + 4 * burnt + q.integers(0, 2)))
+    k = 0 if PLAIN[0] else int(round(2 + 4 * burnt + q.integers(0, 2)))
     used = []
     for i in range(k):
         w = low + (q.normal() * .9 if i < k - 1 else math.pi + q.normal() * .4)
@@ -121,7 +126,7 @@ def candle(b, at, r=.022, h=.16, seed=0, burnt=.3, burns=False, tile='wax', foot
         path = at + o * (r * .985)[None] if False else np.array([at + o * r * .975 + UP * y + v3(lean[0], 0, lean[1]) * y + side * (.10 * r * math.sin(y * 60 + i)) for y in ys])
         path[0] = path[0] - o * r * .10
         _drop(b, path, c * np.array([.75, 1., .72, .85, 1.22, .55]), tile, 8)
-    if foot and burnt > .25:                                   # a puddle that has set, with a round lip
+    if foot and burnt > .25 and not PLAIN[0]:                                   # a puddle that has set, with a round lip
         w = max(r * 1.08, min(r * (1.25 + .50 * burnt), most / 1.24))
         s = lambda A, H: 1 + .13 * np.sin(2 * A + turn) + .08 * np.sin(3 * A + low) + .05 * np.sin(5 * A)
         t = .0035 + .003 * burnt
@@ -140,6 +145,9 @@ def wick(b, at, l, seed=0, burns=False, new=False):
     o = v3(math.cos(a), 0, math.sin(a))
     e = (0, .0, .1, .32) if not new else (0, .05, .1, .14)
     path = np.array([at - UP * .004 + o * l * e[0], at + UP * l * .38 + o * l * e[1], at + UP * l * .72 + o * l * e[2], at + UP * l + o * l * e[3]])
+    if PLAIN[0]:
+        b.tube(path[[0, 3]], .0022, 3, 'linen' if new else 'coal')
+        return path[-1]
     b.tube(path[:2], .0016, 6, 'linen' if new else 'coal', caps=False)
     b.tube(path[1:], [.0017, .0018, .0015], 6, 'linen' if new else 'coal')
     return path[-1]
@@ -151,7 +159,7 @@ def taper(b, at, h=.22, seed=0, r=.012, tile='wax', n=16):
     at = np.asarray(at, float)
     s = lambda A, H: 1 + .025 * np.sin(H * 70 + A + seed) + .02 * np.sin(2 * A + seed)
     lean = q.normal(size=2) * .008
-    P = _round([(r * .94, 0), (r, .03 * h), (r * .985, .25 * h), (r * .95, .55 * h), (r * .88, .82 * h), (r * .78, .93 * h), (r * .52, .975 * h), (r * .16, h)], n, at, s, lean)
+    P = _round([(r * .94, 0), (r, .03 * h), (r * .985, .25 * h), (r * .95, .55 * h), (r * .88, .82 * h), (r * .78, .93 * h), (r * .52, .975 * h), (r * .16, h)] if not PLAIN[0] else [(r, 0), (r * .88, .86 * h), (r * .16, h)], few(n, 6), at, s, lean)
     _rows(b, P, tile)
     _cap(b, P[0], P[0][:-1].mean(0), tile, down=True)
     top = P[-1][:-1].mean(0)
@@ -171,11 +179,13 @@ def bunch(b, m, n=7, h=.22, seed=0, r=.0105, tile='wax'):
         k[:3, 3] = (-h / 2 + q.normal() * .004, low + y * r * 1.98, x * r * 2.02)
         s.take(t, k)
     zs, ys = np.array([w[0] for w in where]) * r * 2.02, np.array([w[1] for w in where]) * r * 1.98 + low
-    a = np.linspace(0, TAU, 19)[:-1]
+    a = np.linspace(0, TAU, few(18, 8) + 1)[:-1]
     far = np.array([max((zs * math.cos(w) + (ys - ys.mean()) * math.sin(w)).max() + r, 0) for w in a]) + .0015
-    for x in (-.004, .001, .0055):
+    for x in (.001,) if PLAIN[0] else (-.004, .001, .0055):
         ring = np.stack([0 * a + x, ys.mean() + np.sin(a) * far, np.cos(a) * far], 1)
-        s.ring(np.maximum(ring, [-9, .0018, -9]), .0021, 6, 'rope')
+        s.ring(np.maximum(ring, [-9, .0018, -9]), .0055 if PLAIN[0] else .0021, 4 if PLAIN[0] else 6, 'rope')
+    if PLAIN[0]:
+        return b.take(s, m)
     k = [np.array([.001, ys.max() + r + .001, .004]), np.array([.02, ys.max() + r * 1.2, .02]), np.array([.035, ys.max() * .8, .034]), np.array([.045, ys.max() * .3 + .004, .042])]
     s.tube(s.bend(k, 4), .0017, 6, 'rope')
     k = [np.array([.001, ys.max() + r + .001, .004]), np.array([-.012, ys.max() + r * 1.3, .02]), np.array([-.024, ys.max() * .9, .036])]
@@ -193,11 +203,11 @@ def dipped(b, at, h=.20, seed=0, r=.0105, gap=.034, turn=0., tile='wax'):
         l = h * q.uniform(.95, 1.05)
         top = at + o * s * gap / 2 - UP * (.055 + .01 * q.random())
         sh = lambda A, H: 1 + .03 * np.sin(H * 80 + A + seed)
-        P = _round([(r * .15, -l - .006), (r * .55, -l - .001), (r * .92, -l + .010), (r, -l * .80), (r * .97, -l * .45), (r * .86, -l * .15), (r * .66, -.012), (r * .30, -.003), (r * .12, .004)], 16, top, sh)
+        P = _round([(r * .15, -l - .006), (r * .55, -l - .001), (r * .92, -l + .010), (r, -l * .80), (r * .97, -l * .45), (r * .86, -l * .15), (r * .66, -.012), (r * .30, -.003), (r * .12, .004)] if not PLAIN[0] else [(r * .15, -l - .006), (r * .95, -l + .008), (r * .86, -l * .15), (r * .12, .004)], few(16, 6), top, sh)
         _rows(b, P, tile)
         ends.append(top)
-    way = b.bend([ends[0], at + o * -gap * .30 - UP * .012, at + UP * .001, at + o * gap * .30 - UP * .012, ends[1]], 4)
-    b.tube(way, .0014, 6, 'linen', caps=False)
+    way = b.bend([ends[0], at + UP * .001, ends[1]], 1) if PLAIN[0] else b.bend([ends[0], at + o * -gap * .30 - UP * .012, at + UP * .001, at + o * gap * .30 - UP * .012, ends[1]], 4)
+    b.tube(way, .0014, 4 if PLAIN[0] else 6, 'linen', caps=False)
 
 
 # ------------------------------------------------------------ what they stand in
@@ -212,22 +222,24 @@ def stick(b, at, kind='pan', seed=0, turn=0., tile=None, size=1.):
         t = tile or ('copper', 'iron', 'clay')[seed % 3]
         w = (.0045 if t == 'clay' else .0022) * k
         R = q.uniform(.060, .070) * k
-        P = _round([(R * .74, 0), (R * .80, .0015), (R * .93, .009 * k), (R, .017 * k), (R + w * .4, .0185 * k), (R - w * .5, .0195 * k), (R - w * 1.6, .0165 * k), (R * .90 - w, .009 * k), (R * .78, .004 * k), (.020 * k, .0035 * k)], 22, at)
+        P = _round([(R * .74, 0), (R * .80, .0015), (R * .93, .009 * k), (R, .017 * k), (R + w * .4, .0185 * k), (R - w * .5, .0195 * k), (R - w * 1.6, .0165 * k), (R * .90 - w, .009 * k), (R * .78, .004 * k), (.020 * k, .0035 * k)], few(22, 9), at)
         _rows(b, P, t)
         _cap(b, P[0], at, t, down=True)
-        P = _round([(.0205 * k, .0035 * k), (.0175 * k, .008 * k), (.0165 * k, .024 * k), (.019 * k, .028 * k), (.0185 * k, .030 * k), (.0145 * k, .0295 * k), (.0135 * k, .012 * k)], 18, at)
+        P = _round([(.0205 * k, .0035 * k), (.0175 * k, .008 * k), (.0165 * k, .024 * k), (.019 * k, .028 * k), (.0185 * k, .030 * k), (.0145 * k, .0295 * k), (.0135 * k, .012 * k)], few(18), at)
         _rows(b, P, t)
         _cap(b, P[-1], at + UP * .012 * k, t)
         a = np.linspace(-2.35, 2.35, 13)
         m = at + X * (R + .013 * k) + UP * .021 * k
-        b.tube(np.array([m + X * math.cos(w_) * .0155 * k + UP * math.sin(w_) * .0155 * k for w_ in a]), .0030 * k, 8, t)
-        b.plank(m - X * .010 * k + UP * .0165 * k, m + X * .013 * k + UP * .0205 * k, .014 * k, .003 * k, UP, t, 2, .001, wob=.02)
+        b.tube(np.array([m + X * math.cos(w_) * .0155 * k + UP * math.sin(w_) * .0155 * k for w_ in (a[::3] if PLAIN[0] else a)]), .0030 * k, few(8, 4), t)
+        if not PLAIN[0]:
+            b.plank(m - X * .010 * k + UP * .0165 * k, m + X * .013 * k + UP * .0205 * k, .014 * k, .003 * k, UP, t, 2, .001, wob=.02)
         return at + UP * .012 * k, .0135 * k
     if kind == 'turned':                                       # turned of wood on a lathe
         t = tile or ('warm', 'wood', 'dark')[seed % 3]
         h = q.uniform(.10, .19) * k
         f = np.array([(.92, 0), (1., .02), (.98, .06), (.70, .11), (.46, .15), (.40, .18), (.52, .22), (.54, .25), (.38, .29), (.27, .40), (.25, .55), (.30, .70), (.42, .76), (.44, .79), (.34, .83), (.38, .88), (.72, .94), (.78, .965), (.74, .985), (.52, .985), (.50, .90)])
-        P = _round(f * [.044 * k, h], 20, at)
+        f = f[[0, 2, 5, 7, 10, 13, 15, 17, 18, 20]] if PLAIN[0] else f
+        P = _round(f * [.044 * k, h], few(20), at)
         _rows(b, P, t)
         _cap(b, P[0], at, t, down=True)
         _cap(b, P[-1], at + UP * h * .90, t)
@@ -238,20 +250,20 @@ def stick(b, at, kind='pan', seed=0, turn=0., tile=None, size=1.):
         for i in range(3):
             w = TAU * i / 3 + turn + .3
             o = v3(math.cos(w), 0, math.sin(w))
-            b.tube(b.bend([at + UP * h * .93, at + o * .010 * k + UP * h * .60, at + o * .034 * k + UP * h * .22, at + o * .052 * k + UP * .0035, at + o * .062 * k + UP * .0035, at + o * .065 * k + UP * .009], 3), .0034 * k, 8, t)
-        _rows(b, _round([(.006 * k, h * .45), (.0075 * k, h * .5), (.006 * k, h * .55)], 12, at), t)
-        P = _round([(.008 * k, h * .92), (.030 * k, h * .95), (.036 * k, h + .003), (.036 * k, h + .0055), (.0335 * k, h + .0055), (.028 * k, h * .95 + .0045)], 20, at)
+            b.tube(b.bend([at + UP * h * .93, at + o * .010 * k + UP * h * .60, at + o * .034 * k + UP * h * .22, at + o * .052 * k + UP * .0035, at + o * .062 * k + UP * .0035, at + o * .065 * k + UP * .009], 3), .0034 * k, few(8, 4), t)
+        _rows(b, _round([(.006 * k, h * .45), (.0075 * k, h * .5), (.006 * k, h * .55)], few(12, 5), at), t)
+        P = _round([(.008 * k, h * .92), (.030 * k, h * .95), (.036 * k, h + .003), (.036 * k, h + .0055), (.0335 * k, h + .0055), (.028 * k, h * .95 + .0045)], few(20), at)
         _rows(b, P, t)
         _cap(b, P[-1], at + UP * (h * .95 + .003), t)
         return at + UP * (h * .95 + .0035), .024 * k
     if kind == 'cup':                                          # an old cup without its handle
         t = tile or ('clay', 'glaze')[seed % 2]
         R, h = .034 * k, .045 * k
-        P = _round([(R * .62, 0), (R * .70, .002), (R * .92, h * .35), (R, h * .75), (R * 1.03, h), (R * .97, h + .0015), (R * .90, h * .97), (R * .87, h * .62)], 20, at)
+        P = _round([(R * .62, 0), (R * .70, .002), (R * .92, h * .35), (R, h * .75), (R * 1.03, h), (R * .97, h + .0015), (R * .90, h * .97), (R * .87, h * .62)], few(20), at)
         _rows(b, P, t)
         _cap(b, P[0], at, t, down=True)
         s_ = lambda A, H: 1 + .0 * A
-        P = _round([(R * .88, h * .60), (R * .60, h * .64), (.0205 * k, h * .66)], 20, at, s_)
+        P = _round([(R * .88, h * .60), (R * .60, h * .64), (.0205 * k, h * .66)], few(20), at, s_)
         _rows(b, P, 'wax')
         _cap(b, P[-1], at + UP * h * .66, 'wax')
         return at + UP * h * .60, .021 * k
@@ -266,14 +278,14 @@ def stick(b, at, kind='pan', seed=0, turn=0., tile=None, size=1.):
     if kind == 'wall':                                         # a round plate on a nail, an arm, a pan
         t = tile or ('iron', 'copper')[seed % 2]
         R = .052 * k
-        P = _round([(R * .97, 0), (R, .002), (R * .94, .0045), (R * .82, .0025), (R * .4, .0040), (R * .1, .0055)], 20, (0, 0, 0))
+        P = _round([(R * .97, 0), (R, .002), (R * .94, .0045), (R * .82, .0025), (R * .4, .0040), (R * .1, .0055)], few(20), (0, 0, 0))
         M = np.stack([X, Z, np.cross(X, Z)])
         P = P @ M + at
         _rows(b, P, t)
         _cap(b, P[-1], at + Z * .0055 * k, t)
         top = at + Z * .105 * k + UP * .0 * k
-        b.tube(b.bend([at + Z * .003 - UP * .018 * k, at + Z * .040 * k - UP * .040 * k, at + Z * .085 * k - UP * .034 * k, top - UP * .002], 4), .0042 * k, 8, t)
-        P = _round([(.008 * k, -.004 * k), (.024 * k, -.002 * k), (.036 * k, .006 * k), (.0375 * k, .009 * k), (.035 * k, .0095 * k), (.024 * k, .001 * k)], 20, top)
+        b.tube(b.bend([at + Z * .003 - UP * .018 * k, at + Z * .040 * k - UP * .040 * k, at + Z * .085 * k - UP * .034 * k, top - UP * .002], 4), .0042 * k, few(8, 4), t)
+        P = _round([(.008 * k, -.004 * k), (.024 * k, -.002 * k), (.036 * k, .006 * k), (.0375 * k, .009 * k), (.035 * k, .0095 * k), (.024 * k, .001 * k)], few(20), top)
         _rows(b, P, t)
         _cap(b, P[-1], top + UP * .001 * k, t)
         return top + UP * .001 * k, .021 * k
@@ -294,6 +306,7 @@ def lit(b, at, kind='pan', seed=0, turn=0., burnt=None, h=None, r=None, burns=Tr
 # ------------------------------------------------------------ honey
 def glass(b, at, r=.055, h=.13, seed=0, age=None, lid='cloth', n=22):
     """honey in a blown glass"""
+    n = few(n, 7)
     q = np.random.default_rng(seed)
     at = np.asarray(at, float)
     age = q.random() if age is None else age
@@ -302,6 +315,8 @@ def glass(b, at, r=.055, h=.13, seed=0, age=None, lid='cloth', n=22):
     f = ([(.80, 0), (.90, .012), (.985, .16), (1., .34), (.985, .52), (.93, .66), (.80, .775)],
          [(.88, 0), (.965, .014), (1., .10), (1., .34), (.995, .58), (.955, .70), (.80, .775)],
          [(.86, 0), (.95, .012), (.97, .12), (.985, .34), (1., .56), (.97, .68), (.80, .775)])[kind]
+    if PLAIN[0]:
+        f = [f[1], f[3], f[5], f[6]]
     f = np.array(f) * [r, h]
     turn = q.uniform(0, TAU)
     s = lambda A, H: 1 + .008 * np.sin(2 * A + seed) + .006 * np.sin(3 * A)
@@ -312,7 +327,10 @@ def glass(b, at, r=.055, h=.13, seed=0, age=None, lid='cloth', n=22):
     b.grid(P, U, 'honey', b.group())
     _cap(b, P[0], at, 'honey', FIELD['plain'], down=True)
     top, w = h * .775, .80 * r                                 # the neck, and a thick lip
-    G = _round([(w, top), (w * .955, top + .012 * h), (w * .95, top + .06 * h), (w * 1.05, top + .075 * h), (w * 1.09, top + .105 * h), (w * 1.04, top + .135 * h), (w * .95, top + .13 * h), (w * .90, top + .05 * h), (w * .90, top - .01 * h)], n, at, s, turn=turn)
+    lip = [(w, top), (w * .955, top + .012 * h), (w * .95, top + .06 * h), (w * 1.05, top + .075 * h), (w * 1.09, top + .105 * h), (w * 1.04, top + .135 * h), (w * .95, top + .13 * h), (w * .90, top + .05 * h), (w * .90, top - .01 * h)]
+    if PLAIN[0]:
+        lip = [lip[0], lip[4], lip[5], lip[8]] if lid is None else [lip[0], (w * 1.07, top + .12 * h)]
+    G = _round(lip, n, at, s, turn=turn)
     a = np.linspace(-.12, .12, n + 1)
     U = np.stack([np.repeat(a[None], len(G), 0), np.repeat(np.linspace(.10, -.10, len(G))[:, None], n + 1, 1)], -1) + FIELD['plain']
     b.grid(G, U, 'honey', b.group())
@@ -322,6 +340,13 @@ def glass(b, at, r=.055, h=.13, seed=0, age=None, lid='cloth', n=22):
         U = P[..., [0, 2]] - at[[0, 2]]
         b.grid(P, _field('full', U), 'honey', b.group())
         _cap(b, P[-1], at + UP * (top + .02 * h), 'honey', FIELD['full'])
+    elif lid == 'cloth' and PLAIN[0]:                          # the same cloth, its hem in soft waves, the string only a waist
+        t = ('linen', 'indigo', 'wool', 'sack')[int(q.integers(4))]
+        tie, hang, g = top + .045 * h, .125 * h, q.uniform(0, TAU)
+        P = _round([(w * 1.38, tie - hang), (w * 1.06, tie), (w * 1.14, top + .11 * h), (w * .92, y + .024 * h)], 8, at, lambda A, H: 1 + .07 * (H < tie - .5 * hang) * np.sin(4 * A + .4))
+        _rows(b, P, t)
+        _cap(b, P[-1], at + UP * (y + .031 * h), t)
+        _cap(b, P[0], at + UP * tie, t, down=True)
     elif lid == 'cloth':
         t = ('linen', 'indigo', 'wool', 'sack')[int(q.integers(4))]
         folds = 9 + int(q.integers(4))
@@ -347,11 +372,11 @@ def glass(b, at, r=.055, h=.13, seed=0, age=None, lid='cloth', n=22):
             b.tube(b.bend([c0, c0 + s_ * sg * .012 + UP * .008 + o * .003, c0 + s_ * sg * .022 + UP * .001 + o * .004, c0 + s_ * sg * .012 - UP * .005 + o * .005, c0 + o * .002], 2), .0016, 5, 'rope')
             b.tube(b.bend([c0, c0 + s_ * sg * .006 - UP * .012 + o * .006, c0 + s_ * sg * .010 - UP * .026 + o * .006], 2), .0015, 5, 'rope')
     elif lid == 'cork':
-        P = _round([(w * .93, y - .03 * h), (w * .97, y + .05 * h), (w * .99, y + .085 * h), (w * .93, y + .10 * h), (w * .5, y + .104 * h)], n, at, lambda A, H: 1 + .012 * np.sin(5 * A + seed), lean=(.02, .01))
+        P = _round([(w * .93, y - .03 * h), (w * .97, y + .05 * h), (w * .99, y + .085 * h), (w * .93, y + .10 * h), (w * .5, y + .104 * h)][::3 if PLAIN[0] else 1], n, at, lambda A, H: 1 + .012 * np.sin(5 * A + seed), lean=(.02, .01))
         _rows(b, P, 'end')
         _cap(b, P[-1], P[-1][:-1].mean(0), 'end')
     else:
-        P = _round([(w * 1.02, y), (w * 1.20, y + .002), (w * 1.24, y + .025 * h), (w * 1.20, y + .055 * h), (w * .9, y + .066 * h), (w * .30, y + .072 * h), (w * .20, y + .085 * h), (w * .22, y + .10 * h), (w * .30, y + .125 * h), (w * .27, y + .15 * h), (w * .12, y + .16 * h)], n, at)
+        P = _round([(w * 1.02, y), (w * 1.20, y + .002), (w * 1.24, y + .025 * h), (w * 1.20, y + .055 * h), (w * .9, y + .066 * h), (w * .30, y + .072 * h), (w * .20, y + .085 * h), (w * .22, y + .10 * h), (w * .30, y + .125 * h), (w * .27, y + .15 * h), (w * .12, y + .16 * h)] if not PLAIN[0] else [(w * 1.12, y), (w * 1.24, y + .03 * h), (w * .30, y + .075 * h), (w * .30, y + .13 * h), (w * .12, y + .16 * h)], n, at)
         _rows(b, P, 'warm')
         _cap(b, P[0], at + UP * y, 'warm', down=True)
         _cap(b, P[-1], P[-1][:-1].mean(0), 'warm')
@@ -371,11 +396,13 @@ def dipper(b, a, z, seed=0, size=1., wet=True, tile='warm'):
     f += [(.009, .040), (.0058, .046), (.0046, .060)]
     f = np.array(f) * k
     f = np.concatenate([f, [(.0043 * k, L * .7), (.0052 * k, L - .012), (.0062 * k, L - .006), (.0045 * k, L - .001)]])
-    P = _round(f, 16, (0, 0, 0)) @ M + a
+    if PLAIN[0]:
+        f = np.array([(.006, 0), (.0155, .004), (.0155, .030), (.0055, .046), (.0045, L / k * .7), (.0055, L / k - .008), (.0045, L / k - .001)]) * k
+    P = _round(f, few(16, 6), (0, 0, 0)) @ M + a
     _rows(b, P, tile)
     _cap(b, P[-1], P[-1][:-1].mean(0), tile)
     _cap(b, P[0], P[0][:-1].mean(0), tile, down=True)
-    if wet:                                                    # honey between its rings
+    if wet and not PLAIN[0]:                                   # honey between its rings
         P = _round(np.array([(.006, -.003), (.0125, .003), (.0148, .012), (.0150, .024), (.0128, .034), (.0088, .039)]) * k, 16, (0, 0, 0), lambda A, H: 1 + .06 * np.sin(3 * A + H * 200)) @ M + a
         b.grid(P, _field('full', (P[..., [0, 1]] - a[[0, 1]])), 'honey', b.group())
 
@@ -384,15 +411,18 @@ def pot(b, at, r=.075, h=.13, seed=0, lid=True, dip=True, tile='clay', n=22):
     """turned in rings like a hive. Without its lid one sees the honey, and what has run over the rim"""
     q = np.random.default_rng(seed)
     at = np.asarray(at, float)
-    rings = 6
+    n = few(n, 8)
+    rings = 2 if PLAIN[0] else 6
     f = [(r * .74, 0), (r * .78, .003)]
     wide = lambda t: r * (.80 + .20 * math.sin(math.pi * min(1, .12 + t * .80)) ** .8)
     for i in range(rings):
         t0, t1 = (i + .08) / rings, (i + .92) / rings
-        for t, o in ((t0, -.0025), (t0 * .72 + t1 * .28, .0018), (t0 * .28 + t1 * .72, .0018), (t1, -.0025)):
+        for t, o in ((t0, 0), ((t0 + t1) / 2, 0)) if PLAIN[0] else ((t0, -.0025), (t0 * .72 + t1 * .28, .0018), (t0 * .28 + t1 * .72, .0018), (t1, -.0025)):
             f.append((wide(t) + o * r / .07, .004 + (h * .86 - .004) * t))
     w = wide(1.)
     f += [(w * .92, h * .875), (w * .96, h * .90), (w * .95, h * .915), (w * .84, h * .912), (w * .82, h * .84), (w * .84, h * .76)]
+    if PLAIN[0]:
+        f = f[1:-6] + ([(w * .97, h * .91), (w * .82, h * .905), (w * .84, h * .76)] if not lid else [(w * .97, h * .91), (w * .82, h * .905)])
     P = _round(f, n, at)
     _rows(b, P, tile)
     _cap(b, P[0], at, tile, down=True)
@@ -403,13 +433,15 @@ def pot(b, at, r=.075, h=.13, seed=0, lid=True, dip=True, tile='clay', n=22):
     o, s = v3(math.cos(a), 0, math.sin(a)), v3(-math.sin(a), 0, math.cos(a))
     if lid:
         lid_ = [(w * .80, h * .90), (w * 1.0, h * .918), (w * 1.04, h * .935), (w * 1.0, h * .955), (w * .80, h * 1.02), (w * .52, h * 1.075), (w * .20, h * 1.10), (w * .11, h * 1.115), (w * .115, h * 1.135), (w * .19, h * 1.165), (w * .18, h * 1.20), (w * .08, h * 1.215)]
+        if PLAIN[0]:
+            lid_ = [lid_[2], lid_[4], lid_[6], lid_[9], lid_[11]]
         P = _round(lid_, n, at, turn=.1)
         _rows(b, P, tile)
         _cap(b, P[0], at + UP * h * .90, tile, down=True)
         _cap(b, P[-1], P[-1][:-1].mean(0), tile)
     elif dip:
         dipper(b, at + o * -w * .42 + UP * h * .70, at + o * (w * 1.05) + UP * (h * .925 + .105), seed)
-    if not lid:                                                # it has run over
+    if not lid and not PLAIN[0]:                               # it has run over
         for i in range(2 + int(q.integers(2))):
             c = a + .9 + i * 1.5 + q.normal() * .3
             e = v3(math.cos(c), 0, math.sin(c))
@@ -429,6 +461,23 @@ def comb(b, m, wide=.14, high=.10, seed=0, both=False, cell=.0125, thick=.022, f
     """honeycomb with real cells, face up. full, lids: how many hold honey, and how many are shut. torn: how ragged its outline is. both: the other side has cells too"""
     q = np.random.default_rng(seed)
     s = Bag(int(q.integers(1e6)))
+    if PLAIN[0]:                                               # one waxy slab with a ragged outline; its cells are in the picture
+        t, m_ = thick / 2, 12
+        a = np.linspace(0, TAU, m_ + 1)[:-1]
+        e = 1 - torn * (.25 + .5 * np.array([NO(np.array([[math.cos(x) + seed, math.sin(x), 0]]), .55)[0] for x in a]))
+        k = e / np.maximum(np.abs(np.cos(a)) ** 4 + np.abs(np.sin(a)) ** 4, 1e-6) ** .25
+        o = np.stack([np.cos(a) * k * wide / 2, np.sin(a) * k * high / 2], 1)
+        n1 = (np.arange(m_) + 1) % m_
+        S = lambda y: np.stack([o[:, 0], 0 * a + y, o[:, 1]], 1)
+        T, B = S(t), S(-t)
+        z = np.zeros((m_, 3))
+        w = _field('honey', o)
+        s.tris(np.stack([z + UP * t, T[n1], T], 1), np.stack([np.repeat(_field('honey', o[:1] * 0), m_, 0), w[n1], w], 1), 'comb', s.group())
+        s.quads(np.stack([B[n1], B, T, T[n1]], 1), np.stack([_field('clean', o)[n1], _field('clean', o), _field('clean', o * .9)[:], _field('clean', o * .9)[n1]], 1), 'comb', 0)
+        if both:
+            s.tris(np.stack([z - UP * t, B, B[n1]], 1), np.stack([np.repeat(_field('honey', o[:1] * 0), m_, 0), w, w[n1]], 1), 'comb', s.group())
+        b.take(s, m)
+        return {}
     R = cell / math.sqrt(3)                                     # middle to corner; the cells stand on their points
     nx, nz = int(wide / cell) + 2, int(high / (R * 1.5)) + 2
     cells = {}
@@ -502,7 +551,8 @@ def dish(b, at, r=.10, seed=0, tile='clay', n=24):
     """a shallow bowl, honey in it, a piece of comb in the honey"""
     at = np.asarray(at, float)
     q = np.random.default_rng(seed)
-    P = _round([(r * .50, 0), (r * .54, .004), (r * .52, .006), (r * .74, .014), (r * .93, .028), (r, .041), (r * 1.005, .0445), (r * .975, .0455), (r * .95, .042), (r * .88, .030), (r * .80, .0225)], n, at)
+    n = few(n, 9)
+    P = _round([(r * .50, 0), (r * .54, .004), (r * .52, .006), (r * .74, .014), (r * .93, .028), (r, .041), (r * 1.005, .0445), (r * .975, .0455), (r * .95, .042), (r * .88, .030), (r * .80, .0225)] if not PLAIN[0] else [(r * .52, 0), (r * .74, .014), (r, .044), (r * .95, .044), (r * .80, .0225)], n, at)
     _rows(b, P, tile)
     _cap(b, P[0], at, tile, down=True)
     P = _round([(r * .84, .0245), (r * .74, .0222), (r * .3, .0220)], n, at)
@@ -517,9 +567,12 @@ def cake(b, at, r=.08, h=.05, seed=0, cut=0., n=24, tile='wax'):
     q = np.random.default_rng(seed)
     at = np.asarray(at, float)
     turn = q.uniform(0, TAU)
+    n = few(n, 9)
     f = np.array([(.985, 0), (1., .06), (.985, .22), (.93, .50), (.84, .74), (.74, .90), (.66, .965), (.60, .985), (.55, .955), (.30, .945), (.0005, .95)]) * [r, h]
+    if PLAIN[0]:
+        f = f[[0, 3, 5, 7, 8, 10]]
     arc = TAU * (1 - cut)
-    m = max(8, int(round(n * (1 - cut))))
+    m = max(6 if PLAIN[0] else 8, int(round(n * (1 - cut))))
     a = np.linspace(0, arc, m + 1) + turn
     s = 1 + .012 * np.sin(2 * a + seed) + .008 * np.sin(5 * a)
     if not cut:
@@ -561,6 +614,8 @@ def skep(b, at, r=.20, h=.28, seed=0, turn=0., door=True, made=1., n=26, rope=.0
     """one long rope of straw wound up and sewn with split bramble. turn: where its door looks, 0 is +z. made: how much of it is done; under 1 one looks in from above"""
     q = np.random.default_rng(seed)
     at = np.asarray(at, float)
+    if PLAIN[0]:
+        n, rope = few(n, 10), rope * 1.9
         # the middle of each turn of rope lies on a bell
     t = np.linspace(0, 1, 400)
     bell = np.stack([np.where(t < .5, 1 - .045 * (1 - t / .5) ** 2, np.sqrt(np.clip(1 - (np.maximum(t - .5, 0) / .5) ** 2.3, 0, 1))) * (r - rope / 2), t * (h - rope * .8)], 1)
@@ -582,27 +637,28 @@ def skep(b, at, r=.20, h=.28, seed=0, turn=0., door=True, made=1., n=26, rope=.0
         turns.append((c, d, out))
     for i, (c, d, out) in enumerate(turns):
         w = 1 + .05 * q.normal()
-        f = [c + out * R2 * w * math.cos(x) * 1.0 + d * R2 * math.sin(x) * 1.10 + (UP[1] * np.array([0, R2])) for x in (-1.25, -.62, 0, .62, 1.25)]
+        f = [c + out * R2 * w * math.cos(x) * 1.0 + d * R2 * math.sin(x) * 1.10 + (UP[1] * np.array([0, R2])) for x in ((-1.25, 0, 1.25) if PLAIN[0] else (-1.25, -.62, 0, .62, 1.25))]
         shape = lambda A, H: 1 + .010 * np.sin(3 * A + i * 2.1 + seed) + .006 * np.sin(9 * A + i)
         P = _round(f, n, at, shape, lean, turn=a[0])
         rad = max(c[0], .02)
         run = np.round(TAU * rad * 2) / 2 * np.linspace(0, 1, n + 1)
-        U = np.stack([np.repeat(np.linspace(0, .055, 5)[:, None], n + 1, 1) + .37 * i, np.repeat(run[None], 5, 0) + q.random()], -1)
+        m_ = len(f)
+        U = np.stack([np.repeat(np.linspace(0, .055 if m_ > 3 else .11, m_)[:, None], n + 1, 1) + .37 * i, np.repeat(run[None], m_, 0) + q.random()], -1)
         g = b.group()
         cut = hole if i in (0, 1) else []
         for x0, x1 in _spans(n, cut):
             b.grid(P[:, x0:x1 + 1], U[:, x0:x1 + 1], tile, g)
         if made < 1 or cut:
-            f = [c - out * R2 * .8 * math.cos(x) + d * R2 * math.sin(x) * 1.10 + np.array([0, R2]) for x in (-1.25, -.4, .4, 1.25)]
+            f = [c - out * R2 * .8 * math.cos(x) + d * R2 * math.sin(x) * 1.10 + np.array([0, R2]) for x in ((-1.25, 0, 1.25) if PLAIN[0] else (-1.25, -.4, .4, 1.25))]
             I = _round(f, n, at, shape, lean, turn=a[0])
             inner.append(I)
             for x0, x1 in _spans(n, cut):
-                b.grid(I[:, x0:x1 + 1], U[:4, x0:x1 + 1], tile, g, flip=True)
+                b.grid(I[:, x0:x1 + 1], U[:len(I), x0:x1 + 1], tile, g, flip=True)
             if made < 1 and i == k - 1:                          # over the edge from outside to inside
                 top = np.stack([P[-1], (P[-1] + I[-1]) / 2 + UP * R2 * .22, I[-1]])
-                b.grid(top, np.stack([U[0], U[2], U[4]]), tile, g)
+                b.grid(top, np.stack([U[0], U[len(U) // 2], U[-1]]), tile, g)
         # stitches: they go over one turn and into the one below
-        s = max(5, int(TAU * c[0] / .062))
+        s = 0 if PLAIN[0] else max(5, int(TAU * c[0] / .062))
         for j in range(s):
             w_ = (j + .5 * (i % 2) + q.uniform(-.12, .12)) / s * TAU + a[0]
             if cut and abs((w_ - face + math.pi) % TAU - math.pi) < .062 / r + .03:
@@ -626,8 +682,8 @@ def skep(b, at, r=.20, h=.28, seed=0, turn=0., door=True, made=1., n=26, rope=.0
         U = P[..., [0, 2]] * 1.
         b.grid(P, U, tile, b.group())
         l = [top + v3(-.030, y + R2 * .2, .0), top + v3(-.026, y + .030, .004), top + v3(0, y + .044, .006), top + v3(.026, y + .030, .004), top + v3(.030, y + R2 * .2, .0)]
-        b.tube(b.bend(l, 4), .0085, 9, tile)
-        for e in (-1, 1):
+        b.tube(b.bend(l, 1 if PLAIN[0] else 4), .0085, few(9, 5), tile)
+        for e in () if PLAIN[0] else (-1, 1):
             b.ring(np.stack([np.cos(np.linspace(0, TAU, 11)[:-1]) * .0105 + e * .0285, 0 * np.linspace(0, TAU, 11)[:-1] + y + .013, np.sin(np.linspace(0, TAU, 11)[:-1]) * .0105 + .002], 1) + top, .0022, 6, sewn)
     else:                                                      # the end of the rope: it runs out over the last turn and hangs ready
         c, d, out = turns[-1]
@@ -637,8 +693,8 @@ def skep(b, at, r=.20, h=.28, seed=0, turn=0., door=True, made=1., n=26, rope=.0
         rr = c[0] * np.ones(10)
         path = np.stack([np.cos(A) * rr, y, -np.sin(A) * rr], 1) + at
         tail = np.array([path[-1] + unit(path[-1] - path[-2]) * x + UP * z for x, z in ((.05, -.004), (.10, -.03), (.135, -.07))])
-        b.tube(np.concatenate([path, tail]), np.concatenate([np.full(10, R2 * .98) * np.clip(.35 + e * 2.2, 0, 1), [R2 * .95, R2 * .8, R2 * .62]]), 12, tile, wob=.03)
-        for z in range(7):                                     # loose straws at its end
+        b.tube(np.concatenate([path, tail]), np.concatenate([np.full(10, R2 * .98) * np.clip(.35 + e * 2.2, 0, 1), [R2 * .95, R2 * .8, R2 * .62]]), few(12, 6), tile, wob=.03)
+        for z in range(0 if PLAIN[0] else 7):                                     # loose straws at its end
             v = unit(tail[-1] - tail[-2]) + q.normal(size=3) * .22
             b.tube([tail[-1] - v * .01, tail[-1] + v * q.uniform(.03, .06)], [.0022, .0012], 5, tile)
         ground = turns[0][0]
@@ -653,7 +709,7 @@ def skep(b, at, r=.20, h=.28, seed=0, turn=0., door=True, made=1., n=26, rope=.0
         arch = [(-half * 1.03, .004), (-half * 1.05, hi * .45), (-half * .82, hi * .86), (-half * .38, hi * 1.02), (0, hi * 1.05), (half * .38, hi * 1.02), (half * .82, hi * .86), (half * 1.05, hi * .45), (half * 1.03, .004)]
         push = lambda x: math.sqrt(max(far ** 2 - x ** 2, 0))
         way_ = np.array([at + s_ * x + o * (push(x) + .002) + UP * y for x, y in arch])
-        b.tube(b.bend(way_, 3), R2 * .52, 9, tile)
+        b.tube(b.bend(way_, 1 if PLAIN[0] else 3), R2 * (.35 if PLAIN[0] else .52), few(9, 5), tile)
         q5 = np.array([at + s_ * x * 1.02 + o * (push(x) - rope * 1.15) + UP * y for x, y in arch])
         _cap(b, np.concatenate([q5, q5[:1]]), q5[[1, 7]].mean(0), 'coal', down=False)
         dark = Bag(1)

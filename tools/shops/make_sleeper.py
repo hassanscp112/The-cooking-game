@@ -1,5 +1,5 @@
 """Builds the inside of the long low house (inside_sleeper.py): shape, light, fewer triangles, out into game/village/sleeper/room.glb and room.json.
-    python3 make_sleeper.py [--quick]          --quick: little light, only for looking at shapes. Then godot --import
+    python3 make_sleeper.py [--quick | --weak]          --quick: little light, only for looking at shapes. --weak: only the shapes for weak phones anew. Then godot --import
 As in make.py, with two things more: UV2.x also carries a dye (tiles + 262144 * dye), and UV2.y the number of what moves (number + light of the embers)."""
 import json
 import os
@@ -15,9 +15,11 @@ from hand import fine
 from household import lights, wax
 from make import COAL, HORN, squeeze
 from sdfkit import Glb
+from thin import pieces
 from tiles import METRES, NAMES
 
 OUT = os.path.join(R.HERE, '..', '..', 'game', 'village', 'sleeper')
+WEAK = 38000                                                   # triangles of the room on a weak phone: the village outside is drawn plainer there while one is in here
 GOAL = 107000                                                  # triangles of the room, what moves comes on top
 
 
@@ -62,6 +64,59 @@ def soften(p, t, l, on, rounds=6):
     l[i] = np.maximum(l[i], L[at])
 
 
+FIRED = ('pot', 'glaze', 'buff', 'honeyed', 'copper', 'clay', 'pour')     # what is round because a potter or a smith turned it
+
+
+def add_room(glb, v, uv, c, w, tri):
+    """the room, and once more for weak phones. Jugs, pots and balls of wool are thinned less there than all else: they are round and people look into them. Thinned like a board their rims tear open"""
+    n = np.zeros_like(v) + [0, 1, 0]
+    glb.add('Room', v, n, uv, tri, glb.material('room'), colours=c, uv2=w)
+    v, uv, c, w, n, t = make.welded(v, uv, c, w, n, tri)
+    of = pieces(v, t)
+    lo = np.full((of.max() + 1, 3), 9e9)
+    hi = -lo
+    np.minimum.at(lo, np.repeat(of, 3), v[t.reshape(-1)])
+    np.maximum.at(hi, np.repeat(of, 3), v[t.reshape(-1)])
+    e = np.sort(hi - lo, 1)[of]
+    tile = w[t[:, 0], 0].astype(int) % 64
+    fired = np.isin(tile, [NAMES.index(k) for k in FIRED]) & (e[:, 2] < .8)
+    ball = (tile == NAMES.index('wool')) & (e[:, 2] > .05) & (e[:, 2] < .2) & (e[:, 0] > .6 * e[:, 2])
+    a = np.concatenate([c, w[:, 1:]], 1) * [.10, .07, .08, .08, .10]
+    straw, bark = tile == NAMES.index('straw'), tile == NAMES.index('bark')                 # overhead in the dark, and logs: nobody looks into them
+    fine = [np.asarray(make.fairly(v, uv * .1, a, t[k], .02, f)).reshape(-1, 3) for k, f in ((fired, .04), (ball, .055)) if k.any()]
+    fine += [np.asarray(make.thinner(v, uv * .1, a, t[k], f)).reshape(-1, 3) for k, f in ((straw, .09), (bark, .035)) if k.any()]
+    fine = np.concatenate(fine)
+    rest = fired | ball | straw | bark
+    V, U, C, W, N, T, fair = make.rougher(v, uv, c, w, t[~rest], WEAK - len(fine), n)
+    f, *more = make.used(fine, v, uv, c, w, n)
+    V, U, C, W, N = (np.concatenate(k) for k in zip((V, U, C, W, N), more))
+    T = np.concatenate([T, f + len(V) - len(more[0])])
+    glb.add('Room_Weak', V, N, U, T, glb.material('room'), colours=C, uv2=W)
+    print('Room      %6d for a weak phone, %d of them pots, wool, straw and logs, the rest off by up to %.1f %% of its length' % (len(T), len(fine), fair * 100))
+
+
+def again():
+    """only the shapes for weak phones, made anew from the room as it is: 10 seconds, and not a corner of the fine one changes"""
+    import struct
+    path = os.path.join(OUT, 'room.glb')
+    raw = open(path, 'rb').read()
+    n = struct.unpack('<I', raw[12:16])[0]
+    j, raw = json.loads(raw[20:20 + n]), raw[28 + n:]
+    def read(i):
+        a = j['accessors'][i]
+        o = j['bufferViews'][a['bufferView']].get('byteOffset', 0) + a.get('byteOffset', 0)
+        k = dict(SCALAR=1, VEC2=2, VEC3=3, VEC4=4)[a['type']]
+        return np.frombuffer(raw, {5121: np.uint8, 5125: np.uint32, 5126: np.float32}[a['componentType']], a['count'] * k, o).reshape(-1, k)
+    glb = Glb(2048)
+    for name in ('Room', 'Moves'):
+        q = next(m for m in j['meshes'] if m['name'] == name)['primitives'][0]
+        v, uv, w, c = (read(q['attributes'][k]) for k in ('POSITION', 'TEXCOORD_0', 'TEXCOORD_1', 'COLOR_0'))
+        x = v.astype(float), uv.astype(float), c / 255., w.astype(float), read(q['indices']).reshape(-1, 3).astype(np.int64)
+        add_room(glb, *x) if name == 'Room' else make.add(glb, name, *x, 6000)
+    R.one.store(glb, 'Lid', glb.material('village'), *R.one.worn(R.OUTSIDE.lid()))
+    glb.save(path)
+
+
 def main(quick):
     t0 = time.time()
     b = R.room()
@@ -92,7 +147,7 @@ def main(quick):
             break
     print('things of the room are off by up to %.1f %% of their length' % (fair * 100))
     glb = Glb(2048)
-    make.add(glb, 'Room', v, uv, c, w, tri)
+    add_room(glb, v, uv, c, w, tri)
     print('Room   %6d made, %6d for the light, %6d ever seen, %6d left' % (raw, len(p), k.sum(), len(tri)))
     all_, n = [], 0
     W = [P @ m[:3, :3].T + m[:3, 3] for name, P, U, T, B, S, m in lies]
@@ -129,4 +184,4 @@ def main(quick):
 
 
 if __name__ == '__main__':
-    main('--quick' in sys.argv)
+    again() if '--weak' in sys.argv else main('--quick' in sys.argv)
