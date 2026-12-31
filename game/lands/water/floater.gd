@@ -67,5 +67,6 @@ func ride(dt: float) -> void:
 		_y += _vy * dt
 		_vl += ((lean - _lean) * stiff * stiff * 2.4 - _vl * stiff * 1.7) * dt
 		_lean += _vl * dt
+		_y = clampf(_y, mid.y - 0.22, mid.y + 0.9)             # it may be thrown up a little, but it is not washed over
 	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, _lean.x) * Basis(Vector3.RIGHT, -_lean.y)
 	transform = Transform3D(b, Vector3(still.x + mid.x, _y - sinks, still.y + mid.z))

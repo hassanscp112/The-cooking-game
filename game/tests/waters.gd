@@ -37,7 +37,9 @@ func act(w: PackedStringArray) -> void:
 			await act(PackedStringArray(["drift", w[2]]))
 			_until = -1.0
 		"time":
-			land.own.sea.waves.step(float(w[1]))
+			for i in int(float(w[1]) * 30.0):
+				land.own.sea.waves.step(1.0 / 30.0)
+				land.own.boat._process(1.0 / 30.0)
 		"eye":
 			_rides = Array(w)
 			_ride()

@@ -28,14 +28,30 @@ bool inside(vec3 at) {
 		vec3 q = vec3(dot(dry[i * 3].xyz, at) + dry[i * 3].w, dot(dry[i * 3 + 1].xyz, at) + dry[i * 3 + 1].w, dot(dry[i * 3 + 2].xyz, at) + dry[i * 3 + 2].w);
 		float x = abs(q.x);
 		if (x < 0.985 && q.y > 0.0) {                                // a boat's shape: sharp at both ends, and its keel and its rim rise there
-			float keel = 3.55 * pow(max(x - 0.55, 0.0), 1.7);
-			float f = clamp((q.y - keel) / (1.0 + 0.80 * pow(x, 2.6) - keel), 0.0, 1.0);
-			if (f > 0.0 && abs(q.z) < 0.965 * pow(1.0 - pow(x, 2.5), 0.82) * pow(sin(pow(f, 0.74) * 1.5708), 0.72)) {
+			float f = 0.5;
+			float s = x;
+			for (int j = 0; j < 3; j++) {                              // low down it is shorter than at the rim
+				s = min(x / (1.0 - 0.11 * (1.0 - f)), 1.0);
+				float keel = 0.10 * s * s + 3.55 * pow(max(s - 0.55, 0.0), 1.7) - 0.06;
+				f = clamp((q.y - keel) / (1.0 + 0.80 * pow(s, 2.6) - keel), 0.0, 1.0);
+			}
+			x = s;
+			if (f > 0.0 && x < 0.98 && abs(q.z) < 0.985 * pow(1.0 - pow(x, 2.5), 0.82) * pow(sin(pow(f, 0.74) * 1.5708), 0.72)) {
 				return true;
 			}
 		}
 	}
 	return false;
+}
+
+/// a hull pushes the water away: what would stand over its rim is lower beside it. For the corners of the sheet
+vec3 pushed(vec3 at) {
+	for (int i = 0; i < hulls; i++) {
+		vec3 q = vec3(dot(dry[i * 3].xyz, at) + dry[i * 3].w, dot(dry[i * 3 + 1].xyz, at) + dry[i * 3 + 1].w, dot(dry[i * 3 + 2].xyz, at) + dry[i * 3 + 2].w);
+		float near = smoothstep(1.55, 1.12, abs(q.x)) * smoothstep(2.6, 1.45, abs(q.z));
+		at.y -= max(q.y - 0.74, 0.0) / length(dry[i * 3 + 1].xyz) * near;
+	}
+	return at;
 }
 
 /// foam where a boat has gone: x: a churned band behind it that lies long, y: the two waves that run off to the sides
@@ -166,6 +182,10 @@ vec4 open_water(vec2 p, vec3 at, vec3 eye) {
 	c = mix(gale * 0.12, c, seen);
 	c = max(c, gale * smoothstep(0.66 - 0.16 * gale, 1.0, rows) * 0.50);
 	vec2 gone = waking(p);
+	if (gone.x > 0.0) {                                        // torn, and in clouds: churned water is never a clean band
+		float torn = textureLod(foam_map, p * 0.10 + 0.2, max(log2(dot_ * 0.10 * 256.0), 0.0)).g * 0.6 + textureLod(drifting, p * 0.045, 0.0).r * 0.7;
+		gone.x *= smoothstep(0.85 - 0.75 * gone.x, 1.10 - 0.45 * gone.x, torn);
+	}
 	fresh = max(fresh, gone.x * 0.9);
 	old = max(old, gone.x);
 	c = max(c, max(gone.x * 0.62, gone.y * 0.55));
