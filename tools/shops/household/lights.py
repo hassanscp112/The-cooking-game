@@ -324,7 +324,7 @@ def _cage(b, lit, q, metal, bare):
 
 
 def _clay(b, lit, q, metal, bare):
-    w, h, m = q.uniform(.090, .102), q.uniform(.20, .23), 5
+    w, h, m = q.uniform(.090, .102), q.uniform(.20, .23), 11     # eleven slender openings side by side and nothing over them: two holes and one below look back at you like a face
     ys = np.array([0, .10, .26, .46, .64, .80, .92, 1.]) * h
     rs = np.array([.62, .80, .97, 1.0, .90, .70, .50, .42]) * w
     from scipy.interpolate import PchipInterpolator
@@ -334,9 +334,8 @@ def _clay(b, lit, q, metal, bare):
     # a foot, its floor
     _lathe(b, [(.001, .008), (w * .48, .008), (w * .52, 0), (w * .62, 0), (w * .66, .010), (float(r(.006)), .012)], 20, (0, 0, 0), tile)
     b.lathe([(w * .78, .020), (.001, .018)], 20, (0, 0, 0), tile, 0, 0)
-    small = _drop(.34, .62)
     y = [.010, h * .14, h * .22, h * .66, h * .72, h * .88, h]
-    pierced(b, r, [(y[0], y[1], None, 0), (y[1], y[2], None, 0), (y[2], y[3], _arch(.60, .80), 0), (y[3], y[4], None, 0), (y[4], y[5], small, 0), (y[5], y[6], None, 0)], m, tile, .0075, tile, q.uniform(0, 6), 12)
+    pierced(b, r, [(y[0], y[1], None, 0), (y[1], y[2], None, 0), (y[2], y[3], _arch(.66, .86), 0), (y[3], y[4], None, 0), (y[4], y[5], None, 0), (y[5], y[6], None, 0)], m, tile, .0075, tile, q.uniform(0, 6), 12)
     _lathe(b, [(w * .355, h - .012), (w * .345, h), (w * .40, h + .007), (w * .47, h + .003), (w * .46, h - .006), (w * .42, h - .010)][::-1], 20, (0, 0, 0), tile)       # a lip
     for y in (h * .185, h * .69):                               # two lines pressed in with a cord
         b.ring([cs(a, float(r(y)) + .0005, y) for a in np.linspace(0, TAU, 25)[:-1]], .0030, 5, tile)
@@ -363,20 +362,20 @@ def _clay(b, lit, q, metal, bare):
 
 
 def _copper(b, lit, q, metal, bare):
-    w, h, m = q.uniform(.078, .088), q.uniform(.27, .31), 7
+    w, h, m = q.uniform(.078, .088), q.uniform(.27, .31), 11
     from scipy.interpolate import PchipInterpolator
     R = PchipInterpolator(np.array([0, .06, .18, .34, .52, .70, .84, .94, 1.]) * h, np.array([.30, .52, .84, 1.0, .93, .66, .40, .25, .20]) * w)
     r = lambda y: R(np.clip(y, 0, h))
     tile = 'copper' if metal == 'iron' else metal
     t = q.uniform(0, 6)
-    d1, d2 = _drop(.46, .74), _drop(.40, .70)
-    ys = [0, .08, .10, .27, .30, .53, .56, .74, .77, .90, 1.]
+    leaf = _drop(.62, .86)                                      # long leaves one over the other, never one between two: that would be a face
+    ys = [0, .08, .10, .53, .56, .88, 1.]
     ys = [y * h for y in ys]
-    pierced(b, r, [(ys[0], ys[1], None, 0), (ys[1], ys[2], None, 0), (ys[2], ys[3], d2, 0), (ys[3], ys[4], None, 0), (ys[4], ys[5], d1, .5), (ys[5], ys[6], None, .5), (ys[6], ys[7], d1, 0), (ys[7], ys[8], None, 0), (ys[8], ys[9], d2, .5), (ys[9], ys[10], None, .5)], m, tile, .0028, tile, t, 12)
+    pierced(b, r, [(ys[0], ys[1], None, 0), (ys[1], ys[2], None, 0), (ys[2], ys[3], leaf, 0), (ys[3], ys[4], None, 0), (ys[4], ys[5], leaf, 0), (ys[5], ys[6], None, 0)], m, tile, .0028, tile, t, 12)
     # below a boss with a drop of its own, bands round it, above a cap like a small hood
     _lathe(b, [(.001, -.034), (.005, -.029), (.0065, -.022), (.004, -.014), (.010, -.010), (w * .30, -.004), (w * .34, .002), (w * .31, .008)], 18, (0, 0, 0), tile)
     b.lathe([(w * .50, .012), (.001, .008)], 18, (0, 0, 0), tile, 0, 0)
-    for y in (.09, .285, .545, .755):
+    for y in (.09, .545, .895):
         b.ring([cs(a, float(r(y * h)) + .0008, y * h) for a in np.linspace(0, TAU, 29)[:-1]], .0030, 5, tile)
     f = v3(0, h * .36, 0)
     _lathe(b, [(.001, 0), (.014, .001), (.022, .012), (.020, .026), (.009, .032), (.008, .042), (.001, .042)], 14, (0, f[1] - .066, 0), 'iron')
