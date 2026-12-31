@@ -16,7 +16,7 @@ import numpy as np
 
 from hand import TAU, UP, Bag, place, unit, v3
 
-from . import throws
+from . import falling as drape
 
 WOODS = ('wood', 'warm', 'grey', 'dark')
 
@@ -882,10 +882,10 @@ def folded(b, m, wide=.42, deep=.30, tiles=('wool', 'linen'), thick=.022, seed=0
 
 
 def throw(b, wide, deep, at, solids, seed=0, turn=0., tiles=('wool',), widths=None, puff=None, thread=None, thick=.0045, every=.045, hem=None, back=None, stiff=.10, steps=240, m=None, **more):
-    """a cloth or a quilt that falls on things and stays as it lands. solids: from throws.py, in the frame of m (the room if m is None)"""
-    X = throws.fall(throws.flat(wide, deep, every, at, turn), solids, steps, stiff, off=thick + .003, seed=seed, **more)
+    """a cloth or a quilt that falls on things and stays as it lands. solids: from falling.py, in the frame of m (the room if m is None)"""
+    X = drape.fall(drape.flat(wide, deep, every, at, turn), solids, steps, stiff, off=thick + .003, seed=seed, **more)
     q = Bag(5000 + seed)
-    throws.sheet(q, X, thick, tiles, widths, hem, every, puff, thread, back, seed)
+    drape.sheet(q, X, thick, tiles, widths, hem, every, puff, thread, back, seed)
     b.take(q, m)
     return X
 
@@ -967,31 +967,31 @@ def bed(b, at, turn=0., wide=1.0, long=1.95, seed=0, high=.36, tile='wood', kind
     for k in range(pillows):
         px = 0 if pillows == 1 else (k - .5) * wide * .47
         pillow(q, place((px + g.uniform(-.02, .02), top + .004, -z + .25), g.uniform(-.10, .10), -.10), min(.62, wide * .74 / pillows * (1 if pillows == 1 else 1.3)), .38, .14, sheet, seed * 7 + k, dent=.8, piping=hem)
-    solids = [throws.box((0, top - .10, 0), (x - .020, .10, z - .02), .055), throws.box((0, high - .085, 0), (x + .013, .085, z), .02), throws.box((0, F / 2, z), (x + .04, F / 2, .022), .015), throws.floor(.012)]
+    solids = [drape.box((0, top - .10, 0), (x - .020, .10, z - .02), .055), drape.box((0, high - .085, 0), (x + .013, .085, z), .02), drape.box((0, F / 2, z), (x + .04, F / 2, .022), .015), drape.floor(.012)]
     if pillows:
-        solids.append(throws.egg((0, top + .05, -z + .25), (x * .72, .085, .20)))
+        solids.append(drape.egg((0, top + .05, -z + .25), (x * .72, .085, .20)))
     if wall:
         s_ = -1 if wall == 'left' else 1
-        solids.append(throws.side((s_ * (x + .05), 0, 0), (-s_, 0, 0)))
+        solids.append(drape.side((s_ * (x + .05), 0, 0), (-s_, 0, 0)))
     over = .27
     W, D = wide + 2 * over, long - .52 + .05
     mid = v3((0 if not wall else (.10 if wall == 'left' else -.10)), top + .13, z - .05 - D / 2)
-    flat = throws.flat(W, D, .05, mid, g.uniform(-.035, .035))
+    flat = drape.flat(W, D, .05, mid, g.uniform(-.035, .035))
     start = mid + (flat - mid) * [.965, 1, .97]                    # a little more cloth than room: so it lies in folds
-    X = throws.fall(start, solids, 260, .16, .5, off=.016, seed=seed, like=flat)
+    X = drape.fall(start, solids, 260, .16, .5, off=.016, seed=seed, like=flat)
     over = None
     if made < 1:                                                 # somebody threw it back when getting up
         c = 0 if wall == 'right' or (not wall and g.random() < .5) else 1
         k = .60 + .25 * made
         over = (k, .5, .95, (.75 if c else -.75) * (1 - made * .4), .026)
     s = Bag(int(g.integers(1e9)))
-    throws.sheet(s, X, .007, strips, widths, hem or strips[0], .05, puff, thread, back, seed, turned_back=over)
+    drape.sheet(s, X, .007, strips, widths, hem or strips[0], .05, puff, thread, back, seed, turned_back=over)
     q.take(s)
     if blanket:
-        solids2 = [throws.box((0, top - .10, 0), (x + .010, .115 + puff[1], z - .02), .06)] + solids[1:]
-        Y = throws.fall(throws.flat(wide + .40, .46, .045, (0, top + .16, z - .36), g.uniform(-.06, .06)), solids2, 200, .10, .6, off=.014, seed=seed + 1)
+        solids2 = [drape.box((0, top - .10, 0), (x + .010, .115 + puff[1], z - .02), .06)] + solids[1:]
+        Y = drape.fall(drape.flat(wide + .40, .46, .045, (0, top + .16, z - .36), g.uniform(-.06, .06)), solids2, 200, .10, .6, off=.014, seed=seed + 1)
         s = Bag(int(g.integers(1e9)))
-        throws.sheet(s, Y, .006, [blanket], None, hem or blanket, .045, None, thread, None, seed + 1)
+        drape.sheet(s, Y, .006, [blanket], None, hem or blanket, .045, None, thread, None, seed + 1)
         q.take(s)
     return p.put([((0, (top + .05) / 2, 0), (x + .02, (top + .05) / 2, z + .02)), ((0, H / 2, -z), (x + .03, H / 2, .035))] if stop else [], top=p.m[1, 3] + top, at=p.at)
 
