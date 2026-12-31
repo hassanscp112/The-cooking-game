@@ -28,12 +28,13 @@ func _ask(dir: String) -> void:
 				_asked.append(dir + f)
 
 
-## what nobody has taken by now may go again
-func done() -> void:
+## What nobody has taken by now may go again. `learn`: only in the real game. The checks with several players count on their clocks that
+## who comes to a friend is a second and a half late
+func done(learn: bool) -> void:
 	for f in _asked:
 		ResourceLoader.load_threaded_get(f)
 	_asked.clear()
-	for f in ResourceLoader.list_directory(JOBS):
+	for f in ResourceLoader.list_directory(JOBS) if learn else PackedStringArray():
 		if f.ends_with(".gd"):
 			_asked.append(JOBS + f)
 	set_process(true)
