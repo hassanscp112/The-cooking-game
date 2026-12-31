@@ -97,10 +97,8 @@ def main(quick):
     rays, bounces = (24, 1) if quick else (128, 3)
     l = light.shine(p, u, t, bl, s, b.lamps, b.doors, rays, bounces, more=shade)
     l[t[:, 0] == HORN] = (.16, 0, 0)
-    pane = (t[:, 0] == HORN) & (np.linalg.norm(p.max(1) - p.min(1), axis=1) > .20)
-    l[pane] = (0, .13, 0)                                      # the day stands in the windows
     m = p.mean(1)
-    l[((m[:, 2] > D + .01) | (abs(m[:, 0]) > W + .01)) & (m[:, 1] > .5) & ~pane] *= (1, .22, 1)      # so near to it the niche would be white, at night too
+    l[((m[:, 2] > D + .01) | (abs(m[:, 0]) > W + .01)) & (m[:, 1] > .5)] *= (1, .22, 1)      # so near to it the niche would be white, at night too
     r = np.random.default_rng(5)
     for q in 'lr':
         e = b.marks['embers_' + q][0]

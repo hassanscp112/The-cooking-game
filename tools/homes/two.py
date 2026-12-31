@@ -18,7 +18,7 @@ import hand
 from hand import SOFT, TAU, UP, Bag, Noise, place, step, unit, v3
 from tiles import NAMES
 
-DYES = ('', 'red', 'ochre', 'blue', 'sage', 'pumpkin', 'cream', 'mauve', 'leaf', 'char', 'brown', 'snow', 'sky', 'rose', 'lime', 'night', 'pane')      # DYES in game/village/two/room.gdshader
+DYES = ('', 'red', 'ochre', 'blue', 'sage', 'pumpkin', 'cream', 'mauve', 'leaf', 'char', 'brown', 'snow', 'sky', 'rose', 'lime', 'night')      # DYES in game/village/two/room.gdshader
 
 
 def _tris(self, p, u, tile, smooth=0, blend=None):
@@ -37,10 +37,35 @@ def _tris(self, p, u, tile, smooth=0, blend=None):
 
 
 hand.Bag.tris = _tris
+_lathe = hand.Bag.lathe
+
+
+def _round(self, prof, n, *a, **k):
+    """what is as wide as a mug or wider has at least twelve sides, wider than a plate sixteen: one sits right in front of it"""
+    wide = max(q[0] for q in prof)
+    return _lathe(self, prof, n if wide < .022 or n < 6 else max(n, 9 if wide < .034 else 12 if wide < .10 else 16), *a, **k)
+
+
+hand.Bag.lathe = _round
+
+
+def _barrel(self, at, r, h, n=12, tile='wood', hoop='iron', full=None, heap=.05, hoops=(.12, .84), open_=True, belly=1.12):
+    """as in hand.py, but its hoops lie on the staves: there they sank in here and there, and looked torn"""
+    Y, R = (0, .25, .5, .75, 1), np.array([1, 1 + (belly - 1) * .7, belly, 1 + (belly - 1) * .7, 1]) * r
+    t = .022
+    n = max(n, 16)
+    self.lathe([*zip(R, np.array(Y) * h), (r - t, h), *([(r - t, h * .80), (.001, h * .80)] if open_ else [(r - t, h - .03), (.001, h - .03)])], n, at, tile, .002, 0.)
+    for k in hoops:
+        w = lambda y: float(np.interp(y / h, Y, R))
+        y0, y1 = h * k - .06 * r - .008, h * k + .06 * r + .008
+        self.lathe([(w(y0) - .004, y0), (w(y0) + .009, y0), (w(y1) + .009, y1), (w(y1) - .004, y1)], n, at, hoop, 0, 0.)
+    if full:
+        self.heap(np.asarray(at, float) + [0, h * .86, 0], r - t, r - t, heap, full, 3, n, 3, .012)
+
+
+hand.Bag.barrel = _barrel
 import foods  # noqa: E402
-_tiles = sys.modules['tiles']
 import rooms  # noqa: E402
-sys.modules['tiles'] = _tiles                                  # room_washer.py puts its own pile there
 from light import Door, Lamp  # noqa: E402
 from parts import braid, bundle, lantern, leaf, stones, string_of, wall  # noqa: E402
 
@@ -52,7 +77,7 @@ WINDOWS = dict(front=((-6.45, -5.45, 1.0, 1.95), (-2.55, -1.55, 1.0, 1.95), (1.3
 FIRE = (-2.05, -.85, .34, 1.32)                                # the mouth of each hearth, along z. It goes a little into the wall, never through it
 BACK = .06                                                     # how far from the wall's middle its back is
 TABLES = ((-2.12, 1.0, 0.), (2.18, .98, .13))                  # the middle of each table, and how it is turned
-DEEP = .24                                                     # so deep in the wall sits a pane
+DEEP = .27                                                     # so deep in the wall sits the glass, which belongs to the outside (house_two.py)
 
 
 def roof(x, z):
@@ -62,7 +87,7 @@ def roof(x, z):
 
 
 def pane(b, side, q):
-    """a window seen from inside: its deep niche and the horn in it"""
+    """a window seen from inside: its deep niche, open up to the glass, and what stands on the sill for both sides to see"""
     a, c, lo, hi = q
     f = {'front': lambda t, y, o: v3(t, y, D + o), 'left': lambda t, y, o: v3(-W - o, y, t), 'right': lambda t, y, o: v3(W + o, y, t)}[side]
     flip = side in ('front', 'left')
@@ -78,15 +103,11 @@ def pane(b, side, q):
         p = [f(t0, y0, 0), f(t1, y1, 0), f(t1, y1, DEEP), f(t0, y0, DEEP)]
         L = math.hypot(t1 - t0, y1 - y0)
         face(p, [(0, 0), (0, L), (DEEP, L), (DEEP, 0)], what, m - np.mean(p, 0))
-    p = [f(a, lo, DEEP), f(c, lo, DEEP), f(c, hi, DEEP), f(a, hi, DEEP)]
-    face(p, [(0, 0), (c - a, 0), (c - a, hi - lo), (0, hi - lo)], 'horn:pane', m - np.mean(p, 0))
     s0, s1 = f(a - .06, lo - .02, 0), f(c + .06, lo - .02, 0)      # the sill comes out into the room
     out = unit(f(0, 0, 0) - f(0, 0, 1.))
-    b.plank(s0 - out * DEEP / 2 + out * .05, s1 - out * DEEP / 2 + out * .05, DEEP + .14, .045, UP, 'warm' if s0[0] < 0 else 'wood', 2, .006, wob=.02 if s0[0] < 0 else .1)
+    b.plank(s0 - out * DEEP / 2 + out * .05, s1 - out * DEEP / 2 + out * .05, DEEP + .14, .045, UP, 'warm' if s0[0] < 0 else 'wood', 6, .006, wob=.02 if s0[0] < 0 else .1)
     into = out
     b.doors.append(Door(f((a + c) / 2, (lo + hi) / 2, DEEP - .01), (f(c, 0, 0) - f(a, 0, 0)) / 2, (0, (hi - lo) / 2, 0), into, 2.4))
-    for t in (a + .03, c - .03):                                # its frame: uprights only, no bars
-        b.plank(f(t, lo, DEEP - .02), f(t, hi, DEEP - .02), .05, .035, out, 'wood', wob=.05)
     if s_left:                                                 # half curtains, tied at the same height
         b.tube([f(a - .10, hi + .05, -.03), f(c + .10, hi + .05, -.03)], .010, 6, 'warm')
         for e, w in ((a - .02, 1), (c + .02, -1)):
@@ -97,6 +118,37 @@ def pane(b, side, q):
     elif side == 'right':                                      # and here a cloth that somebody nailed up for one night
         rows = [[f(a + (c - a) * u + .05 * v * v, hi + .03 - v * (.42 + .26 * u) - .05 * math.sin(u * 3.1) * (1 - v), -.022 - .03 * v - .014 * math.sin(u * 9 + v * 2)) for u in np.linspace(-.06, 1.04, 9)] for v in np.linspace(0, 1, 5)]
         rag(b, np.array(rows), 'linen:mauve')
+
+
+    y = lo + .004
+    if s_left:                                                 # in the middle of each a pot with sage, one like the other
+        q = f((a + c) / 2, y, .10)
+        b.lathe([(.060, 0), (.082, .105), (.092, .105), (.092, .130), (.080, .130), (.074, .10), (.001, .10)], 14, q, 'clay', .003)
+        for k in range(16):
+            t = 2.4 * k
+            d = unit(v3(math.cos(t) * (.25 + .05 * k), 1.5 - .06 * k, math.sin(t) * (.25 + .05 * k)))
+            o = q + UP * .10 + v3(math.cos(t), 0, math.sin(t)) * .028
+            h = .15 - .004 * k
+            b.tube([o, o + d * h], [.004, .003], 4, 'leaf:sage')
+            for j in range(4):
+                e = v3(math.cos(t + 1.9 * j), .5, math.sin(t + 1.9 * j))
+                leaf(b, o + d * h * (.45 + .18 * j), unit(e + d * .5), UP, .055, .026, 'leaf:sage')
+    elif side == 'right':                                      # and here what was put down for a moment
+        candle(b, f(a + .16, y, .12), .05, .026, False)
+        b.jar(f(a + .37, y, .13), .062, .17, 'glaze:pumpkin', 14, .5, .6)
+        for i, (t, o) in enumerate(((.60, .10), (.69, .15), (.79, .08))):
+            v = foods.model('onion')[0]
+            foods.into(b, 'onion', place(f(a + t, y - v[:, 1].min(), o), i * 1.3))
+    elif c - a > .8:
+        o = Bag(12)
+        o.take(small_boat(3, .42))
+        b.take(o, place(f(a + .34, y + .062, .11), .22))         # the best of the small ones
+        b.jar(f(c - .22, y, .12), .058, .15, 'clay', 14, .5, .62)
+        for k in range(3):
+            t = 2.1 * k + .4
+            b.tube([f(c - .22, y + .10, .12), f(c - .22 + .05 * math.cos(t), y + .33 - .03 * k, .12 + .04 * math.sin(t))], .005, 5, 'warm')
+    else:
+        mug(b, f((a + c) / 2 - .08, y, .10), .040, .095, 'glaze:sky', 1.), b.lathe([(.020, 0), (.045, .006), (.052, .022), (.046, .022), (.001, .010)], 12, f((a + c) / 2 + .12, y, .12), 'wood')
 
 
 def rag(b, rows, tile, back=True):
@@ -455,6 +507,7 @@ def right_table(b, y):
     for x, z, rr, t in ((-.84, .20, .10, 'glaze:pumpkin'), (.12, -.18, .11, 'wood')):
         b.bowl((x, y, z), rr, .06, t, 12, .5, .008)
     b.heap((-.84, y + .028, .20), .075, .075, .010, 'amber:ochre', 5, 10, 2, .004)
+    b.heap((.12, y + .026, -.18), .088, .088, .014, 'flour:ochre', 8, 14, 3, .006)
     loaf(b, (-.62, y + .002, -.20), .8, 1.15, True)
     for k in range(30):                                        # crumbs
         x, z = -.62 + r.normal() * .20, -.16 + r.normal() * .14
@@ -501,7 +554,7 @@ def washing(b):
     for k in range(3):                                         # soap, cut into three equal pieces
         b.box((x - .02, y + .022, z + .30 + .085 * k), (.045, .022, .032), 'flour:cream', 0, .008, .02)
     for e in (-.28, .28):
-        b.barrel((x, .145, z + e), .135, .27, 12, 'warm:cream', full=None, belly=1.0, hoops=(.15, .82))
+        b.barrel((x, .145, z + e), .135, .27, 12, 'warm:cream', full=None, belly=1.07, hoops=(.15, .82))
         b.lathe([(.110, .225), (.001, .225)], 12, (x, .145, z + e), 'glaze:sky', .0)
     X, y = -HALF - .085, 1.56                                   # a rail, the towels lie over it, edge on edge
     for e in (-.56, .56):
@@ -672,7 +725,10 @@ def tidy(b):
     for k, z in enumerate((FIRE[0] - .24, FIRE[0] - .08, FIRE[0] + .08)):
         pass
     for k in range(5):                                         # jars on the mantel, five sizes
-        b.jar((mx - .09, FIRE[3] + .19, FIRE[0] - .22 + .40 * k), .070 - .008 * k, .20 - .022 * k, 'clay', 11, .55, .62, lid='linen:sage')
+        q, r_, h = v3(mx - .09, FIRE[3] + .19, FIRE[0] - .22 + .40 * k), .070 - .008 * k, .20 - .022 * k
+        b.lathe([(.6 * r_, 0), (.86 * r_, h * .18), (r_, h * .42), (.92 * r_, h * .64), (.70 * r_, h * .80), (.56 * r_, h * .88), (.62 * r_, h), (.001, h)], 16, q, 'clay', .004)
+        c = .62 * r_                                           # a cloth tied over the mouth
+        b.lathe([(c + .012, h - .026), (c + .003, h - .014), (c + .005, h + .002), (c * .7, h + .008), (.001, h + .010)], 16, q, 'linen:sage', .03), b.lathe([(c - .002, h - .018), (c + .009, h - .016), (c + .009, h - .010), (c - .002, h - .008)], 12, q, 'rope', 0)
     # ---- hoods and shoes by the left wall: the same one five times, and the same five times
     y, zs = 1.86, np.linspace(1.12, 2.92, 6)
     b.plank((x0 + .018, y, zs[0] - .20), (x0 + .018, y, zs[-1] + .20), .10, .030, (1, 0, 0), 'warm', 2, .004, wob=.01)
@@ -850,7 +906,7 @@ def untidy(b):
     b.lamps.append(Lamp((3.36, wy + .20, wz - .10), .16, .03))
     shavings(b, [(r.uniform(wx0 + .1, wx1 - .1), wy, wz + r.uniform(-.22, .24)) for _ in range(16)])
     shavings(b, [(r.uniform(1.2, 4.2), .004, r.uniform(-2.95, -1.9) + .5 * r.random()) for _ in range(22)])
-    b.basket((2.75, 0, wz), .20, .24, 11), b.heap((2.75, .10, wz), .17, .17, .20, 'wood:cream', 6, 11, 3, .06)
+    b.basket((2.75, 0, wz), .20, .24, 11), b.heap((2.75, .14, wz), .17, .17, .11, 'wood:cream', 6, 11, 3, .06)
     for k, (x, tilt) in enumerate(((3.72, .13), (3.84, .17), (3.95, .10))):      # planks lean in the corner behind
         b.plank((x, 0, -D + .34 + .02 * k), (x + .16 - .12 * k, 1.86 - .27 * k, -D + .06 + .02 * k), .19, .026, (0, 0, 1), ('warm', 'grey', 'warm:cream')[k], 2, 0, .03)
     b.stop((3.84, 1.2, -D + .18), (.22, 1.2, .18))
