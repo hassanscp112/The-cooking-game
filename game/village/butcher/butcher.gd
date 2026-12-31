@@ -38,7 +38,7 @@ func _ready() -> void:
 	_paint.set_shader_parameter("leans", _out)
 	_skin = MeshInstance3D.new()
 	_skin.name = "Swung"
-	_skin.mesh = Shops._model("butcher", "Swung")
+	_skin.mesh = Shops._model("butcher", "Swung_Weak" if Village.weak and Shops._model("butcher", "Swung_Weak") else "Swung")
 	_skin.material_override = _paint
 	_skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_skin.layers = 2
