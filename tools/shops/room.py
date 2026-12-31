@@ -70,6 +70,7 @@ def finished(make, name):
         if with_heaps and os.path.exists(file):
             from scipy.spatial.transform import Rotation
             for h in json.load(open(file)):
+                A = np.array([q[:3] for q in h['at']])
                 for i, q in enumerate(h['at']):
                     m = np.eye(4)
                     m[:3, :3], m[:3, 3] = Rotation.from_quat(q[3:]).as_matrix(), q[:3]
@@ -79,6 +80,10 @@ def finished(make, name):
                         b.tops[name_] = [round(float(x), 4) for x in m[:3].T.reshape(-1)]
                         b.mark('ware_' + name_, q[:3])
                     else:
-                        foods.into(b, h['kind'], m, getattr(b, 'near', False))
+                        near = getattr(b, 'near', False)
+                        d = A - A[i]
+                        if near and len(A) > 6 and ((np.hypot(d[:, 0], d[:, 2]) < np.maximum(d[:, 1], 0) * 1.1 + .012) & (d[:, 1] > .025)).any():      # others lie on it, so little of it shows
+                            near = .4
+                        foods.into(b, h['kind'], m, near)
         return b
     return f

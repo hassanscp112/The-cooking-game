@@ -177,6 +177,9 @@ func _brook(plain: bool) -> void:
 
 
 func _process(dt: float) -> void:
+	if about.has("by_day"):                                   # full of windows and doors: the day is enough, the lanterns only glimmer until the evening
+		var h := Day.hour
+		paint.set_shader_parameter("lamps", lerpf(about.by_day, about.get("by_night", 1.0), maxf(smoothstep(16.5, 19.0, h), smoothstep(8.0, 6.0, h))))
 	if _strings and is_visible_in_tree():
 		_swing(minf(dt, 0.05))
 

@@ -13,6 +13,9 @@ from hand import TAU, UP, Bag, Noise, place, step, unit, v3
 from tiles import METRES
 
 N = 20
+PLAINER = [False]                                              # crocks.PLAINER[0] = True: 14 sides and simpler lines, for what stands on a high shelf or behind other things
+
+
 FINE = Bag.fine = []                                           # what comes off the wheel keeps its curves: make.py thins these by 1.5 mm at most, see `small` there
 SOFT = Noise(41)
 # what a thing is made of: (clay, what was poured over its upper half or None)
@@ -34,6 +37,7 @@ def turned(b, prof, at, tile='pot', n=N, scale=4., glaze=None, wob=.006, turn=No
     """what comes off a wheel. prof: (radius, height) up the outside, over the rim, down the inside. scale: how often the picture lies on two metres.
     glaze: (picture, how high it begins, how far it runs up and down). band: (picture, from, to): a stripe painted round it"""
     r = b.r
+    n = min(n, 14) if PLAINER[0] else n
     prof = np.asarray(prof, float)
     top = int(np.argmax(prof[:, 1]))
     if band:                                                       # a ring of corners at each edge of the stripe
@@ -66,7 +70,8 @@ def turned(b, prof, at, tile='pot', n=N, scale=4., glaze=None, wob=.006, turn=No
         line = glaze[1] + glaze[2] * (SOFT(np.stack([ring[:, 0], ring[:, 1], ring[:, 0] * 0 + seed + 9], 1), .33) + .4 * np.sin(an * 5 + seed))
         blend[..., 0] = np.where(i <= top + 1, step(-.010, .016, H - line[None]), 1.)
     g = b.group()
-    FINE.append(g)
+    if not PLAINER[0]:
+        FINE.append(g)
     flat = np.abs(np.diff(prof[:, 1])) < np.abs(np.diff(prof[:, 0])) * .25
     q = lambda X: np.stack([X[:-1, :-1], X[:-1, 1:], X[1:, 1:], X[1:, :-1]], 2)
     PP, UU, BB = q(P), q(U), q(blend)
@@ -81,6 +86,7 @@ def turned(b, prof, at, tile='pot', n=N, scale=4., glaze=None, wob=.006, turn=No
 
 
 def curve(points, n=2):
+    n = 1 if PLAINER[0] else n
     """more places on a soft line through these, so that a belly is round from the side too"""
     return Bag(0).bend([(x, y, 0) for x, y in points], n)[:, :2]
 
@@ -276,6 +282,7 @@ def cup(b, at, r=.036, h=.075, look=None, seed=0, turn=None, handle=True, full=N
 def basket(b, at, r, h, flare=1.14, squash=(1., 1.), turn=0., floor=.02, handle=None, n=N, rim=.013):
     """willow: a woven wall that bulges a little, a plaited rim, a foot. handle: how high its bow stands over the rim. floor: how high what one sees in it lies"""
     lo = r / flare
+    n = min(n, 14) if PLAINER[0] else n
     w = .011
     side = curve([(lo * .985, .012), (lo * 1.05, h * .33), (r * .99, h * .70), (r, h)])
     ins = curve([(r - w, h), (r * .97 - w, h * .66), (lo * 1.03 - w, h * .33), (lo - w, floor)], 2)
@@ -284,7 +291,7 @@ def basket(b, at, r, h, flare=1.14, squash=(1., 1.), turn=0., floor=.02, handle=
     a = np.linspace(0, TAU, n + 1)[:-1] + turn
     line = lambda q, y: np.stack([np.cos(a) * q * squash[0], 0 * a + y, -np.sin(a) * q * squash[1]], -1) + np.asarray(at, float)
     plait(b, line(r - w / 2, h), rim)
-    plait(b, line(lo * .97, .010), rim * .75)
+    plait(b, line(lo * .97, .010), rim * .75, 4)
     if handle:
         t = np.linspace(0, math.pi, 13)
         c, s = math.cos(turn), math.sin(turn)
@@ -301,9 +308,9 @@ def _plaited(b, start):
         b.u[i] = np.stack([b.u[i][..., 1] * 5, b.u[i][..., 0] * 5], -1)
 
 
-def plait(b, pts, r):
+def plait(b, pts, r, n=6):
     start = len(b.u)
-    b.ring(pts, r, 6, 'plait')
+    b.ring(pts, r, 4 if PLAINER[0] else n, 'plait')
     _plaited(b, start)
 
 
@@ -431,7 +438,7 @@ def heap(b, name, at, rx, rz, many, seed=0, size=1., square=False, turn=0.):
         foods.into(b, name, M, True)
 
 
-def braid(b, at, long, what='garlic', seed=0, size=1.):
+def braid(b, at, long, what='garlic', seed=0, size=1., near=1.):
     """bulbs on a plait of their own dry leaves: 'garlic' or 'onion'. at: the hook it hangs from"""
     e = _dice(seed)
     at = np.asarray(at, float)
@@ -452,7 +459,7 @@ def braid(b, at, long, what='garlic', seed=0, size=1.):
         m = np.eye(4)
         m[:3, :3] = np.stack([x, up, np.cross(x, up)], 1) * d / (.036 if what == 'onion' else .030)
         m[:3, 3] = at + o + UP * y
-        foods.into(b, what, m, True)
+        foods.into(b, what, m, near)
 
 
 def _laid(v, ax, z, x, size, end, at):
@@ -467,7 +474,7 @@ def _laid(v, ax, z, x, size, end, at):
     return m
 
 
-def chilies(b, at, long, seed=0):
+def chilies(b, at, long, seed=0, near=1.):
     """threaded on a string, hanging. at: the hook"""
     at = np.asarray(at, float)
     v = foods.model('chili', True)[0]
@@ -485,10 +492,10 @@ def chilies(b, at, long, seed=0):
         z = unit(o * e.uniform(.55, .85) - UP)
         z = z if end == 'lo' else -z
         x = unit(np.cross(z, v3(math.sin(a * 1.7), .2, math.cos(a))))
-        foods.into(b, 'chili', _laid(v, ax, z, x, e.uniform(.72, .95), end, at - UP * long * (.16 + .84 * k / (n - 1)) + UP * .02 + o * .003), True)
+        foods.into(b, 'chili', _laid(v, ax, z, x, e.uniform(.72, .95), end, at - UP * long * (.16 + .84 * k / (n - 1)) + UP * .02 + o * .003), near)
 
 
-def herbs(b, at, what='parsley', seed=0, size=1.4, many=3):
+def herbs(b, at, what='parsley', seed=0, size=1.4, many=3, near=1.):
     """a bunch hung up to dry, its leaves down, a string round the stalks: 'parsley' or 'spinach'. at: the hook"""
     v = foods.model(what, True)[0]
     ax = int(np.ptp(v, axis=0).argmax())
@@ -501,8 +508,8 @@ def herbs(b, at, what='parsley', seed=0, size=1.4, many=3):
         a = k * TAU / many + seed
         o = v3(math.cos(a), 0, math.sin(a))
         z = unit(UP - o * e.uniform(.12, .24))
-        foods.into(b, what, _laid(v, ax, z, unit(np.cross(z, o)), size * e.uniform(.90, 1.10), 'hi', foot + o * .012), True)
-    turned(b, [(.020, -.046), (.030, -.042), (.026, -.034), (.031, -.028), (.026, -.020), (.030, -.014), (.018, -.010)], foot, 'rope', 12, 4.)      # wound round three times
+        foods.into(b, what, _laid(v, ax, z, unit(np.cross(z, o)), size * e.uniform(.90, 1.10), 'hi', foot + o * .012), near)
+    turned(b, [(.018, -.046), (.031, -.038), (.025, -.028), (.031, -.018), (.018, -.010)], foot, 'rope', 10, 4.)      # wound round three times
 
 
 # ------------------------------------------------------------ for show.py: (how much room it needs, how high it hangs or None, what)
