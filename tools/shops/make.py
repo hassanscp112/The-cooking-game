@@ -21,7 +21,7 @@ import rooms
 from household import lights, wax
 from hand import Bag, fine
 from sdfkit import Glb
-from thin import fairly, lengths, thinner, used  # noqa: F401
+from thin import fairly, lengths, pieces, thinner, used  # noqa: F401
 from tiles import METRES, NAMES
 
 OUT = os.path.join(HERE, '..', '..', 'game', 'shops')
@@ -80,30 +80,51 @@ def welded(v, uv, c, w, n, tri):
     return mean(v), mean(uv), mean(c), mean(w), None if n is None else n[first], t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]
 
 
-def rougher(v, uv, c, w, tri, goal, n=None):
+def turned(v, t):
+    """which triangles belong to something turned on a wheel or coopered: a jar, a bowl, a tub, a small barrel. As broad as it is deep, not flat, and where one looks: not on the floor, not in the loft. With its ears and its cloth"""
+    of = pieces(v, t)
+    lo, hi = np.full((of.max() + 1, 3), 1e9), np.full((of.max() + 1, 3), -1e9)
+    p = v[t]
+    np.minimum.at(lo, of, p.min(1)), np.maximum.at(hi, of, p.max(1))
+    x, y, z = (hi - lo).T
+    round_ = (x > .07) & (x < .55) & (np.abs(x - z) < .18 * np.maximum(x, z)) & (y > .02) & (y < 3 * x) & (np.bincount(of) > 40) & (lo[:, 1] > .5) & (lo[:, 1] < 2.1)
+    small, mid = np.maximum(np.maximum(x, y), z) < .26, (lo + hi) / 2
+    on = np.zeros(len(x), bool)
+    for k in np.nonzero(round_)[0]:
+        on |= small & ((mid > lo[k] - .035) & (mid < hi[k] + .035)).all(1) & (y < 1.2 * y[k])
+    return (round_ | on)[of]
+
+
+def rougher(v, uv, c, w, tri, goal, n=None, jars=None):
     """the same things in the same places with at most `goal` triangles, for whoever sees them from the street or on a weak phone: (corners, photo, colours, tiles, bends, triangles, how much things are off).
+    jars: how much of its size anything turned on a wheel may be off at most, if that is to stay rounder than the rest.
     First every thing by its own size, so a jug stays a jug; then big things lose what is less than a finger's width. Never all alike with one big number: that tears gaps between boards"""
     v, uv, c, w, n, t = welded(v, uv, c, w, n, tri)
     a = np.concatenate([c, w[:, 1:]], 1) * [.10, .07, .08, .08, .10]
-    fair = 0
+    fair, keep = 0, t[:0]
     for fair, off, crumbs, last in ((.03, .02, .03, 0), (.045, .03, .035, 0), (.065, .04, .045, .008), (.065, .04, .045, .012), (.065, .04, .045, .016), (.08, .05, .06, .021), (.10, .06, .08, .028), (.12, .08, .10, .038), (.16, .10, .13, .05), (.20, .12, .18, .07)):
         if len(t) <= goal:
             break
         t = t[lengths(v, t) > crumbs]
+        if jars:
+            if not len(keep):
+                j = turned(v, t)
+                keep, t = np.asarray(fairly(v, uv * .1, a, t[j], .012, jars, thick=False)).reshape(-1, 3), t[~j]
+                goal -= len(keep)
         t = np.asarray(fairly(v, uv * .1, a, t, off, fair)).reshape(-1, 3)
         if last and len(t) > goal:
             t = np.asarray(fairly(v, uv * .1, a, t, last, .5, least=last * .6, thick=False)).reshape(-1, 3)
-    t, v, uv, c, w, n = used(t, v, uv, c, w, n)
+    t, v, uv, c, w, n = used(np.concatenate([t, keep]), v, uv, c, w, n)
     return v, uv, c, w, n, t, fair
 
 
-def add(glb, name, v, uv, c, w, tri, goal=22000, n=None):
+def add(glb, name, v, uv, c, w, tri, goal=22000, n=None, jars=None):
     """a room's shape, and once more as NAME_Weak for weak phones, with at most `goal` triangles: the same things in the same places, only rougher. The game asks Village.shape(model, NAME) for the one it needs"""
     n = np.zeros_like(v) + [0, 1, 0] if n is None else n
     glb.add(name, v, n, uv, tri, glb.material('room'), colours=c, uv2=w)
     if len(tri) <= goal * 1.1:
         return
-    v, uv, c, w, n, t, fair = rougher(v, uv, c, w, tri, goal, n)
+    v, uv, c, w, n, t, fair = rougher(v, uv, c, w, tri, goal, n, jars)
     glb.add(name + '_Weak', v, n, uv, t, glb.material('room'), colours=c, uv2=w)
     print('%-8s %6d for a weak phone, things off by up to %.1f %% of their length' % (name, len(t), fair * 100))
 
@@ -234,10 +255,10 @@ def make(name, quick, glb):
     if hasattr(b, 'hang'):                                     # what hangs on strings, and leaves on their way down: in the same piece, but every corner knows which string it hangs on
         v, uv, c, w, tri = hanging(b, whole, (v, uv, c, w, tri))
         n = np.concatenate([n, np.zeros_like(v[len(n):]) + [0, 1, 0]])
-    add(glb, name, v, uv, c, w, tri, b.h.get('weak', 22000), n)
+    add(glb, name, v, uv, c, w, tri, b.h.get('weak', 22000), n, b.h.get('jars'))
     near = [(v, uv, c, w, tri)]
     if swung:
-        glb.add('Swung', V_, np.zeros_like(V_) + [0, 1, 0], UV_, TR_, glb.material('room'), colours=C_, uv2=W_)
+        add(glb, 'Swung', V_, UV_, C_, W_, TR_, b.h.get('weak_swung', 8000))
         print('         %6d left of what swings' % len(TR_))
     loose(b, glb, whole, b.lamps, b.doors, 24 if quick else 64)
     if b.water is not None:                                    # it moves, so it is a piece of its own
