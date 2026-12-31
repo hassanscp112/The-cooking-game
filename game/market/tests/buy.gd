@@ -105,6 +105,13 @@ func _every_ware() -> void:
 		else:
 			check("%s: a crate at the cart" % id, Pantry.lines().has(id))
 	print("       everything together: %d coins" % sum)
+	var odd := []
+	for id: String in Worth.WARES.keys() + Worth.CUTS.map(func(c_: Array) -> String: return c_[0]):
+		var n: String = Names.said(id) if not Worth.ware(id).has("gift") else Worth.ware(id).called
+		var card: Dictionary = Cards.all["ware_" + id if Worth.ware(id).has("cut") else Market.kind_of(id)]
+		if n.begins_with("Ware") or card.get("called", Names.said(id)) != n:
+			odd.append([id, n, card.get("called")])
+	check("the word under the dot is what it is, not what the game calls it", odd.is_empty(), odd)
 	check("travelers bring none of it", y().next_one() == "cushions", y().next_one())
 	var both := []
 	for one: Dictionary in Worth.gifts():
