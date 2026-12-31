@@ -313,8 +313,11 @@ def _far_road():
 
 def _trod(q, rag=0.):
     """how trodden the earth is"""
+    import bridge_ravine
+    import bridge_roofed
     w = lambda line, a, b: 1 - step(a, b, np.abs(line.at(q)[1]) + rag)
-    return np.maximum.reduce([w(at.road, at.HALF - .1, at.HALF + 1.2), w(at.lane, .7, 1.5), w(at.steps, .6, 1.3), w(at.hill, .45, 1.1), w(_far_road(), 1.3, 2.3)]
+    works = np.minimum(bridge_roofed.trod(*at.on_bridge(q)), bridge_ravine.trod(*bridge_ravine.own(q)))      # under the bridge and in the masons' yard
+    return np.maximum.reduce([w(at.road, at.HALF - .1, at.HALF + 1.2), w(at.lane, .7, 1.5), w(at.steps, .6, 1.3), w(at.hill, .45, 1.1), w(_far_road(), 1.3, 2.3), 1 - step(-.15, .55, works + .5 * rag)]
                              + [1 - step(-2.0, -.1, at.box(q, f['at'], np.array(f['half']), f['turn']) + 2.6 * rag) for f in at.L['places'] if f['name'] not in ('green', 'lookout')]
                              + [1 - step(-.3, .8, at.box(at.into(at.HOUSES[n]['at'], at.HOUSES[n]['turn'], q), (x, z), (a, b), 0) + 1.4 * rag) for n, x, z, a, b in at.L['trodden']]
                              + [1 - step(.3, 1.4, at.of_house(q, h) + rag) for h in at.L['houses']])
