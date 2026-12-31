@@ -55,7 +55,7 @@ static func _cards() -> void:
 		if Cards.all.has(kind):
 			continue
 		if w.has("gift"):
-			Cards.all[kind] = {model = "Tag", file = MODEL, paint = PAINT, mass = 0.12, sound = "wood", trug = true,
+			Cards.all[kind] = {called = w.called, model = "Tag", file = MODEL, paint = PAINT, mass = 0.12, sound = "wood", trug = true,
 				solid = [{box = Vector3.ZERO, half = Vector3(0.056, 0.039, 0.008)}], grips = [{edge = Vector2(0.056, 0.008), y = 0.0}]}
 			continue
 		var line: Dictionary = Pantry.lines().get(id, {})
@@ -63,6 +63,7 @@ static func _cards() -> void:
 			var c: Dictionary = Cards.all[line.thing].duplicate()
 			for k: String in ["dry", "holds", "filled", "refills", "spout", "most"]:      # they are closed: what is in them comes out at the cart
 				c.erase(k)
+			c.called = Names.said(id)
 			if id == "honey":
 				c.own = "res://market/honey.gd"
 			c.trug = true                                    # and all of them fit into the basket, the small sacks too
@@ -71,6 +72,7 @@ static func _cards() -> void:
 		if Cards.all.has(c[0]) and not Cards.all.has("ware_" + c[0]):
 			var it: Dictionary = Cards.all[c[0]].duplicate()
 			it.own = "res://market/cut.gd"
+			it.called = Names.said(c[0])
 			it.trug = true
 			it.erase("food")
 			it.erase("goes_in")

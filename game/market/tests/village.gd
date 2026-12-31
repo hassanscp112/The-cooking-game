@@ -88,6 +88,10 @@ func grab_here(id: String) -> void:
 			return
 	var q: Vector2 = w[0][w[0].size() / 2]
 	await stand(q.x, q.y, p)
+	await wait(0.05)
+	var food := Stall.food(id)
+	if main.hud._word != Worth.ware(food).get("called", Names.said(food)):
+		words.append([id, main.hud._word])
 	var price: Variant = root_of("price_" + id)
 	if price != null and not Worth.ware(id).has("cut"):
 		await stand(q.x, q.y, price)
@@ -115,6 +119,7 @@ func root_of(n: String) -> Variant:
 
 var longest := 0.0
 var by_slate := {}
+var words := []                   # a wrong one under the dot
 
 
 func _buys(shop: String) -> void:
@@ -183,6 +188,7 @@ func _buys(shop: String) -> void:
 				trug().pop()
 			await grab_here(place)
 	print("       from so many places a look is enough: ", ways)
+	check("%s: the word under the dot is what one sees" % shop, words.is_empty(), words)
 	print("       at the slate too: %d of %d %s" % [by_slate.values().count(true), by_slate.size(), by_slate.keys().filter(func(id: String) -> bool: return not by_slate[id])])
 	print("       paying took ", secs.map(func(x: float) -> String: return "%.1f s" % x), ", the longest reach %.1f s" % longest)
 	w_counter()
@@ -202,6 +208,7 @@ func _buys(shop: String) -> void:
 		check("%s is gone when you have left, and stands on the carved camp" % id, hangs(id) == [false, true], hangs(id))
 	ways = {}
 	by_slate = {}
+	words = []
 	longest = 0.0
 
 
