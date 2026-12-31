@@ -412,6 +412,11 @@ def tufts():
     how *= step(.45, .1, _trod(q, rag)) * step(.3, .9, at.water(q)) * step(1.3, .8, steep(q)) * (np.abs(at.ravine.at(q)[1]) > at.L['ravine']['half'] + 2.)
     for h in at.L['houses']:
         how *= at.of_house(q, h) > .16
+        own = at.into(h['at'], h['turn'], q)
+        for st in at.HOUSES[h['name']].get('steps', ()):              # paving, steps and porches: nothing grows out of a stone
+            x0, x1 = sorted((st[0], st[2]))
+            z0, z1 = sorted((st[1], st[3]))
+            how *= ~((own[:, 0] > x0 - .06) & (own[:, 0] < x1 + .06) & (own[:, 1] > z0 - .06) & (own[:, 1] < z1 + .06))
     for b in at.L['beds']:
         how *= np.hypot(*(q - np.array(b[:2])).T) > b[2] / 2 + .2
     ok = (g.random(len(q)) < how) & (np.hypot(*(q - at.L['oven']['at']).T) > at.L['oven']['r'] + 1.4)
