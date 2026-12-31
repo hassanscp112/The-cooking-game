@@ -33,6 +33,8 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		return null
 	var p: Vector3 = hit.position
 	var on := f.cook.kitchen.table_at(Vector2(p.x, p.z))
+	if on.spot.begins_with("shop_"):                         # on the balance of a shop it is weighed as it is
+		return null
 	if hit.normal.y < 0.8 or absf(p.y - on.top) > (0.02 if not hit.collider is Item else 0.06) or on.gap(Vector2(p.x, p.z)) > 0.0:
 		return null
 	_on = t

@@ -55,14 +55,6 @@ func there(x: float, y: float, z: float) -> Vector3:
 	return s.root.global_transform * Vector3(x, y, z)
 
 
-func enter(shop: String, x: float, z: float) -> void:
-	s = m.stalls[shop]
-	var p := spot(x, z)
-	await put(p.x, p.y, s.centre, -0.08)
-	for i in 90:
-		await get_tree().process_frame
-
-
 ## turns the head there, as somebody does, and stays
 func eyes(at: Vector3, secs: float, stay := 0.0) -> void:
 	var yaw := c.yaw
@@ -104,84 +96,86 @@ func lying(id: String) -> Vector3:
 	return it.skin.global_transform * it.skin.mesh.get_aabb().get_center() if it.skin and it.skin.mesh else it.global_position
 
 
-func purse() -> Vector3:
-	return s._pouch.global_position + Vector3.UP * 0.05
+## where a node of the shop is
+func mark(n: String) -> Vector3:
+	return (s.root.find_child(n, true, false) as Node3D).global_position
+
+
+## so far before a thing, on the side where the middle of the shop is, or where there is room
+func by(p: Vector3, away := 0.85) -> Vector2:
+	var at := Vector2(p.x, p.z)
+	var best := s.centre
+	for i in 24:
+		var way := (s.centre - at).normalized().rotated((1 if i % 2 else -1) * (i + 1) / 2 * TAU / 24.0)
+		var q := at + way * away
+		if Clearing.room_for(q, Clearing.high(q), true).distance_to(q) < 0.03:
+			best = q
+			break
+	return best
+
+
+## One round, as anybody would do it: in at the door, a basket from beside it, these things, and one hold at the counter
+func trip(what: String, ids: Array, basket := true, stay := 1.8) -> void:
+	s = m.stalls[what]
+	var door := mark("door")
+	var into := (s.centre - Vector2(door.x, door.z)).normalized()
+	var from := Vector2(door.x, door.z) + into * 0.5
+	await put(from.x, from.y, s.centre, -0.10)
+	await frames(90)
+	if what == "butcher":
+		ids = ids.map(func(id: String) -> String: return s._cut if id == "cut" else id)
+	rolls(what, true)
+	await frames(12)
+	if basket:
+		var b: Trug = m.lent().filter(func(t: Trug) -> bool: return t.worn == 0 and t.global_position.distance_to(s._basket.origin) < 0.5)[0]
+		await steps(by(b.global_position), b.global_position + Vector3.UP * 0.15, 0.9)
+		await frames(3)
+		await press()
+		await frames(26)
+	for id: String in ids:
+		var at := lying(id)
+		await steps(by(at, 1.05), at, clampf(c.place.distance_to(by(at, 1.05)) / 2.4, 0.45, 1.6))
+		await frames(3)
+		await press()
+		await frames(14)
+	var to := s.before()
+	await steps(to + Vector2(s._toward.x, s._toward.z) * 0.35, s._mid + Vector3.UP * 0.05, clampf(c.place.distance_to(to) / 2.4, 0.6, 1.8))
+	await frames(6)
+	f.grip = true
+	var t := 0
+	while t < 240 and (t < 10 or f.working()):
+		t += 1
+		await get_tree().process_frame
+	f.grip = false
+	print("HELD %.1f s, bought %s" % [t / 30.0, ids])
+	await eyes(s._bell.global_position.lerp(s.keeper.global_position + Vector3.UP * 1.35, 0.6), 0.6, stay)
+	rolls(what, false)
 
 
 func grocery() -> void:
-	k.get_node("Gather").act("wear", [39510])
-	await enter("grocery", -1.9, 2.4)
-	rolls("grocery", true)
-	await steps(spot(-1.4, 0.7), there(-2.5, 0.75, -0.2), 1.8)
-	for id: String in beside("tomato", 2):
-		await steps(spot(-1.55, 0.35), lying(id), 0.7)
-		await frames(4)
-		await press()
-		await frames(16)
-	await steps(spot(-0.35, 1.0), s.table.spot_on(), 1.1)
-	await frames(5)
-	await press()
-	await frames(40)
-	await eyes(purse(), 0.5, 0.15)
-	await press()
-	await frames(20)
-	await steps(spot(-0.75, 1.25), s.keeper.global_position + Vector3.UP * 1.35, 0.9)
-	await frames(60)
-	rolls("grocery", false)
-
-
-## this one and what costs something right beside it
-func beside(id: String, n: int) -> Array:
-	var at := lying(id)
-	var all := s.stock.keys().filter(func(w: String) -> bool: return int(Worth.ware(w).get("price", 0)) > 0 and k.thing(s.stock[w]) != null)
-	all.sort_custom(func(a: String, b: String) -> bool: return lying(a).distance_to(at) < lying(b).distance_to(at))
-	print("BESIDE ", all.slice(0, 8))
-	return all.slice(0, n)
+	await trip("grocery", ["tomato", "garlic", "oil", "lentils"])
 
 
 func butcher() -> void:
-	(k.get_node("Gather")).act("wear", [0])
-	await enter("butcher", -2.95, 5.0)
-	rolls("butcher", true)
-	await steps(spot(-1.72, 0.95), lying(s._cut), 2.0)
-	await frames(8)
-	await press()
-	await frames(20)
-	await steps(spot(0.35, 0.95), s.table.spot_on(), 0.9)
-	await frames(4)
-	await press()
-	await frames(36)
-	await eyes(purse(), 0.5, 0.15)
-	await press()
-	await frames(18)
-	await eyes(s.table.spot_on() + Vector3(0, 0.30, 0), 0.8, 3.0)
-	rolls("butcher", false)
+	if (k.get_node("Gather") as Gather).trug_of(k.me()):
+		m.takes_back((k.get_node("Gather") as Gather).trug_of(k.me()))
+	await trip("butcher", ["lamb", "bone", "cut"])
 
 
 func gear() -> void:
 	hour(12.6)
-	coins(75)
-	await enter("gear", -0.8, 3.0)
-	rolls("gear", true)
-	await eyes(there(-1.1, 1.0, -2.5), 1.2, 0.3)
-	var tag := lying("manqal")
-	await steps(spot(-0.6, -0.9), tag, 1.8)
-	await frames(6)
-	await press()
-	await frames(16)
-	await steps(spot(1.5, 0.8), s.table.spot_on(), 1.4)
-	await frames(4)
-	await press()
-	await frames(30)
-	await eyes(purse(), 0.5, 0.15)
-	await press()
-	await frames(34)
-	await steps(spot(0.75, -1.0), there(-1.1, 0.75, -2.5), 0.9)
-	await frames(84)
+	coins(110)
+	if (k.get_node("Gather") as Gather).trug_of(k.me()):
+		m.takes_back((k.get_node("Gather") as Gather).trug_of(k.me()))
+	await trip("gear", ["manqal", "bowls"], false, 0.2)
+	rolls("down", true)
+	var hangs := mark("rope_manqal")
+	await steps(s.centre.lerp(Vector2(hangs.x, hangs.z), 0.35), hangs + Vector3.UP * 0.5, 0.8)
+	await frames(70)
 	var small: Node3D = s.root.get_node("Mini_manqal")
-	await steps(spot(0.45, -0.75), small.global_position, 1.0)
+	await steps(by(small.global_position), small.global_position, 1.0)
 	await frames(50)
-	rolls("gear", false)
+	rolls("down", false)
 
 
 ## at the cart: the rope off, the bundle in both arms, to its flag, and there it stands

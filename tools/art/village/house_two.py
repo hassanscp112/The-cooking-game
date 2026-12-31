@@ -215,20 +215,18 @@ def ruled(p, w):
     for z0, z1 in ((-3.45, -1.45), (1.30, 3.45)):
         slab(p['stone'], up3(-w - .30, -.30, (z0 + z1) / 2), [.52, .16, z1 - z0], 0., shade(.8))
         p.stops.extend([up3(-w - .30, 0, z), .32, None] for z in np.linspace(z0 + .25, z1 - .25, 5))
-        n, rows = int((z1 - z0) / .22), 6
-        d, y0 = (z1 - z0) / n, -.22
-        slab(p['bark'], up3(-w - .26, y0 + rows * d / 2, (z0 + z1) / 2), [.34, rows * d - .03, z1 - z0 - .03], 0., shade(.30))
+        n, rows, d = int((z1 - z0) / .215), 7, .215
+        y0, top = -.22, -.22 + d + 6 * d * .866
+        slab(p['bark'], up3(-w - .24, (y0 + top) / 2, (z0 + z1) / 2), [.30, top - y0 - .05, z1 - z0 - .10], 0., shade(.22))
+        t = np.arange(9) * 2 * np.pi / 9
         for r_ in range(rows):
-            for k in range(n):
-                y, z, q = y0 + (r_ + .5) * d, z0 + (k + .5) * d, d * .46
-                if r_ % 2:                                         # like bricks, each over the gap of the two below
-                    z += d / 2 if k < n - 1 else 0
-                x = -w - .47
-                a = np.pi / 4 + np.arange(4) * np.pi / 2
-                e = [up3(x, y + np.sin(t) * q * 1.36, z + np.cos(t) * q * 1.36) for t in a]
-                quad(p['end'], e, [[.27 + np.cos(t) * .22, .27 + np.sin(t) * .22] for t in a], shade(.70 + .06 * ((r_ + k) % 3)), [-1, 0, 0])
-                quad(p['bark'], [e[0], e[1], e[1] + [.12, 0, 0], e[0] + [.12, 0, 0]], [[0, 0], [.1, 0], [.1, .1], [0, .1]], shade(.8), [0, 1, 0])
-        slab(p['pale'], up3(-w - .30, y0 + rows * d + .03, (z0 + z1) / 2), [.56, .035, z1 - z0 + .12], 0., shade(.9), tip=0.)
+            for k in range(n - r_ % 2):                            # round ones, each in the dip between the two below
+                y, z, x = y0 + d / 2 + r_ * d * .866, z0 + (k + .5 + .5 * (r_ % 2)) * d + (z1 - z0 - n * d) / 2, -w - .47
+                round_ = np.append(t, t[0]) + k
+                ends = np.stack([np.full(9, x), y + np.sin(t + k) * d * .47, z + np.cos(t + k) * d * .47], 1)
+                p['end'].mesh(ends, [[0, i, i + 1] for i in range(1, 8)], np.stack([.27 + np.cos(t) * .235, .27 + np.sin(t) * .235], 1), np.tile(shade(.50 + .07 * ((r_ * 2 + k) % 4)), (9, 1)))
+                sheet(p['bark'], np.stack([ends[[*range(9), 0]], ends[[*range(9), 0]] + [.14, 0, 0]], 1), np.stack([np.zeros(10), np.sin(round_), np.cos(round_)], 1)[:, None], c=np.tile(shade(.62), (10, 2, 1)))
+        slab(p['pale'], up3(-w - .30, top + .03, (z0 + z1) / 2), [.56, .035, z1 - z0 + .12], 0., shade(.62), tip=0.)
 
 
 @small

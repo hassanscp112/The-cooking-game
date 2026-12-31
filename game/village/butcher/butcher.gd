@@ -43,7 +43,7 @@ func _ready() -> void:
 	_skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_skin.layers = 2
 	_skin.extra_cull_margin = 0.5
-	_skin.visibility_range_end = 26.0
+	_skin.visibility_range_end = 10.0 if Village.weak else 26.0
 	add_child(_skin)
 	var own: Node = (preload("res://village/butcher/own.glb") as PackedScene).instantiate()
 	for n: MeshInstance3D in own.find_children("*", "MeshInstance3D", true, false):

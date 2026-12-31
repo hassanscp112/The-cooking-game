@@ -7,6 +7,8 @@ const GREYS := [0.36, 0.50, 0.34, 0.27, 0.17, 0.38, 0.25, 0.19, 0.13, 0.30, 0.46
 ## where its own pictures of the sun's shade lie, see look/sun.gd and tests/bake_sun.gd
 static var SPOT := {middle = Vector3(119.0, 0.0, 53.0), reach = Vector2(60.0, 45.0), tall = 17.0, dots = Vector2i(896, 896), map = "res://assets/village/sun.png", crowns = "res://assets/village/crowns.png", crowns_at = Vector4(6.0, -44.0, 200.0, 200.0)}
 const FROM := {"Ground": [16.0, 48.0], "Crowns": [15.0, 38.0], "": [18.0, 46.0]}     # metres: from there on a piece wears its plainer shape, and then its plainest (world/fineness.gd)
+const FROM_WEAK := {"Ground": [9.0, 30.0], "Crowns": [9.0, 24.0], "": [7.5, 26.0]}
+static var weak := OS.has_feature("mobile") or OS.has_environment("PHONE")      # a phone: everything sooner in its plainer shape
 const PAINTS := {"": [96, 2, 0.34, 13.0, 0.0, 1.0], "far": [80, 2, 1.05, 34.0, 22.0, 2.0]}      # the grass before the eye and further off: plants along a side, cards of each, metres between them, how far ahead its middle lies, where it begins, how broad
 const PAINTS_PHONE := {"": [60, 1, 0.42, 10.5, 0.0, 1.25], "far": [56, 1, 1.35, 32.0, 19.0, 2.4]}
 const GREEN := 46.0                                          # metres: further away than this no bush and no climbing rose is drawn
@@ -102,7 +104,7 @@ func _ready() -> void:
 			continue
 		_pieces.append([one, one.transform * n.mesh.get_aabb(), n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if first == "Hills" else PackedVector3Array(), {Tufts = TALL, Plants = GREEN}.get(first, INF)])
 		if plainer.has(String(n.name)) and not Clearing.all_near:
-			fineness.add(one, plainer[String(n.name)], FROM.get(first, FROM[""]))
+			fineness.add(one, plainer[String(n.name)], (FROM_WEAK if weak else FROM).get(first, (FROM_WEAK if weak else FROM)[""]))
 		if first not in ["Brook", "Hills", "Tufts", "Plants", "Crowns"]:
 			skin.append_array(n.mesh.get_faces())
 	add_child(fineness)
@@ -111,6 +113,9 @@ func _ready() -> void:
 	add_child(doors)
 	_own()
 	add_child(preload("res://village/sounds.gd").new())
+	life = VillageLife.new()
+	add_child(life)
+	life.lit(night)
 	place.free()
 	_solid(skin)
 	_trees()
@@ -118,6 +123,7 @@ func _ready() -> void:
 		get_tree().node_added.connect(_not_from_afar)
 
 
+var life: VillageLife
 var _smoke := ShaderMaterial.new()
 const PUFFS := 18
 ## hour: how many hearths burn, straight lines in between. The bread oven never goes out
@@ -222,7 +228,7 @@ func _carpets() -> void:
 			afar = v3.call(g.afar), stand = v4.call(g.stand), looks = v4.call(g.looks), hue = v3.call(g.hue)}
 	for k: String in says:
 		_land.set_shader_parameter(k, says[k])
-	var how: Dictionary = PAINTS_PHONE if OS.has_feature("mobile") or OS.has_environment("PHONE") else PAINTS
+	var how: Dictionary = PAINTS_PHONE if weak else PAINTS
 	for n: String in how:
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://village/carpet.gdshader")
@@ -370,9 +376,34 @@ func _process(dt: float) -> void:
 	for n: String in shops:
 		var one: Node3D = shops[n]
 		var way := at.distance_to(one.global_position)
-		one.visible = way < SEEN + (2.0 if one.visible else 0.0)
+		one.visible = way < (SEEN * 0.46 if weak else SEEN) + (2.0 if one.visible else 0.0) and sees_into(VillageLand.about(n), at)
 		if _plugs.has(n):
 			_plugs[n].visible = not one.visible and way < far + 8.0
+
+
+## whether somebody whose eye is there can look into this house: through one of its openings, or from inside. Behind it, its whole inside need not be drawn
+static func sees_into(h: Dictionary, eye: Vector3) -> bool:
+	var q := VillageLand.house(h).affine_inverse() * eye
+	var wall: float = h.wall
+	var half := Vector2(h.inside[0], h.inside[1]) * 0.5
+	if absf(q.x) < half.x + wall and absf(q.z) < half.y + wall and q.y > -1.5:
+		return true
+	for o: Dictionary in h.openings:
+		var out: float = {front = q.z - half.y, back = -q.z - half.y, right = q.x - half.x, left = -q.x - half.x}[o.side]
+		var along: float = q.x if o.side in ["front", "back"] else q.z
+		var beside := maxf(0.0, maxf(o.from - along, along - o.to))      # a thick wall lets nobody look in from the side
+		if out > 0.0 and beside * wall < (out + 0.3) * (o.to - o.from) * 1.2:
+			return true
+	return false
+
+
+## A home keeps its door shut until somebody comes, so its inside is only there for who stands before it. `there`: it is to see already
+static func sees_home(h: Dictionary, eye: Vector3, there := false) -> bool:
+	if h.is_empty():                                         # alone, in its own test
+		return eye.length() < 26.0
+	var q := VillageLand.house(h).affine_inverse() * eye
+	var off := Vector2(maxf(absf(q.x) - h.inside[0] * 0.5 - h.wall, 0.0), maxf(absf(q.z) - h.inside[1] * 0.5 - h.wall, 0.0)).length()
+	return off < (6.0 if weak else 9.0) + (1.5 if there else 0.0)
 
 
 ## what the hour does: the lids of the shops go up and down, and late at night people blow out their light

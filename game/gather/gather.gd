@@ -69,6 +69,11 @@ static func model(kind: String, grows := false) -> Dictionary:
 		var it: Item = load(card.own).new() if card.has("own") else Food.new() if Foods.has(kind) else Item.new()
 		it.kind = kind
 		it._dress()
+		var big: float = card.get("scale", 1.0)
+		if big != 1.0:                                       # a sack isn't drawn as large as it was made
+			var st := SurfaceTool.new()
+			st.append_from(it.skin.mesh, 0, Transform3D(Basis().scaled(Vector3.ONE * big), Vector3.ZERO))
+			it.skin.mesh = st.commit()
 		var b := it.skin.mesh.get_aabb()
 		var h := b.size * 0.5
 		_models[kind] = {mesh = it.skin.mesh, mat = it.skin.material_override, mid = b.get_center(), r = pow(h.x * h.y * h.z, 1.0 / 3.0) * 0.86, long = maxf(h.x, h.z) > h.y * 1.9}

@@ -100,19 +100,11 @@ func film(more: Array) -> void:
 	var v := VillageLand.info()
 	var gate := Vector2(v.gate[0], v.gate[2])
 	var out := Vector2(v.out[0], v.out[2])
-	match more[1]:                                             # each part can be filmed by itself, several at once
-		"way":
-			await put(gate.x - out.x * 7.0, gate.y - out.y * 7.0, gate, -0.05)
-		"grocery":
-			await put(_house("butcher", Vector2(-2.95, 7.9)).x, _house("butcher", Vector2(-2.95, 7.9)).y, _road(v, 62.0, 78.0)[1], -0.03)
-		"gear":
-			await put(_house("grocery", Vector2(-2.2, 4.4)).x, _house("grocery", Vector2(-2.2, 4.4)).y, _road(v, 82.0, 121.0)[1], -0.03)
-		"end":
-			await put(_house("gear", Vector2(-0.6, 7.0)).x, _house("gear", Vector2(-0.6, 7.0)).y, _road(v, 128.0, 151.0)[1], -0.03)
-		"hill":
-			await put(_path(v, 0)[0].x, _path(v, 0)[0].y, _path(v, 0)[1], 0.0)
-		"lane":
-			await put(_house("gear", Vector2(-0.6, 7.0)).x, _house("gear", Vector2(-0.6, 7.0)).y, Vector2(v.loops["round the houses"][8][0], v.loops["round the houses"][8][2]), -0.03)
+	var from_ := {                                             # each part can be filmed by itself, several at once: where it begins, and what one looks at there
+		way = [gate - out * 7.0, gate], butcher = [_road(v, 56.0, 60.0)[0], _road(v, 64.0, 68.0)[0]], grocery = [_house("butcher", Vector2(-2.95, 7.9)), _road(v, 66.0, 78.0)[1]],
+		oven = [_house("grocery", Vector2(-2.7, 6.6)), Vector2(106.4, 34.6)], gear = [_road(v, 98.0, 102.0)[0], _road(v, 108.0, 112.0)[0]], end = [_house("gear", Vector2(-0.6, 9.0)), _road(v, 144.0, 160.0)[1]],
+		hill = [_path(v, 0)[0], _path(v, 0)[1]], lane = [Vector2(145.4, 66.0), Vector2(144.0, 71.0)]}
+	await put(from_[more[1]][0].x, from_[more[1]][0].y, from_[more[1]][1], -0.03)
 	await frames(60)
 	roll(true)
 	for part: String in more.slice(1):
@@ -135,29 +127,38 @@ func _way(v: Dictionary) -> void:
 	await walk([gate, gate + out * 4.0] + _road(v, 1.0, 58.0), false, -0.03)
 
 
-func _butcher(_v: Dictionary) -> void:
-	await walk([_house("butcher", Vector2(-2.95, 4.4)), _house("butcher", Vector2(-1.6, 1.9))], false, -0.05)
-	await _look(_house("butcher", Vector2(0.35, -0.9)), 2.6, -0.16)
-	await walk([_house("butcher", Vector2(-2.95, 3.4)), _house("butcher", Vector2(-2.95, 7.9))], false, -0.05)
+func _butcher(v: Dictionary) -> void:
+	await walk(_road(v, 56.0, 62.0) + [_house("butcher", Vector2(-2.95, 6.6)), _house("butcher", Vector2(-2.7, 1.9))], false, -0.05)
+	await _look(_house("butcher", Vector2(1.6, -0.9)), 3.4, -0.10)
+	await walk([_house("butcher", Vector2(-2.95, 3.6)), _house("butcher", Vector2(-2.95, 7.9))], false, -0.05)
 
 
 func _grocery(v: Dictionary) -> void:
-	await walk(_road(v, 62.0, 78.0), false, -0.02)
-	await walk([_house("grocery", Vector2(-2.15, 4.0)), _house("grocery", Vector2(-2.0, 1.5))], false, -0.05)
-	await _look(_house("grocery", Vector2(1.2, -1.2)), 2.6, -0.10)
-	await walk([_house("grocery", Vector2(-2.15, 3.0)), _house("grocery", Vector2(-2.2, 4.4))], false, -0.03)
+	await walk(_road(v, 66.0, 88.0) + [_house("grocery", Vector2(-2.7, 7.0)), _house("grocery", Vector2(-2.7, 1.6))], false, -0.02)
+	await _look(_house("grocery", Vector2(-4.6, -1.0)), 1.6, -0.12)
+	await _look(_house("grocery", Vector2(2.4, -1.6)), 3.0, -0.08)
+	await walk([_house("grocery", Vector2(-2.7, 3.4)), _house("grocery", Vector2(-2.7, 6.6))], false, -0.03)
+
+
+## under the old oak to the bread oven, and to the bees
+func _oven(_v: Dictionary) -> void:
+	await walk([Vector2(107.6, 45.0), Vector2(106.9, 38.0), Vector2(106.4, 34.9)], false, -0.03)
+	await _look(Vector2(106.8, 31.6), 3.4, -0.10)
+	await walk([Vector2(110.6, 37.6), Vector2(117.0, 38.2), Vector2(123.6, 35.4), _house("bees", Vector2(0.0, 5.6)), _house("bees", Vector2(0.0, 0.8))], false, -0.02)
+	await _look(_house("bees", Vector2(-2.6, -1.0)), 1.8, -0.10)
+	await _look(_house("bees", Vector2(2.6, -1.2)), 2.4, -0.06)
 
 
 func _gear(v: Dictionary) -> void:
-	await walk(_road(v, 82.0, 121.0), false, -0.02)
-	await walk([_house("gear", Vector2(-0.9, 5.6)), _house("gear", Vector2(-0.9, 2.2))], false, -0.02)
-	await _look(_house("gear", Vector2(1.4, -3.0)), 3.0, -0.02)
-	await walk([_house("gear", Vector2(-0.9, 4.0)), _house("gear", Vector2(-0.6, 7.0))], false, -0.03)
+	await walk(_road(v, 98.0, 138.0) + [_house("gear", Vector2(0.0, 7.5)), _house("gear", Vector2(0.0, 2.6))], false, 0.0)
+	await _look(_house("gear", Vector2(-4.0, -1.6)), 1.8, 0.0)
+	await _look(_house("gear", Vector2(3.0, -2.0)), 3.0, -0.04)
+	await walk([_house("gear", Vector2(0.0, 4.6)), _house("gear", Vector2(-0.6, 9.0))], false, -0.03)
 
 
 ## to where the road ends for now, at the bridge that isn't finished
 func _end(v: Dictionary) -> void:
-	await walk(_road(v, 128.0, 151.5), false, 0.0)
+	await walk(_road(v, 144.0, 172.0), false, 0.0)
 	await _look(Vector2(1150, -180), 4.0, 0.03)
 
 
@@ -165,12 +166,12 @@ func _end(v: Dictionary) -> void:
 func _hill(v: Dictionary) -> void:
 	await walk(_path(v, 0), false, 0.0)
 	await _look(Vector2(1150, -180), 3.0, 0.04)
-	await _look(Vector2(106, 52), 2.4, -0.07)
+	await _look(Vector2(104, 48), 2.4, -0.07)
 	var from_: float = Day.hour
 	for i in 330:                                              # the evening goes by: lamps, windows, and the shops shut
 		hour(lerpf(from_, 22.2, smoothstep(0.0, 1.0, i / 330.0)))
 		await get_tree().process_frame
-	await _look(Vector2(106, 52), 1.6, -0.07)
+	await _look(Vector2(104, 48), 1.6, -0.07)
 
 
 func _path(v: Dictionary, from_: int) -> Array:
@@ -216,7 +217,48 @@ func stills(more: Array) -> void:
 		get_viewport().get_texture().get_image().save_png(more[0].path_join(w[0] + ".png"))
 		print("LOAD %s: %d draws, %d triangles" % [w[0], RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+		if OS.has_environment("PARTS"):
+			_parts()
 		RenderingServer.render_loop_enabled = false
+
+
+## what of all that is in the picture belongs to what: PARTS=1 in the environment
+func _parts() -> void:
+	var there := (get_tree().root.find_child("Village", true, false) as Node3D).get_viewport()
+	var eye := there.get_camera_3d()
+	var planes := eye.get_frustum()
+	var sums := {}
+	for g: GeometryInstance3D in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		if not g.is_visible_in_tree() or g.get_viewport() != there:
+			continue
+		var mesh: Mesh = g.mesh if g is MeshInstance3D else g.multimesh.mesh if g is MultiMeshInstance3D and g.multimesh else null
+		if mesh == null or mesh is not ArrayMesh:
+			continue
+		var box := g.global_transform * (g.custom_aabb if g.custom_aabb.size != Vector3.ZERO else g.get_aabb())
+		var far := eye.global_position.distance_to(box.get_center())
+		if g.visibility_range_end > 0.0 and far > g.visibility_range_end or far < g.visibility_range_begin:
+			continue
+		var out := false
+		for p in planes:
+			if p.is_point_over(box.get_support(-p.normal)):
+				out = true
+		if out:
+			continue
+		var n := 0
+		for i in mesh.get_surface_count():
+			n += (mesh.surface_get_array_index_len(i) if mesh.surface_get_array_index_len(i) > 0 else mesh.surface_get_array_len(i)) / 3
+		if g is MultiMeshInstance3D:
+			n *= g.multimesh.instance_count if g.multimesh.visible_instance_count < 0 else g.multimesh.visible_instance_count
+		var v := g
+		var path := String(g.get_path()).trim_prefix("/root/")
+		var called := path.get_slice("Village/", 1) if path.contains("Village/") else path
+		called = called.get_slice("/", 0) + ("/" + called.get_slice("/", 1).rstrip("0123456789_") if called.contains("/") and called.begins_with("Own") else "")
+		called = called.get_slice("_", 0) if called.get_slice("_", 0) in ["Things", "Ground", "Crowns", "Plants", "Tufts", "Street", "Hills"] else called
+		var was: Array = sums.get(called, [0, 0])
+		sums[called] = [was[0] + n, was[1] + 1]
+	var all := sums.keys()
+	all.sort_custom(func(x: String, y: String) -> bool: return sums[x][0] > sums[y][0])
+	print("PARTS " + ", ".join(all.slice(0, 26).map(func(x: String) -> String: return "%s %d in %d" % [x, sums[x][0], sums[x][1]])))
 
 
 ## what the village costs a slow machine in every frame, without drawing: cost

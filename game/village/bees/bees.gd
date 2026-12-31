@@ -5,7 +5,6 @@ extends Node3D
 ## Nobody has to do anything for any of this, and nothing is sent: every device looks where people stand (Night.people) and does the same.
 
 const DIR := "res://village/bees/"
-const SEEN := 30.0                                           # metres: so near the room is there to see
 const DRIPS := 5.3                                           # seconds from drop to drop, more or less
 const FALLS := 0.62                                          # seconds a drop needs down to the pot: honey takes its time to let go, not to fall
 
@@ -213,7 +212,7 @@ func _process(dt: float) -> void:
 	if eye == null:
 		return
 	var way := eye.global_position.distance_to(global_position)
-	var there := way < SEEN + (2.0 if _inside.visible else 0.0)
+	var there := Village.sees_home(about, eye.global_position, _inside.visible)
 	_inside.visible = there
 	swarm.visible = way < BeeSwarm.SEEN
 	_plug(not there)

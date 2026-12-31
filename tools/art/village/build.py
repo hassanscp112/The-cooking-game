@@ -18,6 +18,7 @@ import fields
 import houses
 import land_things
 import plan as at
+import rooms_far
 import sky
 import thin
 import things
@@ -144,6 +145,13 @@ def store_all(size=32.):
             store(g, name, mat, v, u, c, w, far=far[:1])
             store(g, name + '_L2', mat, *worn(name, plain[name if name in plain else name[6:]], m), itself=(far[1], -99.))
             continue
+        if name.startswith('Street'):                              # from further away only the backs of the stones: their steep sides would stand there as black dashes
+            n = np.cross(v[1::3] - v[0::3], v[2::3] - v[0::3])
+            of = np.repeat(n[:, 1] > .80 * np.linalg.norm(n, axis=1), 3)
+            store(g, name, mat, v, u, c, w)
+            store(g, name + '_L1', mat, v[of], u[of], c[of], w[of])
+            store(g, name + '_L2', mat, v[of], u[of], c[of], w[of], itself=(.05, -99.))
+            continue
         if name not in ('Things', 'Tufts'):
             store(g, name, mat, v, u, c, w, far=far)
             continue
@@ -205,10 +213,13 @@ for n, h in at.HOUSES.items():
             store(g, 'Leaf_%s_%d_%d' % (n, i, k), mat, v, u, c, w)
     if h['open'] and h.get('openings'):                              # what one sees in its doors and windows from so far away that its inside is not drawn
         p = Pile()
+        if n in rooms_far.SELLS:
+            rooms_far.niche(p, n, h)
         w, d = np.array(h['inside']) / 2 + h['wall'] * .55
-        for o in h['openings']:
+        for o in h['openings'] if n not in rooms_far.SELLS else ():
             f = {'front': lambda x, y: up3(x, y, d), 'back': lambda x, y: up3(x, y, -d), 'right': lambda x, y: up3(w, y, x), 'left': lambda x, y: up3(-w, y, x)}[o['side']]
             quad(p['glow'], [f(o['from'], o['low']), f(o['to'], o['low']), f(o['to'], o['high']), f(o['from'], o['high'])], [[0, 0]] * 4, ONE, f(0, 0) * [1, 0, 1])
+            rooms_far.sill(p, n, o, f)
         put('Plug_' + n, p, m)
     if h['open']:                                              # nobody sees this floor, but what falls down in a shop lies on it
         p = Pile()
@@ -253,6 +264,7 @@ print('sky  %.1f s' % (time.time() - t0))
 over = sky.Sky(np.concatenate([q for name, pile, m in parts if not name.startswith(('Plug', 'Floor', 'Brook')) for q in world(pile, m)] + earth.v))
 store_all()
 print('crowns  %.1f s' % (time.time() - t0))
+things.wild(leafage, crowns)
 CROWN = 24.                                                    # metres: the leaves are cut into squares, each with two plainer shapes for further away
 heaps = {}
 for v, u, c, t in crowns:
@@ -281,7 +293,6 @@ if p.of:                                                         # blades that b
     parts[:] = [('Tufts', p, None)]
     store_all(16.)
 print('wild  %.1f s' % (time.time() - t0))
-things.wild(leafage)
 v, u, c = (np.concatenate([np.concatenate(q[i]) for q in leafage]) for i in (1, 2, 3))
 c[:, 0] *= .42 + .58 * np.minimum(over.seen(v + [0, .14, 0], [0, 1., 0], RAYS) * 1.1, 1)
 c[:, 3] = 0
@@ -336,6 +347,11 @@ ground = dict(cell=CELL, x=LO[0], z=LO[1], wide=n[0], long=n[1], mm=b64((top * 1
 low = np.concatenate(low)
 under = low[:, 1] - at.height(low[:, [0, 2]])
 low = low[(under < 1.97) & (under > -.5)][:, [0, 2]]              # no head goes through a roof that hangs lower than this
+g_ = np.stack(np.meshgrid(np.arange(20., at.TOP[0], .2), np.arange(at.LOW[1], at.TOP[1], .2)), -1).reshape(-1, 2)      # and through no bough, beam or edge of straw: asked from every place there is
+g_ = g_[(at.of_house(g_, at.HOUSES['hay']) > 4.) & (np.min([np.abs(w.at(g_)[1]) for w in (at.road, at.lane, at.steps, at.hill)], 0) > 1.) & (at.solid(g_) > -.3) & (np.min([at.of_house(g_, h) for h in at.HOUSES.values() if not h.get('posts')], 0) > 0)]
+hit = over.scene.run(np.stack([g_[:, 0], at.height(g_) + 1.0, g_[:, 1]], 1).astype(np.float32), np.tile(np.float32([0, .84, 0]), (len(g_), 1)), query='DISTANCE') < 1.
+print('%d places where a head would meet something' % hit.sum())
+low = np.concatenate([low, g_[hit]])
 far, lo, cell = at.walk(low=low)
 bars += [e for e in stops if np.ndim(e[1])]
 rounds = [[e[0][0], e[0][2], e[1]] + ([] if e[2] is None else [e[2]]) for e in stops if not np.ndim(e[1])]

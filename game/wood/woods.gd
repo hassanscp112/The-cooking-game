@@ -38,6 +38,10 @@ static func spot(what: String) -> Array:
 
 func _ready() -> void:
 	Timber._hum(0.0, 0.0)
+	for n in kitchen.get_parent().get_children():            # wood in the forest stands in the forest's own air
+		if n is Clearing:
+			for m: ShaderMaterial in [WoodPiece.paint(), Barrow.paint(), Trunk.leaves(), Trunk.shade()]:
+				n.night.lit(m)
 	bring_sounds("res://wood/sound/")
 	add_child(chips)
 	add_child(dust)
@@ -77,7 +81,7 @@ func _ready() -> void:
 	kitchen.make("axe", AXE, _stuck_at(block_top.origin + Vector3(0.05, 0, 0.02), 0.6))
 	(kitchen.thing(AXE) as WoodTool).stick(kitchen.thing(AXE).home)
 	_stock()
-	for e: Array in [["saw", SAW, 0], ["long_saw", LONG_SAW, 1]]:      # they wait on a trunk, their teeth in its bark
+	for e: Array in [["saw", SAW, 0], ["long_saw", LONG_SAW, 1]]:      # they wait at a trunk
 		var t := trunks[e[2]]
 		kitchen.make(e[0], e[1], saw_on(t, e[0]))
 		(kitchen.thing(e[1]) as WoodTool).stick(kitchen.thing(e[1]).home)
@@ -423,11 +427,49 @@ static func saw_in(t: Trunk, e: int, kind: String, out: Vector3, down: float, s:
 	return Transform3D(b, top + Vector3.DOWN * down + b * (Vector3(0, 0.085, 0.02 + 0.36 * s) if long else Vector3(0, 0.044, 0.295 + 0.185 * s)))
 
 
-## How a saw rests on a trunk: always along it. Lying across they would make a shape that is not in this game
+## How a saw waits at a trunk: always along it. Lying across they would make a shape that is not in this game. And nothing of it stands up
+## over the log: the small one lies flat on top, the long one leans at the stumps with its teeth on the ground.
 static func saw_on(t: Trunk, kind: String) -> Transform3D:
-	var long := kind == "long_saw"
-	var top := t.global_transform * Vector3(0.0 if long else 1.0, 0, 0) + Vector3.UP * t.thick
-	return Transform3D(Basis(Vector3.UP.cross(t.global_basis.x).normalized(), Vector3.UP, t.global_basis.x).orthonormalized() * Basis(Vector3.BACK, 0.10), top + Vector3.UP * (0.078 if long else 0.040))
+	var at := t.global_transform
+	if kind == "saw":
+		var hold := at * Vector3(1.20, t.radius(1.20) + 0.020, 0)
+		var tip := at * Vector3(0.64, t.radius(0.64) + 0.007, 0)
+		var z := (hold - tip).normalized()
+		var y := z.cross(at.basis.y).normalized()
+		return Transform3D(Basis(y.cross(z), y, z), hold)
+	const LEAN := 0.38
+	const TEETH := 0.077                                       # from where it is held down to them
+	var feet: Array[Vector3] = []
+	for e in 2:                                                # it touches both stumps with its back
+		var x := (e * 2 - 1) * Trunk.SEAT
+		var p := at * Vector3(x, 0, float(Trunk.WIDE[t.number % Trunk.WIDE.size()][e]) * 1.03 + 0.006 + 0.11 * tan(LEAN))
+		feet.append(Vector3(p.x, Clearing.high(Vector2(p.x, p.z)), p.z))
+	var way := (feet[1] - feet[0]).normalized()
+	var mid := (feet[0] + feet[1]) * 0.5
+	var lift := 0.0
+	for i in 9:                                                # and stands on the highest of what is under it
+		var p := mid + way * lerpf(-0.64, 0.64, i / 8.0)
+		lift = maxf(lift, Clearing.high(Vector2(p.x, p.z)) - p.y)
+	var up := (Vector3.UP * cos(LEAN) - at.basis.z * sin(LEAN)).slide(way).normalized()
+	return Transform3D(Basis(up.cross(way), up, way), mid + Vector3.UP * (lift + 0.003) + up * TEETH)
+
+
+const HANDLE := 1.26                # so far out on its trunk the small saw reaches
+
+## is what it waits on still there, or has somebody sawn it off?
+func rests(kind: String) -> bool:
+	var t := trunks[0]
+	return kind == "long_saw" or kind == "saw" and t.to() > HANDLE and (t.cut_at(1) > HANDLE or t.deep[1] <= 0.0)
+
+
+## somebody saws where the small saw lies: it slides off the log
+func _slides_off(t: Trunk, e: int) -> void:
+	var s := kitchen.thing(SAW) as WoodTool
+	if s and s.stuck and t == trunks[0] and e == 1 and t.cut_at(e) < HANDLE:
+		s.stuck = false
+		s.shelve(false)
+		if s.mine():
+			s.linear_velocity = Vector3.UP * 0.7 - t.global_basis.z * 0.8
 
 
 func _may_kerf(_who: int, k: int, e: int, _deep: float) -> bool:
@@ -442,6 +484,7 @@ func _do_kerf(_who: int, k: int, e: int, deep: float) -> void:
 	var more := deep - t.deep[e]
 	if more <= 0.0:
 		return
+	_slides_off(t, e)
 	t.kerf(e, deep)
 	t.pulled = Time.get_ticks_msec() * 0.001
 	var x := t.cut_at(e)

@@ -91,7 +91,7 @@ _SOUTH = 1. if at.brook.at(np.array([[90., 100.]]))[1][0] > 0 else -1.
 
 def bare(q):
     """1: nothing may stand here (ways, floors, water, beds, stones), 0: it may"""
-    from things import _trod, steep
+    from things import DUG, _trod, steep
     q = np.atleast_2d(q)
     rag = .8 * _n(q, 5., .8) + .3 * _n(q, 5., 2.4, 2)
     out = step(.18, .62, _trod(q, rag))
@@ -100,7 +100,7 @@ def bare(q):
         out = np.maximum(out, step(.10, .02, at.of_house(q, h)))
         for x0, z0, x1, z1 in h.get('mown', ()):                      # paths and floors of its own, in its frame
             out = np.maximum(out, step(.12, -.05, at.box(at.into(h['at'], h['turn'], q), ((x0 + x1) / 2, (z0 + z1) / 2), (abs(x1 - x0) / 2, abs(z1 - z0) / 2), 0)))
-    for x, z, long, t in at.L['beds']:
+    for x, z, long, t in at.L['beds'] + DUG:
         out = np.maximum(out, step(.10, -.08, at.box(q, (x, z), (long / 2, .60), np.degrees(-t))))
     o = at.L['oven']
     out = np.maximum(out, step(o['r'] + 1.7, o['r'] + 1.2, np.hypot(*(q - o['at']).T)))
@@ -121,8 +121,9 @@ def no_cart():
     x, z = np.meshgrid(LO[0] + cell * np.arange(n[0]), LO[1] + cell * np.arange(n[1]))
     q = np.stack([x.ravel(), z.ravel()], 1)
     k, _ = kinds(q)
-    no = np.isin(k, [NO['wheat'], NO['lavender']]) | (np.abs(at.steps.at(q)[1]) < at.L['steps']['wide'] / 2 + .1) & (at.steps.at(q)[0] > .3) & (at.steps.at(q)[0] < at.steps.s[-1] - .3)
-    for bx, bz, long, t in at.L['beds']:
+    no = np.isin(k, [NO['wheat'], NO['lavender']]) | (np.abs(at.steps.at(q)[1]) < at.L['steps']['wide'] / 2 + .1) & (at.steps.at(q)[0] > 2.4) & (at.steps.at(q)[0] < at.steps.s[-1] - .3)
+    from things import DUG
+    for bx, bz, long, t in at.L['beds'] + DUG:
         no |= at.box(q, (bx, bz), (long / 2 + .1, .7), np.degrees(-t)) < 0
     no = no.reshape(n[1], n[0])
     d = (distance_transform_edt(~no) - distance_transform_edt(no)) * cell
