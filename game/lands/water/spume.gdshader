@@ -31,13 +31,13 @@ void vertex() {
 	strong = on;
 	float size = 0.0;
 	at = vec3(p.x, 0.0, p.y);
-	bool smoke = luck.z < gale * 0.75;
+	bool smoke = luck.z < gale * 0.55;
 	if (on > 0.05) {
 		at += carried(p, 3.0);
 		float up = smoke ? 0.35 + 0.5 * luck.y : 0.15 + 2.2 * luck.y * on * min(tense * 7.0, 1.0);
 		at.y += up * age * 1.6 - 2.6 * age * age * (smoke ? 0.12 : 0.55) + 0.1;
 		at.xz += wind_to * (wind * (smoke ? 0.75 : 0.22) * age);
-		size = (smoke ? 0.7 + 2.0 * age : 0.35 + 0.75 * age) * mix(0.7, 1.35, luck.y) * min(0.4 + tense * 6.0, 1.25);
+		size = (smoke ? 0.6 + 1.5 * age : 0.35 + 0.75 * age) * mix(0.7, 1.35, luck.y) * min(0.4 + tense * 6.0, 1.25);
 		strong *= smoke ? 0.62 : 0.95;
 	}
 	vec3 to = eye - at;
@@ -58,11 +58,11 @@ void fragment() {
 	vec4 c = texture(sheet, UV);
 	float stays = mix(0.20, 0.97, old);
 	float a = floor(smoothstep(stays - 0.05, stays + 0.20, c.a) * strong * 4.0 + 0.5) / 4.0;
-	if (a < 0.1 || far < 1.2) {
+	if (a < 0.1 || far < 3.0) {
 		discard;
 	}
 	vec3 look = (at - eye) / far;
-	vec3 col = c.rgb * (sky_up * 0.82 + sun_light * sun_free(at, 2.0) * (0.34 + 0.7 * pow(max(dot(look, sun_to), 0.0), 5.0)));
+	vec3 col = c.rgb * (sky_up * 0.72 + sun_light * sun_free(at, 2.0) * (0.34 + 0.7 * pow(max(dot(look, sun_to), 0.0), 5.0)));
 	ALBEDO = through_air(min(col, vec3(0.88)), at, eye);
-	ALPHA = a * 0.85 * smoothstep(1.2, 5.0, far);
+	ALPHA = a * 0.85 * smoothstep(3.0, 14.0, far);
 }

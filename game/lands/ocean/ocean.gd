@@ -19,6 +19,12 @@ var grey := -1.0                                             # how closed the sk
 var raining := -1.0                                          # 0 to 1. Below 0: as the wind wants it
 var boat: Floater
 var lit := 0.0                                               # the boat's lamp, by itself when it gets dark
+var sounds := false:                                          # real recordings: lands/water/sound/SOURCES.md
+	set(v):
+		sounds = v
+		for n: AudioStreamPlayer in _voices.values():
+			n.playing = v
+var _voices := {}
 var _shapes := {}
 var _drops: MeshInstance3D
 var _spume: MultiMeshInstance3D
@@ -53,10 +59,39 @@ func _ready() -> void:
 	_air()
 	_floats()
 	_alive()
+	_speak()
 
 
 func closed() -> float:
 	return grey if grey >= 0.0 else smoothstep(11.0, 21.0, float(sea.waves.now.wind))
+
+
+func _speak() -> void:
+	for n: String in ["swell", "surge", "wind", "howl", "bow", "creak"]:
+		var p := AudioStreamPlayer.new()
+		p.stream = load("res://lands/water/sound/%s.ogg" % n).duplicate()
+		(p.stream as AudioStreamOggVorbis).loop = true
+		p.volume_db = -80.0
+		add_child(p)
+		_voices[n] = p
+		p.playing = sounds
+
+
+## how loud each is. Nothing jumps: all of it goes with the wind the sea has answered to
+func _sounds() -> void:
+	var u: float = sea.waves.now.wind
+	var crest := clampf(sea.waves.breaking(boat.still), 0.0, 1.4)      # louder when one falls over close by
+	var knocks := clampf(boat._vl.length() * 1.6, 0.0, 1.0)
+	var loud := {
+		swell = 0.55 * (1.0 - 0.7 * smoothstep(8.0, 16.0, u)),
+		surge = smoothstep(6.0, 20.0, u) * (0.35 + 0.35 * crest),
+		wind = 0.10 + 0.75 * smoothstep(4.0, 20.0, u),
+		howl = 0.55 * smoothstep(15.0, 26.0, u),
+		bow = 0.10 + 0.75 * smoothstep(0.2, 4.0, absf(boat.going)),
+		creak = 0.05 + 0.30 * knocks,
+	}
+	for n: String in loud:
+		_voices[n].volume_db = lerpf(_voices[n].volume_db, linear_to_db(maxf(loud[n], 0.0005)), 0.06)
 
 
 func wet() -> float:
@@ -188,7 +223,7 @@ func _alive() -> void:
 		var q := Vector2((i + g.randf() * 0.7) / 11.0, g.randf())
 		for s: float in [-1.0, 1.0]:
 			var k := w.size()
-			for p: Vector3 in [Vector3(0, 0, 0.10), Vector3(0, 0, -0.10), Vector3(0.24 * s, 0.05, 0.10), Vector3(0.24 * s, 0.05, -0.05), Vector3(0.62 * s, 0.0, -0.10)]:
+			for p: Vector3 in [Vector3(0, 0, 0.14), Vector3(0, 0, -0.12), Vector3(0.24 * s, 0.10, 0.13), Vector3(0.24 * s, 0.10, -0.06), Vector3(0.62 * s, 0.03, -0.12)]:
 				w.append(p)
 				uv.append(Vector2(absf(p.x) / 0.62, 0))
 				l.append(q)
@@ -359,10 +394,12 @@ func hour(now: Dictionary) -> void:
 func _process(dt: float) -> void:
 	_gone += dt
 	_swims(dt)
+	if sounds:
+		_sounds()
 	_spume.visible = sea.waves.now.wind > 6.0
 	var swing := boat.global_basis.inverse() * Vector3.DOWN    # the lamp hangs straight down, a little late
 	_lamp.basis = _lamp.basis.slerp(Basis(Quaternion(Vector3.DOWN, swing.normalized())), 1.0 - exp(-dt * 3.0)).orthonormalized()
-	land.fire(_lamp.global_position - land.place + Vector3(0, -0.16, 0), Vector3(1.0, 0.60, 0.26) * 2.6 * lit)
+	land.fire(_lamp.global_position - land.place + Vector3(0, -0.16, 0), Vector3(1.0, 0.60, 0.26) * 2.6 * lit * clampf(1.15 - (_now.sun as Vector3).y * 1.1 - (_now.up as Vector3).y * 0.5 if _now else 1.0, 0.12, 1.0))
 	_flown += sea.waves.wind_to() * dt * sea.waves.now.wind * 0.0011
 	_roof.set_shader_parameter("gone", _flown)
 	_wait -= dt

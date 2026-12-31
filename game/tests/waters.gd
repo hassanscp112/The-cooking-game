@@ -1,13 +1,19 @@
 extends "res://tests/lands.gd"
 ## Water without the kitchen: everything tests/lands.gd can, and
 ##   sea WIND [FROM]        this wind, and the sea has answered to it already
+##   wind WIND              the wind turns to this, and the sea grows or lies down as it does in the game
+##   goes SPEED TURN        the boat, from now on
+##   heard                  with sound (only films have it)
+##   runs HOUR SECONDS      a film in which the hours run on to HOUR
 ##   time SECONDS           the water goes on so far
 ##   eye X Z UP TOX TOZ FOV the eye rides UP metres over the water there and looks at the edge of the world past (TOX, TOZ)
 ##   boat X Z YAW GOING     the boat lies there, its bow that way (degrees), and goes so fast; it has gone so for some seconds already
 ##   aboard YAW DOWN FOV    the eye stands in the boat and looks that way, from its bow (degrees, 90 left)
+##   beside YAW FAR UP FOV  the eye goes along beside the boat, that way from its bow
 ##   whale SECONDS X Z WAY  the whale is there, so far in its round
 ##   drift SECONDS          a film: the eye stays over its spot and rides on the waves
 var _rides := []
+var _until := -1.0
 
 
 func act(w: PackedStringArray) -> void:
@@ -17,6 +23,19 @@ func act(w: PackedStringArray) -> void:
 			land.own.wind = float(w[1])
 			land.own.sea.waves.settle()
 			land.show_hour(hour)
+		"wind":
+			land.own.wind = float(w[1])
+		"goes":
+			land.own.boat.going = float(w[1])
+			land.own.boat.turning = float(w[2])
+		"heard":
+			land.own.sounds = true
+			for i in 200:
+				land.own._sounds()
+		"runs":
+			_until = float(w[1])
+			await act(PackedStringArray(["drift", w[2]]))
+			_until = -1.0
 		"time":
 			land.own.sea.waves.step(float(w[1]))
 		"eye":
@@ -31,7 +50,7 @@ func act(w: PackedStringArray) -> void:
 			for i in 240:
 				land.own.sea.waves.step(1.0 / 30.0)
 				b._process(1.0 / 30.0)
-		"aboard":
+		"aboard", "beside":
 			_rides = Array(w)
 			_ride()
 		"whale":
@@ -40,8 +59,13 @@ func act(w: PackedStringArray) -> void:
 			RenderingServer.render_loop_enabled = true
 			var many := int(float(w[1]) * 30.0)
 			print("FILM ", Engine.get_frames_drawn(), " ", many)
+			var began := hour
 			for i in many:
 				_ride()
+				if i % 3 == 0:
+					if _until >= 0.0:
+						hour = lerpf(began, _until, float(i) / many)
+					land.show_hour(fposmod(hour, 24.0))
 				await get_tree().process_frame
 			RenderingServer.render_loop_enabled = false
 		_:
@@ -49,6 +73,13 @@ func act(w: PackedStringArray) -> void:
 
 
 func _ride() -> void:
+	if _rides[0] == "beside":
+		var o: Floater = land.own.boat
+		var a := o.yaw + deg_to_rad(float(_rides[1]))
+		var q := o.still + Vector2(cos(a), -sin(a)) * float(_rides[2])
+		cam.fov = float(_rides[4])
+		cam.look_at_from_position(Vector3(q.x, land.own.sea.waves.height(q, 0.0, 12.0) + float(_rides[3]), q.y), Vector3(o.still.x, o.position.y * 0.5 + 1.0, o.still.y))
+		return
 	if _rides[0] == "aboard":
 		var b: Floater = land.own.boat
 		cam.fov = float(_rides[3])
