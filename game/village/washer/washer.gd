@@ -5,6 +5,7 @@ extends Node3D
 const DIR := "res://village/washer/"
 const NEAR := 12.0                                           # metres from a door: so near one sees the room
 const ACROSS := 22.0                                         # and from the wide wash window, which looks over the street
+const NEAR_YARD := 17.0                                      # from the middle of the washing outside: its folds and hems
 const DOORS: Array[Vector3] = [Vector3(2.2, 1.4, 3.6), Vector3(-2.15, 1.5, 3.6), Vector3(1.7, 1.4, -3.6)]
 const HALF := Vector3(4.4, 6.0, 3.4)
 const OUT_OF := Vector3(0.0, 6.35, -1.05)                    # the hole in the ridge
@@ -36,12 +37,18 @@ func _ready() -> void:
 	_yard.set_shader_parameter("thin", 1.0)
 	_wood.set_shader_parameter("wind", 0.0)
 	for c: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		if c.name == "Yard_Near" and Village.weak:
+			continue
 		var one := MeshInstance3D.new()
 		one.name = c.name
 		one.mesh = c.mesh
-		one.material_override = _yard if c.name == "Yard" else _wood
+		one.material_override = _wood if c.name == "Wheel" else _yard
 		one.extra_cull_margin = 0.6
 		one.visibility_range_end = 50.0 if Village.weak else 110.0                      # said here, so that the village doesn't hide it sooner
+		if c.name == "Yard_Near":                               # folds and hems, for whoever stands before them; measured from the middle of the washing
+			one.visibility_range_end = NEAR_YARD
+		elif c.name == "Yard" and not Village.weak:
+			one.visibility_range_begin = NEAR_YARD
 		add_child(one)
 		if c.name == "Wheel":
 			_wheel = one
@@ -104,7 +111,7 @@ func _process(dt: float) -> void:
 			_plug.visible = not near
 		var h := Day.hour
 		var dark := 1.0 - smoothstep(5.5, 7.5, h) * (1.0 - smoothstep(16.5, 19.0, h))
-		room.hour(lerpf(0.70, 1.0, dark), 1.0)
+		room.hour(lerpf(0.45, 1.0, dark), 1.0)
 	if far < 20.0:
 		_heard(at, far, dt)
 

@@ -68,6 +68,7 @@ func _build() -> void:
 	var grit: Texture2D = load("res://assets/scans/moss.png")
 	var tiles: Texture = load(DIR + "tiles.png")
 	paint.shader = preload("res://shops/room.gdshader")
+	paint.set_shader_parameter("gleam", 1.0)
 	cloth.shader = preload("res://village/washer/cloth.gdshader")
 	wet.shader = preload("res://village/washer/wet.gdshader")
 	for m: ShaderMaterial in [paint, cloth, wet]:
@@ -105,7 +106,7 @@ func _build() -> void:
 func _skin(to: Node3D, part: String, look: ShaderMaterial) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.name = part
-	m.mesh = _kept[part]
+	m.mesh = _kept.get(part + "_Weak", _kept[part]) if Village.weak else _kept[part]      # as Village.shape does it
 	m.material_override = look
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.layers = 2
