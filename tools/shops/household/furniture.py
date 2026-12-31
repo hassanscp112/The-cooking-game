@@ -16,7 +16,7 @@ import numpy as np
 
 from hand import TAU, UP, Bag, place, unit, v3
 
-from . import drape
+from . import falling as drape
 
 WOODS = ('wood', 'warm', 'grey', 'dark')
 
@@ -882,7 +882,7 @@ def folded(b, m, wide=.42, deep=.30, tiles=('wool', 'linen'), thick=.022, seed=0
 
 
 def throw(b, wide, deep, at, solids, seed=0, turn=0., tiles=('wool',), widths=None, puff=None, thread=None, thick=.0045, every=.045, hem=None, back=None, stiff=.10, steps=240, m=None, **more):
-    """a cloth or a quilt that falls on things and stays as it lands. solids: from drape.py, in the frame of m (the room if m is None)"""
+    """a cloth or a quilt that falls on things and stays as it lands. solids: from falling.py, in the frame of m (the room if m is None)"""
     X = drape.fall(drape.flat(wide, deep, every, at, turn), solids, steps, stiff, off=thick + .003, seed=seed, **more)
     q = Bag(5000 + seed)
     drape.sheet(q, X, thick, tiles, widths, hem, every, puff, thread, back, seed)
