@@ -46,6 +46,7 @@ var _path: Array[Vector3] = []
 var _from := Vector3.ZERO                         # where the piece of the way began that it is on
 var _end := INF                                   # and which way it stands at the end of it
 var _turning := 0.0
+var supple := 0.14                                # so far its back bends in a turn. Between two shafts there is less room for that, see travel/travel.gd
 var _beat := 0.0                                  # where in its stride it is
 var _going := false
 var _trot := 0.0                                  # 0 walks, 1 trots
@@ -390,7 +391,7 @@ func _trunk(dt: float) -> void:
 	_drop.follow(lerpf(0.030, 0.044, _trot) * go, dt)
 	bones.lift = Vector3(-0.022 * s.x + 0.006 * s.y + 0.016 * sin(w) * go, -(_drop.now as float) - 0.012 * absf(s.x) + lerpf(lerpf(0.011 * cos(2.0 * w), 0.026 * cos(2.0 * w - 0.5), _trot), 0.050 * cos(w - 5.0), _jump) * go, 0.004 * s.z)
 	bones.tilt = Vector3(slope + lerpf(0.010 * cos(2.0 * w + 0.9), 0.060 * cos(w - 3.4), _jump) * go, 0.020 * sin(w + 0.4) * go * (1.0 - _jump), -0.060 * s.x + 0.022 * sin(w) * go * (1.0 - _jump))      # galloping it rocks, once in a stride
-	bones.bend = Vector3(-0.012 * cos(2.0 * w) * go + 0.004 * breath, clampf(_turning * 0.16, -0.14, 0.14) - 0.016 * sin(w) * go, 0.050 * s.x - 0.020 * sin(w) * go)
+	bones.bend = Vector3(-0.012 * cos(2.0 * w) * go + 0.004 * breath, clampf(_turning * 0.16, -supple, supple) - 0.016 * sin(w) * go, 0.050 * s.x - 0.020 * sin(w) * go)
 	for i in 2:
 		bones.flap[i] = 0.010 + 0.022 * (0.5 + 0.5 * breath) + (0.012 if reined else 0.05) * go * maxf(0.0, sin(w + PI * i))
 	for n in 4:

@@ -420,6 +420,7 @@ func _call_horse(come: bool) -> void:
 	var stable := kitchen.get_node("Stable") as Stable
 	var in_front := harnessed()
 	horse.led = Callable()
+	horse.supple = 0.14
 	stable.goes(horse)
 	horse.pace = 4.4 if come else 2.4
 	horse.brisk = 2.2 if come else 0.7
@@ -513,6 +514,7 @@ func _harness(at_once := false, gap := 0.0) -> void:
 func _horse_home() -> void:
 	var stable := kitchen.get_node("Stable") as Stable
 	horse.led = Callable()
+	horse.supple = 0.14
 	horse.pace = 1.25
 	horse.brisk = 0.7
 	horse.remove_from_group("passes")
@@ -775,6 +777,7 @@ func driver() -> int:
 func _lead(_dt: float) -> void:
 	var to := _harness_at(_gap)
 	horse.speed = v if _gap <= 0.0 else _step_v
+	horse.supple = 0.14 if train.paired() else 0.04           # alone it goes between the shafts, and they are at its flanks
 	horse._turning = angle_difference(_horse_yaw(s), _horse_yaw(s + v * 0.2)) / 0.2 if v > 0.05 else 0.0
 	horse.yaw = to[1]
 	horse.position.x = to[0].x
@@ -1622,6 +1625,7 @@ func _exit_tree() -> void:
 	_everybody_down()
 	if is_instance_valid(horse):
 		horse.led = Callable()
+		horse.supple = 0.14
 
 
 func pack() -> Dictionary:
