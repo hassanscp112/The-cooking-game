@@ -7,6 +7,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SIZE = 256
+TAU_ = 2 * math.pi
 
 
 # ------------------------------------------------------------ pictures
@@ -85,6 +86,14 @@ def pages():
     run, sag, spot = _soft(r, SIZE, (3, 40)) * .6 + _soft(r, SIZE, (8, 80)) * .4, _soft(r, SIZE, (6, 6)), _soft(r, SIZE, (90, 90))
     k = np.clip(.5 + .30 * run + .30 * sag, 0, 1)[..., None]
     out.append(np.clip((np.array([.50, .285, .10]) * k + np.array([.23, .125, .065]) * (1 - k)) * (1 + .06 * spot)[..., None], 0, 1))
+    # a scarf knitted with thick needles: 16 stitches across, each a V, a milk-white stripe near both its edges
+    Y, X = np.mgrid[:SIZE, :SIZE] + .5
+    sx, sy = (X / 16) % 1, (Y / 12.8 + np.abs((X / 16) % 1 - .5) * 1.1) % 1
+    round_ = np.clip(np.sin(math.pi * sy), 0, 1) ** .6 * np.clip(np.abs(np.sin(TAU_ * sx)), 0, 1) ** .35
+    row = np.floor(Y / 12.8 + np.abs((X / 16) % 1 - .5) * 1.1)
+    stripe = np.isin(row, (3, 4, 15, 16))[..., None]
+    wool = np.where(stripe, np.array([.60, .53, .42]), np.array([.47, .19, .125]))
+    out.append(np.clip(wool * (.34 + .74 * round_)[..., None] * (1 + .06 * _soft(r, SIZE, (120, 120)) + .05 * _soft(r, SIZE, (12, 12)))[..., None], 0, 1))
     return out
 
 

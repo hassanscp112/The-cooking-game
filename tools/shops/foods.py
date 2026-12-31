@@ -33,8 +33,8 @@ MORE = {
 }
 FOODS |= MORE
 # triangles for one that lies where a nose comes close: from 16 corners round on the ink sees a round thing and not its faces
-NEAR = {'carrot': 90, 'onion': 124, 'mushroom': 120, 'potato': 84, 'beetroot': 100, 'pepper': 150, 'garlic': 160, 'spinach': 170, 'parsley': 190, 'cucumber': 76, 'tomato': 92, 'lemon': 84, 'chili': 40,
-        'pumpkin': 230, 'cloth': 260, 'oil_cruet': 260, 'honey_pot': 260, 'pepper_bowl': 180, 'turmeric_bowl': 180}
+NEAR = {'carrot': 80, 'onion': 104, 'mushroom': 104, 'potato': 76, 'beetroot': 88, 'pepper': 130, 'garlic': 120, 'spinach': 120, 'parsley': 140, 'cucumber': 66, 'tomato': 84, 'lemon': 80, 'chili': 34,
+        'pumpkin': 200, 'cloth': 220, 'oil_cruet': 240, 'honey_pot': 230, 'pepper_bowl': 150, 'turmeric_bowl': 150}
 _kept = {}
 
 

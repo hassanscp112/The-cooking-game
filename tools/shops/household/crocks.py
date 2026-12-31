@@ -80,7 +80,7 @@ def turned(b, prof, at, tile='pot', n=N, scale=4., glaze=None, wob=.006, turn=No
             b.tris(PP[on][:, :, i].reshape(-1, 3, 3), UU[on][:, :, i].reshape(-1, 3, 2), what, g, BB[on][:, :, i].reshape(-1, 3, 2))
 
 
-def curve(points, n=3):
+def curve(points, n=2):
     """more places on a soft line through these, so that a belly is round from the side too"""
     return Bag(0).bend([(x, y, 0) for x, y in points], n)[:, :2]
 
@@ -126,7 +126,7 @@ def handles(b, at, a0, points, r=.012, many=2, tile='pour', flat=1.35):
         a = a0 + TAU * k / many
         o = v3(math.cos(a), 0, -math.sin(a))
         way = b.bend([np.asarray(at, float) + o * x + UP * y for x, y in points], 3)
-        b.tube(way, r, 8, tile, flat=flat)
+        b.tube(way, r, 7, tile, flat=flat)
 
 
 def _band(e, h, look, lo, hi):
@@ -347,7 +347,7 @@ def crate(b, at, half, turn=0., tilt=0., tile='wood', slats=2, seed=0, straw=Non
             s.plank((q * (x - t / 2), y, -z + t), (q * (x - t / 2), y, z - t), w, t, (1, 0, 0), tile, 2, .0025, wob=.09)
             for e in (-1, 1):                                  # nails
                 for d in (-.22, .22):
-                    s.lathe([(.0042, 0), (.0034, .0016), (.0003, .0022)], 6, (e * (x - t - .013), y + d * w, q * (z - .0004)), 'iron', axis=(0, 0, q))
+                    s.lathe([(.0044, 0), (.0003, .0022)], 5, (e * (x - t - .013), y + d * w, q * (z - .0004)), 'iron', axis=(0, 0, q))
     for sx in (-1, 1):
         for sz in (-1, 1):
             s.plank((sx * (x - t - .014), .002, sz * (z - t - .014)), (sx * (x - t - .014), h + .010, sz * (z - t - .014)), .028, .028, (0, 0, 1), tile, 1, .003)
@@ -478,7 +478,7 @@ def chilies(b, at, long, seed=0):
     e = _dice(seed)
     b.tube([at, at - UP * long * .5, at - UP * long], .0035, 5, 'rope')
     b.ring([at + v3(math.cos(a) * .014, .012 + math.sin(a) * .014, 0) for a in np.linspace(0, TAU, 9)[:-1]], .0035, 5, 'rope')
-    n = int(long * .84 / .0135)
+    n = int(long * .84 / .017)
     for k in range(n):
         a = k * 2.4 + e.uniform(-.25, .25)
         o = v3(math.cos(a), 0, math.sin(a))
@@ -488,7 +488,7 @@ def chilies(b, at, long, seed=0):
         foods.into(b, 'chili', _laid(v, ax, z, x, e.uniform(.72, .95), end, at - UP * long * (.16 + .84 * k / (n - 1)) + UP * .02 + o * .003), True)
 
 
-def herbs(b, at, what='parsley', seed=0, size=1.4, many=4):
+def herbs(b, at, what='parsley', seed=0, size=1.4, many=3):
     """a bunch hung up to dry, its leaves down, a string round the stalks: 'parsley' or 'spinach'. at: the hook"""
     v = foods.model(what, True)[0]
     ax = int(np.ptp(v, axis=0).argmax())
@@ -502,9 +502,7 @@ def herbs(b, at, what='parsley', seed=0, size=1.4, many=4):
         o = v3(math.cos(a), 0, math.sin(a))
         z = unit(UP - o * e.uniform(.12, .24))
         foods.into(b, what, _laid(v, ax, z, unit(np.cross(z, o)), size * e.uniform(.90, 1.10), 'hi', foot + o * .012), True)
-    a = np.linspace(0, TAU, 13)[:-1]
-    for k in range(4):
-        b.ring(np.stack([np.cos(a) * .026, a * 0 - .018 - .008 * k, np.sin(a) * .026], -1) + foot, .0048, 5, 'rope')
+    turned(b, [(.020, -.046), (.030, -.042), (.026, -.034), (.031, -.028), (.026, -.020), (.030, -.014), (.018, -.010)], foot, 'rope', 12, 4.)      # wound round three times
 
 
 # ------------------------------------------------------------ for show.py: (how much room it needs, how high it hangs or None, what)

@@ -131,8 +131,9 @@ func show_tops() -> void:
 		var a: Array = about.tops[k]
 		var m := MeshInstance3D.new()
 		m.name = "Top_" + k
-		m.mesh = Foods.skin(k)
-		m.material_override = Foods.look(k)
+		var id := k if not k.get_slice("_", k.get_slice_count("_") - 1).is_valid_int() else k.left(k.rfind("_"))      # "potato_2": a second heap
+		m.mesh = Foods.skin(id)
+		m.material_override = Foods.look(id)
 		m.transform = Transform3D(Vector3(a[0], a[1], a[2]), Vector3(a[3], a[4], a[5]), Vector3(a[6], a[7], a[8]), Vector3(a[9], a[10], a[11]))
 		add_child(m)
 
