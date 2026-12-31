@@ -15,15 +15,30 @@ LIGHT, PHOTO = .10, .15                                       # a corner colour 
 def thinner(v, u, c, t, off, hold=None, crumbs=False):
     """v, u, c: corners with their place on the photo and their colour, t: triangles, off: how many metres anything may be off.
     hold: corners that stay where they are. crumbs: pieces smaller than that may go altogether. Returns fewer triangles between the same corners"""
-    v = np.ascontiguousarray(v, np.float32)
-    a = np.ascontiguousarray(np.concatenate([c, u], 1), np.float32)
-    t = np.ascontiguousarray(t, np.uint32).reshape(-1)
-    much = np.array([LIGHT] * c.shape[1] + [PHOTO] * 2, np.float32)
-    keep = np.zeros(len(v), np.uint8) if hold is None else np.ascontiguousarray(hold, np.uint8)
+    t = np.asarray(t).reshape(-1, 3)
+    if not len(t):
+        return t
+    if hold is None:                             # each thing by itself, measured from its own middle. All at once the numbers of a whole room swallow a millimetre: then nothing may go any more, and a board kept 400 triangles instead of 40
+        of = pieces(v, t)
+        order = np.argsort(of, kind='stable')
+        cut = np.flatnonzero(np.diff(of[order])) + 1
+        if len(cut):
+            return np.concatenate([_one(v, u, c, t[i], off, None, crumbs) for i in np.split(order, cut)])
+    return _one(v, u, c, t, off, hold, crumbs)
+
+
+def _one(v, u, c, t, off, hold=None, crumbs=False):
+    k, t = np.unique(t, return_inverse=True)
+    t = np.ascontiguousarray(t.reshape(-1), np.uint32)
+    v = np.asarray(v, float)[k]
+    v = np.ascontiguousarray(v - v.mean(0), np.float32)
+    a = np.ascontiguousarray(np.concatenate([np.asarray(c)[k], np.asarray(u)[k]], 1), np.float32)
+    much = np.array([LIGHT] * (a.shape[1] - 2) + [PHOTO] * 2, np.float32)
+    keep = np.zeros(len(v), np.uint8) if hold is None else np.ascontiguousarray(np.asarray(hold)[k], np.uint8)
     out = np.empty_like(t)
     at = lambda x: x.ctypes.data
     n = _go(at(out), at(t), len(t), at(v), len(v), 12, at(a), a.shape[1] * 4, at(much), len(much), at(keep), 3, off, mo.SIMPLIFY_ERROR_ABSOLUTE | (mo.SIMPLIFY_PRUNE if crumbs else 0), None)
-    return out[:n].reshape(-1, 3)
+    return k[out[:n]].reshape(-1, 3)
 
 
 FAIR = .012                                                    # of its own length a thing may be off: a jug of 25 cm by 3 mm. So whatever is round keeps twelve sides, and what lies in a bowl still reaches its rim
@@ -65,15 +80,15 @@ def thickness(v, t, of=None):
     return np.where(d > .001, d, 9.)[of]
 
 
-def fairly(v, u, c, t, off, fair=FAIR, least=.0007, most=9.):
+def fairly(v, u, c, t, off, fair=FAIR, least=.0007, most=9., thick=True):
     """like thinner, but no thing may be off by more than its share of its own length and of its own thickness, however much `off` allows. For everything somebody can come close to:
     with one number for all, a wall that may be 4 cm off turns the jug before it into a box. Light and photo may be as wrong as `off` lets them, on small things too.
-    most: nothing may be off by more, whatever it is"""
+    most: nothing may be off by more, whatever it is. thick=False: its thickness does not count. For what is beaten from sheet: a pot's wall is 3 mm, the pot is not"""
     t = np.asarray(t).reshape(-1, 3)
     if not len(t):
         return t
     of, k = pieces(v, t), fair / FAIR
-    d = thickness(v, t, of)
+    d = thickness(v, t, of) if thick else np.full(len(t), 9.)
     may = np.minimum(lengths(v, t, of) * fair, np.where(d < 9, np.minimum(d * THICK * k, MOST * k), 9.))
     may = np.clip(may, least, min(off, most))
     step = np.minimum(np.ceil(np.log(may / least) / np.log(1.35) - 1e-6), 99)

@@ -3,6 +3,7 @@ python make.py [NAME ...] [--quick]      --quick: little light, only for looking
 What a corner carries: COLOR = light of lamps, of the day, how much of the second tile, how much of the third. UV2 = the three tiles (first + 64 *
 second + 4096 * third) and the light of embers. Light is kept as the square root of a quarter of itself, so that dark places have enough steps."""
 import json
+import multiprocessing
 import os
 import sys
 import time
@@ -38,7 +39,16 @@ def corners(p, u, b, t, s, l):
     c = np.concatenate([squeeze(l[..., :2]), b], 2).reshape(-1, 4)
     e = squeeze(l[..., 2]).reshape(-1)
     P, U = p.reshape(-1, 3), u.reshape(-1, 2) / METRES
-    k = np.concatenate([np.round(P * 2000), np.round(U * 512), np.repeat(tiles, 3)[:, None], np.round(c * 40), np.round(e[:, None] * 40)], 1).astype(np.int64)
+    k = np.concatenate([np.round(P * 2000), np.round(U * 512), np.repeat(tiles, 3)[:, None]], 1).astype(np.int64)
+    _, at = np.unique(k, axis=0, return_inverse=True)           # where faces meet at nearly the same slant they are nearly as light: that is one corner, not two. Else the bake could not join them again
+    at, a = at.reshape(-1), np.concatenate([c, e[:, None]], 1)
+    m = np.bincount(at)
+    lo, hi, mean = np.full((len(m), 5), 9.), np.full((len(m), 5), -9.), np.zeros((len(m), 5))
+    np.minimum.at(lo, at, a), np.maximum.at(hi, at, a), np.add.at(mean, at, a)
+    near = (hi - lo).max(1) < .16
+    a = np.where(near[at][:, None], (mean / m[:, None])[at], a)
+    c, e = a[:, :4], a[:, 4]
+    k = np.concatenate([k, np.round(a * 40)], 1).astype(np.int64)
     _, first, one = np.unique(k, axis=0, return_index=True, return_inverse=True)
     return P[first], U[first], c[first], np.stack([np.repeat(tiles, 3)[first].astype(float), e[first]], 1), one.reshape(n, 3)
 
@@ -46,7 +56,7 @@ def corners(p, u, b, t, s, l):
 def thin(v, u, c, w, t, off, small=None, food=None, fair=FAIR[1]):
     """small: which triangles belong to something so fine that it would fall flat; there only what lies in one line is joined. food: which belong to food, that keeps its shape better than the rest"""
     a = np.concatenate([c, w[:, 1:]], 1)
-    keep = t[:0] if small is None or not small.any() else np.asarray(thinner(v, u * .1, a * .1, t[small], .0015, crumbs=False)).reshape(-1, 3)
+    keep = t[:0] if small is None or not small.any() else np.asarray(thinner(v, u * .1, a * .1, t[small], .0015 * max(1., off / .013), crumbs=False)).reshape(-1, 3)
     if food is not None and food.any():
         keep = np.concatenate([keep, fairly(v, u * .5, a * [.40, .28, .30, .30, .40], t[food & ~small], min(off, .009), min(fair, .008), most=.002)])
         small = small | food
@@ -164,9 +174,12 @@ def make(name, quick, glb):
     b = rooms.ALL[name]()
     p, u, t, bl, s = b.all()
     raw = len(p)
-    p, u, bl, t, s = fine(p, u, bl, t, s, (.60 if quick else .34) if name != 'gear' else .42)
     swung = b.swung.all() if getattr(b, 'swung', None) else None      # it moves, so it is a piece of its own; but it throws its shade into the room
-    l = light.shine(p, u, t, bl, s, b.lamps, b.doors, 24 if quick else 128, 1 if quick else 3, more=swung and swung[0])
+    whole, k = p, seen(p, b)                                    # only what somebody can see gets light and corners. The rest throws its shade. Asked of whole triangles: a board seen in shreds could not be put together again
+    can, hidden = k.sum(), p[~k]
+    p, u, bl, t, s = fine(p[k], u[k], bl[k], t[k], s[k], (.60 if quick else .34) if name != 'gear' else .42)
+    full = len(p)
+    l = light.shine(p, u, t, bl, s, b.lamps, b.doors, 24 if quick else 128, 1 if quick else 3, more=np.concatenate([hidden, swung[0]]) if swung else hidden)
     if hasattr(b, 'dim'):                                      # a room may darken what its paint makes too loud
         l *= np.stack([b.dim(p[:, k], t[:, 0]) for k in range(3)], 1)[..., None] ** 2
     k = t[:, 0] == GLOW
@@ -180,12 +193,9 @@ def make(name, quick, glb):
         k = (t[:, 0] == COAL) & (np.linalg.norm(p.mean(1) - e, axis=1) < getattr(b, 'bed', .36))
         r = np.random.default_rng(5)
         l[k, :, 2] += .25 + 1.1 * np.clip(1 - np.hypot(p[k][..., 0] - e[0], p[k][..., 2] - e[2]) / (getattr(b, 'bed', .36) * .84), 0, 1) * r.uniform(.4, 1.3, (k.sum(), 1))
-    full = len(p)
-    k = seen(p, b)
-    v, uv, c, w, tri = corners(p[k], u[k], bl[k], t[k], s[k], l[k])
-    can = k.sum()
-    small = np.isin(t[k][:, 0], (WOOL, ROPE)) | np.isin(s[k], list(set(getattr(b, 'fine', ())) | set(getattr(Bag, 'fine', ()))))
-    food = np.isin(t[k][:, 0], FOOD)
+    v, uv, c, w, tri = corners(p, u, bl, t, s, l)
+    small = np.isin(t[:, 0], (WOOL, ROPE)) | np.isin(s, list(set(getattr(b, 'fine', ())) | set(getattr(Bag, 'fine', ()))))
+    food = np.isin(t[:, 0], FOOD)
     all_, off = (v, uv, c, w, tri), by_reach(v, tri, b.grain) if getattr(b, 'grain', None) else np.full(len(tri), getattr(b, 'off', .009))
     for fair in FAIR:
         bits, at = [], 0
@@ -203,21 +213,21 @@ def make(name, quick, glb):
     print('%-8s nothing is off by more than %.1f %% of its length' % (name, fair * 100))
     v, uv, c, w, tri, n = gloss.bends(v, uv, c, w, tri)          # metal knows how it is bent, so it shines like something round
     if hasattr(b, 'hang'):                                     # what hangs on strings, and leaves on their way down: in the same piece, but every corner knows which string it hangs on
-        v, uv, c, w, tri = hanging(b, p, (v, uv, c, w, tri))
+        v, uv, c, w, tri = hanging(b, whole, (v, uv, c, w, tri))
         n = np.concatenate([n, np.zeros_like(v[len(n):]) + [0, 1, 0]])
     add(glb, name, v, uv, c, w, tri, n=n)
     near = [(v, uv, c, w, tri)]
     if swung:
         P, U, T, B, S = swung
-        L = light.shine(P, U, T, B, S, b.lamps, b.doors, 24 if quick else 96, 1 if quick else 2, more=p)
+        L = light.shine(P, U, T, B, S, b.lamps, b.doors, 24 if quick else 96, 1 if quick else 2, more=whole)
         q = seen(P, b)
         V, UV, C, W, TR = thin(*corners(P[q], U[q], B[q], T[q], S[q], L[q]), .006, np.ones(int(q.sum()), bool))
         glb.add('Swung', V, np.zeros_like(V) + [0, 1, 0], UV, TR, glb.material('room'), colours=C, uv2=W)
         print('         %6d left of what swings' % len(TR))
-    loose(b, glb, p, b.lamps, b.doors, 24 if quick else 64)
+    loose(b, glb, whole, b.lamps, b.doors, 24 if quick else 64)
     if b.water is not None:                                    # it moves, so it is a piece of its own
         P, U, T, B, S = b.water.all()
-        L = light.shine(P, U, T, B, S, b.lamps, b.doors, 24, 1, more=p)
+        L = light.shine(P, U, T, B, S, b.lamps, b.doors, 24, 1, more=whole)
         V, UV, C, W, TR = corners(P, U, B, T, S, L)
         glb.add('Water', V, np.zeros_like(V) + [0, 1, 0], UV, TR, glb.material('water'), colours=C, uv2=W)
     pieces = {'Plank': (parts.plank_part(), 'plank')}              # what turns or goes away once bought, but stands in the same light as all round it
@@ -227,7 +237,7 @@ def make(name, quick, glb):
         m = rooms.place(b.marks[where][0], np.radians(b.marks[where][1]))
         P, U, T, B, S = piece.all()
         P, U, B, T, S = fine(P, U, B, T, S, .16)
-        L = light.shine(P @ m[:3, :3].T + m[:3, 3], U, T, B, S, b.lamps, b.doors, 64, 2, more=p)
+        L = light.shine(P @ m[:3, :3].T + m[:3, 3], U, T, B, S, b.lamps, b.doors, 64, 2, more=whole)
         V, UV, C, W, TR, N = gloss.bends(*thin(*corners(P, U, B, T, S, L), .002))
         glb.add(called, V, N, UV, TR, glb.material('room'), colours=C, uv2=W)
         if called.startswith(('Swing', 'Bellows', 'Pedal')):
@@ -241,7 +251,7 @@ def make(name, quick, glb):
         TR, V, UV, C, W = used(TR, V, UV, C, W)
         glb.add('Far', V, np.zeros_like(V) + [0, 1, 0], UV, TR, glb.material('room'), colours=C, uv2=W)
         print('%-8s %6d of them from the street' % (name, len(TR)))
-    print('%-8s %6d made, %6d for the light, %6d ever seen, %6d left, %6d corners, %.0f s' % (name, raw, full, can, len(tri), len(v), time.time() - t0), flush=True)
+    print('%-8s %6d made, %6d ever seen, %6d for the light, %6d left, %6d corners, %.0f s' % (name, raw, can, full, len(tri), len(v), time.time() - t0), flush=True)
     return dict(marks={k: [[round(float(x), 4) for x in a], round(d, 2)] for k, (a, d) in b.marks.items()}, solid=within_reach(b), hooks=getattr(b, 'hooks', []), show=b.show, tops=b.tops,
                 lamps=[dict(at=[float(x) for x in q.at], power=float(q.power), kind=q.kind) for q in b.lamps],
                 inside=[2 * b.w, 2 * b.d], high=b.h['high'], ridge=b.h['ridge'], **getattr(b, 'extra', {}), **(dict(hang=[[round(float(x), 3) for x in q[:4]] + [k] for q, k in zip(b.hang.from_, b.hang.called)]) if hasattr(b, 'hang') else {}))
@@ -308,13 +318,22 @@ def seen(p, b, seed=2):
             eyes.append(np.array([r.uniform(q[0] - .8, q[1] + .8), r.uniform(1.2, 1.9), b.d + r.uniform(.3, 1.6)]))
     r.shuffle(eyes)
     see = np.linalg.norm(p - np.roll(p, 1, 1), axis=2).max(1) > .24       # big ones stay: a spot here and there says too little about them
-    for e in eyes:
-        i = np.nonzero(~see & (np.sum((e - m) * f, 1) > 0))[0]
-        if not len(i):
-            continue
-        o = dots[i].reshape(-1, 3)
-        q = np.asarray(sc.run(o.astype(np.float32), (e - o).astype(np.float32), dists=np.full(len(o), .999, np.float32), query='OCCLUDED'))
-        see[i] = (q < 0).reshape(len(i), -1).any(1)
+    global _look
+    n = len(p)
+
+    def _look(part):
+        got = see[part]
+        for e in eyes:
+            i = part[np.nonzero(~got & (np.sum((e - m[part]) * f[part], 1) > 0))[0]]
+            if len(i):
+                o = dots[i].reshape(-1, 3)
+                q = np.asarray(sc.run(o.astype(np.float32), (e - o).astype(np.float32), dists=np.full(len(o), .999, np.float32), query='OCCLUDED'))
+                got[np.searchsorted(part, i)] = (q < 0).reshape(len(i), -1).any(1)
+        return got
+    with multiprocessing.get_context('fork').Pool() as pool:   # as many at once as the machine has cores, each looks for its own share of the triangles
+        cut = np.array_split(np.arange(n), 64)
+        for part, got in zip(cut, pool.imap(_look, cut)):
+            see[part] = got
     return see
 
 
