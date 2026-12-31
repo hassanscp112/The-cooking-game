@@ -50,6 +50,8 @@ GOODS = ('more0', 'more1', 'lentils', 'peas', 'peppercorn', 'turmeric', 'pot', '
 NAMES += list(GOODS)
 WAX = ('honey', 'comb', 'wax')
 NAMES += list(WAX)                             # what bees make, drawn by wax_tiles.py
+CLOTH = ('red', 'ochre', 'sage', 'brown')
+NAMES += list(CLOTH)                           # wool dyed with roots, onion skins, nettles and walnuts, by cloth_tiles.py
 
 
 def seamless(c):
@@ -93,7 +95,7 @@ if __name__ == '__main__':
     src, out = sys.argv[1:3]
     import foods
     pages = foods.tiles()[0]
-    assert len(pages) == len(NAMES) - len(TILES) - len(GOODS) - len(WAX), len(pages)
+    assert len(pages) == len(NAMES) - len(TILES) - len(GOODS) - len(WAX) - len(CLOTH), len(pages)
     pile = np.concatenate([tile(src, l) for l in TILES.values()] + pages, 0)
     import goods
     import wax_tiles

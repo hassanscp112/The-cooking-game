@@ -18,7 +18,7 @@ GREY, OILED, FRESH = 'grey', 'warm', 'end'                    # weathered wood, 
 # ------------------------------------------------------------ what they are made with
 def keep(b, q):
     """the round parts of q stay round when the room is thinned (make.py, `fine`)"""
-    b.fine = set(getattr(b, 'fine', ())) | (set(np.unique(np.concatenate(q.s)).tolist()) - {0})
+    b.round(set(np.unique(np.concatenate(q.s)).tolist()) - {0})
 
 
 def along(foot, top, face=(0, 0, 1)):

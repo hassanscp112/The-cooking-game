@@ -320,7 +320,7 @@ def knife(b, at, long, wide=.030, hook=True):
     """hangs flat on a wall that looks to +z, blade down"""
     x, y, z = at
     g = b.group()
-    b.fine = getattr(b, 'fine', []) + [g]
+    b.round([g])
     q = np.array([(-wide / 2, 0), (wide / 2, 0), (wide / 2, -long * .62), (-wide * .12, -long), (-wide / 2, -long * .9)])
     P = np.stack([q[:, 0] + x, q[:, 1] + y, np.full(5, z + .012)], 1)
     b.tris(np.array([[P[0], P[k + 1], P[k]] for k in range(1, 4)]), np.array([[q[0], q[k + 1], q[k]] for k in range(1, 4)]), 'iron', g)
@@ -333,7 +333,7 @@ def saw(b, at, long=.52):
     x, y, z = at
     b.tube([(x - long / 2, y - .15, z), (x - long / 2, y - .03, z), (x - long * .42, y, z), (x + long * .42, y, z), (x + long / 2, y - .03, z), (x + long / 2, y - .17, z)], .009, 5, 'iron')
     g = b.group()
-    b.fine = getattr(b, 'fine', []) + [g]
+    b.round([g])
     b.quads([[(x - long / 2, y - .175, z + .012), (x + long / 2, y - .175, z + .012), (x + long / 2, y - .115, z + .012), (x - long / 2, y - .115, z + .012)]], [[(0, 0), (long, 0), (long, .04), (0, .04)]], 'iron', g)
     b.tube([(x + long / 2, y - .02, z + .004), (x + long / 2 + .055, y - .045, z + .004), (x + long / 2 + .065, y - .10, z + .004), (x + long / 2 + .01, y - .155, z + .004)], .016, 6, 'wood')
 
@@ -366,7 +366,7 @@ def behind(b, r):
     s.fine = []
     cleaver(s, (-.07, 0, 0), .20), cleaver(s, (-.07, -.02, .36), .25)
     b.take(s, place((-.86, 1.24, z + .005), -math.pi / 2))
-    b.fine = getattr(b, 'fine', []) + s.fine
+    b.round(s.fine)
     for x in (-.18, -.02):                                         # a ladle and a skimmer
         b.tube([(x, 1.46, z + .07), (x, 1.12, z + .06)], .007, 5, 'iron')
         b.lathe([(.001, -.02), (.035, -.012), (.046, .012), (.040, .012), (.001, -.008)], 9, (x, 1.10, z + .075), 'iron', axis=unit((0, .35, 1)))
@@ -410,7 +410,7 @@ def behind(b, r):
     P = np.array([[(ax + t * np.interp(k, [0, .22, .34, 1], [.075, .085, .155, .165]), y - .12 - .80 * k, z + .050 + .018 * math.sin(t * 5 + k * 3) * (.3 + k)) for t in X] for k in v])
     U = np.stack(np.meshgrid(X * .16, v * .8), -1)
     g = b.group()
-    b.fine = getattr(b, 'fine', []) + [g]
+    b.round([g])
     b.grid(P[::-1], U[::-1], 'leather', g)
     # it is not all one brown: what the work left on it
     b.soil(lambda p, f, t: (.62 * step(.15, .45, SOFT(p + 3.1, .16)) * (t == NAMES.index('leather')) * (np.abs(p[:, 0] - ax) < .2) * (p[:, 1] < y - .3), None), 'rust')
@@ -786,7 +786,7 @@ def cleaver(b, at, s):
     inner = e - np.array([.055, 0]) * s
     put = lambda k, x: np.stack([np.zeros(len(k)) + x, k[:, 1], k[:, 0]], 1) + at
     g = b.group()
-    b.fine = getattr(b, 'fine', []) + [g]
+    b.round([g])
     face = np.array([q[0], *inner, q[6], q[7]])
     m = face.mean(0)
     tri = lambda a, c, x: np.array([[*put(np.array([a]), x), *put(np.array([m]), x), *put(np.array([c]), x)]])

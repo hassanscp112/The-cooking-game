@@ -169,7 +169,7 @@ def make(name, quick, glb):
     k = seen(p, b)
     v, uv, c, w, tri = corners(p[k], u[k], bl[k], t[k], s[k], l[k])
     can = k.sum()
-    small = np.isin(t[k][:, 0], (WOOL, ROPE)) | np.isin(s[k], list(getattr(b, 'fine', ())))
+    small = np.isin(t[k][:, 0], (WOOL, ROPE)) | np.isin(s[k], list(set(getattr(b, 'fine', ())) | set(getattr(Bag, 'fine', ()))))
     food = np.isin(t[k][:, 0], FOOD)
     all_, off = (v, uv, c, w, tri), by_reach(v, tri, b.grain) if getattr(b, 'grain', None) else np.full(len(tri), getattr(b, 'off', .009))
     for fair in FAIR:

@@ -367,14 +367,20 @@ class Bag:
     def bowl(self, at, r, h, tile='wood', n=12, foot=.45, t=.012, turn=0., squash=(1., 1.), wob=.012):
         self.lathe([(foot * r, 0), (.78 * r, h * .35), (.96 * r, h * .8), (r, h), (r - t, h), (.74 * r - t, h * .42), (.35 * r, t), (.001, t)], n, at, tile, wob, turn, squash)
 
+    def round(self, groups):
+        """these groups keep their curves and thin edges when the room is thinned (make.py, `small`). One list for good: others may hold it"""
+        if not isinstance(getattr(self, 'fine', None), list):
+            self.fine = list(getattr(self, 'fine', None) or ())
+        have = set(self.fine)
+        self.fine.extend(g for g in dict.fromkeys(groups) if g not in have)
+
     # ------------------------------------------------------------ putting together
     def take(self, o, m=None):
         """everything of another bag, moved by the 4 x 4 matrix m"""
         for p, u, t, b, s in zip(o.p, o.u, o.t, o.b, o.s):
             self.p.append(p if m is None else p @ m[:3, :3].T + m[:3, 3])
             self.u.append(u), self.t.append(t), self.b.append(b), self.s.append(s)
-        if getattr(o, 'fine', None):
-            self.fine = set(getattr(self, 'fine', ())) | set(o.fine)
+        self.round(getattr(o, 'fine', ()))
         if o.loose is not None:
             self.fluff().take(o.loose, m)
         for k, (at, turn) in o.marks.items():

@@ -37,7 +37,6 @@ def _set(f):
     def put(b, at=(0, 0, 0), size=1., seed=1, turn=0., tilt=0., roll=0., **k):
         o = f(seed, **k)
         b.take(o, place(at, turn, tilt, roll, size))
-        b.fine = getattr(b, 'fine', []) + getattr(o, 'fine', [])    # what must keep all its corners
     put.alone = f
     return put
 
