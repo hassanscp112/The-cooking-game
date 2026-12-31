@@ -1,6 +1,6 @@
 // A hen, bent by numbers. INSTANCE_CUSTOM.x: how its legs stand (-1 to 1: one before the other; 2 to 3: it scratches with one; 9: it sits on them),
 // y how far down its head is, z which way it looks, w how far its wings are open. COLOR of each hen: its feathers; a: 0 plain, 1 barred, 2 laced, and after the point how pale its mop is.
-// The shape comes from tools/art/village/hay_life.py, UV2.x: part * 100 + light * 100, y: how much of the movement a corner shares * 100. UV in metres.
+// The shape comes from tools/art/village/hay_hen.py, UV2.x: part * 100 + light * 100, y: how much of the movement a corner shares * 100. UV in metres.
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_back;
 
@@ -19,39 +19,40 @@ vec3 turn_x(vec3 v, vec3 m, float a) {                       // forward and down
 	return m + vec3(v.x, v.y * cos(a) - v.z * sin(a), v.y * sin(a) + v.z * cos(a));
 }
 
-void vertex() {
-	vec4 how = INSTANCE_CUSTOM;
-	part = floor(UV2.x / 100.0 + 0.001);
-	light = fract(UV2.x / 100.0 + 0.001) / 0.99;
-	float share = UV2.y / 100.0;
-	coat = COLOR;
-	vec3 v = VERTEX;
+vec3 bend(vec3 v, vec4 how, float share) {
 	float side = part == 2.0 || part == 4.0 ? -1.0 : 1.0;
-	bool leg = part == 2.0 || part == 3.0;
 	float sits = step(5.0, how.x);
-	if (leg) {
+	if (part == 2.0 || part == 3.0) {
 		float a = sits > 0.5 ? 0.0 : how.x > 1.5 ? (side > 0.0 ? 0.0 : (how.x - 2.5) * 1.7) : how.x * side * 0.62;
 		v = turn_x(v, vec3(side * 0.05, 0.17, -0.01), -a);
 		v.y = mix(v.y, 0.118 + v.y * 0.25, sits);
-	} else {
-		if (part == 1.0 || part == 6.0) {
-			float a = how.z * share;
-			v.z += (0.018 - 0.036 * how.x * how.x) * share * step(0.02, abs(how.x)) * step(how.x, 1.5);      // it holds its head still and then pushes it on
-			vec3 p = v - vec3(0.0, 0.0, 0.12);
-			v = vec3(p.x * cos(a) + p.z * sin(a), p.y, p.z * cos(a) - p.x * sin(a)) + vec3(0.0, 0.0, 0.12);
-			v = turn_x(v, vec3(0.0, 0.26, 0.10), how.y * 1.95 * share);
-			v = turn_x(v, vec3(0.0, 0.30, 0.10), -sits * 0.25 * share);
-			v.y -= sits * 0.03 * share;
-		}
-		if (part == 4.0 || part == 5.0) {
-			float a = how.w * 1.75;
-			vec2 p = v.xy - vec2(side * 0.09, 0.285);
-			p *= 1.0 + 0.9 * how.w;
-			p = vec2(p.x * cos(a) - p.y * sin(a) * side, p.y * cos(a) + p.x * sin(a) * side);
-			v.xy = p + vec2(side * 0.09, 0.285);
-		}
-		v = turn_x(v, vec3(0.0, 0.17, 0.0), max(how.y, 0.0) * 0.50);
+		return v;
 	}
+	if (part == 1.0 || part == 6.0) {
+		float a = how.z * share;
+		v.z += (0.018 - 0.036 * how.x * how.x) * share * step(0.02, abs(how.x)) * step(how.x, 1.5);      // it holds its head still and then pushes it on
+		vec3 p = v - vec3(0.0, 0.0, 0.12);
+		v = vec3(p.x * cos(a) + p.z * sin(a), p.y, p.z * cos(a) - p.x * sin(a)) + vec3(0.0, 0.0, 0.12);
+		v = turn_x(v, vec3(0.0, 0.26, 0.10), how.y * 1.95 * share);
+		v = turn_x(v, vec3(0.0, 0.30, 0.10), -sits * 0.25 * share);
+		v.y -= sits * 0.03 * share;
+	}
+	if (part == 4.0 || part == 5.0) {
+		float a = how.w * 1.75;
+		vec2 p = v.xy - vec2(side * 0.09, 0.285);
+		p *= 1.0 + 0.9 * how.w;
+		p = vec2(p.x * cos(a) - p.y * sin(a) * side, p.y * cos(a) + p.x * sin(a) * side);
+		v.xy = p + vec2(side * 0.09, 0.285);
+	}
+	return turn_x(v, vec3(0.0, 0.17, 0.0), max(how.y, 0.0) * 0.50);
+}
+
+void vertex() {
+	part = floor(UV2.x / 100.0 + 0.001);
+	light = fract(UV2.x / 100.0 + 0.001) / 0.99;
+	coat = COLOR;
+	vec3 v = bend(VERTEX, INSTANCE_CUSTOM, UV2.y / 100.0);
+	NORMAL = normalize(bend(VERTEX + NORMAL * 0.004, INSTANCE_CUSTOM, UV2.y / 100.0) - v);
 	VERTEX = v;
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -62,7 +63,8 @@ float hash(vec2 p) {
 
 void fragment() {
 	vec3 flat_n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
-	NORMAL = dot(flat_n, NORMAL) < 0.0 ? -flat_n : flat_n;
+	flat_n = dot(flat_n, NORMAL) < 0.0 ? -flat_n : flat_n;
+	NORMAL = normalize(mix(flat_n, normalize(NORMAL), 0.8));
 	vec3 face = mat3(INV_VIEW_MATRIX) * NORMAL;
 	vec2 dot_ = floor(UV * 190.0);                               // as coarse as every photo here
 	float grain = dot(texture(tiles, vec3(UV * 1.7, 20.0)).rgb, vec3(0.3, 0.59, 0.11)) / 0.46;      // the curly fleece: no two feathers alike
@@ -86,7 +88,8 @@ void fragment() {
 	} else if (part == 7.0) {
 		col = mix(col, coat.rgb * 0.32, 0.65);
 	} else if (part == 1.0) {                                   // the collar too
-		col = coat.rgb * (0.78 + 0.36 * hash(vec2(floor(UV.x * 110.0), 1.0))) * 1.05;
+		float lock = floor(UV.x * 120.0), down = fract(UV.y * 17.0 + hash(vec2(lock, 5.0)));      // narrow feathers, each begins somewhere else and is dark at its tip
+		col = coat.rgb * (0.66 + 0.44 * hash(vec2(lock, floor(UV.y * 17.0 + hash(vec2(lock, 5.0)))))) * (1.12 - 0.42 * smoothstep(0.55, 1.0, down));
 	}
 	col *= mix(1.0, grain, 0.75);
 	if ((part == 2.0 || part == 3.0) && UV.y > 0.085) {

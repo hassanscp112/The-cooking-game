@@ -73,11 +73,14 @@ def piece(called, of, leaf=False, light=True):
     store(g, called, mat, V, U, C, W)
 
 
-solid = {k: s for k, s in p.of.items() if k[0] not in '@~'}
+solid = {k: s for k, s in p.of.items() if k[0] not in '@~%'}
 over = sky.Sky(np.concatenate([move(np.concatenate(s.v)) for s in solid.values() if s.v]))
 piece('House', solid)
 piece('Tufts', {k[1:]: s for k, s in p.of.items() if k[0] == '~'})
 piece('Plants', {k[1:]: s for k, s in p.of.items() if k[0] == '@'}, True)
+if '%glass' in p.of:                                             # window glass, see craft.glass
+    q = p.of['%glass']
+    store(g, 'Glass', mat, move(np.concatenate(q.v)), np.concatenate(q.u), np.concatenate(q.c), np.zeros((sum(map(len, q.v)), 2)))
 if p.flap:
     m = m @ mat4(*p.flap['at'], 0.) @ np.array([[1, 0, 0, 0], [0, np.cos(1.78), np.sin(1.78), 0], [0, -np.sin(1.78), np.cos(1.78), 0], [0, 0, 0, 1.]])
     piece('Flap', p.flap['pile'].of)
