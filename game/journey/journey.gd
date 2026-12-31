@@ -56,6 +56,7 @@ func sets_out(w: Dictionary) -> void:
 	_dress()
 	_lay(true)
 	pantry().set_out(_stands)
+	_plain_water()
 	_kept = true
 	unpack(w)
 	_kept = false
@@ -65,6 +66,16 @@ func sets_out(w: Dictionary) -> void:
 	if ladle:
 		ladle.global_transform = ladle.home
 		ladle.reset_physics_interpolation()
+
+
+## Nobody has cooked yet, and the pot stands beside a fire that has to be built first: there is cold water in it and no soup
+func _plain_water() -> void:
+	var liquids := kitchen.get_node_or_null("Liquids") as Liquids
+	for pot: Item in kitchen.of("cauldron"):
+		if liquids and liquids.brews.has(pot.id):
+			liquids.brews[pot.id] = Brew.new({water = 9000.0}, 14.0)
+			if liquids.flows.has(pot.id):
+				liquids.flows[pot.id].begin(liquids.brews[pot.id].colour())
 
 
 func over() -> void:

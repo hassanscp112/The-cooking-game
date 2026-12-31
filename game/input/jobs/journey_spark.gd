@@ -3,12 +3,12 @@ extends EasyJob
 ## and again; three times are enough. A second ring closes with every stroke: whoever lets go just then gets one big spark, and it burns at once. Too early or
 ## too late is no mistake, it is an ordinary stroke. Then the hands put the flints back. See journey/campfire.gd
 
-const TAKES := 0.38              # seconds until both flints are in the hands
-const UP := 0.76                 # and until they are over the leaves
+const TAKES := 0.52              # seconds until both flints are in the hands
+const UP := 0.94                 # and until they are over the leaves
 const BEAT := 0.78               # from one stroke to the next
 const JUST := 0.15               # so many seconds before and after it is the right moment
 const APART := 0.16              # metres between them when they are farthest apart
-const STAND := 1.16
+const STAND := 1.28
 
 var _j: Journey
 var _s := 0.0
@@ -117,14 +117,14 @@ func end(moved: float, seconds: float) -> void:
 
 ## where they meet: over the leaves, a little towards you
 func _over() -> Vector3:
-	return _mid() + _me() * 0.12 + Vector3.UP * 0.30
+	return _mid() + _me() * 0.36 + Vector3.UP * 0.25
 
 
 ## how the hand with its flint is, `far` from where they meet. The hands come from the sides, a little from above
 func _strikes(h: Hand, far: float) -> Transform3D:
 	var me := _me()
 	var right := Vector3.UP.cross(me).normalized()
-	var z := (me * 0.84 + right * h.side * 0.46 + Vector3.UP * 0.36).normalized()      # towards the elbow
+	var z := (me * 0.88 + right * h.side * 0.44 + Vector3.UP * 0.10).normalized()      # towards the elbow
 	var y := Vector3.UP + right * h.side * 0.55
 	y = (y - z * y.dot(z)).normalized()
 	var b := Basis(y.cross(z), y, z)
@@ -196,4 +196,4 @@ func pace() -> float:
 
 ## you lean over the leaves all the time, also while you look at the flints
 func work_at() -> Vector3:
-	return _mid() + Vector3.UP * 0.16
+	return _mid() + _me() * 0.20 + Vector3.UP * 0.16

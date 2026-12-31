@@ -5,7 +5,7 @@ extends "res://journey/tests/roof.gd"
 
 func tests() -> Array[Callable]:
 	super()
-	return [_fire_film if OS.get_environment("FILM") == "fire" else _roof_film]
+	return [{fire = _fire_film, spark = _spark_film}.get(OS.get_environment("FILM"), _roof_film)]
 
 
 ## walks there and looks at something on the way
@@ -125,13 +125,26 @@ func _fire_film() -> void:
 	print("END ", Engine.get_process_frames())
 
 
+## only the spark, for whoever changes how it is struck
+func _spark_film() -> void:
+	await _start()
+	j.unpack({fire = {stones = 2, kindled = true}})
+	var fire := j.fire.global_position
+	c.place = Vector2(-0.8, -3.6)
+	await wait(0.6)
+	await walk(Vector2(-0.6, -4.1), fire + Vector3.UP * 0.1)
+	await keep(func() -> bool: return j.fire.glow >= 1.0, 6.0)
+	await go(Vector2(0.2, -3.7), fire + Vector3.UP * 0.35, 1.6)
+	await wait(12.0)
+
+
 ## tripod and pot stand over the fire already
 func _pot_up() -> void:
 	var tr := k.get_node("Travel") as Travel
-	for deed: Array in [["lay", tr.poles.id, "stand", 0.0], ["open", 1.0], ["lay", tr.pot.id, "chain", 0.0]]:
+	for deed: Array in [["lay", tr.poles.id, "stand", 0.0, Vector2.INF], ["open", 1.0], ["lay", tr.pot.id, "chain", 0.0, Vector2.INF]]:
 		if not j.fire.up:
 			tr.act(deed[0], deed.slice(1))
-			await wait(0.3)
+			await wait(0.6)
 
 
 ## to a piece of the roof, and one click takes it with both hands

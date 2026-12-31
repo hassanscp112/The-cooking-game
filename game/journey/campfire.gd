@@ -18,11 +18,12 @@ const SUNK := 0.028
 const STONES := 11
 const GAPS := [1.09, 0.92, 1.12, 0.95, 1.03, 0.88, 1.10, 0.97, 1.06, 0.90, 0.98]      # no two of them are equally wide
 const LOADS := [[0.88, 1.92, 200], [-1.98, 0.42, 80], [-0.42, -2.05, 5], [0.66, -2.12, -32]]      # where they lie at first, from the middle of the fire: x, z, turned by degrees. Three stacks of stones, then the wood
-const FLINTS := [[0.24, 0.94, 40], [0.36, 0.92, 170]]      # and the two flints, right beside the ring
-const LIES := Vector3(1.55, 0.09, -0.75)     # the bundle of poles beside the ring, seen from the fire
-const STANDS := Vector3(-1.35, 0.0, -0.70)   # and the pot
+const FLINTS := [[0.19, 0.81, 40], [0.32, 0.77, 170]]      # and the two flints, right beside the ring
+const LIES := Vector3(1.55, 0.09, -0.75)       # the bundle of poles beside the ring, seen from the fire
+const STANDS := Vector3(1.55, 0.0, 1.75)       # and the pot, where you come by with the poles
 const HITS := 0.34                           # what one strike brings; one in the right moment is enough
 const CATCH := 1.5                           # seconds from the last spark to the first flames
+const ASHES := 11.0                          # and until ash and embers lie everywhere
 const GROWS := 4.0                           # and from there to a good fire
 
 var journey: Journey
@@ -240,6 +241,7 @@ func leave() -> void:
 	for n: Array in _hid:
 		if is_instance_valid(n[0]):
 			n[0].visible = true
+	_spreads(1.0)
 	_hearth().seats.clear()
 	_hearth().cold = false
 	_hearth().closed = false
@@ -497,8 +499,9 @@ static func ring_place(i: int) -> Transform3D:
 func strike(much: float, at: Vector3) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = Time.get_ticks_msec()
+	var there := (global_position + Vector3.UP * 0.10 - at) * 1.6      # most of them fall into the leaves
 	for i in int(12 + 26 * much) + (50 if much >= 0.999 else 0):
-		_sparks.append({p = at, v = Vector3(r.randf_range(-0.9, 0.9), r.randf_range(-0.2, 1.1), r.randf_range(-0.9, 0.9)) * (0.6 + 0.7 * much), t = r.randf_range(0.18, 0.5), s = r.randf_range(0.006, 0.012)})
+		_sparks.append({p = at, v = there * r.randf_range(0.2, 1.3) + Vector3(r.randf_range(-0.7, 0.7), r.randf_range(-0.1, 1.0), r.randf_range(-0.7, 0.7)) * (0.6 + 0.7 * much), t = r.randf_range(0.18, 0.5), s = r.randf_range(0.006, 0.012)})
 	Sfx.play("stone", at, 0.5 + 0.5 * much, 1.55 + 0.2 * r.randf())
 	if complete() and not burns and glow < 1.0:
 		glow = 1.0 if much >= 0.999 else minf(1.0, glow + HITS)
@@ -599,9 +602,11 @@ func _solid() -> void:
 
 
 func _show() -> void:
+	var embers := journey.kitchen.get_node("Fire") as Fire
+	_spreads(clampf(_age / ASHES, 0.0, 1.0) if burns else 0.0)
 	for n: Array in _hid:
 		if is_instance_valid(n[0]):
-			n[0].visible = _firm if n[1] == "stands" else burns or n[1] == "glows" and glow > 0.0
+			n[0].visible = _firm if n[1] == "stands" else burns and (n[0] != embers._lumps or _age > ASHES) or n[1] == "glows" and glow > 0.0
 	var mine := []
 	var cook: Cook = journey.kitchen.my_cook()
 	for hand in cook.hands if cook else []:
@@ -635,6 +640,16 @@ func _show() -> void:
 		elif kind == "leaf":
 			t.basis = t.basis * Basis.from_scale(Vector3(1.0, 1.0 - 0.85 * ash, 1.0))
 		m.transform = t
+
+
+var _spread := -1.0
+
+
+## the ash comes out of the fire by and by, and last it lies where embers are raked together
+func _spreads(to: float) -> void:
+	if to != _spread:
+		_spread = to
+		(journey.kitchen.get_node("Fire") as Fire)._bed.set_shader_parameter("spread", to)
 
 
 func _process(dt: float) -> void:

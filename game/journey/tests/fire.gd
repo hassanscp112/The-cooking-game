@@ -142,7 +142,7 @@ func _cold() -> void:
 	await wait(1.0)
 	check("nothing burns", not Journey.warm() and h.flame == 0.0 and Clearing.fire_power() == 0.0 and Clearing.fire_glow() == 0.0)
 	var t := k.get_node("Travel") as Travel
-	check("no wood, no tripod, the poles and the pot lie beside it", h.wood.is_empty() and not t.stands() and t.poles.where == "" and t.pot.where == "" and t.pot.global_position.distance_to(j.fire.global_position) < 2.0 and t.poles.global_position.distance_to(j.fire.global_position) < 2.6, [t.poles.global_position, t.pot.global_position])
+	check("no wood, no tripod, the poles and the pot lie beside it", h.wood.is_empty() and not t.stands() and t.poles.where == "" and t.pot.where == "" and t.pot.global_position.distance_to(j.fire.global_position) < 2.6 and t.poles.global_position.distance_to(j.fire.global_position) < 2.6, [t.poles.global_position, t.pot.global_position])
 	check("the ladle lies on the cart", absf(thing("ladle").global_position.y - 1.08) < 0.12, thing("ladle").global_position)
 	check("nobody lays wood without a ring", not h.takes(CampFire.timbers()[0]) and h.closed)
 	await wait(6.0)
