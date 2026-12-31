@@ -45,9 +45,12 @@ def _faces(b, q, u, tile, to, smooth=0):
     b.quads(q, u, tile, smooth)
 
 
+WHOLE = 2.                                                     # metres a photo tile is wide (tiles.py)
+
+
 def round_(b, prof, n, at, tile, wob=.004, turn=0., smooth=True, axis=None, shape=None):
-    """like Bag.lathe, but one skin from the first ring to the last: the picture runs round to the far side and back and on over every rim. So there is no seam to see, and
-    a baked room needs half as many corners for it"""
+    """like Bag.lathe, but one skin from the first ring to the last, and the picture lies on it a whole number of times: there is no seam to see, and a baked room needs half as many
+    corners. Never run it to the far side and back again: a photo that is the same left and right makes faces out of spots. Only what is thinner than a thumb does that"""
     n += n % 2
     prof = np.asarray(prof, float)
     an = np.linspace(0, TAU, n + 1) + turn
@@ -62,8 +65,10 @@ def round_(b, prof, n, at, tile, wob=.004, turn=0., smooth=True, axis=None, shap
         x = unit(np.cross(y, [0, 0, 1] if abs(y[2]) < .8 else [1, 0, 0]))
         P = P @ np.stack([x, y, np.cross(x, y)])
     L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(prof, axis=0), axis=1))])
-    a = np.minimum(an - turn, TAU - (an - turn)) * prof[:, 0].max() * .9
-    b.grid(P + np.asarray(at, float), np.stack(np.meshgrid(a, -L), -1) + b.r.random(2), tile, b.group() if smooth else 0)
+    w = prof[:, 0].max()
+    much = WHOLE / (w * TAU) if .03 < w < WHOLE / TAU else 1.
+    a = (an - turn) * w * much if much > 1 else np.minimum(an - turn, TAU - (an - turn)) * w * .9
+    b.grid(P + np.asarray(at, float), np.stack(np.meshgrid(a, -L * much), -1) + b.r.random(2), tile, b.group() if smooth else 0)
 
 
 _lathe = round_
@@ -171,7 +176,8 @@ def pierced(b, r, bands, m, tile, thick=.006, inner=None, turn=0., fine=16):
     t = np.arctan2(Y, X)
     g, h = b.group(), b.group()
     R0 = max(float(r(e)) for q in bands for e in q[:2])
-    round_u = lambda A: np.abs((A - turn) % TAU - math.pi) * R0
+    much = WHOLE / (R0 * TAU)                                   # the photo once round it, see round_
+    round_u = lambda A: (A - turn) / TAU * WHOLE
     for y0, y1, hole, shift in bands:
         if hole is None:
             n = 4 * m
@@ -181,14 +187,14 @@ def pierced(b, r, bands, m, tile, thick=.006, inner=None, turn=0., fine=16):
             for d, gr, s, ti in ((0., g, 1, tile), (thick, h, -1, inner)):
                 if hole is None:
                     Q = P(A, H, d)
-                    U = np.stack([round_u(A), -H], -1)
+                    U = np.stack([round_u(A), -H * much], -1)
                 else:
                     c = turn + (2 * j + 1 + 2 * shift) * half
                     hx, hy = hole(t)
                     A = np.stack([c + X * half, c + hx * half])
                     H = np.stack([(y0 + y1) / 2 + Y * (y1 - y0) / 2, (y0 + y1) / 2 + hy * (y1 - y0) / 2])
                     Q = P(A, H, d)
-                    U = np.stack([round_u(A), -H], -1)
+                    U = np.stack([round_u(A), -H * much], -1)
                 q = np.stack([Q[:-1, :-1], Q[:-1, 1:], Q[1:, 1:], Q[1:, :-1]], 2).reshape(-1, 4, 3)
                 u = np.stack([U[:-1, :-1], U[:-1, 1:], U[1:, 1:], U[1:, :-1]], 2).reshape(-1, 4, 2)
                 _faces(b, q, u, ti, q.mean(1) * [s, 0, s], gr)
@@ -413,14 +419,12 @@ def _brim(b, lit, q, metal, bare):
     b.ring([cs(a, w * .96, top - .002) for a in np.linspace(0, TAU, 21)[:-1]], .0034, 6, metal)
     if bare:
         return f, top, w, None
-    # the hat: broad, beaten, its edge rolled, a small dome with slits on it
+    # the hat: broad, beaten, its edge rolled, a small dome with a gap under it
     n = 26
     dent = lambda A, H: 1 + .006 * np.sin(5 * A + 1) * (H < top + .03)
     _lathe(b, [(w * .50, top + .020), (w * 1.90, top - .004), (w * 1.96, top - .006), (w * 1.99, top - .001), (w * 1.95, top + .004), (w * 1.35, top + .017), (w * .74, top + .034), (w * .56, top + .044), (w * .54, top + .062), (w * .58, top + .066), (w * .50, top + .080), (w * .28, top + .092), (.006, top + .096), (.006, top + .102), (.001, top + .103)], n, (0, 0, 0), metal, .003, 0, shape=dent)
     b.lathe([(w * .50, top + .020), (.001, top + .034)], n, (0, 0, 0), metal, 0, 0, inside=False) if 0 else _lathe(b, [(.001, top + .030), (w * .50, top + .020)], n, (0, 0, 0), metal)
-    for k in range(7):
-        a = TAU * k / 7
-        b.box(cs(a, w * .555, top + .053), (.0012, .0055, .0040), 'coal', a)
+    _lathe(b, [(w * .562, top + .0485), (w * .558, top + .0575)], n, (0, 0, 0), 'coal')            # the smoke leaves through one gap all round: single holes under a dome are eyes in a head
     e = v3(0, top + .13, 0)                                     # its handle: a wire from one side to the other
     d = cs(a0)
     b.tube(b.bend([d * w * .60 + UP * (top + .046), d * w * .86 + UP * (top + .062), d * w * .72 + UP * (top + .120), UP * (top + .150), -d * w * .72 + UP * (top + .120), -d * w * .86 + UP * (top + .062), -d * w * .60 + UP * (top + .046)], 4), .0030, 6, 'iron')
@@ -454,16 +458,14 @@ def _box(b, lit, q, metal, bare):
     top = y0 + h + .019
     if bare:
         return f, top, w, None
-    # a roof of tin with four folds, smoke holes under its cap, a bow of wood to carry it by
+    # a roof of tin with four folds, a gap for the smoke under its cap, a bow of wood to carry it by
     b.lathe([(w * 1.50, top - .001), (w * 1.76, top - .003), (w * 1.78, top + .001), (w * 1.20, top + .026), (w * .60, top + .052), (w * .52, top + .054)], 4, (0, 0, 0), metal, 0, math.pi / 4, smooth=False)
     b.lathe([(.001, top + .004), (w * 1.76, top - .003)], 4, (0, 0, 0), metal, 0, math.pi / 4, smooth=False)
     for k in range(4):
         a = math.pi / 4 + k * TAU / 4
         b.tube([cs(a, w * 1.78, top), cs(a, w * 1.20, top + .027), cs(a, w * .54, top + .055)], .0030, 6, metal)
     _lathe(b, [(w * .40, top + .050), (w * .40, top + .070), (w * .52, top + .070), (w * .53, top + .074), (w * .30, top + .086), (.001, top + .090)], 18, (0, 0, 0), metal)
-    for k in range(6):
-        a = TAU * k / 6 + .3
-        b.box(cs(a, w * .402, top + .061), (.0015, .0050, .0045), 'coal', a)
+    _lathe(b, [(w * .408, top + .0565), (w * .408, top + .0655)], 18, (0, 0, 0), 'coal')
     b.tube(b.bend([(-w * 1.16, y0 + h + .008, 0), (-w * 1.42, y0 + h + .020, 0), (-w * 1.30, top + .095, 0), (-w * .62, top + .150, 0), (0, top + .163, 0), (w * .62, top + .150, 0), (w * 1.30, top + .095, 0), (w * 1.42, y0 + h + .020, 0), (w * 1.16, y0 + h + .008, 0)], 3), .0052, 8, 'warm')
     for s in (-1, 1):
         b.lathe([(.001, -.004), (.009, -.004), (.009, .004), (.001, .006)], 10, (s * w * 1.20, y0 + h + .009, 0), 'iron', 0, axis=(s, 0, 0))

@@ -57,6 +57,7 @@ class Home(Round):
     def __init__(self):
         super().__init__(31)
         self.lamps, self.doors, self.big, self.burn, self.hooks = [], [], [], [], []
+        self.simple, self.instead = Bag(7), []                     # what a weak phone gets for the things made between these two numbers: closed, with eight sides
 
     def house(self, fn, *a):
         """what the house itself is made of, not the things in it: big faces that may be simplified more"""
@@ -285,10 +286,13 @@ def pebbles(b):
                 break
             full = r.random() < .8
             q = v3(x + .15 + r.uniform(-.01, .02), y + .018, z + rr)
+            i = len(b.p)
             t = ('clay', 'buff', 'horn', 'horn', 'horn', 'horn', 'pour')[int(r.integers(7))]
-            if t == 'horn':                                      # open: one sees the pebbles, to the brim and over it
+            t_ = t == 'horn'
+            if t_:                                      # open: one sees the pebbles, to the brim and over it
                 h *= .86
-                b.jar(q, rr, h, ('clay', 'buff', 'honeyed', 'clay')[int(r.integers(4))], 18, .80, .86, full='flag')
+                t = ('clay', 'buff', 'honeyed', 'clay')[int(r.integers(4))]
+                b.jar(q, rr, h, t, 18, .80, .86, full='flag')
                 for j in range(9):
                     a, d = j * 2.4, rr * .54 * math.sqrt(j / 9)
                     pebble(b, q + v3(math.cos(a) * d, h * .90 + .020 - .10 * d, math.sin(a) * d), r.uniform(.014, .021), r)
@@ -297,12 +301,19 @@ def pebbles(b):
                 if r.random() < .6:                              # a cord round its neck, with a knot
                     b.ring([q + v3(math.cos(a) * rr * .66, h * .885, math.sin(a) * rr * .66) for a in np.linspace(0, TAU, 13)[:-1]], .006, 4, 'rope')
                     b.tube([q + v3(rr * .68, h * .885, 0), q + v3(rr * .92, h * .80, .012), q + v3(rr * 1.02, h * .62, .010)], .004, 4, 'rope')
+            b.instead.append((i, len(b.p)))
+            k_ = top = .80 if t_ else .62
+            lights.round_(b.simple, [(.001, .001), (.62 * rr, 0), (rr, h * .42), (.70 * rr, h * .80), (k_ * rr, h * .88), (top * rr * 1.08, h)], 8, q, t, 0, .2)
+            b.simple.lathe([(top * rr * 1.08, h - .001), (.001, h + (.012 if t_ else .034))], 8, q, 'flag' if t_ else 'linen', 0, .2)
             z += 2 * rr + r.uniform(.02, .05)
     b.stop((x + .15, .95, 1.22), (.16, .95, .82)), b.stop((x + .23, .40, 1.22), (.24, .40, .72))
     # below them sacks and a pail
     Kr.shut_sack(b, (x + .27, 0, .72), .19, .40, 3, (.04, .02))
     Kr.basket(b, (x + .26, 0, 1.24), .21, .22), b.heap((x + .26, .14, 1.24), .18, .18, .06, 'flag', 6, 12, 3, .05)
+    i = len(b.p)
     Cl.bucket(b, (x + .25, 0, 1.74), .165, .29, 'wood', 1.1, 6)
+    b.instead.append((i, len(b.p)))
+    b.simple.lathe([(.001, .002), (.13, 0), (.148, .15), (.149, .15), (.165, .29), (.148, .29), (.118, .03), (.001, .03)], 10, (x + .25, 0, 1.74), 'wood', 0, .1)
     # the bowl by the window: whoever passes takes a pebble from the road and lays it in here
     q = v3(.80, .985, D - .20)
     b.plank((.22, .955, D - .17), (1.38, .955, D - .17), .36, .05, UP, 'warm', 2, .012, 0, .04)
@@ -974,8 +985,12 @@ def main(quick):
     for i, j in b.big:
         big[i:j] = True
     big = np.repeat(big, [len(x) for x in b.p])
-    parts_ = [fine(p[k], u[k], bl[k], t[k], s[k], (.70 if quick else .40)) for k in (big, ~big)]
-    big = np.repeat([True, False], [len(x[0]) for x in parts_])
+    other = np.zeros(len(b.p), bool)
+    for i, j in b.instead:
+        other[i:j] = True
+    other = np.repeat(other, [len(x) for x in b.p])
+    parts_ = [fine(p[k], u[k], bl[k], t[k], s[k], (.70 if quick else .40)) for k in (big, other, ~big & ~other)]
+    big, other = (np.repeat(k, [len(x[0]) for x in parts_]) for k in ([True, False, False], [False, True, False]))
     p, u, bl, t, s = (np.concatenate(x) for x in zip(*parts_))
     l = li.shine(p, u, t, bl, s, b.lamps, b.doors, 24 if quick else 96, 1 if quick else 3)
     m = p.mean(1)
@@ -1000,6 +1015,7 @@ def main(quick):
     see[:2] |= lost & ~big                                                # so big that a corner of it may show where nobody looked
     k = see.any(0)
     v, uv, c, w, tri = mk.corners(p[k], u[k], bl[k], t[k], s[k], l[k])
+    other = other[k]
     a, big, see, near_ = np.concatenate([c, w[:, 1:]], 1), big[k], see[:, k], (m[k, 1] < 1.98) | (m[k, 1] > CEIL + .03)
     # pieces, so that nobody has to draw what they can't see: from below only, from both floors, from above only. And all that shows from the road once more, plainer
     pieces = dict(Low=see[0] & ~see[1], Both=see[0] & see[1], High=see[1] & ~see[0], WeakLow=see[0] | see[2] & (m[k, 1] < CEIL), WeakHigh=see[1] | see[2] & (m[k, 1] >= CEIL))      # the last two: for weak phones, and for who stands outside
@@ -1020,11 +1036,17 @@ def main(quick):
             out.append(i[np.asarray(thinner(v[i], uv[i] * photo * (o / off), a[i] * light_ * (o / off), q.reshape(-1, 3), float(o), sure[i])).reshape(-1, 3)])
         return np.concatenate(out)
 
+    P, U, T_, B_, S_ = b.simple.all()                              # these take their light from what they stand for
+    simple = list(mk.corners(P, U, B_, T_, S_, np.zeros((len(P), 3, 3))))
+    from scipy.spatial import cKDTree
+    i = np.unique(tri[other])
+    i = i[cKDTree(v[i]).query(simple[0], 6)[1]]
+    simple[2][:, :2] = c[i][:, :, :2].mean(1)
     parts_, sharp = {}, ('Low', 'Both', 'High')
     for name, on in pieces.items():
         o = []
         if name not in sharp:                                      # with all its things, only rougher
-            parts_[name] = plain(v, uv, c, w, tri[on & big], tri[on & ~big])
+            parts_[name] = plain(v, uv, c, w, tri[on & big], tri[on & ~big & ~other], simple if name == 'WeakLow' else None)
             print('%-8s %6d' % (name, len(parts_[name][-1])))
             continue
         for of, *how in ((big, HOUSE, LIGHT_ * 2.5, .5), (~big & near_, .004, .05, .05, .016, .05, .0035, .0014), (~big & ~near_, .008, .08, .05, .03, .12, .008, .002)):      # what hangs over one's head may be plainer than what lies before one's nose
@@ -1064,7 +1086,7 @@ def main(quick):
     print('%d lanterns below. %d made, %d for the light, %d ever seen, %.0f s' % (b.hung, raw, full, k.sum(), time.time() - t0))
 
 
-def plain(v, uv, c, w, house, things, crumb=.04, knot=150):
+def plain(v, uv, c, w, house, things, more=None, crumb=.04, knot=150):
     """the same rooms for a weak phone and for who looks in from the road: the house keeps its places on the photos, and every thing becomes one skin without seams, so that it can lose
     nearly all its corners and is still that thing. After that it gets its photo anew, from the side it is seen from, the grain along its length. crumb: what has less skin (m2) is left out,
     knot: what still has more triangles than that (a lantern full of holes) is made anew from its outline"""
@@ -1110,7 +1132,11 @@ def plain(v, uv, c, w, house, things, crumb=.04, knot=150):
     i = key[:, 0]
     u = np.stack([v[i, key[:, 2]], v[i, key[:, 1]]], 1) / METRES
     k, q = np.unique(house, return_inverse=True)
-    return np.concatenate([v[k], v[i]]), np.concatenate([uv[k], u]), np.concatenate([c[k], c[i]]), np.concatenate([w[k], w[i]]), np.concatenate([q.reshape(-1, 3), back.reshape(-1, 3) + len(k)])
+    out = [np.concatenate([v[k], v[i]]), np.concatenate([uv[k], u]), np.concatenate([c[k], c[i]]), np.concatenate([w[k], w[i]]), np.concatenate([q.reshape(-1, 3), back.reshape(-1, 3) + len(k)])]
+    if more:
+        more = [*more[:4], more[4] + len(out[0])]
+        out = [np.concatenate(x) for x in zip(out, more)]
+    return tuple(out)
 
 
 def floors():
