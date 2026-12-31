@@ -7,7 +7,7 @@ const GREYS := [0.36, 0.50, 0.34, 0.27, 0.17, 0.38, 0.25, 0.19, 0.13, 0.30, 0.46
 ## where its own pictures of the sun's shade lie, see look/sun.gd and tests/bake_sun.gd
 static var SPOT := {middle = Vector3(119.0, 0.0, 53.0), reach = Vector2(60.0, 45.0), tall = 17.0, dots = Vector2i(896, 896), map = "res://assets/village/sun.png", crowns = "res://assets/village/crowns.png", crowns_at = Vector4(6.0, -44.0, 200.0, 200.0)}
 const FROM := {"Ground": [16.0, 48.0], "Crowns": [15.0, 38.0], "": [18.0, 46.0]}     # metres: from there on a piece wears its plainer shape, and then its plainest (world/fineness.gd)
-const FROM_WEAK := {"Ground": [12.0, 34.0], "Crowns": [11.0, 28.0], "": [11.5, 30.0]}
+const FROM_WEAK := {"Ground": [9.0, 30.0], "Crowns": [9.0, 24.0], "": [7.5, 26.0]}
 static var weak := OS.has_feature("mobile") or OS.has_environment("PHONE")      # a phone: everything sooner in its plainer shape
 const PAINTS := {"": [96, 2, 0.34, 13.0, 0.0, 1.0], "far": [80, 2, 1.05, 34.0, 22.0, 2.0]}      # the grass before the eye and further off: plants along a side, cards of each, metres between them, how far ahead its middle lies, where it begins, how broad
 const PAINTS_PHONE := {"": [60, 1, 0.42, 10.5, 0.0, 1.25], "far": [56, 1, 1.35, 32.0, 19.0, 2.4]}

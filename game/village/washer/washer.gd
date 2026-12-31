@@ -41,7 +41,7 @@ func _ready() -> void:
 		one.mesh = c.mesh
 		one.material_override = _yard if c.name == "Yard" else _wood
 		one.extra_cull_margin = 0.6
-		one.visibility_range_end = 110.0                      # said here, so that the village doesn't hide it sooner
+		one.visibility_range_end = 50.0 if Village.weak else 110.0                      # said here, so that the village doesn't hide it sooner
 		add_child(one)
 		if c.name == "Wheel":
 			_wheel = one

@@ -412,7 +412,7 @@ Every building has files of its own: `house_NAME.py` and `.json` (size, doors, w
 - Plants in beds are cards with a paint of their own (`village/grass.gdshader`), smoke is one crowd of puffs (`village/smoke.gdshader`), brook and channel wear `look/stream.gdshader`.
 - Lamps, windows, shutters and the shops' smoke follow `Market.hours(shop)`; the other hearths have their hours in `COOKING` in `village/village.gd`. What one hears is in `village/sounds.gd`, cut by `tools/sound/village.py`.
 - What hangs at head height has a stop under it, else one walks with the head in it; `village_walk` looks for that.
-- At most 151,000 triangles and 158 draws, asked from 27 places along the road, the lane and the hill, villagers and shops included. What the camp's kitchen has is not drawn from here, and nothing of the village from the camp.
+- For the weak phone at most 190,000 triangles and 195 draws from eleven of twelve places, 208,000 from the street between the bridge and the butcher. A PC draws up to 324,000. On a phone everything wears its plainer shape sooner and rooms show later (`Village.weak`; `PHONE=1` in the environment does the same on a PC). What the camp's kitchen has is not drawn from here, and nothing of the village from the camp.
 
     godot --headless --fixed-fps 60 res://tests/village_walk.tscn -- OUT.json                      # every door, seat and counter on foot, with times
     game/tests/village_two.sh OUT.json                                                             # two cooks run there, buy garlic together and run home. Alone on the machine
