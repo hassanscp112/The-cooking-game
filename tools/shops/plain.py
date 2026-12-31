@@ -13,7 +13,7 @@ import parts
 from hand import Bag, fine, unit
 from household import crocks
 
-SIDES, SHARE, THREAD = 10, .36, .0085
+SIDES, SHARE, THREAD = 10, .31, .0085
 
 
 def line(p, tol):
