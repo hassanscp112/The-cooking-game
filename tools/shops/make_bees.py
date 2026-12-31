@@ -169,7 +169,7 @@ def bake(glb, tail, longest, rays, bounces, offs, goals):
     l[q, :, 2] += .25 + 1.1 * np.clip(1 - np.hypot(p[q][..., 0] - e[0], p[q][..., 2] - e[2]) / .32, 0, 1) * g.uniform(.4, 1.3, (q.sum(), 1))
     l = lights.glow(b, p, t, l)
     wax.glow(p, t, l, b.marks)
-    q = seen(p, b)
+    q = seen(p, b) | ((t[:, 0] == 0) & (np.hypot(p[..., 0], p[..., 2]).min(1) > R.IN - .16))      # the wall stays whole behind the boards too: a slit no eye finds here lets daylight in there
     room = corners(p[q], u[q], bl[q], t[q], s[q], l[q])
     round_ = np.isin(s[q], b.fine)
     L = light.shine(cp, cu, ct * 0, cb, cs, lamps, b.doors, rays, 1, more=p)
