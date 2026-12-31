@@ -25,8 +25,6 @@ const HANG := {
 const FAR := 13.0                                            # metres from the middle of the room: from there on the plainer room does, if there is one
 const MOST := 2200                                           # triangles of one station that hangs there: nobody sees it closer than from the floor
 const LANDING := 0.15                                        # how high a landing of straw is
-const BOATS := 3                                             # parcels that travel along the butcher's brook
-const RUNS := 0.085                                          # how fast, metres in a second
 
 ## somebody has walked into something that hangs: what it is called in the room's list, where, and how hard (0 to 1)
 signal brushed(what: String, at: Vector3, force: float)
@@ -138,7 +136,6 @@ func show_tops() -> void:
 
 
 var _water: ShaderMaterial
-var _boats: Array[MeshInstance3D] = []
 
 
 func _brook(plain: bool) -> void:
@@ -152,25 +149,9 @@ func _brook(plain: bool) -> void:
 	_water.set_shader_parameter("lanterns", all)
 	_skin(self, _model(kind, "Water"), "Water")
 	get_node("Water").material_override = _water
-	for i in BOATS:
-		_skin(self, _model("parts", "Boat_%d" % (i % 2)), "Boat%d" % i)
-		_boats.append(get_child(-1))
-	_float(0.0)
-
-
-## everybody sees them at the same place, because they go by the clock of the game's day and nothing has to be sent
-func _float(t: float) -> void:
-	var from: Vector3 = _v(about.marks.boats[0])
-	var half: float = about.inside[0] * 0.5 + 0.25
-	for i in _boats.size():
-		var x := fposmod(t * RUNS + i * half * 2.0 / BOATS + i * i * 0.23, half * 2.0) - half
-		_boats[i].position = from + Vector3(x, 0.006 + 0.004 * sin(t * 1.7 + i * 2.0), 0.035 * sin(x * 2.3 + i * 1.9))
-		_boats[i].rotation = Vector3(0.05 * sin(t * 1.3 + i), 0.16 * cos(x * 2.3 + i * 1.9), 0.04 * sin(t * 1.9 + i * 3.0))
 
 
 func _process(dt: float) -> void:
-	if _boats and is_visible_in_tree():
-		_float(Time.get_ticks_msec() * 0.001)
 	if _strings and is_visible_in_tree():
 		_swing(minf(dt, 0.05))
 

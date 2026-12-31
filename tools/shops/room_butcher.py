@@ -31,13 +31,17 @@ RAIL = (2.38, -3.95)                                                            
 
 def build():
     b = Room('butcher', 12)
+    b.off = .0035                                              # everything stays as round as it is made
+    rounder(b)
     b.swung = Bag(5)                                          # what hangs on hooks is a piece of its own: it swings (game/village/butcher)
     b.hooks = []                                              # where each of them hangs, and how long it is
-    b.dim = lambda p, t: 1 - .30 * ((t == NAMES.index('dark')) & (p[:, 1] < .9) & (p[:, 2] < Z1 + .05))      # ox blood is a deep red
+    b.steel = []                                               # where blades hang: from, to. There the iron is ground bright
+    b.dim = lambda p, t: (1 - .30 * ((t == NAMES.index('dark')) & (p[:, 1] < .9) & (p[:, 2] < Z1 + .05) & (p[:, 2] > Z1 - .12))) * (1 + .85 * ((t == NAMES.index('iron')) & np.any([np.all((p > lo) & (p < hi), 1) for lo, hi in b.steel], 0)))      # ox blood is a deep red
     w, d, h, crown = b.w, b.d, b.h['high'], b.h['ridge']
     r = np.random.default_rng(6)
     hull = lambda x: h + (crown - h) * np.clip(1 - (np.abs(x) / w) ** 2, 0, 1) ** .6
     shell(b, hull)
+    corbels(b)
     floor(b)
     counter(b, r)
     cold(b, r)
@@ -48,10 +52,17 @@ def build():
     s = Bag(3)                                                # the last one does not hang: the tail of the mouse, it slips into the wall
     s.tube([(.02, .016, 0), (-.03, .010, .006), (-.075, .007, .030), (-.105, .007, .018), (-.135, .008, -.012)], [.0075, .0068, .0055, .004, .0022], 5, 'leather')
     swing(b, s, (w - .035, 0, .775))
-    for x, y, z, s, p in ((.35, 2.35, ZC, 1.3, 1.7), (-2.6, 2.40, ZC, 1.3, 1.7), (2.3, 2.75, 2.5, 1.3, 1.6), (-3.0, 2.80, 2.7, 1.2, 1.4), (-.75, 2.12, -2.75, 1.15, 1.15), (2.9, 2.14, -2.65, 1.15, 1.15)):
-        lantern(b, (x, y, z), s, (hull(x) if z > WALL else LOFT - .10) - y - .03)
+    for x, y, z, s, p in ((.35, 2.35, ZC, 1.3, 1.7), (-2.6, 2.40, ZC, 1.3, 1.7), (2.3, 2.75, 2.5, 1.3, 1.6), (-3.0, 2.80, 2.7, 1.2, 1.4), (-1.2, 2.14, -2.75, 1.15, 3.2), (2.9, 2.14, -2.65, 1.15, 2.1), (.6, 3.72, WALL - .42, 1.0, .75)):
+        lantern(b, (x, y, z), s, (hull(x) if z > WALL or y > LOFT else LOFT - .10) - y - .03)
         b.lamps.append(Lamp((x, y, z), p))
     return b
+
+
+def rounder(b):
+    """what is turned or woven gets enough corners to look round from half a metre"""
+    lathe, heap = b.lathe, b.heap
+    b.lathe = lambda prof, n, *a, **k: lathe(prof, max(n, 18 if max(q[0] for q in prof) > .085 else 14 if max(q[0] for q in prof) > .03 else n), *a, **k)
+    b.heap = lambda at, rx, rz, high, tile, seed=0, n=12, rings=4, *a, **k: heap(at, rx, rz, high, tile, seed, max(n, 18), max(rings, 4), *a, **k)
 
 
 def shell(b, hull):
@@ -59,16 +70,17 @@ def shell(b, hull):
     w, d, h = b.w, b.d, b.h['high']
     stone = 'plaster'
     side = lambda q: (q[2], q[3])
-    wall(b, (-w, 0, d), (0, 0, -1), 2 * d, h, stone, bulge=.03, seed=3, holes=[(d - WET[1], d - WET[0], .84, 1.14)], cell=.6)
-    wall(b, (w, 0, -d), (0, 0, 1), 2 * d, h, stone, bulge=.03, seed=2, holes=[(d + WET[0], d + WET[1], .78, 1.08), (d + SLOT[0], d + SLOT[1], SLOT[2], SLOT[3])], cell=.6)
+    wall(b, (-w, 0, d), (0, 0, -1), 2 * d, h, stone, bulge=.03, seed=3, holes=[(d - WET[1], d - WET[0], .84, 1.14)], cell=.4)
+    wall(b, (w, 0, -d), (0, 0, 1), 2 * d, h, stone, bulge=.03, seed=2, holes=[(d + WET[0], d + WET[1], .78, 1.08), (d + SLOT[0], d + SLOT[1], SLOT[2], SLOT[3])], cell=.4)
     for z, dx, hol, s in ((-d, 1, [], 1), (d, -1, b.holes(), 4)):
-        wall(b, (-w * dx, 0, z), (dx, 0, 0), 2 * w, h, stone, hol, bulge=.03, seed=s, cell=.6)
+        wall(b, (-w * dx, 0, z), (dx, 0, 0), 2 * w, h, stone, hol, bulge=.03, seed=s, cell=.4)
         xs = np.sin(np.linspace(-1, 1, 17) * np.pi / 2) * w      # the same corners as the hull has, else the sky looks in
         for x0, x1 in zip(xs, xs[1:]):
             q = [(x0, h, z), (x1, h, z), (x1, hull(x1 * .985) + .10, z), (x0, hull(x0 * .985) + .10, z)]
             b.quads([q], [[(p[0] * dx + w + s * .37, -p[1]) for p in q]], stone, flip=dx < 0)
-    bare = lambda p: step(-.05, .25, SOFT(p, 1.1) + .5 * SOFT(p, .33) - .18)              # where the lime has come off
-    b.soil(lambda p, f, t: (np.maximum(.95 * bare(p), .95 * step(.75, .35, p[:, 1] + .35 * SOFT(p, .5))), None), 'fieldstone')
+    bare = lambda p: step(-.02, .22, SOFT(p, 1.3) + .5 * SOFT(p, .33) - .12)              # where the lime has come off
+    b.soil(lambda p, f, t: (np.maximum(.95 * bare(p), .95 * step(1.20, .30, p[:, 1] + .60 * SOFT(p, .7))), None), 'fieldstone')
+    plinth(b)
     # the hull
     n, m = 17, 9
     a = np.linspace(-1, 1, n)
@@ -81,6 +93,63 @@ def shell(b, hull):
         q = np.stack([X * .985, hull(X) - .07, 0 * X + z], 1)
         for i in range(0, n - 1, 2):
             b.plank(q[i], q[i + 2] + unit(q[i + 2] - q[i]) * .03, .17, .15, unit(np.array([0, 1.8, z]) - (q[i] + q[i + 2]) / 2), 'wood', 1, .02, -.0, .08)
+
+
+def plinth(b):
+    """the walls stand on big stones that look out a little"""
+    r = np.random.default_rng(17)
+    w, d = b.w, b.d
+    a, c = b.h['door'][:2]
+    runs = [((-w, d), (0, -1), d - Z1 - .06), ((w, .86), (0, 1), d - .86), ((c + .16, d), (1, 0), w - c - .16), ((-w, d), (1, 0), a + w - .16)]
+    for (x, z), (dx, dz), long in runs:
+        nx, nz = (-np.sign(x), 0) if dx == 0 else (0, -1)
+        q = 0
+        while q < long - .02:
+            l = min(r.uniform(.34, .72), long - q)
+            l = long - q if long - q - l < .2 else l
+            hh, out = r.uniform(.20, .36), r.uniform(.045, .085)
+            m = np.array([x + dx * (q + l / 2) + nx * (out - .06), hh / 2 - .02, z + dz * (q + l / 2) + nz * (out - .06)])
+            b.box(m, (l / 2 - .006, hh / 2 + .02, .06), 'slab', 0 if dz == 0 else math.pi / 2, bev=.022, wob=.05)
+            q += l
+
+
+def under(b, top):
+    """the butcher's side of the counter: open, with a shelf, and on it what one wants at hand"""
+    w = b.w
+    back, r = Z1 - .10, np.random.default_rng(23)
+    x = -w
+    while x < X1 - .08:                                        # boards at its back
+        q = min(r.uniform(.24, .36), X1 - .07 - x)
+        b.plank((x + q / 2, .03, back), (x + q / 2, .87, back), q - .006, .022, (0, 0, -1), 'warm', 1, .003, wob=.03)
+        x += q
+    for y in (.09, .47):
+        b.plank((-w, y, Z0 + .23), (X1 - .07, y, Z0 + .23), .44, .036, UP, 'warm', 6, .006, wob=.03)
+    for x in (-3.60, -2.42, -1.24, -.06, 1.12, 2.24, X1 - .11):
+        b.plank((x, 0, Z0 + .06), (x, .875, Z0 + .06), .085, .085, (0, 0, -1), 'wood', 1, .010, wob=.05)
+        b.plank((x, .30, Z0 + .10), (x, .30, back - .01), .50, .03, (1, 0, 0), 'wood', 1, .004)
+    b.plank((-w, .845, Z0 + .03), (X1, .845, Z0 + .03), .08, .06, (0, 0, -1), 'wood', 5, .010, wob=.05)
+    along = lambda q, y, z: (q, y, z)
+    zz = Z0 + .27
+    pots(b, .488, ((-2.16, 'crock', .11, .25), (-1.88, 'crock', .10, .21), (-1.58, 'tub', .13, .20), (.90, 'linen', .10, .24), (2.02, 'tub', .14, .22), (2.98, 'crock', .11, .24)), along, zz)
+    pots(b, .108, ((-2.10, 'tub', .16, .27), (-1.60, 'wood', .13, .30), (.18, 'crock', .13, .28), (.52, 'crock', .13, .30), (2.92, 'tub', .15, .27)), along, zz)
+    for k in range(4):                                         # bowls for whoever forgot one
+        b.bowl((-.88 + .004 * k, .488 + .034 * k, zz), .135, .085, 'wood', 18)
+    for k in range(3):
+        b.bowl((-.46, .488 + .030 * k, zz - .02), .10, .07, 'clay', 18)
+    for k in range(5):                                         # cloths to wrap the meat in, folded
+        b.box((.32 + r.uniform(-.008, .008), .505 + .030 * k, zz), (.17, .015, .12), 'linen', r.uniform(-.04, .04), bev=.010, wob=.05)
+    b.lathe([(.045, 0), (.058, .02), (.062, .05), (.058, .08), (.045, .10), (.012, .10), (.001, .09)], 14, (.62, .488, zz), 'rope', .01)      # twine
+    b.basket((1.52, .488, zz), .17, .16, 18, flare=1.15), b.heap((1.52, .60, zz), .15, .15, .05, 'straw', 5, 18, 3, .015)
+    b.basket((-.78, .108, zz), .19, .22, 18, flare=1.15), b.heap((-.78, .27, zz), .165, .165, .05, 'linen', 8, 18, 3, .02)
+    b.basket((1.66, .108, zz), .19, .20, 18, flare=1.15), b.basket((1.66, .17, zz), .19, .20, 18, flare=1.15, turn=.4)
+    b.box((2.62, .20, zz), (.16, .09, .13), 'wood', .05, bev=.008)
+    b.box((2.62, .298, zz), (.17, .010, .14), 'warm', .05, bev=.004)
+
+
+def corbels(b):
+    for z in (.2, 1.95, 3.75):
+        for s in (-1, 1):
+            b.slab([(s * b.w, z - .12), (s * (b.w - .17), z - .10), (s * (b.w - .17), z + .10), (s * b.w, z + .12)], b.h['high'] - .22, b.h['high'] - .02, 'slab', bev=.014, bottom=True)
 
 
 def paint(b, where, much=.60):
@@ -105,7 +174,8 @@ def counter(b, r):
     """red boards under one long stone, everything for sale on it in one row"""
     w, mid = b.w, (Z0 + Z1) / 2
     top = .975
-    b.quads([[(-w, 0, Z1 - .06), (X1 - .05, 0, Z1 - .06), (X1 - .05, .9, Z1 - .06), (-w, .9, Z1 - .06)], [(X1 - .06, 0, Z1), (X1 - .06, 0, Z0), (X1 - .06, .9, Z0), (X1 - .06, .9, Z1)], [(X1 - .05, 0, Z0 + .06), (-w, 0, Z0 + .06), (-w, .9, Z0 + .06), (X1 - .05, .9, Z0 + .06)]], [[(0, 0), (4, 0), (4, .9), (0, .9)]] * 3, 'coal')
+    b.quads([[(-w, 0, Z1 - .06), (X1 - .05, 0, Z1 - .06), (X1 - .05, .9, Z1 - .06), (-w, .9, Z1 - .06)], [(X1 - .06, 0, Z1), (X1 - .06, 0, Z0), (X1 - .06, .9, Z0), (X1 - .06, .9, Z1)]], [[(0, 0), (4, 0), (4, .9), (0, .9)]] * 2, 'coal')
+    under(b, top)
     x = -w
     k = 0
     while x < X1 - .02:                                        # upright boards, painted
@@ -184,20 +254,40 @@ def sausages(seed, long=.36, wide=.085, many=9, n=6):
     return s
 
 
-def basturma(seed, long=.42):
-    """a flat piece of beef dried under a crust of red pepper"""
-    s = Bag(seed)
-    q = np.array([(-.055, -.02), (.05, 0), (.085, -.14), (.08, -.32), (.03, -long), (-.045, -long * .98), (-.085, -.30), (-.08, -.12)]) * [1.05, 1]
-    for z, f in ((.022, False), (-.022, True)):
-        m = np.array([0, -long * .5, z * 1.35])
-        T = np.array([[m, (*q[i], z), (*q[(i + 1) % 8], z)] for i in range(8)])
-        T = T if f else T[:, ::-1]
-        s.tris(T, T[..., :2] + .3, 'rust', 1 + 0 * s.group() + Bag.count[0])
-    for i in range(8):
-        a, c = q[i], q[(i + 1) % 8]
-        s.quads([[(*a, -.022), (*a, .022), (*c, .022), (*c, -.022)]], [[(0, 0), (.044, 0), (.044, .15), (0, .15)]], 'rust', Bag.count[0], flip=False)
-    s.tube([(-.02, -.02, 0), (0, .06, 0), (.02, -.01, 0)], .004, 3, 'rope')
-    return s
+def crock(b, at, r, h, turn=0.):
+    """a straight pot of pale stoneware with a cloth tied over it"""
+    at = np.asarray(at, float)
+    b.lathe([(.90 * r, 0), (.98 * r, .012), (r, h * .5), (.99 * r, h * .84), (.90 * r, h * .90), (.93 * r, h * .985)], 14, at, 'plaster', .008, turn)
+    b.lathe([(r * 1.05, h * .80), (r * 1.02, h * .87), (.97 * r, h * .915), (1.0 * r, h * .99), (.94 * r, h + .012), (.5 * r, h + .020), (.001, h + .017)], 14, at, 'linen', .035, turn)
+    b.lathe([(.98 * r, h * .895), (1.03 * r, h * .905), (1.03 * r, h * .925), (.98 * r, h * .935)], 12, at, 'rope', .01, turn)
+
+
+def tub(b, at, r, h, turn=0., full=None):
+    """a small tub of staves with two hoops and a lid with a grip"""
+    at = np.asarray(at, float)
+    b.lathe([(r * .88, 0), (r, h), (r - .014, h), (r - .02, h - .02), (.001, h - .02)], 14, at, 'wood', .006, turn)
+    for k in (.16, .78):
+        q = r * (.88 + .12 * k) + .004
+        b.lathe([(q - .005, h * k - .013), (q, h * k - .011), (q + .001, h * k + .011), (q - .005, h * k + .013)], 14, at, 'iron', 0, turn)
+    if full:
+        b.heap(at + UP * (h - .025), r - .02, r - .02, .03, full, int(turn * 10) + 3, 12, 3, .008)
+    else:
+        b.lathe([(r - .016, h - .012), (r - .018, h + .004), (.001, h + .005)], 14, at, 'warm', .004, turn)
+        b.box(at + UP * (h + .014), (r * .55, .011, .018), 'wood', turn, bev=.004)
+
+
+def pots(b, y, row, along, cross):
+    """a row of things on a shelf. row: (place along it, kind, radius, height)"""
+    for k, (q, kind, r, h) in enumerate(row):
+        at = along(q, y, cross)
+        if kind == 'crock':
+            crock(b, at, r, h, k)
+        elif kind == 'tub':
+            tub(b, at, r, h, k * .7)
+        elif kind == 'glaze':
+            b.jar(at, r, h, 'glaze', 13, lid='linen')
+        else:
+            b.jar(at, r, h, 'clay', 13, lid=kind)
 
 
 def frame_of(b, q, z, r, wide=.17, out=.035, tile='slab', sill=True, deep=.24):
@@ -233,7 +323,7 @@ def knife(b, at, long, wide=.030, hook=True):
     b.fine = getattr(b, 'fine', []) + [g]
     q = np.array([(-wide / 2, 0), (wide / 2, 0), (wide / 2, -long * .62), (-wide * .12, -long), (-wide / 2, -long * .9)])
     P = np.stack([q[:, 0] + x, q[:, 1] + y, np.full(5, z + .012)], 1)
-    b.tris(np.array([[P[0], P[k + 1], P[k]] for k in range(1, 4)]), np.array([[q[0], q[k + 1], q[k]] for k in range(1, 4)]), 'slab', g)
+    b.tris(np.array([[P[0], P[k + 1], P[k]] for k in range(1, 4)]), np.array([[q[0], q[k + 1], q[k]] for k in range(1, 4)]), 'iron', g)
     b.quads([[P[1], P[1] - v3(0, 0, .010), P[2] - v3(0, 0, .010), P[2]]], [[(0, 0), (.01, 0), (.01, .1), (0, .1)]], 'plaster', g)
     b.tube([(x, y - .008, z + .010), (x, y + .055, z + .011), (x, y + .115, z + .010)], [.011, .013, .015], 6, 'wood')
 
@@ -244,7 +334,7 @@ def saw(b, at, long=.52):
     b.tube([(x - long / 2, y - .15, z), (x - long / 2, y - .03, z), (x - long * .42, y, z), (x + long * .42, y, z), (x + long / 2, y - .03, z), (x + long / 2, y - .17, z)], .009, 5, 'iron')
     g = b.group()
     b.fine = getattr(b, 'fine', []) + [g]
-    b.quads([[(x - long / 2, y - .165, z + .004), (x + long / 2, y - .165, z + .004), (x + long / 2, y - .125, z + .004), (x - long / 2, y - .125, z + .004)]], [[(0, 0), (long, 0), (long, .04), (0, .04)]], 'slab', g)
+    b.quads([[(x - long / 2, y - .175, z + .012), (x + long / 2, y - .175, z + .012), (x + long / 2, y - .115, z + .012), (x - long / 2, y - .115, z + .012)]], [[(0, 0), (long, 0), (long, .04), (0, .04)]], 'iron', g)
     b.tube([(x + long / 2, y - .02, z + .004), (x + long / 2 + .055, y - .045, z + .004), (x + long / 2 + .065, y - .10, z + .004), (x + long / 2 + .01, y - .155, z + .004)], .016, 6, 'wood')
 
 
@@ -258,17 +348,18 @@ def behind(b, r):
         b.box((x, yr + .06, z + .010), (.035, .13, .012), 'iron', bev=.004, along=1)
         b.tube([(x, yr + .13, z), (x, yr + .10, zr - .10), (x, yr + .02, zr)], .012, 5, 'iron')
         b.tube([(x, yr - .05, z + .01), (x, yr + .06, z + .17)], .010, 5, 'iron')
-    for x, piece, t, size, rr in ((-2.36, meat.shin(1), .5, 1.22, .022), (-2.08, meat.shin(2, .44, -1), -.4, 1.18, .022), (-1.62, meat.roast(3, 5, .30), .55, 1.22, .055), (-.78, meat.roast(4, 5, .30, -1), -.50, 1.22, .055),
-                                  (-.32, meat.roast(5, 6, .27), .5, .92, .055), (.06, meat.roast(6, 6, .27), -.42, .92, .055)):
+    for x, piece, t, size, rr in ((-2.36, meat.shin(1), .5, 1.22, .022), (-2.08, meat.shin(2, .44, -1), -.4, 1.18, .022), (-1.60, meat.roast(3, 5, .30), .95, 1.22, .055), (-.86, meat.roast(4, 5, .30, -1), -1.0, 1.22, .055),
+                                  (-.34, meat.roast(5, 6, .27), .8, .92, .055), (.04, meat.roast(6, 6, .27), -.70, .92, .055)):
         hung(b, piece, (x, yr, zr), t, size, .09, rr)
-    for x, piece, t in ((.36, basturma(3), .15), (.58, basturma(4), -.2), (.80, sausages(7), .25), (.98, sausages(8), -.1)):
+    for x, piece, t in ((.36, meat.dried(3), .15), (.58, meat.dried(4), -.2), (.80, sausages(7), .25), (.98, sausages(8), -.1)):
         hung(b, piece, (x, yr, zr), t, 1.12, .05, .018)
     # the board with the tools
     b.plank((-2.50, 1.44, z + .025), (1.10, 1.44, z + .025), .12, .045, (0, 0, 1), 'warm', 4, .008, wob=.05)
     for x in (-2.35, -.95, .95):
         b.lathe([(.013, 0), (.013, .010), (.001, .014)], 6, (x, 1.44, z + .046), 'iron', axis=(0, 0, 1))
+    b.steel.append((v3(-2.5, .9, z), v3(-1.24, 1.335, z + .12))), b.steel.append((v3(-1.1, .9, z), v3(-.45, 1.30, z + .12)))
     saw(b, (-2.10, 1.40, z + .075)), b.tube([(-2.10, 1.47, z + .04), (-2.10, 1.415, z + .10)], .008, 5, 'wood')
-    for x, l, wd in ((-1.62, .26, .036), (-1.50, .21, .030), (-1.39, .17, .026), (-1.29, .13, .022)):
+    for x, l, wd in ((-1.64, .33, .050), (-1.51, .28, .042), (-1.39, .22, .036), (-1.28, .17, .030)):
         knife(b, (x, 1.36, z + .045), l, wd)
     b.tube([(-1.17, 1.46, z + .06), (-1.17, 1.38, z + .062)], [.015, .013], 6, 'wood'), b.tube([(-1.17, 1.38, z + .062), (-1.17, 1.10, z + .06)], [.008, .005], 6, 'iron')      # the steel
     s = Bag(5)                                                     # two cleavers: the shape is made for the right wall, so it is turned
@@ -291,17 +382,16 @@ def behind(b, r):
         b.plank((x, .20, z + .05), (x, .20, z + .42), .09, .035, UP, 'wood')
     b.plank((-.60, .235, z + .235), (1.12, .235, z + .235), .38, .035, UP, 'wood', 3, .006, wob=.05)
     b.stop((.26, .45, z + .22), (.93, .45, .23))
-    b.bowl((-.36, ty, z + .24), .19, .11, 'wood', 14), b.heap((-.36, ty + .075, z + .24), .165, .165, .065, 'food0', 4, 11, 3, .012)
-    _on_page(b, meat.CUT)
+    b.bowl((-.36, ty, z + .24), .19, .11, 'wood', 14), b.heap((-.36, ty + .075, z + .24), .165, .165, .065, 'food0', 4, 16, 6, .022)
+    _on_page(b, (90, 100, 34, 50))
     b.bowl((.02, ty, z + .16), .095, .06, 'clay', 11), b.heap((.02, ty + .040, z + .16), .078, .078, .030, 'rust', 6, 9, 2, .006)
     b.bowl((.02, ty, z + .37), .075, .05, 'clay', 11), b.heap((.02, ty + .034, z + .37), .060, .060, .020, 'flour', 7, 9, 2, .005)
-    b.lathe([(.013, 0), (.016, .06), (.045, .13), (.060, .15), (.055, .15), (.040, .13), (.001, .10)], 9, (.21, ty + .035, z + .14), 'horn', axis=unit((.95, .10, .3)))
-    q = np.linspace(0, 1, 26)
+    b.lathe([(.013, 0), (.016, .06), (.045, .13), (.060, .15), (.055, .15), (.040, .13), (.001, .10)], 11, (.21, ty + .035, z + .14), 'sack', axis=unit((.95, .10, .3)))
+    q = np.linspace(0, 1, 46)
     a = q * TAU * 2.6
-    b.tube(np.stack([.60 + np.cos(a) * (.055 + .13 * q), np.full(26, ty + .022) , z + .24 + np.sin(a) * (.055 + .13 * q) * .95], 1), np.where(np.arange(26) % 5 == 0, .013, .022), 6, 'leather', wob=.03)
-    b.jar((.98, ty, z + .15), .075, .17, 'glaze', 11, lid='linen'), b.jar((.99, ty, z + .35), .055, .12, 'clay', 10, lid='wood')
-    for x, rr, hh, t, l in ((-.36, .13, .30, 'clay', 'wood'), (-.05, .11, .24, 'glaze', 'linen'), (.88, .13, .32, 'clay', 'linen')):
-        b.jar((x, .253, z + .23), rr, hh, t, 11, lid=l)
+    b.tube(np.stack([.60 + np.cos(a) * (.055 + .13 * q), np.full(46, ty + .022) , z + .24 + np.sin(a) * (.055 + .13 * q) * .95], 1), np.where(np.arange(46) % 9 == 0, .013, .022), 8, 'leather', wob=.03)
+    crock(b, (.98, ty, z + .15), .075, .17), b.jar((.99, ty, z + .35), .055, .12, 'clay', 10, lid='wood')
+    pots(b, .253, ((-.36, 'crock', .13, .31), (-.06, 'tub', .125, .22), (.88, 'linen', .13, .32)), lambda q, y, z: (q, y, z), z + .23)
     b.basket((.42, .253, z + .24), .19, .19, 12, flare=1.12), b.heap((.42, .40, z + .24), .165, .165, .05, 'linen', 6, 10, 3, .02)
     # the block, worn hollow, with a band of iron, chips and sawdust round it
     bx, bz = -1.42, -.66
@@ -320,6 +410,7 @@ def behind(b, r):
     P = np.array([[(ax + t * np.interp(k, [0, .22, .34, 1], [.075, .085, .155, .165]), y - .12 - .80 * k, z + .050 + .018 * math.sin(t * 5 + k * 3) * (.3 + k)) for t in X] for k in v])
     U = np.stack(np.meshgrid(X * .16, v * .8), -1)
     g = b.group()
+    b.fine = getattr(b, 'fine', []) + [g]
     b.grid(P[::-1], U[::-1], 'leather', g)
     # it is not all one brown: what the work left on it
     b.soil(lambda p, f, t: (.62 * step(.15, .45, SOFT(p + 3.1, .16)) * (t == NAMES.index('leather')) * (np.abs(p[:, 0] - ax) < .2) * (p[:, 1] < y - .3), None), 'rust')
@@ -360,8 +451,9 @@ def cold(b, r):
     w, d = b.w, b.d
     z0, z1 = WALL - THICK, WALL
     top = LOFT - .06
-    arch_wall(b, SMOKE, w, z1, ARCH, -.05, top, 'plaster', 1, 5)
-    arch_wall(b, COLD, w, z0, ARCH, -.05, top, 'plaster', -1, 6)
+    q = (ARCH[0] - .012, ARCH[1] + .012, ARCH[2], ARCH[3] + .012)
+    arch_wall(b, SMOKE, w, z1, q, -.05, top, 'plaster', 1, 5)
+    arch_wall(b, COLD, w, z0, q, -.05, top, 'plaster', -1, 6)
     # the arch is of cut stones, they stand out a little
     m = 15
     an = np.linspace(math.pi, 0, m + 1)
@@ -372,7 +464,7 @@ def cold(b, r):
     def voussoir(a0, a1, o1, o0):
         s0, s1 = z0 - .03, z1 + .035 + r.uniform(-.008, .012)
         q = np.array([a0, a1, o1, o0])
-        q = q + (q.mean(0) - q) * .03
+        q = q + (q.mean(0) - q) * .012
         P = lambda k, z: (*q[k], z)
         u = q + r.random(2)
         b.quads([[P(0, s1), P(1, s1), P(2, s1), P(3, s1)]], [u], 'slab')
@@ -425,16 +517,15 @@ def cold(b, r):
     b.water.grid(np.array([[(x, .915, z) for x in X] for z in zz]), np.stack(np.meshgrid(X, zz), -1), 'glaze', 1)
     b.stop(((w + COLD) / 2, .49, (front_ - d) / 2), ((w - COLD) / 2, .49, (front_ + d) / 2 + .05))
     b.mark('water', (0, .915, zc), 0)
-    for x, rr, hh, t, l in ((-2.10, .115, .46, 'clay', 'linen'), (-1.80, .125, .40, 'glaze', 'wood'), (-1.47, .115, .48, 'clay', 'wood'), (-1.17, .12, .42, 'clay', 'linen')):      # they stand in the water up to their necks
-        b.jar((x, bed, zc), rr, hh, t, 12, lid=l)
+    pots(b, bed, ((-2.12, 'crock', .115, .44), (-1.82, 'wood', .125, .46), (-1.50, 'crock', .12, .40), (-1.18, 'tub', .125, .42)), lambda q, y, z: (q, y, z), zc)      # they stand in the water up to their necks
     # the rail over the water, irons down from the beams, six quarters, fore and hind by turns
     y, z = RAIL
     b.tube([(-.95, y, z), (1.0, y, z), (2.9, y, z), (w - .10, y, z)], .024, 6, 'iron')
-    for x in (-.70, .90, 2.50, 4.05):
+    for x in (-.75, 1.10, 2.36, 4.40):
         b.tube([(x, y + .01, z), (x, y + .20, z), (x, top + .02, z)], .013, 5, 'iron')
         b.box((x, top - .010, z), (.05, .012, .05), 'iron')
-    for x, piece, t, size, rr, h in ((-.28, meat.hind(11), .30, 1., .030, .05), (.38, meat.fore(12), 2.75, 1., .050, .07), (1.22, meat.hind(13, 1.05, -1), -.35, 1., .030, .05), (1.92, meat.fore(14, .88, -1), .35, 1., .050, .07), (2.92, meat.hind(15, 1.07), 3.45, .98, .030, .05), (3.58, meat.fore(16, .84), -.30, .98, .050, .07)):
-        hung(b, piece, (x, y, z), t, size, h, rr)
+    for x, piece, t, rr, h in ((-.42, meat.hind(11), .30, .030, .03), (.16, meat.fore(12), 2.80, .055, .05), (.80, meat.hind(13, 1.16, -1), -.35, .030, .03), (1.38, meat.hind(17, 1.20), 3.4, .030, .03), (2.00, meat.fore(14, 1.04, -1), .30, .055, .05), (2.70, meat.hind(15, 1.18), 3.40, .030, .03), (3.30, meat.fore(16, 1.0), -.25, .055, .05), (3.90, meat.hind(18, 1.14, -1), .25, .030, .03)):
+        hung(b, piece, (x, y, z), t, 1., h, rr)
     # the salting table under a shelf
     ta, tb, tz = -1.02, .92, z0 - .30
     b.slab([(ta, z0 - .02), (tb, z0 - .02), (tb, z0 - .60), (ta, z0 - .60)], .80, .90, 'slab', bev=.016, bottom=True)
@@ -447,17 +538,16 @@ def cold(b, r):
         b.plank((q[0] + s * .45, .98, tz - .19), (q[0] + s * .45, .98, tz + .19), .16, .026, (1, 0, 0), 'wood', 1, .004, wob=.04)
     b.heap((q[0], .99, tz), .435, .185, .035, 'flour', 14, 14, 4, .016, flat=.75)
     b.quads([[(q[0] - .44, .985, tz + .19), (q[0] + .44, .985, tz + .19), (q[0] + .44, .985, tz - .19), (q[0] - .44, .985, tz - .19)]], [[(0, 0), (.9, 0), (.9, .4), (0, .4)]], 'flour')
-    for x, t, k in ((-.66, .25, 21), (-.20, -.35, 22)):
-        b.take(meat.roast(k, 4, .24), place((x, 1.045, tz + .06), math.pi + t, -1.45, 0, .85))
+    for x, t, k in ((-.62, .25, 21), (-.24, -.35, 22)):
+        b.take(meat.fore(k, .84), place((x + .13 * (-1 if k == 21 else 1), 1.006, tz + .01), (1 if k == 21 else -1) * math.pi / 2 + t * .3, -math.pi / 2, 0, .33))
     b.bowl((.30, .90, tz + .05), .14, .09, 'wood', 13), b.heap((.30, .955, tz + .05), .12, .12, .05, 'flour', 4, 10, 3, .008)
     b.plank((.33, 1.01, tz + .02), (.44, 1.10, tz - .10), .05, .012, UP, 'warm')                        # a scoop in it
-    b.jar((.62, .90, tz + .10), .085, .20, 'glaze', 11, lid='wood'), b.jar((.76, .90, tz - .08), .065, .15, 'clay', 11, lid='linen')
+    crock(b, (.62, .90, tz + .10), .085, .20), b.jar((.76, .90, tz - .08), .065, .15, 'clay', 11, lid='linen')
     b.sack((-.05, 0, tz + .02), .20, .46, 'flour', .06, 3), b.barrel((.42, 0, tz + .02), .20, .52, 12, 'wood', open_=False)
     b.plank((ta + .05, 1.66, z0 - .13), (tb - .05, 1.66, z0 - .13), .24, .045, UP, 'warm', 3, .008, wob=.05)
     for x in (ta + .25, tb - .25):
         b.plank((x, 1.63, z0 - .02), (x, 1.63, z0 - .22), .05, .05, UP, 'wood'), b.plank((x, 1.40, z0 - .015), (x, 1.61, z0 - .19), .045, .04, (0, 0, -1), 'wood')
-    for x, rr, hh, t, l in ((-.80, .10, .26, 'clay', 'linen'), (-.54, .09, .21, 'glaze', 'wood'), (-.28, .105, .30, 'clay', 'wood'), (.02, .08, .18, 'clay', 'linen'), (.26, .10, .25, 'glaze', 'linen'), (.52, .085, .28, 'clay', 'wood'), (.76, .08, .19, 'clay', 'linen')):
-        b.jar((x, 1.683, z0 - .13), rr, hh, t, 11, lid=l)
+    pots(b, 1.683, ((-.82, 'crock', .10, .23), (-.55, 'linen', .10, .26), (-.27, 'tub', .11, .19), (.00, 'crock', .085, .19), (.25, 'wood', .09, .22), (.50, 'crock', .10, .26), (.76, 'linen', .085, .20)), lambda q, y, z: (q, y, z), z0 - .13)
     # two barrels of beef in brine in the corner, a stone holds each lid down
     for x, z, rr, hh in ((COLD + .36, z0 - .36, .29, .74), (COLD + .98, z0 - .32, .25, .62)):
         b.barrel((x, 0, z), rr, hh, 14, 'wood', open_=False, hoops=(.12, .30, .70, .88)), b.drum((x, hh / 2, z), rr * 1.1, hh / 2)
@@ -469,9 +559,8 @@ def cold(b, r):
     for z in (-3.36, -2.42):
         b.box((COLD + .16, .82, z), (.15, .82, .045), 'slab', bev=.010, along=1)
     b.stop((COLD + .18, .83, -2.89), (.19, .83, .53))
-    for y, row in ((.42, ((-3.12, .13, .34, 'clay', 'linen'), (-2.82, .12, .30, 'clay', 'wood'), (-2.56, .10, .36, 'glaze', 'wood'))), (1.02, ((-3.16, .10, .24, 'glaze', 'linen'), (-2.90, .115, .28, 'clay', 'linen'), (-2.62, .10, .22, 'clay', 'wood'))), (1.62, ((-3.10, .11, .30, 'clay', 'wood'), (-2.60, .10, .26, 'glaze', 'linen')))):
-        for z, rr, hh, t, l in row:
-            b.jar((COLD + .19, y, z), rr, hh, t, 11, lid=l)
+    for y, row in ((.42, ((-3.14, 'tub', .15, .30), (-2.80, 'crock', .13, .34), (-2.54, 'wood', .105, .30))), (1.02, ((-3.18, 'crock', .10, .24), (-2.93, 'crock', .115, .30), (-2.62, 'tub', .13, .22))), (1.62, ((-3.14, 'linen', .11, .29), (-2.58, 'crock', .10, .25)))):
+        pots(b, y, row, lambda q, y, x: (x, y, q), COLD + .19)
     b.lathe([(.10, -.14), (.125, 0), (.10, .14), (.001, .14)], 12, (COLD + .20, 1.62 + .12, -2.86), 'wood', .01, axis=(1, 0, .12))
     # under the light a bucket and a birch broom
     b.lathe([(.115, 0), (.15, .26), (.135, .26), (.105, .03), (.001, .03)], 13, (w - .30, 0, -2.10), 'wood', .008)
@@ -489,7 +578,9 @@ def cold(b, r):
     fs, pl = NAMES.index('fieldstone'), NAMES.index('plaster')
     here = lambda p: (p[:, 2] < z0 + .01) & (p[:, 0] > COLD - .02)
     b.soil(lambda p, f, t: (here(p) * (t == pl) * .95 * step(1.25, .75, p[:, 1] + .45 * SOFT(p, .5)), None), 'fieldstone')
-    b.soil(lambda p, f, t: (None, here(p) * (.9 * step(.62, .0, np.abs(p[:, 1] - .95) + .5 * SOFT(p, .35)) * (p[:, 2] < front_ + .06) * (p[:, 1] > .1) * (t != NAMES.index('clay')) * (t != NAMES.index('glaze')) * (t < NAMES.index('food0')) * (t != NAMES.index('linen')) + .55 * step(.05, .4, SOFT(p, .4)) * (p[:, 1] < .05) * (p[:, 2] < -3.3))), None, 'moss')
+    b.soil(lambda p, f, t: (None, here(p) * (.62 * step(.40, .0, np.abs(p[:, 1] - .93) + .45 * SOFT(p, .30) + .12) * (p[:, 2] < front_ + .06) * (p[:, 1] > .1) * (t != NAMES.index('clay')) * (t != NAMES.index('glaze')) * (t < NAMES.index('food0')) * (t != NAMES.index('linen')) + .55 * step(.05, .4, SOFT(p, .4)) * (p[:, 1] < .05) * (p[:, 2] < -3.3))), None, 'moss')
+    for za, zb, ya, yb in ((SLOT[0] - .20, SLOT[1] + .20, SLOT[3], SLOT[3] + .20), (SLOT[0] - .18, SLOT[1] + .18, SLOT[2] - .15, SLOT[2]), (SLOT[0] - .17, SLOT[0], SLOT[2], SLOT[2] + .36), (SLOT[0] - .11, SLOT[0], SLOT[2] + .36, SLOT[3]), (SLOT[1], SLOT[1] + .11, SLOT[2], SLOT[2] + .33), (SLOT[1], SLOT[1] + .18, SLOT[2] + .33, SLOT[3])):
+        b.box((w - .01, (ya + yb) / 2, (za + zb) / 2), (.05 + .02 * (yb == SLOT[2]), (yb - ya) / 2 - .003, (zb - za) / 2 - .003), 'slab', bev=.012, wob=.04, along=2 if zb - za > .5 else 1)
     b.doors.append(Door((w - .02, (SLOT[2] + SLOT[3]) / 2, (SLOT[0] + SLOT[1]) / 2), (0, 0, (SLOT[1] - SLOT[0]) / 2), (0, (SLOT[3] - SLOT[2]) / 2, 0), (-1, 0, 0), 9.))
     b.doors.append(Door((w - .02, .99, zc), (0, 0, .15), (0, .09, 0), (-1, 0, 0), 6.))
 
@@ -509,7 +600,7 @@ def loft(b, r):
         for x in np.linspace(-half + .32, half - .32, 15 if z > WALL - .2 else 9):
             k += 1
             if z > WALL - .2 and k % 5 == 0:
-                b.take(basturma(80 + k), place((x, y - .075, z), r.uniform(-.3, .3), 0, 0, 1.15))
+                b.take(meat.dried(80 + k), place((x, y - .075, z), r.uniform(-.3, .3), 0, 0, 1.15))
             else:
                 b.take(sausages(80 + k, .36 + .03 * (k % 3), many=7, n=5), place((x, y - .045, z), r.uniform(-.35, .35), 0, 0, 1.15))
     for x, kind in ((-2.35, 0), (-1.70, 1), (3.0, 1), (3.62, 0)):
@@ -620,7 +711,7 @@ def front(b, r):
     for x in (a + .02, (a + c) / 2 + .1, c - .02):
         b.tube(b.bend([(x, y + .24, d + .01), (x, y + .20, z + .10), (x, y + .03, z + .01), (x, y - .02, z)], 2), .013, 5, 'iron')
     for x, piece, t, size, rr in ((a + .26, sausages(31), .1, 1.15, .018), (a + .48, sausages(32), -.15, 1.15, .018), (a + .92, meat.shin(33), .3, 1.15, .022), (a + 1.22, meat.shin(34, .44, -1), 2.9, 1.10, .022), (a + 1.76, meat.roast(35, 5, .30), .45, 1.15, .055), (a + 2.62, meat.roast(36, 5, .30, -1), 2.70, 1.15, .055),
-                                (a + 3.12, basturma(37), 3.0, 1.12, .018), (a + 3.36, basturma(38), .2, 1.12, .018), (a + 3.72, meat.roast(39, 6, .27), 2.6, .92, .055), (a + 4.18, sausages(40), .2, 1.15, .018)):
+                                (a + 3.12, meat.dried(37), 3.0, 1.12, .018), (a + 3.36, meat.dried(38), .2, 1.12, .018), (a + 3.72, meat.roast(39, 6, .27), 2.6, .92, .055), (a + 4.18, sausages(40), .2, 1.15, .018)):
         hung(b, piece, (x, y, z), t, size, .05, rr)
     for x, rr, hh, t, l in ((a + .25, .11, .20, 'glaze', 'wood'), (c - .3, .12, .24, 'clay', 'linen'), (c - .6, .09, .18, 'glaze', 'wood')):
         b.jar((x, lo - .02, d - .24), rr, hh, t, 10, lid=l)
@@ -635,6 +726,7 @@ def front(b, r):
     b.heap((w - .26, .455, zb + .3), .185, .42, .06, 'linen', 5, 12, 3, .035, flat=.6)
     # the knives over it, and at its foot the hole of the one the smallest belongs to
     z0, yk = .62, 2.12
+    b.steel.append((v3(w - .14, .8, .5), v3(w, 2.08, 4.0)))
     b.plank((w - .03, yk + .06, z0 - .10), (w - .03, yk + .06, 3.55), .13, .045, (-1, 0, 0), 'warm', 3, .006)
     z = z0
     for k, s in enumerate((.09, .15, .24, .40, .62, .92)):
@@ -649,19 +741,17 @@ def front(b, r):
     b.lathe([(.222, .425), (.205, .437), (.001, .434)], 12, (tx, 0, tz), 'end', .03)
     b.drum((tx, .215, tz), .24, .215)
     b.lathe([(.001, .436), (.06, .437), (.10, .452), (.098, .456), (.055, .444), (.001, .443)], 11, (tx - .03, 0, tz - .06), 'clay', .01)
-    for k in range(5):
-        b.plank((tx - .07 + .022 * k, .449 + .004 * k, tz - .10), (tx - .055 + .022 * k, .455 + .003 * k, tz - .02), .034, .005, UP, 'wool', wob=.2)
+    b.lathe([(.058, .446), (.066, .462), (.056, .490), (.030, .504), (.001, .508)], 14, (tx - .03, 0, tz - .06), 'food1', .05)      # a small round loaf
     b.lathe([(.022, .437), (.018, .455), (.017, .475), (.026, .502), (.024, .502), (.015, .476), (.001, .476)], 8, (tx + .09, 0, tz + .08), 'amber', .0)
     # a hide on the left wall, stretched to dry
     q = np.array([(-.95, .50), (-.62, .42), (-.25, .52), (.25, .50), (.62, .40), (.98, .52), (.86, .16), (.80, -.20), (1.0, -.58), (.60, -.46), (.10, -.56), (-.40, -.50), (-.98, -.62), (-.80, -.22), (-.84, .14)])
     yh, zh = 1.92, 2.62
     P = np.stack([np.full(len(q), -w + .05), q[:, 1] * 1.05 + yh, zh - q[:, 0]], 1)
-    m = np.array([-w + .075, yh, zh])
-    T = np.array([[m, P[k], P[(k + 1) % len(P)]] for k in range(len(P))])
-    b.tris(T[:, ::-1], np.stack([T[..., 2], T[..., 1]], -1)[:, ::-1], 'leather', b.group())
-    patch = lambda p: step(.10, .16, SOFT(p + 7.7, .26)) * (np.abs(p[:, 0] + w - .06) < .03) * (np.hypot(p[:, 1] - yh, (p[:, 2] - zh) * .6) < 1.)
-    lt = NAMES.index('leather')
-    b.soil(lambda p, f, t: (patch(p) * (t == lt), None), 'linen')
+    m = np.array([-w + .060, yh, zh])
+    o = np.concatenate([b.bend(np.concatenate([P[k:k + 1], P[k:k + 1] * .5 + P[(k + 1) % len(P)][None] * .5 + (m - P[k]) * .045, P[(k + 1) % len(P)][None]]), 1)[:-1] for k in range(len(P))])
+    rings = np.array([m + (np.concatenate([o, o[:1]]) - m) * f for f in (.02, .25, .45, .62, .78, .90, 1.)])
+    rings[1:-1, :, 0] += .012 * SOFT(rings[1:-1] + 3.3, .3)
+    b.grid(rings, np.stack([-rings[..., 2], -rings[..., 1]], -1), 'leather', b.group())
     for k in range(len(P)):
         if k % 2 == 0 or k in (5, 9):
             e = P[k] + unit(P[k] - m) * .10
@@ -702,9 +792,9 @@ def cleaver(b, at, s):
     tri = lambda a, c, x: np.array([[*put(np.array([a]), x), *put(np.array([m]), x), *put(np.array([c]), x)]])
     for k in range(len(face)):
         a, c = face[k], face[(k + 1) % len(face)]
-        b.tris(tri(a, c, -t), np.array([[a, m, c]]) + .3, 'slab', g)
+        b.tris(tri(a, c, -t), np.array([[a, m, c]]) + .3, 'iron', g)
     for k in range(4):
-        b.quads([[*put(np.array([inner[k], inner[k + 1]]), -t), *put(np.array([e[k + 1], e[k]]), -t * .45)]], [[inner[k], inner[k + 1], e[k + 1], e[k]]], 'plaster', g)
+        b.quads([[*put(np.array([inner[k], inner[k + 1]]), -t), *put(np.array([e[k + 1], e[k]]), -t * .45)]], [[inner[k], inner[k + 1], e[k + 1], e[k]]], 'slab', g)
     for k in range(len(q)):
         a, c = q[k], q[(k + 1) % len(q)]
         x0 = -t if k in (0, 5, 6, 7) else -t * .45

@@ -7,6 +7,7 @@ import os
 
 import numpy as np
 from PIL import Image
+from scipy.interpolate import PchipInterpolator
 
 from hand import Bag, Noise, UP, v3
 
@@ -35,9 +36,9 @@ def page():
 
     def n(x, y, size, z=0.):
         return no(np.stack([x, y, 0 * x + z], -1), size)
-    red = lambda w, h: crop('kebab/lamb.png', (74, 2, 234, 126), (w, h)) * (.98, .92, .92)
+    red = lambda w, h: crop('kebab/lamb.png', (74, 2, 234, 126), (w, h)) * (.70, .68, .66)
     mix = lambda a, b, k: a * (1 - k[..., None]) + b * k[..., None]
-    fat = lambda w, h: (np.array([.76, .67, .50]) * (.93 + .10 * n(*[q * s for q, s in zip(grid(w, h), (w, h))], 9.)[..., None] + .05 * np.random.default_rng(3).normal(size=(h, w, 1))))
+    fat = lambda w, h: (np.array([.60, .51, .37]) * (.93 + .10 * n(*[q * s for q, s in zip(grid(w, h), (w, h))], 9.)[..., None] + .05 * np.random.default_rng(3).normal(size=(h, w, 1))))
     soft = lambda a, lo, hi: np.clip((a - lo) / (hi - lo), 0, 1)
     # the covered side: fat lies on it like old snow, thick along the back (left) and over the round, and the meat comes through
     x, y, w, h = COVER
@@ -45,8 +46,9 @@ def page():
     X, Y = u * w, v * h
     r = red(w, h)
     r = r * (1 - .42 * np.exp(-((u - .52 - .10 * np.sin(v * 5) - .02 * n(X, Y, 14)) / .016) ** 2))[..., None]
-    much = .10 + .55 * np.exp(-(u / .30) ** 2) + .30 * np.exp(-((v - .42) / .16) ** 2) * (u < .8) + .42 * n(X * 1.0, Y * .45, 13, 2.) + .20 * n(X, Y * .5, 5, 5.)
-    lay(COVER, mix(r, fat(w, h), .92 * soft(much, .34, .46)))
+    much = .02 + .80 * np.exp(-(u / .34) ** 2) + .42 * np.exp(-((v - .42) / .20) ** 2) * (u < .85) + .30 * n(X * 1.3, Y * .30, 11, 2.) + .22 * n(X * 2., Y * .35, 4, 5.)
+    film = .55 * soft(much, .10, .75) + .40 * soft(much, .42, .60)          # first a haze, then a layer
+    lay(COVER, mix(r, fat(w, h), film))
     # inside: a skin over dark meat, deep red to brown, some fat where the kidneys were
     x, y, w, h = INNER
     u, v = grid(w, h)
@@ -71,7 +73,7 @@ def page():
     p = np.array([(.22, .30), (.62, .22), (.45, .62), (.84, .70), (.12, .78)])
     d = np.sort(np.stack([np.hypot(u - a + .03 * n(X, Y, 12), v - c + .03 * n(X, Y, 12, 6.)) for a, c in p]), 0)
     lay(CUT, mix(r, fat(w, h), np.clip(1.15 - (d[1] - d[0]) / .035, 0, 1) * .85))
-    lay(BONE, crop('cutting/art/bone.png', (0, 0, 180, 92), BONE[2:]) * (.94, .88, .78))
+    lay(BONE, crop('cutting/art/bone.png', (0, 0, 180, 92), BONE[2:]) * (.84, .77, .65))
     lay(FAT, fat(*FAT[2:]))
     return np.clip(out, 0, 1)
 
@@ -99,16 +101,18 @@ class Body:
         f = lambda q: np.broadcast_to(np.asarray(q, float), self.v.shape)
         self.q = [f(k) for k in (wide, front, back, mid, deep)]
         self.lump, self.seed, self.square = lump, seed, square
+        self.f = [PchipInterpolator(self.v, k) for k in self.q]
+        self.v = np.unique(np.concatenate([self.v[[0, -1]], np.linspace(self.v[0], self.v[-1], 17)]))
 
     def __call__(self, v, a):
         v, a = np.broadcast_arrays(np.asarray(v, float), np.asarray(a, float))
-        wide, front, back, mid, deep = (np.interp(v, self.v, k) for k in self.q)
+        wide, front, back, mid, deep = (f(v) for f in self.f)
         c, s = np.cos(a), np.sin(a)
         c, s = np.sign(c) * np.abs(c) ** self.square, np.sign(s) * np.abs(s) ** self.square
         k = 1 + self.lump * (np.sin(a * 3 + self.seed + 4 * v) + .7 * np.sin(a * 2 - 9 * v + self.seed * 2)) * np.clip(v * 8, 0, 1)
         return np.stack([mid + wide * c * k, -v * self.long, deep + np.where(s > 0, front, back) * s * k], -1)
 
-    def skin(self, b, n=14, turn=0, boxes=(COVER, INNER)):
+    def skin(self, b, n=20, turn=0, boxes=(COVER, INNER)):
         """turn 1: the back lies on the other side"""
         for k, box in enumerate(boxes):
             a = np.linspace(k * math.pi, (k + 1) * math.pi, n // 2 + 1)
@@ -117,7 +121,7 @@ class Body:
             u = u if turn ^ k else 1 - u
             b.grid(self(V, A), at(box, u[None].repeat(len(self.v), 0), V), TILE, self.group, flip=False)
 
-    def cap(self, b, v, n=14, box=CUT, dome=0.):
+    def cap(self, b, v, n=20, box=CUT, dome=0.):
         a = np.linspace(0, math.tau, n + 1)
         c = self(np.full(n + 1, float(v)), a)
         lo, hi = c.min(0), c.max(0)
@@ -143,16 +147,16 @@ def _backbone(b, s, a, v0, v1, many, r=.021):
     bone(b, p, np.where(np.arange(len(v)) % 2, 1.12, .74) * r, 6, .8)
 
 
-def hind(seed=1, long=1.08, side=1):
+def hind(seed=1, long=1.20, side=1):
     """a hind quarter of beef, hung by the sinew of its shank: thin, then the thick round, then the loin, hollow on the inside, cut flat below"""
     b = Bag(seed)
     r = b.r
     j = lambda n: 1 + r.uniform(-.05, .05, n)
     v = np.array([.03, .07, .13, .21, .30, .40, .51, .63, .76, .89, 1.])
-    s = Body(long, v, np.array([.026, .034, .040, .062, .112, .156, .166, .152, .148, .150, .140]) * j(11), np.array([.022, .029, .036, .056, .100, .132, .128, .098, .080, .076, .066]) * j(11),
-             [.020, .026, .034, .050, .080, .094, .064, .012, -.026, -.036, -.034], side * np.array([0, .004, .004, .008, .016, .004, -.012, -.022, -.014, -.004, .0]), 0, .035, seed)
+    s = Body(long, v, np.array([.028, .037, .046, .076, .140, .192, .204, .188, .180, .182, .168]) * j(11), np.array([.024, .032, .042, .068, .122, .160, .156, .122, .100, .094, .082]) * j(11),
+             [.020, .028, .038, .058, .092, .108, .074, .014, -.032, -.044, -.042], side * np.array([0, .004, .004, .008, .016, .004, -.012, -.022, -.014, -.004, .0]), 0, .035, seed)
     s.group = b.group()
-    s.skin(b, 16, side > 0)
+    s.skin(b, 20, side > 0)
     s.cap(b, 1.), s.cap(b, .03, box=FAT)
     e = math.pi if side > 0 else 0.
     _backbone(b, s, e + side * .10, .56, .985, 7)
@@ -163,16 +167,16 @@ def hind(seed=1, long=1.08, side=1):
     return b
 
 
-def fore(seed=2, long=.86, side=1):
+def fore(seed=2, long=1.02, side=1):
     """a fore quarter: broad, the chest hollow with seven ribs in it, thick at the shoulder below"""
     b = Bag(seed)
     r = b.r
     j = lambda n: 1 + r.uniform(-.05, .05, n)
     v = np.array([0, .05, .16, .30, .45, .60, .75, .88, 1.])
-    s = Body(long, v, np.array([.150, .172, .194, .204, .202, .192, .178, .156, .118]) * j(9), np.array([.056, .076, .092, .100, .108, .120, .134, .130, .098]) * j(9),
-             [-.016, -.030, -.042, -.048, -.044, -.026, .014, .050, .050], side * np.array([-.01, -.005, 0, 0, 0, .006, .012, .02, .03]), 0, .03, seed, .82)
+    s = Body(long, v, np.array([.180, .206, .232, .246, .244, .232, .214, .186, .138]) * j(9), np.array([.064, .088, .108, .118, .126, .140, .156, .150, .110]) * j(9),
+             [-.018, -.034, -.050, -.058, -.052, -.030, .016, .058, .056], side * np.array([-.01, -.005, 0, 0, 0, .006, .012, .02, .03]), 0, .03, seed, .82)
     s.group = b.group()
-    s.skin(b, 16, side > 0)
+    s.skin(b, 20, side > 0)
     s.cap(b, 1.), s.cap(b, 0.)
     e = math.pi if side > 0 else 0.
     _backbone(b, s, e + side * .10, .02, .97, 11, .022)
@@ -199,14 +203,14 @@ def roast(seed=3, ribs=5, long=.30, side=1):
     u = (xs - xs[0]) / long
     front, back = P[:8][::-1], np.concatenate([P[7:], P[:1]])[::-1]
     g = b.group()
-    b.grid(front, at(COVER, np.linspace(.75, .0, 8)[::-1][:, None].repeat(many, 1), u[None].repeat(8, 0)), TILE, g)
+    b.grid(front, at(COVER, np.linspace(.62, .02, 8)[::-1][:, None].repeat(many, 1), u[None].repeat(8, 0)), TILE, g)
     b.grid(back, at(INNER, np.linspace(.2, .9, 5)[:, None].repeat(many, 1), u[None].repeat(5, 0)), TILE, g)
     lo, hi = q.min(0), q.max(0)
     for k, turn in ((0, False), (many - 1, True)):
         c = P[:, k]
         m = c.mean(0) + v3(.004 if turn else -.004, .012, 0)
         uv = lambda t: at(STEAK, (t[..., 2] - lo[1]) / (hi[1] - lo[1]), 1 - (t[..., 1] - lo[0]) / (hi[0] - lo[0]))
-        f = np.array([[m, c[(i + 1) % len(c)], c[i]] if turn else [m, c[i], c[(i + 1) % len(c)]] for i in range(len(c))])
+        f = np.array([[m, c[i], c[(i + 1) % len(c)]] if turn else [m, c[(i + 1) % len(c)], c[i]] for i in range(len(c))])
         b.tris(f, uv(f), TILE, 0)
     for k in range(1, many, 2):
         d = r.uniform(-.008, .008)
@@ -223,8 +227,8 @@ def shin(seed=4, long=.46, side=1):
     s = Body(long, v, [.018, .024, .036, .056, .072, .080, .082, .080, .076], [.017, .022, .032, .048, .062, .068, .068, .066, .062], [.016, .020, .028, .040, .050, .056, .058, .056, .052],
              side * np.array([0, .003, .006, .010, .010, .006, 0, -.004, -.004]), 0, .09, seed)
     s.group = b.group()
-    s.skin(b, 14, side > 0, ((COVER[0] + 48, 0, 76, 158), INNER))
-    s.cap(b, 1.), s.cap(b, 0., 14, FAT)
+    s.skin(b, 20, side > 0, ((COVER[0] + 48, 0, 76, 158), INNER))
+    s.cap(b, 1.), s.cap(b, 0., box=FAT)
     m = v3(-.004 * side, -long, .004)
     bone(b, [m + UP * .04, m - UP * .012, m - UP * .018], [.026, .025, .021], 9)
     q = np.linspace(0, math.tau, 9)
@@ -232,6 +236,23 @@ def shin(seed=4, long=.46, side=1):
     f = np.array([[m - UP * .0185, ring[k], ring[k + 1]] for k in range(8)])
     b.tris(f, at(CUT, .2 + 0 * f[..., 0], .3 + 0 * f[..., 0]), TILE, 0)
     bone(b, [(0, -.06, 0), (0, .0, 0), (0, .030, 0), (0, .046, 0)], [.014, .014, .020, .012], 7)
+    return b
+
+
+def dried(seed=5, long=.40):
+    """basturma: a piece of beef pressed flat and dried under a crust of red pepper, on a string"""
+    b = Bag(seed)
+    r = b.r
+    v = np.array([0, .06, .2, .5, .8, .94, 1.])
+    s = Body(long, v, np.array([.030, .062, .078, .086, .080, .062, .030]) * (1 + r.uniform(-.06, .06, 7)), [.012, .022, .028, .031, .029, .022, .010], [.012, .022, .028, .031, .029, .022, .010], .012 * np.sin(v * 3 + seed), 0, .05, seed, .8)
+    s.v = np.sin(np.linspace(-1, 1, 13) * math.pi / 2) / 2 + .5
+    a, V = np.meshgrid(np.linspace(0, math.tau, 13), s.v)
+    b.grid(s(V, a), np.stack([a * .05, V * long], -1) + r.random(2), 'rust', b.group())
+    for q, up in ((0., True), (1., False)):
+        c = s(np.full(13, q), np.linspace(0, math.tau, 13))
+        m = c[:-1].mean(0)
+        b.tris(np.array([[m, c[k + 1], c[k]] if up else [m, c[k], c[k + 1]] for k in range(12)]), np.zeros((12, 3, 2)) + c[None, :3, :2], 'rust', 0)
+    b.tube([(-.03, -.03, 0), (-.012, .03, 0), (0, .05, 0), (.012, .03, 0), (.03, -.03, 0)], .0045, 4, 'rope')
     return b
 
 
