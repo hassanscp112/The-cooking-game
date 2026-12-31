@@ -90,6 +90,8 @@ static func price(id: String) -> int:
 func has(id: String) -> bool:
 	var w := Worth.ware(id)
 	var g := gifts()
+	if w.has("start"):                                       # every cart has it from the first morning
+		return true
 	if w.is_empty() or g == null or w.has("cut"):            # that one is bought again and again
 		return false
 	if not w.has("gift"):

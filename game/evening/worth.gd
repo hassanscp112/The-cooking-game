@@ -94,6 +94,8 @@ static func gift(id: String) -> Dictionary:
 
 ## What the shops of the small village sell, see market/. More places will come, and more shops: then a gift moves in there, `shop = true`. A food is bought once, and then its crate at the cart is always full: it is kept as "food_garlic"
 ## beside the gifts. `gift`: a station or a crate from the list above; it waits at the cart, tied up and paid. The price never changes.
+## `start`: every cart has it from the first morning (see Pantry.MORNING). It lies in the shop all the same, so that every food one sees there is one that can be
+## taken: it costs nothing, and its slate says it is yours.
 ## The order of places: the beginnings here, the rest in a larger village, a town and the capital
 const BOUGHT := "food_"
 const WARES := {
@@ -102,6 +104,7 @@ const WARES := {
 	lentils = {shop = "grocery", price = 5}, peas = {shop = "grocery", price = 5}, beetroot = {shop = "grocery", price = 5}, chili = {shop = "grocery", price = 5},
 	tomato = {shop = "grocery", price = 6}, pepper = {shop = "grocery", price = 6}, cucumber = {shop = "grocery", price = 6},
 	flour = {shop = "grocery", price = 8}, pumpkin = {shop = "grocery", price = 10}, honey = {shop = "grocery", price = 12},
+	onion = {shop = "grocery", price = 0, start = true}, carrot = {shop = "grocery", price = 0, start = true}, mushroom = {shop = "grocery", price = 0, start = true},
 	tail_fat = {shop = "butcher", price = 6}, bone = {shop = "butcher", price = 8}, lamb = {shop = "butcher", price = 12}, chicken = {shop = "butcher", price = 14},
 	bowls = {shop = "gear", price = 8, gift = "bowls"}, bowls_2 = {shop = "gear", price = 20, gift = "bowls_2"},
 	tea = {shop = "gear", price = 20, gift = "tea"}, mortar = {shop = "gear", price = 40, gift = "mortar"}, manqal = {shop = "gear", price = 60, gift = "manqal"},
@@ -146,6 +149,11 @@ static func ware(id: String) -> Dictionary:
 		if c[0] == id:
 			return {shop = "butcher", price = c[1], cut = true}
 	return WARES.get(id, {})
+
+
+## what one can really buy there: everything in WARES but what is at the cart anyway. "" for all shops
+static func for_sale(shop := "") -> Array:
+	return WARES.keys().filter(func(id: String) -> bool: return not WARES[id].has("start") and shop in ["", WARES[id].shop])
 
 
 static func price(what: String) -> int:
