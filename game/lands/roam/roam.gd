@@ -64,6 +64,7 @@ func _ready() -> void:
 	_wait = ColorRect.new()
 	_wait.color = Color(0.09, 0.06, 0.05)
 	_wait.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_wait.mouse_filter = Control.MOUSE_FILTER_IGNORE         # faded out it still lies over everything, and nobody could look around
 	add_child(_wait)
 	_words()
 	await get_tree().process_frame
@@ -106,7 +107,7 @@ func _ready() -> void:
 	_still = false
 	for i in 8:
 		await get_tree().process_frame
-	create_tween().tween_property(_wait, "modulate:a", 0.0, 0.8)
+	_uncover(0.8)
 	_say("WASD rides, the mouse looks, Shift is faster, E gets off\nM opens the map, hold T and the hours run", 14.0)
 
 
@@ -181,6 +182,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		pitch = clampf(pitch - e.relative.y * 0.0024, -1.4, 1.35)
 	elif e is InputEventMouseButton and e.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not _map.visible:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		_say("", 0.0)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		press(e.physical_keycode)
 
@@ -502,7 +504,13 @@ func _jump(q: Vector2) -> void:
 	realm.show_hour(hour)
 	for i in 4:
 		await get_tree().process_frame
-	create_tween().tween_property(_wait, "modulate:a", 0.0, 0.5)
+	_uncover(0.5)
+
+
+func _uncover(secs: float) -> void:
+	var t := create_tween()
+	t.tween_property(_wait, "modulate:a", 0.0, secs)
+	t.tween_callback(_wait.hide)
 
 
 ## the nearest place on a road

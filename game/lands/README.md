@@ -178,6 +178,7 @@ A land that stands alone looks as before (162 views of eight lands and the borde
 - `Solids` (lands/roam/solids.gd) makes trees, rocks, houses and bridges solid out of the drawn shapes, by the names of the crowds.
 - **Before building**: the desert with `ALL_ROUND=1 python3 desert.py` (its great wall is thrown away at the back otherwise, and here one walks round it).
 - **Give it away**: `tools/art/lands/pack.py` (rounds heights and places so they pack smaller), import, `godot --headless --export-debug "Windows map" build/map/TestMap.exe`, `godot --headless -s tests/pack_world.gd` (the squares, as World.pck beside the exe; two packs because one zip grew over 500 MB).
+- **Before giving it away, play it with a real mouse**: `xvfb-run -s "-screen 0 1280x720x24" python3 tools/art/lands/hands.py OUT godot --audio-driver Dummy --resolution 1280x720 res://lands/roam/roam.tscn` (python-xlib, 1 minute, ten pictures). The words of the tests go past the mouse, so they never saw that a faded cover swallowed it.
 - **Does the horse get through**: `roam.tscn -- OUT "follow N"` rides road N to its end and says where it got stuck and how long the frames took.
 - Trap: the renderer has one filter per picture. A picture read softly in one place and dot by dot in another needs `texelFetch` for the second, or every border has a gap a metre wide that nobody draws.
 - Not in it: the camp and the village (their light is another one, look/night.gd, and they stand at their own heights), water in border squares, sounds of the lands.
