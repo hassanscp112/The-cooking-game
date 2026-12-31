@@ -5,6 +5,7 @@ class_name Saved
 ##   Saved.start_new(everything)   the same, but the old one is laid aside, never thrown away, and a new one begins. true: every way of
 ##                       cooking is there from the start, to try things out. false: only soup, and travelers bring the rest
 ##   Saved.start_new(false, true)   a journey: an open cart, and a fire one has to build. Everything else is the endless game
+##   Saved.start_new(true, true)    a journey with both carts and a camp that stands already, to try the road at once
 ##   Saved.old()         the carts that were laid aside, newest first: [{file, day, coins, everything}]
 ##   Saved.take_back(file)   that one goes on, and today's is laid aside
 ## Written every morning, now and then, and when one stops, see evening.gd.
@@ -38,7 +39,7 @@ static func _in_short(c: Dictionary) -> Dictionary:
 
 
 static func go_on() -> void:
-	pass
+	both_carts = false
 
 
 ## empty if there is none. A file that broke while it was written doesn't count: then the one before it does
@@ -84,7 +85,11 @@ static func write(w: Dictionary) -> bool:
 	return DirAccess.rename_absolute(dir + NAME + ".new", dir + NAME) == OK
 
 
+static var both_carts := false                                # see start_new(true, true)
+
+
 static func start_new(with_everything := true, as_journey := false) -> void:
+	both_carts = with_everything and as_journey
 	everything = with_everything and not as_journey
 	journey = as_journey
 	_lay_aside()

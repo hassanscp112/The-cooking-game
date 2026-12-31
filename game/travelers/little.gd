@@ -127,6 +127,7 @@ func leave(way: Array) -> void:
 	state = "leaving"
 	breath = 1.0
 	lean = Vector3.ZERO
+	if goes_on and not await _wish_away(run): return
 	if eats == "bounce" and why and sitting == 0.0 and not await Moods.hop(self, run): return
 	if is_down() and not await _get_up(run): return
 	if _with_parent("leaving"):

@@ -33,6 +33,8 @@ with `people()`, so cooks walk round everybody, the shopkeepers too.
   is set (a friend came, the night is over).
 - What lies about at somebody's place (the heap of leaves, the basket) goes through `leaves_out()`, then it stays there at night.
 - The two children only run while both are where the clock says. If one falls behind, both come together at the start of a round and wait for the next.
+- The carrier's walk is reckoned out beforehand (`_road` in carrier.gd: one line per house, there and back, with the places where it rests), and `_metres` says how far along it the clock wants it. It walks a little quicker or slower until it is there (`_hurries`), and looks back at the door a little shorter when it came late. So a friend whose machine stood still for a moment while coming in soon sees it where the others do. Give it no way of its own (`way_to`) on this line. If you change how long it kneels, rests or pours, measure again and change the numbers at the top.
+- What two players should see alike must not come from `_luck` or `beat`, those run differently on every machine. Take `clock()`, or a seed from the number of the round.
 - Somebody new: a class that `extends Neighbour`, its day in `_day(run)`, and after every `await` a look at whether it is still `run`.
 - A thing in a fist: zero in the middle of the grip, +Y out at the thumb's side, -Z where the knuckles look. If a wrist has to bend too far, turn the thing
   in the fist (`_round()` of the grocer, `_across()` of the raker), not the hand.
@@ -41,7 +43,7 @@ with `people()`, so cooks walk round everybody, the shopkeepers too.
 
     godot --fixed-fps 30 --path game res://villagers/tests/show.tscn -- OUT "hour 11; shop butcher; cam 0 1.6 2 0 1.2 0 40; wait 3; tell paid; every 0.3 12 a"
     godot --fixed-fps 30 --path game res://villagers/tests/show.tscn -- OUT "hour 12; village; who raker; on 20 1.0 3.6; wait 2; turn a 0.9 3; every 1 12 b"
-    godot --headless --fixed-fps 30 --path game res://villagers/tests/run.tscn -- grocery       # also: butcher, gear, morning, afternoon, rest, evening, far
+    godot --headless --fixed-fps 30 --path game res://villagers/tests/run.tscn -- grocery       # also: butcher, gear, morning, afternoon, rest, evening, far, comes
     game/villagers/tests/two.sh                                                                 # two players, the second one comes later. Alone on the machine
     BUY="grocery honey 30" godot --write-movie OUT.avi --fixed-fps 30 --path game res://villagers/tests/film_buys.tscn       # buying, the way the player sees it
 

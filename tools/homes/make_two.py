@@ -38,7 +38,7 @@ def thin(v, u, c, w, t, off, small):
     """as in make.py, but the light may be a little coarser: there are two homes to draw at once"""
     a = np.concatenate([c, w[:, 1:]], 1)
     keep = np.asarray(make.thinner(v, u * .1, a * .1, t[small], .0015, crumbs=False)).reshape(-1, 3) if small.any() else t[:0]
-    t = make.thinner(v, u * .3, a * [.24, .18, .22, .22, .24], t[~small], off, crumbs=False)
+    t = make.fairly(v, u * .3, a * [.24, .18, .22, .22, .24], t[~small], off)
     t = make.foods.real(v, np.concatenate([np.asarray(t).reshape(-1, 3), keep]))
     t, v, u, c, w = make.used(t, v, u, c, w)
     return v, u, c, w, t

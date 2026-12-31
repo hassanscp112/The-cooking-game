@@ -1,8 +1,15 @@
 extends Node
 ## The very first thing that runs: the pictures and models are read in beside everything else, on the processor's other cores. The scripts
 ## take what they need with load() as ever, and find it there already. main.gd says when the menu is open.
+## Behind the menu it goes on with what the hands can do: some 200 scripts, which took a second and a half in one go when one began to cook
+## or came to a friend, and on a phone much longer.
+
+const JOBS := "res://input/jobs/"
+const A_BIT := 5000              # so many microseconds of every picture, but at least one script,
+const SHARE := 0.2               # and more when the pictures take long anyway
 
 var _asked: PackedStringArray = []
+var _jobs: Array[Resource] = []  # kept, or they would be forgotten again
 
 
 func _init() -> void:
@@ -21,12 +28,30 @@ func _ask(dir: String) -> void:
 				_asked.append(dir + f)
 
 
-## what nobody has taken by now may go again
-func done() -> void:
+## What nobody has taken by now may go again. `learn`: only in the real game. The checks with several players count on their clocks that
+## who comes to a friend is a second and a half late
+func done(learn: bool) -> void:
 	for f in _asked:
 		ResourceLoader.load_threaded_get(f)
 	_asked.clear()
-	queue_free()
+	for f in ResourceLoader.list_directory(JOBS) if learn else PackedStringArray():
+		if f.ends_with(".gd"):
+			_asked.append(JOBS + f)
+	set_process(true)
+
+
+func _ready() -> void:
+	set_process(false)
+
+
+func _process(dt: float) -> void:
+	var t := Time.get_ticks_usec()
+	var much := maxi(A_BIT, int(dt * 1e6 * SHARE))
+	while not _asked.is_empty() and Time.get_ticks_usec() - t < much:
+		_jobs.append(load(_asked[-1]))
+		_asked.remove_at(_asked.size() - 1)
+	if _asked.is_empty():
+		set_process(false)
 
 
 const STORE := "user://shader_cache/SceneShaderGLES3/"

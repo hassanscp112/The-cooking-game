@@ -61,9 +61,12 @@ func shoved(push: Vector2) -> void:
 		standing = false
 
 
+var led := false                 # a job takes you to the place where you stand for it: a friend who only stands there makes room
+
+
 ## with my own feet, not only pushed aside
 func walks() -> bool:
-	return v.length() > 0.4
+	return led or v.length() > 0.4
 
 
 ## one drawn frame. `way`: where you want to go, seen from your body, length 0..1
@@ -187,6 +190,8 @@ func _friends(c: Cook, to: Vector2, dt: float) -> Vector2:
 		if far >= WIDE * 2.0:
 			continue
 		if not walks() and not o.news.get("walks", false) and c.peer < o.peer:        # both only stand: one of them stays. Each sees the other a moment late, and if both gave way they could run off together
+			continue
+		if led and not o.news.get("walks", false) and Hand.MOODS.find("busy") not in o.news.get("mood", []):      # you go on, and it gives way on its own machine, or both would stop where they touch
 			continue
 		var away := d / far if far > 0.01 else Vector2.from_angle(float(c.seat) * 2.0)
 		var closing := -v.dot(away)

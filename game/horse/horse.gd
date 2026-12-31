@@ -35,6 +35,7 @@ var brisk := 0.7                                  # how hard it stops, metres a 
 var ground := func(_p: Vector3) -> float: return 0.0
 var watch := Callable()                           # gives the place it looks at, or null
 var led := Callable()                             # something else says where it is while this is there: led(dt) sets position, yaw, speed and _turning. See travel/travel.gd
+var turns := Vector2(-1.75, 1.75)                  # so far its head turns, to the right and to the left: less where somebody stands beside it
 var reined := false                               # it is before a cart: it looks where it goes, and the collar holds its blanket
 var nose := Callable()                            # gives the place its nose wants to be at, or null
 var low := 0.0                                    # how low it carries its head: 0 as usual, 1 at the height of a table, 2 at its hooves
@@ -45,6 +46,7 @@ var _path: Array[Vector3] = []
 var _from := Vector3.ZERO                         # where the piece of the way began that it is on
 var _end := INF                                   # and which way it stands at the end of it
 var _turning := 0.0
+var supple := 0.14                                # so far its back bends in a turn. Between two shafts there is less room for that, see travel/travel.gd
 var _beat := 0.0                                  # where in its stride it is
 var _going := false
 var _trot := 0.0                                  # 0 walks, 1 trots
@@ -149,7 +151,7 @@ func _order(n: int) -> float:
 
 
 func _stands() -> float:
-	return minf(lerpf(DOWN, QUICK, _trot), 0.64 / (0.52 + 0.40 * speed))      # and never longer than its legs reach
+	return minf(lerpf(DOWN, QUICK, _trot), 0.64 / (0.52 + 0.40 * absf(speed)))      # and never longer than its legs reach
 
 
 func _home(n: int, p: Vector3, a: float) -> Vector3:
@@ -389,7 +391,7 @@ func _trunk(dt: float) -> void:
 	_drop.follow(lerpf(0.030, 0.044, _trot) * go, dt)
 	bones.lift = Vector3(-0.022 * s.x + 0.006 * s.y + 0.016 * sin(w) * go, -(_drop.now as float) - 0.012 * absf(s.x) + lerpf(lerpf(0.011 * cos(2.0 * w), 0.026 * cos(2.0 * w - 0.5), _trot), 0.050 * cos(w - 5.0), _jump) * go, 0.004 * s.z)
 	bones.tilt = Vector3(slope + lerpf(0.010 * cos(2.0 * w + 0.9), 0.060 * cos(w - 3.4), _jump) * go, 0.020 * sin(w + 0.4) * go * (1.0 - _jump), -0.060 * s.x + 0.022 * sin(w) * go * (1.0 - _jump))      # galloping it rocks, once in a stride
-	bones.bend = Vector3(-0.012 * cos(2.0 * w) * go + 0.004 * breath, clampf(_turning * 0.16, -0.14, 0.14) - 0.016 * sin(w) * go, 0.050 * s.x - 0.020 * sin(w) * go)
+	bones.bend = Vector3(-0.012 * cos(2.0 * w) * go + 0.004 * breath, clampf(_turning * 0.16, -supple, supple) - 0.016 * sin(w) * go, 0.050 * s.x - 0.020 * sin(w) * go)
 	for i in 2:
 		bones.flap[i] = 0.010 + 0.022 * (0.5 + 0.5 * breath) + (0.012 if reined else 0.05) * go * maxf(0.0, sin(w + PI * i))
 	for n in 4:
@@ -427,12 +429,13 @@ func _look(dt: float) -> void:
 	if to != null:
 		var from := bones.place[bones.at.head] + Vector3(0, -0.25, -0.2)
 		var d: Vector3 = global_transform.affine_inverse() * (to as Vector3) - from
-		want = Vector2(clampf(atan2(d.y, Vector2(d.x, d.z).length()) - NOSE_DOWN, -0.85, 0.32), clampf(atan2(-d.x, -d.z), -1.75, 1.75))
+		want = Vector2(clampf(atan2(d.y, Vector2(d.x, d.z).length()) - NOSE_DOWN, -0.85, 0.32), atan2(-d.x, -d.z))
 	if there != null:                                        # the nose goes first
 		var d: Vector3 = global_transform.affine_inverse() * (there as Vector3) - bones.place[bones.at.head]
 		want = Vector2(0.08, clampf(atan2(-d.x, -d.z), -1.6, 1.6))
 	if reined:
 		want = Vector2(clampf(want.x, -0.35, 0.0), clampf(want.y, -0.30, 0.30) + clampf(_turning * 0.35, -0.2, 0.2))
+	want.y = clampf(want.y, turns.x, turns.y)
 	_aim.follow(want, dt)
 	var a: Vector2 = _aim.now
 	var nod := lerpf(lerpf(0.045, 0.018, _trot) * cos(2.0 * TAU * _beat + 2.4), 0.075 * cos(TAU * _beat - 0.4), _jump) * go - 0.24 * sin(_nod * TAU * 2.0) * minf(1.0, _nod * 3.0)

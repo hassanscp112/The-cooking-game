@@ -400,6 +400,18 @@ func _hurling() -> void:
 	await fling()
 	await wait(0.4)
 	check("empty hands do nothing with it", f.state == FlatHands.FREE, f.state)
+	var back := func() -> void:                              # it comes flying at your chest
+		var fwd := -f.cook.facing().z
+		o.global_position = f.cook.head + Vector3(fwd.x, 0, fwd.z).normalized() * 2.0 - Vector3.UP * 0.2
+		o.fly(Vector3(-fwd.x * 6.0, 1.2, -fwd.z * 6.0), Vector3.ZERO)
+	await stand(-3.0, 1.9, Vector3(0, 1.4, 1.9))
+	back.call()
+	await wait(0.6)
+	check("what you threw away and bounces back doesn't end in your hand", f.hand().held == null, f.hand().held)
+	await wait(2.6)
+	back.call()
+	await wait(0.6)
+	check("later it can be caught like anything else", f.hand().held == o, f.hand().held)
 
 
 ## a click before your feet, and where nothing at all is

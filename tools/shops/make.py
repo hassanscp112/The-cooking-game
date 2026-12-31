@@ -19,12 +19,12 @@ import room_butcher
 import rooms
 from hand import Bag, fine
 from sdfkit import Glb
-from thin import thinner, used
+from thin import fairly, thinner, used  # noqa: F401
 from tiles import METRES, NAMES
 
 OUT = os.path.join(HERE, '..', '..', 'game', 'shops')
 GLOW, COAL, HORN, WOOL, ROPE = (NAMES.index(q) for q in ('glow', 'coal', 'horn', 'wool', 'rope'))
-FOOD = NAMES.index('food0')                                      # from here on: skins of foods
+FOOD = [i for i, q in enumerate(NAMES) if q.startswith(('food', 'more'))]     # skins of foods
 squeeze = lambda x: np.sqrt(np.clip(x, 0, 4) / 4)
 
 
@@ -45,9 +45,9 @@ def thin(v, u, c, w, t, off, small=None, food=None):
     a = np.concatenate([c, w[:, 1:]], 1)
     keep = t[:0] if small is None or not small.any() else np.asarray(thinner(v, u * .1, a * .1, t[small], .0015, crumbs=False)).reshape(-1, 3)
     if food is not None and food.any():
-        keep = np.concatenate([keep, np.asarray(thinner(v, u * .5, a * [.40, .28, .30, .30, .40], t[food & ~small], min(off, .009), crumbs=False)).reshape(-1, 3)])
+        keep = np.concatenate([keep, fairly(v, u * .5, a * [.40, .28, .30, .30, .40], t[food & ~small], min(off, .009), most=.002)])
         small = small | food
-    t = thinner(v, u * .5, a * [.40, .28, .30, .30, .40], t if small is None else t[~small], off, crumbs=False)
+    t = fairly(v, u * .5, a * [.40, .28, .30, .30, .40], t if small is None else t[~small], off)
     t = np.concatenate([np.asarray(t).reshape(-1, 3), keep])
     t = foods.real(v, t)
     t, v, u, c, w = used(t, v, u, c, w)
@@ -150,7 +150,7 @@ def make(name, quick, glb):
     v, uv, c, w, tri = corners(p[k], u[k], bl[k], t[k], s[k], l[k])
     can = k.sum()
     small = np.isin(t[k][:, 0], (WOOL, ROPE)) | np.isin(s[k], list(getattr(b, 'fine', ())))
-    food = t[k][:, 0] >= FOOD
+    food = np.isin(t[k][:, 0], FOOD)
     if getattr(b, 'grain', None):
         off, bits, at = by_reach(v, tri, b.grain), [], 0
         for o in np.unique(off):

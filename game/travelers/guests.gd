@@ -750,7 +750,7 @@ func _free_place(n: int) -> float:
 			var p := it.global_position
 			if it != t.bowl and p.y > 0.9 and Vector2(p.x - x, p.z - PUT_Z).length() < 0.24:
 				far += 5.0
-			elif it != t.bowl and p.y > 0.9 and absf(p.x - x) < 0.21 and p.z < PUT_Z and it.skin.mesh.get_aabb().size.y > 0.15:
+			elif it != t.bowl and p.y > 0.9 and absf(p.x - x) < 0.21 and p.z < PUT_Z and it.skin.mesh and it.skin.mesh.get_aabb().size.y > 0.15:      # (the tripod in a cook's hands has several)
 				far += 2.0                                      # behind a jug or the pot no cook would find it
 		for m: int in _meals:
 			if m != n and _meals[m].has("back") and absf(_meals[m].back - x) < 0.6:
@@ -866,6 +866,63 @@ func _ours_again(b: Item) -> void:
 		o.set_boss(1)
 	b.set_boss(1)
 	b.reset_physics_interpolation()
+
+
+# ------------------------------------------------------------ the camp breaks up, see Journey.breaks_up()
+
+const STILL_WAITS := ["together", "coming", "helping", "waiting", "resting", "staying"]
+
+## The host asks this now and then while the carts get ready for the road. Whoever has no food, and none on its way, gets up and goes on along the road, a family
+## together. Who has some eats up, a little quicker, brings the bowl back and pays as always
+func goes_on() -> void:
+	var there: Array[Item] = []
+	for id in _on_counter():
+		if _good(kitchen.thing(id)) and not _in_store(kitchen.thing(id)):
+			there.append(kitchen.thing(id))
+	for n: int in who.keys():
+		var t: Traveler = who[n]
+		if is_off(t) or is_instance_valid(t.big):
+			continue
+		var all := family(t)
+		if all.all(func(o: Traveler) -> bool: return is_off(o) or _has_nothing(o, there)):
+			_all(_goes_on, [n])
+		elif all.any(func(o: Traveler) -> bool: return _meals.has(o.number) and not o.brisk):
+			_all(_hurries, [n])
+
+
+static func is_off(t: Traveler) -> bool:
+	return t.state in ["leaving", "away"]
+
+
+## nobody needs the counter any more
+func nobody_left() -> bool:
+	return who.values().all(is_off)
+
+
+func _has_nothing(t: Traveler, there: Array[Item]) -> bool:
+	if t.state not in STILL_WAITS or t.gift or t._holding or _meals.has(t.number) or _asked.has(t.number):      # the last one: a cook is just holding something out to it
+		return false
+	return not (t.state == "waiting" and there.any(func(it: Item) -> bool: return it.kind not in t.had and (_evening() == null or _evening().meant_for(t.number, it))))
+
+
+@rpc("authority", "reliable")
+func _hurries(n: int) -> void:
+	for o: Traveler in family(who[n]) if who.has(n) else []:
+		o.brisk = true
+
+
+@rpc("authority", "reliable")
+func _goes_on(n: int) -> void:
+	if not who.has(n):
+		return
+	var way := Paths.way_on(who[n].spot)
+	for o: Traveler in family(who[n]):                       # the big one first: the children look whether it goes, and take its hand
+		if not is_off(o):
+			o.goes = true
+			o.goes_on = true
+			if _evening():
+				_evening().takes_back(o.number)
+			o.leave(way)
 
 
 func _on_gone(n: int) -> void:

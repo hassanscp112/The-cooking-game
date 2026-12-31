@@ -204,7 +204,7 @@ func _warm_up() -> void:
 	for h in hands:
 		h.queue_free()
 	_warm = true
-	get_node("/root/Reader").done()
+	get_node("/root/Reader").done(lively)
 	pace.opened(Time.get_ticks_msec() * 0.001)
 	_uncover()
 

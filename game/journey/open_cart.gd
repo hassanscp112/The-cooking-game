@@ -146,6 +146,11 @@ func join(k: float) -> void:
 		one.rotation.y = -s * (tip - foot - (TIP.z - APART)) / TIP.x
 
 
+## there a hand has one of the two, `x` from the rail, wherever they are now. `side`: 1 the right one, -1 the left one
+func on_shaft(x: float, side: float) -> Vector3:
+	return (get_node("Shafts/Shaft_r" if side > 0.0 else "Shafts/Shaft_l") as Node3D).global_transform * Vector3(x, 0.062 if x > 2.9 else 0.03 if x > 2.6 else 0.008, (0.366 - APART) * side)
+
+
 ## 0: light, 1: as full as it can be, more: too full
 func sag(full: float) -> void:
 	_full = full

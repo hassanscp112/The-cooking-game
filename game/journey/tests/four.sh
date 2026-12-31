@@ -41,7 +41,10 @@ if all(said.values()):
     lie = said["half"]["fire"]["pieces"]
     lie = [n for n in (json.loads(lie) if isinstance(lie, str) else lie) if n]
     loose = [i + 1 for load in said["half"]["loose"] for i in load]
-    want("two lay pieces at once: %d lie in the fire, every one is there once, and nothing burns" % len(lie), 8 <= len(lie) <= 13 and sorted(lie + loose) == list(range(1, 22)) and not said["half"]["warm"] and said["half"]["wood"] == 0)
+    # One lays 7 and the other 6, each the next one that they see missing. When both always reach for the same one in the same moment, the host lets one of them have it: 7. Never the same one: 13
+    want("two lay pieces at once: %d lie in the fire, 7 to 13 can be right" % len(lie), 7 <= len(lie) <= 13)
+    want("every one is there once, in the fire or in its load", sorted(lie + loose) == list(range(1, 22)))
+    want("and nothing burns yet", not said["half"]["warm"] and said["half"]["wood"] == 0)
     want("nothing is left over", said["burns"]["loose"] == [])
     want("then it burns, and the pot hangs", said["burns"]["warm"] and said["burns"]["up"])
     want("the rope is cut: a folded roof and a shelf, four put them on the cart at once, each is there once", [said[w]["roof"] for w in ("ordered", "cloth", "open", "end")] == [1, 1, 1, 2] and len(said["ordered"]["parts"]) == 2 and not said["cloth"]["parts"] and said["cloth"]["stands"] == [1, 1])
