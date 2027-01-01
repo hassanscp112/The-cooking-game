@@ -42,15 +42,15 @@ static func make(place_: String, id_: String, root: Node3D, spot: Transform3D, t
 	return s
 
 
-## the same in an open box of its own, 0.30 m wide and deep: one lot of it, or as many as fit
-static func in_box(place_: String, id_: String, spot: Transform3D) -> Shelf:
+## the same in an open box of its own, `half` as large: one lot of it, or as many as fit
+static func in_box(place_: String, id_: String, spot: Transform3D, half := BOX) -> Shelf:
 	var s := Shelf.new()
 	s.name = "Shelf_" + place_
 	s.place = place_
 	s.id = id_
 	s.kind = "ware_" + id_
 	s.lot = Worth.pieces(id_)
-	for l: Array in GoodsCart.lies([s.kind], BOX):
+	for l: Array in GoodsCart.lies([s.kind], half):
 		s.pile.append(spot * (l[1] as Transform3D))
 	var all := s.pile.size()
 	s.most = maxi(all - all % s.lot, s.lot)

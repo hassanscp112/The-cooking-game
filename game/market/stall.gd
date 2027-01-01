@@ -23,7 +23,7 @@ const DROPPED := 15.0                                        # seconds until wha
 const OUT := 1.2                                             # so far outside the shop
 const SEEN := 6.0                                            # so far from the shop nobody sees what goes on in there
 const LOST := 14.0                                           # and not farther than this: a thing hops back
-const TRAY := 0.25                                           # half its width
+const TRAY := 0.25                                           # half its width, where `root` doesn't say another one: WIDE
 const BOWL := 0.085
 const TIPS := deg_to_rad(5.0)
 const FEW := 26                                              # coins to be seen in the bowl
@@ -55,7 +55,9 @@ var wares := {}                                              # place -> where it
 var shelves := {}                                            # place -> Shelf
 var on_tray := {}                                            # what lies there and nobody has paid -> how many
 var inside := 0                                              # coins in the bowl
+var by_cart := false                                         # the trader's cart at the camp, see trader/stand.gd. What lies about there is the cooks' own
 var table := Tray.new()
+var half := TRAY
 var _plank: Node3D
 var _tray: Node3D
 var _bowl: Node3D
@@ -89,6 +91,7 @@ var _mid := Vector3.ZERO                                     # the middle betwee
 var _before := Vector2.INF                                   # where one stands to buy
 var _basket := Transform3D(Basis(), Vector3.INF)             # where the basket to borrow stands
 var _no_basket := 0.0
+var _has_lent := 0                                           # the trader's own one
 var _idle := {}                                              # a lent basket nobody wants -> so long already
 var _swept := {}                                             # what is paid and lies on the tray -> so long
 var _out := {}                                               # what the cooks in here carry and haven't paid -> how many
@@ -111,6 +114,8 @@ class Tray:
 
 
 func _ready() -> void:
+	by_cart = root is CartStand
+	half = CartStand.WIDE if by_cart else TRAY
 	_plank = root.find_child("plank", true, false)
 	_tray = root.find_child("tray", true, false)
 	_bowl = root.find_child("bowl", true, false)
@@ -129,7 +134,10 @@ func _ready() -> void:
 			_empty[str(n.name)] = (n as Node3D).global_transform.orthonormalized()
 		elif str(n.name) in ["door", "keeper", "tray"]:
 			spots.append(Vector2(n.global_position.x, n.global_position.z))
-	for id: String in Worth.for_sale(shop):
+	if by_cart:
+		for at: Transform3D in _empty.values():
+			spots.append(Vector2(at.origin.x, at.origin.z))
+	for id: String in Worth.for_sale(shop) if not by_cart else []:
 		if not wares.has(id):
 			push_warning("the %s has no place for %s" % [shop, id])
 	for p in spots:
@@ -155,16 +163,18 @@ func _ready() -> void:
 	if _tray:
 		_counter()
 	_todays()
+	if by_cart:
+		will_have(root.far)
 	for id: String in wares:
 		var at := root.find_child("price_" + id, true, false) as Node3D
 		if at:
-			_slates[id] = _slate(at, 0.7)
+			_slates[id] = slate(at, 0.7)
 	var top := root.find_child("price_cut", true, false) as Node3D
 	if top:
-		_slates.cut = _slate(top, 0.8)
+		_slates.cut = slate(top, 0.8)
 	var sum := root.find_child("slate", true, false) as Node3D
 	if sum:
-		_slates[""] = _slate(sum, 1.0)
+		_slates[""] = slate(sum, 1.0)
 	_draw_slates()
 	market.bought.connect(func(_id: String) -> void: _draw_slates())
 	var mm := MultiMesh.new()
@@ -208,7 +218,7 @@ func _opens(place: String, spot: Node3D, spots: Array[Vector2]) -> void:
 func _counter() -> void:
 	table.spot = "shop_" + shop
 	table.at = Vector2(_tray.global_position.x, _tray.global_position.z)
-	table.half = Vector2(TRAY, TRAY)
+	table.half = Vector2(half, half)
 	table.top = _tray.global_position.y
 	table.turn = _tray.global_basis.get_euler().y
 	add_child(table)
@@ -220,7 +230,7 @@ func _counter() -> void:
 	_body.physics_material_override.friction = 1.0
 	var c := CollisionShape3D.new()
 	var b := BoxShape3D.new()
-	b.size = Vector3(TRAY * 2.0, 0.03, TRAY * 2.0)
+	b.size = Vector3(half * 2.0, 0.03, half * 2.0)
 	c.shape = b
 	c.position.y = -0.015
 	_body.add_child(c)
@@ -244,7 +254,7 @@ func _purse() -> void:
 	var to := _tray.global_position - _bowl.global_position if _tray else _bowl.global_basis.z      # from the keeper to who buys
 	var z := Vector3(to.x, 0, to.z).normalized()
 	var own := root.find_child("purse", true, false) as Node3D
-	var at := own.global_position if own else (_tray if _tray else _bowl).global_position + Vector3.UP.cross(z) * (TRAY + 0.16) + Vector3.DOWN * 0.04
+	var at := own.global_position if own else (_tray if _tray else _bowl).global_position + Vector3.UP.cross(z) * (half + 0.16) + Vector3.DOWN * 0.04
 	_lies = Transform3D(Basis(Vector3.UP.cross(z), Vector3.UP, z) * Basis(Vector3.UP, -0.2), at)
 	_pouch.collision_layer = 0
 	_pouch.collision_mask = 0
@@ -261,7 +271,7 @@ func _purse() -> void:
 	var tag := Node3D.new()
 	tag.transform = Transform3D(Basis(Vector3.RIGHT, -0.30), Vector3(0.012, 0.034, 0.055))
 	_pouch.add_child(tag)
-	_have = _slate(tag, 0.52)
+	_have = slate(tag, 0.52)
 	_pouch.visible = false
 	add_child(_pouch)
 	_pouch.global_transform = _lies
@@ -289,7 +299,7 @@ func over_tray(p: Vector3, more := 0.0) -> bool:
 	if _tray == null:
 		return false
 	var q := _tray.global_transform.affine_inverse() * p
-	return absf(q.x) < TRAY + 0.03 + more and absf(q.z) < TRAY + 0.03 + more and q.y > -0.06 and q.y < 0.5
+	return absf(q.x) < half + 0.03 + more and absf(q.z) < half + 0.03 + more and q.y > -0.06 and q.y < 0.5
 
 
 ## a basket that stands on the tray
@@ -598,9 +608,12 @@ func _lend(dt: float) -> void:
 	if _basket.origin == Vector3.INF or market.gather() == null:
 		return
 	var lent := market.lent()
+	var enough := LEND
+	if by_cart:                                              # it has one
+		enough = lent.size() + 1 if kitchen.thing(_has_lent) == null else 0
 	for t: Trug in lent:
 		var p := Vector2(t.global_position.x, t.global_position.z)
-		var idle := t.worn == 0 and t.holders.is_empty() and t.things.is_empty() and p.distance_to(centre) < wide + LOST and t.global_position.distance_to(_basket.origin) > 0.4
+		var idle := t.worn == 0 and not t.hooked and t.holders.is_empty() and t.things.is_empty() and p.distance_to(centre) < wide + LOST and t.global_position.distance_to(_basket.origin) > 0.4
 		if not idle or kitchen.cooks.values().any(func(c: Cook) -> bool: return c.place.distance_to(p) < 3.0):
 			_idle.erase(t.id)
 			continue
@@ -610,11 +623,12 @@ func _lend(dt: float) -> void:
 			market.takes_back(t)
 	if lent.any(func(t: Trug) -> bool: return t.worn == 0 and t.global_position.distance_to(_basket.origin) < 0.4):
 		_no_basket = 0.0
-	elif lent.size() < LEND:
+	elif lent.size() < enough:
 		_no_basket += dt
-		if _no_basket > SOON:
+		if _no_basket > SOON or by_cart:
 			_no_basket = 0.0
-			market.all(market.lends, [market.number(), _basket])
+			_has_lent = market.number()
+			market.all(market.lends, [_has_lent, _basket])
 
 
 func _count(kind: String, ids: Dictionary) -> void:
@@ -714,7 +728,7 @@ func _clear_away() -> void:
 					market.takes_back(it)
 		elif ware_of(it.kind):
 			_goes_back(it)
-		elif _is_paid(it):
+		elif _is_paid(it) and (not by_cart or over_tray(it.global_position)):
 			market.carried_home(it)
 
 
@@ -1092,7 +1106,7 @@ func will_have(what: Dictionary) -> void:
 		_aim.erase(spot)
 		if id == "" or not Cards.all.has("ware_" + id):
 			continue
-		var s := Shelf.in_box(spot, id, _empty[spot])
+		var s := Shelf.in_box(spot, id, _empty[spot], CartStand.BOX if by_cart else Shelf.BOX)
 		_far[spot] = id
 		shelves[spot] = s
 		add_child(s)
@@ -1101,7 +1115,7 @@ func will_have(what: Dictionary) -> void:
 		if not _slates.has(spot):
 			var at := root.find_child("price_" + spot, true, false) as Node3D
 			if at:
-				_slates[spot] = _slate(at, 0.7)
+				_slates[spot] = slate(at, CartStand.SLATE if by_cart else 0.7)
 	_draw_slates()
 
 
@@ -1135,7 +1149,7 @@ func sets(n: Dictionary) -> void:
 func _find_basket() -> void:
 	var own := root.find_child("basket", true, false) as Node3D
 	if own:
-		_basket = Transform3D(Basis(Vector3.UP, own.global_basis.get_euler().y), own.global_position)
+		_basket = own.global_transform.orthonormalized() if by_cart else Transform3D(Basis(Vector3.UP, own.global_basis.get_euler().y), own.global_position)
 		return
 	var door := root.find_child("door", true, false) as Node3D
 	if door == null:
@@ -1158,7 +1172,10 @@ func _find_basket() -> void:
 
 # ------------------------------------------------------------ the small slates
 
-func _slate(at: Node3D, big: float) -> Array:
+## [picture, texture, what stands on it]. A place has only one: what hangs there already stays. `say`: a number, see chalk()
+static func slate(at: Node3D, big: float, say: Variant = null) -> Array:
+	if at.has_meta("slate"):
+		return at.get_meta("slate")
 	var m := Paint.part(Market.MODEL, "Slate")
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://look/world.gdshader")
@@ -1170,7 +1187,12 @@ func _slate(at: Node3D, big: float) -> Array:
 	m.visibility_range_end = 9.0
 	m.scale = Vector3.ONE * big
 	at.add_child(m)
-	return [img, tex, null]
+	if say != null:
+		chalk(img, say)
+		tex.update(img)
+	var out := [img, tex, say]
+	at.set_meta("slate", out)
+	return out
 
 
 func _draw_slates() -> void:

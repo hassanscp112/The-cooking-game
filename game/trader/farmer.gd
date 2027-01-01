@@ -1,39 +1,30 @@
 class_name Farmer
-extends Neighbour
+extends Carter
 ## The one who fills the shops of the village. Every morning it comes out of the yard by the hay barn, its horse on a rope and behind that the big cart full of boxes,
 ## stops before the grocery and then beside the butcher's, and carries in one box after the other. What is missing on the shelves it puts there by hand.
 ## Where it is at which second says farmer_way.gd; here is only how that looks. At night the cart lies on its shafts in the yard, empty.
 ## The horse, the rope, the leather (tack.gd) and the cart belong to it and go where it goes.
 
 const KIND := "farmer"
-const STRIDE := Carrier.STRIDE                               # metres a second at a pace of 1, measured
 const HELD := Vector3(0.0, -0.255, -0.400)                   # a box before its chest, seen from there
-const PATIENT := 5.0                                         # seconds it waits for somebody who stands in its way, then it goes on slowly,
-const VERY := 90.0                                           # and for a cart that stands there
 const ROPE := 1.15
 const MOST := 24                                             # so many pieces one sees on their way from its hand, more lie there with the last of them
 const STROKES := 6                                           # so often its hand goes into the box at most
 const WIDE := 1.5                                            # so far beside the middle of its way the others of the village pass it
 
-var rounds: Rounds
-var cart := GoodsCart.new(GoodsCart.BIG)
 var horse := Horse.new(41)
 var rope := Rope.new()
 var tack := Tack.new()
-var _at := 0.0                                               # so many metres along its round
-var _fast := 0.0                                             # and how fast that goes
-var _leads := false                                          # the rope is in its hand
 var _carried := -1                                           # the box in its hands
 var _held := 0.0                                             # 0: that stands on the cart, 1: before its chest
 var _filled := false                                         # what is in that box is on the shelves already
-var _blocked := 0.0
-var _last := 0.0                                             # where on the line this walk ends
 var _goods := []                                             # what it puts on the shelves now: [[shelf, [where each goes]], ...]
 var _waits_for := 0.0                                        # those lie in its box so long already
 
 
 func _init(number_ := 0) -> void:
 	super(number_)
+	cart = GoodsCart.new(GoodsCart.BIG)
 	cart.name = "FarmersCart"
 	horse.name = "FarmersHorse"
 
@@ -127,10 +118,10 @@ func _is_there_already() -> void:
 		var b := cart.global_transform * GoodsCart.beside(cart.kind, w.box)
 		at = Vector2(b.x, b.z)
 		facing = _to_box(w.box)
-		if secs > w.out + FarmerWay.TAKES and secs < w.back + s.far / FarmerWay.WALKS:
+		if secs > w.out + FarmerWay.TAKES and secs < w.back + s.far / WALKS:
 			_carried = w.box
 			_held = 1.0
-			var far: float = (secs - w.out - FarmerWay.TAKES) * FarmerWay.WALKS if secs < w.fill else s.far if secs < w.back else s.far - (secs - w.back) * FarmerWay.WALKS
+			var far: float = (secs - w.out - FarmerWay.TAKES) * WALKS if secs < w.fill else s.far if secs < w.back else s.far - (secs - w.back) * WALKS
 			at = _along(s.way, far)
 			facing = s.face if far >= s.far else Body.yaw_to(_v(_along(s.way, far + 0.3) - at) * (1.0 if secs < w.back else -1.0))
 			_filled = secs >= w.fill
@@ -138,23 +129,6 @@ func _is_there_already() -> void:
 	_hands()
 	horse.stand_at(_v(l.puller(_at)), l.horse_turned(_at))
 	rope.held = _rope_end if _leads else _rope_on_shaft
-
-
-static func _v(p: Vector2) -> Vector3:
-	return Vector3(p.x, 0, p.y)
-
-
-static func _along(way: PackedVector2Array, far: float) -> Vector2:
-	for i in range(1, way.size()):
-		var d := way[i - 1].distance_to(way[i])
-		if far <= d:
-			return way[i - 1].lerp(way[i], maxf(far, 0.0) / maxf(d, 0.001))
-		far -= d
-	return way[-1]
-
-
-func _to_box(i: int) -> float:
-	return Body.yaw_to(cart.global_basis * Vector3(-signf(GoodsCart.beside(cart.kind, i).x), 0, 0))
 
 
 ## What is in each box at this point of its round: goods for the shops until they have been brought, and in all others one food each, which it takes home again.
@@ -184,8 +158,8 @@ func _goods_of(shop: String, stop: int) -> Array:
 # ------------------------------------------------------------ the cart and the horse
 
 func _all_go(dt: float) -> void:
+	super(dt)
 	var l := _line()
-	cart.goes(l.axle(_at), l.turned(_at))
 	if dt == 0.0 and horse.bones:
 		horse.stand_at(_v(l.puller(_at)), l.horse_turned(_at))
 
@@ -231,69 +205,14 @@ func _process(dt: float) -> void:
 	_shows()
 	if inside or not _near:
 		return
-	var was := _at
-	if _leads and walking():
-		_at = _line().led_to(Vector2(spot.x, spot.z), _at, _last)
-	_fast = lerpf(_fast, (_at - was) / maxf(dt, 0.001), 1.0 - exp(-10.0 * dt)) if _leads and walking() else move_toward(_fast, 0.0, dt * 2.0)
-	_all_go(dt)
-	_rolls((_at - was) / maxf(dt, 0.001), dt)
+	_goes_along(dt)
 	if _goods and not _putting:                              # it was called away
 		_waits_for += dt
 		if _waits_for > 6.0:
 			_gives_all()
 
 
-var _creaks := 0.0
-
-## wheels of wood on stones and earth: now and then they creak
-func _rolls(v: float, dt: float) -> void:
-	if v < 0.2:
-		return
-	_creaks -= dt * v
-	if _creaks <= 0.0:
-		_creaks = _luck.randf_range(0.9, 2.2)
-		_heard("wood", cart.global_position + Vector3.UP * 0.5, _luck.randf_range(0.10, 0.20))
-
-
-func _heard(sound: String, at: Vector3, loud: float) -> void:
-	var eyes := get_viewport().get_camera_3d()
-	if eyes and eyes.global_position.distance_to(at) < 20.0:
-		Sfx.play(sound, at, loud, _luck.randf_range(0.75, 0.95))
-
-
 # ------------------------------------------------------------ the others on the road
-
-## with the horse behind it there is no bend round anybody
-func _gives_way(dt: float) -> void:
-	if not _leads:
-		super(dt)
-
-
-func _at_most(fast: float) -> float:
-	if not _leads:
-		return super(fast)
-	if kitchen == null:
-		return fast
-	var on := 0.0                                            # how long it waits for what is there
-	var l := _line()
-	for c: Cook in kitchen.cooks.values():
-		for d: float in [0.9, 1.5, 2.1, 2.7]:                # before the horse, and before itself
-			if c.place.distance_to(l.puller(_at + d)) < 0.62 or d < 2.0 and c.place.distance_to(l.walker(_at + d - 0.2)) < 0.50:
-				on = maxf(on, PATIENT)
-	if on == 0.0 and Engine.get_process_frames() % 6 == 0:
-		_shut = false
-		for b: Vector3 in kitchen.blocks:
-			for d: float in [1.6, 2.4]:
-				if b.z > 0.3 and not cart._blocks.has(b) and Vector2(b.x, b.y).distance_to(l.puller(_at + d)) < b.z + 0.15:
-					_shut = true
-	if _shut:
-		on = maxf(on, VERY)
-	_blocked = _blocked + get_process_delta_time() if on else maxf(0.0, _blocked - get_process_delta_time() * 0.5)
-	return fast if on == 0.0 else 0.0 if _blocked < on else minf(fast, 0.35)
-
-
-var _shut := false
-
 
 ## where a place is beside its way: metres along it, and so far to the right. Empty: nowhere near
 func _beside(p: Vector2) -> Array:
@@ -458,11 +377,6 @@ func _live() -> void:
 			await _goes_to_bed(run)
 
 
-func _nobody_looks() -> bool:
-	var l := _line()
-	return _unseen(_v(l.walker(_at))) and _unseen(_v(l.puller(_at))) and _unseen(_v(l.axle(_at)))
-
-
 func _day(run: int) -> void:
 	var l := _line()
 	var secs := CartLine.secs()
@@ -518,72 +432,19 @@ func _rope_to(hand: bool, run: int) -> bool:
 	return await rest(0.3 * TEMPO, run)
 
 
-func _leads_on(w: Dictionary, run: int) -> void:
-	var l := _line()
-	if _carried >= 0:                                        # late: that box first
-		if not await _puts_down(run): return
-	if not _leads:
-		if not await _to_cheek(run): return
-	_last = w.to
-	var points := []
-	var d := _at + 0.5
-	while d < _last - 0.3:
-		points.append(_v(l.walker(d)))
-		d += 0.5
-	points.append(_v(l.walker(_last)))
-	walk(points, l.horse_turned(_last))
-	var t := 0.0
-	while walking():
-		t += get_process_delta_time()
-		var late := l.metres(CartLine.secs()) - _at if CartLine.secs() < w.t1 - 1.0 else _last - _at
-		var soft := minf(clampf(0.25 + t / 1.3, 0.25, 1.0), clampf(0.25 + left_to_go() / 1.3, 0.25, 1.0))      # a horse needs a moment
-		pace = w.fast / STRIDE * clampf(1.0 + late * 0.25, 0.5, 1.45) * soft
-		await get_tree().process_frame
-		if not is_inside_tree() or run != _run: return
-	_at = _last
-	if not await _arrived(run): return
-	await _until(func() -> bool: return CartLine.secs() >= w.t1, run)
+## late: that box first, and then back to where it leads the horse from
+func _gets_ready(run: int) -> bool:
+	if _carried >= 0:
+		if not await _puts_down(run): return false
+	return _leads or await _to_cheek(run)
 
 
-## it walks through these and is there at this second of the day, or as soon as it can
-func _walks(points: Array, facing: float, goal: float, run: int) -> bool:
-	walk(points, facing)
-	while walking():
-		pace = clampf(left_to_go() / maxf(0.2, goal - CartLine.secs()), FarmerWay.WALKS * 0.6, FarmerWay.WALKS * 1.5) / STRIDE
-		await get_tree().process_frame
-		if not is_inside_tree() or run != _run: return false
-	return await _arrived(run)
-
-
-func _from_cart(p: Vector3) -> Vector3:
-	return cart.global_transform * p
-
-
-func _in_cart() -> Vector3:
-	return cart.global_transform.affine_inverse() * Vector3(spot.x, cart.global_position.y, spot.z)
-
-
-## what of this way, seen from the cart, is still before it
-func _rest_from(list: Array) -> Array:
-	var me := _in_cart()
-	me.y = 0.0
-	var best := 1
-	var least := INF
-	for i in range(1, list.size()):
-		var q := Geometry3D.get_closest_point_to_segment(me, list[i - 1], list[i])
-		if q.distance_to(me) < least - 0.01:
-			least = q.distance_to(me)
-			best = i
-	return list.slice(best).map(_from_cart)
-
-
-## back to where it leads the horse from
 func _to_cheek(run: int) -> bool:
 	var l := _line()
 	if spot.distance_to(_v(l.walker(_at))) > 0.25:
 		var list := Array(FarmerWay.round_the_horse(0 if _in_cart().x > 0.0 else 20))
 		list.reverse()
-		if not await _walks(_rest_from(list), l.horse_turned(_at), CartLine.secs() + FarmerWay._long(PackedVector3Array(list)) / FarmerWay.WALKS, run): return false
+		if not await _walks(_rest_from(list), l.horse_turned(_at), CartLine.secs() + FarmerWay._long(PackedVector3Array(list)) / WALKS, run): return false
 	return await _rope_to(true, run)
 
 
@@ -630,7 +491,7 @@ func _brings_in(w: Dictionary, run: int) -> void:
 		if not await _until(func() -> bool: return CartLine.secs() >= w.fill, run): return
 		if not await _fills(w, run): return
 	if _carried >= 0:
-		if not await _walks(_rest_of(s.way, true), _to_box(w.box), maxf(CartLine.secs(), w.back) + s.far / FarmerWay.WALKS, run): return
+		if not await _walks(_rest_of(s.way, true), _to_box(w.box), maxf(CartLine.secs(), w.back) + s.far / WALKS, run): return
 		if not await _puts_down(run): return
 	if i + 1 < l.plan.size() and l.plan[i + 1].what == "goes":
 		if not await _to_cheek(run): return
@@ -787,11 +648,7 @@ func _stroke(g: Array, secs: float, most: int, run: int) -> bool:
 
 ## Its round is done: it waits until nobody looks, and is gone, with horse and goods. The cart lies there
 func _goes_to_bed(run: int) -> void:
-	see(null)
-	while not _nobody_looks():
-		tilt = Vector3(0.05, _luck.randf_range(-0.6, 0.6), 0)
-		if not await rest(1.0, run): return
-	tilt = Vector3.ZERO
+	if not await _waits_unseen(run): return
 	inside = true
 	_at = 0.0
 	_leads = false

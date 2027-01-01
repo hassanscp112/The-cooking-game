@@ -6,7 +6,7 @@ class_name FarmerWay
 
 const SETS_OFF := 12.0                                       # seconds after the day has begun
 const LEADS := 1.20                                          # metres a second with the horse
-const WALKS := 1.30                                          # and with a box
+const WALKS := Carter.WALKS                                  # and with a box
 const LETS_GO := 0.9                                         # seconds: the rope out of its hand, and into it again
 const TAKES := 1.9                                           # a box off the cart
 const TURNS := 0.7                                           # lost when it stops and turns

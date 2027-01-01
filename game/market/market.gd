@@ -298,8 +298,8 @@ static func hours_at(h: float) -> float:
 
 ## All cooks are in the village: then nobody new sets off for the cart, and a trip never costs a customer
 func nobody_at_the_cart() -> bool:
-	return not stalls.is_empty() and not kitchen.cooks.is_empty() and kitchen.cooks.values().all(func(c: Cook) -> bool:
-		return stalls.values().any(func(s: Stall) -> bool: return s.centre.distance_to(c.place) < c.place.length()))
+	return stalls.values().any(func(s: Stall) -> bool: return not s.by_cart) and not kitchen.cooks.is_empty() and kitchen.cooks.values().all(func(c: Cook) -> bool:
+		return stalls.values().any(func(s: Stall) -> bool: return not s.by_cart and s.centre.distance_to(c.place) < c.place.length()))
 
 
 func number() -> int:
