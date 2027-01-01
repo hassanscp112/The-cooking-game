@@ -713,7 +713,7 @@ void fragment() {
 		float one = fract(sin(dot(crumb, vec3(12.989, 78.233, 37.719))) * 43758.55);
 		float mound_ = 0.5 + 0.5 * sin(place.x * 410.0 + 2.0 * sin(place.z * 370.0)) * sin(place.y * 390.0 + place.z * 330.0);
 		float there = step(one * 0.75 + mound_ * 0.35, much * 1.12);
-		c = mix(c, dust.rgb * (0.65 + 0.6 * fract(one * 7.7)), there * 0.92);
+		c = mix(c, dust.rgb * (0.65 + 0.6 * fract(one * 7.7)) * mix(0.36, 1.0, smoothstep(0.012, 0.100, dot(c, vec3(0.3, 0.5, 0.2)))), there * 0.92);      // roasted along with what it lies on
 		shine *= 1.0 - 0.8 * there;
 	}
 	if (dot(mark.xyz, mark.xyz) > 0.1) {

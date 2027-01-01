@@ -278,8 +278,10 @@ func _lands(on: Item, what: String, grams: float, place: Vector3) -> void:
 				if tastes[t] > 0.0:
 					melts["~" + t] = tastes[t]
 			soups.season(on, melts)
+	elif on is Food and not on.afloat and Morsels.at(kitchen):
+		Morsels.at(kitchen).strew(on as Food, what, grams, place)
 	elif on.card.get("food", false) and Morsels.at(kitchen):
-		Morsels.at(kitchen).season(on, Flavour.of(what, grams))
+		Morsels.at(kitchen).rub(on, what, grams)
 
 
 ## [place, speed, basis, size, colour, end, item, age, spin, sinks]

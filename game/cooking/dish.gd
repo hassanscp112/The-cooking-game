@@ -188,6 +188,9 @@ static func sum(said: Dictionary) -> Dictionary:
 			_more(kinds, b.kind, g)
 		if b.mix.is_empty() or b.kind in WHOLE:
 			_more(seen, b.kind, g)
+		for k: String in b.get("rubbed", {}):
+			_more(kinds, k, b.rubbed[k])
+			_more(seen, k, b.rubbed[k])
 		for k: String in b.soaked:
 			if not k in ["water", "broth", "glaze", "burnt"] and not k.begins_with("~"):
 				_more(seen, k, b.soaked[k])

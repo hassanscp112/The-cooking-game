@@ -2867,7 +2867,7 @@ func _on_ground(want: Vector3) -> void:
 		if there and there.collider.has_meta("no_put"):
 			round_it = true
 			continue
-		if there.is_empty() or there.collider is Item or there.normal.y < 0.80 or Clearing.water_at(at_) > there.position.y:
+		if there.is_empty() or there.collider is Item and not there.collider.card.has("tray") or there.normal.y < 0.80 or Clearing.water_at(at_) > there.position.y:
 			continue
 		var y: float = there.position.y
 		var p := Vector3(at_.x, y + 0.33, at_.y)

@@ -2,7 +2,7 @@ extends "res://input/jobs/seafood_dress.gd"
 ## The brush on any meat that lies or hangs somewhere. Press on the meat and move, and it is painted; held still, the brush goes round on it by itself.
 ## A dry brush fetches sauce first, out of the nearest crock. On a crock or a bowl a click dips it in. See grill/glaze.gd
 
-const REACH := 1.25              # from the cook's head, metres: so far a dry brush goes for its sauce
+const REACH := 1.75              # from the cook's head, metres: so far a dry brush goes for its sauce
 var _meat: Food
 var _from: Item                  # where a dry brush gets it
 var _eye := Vector2.ZERO         # where the brush is on a plane through the meat that looks at the cook
