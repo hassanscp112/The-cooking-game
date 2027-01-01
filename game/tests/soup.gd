@@ -501,6 +501,26 @@ func _weight() -> void:
 
 ## what a cook cut comes up with the ladle, goes into the bowl and can be eaten. No physics while it swims
 ## cuts one into so many pieces and lets them fall into the pot on the cart
+	# who points at the outside of the pot means the pot, not the meat behind its wall
+	var more: Array[Item] = []
+	for i in 2:
+		var big := k.make("meat", k.new_id(), Transform3D(Basis(), pot.global_position + Vector3(0.05 - 0.1 * i, 0.3, -0.04)))
+		big.settle()
+		more.append(big)
+		await wait(0.5)
+	await wait(1.5)
+	await stand(0.0)
+	var in_it := []
+	for side in [-0.06, 0.0, 0.06]:
+		for high in [0.05, 0.08, 0.10, 0.12]:
+			await look_at_place(func() -> Vector3: return pot.global_position + Vector3(side, high, -0.145))
+			if k.flat.over and k.flat.over.inside == pot:
+				in_it.append([side, high, k.flat.over])
+	check("pointing at the outside of the pot means the pot", in_it.is_empty(), in_it)
+	for big in more:                                         # nobody tidies them up, they are no cut pieces
+		k.vanish(big)
+
+
 func throw_in(kind: String, n: int) -> void:
 	var pot := thing("pot")
 	var heap: Array[Food] = [thing(kind)]
