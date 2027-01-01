@@ -10,6 +10,7 @@ What it does, and what it never does:
 - A sheet of paper in the upper left corner: a picture, at most seven words, and under them why. An arrow stands over the thing that is meant, or at the edge of the
   picture on that side.
 - Six parts of a first soup: water, vegetables cut small, salt, time, a taste, somebody who eats it. In a journey it waits until the camp stands (`Steps.busy()`).
+- Until then nobody asks for a clear broth or for meat: everybody wants something warm (`Wishes.EASY`), so the first soup is always a right one.
 - After that soup it only speaks up when something goes wrong before your eyes (it sticks, it burns, it boils away, too salty, the fire is low), when a traveler didn't
   like a dish (what to do about it, after they have said it), and when you hold a food for the first time. So it grows with what the cart has.
 - What was learnt lies in front of the notebook, six things on two pages, as long as the guide is on.
@@ -25,6 +26,6 @@ What it does, and what it never does:
 `FIRST` and its kind in `KINDS`. **A new fault** in `Judge.fault()` gets a line in `WRONG`. The check says when one is missing.
 
     godot --headless --fixed-fps 60 res://guide/tests/lessons.tscn -- _words _nobody _first_soup        # in parts: _first_dish _other_way_round _salt_first,
-                                                                                                        # _goes_wrong _new_foods, _what_was_wrong _on_the_road
+                                                                                                        # _goes_wrong _new_foods, _what_was_wrong _in_the_book _on_the_road
     guide/tests/two.sh                                                                                  # a friend who is shown how, and a host who isn't
     godot --fixed-fps 60 res://guide/tests/film.tscn -- OUT_DIR "set guide true; newcart; ..."          # with real hands and pictures, see film.gd

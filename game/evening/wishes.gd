@@ -95,6 +95,9 @@ const ALL := {
 	round = {say = "Something round, with a lot on it.", want = {what = ["pizza"], least = 3}, makes = ["pizza"]},
 }
 
+## what they ask for while guide/ still shows somebody the first soup: any good one is right
+const EASY := ["warm", "rain"]
+
 ## Out of the notebook: somebody comes back for a dish because it was good. %s is the name the cooks gave it. Their slip has a drawing of
 ## it, with what they remember of it, see Paper. The first time the cooks found it out by themselves.
 const BACK := {
@@ -156,8 +159,11 @@ static func pick(who: String, can: Dictionary, r: RandomNumberGenerator) -> Dict
 	if Kids.is_one(who):                                     # they have their own, and none of these
 		return Kids.pick(who, can, r)
 	var day: int = can.get("day", 1)
+	if can.get("learns", false) and who != "door":           # no riddles for somebody's first soup
+		var id: String = EASY[0] if can.get("recent", []).rfind(EASY[0]) <= can.get("recent", []).rfind(EASY[1]) else EASY[1]
+		return {id = id, say = ALL[id].say, want = ALL[id].want}
 	if who == "door":
-		var had: Dictionary = can.get("last", {})
+		var had: Dictionary = {} if can.get("learns", false) else can.get("last", {})
 		if had.is_empty():
 			return {id = "first", say = ALL.first.say, want = {}}
 		var id := "knock" if day >= ALL.knock.from and r.randf() < 0.4 else "again"

@@ -16,7 +16,7 @@ func _early() -> void:
 func tests() -> Array[Callable]:
 	super.tests()
 	guide = Guide.at(k)
-	return [_words, _nobody, _first_soup, _first_dish, _other_way_round, _salt_first, _goes_wrong, _what_was_wrong, _new_foods, _on_the_road]
+	return [_words, _nobody, _first_soup, _first_dish, _other_way_round, _salt_first, _goes_wrong, _what_was_wrong, _new_foods, _in_the_book, _on_the_road]
 
 
 ## a new cart as it is in the real game
@@ -105,7 +105,9 @@ func _words() -> void:
 	for list: Dictionary in [Basics.STEPS, Basics.DONE, Basics.WHILE, Basics.WRONG, Basics.FIRST]:
 		for key: String in list:
 			var w: Array = list[key]
-			var w_ := maxi(Learnt.wrap(w[1], GuidePage.BIG, GuidePage.WIDE).size(), Learnt.wrap(w[2], GuidePage.SMALL, GuidePage.WIDE).size())
+			var w_ := maxi(Learnt.lines(w[1], GuidePage.BIG, GuidePage.WIDE).size(), Learnt.lines(w[2], GuidePage.SMALL, GuidePage.WIDE).size())
+			if key in Learnt.SOUP or not Basics.STEPS.has(key) and not Basics.DONE.has(key):
+				w_ = maxi(w_, maxi(Learnt.lines(w[1], 27, Learnt.WIDE).size(), Learnt.lines(w[2], 23, Learnt.WIDE).size()))
 			if w.size() != 3 or Basics.picture(w[0]) == null or w[1].split(" ").size() > 7 or w[2].split(" ").size() > 8 or seen.has(key) or w_ > 2:
 				bad_ones.append([key, w_, Basics.picture(w[0]) == null])
 			seen[key] = true
@@ -184,7 +186,7 @@ func _first_soup() -> void:
 	check("then something to eat", await until_says("board") and shows() in ["carrot", "onion"], guide.sheet)
 	var carrot := a_raw("carrot")
 	hold(carrot)
-	check("onto the board with it", await until(func() -> bool: return says() == "board" and shows() == "board", 2.0), guide.sheet)
+	check("onto the board with it", await until(func() -> bool: return says() == "lay" and shows() == "board", 2.0), guide.sheet)
 	on_board(carrot)
 	check("and there it is cut, with the knife", await until_says("cut") and shows() == "knife", guide.sheet)
 	hold(thing("knife"))
@@ -194,6 +196,14 @@ func _first_soup() -> void:
 	check("small enough: into the pot", await until_says("add") and shows() == "carrot", guide.sheet)
 	into(pot, pieces)
 	check("one is not enough", await until_says("more", 6.0) and shows() == "onion", guide.sheet)
+	var two := InPan.cut(k, a_raw("carrot"), 0.08)
+	on_board(two[1])
+	await wait(1.0)
+	check("a thick piece of another carrot is cut", not guide._small(two[1]) and Guide._cut(two[1]) and says() == "cut", guide.sheet)
+	two[1].root = pieces[0].root
+	await wait(1.0)
+	check("but what is left of this one may lie there", says() == "more", guide.sheet)
+	k.remove_item(two[1].id)
 	var onion := a_raw("onion")
 	on_board(onion)
 	check("cut that too", await until_says("cut"), guide.sheet)
@@ -241,7 +251,7 @@ func _first_soup() -> void:
 	check("somebody has eaten it", await until(func() -> bool: return says() == "soup", 60.0), [guide.sheet, e.slips.get(n)])
 	check("and it was good", e.slips.has(n) and e.slips[n].verdict.why == "" or e.slips[n].verdict.good, e.slips.get(n))
 	check("now they can cook", Guide.can_cook())
-	check("each of them has had its tick, in this order", done.slice(0, 4) == ["fetch", "water", "board", "cut"] and done.has("add") and done.has("salt") and done.has("soft") and done.has("taste") and done.back() == "serve", done)
+	check("each of them has had its tick, in this order", done.slice(0, 5) == ["fetch", "water", "board", "lay", "cut"] and done.has("add") and done.has("salt") and done.has("soft") and done.has("taste") and done.back() == "serve", done)
 	check("then it is quiet", await until(func() -> bool: return guide.sheet.is_empty(), 12.0), guide.sheet)
 	guide.learned.disconnect(hear)
 
@@ -262,6 +272,16 @@ func _first_dish() -> void:
 	check("soft in less than two minutes", t < 120.0, "%d s" % t)
 	var d := Dish.of(k, pot)
 	check("and the travelers like it", Judge.fault(d) == "", [Judge.fault(d), d.taste, d.kinds, d.raw])
+	var c := e.can()
+	c.learns = true
+	c.recent = []
+	c.last = {what = "soup"}
+	var asked := []
+	for i in 12:
+		var w := Wishes.pick(["wanderer", "lantern", "door", "nest"][i % 4], c, RandomNumberGenerator.new())
+		c.recent.append(w.id)
+		asked.append(w.id)
+	check("until then nobody asks for more than a good soup", asked.all(func(id: String) -> bool: return id in Wishes.EASY + ["first"]) and "warm" in asked and "rain" in asked, asked)
 
 
 # ------------------------------------------------------------ nobody has to follow
@@ -368,6 +388,32 @@ func _new_foods() -> void:
 	hold(thing("potato"))
 	await wait(1.0)
 	check("and only once", says() == "", guide.sheet)
+
+
+func _in_the_book() -> void:
+	await anew()
+	check("an empty book at first", Learnt.pages().is_empty(), Learnt.pages())
+	Settings.now.learnt = "salt,fetch,water,cut,soup,potato,salty,more,taste,soft,fish"
+	var p := Learnt.pages()
+	check("the soup in its order, then the rest", p.size() == 2 and p[0].tips == ["fetch", "cut", "more", "salt", "soft", "taste"] and p[1].tips == ["potato", "salty", "fish"], p)
+	e.pages = [{key = "soup:pot:beef", name = "Old Coat", dish = {what = "soup"}, by = "door", day = 2}]
+	main.hud.board.show_page("book", c.camera)
+	await wait(0.5)
+	var b: Notebook = main.hud.board.book
+	check("the dishes lie behind it", b.pages().size() == 3 and b.at == 2 and b.line() != null, [b.at, b.pages().size()])
+	b.turn(-1)
+	await wait(0.8)
+	check("what was learnt has no name to write", b.at == 1 and b.line() == null and not b._name.visible, b.at)
+	b.turn(-1)
+	await wait(0.8)
+	b.turn(-1)
+	await wait(0.8)
+	check("and there it begins", b.at == 0, b.at)
+	Settings.now.guide = false
+	check("who can cook has only the dishes", b.pages().size() == 1, b.pages().size())
+	main.hud.board.put_away()
+	e.pages = []
+	await wait(0.3)
 
 
 func _on_the_road() -> void:

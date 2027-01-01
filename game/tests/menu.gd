@@ -13,6 +13,7 @@ func _ready() -> void:
 	_no_carts()
 	_kept()
 	_marks()
+	_letters()
 	main.lively = true
 	Saved.dir = "user://test_%d/" % OS.get_process_id()      # not the cart somebody cooks with here
 	get_tree().root.add_child.call_deferred(main)
@@ -39,6 +40,13 @@ func check(what: String, ok: bool, more: Variant = "") -> void:
 	else:
 		bad += 1
 		print("WRONG: ", what, "  ", more)
+
+
+## a letter nobody has rolled yet would only leave a gap in the soup
+func _letters() -> void:
+	for w: String in Title.MOODS:
+		var none := Array(w.replace(" ", "").split("")).filter(func(c: String) -> bool: return Letters._strokes(c).is_empty())
+		check("every letter of %s is there" % w, none.is_empty(), none)
 
 
 # ------------------------------------------------------------ helpers

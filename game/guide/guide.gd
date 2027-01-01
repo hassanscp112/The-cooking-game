@@ -14,11 +14,13 @@ extends Node
 signal learned(key: String)      # done, or read: its page gets a tick
 
 const EVERY := 0.35              # seconds between two looks
-const MARKS := [["fetch", "water"], ["board", "cut", "add", "more"], ["salt", "salt_more"], ["soft"], ["taste"], ["bowl", "wait", "serve"]]      # the parts of the first soup
+const MARKS := [["fetch", "water"], ["board", "lay", "cut", "add", "more"], ["salt", "salt_more"], ["soft"], ["taste"], ["bowl", "wait", "serve"]]      # the parts of the first soup
 const WATER := 1500.0            # millilitres: a small soup
 const SMALL := 0.030             # metres: a slice no thicker than this is soon soft
 const BIG := 0.042               # and this takes very long
+const CRUMBS := 30.0             # grams of it that may stay on the board
 const DRY := 500.0               # and so little of it is left when it has boiled away
+const ALONE := 0.16              # of one kind only it takes a good deal more
 const THIN := 0.028              # less food in it than this, for all the water, and nobody can taste it
 const SOFT := 0.12               # so much of it may still be hard
 const FULL := 200.0              # grams in a bowl
@@ -32,6 +34,7 @@ const VEGETABLES := ["carrot", "onion", "potato", "pumpkin", "mushroom", "zucchi
 
 var kitchen: Kitchen
 var sheet := {}
+var unread := false              # something lies over the paper: it waits
 var _t := 0.0
 var _now := 0.0
 var _note := {}                  # a sheet with its own time: {key, left, of}
@@ -82,7 +85,7 @@ func _process(dt: float) -> void:
 		return
 	_now += dt
 	_t += dt
-	if _note:
+	if _note and not unread:
 		_note.left -= dt
 		if _note.left <= 0.0:
 			_learn(_note.key)
@@ -121,7 +124,7 @@ func _look() -> void:
 			_note.left = 0.6
 		sheet = {key = _note.key, part = 0.0, step = -1, of = _note.get("of")}
 		return
-	if step and step.get("step", -1) < _best and step.key not in ["more", "board", "cut", "add"]:      # the soup was poured away, or somebody made it better
+	if step and step.get("step", -1) < _best and step.key not in MARKS[1]:      # the soup was poured away, or somebody made it better
 		_best = step.step
 	if step and sheet.get("key", "") != step.key and sheet.get("step", -1) >= 0 and _after(sheet.key, step.key):
 		_learn(sheet.key)
@@ -155,7 +158,7 @@ func _soup() -> Dictionary:
 	if ml < WATER * (1.0 if kinds == 0 else 0.3):
 		return _water(l, pot, held, ml)
 	var food := _food_in(d)
-	if kinds == 0 or food < THIN or kinds < 2 and food < THIN * 3.0:
+	if kinds == 0 or food < THIN or kinds < 2 and food < ALONE:
 		return _vegetables(pot, held, kinds, food)
 	var salt: float = d.taste.salt
 	if Flavour.needs_salt(d.taste) or salt < Worth.SALT.bland:
@@ -207,7 +210,7 @@ func _water(l: Liquids, pot: Item, held: Array, ml: float) -> Dictionary:
 
 func _vegetables(pot: Item, held: Array, kinds: int, food: float) -> Dictionary:
 	_tasted = _tasted and kinds > 0                          # another soup, another taste
-	var part := clampf(maxf(food / (THIN * 3.0), minf(kinds * 0.5, food / THIN)), 0.0, 1.0)
+	var part := clampf(maxf(food / ALONE, minf(kinds * 0.5, food / THIN)), 0.0, 1.0)
 	var board := _nearest("board")
 	var big: Item = null
 	var small: Item = null
@@ -222,19 +225,24 @@ func _vegetables(pot: Item, held: Array, kinds: int, food: float) -> Dictionary:
 	if small:
 		return _step("add", 1, part, pot)
 	if big:
-		return _step("board", 1, part, board)
+		return _step("lay", 1, part, board)
 	var heavy := Vector2.ZERO                                # what is small on it, and what isn't
+	var left := 0.0                                          # and what is only the rest of the carrot in the soup
 	for o in kitchen.riders(board) if board else []:
 		if _is_vegetable(o):
 			var g := Morsels.at(kitchen).grams(o)
+			var rest := _cut(o) and _is_in(pot, o.root)
 			if _small(o):
 				small = o
 				heavy.x += g
-			else:
+				left += g if rest else 0.0
+			elif not rest:
 				big = o
 				heavy.y += g
 	if heavy.y < heavy.x * 0.5:                              # a stump may stay as it is
 		big = null
+	if heavy.x < CRUMBS and left == heavy.x:
+		small = null
 	if big:
 		var blade := _nearest("knife")
 		return _step("cut", 1, part, big if blade == null or held.any(func(i: Item) -> bool: return i.kind in BLADES) else blade)
@@ -262,6 +270,11 @@ func _vegetable() -> Item:
 			least = far
 			best = o
 	return best
+
+
+func _is_in(pot: Item, root: int) -> bool:
+	var l: Liquids = kitchen.get_node("Liquids")
+	return Array(l.bits.of_things(pot.id)).any(func(id: int) -> bool: return kitchen.thing(id) != null and kitchen.thing(id).root == root)
 
 
 static func _is_vegetable(o: Item) -> bool:

@@ -51,21 +51,37 @@ static func write(on: Control, side: int, p: Dictionary) -> void:
 	for key: String in _on(p, side):
 		var w: Array = Basics.of(key)
 		var line := y + 24.0
-		for l: String in wrap(w[1], 27, WIDE):
+		for l: String in lines(w[1], 27, WIDE):
 			on.draw_string(Chalk.FONT, Vector2(x, line), l, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, Sketch.INK)
 			line += 27.0
 		line += 1.0
-		for l: String in wrap(w[2], 23, WIDE):
+		for l: String in lines(w[2], 23, WIDE):
 			on.draw_string(Chalk.FONT, Vector2(x, line), l, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, Notebook.RED)
 			line += 24.0
 		y += HIGH
 
 
-static func wrap(t: String, big: int, wide: float) -> Array:
+## in as few lines as it takes, and those about equally long
+static func lines(t: String, big: int, wide: float) -> Array:
+	var out := _broken(t, big, wide)
+	while out.size() > 1 and wide > 60.0:
+		wide -= 8.0
+		var more := _broken(t, big, wide)
+		if more.size() > out.size() or more.any(func(l: String) -> bool: return _long(l, big) > wide):
+			break
+		out = more
+	return out
+
+
+static func _long(t: String, big: int) -> float:
+	return Chalk.FONT.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
+
+
+static func _broken(t: String, big: int, wide: float) -> Array:
 	var out := [""]
 	for w in t.split(" "):
 		var more: String = (out.back() + " " + w).strip_edges()
-		if out.back() and Chalk.FONT.get_string_size(more, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > wide:
+		if out.back() and _long(more, big) > wide:
 			out.append(w)
 		else:
 			out[-1] = more

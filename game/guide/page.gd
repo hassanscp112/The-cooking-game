@@ -7,7 +7,7 @@ extends Control
 const BIG := 34
 const SMALL := 28
 const LINE := [37.0, 30.0]       # from one line to the next
-const WIDE := 330.0              # no line is longer: in the middle hangs the slip of whoever waits for food (evening/papers.gd)
+const WIDE := 290.0              # no line is longer: in the middle hangs the slip of whoever waits for food (evening/papers.gd)
 const DOT := 5.0                 # the picture is thirteen of these wide
 const EDGE := 20.0
 const LETTERS := 42.0            # in a second
@@ -64,6 +64,7 @@ func _process(dt: float) -> void:
 	if same and _tick < 0.0:
 		_away = _in_the_way()
 		_sheet = now
+		g.unread = _away
 	_in = move_toward(_in, 0.0 if _away else 1.0, dt / (0.22 if _away else 0.38))
 	if _away and _in <= 0.0 and not (same and _tick < 0.0):
 		_away = false
@@ -85,8 +86,8 @@ func _process(dt: float) -> void:
 func _comes(now: Dictionary) -> void:
 	_sheet = now
 	_words = Basics.of(now.key)
-	_big = Learnt.wrap(_words[1], BIG, WIDE)
-	_why = Learnt.wrap(_words[2], SMALL, WIDE)
+	_big = Learnt.lines(_words[1], BIG, WIDE)
+	_why = Learnt.lines(_words[2], SMALL, WIDE)
 	_t = -0.25
 	_heard = 0
 	_small = 0.0

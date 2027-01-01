@@ -37,6 +37,7 @@ func _do(c: String) -> void:
 			var l: Liquids = k.get_node("Liquids")
 			var e: Evening = k.get_node("Evening")
 			var b: Item = k.of("bowl")[0]
+			e.slips.values()[0].want = {}                    # whatever it asked for: now only the salt is wrong
 			b.set_boss(k.me())
 			b.global_transform = Transform3D(Basis(), Vector3(Evening.SPOTS[e.slips.values()[0].spot], Kitchen.TOP + 0.02, Evening.SERVE_Z))
 			b.reset_physics_interpolation()
