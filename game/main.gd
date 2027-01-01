@@ -123,6 +123,7 @@ func warming() -> bool:
 
 func _cover_up() -> void:
 	_covered = Time.get_ticks_msec()
+	view.veiled = true
 	_cover = ColorRect.new()
 	_cover.color = ProjectSettings.get_setting("application/boot_splash/bg_color")
 	_cover.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -146,9 +147,11 @@ func _cover_up() -> void:
 
 
 func _uncover() -> void:
+	view.veiled = false
 	_bar.size = Vector2.ZERO
 	var top := _cover.get_parent()
 	var t := create_tween()
+	t.tween_interval(0.05)                                    # the picture is drawn in its full size again
 	t.tween_property(_cover, "modulate:a", 0.0, 0.5)
 	t.tween_callback(top.queue_free)
 
