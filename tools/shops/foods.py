@@ -38,9 +38,15 @@ MORE = {
     'egg': ('pan/pan.glb', 'Egg', 'pan/pan.png', 50, 64), 'dihn': ('pan/pan.glb', 'Butter_Pot', 'pan/pan.png', 150, 64),
 }
 FOODS |= MORE
+# and these after those, on a page of their own again. The box for the mortar's bowls and the basket of charcoal are no foods, but they are sold like them
+LATE = {
+    'mortar_box': ('mortar/art/box.glb', 'Spice_Box', 'mortar/art/box.png', 420, 128),
+    'charcoal': ('kebab/kebab.glb', 'Coal_Basket', 'kebab/kebab.png', 240, 128), 'coal_lumps': ('kebab/kebab.glb', None, 'liquid/art/coals.png', 170, 128),
+}
+FOODS |= LATE
 # triangles for one that lies where a nose comes close: from 16 corners round on the ink sees a round thing and not its faces
 NEAR = {'carrot': 68, 'onion': 88, 'mushroom': 80, 'potato': 66, 'beetroot': 80, 'pepper': 104, 'garlic': 88, 'spinach': 90, 'parsley': 104, 'cucumber': 58, 'tomato': 146, 'lemon': 108, 'chili': 30,
-        'pumpkin': 122, 'cloth': 120, 'oil_cruet': 180, 'honey_pot': 160, 'pepper_bowl': 100, 'turmeric_bowl': 100, 'salt_cellar': 120, 'egg': 124, 'dihn': 120,
+        'pumpkin': 122, 'cloth': 120, 'oil_cruet': 180, 'honey_pot': 160, 'pepper_bowl': 100, 'turmeric_bowl': 100, 'salt_cellar': 120, 'egg': 124, 'dihn': 120, 'mortar_box': 420, 'charcoal': 240, 'coal_lumps': 170,
         'lamb': 120, 'chicken': 130, 'meat': 130, 'bone': 96, 'tail_fat': 90, 'sausage': 320, 'liver': 130, 'chicken_fillet': 130, 'beef_shank': 160, 'lamb_shank': 150}
 BALLS = ('tomato', 'lemon', 'potato', 'egg')
 TIPPED = ('onion', 'beetroot')                                # round too, but one end runs out to a tip
@@ -227,9 +233,116 @@ def bowl(v, u, t, many, waist=None):
     return np.r_[got[0][0], got[1][0]], np.r_[got[0][1], got[1][1]], np.r_[got[0][2], got[1][2] + len(got[0][0])]
 
 
+def spice_box():
+    """the box for the mortar's bowls with a sixth of its triangles: the same boards, bags, lemon and jug in the same places (tools/art/spice_box.py), only what nobody sees between and under them is left out"""
+    import importlib
+    import sys
+    was, sys.argv = sys.argv, ['', '', '']
+    try:
+        o = importlib.import_module('spice_box')
+    finally:
+        sys.argv = was
+    P, U = [], []
+
+    def face(q, uv):                                           # q against the clock, seen from outside
+        for k in range(1, len(q) - 1):
+            P.append([q[0], q[k], q[k + 1]]), U.append([uv[0], uv[k], uv[k + 1]])
+    quad = lambda q, box, a=(0, 0), b=(1, 1): face(q, [o.spot(box, x, y) for x, y in ((a[0], b[1]), (b[0], b[1]), (b[0], a[1]), (a[0], a[1]))])
+    X, Z, H, T = o.X, o.Z, o.HIGH, o.T
+    for s in (1, -1):                                          # two boards on each side, the dark gap between them, and their upper edge
+        for k, (lo, hi) in enumerate(((0, .0205), (.0225, H))):
+            v0 = .05 + .24 * k + .5 * (s > 0)
+            quad([(-s * X, lo, s * Z), (s * X, lo, s * Z), (s * X, hi, s * Z), (-s * X, hi, s * Z)], o.WOOD, (0, v0), (1, v0 + .20))
+        quad([(-s * X, .0205, s * (Z - .002)), (s * X, .0205, s * (Z - .002)), (s * X, .0225, s * (Z - .002)), (-s * X, .0225, s * (Z - .002))], o.WOOD, (.56, .14), (.60, .16))
+        quad([(-s * X, H, s * Z), (s * X, H, s * Z), (s * X, H, s * (Z - T)), (-s * X, H, s * (Z - T))], o.WOOD, (0, .5), (1, .56))
+        quad([(s * X, .030, s * (Z - T)), (-s * X, .030, s * (Z - T)), (-s * X, H, s * (Z - T)), (s * X, H, s * (Z - T))], o.WOOD, (.3, .1), (1, .2))
+    line = [(-Z, 0), (Z, 0), (Z, H + .003), (.0230, .088), (.0170, .1180), (.0095, .1255), (-.0095, .1255), (-.0170, .1180), (-.0230, .088), (-Z, H + .003)]
+    for s in (1, -1):                                          # the two end boards
+        for x, out in ((s * X, s), (s * (X - T * 1.55), -s)):
+            uv = [o.spot(o.WOOD, .06 + y / .1255 * .44 + (.45 if s > 0 else 0), .5 + z / (2 * Z) * .96) for z, y in line]
+            q = [(x, y, z) for z, y in line]
+            face(q[::-1] if out > 0 else q, uv[::-1] if out > 0 else uv)
+        for (z0, y0), (z1, y1) in list(zip(line, line[1:] + line[:1]))[1:]:
+            a, b = s * X, s * (X - T * 1.55)
+            x0, x1 = min(a, b), max(a, b)
+            quad([(x0, y0, z0), (x1, y0, z0), (x1, y1, z1), (x0, y1, z1)], o.END, (.1, .1), (.3, .6))
+    an = np.arange(9) * np.pi / 4 + .2                         # the bar
+    for a, b, k in zip(an, an[1:], range(8)):
+        c = lambda x, w: (x, o.BAR + o.R * np.cos(w), o.R * np.sin(w))
+        quad([c(-X - .012, b), c(X + .012, b), c(X + .012, a), c(-X - .012, a)], o.WOOD, (0, .08 + .07 * (k % 4)), (1, .15 + .07 * (k % 4)))
+        for s in (1, -1):
+            e = [(s * (X + .012), o.BAR, 0), c(s * (X + .012), a), c(s * (X + .012), b)]
+            face(e if s > 0 else e[::-1], [o.spot(o.END, .5, .5)] * 3)
+    g = np.random.default_rng(3)
+
+    def cup(at, rings, box, top, fill, up, n, seed):
+        """rings: (how far out, how high) from below to the rim and in again; top: what it is filled with"""
+        w = np.arange(n + 1) * 2 * np.pi / n + seed
+        R = [np.stack([at[0] + r * np.cos(w), 0 * w + y, at[1] - r * np.sin(w)], 1) for r, y in rings]
+        for k, (A, B) in enumerate(zip(R, R[1:])):
+            v1, v0 = 1 - .9 * k / (len(R) - 1), 1 - .9 * (k + 1) / (len(R) - 1)
+            for i in range(n):
+                quad([A[i], A[i + 1], B[i + 1], B[i]], box, (abs(1 - 2 * i / n), v0), (abs(1 - 2 * (i + 1) / n), v1))
+        m = (at[0], rings[-1][1] + up, at[1])
+        for i in range(n):
+            face([m, R[-1][i], R[-1][i + 1]], [o.spot(top, .5, .5)] + [o.spot(top, .5 + .46 * np.cos(q + 1), .5 + .46 * np.sin(q + 1)) for q in (w[i], w[i + 1])])
+    for i, (x, z) in enumerate(o.ROW):                         # ten bags: only what stands over the boards
+        at, h = (x + g.uniform(-.0008, .0008), z + g.uniform(-.0008, .0008)), g.uniform(-.0015, .0035)
+        cup(at, [(o.BAG * .92, .020), (o.BAG * 1.03, .0520 + h), (o.BAG * .86, .0530 + h)], o.LINEN, o.TILE[o.WHAT[i]], None, .004, 8, i * .7)
+    cup(o.JUG, [(.0185, .020), (.0140, .0475), (.0160, .0552), (.0135, .0520)], o.TILE['clay'], o.TILE['juice'], None, 0, 8, 0)
+    c, w = np.array(o.LEMON[:3]), np.arange(8) * np.pi / 4     # the lemon lies on its side
+    d, e = np.array([np.cos(o.LEMON[3]), 0, -np.sin(o.LEMON[3])]), np.array([np.sin(o.LEMON[3]), 0, np.cos(o.LEMON[3])])
+    R = [[c + d * l * .86 + (e * np.cos(q) + np.array([0, 1, 0]) * np.sin(q)) * r * .86 for q in w] for l, r in ((-.029, .004), (-.020, .0145), (0, .0196), (.020, .0145), (.029, .004))]
+    for k in range(4):
+        for i in range(8):
+            j = (i + 1) % 8
+            quad([R[k][j], R[k][i], R[k + 1][i], R[k + 1][j]], o.PEEL, (abs(1 - i / 4), k / 4), (abs(1 - (i + 1) / 4), (k + 1) / 4))
+    for k, s in ((0, -1), (4, 1)):
+        q = R[k][::-1] if s > 0 else R[k]
+        face(q, [o.spot(o.PEEL, .5, .04)] * 8)
+    face([(-X + T, .012, Z - T), (X - T, .012, Z - T), (X - T, .012, -Z + T), (-X + T, .012, -Z + T)], [(.86, .86), (.96, .86), (.96, .96), (.86, .96)])      # between them it is dark
+    P, U = np.array(P), np.array(U)
+    return P.reshape(-1, 3), U.reshape(-1, 2), np.arange(len(P) * 3).reshape(-1, 3)
+
+
+def coal_basket(v, u, t):
+    """the real basket's skin on a round one: thinned it gets corners in its rim"""
+    n = 14
+    a = np.arange(n) * math.tau / n
+    R = [np.stack([np.cos(a) * r, a * 0 + y, -np.sin(a) * r], 1) for r, y in ((.077, 0), (.0935, .040), (.1035, .085), (.1075, .122), (.1025, .130), (.0945, .122), (.0915, .085))]
+    T = [x for j in range(len(R) - 1) for i in range(n) for x in ((j * n + i, j * n + (i + 1) % n, (j + 1) * n + i), (j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i))]
+    T += [((len(R) - 1) * n + i, (len(R) - 1) * n + (i + 1) % n, len(R) * n) for i in range(n)]      # closed under the lumps
+    return rounder(v, u, t, 14, made=(np.concatenate(R + [[[0, .080, 0]]]), np.array(T)))
+
+
+def lumps(many=17):
+    """charcoal as it lies in the real basket, a little over its rim: _pile() in game/kebab/plain.gd, without what is under each lump"""
+    P, U, r = [], [], np.random.default_rng(4)
+    for i in range(many):
+        a, far = i * 2.4, .078 * math.sqrt(i / 16)
+        at = np.array([math.cos(a) * far, .108 + .028 * (1 - far / .078), math.sin(a) * far])
+        x, y, z = r.uniform(-.5, .5), r.uniform(0, math.tau), r.uniform(-.5, .5)
+        cx, sx, cy, sy, cz, sz = math.cos(x), math.sin(x), math.cos(y), math.sin(y), math.cos(z), math.sin(z)
+        M = np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]]) @ np.array([[1, 0, 0], [0, cx, -sx], [0, sx, cx]]) @ np.array([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]])
+        h = r.uniform(.020, .028)
+        u = r.random(2) * .6
+        top = at + M @ np.array([r.uniform(-.3, .3), .8, r.uniform(-.3, .3)]) * h
+        p = [at + M @ np.array([math.cos(w) * (.9 + .2 * math.sin(n * 2 + i)), .2 * math.sin(n * 3 + i), math.sin(w) * (.8 + .2 * math.cos(n + i * 2))]) * h for n, w in enumerate(np.arange(5) * math.tau / 5)]
+        for k in range(5):
+            a_, b_ = p[k], p[(k + 1) % 5]
+            low = np.array([0, h, 0])
+            for t in ((top, b_, a_), (a_, b_, b_ - low), (a_, b_ - low, a_ - low)):
+                P.append(t), U.append([np.clip(u + np.array([v[0] - at[0], v[2] - at[2] + v[1] - at[1]]) * 5, 0, 1) for v in t])
+    P, U = np.array(P), np.array(U)
+    return P.reshape(-1, 3), U.reshape(-1, 2), np.arange(len(P) * 3).reshape(-1, 3)
+
+
 def model(name, near=False):
     """corners, places on its own small tile (0 to 1), triangles. near: with as many triangles as NEAR says; .6: with six tenths of them, for one that lies under others or hangs high"""
     if (name, near) in _kept:
+        return _kept[name, near]
+    if name in ('mortar_box', 'coal_lumps'):
+        _kept[name, near] = *(spice_box() if name == 'mortar_box' else lumps()), (np.zeros(2), np.ones(2))
         return _kept[name, near]
     file, mesh, paint, many, dots = FOODS[name]
     many = max(16, int(NEAR.get(name, many) * near)) if near else many
@@ -259,6 +372,8 @@ def model(name, near=False):
             got = [rounder(v, un, t[of == body], 16, made=ball(v, t[of == body], many - 6 * len(small)))] + [rounder(v, un, t[of == i], 6) for i in small]
             base = np.cumsum([0] + [len(q[0]) for q in got])
             v, un, t = np.concatenate([q[0] for q in got]), np.concatenate([q[1] for q in got]), np.concatenate([q[2] + b for q, b in zip(got, base)])
+        elif name == 'charcoal':
+            v, un, t = coal_basket(v, un, t)
         elif name in ('pepper_bowl', 'turmeric_bowl', 'salt_cellar', 'dihn'):
             v, un, t = bowl(v, un, t, many, .040 if name == 'dihn' else None)
         else:
@@ -331,10 +446,10 @@ def sprig(name):
 
 
 def tiles(more=False):
-    """small tiles packed on pictures of 256 x 256. -> (pictures, name -> (picture, x, y, width) in 0..1). more: those of MORE"""
+    """small tiles packed on pictures of 256 x 256. -> (pictures, name -> (picture, x, y, width) in 0..1). more: those of MORE, 2: of LATE"""
     from household import meat
     pages, where, free = [] if more else [meat.page()], {}, []                 # the first page belongs to what hangs at the butcher's
-    for name, (file, mesh, paint, many, dots) in sorted(((k, q) for k, q in FOODS.items() if (k in MORE) == more), key=lambda x: -x[1][4]):
+    for name, (file, mesh, paint, many, dots) in sorted(((k, q) for k, q in FOODS.items() if (2 if k in LATE else k in MORE) == more), key=lambda x: -x[1][4]):
         lo, hi = model(name)[3]
         same = next((n for n in where if FOODS[n][2] == paint and np.allclose(where[n][4], lo, atol=.02) and np.allclose(where[n][5], hi, atol=.02)), None)
         if same:
@@ -356,6 +471,8 @@ def tiles(more=False):
             c = c * [.90, .80, .68]
         if name == 'egg':
             c = c * .91
+        if name == 'coal_lumps':                               # dyed in the game, see _dress() in game/kebab/plain.gd
+            c = c * [.67, .66, .665]
         c = np.pad(np.asarray(c, float) / 255, ((2, 2), (2, 2), (0, 0)), 'edge')
         if not free:
             pages.append(np.zeros((256, 256, 3)))
@@ -372,7 +489,7 @@ def into(bag, name, m, near=False):
     """lays one of them into the room, m: 4 x 4"""
     global _where
     if _where is None:
-        _where = {k: ('food%d' % q[0], *q[1:]) for k, q in tiles()[1].items()} | {k: ('more%d' % q[0], *q[1:]) for k, q in tiles(True)[1].items()}
+        _where = {k: ('food%d' % q[0], *q[1:]) for k, q in tiles()[1].items()} | {k: ('more%d' % q[0], *q[1:]) for k, q in tiles(True)[1].items()} | {k: ('more%d' % (q[0] + 2), *q[1:]) for k, q in tiles(2)[1].items()}
     v, un, t, _ = model(name, near)
     k, x, y, w = _where[name][:4]
     e = 2 / 256
