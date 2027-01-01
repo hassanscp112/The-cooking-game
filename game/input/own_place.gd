@@ -12,6 +12,7 @@ const TIE := 0.012               # when in doubt, its own place
 
 var f: FlatHands
 var to: Variant = null           # Transform3D: meant right now
+var back := Vector3.INF          # the same for a full pot over the ground, for the job that pours it out: a short click puts it there (throw_out.gd)
 var _of := 0
 var _from := {}                  # id of a thing -> {at, round: {what touched it there: its place}}
 var _boxes := {}                 # id -> AABB, as it lies in its own directions
@@ -53,6 +54,7 @@ func look() -> void:
 	if f.over and f.over != it and (f.over == f.other().held or f.over.inside == it) or f.tray.pot:      # also what lies on the tray you carry
 		return
 	_of = it.id
+	back = Vector3.INF
 	var a := f.cook.camera.project_ray_origin(f.at)
 	var n := f.cook.camera.project_ray_normal(f.at)
 	var best := INF
@@ -69,7 +71,7 @@ func look() -> void:
 	if to == null:
 		return
 	if f.job == "empty":                                     # a full pot over the ground: a click puts it back, holding still pours it out
-		f._spot = (to as Transform3D).origin
+		back = (to as Transform3D).origin
 		return
 	f._job = null
 	f._with = f.lead

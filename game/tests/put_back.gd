@@ -85,6 +85,8 @@ func _one(it: Item) -> Array:
 			f._find_place(true)
 			off = f._place.origin.distance_to(was.origin) if f._place_ok else INF
 			what = "%.0f cm" % (off * 100.0)
+		elif f.job == "empty":                               # held still it runs out there, a click puts it back
+			off = f.empty.back.distance_to(was.origin)
 		if off > NEAR:
 			no.append("%s: %s%s" % [a, what, " " + f.over.kind if f.over else ""])
 	f.look_to(mid)

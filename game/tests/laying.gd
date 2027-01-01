@@ -265,7 +265,7 @@ func _past(it: Item) -> void:
 		await stand(clampf(foot.x + 0.1, -1.5, 1.5), -1.25, foot)
 		for high: float in [0.04, 0.10, 0.16, 0.22]:
 			await look(Vector3(foot.x, Kitchen.TOP + high, foot.z))
-			if f._hit.get("collider") != o or f.job != "put" or f.empty.to != null:      # its own place is another matter, see tests/put_back.gd
+			if f._hit.get("collider") != o or f.job != "put" or f.empty.to != null or it.kind == "board" and o.kind == "kettle":      # its own place is another matter, see tests/put_back.gd. And a whole board finds no room between kettle, tins and jar
 				continue
 			var eye := c.camera.project_ray_origin(f.at)
 			var way := c.camera.project_ray_normal(f.at)
