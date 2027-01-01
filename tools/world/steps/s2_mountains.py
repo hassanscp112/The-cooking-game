@@ -26,10 +26,10 @@ ROOT = 130.         # million years in which a root loses 63 % of its lift
 STRONG = 4900.      # m: higher no wide plateau gets, the hot crust below flows away (Tibet, Altiplano)
 PEAK = 6500.        # m: higher no square of 20 km stands on the whole, single peaks do
 WARM, WARM_FOR, WARM_WIDE = 680., 90., 260.    # m, million years, km: belts folded not long ago stand on a hot mantle, and so does the land behind them (Hyndman and Currie 2005)
-TAPER = 48.         # m a km: how steeply the front of a range rises on the whole (a wedge of pushed-together rock is that steep)
+TAPER, SIDES = 48., .35    # m a km: how steeply the front of a range rises on the whole (a wedge of pushed-together rock is that steep), and how much that differs from side to side
 SHORE, INLAND = 450., 34.   # m, m a km: the highest squares of 20 km near the sea, and how much higher they may stand for every km inland (measured: 1100 m at 25 km, 2000 m at 55, 4000 m at 120)
 DOME, DOME_FOR, DOME_WIDE = 1000., 30., 250.   # m, million years, km: where a land is being torn the hot mantle comes up and lifts all the country round it (Kenya, Great Basin)
-OLD_TOP, OLD_FOR = 950., 260.   # m, million years: a worn range between an old belt and the older land beside it
+OLD_TOP, OLD_FOR = 1150., 260.   # m, million years: a worn range between an old belt and the older land beside it
 MANTLE = 330.       # m: how strongly the slow flow of the mantle bends whole countries up
 FAR_PUSH = 1.3      # a collision is felt this many times its own length inland: old weak belts there fold again (England 1985; Tian Shan and Altai behind India)
 ARC = 230.          # km from the trench to the line of volcanoes: there the diving plate is some 105 km deep (Syracuse and Abers 2006; measured 266 in the west)
@@ -73,12 +73,15 @@ def heights(g, s, seed, chance=True):
     crest = g.blur(maximum_filter(m, (2 * n + 1, 2 * n + 1), mode=('nearest', 'wrap')), 70)
     inside = (m > .52 * np.maximum(crest, 200)) & (crest > 500) & s.land
     din = np.maximum(g.far(~inside)[0] - .5 * g.dy, 0); dout = g.far(inside)[0]; flat = steps(din, 110, 200) * steps(crest, 2200, 3600)
-    wedge = np.where(inside, crest * np.minimum(din * TAPER / np.maximum(crest, 300), 1) ** .8 * (1 + .13 * bell(din, 85, 45) - .06 * flat), .17 * crest * np.exp(-dout / 50))
+    taper = TAPER * np.exp(np.clip(SIDES * g.noise(seed + 24, (1000, 450)), -1.3, .5))          # one side of a plateau is a wall, another a long ramp
+    wedge = np.where(inside, crest * np.minimum(din * taper / np.maximum(crest, 300), 1) ** .8 * (1 + .13 * bell(din, 85, 45) - .06 * flat), .17 * crest * np.exp(-dout / 50))
     wedge = g.blur(wedge, 12); wedge *= np.clip(g.blur(m, 220) / np.maximum(g.blur(wedge, 220), 50), .7, 1.25)
     k = np.clip(young * 1.4, 0, 1); h = m * (1 - k) + wedge * k
     # 3 worn ranges: on the young side of the line where an old belt was welded to older land
-    fold = (A > 100) & (A < 620) & s.crust; dw = g.far(s.crust & (A >= 650))[0] + 45 * g.noise(seed + 15, (600, 300))
-    worn = g.blur(OLD_TOP * np.exp(-A / OLD_FOR) * bell(dw, 110, 80) * fold * np.clip(.75 + .6 * g.noise(seed + 16, (1000, 450)), 0, 1.7), 18)
+    fold = (A > 100) & (A < 620) & s.crust; dw = g.far(s.crust & (A >= 650))[0]
+    rim = bell(dw + 110 * g.noise(seed + 15, (700, 300)), 140, 75) * np.clip(.55 + .9 * g.noise(seed + 16, (1000, 450)), 0, 1.6)
+    block = steps(g.noise(seed + 18, (420, 210)), .55, 1.7) * steps(dw, 120, 260) * np.clip(1 + .6 * g.noise(seed + 19, (1400,)), 0, 1.6)   # in wide belts single blocks stand up, as the Harz and the Ardennes do
+    worn = g.blur(OLD_TOP * np.exp(-A / OLD_FOR) * np.maximum(rim, block) * fold, 18)
     # 4 what the mantle does: uplands behind torn coasts that wander inland (Gernon 2024), swells over hot spots
     tear = (s.torn < 220) & s.crust & (g.far(~s.crust)[0] < 120)
     t = np.where(tear, g.blur(np.where(tear, s.torn, 0), 200) / np.maximum(g.blur(tear, 200), 1e-4), 0); dt, i, j = g.far(tear)
