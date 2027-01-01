@@ -2189,7 +2189,7 @@ func _carry(dt: float, goal: Transform3D, time: float, loose := false) -> void:
 		if _well:
 			time = 0.20
 			loose = false
-	_r.follow(f.affine_inverse() * goal, time, dt, loose)
+	_r.follow(f.affine_inverse() * goal, time, dt, loose, _job != null and _job.brisk() and (state == WORK or _posing))
 	var t := _swing(f * _r.x, h.side)
 	_place_hands(_kept_out(dt, h, t) if state == CARRY and not _posing or state == HURL else _pushed(dt, h, t))
 

@@ -74,7 +74,9 @@ var _so := Transform3D()         # how it is held now, as you see it: `grip` is 
 var _go := Vector3.BACK          # which way the forearm leaves the wrist, seen from the cook
 var _go_mid := Vector3.BACK      # the same where its chopping knife is on average, see _amid
 var _mid := Transform3D()        # that place, seen from the cook
+var _mid_now := Transform3D()    # what of it counts just now
 var _mid_of: Item                # and of what
+var _at_work := 0.0              # seconds since that place has stayed about the same
 var _would := Vector3.BACK       # the same before it makes way for anything: or it would come back from there twice as softly, a whole second long
 var _tries: Array[Vector3] = []  # other ways it could go
 var _cost := PackedFloat32Array()
@@ -353,6 +355,8 @@ func _regrip(from: Transform3D) -> void:
 	_grab = 0.0
 
 
+const HOLDS_ON := 0.38           # radians
+
 ## A knife goes up and down so quickly that no elbow comes along. So the fist closes round its handle, and the arm stands, as it is right for the
 ## place where it works, not for where it is just now: one hold, one arm, and only the forearm swings
 func _amid(dt: float) -> Transform3D:
@@ -365,18 +369,24 @@ func _amid(dt: float) -> Transform3D:
 	if _mid_of != held:
 		_mid_of = held
 		_mid = here
+		_mid_now = here
+		_go_mid = _go
+		_at_work = 0.0
 	var k := 1.0 - exp(-dt / 0.22)
 	var off := (_mid.origin - here.origin) * (1.0 - k)
 	var q := here.basis.get_rotation_quaternion()
 	var was := _mid.basis.get_rotation_quaternion()
 	var turn := was.angle_to(q) * (1.0 - k)
+	var from := _mid.origin
 	_mid = Transform3D(Basis(q.slerp(was, minf(turn, 0.30) / maxf(turn, 0.0001) * (1.0 - k))), here.origin + off.limit_length(0.060))
-	return face * _mid
+	_at_work = _at_work + dt if _mid.origin.distance_to(from) < 0.40 * dt else 0.0
+	_mid_now = here.interpolate_with(_mid, smoothstep(0.0, 0.35, _at_work))      # on the way there the arm goes along as with anything else
+	return face * _mid_now
 
 
 ## where that is in the world, or where the thing is
 func _place_of_it() -> Transform3D:
-	return Transform3D(cook.facing(), cook.head) * _mid if _mid_of == held and held else held.drawn()
+	return Transform3D(cook.facing(), cook.head) * _mid_now if _mid_of == held and held else held.drawn()
 
 
 ## The hand round the handle of what it holds. It keeps still in the hand while that moves fast, as a real grip does, and settles where the wrist is straight.
@@ -404,16 +414,21 @@ func _fist(dt: float, at: Transform3D) -> Transform3D:
 	var w := (all * _w).normalized()
 	w = (w - t * w.dot(t)).normalized()
 	var above := (Vector3.UP - t * t.y).cross(t) * side            # with the wrist here, the back of the hand is up
-	var low := smoothstep(0.075, 0.03, (at * (turn * _on)).y - _floor())         # close over the table it comes from above
+	var deep := (at * (turn * _on)).y - _floor()
+	var low := smoothstep(0.075, 0.03, deep) if _mid_of == null else smoothstep(0.17, 0.09, deep)         # close over the table it comes from above, and it will be there in a moment when it chops
 	var flat := d - t * d.dot(t)
 	if _bar.has("loop"):                                       # an arm in line with the loop says nothing about how the hand lies round it: from outside
 		var out := (all * Grips.stands_out(_bar)).normalized()
 		flat += out * Grips.ELBOWS * smoothstep(1.50, 1.15, out.angle_to(d))      # but no further than a wrist goes: with a tipped pot the hand rolls after the arm
 		flat -= t * flat.dot(t)
 	var to := flat + above * lerpf(0.25 * smoothstep(-0.30, 0.0, flat.dot(above)), 0.70, low)      # but not against the arm
+	if _mid_of:                                                # a knife is held as one gives somebody a hand, its back turned a little up: when you carry it as when you cut, so nothing turns in the fist between the two
+		to = flat + (above * 0.45 + (Vector3.UP - t * t.y) * 0.9) * lerpf(0.25, 0.9, low)
 	if to.length() > 0.08:
 		var out := (all * Grips.keep_out(_bar, u * _thumb, (all.inverse() * to).normalized(), side)).normalized()
 		var off := atan2(t.dot(w.cross(out)), w.dot(out))
+		if _mid_of and minf(_calm, _at_work) > 0.4:                             # who chops holds on: the fist stays as it is until the wrist would really be bent
+			off -= clampf(off, -HOLDS_ON, HOLDS_ON)
 		var fast := 2.6 + 12.0 * smoothstep(0.45, 0.9, absf(off))   # further the wrist doesn't go: then the handle turns in the hand
 		var most := (10.0 if _calm < 0.6 else 6.5) * dt            # once it has settled it goes round the handle without haste
 		w = w.rotated(t, clampf(off * (1.0 - exp(-dt * fast)), -most, most))
@@ -743,26 +758,27 @@ func _elbows() -> Array[Vector3]:
 ## Where the elbow goes. The straight way to the shoulder is best, but the wrist only bends so far, and no arm goes through a table or a bowl.
 ## A handful of ways are tried, a few of them each frame, and it moves softly towards the good ones.
 func _elbow_room(dt: float) -> void:
-	if _mid_of == null or _mid_of != held or _bar.is_empty():
-		_mid_of = null
-		_find_elbow(dt)
-		return
-	var real := shown
-	shown = _place_of_it() * _so
-	_find_elbow(dt)
-	_go_mid = _go
-	var was := shown * WRIST
-	var w := real * WRIST
-	shown = real
-	var e := was + cook.facing() * _go * FORE + (w - was) * 0.30     # the elbow comes along a little
-	_go = cook.facing().inverse() * _over(w, (e - w).normalized())
-
-
-func _find_elbow(dt: float) -> void:
 	var face := cook.facing()
 	if steers:                                              # a real arm: the cook knows how it hangs, see vr/arm.gd
 		_go = face.inverse() * cook.forearm(self, dt)
 		return
+	if _mid_of != held or _bar.is_empty():
+		_mid_of = null
+	var real := shown
+	if _mid_of:
+		shown = _place_of_it() * _so
+	var now := _find_elbow(dt)
+	var w := real * WRIST
+	if _mid_of:                                             # the elbow stays and the forearm swings from there
+		_go_mid = face.inverse() * now
+		var mid := shown * WRIST
+		shown = real
+		now = _over(w, (mid + now * FORE + (w - mid) * 0.30 - w).normalized())
+	_go = (face.inverse() * _over_rim(w, _round(w, now, cook.shoulder(side), dt), dt)).normalized()
+
+
+func _find_elbow(dt: float) -> Vector3:
+	var face := cook.facing()
 	var w := shown * WRIST
 	var s := cook.shoulder(side)
 	var far := (s - w).length()
@@ -818,7 +834,7 @@ func _find_elbow(dt: float) -> void:
 	now = now.slerp(goal, 1.0 - exp(-dt * (90.0 if _unseen > 0.0 else 14.0 if idle else 9.0))) if now.dot(goal) > -0.99 else goal
 	now = _over(w, now.normalized())
 	_would = (face.inverse() * now).normalized()
-	_go = (face.inverse() * _over_rim(w, _round(w, now, s, dt), dt)).normalized()
+	return now
 
 
 ## nothing of glove, cuff and elbow was in the picture until now

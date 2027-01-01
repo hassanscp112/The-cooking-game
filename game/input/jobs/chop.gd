@@ -772,7 +772,7 @@ func _tempo() -> float:
 
 ## One beat of the knife: down through all of it, up again. The tip stays low, the handle does the work
 func _rock(dt: float, n: Vector3) -> void:
-	var before := _phase
+	var was_at := _phase
 	var high := _pile_high()
 	if _phase < 0.12 and _rate < 0.02 and _spot != Vector3.INF and _flat(_at - _spot).length() < 0.0012:
 		_reach(_floor + high + hop, dt)                          # nothing new to cut here: it waits
@@ -787,7 +787,7 @@ func _rock(dt: float, n: Vector3) -> void:
 		_wobble = 0.0 if _passes < 2 else _rng.randfn(0.0, 0.10)
 		_spot = _at
 		_go_through(_cross(lean, _at), lean)
-	if before < 0.5 and _phase >= 0.5:
+	if was_at < 0.5 and _phase >= 0.5:
 		_knock()
 	if _phase >= 1.0:
 		_went = false

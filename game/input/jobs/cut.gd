@@ -30,18 +30,18 @@ const STAY := 0.24               # seconds you press on food that doesn't lie on
 const TURN := 2.0                # the wheel's steps are small; four of them are a right angle
 const QUICKLY := 0.165           # seconds from chop to chop, if you are far ahead of the knife
 const NEXT := 0.16               # metres from the end of one food to the next one the knife still goes on to by itself
-const NOD := 0.16                # radians: no further the tip hangs, however high the knife is
-const DRAWN := -0.020            # a chop is no hammer's blow: up here the knife is drawn back so far,
-const FORTH := 0.014             # and going down it slides forward to here
+const NOD := 0.24                # radians: no further the tip hangs, however high the knife is
+const DRAWN := -0.036            # a chop is no hammer's blow: up here the knife is drawn back so far,
+const FORTH := 0.010             # and going down it slides forward to here
 const HASTE := 24.0              # metres a second, each second: no hand turns a knife round faster than that
 const FINGERS := 0.045           # the fingertips of the left hand keep so far from the blade
 
 # the hand that swings it. The cleaver has numbers of its own, see cleave.gd
 var beat := 0.24                 # seconds from chop to chop, if you don't hurry it
 var hop := 0.007                 # how high it goes over the food between two chops
-var spot := 0.48                 # the place of the cut along the edge, 0 heel .. 1 tip
-var behind := 0.084              # so far from there the blade reaches, towards the handle
-var before := 0.104              # and towards the tip
+var spot := 0.55                 # the place of the cut along the edge, 0 heel .. 1 tip
+var heelward := 0.100              # so far from there the blade reaches, towards the handle
+var tipward := 0.088              # and towards the tip
 var ready := 0.028               # and while it waits
 var drop := 1.30                 # metres a second, down through the air
 var push := 0.85                 # at most this fast through food
@@ -626,6 +626,10 @@ func _turn(by: float, dt: float) -> void:
 	_blade = _blade.rotated(Vector3.UP, now)
 
 
+func brisk() -> bool:
+	return true
+
+
 # ---------------------------------------------------------------- waiting over the food
 
 func hover(dt: float) -> Variant:
@@ -884,7 +888,7 @@ func _room_for_it(o: Food, turn: float, board: Item, blade: Vector3, mid: float,
 			go = Vector2.ZERO
 		if lo.x + d.x < -tray.x + 0.004 or hi.x + d.x > tray.x - 0.004 or lo.y + d.y < -tray.z + 0.004 or hi.y + d.y > tray.z - 0.004:
 			continue
-		if over.x + go.dot(b) < mid - behind + 0.010 or over.y + go.dot(b) > mid + before - 0.004:
+		if over.x + go.dot(b) < mid - heelward + 0.010 or over.y + go.dot(b) > mid + tipward - 0.004:
 			continue
 		var here := PackedVector2Array()
 		for q in at:
@@ -1138,7 +1142,7 @@ func _more_that_way(way: Vector3) -> bool:
 		if not _mine_to_cut(food) or _cuts().heap.slice(food) or _cuts().heap.stub(food) or absf(food.low() - _floor) > 0.05:
 			continue
 		var over := food.span(_blade)
-		if food.span(way).y - s > SLICE * 2.0 and over.y > b - behind - 0.08 and over.x < b + before + 0.08:
+		if food.span(way).y - s > SLICE * 2.0 and over.y > b - heelward - 0.08 and over.x < b + tipward + 0.08:
 			return true
 	return false
 
@@ -1285,7 +1289,7 @@ func _no_further(s: float, to: float, n: Vector3) -> float:
 func _reached(food: Food) -> bool:
 	var over := food.span(_blade)
 	var b := _at.dot(_blade)
-	return over.y > b - behind and over.x < b + before and absf(food.low() - _floor) < 0.05
+	return over.y > b - heelward and over.x < b + tipward and absf(food.low() - _floor) < 0.05
 
 
 ## where the blade has to be along itself, to get at everything here. Where nothing is left it goes to meet the next one on your way
@@ -1319,11 +1323,11 @@ func _along_blade(to: Vector3, n: Vector3) -> float:
 	var sum := all[0]
 	for v in all:                                               # all of them, as long as the blade is long enough
 		var more := Vector2(minf(sum.x, v.x), maxf(sum.y, v.y))
-		if more.y - more.x < behind + before:
+		if more.y - more.x < heelward + tipward:
 			sum = more
 	var c := (sum.x + sum.y) * 0.5
-	var lo := maxf(c - 0.025, sum.y - before)
-	var hi := minf(c + 0.025, sum.x + behind)
+	var lo := maxf(c - 0.025, sum.y - tipward)
+	var hi := minf(c + 0.025, sum.x + heelward)
 	return clampf(own, lo, hi) if lo <= hi else c + 0.02
 
 
