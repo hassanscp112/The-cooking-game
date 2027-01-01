@@ -43,7 +43,7 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Take a handful of minced meat | click on the meat in the basin with an empty hand. With the ball in your hand press on the meat again for more. The basin itself is taken by its rim | tap the meat |
 | Smash a burger | the smashing iron over a ball on the plate or in the pan, hold and pull down. The faster, the more lace | hold on it and pull down |
 | Pile food up | hold any food over any other food and click. A click on a finished pile (a bun on top) takes all of it, holding takes it apart from the top | tap |
-| See where it will lie, turn it | with a thing in your hand a pale line and a shadow show where a click lays it. The wheel or F turns it, 15 degrees a step. Is there no room for it that way round, the line goes to the nearest place where there is. `input/laying.gd` | the line comes while the finger is down; the turning button beside jump |
+| See where it will lie, turn it | with a thing in your hand a pale line and a shadow show where a click lays it, also behind a jug or a pot one looks over (`_past` in `flat_hands.gd`). The wheel or F turns it, 15 degrees a step. Is there no room for it that way round, the line goes to the nearest place where there is. `input/laying.gd` | the line comes while the finger is down; the turning button beside jump |
 | Move a station, or a pot with its fire | aim at its side, hold for half a second: both hands lift it with all that is on it. Walk, the wheel turns it, a click sets it down where the chalk line is pale. On the cart's table it goes where you look; set down on another piece the two change places | the same with a finger; a second finger turns it |
 | Feed or stroke a horse | hold a carrot or bread out to its mouth; with an empty hand hold and move over it | the same |
 | Shove a friend | aim at them with an empty hand and click | tap them |
@@ -205,7 +205,7 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     ease/tests/tidy_two.sh                                   # a friend presses it
     ease/tests/two.sh                                        # a friend sees things fly home, and smells what burns
     godot --headless --fixed-fps 60 res://tests/hills.tscn   # dropping, putting down and pouring out on the hills of the forest
-    godot --headless --fixed-fps 60 res://tests/laying.tscn           # the outline of what you hold and turning it; names after -- run only those. Pictures: tests/laying_shots.tscn, film: tests/film_laying.tscn -- board (tray, fire, stove, oven)
+    godot --headless --fixed-fps 60 res://tests/laying.tscn           # the outline of what you hold and turning it; names after -- run only those. Pictures: tests/laying_shots.tscn, film: tests/film_laying.tscn -- board (jug, tray, fire, stove, oven)
     godot --headless --fixed-fps 60 res://tests/stations_move.tscn    # stations that players carry about; res://tests/counter_move.tscn: the same on the cart's table
     godot --headless --fixed-fps 60 res://labels/tests/run.tscn      # the labels cut into stations, jugs and sacks: has each its own, does it look at the cook. How to add one: labels/README.md
     tests/stations_two.sh [stoves|cutting]; tests/counter_two.sh              # three players see it, one comes late, one leaves with it in their hands
@@ -240,6 +240,7 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     tests/kebab_two.sh                                       # three players at one manqal, two side by side, one comes late: all have the same meat, coals and bread at the end
     godot --headless --fixed-fps 60 res://tests/kebab_hands.tscn -- check   # the hands that roll a bread, and all that hands do at the manqal, from every side of it
     godot --headless --fixed-fps 60 res://tests/pot_journey.tscn   # the pot over the fire on a journey, hung any way round: ladle, buckets, bowls, water from the stream. ONLY="_stirs _stream" before it: just these. tests/pot_sides.tscn takes pictures of it from any side
+    WHAT=knife godot --headless --fixed-fps 60 res://tests/pot_all_round.tscn   # the pot on its tripod the way people really point: past a pole, at its handle, over its rim, beside it, a step too far, still walking. WHAT: ladle knife hand onion, a minute each, side by side. MODE=endless or MODE=full before it
     godot --headless --fixed-fps 60 res://tests/burger.tscn  # smashing, frying, melting, piles that sway and fall, buns, what travelers say
     tests/burger_two.sh                                      # three players: one smashes, one carries and shakes a pile, one comes late
     tests/day_two.sh                                         # two players have the same hour
@@ -436,6 +437,10 @@ Every building has files of its own: `house_NAME.py` and `.json` (size, doors, w
 - Shapes and pictures: `python3 tools/art/tripod.py SCANS game/tripod` from the repo root. It prints how far from the middle the poles pass; that number must be `PASS` in `tripod.gd`, and its pole angles `TURN` must be the same in both files.
 - Sounds: `python3 tools/sound/tripod.py RECORDINGS`, sources in `tripod/sound/SOURCES.md`.
 - `tests/pot_two.sh`: two players see the same swing (run it alone). In tests, `OnTable.ladle(kitchen)` lays the ladle on the table first.
+
+What counts as the pot: with something in the hand that goes in, `_see()` in `input/flat_hands.gd` also takes a line past a pole, at the handle, a bit over the
+rim or close beside it for the pot (`_hung_near`, `_past_poles`), up to one step further than the arms reach; the cook then goes that step (`_closer`). A press that
+began for the pot stays with it while you bend down (`_began_over`). It asks every `Hung`, so a second one needs nothing. Poles of a new tripod need the meta `poles`.
 
 ### The big pot
 A part of its own in `bigpot/`: a copper pot on a ring of stones with its own fire, too heavy to lift, and a ladle as long as a cook, stirred with both hands. It holds 26 litres of water at the start and is bought as a gift (`gift` in `part.gd`). It can come and go in a running game.
