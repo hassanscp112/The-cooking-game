@@ -179,11 +179,12 @@ static func look(it: Item) -> Dictionary:
 		out["%d.there" % i] = float(g.visible)
 		if g is MeshInstance3D and g.mesh:
 			out["%d.shape" % i] = g.mesh.get_aabb().size * 20.0
-		var m := g.material_override as ShaderMaterial
-		if m and m.shader:
-			for u: Dictionary in m.shader.get_shader_uniform_list():
-				if not u.name in NOT:
-					out["%d.%s" % [i, u.name]] = m.get_shader_parameter(u.name)
+		for layer in 2:                                       # the second one is what loose pieces wear over their paint
+			var m := (g.material_overlay if layer else g.material_override) as ShaderMaterial
+			if m and m.shader:
+				for u: Dictionary in m.shader.get_shader_uniform_list():
+					if not u.name in NOT:
+						out["%d.%s%s" % [i, "over " if layer else "", u.name]] = m.get_shader_parameter(u.name)
 	if it is Food:
 		out.worn = (it as Food).worn
 		out.chips = (it as Food).shrunk

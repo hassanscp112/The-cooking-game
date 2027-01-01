@@ -37,8 +37,8 @@ func _do(line: String) -> void:
 				await super._do("brown 1")
 				_fry()._report()
 				await super._do("wait 0.05")
-		"grain":                                             # grain KIND GRAMS HEAT OIL SECONDS,SECONDS ... [still]: loose things in the pan, a spoon goes round in them
-			await _grain(w[1], float(w[2]), float(w[3]), float(w[4]), w[5], w.size() > 6)
+		"grain":                                             # grain KIND GRAMS HEAT OIL SECONDS,SECONDS ... [still|stay]: loose things in the pan, a spoon goes round in them. stay: nobody stirs, and they are still there afterwards
+			await _grain(w[1], float(w[2]), float(w[3]), float(w[4]), w[5], w.size() > 6, w.size() > 6 and w[6] == "stay")
 		"many":                                              # many KIND N: so many whole ones fall into the pan
 			var on := OnStation.new(k)
 			for i in int(w[2]):
@@ -67,6 +67,8 @@ func _do(line: String) -> void:
 			_speed = 1.0
 		"speed":                                             # speed X: from now on, while I do something else
 			_speed = float(w[1])
+		"gentle":                                            # gentle HEAT: the pan never gets hotter than that from now on, as over fewer coals
+			_most = float(w[1])
 		"clip":                                              # clip NAME: from here on it is filmed. endclip: that was it. It says which pictures of the film these are
 			RenderingServer.render_loop_enabled = true
 			print("CLIP %s from %d" % [w[1], Engine.get_process_frames()])
@@ -120,6 +122,7 @@ func _do(line: String) -> void:
 
 
 var _speed := 1.0                # so many times as fast as life
+var _most := 9.0
 var _more := 0.0
 var _where := "pan"              # which station that is, and what lies there
 var _some: Array[Item] = []
@@ -128,6 +131,10 @@ var _on: OnStation
 
 func _process(dt: float) -> void:
 	super(dt)
+	if main.kitchen and _most < 1.0 and InPan.pan(main.kitchen):
+		var i: Skillet = _fry().irons.get(InPan.pan(main.kitchen).id)
+		if i:
+			i.heat = minf(i.heat, _most)
 	if _speed <= 1.0 or main.kitchen == null:
 		return
 	if _on == null:
@@ -137,6 +144,8 @@ func _process(dt: float) -> void:
 	while _more >= h:
 		_more -= h
 		_on.step(_where, _some, h)
+		if _where == "pan" and Grains.at(main.kitchen).lot(InPan.pan(main.kitchen)).grams() > 0.5:
+			Grains.at(main.kitchen)._cooks(h)
 	if _where == "pan":
 		_fry()._report()
 
@@ -244,7 +253,7 @@ func _try(kind: String, how: String, heat: float, oil: float, at: String, turn :
 				" ".join(i.t.bits.slice(0, 2).map(func(b: Tumble.Bit) -> String: return "d%.2f b%.2f most %.2f gone %.2f melted %.2f" % [_fry().sears[b.id].done, _fry().sears[b.id].average(), Array(_fry().sears[b.id].brown).max(), _fry().sears[b.id].gone, _fry().sears[b.id].melted]))])
 
 
-func _grain(kind: String, grams: float, heat: float, oil: float, at: String, still: bool) -> void:
+func _grain(kind: String, grams: float, heat: float, oil: float, at: String, still: bool, stay := false) -> void:
 	var k := main.kitchen
 	_clean()
 	await super._do("wait 0.1")
@@ -272,7 +281,8 @@ func _grain(kind: String, grams: float, heat: float, oil: float, at: String, sti
 		await super._do("shot %s_%03d%s" % [kind, int(t), "_still" if still else ""])
 		var l := g.lot(pan)
 		print("TRY %s %s heat %.2f: %.0f g, done %.2f crust %.2f toast %.2f drunk %.1f oil %.1f at %.0f degrees, in the pan %s" % [kind, t, i.heat, l.grams(), l.done, l.crust, l.toast, l.drunk, l.oil, l.heat, i.brew.parts if i.brew else {}])
-	g.lot(pan).clear()
+	if not stay:
+		g.lot(pan).clear()
 
 
 func _at(station: String, kinds: String, how: String, at: String) -> void:

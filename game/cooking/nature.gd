@@ -146,6 +146,13 @@ static func look(kind: String, done: float, melted: float) -> Vector4:
 			maxf(smoothstep(0.35, 1.0, done), melted) if n.skin == "splits" else 0.0, smoothstep(0.05, 0.7, done) if n.leaf else 0.0)
 
 
+## How much of its juice it lets out, 0 to 1. A whole tomato or pepper keeps it in until its skin tears: the water stays clear that long
+static func lets_out(it: Item, done: float) -> float:
+	if not it is Food or (it as Food).cuts > 0 or (it as Food).root != it.id or not of(it.kind).skin in ["splits", "blisters"]:
+		return 1.0
+	return lerpf(0.02, 1.0, smoothstep(0.35, 0.80, done))
+
+
 ## It looks the way it feels from now on. Ask as often as you like: as long as nothing happened to it this costs nothing
 static func wear(it: Item, m: Morsel = null) -> void:
 	if not it.has_method("wear"):

@@ -11,6 +11,8 @@ uniform float boil = 0.0;
 uniform float dark = 0.0;                // it catches on the bottom
 uniform float oil = 0.3;                 // how much fat is in the pan with it
 uniform float seeds = 1.0;
+uniform vec4 wells[6];                   // eggs that lie on it: x, z, how wide, how high their underside is
+uniform int hollows = 0;
 uniform vec3 warmth = vec3(0.46, 0.27, 0.13);
 varying vec3 at;
 
@@ -51,14 +53,18 @@ vec2 plops(vec2 p, float cell, float fast) {
 }
 
 float top(vec2 p) {
-	float h = raw(p);
-	return h * (0.72 + 0.56 * pulp(p));
+	float y = raw(p) * (0.72 + 0.56 * pulp(p));
+	for (int i = 0; i < hollows; i++) {
+		float far = length(p - wells[i].xy) / wells[i].z + (soft_(p * 75.0 + wells[i].xy * 900.0) - 0.5) * 0.50;      // and laps over its edge here and there
+		y = mix(min(y, wells[i].w - 0.0002), y + 0.0022 * step(far, 1.35), smoothstep(0.80, 0.98, far));
+	}
+	return max(y, 0.0);
 }
 
 void vertex() {
 	at = VERTEX;
 	float h = raw(VERTEX.xz);
-	VERTEX.y += h > 0.00015 ? h * (0.72 + 0.56 * pulp(VERTEX.xz)) + 0.0004 : -0.002;
+	VERTEX.y += h > 0.00015 ? top(VERTEX.xz) + 0.0004 : -0.002;
 }
 
 void fragment() {

@@ -604,6 +604,8 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array, smoky: Array) -> void:
 	for b in t.bits:
 		var o := kitchen.thing(b.id)
 		o.global_transform = t.place(b).orthonormalized()
+		if o is Egg and (o as Egg).on_sauce > 0.0:
+			o.global_position += t.now.basis.y * (o as Egg).on_sauce
 		if o is Handful:
 			(o as Handful).tumbles = b.air > Tumble.LEFT and not b.rests
 	chips.frame(pan, iron_, sears, dt)
@@ -1274,11 +1276,28 @@ func _run_eggs(pan: Item, i: Skillet, was: Vector3, dt: float) -> void:
 				b.half = c[0]
 				b.box = c[1]
 				b.flat = c[0].x
-				b.at = t.now * l * b.box
+				e.on_sauce = _carries(i, Vector2(l.origin.x, l.origin.z), e.broad())
+				b.at = t.now * l.translated(Vector3.DOWN * e.on_sauce) * b.box
 				t.wake()
 				if pan.mine():
 					e.global_transform = (t.now * l).orthonormalized()
 					holds.close(pan, i, e)
+		else:
+			var lies := b.air < 0.03 and absf(way) > 0.7
+			e.on_sauce = lerpf(e.on_sauce, _carries(i, Vector2(l.origin.x, l.origin.z), e.broad()) if lies else 0.0, 1.0 - exp(-dt * (12.0 if lies else 30.0)))
+
+
+const SINKS := 0.80              # the sauce comes up round it a little
+
+## so high over the iron the sauce in the pan carries something broad and light, metres
+func _carries(i: Skillet, at: Vector2, wide: float) -> float:
+	if i.sauce < 0.5:
+		return 0.0
+	var high := 0.0
+	for k in 7:
+		var p := at + Vector2.from_angle(TAU * k / 6.0) * wide * 0.6 * float(k > 0)
+		high += minf(i.thick.depth(p.x, p.y), PanSauce.MOST) / 7.0
+	return high
 
 
 var _egg_was := {}
@@ -1311,7 +1330,9 @@ func _puddle(pan: Item, i: Skillet, x: Array, some: Array, push: Vector3, dt: fl
 		var mine_ := gap * 0.5 if (o[0] as Tumble.Bit).wet else gap - (o[1] as Egg).broad()
 		if gap < 0.15:
 			near.append(Vector3(to.x, to.y, mine_ - 0.002))
-	l.origin = Vector3(c.x, t.ground(c.length()).x + i.thick.depth(c.x, c.y) * 0.75, c.y)      # opened over a sauce it lies on top of it
+	var sauce := _carries(i, c, e.broad())                    # opened over a sauce it lies on top of it
+	e.bound = maxf(e.bound, smoothstep(0.003, 0.009, sauce)) if e.edge() < 0.5 else e.bound
+	l.origin = Vector3(c.x, t.ground(c.length()).x + sauce, c.y)
 	b.hold = l * b.box
 	b.seat = b.hold
 	b.glued = true
@@ -1495,6 +1516,13 @@ func _settle_sauce(pan: Item, i: Skillet, dt: float) -> void:
 				i.thick.plough(Transform2D(0.0, Vector2(l.x, l.z)), Vector2(v.x, v.z) * dt, Vector2(b.flat, b.flat) * 0.8, 0.5)
 	var up := i.pool.up if i.pool.visible else (Vector3.UP * i.t.now.basis)
 	var lean := Vector2(up.x, up.z) / maxf(up.y, 0.3)
+	var wells := PackedVector4Array()                        # an egg presses a hollow into it
+	for b in i.t.bits:
+		var e := kitchen.thing(b.id) as Egg
+		if e and e.landed and b.air < 0.03 and wells.size() < PanSauce.WELLS:
+			var l := inv * i.t.place(b)
+			wells.append(Vector4(l.origin.x, l.origin.z, e.broad(), l.origin.y - i.t.ground(Vector2(l.origin.x, l.origin.z).length()).x + e.on_sauce))
+	i.thick.wells(wells)
 	i.thick.frame(i.t.now, i.sauce, i.runny, -lean, smoothstep(0.24, 0.42, i.heat) * (0.35 + 0.65 * i.runny), i.sauce_is, i.scorch, clampf(i.fat() / 14.0, 0.0, 1.0), dt)
 
 
