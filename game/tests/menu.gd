@@ -102,7 +102,7 @@ func _choose(w: String) -> void:
 
 
 func _pot() -> int:
-	return main.kitchen.items.filter(func(i: Item) -> bool: return i.kind == "cauldron")[0].id
+	return CampTripod.BIG
 
 
 # ------------------------------------------------------------ the checks
@@ -205,6 +205,10 @@ func _start() -> void:
 	await _key("cancel")
 	await wait(1.2)
 	check("Esc: the first words again", t.words.has("COOK"), t.words)
+	var g: Guests = main.kitchen.get_node("Guests")
+	var e: Evening = main.kitchen.get_node("Evening")
+	var sat := g.who.values()
+	var at := _spots(g)
 	await _choose("COOK")
 	await _choose("ENDLESS")
 	await _mouse(_word("FULL CART"))
@@ -215,8 +219,8 @@ func _start() -> void:
 	await wait(1.6)
 	check("and into the cook's eyes", not t.on and main.view.view.get_camera_3d() == main.kitchen.my_cook().camera)
 	check("the real soup is back in the pot", absf(soup.brews[_pot()].amount() - real.amount()) < 30.0 and soup.brews[_pot()].bits == real.bits and soup.really.is_empty(), [soup.brews[_pot()].everything(), real.everything()])
-	var g: Guests = main.kitchen.get_node("Guests")
-	check("the two who only passed by go", g.who.size() == 2 and g.who.values().all(func(w: Traveler) -> bool: return w.state == "leaving"), g.who.values().map(func(w: Traveler) -> String: return w.state))
+	check("the same two sit there and are the first guests", g.who.size() == 2 and g.who.values().all(func(w: Traveler) -> bool: return w in sat and w.state == "waiting" and w.sitting > 0.9) and _spots(g) == at, [_spots(g), at])
+	check("each has told a slip", e.slips.size() == 2 and g.who.keys().all(func(n: int) -> bool: return e.slips.has(n)), e.slips.keys())
 
 
 func _pause() -> void:
@@ -284,7 +288,8 @@ func _carts() -> void:
 		w.wait_here()
 	await main.leave()
 	await wait(0.5)
-	check("the same ones sit there at the menu, and one more who only passes by", _who(g) == {0: "wanderer", 1: _who(g).get(1), 4: "door"}, _who(g))
+	var all := _who(g)
+	check("the same ones sit there at the menu, and one more", _who(g) == {0: "wanderer", 1: _who(g).get(1), 4: "door"}, _who(g))
 	await wait(1.0)
 	await _mouse(Vector2(5, 5))
 	await _mouse(_word("COOK"))
@@ -295,7 +300,7 @@ func _carts() -> void:
 	await _button(true)
 	await _button(false)
 	await wait(0.6)
-	check("going on with them: they stay where they are", _who(g) == {0: "wanderer", 4: "door"}, _who(g))
+	check("going on with them: they stay where they are", _who(g) == all and g.who.values().all(func(w: Traveler) -> bool: return w.state == "waiting" and w.sitting > 0.9), [_who(g), all])
 	await wait(1.6)
 	await main.leave()
 	await wait(1.2)
@@ -332,7 +337,9 @@ func _carts() -> void:
 	await _choose("NEW CART")
 	await _choose("ENDLESS")
 	await _choose("EMPTY CART")
+	var before := _who(main.kitchen.get_node("Guests"))
 	await wait(1.2)
+	check("those who sat there are all who are there", before.size() > 1 and _who(main.kitchen.get_node("Guests")) == before and (main.kitchen.get_node("Evening") as Evening).slips.size() == before.size(), [before, _who(main.kitchen.get_node("Guests"))])
 	check("a new cart: cooking", main.cooking and not t.on)
 	check("from the first morning on, nothing is there yet", not main.kitchen.get_node("Evening").gifts.everything)
 	check("the old one is laid aside, not thrown away", Saved.old().size() == 1 and Saved.old()[0].coins == 23, Saved.old())
@@ -368,6 +375,10 @@ func _carts() -> void:
 
 
 ## who sits by the fire: seat -> kind
+func _spots(g: Guests) -> Array:
+	return g.who.values().map(func(w: Traveler) -> Vector3: return w.global_position.snappedf(0.01))
+
+
 func _who(g: Guests) -> Dictionary:
 	var out := {}
 	for t: Traveler in g.who.values():

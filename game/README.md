@@ -135,7 +135,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `horse/` our horse and the ones that travelers bring, see `../tools/horse/README.md`.
 - `look/` the picture, taken over from the Scrapshift look kit: 360 lines, ink lines, colour steps. Three to choose from in the settings (`LOOKS` in `pixel_view.gd`): 360 lines with grain (the one the game is made for), 520 clean, 720 without any dots. `land.gdshader` and `ground.gdshader` are for the land, `scan.gdshader` for everything else that never moves (the camp fire is worked out inside them), `world.gdshader` for what moves.
 - `day/` the clock, and who is heard in the forest (see Day and night below).
-- `ui/` everything one reads or presses. The start is a place in the world: `title.gd` lets the words swim in the big pot (the real soup, in a brew of its own), rolled out of dough by `letters.gd`, while two travelers watch what you point at; choosing COOK flies into the cook's eyes. All menus are one slate held up in two mittens, `board.gd`: a page is one short function there, a line on it is `chalk.gd`. `menu.gd` brings mouse, finger, keys and controller to both. `hud.gd` is what lies on the glass while cooking: the dot, a small moving picture until you have done a movement once (`HandJob.motion()` says which), friends' names, a phone's buttons. `marks.gd` holds all small pictures as dots, `settings.gd` what a player has set (`Settings.hear` tells whoever wants to know). Nothing is explained in sentences. The first menu is kept in `../archive/first-menu/`. Friends on Steam (`Net.pals`): "Invite" on the pause slate, and when one of them asks for you a line at the top while you cook, "Go to ..." on the slate; `main.follow(where)` saves and shuts the own cart first.
+- `ui/` everything one reads or presses. The start is a place in the world: `title.gd` lets the words swim in the travelers' pot (the real soup, in a brew of its own), rolled out of dough by `letters.gd`, while two travelers watch what you point at; choosing COOK flies into the cook's eyes. All menus are one slate held up in two mittens, `board.gd`: a page is one short function there, a line on it is `chalk.gd`. `menu.gd` brings mouse, finger, keys and controller to both. `hud.gd` is what lies on the glass while cooking: the dot, a small moving picture until you have done a movement once (`HandJob.motion()` says which), friends' names, a phone's buttons. `marks.gd` holds all small pictures as dots, `settings.gd` what a player has set (`Settings.hear` tells whoever wants to know). Nothing is explained in sentences. The first menu is kept in `../archive/first-menu/`. Friends on Steam (`Net.pals`): "Invite" on the pause slate, and when one of them asks for you a line at the top while you cook, "Go to ..." on the slate; `main.follow(where)` saves and shuts the own cart first.
 - `notebook/` the dishes somebody loved. `hung_book.gd` is the closed book on the column at the cooks' right and the page that flies to it. When a traveler asks for one of its dishes again (`page_asked` on a slip) it hangs open there, with one to three small pictures of everything that went in (`Meal.rough`); `notebook.gd` the open one in both hands (a page of the slate, `board.gd`), with hearts and faces for how everybody liked it (`Meal.hearts`, `Meal.ate`), `sketch.gd` draws every dish from what was really in it: a new food is one line in its `FOODS`. The pages themselves belong to the evening (`pages`, `rename`, `pages_changed`).
 - `evening/` one day at the cart: slips, judging, coins, what travelers bring, the end of the day, the save. It has a README of its own.
 - `market/` buying in the village: shelves, balance, purse, prices. It has a README of its own.
@@ -171,8 +171,9 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 39600 to 39699 | the coin jar, bundles by the road and what comes out of them |
 | 39700 to 39799 | cruets, bowls, jars and sacks of the pantry |
 | 39801, 39802 | the big pot and its ladle |
-| 39803, 39804 | the pot over the camp fire and the bucket for its water |
+| 39803, 39804 | the pot over the cooks' fire and the bucket for its water |
 | 39805 | the cats' dish |
+| 39806, 39807 | the pot over the travelers' fire and its ladle |
 | 39810, 39811 | crock and ladle of the pizza shelf |
 | 39820 to 39829 | what travels: poles and wedge, see `travel/README.md` |
 | 39850, 39851 | the oven's peel and its door |
@@ -187,7 +188,7 @@ Hassan, after trying VR: "make it like real restaurants does it, the cooking is 
 
 | Where | What |
 |---|---|
-| in front, to the road | the counter, the travelers' own fire (`Clearing.CAMP`) with their logs, nothing else |
+| in front, to the road | the counter, the travelers' own fire (`Clearing.CAMP`) with their logs and their own pot of soup on a tripod, nothing else |
 | the counter, the middle of everything | serving, and one pot and the tea. Half as deep as before, so an arm reaches all of it |
 | behind it, 5.5 m | the tripod with the big pot over the cooks' fire (`Clearing.FIRE`), fish and roast on its far half, raked embers |
 | round that, a wide horseshoe | all other stations, each worked at from its inner side: pantry, rice, stoves on one side, knives, mortar, dough on the other; behind the fire the trough with water, tannour, oven, manqal, the giant pot; outside on the right the horse and the animals |
@@ -196,7 +197,9 @@ Hassan, after trying VR: "make it like real restaurants does it, the cooking is 
 
 You look to +z at the counter (fire, travelers, road), so +x is at your left. A station that isn't bought is not there and nothing else moves when it comes; the camp also has to look finished with nothing but tripod, fire and counter.
 
-**Two fires.** `FIRE` burns real wood and cooks. Whatever is about travelers, cats or seats uses `CAMP`. Travelers don't help themselves from the tripod.
+**Two fires.** `FIRE` burns real wood and cooks. Whatever is about travelers, cats or seats uses `CAMP`. It always burns, also on a journey.
+
+**Two cauldrons** (Hassan, 2027-01-01: "the camp one where the logs are have the soup, and the one in the kitchen should be empty so the chef can cook whatever he wants in the back one in the kitchen"). The cooks' own (`tripod/tripod.gd`) is empty when a game begins. In the travelers' one (`tripod/camp_tripod.gd`) is soup from the start, everybody takes a cup of it (`evening/side_pot.gd`), and the words of the menu swim in it. **What the menu shows has to stand there in every game:** nobody gets up, moves or disappears when the cooking starts, so never put anything up for the menu alone.
 
 All places are in `core/places.gd`: `TABLES`, `GROUND` (what stands on the ground), `FIRE` (round the cooks' fire), `COUNTER` (what stands on a table), `FRONT` (the travelers' strip). Use `Places.at("oven")`, `Places.on_counter("salt", up)`, `Places.stand("stoves")`, `Places.front("bowls")`, never numbers of your own, so that one line moves a thing. What players have moved is in there too. `tests/places.tscn` measures the ways: everybody gets everywhere, 1.2 m between work places and 1.5 m where two pass, less than 4 m from the counter to the tripod, nothing hides the travelers. `tests/new_camp.tscn` cooks a meal there on foot, from the first cut to the bowl on the counter, and walks to every station. A cook who walks straight on and is caught between two things finds the way round by itself (`Stride._round`), not at the counter and not while looking down at the work: `tests/straight.tscn` walks from every station straight to every other.
 
@@ -478,7 +481,7 @@ Every building has files of its own: `house_NAME.py` and `.json` (size, doors, w
 
 ### The soup tripod
 
-- `tripod/tripod.gd` puts three poles, rope, chain and the big pot over the camp's fire; `tripod/hung.gd` makes the pot hang, swing and sound. The ladle belongs to the pot and rests in it.
+- `tripod/tripod.gd` puts three poles, rope, chain and the big pot over the cooks' fire, `tripod/camp_tripod.gd` the same once more over the travelers'; `tripod/hung.gd` makes the pot hang, swing and sound. The ladle belongs to the pot and rests in it.
 - Shapes and pictures: `python3 tools/art/tripod.py SCANS game/tripod` from the repo root. It prints how far from the middle the poles pass; that number must be `PASS` in `tripod.gd`, and its pole angles `TURN` must be the same in both files.
 - Sounds: `python3 tools/sound/tripod.py RECORDINGS`, sources in `tripod/sound/SOURCES.md`.
 - `tests/pot_two.sh`: two players see the same swing (run it alone). In tests, `OnTable.ladle(kitchen)` lays the ladle on the table first.

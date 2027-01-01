@@ -32,6 +32,7 @@ func _ready() -> void:
 	await wait(0.2)
 	k = main.kitchen
 	main.start()
+	OnTable.big_soup(k)
 	if old_table():
 		OnTable.loose(k)
 	f = k.flat

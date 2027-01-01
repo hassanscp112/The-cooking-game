@@ -10,6 +10,7 @@ func _ready() -> void:
 	await wait(0.2)
 	k = main.kitchen
 	main.start()
+	OnTable.big_soup(main.kitchen)
 	f = k.flat
 	heap = k.get_node("Cuts").heap
 	await wait(0.8)

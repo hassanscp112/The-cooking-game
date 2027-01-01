@@ -16,13 +16,13 @@ func story() -> void:
 	if "cart" in arg:
 		g.next_kind = "lantern"
 		g.call_one()
-		look(Vector2(-0.36, -0.85), Clearing.FIRE + Vector3(-0.1, 0.95, 0.0))
+		look(Vector2(-0.36, -0.85), Clearing.CAMP + Vector3(-0.1, 0.95, 0.0))
 		await until(func() -> bool: return t.state == "helping")
 		await wait(0.6)
 		scene("cart")
 		await wait(15.0)
 	elif "salt" in arg:
-		look(Vector2(-1.25, 3.7), Clearing.FIRE + Vector3(-0.35, 1.12, 0.75))
+		look(Vector2(-1.5, 3.3), Clearing.CAMP + Vector3(0, 0.80, 0))
 		await until(func() -> bool: return is_instance_valid(t.cup))
 		scene("salt")
 		await wait(9.0)
