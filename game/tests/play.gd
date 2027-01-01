@@ -485,6 +485,8 @@ func _do(c: String) -> void:
 			for i in 12:
 				Morsels.at(main.kitchen).tell(thing(w[1]), {brown = lerpf(0.6, float(w[2]), i / 11.0), black = 0.0, done = 1.0})
 				await get_tree().create_timer(0.2).timeout
+		"paused":                                           # does the world wait? It does while I am alone and the slate is up
+			print("PAUSED %s with %d" % [get_tree().paused, main.kitchen.cooks.size()])
 		"page":                                             # page NAME: this page of the slate
 			main.hud.board.show_page(w[1], main.hud.board._cam if main.hud.board._cam else main.kitchen.my_cook().camera)
 			await get_tree().create_timer(0.8).timeout

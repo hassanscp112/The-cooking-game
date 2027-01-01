@@ -600,7 +600,7 @@ func _page_pause() -> void:
 			_say_yes())
 		come.focus_exited.connect(func() -> void: come.text = text)
 		y += 54
-	_press(y, "pot", "Cook on", put_away)
+	_press(y, "pot", "Cook on", put_away).hint = "" if _company() else "Everything waits"
 	if _can_call():
 		y += 54
 		_press(y, "free", "Invite", func() -> void: show_page("invite", _cam, false))
@@ -672,7 +672,12 @@ func _can_call() -> bool:
 
 ## changes when the pause slate has another line to offer than a moment ago
 func _offered() -> String:
-	return ("+" + str(called.where) if called else "") + ("+i" if _can_call() else "")
+	return ("+" + str(called.where) if called else "") + ("+i" if _can_call() else "") + (" friends" if _company() else "")
+
+
+## somebody else is in this kitchen: then it goes on while one reads, see Main._rest()
+func _company() -> bool:
+	return kitchen != null and kitchen.cooks.size() > 1
 
 
 func _look_again() -> void:

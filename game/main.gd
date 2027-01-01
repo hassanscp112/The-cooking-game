@@ -31,6 +31,8 @@ func _ready() -> void:
 	if not lively and Saved.dir == "user://":                # a test neither reads nor writes over somebody's cart
 		Saved.dir = "user://test_%d/" % OS.get_process_id()
 	Pantry.not_yet = []                                     # what is being built and must not stand in the real game yet
+	get_tree().root.process_mode = Node.PROCESS_MODE_ALWAYS   # a pause stops the world and nothing else, see _rest()
+	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(view)
 	view.view.add_child(world)
 	place = Clearing.new()
@@ -243,6 +245,7 @@ func _heard(what: String) -> void:
 
 
 func _exit_tree() -> void:
+	get_tree().paused = false
 	Settings.forget()
 	Letters.forget()
 	Chalk.forget()
@@ -253,6 +256,7 @@ func _exit_tree() -> void:
 
 func to_front() -> void:
 	cooking = false
+	_rest()
 	warm.idle = false
 	hud.board.let_go()
 	mouse.flat = null
@@ -475,14 +479,32 @@ func _notification(what: int) -> void:
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
 			touch.forget()
 			mouse.forget()
+			_away = lively and not practising
 			if what == NOTIFICATION_APPLICATION_FOCUS_OUT and Settings.now.hush:
 				AudioServer.set_bus_mute(0, true)
 		NOTIFICATION_APPLICATION_FOCUS_IN:
 			AudioServer.set_bus_mute(0, false)
+			_away = false
+
+
+var _away := false               # another window lies before the game
+
+
+## Alone, the world waits while you read the slate or the notebook, or look at another window: nothing burns behind your back. With friends
+## it goes on, also as soon as one comes in. Flames, wind, signs and the way in for friends don't stop
+func _rest(dt := 0.0) -> void:
+	_rests = _rests + dt if cooking and not title.on and kitchen.cooks.size() < 2 and (hud.paused() or _away) else 0.0
+	var waits := _rests > 0.05                                # what belongs to the slate has gone from its place by then, such as the notebook from its cord
+	if get_tree().paused != waits:
+		get_tree().paused = waits
+
+
+var _rests := 0.0
 
 
 func _process(dt: float) -> void:
 	_t += dt
+	_rest(dt)
 	if not cooking or title.on:
 		return
 	if hud.paused() == (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED) and not hud.touch:
