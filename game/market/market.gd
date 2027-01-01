@@ -368,14 +368,14 @@ func hands_over(kind: String, id: int, at: Transform3D) -> void:
 
 
 ## Where one goes that somebody forgot, in the shop or on the way: onto the second cutting board, wherever that is, along it and right on the wood, for a
-## round hen that falls rolls off. If another one lies there, onto the first board. Nobody loses what is paid
+## round hen that falls rolls off. If another one lies there, onto the first board, and a new cart, which has only that one, has room beside the bowls. Nobody
+## loses what is paid
 func cut_home(kind: String) -> Transform3D:
 	var spots: Array[Transform3D] = []
 	for it in kitchen.items:
 		if it.kind == "board" and it.holders.is_empty():
 			spots.push_front(Transform3D(Basis(Vector3.UP, it.global_rotation.y + PI * 0.5), it.global_position + Vector3.UP * WOOD))
-	if spots.is_empty():
-		spots.append(Transform3D(Basis(), Vector3(0.62, Kitchen.TOP + 0.004, Places.front("bowls"))))
+	spots.append(Transform3D(Basis(), Vector3(0.62, Kitchen.TOP + 0.004, Places.front("bowls"))))
 	var free := spots.filter(func(t: Transform3D) -> bool: return not _taken(t.origin))
 	return (free[0] if free else spots[0].translated(Vector3.UP * 0.2)) * Stall.lying(kind)
 

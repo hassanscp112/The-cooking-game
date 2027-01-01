@@ -112,6 +112,10 @@ func _every_ware() -> void:
 	await wait(0.2)
 	await start_again()
 	g.crowd.on = false
+	check("two pieces of meat that somebody forgot don't lie on each other on a new cart with one board", _with_one_board())
+	for id: String in ["second_board", "coals"]:             # the knives' table and a pot, which a new cart gets later
+		y().owned.append(id)
+		y().give(Worth.gift(id), PackedInt32Array())
 	var sum := 0
 	for id: String in Worth.WARES:
 		var w: Dictionary = Worth.WARES[id]
@@ -137,7 +141,7 @@ func _every_ware() -> void:
 		if n.begins_with("Ware") or card.get("called", Names.said(id)) != n:
 			odd.append([id, n, card.get("called")])
 	check("the word under the dot is what it is, not what the game calls it", odd.is_empty(), odd)
-	check("travelers bring none of it", y().next_one() == "cushions", y().next_one())
+	check("travelers bring none of it", y().next_one() == "beef", y().next_one())
 	var both := []
 	for one: Dictionary in Worth.gifts():
 		if not one.has("shop") and not one.has("gone") and not one.has("parts"):
@@ -700,6 +704,14 @@ func _todays_cut() -> void:
 
 
 ## each on its own board, and there it stays. A leg may turn onto its flat side
+func _with_one_board() -> bool:
+	var one := k.make("cut_hen", 64990, m.cut_home("cut_hen"))
+	var other := m.cut_home("cut_lamb_leg")
+	var good := one.global_position.distance_to(other.origin) > 0.3 and on_a_table(other.origin) and on_a_table(one.global_position)
+	k.remove_item(64990)
+	return good
+
+
 func _lie_still(kinds: Array) -> bool:
 	var were := {}
 	for i: Item in k.items:

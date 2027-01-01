@@ -81,6 +81,8 @@ func _ready() -> void:
 	add_child(purse)
 	gifts.kitchen = kitchen
 	gifts.evening = self
+	gifts.kits.kitchen = kitchen
+	kitchen.cooks_changed.connect(gifts._a_knife, CONNECT_DEFERRED)
 	gifts.name = "Gifts"
 	add_child(gifts)
 	cozy.kitchen = kitchen
@@ -742,6 +744,7 @@ func _lamplight(dt: float) -> void:
 
 func _remember_fresh() -> void:
 	_fresh = kitchen.whole()
+	gifts.kits.remember()
 
 
 ## The real game begins, on the host: with the cart as it was left, or with a new one
@@ -760,9 +763,10 @@ func begin() -> void:
 		_send_home()
 	on = true
 	dark = false
-	gifts.begin(c.get("gifts", {}), same)
 	var journey := kitchen.get_node_or_null("Journey") as Journey
-	if journey and (c.get("parts", {}).has("Journey") if c else Saved.journey) and not same:
+	var on_road: bool = journey != null and (c.get("parts", {}).has("Journey") if c else Saved.journey)
+	gifts.begin(c.get("gifts", {older = true} if c else {}), same, on_road)
+	if on_road and not same:
 		journey.sets_out(c.get("parts", {}).get("Journey", {}))
 	if journey:
 		journey.first_look()
@@ -802,7 +806,7 @@ func _become(whole: Dictionary) -> void:
 	w.holds = []
 	w.items = w.items.map(func(i: Array) -> Array:
 		return [i[0], i[5], 1, i[3], i[4], i[5]] if held.has(i[0]) else [i[0], i[1], i[2] if i[2] == Guests.NOBODY else 1, i[3], i[4], i[5]])
-	for i: Array in _fresh.get("items", []):                 # saved before the pantry had baskets of its own: they hang there all the same
+	for i: Array in _fresh.get("items", []) if not w.get("parts", {}).get(str(name), {}).get("gifts", {}).has("kits") else []:      # saved before the pantry had baskets of its own: they hang there all the same
 		if i[0] in Gather.TRUGS and not w.items.any(func(o: Array) -> bool: return o[0] == i[0]):
 			w.items.append(i)
 	kitchen.become(w)

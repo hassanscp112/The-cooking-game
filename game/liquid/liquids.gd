@@ -100,7 +100,8 @@ var _rng := RandomNumberGenerator.new()
 func counter_pieces() -> Dictionary:
 	var out := {}
 	for i in embers.beds.size():
-		out[["pot", "pot_2"][i]] = {at = embers.beds[i].transform, round = Embers.WIDE, high = Embers.TALL, body = embers.beds[i].get_node("Body")}
+		if embers.beds[i].visible:
+			out[["pot", "pot_2"][i]] = {at = embers.beds[i].transform, round = Embers.WIDE, high = Embers.TALL, body = embers.beds[i].get_node("Body")}
 	return out
 
 
@@ -223,8 +224,11 @@ func _forget(id: int) -> void:
 	_unheard = _unheard.filter(func(m: Array) -> bool: return m[1] != id and m[2] != id)
 
 
-## what is in it in the morning. The second one of its kind, by its number, may have a line of its own in START
+## what is in it in the morning. The second one of its kind, by its number, may have a line of its own in START. The table's second jug has water in it, also
+## on a cart where the first one hasn't come yet
 func _at_first(v: Item) -> Array:
+	if v.id == 3 and v.kind == "jug":
+		return START.jug_2
 	var before := kitchen.items.filter(func(o: Item) -> bool: return o.kind == v.kind and o.id < v.id).size() if START.has(v.kind) else 0
 	return START.get(v.kind if before == 0 else "%s_%d" % [v.kind, before + 1], v.card.get("filled", [{}, 20.0]))
 

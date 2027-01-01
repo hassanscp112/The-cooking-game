@@ -126,9 +126,7 @@ func _ready() -> void:
 		_hook(Pantry.rack(wagon) * Transform3D(Basis(Vector3.UP, deg_to_rad(h[1])), h[0]))
 	wagon.free()
 	for i in TRUGS.size():
-		var t := kitchen.make("trug", TRUGS[i], hung(i)) as Trug
-		t.lay(hung(i), true, i)
-		t._t = 9.0
+		hang(TRUGS[i])
 	for g: Dictionary in Clearing.camp().get("gather", HERE):
 		var kind: String = NAMES.get(g.kind, g.kind)
 		if kind == "hazel" and hazel == null:
@@ -220,6 +218,17 @@ static func _outside(z: float) -> Vector3:
 ## how a basket hangs on hook number `i`
 func hung(i: int) -> Transform3D:
 	return hooks[i].transform * Transform3D(Basis(), Vector3(0, 0.021 - Trug.HANDLE, PEG))
+
+
+## an empty basket on its own hook: a new cart gets the second and the others later, see evening/kits.gd
+func hang(number: int) -> Trug:
+	var i := TRUGS.find(number)
+	if kitchen.thing(number):
+		return kitchen.thing(number)
+	var t := kitchen.make("trug", number, hung(i)) as Trug
+	t.lay(hung(i), true, i)
+	t._t = 9.0
+	return t
 
 
 ## the basket that hangs on this hook

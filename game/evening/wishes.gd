@@ -224,7 +224,14 @@ static func fits(w: Dictionary, who: String, can: Dictionary) -> bool:
 		return false
 	if w.has("makes") and not w.makes.any(func(m: String) -> bool: return m in can.get("makes", ["soup"])):
 		return false
+	if w.get("want", {}).get("least", 0) > 0 and can.has("foods") and _many(can.foods) < w.want.least:      # "a bit of everything", and the cart has carrots and onions
+		return false
 	return not w.has("foods") or w.foods.any(func(g: String) -> bool: return there(g, can.get("foods", [])))
+
+
+## so many different foods could be in one dish, counted as a dish is counted (Meal.foods)
+static func _many(foods: Array) -> int:
+	return foods.filter(func(k: String) -> bool: return Larder.has(k) and k not in Meal.NOT_FOOD).size()
 
 
 static func there(group: String, foods: Array) -> bool:
