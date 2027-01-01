@@ -1,10 +1,10 @@
 The handwritings are fonts from Google Fonts under the SIL Open Font License 1.1, unchanged (full text below):
-hand_wanderer: Gochi Hand, Copyright (c) 2011, Juan Pablo del Peral (juandelperal@htfonts.com), with Reserved Font Names "Gochi" and "Gochi Hand"
-hand_lantern: Sue Ellen Francisco, Copyright (c) 2010, Kimberly Geswein (kimberlygeswein.com)
-hand_sleeper: La Belle Aurore, Copyright (c) 2010, Kimberly Geswein (kimberlygeswein.com)
-hand_door: Just Me Again Down Here, Copyright (c) 2010, Kimberly Geswein (kimberlygeswein.com)
-hand_nest: Swanky and Moo Moo, Copyright (c) 2010, Kimberly Geswein (kimberlygeswein.com)
-hand_other: Covered By Your Grace, Copyright (c) 2010, Kimberly Geswein (kimberlygeswein.com)
+hand_wanderer: Caveat Brush, Copyright 2015 Google Inc. All Rights Reserved.
+hand_lantern: Patrick Hand, Copyright (c) 2012 Patrick Wagesreiter (mail@patrickwagesreiter.at)
+hand_sleeper: Kalam Bold, Copyright (c) 2014 Indian Type Foundry (info@indiantypefoundry.com)
+hand_door: Mansalva, Copyright 2022 The Mansalva Project Authors (https://github.com/carolinashort/mansalva)
+hand_nest: Mali SemiBold, Copyright 2018 The Mali Project Authors (https://github.com/cadsondemak/Mali)
+hand_other: Merienda Bold, Copyright 2017 The Merienda Project Authors (https://github.com/etunni/merienda)
 hand_kid: Finger Paint, Copyright (c) 2011 by Ralph du Carrois, with Reserved Font Name 'Finger Paint'
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

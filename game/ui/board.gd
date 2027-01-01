@@ -430,7 +430,7 @@ func _field(at: Rect2, text: String, empty: String, long: int) -> LineEdit:
 	f.add_theme_font_override("font", Chalk.FONT)
 	f.add_theme_font_size_override("font_size", 32)
 	f.add_theme_color_override("font_color", Marks.CHALK)
-	f.add_theme_color_override("font_placeholder_color", Color(Marks.CHALK, 0.45))
+	f.add_theme_color_override("font_placeholder_color", Color(Marks.CHALK, 0.72))
 	f.add_theme_color_override("caret_color", Marks.CHALK)
 	f.add_theme_color_override("selection_color", Color(Marks.CHALK, 0.25))
 	f.add_theme_constant_override("caret_width", 3)
@@ -480,8 +480,8 @@ func _page_join() -> void:
 	_note = Label.new()
 	_note.material = Chalk.mat()
 	_note.add_theme_font_override("font", Chalk.FONT)
-	_note.add_theme_font_size_override("font_size", 23)
-	_note.add_theme_color_override("font_color", Color(0.92, 0.66, 0.44))
+	_note.add_theme_font_size_override("font_size", 28)
+	_note.add_theme_color_override("font_color", Color(0.98, 0.74, 0.50))
 	_note.position = Vector2(PAD.x + 48, low + 60)
 	_note.size = Vector2(_big.x - PAD.x * 2 - 48, 40)
 	_note.text = _said
@@ -512,11 +512,11 @@ func _rows(y: float) -> void:
 	if _found.is_empty():
 		_dots = _line(y, Chalk.new("words", "", "Looking"))
 		_dots.position.x += 48
-		_dots.modulate.a = 0.75
+		_dots.modulate.a = 0.9
 		var w := _line(y + 44, Chalk.new("words", "", "on Wi-Fi and Steam" if Net.pals.can() else "on this Wi-Fi"))
 		w.position.x += 48
-		w.letters = 24
-		w.modulate.a = 0.55
+		w.letters = 28
+		w.modulate.a = 0.85
 		return
 	var all := _found.keys().filter(func(k: String) -> bool: return int(_found[k].cooks) < Net.MOST)
 	for k: String in all + _found.keys().filter(func(k: String) -> bool: return k not in all):      # first where there is room
@@ -576,7 +576,7 @@ func _page_carts() -> void:
 func _page_pause() -> void:
 	_offers = _offered()
 	var more := 54.0 * _offers.count("+")
-	_big = Vector2(520, 522 + more)
+	_big = Vector2(520, 576 + more)
 	var y := PAD.y - 4
 	var who := Control.new()
 	who.material = Chalk.mat()
@@ -608,8 +608,9 @@ func _page_pause() -> void:
 		put_away()
 		tidy.emit())
 	_press(y + 108, "pad" if PadInput.on else "mouse" if not Hud.by_touch() else "finger", "Controls", func() -> void: show_page("controls", _cam, false))
-	_press(y + 162, "ladle", "Settings", func() -> void: show_page("settings", _cam, false))
-	var out := _press(y + 216, "leave", "Leave", Callable())
+	_switch(y + 162, "book", "Tutorial", "guide")
+	_press(y + 216, "ladle", "Settings", func() -> void: show_page("settings", _cam, false))
+	var out := _press(y + 270, "leave", "Leave", Callable())
 	out.pressed.connect(func() -> void:
 		if out.text == "Leave" and _all_go(out):
 			return
@@ -639,9 +640,9 @@ func _draw_company(on: Control) -> void:
 		Marks.draw(on, "hood" if here else "free", Vector2(x, 28), 5.0, Cook.COLORS[i].lightened(0.25) if here else Marks.CHALK, 1.0 if here else 0.25)
 		if here:
 			var t: String = there[i]
-			while t.length() > 2 and Chalk.FONT.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x > on.size.x / 4.0 - 8.0:
+			while t.length() > 2 and Chalk.FONT.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x > on.size.x / 4.0 - 6.0:
 				t = t.substr(0, t.length() - 1)
-			on.draw_string(Chalk.FONT, Vector2(x - 60, 74), t, HORIZONTAL_ALIGNMENT_CENTER, 120, 22, Color(Marks.CHALK, 0.9))
+			on.draw_string(Chalk.FONT, Vector2(x - 60, 76), t, HORIZONTAL_ALIGNMENT_CENTER, 120, 26, Marks.CHALK)
 	if there.size() >= 4 or not (Net.hosting or Net.code):                      # friends who are in can read the code out too
 		return
 	var big := 40 if Net.code else 30                                           # through the internet; without it the short one, for the same Wi-Fi
@@ -651,10 +652,10 @@ func _draw_company(on: Control) -> void:
 	if n == "":
 		return
 	var word := "Friends type  "
-	var a := Chalk.FONT.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	var a := Chalk.FONT.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
 	var b := Chalk.FONT.get_string_size(n if n[0] != "." else ". . . .", HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
 	var x := (on.size.x - a - b) * 0.5
-	on.draw_string(Chalk.FONT, Vector2(x, 122), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(Marks.CHALK, 0.7))
+	on.draw_string(Chalk.FONT, Vector2(x, 122), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Marks.CHALK)
 	on.draw_string(Chalk.FONT, Vector2(x + a, 122), n, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color(0.95, 0.78, 0.45))
 
 
@@ -721,7 +722,7 @@ func _page_invite() -> void:
 	if _pals.is_empty():
 		var w := _line(y, Chalk.new("words", "", "Nobody is online"))
 		w.position.x += 48
-		w.modulate.a = 0.75
+		w.modulate.a = 0.9
 	for p: Dictionary in _pals.slice(_pals_from, _pals_from + ROWS):
 		var l := _press(y, "hood", _short(p.name, 280.0), Callable(), 56)
 		l.name = "Pal%d" % _pals.find(p)
@@ -880,7 +881,7 @@ func _page_controls() -> void:
 
 
 func _pad_controls(y: float) -> void:
-	var all := [["right", "Right hand:\ntake, put,\ncut, stir"], ["left", "Left hand"], ["look", "Look, and\nmove the\nhand at work"], ["walk", "Walk,\npress: run"],
+	var all := [["right", "Right hand:\ntake, put,\ncut, stir"], ["left", "Left hand"], ["look", "Look, and\nmove your\nhand"], ["walk", "Walk,\npress: run"],
 		["throw", "Throw"], ["turn", "Turn what\nyou hold"], ["away", "Put away"], ["swap", "Change\nhands"], ["jump", "Jump"], ["orders", "All orders"]]
 	for i in all.size():
 		var c := Control.new()
@@ -970,4 +971,4 @@ func _key(on: Control, at: Vector2, t: String, wide: float) -> void:
 	var r := Rect2(at - Vector2(wide * 0.5, 15), Vector2(wide, 30))
 	for l in [[r.position, Vector2(r.end.x, r.position.y)], [Vector2(r.position.x, r.end.y), r.end], [r.position, Vector2(r.position.x, r.end.y)], [Vector2(r.end.x, r.position.y), r.end]]:
 		Marks.line(on, l[0], l[1], Color(Marks.CHALK, 0.75), 3.0, 5)
-	on.draw_string(Chalk.FONT, at + Vector2(-wide * 0.5, 8), t, HORIZONTAL_ALIGNMENT_CENTER, wide, 22, Marks.CHALK)
+	on.draw_string(Chalk.FONT, at + Vector2(-wide * 0.5, 8), t, HORIZONTAL_ALIGNMENT_CENTER, wide, 24, Marks.CHALK)

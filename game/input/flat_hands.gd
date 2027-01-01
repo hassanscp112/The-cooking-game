@@ -953,11 +953,13 @@ func _see_at() -> void:
 		if q.distance_to(Vector2(p.x, p.z)) < 0.35:
 			_spot = Vector3(q.x, t.top, q.y)
 	_not_under = Vector3.ZERO
+	_round = null
 	if held.card.has("takes"):                               # an empty tray over a pot: it goes down on your side of it, not through it to the far side
 		var pot := cook.kitchen.vessel_at(_spot, held, 0.03)
 		if pot:
 			var c := Vector2(pot.global_position.x, pot.global_position.z)
 			_not_under = Vector3(c.x, pot.round_part() + 0.15, c.y)
+			_round = pot
 			c = c.move_toward(cook.place, minf(pot.round_part() + held.wide() + 0.05, c.distance_to(cook.place)))
 			_spot = Vector3(c.x, maxf(pot.global_position.y, Clearing.high(c)), c.y)
 			for by in cook.kitchen.tables:                   # or on the stand that is there for it
@@ -2700,6 +2702,9 @@ func _start_put() -> void:
 	var near := _place * (h.held.shapes_middle() if h.held.card.has("palm") else h.use * Hand.PALM)
 	if h.held.card.has("left"):
 		_long = maxf(_long, 0.36)
+		if is_instance_valid(_round):
+			_long = 0.60
+			_set_off = now
 		cook.kitchen.shift(h, h.held.easy_grip(h.side, Vector3.ZERO, _place.basis.inverse() * _arm(_place.origin, h.side), _place), _long * 0.95)
 		return
 	_turns_in_hand(h, _place.affine_inverse() * _comes_to(h, h.held, _place, near)[0], _long * 1.05)
@@ -2715,7 +2720,10 @@ func _put(dt: float) -> void:
 		goal.origin.y += 0.11 * (1.0 - smoothstep(0.5, 1.0, s))
 	var f := cook.global_frame()
 	hand().squeeze = 1.0
-	_r.reach(f.affine_inverse() * goal, _long - _t + dt, dt)
+	if hand().held.card.has("left") and is_instance_valid(_round):
+		_r.set_to(f.affine_inverse() * _past_the_pot(smoothstep(0.0, 1.0, s)))
+	else:
+		_r.reach(f.affine_inverse() * goal, _long - _t + dt, dt)
 	_place_hands(_pushed(dt, hand(), _swing(f * _r.x, hand().side), 1.0 - smoothstep(0.6, 1.0, s)))
 	if _t >= _long:
 		_place_hands(_place)
@@ -2738,6 +2746,16 @@ func _put(dt: float) -> void:
 		hand().squeeze = 0.0
 		done.put = true
 		_go(FREE)
+
+
+## off the pot above its rim, down beside its belly, and then in under it: the stand is that close
+func _past_the_pot(s: float) -> Transform3D:
+	var out := Vector3(_place.origin.x - _round.global_position.x, 0, _place.origin.z - _round.global_position.z).normalized() * 0.18
+	var way := [_set_off.origin, _place.origin + out, _place.origin + out + Vector3.UP * 0.20, _place.origin]
+	way[1].y = maxf(cook.kitchen.rim_of(_round) + 0.07, _place.origin.y + 0.2)
+	var i := mini(int(s * 3.0), 2)
+	var p: Vector3 = way[i].cubic_interpolate(way[i + 1], way[maxi(i - 1, 0)], way[mini(i + 2, 3)], s * 3.0 - i)
+	return Transform3D(_set_off.basis.orthonormalized().slerp(_place.basis.orthonormalized(), minf(s * 1.5, 1.0)), p)
 
 
 ## the second hand lets go of what both of them had
@@ -2775,6 +2793,8 @@ static func _outline(it: Item) -> Array:
 
 
 var _not_under := Vector3.ZERO                               # x and z of a pot, y: this far around it no tray is laid on the ground
+var _round: Variant = null                                   # and that pot
+var _set_off := Transform3D()                                # where the tray was when it began to go down beside it
 
 
 ## the nearest place to where you point with room for it, so nothing ever gets pushed around
