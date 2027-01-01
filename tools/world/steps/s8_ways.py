@@ -7,7 +7,7 @@ Salmon: climb rivers that reach a cool sea.
 Two ways that failed first: the best round trip for one animal alone (everybody walks to the best place of the continent, because nobody is in the way), and moving the crowd as water flows (the herds of the steppe went backwards)."""
 import os, sys
 import numpy as np
-from scipy.ndimage import maximum_filter, distance_transform_edt
+from scipy.ndimage import maximum_filter, distance_transform_edt, label
 from scipy.sparse import coo_matrix, diags
 from scipy.sparse.linalg import splu
 from scipy.sparse.csgraph import dijkstra
@@ -136,7 +136,7 @@ def gates(w, size):
 def salmon(w, flow):
     """Rivers that salmon climb. flow: m3/s on grid f"""
     if not (w.has('sst') and w.has('ice')): return []
-    s = np.asarray(w.get('sst'), 'f4'); cool = (s.mean(0) > COOL[0]) & (s.mean(0) < COOL[1]) & (s.max(0) < COOL[2]); sea = w.get('land') == 0; mouth = (flow >= SALMON) & (w.get('land') > 0) & maximum_filter(sea, 3, mode=('nearest', 'wrap')); R, C = np.where(mouth); o = np.argsort(-flow[R, C], kind='stable'); out = []; dy, dx = w.cell()
+    s = np.asarray(w.get('sst'), 'f4'); cool = (s.mean(0) > COOL[0]) & (s.mean(0) < COOL[1]) & (s.max(0) < COOL[2]); water = label(w.get('land') == 0)[0]; sea = (water > 0) & (np.bincount(water.ravel(), np.broadcast_to(w.area()[:, None], water.shape).ravel())[water] > 1e6); mouth = (flow >= SALMON) & (w.get('land') > 0) & maximum_filter(sea, 3, mode=('nearest', 'wrap')); R, C = np.where(mouth); o = np.argsort(-flow[R, C], kind='stable'); out = []; dy, dx = w.cell()
     for r, c in zip(R[o], C[o]):
         if cool[r // 4, c // 4] and all(np.hypot((r - a) * dy, ((c - b + W / 2) % W - W / 2) * dx[r]) > 120 for a, b, _ in out): out.append((int(r), int(c), float(flow[r, c])))
     return out

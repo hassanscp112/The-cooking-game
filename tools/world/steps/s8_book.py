@@ -111,8 +111,8 @@ HOME = {'europe': {4: .16, 5: .03, 6: .2, 8: .12, 12: .06, 13: .33, 11: .07, 10:
         'australia': {13: .38, 7: .23, 1: .13, 8: .08, 12: .09, 4: .07, 2: .02}}
 
 
-def teachers(areas, lands):
-    """areas: {realm: {biome: km2}}. Who teaches whom: {realm: family}. The realm with most green forest (kind 1, the first land of the game) is taught by Europe; small realms by the lonely islands; else the best fit of all together, nobody twice while somebody is free."""
+def teachers(areas, lands, share=None):
+    """areas: {realm: {biome: km2}}. Who teaches whom: {realm: family}. The realm with most green forest (kind 1, the first land of the game) is taught by Europe; small realms by the lonely islands, but cold ones by the land they share most with (ice wiped them clean); else the best fit of all together, nobody twice while somebody is free."""
     import numpy as np
     from scipy.optimize import linear_sum_assignment
     total = {r: sum(a.values()) for r, a in areas.items()}; live = {r: sum(v for b, v in a.items() if b != 15) for r, a in areas.items()}
@@ -123,6 +123,9 @@ def teachers(areas, lands):
         C = np.array([[-like(r, n) for n in names] for r in rest]); i, j = linear_sum_assignment(C)
         for a, b in zip(i, j): out[rest[a]] = names[b]
         rest = [r for k, r in enumerate(rest) if k not in set(i)]; names = list(HOME)
+    for r in [r for r in out if out[r] == 'lonely islands' and share is not None and r <= len(share)]:
+        big = [x for x in out if out[x] not in ('lonely islands', 'nobody') and x <= len(share)]
+        if big and sum(areas[r].get(b, 0) for b in (6, 11)) > .7 * live[r]: out[r] = out[max(big, key=lambda x: share[r - 1][x - 1])]
     return out
 
 

@@ -8,7 +8,8 @@ How ecologists do it, and how it is done here:
 5. Wild spots: every spot listens to its neighbours and to nature's list of who never lies beside whom; what is still too small goes to the land around it. Lands made by one place (marsh, mangrove, mountain top) may be small.
 6. realm (s8_realms.py): who shares plants and animals, from how hard it was to wander from here to there, over ice-age land bridges too. kind (s8_kinds.py): which of our own lands stands there, by biome, rock and shape.
 7. life.json (s8_book.py, s8_ways.py): plants, animals, food for every biome in every realm, and the ways the herds and birds take through the year.
-Tuned on the Americas only; numbers from books went in unchanged wherever they did as well. Learning the map by machine (random forest) from the Americas gets 56 % of the east right, these limits about 72 %: laws travel, patterns don't."""
+Tuned on the Americas only; numbers from books went in unchanged wherever they did as well. Learning the map by machine (random forest) from the Americas gets 56 % of the east right, these limits about 72 %: laws travel, patterns don't.
+Still wrong, and why: dry warm forest comes out as savanna (fire and grazers decide that, not the climate); the prairie east of the Mississippi, the pampas and the pine savanna of Florida (made by fire and people); marshes lie in the right countries but not on the spot (they need the real rivers of step 6: `flow` is used as soon as it is there, and `glacier`, `rock`, `form`, `shore`, `volcano`, `lake` too)."""
 import heapq, math, os, sys
 import numpy as np, numba as nb
 from scipy.special import erfc
@@ -45,12 +46,13 @@ NICHES = [            # biome, name, favour, {what: (at least, at most)}
     (11, 'tundra', 0, dict(heat=(None, TREE), heat_sea=(None, NORTH))),
     (12, 'sunny dry hills', 0, dict(mean=(8, 19), cold=(2, None), ln_summer=(None, ln(110)), summer_dry=(.6, None), ln_rain=(ln(275), ln(1000)))),               # Aschmann 1973: 275 to 900 mm, two thirds of it in winter
     (13, 'desert', 0, dict(ln_moist=(None, ln(.38)), ln_wet3=(None, ln(190)))),                                                                                 # UNEP: arid below .2, half dry to .5
-    (9, 'flooded grassland', .6, dict(heat=(1500, None), no_dry=(None, -20), stream=(2.5, None))),
+    (9, 'flooded grassland', .6, dict(heat=(1500, None), no_dry=(None, -20), stream=(2, None))),
     (14, 'mangrove', .3, dict(cold=(19, None), stream=(-3, None), up=(None, 20), coast=(.9, None))),
 ]
 LISTEN = 1.5          # how much a spot listens to its neighbours
 REACH = 1.6           # how far, in cells (20 km)
 SMALL = {k: 50 for k in range(1, 16)} | {9: 6, 14: 1, 10: 8, 11: 12, 15: 2, 3: 12, 5: 20}      # cells a land must have; 50 are 20,000 km2, in our world about 1 km2
+FLAT = 12             # m: no real land is flatter than this over 60 km; worlds drawn smooth would drown in marsh without it
 MELT, SWAY = 4., 5.   # mm of snow melted by a day one degree above zero; how much single days differ from the month's mean, C (the usual numbers of glacier science)
 # pairs of biomes that never touch in nature: less than 0.5 % of the border of either (Ecoregions 2017, whole Earth)
 NEVER = {(1, 6), (1, 8), (1, 11), (1, 12), (1, 15), (2, 4), (2, 5), (2, 6), (2, 8), (2, 11), (2, 12), (2, 15), (3, 6), (3, 8), (3, 9), (3, 11), (3, 12), (3, 15), (4, 11), (4, 14), (5, 9), (5, 14), (6, 7), (6, 9), (6, 12), (6, 13), (6, 14), (7, 11), (7, 15), (8, 11), (8, 14), (9, 11), (9, 15), (10, 11), (10, 14), (11, 12), (11, 13), (11, 14), (12, 14), (12, 15), (13, 15), (14, 15)}
@@ -95,7 +97,7 @@ def grounds(w):
     else:
         dry = X['pet'] / np.maximum(X['rain'], 1); ro = np.zeros((H, W)); ro[on] = X['rain'] * ((1 + dry ** 2.6) ** (1 / 2.6) - dry)                                # Fu 1981: what the air does not take
         q = quick_flow(z.astype('f8'), land == 0, ro, w.area())
-    X['stream'] = np.log1p(around(maximum_filter, np.where(land == 0, 0, q), 5)[on]) - 2 * np.log(rough(3) + 3)                                                    # much water, little slope
+    X['stream'] = np.log1p(around(maximum_filter, np.where(land == 0, 0, q), 5)[on]) - 2 * np.log(np.maximum(rough(3), FLAT) + 3)                                                  # much water, little slope
     X['flow'] = np.where(land == 0, 0, q)[on]; X['snow'] = np.where(T < 1, P, 0).sum(0); X['melt'] = MELT * 30.44 * (SWAY / math.sqrt(2 * math.pi) * np.exp(-T ** 2 / 2 / SWAY ** 2) + T / 2 * erfc(-T / math.sqrt(2) / SWAY)).sum(0)
     X['ice'] = (w.get('glacier')[on] > 20) if w.has('glacier') else X['snow'] > X['melt']
     return X, row, col
@@ -154,7 +156,7 @@ def quiet(S, ids, row, col, ice):
 def book(w, b, k, r, share, lonely):
     """Who lives where: everything of life.json but the ways"""
     area = np.broadcast_to(w.area()[:, None], (H, W)); land = (w.get('land') > 0) & (b > 0) & (r > 0); sums = lambda a, n: np.bincount(r[land].astype(int) * n + a[land], area[land], minlength=(int(r.max()) + 1) * n).reshape(-1, n)
-    B, K = sums(b, 16), sums(k, 64); areas = {i: {j: float(B[i, j]) for j in range(1, 16) if B[i, j] > 0} for i in range(1, len(B)) if B[i].sum() > 0}; family = teachers(areas, {i: float(K[i, 1]) for i in areas})
+    B, K = sums(b, 16), sums(k, 64); areas = {i: {j: float(B[i, j]) for j in range(1, 16) if B[i, j] > 0} for i in range(1, len(B)) if B[i].sum() > 0}; family = teachers(areas, {i: float(K[i, 1]) for i in areas}, share)
     realms_ = {i: dict(like=family[i], km2=int(B[i].sum()), lands={BIOMES[j]: int(v) for j, v in sorted(areas[i].items(), key=lambda x: -x[1])}, shares_with={int(j + 1): round(float(x), 2) for j, x in enumerate(share[i - 1]) if j + 1 != i and x > .02} if i <= len(share) else {}) for i in areas}
     life = {i: {BIOMES[j]: page(family[i], j) for j, v in areas[i].items() if v > 3000 and page(family[i], j)} for i in areas if family[i] != 'nobody'}
     for s in lonely:                                                                       # islands far out: some of their kinds live nowhere else
