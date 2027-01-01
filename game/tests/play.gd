@@ -481,6 +481,7 @@ func _do(c: String) -> void:
 			var ev: Evening = main.kitchen.get_node("Evening")
 			var say := ["Something hot, please", "Fish, but not a dry one", "Anything with bread", "Tea. Strong.", "A soup like my mother's", "Meat! A lot", "Not too salty this time", "Something green", "Whatever smells so good", "Rice"]
 			var who := ["wanderer", "lantern", "sleeper", "door", "nest"]
+			ev.on = true                                       # they can be taken
 			for i in int(w[1]):
 				ev._slip(900 + i, say[i], who[i % 5], i)
 				ev.papers.lay(900 + i, ev.slip_place(900 + i))
@@ -488,6 +489,22 @@ func _do(c: String) -> void:
 			if w.size() > 2 and not main.kitchen.cooks.has(77):
 				main.kitchen.add_cook(77, 1, w[2].capitalize())
 			(main.kitchen.get_node("Evening") as Evening)._claimed(int(w[1]), 77 if w.size() > 2 else main.kitchen.me())
+		"slip":                                             # slip N: looks at that slip in the rail
+			var on_rail: Vector3 = (main.kitchen.get_node("Evening") as Evening).slip_place(int(w[1])).origin
+			await _look(func() -> Vector3: return on_rail + Vector3.UP * 0.03, 0.3)
+		"missing":                                          # missing NUMBER NAME: a friend who isn't there has this tool, and I look at its empty place
+			if not main.kitchen.cooks.has(77):
+				main.kitchen.add_cook(77, 1, w[2].capitalize())
+			var has: Cook = main.kitchen.cooks[77]
+			has.head = Vector3(-0.9, 1.5, 1.8)               # on the other side of the counter
+			has.yaw = 0.0
+			var lost := main.kitchen.thing(int(w[1]))
+			lost.shelve(false)
+			lost.freeze = true
+			lost.global_transform = Transform3D(Basis(Vector3.UP, 0.4) * Basis(Vector3.RIGHT, 0.6), Vector3(-0.66, 1.28, 1.36))
+			lost.reset_physics_interpolation()
+			main.kitchen._hold(77, 0, lost.id, lost.easy_grip(1.0, Vector3.ZERO, Vector3.BACK))
+			await _look(func() -> Vector3: return ToolRest.home_of(lost).origin, 0.3)
 		"take":                                             # take N: as a click at it would
 			(main.kitchen.get_node("Evening") as Evening).claim(int(w[1]))
 		"signs":                                            # signs LABEL: whose sign is on which slip, by seats
