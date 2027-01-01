@@ -685,6 +685,7 @@ void fragment() {
 		crisp = max(crisp, thick_ * what.a * (1.0 - smoothstep(0.9, 1.15, roast.r)));
 	}
 #endif
+	float sticky = 0.0;
 	if (dot(basted_from + basted_to, vec3(1.0)) > 0.001) {      // brushed on: in strokes, thick here and thin there, and it darkens with what is under it
 #ifdef CRUST
 		bool on_it = UV.x < -0.5 && UV.y < basted_cuts + 0.5;     // its skin has places for that
@@ -701,9 +702,12 @@ void fragment() {
 			float run_ = 0.5 + 0.5 * sin(p_.x * 190.0 + 2.0 * sin(p_.z * 90.0) + 1.3 * sin(p_.y * 130.0)) * sin(p_.z * 170.0 + 1.7 * sin(p_.x * 110.0) + 1.1 * sin(p_.y * 150.0));
 			float hair_ = 0.5 + 0.5 * sin(p_.x * 1500.0 + 3.0 * sin(p_.z * 140.0) + p_.y * 900.0);      // the hairs of the brush
 			float lies_ = smoothstep(0.10, 0.34, much_ + 0.30 * (run_ - 0.5) + 0.10 * (hair_ - 0.5)) * (0.62 + 0.30 * run_ + 0.08 * hair_) * mix(0.72, 1.0, smoothstep(0.3, 0.9, much_));
-			float dark_ = 1.0 - 0.80 * smoothstep(0.55, 1.10, tanned);
-			c = mix(c, basted.rgb * (0.62 + 1.0 * dot(c, vec3(0.3, 0.5, 0.2))) * dark_, lies_ * 0.86);
-			shine = max(shine, lies_ * (0.50 + 0.45 * basted.a) * (1.0 - smoothstep(0.95, 1.2, tanned)));
+			float dark_ = 1.0 - 0.62 * smoothstep(0.55, 1.10, tanned);
+			float film_ = 0.70 + 0.55 * run_ + 0.22 * (hair_ - 0.5);             // where it is thin one sees through it, where it is thick it is nearly black
+			c = mix(c, basted.rgb * mix(1.35, 0.72, clamp(film_ - 0.5, 0.0, 1.0)) * (0.80 + 1.1 * dot(c, vec3(0.3, 0.5, 0.2))) * dark_, lies_ * 0.88);
+			sticky = lies_ * (0.60 + 0.40 * basted.a) * (1.0 - smoothstep(0.95, 1.2, tanned));
+			NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(cos(p_.zxy * vec3(310.0, 270.0, 350.0) + 2.0 * sin(p_.yzx * 160.0)), 0.0)).xyz * 0.10 * lies_);
+			shine = max(shine, sticky);
 		}
 	}
 	c = mix(c, coat.rgb * (0.7 + 0.6 * dot(c, vec3(0.3, 0.5, 0.2))), coat.a);
@@ -712,8 +716,10 @@ void fragment() {
 		float much = dust.a * smoothstep(-0.45, 0.55, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
 		float one = fract(sin(dot(crumb, vec3(12.989, 78.233, 37.719))) * 43758.55);
 		float mound_ = 0.5 + 0.5 * sin(place.x * 410.0 + 2.0 * sin(place.z * 370.0)) * sin(place.y * 390.0 + place.z * 330.0);
-		float there = step(one * 0.75 + mound_ * 0.35, much * 1.12);
-		c = mix(c, dust.rgb * (0.65 + 0.6 * fract(one * 7.7)) * mix(0.36, 1.0, smoothstep(0.012, 0.100, dot(c, vec3(0.3, 0.5, 0.2)))), there * 0.92);      // roasted along with what it lies on
+		float there = step(one * 0.75 + mound_ * 0.35, much * 0.80);      // never all of it: a carpet is no seasoning
+		float kind_ = fract(one * 31.7);                     // it isn't all one powder: a few grains are dark, a few are pale
+		vec3 grain_ = mix(dust.rgb, kind_ < 0.5 ? dust.rgb * 0.30 : mix(dust.rgb, vec3(0.62, 0.50, 0.30), 0.6), step(0.80, abs(kind_ - 0.5) * 2.0));
+		c = mix(c, grain_ * (0.65 + 0.6 * fract(one * 7.7)) * mix(0.36, 1.0, smoothstep(0.012, 0.100, dot(c, vec3(0.3, 0.5, 0.2)))), there * 0.92);      // roasted along with what it lies on
 		shine *= 1.0 - 0.8 * there;
 	}
 	if (dot(mark.xyz, mark.xyz) > 0.1) {
@@ -738,7 +744,7 @@ void fragment() {
 	EMISSION = (c * vec3(1.0, 0.88, 0.70) + 0.03) * 0.34 * lit;
 	EMISSION += c * vec3(1.0, 0.84, 0.58) * 0.10 * max(nature.x, 0.0) * (1.0 - smoothstep(0.3, 0.8, dot(brown_from + brown_to, vec3(0.1667))));      // light goes through what is glassy: no dark walls between its rings
 #ifndef CRUST
-	fried = max(fried, juicy);
+	fried = max(max(fried, juicy), sticky * 0.9);
 	if (fried > 0.02) {                                      // small lights on hot fat, where a bump looks the right way
 		vec3 w = place * 640.0 + 2.1 * sin(place.zxy * 270.0);
 		knobs = knobs * 1.5 + 0.13 * vec3(cos(w.x) * sin(w.y + 0.8), cos(w.y) * sin(w.z + 2.1), cos(w.z) * sin(w.x + 1.3));
@@ -760,7 +766,7 @@ void fragment() {
 	EMISSION += c * vec3(2.3, 1.0, 0.36) * fire * smoothstep(0.1 - fire_round, 0.9, dot((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, fire_way));       // the embers light it from below, a camp fire from its side
 #endif
 	SPECULAR = 0.5 * shine * (1.0 - 0.7 * max(browns, smoothstep(0.15, 0.45, ruddy)));           // meat: a broad white shine on a slab makes it look pale pink like ham, and that must never be in here
-	ROUGHNESS = 0.42;
+	ROUGHNESS = 0.42 - 0.20 * sticky;                        // small sharp lights, a broad one looks like grey fat
 #ifdef LOAF
 	SPECULAR = shine;                                        // as the dough it was, see dough/shaped.gdshader
 	ROUGHNESS = 0.50;
@@ -771,6 +777,7 @@ void fragment() {
 		ALBEDO = by_the_fire(ALBEDO);
 	}
 #endif
+	SPECULAR = max(SPECULAR, sticky * 0.55);                 // sauce is dark enough to shine as much as it likes
 #ifdef CRUST
 	SPECULAR = max(SPECULAR, crisp);                         // crisp skin that drips with fat may shine as much as it likes
 	ROUGHNESS = mix(0.42, 0.30, crisp);
