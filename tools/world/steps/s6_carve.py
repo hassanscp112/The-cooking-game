@@ -5,7 +5,7 @@ Willett 2013), and lay part of what they carry down again on the way (G, Yuan an
 then closed basins as flat pans, then builds deltas into the sea. What was taken away makes the crust float up, what was laid down pushes it in."""
 import heapq
 import numpy as np
-from numba import njit
+from numba import njit, prange
 from s6_flow import DX, DY, ways, gather, hollows
 
 
@@ -23,24 +23,21 @@ def pull(far, w, down, order):
 
 
 @njit(cache=True)
-def cut(h0, level, down, order, F, wide, area, G, dist, steep, rounds):
+def cut(h0, down, order, F, wide, area, G, dist, steep, rounds):
     """One step of time. h0 ground (already lifted), F how strongly each cell is tied to the one below (K sqrt(Q) dt / dist), wide m2 that drain through a cell.
-    steep: no slope stays steeper than this. Gives the new ground and, for every cell, the m3 of ground that arrive at it from above."""
-    h = h0.copy(); load = np.zeros(len(h0), np.float64); n = len(order)
+    steep: no slope stays steeper than this. Gives the new ground and, for every cell, the m3 of ground that arrive at it from above.
+    The water's height is carried along from below: once a river has cut through the dam of a lake, the lake is gone and the river goes on cutting in its floor."""
+    h = h0.copy(); load = np.zeros(len(h0), np.float64); water = h0.copy(); n = len(order)
     for it in range(rounds):
         most = 0.
         for i in range(n):
             c = order[i]; p = down[c]
-            if p < 0: continue
-            a = area[c]
-            if level[c] > h0[c] + .01: x = h0[c] + min(load[c] / a, (level[c] - h0[c]) * .98)
+            if p < 0: water[c] = h0[c]; continue
+            below = water[p]
+            if below >= h0[c]: x = h0[c] + min(load[c] / area[c], (below - h0[c]) * .98)              # under water: only laying down
             else:
-                below = level[p] if level[p] > h0[p] + .01 and down[p] >= 0 else h[p]; g = G * load[c] / wide[c]
-                if below >= h0[c]: x = h0[c] + min(g, below - h0[c])
-                else:
-                    x = (h0[c] + F[c] * below + g) / (1 + F[c]); x = min(x, below + steep * dist[c])
-                x = min(x, h0[c] + load[c] / a)
-            most = max(most, abs(x - h[c])); h[c] = x
+                x = (h0[c] + F[c] * below + G * load[c] / wide[c]) / (1 + F[c]); x = min(x, below + steep * dist[c]); x = min(x, h0[c] + load[c] / area[c])
+            most = max(most, abs(x - h[c])); h[c] = x; water[c] = max(x, below)
         load[:] = 0
         for i in range(n - 1, -1, -1):
             c = order[i]; p = down[c]
@@ -77,14 +74,17 @@ def pan(h, load, pits, area, hh, w):
 def delta(h, load, sea, area, far, rough, zero, keep, slope, reach, top):
     """Ground that arrives at the sea builds outward from the mouth, nearest water first, up to `top` m above the sea's height `zero` (below it: waves keep the shelf that deep).
     keep: share that stays near the coast, the rest goes down to the deep sea. slope: how the building's top falls seaward. rough: what makes lobes uneven."""
-    hh = len(far); n = len(h); w = n // hh; new = np.zeros(n, np.float32)
+    hh = len(far); n = len(h); w = n // hh; new = np.zeros(n, np.float32); seen = np.zeros(n, np.int32); tag = 0
     for m in range(n):
         v = load[m] * keep
         if not sea[m] or v <= 0: continue
-        heap = [(0., 0., np.int32(m))]; seen = {np.int32(m)}
+        room = (zero + top - h[m]) * area[m]
+        if room > 0: t = min(room, v); h[m] += t / area[m]; new[m] += t / area[m]; v -= t
+        if v < .2 * area[m]: continue                                     # little: the waves take it
+        heap = [(0., 0., np.int32(m))]; tag += 1; seen[m] = tag; end = min(reach, 4e4 + 2 * np.sqrt(v / 30))
         while heap and v > 0:
             e, d, c = heapq.heappop(heap)
-            if d > reach: break
+            if d > end: break
             room = (zero + top - slope * d - h[c]) * area[c]
             if room > 0: t = min(room, v); h[c] += t / area[c]; new[c] += t / area[c]; v -= t
             r, x = c // w, c % w
@@ -92,23 +92,42 @@ def delta(h, load, sea, area, far, rough, zero, keep, slope, reach, top):
                 rr = r + DY[k]
                 if rr < 0 or rr >= hh: continue
                 q = np.int32(rr * w + (x + DX[k]) % w)
-                if q in seen or not sea[q]: continue
-                seen.add(q); heapq.heappush(heap, (e + far[r, k] * rough[q], d + far[r, k], q))
+                if seen[q] == tag or not sea[q]: continue
+                seen[q] = tag; heapq.heappush(heap, (e + far[r, k] * rough[q], d + far[r, k], q))
     return new
 
 
-def rebound(load, ns, ew, stiff=25e3, share=.82):
-    """How much the crust floats up (m) where `load` m of rock were taken away. stiff: thickness of its stiff part in m."""
-    h, w = load.shape; pad = h // 2; a = np.pad(load, ((pad, pad), (0, 0)))
-    D = 7e10 * stiff ** 3 / (12 * (1 - .25 ** 2)); ky = np.fft.fftfreq(a.shape[0], ns) * 2 * np.pi; kx = np.fft.rfftfreq(w, ew) * 2 * np.pi
-    k4 = (ky[:, None] ** 2 + kx[None] ** 2) ** 2; return (np.fft.irfft2(np.fft.rfft2(a) * share / (1 + D * k4 / (3300 * 9.81)), a.shape)[pad:pad + h]).astype('f4')
-
-
 @njit(cache=True)
+def shores(z, sea, zero, hh):
+    """The sea now: what was sea and is still under water, and what sank and lies beside it. Low ground inland is no sea."""
+    n = len(z); w = n // hh; out = np.zeros(n, np.uint8); stack = np.empty(n, np.int32); m = 0
+    for c in range(n):
+        if sea[c] and z[c] <= zero: out[c] = 1; stack[m] = c; m += 1
+    while m > 0:
+        m -= 1; c = stack[m]; r, x = c // w, c % w
+        for k in range(8):
+            rr = r + DY[k]
+            if rr < 0 or rr >= hh: continue
+            q = rr * w + (x + DX[k]) % w
+            if not out[q] and z[q] <= zero: out[q] = 1; stack[m] = q; m += 1
+    return out
+
+
+def rebound(load, ns, ew, stiff=25e3, share=.82):
+    """How much the crust floats up (m) where `load` m of rock were taken away. stiff: thickness of its stiff part in m. Done on cells of 20 km, it is broad anyway."""
+    h, w = load.shape; k = max(1, int(20e3 // ns)); k = k if k > 1 and h % k == 0 and w % k == 0 else 1; a = load.reshape(h // k, k, w // k, k).mean((1, 3)) if k > 1 else load; ns, ew = ns * k, ew * k
+    pad = a.shape[0] // 2; b = np.pad(a, ((pad, pad), (0, 0))); D = 7e10 * stiff ** 3 / (12 * (1 - .25 ** 2)); ky = np.fft.fftfreq(b.shape[0], ns) * 2 * np.pi; kx = np.fft.rfftfreq(a.shape[1], ew) * 2 * np.pi
+    k4 = (ky[:, None] ** 2 + kx[None] ** 2) ** 2; u = np.fft.irfft2(np.fft.rfft2(b) * share / (1 + D * k4 / (3300 * 9.81)), b.shape)[pad:pad + a.shape[0]].astype('f4')
+    if k == 1: return u
+    from s6_rivers import bigger
+    return bigger(u, k)
+
+
+@njit(parallel=True, cache=True)
 def drawn_out(noise, gy, gx, n):
     """Noise pulled out along the lines across the slope (gy, gx): how folded layers of rock lie, in long bands beside the range. n cells to each side."""
     h, w = noise.shape; out = np.zeros((h, w), np.float32)
-    for r in range(h):
+    for r in prange(h):
         for c in range(w):
             t = noise[r, c]
             for side in (-1, 1):
@@ -137,26 +156,29 @@ def bands(z, cell, seed, wide=12e3, long=160e3, over=90e3):
 
 
 class Ground:
-    """A piece of land under work. z, lift, K, run, thirst: arrays h x w (m, m/a, 1/a, m/a, m/a), ns m, ew m (one number or by row), edge: cells that never change (the rim of a cut-out piece)."""
-    def __init__(s, z, lift, K, run, thirst, ns, ew, G=.7, steep=.6, cutk=10., zero=0., rim=None, seed=1, keep=.3, uneven=.35, shelf=(-25., 1.5e-3)):
+    """A piece of land under work. z, lift, K, run, thirst: arrays h x w (m, m/a, 1/a, m/a, m/a), ns m, ew m (one number or by row), rim: cells that never change (the rim of a cut-out piece).
+    tough: m a year of runoff under which floods are too rare to cut much (dry lands keep their shape for long)."""
+    def __init__(s, z, lift, K, run, thirst, ns, ew, G=.7, steep=.6, cutk=10., zero=0., rim=None, seed=1, wet=None, keep=.3, uneven=.35, shelf=(-25., 1.5e-3), tough=.05):
         from s6_flow import steps_of
         s.h, s.w = z.shape; s.z = z.astype('f4').ravel().copy(); s.lift, s.K, s.run, s.thirst = (np.broadcast_to(np.asarray(x, 'f4'), z.shape).ravel() for x in (lift, K, run, thirst))
         s.ns, s.ew = float(ns), np.broadcast_to(np.asarray(ew, 'f8'), (s.h,)).copy(); s.far = steps_of(s.ns, s.ew); s.area = np.repeat(s.ns * s.ew, s.w)
-        s.G, s.steep, s.cutk, s.zero, s.keep, s.uneven, s.shelf = G, steep, cutk, zero, keep, uneven, shelf; s.rim = None if rim is None else rim.ravel(); r = np.random.default_rng(seed); s.rough = r.random(s.h * s.w).astype('f4') ** 2 * 3 + .5
+        s.G, s.steep, s.cutk, s.zero, s.keep, s.uneven, s.shelf, s.tough = G, steep, cutk, zero, keep, uneven, shelf, tough; s.rim = None if rim is None else rim.ravel(); r = np.random.default_rng(seed); s.rough = r.random(s.h * s.w).astype('f4') ** 2 * 3 + .5
+        s.wet = (s.z <= zero).astype('u1') if wet is None else wet.ravel().astype('u1')
         s.room = np.zeros(len(s.z)); s.laid = np.zeros(len(s.z), 'f4'); s.years = 0.; s.gone = np.zeros(len(s.z), 'f4')
 
-    def sea(s): x = s.z <= s.zero; return (x if s.rim is None else x | s.rim).astype('u1')
+    def sea(s):
+        s.wet = shores(s.z, s.wet, s.zero, s.h); return s.wet if s.rim is None else (s.wet | s.rim).astype('u1')
 
     def water(s, rounds=3):
         from s6_flow import settle
         k = 1 / 3.1557e7; own = s.run * s.area * k; dry = np.maximum(s.thirst + s.run, 0) * s.area * k; known = np.where(s.z > s.zero, s.room, 0)
         s.ends = s.sea(); s.down, s.level, s.order, s.q, s.sink, s.room = settle(s.z, s.ends, np.where(s.ends > 0, 0, own), dry, s.area, s.far, s.cutk, rounds, known, s.uneven)
 
-    def step(s, years, rounds=6, float_up=True):
-        s.water(); before = s.z.copy(); dist = pull(s.far, s.w, s.down, s.order); wide = gather(s.area, s.down, s.order)
+    def step(s, years, rounds=5, float_up=True):
+        s.water(1); before = s.z.copy(); dist = pull(s.far, s.w, s.down, s.order); wide = gather(s.area, s.down, s.order)
         h0 = s.z + np.where(s.sink > 0, 0, s.lift * years).astype('f4'); closed = (s.sink > 0) & (s.ends == 0); h0[closed] += s.lift[closed] * years
-        lev = np.where(s.level > s.z + .01, s.level + s.lift * years, h0).astype('f4'); F = (s.K * np.sqrt(np.maximum(s.q, 0) * 3.1557e7) * years / dist).astype('f4')
-        h, load = cut(h0, lev, s.down, s.order, F, wide, s.area, s.G, dist, s.steep, rounds); pits = np.nonzero(closed)[0]; pan(h, load, pits, s.area, s.h, s.w)
+        wet = np.maximum(s.q, 0) * 3.1557e7; F = (s.K * np.sqrt(wet) * (wet / (wet + s.tough * wide + 1e-9)) * years / dist).astype('f4')
+        h, load = cut(h0, s.down, s.order, F, wide, s.area, s.G, dist, s.steep, rounds); pits = np.nonzero(closed)[0]; pan(h, load, pits, s.area, s.h, s.w)
         sea = (s.ends > 0) & (h <= s.zero) if s.rim is None else (s.ends > 0) & (h <= s.zero) & ~s.rim
         delta(h, load, sea, s.area, s.far, s.rough, s.zero, s.keep, s.shelf[1], 4e5, s.shelf[0]); s.load = load
         change = (h - h0).astype('f4'); s.laid = np.maximum(s.laid + change, 0); s.gone -= change; s.z = h

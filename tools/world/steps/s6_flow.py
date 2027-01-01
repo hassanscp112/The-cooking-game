@@ -71,6 +71,31 @@ def gather(own, down, order):
 
 
 @njit(cache=True)
+def gather_dry(own, loss, down, order):
+    """The same for water that gets lost on its way: loss is what the sun can take from every cell (m3/s)."""
+    a = own.astype(np.float64).copy()
+    for i in range(len(order) - 1, -1, -1):
+        c = order[i]; a[c] = max(a[c] - loss[c], 0.)
+        if down[c] >= 0: a[down[c]] += a[c]
+    return a
+
+
+@njit(cache=True)
+def marshes(z, level, sink, hh, high=6., deep=3.):
+    """Share of every cell that stands under water: all of it in lakes, and where a river runs through land as flat as itself (the Sudd, the Pantanal) as much as lies no more than `high` m over it."""
+    n = len(z); w = n // hh; out = np.zeros(n, np.float32)
+    for c in range(n):
+        if sink[c]: continue
+        if level[c] > z[c] + deep: out[c] = 1.; continue
+        r, x = c // w, c % w; k = 0
+        for j in range(8):
+            rr = r + DY[j]
+            if 0 <= rr < hh: k += z[rr * w + (x + DX[j]) % w] < z[c] + high
+        out[c] = max(k - 3, 0) / 5.
+    return out
+
+
+@njit(cache=True)
 def roots(down, order):
     """The cell where the water of every cell ends."""
     e = np.full(len(down), -1, np.int32)
