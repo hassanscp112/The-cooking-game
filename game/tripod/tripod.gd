@@ -99,6 +99,7 @@ func _solid() -> void:
 	var b := StaticBody3D.new()
 	b.collision_layer = 1
 	b.collision_mask = 0
+	b.set_meta("poles", true)                                # a hand with a ladle looks past them, see input/flat_hands.gd
 	for i in 3:
 		var a := deg_to_rad(TURN[i])
 		var foot := Vector3(sin(a), 0, -cos(a)) * FOOT

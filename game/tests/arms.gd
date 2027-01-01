@@ -200,7 +200,11 @@ func _soup() -> void:
 	check("ladle right, bowl left", right() == ladle and left() == b, [right(), left()])
 	fill(ladle, {water = 90.0})
 	await press_at(Vector3(0.7, 0.95, 0.1))
-	await wait(0.9)
+	var least := 1.0
+	for i in 54:
+		await get_tree().process_frame
+		least = minf(least, ladle.global_basis.y.y)
+	check("the ladle stays level on its way there", least > 0.90, least)
 	check("keep pressing: into the bowl", k.flat.job == "pour" and k.flat.working(), k.flat.job)
 	await drag(Vector2(0, 0.5), 0.6)
 	await wait(1.2)
