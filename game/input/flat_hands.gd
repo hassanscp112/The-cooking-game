@@ -16,6 +16,7 @@ extends RefCounted
 ## Mouse and touch both come through here. It only ever sets where the hands are, so nothing else knows it isn't VR.
 
 const REACH := 1.62              # metres from your eyes: across the cart to where the travelers take their bowls
+const IN_FIRE := 0.45             # metres from the middle of an open fire: nothing is put down in there, throwing is another matter
 const STEP := 0.45               # and one step more to the big pot on its tripod: that step you take by yourself
 const OVER := 0.42               # pointing so high over its rim, or so far beside it, still means it
 const BESIDE := 0.13
@@ -2941,6 +2942,9 @@ func _on_ground(want: Vector3) -> void:
 		var feet := at_.distance_to(cook.place)
 		if at_.distance_to(Vector2(_not_under.x, _not_under.z)) < _not_under.y:
 			continue
+		if [Clearing.FIRE, Clearing.CAMP].any(func(o: Vector3) -> bool: return at_.distance_to(Vector2(o.x, o.z)) < IN_FIRE + minf(it.wide(), 0.25)):      # a ladle put down before the tripod's pole lay in the flames
+			round_it = true
+			continue
 		if feet > REACH or feet < 0.24 + wide or cook.kitchen.table_gap(at_) < wide * 0.8:
 			continue
 		var ray := PhysicsRayQueryParameters3D.create(Vector3(at_.x, want.y + 0.35, at_.y), Vector3(at_.x, want.y - 0.5, at_.y), 1 | Item.LAYER, own)
@@ -3119,7 +3123,13 @@ func _in_pot(v: Item) -> Transform3D:
 	var off := f * Vector3(_soft.x, 0, _soft.y)
 	var wide := v.round_part()
 	var rim := cook.kitchen.rim_of(v) - c.y
-	var low := c + off + Vector3.UP * (maxf(float(first.floor), rim - 0.24) + it.deep() + 0.006)      # in a deep pot not all the way down
+	var under := maxf(float(first.floor), rim - 0.24)        # in a deep pot not all the way down
+	var soup := cook.kitchen.get_node_or_null("Liquids") as Liquids
+	if under > float(first.floor) and soup and soup.brews.has(v.id):      # but down to what is in it: with one bucket of water in the big pot too
+		var h := Hollow.of(v)
+		under = clampf(h.level((soup.brews[v.id] as Brew).amount(), 0.0) - it.deep() - 0.04, float(first.floor), under)
+		off = off.limit_length(maxf(0.0, h.at(under + 0.01) - it.round_part() - 0.012))      # it gets narrower down there
+	var low := c + off + Vector3.UP * (under + it.deep() + 0.006)
 	# the handle leans to your side and the hand goes round with it, in smaller circles
 	var arm := _arm(c, 1.0)
 	arm.y = 0.0
