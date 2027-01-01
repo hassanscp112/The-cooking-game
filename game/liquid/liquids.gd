@@ -803,7 +803,10 @@ func _lay_down(v: Item, steams: Array) -> void:
 	if stew.stuck.get(v.id, 0.0) > 0.02 or _bubbles.has(v.id) and _bubbles[v.id].multimesh.visible_instance_count > 0:
 		return
 	var b: Brew = brews[v.id]
-	if _taken(v, Hollow.of(v), b.amount()) > 0.0:            # noodles, rolls: somebody may lift them out bit by bit
+	var h := Hollow.of(v)
+	if _taken(v, h, b.amount()) > 0.0:            # noodles, rolls: somebody may lift them out bit by bit
+		return
+	if b.amount() > h.keeps(v.global_basis.y.angle_to(Vector3.UP), h.way(v)) + 1.0:      # still running over: asleep it would only drip
 		return
 	top.called = false
 	if top.flow:
