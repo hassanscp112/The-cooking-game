@@ -71,7 +71,15 @@ func cook(it: Item, strength: float, dt: float, how: String) -> void:
 		var m := _own(it)
 		m.done = Larder.cook(it.kind, m.done, thickness(it), strength, dt)
 		m.how = how
+		_ages(it, m, strength, dt)
 		_look(it, m)
+
+
+## it gives away its water, and cheese runs. Who counts that better tells it: tell(it, {gone = .., melted = ..})
+func _ages(it: Item, m: Morsel, strength: float, dt: float) -> void:
+	m.gone = maxf(m.gone, Nature.drained(it.kind, m.done, m.how))
+	if m.melted < 1.0 and Nature.of(it.kind).runs > 0.0:
+		m.melted = minf(1.0, m.melted + strength * dt / Nature.runs_in(thickness(it)))
 
 
 ## over coals, in a pan, beside a fire: hot from outside. `heat` 0 to 1 as in Heat.at, `wet` and `sugar` as in Browning
@@ -88,7 +96,7 @@ func roast(it: Item, heat: float, dt: float, how: String, wet := 0.0, sugar := 0
 	_look(it, m)
 
 
-## numbers of your own: done, brown, black, dry, gave, fine, how, mix, heat (degrees)
+## numbers of your own: done, brown, black, dry, gave, fine, gone, melted, how, mix, heat (degrees)
 func tell(it: Item, what: Dictionary) -> void:
 	var m := _own(it)
 	for k: String in what:
@@ -169,6 +177,10 @@ func bite(it: Item) -> Dictionary:
 
 # ---------------------------------------------------------------- by itself
 
+func _process(_dt: float) -> void:
+	Nature.frame()
+
+
 func _physics_process(dt: float) -> void:
 	now += dt
 	_step += dt
@@ -203,6 +215,7 @@ func _in_pots(dt: float) -> void:
 		m.done = Larder.cook(it.kind, m.done, thickness(it), hot, dt)
 		m.how = "pot"
 		m.gave = maxf(m.gave, float(Larder.line(it.kind).gives) * clampf(m.done, 0.0, 1.0))
+		_ages(it, m, hot, dt)
 		m.set_heat(lerpf(m.heat(now), b.heat, 1.0 - exp(-dt / 6.0)), now)
 		_look(it, m, SLOW)
 
@@ -254,9 +267,11 @@ func _show(it: Item) -> void:
 			sides.fill(m.brown)
 			it.call("set_brown", sides)
 	var d := m.done
-	if absf(d - float(_shown.get(it.id, 0.0))) < 0.01:
+	if absf(d + m.melted - float(_shown.get(it.id, 0.0))) < 0.01:
 		return
-	_shown[it.id] = d
+	_shown[it.id] = d + m.melted
+	if not (it.afloat and it.inside and it.inside.card.has("pool")):      # a frying pan knows it better, and sooner
+		Nature.wear(it, m)
 	if it.has_method("set_cooked"):
 		it.call("set_cooked", d)
 
@@ -322,6 +337,8 @@ func unpack(what: Dictionary) -> void:
 	for it in kitchen.items:
 		if it.has_method("set_cooked") and not all.has(it.id):
 			it.call("set_cooked", 0.0)
+			if it is Food:
+				it.fresh_again()
 			if it.has_method("set_brown"):
 				it.call("set_brown", PackedFloat32Array([0, 0, 0, 0, 0, 0]))
 

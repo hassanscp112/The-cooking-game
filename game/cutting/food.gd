@@ -19,7 +19,15 @@ var steady_way := Vector3.LEFT   # which way is away from the blade, in the worl
 var dice: Dice                    # chopped smaller, I am many chips: this is how they lie, see Mincer
 var ops := PackedVector4Array()   # every chop that made them
 var ops_shown := 0                # and how many of these can be seen by now
-var shrunk := 1.0                 # its water is gone: so much smaller it looks
+var shrunk := 1.0                 # its water is gone: so much smaller its chips look
+var worn := Vector3(1, 1, 0)      # cooking changed its shape: how wide and how high it is now, and how ragged, see Nature.shape
+var limp := 0.0                   # 0 firm .. 1 it lies down over whatever is under it
+var sags := 1                     # which axis of its box it sank down along
+var sag_way := Vector3.UP         # and that axis, in its own space
+var ringed := false              # its rings are single ones
+var strewn := 0.0                # and somebody has stirred them apart, 0 to 1
+var curled := 0.0                # its edge stands so much higher than its middle
+var _nature := Vector4.ZERO      # glassy, blistered, split, wilted: see Nature.look()
 var scattered := 0.0              # 0: the chips lie together .. 1: each on its own
 var stays_scattered := false
 var on_body: Item                 # the animal I am still a part of. Only the cleaver takes me off, see Cuts.take_off()
@@ -29,6 +37,9 @@ var _smooth: Array[CollisionShape3D] = []
 var _hull: CollisionShape3D       # a piece has edges: flat faces to lie on
 var _pts := PackedVector3Array()  # its outermost points
 var _half := Vector3.ONE * 0.02  # half size of the box around it
+var _grown_pts := PackedVector3Array()      # the same two before cooking changed them
+var _grown_half := Vector3.ONE * 0.02
+var _bodied := Vector3(1, 1, 0)  # the shape its body was last made for
 var _turn := Basis()             # how that box lies in it
 var _thin := 0.02
 var _still_until := 0            # see keep_still(), milliseconds
@@ -41,6 +52,8 @@ var _grown := false               # no knife has been through me: only asked for
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:                       # its other shapes hang nowhere, so nobody else puts them away
+		if _making >= 0:
+			WorkerThreadPool.wait_for_task_completion(_making)
 		for c in _smooth + [_hull]:
 			if is_instance_valid(c) and c.get_parent() == null:
 				c.free()
@@ -189,6 +202,8 @@ func _fly(yes: bool) -> void:
 
 func settle() -> void:
 	super.settle()
+	if worn != _bodied and not afloat and dice == null and _hull:       # it was cooked in a pan or a pot and is a thing of its own again
+		_body_worn()
 	if _flies and (mine() or on_body):                       # what was hung up somewhere doesn't fly any more, or a friend's brush went through the roast
 		_flies = false
 	if _flies and collision_layer == LAYER:
@@ -234,6 +249,228 @@ func sprout() -> Food:
 	return f
 
 
+# ------------------------------------------------------------ what cooking does to its shape
+
+const MESH := 0.0065             # a limp piece needs corners this close, metres, or it can't lie down over another one
+const MESHED := 0.30             # so limp it gets them
+
+## It gives way: `done` as everywhere, `gone`: what part of its water, `melted`: what part of it is sauce. `wet`: it lies in a soup.
+## What a food does is in cooking/nature.gd, here it is only drawn, and its body changes with it
+func wear(done: float, gone: float, melted: float, wet := false) -> void:
+	if on_body:
+		return
+	var to := _shape_of(done, gone, melted, wet)
+	var soft := maxf(Nature.soft(kind, done, wet), to.z if Nature.of(kind).runs > 0.0 else melted)
+	var skin_now := Nature.look(kind, done, melted)
+	if skin_now.distance_squared_to(_nature) > 0.0004:
+		_nature = skin_now
+		_paint.set_shader_parameter("nature", skin_now)
+	if dice or ops:
+		set_shrunk(pow(to.x * to.x * to.y, 1.0 / 3.0))
+		limp = soft
+		_paint.set_shader_parameter("chip_limp", soft)
+		return
+	_sink(Vector3.UP * (global_basis if is_inside_tree() else Basis()))
+	if absf(to.x - worn.x) < 0.004 and absf(to.y - worn.y) < 0.006 and absf(soft - limp) < 0.015 and absf(to.z - worn.z) < 0.02:
+		return
+	worn = to
+	limp = soft
+	curled = Nature.curl(kind, done) * maxf(_grown_half[(sags + 1) % 3], _grown_half[(sags + 2) % 3]) * 0.30 * smoothstep(0.45, 0.25, _grown_half[sags] / maxf(_wide, 0.001))
+	_look_worn()
+	_take_shape()
+
+
+## a part of an animal keeps its bones, see Limb
+func _shape_of(done: float, gone: float, melted: float, wet: bool) -> Vector3:
+	return Nature.shape(kind, done, gone, melted, wet)
+
+
+## which way it goes down: a slice always gets thinner, a chunk sinks along whatever looks up. `up`: in its own space
+func _sink(up: Vector3) -> void:
+	var thin := _grown_half.min_axis_index()
+	var others := (_grown_half[(thin + 1) % 3] + _grown_half[(thin + 2) % 3]) * 0.5
+	if _grown_half[thin] < others * 0.62:
+		if sags != thin:
+			_sink_along(thin)
+		return
+	if worn.x != 1.0 and absf(_turn[sags].dot(up)) > 0.55:    # it lies on the same side as before, or on the opposite one
+		return
+	var best := 0
+	for i in 3:
+		if absf(_turn[i].dot(up)) > absf(_turn[best].dot(up)):
+			best = i
+	if best != sags:
+		_sink_along(best)
+
+
+func _sink_along(i: int) -> void:
+	sags = i
+	sag_way = _turn[i]
+	worn.z = -1.0                                            # look again
+
+
+func _look_worn() -> void:
+	var half := _grown_half
+	_paint.set_shader_parameter("curled", curled)
+	_paint.set_shader_parameter("rings", clampf(0.22 * smoothstep(0.35, 0.9, limp) + strewn, 0.0, 1.0))
+	_paint.set_shader_parameter("worn", worn)
+	_paint.set_shader_parameter("slump", Vector4(_turn[sags].x, _turn[sags].y, _turn[sags].z, limp))
+	_paint.set_shader_parameter("slump_at", heart())
+	_paint.set_shader_parameter("slump_size", Vector2(half[sags] * worn.y, maxf(half[(sags + 1) % 3], half[(sags + 2) % 3]) * worn.x))
+	_paint.set_shader_parameter("own_luck", fposmod(id * 0.618034, 1.0) * 6.2832)
+	if (limp > MESHED or curled > 0.0008) and not _fine:
+		_refine()
+
+
+## where a place of it is now, in its own space
+func _sunk(q: Vector3) -> Vector3:
+	var c := heart()
+	var a := _turn[sags]
+	var h := (q - c).dot(a)
+	return c + (q - c - a * h) * worn.x + a * h * worn.y
+
+
+## a place of the whole vegetable in my own space, as it lies now
+func spot_of(w: Vector3) -> Vector3:
+	var q := form * (w - mid)
+	return _sunk(q) if dice == null and (worn.x != 1.0 or worn.y != 1.0) else q
+
+
+## and where it was before
+func _unsunk(q: Vector3) -> Vector3:
+	var c := heart()
+	var a := _turn[sags]
+	var h := (q - c).dot(a)
+	return c + (q - c - a * h) / worn.x + a * h / worn.y
+
+
+## its box and its outermost points go with it. The body that others bump into only when it is a thing of its own
+func _take_shape() -> void:
+	_half = _grown_half * worn.x
+	_half[sags] = _grown_half[sags] * worn.y
+	_pts = _grown_pts.duplicate()
+	for i in _pts.size():
+		_pts[i] = _sunk(_pts[i])
+	_wide = maxf(_half.x, maxf(_half.y, _half.z))
+	_thin = minf(_half.x, minf(_half.y, _half.z)) * 2.0
+	_body_worn()
+
+
+func _body_worn() -> void:
+	if afloat or on_body or absf(worn.x - _bodied.x) + absf(worn.y - _bodied.y) < 0.03:
+		return
+	var low := 0.0
+	var mine_ := is_inside_tree() and mine() and holders.is_empty() and inside == null and carrier == null
+	if mine_:
+		low = _lowest_of(_grown_pts, _bodied)
+	_bodied = worn
+	for c in _smooth:
+		if c.get_parent():
+			remove_child(c)
+	var h := ConvexPolygonShape3D.new()
+	h.points = _pts
+	h.margin = 0.0008
+	_hull.shape = h
+	if _hull.get_parent() == null:
+		add_child(_hull)
+	card = _piece_card()
+	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	center_of_mass = heart()
+	angular_damp = 6.0
+	if mine_:                                                # its underside stays where it was
+		global_position.y += low - _lowest()
+		reset_physics_interpolation()
+
+
+func _lowest_of(pts: PackedVector3Array, as_: Vector3) -> float:
+	var now_ := worn
+	worn = as_
+	var y := INF
+	for q in pts:
+		y = minf(y, (global_transform * _sunk(q)).y)
+	worn = now_
+	return y
+
+
+## nothing has ever been done to it
+func fresh_again() -> void:
+	_nature = Vector4.ZERO
+	curled = 0.0
+	_paint.set_shader_parameter("nature", _nature)
+	if worn != Vector3(1, 1, 0) or limp > 0.0:
+		worn = Vector3(1, 1, 0)
+		limp = 0.0
+		if dice == null and not ops:
+			reshape(lump, mid)
+
+
+var _fine := false
+var _making := -1                # its finer mesh is being made on another core
+var _made: Array = []            # [shape it is for, arrays]
+
+static var _fines := {}          # kind of a whole food -> its finer mesh: one for all of them
+
+func _refine() -> void:
+	_fine = true
+	if lump == Foods.whole(kind) and mid == Vector3.ZERO and _fines.has(kind):
+		skin.mesh = _fines[kind]
+		return
+	if _making >= 0:
+		return
+	_made = [lump, null]
+	ringed = Rings.can(self, _turn[sags], _grown_half[sags])
+	_making = WorkerThreadPool.add_task(_fine_mesh.bind(lump, mid, MESH, _made, kind if ringed else ""), false, "limp food")
+	Nature.waits.append(self)
+
+
+static func _fine_mesh(l: Lump, at: Vector3, edge: float, into: Array, rings: String) -> void:
+	var a := []
+	if rings:
+		var s: Dictionary = FoodShapes.ALL[rings] if FoodShapes.ALL.has(rings) else Plugs.lines("shapes")[rings]
+		a = Rings.make(l, at, Foods.ALL[rings].axis, s.spine, s.from, s.to)
+	into[1] = a if a else l.fine(at, edge)
+
+
+## asked every frame as long as it is being made: true when it is there
+func fined() -> bool:
+	if _making < 0:
+		return true
+	if not WorkerThreadPool.is_task_completed(_making):
+		return false
+	WorkerThreadPool.wait_for_task_completion(_making)
+	_making = -1
+	if _made[0] == lump and _fine and dice == null and not ops:
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _made[1])
+		skin.mesh = m
+		if lump == Foods.whole(kind) and mid == Vector3.ZERO:
+			_fines[kind] = m
+	elif (limp > MESHED or curled > 0.0008) and dice == null and not ops:          # it was cut meanwhile
+		_fine = false
+		_refine()
+		return false
+	return true
+
+
+## What a limp piece lies on: the inside of a pan, and up to BUMPS others under it, each [x, z, how wide, how high its top is], all in the
+## pan's space. `hangs`: 1 it lies down over them, 0 it flies. Say it whenever the pan or the piece has moved
+const BUMPS := 6
+
+func drape(pan: Transform3D, line: PackedVector2Array, bumps: PackedVector4Array, hangs: float) -> void:
+	_paint.set_shader_parameter("bed_on", hangs)
+	if hangs > 0.0:
+		_paint.set_shader_parameter("bed", pan)
+		_paint.set_shader_parameter("bed_line", line)
+		_paint.set_shader_parameter("bumps", bumps)
+
+
+## a turner went through it, or it was thrown: what is soft and made of rings comes apart
+func unring(much: float) -> void:
+	if ringed and limp > 0.35 and strewn < 1.0:
+		strewn = minf(1.0, strewn + much)
+		_paint.set_shader_parameter("rings", clampf(0.22 * smoothstep(0.35, 0.9, limp) + strewn, 0.0, 1.0))
+
+
 func set_shrunk(much: float) -> void:
 	shrunk = much
 	_paint.set_shader_parameter("shrink", much)
@@ -262,8 +499,10 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 		scattered = 0.0
 		stays_scattered = false
 		_paint.shader = Foods.LOOK
+	_fine = false
+	_bodied = Vector3(1, 1, 0)
 	_paint.set_shader_parameter("middle", at)
-	_paint.set_shader_parameter("shrink", shrunk)
+	_paint.set_shader_parameter("shrink", 1.0)
 	skin.material_override = _paint
 	skin.transform = Transform3D(form, Vector3.ZERO)
 	var is_whole := l == Foods.whole(kind) and form == Basis()
@@ -304,6 +543,9 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 		center_of_mass = heart()
 	angular_damp = _calm()
 	quiet = 0.0
+	if worn.x != 1.0 or worn.y != 1.0 or limp > 0.0:          # it was cooked before it was cut
+		_look_worn()
+		_take_shape()
 
 
 ## I am many small bodies that only lie beside each other: every one is a chip of its own from the start
@@ -444,6 +686,11 @@ func _measure(pts: PackedVector3Array) -> void:
 			_turn = b
 	_wide = maxf(_half.x, maxf(_half.y, _half.z))
 	_thin = minf(_half.x, minf(_half.y, _half.z)) * 2.0
+	_grown_half = _half
+	_grown_pts = pts
+	for i in 3:
+		if absf(_turn[i].dot(sag_way)) > absf(_turn[sags].dot(sag_way)):
+			sags = i
 
 
 ## fingers and the pointer need only a simple picture of a piece
@@ -558,7 +805,8 @@ func heart() -> Vector3:
 
 ## from the world into the whole vegetable, as it grew: whatever pressed it since then is taken back
 func into_whole(w: Vector3) -> Vector3:
-	return form.inverse() * (global_transform.affine_inverse() * w) + mid
+	var q := global_transform.affine_inverse() * w
+	return form.inverse() * (_unsunk(q) if worn.x != 1.0 and dice == null else q) + mid
 
 
 ## the side of a flat cut, from the world into the whole vegetable, and back out again
