@@ -866,8 +866,8 @@ func _split(food: Food, dir: Vector3, d: float, id: int, over: bool, who: int, p
 	_numbers[id] = true
 	var stay: Lump = parts.over if over else parts.under
 	var go: Lump = parts.under if over else parts.over
-	var was := food.mid
 	var at := food.global_transform
+	var to := Transform3D(Basis(), food.spot_of(stay.middle))
 	var piece := _sprout(food, go, id, who)
 	if food.cuts == 0 and food.traits.get("paper", false) and not _retold and not food.on_body and food.inside == null:      # its dry paper is off before the first slice falls
 		flakes.throw(at * food.heart(), food.traits, food.kind)
@@ -876,8 +876,8 @@ func _split(food: Food, dir: Vector3, d: float, id: int, over: bool, who: int, p
 	food.kept = Time.get_ticks_msec() + 1500
 	piece.kept = food.kept
 	food.reshape(stay, stay.middle, mesh_over if over else mesh_under)
-	food.global_transform = at * Transform3D(Basis(), food.form * (stay.middle - was))
-	food.on_at = food.on_at * Transform3D(Basis(), food.form * (stay.middle - was))
+	food.global_transform = at * to
+	food.on_at = food.on_at * to
 	food.hear(food.global_transform, Vector3.ZERO)
 	food.reset_physics_interpolation()
 	food.sleeping = false
@@ -891,7 +891,12 @@ func _sprout(food: Food, l: Lump, id: int, who: int, kind := "") -> Food:
 	piece.lump = l
 	piece.form = food.form
 	piece.root = food.root
-	piece.setup(kind if kind else food.kind, id, food.global_transform * Transform3D(Basis(), food.form * (l.middle - food.mid)), kitchen)
+	if kind == "":                                           # what it went through before the cut
+		piece.worn = food.worn
+		piece.limp = food.limp
+		piece.sag_way = food.sag_way
+		piece.curled = food.curled
+	piece.setup(kind if kind else food.kind, id, food.global_transform * Transform3D(Basis(), food.spot_of(l.middle)), kitchen)
 	kitchen.add_item(piece)
 	piece.set_boss(who)
 	piece.reset_physics_interpolation()
@@ -930,7 +935,7 @@ func _apart(food: Food, ids: PackedInt32Array, who: int, l: Array[Lump] = []) ->
 		_numbers[ids[i]] = true
 		_story[-1][3] = ids[i]
 		_skid[_sprout(food, l[i + 1], ids[i], who).id] = true
-	var at := food.global_transform * Transform3D(Basis(), food.form * (l[0].middle - food.mid))
+	var at := food.global_transform * Transform3D(Basis(), food.spot_of(l[0].middle))
 	if food.cuts == 0:                                      # nobody cut it, it burst: what is left with its number is a piece like the others
 		food.cuts = 1
 		_burst(food, food.global_position + Vector3.UP * 0.03)

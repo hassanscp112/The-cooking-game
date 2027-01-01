@@ -212,9 +212,9 @@ class BeefShank(Meat):
         x, z = p[..., 0] - s.C[0], p[..., 2] - s.C[1]
         r, a, seam = np.hypot(x, z), np.arctan2(z, x), FAR
         for w, k in s.SEAMS:                                   # each begins a little way from the bone and ends before the rim
-            b = w + .16 * np.sin(r * .95 + k)
+            b = w + .16 * np.sin(r * .95 + k) + .30 * (p[..., 1] - 1.9)      # leaning: else a knife that goes down along one lays a broad white band bare, like bacon
             off = np.abs(np.arctan2(np.sin(a - b), np.cos(a - b))) * np.maximum(r, .5)
-            seam = np.minimum(seam, off - .24 * step(1.75, 2.9, r) * step(5.6, 3.4, r) * (1 + .3 * np.sin(r * 2.3 + k)) + .03)
+            seam = np.minimum(seam, off - .17 * step(1.75, 2.9, r) * step(5.6, 3.4, r) * (1 + .3 * np.sin(r * 2.3 + k)) + .03)
         a = np.arctan2(p[..., 2], p[..., 0])
         rind = -(s.out(p) + .17 + .15 * np.sin(a * 2 + 2.) + .06 * np.sin(a * 9))
         return np.minimum(seam, rind)

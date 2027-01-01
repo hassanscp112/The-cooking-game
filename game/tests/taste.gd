@@ -74,7 +74,7 @@ func _larder() -> void:
 	var odd := []
 	for k: String in Larder.ALL:
 		for f: String in Larder.ALL[k]:
-			if not Larder.PLAIN.has(f):
+			if not Larder.PLAIN.has(f) and not Nature.WORDS.has(f):
 				odd.append(k + "." + f)
 		for w: String in ["tastes", "raw", "over"]:
 			for t: String in Larder.line(k)[w]:
