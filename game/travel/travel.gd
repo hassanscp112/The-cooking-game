@@ -685,7 +685,8 @@ func _mind_fire(dt: float) -> void:
 	if fire == null:
 		return
 	pot.top = poles.pivot()
-	pot.square = atan2(-_pose.basis.x.z, _pose.basis.x.x)      # its handle from pole to pole, as in the camp
+	var way := yard().basis.x
+	pot.square = atan2(-way.z, way.x)                         # its handle from pole to pole, as in the camp. By the poles, not by the cart: that may be parked sideways
 	var up_here := stands() and home() and poles.open >= 1.0
 	fire.gear(up_here, up_here and pot.where == "chain", _ever and not (up_here and pot.where == "chain"))
 	if pot.where != "chain":                                 # nothing runs over on the way

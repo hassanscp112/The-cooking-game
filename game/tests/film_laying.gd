@@ -1,5 +1,5 @@
 extends "res://tests/moving.gd"
-## Films the outline and the turning out of a cook's own eyes, one part at a time: board, tray, fire, oven or stove. The first pictures are black, it prints
+## Films the outline and the turning out of a cook's own eyes, one part at a time: board, jug, tray, fire, oven or stove. The first pictures are black, it prints
 ## which one is the first and which the last:
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --write-movie OUT.avi --fixed-fps 30 --resolution 1280x720 res://tests/film_laying.tscn -- board
 
@@ -99,6 +99,25 @@ func _board() -> void:
 	await wait(0.3)
 	await press()
 	await wait(0.5)
+
+
+## over the cream jug at the table behind it
+func _jug() -> void:
+	var b := thing("board")
+	for it in k.riders(b):
+		it.global_position = Vector3(8.5, 0.5, 4)
+	var foot := thing("jug").global_position
+	await stand(0.75, -1.25, b.global_position)
+	f.look_to(b.global_position + Vector3(0, 0.03, -0.20))
+	await wait(0.4)
+	await press()
+	await stand(foot.x + 0.1, -1.25, foot)
+	await begin()
+	for high: float in [0.05, 0.12, 0.19, 0.24]:             # up along the jug
+		await glide(foot + Vector3(0, high, 0), 0.5)
+		await wait(0.5)
+	await press()
+	await wait(0.6)
 
 
 func _tray() -> void:

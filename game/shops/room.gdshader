@@ -85,7 +85,7 @@ void vertex() {
 	light = lamp_light * (l.x * lamps) + ember_light * (ember * embers) + vec3(0.15, 0.135, 0.12);
 	if (outside) {
 		light *= covered;
-		light = light * rest(light) * min(lamps, 1.0) + (mix(sky_down, sky_up, 0.62) * OUT_SKY + sun_light * (OUT_SUN * sun_sees(at))) * (l.y / (l.y + 0.12) * covered);
+		light = light * rest(light) * min(lamps, 1.0) + (mix(sky_down, sky_up, 0.62) * OUT_SKY + sun_light * (OUT_SUN * sun_sees(at))) * (mix(0.16, 1.0, l.y / (l.y + 0.12)) * covered);
 	} else {
 		light += day_in(sky_up, sky_down, sun_light) * (l.y * open);
 		light *= covered;
