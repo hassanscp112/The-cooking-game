@@ -870,7 +870,7 @@ func _measure(b: Bit, o: Item) -> void:
 	b.flat = half[half.min_axis_index()]
 	b.size = maxf((half.x + half.y + half.z - b.flat) * 0.5, 0.004)
 	b.long = maxf(half.x, maxf(half.y, half.z))
-	b.little = b.long < 0.057 and (b.long < 0.04 or b.flat < 0.02)        # an onion or a big slice of meat can also be fished out by hand
+	b.little = b.long < 0.057 and (b.long < 0.04 or b.flat < 0.02) and not o is BoiledEgg        # an onion, an egg or a big slice of meat can also be fished out by hand
 	b.down = b.flat * 2.0 + 0.030
 	b.mass = maxf(o.mass, 0.001)
 	b.wide = b.size
