@@ -63,12 +63,13 @@ var chalk := {
 	camel = {picture = ["..##...", ".####..", ".#####.", "#######", "#######", "#######", "......."], colour = Color(0.70, 0.32, 0.22), order = 0.18},
 }
 
-## Until there are bigger places that sell them, travelers bring them. The first five are also in the small village's shop, see WARES in evening/worth.gd. `after`: cozy things come in between
+## Until there are bigger places that sell them, travelers bring them. The first five are also in the small village's shop, see WARES in evening/worth.gd. `after`: cozy things come in between.
+## No `parts`: the stall is no way of cooking one has to get first, it comes by itself with its first crate, see meats.gd
 var gifts := [
-	{id = "meats_1", after = ["cushions", "sack_8"], price = 26, look = "Crate", foods = ["chicken_fillet", "liver", "beef_shank", "lamb_shank", "sausage"], stands = _before(), say = "What everybody eats. The sausage went round and round."},
-	{id = "meats_2", after = "lanterns", price = 32, look = "Crate", foods = ["hen_wing", "quail", "turkey_drum"], stands = _before(), say = "Small birds, and one big leg. Not from the same bird."},
-	{id = "meats_3", after = "cloths", price = 48, look = "Crate", foods = ["venison", "camel", "pastirma"], stands = _before(), say = "From far away. I walked behind it the whole time."},
-	{id = "meats_4", after = "mittens", price = 60, look = "Crate", foods = ["tomahawk", "short_ribs", "brisket", "lamb_rack"], stands = _before(), say = "Meat with handles. Somebody was thinking."},
+	{id = "meats_1", parts = [], after = ["cushions", "sack_8"], price = 26, look = "Crate", foods = ["chicken_fillet", "liver", "beef_shank", "lamb_shank", "sausage"], stands = _before(), say = "What everybody eats. The sausage went round and round."},
+	{id = "meats_2", parts = [], after = "lanterns", price = 32, look = "Crate", foods = ["hen_wing", "quail", "turkey_drum"], stands = _before(), say = "Small birds, and one big leg. Not from the same bird."},
+	{id = "meats_3", parts = [], after = "cloths", price = 48, look = "Crate", foods = ["venison", "camel", "pastirma"], stands = _before(), say = "From far away. I walked behind it the whole time."},
+	{id = "meats_4", parts = [], after = "mittens", price = 60, look = "Crate", foods = ["tomahawk", "short_ribs", "brisket", "lamb_rack"], stands = _before(), say = "Meat with handles. Somebody was thinking."},
 ]
 
 
@@ -91,7 +92,7 @@ func _add(k: String, m: Dictionary, more: Dictionary) -> void:
 		var at: Vector3 = more.get("at", Vector3(mid.x, 0, mid.z))
 		grips = [{ball = Vector3(at.x, maxf(hi.y - more.r, more.r * 0.5), at.z), r = more.r}]
 	cards[k] = {model = k.capitalize().replace(" ", ""), file = DIR + "meats.glb", paint = DIR + k + ".png", own = "res://meats/meat.gd", mass = snappedf(m.volume * 1060.0, 0.01), sound = "soft",
-		solid = _solid(m, lo, hi), grips = grips, food = true, goes_in = true, palm = 14.0}
+		solid = _solid(m, lo, hi), grips = grips, food = true, goes_in = true, palm = 14.0, long = true}
 	foods[k] = {axis = 2, hard = 0.004, skins = 0, snap = 1.0, glide = 0.10, saw = true, opens = 0.14, falls = 0.45, out = Color(0.62, 0.38, 0.26), juice = 0.60, density = 1060.0, spray = 0.0, sound = "meat",
 		browns = 1.0, fibres = 1.0, dark = Color(m.done[0]), light = Color(m.done[1]), paint = DIR + k + ".png", gloss = m.gloss, deep = m}
 	foods[k].merge(more.get("more", {}), true)

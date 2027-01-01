@@ -163,13 +163,13 @@ class Brisket(Meat):
 
     def fat(s, p):
         x, y, z = p[..., 0], p[..., 1], p[..., 2]
-        cap = s.high(p) - .62 - .28 * np.sin(x * .7 + 1. + z * .2) - .16 * np.sin(z * .8 + x * .5) - y
-        seam = np.abs(y - 2.05 - .17 * (z - 1.) - .25 * np.sin(x * .6 + 2.)) - (.15 + .14 * np.sin(x * .55 + z * .35) + .10 * step(2, 7, z))
-        seam = np.maximum(seam, -z - 2.5 + .6 * np.sin(x))
+        cap = s.high(p) - .30 - .15 * np.sin(x * .7 + 1. + z * .2) - .09 * np.sin(z * .8 + x * .5) - y      # thin, as trimmed: under a thick one a slice looked like bacon
+        seam = np.abs(y - 2.05 - .17 * (z - 1.) - .34 * x - .25 * np.sin(x * .6 + 2.)) - (.09 + .07 * np.sin(x * .55 + z * .35) + .05 * step(2, 7, z))
+        seam = np.maximum(np.maximum(seam, -z - 2.5 + .6 * np.sin(x)), np.abs(x + .8) - 2.6)      # slanting and short: no stripe from side to side
         return np.minimum(cap, seam)
 
     def tone(s, p):
-        up = step(-.15, .15, p[..., 1] - 2.05 - .17 * (p[..., 2] - 1.))
+        up = step(-.15, .15, p[..., 1] - 2.05 - .17 * (p[..., 2] - 1.) - .34 * p[..., 0])
         return np.clip(.48 + .26 * up + wob(p, .3, .45), 0, 1)
 
 
@@ -589,7 +589,7 @@ class Venison(Meat):
 
 
 class Camel(Meat):
-    """Camel, with a thick piece of the hump's fat on it"""
+    """Camel, a thick piece of the hump's fat on its one shoulder"""
     name = 'camel'
     lo, hi = (-6.8, -.6, -7.0), (6.8, 8.4, 7.0)
     grain = (1, 0, .2)
@@ -605,15 +605,15 @@ class Camel(Meat):
 
     def line(s, p):
         x, z = p[..., 0], p[..., 2]
-        return 4.55 + .40 * np.sin(x * .55 + .7) + .25 * np.sin(z * .6 + x * .3)
+        return 7.7 - 3.9 * step(-1.2, 5.0, x + .30 * np.sin(z * .9 + 1.)) + .10 * np.sin(z * 1.3)
 
     def fat(s, p):
         x, y, z = p[..., 0], p[..., 1], p[..., 2]
-        seam = np.abs(y - 2.2 - .35 * np.sin(x * .5 + 2.) - .22 * z * .6) - (.13 + .10 * np.sin(x * .8 + z * .5))
+        seam = np.maximum(np.abs(y - 2.2 - .35 * np.sin(x * .5 + 2.) - .22 * z * .6 + .28 * x) - (.09 + .05 * np.sin(x * .8 + z * .5)), np.abs(x + 1.6) - 2.3)
         return np.minimum(s.line(p) - y, seam)
 
     def tone(s, p):
-        up = step(-.1, .1, p[..., 1] - 2.2 - .35 * np.sin(p[..., 0] * .5 + 2.) - .22 * p[..., 2] * .6)
+        up = step(-.1, .1, p[..., 1] - 2.2 - .35 * np.sin(p[..., 0] * .5 + 2.) - .22 * p[..., 2] * .6 + .28 * p[..., 0])
         return np.clip(.48 + .22 * up + wob(p, .3, .4), 0, 1)
 
 
