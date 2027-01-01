@@ -20,6 +20,7 @@ STATIONS = {
     "dough": ("dough", "DOUGH", "beside", (0.60, 0.145), "burnt", 420),
     "dolma": ("dolma", "DOLMA", "over", (0.33, 0.40), "pressed", 380),
     "pantry": ("carrot", "PANTRY", "beside", (0.70, 0.185), "burnt", 360),
+    "butcher": ("drumstick", "BUTCHER", "beside", (0.84, 0.185), "burnt", 360),
     "bread": ("bread", "BREAD", "over", (0.34, 0.40), "pressed", 380),
     "pizza": ("pizza", "PIZZA", "over", (0.42, 0.46), "pressed", 360),
     "shawarma": ("shawarma", "SHAWARMA", "over", (0.42, 0.38), "cut", 380),

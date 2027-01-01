@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cofo5woy5xnk2"
-path="res://.godot/imported/turkey_leg_deep.png-0914c895c0fc23e282bdcf4523ad32ee.ctex"
+uid="uid://bu43nwm88mhe2"
+path="res://.godot/imported/turkey_drum_deep.png-42aafb801017fe80434e424a39149527.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://meats/art/turkey_leg_deep.png"
-dest_files=["res://.godot/imported/turkey_leg_deep.png-0914c895c0fc23e282bdcf4523ad32ee.ctex"]
+source_file="res://meats/art/turkey_drum_deep.png"
+dest_files=["res://.godot/imported/turkey_drum_deep.png-42aafb801017fe80434e424a39149527.ctex"]
 
 [params]
 

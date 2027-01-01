@@ -19,7 +19,7 @@ def sawn(s, c, p, n, o, axis):
     ring = s.depth_in(p)                                   # as if it went on past the saw
     m = mix(hexc(s.inner[0]), hexc(s.inner[1]), L3(np.clip(.5 + .2 * o['fine'] + wob(p, 1.4, .6), 0, 1)))
     c = mix(c, m, L3(flat * step(s.marrow - .03, s.marrow + .04, ring)))
-    return c * L3(1 - .30 * flat * step(.08, .0, np.abs(ring - s.marrow)))
+    return c * L3(1 - .10 * flat * step(.08, .0, np.abs(ring - s.marrow)))
 
 
 class Tomahawk(Meat):
@@ -184,7 +184,7 @@ class BeefShank(Meat):
     bundle = .26
     slice_y = (-2.6, 1.8, -1.4, 2.0)
     C = V(.55, .35)
-    SEEDS = np.array([(-2.3, -.9, .0), (-2.0, 3.6, 1.1), (1.0, 3.9, .3), (4.4, .4, .9), (1.9, -2.7, -.5), (-2.6, -4.2, 1.5)])
+    SEAMS = ((.45, .9), (2.55, 2.2), (-1.75, 4.1))             # which ways the fat runs between its three muscles: never two in one line, that would draw a cross
 
     def out(s, p):
         x, z = p[..., 0], p[..., 2]
@@ -207,18 +207,20 @@ class BeefShank(Meat):
         return s.ring(p)
 
     def fat(s, p):
-        x, z = p[..., 0] + .50 * np.sin(p[..., 2] * .85 + .5), p[..., 2] + .50 * np.sin(p[..., 0] * .75 + 1.)
-        d = np.stack([np.hypot(x - a, z - b) + c for a, b, c in s.SEEDS])
-        d.sort(0)
+        x, z = p[..., 0] - s.C[0], p[..., 2] - s.C[1]
+        r, a, seam = np.hypot(x, z), np.arctan2(z, x), FAR
+        for w, k in s.SEAMS:                                   # each begins a little way from the bone and ends before the rim
+            b = w + .16 * np.sin(r * .95 + k)
+            off = np.abs(np.arctan2(np.sin(a - b), np.cos(a - b))) * np.maximum(r, .5)
+            seam = np.minimum(seam, off - .24 * step(1.75, 2.9, r) * step(5.6, 3.4, r) * (1 + .3 * np.sin(r * 2.3 + k)) + .03)
         a = np.arctan2(p[..., 2], p[..., 0])
-        seam = (d[1] - d[0]) * .55 - (.10 + .07 * np.sin(a * 3 + 1.) + .05 * np.sin(x * 1.9 - z * 1.3))
         rind = -(s.out(p) + .17 + .15 * np.sin(a * 2 + 2.) + .06 * np.sin(a * 9))
         return np.minimum(seam, rind)
 
     def tone(s, p):
-        x, z = p[..., 0] + .50 * np.sin(p[..., 2] * .85 + .5), p[..., 2] + .50 * np.sin(p[..., 0] * .75 + 1.)
-        k = np.argmin(np.stack([np.hypot(x - a, z - b) + c for a, b, c in s.SEEDS]), 0)
-        return np.clip(np.array([.42, .68, .50, .36, .60, .72])[k] + wob(p, .35, .35), 0, 1)
+        a = np.arctan2(p[..., 2] - s.C[1], p[..., 0] - s.C[0])
+        k = np.where(a > 2.55, 2, np.where(a > .45, 0, np.where(a > -1.75, 1, 2)))
+        return np.clip(np.array([.42, .64, .52])[k] + wob(p, .35, .35), 0, 1)
 
     def paint(s, c, p, n, o):
         """its flat bones show the marrow as well: the saw went through them"""
@@ -226,7 +228,7 @@ class BeefShank(Meat):
         flat = step(.55, .8, np.abs(n[:, 1]))
         m = mix(hexc(s.inner[0]), hexc(s.inner[1]), L3(np.clip(.5 + .3 * o['fine'] * .6 + wob(p, 1.1, .6), 0, 1)))
         c = mix(c, m, L3(flat * step(s.marrow - .04, s.marrow + .05, d)))
-        return c * L3(1 - .35 * flat * step(.09, .0, np.abs(d - s.marrow)) - .30 * flat * step(.08, .0, np.abs(d)))
+        return c * L3(1 - .15 * flat * step(.09, .0, np.abs(d - s.marrow)) - .25 * flat * step(.08, .0, np.abs(d)))
 
 
 class Liver(Meat):
@@ -249,7 +251,7 @@ class Liver(Meat):
         d = FAR
         for q in (path([(-2.2, 2.2, -5.5, .2), (-1.0, 1.9, -1.5, .3), (.6, 1.6, 3.0, .22), (1.6, 1.4, 5.6, .14)], 8), path([(-1.0, 1.9, -1.5, .22), (1.4, 1.5, -.2, .17), (3.6, 1.1, 1.6, .12)], 6)):
             d = np.minimum(d, tube(p, q, .1))
-        return np.clip(.55 + wob(p, .5, .5), 0, 1) * step(-.05, .12, d)
+        return np.clip(.55 + wob(p, .5, .5), 0, 1) * (.55 + .45 * step(-.05, .12, d))
 
 
 class LambRack(Meat):
@@ -346,10 +348,16 @@ class LambShank(Meat):
 
     def fat(s, p):
         x, y, z = p[..., 0], p[..., 1], p[..., 2]
-        rind = -(s.leg(p) + 1.15 * (N2.fbm(p * V(1.1, 1.1, .26) + 30, .95, 2) - .545) + .35 * step(3.4, 6.4, z))
-        d = np.sort(s.strands(p), 0)
-        seam = (d[1] - d[0]) * .5 - .075 - .03 * np.sin(z * .9)
-        return np.minimum(rind, seam)
+        r, a, rind = np.hypot(x, y - 2.2), np.arctan2(y - 2.2, x), FAR
+        for w, wide, mid, k in ((2.35, .50, -1.7, 0.), (1.20, .22, .2, 1.7), (.30, .34, -2.2, 3.1)):      # long streaks along it, never a patch with holes
+            b = w + .13 * np.sin(z * .55 + k) + .05 * np.sin(z * 1.7 + k * 2)
+            off = np.abs(np.arctan2(np.sin(a - b), np.cos(a - b))) * np.maximum(r, .5)
+            rind = np.minimum(rind, off - wide * np.sqrt(np.clip(1 - ((z - mid) / 4.1) ** 2, 0, 1)) * (1 + .22 * np.sin(z * 1.3 + k)) + .06)
+        rind = np.maximum(rind, -(s.leg(p) + .30 + .06 * np.sin(z * 1.1 + a * 2)))
+        rind = np.where(s.leg(p) > .06, -1., rind)              # the bare bone is white
+        d = s.strands(p)
+        seam = np.maximum(np.abs(d[0] - d[2]) * .5 - .07 - .03 * np.sin(z * .9), np.minimum(d[0], d[2]) - d[1] + .25)       # one seam, beside the bone
+        return np.minimum(rind, np.maximum(seam, .35 - s.shaft(p)))
 
     def tone(s, p):
         k = np.argmin(s.strands(p), 0)
@@ -361,28 +369,28 @@ class LambShank(Meat):
 
 class TurkeyLeg(Meat):
     """A turkey's leg, as long as a forearm: one holds it by the bone and bites"""
-    name = 'turkey_leg'
+    name = 'turkey_drum'
     lo, hi = (-5.4, -.6, -9.6), (5.4, 7.4, 14.2)
     grain = (0, -.08, 1)
-    lean, white, done = ('#6a2f20', '#9c5c42'), ('#c9a46e', '#e6cb98'), ('#63402a', '#bd9464')
+    lean, white, done = ('#43291e', '#704c38'), ('#c4a478', '#dcc69c'), ('#593e28', '#ac8a5e')
     gold, hide = ('#5e2e10', '#cc8a3c'), ('#a8825a', '#d6b88c')
     marbled, period, tris, skinned, pores = .10, 2.4, 780, 1., 1.
-    marrow, bundle, gloss, deep_cell, fibrous = .22, .22, .22, .16, .55
+    marrow, bundle, gloss, deep_cell, fibrous = 9., .22, .22, .16, .55          # no ring in its bone: round, pale and red is not for us
     MEAT = path([(.5, 2.7, -5.6, 2.3), (.3, 3.0, -2.8, 3.05), (0, 2.7, .8, 2.45), (-.1, 2.1, 4.2, 1.5), (.0, 1.75, 7.0, 1.06), (.0, 1.65, 8.3, 1.00)], 11)
-    BONE = path([(.3, 2.7, -5.6, .9), (.15, 2.6, -3.6, .78), (0, 2.3, 1., .64), (0, 1.75, 7., .60), (.0, 1.55, 11.3, .66)], 11)
+    BONE = path([(1.1, 2.2, -5.6, .78), (1.0, 2.1, -3.6, .66), (.55, 1.95, 1., .58), (0, 1.75, 7., .60), (.0, 1.55, 11.3, .66)], 11)
 
     def open(s, p, n):
         """where it sat on the thigh there is no skin: the dark meat shows from its thick end far up along one side, slanting, with a ragged edge"""
         return step(.12, -.12, s.edge(p))
 
     def edge(s, p):
-        return .62 * (p[..., 2] + 2.7 - 1.75 * (.86 * p[..., 0] + .5 * (p[..., 1] - 2.6))) + wob(p, .8, 1.1) + .2 * np.sin(p[..., 1] * 2.1 + p[..., 0])
+        return .62 * (p[..., 2] + 2.7 - 1.75 * (.86 * p[..., 0] + .5 * (p[..., 1] - 2.6)) - 2.2) + wob(p, .8, 1.1) + .2 * np.sin(p[..., 1] * 2.1 + p[..., 0])
 
     def paint(s, c, p, n, o):
         e, op = s.edge(p), s.open(p, n) * (1 - o['bone'])
         c = mix(c, hexc('#dcc69c'), L3(step(.34, .14, np.abs(e - .16)) * .75 * (1 - o['bone'])))       # the thick edge of the skin
         c = mix(c, c * .62, L3(step(-.42, -.05, e) * op * .8))                                         # and the shadow it throws on the meat
-        sin = step(.57, .66, N3.fbm(p * V(1.5, 1.5, .22) + 5, .9, 2)) * op                             # sinews run into the joint
+        sin = step(.58, .66, N3.fbm(p * V(2.2, 2.2, .07) + 5, .9, 2)) * op * step(.75, .45, np.abs(n[:, 2]))      # sinews run into the joint: long lines, never spots, two of them look like eyes
         return mix(c, hexc('#d2bc9a'), L3(sin * .6))
 
     def bare(s, p):
@@ -391,7 +399,7 @@ class TurkeyLeg(Meat):
     def leg(s, p):
         a = np.arctan2(p[..., 1] - 2.5, p[..., 0])
         z = p[..., 2]
-        q = p * V(1, 1.10, 1) - V(0, .25, 0)
+        q = p * V(.94, 1.34, 1) - V(0, .62, 0)                     # broad and flat: cut through, it must be no round disc
         d = tube(q, s.MEAT, .9)
         d = smin(d, ellipsoid(p, (-1.5, 2.1, -4.0), (2.2, 1.7, 3.2)), .8)              # the meat beside the knee, it is no egg
         fold = .09 * np.sin(z * 2.6 + 1.3 * np.sin(a + 1.)) * step(3.5, 6.5, z) + .07 * np.sin(a * 2 + 1. + z * .5) * step(8, 2, z)
@@ -428,7 +436,7 @@ class Quail(Meat):
     name = 'quail'
     lo, hi = (-5.2, -.6, -7.4), (5.2, 6.4, 8.6)
     grain = (0, .1, 1)
-    lean, white, done = ('#713c2c', '#a06e54'), ('#cfae7a', '#e8d0a0'), ('#7a5230', '#cfa874')
+    lean, white, done = ('#84604a', '#b08c6c'), ('#cfae7a', '#e8d0a0'), ('#7a5230', '#cfa874')
     gold, hide = ('#6a3612', '#d2944a'), ('#a98259', '#dabd92')
     marbled, tris, skinned, pores, bundle, gloss = 0., 900, 1., 1., .18, .24
     cell, deep_cell, marrow = .135, .15, 9.
@@ -450,7 +458,7 @@ class Quail(Meat):
 
     def room(s, p):
         """the hollow in it, closed on all sides"""
-        return ellipsoid(p, (0, 2.05, .2), (1.30, 1.05, 2.9))
+        return ellipsoid(p, (0, 2.05, .2), (1.75, 1.20, 3.3))
 
     def bone(s, p):
         q = p * V(1, 1, 1)
@@ -466,7 +474,7 @@ class Quail(Meat):
 
     def paint(s, c, p, n, o):
         in_ = step(.12, .05, s.room(p))
-        c = mix(c, mix(hexc('#5e2c1c'), hexc('#8a5238'), L3(o['tone'])), L3(in_))
+        c = mix(c, mix(hexc('#452a1d'), hexc('#6e4a35'), L3(o['tone'])), L3(in_))
         h, q = s.hen(), s.up(p)
         z = q[:, 2] - h.TIE
         cord = step(.75, .6, np.abs(z)) * (h.leg(q) < .3)
@@ -479,7 +487,7 @@ class ChickenFillet(Meat):
     name = 'chicken_fillet'
     lo, hi = (-5.6, -.6, -7.6), (5.6, 4.2, 9.6)
     grain = (-.16, 0, 1)
-    lean, white, done = ('#a67e5e', '#d8ba98'), ('#d8bc8e', '#efdcb4'), ('#a98358', '#ecdcb6')
+    lean, white, done = ('#b39270', '#dec8a6'), ('#d8bc8e', '#efdcb4'), ('#bfa57c', '#f1e6c8')
     gold = ('#a87a40', '#dcb87c')
     marbled, period, fibrous, bundle, tris, gloss = .30, 1.7, 1.3, .28, 620, .34
 
@@ -514,10 +522,10 @@ class ChickenFillet(Meat):
 
 class ChickenWing(Meat):
     """A whole wing, folded as it grew, with its skin. Across it the knife takes one bone at a time"""
-    name = 'chicken_wing'
+    name = 'hen_wing'
     lo, hi = (-6.6, -.5, -4.6), (7.4, 4.2, 6.6)
     grain = (.4, 0, 1)
-    lean, white, done = ('#a97c5c', '#d2b08a'), ('#cfae7a', '#ead2a2'), ('#a27c50', '#e6d2a8')
+    lean, white, done = ('#ae8a6a', '#d6bd98'), ('#cfae7a', '#ead2a2'), ('#a27c50', '#e6d2a8')
     gold, hide = ('#6e3a14', '#d69a48'), ('#ab855e', '#dcc096')
     marbled, tris, skinned, pores, bundle, gloss = 0., 780, 1., 1., .18, .24
     cell, deep_cell, marrow = .125, .14, .7
@@ -543,8 +551,7 @@ class ChickenWing(Meat):
 
     def bone(s, p):
         a = tube(p, [(-3.8, 1.5, 4.5, .50), (-3.5, 1.5, 3.3, .36), (-2.1, 1.2, -.6, .36), (-1.75, 1.15, -1.4, .48)], .3)
-        b = tube(p, [(-.7, 1.1, -1.35, .40), (3.5, .95, 2.5, .32)], .3)
-        return np.minimum(np.minimum(a, b), cone(p, (4.6, .85, 2.7), (6.1, .65, 1.2), .24, .14))
+        return a                                               # only there: a cut through both arms would show two pale dots side by side
 
     def fat(s, p):
         return -(s.skin(p) + .13 + .05 * np.sin(p[..., 0] * 1.4 + p[..., 2]))
@@ -559,9 +566,9 @@ class Venison(Meat):
     name = 'venison'
     lo, hi = (-4.6, -.6, -10.6), (4.6, 5.4, 10.6)
     grain = (.04, 0, 1)
-    lean, white, done = ('#310b0a', '#641b14'), ('#8d7a70', '#b9a595'), ('#35201a', '#8a6650')
+    lean, white, done = ('#2b0f0d', '#562219'), ('#8d7a70', '#b9a595'), ('#35201a', '#8a6650')
     gold = ('#6e5038', '#a88660')
-    marbled, rosy, bundle, tris, gloss = 0., .70, .22, 600, .22
+    marbled, rosy, bundle, tris, gloss = 0., .70, .22, 600, .14
     deep_cell = .18
 
     def f(s, p):
@@ -586,7 +593,7 @@ class Camel(Meat):
     name = 'camel'
     lo, hi = (-6.8, -.6, -7.0), (6.8, 8.4, 7.0)
     grain = (1, 0, .2)
-    lean, white = ('#4a1710', '#803426'), ('#d0aa78', '#f0dab0')
+    lean, white, done = ('#4a1710', '#803426'), ('#d0aa78', '#f0dab0'), ('#45301f', '#86684a')
     marbled, period, bundle, tris = .15, 2.2, .40, 640
     deep_cell = .18
 
@@ -659,8 +666,8 @@ class Pastirma(Meat):
     name = 'pastirma'
     lo, hi = (-5.0, -.5, -9.6), (5.0, 4.6, 9.6)
     grain = (.08, 0, 1)
-    lean, white, done = ('#300907', '#641912'), ('#5a2712', '#874522'), ('#36150e', '#6f3524')
-    gold, hide = ('#43200e', '#70391a'), ('#522411', '#8d4a24')
+    lean, white, done = ('#300907', '#641912'), ('#45200f', '#6e3a20'), ('#36150e', '#6f3524')
+    gold, hide = ('#43200e', '#70391a'), ('#3c1b0f', '#6a3520')
     marbled, period, skinned, gloss, bundle, tris = .85, 1.3, 1., .05, .22, 600
 
     def f(s, p):
@@ -677,7 +684,7 @@ class Pastirma(Meat):
 
     def paint(s, c, p, n, o):
         g = onto('ground_gravelly-earth-dark', p, n, 62., 8)
-        return c * L3(1 + .16 * np.clip(g, -2, 2)) + L3(step(1.4, 2.2, g) * .16) * V(1., .74, .42)
+        return c * L3(1 + .13 * np.clip(g, -2, 2)) + L3(step(1.4, 2.2, g) * .05) * V(1., .74, .42)
 
 
 ALL = [Tomahawk, ShortRibs, Brisket, BeefShank, Liver, LambRack, LambShank, TurkeyLeg, Quail, ChickenFillet, ChickenWing, Venison, Camel, Sausage, Pastirma]

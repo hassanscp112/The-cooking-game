@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dja24fljuxlcy"
-path="res://.godot/imported/turkey_leg.png-089cacc05dbb4f8aeef17e7da7d30c00.ctex"
+uid="uid://dbtwbgig5lt5n"
+path="res://.godot/imported/hen_wing.png-cf69a8f8d3d3eb1638ff2952bc902295.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://meats/art/turkey_leg.png"
-dest_files=["res://.godot/imported/turkey_leg.png-089cacc05dbb4f8aeef17e7da7d30c00.ctex"]
+source_file="res://meats/art/hen_wing.png"
+dest_files=["res://.godot/imported/hen_wing.png-cf69a8f8d3d3eb1638ff2952bc902295.ctex"]
 
 [params]
 

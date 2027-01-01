@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://jfvx2j0x2o50"
-path="res://.godot/imported/chicken_wing.png-b9468ec2ed52c07bdab901d453a0603c.ctex"
+uid="uid://ccpw8k2jmjbwa"
+path="res://.godot/imported/hen_wing_deep.png-314389e7d6737a057156aee0e22eb37e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://meats/art/chicken_wing.png"
-dest_files=["res://.godot/imported/chicken_wing.png-b9468ec2ed52c07bdab901d453a0603c.ctex"]
+source_file="res://meats/art/hen_wing_deep.png"
+dest_files=["res://.godot/imported/hen_wing_deep.png-314389e7d6737a057156aee0e22eb37e.ctex"]
 
 [params]
 
@@ -34,7 +34,7 @@ process/channel_remap/red=0
 process/channel_remap/green=1
 process/channel_remap/blue=2
 process/channel_remap/alpha=3
-process/fix_alpha_border=true
+process/fix_alpha_border=false
 process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false

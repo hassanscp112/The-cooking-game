@@ -94,7 +94,7 @@ class Meat:
     period = 1.5                             # and how far apart they lie, centimetres
     bundle = .30                             # how thick its bundles of fibres are
     marrow = .32                             # so far under a bone's skin it is marrow
-    inner = ('#6a2f20', '#9a6a4a')           # and its colour
+    inner = ('#8f6a4a', '#b8946c')           # and its colour: hardly darker, or a sawn bone looks like an eye
     fibrous = 1.                             # how clearly one sees them
     slice_y = None                           # the round slice for its plain picture: None across its length, else so high above the board
     minced = 0.

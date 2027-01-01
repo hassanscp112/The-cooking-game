@@ -20,6 +20,7 @@ const SPECIES := {
 	calf = {meat = "veal", tastes = {all = "beef"}, holds = FOUR_LEGS, look = RED},
 	hen = {meat = "chicken", tastes = {all = "chicken"}, holds = {}, look = BIRD},
 	duck = {meat = "duck", tastes = {all = "chicken"}, holds = {}, look = BIRD},
+	turkey = {meat = "turkey", tastes = {all = "turkey"}, holds = {}, look = BIRD},
 	# the giant from the pond, when its kettle is off (fishing/giant.gd): it never lies on the cart. Held under its body with both arms, laid down on its side
 	mangar = {meat = "mangar", tastes = {all = "carp"}, holds = {middle = ["front"], loin = ["tail"]}, look = FISH, fish = true},
 }
