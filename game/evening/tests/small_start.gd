@@ -75,6 +75,7 @@ func _first_morning() -> void:
 	check("carrots, onions and salt", foods.size() == 4 and foods.all(func(s: String) -> bool: return s in ["carrot", "onion", "salt", "spoon"]), foods)
 	var pot: Item = k.of("cauldron")[0]
 	check("only hot water in the pot", l.brews[pot.id].parts.keys() == ["water"] and l.brews[pot.id].heat > 80.0, [l.brews[pot.id].parts, l.brews[pot.id].heat])
+	check("no whole chickpeas either", k.of("chickpea_sack").is_empty() and not "chickpeas" in foods)
 	check("and nothing of it falls or floats", ENDLESS.all(func(i: int) -> bool: return i == 5 or k.thing(i).global_position.y > 0.9), had)
 
 
@@ -205,6 +206,8 @@ func _steps() -> void:
 
 ## with everything it is the kitchen it always was
 func _all_there() -> void:
+	await _sets_up("food_chickpeas")
+	check("chickpeas come from the shop like any other food", k.of("chickpea_sack").size() == 1 and "chickpeas" in e.can().foods, e.can().foods)
 	for id: String in Kits.ids():
 		if id != "jug" and id not in y.owned:
 			await _sets_up(id)
