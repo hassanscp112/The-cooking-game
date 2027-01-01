@@ -16,14 +16,16 @@ const FAR := 45.0                                            # metres: from ther
 ## round: what nobody walks through: [so far behind the axle (before it, below 0), how far round that the middle of a cook stays]
 const SMALL := {cart = "Small", disc = "Disc_small", axle = 0.330, wheel = 0.475, ahead = 2.15, legs = -0.026, first = -1.2275, long = 5,
 	rows = [[-0.205, 0.632, -1.0], [0.195, 0.767, -1.0]], tilt = 0.20, grip = Vector3(0.331, 0.803, -2.20),
-	round = [[0.78, 0.64], [0.38, 0.66], [0.0, 0.76], [-0.38, 0.66], [-0.76, 0.66], [-1.14, 0.66], [-1.60, 0.52], [-2.05, 0.50]]}
+	rests = 0.0, round = [[0.78, 0.64], [0.38, 0.66], [0.0, 0.76], [-0.38, 0.66], [-0.76, 0.66], [-1.14, 0.66], [-1.60, 0.52], [-2.05, 0.50]]}
 const BIG := {cart = "Big", disc = "Disc_big", axle = 0.560, wheel = 0.835, ahead = 2.45, legs = 0.0, first = -0.975, long = 7,
 	rows = [[0.545, 0.800, 1.0], [0.178, 0.980, 1.0], [-0.545, 0.800, -1.0], [-0.178, 0.980, -1.0]], tilt = 0.28, grip = Vector3(0.404, 0.988, -2.98),
-	round = [[0.92, 0.98], [0.45, 1.00], [0.0, 1.14], [-0.45, 1.00], [-0.92, 0.98]]}
+	round = [[0.92, 0.98], [0.45, 1.00], [0.0, 1.14], [-0.45, 1.00], [-0.92, 0.98], [-1.55, 0.62], [-2.05, 0.60], [-2.55, 0.60], [-3.00, 0.60]],
+	rests = -0.31}                                           # the last four: the horse, or the shafts alone. rests: without it the cart lies on them
 
 var kind := {}
 var kitchen: Kitchen
 var down := 1.0                                              # 1 stands on its legs, 0 is held
+var rest := 0.0                                              # 1: its shafts lie on the ground
 var yaw := 0.0
 var boxes: Array[Node3D] = []
 var _crates := MultiMeshInstance3D.new()
@@ -112,7 +114,7 @@ func goes(axle: Vector2, to: float) -> void:
 	var l: float = at.call(0.0, -kind.wheel)
 	var r: float = at.call(0.0, kind.wheel)
 	var mid := (l + r) * 0.5
-	var tip := atan2(at.call(kind.ahead * 0.6, 0.0) - mid, kind.ahead * 0.6) * 0.5 + atan2(at.call(kind.ahead, 0.0) - mid, kind.ahead) * 0.5 - float(kind.legs) * (1.0 - down)
+	var tip := atan2(at.call(kind.ahead * 0.6, 0.0) - mid, kind.ahead * 0.6) * 0.5 + atan2(at.call(kind.ahead, 0.0) - mid, kind.ahead) * 0.5 - float(kind.legs) * (1.0 - down) + float(kind.rests) * rest
 	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, atan2(r - l, kind.wheel * 2.0)) * Basis(Vector3.RIGHT, tip)
 	var p := Vector3(axle.x, mid, axle.y)
 	if _was != Vector3.INF and is_inside_tree():

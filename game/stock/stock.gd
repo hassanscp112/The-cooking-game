@@ -29,16 +29,20 @@ static func at(k: Kitchen) -> Stock:
 
 
 static func runs_out(it: Item) -> bool:
-	return counts and (it.card.has("dry") or it.card.has("refills") and own(it).keys() != ["water"])
+	return counts and (it.card.has("dry") or it.card.has("refills")) and own(it).keys().all(Worth.comes_again)
 
 
 ## what belongs into it, and how much of it when it is full
 static func own(it: Item) -> Dictionary:
-	if it.card.has("grains"):
-		return it.card.grains
-	if it.card.has("filled"):
-		return it.card.filled[0]
-	return {it.card.dry: it.card.get("much", float(it.card.pinch) * LASTS)} if it.card.has("dry") else {}
+	return own_of(it.card)
+
+
+static func own_of(card: Dictionary) -> Dictionary:
+	if card.has("grains"):
+		return card.grains
+	if card.has("filled"):
+		return card.filled[0]
+	return {card.dry: card.get("much", float(card.pinch) * LASTS)} if card.has("dry") else {}
 
 
 static func full(it: Item) -> float:
@@ -148,31 +152,48 @@ func place(id: String) -> Node3D:
 	return it if it and runs_out(it) else null
 
 
+## Everything it is kept in, when that is no crate: the sack in the pantry, the bin at the baking table and the dish on it all have flour
+func vessels(id: String) -> Array[Item]:
+	var first := place(id) as Item
+	var out: Array[Item] = []
+	if first:
+		out.append(first)
+		for it in kitchen.items:
+			if it != first and it.inside == null and not it.kind.begins_with("bag_") and not it.kind.begins_with("ware_") and runs_out(it) and own(it).keys() == own(first).keys():
+				out.append(it)
+	return out
+
+
 func has(id: String) -> float:
 	var at_ := place(id)
 	if at_ is Pantry.Crate:
 		return at_.left if at_.counted else 1000.0
-	return left(at_) if at_ else 0.0
+	return vessels(id).reduce(func(a: float, it: Item) -> float: return a + left(it), 0.0)
 
 
 func most(id: String) -> float:
 	var at_ := place(id)
 	if at_ is Pantry.Crate:
 		return at_.left + at_.room()
-	return full(at_) if at_ else 0.0
+	return vessels(id).reduce(func(a: float, it: Item) -> float: return a + full(it), 0.0)
 
 
 func room(id: String) -> float:
 	return maxf(most(id) - has(id), 0.0)
 
 
-## So many more of it. Only the host is asked
+## So many more of it. Only the host is asked. First into what has the least, for its size; what is too much stays in the last one
 func gets(id: String, n: float) -> void:
 	var at_ := place(id)
 	if at_ is Pantry.Crate:
 		pantry().gets(id, int(n))
-	elif at_:
-		adds(at_, n)
+		return
+	var all := vessels(id)
+	all.sort_custom(func(a: Item, b: Item) -> bool: return left(a) / full(a) < left(b) / full(b))
+	for i in all.size():
+		var much := n if i == all.size() - 1 else minf(n, maxf(full(all[i]) - left(all[i]), 0.0))
+		adds(all[i], much)
+		n -= much
 
 
 ## is there enough of it that somebody may wish for a dish with it?

@@ -168,6 +168,8 @@ func _gives_way(dt: float) -> void:
 	_bends = 0.2
 	var long := left_to_go()
 	var edge: float = steps_off.call(self) if steps_off.is_valid() else 0.0
+	for o: Object in carts:
+		edge = o.steps_off_for(self) if edge == 0.0 else edge
 	if edge != 0.0 and (_bend(STEP, edge, long) or _bend(STEP * 0.7, edge, long)):      # off the road, there it stands until the cart is past
 		_bends = 0.6
 		return
@@ -228,11 +230,13 @@ static var lets_by := Callable()             # (this one) -> bool
 ## And whoever walks on the road before it steps to the edge: so many metres to its right (or left, below 0), STEP metres further on
 static var steps_off := Callable()           # (this one) -> float
 const STEP := 1.6
+## The same for carts that are no cook's: whoever drives one has lets_by_for(this one) and steps_off_for(this one), see trader/farmer.gd
+static var carts: Array[Object] = []
 var _stood := 0.0
 
 
 func _at_most(fast: float) -> float:
-	if not lets_by.is_valid() or not lets_by.call(self):
+	if not (lets_by.is_valid() and lets_by.call(self)) and not carts.any(func(o: Object) -> bool: return o.lets_by_for(self)):
 		_stood = maxf(0.0, _stood - get_process_delta_time())
 		return fast
 	_stood += get_process_delta_time()
