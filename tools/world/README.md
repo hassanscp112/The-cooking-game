@@ -13,7 +13,7 @@ So every step is a law of nature and not a drawing, and **every step is proven o
 - `score.py`: how near we are to the Earth. `look.py`: pictures of layers. `run.py`: the whole system, one world. `places.json`: 60 places and 23 rivers to check.
 - `earth.py`: how the real data was made.
 
-Data: `/mnt/project-files/world-system/worlds/` (`WORLDS`). `earth/real/`: height, land, biome, realm, temp, rain, rain_rough, air, wind, pressure, sst, ice. `mirror/`: the Earth with east and west exchanged, height and land only. What you make lands in `~/.cache/worlds` (`WORLDS_MINE`), never in the shared folder: the director puts finished layers there.
+Data: `/mnt/project-files/world-system/worlds/` (`WORLDS`). `earth/real/`: height, land, biome, realm, temp, rain, rain_rough, air, wind, wind_up, pressure, storms, sst, ice, evap, snow, crust, crust_age (sea floor only), thick. `early2/`, `early3/`, `early5/`: first worlds of our own, continents only so far, throwaway, good for testing. `mirror/`: the Earth with east and west exchanged, height and land only. What you make lands in `~/.cache/worlds` (`WORLDS_MINE`), never in the shared folder: the director puts finished layers there.
 
 ## Working on one step
 `w = World('earth', use='real')` gives you the measured Earth for everything before your step, so nobody waits for anybody. Where nothing was measured (rock, soil), use the newest version of that step or a plain guess, and say so.
@@ -36,3 +36,7 @@ Data: `/mnt/project-files/world-system/worlds/` (`WORLDS`). `earth/real/`: heigh
 
 ## Branches
 Start from `claude/project-thread-f31gnt`, work on your own branch, change only your own step's files. Need a change in `world.py` or a new layer? Ask the director, with the reason. When it is good, push and tell the director's thread: branch, commit, numbers, picture.
+
+## Looking at a whole world
+- `python3 paint.py NAME OUT.png [real|ours]`: the world as one sees it from space, 4096 x 2048, 40 s.
+- `python3 first.py NAME [real|ours]`: where the green forest of the endless mode belongs, and what lies around it in kilometres and hours of riding in the game. On the real Earth it picks the foot of the Carpathians, Burgundy and Ohio.
