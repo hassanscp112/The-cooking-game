@@ -12,7 +12,7 @@ Only in the journey. An empty hand on the horse's back and you sit on it. W trot
 
 ## Where things are
 - `ride.gd`, the piece "Ride": every number of the ride stands at its top. Who rides moves the horse for everybody (`_heard` at the others). `is_free()`, `away()`, `seat_at()`, `basket(i)`, `hook_near(p)`, `rein_place(side)`, `stirrup(side)`.
-- `input/jobs/a_ride_mount.gd` getting on, `a_ride_reins.gd` the hands while riding. Keys come from `Flat` as for walking.
+- `input/jobs/a_ride_mount.gd` getting on, `a_ride_reins.gd` the hands while riding. Keys come from `Flat` as for walking, and a controller's left stick too: pressed in it gallops, A gets one down.
 - It looks for its way with `travel/coachman.gd` like the cart, and goes round a tree when one only holds W. It never walks through anyone: `villagers/neighbour.gd` asks `lets_by_for` and `steps_off_for`, people step off the road and carts keep to their side.
 - The two baskets are `Gather.SADDLE`, their hooks come after `Gather.FIXED` and move with the horse. They swing on their hooks, things in them stay in.
 - `tools/horse/saddle.py` makes the saddle.
@@ -23,7 +23,8 @@ Run from `game/`. One word per run, several at once are fine except for `two.sh`
     godot --headless --fixed-fps 60 --path . res://ride/tests/run.tscn -- up all_keys journey          # also: to_road, village, home, map_, baskets, gift, folk, behind
     godot --headless --fixed-fps 60 --path . res://ride/tests/errand.tscn -- _errand                   # the whole way: saddle up, shop, pay, ride home, unload
     godot --headless --fixed-fps 60 --path . res://ride/tests/saddled.tscn -- trip journey             # the cart goes on a journey and the saddle comes along: trip whole pairs back2
+    godot --headless --fixed-fps 60 --path . res://ride/tests/pad.tscn -- rides_ journey                # with a controller alone
     ride/tests/two.sh [out|gone|food]                                                                  # three players. Nothing else may run on the machine
     OUT=dir xvfb-run godot --rendering-method gl_compatibility --resolution 1280x720 --fixed-fps 60 --path . res://ride/tests/film.tscn -- _leaves      # a film, picture by picture: _leaves _passes _arrives _shops _hangs _returns _unload_it
 
-Not tried: a real graphics card, a controller, VR, real internet. Nobody has listened to the hooves at a gallop.
+Not tried: a real graphics card, a real controller, VR, real internet. Nobody has listened to the hooves at a gallop.

@@ -153,6 +153,13 @@ func hover(_dt: float) -> Variant:
 	return null
 
 
+## True: a short click has begun it, and it goes on by itself (in hover()) for as long as one looks there. A finger doesn't stay where it tapped, so touch.gd
+## keeps the look on that place until this is over. A job that says so in a variable called _busy needs nothing here
+func goes_on() -> bool:
+	var b: Variant = get("_busy")
+	return b is bool and b
+
+
 ## Is hover() only a way to carry it, with no work anywhere near? Then it keeps out of posts and crates like everything else one carries
 func only_carries() -> bool:
 	return false
@@ -173,7 +180,7 @@ func glass() -> String:
 
 const BY_HAND := ["stir big", "knead", "mix", "roll", "pull off", "shake up", "stretch", "turn", "coins", "pet", "cut", "tend", "wind", "saw", "hold on", "press", "unhood"]
 const CLICKS := ["take", "put", "give", "lift", "feed", "lay", "lay over", "embers", "boil", "stand", "bait", "pack", "fill", "sit", "eat", "cheers", "drink", "taste", "dip", "dip out",
-		"empty", "pay", "hot", "stack", "more", "press in", "pile"]      # one press is all there is to them
+		"empty", "pay", "hot", "stack", "more", "press in", "pile", "claim", "fire"]      # one press is all there is to them
 const UPWARDS := ["toss", "turn over", "fold", "stove door", "raise"]
 const POURS_DOWN := ["pour", "tip", "draw"]
 
