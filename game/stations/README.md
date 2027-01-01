@@ -5,7 +5,7 @@ The four tables round the cart used to be the same plain table. Each spot has a 
 | Spot | Body | Lantern |
 |---|---|---|
 | `back_left` | a big old tree stump: mortar and cold food | on a branch that is still alive, at the cook's far left |
-| `end_left` | a floury wooden trough on grown legs: dough | on a bent rod at the open flour |
+| `end_left` | the bakers' bench: 2.10 x 0.62 m, open flour at its end and a step behind it, `tools/stations/bakers_bench.py`, painted into `pizza/art/bench.*` | on a bent rod at the open flour |
 | `back_right` | a low clay hearth: rice and dolma | on the hump of its low wall, towards the cart |
 | `end_right` | a small wagon with steps for shelves and a straw roof: the pantry | under the front of its roof |
 | `cutting` | a trunk split in two, flat side up: knives and boards. 1.00 m high | on a bent branch at the end of its far edge |
@@ -18,7 +18,7 @@ The four tables round the cart used to be the same plain table. Each spot has a 
 All in the table's own x and z, metres, y from the ground. The working side is -z everywhere.
 - The working surface is 1.44 x 0.72 m, 0.88 m high, flat, the hearth's is 2.10 x 0.90 m (`table.half`). Only the stump's four corners are round, radius 0.20: `table.corner`, and `gap()`, `nearest()` know it. The stump's side at -x is straight, the butcher's block touches it.
 - Stump: worn ring for the mortar at (0.02, -0.13), old turmeric at +x of it, beetroot at -x. A comb of splinters, at most 0.24 high, stands behind the edge at +z.
-- Trough: open flour at the +x end, middle (0.875, 0), inside 0.30 x 0.59 at the rim and 0.28 x 0.42 at the floor, floor 0.60, rim 0.835 high.
+- Bakers' bench: open flour at the +x end, middle (1.215, 0), inside 0.30 x 0.59 at the rim and 0.28 x 0.42 at the floor, floor 0.60, rim 0.835 high.
 - Hearth: the clay goes round the rice stove at (-1.49, -0.03) with 4 cm of air and is open to -z, where the fire door is. The round step for the tray: middle (1.35, -0.12), radius 0.245, top 0.72. The low wall at +z is up to 1.01 high.
 - Wagon: steps 0.236 deep and 0.125 up, and a fourth one from z 0.348 to 0.638, 0.375 over the working surface, for four big crates. The tail at -x carries two sacks: middle (-0.93, 0), half 0.17 x 0.34, 0.50 high.
 - What feet can't walk through beside the table itself: `table.feet`.

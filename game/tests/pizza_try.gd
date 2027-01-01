@@ -95,6 +95,12 @@ func _do(c: String) -> void:
 			var ba := bt.out(Vector2(float(w[1]), float(w[3])))
 			var bb := bt.out(Vector2(float(w[4]), float(w[6])))
 			await super("cam %f %f %f %f %f %f %s" % [ba.x, Table.HIGH + float(w[2]), ba.y, bb.x, Table.HIGH + float(w[5]), bb.y, w[7]])
+		"cue":                                              # cue NAME: which picture of the film this is
+			print("MARK cue %s %d" % [w[1], Engine.get_process_frames()])
+		"eyes":                                             # after bcam: the cook's own again
+			main.set_process(true)
+			k.my_cook().camera.make_current()
+			main.view.use_camera(k.my_cook().camera)
 		"flat":
 			var o := d()
 			var by := float(w[1]) / o.radius
