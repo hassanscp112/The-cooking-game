@@ -179,11 +179,18 @@ func pack() -> Dictionary:
 func unpack(w: Dictionary) -> void:
 	for id: Variant in w.get("bars", {}):
 		var o := kitchen.thing(id) as Food if id is int else null
-		var all: Variant = w.bars[id]
-		if o and all is Array and all.size() <= 2 and all.all(func(m: Variant) -> bool: return m is Array and m.size() == 2 and m[0] is Vector4 and m[1] is Vector4 and m[0].is_finite() and m[1].is_finite()):
-			o.barred = all.duplicate(true)
-			o._show_bars()
+		_take_lines(o, w.bars[id])
 	glaze.unpack(w.get("glaze", {}))
+
+
+## and whoever burns them on goes on with these
+func _take_lines(o: Food, all: Variant) -> void:
+	if o and all is Array and all.size() <= 2 and all.all(func(m: Variant) -> bool: return m is Array and m.size() == 2 and m[0] is Vector4 and m[1] is Vector4 and m[0].is_finite() and m[1].is_finite()):
+		o.barred = all.duplicate(true)
+		o._show_bars()
+		var g := iron()
+		if g and g.marks.has(o.id):
+			g.marks[o.id] = o.bars()
 
 
 func _tell_crusts(g: Grate, dt: float) -> void:
@@ -195,29 +202,32 @@ func _tell_crusts(g: Grate, dt: float) -> void:
 		return
 	_told = (_told + 1) % g.t.bits.size()
 	var id: int = g.t.bits[_told].id
-	var l := kitchen.thing(id) as Limb
+	var o := kitchen.thing(id) as Food
+	var l := o as Limb
 	var s: Skillet.Sear = frying().sears.get(id)
 	if l and l.crust.touched:
-		_say_crust.rpc(id, l.crust.pack(), l.seared)
+		_say_crust.rpc(id, l.crust.pack(), l.seared, l.barred)
 	elif l == null and s:
-		_say_sides.rpc(id, s.brown, s.wet)
+		_say_sides.rpc(id, s.brown, s.wet, o.barred if o else [])
 
 
 @rpc("authority", "unreliable_ordered", "call_remote", 5)
-func _say_crust(id: int, b: PackedByteArray, faces: PackedFloat32Array) -> void:
+func _say_crust(id: int, b: PackedByteArray, faces: PackedFloat32Array, lines: Array) -> void:
 	var l := kitchen.thing(id) as Limb
 	if l and Array(faces).all(func(x: float) -> bool: return is_finite(x)):
 		l.crust.unpack(b)
 		l.take_seared(faces)
+		_take_lines(l, lines)
 
 
 ## everybody works it out alike, but who came in the middle of it, or whose machine stood still for a moment, is behind for ever
 @rpc("authority", "unreliable_ordered", "call_remote", 5)
-func _say_sides(id: int, brown: PackedFloat32Array, wet: PackedFloat32Array) -> void:
+func _say_sides(id: int, brown: PackedFloat32Array, wet: PackedFloat32Array, lines: Array) -> void:
 	var s: Skillet.Sear = frying().sears.get(id)
 	if s and brown.size() == 6 and wet.size() == 6 and Array(brown + wet).all(func(x: float) -> bool: return is_finite(x)):
 		s.brown = brown
 		s.wet = wet
+		_take_lines(kitchen.thing(id) as Food, lines)
 
 
 # ---------------------------------------------------------------- every frame
