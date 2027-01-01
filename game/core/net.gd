@@ -19,7 +19,7 @@ const PORT := 47800
 const SHOUT := 47790
 const TRIES := 4
 const MOST := 4
-const VERSION := "hands-23"
+const VERSION := "hands-24"
 const OTHERS := "Both need the same version of the game."
 const DIGITS := 6                    # a number this long is a code for the internet, shorter ones are Wi-Fi numbers
 const PATIENCE := 15.0               # seconds until a friend far away counts as not answering
@@ -39,6 +39,9 @@ var pals: Pals
 var _near := {}                  # the ones on this Wi-Fi
 var _ear: PacketPeerUDP
 var _mouth: PacketPeerUDP
+const ASK_AGAIN := 60000                                 # milliseconds until this machine's own address in the house is asked for again
+var _mine: Array[String] = []
+var _asked := 0
 var _tick := 0.0
 var _sweep := 0
 var _again := 0                  # attempts to come back after a cut
@@ -112,12 +115,17 @@ func number() -> String:
 	return a[0].get_slice(".", 3) if a else ""
 
 
+## Windows takes a good while to answer, so it isn't asked in every picture
 func _own() -> Array[String]:
+	if _asked and Time.get_ticks_msec() - _asked < ASK_AGAIN:
+		return _mine
+	_asked = maxi(Time.get_ticks_msec(), 1)
 	var out: Array[String] = []
 	for a in IP.get_local_addresses():
 		if a.begins_with("192.168.") or a.begins_with("10.") or (a.begins_with("172.") and int(a.get_slice(".", 1)) in range(16, 32)):
 			out.append(a)
 	out.sort_custom(func(x: String, _y: String) -> bool: return x.begins_with("192.168."))
+	_mine = out
 	return out
 
 
@@ -252,6 +260,7 @@ func search(on: bool) -> void:
 	searching = on
 	pals.search(on)
 	if on and _mouth == null:
+		_asked = 0                                       # the Wi-Fi may be another one by now
 		_mouth = PacketPeerUDP.new()
 		_mouth.bind(0)
 		_mouth.set_broadcast_enabled(true)

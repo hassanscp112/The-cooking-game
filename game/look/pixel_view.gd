@@ -3,11 +3,16 @@ extends TextureRect
 ## Draws the kitchen small and scales it up with sharp square pixels.
 ## Words and buttons are drawn over it at full size, so they stay easy to read.
 
-## The two pictures to choose from in the menu. `cost` is measured by the speed check on this very device.
-const LOOKS := [{lines = 360, grain = 1.0, title = "360 lines, grainy"}, {lines = 520, grain = 0.0, title = "520 lines, clean"}]
+## The pictures to choose from in the menu. `fine`: each dot is the middle of so many by so many finer ones, so a thin thing stays a thin line instead of blinking
+## dots when one walks. Phones don't do that. `smooth`: no dots, no steps of colour, and slanting edges are even. `cost` is measured by the speed check on this very device.
+const LOOKS := [{lines = 360, fine = 2, grain = 1.0, smooth = false, title = "360 lines, grainy"}, {lines = 520, fine = 1, grain = 0.0, smooth = false, title = "520 lines, clean"},
+		{lines = 720, fine = 1, grain = 0.0, smooth = true, title = "720 lines, smooth"}]
 const KEPT := "user://picture.cfg"
 var look := 0
-var cost := ["", ""]
+var cost := ["", "", ""]
+var fine := 1                                                # finer dots to each dot right now, along each side
+static var parts := 1                                        # and all together: village/rim.gdshaderinc
+var _strong := not (OS.has_feature("mobile") or OS.has_environment("PHONE"))
 var view := SubViewport.new()
 var ink := MeshInstance3D.new()
 
@@ -45,6 +50,9 @@ func _ready() -> void:
 	if f.load(KEPT) == OK:
 		look = clampi(f.get_value("picture", "look", 0), 0, LOOKS.size() - 1)
 		cost = f.get_value("picture", "cost", cost)
+		cost.resize(LOOKS.size())
+		for i in cost.size():
+			cost[i] = cost[i] if cost[i] is String else ""           # a file from before there were three
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 	Settings.hear(func(_what: String) -> void: material.set_shader_parameter("exposure", Settings.light()))
@@ -56,10 +64,15 @@ func _fit() -> void:
 		return
 	var h: int = LOOKS[look].lines
 	var w := int(round(h * clampf(s.x / s.y, 1.0, 2.6)))
-	view.size = Vector2i(w, h)
+	fine = LOOKS[look].fine if _strong else 1
+	parts = fine * fine
+	view.size = Vector2i(w, h) * fine
+	view.msaa_3d = Viewport.MSAA_4X if LOOKS[look].smooth and _strong else Viewport.MSAA_DISABLED
+	(ink.material_override as ShaderMaterial).set_shader_parameter("broad", float(fine))
 	var m := material as ShaderMaterial
 	m.set_shader_parameter("small_size", Vector2(w, h))
 	m.set_shader_parameter("grain", LOOKS[look].grain)
+	m.set_shader_parameter("plain", float(LOOKS[look].smooth))
 
 
 func choose(i: int, keep := true) -> void:

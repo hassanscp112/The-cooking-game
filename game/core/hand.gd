@@ -773,7 +773,7 @@ func _elbow_room(dt: float) -> void:
 	now = now.slerp(goal, 1.0 - exp(-dt * (90.0 if _unseen > 0.0 else 14.0 if idle else 9.0))) if now.dot(goal) > -0.99 else goal
 	now = _over(w, now.normalized())
 	_would = (face.inverse() * now).normalized()
-	_go = (face.inverse() * _round(w, now, s, dt)).normalized()
+	_go = (face.inverse() * _over_rim(w, _round(w, now, s, dt), dt)).normalized()
 
 
 ## nothing of glove, cuff and elbow was in the picture until now
@@ -952,6 +952,7 @@ func _on_sticks(w: Vector3, e: Vector3, s: Vector3) -> float:
 
 
 var _dodge := Vector3.ZERO
+var well: Item                   # it is down in this pot: the arm comes over the rim, not through the wall
 var wedged := 0.0                # seconds: just now there was no way at all for the arm, so the hand has to come back
 
 
@@ -1005,6 +1006,47 @@ func _over(w: Vector3, d: Vector3) -> Vector3:
 					flat = flat.normalized() if flat.length() > 0.02 else cook.facing().z
 					d = flat * sqrt(1.0 - up * up) + Vector3.UP * up
 	return d
+
+
+## The same for a pot the hand reaches into: as steep as it must be to come over its rim
+func _over_rim(w: Vector3, d: Vector3, dt: float) -> Vector3:
+	if not is_instance_valid(well) or steers:
+		_raised = move_toward(_raised, 0.0, dt * 5.0)
+		return _lifted(d, _raised) if _raised > 0.0 else d
+	var wall: Dictionary = well.card.solid[0]
+	var back := well.global_transform.affine_inverse()
+	var flat := Vector3(d.x, 0, d.z)
+	flat = flat.normalized() if flat.length() > 0.02 else cook.facing().z
+	var was := asin(clampf(d.y, -1.0, 1.0))
+	var free := func(up: float) -> bool:
+		var way := flat * cos(up) + Vector3.UP * sin(up)
+		for i in 9:
+			if ShapeMath.one(wall, back * (w + way * FORE * i / 8.0)) < lerpf(sleeve[0], sleeve[1], i / 8.0):
+				return false
+		return true
+	var up := was
+	while up < 1.0 and not free.call(up):
+		up += 0.12
+	if up > was:
+		var low := up - 0.12
+		for i in 4:
+			var mid := (low + up) * 0.5
+			if free.call(mid):
+				up = mid
+			else:
+				low = mid
+	_raised = move_toward(_raised, up - was, dt * 7.0)
+	return _lifted(d, _raised)
+
+
+var _raised := 0.0               # so much steeper than it would be by itself, radians: it comes and goes, it doesn't jump
+
+
+func _lifted(d: Vector3, by: float) -> Vector3:
+	var flat := Vector3(d.x, 0, d.z)
+	flat = flat.normalized() if flat.length() > 0.02 else cook.facing().z
+	var up := minf(asin(clampf(d.y, -1.0, 1.0)) + by, 1.5)
+	return flat * cos(up) + Vector3.UP * sin(up)
 
 
 func _see_things(w: Vector3) -> void:
