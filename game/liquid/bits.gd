@@ -1,9 +1,12 @@
 class_name Bits
 extends Node3D
 ## The pieces in the soup: carrot, potato, meat and green. How many are in which vessel stands in its Brew ("#carrot" and so on)
-## and is the same for all players. Where each one swims is only looks, and everybody works that out alone: they ride on the
-## Flow, push each other aside, come up with the ladle, tumble down with the stream and go under in the bowl.
-## What the cooks cut themselves swims along in the same way: a Bit that moves a real thing instead of a picture (`things`).
+## and is the same for all players. Where each one is, is only looks, and everybody works that out alone.
+## What the cooks cut themselves is in there in the same way: a Bit that moves a real thing instead of a picture (`things`).
+##
+## Everything in a soup has weight. Meat and potatoes go down and lie on the bottom and on each other, an onion bobs low in the
+## soup, and nothing stirs by itself: pieces only go where the soup takes them, the heavier the later, and in a soup that
+## stands still they lie still. They never turn on their own axis, only a strong swirl takes them round a little.
 
 const KINDS := ["#carrot", "#potato", "#meat", "#green"]
 const SIZE := [0.0172, 0.0156, 0.0176, 0.0160]
@@ -11,6 +14,12 @@ const RIDE := [0.10, -0.12, -0.10, 0.10]                  # how far its middle i
 const MANY := 90                 # of one kind, everywhere together
 const NONE := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
 const COVER := 0.48              # this much of the top may be pieces; the rest of them are further down
+
+## What floats, and how much of its thickness looks out of the soup. Everything else sinks
+const FLOATS := {onion = 0.12, carrot = 0.06, mushroom = 0.28, chanterelle = 0.28, penny_bun = 0.26, oyster_mushroom = 0.26, pumpkin = 0.10, tomato = 0.08,
+	aubergine = 0.26, aubergine_flesh = 0.06, zucchini = 0.12, cucumber = 0.12, pepper = 0.22, chili = 0.16, lemon = 0.10, spinach = 0.62, parsley = 0.72,
+	mint = 0.72, dill = 0.72, basil = 0.72, thyme = 0.72, wild_garlic = 0.66, sorrel = 0.66, scallion = 0.20, vine_leaf = 0.55, tail_fat = 0.10,
+	bread = 0.32, falafel = 0.10, walnut = 0.18, cheese = 0.08, melting_cheese = 0.08, truffle = 0.06, pickles = 0.08, onion_sumac = 0.12}
 
 
 class Bit:
@@ -31,24 +40,34 @@ class Bit:
 	var speed := Vector3.ZERO
 	var tumble := Vector3.ZERO
 	var age := 0.0               # seconds in this home
+	var looks_at := Vector3.INF  # where it is drawn, from the vessel's foot: a little behind where it is, so that a push from all sides is no trembling
 	var level := 0.0             # the soup's height where it is
 	var lift := 0.0              # how much of that is waves
 	var row := -1                # its place in the picture of its kind, -1: no room there
 	var close: Array[Bit] = []   # those next to it, looked up now and then
 	var ride := 0.0              # how far its middle is above the soup, metres
-	var flat := 0.0              # and above the bottom, where it lies
+	var flat := 0.0              # and above the bottom, where it lies: half as thick as it is
 	var down := 0.03             # how far it goes when it sinks
 	var thing: Item              # a real piece of food, or null
 	var mid := Vector3.ZERO      # the middle of that, in its own space
 	var stand := Basis()         # how it wants to lie: on its flat side
 	var long := 0.012            # half its longest side
 	var little := false          # only a ladle gets it out
-	var under := false           # no room at the top, it waits further down
-	var dive := 0.0              # it fell in: how far it is from where it will float, metres
-	var dive_v := 0.0
-	var heap := 0.0              # it lies on another one: so much higher, metres
-	var heaps := 0.0             # and how high it should
-	var blocked := false         # it wants to come up, but something swims right over it
+	var under := false           # it is heavier than soup
+	var y := 0.0                 # how high its middle is above the vessel's foot, metres
+	var vy := 0.0
+	var mass := 0.005            # kilos
+	var wide := 0.012            # for the others it is so wide, metres
+	var arm := 0.0               # a long one: so much longer than that, to both ends
+	var along := Vector2.RIGHT   # and which way that lies
+	var long_axis := Vector3.RIGHT
+	var tip := Vector2.ZERO      # it leans on something: how far its top side is turned that way
+	var tips := Vector2.ZERO     # and how far it should be
+	var rise := 0.0              # the soup comes up here and takes it along, metres a second
+	var lies := false            # on the bottom, or on something that does
+	var out := true              # it looks out of the soup
+	var hurry := 6.0             # how soon it goes along with the soup
+	var spring := 110.0          # and how soon it is back at the top
 
 
 var liquids: Node3D
@@ -61,6 +80,7 @@ var _rows: Array = [[], [], [], []]      # who stands where in the picture. Only
 var _mm: Array[MultiMesh] = []
 var _beat := 0
 var _rng := RandomNumberGenerator.new()
+var _were := {}                  # vessel -> [how wide the soup was, which way the vessel looked, how high the soup stood, where the vessel was, seconds of rest, seconds since the soup was last moved]
 
 
 func _init() -> void:
@@ -205,6 +225,7 @@ func clear() -> void:
 	all.clear()
 	things.clear()
 	_in.clear()
+	_were.clear()
 	_flying.clear()
 	_lying.clear()
 	_rows = [[], [], [], []]
@@ -227,6 +248,8 @@ func _new(kind: int, home: int) -> Bit:
 	b.ride = b.size * float(RIDE[kind])
 	b.flat = b.size * (0.45 if kind != 3 else 0.1)
 	b.down = b.size * 2.6
+	b.wide = b.size
+	b.mass = 4000.0 * b.size * b.size * b.size
 	all.append(b)
 	_move_in(b, home)
 	if _rows[kind].size() < MANY:
@@ -242,9 +265,26 @@ func _move_in(b: Bit, home: int) -> void:
 	if not _in.has(home):
 		_in[home] = []
 	_in[home].append(b)
+	b.y = -1.0                                               # not known yet: it comes in at the top
+	wake(home)
+
+
+## something happens in there: what lay still has to look again
+func wake(home: int) -> void:
+	if _were.has(home):
+		_were[home][4] = 0.0
+		_were[home][5] = 0.0
+	if home >= 0 and liquids.tops.has(home):
+		(liquids.tops[home] as Surface).called = true
+
+
+## nothing in this vessel moves
+func still(home: int) -> bool:
+	return not any_in(home) or _were.has(home) and _were[home][4] > REST
 
 
 func _gone(b: Bit) -> void:
+	wake(b.home)
 	_in[b.home].erase(b)
 	_flying.erase(b)
 	_lying.erase(b)
@@ -301,6 +341,7 @@ func move(from: Item, to: int, what: Dictionary, at: Vector3, speed := Vector3.I
 				one.place = at
 			else:
 				one.place = _where(one, from)
+			wake(one.home)
 			_in[one.home].erase(one)
 			_flying.erase(one)
 			_move_in(one, to)
@@ -321,7 +362,7 @@ func move(from: Item, to: int, what: Dictionary, at: Vector3, speed := Vector3.I
 				var eye := get_viewport().get_camera_3d() if is_inside_tree() else null
 				var front := (eye.global_position - at).normalized() * (0.010 + one.size) if eye else Vector3.ZERO      # on your side of the stream, to be seen
 				one.place = at + front + Vector3(_rng.randfn(0, 0.004), 0.004, _rng.randfn(0, 0.004))
-				one.tumble = Vector3(_rng.randf_range(-9, 9), _rng.randf_range(-4, 4), _rng.randf_range(-9, 9))
+				one.tumble = Vector3(_rng.randf_range(-4, 4), 0.0, _rng.randf_range(-4, 4))
 
 
 func _where(b: Bit, v: Item) -> Vector3:
@@ -356,7 +397,7 @@ func frame(dt: float) -> void:
 				_draw(b)
 
 
-func swim(v: Item, brew: Brew, dt: float, wild: bool) -> void:
+func swim(v: Item, brew: Brew, dt: float, boil := 0.0) -> void:
 	if brew.bits.is_empty() and not _in.has(v.id):
 		return
 	var mine: Array = _in.get(v.id, [])
@@ -366,7 +407,7 @@ func swim(v: Item, brew: Brew, dt: float, wild: bool) -> void:
 	_agree(v, brew)
 	mine = _in.get(v.id, [])
 	_beat += 1
-	_swim(v, mine, dt, wild)
+	_swim(v, mine, minf(dt, 0.1), boil)
 	for i in range(mine.size() - 1, -1, -1):
 		var b: Bit = mine[i]
 		if b.leaving and b.sink >= 1.0:
@@ -380,7 +421,8 @@ func _agree(v: Item, brew: Brew) -> void:
 	var taken := 0.0                                         # square metres of the top that real pieces take
 	for b: Bit in mine:
 		if b.thing:
-			taken += b.size * b.size * (1.0 - b.sink)
+			if b.out:
+				taken += b.size * b.size
 		elif not b.leaving:
 			n[b.kind] += 1
 	var total := brew.pieces()
@@ -424,139 +466,302 @@ func _agree(v: Item, brew: Brew) -> void:
 			break                                                # one after the other
 
 
-func _swim(v: Item, mine: Array, dt: float, wild: bool) -> void:
-	if not liquids.tops.has(v.id):
+const REST := 0.5                # seconds without any movement, and it is not looked at any more
+
+
+func _swim(v: Item, mine: Array, dt: float, boil: float) -> void:
+	if not liquids.tops.has(v.id) or mine.is_empty():
 		return
 	var top: Surface = liquids.tops[v.id]
 	var f := top.flow
-	var wide := maxf(top.wide, 0.01)
 	var h := Hollow.of(v)
-	var n := mine.size()
-	var every := maxi(1, roundi((0.1 if wild else 0.2) / maxf(dt, 0.004)))       # each one looks where to go so often
-	var soft := 0.45 if f else 0.0
-	var calm := 0.05 if wide > 0.1 else 0.35
-	var t := Time.get_ticks_msec() * 0.001
-	var way := 1.0 - exp(-dt * 7.0)
-	var slow := 1.0 - exp(-dt * 2.0)
-	var up := minf(1.0, dt * 12.0)
-	var turning := -(f.turn if f else 0.0) * 0.8
-	var round_ := Vector2.from_angle(-f.turn * 0.85 * dt) if f else Vector2.RIGHT      # what they want and how they go turns with the pot, or all of them end up at the wall
-	var middle := top.global_position
+	var wide := maxf(top.wide, 0.01)
 	var foot := v.global_position.y
-	var high_ := top.high - foot
-	var shallow := top.high - foot - h.bottom < 0.06 or wide < 0.1
+	var high := top.high - foot
+	var x := v.global_basis.x
+	var looks := atan2(-x.z, x.x)
+	if not _were.has(v.id):
+		_were[v.id] = [wide, looks, high, v.global_position, 0.0, 0.0]
+	var were: Array = _were[v.id]
+	# Whoever turns round with a bowl in the hands turns what lies in it: otherwise it spins in there before their eyes
+	var turned := wrapf(looks - float(were[1]), -PI, PI)
+	if absf(turned) > 1.2:
+		turned = 0.0
+	var carried: bool = v.global_position != were[3] or turned != 0.0
+	were[1] = looks
+	were[3] = v.global_position
+	var stirred := maxf(f.wild, absf(f.turn) * 0.1) if f else 0.0
+	if stirred > 0.03 or boil > 0.02 or absf(high - float(were[2])) > 0.0003 or v.global_basis.y.y < 0.995 and carried or carried and top._swing.length_squared() > 0.0004:
+		were[4] = 0.0
+		were[5] = 0.0
+	if were[4] > REST and not carried:
+		return
+	# A heap of pieces that lean on each other never finds a place where none of them pushes. In still soup they have a few seconds for it, and come to rest
+	were[5] += dt
+	var ease_ := 1.0 - smoothstep(1.2, 4.0, were[5])
+	if ease_ <= 0.0:
+		were[4] = maxf(were[4], REST + 0.001)
+	were[2] = high
+	var grew: float = were[0] / wide                         # they are measured by the top, and the top gets wider when something is poured in
+	were[0] = wide
+	var asleep: bool = were[4] > REST
+	var n := mine.size()
+	var every := maxi(1, roundi((0.1 if stirred > 0.1 else 0.2) / maxf(dt, 0.004)))       # each one looks where to go so often
+	var t := Time.get_ticks_msec() * 0.001
+	var turn := f.turn if f else 0.0
+	var round_ := Vector2.from_angle(-turn * 0.85 * dt)      # what they want and how they go turns with the pot, or all of them end up at the wall
+	var with_it := Vector2.from_angle(-turned)
+	var quick := 1.0 - exp(-dt * 7.0)
+	var lean := 1.0 - exp(-dt * 5.0)
+	var middle := top.global_position
+	var shallow := high - h.bottom < 0.06 or wide < 0.1
 	var wet := top.visible
 	var seen: bool = wet or liquids.brews[v.id].amount() <= 0.5        # not in a ladle that is under the soup
-	var high := top.high
 	var warm := top.warmth
-	var bobs := 0.0012 * (0.4 + top.alive * 2.2)
+	var thick := f.thick if f else 0.1
+	var bobs := 0.0016 * top.alive
 	var c: Color = f.shown if f else liquids.brews[v.id].colour()
 	var laid := PackedVector4Array()
-	if _beat % 6 == 0 and not things.is_empty():
-		_take_turns(mine, wide, dt * 6.0)
+	var near := 1.0 - exp(-dt * lerpf(14.0, 70.0, smoothstep(0.03, 0.25, stirred)))
+	var fastest := 0.0
+	if not asleep:
+		dt *= ease_
+	_ladles = liquids.ladles_in(v) if f and f.spoon.x < 5.0 else []
 	for i in n:
 		var b: Bit = mine[i]
 		if b.falls:
 			continue
-		var size := b.size
-		if (i + _beat) % every == 0:
-			_look(b, mine, f, wide, calm, soft, (i + _beat) / every % 5 == 0 or b.close.is_empty())
-		var g := b.go
-		var u := b.v
-		g = Vector2(g.x * round_.x - g.y * round_.y, g.x * round_.y + g.y * round_.x)
-		b.go = g
-		u = Vector2(u.x * round_.x - u.y * round_.y, u.x * round_.y + u.y * round_.x).lerp(g, way)
-		b.v = u
-		var p := b.p
-		var far := sqrt(maxf(p.length_squared() + 2.0 * p.dot(u) * dt, 0.0))       # a straight step along a circle would lead outwards
-		p += u * dt
-		p *= far / maxf(p.length(), 0.001)
-		var wall := 0.98 - size / wide
-		if b.thing:                                              # all of it stays inside, at the depth it is at
-			wall = (minf(wide, h.at(high_ + b.ride + minf(b.dive, 0.0) - b.flat - b.sink * b.down)) - b.long - 0.002) / wide
-		wall = maxf(wall, 0.02)
-		var out := p.length()
-		if out > wall:
-			p *= wall / out
-			out = wall
+		var p := b.p * grew
+		if turned != 0.0:
+			p = Vector2(p.x * with_it.x - p.y * with_it.y, p.x * with_it.y + p.y * with_it.x)
+			b.v = b.v.rotated(-turned)
+			b.go = b.go.rotated(-turned)
+			b.tip = b.tip.rotated(-turned)
+			b.looks_at = b.looks_at.rotated(Vector3.UP, turned) if b.looks_at != Vector3.INF else b.looks_at
+			b.along = b.along.rotated(-turned)
+			b.yaw += turned
+		if b.y < 0.0:
+			b.y = high + b.ride - b.sink * b.down
 		b.p = p
-		b.spin = lerpf(b.spin, turning, slow)
-		b.yaw += b.spin * dt
-		if b.leaving or b.under:
-			b.sink = minf(b.sink + dt * 1.6, 1.0)
-		elif b.sink > 0.0 and not (b.blocked and b.sink > 0.9):
-			b.sink = maxf(b.sink - dt * 0.9, 0.0)
-		b.level = lerpf(b.level, b.lift, up)
-		b.heap = lerpf(b.heap, b.heaps, up * 0.5)
-		var bob := sin(t * 1.9 + b.seed_) * bobs
-		var y := high + b.level + b.ride + b.heap + bob - b.sink * b.down
-		if b.thing:
-			b.dive_v += (-b.dive * 110.0 - b.dive_v * 7.0) * dt
-			b.dive += b.dive_v * dt
-			y += b.dive
-			if b.age < 4.0:
-				b.lean = b.lean.slerp(b.stand, slow).orthonormalized()
-		if not wet:
-			y = foot + h.bottom
-		if shallow or b.thing:                                   # little soup: it lies on the bottom, and its edge is not in the wall
-			y = maxf(y, foot + h.floor_at(minf(out * wide + (b.long if b.thing else size * 0.8), h.brim.x)) + b.flat)
-		var at := Vector3(middle.x + p.x * wide, y, middle.z + p.y * wide)
-		b.place = at
+		if not asleep:
+			if (i + _beat) % every == 0:
+				_look(b, mine, f, wide, boil, t, (i + _beat) / every % 4 == 0 or b.close.is_empty())
+			var was := Vector3(p.x * wide, b.y, p.y * wide)
+			# where the soup takes it: the heavier, the later
+			var slow := 1.0 - exp(-dt * b.hurry)
+			var g := b.go
+			var u := b.v
+			g = Vector2(g.x * round_.x - g.y * round_.y, g.x * round_.y + g.y * round_.x)
+			b.go = g
+			u = Vector2(u.x * round_.x - u.y * round_.y, u.x * round_.y + u.y * round_.x).lerp(g, slow)
+			b.v = u
+			var far := sqrt(maxf(p.length_squared() + 2.0 * p.dot(u) * dt, 0.0))       # a straight step along a circle would lead outwards
+			p += u * dt
+			p *= far / maxf(p.length(), 0.001)
+			b.p = p
+			b.lies = false
+			b.tips = Vector2.ZERO
+			if b.thing:
+				_touch(b, wide, dt)
+				p = b.p
+			# up and down
+			b.level = lerpf(b.level, b.lift + top.slosh.dot(p) * wide, quick * 1.6)
+			var level := high + b.level
+			if b.leaving:
+				b.sink = minf(b.sink + dt * 1.6, 1.0)
+			elif b.sink > 0.0:
+				b.sink = maxf(b.sink - dt * 0.9, 0.0)
+			if not b.under:
+				var goal := level + b.ride - b.sink * b.down + sin(t * 1.9 + b.seed_) * bobs
+				b.vy = (b.vy + clampf((goal - b.y) * b.spring, -5.0, 5.0) * dt) * exp(-dt * 0.8 * sqrt(b.spring))
+				b.vy = clampf(b.vy, -1.5, 0.35)
+			elif b.y - b.flat > level:                           # still above it
+				b.vy -= 9.8 * dt
+			else:
+				var down := clampf(0.15 + b.flat * 7.0, 0.15, 0.40) * (1.0 - 0.75 * thick)
+				b.vy = lerpf(b.vy, b.rise - down, 1.0 - exp(-dt * (4.0 + 0.06 / b.flat)))
+			b.y += b.vy * dt
+			# the wall and the bottom, at the depth it is at
+			var out := p.length()
+			var way := p / out if out > 0.001 else Vector2.RIGHT
+			var reach := b.wide + absf(way.dot(b.along)) * b.arm
+			var wall := 0.98 - b.size / wide if b.thing == null else (minf(wide, h.at(b.y - b.flat * 0.5)) - reach - 0.002) / wide
+			wall = maxf(wall, 0.0)
+			if out > wall:
+				var back := minf((out - wall) * wide, 0.5 * dt)      # where the wall comes closer it slides, it does not jump
+				if b.thing == null or b.age < 0.1:
+					back = (out - wall) * wide
+				out -= back / wide
+				p = way * out
+				b.p = p
+				b.v -= way * maxf(b.v.dot(way), 0.0)
+			if shallow or b.thing or not wet:                    # little soup: it lies on the bottom, and its edge is not in the wall
+				var edge := minf(out * wide + (reach if b.thing else b.size * 0.8) * 0.7, h.brim.x)
+				var ground := h.floor_at(edge) + b.flat
+				if b.thing:                                          # too wide for the bottom of a bowl: it lies across it, higher up
+					ground = maxf(ground, h.floor_at(minf(reach * 0.96, h.brim.x)) + b.flat * 0.8)
+				if b.y < ground + 0.0005:
+					b.y = ground if b.y > ground - 0.004 else b.y + minf(ground - b.y, 0.6 * dt)
+					b.vy = maxf(b.vy, 0.0)
+					b.lies = true
+					var steep := (h.floor_at(edge) - h.floor_at(maxf(edge - 0.012, 0.0))) / 0.012
+					if steep > 0.30 and b.thing:                     # down the slope, and it leans on the wall
+						b.v -= way * minf(steep, 1.5) * (0.5 * dt if out * wide > 0.004 else 0.0) / wide
+						b.tips -= way * minf(steep * 0.45, 0.45) * smoothstep(0.0, 0.3, out) * smoothstep(0.06, 0.02, b.flat)
+			if b.thing and b.age < 4.0:
+				b.lean = b.lean.slerp(b.stand, 1.0 - exp(-dt * b.hurry * 0.6)).orthonormalized()
+			if b.vy < -0.05 and not b.lies and b.under and b.age < 3.0:      # a slice sways on its way down
+				var sways := smoothstep(0.6, 0.25, b.flat / b.wide) * 0.30
+				b.tips += Vector2(sin(b.age * 7.0 + b.seed_), cos(b.age * 5.5 + b.seed_ * 2.0)) * sways
+			b.tip = b.tip.lerp(b.tips, lean)
+			b.spin = lerpf(b.spin, -turn * 0.30 * smoothstep(0.5, 1.5, absf(turn)) * (0.3 if b.lies else 1.0), quick)
+			b.yaw += b.spin * dt
+			fastest = maxf(fastest, was.distance_squared_to(Vector3(p.x * wide, b.y, p.y * wide)) + b.tip.distance_squared_to(b.tips) * 1e-5 * dt)
+			if b.sink > 0.0 or b.age < 0.3:
+				fastest = 1.0
+		var here := Vector3(p.x * wide, b.y, p.y * wide)
+		b.looks_at = here if b.age < 0.4 or b.looks_at == Vector3.INF or b.looks_at.distance_squared_to(here) > 0.0016 else b.looks_at.lerp(here, near)
+		b.place = Vector3(middle.x + b.looks_at.x, foot + b.looks_at.y, middle.z + b.looks_at.z)
 		# its picture
 		if b.row >= 0 or b.thing:
-			var level := high + b.level - y
+			var deep := high + b.level - b.y                     # its middle is so far under the top
+			b.out = deep < b.flat + 0.001
 			if b.thing:
-				if b.thing.visible != (seen and b.sink < 0.98):
-					b.thing.visible = not b.thing.visible
-				if b.thing.visible:
+				var shown: bool = seen and (not wet or (deep - b.flat) * top.murk < 4.5)      # nobody can see it down there, and a phone need not draw it
+				if b.thing.visible != shown:
+					b.thing.visible = shown
+				if shown:
 					_put(b)
 			else:
+				var size := b.size
 				var mm := _mm[b.kind]
 				if shallow:                                          # it can't go down, so it gets less
 					size *= 1.0 - b.sink
-				mm.set_instance_transform(b.row, Transform3D((Basis(Vector3.UP, b.yaw) * b.lean).scaled(Vector3(size, size, size)), at) if seen else NONE)
+				mm.set_instance_transform(b.row, Transform3D((Basis(Vector3.UP, b.yaw) * b.lean).scaled(Vector3(size, size, size)), b.place) if seen else NONE)
 				mm.set_instance_color(b.row, c)
-				mm.set_instance_custom_data(b.row, Color(level, 0, warm, 0))
-			if wet and level > -size and level < size * 1.2:
-				laid.append(Vector4(p.x, p.y, size * (1.0 - b.sink) / wide, (b.level + bob) / wide))      # the soup goes up and down with it, or it would wash over a slice
+				mm.set_instance_custom_data(b.row, Color(deep, 0, warm, 0))
+			if wet and b.out and deep > -b.flat * 1.2 - b.size * 0.5:
+				laid.append(Vector4(p.x, p.y, b.wide * (1.0 - b.sink) / wide, b.level / wide))      # the soup goes up and down with it, or it would wash over a slice
 	top.lay(laid)
+	if fastest > (0.0015 * dt) * (0.0015 * dt):
+		were[4] = 0.0
+	else:
+		were[4] += dt
 
 
-## where it wants to go: along with the soup, and out of the others' way
-func _look(b: Bit, mine: Array, f: Flow, wide: float, calm: float, soft: float, search: bool) -> void:
+## where the soup takes it, looked up now and then
+func _look(b: Bit, mine: Array, f: Flow, wide: float, boil: float, t: float, search: bool) -> void:
 	var p := b.p
-	b.lift = liquids.tops[b.home].high_at(p, f) * wide if f else 0.0
-	var in_ := calm + minf(absf(f.turn), 5.0) * 0.025 if f else 0.6             # the soup gathers them in its middle
-	in_ *= lerpf(1.0, 1.6 * smoothstep(0.35, 0.95, p.length()), smoothstep(0.30, 0.50, wide))      # in a big pot only from the wall, or a hundred pieces make one small heap
-	var go := (f.at(p, true, 0.35) if f else Vector2.ZERO) - p * in_
 	var home := b.home
+	if b.arm > 0.0:
+		var a := Basis(Vector3.UP, b.yaw) * (b.lean * b.long_axis)
+		b.along = Vector2(a.x, a.z).limit_length(1.0)
 	if search:
-		var reach := (b.size + 0.021) * 0.92 / wide * 2.3
-		reach *= reach
+		var mine_ := b.wide + b.arm
 		b.close.clear()
 		for o: Bit in mine:
-			if o != b and p.distance_squared_to(o.p) < reach:
-				b.close.append(o)
-	b.heaps = 0.0
-	b.blocked = false
-	for o in b.close:
-		if o.falls or o.sink > 0.6 or o.home != home:
-			continue
-		var d := p - o.p
-		var far := (b.size + o.size) * 0.92 / wide
-		var l := d.length_squared()
-		if l < far * far * 0.80 and o.thing:                     # not through each other: the smaller one lies on the bigger one
-			b.blocked = b.blocked or l < far * far * 0.5
-			if b.long < o.long or b.long == o.long and b.seed_ < o.seed_:
-				b.heaps = maxf(b.heaps, minf(o.ride + o.heap + o.flat + b.flat - b.ride, 0.035) * smoothstep(0.80, 0.62, l / (far * far)) * smoothstep(0.018, 0.012, b.flat))      # only slices: a whole onion is no boat's cargo, it pushes the other aside
-		if l < far * far * 3.2:
-			l = sqrt(l)
-			d = d / l if l > 0.001 else Vector2.from_angle(b.seed_)
-			go += d * (far * 1.79 - l) * soft                    # loosely from afar, so that they spread
-			if l < far:
-				go += d * (far - l) * 9.0
-				b.spin += (d.x * (o.v.y - b.v.y) - d.y * (o.v.x - b.v.x)) * 0.5
+			if o != b:
+				var reach := (mine_ + o.wide + o.arm) * 1.25 / wide if b.thing and o.thing else (b.size + 0.021) * 2.1 / wide
+				if p.distance_squared_to(o.p) < reach * reach:
+					b.close.append(o)
+	if f == null:
+		b.go = Vector2.ZERO
+		b.lift = 0.0
+		b.rise = 0.0
+		return
+	b.lift = liquids.tops[home].high_at(p, f) * wide
+	var go := f.at(p, true, 0.0)
+	b.rise = 0.0
+	if b.under:                                              # what lies on the bottom only goes along when the soup pulls hard, and a ladle right beside it lifts it
+		var near := 0.0
+		for at: Vector4 in [f.spoon, f.spoon_b]:
+			if at.x < 5.0:
+				near = maxf(near, Vector2(at.z, at.w).length() * exp(-p.distance_squared_to(Vector2(at.x, at.y)) / 0.06))
+		b.rise = (near * 0.30 + absf(f.turn) * 0.03) * wide * 2.0 / (1.0 + b.mass * 6.0) + boil * 0.10 * smoothstep(0.03, 0.005, b.mass)
+		go *= smoothstep(0.03, 0.22, go.length() * wide) * 0.60 if b.lies else 0.7
+		go -= p * minf(absf(f.turn), 5.0) * 0.03
+	else:
+		go *= 0.90 / (1.0 + b.mass * 1.5)
+	if boil > 0.01:                                          # boiling only jostles it, the heavier the less
+		go += Vector2(sin(t * 2.3 + b.seed_ * 3.0), cos(t * 1.9 + b.seed_ * 5.0)) * boil * 0.030 / (wide * (1.0 + b.mass * 40.0))
+	if b.thing == null:                                      # the small pictures keep apart without looking at how high they are
+		go -= p * minf(absf(f.turn), 5.0) * 0.025
+		go -= p * 0.05 * smoothstep(0.55, 0.95, p.length())
+		for o in b.close:
+			if o.falls or o.sink > 0.6 or o.home != home or not o.out:
+				continue
+			var d := p - o.p
+			var far := (b.size + o.size) * 0.92 / wide
+			var l := d.length_squared()
+			if l < far * far * 2.4:
+				l = sqrt(l)
+				d = d / l if l > 0.001 else Vector2.from_angle(b.seed_)
+				go += d * (far * 1.55 - l) * 0.35                    # loosely from afar, so that they spread
+				if l < far:
+					go += d * (far - l) * 9.0
 	b.go = go
+
+
+var _ladles := []                # in the vessel it is about: where the ladle is, seen from the vessel's foot, a place on its handle, which way that goes, how wide the ladle is
+
+
+## It bumps into the others: beside each other they give way, the lighter one more, and what comes from above lies down on what is there
+func _touch(b: Bit, wide: float, dt: float) -> void:
+	var soft := 1.0 - exp(-dt * 16.0)
+	var q := b.p * wide
+	var push := Vector2.ZERO
+	for o in b.close:
+		if o.falls or o.home != b.home or o.thing == null and not o.out:
+			continue
+		var at := o.p * wide
+		var d := q - at
+		if b.arm > 0.0:
+			d += b.along * clampf(-d.dot(b.along), -b.arm, b.arm)
+		if o.arm > 0.0:
+			d -= o.along * clampf(d.dot(o.along), -o.arm, o.arm)
+		var far := (b.wide + o.wide) * 0.94
+		var l := d.length()
+		var tall := b.flat + o.flat
+		var w := (b.y - o.y) / tall
+		if l >= far or absf(w) >= 1.0:
+			continue
+		var e := l / far
+		d = d / l if l > 0.0005 else Vector2.from_angle(b.seed_)
+		if absf(w) > 0.45 or e < 0.45:
+			var higher := ((b.y - b.flat) - (o.y - o.flat)) / minf(b.flat, o.flat)      # who came down on whom. Side by side on the bottom the heavy one stays there
+			var over := higher > 0.5 or higher > -0.5 and (b.mass < o.mass or b.mass == o.mass and b.seed_ < o.seed_)
+			if over:                                             # it lies on it, and leans where there is nothing under it
+				var up := o.y + tall * sqrt(sqrt(1.0 - e * e * e * e)) - b.y
+				if up > 0.0:
+					b.y += minf(up * soft, 0.35 * dt)
+					b.vy = maxf(b.vy, minf(o.vy, 0.0))
+				b.lies = b.lies or o.lies
+				b.tips += d * e * minf(0.55, o.flat / maxf(b.wide + b.arm, 0.004))
+				if b.under and not o.lies or e > 0.75:               # a heavy one slides off what floats
+					push += d * 0.06 * dt
+			elif b.y > 0.0 and o.under and not b.under:          # something heavy lies on an onion: that goes down a little
+				b.vy -= minf(o.mass / maxf(b.mass, 0.001), 3.0) * 1.2 * dt
+		else:
+			push += d * minf((sqrt(sqrt(1.0 - w * w * w * w)) - e) * far * soft, 0.30 * dt) * o.mass / (b.mass + o.mass)
+	for l: Array in _ladles:                                 # nothing goes through a ladle: its bowl pushes what is beside it, its handle what floats higher up
+		var low: Vector3 = l[0]
+		var over := b.y - low.y
+		if over < -0.03 - b.flat:
+			continue
+		var on := low
+		if over > 0.025 + b.flat * 0.5:
+			var up: Vector3 = l[2]
+			on = l[1] + up * ((b.y - (l[1] as Vector3).y) / maxf(up.y, 0.2))
+		var d := q - Vector2(on.x, on.z)
+		if b.arm > 0.0:
+			d += b.along * clampf(-d.dot(b.along), -b.arm, b.arm)
+		var far := b.wide * 0.92 + (float(l[3]) if on == low else 0.011)
+		var l_ := d.length()
+		if l_ < far:
+			d = d / l_ if l_ > 0.0005 else Vector2.from_angle(b.seed_)
+			push += d * minf((far - l_) * soft * 1.5, (0.9 - minf(b.mass, 0.6)) * dt)
+	b.tips = b.tips.limit_length(0.12 + 0.48 * smoothstep(0.05, 0.015, b.flat))
+	b.p += push / wide
 
 
 func _fall(b: Bit, dt: float) -> void:
@@ -590,39 +795,6 @@ func _fall(b: Bit, dt: float) -> void:
 		liquids.bit_lands(b.place, u)
 
 
-## Real pieces take room too. When the top is full some go under, and every now and then one comes up for another
-func _take_turns(mine: Array, wide: float, dt: float) -> void:
-	var up: Array[Bit] = []
-	var low: Array[Bit] = []
-	var full := 0.0
-	for b: Bit in mine:
-		if b.thing and not b.falls:
-			if b.under:
-				low.append(b)
-			else:
-				up.append(b)
-				full += b.size * b.size
-	if up.is_empty() and low.is_empty():
-		return
-	var room := 0.60 * wide * wide
-	_turn += dt
-	if full > room and up.size() > 1:
-		var b: Bit = up[_rng.randi() % up.size()]
-		if b.age > 0.5 and not b.thing.has_method("swims_as"):
-			b.under = true
-		return
-	low = low.filter(func(b: Bit) -> bool: return not _sinks(b.thing))
-	if low and (full + low[0].size * low[0].size < room or up.is_empty()):
-		low[0].under = false
-	elif low and _turn > 1.6:
-		_turn = 0.0
-		var one: Bit = up[_rng.randi() % up.size()]
-		one.under = not one.thing.has_method("swims_as")
-
-
-var _turn := 0.0
-
-
 ## raw dough is heavier than soup and stays below, until it says it isn't any more
 static func _sinks(o: Item) -> bool:
 	return o.has_method("sinks") and o.call("sinks")
@@ -644,20 +816,20 @@ func adopt(o: Item, home: int, falls := false, at := Vector3.ZERO, speed := Vect
 		b.place = o.global_transform * b.mid
 		_settle(b, o)
 	else:
+		wake(b.home)
 		_in[b.home].erase(b)
 		_flying.erase(b)
 	_move_in(b, home)
 	var pot := liquids.kitchen.thing(home) as Item
 	o.by_spoon = b.little or pot == null or Hollow.of(pot).brim.x < 0.1      # who reaches for a bowl means the bowl
 	b.age = 0.0
-	b.under = _sinks(o)
 	b.sink = 0.0
 	b.falls = falls
 	o.visible = true
 	if falls:
 		b.place = at + Vector3(_rng.randfn(0, 0.006), 0.004, _rng.randfn(0, 0.006))
 		b.speed = speed * _rng.randf_range(0.8, 1.15) + Vector3(_rng.randfn(0, 0.03), _rng.randf_range(0.0, 0.08), _rng.randfn(0, 0.03))
-		b.tumble = Vector3(_rng.randf_range(-6, 6), _rng.randf_range(-3, 3), _rng.randf_range(-6, 6)) if not o.has_method("swims_as") else Vector3.ZERO
+		b.tumble = Vector3(_rng.randf_range(-3, 3), 0.0, _rng.randf_range(-3, 3)) * smoothstep(0.045, 0.010, b.size) if not o.has_method("swims_as") else Vector3.ZERO
 		_flying.append(b)
 		_put(b)
 	elif liquids.tops.has(home):
@@ -675,6 +847,11 @@ func _measure(b: Bit, o: Item) -> void:
 		b.ride = as_.ride
 		b.down = 0.0
 		b.little = false
+		b.mass = float(as_.bulk) * 0.001
+		b.wide = b.size
+		b.arm = 0.0
+		b.under = false
+		_by_weight(b)
 		return
 	var box := o.skin.mesh.get_aabb()
 	b.mid = (o as Food).heart() if o is Food and (o as Food).dice else box.get_center()      # chips are drawn elsewhere than their mesh says
@@ -685,8 +862,32 @@ func _measure(b: Bit, o: Item) -> void:
 	b.size = maxf((half.x + half.y + half.z - b.flat) * 0.5, 0.004)
 	b.long = maxf(half.x, maxf(half.y, half.z))
 	b.little = b.long < 0.057 and (b.long < 0.04 or b.flat < 0.02)        # an onion or a big slice of meat can also be fished out by hand
-	b.ride = o.call("rides") if o.has_method("rides") else -b.flat * 0.65
 	b.down = b.flat * 2.0 + 0.030
+	b.mass = maxf(o.mass, 0.001)
+	b.wide = b.size
+	b.arm = 0.0
+	var chips := o is Food and (o as Food).dice != null
+	b.under = _sinks(o) if o.has_method("sinks") else not FLOATS.has(o.kind)
+	if o is SoftEgg or not b.under and (chips or o.has_method("sinks")):
+		b.under = false
+		b.ride = o.call("rides")
+	else:
+		b.ride = b.flat * (2.0 * float(FLOATS.get(o.kind, 0.10)) - 1.0)
+	if not chips:                                            # a carrot is no disc
+		var i := half.max_axis_index()
+		var across := half.x + half.y + half.z - half[i] - b.flat
+		if half[i] > across * 1.5:
+			b.wide = across
+			b.arm = half[i] - across
+			var turn: Basis = (o.call("box")[1] if o.has_method("box") else Basis()).orthonormalized()
+			b.long_axis = turn[i]
+	_by_weight(b)
+
+
+## a big thing takes its time
+static func _by_weight(b: Bit) -> void:
+	b.hurry = clampf(7.0 - b.mass * 30.0, 2.0, 6.5)
+	b.spring = clampf(1.3 / b.flat, 25.0, 110.0)
 
 
 ## and how it will lie: its thin side up or down, whichever is nearer. An end piece turns its cut side up, there it looks best
@@ -728,6 +929,8 @@ func refit(o: Item) -> void:
 		return
 	_measure(b, o)
 	_settle(b, o)
+	b.age = minf(b.age, 2.0)
+	wake(b.home)
 	var pot := liquids.kitchen.thing(b.home) as Item
 	o.by_spoon = b.little or pot == null or Hollow.of(pot).brim.x < 0.1
 
@@ -738,8 +941,14 @@ func _splash_in(b: Bit, top: Surface, speed: Vector3) -> void:
 	b.v = Vector2(speed.x, speed.z) / maxf(top.wide, 0.02) * 0.5
 	b.go = b.v
 	b.level = 0.0
-	b.dive = clampf(b.place.y - (top.high + b.ride), -0.03, 0.02)
-	b.dive_v = clampf(speed.y * 0.55, -0.9, 0.2)
+	var v := liquids.kitchen.thing(b.home) as Item
+	if v == null:                                            # packed away in this very moment
+		return
+	b.y = maxf(b.place.y - v.global_position.y, 0.0)
+	if top.visible:
+		b.y = minf(b.y, top.high - v.global_position.y + b.flat)
+	b.vy = clampf(speed.y * 0.6, -1.1, 0.2)
+	b.tip = Vector2.ZERO
 
 
 ## no longer: it is a loose thing again, or gone
@@ -748,6 +957,7 @@ func let_go(id: int) -> void:
 	if b == null:
 		return
 	things.erase(id)
+	wake(b.home)
 	_in[b.home].erase(b)
 	_flying.erase(b)
 	b.close.clear()
@@ -761,6 +971,7 @@ func leave(home: int) -> void:
 		else:
 			_gone(b)
 	_in.erase(home)
+	_were.erase(home)
 
 
 func any_in(home: int) -> bool:
@@ -800,8 +1011,9 @@ func at_hand(vessel: Item, a: Vector3, n: Vector3, wall: float, far: float) -> I
 		return null
 	var best: Item = null
 	for b: Bit in _in.get(vessel.id, []):
-		if b.thing and not b.falls and not b.under and not b.thing.by_spoon:
-			var d := Vector2(b.place.x - p.x, b.place.z - p.z).length() - b.size
+		if b.thing and not b.falls and b.thing.visible and not b.thing.by_spoon:
+			var to := b.place - p                                 # the look goes on down into the soup, to what lies on the bottom
+			var d := (to - n * maxf(to.dot(n), 0.0)).length() - b.size
 			if d < far:
 				far = d
 				best = b.thing
@@ -831,6 +1043,8 @@ func things_near(vessel: Item, at: Vector3, n: int, room: float, space := INF) -
 
 func _put(b: Bit) -> void:
 	var turn := Basis(Vector3.UP, b.yaw) * b.lean
+	if b.tip.length_squared() > 1e-6:
+		turn = Basis(Quaternion(Vector3.UP, Vector3(b.tip.x, 1.0, b.tip.y).normalized())) * turn
 	b.thing.global_transform = Transform3D(turn, b.place - turn * b.mid)
 
 

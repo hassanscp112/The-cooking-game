@@ -753,7 +753,7 @@ func _rests_there(v: Item, dt: float, hot: Array) -> float:
 
 func _lay_down(v: Item, steams: Array) -> void:
 	var top: Surface = tops.get(v.id)
-	if top == null or not top.visible or not v.holders.is_empty() or v.card.has("dips") or v.card.has("pool") or not top.still(_pause(top, false) < 0.5) or bits.any_in(v.id):
+	if top == null or not top.visible or not v.holders.is_empty() or v.card.has("dips") or v.card.has("pool") or not top.still(_pause(top, false) < 0.5) or not bits.still(v.id):
 		return
 	for m: Dictionary in [_drip, _rate, _over, _under, _dipped, _gush, _runs_off, _calm]:
 		if m.has(v.id):
@@ -851,7 +851,7 @@ func _vessel(v: Item, dt: float, hot: Array, slept := 0.0) -> void:
 			elif bits.of_things(v.id):                           # what is left lies on the bottom, and moves with it
 				tops[v.id].place(v, h, 20.0, dt)
 				tops[v.id].visible = false
-			bits.swim(v, b, dt, false)
+			bits.swim(v, b, dt)
 		if crusts.has(v.id):
 			crusts[v.id].stands(-1.0, 0.0, Color.BLACK, stew.stuck.get(v.id, 0.0), dt)
 		return
@@ -863,7 +863,7 @@ func _vessel(v: Item, dt: float, hot: Array, slept := 0.0) -> void:
 	top.visible = ml > 0.5 and not under_soup
 	_overflow(v, b, h, dt)
 	if not top.visible or b.amount() < 0.5:
-		bits.swim(v, b, dt, false)
+		bits.swim(v, b, dt)
 		return
 	var stands := b.amount() + _taken(v, h, b.amount())
 	var moved := not top.rests(v, stands)
@@ -908,7 +908,7 @@ func _vessel(v: Item, dt: float, hot: Array, slept := 0.0) -> void:
 		_bubbles_of(v).frame(top, f, boil, f.shown, f.thick, owed)
 	top.boil = boil
 	top.show_brew(b, owed)
-	bits.swim(v, b, owed, wild)
+	bits.swim(v, b, owed, boil)
 
 
 ## what one sees and hears of thick soup, of what dries on the wall and of what burns at the bottom
@@ -948,6 +948,20 @@ func _taken(v: Item, h: Hollow, ml: float) -> float:
 				own = d.x * clampf(inverse_lerp(h.bottom, maxf(d.y, h.bottom + 0.005), h.level(ml + s + own, 0.0)), 0.0, 1.0)
 			s += own
 	return s
+
+
+## the ladles that are in this vessel now, for Bits
+func ladles_in(v: Item) -> Array:
+	var out := []
+	for id: int in _spoon:
+		if is_same(_spoon[id][2], v):
+			var l := kitchen.thing(id) as Item
+			if l:
+				var grip: Dictionary = l.card.grips[0]
+				var from := l.global_transform * (grip.get("bar", Vector3.ZERO) as Vector3) - v.global_position
+				var to := l.global_transform * (grip.get("to", Vector3.UP) as Vector3) - v.global_position
+				out.append([l.global_position - v.global_position, from, from.direction_to(to), Hollow.of(l).brim.x * 0.8])
+	return out
 
 
 ## how many seconds may lie between two pictures of this one
@@ -1790,7 +1804,10 @@ var _slipping := {}                                       # food on its way down
 
 ## it came to rest on a ladle that stands in a pot
 func _on_ladle(o: Item) -> bool:
-	for l in _vessels:
+	for one: Variant in _vessels:
+		if not is_instance_valid(one):                       # packed away in this very moment
+			continue
+		var l: Item = one
 		if l.card.has("dips") and l.holders.is_empty():
 			var d := o.global_position - l.global_position
 			if d.y > 0.0 and d.y < 0.10 and Vector2(d.x, d.z).length() < l.wide() + 0.02:
@@ -1829,7 +1846,10 @@ var _plopped := 0
 
 ## What swims gives way to a ladle by the soup's own push. A ladle that comes to rest right on top of an onion must not shoot it out of the pot
 func _apart(o: Item, on: bool) -> void:
-	for l in _vessels:
+	for one: Variant in _vessels:
+		if not is_instance_valid(one):
+			continue
+		var l: Item = one
 		if l.card.has("dips") and l != o:
 			if on:
 				o.add_collision_exception_with(l)
@@ -1866,12 +1886,13 @@ func _float(o: Item, v: Item, dt: float) -> void:
 	u.z = lerpf(u.z, go.y, grip)
 	if not aground:
 		u.y = lerpf(u.y, clampf((y - mid.y) * 9.0, -0.5, 0.35), 1.0 - exp(-dt * 12.0))
-	var spin := Vector3(sin(o.id * 1.7 + Time.get_ticks_msec() * 0.0011) * 0.35, -top.flow.turn * 0.7 if top.flow else 0.0, cos(o.id * 2.3 + Time.get_ticks_msec() * 0.0013) * 0.35)
+	var goes := minf(go.length() * 9.0, 1.0)                 # it never turns by itself: only what the soup carries along turns a little
+	var spin := Vector3(sin(o.id * 1.7) * 0.5, -top.flow.turn * 0.25 if top.flow else 0.0, cos(o.id * 2.3) * 0.5) * goes
 	if top.flow and (top.flow.busy > 0.03 or go.length() > 0.004) or absf(y - mid.y) > 0.004:
 		o.sleeping = false
 	if not o.sleeping:
 		o.linear_velocity = u.limit_length(1.3)
-		o.angular_velocity = o.angular_velocity.lerp(spin * (0.3 + go.length() * 8.0), 1.0 - exp(-dt * 4.0))
+		o.angular_velocity = o.angular_velocity.lerp(spin, 1.0 - exp(-dt * 5.0))
 
 
 ## food in hot soup gives its colour away, bit by bit. Only the host works it out
