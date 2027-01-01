@@ -3,14 +3,14 @@
 Which layers a step makes and their units: `LAYERS` in `world.py`. "Proof" is what you show at the end.
 
 ## Shape the continents and oceans: `steps/s1_continents.py`
-Makes plate, crust, crust_age, edge, push, base, place. Needs nothing.
+Makes plate, crust, crust_age, edge, push, base, thick, torn, hot, place and `plates.json` (motions, hot spots, list of continents). Needs nothing.
 - Plates on a globe that drift and turn over hundreds of millions of years: they collide, dive under each other, tear apart. Continents get their outlines out of that history (torn coasts that fit each other, bays, peninsulas, arcs of islands, inland seas), never out of round noise. Ocean floor by its age: ridges, deep plains, trenches, shelves. Chains of islands over hot spots.
 - **Five continents, two more kept for later** (`place` 11 and 12: real land for heat and wind, but the player will find only sea there until Hassan opens them), and islands, among them one lonely dry one far out, a place for something like Socotra. Open sea all the way round somewhere, so that the map's edge lies in water. Continents must lie in different climates: at least one wide belt of land between 35 and 60 degrees (the first land, Hassan's green forest), one across the equator, one in the dry belt.
 - Each run has a seed. Hassan will choose between several worlds, so make ten that are really different and all good. Ours must not look like the Earth.
 - Proof: sizes, coast lengths and share of land and shelf beside the Earth's numbers; ten worlds on one sheet.
 
 ## Raise the mountains and set the rocks: `steps/s2_mountains.py`
-Makes raw, uplift, rock, hard, volcano. Needs step 1.
+Makes raw, uplift, rock, hard, volcano. Needs step 1: above all thick, edge, push, torn and hot, which hold the played-out history.
 - Few and long ranges where plates meet, with plateaus behind them, foothills and a basin in front; old round mountains inside the continents where older collisions were; volcanoes in chains above diving plates and over hot spots; rift valleys. Rock by history: granite hearts, folded belts, limestone from old shallow seas, sandstone and clay in basins, basalt fields, salt.
 - Proof: height curve of the whole world beside the Earth's, lengths and widths of ranges beside the Andes, Alps and Urals.
 
@@ -22,7 +22,7 @@ Makes sst, ice, current, tide; `sun(lat, month)` (daily mean sunlight, length of
 
 ## Make the winds blow: `steps/s4_wind.py`
 Makes wind, wind_up, pressure, air, rain_rough, storms. Needs height, land, sst, ice (test: the real ones).
-- First choice: a real weather model instead of rules of thumb. The open JAX-GCM (`pip install jcm`, Apache licence) with its SPEEDY physics runs on a CPU and takes any land and mountains. It needs `jax==0.10.2 jaxlib==0.10.2 flax==0.12.10`; its T30 and T63 data of the Earth are inside the package, the rest it would fetch from huggingface.co, which our network doesn't allow. Mean of several years after one or two to settle. Land surface (reflection, wetness, snow) must come out of our layers and not out of the Earth's files, or it won't work on our worlds. Notes of the first try: `/mnt/project-files/world-system/notes/wind.md`.
+- First choice: a real weather model instead of rules of thumb. The open JAX-GCM (`pip install jcm`, Apache licence) with its SPEEDY physics runs on a CPU and takes any land and mountains. It needs `jax==0.10.2 jaxlib==0.10.2 flax==0.12.8`; its T30 and T63 data of the Earth are inside the package, the rest it would fetch from huggingface.co, which our network doesn't allow. Mean of several years after one or two to settle. Land surface (reflection, wetness, snow) must come out of our layers and not out of the Earth's files, or it won't work on our worlds. Notes of the first try: `/mnt/project-files/world-system/notes/wind.md`.
 - Keep a light way of your own in the same file (pressure from heat, wind from pressure and turning), for quick looks and as a check.
 - Proof: wind, pressure and air against the real ones by month; the monsoon turns round over India, trade winds and westerlies lie where they should.
 

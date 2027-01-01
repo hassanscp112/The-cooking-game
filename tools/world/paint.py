@@ -1,0 +1,72 @@
+"""A world as one sees it from above: bare ground, grass, woods, snow, sea, rivers.   python3 paint.py earth OUT.png [real|ours]     in a program: paint(w) -> picture 4096 x 2048
+Only for looking. Colours come from warmth and water, not from the biome's number, so that lands fade into each other as they do in nature."""
+import sys
+import numpy as np
+from PIL import Image, ImageDraw
+from scipy.ndimage import gaussian_filter as G0, map_coordinates, distance_transform_edt as D
+from world import *
+
+S = 2
+MD = ('nearest', 'wrap')
+def G(a, s): return G0(np.asarray(a, 'f4'), s, mode=MD)
+
+
+def up(a, o=1):
+    """2048 wide to 4096 wide"""
+    a = np.asarray(a, 'f4'); y = np.clip((np.arange(H * S) + .5) / S - .5, 0, H - 1); x = (np.arange(W * S) + .5) / S - .5 + 4
+    return map_coordinates(np.pad(a, ((0, 0), (4, 4)), mode='wrap'), np.meshgrid(y, x, indexing='ij'), order=o).astype('f4')
+
+
+def fb(seed, s, n=5, p=1.7):
+    """Uneven ground: sum of noises from size s down, mean 0, spread 1"""
+    r = np.random.default_rng(seed); a = 0
+    for i in range(n): b = G(r.standard_normal((H * S, W * S)).astype('f4'), max(s / 2 ** i, .55)); a = a + b / b.std() / p ** i
+    return a / a.std()
+
+
+def mix(a, c, t): return a + (np.array(c, 'f4') - a) * np.clip(t, 0, 1)[..., None]
+def step(x, a, b): return np.clip((x - a) / (b - a), 0, 1)
+
+
+def paint(w, month=6):
+    z = w.get('height').astype('f4'); land = w.get('land'); T = w.get('temp').astype('f4'); R = w.get('rain').astype('f4')
+    # water against thirst, warmth of the growing time
+    thirst = np.clip(T, 0, None) * 5.2 + 8 * (T > 0); year = R.sum(0); wet = year / np.maximum(thirst.sum(0), 90); cold = T.min(0); warm = T.max(0); mean = T.mean(0)
+    low = np.minimum(R / np.maximum(thirst, 12), 1).mean(0)                                             # share of the year with water enough
+    sea = land == 0; fill = D(sea, return_distances=False, return_indices=True)
+    U = lambda a: up(np.asarray(a, 'f4')[fill[0], fill[1]])                                             # land's numbers run on a little way into the sea, so no dark rims
+    n1, n2, n3 = fb(1, 60), fb(2, 14), fb(3, 3, 3); wet, low, cold, warm, mean = U(wet) * np.exp(.10 * n2 + .05 * n3), U(low), U(cold), U(warm), U(mean)
+    Zs = up(z); rough = np.sqrt(np.maximum(G((Zs - G(Zs, 3)) ** 2, 4), 0)); Z = Zs + np.clip(rough, 0, 500) * .55 * fb(4, 3.5, 4) * (Zs > 0); L = up(G(~sea, .75)) + .05 * n3 > .47
+    # ground
+    sand = step(fb(5, 70), -.2, .9); im = np.ones(Z.shape + (3,), 'f4') * np.array((196, 168, 124), 'f4'); im = mix(im, (214, 184, 132), sand); im = mix(im, (150, 112, 84), step(rough, 60, 260) * .75); im = mix(im, (176, 118, 78), step(fb(6, 90), .5, 1.4) * .6)
+    im = mix(im, (150, 142, 126), step(-mean, -9, -1) * .8)                                              # cold deserts are grey
+    grass = step(wet, .10, .48); g = mix(mix(np.ones(im.shape, 'f4') * np.array((158, 146, 92), 'f4'), (118, 126, 68), step(wet, .35, .75)), (142, 132, 76), step(mean, 17, 24) * (1 - step(wet, .8, 1.2))); im = mix(im * (1 - 0), (0, 0, 0), 0) * (1 - grass[..., None]) + g * grass[..., None]
+    # woods: warm wet ones deep green, northern ones dark and bluish, leafy ones lighter
+    wood = step(wet + .10 * n2, .50, 1.05) * step(warm, 9.5, 12.5) * step(low, .35, .62); leaf = np.array((70, 92, 48), 'f4'); t = mix(np.ones(im.shape, 'f4') * leaf, (40, 74, 36), step(mean, 17, 23)); t = mix(t, (54, 70, 52), step(-mean, -6.5, -1.5)); im = mix(im, (128, 124, 72), 0 * wood); im = im * (1 - .93 * wood[..., None]) + t * .93 * wood[..., None]
+    tundra = step(-warm, -11.5, -8.5); im = mix(im, (128, 122, 98), tundra * .8); im *= 1 + (.035 * n1 + .05 * n2 + (.03 + .07 * wood) * n3)[..., None]
+    rock = step(rough, 190, 420) * step(Zs, 900, 2200); im = mix(im, (122, 113, 103), rock * .7)
+    # snow that stays in the warmest month, ice
+    peak = warm - np.clip(Z - Zs, -900, 1500) * .0062; snow = step(-peak, -3.6, -.4)
+    if w.has('glacier'): snow = np.maximum(snow, step(U(w.get('glacier')), 30, 150))
+    im = mix(im, (236, 240, 244), snow)
+    # light from the north-west
+    gy, gx = np.gradient(Z); a = (gx + gy) / 260.; gy2, gx2 = np.gradient(G(Zs, 5)); b = (gx2 + gy2) / 120.; im *= np.clip(1 + .42 * np.tanh(a) + .30 * np.tanh(b), .42, 1.5)[..., None]
+    # sea by depth
+    d = np.clip(-Zs, 0, 7000); s = np.ones(im.shape, 'f4') * np.array((14, 36, 62), 'f4'); s = mix(s, (24, 58, 88), np.exp(-d / 2500)); s = mix(s, (52, 112, 128), np.exp(-d / 90) * .8); s *= (1 + .02 * n1 + np.clip(.10 * np.tanh((gx2 + gy2) / 300.), -.1, .1))[..., None]
+    if w.has('ice'): s = mix(s, (226, 234, 240), up(to_f(w.get('ice')[8])) * 1.15 - .1)
+    im = np.where(L[..., None], im, s); lake = up(G(land == 2, .6)) > .46; im[lake] = (30, 62, 84)
+    if w.has('lake'): im[(up((w.get('lake') == 3).astype('f4')) > .5)] = (222, 214, 198)
+    im = Image.fromarray(np.clip(im, 0, 255).astype('u1')); rivers(im, w); return im
+
+
+def rivers(im, w, least=250):
+    """Rivers as soft lines, wider with more water"""
+    if not (w.has('down') and w.has('flow')): return
+    q, down = w.get('flow'), w.get('down').ravel(); i = np.flatnonzero((q.ravel() > least) & (down >= 0) & (w.get('land').ravel() == 1)); j = down[i]; r = np.random.default_rng(8); jy, jx = (r.random((2, H * W)) - .5) * .7
+    y, x = np.divmod(i, W); y2, x2 = np.divmod(j, W); ok = abs(x - x2) < 3; dr = ImageDraw.Draw(im)
+    for a, b, c, e, f, g, h in zip(y[ok], x[ok], y2[ok], x2[ok], q.ravel()[i][ok], i[ok], j[ok]):
+        dr.line([(b + .5 + jx[g]) * S, (a + .5 + jy[g]) * S, (e + .5 + jx[h]) * S, (c + .5 + jy[h]) * S], fill=(44, 84, 104), width=1 if f < 6000 else 2 if f < 40000 else 3)
+
+
+if __name__ == '__main__':
+    w = World(sys.argv[1], (sys.argv[3:] or ['ours'])[0]); paint(w).save(sys.argv[2])
