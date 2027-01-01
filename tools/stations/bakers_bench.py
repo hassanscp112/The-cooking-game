@@ -94,8 +94,8 @@ def step():
     plank(p, P(-W, h - .017, z0 + .074), P(W - .010, h - .017, z0 + .074), .148, .034, UP, 'pale', .007, tone=.42)
     plank(p, P(-W + .012, h - .017, z0 + .2215), P(W, h - .017, z0 + .2215), .147, .034, UP, 'pale', tone=.62)
     plank(p, P(-W, h + .004, z1 + .010), P(W, h + .004, z1 + .010), .084, .020, (0, 1, 0), 'ochre', .004, tone=.5)
-    # its front is closed down to the bench, a hand deep under the edge
-    p.add([P(-W + .03, H - .01, z0 + .022), P(W - .03, H - .01, z0 + .022), P(W - .03, h - .032, z0 + .022), P(-W + .03, h - .032, z0 + .022)], [[3, 2, 1, 0]], [[(0, .1), (2.0, .1), (2.0, 0), (0, 0)]], 'dark', tone=.5)
+    # its front is closed down to the bench and leans against its back edge: no gap to see the ground through
+    p.add([P(-W + .03, H - .008, z0 - .004), P(W - .03, H - .008, z0 - .004), P(W - .03, h - .032, z0 + .022), P(-W + .03, h - .032, z0 + .022)], [[3, 2, 1, 0]], [[(0, .1), (2.0, .1), (2.0, 0), (0, 0)]], 'dark', tone=.5)
     for x, s in ((-W + .028, -1), (W - .028, 1)):            # and so are its ends
         plank(p, P(x, h - .034 - .055, z0 + .030), P(x, h - .034 - .055, z1 - .010), .110, .026, (1, 0, 0), 'ochre', tone=.45)
     plank(p, P(-W + .03, h - .034 - .055, z1 - .020), P(W - .03, h - .034 - .055, z1 - .020), .110, .022, (0, 1, 0), 'ochre', ends=False, tone=.55)

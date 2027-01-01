@@ -96,6 +96,8 @@ func _do(c: String) -> void:
 			var bb := bt.out(Vector2(float(w[4]), float(w[6])))
 			await super("cam %f %f %f %f %f %f %s" % [ba.x, Table.HIGH + float(w[2]), ba.y, bb.x, Table.HIGH + float(w[5]), bb.y, w[7]])
 		"cue":                                              # cue NAME: which picture of the film this is
+			if "film" in w:                                 # cue NAME film, cue NAME_ film: only what lies between them is drawn
+				RenderingServer.render_loop_enabled = not w[1].ends_with("_")
 			print("MARK cue %s %d" % [w[1], Engine.get_process_frames()])
 		"steamy":                                           # how warm it still is, and how many cards of steam
 			print("MARK warm %.2f cards %d" % [z.warm, main.kitchen.get_node("Pizzas")._steam.multimesh.visible_instance_count])
@@ -133,7 +135,7 @@ func _do(c: String) -> void:
 			var from := Vector2.ZERO
 			for i in 150:
 				var a := i * 0.16
-				var to := Vector2(cos(a), sin(a)) * minf(0.0009 * i + 0.004, d().radius - 0.034)
+				var to := Vector2(cos(a), sin(a)) * minf(0.0009 * i + 0.004, d().radius - 0.050)
 				z.spread(from, to)
 				from = to
 		"cheese":

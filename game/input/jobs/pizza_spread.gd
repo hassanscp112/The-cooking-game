@@ -22,6 +22,7 @@ var _out := [1.0]
 var _had := 0.0                  # sauce on it when you pressed
 var _pours := false
 var _aim := Vector3.ZERO
+var _there := false              # it is above the place: before that it stays level, or the first of it runs out on the way, over the near edge
 
 
 func title() -> String:
@@ -74,6 +75,7 @@ func begin(_on: Item, at: Vector3) -> void:
 	_t = 0.0
 	_down = 0.0
 	_out[0] = 1.0
+	_there = false
 	_aim = at
 	_had = _pizzas().at(_d).sauce_ml() if _pizzas().all.has(_d.id) else 0.0
 	_pours = _wants_more(f.hand().held)
@@ -109,15 +111,20 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		_pours = _pours and f.cook.kitchen.ask("pours", it) and _pizzas().at(_d).sauce_ml() - _had < SPLASH
 	else:
 		_pours = f.cook.kitchen.ask("pours", it)
-	if _pours and _down < 0.05:
+	var place := _d.global_transform * Vector3(_at.x, 0.0, _at.y)
+	var back := see * Vector3(0.008, 0, -0.030) if it.kind == "ladle" else Vector3.ZERO      # it runs out towards you
+	if not _there:
+		var gap := it.global_position - _over(0.0, place + back).origin
+		_there = Vector2(gap.x, gap.z).length() < 0.035 or _t > 0.9
+	if _pours and _down < 0.05 and not _there:
+		pass
+	elif _pours and _down < 0.05:
 		_tip = move_toward(_tip, 1.45 if it.kind == "ladle" else 1.75, dt * 1.9)
 	else:
 		_tip = move_toward(_tip, 0.0, dt * 6.0)
 		if it.kind == "ladle" and _tip < 0.6:
 			_down = move_toward(_down, 1.0, dt * 4.5)
-	var place := _d.global_transform * Vector3(_at.x, 0.0, _at.y)
-	var back := see * Vector3(0.008, 0, -0.030) if it.kind == "ladle" else Vector3.ZERO      # it runs out towards you
-	var over: Transform3D = _pour._over(_tip, place + back + Vector3.UP * (0.075 + 0.02 * _tip))
+	var over := _over(_tip, place + back)
 	if it.kind != "ladle" or _down <= 0.0:
 		return over
 	var p := _pizzas().at(_d)
@@ -136,3 +143,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	var level := Basis(Vector3.UP, f.cook.yaw + float(it.card.get("points", 0.0)))
 	var on := Transform3D(level, Vector3(place.x, high, place.z))
 	return over.interpolate_with(on, smoothstep(0.0, 1.0, _down))
+
+
+func _over(tip: float, place: Vector3) -> Transform3D:
+	return _pour._over(tip, place + Vector3.UP * (0.075 + 0.02 * tip))

@@ -87,7 +87,7 @@ func _one(it: Item) -> Array:
 			what = "%.0f cm" % (off * 100.0)
 		elif f.job == "empty":                               # held still it runs out there, a click puts it back
 			off = f.empty.back.distance_to(was.origin)
-		if off > NEAR:
+		if off > NEAR and not (it is Dough and f.job == "pull"):      # holding pulls it, also over its own place. A click puts it down, see below
 			no.append("%s: %s%s" % [a, what, " " + f.over.kind if f.over else ""])
 	f.look_to(mid)
 	await wait(0.12)
