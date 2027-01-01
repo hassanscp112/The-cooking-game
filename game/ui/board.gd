@@ -640,7 +640,7 @@ func _page_cart() -> void:
 func _page_pause() -> void:
 	_offers = _offered()
 	var more := 54.0 * _offers.count("+")
-	_big = Vector2(520, 522 + more)
+	_big = Vector2(520, 576 + more)
 	var y := PAD.y - 4
 	var who := Control.new()
 	who.material = Chalk.mat()
@@ -672,8 +672,9 @@ func _page_pause() -> void:
 		put_away()
 		tidy.emit())
 	_press(y + 108, "pad" if PadInput.on else "mouse" if not Hud.by_touch() else "finger", "Controls", func() -> void: show_page("controls", _cam, false))
-	_press(y + 162, "ladle", "Settings", func() -> void: show_page("settings", _cam, false))
-	var out := _press(y + 216, "leave", "Leave", Callable())
+	_switch(y + 162, "book", "Tutorial", "guide")
+	_press(y + 216, "ladle", "Settings", func() -> void: show_page("settings", _cam, false))
+	var out := _press(y + 270, "leave", "Leave", Callable())
 	out.pressed.connect(func() -> void:
 		if out.text == "Leave" and _all_go(out):
 			return

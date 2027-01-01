@@ -273,8 +273,7 @@ func _collar() -> Vector2:
 	var shafts := t.cart.get_node("Shafts") as Node3D
 	var two := pair()
 	if two and two.couple:                                    # the end of the pole hangs in the rope between the two
-		var hangs_: Vector3 = t.cart.global_transform.affine_inverse() * (two.couple.middle() + Vector3.DOWN * two.couple.low()) - shafts.position
-		return Vector2(-atan2(hangs_.z, hangs_.x), atan2(hangs_.y, Vector2(hangs_.x, hangs_.z).length()) - atan2(Couple.END.y, Couple.END.x))
+		return two.couple.turned(two.couple.low())
 	var to: Vector3 = t.cart.global_transform.affine_inverse() * on("front", TIP) - shafts.position
 	return Vector2(-atan2(to.z, to.x), atan2(to.y - OpenCart.TIP.y, Vector2(to.x, to.z).length()))
 
@@ -285,6 +284,12 @@ func _shafts(_dt: float) -> void:
 	var at := Vector2(t._bend, 0.0) if by_hand else _collar() if t.ready_for_it() and (pair() == null or pair().second_ready()) else Vector2.ZERO
 	var e := maxf(up, done)
 	shafts.rotation = Vector3(0, at.x * (1.0 if by_hand else smoothstep(0.5, 1.0, e)), lerpf(-OpenCart.LIES, at.y, e) + 0.05 * sin(PI * _joined))      # pushed together they are lifted a little
+	for i in 2:                                               # on the side of a hill the cart leans and the horse doesn't: each shaft stays at its own shoulder
+		var one := shafts.get_node_or_null("Shaft_r" if i else "Shaft_l") as Node3D
+		if one:
+			var alone: bool = pair() == null and not by_hand and t.ready_for_it()
+			var at_it := shafts.global_transform.affine_inverse() * on("front", Vector3(OpenCart.TIP.z * (1.0 if i else -1.0), TIP.y, TIP.z)) if alone else OpenCart.TIP
+			one.rotation.z = clampf(atan2(at_it.y - OpenCart.TIP.y, OpenCart.TIP.x), -0.09, 0.09) * smoothstep(0.5, 1.0, e)
 	shafts.reset_physics_interpolation()                      # or one sees them where they were before they turned
 
 
@@ -414,7 +419,7 @@ func _draw_reins(dt: float) -> void:
 		var sway: float = 0.010 * sin(TAU * h._beat + i) * clampf(t.v, 0.0, 1.0)
 		for k in BACK + 1:
 			var u := k / float(BACK)
-			var q := hame.lerp(hand, u)
+			var q := hame.lerp(hand, u) + ((held[i] as Vector3) - hand) * smoothstep(0.55, 1.0, u)      # its end is in the fist, what hangs before it swings after
 			var wave := 0.0
 			if flick < 1.0:                                      # from the hand to its head
 				var d := (1.0 - u) - flick * 1.3

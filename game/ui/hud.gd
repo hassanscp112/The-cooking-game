@@ -36,6 +36,7 @@ var kitchen: Kitchen
 var view: PixelView
 var _on := false                 # cooking
 var _cart := {}
+var _asks := ""
 var _note := Label.new()
 var _toast := Label.new()
 var _speed := Label.new()
@@ -43,6 +44,7 @@ var _glass := Control.new()      # the buttons of a phone
 var _aim := Control.new()
 var _names := Control.new()
 var orders := OrderFan.new()     # every slip at once, see evening/order_fan.gd
+var guide := GuidePage.new()     # somebody shows you how to cook, see guide/
 var smell: Smell
 var _burns := Control.new()      # where it burns while you look elsewhere
 var signs := Signs.new()         # what a friend shows you
@@ -125,7 +127,8 @@ func _ready() -> void:
 	signs.kitchen = kitchen
 	signs.view = view
 	signs.hud = self
-	for c: Control in [orders, _names, _burns, signs, _row, _aim, _glass, front, _call]:
+	guide.hud = self
+	for c: Control in [orders, _names, _burns, signs, _row, guide, _aim, _glass, front, _call]:
 		c.set_anchors_preset(PRESET_FULL_RECT)
 		c.mouse_filter = MOUSE_FILTER_IGNORE
 		add_child(c)
@@ -189,6 +192,7 @@ func _fit() -> void:
 
 func _draw_front() -> void:
 	_draw_cart()
+	_draw_asks()
 	var at := Vector2(_safe.position.x + 34, size.y - 268)
 	for i in 3:
 		var t: String = ["The", "Cooking", "Game"][i]
@@ -199,9 +203,10 @@ func _draw_front() -> void:
 	front.draw_string(FONT, Vector2(at.x + 4, size.y - 26), "Test " + str(ProjectSettings.get_setting("application/config/version")), HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL, CHALK)
 
 
-## what stands in chalk on the iron of the pot: the cart one can go on with, {day, coins}. Empty: nothing
-func cart(what: Dictionary) -> void:
+## what stands in chalk on the iron of the pot: the cart one can go on with, {day, coins}. Empty: nothing. `asks`: or what the words in the soup answer
+func cart(what: Dictionary, asks := "") -> void:
 	_cart = what
+	_asks = asks
 	front.queue_redraw()
 
 
@@ -219,6 +224,13 @@ func _draw_cart() -> void:
 	Marks.draw(front, "coin", Vector2(x + a + 48.0, y - 10.0), 2.5, Color(0.93, 0.72, 0.34))
 	front.draw_string_outline(FONT, Vector2(x + a + 70.0, y), all, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD, EDGE, INK)
 	front.draw_string(FONT, Vector2(x + a + 70.0, y), all, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD, CHALK)
+
+
+## a question, and the words in the soup are its answers
+func _draw_asks() -> void:
+	if _asks:
+		front.draw_string_outline(FONT, Vector2(0, size.y - 22.0), _asks, HORIZONTAL_ALIGNMENT_CENTER, size.x, 38, 12, INK)
+		front.draw_string(FONT, Vector2(0, size.y - 22.0), _asks, HORIZONTAL_ALIGNMENT_CENTER, size.x, 38, CHALK)
 
 
 func kitchens(found: Dictionary) -> void:
@@ -282,6 +294,7 @@ func _turned() -> void:
 	_glass.visible = _on and touch and not board.open()
 	_aim.visible = _on and not board.open()
 	_row.visible = _aim.visible
+	guide.visible = _aim.visible
 	_names.visible = _on
 	_burns.visible = _on and not board.open()
 	signs.visible = _burns.visible
@@ -836,8 +849,9 @@ func _draw_word() -> void:
 	_aim.draw_string_outline(FONT, p, _word, HORIZONTAL_ALIGNMENT_CENTER, size.x, big, EDGE, Color(INK, a))
 	_aim.draw_string(FONT, p, _word, HORIZONTAL_ALIGNMENT_CENTER, size.x, big, Color(CHALK, a))
 	if _more:
-		_aim.draw_string_outline(FONT, p + Vector2(0, 30), _more, HORIZONTAL_ALIGNMENT_CENTER, size.x, 24, EDGE, Color(INK, a))
-		_aim.draw_string(FONT, p + Vector2(0, 30), _more, HORIZONTAL_ALIGNMENT_CENTER, size.x, 24, Color(_tint, a * 0.9))
+		var under := p + Vector2(0, big)
+		_aim.draw_string_outline(FONT, under, _more, HORIZONTAL_ALIGNMENT_CENTER, size.x, big - 6, EDGE, Color(INK, a))
+		_aim.draw_string(FONT, under, _more, HORIZONTAL_ALIGNMENT_CENTER, size.x, big - 6, Color(_tint, a * 0.85))
 
 
 # ------------------------------------------------------------ where the finger is

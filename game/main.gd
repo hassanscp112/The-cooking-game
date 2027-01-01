@@ -249,6 +249,7 @@ func _exit_tree() -> void:
 	get_tree().paused = false
 	Settings.forget()
 	Letters.forget()
+	Basics.forget()
 	Chalk.forget()
 	Sketch.forget()
 	Paint.forget()

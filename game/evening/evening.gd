@@ -298,6 +298,7 @@ func _wishes(n: int, kind: String) -> void:
 	var c := can()
 	c.parent = parent_of(n)
 	c.big = slips.get(c.parent, {})
+	c.learns = Guide.wanted() and not Guide.can_cook()
 	var w := Wishes.pick(kind, c, _luck)
 	recent.append(w.id)
 	if recent.size() > 14:
