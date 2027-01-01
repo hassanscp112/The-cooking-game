@@ -45,7 +45,7 @@ func _flames(n: int, dots: Vector2) -> MultiMeshInstance3D:
 	s.material_override = m
 	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	s.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	s.custom_aabb = AABB(Vector3(-4, 0, -4), Vector3(8, 5, 8))
+	s.custom_aabb = Around.WORLD
 	s.visible = false
 	return s
 
