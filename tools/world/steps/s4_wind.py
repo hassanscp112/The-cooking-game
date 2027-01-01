@@ -6,7 +6,7 @@ its own weather. What the package's own physics gets wrong we mended by law, nev
 Weather is chance: one year of it is one throw of the dice. So several years run side by side, each from its own seed, one on every core, and we keep the mean.
 First the ground settles on a coarse globe, then the years that count run on a finer one. At the end coasts are made sharp: the model knows the air over land,
 ice and open water of every cell apart, and the fine map says which of them a place is.
-`quick` is the light way of our own: heat of the air from sun and sea, pressure from heat, wind from pressure and turning. 5 seconds, for quick looks and as a check.
+`quick` is the light way of our own: heat of the air from sun and sea, pressure from heat, wind from pressure and turning. 3 seconds, for quick looks and as a check.
 
 Needs: pip install jcm==3.1.0 jax==0.10.2 jaxlib==0.10.2 flax==0.12.8 (the weather model; flax 0.12.10 doesn't fit this jax)."""
 import os, sys, time
@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from world import *
 
 MEMBERS = 4                 # runs side by side, one core each
-SETTLE = (21, 540)          # fineness of the globe (waves round it) and days for the ground to settle
+SETTLE = (21, 1095)         # fineness of the globe (waves round it) and days for the ground to settle and the plants to come: every world begins bare
 COUNT = (31, 60, 1095)      # fineness, days to get used to it, days that count
 KINDS = (dict(stir=0.0), dict())      # the runs take turns with these changes of s4_air.FREE: two kinds of tall clouds. Nobody knows how to sum up clouds smaller than a cell; the package's own are better
                             # where the sea feeds them evenly, ours over hot land and the monsoons, and their mean beats both, in the Americas as in the rest, like the mean of many models in the climate reports
@@ -23,6 +23,8 @@ BLUR = 0.9                  # cells of the model's grid, takes the ripples of it
 DRAIN = dict(deep=100.0, drag=3e-3, wide=2.0, calm=3.0)     # m, depth of the cold air that runs down slopes; its drag on the ground; cells of grid c over which a slope is taken; K of cold that the wind stirs away before anything runs
 FRESH = (-1.54, 0.32)       # K and share: air 2 m above water is as warm as the water, plus the first, plus this share of how much warmer the stirred air 400 m up is. Our model has that air too warm by
                             # a steady amount, because rain that dries up as it falls doesn't cool it. Measured on the seas round the Americas; on all other seas the error falls from 1.4 to 0.6 K
+PULL = dict(deep=300.0, drag=3e-5, wide=2.5)   # the wind near the sea blows toward warm water, because the lowest kilometre takes on its warmth and grows light (Lindzen and Nigam 1987). The model's thick lowest layers
+                            # follow the water only to eight tenths: m of air that is missing, 1/s drag of ground and clouds, cells of smoothing. It puts the calm belt in its place
 LAPSE = 0.006               # K a metre, how air is brought down to the height of the sea
 
 
@@ -51,6 +53,13 @@ def drain(height, chill):
     return np.stack([u, v], 1)
 
 
+def pull(sst):
+    """What the warmth of the water adds to the wind near the sea."""
+    from scipy.ndimage import gaussian_filter
+    T = np.stack([gaussian_filter(np.asarray(t, 'f8'), PULL['wide'], mode=('nearest', 'wrap')) for t in sst]); y = np.radians(lats(CH))[:, None]; dy = 6.371e6 * np.pi / CH; f = 2 * 7.292e-5 * np.sin(y); r = PULL['drag']; g = 9.81 / 300 * PULL['deep']
+    px = -g * (np.roll(T, -1, -1) - np.roll(T, 1, -1)) / (2 * dy * np.maximum(np.cos(y), .05)); py = g * np.gradient(T, axis=-2) / dy; return np.stack([-(r * px + f * py), f * px - r * py], 1) / (r * r + f * f)
+
+
 def fine(M, still, landc, ice, height=None, sst=None):
     """From the model's grid to grid c, with sharp coasts. M: means by month."""
     from scipy.ndimage import gaussian_filter
@@ -61,6 +70,7 @@ def fine(M, still, landc, ice, height=None, sst=None):
     M = dict(M, tL=M['tL'] + LAPSE * np.maximum(still['orog'], 0))
     pressure = up(M['slp']); weigh = np.cos(np.radians(lats(CH)))[:, None]; pressure += 1011 - (pressure * weigh).sum((-2, -1), keepdims=True) / (weigh.sum() * CW)
     wind = np.stack([mix('uL', 'uI', 'uS'), mix('vL', 'vI', 'vS')], 1)
+    if sst is not None: wind += ((1 - f) * (1 - ice))[:, None] * pull(sst)
     if height is not None and 'chill' in M: wind += landc * drain(height, np.maximum(up(M['chill']), 0))
     air = mix('tL', 'tI', 'tS') - 273.15
     if sst is not None and 'stir' in M: air += s * (sst + FRESH[0] + FRESH[1] * (up(M['stir']) - 273.15 - sst) - (up(M['tS']) - 273.15))
@@ -74,7 +84,7 @@ def means(runs):
 def run(w, members=MEMBERS, settle=SETTLE, count=COUNT, kinds=KINDS, **kw):
     from concurrent.futures import ProcessPoolExecutor; import multiprocessing as mp
     height, land, sst, ice = (np.asarray(w.get(k)) for k in ('height', 'land', 'sst', 'ice')); cores = sorted(os.sched_getaffinity(0)) if hasattr(os, 'sched_getaffinity') else list(range(os.cpu_count()))
-    jobs = [(cores[k % len(cores)], k, height, land, sst, ice, {**kw, 'free': {**kinds[k % len(kinds)], **kw.get('free', {})}}, settle, count) for k in range(members)]
+    jobs = [(cores[k % len(cores)], k, height, land, sst, ice, {**kw, **{p: {**kinds[k % len(kinds)].get(p, {}), **kw.get(p, {})} for p in ('free', 'ground')}}, settle, count) for k in range(members)]
     with ProcessPoolExecutor(min(members, len(cores)), mp_context=mp.get_context('spawn')) as pool: runs = list(pool.map(member, jobs))
     M, still = means(runs)
     for k, a in fine(M, still, to_c(land > 0), ice, height, sst).items(): w.put(k, a)
