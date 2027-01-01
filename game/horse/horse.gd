@@ -109,6 +109,25 @@ func dress(look := "brown", hide: Array = []) -> void:
 	stand_at(position, yaw)
 
 
+## Something more on the same bones, out of a file of its own, like the saddle
+static func also(sk: Skeleton3D, model: String, paint: String) -> Array[MeshInstance3D]:
+	var whole: Node = (load(model) as PackedScene).instantiate()
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://travelers/traveler.gdshader")
+	m.set_shader_parameter("paint", load(paint))
+	var out: Array[MeshInstance3D] = []
+	for n: MeshInstance3D in whole.find_children("*", "MeshInstance3D", true, false):
+		n.get_parent().remove_child(n)
+		n.owner = null
+		n.material_override = m
+		n.extra_cull_margin = 0.8
+		sk.add_child(n)
+		n.skeleton = NodePath("..")
+		out.append(n)
+	whole.free()
+	return out
+
+
 func stand_at(p: Vector3, facing: float) -> void:
 	yaw = facing
 	position = Vector3(p.x, ground.call(p), p.z)
