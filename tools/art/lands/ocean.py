@@ -6,6 +6,7 @@ import boats
 import cliffs_clouds
 import cliffs_things
 import clouds
+import towers
 from landbuild import Land
 from landkit import N
 
@@ -23,6 +24,8 @@ clouds.puffs(land.file('puffs.png'), low=900, high=1700, cover=.42, long=2100, f
 land.png_import('puffs.png')
 cliffs_clouds.fleet(land.file('fleet.png'))
 land.png_import('fleet.png')
+towers.towers(land.file('towers.png'))
+land.png_import('towers.png')
 clouds.horizon(land.file('horizon.png'), [(1., .0005, 5, .5)], 12, 9.)
 land.png_import('horizon.png')
 land.save(bed)

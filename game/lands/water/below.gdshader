@@ -15,6 +15,7 @@ uniform float level = 0.0;                                    // the water stand
 uniform float glimmer = 0.0;                                  // at night whatever moves in the sea lights it up
 uniform float moves = 0.0;                                    // 0 to 1: how much it does
 uniform float wags = 0.0;                                     // a fish: to the sides, a whale: up and down (below 0)
+uniform float arch = 0.0;                                     // see afloat.gdshader
 uniform float beats = 7.0;
 varying vec3 at;
 varying vec3 face;
@@ -27,7 +28,9 @@ void vertex() {
 		float ph = clock * beats * (0.8 + 0.4 * INSTANCE_CUSTOM.x) + INSTANCE_CUSTOM.y * 6.3;
 		v.z += sin(ph + v.x * 5.0) * wags * clamp(0.3 - v.x * 1.6, 0.05, 1.0);
 	} else if (wags < 0.0) {
-		v.y -= sin(clock * beats + v.x * 0.16) * wags * pow(clamp((2.0 - v.x) / 11.0, 0.0, 1.3), 2.0);
+		float back = clamp((-2.0 - v.x) / 7.5, 0.0, 1.4);
+		v.y += (arch - wags * sin(clock * 1.5 + v.x * 0.16)) * back * back;
+		v.x += arch * back * back * 0.28;
 	}
 	at = (homely(MODEL_MATRIX) * vec4(v, 1.0)).xyz;
 	float d = max(level - at.y, 0.0);

@@ -37,6 +37,7 @@ var _dive := {t = 40.0, at = Vector2(60, -70), way = 0.6, round = 0}
 var _night := 0.0
 var _now := {}
 var _deck: ShaderMaterial
+var _tower: ShaderMaterial
 var _rain: ShaderMaterial
 var _roof: ShaderMaterial
 var _flown := Vector2.ZERO
@@ -338,7 +339,7 @@ func _alive() -> void:
 				t.append(k + j)
 	_put(_mesh(w, uv, l, t), "glider", 1)
 	sea.waves.feed(land.mat("glider"))
-	_whale = _mesh_of("whale", "whale")
+	_whale = _mesh_of("leviathan", "whale")
 	var m := land.mat("whale")
 	m.set_shader_parameter("stuff", load("res://assets/scans/ash.png"))
 	m.set_shader_parameter("tint", Vector3(0.30, 0.34, 0.38))
@@ -346,7 +347,7 @@ func _alive() -> void:
 	m.set_shader_parameter("shines", 1.0)
 	_whale.visible = false
 	add_child(_whale)
-	_deep = _mesh_of("whale", "whale_below")
+	_deep = _mesh_of("leviathan", "whale_below")
 	_deep.visible = false
 	add_child(_deep)
 	_under("whale_below", "res://assets/scans/ash.png", Vector3(1.0, 1.25, 1.25))
@@ -358,6 +359,15 @@ func _alive() -> void:
 
 const UP_EACH := 9.0                                          # so long from one breath to the next,
 const BREATHS := 4                                            # so many, and then it stays down
+const GLIDE := 30.0
+func _bends(tail: float, beat: float) -> void:
+	land.mat("whale").set_shader_parameter("arch", tail)
+	land.mat("whale").set_shader_parameter("beat", beat)
+	land.mat("whale").set_shader_parameter("clock", sea.waves.clock)
+	land.mat("whale_below").set_shader_parameter("arch", tail)
+	land.mat("whale_below").set_shader_parameter("wags", -beat)
+
+
 ## a whale comes up, breathes out, sinks a little, comes again, and after the last breath bends its back high and is gone for two minutes. It comes up somewhere else round the eye
 func _swims(dt: float) -> void:
 	_dive.t += dt
@@ -372,6 +382,19 @@ func _swims(dt: float) -> void:
 			_dive.at = Vector2(c.global_position.x, c.global_position.z) + Vector2.from_angle(a) * 85.0
 			_dive.way = a + 1.9
 		t = _dive.t
+	var ahead := Vector2(cos(_dive.way), sin(_dive.way))
+	var glides: float = t - UP_EACH * BREATHS - 14.0          # it has gone down, and some time later it goes by right under the one who was watching
+	if glides > 0.0 and glides < GLIDE and sea.waves.now.wind < 16.0:
+		if glides - dt <= 0.0 or not _dive.has("by"):
+			_dive.by = float(_dive.round) * 1.3 + 0.4
+		var w := Vector2.from_angle(_dive.by)
+		var q := boat.still + w * (glides / GLIDE - 0.5) * GLIDE * 3.4 + Vector2(-w.y, w.x) * sin(glides * 0.13) * 2.0
+		_whale.visible = false
+		_deep.visible = true
+		var deep := 4.6 + 5.0 * pow(absf(glides / GLIDE - 0.5) * 2.0, 2.0)
+		_deep.transform = Transform3D(Basis(Vector3.UP, -_dive.by) * Basis(Vector3.RIGHT, sin(glides * 0.3) * 0.12), Vector3(q.x, sea.waves.height(q, 0.0, 20.0) - deep, q.y))
+		_bends(0.0, 0.55)
+		return
 	var on: bool = t < UP_EACH * BREATHS and not _now.is_empty() and sea.waves.now.wind < 16.0
 	_whale.visible = on
 	_deep.visible = on
@@ -379,14 +402,22 @@ func _swims(dt: float) -> void:
 		return
 	var n := int(t / UP_EACH)
 	var f := fposmod(t, UP_EACH)
-	var ahead := Vector2(cos(_dive.way), sin(_dive.way))
 	var p: Vector2 = _dive.at + ahead * t * 2.3
 	var last := n == BREATHS - 1
 	var up := sin(clampf(f / 6.5, 0.0, 1.0) * PI)
-	var tip := cos(clampf(f / 6.5, 0.0, 1.0) * PI) * (0.17 if last else 0.09)       # head up first, then down
-	var y := sea.waves.height(p, 0.0, 14.0) - 2.0 + up * (3.4 if last else 2.7)
+	var tip := cos(clampf(f / 6.5, 0.0, 1.0) * PI) * 0.09       # head up first, then down
+	var y := sea.waves.height(p, 0.0, 14.0) - 2.0 + up * 2.7
+	var tail := 0.0
+	if last:                                                 # it bends its back high, goes down head first, and its tail is the last one sees of it
+		var g := smoothstep(2.6, 6.2, f)
+		tip = lerpf(0.13, -0.62, g)
+		y += 0.6 * up - 2.2 * smoothstep(5.4, 8.8, f)
+		tail = 3.0 * smoothstep(3.4, 5.6, f)
+		y = maxf(y, -12.0)
+	_bends(tail, 0.25)
 	_whale.transform = Transform3D(Basis(Vector3.UP, -_dive.way) * Basis(Vector3.BACK, tip), Vector3(p.x, y, p.y))
 	_deep.transform = _whale.transform
+	sea.stir.touch(_whale, p + ahead * 1.5, ahead, 4.2, 1.1, 0.5 * up)
 	if f >= 1.5 and _dive.get("breath", -1) != _dive.round * 10 + n:
 		_dive.breath = _dive.round * 10 + n
 		var hole := p + ahead * 5.2
@@ -423,6 +454,28 @@ func _clouds() -> void:
 	n.layers = 2
 	add_child(n)
 	sea.glass.shows(n)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = true
+	mm.mesh = _ships.mesh
+	var stand: Array = [[0.02, 0.1, 0.0, 0.30], [0.17, 0.9, 1.0, 0.18], [0.30, 0.4, 0.0, 0.42], [0.46, 0.6, 1.0, 0.22], [0.60, 0.1, 1.0, 0.36], [0.75, 0.9, 0.0, 0.26], [0.88, 0.4, 1.0, 0.15]]      # where (turns), which, which way round, how wide
+	mm.instance_count = stand.size()
+	for i in stand.size():
+		mm.set_instance_transform(i, Transform3D.IDENTITY)
+		mm.set_instance_color(i, Color(stand[i][0], 0, 0))
+		mm.set_instance_custom_data(i, Color(stand[i][1], stand[i][2], stand[i][3], 0.3))
+	mm.custom_aabb = AABB(Vector3(-1e5, -500, -1e5), Vector3(2e5, 9000, 2e5))
+	_tower = land.mat("tower")
+	_tower.set_shader_parameter("heaps", load(land.path("towers.png")))
+	_tower.render_priority = -99                             # behind the clouds that sail
+	var far := MultiMeshInstance3D.new()
+	far.multimesh = mm
+	far.material_override = _tower
+	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	far.layers = 2
+	add_child(far)
+	sea.glass.shows(far)
 	_roof = land.mat("overcast")
 	_roof.render_priority = -96
 	var r := MeshInstance3D.new()
@@ -484,7 +537,7 @@ func hour(now: Dictionary) -> void:
 	_now = now
 	var night: float = clampf(now.stars * 1.3, 0.0, 1.0)
 	_night = night
-	lit = maxf(smoothstep(0.62, 0.36, (now.sun as Vector3).y), smoothstep(0.75, 1.0, closed()) * 0.6)
+	lit = maxf(maxf(night, smoothstep(0.62, 0.36, (now.sun as Vector3).y)), smoothstep(0.75, 1.0, closed()) * 0.6)
 	land.mat("boat").set_shader_parameter("lamp", Vector3(1.25, 0.82, 0.38) * lit)
 	_deck.set_shader_parameter("cloud", now.cloud)
 	_deck.set_shader_parameter("under", now.under)
@@ -493,6 +546,10 @@ func hour(now: Dictionary) -> void:
 	var g := closed()
 	_deck.set_shader_parameter("cover", lerpf(0.60, 1.1, g))
 	_deck.set_shader_parameter("swell", lerpf(1.0, 1.9, g))
+	_tower.set_shader_parameter("cloud", now.cloud)
+	_tower.set_shader_parameter("under", now.under)
+	_tower.set_shader_parameter("disc", land.sky.get_shader_parameter("disc"))
+	_tower.set_shader_parameter("there", 1.0 - smoothstep(0.35, 0.9, g))
 	_roof.set_shader_parameter("cloud", now.cloud)
 	_roof.set_shader_parameter("under", now.under)
 	_roof.set_shader_parameter("closed", g)
@@ -526,8 +583,9 @@ func _process(dt: float) -> void:
 	_spume.visible = sea.waves.now.wind > 6.0
 	var swing := boat.global_basis.inverse() * Vector3.DOWN    # the lamp hangs straight down, a little late
 	_lamp.basis = _lamp.basis.slerp(Basis(Quaternion(Vector3.DOWN, swing.normalized())), 1.0 - exp(-dt * 3.0)).orthonormalized()
-	land.fire(_lamp.global_position - land.place + Vector3(0, -0.16, 0), Vector3(1.0, 0.60, 0.26) * 2.6 * lit * clampf(1.15 - (_now.sun as Vector3).y * 1.1 - (_now.up as Vector3).y * 0.5 if _now else 1.0, 0.12, 1.0))
+	land.fire(_lamp.global_position - land.place + Vector3(0, -0.16, 0), Vector3(1.0, 0.60, 0.26) * 2.6 * lit * maxf(_night, clampf(1.15 - (_now.sun as Vector3).y * 1.1 - (_now.up as Vector3).y * 0.5 if _now else 1.0, 0.12, 1.0)))
 	_flown += sea.waves.wind_to() * dt * sea.waves.now.wind * 0.0011
+	_tower.set_shader_parameter("gone", _gone * 0.0004)
 	_roof.set_shader_parameter("gone", _flown)
 	_wait -= dt
 	if _wait < 0.0:

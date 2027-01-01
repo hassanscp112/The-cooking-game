@@ -13,12 +13,18 @@ uniform vec3 weed_tint = vec3(0.55, 0.62, 0.38);
 uniform float shines = 0.25;                                  // how wet it always is
 uniform float wets_to = 0.10;                                 // so high over its own waterline it stays wet
 uniform vec3 lamp = vec3(0.0);                                // the light behind the glass
+uniform float arch = 0.0;                                     // something that swims lifts its tail so high (m) out of the water
+uniform float beat = 0.0;                                     // and moves it so far, up and down
+uniform float clock = 0.0;
 varying vec3 at;
 varying vec3 own;
 varying vec3 face;
 
 void vertex() {
 	own = VERTEX;
+	float back = clamp((-2.0 - VERTEX.x) / 7.5, 0.0, 1.4);
+	VERTEX.y += arch * back * back + beat * sin(clock * 1.5 + VERTEX.x * 0.16) * back * back;
+	VERTEX.x += arch * back * back * 0.28;
 	at = (homely(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
 	face = normalize(mat3(MODEL_MATRIX) * NORMAL);
 }

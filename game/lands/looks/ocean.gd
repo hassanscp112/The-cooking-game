@@ -13,6 +13,7 @@ const LOOK := {
 		bed = {shader = "res://lands/ocean/bed.gdshader"},
 		open = {shader = "res://lands/water/open.gdshader", cells = 128, finest = 0.4, rings = 8},
 		deck = {shader = "res://lands/cliffs/deck.gdshader"},
+		tower = {shader = "res://lands/ocean/tower.gdshader"},
 		overcast = {shader = "res://lands/ocean/overcast.gdshader"},
 		boat = {shader = "res://lands/water/afloat.gdshader"},
 		hull_below = {shader = "res://lands/water/below.gdshader"},

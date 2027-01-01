@@ -82,6 +82,8 @@ func act(w: PackedStringArray) -> void:
 
 
 func _ride() -> void:
+	if not _rides:
+		return
 	if _rides[0] == "beside":
 		var o: Floater = land.own.boat
 		var a := o.yaw + deg_to_rad(float(_rides[1]))

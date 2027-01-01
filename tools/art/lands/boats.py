@@ -89,7 +89,7 @@ def log(land):
 
 def whale(land):
     """a big one, only what the sea ever shows of it: a long dark back with a small fin far behind. Its head stays a smooth end: nothing in it has a face. x: where it swims to"""
-    def f(p):
+    def f(p, whole=False):
         x = p[..., 0]
         p = np.stack([x, p[..., 1] + .021 * x ** 2 + .012 * np.maximum(-x - 3, 0) ** 2, p[..., 2]], -1)      # it bends its back: only the middle of it comes out of the water
         k = np.clip((x + 9.) / 18., 0, 1)
@@ -99,7 +99,14 @@ def whale(land):
         u = p - np.array([-4.6, .02, 0])                         # the fin: bent back, thin
         fin = np.maximum(np.abs(u[..., 2]) - .075 * (1 - .6 * step(0, .55, u[..., 1])), np.maximum(u[..., 0] - .55 + 1.25 * u[..., 1] ** 1. * 1.0, -u[..., 0] - .50 - .75 * u[..., 1]))
         fin = np.maximum(fin, u[..., 1] - .72)
-        return smin(o, fin * .7, .12) + .012 * noise(p * [.3, 1, 1], .5, 75, 2)
+        o = smin(o, fin * .7, .12)
+        if whole:                                            # the tail: a wide flat crescent, lying level, its tips bent back
+            w = np.abs(p[..., 2])
+            lead = -8.3 - .62 * w - .10 * w ** 2
+            trail = lead - 1.05 * np.clip(1 - w / 2.35, 0, 1) ** .6 + .34 * np.exp(-(w / .22) ** 2)
+            fluke = np.maximum(np.maximum(p[..., 0] - lead, trail - p[..., 0]), np.abs(p[..., 1] + .10) - .12 * (1 - .25 * w))
+            o = smin(o, np.maximum(fluke, w - 2.3) * .7, .25)
+        return o + .012 * noise(p * [.3, 1, 1], .5, 75, 2)
     v, n, t = carve(f, (-9.2, -5.4, -1.9), (9.2, 1.0, 1.9), .14, .02)
     c = np.ones((len(v), 4))
     c[:, 0] = .9
@@ -108,3 +115,10 @@ def whale(land):
     t, v, n, c = thin_more(v, n, c, t, .02)
     keep = (v[t][:, :, 1] > -3.2).any(1)
     land.shape('whale', v, n, t[keep], 'whale', c, v[:, [0, 2]] / 3, kind=True)
+    v, n, t = carve(lambda p: f(p, True), (-12.2, -5.8, -2.6), (9.2, 1.0, 2.6), .13, .02)      # all of it, for when one sees it under the water or its tail in the air
+    c = np.ones((len(v), 4))
+    c[:, 0] = .9
+    c[:, 1] = step(.25, .6, noise(v * [.18, 1, 1], .8, 76, 3)) * .5
+    c[:, 2] = 0
+    t, v, n, c = thin_more(v, n, c, t, .02)
+    land.shape('leviathan', v, n, t, 'whale', c, v[:, [0, 2]] / 3, kind=True)
