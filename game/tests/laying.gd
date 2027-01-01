@@ -85,6 +85,8 @@ func _board() -> void:
 		await wheel(n)
 		if n:
 			check("so many steps of 15 degrees", off(yaw(f.laying.lie), was + n * 15.0) < 1.5 or off(yaw(f._place.basis), was + n * 15.0) < 7.6, [was, yaw(f._place.basis)])
+			check("the line has turned with it", off(yaw(f._place.basis), yaw(f.laying.lie)) < 7.6, [yaw(f._place.basis), yaw(f.laying.lie), f._place.origin])
+			check("and isn't far from where one looks", f._place.origin.distance_to(f._spot) < 0.85, [f._place.origin, f._spot])
 			check("along the sides of the counter", absf(fposmod(yaw(f._place.basis) + 7.5, 15.0) - 7.5) < 0.5, yaw(f._place.basis))
 			check("it turned in the hands too", off(yaw(it.global_basis), yaw(f.laying.lie)) < 4.0, [yaw(it.global_basis), yaw(f.laying.lie)])
 		await lands(it, true)
