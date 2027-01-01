@@ -5,6 +5,7 @@ extends Node3D
 const TALL := 1.64
 const COLORS := [Color("d09a2c"), Color("a8321f"), Color("2f748c"), Color("5f7d34")]
 const LEAN := 0.36               # how far the head can come over the table
+const ALONG_ARM := 2.4          # radians a hanging hand turns for every metre that it is behind its shoulder
 const SITS := 0.74               # your eyes over what you sit on
 const ON_LOG := 0.09             # and so much more on a log, where nobody has to duck: where the hood of the figure is
 const KNEEL := 0.97              # lower than this under your eyes, and you go down on a knee for it
@@ -161,7 +162,7 @@ func rest_place(n: int, ready := 0.0) -> Transform3D:
 	# beside your feet and not under your head: bent over a table, the hand would hang in it
 	# when you lean, the shoulder goes and the hand stays: then it hangs along the arm, or the wrist would be bent double
 	var lean := Vector3(head.x - place.x, 0, head.z - place.y).limit_length(LEAN)
-	var hang := Transform3D(f * Basis(Vector3.BACK, -f.x.dot(lean) * 2.0) * Basis(Vector3.RIGHT, -0.9 + minf(f.z.dot(lean), 0.0) * 2.4) * Basis(Vector3.BACK, -side * 1.2),
+	var hang := Transform3D(f * Basis(Vector3.BACK, -f.x.dot(lean) * 2.0) * Basis(Vector3.RIGHT, -0.9 + minf(f.z.dot(lean), 0.0) * ALONG_ARM) * Basis(Vector3.BACK, -side * 1.2),
 			Vector3(place.x, head.y, place.y) + f * Vector3(side * 0.27, -0.72, -0.06))
 	if ready <= 0.0:
 		return hang

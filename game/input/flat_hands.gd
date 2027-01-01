@@ -1295,7 +1295,10 @@ func _tucked(h: Hand, t: Transform3D, ready: float) -> Transform3D:
 		_tuck[h.number] = true
 	else:
 		_tuck[h.number] = false
-	return Transform3D(t.basis, t.origin + cook.facing() * TUCK) if _tuck[h.number] else t
+	if not _tuck[h.number]:
+		return t
+	var f := cook.facing()                                   # the shoulder stays where it is: the hand turns along with the arm, as when you lean
+	return Transform3D(f * Basis(Vector3.RIGHT, -TUCK.z * Cook.ALONG_ARM) * f.inverse() * t.basis, t.origin + f * TUCK)
 
 
 func _choose_grip(h: Hand, it: Item) -> void:
