@@ -9,6 +9,17 @@ func _travel() -> Travel:
 	return t_ if t_ and t_.cart else null
 
 
+## is it done to get away, or to stay?
+func packs_up() -> bool:
+	return true
+
+
+## The sign on the cart says so, see sign.gd
+func allowed() -> bool:
+	var t_ := _travel()
+	return t_ != null and t_.packing == packs_up()
+
+
 static func flat(p: Vector3) -> Vector2:
 	return Vector2(p.x, p.z)
 
