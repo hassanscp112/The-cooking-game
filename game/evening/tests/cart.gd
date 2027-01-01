@@ -17,7 +17,7 @@ func tests() -> Array[Callable]:
 	e.on = true
 	g.crowd.on = false
 	Saved.dir = "user://test_%d/" % OS.get_process_id()      # nobody's own cart
-	return [_hours, _a_visit, _stays_for_tea, _two_slips, _ten, _makes_room, _into_the_rail, _a_child, _a_family] + ([] if Clearing.FIRE.z < 0.0 else [_the_side_pot, _side_is_bad, _side_comes_between, _side_for_a_family]) + [_pushing, _bowl_taken_back, _a_late_friend, _the_notebook, _comes_back, _a_day, _the_lantern, _clean_up]
+	return [_hours, _a_visit, _stays_for_tea, _two_slips, _each_its_own, _ten, _makes_room, _into_the_rail, _a_child, _a_family] + ([] if Clearing.FIRE.z < 0.0 else [_the_side_pot, _side_is_bad, _side_comes_between, _side_for_a_family]) + [_pushing, _bowl_taken_back, _a_late_friend, _the_notebook, _how_they_liked_it, _comes_back, _a_day, _the_lantern, _clean_up]
 
 
 func fresh() -> void:
@@ -112,7 +112,7 @@ func _a_visit() -> void:
 	print("       it is called ", e.pages[0].name, ", ", var_to_bytes(e.pages[0]).size(), " bytes")
 	check("the coins lie there afterwards", await until(func() -> bool: return e.purse.heaps.has(n * 10), 90.0), [t.state if is_instance_valid(t) else "gone"])
 	var p: Vector3 = e.purse.heaps[n * 10][0]
-	check("beside its empty bowl", Vector2(p.x - b.global_position.x, p.z - b.global_position.z).length() < 0.32 and Vector2(p.x - b.global_position.x, p.z - b.global_position.z).length() > 0.11, [p, b.global_position])
+	check("right before its own slip, and not in its bowl", absf(p.x - x) < 0.01 and absf(p.z - Evening.SLIP_Z) < 0.13 and p.z < Evening.SLIP_Z and Vector2(p.x - b.global_position.x, p.z - b.global_position.z).length() > 0.13, [p, x, b.global_position])
 	check("the jar is still empty", e.coins == 0)
 	check("the traveler goes and the slip with it", await until(func() -> bool: return not e.slips.has(n) and not e.papers._slips.has(n), 60.0), e.slips)
 	check("but the coins wait", e.purse.heaps.has(n * 10) and e.purse.heaps[n * 10][1] == 8)
@@ -136,6 +136,7 @@ func _stays_for_tea() -> void:
 	soup(b)
 	check("whatever is good counts as asked for", await until(func() -> bool: return e.slips[n].has("verdict"), 30.0) and e.slips[n].verdict.asked, e.slips[n])
 	check("and there are two heaps in the end", await until(func() -> bool: return e.purse.heaps.has(n * 10 + 1), 90.0) and e.purse.heaps.has(n * 10), e.purse.heaps)
+	check("both before that slip, one behind the other", [n * 10, n * 10 + 1].all(func(h: int) -> bool: return absf(e.purse.heaps[h][0].x - Evening.SPOTS[e.slips[n].spot]) < 0.01) and absf(e.purse.heaps[n * 10][0].z - e.purse.heaps[n * 10 + 1][0].z) > 0.05, e.purse.heaps)
 
 
 func _seen_said(n: int) -> bool:
@@ -419,6 +420,41 @@ func _side_for_a_family() -> void:
 	check("and have shown it", t.here().any(func(o: Traveler) -> bool: return o.face.shown == "delighted"), t.here().map(func(o: Traveler) -> String: return o.face.shown))
 
 
+## Ten have paid: every heap lies before its own slip and nearest to it, a cook reaches each of them from behind the counter, past the bowl too, and a new slip goes where no coins lie
+func _each_its_own() -> void:
+	fresh()
+	e.set_process(false)
+	for i in Evening.SPOTS.size():
+		e.slips[700 + i] = {spot = i, say = "", by = "wanderer", line = "", pays = 3 + i}
+		e._seen[700 + i] = {slip = true, coins = false}
+	for i in k.of("bowl").size():                            # those of the part before lie about
+		bowl_at(i, 1.0 + 0.02 * i, -0.3)
+	var b := bowl_at(2, Evening.SPOTS[0], Places.front("bowls"))
+	for i in Evening.SPOTS.size():
+		e.lay_coins(700 + i)
+	var wrong := range(Evening.SPOTS.size()).filter(func(i: int) -> bool:
+		var xs: Array = Evening.SPOTS.duplicate()
+		var lies: float = e.purse.heaps[e.heap_of(700 + i)][0].x
+		xs.sort_custom(func(one: float, two: float) -> bool: return absf(one - lies) < absf(two - lies))
+		return xs[0] != Evening.SPOTS[i])
+	check("ten heaps, each before its own slip", e.purse.heaps.size() == 10 and wrong.is_empty(), [wrong, e.purse.heaps])
+	for i: int in [0, 2, 6]:
+		var p: Vector3 = e.purse.heaps[e.heap_of(700 + i)][0]
+		await stand(p.x - 0.3 * signf(p.x), -1.10, p)
+		f.look_to(p)
+		await wait(0.15)
+		check("a hand gets to number %d" % i, f.job == "coins" and f.hand().get("held") == null, [f.job, f._hit.get("position"), p])
+	e.slips.erase(700)
+	e._seen.erase(700)
+	e.slips.erase(701)
+	e._seen.erase(701)
+	e.purse.heaps.erase(7010)
+	check("the next slip goes where no coins lie", e._free_spot() == 1, e._free_spot())
+	e.set_process(true)
+	b.global_position = Vector3(1.0, 1.0, -0.2)
+	fresh()
+
+
 func _pushing() -> void:
 	fresh()
 	e._taken.clear()
@@ -533,6 +569,50 @@ func _the_notebook() -> void:
 	check("and takes it home once, with its last name", home.size() == 1 and home[0].name == "Better" and Saved.from_friends().is_empty(), home)
 	e.pages_changed.disconnect(count)
 	e.pages.clear()
+
+
+## every time somebody eats a dish out of the book, its page knows what they thought of it
+func _how_they_liked_it() -> void:
+	fresh()
+	e.pages.clear()
+	var n := await come("nest", {want = {heat = Worth.WARM}})
+	var b := bowl_at(2, 0.2, Places.front("bowls"))
+	soup(b)
+	var v := e.judge(n, b)
+	check("the first one loves it", v.asked and v.good and e.pages.is_empty() and Meal.ate(e.slips[n].page) == [1, 0, 0], v)
+	n = await come("lantern", {want = {heat = Worth.WARM}})
+	e.judge(n, b)
+	check("another one before the page is in the book", e._all_pages().size() == 1 and e._all_pages()[0].ate == [2, 0, 0], e._all_pages())
+	for m: int in e.slips:
+		if e.slips[m].has("page"):
+			e._into_book(e.slips[m].page)
+			e.slips[m].erase("page")
+	var told := [0]
+	var count := func() -> void: told[0] += 1
+	e.pages_changed.connect(count)
+	e.slips[n].want = {has = ["beef"]}
+	e.judge(n, b)
+	check("good, but not what they asked for: all right", e.pages[0].ate == [2, 1, 0] and told[0] == 1, [e.pages[0], told])
+	soup(b)
+	l.brews[b.id].melted["~salt"] = 25.0
+	e.judge(n, b)
+	check("the same one much too salty: not liked", e.pages[0].ate == [2, 1, 1] and Meal.hearts(e.pages[0]) == 3.0, e.pages[0])
+	soup(b, {cream = 40.0})
+	e.slips[n].want = {has = ["pumpkin"]}
+	e.judge(n, b)
+	check("another dish doesn't count there", e.pages.size() == 1 and e.pages[0].ate == [2, 1, 1], e.pages)
+	e.slips[n].want = {like = e.pages[0].dish}
+	e.slips[n].page_asked = e.pages[0].key
+	e.judge(n, b)
+	check("they came back for it, and a bit different it is a page of its own, but the old one knows too", e.slips[n].has("page") and e.pages[0].ate == [3, 1, 1], e.pages[0])
+	check("and it is saved", e.to_keep().pages[0].ate == [3, 1, 1])
+	e.pages = [{key = e.pages[0].key, name = "Old", dish = e.pages[0].dish, by = "nest", day = 1}]
+	e._counted(e.pages[0].key, Evening.NOT_LIKED)
+	check("a page from an older save goes on from the one who loved it", e.pages[0].ate == [1, 0, 1], e.pages[0])
+	e._counted("no such dish", 0)
+	e.pages_changed.disconnect(count)
+	e.pages.clear()
+	e.recent.clear()
 
 
 ## somebody loved a dish, and comes back for it another day

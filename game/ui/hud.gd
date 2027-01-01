@@ -71,6 +71,7 @@ var _note_t := 0.0
 var _jump_t := 0.0
 var _throw_t := 0.0
 var _full := false               # something is in your hands
+var _turns := false              # and it can be turned
 var _told := {}                  # what the two buttons do with it: seconds each of them was up
 var _menu_t := 0.0
 var _stick_to := Vector2.ZERO
@@ -416,6 +417,22 @@ func throw_at() -> Vector2:
 	return jump_at() + Vector2(0, -jump_wide() * 2.45)
 
 
+## turns what is in the hand: beside the one that jumps
+func turn_at() -> Vector2:
+	return jump_at() + Vector2(jump_wide() * (2.3 if Settings.now.left else -2.3), 0.0)
+
+
+func can_turn() -> bool:
+	return _turns
+
+
+var turn_down := false:          # a finger is on it
+	set(v):
+		if v != turn_down:
+			turn_down = v
+			_glass.queue_redraw()
+
+
 func can_throw() -> bool:
 	return _full
 
@@ -427,14 +444,17 @@ func thrown() -> void:
 
 ## what is in your hands: with something in them there are two things to do with it, and nobody guesses the second one. A small picture of
 ## the button and a word, until you have done each once. A station can only be put down
-func hands(full: bool, done: Dictionary, throws := true, adds := false, puts := true) -> void:
+func hands(full: bool, done: Dictionary, throws := true, adds := false, puts := true, turns := false) -> void:
+	if (full and turns) != _turns:
+		_turns = full and turns
+		_glass.queue_redraw()
 	if (full and throws) != _full:
 		_full = full and throws
 		_glass.queue_redraw()
 	var now := []
 	if full:
-		for w: Array in [["many", "Add one, hold for more"]] if adds else [["put", "Put down"], ["hurl", "Throw"], ["back", "Put away"]]:
-			if not done.has(w[0]) and (puts or w[0] != "put") and (throws or w[0] in ["put", "many"]) and float(_told.get(w[0], 0.0)) < 40.0:
+		for w: Array in [["many", "Add one, hold for more"]] if adds else [["put", "Put down"], ["wheel", "Turn"], ["hurl", "Throw"], ["back", "Put away"]]:
+			if not done.has(w[0]) and (puts or w[0] != "put") and (throws or w[0] in ["put", "many", "wheel"]) and (turns or w[0] != "wheel") and float(_told.get(w[0], 0.0)) < 40.0:
 				now.append(w)
 	if now != _tell:
 		_tell = now
@@ -458,7 +478,7 @@ func _draw_tell() -> void:
 				_aim.draw_string_outline(FONT, Vector2(size.x * 0.5 - w * 0.5, y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 10, INK)
 				_aim.draw_string(FONT, Vector2(size.x * 0.5 - w * 0.5, y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, CHALK)
 			elif what != "put":
-				var b := throw_at() if what == "hurl" else away_at()
+				var b := throw_at() if what == "hurl" else turn_at() if what == "wheel" else away_at()
 				x = b.x - jump_wide() - 16.0 - w if not Settings.now.left else b.x + jump_wide() + 16.0
 				_aim.draw_string_outline(FONT, Vector2(x, b.y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 10, INK)
 				_aim.draw_string(FONT, Vector2(x, b.y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, CHALK)
@@ -469,7 +489,9 @@ func _draw_tell() -> void:
 			_keycap(_aim, Rect2(x - 43.0, y - 15.0, 30.0, 30.0), "R")
 			y -= 48.0
 			continue
-		_inked_on(_aim, "mouse_right" if what == "hurl" else "mouse", Vector2(x - 28.0, y), 3.0)
+		_inked_on(_aim, {hurl = "mouse_right", wheel = "bare"}.get(what, "mouse"), Vector2(x - 28.0, y), 3.0)
+		if what == "wheel":
+			_aim.draw_rect(Rect2(x - 30.0, y - 11.0, 4.0, 10.0), CARROT)
 		y -= 48.0
 
 
@@ -525,6 +547,11 @@ func _draw_glass() -> void:
 		var e := 0.95 if _away_t > 0.0 else 0.45
 		_ring(h, w * 0.78, e)
 		Marks.draw(_glass, "away", h, w * 0.085, Color(CHALK, e))
+	if _turns:
+		var s := turn_at()
+		var d := 0.95 if turn_down else 0.45
+		_ring(s, w, d)
+		Marks.round_arrows(_glass, s, w * 0.50, Color(CHALK, d))
 	var m := _menu_at()
 	var k := Settings.button()
 	var o := 0.95 if _order_t > 0.0 or orders.on else 0.45
