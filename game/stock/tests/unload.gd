@@ -106,6 +106,12 @@ func _basket() -> void:
 	var was := _has(ids)
 	await _before(ids)
 	check("it says what R does", main.hud._backs == "Unload the basket", main.hud._backs)
+	var at_ := Time.get_ticks_usec()
+	for i in 20:
+		f.puts_back._ago = -9.0
+		f.puts_back._looks(b)
+	at_ = (Time.get_ticks_usec() - at_) / 20
+	check("looking for all the places takes less than 2 ms, and that five times a second", at_ < 2000, at_)
 	var n := 0
 	while in_b() and n < 4:
 		n += 1
