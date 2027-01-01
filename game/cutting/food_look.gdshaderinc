@@ -400,6 +400,11 @@ void fragment() {
 	float slick = 1.0;                                       // how much of a sheen lies here
 	float juicy = 0.0;                                       // wet with its own juice: it has small lights like a tongue
 	vec3 knobs = vec3(0.0);
+#if defined(MEAT) && !defined(IN_PAN)
+	float red_ = smoothstep(0.30, 0.62, (lean_light.r - lean_light.g) / max(lean_light.r, 0.02)) * cooked * (1.0 - 0.6 * wet);
+	c *= mix(1.0, 0.56 + 0.42 * soft_noise(place * 74.0 + 2.0), red_);      // red meat that is done and not browned is grey brown and uneven, and its juice stands on it in pearls
+	juicy = max(juicy, 0.60 * red_ * (1.0 - min(over, 1.0)));
+#endif
 	float line_ = dot(c, vec3(0.3, 0.5, 0.2));               // how it was painted, before the fire: an onion keeps its rings
 #ifndef MEAT
 	vec3 done = mix(done_dark, done_light, smoothstep(0.02, 0.70, dot(c, vec3(0.45, 0.35, 0.20))));
