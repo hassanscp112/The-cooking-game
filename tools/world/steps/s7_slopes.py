@@ -16,6 +16,22 @@
     spot(sky, slope=20, side=0)                   the same for one single slope of 20 degrees that looks north: {name: twelve months}
 Months go from 0 (January) to 11. All results are numpy arrays as big as z.
 
+How to use it on a piece of ground that is going to be built:
+1. Take z about 200 m wider than the piece on every side, so that hills outside throw their shadow and send their water, and cut the edge off afterwards. 1 to 2 m a cell is fine for a land of 500 m, 5 to 10 m for a whole valley.
+2. If the piece has its own river or lake, give it as water=mask; then only brooks are added, no ponds. Without it, leave out g.is_water when plants are placed: under a pond z is still the bottom of the hollow.
+3. Compare spots of one piece with each other (the dampest tenth, the sunniest tenth) rather than with fixed numbers: that holds in every climate.
+4. Forest or open: g.lack and g.damp. Moss, fern: damp and little g.share. Flowers, thyme, lizards: much g.share and g.ground_warm. Late frost, mist at dawn: g.cold_air. Bent trees, bare crest: g.windy(). Thin grass, rock showing: g.deep under .2.
+5. Soil and the colour of bare ground: s7_soil.soil_on, which knows all of this.
+
+    import numpy as np
+    from world import World, H, W
+    from steps.s7_slopes import Ground, climate_at; from steps.s7_soil import soil_on; from steps.s7_kinds import SOILS
+    w = World('world4'); row, col = 400, 900                    # the square of the map (land, after steps 1 to 7)
+    g = Ground(z, 2., climate_at(w, row, col))
+    summer = [m for m in range(12) if g.T[m] > 5]; damp = np.mean([g.damp(m) for m in summer], 0); sun = np.mean([g.share(m) for m in summer], 0)
+    fern = (damp > np.quantile(damp, .75)) & (sun < np.quantile(sun, .4)) & ~g.is_water
+    soil = soil_on(w, row, col, g, patch=int(w.get('soil')[row, col])); colour = {k: '#' + SOILS[k][2] for k in np.unique(soil)}
+
 Where the laws come from:
 - Sun: where it stands by latitude, day and hour; shadows from the real skyline in 32 directions; light through clear air after Meinel 1976, with clouds after Angstrom (FAO 56).
 - Warmth: balance of the ground (sun in, heat out to the sky, rest to damp and to air; the wind carries it off), FAO 56 numbers. Day and night differ as Hargreaves 1985 found, read backwards.
