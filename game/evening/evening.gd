@@ -884,6 +884,7 @@ func begin() -> void:
 	_save_in = OFTEN
 	var w := Saved.read()
 	var c: Dictionary = w.get("cart", Journey.with_both_carts() if Saved.journey and Saved.both_carts else {})
+	Saved.called = str(c.get("name", ""))
 	var same: bool = w.get("game", "") == Saved.game() and w.get("whole", {})
 	if same:
 		_become(_with_early(w.whole))

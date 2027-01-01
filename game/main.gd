@@ -92,6 +92,7 @@ func _ready() -> void:
 	kitchen.cooks_changed.connect(_company)
 	hud.board.turned.connect(_capture)
 	hud.board.take.connect(menu.take)
+	hud.board.thrown.connect(menu.thrown)
 	Settings.hear(_heard)
 	to_front()
 	pace.kitchen = kitchen

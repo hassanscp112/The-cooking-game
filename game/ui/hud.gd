@@ -208,7 +208,7 @@ func cart(what: Dictionary) -> void:
 func _draw_cart() -> void:
 	if _cart.is_empty():
 		return
-	var day := "Day %d" % _cart.day
+	var day := "%sDay %d" % [_cart.name + "   " if _cart.has("name") else "", _cart.day]
 	var all := str(_cart.coins)
 	var a := FONT.get_string_size(day, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD).x
 	var b := FONT.get_string_size(all, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD).x

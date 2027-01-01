@@ -504,6 +504,15 @@ func _do(c: String) -> void:
 		"shown":                                            # shown LABEL: who shows what here
 			var sh := Showing.at(main.kitchen)
 			print("SHOWN %s %s" % [w[1], " ".join(_sorted(sh.all.keys()).map(func(c: int) -> String: return "%d:%s:%s" % [main.kitchen.cooks[c].seat, sh.all[c].kind, sh.all[c].word.replace(" ", "_")]))])
+		"oldcarts":                                         # oldcarts NAME NAME ..: so many old carts are laid aside. oldcart I: the page of this one
+			for i in w.size() - 1:
+				Saved._put({game = "", cart = {day = 3 + i * 5, coins = 41 + i * 137, name = w[i + 1].replace("_", " ").replace("-", ""), parts = {Journey = {}} if i % 3 == 1 else {}}}, "%s%s/day_%d_%d.save" % [Saved.dir, Saved.ASIDE, 3 + i * 5, 1000 - i])
+		"oldcart":
+			main.hud.board._old = Saved.old()[int(w[1])]
+			main.hud.board.show_page("cart", main.hud.board._cam, false)
+			await get_tree().create_timer(0.3).timeout
+		"throws":                                           # the first press on that line
+			main.hud.board._lines.filter(func(l: Control) -> bool: return l is Chalk and l.text == "Throw away")[0].pressed.emit()
 		"stock":                                            # stock onion 2: so many are in that crate, on a journey
 			(main.kitchen.get_node("Pantry") as Pantry).gets(w[1], int(w[2]) - (main.kitchen.get_node("Pantry") as Pantry).left(w[1]))
 		"brings":                                           # brings garlic oil: the cart has crates and jars for these

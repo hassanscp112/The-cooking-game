@@ -9,6 +9,7 @@ signal go(where: String)
 signal follow(where: String)     # a friend asked for you: away from here, and there
 signal leave
 signal take(file: String)        # an old cart
+signal thrown                    # and one that nobody wants any more
 signal turn_back                 # no longer to that friend
 signal tidy
 signal turned                    # put up, put away, or another page
@@ -554,21 +555,84 @@ func note(t: String) -> void:
 
 # -------- the carts one had before
 
+const CARTS := 6                 # on one page
+var _carts_from := 0
+var _old := {}                   # the one you have pressed, see Saved.old()
+
+
 func _page_carts() -> void:
-	var all := Saved.old_ones().slice(0, 6)
-	_big = Vector2(460, PAD.y * 2 + 74 + all.size() * 58)
+	var all := Saved.old_ones()
+	var pages := maxi(1, ceili(all.size() / float(CARTS)))
+	_carts_from = mini(_carts_from, (pages - 1) * CARTS)
+	_big = Vector2(560, PAD.y * 2 + 74 + (maxi(1, mini(all.size(), CARTS)) + (1 if pages > 1 else 0)) * 58)
 	var y := _head("Old carts")
-	for c: Dictionary in all:
-		var l := _press(y, "pot", "Day %d" % c.day, func() -> void: take.emit(c.file), 56)
-		var many := Control.new()
-		many.material = Chalk.mat()
-		many.mouse_filter = MOUSE_FILTER_IGNORE
-		many.draw.connect(func() -> void:
-			var t := str(c.coins)
-			many.draw_string(Chalk.FONT, Vector2(l.size.x - 14 - Chalk.FONT.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x, 39), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Marks.CHALK)
-			Marks.draw(many, "coin", Vector2(l.size.x - 104, 28), 2.5, Color(0.93, 0.72, 0.34)))
-		l.add_child(many)
+	if all.is_empty():
+		_line(y, Chalk.new("words", "", "None is left"))
+	for c: Dictionary in all.slice(_carts_from, _carts_from + CARTS):
+		var l := _press(y, "wheel" if c.journey else "pot", _short(c.name, 300.0) if c.name else "Day %d" % c.day, func() -> void:
+			_old = c
+			show_page("cart", _cam, false), 56)
+		_coins(l, c.coins)
 		y += 58
+	if pages > 1:
+		var l := _press(y, "", "More", func() -> void:
+			_carts_from = (_carts_from + CARTS) % (pages * CARTS)
+			_rewrite(), 56)
+		l.name = "More"
+		l.hint = "%d of %d" % [_carts_from / CARTS + 1, pages]
+
+
+func _coins(l: Chalk, n: int) -> void:
+	var many := Control.new()
+	many.material = Chalk.mat()
+	many.mouse_filter = MOUSE_FILTER_IGNORE
+	many.draw.connect(func() -> void:
+		var t := str(n)
+		many.draw_string(Chalk.FONT, Vector2(l.size.x - 14 - Chalk.FONT.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x, 39), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Marks.CHALK)
+		Marks.draw(many, "coin", Vector2(l.size.x - 104, 28), 2.5, Color(0.93, 0.72, 0.34)))
+	l.add_child(many)
+
+
+## one of them: cook on with it, give it a name, or throw it away
+func _page_cart() -> void:
+	_big = Vector2(560, PAD.y * 2 + 74 + 4 * 58)
+	var y := _head(_short(_old.name, 380.0, 42) if _old.name else "Day %d" % _old.day)
+	var what := _line(y, Chalk.new("words", "wheel" if _old.journey else "pot", "%s, day %d" % ["Journey" if _old.journey else "Endless", _old.day]), 56)
+	_coins(what, _old.coins)
+	_mark(y + 116, "pencil")
+	var f := _field(Rect2(PAD.x + 48, y + 116, _big.x - PAD.x * 2 - 60, 50), _old.name, "Give it a name", Saved.LONG_NAME)
+	f.text_changed.connect(func(t: String) -> void: _old.name = t.strip_edges())
+	var writes := func() -> void:
+		if _old.name != _old.get("was", ""):
+			_old.was = _old.name
+			Saved.rename(_old.file, _old.name)
+	_old.was = _old.name
+	var goes := _press(y + 58, "ladle", "Cook on", func() -> void:
+		writes.call()
+		take.emit(_old.file), 56)
+	_lines.erase(goes)                                       # it stands over the name, and is the first that is pointed at
+	_lines.insert(_lines.find(f), goes)
+	f.focus_exited.connect(writes)
+	f.text_submitted.connect(func(_t: String) -> void:
+		writes.call()
+		_rewrite())
+	f.tree_exiting.connect(writes)
+	var away := _press(y + 174, "broom", "Throw away", Callable(), 56)
+	away.pressed.connect(func() -> void:
+		if away.text == "Throw away":                        # never by one press
+			away.text = "Really? For good"
+			away.tint = Color(0.93, 0.55, 0.45)
+			away.queue_redraw()
+			return
+		_old.was = _old.name                                 # nothing is written into it any more
+		Saved.throw_away(_old.file)
+		hear("page", 0.6, 0.7)
+		_turn_back()
+		thrown.emit())
+	away.focus_exited.connect(func() -> void:
+		away.text = "Throw away"
+		away.tint = Color(0, 0, 0, 0)
+		away.queue_redraw())
 
 
 # -------- in the middle of cooking
