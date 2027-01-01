@@ -38,6 +38,9 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		return null
 	if Grains.inside(held).is_empty() or held.card.has("two"):
 		return null
+	for h in f.cook.hands:                                   # a plate in one hand and the turner in the other: then it is the turner that goes into the pot
+		if h.held and h.held != held and h.held.card.has("scoops") and not held.card.has("scoops"):
+			return null
 	var v: Item = hit.collider if hit.collider is Item and hit.collider.is_vessel() else f.cook.kitchen.vessel_at(hit.position, held)
 	if v == null or v == held or v.holders or v.round_part() < held.round_part() * 1.2 or _g.ml(v) < 25.0:
 		return null
