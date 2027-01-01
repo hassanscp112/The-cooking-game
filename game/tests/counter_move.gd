@@ -8,7 +8,7 @@ var o: OnCart
 
 func tests() -> Array[Callable]:
 	o = Moves.at(k).cart
-	return [_there, _by_hand, _full_ones, _every, _makes_room, _not_there, _nearest, _over_bowls, _change, _glasses, _far_away, _packed]
+	return [_there, _not_in_the_fire, _by_hand, _full_ones, _every, _makes_room, _not_there, _nearest, _over_bowls, _change, _glasses, _far_away, _packed]
 
 
 func _there() -> void:
@@ -86,6 +86,71 @@ func look_at_table(p: Vector2) -> void:
 	for i in 40:
 		f.look_to(Vector3(p.x, Kitchen.TOP + 0.04, p.y))
 		await get_tree().process_frame
+
+
+## Hassan: "he reaches and first touches the middle of the fire, and this is not realistic". However one looks at it, both hands go straight to its rim
+func _not_in_the_fire() -> void:
+	for piece: String in OnCart.ALL:
+		var l := o.line(piece)
+		if l.is_empty():
+			continue
+		var t := k.table_at(Vector2(l.at.origin.x, l.at.origin.z))
+		var on := t.mine(Vector2(l.at.origin.x, l.at.origin.z))
+		var hull := OnCart.outline(l)
+		var inv: Transform3D = (l.at as Transform3D).affine_inverse()
+		for it in k.items:                                   # an empty fire, as in Hassan's picture
+			if not it is Haul and not it.shelved and it.holders.is_empty() and it.global_position.distance_to(l.at.origin) < 0.7:
+				it.global_position = Vector3(8.5, 0.5, 4)
+		await wait(0.3)
+		var worst := 0.0
+		var seen := 0
+		var late := 0.0
+		var where := []
+		var edges := []                                      # its rim too: on a knives' rest there is no other free wood
+		for i in 6:
+			edges.append((hull[i * hull.size() / 6] + hull[(i * hull.size() / 6 + 1) % hull.size()]) * 0.5)
+		for aside: float in [0.0, 0.3, -0.3]:
+			for to: Vector2 in [Vector2.ZERO, Vector2(0.07, 0.04), Vector2(-0.07, -0.05), Vector2(9, 0), Vector2(9, 0)]:
+				var from := t.out(Vector2(on.x + aside, t.low().y - 0.38))
+				var off: Vector2 = l.get("off", Vector2.ZERO)
+				if to.x == 9.0:
+					to = edges.pop_back() * 0.94 - off
+				await stand(from.x, from.y, l.at * Vector3(off.x + to.x, float(l.high) * 0.6, off.y + to.y))
+				await wait(0.1)
+				if not f._job is Lifts or o.of(f._hit.get("collider")) != piece:
+					continue
+				seen += 1
+				f.grip = true
+				var was: Array = [Vector3.INF, Vector3.INF]
+				for i in 36:
+					await get_tree().process_frame
+					if not o.up.has(piece):
+						inv = l.at.affine_inverse()
+						for n in 2:
+							was[n] = c.hands[n].shown.origin
+					elif was[0] != Vector3.INF:              # the moment they have it: no jump, they were there already
+						for n in 2:
+							late = maxf(late, was[n].distance_to(c.hands[n].shown.origin))
+						was[0] = Vector3.INF
+					inv = (o.up[piece].now if o.up.has(piece) else l.at).affine_inverse()
+					for n in c.hands:
+						var q := inv * n.shown.origin
+						if q.y < 0.30:
+							var g: Vector3 = n.grip.origin if o.up.has(piece) else inv * (f._job._edge[n.side] as Transform3D).origin if f._job is Lifts and f._job._edge.has(n.side) else Vector3(9, 0, 9)
+							var d := Rules.depth(hull, Vector2(q.x, q.z)) - Rules.depth(hull, Vector2(g.x, g.z))      # the burger iron is rounder than its place
+							if d > worst:
+								worst = d
+								where = [i, n.side, q.snappedf(0.01), o.up.has(piece), from.snappedf(0.01), (n.grip.origin if o.up.has(piece) else Vector3.ZERO).snappedf(0.01), inv * (f._job._edge[n.side] as Transform3D).origin if f._job and f._job._edge.has(n.side) else null]
+				f.grip = false
+				_free_hands()
+				await wait(0.3)
+		check("%s: no hand goes into the middle of it" % piece, worst < 0.035 or piece in ["eggs", "irons"] and worst < 0.10, [worst, "%d looks" % seen, where])
+		check("  and both are there when it comes up", late < 0.03, late)
+		k.tidy()
+		await wait(0.3)
+
+
+const Rules := preload("res://tests/stations_move.gd")
 
 
 func _by_hand() -> void:

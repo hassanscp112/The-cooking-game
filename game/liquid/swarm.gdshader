@@ -14,6 +14,8 @@ uniform float up = 1.0;                  // what part of them the soup carries; 
 uniform vec4 kinds[4];                   // rgb, and up to which share of all it is this one
 uniform vec4 shapes[4];                  // half its length, height, width in metres, how uneven
 uniform vec4 bends;                      // how much each of them is curled
+uniform vec4 beaks;                      // 1: a chickpea, with a beak and a furrow
+uniform float even = 0.0;                 // where there is no picture: so many lie evenly, none in another
 uniform vec3 lamp : source_color = vec3(1.0, 0.72, 0.42);
 uniform float warmth = 0.0;
 #include "res://liquid/wet.gdshaderinc"
@@ -22,6 +24,8 @@ varying vec3 at;
 varying vec3 n_;
 varying flat vec3 soup;
 varying flat vec3 own;
+varying vec3 ball;                       // where on a round one this is, and
+varying flat float beak;                 // if it is a chickpea
 varying float over;                      // metres above the soup
 
 float chance(float a) {
@@ -37,7 +41,12 @@ void vertex() {
 	float c3 = chance(number + 0.91);
 	vec2 p = vec2(k.r * 255.0 * 256.0 + k.g * 255.0, k.b * 255.0 * 256.0 + k.a * 255.0) / 65535.0 * 2.0 - 1.0;
 	float a = c1 * 6.2832;
-	p = mix(vec2(cos(a), sin(a)) * sqrt(c2) * 0.93, p, moving_colour);
+	float r = sqrt(c2) * 0.93;
+	if (even > 0.0) {
+		a = me.w * 2.39996;
+		r = sqrt((me.w + 0.6) / (even + 0.6)) * 0.90;
+	}
+	p = mix(vec2(cos(a), sin(a)) * r, p, moving_colour);
 	// up it comes, drifts for a while and goes down again
 	float f = fract(roll * (0.6 + 0.8 * c1) + c2 * 7.0);
 	float there = smoothstep(0.0, 0.12, f) * (1.0 - smoothstep(0.84, 0.97, f)) * smoothstep(c3 * 0.9, c3 * 0.9 + 0.1, up);
@@ -56,6 +65,9 @@ void vertex() {
 	float dive = mix(-1.6 / flat_, 0.10 + 0.35 * (c1 - 0.3) + 0.9 * (1.0 - flat_), there);  // most of it stays under the soup
 	float bend = bends[which] * (c1 < 0.5 ? c1 * 1.3 - 1.0 : c1 * 1.3 - 0.3);
 	vec3 o = VERTEX;
+	ball = VERTEX;
+	beak = beaks[which];
+	o *= 1.0 + beak * (0.24 * smoothstep(0.80, 1.0, dot(normalize(o), vec3(1.0, 0.0, 0.0))) - 0.03);
 	o.z *= mix(1.0, 0.30 + 0.75 * abs(sin(o.x * 2.6 + c3 * 9.0)), min(abs(bend) * 2.0, 1.0));      // torn, not cut
 	o.z = o.z * half_.z + bend * half_.x * (o.x * o.x - 0.35 + 2.0 * (c2 - 0.5) * o.x * (1.0 - o.x * o.x));      // an arc, or an S
 	o.y = o.y * half_.y + abs(bend) * half_.y * 1.5 * sin(o.x * 4.0 + c3 * 6.0);
@@ -77,8 +89,14 @@ void fragment() {
 	vec3 v = normalize(CAMERA_POSITION_WORLD - at);
 	vec3 n = normalize(n_);
 	vec3 c = mix(own, own * soup * 2.2, 0.16);                 // a coat of soup
+	if (beak > 0.5) {                                          // from its beak a furrow runs back over it
+		vec3 b = normalize(ball);
+		float furrow = (1.0 - smoothstep(0.04, 0.16, abs(b.z))) * smoothstep(-0.35, 0.35, b.x) * smoothstep(-0.2, 0.3, b.y);
+		c *= 1.0 - 0.15 * furrow;
+		c *= mix(vec3(1.0), vec3(0.90, 0.80, 0.62), smoothstep(0.90, 0.98, b.x));
+	}
 	float face = clamp(dot(n, v), 0.0, 1.0);
-	c *= 0.50 + 0.50 * smoothstep(0.10, 0.62, face);           // its own thin dark edge
+	c *= mix(0.50, 0.58, beak) + mix(0.50, 0.42, beak) * smoothstep(0.10, 0.62, face);           // its own thin dark edge
 	c = mix(mix(soup, own, 0.22) * 0.62, c, smoothstep(-0.0004, 0.0009, over));
 	vec4 m = mirror(n, v, 1.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
