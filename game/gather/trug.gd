@@ -177,7 +177,7 @@ func _keep_inside(e: Dictionary, ends: PackedVector3Array, mid: Vector3) -> void
 			var by := _through(turn, p, ends, mid)
 			if by.length_squared() < 1e-7:
 				break
-			p += by
+			p += by + Vector3.UP * (0.005 if k > 4 else 0.0)     # too long for it down there: a little higher, where it is wider
 		var left_ := Vector3(1, 1, 1).dot(_through(turn, p, ends, mid).abs())
 		var much := p.distance_to(at) + left_ * 80.0 + (0.004 if i else 0.0)
 		if much < best:
