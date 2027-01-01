@@ -16,9 +16,9 @@ from room import HOUSES, Room
 from room_gear import wheel
 from tiles import NAMES
 from household import cloth, crocks, furniture, home, lights, wax
-from parts import leaf, seesaw, stones, wall
+from parts import seesaw, stones, wall
 
-HOUSES['grocery'] = dict(weak=52000, most=122000, fair=(.012, .0130, .0140, .0155, .018), jars=.013, inside=(10.4, 8.0), high=3.0, ridge=7.0, door=(-3.7, -1.7, 0, 2.45), hatch=(1.35, 4.25, .95, 2.2), tree=(1.7, -1.1, .66), keeper=(3.22, 1.75, -90),
+HOUSES['grocery'] = dict(weak=56000, most=124700, fair=(.012, .0130, .0140, .0155, .018), jars=.013, inside=(10.4, 8.0), high=3.0, ridge=7.0, door=(-3.7, -1.7, 0, 2.45), hatch=(1.35, 4.25, .95, 2.2), tree=(1.7, -1.1, .66), keeper=(3.22, 1.75, -90),
              back=(-3.0, -1.6, 0, 2.2), left=(-1.35, -.05, 1.78, 2.42), pane=(3.05, 4.15, 1.45, 2.25), hole=1.30)
 Q = math.pi / 2
 SEEDS = [NAMES.index(q) for q in ('lentils', 'peas', 'peppercorn')]
@@ -50,6 +50,8 @@ def build():
     dim = b.dim
     water = NAMES.index('glaze')
     b.dim = lambda p, t: np.where((t == water) & (p[:, 1] < .45) & (p[:, 2] > 3.2), .42, dim(p, t))      # the water in the tubs is dark
+    green, dim2 = NAMES.index('leaf'), b.dim
+    b.dim = lambda p, t: np.where(t == green, 1.02 + .34 * SOFT(p * [1, 1, 1] + 3.3, .16), dim2(p, t))      # no two leaves are quite the same green
     b.off = .025                                               # walls, trunks and floor; every thing is held to its own share besides, see thin.fairly
     b.extra = dict(by_day=.25, by_night=1.6, daylight=[[-.9, 1.7, 2.5, 2.1, 2.2]])                                  # by day the lanterns only glimmer, see _process in game/shops/shops.gd
     b.plain = True                                             # for weak phones it is built a second time from simpler shapes: plain.py
@@ -131,7 +133,7 @@ def shell(b, r):
     b.grid(np.stack([B, T]), np.stack([np.stack([S, 0 * S], 1), np.stack([S, 0 * S - .62], 1)]), 'straw', b.group(), flip=False)
     # its edge is bound: a thick ring of willow
     t = np.linspace(0, TAU, 33)[:-1]
-    b.ring(f(tx + np.cos(t) * (hole + .02), tz + np.sin(t) * (hole + .02)) - UP * .05, .075, 12, 'wicker')
+    b.ring(f(tx + np.cos(t) * (hole + .02), tz + np.sin(t) * (hole + .02)) - UP * .05, .075, 8, 'wicker')
     # ---- rafters. They end at a pole halfway, and the next ones up begin between them; at the ridge left and right take turns as well. So wherever wood
     # meets wood it is a T and never a cross
     n = 11
@@ -178,6 +180,16 @@ def easy(b, make, *a, **k):
     return out
 
 
+def plainly(b, kit, name, as_, make, *a, **k):
+    """the same with one of its maker's tools in a plainer form, as long as it is being made: for what nobody looks at from near"""
+    was = getattr(kit, name)
+    setattr(kit, name, as_(was))
+    try:
+        return easy(b, make, *a, **k)
+    finally:
+        setattr(kit, name, was)
+
+
 # ------------------------------------------------------------ what carries the gables, and boards where sacks and people lean
 def walls(b):
     w, d = b.w, b.d
@@ -200,7 +212,7 @@ def walls(b):
     # between door and hatch: a board with pegs, the grocer's apron on it
     hooks = easy(b, furniture.rail, (-.95, 1.84, d - .035), math.pi, .80, 3, 5)['hooks']
     hooks = sorted(np.asarray(hooks, float).tolist())
-    easy(b, cloth.apron, hooks[1], 'brown', math.pi, 2, .80)
+    plainly(b, cloth, '_cat', lambda f: lambda P, U, n: (P, U), cloth.apron, hooks[1], 'brown', math.pi, 2, .80)
     # and a longer one beside it, for what keeps on a string. All of it is for sale, from the lowest up, and low enough for every hand
     hooks = sorted(np.asarray(easy(b, furniture.rail, (.42, 1.93, d - .035), math.pi, 1.44, 6, 8)['hooks'], float).tolist())
     for k, (at, place_, long, n) in enumerate(zip(hooks, ('garlic_2', 'onion_3', 'parsley_2', 'chili_2', 'garlic_3', 'onion_4'), (.44, .47, 0, .46, .44, .47), (10, 9, 6, 24, 10, 9))):
@@ -252,11 +264,11 @@ def tree(b, r):
     # up there it parts. One limb goes out through the straw, the others stay in and carry the roof
     f = v3(tx, 2.75, tz)
     limbs = {
-        'out': ([f - UP * .25, f + v3(.10, .55, -.05), v3(tx + .30, 4.3, tz - .18), v3(tx + .12, 5.4, tz - .05), v3(tx - .10, 6.6, tz + .10), v3(tx - .05, 7.4, tz + .1)], .44, .27, 12),
-        'left': ([f - UP * .30 - v3(.10, 0, 0), f + v3(-.42, .38, .22), v3(.35, 3.75, -.35), v3(-.75, 4.15, .05), v3(-1.75, 4.42, .35), v3(-2.55, 4.52, .75), v3(-3.05, 4.42, 1.3)], .40, .06, 12),
-        'desk': ([f - UP * .30 + v3(.1, 0, .1), f + v3(.38, .35, .45), v3(2.45, 3.45, .25), v3(2.85, 3.66, 1.15), v3(3.35, 3.86, 2.0), v3(3.45, 3.95, 2.9)], .36, .055, 12),
-        'loft': ([f - UP * .28 + v3(.1, 0, -.1), f + v3(.52, .22, -.42), v3(2.85, 3.18, -2.05), v3(3.45, 3.62, -2.75), v3(3.5, 3.95, -3.45)], .34, .08, 12),
-        'back': ([f - UP * .28 - v3(.05, 0, .1), f + v3(-.35, .42, -.50), v3(.85, 3.75, -2.1), v3(.15, 4.05, -2.75), v3(-.75, 4.15, -3.2)], .32, .05, 12)}
+        'out': ([f - UP * .25, f + v3(.10, .55, -.05), v3(tx + .30, 4.3, tz - .18), v3(tx + .12, 5.4, tz - .05), v3(tx - .10, 6.6, tz + .10), v3(tx - .05, 7.4, tz + .1)], .44, .27, 10),
+        'left': ([f - UP * .30 - v3(.10, 0, 0), f + v3(-.42, .38, .22), v3(.35, 3.75, -.35), v3(-.75, 4.15, .05), v3(-1.75, 4.42, .35), v3(-2.55, 4.52, .75), v3(-3.05, 4.42, 1.3)], .40, .06, 9),
+        'desk': ([f - UP * .30 + v3(.1, 0, .1), f + v3(.38, .35, .45), v3(2.45, 3.45, .25), v3(2.85, 3.66, 1.15), v3(3.35, 3.86, 2.0), v3(3.45, 3.95, 2.9)], .36, .055, 9),
+        'loft': ([f - UP * .28 + v3(.1, 0, -.1), f + v3(.52, .22, -.42), v3(2.85, 3.18, -2.05), v3(3.45, 3.62, -2.75), v3(3.5, 3.95, -3.45)], .34, .08, 9),
+        'back': ([f - UP * .28 - v3(.05, 0, .1), f + v3(-.35, .42, -.50), v3(.85, 3.75, -2.1), v3(.15, 4.05, -2.75), v3(-.75, 4.15, -3.2)], .32, .05, 9)}
     lines = {}
     for name, (pts, r0, r1, m) in limbs.items():
         q = b.bend(pts, 3)
@@ -267,7 +279,7 @@ def tree(b, r):
     def twig(base, to, l):
         q = b.bend([base, base + unit(to) * l * .5 + v3(0, .05, 0), base + unit(to) * l + v3(0, -.05, 0)], 2)
         q[:, 1] = np.minimum(q[:, 1], roof(b, q[:, 0]) - .16)
-        b.tube(q, np.linspace(.036, .008, len(q)), 7, 'bark')
+        b.tube(q, np.linspace(.030, .006, len(q)), 5, 'bark')
         twigs.append(q)
     L, D, F, K, O = (lines[k] for k in ('left', 'desk', 'loft', 'back', 'out'))
     for base, to, l in ((L[6], (-.2, .5, 1), 1.0), (L[8], (-.3, .3, -1), 1.1), (L[10], (-.6, -.05, .9), .9), (L[12], (-.5, .3, -.9), 1.0), (L[14], (-.6, -.1, .8), .9), (L[-1], (-.9, -.2, .5), .8), (L[-1], (-.3, -.1, 1), .9),
@@ -392,7 +404,7 @@ def counter(b, r):
     crocks.basket(b, (x - .02, top, 3.10), .20, .15, squash=(.9, 1.1))
 
     crocks.PLAINER[0] = False
-    easy(b, furniture.stool, (3.72, 0, 3.42), .5, .46, .34, 6, kind='round', legs=3)
+    plainly(b, furniture, 'turned', lambda f: lambda q, a, c, prof, n, *r, **k: f(q, a, c, prof, min(n, 7), *r, **k), furniture.stool, (3.72, 0, 3.42), .5, .46, .34, 6, kind='round', legs=3)
     easy(b, cloth.broom, (4.42, 0, b.d - .17), math.pi, 4)
 
 
@@ -461,9 +473,9 @@ def stairs(b, r):
         b.mark('free_%d' % (k + 1), (midx, y1 + .055, z), 90)
     crocks.PLAINER[0] = True
     # highest: the store. Oil in big jars, seed and spice in open pots
-    for k, (z, rr, hh) in enumerate(((-3.22, .13, .40), (-2.90, .11, .33), (1.16, .115, .34), (1.47, .13, .39))):
-        crocks.jug(b, (topx + r.uniform(-.015, .015), y2, z), rr, hh, 'cork' if k != 1 else 'cloth', k * .9, 2, ('green', 'honey', 'pale', 'green')[k], k)
-    b.mark('also_oil_1', (topx, y2 + .17, 1.32), 90)
+    for k, (z, rr, hh) in enumerate(((-3.22, .13, .40), (-2.90, .11, .33), (1.52, .13, .39))):
+        crocks.jug(b, (topx + r.uniform(-.015, .015), y2, z), rr, hh, 'cork' if k != 1 else 'cloth', k * .9, 2, ('green', 'honey', 'green')[k], k + (k > 1))
+    b.mark('also_oil_1', (topx, y2 + .17, 1.52), 90)
     for k, (z, rr, hh, full) in enumerate(((-2.50, .125, .20, 'peas'), (-2.03, .12, .22, 'lentils'), (-1.55, .125, .18, 'flour'), (-.70, .115, .17, 'peppercorn'), (-.40, .11, .20, 'turmeric'))):
         crocks.crock(b, (topx + .01, y2, z), rr, hh, full, heap=.055, seed=k + 3, turn=k * 1.3, look=('milk', 'green', 'red', 'leek', 'honey')[k])
         b.mark('also_%s_1' % full.replace('peppercorn', 'black_pepper'), (topx + .01, y2 + hh, z), 90)      # out of these the small ones are filled
@@ -473,14 +485,15 @@ def stairs(b, r):
         pot(b, 'turmeric_2', 'turmeric_bowl', (topx + dx, y2, z), k * 2.3)
     for k, (dx, z) in enumerate(((-.065, .025), (-.060, .150), (.058, .085), (.062, .212))):
         pot(b, 'dihn', 'dihn', (topx + dx, y2, z), k * 1.9)      # butter in its small pots
-    crocks.crock(b, (topx + .01, y2, .40), .11, .20, top='clay', look='honey', seed=8), crocks.crock(b, (topx, y2, .70), .12, .23, top='cloth', look='green', seed=9)
+    for k, (dx, z, turn) in enumerate(((.0, .48, .03), (-.01, .835, -.05), (.005, 1.19, .02))):
+        stock.sell(b, 'mortar_box', 'mortar_box', place((topx + dx, y2, z), Q + turn))      # all that the mortar's bowls want, in boxes one carries by their bar
     crocks.PLAINER[0] = False
-    b.mark('also_honey_1', (topx, y2 + .12, .40), 90)
     for name, z in (('potato', -3.05), ('tomato', -2.32), ('beetroot', -1.50), ('cucumber', -.55), ('egg', .11), ('onion', .62), ('carrot', 1.32)):
         b.mark('price_' + name, (f[0][1] + .012, y0 - .058, z), 90)
     for name, z in (('lemon', -3.10), ('pepper', -2.50), ('garlic', -1.82), ('chili', -1.24), ('mushroom', -.52)):
         b.mark('price_' + name, (f[1][1] + .012, y1 - .058, z), 90)
     b.mark('price_dihn', (f[2][1] + .012, y2 - .058, .12), 90)
+    b.mark('price_mortar_box', (f[2][1] + .012, y2 - .058, .835), 90)
 
 
 # ------------------------------------------------------------ the back wall: open sacks and a bin with grain
@@ -629,7 +642,7 @@ def nook(b, r):
     top = q[1] + home.pot(b, q, .060, seed=3)
     for i in range(16):
         a = i * 2.4
-        leaf(b, v3(q[0], top, q[2]) + v3(math.cos(a), 0, math.sin(a)) * .028 * (i / 16), v3(math.cos(a), 2.2 - .12 * i, math.sin(a)) + r.normal(size=3) * .15, UP + v3(math.cos(a), 0, math.sin(a)) * .4, .095, .050, 'leaf', .3)
+        sprout(b, v3(q[0], top - .004, q[2]) + v3(math.cos(a), 0, math.sin(a)) * .028 * (i / 16), v3(math.cos(a), 2.2 - .12 * i, math.sin(a)) + r.normal(size=3) * .15, UP * .4 + v3(-math.cos(a), 0, -math.sin(a)), r.uniform(.075, .10), r.uniform(.028, .036), r, 'sage', .05, stalk=0., bow=-.2, fold=.5, more=foods.model is not MODEL)
     # over the nook lies a loft on the limb: empty baskets, straw, last year's pumpkins
     y = 2.92
     zl = -2.45
@@ -740,6 +753,16 @@ def front(b, r):
         crocks.basket(b, (x0 + .30, .46 + .07 * k, zf - .24), .20 - .004 * k, .17, flare=1.2, turn=.3 * k, handle=.16 if k == 2 else None)
     crocks.PLAINER[0] = False
     b.mark('basket', (x1 - .30, .463, zf - .24), 180)
+    # charcoal for the kebab, in the corner by the door, where it blackens nothing: four baskets on a low stand
+    cx, cz, high = -b.w + .36, 3.02, .17
+    for k in range(3):
+        b.plank((cx + (k - 1) * .185, high - .018, cz - .30), (cx + (k - 1) * .185, high - .018, cz + .30), .175, .036, UP, 'dark', 2, wob=.05)
+    for z in (-.22, .22):
+        b.plank((cx - .26, (high - .036) / 2, cz + z), (cx + .26, (high - .036) / 2, cz + z), .06, high - .036, UP, 'wood', wob=.04)
+    for k, (dx, dz) in enumerate(((-.135, -.14), (-.130, .135), (.130, -.125), (.135, .145))):
+        stock.sell(b, 'charcoal', 'charcoal', place((cx + dx, high, cz + dz), k * 1.9))
+    b.mark('price_charcoal', (cx + .285, high - .055, cz), 90)
+    b.stop((cx, high / 2, cz), (.28, high / 2, .31))
     # a spade and a rake lean in the corner. Each alone, so that they don't cross
     c = v3(-b.w + .16, 0, 2.55)
     lean = lambda y, out=0., z=0.: c + v3(.115 - .080 * y + out, y, .028 * y + z)
@@ -753,6 +776,80 @@ def front(b, r):
     U = np.stack(np.meshgrid(x * .1, ys), -1)
     g = b.group()
     b.grid(front_, U, 'iron', g, flip=True), b.grid(front_ - [.006, 0, 0], U, 'iron', g)
+
+
+SHAPES = {                                                      # a leaf's edge: how far along its rib, how wide there; and where the rib bends
+    'near': (((.15, .60), (.42, 1.), (.73, .64)), .46),       # egg-shaped, as the tree's
+    'high': (((.25, .86), (.62, .86)), .46),                   # the same from two metres below
+    'heart': (((-.11, .44), (.06, .90), (.30, 1.), (.62, .58)), .36),      # the climber's
+    'sage': (((.30, .84), (.66, .90)), .50)}
+
+
+def sprout(b, at, to, face, long, wide, r, shape='near', turned=None, stalk=.022, bow=.34, fold=.36, more=0):
+    """one leaf with its stalk from where it grows at the twig: pointed, its edge never quite even, folded along the rib, its tip bent down. face: where its upper side looks.
+    turned: how far the year has gone in it, 0 green to 1 dry. more: every second corner that may be spared is (1: for the phone)"""
+    edge, half = SHAPES['high' if more and shape == 'near' else shape]
+    at, d = np.asarray(at, float), unit(to)
+    s = unit(np.cross(d, face))
+    n = np.cross(s, d)
+    turned = r.random() ** 3 if turned is None else turned
+    c = at + d * stalk - n * stalk * .25
+    mid = lambda f: c + d * long * f + n * long * bow * (f - 1.45 * f * f)
+    U0 = lambda f, k: (.375 + .21 * k, .62 - .46 * f)          # the tile has a leaf's own veins, its rib at .375
+    T, U, B = [], [], []
+    dry = lambda f, k: np.clip(1.5 * turned - .55 + .45 * abs(k) + .25 * f, 0, 1)
+    for k in (1, -1):
+        out = [(0., 0., mid(0))] + [(f, k * w, mid(f) + (s * k + n * fold * (1 - .5 * f)) * wide * .5 * w * r.uniform(.90, 1.10)) for f, w in edge] + [(1., 0., mid(1))]
+        m = (half, 0., mid(half))
+        for x, y in zip(out, out[1:]):
+            q = (x, y, m) if k > 0 else (y, x, m)
+            T.append([v[2] for v in q]), U.append([U0(v[0], v[1]) for v in q]), B.append([(dry(v[0], v[1]), 0) for v in q])
+    if stalk > .01 and not more:
+        T.append([at, c + s * .0028, c - s * .0028]), U.append([U0(0, 0)] * 3), B.append([(.2, 0)] * 3)
+    T, U, B = np.array(T), np.array(U), np.array(B)
+    tile = ('ochre', 'brown') if turned > .93 else ('leaf', 'ochre' if turned > .45 else 'moss')
+    if turned > .93:
+        B = B * [.55, 0]
+    g = b.group()
+    b.tris(T, U, tile, g, B), b.tris(T[:, ::-1], U[:, ::-1], tile, g, B[:, ::-1])
+    b.spared = getattr(b, 'spared', []) + [g]                 # see make.py
+
+
+def sprays(b, r, twigs):
+    """the tree's leaves: each grows from its twig or from a thin side shoot, one left, one right, towards the light"""
+    few = foods.model is not MODEL
+    for q in twigs:
+        way = q[-1] - q[0]
+        along = lambda t: np.array([np.interp(t, np.linspace(0, 1, len(q)), q[:, i]) for i in range(3)])
+        side = unit(np.cross(way, UP))
+        ends = [(q[-1], unit(q[-1] - q[-2]), 3)]
+        for k, t in enumerate((.42, .68)):                     # side shoots
+            o = along(t)
+            to = unit(unit(way) * .7 + side * (-1) ** (k + int(r.integers(2))) * .8 + UP * r.uniform(-.25, .25))
+            e = o + to * r.uniform(.20, .30)
+            e[1] = min(e[1], float(roof(b, e[0])) - .14)
+            b.tris(*_twiglet(o, e), 'bark', b.group())
+            ends += [(e, unit(e - o), 3)]
+        for o, to, n in ends:
+            across = unit(np.cross(to, UP) + 1e-6)
+            for i in range(0, n, 2 if few else 1):
+                a = (i - 1) * .95 if n > 1 else r.choice([-1, 1]) * r.uniform(.8, 1.2)
+                go = to * math.cos(a) + across * math.sin(a) + UP * r.uniform(-.45, .05)
+                l = r.uniform(.13, .22)
+                tip = o + unit(go) * l * 1.15
+                if tip[1] > float(roof(b, tip[0])) - .07:
+                    go = go - UP * 1.2
+                sprout(b, o, go, UP + r.normal(size=3) * .30, l, l * r.uniform(.56, .68), r, 'high', more=few)
+
+
+def _twiglet(a, e, w=.006):
+    """a shoot as thin as a pencil lead's pencil: three sides to a point"""
+    d = unit(e - a)
+    x = unit(np.cross(d, v3(.31, .9, .22)))
+    y = np.cross(d, x)
+    c = [a + (x * math.cos(k * TAU / 3) + y * math.sin(k * TAU / 3)) * w for k in range(3)]
+    l = np.linalg.norm(e - a)
+    return np.array([[c[k], c[(k + 1) % 3], e] for k in range(3)]), np.array([[(0, 0), (.03, 0), (.015, l)]] * 3)
 
 
 # ------------------------------------------------------------ what hangs: from limbs, poles and rafters. It sways, so each piece says from where it hangs
@@ -783,34 +880,34 @@ def above(b, r, twigs):
         hung(at, at[1] - y, make, 'wicker')
     # something green has come in at the left window and gone on under the straw
     way = b.bend([(-b.w + .05, 1.85, -.18), (-b.w + .05, 2.35, .06), (-b.w + .07, 2.62, .55), (-b.w + .09, 2.60, 1.5), (-b.w + .08, 2.48, 2.3), (-b.w + .06, 2.1, 2.75)], 4)
-    b.tube(way, np.linspace(.018, .006, len(way)), 4, 'bark')
-    for k in range(66):
-        t = r.uniform(.02, 1) * (len(way) - 1)
-        i = min(int(t), len(way) - 2)
-        p = way[i] + (way[i + 1] - way[i]) * (t - i) + v3(r.uniform(.0, .10), r.normal() * .11 - .05, r.normal() * .09)
-        leaf(b, p, v3(.35, -1, r.normal() * .6), v3(1, .3, 0), r.uniform(.12, .18), r.uniform(.085, .125), 'leaf' if k % 6 else 'moss', .3)
-    # leaves, most of them green still, some turned; and some lie on the floor where they came down
-    for q in twigs:
-        for _ in range(11):
-            t = r.uniform(.2, 1.08)
-            p = q[0] + (q[-1] - q[0]) * min(t, 1) + r.normal(size=3) * [.16, .09, .16]
-            p[1] = min(p[1], float(roof(b, p[0])) - .16)
-            leaf(b, p, unit(q[-1] - q[0]) * .5 + r.normal(size=3) * .6 + v3(0, -.55, 0), UP + r.normal(size=3) * .3, r.uniform(.18, .29), r.uniform(.115, .17), 'leaf' if r.random() < .78 else 'amber')
+    b.tube(way, np.linspace(.018, .005, len(way)), 5, 'bark')
+    few = foods.model is not MODEL                             # the phone's room
+    far = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(way, axis=0), axis=1))])
+    for k, l in enumerate(np.linspace(.16, far[-1], 16 if few else 29)):      # a climber: heart-shaped leaves left and right of it, hanging, their faces to the room
+        p = np.array([np.interp(l, far, way[:, i]) for i in range(3)]) + v3(.008, 0, 0)
+        d = unit(np.array([np.interp(l + .05, far, way[:, i]) - np.interp(l - .05, far, way[:, i]) for i in range(3)]))
+        o = np.cross(v3(1, 0, 0), d) * (-1) ** k
+        size = r.uniform(.085, .15) * (1 - .35 * l / far[-1])
+        sprout(b, p, o * r.uniform(.5, 1.) + v3(r.uniform(.25, .55), r.uniform(-.9, -.35), r.normal() * .15), v3(1, .35, 0) + r.normal(size=3) * .16, size, size * r.uniform(.86, 1.), r, 'heart', stalk=r.uniform(.025, .05), bow=.26, more=few)
+    sprays(b, r, twigs)
     tx, tz = b.h['tree'][:2]
     # and some are on their way down through the hole, one now and then. The shader lets them fall
     for k in range(9):
         a = k * 2.4 + .5
         at = v3(tx + math.cos(a) * 1.02, 5.4, tz + math.sin(a) * 1.02)
         q = Bag(k)
-        leaf(q, (at + [0, -4.3, 0]), v3(1, 0, 0), UP, .15, .09, ('leaf', 'amber', 'amber')[k % 3], .3)
+        l = (.13, .15, .11)[k % 3]
+        sprout(q, at + [-l * .5, -4.3, 0], v3(1, 0, 0), UP, l, l * .62, r, 'near', (.5, .97, .75)[k % 3], more=few)
         h.take(q)
         h.from_.append([*[float(v) for v in at], 0., sum(len(x) for x in q.p)])
         h.called.append('')
-    for _ in range(27):
+    # and some lie on the floor where they came down
+    for k in range(21):
         a, q = r.uniform(0, TAU), 1.0 + abs(r.normal()) * .8
         p = v3(tx + math.cos(a) * q, .012, tz + math.sin(a) * q)
         if abs(p[0]) < b.w - .3 and abs(p[2]) < b.d - .3 and not (p[0] > 1.9 and p[2] > .3) and p[0] < 4.5:
-            leaf(b, p, v3(r.normal(), .06, r.normal()), UP + r.normal(size=3) * .15, r.uniform(.11, .17), r.uniform(.07, .10), 'amber' if r.random() < .8 else 'leaf', .35)
+            l = r.uniform(.10, .15)
+            sprout(b, p, v3(r.normal(), .02, r.normal()), UP + r.normal(size=3) * .06, l, l * r.uniform(.58, .68), r, 'near', r.uniform(.5, 1.) if k % 5 else .2, bow=.22, fold=.30, more=few)
 
 
 def lamps(b):

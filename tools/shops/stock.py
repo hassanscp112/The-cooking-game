@@ -55,6 +55,8 @@ def sell(b, place, kind, m, near=True):
         foods.into(g, kind, m, near)
     if kind == 'honey_pot':                                    # closed with a cloth
         foods.into(g, 'cloth', m, near)
+    if kind == 'charcoal':
+        foods.into(g, 'coal_lumps', m, near)
     g.from_.append((place, kind, sum(len(p) for p in g.p[n:]), np.array(m, float)))
 
 
