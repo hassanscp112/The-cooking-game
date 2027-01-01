@@ -448,6 +448,8 @@ func frame(dt: float) -> void:
 						_start_put()
 				lay_at = Vector3.INF
 				if want:
+					if Plates.fits_on(other().held, want):           # and from the hand onto the plate in the other one
+						_dish = other().held
 					_start_take(want)
 	_match_grip()
 	_left_hand(dt)
@@ -888,7 +890,7 @@ func _see_at() -> void:
 				job = j.title()
 				_spot = _hit.position if _hit else cook.head + cook.facing() * Vector3(0, -0.4, -1.0)
 				return
-	if _see_for_plate(it):
+	if _see_for_plate(it) or _see_dish_up(it):
 		return
 	for n in both:
 		var has := cook.hands[n].held
@@ -1007,6 +1009,15 @@ func _see_for_plate(it: Item) -> bool:
 	var v := hand().held
 	if not one_free() or not Plates.is_one(v) or not _hit or _hit.collider is Pantry.Crate:
 		return false
+	for j in jobs:                                           # a handful out of a pan, before anything that could be done with the plate itself
+		if j.title() == "take" and j.spare(v):
+			var from := j.fits(null, _hit)
+			if from and _near(from.global_position):
+				_job = j
+				over = from
+				job = "take"
+				_spot = _hit.position
+				return true
 	it = Burgers.meant(cook.kitchen, it)
 	var o := it if Plates.fits_on(v, it) else _find_small()
 	if o is Food and o.on_body or not _for_plate(v, o):
@@ -1017,6 +1028,34 @@ func _see_for_plate(it: Item) -> bool:
 	over = o
 	_spot = o.global_position
 	job = "plate"
+	return true
+
+
+## With a plate in one hand, and food in the pan, on the turner or in the scoop in the other one: a press puts it onto the plate, wherever you look. Only
+## over another plate or bowl that one is meant, and over its own fire the pan goes back
+func _see_dish_up(it: Item) -> bool:
+	var v := second()
+	if v == null or _hit and it == null and _hit.collider is Pantry.Crate:
+		return false
+	if not Plates.is_one(v) and not Plates.is_one(hand().held):
+		return false
+	var p := _pair()
+	if p.is_empty():
+		return false
+	v = cook.hands[1 - p[1]].held
+	var from: Item = cook.hands[p[1]].held
+	if not Plates.is_one(v) or not (from.card.has("scoops") or from.card.has("flips") or Frying.fries(from)):
+		return false
+	var g := Grains.at(cook.kitchen)
+	if from.card.has("scoops") and g and g.room(v) - g.ml(v) < 20.0:
+		return false
+	if _hit:
+		var on := it if it and it.is_vessel() else cook.kitchen.vessel_at(_hit.position, from)
+		if on and on != v and on != from and (Plates.is_one(on) or on.card.has("eaten")) or Frying.fries(from) and _hit.position.distance_to(from.home.origin) < 0.24:
+			return false
+	over = v
+	_spot = v.global_position
+	job = "dish up"
 	return true
 
 
@@ -1120,6 +1159,8 @@ func _see_vessel(held: Item, it: Item, p: Vector3) -> bool:
 		job = "cover"
 	elif held is Animal:
 		job = "drop" if AnimalPots.fits(held, v) else ""
+	elif Plates.is_one(held) and Frying.fries(v) and held.cargo and not held.cargo.any(_fresh_still):      # what has just come from the fire doesn't go back with a click too many
+		job = ""
 	elif cook.kitchen.ask("pours", held) and not (held.kind == "ladle" and wide > 0.1) or held.cargo.any(func(o: Item) -> bool: return minf(o.wide(), o.round_part()) < wide * 0.9) and not held.card.has("covers") and not (held.card.has("takes") and (held.cargo.any(func(o: Item) -> bool: return o.is_vessel()) or not held.cargo.any(func(o: Item) -> bool: return o is Food))) and (held.card.has("tray") or held.card.solid[0].has("wall")):
 		job = "pour"
 	elif held.kind == "ladle" and wide > 0.1:
@@ -2680,6 +2721,10 @@ func _use() -> void:
 		"plate":
 			_dished = {}
 			_bring_to_plate(over)
+		"dish up":
+			var p := _pair()
+			if p:
+				_start_pair(p)
 		"add":
 			tray.start(over)
 			_take_too(tray.next)

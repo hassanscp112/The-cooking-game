@@ -311,7 +311,7 @@ func _arrive(id: int, h: Dictionary, where: Vector2, wide: float) -> void:
 	if it == null:
 		return
 	for p in kitchen.parts:                                  # a trough that makes dough of it: its part has takes() and pour_in(), as for liquids
-		if p != self and p.has_method("pour_in") and p.takes(it):
+		if p != self and p.has_method("pour_in") and p.takes(it) and not Plates.is_one(it):      # on a plate rice stays rice
 			p.pour_in(it, h.parts, h.get("heat", 20.0), it.global_transform * Vector3(where.x, float(inside(it)[0][1]), where.y))
 			return
 	var l := _lot_of(it)

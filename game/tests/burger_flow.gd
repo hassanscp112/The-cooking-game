@@ -10,7 +10,7 @@ func _enter_tree() -> void:
 
 
 func tests() -> Array[Callable]:
-	return [_ball, _takes, _whole, _full_hand, _under, _refills, _plated, _by_finger]
+	return [_ball, _takes, _whole, _full_hand, _under, _refills, _plated, _onto_plate, _by_finger]
 
 
 func _fresh() -> void:
@@ -375,3 +375,39 @@ func _by_finger() -> void:
 	main.touch.used = false
 	main.hud.touch = false
 	f.by_finger = false
+
+
+## from the iron straight onto a plate in the other hand: with the turner, and with the bare hand
+func _onto_plate() -> void:
+	hot()
+	var v := _plate()
+	for how: String in ["turner", "hand"]:
+		var p := patty(b.plate.global_position + Vector3(-0.02, 0.03, 0.0), 110.0, 0.0095, 1.0)
+		await wait(0.6)
+		b.frying().sears[p.id].done = 1.0
+		_brown(p)
+		var c := slice("cheese_block")
+		b.towers.put(p, b.towers.arrange(p, [c] as Array[Item], Vector2.ZERO))
+		await wait(0.5)
+		var tool := kind_of("pan_turner")
+		await take(v if how == "hand" else tool)
+		if how == "turner":
+			k.grab(f.other(), v, v.easy_grip(f.other().side, Vector3.ZERO, Vector3.BACK))
+			await wait(0.3)
+		await look(func() -> Vector3: return p.global_position + Vector3.UP * 0.006)
+		var job := f.job
+		await click()
+		await wait(1.3)
+		if how == "turner":
+			await look(func() -> Vector3: return room(0.80, -0.2))
+			print("  ", f.job, " ", said())
+			await click()
+			await wait(1.5)
+		check("with the %s: patty and cheese lie on the plate" % how, p in v.cargo and b.towers.base_of(c) == p, [job, v.cargo, tool.cargo, hold(), b.towers.base_of(c)])
+		for h in k.my_cook().hands:
+			if h.held:
+				k.release(h)
+		k.vanish(p)
+		k.vanish(c)
+		k.tidy()
+		await wait(0.5)
