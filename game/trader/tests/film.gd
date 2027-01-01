@@ -147,16 +147,19 @@ func buys() -> void:
 	var g: Gather = k.get_node("Gather")
 	if g.trug_of(k.me()):
 		m.takes_back(g.trug_of(k.me()))
-	await put(s.before().x - 2.2, s.before().y - 2.6, Vector2(s._mid.x, s._mid.z), -0.2)
+	var front := Vector2(s._toward.x, s._toward.z)
+	var far := s.before() + front * 2.6
+	await put(far.x, far.y, Vector2(s._mid.x, s._mid.z), -0.2)
 	rolls("buys", true)
 	var b: Trug = m.lent().filter(func(t: Trug) -> bool: return t.worn == 0 and t.global_position.distance_to(s._basket.origin) < 0.5)[0]
-	await steps(by(b.global_position, 1.0), b.global_position + Vector3.UP * 0.1, 1.4)
+	var hangs := Vector2(b.global_position.x, b.global_position.z)
+	await steps(hangs + (front + (hangs - s.centre).normalized()).normalized() * 0.95, b.global_position + Vector3.UP * 0.1, 1.5)
 	await frames(4)
 	await press()
 	await frames(26)
 	for place: String in ["free_1", "free_1", "free_4", "free_6"]:
 		var p := lying(place)
-		await steps(by(p, 1.0), p, 0.55)
+		await steps(Vector2(p.x, p.z) + front * 0.95, p, 0.6)
 		await frames(3)
 		await press()
 		await frames(15)

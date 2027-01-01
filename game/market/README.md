@@ -53,4 +53,11 @@ Empty nodes `keeper`, `plank`, `tray`, `bowl`, `purse`, `slate`, `door`, and `ba
 	xvfb-run -a godot --rendering-driver opengl3 --fixed-fps 30 res://market/tests/film_village.tscn -- OUT_DIR shops cuts cooked
 	xvfb-run -a godot --rendering-driver opengl3 --write-movie OUT.avi --fixed-fps 30 --resolution 1280x720 res://market/tests/film_trip.tscn -- grocery butcher home gear cart full      # one round in each shop out of a cook's eyes, wherever it stands
 
-MEASURED
+Measured on 2027-01-01 with `stock/tests/days` (a stand-in cook who cooks soups all day and shops on foot):
+
+| | served a day | earned | spent on food | walks |
+|---|---|---|---|---|
+| one cook, day 2 to 4 | 29, 25, 30 | 127, 108, 115 | 0, 30, 16 | one or two of about 100 s |
+| four cooks, day 2 to 4 | 30, 66, 60 | 147, 252, 249 | 0, 78, 51 | two for each cook, about 120 s each |
+
+So the full crates of the first morning last one good day, and after that food costs about a fifth of what is earned. In the real game it is less: the forest and the pond give food for nothing, and a rider brings three baskets home at once.
