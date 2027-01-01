@@ -11,6 +11,7 @@ const KEPT := "user://picture.cfg"
 var look := 0
 var cost := ["", "", ""]
 var fine := 1                                                # finer dots to each dot right now, along each side
+static var parts := 1                                        # and all together: village/rim.gdshaderinc
 var _strong := not (OS.has_feature("mobile") or OS.has_environment("PHONE"))
 var view := SubViewport.new()
 var ink := MeshInstance3D.new()
@@ -64,6 +65,7 @@ func _fit() -> void:
 	var h: int = LOOKS[look].lines
 	var w := int(round(h * clampf(s.x / s.y, 1.0, 2.6)))
 	fine = LOOKS[look].fine if _strong else 1
+	parts = fine * fine
 	view.size = Vector2i(w, h) * fine
 	view.msaa_3d = Viewport.MSAA_4X if LOOKS[look].smooth and _strong else Viewport.MSAA_DISABLED
 	(ink.material_override as ShaderMaterial).set_shader_parameter("broad", float(fine))
