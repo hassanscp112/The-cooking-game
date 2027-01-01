@@ -2,12 +2,16 @@ extends "res://tests/pantry.gd"
 ## What lies in a pot comes out of it alone, and the pot stays where it is:
 ##   godot --headless --fixed-fps 60 res://tests/out_of_pot.tscn
 ## _nested lays every kind into every vessel and onto every tray it fits, upright, leaning and upside down, and asks who lies in whom
+## SHAKE=1: everything falls in a little differently each time. ONLY=pot,basin: only those vessels
 
 
 func tests() -> Array[Callable]:
+	_no_cats()
 	return [_nested, _on_the_grass, _on_the_counter, _other_vessels]
 
 
+## a sleeve is cloth: it may brush along the rim. Thrown in anyhow, right against the wall, a little more
+var ARM := 0.025 if OS.has_environment("SHAKE") else 0.020
 var _pot: Item
 var _deep := {}                  # what of me was in the wall of the pot: how deep at the most, and how many pictures long
 var _told := ""
@@ -30,15 +34,31 @@ func _process(dt: float) -> void:
 		for p in _points(h.held):
 			thing_ = maxf(thing_, -ShapeMath.distance(_pot.card.solid, back * (h.held.global_transform * p)))
 	for what: Array in [["arm", arm], ["thing", thing_]]:
-		if what[1] > (0.020 if what[0] == "arm" else 0.0125):      # a sleeve is cloth: it may brush along the rim
+		if what[1] > (ARM if what[0] == "arm" else 0.0125):
 			var was: Array = _deep.get(what[0], [0.0, 0])
 			_deep[what[0]] = [maxf(was[0], what[1]), was[1] + 1]
 	_told += " %d:%d/%d" % [f.state, roundi(arm * 1000), roundi(thing_ * 1000)]
 
 
+## a cat that sits down before the pot is petted instead
+func _no_cats() -> void:
+	for n in ["Cats", "Cat"]:
+		if k.has_node(n):
+			k.get_node(n).process_mode = Node.PROCESS_MODE_DISABLED
+			for o: CollisionObject3D in k.get_node(n).find_children("*", "CollisionObject3D", true, false):
+				o.collision_layer = 0
+
+
 ## `kind` lies in the pot, a click takes it
 func _out_of(pot: Item, kind: String, lean := 0.0, side := Vector3.ZERO) -> void:
-	var it := k.make(kind, k.new_id(), Transform3D(Basis(Vector3.RIGHT, lean), pot.global_position + side + Vector3(0, 0.05, 0)))
+	var up := 0.05
+	var lot: Variant = Grains.at(k).lot(pot)
+	if lot and lot.heap.ml > 0.0:                            # it falls onto what is in there, as if thrown, it doesn't come up inside of it
+		up = k.rim_of(pot) - pot.global_position.y + 0.06
+	var off := Vector3.ZERO
+	if OS.has_environment("SHAKE"):
+		off = Vector3(randf_range(-0.03, 0.03), 0.04, randf_range(-0.03, 0.03))
+	var it := k.make(kind, k.new_id(), Transform3D(Basis(Vector3.RIGHT, lean), pot.global_position + side + off + Vector3(0, up, 0)))
 	it.reset_physics_interpolation()
 	await wait(1.0)
 	var was := pot.global_position
@@ -98,7 +118,7 @@ func _other_vessels() -> void:
 			and not n in ["frypan", "rice_sack", "bucket"] and not Cards.all[n].has("dips") and not Cards.all[n].has("hangs") and not Cards.all[n].has("fixed") and float(Cards.all[n].solid[0].wall[-1][0]) > 0.085)
 	var part := int(OS.get_environment("PART")) if OS.has_environment("PART") else -1
 	for i in kinds.size():
-		if part >= 0 and i % 4 != part:
+		if part >= 0 and i % 4 != part or OS.has_environment("ONLY") and not kinds[i] in OS.get_environment("ONLY").split(","):
 			continue
 		var v := k.make(kinds[i], k.new_id(), Transform3D(Basis(), Vector3(1.6, 0.02, 2.35)))
 		await stand(1.6, 1.6, v.global_position)
@@ -138,6 +158,8 @@ func _nested() -> void:
 					if OS.has_environment("LOST") and Kitchen._within(a, b) and not k._lies_in(a, b):
 						print("LOST %s in %s %.1f %.2f" % [b.kind, a.kind, lean, side])
 	check("every thing in every vessel", n > 1000, n)
+	for it: Item in made.values():
+		k.remove_item(it.id)
 
 
 ## how far it reaches down when it is turned like this
