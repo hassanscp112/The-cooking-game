@@ -319,6 +319,24 @@ func _take_bar(g: Transform3D) -> void:
 	_look = 0.0
 
 
+## It is closed round a handle that isn't there any more, or there is one now that it knows nothing of: what it holds has changed its shape,
+## like a flat bread that closes round its meat
+func holds_old() -> bool:
+	if held == null:
+		return false
+	var now := Grips.handle(held.card, use * Fingers.hollow(0.013))
+	if now.is_empty() or _bar.is_empty():
+		return now.is_empty() != _bar.is_empty()
+	return now.bar.distance_to(_bar.bar) > 0.012 or now.to.distance_to(_bar.to) > 0.012 or absf(float(now.get("r", 0.0)) - float(_bar.get("r", 0.0))) > 0.004
+
+
+## a friend's hand has been told where it holds before the thing looked like that here
+func looks_again() -> void:
+	_take_bar(_hold())
+	if _bar.is_empty():
+		fingers.wrap(held.shapes(), use)
+
+
 ## where its fist is round the handle, in the thing's space
 func fist_on() -> Vector3:
 	return held.handle_turn() * _on_to if held else Vector3.ZERO
