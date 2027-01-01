@@ -1003,6 +1003,7 @@ func _hang_bell() -> void:
 	_cord.material_override = Paint.mat("res://assets/scans/wood.png", 0.0, Color(1.25, 1.10, 0.80))
 	_cord.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_cord.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_cord.visible = false                                    # until somebody is in the shop: only then it is told where it hangs
 	add_child(_cord)
 	for n: MeshInstance3D in [stand, m, _cord]:
 		n.visibility_range_end = 12.0
@@ -1034,6 +1035,7 @@ func _swing_bell(dt: float) -> void:
 	var d := a - b
 	var y := d.normalized()
 	var x := y.cross(Vector3(0.3, 0.1, 0.9)).normalized()
+	_cord.visible = true
 	_cord.global_transform = Transform3D(Basis(x, y * d.length(), x.cross(y)), (a + b) * 0.5)
 
 
