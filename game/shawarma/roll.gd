@@ -23,6 +23,13 @@ const DENSE := 1.05e6                        # grams in a cubic metre
 const COOKS := 0.0011                        # metres a second the heat goes in, right over good coals
 const JUICY := 1.15                          # how fast it browns beside other food: thin edges, basted in fat
 
+const DENSE_IS := 0.95                       # a place with less of the full cross-section than this gives way when somebody pushes
+const SHORTER := 0.35                        # one push makes it at most so much shorter
+const GIVES := 0.20                          # seconds that takes
+const EVEN := 0.45                           # and so much rounder it gets there
+const DIP := 0.011                           # metres its end goes down under the hands
+const DRAPES := 0.030                        # metres from the joint to where a new slice is as wide as it likes: it lies down over what is below
+
 const BASTED := 0.55                         # crisp so far, then its fat runs over it and it takes its time
 
 enum { RED, CHICKEN, FAT }
@@ -47,11 +54,19 @@ var _new_skin := true
 var _sector := 0
 var _shown := 0.0                            # so many slices one sees: they are pressed on, not switched on
 var _shoved := 0.0                           # how fast that goes, for the bulge
+var _gives := 1.0                            # 0 to 1: the meat is just giving way. Until then one sees the old picture, squeezed
+var _was := 0.0                              # metres: so long was it before, and becomes
+var _goal := 0.0
+var _moves_tex: ImageTexture                 # for every ring: where it goes, how much wider it gets, how wide it ought to be
+var _push := 0.0                             # 0 to 1: somebody leans on its end
+var _planned := []                           # what a push would do, and for which roll that is true
+var _plan_of := Vector2i(-1, -1)
 static var _net: ArrayMesh
 static var _far: ArrayMesh
 
 
 func _init() -> void:
+	process_priority = -20                                          # before the hands, so that they never lag a frame behind meat that gives way
 	_shape.resize(RINGS * SPOKES * 2)
 	_skin.resize(RINGS * SPOKES * 4)
 	for list: Array in [brown, wet, fat, into]:
@@ -62,6 +77,7 @@ func _init() -> void:
 	_shape_tex = ImageTexture.create_from_image(Image.create_empty(RINGS, SPOKES, false, Image.FORMAT_RGF))
 	_skin_tex = ImageTexture.create_from_image(Image.create_empty(RINGS, SPOKES, false, Image.FORMAT_RGBA8))
 	_kind_tex = ImageTexture.create_from_image(Image.create_empty(SLICES, 1, false, Image.FORMAT_R8))
+	_moves_tex = ImageTexture.create_from_image(Image.create_empty(RINGS, 1, false, Image.FORMAT_RGBAF))
 	if _net == null:
 		_net = make_net(RINGS, SPOKES)
 		_far = make_net(RINGS, SPOKES, 2)
@@ -71,6 +87,7 @@ func _init() -> void:
 	paint.set_shader_parameter("shape", _shape_tex)
 	paint.set_shader_parameter("skin", _skin_tex)
 	paint.set_shader_parameter("kinds", _kind_tex)
+	paint.set_shader_parameter("moves", _moves_tex)
 	for u: Array in [["rings", RINGS], ["spokes", SPOKES], ["slices", float(SLICES)], ["thick", THICK], ["bar", BAR], ["deep", DEEP], ["wide", WIDE], ["full", 0.0]]:
 		paint.set_shader_parameter(u[0], u[1])
 	material_override = paint
@@ -169,6 +186,7 @@ func look_at_place(s: float, a: float) -> Vector3:
 func press(kind: int, n: int) -> int:
 	n = mini(n, SLICES - kinds.size())
 	var from := kinds.size()
+	var joint := clampi(int(from * THICK / GAP - 0.5), 0, RINGS - 1)
 	for i in n:
 		kinds.append(kind)
 	if n <= 0:
@@ -178,7 +196,12 @@ func press(kind: int, n: int) -> int:
 		if s < from * THICK - GAP * 0.5 and from > 0 or s > long() + GAP:
 			continue
 		for k in SPOKES:
-			_shape[(k * RINGS + i) * 2] = fresh(i, k)
+			var want := fresh(i, k)
+			if from > 0:
+				var below := _shape[(k * RINGS + joint) * 2]
+				if below < want:
+					want = lerpf(below, want, smoothstep(0.0, DRAPES, s - joint * GAP))
+			_shape[(k * RINGS + i) * 2] = want
 			_shape[(k * RINGS + i) * 2 + 1] = 0.0
 			var o := (k % FEW) * RINGS + i
 			brown[k / FEW][o] = 0.0
@@ -191,10 +214,169 @@ func press(kind: int, n: int) -> int:
 
 ## the outline of a fresh roll: a belly, and no slice as big as the next
 static func fresh(i: int, k: int) -> float:
-	var x := i * 2.0 / (RINGS - 1.0) - 1.0
 	var a := TAU * k / SPOKES
-	var lumps := 0.0042 * sin(a * 3.0 + i * 0.21) + 0.0030 * sin(a * 5.0 - i * 0.47 + 1.0) + 0.0024 * sin(a * 2.0 + i * 0.9) + 0.0036 * sin(i * 1.7 + 0.6 * sin(a + i)) + 0.0030 * sin(a * 9.0 + i * 2.3)
-	return WIDE * (1.0 - 0.13 * x * x) + lumps * 0.62
+	var lumps := 0.0034 * sin(a * 3.0 + i * 0.16) + 0.0026 * sin(a * 5.0 - i * 0.27 + 1.0) + 0.0022 * sin(a * 2.0 + i * 0.41) + 0.0012 * sin(i * 1.3 + 0.6 * sin(a + i * 0.5))
+	return _profile(i) + lumps * 0.7
+
+
+static func _profile(i: int) -> float:
+	var x := i * 2.0 / (RINGS - 1.0) - 1.0
+	return WIDE * (1.0 - 0.08 * x * x)
+
+
+# ------------------------------------------------------------ it gives way
+
+## how many more slices have room, once it is pushed together
+func room() -> int:
+	return SLICES - (int(_plan()[0]) if not kinds.is_empty() else 0)
+
+
+## where its end is right now, as one sees it: metres from its first slice
+func top() -> float:
+	var end := _shown * THICK
+	if _gives < 1.0:
+		end = lerpf(_was, _goal, _eased())
+	return end - DIP * _push
+
+
+func _eased() -> float:
+	return _gives * _gives * (3.0 - 2.0 * _gives)
+
+
+## somebody leans on its end, 0 to 1. Say it every frame: it springs back by itself
+func push(x: float) -> void:
+	_push = maxf(_push, clampf(x, 0.0, 1.0))
+	paint.set_shader_parameter("push", _push * DIP)
+
+
+## What one push does where it was shaved thin: as much meat as before, but shorter and wider, until it is one dense piece again.
+## Gives back [slices it is long afterwards, for every ring: where it goes, how much wider it gets, how wide it ought to be there]
+func _plan(to := -1) -> Array:
+	var key := Vector2i(cuts, kinds.size())
+	if to < 0 and key == _plan_of:
+		return _planned
+	var long_ := long()
+	var full := PackedFloat32Array()                                # the square of how wide it ought to be
+	var has := PackedFloat32Array()                                 # mean of the square of how wide it is, for every ring
+	for i in RINGS:
+		var sum := 0.0
+		if (i - 1) * GAP < long_:
+			for k in range(0, SPOKES, 2):
+				var x := _shape[(k * RINGS + i) * 2]
+				sum += x * x
+		has.append(maxf(sum * 2.0 / SPOKES, LEAST * LEAST))
+		full.append(pow(_profile(i), 2.0))
+	var share := 0.55
+	var out := [kinds.size(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
+	for turn in 7:
+		var at := PackedFloat32Array([0.0])
+		var wider := PackedFloat32Array()
+		var ought := PackedFloat32Array()
+		for i in RINGS:
+			var w := has[i]
+			if w < DENSE_IS * full[i]:
+				w = lerpf(w, full[i], share)
+			wider.append(w / has[i])
+			ought.append(sqrt(w))
+			if i > 0:
+				at.append(at[i - 1] + (minf(i * GAP, long_) - minf((i - 1) * GAP, long_)) * 2.0 / (wider[i - 1] + wider[i]))
+		if at[-1] < long_ * (1.0 - SHORTER) and turn < 6:
+			share *= 0.72
+			continue
+		var n := mini(to, kinds.size()) if to >= 0 else clampi(roundi(at[-1] / THICK), 1, kinds.size())
+		var fits := n * THICK / maxf(at[-1], 0.001)
+		for i in RINGS:
+			at[i] *= fits
+			wider[i] = sqrt(wider[i] / fits)
+		out = [n, at, wider, ought]
+		break
+	if to < 0:
+		_plan_of = key
+		_planned = out
+	return out
+
+
+## Hands push on its end, and it gives way. `to`: how many slices long it becomes, from whoever pushed; -1: this device finds out. Gives that back
+func squeeze(to := -1) -> int:
+	if kinds.is_empty():
+		return 0
+	_settle()
+	var p := _plan(to)
+	var n: int = p[0]
+	if n >= kinds.size():
+		return n
+	var at: PackedFloat32Array = p[1]
+	var wider: PackedFloat32Array = p[2]
+	var ought: PackedFloat32Array = p[3]
+	var see := PackedFloat32Array()
+	for i in RINGS:
+		see.append_array([at[i], wider[i], ought[i], 0.0])
+	_moves_tex.update(Image.create_from_data(RINGS, 1, false, Image.FORMAT_RGBAF, see.to_byte_array()))
+	_was = long()
+	_goal = n * THICK
+	_shown = kinds.size()
+	_shoved = 0.0
+	_gives = 0.0
+	# and that is how it is from now on: every new ring asks which old one came to lie there
+	var from := PackedFloat32Array()
+	var i0 := 0
+	for j in RINGS:
+		while i0 < RINGS - 2 and at[i0 + 1] < j * GAP:
+			i0 += 1
+		var u := i0 + clampf((j * GAP - at[i0]) / maxf(at[i0 + 1] - at[i0], 0.0001), 0.0, 1.0)
+		from.append(minf(u, _was / GAP))
+	var made := PackedByteArray()
+	for j in n:
+		var u := (j + 0.5) * THICK / GAP
+		var old := lerpf(from[int(u)], from[mini(int(u) + 1, RINGS - 1)], fmod(u, 1.0)) * GAP
+		made.append(kinds[clampi(int(old / THICK), 0, kinds.size() - 1)])
+	var last := mini(RINGS, int(_goal / GAP) + 3)
+	for k in SPOKES:
+		var o := k * RINGS
+		var c := k / FEW
+		var q := (k % FEW) * RINGS
+		var row := _shape.slice(o * 2, (o + RINGS) * 2)
+		var lists := [brown[c], wet[c], fat[c], into[c]]
+		var rows := lists.map(func(l: PackedFloat32Array) -> PackedFloat32Array: return l.slice(q, q + RINGS))
+		for j in last:
+			var u := from[j]
+			var a := int(u)
+			var b := mini(a + 1, RINGS - 1)
+			var t := u - a
+			var x := lerpf(row[a * 2] * wider[a], row[b * 2] * wider[b], t)
+			var w := lerpf(ought[a], ought[b], t)
+			_shape[(o + j) * 2] = lerpf(x, w, EVEN)
+			a = b if t > 0.5 else a
+			_shape[(o + j) * 2 + 1] = row[a * 2 + 1]
+			for l in 4:
+				lists[l][q + j] = rows[l][a]
+		brown[c] = lists[0]
+		wet[c] = lists[1]
+		fat[c] = lists[2]
+		into[c] = lists[3]
+	kinds = made
+	cuts += 1
+	return n
+
+
+## the picture is the newest one again, at once
+func _settle() -> void:
+	if _gives >= 1.0:
+		return
+	_gives = 1.0
+	_shown = _goal / THICK
+	paint.set_shader_parameter("gives", 0.0)
+	_all_new()
+
+
+## the slices of a stack that lay on its end already: nothing moves, they only belong to it now
+func joins() -> void:
+	_settle()
+	_shown = kinds.size()
+	_shoved = 0.0
+	paint.set_shader_parameter("full", _shown)
+	paint.set_shader_parameter("bulge", 0.0)
+	_to_the_picture()                                                # in the same frame in which they leave the stack
 
 
 ## all of it at once, without anybody pressing
@@ -204,6 +386,9 @@ func at_once() -> void:
 
 
 func clear() -> void:
+	_gives = 1.0
+	_plan_of = Vector2i(-1, -1)
+	paint.set_shader_parameter("gives", 0.0)
 	kinds.clear()
 	_shape.fill(0.0)
 	for list: Array in [brown, fat, into, wet]:
@@ -213,6 +398,8 @@ func clear() -> void:
 
 
 func _all_new() -> void:
+	if _gives < 1.0:                                                 # after that
+		return
 	if kinds.size() < _shown:
 		_shown = kinds.size()
 	visible = not kinds.is_empty()
@@ -306,6 +493,17 @@ static func is_far(it: Node3D) -> bool:
 func _process(dt: float) -> void:
 	if Engine.get_process_frames() % 16 == 0:
 		mesh = _far if is_far(self) else _net
+	if _push > 0.0:
+		_push = maxf(0.0, _push - dt * (0.6 + 6.0 * _push))
+		paint.set_shader_parameter("push", _push * DIP)
+	if _gives < 1.0:
+		_gives += dt / GIVES
+		if _gives < 1.0:
+			paint.set_shader_parameter("full", _shown)
+			paint.set_shader_parameter("gives", _eased())
+			return
+		_gives = 0.99
+		_settle()
 	if _shown != kinds.size() or _shoved != 0.0:
 		var e := Glide.ease_to(_shown, _shoved, kinds.size(), 0.16, dt)
 		_shown = e.x
@@ -315,6 +513,10 @@ func _process(dt: float) -> void:
 			_shoved = 0.0
 		paint.set_shader_parameter("full", _shown)
 		paint.set_shader_parameter("bulge", clampf(_shoved / 40.0, 0.0, 1.0))
+	_to_the_picture()
+
+
+func _to_the_picture() -> void:
 	if _new_shape:
 		_new_shape = false
 		_shape_tex.update(Image.create_from_data(RINGS, SPOKES, false, Image.FORMAT_RGF, _shape.to_byte_array()))

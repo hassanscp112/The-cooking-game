@@ -2,6 +2,7 @@ extends "res://tests/hands_sheet.gd"
 ## The hands while a shawarma is made, from the pan to the wrap, each motion at its own place and measured every frame like the tools:
 ##   godot --headless --fixed-fps 60 res://tests/shawarma_hands.tscn -- check [trace]
 ##   godot res://tests/shawarma_hands.tscn -- OUT_DIR          pictures out of the middle of each motion
+## With OLD_CAMP=1 it is the wrap, without it slices on to both rolls and the long knife.
 
 const BREAD := "go -1.10 -1.15; on flatbread 0.4; wait 0.2; click; wait 0.8"
 const AT := {
@@ -27,6 +28,12 @@ func _ready() -> void:
 	RenderingServer.render_loop_enabled = false
 	main.mouse.set_process(false)
 	await _say_all("start; hour 12; wait 1.5; off carrot; off carrot")
+	if OS.get_environment("OLD_CAMP") == "":
+		await _roll_and_knife()
+		if check:
+			print("HANDS CHECKED: %d faults" % _faults)
+		get_tree().quit(mini(_faults, 100))
+		return
 	for spot: String in AT:
 		await _say_all("panful %d 420" % int(spot != "spit") + "; " + BREAD + "; " + AT[spot])
 		await _motion("bread filled at the " + spot, "down; wait 0.4; *; wait 0.5; *; wait 0.8; up; wait 0.8")
@@ -77,3 +84,34 @@ func _motion(what: String, s: String) -> void:
 			n += 1
 			await HandShots.take(main, out.path_join("%s-%d.png" % [what.replace(" ", "-"), n]))
 	_done()
+
+
+## slices on to a roll that was shaved thin, and the knife: both by holding only, and by a click
+func _roll_and_knife() -> void:
+	var w: Shawarma = main.kitchen.get_node("Shawarma")
+	for i in 2:
+		var s := w.seats[i]
+		var name_: String = ["the lying roll", "the tower"][i]
+		w.fresh_roll(i, i, 30.0)
+		for k in 32:
+			s.roll.cut(0.1, 0.55, TAU * k / 32.0, 0.05, 0.05)
+		s.roll.squeeze()
+		s.roll.squeeze()
+		var at := s.point(0.4, PI, 0.74)
+		var stack := main.kitchen.thing(w._lies[i * 3])
+		var on := "go %.3f %.3f; wait 0.4; to %.3f %.3f %.3f 0.3; wait 0.5; click; wait 1.2" % [at.x, at.z, stack.global_position.x, stack.global_position.y + 0.12, stack.global_position.z]
+		var p := s.point(s.roll.long() * 0.6, (s.from + s.to) * 0.5, 0.05)
+		await _say_all(on + "; to %.3f %.3f %.3f 0.3; wait 0.8" % [p.x, p.y, p.z])
+		if main.kitchen.flat.job != "press":
+			print("FAULT %s: nothing to press, but %s" % [name_, main.kitchen.flat.job])
+			_faults += 1
+		await _motion("a click presses slices on " + name_, "click; wait 0.15; *; wait 0.9")
+		await _motion("slices pressed on " + name_, "down; wait 0.3; *; wait 0.5; *; wait 0.9; *; wait 0.9; up; wait 0.8")
+		w.fresh_roll(i, i, 61.0)
+		await _say_all("own long_knife; wait 0.5; to %.3f %.3f %.3f 0.3; wait 0.8" % [p.x, p.y + 0.06, p.z])
+		if main.kitchen.flat.job != "shave":
+			print("FAULT %s: nothing to shave, but %s" % [name_, main.kitchen.flat.job])
+			_faults += 1
+		await _motion("one stroke along " + name_, "click; wait 0.5; *; wait 1.4")
+		await _motion("the knife by itself along " + name_, "down; wait 0.6; *; wait 1.2; *; wait 1.2; *; wait 2.0; up; wait 0.8")
+		await _say_all("home; wait 1.5")

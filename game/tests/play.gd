@@ -691,6 +691,9 @@ func _do(c: String) -> void:
 			sp._runs = Turner.RUNS
 			if w.size() > 2:
 				sp.angle = float(w[2])
+		"thin":                                             # thin WHICH FROM TO D: that roll was shaved round to D metres, between these metres along it
+			for k in 32:
+				main.kitchen.get_node("Shawarma").seats[int(w[1])].roll.cut(float(w[2]), float(w[3]), TAU * k / 32.0, float(w[4]), float(w[4]))
 		"roll":                                             # roll WHICH red|chicken|empty [S]: this roll of shawarma is new, and has turned over the fire for S seconds
 			main.kitchen.get_node("Shawarma").fresh_roll(int(w[1]), ["red", "chicken"].find(w[2]), float(w[3]) if w.size() > 3 else 61.0)
 		"aside":                                            # aside 1|0: the lying roll of shawarma makes room for a whole animal, or goes back on the spit

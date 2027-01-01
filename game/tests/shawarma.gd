@@ -11,7 +11,7 @@ func _enter_tree() -> void:
 
 
 func tests() -> Array[Callable]:
-	return [_a_roll, _cutting_it, _short_ones, _shaving, _handful_of_it, _into_a_bread, _toppings, _pressing, _turning, _tower, _making_room, _by_finger, _friends_get_it, _what_it_costs, _come_and_go]
+	return [_a_roll, _cutting_it, _short_ones, _shaving, _handful_of_it, _into_a_bread, _toppings, _pressing, _one_dense_piece, _without_moving, _turning, _tower, _making_room, _by_finger, _friends_get_it, _what_it_costs, _come_and_go]
 
 
 ## the hand turns round a handle by itself: what counts is how it is drawn. While it just takes hold, both turn into each other: then its grip says where it is
@@ -430,6 +430,134 @@ func _pressing() -> void:
 	var on := s.roll.kinds.size()
 	check("pushing presses slices on", on >= 8, on)
 	check("and they are gone from the stack", red.kinds.size() + on == had if is_instance_valid(red) else on == had, [had, on])
+
+
+## the outside from ring to ring: the greatest step between two of them, metres
+func step(r: Roll) -> float:
+	var most := 0.0
+	var was := 0.0
+	for i in int(r.long() / Roll.GAP) + 1:
+		var sum := 0.0
+		for k_ in Roll.SPOKES:
+			sum += r._shape[(k_ * Roll.RINGS + i) * 2]
+		sum /= Roll.SPOKES
+		if i > 0:
+			most = maxf(most, absf(sum - was))
+		was = sum
+	return most
+
+
+func thin(r: Roll, from: float, to: float, d: float) -> void:
+	for i in 32:
+		r.cut(from, to, TAU * i / 32.0, d, d)
+
+
+## Hassan: "There are a lot of gaps between them"
+func _one_dense_piece() -> void:
+	var w := part()
+	var r := full(0, 30.0)
+	check("a full roll of thick meat takes no more", r.room() == 0, r.room())
+	check("and nothing in it gives way", r.squeeze() == Roll.SLICES, r.kinds.size())
+	thin(r, 0.1, 0.7, 0.05)
+	var grams := r.grams()
+	var brown: float = skin(r)[0]
+	var same := Roll.new()                                                # a friend's
+	same.unpack(r.pack())
+	check("shaved thin it has a ledge", step(r) > 0.05, step(r))
+	check("and room again", r.room() > 20, r.room())
+	var n := r.squeeze()
+	check("one push makes it shorter", n < Roll.SLICES and n > Roll.SLICES * 0.6, n)
+	var is_ := r.top()
+	await wait(Roll.GIVES * 0.5)
+	check("one sees it give way", r.top() < is_ - 0.02 and r.top() > n * Roll.THICK + 0.005, [is_, r.top(), n * Roll.THICK])
+	await wait(0.4)
+	check("until it lies there", absf(r.top() - n * Roll.THICK) < 0.003, r.top())
+	check("no meat gets lost", absf(r.grams() - grams) < grams * 0.04, [grams, r.grams()])
+	same.squeeze(n)
+	check("a friend has the same then", same.kinds == r.kinds and absf(same.grams() - r.grams()) < 120.0, [same.grams(), r.grams()])
+	same.free()
+	for i in 6:
+		r.squeeze()
+	await wait(0.4)
+	check("a few pushes make it one even piece", step(r) < 0.010, step(r))
+	check("still the same meat", absf(r.grams() - grams) < grams * 0.08, [grams, r.grams()])
+	check("its crust is still on it", skin(r)[0] > brown * 0.6, [brown, skin(r)[0]])
+	thin(r, 0.0, 0.8, 0.03)
+	var was := r.kinds.size()
+	while r.kinds.size() < Roll.SLICES:
+		r.squeeze()
+		for i in mini(4, Roll.SLICES - r.kinds.size()):
+			r.press(Roll.RED, 1)
+	for i in 8:
+		r.squeeze()
+	check("shaved down to the iron it can be filled again", was >= 1 and r.grams() > 20000.0 and r.kinds.size() > 40, [was, r.kinds.size(), r.grams()])
+	var t := Time.get_ticks_usec()
+	thin(r, 0.1, 0.5, 0.06)
+	r.cuts += 1
+	t = Time.get_ticks_usec()
+	r.squeeze()
+	print("cost: one push %.2f ms" % ((Time.get_ticks_usec() - t) / 1000.0))
+	r._process(1.0)
+	check("birds are pale, and nobody stacks sausages", Slices.kind_of("turkey_leg") == Roll.CHICKEN and Slices.kind_of("duck_breast") == Roll.CHICKEN and Slices.kind_of("venison") == Roll.RED
+			and Slices.kind_of("lamb_shank") == Roll.RED and not Slices.suits("sausage") and not Slices.suits("beef_liver") and Slices.suits("camel"), "")
+
+
+## Hassan: "I want easier control". A click does one of it, and holding goes on without any movement
+func _without_moving() -> void:
+	var w := part()
+	var s := w.seats[1]
+	w.fresh_roll(1, 1, 61.0)
+	await take_knife(1, TOWER)
+	f.look_to(at_meat(s, 0.5))
+	await wait(0.6)
+	var had := s.roll.grams()
+	await click()
+	await wait(1.9)
+	var one := had - s.roll.grams()
+	check("a click with the knife shaves one stroke", one > 8.0 and f.job == "shave", one)
+	had = s.roll.grams()
+	await wait(0.7)
+	check("and only one", absf(had - s.roll.grams()) < 0.01, had - s.roll.grams())
+	var turned := s.on.angle
+	f.grip = true
+	await wait(6.0)
+	check("holding goes on by itself", had - s.roll.grams() > one * 2.0, had - s.roll.grams())
+	check("and the meat turns along", absf(angle_difference(turned, s.on.angle)) > 0.3, [turned, s.on.angle])
+	f.grip = false
+	await wait(0.25)
+	had = s.roll.grams()
+	await wait(0.7)
+	check("letting go stops it", had - s.roll.grams() < 0.01, had - s.roll.grams())
+	f.back = true
+	await wait(1.2)
+	w.fresh_roll(1, 1, 30.0)
+	thin(s.roll, 0.1, 0.6, 0.05)
+	s.on.speed = 0.0
+	var it: Slices = k.thing(w._lies[3])
+	var before := s.point(0.4, PI, 0.74)
+	await stand(before.x, before.z, it.global_position)
+	await wait(0.8)                                          # the head comes up from the knife first
+	f.look_to(it.global_position + Vector3.UP * 0.13)
+	await wait(0.3)
+	await click()
+	await wait(1.0)
+	check("a stack for the tower", f.hand().held == it, f.hand().held)
+	f.look_to(s.point(s.roll.long() * 0.5, (s.from + s.to) * 0.5, 0.05))
+	await wait(0.7)
+	check("a thin roll wants it, however many slices it once was", f.job == "press", [f.job, s.roll.kinds.size()])
+	_gap = 0.0
+	var mine := it.kinds.size()
+	await click()
+	await wait(1.0)
+	check("a click presses once", it.kinds.size() == mine - 4, [mine, it.kinds.size()])
+	f.grip = true
+	await wait(2.6)
+	check("holding presses on the rest", not is_instance_valid(it) or it.kinds.is_empty() or k.thing(it.id) == null, it)
+	f.grip = false
+	await wait(0.5)
+	check("both hands are empty then", f.hand().held == null and f.other().held == null, [f.hand().held, f.other().held])
+	check("no hand is torn off while it gives way", _gap < 0.03, _gap)
+	check("and nothing hangs over thin air", step(s.roll) < 0.022, step(s.roll))
 
 
 func _turning() -> void:
