@@ -461,6 +461,7 @@ func _mint() -> void:
 	check("that is what somebody asks for who wants something green in it", Judge.misses(d, wish.want) == "", Judge.misses(d, wish.want))
 	fill(g, {tea = 60.0, water = 25.0}, 82.0)
 	check("and not a glass without", Judge.misses(Dish.of(k, g), wish.want) == "has:mint", Judge.misses(Dish.of(k, g), wish.want))
+	check("mint tea was ordered, and there is no mint in it", Orders.compare(Dish.of(k, g), Orders.order("tea_mint")).missing == ["mint"] and Orders.off(Orders.compare(d, Orders.order("tea_mint"))) == 0, [Orders.compare(d, Orders.order("tea_mint")), d.seen])
 	fill(g, {}, 20.0)
 	await wait(0.2)
 	check("drunk up, they lie on the bottom", look._green.visible and look._green.multimesh.get_instance_transform(0).origin.y < 0.025, look._green.multimesh.get_instance_transform(0).origin)
@@ -482,6 +483,14 @@ func _mint() -> void:
 	t.strewn(q, "tea_leaves", 11.0, q.global_position)
 	steep(60, 93)
 	check("a whole pot of mint tea", part(q, "mint") > 0.03 and part(q, "tea") > 0.6, brew(q).parts)
+	fill(q, {water = 350.0}, 93.0)
+	t.strewn(q, "cardamom", 3.0, q.global_position)
+	t.strewn(q, "tea_leaves", 11.0, q.global_position)
+	steep(60, 93)
+	fill(g, {}, 20.0)
+	brew(g).add(brew(q).take(85.0), 82.0)
+	var spiced := Dish.of(k, g)
+	check("a glass out of a pot with cardamom is the cardamom tea somebody has ordered", Orders.off(Orders.compare(spiced, Orders.order("tea_cardamom"))) == 0, [Orders.compare(spiced, Orders.order("tea_cardamom")), spiced.seen, brew(g).melted])
 
 
 ## it comes in a bundle on a traveler's back, and a cart can be without it

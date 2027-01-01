@@ -15,9 +15,9 @@ const QUICK := 3.0               # hot iron and hot fat are so much quicker than
 const DROPS := 0.0075            # so much colder a millilitre of water makes it
 const FAT := ["oil", "dihn"]
 const CRUSTS := 8
-const MELTS := {tomato = 0.62}   # these fall apart when they are done, and so much of them turns into sauce
-const SHRINKS := 0.0042          # for every millilitre of water in 100 g: an onion loses more than a quarter of its size
 const QUICK_TO_BURN := {garlic = 1.9, chili = 1.5}
+const BINDS := 2.4               # a millilitre of what fell apart holds so much water: with that it is sauce, with less a paste, and more runs off
+const FULL := 1.5                # and so much room it takes by itself. In a Brew it stands for four grams of food
 
 var pan: Item
 var t: Tumble
@@ -25,8 +25,12 @@ var heat := 0.0
 var brew: Brew                   # what was poured into it, belongs to Liquids. Null in a kitchen without them
 var juice := 0.0                 # millilitres of water that came out of the food and have not boiled away
 var juice_is := Color(0.66, 0.50, 0.30)      # and what colour that is
-var sauce := 0.0                 # tomatoes that fell apart: this stays, and sticks to everything else
+var sauce := 0.0                 # millilitres of what has fallen apart, with the water it holds: tomatoes, mashed potatoes. It stays, and sticks to the rest
 var sauce_is := Color(0.62, 0.14, 0.04)
+var runny := 1.0                 # that sauce: 1 like soup, 0 like a paste
+var scorch := 0.0                # and how much of it has caught on the iron because nobody stirred, 0 to 1
+var thick: PanSauce              # where it lies
+var due := {}                    # what came out of the food since the host last put it into the brew: {tomato = ml, dihn = ml}
 var greased := 0.40              # how well the iron is covered with fat, 0 dry
 var fire := 0.0
 var full := 0.0                  # how loud it fries, 0 to 1
@@ -50,9 +54,9 @@ class Sear:
 	var shown := -1.0
 	var told := -1.0
 	var gave := 0.0                        # millilitres of water it has given away
-	var full := Vector3.ZERO               # half its size before it shrank
-	var shrunk := 1.0
-	var melted := 0.0                      # what part of it has become sauce
+	var gone := 0.0                        # what part of its water that is
+	var melted := 0.0                      # what part of it has become sauce. Of cheese: how far it has run
+	var ran := 0.0                         # millilitres of fat that have run out of it
 	var coat := 0.0
 
 	func average() -> float:
@@ -73,6 +77,7 @@ func _init(item: Item) -> void:
 	var first: Dictionary = item.card.solid[0]
 	t = Tumble.new(first.wall, first.floor)
 	pool = PanPool.new(t)
+	thick = PanSauce.new(t)
 
 
 func degrees() -> float:
@@ -89,7 +94,85 @@ func fat() -> float:
 
 
 func water() -> float:
-	return (brew.amount() - fat() if brew else 0.0) + juice
+	var s := juice
+	if brew:
+		for k: String in brew.parts:
+			if sort(k) == WATERY:
+				s += float(brew.parts[k])
+	return s
+
+
+enum {WATERY, FATTY, PULPY, STAIN}
+
+## what a liquid does on hot iron. Pulpy is what solid food leaves when it is mashed or melts: it doesn't run, it lies there. A stain only colours the rest,
+## like the red that runs out of a sausage
+static func sort(k: String) -> int:
+	if not _pulpy.has(k):
+		var l := Larder.line(k)
+		_pulpy[k] = FATTY if k in FAT else PULPY if k in ["mush", "old_green", "flour", "bread"] else \
+				WATERY if l.flows or not Larder.has(k) or k.begins_with("egg_") else PULPY if Nature.of(k).runs > 0.0 else STAIN if l.risky or l.fat > 15.0 or k == "bone" else PULPY
+	return _pulpy[k]
+
+
+static var _pulpy := {}
+
+
+## millilitres of that, as they stand in the brew
+func pulp() -> float:
+	var s := 0.0
+	if brew:
+		for k: String in brew.parts:
+			if sort(k) == PULPY:
+				s += float(brew.parts[k])
+	return s
+
+
+## how much sauce that makes, how runny it is and what colour. A potato makes much more of it than a carrot
+func _stand_sauce() -> void:
+	var body := 0.0
+	var c := Vector3.ZERO
+	var w := 0.0
+	var charred := 0.0
+	for what: Dictionary in [brew.parts if brew else {}, due]:
+		for k: String in what:
+			if k == "burnt":
+				charred += float(what[k])
+			if sort(k) == PULPY and Brew.KINDS.has(k):
+				var n: Dictionary = Brew.KINDS[k]
+				var some := float(what[k])
+				body += some * clampf(float(n.thick) / 0.9, 0.1, 4.0)
+				var x := some * maxf(float(n.tint), 0.5)
+				var col: Color = n.colour
+				c += Vector3(col.r, col.g, col.b) * x
+				w += x
+	if body < 0.2:
+		sauce = 0.0
+		scorch = 0.0
+		return
+	c /= maxf(w, 0.001)
+	sauce_is = Color(c.x, c.y, c.z).lerp(Color(0.05, 0.03, 0.02), clampf(charred * 3.0 / body, 0.0, 0.85))
+	var holds := minf(water(), body * BINDS)
+	runny = smoothstep(0.0, 1.0, holds / (body * BINDS))
+	sauce = body * FULL + holds
+
+
+## water that stands there by itself, next to what the sauce holds
+func free_water() -> float:
+	return maxf(0.0, water() - maxf(0.0, sauce - _body_of()))
+
+
+func _body_of() -> float:
+	return sauce / (1.0 + BINDS * runny / FULL) if sauce > 0.0 else 0.0
+
+
+var _stood := {}
+
+## A friend's pan: what is there is what the host has put into the brew. What I saw come out of the food is that same sauce, only sooner
+func arrived() -> void:
+	for k: String in due.keys():
+		var now := float(brew.parts.get(k, 0.0)) if brew else 0.0
+		due[k] = maxf(0.0, float(due[k]) - maxf(0.0, now - float(_stood.get(k, now))))
+		_stood[k] = now
 
 
 ## the iron gets warmer or colder. Every frame
@@ -106,6 +189,9 @@ func warm(to: float, dt: float) -> void:
 		var own := minf(gone, juice)
 		juice -= own
 		_steamed += gone - own
+	_stand_sauce()
+	if sauce > 0.5 and runny < 0.25 and heat > 0.42:         # boiled down to a paste and nobody stirs: it catches
+		scorch = minf(1.0, scorch + dt * 0.055 * smoothstep(0.42, 0.75, heat) * (1.0 - runny * 4.0))
 	if ml < 1.0:
 		specks = 0.0
 	if fat() > 0.5:
@@ -114,6 +200,7 @@ func warm(to: float, dt: float) -> void:
 		greased = maxf(0.0, greased - dt * 0.012 * heat)
 
 
+var empty: Array[int] = []       # handfuls of cheese that have run apart: nothing is left of them to hold
 var _steamed := 0.0              # water that was poured in and has boiled away: the host tells it now and then
 
 
@@ -200,12 +287,15 @@ func cook(dt: float, sears: Dictionary, kitchen: Kitchen, changed: Callable) -> 
 			juice_is = juice_is.lerp(_juice_of(kind), gives / (juice + gives + 2.0))
 			juice += gives
 		var left := 1.0 - s.gave / maxf(all, 0.01) if all > 0.0 else 0.0
+		s.gone = maxf(s.gone, 1.0 - left)
 		if o is Food and not o is Falafel:
-			if float(line.wet) >= 55.0 and not line.risky:   # vegetables: as long as water comes out of them they only turn soft and clear, not brown
-				for i in 6:
-					s.wet[i] = maxf(s.wet[i], minf(0.92, left * 1.15 - 0.12))
-			_melt(b, o, s, kind, dt)
-			_shrink(b, o, s, 1.0 - (1.0 - left) * float(line.wet) * SHRINKS)
+			var damp := Nature.damp(kind, 1.0 - left)
+			for i in 6:
+				s.wet[i] = maxf(s.wet[i], damp)
+			_melt(b, o, s, kind, hot if on or under > 0.0 else 0.0, l, dt)
+			_give_way(b, o, s)
+		elif o is Handful and on and hot > 0.2 and Nature.of(kind).runs > 0.0:
+			_run_away(o, s, hot, l, dt)
 		if float(line.fat) > 5.0 and on and hot > 0.4:
 			greased = minf(1.0, greased + dt * 0.25)
 		var more := Browning.step(s.brown, s.wet, s.heats, dt * float(QUICK_TO_BURN.get(kind, 1.0)) * lerpf(1.0, 1.15, loose))
@@ -225,32 +315,75 @@ static func _juice_of(kind: String) -> Color:
 	return (Brew.KINDS.get(kind, Brew.KINDS.food).colour as Color).lerp(Color(0.66, 0.50, 0.30), 0.35)
 
 
-## it gets smaller as its water goes
-func _shrink(b: Tumble.Bit, o: Food, s: Sear, to: float) -> void:
-	to = clampf(to * (1.0 - (0.70 if o.dice else 0.45) * s.melted), 0.22 if o.dice else 0.4, 1.0)      # chopped, hardly more than the skins are left
-	if to > s.shrunk - 0.006:
+## it sinks down and draws together as its water goes: how, says Nature. Its box goes with it
+func _give_way(b: Tumble.Bit, o: Food, s: Sear) -> void:
+	var was := o.worn
+	o.wear(s.done, s.gone, s.melted)
+	if o.dice or o.worn == was:
 		return
-	s.shrunk = to
-	o.set_shrunk(to)
-	if o.dice == null:
-		if s.full == Vector3.ZERO:
-			s.full = b.half
-		b.flat *= s.full.x * to / maxf(b.half.x, 0.0001)
-		b.half = s.full * to
+	var h: Vector3 = o.box()[0]
+	var less := b.half[b.side % 3] - h[b.side % 3]
+	b.half = h
+	b.flat = flat(h)
+	if b.rests:                                              # its underside stays on the iron
+		b.seat.origin.y -= less
 
 
-func _melt(b: Tumble.Bit, o: Food, s: Sear, kind: String, dt: float) -> void:
-	if MELTS.has(kind) and s.done > 0.85 and s.melted < 1.0:
-		var more := minf(1.0 - s.melted, dt * 0.09 * smoothstep(0.85, 1.4, s.done) * (1.6 if o.dice else 0.7))
-		s.melted += more
-		sauce += more * o.mass * 1000.0 * float(MELTS[kind])
-		if Brew.KINDS.has(kind):
-			sauce_is = Brew.KINDS[kind].colour
+static func flat(h: Vector3) -> float:
+	return (h.x + h.y + h.z - minf(h.x, minf(h.y, h.z))) * 0.5
+
+
+## It falls apart, its fat runs out, and what has become sauce sticks to whatever lies in it. `l`: where it lies in the pan
+func _melt(b: Tumble.Bit, o: Food, s: Sear, kind: String, hot: float, l: Vector3, dt: float) -> void:
+	var n := Nature.of(kind)
+	if n.runs > 0.0:
+		if s.melted < 1.0 and hot > 0.2:
+			s.melted = minf(1.0, s.melted + dt * hot * 1.6 / Nature.runs_in(_thick(b)))
+			s.done = maxf(s.done, s.melted)
+	elif n.melts > 0.0 and s.done > 0.55 and s.melted < 1.0 and hot > 0.15:
+		crush(b, o, s, minf(1.0 - s.melted, dt * 0.075 * smoothstep(0.55, 1.3, s.done) * (1.9 if o.dice else 1.0)) * float(n.melts), l)
+	if n.renders > 0.0 and hot > 0.38:
+		var goal: float = n.renders * o.mass * 10.0 * smoothstep(0.15, 1.35, maxf(s.done, s.average()))
+		var runs_ := minf(goal - s.ran, dt * (0.25 + goal * 0.10))
+		if runs_ > 0.0:
+			s.ran += runs_
+			due.dihn = float(due.get("dihn", 0.0)) + runs_
+			var red := Broths.juice(kind)
+			if Brew.KINDS[red].has("eye"):                      # and takes its spices along
+				due[red] = float(due.get(red, 0.0)) + runs_ * 0.07
 	if sauce > 1.0 and (b.air < 0.05 or b.rests):
-		var much := 0.8 * s.melted if MELTS.has(kind) else minf(0.62, sauce / maxf(20.0, 14.0 + 4.0 * t.bits.size()))
+		var much := 0.55 * s.melted + 0.25 if n.melts > 0.0 else minf(0.66, thick.depth(l.x, l.z) / maxf(b.tall * 1.3, 0.004))
 		if much > s.coat + 0.01:
-			s.coat = move_toward(s.coat, much, dt * 0.12)
+			s.coat = move_toward(s.coat, much, dt * 0.16)
 			(o.skin.material_override as ShaderMaterial).set_shader_parameter("coat", Color(sauce_is, s.coat))
+
+
+## torn cheese by the handful: it runs together and lies there as one soft sheet, like every thick sauce
+func _run_away(o: Handful, s: Sear, hot: float, l: Vector3, dt: float) -> void:
+	s.melted = minf(1.0, s.melted + dt * hot * 1.6 / Nature.runs_in(0.008))
+	o.wear(s.done, s.gone, s.melted)
+	var ml := o.ran
+	o.ran = 0.0
+	due[o.kind] = float(due.get(o.kind, 0.0)) + ml
+	thick.feed(Vector2(l.x, l.z), 0.030 + 0.030 * s.melted, ml)
+	if s.melted >= 1.0:
+		empty.append(o.id)
+
+
+## so much of it, a part of the whole piece, turns into sauce right here
+func crush(b: Tumble.Bit, o: Food, s: Sear, share: float, l: Vector3) -> void:
+	if share <= 0.0:
+		return
+	var n := Nature.of(o.kind)
+	var most: float = maxf(n.melts, n.mashes)
+	s.melted = minf(1.0, s.melted + share / most)
+	var g := share * o.mass * 1000.0
+	var name_ := Broths.juice(o.kind)
+	due[name_] = float(due.get(name_, 0.0)) + g * Liquids.JUICE / 1000.0
+	var more: float = g * n.wet / 100.0 * 0.70
+	juice_is = juice_is.lerp(_juice_of(o.kind), more / (juice + more + 2.0))
+	juice += more
+	thick.feed(Vector2(l.x, l.z), b.flat, g)
 
 
 ## An egg knows itself how it sets, see Egg. Here it only gets its heat, and what the others ask of every piece is written down

@@ -26,8 +26,8 @@ func _ready() -> void:
 	await wait(0.8)
 	var only := OS.get_cmdline_user_args()
 	for c: Callable in [_falls_in, _flick, _hard, _one_big, _shake, _click_takes_it, _tips_out, _by_finger, _finger_fries, _costs, _slice_turns, _fries, _too_full, _sticks, _oil_stands, _pours, _told,
-			_turner_turns, _turner_pushes, _turner_lifts,
-			_egg_cracks, _egg_sets, _egg_cold, _egg_turned, _egg_slides_out, _eggs_share, _egg_scrambled, _egg_beaten, _egg_dropped, _egg_nest,
+			_turner_turns, _turner_turns_big, _turner_pushes, _turner_lifts,
+			_egg_cracks, _egg_in_tomatoes, _egg_sets, _egg_cold, _egg_turned, _egg_slides_out, _eggs_share, _egg_scrambled, _egg_beaten, _egg_dropped, _egg_nest,
 			_falafel_shaped, _falafel_fries, _falafel_falls_apart, _falafel_cut,
 			_chopped_spreads, _chopped_golden, _chopped_mince, _chopped_out,
 			_makhlama, _makhlama_turned, _makhlama_scrambled,
@@ -509,7 +509,8 @@ func _sticks() -> void:
 	InPan.fill(k, some)
 	await wait(6.0)
 	var held := t.bits.filter(func(b: Tumble.Bit) -> bool: return b.glued).size()
-	check("without fat it sticks", held >= 2, "%d of %d" % [held, t.bits.size()])
+	var down := t.bits.filter(func(b: Tumble.Bit) -> bool: return not b.under).size()      # the others lie on top of them, and can't stick
+	check("without fat it sticks", held >= 1 and held >= down - 1, "%d of %d that touch the iron, %d pieces" % [held, down, t.bits.size()])
 	var r := await flick(0.12, 0.12)
 	check("a soft toss leaves what sticks fast", r.flew < r.all, "%d of %d flew" % [r.flew, r.all])
 	r = await flick(0.42, 0.08)
@@ -617,7 +618,7 @@ func _turner_turns() -> void:
 		var b: Tumble.Bit = t.bits[i % t.bits.size()]
 		var other: Tumble.Bit = t.bits[(i + 1) % t.bits.size()]
 		await look_at_bit(b)
-		check("over the pan it wants to turn", f.job == "turn", f.job) if i == 0 else null
+		check("over the pan it wants to turn", f.job == "flip once", f.job) if i == 0 else null
 		var was := [b.side, other.side]
 		f.grip = true
 		await wait(0.06)
@@ -637,6 +638,43 @@ func _turner_turns() -> void:
 			print("  side %d to %d, the other %d to %d, high %.3f, %s" % [was[0], b.side, was[1], other.side, high, f.hand().held.kind])
 	check("a click turns one slice over and leaves the other", over >= 5, "%d of 6" % over)
 	check("nothing is lost", t.bits.size() == 2)
+
+
+## and whatever is big or long lands on its other side too, with one click. With `every`: every food there is
+func _turner_turns_big() -> void:
+	await take(thing("pan_turner"))
+	var on := OnStation.new(k)
+	var kinds: Array = ["meat", "tomahawk", "chicken_leg", "chicken_fillet", "brisket", "lamb_ribs", "trout", "sujuk", "aubergine"]
+	if "every" in OS.get_cmdline_user_args():
+		kinds = Cards.all.keys().filter(func(c: String) -> bool: return Cards.all[c].get("food", false))
+	var back: Array[String] = []
+	var n := 0
+	for kind: String in kinds:
+		for how: String in ["whole", "half"]:
+			if not Cards.all.has(kind) or how == "half" and not Foods.has(kind):
+				continue
+			on.clean("pan")
+			await wait(0.1)
+			var some := on.pieces(kind, how, 1)
+			await on.put("pan", some)
+			if t.bits.is_empty() or t.bits[0].flat < 0.02 or t.bits[0].wet:
+				on.clean("pan")
+				for o in some:
+					if is_instance_valid(o) and k.thing(o.id):
+						k.vanish(o, false)
+				continue
+			var b: Tumble.Bit = t.bits[0]
+			var was := b.side
+			await look_at_bit(b)
+			f.grip = true
+			await wait(0.06)
+			f.grip = false
+			await wait(1.3)
+			n += 1
+			if b.side == was or t.find(b.id) == null:
+				back.append("%s %s (%s)" % [kind, how, "gone" if t.find(b.id) == null else str((b.half * 1000).round())])
+	on.clean("pan")
+	check("big and long ones turn over too", back.is_empty() and n > 8, "%d of %d do not: %s" % [back.size(), n, ", ".join(back)])
 
 
 func _turner_pushes() -> void:
@@ -690,8 +728,28 @@ func _turner_pushes() -> void:
 	await wait(0.6)
 	check("swiped to the left, it goes to the left", (left - before).dot(way) < -0.04, (left - before).dot(way))
 	check("and back again what lies in its way", those.size() >= 1 and many >= those.size() * 0.7, "%d of %d, then %d" % [few, those.size(), many])
-	check("and stays in the pan", t.bits.size() >= n - 1, "%d of %d" % [t.bits.size(), n])
+	check("and stays in the pan", t.bits.size() == n, "%d of %d" % [t.bits.size(), n])
 	check("nothing sticks through the iron", deepest() < 0.006, deepest())
+	# a broad slice, shoved to all sides as fast as one likes
+	for b in t.bits.duplicate():
+		k.vanish(k.thing(b.id))
+	InPan.fill(k, InPan.cut(k, InPan.whole(k, "meat")[0], 0.020).slice(1, 2))
+	await wait(1.6)
+	var far := []
+	for i in 12:
+		if t.bits.is_empty():
+			break
+		await look_at_bit(t.bits[0])
+		f.grip = true
+		await wait(0.05)
+		await move(Vector2.from_angle(TAU * i * 5 / 12.0) * 0.5, 0.12 if i % 2 else 0.35)
+		await wait(0.2)
+		f.grip = false
+		await wait(0.4)
+		if t.bits:
+			var l := t.now.affine_inverse() * t.bits[0].at.origin
+			far.append(snappedf(Vector2(l.x, l.z).length(), 0.001))
+	check("nor does a slice go over the rim", far.size() == 12, far)
 
 
 func _turner_lifts() -> void:
@@ -814,6 +872,27 @@ func _egg_cracks() -> void:
 	await take(store_egg())
 	await open_over(pan, 0.02, 0.5, 0.03)
 	check("torn open with a jerk, the yolk breaks", eggs().size() == 2 and eggs()[1].broken, eggs().size())
+
+
+## tomatoes that gave all their juice: the pan is full of hot water then, but it is no pot to boil an egg in
+func _egg_in_tomatoes() -> void:
+	await hot(0.5, 10.0)
+	InPan.fill(k, InPan.cut(k, OnStation.new(k).pieces("tomato", "whole")[0], 0.020))
+	await wait(0.8)
+	await fry_on(70.0)
+	k.get_node("Liquids").fill(pan, {water = 60.0}, 90.0)
+	await wait(0.2)
+	check("the tomatoes gave sauce and juice", fry.irons[pan.id].sauce > 5.0 and fry.irons[pan.id].water() > 30.0, [fry.irons[pan.id].sauce, fry.irons[pan.id].water()])
+	await take(store_egg())
+	await look()
+	check("an egg over them is to be opened, not boiled", f.job == "crack", f.job)
+	await wait(0.5)
+	check("the hand is somewhere", f.hand().held != null and f.hand().held.global_transform.is_finite())
+	await open_over(pan, 0.02, 0.5)
+	await wait(0.5)
+	check("and it lies between them", eggs().size() == 1 and eggs()[0].global_transform.is_finite(), eggs().size())
+	var c: Color = fry.irons[pan.id].pool.mat.get_shader_parameter("tint")
+	check("the juice round it is red or golden, never green", c.r > c.g, c)
 
 
 func _egg_sets() -> void:

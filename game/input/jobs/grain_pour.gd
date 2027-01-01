@@ -1,6 +1,6 @@
 extends "res://input/jobs/pour_soup.gd"
 ## Pouring what is loose: out of a scoop, a bowl, the sack itself, also a pot with rice and water in it. The same motion as with soup:
-## pull down and it tips, push up and it comes back. A short click tips it all by itself.
+## keep pressing and it tips further and further, pull down and it goes faster, push up and it comes back. A short click tips it all by itself.
 
 const ALONE := 0.95              # seconds the click's pour takes
 const ASKEW := 0.50              # radians what two hands hold is turned to the left, over the edge between them. Any more, and the left elbow has to go over to the right
@@ -9,6 +9,7 @@ const MOST := 2.4                # and at most, when there is a lot in it
 var _g: Grains
 var _own := -1.0
 var _waits := 0.0
+var _rests := 0.0
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
@@ -38,6 +39,7 @@ func click_takes() -> bool:
 func begin(on: Item, at: Vector3) -> void:
 	super.begin(on, at)
 	_own = -1.0
+	_rests = 0.0
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
@@ -50,10 +52,13 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	if _own >= 0.0:
 		_waits += dt
 		if _own < ALONE - 0.23 or _g.ml(it) < 4.0 or _waits > MOST:      # it stays tipped until all is out
-			_own += dt
+			_own += dt * (0.55 if _own < 0.30 else 1.0)      # it comes out one after the other, not all at once
 		_tip = most * smoothstep(0.0, 0.30, _own) * (1.0 - smoothstep(ALONE - 0.22, ALONE, _own))
 	else:
-		_tip = clampf(_tip + drag.y * (4.4 if it.card.has("scoops") else 3.1), 0.0, most)
+		if drag.y < -0.0005:                                     # pushed up: then it waits there
+			_rests = 0.8
+		_rests -= dt
+		_tip = clampf(_tip + drag.y * (4.4 if it.card.has("scoops") else 3.1) + (dt * 0.75 if _t > 0.35 and _rests <= 0.0 and helped() else 0.0), 0.0, most)
 	_g.aim(it, _on)
 	_shown = Glide.ease_to(_shown.x, _shown.y, maxf(_tip, 0.14 * smoothstep(0.1, 0.4, _t)), 0.14, dt)
 	return _over(_shown.x)

@@ -6,7 +6,7 @@ T=$(mktemp -d)
 play() { timeout 115 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 FULL="journey full; meet full 3"
 END="roof put 8; wait 2; journey cloth; meet cloth 4; roof pull 1; wait 1; meet pulled 4; journey open; meet open 4; roof pull 3; wait .5; meet over_it 4; wait 2; meet lifts 4; crates; wait 2.5; journey end; meet over 4"
-play "newcart journey; until 2; wait 1; meet go 2; gather 7; wait 1; meet some 2; until 3; wait 2; journey half; meet half 3; gather 12; wait 2.5; meet all 3; meet lit 3; wait 4; journey burns; meet burns 3; crates_of garlic potato parsley lemon tomato beetroot chili dill; wait 1.5; $FULL; hour 17 2; earn 80; roof bring; wait 3; roof pay 60; wait 1; roof cut; wait 1; meet paid 3; until 4; wait 1.5; journey ordered; meet ordered 4; $END; wait .5" a &
+play "newcart journey; until 2; wait 1; meet go 2; gather 7; wait 1; meet some 2; until 3; wait 2; journey half; meet half 3; gather 12; wait 2.5; meet all 3; meet lit 3; wait 4; journey burns; meet burns 3; crates_of mushroom meat garlic potato parsley lemon tomato beetroot chili dill; wait 1.5; $FULL; hour 17 2; earn 80; roof bring; wait 3; roof pay 60; wait 1; roof cut; wait 1; meet paid 3; until 4; wait 1.5; journey ordered; meet ordered 4; $END; wait .5" a &
 sleep 0.5
 play "wait 1; join 127.0.0.1; until 2; meet go 2; gather 6; wait 1; meet some 2; until 3; wait 2; journey half; meet half 3; wait 3; gather 12; wait 2.5; meet all 3; sparks 2; meet lit 3; wait 4; journey burns; meet burns 3; wait 1.5; $FULL; meet paid 3; until 4; wait 1.5; journey ordered; meet ordered 4; $END" b &
 sleep 11

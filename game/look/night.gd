@@ -6,6 +6,7 @@ extends Node3D
 
 const CAMP := 0.85                                           # the travelers' fire beside a good one of the cooks'
 const FIRE_HEIGHT := 0.6
+const EASES := 1.5                                           # seconds from the light of the menu to that of the game
 const EVERY := 0.1                                           # the hours move slowly: the colours are only worked out so often, in seconds
 const LIGHT_UP := [18.45, 18.62]                             # when each lantern is lit at dusk, and when it goes out in the morning
 const PUT_OUT := [6.35, 6.22]
@@ -39,9 +40,16 @@ var _wait := 0.0
 var _slow := 0.0                                             # seconds this phone has been too slow
 var _out := 1.0                                              # how much sun there is where the eye is
 var _in := 0.0                                               # 1: it is in a house
+var _from := {}                                              # the light before the clock jumped,
+var _since := INF                                            # and how long ago that was
 const FURTHER := Vector2(2.4, 4.6)                           # in open land the haze begins so much later, and is all there so much later
 static var open := 0.0                                       # 1: the eye is in open land, 0: in the wood, where the camp lies
 var _eye := Vector3.INF                                      # where it was last
+
+
+## how strong the travelers' fire is just now beside the cooks' one
+func share() -> float:
+	return _camp
 
 
 ## the air of the camp, for whoever wants to paint something in it elsewhere
@@ -68,7 +76,7 @@ func lit(m: ShaderMaterial, spot := {}) -> void:
 		_dress(m)
 
 
-## a flame's glass or glow: `what` of this material is `full` while lantern `which` burns, and 0 when it is out. -1: the camp fire's mist, only seen in the dark
+## a flame's glass or glow: `what` of this material is `full` while lantern `which` burns, and 0 when it is out. -1: the cooks' fire's mist, only seen in the dark, -2: that of the travelers' fire, which always burns
 func burns(m: ShaderMaterial, what: String, full: float, which: int) -> void:
 	_burns.append([m, what, full, which])
 
@@ -122,18 +130,18 @@ func _ready() -> void:
 		l.position = lanterns[i]
 		add_child(l)
 		_hung.append(l)
-	high.light_cull_mask = 1                                 # never hidden, however weak it is: every paint would need a second kind for that
+	high.light_cull_mask = 1 | Item.IN_A_POT                 # never hidden, however weak it is: every paint would need a second kind for that
 	add_child(high)
 	fire.light_color = Color("ff9348")
 	fire.omni_range = 8.0
 	fire.omni_attenuation = 1.3
-	fire.light_cull_mask = 1                                 # hands, food and guests; what never moves is on layer 2
+	fire.light_cull_mask = 1 | Item.IN_A_POT                 # hands, food and guests; what never moves is on layer 2
 	fire.position = fire_at + Vector3(0, FIRE_HEIGHT, 0)
 	add_child(fire)
 	camp.light_color = fire.light_color
 	camp.omni_range = fire.omni_range
 	camp.omni_attenuation = fire.omni_attenuation
-	camp.light_cull_mask = 1
+	camp.light_cull_mask = 1 | Item.IN_A_POT
 	camp.position = camp_at + Vector3(0, FIRE_HEIGHT, 0)
 	if camp_at.y > -10.0:
 		add_child(camp)
@@ -201,6 +209,12 @@ func _near_sun(p: Vector3, spot := {}) -> float:
 	return out
 
 
+## The clock is about to jump, for the menu has an hour of its own: the light goes over to the new one while you get up from the pot
+func eases() -> void:
+	_from = now.duplicate()
+	_since = 0.0
+
+
 ## works out the light of this hour and hands it to everybody
 func show_hour() -> void:
 	var h := Day.hour
@@ -217,6 +231,10 @@ func show_hour() -> void:
 	now.cells = Vector4(Sun.cell(int(b.x)).x, Sun.cell(int(b.x)).y, Sun.cell(int(b.y)).x, Sun.cell(int(b.y)).y)
 	now.mix = b.z
 	now.thin = Vector3(now.air.r, now.air.g, now.air.b)
+	if _since < EASES:
+		for k: String in _from:
+			if k not in ["at", "to", "mix"] and (now[k] is float or now[k] is Color or now[k] is Vector3):
+				now[k] = lerp(_from[k], now[k], smoothstep(0.0, EASES, _since))
 	for m in _lit:
 		_dress(m)
 	_air.background_color = now.air
@@ -257,7 +275,7 @@ func show_hour() -> void:
 		if _hung[i].light_energy < 0.01:                      # never hidden: without it every paint would have to be prepared once more, see core/warm.gd
 			_hung[i].light_energy = 0.0
 	for f: Array in _burns:
-		f[0].set_shader_parameter(f[1], f[2] * (lamp(f[3], h) if f[3] >= 0 else clampf((now.fire - 0.42) / 0.44, 0.0, 1.0) * Clearing.fire_glow()))
+		f[0].set_shader_parameter(f[1], f[2] * (lamp(f[3], h) if f[3] >= 0 else clampf((now.fire - 0.42) / 0.44, 0.0, 1.0) * (Clearing.fire_glow() if f[3] == -1 else 1.0)))
 	var warm: Vector3 = now.light
 	var strong := maxf(maxf(warm.x, warm.y), maxf(warm.z, 0.001))
 	high.light_color = Color(warm.x / strong, warm.y / strong, warm.z / strong)
@@ -313,6 +331,9 @@ func _dress(m: ShaderMaterial) -> void:
 func _process(dt: float) -> void:
 	_looks_out(dt)
 	_wait -= dt
+	if _since < EASES:
+		_since += dt
+		_wait = 0.0
 	if _wait <= 0.0:
 		_wait = EVERY
 		show_hour()
@@ -321,11 +342,11 @@ func _process(dt: float) -> void:
 	# the fire is never still: two slow swings and a nervous one
 	var t := Time.get_ticks_msec() * 0.001
 	var f := 0.90 + 0.06 * sin(t * 2.1) + 0.04 * sin(t * 5.3 + 1.0) + 0.05 * sin(t * 11.0 + 3.0 * sin(t * 1.7))
-	f *= now.fire * Clearing.fire_glow()
-	fire.light_energy = 2.2 * f
-	var g: float = now.fire * CAMP * (0.90 + 0.07 * sin(t * 1.9 + 2.0) + 0.04 * sin(t * 4.7) + 0.05 * sin(t * 10.3 + 3.0 * sin(t * 1.5 + 1.0))) if camp_at.y > -10.0 and Clearing.fire != Vector2.ZERO else 0.0
+	f = maxf(f * now.fire * Clearing.fire_glow(), 0.01)      # never quite nothing: the strength of the other one is told beside it
+	fire.light_energy = 2.2 * f if f > 0.01 else 0.0
+	var g: float = now.fire * CAMP * (0.90 + 0.07 * sin(t * 1.9 + 2.0) + 0.04 * sin(t * 4.7) + 0.05 * sin(t * 10.3 + 3.0 * sin(t * 1.5 + 1.0))) if camp_at.y > -10.0 else 0.0
 	camp.light_energy = 2.2 * g
-	_camp = g / maxf(f, 0.01)
+	_camp = g / f
 	var all := people.duplicate()
 	all.resize(12)
 	for m in _lit:

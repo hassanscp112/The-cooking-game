@@ -36,7 +36,7 @@ func _is_near() -> bool:
 
 ## Is it near enough to be rolled in? The food cart goes first, as long as that one isn't at home
 func near() -> bool:
-	return _is_near() and not t.train.rolled()
+	return _is_near() and not t.train.rolled() and not t.packing
 
 
 func seeks() -> bool:
@@ -45,7 +45,7 @@ func seeks() -> bool:
 
 ## it stands before its place, but the food cart still hangs on it, or is on its way home
 func waits() -> bool:
-	return _is_near() and t.train.rolled() and t.train.roll.goal() < 0 and not Travel.moving
+	return _is_near() and not t.packing and t.train.rolled() and t.train.roll.goal() < 0 and not Travel.moving
 
 
 ## (while the food cart shall come to it one outline is enough)

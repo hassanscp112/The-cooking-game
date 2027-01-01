@@ -48,11 +48,13 @@ Five that stay (Hassan's "yes", 2026-12-24): `wanderer.py` (giant spoon on the b
 - Look at one from four sides, at the counter, drinking, and on the log from the front and from behind. Is the face free as seen from the cart?
 
 ## The people of the first village (`village/`)
-Six grown-ups and two children who live there: `grocer.py` (vegetables took root in its sack), `butcher.py` (wears a fleece so that the sheep don't get suspicious), `stove.py` (sells stoves and has tried them all on), `raker.py` (a heap of leaves with somebody in it), `carrier.py` (wears the bucket that has a hole), `knitter.py` (took the cosy off its own teapot), `children.py ... lamb|sprout`.
+Six grown-ups and two children who live there, and two who come with a cart: `grocer.py` (vegetables took root in its sack), `butcher.py` (wears a fleece so that the sheep don't get suspicious), `stove.py` (sells stoves and has tried them all on), `raker.py` (a heap of leaves with somebody in it), `carrier.py` (wears the bucket that has a hole), `knitter.py` (took the cosy off its own teapot), `children.py ... lamb|sprout`, `trader.py` (pulls a handcart and wears the cart's own cover; one boot, one clog), `farmer.py` (walks beside the horse of a big cart; a straw hat as wide as a table, half the field on its feet).
 - `python3 village/grocer.py ../../game/assets/travelers/` builds one in 5 to 30 seconds. `--parts` says what every part costs. A quick look from four sides goes to `/tmp/s/NAME.png` (make that folder first).
 - What they share is in `village/people.py`: aprons, leaves, wool, knitting, clogs, what dangles from a belt. The rest is `hooded/common.py`.
 - What they hold (watering can, whetstone, mallet, dented pan, crochet hook, wool basket, rake, bucket, hoop, stick) is one file: `python3 village/things.py OUT_DIR/` makes `village_things.glb` and `.png`; the game takes its parts by name in `game/villagers/things.gd`.
 - In `Figure.KINDS` they say `village = true`: they never come along the road as guests.
+- The trader's `hang_a` is the kettle at the back end of its hood, `hang_b` the purse. It was tried with shafts 0.66 m apart at 0.86 m and with a crate before the chest: `show.tscn`, `puts trader X Z DEGREES; holds 0.66 0.86 0 0.25; goes X Z` and `holds 0.44 1.0 0.36 -0.05`.
+- The farmer's `hang_a` to `hang_f` are the onions and garlic round its hat, none of them before the face (`HANG`). The brim is 0.84 m wide: keep 0.45 m free round the head. Tried with `leads 0.35 1.15` (the horse's rope in the right hand) and with a crate before the chest.
 - `stove_door` is a bone of its own, drawn open; `hang_ear_R/_L`, `hang_a` to `hang_d` and `tip` swing by themselves.
 - Neckcloths take `dip`: so much lower in front, or they look into the hood.
 
@@ -100,6 +102,7 @@ Checks: `-- _slip_and_coins _how_much _asleep _gates _low_fire _something_big _h
 ## Families
 - Some travelers bring one or two children, never more than there are seats beside them (`Guests._children`, `FAMILY`, `TWO`; `Evening.may_bring()` says how many are allowed). Which child belongs to whom: `kid` in `Figure.KINDS`. For a test: `next_kids = ["kid_spoon"]`, or `[]` for nobody.
 - A child is a figure like all others with `child = true`, built by `hooded/kids.py` at about two thirds of the size; `top` is where its hood ends. It walks at its parent's hand, hangs from the counter to order and to fetch its food (`UP`, `OVER`), tastes there with its face to the cook, climbs on the log and lets its legs dangle.
+- Hand in hand: the parent says where the two hands meet (`Traveler.meet`), never further from either shoulder than that arm reaches, and the child, who moves after it, puts its hand there (`met`). A tall one bends its knees for a small child (`bows`). Check: `_hand_in_hand` in `tests/run.gd`, also with `--fixed-fps 20`, and with `ALL=lantern,nest` in front for every child with these parents. Do that after making a figure or a child taller, smaller or with other arms.
 - Everyone in a family has a slip, a meal and coins of their own. Who has eaten rests on the log (`resting`) until all have, then they go home together.
 
 ## A full camp

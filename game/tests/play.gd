@@ -614,6 +614,12 @@ func _do(c: String) -> void:
 			main.title_cam.make_current()
 			main.view.use_camera(main.title_cam)
 			main.title_cam.look_at_from_position(Vector3(float(w[1]), float(w[2]), float(w[3])), Vector3(float(w[4]), float(w[5]), float(w[6])))
+		"spy":                                              # spy THING HIGH BACK FOV [ASIDE]: the camera hangs over it, on the cook's side, and looks at it
+			var on := thing(w[1]).global_position
+			var from := (main.kitchen.my_cook().global_position - on) * Vector3(1, 0, 1)
+			from = from.normalized() if from.length() > 0.05 else Vector3.BACK
+			var eye := on + from.rotated(Vector3.UP, float(w[5]) if w.size() > 5 else 0.0) * float(w[3]) + Vector3.UP * float(w[2])
+			await _do("cam %f %f %f %f %f %f %s" % [eye.x, eye.y, eye.z, on.x, on.y, on.z, w[4]])
 		"ride":                                             # ride S X Y Z TX TY TZ FOV X Y Z TX TY TZ: the camera goes from here to there, looking there and there
 			var n := func(i: int) -> Vector3: return Vector3(float(w[i]), float(w[i + 1]), float(w[i + 2]))
 			await _do("cam %s" % " ".join(w.slice(2, 9)))
@@ -701,12 +707,24 @@ func _do(c: String) -> void:
 					mq.coals.step(0.1)
 					mq.coals.step(0.15)
 					mq._cook(0.25)
+		"fires":                                             # how the fires of the spit and of the tower are here
+			for n: String in ["Spit", "Tower"]:
+				var of: Turner = main.kitchen.get_node(n)
+				print("FIRE %s %.2f glows %.2f iron %.3f" % [n, of.fire, of.beds[0].hot[20], of.iron.skin.position.z])
+		"embers":                                           # embers 0|0.5|1 [tower]: the iron in them lies like this, and they have glown like that for a while
+			var of: Turner = main.kitchen.get_node("Tower" if w.size() > 2 else "Spit")
+			of._burns_at(float(w[1]))
+			for b in of.beds:
+				b.settled()
 		"spit":                                             # spit SPEED [ANGLE [tower]]: it turns so fast, radians a second
 			var sp: Turner = main.kitchen.get_node("Tower" if w.size() > 3 else "Spit")
 			sp.speed = float(w[1])
 			sp._runs = Turner.RUNS
 			if w.size() > 2:
 				sp.angle = float(w[2])
+		"thin":                                             # thin WHICH FROM TO D: that roll was shaved round to D metres, between these metres along it
+			for k in 32:
+				main.kitchen.get_node("Shawarma").seats[int(w[1])].roll.cut(float(w[2]), float(w[3]), TAU * k / 32.0, float(w[4]), float(w[4]))
 		"roll":                                             # roll WHICH red|chicken|empty [S]: this roll of shawarma is new, and has turned over the fire for S seconds
 			main.kitchen.get_node("Shawarma").fresh_roll(int(w[1]), ["red", "chicken"].find(w[2]), float(w[3]) if w.size() > 3 else 61.0)
 		"aside":                                            # aside 1|0: the lying roll of shawarma makes room for a whole animal, or goes back on the spit
@@ -1053,7 +1071,7 @@ func _do(c: String) -> void:
 			OnTable.ladle(main.kitchen)
 		"swing":                                            # how far the big pot hangs out of the middle in metres, and what is in it
 			for it in main.kitchen.items:
-				if it is Hung:
+				if it is Hung and it.id != CampTripod.BIG:       # the cooks' own, not the travelers'
 					print("SWING ", (it.lean * Hung.LONG).snapped(Vector2.ONE * 0.001), " fast ", snappedf(it.speed.length() * Hung.LONG, 0.01), " lift ", snappedf(it.lift, 0.001), " in it ", main.kitchen.riders(it).map(func(o: Item) -> String: return "%s %s" % [o.kind, (o.global_position - it.global_position).snapped(Vector3.ONE * 0.01)]))
 		"make":                                             # make KIND X Y Z [DEGREES]: one more thing
 			main.kitchen.make(w[1], main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, deg_to_rad(float(w[5]) if w.size() > 5 else 0.0)), Vector3(float(w[2]), float(w[3]), float(w[4]))))

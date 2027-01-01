@@ -318,7 +318,8 @@ static func _place(g: Dictionary, s: float, near: Vector3, arm: Vector3) -> Tran
 		return _at(Basis(x, y, x.cross(y)), out * float(g.rim) + Vector3.UP * float(g.y), Vector3(0.004 * s, -0.018, -0.024))
 	if g.has("ball"):
 		var r: float = g.r
-		var y := (Vector3.UP + flat * 0.45).normalized()
+		var lean: float = g.get("lean", 0.45) * (1.0 - absf(flat.dot(g.get("long", Vector3.ZERO))))      # a hand that leans over where a thing isn't round has its heel in it. `long`: along that it isn't, `lean`: how far everywhere
+		var y := (Vector3.UP + flat * lean).normalized()
 		var z := (flat - y * flat.dot(y)).normalized()
 		var big := smoothstep(0.018, 0.040, r)
 		var spot := Vector3(-0.017 * s, -0.018 - r, -0.054).lerp(Vector3(-0.008 * s, -0.0175 - r, -0.034), big)

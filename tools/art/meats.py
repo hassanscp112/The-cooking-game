@@ -90,7 +90,7 @@ class Tomahawk(Meat):
 
 
 class ShortRibs(Meat):
-    """Three ribs side by side, the thick meat of the belly on them in layers of lean and fat. Cut between the bones, or straight through them"""
+    """Three ribs side by side, thick dark meat on them with short seams of fat. Cut between the bones, or straight through them"""
     name = 'short_ribs'
     lo, hi = (-7.2, -.6, -7.2), (7.2, 7., 7.2)
     lean, white = ('#45130d', '#7e2e21'), ('#c6986e', '#e8cda2')
@@ -131,9 +131,11 @@ class ShortRibs(Meat):
 
     def fat(s, p):
         x, y, z = p[..., 0], p[..., 1], p[..., 2]
-        cap = (s.top(p) - .34 - 1.5 * (N2.fbm(np.stack([x * 1.3 + .3 * z, z * .30, 0 * x], -1) + 30, .8, 2) - .5)) - y
-        low = np.abs(y - 2.22 - .16 * np.sin(x * .9 + .4) - .10 * np.sin(z * .7)) - (.12 + .09 * np.sin(x * 1.1 + z * .5))
-        mid = np.abs(y - 3.55 - .28 * np.sin(x * .55 + 1.7) - .18 * np.sin(z * .6 + 1.)) - (.13 + .12 * np.sin(x * .7 + z * .8 + 1.))
+        cap = (s.top(p) - .20 + .55 * step(-1.5, 2.6, z + .5 * np.sin(x * .8)) - .8 * (N2.fbm(np.stack([x * 1.3 + .3 * z, z * .30, 0 * x], -1) + 30, .8, 2) - .5)) - y      # thin, and the front half is bare meat: under a whole cover, with a seam from side to side, it was pork belly to the eye
+        low = np.abs(y - 2.22 - .16 * np.sin(x * .9 + .4) - .10 * np.sin(z * .7)) - (.07 + .05 * np.sin(x * 1.1 + z * .5))
+        low = np.maximum(low, np.abs(x - 2.3) - 2.4)
+        mid = np.abs(y - 3.55 - .28 * np.sin(x * .55 + 1.7) - .18 * np.sin(z * .6 + 1.)) - (.08 + .06 * np.sin(x * .7 + z * .8 + 1.))
+        mid = np.maximum(mid, np.abs(x + 2.2) - 2.2)
         under = y - .62 - .10 * np.sin(x * 2.2)                            # the skin that lies on the inside of the ribs
         return np.minimum(np.minimum(cap, low), np.minimum(mid, under))
 
@@ -163,13 +165,13 @@ class Brisket(Meat):
 
     def fat(s, p):
         x, y, z = p[..., 0], p[..., 1], p[..., 2]
-        cap = s.high(p) - .62 - .28 * np.sin(x * .7 + 1. + z * .2) - .16 * np.sin(z * .8 + x * .5) - y
-        seam = np.abs(y - 2.05 - .17 * (z - 1.) - .25 * np.sin(x * .6 + 2.)) - (.15 + .14 * np.sin(x * .55 + z * .35) + .10 * step(2, 7, z))
-        seam = np.maximum(seam, -z - 2.5 + .6 * np.sin(x))
+        cap = s.high(p) - .30 - .15 * np.sin(x * .7 + 1. + z * .2) - .09 * np.sin(z * .8 + x * .5) - y      # thin, as trimmed: under a thick one a slice looked like bacon
+        seam = np.abs(y - 2.05 - .17 * (z - 1.) - .34 * x - .25 * np.sin(x * .6 + 2.)) - (.09 + .07 * np.sin(x * .55 + z * .35) + .05 * step(2, 7, z))
+        seam = np.maximum(np.maximum(seam, -z - 2.5 + .6 * np.sin(x)), np.abs(x + .8) - 2.6)      # slanting and short: no stripe from side to side
         return np.minimum(cap, seam)
 
     def tone(s, p):
-        up = step(-.15, .15, p[..., 1] - 2.05 - .17 * (p[..., 2] - 1.))
+        up = step(-.15, .15, p[..., 1] - 2.05 - .17 * (p[..., 2] - 1.) - .34 * p[..., 0])
         return np.clip(.48 + .26 * up + wob(p, .3, .45), 0, 1)
 
 
@@ -210,9 +212,9 @@ class BeefShank(Meat):
         x, z = p[..., 0] - s.C[0], p[..., 2] - s.C[1]
         r, a, seam = np.hypot(x, z), np.arctan2(z, x), FAR
         for w, k in s.SEAMS:                                   # each begins a little way from the bone and ends before the rim
-            b = w + .16 * np.sin(r * .95 + k)
+            b = w + .16 * np.sin(r * .95 + k) + .30 * (p[..., 1] - 1.9)      # leaning: else a knife that goes down along one lays a broad white band bare, like bacon
             off = np.abs(np.arctan2(np.sin(a - b), np.cos(a - b))) * np.maximum(r, .5)
-            seam = np.minimum(seam, off - .24 * step(1.75, 2.9, r) * step(5.6, 3.4, r) * (1 + .3 * np.sin(r * 2.3 + k)) + .03)
+            seam = np.minimum(seam, off - .17 * step(1.75, 2.9, r) * step(5.6, 3.4, r) * (1 + .3 * np.sin(r * 2.3 + k)) + .03)
         a = np.arctan2(p[..., 2], p[..., 0])
         rind = -(s.out(p) + .17 + .15 * np.sin(a * 2 + 2.) + .06 * np.sin(a * 9))
         return np.minimum(seam, rind)
@@ -526,18 +528,23 @@ class ChickenWing(Meat):
     lo, hi = (-6.6, -.5, -4.6), (7.4, 4.2, 6.6)
     grain = (.4, 0, 1)
     lean, white, done = ('#ae8a6a', '#d6bd98'), ('#cfae7a', '#ead2a2'), ('#a27c50', '#e6d2a8')
-    gold, hide = ('#6e3a14', '#d69a48'), ('#ab855e', '#dcc096')
-    marbled, tris, skinned, pores, bundle, gloss = 0., 780, 1., 1., .18, .24
+    gold, hide = ('#6e3a14', '#d69a48'), ('#a8906a', '#e0cea6')
+    marbled, tris, skinned, pores, bundle, gloss = 0., 860, 1., 1., .18, .24
     cell, deep_cell, marrow = .125, .14, .7
     A = path([(-3.9, 1.75, 4.6, 1.15), (-3.6, 1.85, 3.1, 1.62), (-2.7, 1.55, .7, 1.25), (-1.5, 1.25, -1.6, .92)], 7)
     B = path([(-1.5, 1.2, -1.9, .92), (.2, 1.25, -.9, 1.12), (2.4, 1.15, 1.2, 1.02), (4.0, 1.0, 3.1, .80)], 7)
-    C = path([(4.0, 1.0, 3.1, .74), (5.3, .85, 2.3, .60), (6.5, .6, .7, .30)], 5)
+    C = path([(4.0, 1.0, 3.1, .80), (4.9, .85, 3.9, .62), (5.9, .55, 4.75, .13)], 5)
 
     def skin(s, p):
         q = p * V(1, 1.18, 1)
         a, b = tube(q, s.A, .4), tube(q, s.B, .4)
         b = b + .16 * np.exp(-((p[..., 0] - 1.6) / 1.4) ** 2) * np.exp(-((p[..., 1] - 2.0) / .6) ** 2)      # a shallow lane between its two thin bones
         d = smin(smin(a, b, .34), tube(q, s.C, .3), .30)
+        x, y, z = p[..., 0], p[..., 1], p[..., 2]
+        edge = 3.9 - .09 * (x + 3.5) - .75 * np.clip(1 - ((x - .2) / 3.8) ** 2, 0, 1)        # the web of skin that spans its bend: without it a wing looked like a bent leg
+        inside = smax(-.929 * (x + 1.5) - .372 * (z + 1.9), .673 * (x + 1.5) - .740 * (z + 1.9), .2)
+        web = smax(smax(np.abs(y - 1.05 - .07 * np.sin(x * 2.2 + z)) - .40 - .12 * np.exp(-((z - edge) / .4) ** 2), z - edge, .30), inside, .25)
+        d = smin(d, web, .50)
         wr = np.sin(np.hypot(p[..., 0] + 1.5, p[..., 2] + 2.4) * 5.2 + .8 * np.sin(p[..., 0] * 2.)) * np.exp(-((p[..., 0] + 1.4) ** 2 + (p[..., 2] + 1.6) ** 2) / 2.4)
         d = d + .07 * wr                                                                    # its elbow is wrinkled
         torn = p[..., 2] - 4.9 - .22 * np.sin(p[..., 0] * 2.6 + 1.)                          # where it was cut off the body
@@ -550,7 +557,7 @@ class ChickenWing(Meat):
         return smax(s.skin(p), .02 - p[..., 1], .35) + wob(p, .8, .14)
 
     def bone(s, p):
-        a = tube(p, [(-3.8, 1.5, 4.5, .50), (-3.5, 1.5, 3.3, .36), (-2.1, 1.2, -.6, .36), (-1.75, 1.15, -1.4, .48)], .3)
+        a = tube(p, [(-3.7, 1.5, 3.9, .34), (-3.5, 1.5, 3.3, .36), (-2.1, 1.2, -.6, .36), (-1.75, 1.15, -1.4, .48)], .3)
         return a                                               # only there: a cut through both arms would show two pale dots side by side
 
     def fat(s, p):
@@ -558,7 +565,8 @@ class ChickenWing(Meat):
 
     def paint(s, c, p, n, o):
         e = step(4.2, 7.2, p[:, 0])                                                         # the tip is thin and darker
-        return c * mix(V(1, 1, 1), V(.84, .74, .62), L3(e * .8))
+        c = c * mix(V(1, 1, 1), V(.84, .74, .62), L3(e * .8))
+        return mix(c, c * V(.76, .62, .52), L3(s.open(p, n) * .9))                          # dull brown where it was cut off. Never red, and no bone to see there: that was a ring at the end of something pale
 
 
 class Venison(Meat):
@@ -589,7 +597,7 @@ class Venison(Meat):
 
 
 class Camel(Meat):
-    """Camel, with a thick piece of the hump's fat on it"""
+    """Camel, a thick piece of the hump's fat on its one shoulder"""
     name = 'camel'
     lo, hi = (-6.8, -.6, -7.0), (6.8, 8.4, 7.0)
     grain = (1, 0, .2)
@@ -605,15 +613,15 @@ class Camel(Meat):
 
     def line(s, p):
         x, z = p[..., 0], p[..., 2]
-        return 4.55 + .40 * np.sin(x * .55 + .7) + .25 * np.sin(z * .6 + x * .3)
+        return 7.7 - 3.9 * step(-1.2, 5.0, x + .30 * np.sin(z * .9 + 1.)) + .10 * np.sin(z * 1.3)
 
     def fat(s, p):
         x, y, z = p[..., 0], p[..., 1], p[..., 2]
-        seam = np.abs(y - 2.2 - .35 * np.sin(x * .5 + 2.) - .22 * z * .6) - (.13 + .10 * np.sin(x * .8 + z * .5))
+        seam = np.maximum(np.abs(y - 2.2 - .35 * np.sin(x * .5 + 2.) - .22 * z * .6 + .28 * x) - (.09 + .05 * np.sin(x * .8 + z * .5)), np.abs(x + 1.6) - 2.3)
         return np.minimum(s.line(p) - y, seam)
 
     def tone(s, p):
-        up = step(-.1, .1, p[..., 1] - 2.2 - .35 * np.sin(p[..., 0] * .5 + 2.) - .22 * p[..., 2] * .6)
+        up = step(-.1, .1, p[..., 1] - 2.2 - .35 * np.sin(p[..., 0] * .5 + 2.) - .22 * p[..., 2] * .6 + .28 * p[..., 0])
         return np.clip(.48 + .22 * up + wob(p, .3, .4), 0, 1)
 
 

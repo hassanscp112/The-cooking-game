@@ -48,7 +48,8 @@ var cart: OpenCart
 var wood: Planks
 var poles: FoldTripod            # these two one takes in one's hands: each says itself where it is
 var pot: Hung
-var packing := false             # what somebody did last with them: packed them, or set them up
+var packing := false             # what the sign on the cart says, see sign.gd. true ROAD: things can be packed. false CAMP: they can be set up. Nothing else may begin
+var board: CampSign
 var camp_at := Vector2.INF       # where the poles stand when that is not in the camp
 var horse: Horse
 var way: TravelWay               # null: there is nowhere to go yet
@@ -138,6 +139,8 @@ func _dress() -> void:
 		(tripod.get_node(part) as Node3D).visible = false
 	_build_bench()
 	_build_hooks()
+	board = CampSign.new(night)
+	cart.add_child(board)
 	_glass = Grey.ghost().duplicate()
 	_glass.set_shader_parameter("want", 1.0)
 	for o: Array in [["poles", "stand", FoldTripod.whole(1.0)], ["poles", "cart", FoldTripod.whole(0.0)], ["pot", "chain", pot.skin.mesh], ["pot", "cart", pot.skin.mesh]]:
@@ -266,6 +269,7 @@ func _begin() -> void:
 	reins = false
 	coil_of = 0
 	packing = false
+	board.jump(false)
 	camp_at = Vector2.INF
 	harness.jump()
 	_off = 0.0
@@ -338,12 +342,13 @@ func _undress() -> void:
 		if is_instance_valid(h):
 			(h as Horse).stepped.disconnect(_hears[h])
 	_hears.clear()
-	for n: Node in [_bench, harness, dust, train, rolls] + _hooks + _outlines.values():
+	for n: Node in [_bench, board, harness, dust, train, rolls] + _hooks + _outlines.values():
 		if is_instance_valid(n):
 			n.queue_free()
 	_hooks.clear()
 	_outlines.clear()
 	cart = null
+	board = null
 	train = null
 	rolls = null
 	journey = null
@@ -487,7 +492,7 @@ var _calls := 0                  # it is on its way: 1 to the cart, -1 home
 
 ## it stands between the shafts, or steps in there
 func harnessed() -> bool:
-	return horse != null and horse.led.is_valid()
+	return horse != null and horse.led.is_valid() and horse.led.get_object() == self        # (or somebody rides it, see ride/ride.gd)
 
 
 ## it stands there and waits for its harness
@@ -529,9 +534,7 @@ func _horse_home() -> void:
 func _mind_horse(dt: float) -> void:
 	var on_it := int(poles.where == "cart") + int(pot.where == "cart")
 	_begun = maxf(0.0, _begun - dt)
-	if packing and _begun <= 0.0 and poles.where == "stand" and pot.where == "chain" and not breaks_up():      # they only had a look at it: it is a camp as before
-		packing = false
-	var needs := way != null and (may_pack() or not home()) and not rolls.on and (on_it > 0 and packing or _begun > 0.0 or hitched or train.tied or not home())      # you begin to pack, and it sees that you are leaving: it is there when you are done
+	var needs := way != null and not _horse_is_out() and (may_pack() or not home()) and not rolls.on and (on_it > 0 and packing or _begun > 0.0 or hitched or train.tied or not home())      # you begin to pack, and it sees that you are leaving: it is there when you are done
 	wanted = needs
 	if wanted and not harnessed() and _calls != 1:
 		_call_horse(true)
@@ -621,10 +624,39 @@ func _may_means(_who: int, _packs: bool) -> bool:
 	return cart != null
 
 
-## somebody packs, or sets up: what lies beside the cart now is meant for that
+## somebody really packs, or sets up
 func _do_means(_who: int, packs: bool) -> void:
-	packing = packs
 	_begun = 5.0 if packs else 0.0
+
+
+## Something isn't where it is in a camp: there is something to set up
+func something_away() -> bool:
+	return not stands() or pot.where != "chain" or not home() or hitched or train.two()
+
+
+## why the sign can't be turned now, in a few words. "": it can
+func sign_waits() -> String:
+	return "" if packing else "Fetch the horse first" if _horse_is_out() else "First put the new cart in its place" if not may_pack() else "Roll the cart to its place first" if rolls.on else "First set up this camp" if not _ever and home() else ""
+
+
+## somebody rides it, or left it somewhere
+func _horse_is_out() -> bool:
+	var r := kitchen.get_node_or_null("Ride") as Ride
+	return r != null and r.away()
+
+
+func _may_sign(_who: int, road: bool) -> bool:
+	return cart != null and (not road or sign_waits() == "")
+
+
+## the sign has been turned over. Who just began to pack has stopped
+func _do_sign(_who: int, road: bool) -> void:
+	if cart == null:
+		return
+	packing = road
+	board.says(road)
+	if not road:
+		_begun = 0.0
 
 
 ## it has come to its place, out of somebody's hands
@@ -664,8 +696,8 @@ func _outline() -> void:
 	for key: Array in _outlines:
 		var m: MeshInstance3D = _outlines[key]
 		var it: Item = poles if key[0] == "poles" else pot
-		var first: bool = key == ["poles", "stand"] and (not _ever and it.where == "" and home() or it.where == "cart" and not packing and not next and not moving and gait == 0 and not seats.values().has(0))
-		m.visible = it.where != key[1] and (first and stands_here() or Engine.get_process_frames() - int(_shown.get(key, -9)) < 3)
+		var first: bool = key == ["poles", "stand"] and (not _ever and it.where == "" and home() or it.where == "cart" and not next and not moving and gait == 0 and not seats.values().has(0))
+		m.visible = it.where != key[1] and (key[1] == "cart") == packing and (first and stands_here() or Engine.get_process_frames() - int(_shown.get(key, -9)) < 3)
 		if not m.visible:
 			continue
 		if it == pot:
@@ -760,7 +792,7 @@ func ready_to_go() -> bool:
 
 ## why the horse can't go yet, in a few words. "": it can
 func holds_us() -> String:
-	return "Roll the cart to its place first" if rolls.on else "Pack the tripod first" if not loaded() else who_is_left() if home() and takes_counter() and not nobody_eats() else train.holds_us() if train.two() else "Harness the horse first" if not (hitched and reins and ready_for_it()) else ""
+	return "Roll the cart to its place first" if rolls.on else "Turn the sign on the cart to ROAD first" if not packing and not loaded() else "Pack the tripod first" if not loaded() else who_is_left() if home() and takes_counter() and not nobody_eats() else train.holds_us() if train.two() else "Harness the horse first" if not (hitched and reins and ready_for_it()) else ""
 
 
 ## what is still to be done until they can go, or until the camp stands at a new place: the row at the top, see ui/steps.gd
@@ -816,7 +848,6 @@ func _process(dt: float) -> void:
 	elif way:
 		_drive(dt)
 		rolls.goes(dt)
-		packing = packing and not moving                        # on the road: what comes next is setting up
 	_mind_way()
 	_mind_horse(dt)
 	_mind_shafts(dt)
@@ -827,6 +858,7 @@ func _process(dt: float) -> void:
 	_outline()
 	_look_after(dt)
 	_sounds(dt)
+	board.goes(dt, v)
 	_stand_in_the_way()
 
 
@@ -877,6 +909,8 @@ func _drive(dt: float) -> void:
 	_steers = lerpf(_steers, keys.x, 1.0 - exp(-9.0 * dt))
 	if to != gait:
 		act("rein", [to])
+	if to != 0 and not packing:                               # off again, before anything was set up: the driver turns the sign as the cart starts
+		act("sign", [true])
 	if to > 0 and v > 1.0:                                    # you know how it goes: the picture of the keys may leave
 		_drove += dt
 		if _drove > 3.0:
@@ -1574,6 +1608,8 @@ func _do_hop(who: int) -> void:
 		c._bend_v = Vector3.ZERO
 		if kitchen.flat:
 			kitchen.flat._bend_was = c._bend
+			if i == 0 and packing and not home() and (not train.two() or train.hooked) and not kitchen.flat.done.has("sign"):      # until you have turned it yourself
+				kitchen.say("Turn the sign on the cart to set up camp.", 4.0)
 
 
 ## how far the look of these hands passes the line from `a` to `b`, metres. What stands before it hides it
@@ -1675,6 +1711,7 @@ func unpack(w: Dictionary) -> void:
 		set(k, w[k])
 	_ever = w.ever
 	packing = w.get("packing", false)
+	board.jump(packing)
 	camp_at = w.get("camp_at", Vector2.INF)
 	_mind_way()
 	if journey.stand != _from:                                # told in the middle of the way

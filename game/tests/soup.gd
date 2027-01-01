@@ -20,7 +20,7 @@ func _ready() -> void:
 	l.brews[thing("ladle").id].parts.clear()                # it comes full out of the big pot
 	l.brews[thing("ladle").id].bits.clear()
 	l.brews[thing("ladle").id]._sum = -1.0
-	var all := [_hollows, _colours, _melting, _soaking, _brimful, _slopping, _whirling, _foods, _boiling_away, _sticking, _more_or_less_fire, _grains_swim, _leblebi, _lumps, _dry_pot, _egg_in_soup, _cream_splits, _falls_apart, _honey_and_oil, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _own_pieces, _by_hand, _fresh, _eating, _the_bucket, _dipping, _dipping_out, _throwing_out, _jugs_fill_up, _water_in_soup, _back_again, _things_go]
+	var all := [_hollows, _colours, _melting, _soaking, _brimful, _snatched, _slopping, _whirling, _foods, _boiling_away, _sticking, _more_or_less_fire, _grains_swim, _leblebi, _lumps, _dry_pot, _egg_in_soup, _cream_splits, _dissolves, _falls_apart, _honey_and_oil, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _weight, _own_pieces, _by_hand, _fresh, _eating, _the_bucket, _dipping, _dipping_out, _throwing_out, _jugs_fill_up, _water_in_soup, _back_again, _things_go]
 	var only := OS.get_cmdline_user_args()
 	for t: Callable in all:
 		if only and String(t.get_method()) not in only:
@@ -80,6 +80,10 @@ func _colours() -> void:
 	check("cream makes it lighter", b.colour().get_luminance() > red.get_luminance() * 1.3, b.colour())
 	var out := b.take(500.0)
 	check("nothing gets lost", absf(b.amount() + Brew.amount_of(out) - 1900.0) < 0.01)
+	var red_ := Brew.new({broth = 330.0, tomato = 40.0}, 80.0)
+	check("tomato soup is orange red, not blood", red_.colour().g > red_.colour().r * 0.40 and red_.colour().g < red_.colour().r * 0.62, red_.colour())
+	check("one sees bits of food in it", red_.pulp() > 0.5, red_.pulp())
+	check("but milk and oil are smooth", Brew.new({cream = 200.0}, 20.0).pulp() == 0.0 and Brew.new({oil = 200.0}, 20.0).pulp() == 0.0)
 
 
 func _melting() -> void:
@@ -100,6 +104,10 @@ func _melting() -> void:
 	l.fill(pot, {nonsense = 20.0}, 20.0)
 	check("but only what dissolves or flows goes in that way", ml(pot) == had and l.brews[pot.id].pieces() == 62, l.brews[pot.id].everything())
 	l.fill(bowl, {cream = 100.0}, 15.0)
+	var t_: Surface = l.top_of(pot)
+	t_.froths(Vector2(0.2, 0.1), 1.0)
+	t_.froths(Vector2(0.2, 0.1), 1.0)
+	check("bubbles lie where something was poured in", t_._poured.z > 0.2, t_._poured)
 	check("somebody fills a bowl by hand", absf(ml(bowl) - 100.0) < 0.1 and l.brews[bowl.id].heat < 30.0, l.brews[bowl.id].everything())
 	l.turn(bowl, "cream", "broth", 30.0)
 	l.turn(bowl, "beet", "broth", 30.0)
@@ -157,6 +165,31 @@ func _brimful() -> void:
 		deepest = minf(deepest, top.high_at(Vector2.ZERO, top.flow))
 	check("a full pot can be stirred and its edge stays under the rim", worst < 0.001, worst)
 	check("the middle goes down instead", deepest < -0.2, deepest)
+
+
+## Water hung through the bottom of a bowl that was snatched from the table: its top only leaned, and with little in it there is no room for that
+func _snatched() -> void:
+	var bowl := thing("bowl")
+	var was := bowl.global_transform
+	var h := Hollow.of(bowl)
+	bowl.freeze = true
+	for much: float in [30.0, 90.0, 200.0, h.room * 0.9]:
+		l.brews[bowl.id] = Brew.new({"water": much}, 20.0)
+		var top := l.top_of(bowl)
+		var worst := -1.0
+		var leaned := 0.0
+		for i in 80:
+			var t := i / 60.0
+			bowl.global_transform = Transform3D(was.basis.rotated(Vector3.RIGHT, 0.15 * sin(t * 9.0)), was.origin + Vector3(0.25 * sin(t * 11.0), 0.3 + 0.1 * sin(t * 13.0), 0.2 * sin(t * 7.0)))
+			top.place(bowl, h, much, 1.0 / 60.0)
+			leaned = maxf(leaned, top.slosh.length())
+			for k in 24:
+				var at := bowl.to_local(top.global_transform * Vector3(cos(TAU * k / 24.0), 0.0, sin(TAU * k / 24.0)))
+				worst = maxf(worst, maxf(Vector2(at.x, at.z).length() - h.at(at.y), h.bottom - at.y))
+		check("a snatched bowl keeps its %d ml inside" % much, worst < 0.005 and leaned > 0.03, [worst, leaned])
+	bowl.global_transform = was
+	bowl.freeze = false
+	await wait(0.2)
 
 
 ## somebody stirs: so many rounds a second, for so long
@@ -371,7 +404,8 @@ func _pieces() -> void:
 	var top: float = l.tops[pot.id].high
 	for f in heap:
 		var mid := f.global_transform * f.skin.mesh.get_aabb().get_center()
-		check("a piece of %s swims" % f.kind, inside(f, pot) and absf(mid.y - top) < 0.04, [f.id, mid.y - top, f.global_position - pot.global_position, f.afloat, f.sleeping, l.bits.things[f.id].heap if l.bits.things.has(f.id) else -1.0, l.bits.things[f.id].ride if l.bits.things.has(f.id) else -1.0])
+		var over_floor := mid.y - pot.global_position.y - Hollow.of(pot).bottom
+		check("a piece of %s %s" % [f.kind, "swims" if f.kind == "mushroom" else "lies on the bottom"], inside(f, pot) and (absf(mid.y - top) < 0.04 if f.kind == "mushroom" else over_floor > 0.0 and over_floor < 0.05), [f.id, mid.y - top, over_floor, f.afloat])
 	await wait(6.0)
 	for kind: String in ["mushroom", "meat"]:
 		check("%s gives its own colour away" % kind, l.brews[pot.id].parts.has(kind), l.brews[pot.id].parts)
@@ -389,8 +423,112 @@ func _pieces() -> void:
 	check("who comes late sees that too", done._paint.get_shader_parameter("cooked") > 0.015)
 
 
+## Hassan: "They shouldn't spin. I want to feel that they're actually in the soup, that they are heavy"
+func _weight() -> void:
+	var pot := thing("pot")
+	l.brews[pot.id] = Brew.new({"water": 5500.0}, 20.0)       # in less than that the meat is a heap that looks out, and a carrot may lie on it
+	throw_in("meat", 4)
+	await wait(1.0)
+	throw_in("carrot", 5)
+	await wait(1.0)
+	throw_in("onion", 4)
+	await wait(5.0)
+	var all: Array = l.bits._in.get(pot.id, []).filter(func(b: Bits.Bit) -> bool: return b.thing != null)
+	check("all of them are in there", all.size() == 13, all.size())
+	var flat := Hollow.of(pot).bottom
+	for b: Bits.Bit in all:
+		var o: Item = b.thing
+		var up := o.global_position.y - pot.global_position.y
+		check("%s %d can be seen" % [o.kind, o.id], o.visible)
+		if o.kind == "meat":
+			check("meat %d sank" % o.id, b.under and b.y < flat + 0.07, [b.y, b.flat, up])
+		else:
+			check("%s %d swims, most of it in the soup" % [o.kind, o.id], not b.under and absf(b.y - (l.tops[pot.id].high - pot.global_position.y)) < 0.055, [b.y, l.tops[pot.id].high - pot.global_position.y, b.flat, b.tip, b.p, b.lies, b.close.map(func(c: Bits.Bit) -> Array: return [c.thing.kind if c.thing else "", c.y, c.flat, c.p])])
+	var was := {}
+	for b: Bits.Bit in all:
+		was[b] = (b.thing as Item).global_transform
+	await wait(6.0)
+	var turned := 0.0
+	var moved := 0.0
+	for b: Bits.Bit in all:
+		var t: Transform3D = (b.thing as Item).global_transform
+		turned = maxf(turned, t.basis.orthonormalized().get_rotation_quaternion().angle_to((was[b] as Transform3D).basis.orthonormalized().get_rotation_quaternion()))
+		moved = maxf(moved, t.origin.distance_to((was[b] as Transform3D).origin))
+	check("in still soup nothing turns", turned < 0.06, turned)
+	check("and nothing goes anywhere", moved < 0.006, moved)
+	await _stirred(pot, 0.8, 3.0)
+	var at := {}
+	for b: Bits.Bit in all:
+		at[b] = b.p
+	await wait(0.5)
+	var far := {"meat": 0.0, "carrot": 0.0}
+	for b: Bits.Bit in all:
+		if far.has(b.thing.kind):
+			far[b.thing.kind] = maxf(far[b.thing.kind], b.p.distance_to(at[b]))
+	check("stirred, the light ones go along and the heavy ones less", far.carrot > 0.03 and far.meat < far.carrot, far)
+	await wait(9.0)
+	for b: Bits.Bit in all:
+		if b.thing.kind == "meat":
+			check("meat %d lies down again, or on another one" % b.thing.id, b.y < flat + 0.09, b.y)
+	# the pot is turned: what is in it turns with it
+	for b: Bits.Bit in all:
+		was[b] = pot.global_transform.affine_inverse() * (b.thing as Item).global_transform
+	pot.freeze = true
+	for i in 30:
+		pot.global_basis = pot.global_basis.rotated(Vector3.UP, 0.03)
+		await get_tree().process_frame
+	await wait(1.0)
+	var off := 0.0
+	for b: Bits.Bit in all:
+		off = maxf(off, (pot.global_transform.affine_inverse() * (b.thing as Item).global_transform).origin.distance_to((was[b] as Transform3D).origin))
+	check("a pot that is turned takes its pieces along", off < 0.06, off)
+	pot.freeze = false
+	# a hard boil jostles them, but none of them trembles or goes round
+	l.brews[pot.id].heat = 100.0
+	l.bits.wake(pot.id)
+	var path := {}
+	var round_ := {}
+	for b: Bits.Bit in all:
+		path[b] = 0.0
+		round_[b] = b.yaw
+	for i in 300:
+		for b: Bits.Bit in all:
+			was[b] = b.place
+		l.bits.swim(pot, l.brews[pot.id], 1.0 / 60.0, 1.0)
+		await get_tree().process_frame
+		for b: Bits.Bit in all:
+			path[b] += b.place.distance_to(was[b])
+	var most := 0.0
+	var spun := 0.0
+	for b: Bits.Bit in all:
+		most = maxf(most, path[b] / 5.0)
+		spun = maxf(spun, absf(b.yaw - round_[b]))
+	check("boiling makes none of them tremble", most < 0.05, most)
+	check("and none turns", spun < 0.2, spun)
+
+
 ## what a cook cut comes up with the ladle, goes into the bowl and can be eaten. No physics while it swims
 ## cuts one into so many pieces and lets them fall into the pot on the cart
+	# who points at the outside of the pot means the pot, not the meat behind its wall
+	var more: Array[Item] = []
+	for i in 2:
+		var big := k.make("meat", k.new_id(), Transform3D(Basis(), pot.global_position + Vector3(0.05 - 0.1 * i, 0.3, -0.04)))
+		big.settle()
+		more.append(big)
+		await wait(0.5)
+	await wait(1.5)
+	await stand(0.0)
+	var in_it := []
+	for side in [-0.06, 0.0, 0.06]:
+		for high in [0.05, 0.08, 0.10, 0.12]:
+			await look_at_place(func() -> Vector3: return pot.global_position + Vector3(side, high, -0.145))
+			if k.flat.over and k.flat.over.inside == pot:
+				in_it.append([side, high, k.flat.over])
+	check("pointing at the outside of the pot means the pot", in_it.is_empty(), in_it)
+	for big in more:                                         # nobody tidies them up, they are no cut pieces
+		k.vanish(big)
+
+
 func throw_in(kind: String, n: int) -> void:
 	var pot := thing("pot")
 	var heap: Array[Food] = [thing(kind)]
@@ -399,6 +537,7 @@ func throw_in(kind: String, n: int) -> void:
 		var s: Vector2 = f.lump.along(Vector3.BACK)
 		heap.append(k.get_node("Cuts")._split(f, Vector3.BACK, s.x + (s.y - s.x) / (float(n) - i), k.new_id(), true, 1))
 	for i in heap.size():
+		heap[i].freeze = false                                # one from the crate lies there like stone
 		heap[i].global_position = pot.global_position + Vector3(0.05 * cos(i * 2.4), 0.24 + 0.03 * i, 0.05 * sin(i * 2.4))
 		heap[i].reset_physics_interpolation()
 		heap[i].linear_velocity = Vector3.ZERO
@@ -530,7 +669,8 @@ func _fresh() -> void:
 	var pot := thing("pot")
 	var b: Brew = l.brews[pot.id]
 	check("the pot on the cart holds only water", b.parts.keys() == ["water"] and b.bits.is_empty() and l.taste(pot).parts.is_empty(), b.everything())
-	check("the big one is full of soup", l.brews[thing("cauldron").id].parts.has("broth"))
+	check("the big one over the cooks' fire is empty", l.brews[Tripod.POT].everything().is_empty(), l.brews[Tripod.POT].everything())
+	check("the one over the travelers' fire is full of soup", l.brews[CampTripod.BIG].parts.has("broth") and l.brews[CampTripod.BIG].heat > 80.0, l.brews[CampTripod.BIG].heat)
 	var was := b.amount()
 	var clear := b.cloud()
 	var carrot := thing("carrot")
@@ -896,6 +1036,35 @@ func _cream_splits() -> void:
 		l.brews[pot.id].heat = 99.0
 		l._rolls[pot.id] = 1.0
 		check("boiling hard for long does it, too (%d)" % i, (l.brews[pot.id].grams_of("cream") > 5.0) == (i == 1), l.brews[pot.id].everything())
+
+
+## Hassan: "They don't like go in and dissolve or whatever they do in the soup"
+func _dissolves() -> void:
+	var pot := thing("pot")
+	var all := Morsels.at(k)
+	l.brews[pot.id] = Brew.new({"water": 3000.0}, 97.0)
+	throw_in("tomato", 3)
+	throw_in("meat", 2)
+	await wait(1.5)
+	var of_it := func(kind: String) -> Array: return k.items.filter(func(o: Item) -> bool: return o is Food and o.kind == kind and o.afloat)
+	var tomatoes: Array = of_it.call("tomato")
+	var meat: Array = of_it.call("meat")
+	check("tomato and meat are in the soup", tomatoes.size() == 3 and meat.size() == 2, [tomatoes.size(), meat.size(), k.items.filter(func(o: Item) -> bool: return o.kind == "tomato" and o is Food and not o.afloat).map(func(o: Item) -> Array: return [o.id, o.mass, o.global_position - pot.global_position, o.freeze])])
+	check("nothing has dissolved yet", tomatoes.all(func(o: Item) -> bool: return all.of(o).melted < 0.02))
+	for o: Item in tomatoes + meat:
+		all.tell(o, {done = 0.9})
+	for i in 12:
+		l.brews[pot.id].heat = 97.0
+		cook(pot, 2.0, 0.0)
+		await get_tree().process_frame
+	await wait(0.3)
+	var least := 9.0
+	for o: Item in tomatoes:
+		least = minf(least, all.of(o).melted)
+	check("a tomato melts into it", least > 0.10, least)
+	check("and gets smaller", tomatoes.all(func(o: Item) -> bool: return (o as Food).worn.x < 0.97), tomatoes.map(func(o: Item) -> Vector3: return (o as Food).worn))
+	check("the soup gets thicker by it", float(l.brews[pot.id].parts.get("mush", 0.0)) > 0.5, l.brews[pot.id].parts)
+	check("meat does not dissolve", meat.all(func(o: Item) -> bool: return all.of(o).melted == 0.0))
 
 
 func _falls_apart() -> void:

@@ -89,10 +89,11 @@ func eats(thing: Item) -> Dictionary:
 		if kitchen.thing(l.id):
 			bites.append(all.bite(kitchen.thing(l.id)))
 	var fried: bool = bites.any(func(b: Dictionary) -> bool: return b.how == "pan")
+	var patties := bites.filter(func(b: Dictionary) -> bool: return b.kind == "patty").size()      # out of whatever it comes: meat like this in a bread is a burger
 	var hot: float = bites.reduce(func(most: float, b: Dictionary) -> float: return maxf(most, b.heat), 0.0)
 	for b: Dictionary in bites:                               # the meat warms bread, cheese and whatever else lies on it
 		b.heat = lerpf(b.heat, hot, 0.5)
-	return {what = "burger" if fried else "bread", how = "pan" if fried else "none", bites = bites}
+	return {what = "burger" if fried or patties > 0 else "bread", how = "pan" if fried else "none", bites = bites, patties = patties}
 
 
 ## Somebody eats of a pile, on every device: every bite goes through all of it. See travelers/ware.gd

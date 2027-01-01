@@ -37,6 +37,28 @@ func _endless() -> void:
 	_was = _look()
 
 
+## the table at the back really rests on the cart: its two props stand on blocks at the posts, and go up with it without going through anything
+func _props() -> void:
+	var cart := j.cart
+	var legs := cart.get_node("Tail/Legs") as Node3D
+	var long := OpenCart._prop().length()
+	var here := cart.global_transform.affine_inverse()
+	var foot := func(s: float) -> Vector3: return here * legs.global_transform * Vector3(0, -long, s * OpenCart.FOOT.z)
+	for s: float in [-1.0, 1.0]:
+		check("the table's prop stands on its block", foot.call(s).distance_to(OpenCart.FOOT * Vector3(1, 1, s)) < 0.003, foot.call(s))
+	var through := []
+	for i in 51:
+		cart.parked(i / 50.0)
+		var f: Vector3 = foot.call(1.0)
+		var top: Vector3 = here * legs.global_position
+		for n in 11:                                         # all along it: behind the posts, or right on the block
+			var q := f.lerp(top, n / 10.0)
+			if q.x > -OpenCart.HALF.x - 0.010 or n == 0 and q.y < OpenCart.FOOT.y - 0.004 and q.x > -OpenCart.HALF.x - 0.034:
+				through.append([i / 50.0, n, q.snappedf(0.001)])
+	check("and it folds up without going through the cart", through.is_empty(), through.slice(0, 4))
+	cart.parked(1.0)
+
+
 func _sets_out() -> void:
 	main.to_front()
 	Saved.start_new(false, true)
@@ -46,14 +68,15 @@ func _sets_out() -> void:
 	check("a journey", Journey.on and k.tables[0].half == OpenCart.HALF)
 	check("the rail for the slips is on this cart too", k.tables[0].gap(Vector2(e.rail.position.x, e.rail.position.z + 0.02)) == 0.0 and Evening.SLIP_Z > OpenCart.EDGE - 0.03, e.rail.position)
 	check("no stoves, no shelf wagon, but a back board", k.tables.map(func(t: Table) -> String: return t.spot).all(func(s: String) -> bool: return s in ["", "tray_stand", "tail"] or s.begins_with("shop")), k.tables.map(func(t: Table) -> String: return t.spot))
-	check("one pot, over the fire", k.of("pot").is_empty() and k.of("cauldron").size() == 1)
+	_props()
+	check("one pot for the cook, and one over the travelers' fire", k.of("pot").is_empty() and _pots() == [Tripod.POT, CampTripod.BIG], _pots())
 	var board := thing("board")
 	check("the board lies on the back board", board.global_position.distance_to(board.home.origin) < 0.03 and k.table_at(Vector2(board.global_position.x, board.global_position.z)).spot == "tail", [board.global_position, board.home.origin])
 	for it in k.items:
 		if it.id < 39000 and not it.shelved and it.kind != "bucket" and it.kind != "ladle" and it.kind != "cauldron":
 			check("%s %d lies still" % [it.kind, it.id], it.global_position.distance_to(it.home.origin) < 0.03 and it.global_position.y > 0.9, [it.global_position, it.home.origin])
 	var p: Pantry = k.get_node("Pantry")
-	check("the knives, the salt and the bowls all came along", [11, 6001, 6003, 6004, 6005, 39712, 39713, 29, 30].all(func(id: int) -> bool: return k.thing(id) != null))
+	check("the knife, the salt and the bowls all came along, the rest comes one by one", k.of("knife").size() == 1 and k.of("bowl").size() == 3 and [11, 29, 30].all(func(id: int) -> bool: return k.thing(id) != null) and p.sack("salt") and p.sack("spoon"))
 	var floating: Array = k.items.filter(func(it: Item) -> bool:
 		return it.id < 40000 and it.kind != "cauldron" and it.global_position.y > 0.6 and k.table_at(Vector2(it.global_position.x, it.global_position.z)) == null and not it.kind in ["trug", "lantern", "ladle"])
 	var fell := k.items.filter(func(it: Item) -> bool: return it is Food and it.global_position.y < 0.6 and not it.shelved)
@@ -66,7 +89,7 @@ func _sets_out() -> void:
 			for q: Pantry.Crate in (k.get_node("Pantry") as Pantry).crates:
 				var d := it.global_position - q.position
 				check("%s %d stands in no crate" % [it.kind, it.id], absf(d.x) > 0.17 or absf(d.z) > 0.15, d)
-	check("four crates on the cart", p.crates.size() == 4 and p.crates.all(func(q: Pantry.Crate) -> bool: return absf(q.position.y - 1.0) < 0.001 and k.tables[0].gap(Vector2(q.position.x, q.position.z)) == 0.0), p.crates.map(func(q: Pantry.Crate) -> Vector3: return q.position))
+	check("two crates on the cart", p.crates.size() == 2 and p.crates.all(func(q: Pantry.Crate) -> bool: return absf(q.position.y - 1.0) < 0.001 and k.tables[0].gap(Vector2(q.position.x, q.position.z)) == 0.0), p.crates.map(func(q: Pantry.Crate) -> Vector3: return q.position))
 	check("with something in them", p.crates.all(func(q: Pantry.Crate) -> bool: return q.gives(q.position) != null and q.gives(q.position).global_position.distance_to(q.position) < 0.25))
 
 
@@ -75,7 +98,7 @@ func _goes_on() -> void:
 	var was := _look()
 	main.to_front()
 	await wait(0.3)
-	check("in the menu the pot hangs over the fire", not Journey.on and k.of("cauldron").size() == 1)
+	check("in the menu the pots hang over their fires", not Journey.on and _pots() == [Tripod.POT, CampTripod.BIG], _pots())
 	await start_again()
 	await wait(0.5)
 	check("it goes on as a journey", Journey.on and e.coins == 12)
@@ -99,7 +122,7 @@ func _counts_otherwise() -> void:
 	await start_again()
 	await wait(1.0)
 	var t := k.get_node("Travel") as Travel
-	check("pot and bucket have their own numbers", k.thing(Tripod.POT) is Hung and k.thing(Liquids.BUCKET) != null and k.thing(Liquids.BUCKET).kind == "bucket" and k.of("cauldron").size() == 1)
+	check("pot and bucket have their own numbers", k.thing(Tripod.POT) is Hung and k.thing(Liquids.BUCKET) != null and k.thing(Liquids.BUCKET).kind == "bucket" and _pots() == [Tripod.POT, CampTripod.BIG])
 	t.pot.hang("cart")                                       # off its chain it no longer counts as something that hangs
 	var w := k.whole()
 	w.items = w.items.filter(func(n: Array) -> bool: return n[0] != Tripod.POT)
@@ -128,3 +151,7 @@ func _differ(a: Variant, b: Variant) -> Variant:
 	if a is Dictionary:
 		return a.keys().filter(func(x: Variant) -> bool: return a[x] != b.get(x)).map(func(x: Variant) -> Array: return [x, a[x], b.get(x)]) + b.keys().filter(func(x: Variant) -> bool: return not a.has(x))
 	return [a, b]
+
+
+func _pots() -> Array:
+	return k.of("cauldron").map(func(i: Item) -> int: return i.id)

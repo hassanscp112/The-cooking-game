@@ -10,11 +10,13 @@ varying vec3 tint;
 varying float wet;
 varying vec3 at;
 varying float seed;
+varying float clear;                                        // water: wood is darker where it is wet, and it shines
 
 void vertex() {
 	vec4 c = own.a > 0.0 ? own : COLOR;
 	tint = c.rgb * (0.35 + 0.65 * c.rgb) * vec3(1.12, 0.92, 0.74);
 	wet = c.a;
+	clear = 1.0 - smoothstep(0.10, 0.18, max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)));
 	seed = float(INSTANCE_ID) * 0.37;
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -30,7 +32,7 @@ void fragment() {
 	vec3 n = normalize(vec3(p.x * lip * 1.3, 1.0, p.y * lip * 1.3));
 	vec4 m = mirror(n, v, 1.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	ALBEDO = tint * mix(0.7, 0.42, lip);
-	EMISSION = tint * lamp * 0.16 * wet + lamp * (m.x * 0.5 + m.y * 0.07 + m.z * 0.10) * smoothstep(0.3, 0.8, wet);
-	ALPHA = in_it * mix(0.35, 0.92, wet);
+	ALBEDO = mix(tint * mix(0.7, 0.42, lip), vec3(0.045, 0.040, 0.036), clear);
+	EMISSION = tint * lamp * 0.16 * wet * (1.0 - clear) + lamp * (m.x * 0.5 + m.y * 0.07 + m.z * 0.10) * smoothstep(0.3, 0.8, wet);
+	ALPHA = in_it * mix(mix(0.35, 0.92, wet), 0.20 + 0.25 * wet + 0.15 * lip + 0.3 * m.x, clear);
 }

@@ -13,6 +13,16 @@ const DRY := 25.0                # millilitres: less than this and the floor of 
 static func step(l: Lot, it: Item, soup: Liquids, fire: float, lid: bool, dt: float) -> void:
 	var b: Brew = soup.brews.get(it.id) if soup else null
 	var water := b.amount() if b else 0.0
+	if water > 0.0:                                          # fat is no water: it makes them shine, and they fry in it
+		for k: String in b.parts.keys():
+			if float(Larder.line(k).fat) > 50.0 and not k.begins_with("~"):
+				var fat: float = b.parts[k]
+				water -= fat
+				var takes := minf(minf(fat, l.grams() * 0.12 - l.oil), dt * l.grams() * 0.02)
+				if takes > 0.0:
+					l.oil += takes
+					if soup.kitchen.host():
+						soup.turn(it, k, "", takes)
 	if fire <= 0.0 and water < 3.0 and l.heat < 24.0 and l.drunk < 1.0:
 		return
 	l.sunk = smoothstep(0.25, 0.6, water / maxf(l.heap.ml, 1.0))
@@ -42,7 +52,7 @@ static func step(l: Lot, it: Item, soup: Liquids, fire: float, lid: bool, dt: fl
 				l.parts["~salt"] = l.parts.get("~salt", 0.0) + float(got.get("~salt", 0.0))
 			l.drunk += want
 		elif water <= 0.5 and hot > 0.3 and not lid and l.secs > 8.0:        # open and dry over the fire: it dries out again
-			l.drunk = maxf(l.drunk - thirst * dt * 0.0022 * maxf(fire, 0.15), thirst * 0.25)
+			l.drunk = minf(l.drunk, maxf(l.drunk - thirst * dt * 0.0022 * maxf(fire, 0.15), thirst * 0.25))      # what never drank stays dry
 		# and gets soft, as far as the water goes; steam under a lid finds what is left between the grains
 		var x := l.drunk / thirst
 		var far := x + FULL_LID * hot * smoothstep(0.35, 0.7, x) if lid and x < 1.0 else x
@@ -66,7 +76,14 @@ static func step(l: Lot, it: Item, soup: Liquids, fire: float, lid: bool, dt: fl
 	# the floor: nothing burns while it is wet
 	if water < DRY and fire > 0.05 and l.heat > 88.0:
 		var wet := clampf(1.0 - l.secs / 5.0, 0.0, 1.0)
+		if l.dry():
+			wet = 0.0
 		l.crust = Browning.brown(l.crust, lerpf(0.33, 0.86, clampf(fire, 0.0, 1.0)), wet, dt)
+		if l.dry():                                          # a thin layer gets there by itself, a heap has to be stirred
+			l.toast = move_toward(l.toast, l.crust, dt * 0.05 * smoothstep(0.45, 1.0, l.on_floor()))
+			var n := Nature.of(l.kind())
+			if n.toasts >= 0.9:                              # roasted chickpeas: crisp, and done without any water
+				l.done = maxf(l.done, minf(1.0, l.toast * 2.0))
 	l.fit()
 
 

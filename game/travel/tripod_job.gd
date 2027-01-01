@@ -28,6 +28,15 @@ var _aimed := false              # `_goal` is right
 var _legs_ := 0.0                # how far the poles are open
 
 
+func packs_up() -> bool:
+	return packs
+
+
+func its_own(it: Item) -> bool:
+	var t_ := _travel()
+	return t_ != null and it in [t_.pot, t_.poles]
+
+
 func knocks() -> int:
 	return 2
 
@@ -90,7 +99,7 @@ func part() -> float:
 ## what one looks at to mean it
 func _looked_at(t_: Travel, it: Item) -> bool:
 	if it.where == "":
-		return it.holders.is_empty() and t_.packing == packs and Travel.off(f, it.global_transform * Vector3(0, 0.1, 0), it.global_transform * Vector3(0, 2.0 if it == t_.poles else 0.6, 0)) < 0.30
+		return it.holders.is_empty() and Travel.off(f, it.global_transform * Vector3(0, 0.1, 0), it.global_transform * Vector3(0, 2.0 if it == t_.poles else 0.6, 0)) < 0.30
 	if it == t_.pot:
 		return it.where == "cart" and Travel.off(f, it.global_transform * Vector3(0, 0.1, 0), it.global_transform * Vector3(0, 0.6, 0)) < 0.30
 	if it.where == "cart":

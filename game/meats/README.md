@@ -17,7 +17,7 @@ Never here: pork, nor anything cut or called like it. The sausage is beef and la
 - `art/NAME_deep.png` its inside, as layers: how far each place is from a bone, how far from fat, light or dark meat, how deep under the skin
 - `art/meats.json` sizes, weight, colours. `part.gd` reads it, so nothing measured is written twice
 
-`meat.gdshaderinc` looks the inside up wherever a knife goes through. So a cut anywhere shows the bone, the marrow and the seams of fat that are really there, and doneness comes from outside in: brown rim, pink middle, done.
+`meat.gdshaderinc` looks the inside up wherever a knife goes through. So a cut anywhere shows the bone, the marrow and the seams of fat that are really there, and doneness comes from outside in: brown rim, pink middle, done. What was cut first and cooked then is brown on every side one sees.
 
     python3 tools/art/meats.py SCANS game/meats/art [NAMES]      # all of them: 12 seconds
     godot res://meats/tests/show.tscn -- OUT.png liver,quail 0.6 0.35      # whole, from three sides and cut. Doneness, browning
@@ -29,6 +29,9 @@ After a new picture: its `.import` needs `detect_3d/compress_to=0`, and `process
 2. a line in `ALL` in `part.gd`: where its crate stands, where a hand takes it, what the larder takes it for
 3. if it tastes like nothing that is there: a line in `cooking/larder.gd`, its name in `GROUPS.meat` of `evening/judge.gd`, its broth in `liquid/broths.gd`, its drawing in `notebook/sketch.gd`
 4. somebody who brings it (`gifts` in `part.gd`) or a shop that sells it (`WARES` in `evening/worth.gd`)
+
+5. has it a bone? Its name in `BONY` of `meat.gd`: then it hardly shrinks and never bends. Is it longer than the pan? `long` on its card: the bone rests on the rim
+6. how it behaves in the heat follows from its line in the larder (`cooking/nature.gd`). `tests/behaves.tscn -- NAME` says whether it just sits there on one of the stations; `tests/cook_play.tscn` shows it
 
 What to look at: no cut may show a cross (seams of fat never meet, bones are odd in number, one bone is one dot), and no two pale dots lie side by side. From every end it is meat, flat and streaky, never a round pale thing with a ring in it. Birds lie with the shanks tied. Then the same roasted.
 

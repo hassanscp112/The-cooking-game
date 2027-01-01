@@ -91,9 +91,12 @@ func press(sec := 0.07) -> void:
 	f.grip = false
 
 
+## the one a press would take there. `id`: the food, or its place on the shelf
 func lying(id: String) -> Vector3:
-	var it := k.thing(s.stock[id])
-	return it.skin.global_transform * it.skin.mesh.get_aabb().get_center() if it.skin and it.skin.mesh else it.global_position
+	var place := id
+	if not s.shelves.has(place):
+		place = s.shelves.keys().filter(func(q: String) -> bool: return s.shelves[q].id == id)[0]
+	return (s.wares[place] as Transform3D).origin + Vector3.UP * 0.02
 
 
 ## where a node of the shop is
@@ -132,9 +135,14 @@ func trip(what: String, ids: Array, basket := true, stay := 1.8) -> void:
 		await frames(3)
 		await press()
 		await frames(26)
+	var last := ""
 	for id: String in ids:
 		var at := lying(id)
-		await steps(by(at, 1.05), at, clampf(c.place.distance_to(by(at, 1.05)) / 2.4, 0.45, 1.6))
+		if id != last:                                       # the same once more: only another press
+			await steps(by(at, 1.05), at, clampf(c.place.distance_to(by(at, 1.05)) / 2.4, 0.45, 1.6))
+		else:
+			await eyes(at, 0.12)
+		last = id
 		await frames(3)
 		await press()
 		await frames(14)
@@ -153,7 +161,7 @@ func trip(what: String, ids: Array, basket := true, stay := 1.8) -> void:
 
 
 func grocery() -> void:
-	await trip("grocery", ["tomato", "garlic", "oil", "lentils"])
+	await trip("grocery", ["tomato", "tomato", "tomato", "parsley", "parsley", "lentils", "oil"])
 
 
 func butcher() -> void:

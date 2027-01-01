@@ -29,6 +29,10 @@ func motion() -> String:
 	return "" if _bowl else "side"
 
 
+func alone(t: float) -> Vector2:
+	return rounds(t, 0.34, 1.6) if _bowl == null else Vector2.ZERO
+
+
 func _sea() -> Seafood:
 	return f.cook.kitchen.get_node_or_null("Seafood") as Seafood
 

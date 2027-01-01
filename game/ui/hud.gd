@@ -18,8 +18,9 @@ const CARROT := Color(0.93, 0.55, 0.24)
 const FONT := preload("res://assets/ui/chalk.ttf")
 const NAME := preload("res://assets/ui/name.ttf")
 const TAUGHT := 3                # so often the ring says which button
-const STICK := 74.0
-const JUMP := 46.0
+const STICK := 84.0              # the buttons of a phone, half as wide as they are, in a picture that is 720 high: 1 mm is about 10 of these
+const HAND := 64.0
+const JUMP := 38.0
 const MENU := 30.0
 static var _touch := false
 static var me: Hud
@@ -87,6 +88,18 @@ var _met := {}                   # friend -> seconds since they came: their name
 
 static func by_touch() -> bool:
 	return _touch
+
+
+func is_cooking() -> bool:
+	return _on
+
+
+## a controller instead of the mouse, or the other way round: every picture of a button is another one now
+func other_device() -> void:
+	_tell = []
+	for c: Control in [_aim, _glass, _call]:
+		c.queue_redraw()
+	board.other_device()
 
 
 func _init() -> void:
@@ -158,6 +171,8 @@ func _fit() -> void:
 		if s.x > 0.0 and r.size.x > s.x * 0.5:
 			var k := size / s
 			_safe = Rect2(r.position * k, r.size * k)
+		var high := s.y / maxf(float(DisplayServer.screen_get_dpi()), 60.0) * 25.4      # millimetres
+		_by_screen = clampf(68.0 / maxf(high, 1.0), 0.55, 1.15)
 	for c: Control in [_aim, _glass, front]:
 		c.queue_redraw()
 
@@ -362,7 +377,10 @@ func _draw_call() -> void:
 	_call.draw_string(FONT, Vector2(x + 50.0, y + 10.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, CHALK)
 	if key:
 		var r := Rect2(x + w + 72.0, y - 15.0, 52.0, 30.0)
-		_keycap(_call, r, "Esc")
+		if PadInput.on:
+			PadMarks.small(_call, "menu", r.get_center())
+		else:
+			_keycap(_call, r, "Esc")
 
 
 func _keycap(on: Control, r: Rect2, t: String) -> void:
@@ -375,51 +393,120 @@ func _keycap(on: Control, r: Rect2, t: String) -> void:
 # ------------------------------------------------------------ a phone's buttons
 
 func stick_wide() -> float:
-	return STICK * Settings.button()
+	return STICK * _size()
+
+
+func hand_wide() -> float:
+	return HAND * _size()
 
 
 func jump_wide() -> float:
-	return JUMP * Settings.button()
+	return JUMP * _size()
+
+
+## as big as the player wants them, and on a tablet no bigger than on a phone: thumbs are the same
+func _size() -> float:
+	return Settings.button() * _by_screen
 
 
 func _menu_at() -> Vector2:
-	var r := MENU * Settings.button()
+	var r := MENU * _size()
 	return Vector2(_safe.end.x - r - 26.0, _safe.position.y + r + 22.0)
 
 
+func _aside(x: float) -> float:
+	return _safe.position.x + x if Settings.now.left else _safe.end.x - x
+
+
+## where the stick is: under the thumb as long as that walks
 func stick_at() -> Vector2:
+	if _stick_mid != Vector2.INF:
+		return _stick_mid
 	var r := stick_wide()
-	return Vector2(_safe.end.x - r - 52.0 if Settings.now.left else _safe.position.x + r + 52.0, size.y - r - 44.0)
+	return Vector2(_safe.end.x - r - 52.0 if Settings.now.left else _safe.position.x + r + 52.0, size.y - r - 46.0)
+
+
+var _stick_mid := Vector2.INF
+var _by_screen := 1.0
+
+
+func stick_from(p: Vector2) -> void:
+	var r := stick_wide() * 0.6
+	_stick_mid = p.clamp(Vector2(r, r), size - Vector2(r, r))
+	_stick_t = 1.0
+	_glass.queue_redraw()
+
+
+func stick_to(p: Vector2) -> void:
+	var d := p - _stick_mid
+	var most := stick_wide() * 1.7
+	if _stick_mid != Vector2.INF and d.length() > most:
+		_stick_mid = p - d.normalized() * most
+
+
+func stick_home() -> void:
+	_stick_mid = Vector2.INF
+	_glass.queue_redraw()
+
+
+## this is where the thumb that walks comes down
+func walks_at(p: Vector2) -> bool:
+	return (p.x > size.x * 0.64 if Settings.now.left else p.x < size.x * 0.36) and p.y > size.y * 0.36
+
+
+## the big one under the other thumb: it does what the dot in the middle is on
+func hand_at() -> Vector2:
+	return Vector2(_aside(hand_wide() + 62.0), size.y - hand_wide() - 42.0)
+
+
+## and the small ones in a bow round it, `n` from below to the far side
+func _round_hand(n: int) -> Vector2:
+	var way := Vector2.from_angle(PI + deg_to_rad(-4.0 + 41.0 * n)) * (hand_wide() + jump_wide() * 1.55)
+	return hand_at() + (Vector2(-way.x, way.y) if Settings.now.left else way)
 
 
 func jump_at() -> Vector2:
-	var r := jump_wide()
-	return Vector2(_safe.position.x + r + 60.0 if Settings.now.left else _safe.end.x - r - 60.0, size.y - r - 60.0)
+	return _round_hand(0)
+
+
+func throw_at() -> Vector2:
+	return _round_hand(1)
+
+
+## back to its place
+func away_at() -> Vector2:
+	return _round_hand(2)
+
+
+## turns what is in the hand
+func turn_at() -> Vector2:
+	return _round_hand(3)
+
+
+## which of them a thumb came down on, or ""
+func thumb_at(p: Vector2) -> String:
+	if p.distance_to(hand_at()) < hand_wide() * 1.06:
+		return "hand"
+	var best := ""
+	var near := jump_wide() * 1.4
+	for b: Array in [["jump", jump_at(), true], ["hurl", throw_at(), can_throw()], ["away", away_at(), can_put_away()], ["turn", turn_at(), can_turn()]]:
+		var d := p.distance_to(b[1])
+		if b[2] and d < near:
+			near = d
+			best = b[0]
+	if best == "" and p.distance_to(hand_at()) < hand_wide() * 1.3:
+		return "hand"
+	return "stick" if best == "" and _stick_mid == Vector2.INF and p.distance_to(stick_at()) < stick_wide() * 1.2 else best
 
 
 ## all orders: beside the one for the menu
 func orders_at() -> Vector2:
-	return _menu_at() - Vector2(MENU * Settings.button() * 2.0 + 24.0, 0)
-
-
-## back to its place: over the one that throws
-func away_at() -> Vector2:
-	return throw_at() + Vector2(0, -jump_wide() * 2.0)
+	return _menu_at() - Vector2(MENU * _size() * 2.0 + 24.0, 0)
 
 
 func put_away() -> void:
 	_away_t = 0.15
 	_glass.queue_redraw()
-
-
-## over the one that jumps
-func throw_at() -> Vector2:
-	return jump_at() + Vector2(0, -jump_wide() * 2.45)
-
-
-## turns what is in the hand: beside the one that jumps
-func turn_at() -> Vector2:
-	return jump_at() + Vector2(jump_wide() * (2.3 if Settings.now.left else -2.3), 0.0)
 
 
 func can_turn() -> bool:
@@ -431,10 +518,46 @@ var turn_down := false:          # a finger is on it
 		if v != turn_down:
 			turn_down = v
 			_glass.queue_redraw()
+var hand_down := false:
+	set(v):
+		if v != hand_down:
+			hand_down = v
+			_glass.queue_redraw()
 
 
 func can_throw() -> bool:
 	return _full
+
+
+func can_put_away() -> bool:
+	return _full or _backs != ""
+
+
+## What R, or the small button, does right here: "Put a kilo back". "": nothing of its own
+func backs(t: String) -> void:
+	if t != _backs:
+		_backs = t
+		_aim.queue_redraw()
+		_glass.queue_redraw()
+
+
+var _backs := ""
+
+
+func _draw_backs() -> void:
+	if _backs == "" or _aim_busy and _ring_now.is_empty():
+		return
+	var w := FONT.get_string_size(_backs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	if touch:                                                # beside its button
+		var b := away_at()
+		var x := b.x - jump_wide() - 16.0 - w if not Settings.now.left else b.x + jump_wide() + 16.0
+		_aim.draw_string_outline(FONT, Vector2(x, b.y + 9.0), _backs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 9, INK)
+		_aim.draw_string(FONT, Vector2(x, b.y + 9.0), _backs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, CHALK)
+		return
+	var p := Vector2(roundf(size.x * 0.5 - w * 0.5) + 16.0, roundf(size.y * 0.5) + 108.0)
+	_keycap(_aim, Rect2(p.x - 38.0, p.y - 20.0, 28.0, 28.0), "R")
+	_aim.draw_string_outline(FONT, p, _backs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 8, INK)
+	_aim.draw_string(FONT, p, _backs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, CHALK)
 
 
 func thrown() -> void:
@@ -467,24 +590,21 @@ var _tell := []
 func _draw_tell() -> void:
 	if _tell.is_empty() or _aim_busy:
 		return
+	if touch:
+		_draw_tell_thumb()
+		return
 	var y := size.y - 34.0
 	for i in range(_tell.size() - 1, -1, -1):
 		var what: String = _tell[i][0]
 		var word: String = _tell[i][1]
 		var w := FONT.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
 		var x := _safe.end.x - 40.0 - w
-		if touch:                                            # there the button itself says it, and a finger puts it down where it taps
-			if what == "many":
-				_aim.draw_string_outline(FONT, Vector2(size.x * 0.5 - w * 0.5, y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 10, INK)
-				_aim.draw_string(FONT, Vector2(size.x * 0.5 - w * 0.5, y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, CHALK)
-			elif what != "put":
-				var b := throw_at() if what == "hurl" else turn_at() if what == "wheel" else away_at()
-				x = b.x - jump_wide() - 16.0 - w if not Settings.now.left else b.x + jump_wide() + 16.0
-				_aim.draw_string_outline(FONT, Vector2(x, b.y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 10, INK)
-				_aim.draw_string(FONT, Vector2(x, b.y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, CHALK)
-			continue
 		_aim.draw_string_outline(FONT, Vector2(x, y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 10, INK)
 		_aim.draw_string(FONT, Vector2(x, y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, CHALK)
+		if PadInput.on:
+			PadMarks.draw(_aim, {put = "left" if kitchen.flat and kitchen.flat.hand().number == 1 else "right", many = "right", hurl = "throw", wheel = "turn", back = "away"}[what], Vector2(x - 36.0, y))
+			y -= 48.0
+			continue
 		if what == "back":
 			_keycap(_aim, Rect2(x - 43.0, y - 15.0, 30.0, 30.0), "R")
 			y -= 48.0
@@ -495,12 +615,41 @@ func _draw_tell() -> void:
 		y -= 48.0
 
 
+## On glass: one word at a time, beside its button, and the one it means glows
+func _draw_tell_thumb() -> void:
+	var w := _thumb_word()
+	if w.is_empty():
+		return
+	var word: String = w[1]
+	var long := FONT.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+	var b := _button_of(w[0])
+	var at := Vector2(size.x * 0.5, size.y - 25.0)
+	if w[0] == "wheel":                                      # the outermost one: over it
+		at = Vector2(clampf(b.x, _safe.position.x + long * 0.5 + 20.0, _safe.end.x - long * 0.5 - 20.0), b.y - jump_wide() - 20.0)
+	elif w[0] != "many":                                     # beside it, towards the middle
+		at = b + Vector2((jump_wide() + 18.0 + long * 0.5) * (1.0 if Settings.now.left else -1.0), 10.0)
+	at = (at - Vector2(long * 0.5, 0)).round()
+	_aim.draw_string_outline(FONT, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 10, INK)
+	_aim.draw_string(FONT, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, CHALK)
+
+
+func _thumb_word() -> Array:
+	for w: Array in _tell:
+		if w[0] != "put" and (w[0] == "many" or float(_told.get(w[0], 0.0)) < 9.0):
+			return w
+	return []
+
+
+func _button_of(what: String) -> Vector2:
+	return throw_at() if what == "hurl" else turn_at() if what == "wheel" else away_at()
+
+
 func button_at(p: Vector2) -> String:
 	if _call.visible and _call_at.has_point(p):              # to the slate, where one can say yes
 		return "menu"
-	if _glass.visible and p.distance_to(orders_at()) < MENU * Settings.button() + 10.0:
+	if _glass.visible and p.distance_to(orders_at()) < MENU * _size() + 10.0:
 		return "orders"
-	return "menu" if _glass.visible and p.distance_to(_menu_at()) < MENU * Settings.button() + 20.0 else ""
+	return "menu" if _glass.visible and p.distance_to(_menu_at()) < MENU * _size() + 20.0 else ""
 
 
 func press(b: String) -> void:
@@ -528,32 +677,44 @@ func _draw_glass() -> void:
 	var c := stick_at()
 	var r := stick_wide()
 	_ring(c, r, a)
-	_glass.draw_circle(c + _stick_to * r * 0.8, r * 0.34 + 2.0, Color(INK, a))
-	_glass.draw_circle(c + _stick_to * r * 0.8, r * 0.34, Color(CARROT if _stick_to.length() > 1.05 else CHALK, a))
-	var j := jump_at()
+	_glass.draw_circle(c + _stick_to * r * 0.8, r * 0.36 + 2.0, Color(INK, a))
+	_glass.draw_circle(c + _stick_to * r * 0.8, r * 0.36, Color(CARROT if _stick_to.length() > 1.05 else CHALK, a))
+	var h := hand_at()                                       # the big one. It is bright when the dot is on something
+	var g := hand_wide()
+	var hot := _aim_what not in ["", "put", "throw"] or _aim_busy
+	var n := 1.0 if hand_down else 0.80 if hot else 0.45
+	_glass.draw_circle(h, g, Color(CHALK, 0.22) if hand_down else Color(INK, n * 0.40))
+	_glass.draw_arc(h, g, 0, TAU, 48, Color(INK, n), 8.0)
+	_glass.draw_arc(h, g, 0, TAU, 48, Color(CARROT if hot or hand_down else CHALK, n), 4.0)
+	Marks.draw(_glass, "mitten", h, g * 0.105 * (0.92 if hand_down else 1.0), Color(CHALK, maxf(n, 0.60)))
+	var glow := _thumb_word()
+	var beat := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 5.0)
 	var w := jump_wide()
+	var j := jump_at()
 	var b := 0.95 if _jump_t > 0.0 else 0.45
 	_ring(j, w, b)
 	_glass.draw_colored_polygon(PackedVector2Array([j + Vector2(0, -0.44) * w, j + Vector2(0.44, 0.24) * w, j + Vector2(-0.44, 0.24) * w]), Color(CHALK, b))
 	if _full:                                                # something flies off in an arc
 		var t := throw_at()
-		var d := 0.95 if _throw_t > 0.0 else 0.45
+		var d := 0.95 if _throw_t > 0.0 else 0.55
 		_ring(t, w, d)
 		for i in 4:
 			var at := t + Vector2(-0.46 + i * 0.22, 0.26 - sin((i + 0.4) * 0.62) * 0.52) * w
 			_glass.draw_circle(at, (0.055 + 0.018 * i) * w, Color(CHALK, d))
 		_glass.draw_circle(t + Vector2(0.42, -0.20) * w, 0.17 * w, Color(CARROT, d))
-		var h := away_at()
-		var e := 0.95 if _away_t > 0.0 else 0.45
-		_ring(h, w * 0.78, e)
-		Marks.draw(_glass, "away", h, w * 0.085, Color(CHALK, e))
+	if can_put_away():
+		var e := 0.95 if _away_t > 0.0 else 0.55
+		_ring(away_at(), w, e)
+		Marks.draw(_glass, "away", away_at(), w * 0.10, Color(CHALK, e))
 	if _turns:
 		var s := turn_at()
-		var d := 0.95 if turn_down else 0.45
+		var d := 0.95 if turn_down else 0.55
 		_ring(s, w, d)
 		Marks.round_arrows(_glass, s, w * 0.50, Color(CHALK, d))
+	if glow and glow[0] != "many":
+		_glass.draw_arc(_button_of(glow[0]), w + 1.0, 0, TAU, 40, Color(CARROT, 0.45 + 0.55 * beat), 5.0)
 	var m := _menu_at()
-	var k := Settings.button()
+	var k := _size()
 	var o := 0.95 if _order_t > 0.0 or orders.on else 0.45
 	_ring(orders_at(), MENU * k, o)
 	Marks.draw(_glass, "slip", orders_at(), 3.6 * k, Color(CHALK, maxf(o, 0.6)))
@@ -579,25 +740,140 @@ func aim(what: String, fresh: bool, busy := false, way := "") -> void:
 		_aim_new = fresh
 		_aim_busy = busy
 		_aim.queue_redraw()
+		if touch:
+			_glass.queue_redraw()
 
 
-## what you look at has a name. It comes when the eye rests there for a moment
-func named(t: String) -> void:
-	if touch:                                                # a finger has no dot
-		t = ""
-	if t != _word:
+## what you look at has a name. It comes when the eye rests there for a moment. `at`: under a finger, which hides it: then over that
+## `more`: a smaller line under that
+func named(t: String, at := Vector2.INF, more := "") -> void:
+	if more != _more:
+		_more = more
+		_aim.queue_redraw()
+	if t != _word or (at == Vector2.INF) != (_word_at == Vector2.INF):
 		_word = t
 		_word_t = 0.0
 		_aim.queue_redraw()
+	elif at != _word_at and _word:
+		_aim.queue_redraw()
+	_word_at = at
+
+
+var _word_at := Vector2.INF
+var _more := ""
 
 
 func _draw_word() -> void:
-	var a := smoothstep(RESTS, RESTS + 0.15, _word_t)
+	var a := smoothstep(RESTS, RESTS + 0.15, _word_t) if _word_at == Vector2.INF else smoothstep(0.03, 0.12, _word_t)
 	if _word == "" or a <= 0.0 or _aim_busy:
 		return
+	var big := 30 if touch else 26
 	var p := Vector2(0, roundf(size.y * 0.5) + 44.0)
-	_aim.draw_string_outline(FONT, p, _word, HORIZONTAL_ALIGNMENT_CENTER, size.x, 26, 8, Color(INK, a * 0.9))
-	_aim.draw_string(FONT, p, _word, HORIZONTAL_ALIGNMENT_CENTER, size.x, 26, Color(CHALK, a * 0.9))
+	if _word_at != Vector2.INF:
+		var w := FONT.get_string_size(_word, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
+		p = Vector2(clampf(_word_at.x, w * 0.5 + 24.0, size.x - w * 0.5 - 24.0) - size.x * 0.5, maxf(_word_at.y - 92.0 * _by_screen, 60.0)).round()
+	_aim.draw_string_outline(FONT, p, _word, HORIZONTAL_ALIGNMENT_CENTER, size.x, big, 8, Color(INK, a * 0.9))
+	_aim.draw_string(FONT, p, _word, HORIZONTAL_ALIGNMENT_CENTER, size.x, big, Color(CHALK, a * 0.9))
+	if _more:
+		_aim.draw_string_outline(FONT, p + Vector2(0, 28), _more, HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, 7, Color(INK, a * 0.8))
+		_aim.draw_string(FONT, p + Vector2(0, 28), _more, HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color(CHALK, a * 0.72))
+
+
+# ------------------------------------------------------------ where the finger is
+
+var _rest_at := Vector2.INF
+var _rest := 0.0
+var _taps := []                  # [place, seconds]
+
+
+## a finger rests here: a thin ring round it, and it fills up (`part`) before something as big as a station comes up. INF: none does
+func filling(at: Vector2, part: float) -> void:
+	if at != _rest_at or part != _rest:
+		_rest_at = at
+		_rest = part
+		_aim.queue_redraw()
+
+
+## a tap was understood. INF: the big button
+func tapped(at: Vector2) -> void:
+	if at != Vector2.INF:
+		_taps.append([at, 0.0])
+		_aim.queue_redraw()
+
+
+func _draw_finger() -> void:
+	for t: Array in _taps:
+		var u: float = t[1] / 0.28
+		_aim.draw_arc(t[0], lerpf(20.0, 54.0, sqrt(u)), 0, TAU, 40, Color(INK, 0.5 * (1.0 - u)), 7.0)
+		_aim.draw_arc(t[0], lerpf(20.0, 54.0, sqrt(u)), 0, TAU, 40, Color(CHALK, 0.9 * (1.0 - u)), 3.0)
+	if _rest_at == Vector2.INF or _aim_what in ["", "throw"]:
+		return
+	var wide := 62.0 * _by_screen
+	_aim.draw_arc(_rest_at, wide, 0, TAU, 48, Color(INK, 0.45), 8.0)
+	_aim.draw_arc(_rest_at, wide, 0, TAU, 48, Color(CHALK, 0.70), 3.0)
+	if _rest > 0.0:
+		_aim.draw_arc(_rest_at, wide, -PI * 0.5, -PI * 0.5 + TAU * _rest, 48, CARROT, 8.0)
+
+
+# ------------------------------------------------------------ the first time on glass: a finger shows what fingers do. See input/lessons.gd
+
+var _lesson := ""
+var _lesson_at := Vector2.INF
+var _lesson_t := 0.0
+
+
+## "look", "tap" or "walk", or "": none. `at`: what it taps on
+func lesson(what: String, at := Vector2.INF) -> void:
+	if what != _lesson:
+		_lesson = what
+		_lesson_t = 0.0
+		_aim.queue_redraw()
+	_lesson_at = at
+
+
+func _draw_lesson() -> void:
+	if _lesson == "":
+		return
+	var t := fmod(_lesson_t, 2.2) / 2.2
+	var a := smoothstep(0.0, 0.10, t) * (1.0 - smoothstep(0.86, 0.98, t))
+	var k := 7.0 * _by_screen
+	var tip := Vector2(-0.5, -3.6) * k                       # of the finger in the picture
+	match _lesson:
+		"look":                                              # it wipes to the side and back
+			var mid := size * Vector2(0.56, 0.40)
+			var u := smoothstep(0.16, 0.46, t) - smoothstep(0.50, 0.80, t)
+			var far := 150.0 * _by_screen
+			for i in 9:
+				var x := lerpf(-far, far, i / 8.0)
+				if x <= lerpf(-far, far, u) + 4.0:
+					_dot(mid + Vector2(x, 0), a * 0.85)
+			_lesson_finger(mid + Vector2(lerpf(-far, far, u), 0) - tip, k, a)
+		"tap":                                               # down, a ring, up
+			var down := smoothstep(0.24, 0.34, t) * (1.0 - smoothstep(0.50, 0.62, t))
+			var u := clampf((t - 0.34) / 0.36, 0.0, 1.0)
+			if t > 0.34 and u < 1.0:
+				_aim.draw_arc(_lesson_at, lerpf(14.0, 62.0, sqrt(u)) * _by_screen, 0, TAU, 40, Color(INK, 0.5 * (1.0 - u)), 8.0)
+				_aim.draw_arc(_lesson_at, lerpf(14.0, 62.0, sqrt(u)) * _by_screen, 0, TAU, 40, Color(CARROT, 1.0 - u), 4.0)
+			_lesson_finger(_lesson_at + Vector2(14, 34) * _by_screen * (1.0 - down) - tip, k, a)
+		"walk":                                              # the thumb pushes the stick forwards
+			var u := smoothstep(0.20, 0.42, t) * (1.0 - smoothstep(0.74, 0.86, t))
+			var c := stick_at()
+			for i in 4:
+				if u * 4.0 > i:
+					_dot(c + Vector2(0, -stick_wide() * (0.25 + 0.27 * i)), a * 0.85)
+			_lesson_finger(c + Vector2(0, -stick_wide() * 0.85 * u) - tip, k, a)
+
+
+func _dot(at: Vector2, a: float) -> void:
+	var q := at.round()
+	_aim.draw_rect(Rect2(q - Vector2(6, 6), Vector2(12, 12)), Color(INK, 0.8 * a))
+	_aim.draw_rect(Rect2(q - Vector2(4, 4), Vector2(8, 8)), Color(CARROT, a))
+
+
+func _lesson_finger(at: Vector2, k: float, a: float) -> void:
+	for o: Vector2 in [Vector2(-4, 0), Vector2(4, 0), Vector2(0, -4), Vector2(0, 4)]:
+		Marks.draw(_aim, "finger", at + o, k, Color(INK, a))
+	Marks.draw(_aim, "finger", at, k, Color(CHALK, a))
 
 
 const RESTS := 0.35              # seconds
@@ -635,13 +911,16 @@ func _draw_burns() -> void:
 func _draw_aim() -> void:
 	_draw_tell()
 	_draw_word()
+	_draw_backs()
 	_draw_ring()
-	if not touch and (not _aim_busy or _ring_now and not _ring_now.busy):
+	_draw_finger()
+	_draw_lesson()
+	if (not touch or _word_at == Vector2.INF and _rest_at == Vector2.INF) and (not _aim_busy or _ring_now and not _ring_now.busy):
 		var c := (size * 0.5).round()
 		var r := 4.0 if _aim_what in ["", "offer", "put", "throw"] else 6.0
 		_aim.draw_rect(Rect2(c - Vector2(r + 2, r + 2), Vector2(r + 2, r + 2) * 2.0), Color(INK, 0.85))
 		_aim.draw_rect(Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), CHALK)
-	if not _aim_new:
+	if not _aim_new or _lesson != "":                          # one thing after the other
 		return
 	# a mouse with its left button down, or a finger, that moves the way you should
 	var t := fmod(Time.get_ticks_msec() / 1000.0, 1.6) / 1.6
@@ -651,6 +930,7 @@ func _draw_aim() -> void:
 		return
 	var way := Vector2.ZERO
 	var dots := []
+	var pressed := true
 	var tips := []               # broad arrow heads, in steps. Never dots to the left and right of a line: that would be a cross
 	match _way:
 		"down":
@@ -679,11 +959,18 @@ func _draw_aim() -> void:
 				for i in 2:
 					dots.append(Vector2(s * (74 + i * 13), 0))
 				tips.append([Vector2(s * 124, 0), Vector2(s, 0)])
+		"click":                                            # down and up again, and it was heard
+			pressed = t > 0.30 and t < 0.48
+			way = Vector2(0, 6.0 if pressed else 0.0)
+			var open := smoothstep(0.30, 0.55, t)
+			if open > 0.0 and t < 0.75:
+				for i in 7:
+					dots.append(Vector2.from_angle(PI + PI * (i + 0.5) / 7.0) * lerpf(44.0, 66.0, open))
 		"hold":                                             # stay on it: dots go round until it comes up
 			for i in 14:
 				if t * 1.35 > i / 14.0:
 					dots.append(Vector2.from_angle(TAU * i / 14.0 - PI / 2) * 62.0)
-		"wheel":
+		"wheel" when not PadInput.on:
 			tips.append([Vector2(0, -78), Vector2.UP])
 			tips.append([Vector2(0, 78), Vector2.DOWN])
 			dots.append(Vector2(0, -20.0 + 14.0 * sin(t * TAU)))
@@ -704,14 +991,32 @@ func _draw_aim() -> void:
 				var q: Vector2 = at + n[0] - along * (4.0 + i * 6.0)
 				var half := along.abs() * 3.0 + along.orthogonal().abs() * (3.0 + i * 5.0) + Vector2(ink, ink)
 				_aim.draw_rect(Rect2((q - half).round(), half * 2.0), INK if ink else CARROT)
-	_inked_on(_aim, "finger" if touch else "mouse", at + way, 4.0)
+	if PadInput.on:
+		_draw_thumb(at, way, t)
+		return
+	_inked_on(_aim, "finger" if touch else "mouse" if pressed else "bare", at + way, 4.0)
 	if _way == "wheel" and not touch:
 		_aim.draw_rect(Rect2((at + dots[0]).round() - Vector2(4, 7), Vector2(8, 14)), CARROT)
+
+
+## The right trigger held, and the stick beside it that moves the way you should
+func _draw_thumb(at: Vector2, way: Vector2, t: float) -> void:
+	if _way == "wheel":                                      # the left and the right arrow
+		PadMarks.arrows(_aim, at, Vector2.LEFT if t < 0.5 else Vector2.RIGHT)
+	elif _way in ["hold", "click"]:
+		PadMarks.draw(_aim, "right", at + (Vector2.ZERO if _way == "hold" else way), _way == "hold" or t > 0.30 and t < 0.48)
+		return
+	else:
+		PadMarks.stick(_aim, at, 0, way / 38.0, true)
+	PadMarks.draw(_aim, "right", at + Vector2(-150.0, 0.0), true)
 
 
 ## The keys that drive the horses: W goes down again and again, and Shift beside them for a gallop. On glass the stick, pushed forwards
 func _draw_drive(at: Vector2, t: float, key: String) -> void:
 	var down := smoothstep(0.12, 0.22, t) * (1.0 - smoothstep(0.70, 0.82, t))
+	if PadInput.on:
+		PadMarks.stick(_aim, at, 1, Vector2(0, (-1.0 if key == "W" else 1.0) * down), true)
+		return
 	if touch:
 		_ring(at, 44.0, 0.9)
 		var k := at + Vector2(0, (-26.0 if key == "W" else 26.0) * down)
@@ -812,7 +1117,10 @@ func _draw_ring() -> void:
 	var y := c.y + wide + 46.0 if not touch else c.y - wide - 40.0
 	var x := c.x - w * 0.5
 	if _ring_done < TAUGHT and not r.grey and not touch:
-		_inked_on(_aim, "mouse", Vector2(x - 6.0, y - 9.0), 3.0)
+		if PadInput.on:
+			PadMarks.draw(_aim, "right", Vector2(x - 16.0, y - 9.0))
+		else:
+			_inked_on(_aim, "mouse", Vector2(x - 6.0, y - 9.0), 3.0)
 		x += 20.0
 	_aim.draw_string_outline(FONT, Vector2(x, y), r.word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 10, INK)
 	_aim.draw_string(FONT, Vector2(x, y), r.word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, CHALK if not r.grey else Color(0.72, 0.69, 0.63))
@@ -940,6 +1248,14 @@ func _process(dt: float) -> void:
 		_order_t -= dt
 		_glass.queue_redraw()
 	_ring_time(dt)
+	if _taps:
+		for t: Array in _taps:
+			t[1] += dt
+		_taps = _taps.filter(func(t: Array) -> bool: return t[1] < 0.28)
+		_aim.queue_redraw()
+	if _lesson:
+		_lesson_t += dt
+		_aim.queue_redraw()
 	if _word and _word_t < RESTS + 0.2:
 		_word_t += dt
 		_aim.queue_redraw()
@@ -947,8 +1263,12 @@ func _process(dt: float) -> void:
 		_burnt = not smell.found.is_empty()
 		_burns.queue_redraw()
 	if _aim.visible:
-		for w: Array in _tell:
+		for w: Array in _tell if not touch else [_thumb_word()] if _thumb_word() else []:
 			_told[w[0]] = float(_told.get(w[0], 0.0)) + dt
+			if touch:
+				_glass.queue_redraw()                        # it glows
+				if not _thumb_word().has(w[0]):              # and now the next one
+					_aim.queue_redraw()
 	if _jump_t > 0.0 or _menu_t > 0.0 or (_stick_t > 0.0 and _stick_to == Vector2.ZERO):
 		_jump_t -= dt
 		_menu_t -= dt

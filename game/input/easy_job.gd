@@ -89,6 +89,16 @@ func there() -> bool:
 	return s == null or f.cook.place.distance_to(s) < (0.45 if at_it else 0.22)
 
 
+## May it be done at all now? Is asked before it shows, and all the time while it goes on: as soon as it may not, it stops
+func allowed() -> bool:
+	return true
+
+
+## This loose thing belongs to the job itself. Everything else that you point at you mean, even if it lies inside an outline, or before a line that means() looks for
+func its_own(it: Item) -> bool:
+	return it is RoofPart
+
+
 ## you are taken there from so far away, metres
 func far() -> float:
 	return 4.5
@@ -183,11 +193,18 @@ func walks() -> bool:
 
 
 func fits_place(held: Item, hit: Dictionary) -> bool:
-	if not Journey.on or f.cook.sits.is_valid():
+	if not Journey.on or f.cook.sits.is_valid() or not allowed():
 		return false
 	if held:
 		return f.other().held == (null if one() else held) and laden(held, hit) and part() < 1.0 and _near_enough()
-	return f.other().held == null and means(hit) and part() < 1.0 and _near_enough()
+	return f.other().held == null and not _a_thing(hit) and means(hit) and part() < 1.0 and _near_enough()
+
+
+## With empty hands you point at something one can take: then that is what you want. A cutting board that lies over the hook for the cauldron was taken for the hook
+## (Hassan, 2027-01-01: "I need to exactly aim at the cutting board so I don't unpack")
+func _a_thing(hit: Dictionary) -> bool:
+	var it: Variant = hit.get("collider")
+	return it is Pantry.Crate or it is Item and not its_own(it)
 
 
 func _near_enough() -> bool:
@@ -226,7 +243,7 @@ func lost() -> bool:
 
 func frame(dt: float, _drag: Vector2) -> Transform3D:
 	t += dt
-	if on and (part() >= 1.0 or why_not() != "" or part() >= _to - 0.0001 or _to < INF and t > 6.0):
+	if on and (part() >= 1.0 or not allowed() or why_not() != "" or part() >= _to - 0.0001 or _to < INF and t > 6.0):
 		_stop()
 	if not on:
 		over += dt

@@ -25,7 +25,7 @@ const SHAPES := {
 	carp = Vector4(0.0078, 0.0018, 0.0052, 0.8),
 	tomato = Vector4(0.0070, 0.0010, 0.0050, 1.0),
 	onion = Vector4(0.0090, 0.0010, 0.0026, 0.8),
-	potato = Vector4(0.0058, 0.0044, 0.0050, 1.0),
+	potato = Vector4(0.0046, 0.0032, 0.0040, 1.0),
 	pumpkin = Vector4(0.0056, 0.0040, 0.0048, 1.0),
 }
 ## what they look like in there, where that is not the colour of a dry heap: [raw, done]
@@ -39,7 +39,7 @@ const COLOURS := {
 	lentils = [Color(0.88, 0.60, 0.30), Color(0.92, 0.76, 0.42)],
 	lump = [Color(0.95, 0.92, 0.82), Color(0.95, 0.89, 0.72)],
 	chickpeas = [Color(0.85, 0.80, 0.69), Color(0.99, 0.885, 0.74)],
-	peas = [Color(0.42, 0.62, 0.20), Color(0.52, 0.68, 0.24)],
+	peas = [Color(0.60, 0.72, 0.36), Color(0.66, 0.75, 0.38)],
 	rice = [Color(0.90, 0.86, 0.74), Color(0.97, 0.94, 0.86)],
 	parsley = [Color(0.36, 0.64, 0.16), Color(0.36, 0.44, 0.12)],
 	dill = [Color(0.40, 0.66, 0.20), Color(0.38, 0.45, 0.13)],
@@ -53,13 +53,15 @@ const HERB := Vector4(0.0040, 0.0007, 0.0024, 0.8)
 const CRUMB := Vector4(0.0040, 0.0030, 0.0034, 0.8)
 const SWELLS := 0.22             # so much longer, wider and higher it is when it is done
 const MORE := {chickpeas = 0.34}                             # and these more than that
-const BEAKS := ["chickpeas"]                                 # round all over, with a small beak and a furrow
+const BEAKS := ["chickpeas"]                                 # with a small beak and a furrow
+const BALLS := ["chickpeas", "peas"]                         # round all over
 
 static var _bean: ArrayMesh
 static var _string: ArrayMesh    # with more joints
 static var _ball: ArrayMesh      # rounder than a bean
 
 var mat := ShaderMaterial.new()
+var slowly := false              # they have just fallen in, and come up one by one
 var apart := 0.0                 # big ones don't lie in each other, see dye.gdshader. 1 is the vessel's wall
 var _roll := 0.0
 var _up := 1.0
@@ -97,6 +99,7 @@ func _init(side: int, dots: int) -> void:
 	mat.set_shader_parameter("grains", float(_room))
 	material_override = mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	layers = Item.IN_A_POT | 4                                # the coals are under the pot, not in it
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	custom_aabb = AABB(Vector3(-1.1, -0.3, -1.1), Vector3(2.2, 0.8, 2.2))
 
@@ -177,6 +180,8 @@ func show_brew(b: Brew, wide: float, f: Flow, boil: float, dt: float) -> void:
 	var shapes := PackedVector4Array()
 	var bends := Vector4.ZERO
 	var beaks := Vector4.ZERO
+	var soaked := Vector4.ZERO
+	var balls := false
 	var n := 0.0
 	var room := PI * wide * wide
 	var foods := b.swimmers()
@@ -185,30 +190,35 @@ func show_brew(b: Brew, wide: float, f: Flow, boil: float, dt: float) -> void:
 		var ml := Brew.room_of("%" + food, b.grams_of(food)) + b.water_in(food)
 		var s := shape_of(food, b.done_of(food))
 		var one := 4.2 * s.x * s.y * s.z * 1e6
-		var covers := minf((4.5 if food in LIGHT else 2.4 if food in BEAKS else 1.7) * pow(ml / all, 0.75), 0.9) * room / (PI * s.x * s.z)
+		var covers := minf((4.5 if food in LIGHT else 2.4 if food in BALLS else 1.7) * pow(ml / all, 0.75), 0.9) * room / (PI * s.x * s.z)
 		n += minf(covers, ml / one)                          # no more of them than there are
 		var c := colour_of(food, b.done_of(food))
 		kinds.append(Vector4(c.r, c.g, c.b, n))
 		bends[shapes.size()] = BENDS.get(food, 0.0)
 		beaks[shapes.size()] = float(food in BEAKS)
+		soaked[shapes.size()] = clampf(b.done_of(food), 0.0, 1.0) if Grain.line(food).what == 3 else 0.0
+		balls = balls or food in BALLS
 		shapes.append(s)
-	multimesh.mesh = _ball if beaks != Vector4.ZERO else _string if bends != Vector4.ZERO else _bean
+	multimesh.mesh = _ball if balls else _string if bends != Vector4.ZERO else _bean
 	for i in kinds.size():
 		kinds[i].w /= maxf(n, 0.001)
 	while kinds.size() < PER:
 		kinds.append(kinds[-1])
 		shapes.append(shapes[-1])
 	kinds[PER - 1].w = 2.0
-	_shown = n if _shown == 0.0 else lerpf(_shown, n, 1.0 - exp(-dt * 3.0))
+	if _shown == 0.0:
+		_shown = 1.0 if slowly else n
+	_shown = lerpf(_shown, n, 1.0 - exp(-dt * 3.0))
 	multimesh.visible_instance_count = clampi(roundi(_shown), 1 if n > 0.5 else 0, _room)
 	apart = 0.0
-	if beaks != Vector4.ZERO:
+	if balls:
 		apart = minf(shapes[0].x * 1.95 / wide, 1.6 / sqrt(maxf(multimesh.visible_instance_count, 1.0)))
 	mat.set_shader_parameter("even", float(multimesh.visible_instance_count) if apart > 0.0 else 0.0)
 	mat.set_shader_parameter("kinds", kinds)
 	mat.set_shader_parameter("shapes", shapes)
 	mat.set_shader_parameter("bends", bends)
 	mat.set_shader_parameter("beaks", beaks)
+	mat.set_shader_parameter("soaked", soaked)
 	mat.set_shader_parameter("up", _up)
 	mat.set_shader_parameter("roll", _roll)
 

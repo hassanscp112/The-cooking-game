@@ -1,10 +1,22 @@
 extends HandJob
-## Pouring something liquid, out of a ladle, a jug, a bowl or a whole pot. Pull down and it tips, push up and it comes back.
-## A whole bucket, or a bowl that goes back into the big pot, tips over by itself as long as you press: there nobody measures.
+## Pouring something liquid, out of a ladle, a jug, a bowl or a whole pot. Keep pressing and it runs in a calm stream until you let go; it tips
+## further by itself as it gets empty. Pull down and it runs faster, push up and it runs thinner, or stops. A click is one splash.
+## A whole bucket, or a bowl that goes back into the big pot, tips right over as long as you press: there nobody measures.
 ## It is held to the right of what you fill, so that nothing hides the stream, and it rises while it runs: the longer the fall, the better.
+
+const CALM := 0.42               # of what can run out of it at most: so much runs while you only hold
+const SPLASH := 0.80             # seconds a click lasts
+const ALL_OUT := 1.70            # and when it is food that slides out: then it is all of it. Out of something deep it takes a little longer
+const LEANS := Vector2(3.4, 0.9)  # radians a second it goes over by itself: with a liquid in it, and with food that has to slide out
+
+const SOME := 40.0                # millilitres: with less than that it is the food in it that has to come out, a fried egg in its butter
 
 var _on: Item
 var _tip := 0.0
+var _asked := 0.0                 # radians you want it tipped further than that, or less
+var _leaned := 0.0                   # radians it is tipped by itself
+var _click := -1.0               # seconds since a click, and how long it goes on
+var _lasts := SPLASH
 var _shown := Vector2.ZERO        # the tip as you see it, and how fast it changes
 var _t := 0.0
 var _stop := -1.0                 # seconds since you let go: it comes upright over the pot before it goes away
@@ -46,6 +58,9 @@ func help() -> Item:
 
 func begin(on: Item, at: Vector3) -> void:
 	_on = on
+	_asked = 0.0
+	_leaned = 0.0
+	_click = -1.0
 	_aim = Vector3.INF
 	if on.card.has("aims"):
 		var off := at - on.global_position
@@ -66,11 +81,49 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		_stop += dt
 		_tip = 0.0
 		drag = Vector2.ZERO
-	if _by_itself() and _stop < 0.0 and _t > 0.35:
-		_tip += dt * 0.9
-	_tip = clampf(_tip + drag.y * (4.4 if f.hand().held.kind == "jug" else 2.9), 0.0, 1.5 if f.hand().held.kind == "ladle" else 1.95)
+	var it := f.hand().held
+	_asked = clampf(_asked + drag.y * (4.4 if it.kind == "jug" else 2.9), -1.0, 1.95)
+	if _by_itself() and _stop < 0.0 and _click < 0.0 and _t > 0.35:
+		_asked += dt * 0.9
+	if _click >= 0.0:
+		_click += dt
+		_stop = -1.0 if _click < _lasts else maxf(_stop, 0.0)
+	if _stop < 0.0:
+		var ml := _runny(it)
+		if _t > 0.16 and (helped() or _click >= 0.0):
+			_leaned = move_toward(_leaned, _steady(it, ml), dt * (LEANS.x if ml > SOME else LEANS.y if _click < 0.0 else FOOD_SLIDES))
+		var most := 1.5 if it.kind == "ladle" else 1.95
+		var tip := clampf(_leaned + _asked, 0.0, most) if ml > SOME else tipped(_leaned, _asked, most)
+		_tip = tip if ml > SOME else move_toward(_tip, tip, dt * FOOD_SLIDES)      # however fast you pull, it slides out and doesn't fly past
+		_asked = clampf(_asked, -_leaned, 1.95 - _leaned)            # what was pulled too far doesn't have to be pushed back first
 	_shown = Glide.ease_to(_shown.x, _shown.y, maxf(_tip, 0.14 * smoothstep(0.1, 0.4, _t) * float(_stop < 0.0)), 0.16, dt)
 	return _over(_shown.x)
+
+
+## millilitres in it that run
+func _runny(it: Item) -> float:
+	var l := f.cook.kitchen.get_node_or_null("Liquids") as Liquids
+	return l.brews[it.id].amount() if l and l.brews.has(it.id) else 0.0
+
+
+## so far it has to be tipped now that it runs in a calm stream. With nothing in it that runs: right over
+func _steady(it: Item, ml: float) -> float:
+	var l := f.cook.kitchen.get_node_or_null("Liquids") as Liquids
+	var h := Hollow.of(it)
+	if l == null or h == null:
+		return 0.0
+	if ml <= SOME:
+		return empties(it)
+	var stays := ml + l._taken(it, h, ml) - float(Liquids.MOST.get(it.kind, it.card.get("most", 300.0))) * CALM / 4.2
+	var a := 0.0
+	var b := 1.95
+	for i in 9:
+		var m := (a + b) * 0.5
+		if h.keeps(m, h.way(it)) > stays:
+			a = m
+		else:
+			b = m
+	return b
 
 
 func _by_itself() -> bool:
@@ -82,12 +135,19 @@ func lost() -> bool:
 	return typeof(_on) == TYPE_OBJECT and not is_instance_valid(_on)
 
 
-func end(_moved: float, _seconds: float) -> void:
+func end(moved: float, seconds: float) -> void:
 	_stop = 0.0
+	if moved < 0.03 and seconds < 0.22:
+		_click = 0.0
+		_lasts = SPLASH if _runny(f.hand().held) > SOME else ALL_OUT * _steady(f.hand().held, 0.0) / 1.5
 
 
 func busy() -> bool:
-	return _stop >= 0.0 and _stop < 0.30 and _shown.x > 0.25 and is_instance_valid(_on)
+	return is_instance_valid(_on) and f.hand().held != null and (_click >= 0.0 and _click < _lasts or _stop >= 0.0 and _stop < 0.30 and _shown.x > 0.25)
+
+
+func forget() -> void:
+	_click = -1.0
 
 
 func work_at() -> Vector3:

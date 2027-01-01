@@ -24,7 +24,7 @@ func _ready() -> void:
 	b = k.get_node("Burger")
 	await wait(0.8)
 	var only := OS.get_cmdline_user_args()
-	for c: Callable in [_ball, _smash, _smash_late, _old_news, _smash_finger, _fries, _cheese, _piles, _any_order, _shaken, _toppled, _carried, _apart, _baked, _bun, _bun_back, _late, _wished, _moved, _new_cart, _costs]:
+	for c: Callable in [_ball, _smash, _smash_late, _old_news, _smash_finger, _stays, _stays_finger, _stays_too, _fries, _cheese, _piles, _any_order, _shaken, _toppled, _carried, _apart, _baked, _bun, _bun_back, _late, _wished, _ordered, _moved, _new_cart, _costs]:
 		if only and String(c.get_method()) not in only:
 			continue
 		await _fresh()
@@ -334,6 +334,21 @@ func _finger(p: Vector2, down: bool) -> void:
 	main.touch._unhandled_input(e)
 
 
+## a finger that stays down and moves, `far` in heights of the picture
+func _finger_goes(at: Vector2, far: Vector2, secs: float) -> Vector2:
+	var s := 0.0
+	while s < secs:
+		var dt := minf(get_process_delta_time(), secs - s)
+		var e := InputEventScreenDrag.new()
+		e.relative = far * main.view.size.y * dt / secs
+		at += e.relative
+		e.position = at
+		main.touch._unhandled_input(e)
+		s += dt
+		await get_tree().process_frame
+	return at
+
+
 func _smash_finger() -> void:
 	hot()
 	var p := await on_plate()
@@ -344,16 +359,7 @@ func _smash_finger() -> void:
 	var at := k.my_cook().camera.unproject_position(p.global_position) / Vector2(main.view.view.size) * main.view.size
 	_finger(at, true)
 	await wait(0.3)
-	var s := 0.0
-	while s < 0.25:
-		var dt := minf(get_process_delta_time(), 0.25 - s)
-		var e := InputEventScreenDrag.new()
-		e.relative = Vector2(0, 0.40 * main.view.size.y * dt / 0.25)
-		at += e.relative
-		e.position = at
-		main.touch._unhandled_input(e)
-		s += dt
-		await get_tree().process_frame
+	at = await _finger_goes(at, Vector2(0, 0.40), 0.25)
 	await wait(0.5)
 	_finger(at, false)
 	await wait(0.6)
@@ -361,6 +367,156 @@ func _smash_finger() -> void:
 	main.touch.used = false
 	main.hud.touch = false
 	f.by_finger = false
+
+
+# ---------------------------------------------------------------- it stays on the iron
+
+## how far its edge hangs over the rim, metres; 1 when it isn't on the plate any more
+func _hangs(p: Patty) -> float:
+	var at := b.lies(p)
+	if at.is_empty() or at[0] != b.plate:
+		return 1.0
+	var t: Tumble = b.frying().pans[b.plate.id]
+	var l: Vector3 = t.now.affine_inverse() * at[1].at.origin
+	return Vector2(l.x, l.z).length() + p.broad - t.brim.x
+
+
+## the worst of what hangs(p) says, for so long
+func _watch(p: Patty, secs: float, way := Vector2.ZERO) -> float:
+	var far := -1.0
+	var s := 0.0
+	while s < secs:
+		var dt := get_process_delta_time()
+		f.drag += way * dt / secs
+		s += dt
+		await get_tree().process_frame
+		far = maxf(far, _hangs(p))
+	return far
+
+
+## The turner on a patty, button down, and the mouse goes off with it
+func _stays() -> void:
+	hot(0.3)
+	await stand(1.0, -1.15)
+	var tool := kind_of("pan_turner")
+	var far := {}
+	for i in 8:
+		for quick in [0.12, 0.5]:
+			var p := await on_plate(110.0, 0.0095, 0.7)
+			if hold() != tool:
+				await take(tool)
+			await look(func() -> Vector3: return p.global_position)
+			f.grip = true
+			await wait(0.05)
+			var a := await _watch(p, quick, Vector2.from_angle(TAU * i / 8.0) * 0.5)
+			a = maxf(a, await _watch(p, 0.3))
+			f.grip = false
+			far["%d in %.2f s" % [i * 45, quick]] = maxf(a, await _watch(p, 0.5))
+			k.vanish(p)
+	check("pushed about with the turner, it stops at the plate's rim", far.values().all(func(a: float) -> bool: return a < 0.002), far)
+	# three side by side, and the turner goes through them
+	var some: Array[Patty] = []
+	for i in 3:
+		some.append(patty(b.plate.global_position + Vector3(-0.10 + i * 0.10, 0.03, 0.03 - 0.03 * i), 100.0, 0.0095, 0.7))
+	await wait(0.6)
+	for way: Vector2 in [Vector2(0.5, 0), Vector2(-1.0, 0), Vector2(0.5, 0.5), Vector2(0, -1.0), Vector2(1.0, 0.3)]:
+		await look(func() -> Vector3: return b.plate.global_position)
+		f.grip = true
+		await wait(0.05)
+		await _watch(some[0], 0.4, way)
+		f.grip = false
+		await wait(0.3)
+	check("three of them too, though they push each other", some.all(func(p: Patty) -> bool: return _hangs(p) < 0.002), some.map(_hangs))
+	for p in some:
+		k.vanish(p)
+
+
+## the same with a finger on the glass: a tap turns it over, a swipe stops at the rim
+func _stays_finger() -> void:
+	hot(0.3)
+	await stand(1.0, -1.15)
+	var p := await on_plate(110.0, 0.0095, 0.7)
+	await take(kind_of("pan_turner"))
+	main.hud.touch = true
+	main.hud.cooking(true)
+	var far := []
+	for i in 5:
+		await look(func() -> Vector3: return p.global_position)
+		var at := k.my_cook().camera.unproject_position(p.global_position) / Vector2(main.view.view.size) * main.view.size
+		var up := p.global_basis.y.y > 0.0
+		_finger(at, true)
+		if i == 0:
+			await wait(0.08)
+			_finger(at, false)
+			await wait(1.5)
+			check("a tap turns it over", up != (p.global_basis.y.y > 0.0))
+			continue
+		await wait(0.05)
+		at = await _finger_goes(at, Vector2.from_angle(TAU * i / 4.0 + 0.3) * 0.5, 0.2)
+		await wait(0.2)
+		_finger(at, false)
+		await wait(0.5)
+		far.append(snappedf(_hangs(p), 0.001))
+	check("a finger pushes it to the rim and no further", far.all(func(a: float) -> bool: return a < 0.002), far)
+	main.touch.used = false
+	main.hud.touch = false
+	f.by_finger = false
+
+
+## A click at the very edge, one laid down half beside the plate, and a ball out of the hand that lands on the rim
+func _stays_too() -> void:
+	hot(0.3)
+	await stand(1.0, -1.15)
+	var tool := kind_of("pan_turner")
+	var mid := b.plate.global_position
+	var over := []
+	var far := []
+	for i in 8:
+		var p := patty(mid + Vector3.UP * 0.03 + Vector3(0.115, 0, 0).rotated(Vector3.UP, TAU * i / 8.0), 110.0, 0.0095, 0.7)
+		await wait(0.6)
+		if hold() != tool:
+			await take(tool)
+		await look(func() -> Vector3: return p.global_position)
+		var up := p.global_basis.y.y > 0.0
+		if i == 0:
+			check("the small picture says click", f.job == "flip once" and f._job.motion() == "click", [f.job, f._job.motion()])
+		f.grip = true                                        # every second time the mouse slips a little
+		await _watch(p, 0.10, Vector2.from_angle(i * 1.3) * 0.07 * (i % 2))
+		f.grip = false
+		far.append(maxf(await _watch(p, 1.3), _hangs(p)))
+		over.append(up != (p.global_basis.y.y > 0.0))
+		k.vanish(p)
+	check("one click turns it over at the edge too", over.all(func(o: bool) -> bool: return o), over)
+	check("and it comes down on the plate", far.all(func(a: float) -> bool: return a < 0.012), far)
+	far.clear()
+	for i in 8:
+		var p := await on_plate(110.0, 0.0095, 0.7)
+		await look(func() -> Vector3: return p.global_position)
+		f.grip = true
+		await wait(0.9)
+		f.grip = false
+		await wait(0.4)
+		if p not in tool.cargo:
+			far.append("not lifted")
+			continue
+		await look(func() -> Vector3: return mid + Vector3(0.17, 0, 0).rotated(Vector3.UP, TAU * i / 8.0))
+		await click()
+		await wait(1.0)
+		far.append(snappedf(_hangs(p), 0.001))
+		k.vanish(p)
+	check("lifted and laid down near the rim, it lies on the plate", far.all(func(a: Variant) -> bool: return a is float and a < 0.002), far)
+	far.clear()
+	k.release(f.hand())
+	await wait(0.3)
+	for i in 8:
+		var p := patty(Vector3(0.6, 1.3, -0.6))
+		await take(p)
+		await look(func() -> Vector3: return mid + Vector3(0.17, 0, 0).rotated(Vector3.UP, TAU * i / 8.0))
+		await click()
+		await wait(1.0)
+		far.append(snappedf(_hangs(p), 0.001))
+		k.vanish(p)
+	check("a ball put down near the rim lies on the plate", far.all(func(a: float) -> bool: return a < 0.002), far)
 
 
 # ---------------------------------------------------------------- frying and cheese
@@ -648,6 +804,28 @@ func _wished() -> void:
 	var h := Dish.of(k, k.thing(high.base))
 	check("cheese and more on it: that is what they meant", Judge.misses(h, w.drip.want) == "" and Judge.misses(h, w.high.want) == "", [h.grams, h.kinds])
 	check("and it pays", Judge.judge(h, w.high).coins >= 4, Judge.judge(h, w.high))
+
+
+## somebody has ordered one burger and no other: see evening/orders.gd
+func _ordered() -> void:
+	var off := func(d: Dictionary, id: String) -> int: return Orders.off(Orders.compare(d, Orders.order(id)))
+	var plain := Dish.of(k, k.thing((await pile([whole("bun_bottom"), patty(Vector3(-0.3, 1.3, -0.5), 110.0, 0.0095, 1.0), whole("bun_top", Vector3(-0.3, 1.4, -0.5))] as Array[Item])).base))
+	check("meat and bun and nothing else: exactly that", off.call(plain, "burger_plain") == 0, Orders.compare(plain, Orders.order("burger_plain")))
+	check("for a cheeseburger the cheese is missing", Orders.compare(plain, Orders.order("cheeseburger")).missing == ["melting_cheese"], plain.seen)
+	await _fresh()
+	var onion := Dish.of(k, k.thing((await pile(burger())).base))
+	check("cheese and onion on it: exactly that", off.call(onion, "burger_onion") == 0, [Orders.compare(onion, Orders.order("burger_onion")), onion.seen])
+	check("who wants no onion gets one thing more", Orders.compare(onion, Orders.order("cheeseburger")).extra == ["onion"] and off.call(onion, "cheeseburger") == 1, Orders.compare(onion, Orders.order("cheeseburger")))
+	check("and where is the second patty?", Orders.compare(onion, Orders.order("double")).right == [true, false, true], onion.patties)
+	await _fresh()
+	var two := burger()
+	two.remove_at(3)
+	two.insert(2, patty(Vector3(-0.3, 1.3, -0.5), 110.0, 0.0095, 1.0))
+	var double := Dish.of(k, k.thing((await pile(two)).base))
+	check("two patties and cheese: exactly that", off.call(double, "double") == 0 and double.patties == 2, [Orders.compare(double, Orders.order("double")), double.patties])
+	await _fresh()
+	var garden := Dish.of(k, k.thing((await pile([whole("bun_bottom"), patty(Vector3(-0.3, 1.3, -0.5), 110.0, 0.0095, 1.0), slice("tomato"), slice("cucumber"), slice("onion"), whole("bun_top", Vector3(-0.3, 1.4, -0.5))] as Array[Item])).base))
+	check("one thin slice of each is enough", off.call(garden, "burger_garden") == 0, [Orders.compare(garden, Orders.order("burger_garden")), garden.seen])
 
 
 func b_lines() -> Dictionary:

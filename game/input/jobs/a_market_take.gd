@@ -1,29 +1,35 @@
 extends HandJob
-## In a shop: press on a thing, on the heap it lies on, on its small slate or on the station on its ropes. The hand takes it and lays it into the basket on
-## your arm; without a basket it stays in the hand. Press on the same again, and it goes back where it was. You step to it by yourself.
+## In a shop: press on a heap, on its small slate or on the station on its ropes. The hand scoops a kilo of it into the basket on your arm; one flask, one bag
+## or one piece of meat it takes and lays in there. Press again and it is two; keep pressing and it goes on. You step to it by yourself.
+## Without a basket, what is a single thing stays in the hand. How something goes back: a_market_back.gd
 
-enum { REACH, IN, BACK, OUT, HAND, FULL, OVER }
+enum { REACH, IN, SCOOP, HAND, FULL, OVER }
 
 const FAR := 2.6                 # metres: from so far away you go there
 const CLOSE := 1.12              # and from here your arm is long enough
-const AGAIN := 0.9               # seconds: a second quick press on the same thing doesn't mean "put it back"
+const EVERY := 0.50              # seconds from one kilo to the next, as long as you press
+const DIPS := 0.16               # until the hand is in the heap
 
 var _m: Market
 var _s: Stall
 var _g: Gather
+var _shelf: Shelf
 var _id := ""                    # what it is
 var _at := ""                    # and at which of its places, see Stall.wares
-var _on: Item                    # on the shelf, or what goes back there
+var _on: Item                    # the one the hand has
 var _n := 0                      # the hand that does it
 var _what := OVER
 var _first := OVER
 var _t := 0.0
 var _p := 0.0                    # seconds in this part of it
 var _near_it := false
+var _taken := false              # this kilo is on its way
+var _let := false                # let go: no more after this one
+var _got := 0
 
 
 func title() -> String:
-	return "put" if _first in [BACK, OUT] else "take"
+	return "take"
 
 
 func either() -> bool:
@@ -42,6 +48,29 @@ func in_passing() -> bool:
 	return true
 
 
+func says() -> String:
+	return says_of(_id)
+
+
+static func says_of(id: String) -> String:
+	var w := Worth.ware(id)
+	return w.get("says", w.get("called", Names.said(id)))
+
+
+## so many the cart still has
+func more() -> String:
+	return left_at_home(_m, _id)
+
+
+static func left_at_home(m: Market, id: String) -> String:
+	if not Stock.counts or Worth.ware(id).has("gift") or Worth.ware(id).has("cut"):
+		return ""
+	var st := Stock.at(m.kitchen)
+	if not m.has(id) or st.has(id) < 1.0:
+		return "None at the cart"
+	return "%d at the cart" % int(st.has(id)) if st.place(id) is Pantry.Crate else "The cart's is full" if st.room(id) < st.most(id) * 0.12 else "The cart's is half full" if st.has(id) > st.most(id) * 0.35 else "The cart's is nearly empty"
+
+
 ## the hands are full, and so is the basket, or there is none
 func is_full(held: Item, hit: Dictionary) -> bool:
 	return not fits_place(held, hit) and _first == FULL
@@ -51,33 +80,33 @@ func has_basket() -> bool:
 	return _g != null and _g.trug_of(f.cook.peer) != null
 
 
-func fits_place(_held: Item, hit: Dictionary) -> bool:
+## the heap this look means, in the shop you are in. a_market_back.gd asks the same
+func finds(hit: Dictionary) -> bool:
 	var c := f.cook
-	_first = OVER
 	_m = c.kitchen.get_node_or_null("Market") as Market
 	_s = _m.shop_of(c) if _m and not c.sits.is_valid() else null
 	if _s == null:
 		return false
-	_id = ""
-	_at = ""
+	_g = _m.gather()
 	if hit and hit.collider is Trug and hit.collider.worn == c.peer:      # your own basket only hangs in front of it
 		hit = {}
 	if hit and hit.collider is Item:
-		if not hit.collider.shelved or hit.collider is Trug:
-			return false
-		_at = _s.place_of(hit.collider)
-	if _at == "":
-		var from := c.camera.project_ray_origin(f.at)
-		_at = _s.aimed(from, c.camera.project_ray_normal(f.at), from.distance_to(hit.position) if hit else 3.0)
+		return false
+	var from := c.camera.project_ray_origin(f.at)
+	_at = _s.aimed(from, c.camera.project_ray_normal(f.at), from.distance_to(hit.position) if hit else 3.0)
 	if _at == "" or c.place.distance_to(_there()) > FAR:
 		return false
-	_id = Stall.food(_at)
-	_g = _m.gather()
-	_first = _means()
-	if _first == FULL:                                       # a_market_take_full.gd says that
+	_shelf = _s.shelves[_at]
+	_id = _shelf.id
+	return true
+
+
+func fits_place(_held: Item, hit: Dictionary) -> bool:
+	_first = OVER
+	if not finds(hit):
 		return false
-	f.over = _on if _first in [REACH, HAND] else null
-	return _first != OVER
+	_first = _means()
+	return _first not in [OVER, FULL]                        # a_market_take_full.gd says that
 
 
 func _there() -> Vector2:
@@ -88,45 +117,45 @@ func _there() -> Vector2:
 ## what a press would do
 func _means() -> int:
 	var c := f.cook
-	var kind := Market.kind_of(_id)
+	if _shelf.left < 1:
+		return OVER
 	var free := -1
 	for n: int in [1 - f.lead, f.lead]:                      # the leading one first
 		if c.hands[n].held == null:
 			free = n
-	var t := _g.trug_of(c.peer) if _g else null
-	if not _m.has(_id) and _s.now() - _s.took.get(_id, -9.0) > AGAIN:
-		for h in c.hands:
-			if h.held and h.held.kind == kind:
-				_n = f.lead if h.held.card.has("two") else h.number
-				_on = h.held
-				return BACK
-		if t and free >= 0 and t.things.any(func(e: Dictionary) -> bool: return e.kind == kind):
-			_n = free
-			return OUT
-	_on = c.kitchen.thing(_s.stock.get(_at, -1))
-	if _on == null or not _on.shelved:
-		return OVER
 	if free < 0:
 		return FULL
 	_n = free
-	if t and Trug.likes(_on, c.kitchen) and (t.room(kind) or t.things.any(func(e: Dictionary) -> bool: return Worth.WARES.has(e.kind) and _m.has(e.kind))):
-		return REACH
-	return HAND if not _on.card.has("two") or c.hands[1 - free].held == null else FULL
+	var t := _g.trug_of(c.peer) if _g else null
+	var n := _lot()
+	if t and _m.could_have_room(t, _kind(), n):
+		return SCOOP if n > 1 else REACH
+	return HAND if t == null and _shelf.lot == 1 else FULL
 
 
-func begin(_o: Item, _at: Vector3) -> void:
+## a whole kilo, or what is left of it
+func _lot() -> int:
+	return mini(_shelf.lot, _shelf.left)
+
+
+func _kind() -> String:
+	return _shelf.kind
+
+
+func begin(_o: Item, _at_: Vector3) -> void:
 	_what = _first
 	_t = 0.0
 	_p = 0.0
 	_near_it = false
+	_taken = false
+	_let = false
+	_got = 0
+	_on = null
 	f._lead_with(_n)
 	f._bare = true
-	if _what == REACH:
-		f._spot = _on.global_position
-		_grip(f.hand(), _on)
 
 
-## one hand is enough for it, also for a small sack: it only goes from the shelf into the basket
+## one hand is enough for it, also for a bag: it only goes from the shelf into the basket
 func _grip(h: Hand, it: Item) -> void:
 	var g := f._comes_to(h, it)
 	h.grip = it.global_transform.affine_inverse() * g[0]
@@ -136,10 +165,11 @@ func _grip(h: Hand, it: Item) -> void:
 func _next(to: int) -> void:
 	_what = to
 	_p = 0.0
+	_taken = false
 
 
 func work_at() -> Vector3:
-	return _s.wares[_at].origin if is_instance_valid(_s) and _s.wares.has(_at) else f.cook.head + f.cook.gaze() * Vector3.FORWARD
+	return _shelf.top() if is_instance_valid(_shelf) else f.cook.head + f.cook.gaze() * Vector3.FORWARD
 
 
 func near() -> float:
@@ -147,7 +177,7 @@ func near() -> float:
 
 
 func stands() -> Variant:
-	if _near_it or _what == OVER or not is_instance_valid(_s):
+	if _near_it or _what == OVER or not is_instance_valid(_shelf):
 		return null
 	var to := _there()
 	var q := to + (f.cook.place - to).limit_length(CLOSE - 0.15)
@@ -158,16 +188,23 @@ func stands() -> Variant:
 func lost() -> bool:
 	if _what == OVER:
 		return _p > 0.06
-	if not is_instance_valid(_s) or not _s.wares.has(_at):
+	if not is_instance_valid(_shelf):
 		return true
 	_near_it = _near_it or f.cook.place.distance_to(_there()) < CLOSE or _t > 1.6
 	if _what == HAND and _near_it:
 		_what = OVER
-		if is_instance_valid(_on) and _on.shelved:
-			_took()
+		if _shelf.left > 0 and _makes():
 			f.grip = false                                   # and keeps it, however long the button is held
 			f._start_take(_on)
 	return false
+
+
+## the topmost one is a thing now
+func _makes() -> bool:
+	var id := f.cook.kitchen.new_id()
+	_m.act("hands", [_s.shop, _at, id])
+	_on = f.cook.kitchen.thing(id)
+	return _on != null
 
 
 func frame(dt: float, _drag: Vector2) -> Transform3D:
@@ -175,13 +212,20 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 	_p += dt
 	var h := f.hand()
 	var t := _g.trug_of(f.cook.peer) if _g else null
-	if t and _what in [REACH, IN, OUT]:
+	if t and _what in [REACH, IN, SCOOP]:
 		t.fill_t = 0.45                                      # the arm holds it out in front, where one sees it
 	if not _near_it:
 		_p = 0.0
 		return _rest(h) if h.held == null else f._in_hand(dt, h)
 	match _what:
+		SCOOP:
+			return _scoop(h, t)
 		REACH:
+			if _on == null:
+				if _shelf.left < 1 or not _makes():
+					_next(OVER)
+					return _rest(h)
+				_grip(h, _on)
 			if not is_instance_valid(_on) or not _on.shelved:
 				_next(OVER)
 				return _rest(h)
@@ -190,7 +234,6 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 			h.near = smoothstep(0.05, 0.20, _p)
 			var there := _on.global_transform * h.grip
 			if h.aim.origin.distance_to(there.origin) < 0.035 or _p > 0.32:
-				_took()
 				f.cook.kitchen.grab(h, _on, h.grip)
 				f.cook.kitchen.shift(h, h.use, 0.14, true)
 				_next(IN)
@@ -206,60 +249,48 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 				_drop(t, h.held)
 				return h.aim
 			return goal
-		OUT:
-			if t == null:
-				_next(OVER)
-				return _rest(h)
-			var top := t.global_position + t.global_basis.y * 0.16
-			var b := f.cook.facing() * Basis(Vector3.RIGHT, -0.9)
-			var there := Transform3D(b, top - b * Vector3(0, -0.035, -0.06))
-			h.mood = "steady"
-			if h.aim.origin.distance_to(there.origin) < 0.05 or _p > 0.40:
-				_out_of(t, h)
-			return there
-		BACK:
-			if h.held == null:
-				_next(OVER)
-				return _rest(h)
-			var to: Transform3D = _s.wares[_at]
-			if h.held.global_position.distance_to(to.origin) < 0.06 or _p > 0.6:
-				var it := h.held
-				f._let_go_left()
-				Sfx.play("soft", to.origin, 0.5)
-				f.cook.kitchen.vanish(it, true)
-				_next(OVER)
-				return h.aim
-			return to.translated(Vector3.UP * 0.10 * (1.0 - smoothstep(0.1, 0.35, _p)))
 	return f._in_hand(dt, h) if h.held else _rest(h)
-
-
-func _took() -> void:
-	_s.took[_id] = _s.now()
 
 
 func _drop(t: Trug, it: Item) -> void:
 	if _m.makes_room(t, it.kind):
 		_g.act("put_in", [t.id, it.id])
 		Sfx.buzz(12)
-	_next(OVER)
+		_got += 1
+	_on = null
+	_next(REACH if _goes_on(t) else OVER)
 
 
-## one of them out of the basket, into the hand
-func _out_of(t: Trug, h: Hand) -> void:
-	var kind := Market.kind_of(_id)
-	var k := f.cook.kitchen
-	for i in range(t.things.size() - 1, -1, -1):
-		var e := t.things[i]
-		if e.kind == kind:
-			var id := k.new_id()
-			_g.act("take_out", [t.id, kind, e.data, id, t.global_transform * t.place(e), Vector3.ZERO])
-			_on = k.thing(id)
-			if _on:
-				_grip(h, _on)
-				k.grab(h, _on, h.grip)
-				_next(BACK)
-				return
-	_next(OVER)
+## the button is still down, and there is more of it and room for it
+func _goes_on(t: Trug) -> bool:
+	return not _let and not Worth.ware(_id).has("gift") and _shelf.left > 0 and t != null and _m.could_have_room(t, _kind(), _lot())
+
+
+## with an open hand into the heap, and over to the basket with it: the pieces roll in before it, one after the other
+func _scoop(h: Hand, t: Trug) -> Transform3D:
+	if t == null:
+		_next(OVER)
+		return _rest(h)
+	var heap := _shelf.top()
+	var rim := t.global_position + t.global_basis.y * 0.24
+	if _p >= DIPS and not _taken:
+		_taken = true
+		var n := _lot()
+		if n < 1 or not _m.makes_room(t, _kind(), n):
+			_next(OVER)
+			return _rest(h)
+		_m.act("takes", [_s.shop, _at, t.id, n])
+		Sfx.play("grab", heap, 0.5, randf_range(0.9, 1.1))
+		Sfx.buzz(12)
+		_got += 1
+	if _p >= EVERY:
+		_next(SCOOP if _goes_on(t) else OVER)
+	h.reach_to = null
+	h.mood = "steady"
+	var s := smoothstep(DIPS, DIPS + 0.20, _p) * (1.0 - smoothstep(EVERY - 0.10, EVERY, _p) * 0.6)
+	var p := heap.lerp(rim, s * 0.72) + Vector3.UP * (0.030 + 0.10 * sin(s * PI) - 0.045 * sin(minf(_p / DIPS, 1.0) * PI))
+	var b := Basis(Vector3.UP, f.cook.yaw + 0.45 * h.side) * Basis(Vector3.RIGHT, -0.55) * Basis(Vector3.BACK, 0.9 * s * h.side)      # the palm turns towards the basket
+	return Transform3D(b, p - b * Vector3(0, -0.020, -0.085))
 
 
 func _rest(h: Hand) -> Transform3D:
@@ -269,12 +300,17 @@ func _rest(h: Hand) -> Transform3D:
 
 
 func pace() -> float:
-	return 0.16 if _what in [REACH, IN, OUT, BACK] and _near_it else 0.25
+	return 0.10 if _what == SCOOP and _near_it else 0.16 if _what in [REACH, IN] and _near_it else 0.25
+
+
+func end(_moved: float, _seconds: float) -> void:
+	_let = true
 
 
 func busy() -> bool:
-	return _what != OVER and _t < 3.0
+	return _what != OVER and _t < 20.0
 
 
 func forget() -> void:
 	_what = OVER
+	_let = true

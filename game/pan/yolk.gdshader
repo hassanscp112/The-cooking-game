@@ -7,7 +7,7 @@ uniform vec2 sway = vec2(0.0);           // how far its top leans, metres
 uniform float squash = 0.0;              // and how much flatter it is right now
 uniform float veil = 0.0;                // a skin of white over it, after a lid or a turn
 uniform float gone = 0.0;
-uniform vec3 warmth = vec3(0.42, 0.25, 0.09);
+uniform vec3 warmth = vec3(0.52, 0.35, 0.15);
 varying vec3 at;
 varying vec3 up;
 varying vec2 p;
@@ -48,7 +48,8 @@ void fragment() {
 		discard;
 	}
 	float firm = yolk.z;
-	vec3 raw = mix(vec3(0.84, 0.335, 0.012), vec3(0.95, 0.50, 0.030), smoothstep(0.0, 1.0, y));
+	vec3 raw = mix(vec3(0.86, 0.335, 0.012), vec3(1.0, 0.56, 0.040), smoothstep(0.05, 0.95, y));
+	raw = mix(raw, vec3(0.90, 0.72, 0.42), (1.0 - smoothstep(0.02, 0.20, y + (egg_noise(p * 210.0) - 0.5) * 0.14)) * smoothstep(0.35, 0.9, mid) * (1.0 - yolk.w) * 0.65);      // where the white climbs up on it
 	vec3 hard = vec3(0.86, 0.58, 0.17) * (0.90 + 0.16 * egg_noise(p * 330.0));
 	vec3 c = mix(raw, hard, smoothstep(0.15, 1.0, firm));
 	c = mix(c, vec3(0.80, 0.68, 0.50), veil * (0.45 + 0.25 * egg_noise(p * 210.0)));

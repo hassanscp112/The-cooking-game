@@ -12,6 +12,7 @@ uniform float packed = 0.0;             // 1: raw minced meat, all in one lump
 uniform mat3 heap = mat3(1.0);          // how that lies in the food: its middle axis points up
 uniform vec3 lump_size = vec3(0.03, 0.02, 0.03);      // how wide and high it is
 uniform float count = 64.0;             // how many chips there are
+uniform float chip_limp = 0.0;          // soft: each sinks down and gets round
 varying flat float luck;                // some get more heat than others
 
 float iron_at(float r) {
@@ -55,12 +56,22 @@ void chip_in_pan(inout vec3 v, inout vec3 n, mat4 model, int r, vec4 own_mid) {
 		p.xz *= most / l;
 		l = most;
 	}
-	float rests = iron_at(l) + grit * shrink + on_top * (1.0 - smoothstep(0.35, 1.0, out_));
+	float rests = iron_at(l) + grit * shrink * (1.0 - 0.42 * chip_limp) + on_top * (1.0 - smoothstep(0.35, 1.0, out_));
 	float flies = c.y - low + grit + fly * (j - 0.38) * 0.75;
 	p.y = length(c.xz) < most + 0.02 ? max(rests, mix(rests, flies, smoothstep(0.0, 0.05, fly))) : flies;
 	vec3 off = mix(lump, pan[3].xyz + b * p - mid, apart);
 	vec3 axis = normalize(vec3(k - 0.5, j - 0.45, fract(k * 5.3) - 0.5));
 	vec4 q = spun(axis, stirred * (1.0 + 2.0 * k) * apart, to_q[r]);
-	v = core + off * m + turned(q, v - own_mid.xyz) * shrink;
+	vec3 me = turned(q, v - own_mid.xyz) * shrink;
 	n = turned(q, n);
+	if (chip_limp > 0.0) {
+		vec3 up = vec3(0.0, 1.0, 0.0) * m;
+		float s = chip_limp * apart;
+		float h = dot(me, up);
+		vec3 wide_ = me - up * h;
+		float t = clamp(0.5 - h / (grit * 2.6), 0.0, 1.0);          // 1 at its foot: it spreads there
+		me = wide_ * (1.0 + s * (0.34 * t - 0.16)) + up * h * (1.0 - 0.46 * s);
+		n = normalize(mix(n, normalize(me + up * grit * 0.5), 0.75 * s));       // no sharp corners any more
+	}
+	v = core + off * m + me;
 }

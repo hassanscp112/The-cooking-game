@@ -24,6 +24,10 @@ func far() -> float:
 	return 14.0
 
 
+func packs_up() -> bool:
+	return false
+
+
 func _home() -> RollHome:
 	var t_ := _travel()
 	return t_.rolls if t_ else null

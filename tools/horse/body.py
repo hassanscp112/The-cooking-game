@@ -102,7 +102,7 @@ def whole(p):
 class Steed(Folk):
     """like Folk, but on four legs. Everything about cloth, paint and saving is the travelers' tailor's"""
     def __init__(self, name):
-        self.name, self.parts = name, []
+        self.name, self.parts, self.size = name, [], 1.
         self.names, self.parents, self.where = [], [], {}
         b = self.bone
         b('body', '', (0, 118, 28)), b('front', 'body', (0, 116, -22))

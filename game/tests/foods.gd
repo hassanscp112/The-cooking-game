@@ -206,7 +206,9 @@ func _off_the_bone() -> void:
 		await wait(0.3)
 		await swipe(0.3, 0.5)
 		if turn < 1.0:                                         # wait halfway for longer than it takes a friend to give up
+			Settings.now.helps = false                            # else the knife goes on by itself
 			await wait(3.4)
+			Settings.now.helps = true
 			check("it stays half open as long as you hold", k.get_node("Cuts").boning._open.size() == 1 and not leg.skin.visible)
 			await swipe(0.4, 0.6)
 		elif turn > 3.0:
@@ -352,7 +354,7 @@ func _knocked_empty() -> void:
 	check("a click tips the seeds into the pot", p.inside == thing("pot") and other.inside == thing("pot"), p.inside)
 	var soup := k.get_node("Liquids") as Liquids
 	var deep := [p, other].map(func(o: Food) -> float: return soup.top_at(thing("pot"), o.global_transform * o.heart()).y - (o.global_transform * o.heart()).y)
-	check("they float where they can be seen", p.scattered > 0.9 and deep.all(func(d: float) -> bool: return absf(d) < 0.012), deep)
+	check("they have sunk to the bottom like real ones, each for itself", p.scattered > 0.9 and deep.all(func(d: float) -> bool: return d > 0.03 and d < 0.13), deep)
 	await click(rind.global_transform * rind.heart())
 	await wait(1.4)
 	check("a click on a peel takes it up", rind in f.hand().held.cargo, f.hand().held.cargo.size())

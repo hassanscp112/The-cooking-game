@@ -9,6 +9,7 @@ var kitchen := Kitchen.new()
 var practising := false          # it plays by itself and leaves the mouse alone
 var mouse := MouseInput.new()
 var touch := TouchInput.new()
+var pad := PadInput.new()
 var hud := Hud.new()
 var smell := Smell.new()
 var title_cam := Camera3D.new()
@@ -67,6 +68,11 @@ func _ready() -> void:
 	for i in [mouse, touch]:
 		i.view = view
 	touch.hud = hud
+	pad.mouse = mouse
+	pad.hud = hud
+	pad.menu = menu
+	add_child(pad)
+	pad.turned.connect(_other_device)
 	hud.go.connect(go)
 	hud.follow.connect(follow)
 	Net.invited.connect(hud.called)
@@ -117,6 +123,7 @@ func warming() -> bool:
 
 func _cover_up() -> void:
 	_covered = Time.get_ticks_msec()
+	view.veiled = true
 	_cover = ColorRect.new()
 	_cover.color = ProjectSettings.get_setting("application/boot_splash/bg_color")
 	_cover.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -140,9 +147,11 @@ func _cover_up() -> void:
 
 
 func _uncover() -> void:
+	view.veiled = false
 	_bar.size = Vector2.ZERO
 	var top := _cover.get_parent()
 	var t := create_tween()
+	t.tween_interval(0.05)                                    # the picture is drawn in its full size again
 	t.tween_property(_cover, "modulate:a", 0.0, 0.5)
 	t.tween_callback(top.queue_free)
 
@@ -249,7 +258,7 @@ func to_front() -> void:
 	mouse.flat = null
 	kitchen.looks = false
 	touch.flat = null
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_capture()
 	title_cam.make_current()
 	view.use_camera(title_cam)
 	var e: Evening = kitchen.get_node_or_null("Evening")
@@ -312,6 +321,11 @@ func turn_back() -> void:
 
 
 func _joined(whole: Dictionary) -> void:
+	if Phone.here() and whole.get("parts", {}).get("Journey", {}).get("on", false):
+		await Net.give_up()
+		_failed("Phones can't join a journey.")
+		Net.search(true)
+		return
 	Net.search(false)
 	hud.note("")
 	hud.toast("", 0.0)
@@ -329,6 +343,7 @@ func _joined(whole: Dictionary) -> void:
 
 func _sit_down() -> void:
 	pace.fresh()
+	place.night.eases()
 	cooking = true
 	warm.idle = true
 	hud.board.put_away()
@@ -372,7 +387,20 @@ func _capture() -> void:
 	if hud.paused():
 		mouse.forget()
 		touch.forget()
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if cooking and not hud.paused() and not hud.touch and not practising else Input.MOUSE_MODE_VISIBLE
+	var to := Input.MOUSE_MODE_CAPTURED if cooking and not hud.paused() and not hud.touch and not practising else Input.MOUSE_MODE_HIDDEN if PadInput.on else Input.MOUSE_MODE_VISIBLE
+	if to != _mouse:
+		pad.quiet()
+	_mouse = to
+	Input.mouse_mode = to
+
+
+var _mouse := Input.MOUSE_MODE_VISIBLE
+
+
+## from the mouse to a controller, or back: other pictures, and no pointer lies about
+func _other_device() -> void:
+	hud.other_device()
+	_capture()
 
 
 func leave() -> void:
@@ -457,11 +485,11 @@ func _process(dt: float) -> void:
 	_t += dt
 	if not cooking or title.on:
 		return
-	if hud.paused() != (Input.mouse_mode == Input.MOUSE_MODE_VISIBLE) and not hud.touch:
+	if hud.paused() == (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED) and not hud.touch:
 		_capture()
 	_hints()
-	if Clearing.fire != Vector2.ZERO:                         # on a journey they have to be lit first
-		Sfx.hold("camp", "fire", Clearing.CAMP + Vector3(0, 0.3, 0), 0.85, 2.6)
+	Sfx.hold("camp", "fire", Clearing.CAMP + Vector3(0, 0.3, 0), 0.85, 2.6)
+	if Clearing.fire != Vector2.ZERO:                         # on a journey the cooks' own has to be lit first
 		Sfx.hold("fire", "fire", Clearing.FIRE + Vector3(0, 0.3, 0), 0.35 + 0.65 * Clearing.fire.x, 2.6)
 	var ears := get_viewport().get_camera_3d() if view.view.get_camera_3d() == null else view.view.get_camera_3d()
 	if ears:                                                  # the wind is all around
@@ -484,6 +512,7 @@ func _hints() -> void:
 	if easy:                                                   # the ring says all there is to say
 		hud.aim("easy", false, true)
 		hud.named("")
+		hud.backs(f.puts_back.word() if f.puts_back and not f.working() else "")
 		hud.hands(false, f.done)
 		return
 	var what := ""
@@ -491,15 +520,17 @@ func _hints() -> void:
 		what = {FlatHands.POUR: "pour", FlatHands.STIR: "stir"}.get(f.state, f._job.title() if f._job else "")
 	elif f.state == FlatHands.FREE or f.state == FlatHands.CARRY:
 		what = "sure" if f.job == "throw" and f.sure else f.job
-	var way: String = {"pour": "down", "stir": "round"}.get(what, "")
+	var way: String = {"pour": HandJob.easiest("down"), "stir": HandJob.easiest("round")}.get(what, "")
 	if way == "" and f._job and f._job.title() == what:
-		way = f._job.motion()
+		way = "hold" if HandJob.helped() and f._job.alone(0.1) != Vector2.ZERO else f._job.motion()      # the easiest way to do it is shown, moving as well only makes it quicker
 	hud.aim(what, not f.done.has("wheel" if way == "wheel" else what), f.working(), way)
 	var see := f.over if f.state in [FlatHands.FREE, FlatHands.CARRY] and is_instance_valid(f.over) and f.over != f.hand().held else null
 	if what == "add":                                          # not the pot: what goes in next
 		see = f.tray.next
-	hud.named(Names.of(see) if Settings.now.names else "")
-	hud.hands(f.hand().held != null and f.state != FlatHands.TAKING, f.done, not (f.hand().held is Haul or f.hand().held is FireLoad), what == "add" or f.tray.pot != null, what != "take", f.laying.can_turn())
+	var says := f._job.says() if f._job and not f.working() else ""
+	hud.named((says if says else Deeds.line(what, Names.of(see))) if Settings.now.names else "", f.at * hud.size / f.view_size if f.by_finger else Vector2.INF, f._job.more() if says else "")
+	hud.backs(f.puts_back.word() if f.puts_back and not f.working() else "")
+	hud.hands(f.hand().held != null and f.state != FlatHands.TAKING, f.done, not (f.hand().held is Haul or f.hand().held is FireLoad), what == "add" or f.tray.pot != null, f._job == null and what in ["", "put", "throw", "sure", "offer"] or what == "put", f.laying.can_turn())
 
 
 # ------------------------------------------------------------ measuring

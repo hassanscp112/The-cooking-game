@@ -103,6 +103,7 @@ vec2 doneness(vec3 p, float d, float cooked_, float over_) {
 	if (!uncut) {
 		vec3 e = own_half - abs((p - own_mid) * own_way);
 		y = clamp(min(e.x, min(e.y, e.z)) / max(min(own_half.x, min(own_half.y, own_half.z)), 0.003), 0.0, 1.0);
+		y *= d > 0.0 ? 0.35 : 0.0;      // whatever one sees of it had the fire on it: a cut side is done a little later in its middle, its skin everywhere
 		float more = clamp((cooked_ - had) / max(1.0 - had, 0.02), 0.0, 1.0);
 		k = max(k, smoothstep(0.0, 0.36, more * 1.36 - y + rough * 2.0 * y) * step(0.001, more));
 		y = mix(y, x, step(0.5, had));
@@ -151,6 +152,7 @@ vec3 meat_look(vec3 p, vec3 n, vec2 uv, float cooked_, float over_, inout float 
 	if (!cut) {
 		raw = skin_;
 		float mine = smoothstep(0.30, 0.62, skin_.g / max(skin_.r, 0.02)) * smoothstep(0.10, 0.26, l);      // the skin's own picture knows better than the block where its white ends
+		hard *= smoothstep(0.42, 0.58, skin_.g / max(skin_.r, 0.02));        // a rib close under the meat is no bare bone: red skin over it cooks like the rest
 		fat = max(mine, skinned) * (1.0 - hard);
 	}
 

@@ -53,12 +53,12 @@ func _nothing(when: String) -> void:
 	var there: Array[String] = []
 	for n in k.get_parent().find_children("*", "", true, false):
 		var s := n.get_script() as Script
-		if s and s.resource_path.begins_with("res://journey/") and n != j and not s.resource_path.contains("/tests/") or n.has_meta("heap") or n.has_meta("poles") or n.has_meta("cover"):
+		if s and s.resource_path.begins_with("res://journey/") and n != j and not s.resource_path.contains("/tests/") or n.has_meta("heap") or n.has_meta("poles") and not n.get_parent() is Tripod or n.has_meta("cover"):
 			there.append(str(n.get_path()))
 	check(when + ": no piece of the journey", there.is_empty() and (j == null or not j.on and j.get_child_count() == 0), [there, j.get_children() if j else []])
 	check(when + ": no bundle and no roof to buy", k.items.all(func(it: Item) -> bool: return not it.kind in ["build_load"] + RoofPart.KINDS) and e.gifts.next_one() != "roof", e.gifts.next_one())
 	var h: Hearth = k.get_parent().find_children("*", "Hearth", true, false)[0]
-	check(when + ": the fire burns by itself, the cooking cart stands there", h.flame > 0.3 and k.tables[0].half == Kitchen.TABLE and k.of("pot").size() > 0, [h.flame, k.tables[0].half])
+	check(when + ": the fire burns by itself, the cooking cart stands there", h.flame > 0.3 and k.tables[0].half == Kitchen.TABLE and k.of("cauldron").map(func(i: Item) -> int: return i.id) == [Tripod.POT, CampTripod.BIG], [h.flame, k.tables[0].half])
 
 
 func _write(when: String) -> void:

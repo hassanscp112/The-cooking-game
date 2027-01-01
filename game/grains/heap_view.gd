@@ -96,7 +96,7 @@ func show_lot(l: Lot, dt: float, far: float) -> void:
 		d[i * 2 + 1] = m.h[j] - m.low[j]
 		if m.tint[j].a > golden and d[i * 2 + 1] > 0.003:
 			golden = m.tint[j].a
-	_pieces(golden > 0.03 and (_cake < 0.9 or l.whole < 0.5), m)
+	_pieces(golden > 0.03 and (_cake < 0.9 or l.whole < 0.5) and Grain.line(l.kind()).look != 3, m)      # chickpeas make no crust, each gets brown for itself
 	_put(_high, "heights", Image.create_from_data(Mass.N, Mass.N, false, Image.FORMAT_RGF, d.to_byte_array()), Image.FORMAT_RGH)
 	both("plain", m.plain)
 	if m.plain:
@@ -219,6 +219,7 @@ func dress(l: Lot) -> void:
 	both("tile", snappedf((0.175 if look == 0 else 0.20 if look == 3 else 0.16) * s * grown, 0.001))
 	both("fine", fine / all if all > 0.0 else 0.0)
 	both("crust", snappedf(l.crust, 0.02))
+	both("toast", snappedf(l.toast, 0.02))
 	both("mush", snappedf(maxf(smoothstep(1.2, 1.9, l.done), l.broken * 0.7), 0.02))
 	both("shine", snappedf(clampf(l.oil / maxf(l.grams() * 0.06, 1.0), 0.0, 0.7) + 0.35 * l.wet(), 0.02))
 	both("size", snappedf(s * grown, 0.01))
@@ -257,17 +258,81 @@ static func _disc() -> ArrayMesh:
 	return out
 
 
-## one chickpea, half as big again as life: round, with its beak along x
-static func ball() -> ArrayMesh:
+## one of them by itself, see KINDS in balls.gd
+static func single(look: String) -> ArrayMesh:
+	match look:
+		"lentil":
+			return pip(0.0036, 0.0015, 0.0036, 8, 2)
+		"rice":
+			return pip(0.0052, 0.0015, 0.0017, 6, 3)
+	return ball(0.30 if look == "chickpea" else 0.0)
+
+
+## something small and round all over, along x: so long, so high, so wide
+static func pip(long: float, high: float, wide: float, round_: int, rings: int) -> ArrayMesh:
+	var s := SphereMesh.new()
+	s.radius = 1.0
+	s.height = 2.0
+	s.radial_segments = round_
+	s.rings = rings
+	var a := s.get_mesh_arrays()
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var half := Vector3(long, high, wide)
+	for i in v.size():
+		if long > wide * 1.5:                                # its points are its ends
+			v[i] = Vector3(v[i].y, v[i].x, v[i].z)
+		n[i] = (v[i] / half).normalized()
+		v[i] *= half
+	if long > wide * 1.5:                                    # turned over, so are its faces
+		var t: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		t.reverse()
+		a[Mesh.ARRAY_INDEX] = t
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_NORMAL] = n
+	a[Mesh.ARRAY_TEX_UV] = null
+	a[Mesh.ARRAY_TANGENT] = null
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
+
+
+## so many of them in one, all at the same place: rain.gdshader lets each fly its own way. UV.x tells which one it is
+static func bunch(one: ArrayMesh, many: int) -> ArrayMesh:
+	var a := one.surface_get_arrays(0)
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var t := PackedInt32Array()
+	for k in many:
+		for i: int in a[Mesh.ARRAY_INDEX]:
+			t.append(i + v.size())
+		v.append_array(a[Mesh.ARRAY_VERTEX])
+		n.append_array(a[Mesh.ARRAY_NORMAL])
+		for i in a[Mesh.ARRAY_VERTEX].size():
+			uv.append(Vector2((k + 0.5) / many, 0))
+	var all := []
+	all.resize(Mesh.ARRAY_MAX)
+	all[Mesh.ARRAY_VERTEX] = v
+	all[Mesh.ARRAY_NORMAL] = n
+	all[Mesh.ARRAY_TEX_UV] = uv
+	all[Mesh.ARRAY_INDEX] = t
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all)
+	return m
+
+
+## one chickpea, half as big again as life: round, with its beak along x. Without a beak it is a pea
+static func ball(beak := 0.30) -> ArrayMesh:
 	var s := SphereMesh.new()
 	s.radius = 0.0055
 	s.height = 0.0106
-	s.radial_segments = 7
-	s.rings = 4
+	s.radial_segments = 8
+	s.rings = 5
 	var a := s.get_mesh_arrays()
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	for i in v.size():
-		v[i] *= 1.0 + 0.30 * smoothstep(0.75, 1.0, v[i].normalized().x)
+		v[i] *= 1.0 + beak * smoothstep(0.75, 1.0, v[i].normalized().x)
 	a[Mesh.ARRAY_VERTEX] = v
 	a[Mesh.ARRAY_TEX_UV] = null
 	a[Mesh.ARRAY_TANGENT] = null

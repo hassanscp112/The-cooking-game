@@ -677,14 +677,15 @@ func _do_free(_who: int) -> void:
 
 # ------------------------------------------------------------ the roof
 
-## Which way does the roof go now? -1 down for the road, 1 up, 0: it is where it belongs. Down only when you are packing: else a cook would see the ring all evening
+## Which way does the roof go now? -1 down for the road, 1 up, 0: it is where it belongs. The sign on the first cart says which, and down only when something lies
+## on that already: else a friend who still cooks here would see the ring
 func roof_goes() -> int:
 	if not there() or rolled() or t.moving or not t.home():
 		return 0
 	var high := cart().high
-	if high >= 1.0:
-		return -1 if t.loaded() or t.packing and (t.poles.where == "cart" or t.pot.where == "cart") else 0
-	return -1 if high > 0.0 and _sinks else 1
+	if t.packing:
+		return -1 if high > 0.0 and (high < 1.0 or t.poles.where == "cart" or t.pot.where == "cart") else 0
+	return 1 if high < 1.0 else 0
 
 
 ## why it can't go there yet, "": it can
@@ -706,8 +707,6 @@ func _do_sink(_who: int, much: float) -> void:
 	var k := cart()
 	_held = 0.0
 	_sinks = much < 0.0
-	if _sinks and k.high >= 1.0:                              # now the horses know that both carts go
-		t.packing = true
 	if much > 0.0 and not KitchenComes.caught(k.high):
 		k.high = minf(k.high + minf(much, 0.4), (floorf(k.high * NOTCHES + 0.001) + KitchenComes.FALLS + 0.001) / NOTCHES)
 		if KitchenComes.caught(k.high):

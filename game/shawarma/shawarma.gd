@@ -14,6 +14,9 @@ const MOST := 7                              # pieces a ribbon falls into
 const FULL := 1500.0                         # grams a pan holds
 const MIX := [[[0, 7], [2, 1]], [[1, 11], [2, 1]]]      # what the rolls are made of that stand there at first: red meat with tail fat, and chicken
 
+const AT_FIRST := 40.0                       # seconds the rolls have turned when a game begins: golden, and nothing is burnt
+const GOOD_FIRE := 0.66                      # the heat that rises to them from a good fire
+
 const STACKS := 100                          # the numbers of the stacks that lie ready begin here
 const SOON := 0.45                           # seconds until the next one lies there
 ## beside the spit at the cook's right, and at both sides of the tower: red meat and chicken, and which way the stump is turned
@@ -66,6 +69,7 @@ class Seat:
 	var owed := 0.0                          # fat that has not dripped yet, grams
 	var load_ := Load.new()                  # the roll as the spit knows it
 	var aside := Node3D.new()                # the frame it has while something else is on the bar
+	var coming := []                         # slices that go on as soon as the roll has given way: [number of their stack, how many, seconds to go]
 	var away := false                        # it lies there, and nobody shaves it
 	var moves := 0                           # how often it went there or came back. Who has heard of fewer of them believes the other one
 	var from_ := Transform3D()               # it is on its way from here
@@ -203,7 +207,7 @@ func _begin() -> void:
 		s.fire = Vector2(1, 0)
 		_put_pan(s, ShawarmaTower.PAN)
 	for s in seats:
-		fresh_roll(s.number, 1 if s.stands() else 0, 61.0)
+		fresh_roll(s.number, 1 if s.stands() else 0, AT_FIRST)
 	for i in STUMPS.size():
 		var at := kitchen.get_node_or_null(STUMPS[i][0]) as Turner
 		if at == null:
@@ -227,7 +231,7 @@ func _begin() -> void:
 	_next = STACKS + STUMPS.size()
 
 
-## `mix`: which line of MIX, -1 for an empty bar. It has been turning over the fire for so many seconds
+## `mix`: which line of MIX, -1 for an empty bar. It has been turning over a good fire for so many seconds, whatever burns there just now
 func fresh_roll(n: int, mix: int, seconds: float) -> void:
 	var s := seats[n]
 	s.roll.clear()
@@ -235,10 +239,11 @@ func fresh_roll(n: int, mix: int, seconds: float) -> void:
 		for k: Array in MIX[mix]:
 			s.roll.press(k[0], k[1])
 	s.roll.at_once()
-	_rises(s)
+	s.rises.fill(GOOD_FIRE)
 	for k in int(seconds / STEP):
 		for c in Roll.SECTORS:
 			s.roll.cook(STEP, s.rises, s.fire.rotated(-k * 0.21))
+	_rises(s)
 
 
 func _knife(i: int, by: Turner, rest: Transform3D) -> void:
@@ -334,29 +339,50 @@ func _stock(dt: float) -> void:
 			_lay(i, FIRST + _next, true)
 
 
-## the next `n` slices of this stack are pressed on to the roll
+## One push: the roll gives way where it is thin, and the next `n` slices of this stack are part of it
 func press(s: Seat, stack: Slices, n: int) -> void:
-	_press(s.number, stack.id, n)
+	_lands(s, INF)
+	var long := _press(s.number, stack.id, n, -1)
 	if _friends():
-		_say_press.rpc(s.number, stack.id, n)
+		_say_press.rpc(s.number, stack.id, n, long)
 
 
 @rpc("any_peer", "reliable", "call_remote", 4)
-func _say_press(seat: int, id: int, n: int) -> void:
-	if seat >= 0 and seat < seats.size() and n > 0 and n <= Slices.MOST:
-		_press(seat, id, n)
+func _say_press(seat: int, id: int, n: int, long: int) -> void:
+	if seat >= 0 and seat < seats.size() and n > 0 and n <= Slices.MOST and long >= 0 and long <= Roll.SLICES:
+		_lands(seats[seat], INF)
+		_press(seat, id, n, long)
 
 
-func _press(seat: int, id: int, n: int) -> void:
-	var stack := kitchen.thing(id) as Slices
+## gives back how many slices long the meat was that had been there, once it was pushed together
+func _press(seat: int, id: int, n: int, long: int) -> int:
 	var s := seats[seat]
-	if stack == null or s.away:
-		return
-	for k in stack.take(mini(n, Roll.SLICES - s.roll.kinds.size())):
-		s.roll.press(k, 1)
-	var at := s.point(s.roll.long(), 0.0, 0.0)
+	if kitchen.thing(id) as Slices == null or s.away:
+		return s.roll.kinds.size()
+	var was := s.roll.kinds.size()
+	long = s.roll.squeeze(long)
+	s.coming = [id, n, Roll.GIVES + 0.02 if long < was else 0.0]
+	var at := s.point(s.roll.top(), 0.0, 0.0)
 	Sfx.play("slap", at, 0.6, randf_range(0.75, 0.95))
-	Sfx.play("squish", at, 0.5, randf_range(0.8, 1.0))
+	Sfx.play("squish", at, 0.5, randf_range(0.8, 1.0) * (0.8 if long < was else 1.0))
+	s.roll.push(0.8)
+	_lands(s, 0.0)
+	return long
+
+
+## what was pushed on lies there now
+func _lands(s: Seat, dt: float) -> void:
+	if s.coming.is_empty():
+		return
+	s.coming[2] -= dt
+	if s.coming[2] > 0.0:
+		return
+	var stack := kitchen.thing(s.coming[0]) as Slices
+	if stack:
+		for k in stack.take(mini(s.coming[1], Roll.SLICES - s.roll.kinds.size())):
+			s.roll.press(k, 1)
+		s.roll.joins()
+	s.coming = []
 
 
 ## does this stand beside a roll, so that one can put the knife and the slices back there?
@@ -397,9 +423,29 @@ func laid(it: Item, h: Hand) -> void:
 
 
 ## the roll that this body belongs to and that turns on its bar, or null
+## is this right at the meat on a spit, where the embers shine on it?
+func at_spit(p: Vector3) -> bool:
+	for s in seats:
+		if s.turns() and not s.away:
+			var w := s.where(p)
+			if w.z < 0.10 and w.x > -0.05 and w.x < Roll.LONG + 0.25:
+				return true
+	return false
+
+
 func seat_of(o: Object) -> Seat:
 	var s := _owner(o)
 	return s if s and not s.away and s.turns() else null
+
+
+## The same for whoever comes with slices: stones, slab and wheel count too, one doesn't have to hit the bare bar
+func seat_near(o: Object) -> Seat:
+	var s := seat_of(o)
+	if s == null and o in _beside and not o is Slices:
+		for t in seats:
+			if o == t.on.stones or o == t.on.wheel:
+				s = t if not t.away and t.turns() else null
+	return s
 
 
 func _owner(o: Object) -> Seat:
@@ -532,6 +578,7 @@ func _process(dt: float) -> void:
 		return
 	for s in seats:
 		_moves(s, dt)
+		_lands(s, dt)
 	_t = minf(_t + dt, STEP)
 	while _t >= STEP / Roll.SECTORS:
 		_t -= STEP / Roll.SECTORS
@@ -1019,7 +1066,7 @@ func tidy() -> void:
 				_say_place.rpc(s.number, false, Transform3D(), s.moves)
 		s.pile.clear()
 		_show_pile(s)
-		fresh_roll(s.number, 1 if s.stands() else 0, 61.0)
+		fresh_roll(s.number, 1 if s.stands() else 0, AT_FIRST)
 		if _friends():
 			_say_roll.rpc(s.number, s.roll.pack())
 			_say_pile.rpc(s.number, s.pile.pack())

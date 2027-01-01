@@ -36,6 +36,7 @@ var figure := Callable(Figure, "build")                  # kind -> its body
 var next_kind := ""                                      # who comes next; empty: somebody who isn't here yet
 var next_kids: Variant = null                            # and with whom: a list of kinds; null: whoever
 var coming := false                                      # travelers come by themselves
+var early := {}                                          # who sat here in the menu already (ui/title.gd) and stays when the cooking starts: numbers
 var crowd := Crowd.new(self)                             # and when: with orders on, Evening asks it
 var _next := 1
 var _wait := 6.0
@@ -71,13 +72,21 @@ func _all(what: Callable, args: Array) -> void:
 
 # ------------------------------------------------------------ what the host decides
 
+## The next number nobody has. `had`: this one is taken, in a game that was saved or at a friend's cart
+func counted(had := -1) -> int:
+	if had >= 0:
+		_next = maxi(_next, had + 1)
+		return had
+	_next += 1
+	return _next - 1
+
+
 ## `gift`: something big it brings on its back, a name Evening knows (see bundle)
 func call_one(gift := "") -> int:
 	var seat := free_seat()
 	if seat < 0:
 		return -1
-	var n := _next
-	_next += 1
+	var n := counted()
 	var kind := next_kind if next_kind else _somebody(gift != "")
 	var small := _children(kind, seat) if gift == "" and _owners(seat).is_empty() else []
 	_next += small.size()
@@ -230,7 +239,7 @@ func _mind_gates(dt: float) -> void:
 ## a cook is on the way to the village or comes back from it. They run, and coming back the leaves swing towards them, so it opens sooner than for travelers
 func _cook_near(g: Gate) -> bool:
 	var at := Vector2(_gate_at[g].x, _gate_at[g].z)
-	return kitchen.cooks.values().any(func(c: Cook) -> bool: return c.place.distance_to(at) < (COOK_BACK if VillageLand.ahead(c.place) > 0.0 else BY_GATE))
+	return kitchen.cooks.values().any(func(c: Cook) -> bool: return c.place.distance_to(at) < (COOK_BACK if VillageLand.ahead(c.place) > 0.0 else BY_GATE) + (absf(c.rides.v) * 1.2 if c.rides else 0.0))
 
 
 ## the fire (game/fire/, when it is there) is low, and somebody sits beside it and has nothing to do
@@ -958,9 +967,18 @@ func pack() -> Dictionary:
 
 
 func unpack(w: Dictionary) -> void:
-	for t: Traveler in who.values():
-		t.queue_free()
+	var stay := {}                                           # whoever sits here in the menu, and there too, doesn't even blink
+	for g: Array in w.who:
+		var t: Traveler = who.get(g[0])
+		if early.has(g[0]) and t and t.kind == g[9] and g[5] and t.sitting > 0.5 and t.seat_no == g[1] and (not g[17] or stay.has(g[17][0])):
+			stay[g[0]] = t
+	for n: int in who:
+		if not stay.has(n):
+			who[n].queue_free()
+	for t: Traveler in stay.values():
+		t.kids.assign(t.kids.filter(func(k: Traveler) -> bool: return stay.has(k.number)))
 	who.clear()
+	early.clear()
 	_meals.clear()
 	for id: int in w.bitten:
 		_bitten.call_deferred(id, w.bitten[id])
@@ -968,7 +986,9 @@ func unpack(w: Dictionary) -> void:
 		if g[2] in ["leaving", "away"]:                 # its back is all there is left to see
 			continue
 		var big: Array = g[17]
-		var t: Traveler = _new_child(g[0], big[0], g[9], big[1], big[2]) if big and who.has(big[0]) else _new(g[0], maxi(g[1], 0), g[9])
+		counted(g[0])
+		var t: Traveler = stay[g[0]] if stay.has(g[0]) else _new_child(g[0], big[0], g[9], big[1], big[2]) if big and who.has(big[0]) else _new(g[0], maxi(g[1], 0), g[9])
+		who[g[0]] = t
 		t.fed = g[18]
 		t.rests = g[19]
 		t.had.assign(g[10])
@@ -977,17 +997,19 @@ func unpack(w: Dictionary) -> void:
 		t.waited = g[13]
 		if g[8]:
 			_meals[g[0]] = g[8]
-		_go_on.call_deferred(g[0], g)                            # the things are laid out after the pieces are unpacked
+		_go_on.call_deferred(g[0], g, stay.has(g[0]) and not g[7])                            # the things are laid out after the pieces are unpacked
 
 
-func _go_on(n: int, g: Array) -> void:
+## `stays`: it sits there just so, with empty hands
+func _go_on(n: int, g: Array, stays := false) -> void:
 	if not who.has(n):
 		return
 	var t: Traveler = who[n]
 	var meal: Dictionary = g[8]
 	var it := kitchen.thing(meal.get("bowl", -1))
 	_brings(t, g[15])                                        # the evening has its bundles only now
-	t.skip_to(g[3], g[4], g[5], g[6], it if g[7] else null, meal.get("how", ""))
+	if not stays:
+		t.skip_to(g[3], g[4], g[5], g[6], it if g[7] else null, meal.get("how", ""))
 	t.eats = meal.get("eats", "all")
 	t.why = meal.get("face", "")
 	t.sipped = g[16]

@@ -12,6 +12,7 @@ const TAIL_AT := Vector2(-OpenCart.HALF.x - 0.38, OpenCart.EDGE - OpenCart.HALF.
 const AWAY := Vector3(200.0, -20.0, 0.0)     # what doesn't come along has to be somewhere
 const LAMPS := [Vector3(-OpenCart.HALF.x - 0.06, 1.93, 0.36), Vector3(OpenCart.HALF.x + 0.06, 1.93, 0.36)]      # on two poles at the front corners
 const GONE := [1, 2, 4, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 6006, 6007, 6011, 6012, 6013, 6014, 39861]      # the second pots and boards, cream, bread, nuts, what doubles in the second rest: they are for later
+const TRAY := Trays.FIRST
 const FIXED := ["rest", "tray"]              # what stands fast on the open cart and goes where it goes: the rest with the knives, the tray with salt and spoon
 const TABLES := ["cutting", "stoves", "end_right"]
 ## The slate looks along the cart to where one cooks and serves, like on the food cart (Hassan, 2027-01-01: "It should be the other direction"). On a post of its
@@ -58,7 +59,6 @@ func sets_out(w: Dictionary) -> void:
 	_dress()
 	_lay(true)
 	pantry().set_out(_stands)
-	_plain_water()
 	_kept = true
 	unpack(w)
 	_kept = false
@@ -75,16 +75,6 @@ static func with_both_carts() -> Dictionary:
 	var fire_ := {burns = true, poles = 1.0}
 	var kitchen_ := {stage = KitchenComes.DONE, high = 1.0, stowed = [1.0, 1.0], back = KitchenComes.old_long()}
 	return {gifts = {everything = false, owned = ["kitchen"], shops = true}, parts = {Journey = {on = true, fire = fire_, roof = DONE, pulled = 1.0, kitchen = kitchen_}}}
-
-
-## Nobody has cooked yet, and the pot stands beside a fire that has to be built first: there is cold water in it and no soup
-func _plain_water() -> void:
-	var liquids := kitchen.get_node_or_null("Liquids") as Liquids
-	for pot: Item in kitchen.of("cauldron"):
-		if liquids and liquids.brews.has(pot.id):
-			liquids.brews[pot.id] = Brew.new({water = 9000.0}, 14.0)
-			if liquids.flows.has(pot.id):
-				liquids.flows[pot.id].begin(liquids.brews[pot.id].colour())
 
 
 func over() -> void:
@@ -177,7 +167,9 @@ func _dress() -> void:
 	_poles.name = "Poles"
 	var g := Joinery.new()
 	for l: Vector3 in LAMPS:
-		g.rod(Vector3(l.x, 0.45, l.z), l - Vector3(0, 0.11, 0), 0.022, 0.32)      # The lamp stands on top of it. A pole that went on up behind its two plates looked like a cross
+		for y: float in [OpenCart.TOP - 0.032, OpenCart.TOP - 0.094]:               # two irons hold it at the end of the bed and at the beam under it
+			g.metal.box(Vector3(l.x - signf(l.x) * 0.017, y, l.z), Vector3(0.046, 0.011, 0.0265), 0.9)
+		g.rod(Vector3(l.x, OpenCart.TOP - 0.16, l.z), l - Vector3(0, 0.11, 0), 0.022, 0.32)      # The lamp stands on top of it. A pole that went on up behind its two plates looked like a cross
 		for y: float in [-0.10, 0.10]:
 			g.metal.box(l + Vector3(0, y, 0), Vector3(0.056, 0.012, 0.056), 0.9)
 		for k in 4:
@@ -294,7 +286,7 @@ var _hung: Array[Transform3D] = []           # where the hooks for the baskets a
 
 func _hooks() -> Array:
 	var g := kitchen.get_node_or_null("Gather")
-	return g.hooks if g else []
+	return g.hooks.slice(0, Gather.FIXED) if g else []       # those of the camp, not the saddle's
 
 
 ## Where the counter ends towards the travelers: there the rail with their slips is. INF: the food cart is the counter
@@ -353,19 +345,51 @@ func _lay(all: bool) -> void:
 					p[2] = it.home
 	for spot: String in TABLES:
 		kitchen.take_table(spot)
-	for l: Array in [[0, on_tail(0.20, -0.13, PI * 0.5)], [3, Transform3D(Places.on_counter("jug").basis, Vector3(0.31, 1.002, -0.16))], [6, on_bed(1.14, -0.02, 0, 0.002)],
-			[39860, on_bed(0.70, -0.275, 0, 0.002)],      # the jug stands between two who ride on the side, the tray behind them
-			[29, on_bed(1.39, -0.25, 30, 0.002)], [31, on_bed(1.39, -0.25, 10, 0.042)], [30, on_bed(1.39, -0.05, 80, 0.002)], [7, on_bed(1.39, -0.05, 140, 0.042)]]:      # and the bowls in two piles at its end
-		var it := kitchen.thing(l[0])
-		if it == null:
-			continue
-		it.home = l[1]
-		for p: Array in kitchen._laid:
-			if p[1] == l[0]:
-				p[2] = l[1]
-		if all:
-			it.global_transform = l[1]
-			it.reset_physics_interpolation()
+	var lie := _lies()
+	for id: int in lie:
+		_lay_at(id, lie[id], all)
+
+
+func _lay_at(id: int, at: Transform3D, now: bool) -> void:
+	var it := kitchen.thing(id)
+	if it == null:
+		return
+	it.home = at
+	for p: Array in kitchen._laid:
+		if p[1] == id:
+			p[2] = at
+	if now:
+		it.global_transform = at
+		it.reset_physics_interpolation()
+
+
+## Where the first board, the jug, the tray and the bowls lie on the open cart: number -> place. The jug stands between two who ride on the side, the tray
+## behind them, the bowls in two piles at its end
+func _lies() -> Dictionary:
+	var out := {0: on_tail(0.20, -0.13, PI * 0.5), 3: Transform3D(Places.on_counter("jug").basis, Vector3(0.31, 1.002, -0.16)), 6: on_bed(1.14, -0.02, 0, 0.002), TRAY: on_bed(0.70, -0.275, 0, 0.002),
+		7: on_bed(1.39, -0.05, 140, 0.042)}
+	var three := [on_bed(1.39, -0.25, 30, 0.002), on_bed(1.39, -0.05, 80, 0.002), on_bed(1.39, -0.25, 10, 0.042)]
+	for p: Array in kitchen._laid:                           # their numbers come after all that lies on the table, and that is more in a test than in the real game
+		if p[0] == "bowl" and p[1] > 7 and p[1] < 100 and three:
+			out[p[1]] = three.pop_front()
+	return out
+
+
+## and where this one goes that only comes now (evening/kits.gd), wherever the first cart stands today. `other`: where it lies in the endless game.
+## There it goes if it has no place of its own on the first cart, and as soon as the kitchen cart stands there, which is laid like that one
+func place_of(id: int, other: Transform3D) -> Transform3D:
+	var on_kitchen := kitchen_cart.stage == KitchenComes.DONE and absf(other.origin.x) < Kitchen.TABLE.x and absf(other.origin.z) < Kitchen.TABLE.y
+	return other if on_kitchen or not _lies().has(id) else stand * _lies()[id]
+
+
+## the carry tray has come: one of them, on the cart. Once there is a kitchen it waits on that, as in the endless game
+func has_tray() -> void:
+	for p: Array in kitchen._laid.duplicate():
+		if p[1] == TRAY + 1:
+			kitchen._laid.erase(p)
+	kitchen.remove_item(TRAY + 1)
+	if kitchen_cart.stage != KitchenComes.DONE:
+		_lay_at(TRAY, place_of(TRAY, Transform3D()), true)
 
 
 ## a place on the bed of the cart
@@ -410,7 +434,7 @@ func _ladle() -> void:
 	if it == null:
 		return
 	var there := fire.up or fire.packed                      # it hangs over the fire, or travels with its ladle in it
-	var leans := not there and it.holders.is_empty() and (it.inside is Hung or it.global_position.distance_to(fire.global_position) < 1.6 or it.global_position.y < -5.0)
+	var leans := not there and it.holders.is_empty() and (it.inside is Hung and it.inside.id == Tripod.POT or it.global_position.distance_to(fire.global_position) < 1.6 or it.global_position.y < -5.0)
 	it.home = _in_pot(it) if there else Transform3D(Basis(Vector3.UP, 0.38) * Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.50 - OpenCart.HALF.x, OpenCart.TOP + 0.052, 0.0))
 	if leans:                                                # the pot goes away with the cart, its ladle lies down on it
 		if it.inside is Hung:
@@ -524,7 +548,7 @@ func _hint(dt: float) -> void:
 	if step == 4 and (_camped or fire.packed or kitchen_cart and kitchen_cart.stage == KitchenComes.DONE):      # they take it down themselves, to travel on
 		return
 	if step < 9:
-		kitchen.say(["The camp is cold. Bring the stones to the ring.", "Now the wood and the dry leaves.", "Now the wood and the dry leaves.", "Now it only needs a spark.", "The poles are still on the ground."][step])
+		kitchen.say(["The kitchen has no fire yet. Bring the stones to the ring.", "Now the wood and the dry leaves.", "Now the wood and the dry leaves.", "Now it only needs a spark.", "The poles are still on the ground."][step])
 
 
 ## what is still to be done until the camp stands, and until the new kitchen is open: the row at the top, see ui/steps.gd.
@@ -910,12 +934,12 @@ func dry() -> Array:
 func next_gift(g: Gifts) -> String:
 	if roof == NONE and JourneyRain.known(Day.number, Day.hour):
 		return "roof" if g.slot_of("roof") < 0 else ""
-	if roof == DONE and kitchen_cart.stage == KitchenComes.NONE and "kitchen" not in g.owned and g.slot_of("kitchen") < 0 and (kitchen.get_node("Stable") as Stable).visit == null:
+	if roof == DONE and kitchen_cart.stage == KitchenComes.NONE and "kitchen" not in g.owned and g.slot_of("kitchen") < 0 and (kitchen.get_node("Stable") as Stable).visit == null and not (kitchen.get_node("Trader") as Rounds).near_camp():
 		return "kitchen"
 	if g.slots.slice(0, Gifts.BY_ROAD).any(func(s: Dictionary) -> bool: return not s.is_empty()):
 		return ""
-	for id: String in ["cushions", "sack_8", "mittens"]:
-		if id not in g.owned and g.slot_of(id) < 0:
+	for id: String in ["beef", "blades", "catdish", "jug", "saddle", "cushions", "tray", "baskets", "sack_8", "rods", "saws", "barrow", "mittens"]:
+		if id not in g.owned and g.slot_of(id) < 0 and not Worth.gift(id).is_empty() and Gifts.there(Worth.gift(id)):
 			return id
 	return ""
 

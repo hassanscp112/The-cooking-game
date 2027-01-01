@@ -24,6 +24,10 @@ func motion() -> String:
 	return "round"
 
 
+func alone(t: float) -> Vector2:
+	return rounds(t, 0.34)
+
+
 func _pizzas() -> Pizzas:
 	return f.cook.kitchen.get_node_or_null("Pizzas") as Pizzas
 

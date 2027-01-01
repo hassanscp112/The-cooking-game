@@ -40,9 +40,9 @@ func story() -> void:
 		await get_tree().physics_frame
 	print(t.state, " ", t.pot_said)
 	if "cart" in arg:
-		await see("cup", Vector2(0.15, -0.72), Clearing.FIRE + Vector3(0.0, 1.1, 0.0), 0.1)
+		await see("cup", Vector2(0.15, -0.72), Clearing.CAMP + Vector3(0.0, 1.1, 0.0), 0.1)
 	elif t.state == "helping":
-		await see("cup", Vector2(-1.25, 3.7), Clearing.FIRE + Vector3(-0.35, 1.12, 0.75), 0.1)
+		await see("cup", Vector2(-1.5, 3.3), Clearing.CAMP + Vector3(0, 0.80, 0), 0.1)
 	else:
 		var to: Vector3 = t.spot + Body.dir(t.yaw) * 1.35
 		await see("cup", Vector2(to.x, to.z), t.spot + Vector3(0, 0.85, 0), 0.1)
