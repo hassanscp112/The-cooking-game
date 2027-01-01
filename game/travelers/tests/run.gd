@@ -950,7 +950,9 @@ func _skin(sk: Skeleton3D) -> Dictionary:
 func _sizes() -> void:
 	for z: Vector2 in [Vector2(1, 1), Vector2(0.80, 0.9), Vector2(1.15, 0.95), Vector2(1.0, 1.35), Vector2(1.08, 0.72)]:
 		g.figure = StandIn.build.bind(z.x, z.y)
+		g.next_kind = "wanderer"                                   # the lantern one's own gesture, its bowl held far out, is made for its long arms
 		var t := guest()
+		g.next_kind = ""
 		for i in 40:
 			await get_tree().process_frame
 		var foot := 0.0
