@@ -6,7 +6,7 @@ T=$(mktemp -d)
 play() { timeout 60 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 play "start; until 2; wait 3.5; slips 3; go 1.2 3.6; to 0 1.1 0; own knife; wait .5; home; wait 2.5; own salt_cellar; wait .5; home; wait 2; go 0 -1.1; to 3 1.5 -6; wait 3; scorch meat 0.98; wait .4; ease; wait 4" a &
 sleep 0.5
-play "wait 1; join 127.0.0.1; until 2; wait 1; go 0 -1.1; to 3 1.5 -6; seen knife 7; wait 4.5; ease; wait 1" b &
+play "wait 1; join 127.0.0.1; until 2; wait 1; go 0 -1.1; to 3 1.5 -6; seen knife 7; wait 5.6; ease; wait 1" b &
 wait
 grep -hE "SCRIPT ERROR|rpc" "$T/a" "$T/b"
 grep -h "EASE\|SEEN" "$T/a" | sed 's/^/a /'
