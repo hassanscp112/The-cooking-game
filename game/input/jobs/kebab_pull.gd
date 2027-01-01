@@ -37,6 +37,10 @@ func motion() -> String:
 	return "side"
 
 
+func alone(_t: float) -> Vector2:
+	return Vector2(0, 0.45)
+
+
 func _wraps() -> Wraps:
 	return (f.cook.kitchen.get_node("Manqal") as Manqal).wraps
 

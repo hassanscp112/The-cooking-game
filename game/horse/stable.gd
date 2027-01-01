@@ -125,7 +125,7 @@ func _step(at: Vector3, loud: float) -> void:
 static func on_stones(p: Vector2) -> bool:
 	if _cobbles.is_empty():
 		var half: float = Clearing.camp().road_half
-		for road: Array in [Clearing.camp().road, VillageLand.info().road]:
+		for road: Array in [Clearing.camp().road, VillageLand.info().get("road", [])]:
 			for i in road.size() - 1:
 				var a := Vector2(road[i][0], road[i][1])
 				var b := Vector2(road[i + 1][0], road[i + 1][1])

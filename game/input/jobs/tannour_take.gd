@@ -43,6 +43,10 @@ func motion() -> String:
 	return "round"
 
 
+func alone(t: float) -> Vector2:
+	return rounds(t, 0.45, 1.4)
+
+
 func either() -> bool:
 	return false
 

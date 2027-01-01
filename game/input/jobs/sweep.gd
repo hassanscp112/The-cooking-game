@@ -1,7 +1,7 @@
 extends HandJob
 ## Swiping cut pieces up, many at once. With the knife: its flat side goes over the board, and what it passes hops onto it.
 ## With an empty hand: you take one piece and the ones around it come along; hold on and swipe, and the hand gathers the rest.
-## A short press is enough too: then it fetches by itself what lies close by. Go on over a pot without letting go, and it all goes in.
+## A short press is enough too, or holding still: then it fetches by itself what lies close by. Go on over a pot without letting go, and it all goes in.
 ##
 ## On slices the knife can also chop them smaller, see chop.gd: press and stay there a moment and it chops. A swipe or a click sweeps.
 ##
@@ -42,6 +42,7 @@ var _blade := Vector3.FORWARD
 var _high := 1.0                 # height of the ground there
 var _clear := 0.0                # and how high above it something stands in the way
 var _fetch := false              # short press: it goes on by itself
+var _stayed := false             # you only held, and it began to fetch on its own
 var _spent := 0.0
 var _dwell := 0.0
 var _hiss := 0.0
@@ -75,7 +76,7 @@ func title() -> String:
 
 
 func motion() -> String:
-	return "side"
+	return easiest("side")
 
 
 func _find_jobs() -> void:
@@ -299,6 +300,7 @@ func begin(on: Item, at: Vector3) -> void:
 	_t = 0.0
 	_moved = 0.0
 	_fetch = false
+	_stayed = false
 	_spent = 0.0
 	_dwell = 0.0
 	_aim = at
@@ -384,6 +386,12 @@ func _reach(dt: float) -> Transform3D:
 
 
 func _sweep(dt: float) -> Transform3D:
+	if not _stayed and helped() and not _fetch and not _pushed and f.grip and f._still > FlatHands.WAITS and _moved < 0.06:      # you only hold: it fetches what lies there by itself, as after a click
+		_stayed = true
+		if _bare:
+			_fetch_bare()
+		else:
+			_start_fetching()
 	var k := f.cook.kitchen
 	var it := f.hand().held
 	var heap := _heap()
@@ -506,6 +514,13 @@ func _takes(o: Food) -> bool:
 	return on == null or on == _tray
 
 
+func _fetch_bare() -> void:
+	_fetch = true
+	_first = true
+	_spent = 0.0
+	_idle = 0.0
+
+
 func _start_fetching() -> void:
 	_find_nub()
 	_state = SWEEP
@@ -616,10 +631,7 @@ func end(_m: float, seconds: float) -> void:
 	var it := f.hand().held
 	if seconds < 0.30 and _moved < 0.05:
 		if _bare:
-			_fetch = true
-			_first = true
-			_spent = 0.0
-			_idle = 0.0
+			_fetch_bare()
 		else:
 			_start_fetching()
 	elif it and _heap().loaded(it) and _pace.length() > 0.15:   # let go on the way to a pot: it still gets there

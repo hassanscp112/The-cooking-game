@@ -34,6 +34,10 @@ func motion() -> String:
 	return "down"
 
 
+func alone(_t: float) -> Vector2:
+	return Vector2(0, 0.34)
+
+
 func spare(held: Item) -> bool:
 	return held is TannourCushion
 

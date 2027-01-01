@@ -46,6 +46,10 @@ func motion() -> String:
 	return "side" if go.x > 0.0 else "left"
 
 
+func alone(_t: float) -> Vector2:
+	return toward(_s.global_basis * Vector3(-_begins, 0, 0)) * 0.24 if is_instance_valid(_s) else Vector2.ZERO
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if not held is BreadStick or _sticks() == null:
 		return null

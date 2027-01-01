@@ -5,13 +5,15 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 ## Play
 | | Mouse | Finger |
 |---|---|---|
-| Look around | move the mouse | drag on an empty place |
-| Take a thing | aim the dot at it and click, or E. The crates never run out | tap it |
-| Put it down, drop it in, cover with it | aim and click, on a table or on the ground. It always works: is there no room, it goes to the nearest free place, or where it came from. What was put on the ground stays there | tap the place |
-| Throw anything: a carrot, a board, a full bowl | right button or G, where you look. Held, the arm waits drawn back. Too early counts too | the button over the arrow, to the middle of the picture |
-| Put away what you hold | R: back to its place, by hand if that is in reach, else it flies there. An onion goes into its crate. A meal, or what has no place, comes to stand close by | the small button over the throwing one |
+| Look around | move the mouse | swipe, wherever you like |
+| Take a thing | aim the dot at it and click, or E. The crates never run out | tap it. Is it too far away, you walk there and take it. Or put the thumb on the big mitten: it does what the dot in the middle is on |
+| Put it down, drop it in, cover with it | aim and click, on a table or on the ground. It always works: is there no room, it goes to the nearest free place, or where it came from. What was put on the ground stays there | tap the place on a table, near or far. A tap on the ground only walks there |
+| Throw anything: a carrot, a board, a full bowl | right button or G, where you look. Held, the arm waits drawn back. Too early counts too | the button beside the mitten, to the middle of the picture |
+| Put away what you hold | R: back to its place, by hand if that is in reach, else it flies there. An onion goes into its crate. A meal, or what has no place, comes to stand close by | the small button over the mitten |
 | See every order | hold Tab, from anywhere; a short tap keeps them there | the button beside the menu |
-| Pour, stir | aim at the vessel, hold and move | hold on the vessel and move |
+| **Any work** | **hold the button: it goes on calmly by itself, and stops the moment you let go. Moving while you hold steers it or makes it faster, and is never needed. A click does one useful bit of it** | **hold the finger on it; a tap is one bit** |
+| Pour | aim at the vessel and hold: a calm stream. Pull down for more, push up for less. A click is one splash. A whole bucket, or a bowl back into the big pot, tips right over. Food slides out of a pan, a click is all of it | hold on the vessel; tap |
+| Stir, scoop | aim at the pot with the ladle and hold: it goes round. A click with an empty ladle is one scoop | the same |
 | Knead | aim at the dough with an empty hand, hold, push away and pull back: the edge comes along and is folded over | the same on the dough |
 | Roll out | take the pin, hold it over the dough and move to and fro | the same |
 | Whirl a sheet | a thin sheet of dough in the hand, look up from the table, hold and go round: on two fists it gets wide and thin | the finger on the sheet, go round |
@@ -23,8 +25,8 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Bake it | take the peel to the breads and press: those that lie together come along, a press on another one adds it. Then press in the oven, and press there again to take them out. Close to the flames they get dark | the same |
 | Open a bun | the knife at its side, not over its back: hold and move to and fro. It is a lid and a floor, and anything can lie between them | the same |
 | Bake bread | lay a thin sheet on the hot iron plate; with an empty hand hold its edge and push away to turn it over; click takes it off | the same |
-| Chop | hold the button on a vegetable that lies on a board: the right knife comes by itself, the other hand holds the food and turns it across if it lies the wrong way. Move sideways along it, slow is thin, fast is thick. A click with the knife in the hand is one cut, the wheel turns the knife | hold on the food and move; a second finger turns the knife |
-| And into the pot | go on holding and push away from you: every slice goes along, into the pot that lies that way | the same |
+| Chop | hold the button on a vegetable that lies on a board: the right knife comes by itself, the other hand holds the food and turns it across if it lies the wrong way. Move sideways along it, slow is thin, fast is thick. A click with the knife in the hand is one cut, the wheel turns the knife | rest the finger on the food, the knife comes; then up and down as with a knife, every stroke is a slice. Or sideways as with the mouse. A second finger turns the knife |
+| And into the pot | go on holding and push away from you: every slice goes along, into the pot that lies that way | the same with one long flick |
 | Take the next food with the knife in the hand | click on it: the other hand takes it, a click on the board lays it there | tap |
 | Put the knife away | click on the bare table, on an empty board, on the ground or on the rest | tap there |
 | Knock a pomegranate empty | cut it, then click on a half | tap on a half |
@@ -32,13 +34,13 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Tip them in | aim at the pot and click, or go on over the pot without letting go. The same with the whole cutting board | tap the pot |
 | Lay them down | aim at the table and click | tap there |
 | Use both hands | with something in one hand take a second thing: the other hand does it. Q changes which hand you move. Pot in one hand and glass in the other: hold and pour, the glass comes under the stream by itself | tap; a tap on what the other hand holds changes them |
-| Give it to a traveler | aim at the traveler with the food in your hand and click | tap the traveler |
-| Drag and drop | hold, move, let go | the same |
+| Give it to a traveler | aim at the traveler with the food in your hand and click | tap the traveler, from anywhere: you walk there and give it |
+| Drag and drop | hold, move, let go | rest the finger on it until it is in the hand (0.2 s), move, let go. At the edge of the picture the view turns along |
 | Shop in the pantry | a click takes one. Hold on a crate: a basket comes onto your arm from the wagon and one after the other hops in; move over other crates and they come too. With the full basket click on the table or on a cutting board: all of it lies there | the same with a finger |
-| Run | WASD | stick, lower left |
+| Run | WASD | the left thumb, anywhere at the lower left: the stick comes up under it. Or a tap on the ground |
 | Sprint | Shift | push the stick out over its ring |
-| Jump | Space | the arrow, lower right |
-| Toss food | aim far away and click; the dot grows when it will land in a pot or a friend's hands. Tools and full things are put down instead | tap there |
+| Jump | Space | the small arrow beside the mitten |
+| Toss food | aim far away and click; the dot grows when it will land in a pot or a friend's hands. Tools and full things are put down instead | the big mitten; a tap walks there |
 | Catch | an empty hand does it by itself | the same |
 | Take a handful of minced meat | click on the meat in the basin with an empty hand. With the ball in your hand press on the meat again for more. The basin itself is taken by its rim | tap the meat |
 | Smash a burger | the smashing iron over a ball on the plate or in the pan, hold and pull down. The faster, the more lace | hold on it and pull down |
@@ -59,6 +61,29 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Feed a cat | hold a small piece of meat, fish or cheese, aim at it and click | tap it |
 | Menu | Esc | three lines, or the phone's back |
 | In the menus | point and click, or arrows and Enter, or a controller | tap |
+
+### With a controller
+
+Everything above goes with a controller too. The first button or stick that is touched takes over, a key or a hand on the mouse takes it back, at any moment.
+
+| Cooking | | In menus | |
+|---|---|---|---|
+| Left stick | walk; pressed in: run, until one stands still | Left stick, arrows | the next line |
+| Right stick | look; while a hand works it moves that hand | A | yes (on Nintendo's the right one) |
+| Right trigger (or X) | the right hand: everything a mouse button does | B | back |
+| Left trigger | the left hand: takes with that hand, puts down what it has | LB, RB | turn the pages of the book |
+| RB | throw; held, the arm waits drawn back | Start | puts the slate away |
+| LB held and right stick, or arrows left and right | turn what one holds | **Writing** | the letters come as a board: A writes, X rubs out, Y a gap, RB capitals, Start done |
+| A | jump, off the cart too | | |
+| B | what one holds goes back to its place | **On the cart's bench** | |
+| Y | the things in both hands change places | Left stick | drives like WASD; pressed in: gallop |
+| Arrow up (or Back, or the touchpad) | every waiting order | A | gets off |
+| Start | the slate | | |
+
+- `input/pad.gd` (`PadInput`) is all of it. It sets the same few words of `FlatHands` as the mouse does, so a new part needs nothing of its own. What a job does with the mouse's way (`drag`) comes from the right stick.
+- `input/soft_aim.gd` slows the look a little over things one can take. "Look speed" on the page Settings is the stick's own as long as a controller plays, "Rumble" stands on the page Comfort.
+- Pictures: `PadInput.on` says whether a controller plays, `PadMarks.draw` draws a button as it looks on this one (Xbox, PlayStation, Nintendo; no brand's sign). Never write a key's name on the glass without asking it.
+- `ui/pad_keys.gd` the board with letters, for any `LineEdit` on the slate and in the book.
 
 The hand finds its own way: it reaches, closes and places by itself, and the player only drives one simple motion at a time. The first controls, where the mouse moved the hand directly, were too hard. They are kept in `../archive/hands-v1/`.
 
@@ -201,6 +226,12 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     CookingHands.exe -- practice 300                         # a finished build plays by itself for 300 seconds, then closes
     godot --headless --fixed-fps 60 res://tests/out_of_pot.tscn  # a cup out of a pot comes alone, over the rim and not through the wall; every kind in every vessel. `-- _other_vessels` with PART=0..3: a quarter each
     bash tests/out_of_pot_two.sh                                 # two players at one pot: each takes only its own thing, the pot stays for both
+    godot --headless --fixed-fps 60 res://tests/pad.tscn -- _each_hand _cutting      # cooking with a controller alone, by a thumb that is a fifth of a second late; the parts: tests() in pad.gd
+    godot --headless --fixed-fps 60 res://tests/pad_menu.tscn   # start, settings, a friend's number, the book, with a controller
+    godot --headless --fixed-fps 60 res://tests/pad_ride.tscn -- packs journey       # the road with a controller: packs, rides, sits
+    godot --headless --fixed-fps 60 res://tests/pad_dish.tscn [-- journey]           # one soup from the crate until a traveler has eaten it, with a controller alone
+    tests/pad_two.sh                                         # a friend with a controller at somebody else's cart
+    OUT=/tmp/pad xvfb-run -a godot res://tests/pad_shots.tscn                      # pictures of all its hints and pages
     godot --headless --fixed-fps 60 res://tests/moving.tscn  # running, jumping, throwing, catching, shoving, also by finger
     godot --headless --fixed-fps 60 res://ease/tests/ease.tscn    # putting away one of every kind, all orders, the burning sign, names, comfort. PART=0/4 with `-- _all_away`: a quarter of the kinds
     godot --headless --fixed-fps 60 res://ease/tests/tidy.tscn    # "Tidy the table": what goes home, what stays, and that nothing else in the kitchen changes. On a journey: tidy_journey.tscn
@@ -476,7 +507,10 @@ No fish ever shows a face. In the water it is a shadow with a tail (`shoal.gd`).
 - How hard and how long each fish fights: `PUSH`, `TOW`, `LASTS` in `rod.gd`.
 - More rods: a `hazel_stick` (`kitchen.make`) in an empty fork, and three times round it with the cord. While nothing in the group "hazel" grows in the forest, all four rods are there from the start.
 - Who gives the pond: `water_at`, `touched` and the group "water" of `world/`, the jetty from `Clearing.camp()`. Rods, line, trunk and fish call `Mirror.shows`.
-- `HandJob.glass()`: what a finger does with a thing in the hand, "hand" (work at once), "look", or "pull". `HandJob.walks()`: a job that takes you there by itself.
+- `HandJob.alone(t)`: the movement the hands make by themselves while a player only holds, in heights of the picture a second. Every new job with a movement needs one (`rounds`, `away_and_back`, `side_to_side`, `toward` are ready-made), then the little picture shows "hold" instead of the movement. All of it hangs on one switch, `Settings.now.helps` ("Helping hands" on the slate's page Comfort; `USUAL` in `ui/settings.gd` says how it begins): off, and only what the player moves happens. Ask `HandJob.helped()` before anything goes on alone. Moving by hand has to get at least 1.4 times as much done, `tests/easy.tscn -- _by_hand`. `tests/easy.tscn -- _press` checks that a click and a plain hold both do something. What the line under the dot says: `ease/deeds.gd`.
+- **Fingers** are `input/touch.gd`, and its first lines say all there is to them. A swipe looks around, unless `HandJob.at_once()`: the tool in the hand is made for what is under the finger. What is too far away for a tap is `input/errand.gd`: it finds the way round tables (`tests/errand_cost.tscn` measures it), walks, and plays the tap there. `input/soft_aim.gd` slows the view over something usable, `input/lessons.gd` are the three little pictures of the very first time, `Sfx.FEEL` says which sounds of the own hands make the phone tremble. Checks: `tests/thumbs.tscn`; film with the fingers drawn in: `tests/film_fingers.tscn`.
+- **A phone has only the endless game** and the clearing (Hassan, 2027-01-01): `Phone.here()` in `core/phone.gd`. No JOURNEY in the menu, a saved one stays where it is, a friend's can't be joined, and the village isn't there. `PHONE=1` in front of the command makes a computer do the same. Check: `tests/on_phone.tscn`.
+- `HandJob.glass()`: what a finger does with a thing in the hand, "hand" (work at once), "look", "pull" or "up". `HandJob.walks()`: a job that takes you there by itself.
 - Shapes and picture: `python3 tools/art/fishing.py SCANS game/fishing/art` from the repo root; the fish themselves are the seafood part's. Sounds: `python3 tools/sound/fishing.py RECORDINGS`, sources in `fishing/sound/SOURCES.md`.
 
 ### Day and night

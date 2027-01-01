@@ -390,8 +390,12 @@ func _in_and_out() -> void:
 	await pick(ladle, Vector3(0, 0.25, 0.237))
 	await look(pot, Vector3(0, 0.08, 0))
 	await click()
+	await wait(0.8)
+	check("a click with the empty ladle is one scoop", held() == ladle and k.ask("pours", ladle), held())
+	await look(pot, Vector3(0, 0.08, 0))
+	await click()
 	await wait(0.6)
-	check("the ladle lies across the pot", ladle in k.riders(pot) and held() == null, ladle.global_position - pot.global_position)
+	check("and with the full one it stays in there: the ladle lies across the pot", ladle in k.riders(pot) and held() == null, ladle.global_position - pot.global_position)
 	check("its handle leans over the rim", (ladle.global_transform * Vector3(0, 0.318, 0.287)).y > k.rim_of(pot), ladle.global_transform * Vector3(0, 0.318, 0.287))
 	out.call("the ladle")
 	await pick(ladle, Vector3(0, 0.265, 0.248))
@@ -437,13 +441,16 @@ func _putting_down() -> void:
 				if o != it and o not in it.cargo:
 					before[o] = o.global_position
 			await put(rng.randf_range(-0.7, 0.7), rng.randf_range(-0.7, 0.1))
+			if k.flat.state == FlatHands.POUR:                # there was a bowl under it: then all that is in it goes in there
+				await wait(2.5)
+				continue
 			await wait(0.3)
 			if held():
 				k.flat.done.erase("x")                           # no room there, or it fits into something: also fine
 			for o: Item in before:
 				if o.holders:                                      # you clicked right on it: the other hand took it
 					continue
-				check("putting the %s down moves no %s" % [kind, o.kind], o.global_position.distance_to(before[o]) < 0.012, o.global_position - before[o])
+				check("putting the %s down moves no %s" % [kind, o.kind], Vector2(o.global_position.x - before[o].x, o.global_position.z - before[o].z).length() < 0.012, o.global_position - before[o])      # a carrot may turn on to its side by itself
 			if held() == null:
 				var on := it.global_position.y > 0.99 and it.global_position.y < 1.3
 				check("the %s lies on the table, or if that is full on the ground before you" % kind, on or it.global_position.y < 0.1 and it.laid and kind in ["board", "basket"], it.global_position)
@@ -574,6 +581,7 @@ func _fingers() -> void:
 	var a := _on_glass(o2.global_position + Vector3.UP * 0.03)
 	var b := _on_glass(Vector3(0.55, 1.0, -0.64))
 	_finger(0, a, 1)
+	await wait(0.3)                                          # it rests a moment: a swipe at once would look around
 	await _slide(0, a, b, 0.6)
 	await wait(0.1)
 	_finger(0, b, -1)
@@ -583,7 +591,7 @@ func _fingers() -> void:
 	var bowl := thing("bowl")
 	a = _on_glass(bowl.global_position + Vector3.UP * 0.05)
 	_finger(0, a, 1)
-	await wait(0.25)
+	await wait(0.3)
 	b = _on_glass(pot.global_position + Vector3.UP * 0.1)
 	await _slide(0, a, b, 0.5)
 	await wait(0.6)
@@ -597,9 +605,9 @@ func _fingers() -> void:
 	# looking around, walking
 	var yaw := k.my_cook().yaw
 	_finger(0, Vector2(0.8, 0.2), 1)
-	await _slide(0, Vector2(0.8, 0.2), Vector2(0.6, 0.2), 0.3)
-	_finger(0, Vector2(0.6, 0.2), -1)
-	check("dragging looks around", absf(angle_difference(yaw, k.my_cook().yaw)) > 0.3, k.my_cook().yaw - yaw)
+	await _slide(0, Vector2(0.8, 0.2), Vector2(0.4, 0.2), 0.3)
+	_finger(0, Vector2(0.4, 0.2), -1)
+	check("dragging looks around", absf(angle_difference(yaw, k.my_cook().yaw)) > 0.3, angle_difference(yaw, k.my_cook().yaw))
 	check("and keeps the bowl in the hand", held() == bowl)
 	var at := k.my_cook().place
 	var s := main.hud.stick_at() / main.hud.size

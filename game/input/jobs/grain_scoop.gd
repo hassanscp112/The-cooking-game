@@ -28,6 +28,10 @@ func motion() -> String:
 	return "side"
 
 
+func alone(t: float) -> Vector2:
+	return rounds(t, 0.38)
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	_g = Grains.at(f.cook.kitchen)
 	if _g == null or held == null or hit.is_empty() or held.kind == "ladle":
