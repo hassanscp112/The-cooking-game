@@ -141,6 +141,11 @@ func _on_it(v: Item) -> Array[Item]:
 	return out
 
 
+## so near to a round thing that stays that it would stand on its foot
+func _leans(it: Item, to: Transform3D, homes: Dictionary) -> bool:
+	return kitchen.items.any(func(o: Item) -> bool: return o != it and not homes.has(o) and not o.holders and o.is_vessel() and absf(o.global_position.y - to.origin.y) < 0.05 and o.global_position.distance_to(to.origin) < o.wide() + it.wide())
+
+
 ## is that its usual place, in there? The loaves live in their basket, the walnuts in their bowl
 func _lives_in(o: Item, v: Item) -> bool:
 	var p := v.home.affine_inverse() * o.home.origin
@@ -173,7 +178,7 @@ func _beside(it: Item, homes: Dictionary) -> Variant:
 		for i in 12:
 			var at := to.translated(Vector3(0.12 * ring, 0, 0).rotated(Vector3.UP, TAU * i / 12.0))
 			var under := space.intersect_ray(PhysicsRayQueryParameters3D.create(at.origin + Vector3.UP * 0.05, at.origin + Vector3.DOWN * 0.06, 1))
-			if under and not homes.keys().any(func(o: Item) -> bool: return o != it and homes[o].origin.distance_to(at.origin) < o.wide() + it.wide()) and not _taken(it, at, homes, true):
+			if under and not homes.keys().any(func(o: Item) -> bool: return o != it and homes[o].origin.distance_to(at.origin) < o.wide() + it.wide()) and not _taken(it, at, homes, true) and not _leans(it, at, homes):
 				return at
 	return null
 
