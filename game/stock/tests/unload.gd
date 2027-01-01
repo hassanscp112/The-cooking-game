@@ -1,6 +1,6 @@
 extends "res://market/tests/buy.gd"
 ## A full basket is unloaded with one press, a handful at a time, and a bag is poured into its jar:
-##   godot --headless --fixed-fps 60 res://stock/tests/unload.tscn -- [_basket ...]        OUT=dir: what the cook sees of it, and a friend, on a screen
+##   godot --headless --fixed-fps 60 res://stock/tests/unload.tscn -- [_basket ..., _empty_bags]        OUT=dir: what the cook sees of it, and a friend, on a screen
 
 const FOODS := ["tomato", "potato", "garlic", "lentils", "oil", "black_pepper", "flour", "honey"]
 
@@ -226,3 +226,17 @@ func _endless() -> void:
 	check("in the endless game R says nothing of it", main.hud._backs == "", main.hud._backs)
 	await wait(0.2)
 
+
+## poured out, they are empty, and look like themselves
+func _empty_bags() -> void:
+	await _begins()
+	for id: String in ["rice", "oil", "lentils", "charcoal"]:
+		var it := k.make("bag_" + id, k.new_id(), Transform3D(Basis(), Vector3(6.6, 2.0, 8.0))) as Item
+		it.freeze = true
+		it.call("runs_empty")
+		await wait(1.5)
+		var now := it.skin.mesh.surface_get_arrays(0)
+		var at: Array = it.places()[it.card.model] if it.places().has(it.card.model) else [0.0, 0.0, 1.0, 1.0]
+		var mine := Rect2(at[0], at[1], at[2], at[3]).grow(0.002)
+		check("%s: nothing left in it, and its own picture" % id, now[0].size() == it._bare.surface_get_arrays(0)[0].size() and Array(now[Mesh.ARRAY_TEX_UV]).all(func(u: Vector2) -> bool: return mine.has_point(u)), now[0].size())
+		k.remove_item(it.id)
