@@ -418,7 +418,7 @@ func _pieces() -> void:
 ## Hassan: "They shouldn't spin. I want to feel that they're actually in the soup, that they are heavy"
 func _weight() -> void:
 	var pot := thing("pot")
-	l.brews[pot.id] = Brew.new({"water": 3000.0}, 20.0)
+	l.brews[pot.id] = Brew.new({"water": 5500.0}, 20.0)       # in less than that the meat is a heap that looks out, and a carrot may lie on it
 	throw_in("meat", 4)
 	await wait(1.0)
 	throw_in("carrot", 5)
@@ -509,6 +509,7 @@ func throw_in(kind: String, n: int) -> void:
 		var s: Vector2 = f.lump.along(Vector3.BACK)
 		heap.append(k.get_node("Cuts")._split(f, Vector3.BACK, s.x + (s.y - s.x) / (float(n) - i), k.new_id(), true, 1))
 	for i in heap.size():
+		heap[i].freeze = false                                # one from the crate lies there like stone
 		heap[i].global_position = pot.global_position + Vector3(0.05 * cos(i * 2.4), 0.24 + 0.03 * i, 0.05 * sin(i * 2.4))
 		heap[i].reset_physics_interpolation()
 		heap[i].linear_velocity = Vector3.ZERO

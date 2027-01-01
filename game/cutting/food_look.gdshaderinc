@@ -50,6 +50,7 @@ uniform float shrink = 1.0;             // its water has gone: so much smaller
 uniform vec4 coat : source_color = vec4(0.0);      // a sauce that sticks to it, and how much
 uniform vec4 nature = vec4(0.0);        // what cooking did to it besides its colour, see Nature.look(): x glassy, y blistered, z its skin has torn, w wilted
 uniform float wet = 0.0;
+uniform float leafy = 0.0;              // 1: leaves that swim in a soup
 uniform float gloss = 0.0;              // how much its skin shines, dry
 uniform vec4 dust = vec4(0.0);          // sumac, pepper: its colour, a: how thick it lies on whatever looks up
 uniform vec3 warmth = vec3(0.40, 0.205, 0.085);                                // light in the shade. The night's own is blue, and blue fat looks like tin
@@ -368,7 +369,9 @@ void fragment() {
 	if (dot(nature, vec4(1.0)) > 0.01) {
 		vec3 spot = place * 300.0;
 		if (nature.x > 0.0) {                                // glassy: one sees into it, so it is darker and deeper than raw, and it shines
-			c = mix(c, mix(vec3(0.34, 0.20, 0.10), vec3(0.78, 0.68, 0.42), smoothstep(0.50, 0.84, line_)), nature.x * (UV.x < -0.5 ? 0.80 : 0.45));
+			float far_ = smoothstep(0.0012, 0.0036, length(fwidth(place))) * wet;      // from afar its rings are finer than the picture, and would be a crowd of dots
+			vec3 seam_ = mix(vec3(0.34, 0.20, 0.10), vec3(0.50, 0.20, 0.26), wet);       // in a soup there is light from all sides, no dark pan under it
+			c = mix(c, mix(seam_, mix(vec3(0.78, 0.68, 0.42), vec3(0.84, 0.76, 0.54), wet), mix(smoothstep(0.50, 0.84, line_), 0.80, far_ * 0.7)), nature.x * (UV.x < -0.5 ? 0.80 + 0.12 * wet : 0.45));
 			shine = max(shine, 0.75 * nature.x);
 		}
 		if (nature.w > 0.0) {                                // wilted: dark, wet, lying on itself
@@ -508,6 +511,9 @@ void fragment() {
 #endif
 #endif
 #endif
+	if (leafy > 0.0) {                                       // leaves in a soup are so small that half of them is ink line: what is left has to be green
+		c = mix(c, c * vec3(1.9, 2.5, 1.2) + vec3(0.010, 0.030, 0.0), leafy);
+	}
 	EMISSION = (c * vec3(1.0, 0.88, 0.70) + 0.03) * 0.34 * lit;
 	ALBEDO = c * mix(vec3(1.0), mix(vec3(0.82), vec3(0.96, 0.91, 0.82), browns * smoothstep(0.22, 0.52, dot(c, vec3(0.3, 0.5, 0.2)))), wet);      // pale meat in a broth turns golden, not grey
 #ifdef CRUST
