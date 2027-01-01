@@ -1,7 +1,7 @@
 extends "res://cats/tests/film.gd"
 ## The cats' film with words for their dish:   godot res://catdish/tests/film.tscn -- OUT_DIR "start; freeze 1; scraps meat 1 carrot 2; seat Smoke 40; shot a"
 ## scraps KIND N ... (so many lie in it, cut small where one can), soup ML (is poured into it), seat NAME DEGREES (that cat eats already, 0 is the side
-## where the cook stands), hungry (all of them, now), dish (what is in it, and who is at it)
+## where the cook stands), hungry (all of them, now), dish (what is in it, and who is at it), ondish [S] (you look at it)
 
 var _n := 0
 
@@ -34,5 +34,12 @@ func _do(c: String) -> void:
 			var out := Vector2(0, -1).rotated(deg_to_rad(float(w[2])))
 			var p := Vector2(d.position.x, d.position.z) + out * float(x.kit.breed.eats)
 			x.starts(p, CampCat._towards(p, Vector2(d.position.x, d.position.z)), "eat")
+		"hungry":
+			for x: CampCat in (main.kitchen.get_node("Cats") as Cats).cats:
+				x.full = 0.0
+		"dish":
+			print("DISH ", d._inside.size(), " things, ", roundi(d.flows()), " ml, ", roundi(d.grain()), " ml of grains, for ", d.giver, ": ", (main.kitchen.get_node("Cats") as Cats).cats.map(func(x: CampCat) -> String: return "%s %s %s" % [x.name, x.plan, x.kit.pose]))
+		"ondish":
+			await _look(func() -> Vector3: return d.global_position + Vector3.UP * 0.06, float(w[1]) if w.size() > 1 else 0.3)
 		_:
 			await super(c)

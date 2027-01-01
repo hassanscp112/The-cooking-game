@@ -28,7 +28,8 @@ func _each(some: Array) -> void:
 		all._say_home()
 		for c in all.cats:
 			_was.erase(c.name)
-		await stand(2.75, -1.1, d.global_position)
+		var g := Places.ground("cat_dish")
+		await stand(g.cook.x - 0.3, g.cook.y, d.global_position)
 		await wait(0.5)
 		await call(t)
 	check("no cat made a jump on its way, %.3f m in one frame" % _jumps, _jumps < 0.12)
@@ -66,7 +67,7 @@ func put(kind: String, count: int, cut := false) -> Array[Item]:
 
 
 func left() -> float:
-	return d._inside.size() * 20.0 + d.wet() + d.dry() + (40.0 if d._noodles() else 0.0)
+	return d._inside.size() * 20.0 + d.flows() + d.grain() + (40.0 if d._noodles() else 0.0)
 
 
 ## They come and eat, until nothing is left. What was seen: {came, most, secs, cook: seconds one stood where the cook stands}
@@ -119,7 +120,7 @@ func _rice() -> void:
 	g.give(d.dish, g.grab(sack, 500.0, Vector2.ZERO, 0.1), Vector2.ZERO, 0.15)
 	k.remove_item(sack.id)
 	await wait(0.6)
-	check("rice is in it", d.dry() > 300.0, d.dry())
+	check("rice is in it", d.grain() > 300.0, d.grain())
 	ate("rice", await watch(90.0))
 
 
@@ -129,7 +130,7 @@ func _noodles() -> void:
 	Noodles.at(k).say("into", [b.id, d.dish.id])
 	(k.get_node("Liquids") as Liquids).fill(d.dish, {water = 300.0}, 45.0)
 	await wait(0.6)
-	check("noodle soup is in it", d._noodles() != null and d.wet() > 200.0)
+	check("noodle soup is in it", d._noodles() != null and d.flows() > 200.0)
 	ate("noodle soup", await watch(90.0))
 	await wait(1.0)
 	b = k.make("noodles", k.new_id(), Transform3D(Basis(), Vector3(0, 2.5, 0)))
@@ -145,7 +146,7 @@ func _noodles() -> void:
 func _sauce() -> void:
 	(k.get_node("Liquids") as Liquids).fill(d.dish, {tahini = 60.0, yogurt = 40.0}, 18.0)
 	await wait(0.4)
-	check("sauce is in it", d.wet() > 80.0, d.wet())
+	check("sauce is in it", d.flows() > 80.0, d.flows())
 	ate("sauce", await watch(90.0), 1)
 
 
@@ -209,16 +210,28 @@ func _moved() -> void:
 
 ## where no cat can get to it
 func _out_of_reach() -> void:
-	pass
+	await put("carrot", 1, true)
+	(k.get_node("Liquids") as Liquids).fill(d.dish, {water = 200.0}, 45.0)
+	for c in all.cats:
+		c.full = 999.0
+	await wait(5.0)
+	check("nobody can get there, it waits", left() > 200.0, left())
+	d._alone = 119.0
+	await wait(5.0)
+	check("and as long as a cook stands beside it nothing vanishes", left() > 200.0, left())
+	await stand(-5.0, 1.0, Vector3(-9, 1, 1))
+	await wait(40.0)
+	check("when nobody is near somebody from the forest eats it", left() < 12.0, left())
 
 
 ## heaped full: it still gets empty
 func _full() -> void:
 	for kind: String in ["potato", "carrot", "meat", "beetroot", "cucumber", "tomato"]:
-		await put(kind, 2, true)
+		await put(kind, 1, true)
 	await wait(1.0)
 	var many := d._inside.size()
-	var r := await watch(240.0)
+	check("heaped full, %d pieces" % many, many > 45)
+	var r := await watch(120.0)
 	ate("%d pieces" % many, r, 4)
 
 

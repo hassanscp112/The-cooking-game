@@ -121,6 +121,9 @@ func _decide(dt: float) -> void:
 		return
 	if _food():
 		return
+	if kit.pose == "eat" and plan != "dish":                 # its dish was carried away under its nose
+		sits_down()
+		return
 	if _bored > _patience:
 		if stays > 0.0:
 			_settles()
@@ -207,7 +210,7 @@ func _food() -> bool:
 
 ## There is something in their dish: to a free place at it
 func _goes_dish() -> bool:
-	var s: Array = all.dish().seat(self)
+	var s: Array = all.dish().free_side(self)
 	if s.is_empty():
 		return false
 	var mid := Vector2(all.dish().global_position.x, all.dish().global_position.z)

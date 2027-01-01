@@ -49,7 +49,7 @@ const GROUND := {
 	oven = {at = Vector2(2.95, -13.20), turn = -30.0, half = Vector2(0.73, 1.12), off = Vector2(0.0, -0.43), cook = Vector2(2.33, -12.13)},
 	split_wood = {at = Vector2(5.35, -12.95), turn = 40.0, half = Vector2(0.45, 0.26), cook = Vector2(4.74, -12.50)},
 	tower = {at = Vector2(5.30, 0.20), turn = 90.0, half = Vector2(0.35, 0.30), cook = Vector2(4.58, 0.20)},      # upright shawarma, its closed back to the bushes
-	cat_dish = {at = Vector2(2.75, -0.05), turn = 0.0, round = 0.35, low = true, cook = Vector2(2.75, -0.81)},      # where leftovers go, for the cats: beside the counter's left end, in sight of whoever cooks there
+	cat_dish = {at = Vector2(3.75, 1.75), turn = 40.0, round = 0.35, low = true, cook = Vector2(3.26, 1.17)},      # where leftovers go, for the cats: before the cart at the left, out of every way, with room round it for six of them, and a cook at the counter sees them eat
 	manqal = {at = Vector2(-4.40, -11.35), turn = -132.0, half = Vector2(0.99, 0.25), low = true, cook = Vector2(-3.91, -10.92), helper = Vector2(-4.22, -10.58)},      # its board for bread and sumac at the cook's right, next to the counter. low: one looks over it, 0.92 m at its highest
 	big_pot = {at = Vector2(-2.60, -13.75), turn = 340.0, round = 0.63, cook = Vector2(-2.18, -12.87)},               # the pot between you and the fire; the mouth of its own fire looks to the cart
 	spit = {at = Vector2(-8.90, -6.60), turn = -90.0, half = Vector2(1.20, 0.45), cook = Vector2(-8.05, -6.60), helper = Vector2(-8.90, -4.94)},      # whole animals and lying shawarma. The wheel is at its own +x end

@@ -162,6 +162,11 @@ func fits(p: Vector2, look: float, ahead: float, behind: float) -> bool:
 	for k: float in [ahead, 0.0, -behind]:
 		if _built(p + on * k):
 			return false
+	var d := kitchen.get_node_or_null("CatDish") as Node3D
+	if d:                                                    # the wood round their dish is lower than what the boxes here notice
+		var at := Vector2(d.global_position.x, d.global_position.z)
+		if Geometry2D.get_closest_point_to_segment(at, p + on * ahead, p - on * behind).distance_to(at) < CatDish.WOOD + 0.12:
+			return false
 	(_whole.shape as BoxShape3D).size = Vector3(0.30, TALL - LOW, ahead + behind)
 	_whole.transform.basis = Basis(Vector3.UP, look)
 	return not _hits(_whole, p + on * (ahead - behind) * 0.5)

@@ -60,7 +60,7 @@ static func scraps(it: Item) -> bool:
 
 # ------------------------------------------------------------ what the host's cats ask
 
-const BITE := 0.012              # kilos a cat takes at once of something big
+const BITE := 0.015              # kilos a cat takes at once of something big
 const SIP := 20.0                # millilitres
 const MOST_BITES := 12           # nothing is so big that it takes longer
 const BONES := ["bone", "chicken_bone"]      # nobody eats these in there: they are carried off
@@ -69,6 +69,7 @@ const FAR := 0.24                # what lies further from its mouth it pulls ove
 var giver := 0                   # who put the last of it in
 var fresh := 0.0                 # so long there has been something to eat, seconds
 var _much := 0.0
+var _alone := 0.0                # so long something has been in there and no cat came
 var _look := 0.0
 var _inside: Array[Item] = []
 var _eaten := {}                 # number of a thing -> bites that were taken of it
@@ -83,16 +84,36 @@ func _process(dt: float) -> void:
 	for it in kitchen.items:
 		if scraps(it) and holds(it) and (it.inside == dish or it.linear_velocity.length() < 0.6):
 			_inside.append(it)
-	var now := _inside.size() * 20.0 + wet() + dry() + (40.0 if _noodles() else 0.0)
+	var now := _inside.size() * 20.0 + flows() + grain() + (40.0 if _noodles() else 0.0)
 	if now > _much + 4.0:                                    # somebody has put something in
 		var c := _nearest()
 		giver = c.peer if c else giver
 	_much = now
 	fresh = fresh + 0.25 if now > 12.0 else 0.0
+	_nobody_comes(now > 12.0)
 	if _eaten.size() > 60:
 		for id: int in _eaten.keys():
 			if kitchen.thing(id) == null:
 				_eaten.erase(id)
+
+
+## A dish that stands where no cat of ours gets to: once the cooks are gone, somebody from the forest eats it
+func _nobody_comes(full: bool) -> void:
+	var cats := kitchen.get_node_or_null("Cats") as Cats
+	_alone = _alone + 0.25 if full and (cats == null or cats.count("dish") == 0) else 0.0
+	if _alone < 120.0 or kitchen.cooks.values().any(func(c: Cook) -> bool: return c.place.distance_to(Vector2(global_position.x, global_position.z)) < 7.0):
+		return
+	_alone = 119.0                                           # a bit of it every second or so
+	if _inside:
+		for it: Variant in _inside.slice(0, maxi(1, _inside.size() / 8)):
+			if is_instance_valid(it) and holds(it):
+				kitchen.vanish(it)
+	elif _noodles():
+		kitchen.vanish(_noodles())
+	if flows() > 0.0:
+		(kitchen.get_node("Liquids") as Liquids).drink(dish, 0.02, 0.0)
+	if grain() > 0.0:
+		Grains.at(kitchen).grab(dish, maxf(20.0, grain() * 0.1), Vector2.ZERO, 0.24)
 
 
 func _nearest() -> Cook:
@@ -104,12 +125,12 @@ func _nearest() -> Cook:
 	return best
 
 
-func wet() -> float:
+func flows() -> float:
 	var l := kitchen.get_node_or_null("Liquids") as Liquids
 	return l.brews[dish.id].amount() if l and l.brews.has(dish.id) else 0.0
 
 
-func dry() -> float:
+func grain() -> float:
 	var g := Grains.at(kitchen)
 	return g.ml(dish) if g else 0.0
 
@@ -120,7 +141,7 @@ func _noodles() -> NoodleBundle:
 
 
 ## Where this cat could stand and eat: [its place, the last corner of the way there], or [] if there is none. Nobody stands where the cook does
-func seat(c: CampCat) -> Array:
+func free_side(c: CampCat) -> Array:
 	var mid := Vector2(global_position.x, global_position.z)
 	var cook := -Vector2(global_basis.z.x, global_basis.z.z).normalized()
 	var far: float = c.kit.breed.eats
@@ -161,15 +182,15 @@ func bite(c: CampCat) -> bool:
 		if much < least:
 			least = much
 			best = it
-	var flows := wet()
-	var grains := dry()
+	var wet := flows()
+	var grains := grain()
 	var bundle := _noodles()
-	if flows > 3.0 and (best == null or flows > 150.0 and randf() < 0.5 or randf() < 0.2):
-		(kitchen.get_node("Liquids") as Liquids).drink(dish, maxf(SIP if flows > 60.0 else 80.0, flows * 0.02) / Hollow.of(dish).room, 0.0)
+	if wet > 3.0 and (best == null or wet > 150.0 and randf() < 0.5 or randf() < 0.2):
+		(kitchen.get_node("Liquids") as Liquids).drink(dish, maxf(SIP if wet > 60.0 else 80.0, wet * 0.02) / Hollow.of(dish).room, 0.0)
 		c._tell(c._say_laps, [])
 		return true
 	if bundle and best == null or bundle and best == bundle:
-		Noodles.at(kitchen).drunk(dish, 0.06)
+		Noodles.at(kitchen).drunk(dish, 0.03)
 		if Noodles.at(kitchen)._gone.get(dish.id, 0.0) > 0.9:
 			Noodles.at(kitchen)._gone.erase(dish.id)
 			kitchen.vanish(bundle)
@@ -178,7 +199,7 @@ func bite(c: CampCat) -> bool:
 	if grains > 2.0 and (best == null or randf() < 0.5):
 		var at := dish.to_local(mouth)
 		Grains.at(kitchen).grab(dish, maxf(9.0, grains * 0.03), Vector2(at.x, at.z).limit_length(0.15), 0.05)
-		if dry() < 6.0:                                      # the last grains
+		if grain() < 6.0:                                      # the last grains
 			Grains.at(kitchen).grab(dish, 20.0, Vector2.ZERO, 0.24)
 		c._tell(c._say_bites, [0, 0.0])
 		return true
@@ -206,4 +227,4 @@ func bone(small := false) -> Item:
 
 ## is there nothing else left?
 func bare_bones() -> bool:
-	return wet() < 4.0 and dry() < 2.0 and _noodles() == null and _inside.all(func(it: Variant) -> bool: return not is_instance_valid(it) or it.kind in BONES or not holds(it))
+	return flows() < 4.0 and grain() < 2.0 and _noodles() == null and _inside.all(func(it: Variant) -> bool: return not is_instance_valid(it) or it.kind in BONES or not holds(it))
