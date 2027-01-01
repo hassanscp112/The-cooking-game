@@ -1,11 +1,12 @@
 """Step 4: the winds.   wind, wind_up, wind_top, pressure, air, rain_rough, storms   out of   height, land, sst, ice.
 
 WAY. No rules of thumb: a real weather model (JAX-GCM with SPEEDY physics, see s4_air.py) blows over our mountains, seas and lands, in steps of half an hour.
-Trade winds, westerlies, monsoons, storms and dry belts are not written anywhere, they come out. Plants, snow, wet soil and reflection of the land grow out of
-its own weather. What the package's own physics gets wrong we mended by law, never by place (numbers at the head of s4_air.py, each with its reason).
-Weather is chance: one year of it is one throw of the dice. So several years run side by side, each from its own seed, one on every core, and we keep the mean.
-First the ground settles on a coarse globe, then the years that count run on a finer one. At the end coasts are made sharp: the model knows the air over land,
-ice and open water of every cell apart, and the fine map says which of them a place is.
+Trade winds, westerlies, monsoons, storms and dry belts are not written anywhere, they come out. Plants, snow, wet soil and reflection of the land grow out of its own weather; every world begins bare.
+What the model's physics gets wrong we mended by law, never by place: numbers here and at the head of s4_air.py, each with its reason, all measured on the Americas and proven on the rest of the Earth.
+Weather is chance and nobody knows the one right law for tall clouds. So four runs stand side by side, one on every core, each from its own seed and with its own pair of cloud laws, and we keep the mean.
+Two rounds, because the sea needs a wind first:  `first` (4 minutes) lets the ground settle on a coarse globe and gives a wind good enough for the sea;  `run` (9 minutes) goes on from that ground on a finer globe.
+`run` without `first` does both. More years (COUNT) make it a little better: one year of the four is as good as thirteen years of two kinds were.
+At the end coasts are made sharp: the model knows the air over land, ice and open water of every cell apart, and the fine map says which of them a place is.
 `quick` is the light way of our own: heat of the air from sun and sea, pressure from heat, wind from pressure and turning. 3 seconds, for quick looks and as a check.
 
 Needs: pip install jcm==3.1.0 jax==0.10.2 jaxlib==0.10.2 flax==0.12.8 (the weather model; flax 0.12.10 doesn't fit this jax)."""
@@ -15,33 +16,39 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from world import *
 
 MEMBERS = 4                 # runs side by side, one core each
-SETTLE = (21, 1095)         # fineness of the globe (waves round it) and days for the ground to settle and the plants to come: every world begins bare
-COUNT = (31, 60, 1095)      # fineness, days to get used to it, days that count
-KINDS = (dict(stir=0.0), dict())      # the runs take turns with these changes of s4_air.FREE: two kinds of tall clouds. Nobody knows how to sum up clouds smaller than a cell; the package's own are better
-                            # where the sea feeds them evenly, ours over hot land and the monsoons, and their mean beats both, in the Americas as in the rest, like the mean of many models in the climate reports
+SETTLE = (21, 45, 365, 365)  # fineness of the globe (waves round it), minutes a step, days to get used to it, days that count: here the ground settles and the plants come, for every world begins bare
+COUNT = (31, 30, 60, 365)   # the same for the winds that we keep
+KNEAD = dict(coast=1.0, slope=1.0, knead=8.0)
+KINDS = (dict(free=dict(KNEAD, stir=0.0), ground=dict(stirred=0.0)), dict(free=dict(KNEAD, sea_old=1.0), ground=dict(stirred=0.0)), dict(free=dict(KNEAD, land_old=1.0)), dict(free=KNEAD))
+                            # every run has its own of these changes of s4_air. Nobody knows how to sum up clouds smaller than a cell: the package's own tall clouds are better where the sea feeds them evenly, ours
+                            # over hot land and the monsoons. So all four pairs of the two over sea and land, and their mean beats each, in the Americas as in the rest, like the mean of many models in the climate reports
 BLUR = 0.9                  # cells of the model's grid, takes the ripples of its waves away
 DRAIN = dict(deep=100.0, drag=3e-3, wide=2.0, calm=3.0)     # m, depth of the cold air that runs down slopes; its drag on the ground; cells of grid c over which a slope is taken; K of cold that the wind stirs away before anything runs
 FRESH = (-1.54, 0.32)       # K and share: air 2 m above water is as warm as the water, plus the first, plus this share of how much warmer the stirred air 400 m up is. Our model has that air too warm by
                             # a steady amount, because rain that dries up as it falls doesn't cool it. Measured on the seas round the Americas; on all other seas the error falls from 1.4 to 0.6 K
+NIGHT = 1.8                 # K, air over land is cooler by this than our model says: its sun shines evenly all day, so it has no still cold nights, and those pull the mean of the day down. Less on high ground, where the wind blows through the
+                            # night: full below 1000 m, nothing above 3000 m. Measured on the lands of the Americas
 PULL = dict(deep=300.0, drag=3e-5, wide=2.5)   # the wind near the sea blows toward warm water, because the lowest kilometre takes on its warmth and grows light (Lindzen and Nigam 1987). The model's thick lowest layers
                             # follow the water only to eight tenths: m of air that is missing, 1/s drag of ground and clouds, cells of smoothing. It puts the calm belt in its place
+BRISK = ((32, 48), (1.42, 1.22))     # the wind near the sea is stronger than the model's by this, for 32 and 48 rows from pole to pole: its lowest layer is 800 m thick, and the law that brings the wind down to 10 m holds only for the
+                            # lowest hundred. It changes no direction. Measured on the seas of the Americas
 LAPSE = 0.006               # K a metre, how air is brought down to the height of the sea
 
 
 def member(job):
-    """One run on one core. Gives back the means of every month on the model's own grid."""
-    core, seed, height, land, sst, ice, kw, settle, count = job
+    """One run on one core. rounds: list of (fineness, minutes a step, days to get used to it, days that count); the ground goes from one to the next.
+    Gives back the means of every month of the last one on the model's own grid, and the ground on grid c, to go on from."""
+    core, seed, height, land, sst, ice, kw, rounds, ground = job
     try: os.sched_setaffinity(0, {core})
     except (AttributeError, OSError): pass
     os.environ['XLA_FLAGS'] = os.environ.get('XLA_FLAGS', '') + ' --xla_cpu_multi_thread_eigen=false'; os.environ.setdefault('JAX_PLATFORMS', 'cpu')
     from steps import s4_air as air
-    ground = None
-    if settle[1]:
-        A = air.Air(height, land, sst, ice, T=settle[0], **kw); carry, _ = A.run(A.first(seed), settle[1]); old = {k: np.asarray(v, 'f8') for k, v in carry[2].items()}; G = A.grid
-    A = air.Air(height, land, sst, ice, T=count[0], **kw)
-    if settle[1]: ground = {k: A.grid.to(G.back(v)) for k, v in old.items()}
-    day = settle[1] % 365; carry, _ = A.run(A.first(seed, ground), count[1], day, grow=False); carry, M = A.run(carry, count[2], day + count[1])
-    return M, dict(orog=A.orog, land=A.land, tree=np.asarray(carry[2]['tree']), grass=np.asarray(carry[2]['grass']))
+    day = 0
+    for k, (T, dt, wait, days) in enumerate(rounds):
+        A = air.Air(height, land, sst, ice, T=T, dt=dt, **kw); carry = A.first(seed + 100 * k, ground and {k: A.grid.to(v) for k, v in ground.items()})
+        if wait: carry, _ = A.run(carry, wait, day)
+        carry, M = A.run(carry, days, day + wait); day += wait + days; ground = {k: A.grid.back(np.asarray(v, 'f8')).astype('f4') for k, v in carry[2].items()}
+    return M, dict(orog=A.orog, land=A.land, tree=np.asarray(carry[2]['tree']), grass=np.asarray(carry[2]['grass'])), ground
 
 
 def drain(height, chill):
@@ -69,26 +76,38 @@ def fine(M, still, landc, ice, height=None, sst=None):
     f = np.broadcast_to(landc, ice.shape); i = (1 - f) * ice; s = (1 - f) * (1 - ice); mix = lambda l, c, o: f * up(M[l]) + i * up(M[c]) + s * up(M[o])
     M = dict(M, tL=M['tL'] + LAPSE * np.maximum(still['orog'], 0))
     pressure = up(M['slp']); weigh = np.cos(np.radians(lats(CH)))[:, None]; pressure += 1011 - (pressure * weigh).sum((-2, -1), keepdims=True) / (weigh.sum() * CW)
-    wind = np.stack([mix('uL', 'uI', 'uS'), mix('vL', 'vI', 'vS')], 1)
+    M = dict(M, **{k: M[k] * np.interp(G.n, *BRISK) for k in ('uS', 'vS')}); wind = np.stack([mix('uL', 'uI', 'uS'), mix('vL', 'vI', 'vS')], 1)
     if sst is not None: wind += ((1 - f) * (1 - ice))[:, None] * pull(sst)
     if height is not None and 'chill' in M: wind += landc * drain(height, np.maximum(up(M['chill']), 0))
     air = mix('tL', 'tI', 'tS') - 273.15
     if sst is not None and 'stir' in M: air += s * (sst + FRESH[0] + FRESH[1] * (up(M['stir']) - 273.15 - sst) - (up(M['tS']) - 273.15))
+    if height is not None: air -= f * NIGHT * np.clip(1.5 - to_c(np.maximum(height, 0)) / 2000, 0, 1)
     return dict(wind=wind, pressure=pressure, air=air, wind_top=up(np.stack([M['u3'][:, 2], M['v3'][:, 2]], 1)), rain_rough=np.maximum(up(M['rain']), 0) * 86400 * 365 / 12, storms=np.sqrt(np.maximum(up(M['storm2']), 0) / 2), wind_up=up(M['up']))
 
 
 def means(runs):
-    n = np.maximum(sum(M['n'] for M, _ in runs), 1); return {k: sum(M[k] for M, _ in runs) / n.reshape((12,) + (1,) * (runs[0][0][k].ndim - 1)) for k in runs[0][0] if k != 'n'}, {k: sum(s[k] for _, s in runs) / len(runs) for k in runs[0][1]}
+    n = np.maximum(sum(M['n'] for M, *_ in runs), 1); return {k: sum(M[k] for M, *_ in runs) / n.reshape((12,) + (1,) * (runs[0][0][k].ndim - 1)) for k in runs[0][0] if k != 'n'}, {k: sum(s[k] for _, s, _ in runs) / len(runs) for k in runs[0][1]}
 
 
-def run(w, members=MEMBERS, settle=SETTLE, count=COUNT, kinds=KINDS, **kw):
+def run(w, rounds=None, members=MEMBERS, kinds=KINDS, **kw):
+    """The winds. Goes on from the ground that the last run on this world left, if its land is the same; else it lets the ground settle first."""
     from concurrent.futures import ProcessPoolExecutor; import multiprocessing as mp
     height, land, sst, ice = (np.asarray(w.get(k)) for k in ('height', 'land', 'sst', 'ice')); cores = sorted(os.sched_getaffinity(0)) if hasattr(os, 'sched_getaffinity') else list(range(os.cpu_count()))
-    jobs = [(cores[k % len(cores)], k, height, land, sst, ice, {**kw, **{p: {**kinds[k % len(kinds)].get(p, {}), **kw.get(p, {})} for p in ('free', 'ground')}}, settle, count) for k in range(members)]
+    shape = np.stack([to_c(np.maximum(height, 0)), 3000 * to_c(land > 0)]).astype('f4'); how = repr((members, kinds, kw)); kept = f'{MINE}/{w.name}/s4_ground.npz'; grounds = [None] * members
+    if os.path.exists(kept):
+        z = np.load(kept)
+        if str(z['how']) == how and abs(z['shape'] - shape).mean() < 10: grounds = [{k[2:]: z[k] for k in z.files if k.startswith(f'{m}_')} for m in range(members)]
+    rounds = rounds or ((COUNT,) if grounds[0] else (SETTLE, COUNT))
+    jobs = [(cores[k % len(cores)], k, height, land, sst, ice, {**kw, **{p: {**kinds[k % len(kinds)].get(p, {}), **kw.get(p, {})} for p in ('free', 'ground')}}, rounds, grounds[k]) for k in range(members)]
     with ProcessPoolExecutor(min(members, len(cores)), mp_context=mp.get_context('spawn')) as pool: runs = list(pool.map(member, jobs))
     M, still = means(runs)
     for k, a in fine(M, still, to_c(land > 0), ice, height, sst).items(): w.put(k, a)
-    return M, still
+    np.savez_compressed(kept, how=how, shape=shape, **{f'{m}_{k}': v for m, (_, _, g) in enumerate(runs) for k, v in g.items()}); return M, still
+
+
+def first(w, **kw):
+    """The first round, when heat and sea still wait for a wind: the ground settles on the coarse globe, and the wind of its last year is good enough for the sea."""
+    return run(w, rounds=(SETTLE,), **kw)
 
 
 # ------------------------------------------------------------------ the light way
