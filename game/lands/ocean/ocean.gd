@@ -355,7 +355,7 @@ func _alive() -> void:
 	_deep = _mesh_of("leviathan", "whale_below")
 	_deep.visible = false
 	add_child(_deep)
-	_under("whale_below", "res://assets/scans/ash.png", Vector3(6.0, 6.6, 6.0))
+	_under("whale_below", "res://assets/scans/ash.png", Vector3(1.9, 1.5, 1.5))
 	_shoals()
 	_breath = _put(_cards(26, 8), "breath", 2)
 	land.mat("breath").set_shader_parameter("sheet", load(land.path("spray.png")))

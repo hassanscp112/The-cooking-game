@@ -19,6 +19,7 @@ uniform float arch = 0.0;                                     // see afloat.gdsh
 uniform float beats = 7.0;
 varying vec3 at;
 varying vec3 face;
+varying vec3 seen;                                            // where it is shown, from the eye (VERTEX is no help in fragment(): the engine turns it once more)
 varying float trail;                                          // 0 the body, over 0 the light it leaves behind
 
 void vertex() {
@@ -41,8 +42,8 @@ void vertex() {
 	if (at.y > level) {
 		shown.y = at.y;
 	}
-	VERTEX = (VIEW_MATRIX * vec4(shown + land_at, 1.0)).xyz;
-	POSITION = PROJECTION_MATRIX * vec4(VERTEX, 1.0);
+	seen = (VIEW_MATRIX * vec4(shown + land_at, 1.0)).xyz;
+	POSITION = PROJECTION_MATRIX * vec4(seen, 1.0);
 }
 
 void fragment() {
@@ -53,7 +54,7 @@ void fragment() {
 #endif
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);
 	float top_ = length(v.xyz / v.w);
-	float here = length(VERTEX);
+	float here = length(seen);
 	float through_ = here - top_;
 	if (through_ < 0.0) {
 		discard;
@@ -75,7 +76,7 @@ void fragment() {
 		col = fire * 1.3;
 		a *= on * step(0.02, glimmer * moves);
 	} else {
-		col += fire * (0.35 + 1.1 * rim * rim);
+		col += fire * (0.20 + 1.1 * rim * rim);
 		a = mix(a, a * 0.9, glimmer);
 	}
 	ALBEDO = col;
