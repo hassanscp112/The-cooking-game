@@ -168,6 +168,9 @@ static func soaked(kind: String, m: Morsel, kilos: float) -> float:
 static func tan(it: Item, brown: float, boiled := 0.0) -> void:
 	if it.skin == null or it.has_method("set_brown") or it.has_method("look") or boiled > 0.0 and it.has_method("set_cooked"):
 		return
+	if it.has_method("coat"):                                # many loose pieces
+		it.call("coat", brown, boiled)
+		return
 	var over := it.skin.get_node_or_null("Tan") as MeshInstance3D
 	if over == null:
 		if brown < 0.06 and boiled < 0.06:
@@ -181,5 +184,3 @@ static func tan(it: Item, brown: float, boiled := 0.0) -> void:
 	over.mesh = it.skin.mesh
 	(over.material_override as ShaderMaterial).set_shader_parameter("brown", brown)
 	(over.material_override as ShaderMaterial).set_shader_parameter("boiled", minf(boiled, 1.0))
-	if float(Larder.line(it.kind).wet) > 66.0 and it.kind in ["basil"]:      # a leaf goes dark
-		(over.material_override as ShaderMaterial).set_shader_parameter("boiled_is", Vector3(0.42, 0.50, 0.26))
