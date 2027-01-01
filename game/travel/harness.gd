@@ -271,8 +271,7 @@ func _collar() -> Vector2:
 	var shafts := t.cart.get_node("Shafts") as Node3D
 	var two := pair()
 	if two and two.couple:                                    # the end of the pole hangs in the rope between the two
-		var hangs_: Vector3 = t.cart.global_transform.affine_inverse() * (two.couple.middle() + Vector3.DOWN * two.couple.low()) - shafts.position
-		return Vector2(-atan2(hangs_.z, hangs_.x), atan2(hangs_.y, Vector2(hangs_.x, hangs_.z).length()) - atan2(Couple.END.y, Couple.END.x))
+		return two.couple.turned(two.couple.low())
 	var to: Vector3 = t.cart.global_transform.affine_inverse() * on("front", TIP) - shafts.position
 	return Vector2(-atan2(to.z, to.x), atan2(to.y - OpenCart.TIP.y, Vector2(to.x, to.z).length()))
 

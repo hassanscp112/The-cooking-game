@@ -70,10 +70,42 @@ func holds() -> Vector3:
 	return Vector3(clampf((shafts().affine_inverse() * middle()).x + 0.080, END.x - SLIDES, END.x), END.y, END.z)
 
 
-## so deep under the two rings the rope carries the pole, its middle
+## So deep under the two rings the rope carries the pole, its middle: as deep as it reaches. One horse may stand half a metre higher than the other, on the bank of
+## the road, and then its end is the shorter one
 func low() -> float:
-	var half := ring(0).distance_to(ring(1)) * 0.5
-	return sqrt(maxf(0.01, pow(LONG * 0.5 - WIDE, 2.0) - pow(half - WIDE, 2.0))) - THICK - 0.011
+	var from := 0.0
+	var to := 0.34
+	for i in 9:
+		var q := (from + to) * 0.5
+		if _way_round(q) < LONG - 0.003:
+			from = q
+		else:
+			to = q
+	return from
+
+
+## how the shafts are turned when the end of the pole hangs so deep: to the side, and up
+func turned(q: float) -> Vector2:
+	var cart := train.t.cart
+	var to := cart.global_transform.affine_inverse() * (middle() + Vector3.DOWN * q) - (cart.get_node("Shafts") as Node3D).position
+	return Vector2(-atan2(to.z, to.x), atan2(to.y, Vector2(to.x, to.z).length()) - atan2(END.y, END.x))
+
+
+## from ring to ring, round under the pole when that hangs so deep
+func _way_round(q: float) -> float:
+	var cart := train.t.cart
+	var a := turned(q)
+	var at := cart.global_transform * Transform3D(Basis.from_euler(Vector3(0, a.x, a.y)), (cart.get_node("Shafts") as Node3D).position)
+	var x := clampf((at.affine_inverse() * middle()).x + 0.080, END.x - SLIDES, END.x)
+	var p := _under(at, Vector3(x, END.y, END.z))
+	return ring(1).distance_to(p[0]) + p[0].distance_to(p[1]) + p[1].distance_to(ring(0) + Vector3.DOWN * 0.018)
+
+
+## left and right of the pole, where the rope comes up again. `on`: where it has it, on the pole
+func _under(at: Transform3D, on: Vector3, much := 1.0) -> Array[Vector3]:
+	var mid := at * (on + Vector3(0, -THICK - 0.011, 0)) + Vector3.UP * 0.008 * much
+	var z := at.basis.z * WIDE * much * -train.traces[1].outer()
+	return [mid - z, mid + z]
 
 
 func _process(dt: float) -> void:
@@ -106,10 +138,11 @@ func _process(dt: float) -> void:
 			var z := at.basis.z * WIDE * open * -train.traces[1].outer()
 			var a := _mid - z + Vector3.UP * 0.008 * open
 			var b := _mid + z + Vector3.UP * 0.008 * open
-			var each := (LONG - a.distance_to(b)) * 0.5
-			p = Cords.bow(from, a, each, 7)
+			var far := [from.distance_to(a), b.distance_to(_end)]
+			var spare := maxf(0.0, LONG - a.distance_to(b) - far[0] - far[1]) * 0.5      # it slides under the pole: to the higher horse goes the longer end
+			p = Cords.bow(from, a, far[0] + spare, 7)
 			p.append(_mid)
-			p.append_array(Cords.bow(b, _end, each, 7))
+			p.append_array(Cords.bow(b, _end, far[1] + spare, 7))
 	line = p
 	_rope.show_ropes(train.t.cart.global_position, [p])
 	var y := (p[-2] - p[-1]).normalized()

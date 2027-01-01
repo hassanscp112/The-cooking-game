@@ -90,6 +90,7 @@ var _rolled := false             # the cart is not where it is a kitchen
 var _late := false               # what lies on the cart was on the road already when we came
 var _fresh := false              # what we just heard is how it is right now
 var _pose := Transform3D()
+var _leans := Vector2.ZERO       # so far beside the middle of the track the hinge of the shafts is, where the ground is higher on one side
 var _iron: ShaderMaterial
 var _tilt := Soft.new(Vector2.ZERO, 1.5, 0.45)            # pitch and roll: it nods when it stops
 var _was_yaw := 0.0
@@ -412,11 +413,11 @@ func _harness_at(more := 0.0, n := 0) -> Array:
 	return [Vector3(p.x, 0, p.y) + Basis(Vector3.UP, yaw).x * train.beside(n, more), yaw]
 
 
-## it looks where the shafts look: from their hinge to its middle, so it never stands askew between them
+## It looks where the shafts look: from their hinge to its middle, so it never stands askew between them. On the side of a hill the cart leans, and the hinge with it
 func _horse_yaw(far: float) -> float:
 	var a := way.at(far + OpenCart.AXLES)
 	var b := way.at(far - OpenCart.AXLES)
-	var d := way.at(far + HORSE) - ((a + b) * 0.5 + (a - b).normalized() * OpenCart.HALF.x)
+	var d := way.at(far + HORSE) - ((a + b) * 0.5 + (a - b).normalized() * OpenCart.HALF.x + _leans)
 	return Horse.yaw_to(Vector3(d.x, 0, d.y))
 
 
@@ -1359,6 +1360,7 @@ func _ground_under(a: Vector2, b: Vector2, side: Vector2) -> PackedFloat32Array:
 func _place_all(dt: float) -> void:
 	if way == null:
 		_pose = base()
+		_leans = Vector2.ZERO
 		_bend = 0.0
 		_tables(true)
 		cart.reset_physics_interpolation()
@@ -1388,6 +1390,8 @@ func _place_all(dt: float) -> void:
 		_pose = _pose.interpolate_with(base(), smoothstep(1.2, 0.0, rolls.path.long() - rolls.l))
 	if place == "camp" and s < START + 0.8:                     # out of the camp's flat ground softly onto the real one
 		_pose = base().interpolate_with(_pose, smoothstep(START, START + 0.8, s))
+	var root := _pose * (cart.get_node("Shafts") as Node3D).position
+	_leans = Vector2.ZERO if rolls.on else Vector2(root.x, root.z) - (a + b) * 0.5 - d * OpenCart.HALF.x
 	_tables(home())
 	if home():
 		if _rolled:
