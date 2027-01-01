@@ -390,7 +390,7 @@ func _trickles(it: Item, jar: Item, food: String, dt: float) -> void:
 		var fine: bool = jar.card.has("dry") or Grain.line(what).look == 2
 		var all: Array = Grains.colours(Lot.handful({what: 100.0})) if jar.card.has("grains") else [(jar.card.get("dust", Color(0.90, 0.88, 0.82)) as Color).srgb_to_linear()]
 		all = all.map(func(x: Color) -> Color: return x.lerp(x.linear_to_srgb(), 0.38))      # so many at once catch the light like the heap they become
-		(g.peas if what == "chickpeas" else g.rain).pour(minf(grams * 1.2, 12.0), lip, Vector3.ZERO, Vector3(0.007, 0.004, 0.007), fall, all, 0.0, fine)
+		g.falls_as(Lot.handful({what: 100.0}) if jar.card.has("grains") else {parts = {}}).pour(minf(grams * 1.2, 12.0), lip, Vector3.ZERO, Vector3(0.007, 0.004, 0.007), fall, all, 0.0, fine)
 		Sfx.hold("bag %d" % it.id, "sugar_fall" if jar.card.has("dry") else "grain_pour", lip + Vector3.DOWN * fall, 0.7)
 
 
