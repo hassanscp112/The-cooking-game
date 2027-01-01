@@ -83,6 +83,16 @@ First make your part of the set, at its best, look at it alone from 40 cm, send 
 
 **Before you hand over**, eight pictures from half a metre at eye height, one for each wall, table and shelf, and look at each in full size: nothing with corners that should be round, nothing open or hovering, no daylight through roof or wall, nothing missing that still stops feet (`solid` in the json), no texture stretched. If you would not want to show one of them to Hassan, it isn't ready.
 
+## Goods that run out (since 2027-01-01, the grocery is the example)
+
+Hassan: "I told you to remove the fake vegetables", "Even the shop needs to have an actual stock". So what lies on a shop's shelf can be taken, piece by piece, and the heap gets lower. A room asks for it, all others stay exactly as they are:
+- `b.stocked = True` in `build()`, before anything is sold. Then every `b.pile()` is stock: a box, a round basket, a flat tray, it is the same. `out=.045`: what comes to lie farther beyond the box than this is taken away.
+- `stock.sell(b, 'oil', 'oil_cruet', place((x, y, z), turn))`: one pot more at the place `oil`. What is laid first is taken last. `tools/shops/stock.py` says the rest. At most 62 pieces a place, 62 places a room.
+- Taken is always a piece nothing else lies on, so nothing ever hovers. What holds the goods is lit empty and full, and the game goes from one to the other.
+- It costs no draw. The pieces cost triangles: the grocery has 454 (39,000 on the PC, 23,000 on the phone). `b.plain = True` is needed for the phone, and both rooms must sell the same pieces (make.py stops if not).
+- Look at it full, half empty and empty: `LEFT=0.5 shops/tests/look.sh ...`, and the same with `PHONE=1`.
+- In the game: `places()`, `on_shelf(place)`, `piece(place, i)`, `left(place, n)` in `game/shops/shops.gd`.
+
 ## Small files
 
 The finished game packs what Godot imports, so a building's size is decided in three places. Together with the harder packing in `project.godot` they made the village 21 MB smaller, and nobody can see it.

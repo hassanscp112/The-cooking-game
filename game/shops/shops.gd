@@ -130,6 +130,7 @@ func _build(plain: bool) -> void:
 		_days.append(o)
 	_flames()
 	_tie()
+	_stock()
 	_stop()
 
 
@@ -177,6 +178,44 @@ func show_tops() -> void:
 		m.material_override = Foods.look(id)
 		m.transform = Transform3D(Vector3(a[0], a[1], a[2]), Vector3(a[3], a[4], a[5]), Vector3(a[6], a[7], a[8]), Vector3(a[9], a[10], a[11]))
 		add_child(m)
+
+
+## Goods that run out (only in rooms with "stock" in their json, tools/shops/stock.py): every piece of a place can go, from the topmost down.
+## A place is called like its food, a second heap of it tomato_2. on_shelf() is how many it holds, piece() how number i of them lies, in the frame of the room
+func places() -> Array:
+	return about.get("stock", {}).keys()
+
+
+func on_shelf(place: String) -> int:
+	return about.get("stock", {}).get(place, []).size()
+
+
+func piece(place: String, i: int) -> Transform3D:
+	var a: Array = about.stock[place][i]
+	return Transform3D(Vector3(a[0], a[1], a[2]), Vector3(a[3], a[4], a[5]), Vector3(a[6], a[7], a[8]), Vector3(a[9], a[10], a[11]))
+
+
+## so many are left at this place: the first n of them are to be seen. Every device says so for itself, and only when it changes
+func left(place: String, n: int) -> void:
+	if not _shelf.has(place) or _shelves[_shelf[place]].x == n:
+		return
+	_shelves[_shelf[place]].x = clampi(n, 0, on_shelf(place))
+	paint.set_shader_parameter("shelves", _shelves)
+
+
+var _shelf := {}                                             # place -> its number
+var _shelves := PackedVector2Array()                         # how many are left, and how many there are when it is full
+
+
+func _stock() -> void:
+	if not about.has("stock"):
+		return
+	_shelves.resize(64)
+	for k: String in about.stock:
+		var i := _shelf.size()
+		_shelf[k] = i
+		_shelves[i] = Vector2(on_shelf(k) - (1 if k in about.tops else 0), on_shelf(k))      # the last one is a real thing until the market counts them: see show_tops()
+	paint.set_shader_parameter("shelves", _shelves)
 
 
 var _water: ShaderMaterial

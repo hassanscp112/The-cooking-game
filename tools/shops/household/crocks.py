@@ -318,10 +318,10 @@ def plait(b, pts, r, n=6):
     _plaited(b, start)
 
 
-def sack(b, at, r, h, full='flour', seed=0, slump=(0., 0.), heap=.07, scale=5., n=22):
-    """an open sack, its rim rolled down, full to the top"""
+def sack(b, at, r, h, full='flour', seed=0, slump=(0., 0.), heap=.07, scale=5., n=22, roll=.050):
+    """an open sack, its rim rolled down (so thick: roll), full to the top"""
     no = Noise(200 + seed, 16)
-    f = .050
+    f = roll
     belly = curve([(.74, 0), (.99, .07), (1.06, .25), (1.02, .52), (.94, .74), (.88, .87)]) * [r, h]
     y = h * .87
     m = .88 * r

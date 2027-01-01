@@ -12,6 +12,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, '..', 'art'), os.path.join(HERE, '..', 'art', 'place')]
 import foods
+import stock
 import rooms
 from hand import place, unit
 
@@ -120,7 +121,7 @@ def fall(p, tri, r):
         R = m[:3, :3]
         pos = m[:3, 3] / BIG
         flat = np.array([pos @ X, pos @ Z])
-        lost = pos[1] < -.12 or np.any(np.abs(flat) > half + .11)
+        lost = pos[1] < -.12 or np.any(np.abs(flat) > half + p.get('out', .11))
         if not lost:
             out.append([*(pos + at - R @ c), *quat(R)])
     # the one that lies on top comes last
@@ -149,4 +150,7 @@ if __name__ == '__main__':
         q = standing(p, r) if p['lies'] == 'stand' else fall(p, tri, r)
         print('%-10s %d of %d stayed' % (p['kind'], len(q), p['many']), flush=True)
         out.append(dict(key=key, kind=p['kind'], ware=p['ware'], at=[[round(float(x), 4) for x in a] for a in q]))
+    if getattr(b, 'stocked', False):                           # the one that is taken first comes last
+        for h in out:
+            h['at'] = stock.order(h['kind'], h['at'])
     json.dump(out, open(file, 'w'), separators=(',', ':'))
