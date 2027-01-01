@@ -36,3 +36,8 @@ Data: `/mnt/project-files/world-system/worlds/` (`WORLDS`). `earth/real/`: heigh
 
 ## Branches
 Start from `claude/project-thread-f31gnt`, work on your own branch, change only your own step's files. Need a change in `world.py` or a new layer? Ask the director, with the reason. When it is good, push and tell the director's thread: branch, commit, numbers, picture.
+
+## Looking at a whole world
+- `python3 paint.py NAME OUT.png [real|ours]`: the world as one sees it from space, 4096 x 2048, 40 s.
+- `python3 globe.py MAP.png OUT.mp4 [seconds]`: the same picture as a turning planet.
+- `python3 first.py NAME [real|ours]`: where the green forest of the endless mode belongs, and what lies around it in kilometres and hours of riding in the game. On the real Earth it picks the foot of the Carpathians, Burgundy and Ohio.

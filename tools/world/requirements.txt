@@ -2,3 +2,8 @@ numpy
 scipy
 numba
 pillow
+# only for steps/s4_wind.py, a real weather model (Apache licence); these versions fit together, the newest ones do not
+jcm==3.1.0
+jax==0.10.2
+jaxlib==0.10.2
+flax==0.12.8
