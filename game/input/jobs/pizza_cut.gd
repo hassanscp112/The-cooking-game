@@ -1,8 +1,10 @@
 extends HandJob
-## The knife on a baked pizza. Point at its crust or anywhere outside its middle, and a line shows the cut from there right through the
+## The wheel or the knife on a baked pizza. Point at its crust or anywhere outside its middle, and a line shows the cut from there right through the
 ## middle; near the middle the line goes where you point. The wheel or a second finger turns it freely.
 ## Keep pressing and pull: the point goes in on the far side, the blade rocks down and is drawn towards you, and what it has passed is cut.
-## It goes through everything that lies in the line, also through slices that are cut already.
+## The wheel is put down before the crust on your side and rolls away from you: nothing lies between your eyes and the cut.
+## It goes through everything that lies in the line, also through slices that are cut already. Who just keeps pressing gets one cut after the other,
+## until there are six even slices.
 
 const PULL := 1.9                # so many whole cuts for a movement as high as the picture
 const CLICK := 0.36              # and a short press does so much of one
@@ -10,6 +12,8 @@ const SPEED := 1.9               # whole cuts a second at the most
 const INNER := 0.34              # this near to the middle, as a share of the size, the line leaves the middle alone
 const WAIT := 0.030              # the edge over the crust while you aim
 const NOD := 0.30                # how steep the blade stands when its point goes in
+const BREATH := 0.16              # seconds between two cuts while you keep pressing
+const LEAN := deg_to_rad(38.0)   # how steep the handle of the wheel stands
 const EVEN := deg_to_rad(9.0)    # so near to a third of a half turn the line falls into place: six even slices
 
 var _on: Item                    # what the pointer means
@@ -31,6 +35,9 @@ var _busy := false
 var _rest := 0.0                 # after a cut: it comes up first
 var _first := true
 var _heard := 0.0
+var _rolls := false              # it is the wheel
+var _last: Dictionary = {}       # what has just been cut: {whole, mid, way}, for the next cut
+var _next := 0.0
 
 
 func title() -> String:
@@ -38,7 +45,11 @@ func title() -> String:
 
 
 func motion() -> String:
-	return "down"
+	return easiest("up" if _rolls else "down")
+
+
+func alone(_t: float) -> Vector2:
+	return Vector2(0, -0.56 if _rolls else 0.36)
 
 
 func _pizzas() -> Pizzas:
@@ -49,7 +60,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if _first:                                               # the knife's other job takes whatever food is near: on a pizza this one is asked before it
 		_first = false
 		_go_ahead.call_deferred()
-	if held == null or held.kind != "knife" or held.cargo or _pizzas() == null:
+	if held == null or not (held.kind == "knife" or held is PizzaWheel) or held.cargo or _pizzas() == null:
 		return null
 	if _busy and is_instance_valid(_on):
 		return _on
@@ -62,6 +73,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		return null
 	_on = on
 	_aim = hit.position
+	_rolls = held is PizzaWheel
 	return on
 
 
@@ -216,12 +228,23 @@ func _edge() -> Array:
 	return f.cook.kitchen.get_node("Cuts").edge_of(f.hand().held)
 
 
-## Up to here it is cut: metres along _way from _at. It begins on the far side
+## Up to here it is cut: metres along _way from _at. The knife begins on the far side, the wheel on yours
 func _front() -> float:
-	return lerpf(_to, _from - 0.004, _k)
+	return lerpf(_from, _to + 0.004, _k) if _rolls else lerpf(_to, _from - 0.004, _k)
+
+
+## The disc stands on its edge, and its front is where the crust opens. Before the cut it waits beside the crust
+func _pose_wheel() -> Transform3D:
+	var mid := lerpf(_from - 0.040, _to - 0.018, smoothstep(0.0, 0.06, _k) * 0.06 + _k * 0.94)
+	var lean := LEAN + 0.16 * _k
+	var z := -_way * cos(lean) + Vector3.UP * sin(lean)
+	var x := Vector3.UP.cross(z).normalized()
+	return Transform3D(Basis(x, z.cross(x), z), _at + _way * mid + Vector3.UP * (_high + PizzaWheel.R))
 
 
 func _pose() -> Transform3D:
+	if _rolls:
+		return _pose_wheel()
 	var knife := f.hand().held
 	var e := _edge()
 	var long := (e[1] as Vector3).distance_to(e[0])
@@ -268,7 +291,7 @@ func hover(dt: float) -> Variant:
 func _marks() -> void:
 	_show(_at + _way * (_from - 0.006), _at + _way * (_to + 0.006), false)
 	if _k > 0.0:
-		_pizzas().slit(_prey, _at + _way * (_to + 0.01), _at + _way * _front())
+		_pizzas().slit(_prey, _at + _way * (_from - 0.01 if _rolls else _to + 0.01), _at + _way * _front())
 
 
 ## you point somewhere else: what was half cut is left
@@ -282,6 +305,7 @@ func begin(_item: Item, at: Vector3) -> void:
 	if _busy:
 		_want = minf(1.0, _want + CLICK)
 		return
+	_last = {}
 	if _k <= 0.0:
 		_line(0.0)
 	_busy = not _prey.is_empty()
@@ -296,18 +320,55 @@ func work_at() -> Vector3:
 
 
 func near() -> float:
-	return 0.40
+	return 0.24
+
+
+func low() -> float:
+	return 0.14
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
+	if not _busy and _last and f.grip and helped() and drag.length() < 0.02:
+		_next += dt
+		if _next > BREATH:
+			_one_more()
 	return _run(dt, drag)
+
+
+## You still press: the next cut, a third of a half turn further round, as long as it makes even slices of a whole pizza
+func _one_more() -> void:
+	var was := _last
+	_last = {}
+	var cuts := PackedFloat32Array()                         # every half that was cut wrote down the same line again
+	for l: Vector2 in was.whole.lines:
+		if absf(l.y) > 0.03:                                 # strips, or off the middle: what comes next is up to you
+			return
+		if Array(cuts).all(func(a: float) -> bool: return _between(a, l.x) > 0.05):
+			cuts.append(l.x)
+	if cuts.size() > 2:
+		return
+	for it in f.cook.kitchen.items:
+		if it is PizzaSlice and it.whole == was.whole and _pizzas().to_cut(it) and _middle_of(it).distance_to(was.mid) < 0.03:
+			_on = it
+			_free = false
+			_way = was.way.rotated(Vector3.UP, PI / 3.0)
+			_aim = was.mid + _way * _size * 0.8
+			_line(0.0)
+			if _prey.size() < 2:
+				return
+			_busy = true
+			_down = true
+			_want = 0.04
+			for o in _prey:
+				f.cook.kitchen.claim(o)
+			return
 
 
 func _run(dt: float, drag: Vector2) -> Transform3D:
 	if not _busy or _prey.any(func(o: Variant) -> bool: return not is_instance_valid(o)):
 		_busy = false
 		_high = lerpf(_high, WAIT + 0.012, 1.0 - exp(-10.0 * dt))
-		return _pose()
+		return _pose() if _on or _last else f.hand().held.global_transform
 	if _on is Dough:
 		_pizzas().get_ready(_on)
 	var much := drag.length()
@@ -348,7 +409,13 @@ func _done() -> void:
 	var two := _way.cross(Vector3.UP)
 	var things := _prey.duplicate()
 	f.over = null
-	if _pizzas().cut(things, _at, _way) > 0:
+	var n := _pizzas().cut(things, _at, _way)
+	for it in f.cook.kitchen.items if n > 0 else []:
+		if it is PizzaSlice and _middle_of(it).distance_to(_mid) < 0.03:
+			_last = {whole = it.whole, mid = _mid, way = _way}
+			_next = 0.0
+			break
+	if n > 0:
 		Sfx.play("knife_soft", _at, 0.35)
 		Sfx.buzz(22)
 	_busy = false

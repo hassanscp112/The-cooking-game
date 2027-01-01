@@ -20,10 +20,10 @@ const NEW := ["Knives", "Stoves", "Basin"]                   # these came with t
 const BODY := {
 	back_left = {mesh = "Stump", lamp = Vector3(0.89, 1.655, 0.365), corner = 0.20,      # 2.10 x 0.90 m: SW, SD in tools/stations/shapes.py
 		solid = [], feet = [Rect2(-1.07, -0.45, 2.16, 1.06)]},
-	end_left = {mesh = "Trough", lamp = Vector3(0.665, 1.615, 0.305),
-		solid = [[Vector3(-0.01, 0.68, 0), Vector3(0.725, 0.14, 0.27)], [Vector3(0.89, 0.575, 0), Vector3(0.18, 0.024, 0.22)], [Vector3(1.061, 0.70, 0), Vector3(0.022, 0.19, 0.37)],
-			[Vector3(0.885, 0.70, 0.285), Vector3(0.16, 0.135, 0.028)], [Vector3(0.885, 0.70, -0.285), Vector3(0.16, 0.135, 0.028)]],
-		feet = [Rect2(-0.85, -0.36, 1.94, 0.80)]},
+	end_left = {mesh = "Bench", lamp = Vector3(0.995, 1.635, 0.270), file = "res://pizza/art/bench",      # the bakers' long bench over its flour trough, see tools/stations/bakers_bench.py
+		solid = [[Vector3(-0.01, 0.68, 0), Vector3(1.055, 0.14, 0.235)], [Vector3(1.22, 0.575, 0), Vector3(0.18, 0.024, 0.20)], [Vector3(1.391, 0.70, 0), Vector3(0.022, 0.19, 0.34)],
+			[Vector3(1.215, 0.70, 0.245), Vector3(0.16, 0.135, 0.026)], [Vector3(1.215, 0.70, -0.245), Vector3(0.16, 0.135, 0.026)], [Vector3(0.14, 0.205, 0), Vector3(0.94, 0.018, 0.15)]],
+		feet = [Rect2(-1.08, -0.31, 2.50, 0.92)]},
 	back_right = {mesh = "Hearth", lamp = Vector3(-0.05, 1.104, 0.516), power = 0.85,      # it stands close to what it lights. 2.10 x 0.90 m, the numbers of its shape are in tools/stations/shapes.py
 		solid = [[Vector3(0, 0.40, 0), Vector3(1.065, 0.44, 0.465)], [Vector3(0, 0.74, 0.518), Vector3(1.065, 0.17, 0.0625)], [Vector3(-0.05, 0.96, 0.518), Vector3(0.18, 0.052, 0.06)],
 			[Vector3(1.35, 0.36, -0.12), 0.262, 0.36], [Vector3(-1.21, 0.36, 0.27), Vector3(0.10, 0.36, 0.10)], [Vector3(-1.49, 0.28, 0.295), Vector3(0.20, 0.27, 0.07)], [Vector3(-1.77, 0.21, 0.13), Vector3(0.10, 0.20, 0.17)]],
@@ -40,6 +40,10 @@ const BODY := {
 		solid = [[Vector3(0, 0.71, 0), Vector3(1.05, 0.22, 0.36)], [Vector3(0, 0.27, 0.20), Vector3(1.08, 0.27, 0.18)], [Vector3(-0.95, 0.27, -0.16), Vector3(0.13, 0.27, 0.23)], [Vector3(-0.295, 0.27, -0.16), Vector3(0.09, 0.27, 0.22)],
 			[Vector3(0.335, 0.27, -0.16), Vector3(0.09, 0.27, 0.22)], [Vector3(0.96, 0.27, -0.16), Vector3(0.12, 0.27, 0.23)], [Vector3(0.957, 1.36, 0.397), 0.014, 0.36]],
 		feet = [Rect2(-1.12, -0.38, 2.24, 0.82)]},
+	meats = {mesh = "Stall", lamp = Vector3(0.838, 1.690, -0.075), file = "res://meats/art/stall",      # three steps of cold stone, see meats/ and tools/stations/meat_stall.py
+		solid = [[Vector3(0, 0.70, 0), Vector3(0.93, 0.18, 0.43)], [Vector3(0, 0.945, 0.143), Vector3(0.90, 0.065, 0.287)], [Vector3(0, 1.075, 0.287), Vector3(0.90, 0.065, 0.143)],
+			[Vector3(0, 0.185, 0.03), Vector3(0.80, 0.018, 0.18)], [Vector3(-0.935, 1.47, 0.44), Vector3(0.026, 0.30, 0.03)], [Vector3(0.935, 1.47, 0.44), Vector3(0.026, 0.30, 0.03)], [Vector3(0, 1.786, 0.434), Vector3(0.97, 0.028, 0.033)]],
+		feet = [Rect2(-0.95, -0.44, 1.90, 0.91)]},
 }
 const POST := Vector3(-0.185, 1.80, -0.085)                  # the bakers' lamp, from the foot of its post
 const COLOUR := Color("ffbd7c")                              # a little yellower than the cart's, or clay and wood look the same
@@ -50,7 +54,7 @@ const AFTER := 0.25                                          # and so long after
 const APART := 0.09                                          # each one so much later than the one before
 const DOTS := Vector2(512, 640)                              # ground.png, 80 dots to the metre
 const PART := Vector2(256, 160)                              # so much of it is one station's, and 3.2 x 2.0 m of ground
-const CELLS := {Stump = Vector2(0, 0), Trough = Vector2(256, 0), Hearth = Vector2(0, 480), Wagon = Vector2(256, 160), Post = Vector2(0, 320), Knives = Vector2(0, 0), Stoves = Vector2(0, 160)}
+const CELLS := {Stump = Vector2(0, 0), Bench = Vector2(256, 0), Hearth = Vector2(0, 480), Wagon = Vector2(256, 160), Post = Vector2(0, 320), Knives = Vector2(0, 0), Stoves = Vector2(0, 160), Stall = Vector2(0, 0)}
 const LONG := {Hearth = Vector2(320, 160)}                   # who needs more of it
 
 var kitchen: Kitchen
@@ -67,7 +71,7 @@ static func has(spot: String) -> bool:
 ## a table gets its body, its solid shapes and its lantern
 static func dress(t: Table) -> void:
 	var b: Dictionary = BODY[t.spot]
-	t.add_child(_skin(b.mesh))
+	t.add_child(_skin(b.mesh, b.get("file", "")))
 	t.add_child(_light(b.lamp))
 	var solid := StaticBody3D.new()
 	solid.collision_layer = 1
@@ -112,11 +116,13 @@ static func _shape(on: StaticBody3D, s: Shape3D, at: Vector3) -> void:
 	on.add_child(c)
 
 
-static func _skin(mesh: String) -> MeshInstance3D:
-	var m := Paint.part(MODEL.replace("stations.glb", "kitchen.glb") if mesh in NEW else MODEL, mesh)
+static func _skin(mesh: String, file := "") -> MeshInstance3D:
+	if file == "":                                           # the body of a newer station lies in its own folder
+		file = (MODEL.replace("stations.glb", "kitchen.glb") if mesh in NEW else MODEL).trim_suffix(".glb")
+	var m := Paint.part(file + ".glb", mesh)
 	var paint := ShaderMaterial.new()                        # one each: their lanterns are not lit at the same time
 	paint.shader = preload("res://stations/body.gdshader")
-	paint.set_shader_parameter("paint", load(PAINT.replace("stations.png", "kitchen.png") if mesh in NEW else PAINT))
+	paint.set_shader_parameter("paint", load(file + ".png"))
 	m.name = "Body"
 	m.material_override = paint
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -212,7 +218,7 @@ func _look_round() -> void:
 	var post := kitchen.get_node_or_null("Bakers_Lamp")
 	if post:
 		who.append(post)
-	if who.size() == _lamps.size():
+	if who.size() == _lamps.size() and _lamps.all(func(l: Dictionary) -> bool: return is_instance_valid(l.light)):      # one may have gone in the moment another came
 		return
 	_lamps.clear()
 	for n: Node3D in who:

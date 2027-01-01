@@ -3,7 +3,7 @@ extends Node
 ## Do things lie on them where they lay on the plain table, does what one sees fit what is solid, can feet get in, do the lanterns burn at the
 ## right time, and what does it all cost.
 
-const MOST := 8300                                            # triangles for all seven of them. It was 7600 until the dolma place got twice as big
+const MOST := 10500                                           # triangles for all of them: the dolma place and the bakers' bench got twice as big, and the butcher's stall came
 var bad := 0
 
 
@@ -50,6 +50,11 @@ func _top(t: Table, seen: TriangleMesh) -> void:
 		for iz in 13:
 			var q := (t.half - Vector2(0.01, 0.01)) * Vector2(ix / 12.0 - 1.0, iz / 6.0 - 1.0)
 			var want := t.top
+			if t.spot == "meats":                             # the stall's
+				var step := (q.y + t.half.y) / 0.2867
+				if absf(step - roundf(step)) < 0.1:
+					continue
+				want += 0.130 * int(step)
 			if t.spot == "end_right":                         # the pantry's steps
 				var step := int((q.y + t.half.y) / 0.236)
 				if absf(q.y + t.half.y - roundf((q.y + t.half.y) / 0.236) * 0.236) < 0.02 or absf(q.x) > 0.70:
@@ -104,7 +109,7 @@ func _walk(k: Kitchen, t: Table, skin: Mesh) -> void:
 func _hollow(t: Table) -> void:
 	var space := t.get_world_3d().direct_space_state
 	var ok := true
-	for q: Vector2 in [Vector2(0.875, 0), Vector2(0.76, 0.17), Vector2(0.99, -0.17), Vector2(0.99, 0.17), Vector2(0.76, -0.17)]:
+	for q: Vector2 in [Vector2(1.205, 0), Vector2(1.09, 0.15), Vector2(1.32, -0.15), Vector2(1.32, 0.15), Vector2(1.09, -0.15)]:
 		var p := t.out(q)
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, 1.2, p.y), Vector3(p.x, 0.2, p.y), 1))
 		ok = ok and hit and absf(hit.position.y - 0.60) < 0.004
@@ -113,8 +118,8 @@ func _hollow(t: Table) -> void:
 
 func _lamps(main: Main) -> void:
 	var lamps := main.kitchen.find_children("Lamp", "OmniLight3D", true, false)
-	for h: Array in [[12.0, 0, 0], [18.2, 1, 6], [22.0, 7, 7], [3.0, 7, 7], [8.0, 0, 0]]:
+	for h: Array in [[12.0, 0, 0], [18.2, 1, 7], [22.0, 8, 8], [3.0, 8, 8], [8.0, 0, 0]]:
 		main.kitchen.get_node("Day").set_to(h[0])
 		await get_tree().create_timer(0.3).timeout
 		var on := lamps.filter(func(l: OmniLight3D) -> bool: return l.visible and l.light_energy > 0.05).size()
-		_says(lamps.size() == 7 and on >= h[1] and on <= h[2], "at %.2f %d of %d lanterns burn" % [h[0], on, lamps.size()])
+		_says(lamps.size() == 8 and on >= h[1] and on <= h[2], "at %.2f %d of %d lanterns burn" % [h[0], on, lamps.size()])

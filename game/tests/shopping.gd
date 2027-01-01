@@ -270,7 +270,7 @@ func _old_save() -> void:
 	e._fresh = k.whole()
 	var w: Dictionary = k.whole().duplicate(true)
 	w.items = w.items.filter(func(i: Array) -> bool: return i[0] not in [Gather.TRUGS[2], Gather.TRUGS[3]])
-	w.parts[str(e.name)].gifts.erase("kits")                 # and before travelers brought them
+	w.parts[str(e.name)].gifts.erase("kits")                 # that old: nobody had to be given the first things of a kitchen yet
 	e._become(w)
 	await wait(0.5)
 	check("a game saved before there were baskets here gets them", g.trugs().size() == 4 and g.trugs().all(func(t: Trug) -> bool: return t.hooked), g.trugs().size())

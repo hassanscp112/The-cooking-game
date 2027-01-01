@@ -18,6 +18,10 @@ func motion() -> String:
 	return "round"
 
 
+func alone(_t: float) -> Vector2:
+	return Vector2(0.34, 0)
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	return hit.collider if held == null and hit and hit.collider is SpitWheel and hit.collider.spit is Spit else null
 

@@ -23,6 +23,10 @@ func motion() -> String:
 	return "down"
 
 
+func alone(_t: float) -> Vector2:
+	return Vector2(0, 0.26)
+
+
 func _what(held: Item) -> NoodleBundle:
 	return held.load_() if held is NoodleSticks else held as NoodleBundle
 

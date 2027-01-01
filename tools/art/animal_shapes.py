@@ -503,6 +503,25 @@ class Duck(Hen):
         wing=dict(Hen.PLAN['wing'], at=(5.8, -.6, -10.0), z=(1.0, -1.6, 11.5), lo=(2, -7, -12), hi=(11, 5, 5), joint=(5.3, .5, -7.2)))
 
 
+class Turkey(Hen):
+    """The largest bird: a high full breast over a deep body, thick thighs, and strong shanks that one carries it by. Twice as heavy as a duck"""
+    name = 'turkey'
+    K = V(1.44, 1.46, 1.40)
+    BREAST = [((0, .9, -3.0), (6.5, 6.0, 8.4)), ((0, -1.0, 3.2), (5.3, 4.7, 7.6))]
+    KEEL = [(0, 5.6, -8.2, 1.9), (0, 6.2, -4.0, 1.7), (0, 4.7, 3.2, 1.0)]
+    FLAP = ((0, -1.1, -9.4), (4.9, 2.0, 3.3))
+    LEG = [(4.9, -.9, 5.8, 2.7), (5.9, 1.2, .6, 2.9), (5.5, 3.0, 1.7, 2.6), (4.4, 3.9, 6.2, 2.2), (2.7, 3.9, 10.6, 1.20), (1.35, 3.6, 13.8, .78), (1.0, 3.4, 17.8, .74)]
+    HOCK = (1.7, 3.65, 12.6, 1.18)
+    WING = [(5.1, 1.2, -7.4, 1.8), (7.1, -.6, -1.4, 1.20), (7.5, -1.4, -.4, 1.1), (7.2, -2.7, -5.2, 1.0), (6.0, -3.4, -7.6, .75), (4.5, -4.1, -4.8, .5)]
+    END = 16.9
+    FLESH, TALLOW = ('#c69a68', '#dcbb86'), ('#d9bd84', '#f0e2b8')
+    CORDS = [(12.9, [(1.6, 3.6, 1.05), (-1.6, 3.6, 1.05)]), (-13.8, [])]
+    PLAN = dict(
+        breast=dict(Hen.PLAN['breast'], hi=(9, 10, 14), tris=520, cell=.33),
+        leg=dict(Hen.PLAN['leg'], lo=(-.2, -6, -5), hi=(11, 9, 19), tris=320, cell=.26, bone=[(5.6, 2.4, 1.6), (1.3, 3.5, 16)]),
+        wing=dict(Hen.PLAN['wing'], at=(5.8, -.6, -9.8), lo=(2, -8, -12), hi=(11, 6, 3), tris=240, cell=.26))
+
+
 def flat(p, line, thick):
     """a fin: a flat sheet in the middle plane. `line`: its rim as (z, y), `thick`: half of it, a number for every place"""
     z, y = p[..., 2], p[..., 1]
@@ -739,4 +758,4 @@ class Sized:
         return s.a.cord(part, p / s.k) if hasattr(s.a, 'cord') else None
 
 
-ALL = {c.name: c for c in (Sheep, Goat, Calf, Hen, Duck, Mangar)}
+ALL = {c.name: c for c in (Sheep, Goat, Calf, Hen, Duck, Turkey, Mangar)}

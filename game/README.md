@@ -11,7 +11,9 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Throw anything: a carrot, a board, a full bowl | right button or G, where you look. Held, the arm waits drawn back. Too early counts too | the button over the arrow, to the middle of the picture |
 | Put away what you hold | R: back to its place, by hand if that is in reach, else it flies there. An onion goes into its crate. A meal, or what has no place, comes to stand close by | the small button over the throwing one |
 | See every order | hold Tab, from anywhere; a short tap keeps them there | the button beside the menu |
-| Pour, stir | aim at the vessel, hold and move | hold on the vessel and move |
+| **Any work** | **hold the button: it goes on calmly by itself, and stops the moment you let go. Moving while you hold steers it or makes it faster, and is never needed. A click does one useful bit of it** | **hold the finger on it; a tap is one bit** |
+| Pour | aim at the vessel and hold: a calm stream. Pull down for more, push up for less. A click is one splash. A whole bucket, or a bowl back into the big pot, tips right over. Food slides out of a pan, a click is all of it | hold on the vessel; tap |
+| Stir, scoop | aim at the pot with the ladle and hold: it goes round. A click with an empty ladle is one scoop | the same |
 | Knead | aim at the dough with an empty hand, hold, push away and pull back: the edge comes along and is folded over | the same on the dough |
 | Roll out | take the pin, hold it over the dough and move to and fro | the same |
 | Whirl a sheet | a thin sheet of dough in the hand, look up from the table, hold and go round: on two fists it gets wide and thin | the finger on the sheet, go round |
@@ -266,7 +268,7 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     tests/mortar_two.sh                                      # three players at one mortar with two pestles, one comes late
     godot res://tests/mortar_play.tscn -- OUT_DIR "start; stand; mortar chickpea 60; wait 1; pound 20; into stone_mortar; shot a"   # as play.tscn, with words for the mortar (top of its file)
     godot --headless --fixed-fps 60 res://tests/tools.tscn   # the three knives: changing them, limbs off an animal, sheets off a big piece, hollow food
-    godot --headless --fixed-fps 60 res://tests/behaves.tscn -- pan pot dry skewer embers oven     # every food, also one that is new today, on every station: does something happen to it? Words choose stations and foods. Ten minutes for all
+    godot --headless --fixed-fps 60 res://tests/behaves.tscn -- pan pot dry skewer embers oven plate     # every food, also one that is new today, on every station: does something happen to it? Words choose stations and foods. A quarter of an hour for all
     xvfb-run -a godot --rendering-method gl_compatibility --fixed-fps 60 res://tests/cook_play.tscn -- OUT "near; try tomato sliced 0.6 8 0,20,40"     # pictures of a food while it cooks, more words in tests/cook_play.gd
     godot --headless --fixed-fps 60 res://tests/foods.tscn   # foods the knife does something of its own to: garlic is smashed
     xvfb-run -a -s "-screen 0 1600x1000x24" godot --rendering-method gl_compatibility --resolution 1600x1000 res://tests/cut_faces.tscn -- OUT [kinds] [0..2]   # every food cut in 14 ways, large. Look for crosses here after painting a new one
@@ -476,6 +478,7 @@ No fish ever shows a face. In the water it is a shadow with a tail (`shoal.gd`).
 - How hard and how long each fish fights: `PUSH`, `TOW`, `LASTS` in `rod.gd`.
 - More rods: a `hazel_stick` (`kitchen.make`) in an empty fork, and three times round it with the cord. While nothing in the group "hazel" grows in the forest, all four rods are there from the start.
 - Who gives the pond: `water_at`, `touched` and the group "water" of `world/`, the jetty from `Clearing.camp()`. Rods, line, trunk and fish call `Mirror.shows`.
+- `HandJob.alone(t)`: the movement the hands make by themselves while a player only holds, in heights of the picture a second. Every new job with a movement needs one (`rounds`, `away_and_back`, `side_to_side`, `toward` are ready-made), then the little picture shows "hold" instead of the movement. All of it hangs on one switch, `Settings.now.helps` ("Helping hands" on the slate's page Comfort; `USUAL` in `ui/settings.gd` says how it begins): off, and only what the player moves happens. Ask `HandJob.helped()` before anything goes on alone. Moving by hand has to get at least 1.4 times as much done, `tests/easy.tscn -- _by_hand`. `tests/easy.tscn -- _press` checks that a click and a plain hold both do something. What the line under the dot says: `ease/deeds.gd`.
 - `HandJob.glass()`: what a finger does with a thing in the hand, "hand" (work at once), "look", or "pull". `HandJob.walks()`: a job that takes you there by itself.
 - Shapes and picture: `python3 tools/art/fishing.py SCANS game/fishing/art` from the repo root; the fish themselves are the seafood part's. Sounds: `python3 tools/sound/fishing.py RECORDINGS`, sources in `fishing/sound/SOURCES.md`.
 

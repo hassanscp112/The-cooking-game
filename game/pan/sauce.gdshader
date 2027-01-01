@@ -1,6 +1,7 @@
 // Food that has fallen apart in the pan, see pan/sauce.gd: thick, pulpy and wet. Lumps and pale seeds in it, a skin of its own where it has boiled
 // down, slow bubbles that burst and leave a ring, and orange fat that gathers along its edge.
 shader_type spatial;
+#include "res://liquid/wet.gdshaderinc"
 render_mode diffuse_lambert, specular_schlick_ggx, cull_back;
 uniform sampler2D heights : filter_linear, repeat_disable;
 uniform float most = 0.016;
@@ -11,6 +12,8 @@ uniform float boil = 0.0;
 uniform float dark = 0.0;                // it catches on the bottom
 uniform float oil = 0.3;                 // how much fat is in the pan with it
 uniform float seeds = 1.0;
+uniform vec4 wells[6];                   // eggs that lie on it: x, z, how wide, how high their underside is
+uniform int hollows = 0;
 uniform vec3 warmth = vec3(0.46, 0.27, 0.13);
 varying vec3 at;
 
@@ -51,14 +54,18 @@ vec2 plops(vec2 p, float cell, float fast) {
 }
 
 float top(vec2 p) {
-	float h = raw(p);
-	return h * (0.72 + 0.56 * pulp(p));
+	float y = raw(p) * (0.72 + 0.56 * pulp(p));
+	for (int i = 0; i < hollows; i++) {
+		float far = length(p - wells[i].xy) / wells[i].z + (soft_(p * 75.0 + wells[i].xy * 900.0) - 0.5) * 0.50;      // and laps over its edge here and there
+		y = mix(min(y, wells[i].w - 0.0002), y + 0.0022 * step(far, 1.35), smoothstep(0.80, 0.98, far));
+	}
+	return max(y, 0.0);
 }
 
 void vertex() {
 	at = VERTEX;
 	float h = raw(VERTEX.xz);
-	VERTEX.y += h > 0.00015 ? h * (0.72 + 0.56 * pulp(VERTEX.xz)) + 0.0004 : -0.002;
+	VERTEX.y += h > 0.00015 ? top(VERTEX.xz) + 0.0004 : -0.002;
 }
 
 void fragment() {
@@ -79,11 +86,12 @@ void fragment() {
 		n = normalize(n + vec3(q.x, 0.0, -q.y) * -1.6);
 	}
 	float thin_ = 1.0 - smoothstep(0.0002, 0.0022, body);
-	vec3 c = tint * 0.62 + vec3(0.045, 0.060, 0.014) * max(tint.r - tint.g * 1.4, 0.0) * 1.6;      // cooked it is less red than raw
-	vec3 deep = c * mix(vec3(0.62, 0.48, 0.42), vec3(0.78, 0.66, 0.58), runny);
-	vec3 pale = mix(c, c * vec3(1.35, 1.55, 1.3) + vec3(0.05, 0.035, 0.01), 0.75);
-	c = mix(deep, pale, smoothstep(0.28, 0.72, l));
-	c = mix(c, pale * vec3(1.04, 1.06, 0.9), 0.45 * thin_ * runny);
+	vec3 c = tint * 0.66 + vec3(0.030, 0.034, 0.008) * max(tint.r - tint.g * 1.4, 0.0) * 1.6;      // cooked it is less red than raw
+	float soup_ = soft_(p * 46.0 + 9.0);                                                 // thick here, runny there: soft, or it looks like lava
+	vec3 deep = c * vec3(0.84, 0.66, 0.60);
+	vec3 pale = c * vec3(1.16, 1.36, 1.20) + vec3(0.020, 0.012, 0.004);
+	c = mix(deep, pale, smoothstep(0.15, 0.90, l * 0.72 + soup_ * 0.28));
+	c = mix(c, pale * vec3(1.04, 1.06, 0.9), 0.35 * thin_ * runny);
 	// seeds, and bits of skin that have rolled up
 	vec2 w = p / 0.0062;
 	vec2 cell = floor(w);
@@ -97,13 +105,14 @@ void fragment() {
 	off = (fract(w) - 0.5 - (vec2(hash(cell + 3.1), hash(cell + 8.3)) - 0.5) * 0.5);
 	a = hash(cell + 4.4) * 6.2832;
 	off = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * off;
-	off.y += off.x * off.x * 1.6 - 0.05;
-	float peel = step(abs(off.y), 0.045) * step(abs(off.x), 0.30) * step(hash(cell + 6.6), 0.45 * seeds);
-	c = mix(c, tint * tint * vec3(0.62, 0.25, 0.25), peel * 0.75);
+	float bend_ = hash(cell + 1.9);
+	off.y += off.x * off.x * mix(-1.2, 1.8, bend_) - 0.03 + 0.03 * sin(off.x * 19.0 + bend_ * 9.0);
+	float peel = step(abs(off.y), 0.060 * sqrt(max(0.0, 1.0 - pow(off.x / mix(0.14, 0.34, hash(cell + 5.1)), 2.0)))) * step(hash(cell + 6.6), 0.30 * seeds);
+	c = mix(c, tint * vec3(0.52, 0.24, 0.30), peel * 0.70);
 	// it boils down
-	c = mix(c, c * c * 0.35 + vec3(0.020, 0.010, 0.006), clamp(dark * 1.2 - 0.4 * l, 0.0, 0.95));
+	c = mix(c, c * vec3(0.42, 0.30, 0.34) + vec3(0.012, 0.007, 0.004), clamp(dark * 1.3 - 0.35 * l - 0.15 * soup_, 0.0, 0.92));
 	// bubbles, and the ring of each
-	c = mix(c, pale * 1.15, clamp(b.x * 0.35 + b.y * 0.55, 0.0, 1.0));
+	c = mix(c, pale * 1.15, clamp(b.x * 0.35 + b.y * 0.22, 0.0, 1.0));
 	// fat comes out of it along the edge
 	float fat = oil * smoothstep(0.0013, 0.0003, body) * (0.5 + 0.5 * soft_(p * 160.0));
 	c = mix(c, vec3(0.78, 0.30, 0.04), fat * 0.7);
@@ -113,4 +122,15 @@ void fragment() {
 	SPECULAR = 0.55 * wet * (1.0 - 0.6 * dark);
 	ROUGHNESS = mix(0.46, 0.20, wet);
 	IRRADIANCE = vec4(warmth, 1.0);
+	// it is wet: the lantern breaks on its lumps into many small lights
+	vec3 look_ = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+	float gleam = mirror(normalize(n + vec3(bump.x, 0.0, bump.y) * -0.5), look_, 1.0).y;
+	float drops = 0.0;
+	for (int i = 0; i < 2; i++) {
+		vec2 q = p * (i == 0 ? 240.0 : 470.0) + float(i) * 7.3;
+		vec3 k = vec3(hash(floor(q)), hash(floor(q) + 3.7), hash(floor(q) + 8.1));
+		float big = mix(0.10, 0.26, k.x * k.y) * (0.5 + 0.5 * gleam);
+		drops = max(drops, smoothstep(big, big * 0.5, length(fract(q) - 0.28 - 0.44 * k.xy)) * step(k.z, 0.04 + 0.62 * gleam * gleam));
+	}
+	EMISSION = (vec3(1.0, 0.72, 0.46) * drops * (0.06 + 0.50 * gleam) + c * gleam * gleam * 0.5) * wet * (1.0 - 0.7 * dark) + c * 0.10;
 }

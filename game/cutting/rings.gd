@@ -1,7 +1,7 @@
 class_name Rings
 ## A slice of onion is not a disc but rings that only lie in each other. Raw they hold, soft they slide apart, and whoever stirs scatters them.
-## Made on another core out of the slice's own outline, half slices too: then they are arcs. The shader moves each by itself (UV2.x is its number), see
-## soft.gdshaderinc.
+## Made on another core out of the slice's own outline, half slices too: then they are arcs. The shader moves each by itself (UV2.x is its number, UV2.y
+## 0 at its inner edge and 1 at its outer one), see soft.gdshaderinc.
 
 const AT := [0.0, 0.27, 0.42, 0.57, 0.71, 0.85, 1.0]        # where one ends and the next begins, from the middle out: as on the picture of its inside
 const ROUND := 26
@@ -113,9 +113,9 @@ static func make(l: Lump, at: Vector3, axis: int, spine: Array, from: float, to:
 			if absf(u0.x - u1.x) > 0.5:
 				u1.x = u0.x
 			var last: bool = ring == at_.size() - 2
-			_quad(o, place.call(w, b, 0), place.call(w + 1, b, 0), place.call(w + 1, b, 1), place.call(w, b, 1), out_, ring, u0 if last else Vector2(-1, 0), u1 if last else Vector2(-1, 0))
+			_quad(o, place.call(w, b, 0), place.call(w + 1, b, 0), place.call(w + 1, b, 1), place.call(w, b, 1), out_, ring, u0 if last else Vector2(-1, 0), u1 if last else Vector2(-1, 0), Vector2.ONE)
 			if a > 0.0:
-				_quad(o, place.call(w, a, 0), place.call(w + 1, a, 0), place.call(w + 1, a, 1), place.call(w, a, 1), -out_, ring)
+				_quad(o, place.call(w, a, 0), place.call(w + 1, a, 0), place.call(w + 1, a, 1), place.call(w, a, 1), -out_, ring, Vector2(-1, 0), Vector2(-1, 0), Vector2.ZERO)
 			if minf(tops[0][posmod(w - 1, ROUND)], tops[1][posmod(w - 1, ROUND)]) <= 0.006:      # where a half slice was cut
 				_quad(o, place.call(w, a, 0), place.call(w, b, 0), place.call(w, b, 1), place.call(w, a, 1), -along, ring)
 			if minf(tops[0][(w + 2) % ROUND], tops[1][(w + 2) % ROUND]) <= 0.006:
@@ -130,13 +130,13 @@ static func make(l: Lump, at: Vector3, axis: int, spine: Array, from: float, to:
 	return m
 
 
-static func _quad(o: Dictionary, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, ring: int, u0 := Vector2(-1, 0), u1 := Vector2(-1, 0)) -> void:
+static func _quad(o: Dictionary, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, ring: int, u0 := Vector2(-1, 0), u1 := Vector2(-1, 0), across := Vector2(0.0, 1.0)) -> void:
 	var k: int = o.v.size()
 	o.v.append_array([a, b, c, d])
 	o.n.append_array([n, n, n, n])
 	o.u.append_array([u0, u1, u1, u0])
-	for j in 4:
-		o.r.append(Vector2(ring + 1, 0))
+	for y: float in [across.x, across.x, across.y, across.y]:
+		o.r.append(Vector2(ring + 1, y))
 	var turn := (b - a).cross(c - a).dot(n)
 	if absf(turn) < 1e-12:
 		turn = (c - a).cross(d - a).dot(n)

@@ -33,6 +33,10 @@ func motion() -> String:
 	return ["", "up", "up", ""][_what]
 
 
+func alone(_t: float) -> Vector2:
+	return Vector2(0, -0.24 if _what == SWING else -0.09 if _what == LIFT else 0.0)
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	_d = DolmaStation.at(f.cook.kitchen)
 	if _d == null or hit.is_empty():

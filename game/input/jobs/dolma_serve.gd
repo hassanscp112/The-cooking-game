@@ -34,6 +34,10 @@ func motion() -> String:
 	return "side"
 
 
+func alone(t: float) -> Vector2:
+	return rounds(t, 0.30)
+
+
 ## can pieces lie on that at all? A plate, a small bowl, the turner. Not with soup in it
 func _carries(it: Item) -> bool:
 	if it.card.get("turns", false):

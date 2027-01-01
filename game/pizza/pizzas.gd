@@ -9,6 +9,7 @@ const FLIES := 90                        # shreds in the air at once
 const TELL := 0.1
 const TRUTH := 3.0
 const CROCK := 39810                    # its number and that of its ladle, the same for everybody
+const WHEEL := 39812                    # and the wheel that cuts
 
 var kitchen: Kitchen
 var all := {}                            # number of the dough -> Pizza
@@ -51,8 +52,9 @@ func _ready() -> void:
 	_set_table()
 
 
-## Its own shelf behind the bakers' table. From your right to your left: the tub with the cheese, the crock with the sauce, five little bowls,
-## and a ladle that waits in the sauce, so that nobody has to come with the one out of the soup
+## Its own step behind the bakers' bench. From your right to your left: the tub with the cheese, the crock with the sauce, five bowls with a hand's
+## width between them, and a ladle that waits in the sauce, so that nobody has to come with the one out of the soup.
+## Each of them has worn a ring into the wood, see tools/stations/bakers_bench.py
 func _set_table() -> void:
 	shelf = PizzaShelf.of(kitchen.bring_table("end_left"))
 	kitchen.tables.append(shelf)
@@ -62,7 +64,7 @@ func _set_table() -> void:
 		return Transform3D(Basis(Vector3.UP, shelf.turn + turn), Vector3(p.x, shelf.top + 0.001, p.y))
 	var skin := Paint.part("res://pizza/pizza.glb", "Tub")
 	skin.material_override = Paint.mat("res://pizza/pots.png")
-	var c := _tub("melting_cheese", spot.call(-0.49, 0.0, 0.7), 0.135, 0.085, 0.082)
+	var c := _tub("melting_cheese", spot.call(-0.74, 0.0, 0.7), 0.135, 0.085, 0.082)
 	c.add_child(skin)
 	var heap := MeshInstance3D.new()
 	heap.mesh = Shreds.heap(0.118, 0.034, 34, 7)
@@ -71,12 +73,15 @@ func _set_table() -> void:
 	heap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	c.add_child(heap)
 	_set_bowls(spot)
+	if not kitchen.by_id.has(WHEEL):                          # it lies at the end of the step, on its side: on the rim of its disc and the knob of its handle
+		var t: Transform3D = spot.call(0.965, 0.062, deg_to_rad(-158.0))
+		kitchen.make("pizza_wheel", WHEEL, Transform3D(t.basis * Basis(Vector3.RIGHT, deg_to_rad(4.1)) * Basis(Vector3.BACK, PI / 2), t.origin + Vector3.UP * 0.0045))
 	if kitchen.host():
 		for one in tubs:
 			_stock(one, _next_number(), false)
 	if kitchen.by_id.has(CROCK) or kitchen.by_id.has(CROCK + 1):           # a friend told us already
 		return
-	kitchen.make("sauce_crock", CROCK, spot.call(-0.22, 0.0, 0.3))
+	kitchen.make("sauce_crock", CROCK, spot.call(-0.40, 0.0, 0.3))
 	kitchen.make("ladle", CROCK + 1, _in_crock())
 
 
@@ -85,6 +90,16 @@ func _in_crock() -> Transform3D:
 	var c := kitchen.thing(CROCK)
 	var arm := Basis(Vector3.UP, shelf.turn) * Vector3(-0.80, 0, 0.60)
 	return Transform3D(Basis(Vector3.UP, atan2(arm.x, arm.z)), c.global_position + Vector3.UP * (float(Cards.all.sauce_crock.solid[0].floor) + 0.043))      # level its handle just clears the rim
+
+
+## the ladle, while it waits in the crock on this step, or null
+func in_crock() -> Item:
+	var c := kitchen.thing(CROCK)
+	var l := kitchen.thing(CROCK + 1)
+	if c == null or l == null or c.holders or l.holders or c.global_basis.y.y < 0.9:
+		return null
+	var off := l.global_position - c.global_position
+	return l if Vector2(off.x, off.z).length() < 0.08 and absf(off.y) < 0.12 else null
 
 
 ## The crock's own ladle goes back into it, wherever on this table or its shelf you point: it is far too long to lie beside a dough
@@ -128,25 +143,24 @@ func station_takes(station: String) -> Array:
 	return _boards + tubs if station == "flour" else []
 
 
-## All that is drawn of the shelf and its bowls are two things: what is wood, and what is glazed
+## All that is drawn of the bowls are two things: what lies in them, and what is glazed
 func _set_bowls(spot: Callable) -> void:
-	const BOWL := 0.47                                        # the crock, made smaller
+	const BOWL := 0.62                                        # the crock, made smaller
 	var here := shelf.behind.top
 	var where := Transform3D(Basis(Vector3.UP, shelf.turn), Vector3(shelf.behind.at.x, here, shelf.behind.at.y))
 	var home := where.affine_inverse()
 	var wood := SurfaceTool.new()
 	var clay := SurfaceTool.new()
-	wood.append_from(Paint.mesh("res://pizza/toppings.glb", "Shelf"), 0, Transform3D())
-	var x := -0.018
+	var x := -0.125
 	for kind: String in Strewn.KINDS:
 		if Strewn.KINDS[kind].part == "":
 			continue
-		var stands: Transform3D = spot.call(x, 0.070, x * 7.0)
+		var stands: Transform3D = spot.call(x, 0.0, x * 7.0)
 		var at_ := home * stands
 		clay.append_from(Paint.mesh("res://pizza/pizza.glb", "Crock"), 0, at_ * Transform3D(Basis().scaled(Vector3.ONE * BOWL), Vector3.ZERO))
-		wood.append_from(Shreds.heap(0.054, 0.016, Strewn.KINDS[kind].heap, 5, Strewn.shape(kind), Strewn.shade(kind)), 0, at_ * Transform3D(Basis(), Vector3(0, 0.041, 0)))
-		_tub(kind, stands, 0.064, 0.054, 0.052)
-		x += 0.133
+		wood.append_from(Shreds.heap(0.071, 0.021, Strewn.KINDS[kind].heap, 5, Strewn.shape(kind), Strewn.shade(kind)), 0, at_ * Transform3D(Basis(), Vector3(0, 0.054, 0)))
+		_tub(kind, stands, 0.084, 0.071, 0.068)
+		x += 0.215
 	for a: Array in [[wood, Strewn.PAINT], [clay, "res://pizza/pots.png"]]:
 		var n := MeshInstance3D.new()
 		n.mesh = a[0].commit()
@@ -233,6 +247,19 @@ func _edge(d: Dough, q: Vector3) -> float:
 ## how far out its edge is that way, metres
 func edge(d: Dough, way: Vector2) -> float:
 	return (all[d.id] as Pizza).far(way.angle()) if all.has(d.id) else d.edge_at(way.normalized()) if way.length() > 0.001 else d.radius
+
+
+## How a calm hand goes over a whole dough by itself: round and round, from where it is out to the edge and back to the middle. `at`: where it is now, on
+## the dough, `most`: so far out it goes, `v`: metres a second. Gives back its speed. `out`: [1 or -1], whether it is on its way out, and it is turned round here
+static func glide(at_: Vector2, most: float, v: float, out: Array, lane := 0.045) -> Vector2:
+	var r := at_.length()
+	if r > most - 0.004:
+		out[0] = -1.0
+	elif r < 0.014:
+		out[0] = 1.0
+	var way := at_ / r if r > 0.001 else Vector2.DOWN
+	var turns := v / maxf(r, 0.024)                            # no whirl in the middle
+	return way.orthogonal() * turns * r + way * out[0] * lane / TAU * turns
 
 
 func at(d: Dough) -> Pizza:

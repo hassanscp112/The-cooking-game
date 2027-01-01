@@ -1,9 +1,13 @@
 extends HandJob
-## Sauce on a flat dough. Keep pressing with a full ladle and it runs out where you point; then its round back goes down on the dough,
-## and your circles spread the sauce. Any vessel with something liquid in it can be poured over it too.
+## Sauce on a flat dough. Keep pressing with a full ladle and a good splash runs out where you point; then its round back goes down on the dough
+## and spreads it in circles from the middle outwards, by itself or wherever you move it. What is left in the ladle stays there: another press on a bare place
+## pours more, on the sauce it only spreads. Any vessel with something liquid in it can be poured over it too.
 
 const MOUSE := 0.55
 const PRESS := 0.0015            # so deep the ladle's back sits in the sauce
+const SPLASH := 48.0             # millilitres for one press out of a ladle, and as much again is on its way down by then
+const CALM := 0.21               # metres a second, when it goes by itself
+const BARE := 0.35               # less sauce than this is none, millimetres
 
 var _d: Dough
 var _at := Vector2.ZERO          # on the dough
@@ -14,14 +18,36 @@ var _down := 0.0                 # 0 up and pouring .. 1 on the dough
 var _t := 0.0
 var _hiss := 0.0
 var _pour: HandJob
+var _out := [1.0]
+var _had := 0.0                  # sauce on it when you pressed
+var _pours := false
+var _aim := Vector3.ZERO
 
 
 func title() -> String:
-	return "pour" if f.hand().held and f.cook.kitchen.ask("pours", f.hand().held) else "spread"
+	return "pour" if f.hand().held and _wants_more(f.hand().held) else "spread"
+
+
+## is anything to be poured here? Out of a ladle only where no sauce lies yet
+func _wants_more(it: Item) -> bool:
+	if not f.cook.kitchen.ask("pours", it):
+		return false
+	if it.kind != "ladle" or not is_instance_valid(_d) or not _pizzas().all.has(_d.id):
+		return true
+	var q := _d.global_transform.affine_inverse() * _aim
+	return _pizzas().at(_d).sauce_at(Vector2(q.x, q.z)) < BARE
 
 
 func motion() -> String:
 	return "round"
+
+
+func alone(_t: float) -> Vector2:
+	if not is_instance_valid(_d) or _down < 1.0 or f.hand().held == null:
+		return Vector2.ZERO
+	var v := Pizzas.glide(_want, _pizzas().edge(_d, _want) - 0.052, CALM, _out, 0.040)
+	var way := f.cook.facing().inverse() * (_d.global_basis * Vector3(v.x, 0, v.y))
+	return Vector2(way.x, way.z) / MOUSE
 
 
 func _pizzas() -> Pizzas:
@@ -35,6 +61,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if d == null or hit.position.y > d.global_position.y + 0.10:
 		return null
 	_d = d
+	_aim = hit.position
 	return d
 
 
@@ -46,6 +73,10 @@ func begin(_on: Item, at: Vector3) -> void:
 	_tip = 0.0
 	_t = 0.0
 	_down = 0.0
+	_out[0] = 1.0
+	_aim = at
+	_had = _pizzas().at(_d).sauce_ml() if _pizzas().all.has(_d.id) else 0.0
+	_pours = _wants_more(f.hand().held)
 	if _pour == null:
 		for j in f.jobs:
 			if (j.get_script() as Script).resource_path.get_file() == "pour_soup.gd":
@@ -57,11 +88,11 @@ func work_at() -> Vector3:
 
 
 func near() -> float:
-	return 0.41 if f.hand().held and f.hand().held.kind == "ladle" else 0.30          # its handle comes up towards you
+	return 0.30 if f.hand().held and f.hand().held.kind == "ladle" else 0.30          # its handle comes up towards you
 
 
 func low() -> float:
-	return 0.10
+	return 0.18
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
@@ -74,15 +105,19 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	_want += Vector2(by.x, by.z)                              # it leaves the rim clean, unless you pour there
 	_want = _want.limit_length(_pizzas().edge(_d, _want) - (0.050 if it.kind == "ladle" and _down > 0.0 else 0.012))
 	_at = _at.lerp(_want, 1.0 - exp(-18.0 * dt))
-	var full := f.cook.kitchen.ask("pours", it)
-	if full and _down < 0.05:
+	if it.kind == "ladle":
+		_pours = _pours and f.cook.kitchen.ask("pours", it) and _pizzas().at(_d).sauce_ml() - _had < SPLASH
+	else:
+		_pours = f.cook.kitchen.ask("pours", it)
+	if _pours and _down < 0.05:
 		_tip = move_toward(_tip, 1.45 if it.kind == "ladle" else 1.75, dt * 1.9)
 	else:
 		_tip = move_toward(_tip, 0.0, dt * 6.0)
 		if it.kind == "ladle" and _tip < 0.6:
 			_down = move_toward(_down, 1.0, dt * 4.5)
 	var place := _d.global_transform * Vector3(_at.x, 0.0, _at.y)
-	var over: Transform3D = _pour._over(_tip, place + Vector3.UP * (0.075 + 0.02 * _tip))
+	var back := see * Vector3(0.008, 0, -0.030) if it.kind == "ladle" else Vector3.ZERO      # it runs out towards you
+	var over: Transform3D = _pour._over(_tip, place + back + Vector3.UP * (0.075 + 0.02 * _tip))
 	if it.kind != "ladle" or _down <= 0.0:
 		return over
 	var p := _pizzas().at(_d)

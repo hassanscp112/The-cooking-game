@@ -33,7 +33,7 @@ var _was := Vector3.ZERO
 
 ## where the pizza is, or was before it was cut
 func _mid() -> Vector3:
-	if d() and pizzas().all.has(d().id):
+	if d():
 		_was = d().global_position
 	return _was
 
@@ -85,6 +85,16 @@ func _do(c: String) -> void:
 	var w := c.split(" ", false)
 	var k: Kitchen = main.kitchen
 	match w[0] if w else "":
+		"bto":                                              # bto X Y Z [S]: looks at a place, seen from the middle of the bakers' table (y from its top)
+			var bt := k.bring_table("end_left")
+			var bo := bt.out(Vector2(float(w[1]), float(w[3])))
+			var by := float(w[2]) + k.top_at(bo)
+			await _look(func() -> Vector3: return Vector3(bo.x, by, bo.y), float(w[4]) if w.size() > 4 else 0.3)
+		"bcam":                                             # bcam X Y Z TX TY TZ FOV: like cam, seen from there
+			var bt := k.bring_table("end_left")
+			var ba := bt.out(Vector2(float(w[1]), float(w[3])))
+			var bb := bt.out(Vector2(float(w[4]), float(w[6])))
+			await super("cam %f %f %f %f %f %f %s" % [ba.x, Table.HIGH + float(w[2]), ba.y, bb.x, Table.HIGH + float(w[5]), bb.y, w[7]])
 		"flat":
 			var o := d()
 			var by := float(w[1]) / o.radius
