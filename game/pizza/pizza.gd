@@ -20,6 +20,7 @@ const SPOKES := 72
 const EDGE := 0.027              # so wide is the rim that puffs up, metres
 const AROUND := 24               # places that bake: round it, and outwards
 const OUT := 6
+const LIP := 0.0032              # the raw rim stands up so much
 const LIFT := 0.040              # these two are the full 1.0 of a vertex colour, as in topping.gdshader
 const TALL := 0.060
 
@@ -173,9 +174,10 @@ func far(a: float) -> float:
 ## how high the raw dough is there
 func _raw(s: int, r: float) -> float:
 	var nr := _nr[s]
+	var lip := LIP * smoothstep(0.0, 0.45, (r - _far[s]) / EDGE + 1.0) * (1.0 - smoothstep(0.72, 1.05, (r - _far[s]) / EDGE + 1.0))      # fingers pressed it out and left the rim a little thicker
 	for k in range(1, nr.size()):
 		if r <= nr[k]:
-			return lerpf(_nh[s][k - 1], _nh[s][k], (r - nr[k - 1]) / (nr[k] - nr[k - 1]))
+			return lerpf(_nh[s][k - 1], _nh[s][k], (r - nr[k - 1]) / (nr[k] - nr[k - 1])) + lip
 	return _nh[s][nr.size() - 1]
 
 
@@ -282,7 +284,7 @@ func _shape() -> void:
 			a0[i] = raw
 			a1[i] = done
 			uv[i] = p / WIDE + Vector2(0.5, 0.5)
-			polar[i] = Vector2(float(s) / SPOKES, r / e)
+			polar[i] = Vector2(float(s) / SPOKES, r / e + side * 0.62 * EDGE / e)      # beyond 1: down its outer side, see `tube` in base.gdshader
 			col[i] = Color(smoothstep(0.05, 0.6, u) * open, clampf(ball * smoothstep(0.1, 0.5, u) + (done.y - h * 1.3) * 60.0 * (1.0 - smoothstep(0.0, 0.2, u)), 0.0, 1.0), smoothstep(0.0, 0.1, side), 1.0)
 	for k in ALL:                                              # the seam
 		var i := k * w

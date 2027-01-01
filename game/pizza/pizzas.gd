@@ -17,6 +17,8 @@ var tubs: Array[Tub] = []
 var shelf: PizzaShelf
 var _boards := []                        # what one sees of it
 var _flat: Array[Dough] = []
+var _sliced: Array[PizzaSlice] = []
+var _steam := Wisps.new()
 var _look := 0
 var _air := {}                           # what is strewn -> the MultiMesh of what falls through the air
 var _falls := []                         # [dough's number, from, to (on the dough), seconds, how long, millilitres, turn, what]
@@ -48,6 +50,7 @@ class Tub:
 func _ready() -> void:
 	strings.kitchen = kitchen
 	add_child(strings)
+	add_child(_steam)
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_set_table()
 
@@ -284,8 +287,11 @@ func _physics_process(dt: float) -> void:
 	if _look <= 0:
 		_look = 12
 		_flat.clear()
+		_sliced.clear()
 		for it in kitchen.items:
-			if it is Dough and (all.has(it.id) or Pizza.fits(it)) and it.inside == null:
+			if it is PizzaSlice:
+				_sliced.append(it)
+			elif it is Dough and (all.has(it.id) or Pizza.fits(it)) and it.inside == null:
 				_flat.append(it)
 	if kitchen.host():
 		_keep_stocked(dt)
@@ -304,10 +310,24 @@ func _physics_process(dt: float) -> void:
 				p.lift(piece)
 		if p.warm > 0.12 and p.melt[0] > 0.1:                    # the cheese bubbles, in the oven and a while after
 			Sfx.hold("pizza %d" % id, "fish_fry", p.dough.global_position, 0.45 * p.melt[0] * smoothstep(0.12, 0.7, p.warm))
+	_steaming(dt)
 	_bake += dt
 	if _bake > 0.2:
 		_heat(_bake)
 		_bake = 0.0
+
+
+## fresh from the oven it steams, whole or in slices. In there the heat takes it away
+func _steaming(dt: float) -> void:
+	var hot := []
+	for id: int in all:
+		var p: Variant = all[id]
+		if is_instance_valid(p) and p.warm > 0.3 and p.burns < 0.02 and p.visible:
+			hot.append([p.dough.global_position + Vector3.UP * 0.02, 0.105, 0.55 * smoothstep(0.3, 0.9, p.warm), 7])
+	for s: Variant in _sliced:
+		if is_instance_valid(s) and not s.inside and s.whole and s.whole.warm() > 0.3:
+			hot.append([s.global_position + Vector3.UP * 0.02, 0.055, 0.45 * smoothstep(0.3, 0.9, s.whole.warm()), 3])
+	_steam.frame(hot, dt)
 
 
 func _touch_down(o: Item) -> void:

@@ -98,9 +98,14 @@ func _do(c: String) -> void:
 		"flat":
 			var o := d()
 			var by := float(w[1]) / o.radius
+			var round_ := PackedFloat32Array()
+			for i in 72:
+				round_.append(o.radius / o.edge_at(Vector2.from_angle(TAU * i / 72)))      # a lump is never quite round
 			for i in o.N:
-				o.x[i] *= by * (1.0 + 0.03 * sin(atan2(o.z[i], o.x[i]) * 2.0 + 1.0))
-				o.z[i] *= by
+				var way := atan2(o.z[i], o.x[i])
+				var to := by * round_[int(fposmod(way, TAU) / TAU * 72) % 72] * (1.0 + 0.02 * sin(way * 2.0 + 1.0) + 0.012 * sin(way * 5.0))
+				o.x[i] *= to
+				o.z[i] *= to
 				o.v[i] *= 0.52
 			for i in 60:
 				o._level(0.2)
