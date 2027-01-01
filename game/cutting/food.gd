@@ -117,8 +117,25 @@ func turn_into(k: String) -> void:
 			_paint.set_shader_parameter(n, was.get_shader_parameter(n))
 
 
+const CREEPS := 0.15              # m/s: slower than this nothing round rolls on over wood
+const HELD := 25.0
+var _creeping := 0.0              # so many seconds already
+var _rolls := -1.0                # how hard it was to roll before it was held, -1: it isn't
+
 func _ready() -> void:
 	angular_damp = _calm()
+
+
+## A carrot on a board that leans a little would roll off it, slowly and without an end. So what only creeps any more is held
+func _stop_creeping(dt: float) -> void:
+	_creeping = _creeping + dt if linear_velocity.length_squared() < CREEPS * CREEPS else 0.0
+	if (_creeping > 0.2) != (_rolls >= 0.0):
+		if _rolls < 0.0:
+			_rolls = angular_damp
+			angular_damp = maxf(HELD, _rolls)
+		else:
+			angular_damp = _rolls
+			_rolls = -1.0
 
 
 ## a long thing or a piece rolls a little and then lies still. A round slice never gets as far as the edge of the table
@@ -320,6 +337,8 @@ func _physics_process(dt: float) -> void:
 		freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 		settle()
 	super._physics_process(dt)
+	if not sleeping and not freeze and mine():
+		_stop_creeping(dt)
 	if lies and carrier == null:
 		_lain += dt
 		quiet = maxf(0.0, _lain)                                # nothing to tell the others, as long as it lies there
@@ -475,19 +494,52 @@ func _body_worn() -> void:
 	for c in _smooth:
 		if c.get_parent():
 			remove_child(c)
-	var h := ConvexPolygonShape3D.new()
-	h.points = _pts
-	h.margin = 0.0008
-	_hull.shape = h
+	_hull.shape = _solid(_pts, _turn, traits.get("leaves", false))
 	if _hull.get_parent() == null:
 		add_child(_hull)
 	card = _piece_card()
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = heart()
 	angular_damp = 6.0
+	_rolls = -1.0
 	if mine_:                                                # its underside stays where it was
 		global_position.y += low - _lowest()
 		reset_physics_interpolation()
+
+
+const FLAT := 0.0015              # a side that bulges by less than this is flat for the engine,
+const BED := 0.004                # and by less than this the two sides a thing lies down on. A bundle of leaves lies down on all its tips, see _solid()
+
+## The body of something cooked. The engine holds it only by the one face that looks most straight down. A side made of a few faces that are almost
+## in line gives it a small one at the rim, now here, now there: a flat thing then wobbles itself down into the table. So such a side is one face.
+## Fresh pieces don't get it: they lie tight beside each other on the board, and there a millimetre more pushes the row apart
+static func _solid(pts: PackedVector3Array, turn: Basis, leaves := false) -> ConvexPolygonShape3D:
+	var p := pts.duplicate()
+	var wide := Vector3.ZERO
+	for i in 3:
+		var lo := INF
+		var hi := -INF
+		for q in p:
+			lo = minf(lo, q.dot(turn[i]))
+			hi = maxf(hi, q.dot(turn[i]))
+		wide[i] = hi - lo
+	var thin := wide.min_axis_index()
+	var bed := wide[thin] * 0.4 if leaves else minf(BED, wide[thin] * 0.25)
+	for i in 6:
+		var n := i % 3
+		var a := turn[n] * (1.0 if i < 3 else -1.0)
+		var far := -INF
+		for q in p:
+			far = maxf(far, q.dot(a))
+		var from := far - (bed if n == thin else minf(FLAT, wide[n] * 0.1))
+		for j in p.size():
+			var d := p[j].dot(a)
+			if d > from:
+				p[j] += a * (far - d)
+	var h := ConvexPolygonShape3D.new()
+	h.points = p
+	h.margin = 0.0008
+	return h
 
 
 func _lowest_of(pts: PackedVector3Array, as_: Vector3) -> float:
@@ -662,6 +714,7 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 		center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 		center_of_mass = heart()
 	angular_damp = _calm()
+	_rolls = -1.0
 	quiet = 0.0
 	if worn.x != 1.0 or worn.y != 1.0 or limp > 0.0:          # it was cooked before it was cut
 		_look_worn()
