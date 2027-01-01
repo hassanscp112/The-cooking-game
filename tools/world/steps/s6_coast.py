@@ -107,5 +107,5 @@ def shapes(m, cell, ew):
     shore[edge & (top < 60) & ((open_ <= .12) | (tide > 4.5) | mud_river)] = S['mud']; shore[edge & (top >= 30) & (top < 350) & (open_ <= .25) & (q > 20) & (m['stay'] < .5)] = S['drowned valley']
     cloudy, from_ = away(edge & (q > 60), cell); clear = cloudy > 15 + 1.2 * np.sqrt(q.ravel()[from_]); shore[edge & (m['sea_temp'] > 21) & clear & ~mud_river & (m['run'] < 1200) & (open_ > .1) & (top < 250)] = S['reef']      # corals want warm clear water; under high walls the wall is what counts
     fj = iced & (rel > 380) & (m['temp'] < 11); shore[edge & fj] = S['fjord']; form[fj & (most(edge & fj, 3) > 0)] = F['fjord']
-    shore[edge & grown] = S['delta']; shore[edge & (m['glacier'] > 50)] = S['ice cliff']; form[m['glacier'] > 20] = F['ice']; form[m['land'] == 2] = F['lake']; form[~L] = 0; shore[~edge] = 0
+    shore[edge & grown] = S['delta']; shore[edge & (m['glacier'] > 50)] = S['ice cliff']; form[m['glacier'] > 75] = F['ice']; form[m['land'] == 2] = F['lake']; form[~L] = 0; shore[~edge] = 0
     return form, shore
