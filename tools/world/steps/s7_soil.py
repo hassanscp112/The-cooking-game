@@ -97,7 +97,7 @@ def soil_on(w, row, col, ground, patch=None):
     wet = np.clip((damp - .8) / .15, 0, 1); x['low'] = np.where(wet > 0, 60 * wet, np.where(above > 8, -40., 0.)); x['form'] = np.where(wet > .9, 7, np.where(np.isin(x['form'], (5, 6, 7)), 1, x['form'])); x['flood'] = np.exp(-above / 1.5) * (flat(ground.flow) > 0) * np.clip(x['ln_flow'] + 1, 0, 1)
     L = wishes(features(x, FORMS), rock=x['rock']); L[:, [CODE['LP'], CODE['RG']]] += np.clip((steep - 30) / 5, 0, 4)[:, None]
     if patch in FOOD: L[:, patch] += 1.
-    return L.argmax(1).astype('u1').reshape(ground.z.shape)
+    out = L.argmax(1).astype('u1').reshape(ground.z.shape); out[ground.is_water] = CODE['WR']; return out
 
 
 _last = {}

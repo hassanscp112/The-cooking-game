@@ -27,7 +27,7 @@ Where the laws come from:
 import heapq, math, os, sys
 import numpy as np, numba as nb
 from scipy.special import ndtr
-from scipy.ndimage import gaussian_filter, maximum_filter, minimum_filter, distance_transform_edt
+from scipy.ndimage import gaussian_filter, maximum_filter, minimum_filter, distance_transform_edt, label, maximum, minimum_position
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from world import *
 
@@ -47,6 +47,8 @@ DRY_AIR = .3          # share of the thirst that comes from dry wind and is the 
 SWAY = 4.             # C: how much single days differ from the mean of their month
 COLD = .95            # K that air is colder at dawn in a hollow 1 m deep, mean of all clear calm nights; grows with depth to the power .35. Clun valley, 130 m deep: more than 1 K in 45 % of the nights, more than 4 K in 12 % (Price 2011)
 CREST = 4.3           # how strongly wind speeds up over a crest: tuned so that a ridge gets twice its height against half its length (Taylor and Lee 1984)
+PIT = 2.              # m: deeper hollows without a way out keep their water, shallower ones are noise in the heights
+SEEP = 2500.          # mm a year that sink into the ground below a pond (loam)
 STREAM = .002         # m3/s: from so much water on there is a brook the whole year
 MID = np.array([15.5, 45., 74.5, 105., 135.5, 166., 196.5, 227.5, 258., 288.5, 319., 349.5]); DAYS = np.array([31, 28.25, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31])
 
@@ -80,12 +82,11 @@ def _skyline(z, cell, sides, far):
 
 
 @nb.njit(cache=True)
-def _drain(z, cell, gain):
-    """Fills hollows from the edge, then lets water run to all lower neighbours, more to the steeper ones. Gives water passing (sum of gain * cell area), order, and the neighbour most of it goes to."""
+def _flood(z, out, cell):
+    """Fills hollows up from the outlets (out: True), so that from everywhere the way goes down. Gives the filled ground, the order from the outlets inwards, and the next cell on the way out."""
     h, w = z.shape; f = z.astype(np.float64).ravel(); n = h * w; done = np.zeros(n, np.bool_); order = np.empty(n, np.int64); k = 0; heap = [(0., 0)]; heap.pop(); down = np.full(n, -1, np.int64)
-    for r in range(h):
-        for c in range(w):
-            if r == 0 or c == 0 or r == h - 1 or c == w - 1: done[r * w + c] = True; heapq.heappush(heap, (f[r * w + c], r * w + c))
+    for i in range(n):
+        if out.ravel()[i]: done[i] = True; heapq.heappush(heap, (f[i], i))
     while heap:
         l, i = heapq.heappop(heap); order[k] = i; k += 1; r, c = i // w, i % w
         for a in range(-1, 2):
@@ -93,9 +94,16 @@ def _drain(z, cell, gain):
                 y, x = r + a, c + b
                 if y < 0 or x < 0 or y >= h or x >= w or done[y * w + x]: continue
                 j = y * w + x; done[j] = True; down[j] = i; f[j] = max(f[j], l + 1e-4 * cell); heapq.heappush(heap, (f[j], j))
-    q = gain.ravel().astype(np.float64) * cell * cell
+    return f.reshape(h, w), order, down
+
+
+@nb.njit(cache=True)
+def _run(f, order, down, cell):
+    """Lets water run to all lower neighbours, more to the steeper ones (m2 of land that drains through every cell), and, as brooks do, all of it to the steepest one."""
+    h, w = f.shape; n = h * w; f = f.ravel(); q = np.full(n, cell * cell); one = q.copy(); end = down < 0
     for k in range(n - 1, -1, -1):
         i = order[k]; r, c = i // w, i % w; s = 0.; best = 0.
+        if end[i]: continue
         for a in range(-1, 2):
             for b in range(-1, 2):
                 y, x = r + a, c + b
@@ -103,24 +111,49 @@ def _drain(z, cell, gain):
                     t = (f[i] - f[y * w + x]) / (1.4142 if a and b else 1.)
                     if t > 0: s += t ** 1.1
                     if t > best: best = t; down[i] = y * w + x
-        if s <= 0: continue
+        one[down[i]] += one[i]
+        if s <= 0: q[down[i]] += q[i]; continue
         for a in range(-1, 2):
             for b in range(-1, 2):
                 y, x = r + a, c + b
                 if (a or b) and 0 <= y < h and 0 <= x < w:
                     t = (f[i] - f[y * w + x]) / (1.4142 if a and b else 1.)
                     if t > 0: q[y * w + x] += q[i] * t ** 1.1 / s
-    one = gain.ravel().astype(np.float64) * cell * cell                                            # the same, but all of it stays together: that is how a brook runs
-    for k in range(n - 1, -1, -1):
-        if down[order[k]] >= 0: one[down[order[k]]] += one[order[k]]
-    return q.reshape(h, w), one.reshape(h, w), order, down
+    return q.reshape(h, w), one.reshape(h, w)
+
+
+@nb.njit(cache=True)
+def _pond(z, start, cells, wet):
+    """Fills a hollow from its deepest spot with so many cells of water, lowest first; over the rim it stops."""
+    h, w = z.shape; seen = np.zeros(h * w, np.bool_); heap = [(float(z.ravel()[start]), start)]; seen[start] = True; top = -1e9; k = 0
+    while heap and k < cells:
+        l, i = heapq.heappop(heap); r, c = i // w, i % w
+        if l < top - 1e-3 or r == 0 or c == 0 or r == h - 1 or c == w - 1: return k                # found a way out
+        top = max(top, l); wet[r, c] = True; k += 1
+        for a in range(-1, 2):
+            for b in range(-1, 2):
+                y, x = r + a, c + b
+                if 0 <= y < h and 0 <= x < w and not seen[y * w + x]: seen[y * w + x] = True; heapq.heappush(heap, (float(z[y, x]), y * w + x))
+    return k
+
+
+def _drain(z, cell):
+    """Small dips are noise and get filled; a hollow deeper than PIT keeps its water: everything around runs to its deepest spot."""
+    out = np.zeros(z.shape, bool); out[[0, -1]] = True; out[:, [0, -1]] = True; rim = out.copy()
+    for _ in range(12):
+        f, order, down = _flood(z, out, cell); deep = f - z > PIT
+        if not deep.any(): break
+        parts, n = label(f - z > 1e-3 * cell, np.ones((3, 3))); tall = maximum(f - z, parts, np.arange(1, n + 1)); low = minimum_position(z, parts, np.arange(1, n + 1))
+        for p, t in zip(low, tall):
+            if t > PIT: out[p] = True
+    q, one = _run(f, order, down, cell); return q, one, order, down, np.flatnonzero((out & ~rim).ravel())
 
 
 @nb.njit(cache=True)
 def _above(z, order, down, water):
-    """Height above the water that this ground drains into."""
+    """Height above the water that this ground drains into; where it leaves the piece of ground without meeting any, water is taken to lie 10 m deeper."""
     h, w = z.shape; f = z.ravel(); base = np.empty(h * w, np.float32)
-    for i in order: base[i] = f[i] if water.ravel()[i] or down[i] < 0 else min(base[down[i]], f[i])
+    for i in order: base[i] = f[i] if water.ravel()[i] else f[i] - 10 if down[i] < 0 else min(base[down[i]], f[i])
     return (f - base).reshape(h, w)
 
 
@@ -138,7 +171,7 @@ def sun_at(lat, month, hour):
 
 class Ground:
     def __init__(s, z, cell, climate, water=None, years=15000., far=8000., stream=STREAM):
-        """water: True where a river, lake or sea lies (without it brooks are found from the flow). years: since ice or a flood last scoured the ground bare."""
+        """water: True where a river, lake or sea lies (without it brooks and ponds are found from the flow). years: since ice or a flood last scoured the ground bare."""
         s.z = np.asarray(z, 'f4'); s.cell, s.c, s.lat, s.years = float(cell), climate, climate['lat'], years; gy, gx = np.gradient(s.z.astype('f8'), s.cell); s.east, s.north = (-gx).astype('f4'), gy.astype('f4')
         s.slope = np.hypot(gx, gy).astype('f4'); s.angle = np.degrees(np.arctan(s.slope)); s.side = (np.degrees(np.arctan2(s.east, s.north)) % 360).astype('f4')            # which way the slope looks: 0 north, 90 east, 180 south
         s.T, s.P = np.asarray(climate['temp'], 'f8'), np.asarray(climate['rain'], 'f8'); s.lift = ((climate['up'] - s.z) * 6e-3).astype('f4'); s.line = _skyline(s.z, s.cell, SIDES, far)
@@ -190,8 +223,10 @@ class Ground:
 
     # ---- water ----
     def _water(s, water, stream):
-        P, T = s.P, s.T; pet = s._thirst(1.); run = max(np.maximum(P - pet, 0).sum() - 50, .02 * P.sum()); q, one, s.order, s.down = _drain(s.z, s.cell, np.ones_like(s.z)); s.flow = (q / s.cell).astype('f4'); s.stream = (one * run / 1000 / 3.156e7).astype('f4')      # m3/s
+        P, T = s.P, s.T; pet = s._thirst(1.); run = max(np.maximum(P - pet, 0).sum() - 50, .02 * P.sum()); q, one, s.order, s.down, pits = _drain(s.z, s.cell); s.flow = (q / s.cell).astype('f4'); s.stream = (one * run / 1000 / 3.156e7).astype('f4')      # m3/s
         wet = (s.stream > stream) if water is None else np.asarray(water, bool) | (s.stream > stream); s.is_water = wet
+        loss = (max((pet - P).sum(), 0) + SEEP) / 1000                                                 # m a year that a pond loses to the air and the ground
+        for i in pits if water is None else (): _pond(s.z, i, int(one.ravel()[i] * run / 1000 / loss / s.cell ** 2), wet)
         s.water = (distance_transform_edt(~wet) * s.cell).astype('f4') if wet.any() else np.full_like(s.z, 1e5); s.above = np.maximum(_above(s.z, s.order, s.down, wet), 0)
 
     def _thirst(s, sun):
