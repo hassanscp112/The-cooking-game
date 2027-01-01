@@ -567,12 +567,31 @@ func riders(it: Item) -> Array[Item]:
 
 
 func _lies_in(it: Item, o: Item) -> bool:
+	return _within(it, o) and not (_within(o, it) and _holds(o, it))
+
+
+## Both are within each other's walls, like a bowl right in the middle of a pot: is it `o` that holds `it`? Or the pot would hang on the bowl you take out.
+## Upright it is the lower one. If one has fallen over, the wider one
+static func _holds(o: Item, it: Item) -> bool:
+	var stands := o.global_basis.y.y > 0.8 and it.global_basis.y.y > 0.8
+	var wider := o.round_part() - it.round_part()
+	return o.global_position.y < it.global_position.y if stands or absf(wider) < 0.005 else wider > 0.0
+
+
+## is `o` within the walls of `it`, or on top of it if that is flat?
+static func _within(it: Item, o: Item) -> bool:
+	if not it.card.solid[0].has("wall") and not it.card.has("tray"):
+		return false
+	if it.global_basis.y.y < -0.2:                            # it has come to lie upside down: what is under it stays there
+		return false
 	var p := it.global_transform.affine_inverse() * (o.global_position + o.global_basis.y * 0.01)
 	if o.kind == it.kind and p.y < 0.012:                     # plates in a stack: the lower one doesn't lie in the upper one
 		return false
 	var first: Dictionary = it.card.solid[0]
 	if first.has("wall"):
 		var w: Array = first.wall[-1]
+		if it.global_basis.y.y < 0.3 and o.wide() > float(w[0]) or o.card.solid[0].has("wall") and o.round_part() > float(w[0]) * 1.3 and p.y < float(w[1]) * 0.5:
+			return false                                         # a pot or a tray doesn't fit into a bowl: that one lies on its side in the pot
 		var lean := 0.02 if o.card.solid[-1].has("bar") else 0.0      # a ladle that lies across it, its bowl on the rim
 		return Vector2(p.x, p.z).length() < float(w[0]) + lean and p.y > -0.01 and p.y < float(w[1]) + 0.05 + lean
 	var t: Vector3 = it.card.tray

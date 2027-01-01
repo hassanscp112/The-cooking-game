@@ -1843,8 +1843,8 @@ var _plopped := 0
 
 ## What swims gives way to a ladle by the soup's own push. A ladle that comes to rest right on top of an onion must not shoot it out of the pot
 func _apart(o: Item, on: bool) -> void:
-	for l in _vessels:
-		if l.card.has("dips") and l != o:
+	for l: Variant in _vessels:                              # one of them may just have been taken away
+		if is_instance_valid(l) and l.card.has("dips") and l != o:
 			if on:
 				o.add_collision_exception_with(l)
 			else:
