@@ -94,7 +94,7 @@ def shapes(m, cell, ew):
     lower = lambda km: over_land(z, L, km / cell) - z; desert = (arid < .2) & L & (m['temp'] > 2); form[(arid < .1) & L & (m['temp'] > -2) & (rel < 300)] = F['stone desert']
     form[desert & (rel < 170) & (lower(350) > -50) & (lower(70) > -5)] = F['dunes']
     form[(q > 15) & (m['stay'] < .3) & (((arid < .65) & (cutin > 450) & (even < .75 * cutin)) | ((cutin > 1000) & (even < .5 * cutin)))] = F['canyon']      # in dry lands walls stand for long; elsewhere only where the river is much faster than the slopes
-    soft = (rock == 4) & (m['run'] > 120) & (rel > 60); form[soft] = F['cave']; form[soft & (m['temp'] > 16) & (m['rain'] > 1400) & (rel > 200)] = F['tower']
+    soft = (rock == 4) & (m['run'] > 100) & (rel > 30); form[soft] = F['cave']; form[soft & (m['temp'] > 16) & (m['rain'] > 1400) & (rel > 200)] = F['tower']
     iced = m['stay'] > .55; form[iced & (rel < 350) & (m['temp'] < 12)] = F['lake land']; form[(m['stay'] > .02) & (m['stay'] <= .55) & (rel < 250)] = F['moraine']
     form[m['lake'] == 3] = F['salt flat']
     # coasts. `top` is the highest ground of the cell at the sea
@@ -105,7 +105,7 @@ def shapes(m, cell, ew):
     tide = m.get('tide'); tide = np.full(L.shape, 2., 'f4') if tide is None else tide
     shore[edge] = S['rocky']; shore[edge & (top > 250) & (open_ > .2)] = S['cliff']; shore[edge & (top < 130) & (open_ > .12)] = S['beach']; shore[edge & (top < 20) & (shallow < 60) & (tide < 3) & (open_ > .2)] = S['lagoon']
     shore[edge & (top < 60) & ((open_ <= .12) | (tide > 4.5) | mud_river)] = S['mud']; shore[edge & (top >= 30) & (top < 350) & (open_ <= .25) & (q > 20) & (m['stay'] < .5)] = S['drowned valley']
-    shore[edge & (m['sea_temp'] > 21) & ~mud_river & (m['run'] < 1500) & (open_ > .1)] = S['reef']
+    cloudy, from_ = away(edge & (q > 60), cell); clear = cloudy > 15 + 1.2 * np.sqrt(q.ravel()[from_]); shore[edge & (m['sea_temp'] > 21) & clear & ~mud_river & (m['run'] < 1200) & (open_ > .1) & (top < 250)] = S['reef']      # corals want warm clear water; under high walls the wall is what counts
     fj = iced & (rel > 380) & (m['temp'] < 11); shore[edge & fj] = S['fjord']; form[fj & (most(edge & fj, 3) > 0)] = F['fjord']
     shore[edge & grown] = S['delta']; shore[edge & (m['glacier'] > 50)] = S['ice cliff']; form[m['glacier'] > 20] = F['ice']; form[m['land'] == 2] = F['lake']; form[~L] = 0; shore[~edge] = 0
     return form, shore
