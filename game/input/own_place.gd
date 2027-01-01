@@ -50,7 +50,7 @@ func look() -> void:
 		return
 	if it is Haul or it is FireLoad or it is RoofPart or it is Animal or it.card.has("hangs") or it.on_the_road:
 		return
-	if f.over and f.over != it and f.over == f.other().held or f.tray.pot:
+	if f.over and f.over != it and (f.over == f.other().held or f.over.inside == it) or f.tray.pot:      # also what lies on the tray you carry
 		return
 	_of = it.id
 	var a := f.cook.camera.project_ray_origin(f.at)
@@ -67,6 +67,9 @@ func look() -> void:
 			best = d
 			to = at
 	if to == null:
+		return
+	if f.job == "empty":                                     # a full pot over the ground: a click puts it back, holding still pours it out
+		f._spot = (to as Transform3D).origin
 		return
 	f._job = null
 	f._with = f.lead
@@ -124,7 +127,7 @@ func _box(it: Item) -> AABB:
 func _wins(it: Item, own: Dictionary, d: float, a: Vector3, n: Vector3) -> bool:
 	if d == INF:
 		return false
-	if f.job in ["", "put", "throw", "offer"]:
+	if f.job in ["", "put", "throw", "offer", "empty"]:
 		return true
 	var on := f.over
 	if on == it:                                             # a sack that would be emptied there. Dough is pulled and rolled over its own place as anywhere
