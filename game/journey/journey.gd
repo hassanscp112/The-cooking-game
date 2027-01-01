@@ -940,7 +940,7 @@ func next_gift(g: Gifts) -> String:
 		return "kitchen"
 	if g.slots.slice(0, Gifts.BY_ROAD).any(func(s: Dictionary) -> bool: return not s.is_empty()):
 		return ""
-	for id: String in ["beef", "blades", "catdish", "jug", "saddle", "cushions", "tray", "baskets", "sack_8", "rods", "saws", "barrow", "mittens"]:
+	for id: String in (["plates"] if kitchen_cart and kitchen_cart.stage == KitchenComes.DONE else []) + ["beef", "blades", "catdish", "jug", "saddle", "cushions", "tray", "baskets", "sack_8", "rods", "saws", "barrow", "mittens"]:      # plates: the open cart has no room for the pile
 		if id not in g.owned and g.slot_of(id) < 0 and not Worth.gift(id).is_empty() and Gifts.there(Worth.gift(id)):
 			return id
 	return ""

@@ -11,6 +11,7 @@ uniform vec3 slit_from = vec3(0.0);                                  // in the w
 uniform vec3 slit_to = vec3(0.0);
 uniform vec3 mark_from = vec3(0.0);                                  // and where the next one would go
 uniform vec3 mark_to = vec3(0.0);
+const float EDGE = 0.027;                                            // so wide is the rim, Pizza.EDGE
 const float MOST = 10.0;                                             // millimetres that a full 1.0 in `cover` stands for
 
 vec4 baked_at(vec2 polar) {
@@ -43,4 +44,10 @@ vec3 knifed(vec3 c, vec3 at) {
 	float m = along_line(at, mark_from, mark_to);
 	float line = 1.0 - smoothstep(0.75, 1.35, m / max(length(vec2(dFdx(m), dFdy(m))) * 1.4142, 0.0002));
 	return mix(c, vec3(1.0, 0.90, 0.68), line * 0.8 * step(0.003, d) * step(m, 0.01));
+}
+
+// What is wet or fat mirrors the bright gap between the trees. It is painted, not lit: so it is as bright as the hour lets everything be
+float mirrors(vec3 at, vec3 face, vec3 eye, float tight) {
+	vec3 h = normalize(normalize(eye - at) + vec3(0.36, 0.84, -0.41));
+	return pow(clamp(dot(face, h), 0.0, 1.0), tight);
 }

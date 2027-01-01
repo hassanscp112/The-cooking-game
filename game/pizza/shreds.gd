@@ -4,6 +4,43 @@ class_name Shreds
 const LIGHT := Vector2(0.013, 0.013)     # the plain corner of strewn.png
 
 static var _one: ArrayMesh
+static var _few: ArrayMesh
+
+
+## Three thin strands that fell together, lying across each other: one piece of grated cheese on a pizza and in the air. 42 triangles
+static func few() -> ArrayMesh:
+	if _few == null:
+		var p := PackedVector3Array()
+		var n := PackedVector3Array()
+		var uv := PackedVector2Array()
+		var t := PackedInt32Array()
+		# where its middle is, which way it lies, half its length, how much it bends, how high
+		for l: Array in [[Vector2(-0.0030, -0.0042), 0.10, 0.0104, 0.0022, 0.0], [Vector2(0.0042, 0.0010), -0.24, 0.0088, -0.0018, 0.0009], [Vector2(-0.0022, 0.0048), 0.40, 0.0076, 0.0016, 0.0003]]:
+			var base := p.size()
+			for i in 3:
+				var e := i - 1.0
+				var thin := 0.00125 if i != 1 else 0.00165
+				for k in 3:
+					var a := TAU * (k + 0.75) / 3.0
+					var q := Vector3(e * l[2], sin(a) * thin * 1.1 + l[4] + 0.0005 * absf(e), l[3] * (0.6 - absf(e)) + cos(a) * thin * 1.25)
+					p.append(q.rotated(Vector3.UP, l[1]) + Vector3(l[0].x, 0.0, l[0].y))
+					n.append(Vector3(0.3 * e, sin(a) * 1.3, cos(a)).rotated(Vector3.UP, l[1]).normalized())
+					uv.append(Vector2(i * 0.05, k * 0.05 + base * 0.011))
+			for i in 2:
+				for k in 3:
+					var a := base + i * 3 + k
+					var b := base + i * 3 + (k + 1) % 3
+					t.append_array([a, b, b + 3, a, b + 3, a + 3])
+			t.append_array([base, base + 2, base + 1, base + 6, base + 7, base + 8])
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = p
+		arr[Mesh.ARRAY_NORMAL] = n
+		arr[Mesh.ARRAY_TEX_UV] = uv
+		arr[Mesh.ARRAY_INDEX] = t
+		_few = ArrayMesh.new()
+		_few.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return _few
 
 
 static func one() -> ArrayMesh:

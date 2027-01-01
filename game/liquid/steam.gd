@@ -24,7 +24,7 @@ func _init() -> void:
 	material_override = m
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	custom_aabb = AABB(Vector3(-4, 0, -4), Vector3(8, 4, 8))
+	custom_aabb = AABB(Vector3(-4, 0, -4), Vector3(8, 4, 8))      # until something is hot, see frame()
 	for i in CARDS:
 		_at.append(Vector3.INF)
 
@@ -43,6 +43,11 @@ func frame(hot: Array, dt: float) -> void:
 			_mm.set_instance_transform(n, Transform3D(Basis(), _at[n]))
 			_mm.set_instance_custom_data(n, Color(fmod(n * 0.618034, 1.0), h[2], h[1], h[4] if h.size() > 4 else 0.0))
 			n += 1
+	if n:                                                    # drawn wherever in the camp it rises, not only around the cart
+		var all := AABB(_at[0], Vector3.ZERO)
+		for i in range(1, n):
+			all = all.expand(_at[i])
+		custom_aabb = all.grow(1.3)
 	for i in range(n, CARDS):
 		_at[i] = Vector3.INF
 	_mm.visible_instance_count = n
