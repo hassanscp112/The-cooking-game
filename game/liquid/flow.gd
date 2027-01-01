@@ -282,6 +282,8 @@ func _step() -> void:
 		_rolled = swarm.rolled()
 		m.set_shader_parameter("roll", _rolled)
 		m.set_shader_parameter("grains", float(swarm.multimesh.instance_count))
+		m.set_shader_parameter("apart", swarm.apart)
+		m.set_shader_parameter("crowd", swarm.multimesh.visible_instance_count if swarm.apart > 0.0 else 0)
 	var n := 0 if _start > 0 else mini(_drops.size(), 6)
 	var where := PackedVector4Array()
 	var what := PackedVector4Array()

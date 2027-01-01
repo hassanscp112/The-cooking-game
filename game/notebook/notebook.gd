@@ -1,10 +1,11 @@
 class_name Notebook
 extends Control
 ## The dishes somebody loved, one on every two pages: at the left a drawing of what it really was, at the right the name you gave it and
-## what went in. It is held up like the slate (board.gd, page "book"), and it is a real book: leather, two heaps of paper and a sheet that
+## what went in. Over the drawing five hearts say how good it is, and under it three faces how many loved it, found it all right or didn't
+## like it (Meal.hearts, Meal.ate). It is held up like the slate (board.gd, page "book"), and it is a real book: leather, two heaps of paper and a sheet that
 ## bends when it is turned. Turn with a click or a tap on a page, a swipe, the wheel, left and right.
 ##
-## The pages come from the evening: pages = [{key, name, dish, by, day}], rename(key, name), signal pages_changed.
+## The pages come from the evening: pages = [{key, name, dish, by, day, ate}], rename(key, name), signal pages_changed.
 
 const PAGE := Vector2(332, 472)
 const BIG := Vector2(664, 472)
@@ -14,6 +15,7 @@ const FLAT := 0.34                       # a sheet that stands up doesn't come s
 const COLUMNS := 22
 const STEP := 9.0                        # dots from one carrot to the next, when there was more of it
 const HOODS := ["wanderer", "lantern", "sleeper", "door", "nest", "other", "kid_egg", "kid_bee", "kid_pot", "kid_pillow", "kid_spoon", "kid_light"]      # as they stand in evening/art/hoods.png
+const SAID := ["delighted", "pleased", "disgusted"]      # the faces for Meal.ate()
 const RED := Color(0.55, 0.16, 0.11)
 
 static var last := ""                    # the dish it was open at
@@ -368,8 +370,11 @@ func _paint_page(on: Control, side: int, n: int, open: bool) -> void:
 		if p:
 			on.draw_texture_rect(Sketch.of(p.dish), place, false)
 			var who := HOODS.find(p.by if p.by in HOODS else "other")      # who loved it
-			on.draw_texture_rect_region(preload("res://evening/art/hoods.png"), Rect2(70, 356, 56, 56), Rect2(who * 28, 0, 28, 28), Sketch.INK)
-			Marks.draw(on, "heart", Vector2(150, 384), 3.0, RED)
+			on.draw_texture_rect_region(preload("res://evening/art/hoods.png"), Rect2(70, 312, 56, 56), Rect2(who * 28, 0, 28, 28), Sketch.INK)
+			Marks.draw(on, "heart", Vector2(150, 340), 3.0, RED)
+			_paint_hearts(on, Meal.hearts(p))
+			for s: Array in _said(p):
+				_paint_face(on, s[0], s[1])
 		elif pages().is_empty():
 			on.draw_texture_rect(Sketch.empty(), place, false, Color(1, 1, 1, 0.45))
 	elif p:
@@ -382,12 +387,43 @@ func _paint_page(on: Control, side: int, n: int, open: bool) -> void:
 		_draw_corner(on, side)
 
 
+## what they said, side by side and only what somebody really said: [[from the left, face, how many], ...]
+static func _said(p: Dictionary) -> Array:
+	var out := []
+	var wide := -15.0
+	var ate := Meal.ate(p)
+	for i in 3:
+		if ate[i] > 0:
+			var many := str(ate[i])
+			out.append([wide + 15.0, SAID[i], many])
+			wide += 15.0 + 59.0 + Chalk.FONT.get_string_size(many, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+	for s: Array in out:
+		s[0] = roundf((PAGE.x - wide) * 0.5 + s[0])
+	return out
+
+
+func _paint_hearts(on: Control, many: float) -> void:
+	for i in 5:                                              # a little to the right: the way back stands in the corner
+		var at_ := Vector2(PAGE.x * 0.5 + 14.0 + (i - 2) * 46.0, 48)
+		Marks.draw(on, "heart", at_, 5.0, Color(Sketch.INK, 0.20))
+		if many > i:
+			Marks.draw(on, "heart" if many >= i + 1 else "half_heart", at_, 5.0, RED)
+
+
+## as one sees it in a hood: white lines in the dark
+func _paint_face(on: Control, x: float, what: String) -> void:
+	on.draw_circle(Vector2(x + 26, 398), 26.0, Sketch.INK)
+	on.draw_texture_rect(Face.picture(what), Rect2(x + 4, 377, 44, 44), false, Face.GLOW)
+
+
 func _write_page(on: Control, side: int, n: int, open: bool) -> void:
 	var p := _page(n)
 	var ink := Sketch.INK
 	if side == 0:
 		if p:
-			on.draw_string(Chalk.FONT, Vector2(178, 394), "Day %d" % p.day, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, ink)
+			on.draw_string(Chalk.FONT, Vector2(178, 350), "Day %d" % p.day, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, ink)
+			for s: Array in _said(p):
+				on.draw_string(Chalk.FONT, Vector2(s[0] + 59, 408), s[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, ink)
 	elif p:
 		if not open:                                         # else it is the field one can write in
 			var big := _big_enough(p.name)

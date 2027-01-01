@@ -33,6 +33,27 @@ func _names() -> void:
 			odd.append([kind, n])
 	check("every card has a name one can read", odd.is_empty(), odd)
 	check("a fish has one name", Names.said("mangar_loin") == "Mangar" and Names.said("goat_leg_b") == "Goat leg", [Names.said("mangar_loin"), Names.said("goat_leg_b")])
+	var bowls := k.items.filter(func(o: Item) -> bool: return o.kind in ["spice_bowl", "deep_bowl"])
+	var words := {}
+	for o: Item in bowls:
+		words[Names.of(o)] = true
+	print("      ", ", ".join(words.keys()))
+	check("no two bowls at the mortar are called the same, and none just a bowl", bowls.size() == 16 and words.size() == 16 and not words.keys().any(func(w: String) -> bool: return w == "" or w.to_lower().contains("bowl") or w.contains("_")), words.keys())
+	for i in [0, 4, 7, 11]:                                  # and that is what one reads there
+		var o: Item = bowls[i]
+		var to := Places.stand(Mortars.SPOT)
+		await stand(to.x, to.y, o.global_position + Vector3.UP * 0.03)
+		await wait(0.6)
+		check("looking at it says %s" % Names.of(o), f.over == o and main.hud._word == Names.of(o), [f.over.kind if f.over else "nothing", main.hud._word])
+	var l: Liquids = k.get_node("Liquids")
+	check("the two jugs on the cart say what is in them", Names.of(k.thing(2)) == "Cream jug" and Names.of(k.thing(3)) == "Water jug", [Names.of(k.thing(2)), Names.of(k.thing(3))])
+	var was: Dictionary = l.brews[3].parts.duplicate()
+	l.brews[3].parts = {water = 900.0, cream = 600.0}
+	check("with a mix in it a jug is a jug", Names.of(k.thing(3)) == "Jug", Names.of(k.thing(3)))
+	l.brews[3].parts = was
+	var blank := Worth.gifts().filter(func(g: Dictionary) -> bool: return not (g.has("gone") or g.id in ["roof", "kitchen"]) and Names.gift(g.id) == "Bundle")      # those two nobody carries as a bundle
+	check("every gift says what is in it", blank.is_empty(), blank)
+	check("a sack names its foods", Names.gift("sack_2") == "Spinach, parsley, lemon" and Names.gift("food_garlic") == "Garlic", Names.gift("sack_2"))
 	var it := thing("jug")
 	await stand(it.global_position.x, -1.1, it.global_position + Vector3.UP * 0.05)
 	await wait(0.6)

@@ -13,7 +13,7 @@ A label is no thing and no mesh. The shader of the thing itself looks at `look/c
 | wet clay | pressed in with a thumb | dolma, bread, pizza, lemon, tahini, yogurt, honey |
 | stone, copper | chiselled | roast, soup |
 | glaze | scratched through to the pale clay | water, cream, sauce, oil |
-| sacking | painted on | rice, lentils, peas, flour |
+| sacking | painted on | rice, lentils, peas, chickpeas, flour |
 
 ## A label for something new
 1. **Picture**: a function in `tools/labels/draw.py`, in a box from -1 to 1. One line in `STATIONS` or `THINGS` of `tools/labels/make.py` gives it a word, a size in metres and how it is made. Then `python tools/labels/make.py LOOK.png`, look at it, and let Godot import again: sheet and `sheet.json` only fit together.
