@@ -218,7 +218,7 @@ func frame(dt: float) -> void:
 		if _who[n] >= 0 and _still[n] > 0.25:                # a ladle was taken away altogether
 			leave(_who[n])
 		_still[n] += dt
-	turn *= exp(-dt * lerpf(0.30, 1.5, clampf(thick, 0.0, 1.0)) / sqrt(heavy))
+	turn *= exp(-dt * lerpf(0.60, 1.9, clampf(thick, 0.0, 1.0)) / sqrt(heavy))
 	var stirred := absf(turn) * 0.16 * sqrt(sqrt(heavy)) + maxf(Vector2(spoon.z, spoon.w).length(), Vector2(spoon_b.z, spoon_b.w).length()) * 0.12
 	for i in EDDIES:
 		var e := eddies[i]
@@ -282,6 +282,8 @@ func _step() -> void:
 		_rolled = swarm.rolled()
 		m.set_shader_parameter("roll", _rolled)
 		m.set_shader_parameter("grains", float(swarm.multimesh.instance_count))
+		m.set_shader_parameter("apart", swarm.apart)
+		m.set_shader_parameter("crowd", swarm.multimesh.visible_instance_count if swarm.apart > 0.0 else 0)
 	var n := 0 if _start > 0 else mini(_drops.size(), 6)
 	var where := PackedVector4Array()
 	var what := PackedVector4Array()

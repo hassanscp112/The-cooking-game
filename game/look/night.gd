@@ -122,18 +122,18 @@ func _ready() -> void:
 		l.position = lanterns[i]
 		add_child(l)
 		_hung.append(l)
-	high.light_cull_mask = 1                                 # never hidden, however weak it is: every paint would need a second kind for that
+	high.light_cull_mask = 1 | Item.IN_A_POT                 # never hidden, however weak it is: every paint would need a second kind for that
 	add_child(high)
 	fire.light_color = Color("ff9348")
 	fire.omni_range = 8.0
 	fire.omni_attenuation = 1.3
-	fire.light_cull_mask = 1                                 # hands, food and guests; what never moves is on layer 2
+	fire.light_cull_mask = 1 | Item.IN_A_POT                 # hands, food and guests; what never moves is on layer 2
 	fire.position = fire_at + Vector3(0, FIRE_HEIGHT, 0)
 	add_child(fire)
 	camp.light_color = fire.light_color
 	camp.omni_range = fire.omni_range
 	camp.omni_attenuation = fire.omni_attenuation
-	camp.light_cull_mask = 1
+	camp.light_cull_mask = 1 | Item.IN_A_POT
 	camp.position = camp_at + Vector3(0, FIRE_HEIGHT, 0)
 	if camp_at.y > -10.0:
 		add_child(camp)

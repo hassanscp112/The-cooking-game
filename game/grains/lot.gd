@@ -144,6 +144,17 @@ func holds(fast: float, wet: float) -> float:
 	return clampf(q, 0.0, 1.0)
 
 
+## this much of a handful, the rest of it stays what it was
+static func part_of(h: Dictionary, f: float) -> Dictionary:
+	var o := h.duplicate(true)
+	for k: String in ["ml", "drunk", "oil"]:
+		if o.has(k):
+			o[k] *= f
+	for k: String in o.parts:
+		o.parts[k] *= f
+	return o
+
+
 ## So many millilitres of it, from here: what lies here is what one gets. Give it to put()
 func take(ml: float, at: Vector2, wide: float) -> Dictionary:
 	var mid := mean() if not heap.plain else [heap.share[0], heap.tint[0]]
@@ -250,7 +261,7 @@ func mixes_toast(len: float) -> void:
 ## Dry rice runs like sand. Washed and cooked well it is loose again once it has been turned; unwashed it sticks; mush sinks flat
 func steep() -> float:
 	var l := look_of(parts)[0] as Color
-	var s := (0.84 if Grain.line(kind()).look == 2 else 0.62) + 0.40 * wet() * (1.0 - done)       # flour stands at forty degrees
+	var s: float = {2: 0.84, 3: 0.36}.get(Grain.line(kind()).look, 0.62) + 0.40 * wet() * (1.0 - done)       # flour stands at forty degrees, chickpeas roll away
 	s = lerpf(s, 0.80 + 0.90 * starch - 0.36 * loose, smoothstep(0.25, 0.9, done))
 	s = lerpf(s, 1.7, clampf(l.g * 1.9, 0.0, 1.0) * (1.0 - 0.4 * smoothstep(0.3, 1.0, done)))      # minced meat holds together
 	s = lerpf(s, 0.35, smoothstep(1.35, 1.9, done))

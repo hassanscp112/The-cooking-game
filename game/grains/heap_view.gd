@@ -63,7 +63,7 @@ func both(what: String, v: Variant) -> void:
 
 
 static func picture(look: int) -> Texture2D:
-	return load("res://grains/%s.png" % ["grains", "round", "grains"][look])
+	return load("res://grains/%s.png" % ["grains", "round", "grains", "chickpeas"][look])
 
 
 ## `dt`: seconds since the last time, `far`: metres to whoever looks
@@ -216,7 +216,7 @@ func dress(l: Lot) -> void:
 	var s := size / all if all > 0.0 else 1.0
 	var grown := 1.0 + 0.20 * cooked
 	mat.set_shader_parameter("grains", picture(look))
-	both("tile", snappedf((0.175 if look == 0 else 0.16) * s * grown, 0.001))
+	both("tile", snappedf((0.175 if look == 0 else 0.20 if look == 3 else 0.16) * s * grown, 0.001))
 	both("fine", fine / all if all > 0.0 else 0.0)
 	both("crust", snappedf(l.crust, 0.02))
 	both("toast", snappedf(l.toast, 0.02))
@@ -256,6 +256,25 @@ static func _disc() -> ArrayMesh:
 	var out := ArrayMesh.new()
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, m)
 	return out
+
+
+## one chickpea, half as big again as life: round, with its beak along x
+static func ball() -> ArrayMesh:
+	var s := SphereMesh.new()
+	s.radius = 0.0055
+	s.height = 0.0106
+	s.radial_segments = 8
+	s.rings = 5
+	var a := s.get_mesh_arrays()
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	for i in v.size():
+		v[i] *= 1.0 + 0.30 * smoothstep(0.75, 1.0, v[i].normalized().x)
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_TEX_UV] = null
+	a[Mesh.ARRAY_TANGENT] = null
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
 
 
 ## one grain of rice, half as big again as life, along x; `more`: a small bunch of them

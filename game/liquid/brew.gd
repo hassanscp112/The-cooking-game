@@ -102,6 +102,7 @@ var _eye := Broths.EYE
 var _sum := -1.0
 var _colour := Color.BLACK
 var _thin := Color.BLACK
+var _pure := Color.BLACK
 var _thick := 0.0
 var _fat := 0.0
 var _cloud := 0.0
@@ -200,6 +201,12 @@ func thin() -> Color:
 	return _thin
 
 
+## what gives it its colour, without the water: a little beetroot in a pot of water is that red, only weaker. Together with the water's own colour it was mauve
+func pure() -> Color:
+	_know()
+	return _pure
+
+
 func thick() -> float:
 	_know()
 	return _thick
@@ -295,6 +302,10 @@ func _know() -> void:
 	_sum += _swim
 	_eye = Broths.unpaint(e / eyes) if eyes > 0.0 else Broths.EYE
 	if w > 0.0:
+		var clean := KINDS.water.colour as Color
+		var t := minf(float(parts.get("water", 0.0)) * float(KINDS.water.tint), w)
+		var p := (c - Vector3(log(clean.r + 0.02), log(clean.g + 0.02), log(clean.b + 0.02)) * t) / (w - t) if w - t > 0.001 * w else Broths.paint(clean)
+		_pure = Broths.unpaint(p)
 		c /= w
 		c2 /= w
 		_thin = Color(exp(c2.x) - 0.02, exp(c2.y) - 0.02, exp(c2.z) - 0.02)

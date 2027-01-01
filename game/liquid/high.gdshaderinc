@@ -1,5 +1,6 @@
 // How high the top of a soup stands at each place, in radii: soup.gdshader lifts its net by it, swarm.gdshader what swims on it.
 uniform float lip = 0.3;                // how much wall is left above it, in those: nothing may stand higher than that at the edge
+uniform vec2 deep = vec2(9.0);          // how much is under it, in those: in the middle, and near the wall. No hollow and no wave goes deeper than that, or the top came out through the bottom of a bowl
 uniform float turn = 0.0;
 uniform vec3 crest = vec3(1.0, 0.0, 0.0);  // a wave at the wall: where, and how high. 1 is the rim, more goes over
 uniform float whirls = 1.0;             // in a wide pot the same turning makes a deeper hollow, see Surface.whirl_in
@@ -43,5 +44,5 @@ float high(vec2 q) {
 	}
 	h += min(wave(q), 1.0) * min(lip, 0.16);
 	h += alive * 0.012 * (sin(q.x * 11.0 + TIME * 3.1) * sin(q.y * 9.0 - TIME * 2.6) + 0.5 * sin(q.x * 19.0 - q.y * 7.0 + TIME * 5.3));
-	return h;
+	return max(h, -0.85 * mix(deep.x, deep.y, smoothstep(0.1, 0.9, sqrt(r2))));
 }

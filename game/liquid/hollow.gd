@@ -170,6 +170,16 @@ func _tap(tip: float, to: float) -> float:
 	return spout.y * cos(tip) - Vector2(spout.x, spout.z).length() * sin(tip) * to
 
 
+## where exactly the wall is on this line, between a place inside of it and one a step further on
+func _wall(foot: Vector2, along: Vector2, d: float, step: float) -> float:
+	for i in 4:
+		step *= 0.5
+		var p := foot + along * (d + step)
+		if p.y >= neck and p.y <= brim.y + 0.001 and absf(p.x) <= at(p.y):
+			d += step
+	return d
+
+
 ## the flat top of the liquid, cut off by the wall. In the plane in which it is tipped:
 ## x: middle towards the low side, y: middle up in the vessel, z: half length, w: half width
 func top(high: float, tip: float) -> Vector4:
@@ -191,8 +201,8 @@ func top(high: float, tip: float) -> Vector4:
 	if to < from:
 		return Vector4(foot.x, clampf(foot.y, bottom, brim.y), 0.0, 0.0)
 	var step := 1.6 * maxf(brim.x, brim.y) / 40.0
-	from -= step
-	to += step
+	from = _wall(foot, along, from, -step) - 0.0006
+	to = _wall(foot, along, to, step) + 0.0006
 	var mid := foot + along * (from + to) * 0.5
 	var r := at(clampf(mid.y, bottom, brim.y))
 	return Vector4(mid.x, mid.y, (to - from) * 0.5, sqrt(maxf(r * r - mid.x * mid.x, 0.0)))
