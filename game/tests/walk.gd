@@ -11,7 +11,8 @@ func _says(ok: bool, what: String) -> void:
 
 
 func _ready() -> void:
-	Fineness.reach = 1.0                                     # its limits are a phone's, so it looks with a phone's eyes
+	if not OS.has_environment("PHONE"):
+		print("     its limits for triangles are a phone's: start it with PHONE=1, a PC draws more and is allowed to")
 	var place := Clearing.new()
 	add_child(place)
 	var c := Clearing.camp()
