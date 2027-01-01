@@ -290,6 +290,7 @@ func _shoals() -> void:
 		_school.append([Vector3(1e4, 0, 0), 0.0, g.randf(), g.randf()])
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = _fish
+	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # they are moved in every picture already
 	n.material_override = _under("fish", "res://assets/scans/ash.png", Vector3(1.5, 1.9, 1.9))
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.layers = 2
@@ -354,7 +355,7 @@ func _alive() -> void:
 	_deep = _mesh_of("leviathan", "whale_below")
 	_deep.visible = false
 	add_child(_deep)
-	_under("whale_below", "res://assets/scans/ash.png", Vector3(1.0, 1.25, 1.25))
+	_under("whale_below", "res://assets/scans/ash.png", Vector3(6.0, 6.6, 6.0))
 	_shoals()
 	_breath = _put(_cards(26, 8), "breath", 2)
 	land.mat("breath").set_shader_parameter("sheet", load(land.path("spray.png")))
