@@ -240,6 +240,7 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     tests/kebab_two.sh                                       # three players at one manqal, two side by side, one comes late: all have the same meat, coals and bread at the end
     godot --headless --fixed-fps 60 res://tests/kebab_hands.tscn -- check   # the hands that roll a bread, and all that hands do at the manqal, from every side of it
     godot --headless --fixed-fps 60 res://tests/pot_journey.tscn   # the pot over the fire on a journey, hung any way round: ladle, buckets, bowls, water from the stream. ONLY="_stirs _stream" before it: just these. tests/pot_sides.tscn takes pictures of it from any side
+    WHAT=knife godot --headless --fixed-fps 60 res://tests/pot_all_round.tscn   # the pot on its tripod the way people really point: past a pole, at its handle, over its rim, beside it, a step too far, still walking. WHAT: ladle knife hand onion, a minute each, side by side. MODE=endless or MODE=full before it
     godot --headless --fixed-fps 60 res://tests/burger.tscn  # smashing, frying, melting, piles that sway and fall, buns, what travelers say
     tests/burger_two.sh                                      # three players: one smashes, one carries and shakes a pile, one comes late
     tests/day_two.sh                                         # two players have the same hour
@@ -436,6 +437,10 @@ Every building has files of its own: `house_NAME.py` and `.json` (size, doors, w
 - Shapes and pictures: `python3 tools/art/tripod.py SCANS game/tripod` from the repo root. It prints how far from the middle the poles pass; that number must be `PASS` in `tripod.gd`, and its pole angles `TURN` must be the same in both files.
 - Sounds: `python3 tools/sound/tripod.py RECORDINGS`, sources in `tripod/sound/SOURCES.md`.
 - `tests/pot_two.sh`: two players see the same swing (run it alone). In tests, `OnTable.ladle(kitchen)` lays the ladle on the table first.
+
+What counts as the pot: with something in the hand that goes in, `_see()` in `input/flat_hands.gd` also takes a line past a pole, at the handle, a bit over the
+rim or close beside it for the pot (`_hung_near`, `_past_poles`), up to one step further than the arms reach; the cook then goes that step (`_closer`). A press that
+began for the pot stays with it while you bend down (`_began_over`). It asks every `Hung`, so a second one needs nothing. Poles of a new tripod need the meta `poles`.
 
 ### The big pot
 A part of its own in `bigpot/`: a copper pot on a ring of stones with its own fire, too heavy to lift, and a ladle as long as a cook, stirred with both hands. It holds 26 litres of water at the start and is bought as a gift (`gift` in `part.gd`). It can come and go in a running game.
