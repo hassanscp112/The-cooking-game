@@ -253,7 +253,7 @@ func _journey_steps() -> void:
 	_burns()
 	await wait(0.5)
 	var order := []
-	for i in 11:
+	for i in 20:
 		var id := y.next_one()
 		order.append(id)
 		if id == "":
@@ -272,7 +272,7 @@ func _journey_steps() -> void:
 		if id == "jug":
 			check("it has water in it", l.brews[3].parts.keys() == ["water"], l.brews[3].parts)
 	print("       they bring: ", ", ".join(order))
-	check("nothing twice, and then it is all there", order.slice(0, 11).all(func(s: String) -> bool: return order.count(s) == 1) and y.next_one() == "", [order, y.next_one()])
+	check("nothing twice, and then it is all there", order.size() > 11 and order.all(func(s: String) -> bool: return order.count(s) == 1) and y.next_one() == "", [order, y.next_one()])
 
 
 func _journey_goes_on() -> void:
@@ -317,7 +317,7 @@ func _older_save() -> void:
 	check("an older cart keeps the whole first kitchen", BRINGS.values().all(func(a: Array) -> bool: return a.all(func(i: int) -> bool: return had.has(i))) and _pieces().size() == 5 and FULL.all(func(s: String) -> bool: return s in _spots()), [had, _pieces(), _spots()])
 	check("and its foods", ["beef", "mushroom", "carrot", "onion", "bread", "cream", "walnut"].all(func(s: String) -> bool: return s in e.can().foods), e.can().foods)
 	check("what it had bought", k.has_node("Mortars") and k.has_node("Trays") and k.has_node("Fishing"))
-	check("and nobody brings what it has", y.next_one() == "sack_8", y.next_one())
+	check("and nobody brings what it has", y.next_one() == ("sack_8" if Worth.gift("catdish").is_empty() else "catdish"), y.next_one())   # the cats' dish is newer than such a cart
 
 
 func _older_journey() -> void:
