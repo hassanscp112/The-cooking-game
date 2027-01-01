@@ -6,6 +6,7 @@ extends HandJob
 
 const CALM := 0.42               # of what can run out of it at most: so much runs while you only hold
 const SPLASH := 0.80             # seconds a click lasts
+const ALL_OUT := 1.70            # and when it is food that slides out: then it is all of it
 const LEANS := Vector2(3.4, 0.9)  # radians a second it goes over by itself: with a liquid in it, and with food that has to slide out
 
 const SOME := 40.0                # millilitres: with less than that it is the food in it that has to come out, a fried egg in its butter
@@ -14,7 +15,8 @@ var _on: Item
 var _tip := 0.0
 var _asked := 0.0                 # radians you want it tipped further than that, or less
 var _leaned := 0.0                   # radians it is tipped by itself
-var _click := -1.0               # seconds since a click
+var _click := -1.0               # seconds since a click, and how long it goes on
+var _lasts := SPLASH
 var _shown := Vector2.ZERO        # the tip as you see it, and how fast it changes
 var _t := 0.0
 var _stop := -1.0                 # seconds since you let go: it comes upright over the pot before it goes away
@@ -85,11 +87,11 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		_asked += dt * 0.9
 	if _click >= 0.0:
 		_click += dt
-		_stop = -1.0 if _click < SPLASH else maxf(_stop, 0.0)
+		_stop = -1.0 if _click < _lasts else maxf(_stop, 0.0)
 	if _stop < 0.0:
 		var ml := _runny(it)
 		if _t > 0.16:
-			_leaned = move_toward(_leaned, _steady(it, ml), dt * (LEANS.x if ml > SOME else LEANS.y))
+			_leaned = move_toward(_leaned, _steady(it, ml), dt * (LEANS.x if ml > SOME else LEANS.y if _click < 0.0 else FOOD_SLIDES))
 		var most := 1.5 if it.kind == "ladle" else 1.95
 		var tip := clampf(_leaned + _asked, 0.0, most) if ml > SOME else tipped(_leaned, _asked, most)
 		_tip = tip if ml > SOME else move_toward(_tip, tip, dt * FOOD_SLIDES)      # however fast you pull, it slides out and doesn't fly past
@@ -137,10 +139,11 @@ func end(moved: float, seconds: float) -> void:
 	_stop = 0.0
 	if moved < 0.03 and seconds < 0.22:
 		_click = 0.0
+		_lasts = SPLASH if _runny(f.hand().held) > SOME else ALL_OUT
 
 
 func busy() -> bool:
-	return is_instance_valid(_on) and f.hand().held != null and (_click >= 0.0 and _click < SPLASH or _stop >= 0.0 and _stop < 0.30 and _shown.x > 0.25)
+	return is_instance_valid(_on) and f.hand().held != null and (_click >= 0.0 and _click < _lasts or _stop >= 0.0 and _stop < 0.30 and _shown.x > 0.25)
 
 
 func forget() -> void:

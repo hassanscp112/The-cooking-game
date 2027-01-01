@@ -253,6 +253,9 @@ func _press() -> void:
 			OnTable.ladle(k, 0.08)
 			await wait(0.2)
 		loose(v)
+		for o: Item in k.items.duplicate():                                     # the first bowl begins full of them
+			if o.kind == "walnut":
+				k.vanish(o)
 		var b: Brew = l.brews[v.id]
 		b.parts = {}
 		b.bits = {}
@@ -280,6 +283,14 @@ func _press() -> void:
 	var in_hand := func() -> float: return grams(f.hand().held) if f.hand().held else 0.0
 	var food_at := func() -> Vector3: return middle(_food) if is_instance_valid(_food) else middle(thing("board"))
 	var pieces := func() -> float: return float(sliced(_root))
+	var fry := k.get_node("Frying") as Frying
+	var out_of_pan := func() -> float: return -float(fry.pans[thing(Frying.PAN).id].bits.size()) if fry.pans.has(thing(Frying.PAN).id) else 0.0
+	var in_pan := func() -> bool:
+		var pan := thing(Frying.PAN)
+		loose(pan)
+		InPan.fill(k, InPan.cut(k, InPan.whole(k, "onion")[0], 0.014, 1))
+		await wait(0.8)
+		return await give(pan)
 	var rows := [
 		["jug of water into the pot", over_pot, in_pot, func() -> bool: return await full.call(jug, {water = 700.0}), "pour"],
 		["bowl of water into the pot", over_pot, in_pot, func() -> bool: return await full.call(bowl, {water = 250.0}), "pour"],
@@ -292,6 +303,8 @@ func _press() -> void:
 		["empty bucket on the big pot", over_hung, in_hand, func() -> bool: return await full.call(thing("bucket"), {}), "dip out"],
 		["empty bucket on the trough", func() -> Vector3: return stream(), in_hand, func() -> bool: return await full.call(thing("bucket"), {}), "dip"],
 		["empty bowl on the trough", func() -> Vector3: return stream(), in_hand, func() -> bool: return await full.call(bowl, {}), "dip"],
+		["onion in the pan, over the pot", over_pot, out_of_pan, func() -> bool: return await in_pan.call(), "pour"],
+		["onion in the pan, over the board", func() -> Vector3: return middle(thing("board")), out_of_pan, func() -> bool: return await in_pan.call(), "pour"],
 		["onion into the pot", over_pot, func() -> float: return float(f.hand().held == null) * 100.0, func() -> bool: return await give(thing("onion")), ""],
 		["salt over the pot", over_pot, func() -> float: return l.brews[pot.id].melted.get("~salt", 0.0) * 10.0, func() -> bool: return await give(thing("salt_cellar")), "strew"],
 		["knife on an onion", food_at, pieces, func() -> bool: return await on_board.call("onion"), "cut"],
