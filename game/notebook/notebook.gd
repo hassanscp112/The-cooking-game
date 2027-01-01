@@ -5,6 +5,8 @@ extends Control
 ## like it (Meal.hearts, Meal.ate). It is held up like the slate (board.gd, page "book"), and it is a real book: leather, two heaps of paper and a sheet that
 ## bends when it is turned. Turn with a click or a tap on a page, a swipe, the wheel, left and right.
 ##
+## In front of them lies what the guide has shown somebody who learns to cook here, see guide/learnt.gd.
+##
 ## The pages come from the evening: pages = [{key, name, dish, by, day, ate}], rename(key, name), signal pages_changed.
 
 const PAGE := Vector2(332, 472)
@@ -133,7 +135,7 @@ static func start(all: Array) -> int:
 
 
 func pages() -> Array:
-	return _from.pages if _from else []
+	return Learnt.pages() + (_from.pages if _from else [])
 
 
 func here() -> Dictionary:
@@ -141,14 +143,20 @@ func here() -> Dictionary:
 	return all[at] if at < all.size() else {}
 
 
+## the same, but only if it is a dish: that has a name one can write
+func _dish() -> Dictionary:
+	var p := here()
+	return {} if p.has("tips") else p
+
+
 ## what the slate may give the focus to
 func lines() -> Array[Control]:
-	return [_name] if here() else []
+	return [_name] if _dish() else []
 
 
 ## what one writes on, if there is a page
 func line() -> LineEdit:
-	return _name if here() else null
+	return _name if _dish() else null
 
 
 # ------------------------------------------------------------ turning
@@ -213,7 +221,7 @@ func _lay() -> void:
 	if p:
 		last = p.key
 		fresh.erase(p.key)
-	_name.visible = not p.is_empty()
+	_name.visible = not _dish().is_empty()
 	if p and not _name.is_editing():
 		_name.text = p.name
 	_fit()
@@ -225,7 +233,7 @@ func _lay() -> void:
 	var all := maxf(pages().size() - 1.0, 1.0)
 	_stack(at / all)
 	for k: int in [at + 1, at - 1]:                          # drawn before one wants to see it
-		if k >= 0 and k < pages().size():
+		if k >= 0 and k < pages().size() and not pages()[k].has("tips"):
 			Sketch.ahead(pages()[k].dish)
 
 
@@ -298,7 +306,7 @@ func writing() -> bool:
 func _put_down() -> void:
 	if _name.is_editing():
 		_name.unedit()
-	var p := here()
+	var p := _dish()
 	if p.is_empty() or _way != 0:
 		return
 	var t := _name.text.strip_edges()
@@ -370,7 +378,9 @@ static func _list(foods: Array) -> Array:
 
 func _paint_page(on: Control, side: int, n: int, open: bool) -> void:
 	var p := _page(n)
-	if side == 0:
+	if p.has("tips"):
+		Learnt.paint(on, side, p)
+	elif side == 0:
 		var place := Rect2(Vector2(14, 78), Vector2(Sketch.W, Sketch.H) * 4.0)
 		if p:
 			on.draw_texture_rect(Sketch.of(p.dish), place, false)
@@ -424,7 +434,9 @@ func _paint_face(on: Control, x: float, what: String) -> void:
 func _write_page(on: Control, side: int, n: int, open: bool) -> void:
 	var p := _page(n)
 	var ink := Sketch.INK
-	if side == 0:
+	if p.has("tips"):
+		Learnt.write(on, side, p)
+	elif side == 0:
 		if p:
 			on.draw_string(Chalk.FONT, Vector2(178, 350), "Day %d" % p.day, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, ink)
 			for s: Array in _said(p):

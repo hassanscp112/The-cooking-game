@@ -52,9 +52,21 @@ func _what_cart(journey := false) -> void:
 	hud.cart({})
 
 
+var _all := false                # FULL CART
+
+## and then, with every new one: does somebody have to show you how to cook? See guide/
+func _who_cooks(all: bool) -> void:
+	_all = all
+	_keys = _keys and title.over != ""
+	title.turn_over(["TEACH ME", "I CAN COOK", "BACK"] as Array[String])
+	hud.cart({}, "Do you want a tutorial?")
+
+
 ## one step back from the words that swim there now
 func _words_before() -> void:
-	if "FULL CART" in title.words and not Phone.here():
+	if "TEACH ME" in title.words:
+		_what_cart(_journey)
+	elif "FULL CART" in title.words and not Phone.here():
 		_which_way()
 	elif ("ENDLESS" in title.words or "FULL CART" in title.words) and Saved.for_here():
 		_which_cart()
@@ -181,13 +193,18 @@ func choose(w: String) -> void:
 			_which_way()
 		"JOURNEY", "ENDLESS":
 			_what_cart(w == "JOURNEY")
-		"GO ON", "EMPTY CART", "FULL CART":
+		"EMPTY CART", "FULL CART":
+			_who_cooks(w == "FULL CART")
+		"GO ON", "TEACH ME", "I CAN COOK":
 			_busy = true
 			hud.cart({})
 			if w == "GO ON":
 				Saved.go_on()
 			else:
-				Saved.start_new(w == "FULL CART", _journey)                  # the old one is laid aside
+				Settings.put("guide", w == "TEACH ME")
+				if w == "TEACH ME":                          # from the beginning
+					Settings.put("learnt", "")
+				Saved.start_new(_all, _journey)              # the old one is laid aside
 			await get_tree().create_timer(0.30).timeout
 			start.emit()
 		"OLD CARTS":
