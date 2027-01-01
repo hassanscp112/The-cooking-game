@@ -389,6 +389,14 @@ def weather(c, X, H, Z, N, who, kind):
     f = mix(np.broadcast_to(hexed('6E5128'), c.shape), hexed('A98546'), ss(.0, .35, q) * ss(1., .65, q)) * (.80 + .20 * np.sign(np.sin(t * 27 + np.floor(r / .0225 + t / (2 * math.pi)) * 1.7)))[..., None]
     f = np.where(((r > .118) & (r < .142))[..., None], f * hexed('A04A34') * 1.9, f)      # one round dyed red
     out = np.where(m[..., None], f * (.75 + .5 * grey(lay('reed_thatch', U, V, .3)))[..., None], out)
+    m = a & is_('linen')                                      # unbleached, and the cloths in the basket have a red edge and show how they are rolled up
+    out = np.where(m[..., None], np.clip(grey(out)[..., None] * hexed('CDB68E') * 1.9, 0, 1), out)
+    for x, y, q in shapes.CLOTHS:
+        r = np.hypot(X - shapes.NICHES[1] - x, H - .085 - y)
+        k = m & (np.abs(X - shapes.NICHES[1]) < .18) & (r < q + .003)
+        t = np.modf((r + .0022 * np.arctan2(H - .085 - y, X - shapes.NICHES[1] - x)) / .0138 + 3)[0]
+        out = np.where((k & (N[..., 2] > .8))[..., None], out * (1 - .55 * ss(.30, .0, np.minimum(t, 1 - t)))[..., None], out)
+        out = np.where((k & (N[..., 2] < .8) & (np.abs(Z - h + (.098 if y < .13 else .072)) < .010))[..., None], out * hexed('B4543A') * 1.35, out)
     m = a & is_('pale')
     out = np.where(m[..., None], mix(out, hexed('3A291A'), .40 * ss(.1, .5, b1 + .4 * b2)), out)
     # --- the wagon: the dust of the road, and the shelves worn pale in front where crates slide

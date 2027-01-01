@@ -336,6 +336,7 @@ STOVE = (-1.49, .03)                                         # middle of the sto
 STEP = (1.35, .12)                                           # and of the round step at the other end
 NICHES = (-.70, .0, .70)                                     # what is open to the cook: split wood beside the stove, cloths, jars
 BEHIND = -.58                                                # one more at the back
+CLOTHS = ((-.084, .100, .042), (.000, .096, .044), (.084, .101, .041), (-.043, .169, .041), (.044, .171, .044))      # rolled up in their basket: x and height in it, radius
 TRAYS = ((.16, .60, 1.), (.70, .565, .74))                   # the trays on its back: x, height, how big
 
 
@@ -357,15 +358,19 @@ def clay():
     RNG.seed(9)
     W, D = HW, HD
     # the body: thrown up by hand, wider at the ground, round at the corners
-    n = 34
     def row(h, out, r, wob=0., k=0):
-        q = round_rect(W + out, D + out, r, n)
-        for cx in (-1, 1):                                   # one point lies right on each corner, or the clay cuts it off
-            for cz in (-1, 1):
-                at = np.array([cx * (W + out - r * .293), cz * (D + out - r * .293)])
-                i = int(np.argmin([np.hypot(*(a - at)) for a, _ in q]))
-                q[i] = (at, np.array([cx, cz]) * .707)
-        return [P(a[0] + f[0] * wob * math.sin(i * 1.9 + k), h, a[1] + f[1] * wob * math.sin(i * 1.9 + k)) for i, (a, f) in enumerate(q)]
+        """once round it: three points on each corner, the same ones at every height, or thin slivers run down the clay there"""
+        w, d = W + out, D + out
+        q = []
+        for cx, cz, a0, side in ((1, 1, 0, 6), (-1, 1, 90, 2), (-1, -1, 180, 6), (1, -1, 270, 2)):      # side: points on the way to the next corner
+            m = np.array([cx * (w - r), cz * (d - r)])
+            for g in (0, 45, 90):
+                f = np.array([math.cos(math.radians(a0 + g)), math.sin(math.radians(a0 + g))])
+                q.append((m + f * r, f))
+            f = q[-1][1]
+            to = q[-1][0] + (np.array([-2 * (w - r), 0]) if side == 6 and cz > 0 else np.array([2 * (w - r), 0]) if side == 6 else np.array([0, -2 * (d - r)]) if cx < 0 else np.array([0, 2 * (d - r)]))
+            q += [(lerp(q[-1][0], to, i / (side + 1)), f) for i in range(1, side + 1)] if side else []
+        return [P(a[0] + f[0] * wob * math.sin(i * 1.9 + k), h, a[1] + f[1] * wob * math.sin(i * 1.9 + k)) for i, (a, f) in enumerate(q[::-1])]
     rows = [row(-.07, .100, .20, .014, 0), row(.055, .088, .20, .014, 1), row(.13, .050, .17, .011, 2), row(.45, .020, .14, .009, 3), row(.845, .022, .08, .003, 5), row(H - .001, .012, .05, 0, 0)]
     loft(p, rows, 'clay', top='clay', bottom=True)
     back = arch(BEHIND, .46, .42, .10, .30, D + .06)         # one more on the side nobody works at, for the wood that dries there
@@ -391,9 +396,9 @@ def clay():
     # cloths for the pots in a flat basket in the middle one, rolled up
     c = P(NICHES[1], .085, D - .155)
     p.lathe([(.120, 0), (.158, .055), (.172, .112), (.158, .114), (0, .060)], 10, c, UP, 'coil', False, wob=.02)
-    for x, h, r in ((-.096, .098, .042), (-.006, .090, .046), (.088, .100, .041), (-.050, .160, .040), (.042, .164, .043)):
-        d = RNG.uniform(-.015, .015)
-        p.sweep([c + P(x * .96, h, -.105 + d), c + P(x, h + .004, .108 + d)], ngon(r, 6, rot=x * 30), UP, 'linen', cap=0, tone=RNG.uniform(.2, .8), smooth=True)
+    for x, h, r in CLOTHS:
+        d, l = RNG.uniform(-.008, .008), .084 if h < .13 else .108      # the lower ones lie inside the rim
+        p.sweep([c + P(x, h, -l + d), c + P(x, h, l + d)], ngon(r, 9, rot=x * 30), UP, 'linen', cap=0, tone=RNG.uniform(.2, .8), smooth=True)
     # a jar of vine leaves in the last, its mouth tied with cloth, and a small one beside it
     for x, z, q, k in ((-.055, D - .175, 1., 9), (.145, D - .130, .62, 7)):
         c = P(NICHES[2] + x, .085, z)

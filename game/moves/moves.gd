@@ -33,7 +33,7 @@ const ALL := {
 	big_pot = {ground = "big_pot", node = "BigPot", holds = 0.45, room = [-0.63, -0.63, 1.26, 1.26]},
 	spit = {ground = "spit", node = "Spit", holds = 0.50, room = [-1.66, -0.85, 2.86, 1.30]},
 	manqal = {ground = "manqal", node = "Manqal", holds = 0.78, room = [-0.99, -0.25, 1.98, 0.50]},
-	low = {ground = "low_table", spot = "low", holds = 0.56, room = [-0.64, -0.25, 1.28, 0.50]},
+	low = {ground = "low_table", spot = "low", holds = 0.56, room = [-0.82, -0.31, 1.64, 0.62]},
 	bench = {ground = "animal_bench", spot = "animal_bench", holds = 0.68, room = [-0.66, -0.26, 1.32, 0.52]},
 	straw = {ground = "animal_cart", spot = "animal_cart", holds = 0.50, room = [-0.82, -0.60, 1.64, 1.20]},
 	cutting = {table = "cutting", holds = 0.90, room = [-0.90, -0.36, 1.80, 0.72]},

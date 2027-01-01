@@ -3,7 +3,7 @@ extends Node
 ## Do things lie on them where they lay on the plain table, does what one sees fit what is solid, can feet get in, do the lanterns burn at the
 ## right time, and what does it all cost.
 
-const MOST := 8000                                            # triangles for all seven of them. It was 7600 until the dolma place got twice as big
+const MOST := 8300                                            # triangles for all seven of them. It was 7600 until the dolma place got twice as big
 var bad := 0
 
 

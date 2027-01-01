@@ -58,7 +58,7 @@ const GROUND := {
 	horse = {at = Vector2(-8.40, -1.70), turn = -75.0, half = Vector2(0.34, 1.10), off = Vector2(0.0, -0.21), cook = Vector2(-6.70, -1.77)},
 	chopping = {at = Vector2(7.60, -12.00), turn = 180.0, round = 0.36, cook = Vector2(6.85, -11.70)},
 	gifts = {at = Vector2(-6.30, 8.90), turn = 60.0, half = Vector2(1.15, 0.50), cook = Vector2(-6.84, 8.15)},
-	low_table = {at = Vector2(1.95, -7.50), turn = 45.0, half = Vector2(0.640, 0.250), low = true, cook = Vector2(1.54, -7.89)},      # the fish's sauces and its big tray: behind whoever stands at the iron rings. Knee high, nothing hides behind it
+	low_table = {at = Vector2(1.95, -7.50), turn = 45.0, half = Vector2(0.820, 0.310), low = true, cook = Vector2(1.50, -7.95)},      # the fish's sauces and its big tray: behind whoever stands at the iron rings. Knee high, nothing hides behind it
 	guest_horse = {at = Vector2(5.70, 8.40), turn = 60.0, half = Vector2(0.34, 1.10), off = Vector2(0.0, -0.21), cook = Vector2(4.40, 7.30)},
 	wagon_1 = {at = Vector2(8.70, 1.00), turn = 90.0, half = Vector2(2.00, 0.95), cook = Vector2(7.35, 1.00)},      # the wagon row at the left edge: a straight lane from the road. Kept free until somebody has wagons
 	wagon_2 = {at = Vector2(8.70, -3.60), turn = 90.0, half = Vector2(2.00, 0.95), cook = Vector2(7.35, -3.60)},
@@ -79,7 +79,7 @@ const FIRE := {
 ##   cutting  a second board and knives, free wood, and a tray's place behind
 ##   stoves   noodle bowls | second pot | pan | burgers | room to build them
 const COUNTER := {
-	tea = Vector3(-1.55, -0.240, 0), coals = Vector3(-1.24, -0.500, 0), leaves = Vector3(-1.195, -0.250, 0),
+	tea = Vector3(-1.55, -0.240, 0), coals = Vector3(-1.24, -0.500, 0), leaves = Vector3(-1.060, -0.160, 0),
 	tray_1 = Vector3(-0.800, -0.480, 0),
 	pot = Vector3(-0.275, -0.470, 0), ladle = Vector3(0.225, -0.350, 0),      # the first ladle, until the tripod takes it
 	tray = Vector3(0.125, -0.580, 0), salt = Vector3(0.020, -0.545, 0), spoon = Vector3(0.125, -0.652, 90), butter = Vector3(0.245, -0.545, 126),
@@ -87,15 +87,15 @@ const COUNTER := {
 	rest = Vector3(0.490, -0.460, 0), board = Vector3(0.900, -0.520, 90),
 	basket = Vector3(1.460, -0.280, 0),
 	bowl_1 = Vector3(0.810, -0.230, 30), bowl_2 = Vector3(1.040, -0.230, 80), bowl_3 = Vector3(0.810, -0.230, 10), bowl_4 = Vector3(1.040, -0.230, 140),      # three and four stand in one and two
-	jar = Vector3(-1.330, -0.070, 17), slate = Vector3(-1.55, 0.0, -90),
+	jar = Vector3(-1.330, 0.020, 17), slate = Vector3(-1.55, 0.0, -90),
 
 	board_2 = ["cutting", Vector3(0.31, -0.200, 90)], rest_2 = ["cutting", Vector3(-0.150, -0.150, 0)],
 	breads = ["cutting", Vector3(-0.60, -0.200, 97)],      # flat bread for wraps, on the way from the upright shawarma
-	tray_2 = ["cutting", Vector3(0.30, 0.160, 0)], lid = ["cutting", Vector3(0.735, 0.150, 0)], walnuts = ["cutting", Vector3(-0.60, 0.090, 0)],
+	tray_2 = ["cutting", Vector3(0.30, 0.160, 0)], lid = ["cutting", Vector3(0.735, 0.150, 0)], walnuts = ["cutting", Vector3(-0.62, 0.150, 0)],
 
 	noodle_bowl_1 = ["stoves", Vector3(-0.930, -0.210, 23)], noodle_bowl_2 = ["stoves", Vector3(-0.930, 0.030, 120)], scallions = ["stoves", Vector3(-0.960, 0.220, 40)],
-	sticks = ["stoves", Vector3(-0.795, 0.180, 177)],
-	pot_2 = ["stoves", Vector3(-0.560, -0.090, 8)], jug_2 = ["stoves", Vector3(-0.660, 0.235, 123)], irons = ["stoves", Vector3(-0.460, 0.188, 0)],
+	sticks = ["stoves", Vector3(-0.810, 0.215, 177)],
+	pot_2 = ["stoves", Vector3(-0.560, -0.090, 8)], jug_2 = ["stoves", Vector3(-0.660, 0.235, 123)], irons = ["stoves", Vector3(-0.370, 0.262, 0)],
 	pan = ["stoves", Vector3(-0.130, 0.040, 0)], turner = ["stoves", Vector3(0.120, -0.120, 0)],
 	burgers = ["stoves", Vector3(0.560, -0.120, 0)], eggs = ["stoves", Vector3(0.420, 0.200, 29)], falafel = ["stoves", Vector3(0.250, 0.190, 132)],
 }
