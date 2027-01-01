@@ -196,6 +196,7 @@ func _misses() -> void:
 	var rest: ToolRest = k.get_node("Tools")
 	var it: Item = k.thing(6001)
 	var place := ToolRest.home_of(it).origin
+	Showing.at(k).all.clear()                            # what was shown before would push the sign aside
 	await _before(place)
 	check("all at home: the cleaver is simply the cleaver", k.flat.over == it and Missing.now == null, [k.flat.over, k.flat.job])
 	it.shelve(false)
