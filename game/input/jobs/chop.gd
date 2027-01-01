@@ -55,8 +55,6 @@ var _s := 0.0                            # where the knife is on that way
 var _rate := 0.0                         # how fast you move, metres a second
 var _against := 0.0                      # how long you have been going the other way, seconds
 var _heading := 0.0                      # and which way you go, smoothed: over 0 to the right of the blade
-var _been := Vector2.ZERO                # from where to where it has chopped since the last turn
-var _idle := 0                           # so many chops in a row fell where it had been
 var _step := 0.007                       # the widest step from chop to chop
 var _phase := 0.0                        # of the chop: 0 up, 0.5 on the board
 var _went := false
@@ -86,13 +84,13 @@ func _long_edge() -> float:
 # ---------------------------------------------------------------- which ones
 
 ## the slices that lie together here, one next to the other, of whatever they are
-func _gather(first: Food) -> Array[Food]:
+func _gather(first: Food, most := INF) -> Array[Food]:
 	var out: Array[Food] = [first]
 	var h: Heap = _cuts().heap
 	var all: Array[Food] = []
 	for it in f.cook.kitchen.items:
 		var o := it as Food
-		if o and o != first and absf(o.global_position.y - first.global_position.y) < 0.05 and _flat(o.global_position - first.global_position).length() < 0.45 \
+		if o and o != first and o.ops.size() <= most and absf(o.global_position.y - first.global_position.y) < 0.05 and _flat(o.global_position - first.global_position).length() < 0.45 \
 				and (h.loose(o) and (h.slice(o) or o.root == first.root and o.volume() <= Heap.STUB and not h.whole(o)) or o.root == first.root and h.stub(o)) \
 				and f.cook.kitchen.vessel_at(o.global_position, o) == null:
 			all.append(o)
@@ -125,6 +123,22 @@ func _cross(n: Vector3, at: Vector3) -> Array[Food]:
 		if s > span.x + Dice.THIN and s < span.y - Dice.THIN and over.y > b - long * spot and over.x < b + long * (1.0 - spot):
 			out.append(food)
 	return out
+
+
+## This heap is finer by now than something else that lies cut up on the board: then it is that one's turn, so that all of it gets fine
+func _coarser() -> Food:
+	var h: Heap = _cuts().heap
+	var mine: float = _pile.reduce(func(sum: float, o: Food) -> float: return sum + o.ops.size(), 0.0) / maxi(1, _pile.size())
+	var best: Food = null
+	var least := mine - 3.0
+	for o: Food in f.cook.kitchen.every(Food):
+		if o in _pile or o.ops.size() > least or not h.loose(o) or not h.slice(o) or h.whole(o) or _flat(o.global_position - _mid).length() > 0.42 \
+				or absf(o.low() - _floor) > 0.05 or _wood(o) != _wood(_pile[0]) or f.cook.kitchen.vessel_at(o.global_position, o):
+			continue
+		if best == null or o.ops.size() < best.ops.size() or o.ops.size() == best.ops.size() and _flat(o.global_position - _mid).length() < _flat(best.global_position - _mid).length():
+			best = o
+			least = o.ops.size()
+	return best
 
 
 ## Scraping it together, the hands take in what else lies close by, slices that were left over
@@ -182,8 +196,12 @@ func _heap_up() -> void:
 	var r := pow(all / (PI * STEEP * STEEP), 1.0 / 3.0)
 	r = maxf(r, sqrt(all / (PI * STEEP * HIGH)))
 	r = minf(maxf(r, sqrt(flat * LAYERS / PI)), WIDEST)
-	var coarse := lerpf(0.0100, 0.0140, smoothstep(0.050, 0.085, r))      # much of it becomes cubes first, and fine later
-	_step = clampf(2.0 * minf(sizes[n / 2].half.x, sizes[n / 2].half.y) * COARSE, 0.0060 if _passes > 3 else coarse * 0.8, coarse)
+	var rough := 0.0                                            # so much of it is hardly cut yet: that becomes cubes first, and fine later
+	for food in _pile:
+		rough += food.volume() * (1.0 - smoothstep(2.0, 5.0, food.ops.size()))
+	rough /= maxf(1e-9, _pile.reduce(func(sum: float, o: Food) -> float: return sum + o.volume(), 0.0))
+	var coarse := lerpf(0.0100, 0.0230, smoothstep(0.045, 0.085, r)) * lerpf(0.6, 1.0, rough)
+	_step = clampf(2.0 * minf(sizes[n / 2].half.x, sizes[n / 2].half.y) * COARSE, lerpf(0.0060, coarse * 0.8, smoothstep(0.0, 0.3, rough)), coarse)
 	# places in a spiral, from the middle outwards
 	var spots: Array[Vector2] = []
 	var total: float = sizes.reduce(func(sum: float, z: Dictionary) -> float: return sum + z.area, 0.0)
@@ -623,8 +641,6 @@ func _begin_pass(dir: float) -> void:
 	_went = _phase > 0.0
 	_measure()
 	_s = _lo + 0.001 if _dir > 0.0 else _hi - 0.001
-	_been = Vector2(INF, -INF)
-	_idle = 0
 	_tip_new = true
 	_tip_in = 0.13
 
@@ -637,6 +653,13 @@ func _next_pass() -> void:
 		_swing()
 		return
 	_take_more()
+	var next := _coarser()
+	if next:
+		_cuts().lie(_pile, _wood(_pile[0]))
+		_pile = _gather(next, next.ops.size() + 3)
+		_food = next
+		_start_pile()
+		return
 	_push_together(true)
 
 
@@ -740,10 +763,12 @@ func _run(dt: float) -> void:
 		_s += _dir * speed * dt / 0.5
 	var at_end := _s > _hi - 0.002 if _dir > 0.0 else _s < _lo + 0.002
 	_s = clampf(_s, _lo + 0.001, _hi - 0.001)
-	if _against > (0.20 if _rate < 0.13 else 0.45) and not at_end:      # back on purpose, without a turn. Quick strokes to and fro are not that
+	var back := _against > (0.20 if _rate < 0.13 else 0.45) and not at_end      # you turn round on purpose. Quick strokes to and fro are not that
+	if back and _cutting < 2:
 		_dir = -_dir
 		_against = 0.0
-	if (at_end or _idle >= 3) and _phase < 0.2 and _rate > 0.03:        # where it has been there is nothing more to cut this way
+		back = false
+	if (at_end or back) and _phase < 0.2 and _rate > 0.03:      # where it has been there is nothing more to cut this way: it comes from the other end, and goes your way again
 		if _cutting > 0 or _hi - _lo < 0.01:
 			_next_pass()
 		else:
@@ -797,9 +822,6 @@ func _rock(dt: float, n: Vector3) -> void:
 		var lean := n.rotated(Vector3.UP, _wobble)
 		_wobble = 0.0 if _passes < 2 else _rng.randfn(0.0, 0.10)
 		_spot = _at
-		var s := (_at - _mid).dot(n)
-		_idle = _idle + 1 if s > _been.x + 0.0005 and s < _been.y - 0.0005 else 0
-		_been = Vector2(minf(_been.x, s), maxf(_been.y, s))
 		_go_through(_cross(lean, _at), lean)
 	if was_at < 0.5 and _phase >= 0.5:
 		_knock()

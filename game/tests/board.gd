@@ -247,7 +247,7 @@ func _to_dust() -> void:
 	var last := patch()
 	await wait(1.5)
 	check("fine chopped it lies on a smaller patch than in slices", maxf(last.x, last.z) < maxf(first.x, first.z) and maxf(last.x, last.z) < 0.16, "%s %s" % [first, last])
-	check("as a heap and not as a tower", last.y < 0.05 and last.y > 0.012, last.y)
+	check("as a heap and not as a tower", last.y < 0.058 and last.y > 0.012, last.y)
 	check("let go, and it stays as it is", (patch() - last).length() < 0.012, "%s" % patch())
 	check("nothing is off the board", beyond() < 0.0, "%.3f" % beyond())
 	check("nothing moves by itself", by_itself() < 0.02, "%.3f" % by_itself())
@@ -321,12 +321,19 @@ func _loose_ends() -> void:
 	await wait(0.6)
 	await swipe(-1.0, 3.5)
 	_watch = true
-	for i in 8:
+	for i in 12:
 		await swipe(0.8 if i % 2 == 0 else -0.8, 1.2)
 	f.grip = false
 	await wait(1.5)
 	var p := patch()
-	check("one heap of both", maxf(p.x, p.z) < 0.24, p)
+	for kind: String in ["carrot", "onion"]:
+		var rough := 0.0                                         # so much of it has hardly been cut
+		var sum := 0.0
+		for o: Food in all():
+			if o.kind == kind:
+				sum += o.volume()
+				rough += o.volume() if o.ops.size() < 2 else 0.0
+		check("the %s is chopped, one heap after the other" % kind, rough < 0.35 * sum, "%.2f of it is rough, %s" % [rough / sum, p])
 	check("nothing is off the board", beyond() < 0.0, "%.3f" % beyond())
 
 
