@@ -265,9 +265,11 @@ func frame(at: Transform3D, dt: float) -> void:
 		if l.fall > 0.0:
 			l.speed += 9.8 * dt
 			l.fall -= l.speed * dt
-		l.kept -= dt
-		if l.open > 0.0 and l.kept <= 0.0:
-			l.open = move_toward(l.open, 0.0, dt * 5.5)
+	if layers and layers[-1].open > 0.0:
+		var lid := layers[-1]
+		lid.kept -= dt
+		if lid.kept <= 0.0:
+			lid.open = move_toward(lid.open, 0.0, dt * 5.5)
 
 
 ## where the weight of all of it is, seen from the middle of the lowest piece
