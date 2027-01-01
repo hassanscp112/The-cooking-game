@@ -197,6 +197,8 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://tests/run.tscn     # the rules of the kitchen
     godot --headless --fixed-fps 60 res://tests/run.tscn -- _pouring _fingers     # only some of them
     CookingHands.exe -- practice 300                         # a finished build plays by itself for 300 seconds, then closes
+    godot --headless --fixed-fps 60 res://tests/out_of_pot.tscn  # a cup out of a pot comes alone, over the rim and not through the wall; every kind in every vessel. `-- _other_vessels` with PART=0..3: a quarter each
+    bash tests/out_of_pot_two.sh                                 # two players at one pot: each takes only its own thing, the pot stays for both
     godot --headless --fixed-fps 60 res://tests/moving.tscn  # running, jumping, throwing, catching, shoving, also by finger
     godot --headless --fixed-fps 60 res://ease/tests/ease.tscn    # putting away one of every kind, all orders, the burning sign, names, comfort. PART=0/4 with `-- _all_away`: a quarter of the kinds
     godot --headless --fixed-fps 60 res://ease/tests/tidy.tscn    # "Tidy the table": what goes home, what stays, and that nothing else in the kitchen changes. On a journey: tidy_journey.tscn
