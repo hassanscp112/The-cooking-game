@@ -179,11 +179,11 @@ static func look(it: Item) -> Dictionary:
 		out["%d.there" % i] = float(g.visible)
 		if g is MeshInstance3D and g.mesh:
 			out["%d.shape" % i] = g.mesh.get_aabb().size * 20.0
-		var m := g.material_override as ShaderMaterial
-		if m and m.shader:
-			for u: Dictionary in m.shader.get_shader_uniform_list():
-				if not u.name in NOT:
-					out["%d.%s" % [i, u.name]] = m.get_shader_parameter(u.name)
+		for m: ShaderMaterial in [g.material_override as ShaderMaterial, g.material_overlay as ShaderMaterial]:      # a loose handful has its brown lying over it
+			if m and m.shader and (m == g.material_override or m.shader == Nature.TAN):
+				for u: Dictionary in m.shader.get_shader_uniform_list():
+					if not u.name in NOT:
+						out["%d.%s" % [i, u.name]] = m.get_shader_parameter(u.name)
 	if it is Food:
 		out.worn = (it as Food).worn
 		out.chips = (it as Food).shrunk
