@@ -9,6 +9,7 @@ var kitchen := Kitchen.new()
 var practising := false          # it plays by itself and leaves the mouse alone
 var mouse := MouseInput.new()
 var touch := TouchInput.new()
+var pad := PadInput.new()
 var hud := Hud.new()
 var smell := Smell.new()
 var title_cam := Camera3D.new()
@@ -67,6 +68,11 @@ func _ready() -> void:
 	for i in [mouse, touch]:
 		i.view = view
 	touch.hud = hud
+	pad.mouse = mouse
+	pad.hud = hud
+	pad.menu = menu
+	add_child(pad)
+	pad.turned.connect(_other_device)
 	hud.go.connect(go)
 	hud.follow.connect(follow)
 	Net.invited.connect(hud.called)
@@ -249,7 +255,7 @@ func to_front() -> void:
 	mouse.flat = null
 	kitchen.looks = false
 	touch.flat = null
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_capture()
 	title_cam.make_current()
 	view.use_camera(title_cam)
 	var e: Evening = kitchen.get_node_or_null("Evening")
@@ -372,7 +378,20 @@ func _capture() -> void:
 	if hud.paused():
 		mouse.forget()
 		touch.forget()
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if cooking and not hud.paused() and not hud.touch and not practising else Input.MOUSE_MODE_VISIBLE
+	var to := Input.MOUSE_MODE_CAPTURED if cooking and not hud.paused() and not hud.touch and not practising else Input.MOUSE_MODE_HIDDEN if PadInput.on else Input.MOUSE_MODE_VISIBLE
+	if to != _mouse:
+		pad.quiet()
+	_mouse = to
+	Input.mouse_mode = to
+
+
+var _mouse := Input.MOUSE_MODE_VISIBLE
+
+
+## from the mouse to a controller, or back: other pictures, and no pointer lies about
+func _other_device() -> void:
+	hud.other_device()
+	_capture()
 
 
 func leave() -> void:
@@ -457,7 +476,7 @@ func _process(dt: float) -> void:
 	_t += dt
 	if not cooking or title.on:
 		return
-	if hud.paused() != (Input.mouse_mode == Input.MOUSE_MODE_VISIBLE) and not hud.touch:
+	if hud.paused() == (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED) and not hud.touch:
 		_capture()
 	_hints()
 	if Clearing.fire != Vector2.ZERO:                         # on a journey they have to be lit first

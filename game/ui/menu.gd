@@ -11,6 +11,7 @@ var view: PixelView
 var _pressed := ""
 var _keys := false               # somebody uses keys: the pointer has to move again before it counts
 var _busy := false
+var _new := true                 # other words have come up
 
 
 func words() -> Array[String]:
@@ -102,6 +103,12 @@ func _pointer(on: bool) -> void:
 func _process(_dt: float) -> void:
 	if title.on:
 		title.still = hud.board.open() or title.flying()
+		if title.turning() or title.flying():
+			_new = true
+		elif _new and not hud.board.open():
+			_new = false
+			if PadInput.on and title.over == "":             # a controller has no pointer: it is always on a word
+				_step(0)
 		if hud.board.called and not hud.board.open() and not _busy and not title.flying() and not title.turning():      # a friend asks
 			hud.board.show_page("called", title.cam)
 

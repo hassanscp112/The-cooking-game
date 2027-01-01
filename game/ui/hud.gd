@@ -89,6 +89,18 @@ static func by_touch() -> bool:
 	return _touch
 
 
+func is_cooking() -> bool:
+	return _on
+
+
+## a controller instead of the mouse, or the other way round: every picture of a button is another one now
+func other_device() -> void:
+	_tell = []
+	for c: Control in [_aim, _glass, _call]:
+		c.queue_redraw()
+	board.other_device()
+
+
 func _init() -> void:
 	me = self
 	set_anchors_preset(PRESET_FULL_RECT)
@@ -362,7 +374,10 @@ func _draw_call() -> void:
 	_call.draw_string(FONT, Vector2(x + 50.0, y + 10.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, CHALK)
 	if key:
 		var r := Rect2(x + w + 72.0, y - 15.0, 52.0, 30.0)
-		_keycap(_call, r, "Esc")
+		if PadInput.on:
+			PadMarks.small(_call, "menu", r.get_center())
+		else:
+			_keycap(_call, r, "Esc")
 
 
 func _keycap(on: Control, r: Rect2, t: String) -> void:
@@ -485,6 +500,10 @@ func _draw_tell() -> void:
 			continue
 		_aim.draw_string_outline(FONT, Vector2(x, y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 10, INK)
 		_aim.draw_string(FONT, Vector2(x, y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, CHALK)
+		if PadInput.on:
+			PadMarks.draw(_aim, {put = "left" if kitchen.flat and kitchen.flat.hand().number == 1 else "right", many = "right", hurl = "throw", wheel = "turn", back = "away"}[what], Vector2(x - 36.0, y))
+			y -= 48.0
+			continue
 		if what == "back":
 			_keycap(_aim, Rect2(x - 43.0, y - 15.0, 30.0, 30.0), "R")
 			y -= 48.0
@@ -683,7 +702,7 @@ func _draw_aim() -> void:
 			for i in 14:
 				if t * 1.35 > i / 14.0:
 					dots.append(Vector2.from_angle(TAU * i / 14.0 - PI / 2) * 62.0)
-		"wheel":
+		"wheel" when not PadInput.on:
 			tips.append([Vector2(0, -78), Vector2.UP])
 			tips.append([Vector2(0, 78), Vector2.DOWN])
 			dots.append(Vector2(0, -20.0 + 14.0 * sin(t * TAU)))
@@ -704,14 +723,32 @@ func _draw_aim() -> void:
 				var q: Vector2 = at + n[0] - along * (4.0 + i * 6.0)
 				var half := along.abs() * 3.0 + along.orthogonal().abs() * (3.0 + i * 5.0) + Vector2(ink, ink)
 				_aim.draw_rect(Rect2((q - half).round(), half * 2.0), INK if ink else CARROT)
+	if PadInput.on:
+		_draw_thumb(at, way, t)
+		return
 	_inked_on(_aim, "finger" if touch else "mouse", at + way, 4.0)
 	if _way == "wheel" and not touch:
 		_aim.draw_rect(Rect2((at + dots[0]).round() - Vector2(4, 7), Vector2(8, 14)), CARROT)
 
 
+## The right trigger held, and the stick beside it that moves the way you should
+func _draw_thumb(at: Vector2, way: Vector2, t: float) -> void:
+	if _way == "wheel":                                      # the left and the right arrow
+		PadMarks.arrows(_aim, at, Vector2.LEFT if t < 0.5 else Vector2.RIGHT)
+	elif _way == "hold":
+		PadMarks.draw(_aim, "right", at, true)
+		return
+	else:
+		PadMarks.stick(_aim, at, 0, way / 38.0, true)
+	PadMarks.draw(_aim, "right", at + Vector2(-150.0, 0.0), true)
+
+
 ## The keys that drive the horses: W goes down again and again, and Shift beside them for a gallop. On glass the stick, pushed forwards
 func _draw_drive(at: Vector2, t: float, key: String) -> void:
 	var down := smoothstep(0.12, 0.22, t) * (1.0 - smoothstep(0.70, 0.82, t))
+	if PadInput.on:
+		PadMarks.stick(_aim, at, 1, Vector2(0, (-1.0 if key == "W" else 1.0) * down), true)
+		return
 	if touch:
 		_ring(at, 44.0, 0.9)
 		var k := at + Vector2(0, (-26.0 if key == "W" else 26.0) * down)
@@ -812,7 +849,10 @@ func _draw_ring() -> void:
 	var y := c.y + wide + 46.0 if not touch else c.y - wide - 40.0
 	var x := c.x - w * 0.5
 	if _ring_done < TAUGHT and not r.grey and not touch:
-		_inked_on(_aim, "mouse", Vector2(x - 6.0, y - 9.0), 3.0)
+		if PadInput.on:
+			PadMarks.draw(_aim, "right", Vector2(x - 16.0, y - 9.0))
+		else:
+			_inked_on(_aim, "mouse", Vector2(x - 6.0, y - 9.0), 3.0)
 		x += 20.0
 	_aim.draw_string_outline(FONT, Vector2(x, y), r.word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 10, INK)
 	_aim.draw_string(FONT, Vector2(x, y), r.word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, CHALK if not r.grey else Color(0.72, 0.69, 0.63))

@@ -139,5 +139,7 @@ func _process(dt: float) -> void:
 
 
 func buzz(ms: int) -> void:
-	if OS.has_feature("mobile"):
+	if PadInput.on:
+		PadInput.buzz(ms)
+	elif OS.has_feature("mobile"):
 		Input.vibrate_handheld(ms, 0.35)

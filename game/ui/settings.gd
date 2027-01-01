@@ -20,6 +20,8 @@ const USUAL := {
 	flip = false,                # up is down
 	hush = false,                # no sound while another window is in front (computers)
 	name = "",                   # what friends read over your head, "": the device's own name
+	thumb = 5.0,                 # 1 to 10, how fast the head turns with a controller
+	rumble = true,               # a controller trembles in the hands
 }
 static var now := USUAL.duplicate()
 static var file := "user://settings.cfg"
@@ -77,6 +79,11 @@ static func loud(v: float) -> float:
 ## how much faster than usual the head turns
 static func turn() -> float:
 	return pow(2.0, (float(now.look) - 5.0) / 2.5)
+
+
+## and with the stick of a controller
+static func thumb() -> float:
+	return pow(2.0, (float(now.thumb) - 5.0) / 3.5)
 
 
 static func way() -> Vector2:

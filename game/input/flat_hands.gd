@@ -40,6 +40,8 @@ var walk := Vector2.ZERO
 var sprint := false
 var hop := false                 # jump: set once, it goes back by itself
 var swap := false                # the other hand leads: set once, it goes back by itself
+var sides := false               # the device has a button for each hand, as a controller does (pad.gd). Then the right one leads whenever both have something
+var side := -1                   # and whose button this press is: 0 the right one's, 1 the left one's. -1: there is only one
 var back := false                # what you hold goes back to its place: set once, it goes back by itself
 var _back_t := 0.0               # so long it has been waiting for that
 var hurl := false:               # the throwing button is down
@@ -81,6 +83,7 @@ var _l: Glide:                   # and the other one's
 	get:
 		return _ways[1 - lead]
 var _with := 0                   # the hand whose thing fits what you point at
+var _alone := false              # only what the leading hand has is meant
 var _meet: Variant = null        # where the other hand holds what you pour into: a place in the world, or null
 var _l_does := ""                # what the left hand is on its way to
 var _lure_age := 0.0
@@ -251,6 +254,9 @@ func frame(dt: float) -> void:
 		else:
 			_lead_with(0)
 		h = hand()
+	elif state == CARRY and sides and lead == 1 and second() and not now:
+		_lead_with(0)
+		h = hand()
 	for n in 2:
 		var it := cook.hands[n].held
 		if it != _was_held[n]:
@@ -295,7 +301,7 @@ func frame(dt: float) -> void:
 	match state:
 		FREE:
 			_idle(dt)
-			if down:
+			if down and _meant():
 				_begin()
 		TAKING:
 			_take(dt)
@@ -306,7 +312,8 @@ func frame(dt: float) -> void:
 				wait = _clear_of(dt, h, wait)
 			_carry(dt, wait if wait != null else _in_hand(dt, h), _soon(h, 0.27 + 0.04 * h.held.mass))
 			if down:
-				_use()
+				if _meant():
+					_use()
 			elif tray.pot:
 				if tray.goes_on():
 					done.many = true
@@ -653,7 +660,7 @@ func _see() -> void:
 		_aim_throw(hand().held)
 		return
 	_with = lead
-	if tray.see():
+	if not _alone and tray.see():
 		_touch(null)
 		return
 	var it: Item = _hit.collider if _hit and _hit.collider is Item else null
@@ -678,7 +685,7 @@ func _see() -> void:
 		var stands := cook.kitchen.vessel_at(_hit.position, it)
 		tool = stands == null or stands == held or _hit.position.y > cook.kitchen.rim_of(stands) and (held.is_vessel() or not _lies_flat(it))
 	var both: Array[int] = [lead]
-	if second():
+	if second() and not _alone:
 		both.append(1 - lead)
 	for j in _either:                                        # first of all what either hand can do as it is
 		for n in both:
@@ -746,7 +753,7 @@ func _see() -> void:
 	var p: Vector3 = _hit.position
 	_spot = p
 	if not tool:
-		for n: int in ([lead, 1 - lead] if second() else [lead]):
+		for n: int in ([lead, 1 - lead] if second() and not _alone else [lead]):
 			if _see_vessel(cook.hands[n].held, it, p):
 				_with = n
 				return
@@ -1332,6 +1339,50 @@ func _arm(p: Vector3, side: float) -> Vector3:
 	return a + cook.facing() * Vector3(side * lerpf(0.08, 0.35, close), 0, 0.12)
 
 
+## Each hand has a button of its own (`sides`). The right one's does whatever fits here, like the only button of a mouse, so that nobody needs the other one.
+## The left one's is for the left hand alone: it takes, and puts down again. False: that is done with this press, or there is nothing to do for it
+func _meant() -> bool:
+	if not sides or side < 0 or _touched:
+		return true
+	if state == FREE:
+		if side == 1 and job == "take" and not over.card.has("two"):
+			_lead_with(1)
+		return true
+	if second():
+		_lead_with(side)
+		_alone = side == 1
+		_see()
+		_alone = false
+		return true
+	if side == 0 or hand().number == 1 or other().held:        # it is the hand that has something, or both have the same thing
+		return true
+	var it := _for_left()
+	if it:
+		_moved = 0.0
+		_take_too(it)
+	return false
+
+
+## what the empty left hand would take here, whatever the right one could do with it
+func _for_left() -> Item:
+	if job == "take":
+		return over
+	if _hit.is_empty():
+		return null
+	var it: Item = _hit.collider.gives(_hit.position) if _hit.collider is Pantry.Crate else _hit.collider as Item
+	if it == null or not _could_take(it):
+		it = _find_small()
+	if it == null and over and over.global_position.distance_to(_hit.position) < 0.15:      # a job helps to find what it is for: a piece beside the point
+		it = over
+	return it if it and _could_take(it) else null
+
+
+## the button comes up, and nothing is put down because of that
+func keep() -> void:
+	if state == OUT:
+		_go(CARRY)
+
+
 func _begin() -> void:
 	_moved = 0.0
 	if _touched:
@@ -1464,7 +1515,12 @@ func _lead_with(n: int) -> void:
 func _swap() -> void:
 	if state != CARRY or _job and _job.busy():
 		return
-	if second():
+	if second() and sides:                                   # they change places: each hand has its own button
+		if hand().held.card.has("left") or second().card.has("left"):
+			return
+		_pass()
+		_go(CARRY)
+	elif second():
 		_lead_with(1 - lead)
 		_go(CARRY)
 		Sfx.play("grab", hand().held.global_position, 0.25, 1.25)
