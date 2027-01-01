@@ -31,7 +31,7 @@ func title() -> String:
 
 
 func motion() -> String:
-	return "hold"
+	return easiest("side")
 
 
 func blade() -> String:

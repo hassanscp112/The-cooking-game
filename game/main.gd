@@ -491,9 +491,9 @@ func _hints() -> void:
 		what = {FlatHands.POUR: "pour", FlatHands.STIR: "stir"}.get(f.state, f._job.title() if f._job else "")
 	elif f.state == FlatHands.FREE or f.state == FlatHands.CARRY:
 		what = "sure" if f.job == "throw" and f.sure else f.job
-	var way: String = {"pour": "hold", "stir": "hold"}.get(what, "")
+	var way: String = {"pour": HandJob.easiest("down"), "stir": HandJob.easiest("round")}.get(what, "")
 	if way == "" and f._job and f._job.title() == what:
-		way = "hold" if f._job.alone(0.1) != Vector2.ZERO else f._job.motion()      # the easiest way to do it is shown, moving as well only makes it quicker
+		way = "hold" if HandJob.helped() and f._job.alone(0.1) != Vector2.ZERO else f._job.motion()      # the easiest way to do it is shown, moving as well only makes it quicker
 	hud.aim(what, not f.done.has("wheel" if way == "wheel" else what), f.working(), way)
 	var see := f.over if f.state in [FlatHands.FREE, FlatHands.CARRY] and is_instance_valid(f.over) and f.over != f.hand().held else null
 	if what == "add":                                          # not the pot: what goes in next

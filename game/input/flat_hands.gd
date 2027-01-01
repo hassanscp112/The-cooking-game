@@ -2737,7 +2737,7 @@ func _over_lip(v: Item, tip: float) -> Transform3D:
 
 func _pour(dt: float) -> void:
 	_pulled = clampf(_pulled + drag.y * 3.6, -1.7, 1.7)
-	if _whole or _was and _t > WAITS:
+	if _whole or _was and _t > WAITS and HandJob.helped():
 		_leaned = minf(_leaned + dt * (HandJob.FOOD_SLIDES if _whole else 0.9), 1.5)
 	_tip = move_toward(_tip, HandJob.tipped(_leaned, _pulled, 1.7), dt * HandJob.FOOD_SLIDES)
 	var show := maxf(_tip, 0.22 * smoothstep(0.05, 0.25, _t))        # it leans a little by itself: go on
@@ -2764,7 +2764,7 @@ func _by_itself(dt: float) -> Vector2:
 	_trembles = _trembles * exp(-dt * 12.0) + drag.length()
 	_still = 0.0 if _trembles > SHAKES else _still + dt
 	var since := _still - (WAITS if _moved < 0.03 else WAITS_AGAIN)
-	if since < 0.0 or _ending or not _was:
+	if since < 0.0 or _ending or not _was or not HandJob.helped():
 		return Vector2.ZERO
 	_goes += dt
 	return (_job.alone(since) if state == WORK else HandJob.rounds(since, 0.32, 1.9)) * smoothstep(0.0, 0.25, since) * dt

@@ -89,7 +89,7 @@ func needs_room() -> bool:
 
 
 func motion() -> String:
-	return "up" if _shows_way() else "hold"
+	return "up" if _shows_way() else easiest("side")
 
 
 ## on into what is left of it, slice after slice, and no further. Never on an animal: a leg that comes off must be meant

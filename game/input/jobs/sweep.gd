@@ -76,7 +76,7 @@ func title() -> String:
 
 
 func motion() -> String:
-	return "hold"
+	return easiest("side")
 
 
 func _find_jobs() -> void:
@@ -386,7 +386,7 @@ func _reach(dt: float) -> Transform3D:
 
 
 func _sweep(dt: float) -> Transform3D:
-	if not _stayed and not _fetch and not _pushed and f.grip and f._still > FlatHands.WAITS and _moved < 0.06:      # you only hold: it fetches what lies there by itself, as after a click
+	if not _stayed and helped() and not _fetch and not _pushed and f.grip and f._still > FlatHands.WAITS and _moved < 0.06:      # you only hold: it fetches what lies there by itself, as after a click
 		_stayed = true
 		if _bare:
 			_fetch_bare()

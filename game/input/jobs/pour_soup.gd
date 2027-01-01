@@ -90,7 +90,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		_stop = -1.0 if _click < _lasts else maxf(_stop, 0.0)
 	if _stop < 0.0:
 		var ml := _runny(it)
-		if _t > 0.16:
+		if _t > 0.16 and (helped() or _click >= 0.0):
 			_leaned = move_toward(_leaned, _steady(it, ml), dt * (LEANS.x if ml > SOME else LEANS.y if _click < 0.0 else FOOD_SLIDES))
 		var most := 1.5 if it.kind == "ladle" else 1.95
 		var tip := clampf(_leaned + _asked, 0.0, most) if ml > SOME else tipped(_leaned, _asked, most)

@@ -58,7 +58,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		if drag.y < -0.0005:                                     # pushed up: then it waits there
 			_rests = 0.8
 		_rests -= dt
-		_tip = clampf(_tip + drag.y * (4.4 if it.card.has("scoops") else 3.1) + (dt * 0.75 if _t > 0.35 and _rests <= 0.0 else 0.0), 0.0, most)
+		_tip = clampf(_tip + drag.y * (4.4 if it.card.has("scoops") else 3.1) + (dt * 0.75 if _t > 0.35 and _rests <= 0.0 and helped() else 0.0), 0.0, most)
 	_g.aim(it, _on)
 	_shown = Glide.ease_to(_shown.x, _shown.y, maxf(_tip, 0.14 * smoothstep(0.1, 0.4, _t)), 0.14, dt)
 	return _over(_shown.x)

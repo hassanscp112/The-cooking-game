@@ -25,6 +25,16 @@ func alone(_t: float) -> Vector2:
 	return Vector2.ZERO
 
 
+## The one switch for all of it ("Helping hands" on the slate): off, and only what the player moves happens
+static func helped() -> bool:
+	return Settings.now.helps
+
+
+## the little picture for work that holding alone does too, and how one moves for it without help
+static func easiest(way: String) -> String:
+	return "hold" if helped() else way
+
+
 const FOOD_SLIDES := 1.45        # radians a second at most, as long as food has to slide out of it: faster, and it flies past
 
 ## How far something is tipped that leans by itself while you press: pulling tips it where you want it at once, pushing up holds it back

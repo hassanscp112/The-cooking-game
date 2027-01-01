@@ -19,7 +19,7 @@ func title() -> String:
 
 
 func motion() -> String:
-	return "hold"
+	return easiest("down")
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
@@ -80,7 +80,7 @@ func _pose(tip: float) -> Transform3D:
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
 	_pulled = clampf(_pulled + drag.y * 3.9, -1.5, 2.0)
-	if _whole or _t > 0.35:
+	if _whole or _t > 0.35 and helped():
 		_leaned = minf(_leaned + dt * (FOOD_SLIDES if _whole else 0.9), 1.5)
 	if _whole and _t > 1.7:
 		_whole = false

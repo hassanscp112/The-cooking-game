@@ -14,7 +14,7 @@ var _root := -1
 
 
 func tests() -> Array[Callable]:
-	return [_take_it, _over_it, _press, _board_waits]
+	return [_take_it, _over_it, _press, _board_waits, _by_hand, _switched_off]
 
 
 func liquids() -> Liquids:
@@ -202,6 +202,101 @@ func stream() -> Vector3:
 
 func sliced(root: int) -> int:
 	return k.items.filter(func(i: Item) -> bool: return i is Food and i.root == root).size()
+
+
+## Who moves the hand is rewarded: the same time with a hand that moves as people do gets clearly more done than only holding. [by holding, by hand]
+## Cutting isn't in here: there the hand doesn't make more slices but thicker or thinner ones, see tests/cutting.tscn
+func _by_hand() -> void:
+	var bakery := k.get_node("Bakery")
+	var d: Dough = k.thing(Bakery.PIN + 1)
+	var l := liquids()
+	var pot: Item = thing("pot")
+	var flat := func() -> float: return (d.far_out(Vector2.UP) + d.far_out(Vector2.DOWN)) * (d.far_out(Vector2.LEFT) + d.far_out(Vector2.RIGHT)) * 10000.0
+	var raw := func() -> bool:
+		d.fresh()
+		await wait(0.6)
+		return is_instance_valid(bakery)
+	var rows := [
+		["knead", func() -> Vector3: return d.global_position + Vector3.UP * 0.03, func() -> float: return d.kneaded * 1000.0, raw, func(t: float) -> Vector2: return Vector2(0, -0.87 if fmod(t, 0.7) < 0.33 else 0.78), 4.0],
+		["roll", func() -> Vector3: return d.global_position + Vector3.UP * 0.03, flat, func() -> bool: return await raw.call() and await give(k.thing(Bakery.PIN)), func(t: float) -> Vector2: return Vector2(0, 1.1 * (1 if fmod(t, 0.8) < 0.4 else -1)), 3.0],
+		["pour", func() -> Vector3: return mouth(pot), func() -> float: return grams(pot), func() -> bool:
+			l.brews[thing("jug").id].parts = {}
+			l.brews[thing("jug").id]._sum = -1.0
+			l.fill(thing("jug"), {water = 900.0}, 20.0)
+			return await give(thing("jug")), func(t: float) -> Vector2: return Vector2(0, 0.5 if t < 0.8 else 0.0), 2.0],
+	]
+	for r: Array in rows:
+		if OS.has_environment("ONLY") and r[0] != OS.get_environment("ONLY"):
+			continue
+		var got := []
+		for moved: bool in [false, true]:
+			await fresh()
+			k.tidy()
+			await wait(0.4)
+			if not await r[3].call() or not await before(r[1], func() -> bool: return f.job == r[0]):
+				got.append(-1.0)
+				continue
+			_root = _food.root if is_instance_valid(_food) else -1
+			var was: float = r[2].call()
+			f.grip = true
+			var t := 0.0
+			while t < r[5]:
+				if moved and t > 0.3:
+					f.drag += r[4].call(t) * get_process_delta_time()
+				t += get_process_delta_time()
+				await get_tree().process_frame
+			got.append(snappedf(r[2].call() - was, 0.1))
+			f.grip = false
+			await wait(0.8)
+		check("%s: moving by hand gets clearly more done than holding, and holding does get somewhere" % r[0], got[0] > 0.5 and got[1] > got[0] * 1.4, got)
+
+
+func _carrot_there() -> bool:
+	var board := thing("board")
+	_food = k.items.filter(func(i: Item) -> bool: return i.kind == "carrot" and i is Food and i.root == i.id and i.cuts == 0)[0]
+	loose(_food)
+	for o: Item in k.items:
+		if o is Food and o != _food and o.global_position.distance_to(board.global_position) < 0.3 and not o.inside and not o.shelved:
+			k.claim(o)
+			o.global_position += Vector3(0, 0, 2.5)
+	k.claim(_food)
+	_food.global_transform = Transform3D(Basis(), board.global_position + Vector3.UP * 0.07)
+	await wait(0.8)
+	return await give(thing("knife"))
+
+
+## With "Helping hands" off only what the player moves happens: a plain hold pours nothing, kneads nothing, cuts once at most. A click still does its bit
+func _switched_off() -> void:
+	Settings.now.helps = false
+	var pot: Item = thing("pot")
+	var l := liquids()
+	await fresh()
+	k.tidy()
+	await wait(0.4)
+	l.brews[thing("jug").id].parts = {}
+	l.brews[thing("jug").id]._sum = -1.0
+	l.fill(thing("jug"), {water = 500.0}, 20.0)
+	await give(thing("jug"))
+	await before(func() -> Vector3: return mouth(pot), func() -> bool: return f.job == "pour")
+	var was := grams(pot)
+	f.grip = true
+	await wait(1.6)
+	check("switched off, holding the jug over the pot pours nothing", absf(grams(pot) - was) < 20.0, grams(pot) - was)      # brim-full it loses a sip on the way
+	for i in 50:
+		f.drag += Vector2(0, 0.012)
+		await get_tree().process_frame
+	check("and pulling down does", grams(pot) - was > 20.0, grams(pot) - was)
+	f.grip = false
+	await fresh()
+	k.tidy()
+	await _carrot_there()
+	await before(func() -> Vector3: return middle(_food) if is_instance_valid(_food) else Vector3.ZERO, func() -> bool: return f.job == "cut")
+	_root = _food.root
+	f.grip = true
+	await wait(2.5)
+	f.grip = false
+	check("one place, one cut", sliced(_root) <= 3, sliced(_root))
+	Settings.now.helps = true
 
 
 ## With food on the board in both hands: a glance across a bowl moves nothing, a look that rests there holds the board ready over it
