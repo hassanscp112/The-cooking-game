@@ -4,7 +4,7 @@
 vec3 browned(vec3 done, float now, float grain) {
 	float b = now + (grain - 0.5) * 0.24 * smoothstep(0.02, 0.35, now);
 	vec3 c = done;
-	c = mix(c, done * vec3(1.03, 0.81, 0.46), smoothstep(0.05, 0.33, b));                                               // golden
+	c = mix(c, done * vec3(1.02, 0.83, 0.51), smoothstep(0.05, 0.33, b));                                               // golden
 	c = mix(c, mix(vec3(0.205, 0.090, 0.031), done * vec3(1.0, 0.68, 0.38), 0.40), smoothstep(0.27, 0.56, b));         // a warm brown that still glows
 	c = mix(c, vec3(0.080, 0.029, 0.0115), smoothstep(0.52, 0.88, b));                                                  // like chestnuts
 	c = mix(c, vec3(0.0340, 0.0135, 0.0070), smoothstep(0.84, 1.04, b));                                                // nearly black, but one still sees that it is food

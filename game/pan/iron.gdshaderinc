@@ -10,30 +10,28 @@ float iron_noise(vec2 q) {
 	return mix(mix(speck(i), speck(i + vec2(1.0, 0.0)), f.x), mix(speck(i + vec2(0.0, 1.0)), speck(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
-/// the dents of the hammer. xy: which way the iron falls there, z: 0 in the middle of one .. 1 on the ridge to the next, w: its number
+/// the dents of the hammer, soft ones that run into each other: with sharp ridges between them the pan looks paved.
+/// xy: which way the iron falls there, z: 0 in the middle of one .. 1 on the ridge to the next, w: its number
 vec4 dents(vec2 q) {
 	q /= 0.0165;
+	q += (vec2(iron_noise(q * 0.55), iron_noise(q * 0.55 + 17.0)) - 0.5) * 1.5;
 	vec2 c = floor(q - 0.5);
-	float a = 9.0;
-	float b = 9.0;
 	vec2 to = vec2(0.0);
+	float all = 0.0;
+	float most = 0.0;
 	float which = 0.0;
 	for (int i = 0; i < 4; i++) {
 		vec2 o = c + vec2(float(i % 2), float(i / 2));
 		float h = speck(o);
 		vec2 d = o + 0.5 + (vec2(h, fract(h * 57.3)) - 0.5) * 0.6 - q;
-		float l = dot(d, d);
-		if (l < a) {
-			b = a;
-			a = l;
-			to = d;
-			which = h;
-		} else if (l < b) {
-			b = l;
-		}
+		float near = exp(-9.0 * dot(d, d));
+		to += d * near;
+		all += near;
+		which = near > most ? h : which;
+		most = max(most, near);
 	}
-	float ridge = 1.0 - smoothstep(0.0, 0.55, sqrt(b) - sqrt(a));
-	return vec4(to * (1.0 - ridge), ridge, which);
+	all = max(all, 0.0001);
+	return vec4(to / all, smoothstep(0.02, 0.36, -log(all) / 9.0), which);
 }
 
 /// it is never quite flat, so a little oil lies in it in bays and tongues and not in a circle. The same line as in pool.gd

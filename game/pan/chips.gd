@@ -34,11 +34,12 @@ class Lighter:
 	var most := MOST
 	var soft := true
 	var peeled := false
+	var sharp := SoftChips.SHARP
 	var arrays := []
 	var task := -1
 
 	func work() -> void:
-		arrays = SoftChips.arrays(dice, most, peeled) if soft else dice.arrays(most)
+		arrays = SoftChips.arrays(dice, most, peeled, sharp) if soft else dice.arrays(most)
 
 var all := {}                    # number of a food -> Loose
 var _light := {}                 # number of a food -> Lighter, while its light mesh is being made
@@ -176,6 +177,7 @@ func _lighten(food: Food, some: int) -> void:
 	l.most = some
 	l.soft = soft
 	l.peeled = food.kind in BARE
+	l.sharp = SoftChips.JUICY if Nature.of(food.kind).melts > 0.0 else SoftChips.SHARP
 	l.task = WorkerThreadPool.add_task(l.work, false, "light chips")
 	_light[food.id] = l
 

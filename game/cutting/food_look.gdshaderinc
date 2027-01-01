@@ -422,6 +422,15 @@ void fragment() {
 #endif
 	float ruddy = clamp((c.r - 1.2 * max(c.g, c.b)) / max(c.r, 0.02), 0.0, 1.0);             // red and orange food gets deeper and more orange in water. Paler it would be pink, and look like ham
 	c = mix(c, mix(mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * over_lift, over_pale) * over_tint, c * vec3(0.98, 1.08, 0.78) + vec3(0.0, 0.014, 0.0) * c.r, smoothstep(0.15, 0.45, ruddy)), over);
+#if defined(DICED) && defined(IN_PAN) && !defined(MEAT)
+	float pulp_ = ruddy * (1.0 - step(0.01, fibres)) * (1.0 - smoothstep(0.02, 0.25, browns * dot(brown_from + brown_to, vec3(0.1667))));
+	if (pulp_ > 0.05) {                                      // chopped tomato, red pepper: each piece has its own red, its flesh is paler inside and wet
+		float soft_ = mottle(place * 260.0 + number);
+		c *= mix(1.0, 0.74 + 0.42 * fract(number * 0.6180340), pulp_);
+		c = mix(c, c * vec3(1.10, 1.75, 1.60) + vec3(0.040, 0.030, 0.012), pulp_ * (cut_ ? 0.60 * smoothstep(0.35, 0.75, soft_) * (1.0 - smoothstep(0.35, 0.95, UV.y)) : 0.0));
+		juicy = max(juicy, 0.75 * pulp_);
+	}
+#endif
 	float bubble = 0.0;                                      // where its skin has lifted off
 	if (dot(abs(nature), vec4(1.0)) > 0.01) {
 		vec3 spot = place * 300.0;
@@ -472,21 +481,21 @@ void fragment() {
 			shine = max(shine, 0.45 * nature.y);
 		}
 		if (UV.x > -0.5 && nature.z > 0.0) {                 // it has torn from top to bottom: the skin is as thin as paper and rolls back along each tear, under it lies wet flesh
-			vec2 flat_ = lies ? place.xy : place.xz;
+			vec2 level_ = lies ? place.xy : place.xz;
 			float along_ = lies ? place.z : place.y;
-			float round_ = max(length(flat_), 0.001);
-			float turn_ = atan(flat_.y, flat_.x);
+			float round_ = max(length(level_), 0.001);
+			float turn_ = atan(level_.y, level_.x);
 			float t_ = (along_ - ends.x) / max(ends.y - ends.x, 0.001);
 			float in_ = -1.0;                                // metres: how deep in a tear, below 0 how far from one
 			vec2 to_ = vec2(0.0);                            // which way the nearest tear is, around it and along it
 			for (int i = 0; i < 5; i++) {                        // five, and all askew: nothing here may look like a cross
 				float s_ = fract(float(i) * 0.6180340 + 0.13);
 				float mid_ = mix(0.30, 0.70, fract(s_ * 5.3));
-				float long_ = mix(0.16, 0.42, fract(s_ * 9.7));
+				float reach_ = mix(0.16, 0.42, fract(s_ * 9.7));
 				float bent = float(i) * 1.2566 + 0.9 * s_ + (t_ - mid_) * (s_ - 0.5) * 2.6 + 0.10 * sin(along_ * 310.0 + s_ * 20.0) + 0.05 * sin(along_ * 790.0 + s_ * 50.0);
 				float d_ = turn_ - bent;
 				d_ = (d_ - TAU * round(d_ / TAU)) * round_;
-				float gape_ = mix(0.0022, 0.0078, s_) * nature.z * sqrt(max(0.0, 1.0 - pow((t_ - mid_) / (long_ * (0.5 + 0.5 * nature.z)), 2.0))) - 0.0006;
+				float gape_ = mix(0.0022, 0.0078, s_) * nature.z * sqrt(max(0.0, 1.0 - pow((t_ - mid_) / (reach_ * (0.5 + 0.5 * nature.z)), 2.0))) - 0.0006;
 				float deep_ = gape_ - abs(d_);
 				if (deep_ > in_) {
 					in_ = deep_;
@@ -496,7 +505,7 @@ void fragment() {
 			float open_ = smoothstep(-0.0001, 0.0003, in_);
 			float roll_ = (1.0 - open_) * smoothstep(-0.0026, -0.0010, in_) * nature.z;      // the roll along its edge
 			float shade_ = open_ * (1.0 - smoothstep(0.0, 0.0016, in_));                    // and its shadow on the flesh
-			vec3 about_ = lies ? vec3(-flat_.y, flat_.x, 0.0) / round_ : vec3(-flat_.y, 0.0, flat_.x) / round_;
+			vec3 about_ = lies ? vec3(-level_.y, level_.x, 0.0) / round_ : vec3(-level_.y, 0.0, level_.x) / round_;
 			float vein = sin(turn_ * 31.0 + 2.0 * sin(along_ * 160.0)) * 0.5 + 0.5;
 			float soft_ = sin(place.x * 260.0 + 1.5 * sin(place.y * 210.0)) * sin(place.y * 240.0 + 1.3 * sin(place.z * 190.0));
 			vec3 flesh_ = mix(vec3(0.60, 0.085, 0.022), vec3(0.74, 0.20, 0.070), 0.35 + 0.30 * vein + 0.22 * soft_);

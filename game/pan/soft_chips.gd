@@ -6,6 +6,7 @@ extends RefCounted
 ## A chip is taken as the planes of its faces, and its surface is where their sum of high powers is one: flat in the middle of a face, round where two meet.
 
 const SHARP := 4.4               # the power: higher is sharper
+const JUICY := 2.4               # the same for what melts: a tomato has no corners once it is warm
 const SAME := 0.90               # faces that lie closer together than this (a cosine) are one
 const LONG := 1.15              # half as long as this many times its size at most: a long thin one is a splinter of wood
 const FULL := 1.10               # round ones look smaller
@@ -39,7 +40,7 @@ static func _make_ball() -> void:
 
 
 ## as Dice.arrays(), no more than `most` of them, a little bigger instead. UV.y of a cut face: 0 in its middle, 1 at its edge
-static func arrays(d: Dice, most: int, peeled := false) -> Array:
+static func arrays(d: Dice, most: int, peeled := false, sharp := SHARP) -> Array:
 	if _ball.is_empty():
 		_make_ball()
 	var corners := _ball.size()
@@ -102,10 +103,10 @@ static func arrays(d: Dice, most: int, peeled := false) -> Array:
 				for w in ways:
 					var e := w.dot(go)
 					if e > 0.0:
-						var e5 := pow(e, SHARP - 1.0)
+						var e5 := pow(e, sharp - 1.0)
 						sum += e5 * e
 						out += w * e5
-				var at := (go / maxf(pow(sum, 1.0 / SHARP), 0.0001)).clamp(-wide, wide)      # its middle may lie outside of a bent one
+				var at := (go / maxf(pow(sum, 1.0 / sharp), 0.0001)).clamp(-wide, wide)      # its middle may lie outside of a bent one
 				p[k] = mid + turn * (at * grown)
 				n[k] = turn * out.normalized()
 				var b: Vector3 = _ball[x + y]
