@@ -305,7 +305,8 @@ func show_brew(b: Brew, dt: float) -> void:
 	var pure := b.pure()
 	mat.set_shader_parameter("pure", Vector3(pure.r, pure.g, pure.b))
 	mat.set_shader_parameter("cloud", b.cloud())
-	murk = lerpf(lerpf(6.5, 45.0, smoothstep(0.10, 0.40, b.cloud())), 340.0, smoothstep(0.40, 0.90, b.cloud()))
+	var dim := lerpf(lerpf(6.5, 45.0, smoothstep(0.10, 0.40, b.cloud())), 340.0, smoothstep(0.40, 0.90, b.cloud()))
+	murk = minf(dim, lerpf(murk, dim, 1.0 - exp(-dt * flow.mixing()))) if flow else dim      # its colour needs a while to get everywhere, see `veil` in the shader
 	var oily := smoothstep(0.5, 0.95, (float(b.parts.get("oil", 0.0)) + float(b.parts.get("dihn", 0.0))) / maxf(b.amount(), 0.01))
 	mat.set_shader_parameter("oily", oily)
 	mat.set_shader_parameter("thick", clampf(b.thick(), 0.0, 1.0))

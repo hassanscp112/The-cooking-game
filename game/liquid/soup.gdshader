@@ -36,6 +36,7 @@ uniform float spun = 0.0;                // how far all that lies on it has gone
 varying vec2 p;
 varying vec3 at;
 varying vec3 up;
+varying float veil;                      // `cloud` where its colour has arrived, and clear water where it has not
 
 // sauce and porridge are no mirror: soft lumps lie in them, about a centimetre wide
 float lump(vec2 q) {
@@ -97,12 +98,16 @@ void fragment() {
 	const vec3 WATER = vec3(-0.478, -0.357, -0.386);            // the water's own colour in Brew.KINDS, as a logarithm: colours mix like paint
 	vec3 to_pure = log(max(pure, vec3(0.0)) + 0.02) - WATER;
 	float stain = clamp(dot(log(max(c.rgb, vec3(0.0)) + 0.02) - WATER, to_pure) / max(dot(to_pure, to_pure), 0.01), 0.0, 1.0);      // so much of the colour here isn't water's
+	float all_ = clamp(dot(log(max(plain, vec3(0.0)) + 0.02) - WATER, to_pure) / max(dot(to_pure, to_pure), 0.01), 0.02, 1.0);      // the same when it is all mixed
+	veil = mix(min(cloud, 0.10), cloud, smoothstep(0.0, 0.75, stain / all_));      // tomatoes burst and the water was murky at once, but red only much later: in between it was like ditch water
 	float red = smoothstep(0.45, 0.65, 1.0 - max(pure.g, pure.b) / max(pure.r, 0.05));
+	float ruddy = smoothstep(0.38, 0.54, 1.0 - pure.g / max(pure.r, 0.05)) * smoothstep(0.60, 0.70, pure.r);      // beetroot and tomato too. Tea is darker, and stays clear
+	veil = max(veil, 0.46 * ruddy * smoothstep(0.35, 0.72, stain));      // nothing red is clear: that is wine
 	vec3 is = clamp(c.rgb * exp(to_pure * (1.0 - stain) * red * 0.85 * smoothstep(0.03, 0.25, stain)), 0.0, 1.0);      // a thinned red stays red: with the water's own colour in it beetroot was pink
 	vec3 col = is * is * (0.6 + 0.4 * is) * mix(1.0, 0.74, red);      // the picture holds screen colours
 	// the grain darkens and lightens a little: streaks that show which way it goes
 	float grain = (c.a - 0.5) * moving_colour;
-	float big = clamp(whirls * 0.5 - 0.5, 0.0, 1.0) * smoothstep(0.15, 0.45, cloud);      // so wide a top would be one flat colour: there the streaks are stronger, and pale froth goes round in them
+	float big = clamp(whirls * 0.5 - 0.5, 0.0, 1.0) * smoothstep(0.15, 0.45, veil);      // so wide a top would be one flat colour: there the streaks are stronger, and pale froth goes round in them
 	col *= 1.0 + grain * mix(0.55, 1.5, big);
 	float froth = smoothstep(0.04, 0.20, grain) * big;
 	col = mix(col, col * 1.25 + vec3(0.085, 0.060, 0.034), froth * 0.55);
@@ -170,14 +175,14 @@ void fragment() {
 	vec3 v = normalize(CAMERA_POSITION_WORLD - at);
 	float wink = 0.0;
 	float glint = 0.0;
-	float clear = 1.0 - smoothstep(0.12, 0.42, cloud);
+	float clear = 1.0 - smoothstep(0.12, 0.42, veil);
 	// How much of it lies between the eye and what is in there: the pot's wall, a carrot, the ladle. All of that is really there and
 	// drawn already; the more soup before it, the less of it is left
 	float own = max(-VERTEX.z, 0.01);
 	float way = max(0.0, (view_depth(textureLod(scene_depth, SCREEN_UV, 0.0).r, INV_PROJECTION_MATRIX) - own) * length(VERTEX) / own);
 	float yellow = smoothstep(0.30, 0.65, pure.g * pure.g / max(pure.r * pure.r, 0.001));
-	float murk = mix(6.5 + 10.0 * min(stain / (1.02 - stain), mix(12.0, 3.0, max(oily, yellow))), 45.0, smoothstep(0.10, 0.40, cloud));      // a golden broth is clear: one sees what lies in it
-	murk = mix(murk, 340.0, smoothstep(0.40, 0.90, cloud));
+	float murk = mix(6.5 + min(mix(2.4, 10.0, ruddy) * stain / (1.02 - stain), mix(120.0, 30.0, max(oily, yellow))), 45.0, smoothstep(0.10, 0.40, veil));      // a golden broth is clear: one sees what lies in it
+	murk = mix(murk, 340.0, smoothstep(0.40, 0.90, veil));
 	float left = exp(-way * murk);
 	left *= 1.0 - mix(0.16, 0.40, max(stain, 1.0 - clear)) * smoothstep(0.0, 0.0035, way);      // whatever is under the top is darker and takes its colour at once: one sees where a slice goes in
 	if (clear > 0.01) {
@@ -186,6 +191,7 @@ void fragment() {
 		vec3 lit = pure * pure * mix(0.6 + 0.4 * pure, vec3(0.45, 0.37, 0.34) / max(pure.r, 0.05), 0.85 * yellow);
 		lit *= mix(1.0, 0.40, red);                                // through a thin red one the light comes back from the copper: as bright as paint it seemed to glow
 		lit.g = max(lit.g, lit.r * 0.15 * red * smoothstep(0.0, 0.05, pure.g - pure.b));
+		lit *= mix(vec3(0.36, 0.50, 0.36), vec3(1.0), max(ruddy, smoothstep(0.78, 0.98, stain)));      // a little juice in much water: the light comes back from the grey bottom, and is no brighter than that
 		lit = mix(lit, vec3(0.62, 0.45, 0.055), oily);            // yellow, never amber
 		col = mix(col, mix(deep_, lit, smoothstep(0.0, 0.16, max(stain, oily))), clear);
 		// light that the waves gather dances over all that lies in there
@@ -286,13 +292,13 @@ void light() {
 	float d = dot(NORMAL, LIGHT);
 	// light goes into soup and comes out again: no hard dark side
 	// by lamplight alone every brown broth was as red as wine: what is in it keeps some of its own colour. A yellow one needs the lamp, or it is olive
-	float own = 0.42 * smoothstep(0.12, 0.30, cloud) * (1.0 - 0.6 * smoothstep(0.62, 0.74, ALBEDO.g / max(ALBEDO.r, 0.01)));
+	float own = 0.42 * smoothstep(0.12, 0.30, veil) * (1.0 - 0.6 * smoothstep(0.62, 0.74, ALBEDO.g / max(ALBEDO.r, 0.01)));
 	vec3 lamp_is = mix(LIGHT_COLOR, vec3(dot(LIGHT_COLOR, vec3(0.42, 0.50, 0.08))), own);
 	DIFFUSE_LIGHT += lamp_is * ATTENUATION * clamp(d * 0.75 + 0.25, 0.0, 1.0) / PI;
 	vec3 h = normalize(LIGHT + VIEW);
 	float moon = LIGHT_IS_DIRECTIONAL ? 1.0 : 0.0;             // as wide as the lantern's its blue light would make a bowl of soup grey
 	// narrow and warm on what is not clear, and in a bowl: a wide white one lay on soup like milk, and white over brown is mauve, broth looked like wine
-	float milky = smoothstep(0.12, 0.42, cloud);
+	float milky = smoothstep(0.12, 0.42, veil);
 	float small = 1.0 - smoothstep(0.065, 0.12, wide);
 	float tight = mix(120.0, 260.0, max(milky, small));
 	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * pow(max(dot(NORMAL, h), 0.0), mix(tight, 500.0, moon)) * mix(vec3(0.13, 0.12, 0.15), vec3(0.15, 0.115, 0.065) * mix(vec3(1.0), ALBEDO * 0.7, small), milky);
