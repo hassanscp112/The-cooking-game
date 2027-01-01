@@ -76,4 +76,4 @@ func _flat(it: Item) -> bool:
 func _speck(it: Item) -> void:
 	if it.skin and it.skin.mesh:
 		var size := it.skin.get_aabb().size * it.skin.global_basis.get_scale()
-		it.skin.visibility_range_end = maxf(size[size.max_axis_index()] * SPECK, 3.0)
+		it.skin.visibility_range_end = maxf(size[size.max_axis_index()] * SPECK, 3.0) * Fineness.reach

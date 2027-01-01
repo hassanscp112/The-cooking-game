@@ -14,6 +14,7 @@ uniform float fade_start = 8.0;                          // the ink dies out bef
 uniform float fade_end = 13.0;
 uniform float crease_fade_start = 4.5;
 uniform float crease_fade_end = 9.0;
+uniform float broad = 1.0;                               // a line is so many dots thick: two where two fine dots make one of the picture
 
 float view_depth(float d, vec4 k) {
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
@@ -34,7 +35,7 @@ void vertex() {
 void fragment() {
 	vec2 uv = SCREEN_UV;
 	vec4 k = vec4(INV_PROJECTION_MATRIX[2][2], INV_PROJECTION_MATRIX[3][2], INV_PROJECTION_MATRIX[2][3], INV_PROJECTION_MATRIX[3][3]);
-	vec2 px = 1.0 / VIEWPORT_SIZE;
+	vec2 px = broad / VIEWPORT_SIZE;
 	float center = view_depth(textureLod(scene_depth, uv, 0.0).r, k);
 	vec4 around = vec4(
 			view_depth(textureLod(scene_depth, uv - vec2(px.x, 0.0), 0.0).r, k),
