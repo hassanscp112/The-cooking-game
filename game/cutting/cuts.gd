@@ -10,7 +10,6 @@ const MOST := 120                         # more pieces than this and only big o
 const THIN := 0.0018                      # the thinnest slice, metres
 const TOUCH := 0.003                      # this close to the bottom is through: the physics shape of a food is a little smaller than its picture
 
-const GIVE := 0.75                        # how fast older slices make room, metres a second
 
 const BESIDE_BACK := 0.05                 # aiming past the back, next to the food, still means the back
 const ALONG := 0.82                       # a real hand holds the blade along the back up to 35 degrees off (its cosine)
@@ -155,6 +154,68 @@ func _process(_dt: float) -> void:
 	if busy.is_empty() and slits:
 		for id in slits.keys():
 			_shut(id)
+
+
+const RIM := 2.5                    # so many seconds after the last cut nothing slides or rolls over the edge of its board
+const TUMBLE := 0.4                 # a slice has so long to tip over. After that it doesn't roll about
+const WOOD := 0.006                 # metres: so far inside the edge the middle of a piece stays, or it would tip over the edge
+const OVER_EDGE := 0.05             # and a piece whose middle is this far out was cut on the board all the same
+var _rims := {}                     # number -> [board, seconds left, seconds since its own last cut, where its middle was: x, z of the board]
+
+## What was just cut stays on its board: where its side reaches the edge, it stops, as if the wood were a little rough there, and its
+## middle never goes past it. `piece` fell off `food`. Whoever wants it off the board pushes it off later
+func _stay_on_board(food: Food, piece: Food) -> void:
+	for id: int in _rims:
+		_rims[id][1] = RIM
+	for it in kitchen.items:
+		if it.kind == "board" and it.holders.is_empty() and (_lies_on(it, food) or _lies_on(it, piece)):      # a slice from the end that hung over the edge belongs there, too
+			for o: Food in [food, piece]:
+				_rims[o.id] = [it, RIM, 0.0, _rims[o.id][3] if _rims.has(o.id) else Vector2.INF]
+			return
+
+
+func _lies_on(board: Item, o: Food) -> bool:
+	var q := board.global_transform.affine_inverse() * (o.global_transform * o.heart())
+	return absf(q.x) < board.card.tray.x + OVER_EDGE and absf(q.z) < board.card.tray.z + OVER_EDGE and q.y > 0.0 and q.y < 0.25
+
+
+func _physics_process(dt: float) -> void:
+	for id: int in _rims.keys():
+		var r: Array = _rims[id]
+		r[1] -= dt
+		r[2] += dt
+		var piece := kitchen.thing(id) as Food
+		if r[1] <= 0.0 or piece == null or not is_instance_valid(r[0]) or piece.holders or piece.inside or piece.carrier or not piece.mine():
+			_rims.erase(id)
+			continue
+		if piece.freeze:
+			r[3] = Vector2.INF
+			continue
+		var board: Item = r[0]
+		var was: Vector2 = r[3]
+		var heart := piece.global_transform * piece.heart()
+		for k in 2:
+			var out := board.global_basis[k * 2].normalized()
+			var mid := board.global_position.dot(out)
+			var span := piece.span(out)
+			var fast := piece.linear_velocity.dot(out)
+			var far := heart.dot(out) - mid
+			var end: float = board.card.tray[k * 2] - WOOD
+			if span.y - mid > end + WOOD - 0.003 and fast > 0.0 or mid - span.x > end + WOOD - 0.003 and fast < 0.0:
+				piece.linear_velocity -= out * fast * minf(1.0, 40.0 * dt)
+				piece.angular_velocity *= exp(-6.0 * dt)
+			if absf(far) > end:                                      # others lean on it or it stood there already: back a little, never further
+				var to := move_toward(far, end * signf(far), 0.10 * dt)
+				if was != Vector2.INF and absf(was[k]) < absf(to):
+					to = maxf(absf(was[k]), end) * signf(far)
+				piece.global_position += out * (to - far)
+				piece.linear_velocity -= out * piece.linear_velocity.dot(out)
+				far = to
+			was[k] = far
+		r[3] = was
+		if r[2] > TUMBLE and absf(piece.linear_velocity.y) < 0.03:
+			piece.linear_velocity *= exp(-8.0 * dt)
+			piece.angular_velocity *= exp(-8.0 * dt)
 
 
 func _touch(knife: Item) -> void:
@@ -682,6 +743,31 @@ func _count() -> int:
 	return kitchen.items.reduce(func(n: int, it: Item) -> int: return n + int(it is Food and (it.cuts > 0 or it.root != it.id)), 0)
 
 
+## hands have pushed these into one heap, and there they stay, see Food.lie(). Everybody knows it: one of them may carry the board away
+func lie(foods: Array[Food], bed: Item) -> void:
+	var ids := PackedInt32Array()
+	var seats: Array[Transform3D] = []
+	for food in foods:
+		if food.mine():
+			food.lie(bed)
+			ids.append(food.id)
+			seats.append(food._bed_seat)
+	if ids and kitchen.linked() and kitchen.multiplayer.get_peers():
+		_hear_lie.rpc(ids, seats, bed.id if bed else -1)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _hear_lie(ids: PackedInt32Array, seats: Array[Transform3D], bed: int) -> void:
+	if ids.size() != seats.size() or ids.size() > 200 or not kitchen.cooks.has(multiplayer.get_remote_sender_id()):
+		return
+	for i in ids.size():
+		var food := kitchen.thing(ids[i]) as Food
+		if food and not food.mine() and seats[i].is_finite() and (bed < 0 or kitchen.thing(bed)):
+			food.lies = true
+			food._bed = kitchen.thing(bed) if bed >= 0 else null
+			food._bed_seat = seats[i]
+
+
 ## does it lie on a cutting board?
 func on_board(food: Food) -> bool:
 	for it in kitchen.items:
@@ -726,6 +812,7 @@ func _finish(s: Slit) -> void:
 		_fall(food, piece, s.dir if not over else -s.dir)
 	_part_ways(food)
 	_part_ways(piece)
+	_stay_on_board(food, piece)
 	_knock(food, s.place)
 	last = Time.get_ticks_msec()
 	made += 1
@@ -827,7 +914,7 @@ func _spray(food: Food, at: Vector3) -> void:
 		soup.drops.splash(at, food.traits.wet, float(food.traits.spray), 0.012)
 
 
-## The slice tips over, away from the blade, and shows its inside. What was cut before makes room for it
+## The slice tips over, away from the blade, and leans on the ones before it. Nothing else moves: the blade has left it just enough room
 func _fall(food: Food, piece: Food, dir: Vector3) -> void:
 	var out := food.side_from_whole(dir)
 	out.y = 0.0
@@ -836,16 +923,7 @@ func _fall(food: Food, piece: Food, dir: Vector3) -> void:
 	out = out.normalized()
 	var span := piece.lump.along(dir)
 	var thick := span.y - span.x
-	var tall := 0.0
-	var c := piece.global_transform * piece.heart()
-	tall = (piece.top() - c.y) * 2.0
-	for o in kitchen.items:
-		if o is Food and o != food and o != piece and o.holders.is_empty() and o.inside == null and o.mine():
-			var to: Vector3 = o.global_position - c
-			var far := Vector2(to.x, to.z).length()
-			if absf(to.y) < 0.05 and far < 0.20 and to.dot(out) > 0.35 * far:
-				o.sleeping = false
-				o.linear_velocity += out * GIVE * (1.0 - far / 0.20)
+	var tall := (piece.top() - (piece.global_transform * piece.heart()).y) * 2.0
 	if thick < tall * 0.8:
 		# just enough to carry its middle over its lower edge
 		var lift := Vector2(thick, tall).length() * 0.5 - tall * 0.5
@@ -853,7 +931,7 @@ func _fall(food: Food, piece: Food, dir: Vector3) -> void:
 		piece.angular_velocity = Vector3.UP.cross(out) * spin
 		piece.linear_velocity = out * (spin * tall * 0.5 + 0.10)
 	else:
-		piece.linear_velocity = out * 0.26
+		piece.linear_velocity = out * 0.09                     # a thick one only comes off the blade
 
 
 ## the same on everybody's table

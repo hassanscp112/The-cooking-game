@@ -276,6 +276,11 @@ func pace() -> float:
 	return 0.28
 
 
+## what it does goes up and down as fast as a knife: then the hand keeps exactly to it, once it is there, see Glide.follow
+func brisk() -> bool:
+	return false
+
+
 ## how far you go down on your knees for it, metres: for work close to the ground
 func low() -> float:
 	return 0.0

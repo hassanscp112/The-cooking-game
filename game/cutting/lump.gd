@@ -313,7 +313,9 @@ func islands() -> Array[Lump]:
 	if out.size() < 2 and guests.size() + 1 >= all.size():
 		return [self]
 	out.sort_custom(func(a: Lump, b: Lump) -> bool: return a.volume > b.volume)
-	return out if out else [self] as Array[Lump]
+	if out.is_empty():                                       # nothing but crumbs
+		out.append(self)
+	return out
 
 
 static func _root(up: PackedInt32Array, i: int) -> int:
