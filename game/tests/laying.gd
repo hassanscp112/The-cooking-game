@@ -8,7 +8,7 @@ func old_table() -> bool:
 
 
 func tests() -> Array[Callable]:
-	return [_board, _tray, _pot, _ground, _small, _keys, _button, _not_there]
+	return [_board, _tray, _pot, _ground, _small, _keys, _button, _not_there, _past_things]
 
 
 func mark() -> Mark:
@@ -213,6 +213,8 @@ func _button() -> void:
 	await wait(0.3)
 	check("a finger on it turns it", before == null and f.laying.lie != null and not f.turning, [before, f.laying.lie])
 	t.touch = false
+	main.touch.used = false                                  # nobody has a mouse here that would take over again
+	f.hover = true
 
 
 ## no line where nothing is put down
@@ -224,3 +226,61 @@ func _not_there() -> void:
 	c.pitch = 0.9
 	await wait(0.8)
 	await lands(it)                                          # a click lays it at your feet, also while you look up at the trees: so says the line
+
+
+## Hassan: "when I try to place the bowl and I'm aiming above something like the cream jar, it doesn't place where I am aiming. It places the nearest place
+## to the jar". What stands in the way of the look doesn't count: the line comes to the table behind it, or as near to that as there is room
+func _past_things() -> void:
+	for kind: String in ["bowl", "board"]:
+		var it := thing(kind, 1 if kind == "bowl" else 0)
+		for o in k.riders(it):                                   # food on a board goes into the bowl one looks at
+			o.global_position = Vector3(8.5, 0.5, 4)
+		await get_it(it, it.global_position + Vector3(0, 0.03, 0 if kind == "bowl" else -0.2), Vector2(it.global_position.x, -1.25))
+		if kind == "bowl":                                       # with a free hand one would take the jug
+			var knife := k.items.filter(func(o: Item) -> bool: return o.kind.contains("knife") and absf(o.global_position.z) < 0.7 and o.global_position.x > 0.0 and o.global_position.x < 1.7)[0] as Item
+			await get_it(knife, knife.global_position, Vector2(knife.global_position.x, -1.25))
+			f.lead = f.cook.hands.find(f.cook.hands.filter(func(h: Hand) -> bool: return h.held == it)[0])
+			await wait(0.3)
+		await _past(it)
+		await stand(0.1, -1.25, Vector3(0.1, 1.0, 0.1))
+		await look(Vector3(0.3, 1.0, 0.1))
+		await lands(it)
+		if f.hand().held == null:
+			f.lead = 1 - f.lead
+		if f.hand().held:                                        # the knife
+			await stand(1.1, -1.25, Vector3(1.1, 1.0, 0.1))
+			await look(Vector3(1.1, 1.0, 0.1))
+			await click()
+			await wait(0.9)
+		k.tidy()
+		await wait(0.7)
+
+
+func _past(it: Item) -> void:
+	var n := 0
+	for o: Item in k.items.duplicate():
+		if o == it or not o.holders.is_empty() or not o.kind in ["jug", "pot", "basket", "kettle", "bowl", "salt_cellar", "iron_jar"] or o.global_position.y < Kitchen.TOP - 0.05 or absf(o.global_position.z) > 0.7 or absf(o.global_position.x) > 1.7:
+			continue
+		var foot := o.global_position
+		await stand(clampf(foot.x + 0.1, -1.5, 1.5), -1.25, foot)
+		for high: float in [0.04, 0.10, 0.16, 0.22]:
+			await look(Vector3(foot.x, Kitchen.TOP + high, foot.z))
+			if f._hit.get("collider") != o or f.job != "put":
+				continue
+			var eye := c.camera.project_ray_origin(f.at)
+			var way := c.camera.project_ray_normal(f.at)
+			var meant := eye + way * ((Kitchen.TOP - eye.y) / way.y)
+			if absf(meant.z) > 0.5 or not f._near(meant):
+				continue
+			var there := f._place * it.shapes_middle()
+			var by := Vector2(there.x - meant.x, there.z - meant.z).length()
+			var was := f._place.origin
+			f._spot = meant                                      # as if the one in the way wasn't there
+			f._place_for = Vector3.INF
+			f._find_place(true)
+			var free := Vector2(f._place.origin.x - was.x, f._place.origin.z - was.z).length()
+			if OS.get_environment("SAY"):
+				print("   %s past %s %d, %.2f high: meant %s, lies %.2f from it, %.2f from the best place" % [it.kind, o.kind, o.id, high, Vector2(meant.x, meant.z), by, free])
+			n += 1                                               # a pot and a kettle stand on a fire, and that is what one looks at behind them
+			check("the %s goes where one looks past the %s" % [it.kind, o.kind], free < (0.12 if o.kind in ["pot", "kettle"] else 0.02), [high, meant, there])
+	check("there was something to look past", n > 4, n)

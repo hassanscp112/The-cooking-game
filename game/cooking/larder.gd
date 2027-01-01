@@ -106,7 +106,7 @@ const ALL := {
 	peas = {tastes = {sweet = 5.0}, secs = 30.0, lasts = 2.5, wet = 40.0, fills = 1.8, gives = 0.4},
 	flour = {tastes = {sweet = 0.3}, raw = {bitter = 1.0}, secs = 15.0, lasts = 6.0, fills = 2.5, soaks = 90.0, gives = 1.0, stews = "soup"},
 	bulgur = {tastes = {savoury = 0.8}, secs = 40.0, lasts = 2.5, fills = 3.0, soaks = 160.0, stews = "soup"},
-	chickpeas = {tastes = {savoury = 2.0, sweet = 0.8}, raw = {bitter = 1.0}, secs = 80.0, lasts = 4.0, fat = 4.0, fills = 3.0, soaks = 30.0, toasts = 1.0, limp = 0.35},
+	chickpeas = {tastes = {savoury = 2.0, sweet = 0.8}, raw = {bitter = 1.0}, falls = 1.6, secs = 80.0, lasts = 4.0, fat = 4.0, wet = 11.0, fills = 3.0, soaks = 30.0, toasts = 1.0, limp = 0.35},
 	# ---- bread and what is made of flour
 	bread = {tastes = {salt = 1.0, sweet = 0.8}, fat = 1.0, fills = 2.5, soaks = 220.0, gives = 0.6},
 	flatbread = {tastes = {salt = 1.0, sweet = 0.6}, fat = 1.0, fills = 2.5, soaks = 120.0},

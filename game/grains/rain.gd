@@ -5,6 +5,7 @@ extends MultiMeshInstance3D
 const MOST := 420
 const A_BUNCH := 0.55            # millilitres one bunch stands for
 
+var pale := 0.0                  # big ones catch the lamp's light far more than small ones: so much they are paler
 var _next := 0
 var _now := 0.0
 var _fresh := true
@@ -13,13 +14,13 @@ var _mat := ShaderMaterial.new()
 var _rng := RandomNumberGenerator.new()
 
 
-func _init() -> void:
+func _init(mesh: ArrayMesh = null, most := MOST) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
-	mm.mesh = HeapView.grain(4, 4, 8)
-	mm.instance_count = MOST
-	for i in MOST:
+	mm.mesh = mesh if mesh else HeapView.grain(4, 4, 8)
+	mm.instance_count = most
+	for i in most:
 		mm.set_instance_transform(i, Transform3D(Basis(Vector3.ZERO, Vector3(-99, 0.1, 0), Vector3(0, 0, 0)), Vector3.ZERO))
 	multimesh = mm
 	_mat.shader = preload("res://grains/rain.gdshader")
@@ -48,8 +49,8 @@ func fling(from: Vector3, v: Vector3, down: float, c: Color, stays := 0.0, size 
 	custom_aabb = box if _fresh else custom_aabb.merge(box)
 	_fresh = false
 	multimesh.set_instance_transform(_next, Transform3D(Basis(v, Vector3(_now, t, _rng.randf()), Vector3(stays, size, soft)), from))
-	multimesh.set_instance_color(_next, c)
-	_next = (_next + 1) % MOST
+	multimesh.set_instance_color(_next, c.lerp(Color(1, 1, 1) * c.get_luminance(), pale))
+	_next = (_next + 1) % multimesh.instance_count
 	_left = maxf(_left, t + stays + 0.6)
 	if not visible:
 		visible = true

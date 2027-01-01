@@ -21,6 +21,7 @@ var kitchen: Kitchen
 var lots := {}                   # item id -> Lot
 var views := {}                  # item id -> HeapView
 var rain := GrainRain.new()
+var peas := GrainRain.new(HeapView.ball(), 200)      # chickpeas: one by one they are big enough to be seen as what they are
 var steam := Wisps.new()
 var _known := -1
 var _open: Array[Item] = []      # whatever can hold something
@@ -45,6 +46,8 @@ var _held_in := {}               # item id -> seconds in which nothing runs out 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(rain)
+	peas.pale = 0.3
+	add_child(peas)
 	add_child(steam)
 	kitchen.went.connect(_lost)
 	_look_round()
@@ -564,13 +567,16 @@ func _under_water(it: Item, l: Lot) -> void:
 	if _soup == null or not _soup.tops.has(it.id) or not _soup.wet(it):
 		return
 	var top: Surface = _soup.tops[it.id]
+	if Stew.swims(l, _soup.brews[it.id]):                     # a moment later it swims
+		return
 	var over := top.high - it.global_position.y - l.heap.high_at(l.heap.rim.x * 0.4, 0)
 	top.mat.set_shader_parameter("bed", clampf(over, 0.002, 0.3))
 	if not _bedded.has(it.id):
 		_bedded[it.id] = true
 		top.mat.set_shader_parameter("grains", HeapView.picture(Grain.line(l.kind()).look))
 	var g := Grain.line(l.kind())
-	top.mat.set_shader_parameter("bed_colour", (g.raw as Color).lerp(g.done, clampf(l.done, 0.0, 1.0)))
+	var c := (g.raw as Color).lerp(g.done, clampf(l.done, 0.0, 1.0))
+	top.mat.set_shader_parameter("bed_colour", Color(minf(c.r * 1.25, 1.0), c.g, c.b * 0.9) if g.look == 3 else c)      # or the blue water makes them green
 
 
 var _bedded := {}                # vessel ids whose water knows there is rice in it
@@ -629,7 +635,7 @@ func drop(from: int, h: Dictionary, p: Vector3, v: Vector3, a := Vector2.ZERO, w
 	var c := colours(h)
 	var to: Item = u.get("item")
 	var t := sqrt(maxf(fall, 0.0) / 4.9)
-	rain.pour(h.ml, p, v, Vector3(minf(wide, 0.03) * 0.5, 0.004, minf(wide, 0.03) * 0.5), fall, c, 0.0 if to else LIES, powder(h))
+	falls_as(h).pour(h.ml, p, v, Vector3(minf(wide, 0.03) * 0.5, 0.004, minf(wide, 0.03) * 0.5), fall, c, 0.0 if to else LIES, powder(h))
 	_hear_fall(h.ml, u, t)
 	if to:
 		var q := to.global_transform.affine_inverse() * Vector3(p.x + v.x * t, to.global_position.y, p.z + v.z * t)
@@ -832,6 +838,11 @@ func below(p: Vector3, v: Vector3, but: Item) -> Dictionary:
 	return best
 
 
+## most of it chickpeas: those fall
+func falls_as(h: Dictionary) -> GrainRain:
+	return peas if float(h.parts.get("chickpeas", 0.0)) > Lot.weigh(h.parts) * 0.5 else rain
+
+
 ## flour falls as a veil, not as grains
 static func powder(h: Dictionary) -> bool:
 	var fine := 0.0
@@ -908,7 +919,7 @@ func _hear_move(from: int, to: int, h: Dictionary, a: Vector2, wide: float, b: V
 			var out := it.global_basis * Vector3(a.x, 0, a.y).normalized()
 			var v := Vector3(out.x, 0, out.z) * 0.24 + Vector3.DOWN * 0.12
 			var u := below(lip, v, it)
-			rain.pour(h.ml, lip, v, Vector3(0.012, 0.004, 0.012), lip.y - u.y, colours(h), 0.0 if to >= 0 else LIES, powder(h))
+			falls_as(h).pour(h.ml, lip, v, Vector3(0.012, 0.004, 0.012), lip.y - u.y, colours(h), 0.0 if to >= 0 else LIES, powder(h))
 			_hear_fall(h.ml, u, falls)
 	if to >= 0:
 		if falls > 0.0:
