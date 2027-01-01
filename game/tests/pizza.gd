@@ -13,7 +13,7 @@ func tests() -> Array[Callable]:
 	for i in k.items.duplicate():                            # the bakers' own things would be in the way
 		if t.gap(Vector2(i.global_position.x, i.global_position.z)) < 0.01 and z.shelf.gap(Vector2(i.global_position.x, i.global_position.z)) > 0.01 and not i.shelved:
 			k.vanish(i)
-	return [_topping, _by_hand, _baking, _cutting, _slices_to_eat, _no_square_cuts, _too_dark, _late_friend]
+	return [_topping, _by_hand, _all_alone, _baking, _cutting, _slices_to_eat, _no_square_cuts, _too_dark, _late_friend]
 
 
 ## not the old one in its pot
@@ -125,6 +125,78 @@ func _by_hand() -> void:
 	for s: Transform3D in z.at(d).strewn.get("melting_cheese", {seats = []}).seats:
 		off += int(Vector2(s.origin.x, s.origin.z).length() > z.at(d).far(Vector2(s.origin.x, s.origin.z).angle()))
 	check("and nothing beside it", off == 0, off)
+
+
+func drop_all() -> void:
+	for h: Hand in [f.other(), f.hand()]:
+		if h.held:
+			k.release(h)
+	await wait(0.2)
+
+
+## Nothing but pressing the button: sauce over all of it, cheese over all of it, and the wheel makes six slices
+func _all_alone() -> void:
+	for o in slices():
+		k.vanish(o)
+	var d := await flat()
+	var from := t.out(Vector2(-0.05, -0.72))
+	await stand(from.x, from.y, k.thing(Pizzas.CROCK).global_position + Vector3.UP * 0.09)
+	await wait(0.3)
+	await click()
+	await wait(0.8)
+	check("the crock gives its ladle, full of sauce", f.hand().held and f.hand().held.id == Pizzas.CROCK + 1, f.hand().held.kind if f.hand().held else f.job)
+	f.look_to(d.global_position + Vector3(0, 0.01, 0))
+	await wait(0.4)
+	f.grip = true
+	await wait(7.5)
+	f.grip = false
+	await wait(0.5)
+	check("it becomes a pizza", z.all.has(d.id), f.job)
+	if not z.all.has(d.id):
+		return
+	var p := z.at(d)
+	var red := 0
+	for i in 200:
+		red += int(p.sauce_at(Vector2.from_angle(i * 2.4) * sqrt((i + 0.5) / 200.0) * (d.radius - 0.042)) > 0.35)
+	check("sauce all over it, and the rim stays free", red > 180 and p.sauce_ml() > 70.0 and p.sauce_ml() < 150.0, "%d of 200, %.0f ml" % [red, p.sauce_ml()])
+	await drop_all()
+	await stand(from.x, from.y, z.tubs[0].global_position + Vector3.UP * 0.08)
+	await wait(0.3)
+	await click()
+	await wait(0.8)
+	f.look_to(d.global_position + Vector3(0, 0.01, 0))
+	await wait(0.4)
+	f.grip = true
+	await wait(7.0)
+	f.grip = false
+	await wait(0.6)
+	var parts := PackedInt32Array()
+	parts.resize(8)
+	for s: Transform3D in p.strewn.get("melting_cheese", {seats = []}).seats:
+		var at := Vector2(s.origin.x, s.origin.z)
+		parts[(4 if at.length() > d.radius * 0.5 else 0) + int(fposmod(at.angle(), TAU) / TAU * 4.0) % 4] += 1
+	check("cheese on every part of it", Array(parts).min() >= 4, parts)
+	bake(p, 14.0)
+	await drop_all()
+	var wheel := k.thing(Pizzas.WHEEL)
+	var by := t.out(Vector2(0.62, -0.68))
+	await stand(by.x, by.y, wheel.global_transform * Vector3(0, 0, 0.13))      # its handle
+	await wait(0.3)
+	f.look_to(wheel.global_transform * Vector3(0, 0, 0.13))           # once more: you have bent down by now
+	await wait(0.2)
+	await click()
+	await wait(0.7)
+	await stand(from.x, from.y, d.global_position)
+	await wait(0.5)
+	check("the wheel is for it", f.hand().held == wheel and f.job == "cut", f.job)
+	f.grip = true
+	await wait(6.5)
+	f.grip = false
+	await wait(0.6)
+	check("six slices", slices().size() == 6, slices().size())
+	await drop_all()
+	for o in slices():
+		k.vanish(o)
 
 
 func _baking() -> void:

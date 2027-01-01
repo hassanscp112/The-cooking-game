@@ -78,7 +78,7 @@ func _set_table() -> void:
 	_set_bowls(spot)
 	if not kitchen.by_id.has(WHEEL):                          # it lies at the end of the step, on its side: on the rim of its disc and the knob of its handle
 		var t: Transform3D = spot.call(0.965, 0.062, deg_to_rad(-158.0))
-		kitchen.make("pizza_wheel", WHEEL, Transform3D(t.basis * Basis(Vector3.RIGHT, deg_to_rad(4.1)) * Basis(Vector3.BACK, PI / 2), t.origin + Vector3.UP * 0.0045))
+		kitchen.make("pizza_wheel", WHEEL, Transform3D(t.basis * Basis(Vector3.RIGHT, deg_to_rad(-3.4)) * Basis(Vector3.BACK, PI / 2), t.origin + Vector3.UP * 0.0052))
 	if kitchen.host():
 		for one in tubs:
 			_stock(one, _next_number(), false)

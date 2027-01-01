@@ -11,7 +11,7 @@ var cards := {
 	sauce_crock = {model = "Crock", file = "res://pizza/pizza.glb", paint = "res://pizza/pots.png", mass = 2.2, sound = "clay", two = true, filled = [{tomato_sauce = 2300.0}, 22.0],
 		solid = [{wall = [[0.086, 0.014], [0.112, 0.034], [0.121, 0.070], [0.119, 0.104]], thick = 0.012, floor = 0.013}], grips = [{rim = 0.127, y = 0.092}]},
 	pizza_wheel = {model = "Wheel", file = "res://pizza/wheel.glb", paint = "res://pizza/wheel.png", own = "res://pizza/pizza_wheel.gd", called = "Pizza cutter", mass = 0.25, sound = "iron", lay = Vector3(0, 0, 90),
-		solid = [{box = Vector3(0, 0, 0), half = Vector3(0.005, 0.046, 0.046)}, {bar = Vector3(0, 0, 0.068), to = Vector3(0, 0, 0.176), r = 0.0145}],
+		solid = [{box = Vector3(0, 0, 0), half = Vector3(0.005, 0.046, 0.046)}, {bar = Vector3(0, 0, 0.040), to = Vector3(0, 0, 0.176), r = 0.0145}],
 		grips = [{bar = Vector3(0, 0, 0.170), to = Vector3(0, 0, 0.092), r = 0.0145, back = Vector3(1, 0.05, 0), diag = 48.0}]},
 	pizza_slice = {own = "res://pizza/slice.gd", mass = 0.1, sound = "soft", goes_in = true, palm = 14.0, solid = [{box = Vector3(0, 0.007, 0), half = Vector3(0.05, 0.006, 0.05)}], grips = [{ball = Vector3(0, 0.009, 0), r = 0.010}]},
 	melting_cheese = HANDFUL,
