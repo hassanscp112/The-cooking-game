@@ -7,7 +7,7 @@ How it works, in short:
  4. Sea ice: freezes when the water is at -1.8 C, grows thicker from below, melts, drifts with wind and water; salt goes into the water when it freezes.
  5. The three run together for some tens of years until they agree, then the mean of the last years is written.
  6. Tides (s3_tide.py): the pull of moon and sun on the real shape of the sea.
-Without wind (first round) a plain wind by latitude is used, later the one of step 4. If step 4 has rain (rain_rough), it makes the sea fresh or salt; else the rain is a guess out of damp, meeting winds and storms.
+Without wind (first round) a plain wind by latitude is used, later the one of step 4. If step 4 has rain (rain_rough) and storms, they are used too; else both are a guess out of damp, meeting winds and differences of heat.
 Sizes of all knobs stand at the head of the three files, each with its meaning; they were set on the Americas only."""
 import heapq, os, sys, time
 import numpy as np
@@ -25,17 +25,17 @@ NEW_ICE = .5                   # m        thickness of new ice
 TOUCH = 250.                   # W/m2K    heat that water gives to the ice above it
 DRIFT = (.018, 20.)            # -, degrees   ice goes with this share of the wind, turned aside by the Earth's turning
 CAP = 1.1                      # -        the sea's top starts this much fresher in the cold belts
+UNDER = 7.                     # C        how much warmer than the deep the water under the top starts, outside the cold belts (it fades within 1100 m)
 THICK = 4.                     # m        ice as thick as this does not let itself be pushed together any more
 ICE_HEAT = 917 * 3.34e5        # J/m3
 
 def plain_wind(land, n):
-    """A wind by latitude only, for the first round: trade winds, westerlies, weak east winds at the poles; the belts follow the sun a little. (12, 2, n, 2n), rows from the south."""
-    la = (np.arange(n) + .5) * 180 / n - 90; out = np.zeros((12, 2, n, 2 * n))
+    """A wind by latitude only, for the first round: trade winds, westerlies, weak east winds at the poles; the warm belts follow the sun a little, winter blows harder. (12, 2, n, 2n), rows from the south."""
+    la = (np.arange(n) + .5) * 180 / n - 90; out = np.zeros((12, 2, n, 2 * n)); a, s = np.abs(la), np.sign(la); hill = lambda x, top, wide: np.exp(-((x - top) / wide) ** 2)
     for m in range(12):
-        b = la - .22 * np.degrees(orbit(MID[m])[0]); a = np.abs(b); winter = 1 - .35 * np.sin(np.radians(la)) * np.degrees(orbit(MID[m])[0]) / LEAN * np.sign(1)
-        u = -5.5 * np.exp(-((a - 14) / 11) ** 2) + 7 * np.exp(-((a - 48) / 11) ** 2) - 2 * np.exp(-((a - 73) / 8) ** 2)
-        v = -np.sign(b) * (4 * np.exp(-((a - 13) / 9) ** 2) * np.minimum(a / 6, 1) - 1. * np.exp(-((a - 48) / 10) ** 2) + 1.5 * np.exp(-((a - 73) / 9) ** 2))
-        out[m, 0] = (u * winter)[:, None]; out[m, 1] = (v * winter)[:, None]
+        lean = np.degrees(orbit(MID[m])[0]); b = la - .22 * lean; c = np.abs(b); winter = 1 - .35 * np.sin(np.radians(la)) * lean / LEAN
+        out[m, 0] = ((-5.8 * hill(c, 14, 10) - 3.5 * hill(b, 0, 9) + 5.5 * hill(a, 50, 11) - 1.2 * hill(a, 75, 8)) * winter)[:, None]
+        out[m, 1] = ((-np.sign(b) * 2.6 * hill(c, 13, 8) * np.minimum(c / 6, 1) + s * hill(a, 45, 9) - 1.2 * s * hill(a, 72, 9)) * winter)[:, None]
     return out * np.where(land > .5, .5, 1)
 
 
@@ -95,9 +95,11 @@ class Both:
         self.wind = south(w.get('wind'), n) if w.has('wind') else plain_wind(dry, n)
         if w.has('wind'): q = to_c(land == 0) ** 2 + 1e-9; self.wind = np.where(S.wet, south(w.get('wind') * q, n) / south(q, n), self.wind)              # the sea feels the wind over water, not the one among hills
         self.rain = south(w.get('rain_rough'), n) / (MONTHS[:, None, None]) if w.has('rain_rough') and w.has('wind') else None
+        self.storms = np.maximum(south(w.get('storms'), n), 0) if w.has('storms') and w.has('wind') else None
         self.A, self.V = np.zeros((n, 2 * n)), np.zeros((n, 2 * n)); self.area = S.area[:, None] * np.ones((1, 2 * n)); self.day = 0.
         phi = np.degrees(S.phi); self.lat = phi[:, None]; top = np.interp(np.abs(phi), [0, 10, 20, 30, 40, 50, 60, 70, 90], [27.5, 27.5, 25.5, 21.5, 15.5, 8.5, 3, -1, -1.7])        # a first guess
-        S.T[:] = np.where(np.arange(S.T.shape[1])[None, :, None] < S.K[:, None, :], 1.5 + (top[:, None, None] - 1.5) * np.exp(-S.z[None, :, None] / (180 + 330 * np.exp(-((np.abs(phi) - 28) / 13) ** 2))[:, None, None]), 0)
+        mid = UNDER / (1 + np.exp((np.abs(phi) - 50) / 4.)) + np.minimum(top - 1, 0) / (1 + np.exp(-(np.abs(phi) - 50) / 4.))                          # the slow warmth under the top: as far as the winds press it down, not in the polar seas
+        S.T[:] = np.where(np.arange(S.T.shape[1])[None, :, None] < S.K[:, None, :], 1. + mid[:, None, None] * np.exp(-S.z[None, :, None] / 1100.) + (top - 1. - mid)[:, None, None] * np.exp(-S.z[None, :, None] / (150 + 300 * np.exp(-((np.abs(phi) - 28) / 13) ** 2))[:, None, None]), 0)
         a = np.abs(phi); cap = .7 * np.exp(-((a - 25) / 12) ** 2) - CAP / (1 + np.exp(-(a - 52) / 5))                            # salt at the start: much sun and little rain at 25 degrees, a fresh cover on the cold seas
         S.S[:] = np.where(S.T != 0, cap[:, None, None] * np.exp(-S.z / 250.)[None, :, None] - .1, 0); self.A[:] = self.wet * (a > 74)[:, None] * .9; self.V[:] = self.A * 1.5
         # where the rivers of every land cell end
@@ -107,14 +109,14 @@ class Both:
         h = np.where(land == 0, -1., height)[::-1].astype('f4'); k = h.shape[0] // n; end = mouths(h); Y, X = np.divmod(np.arange(h.size), h.shape[1]); a_ = Y // k * 2 * n + X // k; Y, X = np.divmod(end, h.shape[1]); z_ = near[Y // k * 2 * n + X // k]
         k = (h.ravel() >= 0) & dry.ravel()[a_]; self.rivers = coo_matrix((np.ones(k.sum()), (z_[k], a_[k])), (dry.size, dry.size)).tocsr(); self.rivers = self.rivers.multiply(1 / np.maximum(np.asarray(self.rivers.sum(0)), 1)).tocsr()
         self.smooth = lambda a: gaussian_filter(a, 2., mode=('nearest', 'wrap')); self.near = np.maximum(self.smooth(self.wet * 1.), .05)
-        self.keeps = np.minimum(S.depth / 60., 1); self.gasmean = []; self.pools = S.pool; self.poolarea = np.maximum(np.bincount(S.pool.ravel(), self.area.ravel()), 1)
+        self.keeps = np.minimum(S.depth / 60., 1); self.gasmean = []; self.hold = self.air.gas; self.pools = S.pool; self.poolarea = np.maximum(np.bincount(S.pool.ravel(), self.area.ravel()), 1)
 
     def step(self):
         S, a, wet = self.sea, self.air, self.wet; dt = S.dt; day = self.day
-        if day % 5 == 0: a.month(*between(self.wind, day), None if self.rain is None else between(self.rain, day))
+        if day % 5 == 0: a.month(*between(self.wind, day), *(None if x is None else between(x, day) for x in (self.rain, self.storms)))
         if day % 1 == 0:
             s, _, mu = sunlight(self.lat, day); H = self.V / np.maximum(self.A, .05); t = np.where(wet, S.T[:, 0], a.Tb); a.step(86400., t, self.A, H, s, mu); self.gasmean.append(a.mean)
-            if len(self.gasmean) > 365: a.gas = np.clip(a.gas + .012 * (a.warm - np.mean(self.gasmean[-365:])), -60, 60)
+            if len(self.gasmean) > 365: x = a.warm - np.mean(self.gasmean[-365:]); self.hold = np.clip(self.hold + .012 * x, -60, 60); a.gas = self.hold + 4 * x        # the thermostat
             # fresh water: what falls is what rose
             E = np.where(wet, (1 - self.A) * np.maximum(a.lh, 0), 0) / s3_air.LV; El = np.where(wet, 0, a.ev) / s3_air.LV; r = a.rain / 86400; r = r * ((E + El) * self.area).sum() / (r * self.area).sum()
             run = (self.rivers @ ((r - El) * ~wet * self.area).ravel()).reshape(wet.shape) / self.area; run = self.smooth(run) / self.near * wet; run *= ((r - El) * ~wet * self.area).sum() / ((run * self.area).sum() or 1)
