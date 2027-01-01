@@ -14,7 +14,7 @@ extends Node
 signal learned(key: String)      # done, or read: its page gets a tick
 
 const EVERY := 0.35              # seconds between two looks
-const MARKS := [["fetch", "water"], ["board", "lay", "cut", "add", "more"], ["salt", "salt_more"], ["soft"], ["taste"], ["bowl", "wait", "serve"]]      # the parts of the first soup
+const MARKS := [["fetch", "water"], ["board", "none", "lay", "cut", "add", "more"], ["salt", "salt_more"], ["soft"], ["taste"], ["bowl", "wait", "serve"]]      # the parts of the first soup
 const WATER := 1500.0            # millilitres: a small soup
 const SMALL := 0.030             # metres: a slice no thicker than this is soon soft
 const BIG := 0.042               # and this takes very long
@@ -159,7 +159,9 @@ func _soup() -> Dictionary:
 		return _water(l, pot, held, ml)
 	var food := _food_in(d)
 	if kinds == 0 or food < THIN or kinds < 2 and food < ALONE:
-		return _vegetables(pot, held, kinds, food)
+		var more := _vegetables(pot, held, kinds, food)
+		if more:
+			return more
 	var salt: float = d.taste.salt
 	if Flavour.needs_salt(d.taste) or salt < Worth.SALT.bland:
 		var cellar := _nearest("salt_cellar")
@@ -251,7 +253,10 @@ func _vegetables(pot: Item, held: Array, kinds: int, food: float) -> Dictionary:
 	for o in kitchen.every(Food):                            # cut, and it lies beside the board
 		if _is_vegetable(o) and not o.inside and _small(o) and board and o.global_position.distance_to(board.global_position) < 0.9:
 			return _step("add", 1, part, o)
-	return _step("board" if kinds == 0 else "more", 1, part, _vegetable())
+	var next := _vegetable()
+	if next == null:                                         # on a journey everything runs out: then one kind has to do
+		return _step("none", 1, part, null) if food < THIN else {}
+	return _step("board" if kinds == 0 else "more", 1, part, next)
 
 
 ## an uncut one, and best of all one that isn't in the soup yet

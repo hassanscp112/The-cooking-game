@@ -281,6 +281,11 @@ func _first_dish() -> void:
 		var w := Wishes.pick(["wanderer", "lantern", "door", "nest"][i % 4], c, RandomNumberGenerator.new())
 		c.recent.append(w.id)
 		asked.append(w.id)
+	c.parent = 7
+	c.big = {want = Wishes.ALL.warm.want, by = "wanderer"}
+	check("nor does a child", Wishes.pick("kid_pot", c, RandomNumberGenerator.new()).id == "kid same")
+	c.big = {}
+	check("not even one whose big one has had enough", Wishes.pick("kid_bee", c, RandomNumberGenerator.new()).want.is_empty())
 	check("until then nobody asks for more than a good soup", asked.all(func(id: String) -> bool: return id in Wishes.EASY + ["first"]) and "warm" in asked and "rain" in asked, asked)
 
 
@@ -422,4 +427,23 @@ func _on_the_road() -> void:
 	await anew(true, true)
 	await wait(1.0)
 	check("with the full cart there, water", says() in ["fetch", "water"], [guide.sheet, Steps.busy()])
+	await anew(true)
+	var c := e.can()
+	check("the first morning: what a soup takes is there, and it is counted", Stock.counts and Stock.at(k).has("carrot") > 0 and Stock.at(k).has("onion") > 0, [Stock.counts, Stock.at(k).has("carrot"), Stock.at(k).has("onion"), c.foods])
+	await anew(true, true)
+	var pot := guide.pot_now()
+	l.brews[pot.id] = Brew.new({water = 3000.0}, 15.0)
+	check("water in it: a carrot", await until_says("board"), guide.sheet)
+	var pa := Stock.at(k).pantry()
+	for kind: String in Guide.VEGETABLES:
+		if pa.crate(kind):
+			pa.gets(kind, -pa.crate(kind).left)
+	await wait(1.5)
+	check("the crates are empty: it says so, or shows one in the forest", says() == "none" or says() == "board" and shows() in Guide.VEGETABLES, guide.sheet)
+	for o: Item in k.every(Food):
+		if o.kind in Guide.VEGETABLES:
+			k.remove_item(o.id)
+	check("nothing anywhere", await until_says("none"), guide.sheet)
+	l.brews[pot.id] = Brew.new({water = 2000.0, carrot = 90.0}, 60.0)
+	check("but one kind is soup enough then", await until_says("salt"), [guide.sheet, Dish.of(k, pot).get("kinds")])
 

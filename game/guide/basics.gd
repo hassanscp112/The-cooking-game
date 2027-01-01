@@ -15,6 +15,7 @@ const STEPS := {
 	fetch = ["bucket", "Fetch some water", "Soup begins with it."],
 	water = ["bucket", "Pour it into the pot", "Less water, more taste."],
 	board = ["food", "Take a carrot", "Or an onion. Whatever you like."],
+	none = ["food", "The crates are empty", "The village sells more."],
 	lay = ["food", "Put it on the board", "So it can't roll away."],
 	cut = ["knife", "Cut it small", "Small pieces are soon soft."],
 	add = ["pot", "Into the pot with it", "The water takes up its taste."],
