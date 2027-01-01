@@ -2300,7 +2300,7 @@ func _use() -> void:
 			_go(POUR)
 		"stir":
 			_vessel = over
-			_scoops = hand().held.kind == "ladle" and not cook.kitchen.ask("pours", hand().held)
+			_scoops = _can_scoop()
 			_ring = Vector2(0.03, 0.03)
 			_soft = _ring
 			_soft_v = Vector2.ZERO
@@ -2800,6 +2800,11 @@ func _in_pot(v: Item) -> Transform3D:
 	var stick := (it.card.solid[1].to - it.card.solid[1].bar as Vector3).normalized()
 	var level := Basis(Vector3.UP, atan2(arm.x, arm.z))
 	return Transform3D(Basis(Quaternion(level * stick, (top - low).normalized())) * level, low)
+
+
+## an empty ladle over soup. With a full one, or over an empty pot, a click leaves the ladle standing in there
+func _can_scoop() -> bool:
+	return hand().held.kind == "ladle" and not cook.kitchen.ask("pours", hand().held) and cook.kitchen.ask("pours", _vessel)
 
 
 func _do_stir(dt: float) -> void:

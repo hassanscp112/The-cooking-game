@@ -14,7 +14,7 @@ var _root := -1
 
 
 func tests() -> Array[Callable]:
-	return [_take_it, _over_it, _press, _board_waits, _by_hand, _switched_off]
+	return [_take_it, _over_it, _press, _board_waits, _by_hand, _switched_off, _ladle_stays]
 
 
 func liquids() -> Liquids:
@@ -249,6 +249,41 @@ func _by_hand() -> void:
 			f.grip = false
 			await wait(0.8)
 		check("%s: moving by hand gets clearly more done than holding, and holding does get somewhere" % r[0], got[0] > 0.5 and got[1] > got[0] * 1.4, got)
+
+
+## A click with the ladle: one scoop where there is soup, the next one leaves it in the pot. Where there is nothing to scoop it stays at once
+func _ladle_stays() -> void:
+	var l := liquids()
+	var ladle: Item = thing("ladle")
+	var pot: Item = thing("pot")
+	var over_it := func() -> Vector3: return mouth(pot)
+	for water: float in [1500.0, 0.0]:
+		await fresh()
+		k.tidy()
+		OnTable.ladle(k, 0.08)
+		await wait(0.4)
+		for v: Item in [pot, ladle]:
+			l.brews[v.id].parts = {}
+			l.brews[v.id].bits = {}
+			l.brews[v.id]._sum = -1.0
+		if water > 0.0:
+			l.fill(pot, {water = water}, 20.0)
+		await give(ladle)
+		var clicks := 0
+		while in_hand_now() == ladle and clicks < 4:
+			await before(over_it, func() -> bool: return f.job == "stir")
+			f.grip = true
+			await wait(0.1)
+			f.grip = false
+			await wait(1.2)
+			clicks += 1
+			if clicks == 1 and water > 0.0:
+				check("the first click fills the ladle", k.ask("pours", ladle), grams(ladle))
+		check("%d ml in the pot: the ladle stays in there after %d clicks" % [water, 2 if water > 0.0 else 1], clicks == (2 if water > 0.0 else 1) and ladle.global_position.distance_to(pot.global_position) < 0.4, clicks)
+
+
+func in_hand_now() -> Item:
+	return f.hand().held
 
 
 func _carrot_there() -> bool:
