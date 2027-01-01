@@ -216,8 +216,8 @@ def settle(z, sea, own, dry, area, far, cut, rounds=14, known=None, uneven=0., q
 
 
 @njit(cache=True, nogil=True)
-def dry_up(z, level, sink, q, loss, hh, fill=30., deep=3.):
-    """Small hollows in dry lands that count as open (see `least` in settle) but get less water than the sun takes: no lake stands in them. Floods and sand fill them, by `fill` m at most.
+def dry_up(z, level, sink, q, loss, hh, fill=30., deep=3., few=40):
+    """Small hollows in dry lands that count as open (see `least` in settle) but get less water than the sun takes: no lake stands in them. Floods and sand fill them: small ones (fewer than `few` cells) to the brim, others by `fill` m at most.
     loss: m3/s a cell of open water loses. Writes into z and level."""
     n = len(z); w = n // hh; seen = np.zeros(n, np.uint8); cells = np.empty(n, np.int32)
     for s in range(n):
@@ -231,7 +231,7 @@ def dry_up(z, level, sink, q, loss, hh, fill=30., deep=3.):
                 o = rr * w + (x + DX[k]) % w
                 if not seen[o] and not sink[o] and level[o] == top and level[o] > z[o]: seen[o] = 1; cells[m] = o; m += 1
         if gets >= gone: continue
-        for i in range(m): c = cells[i]; z[c] = min(top, z[c] + fill); level[c] = z[c]
+        for i in range(m): c = cells[i]; z[c] = top if m < few else min(top, z[c] + fill); level[c] = z[c]
 
 
 @njit(cache=True, nogil=True)
