@@ -1345,7 +1345,7 @@ func _meant() -> bool:
 	if not sides or side < 0 or _touched:
 		return true
 	if state == FREE:
-		if side == 1 and job == "take" and not over.card.has("two"):
+		if side == 1 and job in ["take", "fill"] and over and not over.card.has("two"):      # "fill": a crate, held it would be a whole basket
 			_lead_with(1)
 		return true
 	if second():
