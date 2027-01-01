@@ -18,6 +18,7 @@ var hull := Transform3D.IDENTITY                             # from a hull's -1.
 var trail: Array[Vector4] = []                               # x, z, when, how fast
 var stiff := 3.2                                             # how fast it answers to the water, 1 / s. A log 5, a big ship 0.8
 var _y := 0.0
+var _level := 0.0
 var _vy := 0.0
 var _lean := Vector2.ZERO                                    # nose up, right side down (radians)
 var _vl := Vector2.ZERO
@@ -56,6 +57,7 @@ func ride(dt: float) -> void:
 	var left := w.carried(still - r * wide * 0.7, 0.0, least)
 	var right := w.carried(still + r * wide * 0.7, 0.0, least)
 	var mid := (bow + back + left + right) * 0.25
+	_level = mid.y
 	var lean := Vector2(atan2(bow.y - back.y, long * 0.72), atan2(right.y - left.y, wide * 1.4))
 	if not _set or dt <= 0.0:
 		_set = true
@@ -70,3 +72,8 @@ func ride(dt: float) -> void:
 		_y = clampf(_y, mid.y - 0.22, mid.y + 0.9)             # it may be thrown up a little, but it is not washed over
 	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, _lean.x) * Basis(Vector3.RIGHT, -_lean.y)
 	transform = Transform3D(b, Vector3(still.x + mid.x, _y - sinks, still.y + mid.z))
+
+
+## how deep it lies in the water just now: more when it has fallen into it
+func wet() -> float:
+	return clampf(wide * 0.17 + (_level - _y) * 0.8, 0.0, wide * 0.4)

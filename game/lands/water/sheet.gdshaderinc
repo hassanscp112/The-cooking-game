@@ -1,6 +1,7 @@
 // How open water looks: what it mirrors, what one sees in it, light that comes through its crests, foam. For the sheet of the sea (open.gdshader), and later for lakes and rivers that hand in waves of their own.
 #include "../light.gdshaderinc"
 #include "waves.gdshaderinc"
+#include "stir.gdshaderinc"
 uniform sampler2D foam_map : filter_linear_mipmap, repeat_enable, hint_default_black;      // lands/sea/foam.png: a torn net, a wider one, rags in the wind, ripples
 uniform vec3 top = vec3(0.3);                                 // the sky overhead
 uniform vec3 cloud = vec3(0.8);                               // clouds as the hour lights them: their lit side
@@ -155,7 +156,8 @@ vec4 open_water(vec2 p, vec3 at, vec3 eye) {
 	float lost;
 	vec3 face = facing(p, dot_ * 2.2, tight, lost);
 	float lost_;
-	vec2 lean = ripple(p, dot_, gust, lost_) + rings(at.xz, dot_);
+	vec2 lean = ripple(p, dot_, gust, lost_) + rings(at.xz, dot_) + stirred_lean(p);
+	float churned = stirred(p).y;
 	face = normalize(face - vec3(lean.x, 0.0, lean.y));
 	float rough = sqrt(lost * lost + lost_ * lost_) + 0.012;
 	float free = sun_free(at, max(at.y, 0.0));
@@ -181,7 +183,10 @@ vec4 open_water(vec2 p, vec3 at, vec3 eye) {
 	float c = fresh * 0.42 + old * 0.46;
 	c = mix(gale * 0.12, c, seen);
 	c = max(c, gale * smoothstep(0.66 - 0.16 * gale, 1.0, rows) * 0.50);
-	vec2 gone = waking(p);
+	fresh = max(fresh, churned * churned * 0.5);
+	old = max(old, churned);
+	c = max(c, churned * 0.62);
+	vec2 gone = waking(p) * (1.0 - step(0.5, stir_at.w) * smoothstep(26.0, 20.0, max(abs(p.x - stir_at.x - 32.0), abs(p.y - stir_at.y - 32.0))));      // near the eye the water works it out itself
 	if (gone.x > 0.0) {                                        // torn, and in clouds: churned water is never a clean band
 		float torn = textureLod(foam_map, p * 0.10 + 0.2, max(log2(dot_ * 0.10 * 256.0), 0.0)).g * 0.6 + textureLod(drifting, p * 0.045, 0.0).r * 0.7;
 		gone.x *= smoothstep(0.85 - 0.75 * gone.x, 1.10 - 0.45 * gone.x, torn);

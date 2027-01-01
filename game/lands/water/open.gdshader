@@ -18,6 +18,7 @@ void vertex() {
 	if (dot(UV2, UV2) > 0.0) {                                 // on the seam to a coarser ring a corner lies in the middle between its neighbours, or there would be a gap
 		c = (c + carried(still - UV2, least)) * 0.5;
 	}
+	c.y += stirred(still).x;
 	at = pushed(lies + c);
 	VERTEX = (inverse(homely(MODEL_MATRIX)) * vec4(at, 1.0)).xyz;
 }

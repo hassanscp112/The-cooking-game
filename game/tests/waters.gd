@@ -11,6 +11,7 @@ extends "res://tests/lands.gd"
 ##   aboard YAW DOWN FOV    the eye stands in the boat and looks that way, from its bow (degrees, 90 left)
 ##   beside YAW FAR UP FOV  the eye goes along beside the boat, that way from its bow
 ##   whale SECONDS X Z WAY  the whale is there, so far in its round
+##   play SECONDS           everything goes on so long and is drawn, but not kept: what the water works out from picture to picture needs that
 ##   drift SECONDS          a film: the eye stays over its spot and rides on the waves
 var _rides := []
 var _until := -1.0
@@ -57,6 +58,12 @@ func act(w: PackedStringArray) -> void:
 			_ride()
 		"whale":
 			land.own._dive.merge({t = float(w[1]), at = Vector2(float(w[2]), float(w[3])), way = deg_to_rad(float(w[4])), been = true}, true)
+		"play":
+			RenderingServer.render_loop_enabled = true
+			for i in int(float(w[1]) * 30.0):
+				_ride()
+				await get_tree().process_frame
+			RenderingServer.render_loop_enabled = false
 		"drift":
 			RenderingServer.render_loop_enabled = true
 			var many := int(float(w[1]) * 30.0)

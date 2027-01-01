@@ -8,6 +8,7 @@ extends Node3D
 const WIDE := 4950.0
 var land: Land
 var waves := Waves.new()
+var stir := Stir.new()
 var _cells := 128
 var _finest := 0.4
 var _rings := 8
@@ -30,6 +31,8 @@ func _ready() -> void:
 	m.set_shader_parameter("half_", _cells / 2.0)
 	m.set_shader_parameter("finest", _finest)
 	waves.feed(m)
+	stir.feed(m)
+	add_child(stir)
 	for r in _rings:                                          # every ring is four pieces, so that what lies behind one's back is left out
 		for q in 4:
 			var n := MeshInstance3D.new()
@@ -105,6 +108,10 @@ func _process(dt: float) -> void:
 		return
 	# all of it moves on in steps of two of the coarsest near cells, so its corners stay where they are on the water; further out no wave is shorter than three cells, and one doesn't see them move
 	var snap := _finest * 8.0
+	for f in hulls:
+		var way := Vector2(cos(f.yaw), -sin(f.yaw))
+		stir.touch(f, f.still, way, f.long * 0.46, f.wide * 0.46, f.wet())
+	stir.step(Vector2(cam.global_position.x, cam.global_position.z), dt)
 	position = Vector3(roundf(cam.global_position.x / snap) * snap, 0.0, roundf(cam.global_position.z / snap) * snap)
 
 
