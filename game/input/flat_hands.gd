@@ -1314,7 +1314,7 @@ func _comes_to(h: Hand, it: Item, t := it.global_transform, near := _spot) -> Ar
 		var side := flat.cross(Vector3.UP).normalized()
 		var was := win
 		var up := atan2(win.basis.z.y, flat.length())
-		while up < 1.25 and flat.length() > 0.2 and _steep(win * Hand.WRIST) > 0.60:      # no more than it must
+		while up < 1.25 and flat.length() > 0.2 and _steep(win * Hand.WRIST) > 0.52:      # no more than it must
 			up += 0.05
 			var b := Basis(side, up - atan2(was.basis.z.y, flat.length()))
 			win = Transform3D(b * was.basis, tips + b * (was.origin - tips))
@@ -1371,7 +1371,8 @@ func _up_and_out(goal: Transform3D) -> Transform3D:
 		_well = null
 		_r.turn_to()
 		return goal
-	var p := _well.global_transform * _from_well
+	var room := maxf(0.0, float(_well.card.solid[0].wall[-1][0]) - it.round_part() - 0.01)      # one that lies at the wall comes up clear of the rim
+	var p := _well.global_transform * (Vector3(_from_well.x, 0, _from_well.z).limit_length(room) + Vector3(0, _from_well.y, 0))
 	return Transform3D(goal.basis, Vector3(p.x, rim + 0.05 + it.global_position.y - low, p.z))
 
 
