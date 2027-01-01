@@ -70,6 +70,7 @@ func _process(dt: float) -> void:
 	if _shop == null and get_parent() and "shops" in get_parent() and get_parent().shops.has("grocery"):
 		_shop = get_parent().shops.grocery
 		_shop.brushed.connect(_brushed)
+		_shop.also(_front)
 	var eye := get_viewport().get_camera_3d()
 	if eye == null:
 		return

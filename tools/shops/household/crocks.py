@@ -91,7 +91,7 @@ def curve(points, n=2):
     return Bag(0).bend([(x, y, 0) for x, y in points], n)[:, :2]
 
 
-GRAIN = {'lentils': 12., 'peas': 15., 'peppercorn': 13.}      # how small the picture must lie so that a lentil is as big as the ones one buys
+GRAIN = {'lentils': 12., 'peas': 15., 'peppercorn': 13., 'chickpeas': 11.}      # how small the picture must lie so that a lentil is as big as the ones one buys
 
 
 def mound(b, at, r, high, tile, scale=5., n=N, squash=(1., 1.), rough=.004, seed=0):

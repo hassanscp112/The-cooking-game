@@ -67,6 +67,12 @@ static func _model(what: String, part: String) -> Mesh:
 
 func _build(plain: bool) -> void:
 	about = JSON.parse_string(FileAccess.get_file_as_string(DIR % [kind, "json"]))
+	if kind in BEFORE:                                         # what stands before the house is for sale too
+		var more: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BEFORE[kind]))
+		_first = more.first
+		_inside = about.stock.size()
+		for k: String in ["stock", "tops", "marks"]:
+			about[k].merge(more[k])
 	paint = ShaderMaterial.new()
 	paint.shader = preload("res://shops/room.gdshader")
 	paint.set_shader_parameter("tiles", preload("res://shops/tiles.png"))
@@ -200,9 +206,20 @@ func left(place: String, n: int) -> void:
 	if not _shelf.has(place) or _shelves[_shelf[place]].x == n:
 		return
 	_shelves[_shelf[place]].x = clampi(n, 0, on_shelf(place))
-	paint.set_shader_parameter("shelves", _shelves)
+	for p in [paint] + _paints:
+		p.set_shader_parameter("shelves", _shelves)
 
 
+## one thing more that is drawn with room.gdshader and holds goods of this shop: what stands before the house
+func also(p: ShaderMaterial) -> void:
+	_paints.append(p)
+	p.set_shader_parameter("shelves", _shelves)
+
+
+const BEFORE := {"grocery": "res://village/grocery/front.json"}   # tools/shops/porch_grocery.py
+var _first := 64                                             # its places have the numbers from here on
+var _inside := 64
+var _paints: Array[ShaderMaterial] = []
 var _shelf := {}                                             # place -> its number
 var _shelves := PackedVector2Array()                         # how many are left, and how many there are when it is full
 
@@ -212,7 +229,7 @@ func _stock() -> void:
 		return
 	_shelves.resize(64)
 	for k: String in about.stock:
-		var i := _shelf.size()
+		var i := _shelf.size() if _shelf.size() < _inside else _first + _shelf.size() - _inside
 		_shelf[k] = i
 		_shelves[i] = Vector2(on_shelf(k) - (1 if k in about.tops else 0), on_shelf(k))      # the last one is a real thing until the market counts them: see show_tops()
 	paint.set_shader_parameter("shelves", _shelves)

@@ -34,12 +34,14 @@ MORE = {
     'beef_shank': (M % 'meats.glb', 'BeefShank', M % 'beef_shank.png', 130, 128), 'lamb_shank': (M % 'meats.glb', 'LambShank', M % 'lamb_shank.png', 130, 128),
     'liver': (M % 'meats.glb', 'Liver', M % 'liver.png', 110, 64), 'chicken_fillet': (M % 'meats.glb', 'ChickenFillet', M % 'chicken_fillet.png', 110, 64),
     'pepper_bowl': (S % 'glb', 'Pepper_Bowl', S % 'png', 140, 256), 'turmeric_bowl': (S % 'glb', 'Turmeric_Bowl', S % 'png', 140, 256),
+    'salt_cellar': (S % 'glb', 'Salt_Cellar', S % 'png', 140, 256),
 }
 FOODS |= MORE
 # triangles for one that lies where a nose comes close: from 16 corners round on the ink sees a round thing and not its faces
-NEAR = {'carrot': 68, 'onion': 76, 'mushroom': 80, 'potato': 66, 'beetroot': 68, 'pepper': 104, 'garlic': 88, 'spinach': 90, 'parsley': 104, 'cucumber': 58, 'tomato': 68, 'lemon': 70, 'chili': 30,
-        'pumpkin': 130, 'cloth': 120, 'oil_cruet': 180, 'honey_pot': 160, 'pepper_bowl': 100, 'turmeric_bowl': 100,
+NEAR = {'carrot': 68, 'onion': 76, 'mushroom': 80, 'potato': 66, 'beetroot': 68, 'pepper': 104, 'garlic': 88, 'spinach': 90, 'parsley': 104, 'cucumber': 58, 'tomato': 146, 'lemon': 108, 'chili': 30,
+        'pumpkin': 122, 'cloth': 120, 'oil_cruet': 180, 'honey_pot': 160, 'pepper_bowl': 100, 'turmeric_bowl': 100, 'salt_cellar': 120,
         'lamb': 120, 'chicken': 130, 'meat': 130, 'bone': 96, 'tail_fat': 90, 'sausage': 320, 'liver': 130, 'chicken_fillet': 130, 'beef_shank': 160, 'lamb_shank': 150}
+BALLS = ('tomato', 'lemon', 'potato')
 _kept = {}
 
 
@@ -89,7 +91,41 @@ def real(v, t):
     return t[np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1) > 2e-7]
 
 
-def rounder(v, u, t, many, paint=True):
+def ball(v, t, many):
+    """(corners, triangles) of a full round thing without dents: its sides are spread so that it bends by the same little bit at every edge. Simplifying leaves some edges sharp, and the ink draws those"""
+    from scipy.spatial import ConvexHull
+    from trimesh.triangles import closest_point
+    c, half = (v.max(0) + v.min(0)) / 2, np.ptp(v, axis=0) / 2
+    n = many // 2 + 2
+    k = np.arange(n)
+    y = 1 - 2 * (k + .5) / n
+    d = np.stack([np.cos(k * 2.399963) * np.sqrt(1 - y * y), y, np.sin(k * 2.399963) * np.sqrt(1 - y * y)], 1)
+    for _ in range(60):                                        # they push each other apart until all are equally far from their neighbours
+        e = d[:, None] - d[None]
+        q = (e ** 2).sum(-1) + np.eye(n)
+        d = d + .3 / n * (e / q[..., None] ** 1.5).sum(1)
+        d /= np.linalg.norm(d, axis=1, keepdims=True)
+    long = np.eye(3)[half.argmax()]
+    if half.max() > 1.3 * np.median(half):                     # a lemon has its two tips
+        d[np.argmax(d @ long)], d[np.argmin(d @ long)] = long, -long
+    tri = ConvexHull(d).simplices
+    f = np.cross(d[tri[:, 1]] - d[tri[:, 0]], d[tri[:, 2]] - d[tri[:, 0]])
+    tri = np.where((np.einsum('ij,ij->i', f, d[tri].mean(1)) < 0)[:, None], tri[:, ::-1], tri)
+    w = d * half ** 2 / np.linalg.norm(d * half, axis=1, keepdims=True)      # where an egg of this size looks that way
+    w /= np.linalg.norm(w, axis=1, keepdims=True)
+    p, face = v[t], np.cross(v[t][:, 1] - v[t][:, 0], v[t][:, 2] - v[t][:, 0])
+    out = []
+    for x in w:                                                # straight out from the middle to its skin
+        on = np.abs(face @ x) > 1e-12
+        far = np.einsum('ij,ij->i', face[on], p[on, 0] - c) / (face[on] @ x)
+        hit = c + far[:, None] * x
+        q = closest_point(p[on], hit)
+        ok = (np.linalg.norm(q - hit, axis=1) < 1e-5) & (far > 0)
+        out.append(c + x * (far[ok].max() if ok.any() else half.min()))
+    return np.array(out), tri
+
+
+def rounder(v, u, t, many, paint=True, made=None):
     """for full round things: fewer triangles by their shape alone, then every triangle looks up on the old skin which paint it wears. So the lines where
     the paint is cut open hold no corners fast, as they do in `thinner`"""
     import meshoptimizer as mo
@@ -102,6 +138,8 @@ def rounder(v, u, t, many, paint=True):
     out = np.empty(T.size, np.uint32)
     n = mo.simplify(out, np.ascontiguousarray(T.reshape(-1)), np.ascontiguousarray(V), target_index_count=many * 3, target_error=1.)
     new = real(V.astype(float), out[:n].reshape(-1, 3).astype(int))
+    if made:                                                   # a shape of its own that only wants the paint
+        V, new = made
     if not paint:
         k, w = np.unique(new, return_inverse=True)
         return V[k].astype(float), None, w.reshape(-1, 3)
@@ -147,7 +185,17 @@ def model(name, near=False):
     size = np.linalg.norm(np.ptp(v, axis=0))
     un = (u - lo) / (hi - lo)
     if name not in ('spinach', 'parsley', 'cloth') + (() if near else ('carrot',)):
-        v, un, t = rounder(v, un, t, many)
+        if name in BALLS and near:
+            from thin import pieces
+            _, one = np.unique(np.round(v, 5), axis=0, return_inverse=True)
+            of = pieces(v[np.unique(one.reshape(-1), return_index=True)[1]], one.reshape(-1)[t])
+            body = np.bincount(of).argmax()
+            small = [i for i in range(of.max() + 1) if i != body] if many > 90 else []      # the tomato's five little leaves and its stalk: all of them or none
+            got = [rounder(v, un, t[of == body], 16, made=ball(v, t[of == body], many - 6 * len(small)))] + [rounder(v, un, t[of == i], 6) for i in small]
+            base = np.cumsum([0] + [len(q[0]) for q in got])
+            v, un, t = np.concatenate([q[0] for q in got]), np.concatenate([q[1] for q in got]), np.concatenate([q[2] + b for q, b in zip(got, base)])
+        else:
+            v, un, t = rounder(v, un, t, many)
         _kept[name, near] = v, un, t, (lo, hi)
         return _kept[name, near]
     best = t
