@@ -578,7 +578,7 @@ func _leans_in() -> bool:
 ## Something with a mouth or a door that you look into while you stand still, such as the oven: you go down on your knees a little, or you would
 ## only see its floor. A part says so with peeks(cook, hit, already) -> {at, near, low}, or {} if you don't look into it
 func _look_in() -> Dictionary:
-	if not state in [FREE, CARRY] or by_finger and grip or _hit.is_empty() or _peek.is_empty() and walk != Vector2.ZERO:
+	if not state in [FREE, CARRY] or by_finger and grip or _hit.is_empty() or not is_instance_valid(_hit.collider) or _peek.is_empty() and walk != Vector2.ZERO:      # what one saw a moment ago may just have been eaten
 		return {}
 	for part: Node in cook.kitchen.who("peeks"):
 		var w: Dictionary = part.peeks(cook, _hit, not _peek.is_empty())
