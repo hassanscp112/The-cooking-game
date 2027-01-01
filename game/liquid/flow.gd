@@ -218,7 +218,7 @@ func frame(dt: float) -> void:
 		if _who[n] >= 0 and _still[n] > 0.25:                # a ladle was taken away altogether
 			leave(_who[n])
 		_still[n] += dt
-	turn *= exp(-dt * lerpf(0.30, 1.5, clampf(thick, 0.0, 1.0)) / sqrt(heavy))
+	turn *= exp(-dt * lerpf(0.60, 1.9, clampf(thick, 0.0, 1.0)) / sqrt(heavy))
 	var stirred := absf(turn) * 0.16 * sqrt(sqrt(heavy)) + maxf(Vector2(spoon.z, spoon.w).length(), Vector2(spoon_b.z, spoon_b.w).length()) * 0.12
 	for i in EDDIES:
 		var e := eddies[i]

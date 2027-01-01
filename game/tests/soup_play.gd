@@ -47,6 +47,11 @@ func _do(c: String) -> void:
 						out += ":in_%s%d=1" % [o.kind, o.id]
 				out += " "
 			print("SOUP ", out)
+		"lots":                                             # lots WORD KIND#N..: what lies dry in there, and how many balls one sees of it
+			var g := Grains.at(main.kitchen)
+			for n in w.slice(2):
+				var o := thing(n)
+				print("LOTS %s %d %s ml %.1f %s balls %d" % [w[1], o.id, o.kind, g.ml(o), g.lot(o).parts if g.lot(o) else {}, (g.balls[o.id] as Balls).n if g.balls.has(o.id) else 0])
 		"info":                                             # what its top is drawn with
 			var t: Surface = l.tops.get(thing(w[1]).id)
 			if t:
@@ -65,7 +70,7 @@ func _do(c: String) -> void:
 			for b in by.bits.things.values():
 				var top: Surface = by.tops.get(b.home)
 				if top and not b.falls:
-					print("SWIMS %d %s p %.2f %.2f size %.3f level %.4f sink %.2f dive %.4f heap %.4f flat %.4f slant %.2f" % [b.thing.id, b.thing.kind, b.p.x, b.p.y, b.size / top.wide, b.level, b.sink, b.dive, b.heap, b.flat, b.lean.y.angle_to(Vector3.UP)])
+					print("SWIMS %d %s p %.2f %.2f size %.3f mass %.3f y %.4f of %.4f flat %.4f arm %.3f tip %.2f yaw %.2f %s%s" % [b.thing.id, b.thing.kind, b.p.x, b.p.y, b.size / top.wide, b.mass, b.y, top.high - by.kitchen.thing(b.home).global_position.y, b.flat, b.arm, b.tip.length(), b.yaw, "heavy " if b.under else "light ", "lies" if b.lies else ""])
 		"lies":                                             # where every piece of food lies in the pot, and how far the wall is there
 			var pot := thing("pot")
 			var h := Hollow.of(pot)

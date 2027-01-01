@@ -20,7 +20,7 @@ const LIE := {
 ## bone: a line through its bone; the cleaver goes through that one, and one hears it
 const ALL := {
 	# ---- what everybody eats
-	chicken_fillet = {stall = Vector2i(0, 0), r = 0.032, same = "chicken", more = {out = Color(0.86, 0.74, 0.52)}},
+	chicken_fillet = {stall = Vector2i(0, 0), r = 0.032, same = "chicken", more = {out = Color(0.86, 0.74, 0.52), nature = {skin = ""}}},
 	liver = {stall = Vector2i(1, 0), r = 0.046, more = {out = Color(0.42, 0.25, 0.17), fibres = 0.0, juice = 0.75, glide = 0.5}},
 	beef_shank = {stall = Vector2i(2, 0), r = 0.046, bone = [Vector3(0.0, -0.001, 0.003), Vector3(0.0, 0.050, 0.003)]},
 	lamb_shank = {stall = Vector2i(3, 0), grip = [Vector3(0.0, 0.0185, 0.090), Vector3(0.0, 0.0185, 0.139), 0.0125]},

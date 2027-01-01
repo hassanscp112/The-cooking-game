@@ -775,6 +775,8 @@ func rides() -> float:
 
 func set_wet(yes: bool) -> void:
 	_paint.set_shader_parameter("wet", 1.0 if yes else 0.0)
+	if Nature.of(kind).leaf:
+		_paint.set_shader_parameter("leafy", 1.0 if yes else 0.0)
 
 
 ## 0 raw, 1 done, 2 cooked far too long

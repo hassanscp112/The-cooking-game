@@ -96,7 +96,7 @@ func show_lot(l: Lot, dt: float, far: float) -> void:
 		d[i * 2 + 1] = m.h[j] - m.low[j]
 		if m.tint[j].a > golden and d[i * 2 + 1] > 0.003:
 			golden = m.tint[j].a
-	_pieces(golden > 0.03 and (_cake < 0.9 or l.whole < 0.5), m)
+	_pieces(golden > 0.03 and (_cake < 0.9 or l.whole < 0.5) and Grain.line(l.kind()).look != 3, m)      # chickpeas make no crust, each gets brown for itself
 	_put(_high, "heights", Image.create_from_data(Mass.N, Mass.N, false, Image.FORMAT_RGF, d.to_byte_array()), Image.FORMAT_RGH)
 	both("plain", m.plain)
 	if m.plain:
@@ -263,8 +263,8 @@ static func ball() -> ArrayMesh:
 	var s := SphereMesh.new()
 	s.radius = 0.0055
 	s.height = 0.0106
-	s.radial_segments = 7
-	s.rings = 4
+	s.radial_segments = 8
+	s.rings = 5
 	var a := s.get_mesh_arrays()
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	for i in v.size():

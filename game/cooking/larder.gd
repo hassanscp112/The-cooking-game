@@ -74,8 +74,8 @@ const ALL := {
 	lamb_ribs = {tastes = {savoury = 9.0, fragrant = 1.0}, raw = {savoury = 2.0}, secs = 100.0, lasts = 5.0, fat = 22.0, wet = 35.0, risky = true, fills = 2.0, stews = "soup"},
 	patty = {tastes = {savoury = 7.5, fragrant = 0.5}, raw = {savoury = 2.0}, secs = 62.0, lasts = 2.6, fat = 21.0, wet = 45.0, risky = true, fills = 2.0, stews = "soup", curls = 0.0},      # minced beef and a little fat of the tail
 	tail_fat = {tastes = {savoury = 2.0, fragrant = 1.0}, secs = 40.0, lasts = 6.0, fat = 85.0, wet = 8.0, fills = 1.5, limp = 0.55, renders = 62.0, clear = 0.8},
-	chicken = {tastes = {savoury = 6.0}, raw = {savoury = 1.0}, falls = 1.6, secs = 70.0, lasts = 1.8, fat = 7.0, wet = 55.0, risky = true, fills = 2.0, stews = "soup"},
-	marinated_chicken = {tastes = {savoury = 6.0, sour = 1.5, salt = 0.9, spicy = 1.0, fragrant = 3.0}, raw = {savoury = 1.0, sour = 2.0, salt = 0.9, spicy = 1.0, fragrant = 3.0}, falls = 1.6, secs = 70.0, lasts = 1.8, fat = 9.0, wet = 55.0, risky = true, fills = 2.0, stews = "soup"},
+	chicken = {tastes = {savoury = 6.0}, raw = {savoury = 1.0}, falls = 1.6, secs = 70.0, lasts = 1.8, fat = 7.0, wet = 55.0, risky = true, fills = 2.0, stews = "soup", skin = "crisps"},
+	marinated_chicken = {tastes = {savoury = 6.0, sour = 1.5, salt = 0.9, spicy = 1.0, fragrant = 3.0}, raw = {savoury = 1.0, sour = 2.0, salt = 0.9, spicy = 1.0, fragrant = 3.0}, falls = 1.6, secs = 70.0, lasts = 1.8, fat = 9.0, wet = 55.0, risky = true, fills = 2.0, stews = "soup", skin = "crisps"},
 	# ---- the other meats, see meats/ and animals/
 	brisket = {tastes = {savoury = 8.0}, raw = {savoury = 2.0}, falls = 1.6, secs = 100.0, lasts = 4.0, fat = 18.0, wet = 45.0, risky = true, fills = 2.0, stews = "soup"},
 	short_ribs = {tastes = {savoury = 8.5}, raw = {savoury = 2.0}, falls = 1.7, secs = 105.0, lasts = 5.0, fat = 24.0, wet = 40.0, risky = true, fills = 2.0, stews = "soup"},

@@ -46,6 +46,8 @@ static func _think(kind: String) -> Dictionary:
 	for w: String in WORDS:
 		if l.has(w):
 			n[w] = l[w]
+	if Foods.has(kind):                                      # it tastes like another, but isn't the same: a breast without its skin is chicken, and nothing of it gets crisp
+		n.merge(Foods.ALL[kind].get("nature", {}), true)
 	var meat: bool = l.risky
 	var cooks: bool = l.secs > 0.0 and not l.flows
 	n.meat = meat
@@ -99,6 +101,8 @@ static func drained(kind: String, done: float, how: String) -> float:
 ## how wet its outside stays, as Browning wants it: as long as water comes out of a vegetable it only turns soft, not brown
 static func damp(kind: String, gone: float) -> float:
 	var n := of(kind)
+	if n.skin == "crisps":                                   # first the fat under the skin has to run out, only then it gets gold
+		return clampf((0.95 - gone) * 0.9, 0.30, 0.62)
 	return clampf((1.0 - gone) * 1.15 - 0.12, 0.0, 0.92) if n.wet >= 55.0 and not n.meat else 0.0
 
 
@@ -137,10 +141,10 @@ static func curl(kind: String, done: float) -> float:
 	return of(kind).curls * smoothstep(0.25, 0.9, done) * (1.0 - 0.35 * smoothstep(1.2, 1.9, done))
 
 
-## what one sees of it besides its colour: x glassy, y its skin blisters, z its skin has torn, w its leaves hang, all 0 to 1
+## what one sees of it besides its colour: x glassy, y its skin blisters (below 0: it gets crisp), z its skin has torn, w its leaves hang, all 0 to 1
 static func look(kind: String, done: float, melted: float) -> Vector4:
 	var n := of(kind)
-	return Vector4(n.clear * smoothstep(0.20, 0.80, done), smoothstep(0.35, 1.25, done) if n.skin == "blisters" else 0.0,
+	return Vector4(n.clear * smoothstep(0.20, 0.80, done), smoothstep(0.35, 1.25, done) if n.skin == "blisters" else -smoothstep(0.1, 0.8, done) if n.skin == "crisps" else 0.0,
 			maxf(smoothstep(0.35, 1.0, done), melted) if n.skin == "splits" else 0.0, smoothstep(0.05, 0.7, done) if n.leaf else 0.0)
 
 

@@ -43,10 +43,22 @@ func _do(line: String) -> void:
 				var o := on.pieces(w[1], "whole")[0]
 				on._drop(o, InPan.pan(k).global_position + Vector3(0.06 * cos(i * 2.4), 0.05, 0.06 * sin(i * 2.4)) * Vector3(sqrt((i + 1.0) / float(w[2])), 1.0, sqrt((i + 1.0) / float(w[2]))))
 				await super._do("wait 0.12")
+		"add":                                               # add KIND HOW [MOST]: so many pieces fall on top of what is in the pan, nothing is cleaned away. thick: slices of 2 cm
+			await _add(w[1], w[2], int(w[3]) if w.size() > 3 else 6)
+		"mix":                                               # mix [N]: as if somebody had tossed it N times, everything lands anew somewhere in the pan
+			for n in (int(w[1]) if w.size() > 1 else 1):
+				var t := (_fry().irons[InPan.pan(k).id] as Skillet).t
+				for b in t.bits:
+					var in_it := t.now.affine_inverse() * b.at.origin
+					var a := randf() * TAU
+					var to := Vector3(cos(a), 0, sin(a)) * 0.075 * sqrt(randf())
+					t.turn_over(b, Vector3(cos(a), 0, sin(a)))
+					b.v += (to - in_it) * Vector3(1, 0, 1) * (Tumble.G / (2.0 * b.v.y))
+				await super._do("wait 0.9")
 		"clean":                                             # an empty pan, all food in it gone
 			_clean()
-		"try":                                               # try KIND HOW [HEAT] [OIL] [SECONDS,SECONDS ...]: HOW is whole, sliced, half or chopped. One picture after each
-			await _try(w[1], w[2], float(w[3]) if w.size() > 3 else 0.6, float(w[4]) if w.size() > 4 else 10.0, w[5] if w.size() > 5 else "0,20,40,60")
+		"try":                                               # try KIND HOW [HEAT] [OIL] [SECONDS,SECONDS ...] [turn]: HOW is whole, sliced, half or chopped. One picture after each. turn: somebody turns it over before each
+			await _try(w[1], w[2], float(w[3]) if w.size() > 3 else 0.6, float(w[4]) if w.size() > 4 else 10.0, w[5] if w.size() > 5 else "0,20,40,60", w.size() > 6)
 		"at":                                                # at STATION KINDS HOW [SECONDS,SECONDS ...]: the same elsewhere. STATION is pan, pot, dry, skewer, embers or oven; KINDS may be several, with a + between them
 			await _at(w[1], w[2], w[3], w[4] if w.size() > 4 else "0,30,60")
 		_:
@@ -88,7 +100,28 @@ func _clean() -> void:
 	i.smoke = 0.0
 
 
-func _try(kind: String, how: String, heat: float, oil: float, at: String) -> void:
+func _add(kind: String, how: String, most: int) -> void:
+	var k := main.kitchen
+	var f := OnStation.new(k).pieces(kind, "whole")[0] as Food
+	var some: Array[Food] = [f]
+	match how:
+		"sliced":
+			some = InPan.cut(k, f, 0.010)
+		"thick":
+			some = InPan.cut(k, f, 0.020)
+		"half":
+			some = InPan.cut(k, f, (f.box()[0] as Vector3).y if f.traits.axis == 1 else (f.box()[0] as Vector3).z)
+		"wedges":
+			some = InPan.cut(k, f, (f.box()[0] as Vector3).y if f.traits.axis == 1 else (f.box()[0] as Vector3).z, 1)
+		"chopped":
+			some = InPan.chopped(k, f, 0.010, 0.010)
+	for o in some.slice(most):
+		k.vanish(o)
+	InPan.fill(k, some.slice(0, most))
+	await super._do("wait 1.2")
+
+
+func _try(kind: String, how: String, heat: float, oil: float, at: String, turn := false) -> void:
 	var k := main.kitchen
 	_clean()
 	await super._do("wait 0.1")
@@ -120,6 +153,10 @@ func _try(kind: String, how: String, heat: float, oil: float, at: String) -> voi
 			await super._do("brown 1")
 			_fry()._report()
 			await super._do("wait 0.05")
+		if turn and float(t) > 0.0:
+			for b in i.t.bits:
+				i.t.turn_over(b, Vector3(1, 0, 0.2))
+			await super._do("wait 1")
 		was = float(t)
 		await super._do("wait 0.15")
 		await super._do("shot %s_%s_%03d" % [kind, how, int(t)])
@@ -128,7 +165,7 @@ func _try(kind: String, how: String, heat: float, oil: float, at: String) -> voi
 				var o := k.thing(b.id) as Food
 				print("PIECE %d limp %.2f worn %s ringed %s box %s turn %.2f dice %s fine %s" % [o.id, o.limp, o.worn, o.ringed, o.box()[0], (o.box()[1] as Basis)[o.sags].y, o.dice != null, o._fine])
 		print("TRY %s %s %s heat %.2f fat %.1f juice %.1f sauce %.1f in pan %d | %s" % [kind, how, t, i.heat, i.fat(), i.juice, i.sauce, i.t.bits.size(),
-				" ".join(i.t.bits.slice(0, 2).map(func(b: Tumble.Bit) -> String: return "d%.2f b%.2f gone %.2f melted %.2f" % [_fry().sears[b.id].done, _fry().sears[b.id].average(), _fry().sears[b.id].gone, _fry().sears[b.id].melted]))])
+				" ".join(i.t.bits.slice(0, 2).map(func(b: Tumble.Bit) -> String: return "d%.2f b%.2f most %.2f gone %.2f melted %.2f" % [_fry().sears[b.id].done, _fry().sears[b.id].average(), Array(_fry().sears[b.id].brown).max(), _fry().sears[b.id].gone, _fry().sears[b.id].melted]))])
 
 
 func _grain(kind: String, grams: float, heat: float, oil: float, at: String, still: bool) -> void:
@@ -188,10 +225,13 @@ func _at(station: String, kinds: String, how: String, at: String) -> void:
 				await get_tree().physics_frame
 		was = float(t)
 		await super._do("wait 0.4")
+		if station == "pot":                                 # its colour is mixed in pictures that nobody draws meanwhile
+			on.soups.flows[on.pot().id].begin(on.soups.brews[on.pot().id].colour())
+			await super._do("wait 0.1")
 		await super._do("shot %s_%s_%s_%03d" % [station, kinds.replace("+", "_"), how, int(t)])
 		var there := some.filter(func(o: Variant) -> bool: return is_instance_valid(o) and main.kitchen.thing(o.id) != null)
 		print("AT %s %s %s %s: %d left | %s" % [station, kinds, how, t, there.size(), " ".join(there.slice(0, 2).map(func(o: Item) -> String:
 			var m := on.all.of(o)
 			return "%s d%.2f b%.2f gone %.2f melted %.2f worn %s" % [o.kind, m.done, m.brown, m.gone, m.melted, (o as Food).worn if o is Food else Vector3.ZERO]))])
 		if station in ["pot", "dry"]:
-			print("   in it ", on.soups.brews[on.pot().id].parts)
+			print("   in it ", on.soups.brews[on.pot().id].parts, " looks ", on.soups.brews[on.pot().id].colour(), " pure ", on.soups.brews[on.pot().id].pure())
