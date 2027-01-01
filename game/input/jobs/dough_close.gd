@@ -27,6 +27,7 @@ var _sheet: Turnovers.Sheet
 var _under: Turnovers.Sheet        # ROLL: what still lies flat
 var _seat := Transform3D()
 var _hid: Array[Item] = []
+var _seen: Array[bool] = []        # what of it was drawn by itself before: on a pizza nothing is
 var _let := false
 var _left := Transform3D()
 
@@ -80,7 +81,7 @@ func _dough_of(hit: Dictionary) -> Dough:
 	if it.inside is Dough:
 		return it.inside
 	for d: Dough in f.cook.kitchen.every(Dough):
-		if d.lies() and d.global_position.distance_to(it.global_position) < d.radius + 0.03 and it in _turnovers().lies_on(d):
+		if _turnovers().ready_for(d) and d.global_position.distance_to(it.global_position) < d.radius + 0.03 and it in _turnovers().lies_on(d):
 			return d
 	return null
 
@@ -131,16 +132,20 @@ func _go(as_what: int, way: Vector2) -> void:
 ## the sheet that one sees now is mine
 func _hide(yes: bool) -> void:
 	if is_instance_valid(_d):
-		_d.skin.visible = not yes
 		var p := _turnovers()._pizza(_d)
-		if p:
+		if p:                                                     # with things on it a sheet is drawn by pizza/pizza.gd
 			p.visible = not yes
+		else:
+			_d.skin.visible = not yes
 	if yes:
 		_hid = _turnovers().lies_on(_d)
-	else:
+		_seen.clear()
 		for it in _hid:
-			if is_instance_valid(it):
-				it.skin.visible = true
+			_seen.append(it.skin.visible)
+	else:
+		for i in _hid.size():
+			if is_instance_valid(_hid[i]):
+				_hid[i].skin.visible = _seen[i]
 		_hid.clear()
 
 
@@ -218,7 +223,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 
 func _finish() -> void:
 	_state = DONE
-	_hide(false)
+	_hid.clear()                                               # all of that is in it now and isn't seen again
 	_away()
 	var d := _d
 	_d = null

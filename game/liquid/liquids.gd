@@ -1971,6 +1971,9 @@ func _who_swims() -> void:
 				_go(o.id, v.id)
 				_send(HAND, v.id, {_name(o.id): 1}, 20.0)
 				continue
+			if o is Dough and o.mine() and not (o as Dough).taken() and brews[v.id].heat > 75.0 and brews[v.id].amount() > 50.0:      # from then on it is a food that boils or fries, see Turnovers
+				(kitchen.get_node("Bakery/Turnovers") as Turnovers).let_in(o)
+				continue
 			now[o.id] = v.id
 			if not _bobs.has(o.id):
 				_apart(o, true)

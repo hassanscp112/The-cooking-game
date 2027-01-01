@@ -10,7 +10,7 @@ const RISES := 0.52              # done so far it comes up in a soup
 
 static var grown := {}           # number of a whole one -> what it was made of. Its pieces need that when the whole one is eaten long ago
 
-var made := {}                   # form, mix (grams under the larder's names), puff, kneaded, specks (what was kneaded into the dough), colours (a: shares), coarse, grams
+var made := {}                   # form, mix (grams under the larder's names), puff, kneaded, specks (what was kneaded into the dough), colours (of its filling raw and then the same ones cooked, a: shares), coarse, grams
 var build: TurnoverForm
 var much := 0.0                  # how done it looks
 var _grew: Lump
@@ -18,7 +18,7 @@ var _grew: Lump
 
 static func plain() -> Dictionary:
 	return {form = TurnoverForm.out_of(TurnoverForm.MOON, 0.045, 10e-6, 14e-6).pack(), mix = {flour = 6.0, water = 4.0, onion = 14.0}, puff = 0.0, kneaded = 1.0, specks = {},
-		colours = PackedColorArray([Color(0.7, 0.5, 0.3, 1.0)]), coarse = 0.005, grams = 25.0}
+		colours = PackedColorArray([Color(0.9, 0.8, 0.6, 1.0), Color(0.8, 0.66, 0.42, 1.0)]), coarse = 0.005, grams = 25.0}
 
 
 ## for Foods.whole()
@@ -28,7 +28,7 @@ static func standard() -> Lump:
 
 static func good(w: Variant) -> bool:
 	return w is Dictionary and w.size() == 8 and w.has_all(["form", "mix", "puff", "kneaded", "specks", "colours", "coarse", "grams"]) and w.form is PackedFloat32Array and w.mix is Dictionary \
-			and w.specks is Dictionary and w.colours is PackedColorArray and w.colours.size() <= 4 and w.mix.size() < 60 and is_finite(w.grams)
+			and w.specks is Dictionary and w.colours is PackedColorArray and w.colours.size() <= 8 and w.colours.size() % 2 == 0 and w.mix.size() < 60 and is_finite(w.grams)
 
 
 func _dress() -> void:
@@ -55,21 +55,25 @@ func _look() -> void:
 	_paint.set_shader_parameter("kneaded", made.kneaded)
 	_paint.set_shader_parameter("coarse", clampf(made.coarse, 0.002, 0.02))
 	Dough.show_specks(_paint, made.specks, {}, maxf(made.grams, 1.0))
-	show_filling(_paint, made.colours)
+	show_filling(_paint, made.colours, smoothstep(0.2, 0.9, much))
 
 
-## the colours of a filling, a: their shares
-static func show_filling(m: ShaderMaterial, colours: PackedColorArray) -> void:
+## the colours of a filling, raw ones and then cooked ones, a: their shares
+static func show_filling(m: ShaderMaterial, colours: PackedColorArray, done: float) -> void:
+	var n := colours.size() / 2
 	var sum := 0.0
 	var all := 0.0
-	for c in colours:
-		all += c.a
+	for i in n:
+		all += colours[i].a
 	for i in 4:
-		var c := colours[mini(i, colours.size() - 1)] if colours else Color(0, 0, 0, 0)
-		if i < colours.size():
-			sum += c.a / maxf(all, 0.001)
-		var l := c.srgb_to_linear()
-		m.set_shader_parameter("fill_%d" % i, Vector4(l.r, l.g, l.b, (sum if i < colours.size() - 1 else 1.01) if colours else 0.0))
+		if n == 0:
+			m.set_shader_parameter("fill_%d" % i, Vector4())
+			continue
+		var j := mini(i, n - 1)
+		if i < n:
+			sum += colours[i].a / maxf(all, 0.001)
+		var l := colours[j].srgb_to_linear().lerp(colours[j + n].srgb_to_linear(), done)
+		m.set_shader_parameter("fill_%d" % i, Vector4(l.r, l.g, l.b, sum if i < n - 1 else 1.01))
 
 
 func _be() -> void:
@@ -134,6 +138,8 @@ func rides() -> float:
 
 func set_cooked(m: float) -> void:
 	var below := sinks()
+	if absf(smoothstep(0.2, 0.9, m) - smoothstep(0.2, 0.9, much)) > 0.02:
+		show_filling(_paint, made.colours, smoothstep(0.2, 0.9, m))
 	much = m
 	super.set_cooked(m)
 	if below != sinks() and afloat:

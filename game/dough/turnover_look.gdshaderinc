@@ -100,7 +100,7 @@ vec4 filling(vec3 p, vec3 up) {
 	float k = one.y;
 	vec3 c = k < fill_0.a ? fill_0.rgb : k < fill_1.a ? fill_1.rgb : k < fill_2.a ? fill_2.rgb : fill_3.rgb;
 	float tone = fract(k * 17.3);
-	return vec4(c * (0.80 + 0.34 * tone) * mix(0.55, 1.08, smoothstep(0.05, 0.45, one.x)), one.x);
+	return vec4(c * (0.80 + 0.34 * tone) * mix(0.68, 1.06, smoothstep(0.05, 0.40, one.x)), one.x);
 }
 
 void fragment() {
@@ -136,8 +136,9 @@ void fragment() {
 		shine = wet * 0.4;
 		if (full && deep > skin_ && layer < 0.5) {
 			vec4 f = filling(place, n);
-			c = f.rgb * mix(0.86, 1.0, smoothstep(skin_, skin_ * 2.0, deep));
-			shine = 0.35 * smoothstep(0.2, 0.6, f.a);
+			float there = as_ == 2 && turns > 1.3 ? smoothstep(0.10, 0.24, f.a) : 1.0;      // between the turns of a roll the dough touches itself wherever no piece is
+			c = mix(c * 0.86, f.rgb * mix(0.86, 1.0, smoothstep(skin_, skin_ * 2.0, deep)), there);
+			shine = 0.35 * smoothstep(0.2, 0.6, f.a) * there;
 		}
 	} else {
 		c = mix(raw, boiled, smoothstep(0.1, 0.95, cooked));
@@ -177,13 +178,14 @@ void fragment() {
 			c = mix(raw, spread_on.rgb * (0.8 + 0.4 * p.a), spread_on.a * smoothstep(0.35, 0.6, crust_noise(on * 90.0) + spread_on.a * 0.4));
 		}
 #endif
-		c *= shade;
+		c *= mix(vec3(0.50, 0.36, 0.23), vec3(1.0), shade);
 		if (seared) {
 			vec3 q = n * sides;
 			vec3 much = q * q;
 			float b = dot(much, mix(brown_from, brown_to, step(vec3(0.0), q)));
 			b *= 1.0 + 0.22 * ridge + 0.12 * clamp(bump, -1.0, 1.0);      // what stands out browns first
 			float blister = smoothstep(0.60, 0.92, crust_crumbs(place * 170.0 + seed).x) * smoothstep(0.08, 0.3, b) * 0.18;
+			c = mix(c, vec3(0.80, 0.72, 0.56) * (0.84 + 0.22 * fine.a) * mix(vec3(0.50, 0.36, 0.23), vec3(1.0), shade), smoothstep(0.02, 0.25, b) * 0.7);      // dry heat takes the glassy yellow away
 			c = browned(c, b + blister * b, grain);
 			shine = max(shine * (1.0 - smoothstep(0.05, 0.4, b)), glaze(b, wet) * 0.5);
 			if (breaded.a > 0.0) {

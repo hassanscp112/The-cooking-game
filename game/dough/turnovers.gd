@@ -7,6 +7,9 @@ extends Node
 const FLAT := 0.0165             # thicker dough isn't wrapped round anything
 const HIGH := 0.085              # so far over the dough something may lie and still goes in
 const LEAST := 1.5               # grams: a speck is no filling
+## what is neither cut nor poured
+const COLOURS := {melting_cheese = Color(0.93, 0.80, 0.48), cheese = Color(0.94, 0.91, 0.82), mozzarella = Color(0.95, 0.93, 0.86), black_olives = Color(0.16, 0.11, 0.13),
+	green_olives = Color(0.46, 0.47, 0.20), corn = Color(0.95, 0.76, 0.22), basil = Color(0.18, 0.36, 0.12)}
 
 var bakery: Bakery
 var kitchen: Kitchen
@@ -25,10 +28,12 @@ func _pizza(d: Dough) -> Pizza:
 
 ## can it be closed over something? Only raw dough can
 func ready_for(d: Dough) -> bool:
-	if not d.lies() or d.tall > FLAT or d.bend or d.pull or d.radius < 0.018:
+	if d.tall > FLAT or d.bend or d.pull or d.radius < 0.018:
 		return false
 	var p := _pizza(d)
-	return p == null or not p.baked() and p.warm < 0.1
+	if p == null:
+		return d.lies()
+	return not p.baked() and p.warm < 0.1 and d.holders.is_empty() and d.inside == null and not d.shelved and d.carrier == null and d.global_basis.y.y > 0.9
 
 
 ## everything loose that lies on it
@@ -39,9 +44,8 @@ func lies_on(d: Dough) -> Array[Item]:
 		for id: int in p.laid:
 			if is_instance_valid(p.laid[id][0]):
 				out.append(p.laid[id][0])
-		return out
 	for it: Item in kitchen.items:
-		if it == d or not it.card.get("food", false) or it is Dough or it.holders or it.inside or it.carrier or it.shelved or it.afloat:
+		if it == d or it in out or not it.card.get("food", false) or it is Dough or it.holders or it.inside or it.carrier or it.shelved or it.afloat:
 			continue
 		var q := d.global_transform.affine_inverse() * (it.global_transform * ((it as Food).heart() if it is Food else Vector3.ZERO))
 		if q.y > -0.004 and q.y < HIGH and absf(q.x) < 0.2 and absf(q.z) < 0.2 and Vector2(q.x, q.z).length() < d.edge_at(Vector2(q.x, q.z).normalized()) + 0.004:
@@ -62,12 +66,23 @@ func filling(d: Dough) -> Array:
 	var p := _pizza(d)
 	if p:
 		for kind: String in p.strewn:
-			if p.strewn[kind].ml > 0.3:
-				var b := Pizza.strewn_bite(kind, p.strewn[kind].ml)
-				out.append([b, _colour(null, b), Vector2(d.radius * 0.6, 0)])
+			var h: Dictionary = p.strewn[kind]
+			if h.ml <= 0.3:
+				continue
+			var parts := clampi(h.seats.size(), 1, 9)            # where it lies matters, so it is told of in a few heaps
+			for i in parts:
+				var mid := Vector2.ZERO
+				var n := 0
+				for j in range(i, h.seats.size(), parts):
+					mid += Vector2(h.seats[j].origin.x, h.seats[j].origin.z)
+					n += 1
+				var b := Pizza.strewn_bite(kind, h.ml / parts)
+				out.append([b, _colour(null, b), mid / maxf(n, 1.0)])
 		if p.sauce_ml() > 0.5:
-			out.append([{kind = "tomato_sauce", grams = p.sauce_ml(), size = 0.004, done = 1.0, brown = 0.0, black = 0.0, dry = 0.0, gave = 0.0, fine = 1.0, how = "", tastes = {}, soaked = {}, mix = {}, heat = 20.0},
-				Brew.KINDS.get("tomato_sauce", {colour = Color(0.6, 0.15, 0.06)}).colour, Vector2(d.radius * 0.6, 0)])
+			for q: Array in p.sauce_in_four():
+				if q[0] > 0.1:
+					out.append([{kind = "tomato_sauce", grams = q[0], size = 0.004, done = 1.0, brown = 0.0, black = 0.0, dry = 0.0, gave = 0.0, fine = 1.0, how = "", tastes = {}, soaked = {}, mix = {}, heat = 20.0},
+						Brew.KINDS.get("tomato_sauce", {colour = Color(0.6, 0.15, 0.06)}).colour, q[1]])
 	return out
 
 
@@ -79,10 +94,19 @@ func _colour(it: Item, b: Dictionary) -> Color:
 		c = Foods.ALL[b.kind].out
 	elif Brew.KINDS.has(b.kind):
 		c = Brew.KINDS[b.kind].colour
-	elif Strewn.KINDS.has(b.kind) and Strewn.KINDS[b.kind].has("colour"):
-		c = Strewn.KINDS[b.kind].colour
+	elif COLOURS.has(b.kind):
+		c = COLOURS[b.kind]
+	c = c.lerp(cooked_colour(b.kind, c), clampf(b.done, 0.0, 1.0))
 	c.a = 1.0
 	return Browning.colour(c, b.brown)
+
+
+## what becomes of a colour when it is cooked inside the dough
+static func cooked_colour(kind: String, c: Color) -> Color:
+	var f: Dictionary = Foods.ALL.get(kind, {})
+	if f.get("browns", 0.0) > 0.0 and f.has("dark"):
+		return (f.dark as Color).lerp(f.light, 0.6).linear_to_srgb()
+	return c * (f.done as Color if f.get("done") is Color else Color(0.95, 0.90, 0.78))
 
 
 static func grams_of(all: Array) -> float:
@@ -99,7 +123,7 @@ func shape_for(d: Dough, all: Array, way: Vector2) -> int:
 		grams += e[0].grams
 		mid += (e[2] as Vector2) * float(e[0].grams)
 		wide += (e[2] as Vector2).length() * float(e[0].grams)
-	if grams <= 0.0:
+	if grams <= 0.0 or (mid / grams).dot(way) < -0.16 * d.radius:      # on one half only: the empty half comes over it
 		return TurnoverForm.MOON
 	return TurnoverForm.ROLL if d.radius > 0.05 and (wide / grams > d.radius * 0.44 or (mid / grams).dot(way) > d.radius * 0.36) else TurnoverForm.MOON
 
@@ -127,6 +151,7 @@ func make_up(d: Dough, all: Array, f: TurnoverForm) -> Dictionary:
 			own[k] = float(own.get(k, 0.0)) + float(what[k])
 	mix = Dough.known(own)
 	var hues := {}
+	var kinds := {}
 	var size := 0.0
 	var grams := 0.0
 	for e: Array in all:
@@ -139,7 +164,8 @@ func make_up(d: Dough, all: Array, f: TurnoverForm) -> Dictionary:
 					mix[k] = float(mix.get(k, 0.0)) + float(had[k])
 		var key: String = (e[1] as Color).to_html(false)
 		hues[key] = float(hues.get(key, 0.0)) + float(b.grams)
-		size += float(b.grams) * clampf(float(b.size) * 0.45, 0.003, 0.016) * (1.0 - 0.6 * float(b.fine))
+		kinds[key] = b.kind if b.done < 0.9 else ""
+		size += float(b.grams) * clampf(float(b.size) * 0.40, 0.003, 0.010) * (1.0 - 0.6 * float(b.fine))
 		grams += b.grams
 	for k: String in mix:
 		mix[k] = snappedf(mix[k], 0.01)
@@ -150,6 +176,9 @@ func make_up(d: Dough, all: Array, f: TurnoverForm) -> Dictionary:
 		var c := Color.html(k)
 		c.a = clampf(hues[k] / maxf(grams, 0.01), 0.02, 1.0)
 		colours.append(c)
+	for i in colours.size():                                 # and the same ones cooked
+		var c := colours[i] if kinds[keys[i]] == "" else cooked_colour(kinds[keys[i]], colours[i])
+		colours.append(Color(c, colours[i].a))
 	return {form = f.pack(), mix = mix, puff = snappedf(d.puff, 0.01), kneaded = snappedf(d.kneaded, 0.01), specks = own, colours = colours, coarse = size / maxf(grams, 0.01) if grams > 0.0 else 0.004,
 		grams = d.grams() + grams_of(all)}
 
@@ -235,7 +264,7 @@ class Sheet extends MeshInstance3D:
 		look.set_shader_parameter("puff", w.puff)
 		f.tell(look)
 		Dough.show_specks(look, w.specks, {}, maxf(w.grams, 1.0))
-		Turnover.show_filling(look, w.colours)
+		Turnover.show_filling(look, w.colours, 0.0)
 		var l := on.srgb_to_linear()
 		look.set_shader_parameter("spread_on", Vector4(l.r, l.g, l.b, on.a))
 		mesh = f.opened(r)

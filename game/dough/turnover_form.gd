@@ -38,6 +38,8 @@ static func out_of(as_what: int, r: float, dough: float, inside: float, spread :
 			f.turns = lerpf(1.15, clampf(r * 2.0 / 0.05, 1.5, 3.3), spread)
 			f.wide = r * (0.80 if spread < 0.5 else 0.88)
 			f._solve(dough + inside, func(k: float) -> void: f.deep = k; f.high = k * 1.84, 0.003, 0.2)
+			if spread > 0.5:                                         # as often as so thick a sheet fits in there
+				f.turns = clampf(f.deep / (f.wall * (1.0 + inside / dough)), 1.4, 5.5)
 		FLAT:
 			f.wide = r
 			f.deep = r
@@ -97,11 +99,14 @@ static func _round(x: float) -> float:                       # 0 to 1 along a qu
 func at(t: float, a: float) -> Vector3:
 	match as_:
 		MOON:
-			var d := Vector2(cos(a), sin(a))
 			var c := 0.42                                        # seen from there, in parts of how deep it is; x in parts of how wide
+			for tip: float in [atan2(-c, 1.0), atan2(-c, -1.0)]:    # one row of corners runs exactly to each tip
+				if absf(angle_difference(a, tip)) < PI / SPOKES[MOON]:
+					a = tip
+			var d := Vector2(cos(a), sin(a))
 			var fold := c / maxf(-d.y, 0.0001)
 			var arc := -d.y * c + sqrt(maxf(d.y * d.y * c * c + 1.0 - c * c, 0.0))
-			var far := pow(pow(fold, -9.0) + pow(arc, -9.0), -1.0 / 9.0) if d.y < 0.0 else arc
+			var far := pow(pow(fold, -24.0) + pow(arc, -24.0), -1.0 / 24.0) if d.y < 0.0 else arc
 			var q := d * far * sin(PI * t) + Vector2(0, c)
 			var y := moon(q)
 			return Vector3(q.x * wide, y.x if t < 0.5 else y.y, (q.y - 0.45) * deep)

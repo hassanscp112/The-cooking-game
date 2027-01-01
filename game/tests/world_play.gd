@@ -593,7 +593,7 @@ func disc(r := 0.046, grams := 13.0, x := 0.03, z := 0.0) -> Dough:
 
 
 ## a little of it, cut small
-func bit(kind: String, grams: float) -> Item:
+func bit(kind: String, grams: float) -> Array[Item]:
 	var l := Foods.whole(kind)
 	var want := grams * 0.001 / float(Foods.ALL[kind].density)
 	for axis: Vector3 in [Vector3.UP, Vector3.RIGHT, Vector3.BACK]:
@@ -609,13 +609,16 @@ func bit(kind: String, grams: float) -> Item:
 	o.root = -5
 	o.setup(kind, main.kitchen.new_id(), Transform3D(Basis(), Vector3(0, 3, 0)), main.kitchen)
 	main.kitchen.add_item(o)
-	return InPan.chopped(main.kitchen, o, 0.007, 0.007)[0]
+	var out: Array[Item] = []
+	out.assign(InPan.chopped(main.kitchen, o, 0.007, 0.007))
+	print("      bit x1 %s %.1f g of %.1f in %d" % [kind, out.reduce(func(sum: float, i: Item) -> float: return sum + i.mass, 0.0) * 1000.0, grams, out.size()])
+	return out
 
 
 ## these lie on it
-func lay_on(d: Dough, some: Array[Item], wide := 0.3) -> void:
+func lay_on(d: Dough, some: Array[Item], wide := 0.3, off := Vector3.ZERO) -> void:
 	for i in some.size():
-		on_._drop(some[i], d.global_position + Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * d.radius * wide * sqrt((i + 0.3) / some.size()) + Vector3.UP * (0.02 + 0.008 * i))
+		on_._drop(some[i], d.global_position + off + Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * d.radius * wide * sqrt((i + 0.3) / some.size()) + Vector3.UP * (0.02 + 0.008 * i))
 	await wait(0.9)
 
 
@@ -627,6 +630,8 @@ func shut(d: Dough, push := Vector2.ZERO, name_ := "") -> Turnover:
 	k.my_cook().place = Vector2(d.global_position.x + 0.05, -1.05)
 	await _look(func() -> Vector3: return d.global_position + Vector3.UP * 0.01, 0.5)
 	var job := f.job
+	var all: Turnovers = k.get_node("Bakery/Turnovers")
+	print("      look x1 %s at %s, ready %s, lies %s tall %.4f bend %s pull %s, on it %.1f g" % [job, f.over, all.ready_for(d), d.lies(), d.tall, d.bend, d.pull, Turnovers.grams_of(all.filling(d))])
 	var before := k.of("turnover").map(func(o: Item) -> int: return o.id)
 	f.grip = true
 	var t := 0.0
@@ -663,7 +668,7 @@ func boil(seconds: int) -> void:
 
 func d_jiaozi() -> void:
 	var d := await disc()
-	await lay_on(d, [bit("lamb", 9.0), bit("onion", 5.0)] as Array[Item])
+	await lay_on(d, bit("lamb", 9.0) + bit("onion", 5.0))
 	for e: Array in (main.kitchen.get_node("Bakery").turnovers as Turnovers).filling(d):
 		print("      on it x1 %s %.1f g at %s %s" % [e[0].kind, e[0].grams, str(e[2]), e[1].to_html()])
 	await close(d, "jiaozi_0")
@@ -681,8 +686,154 @@ func d_jiaozi() -> void:
 ## the same dough gathered up over it
 func d_bao() -> void:
 	var d := await disc(0.060, 42.0)
-	await lay_on(d, [bit("meat", 22.0), bit("onion", 8.0)] as Array[Item])
+	await lay_on(d, bit("meat", 22.0) + bit("onion", 8.0))
 	await close(d, "bao_0")
 	var o := await shut(d, Vector2.ZERO, "bao")
 	if o:
 		await close(o, "bao_1")
+
+
+## the same one fried in a little oil, like a pot sticker, then cut through
+func d_potsticker() -> void:
+	var d := await disc()
+	await lay_on(d, bit("lamb", 9.0) + bit("carrot", 5.0))
+	var o := await shut(d, Vector2(1, 0))
+	if o == null:
+		return
+	await heat(0.6)
+	await oil(12.0)
+	on_._drop(o, pan().global_position + Vector3(0, 0.06, 0))
+	await fry(13.0)
+	await close(o, "potsticker_0")
+	await turn_over([o] as Array[Item])
+	await fry(10.0)
+	await close(o, "potsticker_1")
+	await halved(o, "potsticker_2")
+
+
+## potato and onion in a bigger one, deep fried
+func d_samosa() -> void:
+	var d := await disc(0.062, 30.0)
+	await lay_on(d, bit("potato", 30.0) + bit("onion", 10.0), 0.4)
+	await close(d, "samosa_0")
+	var o := await shut(d, Vector2(-1, 0))
+	if o == null:
+		return
+	var v := hot_oil()
+	on_._drop(o, v.global_position + Vector3.UP * 0.25)
+	await wait(1.0)
+	await deep(30)
+	await close(o, "samosa_1")
+	await halved(o, "samosa_2")
+
+
+## a wide sheet covered with pieces, rolled up and baked
+func d_strudel() -> void:
+	var d := await disc(0.13, 150.0, 0.0, 0.03)
+	var some: Array[Item] = []
+	for i in 4:
+		some.append_array(bit("carrot", 9.0))
+	await lay_on(d, some, 0.75)
+	await close(d, "strudel_0")
+	var o := await shut(d, Vector2(0, 1), "strudel")
+	if o == null:
+		return
+	await close(o, "strudel_1")
+	var got := await on_.put("oven", [o] as Array[Item])
+	print("      oven x1 takes it: ", not got.is_empty())
+	for s in 110:
+		await on_.second("oven", got)
+	await close(o, "strudel_2")
+	o.shelve(false)
+	on_._drop(o, _board() + Vector3.UP * 0.05)
+	await wait(0.8)
+	await halved(o, "strudel_3")
+
+
+## Italy: a pizza with sauce and cheese, and then it is folded over
+func d_calzone() -> void:
+	var d := await disc(0.13, 190.0, 0.0, 0.03)
+	await lay_on(d, bit("tomato", 24.0), 0.3, Vector3(0, 0, 0.055))
+	var ps: Pizzas = main.kitchen.get_node("Pizzas")
+	var p := ps.at(d)
+	for i in 30:
+		p.strew(Vector2(cos(i * 2.4), sin(i * 2.4) * 0.5 + 0.55) * 0.075 * sqrt(i / 30.0), 1.5, i * 1.3)
+	await wait(0.5)
+	await close(d, "calzone_0")
+	var o := await shut(d, Vector2(0, 1), "calzone")
+	if o == null:
+		return
+	await close(o, "calzone_1")
+	var got := await on_.put("oven", [o] as Array[Item])
+	for s in 130:
+		await on_.second("oven", got)
+	await close(o, "calzone_2")
+	o.shelve(false)
+	on_._drop(o, _board() + Vector3.UP * 0.05)
+	await wait(0.8)
+	await halved(o, "calzone_3")
+
+
+## Hungary, India, the Balkans: a flat dough with nothing in it, in hot oil. And a little ball of dough beside it
+func d_langos() -> void:
+	var v := hot_oil()
+	var d := await disc(0.060, 45.0)
+	d.puff = 0.6
+	on_._drop(d, v.global_position + Vector3.UP * 0.25)
+	await wait(0.8)
+	var b := await disc(0.022, 24.0)
+	b.puff = 0.6
+	on_._drop(b, v.global_position + Vector3(0.06, 0.25, 0.05))
+	await wait(0.8)
+	await say(v, "langos_0")
+	await deep(26)
+	await say(v, "langos_1")
+	for o in main.kitchen.items.duplicate():
+		if o is Turnover:
+			await close(o, "langos_%d" % o.id)
+			await halved(o, "langos_cut_%d" % o.id)
+
+
+## a stuffed bun in the oven
+func d_stuffed_bun() -> void:
+	var d := await disc(0.060, 42.0)
+	d.puff = 0.7
+	await lay_on(d, bit("meat", 22.0) + bit("onion", 8.0))
+	var o := await shut(d)
+	if o == null:
+		return
+	var got := await on_.put("oven", [o] as Array[Item])
+	for s in 110:
+		await on_.second("oven", got)
+	await close(o, "bun_0")
+	o.shelve(false)
+	on_._drop(o, _board() + Vector3.UP * 0.05)
+	await wait(0.8)
+	await halved(o, "bun_1")
+
+
+func _board() -> Vector3:
+	var b := main.kitchen.of("board")[0] as Item
+	return Vector3(b.global_position.x, main.kitchen.rim_of(b), b.global_position.z)
+
+
+## cut in two, and one half looks at me
+func halved(o: Food, name_: String) -> void:
+	print("      cooked x1 done %.2f brown %.2f black %.2f mass %.0f g" % [on_.all.of(o).done, on_.all.of(o).brown, on_.all.of(o).black, o.mass * 1000.0])
+	on_._drop(o, _board() + Vector3.UP * 0.03)
+	await wait(0.5)
+	var across := Vector3.RIGHT
+	var span := o.lump.along(across)
+	var p: Food = main.kitchen.get_node("Cuts")._split(o, across, (span.x + span.y) * 0.5, main.kitchen.new_id(), false, 1)
+	if p == null:
+		print("      x1 not cut")
+		return
+	await wait(0.3)
+	for q: Food in [o, p]:
+		var one := q == o
+		var mid := q.lump.along(across)
+		var face: float = 1.0 if absf(mid.y - (span.x + span.y) * 0.5) < 0.001 else -1.0
+		q.freeze = true
+		q.global_transform = Transform3D(Basis(Vector3.RIGHT, 0.9) * Basis(Vector3.UP, PI * 0.5 * face), _board() + Vector3(-0.05 if one else 0.05, 0.02 + q.box()[0].y * 0.6, 0.0))
+		q.reset_physics_interpolation()
+	await close(o, name_)

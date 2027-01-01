@@ -32,7 +32,9 @@ float deep_in(vec3 p, out float layer) {
 		float r = pow(max(sin(phi), 0.0), 0.80);
 		float a = atan(p.z, p.x);
 		r *= 1.0 - 0.20 * smoothstep(0.34, 0.90, y) * (0.5 + 0.5 * cos(folds * a + y * 2.0));
-		return min(min(r * size.x - length(p.xz), p.y), (0.80 - y) * size.y * 0.9);
+		vec3 d = vec3(r * size.x - length(p.xz), p.y, (0.82 - y) * size.y * 0.9);
+		vec3 w = exp(-d / (size.x * 0.10));                         // rounded where two of them meet
+		return -size.x * 0.10 * log(w.x + w.y + w.z);
 	}
 	if (as_ == 2) {
 		vec2 q = vec2(p.z / size.z, (p.y - size.y * 0.5) / (size.y * 0.5));

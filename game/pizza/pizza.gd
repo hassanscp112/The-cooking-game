@@ -408,6 +408,21 @@ func sauce_ml() -> float:
 	return sum * CELL * CELL * 1000.0
 
 
+## The same, quarter by quarter: [[millilitres, the middle of it], ...]
+func sauce_in_four() -> Array:
+	var out := [[0.0, Vector2.ZERO], [0.0, Vector2.ZERO], [0.0, Vector2.ZERO], [0.0, Vector2.ZERO]]
+	for i in sauce.size():
+		if sauce[i] > 0.0:
+			var p := (Vector2(i % MAP, i / MAP) + Vector2(0.5, 0.5)) * CELL - Vector2.ONE * WIDE * 0.5
+			var q: Array = out[int(p.x > 0.0) + 2 * int(p.y > 0.0)]
+			q[0] += sauce[i]
+			q[1] += p * sauce[i]
+	for q: Array in out:
+		q[1] /= maxf(q[0], 0.001)
+		q[0] *= CELL * CELL * 1000.0
+	return out
+
+
 ## and how much a dough of this size keeps. The rest runs over its edge
 func room() -> float:
 	return PI * dough.radius * dough.radius * 1000.0 * 4.6
@@ -924,7 +939,7 @@ func _add_mesh(a: Array, o: Item, l: Array) -> void:
 	a[Mesh.ARRAY_COLOR].append_array(c)
 	var place := Transform3D(Basis(), o.mid if o is Food else Vector3.ZERO) * p
 	a[Mesh.ARRAY_CUSTOM0].append_array(place.to_byte_array().to_float32_array())
-	var t: PackedInt32Array = src[Mesh.ARRAY_INDEX]
+	var t: PackedInt32Array = src[Mesh.ARRAY_INDEX] if src[Mesh.ARRAY_INDEX] is PackedInt32Array else PackedInt32Array(range(p.size()))      # chopped food has its corners one after the other
 	if base:
 		for i in t.size():
 			t[i] += base
