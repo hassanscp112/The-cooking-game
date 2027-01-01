@@ -19,8 +19,8 @@ DOME, DOME_FOR, DOME_WIDE = 1000., 30., 250.   # m, million years, km: where a l
 OLD_TOP, OLD_FOR = 950., 260.   # m, million years: a worn range between an old belt and the older land beside it
 MANTLE = 330.       # m: how strongly the slow flow of the mantle bends whole countries up
 FAR_PUSH = 1.3      # a collision is felt this many times its own length inland: old weak belts there fold again (England 1985; Tian Shan and Altai behind India)
-COVER = .62         # km: beds on an ordinary low piece of old land; more of it hides more of the basement
-BARE = .75          # km: so much less far from young belts, whose sand and mud bury the land round them (measured: within 500 km a tenth is bare, beyond 2000 km half)
+COVER = .80         # km: beds on an ordinary low piece of old land; more of it hides more of the basement
+BARE = 1.8          # km: so much less far from young belts, whose sand and mud bury the land round them (measured: within 500 km a tenth is bare, beyond 2000 km half)
 LOOSE = 1.1        # above this mark rivers, wind and ice still lay down loose ground; lower gives more of it
 
 
@@ -104,20 +104,20 @@ def rocks(g, s, o, code, seed, height=None):
     belt = inside & young | (o['young'] > .5) & (o['h'] > 700)
     # thickness of the beds: one unit is about one km
     flat = g.blur((z - g.blur(z, 40, s.land)) ** 2, 60, s.land); q = np.argsort(np.argsort(flat[s.land])); flat[s.land] = q / max(len(q), 1); flat[~s.land] = 0      # 0 the flattest land there is, 1 the roughest
-    cover = COVER + .62 * N(1, 2400, 1200) + .16 * small - BARE * steps(np.log(np.maximum(dout, 1) / 600), 0, 1.5) + .7 * np.exp(-(np.maximum(low, 0) / 130) ** 2) - .3 * steps(wide, 600, 1500) - .0009 * np.clip(z - wide, -400, 900) - 1.1 * np.clip(o['worn'] / 350, 0, 1.5) + 1.1 * np.clip((36 - s.T) / 8, 0, 1) * (s.torn < 400) + .5 * steps(o['sink'], 300, 2500)
+    cover = COVER + .65 * N(1, 2400, 1200) + .10 * small - BARE * steps(np.log(np.maximum(dout, 1) / 600), 0, 1.5) + .7 * np.exp(-(np.maximum(low, 0) / 130) ** 2) - .3 * steps(wide, 600, 1500) - .0009 * np.clip(z - wide, -400, 900) - 1.1 * np.clip(o['worn'] / 350, 0, 1.5) + 1.1 * np.clip((36 - s.T) / 8, 0, 1) * (s.torn < 400) + .5 * steps(o['sink'], 300, 2500)
     # beds: which one is on top goes by how many are left; lime needs warm shallow seas, mud and sand come from mountains near by
-    lime = N(4, 1500, 700) - np.maximum(lat - 40, 0) / 25; sand = N(6, 1500, 700) + .8 * np.exp(-dout / 500); a = .22 * np.tanh(lime); b = .15 * np.tanh(sand)
+    lime = N(4, 2000, 900) - np.maximum(lat - 40, 0) / 25; sand = N(6, 2000, 900) + .8 * np.exp(-dout / 500); a = .22 * np.tanh(lime); b = .15 * np.tanh(sand)
     bed = np.select([cover < .28 + b, cover < .72 + a, cover < 1.05 - b, cover < 1.45 + b - a, cover < 1.95 + a], [3, 4, 5, 3, 4], 5)
-    loose = 1.4 * np.exp(-flat / .12) + .8 * np.exp(-flat / .5) + .5 * np.exp(-(np.maximum(low, 0) / 110) ** 2) + .5 * steps(o['sink'], 500, 3000) + .55 * N(8, 1700, 800) + .15 * small
+    loose = 1.4 * np.exp(-flat / .12) + .8 * np.exp(-flat / .5) + .5 * np.exp(-(np.maximum(low, 0) / 110) ** 2) + .5 * steps(o['sink'], 500, 3000) + .55 * N(8, 1700, 800) + .10 * small
     salt = (N(10, 260, 120) > 1.65) & (lat < 42) & (lat > 8) & (cover > .7) & ((s.torn < 300) | (o['sink'] > 400) | (low < 150)); bed = np.where(salt, 9, np.where(loose > LOOSE, 8, bed))
     # basement: granite and gneiss, with belts of folded rock that were squeezed in between
     band = o['band']; base = np.where(A > 650, np.where(.6 * band + .3 * vein + .75 * N(12, 1100, 450) > .75, 2, 1), np.where(vein + .3 * band > .75, 1, 2))
     # young belts: folded beds at the front, hard rock inside, granite below the old line of volcanoes, basins between the ranges
     mix = band + .35 * vein; f = mix + .5 * lime; front = np.select([f > .35, f > -.45, f > -1.1], [4, 3, 5], 4); core = np.select([mix > 1.25, mix > .4, mix > -.35, mix > -.9], [1, 2, 3, 5], 4); core = np.where(tex < -.55, 8, core); plate = np.select([mix > 1.5, mix > .95, mix > .3, mix > -.5], [1, 2, 4, 3], 5); plate = np.where(tex < -.45, 8, plate)
     batho = (o['arc'] > .05) | (bell(s.act, 200, 70) * (s.T > 30) > .6); fold = np.where(din < 75 + 45 * N(11, 900), front, np.where(o['flat'] > .5, plate, core)); fold = np.where(batho & (mix > -.3), 1, fold)
-    rock = np.where(belt, fold, np.where(cover > 0, bed, base))
+    rock = np.where(belt, fold, np.where((cover > 0) | (loose > LOOSE), bed, base))                # river ground, wind-blown sand and old lake beds lie on bare basement too
     # lava: old floods over hot spots and torn land, young lava and ash round the volcanoes
-    field = np.exp(-np.minimum(s.hot, 400) / 500) * g.blur(s.hot < 300, 45) > .3 + .12 * vein + .08 * small; rock = np.where(field & (s.hot < 300) & s.crust, 6, rock); d = g.far(s.edge == 2)[0]; ash = steps(1100 - d, 0, 800) * steps(d, 120, 260) * np.exp(-A / 120) * s.crust * (s.T > 30); rock = np.where(.9 * vein + .5 * small + .5 * N(13, 700) > 2.1 - 1.45 * ash, np.where(vein > small, 7, 6), rock) if (ash > .1).any() else rock; fire = g.blur((code >= 2) * 1., 26) * 2 * np.pi * (26 / g.dy) ** 2; rock = np.where((fire > .62 + .15 * vein + .1 * small) & s.ground, np.where((s.hot < 30) | (s.torn < 30), 6, 7), rock)
+    field = np.exp(-np.minimum(s.hot, 400) / 500) * g.blur(s.hot < 300, 80) > .42 + .12 * vein + .06 * small; rock = np.where(field & (s.hot < 300) & s.crust, 6, rock); d = g.far(s.edge == 2)[0]; ash = steps(1100 - d, 0, 800) * steps(d, 120, 260) * np.exp(-A / 120) * s.crust * (s.T > 30); rock = np.where((ash > .15) & (.9 * vein + .3 * small + .7 * N(13, 700) > 2.2 - 1.6 * ash), np.where(vein > small, 7, 6), rock) if (ash > .1).any() else rock; fire = g.blur((code >= 2) * 1., 26) * 2 * np.pi * (26 / g.dy) ** 2; rock = np.where((fire > .62 + .15 * vein + .1 * small) & s.ground, np.where((s.hot < 30) | (s.torn < 30), 6, 7), rock)
     rock = np.where((s.torn < 22) & s.crust & (rock != 6), 8, rock)
     rock = np.where(s.land, np.where(s.ground, rock, np.where(code >= 2, 7, 6)), np.where(s.ground & s.crust, 8, np.where(s.floor < 35, 6, 8))).astype('u1')
     hard = HARD[rock] - .10 * np.clip(o['young'], 0, 1) * inside + .05 * (A > 1500) * (rock <= 2) + .03 * np.clip(vein, -2, 2); return rock, np.clip(hard, .03, .97), cover
