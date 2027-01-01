@@ -103,6 +103,11 @@ func frame(dt: float) -> void:
 	_light.light_energy = 0.62 + 0.05 * sin(_t * 2.1 + 2.0) + 0.03 * sin(_t * 5.3) + _flare * (0.8 + 0.25 * sin(_t * 17.0))
 
 
+## how high the flames are that the fat makes
+func flare() -> float:
+	return _flare
+
+
 ## 0 to 1, see cooking/heat.gd. Along the hoop it is gentler, but that the grate works out for everything that lies on it
 func at(p: Vector3, facing := Vector3.ZERO) -> float:
 	var d := to_local(p)

@@ -24,7 +24,8 @@ var fire := GrillFire.new()
 var glaze := Glaze.new()
 var grate: Item
 var _smoke := 0.0
-var _hiss := 0.0
+var _hiss := 0.0                 # millilitres that came down since the last hiss
+var _next := 1.0
 
 static var _stuff: ShaderMaterial
 static var _powders := {}
@@ -192,11 +193,15 @@ func _drips(g: Grate, dt: float) -> void:
 		if b and g.licks[id] > 0.02:
 			fire.licks.append([to_local(b.at.origin), g.licks[id]])
 			smoky = maxf(smoky, 0.35 * g.licks[id])
-	var wet := 0.0
-	for d in g.drips:
-		wet += d.z
+	for d in g.drips:                                        # drops fall by the dozen: one hears every few of them go up in the coals, fat sharper than juice
+		_hiss += d.z * (1.0 if d.w > 0.5 else 0.45)
+		if _hiss > _next:
+			_hiss = 0.0
+			_next = randf_range(0.7, 2.2)
+			Sfx.play("hiss", grate.to_global(Vector3(d.x, -0.17, d.y)), randf_range(0.10, 0.22) if d.w > 0.5 else randf_range(0.06, 0.12), randf_range(1.2, 1.6))
 	g.drips.clear()
-	_hiss = maxf(0.0, _hiss - dt * 1.5) + minf(wet, 1.0) * 0.3
+	if fire.flare() > 0.05:
+		Sfx.hold("grill flames", "fire", to_global(Vector3(0, 0.65, 0)), clampf(fire.flare() * 0.55, 0.0, 0.5), 1.15)
 	for b in g.t.bits:
 		if b.rests:
 			smoky = maxf(smoky, 0.10)
