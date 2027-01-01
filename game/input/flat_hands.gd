@@ -704,6 +704,8 @@ func _hung_near() -> Dictionary:
 	var end := INF                                            # so far you see
 	if _hit and not _is_pole(_hit.collider):
 		end = a.distance_to(_hit.position)
+	if _for_guest(a, n):
+		return {}
 	var best := {}
 	var least := 1.0
 	for v: Item in cook.kitchen.every(Hung):
@@ -717,6 +719,19 @@ func _hung_near() -> Dictionary:
 			least = by
 			best = _mid(v)
 	return best
+
+
+## you look over the pot at a traveler who waits for what you hold, however far away: that doesn't go back into the pot
+func _for_guest(a: Vector3, n: Vector3) -> bool:
+	var g := cook.kitchen.get_node_or_null("Guests") as Guests
+	if g == null:
+		return false
+	for t: Variant in g.who.values():
+		if is_instance_valid(t) and t.visible:
+			var p := Geometry3D.get_closest_points_between_segments(a, a + n * 6.0, t.global_transform * t.puppet.joint("chest") + Vector3.DOWN * 0.25, t.global_transform * t.puppet.joint("head") + Vector3.UP * 0.20)
+			if p[0].distance_to(p[1]) < 0.26 + p[0].distance_to(a) * 0.015 and (g.wants(t, hand().held) or second() and g.wants(t, second())):
+				return true
+	return false
 
 
 ## Something fixed that answers when it is pressed, with a full hand too, like the notebook on the column. Such a body has
