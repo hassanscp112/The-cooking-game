@@ -29,7 +29,7 @@ LAYERS = {
     'thick':      (1, 'f', (), 'f2', 'km', 'thickness of the crust with all that was pushed together or added by volcanoes: where ranges, plateaus and worn old mountains belong'),
     'torn':       (1, 'f', (), 'f2', 'million years', 'time since the ground was last stretched (rifts, basins); 9999 never'),
     'hot':        (1, 'f', (), 'f2', 'million years', 'time since a hot spot passed below (basalt fields, volcanoes); 9999 never'),
-    'place':      (1, 'f', (), 'u1', '', '1 to 9 continents, 11 to 19 continents kept for later, 20 and up islands, 0 open sea'),
+    'place':      (1, 'f', (), 'u1', '', '1 to 9 continents, 11 to 19 continents kept for later, 20 and up islands (255: every one too small for a number), 0 open sea'),
     'raw':        (2, 'f', (), 'f4', 'm', 'height with mountains, before water and ice work on it'),
     'uplift':     (2, 'f', (), 'f2', 'm in a million years', 'how fast the ground still rises'),
     'rock':       (2, 'f', (), 'u1', '', '1 granite and gneiss, 2 folded hard rock, 3 sandstone, 4 limestone, 5 clay and shale, 6 basalt, 7 young lava and ash, 8 loose sediment, 9 salt and gypsum'),
