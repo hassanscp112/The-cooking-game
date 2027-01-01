@@ -460,7 +460,7 @@ func _nobody_remembers() -> void:
 
 
 ## what lies there and has nothing to do with the station
-const FINE := ["Evening._fresh*", "*.home", "*liquid_sounds.gd*", "bigladle*", "Cat*", "*cat*", "Guests*", "haul *", "cauldron *._was*", "trug *._from", "Liquids/embers.gd._begin*"]      # the last three are only for as long as something is carried
+const FINE := ["Evening._fresh*", "*.home", "*liquid_sounds.gd*", "bigladle*", "Cat*", "*cat*", "Guests*", "haul *", "cauldron *._was*", "trug *._from", "Liquids/embers.gd._begin*", "Liquids/drops.gd._spots*"]      # the last three are only for as long as something is carried
 var _seen := {}
 var _found := {}
 var _where: Transform3D
