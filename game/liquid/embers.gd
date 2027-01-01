@@ -2,8 +2,7 @@ class_name Embers
 extends Node3D
 ## The flat iron pans of embers on three feet that carry the cart's pots, one for each: BEDS. What stands on one asks `under()` how hot it gets.
 
-const AT := Vector3(0.0, Kitchen.TOP, -0.22)
-static var BEDS: Array[Vector3] = [AT, Places.on_counter("pot_2").origin]
+static var BEDS: Array[Vector3] = [Places.on_counter("pot").origin, Places.on_counter("pot_2").origin]
 const TALL := 0.052
 const WIDE := 0.205
 const ASIDE := 0.10              # a pot this far out of the middle gets half the heat

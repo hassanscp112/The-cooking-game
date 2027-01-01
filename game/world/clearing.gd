@@ -3,17 +3,27 @@ extends Node3D
 ## The place: a cart that pulled off a forest road for the evening, a camp fire before it, two logs to sit on, and the way through the mist.
 ## Everything stands where tools/art/place/layout.json says; build.py there turns it into place.glb (shapes) and camp.json (numbers).
 
-const LANTERNS := [Vector3(-0.78, 2.16, 0.63), Vector3(0.78, 2.16, -0.63)]
+## the two lanterns that throw light, and all four that hang there: evening/ lets you put them out
+static var LAMPS: Array[Vector3] = _lamps()
+static var LANTERNS: Array[Vector3] = LAMPS.slice(0, 2)
+
 const SHOULDER := 0.30                                       # so near a cook gets to a trunk or a log
 static var _camp := {}
 static var _high: Array[PackedByteArray] = []                # tables: fine heights, fine water, coarse heights, coarse water
 static var _near := {}                                       # squares of the land: the solid things in each
 static var _may := PackedByteArray()                         # how far feet are from where they must not go
 static var _wade := PackedByteArray()                        # the same for cooks, who go through deep water too
-static var FIRE := _v(camp().fire)                           # the ground in the middle of the camp fire
+static var FIRE := _v(camp().fire)                           # the ground in the middle of the cooks' fire, under the tripod
+static var CAMP := _v(camp().camp_fire)                      # and of the travelers' own, before the cart with the logs round it
 var water: Water                                             # the stream and its pool, see world/water.gd
 var night := Night.new()                                     # all light, see look/night.gd
 static var plain := "plain" in OS.get_cmdline_user_args()     # the grey version: shapes and distances only
+
+
+## the four under the cart's roof; the first two are on opposite corners
+static func _lamps() -> Array[Vector3]:
+	var f := ThinCart.flames()
+	return [f[0], f[3], f[1], f[2]]
 
 
 # ------------------------------------------------------------ what others may ask
@@ -37,12 +47,12 @@ static var fire := Vector2.ONE
 
 ## how strong the fire burns, 0 to 1. The soup takes its heat from here
 static func fire_power() -> float:
-	return clampf(maxf(fire.x, fire.y * 0.55), 0.3, 1.0)
+	return clampf(maxf(fire.x, fire.y * 0.55), 0.3, 1.0) if fire != Vector2.ZERO else 0.0      # on a journey one has to light it first
 
 
 ## and how much light it gives
 static func fire_glow() -> float:
-	return 0.30 + 0.70 * fire.x
+	return 0.30 + 0.70 * fire.x if fire != Vector2.ZERO else 0.0
 
 
 ## how high the water stands at x and z, -INF where it is dry. The pool behind the cart and the pond are each the same height all over
@@ -105,8 +115,8 @@ static func _look(p: Vector2, wet: bool) -> float:
 
 ## the top of a log under these feet, if they are high enough to stand on it, or -INF
 static func log_top(p: Vector2, feet: float) -> float:
-	var best := -INF
-	for b: Variant in VillageLand.things(p) if VillageLand.has(p) else camp().bars:
+	var best := VillageLand.deck(p, feet)                     # or the upper floor of a house
+	for b: Variant in VillageLand.things(p, feet) if VillageLand.has(p) else camp().bars:
 		if b is Vector4:                                       # a round one: a basin, a tub
 			if b.w < INF and p.distance_to(Vector2(b.x, b.y)) < b.z + 0.09 and feet > b.w - STEP:
 				best = maxf(best, b.w)
@@ -141,11 +151,11 @@ static func _reach(p: Vector2, feet: float) -> float:
 
 ## how high a cook's feet stand here: on the ground, on the bottom of the water, or on the way over a log, a stone or a stump
 static func ground_for(p: Vector2, feet: float) -> float:
-	var ground := bed(p)
+	var ground := maxf(bed(p), VillageLand.deck(p, feet))
 	var water_ := water_at(p) if ground < high(p) - 0.3 else -INF
 	var best := maxf(ground, water_ - WAIST)
 	var reach := _reach(p, feet)
-	for r: Variant in _things(p):
+	for r: Variant in _things(p, feet):
 		var s := _slope(r, p)
 		if s.x > 0.0 and s.y < reach:
 			best = maxf(best, lerpf(ground, s.y, s.x))
@@ -170,12 +180,12 @@ static func _slope(what: Variant, p: Vector2) -> Vector2:
 
 
 ## how fast a cook gets on here, 1 is as fast as ever: slower in water, down to about half, and a little slower over logs
-static func pace(p: Vector2) -> float:
+static func pace(p: Vector2, feet := -INF) -> float:
 	var out := 1.0
 	var ground := bed(p)
 	if ground < high(p) - 0.02:
 		out = lerpf(1.0, 0.52, clampf((water_at(p) - ground) / WAIST, 0.0, 1.0))
-	for r: Variant in _things(p):
+	for r: Variant in _things(p, feet):
 		var s := _slope(r, p)
 		if s.x > 0.0:
 			out = minf(out, lerpf(1.0, 0.45, clampf((s.y - ground) / CLIMB, 0.0, 1.0)))
@@ -191,11 +201,12 @@ static func wet(p: Vector2, feet: float) -> float:
 ## `afoot`: a cook, who wades through any water and climbs over whatever is not higher than CLIMB
 static func room_for(to: Vector2, feet := -INF, afoot := false) -> Vector2:
 	var c := camp()
-	var q := _in_bounds(to, _wade if afoot else _may)
+	var q := _in_bounds(to, _wade if afoot else _may, feet)
 	for turn in 2:
-		q = _off(q, Vector2(c.fire[0], c.fire[2]), c.ring + 0.12)
+		q = _off(q, Vector2(FIRE.x, FIRE.z), ring_at(q) + 0.12)
+		q = _off(q, Vector2(CAMP.x, CAMP.z), c.ring + 0.12)
 		q = _off(q, Vector2(c.embers[0], c.embers[2]), 0.30)
-		var near := _things(q)
+		var near := _things(q, feet)
 		var reach := _reach(q, feet) if afoot and not near.is_empty() else -INF
 		for r: Variant in near:
 			if r is Vector4:
@@ -211,9 +222,15 @@ static func room_for(to: Vector2, feet := -INF, afoot := false) -> Vector2:
 	return q
 
 
+## how far out the stones round the cooks' fire lie, on this side of it: towards the cart they are small and close, so that one stands right at the pot
+static func ring_at(p: Vector2) -> float:
+	var to := (p - Vector2(FIRE.x, FIRE.z)).normalized()
+	return lerpf(camp().ring, camp().ring_cook, smoothstep(0.35, 0.75, to.y))
+
+
 ## the solid things near here
-static func _things(p: Vector2) -> Array:
-	return VillageLand.things(p) if VillageLand.has(p) else _near.get(Vector2i((p / HASH).floor()), [])
+static func _things(p: Vector2, feet := -INF) -> Array:
+	return VillageLand.things(p, feet) if VillageLand.has(p) else _near.get(Vector2i((p / HASH).floor()), [])
 
 
 static func _off(q: Vector2, from: Vector2, r: float) -> Vector2:
@@ -241,9 +258,9 @@ static func _file(what: Variant, box: Rect2) -> void:
 
 
 ## metres to the next place where no one may walk (rock, bank, deep water, a gate), minus if it is one
-static func room_at(p: Vector2, table := _may) -> float:
+static func room_at(p: Vector2, table := _may, feet := -INF) -> float:
 	if VillageLand.has(p):
-		return VillageLand.room_at(p)
+		return VillageLand.room_at(p, feet)
 	var t: Dictionary = camp().walk
 	var u := clampf((p.x - t.x) / t.cell, 0.0, t.wide - 1.001)
 	var w := clampf((p.y - t.z) / t.cell, 0.0, t.long - 1.001)
@@ -253,14 +270,14 @@ static func room_at(p: Vector2, table := _may) -> float:
 	return lerpf(lerpf(table.decode_s8(i), table.decode_s8(i + 1), fu), lerpf(table.decode_s8(i + row), table.decode_s8(i + row + 1), fu), fposmod(w, 1.0)) * float(t.unit)
 
 
-static func _in_bounds(p: Vector2, table: PackedByteArray) -> Vector2:
+static func _in_bounds(p: Vector2, table: PackedByteArray, feet := -INF) -> Vector2:
 	var q := p
 	for turn in 6:
-		var d := room_at(q, table)
+		var d := room_at(q, table, feet)
 		if d >= 0.0:
 			break
 		var e := 0.2
-		var up := Vector2(room_at(q + Vector2(e, 0), table) - room_at(q - Vector2(e, 0), table), room_at(q + Vector2(0, e), table) - room_at(q - Vector2(0, e), table))
+		var up := Vector2(room_at(q + Vector2(e, 0), table, feet) - room_at(q - Vector2(e, 0), table, feet), room_at(q + Vector2(0, e), table, feet) - room_at(q - Vector2(0, e), table, feet))
 		q += (up.normalized() if up.length() > 0.001 else (Vector2(0, 2) - q).normalized()) * (0.004 - d)
 	return q
 
@@ -291,20 +308,18 @@ func _ready() -> void:
 func _light() -> void:
 	night.lanterns = LANTERNS
 	night.fire_at = FIRE
+	night.camp_at = CAMP
 	add_child(night)
 
 
 func _cart() -> void:
-	var file := "res://assets/cart/cart.glb"
-	var wood := Paint.mat("res://assets/cart/cart.png")
-	for part in [["Cart", wood], ["Lanterns", Paint.mat(Cards.KIT_PAINT)], ["Lantern_Glow", Paint.mat(Cards.KIT_PAINT, 1.6, Color(1.0, 0.70, 0.34))]]:
-		var m := Paint.part(file, part[0])
-		m.material_override = part[1]
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF     # its shade is painted on the ground
+	if plain:                                                # the grey version has a grey one, see stand_ins.gd
+		return
+	for m in ThinCart.look():                                # the wide one waits in assets/cart/cart.glb. Its shade is painted on the ground
 		_seen_from(m, 0.0, MIST + 2.0)
 		add_child(m)
-		if part[0] == "Lantern_Glow":
-			night.burns(part[1], "glow", 1.6, 0)
+		if m.name == "Lantern_Glow":
+			night.burns(m.material_override, "glow", 1.6, 0)
 
 
 ## the four grounds and the forest's stony paths, see look/ground.gdshader. Everything else wears the pile of tiles, see look/land.gdshader
@@ -571,6 +586,17 @@ func _many(mesh: Mesh, m: Material, at: Array) -> void:
 
 
 func _fire() -> void:
+	_flames(FIRE, "Fire")                                    # fire/ takes this one away and puts in what really burns
+	_flames(CAMP, "Camp")
+	# the second one is the mist round the whole camp: from the road it is a warm spot in a blue wood, but it never lies like a veil over the cooking
+	for l in [[CAMP + Vector3(0, 0.55, 0), 4.6, 0.16], [FIRE + Vector3(0, 0.55, 0), 4.0, 0.12], [CAMP + Vector3(0, 1.3, 0), 15.0, 0.30, Vector2(6, 14)]] + LANTERNS.map(func(x: Vector3) -> Array: return [x, 1.3, 0.22]):
+		var gm := _halo(l[0], l[1], l[2])
+		if l.size() > 3:
+			gm.set_shader_parameter("far", l[3])
+		night.burns(gm, "power", l[2], LANTERNS.find(l[0]))
+
+
+func _flames(at: Vector3, title: String) -> void:
 	var bed := PlaneMesh.new()
 	bed.size = Vector2(1.02, 1.02)
 	var em := ShaderMaterial.new()
@@ -579,8 +605,8 @@ func _fire() -> void:
 	var b := MeshInstance3D.new()
 	b.mesh = bed
 	b.material_override = em
-	b.position = FIRE + Vector3(0, 0.035, 0)
-	b.name = "Fire_Bed"
+	b.position = at + Vector3(0, 0.035, 0)
+	b.name = title + "_Bed"
 	_still(b)
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE
@@ -590,9 +616,9 @@ func _fire() -> void:
 	# cards: place, width, height. A pot hangs 0.56 m up: the middle stays low, the ones round it lick up its sides
 	var tongues := []
 	for t in [[0.0, 0.0, 0.84, 0.52], [0.20, 0.13, 0.62, 0.66], [-0.21, 0.10, 0.60, 0.60], [0.04, -0.23, 0.64, 0.62]]:
-		tongues.append(Transform3D(Basis.from_scale(Vector3(t[2], t[3], t[2])), FIRE + Vector3(t[0], 0.05, t[1])))
+		tongues.append(Transform3D(Basis.from_scale(Vector3(t[2], t[3], t[2])), at + Vector3(t[0], 0.05, t[1])))
 	_many(q, fm, tongues)
-	get_child(-1).name = "Fire_Tongues"
+	get_child(-1).name = title + "_Tongues"
 	var sq := QuadMesh.new()
 	sq.size = Vector2(0.018, 0.018)
 	var sm := ShaderMaterial.new()
@@ -600,16 +626,10 @@ func _fire() -> void:
 	sm.render_priority = 121
 	var sparks := []
 	for i in 14:
-		sparks.append(Transform3D(Basis(), FIRE + Vector3(0, 0.45, 0)))
+		sparks.append(Transform3D(Basis(), at + Vector3(0, 0.45, 0)))
 	_many(sq, sm, sparks)
-	get_child(-1).name = "Fire_Sparks"
-	(get_child(-1) as GeometryInstance3D).custom_aabb = AABB(FIRE - Vector3(1.5, 0, 1.5), Vector3(3, 4, 3))
-	# the second one is the mist round the whole camp: from the road it is a warm spot in a blue wood, but it never lies like a veil over the cooking
-	for l in [[FIRE + Vector3(0, 0.55, 0), 4.6, 0.16], [FIRE + Vector3(0, 1.3, 0), 15.0, 0.30, Vector2(6, 14)]] + LANTERNS.map(func(x: Vector3) -> Array: return [x, 1.3, 0.22]):
-		var gm := _halo(l[0], l[1], l[2])
-		if l.size() > 3:
-			gm.set_shader_parameter("far", l[3])
-		night.burns(gm, "power", l[2], LANTERNS.find(l[0]))
+	get_child(-1).name = title + "_Sparks"
+	(get_child(-1) as GeometryInstance3D).custom_aabb = AABB(at - Vector3(1.5, 0, 1.5), Vector3(3, 4, 3))
 	night.lit(em)
 
 
@@ -653,11 +673,14 @@ func _solid() -> void:
 		s.size = size
 		s.margin = 0.004
 		put.call(s, Transform3D(Basis(), at), to)
-	box.call(Vector3(0, 0.94, 0), Vector3(3.44, 0.12, 1.476))
-	box.call(Vector3(0, 0.6, 0), Vector3(3.0, 0.56, 1.0))
-	for x in [-1.52, 1.52]:
-		for z in [-0.63, 0.63]:
-			box.call(Vector3(x, 1.7, z), Vector3(0.118, 1.4, 0.118))
+	if Kitchen.TABLE.y < 0.72:
+		ThinCart.solid(bodies[0], bodies[1])
+	else:                                                    # only for checks written for the wide cart, see tests/on_table.gd
+		box.call(Vector3(0, 0.94, 0), Vector3(3.44, 0.12, 1.476))
+		box.call(Vector3(0, 0.6, 0), Vector3(3.0, 0.56, 1.0))
+		for x in [-1.52, 1.52]:
+			for z in [-0.63, 0.63]:
+				box.call(Vector3(x, 1.7, z), Vector3(0.118, 1.4, 0.118))
 	box.call(Vector3(-8, -3.0, 2), Vector3(110, 1.0, 90), bodies[1])         # nothing falls out of the world
 	# the ground itself, wherever one can walk and a little further
 	var skin := PackedVector3Array()
@@ -695,6 +718,18 @@ func _solid() -> void:
 	var ring := CylinderShape3D.new()
 	ring.radius = float(camp().ring) - 0.05
 	ring.height = 0.34
-	put.call(ring, Transform3D(Basis(), FIRE))
+	put.call(ring, Transform3D(Basis(), CAMP))
+	var close := CylinderShape3D.new()                       # the cooks' is smaller on one side: a round one, and what stands out further behind it
+	close.radius = float(camp().ring_cook) - 0.03
+	close.height = 0.30
+	put.call(close, Transform3D(Basis(), FIRE))
+	var far := ConvexPolygonShape3D.new()
+	var pts := PackedVector3Array()
+	for i in 13:
+		var a := lerpf(-0.42, PI + 0.42, i / 12.0)
+		for y: float in [-0.1, 0.17]:
+			pts.append(Vector3(cos(a), 0, -sin(a)) * ring.radius + Vector3.UP * y)
+	far.points = pts
+	put.call(far, Transform3D(Basis(), FIRE))
 	for b in bodies:
 		add_child(b)

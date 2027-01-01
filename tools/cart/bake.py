@@ -20,7 +20,7 @@ def compile_osl():
     osl = oso.replace('.oso', '.osl')                      # the tears come from config.py, so that holes and frayed edges agree
     with open(osl, 'w') as f:
         flat = [x for h in HOLES for x in h]
-        f.write(open(os.path.join(HERE, 'paint.osl')).read().replace('#define TEARS 0', f'#define TEARS {len(HOLES)}').replace('#define LIGHT 1.0', f'#define LIGHT {float(LIGHT)}').replace('/*tears*/ 0', ', '.join(f'{x:.4f}' for x in flat)).replace('T[6]', f'T[{len(flat)}]'))
+        f.write(open(os.path.join(HERE, 'paint.osl')).read().replace('#define TEARS 0', f'#define TEARS {len(HOLES)}').replace('#define LIGHT 1.0', f'#define LIGHT {float(LIGHT)}').replace('#define CORNER_X 1.50', f"#define CORNER_X {C['corner_x']:.3f}").replace('#define CORNER_Y .60', f"#define CORNER_Y {C['post_y'] - .03:.3f}").replace('#define LOW_Y .30', f"#define LOW_Y {C['body_y'] * .638:.3f}").replace('#define SHELF point(0, 0, -9)', f"#define SHELF point({C['stud_l'] - .1:.3f}, {C['stud_r'] + .1:.3f}, {C['body_z0'] + .118:.3f})" if C['mid_y'] else '#define SHELF point(0, 0, -9)').replace('/*tears*/ 0', ', '.join(f'{x:.4f}' for x in flat)).replace('T[6]', f'T[{len(flat)}]'))
     if not _cycles.osl_compile(osl, oso):
         raise SystemExit('paint.osl did not compile')
     return open(oso).read()

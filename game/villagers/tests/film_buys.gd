@@ -79,7 +79,7 @@ func _film() -> void:
 	# and now it is somebody who comes in
 	var keeper: Keeper = s.keeper
 	var face := func() -> Vector3: return keeper.global_position + Vector3(0, 1.30, 0)
-	var door := s.root.global_transform * ({grocery = Vector3(-1.9, 0, 2.2), butcher = Vector3(-1.2, 0, 1.9), gear = Vector3(-0.8, 0, 3.0)}[a[0]] as Vector3)
+	var door := s.root.global_transform * ({grocery = Vector3(-1.9, 0, 2.2), butcher = Vector3(-2.95, 0, 3.7), gear = Vector3(-0.8, 0, 3.0)}[a[0]] as Vector3)
 	await stand(door.x, door.z, face.call())
 	has_coins(int(a[2]))
 	_looks = face.call()

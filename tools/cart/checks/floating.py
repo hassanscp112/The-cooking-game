@@ -1,4 +1,4 @@
-"""Finds bits of the cart that touch nothing. python floating.py full|light"""
+"""Finds bits of the cart that touch nothing. python floating.py full|light [straw] [thin]"""
 # inside each part: pieces that touch nothing else of the whole cart (floating bits)
 import bpy, sys, numpy as np
 sys.path.insert(0, __import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)), '..'))
@@ -8,6 +8,7 @@ from mathutils import Vector
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 light='light' in sys.argv
+if 'thin' in sys.argv: __import__('config').use('thin')
 for r in ('straw','wood','cloth'):
     if r in sys.argv: base.C['roof']=r
 S.reset()

@@ -242,11 +242,11 @@ func _stands() -> void:
 	var c := k.my_cook()
 	var side := Vector3(0.80, 0, 0).rotated(Vector3.UP, 0.0)
 	var spot := Vector3.INF
-	for a: int in range(-80, 80, 4):                          # wherever there is room for one
+	var me := Vector3(c.place.x, 0, c.place.y)
+	for a: int in range(-80, 80, 4):                          # wherever there is room for one, not behind a leg of the tripod
 		var p := Clearing.FIRE + Vector3(sin(deg_to_rad(a)), 0, -cos(deg_to_rad(a))) * 0.8
-		if bakery.sticks._free(float(a)) and p.distance_to(Vector3(c.place.x, 0, c.place.y)) < 0.9:
+		if bakery.sticks._free(float(a)) and p.distance_to(me) < minf(0.9, spot.distance_to(me) if spot != Vector3.INF else 9.0):
 			spot = p
-			break
 	check("there is room by the fire", spot != Vector3.INF, side)
 	await look(spot + Vector3.UP * 0.03)
 	check("beside the fire it can stand", f.job == "stand", f.job)

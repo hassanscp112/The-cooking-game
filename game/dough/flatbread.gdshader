@@ -231,10 +231,12 @@ void vertex() {
 	vec4 w = mix(ways, ways_late, rim);
 	float shut = mix(roll.w, shut_late, rim);
 	const float e = 0.005;
-	vec3 p = goes(q, rim, w, shut, side);
-	vec3 dx = goes(q + vec2(e, 0.0), rim, w, shut, side) - goes(q - vec2(e, 0.0), rim, w, shut, side);
-	vec3 dz = goes(q + vec2(0.0, e), rim, w, shut, side) - goes(q - vec2(0.0, e), rim, w, shut, side);
-	vec3 n = normalize(cross(dz, dx) + vec3(0.0, 1e-9, 0.0));
+	vec3 at[5];                                      // itself, and its neighbours at +x, -x, +z, -z. In a loop, so that the graphics card has to prepare it once and not five times
+	for (int i = 0; i < 5; i++) {
+		at[i] = goes(q + (i == 0 ? vec2(0.0) : (i < 3 ? vec2(e, 0.0) : vec2(0.0, e)) * (i % 2 == 1 ? 1.0 : -1.0)), rim, w, shut, side);
+	}
+	vec3 p = at[0];
+	vec3 n = normalize(cross(at[3] - at[4], at[1] - at[2]) + vec3(0.0, 1e-9, 0.0));
 	p.y += CUSTOM0.x;                                // one of a pile
 	own = p;
 	VERTEX = p + n * (side > 0.5 ? COLOR.b * 0.010 * bubbles * (1.0 - 0.7 * tube.x) : -COLOR.r * 0.020 * thick / 0.0065 * (1.0 - 0.26 * smoothstep(0.4, 1.0, tube.x)));

@@ -149,14 +149,19 @@ func hover(dt: float) -> Variant:
 func _both_hands(on: bool) -> void:
 	var o := f.other()
 	var axe := f.hand().held
+	f.joins()
 	if on and axe and o.held == null:
 		o.grip = _left_grip(axe)
 		o.aim = axe.global_transform * o.grip
 		f.cook.kitchen.grab(o, axe, o.grip)
 
 
+## from the side its arm comes from while the axe stands over the wood
 func _left_grip(axe: Item) -> Transform3D:
-	return Grips.best({grips = [{bar = Vector3(0, -0.007, 0.36), to = Vector3(0, -0.008, 0.27), r = 0.0155, back = Vector3(1, 0.05, 0), diag = 14.0}]}, -1.0, Vector3(0, -0.007, 0.32), Vector3(0, 0, 1))
+	var on := Vector3(0, -0.007, 0.32)
+	var t := _pose(0.030, 0.0)
+	var side := f.other().side
+	return Grips.beside(axe.card, on, side, t.basis.inverse() * f._arm(t * on, side))
 
 
 # ---------------------------------------------------------------- the stroke
@@ -190,6 +195,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	if _state == REST or not is_instance_valid(_on):
 		_state = REST
 		return f._in_hand(dt, f.hand())
+	_both_hands(true)
 	_step(dt)
 	match _state:
 		UP:

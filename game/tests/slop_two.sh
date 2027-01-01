@@ -2,6 +2,7 @@
 # Two players, no screen: the guest stirs the host's brimful pot like mad, then whirls round with a full bowl. Both must have lost
 # the same.      tests/slop_two.sh      (about 25 seconds, needs the port for itself)
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=$(mktemp -d)
 END=$(($(date +%s) + 34))
 play() { timeout 60 godot --headless --max-fps 60 res://tests/soup_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }

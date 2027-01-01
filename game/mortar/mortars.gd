@@ -68,6 +68,7 @@ func _ready() -> void:
 	add_child(cinders)
 	peeling.kitchen = kitchen
 	add_child(peeling)
+	kitchen.went.connect(_lost)
 	kitchen.child_entered_tree.connect(_comes)
 	for it in kitchen.items:
 		_comes(it)
@@ -1024,6 +1025,15 @@ func _runs_over(v: Item, m: Mash, seed_: int) -> void:
 		crumbs.fly(g, v.global_transform * (way * m.reach * 1.05 + Vector3.UP * (m._brim + 0.01)), way * 0.35 + Vector3.UP * 0.5, null)
 
 
+## a vessel or a bowl of spices is gone. Before a new one with the same number comes: _comes() gives that one its own
+func _lost(id: int) -> void:
+	beds.erase(id)
+	if stocks.has(id):
+		for g: Crumbs.Crumb in stocks[id].lying:
+			crumbs.drop(g)
+		stocks.erase(id)
+
+
 ## a vessel that is gone took its mash along
 func _only_whats_there() -> void:
 	for id: int in beds.keys():
@@ -1068,13 +1078,6 @@ func _process(dt: float) -> void:
 	for m: Dictionary in [_coat, _dressed, _sore, _in, _swims]:
 		for id: int in m.keys():
 			if kitchen.thing(id) == null:
-				m.erase(id)
-	for m: Dictionary in [beds, stocks]:
-		for id: int in m.keys():
-			if kitchen.thing(id) == null:
-				if m == stocks:
-					for g: Crumbs.Crumb in m[id].lying:
-						crumbs.drop(g)
 				m.erase(id)
 	for id: int in stocks:
 		_run(stocks[id], dt)

@@ -59,6 +59,11 @@ func before(_it: Item) -> bool:
 	return false
 
 
+## true: it can also be done over the tray in your other hand. fits() gets that tray, or what lies on it, in its `hit` then
+func on_tray() -> bool:
+	return false
+
+
 ## True: only when no other work fits. For work that anything of a kind can have, like a vegetable that is simply cut
 func last() -> bool:
 	return false
@@ -67,6 +72,11 @@ func last() -> bool:
 ## The thing in your hand waits here while the player only aims (in the world), or null: it waits low in the picture as always
 func hover(_dt: float) -> Variant:
 	return null
+
+
+## Is hover() only a way to carry it, with no work anywhere near? Then it keeps out of posts and crates like everything else one carries
+func only_carries() -> bool:
+	return false
 
 
 ## What a finger does that comes down on the glass with this in the hand. "hand": the work begins at once.
@@ -85,6 +95,12 @@ func walks() -> bool:
 	return false
 
 
+## True: whoever still walks when they press doesn't break it off. They stop for this moment and go on afterwards, so things can be taken in passing.
+## False, as for most: whoever walks away has let go
+func in_passing() -> bool:
+	return false
+
+
 ## what the left hand holds still while this runs: a thing, or null
 func help() -> Item:
 	return null
@@ -94,6 +110,12 @@ func help() -> Item:
 ## [place, seconds]: it is there after so many seconds, for a hand that must not lag behind. [place, seconds, true] in the frame in which it lets go
 ## and has to travel to another place
 func left(_dt: float) -> Variant:
+	return null
+
+
+## the same for a thing the other hand holds, when the work takes one in each: [where that thing belongs, in the world, seconds until it is there], or null:
+## then it stays at your side
+func second(_dt: float) -> Variant:
 	return null
 
 
@@ -118,6 +140,12 @@ func work_at() -> Vector3:
 	return Vector3.ZERO
 
 
+## Where you have to stand for it (x and z in the world), or null: anywhere. You take the step or two by yourself: nobody gets an arm straight into
+## an oven from beside it
+func stands() -> Variant:
+	return null
+
+
 ## how near your head comes to it, metres. More, and you see all of a long pour
 func near() -> float:
 	return 0.5
@@ -130,6 +158,22 @@ func elbows() -> float:
 
 ## both hands keep their hold now, as they have it: in a stroke they don't turn round on the handle, even where that would be easier
 func sure() -> bool:
+	return false
+
+
+## true: it needs a place to swing. Not on food that still lies in its crate at the pantry: there the blade would go through the wood.
+## The other hand takes that food instead
+func needs_room() -> bool:
+	return false
+
+
+## true: it goes through a mouth hardly wider than what you hold, and knows its way in there: nobody pushes the hand aside
+func knows_its_way() -> bool:
+	return false
+
+
+## for now what is in the hand stays in it as it was taken, because there is no room to turn it to how it is carried
+func as_taken() -> bool:
 	return false
 
 

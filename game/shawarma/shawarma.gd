@@ -53,7 +53,6 @@ class Seat:
 	var on: Turner                           # what turns it
 	var frame: Node3D                        # doesn't turn. Z runs along the roll, X looks away from the cook
 	var way := 1.0                           # the knife goes to +Z or to -Z
-	var tip := 1.0                           # and its tip to this side
 	var from := deg_to_rad(98.0)             # between these directions round the roll a cook can cut, seen from the frame
 	var to := deg_to_rad(168.0)
 	var fire := Vector2(0, -1)               # the way to the embers, in the frame
@@ -199,7 +198,6 @@ func _begin() -> void:
 		_knife(1, tower, Transform3D(Basis(), ShawarmaTower.KNIFE))
 		var s := _seat(tower)
 		s.way = -1.0
-		s.tip = -1.0
 		s.from = deg_to_rad(112.0)
 		s.to = deg_to_rad(248.0)
 		s.fire = Vector2(1, 0)
@@ -1003,7 +1001,7 @@ func unpack(w: Array) -> void:
 		if at[2] >= seats[i].moves and at[0] != seats[i].away:
 			_place(seats[i], at[0], at[1], at[2], false)
 		seats[i].moves = maxi(seats[i].moves, at[2])
-	if _friends():
+	if _friends() and not kitchen.host():                    # (the host unpacks too, when it opens a saved cart)
 		for s in seats:
 			_ask.rpc_id(1, s.number)
 			_ask_pile.rpc_id(1, s.number)

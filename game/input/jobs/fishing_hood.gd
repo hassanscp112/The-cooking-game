@@ -52,10 +52,9 @@ func begin(_on: Item, _at: Vector3) -> void:
 		var flat := Vector3(d.x, 0, d.z)
 		_pose.origin += flat.normalized() * (clampf(flat.length(), 0.42, 0.62) - flat.length())
 	if _from.origin.y > 0.6:                                 # what is left lies down well inside the edge
-		var t := Kitchen.TABLE - Vector2(0.24, 0.16)
-		if absf(_from.origin.x) < Kitchen.TABLE.x + 0.1 and absf(_from.origin.z) < Kitchen.TABLE.y + 0.1:
-			_pose.origin.x = clampf(_pose.origin.x, -t.x, t.x)
-			_pose.origin.z = clampf(_pose.origin.z, -t.y, t.y)
+		var t := f.cook.kitchen.table_at(Vector2(_from.origin.x, _from.origin.z))
+		if t.gap(Vector2(_from.origin.x, _from.origin.z)) < 0.1:
+			_pose.origin = t.keep(_pose.origin, 0.16)
 	f.cook.kitchen.claim(fish)
 	fish.tug(0.0, fish.global_position)
 	Sfx.play("squish", fish.global_position, 0.4, 1.3)

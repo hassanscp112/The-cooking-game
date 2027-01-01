@@ -25,3 +25,6 @@ All CC0 1.0. `tools/art/scans.py` makes the small tiles, `tools/art/place/` lays
 | bark_pale-peeling | pale peeling bark (plane tree; nearest thing to birch) | Bark009 | Bark 009 | ambientCG (Lennart Demes) | photogrammetry | https://ambientcg.com/a/Bark009 | CC0 1.0 |
 | reed_thatch | grey thatch | thatch_roof_angled | Thatch Roof Angled | Rob Tuytel, Dimitrios Savva | photo scan | https://polyhaven.com/a/thatch_roof_angled | CC0 1.0 |
 | leaves_ivy | single ivy leaves with mask (no AO map exists) | LeafSet017 | Leaf Set 017 | ambientCG (Lennart Demes) | photogrammetry | https://ambientcg.com/a/LeafSet017 | CC0 1.0 |
+| cloth_canopy-heavy | heavy pale weave: canopy, grade it dirty | Fabric045 | Fabric 045 | ambientCG (Lennart Demes) | photogrammetry | https://ambientcg.com/a/Fabric045 | CC0 1.0 |
+
+`linen.png` and `linen_edge.png` (the cart's cloth roof, its hem and its ropes): `tools/art/wagon_cloth.py`, out of cloth_canopy-heavy and cloth_burlap-dense.

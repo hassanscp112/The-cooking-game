@@ -125,7 +125,7 @@ func _flies() -> void:
 		calls = calls or _hung().swinging()
 	check("it swings again now and then", calls)
 	var f := main.kitchen.flat                               # walks there, looks at it and presses
-	c.place = Vector2(-0.3, -1.12)
+	c.place = Vector2(HungBook.AT.x + 1.18, -1.12)
 	await wait(0.2)
 	f.look_to(_hung().global_transform * Vector3(0, -HungBook.DROP - HungBook.SIZE.y * 0.5, 0.03))
 	await wait(0.3)

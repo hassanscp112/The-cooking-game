@@ -36,6 +36,8 @@ static func on(place: String) -> Table:
 	if line.size() > 2:
 		t.half = line[2]
 	t.name = "Table_" + place
+	if place in Places.TALL:
+		t.top = Kitchen.TOP
 	if Stations.has(place):
 		t.corner = Stations.BODY[place].get("corner", 0.0)
 		t.feet.assign(Stations.BODY[place].feet)

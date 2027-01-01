@@ -54,6 +54,9 @@ func _read(s: String, about: Dictionary) -> void:
 		all += grams
 		cards[k] = {model = p.model, file = DIR + s + ".glb", paint = paint, own = DIR + "limb.gd", mass = snappedf(grams, 0.01), sound = "soft", food = true, goes_in = true, any_way = true,
 			solid = _solid(p, about.has("fish")), grips = _grips(p)}
+		if p.name.begins_with("shoulder"):                       # its shank slants. Level in the fist, or the meat hangs down from it and no wrist likes that
+			var on: Vector3 = cards[k].grips[0].to - cards[k].grips[0].bar
+			cards[k].carry = Vector3(12.0 - rad_to_deg(atan2(on.y, -on.z)), 0, 0)
 		foods[k] = {axis = int(p.axis), hard = 0.004, skins = 0, snap = 1.0, glide = 0.10, saw = true, opens = 0.16, falls = 0.45, out = look.out, juice = 0.55, density = 1050.0, spray = 0.0,
 			sound = "meat", browns = 1.0, dark = look.dark, light = look.light, paint = paint, net = p, shade = look.shade,
 			sheet = Vector4(p.sheet[0], p.sheet[1], p.sheet[2], p.sheet[3])}

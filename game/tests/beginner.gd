@@ -73,12 +73,30 @@ func gone(it: Variant) -> bool:
 	return not is_instance_valid(it) or it.holders.is_empty()
 
 
+## a place on the cart's counter where nothing else is meant: the one with the most free wood round it
+func _free_wood() -> Vector3:
+	var best := Vector3.ZERO
+	var most := 0
+	var row := 0
+	for i in 61:
+		var p := Vector3(-1.5 + i * 0.05, Kitchen.TOP, -0.12)
+		await stand(p.x, -0.95, p)
+		var hit: Object = f._hit.get("collider")
+		row = row + 1 if f.over == null and f.job == "" and not hit is Item else 0
+		if row > most:
+			most = row
+			best = p - Vector3(0.025 * (row - 1), 0, 0)
+	return best
+
+
 func _all() -> void:
 	var no := {take = [], far = [], near = [], up = [], table = [], hurl = [], over = []}
 	var n := 0
 	var part := OS.get_environment("PART").split("/")         # PART=0/3: every third one, to run three of these side by side
 	var only := OS.get_environment("KINDS").split(",", false)      # KINDS=rod,egg: only these
 	var nth := -1
+	var wood: Vector3 = await _free_wood()
+	print("free wood at %.2v" % wood)
 	for thing_: Variant in kinds():
 		nth += 1
 		if only and is_instance_valid(thing_) and thing_.kind not in only:
@@ -114,9 +132,9 @@ func _all() -> void:
 				"hurl":                                                  # the throwing button
 					await stand(OPEN.x, OPEN.y, Vector3(OPEN.x + 6.0, 0.3, OPEN.y))
 				"over":                                                  # and over the full counter
-					await stand(-0.2, -1.1, Vector3(-0.2, 1.0, 0.05))
+					await stand(wood.x, -0.95, wood)
 				"table":
-					await stand(-0.2, -1.1, Vector3(-0.2, 1.0, 0.05))
+					await stand(wood.x, -0.95, wood)
 			var job := f.job
 			if way in ["hurl", "over"]:
 				f.hurl = true

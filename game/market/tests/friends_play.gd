@@ -1,9 +1,11 @@
 extends "res://evening/tests/friends_play.gd"
 ## One of up to four cooks in the check friends.sh in this folder. More commands than in evening/tests/friends_play.gd:
 ##   shop NAME        from now on it is about this shop of the village                basket N       the basket with this number is on my back
-##   aim WHAT [ID]    looks at it: ware ID, tray, purse, trug (its handle)            near WHAT [ID] stands where a hand gets at it and nobody else stands, and looks at it
+##   aim WHAT [ID]    looks at it: ware ID, counter, trug (on the tray), lent (the basket by the door)
+##   near WHAT [ID]   stands where a press means it and nobody else stands, and looks at it. near counter [N]: N steps to the side
 ##   door             stands in the street in front of the shop
-##   need WHAT [ID]   ware ID (it lies on the shelf), tray N (so many are weighed), has ID, inside N, mine N (coins)
+##   hold             presses and holds until it is done                               carry WORD      what I have with me and what the ring says
+##   need WHAT [ID]   ware ID (it lies on the shelf), tray N (so many are weighed), has ID, inside N, mine N (coins), with ID (I carry it), basket (on my arm)
 ##   market WORD      one line about the shop, to compare the devices
 
 var _shop := ""
@@ -27,6 +29,10 @@ func _sees(w: PackedStringArray) -> bool:
 			return s.inside == int(w[2])
 		"mine":
 			return _evening().coins == int(w[2])
+		"with":
+			return w[2] in s.carries(main.kitchen.my_cook())
+		"basket":
+			return (main.kitchen.get_node("Gather") as Gather).trug_of(main.kitchen.me()) != null
 	return super(w)
 
 
@@ -35,12 +41,12 @@ func _place(w: PackedStringArray) -> Vector3:
 	match w[1]:
 		"ware":
 			return s.wares[w[2]].origin + Vector3.UP * 0.02
-		"tray":
-			return s.table.spot_on() + Vector3(0.0, 0.01, 0.0)
-		"purse":
-			return s._pouch.global_position + Vector3.UP * 0.05
+		"counter":
+			return s._mid + Vector3.UP * 0.05
 		"trug":
-			return s.basket().global_position + Vector3.UP * (0.33 if w.size() < 3 else 0.08) if s.basket() else s.table.spot_on()
+			return s.basket().global_position + Vector3.UP * 0.12 if s.basket() else s.table.spot_on()
+		"lent":
+			return s._basket.origin + Vector3.UP * 0.12
 	return super(w)
 
 
@@ -50,12 +56,12 @@ func _means(w: PackedStringArray) -> bool:
 	var s := _stall()
 	match w[1]:
 		"ware":
-			return f.over != null and f.over.id == s.stock.get(w[2], -1)
-		"tray":
-			return f._hit and s.over_tray(f._hit.position)
-		"purse":
-			return f.job == "pay"
-	return f.over != null and f.over == s.basket()
+			return f.job == "take" and f._job.get("_id") == w[2]
+		"counter":
+			return f.job == "pay" or s.payer != 0
+		"trug":
+			return f.job == "pay" and f._hit.get("collider") == s.basket()
+	return f.over is Trug
 
 
 func _do(c: String) -> void:
@@ -72,6 +78,27 @@ func _do(c: String) -> void:
 			to += (to - _stall().centre).normalized() * 3.5 + Vector2(randf_range(-0.5, 0.5), 0)
 			k.my_cook().place = to
 			k.my_cook().stride.feet = Clearing.high(to)
+		"hold":
+			var f := k.flat
+			var from := Time.get_ticks_msec()
+			f.grip = true
+			for i in 6:
+				await get_tree().process_frame
+			while f.working() and Time.get_ticks_msec() - from < 9000:
+				await get_tree().process_frame
+			f.grip = false
+			print("HELD %.1f s" % ((Time.get_ticks_msec() - from) * 0.001 * Engine.time_scale))
+		"carry":
+			var ring: Dictionary = (k.flat._job as EasyJob).ring() if k.flat._job is EasyJob else {}
+			print("CARRY %s %s %s job %s: %s" % [w[1], _stall().carries(k.my_cook()), k.my_cook().hands.map(func(h: Hand) -> String: return h.held.kind if h.held else "-"), k.flat.job, ring.get("word", "")])
+		"near" when w[1] == "counter":
+			var s := _stall()
+			var side := Vector2(s._toward.z, -s._toward.x) * (0.55 * float(w[2]) if w.size() > 2 else 0.0)
+			var q := s.before() + side + Vector2(s._toward.x, s._toward.z) * (0.5 if w.size() > 2 else 0.1)
+			k.my_cook().place = q
+			k.my_cook().stride.feet = Clearing.high(q)
+			await _look(_place.bind(w), 0.2)
+			print("NEAR %s, it means %s" % [" ".join(w.slice(1)), k.flat.job])
 		"near":
 			var s := _stall()
 			for ring: float in [0.75, 0.95, 1.15, 0.85, 1.05]:

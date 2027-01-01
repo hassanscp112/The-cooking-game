@@ -51,6 +51,16 @@ func motion() -> String:
 	return "side" if title() == "turn" else ""
 
 
+## a loaf in the oven has an end to take it by, but whoever comes with the peel means the peel, also while only one hand is on it
+func before(it: Item) -> bool:
+	return Peel.carries(it)
+
+
+## the blade goes right under a bread and through the mouth of the oven, close to the clay
+func knows_its_way() -> bool:
+	return _busy
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	var p := held as Peel
 	var o := _oven()
@@ -332,7 +342,7 @@ func _stop() -> void:
 
 ## the hand slides along the handle, so that it stays before your body
 func _hold(p: Peel, t: Transform3D) -> Transform3D:
-	var body := Vector3(f.cook.place.x, 0, f.cook.place.y) + f.cook.facing().x * 0.17
+	var body := f.cook.head + f.cook.facing().x * 0.17          # where you lean to, not where your feet are: else the hands end up behind you
 	var s := (body - t.origin).dot(t.basis.z) - 0.36
 	s = clampf(s, Peel.FRONT, Peel.END)
 	if absf(s - _slip) > 0.05:

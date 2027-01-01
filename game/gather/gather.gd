@@ -8,8 +8,11 @@ extends Acts
 const FILE := "res://gather/gather.glb"
 const PAINT := "res://gather/gather.png"
 const SHAPES := preload("res://gather/shapes.gd")
-const TRUGS := [39510, 39511]                # their numbers, the same for everybody; nobody else gives these away
-const HOOKS := [[Vector3(1.575, 1.42, -0.63), 90.0], [Vector3(1.575, 1.42, 0.63), 90.0]]      # outside on the two posts at the end where no tea is made
+const TRUGS := [39510, 39511, 39512, 39513]  # two for the forest, two for the pantry. Their numbers, the same for everybody; nobody else gives these away
+static var HOOKS := [[_outside(-1.0), 90.0], [_outside(1.0), 90.0]]      # outside on the two posts at the end where no tea is made
+const PANTRY := [[Vector3(-0.795, 0.54, 0.395), -90.0], [Vector3(0.795, 0.54, 0.395), 90.0]]      # and on the posts of the pantry's wagon, seen from its rack
+const FORGOTTEN := 45.0                      # so long an empty basket of the pantry stands about before it hangs at the wagon again, seconds
+const BY := 2.3                              # so near a basket has to be to come onto your arm by itself, metres
 const PEG := 0.232                           # so far out on its hook a basket hangs
 const REACH := 0.17                          # a plant counts as aimed at when it is this near to the line of sight, metres
 
@@ -66,6 +69,11 @@ static func model(kind: String, grows := false) -> Dictionary:
 		var it: Item = load(card.own).new() if card.has("own") else Food.new() if Foods.has(kind) else Item.new()
 		it.kind = kind
 		it._dress()
+		var big: float = card.get("scale", 1.0)
+		if big != 1.0:                                       # a sack isn't drawn as large as it was made
+			var st := SurfaceTool.new()
+			st.append_from(it.skin.mesh, 0, Transform3D(Basis().scaled(Vector3.ONE * big), Vector3.ZERO))
+			it.skin.mesh = st.commit()
 		var b := it.skin.mesh.get_aabb()
 		var h := b.size * 0.5
 		_models[kind] = {mesh = it.skin.mesh, mat = it.skin.material_override, mid = b.get_center(), r = pow(h.x * h.y * h.z, 1.0 / 3.0) * 0.86, long = maxf(h.x, h.z) > h.y * 1.9}
@@ -112,10 +120,14 @@ func _ready() -> void:
 	add_child(knob)
 	knob.skin.visible = false
 	for h: Array in HOOKS:
-		_hook(h)
+		_hook(Transform3D(Basis(Vector3.UP, deg_to_rad(h[1])), h[0]))
+	var wagon := Table.on(Pantry.SPOT)
+	for h: Array in PANTRY:
+		_hook(Pantry.rack(wagon) * Transform3D(Basis(Vector3.UP, deg_to_rad(h[1])), h[0]))
+	wagon.free()
 	for i in TRUGS.size():
 		var t := kitchen.make("trug", TRUGS[i], hung(i)) as Trug
-		t.lay(hung(i), true)
+		t.lay(hung(i), true, i)
 		t._t = 9.0
 	for g: Dictionary in Clearing.camp().get("gather", HERE):
 		var kind: String = NAMES.get(g.kind, g.kind)
@@ -181,9 +193,9 @@ func _with_the_sky() -> void:
 					_models[k].mat.set_shader_parameter("warmth", _models[k].warm * much)
 
 
-func _hook(h: Array) -> void:
+func _hook(at: Transform3D) -> void:
 	var b := StaticBody3D.new()
-	b.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(h[1])), h[0])
+	b.transform = at
 	b.collision_layer = 1
 	b.collision_mask = 0
 	var skin := Paint.part(FILE, "Hook")
@@ -199,10 +211,15 @@ func _hook(h: Array) -> void:
 	hooks.append(b)
 
 
+## a place for a hook on the outer face of a post of the cart
+static func _outside(z: float) -> Vector3:
+	var p := ThinCart.post(1.0, z)
+	return Vector3(p.x + ThinCart.post_half() - 0.004, 1.42, p.z)
+
+
 ## how a basket hangs on hook number `i`
 func hung(i: int) -> Transform3D:
-	var at := Transform3D(Basis(Vector3.UP, deg_to_rad(HOOKS[i][1])), HOOKS[i][0])
-	return at * Transform3D(Basis(), Vector3(0, 0.021 - Trug.HANDLE, PEG))
+	return hooks[i].transform * Transform3D(Basis(), Vector3(0, 0.021 - Trug.HANDLE, PEG))
 
 
 ## the basket that hangs on this hook
@@ -210,7 +227,7 @@ func on_hook(what: Object) -> Trug:
 	var i := hooks.find(what) if what is StaticBody3D else -1
 	if i >= 0:
 		for t in trugs():
-			if t.hooked and t._to.origin.distance_to(hung(i).origin) < 0.1:
+			if t.hooked and t.hook == i:
 				return t
 	return null
 
@@ -270,6 +287,25 @@ func trug_of(who: int) -> Trug:
 		if t.worn == who:
 			return t
 	return null
+
+
+## The basket that takes one more of these for this cook: the one on their arm, or one within a step or two, the emptiest first
+func trug_for(who: int, kind: String) -> Trug:
+	var mine := trug_of(who)
+	if mine and mine.room(kind):
+		return mine
+	var best: Trug = null
+	var feet: Vector2 = kitchen.cooks[who].place
+	for t in trugs():
+		if t.worn == 0 and t.room(kind) and Vector2(t.global_position.x, t.global_position.z).distance_to(feet) < BY \
+				and (best == null or t.things.size() < best.things.size() or t.things.size() == best.things.size() and t.global_position.distance_to(kitchen.cooks[who].head) < best.global_position.distance_to(kitchen.cooks[who].head)):
+			best = t
+	return best
+
+
+## the hooks on the wagon go where it goes, and the baskets with them
+func station_takes(station: String) -> Array:
+	return hooks.slice(HOOKS.size()) + trugs().filter(func(t: Trug) -> bool: return t.hooked and t.hook >= HOOKS.size()) if station == "pantry" else []
 
 
 ## The plant you look at: [patch, number], or [-1, -1]. `far`: no further away than this
@@ -510,7 +546,7 @@ func _real(who: int, kind: String, data: PackedByteArray, new: int, at: Transfor
 	var it := kitchen.make(kind, new, at.orthonormalized())
 	if not data.is_empty():
 		it.unpack(data)
-	it.home = Transform3D(Basis(), Vector3(0.2, Kitchen.TOP + 0.1, -0.5))
+	it.home = Places.on_counter("tray_1", 0.1)
 	it.set_boss(who)
 	it.reset_physics_interpolation()
 	return it
@@ -531,7 +567,33 @@ func _may_wear(who: int, id: int) -> bool:
 func _do_lay(_who: int, id: int, at: Transform3D, on_hook: bool) -> void:
 	var t := kitchen.thing(id) as Trug
 	if t:
-		t.lay(at, on_hook)
+		t.lay(at, on_hook, hook_at(at.origin) if on_hook else -1)
+
+
+func hook_at(p: Vector3) -> int:
+	var best := 0
+	for i in hooks.size():
+		if hung(i).origin.distance_to(p) < hung(best).origin.distance_to(p):
+			best = i
+	return best
+
+
+## One out of a crate of the pantry, whose heap never ends. `n`: the how manieth in a row
+func _may_stock(who: int, id: int, kind: String, _n: int, _data: PackedByteArray) -> bool:
+	var t := kitchen.thing(id) as Trug
+	var p := kitchen.get_node_or_null("Pantry") as Pantry
+	return t != null and t.worn == who and p != null and p.has(kind) and Foods.has(kind) and t.things.size() < Trug.MOST
+
+
+func _do_stock(who: int, id: int, kind: String, n: int, data: PackedByteArray) -> void:
+	if not _may_stock(who, id, kind, n, data):
+		return
+	var at := (kitchen.get_node("Pantry") as Pantry).dips(kind, n)
+	if at.origin == Vector3.INF:
+		return
+	_throw(kind, at, kitchen.thing(id), data)
+	(kitchen.thing(id) as Trug).fill_t = 0.6
+	Sfx.play("grab", at.origin, 0.35, randf_range(1.0, 1.2))
 
 
 ## something from your hand goes in
@@ -561,7 +623,10 @@ func _do_take_out(who: int, id: int, kind: String, data: PackedByteArray, new: i
 	var it := _real(who, kind, data, new, at)
 	if v != Vector3.ZERO:
 		if who == kitchen.me():
-			it.fly(v, Vector3(randf_range(-4, 4), randf_range(-2, 2), randf_range(-4, 4)))
+			it.fly(v, Vector3(randf_range(-2, 2), randf_range(-2, 2), randf_range(-2, 2)))
+			var was := it.angular_damp                       # it comes out of a heap and goes into one: a tomato doesn't roll away over the table by itself
+			it.angular_damp = 9.0
+			it.create_tween().tween_callback(func() -> void: it.angular_damp = was).set_delay(2.5)
 		else:
 			var p := at.origin
 			p.y = kitchen.top_at(Vector2(p.x, p.z)) + 0.015
@@ -596,7 +661,7 @@ func _do_start(_who: int) -> void:
 		if t:
 			t.things.clear()
 			t._dirty = true
-			t.lay(hung(i), true)
+			t.lay(hung(i), true, i)
 	grow(day)
 
 
@@ -635,8 +700,14 @@ func _process(dt: float) -> void:
 		var t := trug_of(c.peer)
 		if t:
 			t.aside = move_toward(t.aside, 1.0 if _finds_there(c) else 0.0, dt * 3.5)
-		c.burden = Trug.arm_place(c, t.tucked(c), t.aside) if t else null
+			t.fill_t = maxf(0.0, t.fill_t - dt)
+			t.fills = move_toward(t.fills, 1.0 if t.fill_t > 0.0 else 0.0, dt * 4.0)
+		c.burden = Trug.arm_place(c, t.tucked(c), t.aside, smoothstep(0.0, 1.0, t.fills)) if t else null
 	for t in trugs():
+		if t.hooked:                                         # its hook may be on its way with the whole wagon
+			t.hangs_at(hung(t.hook))
+		elif t.worn == 0 and t.things.is_empty() and t.id in TRUGS.slice(HOOKS.size()) and kitchen.host():
+			_back(t, dt)
 		t.frame(dt)
 		if t.worn and kitchen.host() and not kitchen.cooks.has(t.worn):      # its cook has left the game
 			var p := t.global_position
@@ -671,6 +742,21 @@ func _process(dt: float) -> void:
 	var f := kitchen.flat
 	if knob.skin.visible and (f == null or f.over != knob or f.working()):
 		knob.skin.visible = false
+
+
+## an empty one of the pantry's that somebody left standing somewhere
+func _back(t: Trug, dt: float) -> void:
+	for c: Cook in kitchen.cooks.values():
+		if c.place.distance_to(Vector2(t.global_position.x, t.global_position.z)) < 3.0:
+			t.left = 0.0
+			return
+	t.left += dt
+	if t.left > FORGOTTEN:
+		t.left = 0.0
+		for i in range(hooks.size() - 1, -1, -1):
+			if free_hook(i):
+				act("lay", [t.id, hung(i), true])
+				return
 
 
 func _exit_tree() -> void:

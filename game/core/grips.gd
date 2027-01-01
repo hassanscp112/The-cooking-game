@@ -16,6 +16,8 @@ const LEAN := 0.55               # a handle may lie so slanted in the fist, radi
 const ROOM := 0.043              # half the width of the fist
 const INWARDS := 0.80            # radians, see ahead()
 
+const ELBOWS := 0.9              # so far they go out to the sides when both hands lift a pot by its loops
+
 static var _tips := {}
 
 
@@ -23,7 +25,7 @@ static var _tips := {}
 static func handle(card: Dictionary, near: Vector3) -> Dictionary:
 	var win := {}
 	var least := INF
-	if card.has("palm"):                                         # food lies in the open hand
+	if card.has("palm") or card.has("left") and _far(card.grips[-1], near) > 0.05 and absf(near.x) < card.grips[-1].edge.x:      # food lies in the open hand, and a tray on it
 		return win
 	for g: Dictionary in card.grips:
 		var b := _bar(g)
@@ -32,6 +34,8 @@ static func handle(card: Dictionary, near: Vector3) -> Dictionary:
 			if d < least:
 				least = d
 				win = b
+	if win and card.grips.any(func(g: Dictionary) -> bool: return g.has("edge") and absf(near.y - float(g.y)) < 0.08 and _far(g, near) < least - 0.05):      # a hand at the edge of a board or a tray isn't at its handle
+		return {}
 	return win
 
 
@@ -46,7 +50,7 @@ static func _bar(g: Dictionary) -> Dictionary:
 
 ## Which end of the handle the thing's work is at: 1 beyond `to`, -1 beyond `bar`, 0 neither
 static func tip(card: Dictionary, g: Dictionary) -> float:
-	if g.has("mug") or g.has("loop") or g.has("cup") or not card.has("solid"):
+	if g.has("mug") or g.has("loop") or g.has("rail") or g.has("cup") or not card.has("solid"):
 		return 0.0
 	var key := "%s%v" % [card.get("model", ""), g.bar]
 	if not _tips.has(key):
@@ -64,11 +68,15 @@ static func wrong(t: Vector3, end: float, up: Vector3) -> float:
 
 
 ## How far a tool is turned round when you carry it and when it works: its working end away from you and a good bit inwards, because a fist
-## holds a stick across the arm and not along it. `own`: how it is tilted. The answer is to add to where the cook looks; NAN: this has no such end
-static func ahead(card: Dictionary, use: Transform3D, own: Basis, side: float) -> float:
+## holds a stick across the arm and not along it. `own`: how it is tilted. The answer is to add to where the cook looks; NAN: this has no such end.
+## `flat`: laid down, the thumb points there instead. That is the same, except for what was held with the thumb up, like a pestle: its foot comes to lie outwards
+static func ahead(card: Dictionary, use: Transform3D, own: Basis, side: float, flat := false) -> float:
 	var g := handle(card, use * Fingers.hollow(0.013))
 	var end := tip(card, g) if g else 0.0
-	var way := own * (g.to - g.bar as Vector3).normalized() * end if g else Vector3.ZERO
+	var u := (g.to - g.bar as Vector3).normalized() if g else Vector3.ZERO
+	if flat and end != 0.0 and absf(use.basis.x.dot(u)) > 0.5:
+		end = -signf(use.basis.x.dot(u)) * side
+	var way := own * u * end
 	if Vector2(way.x, way.z).length() < 0.25:
 		return NAN
 	return INWARDS * side - atan2(-way.x, -way.z)
@@ -157,7 +165,8 @@ static func best(card: Dictionary, side: float, near: Vector3, arm: Vector3) -> 
 
 ## The same question for picking something up from where it lies: the hand comes from above and the arm stays straight.
 ## `up` is the way up in the thing's space.
-static func easy(card: Dictionary, side: float, near: Vector3, arm: Vector3, up: Vector3) -> Transform3D:
+## `keep`: where the thumb points now, if it had better stay there
+static func easy(card: Dictionary, side: float, near: Vector3, arm: Vector3, up: Vector3, keep := Vector3.ZERO) -> Transform3D:
 	var g := handle(card, near)
 	if g.is_empty() or _far_any(card, near) < _far(g, near) - 0.001:
 		if not card.has("palm") or not card.grips[0].has("bar"):
@@ -166,13 +175,14 @@ static func easy(card: Dictionary, side: float, near: Vector3, arm: Vector3, up:
 	var a := arm.normalized()
 	var u := (g.to - g.bar as Vector3).normalized()
 	var over := up - u * up.dot(u)
-	if g.has("cup") or over.length() < 0.35:                       # it stands: just as it is held
+	if g.has("cup") or g.has("loop") or over.length() < 0.35:                       # it stands: just as it is held
 		return _held(g, tip(card, g), side, near, a, up)
 	over = over.normalized()
 	var end := tip(card, g)
 	var least := INF
 	var win := Transform3D()
 	var c := Geometry3D.get_closest_point_to_segment(near, g.bar, g.to)
+	var over_it: bool = g.has("thin") and absf(u.cross(stands_out(g)).dot(up)) > 0.7      # a saw lies flat: a hand may come over its blade too
 	for one: float in [1.0, -1.0]:
 		var t := u * one
 		var w0 := over.cross(t) * side                             # the back of the hand straight up
@@ -182,22 +192,35 @@ static func easy(card: Dictionary, side: float, near: Vector3, arm: Vector3, up:
 			var lean := lean_for(t, a)
 			var z := w * cos(lean) - t * sin(lean)
 			var cost := pow(z.angle_to(a), 2.0) + 0.9 * (1.0 - y.dot(up))
-			cost += 2.5 * keep_out(g, t, w, side).angle_to(w)          # not from inside the pot
-			cost += 0.6 * wrong(t, end * one, up)
+			cost += 0.0 if over_it else 2.5 * keep_out(g, t, w, side).angle_to(w)          # not from inside the pot
+			cost += 0.6 * wrong(t, end * one, up) + (2.5 if t.dot(keep) < -0.3 else 0.0)
 			if cost < least:
 				least = cost
 				win = fist_at(t, w, lean, side, c, float(g.r))
 	return win
 
 
+## A fist where `g` has it, with the thumb along the handle (1) or against it (-1), which way that is, and what it means for `wrong`. `up` is the way up in the thing's space.
+## Nothing if there is no plain handle: then there is no choice
+static func thumbed(card: Dictionary, g: Transform3D, side: float, arm: Vector3, up: Vector3, one: float) -> Array:
+	var on := g * Fingers.hollow(0.013)
+	var h := handle(card, on)
+	if h.is_empty() or h.has("mug") or h.has("loop") or h.has("cup"):
+		return []
+	var a := arm.normalized()
+	var end := tip(card, h)
+	return [_held(h, end, side, on, a, up, one), (h.to - h.bar as Vector3).normalized() * one, end * one]
+
+
 ## held as it is used, with the arm straight behind it
-static func _held(g: Dictionary, end: float, side: float, near: Vector3, a: Vector3, up: Vector3) -> Transform3D:
+static func _held(g: Dictionary, end: float, side: float, near: Vector3, a: Vector3, up: Vector3, one := 0.0) -> Transform3D:
 	var c := Geometry3D.get_closest_point_to_segment(near, g.bar, g.to)
 	var u := (g.to - g.bar as Vector3).normalized()
-	var one := 1.0
+	if g.has("loop"):                                          # with a hand on each side of a pot the elbows are out
+		a = (a + stands_out(g) * ELBOWS).normalized()
 	var s := up - a * 0.3
-	if strain(-u, a, s, side) + wrong(-u, -end, up) < strain(u, a, s, side) + wrong(u, end, up) - 0.05:
-		one = -1.0
+	if one == 0.0:
+		one = -1.0 if strain(-u, a, s, side) + wrong(-u, -end, up) < strain(u, a, s, side) + wrong(u, end, up) - 0.05 else 1.0
 	var t := u * one
 	var w := a - t * a.dot(t)
 	w = w.normalized() if w.length() > 0.05 else t.cross(Vector3(0.3, 0.8, 0.5)).normalized()
@@ -206,19 +229,23 @@ static func _held(g: Dictionary, end: float, side: float, near: Vector3, a: Vect
 
 
 ## which way a jug's or a pot's handle stands out
-static func _stands_out(g: Dictionary) -> Vector3:
+static func stands_out(g: Dictionary) -> Vector3:
 	var m: Vector3 = (g.bar + g.to) * 0.5
-	return Vector3(m.x, 0, m.z).normalized() if g.has("mug") or g.has("loop") else Vector3.ZERO
+	return Vector3(m.x, 0, m.z).normalized() if g.has("mug") or g.has("loop") or g.has("rail") else Vector3.ZERO
 
 
 ## Rolled round the handle no further than its thing lets the hand: the arm comes from outside, the fingers go through between the two
 static func keep_out(g: Dictionary, t: Vector3, w: Vector3, side: float) -> Vector3:
-	var out := _stands_out(g)
+	var out := stands_out(g)
 	if out == Vector3.ZERO:
 		return w
 	out = (out - t * out.dot(t)).normalized()
-	var off := atan2(t.dot(out.cross(w)), out.dot(w)) * side       # 0: the arm goes straight away from it. Up to PI/2: the knuckles are outside
-	return out.rotated(t, clampf(off, -0.5, 1.9) * side)
+	var off := atan2(t.dot(out.cross(w)), out.dot(w)) * side       # 0: the arm goes straight away from it. -PI/2: the back of the hand is outside, PI/2: it would be between handle and jug
+	if g.has("rail"):                                              # beside a tray: only fingers fit between handle and wood
+		return out.rotated(t, clampf(off, -1.75, 0.35) * side)
+	if g.has("loop"):                                              # a pot is lifted from below, its hands lie under the loops with the palms up
+		return out.rotated(t, clampf(off, -0.5, 0.6) * side)
+	return out.rotated(t, clampf(off, -1.9, 0.5) * side)
 
 
 static func _far_any(card: Dictionary, near: Vector3) -> float:
@@ -282,7 +309,9 @@ static func _place(g: Dictionary, s: float, near: Vector3, arm: Vector3) -> Tran
 	if g.has("rim"):
 		var free := flat.cross(Vector3.UP * -s)                    # the side of the thing where this arm is comfortable
 		var out := Vector3(near.x, 0, near.z)
-		out = (free + out.normalized() * float(g.get("near", 0.45))).normalized() if out.length() > 0.02 else free
+		out = out.normalized() if out.length() > 0.02 else Vector3.ZERO
+		out -= flat * minf(0.0, out.dot(flat))                     # never round to its far side, wherever you point
+		out = (free + out * float(g.get("near", 0.45)) + flat * 0.20).normalized()
 		var y := (out + Vector3.DOWN * 0.10).normalized()
 		var x := (Vector3.UP * -s)
 		x = (x - y * x.dot(y)).normalized()
@@ -300,6 +329,8 @@ static func _place(g: Dictionary, s: float, near: Vector3, arm: Vector3) -> Tran
 	var n := Vector3.ZERO
 	var least := INF
 	for m: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:      # the nearest edge, better one on your side
+		if m.dot(flat) < -0.35:                      # not the far one
+			continue
 		var d := absf(m.x) * h.x + absf(m.z) * h.y - m.dot(p) - 0.12 * m.dot(flat)
 		if d < least:
 			least = d
@@ -310,8 +341,13 @@ static func _place(g: Dictionary, s: float, near: Vector3, arm: Vector3) -> Tran
 	else:
 		p.z = h.y * n.z
 		p.x = clampf(p.x, -h.x + 0.04, h.x - 0.04)
-	var z := (n + flat * 0.5).normalized()
+	var z := (n + flat * 0.75).normalized()
 	return _at(Basis(Vector3.UP.cross(z), Vector3.UP, z), p - n * 0.035, Vector3(0, -0.0185, -0.048))
+
+
+## The open hand flat under a tray, the palm up. `at`: where on its underside the middle of the palm is, `arm`: from there to the elbow, level
+static func borne(at: Vector3, arm: Vector3) -> Transform3D:
+	return _at(Basis(Vector3.DOWN.cross(arm), Vector3.DOWN, arm), at, Vector3(0, -0.020, -0.030))
 
 
 static func _at(b: Basis, c: Vector3, palm_spot: Vector3) -> Transform3D:

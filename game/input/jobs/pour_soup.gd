@@ -1,5 +1,6 @@
 extends HandJob
 ## Pouring something liquid, out of a ladle, a jug, a bowl or a whole pot. Pull down and it tips, push up and it comes back.
+## A whole bucket, or a bowl that goes back into the big pot, tips over by itself as long as you press: there nobody measures.
 ## It is held to the right of what you fill, so that nothing hides the stream, and it rises while it runs: the longer the fall, the better.
 
 var _on: Item
@@ -12,6 +13,10 @@ var _aim := Vector3.INF           # into a wide trough it runs where you look, n
 
 func title() -> String:
 	return "pour"
+
+
+func on_tray() -> bool:
+	return true
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
@@ -61,9 +66,16 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		_stop += dt
 		_tip = 0.0
 		drag = Vector2.ZERO
+	if _by_itself() and _stop < 0.0 and _t > 0.35:
+		_tip += dt * 0.9
 	_tip = clampf(_tip + drag.y * (4.4 if f.hand().held.kind == "jug" else 2.9), 0.0, 1.5 if f.hand().held.kind == "ladle" else 1.95)
 	_shown = Glide.ease_to(_shown.x, _shown.y, maxf(_tip, 0.14 * smoothstep(0.1, 0.4, _t) * float(_stop < 0.0)), 0.16, dt)
 	return _over(_shown.x)
+
+
+func _by_itself() -> bool:
+	var it := f.hand().held
+	return it is Bucket or it.kind != "jug" and it.kind != "ladle" and _on.card.has("hangs")
 
 
 func lost() -> bool:
@@ -107,7 +119,7 @@ func _over(tip: float, place := Vector3.INF) -> Transform3D:
 	else:
 		level = f._turned(place if place != Vector3.INF else _on.global_position, true)
 		to = see * Vector3(-0.92, 0, -0.39)
-		if it.kind == "jug":                                 # its handle stays behind
+		if it.card.grips[0].has("mug"):                      # its handle stays behind
 			level = Basis(Vector3.UP, f.cook.yaw - 0.40)
 			to = level * Vector3.LEFT
 	if place != Vector3.INF and it.card.has("two"):          # onto the ground: forward and to your left, so that you see it fly and neither arm lies across the picture

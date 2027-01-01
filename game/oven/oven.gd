@@ -218,6 +218,13 @@ func inside(place: Vector3) -> bool:
 	return absf(p.x) < 0.44 and p.y > -0.05 and p.y < 0.36 and p.z > -0.48 and p.z < 0.70
 
 
+## Where a cook stands to reach in with the arm on this side: as far away as now, but with that shoulder before the mouth
+func stands(c: Cook, side: float) -> Vector2:
+	var p := room.to_local(Vector3(c.place.x, room.global_position.y, c.place.y))
+	var to := room.to_global(Vector3(-0.20 * side, 0, maxf(p.z, 1.0)))
+	return Vector2(to.x, to.z)
+
+
 ## its front counts too for whoever wants to put something in there
 func before(place: Vector3) -> bool:
 	var p := room.to_local(place)

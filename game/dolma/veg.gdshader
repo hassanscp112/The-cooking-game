@@ -1,7 +1,7 @@
 // Zucchini, aubergine, pepper, tomato, a rib, a boiled onion, and the corer: one net for all of them, so that a whole pot is one picture call.
 // Where the net lies comes out of a small table (VegView.SHAPES); x is the long way, the closed end is at the minus.
 //
-// INSTANCE_CUSTOM: x where the cap is, 0 on it .. 1 lying behind it; y how full it is, 1 to the rim, less than 0 not opened yet;
+// INSTANCE_CUSTOM: x 0 the cap is on it, 1 without its cap, 2 only the cap, its rim at zero; y how full it is, 1 to the rim, less than 0 not opened yet;
 // z which kind and a number of its own; w how far the filling is done (of the piece that is cut out: whose it is)
 // COLOR (of the instance): r cooked, g burnt, b the filling climbs out, a shiny with sauce
 shader_type spatial;
@@ -89,7 +89,7 @@ void vertex() {
 	nn.y /= ways.z;
 	nn.z *= ways.z;
 	disc = out_ * at.y / max(max(ways.w, hole.w), 0.02);
-	if (part == 2.0 || part == 3.0) {                      // the cap flies off, turns over in the air and lies down behind
+	if (part == 2.0 || part == 3.0) {                      // the cap
 		float off = INSTANCE_CUSTOM.x;
 		float base = texelFetch(shapes, ivec2(CAP, k), 0).x;
 		p.x += lift * 0.45 * (1.0 - off) * step(0.0, INSTANCE_CUSTOM.y);
@@ -106,18 +106,15 @@ void vertex() {
 			nn.x = m2.x;
 			nn.yz += to * (m2.y - m.y);
 		}
-		if (off > 0.001) {
-			float t = off * 6.28318;
-			float low = texelFetch(shapes, ivec2(0, k), 0).x;
-			vec2 q = vec2(p.x - base, p.z);
-			q = vec2(q.x * cos(t) - q.y * sin(t), q.x * sin(t) + q.y * cos(t));
-			p.x = q.x + mix(base, low + 0.001, off) + sin(off * 3.14159) * 0.075;
-			p.z = q.y - 0.078 * off;
-			nn.xz = vec2(nn.x * cos(t) - nn.z * sin(t), nn.x * sin(t) + nn.z * cos(t));
+		p.x -= base * step(1.5, off);
+		if (off > 0.5 && off < 1.5) {
+			p = vec3(0.0);
 		}
+	} else if (INSTANCE_CUSTOM.x > 1.5) {
+		p = vec3(0.0);
 	}
 	float bend = texelFetch(shapes, ivec2(DONE, k), 0).a * (0.6 + 0.8 * mine);
-	p.z += bend * (p.x * p.x - 0.0008) * step(INSTANCE_CUSTOM.x, 0.001);
+	p.z += bend * (p.x * p.x - 0.0008) * step(INSTANCE_CUSTOM.x, 1.5);
 	VERTEX = (MODELVIEW_MATRIX * vec4(p, 1.0)).xyz;
 	NORMAL = normalize((MODELVIEW_MATRIX * vec4(nn, 0.0)).xyz);
 	UV = vec2(UV.x, float(row - first) / float(max(last - first, 1)));

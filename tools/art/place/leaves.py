@@ -298,8 +298,8 @@ def litter(high):
     q = here + (g.random((26000, 2)) * 2 - 1) * 12
     o = at.outside(q)
     d, td = np.abs(at.road.at(q)[1]), np.abs(at.track.at(q)[1])
-    fire = np.hypot(q[:, 0] - at.FIRE[0], q[:, 1] - at.FIRE[2])
-    cart = np.hypot(np.maximum(np.abs(q[:, 0]) - 1.6, 0), np.maximum(np.abs(q[:, 1]) - .6, 0))
+    fire = np.minimum(np.hypot(q[:, 0] - at.FIRE[0], q[:, 1] - at.FIRE[2]), np.hypot(q[:, 0] - at.CAMP_FIRE[0], q[:, 1] - at.CAMP_FIRE[2]))
+    cart = np.hypot(np.maximum(np.abs(q[:, 0]) - 1.6, 0), np.maximum(np.abs(q[:, 1]) - .3, 0))
     heap = at.N1.fbm(at.lift(q, 11.), .7, 3)
     want = .030 + .10 * step(-1.2, 1., o) + .10 * step(.52, .66, heap)
     for i in range(len(at.L['logs'])):                               # blown against the logs from outside

@@ -2,6 +2,7 @@
 # Two players at the big pot, no screen: one stirs, the other comes to help, both let go. Both must see the same ladle and the same soup, and each other's hands on it.
 #   tests/bigpot_two.sh      (about 28 seconds)
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=$(mktemp -d)
 N=$(($(date +%s) + 3))
 play() { timeout 50 godot --headless --max-fps 60 res://tests/bigpot_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }

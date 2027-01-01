@@ -5,6 +5,9 @@ extends RefCounted
 ## `follow` does the same with its own clock, or, for a goal that hops about, runs after it loosely.
 
 const HOP := 0.03                # a goal that jumps further than this in one frame is a new goal
+const TWIST := 0.15              # the same, radians
+const FLEES := 9.0               # metres a second, the fastest a goal may move
+const SPINS := 30.0              # radians a second
 
 var x := Transform3D()           # where it is
 var v := Vector3.ZERO            # metres a second
@@ -42,6 +45,41 @@ func set_to(at: Transform3D) -> void:
 	_aw = Vector3.ZERO
 
 
+## the same movement goes on, only measured from somewhere else on the thing
+func moved_to(at: Transform3D) -> void:
+	if lost(at, "a hand"):
+		return
+	x = at.orthonormalized()
+	turn_to()
+
+
+## everything it is about turned round the middle: that from which it is measured has turned the other way
+func turned_by(b: Basis) -> void:
+	x = Transform3D(b, Vector3.ZERO) * x
+	v = b * v
+	w = b * w
+	_a = b * _a
+	_aw = b * _aw
+	_g = Transform3D(b, Vector3.ZERO) * _g
+	_gv = b * _gv
+	_gw = b * _gw
+	_e = b * _e
+	_ev = b * _ev
+	_r = b * _r
+	_rv = b * _rv
+
+
+## it goes on as before, only no faster down than this, metres a second
+func sinks_no_more(most: float) -> void:
+	v.y = maxf(v.y, -most)
+	_a.y = maxf(_a.y, 0.0)
+
+
+## no later than in so many seconds: you stop here, and what is on a longer way would fly on without you
+func there_by(secs: float) -> void:
+	_left = minf(_left, secs)
+
+
 ## the goal is a different one from now on
 func turn_to() -> void:
 	_step = 0
@@ -59,8 +97,13 @@ func reach(goal: Transform3D, left: float, dt: float) -> void:
 			x.origin += v * dt
 			x.basis = _spin(w * dt) * x.basis
 			return
-	var gv := ((goal.origin - _g.origin) / dt).limit_length(9.0)
-	var gw := (_turned(goal.basis * _g.basis.inverse()) / dt).limit_length(30.0)
+	var gv := (goal.origin - _g.origin) / dt
+	var gw := _turned(goal.basis * _g.basis.inverse()) / dt
+	if gv.length() > FLEES or gw.length() > SPINS:              # no goal moves like that: it is another one. From here to there, or the hand would leap as far as the goal did
+		gv = Vector3.ZERO
+		gw = Vector3.ZERO
+		_g = goal
+		_step = 1
 	if _step == 1:
 		_step = 2
 		_e = x.origin - _g.origin
@@ -100,7 +143,7 @@ func follow(goal: Transform3D, time: float, dt: float, loose := false) -> void:
 		return
 	if _step == 0:
 		_left = time
-	elif _step == 2 and ((goal.origin - _g.origin) - _gv * dt).length() > HOP:
+	elif _step == 2 and (((goal.origin - _g.origin) - _gv * dt).length() > HOP or (_turned(goal.basis.orthonormalized() * _g.basis.inverse()) - _gw * dt).length() > TWIST):
 		_step = 0
 		_left = maxf(_left, time * 0.7)
 	reach(goal, _left, dt)

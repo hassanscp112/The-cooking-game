@@ -26,6 +26,7 @@ var _saw := 0.0
 var _steps := PackedFloat32Array()
 var _tell := 0.0
 var _going := false
+var _tip := 0.0                 # which way across the roll the blade points
 
 
 func title() -> String:
@@ -54,6 +55,7 @@ func hover(dt: float) -> Variant:
 	_a = lerpf(_a, clampf(w.y, _seat.from, _seat.to), k)
 	_up = 1.0
 	_d = _surface(_s)
+	_point()
 	return _pose()
 
 
@@ -69,6 +71,7 @@ func begin(_on: Item, at: Vector3) -> void:
 	_steps.clear()
 	_tell = 0.0
 	_going = true
+	_point()
 
 
 func _clamp_s(s: float) -> float:
@@ -131,10 +134,20 @@ func _turn_spit(by: float, dt: float) -> void:
 	_seat.on.shove(clampf(by / maxf(dt, 0.005) * 0.12, -1.2, 1.2), 0.15)
 
 
+## The blade points away from whoever holds it and across in front of them, wherever they stand round the meat
+func _point() -> void:
+	var h := f.hand()
+	var arm := _seat.point(_s, _a, _d) - f.cook.shoulder(h.side)
+	var want := Vector3(arm.x, 0.0, arm.z).normalized() * 0.7 - f.cook.facing().x * h.side
+	var is_ := _seat.side(_a).cross(_seat.along() * _seat.way).dot(want)
+	if _tip == 0.0 or absf(is_) > 0.15:
+		_tip = signf(is_) if is_ != 0.0 else 1.0
+
+
 func _pose() -> Transform3D:
 	var n := _seat.side(_a)
 	var m := _seat.along() * _seat.way
-	var t := n.cross(m) * _seat.tip
+	var t := n.cross(m) * _tip
 	var y := -m * cos(LEAN) + n * sin(LEAN)
 	var b := Basis(y.cross(-t), y, -t)
 	var lift := 0.030 * smoothstep(0.0, 1.0, _up)
