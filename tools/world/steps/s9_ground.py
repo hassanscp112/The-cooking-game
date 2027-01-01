@@ -167,7 +167,7 @@ class Details:
     # ---- the rules on this ground ----
     def ground(s, month):
         """Everything about the ground that the rules ask for (GROUND in s9_laws), for every cell."""
-        g = s.g; return dict(slope=g.angle, sunny_side=s.sunny_side, sun_share=g.share(month), open=s.open, trees=s.trees, edge=s.edge, hollow=g.cold_air(month), damp_spot=np.clip(.5 + (g.damp(month) - np.median(g.damp(month))) * 1.2, 0, 1), water=s.water, above=s.above, shelter=s.shelter, deep=g.deep, burnt=s.burnt)
+        g = s.g; return dict(slope=g.angle, sunny_side=s.sunny_side, sun_share=g.share(month) * (1 - .8 * s.trees), open=s.open, trees=s.trees, edge=s.edge, hollow=gaussian_filter(g.cold_air(month), 30 / s.cell), damp_spot=np.clip(.5 + (g.damp(month) - np.median(g.damp(month))) * 1.2, 0, 1), water=s.water, above=s.above, shelter=s.shelter, deep=g.deep, burnt=s.burnt)
 
     def _all(s, day, hour_):
         month = int(np.searchsorted(np.cumsum([31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]), (day if day is not None else 196) % 365, 'right')); key = (day, hour_)

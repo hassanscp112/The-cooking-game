@@ -10,7 +10,7 @@ Where the laws come from:
 - Snow: falls below about 1 C, melts 3 mm a day for every degree (Hock 2003: 2 to 6). Fresh snow 100 kg a m3, old snow 300.
 - Ice on still water: thickness squared grows with the cold (Stefan; 2.5 cm times the root of the degree days, 1.7 to 3.5 in books, less under snow). Water follows the air with a delay of ten days.
 - Heat through the day: lowest at sunrise, highest at three (the same curve as s7_slopes).
-- Dew, hoarfrost and mist: clear sky and little wind let the ground lose its heat (Monteith 1957; most dew at .5 to 1 m/s, hardly any above 3); cold air runs into hollows (s7_slopes gives how much)
+- Dew, hoarfrost and mist: clear sky and little wind let the ground lose its heat (Monteith 1957; most dew at .5 to 1 m/s, hardly any above 3); cold air runs off the slopes into hollows (s7_slopes gives how much), so mist lies on flat ground and in hollows; it shades itself and warms slowly, half of it is gone an hour and a half after sunrise (220 weather stations, hour by hour)
 - Leaves come with the sum of warmth above 5 C since the coldest day and go with short days and cold together (Delpierre 2009); numbers tuned on the Americas, proven elsewhere (s9_proof)."""
 import numpy as np
 
@@ -30,7 +30,7 @@ def work(text, env):
 WEATHER = {'rain0': ('mm', 'rain of this day, snow counted as water', 0.), 'high': ('C', 'warmest hour', 15.), 'low': ('C', 'coldest hour', 5.), 'high_last': ('C', 'warmest hour of yesterday', None), 'low_next': ('C', 'coldest hour of tomorrow', None), 'cloud': ('0 to 1', 'sky covered', .5), 'wind': ('m/s', 'at 10 m, mean of the day', 3.),
            'wind_from': ('degrees', 'where it comes from, 0 north, 90 east', 270.), 'dew_point': ('C', 'so far the air can cool before water comes out', None), 'rain_from': ('hour', 'when it starts to rain', 14.), 'rain_hours': ('h', 'how long it rains', 3.), 'thunder': ('0 or 1', 'thunderstorm', 0.), 'foggy': ('0 or 1', 'fog of the whole land (not only in hollows)', 0.), 'dusty': ('0 or 1', 'sandstorm', 0.)}
 # what the spot gives: name: (unit, what, value of open flat ground)
-GROUND = {'slope': ('degrees', 'how steep', 0.), 'sunny_side': ('-1 to 1', '1 looks to the noon sun, -1 away from it', 0.), 'sun_share': ('share', 'sun against flat open ground, shadows of hills counted', 1.), 'open': ('0 to 1', 'share of the sky it sees; .15 under thick trees', 1.), 'trees': ('0 to 1', 'ground covered by crowns', 0.), 'edge': ('m', 'to the nearest edge between trees and open ground', 200.),
+GROUND = {'slope': ('degrees', 'how steep', 0.), 'sunny_side': ('-1 to 1', '1 looks to the noon sun, -1 away from it', 0.), 'sun_share': ('share', 'sun that reaches this ground against flat open ground, shadows of hills and trees counted', 1.), 'open': ('0 to 1', 'share of the sky it sees; .15 under thick trees', 1.), 'trees': ('0 to 1', 'ground covered by crowns', 0.), 'edge': ('m', 'to the nearest edge between trees and open ground', 200.),
           'hollow': ('K', 'colder than the slopes on a clear still night', 0.), 'damp_spot': ('0 to 1', 'damp of this ground against the land around, .5 is the same', .5), 'water': ('m', 'to the nearest water', 500.), 'above': ('m', 'above that water', 5.), 'shelter': ('share', 'wind against open flat ground', 1.), 'deep': ('m', 'loose ground over the rock', 1.), 'burnt': ('years', 'since the last fire', 999.)}
 
 EACH_DAY = [      # name, unit, what, sentence
@@ -84,13 +84,13 @@ EACH_HOUR = [
     ('still', '0 to 1', 'hardly any wind', 'ramp(breeze,3,1)'),
     ('chilled', '0 to 1', 'how far the night has cooled the ground', 'pick(over(0,sun),ramp(since_set,0,5),ramp(since_rise,4,1.5))'),
     ('spot', 'C', 'air at this spot: hollows are colder on clear still nights', 'temp-hollow*clear*still*chilled'),
-    ('skin', 'C', 'grass and bare ground at the surface', 'spot-4*clear*still*open*chilled+20*max(sin(sun*PI/180),0)*(1-.75*cloud)*sun_share*open*(1-.6*soil)*over(1,snow)'),
+    ('skin', 'C', 'grass and bare ground at the surface', 'spot-4*clear*still*open*chilled+20*max(sin(sun*PI/180),0)*(1-.75*cloud)*sun_share*(1-.6*soil)*over(1,snow)'),
     ('damp', '0 to 1', 'damp of the ground here', 'clamp(soil+damp_spot-.5,0,1)'),
     ('raining', '0 or 1', 'it rains or snows now', 'over(rain0,.2)*over(hour,rain_from)*over(rain_from+rain_hours,hour)'),
     ('since_rain', 'h', 'since the last rain', 'pick(over(rain0,.2)*over(hour,rain_from+rain_hours),hour-rain_from-rain_hours,pick(raining,0,24*dry_days+hour))'),
     ('dew', '0 to 1', 'dew on grass and webs', 'ramp(dew_point-skin,-.5,2)*chilled*open*over(skin,0)*(1-raining)*over(1,snow)'),
     ('hoar', '0 to 1', 'white frost', 'ramp(dew_point-skin,-1.5,1.5)*chilled*open*over(0,skin)*(1-raining)'),
-    ('mist', '0 to 1', 'mist lying on the ground', 'max(foggy*ramp(sun,40,10),ramp(dew_point-spot,-.8,3.5)*chilled*still*(.5+.5*clear)*ramp(damp,.25,.6))*(1-raining)'),
+    ('mist', '0 to 1', 'mist lying on the ground', 'max(foggy*ramp(sun,40,10),ramp(dew_point-pick(over(5,since_rise),min(spot,low+.35*(spot-low)),spot),-.8,3.5)*pick(over(0,sun),ramp(since_set,0,5),ramp(sun,45,5))*still*(.5+.5*clear)*ramp(damp,.25,.6)*max(ramp(slope,8,2),ramp(hollow,.4,2)))*(1-raining)'),
     ('steam', '0 to 1', 'water that smokes', 'ramp(pond-spot,5,11)*ramp(wet_air,55,80)*over(.5,ice)*ramp(breeze,5,2)'),
     ('moon_height', 'degrees', 'of the moon', 'asin(cos(lat*PI/180)*cos(PI*(hour-12)/12-2*PI*moon_age/29.53))*180/PI'),
     ('moonlight', '0 to 1', 'light of the moon', 'moon*ramp(moon_height,0,20)*(1-cloud)*ramp(sun,-4,-12)'),
