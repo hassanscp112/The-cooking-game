@@ -450,7 +450,7 @@ func _putting_down() -> void:
 			for o: Item in before:
 				if o.holders:                                      # you clicked right on it: the other hand took it
 					continue
-				check("putting the %s down moves no %s" % [kind, o.kind], o.global_position.distance_to(before[o]) < 0.012, o.global_position - before[o])
+				check("putting the %s down moves no %s" % [kind, o.kind], Vector2(o.global_position.x - before[o].x, o.global_position.z - before[o].z).length() < 0.012, o.global_position - before[o])      # a carrot may turn on to its side by itself
 			if held() == null:
 				var on := it.global_position.y > 0.99 and it.global_position.y < 1.3
 				check("the %s lies on the table, or if that is full on the ground before you" % kind, on or it.global_position.y < 0.1 and it.laid and kind in ["board", "basket"], it.global_position)

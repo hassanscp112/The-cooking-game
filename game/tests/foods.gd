@@ -206,7 +206,9 @@ func _off_the_bone() -> void:
 		await wait(0.3)
 		await swipe(0.3, 0.5)
 		if turn < 1.0:                                         # wait halfway for longer than it takes a friend to give up
+			Settings.now.helps = false                            # else the knife goes on by itself
 			await wait(3.4)
+			Settings.now.helps = true
 			check("it stays half open as long as you hold", k.get_node("Cuts").boning._open.size() == 1 and not leg.skin.visible)
 			await swipe(0.4, 0.6)
 		elif turn > 3.0:
