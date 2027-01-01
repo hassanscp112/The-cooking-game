@@ -50,20 +50,34 @@ const MILD := [0.0, 0.9]                  # grams of salt in 100
 ##   after   not before that one, or those
 ##   shop    a shop of the village sells it, or all that is in it (see WARES below): travelers don't bring it any more. Bought, it is the same gift
 ##   brought what came along with it as long as travelers brought it. Now the butcher has that
+##   in evening/kits.gd stands what belongs to those that are pieces of the first kitchen: a second board, a tray, the pots on the cart. A new cart hasn't got them
 ##   gone    nobody brings it any more, but older saves know it. Its line stays: the numbers of all things in crates are counted from here
 ## A cook earns about 60 coins on the first day and 150 to 250 later on: something small every few meals, something big about once a day.
 const GIFTS := [
+	{id = "beef", price = 5, look = "Sack", foods = ["meat"], at = "pantry", say = "Beef. It asked no questions, so I carried it."},
+	{id = "bread", price = 5, look = "Crate", counter = "basket", say = "Two loaves and a bowl. I slept on one of them."},
+	{id = "blades", price = 10, look = "Crate", at = "rest", say = "A cleaver and two knives. They make people so polite."},
+	{id = "tray", price = 8, look = "Crate", parts = ["Trays"], at = "tray_stand", say = "A tray. Soup doesn't stay on my hood."},
+	{id = "jug", price = 6, look = "Kettle", journey = true, at = "jug", say = "A jug and two bowls. The jug is the thirsty one."},
+	{id = "coals", price = 25, look = "Rice", counter = "pot", say = "A pot for your cart, and coals. They are still awake."},
 	{id = "sack_1", shop = true, price = 5, look = "Sack", foods = ["black_pepper", "garlic", "potato", "oil"], at = "pantry", say = "Garlic, pepper, potatoes, oil. My eyes are still wet."},
 	{id = "tea", shop = true, price = 20, look = "Kettle", parts = ["Tea"], makes = ["tea"], at = "tea", say = "A kettle and glasses. Too quiet for me alone."},
 	{id = "bowls", shop = true, price = 8, look = "Crate", things = [["bowl", 1.255, -0.02, 40, 0.028], ["bowl", 1.255, 0.17, 100, 0.028], ["bowl", 1.255, 0.36, 200, 0.028]], at = "bowls", say = "Three more bowls. One of them wobbles."},
 	{id = "mortar", shop = true, price = 40, look = "Mortar", parts = ["Mortars"], makes = ["cold"], at = "mortar", say = "A mortar. It is heavier than I am."},
 	{id = "sack_2", shop = true, price = 12, look = "Sack", foods = ["spinach", "parsley", "lemon"], at = "pantry", say = "Something green, and lemons. I ate one like an apple."},
 	{id = "cushions", price = 15, look = "Crate", cozy = true, at = "logs", say = "Cushions. The log is hard."},
+	{id = "baskets", price = 10, look = "Crate", at = "baskets", say = "Baskets, one in the other. I forgot how many."},
+	{id = "cream", price = 12, look = "Kettle", counter = "jug", say = "Cream. I walked very slowly."},
+	{id = "second_board", price = 35, look = "Crate", at = "cutting", say = "A whole table with everything on it. I didn't dare to clear it."},
 	{id = "sack_8", price = 18, look = "Sack", foods = ["aubergine", "dill", "pomegranate"], at = "pantry", say = "A purple one. And knock on the red ones, they rattle."},
 	{id = "manqal", shop = true, price = 70, look = "Manqal", parts = ["Manqal"], makes = ["kebab"], brought = ["lamb", "tail_fat"], at = "manqal", say = "A manqal, for kebab. You need to fan it."},
+	{id = "rods", price = 15, look = "Crate", parts = ["Fishing"], at = "pond", say = "Rods, for the pond. The fish and I don't talk any more."},
 	{id = "pan", shop = true, price = 80, look = "Pan", parts = ["Frying"], makes = ["fried"], at = "pan", say = "A pan, and eggs. None of them hatched."},
 	{id = "sack_3", shop = true, price = 18, look = "Sack", foods = ["lentils", "rice", "peas", "chickpeas", "turmeric"], at = "pantry", say = "Lentils, rice, peas, chickpeas. I counted them on the way."},
 	{id = "lanterns", price = 25, look = "Crate", cozy = true, at = "lanterns", say = "Two lanterns. The third one is mine."},
+	{id = "second_pot", price = 40, look = "Rice", at = "stoves", say = "One more pot, with its own table. Mine was lonely."},
+	{id = "saws", price = 12, look = "Crate", at = "trunk", say = "Two saws, for the trees that fell over there."},
+	{id = "barrow", price = 15, look = "Crate", at = "barrow", say = "A wheelbarrow, in pieces. I rode in it until the hill."},
 	{id = "flour", shop = true, price = 110, look = "Flour", parts = ["Bakery"], makes = ["bread"], foods = ["flour"], at = "flour", say = "Flour. Do not sneeze."},
 	{id = "board", price = 12, gone = true, things = [["board", 0.05, 0.20, 90], ["knife", -0.32, 0.30, 180]]},
 	{id = "bowls_2", shop = true, price = 20, look = "Crate", things = [["bowl", 1.065, 0.36, 70, 0.028], ["bowl", 1.255, -0.02, 10, 0.053], ["bowl", 1.255, 0.17, 130, 0.053], ["bowl", 1.255, 0.36, 250, 0.053]], at = "bowls", say = "Four more bowls. The rain washed them."},
@@ -105,7 +119,7 @@ const WARES := {
 	lentils = {shop = "grocery", price = 5}, peas = {shop = "grocery", price = 5}, chickpeas = {shop = "grocery", price = 5}, beetroot = {shop = "grocery", price = 5}, chili = {shop = "grocery", price = 5},
 	tomato = {shop = "grocery", price = 6}, pepper = {shop = "grocery", price = 6}, cucumber = {shop = "grocery", price = 6},
 	flour = {shop = "grocery", price = 8}, pumpkin = {shop = "grocery", price = 10}, honey = {shop = "grocery", price = 12},
-	onion = {shop = "grocery", price = 0, start = true}, carrot = {shop = "grocery", price = 0, start = true}, mushroom = {shop = "grocery", price = 0, start = true},
+	onion = {shop = "grocery", price = 0, start = true}, carrot = {shop = "grocery", price = 0, start = true}, mushroom = {shop = "grocery", price = 2},
 	tail_fat = {shop = "butcher", price = 6}, bone = {shop = "butcher", price = 8}, lamb = {shop = "butcher", price = 12}, chicken = {shop = "butcher", price = 14},
 	bowls = {shop = "gear", price = 8, gift = "bowls", called = "Three bowls"}, bowls_2 = {shop = "gear", price = 20, gift = "bowls_2", called = "Four bowls"},
 	tea = {shop = "gear", price = 20, gift = "tea", called = "Tea kettle"}, mortar = {shop = "gear", price = 40, gift = "mortar", called = "Mortar"}, manqal = {shop = "gear", price = 60, gift = "manqal", called = "Kebab grill"},

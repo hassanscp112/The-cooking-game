@@ -52,7 +52,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	if _own >= 0.0:
 		_waits += dt
 		if _own < ALONE - 0.23 or _g.ml(it) < 4.0 or _waits > MOST:      # it stays tipped until all is out
-			_own += dt * (0.55 if _own < 0.30 and _g.rolls(it) else 1.0)      # chickpeas tumble out, one after the other
+			_own += dt * (0.55 if _own < 0.30 else 1.0)      # it comes out one after the other, not all at once
 		_tip = most * smoothstep(0.0, 0.30, _own) * (1.0 - smoothstep(ALONE - 0.22, ALONE, _own))
 	else:
 		if drag.y < -0.0005:                                     # pushed up: then it waits there

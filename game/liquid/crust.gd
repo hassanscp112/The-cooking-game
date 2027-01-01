@@ -11,6 +11,7 @@ var mat := ShaderMaterial.new()
 var film := 0.0                  # how much has dried on the wall, 0..1
 var mark := -1.0                 # how high the soup stood, metres in the vessel
 var _colour := Color.BLACK
+var _deep := 0.0
 var _told := Vector4(-9, -9, -9, -9)
 
 
@@ -60,6 +61,13 @@ static func _skin(h: Hollow) -> ArrayMesh:
 	var out := ArrayMesh.new()
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, m)
 	return out
+
+
+## so deep (metres) something lies on the bottom: this skin is drawn a little nearer than it is, and would lie on top of it
+func under(deep: float) -> void:
+	if absf(deep - _deep) > 0.0005:
+		_deep = deep
+		mat.set_shader_parameter("heap", deep)
 
 
 ## the soup stands here now (metres in the vessel, below its bottom: it is empty) and boils this hard

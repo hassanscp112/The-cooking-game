@@ -17,7 +17,7 @@ const LIKES := {
 	"fish": [0.0, 0.0, 0.3, 0.0, 0.3, 1.8],
 }
 const SORTS := {fish = ["small_fish", "bunni", "carp", "carp_open", "shabbout", "shrimp", "mangar_front", "mangar_middle", "mangar_loin", "mangar_tail"],
-	bread = ["bread", "flatbread", "loaf", "samoon", "rice", "noodles", "bulgur", "flour"], dough = ["dough", "minced", "mince"], meat = ["meat", "beef", "lamb", "chicken", "tail_fat", "lamb_ribs"],
+	bread = ["bread", "flatbread", "loaf", "samoon", "rice", "noodles", "bulgur", "flour"], dough = ["dough", "minced", "mince"], meat = ["meat", "beef", "lamb", "chicken", "tail_fat", "lamb_ribs", "brisket", "short_ribs", "beef_shank", "lamb_shank", "liver", "turkey", "quail", "venison", "camel", "sausage", "pastirma", "chicken_fillet", "hen_wing", "turkey_drum", "lamb_rack", "tomahawk"],
 	green = ["parsley", "spinach", "mint", "dill", "thyme", "wild_garlic", "sorrel", "mushroom", "chanterelle", "penny_bun", "oyster_mushroom", "truffle", "vine_leaf", "berry", "blackberry", "raspberry", "blueberry", "walnut"]}
 const HOURS := {morning = 1.25, day = 0.85, evening = 1.25, night = 0.9}      # they bite best at dawn and at dusk
 const FIRST := 6900              # numbers of the rods: below everybody's own ones, above what lies on the table
@@ -149,6 +149,14 @@ func on_jetty(p: Vector2) -> bool:
 
 
 ## a place on the ground at the jetty's foot: so far back from it and so far to its right
+## the same on the ground plan, for whoever brings the rods (evening/gifts.gd): then all of this isn't there yet
+static func beside(back: float, right: float) -> Vector2:
+	var j: Dictionary = Clearing.camp().jetty
+	var a := Vector2(j.from[0], j.from[1])
+	var way := (Vector2(j.to[0], j.to[1]) - a).normalized()
+	return a - way * back + Vector2(-way.y, way.x) * right
+
+
 func _beside(back: float, right: float) -> Transform3D:
 	var j := _jetty()
 	var p: Vector2 = j.from - j.way * back + j.side * right
@@ -192,6 +200,8 @@ func _stand() -> void:
 ## Where hazel grows (whatever is in the group "hazel"), the first rod is there from the start and the others are made by hand.
 ## In a forest without it all four stand there
 func _first() -> void:
+	if not is_inside_tree():                                 # a new cart has no rods yet: they went before this picture was over
+		return
 	if get_tree().get_nodes_in_group("hazel").is_empty():
 		return
 	for i in range(1, RODS):

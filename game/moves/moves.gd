@@ -39,6 +39,7 @@ const ALL := {
 	cutting = {table = "cutting", holds = 0.90, room = [-0.90, -0.36, 1.80, 0.72]},
 	stoves = {table = "stoves", holds = 0.90, room = [-1.05, -0.36, 2.10, 0.72]},
 	tray = {table = "tray_stand", holds = 0.66, apart = 0.17, fire = 0.86, room = [-0.30, -0.23, 0.60, 0.46]},
+	meats = {table = "meats", holds = 0.80, room = [-0.99, -0.45, 1.98, 0.92]},
 }
 const LAND := Rect2(-10.6, -14.8, 17.4, 22.6)  # the kitchen's ground, x and z: level everywhere. No station leaves it
 const FIXED := ["horse", "guest_horse", "gifts", "split_wood", "chopping", "trough"]      # these stay where they are, and their places stay free also when nobody is there
@@ -632,7 +633,9 @@ func in_something(station: String, to: Transform3D) -> String:
 			free.append(Vector3(f.x, f.y, ALL[station].fire) if ALL[station].has("fire") and fire.distance_to(Vector2(f.x, f.y)) < 0.01 else f)
 	if to.origin.distance_to(u.base.origin) < 0.01:          # it stood here before
 		return ""
-	var tight := 0.18 if to.origin.distance_to(first(station).origin) < 0.01 else 0.05      # the oven leans on a tree in the beginning
+	var began := to.origin.distance_to(first(station).origin) < 0.01
+	var tight := 0.18 if began else 0.05      # the oven leans on a tree in the beginning
+	var even := 0.05 if began else LEVEL      # the butcher's stall has a wheel rut under one foot
 	for e in u.edge:
 		var p3 := to * Vector3(e.x, 0, e.y)
 		var p := Vector2(p3.x, p3.z)
@@ -645,7 +648,7 @@ func in_something(station: String, to: Transform3D) -> String:
 		for f: Vector3 in free:
 			if p.distance_squared_to(Vector2(f.x, f.y)) < f.z * f.z:
 				return "somebody has to stand at %.2f %.2f" % [f.x, f.y]
-		if absf(Clearing.high(p)) > LEVEL or Clearing.water_at(p) > -INF:
+		if absf(Clearing.high(p)) > even or Clearing.water_at(p) > -INF:
 			return "not level at %.2f %.2f" % [p.x, p.y]
 	return ""
 

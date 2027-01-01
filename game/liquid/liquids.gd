@@ -100,7 +100,8 @@ var _rng := RandomNumberGenerator.new()
 func counter_pieces() -> Dictionary:
 	var out := {}
 	for i in embers.beds.size():
-		out[["pot", "pot_2"][i]] = {at = embers.beds[i].transform, round = Embers.WIDE, high = Embers.TALL, body = embers.beds[i].get_node("Body")}
+		if embers.beds[i].visible:
+			out[["pot", "pot_2"][i]] = {at = embers.beds[i].transform, round = Embers.WIDE, high = Embers.TALL, body = embers.beds[i].get_node("Body")}
 	return out
 
 
@@ -227,8 +228,11 @@ func _forget(id: int) -> void:
 	_unheard = _unheard.filter(func(m: Array) -> bool: return m[1] != id and m[2] != id)
 
 
-## what is in it in the morning. The second one of its kind, by its number, may have a line of its own in START
+## what is in it in the morning. The second one of its kind, by its number, may have a line of its own in START. The table's second jug has water in it, also
+## on a cart where the first one hasn't come yet
 func _at_first(v: Item) -> Array:
+	if v.id == 3 and v.kind == "jug":
+		return START.jug_2
 	var before := kitchen.items.filter(func(o: Item) -> bool: return o.kind == v.kind and o.id < v.id).size() if START.has(v.kind) else 0
 	return START.get(v.kind if before == 0 else "%s_%d" % [v.kind, before + 1], v.card.get("filled", [{}, 20.0]))
 
@@ -1380,26 +1384,31 @@ func under(p: Vector3, but: Item) -> Dictionary:
 
 
 ## rice and lentils that went beside lie there for a while
-## so many of what swims in it are chickpeas that one sees them fall, one by one
-func _mostly_balls(b: Brew) -> bool:
+## what most of that is that swims in it, if it is so big that one sees them fall one by one: chickpeas, peas. Else ""
+func _mostly_balls(b: Brew) -> String:
 	var all := b.swim_ml()
-	return all > 1.0 and b.grams_of("chickpeas") / Brew.DENSE + b.water_in("chickpeas") > all * 0.5 and b.done_of("chickpeas") < 1.7
+	for k: String in ["chickpeas", "peas"]:
+		if all > 1.0 and b.grams_of(k) / Brew.DENSE + b.water_in(k) > all * 0.5 and b.done_of(k) < (1.7 if k == "chickpeas" else 1.3):
+			return k
+	return ""
 
 
 func _balls_fall(v: Item, lip: Vector3, speed: Vector3, ml: float, wide: Vector3) -> void:
 	var g := Grains.at(kitchen)
 	if g == null:
 		return
-	_balls_due = minf(_balls_due + ml / 1.3, 9.0)
+	var kind := _mostly_balls(brews[v.id])
+	var r: float = Balls.KINDS[kind].r
+	_balls_due = minf(_balls_due + ml / (float(Balls.KINDS[kind].ml) * 0.7), 9.0)
 	while _balls_due >= 1.0:
 		_balls_due -= 1.0
-		var p := lip + wide * _rng.randf_range(-0.5, 0.5) + Vector3.UP * Balls.R * _rng.randf_range(0.0, 1.2)
+		var p := lip + wide * _rng.randf_range(-0.5, 0.5) + Vector3.UP * r * _rng.randf_range(0.0, 1.2)
 		var q := speed + Vector3(_rng.randfn(0, 0.03), _rng.randfn(0, 0.04), _rng.randfn(0, 0.03))
 		var u := under(p, v)
 		var t := Balls.lasts(q.y, p.y - float(u.y))
 		u = under(p + Vector3(q.x, 0, q.z) * t, v)
 		var wet := u.has("surface") or u.has("pool")
-		t = g.peas.fling(p, q, maxf(p.y - float(u.y) - Balls.R * 0.6, 0.0), Balls.colour(brews[v.id].done_of("chickpeas"), _rng.randf()), (g._sinks(u.item) if u.has("item") else GrainRain.WET) if wet else 0.15 if u.has("item") else Grains.LIES * _rng.randf_range(0.6, 1.2))
+		t = g.singles[kind].fling(p, q, maxf(p.y - float(u.y) - r * 0.6, 0.0), Balls.colour(kind, brews[v.id].done_of(kind), _rng.randf()), (g._sinks(u.item) if u.has("item") else GrainRain.WET) if wet else 0.15 if u.has("item") else Grains.LIES * _rng.randf_range(0.6, 1.2))
 		if wet and u.has("item") and _rng.randf() < 0.3:
 			g.plop_later(t, p + Vector3(q.x, 0, q.z) * t, u.item, 0.25)
 

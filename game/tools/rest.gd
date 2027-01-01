@@ -38,6 +38,7 @@ const COME := 0.10                           # let go this close to its place, a
 
 static var stand := Places.on_counter("rest")      # where the cart's stands now: players may move it, see moves/on_cart.gd
 static var stand_2 := Places.on_counter("rest_2")  # and the kitchen's
+static var alone := false                     # only the cart's rest is there: the other comes with the knives' table, see evening/kits.gd
 static var gave := -100000                    # when my knife last emptied itself into a pot, milliseconds
 
 var kitchen: Kitchen
@@ -71,7 +72,7 @@ static func brought(there: Transform3D) -> Array[Array]:
 
 ## on which rest this one belongs. The open cart of a journey has only the first, with all four knives in it
 static func _on(p: Dictionary) -> int:
-	return 0 if not two() else int(p.has("cart")) if Journey.on else p.get("on", 0)
+	return 0 if not two() else int(p.has("cart")) if Journey.on else 0 if alone else p.get("on", 0)
 
 
 ## where the tool of this notch lies, in the world
@@ -161,7 +162,16 @@ func _ready() -> void:
 			it.shelve(it.global_position.distance_to(it.home.origin) < 0.005)
 
 
+## The second rest isn't there from the start. Its knives are things, they come and go by themselves
+func has_second(yes: bool) -> void:
+	alone = not yes
+	if bodies.size() > 1:
+		bodies[1].collision_layer = 1 if yes else 0
+		(bodies[1].get_parent() as Node3D).visible = yes
+
+
 func _exit_tree() -> void:
+	alone = false
 	stand = Places.on_counter("rest")
 	stand_2 = Places.on_counter("rest_2")
 
@@ -174,6 +184,8 @@ func is_wood(o: Object) -> bool:
 ## its two sides and its front lip are for lifting the whole of it; anywhere else on it a click takes the nearest tool
 func edge(p: Vector3) -> bool:
 	for body in bodies:
+		if body.collision_layer == 0:
+			continue
 		var q: Vector3 = body.global_transform.affine_inverse() * p
 		if absf(q.x) < WIDE * 0.5 + 0.03 and absf(q.z) < 0.26:
 			return absf(q.x) > WIDE * 0.5 - 0.012 or q.z < FRONT.y + 0.020
@@ -183,6 +195,8 @@ func edge(p: Vector3) -> bool:
 func counter_pieces() -> Dictionary:
 	var out := {}
 	for i in bodies.size():
+		if bodies[i].collision_layer == 0:
+			continue
 		out[NAMES[i]] = {at = bodies[i].global_transform, half = Vector2(WIDE * 0.5, 0.222), high = 0.030, body = bodies[i]}
 	return out
 
@@ -235,7 +249,7 @@ func tool_of(kind: String, here := Vector3.INF) -> Item:
 func over(p: Vector3, on := -1) -> bool:
 	for i in bodies.size():
 		var q: Vector3 = bodies[i].global_transform.affine_inverse() * p
-		if (on < 0 or on == i) and absf(q.x) < WIDE * 0.5 + 0.015 and absf(q.z) < 0.24 and q.y > -0.01 and q.y < 0.16:
+		if (on < 0 or on == i) and bodies[i].collision_layer and absf(q.x) < WIDE * 0.5 + 0.015 and absf(q.z) < 0.24 and q.y > -0.01 and q.y < 0.16:
 			return true
 	return false
 

@@ -33,6 +33,7 @@ uniform float soft = 0.0;                // 1: cooked. Soft grains lie close and
 varying vec2 at;
 varying float high;
 varying vec2 uv_;
+varying vec3 leans;                      // which way its top looks, in the vessel
 
 float wide_at(float y) {
 	for (int i = 0; i < walls - 1; i++) {
@@ -78,11 +79,15 @@ void vertex() {
 		NORMAL = normalize(mix(NORMAL, t < 0.60 || t >= 0.84 ? mix(n, m, cut) : n, cake.z));
 	}
 	high = h;
+	leans = NORMAL;
 	VERTEX = vec3(at.x, h, at.y);
 }
 
 void fragment() {
 	vec2 u = at / tile;
+	if (abs(normalize(leans).y) < 0.5 && cake.z < 0.01) {  // in a tipped scoop it stands steep: seen from above its grains would be long streaks there
+		u = vec2(abs(leans.x) > abs(leans.z) ? at.y : at.x, high) / tile;
+	}
 	float solid = cake.z * step(length(at), cake.x * 1.019);
 	if (solid > 0.5 && length(at) > cake.x * 0.965) {      // its side
 		u = vec2(atan(at.y, at.x) * cake.x, high) / tile;

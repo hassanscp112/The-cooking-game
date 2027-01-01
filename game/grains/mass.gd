@@ -230,7 +230,7 @@ func run(up: Vector3, dt: float) -> bool:
 	up.y = maxf(up.y, 0.12)
 	var per := _per()
 	var lim := steep * cell * up.y                           # so much higher may a neighbour be, seen from the ground
-	var most := 0.75 * dt                                    # metres of column that can leave one place in this step
+	var most := lerpf(2.2, 0.75, smoothstep(0.15, 0.6, up.y)) * dt                                    # metres of column that can leave one place in this step
 	var sx := up.x * cell                                    # a step to the side goes up by this much already
 	var sz := up.z * cell
 	var gone := 0.0
@@ -303,6 +303,19 @@ func run(up: Vector3, dt: float) -> bool:
 				share[to] = share[to].lerp(share[from], t)
 				tint[to] = tint[to].lerp(tint[from], t)
 			h[to] += q
+	if uy < 0.6 and not shut:                                # tipped so far, whatever stands out of it doesn't hang there like a sack: it falls
+		var side_ := Vector2(-up.x, -up.z).normalized() * rim.x
+		var part := 1.0 - exp(-dt * lerpf(26.0, 6.0, smoothstep(0.15, 0.6, uy)))
+		for i in N * N:
+			if _inside[i] == 1 and h[i] > rim.y:
+				var q := minf(h[i] - rim.y, h[i] - low[i]) * part
+				h[i] -= q
+				moved += q
+				gone += q
+				gone_at += side_ * q
+				if not plain:
+					gone_share += share[i] * q
+					gone_tint += tint[i] * q
 	if gone > 0.0:
 		var out := minf(gone * per, ml)
 		ran = {ml = out, at = (gone_at / gone).normalized() * rim.x, share = share[0] if plain else gone_share / gone, tint = tint[0] if plain else gone_tint / gone}
