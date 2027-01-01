@@ -397,7 +397,7 @@ func _touch() -> void:
 	var h := t.harness
 	var shafts := t.cart.get_node("Shafts") as Node3D
 	for i in 2:
-		var tip := shafts.global_transform * (OpenCart.TIP * Vector3(1, 1, 1 if i else -1))
+		var tip := t.harness._pole(i) * (OpenCart.TIP * Vector3(1, 1, 1 if i else -1))
 		var ring := h.on_collar(Harness.RING * Vector3(1 if i else -1, 1, 1))
 		var far := tip.distance_to(ring) if _horses().size() == 1 else 0.0      # two have no loops: see _pair_too
 		if far > _tie[0]:

@@ -9,7 +9,18 @@ const NEAR := 24.0
 const FLIES := [[-5.2, -6.6, 0.75, Color(0.80, 0.76, 0.62)], [1.0, -6.6, 0.45, Color(0.78, 0.42, 0.12)], [3.6, -7.4, 0.35, Color(0.80, 0.76, 0.62)], [4.6, -6.2, 0.6, Color(0.30, 0.42, 0.62)],
 	[-0.6, -7.8, 0.30, Color(0.72, 0.62, 0.22)], [-5.6, -7.4, 0.55, Color(0.78, 0.42, 0.12)]]
 
+## The goods on the stand are part of one picture with the light in it. The topmost piece of each is a real one, and hands and cooks are real too:
+## these give them what the picture gets from sky and sun there. In the house's frame: x, y, z and how far
+const BRIGHT := [[-4.3, 2.3, 6.3, 3.0], [0.1, 2.1, 6.4, 3.4], [3.5, 2.0, 6.5, 3.6]]
+const SKY := 0.38                                            # how strong they are for a sky of 1
+const SUN := 0.44                                            # and for a sun of 1
+const LAMPS := 0.55                                          # and for the lanterns under the roof
+
 var about := {}
+var _night: Night
+var _bright: Array[OmniLight3D] = []
+var _asked := 0.0
+var _burn := 0.0                                             # the lanterns, 0 to 1
 var _flies := MultiMeshInstance3D.new()
 var _gust := 4.0
 var _creak := 9.0
@@ -22,6 +33,16 @@ func _ready() -> void:
 	_front.shader = preload("res://shops/room.gdshader")
 	_front.set_shader_parameter("tiles", preload("res://shops/tiles.png"))
 	_front.set_shader_parameter("gleam", 1.0)
+	_front.set_shader_parameter("outside", true)
+	for b: Array in BRIGHT:
+		var o := OmniLight3D.new()
+		o.position = Vector3(b[0], b[1], b[2])
+		o.omni_range = b[3]
+		o.omni_attenuation = 0.7
+		o.light_cull_mask = 1
+		o.light_energy = 0.0
+		add_child(o)
+		_bright.append(o)
 	var all: Node = (preload("res://village/grocery/front.glb") as PackedScene).instantiate()
 	var goods := MeshInstance3D.new()
 	goods.name = "Front"
@@ -61,21 +82,25 @@ func lit(night: Night) -> void:
 	p.shader = preload("butterfly.gdshader")
 	_flies.material_override = p
 	night.lit(p)
-	night.lit(_front)
+	night.lit(_front, Village.SPOT)
+	_night = night
 
 
 func _process(dt: float) -> void:
 	_flies.visible = Day.hour > 8.0 and Day.hour < 18.5
-	_front.set_shader_parameter("lamps", maxf(smoothstep(16.5, 19.0, Day.hour), smoothstep(8.0, 6.0, Day.hour)))
+	_burn = maxf(smoothstep(16.5, 19.0, Day.hour), smoothstep(8.0, 6.0, Day.hour))
+	_front.set_shader_parameter("lamps", _burn)
 	if _shop == null and get_parent() and "shops" in get_parent() and get_parent().shops.has("grocery"):
 		_shop = get_parent().shops.grocery
 		_shop.brushed.connect(_brushed)
+		_shop.also(_front)
 	var eye := get_viewport().get_camera_3d()
 	if eye == null:
 		return
 	var ears := to_local(eye.global_position)
 	if ears.distance_to(TRUNK) > NEAR:
 		return
+	_brightens(dt)
 	_gust -= dt
 	if _gust < 0.0:
 		_gust = randf_range(4.0, 11.0)
@@ -85,6 +110,21 @@ func _process(dt: float) -> void:
 		_creak = randf_range(12.0, 30.0)
 		if ears.distance_to(TRUNK) < 7.0:                     # only who stands in there hears the trunk move
 			Sfx.play("timber", to_global(TRUNK), 0.30 * randf_range(0.6, 1.0), 0.8)
+
+
+## four times a second: how much of the day reaches the stand
+func _brightens(dt: float) -> void:
+	_asked -= dt
+	if _asked > 0.0 or _night == null or not _night.now:
+		return
+	_asked = 0.25
+	for o in _bright:
+		var at := o.global_position + Vector3.DOWN * 1.2 - global_basis.z * 1.4
+		var sees := (_night.sun_at(at) + _night.sun_at(at + global_basis.x * 0.7) + _night.sun_at(at - global_basis.x * 0.7)) / 3.0
+		var day: Vector3 = (_night.now.up * 0.62 + _night.now.down * 0.38) * SKY + _night.now.light * (SUN * sees) + Vector3(1.0, 0.72, 0.44) * (LAMPS * _burn)
+		var most := maxf(maxf(day.x, day.y), maxf(day.z, 0.001))
+		o.light_color = Color(day.x / most, day.y / most, day.z / most)
+		o.light_energy = most
 
 
 func _brushed(what: String, at: Vector3, force: float) -> void:

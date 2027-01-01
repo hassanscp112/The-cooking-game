@@ -59,6 +59,11 @@ func follow(dt: float) -> void:
 	if dt <= 0.0:
 		return
 	_nods = move_toward(_nods, 1.0 if cook.chews > 0.0 else 0.0, dt * 8.0)
+	puppet.knees = 0.22
+	puppet.clothes.lets = 0.12
+	if cook.rides:
+		_straddle(cook.sits.call(), dt)
+		return
 	if cook.sits.is_valid() and cook.on_log:
 		_perch(cook.sits.call(), dt)
 		return
@@ -126,6 +131,42 @@ func _ride(on: Transform3D, dt: float) -> void:
 			h.aim = on * Transform3D(_hand_turn(Vector3(k * 0.25, -0.75, -0.62), Vector3(-k, -0.2, 0)), Vector3(k * 0.315, 0.215, -0.08))
 		puppet.hand[s] = Transform3D(Basis(), (transform * puppet.bones.transform).affine_inverse() * h.shown.origin)
 		puppet.elbow[s] = Vector3(Puppet.SIGN[s] * 0.8, -0.5, 0.4)
+	puppet.limbs(dt)
+
+
+## It sits on a horse, a leg at each side, its feet in the stirrups or where those would be: `on` is the place on its back, looking ahead. See ride/ride.gd
+func _straddle(on: Transform3D, dt: float) -> void:
+	_t += dt
+	_new = true                                                            # when it gets down it begins anew
+	transform = on
+	yaw = on.basis.get_euler().y
+	spot = on.origin
+	sitting = 0.0
+	log_under = {}
+	var ride: Ride = cook.rides
+	var fast := clampf(absf(ride.v) / Ride.GALLOP, 0.0, 1.0)
+	var look := clampf(angle_difference(yaw, cook.yaw), -1.35, 1.35)
+	var leans := clampf(ride.turning * ride.v * 0.022, -0.16, 0.16)        # into the bend
+	var bob: float = ride.back_moves()
+	puppet.knees = 1.5
+	puppet.clothes.lets = 0.12 + absf(ride.v) * dt
+	puppet.hips = Transform3D(Basis(Vector3.UP, look * 0.06) * Basis(Vector3.RIGHT, -0.04 - 0.10 * fast) * Basis(Vector3.BACK, leans * 0.5), Vector3(0, bottom + bob * 0.5, 0.0))
+	puppet.back = Vector3(-0.08 - 0.20 * fast - bob * 1.2 + 0.016 * sin(_t * 1.7), look * 0.38, leans * 0.5)
+	twist = puppet.hips.basis.get_euler().y + puppet.back.y
+	puppet.shrug = [0.0, 0.0]
+	puppet.neck = Basis(Vector3.UP, look * 0.7) * Basis(Vector3.RIGHT, clampf(cook.pitch * 0.75, -0.9, 0.6) + _chew() + bob * 0.8)
+	puppet.bones.scale = Vector3.ONE
+	puppet.trunk()
+	for s in 2:
+		var k: float = Puppet.SIGN[s]
+		var to := transform.affine_inverse() * ride.stirrup(k)
+		puppet.foot[s] = Transform3D(to.basis * Basis(Vector3.UP, -k * 0.22), to.origin + to.basis * Vector3(0, puppet.ankle, 0.05))
+		puppet.toe[s] = 0.0
+		var h: Hand = cook.hands[s]
+		if h.held == null and h.mood == "rest" and cook.lap.is_valid() and ride.sat():
+			h.aim = cook.lap.call(k)
+		puppet.hand[s] = Transform3D(Basis(), (transform * puppet.bones.transform).affine_inverse() * h.shown.origin)
+		puppet.elbow[s] = Vector3(k * 0.45, -1.0, 0.25)
 	puppet.limbs(dt)
 
 

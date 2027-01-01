@@ -240,9 +240,11 @@ func can() -> Dictionary:
 					makes.append(m)
 	var foods := {}
 	var pantry := kitchen.get_node_or_null("Pantry")
+	var stock := kitchen.get_node_or_null("Stock") as Stock
+	var there := func(kind: String) -> bool: return pantry.has(kind) and (stock == null or stock.enough(kind))      # nobody asks for what has run out
 	if pantry:
 		for kind: String in Pantry.lines():
-			if pantry.has(kind):
+			if there.call(kind):
 				foods[Larder.SAME.get(kind, kind)] = true
 	var market := kitchen.get_node_or_null("Market") as Market
 	for it in kitchen.items:
@@ -250,6 +252,8 @@ func can() -> Dictionary:
 			continue
 		if Foods.has(it.kind) or Larder.has(it.kind) or it.kind == "egg":      # an egg in its shell isn't in the larder: only what is in it
 			foods[Larder.SAME.get(it.kind, it.kind)] = true
+		if stock and Stock.runs_out(it) and not stock.enough(it.kind):      # the sack is there, but what was in it is used up
+			continue
 		for of_: Variant in [it.card.get("dry", ""), it.card.get("filled", [{}])[0]]:      # a bowl of pickles, a crock of tomato sauce
 			for k: String in of_ if of_ is Dictionary else [str(of_)]:
 				if Larder.has(k) and k != "water":
@@ -258,9 +262,16 @@ func can() -> Dictionary:
 	var soup := kitchen.get_node_or_null("Liquids") as Liquids
 	for k: String in soup.stocked() if soup else []:
 		foods[k] = true
+	if Stock.counts and stock:                               # a burger without buns is none
+		var with := foods.keys() + Worth.WARES.keys().filter(func(id: String) -> bool: return stock.place(id) != null and stock.enough(id))
+		makes = makes.filter(func(m: String) -> bool: return Worth.can_make(m, with))
+	var kept_here := {}                                      # what this cart has a crate or a sack for
+	for kind: String in Pantry.lines() if pantry else {}:
+		if pantry.has(kind):
+			kept_here[Larder.SAME.get(kind, kind)] = true
 	var book := []                                           # what is in the notebook and can be cooked here today
 	for p: Dictionary in pages:
-		if p.dish.get("what", "soup") in makes and not (pantry and Array(Meal.foods(p.dish)).any(func(f: String) -> bool: return Pantry.lines().has(f) and not pantry.has(f))):
+		if p.dish.get("what", "soup") in makes and Array(Meal.foods(p.dish)).all(func(f: String) -> bool: return foods.has(f) or not kept_here.has(f) and not Pantry.lines().has(f)):
 			book.append(p)
 	var asked := slips.values().any(func(s: Dictionary) -> bool: return s.get("page_asked", "") != "" and s.by != "door")
 	var ordered := slips.values().filter(func(s: Dictionary) -> bool: return Orders.is_one(s) and not s.has("verdict")).size()
@@ -286,6 +297,7 @@ func _wishes(n: int, kind: String) -> void:
 	var c := can()
 	c.parent = parent_of(n)
 	c.big = slips.get(c.parent, {})
+	c.learns = Guide.wanted() and not Guide.can_cook()
 	var w := Wishes.pick(kind, c, _luck)
 	recent.append(w.id)
 	if recent.size() > 14:

@@ -14,7 +14,7 @@ from hand import Bag, fine, unit
 from tiles import NAMES
 from household import crocks
 
-SIDES, SHARE, THREAD = 9, .30, .0085
+SIDES, SHARE, THREAD = 9, .52, .0085
 
 
 def line(p, tol):
@@ -72,7 +72,7 @@ def simpler():
         k = k + [top + i for i in line(prof[top:], tol * 1.6)[1:]]
         small = prof[:, 0].max() < .035
         crocks.PLAINER[0] = False                              # so it knows that it comes off the wheel
-        return get(crocks, 'turned')(b, prof[k], at, tile, 7 if small else SIDES - 2 if at[1] > 1.9 else SIDES, *a, **q)
+        return get(crocks, 'turned')(b, prof[k], at, tile, 7 if small else SIDES - 2 if at[1] > 1.6 else SIDES - 1 if at[1] > 1.2 else SIDES, *a, **q)
 
     def mound(b, at, r, high, tile, scale=5., n=20, **q):
         return get(crocks, 'mound')(b, at, r, high, tile, scale, 10 if r > .2 else SIDES, **q)
@@ -93,7 +93,7 @@ def simpler():
             was[o, 'leaf'] = parts.leaf
     for (o, k), f in was.items():
         setattr(o, k, dict(leaf=leaf, lathe=lathe, tube=tube, ring=ring, plank=plank, turned=turned, mound=mound, basket=basket, N=SIDES,
-                           model=lambda name, near=False: foods.sprig(name) if near > 1 else get(foods, 'model')(name, round((.45 if name in ('spinach', 'parsley', 'cloth') else SHARE) * (1 if near is True or not near else min(float(near), .6)), 3)))[k])
+                           model=lambda name, near=False: foods.sprig(name) if near > 1 else get(foods, 'model')(name, round((.45 if name in ('spinach', 'parsley') else SHARE * (.50 if name in ('tomato', 'lemon') else 1)) * (1 if near is True or not near else min(float(near), .6)), 3)))[k])
     level, crocks.PLAINER[0] = crocks.PLAINER[0], False
     try:
         yield
@@ -104,27 +104,42 @@ def simpler():
 
 
 
-def room(name, quick=False, off=.02, fair=.05, goal=26000):
-    """built, lit and joined as in make.make, which calls this for a room that says so: b.plain = True"""
+def room(name, quick=False, off=.02, fair=.05, goal=26000, like=None):
+    """built, lit and joined as in make.make, which calls this for a room that says so: b.plain = True. like: what is for sale in the good room, piece by piece; here it must be the same"""
     import gloss
     import light
     import make
     import rooms
+    import stock
     from household import lights, wax
     with simpler():
         b = rooms.ALL[name]()
     p, u, t, bl, s = b.all()
     p, u, bl, t, s = fine(p, u, bl, t, s, .7)
     l = light.shine(p, u, t, bl, s, b.lamps, b.doors, 24 if quick else 96, 1 if quick else 3)
+    lit = stock.light_up(b, (p, u, t, bl, s, l), np.zeros((0, 3, 3)), 24 if quick else 96, 1 if quick else 3) if getattr(b, 'goods', None) else None
+    l = lit[0] if lit else l
     if hasattr(b, 'dim'):
         l *= np.stack([b.dim(p[:, k], t[:, 0]) for k in range(3)], 1)[..., None] ** 2
+        if lit:
+            P, T = b.goods.all()[0], b.goods.all()[2]
+            lit[3][:] *= np.stack([b.dim(P[:, k], T[:, 0]) for k in range(3)], 1)[..., None] ** 2
     l[t[:, 0] == make.HORN] = (.16, 0, 0)
     l = wax.glow(p, t, lights.glow(b, p, t, l), b.marks)
     k = make.seen(p, b)
+    shelves = None
+    if lit:
+        assert like is None or {q: np.round(x, 2).tolist() for q, x in stock.told(b).items()} == {q: np.round(x, 2).tolist() for q, x in like.items()}, 'the phone sells something else'
+        p, u, t, bl, s, l = (x[k] for x in (p, u, t, bl, s, l))
+        turned_ = list(set(getattr(b, 'fine', ())) | set(Bag.fine))
+        stays, shelves = stock.put(b, (p, u, t, bl, s), (l, lit[1][k], lit[2][k], *lit[3:]), lambda v, uv, c, w, tri, on: make.thin(v, uv, c, w, tri, off, np.isin(s[on], turned_), None, fair))
+        p, u, t, bl, s, l = (x[stays] for x in (p, u, t, bl, s, l))
+        k = np.ones(len(p), bool)
+        goal -= len(shelves[4])
     # what is off lies flat or nearly so: a thing of its own keeps its few sides
     v, uv, c, w, tri = make.corners(p[k], u[k], bl[k], t[k], s[k], l[k])
     n = len(tri)
-    whole, food = np.isin(s[k], list(set(getattr(b, 'fine', ())) | set(Bag.fine))), np.isin(t[k][:, 0], list(make.FOOD) + [NAMES.index(q) for q in ('turmeric', 'lentils', 'peas', 'peppercorn', 'flour')])      # what comes off the wheel has no side too many
+    whole, food = np.isin(s[k], list(set(getattr(b, 'fine', ())) | set(Bag.fine))), np.isin(t[k][:, 0], list(make.FOOD) + [NAMES.index(q) for q in ('turmeric', 'lentils', 'peas', 'peppercorn', 'flour', 'chickpeas')])      # what comes off the wheel has no side too many
     # bunches of leaves: to make them fewer would be to pluck them. b.leafy: (middle, how far) of what is full of them
     m = p[k].mean(1)
     leaves = np.isin(t[k][:, 0], make.FOOD) & np.any([np.linalg.norm(m - q[0], axis=1) < q[1] for q in getattr(b, 'leafy', [((0, 0, 0), 0)])], 0)
@@ -139,7 +154,10 @@ def room(name, quick=False, off=.02, fair=.05, goal=26000):
     if hasattr(b, 'hang'):
         v, uv, c, w, tri = make.hanging(b, p, (v, uv, c, w, tri))
         nn = np.concatenate([nn, np.zeros_like(v[len(nn):]) + [0, 1, 0]])
-    print('%-8s simpler: %d with what hangs' % (name, len(tri)))
+    if shelves:
+        v, uv, c, w, tri = stock.join([(v, uv, c, w, tri), shelves])
+        nn = np.concatenate([nn, np.zeros_like(v[len(nn):]) + [0, 1, 0]])
+    print('%-8s simpler: %d with what hangs%s' % (name, len(tri), ' and what is for sale' if shelves else ''))
     most = b.h.get('weak', 22000)
     if len(tri) > most:                                        # make.add would then leave it out, or tear it, and say nothing
         print('%-8s TOO MANY for the phone: %d of %d. Lower SHARE' % (name, len(tri), most))

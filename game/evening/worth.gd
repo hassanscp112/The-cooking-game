@@ -62,6 +62,7 @@ const GIFTS := [
 	{id = "blades", price = 10, look = "Crate", at = "rest", say = "A cleaver and two knives. They make people so polite."},
 	{id = "tray", price = 8, look = "Crate", parts = ["Trays"], at = "tray_stand", say = "A tray. Soup doesn't stay on my hood."},
 	{id = "jug", price = 6, look = "Kettle", journey = true, at = "jug", say = "A jug and two bowls. The jug is the thirsty one."},
+	{id = "saddle", price = 12, look = "Crate", journey = true, at = "saddle", say = "A saddle with two baskets. I carried it the wrong way round."},
 	{id = "coals", price = 25, look = "Rice", counter = "pot", say = "A pot for your cart, and coals. They are still awake."},
 	{id = "sack_1", shop = true, price = 5, look = "Sack", foods = ["black_pepper", "garlic", "potato", "oil"], at = "pantry", say = "Garlic, pepper, potatoes, oil. My eyes are still wet."},
 	{id = "tea", shop = true, price = 20, look = "Kettle", parts = ["Tea"], makes = ["tea"], at = "tea", say = "A kettle and glasses. Too quiet for me alone."},
@@ -109,25 +110,87 @@ static func gift(id: String) -> Dictionary:
 	return {}
 
 
-## What the shops of the small village sell, see market/. More places will come, and more shops: then a gift moves in there, `shop = true`. A food is bought once, and then its crate at the cart is always full: it is kept as "food_garlic"
-## beside the gifts. `gift`: a station or a crate from the list above; it waits at the cart, tied up and paid. The price never changes.
-## `called`: the word under the dot when one looks at its tag; a food is called what it is.
-## `start`: every cart has it from the first morning (see Pantry.MORNING). It lies in the shop all the same, so that every food one sees there is one that can be
-## taken: it costs nothing, and its slate says it is yours.
+## What the shops of the small village sell, see market/. More places will come, and more shops: then a gift moves in there, `shop = true`.
+##   price   for everything one press takes. It never changes
+##   lot     how much that is: pieces of what lies in a crate at the cart (a kilo, a bunch), or the grams and millilitres in a bag, a flask or a bowl
+##   says    the word under the dot: "A kilo of tomatoes". It says honestly how much it is, look at `mass` on the food's card
+##   gift    a station or bowls from the list above, sold once; it waits at the cart, tied up and paid. `called`: the word on its tag
+## On a journey one gets exactly what one carries home, and comes again when it is used up (Stock.counts). In the endless game the first one paid fills its
+## crate for good. Once bought, a food is kept as "food_garlic" beside the gifts: then the cart has a crate for it.
 ## The order of places: the beginnings here, the rest in a larger village, a town and the capital
 const BOUGHT := "food_"
 const WARES := {
-	garlic = {shop = "grocery", price = 2}, potato = {shop = "grocery", price = 2}, black_pepper = {shop = "grocery", price = 2}, oil = {shop = "grocery", price = 3},
-	spinach = {shop = "grocery", price = 4}, parsley = {shop = "grocery", price = 4}, lemon = {shop = "grocery", price = 4}, turmeric = {shop = "grocery", price = 4},
-	lentils = {shop = "grocery", price = 5}, peas = {shop = "grocery", price = 5}, chickpeas = {shop = "grocery", price = 5}, beetroot = {shop = "grocery", price = 5}, chili = {shop = "grocery", price = 5},
-	tomato = {shop = "grocery", price = 6}, pepper = {shop = "grocery", price = 6}, cucumber = {shop = "grocery", price = 6},
-	flour = {shop = "grocery", price = 8}, pumpkin = {shop = "grocery", price = 10}, honey = {shop = "grocery", price = 12},
-	onion = {shop = "grocery", price = 0, start = true}, carrot = {shop = "grocery", price = 0, start = true}, mushroom = {shop = "grocery", price = 2},
-	tail_fat = {shop = "butcher", price = 6}, bone = {shop = "butcher", price = 8}, lamb = {shop = "butcher", price = 12}, chicken = {shop = "butcher", price = 14},
+	onion = {shop = "grocery", price = 1, lot = 3, says = "A kilo of onions"}, carrot = {shop = "grocery", price = 1, lot = 4, says = "A kilo of carrots"},
+	potato = {shop = "grocery", price = 1, lot = 4, says = "A kilo of potatoes"}, beetroot = {shop = "grocery", price = 1, lot = 4, says = "A kilo of beetroot"},
+	tomato = {shop = "grocery", price = 1, lot = 4, says = "A kilo of tomatoes"}, cucumber = {shop = "grocery", price = 1, lot = 4, says = "A kilo of cucumbers"},
+	pepper = {shop = "grocery", price = 2, lot = 6, says = "A kilo of peppers"}, lemon = {shop = "grocery", price = 2, lot = 5, says = "A kilo of lemons"},
+	mushroom = {shop = "grocery", price = 2, lot = 9, says = "A kilo of mushrooms"}, pumpkin = {shop = "grocery", price = 2, lot = 1, says = "A pumpkin"},
+	garlic = {shop = "grocery", price = 1, lot = 5, says = "A string of garlic"}, chili = {shop = "grocery", price = 1, lot = 6, says = "A handful of chilies"},
+	spinach = {shop = "grocery", price = 1, lot = 3, says = "A bundle of spinach"}, parsley = {shop = "grocery", price = 1, lot = 3, says = "A bundle of parsley"},
+	lentils = {shop = "grocery", price = 2, lot = 500.0, says = "A bag of lentils"}, peas = {shop = "grocery", price = 2, lot = 500.0, says = "A bag of peas"},
+	chickpeas = {shop = "grocery", price = 2, lot = 500.0, says = "A bag of chickpeas", thing = "chickpea_sack"},
+	flour = {shop = "grocery", price = 2, lot = 500.0, says = "A bag of flour"}, salt = {shop = "grocery", price = 1, lot = 300.0, says = "A bowl of salt"},
+	black_pepper = {shop = "grocery", price = 2, lot = 100.0, says = "A bowl of pepper"}, turmeric = {shop = "grocery", price = 2, lot = 100.0, says = "A bowl of turmeric"},
+	oil = {shop = "grocery", price = 3, lot = 380.0, says = "A flask of oil"}, honey = {shop = "grocery", price = 4, lot = 620.0, says = "A pot of honey"},
+	bone = {shop = "butcher", price = 1, lot = 3, says = "A kilo of soup bones"}, tail_fat = {shop = "butcher", price = 2, lot = 2, says = "Half a kilo of tail fat"},
+	meat = {shop = "butcher", price = 4, lot = 1, says = "A big piece of beef"}, lamb = {shop = "butcher", price = 3, lot = 1, says = "A piece of lamb"},
+	chicken = {shop = "butcher", price = 3, lot = 2, says = "Two pieces of chicken"},
+	chicken_fillet = {shop = "butcher", price = 2, lot = 2, says = "Two chicken fillets"}, liver = {shop = "butcher", price = 2, lot = 1, says = "A piece of liver"},
+	beef_shank = {shop = "butcher", price = 3, lot = 1, says = "A slice of beef shank"}, lamb_shank = {shop = "butcher", price = 3, lot = 1, says = "A lamb shank"},
+	sausage = {shop = "butcher", price = 3, lot = 1, says = "A ring of sausage"},
 	bowls = {shop = "gear", price = 8, gift = "bowls", called = "Three bowls"}, bowls_2 = {shop = "gear", price = 20, gift = "bowls_2", called = "Four bowls"},
 	tea = {shop = "gear", price = 20, gift = "tea", called = "Tea kettle"}, mortar = {shop = "gear", price = 40, gift = "mortar", called = "Mortar"}, manqal = {shop = "gear", price = 60, gift = "manqal", called = "Kebab grill"},
 	pan = {shop = "gear", price = 80, gift = "pan", called = "Frying pan"}, flour_table = {shop = "gear", price = 110, gift = "flour", called = "Baking table"},
+	# from far away. Travelers bring it the first time, and after that the trader has it on the cart, and the farmer leaves a box of one or two of these in the
+	# village (trader/rounds.gd). Only what the camp has a place for already. `meat`: that one lies at the butcher's
+	aubergine = {shop = "trader", price = 2, lot = 3, says = "A kilo of aubergines"}, dill = {shop = "trader", price = 1, lot = 3, says = "A bundle of dill"},
+	pomegranate = {shop = "trader", price = 2, lot = 2, says = "Two pomegranates"}, rice = {shop = "trader", price = 2, lot = 500.0, says = "A bag of rice"},
+	cheese_block = {shop = "trader", price = 4, lot = 1, says = "A block of cheese"}, shrimp = {shop = "trader", price = 3, lot = 12, says = "A scoop of shrimp"},
+	tea_tin = {shop = "trader", price = 3, lot = 600.0, thing = "tea_tin", says = "A tin of tea"}, sugar_bowl = {shop = "trader", price = 1, lot = 500.0, thing = "sugar_bowl", says = "A bowl of sugar"},
+	cardamom = {shop = "trader", price = 2, lot = 120.0, thing = "cardamom", says = "A bowl of cardamom"}, cinnamon = {shop = "trader", price = 2, lot = 150.0, thing = "cinnamon", says = "A bowl of cinnamon"},
+	noomi = {shop = "trader", price = 2, lot = 240.0, thing = "noomi", says = "A bowl of dried limes"}, sumac_bowl = {shop = "trader", price = 2, lot = 150.0, thing = "sumac_bowl", says = "A bowl of sumac"},
+	tahini_jug = {shop = "trader", price = 3, lot = 270.0, thing = "tahini_jug", says = "A jug of tahini"}, yogurt_jug = {shop = "trader", price = 2, lot = 270.0, thing = "yogurt_jug", says = "A jug of yogurt"},
+	tomahawk = {shop = "trader", price = 4, lot = 1, meat = true, says = "A tomahawk steak"}, short_ribs = {shop = "trader", price = 5, lot = 1, meat = true, says = "A piece of short ribs"},
+	brisket = {shop = "trader", price = 6, lot = 1, meat = true, says = "A piece of brisket"}, lamb_rack = {shop = "trader", price = 5, lot = 1, meat = true, says = "A rack of lamb"},
+	turkey_drum = {shop = "trader", price = 3, lot = 1, meat = true, says = "A turkey leg"}, quail = {shop = "trader", price = 3, lot = 1, meat = true, says = "A quail"},
+	hen_wing = {shop = "trader", price = 2, lot = 4, meat = true, says = "Four chicken wings"}, venison = {shop = "trader", price = 4, lot = 1, meat = true, says = "A piece of venison"},
+	camel = {shop = "trader", price = 6, lot = 1, meat = true, says = "A piece of camel"}, pastirma = {shop = "trader", price = 5, lot = 1, meat = true, says = "A piece of pastirma"},
+	sujuk = {shop = "trader", price = 3, lot = 2, meat = true, says = "Two sujuk"},
 }
+
+
+## the bag, the flask or the bowl it is sold in, "" for what one takes as it is
+static func vessel(id: String) -> String:
+	return ware(id).get("thing", Pantry.lines().get(id, {}).get("thing", "")) if not ware(id).has("gift") else ""
+
+
+static func meat(id: String) -> bool:
+	return ware(id).get("shop", "") == "butcher" or ware(id).has("meat")
+
+
+## Can one get more of this somewhere? Only then does it run out on a journey: nobody may stand before a jar that stays empty for ever. `what`: a food,
+## or what is in a sack or a jar. Fish one catches
+static func comes_again(what: String) -> bool:
+	if _again.is_empty():
+		_again = {carp = true}
+		for id: String in WARES:
+			_again[id] = true
+			for k: String in Stock.own_of(Cards.all.get(vessel(id), {})):
+				_again[k] = true
+	return _again.has(what)
+
+
+static var _again := {}
+
+
+## so many things a press takes off the shelf
+static func pieces(id: String) -> int:
+	return 1 if ware(id).has("gift") or ware(id).has("cut") or vessel(id) else maxi(1, int(ware(id).get("lot", 1)))
+
+
+## and what so many of them cost. A part of a kilo costs as much as the kilo
+static func cost(id: String, n: int) -> int:
+	return ceili(n / float(pieces(id))) * int(ware(id).get("price", 0))
 
 
 ## these, and what other folders bring by themselves: `var gift := {id = "saw", price = 10, look = "Crate", ...}` in their part.gd
@@ -151,7 +214,7 @@ static var _gifts := []
 
 ## Today's cut: the one thing at the butcher's that is used up. One piece a day, always in this order, so one can plan for it. The foods are made
 ## in animals/part.gd. A good dish with enough of it in it pays CUT_PAYS more; one piece is enough for a full pot
-const CUTS := [["cut_hen", 10], ["cut_lamb_ribs", 14], ["cut_duck", 12], ["cut_veal_shoulder", 16], ["cut_lamb_leg", 20], ["cut_goat_shoulder", 12], ["cut_goat_leg", 16]]
+const CUTS := [["cut_hen", 5], ["cut_lamb_ribs", 6], ["cut_duck", 6], ["cut_veal_shoulder", 8], ["cut_lamb_leg", 9], ["cut_goat_shoulder", 6], ["cut_goat_leg", 7]]
 const CUT_PAYS := 2
 const CUT_SHARE := 0.05                   # how much of the piece has to be in 100 g, see Larder.line()
 
@@ -169,9 +232,22 @@ static func ware(id: String) -> Dictionary:
 	return WARES.get(id, {})
 
 
-## what one can really buy there: everything in WARES but what is at the cart anyway. "" for all shops
+## Where food runs out: what each way of cooking can't do without, one of every list. Names of foods, of groups (Judge.GROUPS), and of sacks and tins as they are
+## in WARES. What isn't here can be made of whatever the forest and the pond give for nothing: soup always, and fish over the fire
+const NEEDS := {
+	tea = [["tea_tin"]], bread = [["flour", "dough"]], noodles = [["flour", "dough", "noodles"]], pizza = [["flour", "dough"]], rice = [["rice"]], dolma = [["rice"]],
+	burger = [["meat"], ["bread", "flour"]], shawarma = [["marinated_beef", "marinated_chicken"]], kebab = [["meat"]], roast = [["meat"]],
+	fried = [["egg", "meat", "fish", "root", "mushroom", "aubergine", "tomato", "pepper", "chickpeas"]], cold = [["cucumber", "tomato", "chickpeas", "yogurt", "tahini", "aubergine", "root", "green"]],
+}
+
+
+static func can_make(what: String, foods: Array) -> bool:
+	return NEEDS.get(what, []).all(func(one: Array) -> bool: return one.any(func(g: String) -> bool: return Wishes.there(g, foods)))
+
+
+## what one can buy there. "" for all shops
 static func for_sale(shop := "") -> Array:
-	return WARES.keys().filter(func(id: String) -> bool: return not WARES[id].has("start") and shop in ["", WARES[id].shop])
+	return WARES.keys().map(func(id: StringName) -> String: return String(id)).filter(func(id: String) -> bool: return shop in ["", WARES[id].shop] and (WARES[id].has("gift") or Pantry.lines().has(id) or Cards.all.has(WARES[id].get("thing", ""))))
 
 
 static func price(what: String) -> int:

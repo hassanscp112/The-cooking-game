@@ -10,6 +10,8 @@ func _ready() -> void:
 	for n: MeshInstance3D in horse.find_children("*", "MeshInstance3D", true, false):
 		n.material_override = m
 		n.visible = not (String(n.name) in a)
+	if "Saddle" in a:                                        # with this word it is not hidden but put on
+		Horse.also(horse.find_children("*", "Skeleton3D", true, false)[0], "res://assets/horse/saddle.glb", "res://assets/horse/saddle.png")
 	var e := WorldEnvironment.new()
 	e.environment = Environment.new()
 	e.environment.background_mode = Environment.BG_COLOR

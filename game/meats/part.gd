@@ -73,7 +73,7 @@ var chalk := {
 ## Until there are bigger places that sell them, travelers bring them. The first five are also in the small village's shop, see WARES in evening/worth.gd. `after`: cozy things come in between.
 ## No `parts`: the stall is no way of cooking one has to get first, it comes by itself with its first crate, see meats.gd
 var gifts := [
-	{id = "meats_1", parts = [], after = ["cushions", "sack_8"], price = 26, look = "Crate", foods = ["chicken_fillet", "liver", "beef_shank", "lamb_shank", "sausage"], stands = _before(), say = "What everybody eats. The sausage went round and round."},
+	{id = "meats_1", shop = true, parts = [], after = ["cushions", "sack_8"], price = 26, look = "Crate", foods = ["chicken_fillet", "liver", "beef_shank", "lamb_shank", "sausage"], stands = _before(), say = "What everybody eats. The sausage went round and round."},
 	{id = "meats_2", parts = [], after = "lanterns", price = 32, look = "Crate", foods = ["hen_wing", "quail", "turkey_drum"], stands = _before(), say = "Small birds, and one big leg. Not from the same bird."},
 	{id = "meats_3", parts = [], after = "cloths", price = 48, look = "Crate", foods = ["venison", "camel", "pastirma"], stands = _before(), say = "From far away. I walked behind it the whole time."},
 	{id = "meats_4", parts = [], after = "mittens", price = 60, look = "Crate", foods = ["tomahawk", "short_ribs", "brisket", "lamb_rack"], stands = _before(), say = "Meat with handles. Somebody was thinking."},

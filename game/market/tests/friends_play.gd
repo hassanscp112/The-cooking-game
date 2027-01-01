@@ -5,7 +5,9 @@ extends "res://evening/tests/friends_play.gd"
 ##   near WHAT [ID]   stands where a press means it and nobody else stands, and looks at it. near counter [N]: N steps to the side
 ##   door             stands in the street in front of the shop
 ##   hold             presses and holds until it is done                               carry WORD      what I have with me and what the ring says
-##   need WHAT [ID]   ware ID (it lies on the shelf), tray N (so many are weighed), has ID, inside N, mine N (coins), with ID (I carry it), basket (on my arm)
+##   journey          before start: the new cart is one on a journey, where food runs out
+##   back             presses the button that puts things away, R
+##   need WHAT [ID]   ware ID (some lie on the shelf), shelf PLACE N (so many), tray N (so many kinds are weighed), home ID N (so much of it at the cart), has ID, inside N, mine N (coins), with ID (I carry it), basket (on my arm)
 ##   market WORD      one line about the shop, to compare the devices
 
 var _shop := ""
@@ -20,7 +22,11 @@ func _sees(w: PackedStringArray) -> bool:
 	var m: Market = main.kitchen.get_node("Market")
 	match w[1]:
 		"ware":
-			return s.stock.has(w[2]) and main.kitchen.thing(s.stock[w[2]]) != null and main.kitchen.thing(s.stock[w[2]]).shelved
+			return s.shelves.has(w[2]) and s.shelves[w[2]].left > 0
+		"shelf":
+			return s.shelves[w[2]].left == int(w[3])
+		"home":
+			return absf(Stock.at(main.kitchen).has(w[2]) - float(w[3])) < 3.0
 		"tray":
 			return s.on_tray.size() == int(w[2])
 		"has":
@@ -30,7 +36,7 @@ func _sees(w: PackedStringArray) -> bool:
 		"mine":
 			return _evening().coins == int(w[2])
 		"with":
-			return w[2] in s.carries(main.kitchen.my_cook())
+			return s.carries(main.kitchen.my_cook()).get(w[2], 0) >= (int(w[3]) if w.size() > 3 else 1)
 		"basket":
 			return (main.kitchen.get_node("Gather") as Gather).trug_of(main.kitchen.me()) != null
 	return super(w)
@@ -72,6 +78,11 @@ func _do(c: String) -> void:
 			_shop = w[1]
 		"basket":
 			k.get_node("Gather").act("wear", [int(w[1])])
+		"journey":
+			Saved.start_new(false, true)
+		"back":
+			k.flat.back = true
+			await get_tree().create_timer(0.8).timeout
 		"door":
 			var d: Node3D = _stall().root.find_child("door", true, false)
 			var to := Vector2(d.global_position.x, d.global_position.z)
@@ -118,8 +129,10 @@ func _do(c: String) -> void:
 			print("NEVER SEEN: ", c)
 		"market":
 			var s := _stall()
-			var stock := s.stock.duplicate()
-			stock.sort()
+			var stock: Dictionary = s.pack()[0]
+			var home := {}
+			for food: String in ["tomato", "lemon", "honey", "oil", "onion"]:
+				home[food] = roundi(Stock.at(k).has(food) / 5.0) * 5 if food in ["honey", "oil"] else int(Stock.at(k).has(food))
 			var trug := s.basket()
 			var in_it: Array = trug.things.map(func(o: Dictionary) -> String: return o.kind) if trug else []
 			in_it.sort()
@@ -128,6 +141,6 @@ func _do(c: String) -> void:
 			var owned := _evening().gifts.owned.duplicate()
 			owned.sort()
 			print("MARKET %s " % w[1], JSON.stringify({coins = _evening().coins, inside = s.inside, tray = s.on_tray, stock = stock, basket = in_it, things = loose, owned = owned, payer = s.payer, open = s.open, slots = _evening().gifts.slots.map(func(o: Dictionary) -> String: return "%s %s" % [o.id, o.how] if o else "-"),
-				crates = Array((k.get_node("Pantry") as Pantry)._here), slate = s._slates[""][2]}, "", true))
+				crates = Array((k.get_node("Pantry") as Pantry)._here), home = home, slate = s._slates[""][2]}, "", true))
 		_:
 			await super(c)
