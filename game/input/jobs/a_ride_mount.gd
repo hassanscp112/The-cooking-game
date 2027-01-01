@@ -66,7 +66,7 @@ func work_at() -> Vector3:
 	var r := _ride()
 	if r == null or not _up():
 		return f.cook.head - f.cook.gaze().z * 0.5
-	return r.seat() * Vector3(0, 0.5, -2.5)
+	return r.seat_at() * Vector3(0, 0.5, -2.5)
 
 
 func pace() -> float:

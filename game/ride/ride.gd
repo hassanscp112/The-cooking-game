@@ -219,7 +219,7 @@ func _takes_it() -> void:
 
 
 func _seat(c: Cook) -> void:
-	c.sits = seat
+	c.sits = seat_at
 	c.rides = self
 	c.gets_out = Callable()
 	c.steers = true
@@ -229,14 +229,14 @@ func _seat(c: Cook) -> void:
 
 ## what is under a cook, for the cloak that hangs over it
 func _under(c: Cook) -> void:
-	var t := seat()
+	var t := seat_at()
 	var a := t * Vector3(0, -0.05, -0.3)
 	var b := t * Vector3(0, -0.05, 0.3)
 	c.on_log = {a = [a.x, a.y, a.z], b = [b.x, b.y, b.z], r = 0.05}
 
 
 ## where one sits, in the world. The way up goes round over its back, from the side where one stood
-func seat() -> Transform3D:
+func seat_at() -> Transform3D:
 	var to := Transform3D(Basis(Vector3.UP, horse.yaw), horse.global_transform * Vector3(SADDLE.x, SADDLE.y if saddled else BLANKET, SADDLE.z) + Vector3.UP * (_seat_y.now as float))
 	if _up.is_empty() or _up.t >= UP:
 		return to
@@ -798,7 +798,7 @@ func _on_its_back(p: Vector3) -> float:
 func rein_place(side: float) -> Transform3D:
 	var pull: float = _pulls[0 if side > 0.0 else 1]
 	var turned_ := Basis(Vector3.UP, side * 0.30) * Basis(Vector3.RIGHT, -0.10) * Basis(Vector3.BACK, -side * 1.05)
-	return seat() * Transform3D(turned_, Vector3(side * (0.115 + 0.05 * pull), 0.325 + 0.05 * pull, -0.40 + 0.14 * pull))
+	return seat_at() * Transform3D(turned_, Vector3(side * (0.115 + 0.05 * pull), 0.325 + 0.05 * pull, -0.40 + 0.14 * pull))
 
 
 ## where a foot stands, in the world. `side`: 1 right
