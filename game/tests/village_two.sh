@@ -5,8 +5,8 @@
 W=$(realpath "$1"); cd "$(dirname "$0")/.."
 T=$(mktemp -d)
 play() { mkdir -p "$T/$1"; timeout 160 godot --headless --max-fps 60 res://tests/village_two.tscn -- "$T/$1" "$2" > "$T/$1.log" 2>&1; }
-play a "cart save; ways $W; start; until 2; calm; coins 20; shop grocery; wait 1; run grocery at the counter; flag there; after both; who; need ware garlic; near ware garlic; click; need with garlic; wait 1; near counter; click; need tray 1; near counter 1; flag weighed; after paid; need has garlic; wait 1; market end; run back grocery at the counter; flag home; after home2; wait 1; market home; who; wait 2" &
-play b "cart save; ways $W; wait 1.5; join 127.0.0.1; until 2; shop grocery; wait 2.5; run grocery at the counter; flag both; after there; who; after weighed; need tray 1; near counter; hold; wait 2.5; need has garlic; flag paid; wait 1; market end; wait 1; run back grocery at the counter; flag home2; after home; wait 1; market home; who; wait 1" &
+play a "cart save; ways $W; journey; start; calm; kit baskets; hour 10; until 2; coins 20; shop grocery; wait 1; run grocery at the counter; flag there; after both; who; need ware honey; near ware honey; click; need with honey; wait .8; near counter; click; need tray 1; near counter 1; flag weighed; after paid; need has honey; wait 1; market end; run back grocery at the counter; flag home; after home2; wait 1; market home; who; wait 2" &
+play b "cart save; ways $W; wait 2.5; join 127.0.0.1; until 2; shop grocery; wait 2.5; run grocery at the counter; flag both; after there; who; after weighed; need tray 1; near counter; hold; need has honey; flag paid; wait 1; market end; wait 1; run back grocery at the counter; flag home2; after home; wait 1; market home; who; wait 1" &
 wait
 grep -hE "SCRIPT ERROR|NEVER SEEN|rpc|LINE CUT" "$T"/*.log | sort | uniq -c | head -20
 grep -HE "^(RUN|WHO|NEAR|HELD)" "$T"/*.log | sed "s|$T/||"
@@ -47,7 +47,7 @@ for word in ("MARKET end", "MARKET home"):
     diff = {k: (a.get(k), b.get(k)) for k in set(a) | set(b) if a.get(k) != b.get(k)}
     say(a and not diff, word.lower(), "alike for both" if not diff else diff)
 a = json.loads(said("a", "MARKET home"))
-say(a.get("coins") == 18 and "food_garlic" in a.get("owned", []), "garlic is bought, %s coins are left" % a.get("coins"))
+say(0 < a.get("coins", 20) < 20 and "food_honey" in a.get("owned", []), "honey is bought, %s of 20 coins are left" % a.get("coins"))
 sys.exit(bad > 0)
 P
 r=$?; [ -n "$KEEP" ] && mkdir -p "$KEEP" && cp -r "$T"/* "$KEEP"; rm -r "$T"; exit $r

@@ -1,14 +1,16 @@
 # Buying in the village
 
-One motion each: press on a thing and it is in your basket, hold at the counter and all of it is paid. The hands do the rest where everybody sees it: they set the basket on the balance and pour coins out of the cooks' purse until the plank tips over and pulls the cord of a small brass bell. Hassan, 2026-12-30: "i still want immersion in stuff that are effortless to the player".
+One motion each: press on a thing and a kilo of it is in your basket, press again for the next one, hold at the counter and all of it is paid. R, or the small button, puts one back. The hands do the rest where everybody sees it: they set the basket on the balance and pour coins out of the cooks' purse until the plank tips over and pulls the cord of a small brass bell. Hassan, 2026-12-30: "i still want immersion in stuff that are effortless to the player".
 
 | File | What it is |
 |---|---|
 | `market.gd` | which shops are there, their hours (`hours(shop)`, 0 shut to 1 open), what is sold and paid. The host decides, `all()` tells everybody |
 | `stall.gd` | one shop: shelves, balance, purse, slates, stations on their ropes. Its first lines name every empty node a shop needs |
-| `cut.gd`, `honey.gd` | today's cut and the honey as they lie in the shop, before they are paid |
+| `shelf.gd` | one place on a shelf: how many lie there, how they look, which one goes next |
+| `cut.gd`, `honey.gd`, `filled.gd` | today's cut, the honey, bags, jugs and flasks as they lie in the shop, before they are paid |
+| `../stock/`, `../trader/` | what the camp still has of everything, and who fills the shelves again |
 | `../evening/worth.gd` | **every price**: `WARES` what the shops sell, `CUTS` the butcher's round of seven days |
-| `../input/jobs/a_market_take.gd` | press on a thing, its heap, its slate or a station on its ropes: into the basket, without one into the hand. The same again puts it back |
+| `../input/jobs/a_market_take.gd` | press on a thing, its heap, its slate or a station on its ropes: into the basket, without one into the hand. Every press takes one more, R puts one back |
 | `../input/jobs/a_market_take_full.gd` | both hands full and no basket: a grey ring says so, and nothing is dropped |
 | `../input/jobs/a_market_buy.gd` | the counter: hold and all is laid down, paid and back on your arm. An `EasyJob`, so its ring is the one of the carts and the camp |
 | `sound/`, `art/` | the bell and its recording (`SOURCES.md`), purse, coins, tags |
@@ -16,7 +18,8 @@ One motion each: press on a thing and it is in your basket, hold at the counter 
 
 ## How it works
 - **Unpaid is not written on a thing.** It is whatever the shop sells and the cooks don't have yet. So nothing can go wrong when things change hands or lie in the basket.
-- A food is bought once, from then on its crate at the cart is always full (`food_garlic` in `Gifts.owned`). A station is a wooden tag in the shop and a bundle at the cart afterwards. Today's cut is a thing one carries home; forgotten, it lies on the second cutting board (`cut_home`), right on the wood, because a round hen that falls rolls away.
+- Every piece one sees on a shelf is a real one, and what is bought is gone until the farmer comes the next morning (`trader/README.md`). A press takes a whole kilo, bundle, string or bag (`lot` in `WARES`), and the slate says what that costs. Hassan, 2027-01-01: "Make it realistic, like for a kilo or a bunch of it, or a basket of tomatoes"; "I don't want it to be infinite... Even the shop needs to have an actual stock."
+- On a journey one gets exactly what one carries home, puts it into its crate (`stock/README.md`), and comes again when it is used up. In the endless game the first one paid fills its crate for good (`food_garlic` in `Gifts.owned`), from then on it is free there. A station is a wooden tag in the shop and a bundle at the cart afterwards. Today's cut is a thing one carries home; forgotten, it lies on the second cutting board (`cut_home`), right on the wood, because a round hen that falls rolls away.
 - You mean the counter when you look at the balance, the purse or whoever stands behind it, from up to 3.2 m away. You step to it by yourself (`Stall.before()`, found from the empty nodes, never a fixed place).
 - The ring: half of it is what lies on the tray, half is what is paid. Let go on the way and it stays as far as it is. A short press only lays things down, the next one pays; a short press on something on the tray takes it off again.
 - A basket to borrow stands by the door (node `basket`), four at most in all shops. An empty one that somebody left lying is back there after a while.
@@ -27,10 +30,11 @@ One motion each: press on a thing and it is in your basket, hold at the counter 
 - The meat of today's cut has a taste nobody can taste: `cut`, all of one piece is ten. It goes into the soup with the juice (`~cut`), so a soup stays special when the meat fell apart in it. From `CUT_SHARE` in 100 g on a good dish pays `CUT_PAYS` more.
 
 ## Something new to buy
-- A food: one line in `WARES`, and in the shop's room an empty node `ware_<id>` (how the top one lies) and `price_<id>`, at least 0.3 m from the next one. Without a crate in the pantry it is worth nothing.
-- What every cart has from the first morning (`Pantry.MORNING`) can lie in a shop too: `price = 0, start = true`, and the same two nodes. It costs nothing and its slate says it is yours. So nothing on a shelf only looks like food. Hassan about shelves with filler goods, 2026-12-31: "why only one reel ingredints and the others are low effort".
-- The same food in more places: `ware_<id>_2`, `ware_<id>_3`, anywhere in the shop, with or without a slate `price_<id>_2`. In each of them lies a real one that one takes right there.
-- More of the same that is only painted, a row of jars: `also_<id>_1`, `also_<id>_2` in its middle. A press there takes the real one nearest to it, so at most a step away.
+- A food: one line in `WARES` (its comment says what each word means), a crate in the pantry or a jar with `dry`, `filled` or `grains` at the cart, and in the shop's room a place for it. Look at `mass` on the food's card, so that "a kilo" is one. What one can't get again anywhere never runs out (`Worth.comes_again`), so nobody stands before an empty jar for ever.
+- If a whole way of cooking needs it, a line in `NEEDS` (`evening/worth.gd`): then nobody asks for a burger while there are no buns.
+- From far away: `shop = "trader"`. The trader has it on the cart and the farmer leaves a box of it in the village, once the camp has a place for it. No room has to be changed for it.
+- Its place in a room: an empty node `ware_<id>` (how the top one lies) and `price_<id>`, at least 0.3 m from the next one, and the heap under it, piece by piece ("Goods that run out" in `tools/art/village/BUILDINGS.md` and `shops/README.md`). The same food in more places: `ware_<id>_2`, `ware_<id>_3`, with or without a slate. Nothing on a shelf may only look like food. Hassan about shelves with filler goods, 2026-12-31: "why only one reel ingredints and the others are low effort".
+- A bag, a jug or a flask: what is in it is part of its shape and comes from `art/full.png`. A new one is a line in `tools/art/market_full.py`.
 - A station: `gift = "<id>"` and `called = "Tea kettle"` (the word under the dot at its tag) in its line, and `tag_<id>`, `rope_<id>`, `price_<id>` in the room. Travelers stop bringing it by themselves.
 - Another place later on (larger village, town, capital): open its shops with `open_stall`. Give a gift `shop = true` when it moves into one.
 - Never: a price that changes with time, something drawn by lot, something owed.
@@ -45,8 +49,15 @@ Empty nodes `keeper`, `plank`, `tray`, `bowl`, `purse`, `slate`, `door`, and `ba
 	godot --headless --fixed-fps 60 res://market/tests/village.tscn     # a basket from the door, then everything by hand in the real shops, from how many places a look is enough, how long paying takes (SHOPS="butcher")
 	market/tests/friends.sh                                             # four cooks at the grocer's, compared at the end. Needs the machine for itself
 	market/tests/fingers.sh                                             # the same with a finger on the glass
-	godot --headless --fixed-fps 20 res://market/tests/days.tscn        # stand-in cooks who go shopping: how long until everything is bought, and is the walk worth it
+	godot --headless --fixed-fps 20 res://stock/tests/days.tscn -- 2 170 6 14 1 3      # a stand-in cook whose soups eat the crates empty, and who goes shopping: amounts, prices, walks
 	xvfb-run -a godot --rendering-driver opengl3 --fixed-fps 30 res://market/tests/film_village.tscn -- OUT_DIR shops cuts cooked
 	xvfb-run -a godot --rendering-driver opengl3 --write-movie OUT.avi --fixed-fps 30 --resolution 1280x720 res://market/tests/film_trip.tscn -- grocery butcher home gear cart full      # one round in each shop out of a cook's eyes, wherever it stands
 
-Measured on 2026-12-27 with `days.tscn` (stand-in cooks who never dawdle, a player is slower): one cook has 119 coins after the first day and 28 of 29 things on the fourth morning (the run ended there, only the flour table was left), four cooks have 507 and buy everything on the second morning. A first big round takes 270 s with 20 things, later ones about 110 s. Today's cut for 14 coins brought about 33 more on that day, the one for 12 about 21.
+Measured on 2027-01-01 with `stock/tests/days` (a stand-in cook who cooks soups all day and shops on foot):
+
+| | served a day | earned | spent on food | walks |
+|---|---|---|---|---|
+| one cook, day 2 to 4 | 29, 25, 30 | 127, 108, 115 | 0, 30, 16 | one or two of about 100 s |
+| four cooks, day 2 to 4 | 30, 66, 60 | 147, 252, 249 | 0, 78, 51 | two for each cook, about 120 s each |
+
+So the full crates of the first morning last one good day, and after that food costs about a fifth of what is earned. In the real game it is less: the forest and the pond give food for nothing, and a rider brings three baskets home at once.

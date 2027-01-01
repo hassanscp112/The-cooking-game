@@ -2,7 +2,7 @@
 
 A mode of its own beside the endless game. `Journey.on` says which one it is; with it false nothing in this folder does anything.
 
-At the start: JOURNEY, then EMPTY CART (an open cart and a cold fireplace) or FULL CART (both carts stand, the fire burns: to try the road at once, see `with_both_carts()`).
+At the start: JOURNEY, then EMPTY CART (an open cart and a cold fireplace) or FULL CART (both carts stand, the fire burns: to try the road at once, see `with_both_carts()`). Then TEACH ME or I CAN COOK, see `guide/`.
 
 | File | What |
 |---|---|

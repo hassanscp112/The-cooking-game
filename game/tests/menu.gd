@@ -13,6 +13,7 @@ func _ready() -> void:
 	_no_carts()
 	_kept()
 	_marks()
+	_letters()
 	main.lively = true
 	Saved.dir = "user://test_%d/" % OS.get_process_id()      # not the cart somebody cooks with here
 	get_tree().root.add_child.call_deferred(main)
@@ -39,6 +40,13 @@ func check(what: String, ok: bool, more: Variant = "") -> void:
 	else:
 		bad += 1
 		print("WRONG: ", what, "  ", more)
+
+
+## a letter nobody has rolled yet would only leave a gap in the soup
+func _letters() -> void:
+	for w: String in Title.MOODS:
+		var none := Array(w.replace(" ", "").split("")).filter(func(c: String) -> bool: return Letters._strokes(c).is_empty())
+		check("every letter of %s is there" % w, none.is_empty(), none)
 
 
 # ------------------------------------------------------------ helpers
@@ -211,7 +219,13 @@ func _start() -> void:
 	var at := _spots(g)
 	await _choose("COOK")
 	await _choose("ENDLESS")
-	await _mouse(_word("FULL CART"))
+	await _choose("FULL CART")
+	check("does somebody have to show you how to cook?", t.words == (["TEACH ME", "I CAN COOK", "BACK"] as Array[String]) and t.on and main.hud._asks != "", t.words)
+	for w: String in t.words:
+		await _mouse(_word(w))
+		await _mouse(_word(w) + Vector2(1, 0))
+		check("pointing at " + w, t.over == w, t.over)
+	await _mouse(_word("I CAN COOK"))
 	await _button(true)
 	await _button(false)
 	await wait(0.6)
@@ -234,11 +248,11 @@ func _pause() -> void:
 	check("Esc again: cook on", not main.hud.paused() and h.visible and not main.hud.board.visible)
 	main.hud.show_pause(true)
 	await wait(0.4)
-	for i in 3:
+	for i in 4:
 		await _key("down")
 	await _key("accept")
 	await wait(0.2)
-	check("four lines down are the settings", main.hud.board.page == "settings", main.hud.board.page)
+	check("five lines down are the settings", main.hud.board.page == "settings", main.hud.board.page)
 	await _key("cancel")
 	check("back to the first page", main.hud.board.page == "pause")
 	main.hud.board.put_away()
@@ -337,6 +351,7 @@ func _carts() -> void:
 	await _choose("NEW CART")
 	await _choose("ENDLESS")
 	await _choose("EMPTY CART")
+	await _choose("I CAN COOK")
 	var before := _who(main.kitchen.get_node("Guests"))
 	await wait(1.2)
 	check("those who sat there are all who are there", before.size() > 1 and _who(main.kitchen.get_node("Guests")) == before and (main.kitchen.get_node("Evening") as Evening).slips.size() == before.size(), [before, _who(main.kitchen.get_node("Guests"))])

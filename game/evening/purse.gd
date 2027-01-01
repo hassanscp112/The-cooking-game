@@ -294,11 +294,11 @@ static func brand(img: Image, n: String) -> void:
 		for x in TAG.x:
 			var grain := 1.0 + 0.10 * sin(y * 1.1 + 1.4 * sin(x * 0.11)) + r.randf_range(-0.03, 0.03)
 			var edge := minf(minf(x, TAG.x - 1 - x), minf(y, TAG.y - 1 - y))
-			img.set_pixel(x, y, Color(0.62, 0.45, 0.27) * grain * (0.62 if edge < 1.0 else 0.86 if edge < 2.0 else 1.0))
+			img.set_pixel(x, y, Color(0.72, 0.54, 0.33) * grain * (0.62 if edge < 1.0 else 0.86 if edge < 2.0 else 1.0))
 	if n == "":
 		_burn(img, KNIFE.split(","), Vector2i(3, 10), 3)
 		return
-	var big := 3 if n.length() < 4 else 2
+	var big := mini(5, (TAG.x - 2) / (n.length() * 4 - 1))    # as large as the wood: it is read from two steps away
 	var wide := n.length() * 4 * big - big
 	for i in n.length():
 		_burn(img, Slate.DIGITS[int(n[i])].split(","), Vector2i((TAG.x - wide) / 2 + i * 4 * big, (TAG.y - 5 * big) / 2), big)
@@ -309,4 +309,4 @@ static func _burn(img: Image, rows: PackedStringArray, at_: Vector2i, big: int) 
 		for x in rows[y].length():
 			if rows[y][x] == "#":
 				for q in big * big:
-					img.set_pixel(at_.x + x * big + q % big, at_.y + y * big + q / big, Color(0.13, 0.07, 0.05))
+					img.set_pixel(at_.x + x * big + q % big, at_.y + y * big + q / big, Color(0.09, 0.045, 0.03))

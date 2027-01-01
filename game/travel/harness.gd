@@ -23,6 +23,7 @@ const LOOP := 8                                    # and half of the bow between
 const SIDES := 6
 const OVER := [Vector3(-0.12, 1.60, -0.42), Vector3(0.0, 1.68, -0.42), Vector3(0.13, 1.60, -0.42), Vector3(0.24, 1.40, -0.46)]      # and over its neck, as long as they are coiled up
 ## how high it is in the middle of its back, with the blanket: z, y
+const LEATHER := [[-0.26, 1.40], [-0.22, 1.46], [-0.17, 1.478], [-0.11, 1.455], [0.0, 1.437], [0.10, 1.437], [0.18, 1.46], [0.26, 1.503], [0.31, 1.485], [0.34, 1.42]]      # and of the saddle, if it wears one
 const BACKBONE := [[-0.36, 1.44], [-0.2, 1.44], [-0.1, 1.415], [0.05, 1.38], [0.2, 1.39], [0.3, 1.42], [0.55, 1.425], [0.66, 1.39], [0.74, 1.31]]
 
 var t: Node3D                                      # who has it: Travel, or whoever else has a horse before a cart, see journey/kitchen_comes.gd
@@ -31,6 +32,7 @@ var done := 0.0                                    # 1: loop and chain are done 
 var thrown := 0.0                                  # 0 the reins are coiled up on its collar, 1 they lie on the bench
 var thrown_two := 0.0                             # the same for the one of the second horse
 var _joined := 0.0                                 # 1: the two shafts are one pole, see OpenCart.join
+var saddled := false                               # the first horse wears its saddle, see ride/ride.gd
 var flick := 1.0                                   # a flick runs along the reins: 0 at the hands, 1 it has arrived
 var _iron: ShaderMaterial
 var _loops: Array[MeshInstance3D] = []
@@ -271,8 +273,7 @@ func _collar() -> Vector2:
 	var shafts := t.cart.get_node("Shafts") as Node3D
 	var two := pair()
 	if two and two.couple:                                    # the end of the pole hangs in the rope between the two
-		var hangs_: Vector3 = t.cart.global_transform.affine_inverse() * (two.couple.middle() + Vector3.DOWN * two.couple.low()) - shafts.position
-		return Vector2(-atan2(hangs_.z, hangs_.x), atan2(hangs_.y, Vector2(hangs_.x, hangs_.z).length()) - atan2(Couple.END.y, Couple.END.x))
+		return two.couple.turned(two.couple.low())
 	var to: Vector3 = t.cart.global_transform.affine_inverse() * on("front", TIP) - shafts.position
 	return Vector2(-atan2(to.z, to.x), atan2(to.y - OpenCart.TIP.y, Vector2(to.x, to.z).length()))
 
@@ -283,6 +284,12 @@ func _shafts(_dt: float) -> void:
 	var at := Vector2(t._bend, 0.0) if by_hand else _collar() if t.ready_for_it() and (pair() == null or pair().second_ready()) else Vector2.ZERO
 	var e := maxf(up, done)
 	shafts.rotation = Vector3(0, at.x * (1.0 if by_hand else smoothstep(0.5, 1.0, e)), lerpf(-OpenCart.LIES, at.y, e) + 0.05 * sin(PI * _joined))      # pushed together they are lifted a little
+	for i in 2:                                               # on the side of a hill the cart leans and the horse doesn't: each shaft stays at its own shoulder
+		var one := shafts.get_node_or_null("Shaft_r" if i else "Shaft_l") as Node3D
+		if one:
+			var alone: bool = pair() == null and not by_hand and t.ready_for_it()
+			var at_it := shafts.global_transform.affine_inverse() * on("front", Vector3(OpenCart.TIP.z * (1.0 if i else -1.0), TIP.y, TIP.z)) if alone else OpenCart.TIP
+			one.rotation.z = clampf(atan2(at_it.y - OpenCart.TIP.y, OpenCart.TIP.x), -0.09, 0.09) * smoothstep(0.5, 1.0, e)
 	shafts.reset_physics_interpolation()                      # or one sees them where they were before they turned
 
 
@@ -358,7 +365,7 @@ func ring_at(side: float) -> Vector3:
 
 
 ## how high something has to be to lie on its back and not in it; `p` in the horse's body at rest
-static func over(p: Vector3) -> float:
+static func over(p: Vector3, saddle := false) -> float:
 	var wide := absf(p.x) / 0.285
 	if wide >= 1.0 or p.z < -0.36 or p.z > 0.74:
 		return -INF
@@ -366,6 +373,10 @@ static func over(p: Vector3) -> float:
 	for i in BACKBONE.size() - 1:
 		if p.z <= BACKBONE[i + 1][0]:
 			top = lerpf(BACKBONE[i][1], BACKBONE[i + 1][1], (p.z - BACKBONE[i][0]) / (BACKBONE[i + 1][0] - BACKBONE[i][0]))
+			break
+	for i in LEATHER.size() - 1 if saddle and p.z > LEATHER[0][0] and wide < 0.72 else 0:
+		if p.z <= LEATHER[i + 1][0]:
+			top = maxf(top, lerpf(LEATHER[i][1], LEATHER[i + 1][1], (p.z - LEATHER[i][0]) / (LEATHER[i + 1][0] - LEATHER[i][0])))
 			break
 	return 1.05 + (top - 1.05) * pow(1.0 - pow(wide, 2.3), 1.0 / 2.3) + THIN + 0.012
 
@@ -408,14 +419,14 @@ func _draw_reins(dt: float) -> void:
 		var sway: float = 0.010 * sin(TAU * h._beat + i) * clampf(t.v, 0.0, 1.0)
 		for k in BACK + 1:
 			var u := k / float(BACK)
-			var q := hame.lerp(hand, u)
+			var q := hame.lerp(hand, u) + ((held[i] as Vector3) - hand) * smoothstep(0.55, 1.0, u)      # its end is in the fist, what hangs before it swings after
 			var wave := 0.0
 			if flick < 1.0:                                      # from the hand to its head
 				var d := (1.0 - u) - flick * 1.3
 				wave = 0.13 * exp(-d * d * 60.0) * sin(PI * u)
 			q += out * sway * sin(PI * u) + Vector3.UP * (wave - _hang.now * 4.0 * u * (1.0 - u))
 			var r := from_body * q
-			var floor_ := over(r)
+			var floor_ := over(r, saddled and n == 0)
 			least.append((body * Vector3(r.x, floor_, r.z)).y if floor_ > -10.0 else -INF)
 			y.append(maxf(q.y, least[k]))
 			p.append(q)
@@ -440,7 +451,7 @@ func _draw_reins(dt: float) -> void:
 					var q: Vector3 = OVER[k - HEAD - 1]
 					lies = on_collar(Vector3((q.x if far_ else maxf(q.x, 0.16 + 0.03 * (k - HEAD))) * s_, q.y if far_ else 1.45 - 0.07 * (k - HEAD), q.z), n)
 				p[k] = lies.lerp(p[k], e) + Vector3.UP * 0.55 * sin(PI * e) * u
-			p = _soft(p, body, from_body, smoothstep(0.0, 0.12, goes))
+			p = _soft(p, body, from_body, smoothstep(0.0, 0.12, goes), saddled and n == 0)
 		ends.append(p)
 	# between the hands the rest hangs in a bow. As long as one of two horses still has its own that is the loose end of the other one's
 	var a: Vector3 = cart * (_hand[0] as Vector3) if two and thrown < 1.0 else ends[0][-1]
@@ -465,13 +476,13 @@ func _draw_reins(dt: float) -> void:
 
 
 ## A rope on its way has no corners. `much`: 0 it is coiled up and only rounder, 1 it flies, and what is drawn into it straightens out
-func _soft(p: PackedVector3Array, body: Transform3D, from_body: Transform3D, much: float) -> PackedVector3Array:
+func _soft(p: PackedVector3Array, body: Transform3D, from_body: Transform3D, much: float, saddle := false) -> PackedVector3Array:
 	for turn in 6 if much > 0.0 else 0:
 		var was := p.duplicate()
 		for k in range(HEAD + 1, p.size() - 1):
 			var q := was[k].lerp((was[k - 1] + was[k + 1]) * 0.5, 0.7 * much)
 			var r := from_body * q
-			var floor_ := over(r)
+			var floor_ := over(r, saddle)
 			if floor_ > r.y:
 				q = body * Vector3(r.x, floor_, r.z)
 			p[k] = q

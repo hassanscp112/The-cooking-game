@@ -286,7 +286,7 @@ var _hung: Array[Transform3D] = []           # where the hooks for the baskets a
 
 func _hooks() -> Array:
 	var g := kitchen.get_node_or_null("Gather")
-	return g.hooks if g else []
+	return g.hooks.slice(0, Gather.FIXED) if g else []       # those of the camp, not the saddle's
 
 
 ## Where the counter ends towards the travelers: there the rail with their slips is. INF: the food cart is the counter
@@ -934,11 +934,11 @@ func dry() -> Array:
 func next_gift(g: Gifts) -> String:
 	if roof == NONE and JourneyRain.known(Day.number, Day.hour):
 		return "roof" if g.slot_of("roof") < 0 else ""
-	if roof == DONE and kitchen_cart.stage == KitchenComes.NONE and "kitchen" not in g.owned and g.slot_of("kitchen") < 0 and (kitchen.get_node("Stable") as Stable).visit == null:
+	if roof == DONE and kitchen_cart.stage == KitchenComes.NONE and "kitchen" not in g.owned and g.slot_of("kitchen") < 0 and (kitchen.get_node("Stable") as Stable).visit == null and not (kitchen.get_node("Trader") as Rounds).near_camp():
 		return "kitchen"
 	if g.slots.slice(0, Gifts.BY_ROAD).any(func(s: Dictionary) -> bool: return not s.is_empty()):
 		return ""
-	for id: String in ["beef", "blades", "catdish", "jug", "cushions", "tray", "baskets", "sack_8", "rods", "saws", "barrow", "mittens"]:
+	for id: String in ["beef", "blades", "catdish", "jug", "saddle", "cushions", "tray", "baskets", "sack_8", "rods", "saws", "barrow", "mittens"]:
 		if id not in g.owned and g.slot_of(id) < 0 and not Worth.gift(id).is_empty() and Gifts.there(Worth.gift(id)):
 			return id
 	return ""

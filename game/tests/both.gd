@@ -181,9 +181,9 @@ var _middle := [0.0, 0.0, 0.0, 0.0]                                   # how far 
 func _pair_too() -> void:
 	var far := r_().couple.ring(0).distance_to(r_().couple.ring(1))
 	_strap = [minf(_strap[0], far), maxf(_strap[1], far)]
-	var off := absf((r_().couple.shafts().affine_inverse() * ((t.horse.global_position + r_().horse().global_position) * 0.5)).z)
-	if absf(t.cart.global_basis.z.y) > 0.12:                  # on the side of a hill the cart leans, and the root of the pole with it
-		return
+	var pole := r_().couple.shafts()                          # seen from above: on the side of a hill the cart leans, and the root of the pole with it. What is left: they turn their necks into a bend, and the end of the pole goes along
+	var mid := (t.horse.global_position + r_().horse().global_position) * 0.5 - pole.origin
+	var off := absf(Vector2(mid.x, mid.z).dot(Vector2(pole.basis.x.x, pole.basis.x.z).normalized().orthogonal()))
 	_middle[2] += off
 	_middle[3] += 1.0
 	if off > _middle[0]:
@@ -218,14 +218,14 @@ func _flank(bones: Skeleton3D, what: String, v: Vector3, w: Vector3) -> void:
 
 func touch() -> void:
 	await super()
-	check("the rope between the horses is long enough everywhere", _strap[1] < Couple.LONG - 0.10 and _strap[0] > 0.3, _strap)
-	check("the middle of the two horses is always the middle of the cart", _middle[0] < 0.10 and _middle[2] / _middle[3] < 0.02, "at most %.3f m at %.1f m, usually %.3f" % [_middle[0], _middle[1], _middle[2] / _middle[3]])
+	check("the rope between the horses is long enough everywhere", _strap[1] < Couple.LONG - 0.03 and _strap[0] > 0.3, _strap)
+	check("the middle of the two horses is always the middle of the cart", _middle[0] < 0.06 and _middle[2] / _middle[3] < 0.025, "at most %.3f m at %.1f m, usually %.3f" % [_middle[0], _middle[1], _middle[2] / _middle[3]])
 	for of in [1, 2, 3]:
 		var sum := 0.0
 		for i in of:
 			sum += Train.side(i, of)
 		check("with %d horses too" % of, absf(sum) < 0.001, sum)
-	check("and never drawn longer than it is", _under[0] < Couple.LONG + 0.03, _under)
+	check("and never drawn longer than it is", _under[0] < Couple.LONG + 0.01, _under)
 	check("the ropes of the bars lie beside the horses, not in them", _side[0] > -0.004, _side)
 
 

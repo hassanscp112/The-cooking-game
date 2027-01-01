@@ -32,7 +32,7 @@ Let go of the button and it stays where it is. Anybody can go on from there. Whi
 ## What to know before changing it
 
 - **Nobody packs by accident** (Hassan, 2027-01-01). Every camp move asks the sign (`RoadJob.allowed()`), and whatever lies loose inside an outline is taken before the outline counts (`EasyJob._a_thing()`), unless the move names it in `its_own()`. The cauldron's hook is right under the cutting board: its outline used to take the board's click.
-- **Horses always stand centered** (Hassan): `Train.side(n, of)` is the one rule. One between the shafts; two left and right of one pole in the middle; for three only the rule is there.
+- **Horses always stand centered** (Hassan): `Train.side(n, of)` is the one rule. One between the shafts; two left and right of one pole in the middle; for three only the rule is there. On a slope the cart leans and the horses do not: `_leans` (where the hinge of the shafts really is) and `_fits` (how far from the track they go, so that the collars stay at the ends of the shafts) in travel.gd; `Couple.low()` finds how deep the rope between the two hangs without getting longer. Measured by `drive -- touch` (one horse) and `KITCHEN=1 both -- touch` (two).
 - **No crosses:** real pairs have two inner reins that cross, they are left out. Each hand has the rope of its own side, or two rope halves make an X.
 - **A refused deed sends the whole state again**, so `pack()` has to say everything, also half done things and horses that wait. Test with a friend who comes late.
 - **Never work out where you look from where you look now** (`f.cook.head`): it builds up. Jobs say `eyes()` from places in the world.

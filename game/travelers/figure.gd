@@ -33,6 +33,8 @@ const KINDS := {
 	"raker": {file = "raker", village = true, carries = false, face = SLIM, face_wide = 0.168, arms = 0.12, back = 0.17, skirt = 0.19, thigh = 0.11, lap = 0.115, bottom = 0.1, tired = 0.9},
 	"carrier": {file = "carrier", village = true, carries = false, face = SLIM, face_wide = 0.168, arms = 0.15, back = 0.18, skirt = 0.20, thigh = 0.12, lap = 0.12, bottom = 0.1, tired = 0.4},
 	"knitter": {file = "knitter", village = true, carries = false, face = SLIM, face_wide = 0.176, arms = 0.13, back = 0.17, skirt = 0.21, thigh = 0.12, lap = 0.13, bottom = 0.1, tired = 1.2, pace = 0.7},
+	"trader": {file = "trader", village = true, carries = false, face = SLIM, face_wide = 0.168, arms = 0.14, back = 0.18, skirt = 0.20, thigh = 0.12, lap = 0.12, bottom = 0.1, tired = 0.5},
+	"farmer": {file = "farmer", village = true, carries = false, face = SLIM, face_wide = 0.166, arms = 0.15, back = 0.18, skirt = 0.21, thigh = 0.125, lap = 0.12, bottom = 0.1, tired = 0.7},
 	"kid_lamb": {file = "kid_lamb", child = true, village = true, top = 0.30, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.099, -0.101)), face_wide = 0.156, arms = 0.13, back = 0.113, skirt = 0.125, thigh = 0.075, lap = 0.078, bottom = 0.066},
 	"kid_sprout": {file = "kid_sprout", child = true, village = true, top = 0.50, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.107, -0.110)), face_wide = 0.168, arms = 0.13, back = 0.123, skirt = 0.136, thigh = 0.081, lap = 0.084, bottom = 0.071},
 }

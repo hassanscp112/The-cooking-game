@@ -17,6 +17,9 @@ const CHALK := Marks.CHALK
 const CARROT := Color(0.93, 0.55, 0.24)
 const FONT := preload("res://assets/ui/chalk.ttf")
 const NAME := preload("res://assets/ui/name.ttf")
+const WORD := 32                 # every word over the picture is at least this large, in the smallest window too
+const SMALL := 28                # only what one looks up: speed, version, friends far away
+const EDGE := 12                 # and has a dark edge, for snow and fire behind it
 const TAUGHT := 3                # so often the ring says which button
 const STICK := 84.0              # the buttons of a phone, half as wide as they are, in a picture that is 720 high: 1 mm is about 10 of these
 const HAND := 64.0
@@ -33,6 +36,7 @@ var kitchen: Kitchen
 var view: PixelView
 var _on := false                 # cooking
 var _cart := {}
+var _asks := ""
 var _note := Label.new()
 var _toast := Label.new()
 var _speed := Label.new()
@@ -40,6 +44,7 @@ var _glass := Control.new()      # the buttons of a phone
 var _aim := Control.new()
 var _names := Control.new()
 var orders := OrderFan.new()     # every slip at once, see evening/order_fan.gd
+var guide := GuidePage.new()     # somebody shows you how to cook, see guide/
 var smell: Smell
 var _burns := Control.new()      # where it burns while you look elsewhere
 var _word := ""                  # what you look at
@@ -118,7 +123,8 @@ func _init() -> void:
 
 func _ready() -> void:
 	orders.kitchen = kitchen
-	for c: Control in [orders, _names, _burns, _row, _aim, _glass, front, _call]:
+	guide.hud = self
+	for c: Control in [orders, _names, _burns, _row, guide, _aim, _glass, front, _call]:
 		c.set_anchors_preset(PRESET_FULL_RECT)
 		c.mouse_filter = MOUSE_FILTER_IGNORE
 		add_child(c)
@@ -130,8 +136,8 @@ func _ready() -> void:
 	front.draw.connect(_draw_front)
 	_call.draw.connect(_draw_call)
 	_call.visible = false
-	for l: Array in [[_toast, 32], [_note, 28], [_speed, 24]]:
-		_words(l[0], l[1])
+	for l: Array in [[_toast, 34], [_note, WORD], [_speed, SMALL]]:
+		edge(l[0], l[1])
 		add_child(l[0])
 	_toast.set_anchors_and_offsets_preset(PRESET_TOP_WIDE, PRESET_MODE_MINSIZE, 26)
 	_note.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE, PRESET_MODE_MINSIZE, 20)
@@ -154,11 +160,12 @@ func _ready() -> void:
 	cooking(false)
 
 
-func _words(l: Label, big: int) -> void:
+## how a word looks that lies on the picture
+static func edge(l: Label, big := WORD) -> void:
 	l.add_theme_font_size_override("font_size", big)
 	l.add_theme_color_override("font_color", CHALK)
 	l.add_theme_color_override("font_outline_color", INK)
-	l.add_theme_constant_override("outline_size", 10)
+	l.add_theme_constant_override("outline_size", EDGE)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.mouse_filter = MOUSE_FILTER_IGNORE
 
@@ -181,19 +188,21 @@ func _fit() -> void:
 
 func _draw_front() -> void:
 	_draw_cart()
+	_draw_asks()
 	var at := Vector2(_safe.position.x + 34, size.y - 268)
 	for i in 3:
 		var t: String = ["The", "Cooking", "Game"][i]
 		var p := at + Vector2(0, i * 84)
 		front.draw_string_outline(NAME, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 96, 16, INK)
 		front.draw_string(NAME, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 96, Color(0.93, 0.89, 0.80))
-	front.draw_string_outline(FONT, Vector2(at.x + 4, size.y - 26), "Test " + str(ProjectSettings.get_setting("application/config/version")), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 8, INK)
-	front.draw_string(FONT, Vector2(at.x + 4, size.y - 26), "Test " + str(ProjectSettings.get_setting("application/config/version")), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(CHALK, 0.8))
+	front.draw_string_outline(FONT, Vector2(at.x + 4, size.y - 26), "Test " + str(ProjectSettings.get_setting("application/config/version")), HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL, EDGE, INK)
+	front.draw_string(FONT, Vector2(at.x + 4, size.y - 26), "Test " + str(ProjectSettings.get_setting("application/config/version")), HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL, CHALK)
 
 
-## what stands in chalk on the iron of the pot: the cart one can go on with, {day, coins}. Empty: nothing
-func cart(what: Dictionary) -> void:
+## what stands in chalk on the iron of the pot: the cart one can go on with, {day, coins}. Empty: nothing. `asks`: or what the words in the soup answer
+func cart(what: Dictionary, asks := "") -> void:
 	_cart = what
+	_asks = asks
 	front.queue_redraw()
 
 
@@ -202,13 +211,22 @@ func _draw_cart() -> void:
 		return
 	var day := "Day %d" % _cart.day
 	var all := str(_cart.coins)
-	var a := FONT.get_string_size(day, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
-	var b := FONT.get_string_size(all, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
+	var a := FONT.get_string_size(day, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD).x
+	var b := FONT.get_string_size(all, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD).x
 	var x := size.x * 0.5 - (a + 70.0 + b) * 0.5
 	var y := size.y - 20.0
-	front.draw_string(FONT, Vector2(x, y), day, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, CHALK)
+	front.draw_string_outline(FONT, Vector2(x, y), day, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD, EDGE, INK)
+	front.draw_string(FONT, Vector2(x, y), day, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD, CHALK)
 	Marks.draw(front, "coin", Vector2(x + a + 48.0, y - 10.0), 2.5, Color(0.93, 0.72, 0.34))
-	front.draw_string(FONT, Vector2(x + a + 70.0, y), all, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, CHALK)
+	front.draw_string_outline(FONT, Vector2(x + a + 70.0, y), all, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD, EDGE, INK)
+	front.draw_string(FONT, Vector2(x + a + 70.0, y), all, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD, CHALK)
+
+
+## a question, and the words in the soup are its answers
+func _draw_asks() -> void:
+	if _asks:
+		front.draw_string_outline(FONT, Vector2(0, size.y - 22.0), _asks, HORIZONTAL_ALIGNMENT_CENTER, size.x, 38, 12, INK)
+		front.draw_string(FONT, Vector2(0, size.y - 22.0), _asks, HORIZONTAL_ALIGNMENT_CENTER, size.x, 38, CHALK)
 
 
 func kitchens(found: Dictionary) -> void:
@@ -272,6 +290,7 @@ func _turned() -> void:
 	_glass.visible = _on and touch and not board.open()
 	_aim.visible = _on and not board.open()
 	_row.visible = _aim.visible
+	guide.visible = _aim.visible
 	_names.visible = _on
 	_burns.visible = _on and not board.open()
 	if board.open() or not _on:
@@ -334,11 +353,11 @@ func _draw_names() -> void:
 		var a: float = maxf(1.0 - smoothstep(4.0, 5.0, _met.get(o.peer, 9.0)), 1.0 - smoothstep(0.22, 0.40, aside)) * (1.0 - smoothstep(9.0, 14.0, far))
 		if a < 0.02:
 			continue
-		var big := int(clampf(30.0 - far * 1.6, 18.0, 28.0))
+		var big := int(clampf(34.0 - far * 1.2, 24.0, WORD))
 		var w := FONT.get_string_size(o.title, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
 		p = (p - Vector2(w * 0.5, 0)).round()
-		_names.draw_string_outline(FONT, p, o.title, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 8, Color(INK, a))
-		_names.draw_string(FONT, p, o.title, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color(Cook.COLORS[o.seat % 4].lightened(0.45), a))
+		_names.draw_string_outline(FONT, p, o.title, HORIZONTAL_ALIGNMENT_LEFT, -1, big, EDGE, Color(INK, a))
+		_names.draw_string(FONT, p, o.title, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color(Cook.COLORS[o.seat % 4].lightened(0.55), a))
 
 
 # ------------------------------------------------------------ a friend asks for you
@@ -373,7 +392,7 @@ func _draw_call() -> void:
 	var y := _safe.position.y + 96.0
 	_call_at = Rect2(x - 16.0, y - 32.0, w + key + 82.0, 64.0)
 	_inked_on(_call, "letter", Vector2(x + 16.0, y), 3.0)
-	_call.draw_string_outline(FONT, Vector2(x + 50.0, y + 10.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, 10, INK)
+	_call.draw_string_outline(FONT, Vector2(x + 50.0, y + 10.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, EDGE, INK)
 	_call.draw_string(FONT, Vector2(x + 50.0, y + 10.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, CHALK)
 	if key:
 		var r := Rect2(x + w + 72.0, y - 15.0, 52.0, 30.0)
@@ -387,7 +406,7 @@ func _keycap(on: Control, r: Rect2, t: String) -> void:
 	on.draw_rect(r.grow(2.0), INK)
 	on.draw_rect(r, CHALK)
 	on.draw_rect(r.grow(-3.0), Color(0.20, 0.17, 0.15))
-	on.draw_string(FONT, Vector2(r.position.x, r.position.y + 23.0), t, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 22, CHALK)
+	on.draw_string(FONT, Vector2(r.position.x, r.position.y + 24.0), t, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 24, CHALK)
 
 
 # ------------------------------------------------------------ a phone's buttons
@@ -489,7 +508,7 @@ func thumb_at(p: Vector2) -> String:
 		return "hand"
 	var best := ""
 	var near := jump_wide() * 1.4
-	for b: Array in [["jump", jump_at(), true], ["hurl", throw_at(), can_throw()], ["away", away_at(), can_throw()], ["turn", turn_at(), can_turn()]]:
+	for b: Array in [["jump", jump_at(), true], ["hurl", throw_at(), can_throw()], ["away", away_at(), can_put_away()], ["turn", turn_at(), can_turn()]]:
 		var d := p.distance_to(b[1])
 		if b[2] and d < near:
 			near = d
@@ -529,6 +548,37 @@ func can_throw() -> bool:
 	return _full
 
 
+func can_put_away() -> bool:
+	return _full or _backs != ""
+
+
+## What R, or the small button, does right here: "Put a kilo back". "": nothing of its own
+func backs(t: String) -> void:
+	if t != _backs:
+		_backs = t
+		_aim.queue_redraw()
+		_glass.queue_redraw()
+
+
+var _backs := ""
+
+
+func _draw_backs() -> void:
+	if _backs == "" or _aim_busy and _ring_now.is_empty():
+		return
+	var w := FONT.get_string_size(_backs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	if touch:                                                # beside its button
+		var b := away_at()
+		var x := b.x - jump_wide() - 16.0 - w if not Settings.now.left else b.x + jump_wide() + 16.0
+		_aim.draw_string_outline(FONT, Vector2(x, b.y + 9.0), _backs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 9, INK)
+		_aim.draw_string(FONT, Vector2(x, b.y + 9.0), _backs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, CHALK)
+		return
+	var p := Vector2(roundf(size.x * 0.5 - w * 0.5) + 16.0, roundf(size.y * 0.5) + 108.0)
+	_keycap(_aim, Rect2(p.x - 38.0, p.y - 20.0, 28.0, 28.0), "R")
+	_aim.draw_string_outline(FONT, p, _backs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 8, INK)
+	_aim.draw_string(FONT, p, _backs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, CHALK)
+
+
 func thrown() -> void:
 	_throw_t = 0.15
 	_glass.queue_redraw()
@@ -566,10 +616,10 @@ func _draw_tell() -> void:
 	for i in range(_tell.size() - 1, -1, -1):
 		var what: String = _tell[i][0]
 		var word: String = _tell[i][1]
-		var w := FONT.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+		var w := FONT.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD).x
 		var x := _safe.end.x - 40.0 - w
-		_aim.draw_string_outline(FONT, Vector2(x, y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 10, INK)
-		_aim.draw_string(FONT, Vector2(x, y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, CHALK)
+		_aim.draw_string_outline(FONT, Vector2(x, y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD, EDGE, INK)
+		_aim.draw_string(FONT, Vector2(x, y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD, CHALK)
 		if PadInput.on:
 			PadMarks.draw(_aim, {put = "left" if kitchen.flat and kitchen.flat.hand().number == 1 else "right", many = "right", hurl = "throw", wheel = "turn", back = "away"}[what], Vector2(x - 36.0, y))
 			y -= 48.0
@@ -590,7 +640,7 @@ func _draw_tell_thumb() -> void:
 	if w.is_empty():
 		return
 	var word: String = w[1]
-	var long := FONT.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+	var long := FONT.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD).x
 	var b := _button_of(w[0])
 	var at := Vector2(size.x * 0.5, size.y - 25.0)
 	if w[0] == "wheel":                                      # the outermost one: over it
@@ -598,8 +648,8 @@ func _draw_tell_thumb() -> void:
 	elif w[0] != "many":                                     # beside it, towards the middle
 		at = b + Vector2((jump_wide() + 18.0 + long * 0.5) * (1.0 if Settings.now.left else -1.0), 10.0)
 	at = (at - Vector2(long * 0.5, 0)).round()
-	_aim.draw_string_outline(FONT, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 10, INK)
-	_aim.draw_string(FONT, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, CHALK)
+	_aim.draw_string_outline(FONT, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD, EDGE, INK)
+	_aim.draw_string(FONT, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD, CHALK)
 
 
 func _thumb_word() -> Array:
@@ -671,6 +721,7 @@ func _draw_glass() -> void:
 			var at := t + Vector2(-0.46 + i * 0.22, 0.26 - sin((i + 0.4) * 0.62) * 0.52) * w
 			_glass.draw_circle(at, (0.055 + 0.018 * i) * w, Color(CHALK, d))
 		_glass.draw_circle(t + Vector2(0.42, -0.20) * w, 0.17 * w, Color(CARROT, d))
+	if can_put_away():
 		var e := 0.95 if _away_t > 0.0 else 0.55
 		_ring(away_at(), w, e)
 		Marks.draw(_glass, "away", away_at(), w * 0.10, Color(CHALK, e))
@@ -713,7 +764,11 @@ func aim(what: String, fresh: bool, busy := false, way := "") -> void:
 
 
 ## what you look at has a name. It comes when the eye rests there for a moment. `at`: under a finger, which hides it: then over that
-func named(t: String, at := Vector2.INF) -> void:
+## `more`: a smaller line under that
+func named(t: String, at := Vector2.INF, more := "") -> void:
+	if more != _more:
+		_more = more
+		_aim.queue_redraw()
 	if t != _word or (at == Vector2.INF) != (_word_at == Vector2.INF):
 		_word = t
 		_word_t = 0.0
@@ -724,19 +779,24 @@ func named(t: String, at := Vector2.INF) -> void:
 
 
 var _word_at := Vector2.INF
+var _more := ""
 
 
 func _draw_word() -> void:
 	var a := smoothstep(RESTS, RESTS + 0.15, _word_t) if _word_at == Vector2.INF else smoothstep(0.03, 0.12, _word_t)
 	if _word == "" or a <= 0.0 or _aim_busy:
 		return
-	var big := 30 if touch else 26
+	var big := 36 if touch else WORD
 	var p := Vector2(0, roundf(size.y * 0.5) + 44.0)
 	if _word_at != Vector2.INF:
 		var w := FONT.get_string_size(_word, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
 		p = Vector2(clampf(_word_at.x, w * 0.5 + 24.0, size.x - w * 0.5 - 24.0) - size.x * 0.5, maxf(_word_at.y - 92.0 * _by_screen, 60.0)).round()
-	_aim.draw_string_outline(FONT, p, _word, HORIZONTAL_ALIGNMENT_CENTER, size.x, big, 8, Color(INK, a * 0.9))
-	_aim.draw_string(FONT, p, _word, HORIZONTAL_ALIGNMENT_CENTER, size.x, big, Color(CHALK, a * 0.9))
+	_aim.draw_string_outline(FONT, p, _word, HORIZONTAL_ALIGNMENT_CENTER, size.x, big, EDGE, Color(INK, a))
+	_aim.draw_string(FONT, p, _word, HORIZONTAL_ALIGNMENT_CENTER, size.x, big, Color(CHALK, a))
+	if _more:
+		var under := p + Vector2(0, big)
+		_aim.draw_string_outline(FONT, under, _more, HORIZONTAL_ALIGNMENT_CENTER, size.x, big - 6, EDGE, Color(INK, a))
+		_aim.draw_string(FONT, under, _more, HORIZONTAL_ALIGNMENT_CENTER, size.x, big - 6, Color(CHALK, a * 0.85))
 
 
 # ------------------------------------------------------------ where the finger is
@@ -871,6 +931,7 @@ func _draw_burns() -> void:
 func _draw_aim() -> void:
 	_draw_tell()
 	_draw_word()
+	_draw_backs()
 	_draw_ring()
 	_draw_finger()
 	_draw_lesson()
@@ -1072,7 +1133,7 @@ func _draw_ring() -> void:
 		_aim.draw_arc(c, wide * (1.0 + 1.5 * far), 0, TAU, 64, Color(CHALK, 0.9).lerp(CARROT, hot), 4.0 + 3.0 * hot)
 	if busy and not r.grey or r.word == "":
 		return
-	var w := FONT.get_string_size(r.word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+	var w := FONT.get_string_size(r.word, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD).x
 	var y := c.y + wide + 46.0 if not touch else c.y - wide - 40.0
 	var x := c.x - w * 0.5
 	if _ring_done < TAUGHT and not r.grey and not touch:
@@ -1081,8 +1142,8 @@ func _draw_ring() -> void:
 		else:
 			_inked_on(_aim, "mouse", Vector2(x - 6.0, y - 9.0), 3.0)
 		x += 20.0
-	_aim.draw_string_outline(FONT, Vector2(x, y), r.word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 10, INK)
-	_aim.draw_string(FONT, Vector2(x, y), r.word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, CHALK if not r.grey else Color(0.72, 0.69, 0.63))
+	_aim.draw_string_outline(FONT, Vector2(x, y), r.word, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD, EDGE, INK)
+	_aim.draw_string(FONT, Vector2(x, y), r.word, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD, CHALK if not r.grey else Color(0.72, 0.69, 0.63))
 
 
 ## the steps until the camp stands, see ui/steps.gd: {of, stamp, steps}, or {}

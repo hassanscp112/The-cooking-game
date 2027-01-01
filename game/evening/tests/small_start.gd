@@ -45,7 +45,7 @@ func _lying() -> Dictionary:
 	for it in k.items:
 		if it.global_position.y < -10.0:                     # baskets that come with the kitchen cart wait out of sight
 			continue
-		if (it.id < 100 or it.id >= 6000 and it.id < 6020) and not it is Food or it.id >= 6900 and it.id < 6910 or it.id in [39500, 39501, 39502, 39503, 39510, 39511, 39512, 39513, 39520, 39600, 39860, 39861, Tripod.POT, Liquids.BUCKET, CampTripod.BIG, CampTripod.LADLE]:
+		if (it.id < 100 or it.id >= 6000 and it.id < 6020) and not it is Food or it.id >= 6900 and it.id < 6910 or it.id in [39500, 39501, 39502, 39503, 39510, 39511, 39512, 39513, 39514, 39515, 39520, 39600, 39860, 39861, Tripod.POT, Liquids.BUCKET, CampTripod.BIG, CampTripod.LADLE]:
 			out[it.id] = it.kind
 	return out
 
@@ -244,7 +244,7 @@ func _journey_first() -> void:
 	check("board, knife, ladle and three bowls", Journey.on and had.keys().filter(func(i: int) -> bool: return i < 6910).all(func(i: int) -> bool: return i in ENDLESS) and ENDLESS.all(func(i: int) -> bool: return had.has(i)), had)
 	check("one basket hangs on the cart", had.has(39510) and not had.has(39511) and not had.has(39860), had)
 	var foods: Array = e.can().foods
-	check("carrots, onions and salt", foods.size() == 4 and ["carrot", "onion", "salt", "spoon"].all(func(s: String) -> bool: return s in foods), foods)
+	check("carrots, onions and salt", foods.size() == 3 and ["carrot", "onion", "salt"].all(func(s: String) -> bool: return s in foods) and (k.get_node("Pantry") as Pantry).has("spoon"), foods)
 
 
 func _burns() -> void:
@@ -252,7 +252,7 @@ func _burns() -> void:
 	_journey().fire._hearth().start()
 
 
-const ON_ROAD := {beef = [], blades = [6001, 6002, 6003, 6004, 6005], jug = [3, 6, 7], tray = [39860], baskets = [39511], rods = [6900, 6901, 6902, 6903, 6908, 6909], saws = [39502, 39503], barrow = [39520]}
+const ON_ROAD := {beef = [], blades = [6001, 6002, 6003, 6004, 6005], jug = [3, 6, 7], tray = [39860], baskets = [39511], rods = [6900, 6901, 6902, 6903, 6908, 6909], saws = [39502, 39503], barrow = [39520], saddle = [39514, 39515]}
 
 
 func _journey_steps() -> void:
@@ -510,7 +510,7 @@ func _in_its_place_again() -> void:
 		_nothing_in_another(id)
 	_lies_well("two want the free place", [0, 1, 2, 8, 9, 10, 7, 6001, 6002, 6003, 11, 39860] + ENDLESS.slice(3))
 	check("the pot stands on its coals", l.embers.under(k.thing(1)) > 0.5, [k.thing(1).global_position, m.cart.line("pot")])
-	var salt := k.thing(39712)
+	var salt := (k.get_node("Pantry") as Pantry).sack("salt")
 	check("the salt still belongs on its tray", salt.home.origin.distance_to(m.cart.line("tray").at.origin) < 0.2, [salt.home.origin, m.cart.line("tray").at.origin])
 	await _same_for_all("two want the free place")
 

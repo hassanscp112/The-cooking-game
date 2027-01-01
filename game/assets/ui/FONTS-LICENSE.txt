@@ -1,6 +1,6 @@
-chalk.ttf: Almendra Bold, the words on the slate. name.ttf: Jacquard 24, the name of the game.
+chalk.ttf: Averia Serif Libre Bold, every word of the game's own. name.ttf: Jacquard 24, the name of the game.
 
-Copyright (c) 2011-2012, Ana Sanfelippo (anasanfe@gmail.com), with Reserved Font Name 'Almendra'
+Copyright (c) 2011, Dan Sayers (i@iotic.com), with Reserved Font Name 'Averia' and 'Averia Libre'.
 Copyright 2023 The Soft Type Project Authors (https://github.com/scfried/soft-type-jacquard)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

@@ -25,7 +25,7 @@ static func at(k: Kitchen) -> Homeward:
 ## where this belongs, or null: it has no place, or somebody took it, or it isn't what it was
 static func place(it: Item, from: Vector3, outline: Array) -> Variant:
 	var k := it.kitchen
-	if it.cargo or it.train or it.kind in MEALS and k.ask("pours", it):
+	if it.cargo or it.train or it.kind.begins_with("ware_") or it.kind in MEALS and k.ask("pours", it):
 		return null
 	var born := it.id >= 7000 and it.id < 35000 or it.one_of_many()      # made while you play: its home is only where it came to be. See "Numbers" in the README
 	var to := it.home
@@ -37,10 +37,10 @@ static func place(it: Item, from: Vector3, outline: Array) -> Variant:
 		if born:
 			var pantry := k.get_node_or_null("Pantry") as Pantry
 			for c: Pantry.Crate in pantry.crates if pantry else []:
-				if c.kind == it.kind and c.global_position.distance_to(from) < FAR:
+				if c.kind == it.kind and c.room() > 0 and c.global_position.distance_to(from) < FAR:
 					return c.global_transform * Transform3D(Basis(Vector3.UP, it.global_basis.get_euler().y), Vector3(0, 0.17, 0))
 			return null
-	elif born or it.id >= 36200 and it.id < 37000:      # a shop's shelf is no home
+	elif born or it.id >= 36200 and it.id < 37000:      # a basket of the shop's
 		return null
 	if to.origin.distance_to(from) > FAR:
 		return null
@@ -175,13 +175,15 @@ func _beside(it: Item, homes: Dictionary) -> Variant:
 ## something that stays stands there. `all`: what is at home there counts, too
 func _taken(it: Item, to: Transform3D, homes: Dictionary, all := false) -> bool:
 	var q := PhysicsShapeQueryParameters3D.new()
-	q.collision_mask = Item.LAYER
+	q.collision_mask = Item.LAYER | int(all)                 # and not half on the edge of the knives' rest
 	q.exclude = [it.get_rid()]
 	for f: Array in FlatHands._outline(it):
 		q.shape = f[0]
 		q.transform = Transform3D(to.basis, to.origin + Vector3.UP * 0.004) * (f[1] as Transform3D)
 		for hit in it.get_world_3d().direct_space_state.intersect_shape(q, 8):
 			var o := hit.collider as Item
+			if all and o == null:
+				return true
 			if o and not o.holders and not o.shelved and not homes.has(o) and (all or o.global_position.distance_to(o.home.origin) > 0.04):
 				return true
 	return false

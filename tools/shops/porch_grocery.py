@@ -1,6 +1,8 @@
-"""What stands before the grocery, under its lower roof: crates and baskets full of what came from the fields this morning, sacks, a broom, strings of onions and garlic. The same things
+"""What stands before the grocery, under its lower roof: crates and baskets full of what came from the fields this morning, sacks, a broom, strings of onions and garlic on the wall. The same things
 as inside, made with the same set, because one looks at them from just as close. Its own piece: game/village/grocery/front.glb, drawn by grocery.gd up to 20 m, further away nobody sees them.
-The roof, the wall and the light of the two lanterns: tools/art/village/house_grocery.py. In the house's frame, metres.   python porch_grocery.py [--quick]"""
+What lies there is for sale like everything inside: places tomato_2, onion_2 and so on in front.json, which game/shops/shops.gd reads with grocery.json (stock.py).
+The roof, the wall and the light of the two lanterns: tools/art/village/house_grocery.py. In the house's frame, metres.   python piles.py porch; python porch_grocery.py [--quick]"""
+import json
 import math
 import os
 import sys
@@ -13,16 +15,20 @@ import light
 import make
 import plain
 import foods
+import room
+import stock
 from hand import UP, Bag, fine, place, v3
-from household import cloth, crocks, home
+from household import cloth, crocks, field, home
 from light import Door, Lamp
+from room_grocery import strung
 from sdfkit import Glb
 from tiles import NAMES
 
 D = 4.45                                                       # the outer face of the front wall
+FIRST = 50                                                     # its places have the numbers from here on, those inside begin at 0
 SKY = 4.4                                                      # how much day comes in under the roof
 
-PUMPKINS = (6.55, 2.35, .47), (7.22, 1.86, .27), (6.02, 3.12, .22), (7.14, 2.86, .19)      # x, how far before the wall, half as wide as they are. house_grocery.py has the same: feet stop there
+EMPTY = (6.55, 2.35, .47), (7.22, 1.86, .27), (6.02, 3.12, .22)      # x, how far before the wall, how wide: crates and baskets for tomorrow. house_grocery.py has the same: feet stop there
 
 
 def ground(x, z):
@@ -39,8 +45,10 @@ def under(x, out):
     return 3.86 - 1.24 * k ** .92 + (.07 * math.sin(x * .9 + 1) - .05 * math.cos(x * 2.1)) * k - .24 + .06 * k
 
 
-def goods():
+def goods(with_heaps=True):
     b = Bag(41)
+    b.piles, b.tops, b.stocked, b.near, b.first = [], {}, True, True, FIRST
+    pile = lambda *a, **q: room.Room.pile(b, *a, **q)
     # a trestle with two boards, the front one low: one looks down into what lies on it
     for x in (-.52, .92):
         b.plank((x, 0, D + .60), (x, .385, D + .60), .50, .055, (1, 0, 0), 'grey', 1, .006, wob=.03)
@@ -49,33 +57,40 @@ def goods():
         for k in range(2):
             b.plank((-.68, y, z + (k - .5) * wide / 2), (1.08, y, z + (k - .5) * wide / 2), wide / 2 - .008, .045, UP, 'grey', 2, .008, wob=.03)
     y = .435
-    for k, (x, what, many, tile) in enumerate(((-.27, 'pepper', 24, 'wood'), (.62, 'beetroot', 46, 'grey'))):
+    for k, (x, what, many, tile) in enumerate(((-.27, 'pepper', 26, 'wood'), (.62, 'beetroot', 40, 'grey'))):
         crocks.crate(b, (x, y, D + .60), (.36, .15, .24), (.03, -.04)[k], tile=tile, seed=11 + k, straw=.045)
-        crocks.heap(b, what, (x, y + .055, D + .60), .315, .195, many, 5 + k, square=True, turn=(.03, -.04)[k])
+        pile(what, (x, y + .14, D + .60), (.29, .17), many, (.03, -.04)[k], ware=('pepper_2', 'beetroot_3')[k], out=.045)
+        b.mark('price_' + ('pepper_2', 'beetroot_3')[k], (x, .41 - .005, D + .60 + .29 + .006), 0)
     y = .815
-    for k, (x, what, many, r) in enumerate(((-.38, 'onion', 10, .165), (.14, 'lemon', 13, .145), (.68, 'tomato', 17, .170))):
+    for k, (x, what, many, r) in enumerate(((-.38, 'onion', 20, .165), (.14, 'lemon', 24, .145), (.68, 'tomato', 24, .170))):
         crocks.basket(b, (x, y, D + .245), r, .13, handle=.15 if k == 1 else None, floor=.05, turn=.6 * k)
-        crocks.heap(b, what, (x, y + .05, D + .245), r - .022, r - .022, many, 9 + k)
-    # under the board of the hatch, where they are out of the way: two sacks still tied, and a basket so full that one has rolled off
+        pile(what, (x, y + .12, D + .245), (r - .035, r - .035), many, round_=True, ware=what + '_2', out=.03)
+        b.mark('price_' + what + '_2', (x, .79 - .005, D + .24 + .18 + .006), 0)
+    # under the board of the hatch, where they are out of the way: two sacks still tied, and a full basket
     crocks.shut_sack(b, (2.12, 0, D + .27), .22, .56, 3, (.02, .02)), crocks.shut_sack(b, (2.60, 0, D + .26), .205, .47, 4, (-.05, .03))
     crocks.basket(b, (3.20, 0, D + .34), .23, .20, floor=.10)
-    crocks.heap(b, 'potato', (3.20, .10, D + .34), .205, .205, 22, 3)
-    crocks.food(b, 'potato', (2.88, .035, D + .50), 1.1)
-    # the biggest pumpkins of the year sit beside the steps in the grass, and nobody may buy them
-    for k, (x, out, r) in enumerate(PUMPKINS):
-        v, *_ = foods.model('pumpkin', True)
-        foods.into(b, 'pumpkin', place((x, ground(x, D + out) - .035 * r / .3, D + out), 1.7 * k, (.10, -.16, .2, -.1)[k], .08 * (-1) ** k, r / .071), (7, 4, 3, 2.5)[k])
+    pile('potato', (3.20, .17, D + .34), (.17, .17), 24, round_=True, ware='potato_3')
+    crocks.crate(b, (3.78, 0, D + .33), (.27, .22, .21), -.05, tile='wood', seed=13, straw=.09)
+    pile('pumpkin', (3.78, .19, D + .33), (.20, .14), 12, -.05, ware='pumpkin_3', out=.045)
+    # beside the steps in the grass what was carried out empty this morning: crates, one on the other, and two baskets
+    (x, out, _), two, three = EMPTY
+    y = min(ground(x + i, D + out + j) for i in (-.34, .34) for j in (-.24, .24)) - .005
+    crocks.crate(b, (x, y, D + out), (.36, .24, .25), .3, tile='grey', seed=15, straw=.14)
+    crocks.crate(b, (x + .02, y + .242, D + out - .01), (.34, .20, .24), .62, tile='wood', seed=16)
+    crocks.basket(b, (two[0], ground(two[0], D + two[1]), D + two[1]), .24, .24, handle=.18, turn=.5, floor=.13)      # its floor is higher than the grass
+    crocks.basket(b, (three[0], ground(three[0], D + three[1]), D + three[1]), .20, .21, turn=1.1, floor=.13)
     # left of the door two pots on the bench: what grows in them comes from house_grocery.py. And the broom, beside the open leaf
     for k, x in enumerate((-4.86, -4.34)):
         home.pot(b, (x, .46, D + .40 + .04 * (k % 2)), .125, .20, seed=k + 2, saucer=False)
     cloth.broom(b, (-1.33, 0, D + .13), 0, 3)
-    # strings of what keeps through the winter, along the roof, high enough for every hat
-    for k, (x, kind, long) in enumerate(((-4.25, 'garlic', .46), (-.10, 'onion', .48), (.30, 'chili', .46), (.72, 'garlic', .44), (4.52, 'garlic', .48), (4.80, 'onion', .44))):
-        out = .46 if abs(x) < 1.2 else .60
-        top = v3(x, under(x, out) - .13, D + out)
-        b.tube([top + UP * .17, top + UP * .02], .006, 5, 'rope')
-        crocks.chilies(b, top, long, k, near=.7) if kind == 'chili' else crocks.braid(b, top, long, kind, k, near=.5)
-    return b
+    # strings of what keeps through the winter, each on its own peg in the wall, where a hand gets at them: they are for sale too
+    for k, (x, ware, long, n) in enumerate(((-4.98, 'garlic_4', .44, 10), (-.28, 'onion_5', .47, 9), (.22, 'chili_3', .46, 24), (.72, 'garlic_5', .44, 10), (4.68, 'garlic_6', .44, 10), (5.02, 'onion_6', .47, 9))):
+        top = field.peg(b, (x, (2.02, 1.94)[k % 2], D + .01), (0, 0, 1), .15, .012, k)
+        strung(b, v3(x, top[1] - .012, D + (.108 if 'chili' in ware else .088)), ware, long, n, k)
+    b.lamps = [Lamp((-.62, under(-.62, .95) - .45, D + .95), .9), Lamp((4.92, under(4.92, 1.) - .45, D + 1.0), .8)]
+    b.doors = [Door((0, 4.6, D + 7.0), (9, 0, 0), (0, 4.6, 0), (0, 0, -1), SKY)]
+    b.eyes = [np.array([x, y, D + z]) for x in np.arange(-5.9, 6., .25) for z in (.8, 1.15, 1.5, 2.1) for y in (.9, 1.35, 1.75)] + [np.array([x, 1.62, D + z]) for x in (-5.6, 5.6) for z in (-.25, .1, .5)] * 8
+    return room.laid(b, 'porch', with_heaps)
 
 
 def round_it():
@@ -117,27 +132,31 @@ def seen(p):
 def lit(b, rays, bounces, longest, off, fair):
     p, u, t, bl, s = b.all()
     p, u, bl, t, s = fine(p, u, bl, t, s, longest)
-    out = [Door((0, 4.6, D + 7.0), (9, 0, 0), (0, 4.6, 0), (0, 0, -1), SKY)]
-    lamps = [Lamp((-.62, under(-.62, .95) - .45, D + .95), .9), Lamp((4.92, under(4.92, 1.) - .45, D + 1.0), .8)]
-    l = light.shine(p, u, t, bl, s, lamps, out, rays, bounces, more=round_it())
-    loud = np.isin(t[:, 0], [i for i, q in enumerate(NAMES) if q.startswith(('food', 'more')) or q in ('pot', 'pour')])
-    l[loud] *= .66 ** 2
-    l[np.isin(t[:, 0], [NAMES.index('sack'), NAMES.index('linen')])] *= .62 ** 2
+    l = light.shine(p, u, t, bl, s, b.lamps, b.doors, rays, bounces, more=round_it())
+    l, bed, left, bare, much = stock.light_up(b, (p, u, t, bl, s, l), round_it(), rays, bounces)
+    for l_, t_ in (l, t), (bare, b.goods.all()[2]):
+        l_[np.isin(t_[:, 0], [i for i, q in enumerate(NAMES) if q.startswith(('food', 'more')) or q in ('pot', 'pour')])] *= .66 ** 2
+        l_[np.isin(t_[:, 0], [NAMES.index('sack'), NAMES.index('linen')])] *= .62 ** 2
     k = seen(p)
     p, u, bl, t, s, l = (q[k] for q in (p, u, bl, t, s, l))
     small = np.isin(t[:, 0], [NAMES.index('rope')]) | np.isin(s, list(set(getattr(b, 'fine', ())) | set(Bag.fine)))
-    return make.thin(*make.corners(p, u, bl, t, s, l), off, small, np.isin(t[:, 0], make.FOOD), fair)
+    stays, shelves = stock.put(b, (p, u, t, bl, s), (l, bed[k], left[k], bare, much), lambda v, uv, c, w, tri, on: make.thin(v, uv, c, w, tri, off, small[on], None, fair))
+    p, u, bl, t, s, l, small = (q[stays] for q in (p, u, bl, t, s, l, small))
+    return stock.join([make.thin(*make.corners(p, u, bl, t, s, l), off, small, np.isin(t[:, 0], make.FOOD), fair), shelves])
 
 
 def run(quick):
-    v, uv, c, w, tri = lit(goods(), *((24, 1) if quick else (128, 2)), .34, .02, .008)
+    good = goods()
+    v, uv, c, w, tri = lit(good, *((24, 1) if quick else (128, 2)), .34, .02, .008)
     with plain.simpler():                                      # and once more for weak phones
         b = goods()
+    assert {q: np.round(x, 2).tolist() for q, x in stock.told(b).items()} == {q: np.round(x, 2).tolist() for q, x in stock.told(good).items()}, 'the phone sells something else'
     V, UV, C, W, TR = lit(b, *((24, 1) if quick else (96, 2)), .7, .02, .06)
     g = Glb(2048)
     make.add(g, 'Front', v, uv, c, w, tri, weak=(V, UV, C, W, TR, np.zeros_like(V) + [0, 1, 0]))
     f = os.path.join(HERE, '..', '..', 'game', 'village', 'grocery', 'front.glb')
     g.save(f)
+    json.dump(dict(first=FIRST, stock=stock.told(good), tops=good.tops, marks={k: [[round(float(x), 4) for x in at], round(turn, 2)] for k, (at, turn) in good.marks.items()}), open(f.replace('.glb', '.json'), 'w'), separators=(',', ':'))
     print('front: %d triangles, for weak phones %d, %.2f MB' % (len(tri), len(TR), os.path.getsize(f) / 1e6))
 
 

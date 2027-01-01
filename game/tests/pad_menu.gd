@@ -80,6 +80,14 @@ func _words() -> void:
 		if t.over == "FULL CART":
 			break
 		await h.tap(JOY_BUTTON_DPAD_DOWN)
+	await h.tap(JOY_BUTTON_A)
+	await wait(1.2)
+	check("does somebody have to show you how to cook?", t.words.has("TEACH ME"), t.words)
+	for i in 5:
+		if t.over == "I CAN COOK":
+			break
+		await h.tap(JOY_BUTTON_DPAD_DOWN)
+	check("the stick reaches every answer", t.over == "I CAN COOK", t.over)
 	h.left(Vector2(0, -1))                                   # already pushing when it begins
 	await h.tap(JOY_BUTTON_A)
 	await wait(2.4)
