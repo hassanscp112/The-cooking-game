@@ -273,9 +273,20 @@ func into_soup(v: Item, what: Dictionary, pieces: Array[Crumbs.Crumb] = []) -> v
 		return
 	var mix := Crush.as_food(what.mix)
 	Flavour.add(mix, Crush.as_food(what.raw))
+	var swim := {}
 	for g in pieces:
-		Flavour.add(mix, Crush.as_food(g.mix if g.mix else {g.kind: g.grams}))
-	l.season(v, soup_of(mix, what.wets))
+		if g.mix.is_empty() and WHOLE.has(g.kind) and g.shape == Crumbs.SHAPES.find("pea") and l.brews[v.id].liquid() > 60.0:
+			Flavour.add(swim, whole(g.kind, g.grams))
+		else:
+			Flavour.add(mix, Crush.as_food(g.mix if g.mix else {g.kind: g.grams}))
+	l.season(v, soup_of(mix, what.wets).merged(swim))
+
+
+const WHOLE := {chickpea = 1.0, chickpea_raw = 0.0}           # chickpeas that nobody crushed swim in a soup as what they are. How done each kind is
+
+## half of a soaked one is water
+static func whole(kind: String, grams: float) -> Dictionary:
+	return {"%chickpeas": grams * 0.5, "%chickpeas.d": grams * 0.5 * float(WHOLE[kind]), "%chickpeas.w": grams * 0.5 * float(Grain.ALL.chickpeas.drinks)}
 
 
 static func soup_of(food: Dictionary, wets := {}) -> Dictionary:

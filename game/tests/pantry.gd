@@ -7,7 +7,7 @@ var pantry: Pantry
 
 func tests() -> Array[Callable]:
 	pantry = k.get_node("Pantry")
-	return [_pictures, _taking, _putting_back, _on_the_ground, _many, _starting_over, _eaten, _coming, _faces, _spoon, _sacks]
+	return [_pictures, _taking, _putting_back, _on_the_ground, _many, _starting_over, _eaten, _coming, _faces, _spoon, _sacks, _balls]
 
 
 func crate(kind: String) -> Pantry.Crate:
@@ -283,6 +283,9 @@ func _sacks() -> void:
 	var grains := Grains.at(k)
 	var sacks: Array[Item] = [thing("lentil_sack"), thing("pea_sack"), thing("small_rice_sack"), thing("flour_sack")]
 	check("four sacks stand on the wagon's low back, open side up", sacks.all(func(s: Item) -> bool: return s != null and absf(s.global_position.y - 0.50) < 0.01 and s.global_basis.y.y > 0.99), sacks.map(func(s: Item) -> Vector3: return s.global_position))
+	var whole := thing("chickpea_sack")
+	check("the fifth, with whole chickpeas, stands on the ground beside it", whole != null and Item.near_ground(whole.global_position, 0.03) and whole.global_basis.y.y > 0.97, whole)
+	sacks.append(whole)
 	check("full", sacks.all(func(s: Item) -> bool: return grains.ml(s) > 900.0), sacks.map(func(s: Item) -> float: return grains.ml(s)))
 	var scoop := thing("sack_scoop")
 	check("and a scoop lies there", absf(scoop.global_position.y - 0.50) < 0.03, scoop.global_position)
@@ -305,10 +308,48 @@ func _sacks() -> void:
 		await wait(2.2)
 		check("and another empties it into the pot", grains.ml(scoop) < 5.0, [f.job, grains.ml(scoop)])
 	var brew: Brew = (k.get_node("Liquids") as Liquids).brews[pot.id]
-	check("all of it is in the soup", ["lentils", "peas", "rice", "flour"].all(func(w: String) -> bool: return brew.everything().get("%" + w, 0.0) + brew.everything().get(w, 0.0) + brew.everything().get("%lump", 0.0) > 5.0), brew.everything())
+	check("all of it is in the soup", ["lentils", "peas", "rice", "flour", "chickpeas"].all(func(w: String) -> bool: return brew.everything().get("%" + w, 0.0) + brew.everything().get(w, 0.0) + brew.everything().get("%lump", 0.0) > 5.0), brew.everything())
 	k.release(f.hand())
 	await wait(6.0)
 	check("the sacks are full again", sacks.all(func(s: Item) -> bool: return grains.ml(s) > 900.0), sacks.map(func(s: Item) -> float: return grains.ml(s)))
+
+
+## chickpeas are single ones: they lie in the scoop, roll over its lip one after the other, and none gets lost
+func _balls() -> void:
+	var g := Grains.at(k)
+	var scoop := thing("sack_scoop")
+	var bowl := k.thing(31)                                  # on the cart
+	await stand(0.0, -1.05, bowl.global_position)
+	g.give(scoop, Lot.handful({"chickpeas": 200.0}), Vector2.ZERO, 0.04)
+	scoop.freeze = true
+	var there := bowl.global_position + Vector3(0.055, 0.16, 0.0)      # its lip is over the middle
+	scoop.global_transform = Transform3D(Basis(), there)
+	await wait(0.6)
+	var b: Balls = g.balls.get(scoop.id)
+	check("so many lie in the scoop", b != null and b.n == ceili(g.ml(scoop) / Balls.ML) and g.rolls(scoop), b.n if b else -1)
+	check("none over its edge", b._at.size() == b.n and range(b.n).all(func(i: int) -> bool: return Vector2(b._at[i].x, b._at[i].z).length() < 0.06 and b._at[i].y > 0.0), b._at)
+	var fewer := 0
+	var was := b.n
+	for i in 60:
+		scoop.global_transform = Transform3D(Basis(Vector3.BACK, minf(i / 40.0, 1.0) * 2.3), there)
+		await get_tree().process_frame
+		await get_tree().physics_frame
+		if b.n < was:
+			fewer += 1
+			was = b.n
+	check("they go over the lip bit by bit", fewer > 8, fewer)
+	await wait(1.5)
+	check("the scoop is empty", g.ml(scoop) < 0.5 and b.n == 0, [g.ml(scoop), b.n])
+	var l := g.lot(bowl)
+	var got := l.grams() if l else 0.0
+	check("nearly all are in the bowl below", got > 120.0, got)
+	check("as single ones", g.rolls(bowl) and absi((g.balls[bowl.id] as Balls).n - ceili(g.ml(bowl) / Balls.ML)) < 2, [g.ml(bowl), g.balls.get(bowl.id)])
+	scoop.freeze = false
+	g.grab(bowl, 9999.0, Vector2.ZERO, 1.0)
+	await wait(0.3)
+	check("and gone with them", not g.rolls(bowl))
+
+
 ## crates that stand in each other (a cheese or a pumpkin has none, so they may stand closer than two crates)
 func shared_places() -> Array:
 	var out := []

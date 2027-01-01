@@ -47,6 +47,11 @@ func _do(c: String) -> void:
 						out += ":in_%s%d=1" % [o.kind, o.id]
 				out += " "
 			print("SOUP ", out)
+		"lots":                                             # lots WORD KIND#N..: what lies dry in there, and how many balls one sees of it
+			var g := Grains.at(main.kitchen)
+			for n in w.slice(2):
+				var o := thing(n)
+				print("LOTS %s %d %s ml %.1f %s balls %d" % [w[1], o.id, o.kind, g.ml(o), g.lot(o).parts if g.lot(o) else {}, (g.balls[o.id] as Balls).n if g.balls.has(o.id) else 0])
 		"info":                                             # what its top is drawn with
 			var t: Surface = l.tops.get(thing(w[1]).id)
 			if t:
