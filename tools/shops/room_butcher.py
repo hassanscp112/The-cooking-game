@@ -17,7 +17,7 @@ from parts import braid, bundle, lantern, leaf, seesaw, stones, string_of, tag, 
 from room import HOUSES, Room, feet
 from tiles import NAMES
 
-HOUSES['butcher'] = dict(weak=44000, jars=.013, weak_swung=8000, inside=(9.6, 8.6), high=3.0, ridge=5.2, door=(-4.2, -1.7, 0, 2.6), hatch=(-.5, 4.1, .95, 2.4), keeper=(.35, .26, 0))
+HOUSES['butcher'] = dict(weak=46000, jars=.013, weak_swung=8000, inside=(9.6, 8.6), high=3.0, ridge=5.2, door=(-4.2, -1.7, 0, 2.6), hatch=(-.5, 4.1, .95, 2.4), keeper=(.35, .26, 0))
 WET, SLOT = (-4.12, -3.82), (-3.35, -2.25, 1.45, 2.15)                                  # where the brook comes through the walls, and the hole on the cold side that lets in some day
 Z0, Z1, X1 = .68, 1.28, 3.25                                                          # the counter: its butcher's edge, its edge to whoever buys, its right end
 ZC = .97                                                                              # what lies on it lies round this line
