@@ -735,8 +735,8 @@ func _draw_aim() -> void:
 func _draw_thumb(at: Vector2, way: Vector2, t: float) -> void:
 	if _way == "wheel":                                      # the left and the right arrow
 		PadMarks.arrows(_aim, at, Vector2.LEFT if t < 0.5 else Vector2.RIGHT)
-	elif _way == "hold":
-		PadMarks.draw(_aim, "right", at, true)
+	elif _way in ["hold", "click"]:
+		PadMarks.draw(_aim, "right", at + (Vector2.ZERO if _way == "hold" else way), _way == "hold" or t > 0.30 and t < 0.48)
 		return
 	else:
 		PadMarks.stick(_aim, at, 0, way / 38.0, true)
