@@ -70,6 +70,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			if not hud.touch:                                        # a pad or a mouse had it until now
 				hud.touch = true
 				hud.cooking(true)
+			if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:            # a laptop with a touchscreen: a click gives it back to the mouse, see main.gd
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			_down(e.index, e.position)
 		elif _f.has(e.index):
 			_up(e.index)
@@ -173,7 +175,9 @@ func _moves(n: Finger, to: Vector2, by: Vector2) -> void:
 
 
 func _up(i: int) -> void:
-	var n: Finger = _f[i]
+	var n: Finger = _f.get(i)
+	if n == null:                                                # it only pressed a button of the picture
+		return
 	_f.erase(i)
 	match n.what:
 		"wait":
@@ -374,7 +378,7 @@ func _process(dt: float) -> void:
 		_works = _now
 	if not Sfx.own.is_valid():
 		Sfx.own = _felt_here
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and _f.is_empty() and _press == 0 and not errand.on:
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and _f.is_empty() and _press == 0 and _tap_t < 0.0 and not errand.on:
 		used = false                                                 # a laptop with a touchscreen: the mouse has it again
 		return
 	flat.hover = true
