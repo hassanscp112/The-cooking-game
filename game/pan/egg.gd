@@ -7,6 +7,7 @@ extends Item
 ## Everybody works it out alone from what they see of the pan. Only a yolk that breaks is told, and how it all is to a friend who comes later.
 
 const RAYS := 32
+const FINE := 72                 # corners round its cloth: more than rays, so that its rim is round
 const FLAT := 0.0038             # so thick a raw white is when it has spread
 const SETS := Vector2(4.5, 11.0)      # seconds in a good hot pan until its edge and its middle are set
 const FIRMS := Vector2(42.0, 13.0)    # and until the yolk is hard: from below only, and with a lid on it or turned over
@@ -34,6 +35,8 @@ var yolk_at := Vector2.ZERO
 var hot := 0.0
 var on_sauce := 0.0              # so high over the iron the sauce under it carries it, once it has set. Until then the pan puts it there, see Frying._puddle
 var bound := 0.0                 # 1: opened into deep sauce, that holds its white together, as in water
+var calm := 0.0                  # 1: it lies in sauce
+var below := Color(0.20, 0.14, 0.09)      # and what one sees through its thin parts
 var _over := 0.0
 var _share := 0.0                # eaten
 var _wild := PackedFloat32Array()     # no egg is round
@@ -69,6 +72,8 @@ func _dress() -> void:
 	_ball = MeshInstance3D.new()
 	_ball.mesh = dome()
 	_ball.material_override = _mat(preload("res://pan/yolk.gdshader"))
+	for m: MeshInstance3D in [skin, _film, _ball]:
+		(m.material_override as ShaderMaterial).set_shader_parameter("own", fposmod(id * 0.6180340, 1.0))
 	add_child(skin)
 	skin.add_child(_film)
 	skin.add_child(_ball)
@@ -92,7 +97,7 @@ static func cloth() -> ArrayMesh:
 	var uv2 := PackedVector2Array()
 	var n := PackedVector3Array()
 	var idx := PackedInt32Array()
-	for side: Array in [[1.0, [0.12, 0.25, 0.38, 0.52, 0.66, 0.78, 0.88, 0.95, 1.0]], [0.0, [0.25, 0.5, 0.75, 0.9, 1.0]]]:
+	for side: Array in [[1.0, [0.14, 0.28, 0.40, 0.50, 0.59, 0.67, 0.74, 0.80, 0.86, 0.91, 0.95, 0.98, 1.0]], [0.0, [0.25, 0.5, 0.75, 0.9, 1.0]]]:
 		var from := v.size()
 		var steps: Array = side[1]
 		v.append(Vector3.ZERO)
@@ -100,17 +105,17 @@ static func cloth() -> ArrayMesh:
 		uv2.append(Vector2(side[0], 0))
 		n.append(Vector3.UP * (side[0] * 2.0 - 1.0))
 		for q: float in steps:
-			for i in RAYS + 1:
-				var a := TAU * i / RAYS
+			for i in FINE + 1:
+				var a := TAU * i / FINE
 				v.append(Vector3(cos(a) * q * 0.055, 0.007 * side[0], sin(a) * q * 0.055))
-				uv.append(Vector2(q, float(i) / RAYS))
+				uv.append(Vector2(q, float(i) / FINE))
 				uv2.append(Vector2(side[0], 0))
 				n.append(Vector3.UP * (side[0] * 2.0 - 1.0))
-		for i in RAYS:
+		for i in FINE:
 			idx.append_array([from, from + 1 + i, from + 2 + i] if side[0] > 0.5 else [from, from + 2 + i, from + 1 + i])
 			for k in steps.size() - 1:
-				var p := from + 1 + k * (RAYS + 1) + i
-				var o := p + RAYS + 1
+				var p := from + 1 + k * (FINE + 1) + i
+				var o := p + FINE + 1
 				idx.append_array([p, o, p + 1, p + 1, o, o + 1] if side[0] > 0.5 else [p, p + 1, o, p + 1, o + 1, o])
 	_cloth = _net(v, n, uv, uv2, idx)
 	return _cloth
@@ -252,6 +257,15 @@ func cook(dt: float, h: float, fat: float, warm: float, on: bool) -> void:
 	_dirty = true
 
 
+## what it lies in, a moment later it looks like that. `soft_`: 1 in a sauce, 0 on iron
+func lies_in(c: Color, soft_: float, dt: float) -> void:
+	if absf(soft_ - calm) < 0.01 and (soft_ < 0.01 or below.is_equal_approx(c)):
+		return
+	calm = move_toward(calm, soft_, dt * 2.0)
+	below = below.lerp(c, minf(1.0, dt * 5.0))
+	_dirty = true
+
+
 ## it has set enough to be lifted
 func holds() -> bool:
 	return edge() > 0.85 and mid > (0.55 if beaten > 0.5 else 0.50)
@@ -355,6 +369,18 @@ func flat() -> void:
 		_limp = 1.0
 
 
+## how the fire treats it where it is no pan: in the oven, over embers. A pan does that by itself, see cook()
+func look(_done: float, sides: Variant) -> void:
+	if wet or Frying.lies_in(self) or sides is Array and sides.is_empty():
+		return
+	var sum := 0.0
+	for b: float in sides:
+		sum += b / sides.size()
+	if sum > top:
+		top = minf(1.0, sum)
+		_dirty = true
+
+
 func eaten_to(share: float) -> void:
 	_share = share
 	_dirty = true
@@ -392,11 +418,14 @@ func _paint() -> void:
 		m.set_shader_parameter("over", _over)
 		m.set_shader_parameter("beaten", beaten)
 		m.set_shader_parameter("curl", 1.0)
+		m.set_shader_parameter("calm", calm)
 	var w: ShaderMaterial = skin.material_override
 	w.set_shader_parameter("under_brown", under)
 	w.set_shader_parameter("top_brown", top)
 	w.set_shader_parameter("hot", hot)
 	w.set_shader_parameter("gone", _share)
+	w.set_shader_parameter("below", below)
+	_film.material_override.set_shader_parameter("below", below)
 	var b: ShaderMaterial = _ball.material_override
 	b.set_shader_parameter("sway", _sway)
 	b.set_shader_parameter("squash", _squash.x)

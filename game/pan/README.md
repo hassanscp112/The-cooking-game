@@ -14,11 +14,12 @@ One iron pan on its own bowl of coals, and everything that happens in it. Four p
 | `frying.gd` | the node "Frying": every pan there is, who takes care of it, what friends are told, steam and sound |
 | `tumble.gd` | food that lies loose in a pan: a light physics of its own, with fixed steps, the same at 30 and at 180 pictures a second |
 | `skillet.gd` | one pan's iron and fat: heat, what browns, sticks, burns |
-| `pool.gd`, `pool.gdshader` | the oil you see: it runs to the lower side, shimmers, bubbles round the food |
+| `iron.gdshaderinc`, `pan.gdshader` | the iron: dark and calm, so that one looks at the food. The dents of the hammer are the same under the oil |
+| `pool.gd`, `pool.gdshader` | the oil you see: it runs to the lower side, shimmers, bubbles round the food. `uneven()` stands in `iron.gdshaderinc` too: both must say the same |
 | `blaze.gd`, `smoke.gdshader` | oil that is too hot smokes and then burns. The lid puts it out, water makes it worse |
 | `egg.gd`, `curd.gd`, `holds.gd`, `shell.gd`, `shards.gd` | an egg that runs, sets and browns; scrambled; what is caught in it; its shell |
 | `falafel.gd`, `falafels.gd`, `crumb.gd`, `mould.gd` | falafel, and what is left of one that didn't hold |
-| `chips.gd` | what is chopped small lies in the pan as many loose pieces, drawn in one go. At most 110 a heap, for the phone |
+| `chips.gd`, `soft_chips.gd` | what is chopped small lies in the pan as many loose pieces, drawn in one go. At most 110 a heap, for the phone. In the heat they lose their corners; what melts is rounder still |
 | `butter.gd` | clarified butter: a lump glides, foams, melts |
 | `store.gd` | eggs and butter never run out |
 | `coals.gd`, `pan_sounds.gd` | the fire under it, and what one hears (sources: `sound/SOURCES.md`) |
@@ -28,6 +29,7 @@ One iron pan on its own bowl of coals, and everything that happens in it. Four p
 - `Frying.open(it)`: food may go in. `iron_at(place)`: how hot the iron is there. `eats(pan)`: what somebody would eat out of it. `lies_in(food)`: the pan it lies in. `flat_of(it)`: what one can tip food onto.
 - Whoever holds the pan, or worked in it last, decides how the food lies; everybody else is told place, side and browning of each piece.
 - Doneness and browning are the shared ones in `cooking/`, nothing here has rules of its own.
+- The coals lie right under the pan and would shine through its iron on to the food: what lies in there is on the layers `Item.IN_A_POT | 4` (`Frying._shaded`), and no lamp of the coals reaches those.
 
 ## Checks
 - `godot --headless --fixed-fps 60 res://tests/pan.tscn`, also at 30 and 180; `-- _flick` runs one of them.

@@ -23,6 +23,7 @@ var beat := 0.0                            # goes on with the time; what its han
 var _hold: Array[Transform3D] = []         # how a thing lies in each hand, seen from the wrist
 var _greeted := 0.0
 var _far := false
+var _near := true                            # somebody could see it from where they stand
 
 
 func dress(figure: Skeleton3D, kind_: String) -> void:
@@ -62,13 +63,19 @@ func _process(dt: float) -> void:
 		return
 	var eyes := get_viewport().get_camera_3d()
 	var off := eyes.global_position.distance_to(global_position) if eyes else 0.0
-	visible = off < sight()
+	_near = off < sight()
+	visible = _near and not _hides()
 	_far = off > CALMER
 	if not visible:
 		return
 	beat += dt
 	super(dt)
 	_carry_things()
+
+
+## at home behind its door: not drawn, and not moved either
+func _hides() -> bool:
+	return false
 
 
 func _spares() -> bool:

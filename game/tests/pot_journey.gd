@@ -122,6 +122,7 @@ func _click_stays() -> void:
 
 
 func _stirs() -> void:
+	OnTable.big_soup(k)
 	var it := k.thing(5)
 	for a: float in [0.0, 30.0, -30.0, 130.0, -120.0]:
 		await side(a)

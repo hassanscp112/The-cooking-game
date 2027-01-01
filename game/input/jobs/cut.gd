@@ -5,6 +5,7 @@ extends HandJob
 ## Your own movement slides it along: slowly for thin slices, faster for thicker ones; still faster, and it chops quicker instead. The wheel or a second finger turns it.
 ## One chop goes through everything under the blade, whatever lies there together, and past the end of one food it goes on to the next. Where nothing is left to cut it waits.
 ## Your left hand holds what is cut, and meanwhile lays the next ones ready, so that the blade gets all of them, see _plan().
+## A finger may also go up and down as if it held the knife: every stroke towards you is one more slice.
 ## Still pressing, push away along the blade, or on past the end: the knife turns flat, takes the slices with it and comes along, see sweep.gd.
 ##
 ## This only says where the knife is. That something falls apart is the business of Cuts, which watches the edge.
@@ -21,6 +22,9 @@ const BACK := 0.03               # metres you go back over your slices before th
 const BOARD := 0.30              # and on a cutting board, where there is nothing else to mean
 const AHEAD := Vector3(-0.50, 0, -1.0)      # how the knife lies in the hand if nothing speaks against it: away from you, a little inwards
 const PUSH := 0.045              # metres along the blade in one go: you want to go away from here with your slices
+const FLICK := 0.095             # the same for a finger that goes up and down to cut: that is only a stroke
+const DOWN := 0.045              # a finger's stroke: so much of the picture's height towards you
+const STEP := 0.0095             # and the next slice is so thick
 const PAST := 0.130              # or so far on past the end of the food
 const FAR_PAST := 0.200          # and so far, slanting towards a pot, while half of the food is still uncut: that half stays
 const AWAY := 0.30               # metres you may be ahead of the knife
@@ -98,6 +102,7 @@ var _to := Vector3.ZERO            # the way you went before, and how long ago y
 var _turned := 9.0
 var _rubs := 0.0                   # so many times you have turned round just now
 var _along := 0.0                  # quick strokes to and fro drive the knife steadily this way
+var _stroked := 0.0              # a finger on its way towards you, heights of the picture. -1: this stroke has counted
 var _later := 0.0                # you have pushed away: that still counts for so long, if the blade was just going down
 var _down := false               # chop.gd: the edge is in the pile
 var _sent := Vector3.ZERO        # and it was that way
@@ -725,6 +730,7 @@ func begin(on: Item, at: Vector3) -> void:
 	_push = 0.0
 	_slide = 0.0
 	_past = 0.0
+	_stroked = 0.0
 	_later = 0.0
 	_to = Vector3.ZERO
 	_mean = Vector3.ZERO
@@ -1046,7 +1052,9 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	var go := f.cook.facing() * Vector3(drag.x, 0, drag.y) * (FINGER if f.by_finger else MOUSE)
 	if not _pressed:
 		go = Vector3.ZERO
-	var first := _leaving(go, dt, PUSH, 1.2)
+	if f.by_finger and _pressed:
+		go += _by_strokes(drag)
+	var first := _leaving(go, dt, FLICK if f.by_finger else PUSH, 1.2)
 	if first:
 		_state = OVER
 		_owes = false
@@ -1111,6 +1119,19 @@ func _not_past(p: Vector3) -> Vector3:
 	return p + n * (clampf(s, all.x - 0.012, all.y + 0.012) - s)
 
 
+## a finger that goes up and down on the food: each time it comes down, the knife goes on by one slice into what is left
+func _by_strokes(drag: Vector2) -> Vector3:
+	if drag.y < 0.0:
+		_stroked = 0.0
+	elif drag.y > 0.0 and _stroked >= 0.0:
+		_stroked += drag.y - absf(drag.x) * 0.5
+		if _stroked > DOWN:
+			_stroked = -1.0
+			var on := alone(0.0)
+			return f.cook.facing() * Vector3(on.x, 0, on.y).normalized() * STEP
+	return Vector3.ZERO
+
+
 ## You push away along the blade, or on past the end of the food: you have had enough and want your slices somewhere else. The nearest
 ## of them, or null. To and fro and slanting ways don't count, and never while the blade is down in something
 func _leaving(go: Vector3, dt: float, much: float, straight: float, ends := true) -> Food:
@@ -1137,6 +1158,8 @@ func _leaving(go: Vector3, dt: float, much: float, straight: float, ends := true
 		var out := 1.0 if s > span.y - 0.004 else -1.0 if s < span.x + 0.004 else 0.0
 		if not ends or out == 0.0 or go.dot(n) * out < -0.5 * go.length():
 			_past = 0.0
+		elif f.by_finger:                                      # it goes up again after every stroke: only clearly on to the side is past the end
+			_past = maxf(0.0, _past + go.dot(n) * out - absf(go.dot(_blade)) * 0.7)
 		else:                                                  # away from you counts more than on to the side: that may only be a hand that went too far
 			_past += maxf(0.0, go.dot(n) * out) + 1.5 * maxf(0.0, go.dot(f.cook.facing() * Vector3.FORWARD))
 		past = _past > PAST and not _rubbing() and (_cuts().heap.stub(_food) or _cuts().heap.bit(_food)) and _nothing_there(n * out) and not _more_that_way(n * out) and not _more_that_way(-n * out)

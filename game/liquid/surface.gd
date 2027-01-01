@@ -28,6 +28,9 @@ var _burst := 1.0                # a wave on its way over: 0 it begins, 1 it is 
 var alive := 0.0
 var warmth := 0.0                # what the camp fire gives to all that swims in it
 var boil := 0.0
+var foam := 0.0                  # so much froth has gathered on it
+var _spun := 0.0
+var _poured := Vector3.ZERO     # where something was poured in, and how many bubbles lie there still
 var murk := 200.0                # how soon one can't see into it any more, as in the shader: 1 / metres
 var _swing := Vector2.ZERO
 var _last := Vector3.INF
@@ -51,6 +54,8 @@ func _init(big := true) -> void:
 		_blank = ImageTexture.create_from_image(i)
 	mesh = _net if big else _small_net
 	mat.shader = preload("res://liquid/soup.gdshader")
+	if OS.has_feature("mobile"):
+		mat.set_shader_parameter("feelers", 5)
 	mat.render_priority = 105                                # after the ink and the noodles: what lies in it has to be there already, the top is laid over it
 	mat.set_shader_parameter("dye", _blank)
 	material_override = mat
@@ -193,7 +198,7 @@ func rests(it: Item, ml: float) -> bool:
 
 ## neither waves nor rings nor anything that swims in it
 func still(seen: bool) -> bool:
-	if alive > 0.01 or boil > 0.01 or _burst < 1.0 or lift > 0.001 or swarm and swarm.visible or flow and not flow.still(seen):
+	if alive > 0.01 or boil > 0.01 or foam > 0.01 or _poured.z > 0.01 or _burst < 1.0 or lift > 0.001 or swarm and swarm.visible or flow and not flow.still(seen):
 		return false
 	return _swing.length_squared() < 1e-6 and slosh.length_squared() < 1e-7 and rings.all(func(r: Vector4) -> bool: return r.w <= 0.0)
 
@@ -205,9 +210,12 @@ func light(dt: float) -> void:
 		return
 	_lit = 0.0
 	var middle := global_position
-	var to_fire := Vector2(middle.x - Clearing.FIRE.x, middle.z - Clearing.FIRE.z).length()
+	var at_cooks := Vector2(middle.x - Clearing.FIRE.x, middle.z - Clearing.FIRE.z).length()
+	var at_camp := Vector2(middle.x - Clearing.CAMP.x, middle.z - Clearing.CAMP.z).length()
+	var to_fire := minf(at_cooks, at_camp)                   # the travelers' fire always burns, whatever the cooks' own does
+	var power := Clearing.fire_power() if at_cooks < at_camp else Night.CAMP
 	mat.set_shader_parameter("shine", lerpf(0.15, 1.0, maxf(smoothstep(4.0, 1.4, Vector2(middle.x, middle.z).length()), smoothstep(3.4, 1.0, to_fire))))
-	warmth = 0.34 * Clearing.fire_power() / (1.0 + to_fire * to_fire * 0.16) * smoothstep(9.0, 4.0, to_fire)
+	warmth = 0.34 * power / (1.0 + to_fire * to_fire * 0.16) * smoothstep(9.0, 4.0, to_fire)
 	_both("warmth", warmth)
 	warmth *= lerpf(2.3, 1.0, smoothstep(0.0, 0.30, Night.sunny))      # solid things have no light of their own: at night the fire is all they get
 	if swarm:
@@ -285,6 +293,12 @@ static func _below(hollow: Hollow, from: Vector3, way: Vector3) -> float:
 	return step * 24.0
 
 
+## a stream goes in here and takes air with it
+func froths(p: Vector2, strong: float) -> void:
+	var there := Vector2(_poured.x, _poured.y).lerp(p, 1.0 if _poured.z < 0.05 else 0.15)
+	_poured = Vector3(there.x, there.y, minf(1.3, _poured.z + 0.06 + 0.10 * strong))
+
+
 func show_brew(b: Brew, dt: float) -> void:
 	var c := b.colour()
 	_both("plain", Vector3(c.r, c.g, c.b))
@@ -307,6 +321,12 @@ func show_brew(b: Brew, dt: float) -> void:
 	_both("rings", rings)
 	if lift > 0.001 or _burst < 1.0 or flow and flow.spoon.x < 5.0:
 		_surge(dt)
+	var film := smoothstep(0.0, 0.0006, b.grease() * 1e-6 / (PI * wide * wide)) * (1.0 - oily)      # so thick the oil would lie on it, metres
+	mat.set_shader_parameter("golden", film)
+	mat.set_shader_parameter("pulp", b.pulp())
+	var e := b.eye()
+	mat.set_shader_parameter("fat_is", Vector3(e.r / Broths.EYE.r, e.g / Broths.EYE.g, e.b / Broths.EYE.b))
+	mat.set_shader_parameter("fat_dots", clampf(maxf(b.fat() * (1.0 - oily), film) * 1.6, 0.0, 1.0) * (1.0 - 0.7 * smoothstep(0.3, 1.0, flow.busy if flow else 0.0)))
 	if flow == null:
 		return
 	_both("moving_colour", 1.0 if flow.fine else 0.0)
@@ -314,14 +334,19 @@ func show_brew(b: Brew, dt: float) -> void:
 		_both("dye", flow.picture())
 		mat.set_shader_parameter("dot_size", 1.0 / flow.dots)
 	_both("turn", flow.turn)
+	_spun = fposmod(_spun - flow.turn * 0.8 * dt, TAU)
+	mat.set_shader_parameter("spun", _spun)
+	mat.set_shader_parameter("simmer", boil)
+	_poured.z = move_toward(_poured.z, 0.0, dt * (0.35 + 0.5 * _poured.z))
+	mat.set_shader_parameter("poured", _poured)
+	# protein and starch make froth, clean water only bubbles. Hard boiling and the ladle break it up again
+	var froths := boil * smoothstep(0.06, 0.35, b.cloud()) * (1.0 - 0.35 * smoothstep(0.7, 1.0, boil))
+	foam = move_toward(foam, froths, dt * (0.10 if froths > foam else 0.03 + 0.25 * flow.wild))
+	mat.set_shader_parameter("foam", foam)
 	_both("spoon", flow.spoon)
 	_both("spoon_b", flow.spoon_b)
 	_both("eddies", flow.eddies)
 	_both("wells", flow.wells)
-	var film := smoothstep(0.0, 0.0006, b.grease() * 1e-6 / (PI * wide * wide)) * (1.0 - oily)      # so thick the oil would lie on it, metres
-	mat.set_shader_parameter("golden", film)
-	var e := b.eye()
-	mat.set_shader_parameter("fat_is", Vector3(e.r / Broths.EYE.r, e.g / Broths.EYE.g, e.b / Broths.EYE.b))
 	_float_eyes(maxf(b.fat() * (1.0 - oily), film), film, dt)              # no eyes of fat in fat
 
 

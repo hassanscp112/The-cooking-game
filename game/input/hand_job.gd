@@ -128,10 +128,29 @@ func only_carries() -> bool:
 	return false
 
 
-## What a finger does that comes down on the glass with this in the hand. "hand": the work begins at once.
-## "look": it looks around as if you held nothing; held still for a moment it works too. "pull": the same, but a pull downwards begins the work
+## What a swipe does that begins on the glass right where this work is. "hand": it is the movement of the work, at once. "look": it looks around, and only
+## a tap or a finger that rests there does this. "pull": a pull downwards begins it, "up": a push upwards, and to the side one looks around.
+## Most of what stands on a table is only in the way of somebody who wants to look around, so an empty hand has to rest there, except on what is done
+## by hand and by nothing else. A tool or food in the hand was taken for just this
 func glass() -> String:
-	return "hand"
+	var t := title()
+	if t in UPWARDS:
+		return "up"
+	if f.hand().held == null:
+		return "hand" if t in BY_HAND else "look"
+	return "look" if t in CLICKS else "pull" if t in POURS_DOWN else "hand"
+
+
+const BY_HAND := ["stir big", "knead", "mix", "roll", "pull off", "shake up", "stretch", "turn", "coins", "pet", "cut", "tend", "wind", "saw", "hold on", "press", "unhood"]
+const CLICKS := ["take", "put", "give", "lift", "feed", "lay", "lay over", "embers", "boil", "stand", "bait", "pack", "fill", "sit", "eat", "cheers", "drink", "taste", "dip", "dip out",
+		"empty", "pay", "hot", "stack", "more", "press in", "pile"]      # one press is all there is to them
+const UPWARDS := ["toss", "turn over", "fold", "stove door", "raise"]
+const POURS_DOWN := ["pour", "tip", "draw"]
+
+
+## a swipe that begins here is work from its first moment
+func at_once() -> bool:
+	return glass() == "hand"
 
 
 ## Does what it works on light up while you look at it? No, if it is something else that you take hold of

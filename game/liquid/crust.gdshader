@@ -21,14 +21,15 @@ void vertex() {
 
 void fragment() {
 	float a = UV.x;
-	float runs = texture(grit, vec2(a * 5.0, q.y * 2.2)).b;                   // streaks that ran down
+	float runs = texture(grit, vec2(a * 9.0, q.y * 0.9)).b * 0.6 + texture(grit, vec2(a * 21.0, q.y * 1.6)).b * 0.4;                   // streaks that ran down
 	float lumps = texture(grit, vec2(a * 3.0, q.y * 9.0) + 0.37).b;
 	float edge = mark + (texture(grit, vec2(a * 2.0, 0.21)).b - 0.5) * 0.006;
 	float above = 1.0 - smoothstep(edge - 0.0008, edge + 0.0008, q.y);
 	float rim = above * smoothstep(edge - 0.011, edge - 0.002, q.y);         // thickest where it stood longest
-	float old = mix(0.40, 0.92, smoothstep(0.38, 0.62, runs)) * mix(1.0, 0.65, 1.0 - smoothstep(level, max(mark, level + 0.001), q.y));
+	float old = mix(0.16, 0.58, smoothstep(0.34, 0.66, runs)) * mix(1.0, 0.65, 1.0 - smoothstep(level, max(mark, level + 0.001), q.y));
 	float dried = smoothstep(0.0, 0.6, film) * max(above * old, rim * (0.72 + 0.28 * lumps));
-	vec3 col = tint * (0.25 + 0.75 * tint) * mix(vec3(0.62, 0.55, 0.48), vec3(0.24, 0.24, 0.17), rim * (0.4 + 0.6 * film));
+	vec3 dull = mix(vec3(dot(tint, vec3(0.45, 0.45, 0.10))), tint, 0.62);      // dried on tin it is brown: as orange as the soup it looked painted
+	vec3 col = dull * (0.25 + 0.75 * dull) * mix(vec3(0.62, 0.55, 0.48), vec3(0.24, 0.24, 0.17), rim * (0.4 + 0.6 * film));
 	// the bottom: brown first, then black, growing out of the middle in patches
 	float r = length(q.xz);
 	float up = max(q.y - low, 0.0);
@@ -43,6 +44,6 @@ void fragment() {
 	burnt *= free;
 	float all = max(dried, burnt);
 	ALBEDO = mix(col, crust, burnt / max(all, 0.001) * step(0.001, burnt));
-	EMISSION = mix(col * lamp * 0.25, vec3(0.030, 0.019, 0.012) * smoothstep(0.62, 0.80, texture(grit, w * 17.0 + 0.7).b), burnt);
+	EMISSION = mix(col * lamp * 0.08, vec3(0.030, 0.019, 0.012) * smoothstep(0.62, 0.80, texture(grit, w * 17.0 + 0.7).b), burnt);
 	ALPHA = all * 0.94;
 }

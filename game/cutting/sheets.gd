@@ -62,7 +62,7 @@ static func is_raw(food: Food) -> bool:
 
 ## My long knife has just taken this off. `way`: the side of the cut that looks away from the meat, in the whole food
 func off(food: Food, piece: Food, way: Vector3, up: Vector3, fold: float) -> void:
-	if not Plugs.lines("cards").has("slices") or not is_raw(food):
+	if not Plugs.lines("cards").has("slices") or not is_raw(food) or not Slices.suits(food.kind):
 		return
 	var both: Array[Food] = [piece]
 	var left := food.lump.along(way)

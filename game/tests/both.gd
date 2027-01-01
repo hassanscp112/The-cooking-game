@@ -19,6 +19,7 @@ func say_(name_: String) -> void:
 
 
 func roof_(down := true, from := Vector2(0.4, 1.9)) -> void:
+	await turn_(down)
 	c.stride = Stride.new()
 	c.place = from
 	c.stride.feet = Clearing.high(c.place)
@@ -33,6 +34,7 @@ func roof_(down := true, from := Vector2(0.4, 1.9)) -> void:
 
 
 func pair_() -> void:
+	await turn_(true)
 	var n := 0
 	while not (r_()._here and t.harnessed()) and n < 40 * fps():
 		n += 1
@@ -68,6 +70,7 @@ func down_() -> void:
 
 
 func hook_() -> void:
+	await turn_(true)
 	var n := 0
 	while r_().roll.plan == null and not r_().roll.none and n < 900:
 		n += 1
@@ -586,7 +589,6 @@ func _stands_beside(all_: Array) -> void:
 ## both carts and both horses ready, the first cart so far along its way
 func ready_(at := Travel.START) -> void:
 	_packed(at)
-	t.packing = true
 	await secs(0.4)
 
 
@@ -616,7 +618,6 @@ func pairs() -> void:
 		t.hitched = false
 		t.reins = false
 		r_().let_out()
-		t.packing = true
 		r_().cart().high = 0.0
 		var b := t.cart.global_transform * Vector3(from.x, 0, from.y)
 		c.place = Vector2(b.x, b.z)
@@ -631,11 +632,13 @@ func stays_here() -> void:
 	await roof_()
 	await go_to(2.6, -2.4, t.cart.on_shaft(1.6, -1.0))
 	await pair_()
-	await go_to(2.3, -1.7, r_().traces[0].grip(0.0))
-	await see(r_().traces[0].grip(0.0))
+	await turn_(false)
+	var end := r_().traces[0].grip(0.3 * r_().traces[0].outer())       # its middle is behind the sign
+	await go_to(2.3, -1.7, end)
+	await see(end)
 	await secs(0.2)
 	check("they can be let out again", job_() == "a_travel_undo.gd", [job_(), how()])
-	var out := await hold(r_().traces[0].grip(0.0), func() -> bool: return not r_().tied and not t.hitched, 5.0)
+	var out := await hold(end, func() -> bool: return not r_().tied and not t.hitched, 5.0)
 	check("both are out in one short hold", out > 0.0 and out < 3.0, out)
 	check("and nothing jumped", smooth(), fastest)
 	say_("OUT")
@@ -647,11 +650,12 @@ func stays_here() -> void:
 		n += 1
 		await get_tree().process_frame
 	check("the kitchen is the camp's again", not r_().two() and not r_()._shown, [r_().two(), t._calls, r_()._calls])
-	check("the second horse is at its place, and the first one waits: all is still on its cart", t.harnessed() and r_().horse().position.distance_to(KitchenComes.STALL) < 0.05, [n, t.horse.position, r_().horse().position])
+	check("the sign says CAMP: both horses are at their places", not t.harnessed() and t.horse.position.distance_to(Places.at("horse").origin) < 0.05 and r_().horse().position.distance_to(KitchenComes.STALL) < 0.05, [n, t.horse.position, r_().horse().position])
 
 
 ## Home again with both: the kitchen first, then the first cart, the roof up, poles and pot
 func home2_() -> void:
+	await turn_(false)
 	var n := 0
 	while r_().roll.plan == null and not r_().roll.none and n < 900:
 		n += 1
@@ -676,6 +680,7 @@ func home2_() -> void:
 
 
 func rolls_home_() -> void:
+	await turn_(false)
 	var n := 0
 	while t.rolls.plan == null and not t.rolls.none and n < 900:
 		n += 1
@@ -732,6 +737,7 @@ func ways_back2() -> void:
 		if OS.has_environment("AT") and str(at[0]) != str(_ats(OS.get_environment("AT"))):
 			continue
 		await at_place(at[0], at[1])
+		await turn_(false)
 		await down_()
 		r_().hooked_at = t.s - 5.0
 		var n := 0
@@ -923,3 +929,29 @@ func film_rolls() -> void:
 	roll(true)
 	await rolls_home_()
 	roll(false)
+
+
+## The sign beside the harnessed horses, from several places: OUT=folder
+func looks_sign() -> void:
+	var dir := OS.get_environment("OUT")
+	await pack_()
+	await roof_()
+	await go_to(2.6, -2.4, t.cart.on_shaft(1.6, -1.0))
+	await pair_()
+	await turn_(false)
+	main.hud.visible = true
+	hour(16.0)
+	for z: float in [-1.0, 1.0]:
+		var bar := r_().traces[0 if z < 0.0 else 1]
+		await go_to(2.3, 1.7 * z, bar.grip(0.0))
+		for x: float in [-0.3, 0.0, 0.3]:
+			await see(bar.grip(x))
+			await secs(0.2)
+			print("LOOKS z %.0f bar %.1f -> %s  bar at %s, sign at %s" % [z, x, job_(), t.cart.to_local(bar.grip(x)), CampSign.AT])
+			await _snap(dir + "/bar_%s_%d.png" % ["near" if z < 0.0 else "far", roundi(x * 10.0)], Vector3.INF, Vector3.ZERO)
+	c.place = Vector2(0, 12)
+	_outside()
+	cam.make_current()
+	main.view.use_camera(cam)
+	for shot: Array in [["out1", Vector3(3.4, 1.9, -2.6), Vector3(2.0, 0.9, -0.5)], ["out2", Vector3(2.1, 2.9, -1.0), Vector3(2.1, 0.9, -0.3)], ["out3", Vector3(2.1, 0.7, -2.2), Vector3(2.1, 0.9, 0)]]:
+		await _snap(dir + "/%s.png" % shot[0], shot[1], shot[2])

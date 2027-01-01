@@ -2,6 +2,7 @@ extends "res://tests/roast_try.gd"
 ## Plays the whole animal by itself for pictures, see tests/roast_try.gd. More commands:
 ##   hang [KIND] [X]  a raw one from the cart hangs on the spit at once; hangall: the four birds
 ##   roast SECS SPIN  so long it turns over the embers, so many radians a second
+##   embers V         the fire: 0 gentle, 0.5 good (as after start), 1 fierce
 ##   scam X Y Z TX TY TZ FOV    a view in the spit's own space; bcam the same for the bench
 
 func an() -> Animals:
@@ -21,11 +22,18 @@ func _fire(secs: float) -> void:
 func _do(c: String) -> void:
 	var w := c.split(" ", false)
 	match w[0] if w else "":
+		"start":                                             # a good fire: all of this was measured over that one. A game begins with a gentle one
+			await super(c)
+			an().spit()._burns_at(0.5)
+			an().spit().beds.map(func(b: Coals) -> void: b.settled())
+		"embers":                                            # embers 0|0.5|1: gentle, good, fierce, and glowing like that for a while
+			an().spit()._burns_at(float(w[1]))
+			an().spit().beds.map(func(b: Coals) -> void: b.settled())
 		"hang":                                              # hang [KIND] [X]: the sheep if nothing is said
 			for a: Animal in an().all:
 				if a.kind == (w[1] if w.size() > 1 else "sheep") and a.seat_on == null:
 					a.shelve(false)
-					a.global_transform = an()._over_bar(a, float(w[2]) if w.size() > 2 else 0.0)
+					a.global_transform = an()._over_bar(a, an().room_at(a, float(w[2])) if w.size() > 2 else 0.0)
 					an().put_down(a)
 					break
 		"fresh":                                             # fresh KIND X Y Z: one more, not from the cart, as when the giant of the pond has lost its kettle

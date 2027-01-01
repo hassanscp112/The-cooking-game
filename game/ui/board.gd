@@ -272,7 +272,7 @@ func _in_the_way() -> float:
 	var f := get_viewport().gui_get_focus_owner()
 	if not (f is LineEdit and _sheet.is_ancestor_of(f)):
 		return 0.0
-	var high: float = keyboard.call() * size.y / maxf(get_window().size.y, 1.0)
+	var high: float = maxf(keyboard.call() * size.y / maxf(get_window().size.y, 1.0), PadKeys.high(size.y))
 	return maxf(0.0, f.get_global_rect().end.y + _lift + 18.0 - (size.y - high)) if high > 0.0 else 0.0
 
 
@@ -318,6 +318,23 @@ func _write() -> void:
 			first = l
 	if first and not Hud.by_touch() and book == null:
 		first.grab_focus()
+	_first = first
+
+
+var _first: Control
+
+
+## somebody takes a controller while nothing is pointed at
+func point_first() -> void:
+	var c := book.line() if book else _first
+	if is_instance_valid(c):
+		c.grab_focus()
+
+
+## other buttons now: on some pages there are pictures of them
+func other_device() -> void:
+	if page in ["controls", "settings", "comfort", "pause"] and not _pressing():
+		_rewrite()
 
 
 ## the same page once more, because something on it is different. What was pointed at still is
@@ -422,10 +439,10 @@ func _field(at: Rect2, text: String, empty: String, long: int) -> LineEdit:
 	f.draw.connect(func() -> void: Marks.line(f, Vector2(0, f.size.y - 4), Vector2(f.size.x, f.size.y - 4), Color(Marks.CHALK, 0.9 if f.has_focus() else 0.5), 3.0, 9))
 	f.focus_entered.connect(func() -> void:
 		f.queue_redraw()
-		if not Hud.by_touch():                               # one can type at once
+		if not Hud.by_touch() and not PadInput.on:           # one can type at once
 			f.edit.call_deferred())
 	f.focus_exited.connect(f.queue_redraw)
-	f.mouse_entered.connect(func() -> void: if not Hud.by_touch(): f.grab_focus())
+	f.mouse_entered.connect(func() -> void: if not Hud.by_touch() and not PadInput.on: f.grab_focus())
 	_sheet.add_child(f)
 	_lines.append(f)
 	return f
@@ -538,7 +555,7 @@ func note(t: String) -> void:
 # -------- the carts one had before
 
 func _page_carts() -> void:
-	var all := Saved.old().slice(0, 6)
+	var all := Saved.old_ones().slice(0, 6)
 	_big = Vector2(460, PAD.y * 2 + 74 + all.size() * 58)
 	var y := _head("Old carts")
 	for c: Dictionary in all:
@@ -590,7 +607,7 @@ func _page_pause() -> void:
 	_press(y + 54, "broom", "Tidy the table", func() -> void:
 		put_away()
 		tidy.emit())
-	_press(y + 108, "mouse" if not Hud.by_touch() else "finger", "Controls", func() -> void: show_page("controls", _cam, false))
+	_press(y + 108, "pad" if PadInput.on else "mouse" if not Hud.by_touch() else "finger", "Controls", func() -> void: show_page("controls", _cam, false))
 	_press(y + 162, "ladle", "Settings", func() -> void: show_page("settings", _cam, false))
 	var out := _press(y + 216, "leave", "Leave", Callable())
 	out.pressed.connect(func() -> void:
@@ -785,7 +802,7 @@ func _page_settings() -> void:
 	var rows: Array[Callable] = [
 		func(y: float) -> void: _slide(y, "ear", "Sound", "sound", 0, 10),
 		func(y: float) -> void: _slide(y, "tree", "Forest", "forest", 0, 10),
-		func(y: float) -> void: _slide(y, "turn", "Look speed", "look", 1, 10),
+		func(y: float) -> void: _slide(y, "turn", "Look speed", "thumb" if PadInput.on else "look", 1, 10),
 		func(y: float) -> void: _slide(y, "eye", "View", "view", 50, 90, 2, func(v: float) -> String: return str(int(v))),
 		func(y: float) -> void: _slide(y, "flame", "Brightness", "bright", 0, 10),
 		func(y: float) -> void:
@@ -809,7 +826,7 @@ func _page_settings() -> void:
 	if cooking:
 		rows.append(func(y: float) -> void: _press(y, "clock", "Speed check", func() -> void:
 			put_away()
-			start_check.emit()).hint = "20 seconds")
+			start_check.emit()).hint = "%d seconds" % SpeedCheck.LONG)
 	var high := 52.0 if rows.size() < 10 else 50.0
 	_big.y = PAD.y * 2 + 66 + rows.size() * high
 	var y := _head("Settings")
@@ -824,8 +841,11 @@ func _page_comfort() -> void:
 	var all := [["finger" if phone else "mitten", "Helping hands", "helps"], ["flame", "Burning sign", "smell"], ["flip", "Upside-down look", "flip"]]
 	if phone:
 		all.append(["mitten", "Left-handed", "left"])
+		all.append(["bell" if Marks.PICTURES.has("bell") else "button", "Phone shakes", "shakes"])
 	else:
 		all = [["word", "Names", "names"]] + all + [["mouse", "Hand works on", "works_on"], ["hush", "Quiet when away", "hush"]]
+	if PadInput.on:
+		all = all.filter(func(a: Array) -> bool: return a[2] != "left") + [["pad", "Rumble", "rumble"]]
 	_big = Vector2(620, PAD.y * 2 + 66 + all.size() * 54.0)
 	var y := _head("Comfort")
 	for a: Array in all:
@@ -844,7 +864,10 @@ func _page_controls() -> void:
 	var touch := Hud.by_touch()
 	_big = Vector2(620, 700)
 	var y := _head("Controls")
-	var all := [["tap", "Take,\nput down"], ["fling", "Throw"], ["spin", "Turn what\nyou hold"], ["hold", "Cut, stir,\npour, move\na station"], ["drag", "Look"], ["stick", "Walk"], ["push", "Run"], ["arrow", "Jump"], ["home", "Put away"], ["slips", "All orders"]] if touch \
+	if PadInput.on:
+		_pad_controls(y)
+		return
+	var all := [["drag", "Look"], ["tap", "Take, put,\ngo there"], ["stick", "Walk,\nfar: run"], ["palm", "Hand for\nthe dot"], ["hold", "Cut, stir,\npour, move\na station"], ["arrow", "Jump"], ["fling", "Throw"], ["spin", "Turn what\nyou hold"], ["home", "Put away"], ["slips", "All orders"]] if touch \
 			else [["click", "Take,\nput down"], ["right", "Throw"], ["hold", "Cut, stir,\npour, move\na station"], ["wheel", "Turn what\nyou hold,\nalso F"], ["other", "Other\nhand"], ["keys", "Walk"], ["shift", "Run"], ["space", "Jump"], ["home", "Put away"], ["slips", "All orders"]]
 	for i in all.size():
 		var c := Control.new()
@@ -854,6 +877,34 @@ func _page_controls() -> void:
 		c.size = Vector2(270, 110)
 		c.draw.connect(_draw_control.bind(c, all[i][0], all[i][1], touch))
 		_sheet.add_child(c)
+
+
+func _pad_controls(y: float) -> void:
+	var all := [["right", "Right hand:\ntake, put,\ncut, stir"], ["left", "Left hand"], ["look", "Look, and\nmove the\nhand at work"], ["walk", "Walk,\npress: run"],
+		["throw", "Throw"], ["turn", "Turn what\nyou hold"], ["away", "Put away"], ["swap", "Change\nhands"], ["jump", "Jump"], ["orders", "All orders"]]
+	for i in all.size():
+		var c := Control.new()
+		c.material = Chalk.mat()
+		c.mouse_filter = MOUSE_FILTER_IGNORE
+		c.position = Vector2(PAD.x + (i % 2) * 280, y + 6 + (i / 2) * 116)
+		c.size = Vector2(270, 110)
+		c.draw.connect(func() -> void:
+			var m := Vector2(50, 46)
+			match all[i][0]:
+				"look":
+					PadMarks.stick(c, m, 0, Vector2.ZERO, false, true)
+				"walk":
+					PadMarks.stick(c, m, 1, Vector2.ZERO, false, true)
+				_:
+					PadMarks.draw(c, all[i][0], m, false, true)
+			_say_beside(c, all[i][1]))
+		_sheet.add_child(c)
+
+
+func _say_beside(on: Control, word: String) -> void:
+	var said := word.split("\n")
+	for i in said.size():
+		on.draw_string(Chalk.FONT, Vector2(114, 56 + (i - (said.size() - 1) * 0.5) * 30.0), said[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Marks.CHALK)
 
 
 func _draw_control(on: Control, what: String, word: String, touch: bool) -> void:
@@ -903,15 +954,16 @@ func _draw_control(on: Control, what: String, word: String, touch: bool) -> void
 		"drag":
 			Marks.draw(on, "finger", m + Vector2(0, 8), 5.0, c)
 			Marks.draw(on, "turn", m + Vector2(0, -32), 5.0, Color(0.90, 0.50, 0.20))
-		"stick", "push":
+		"stick":
 			on.draw_arc(m, 36, 0, TAU, 28, Color(c, 0.8), 3.0)
-			on.draw_circle(m + (Vector2(0, -20) if what == "stick" else Vector2(0, -44)), 13, c if what == "stick" else Color(0.90, 0.50, 0.20))
+			on.draw_circle(m + Vector2(0, -20), 13, c)
+		"palm":
+			on.draw_arc(m, 36, 0, TAU, 32, Color(0.90, 0.50, 0.20), 3.5)
+			Marks.draw(on, "mitten", m, 4.0, c)
 		"arrow":
 			on.draw_arc(m, 32, 0, TAU, 28, Color(c, 0.8), 3.0)
 			on.draw_colored_polygon(PackedVector2Array([m + Vector2(0, -15), m + Vector2(15, 9), m + Vector2(-15, 9)]), c)
-	var said := word.split("\n")
-	for i in said.size():
-		on.draw_string(Chalk.FONT, Vector2(114, 56 + (i - (said.size() - 1) * 0.5) * 30.0), said[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, c)
+	_say_beside(on, word)
 
 
 func _key(on: Control, at: Vector2, t: String, wide: float) -> void:

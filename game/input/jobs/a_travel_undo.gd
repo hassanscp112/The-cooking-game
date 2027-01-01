@@ -17,6 +17,12 @@ func far() -> float:
 	return 6.0
 
 
+## The horse that brought the food cart has nothing to do with the sign
+func allowed() -> bool:
+	var w := _whose()
+	return not w.is_empty() and (not w[0] is Travel or not w[0].packing)
+
+
 ## [the one whose horse it is, half as wide as its shafts are apart], or []
 func _whose() -> Array:
 	var j := f.cook.kitchen.get_node("Journey") as Journey

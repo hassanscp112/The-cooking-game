@@ -28,6 +28,9 @@ parts, drawn in one skin (`_whole` in its files) until the cleaver has been at i
 - The parts of a raw one are drawn over a core (`one_piece()` in animal.gd): without it one looked in through the gaps between them.
 - `crust.gd`: what looks along the bar never turns to the embers, but gets `ENDS` of their heat, or tail and neck stay raw. `THICK` in animals.gd: no part takes longer
   than one this thick.
+- The fire (`Turner.fire`, the iron in the embers) reaches an animal through `Spit.rises()`. Golden and done, turned all the time: a sheep after 6 minutes over a gentle
+  fire (`PATIENT` in animals.gd helps the large ones there), 3.5 over a good one, 2.5 over a fierce one; birds after 3, 1.5 and a little over 1 minute, and black after 3 over
+  a good one. Gentle never got anything black in 4 minutes. All of this was measured with `embers 0; roast 60 1.2` in `tests/spit_try.tscn`.
 - An animal that is dropped ignores its own legs (`_hang` in animals.gd), or the two throw each other about.
 - Numbers: 39300 and ten for each place on the cart, 39390 the cleaver in the bench. Later ones get theirs from the host.
 - The spit belongs to `spit/`, the roll of shawarma moves to the lower board of the bench while an animal hangs (`Shawarma.put_away`).

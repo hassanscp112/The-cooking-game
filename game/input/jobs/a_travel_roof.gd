@@ -25,6 +25,11 @@ func far() -> float:
 	return 5.5
 
 
+## Down for the road, up for the camp: which of them it can be says Train.roof_goes()
+func allowed() -> bool:
+	return not on or _travel() != null and _travel().packing == (_way < 0)
+
+
 func _train() -> Train:
 	var t_ := _travel()
 	return t_.train if t_ and t_.train.there() else null

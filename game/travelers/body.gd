@@ -63,6 +63,8 @@ var _swing := Soft.new(Vector2.ZERO, 1.6, 0.42)       # hanging arms
 var lean := Vector3.ZERO                   # what the acting adds: x forward, y turn, z to its right
 var shift := Vector3.ZERO                  # hips
 var stoop := 0.0                           # a very tall one bends its knees so much under the cart's roof, metres
+var bows := 0.0                            # and so much for somebody small at its hand, wherever it walks
+var _bowed := 0.0
 var shrug := Vector2.ZERO
 var tilt := Vector3.ZERO                   # head on top of where it looks: x up, y left, z to its shoulder
 var look := Callable()                     # gives a point in the world to look at; without it the head just goes along
@@ -528,6 +530,8 @@ func frame(dt: float) -> void:
 			if _step[s] >= 0.0:
 				over = -Puppet.SIGN[s] * 0.045 * sin(PI * _step[s])
 	var low_roof := stoop * (1.0 - smoothstep(1.65, 2.20, absf(spot.z))) * (1.0 - smoothstep(2.3, 2.8, absf(spot.x)))
+	_bowed = move_toward(_bowed, bows, dt * 0.15)
+	low_roof = maxf(low_roof, _bowed)
 	var h := Vector3(over, bob - 0.018 - 0.012 * tired - low_roof, 0) + shift
 	h = _sway.follow(h, dt) if dt > 0.0 else h
 	if firm > 0.0:

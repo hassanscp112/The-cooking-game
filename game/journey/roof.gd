@@ -12,11 +12,11 @@ extends Node3D
 const PARKED := OpenCart.PARKED.origin       # the middle of the cart, on the ground
 const LONG := OpenCart.HALF.x + 0.12         # half of the cloth, along the cart
 const DRY := Vector4(-0.45, OpenCart.PARKED.origin.z + 0.12, OpenCart.HALF.x + 0.70, OpenCart.HALF.y + 0.39)      # what stays dry: x, z, half of it along x and z
-const RACK := Vector2(-OpenCart.HALF.x - 0.59, 0.57)      # six more crates beside the back board, at the right hand of who cuts there: its middle. The horse's end stays free for the driver
+const RACK := OpenCart.SHELF      # six more crates beside the back board, at the right hand of who cuts there: its middle. The horse's end stays free for the driver
 const FAR := OpenCart.HALF.x - 0.05          # where the outer hoops stand
 const NEAR := 0.98                           # and the inner ones: on the road three sit between them on the side of the bed, see SEAT in travel/travel.gd
 const HOOPS: Array[float] = [-FAR, -NEAR, NEAR, FAR]       # none in the middle: there one stands and looks
-const FOOT := OpenCart.HALF.y + 0.04         # half as wide as a hoop is at its feet
+const FOOT := OpenCart.HALF.y + 0.058        # half as wide as a hoop is at its feet: they stand in irons on the cart's sides, close to the planks that hang down there
 const BENT := OpenCart.HALF.y + 0.02         # and where its bow begins
 const LEG := OpenCart.TOP - 0.1              # so high begins a hoop,
 const SIDE := 1.98                           # so high the bow begins,
@@ -24,7 +24,7 @@ const BOW := 0.44                            # and so much higher is its top
 const HIGH := SIDE + BOW - LEG               # a whole hoop
 const KIT := {bowl = [0.36, 0.0, -0.56], knot = [0.0, 0.30, -0.40], half = [0.62, 0.32], high = HIGH + 0.06}
 const THICK := 0.022
-const BOARD := 0.082                         # so high above its feet is the lower board of the shelf,
+const BOARD := OpenCart.UNDER                # so high above its feet is the lower board of the shelf,
 const NEXT := 0.42                           # and the other one above that
 const APART := 0.060                         # from hoop to hoop when they are pushed together
 const LAST := 0.95                           # so far it is pulled when all hoops stand: then the last bit of cloth comes over the end
@@ -58,21 +58,38 @@ static func hoop_way(bends := 6) -> PackedVector3Array:
 	return out
 
 
+## What the hoops stand in, on both sides of the cart: an iron under each foot, bent up before it. Open to both ends, for they are pushed along there.
+## They are there from the first day. In the cart's own space
+static func irons(g: Grey) -> void:
+	var low := LEG - 0.005
+	for x in HOOPS:
+		for s: float in [-1.0, 1.0]:
+			g.box(Vector3(x, low + 0.012, s * (FOOT - THICK - 0.003)), Vector3(0.055, 0.021, 0.003), 0.8)      # against the plank
+			g.box(Vector3(x, low - 0.004, s * (FOOT + 0.001)), Vector3(0.055, 0.005, THICK + 0.007), 0.85)
+			g.box(Vector3(x, low + 0.012, s * (FOOT + THICK + 0.005)), Vector3(0.055, 0.021, 0.0035), 0.95)
+
+
 static func hoop(g: Grey) -> void:
 	var way := hoop_way(11)
 	for i in way.size() - 1:
 		g.rod(way[i], way[i + 1], THICK, 0.52, 6)
 
 
-## two boards on two posts, and two bent bars that go under the bed of the cart. Its back is at +z
+## Two boards on two posts, and under them two bars that reach out before it: those go in under the table at the back of the cart, into the irons there.
+## On the ground it stands on them. Its back is at +z
 static func shelf(g: Grey) -> void:
 	for y: float in [BOARD, BOARD + NEXT]:
 		g.box(Vector3(0, y - 0.015, 0), Vector3(0.54, 0.015, 0.18), 0.50)
 	for x: float in [-0.52, 0.52]:
 		g.box(Vector3(x, BOARD + 0.19, 0.15), Vector3(0.02, 0.215, 0.02), 0.40)
-	for z: float in [-0.13, 0.13]:
-		g.rod(Vector3(-0.52, 0.026, z), Vector3(0.50, 0.026, z), 0.026, 0.40, 6)
-		g.rod(Vector3(0.50, 0.026, z), Vector3(0.84, 0.026, -0.27 if z < 0.0 else -0.20), 0.022, 0.36, 6)
+	g.box(Vector3(0, BOARD - 0.049, 0.132), Vector3(0.53, 0.019, 0.024), 0.38)      # there one has hold of it
+	for b in OpenCart.BARS:
+		var a := Vector3(b[0].x, 0.021, b[0].y)
+		var e := Vector3(b[1].x, 0.021, b[1].y)
+		var turn := Basis.looking_at(e - a)
+		g.box((a + e) * 0.5, Vector3(0.019, 0.019, a.distance_to(e) * 0.5), 0.36, turn)
+		e = a.lerp(e, 0.50)                                  # and under the board they are as high as there is room
+		g.box((a + e) * 0.5 + Vector3(0, 0.0365, 0), Vector3(0.019, 0.0175, a.distance_to(e) * 0.5), 0.34, turn)
 
 
 ## The roof as it is brought and carried: four hoops side by side, and all the cloth folded on their bows. Its zero is between their feet

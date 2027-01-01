@@ -50,6 +50,11 @@ func _ready() -> void:
 	_home()
 
 
+## their dish on the ground, or null: a kitchen may be without it
+func dish() -> CatDish:
+	return kitchen.get_node_or_null("CatDish") as CatDish
+
+
 func leads() -> bool:
 	return kitchen.host() or not kitchen.linked()
 
@@ -217,7 +222,7 @@ func _find_crumbs() -> void:
 
 ## a small tasty thing on the bare ground, and nobody has picked it up again
 func lies_about(it: Item) -> bool:
-	return it.holders.is_empty() and it.inside == null and it.quiet > 2.5 and cats[0].tasty(it) and cats[0].fits(it) \
+	return it.holders.is_empty() and it.inside == null and it.quiet > 2.5 and cats[0].tasty(it) and cats[0].fits(it) and not (dish() and dish().holds(it)) \
 		and it.global_position.y < Clearing.high(Vector2(it.global_position.x, it.global_position.z)) + 0.12
 
 
@@ -254,7 +259,7 @@ func _games(dt: float) -> void:
 
 
 func _plays(c: CampCat) -> bool:
-	return not c.kit.walking() and c._busy <= 0.0 and c.plan != "beg" and (c.kit.pose != "sleep" or c._bored > 20.0) and not c._on.is_valid() and not c._then.is_valid()
+	return not c.kit.walking() and c._busy <= 0.0 and c.plan not in ["beg", "dish", "bone"] and (c.kit.pose != "sleep" or c._bored > 20.0) and not c._on.is_valid() and not c._then.is_valid()
 
 
 ## one runs, the other runs after it and leaps; then the other way round

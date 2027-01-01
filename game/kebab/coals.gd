@@ -28,6 +28,8 @@ var wind := PackedFloat32Array()             # what the fan does there just now
 var lick := PackedFloat32Array()             # flames that dripping fat feeds: high, and soon over
 var sound := "manqal"                        # every bed has a voice of its own, "" has none
 var glow := 0.0                              # all of it together, for the lamp and the sound
+var rests := 1.0                             # how far it glows when nobody fans: 1 as charcoal does of itself. Who can open it or cover it sets this, see spit/turner.gd
+var quick := 1.0                             # and how fast it gets there
 
 var _t := 0.0
 var _paint := ShaderMaterial.new()
@@ -281,10 +283,10 @@ func step(dt: float) -> void:
 			if h >= 0.30:
 				wild[i] = maxf(wild[i], 0.75)                        # there it flames up
 		else:
-			var rest := lerpf(0.52, 0.72, amount[i])
-			h = move_toward(h, rest, dt * (0.035 if h < rest else 0.030 + 0.05 * (h - rest)))
+			var rest := _rest(i)
+			h = move_toward(h, rest, dt * (0.035 if h < rest else 0.030 + 0.05 * (h - rest)) * quick)
 			h = minf(1.0, h + w * dt * 0.80 * (1.12 - h))
-			ash[i] = clampf(ash[i] + dt * (0.045 if wild[i] < 0.2 else 0.0) * (0.9 - ash[i]) - w * dt * 1.6 * ash[i], 0.0, 1.0)
+			ash[i] = clampf(ash[i] + dt * (0.045 if wild[i] < 0.2 else 0.0) * quick * (_grey() - ash[i]) - w * dt * 1.6 * ash[i], 0.0, 1.0)
 		hot[i] = h
 		wild[i] = maxf(0.0, wild[i] - dt * (0.11 + 0.9 * w))        # flames sink, and wind takes them away
 		wind[i] = maxf(0.0, w - dt * 2.6)
@@ -294,6 +296,15 @@ func step(dt: float) -> void:
 	glow = minf(1.0, sum / N)                                     # a long bed of which one half glows is no weaker than a plain one
 	if nx > NX and sum > 0.01:                                    # the light of a long bed is where most of it glows
 		_light.position.x = move_toward(_light.position.x, (lean / sum / nx * 2.0 - 1.0) * half.x, dt * 0.5)
+
+
+func _rest(i: int) -> float:
+	return minf(0.98, lerpf(0.52, 0.72, amount[i]) * rests)
+
+
+## so much ash comes over it in the end: none stays on a fierce fire
+func _grey() -> float:
+	return clampf(0.9 - 2.6 * maxf(0.0, rests - 1.0), 0.2, 0.9)
 
 
 func _fires(dt: float) -> void:
@@ -316,7 +327,7 @@ func _fires(dt: float) -> void:
 		n += 1
 	_flames.visible_instance_count = n
 	var beat := 1.0 + 0.09 * sin(_clock * 2.3) + 0.06 * sin(_clock * 5.9 + 1.0) + 0.10 * sin(_clock * 13.0) * (0.3 + float(n) / tongues)
-	_light.light_energy = clampf(glow * 1.0 + n * 0.07, 0.0, 1.2) * beat
+	_light.light_energy = clampf(glow * rests * rests + n * 0.07, 0.0, 1.2 * maxf(1.0, rests)) * beat
 	_light.visible = _light.light_energy > 0.01
 	if glow > 0.04:
 		if sound:
@@ -407,8 +418,8 @@ func unpack(b: PackedByteArray) -> void:
 func settled() -> void:
 	for i in cells:
 		amount[i] = most(middle(i).x)
-		hot[i] = lerpf(0.52, 0.72, amount[i])
-		ash[i] = 0.6
+		hot[i] = _rest(i)
+		ash[i] = 0.6 + _grey() - 0.9
 		wild[i] = 0.0
 	_show()
 

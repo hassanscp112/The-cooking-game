@@ -12,6 +12,7 @@ const HIGH := 0.84
 const FREE := 0.90                           # half of what fits between the piers
 const WHEEL := Vector3(-1.30, 0.0, 0.0)      # from the middle of the bar
 const WHEEL_ID := 35590
+const IRON_ID := 35592
 const BED := 0.236                           # where the ember bed's zero is
 
 var high := LOW
@@ -48,6 +49,8 @@ func _ready() -> void:
 	wheel = kitchen.make("spit_wheel", WHEEL_ID, _wheel_at())
 	wheel.spit = self
 	wheel.shelve(true)
+	# Nearly along the bar: across it, somebody behind the fire saw its handle stand up behind the bar, and the two looked like a cross
+	lay_iron("fire_iron", IRON_ID, Vector3(0.950, 0.490, 0.380), Vector3(0.470, 0.350, 0.180))
 
 
 func _loaded() -> void:
@@ -70,7 +73,7 @@ func rises(p: Vector3) -> float:
 	var b := beds[0] if p.x < 0.0 else beds[1]
 	var q := b.transform.affine_inverse() * p
 	var out := maxf(absf(p.x) - Coals.HALF.x * 2.0, absf(q.z) - Coals.HALF.y)
-	return from_bed(b, q.x, q.z, q.y) * (1.0 - smoothstep(-0.02, 0.14, out))
+	return minf(1.0, from_bed(b, q.x, q.z, q.y)) * (1.0 - smoothstep(-0.02, 0.14, out))
 
 
 func heat_at(place: Vector3, facing := Vector3.ZERO) -> float:

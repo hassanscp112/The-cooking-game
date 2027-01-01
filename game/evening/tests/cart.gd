@@ -17,7 +17,7 @@ func tests() -> Array[Callable]:
 	e.on = true
 	g.crowd.on = false
 	Saved.dir = "user://test_%d/" % OS.get_process_id()      # nobody's own cart
-	return [_hours, _a_visit, _stays_for_tea, _two_slips, _each_its_own, _ten, _makes_room, _into_the_rail, _a_child, _a_family] + ([] if Clearing.FIRE.z < 0.0 else [_the_side_pot, _side_is_bad, _side_comes_between, _side_for_a_family]) + [_pushing, _bowl_taken_back, _a_late_friend, _the_notebook, _how_they_liked_it, _comes_back, _a_day, _the_lantern, _clean_up]
+	return [_hours, _a_visit, _stays_for_tea, _two_slips, _each_its_own, _ten, _makes_room, _into_the_rail, _a_child, _a_family, _the_side_pot, _side_is_bad, _side_comes_between, _side_for_a_family, _pushing, _bowl_taken_back, _a_late_friend, _the_notebook, _how_they_liked_it, _comes_back, _a_day, _the_lantern, _clean_up]
 
 
 func fresh() -> void:

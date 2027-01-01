@@ -6,9 +6,11 @@ extends Node
 
 const FROM := {"Ground": [0.0, 10.0, 24.0], "Land": [11.0, 22.0], "Near": [13.0], "Low": [11.0]}      # metres: from there on the first plainer shape, the second ...
 const STEP := 0.3                                            # so far one may walk until it is asked again
+static var reach := 1.0 if OS.has_feature("mobile") or OS.has_environment("PHONE") else 2.0      # so many times further everything stays fine, the trees too. A PC has room for it, and its picture is made of finer dots: look/pixel_view.gd
 
 var _all := []                                               # each: [node, its box, its shapes from fine to plain, from where on, which one it wears]
 var _from := Vector3.INF
+var _reach := 1.0
 var haste := 1.0:                                            # so many times further away everything counts: indoors on a weak phone, where walls hide most of it
 	set(v):
 		if v != haste:
@@ -33,10 +35,11 @@ func _look() -> void:
 	if cam == null:
 		return
 	var at := cam.get_camera_transform().origin
-	if at.distance_squared_to(_from) < STEP * STEP:
+	if at.distance_squared_to(_from) < STEP * STEP and _reach == reach:
 		return
 	_from = at
-	var sharp := 0.5 if get_viewport().use_xr else haste       # glasses show finer dots
+	_reach = reach
+	var sharp := 0.5 if get_viewport().use_xr else haste / reach       # glasses show finer dots
 	for one: Array in _all:
 		var box: AABB = one[1]
 		var way := maxf(at.distance_to(at.clamp(box.position, box.end)), 3.0 if haste > 1.0 else 0.0) * sharp      # indoors nothing of it stands before one's feet

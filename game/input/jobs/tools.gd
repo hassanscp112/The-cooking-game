@@ -130,4 +130,4 @@ func near() -> float:
 
 ## the hands have taken over: they put it down and take the other one by themselves
 func busy() -> bool:
-	return _soon or f.state != f.WORK
+	return _soon                                              # only then: with a knife in the hand that could go home from here one may still throw it, or change hands

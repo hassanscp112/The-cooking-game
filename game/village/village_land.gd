@@ -17,8 +17,8 @@ static var _rooms := []                                      # what one can walk
 static var _storeys := []                                    # upper floors: [from the world into the house, how high the house stands, what its file says, what stands up there]
 
 
-static func there() -> bool:
-	return ResourceLoader.exists(FILE)
+static func there() -> bool:                                 # a phone only has the clearing
+	return not Phone.here() and ResourceLoader.exists(FILE)
 
 
 static func info() -> Dictionary:
