@@ -2,6 +2,8 @@ extends HandJob
 ## An empty hand on the coins: one swipe, and they are in the jar, with all others that lay on the way.
 
 const FIRST := 0.13              # seconds until the hand is down
+const FAR := 1.90                # they lie at the foot of the slips, a bit farther away than the bowls
+const ROOM := 0.18               # so far the hand stays away from the slips, or it would go through them
 const PUSH := 0.30               # and so long it pushes
 
 var _e: Evening
@@ -22,7 +24,7 @@ func fits_place(held: Item, hit: Dictionary) -> bool:
 	if held or hit.is_empty() or hit.collider is Item:
 		return false
 	_e = f.cook.kitchen.get_node_or_null("Evening") as Evening
-	if _e == null or not f._near(hit.position):
+	if _e == null or Vector2(hit.position.x - f.cook.place.x, hit.position.z - f.cook.place.y).length() > FAR:
 		return false
 	_id = _e.purse.near(hit.position)
 	return _id >= 0 and _e.purse.by(hit.position)
@@ -38,6 +40,8 @@ func begin(_on: Item, at: Vector3) -> void:
 	d = d.normalized()
 	_from = p - d * 0.075
 	_to = p + d * minf(0.30, maxf(0.05, far - 0.17))
+	if absf(p.z - Evening.SLIP_Z) < 0.3 and f.cook.place.y < p.z:
+		_from.z = minf(_from.z, Evening.SLIP_Z - ROOM)
 	_way = 0.0
 	_t = 0.0
 	_gone = -1.0

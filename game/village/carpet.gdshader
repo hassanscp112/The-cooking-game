@@ -6,7 +6,8 @@ render_mode diffuse_lambert, specular_disabled, cull_disabled, shadows_disabled,
 
 #include "res://look/evening.gdshaderinc"
 #include "fields.gdshaderinc"
-uniform sampler2D sheet : source_color, filter_nearest_mipmap, repeat_disable;
+#include "rim.gdshaderinc"
+uniform sampler2D sheet : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec2 cells = vec2(8.0, 4.0);
 uniform sampler2D high : filter_linear, repeat_disable;                // the land's own numbers, the ones feet stand on, in metres
 uniform float lamp_power = 0.0;
@@ -120,8 +121,9 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 c = texture(sheet, UV);
-	if (c.a < 0.40) {
+	vec4 c = texture(sheet, UV, soft);
+	float here = there(c.a, FRAGCOORD.xy);
+	if (here < 0.08) {
 		discard;
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
@@ -129,5 +131,5 @@ void fragment() {
 	EMISSION = col * (light + vec3(1.0, 0.60, 0.28) * (2.6 * glows * lamp_power));
 	ALBEDO = col;
 	FOG = air_to(at, CAMERA_POSITION_WORLD);
-	ALPHA = 1.0;
+	ALPHA = here;
 }

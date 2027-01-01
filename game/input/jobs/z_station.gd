@@ -2,8 +2,12 @@ extends HandJob
 ## A station: hold the button on its side for a moment, and both hands lift it with all that is on it. Then you walk about with it, the wheel or a second
 ## finger turns it, and a press sets it down where the line on the ground is pale. See moves/. The last one in the list on purpose: whatever else
 ## there is to do at a station comes first. Once it is in your hands nothing else is asked before it: station_down.gd.
+## While one holds the button both hands are already on their way to where they will have it, at its edge: never to the place one looks at, which may be
+## the middle of a fire (Hassan: "he reaches and first touches the middle of the fire, and this is not realistic").
 ## A jar on the cart's table that has something in it: a click takes that out, as always.
 
+const QUICK := Laying.STEP / Laying.NOTCH       # one step of the wheel turns it by 15 degrees
+const TAKES := 0.16              # a click that takes something out of it is over by then: so long the hand goes there
 const HOLD := 0.45               # seconds until it comes up. A click on a table never moves it
 
 var _station := ""
@@ -13,6 +17,7 @@ var _at := Vector3.ZERO
 var _see := Vector3.ZERO
 var _over := true
 var _from := Transform3D()
+var _edge := {}                  # side -> where that hand will have it, in the world
 var _gives: Item                 # what a click takes out of it
 var _takes: Item
 
@@ -78,9 +83,9 @@ func lights() -> bool:
 func hover(_dt: float) -> Variant:
 	if f.hand().held is Haul:
 		_haul = f.hand().held
-		_haul.spin += f.turn
+		_haul.spin += f.turn * QUICK
 		if f.turn != 0.0:
-			f.done["put"] = true
+			f.done["wheel"] = true
 		return _haul.global_transform
 	return null
 
@@ -99,8 +104,12 @@ func begin(_on: Item, at: Vector3) -> void:
 			_haul.no()
 		else:
 			_t = -_haul.goes_down()
-	elif _station:
+		return
+	if _station:
 		_haul = Moves.at(f.cook.kitchen).haul(_station)
+	_haul.ready_for(f.cook)
+	for h in f.cook.hands:
+		_edge[h.side] = _haul.global_transform * _haul.grip_of(f.cook, h.side)
 
 
 ## you stay as you are and look where you look: one lifts with straight arms
@@ -124,6 +133,7 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 			_haul.letting = clampf(_t / 0.16, 0.0, 1.0)
 			if _t >= 0.16:
 				_over = true
+				f.done["put"] = true
 				Moves.at(f.cook.kitchen).set_down(_haul)
 				f._let_go_left()
 				f.cook.kitchen.release(h)
@@ -131,8 +141,10 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 		return _haul.global_transform
 	var c := f.cook
 	h.mood = "reach"
-	if _over or _t < HOLD:
+	if _gives and _t < TAKES:
 		return Grips.round_it(_at, Basis(Vector3.UP, c.yaw).x, 0.022, (c.shoulder(1.0) - _at).normalized(), 1.0)
+	if _over or _t < HOLD:
+		return _edge[h.side]
 	_over = true
 	if _haul.holders:
 		return h.aim
@@ -140,10 +152,18 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 	_haul.ready_for(c)
 	_haul._up()
 	for o in c.hands:
-		o.grip = _haul.grip_of(c, o.side)
+		o.grip = _haul.global_transform.affine_inverse() * (_edge[o.side] as Transform3D)      # where they are already
 		o.aim = _haul.global_transform * o.grip
 		c.kitchen.grab(o, _haul, o.grip)
 	return _haul.global_transform
+
+
+## the other one goes to its edge too
+func left(_dt: float) -> Variant:
+	if _over or f.hand().held is Haul or _gives and _t < TAKES:
+		return null
+	f.other().mood = "reach"
+	return [_edge[f.other().side], maxf(0.30 - _t, 0.02)]
 
 
 func end(_moved: float, _seconds: float) -> void:

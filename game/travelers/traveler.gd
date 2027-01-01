@@ -325,7 +325,7 @@ func _at_bowl() -> Variant:
 # ------------------------------------------------------------ the bowl in its hands
 
 func _move_bowl(dt: float) -> void:
-	_elbows = move_toward(_elbows, 1.0 if _bare else 0.85 if how == "scoop" and _holding else 0.0, dt * 3.5)
+	_elbows = move_toward(_elbows, 1.0 if _bare or state == "paying" and reaching else 0.85 if how == "scoop" and _holding else 0.0, dt * 3.5)
 	for s in 2:                                                      # out to the sides on the way to the hood, or the arms go through the cape
 		var k: float = Puppet.SIGN[s]
 		puppet.elbow[s] = Vector3(k * 0.40, -0.90, 0.35).lerp(Vector3(k * 1.05, -0.60, -0.15), smoothstep(0.0, 1.0, _elbows))
@@ -1263,7 +1263,7 @@ func pay(at: Callable) -> void:
 	if not await _up_to(at.call(), run): return
 	lean = Vector3(0.18, 0, 0)
 	reaching = true
-	hands[0].go(_over.bind(at), 0.45, Vector3(0, 0.05, 0))
+	hands[0].go(_over.bind(at), 0.45, Vector3(0, 0.14, 0))
 	if not await rest(0.48, run): return
 	close = Vector2(0.0, 0.35)
 	if not await rest(0.07, run): return
@@ -1277,8 +1277,9 @@ func pay(at: Callable) -> void:
 	state = "paid"
 
 
+## above the place for its coins, and so high that the hand doesn't go through its slip, which stands behind it
 func _over(at: Callable) -> Transform3D:
-	return global_transform.affine_inverse() * Transform3D(Basis(Vector3.UP, yaw), at.call()) * grip(0, Vector3(0.020, 0.075, 0.085) * puppet.small, Vector3(-0.15, -0.25, -1.0), Vector3(-0.2, -1, 0.1))
+	return global_transform.affine_inverse() * Transform3D(Basis(Vector3.UP, yaw), at.call()) * grip(0, Vector3(0.020 * puppet.small, 0.165, 0.070 * puppet.small), Vector3(-0.15, -0.15, -1.0), Vector3(-0.2, -1, 0.1))
 
 
 ## from where it stands, or first away from the log it sat on

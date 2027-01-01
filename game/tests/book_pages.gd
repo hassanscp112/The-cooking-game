@@ -16,6 +16,8 @@ const SOME := [
 	[{what = "pizza", how = "oven", colour = Color(0.75, 0.25, 0.12), kinds = {dough = 0.5, tomato = 0.2, mushroom = 0.1, spinach = 0.05, egg_yolk = 0.05, onion = 0.05, pepper = 0.05, garlic = 0.04, lemon = 0.03}}, "Last Leaf Moon", "nest", 6],
 ]
 
+const ATE := [[7, 2, 1], [], [1, 0, 0], [3, 5, 4], [124, 31, 17], [1, 2, 9], [12, 1, 0], [1, 1, 0], [2, 0, 3], [1, 0, 8]]      # [] as in a save from before
+
 
 func _init(many := 0) -> void:
 	for i in many:
@@ -26,6 +28,8 @@ func add(i: int) -> void:
 	var s: Array = SOME[i % SOME.size()]
 	var d: Dictionary = s[0].duplicate(true)
 	pages.append({key = "%s %d" % [Meal.key(d), i], name = s[1], dish = d, by = s[2], day = s[3]})
+	if ATE[i % ATE.size()]:
+		pages[-1].ate = ATE[i % ATE.size()].duplicate()
 	pages_changed.emit()
 
 

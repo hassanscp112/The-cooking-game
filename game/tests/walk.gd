@@ -11,6 +11,7 @@ func _says(ok: bool, what: String) -> void:
 
 
 func _ready() -> void:
+	Fineness.reach = 1.0                                     # its limits are a phone's, so it looks with a phone's eyes
 	var place := Clearing.new()
 	add_child(place)
 	var c := Clearing.camp()

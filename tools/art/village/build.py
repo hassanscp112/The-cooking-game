@@ -323,6 +323,7 @@ for k in np.unique(sq, axis=0):
 v, u, c = (np.concatenate([np.concatenate(q[i]) for q in glass]) for i in range(3))
 store(g, 'Glass', mat, v, u, c, np.zeros((len(v), 2)))
 g.save(os.path.join(OUT, 'village.glb'))
+subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'same_light.py'), os.path.join(OUT, 'village.glb')], check=True)      # the plainer shapes as bright as the fine ones
 subprocess.run([sys.executable, os.path.join(at.HERE, 'horizon.py'), os.path.join(OUT, 'horizon.png')], check=True)
 at.crowns().save(os.path.join(OUT, 'crowns.png'), optimize=True)
 

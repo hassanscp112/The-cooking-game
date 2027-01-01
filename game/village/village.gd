@@ -43,6 +43,7 @@ var _lids := {}                                              # name of a shop ->
 var _pieces := []                                            # [a piece, its box, all corners of a hill, no further than this]: what the mist has swallowed is not drawn
 var _plugs := {}                                             # name of a shop -> what one sees in its doors while its inside is not drawn
 var _carpet := []
+var _parts := 0
 var _far := 0.0
 var _stood := Vector3.INF
 var _fine := Fineness.new()
@@ -124,7 +125,7 @@ func _ready() -> void:
 		if first == "Plug":
 			_plugs[String(n.name).get_slice("_", 1)] = one
 			continue
-		_pieces.append([one, one.transform * n.mesh.get_aabb(), n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if first == "Hills" else PackedVector3Array(), {Tufts = TALL, Plants = GREEN}.get(first, INF)])
+		_pieces.append([one, one.transform * n.mesh.get_aabb(), n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if first == "Hills" else PackedVector3Array(), {Tufts = TALL, Plants = GREEN * Fineness.reach}.get(first, INF)])
 		if plainer.has(String(n.name)) and not Clearing.all_near:
 			_fine.add(one, plainer[String(n.name)], (FROM_WEAK if weak else FROM).get(first, (FROM_WEAK if weak else FROM)[""]))
 		if first not in ["Brook", "Glass", "Hills", "Tufts", "Plants", "Crowns"]:
@@ -372,6 +373,17 @@ const SEEN := 28.0                                           # metres: so near a
 var _look := 0.0
 
 
+## how the rims of leaves and grass are drawn depends on the picture that was chosen, see rim.gdshaderinc
+func _rims() -> void:
+	_parts = PixelView.parts
+	var paints: Array = [_green, _crown] + _carpet.map(func(one: MeshInstance3D) -> Material: return one.material_override)
+	for i in paints.size():
+		var m: ShaderMaterial = paints[i]
+		m.set_shader_parameter("parts", float(_parts))
+		m.set_shader_parameter("rim", Vector2(0.12, 0.62) if _parts > 1 else Vector2(0.35, 0.49))
+		m.set_shader_parameter("soft", (0.4 if weak else 1.5 if _parts > 1 else 1.2) * (1.0 if i < 2 else 0.8))      # grass less than leaves
+
+
 func _process(dt: float) -> void:
 	var eye := get_viewport().get_camera_3d()
 	if Clearing.all_near or eye == null:
@@ -384,6 +396,8 @@ func _process(dt: float) -> void:
 		for g: Variant in _folk:                             # what belongs to the people of the village: from inside the wood nobody sees it
 			if is_instance_valid(g):
 				g.visibility_range_end = 100.0 if Night.open > 0.0 else Clearing.MIST + 2.0
+	if _parts != PixelView.parts:
+		_rims()
 	_look -= dt
 	var at := eye.global_position
 	if _look > 0.0 and at.distance_squared_to(_stood) < 0.25:

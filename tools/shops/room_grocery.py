@@ -484,7 +484,6 @@ def back(b, r):
         b.stop((x, hi + .06, zb + 1.055), (.27, .06, .24))
     for x, z, rr, hh, k in ((1.24, zb + .40, .27, .66, 5),):      # and one that waits, still tied
         crocks.shut_sack(b, (x, 0, z), rr, hh, k, (-.03, .05))
-    b.mark('ware_chickpeas', (1.67, .005, zb + .78), 20), b.mark('price_chickpeas', (1.67, .12, zb + .945), 0)      # a small open sack on the floor beside them
         b.drum((x, hh * .42, z), rr * 1.02, hh * .42)
     # flat baskets for sieving grain hang on the wall, no two of one size, none over the other
     for x, y, q in ((-.95, 2.50, .27), (-.28, 2.72, .20), (.28, 2.38, .235), (-3.75, 1.62, .25), (-4.05, 2.22, .19)):

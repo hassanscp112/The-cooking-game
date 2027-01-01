@@ -47,6 +47,8 @@ var shop := ""
 var root: Node3D
 var keeper: Object
 var open := 1.0
+const STIRS := 6.0                                           # seconds after the last one has gone the tray comes to rest
+var _stirs := STIRS
 var centre := Vector2.ZERO
 var wide := 2.0
 var wares := {}                                              # place -> where its heap is, in the world. A place is called like its ware, a second one oil_2: see food()
@@ -452,7 +454,10 @@ func changed() -> void:
 # ------------------------------------------------------------ the host looks after it
 
 func _physics_process(_dt: float) -> void:
-	_turn_plank()
+	var near := kitchen.cooks.values().any(func(c: Cook) -> bool: return c.place.distance_to(centre) < wide + NEAR)
+	_stirs = STIRS if near else _stirs - _dt
+	if _stirs > 0.0:                                         # what lies on the tray is looked at only while somebody could see or touch it
+		_turn_plank()
 	_todays()
 	var beat := Engine.get_physics_frames() + get_index() * 7
 	if beat % 10 == 0:
@@ -466,7 +471,6 @@ func _physics_process(_dt: float) -> void:
 	if not kitchen.host() or (Engine.get_physics_frames() + get_index()) % ASKS != 0:
 		return
 	var dt := ASKS / float(Engine.physics_ticks_per_second)
-	var near := kitchen.cooks.values().any(func(c: Cook) -> bool: return c.place.distance_to(centre) < wide + NEAR)
 	_alone = 0.0 if near else _alone + dt
 	if near:
 		_full = true

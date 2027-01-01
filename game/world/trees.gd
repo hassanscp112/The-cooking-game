@@ -26,6 +26,7 @@ var _was := PackedInt32Array()                               # what was drawn la
 var _from := Transform3D()
 var _lens := Vector3.ZERO
 var _ends := []
+var _reach := 1.0
 
 
 ## `at`: Array of [shape, place, 1 if it is one of the camp's own, 1 if its bark is pale]. Shape 3 is the old oak, which has only one fineness.
@@ -112,11 +113,12 @@ func _look() -> void:
 	var at := cam.get_camera_transform()
 	var over := cam.get_viewport()
 	var lens := Vector3(cam.fov, far, over.get_visible_rect().size.aspect())
-	if lens == _lens and ends == _ends and at.origin.distance_squared_to(_from.origin) < 0.04 and at.basis.z.dot(_from.basis.z) > SAME and at.basis.x.dot(_from.basis.x) > SAME:
+	if lens == _lens and ends == _ends and _reach == Fineness.reach and at.origin.distance_squared_to(_from.origin) < 0.04 and at.basis.z.dot(_from.basis.z) > SAME and at.basis.x.dot(_from.basis.x) > SAME:
 		return
 	_from = at
 	_lens = lens
 	_ends = ends
+	_reach = Fineness.reach
 	# the sides of the picture, and how much each one has to give because a tree is tall
 	var sides: Array[Plane] = []
 	if over.use_xr:                                          # two eyes, and glasses that see far to the side: only what is behind is left out
@@ -126,7 +128,7 @@ func _look() -> void:
 	var give := PackedFloat32Array()
 	for p in sides:
 		give.append(minf(0.0, p.normal.y * TOP * 1.2) - ROOM)
-	var sharp := 0.5 if over.use_xr else 1.0                 # glasses show finer dots
+	var sharp := 0.5 if over.use_xr else 1.0 / _reach         # glasses show finer dots
 	var now := PackedInt32Array()
 	for s: Array in _squares:
 		var box: AABB = s[0]
