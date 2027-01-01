@@ -90,7 +90,7 @@ class Tomahawk(Meat):
 
 
 class ShortRibs(Meat):
-    """Three ribs side by side, the thick meat of the belly on them in layers of lean and fat. Cut between the bones, or straight through them"""
+    """Three ribs side by side, thick dark meat on them with short seams of fat. Cut between the bones, or straight through them"""
     name = 'short_ribs'
     lo, hi = (-7.2, -.6, -7.2), (7.2, 7., 7.2)
     lean, white = ('#45130d', '#7e2e21'), ('#c6986e', '#e8cda2')
@@ -131,9 +131,11 @@ class ShortRibs(Meat):
 
     def fat(s, p):
         x, y, z = p[..., 0], p[..., 1], p[..., 2]
-        cap = (s.top(p) - .34 - 1.5 * (N2.fbm(np.stack([x * 1.3 + .3 * z, z * .30, 0 * x], -1) + 30, .8, 2) - .5)) - y
-        low = np.abs(y - 2.22 - .16 * np.sin(x * .9 + .4) - .10 * np.sin(z * .7)) - (.12 + .09 * np.sin(x * 1.1 + z * .5))
-        mid = np.abs(y - 3.55 - .28 * np.sin(x * .55 + 1.7) - .18 * np.sin(z * .6 + 1.)) - (.13 + .12 * np.sin(x * .7 + z * .8 + 1.))
+        cap = (s.top(p) - .20 + .55 * step(-1.5, 2.6, z + .5 * np.sin(x * .8)) - .8 * (N2.fbm(np.stack([x * 1.3 + .3 * z, z * .30, 0 * x], -1) + 30, .8, 2) - .5)) - y      # thin, and the front half is bare meat: under a whole cover, with a seam from side to side, it was pork belly to the eye
+        low = np.abs(y - 2.22 - .16 * np.sin(x * .9 + .4) - .10 * np.sin(z * .7)) - (.07 + .05 * np.sin(x * 1.1 + z * .5))
+        low = np.maximum(low, np.abs(x - 2.3) - 2.4)
+        mid = np.abs(y - 3.55 - .28 * np.sin(x * .55 + 1.7) - .18 * np.sin(z * .6 + 1.)) - (.08 + .06 * np.sin(x * .7 + z * .8 + 1.))
+        mid = np.maximum(mid, np.abs(x + 2.2) - 2.2)
         under = y - .62 - .10 * np.sin(x * 2.2)                            # the skin that lies on the inside of the ribs
         return np.minimum(np.minimum(cap, low), np.minimum(mid, under))
 
