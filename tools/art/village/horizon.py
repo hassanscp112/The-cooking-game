@@ -10,7 +10,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 W, H, LOW, HIGH = 2048, 125, -4., 18.                          # from where to where it reaches up, in degrees, as BAND in the shader says
-EYE = np.array([96., 53.])
+EYE = np.array([103., 53.])
 world = json.load(open(os.path.join(HERE, 'world.json')))
 im = np.zeros((H, W, 4))
 AZ = (np.arange(W) + .5) / W * 360                               # 0: east, 90: south
@@ -62,20 +62,61 @@ def wooded(top, far, seed):
                         im[y - j, (m + i) % W] = [far - .10 * (j < 1), .30 if i < 0 else .75, 0, 1]
 
 
-def peaks(rows, far, rough, seed):
-    """mountains with a lit and a dark side: [round, height, half as wide] each, in degrees"""
+def _smooth(q):
+    return q * q * q * (q * (q * 6 - 15) + 10)
+
+
+def _gradients(p, seed):
+    """noise on a plane, and its slope"""
+    i = np.floor(p).astype(int)
+    f = p - i
     r = np.random.default_rng(seed)
-    jag = wave(seed + 1, (170, rough), (420, rough * .5))
-    ridge = np.interp(UP, np.linspace(LOW, HIGH, 40), np.cumsum(r.normal(size=40)) * .22)      # the edge between both sides runs down crookedly
-    best = np.full((H, W), -99.)
-    for i, (a, h, w) in enumerate(rows):
-        d = off(AZ, a)
-        t = h * np.clip(1 - np.abs(d) / w, 0, 1) ** 1.2 + jag * np.clip(np.abs(d) / w * 2, .15, 1) - .3
-        here = (UP[:, None] < t[None]) & (t[None] > best) & (np.abs(d) < w)[None]
-        side = d[None] - ridge[:, None] * (1 + i % 3 * .5) - (h - UP[:, None]) * (.12 * (-1) ** i)
-        spur = .5 + .5 * np.sign(side) * (1 - .55 * (np.sin(d[None] * 5.1 / max(w / 9, .5) + UP[:, None] * 1.7 + i) > .45))
-        best = np.where(here, t[None], best)
-        im[here] = np.stack([np.full((H, W), far), spur, np.zeros((H, W)), np.ones((H, W))], 2)[here]
+    turn = r.random(4096) * 2 * np.pi
+    at_ = lambda a, b: turn[((a * 73856093) ^ (b * 19349663)) & 4095]
+    u, v = _smooth(f[..., 0]), _smooth(f[..., 1])
+    c = [[np.cos(at_(i[..., 0] + a, i[..., 1] + b)) * (f[..., 0] - a) + np.sin(at_(i[..., 0] + a, i[..., 1] + b)) * (f[..., 1] - b) for b in (0, 1)] for a in (0, 1)]
+    return ((c[0][0] * (1 - u) + c[1][0] * u) * (1 - v) + (c[0][1] * (1 - u) + c[1][1] * u) * v) * 1.5
+
+
+def massif(p, seed):
+    """metres of mountain at places in kilometres: sharp ridges with spurs, and valleys that water has cut between them"""
+    q = p + .35 * np.stack([_gradients(p * .55, seed + 1), _gradients(p * .55 + 9, seed + 2)], -1)
+    h, much, w = 0., 1., 1.
+    for k in range(6):
+        n = (1 - np.abs(_gradients(q * .42 * 2.03 ** k + 17 * k, seed + 3 + k)) * 1.55) ** 2 * w
+        h = h + n * much
+        w = np.clip(n * 1.5, 0, 1)
+        much *= .40
+    return h
+
+
+def mountains(lo, hi, near, away, high, far, seed):
+    """real mountains, looked at from here: for every direction one walks outwards and keeps what stands above everything before it. high(az): degrees they may reach"""
+    az = np.arange(W)[(off(AZ, lo) >= 0) & (off(AZ, lo) <= (hi - lo))] if hi - lo < 180 else np.arange(W)
+    a = np.radians(AZ[az])
+    r = np.linspace(near, away, 520)
+    p = np.stack([np.cos(a)[:, None] * r, np.sin(a)[:, None] * r], -1)
+    side = np.minimum(np.clip(off(AZ[az], lo) / 14, 0, 1), np.clip(-off(AZ[az], hi) / 14, 0, 1))
+    env = np.sin(np.pi * np.clip((r - near) / (away - near), 0, 1)) ** .7
+    m = lambda q: massif(q, seed)
+    h = m(p)
+    top = high(AZ[az]) * _smooth(side)
+    k = np.tan(np.radians(top)) * ((near + away) / 2) / 1.35
+    z = h * env * k[:, None]
+    e = np.degrees(np.arctan2(z, r))
+    best = np.maximum.accumulate(e, 1)
+    d = .012
+    dz = [(m(p + np.array(o) * d) - h) / d * env * k[:, None] for o in ((1, 0), (0, 1))]
+    # its slope to the left and right of whoever looks, and towards them
+    across = -np.sin(a)[:, None] * dz[0] + np.cos(a)[:, None] * dz[1]
+    along = np.cos(a)[:, None] * dz[0] + np.sin(a)[:, None] * dz[1]
+    n = 1 / np.sqrt(1 + across ** 2 + along ** 2)
+    lit = np.clip(.5 - .62 * across * n + .10 * (along * n - .4), .04, .96)       # which way it faces: 0 left, 1 right
+    for j, x in enumerate(az):
+        rows = np.flatnonzero((UP < best[j, -1]) & (UP > LOW) & (UP > 0.))
+        if len(rows):
+            i = np.minimum(np.searchsorted(best[j], UP[rows]), len(r) - 1)
+            im[rows, x] = np.stack([far + .16 * (r[i] - near) / (away - near), np.round(lit[j, i] * 7) / 7, 0 * r[i], 0 * r[i] + 1], 1)
 
 
 def dots(a, y, w, h, far, facing=.5, light=0.):
@@ -98,9 +139,8 @@ def hood(a, y, w, h, far, lean=0):
 
 
 # far mountains from the north round to the east, and further ones behind them
-r = np.random.default_rng(3)
-peaks([[a + r.normal() * 2, 7.0 + 4.6 * np.exp(-((a - 300) / 26) ** 2) + 1.6 * r.random(), 9 + 5 * r.random()] for a in range(222, 366, 8)], .92, .25, 11)
-peaks([[a + r.normal() * 3, 4.5 + 9.5 * np.exp(-((a - 283) / 21) ** 2) + 2.4 * r.random(), 11 + 7 * r.random()] for a in range(226, 346, 11)], .72, .3, 23)
+mountains(214, 372, 7.5, 13., lambda a: 7.4 + 3.2 * np.exp(-(off(a, 300) / 24) ** 2) + 2.2 * np.exp(-(off(a, 336) / 9) ** 2), .84, 31)
+mountains(222, 352, 3.8, 7.6, lambda a: 4.4 + 9.6 * np.exp(-(off(a, 283) / 17) ** 2) + 2.6 * np.exp(-(off(a, 318) / 10) ** 2), .66, 47)
 # the sea in the south-east: a straight line
 sea = np.where((AZ > 34) & (AZ < 112), .1, -9.)
 fill(sea, .97)

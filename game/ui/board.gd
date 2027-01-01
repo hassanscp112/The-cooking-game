@@ -798,10 +798,10 @@ func _page_settings() -> void:
 	]
 	if phone:
 		rows.append(func(y: float) -> void: _slide(y, "button", "Buttons", "buttons", 1, 10))
-		rows.append(func(y: float) -> void: _switch(y, "mitten", "Left-handed", "left"))
 		rows.append(func(y: float) -> void: _switch(y, "battery", "Save battery", "calm"))
 	else:
 		rows.append(func(y: float) -> void: _switch(y, "corners", "Full screen", "full"))
+	rows.append(func(y: float) -> void: _press(y, "mitten", "Comfort", func() -> void: show_page("comfort", _cam, false)))
 	rows.append(func(y: float) -> void:
 		_mark(y, "hood")
 		var f := _field(Rect2(PAD.x + 48, y, 300, 50), Settings.now.name, Net.my_name(), 16)
@@ -818,6 +818,21 @@ func _page_settings() -> void:
 		y += high
 
 
+## what makes it easier for one and would bother another
+func _page_comfort() -> void:
+	var phone := OS.has_feature("mobile") or Hud.by_touch()
+	var all := [["flame", "Burning sign", "smell"], ["flip", "Upside-down look", "flip"]]
+	if phone:
+		all.append(["mitten", "Left-handed", "left"])
+	else:
+		all = [["word", "Names", "names"]] + all + [["mouse", "Hand works on", "works_on"], ["hush", "Quiet when away", "hush"]]
+	_big = Vector2(620, PAD.y * 2 + 66 + all.size() * 54.0)
+	var y := _head("Comfort")
+	for a: Array in all:
+		_switch(y, a[0], a[1], a[2])
+		y += 54.0
+
+
 func _mark(y: float, what: String) -> void:
 	var m := _line(y, Chalk.new("words", what, ""))
 	m.size.x = 48
@@ -827,10 +842,10 @@ func _mark(y: float, what: String) -> void:
 
 func _page_controls() -> void:
 	var touch := Hud.by_touch()
-	_big = Vector2(620, 586)
+	_big = Vector2(620, 700)
 	var y := _head("Controls")
-	var all := [["tap", "Take,\nput down"], ["fling", "Throw"], ["hold", "Cut, stir,\npour, move\na station"], ["drag", "Look"], ["stick", "Walk"], ["push", "Run"], ["arrow", "Jump"]] if touch \
-			else [["click", "Take,\nput down"], ["right", "Throw"], ["hold", "Cut, stir,\npour, move\na station"], ["wheel", "Turn what\nyou hold"], ["other", "Other\nhand"], ["keys", "Walk"], ["shift", "Run"], ["space", "Jump"]]
+	var all := [["tap", "Take,\nput down"], ["fling", "Throw"], ["spin", "Turn what\nyou hold"], ["hold", "Cut, stir,\npour, move\na station"], ["drag", "Look"], ["stick", "Walk"], ["push", "Run"], ["arrow", "Jump"], ["home", "Put away"], ["slips", "All orders"]] if touch \
+			else [["click", "Take,\nput down"], ["right", "Throw"], ["hold", "Cut, stir,\npour, move\na station"], ["wheel", "Turn what\nyou hold,\nalso F"], ["other", "Other\nhand"], ["keys", "Walk"], ["shift", "Run"], ["space", "Jump"], ["home", "Put away"], ["slips", "All orders"]]
 	for i in all.size():
 		var c := Control.new()
 		c.material = Chalk.mat()
@@ -851,11 +866,20 @@ func _draw_control(on: Control, what: String, word: String, touch: bool) -> void
 			Marks.draw(on, "mouse_right", m, 5.0, c)
 		"other":
 			_key(on, m, "Q", 30)
+		"home", "slips":
+			if touch:
+				on.draw_arc(m, 32, 0, TAU, 28, Color(c, 0.8), 3.0)
+				Marks.draw(on, "away" if what == "home" else "slip", m, 4.0, c)
+			else:
+				_key(on, m, "R" if what == "home" else "Tab", 30 if what == "home" else 58)
 		"fling":
 			on.draw_arc(m, 32, 0, TAU, 28, Color(c, 0.8), 3.0)
 			for i in 4:
 				on.draw_circle(m + Vector2(-0.46 + i * 0.22, 0.26 - sin((i + 0.4) * 0.62) * 0.52) * 32.0, 1.8 + 0.6 * i, c)
 			on.draw_circle(m + Vector2(13, -6), 5.5, Color(0.90, 0.50, 0.20))
+		"spin":
+			on.draw_arc(m, 32, 0, TAU, 28, Color(c, 0.8), 3.0)
+			Marks.round_arrows(on, m, 16.0, c)
 		"hold":
 			Marks.draw(on, "finger" if touch else "mouse", m + Vector2(-6, 0), 5.0 if touch else 4.0, c)
 			for i in 9:                                      # round and round

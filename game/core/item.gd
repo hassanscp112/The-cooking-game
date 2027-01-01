@@ -11,6 +11,7 @@ const CARRIED := 8               # things in somebody's hand: only a look can fi
 var id := 0
 var kind := ""
 var card := {}
+var holds_what := ""              # the word under the dot, where the kind alone doesn't say what it is: "Cumin" for a spice bowl, see ease/names.gd
 var skin: MeshInstance3D
 var holders: Array[Hand] = []
 var cargo: Array[Item] = []
@@ -46,7 +47,7 @@ func setup(k: String, number: int, at: Transform3D, in_kitchen: Kitchen) -> void
 		center_of_mass = card.heavy
 	collision_layer = LAYER
 	collision_mask = 1 | LAYER
-	continuous_cd = mass < 0.1
+	continuous_cd = mass < 0.1                               # what falls fast gets it on the way, see _physics_process
 	contact_monitor = true
 	max_contacts_reported = 4
 	can_sleep = true
@@ -68,6 +69,9 @@ func _dress() -> void:
 	var food: bool = card.get("food", false)
 	skin = Paint.part(card.get("file", Cards.FOOD if food else Cards.KIT), card.model)
 	skin.material_override = Paint.mat(card.get("paint", Cards.FOOD_PAINT if food else Cards.KIT_PAINT), 0.0, card.get("tint", Color.WHITE))
+	if card.get("dips", false) and card.get("file", "") == Tripod.MODEL:
+		skin.material_override = Tripod.spoon()
+		skin.layers = 2                                      # its light comes from its own picture, not from the fire's lamp
 	add_child(skin)
 	var b := skin.mesh.get_aabb()
 	_wide = maxf(b.size.x, b.size.z) * 0.5
@@ -120,6 +124,8 @@ func shapes_middle() -> Vector3:
 func use_grip(side: float, was: Transform3D, arm: Vector3) -> Transform3D:
 	if card.has("palm"):
 		return Grips.under(card, side, was.origin, arm)
+	if card.has("left"):                                       # off the table the hand lies flat under it
+		return SideTray.hold(arm)
 	if Grips.handle(card, was.origin):
 		return Grips.best(card, side, was.origin, arm)
 	return was
@@ -127,6 +133,8 @@ func use_grip(side: float, was: Transform3D, arm: Vector3) -> Transform3D:
 
 ## the same, but for the moment it is picked up or put down, lying as `at`
 func easy_grip(side: float, near: Vector3, arm: Vector3, at := global_transform) -> Transform3D:
+	if card.has("left"):
+		near = SideTray.rim(arm)
 	return Grips.easy(card, side, near, arm, at.basis.inverse() * Vector3.UP)
 
 
@@ -151,12 +159,20 @@ func set_boss(who: int) -> void:
 
 func hold_changed() -> void:
 	laid = false
+	_eased = -1
+	if holders.is_empty() and mine() and card.get("dips", false):
+		for o in kitchen.items:                              # let go in a pot: a hand holds it a little into the wall, and it would jump out
+			if o != self and card.get("mass", 1.0) < o.mass and o.global_transform.affine_inverse() * global_position == (o.global_transform.affine_inverse() * global_position).clamp(Vector3(-0.3, -0.05, -0.3), Vector3(0.3, 0.4, 0.3)) and o.card.has("solid") and o.card.solid[0].has("wall"):
+				_eased = 0
 	quiet = 0.0
 	kitchen.shades.back(self)
 	if holders.is_empty() or not mine():
 		empty_out()
 	settle()
 
+
+const EASED := 36                # pictures of physics
+var _eased := -1                 # so many of them since it was let go in a pot, -1: it moves as it likes
 
 var afloat := false              # it swims in the soup it is inside of: Liquids moves it, everywhere alike, nobody has to tell
 var by_spoon := false            # and it is so small that only a ladle gets it out again: a hand points through it at the soup
@@ -185,6 +201,8 @@ func shelve(on: bool) -> void:
 
 
 var shelved := false
+var homes_by := 0                             # until then (Time.get_ticks_msec) it is on its way home by itself: nobody catches it, see ease/homeward.gd
+var on_the_road := false                      # it lies on a cart that rolls, see journey.gd: that says where it is
 
 
 func unload() -> void:
@@ -203,8 +221,8 @@ func settle() -> void:
 	shelved = shelved and not led
 	collision_layer = 0 if afloat and by_spoon else CARRIED if led else LAYER
 	collision_mask = 0 if led else 1 | LAYER
-	var still := led or shelved or not mine()
-	var way_ := RigidBody3D.FREEZE_MODE_STATIC if shelved else RigidBody3D.FREEZE_MODE_KINEMATIC      # what nobody took yet costs the physics nothing
+	var still := led or shelved or on_the_road or not mine()
+	var way_ := RigidBody3D.FREEZE_MODE_STATIC if shelved or on_the_road else RigidBody3D.FREEZE_MODE_KINEMATIC      # what nobody took yet costs the physics nothing
 	if freeze_mode != way_ and not _own_freeze():
 		freeze_mode = way_
 	if shelved and _dozes():
@@ -220,7 +238,7 @@ func settle() -> void:
 			angular_velocity = Vector3.ZERO
 			_last_v = Vector3.ZERO
 			sleeping = false
-	var by_hand := led and (mine() or afloat)                # drawn exactly where the hand is, every frame
+	var by_hand := on_the_road or led and (mine() or afloat)                # drawn exactly where the hand is, every frame
 	var way := Node.PHYSICS_INTERPOLATION_MODE_OFF if by_hand else Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 	if physics_interpolation_mode != way:
 		physics_interpolation_mode = way
@@ -285,6 +303,17 @@ func _physics_process(dt: float) -> void:
 	if freeze:
 		quiet = 0.0
 		return
+	if Glide.lost(global_transform, kind + " that lies about"):
+		linear_velocity = Vector3.ZERO
+		angular_velocity = Vector3.ZERO
+		global_transform = home
+		return
+	# thrown hard it would be through the thin ground between two steps. On its way home (Homeward) it goes through everything, and would only push its neighbours
+	var fast := collision_mask != 0 and (mass < 0.1 or linear_velocity.length_squared() > 6.0)
+	if fast != continuous_cd:
+		continuous_cd = fast
+	if fast and linear_velocity.length_squared() > 6.0:
+		_not_through()
 	quiet = quiet + dt if linear_velocity.length_squared() < 0.0004 and angular_velocity.length_squared() < 0.01 else 0.0
 	if global_position.distance_squared_to(home.origin) > 0.09 and near_ground(global_position):      # on the ground: anybody can pick it up again. Forgotten there, it comes back
 		_lost += dt
@@ -298,12 +327,23 @@ func _physics_process(dt: float) -> void:
 		_lost = 0.0
 
 
+## thrown so hard that it got through the skin of the ground after all: it lies on it, where it went in
+func _not_through() -> void:
+	var p := Vector2(global_position.x, global_position.z)
+	var ground := Clearing.bed(p)
+	if global_position.y > ground - 0.12:
+		return
+	global_position.y = ground + 0.08
+	linear_velocity = Vector3(linear_velocity.x * 0.3, 0.4, linear_velocity.z * 0.3)
+	reset_physics_interpolation()
+
+
 var laid := false                # somebody put it down here, it didn't fall
 
 
 ## Is that place on the ground or close over it? Outside the camp the ground is up to a few metres higher, so never ask for y alone
 static func near_ground(p: Vector3, up := 0.6) -> bool:
-	return p.y - Clearing.high(Vector2(p.x, p.z)) < up
+	return p.y - maxf(Clearing.high(Vector2(p.x, p.z)), VillageLand.deck(Vector2(p.x, p.z), p.y)) < up
 
 
 ## So many seconds it may lie on the ground. Where nobody gets at it, only a moment. What was put down there on purpose stays
@@ -360,7 +400,9 @@ func stay() -> void:
 
 ## one drawn frame in your own hand
 func follow(dt: float) -> void:
-	global_transform = wanted().orthonormalized()
+	var t := wanted().orthonormalized()
+	if not Glide.lost(t, kind):
+		global_transform = t
 	_drawn_at = global_transform
 	_drawn_in = Engine.get_process_frames()
 	if cargo:
@@ -372,7 +414,8 @@ func follow(dt: float) -> void:
 
 func fill(things: Array[Item]) -> void:
 	for o in things:
-		cargo.append(o)
+		if not o in cargo:
+			cargo.append(o)
 		o.inside = self
 		o.seat = global_transform.affine_inverse() * o.global_transform
 		o._slid = 0.0
@@ -432,6 +475,23 @@ func _over_lip(p: Vector3, o: Item) -> bool:
 	return absf(p.x) > t.x or absf(p.z) > t.z
 
 
+## what lay on top of the food comes down flat onto the wood once that is gone
+func _sinks(o: Item, dt: float) -> void:
+	var lies := (o.home.basis.inverse() * Vector3.UP).normalized()
+	var axis_ := lies.abs().max_axis_index()
+	if absf(lies[axis_]) < 0.9:                              # a knife leans in its rack: here it lies on the flat of its blade
+		lies = Vector3.ZERO
+		lies[axis_] = signf((o.seat.basis.inverse() * Vector3.UP)[axis_])
+	var up := o.seat.basis * lies
+	var axis := up.cross(Vector3.UP)
+	var b := o.seat.basis
+	if axis.length() > 0.001:
+		b = (Basis(axis.normalized(), up.angle_to(Vector3.UP)) * b).orthonormalized()
+	var y: float = card.tray.y + ShapeMath.far(o.card.solid, b.inverse() * Vector3.DOWN) + 0.001
+	var s := 1.0 - exp(-14.0 * dt)
+	o.seat = Transform3D(o.seat.basis.slerp(b, s).orthonormalized(), Vector3(o.seat.origin.x, lerpf(o.seat.origin.y, y, s), o.seat.origin.z))
+
+
 func _tip_out(dt: float) -> void:
 	var tilt := global_basis.y.angle_to(Vector3.UP)
 	var dir := _low()
@@ -446,10 +506,15 @@ func _tip_out(dt: float) -> void:
 		if absf(pull) < 3.4 and absf(o._slide) < 0.02:       # it sticks a little before it goes
 			pull = 0.0
 			o._slide = 0.0
+		if card.has("takes") and not o is Food:              # the cook's thumb keeps a knife or a spoon on the tray
+			o._slide = 0.0
+			if not order.any(func(q: Item) -> bool: return q is Food):
+				_sinks(o, dt)
+			continue
 		o._slide = clampf(o._slide + pull * 0.45 * dt, -0.5, 0.75)
 		for j in i:                                          # nobody overtakes the one in front
 			var a: Item = order[j]
-			if a in gone:
+			if a in gone or card.has("takes") and not a is Food:
 				continue
 			var gap := (a.seat.origin + dir * a._slid) - p
 			var ahead := gap.dot(dir)
@@ -495,6 +560,13 @@ func _pushes(o: Item, fast: float) -> bool:
 
 
 func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
+	if _eased >= 0:
+		if _eased == 0 and st.linear_velocity.length() > 0.8:      # thrown
+			_eased = -1
+	if _eased >= 0:
+		st.linear_velocity = st.linear_velocity.limit_length(0.30)
+		st.angular_velocity = st.angular_velocity.limit_length(2.0)
+		_eased = _eased + 1 if _eased < EASED else -1
 	# the harder the hit, the louder
 	var bump := (st.linear_velocity - _last_v).length()
 	var pace_now := maxf(_last_v.length(), st.linear_velocity.length())

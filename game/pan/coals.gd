@@ -1,9 +1,8 @@
 class_name PanCoals
 extends Node3D
-## The little iron bowl of coals the pan stands on, right of the soup pot. How hot it is somewhere over it: at().
+## The little iron bowl of coals the pan stands on, on the stove table. How hot it is somewhere over it: at().
 ## It can be moved: everything here goes by its own place. Another fire of this kind says in _body() and _coals() what is different, see burger/griddle.gd
 
-const AT := Vector3(0.42, Kitchen.TOP, -0.30)
 const TALL := 0.062                          # the pan stands on three lugs, this high
 const WIDE := 0.200
 var tall := TALL                             # so high over its zero stands what it heats
@@ -36,7 +35,7 @@ func _ready() -> void:
 
 ## the iron, and what one bumps into
 func _body() -> void:
-	position = AT
+	transform = Places.on_counter("pan")
 	var bowl := Paint.part("res://pan/pan.glb", "Fire_Bowl")
 	bowl.material_override = Frying.iron()
 	add_child(bowl)

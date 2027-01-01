@@ -6,6 +6,7 @@
 # to load, until all of it is soft: so they look at it only then.
 #   tests/burger_two.sh            (needs `godot` on the path; about 45 seconds)
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=$(mktemp -d)
 play() { timeout 90 godot --headless --max-fps 60 res://tests/burger_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 play "start; fire; basin 1200 1 .6; away .03 -.6 .16; away .17 -.51 .06; ball -.03 -.02 120; pile .05 -.58 bun_bottom patty:110:1:.55 cheese_block patty:100:1:.6 onion bun_top patty cheese_block bun_bottom patty onion@12,0 bun_top patty@8,5 cheese_block bun_top; give beetroot .30 -.62; until 2; go .80 -1.15; on smasher; wait .2; click; wait .5; on patty#0 .3; wait .4; down; wait .12; drag 0 .34 .09; drag 0 .12 .35; wait .45; up; wait 1.6; meet flat 2; wait 3.5; print flat; burgers; wait .3; meet on 2; to .62 1.02 -.66 .2; click; wait .5; meet laid 2; meet carried 2; wait .8; print carried; burgers; wait .3; meet go 2; go .10 -1.12; to .30 1.006 -.62 .3; wait .2; click; wait .6; over_pile; click; wait 1; mark come; until 3; meet late 3; wait 3; print late; burgers; meet end 3" a &

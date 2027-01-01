@@ -3,6 +3,7 @@ extends Node
 ##   godot --headless --fixed-fps 30 --path game res://villagers/tests/run.tscn -- grocery        or butcher, gear: behind a plain counter, everything a shop can tell them
 ##   godot --headless --fixed-fps 30 --path game res://villagers/tests/run.tscn -- morning        or afternoon, rest, evening: a day in the village (needs game/village/)
 ##   godot --headless --fixed-fps 30 --path game res://villagers/tests/run.tscn -- far            nobody near, then somebody comes
+##   godot --headless --fixed-fps 30 --path game res://villagers/tests/run.tscn -- comes          the children, whenever in a round a friend comes
 
 const Show := preload("res://villagers/tests/show.gd")
 var good := 0
@@ -16,6 +17,8 @@ func _ready() -> void:
 			await keepers(what)
 		elif what == "far":
 			await far()
+		elif what == "comes":
+			await comes()
 		else:
 			await day(what)
 	print("%d good, %d bad" % [good, bad])
@@ -181,6 +184,36 @@ func _moves_in() -> Villagers:
 	add_child(v)
 	v._moves_in(load(LAND).info())
 	return v
+
+
+## the clock is set to a moment somewhere in a round, as for a friend who comes: they go on from there, together, and are where the clock says
+func comes() -> void:
+	if not ResourceLoader.exists(LAND):
+		print("  there is no village here")
+		return
+	Day.number = 2
+	Day.hour = 9.7
+	var c: Chase = _moves_in().chase
+	await wait(1.0)
+	var long := (c.runs() + Chase.PAUSE) * 2.0
+	var hour := long * Day.pace_at(10.0)                                 # both halves, in hours
+	for i in 14:
+		Day.hour = 10.0 + hour * i / 14.0
+		var from := c.now().y
+		var worst := 0.0
+		var off := 0.0
+		var t := 0.0
+		while t < 24.0:
+			await get_tree().process_frame
+			var dt := get_process_delta_time()
+			t += dt
+			Day.hour += dt * Day.pace_at(Day.hour)
+			if t > 1.0:
+				worst = maxf(worst, c.both[0].spot.distance_to(c.both[1].spot))
+			var w := c.now()
+			if t > 2.0 and w.y > 3.0:
+				off = maxf(off, c.both[posmod(int(w.x), 2)].spot.distance_to(c.at(c.half() * w.x + minf(w.y * Chase.SPEED, c.half()))))
+		ok(worst < 3.5 and off < 2.6 and c.playing, "somebody comes %.1f s into a round: at most %.1f m between them, %.1f m off the clock" % [from, worst, off])
 
 
 const PARTS := {morning = [5.6, 10.0], afternoon = [11.8, 14.6], rest = [15.7, 18.9], evening = [17.4, 21.2]}

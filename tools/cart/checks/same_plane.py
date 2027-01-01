@@ -1,10 +1,11 @@
-"""Finds faces in the same plane, which would flicker in the game. python same_plane.py full|light"""
+"""Finds faces in the same plane, which would flicker in the game. python same_plane.py full|light [straw] [thin]"""
 # faces that lie in the same plane and overlap: they would flicker in the game
 import bpy, sys, numpy as np
 sys.path.insert(0, __import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)), '..'))
 import scene as S, base, kit
 from mathutils.bvhtree import BVHTree
 from mathutils import Vector
+if 'thin' in sys.argv: __import__('config').use('thin')
 for r in ('straw','wood','cloth'):
     if r in sys.argv: base.C['roof']=r
 S.reset()

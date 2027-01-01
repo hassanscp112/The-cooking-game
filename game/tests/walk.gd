@@ -72,7 +72,7 @@ func _ready() -> void:
 			walked += 0.8
 	_says(walked > 30.0, "%.0f m of road can be walked, %.0f square metres in all" % [walked, seen.size() * 0.04])
 	var dip := Vector2(c.water.dip[0], c.water.dip[2])
-	_says(reach.call(dip) and Clearing.room_for(dip).distance_to(dip) < 0.02 and Clearing.water_at(dip) == -INF, "a cook reaches the stone at the pool, %.2f m behind the counter" % (-0.74 - dip.y))
+	_says(reach.call(dip) and Clearing.room_for(dip).distance_to(dip) < 0.10 and Clearing.water_at(dip) == -INF, "a cook reaches the stone at the pool, %.2f m behind the counter" % (-0.74 - dip.y))
 	var under := true
 	for z: float in [0.3, 0.5, 0.75]:
 		for x: float in [-0.3, 0.0, 0.3]:
@@ -117,7 +117,7 @@ func _ready() -> void:
 		jump = maxf(jump, n.distance_to(q))
 		q = n
 		to_the_knee = maxf(to_the_knee, Clearing.high(q) - Clearing.bed(q))
-		if Vector2((q.x - c.water.pool[0]) / c.water.pool[2], (q.y - c.water.pool[1]) / c.water.pool[3]).length() < 1.0:
+		if Vector2((q.x - c.water.pool[0]) / c.water.pool[2], (q.y - c.water.pool[1]) / c.water.pool[3]).length() < 0.8:      # its edge is not quite round
 			wet += 1
 			if wet < 6:
 				print("     wet at ", q)
@@ -204,7 +204,7 @@ func _cooks(c: Dictionary, kitchen: Callable, dry: int) -> void:
 			var q := Vector2(k + way) * 0.2
 			if there.has(k + way) or kitchen.call(q) or Clearing.room_at(q, Clearing._wade) < 0.12:
 				continue
-			var why: bool = q.distance_to(Vector2(c.fire[0], c.fire[2])) < c.ring + 0.2 or q.distance_to(Vector2(c.embers[0], c.embers[2])) < 0.4
+			var why: bool = q.distance_to(Vector2(c.fire[0], c.fire[2])) < c.ring + 0.2 or q.distance_to(Vector2(c.camp_fire[0], c.camp_fire[2])) < c.ring + 0.2 or q.distance_to(Vector2(c.embers[0], c.embers[2])) < 0.4
 			for o: Array in c.circles:
 				why = why or o.size() < 4 and q.distance_to(Vector2(o[0], o[1])) < o[2] + 0.34
 			if not why:

@@ -12,12 +12,12 @@ void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	at.xz += vec2(sin(TIME * 1.1 + at.x * 0.7 + at.z * 0.4), 0.6 * sin(TIME * 0.8 + at.x * 0.3 - at.z * 0.9)) * 0.045 * COLOR.g;
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
-	wears = mod(floor(UV2.x + 0.5), 16.0);
+	wears = mod(floor(UV2.x + 0.5), 32.0);
 }
 
 void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	vec3 col = textureLod(tiles, vec3(UV, wears), 2.0).rgb * 1.25;
+	vec3 col = textureLod(tiles, vec3(UV, wears), 2.0).rgb * (abs(wears - 7.0) < 0.5 ? vec3(1.30, 1.50, 0.82) : vec3(1.25));      // green blades are fresher than the meadow they stand in
 	ALBEDO = col * COLOR.r;
 	vec3 left = past_people(at);
 	float through = pow(max(dot(normalize(at - CAMERA_POSITION_WORLD), sun_to), 0.0), 2.0);      // against the light it glows in its own colour

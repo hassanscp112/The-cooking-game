@@ -51,6 +51,16 @@ func motion() -> String:
 	return "side" if title() == "turn" else ""
 
 
+## a loaf in the oven has an end to take it by, but whoever comes with the peel means the peel, also while only one hand is on it
+func before(it: Item) -> bool:
+	return Peel.carries(it)
+
+
+## the blade goes right under a bread and through the mouth of the oven, close to the clay
+func knows_its_way() -> bool:
+	return _busy
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	var p := held as Peel
 	var o := _oven()
@@ -113,7 +123,7 @@ func _aimed(p: Peel, o: Oven, hit: Dictionary) -> Item:
 		d = null
 	if d == null and o.inside(at):                             # anywhere near it is near enough in there
 		var near := 0.10
-		for it in o.lying():
+		for it in o.lying().filter(Peel.carries):
 			var q := Geometry3D.get_closest_point_to_segment(it.global_position + Vector3.UP * 0.03, f.cook.head, at)     # one looks just over it
 			var gap := minf(Vector2(at.x - it.global_position.x, at.z - it.global_position.z).length(), q.distance_to(it.global_position + Vector3.UP * 0.03)) - Peel.room_of(it)
 			if gap < near:
@@ -168,7 +178,7 @@ func _gather(o: Oven) -> void:
 	if _d is Dough:
 		return
 	var near: Array[Item] = []
-	for it: Item in (o.lying() if _in_oven else f.cook.kitchen.of("shaped_dough") + f.cook.kitchen.of("loaf")):
+	for it: Item in (o.lying().filter(Peel.carries) if _in_oven else f.cook.kitchen.of("shaped_dough") + f.cook.kitchen.of("loaf")):
 		if it != _d and not it is Dough and _can(it) and absf(it.global_position.y - _d.global_position.y) < 0.05 and it.global_position.distance_to(_d.global_position) < Peel.HALF * 2.0:
 			near.append(it)
 	if near.is_empty():
@@ -332,7 +342,7 @@ func _stop() -> void:
 
 ## the hand slides along the handle, so that it stays before your body
 func _hold(p: Peel, t: Transform3D) -> Transform3D:
-	var body := Vector3(f.cook.place.x, 0, f.cook.place.y) + f.cook.facing().x * 0.17
+	var body := f.cook.head + f.cook.facing().x * 0.17          # where you lean to, not where your feet are: else the hands end up behind you
 	var s := (body - t.origin).dot(t.basis.z) - 0.36
 	s = clampf(s, Peel.FRONT, Peel.END)
 	if absf(s - _slip) > 0.05:

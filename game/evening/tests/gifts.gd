@@ -78,7 +78,7 @@ func _on_its_back() -> void:
 	check("nobody walks through it", k.blocks.any(func(b: Vector3) -> bool: return b == y._shown[0].block))
 	check("and goes on to its seat", await until(func() -> bool: return t.state == "waiting", 60.0), t.state)
 	check("the next one is something else", y.next_one() == "sack_8", y.next_one())
-	await stand(-1.2, 6.0, y.middle(0))
+	await stand(y.middle(0).x, y.middle(0).z - 2.2, y.middle(0))
 	y._take_away(0)                                          # an older cart, where somebody had brought a sack with garlic and oil
 	here(0, "sack_1", "lantern")
 	check("the next one is still the same", y.next_one() == "cushions", y.next_one())
@@ -150,6 +150,7 @@ func _the_rope() -> void:
 	check("one pull and the rope is off", y.slots[0].how == "loose", y.slots[0])
 	var it := k.thing(Gifts.FIRST)
 	check("now one can carry it", it != null and it.kind == "bundle_sack" and it.global_position.y < 0.3, it)
+	check("and it says what is in it", Names.of(it) == Names.gift("sack_1") and Names.of(it) != "Bundle", Names.of(it))
 	await wait(3.0)
 	check("it waits where it is", it.global_position.distance_to(Gifts.spot(0).origin) < 0.15, it.global_position)
 	check("a flag shows where it goes", y._flag != null and y._flag.global_position.distance_to(y.place("sack_1").origin) < 0.01)

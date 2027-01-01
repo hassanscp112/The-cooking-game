@@ -1,11 +1,13 @@
 """Looks at the light cart from many places and finds spots where one sees the inside of a piece: there the game shows a hole.
-   python see_through.py straw|wood|cloth"""
+   python see_through.py straw|wood|cloth [thin]"""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import numpy as np
 import base, scene as S, phone_mesh
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+if 'thin' in sys.argv:
+    __import__('config').use('thin')
 for r in ('straw', 'wood', 'cloth'):
     if r in sys.argv:
         base.C['roof'] = r

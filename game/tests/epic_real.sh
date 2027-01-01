@@ -5,6 +5,7 @@
 #   tests/epic_real.sh early      a friend with an empty shader cache types the code the moment the menu is there: everything is drawn, needs xvfb.
 #                                 Two and a half minutes without a graphics card, so only when asked for by name
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 [ -f online/keys.cfg ] || { echo "no keys here, see tools/online/README.md"; exit 1; }
 if [ -z "$1" ]; then for t in together sleep; do "tests/$(basename "$0")" $t || exit 1; done; exit 0; fi
 T=$(mktemp -d)
@@ -43,7 +44,7 @@ sleep)
 	need b "LINE CUT"; need a "NET 1 .*cooks 2 .*far1"; need b "NET 1 .*online true .*cooks 2"
 	;;
 early)
-	export LONG=240
+	export LONG=${EARLY:-600}
 	play "start; untilcode; net code; until 2; meet in 2; go 3.87 0.15; on dough .4 0 .03 0; down; wait .5; drag .1 .05 .4; drag -.1 0 .3; up; wait .5; meet put 2; wait 2; sum; net e; meet end 2" a &
 	code
 	own b xvfb-run -a -s "-screen 0 1280x720x24" godot --resolution 640x360 res://tests/epic_early.tscn -- "$T" "early; join $c; until 2; painted; meet in 2; meet put 2; wait 2; sum; net e; meet end 2" &

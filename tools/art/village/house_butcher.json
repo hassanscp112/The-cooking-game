@@ -1,0 +1,74 @@
+{
+ "shop": true,
+ "inside": [
+  9.6,
+  8.6
+ ],
+ "wall": 0.5,
+ "walls_high": 3.0,
+ "openings": [
+  {
+   "side": "front",
+   "kind": "door",
+   "from": -4.2,
+   "to": -1.7,
+   "low": 0,
+   "high": 2.6,
+   "arch": 0.16
+  },
+  {
+   "side": "front",
+   "kind": "hatch",
+   "from": -0.5,
+   "to": 4.1,
+   "low": 0.95,
+   "high": 2.4
+  },
+  {
+   "side": "left",
+   "kind": "water",
+   "from": -4.12,
+   "to": -3.82,
+   "low": 0.84,
+   "high": 1.14
+  },
+  {
+   "side": "right",
+   "kind": "water",
+   "from": -4.12,
+   "to": -3.82,
+   "low": 0.78,
+   "high": 1.08
+  },
+  {
+   "side": "right",
+   "kind": "light",
+   "from": -3.35,
+   "to": -2.25,
+   "low": 1.45,
+   "high": 2.15
+  }
+ ],
+ "keeper": [
+  0.35,
+  0.26,
+  0
+ ],
+ "stands": 0.35,
+ "steps": [
+  [
+   -5.65,
+   4.8,
+   5.65,
+   7.18,
+   0
+  ],
+  [
+   -5.6,
+   7.18,
+   5.6,
+   7.62,
+   -0.17
+  ]
+ ]
+}

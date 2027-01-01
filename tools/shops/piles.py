@@ -1,5 +1,5 @@
 """Lets the foods fall into their baskets, crates and bowls (Blender's rigid bodies), so that every heap lies the way such a heap lies.
-python piles.py grocery      reads the piles of rooms.py, writes heaps_grocery.json: [{kind, ware, at: [x, y, z, qx, qy, qz, qw] each}], the topmost one last
+python piles.py grocery      reads the piles of room_grocery.py, writes heaps_grocery.json: [{kind, ware, at: [x, y, z, qx, qy, qz, qw] each}], the topmost one last
 Only what has changed is let go again. pip install bpy"""
 import hashlib
 import json
@@ -15,6 +15,7 @@ import foods
 import rooms
 from hand import place, unit
 
+NEAR = False                                                   # the room says so: foods with more triangles, as they are drawn there
 BIG = 10.                                                      # Bullet likes things the size of boxes better than the size of garlic
 
 
@@ -25,18 +26,18 @@ def quat(m):
 
 def standing(p, r):
     """bunches of green standing in their tub, heads outward: nothing falls there"""
-    v = foods.model(p['kind'])[0]
+    v = foods.model(p['kind'], NEAR)[0]
     axis = int(np.ptp(v, axis=0).argmax())
     out = []
     n = p['many']
     for k in range(n):
-        a = k * 2.399963 + r.uniform(-.2, .2)
+        a = k * 2.399963 + p.get('turn', 0.) + r.uniform(-.2, .2)
         d = math.sqrt((k + .35) / n)
         lean = .12 + .62 * d
         o = np.array([math.cos(a), 0, math.sin(a)])
         up = unit(np.array([0, 1, 0]) * math.cos(lean) + o * math.sin(lean))
         # the leaves (the end of the bunch away from its zero) go up; their flat side looks outward
-        z = up * p.get('head', 1)
+        z = up * p.get('head', -1)
         y = unit(o - z * (o @ z))
         m = np.stack([np.cross(y, z), y, z], 1)
         at = np.array(p['at']) + o * d * np.array([p['half'][0], 0, p['half'][1]]) + up * (p['up'] - .02 * d) - m @ (v.max(0) + v.min(0)) / 2
@@ -75,7 +76,7 @@ def fall(p, tri, r):
         o.rigid_body.friction = .75
         return o
     body('room', (q - at).reshape(-1, 3) * BIG, np.arange(len(q) * 3).reshape(-1, 3), 'PASSIVE', 'MESH')
-    v, _, f, _ = foods.model(p['kind'])
+    v, _, f, _ = foods.model(p['kind'], NEAR)
     c = (v.max(0) + v.min(0)) / 2
     size = np.ptp(v, axis=0)
     long = int(size.argmax())
@@ -132,6 +133,7 @@ def fall(p, tri, r):
 if __name__ == '__main__':
     name = sys.argv[1]
     b = rooms.ALL[name](with_heaps=False)
+    NEAR = getattr(b, 'near', False)
     tri = np.concatenate(b.p)
     file = os.path.join(HERE, 'heaps_%s.json' % name)
     old = {h['key']: h for h in json.load(open(file))} if os.path.exists(file) and '--all' not in sys.argv else {}

@@ -163,6 +163,10 @@ func _gives_way(dt: float) -> void:
 		return
 	_bends = 0.2
 	var long := left_to_go()
+	var edge: float = steps_off.call(self) if steps_off.is_valid() else 0.0
+	if edge != 0.0 and (_bend(STEP, edge, long) or _bend(STEP * 0.7, edge, long)):      # off the road, there it stands until the cart is past
+		_bends = 0.6
+		return
 	for o in everybody:
 		if o == self or o.kind == kind or o is Neighbour and (o as Neighbour).inside or _goes_with(o) or o.spot.distance_squared_to(spot) > 20.0:
 			continue
@@ -213,6 +217,22 @@ func _bend(at: float, aside: float, long: float) -> bool:
 	_way = way_
 	_gone = 0.0
 	return true
+
+
+## A cart comes along the road (travel/travel.gd says it): it stands still until that is past
+static var lets_by := Callable()             # (this one) -> bool
+## And whoever walks on the road before it steps to the edge: so many metres to its right (or left, below 0), STEP metres further on
+static var steps_off := Callable()           # (this one) -> float
+const STEP := 1.6
+var _stood := 0.0
+
+
+func _at_most(fast: float) -> float:
+	if not lets_by.is_valid() or not lets_by.call(self):
+		_stood = maxf(0.0, _stood - get_process_delta_time())
+		return fast
+	_stood += get_process_delta_time()
+	return 0.0 if _stood < 25.0 else fast                                # it doesn't want to go on? Then so be it
 
 
 ## these two belong together and may touch

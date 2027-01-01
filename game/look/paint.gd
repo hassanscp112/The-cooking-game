@@ -64,6 +64,11 @@ static func part(model: String, part_name: String) -> MeshInstance3D:
 	return c
 
 
+## only the shape of a part. Never `part(...).mesh`: the body round it would stay behind for ever, and the finished game crashes while it closes
+static func mesh(model: String, part_name: String) -> Mesh:
+	return _scene(model).find_child(part_name, true, false).mesh
+
+
 ## the game closes: nothing may be left over for the engine to trip on
 static func forget() -> void:
 	for k in _kept:

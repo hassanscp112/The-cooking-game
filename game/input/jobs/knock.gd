@@ -23,6 +23,10 @@ func title() -> String:
 	return "smash"
 
 
+func needs_room() -> bool:
+	return true
+
+
 func near() -> float:
 	return 0.5
 

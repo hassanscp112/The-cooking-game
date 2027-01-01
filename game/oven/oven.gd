@@ -48,6 +48,7 @@ var _wet := 0.0
 var _burnt := 0.0
 var _t := 0.0
 var peel: Peel
+var roaster := Roaster.new()         # what cooks the meat in here
 var body := StaticBody3D.new()       # so that one can point at it, and nothing falls through it
 var _drops := {}                     # number of a thing -> [from, to, seconds, stays]: it comes down from the blade
 var _turns := {}                     # number of a thing -> how it lies now, not told yet
@@ -96,6 +97,9 @@ func _ready() -> void:
 	_light.position = Vector3(0.06, 0.30, 0.34)
 	room.add_child(_light)
 	kitchen.blocks.append(Vector3(position.x, position.z, 0.85))
+	roaster.oven = self
+	roaster.name = "Roaster"
+	add_child(roaster)
 	_make_solid()
 	if not kitchen.items.any(func(i: Item) -> bool: return i is Peel):
 		# on the side of the flour table: its end on the ground, leaning on the edge of the wagon
@@ -214,6 +218,13 @@ func inside(place: Vector3) -> bool:
 	return absf(p.x) < 0.44 and p.y > -0.05 and p.y < 0.36 and p.z > -0.48 and p.z < 0.70
 
 
+## Where a cook stands to reach in with the arm on this side: as far away as now, but with that shoulder before the mouth
+func stands(c: Cook, side: float) -> Vector2:
+	var p := room.to_local(Vector3(c.place.x, room.global_position.y, c.place.y))
+	var to := room.to_global(Vector3(-0.20 * side, 0, maxf(p.z, 1.0)))
+	return Vector2(to.x, to.z)
+
+
 ## its front counts too for whoever wants to put something in there
 func before(place: Vector3) -> bool:
 	var p := room.to_local(place)
@@ -234,7 +245,7 @@ func free_spot(place: Vector3, r: float) -> Variant:
 	var there := lying()
 	if there.is_empty():
 		return first
-	var others := there.map(func(it: Item) -> Array: return Peel.print_of(it, it.global_transform))
+	var others := there.map(func(it: Item) -> Array: return Roaster.print_of(it))
 	for by in around():
 		var at := spot(first + room.global_basis * by, r)
 		var mine := [Vector2(at.x, at.z), Vector2(at.x, at.z), r]
@@ -263,6 +274,18 @@ func lying() -> Array[Item]:
 		for it: Item in list:
 			if it.shelved and it.inside == null and it.carrier == null and inside(it.global_position):
 				out.append(it)
+	for it in kitchen.items:                                 # and what is roasted here
+		if it.shelved and it.inside == null and it.carrier == null and not it.afloat and (it is Food or it is Animal) and inside(it.global_position) and Roaster.takes(it):
+			out.append(it)
+	return out
+
+
+## pots and pans in there
+func standing() -> Array[Item]:
+	var out: Array[Item] = []
+	for it in kitchen.items:
+		if it.holders.is_empty() and it.is_vessel() and inside(it.global_position):
+			out.append(it)
 	return out
 
 
@@ -320,7 +343,7 @@ func _say_on(p_id: int, id: int, seat: Transform3D) -> void:
 @rpc("any_peer", "reliable", "call_remote", 5)
 func _say_off(id: int, to: Transform3D, stays: bool) -> void:
 	var d := kitchen.thing(id)
-	if Peel.carries(d) and to.is_finite():
+	if (Peel.carries(d) or Roaster.takes(d)) and to.is_finite():
 		_lie(d, d.global_transform, to.orthonormalized(), stays)
 
 
@@ -536,9 +559,11 @@ func _count_steam(dt: float) -> void:
 			_burnt = maxf(_burnt, smoothstep(0.02, 0.25, sum.y))
 		elif it is Dough and pizzas and pizzas.all.has(it.id):
 			_wet += 0.35 * clampf(hot * 1.5, 0.0, 1.0)
+	_wet += roaster.steams
+	_burnt = maxf(_burnt, roaster.burnt)
 	var soups := kitchen.get_node_or_null("Liquids") as Liquids
 	if soups:
-		for v: Item in soups._vessels:
+		for v: Variant in soups._vessels:
 			if is_instance_valid(v) and v.holders.is_empty() and inside(v.global_position):
 				_wet += soups.boils(v) * 0.8
 	_wet = minf(_wet, 1.5)
@@ -613,12 +638,15 @@ func unpack(w: Dictionary) -> void:
 	glow = clampf(w.get("glow", 0.2), 0.0, 1.0)
 	for id: Variant in w.get("lying", []):                       # without this the peel wouldn't know them, and they could be pushed about
 		var it := kitchen.thing(id) if id is int else null
-		if Peel.carries(it) and it.holders.is_empty():
+		if (Peel.carries(it) or Roaster.takes(it)) and it.holders.is_empty():
 			it.shelve(true)
 	_vapour_ = clampf(w.get("steam", 0.0), 0.0, 1.0)
 
 
 func tidy() -> void:
+	for it in lying():
+		if it is Food and Roaster.takes(it):
+			kitchen.vanish(it)
 	hot = 0.8
 	ash = 0.6
 	glow = 0.4

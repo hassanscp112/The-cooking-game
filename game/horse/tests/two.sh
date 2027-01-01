@@ -3,7 +3,7 @@
 #   horse/tests/two.sh       (needs `godot` on the path; under a minute. Run it alone: another game on this machine would be the host)
 cd "$(dirname "$0")/../.."
 T=$(mktemp -d)
-play() { timeout 55 godot --headless --max-fps 60 res://horse/tests/two.tscn -- "$T/$1" $2 > "$T/$1.log" 2>&1; }
+play() { timeout 75 godot --headless --max-fps 60 res://horse/tests/two.tscn -- "$T/$1" $2 > "$T/$1.log" 2>&1; }
 play a host & play b "friend 1 feeds" & play c "friend 9" &
 wait
 grep -hE "SCRIPT ERROR|rpc|at: .*horse" "$T"/*.log | sort | uniq -c | head

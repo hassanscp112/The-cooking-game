@@ -22,6 +22,12 @@ func _rest() -> ToolRest:
 	return f.cook.kitchen.get_node_or_null("Tools") as ToolRest
 
 
+## how far this tool lies from there, across its rest
+func _off(o: Item, hit: Dictionary) -> float:
+	var q: Vector3 = hit.collider.global_transform.affine_inverse() * o.global_position
+	return absf(q.x - (hit.collider.global_transform.affine_inverse() * (hit.position as Vector3)).x) + (0.0 if absf(q.x) < ToolRest.WIDE and absf(q.z) < 0.4 else 100.0)
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	var rest := _rest()
 	if rest == null or hit.is_empty() or held and (not ToolRest.belongs(held) or held.cargo):
@@ -30,16 +36,16 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	_far = false
 	_to_take = true
 	if held == null:
-		if hit.collider != rest.body or rest.edge(hit.position):
+		if not rest.is_wood(hit.collider) or rest.edge(hit.position):
 			return null
 		var near: Item = null
 		for o in f.cook.kitchen.items:
-			if ToolRest.belongs(o) and o.shelved and (near == null or absf(o.global_position.x - hit.position.x) < absf(near.global_position.x - hit.position.x)):
+			if ToolRest.belongs(o) and o.shelved and (near == null or _off(o, hit) < _off(near, hit)):
 				near = o
 		return near
 	if ToolRest.belongs(it) and it != held and it.holders.is_empty() and it.inside == null and (it.kind != held.kind or it.shelved):
 		return it
-	if hit.collider == rest.body:
+	if rest.is_wood(hit.collider):
 		_to_take = false
 		return held
 	if _goes_home(held):
@@ -114,7 +120,8 @@ func _swap() -> void:
 
 
 func work_at() -> Vector3:
-	return ToolRest.stand.origin + Vector3.UP * 0.05
+	var held := f.hand().held
+	return (ToolRest.home_of(held).origin if held and ToolRest.belongs(held) else ToolRest.home_of(_to).origin if is_instance_valid(_to) and ToolRest.belongs(_to) else ToolRest.stand.origin) + Vector3.UP * 0.05
 
 
 func near() -> float:

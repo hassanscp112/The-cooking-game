@@ -11,7 +11,7 @@ const FIST := Vector3(0, 0.118, 0.205)                       # on the handle, se
 const LONG := Vector3(0, 0.42, 0.91)                         # which way the handle goes
 const LIP := Vector2(0.043, 0.049)                           # its rim: so far out, so high
 const FAR := 0.86                                            # so far from the middle of the fire one stands to dip,
-const STEP := Paths.POT + 0.08                               # and from here one steps up to it
+const STEP := 1.40                               # and from here one steps up to it
 const OUT := 0.12                                            # one dips on one's own side of the pot
 const SIPS := 4                                              # until it is empty
 

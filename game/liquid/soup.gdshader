@@ -23,6 +23,7 @@ uniform vec4 eyes[16];                  // x, y, size, 0: golden eyes of fat
 uniform int eye_count = 0;
 uniform vec4 laid[32];                  // what swims in it: x, y, how wide, and how high the top stands there
 uniform int laid_count = 0;
+uniform vec3 fat_is = vec3(1.0);        // the fat on it is golden; with chili or shrimp in it this makes it red
 uniform float golden = 0.0;             // there is real oil on it, not only what broth has
 uniform float thick = 0.2;
 uniform vec3 lamp : source_color = vec3(1.0, 0.72, 0.42);
@@ -111,9 +112,10 @@ void fragment() {
 		line = max(line, in_it * smoothstep(0.45, 0.85, l));
 		n.xz += d / s * in_it * 0.18;
 	}
-	col = mix(col, col * vec3(1.65, 1.45, 1.0) + vec3(0.060, 0.032, 0.002), gold * 0.45);
+	float dyed = clamp((fat_is.r - fat_is.g) * 1.6, 0.0, 1.0);
+	col = mix(col, mix(col * vec3(1.65, 1.45, 1.0) + vec3(0.060, 0.032, 0.002), vec3(1.00, 0.62, 0.10) * fat_is, dyed), gold * mix(0.45, 0.62, dyed));
 	col = mix(col, mix(col, vec3(0.80, 0.54, 0.040), 0.75) * 1.05, gold * golden * 0.9);
-	col = mix(col, col * (0.78 - 0.16 * golden), line);
+	col = mix(col, col * (0.78 - 0.16 * golden + 0.12 * dyed), line);
 	float stiff = smoothstep(0.55, 0.72, thick);
 	if (stiff > 0.0) {
 		vec2 q = p * wide * 105.0 + 40.0;
@@ -189,17 +191,23 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = mix(vec3(0.42, 0.30, 0.20), vec3(1.0), dim) * clamp(col * mix(vec3(0.90, 0.86, 0.84), vec3(1.0), clear), 0.0, 1.0);   // room for the light on it: too bright, and red turns yellow, yellow green
 	float sheen = m.y * m.y;                                    // one broad soft light that lies over the whole top, and a little hard one in its middle
-	EMISSION = (0.25 + 0.75 * dim) * (mix(vec3(1.0, 0.68, 0.44), lamp, clear) * shine * (m.x * (mix(0.08, 0.60, clear) + 0.34 * m.z) + sheen * mix(0.16, 0.03, clear) * (0.30 + 1.3 * m.z) + m.z * 0.10) + sky * vec3(0.034, 0.082, 0.096) + col * vec3(1.0, 0.92, 0.80) * (0.05 + 0.04 * (1.0 - shine) + warmth));
+	// a bowl is so small and still that this light fills all of it, and a golden broth would be as pale as milk: there it is as golden as the broth
+	vec3 soft_light = mix(vec3(1.0), col * 0.85, (1.0 - clear) * (1.0 - smoothstep(0.065, 0.12, wide)));
+	EMISSION = (0.25 + 0.75 * dim) * (mix(vec3(1.0, 0.68, 0.44), lamp, clear) * shine * (m.x * (mix(0.08, 0.60, clear) + 0.34 * m.z) + soft_light * (sheen * mix(0.16, 0.03, clear) * (0.30 + 1.3 * m.z) + m.z * 0.10)) + sky * vec3(0.034, 0.082, 0.096) + col * vec3(1.0, 0.92, 0.80) * (0.05 + 0.04 * (1.0 - shine) + warmth));
 }
 
 void light() {
 	float d = dot(NORMAL, LIGHT);
 	// light goes into soup and comes out again: no hard dark side
-	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * clamp(d * 0.75 + 0.25, 0.0, 1.0) / PI;
+	// by lamplight alone every brown broth was as red as wine: what is in it keeps some of its own colour. A yellow one needs the lamp, or it is olive
+	float own = 0.42 * smoothstep(0.12, 0.30, cloud) * (1.0 - 0.6 * smoothstep(0.62, 0.74, ALBEDO.g / max(ALBEDO.r, 0.01)));
+	vec3 lamp_is = mix(LIGHT_COLOR, vec3(dot(LIGHT_COLOR, vec3(0.42, 0.50, 0.08))), own);
+	DIFFUSE_LIGHT += lamp_is * ATTENUATION * clamp(d * 0.75 + 0.25, 0.0, 1.0) / PI;
 	vec3 h = normalize(LIGHT + VIEW);
 	float moon = LIGHT_IS_DIRECTIONAL ? 1.0 : 0.0;             // as wide as the lantern's its blue light would make a bowl of soup grey
 	// narrow and warm on what is not clear, and in a bowl: a wide white one lay on soup like milk, and white over brown is mauve, broth looked like wine
 	float milky = smoothstep(0.12, 0.42, cloud);
-	float tight = mix(120.0, 260.0, max(milky, 1.0 - smoothstep(0.065, 0.12, wide)));
-	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * pow(max(dot(NORMAL, h), 0.0), mix(tight, 500.0, moon)) * mix(vec3(0.13, 0.12, 0.15), vec3(0.15, 0.115, 0.065), milky);
+	float small = 1.0 - smoothstep(0.065, 0.12, wide);
+	float tight = mix(120.0, 260.0, max(milky, small));
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * pow(max(dot(NORMAL, h), 0.0), mix(tight, 500.0, moon)) * mix(vec3(0.13, 0.12, 0.15), vec3(0.15, 0.115, 0.065) * mix(vec3(1.0), ALBEDO * 0.7, small), milky);
 }

@@ -21,8 +21,9 @@ var kitchen: Kitchen
 var lots := {}                   # item id -> Lot
 var views := {}                  # item id -> HeapView
 var rain := GrainRain.new()
+var peas := GrainRain.new(HeapView.ball(), 200)      # chickpeas: one by one they are big enough to be seen as what they are
 var steam := Wisps.new()
-var _known := Vector2i(-1, -1)
+var _known := -1
 var _open: Array[Item] = []      # whatever can hold something
 var _was_up := {}                # item id -> which way was up, seen from it
 var _falling := []               # [seconds left, to, handful, place in it, how wide]
@@ -45,7 +46,10 @@ var _held_in := {}               # item id -> seconds in which nothing runs out 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(rain)
+	peas.pale = 0.3
+	add_child(peas)
 	add_child(steam)
+	kitchen.went.connect(_lost)
 	_look_round()
 
 
@@ -101,10 +105,9 @@ var _rooms := {}
 # ---------------------------------------------------------------- things come and go
 
 func _look_round() -> void:
-	var now := Vector2i(kitchen.items.size(), kitchen.items[-1].id if kitchen.items else -1)
-	if _known == now:
+	if _known == kitchen.comings:
 		return
-	_known = now
+	_known = kitchen.comings
 	_open.clear()
 	for it in kitchen.items:
 		if not inside(it).is_empty():
@@ -173,6 +176,12 @@ func steams_there(place: Vector3, wide: float, much: float) -> void:
 var _guests := []
 
 
+## its picture sat on it, and went with it
+func _lost(id: int) -> void:
+	views.erase(id)
+	_beds.erase(id)
+
+
 func _forget(id: int) -> void:
 	lots.erase(id)
 	if views.has(id):
@@ -223,7 +232,9 @@ func _bed(it: Item, l: Lot) -> void:
 	var low: float = w[0][1]
 	var y := l.heap.high_at(0, 0) * 0.5 + (l.heap.high_at(l.heap.rim.x * 0.5, 0) + l.heap.high_at(-l.heap.rim.x * 0.5, 0)) * 0.25
 	y = maxf(y, l.heap.high_at(0, 0) - 0.002)
-	var c: CollisionShape3D = _beds.get(it.id)
+	var c: CollisionShape3D = null
+	if is_instance_valid(_beds.get(it.id)):                  # another table was laid: the pot with this number is a new one
+		c = _beds[it.id]
 	if l.empty() or y - low < 0.012:
 		if c:
 			c.disabled = true
@@ -503,8 +514,9 @@ func shut(it: Item) -> bool:
 
 
 func _show(it: Item, l: Lot, dt: float, far: float) -> void:
-	var v: HeapView = views.get(it.id)
-	if v == null or not is_instance_valid(v):
+	var there: Variant = views.get(it.id)
+	var v: HeapView = there if is_instance_valid(there) else null
+	if v == null:
 		v = HeapView.new(l.heap)
 		it.add_child(v)
 		views[it.id] = v
@@ -524,13 +536,16 @@ func _under_water(it: Item, l: Lot) -> void:
 	if _soup == null or not _soup.tops.has(it.id) or not _soup.wet(it):
 		return
 	var top: Surface = _soup.tops[it.id]
+	if Stew.swims(l, _soup.brews[it.id]):                     # a moment later it swims
+		return
 	var over := top.high - it.global_position.y - l.heap.high_at(l.heap.rim.x * 0.4, 0)
 	top.mat.set_shader_parameter("bed", clampf(over, 0.002, 0.3))
 	if not _bedded.has(it.id):
 		_bedded[it.id] = true
 		top.mat.set_shader_parameter("grains", HeapView.picture(Grain.line(l.kind()).look))
 	var g := Grain.line(l.kind())
-	top.mat.set_shader_parameter("bed_colour", (g.raw as Color).lerp(g.done, clampf(l.done, 0.0, 1.0)))
+	var c := (g.raw as Color).lerp(g.done, clampf(l.done, 0.0, 1.0))
+	top.mat.set_shader_parameter("bed_colour", Color(minf(c.r * 1.25, 1.0), c.g, c.b * 0.9) if g.look == 3 else c)      # or the blue water makes them green
 
 
 var _bedded := {}                # vessel ids whose water knows there is rice in it
@@ -561,13 +576,13 @@ func _runs_out(it: Item, l: Lot, dt: float) -> void:
 	var wide := minf(l.heap.rim.x * 0.30, 0.035)
 	if h.get("done", 0.0) > 0.5:                             # it falls apart on its way, if it was washed
 		h.loose = maxf(h.loose, 0.85 * (1.0 - 0.7 * float(h.starch)))
-	var to: Item = _aims[it.id][0] if _aims.has(it.id) else null
+	var to: Variant = _aims[it.id][0] if _aims.has(it.id) else null
 	if is_instance_valid(to) and to.round_part() < 0.12:     # nobody has to hit a plate exactly
 		var r: float = inside(to)[-1][0]
 		var w := lots[to.id].heap.high_at(0, 0) as float if lots.has(to.id) else float(inside(to)[0][1])
 		var t := sqrt(maxf(lip.y - to.global_position.y - w, 0.005) / 4.9)
 		var a := Time.get_ticks_msec() * 0.0053
-		var way := (to.global_position + Vector3(cos(a), 0, sin(a * 1.31)) * r * 0.28 - lip) / t
+		var way: Vector3 = (to.global_position + Vector3(cos(a), 0, sin(a * 1.31)) * r * 0.28 - lip) / t
 		v = Vector3(way.x, 0, way.z).limit_length(1.1)
 		wide = maxf(wide, r * 0.50)
 	drop(it.id, h, lip, v, at_lip, wide)
@@ -589,7 +604,7 @@ func drop(from: int, h: Dictionary, p: Vector3, v: Vector3, a := Vector2.ZERO, w
 	var c := colours(h)
 	var to: Item = u.get("item")
 	var t := sqrt(maxf(fall, 0.0) / 4.9)
-	rain.pour(h.ml, p, v, Vector3(minf(wide, 0.03) * 0.5, 0.004, minf(wide, 0.03) * 0.5), fall, c, 0.0 if to else LIES, powder(h))
+	falls_as(h).pour(h.ml, p, v, Vector3(minf(wide, 0.03) * 0.5, 0.004, minf(wide, 0.03) * 0.5), fall, c, 0.0 if to else LIES, powder(h))
 	_hear_fall(h.ml, u, t)
 	if to:
 		var q := to.global_transform.affine_inverse() * Vector3(p.x + v.x * t, to.global_position.y, p.z + v.z * t)
@@ -792,6 +807,11 @@ func below(p: Vector3, v: Vector3, but: Item) -> Dictionary:
 	return best
 
 
+## most of it chickpeas: those fall
+func falls_as(h: Dictionary) -> GrainRain:
+	return peas if float(h.parts.get("chickpeas", 0.0)) > Lot.weigh(h.parts) * 0.5 else rain
+
+
 ## flour falls as a veil, not as grains
 static func powder(h: Dictionary) -> bool:
 	var fine := 0.0
@@ -868,7 +888,7 @@ func _hear_move(from: int, to: int, h: Dictionary, a: Vector2, wide: float, b: V
 			var out := it.global_basis * Vector3(a.x, 0, a.y).normalized()
 			var v := Vector3(out.x, 0, out.z) * 0.24 + Vector3.DOWN * 0.12
 			var u := below(lip, v, it)
-			rain.pour(h.ml, lip, v, Vector3(0.012, 0.004, 0.012), lip.y - u.y, colours(h), 0.0 if to >= 0 else LIES, powder(h))
+			falls_as(h).pour(h.ml, lip, v, Vector3(0.012, 0.004, 0.012), lip.y - u.y, colours(h), 0.0 if to >= 0 else LIES, powder(h))
 			_hear_fall(h.ml, u, falls)
 	if to >= 0:
 		if falls > 0.0:

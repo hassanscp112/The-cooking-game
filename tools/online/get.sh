@@ -33,16 +33,18 @@ elif [ "$(cat $HERE/VERSION 2>/dev/null)" != "$OURS" ]; then
 fi
 
 # Godot 4.8 for Windows with GodotSteam 4.24 inside, from its makers. Only Windows gets it: a phone has no Steam
+# (both kinds: the one with a safety net, see README.md, and the bare one)
 S=v4.24
-if [ "$(cat online/steam/VERSION 2>/dev/null)" != "$S" ]; then
+if [ "$(cat online/steam/VERSION 2>/dev/null)" != "$S both" ]; then
 	T2=$(mktemp -d); trap 'rm -rf "$T2" "${T:-$T2}"' EXIT
 	curl -sSfL --retry 3 -o "$T2/s.tar.xz" "https://github.com/GodotSteam/GodotSteam/releases/download/$S/godotsteam-g48-s165-gs424-templates.tar.xz"
 	echo "0d656027549b32d66701813fcd017a2cb60efd4d99f3c46865c2b8afcdc18dd5  $T2/s.tar.xz" | sha256sum -c --quiet
 	mkdir -p online/steam
-	tar -xJf "$T2/s.tar.xz" -C "$T2" win64/godotsteam.48.template.win64.exe win64/steam_api64.dll
-	mv "$T2"/win64/*.exe online/steam/godot.exe; mv "$T2"/win64/*.dll online/steam/
+	tar -xJf "$T2/s.tar.xz" -C "$T2" win64/godotsteam.48.template.win64.exe win64/godotsteam.48.debug.template.win64.exe win64/steam_api64.dll
+	mv "$T2"/win64/godotsteam.48.template.win64.exe online/steam/godot.exe; mv "$T2"/win64/godotsteam.48.debug.template.win64.exe online/steam/godot_debug.exe
+	mv "$T2"/win64/*.dll online/steam/
 	printf 480 > online/steam/steam_appid.txt               # Valve's test game, as APP in core/pals.gd
-	touch online/steam/.gdignore; echo "$S" > online/steam/VERSION
+	touch online/steam/.gdignore; echo "$S both" > online/steam/VERSION
 fi
 echo "Steam $S for Windows is in place."
 if [ -f "$KEYS" ]; then mkdir -p online; cp "$KEYS" online/keys.cfg; echo "Online add-on $V and the keys are in place."; fi

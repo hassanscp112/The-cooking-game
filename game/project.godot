@@ -3,8 +3,9 @@ config_version=5
 [application]
 
 config/name="The Cooking Game"
-config/version="0.14"
+config/version="0.27"
 run/main_scene="res://main.tscn"
+run/main_scene.vr="res://vr/vr.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 run/max_fps=0
 run/max_fps.mobile=60
@@ -45,6 +46,8 @@ common/max_physics_steps_per_frame=4
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+renderer/rendering_method.vr="mobile"
+rendering_device/driver.windows="vulkan"
 textures/vram_compression/import_etc2_astc=true
 textures/canvas_textures/default_texture_filter=0
 lights_and_shadows/directional_shadow/size=2048
@@ -58,3 +61,18 @@ environment/defaults/default_clear_color=Color(0.09, 0.06, 0.05, 1)
 [audio]
 
 driver/output_latency.android=30
+
+[xr]
+
+openxr/enabled=false
+openxr/enabled.vr=true
+openxr/target_api_version="1.0.49"
+openxr/default_action_map="res://vr/actions.tres"
+openxr/startup_alert=false
+shaders/enabled=false
+shaders/enabled.vr=true
+
+[compression]
+
+formats/zstd/compression_level=3
+formats/zstd/compression_level.editor_hint=19

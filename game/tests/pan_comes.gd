@@ -45,7 +45,7 @@ func _ready() -> void:
 	check("somebody brings it: all of it is there again", ours(k) == first, ours(k))
 	var fry: Frying = k.get_node("Frying")
 	var pan := InPan.pan(k)
-	check("it stands on its coals and gets warm", absf(pan.global_position.y - PanCoals.AT.y - PanCoals.TALL) < 0.01 and fry.irons[pan.id].fire > 0.5, fry.irons[pan.id].fire)
+	check("it stands on its coals and gets warm", absf(pan.global_position.y - Places.on_counter("pan").origin.y - PanCoals.TALL) < 0.01 and fry.irons[pan.id].fire > 0.5, fry.irons[pan.id].fire)
 	k.get_node("Liquids").fill(pan, {oil = 20.0}, 20.0)
 	InPan.dinner(k)
 	await wait(6.0)

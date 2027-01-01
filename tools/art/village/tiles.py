@@ -35,11 +35,37 @@ TILES = {
     'moss': ('ground_moss-and-roots', None, 2., 0, .75, .74, (.92, 1., .75)),
     'pale': ('wood_grey-raw', None, 1., 0, .5, .92, (1.08, .98, .82)),
     'stone': ('stone_blocks-worn', (.07, .29, .28, .41), 1., 0, .35, .80, (1.0, 1., .97)),
+    'green': shop.TILES['green'],
+    'blue': ('wood_paint-blue', None, 2., 1, .80, .80, (.90, .98, 1.02)),
+    'end': shop.TILES['end'],
+    'wicker': shop.TILES['wicker'],
+    'fleece': ('fur_curly', (0, 0, .6, .6), 1., 0, .55, .74, (1.02, .98, .88)),
+    'clay': shop.TILES['clay'],
+    'sack': shop.TILES['sack'],
+    'reed': ('reed_thatch', (0, .0, .5, .5), .5, 1, .4, .80, (1.22, 1.02, .68)),
 }
+
+
+
+def ends(src):
+    """where straw is cut off one looks at the ends of it: every spot here is another stalk of the same scan"""
+    a, g = shop.tile(src, TILES['straw']), np.random.default_rng(5)
+    c = a[g.integers(0, SIZE, (SIZE, SIZE)), np.arange(SIZE)[None] + 0 * g.integers(0, 2, (SIZE, SIZE))]
+    c = .62 * c + .38 * np.roll(c, 1, 0)                         # a stalk is a little more than one dot
+    grey = c.mean(2, keepdims=True)
+    return np.clip(c * (.74 + .42 * (grey > np.quantile(grey, .40))), 0, 1)      # bright ends, dark between them
+
+
+def picture(src, name):
+    if name == 'hay':
+        import hay_tile
+        return hay_tile.picture(src)
+    return ends(src) if name == 'ends' else shop.tile(src, TILES[name])
+
 
 if __name__ == '__main__':
     src, out = sys.argv[1:3]
-    pile = np.concatenate([shop.tile(src, TILES[n]) for n in ORDER], 0)
+    pile = np.concatenate([picture(src, n) for n in ORDER], 0)
     Image.fromarray((pile * 255 + .5).astype('uint8')).save(out, optimize=True)
     if not os.path.exists(out + '.import'):
         with open(out + '.import', 'w') as f:
@@ -47,7 +73,7 @@ if __name__ == '__main__':
     for i, n in enumerate(ORDER):
         print('%2d %-8s mean %3d' % (i, n, pile[i * SIZE:(i + 1) * SIZE].mean() * 255))
     if len(sys.argv) > 3:
-        s = Image.new('RGB', (4 * 516, 4 * 516))
+        s = Image.new('RGB', (4 * 516, 7 * 516))
         for i in range(len(ORDER)):
             s.paste(Image.fromarray((pile[i * SIZE:(i + 1) * SIZE] * 255).astype('uint8')).resize((512, 512), 0), (i % 4 * 516, i // 4 * 516))
         s.save(sys.argv[3], quality=92)

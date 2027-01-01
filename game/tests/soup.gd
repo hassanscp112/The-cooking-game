@@ -20,7 +20,7 @@ func _ready() -> void:
 	l.brews[thing("ladle").id].parts.clear()                # it comes full out of the big pot
 	l.brews[thing("ladle").id].bits.clear()
 	l.brews[thing("ladle").id]._sum = -1.0
-	var all := [_hollows, _colours, _melting, _soaking, _brimful, _slopping, _whirling, _foods, _boiling_away, _sticking, _more_or_less_fire, _grains_swim, _lumps, _dry_pot, _egg_in_soup, _cream_splits, _falls_apart, _honey_and_oil, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _own_pieces, _by_hand, _fresh, _eating, _the_bucket, _dipping, _dipping_out, _throwing_out, _jugs_fill_up, _water_in_soup, _back_again, _things_go]
+	var all := [_hollows, _colours, _melting, _soaking, _brimful, _slopping, _whirling, _foods, _boiling_away, _sticking, _more_or_less_fire, _grains_swim, _leblebi, _lumps, _dry_pot, _egg_in_soup, _cream_splits, _falls_apart, _honey_and_oil, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _own_pieces, _by_hand, _fresh, _eating, _the_bucket, _dipping, _dipping_out, _throwing_out, _jugs_fill_up, _water_in_soup, _back_again, _things_go]
 	var only := OS.get_cmdline_user_args()
 	for t: Callable in all:
 		if only and String(t.get_method()) not in only:
@@ -553,7 +553,7 @@ func _foods() -> void:
 	for kind: String in ["carrot", "onion", "potato", "beetroot", "tomato", "pumpkin", "spinach", "peas", "lentils", "mushroom", "walnut", "chicken", "rice"]:
 		var b := Brew.new({water = 3000.0}, 100.0)
 		b.add({kind: 100.0}, 100.0)                      # about 400 grams of it
-		b.enrich(100.0 * Liquids.RICH * float(Brew.KINDS[kind].get("rich", 1.0)))
+		b.enrich(100.0 * Liquids.RICH * Broths.rich(kind))
 		seen[kind] = b.colour()
 	check("beetroot is red", seen.beetroot.r > seen.beetroot.g * 2.5, seen.beetroot)
 	check("tomato too, but warmer", seen.tomato.r > seen.tomato.g * 1.8 and seen.tomato.b < seen.beetroot.b, seen.tomato)
@@ -605,8 +605,9 @@ func _more_or_less_fire() -> void:
 	var pot := thing("pot")
 	check("it hangs in the middle, where it simmers", big.lift == 0.0 and l.fire_under(big) > Liquids.SIMMERS and l.fire_under(big) < 0.6, l.fire_under(big))
 	for way: Array in [["up", -0.6, Hung.HIGH], ["down", 1.1, Hung.LOW], ["up a little", -0.13, Hung.LOW + Hung.LINK]]:
-		await stand(0.0, 3.24)
-		k.my_cook().yaw = PI
+		var at := OnTable.by("fire", Vector2(0.0, 3.24))
+		await stand(at.x, at.y)
+		k.my_cook().yaw = 0.0
 		await look(big, Vector3(0, 0.62, 0))
 		check("by its handle one lifts it", k.flat.job == "lift", k.flat.job)
 		k.flat.grip = true
@@ -650,7 +651,7 @@ func _more_or_less_fire() -> void:
 	await look_at_place(func() -> Vector3: return home + Vector3(-0.30, -Embers.TALL, 0.05))
 	await click()
 	await wait(1.5)
-	var off := Vector2(pot.global_position.x - Embers.AT.x, pot.global_position.z - Embers.AT.z).length()
+	var off := Vector2(pot.global_position.x - Embers.BEDS[0].x, pot.global_position.z - Embers.BEDS[0].z).length()
 	check("beside the coals the pot stands half over them", held() == null and off > 0.08 and off < 0.13 and pot.global_basis.y.y > 0.995, [held(), off, pot.global_basis.y.y])
 	check("and gets half the heat", l.fire_under(pot) > 0.3 and l.fire_under(pot) < 0.7, l.fire_under(pot))
 	k.tidy()
@@ -763,6 +764,45 @@ func _grains_swim() -> void:
 	l._cook(0.5)
 	check("in cold water it is only washed", l.brews[pot.id].loose.is_empty() and g.ml(pot) > 50.0, [l.brews[pot.id].loose, g.ml(pot)])
 	g.grab(pot, 5000.0, Vector2.ZERO, 1.0)
+
+
+## whole chickpeas in water, a pot full of them, and long on the fire
+func _leblebi() -> void:
+	var pot := thing("pot")
+	var g := Grains.at(k)
+	l.brews[pot.id] = Brew.new({"water": 2200.0}, 18.0)
+	g.give(pot, Lot.handful({"chickpeas": 700.0}), Vector2.ZERO, 0.05)
+	l._cook(0.5)
+	check("in cold water chickpeas lie on the bottom", l.brews[pot.id].loose.is_empty() and g.ml(pot) > 600.0, [l.brews[pot.id].loose, g.ml(pot)])
+	l.brews[pot.id].heat = 100.0
+	l._cook(0.5)
+	var b: Brew = l.brews[pot.id]
+	check("when it boils all of them swim, and they are many", b.grams_of("chickpeas") > 699.0 and g.ml(pot) < 1.0, [b.loose, g.ml(pot)])
+	for i in 20:
+		l._cook(1.0)
+	check("they take their time", Dish.of(k, pot).raw > 0.3, Dish.of(k, pot))
+	for i in 90:
+		l._cook(1.0)
+	var d := Dish.of(k, pot)
+	check("then they are soft, and still whole", d.raw < 0.05 and b.done_of("chickpeas") > 0.95 and b.grams_of("chickpeas") > 699.0, [b.loose, d])
+	check("they have drunk and are bigger", b.water_in("chickpeas") > 600.0 and Swarm.shape_of("chickpeas", 1.0).x > Swarm.shape_of("chickpeas", 0.0).x * 1.25, b.loose)
+	check("and have made golden broth of the water", b.colour().get_luminance() > 0.35 and b.colour().r > b.colour().b * 1.3, [b.parts, b.colour()])
+	check("one that can still be spooned", b.thick() > 0.08 and b.thick() < 0.75, b.thick())
+	l.season(pot, {"~salt": 20.0})
+	(k.parts.filter(func(p: Node) -> bool: return p is Strew)[0] as Strew)._lands(pot, "turmeric", 2.0, pot.global_position)
+	d = Dish.of(k, pot)
+	check("turmeric makes it yellow", Judge.shade(d.colour) in ["yellow", "orange"], [d.colour, Judge.shade(d.colour)])
+	for id: String in ["leblebi", "leblebi_gold"]:
+		var said := Judge.judge(d, {want = Wishes.ALL[id].want})
+		check("who asks for it is happy: " + id, said.asked and said.good, [said, d])
+	for i in 120:
+		l._cook(1.0)
+	check("two minutes too long and they are whole all the same", b.grams_of("chickpeas") > 690.0, b.loose)
+	# and the ones out of the mortar's bowls
+	l.brews[pot.id] = Brew.new({"water": 2200.0}, 100.0)
+	l.season(pot, Loads.whole("chickpea", 100.0))
+	b = l.brews[pot.id]
+	check("cooked ones out of a bowl swim there as well", absf(b.grams_of("chickpeas") - 50.0) < 0.1 and b.done_of("chickpeas") > 0.99, b.loose)
 
 
 func _lumps() -> void:
@@ -970,8 +1010,8 @@ func _the_bucket() -> void:
 	var b := thing("bucket")
 	var home := b.global_position
 	check("the bucket stands on the ground by the water", absf(home.y - Clearing.high(Vector2(home.x, home.z))) < 0.02 and b.global_basis.y.y > 0.99, home)
-	check("and near it", l.water_at(Vector3(home.x - 0.5, 0, home.z - 0.7)) > -INF, home)
-	await stand(0.45, -2.30)
+	check("and near it", Vector2(home.x, home.z).distance_to(Places.ground("trough").at) < 1.6, home)
+	await stand(home.x, home.z + 0.65)
 	k.my_cook().yaw = 0.0
 	await pick(b, Vector3(0, 0.1, 0))
 	await wait(0.5)
@@ -981,11 +1021,11 @@ func _the_bucket() -> void:
 	check("which lies in the hand over it", palm.y - up.origin.y > 0.15 and Vector2(palm.x - up.origin.x, palm.z - up.origin.z).length() < 0.06, palm - up.origin)
 	await _dip_it(b)
 	check("a click on the water fills it", ml(b) > Hollow.of(b).room * 0.9 and l.brews[b.id].parts.keys() == ["water"], [ml(b), Hollow.of(b).room])
-	check("and it comes out upright", b.global_basis.y.y > 0.97 and b.global_position.y - b.deep() > l.water_at(Vector3(0.65, 0, -3.95)), [b.global_basis.y.y, b.global_position.y])
+	check("and it comes out upright", b.global_basis.y.y > 0.97 and b.global_position.y - b.deep() > WaterTrough.TOP, [b.global_basis.y.y, b.global_position.y])
 	var had := ml(b)
-	k.my_cook().place = Vector2(0.65, -2.2)
+	k.my_cook().place = Vector2(-1.8, -7.6)
 	await wait(1.0)
-	k.my_cook().place = Vector2(0, 3.0)
+	k.my_cook().place = OnTable.by("fire", Vector2(0, 3.0))
 	await wait(1.0)
 	check("carried round the cart it keeps its water", ml(b) > had * 0.95, [had, ml(b)])
 	var big := thing("cauldron")
@@ -1002,21 +1042,21 @@ func _the_bucket() -> void:
 	check("and cools it", l.brews[big.id].heat < warm - 2.0, [warm, l.brews[big.id].heat])
 	k.flat.grip = false
 	await wait(0.6)
-	await look_at_place(func() -> Vector3: return Vector3(0.9, 0.05, 2.6))
+	await look_at_place(func() -> Vector3: return OnTable.beside("fire", Vector3(0.9, 0.05, 2.6)))
 	await click()
 	await wait(0.8)
 	check("it can be put on the ground anywhere", held() == null and b.global_position.y < 0.15 and b.global_basis.y.y > 0.97, [held(), b.global_transform])
 	await wait(2.5)
-	check("and stays there", Vector2(b.global_position.x - 0.9, b.global_position.z - 2.6).length() < 0.5, b.global_position)
+	check("and stays there", Vector2(b.global_position.x, b.global_position.z).distance_to(OnTable.by("fire", Vector2(0.9, 2.6))) < 0.5, b.global_position)
 
 
-## goes to the pool with what is in the hand, and clicks on the water
+## goes to the trough with what is in the hand, and clicks on the water
 func _dip_it(_v: Item) -> void:
 	var c := k.my_cook()
-	c.place = Vector2(0.65, -3.28)
+	c.place = Places.ground("trough").cook
 	c.yaw = 0.0
 	await wait(0.3)
-	await look_at_place(func() -> Vector3: return Vector3(0.65, l.water_at(Vector3(0.65, 0, -3.95)), -3.95))
+	await look_at_place(func() -> Vector3: return Places.at("trough") * Vector3(0, WaterTrough.TOP, 0))
 	await click()
 	await wait(3.6)
 
@@ -1066,7 +1106,7 @@ func _dipping_out() -> void:
 		var from: Item = way[1]
 		await stand(0.0)
 		if v is Bucket:
-			await stand(0.45, -2.30)
+			await stand(v.global_position.x, v.global_position.z + 0.65)
 		aside()
 		await pick(v, {bowl = Vector3(0, 0.04, 0), bucket = Vector3(0, 0.1, 0), jug = Vector3(0, 0.1, 0), pot = Vector3(0.15, 0.1, 0)}[way[0]])
 		l.brews[v.id].take(99999.0)
@@ -1076,7 +1116,7 @@ func _dipping_out() -> void:
 			var c := k.my_cook()
 			c.place = Vector2(2.2, 0.5)
 			await wait(0.2)
-			c.place = Vector2(big.global_position.x, big.global_position.z - 0.95)
+			c.place = Vector2(big.global_position.x, big.global_position.z + 0.95)          # where the tripod is open
 			await wait(0.3)
 		var had := ml(from)
 		var all: int = l.brews[from.id].pieces()
@@ -1103,7 +1143,7 @@ func _dipping_out() -> void:
 				l.brews[v.id].bits.clear()
 				k.my_cook().place = Vector2(2.2, 0.5)
 				await wait(0.2)
-				k.my_cook().place = Vector2(from.global_position.x, from.global_position.z - 0.95)
+				k.my_cook().place = Vector2(from.global_position.x, from.global_position.z + 0.95)          # where the tripod is open
 				await wait(0.3)
 				await look(from, Vector3(0, 0.20, 0))
 				await click()

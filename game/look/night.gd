@@ -4,6 +4,7 @@ extends Node3D
 ## The hour comes from day/day.gd, the colours for it from look/hours.gd, the shade of the leaves from look/sun.gd.
 ## The place only says where its lanterns and its fire are, and hands over the materials that are lit here (`lit`) or burn (`burns`).
 
+const CAMP := 0.85                                           # the travelers' fire beside a good one of the cooks'
 const FIRE_HEIGHT := 0.6
 const EVERY := 0.1                                           # the hours move slowly: the colours are only worked out so often, in seconds
 const LIGHT_UP := [18.45, 18.62]                             # when each lantern is lit at dusk, and when it goes out in the morning
@@ -18,6 +19,9 @@ var lanterns: Array = []                                     # where flames hang
 var fire_at := Vector3.ZERO                                  # on the ground, in the middle of the camp fire
 var key := SpotLight3D.new()
 var fire := OmniLight3D.new()
+var camp_at := Vector3(0, -50, 0)                            # the travelers' own fire. It always burns as well as it can
+var camp := OmniLight3D.new()
+var _camp := 0.0                                             # how strong that is just now beside the other one
 var high := DirectionalLight3D.new()                         # the sun or the moon on hands, food and people. What stands still works it out by itself
 var ink: ShaderMaterial                                      # the outlines, so that they drown in the mist like what they are drawn round
 var now := {}                                                # this hour's row of look/hours.gd
@@ -126,6 +130,13 @@ func _ready() -> void:
 	fire.light_cull_mask = 1                                 # hands, food and guests; what never moves is on layer 2
 	fire.position = fire_at + Vector3(0, FIRE_HEIGHT, 0)
 	add_child(fire)
+	camp.light_color = fire.light_color
+	camp.omni_range = fire.omni_range
+	camp.omni_attenuation = fire.omni_attenuation
+	camp.light_cull_mask = 1
+	camp.position = camp_at + Vector3(0, FIRE_HEIGHT, 0)
+	if camp_at.y > -10.0:
+		add_child(camp)
 	show_hour()
 
 
@@ -312,10 +323,14 @@ func _process(dt: float) -> void:
 	var f := 0.90 + 0.06 * sin(t * 2.1) + 0.04 * sin(t * 5.3 + 1.0) + 0.05 * sin(t * 11.0 + 3.0 * sin(t * 1.7))
 	f *= now.fire * Clearing.fire_glow()
 	fire.light_energy = 2.2 * f
+	var g: float = now.fire * CAMP * (0.90 + 0.07 * sin(t * 1.9 + 2.0) + 0.04 * sin(t * 4.7) + 0.05 * sin(t * 10.3 + 3.0 * sin(t * 1.5 + 1.0))) if camp_at.y > -10.0 and Clearing.fire != Vector2.ZERO else 0.0
+	camp.light_energy = 2.2 * g
+	_camp = g / maxf(f, 0.01)
 	var all := people.duplicate()
 	all.resize(12)
 	for m in _lit:
 		m.set_shader_parameter("fire_light", Vector3(1.0, 0.50, 0.21) * 6.5 * f)
+		m.set_shader_parameter("camp_at", Vector4(camp_at.x, camp_at.y + FIRE_HEIGHT, camp_at.z, _camp))
 		m.set_shader_parameter("people", all)
 		m.set_shader_parameter("people_n", mini(people.size(), 12))
 	# whoever steps out of the shade gets the sun on the hands

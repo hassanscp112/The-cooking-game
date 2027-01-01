@@ -300,8 +300,9 @@ func _fitting(want: Dictionary) -> Dictionary:
 			"most": pass
 			"least" when want.has("most"): d.kinds = {broth = 0.4, carrot = 0.3, onion = 0.2, beef = 0.1}
 			"least": d.kinds = {broth = 0.4, carrot = 0.1, onion = 0.1, beef = 0.1, mushroom = 0.1, bread = 0.1}
-			"colour": d.colour = {orange = Color(0.9, 0.5, 0.1), red = Color(0.7, 0.1, 0.15), white = Color(0.95, 0.9, 0.8), dark = Color(0.2, 0.1, 0.05), brown = Color(0.5, 0.3, 0.12), green = Color(0.3, 0.5, 0.15)}[v[0]]
+			"colour": d.colour = {yellow = Color(0.9, 0.74, 0.15), orange = Color(0.9, 0.5, 0.1), red = Color(0.7, 0.1, 0.15), white = Color(0.95, 0.9, 0.8), dark = Color(0.2, 0.1, 0.05), brown = Color(0.5, 0.3, 0.12), green = Color(0.3, 0.5, 0.15)}[v[0]]
 			"soft": pass
+			"broth": d.broth = {v[0]: 1.0}
 			"cool": d.cool = true
 			_: 
 				var mid: float = (v[0] + minf(v[1], v[0] + 1.0)) * 0.5 if v[1] < 100 else v[0] + 5.0

@@ -59,7 +59,7 @@ func _four_knives() -> void:
 	await click(mine.global_position)
 	await wait(1.0)
 	check("one that lies on the table is changed for the cleaver", f.hand().held == mine and home("cleaver"), f.hand().held)
-	await click(ToolRest.AT + Vector3(-0.10, Kitchen.TOP + 0.04, -0.08))
+	await click(ToolRest.stand * Vector3(-0.10, 0.04, -0.08))
 	await wait(0.8)
 	check("and goes home to its own notch", all.all(at_home))
 
@@ -72,10 +72,10 @@ func _take_and_swap() -> void:
 	await click(tool("knife").global_position)
 	await wait(0.9)
 	check("one click changes them", f.hand().held == tool("knife") and home("cleaver"), f.hand().held)
-	await click(ToolRest.AT + Vector3(-0.10, Kitchen.TOP + 0.04, -0.08))
+	await click(ToolRest.stand * Vector3(-0.10, 0.04, -0.08))
 	await wait(0.7)
 	check("a click on the rest puts it back", f.hand().held == null and home("knife"), f.hand().held)
-	await click(ToolRest.AT + Vector3(0.12, Kitchen.TOP + 0.03, -0.15))
+	await click(ToolRest.stand * Vector3(0.12, 0.03, -0.15))
 	await wait(0.7)
 	check("and an empty hand gets the nearest one", f.hand().held == tool("knife"), f.hand().held)
 

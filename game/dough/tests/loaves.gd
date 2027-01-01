@@ -273,7 +273,7 @@ func press_at(p: Vector3) -> void:
 
 func before_oven() -> void:
 	k.my_cook().place = Places.GROUND.oven.cook
-	k.my_cook().yaw = -PI / 2.0
+	k.my_cook().yaw = atan2(k.my_cook().place.x - oven().room.global_position.x, k.my_cook().place.y - oven().room.global_position.z)
 	await wait(0.4)
 
 
@@ -283,8 +283,9 @@ func at_table() -> void:
 
 
 func buns(grams: float, long: float, places: Array, degrees := 0.0) -> Array:
+	var turn: float = Places.line("end_left")[1] - PI / 2                 # the places were written for a table turned by 90 degrees
 	return places.map(func(q: Vector2) -> ShapedDough:
-		var s := bakery.sticks.rope(HERE + Vector3(q.x, 0, q.y), grams, long, degrees)
+		var s := bakery.sticks.rope(HERE + Vector3(q.x, 0, q.y).rotated(Vector3.UP, turn), grams, long, degrees + rad_to_deg(turn))
 		s.long = maxf(long, s.ball())
 		s.sat = 1.0
 		s.puff = 0.9
@@ -347,7 +348,7 @@ func _more_on_the_peel() -> void:
 	check("put down on the table", p.cargo.is_empty() and least < 0.01, least)
 	await press_at(all[0].global_position + Vector3.UP * 0.02)
 	check("and taken again, all three", p.cargo.size() == 3, p.cargo.size())
-	var other := bakery.sticks.rope(HERE + Vector3(0.10, 0, 0.10), 90.0, 0.08)
+	var other := bakery.sticks.rope(HERE + Vector3(0.10, 0, 0.10).rotated(Vector3.UP, Places.line("end_left")[1] - PI / 2), 90.0, 0.08)
 	await press_at(other.global_position + Vector3(0, -0.01, 0.075))
 	least = INF
 	for s: ShapedDough in all:
@@ -411,7 +412,7 @@ func _by_the_fire() -> void:
 	var o := oven()
 	var s: ShapedDough = buns(80.0, 0.0, [Vector2.ZERO])[0]
 	s.shelve(true)
-	s.global_position = o.spot(Vector3(4.786, 1.021, 3.625), s.flat_round())
+	s.global_position = o.spot(OnTable.beside("oven", Vector3(4.786, 1.021, 3.625)), s.flat_round())
 	var place := o.room.to_local(s.global_position)
 	var it: Item = s
 	var t := 0.0
@@ -476,7 +477,7 @@ func _opens() -> void:
 func _slices() -> void:
 	clear()
 	await stand()
-	var b := bread(420.0, 0.24, 1.0, 90.0)
+	var b := bread(420.0, 0.24, 1.0, rad_to_deg(Places.line("end_left")[1]))
 	await wait(0.3)
 	await knife()
 	await look(b.global_transform * Vector3(0, b.build.half.y * 2.0, 0) - k.my_cook().facing().x * 0.08)

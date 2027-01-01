@@ -8,7 +8,7 @@ extends Acts
 ##   heat_under(vessel), heat_at(place, facing)  what the patch gives to what stands on it
 
 const RAKE := 39501
-const PATCH := Vector3(0.66, 0.0, 3.10)      # the middle of the raked embers, x and z
+static var PATCH := Vector3(Places.EMBERS.get_center().x, 0.0, Places.EMBERS.get_center().y)      # the middle of the raked embers, x and z
 const HALF := Vector2(0.25, 0.18)
 const PULL := 0.34                           # so much one pull of the rake brings
 const STAYS := 420.0                         # seconds until only a third of the patch still glows
@@ -74,8 +74,8 @@ func _ground(p: Vector3) -> Vector3:
 
 ## it leans on a stone of the ring, the handle towards the cooks
 func _rake_rest() -> Transform3D:
-	var from := _ground(Vector3(1.02, 0, 3.02)) + Vector3.UP * 0.022
-	var to := _ground(Vector3(1.75, 0, 2.52)) + Vector3.UP * 0.016
+	var from := _ground(PATCH + Vector3(0.32, 0, 0.20)) + Vector3.UP * 0.022
+	var to := _ground(PATCH + Vector3(0.95, 0, 0.70)) + Vector3.UP * 0.016
 	var z := (to - from).normalized()
 	var x := Vector3.UP.cross(z).normalized()
 	return Transform3D(Basis(x, z.cross(x), z) * Basis(Vector3.BACK, PI * 0.5), from)
@@ -91,7 +91,7 @@ func _old_fire_out() -> void:
 	if land == null:
 		return
 	for c in land.get_children():
-		if c is GeometryInstance3D and (String(c.name).begins_with("Fire_") and not String(c.name).begins_with("Fire_Stones") or c.material_override is ShaderMaterial and c.material_override.shader.resource_path.get_file() in ["flame.gdshader", "spark.gdshader", "ember.gdshader"]):
+		if c is GeometryInstance3D and (String(c.name).begins_with("Fire_") and not String(c.name).begins_with("Fire_Stones") or not String(c.name).begins_with("Camp_") and c.material_override is ShaderMaterial and c.material_override.shader.resource_path.get_file() in ["flame.gdshader", "spark.gdshader", "ember.gdshader"]):
 			c.queue_free()
 	var pile := Woods.spot("stack")
 	var gone: Array[Vector3] = [Vector3(pile[0], pile[1], 0.60)]
@@ -131,6 +131,8 @@ func _process(dt: float) -> void:
 		if is_instance_valid(h):
 			h.burn(dt)
 	patch = maxf(LEAST, patch - (patch - LEAST * 0.6) / STAYS * dt)
+	if camp.cold:
+		patch = 0.0
 	Clearing.fire = Vector2(camp.flame, camp.embers)
 	_slide(dt)
 	_look -= dt
@@ -378,7 +380,7 @@ func _may_fresh(who: int) -> bool:
 func _do_fresh(_who: int) -> void:
 	patch = 0.75
 	for h in hearths:
-		if is_instance_valid(h):
+		if is_instance_valid(h) and not h.cold:              # tidying up lights nothing that nobody has lit
 			h.start()
 
 

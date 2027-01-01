@@ -26,6 +26,7 @@ var _wide := 0.02
 var _off := false                # the meat has let go of it
 var _held := true
 var _slip := 0.0
+var _askew := 0.0                # so far the handle looks another way than usual, radians
 
 
 func title() -> String:
@@ -65,7 +66,27 @@ func _ready_to_eat(sk: Skewer) -> bool:
 
 ## where the handle looks: to your right and a little towards you, there is room to pull
 func _handle() -> Vector3:
-	return (f.cook.facing() * Vector3(0.86, 0, 0.51)).normalized()
+	return (f.cook.facing() * Vector3(0.86, 0, 0.51)).normalized().rotated(Vector3.UP, _askew)
+
+
+## A mortar or a jug may stand where the iron has to come out: then the handle looks another way, as little askew as it can be
+func _find_way(sk: Skewer) -> void:
+	var mid := _on.global_position + Vector3.UP * (Wraps.floor_of(_on) + _high + 0.002)
+	var least := INF
+	var best := 0.0
+	for a: float in [0.0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1.0]:
+		_askew = a
+		var z := _handle()
+		var b := Basis(Vector3.UP.cross(z), Vector3.UP, z)
+		var n := 0.0
+		for out: float in [0.0, 0.35, 0.7, 1.0]:
+			n += 0.0 if f.room_for(f.hand(), Transform3D(b, mid + z * (_mid + _long * out)), [_on, sk]) else 1.0
+		if n < least:
+			least = n
+			best = a
+		if n == 0.0:
+			break
+	_askew = best
 
 
 func begin(on: Item, _p: Vector3) -> void:
@@ -94,6 +115,7 @@ func begin(on: Item, _p: Vector3) -> void:
 				_wide = maxf(_wide, absf(((e.seat as Transform3D) * q).x))
 	_mid = (from + to) * 0.5
 	_long = Skewer.LONG + 0.02 - from
+	_find_way(sk)
 	var z := _handle()
 	_turn_from = on.global_transform
 	_turn_to = _turn_from

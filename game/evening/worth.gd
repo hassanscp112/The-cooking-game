@@ -62,7 +62,7 @@ const GIFTS := [
 	{id = "sack_8", price = 18, look = "Sack", foods = ["aubergine", "dill", "pomegranate"], at = "pantry", say = "A purple one. And knock on the red ones, they rattle."},
 	{id = "manqal", shop = true, price = 70, look = "Manqal", parts = ["Manqal"], makes = ["kebab"], brought = ["lamb", "tail_fat"], at = "manqal", say = "A manqal, for kebab. You need to fan it."},
 	{id = "pan", shop = true, price = 80, look = "Pan", parts = ["Frying"], makes = ["fried"], at = "pan", say = "A pan, and eggs. None of them hatched."},
-	{id = "sack_3", shop = true, price = 18, look = "Sack", foods = ["lentils", "rice", "peas", "turmeric"], at = "pantry", say = "Lentils, rice, peas. I counted them on the way."},
+	{id = "sack_3", shop = true, price = 18, look = "Sack", foods = ["lentils", "rice", "peas", "chickpeas", "turmeric"], at = "pantry", say = "Lentils, rice, peas, chickpeas. I counted them on the way."},
 	{id = "lanterns", price = 25, look = "Crate", cozy = true, at = "lanterns", say = "Two lanterns. The third one is mine."},
 	{id = "flour", shop = true, price = 110, look = "Flour", parts = ["Bakery"], makes = ["bread"], foods = ["flour"], at = "flour", say = "Flour. Do not sneeze."},
 	{id = "board", price = 12, gone = true, things = [["board", 0.05, 0.20, 90], ["knife", -0.32, 0.30, 180]]},
@@ -94,18 +94,22 @@ static func gift(id: String) -> Dictionary:
 
 ## What the shops of the small village sell, see market/. More places will come, and more shops: then a gift moves in there, `shop = true`. A food is bought once, and then its crate at the cart is always full: it is kept as "food_garlic"
 ## beside the gifts. `gift`: a station or a crate from the list above; it waits at the cart, tied up and paid. The price never changes.
+## `called`: the word under the dot when one looks at its tag; a food is called what it is.
+## `start`: every cart has it from the first morning (see Pantry.MORNING). It lies in the shop all the same, so that every food one sees there is one that can be
+## taken: it costs nothing, and its slate says it is yours.
 ## The order of places: the beginnings here, the rest in a larger village, a town and the capital
 const BOUGHT := "food_"
 const WARES := {
 	garlic = {shop = "grocery", price = 2}, potato = {shop = "grocery", price = 2}, black_pepper = {shop = "grocery", price = 2}, oil = {shop = "grocery", price = 3},
 	spinach = {shop = "grocery", price = 4}, parsley = {shop = "grocery", price = 4}, lemon = {shop = "grocery", price = 4}, turmeric = {shop = "grocery", price = 4},
-	lentils = {shop = "grocery", price = 5}, peas = {shop = "grocery", price = 5}, beetroot = {shop = "grocery", price = 5}, chili = {shop = "grocery", price = 5},
+	lentils = {shop = "grocery", price = 5}, peas = {shop = "grocery", price = 5}, chickpeas = {shop = "grocery", price = 5}, beetroot = {shop = "grocery", price = 5}, chili = {shop = "grocery", price = 5},
 	tomato = {shop = "grocery", price = 6}, pepper = {shop = "grocery", price = 6}, cucumber = {shop = "grocery", price = 6},
 	flour = {shop = "grocery", price = 8}, pumpkin = {shop = "grocery", price = 10}, honey = {shop = "grocery", price = 12},
+	onion = {shop = "grocery", price = 0, start = true}, carrot = {shop = "grocery", price = 0, start = true}, mushroom = {shop = "grocery", price = 0, start = true},
 	tail_fat = {shop = "butcher", price = 6}, bone = {shop = "butcher", price = 8}, lamb = {shop = "butcher", price = 12}, chicken = {shop = "butcher", price = 14},
-	bowls = {shop = "gear", price = 8, gift = "bowls"}, bowls_2 = {shop = "gear", price = 20, gift = "bowls_2"},
-	tea = {shop = "gear", price = 20, gift = "tea"}, mortar = {shop = "gear", price = 40, gift = "mortar"}, manqal = {shop = "gear", price = 60, gift = "manqal"},
-	pan = {shop = "gear", price = 80, gift = "pan"}, flour_table = {shop = "gear", price = 110, gift = "flour"},
+	bowls = {shop = "gear", price = 8, gift = "bowls", called = "Three bowls"}, bowls_2 = {shop = "gear", price = 20, gift = "bowls_2", called = "Four bowls"},
+	tea = {shop = "gear", price = 20, gift = "tea", called = "Tea kettle"}, mortar = {shop = "gear", price = 40, gift = "mortar", called = "Mortar"}, manqal = {shop = "gear", price = 60, gift = "manqal", called = "Kebab grill"},
+	pan = {shop = "gear", price = 80, gift = "pan", called = "Frying pan"}, flour_table = {shop = "gear", price = 110, gift = "flour", called = "Baking table"},
 }
 
 
@@ -114,8 +118,9 @@ static func gifts() -> Array:
 	if _gifts.is_empty():
 		_gifts = GIFTS.duplicate()
 		for p in Plugs.all():
-			var g: Variant = p.get("gift")
-			if g is Dictionary and g.has("id") and g.has("price"):
+			for g: Variant in [p.get("gift")] + (p.get("gifts") if p.get("gifts") is Array else []):
+				if not (g is Dictionary and g.has("id") and g.has("price")):
+					continue
 				var more: Dictionary = g.merged({parts = [p.title], look = "Crate", say = ""})
 				var i := 0
 				while i < _gifts.size() and _gifts[i].price <= more.price:
@@ -145,6 +150,11 @@ static func ware(id: String) -> Dictionary:
 		if c[0] == id:
 			return {shop = "butcher", price = c[1], cut = true}
 	return WARES.get(id, {})
+
+
+## what one can really buy there: everything in WARES but what is at the cart anyway. "" for all shops
+static func for_sale(shop := "") -> Array:
+	return WARES.keys().filter(func(id: String) -> bool: return not WARES[id].has("start") and shop in ["", WARES[id].shop])
 
 
 static func price(what: String) -> int:

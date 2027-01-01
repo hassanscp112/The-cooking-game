@@ -13,14 +13,55 @@ uniform float lamps = 1.0;                 // how strongly the lamps burn, 0 to 
 uniform float embers = 1.0;
 uniform float open = 1.0;                  // 0: door and hatch are shut, no day gets in
 uniform float ragged = 1.6;
+uniform float gleam = 0.0;                  // how much beaten metal shines, only where a shop asks for it
+uniform float blades = 0.0;                 // where steel hangs flat on a wall and one looks down on it: how much of the lit floor it shows (the butcher)
 uniform float plain = 0.0;                 // 1: the grey version, before anything has a colour
+// what hangs on strings (bunches, braids, baskets) and leaves on their way down are part of the same piece: UV2.x carries on top the number of the string
+uniform vec4 strings[64];                  // where it is tied, and how long it is. 0 long: a leaf that falls from there
+uniform vec2 swings[64];                   // how far its lower end is out of plumb now, in metres (shops.gd)
 varying vec3 at;
 varying flat vec3 wears;
 varying vec3 light;
+varying vec3 bend;                         // the true bend of metal; straight up: not known (tools/shops/gloss.py)
+const float COPPER = 17.0;                 // their places in TILES in tools/shops/tiles.py
+const float IRON = 18.0;
+const float TIN = 2.0;
+
+// What a beaten pot shows of the room round it: dark below, a warm band where the lanterns hang, broken up as they are. It wanders when one walks by
+vec3 shine(vec3 n, vec3 v, float dent, float iron) {
+	vec3 r = reflect(-v, normalize(n + vec3(dent, dent * 0.6, -dent)));
+	float round_ = atan(r.x, r.z);
+	float band = smoothstep(-0.10, 0.30, r.y) * smoothstep(0.95, 0.45, r.y);
+	float lit = 0.30 + 0.70 * smoothstep(0.25, 0.95, 0.5 + 0.5 * sin(round_ * 5.0 + r.y * 2.0));
+	float below = blades * iron * smoothstep(-1.0, -0.2, r.y) * (1.0 - band) * smoothstep(0.35, 1.0, 0.5 + 0.5 * sin(round_ * 4.0 + r.y * 7.0));
+	return mix(vec3(1.0, 0.70, 0.38), vec3(0.62, 0.60, 0.56), iron) * (band * lit + below);
+}
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float w = floor(UV2.x + 0.5);
+	int string = int(floor(w / 262144.0)) - 1;
+	w = mod(w, 262144.0);
+	if (string >= 0) {
+		vec4 tied = strings[string];
+		if (tied.w > 0.0) {
+			float down = clamp((tied.y - VERTEX.y) / tied.w, 0.0, 1.3);
+			vec2 s = swings[string];
+			VERTEX.xz += s * down;
+			VERTEX.y += dot(s, s) * 0.5 * down / tied.w;
+		} else {                               // it rocks from side to side on its way, lies there for a while, and the next one comes
+			float t = fract(TIME / (13.0 + float(string % 5) * 2.7) + float(string) * 0.37) * 2.2;
+			vec3 l = VERTEX - (tied.xyz - vec3(0.0, 4.3, 0.0));
+			float fell = min(t, 1.0);
+			float flies = 1.0 - smoothstep(0.96, 1.0, t);
+			float rock = sin(t * 19.0 + float(string)) * flies;
+			float turn = float(string) + t * 5.0 * flies + 5.0 * (1.0 - flies);
+			l = vec3(l.x * cos(turn) - l.z * sin(turn), l.y + l.x * rock * 0.8, l.x * sin(turn) + l.z * cos(turn));
+			l *= smoothstep(0.0, 0.03, t) * (1.0 - smoothstep(2.0, 2.15, t));
+			VERTEX = tied.xyz + vec3(rock * 0.22 + fell * cos(float(string)) * 0.35, mix(-0.0, 0.02 - tied.y, fell), cos(t * 13.0) * 0.12 * flies + fell * sin(float(string)) * 0.35) + l;
+		}
+	}
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	bend = NORMAL.y > 0.9998 ? vec3(0.0) : normalize(mat3(MODEL_MATRIX) * NORMAL);
 	wears = vec3(mod(w, 64.0), mod(floor(w / 64.0), 64.0), floor(w / 4096.0));
 	vec2 l = COLOR.rg * COLOR.rg * 4.0;
 	vec3 day = day_in(sky_up, sky_down, sun_light);
@@ -37,6 +78,21 @@ void fragment() {
 	vec3 col = mix(a, b, step(0.5, COLOR.b - bite * ragged * step(0.01, COLOR.b)));
 	col = mix(col, c, step(0.5, COLOR.a - bite * ragged * step(0.01, COLOR.a)));
 	vec3 fine = light;
+	bool known = dot(bend, bend) > 0.5;
+	if (gleam > 0.0 && (wears.x == COPPER || wears.x == IRON || known)) {
+		float iron = float(wears.x != COPPER);
+		float tin = float(wears.x == TIN);         // tin inside of copper, ground edges: the pale stone, without its grain
+		col = mix(col, vec3(0.27, 0.265, 0.255), 0.72 * tin);
+		vec3 n = normalize(cross(dFdy(at), dFdx(at)));
+		vec3 v = normalize(CAMERA_POSITION_WORLD - at);
+		n *= sign(dot(n, v));
+		if (known) {
+			n = normalize(bend);
+		}
+		float edge = 1.0 - max(dot(n, v), 0.0);
+		vec3 s = shine(n, v, (dot(a, GREY) - 0.25) * 0.9, iron);
+		col = col * mix(0.74, 0.92, iron) + s * gleam * mix(0.55, 0.16 + 0.16 * tin, iron) * (0.55 + 0.45 * edge);
+	}
 	if (plain > 0.5) {
 		col = vec3(0.30 + 0.25 * sqrt(dot(textureLod(tiles, vec3(UV, wears.x), 8.0).rgb, GREY)));
 		fine = vec3(dot(light, GREY)) * vec3(1.04, 1.0, 0.94) + 0.10;

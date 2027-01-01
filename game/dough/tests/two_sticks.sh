@@ -3,6 +3,7 @@
 # meanwhile the second pinches dumplings into the soup, then goes and turns the planted stick; the third comes last. All three see the same.
 #   dough/tests/two_sticks.sh      (needs `godot` on the path; about 60 seconds)
 cd "$(dirname "$0")/../.."
+export OLD_CAMP=${OLD_CAMP:-whole}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=$(mktemp -d)
 play() { timeout 100 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 WIND="on 7000 .3 0.17 .01 0; wait .4; down; wait .35; drag .12 0 .4; drag .12 0 .4; drag .12 0 .4; up; wait .8"

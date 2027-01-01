@@ -7,6 +7,7 @@ extends Node
 ## one cook and seen by everybody, goes for stations too. This node makes the station follow it (pose), and looks after where it may stand (may_stand).
 ## Where the stations stand now is told by core/places.gd to whoever asks.
 
+const PLAN := 2                              # one more whenever core/places.gd is laid out so differently that old places mean nothing any more
 const FIRST := 39900                         # the numbers of the hauls, in the order of ALL: only add at the end
 
 ## Every station that can be moved.
@@ -16,6 +17,9 @@ const FIRST := 39900                         # the numbers of the hauls, in the 
 ##   holds          so high are the hands, metres over the ground
 ##   room           what it takes up with all that belongs to it, from its zero: x, z and how far that way. Only for one that isn't bought yet:
 ##                  of one that is there every edge is known. tests/stations_move.gd compares the two
+##   apart          each hand so far from the middle, if it is too narrow for Haul.APART
+##   fire           so near to the middle of the cooks' fire it may stand, if that is nearer than for the others
+## What stands on a table as a piece of its own (on_cart.gd: a pot's fire, the knives' rest) goes along with the table.
 const ALL := {
 	mortar = {table = "back_left", holds = 0.78, room = [-0.74, -0.36, 2.15, 0.88]},
 	block = {table = "block", holds = 0.72, room = [-0.32, -0.34, 0.64, 0.68]},
@@ -32,15 +36,18 @@ const ALL := {
 	low = {ground = "low_table", spot = "low", holds = 0.56, room = [-0.64, -0.25, 1.28, 0.50]},
 	bench = {ground = "animal_bench", spot = "animal_bench", holds = 0.68, room = [-0.66, -0.26, 1.32, 0.52]},
 	straw = {ground = "animal_cart", spot = "animal_cart", holds = 0.50, room = [-0.82, -0.60, 1.64, 1.20]},
+	cutting = {table = "cutting", holds = 0.90, room = [-0.90, -0.36, 1.80, 0.72]},
+	stoves = {table = "stoves", holds = 0.90, room = [-1.05, -0.36, 2.10, 0.72]},
+	tray = {table = "tray_stand", holds = 0.66, apart = 0.17, fire = 0.86, room = [-0.30, -0.23, 0.60, 0.46]},
 }
-const LAND := Rect2(-8.3, -3.4, 14.8, 11.2)  # the kitchen's ground, x and z: level everywhere. No station leaves it
-const FIXED := ["horse", "guest_horse", "gifts", "split_wood", "chopping"]      # these stay where they are, and their places stay free also when nobody is there
+const LAND := Rect2(-10.6, -14.8, 17.4, 22.6)  # the kitchen's ground, x and z: level everywhere. No station leaves it
+const FIXED := ["horse", "guest_horse", "gifts", "split_wood", "chopping", "trough"]      # these stay where they are, and their places stay free also when nobody is there
 const LEVEL := 0.03                          # so uneven may it be under a station, metres
 const NEAR := 0.12                           # what is so near to a station stands on it, or leans on it
 const FEET := 0.30                           # half of what one needs to pass
 const CELL := 0.20                           # of the net that looks whether everybody still gets everywhere
-const WIDE := Vector2i(86, 76)
-const CORNER := Vector2(-9.0, -4.2)
+const WIDE := Vector2i(98, 134)
+const CORNER := Vector2(-11.4, -15.6)
 
 var kitchen: Kitchen
 var cart: OnCart                             # the pieces on the cart's own table, see on_cart.gd
@@ -55,6 +62,7 @@ class Lifted:
 	var now: Transform3D                     # and where it is
 	var nodes := {}                          # Node3D -> Transform3D
 	var tables := []                         # [Table, middle, turn]
+	var pieces := {}                         # name in OnCart.ALL -> Transform3D
 	var shelved := {}                        # Item -> Transform3D: what lies in its crates, hangs on its pegs
 	var homes := {}                          # Item -> Transform3D: whatever belongs there, wherever it is
 	var laid := {}                           # number -> Transform3D: the same in Kitchen._laid, also of what has been eaten
@@ -193,6 +201,8 @@ func lift(station: String) -> Lifted:
 	u.base = stands(station)
 	u.now = u.base
 	var inv := u.base.affine_inverse()
+	for p in kitchen.who("station_lifted"):
+		p.station_lifted(station)
 	for it in kitchen.items:
 		if it is Haul or it is Trug and it.hooked:           # a basket hangs on the cart, also over a station that stands close to it
 			continue
@@ -206,9 +216,7 @@ func lift(station: String) -> Lifted:
 		if _on_it(station, p[2].origin):
 			u.laid[p[1]] = inv * p[2]
 	u.edge = _edge(station, inv)
-	u.hull = Geometry2D.convex_hull(u.edge)
-	if u.hull.size() > 1 and u.hull[0].is_equal_approx(u.hull[-1]):
-		u.hull.remove_at(u.hull.size() - 1)
+	u.hull = _round(u.edge)
 	var s: Dictionary = ALL[station]
 	var all: Array = [kitchen.get_node(s.node)] if s.has("node") else []
 	for t in kitchen.tables:
@@ -219,7 +227,12 @@ func lift(station: String) -> Lifted:
 				all.append(t)
 	for p in kitchen.who("station_takes"):
 		all.append_array(p.station_takes(station))
-	for n: Node3D in all:
+	if ALL[station].has("table"):
+		for piece in cart.on_table(ALL[station].table):
+			u.pieces[piece] = inv * cart.line(piece).at
+		for p in kitchen.who("counter_takes"):               # a butter pot
+			all.append_array(p.counter_takes().filter(func(n: Node3D) -> bool: return _on_it(station, n.global_position)))
+	for n: Variant in all:
 		if is_instance_valid(n) and not u.nodes.has(n):
 			u.nodes[n] = inv * n.global_transform
 	for b in kitchen.blocks.duplicate():
@@ -229,6 +242,18 @@ func lift(station: String) -> Lifted:
 	u.goals = _goals(station)
 	up[station] = u
 	return u
+
+
+## its outline, seen from it, also while nobody has it in their hands
+func hull_of(station: String) -> PackedVector2Array:
+	return up[station].hull if up.has(station) else _round(_edge(station, stands(station).affine_inverse()))
+
+
+static func _round(edge: PackedVector2Array) -> PackedVector2Array:
+	var hull := Geometry2D.convex_hull(edge)
+	if hull.size() > 1 and hull[0].is_equal_approx(hull[-1]):
+		hull.remove_at(hull.size() - 1)
+	return hull
 
 
 func _on_it(station: String, p: Vector3) -> bool:
@@ -255,16 +280,18 @@ func pose(station: String, to: Transform3D) -> void:
 	if u == null or to.is_equal_approx(u.now):
 		return
 	u.now = to
-	for n: Node3D in u.nodes:
+	for n: Variant in u.nodes:
 		if is_instance_valid(n):
 			n.global_transform = to * u.nodes[n]
 			n.reset_physics_interpolation()
+	for piece: String in u.pieces:
+		cart.stands(piece, to * u.pieces[piece])
 	var turn := to.basis.get_euler().y
 	for t: Array in u.tables:
 		var q: Vector3 = to * Vector3(t[1].x, 0, t[1].y)
 		t[0].at = Vector2(q.x, q.z)
 		t[0].turn = turn + t[2]
-	for it: Item in u.shelved:
+	for it: Variant in u.shelved:
 		if is_instance_valid(it) and it.shelved:
 			it.global_transform = to * u.shelved[it]
 			it.reset_physics_interpolation()
@@ -279,15 +306,15 @@ func put(station: String, to: Transform3D, stood := {}) -> void:
 	var u := lift(station)
 	var by := to * u.base.affine_inverse()
 	pose(station, to)
-	for it: Item in stood:
+	for it: Variant in stood:                                # one of them may be eaten by now
 		if is_instance_valid(it) and it.holders.is_empty() and it.inside == null:
 			it.global_transform = to * stood[it]
 			it._goal = it.global_transform
 			it.reset_physics_interpolation()
-	for it: Item in u.homes:
+	for it: Variant in u.homes:
 		if is_instance_valid(it):
 			it.home = to * u.homes[it]
-	for it: Item in u.shelved:
+	for it: Variant in u.shelved:
 		if is_instance_valid(it) and it.shelved:
 			it._goal = it.global_transform
 	for p: Array in kitchen._laid:
@@ -300,6 +327,8 @@ func put(station: String, to: Transform3D, stood := {}) -> void:
 	for b in u.blocks:
 		_block_goes(b, by)
 	up.erase(station)
+	if ALL[station].has("table"):
+		cart.table_goes(station, u, by)
 	for p in kitchen.who("station_moved"):
 		p.station_moved(station, by)
 	var h := haul(station)
@@ -443,21 +472,26 @@ func pack() -> Dictionary:
 
 
 func unpack(w: Dictionary) -> void:
-	cart.unpack(w.get("cart", {}))
 	var to := {}
 	for s: String in ALL:
 		var l: Variant = w.get(s)
 		to[s] = flat(Vector2(l[0], l[1]), deg_to_rad(l[2])) if l is Array and l.size() == 3 and LAND.grow(0.5).has_point(Vector2(l[0], l[1])) else first(s)
 	all_go(to)
+	cart.unpack(w.get("cart", {}))                           # after the tables they stand on
 
 
 ## for the saved game, see evening/evening.gd
 func keep() -> Dictionary:
-	return pack()
+	var out := pack()
+	out.plan = PLAN
+	return out
 
 
-## The same, but perhaps from an older version of the game, whose stations were smaller: what doesn't fit there any more goes to its first place
+## The same, but perhaps from an older version of the game, whose stations were smaller: what doesn't fit there any more goes to its first place.
+## From before the whole camp was laid out anew everything does, or a mortar would stand in the middle of a path and a jug beside the thin counter
 func kept(w: Dictionary) -> void:
+	if int(w.get("plan", 1)) != PLAN:
+		w = {}
 	unpack(w)
 	for s: String in w:
 		if ALL.has(s) and here(s):
@@ -559,6 +593,7 @@ func _free() -> Array[Vector3]:
 			_all_free.append(Vector3(x, -1.15, 0.30))
 			_all_free.append(Vector3(x, 1.15, 0.30))
 		_all_free.append(Vector3(Clearing.FIRE.x, Clearing.FIRE.z, 1.12))
+		_all_free.append(Vector3(Clearing.CAMP.x, Clearing.CAMP.z, 1.00))
 		for g: String in FIXED:
 			var c: Vector2 = Places.GROUND[g].cook
 			_all_free.append(Vector3(c.x, c.y, 0.25))
@@ -590,7 +625,11 @@ func in_something(station: String, to: Transform3D) -> String:
 	var mid := Vector2(to.origin.x, to.origin.z)
 	var tables := near_tables(mid, station)
 	var blocks := near_blocks(mid)
-	var free := _free().filter(func(f: Vector3) -> bool: return mid.distance_to(Vector2(f.x, f.y)) < 3.2)
+	var fire := Vector2(Clearing.FIRE.x, Clearing.FIRE.z)
+	var free := []
+	for f: Vector3 in _free():
+		if mid.distance_to(Vector2(f.x, f.y)) < 3.2:
+			free.append(Vector3(f.x, f.y, ALL[station].fire) if ALL[station].has("fire") and fire.distance_to(Vector2(f.x, f.y)) < 0.01 else f)
 	if to.origin.distance_to(u.base.origin) < 0.01:          # it stood here before
 		return ""
 	var tight := 0.18 if to.origin.distance_to(first(station).origin) < 0.01 else 0.05      # the oven leans on a tree in the beginning
@@ -626,9 +665,10 @@ func _people(station: String) -> Array:
 
 ## places everybody has to get to, as long as one could get there before
 func _goals(but: String) -> Dictionary:
-	var out := {"the counter": Vector2(0, -1.15), "the counter's right end": Vector2(-1.4, -1.15), "the counter's left end": Vector2(1.4, -1.15),
-		"the bowls": Vector2(0.0, 1.15), "the bowls at the right": Vector2(-1.1, 1.15), "the bowls at the left": Vector2(1.1, 1.15),
-		"the fire": Vector2(0.0, 3.15), "the stream": Vector2(0.65, -3.0), "the road": Vector2(0.4, 10.2), "the pond": Vector2(-6.6, 3.4), "the gifts": Places.ground("gifts").cook,
+	var z := Kitchen.TABLE.y + 0.41
+	var out := {"the counter": Vector2(0, -z), "the counter's right end": Vector2(-1.4, -z), "the counter's left end": Vector2(1.4, -z),
+		"the bowls": Vector2(0.0, z), "the bowls at the right": Vector2(-1.1, z), "the bowls at the left": Vector2(1.1, z),
+		"the fire": Vector2(Clearing.FIRE.x, Clearing.FIRE.z + 0.75), "the travelers' fire": Vector2(Clearing.CAMP.x, Clearing.CAMP.z - 1.1), "the stream": Places.ground("trough").cook, "the road": Vector2(0.4, 10.2), "the pond": Vector2(-6.6, 3.4), "the gifts": Places.ground("gifts").cook,
 		"the traveler's horse": Places.ground("guest_horse").cook, "the wood": Places.ground("split_wood").cook, "the chopping block": Places.ground("chopping").cook}
 	for s: Dictionary in Clearing.camp().seats:
 		out["seat %.1f %.1f" % [s.stand[0], s.stand[2]]] = Vector2(s.stand[0], s.stand[2])
@@ -638,7 +678,7 @@ func _goals(but: String) -> Dictionary:
 		if s != but and here(s):
 			out[s] = _cook_at(s)
 	var net := _net("")
-	var seen := _flood(net, Vector2(0, -1.15))
+	var seen := _flood(net, Vector2(0, -z))
 	for g: String in out.keys():
 		if not _reached(seen, out[g]):
 			out.erase(g)
@@ -666,7 +706,7 @@ func _shut_off(station: String, to: Transform3D) -> String:
 		var q := inv * Vector3(p.x, 0, p.y)
 		if wide and Geometry2D.is_point_in_polygon(Vector2(q.x, q.z), wide[0]):
 			net[i] = 1)
-	var seen := _flood(net, Vector2(0, -1.15))
+	var seen := _flood(net, Vector2(0, -(Kitchen.TABLE.y + 0.41)))
 	for g: String in u.goals:
 		if not _reached(seen, u.goals[g]):
 			return "no way to " + g

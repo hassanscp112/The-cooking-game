@@ -220,7 +220,7 @@ func _filling() -> void:
 	await wait(0.5)
 	var o := thing("carrot", 1)
 	await hold(o)
-	await stand(-1.2, 1.3, pot.global_position + Vector3.UP * 0.5)
+	await stand(pot.global_position.x + 1.6, pot.global_position.z + 2.0, pot.global_position + Vector3.UP * 0.5)
 	await wait(0.2)
 	job = f.job
 	await click()
@@ -235,7 +235,7 @@ func _a_piece() -> void:
 	var o := thing("carrot", 1)
 	if o.inside != pot:
 		await hold(o)
-		await stand(-1.2, 1.3, pot.global_position + Vector3.UP * 0.5)
+		await stand(pot.global_position.x + 1.6, pot.global_position.z + 2.0, pot.global_position + Vector3.UP * 0.5)
 		await click()
 	await wait(3.0)
 	for held: bool in [true, false]:

@@ -63,7 +63,7 @@ func _cushions(n: Node3D) -> void:
 	_seats = MultiMesh.new()
 	_seats.transform_format = MultiMesh.TRANSFORM_3D
 	_seats.use_colors = true
-	_seats.mesh = Paint.part(MODEL, "Cushion").mesh
+	_seats.mesh = Paint.mesh(MODEL, "Cushion")
 	_seats.instance_count = Clearing.camp().seats.size()
 	_soft.resize(_seats.instance_count)
 	_soft.fill(-1.0)
@@ -146,7 +146,7 @@ func _cloths(n: Node3D) -> void:
 func _many(on: Node3D, what: String, count: int, m: Material) -> MultiMesh:
 	var all := MultiMesh.new()
 	all.transform_format = MultiMesh.TRANSFORM_3D
-	all.mesh = Paint.part(MODEL, what).mesh
+	all.mesh = Paint.mesh(MODEL, what)
 	all.instance_count = count
 	var node := MultiMeshInstance3D.new()
 	node.name = what

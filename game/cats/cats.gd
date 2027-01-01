@@ -15,7 +15,7 @@ const WHO := {
 	Ash = {body = "kitten", fur = "ash", voice = 1.16, long = 0.5, quick = 1.35, slow = 1.4, lazy = 0.55, home = Vector2(-0.6, 6.7), likes = {mother = 4.0, hunt = 1.6, log = 0.0, water = 0.4, roam = 0.5}},
 }
 const KITTENS := ["Saffron", "Ash"]
-static var FIRE := Vector2(Clearing.FIRE.x, Clearing.FIRE.z)
+static var FIRE := Vector2(Clearing.CAMP.x, Clearing.CAMP.z)
 
 var kitchen: Kitchen
 var cats: Array[CampCat] = []
@@ -112,6 +112,8 @@ func _who_walks(dt: float) -> void:
 		var v: Vector2 = w[1].lerp((p - w[0]) / maxf(dt, 0.001), 1.0 - exp(-12.0 * dt))
 		_was[id] = [p, v, w[2] + dt if v.length() < 0.25 else 0.0]
 		feet.append([p, v, now[id][1]])
+	for part: Node in (get_parent() as Kitchen).who("treads") if get_parent() is Kitchen else []:      # carts that are pushed
+		feet.append_array(part.treads())
 	for id: int in _was.keys():
 		if not now.has(id):
 			_was.erase(id)
@@ -127,7 +129,7 @@ func guests(sitting := true) -> Array:
 	var g := kitchen.get_node_or_null("Guests")
 	if g == null:
 		return []
-	return g.who.values().filter(func(t: Traveler) -> bool: return is_instance_valid(t) and t.visible and (not sitting or t.sitting > 0.5))
+	return g.who.values().filter(func(t: Variant) -> bool: return is_instance_valid(t) and t.visible and (not sitting or t.sitting > 0.5))
 
 
 func guest_for(c: CampCat) -> Traveler:

@@ -30,7 +30,12 @@ func _cast() -> Rod:
 func hover(dt: float) -> Variant:
 	var j := _cast()
 	j.rod = _rod
+	j.on_land = not _home
 	return j.hover(dt)
+
+
+func only_carries() -> bool:
+	return not _home
 
 
 func glass() -> String:

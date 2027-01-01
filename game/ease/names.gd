@@ -1,0 +1,79 @@
+class_name Names
+## What a thing is called, for the small word under the dot (ui/hud.gd). Most cards are named after what they are; here are only the others.
+## A part that wants another word for its own thing writes `called = "..."` on its card. "": it has no name.
+## Things of one kind that differ only in what is in them are named after that, never after the vessel: nobody looks for a "spice bowl", they
+## look for cumin. Their part says so on the thing itself, see Item.holds_what.
+
+const OTHER := {
+	haul = "", shift = "", pinch = "", pot_weight = "Weight", pan = "Small pan", frypan = "Frying pan", basin = "Meat basin",
+	bigpot = "Copper pot", bigladle = "Big ladle", big_tray = "Big tray", wide_pot = "Wide pot", cauldron = "Cauldron",
+	dihn = "Butter", noomi = "Dried lime", quri = "Teapot", glass = "Tea glass", brand = "Burning stick", fan = "Coal fan",
+	pin = "Rolling pin", peel = "Oven peel", roll_board = "Rolling board", rolls = "Dolma", noodle_sticks = "Chopsticks",
+	aubergine_flesh = "Aubergine", black_olives = "Black olives", bun_bottom = "Bun", bun_top = "Bun", carp_open = "Opened carp",
+	falafel_crumb = "Crumb", loaf_1 = "Bread", loaf_2 = "Bread", loaf = "Bread", slices = "Sliced meat", shavings = "Shaved meat",
+	armful = "Firewood", wood = "Firewood", trug = "Basket", veg_basket = "Vegetable basket", barrow = "Wheelbarrow",
+	rod = "Fishing rod", giant_front = "Giant fish", giant_tail = "Giant fish", catch_big = "Big fish", catch_giant = "Giant fish",
+	catch_grand = "Great fish", catch_middle = "Fish", catch_old = "Old fish", catch_small = "Small fish", used_cauldron = "Old cauldron",
+	used_helmet = "Old helmet", used_hood = "Old hood", patty = "Burger", ribbons = "Noodles", shaped_dough = "Dough", soft_egg = "Egg",
+	spit_wheel = "Spit wheel", tower_wheel = "Spit wheel", tannour_cushion = "Bread cushion", tannour_hook = "Bread hook",
+	pan_turner = "Turner", pepper_bowl = "Black pepper", turmeric_bowl = "Turmeric", sumac_bowl = "Sumac",
+	sauce_pot = "Masgouf sauce", sauce_crock = "Tomato sauce", sauce_jug = "Dolma sauce", smasher = "Press", cloth_lid = "Cloth", dish = "Dish", tray = "Tray", mince = "Minced meat",
+	pepper = "Pepper", falafel_mould = "Falafel mould", stone_mortar = "Mortar", stone_pestle = "Pestle", small_rice_sack = "Rice sack",
+	sack_scoop = "Scoop", kebab = "Kebab", saffron_cup = "Saffron", pomegranate_rind = "Rind", meat = "Beef",
+}
+const FISH := ["mangar", "carp", "bunni", "shabbout"]
+## what lies in the little bowls at the mortar, where the larder's own word (mortar/crush.gd) isn't the one a cook would say
+const SPICES := {coriander = "Coriander seeds", sesame = "Sesame seeds", cardamom = "Cardamom pods", chickpea = "Boiled chickpeas", chickpea_raw = "Soaked chickpeas", walnut = "Walnuts"}
+## and what is in a traveler's bundle, by the word of the gift (evening/worth.gd). Sacks say which foods are in them, by themselves
+const GIFTS := {
+	bowls = "Three bowls", bowls_2 = "Four bowls", tea = "Tea kettle", mortar = "Mortar", manqal = "Kebab grill", pan = "Frying pan", flour = "Baking table",
+	cushions = "Cushions", lanterns = "Lanterns", cloths = "Cart cloth", mittens = "Mittens", tannour = "Clay bread oven", saj = "Bread iron", rice = "Rice and wide pot",
+	masgouf = "Fish grill", roast = "Roasting spit", oven = "Pizza oven", bigpot = "Big copper pot", shawarma = "Shawarma spit", ramen = "Noodle bowls", burger = "Burger iron",
+	sheep = "Meat cart",
+}
+
+
+static func of(it: Item) -> String:
+	if it == null:
+		return ""
+	if it.holds_what:
+		return it.holds_what
+	if it.kind == "jug":                                     # two that look alike, and one can pour anything into them
+		return _jug(it)
+	var own: Variant = it.card.get("called")
+	return own if own is String else said(it.kind)
+
+
+static func said(kind: String) -> String:
+	if OTHER.has(kind):
+		return OTHER[kind]
+	if kind.begins_with("bundle_"):
+		return "Bundle"
+	var t := kind.trim_prefix("cut_").trim_suffix("_b")
+	for f: String in FISH:
+		if t.begins_with(f):
+			t = f
+	t = t.replace("_", " ")
+	return t.left(1).to_upper() + t.substr(1)
+
+
+## what is in a bowl of whole spices, `kind` as in Crush.KINDS
+static func spice(kind: String) -> String:
+	return SPICES[kind] if SPICES.has(kind) else said(Crush.larder(kind))
+
+
+## what one gets out of this bundle
+static func gift(id: String) -> String:
+	if GIFTS.has(id):
+		return GIFTS[id]
+	var foods: Array = Worth.gift(id).get("foods", [])
+	if foods.is_empty():
+		return "Bundle"
+	var all := ", ".join(foods.map(func(f: String) -> String: return said(f).to_lower()))
+	return all.left(1).to_upper() + all.substr(1)
+
+
+static func _jug(it: Item) -> String:
+	var l := it.kitchen.get_node_or_null("Liquids") as Liquids if it.kitchen else null
+	var what := l.mostly(it) if l else ""
+	return said(what) + " jug" if what else "Jug"

@@ -8,6 +8,7 @@ const APART := 0.47                        # beside its parent on the road, metr
 const FAST := 3.4                          # keeps up with anybody
 const UP := 0.36                           # so high it hangs at the counter,
 const OVER := 0.50                         # and so high when it has to lie on it to reach something
+const LIES := 0.56                         # a bit higher still to pay: its coins go over its slip, not through it
 const NEAR := 0.44                         # which begins so far from where it hangs
 const SEAT := 0.31                         # its back is so far behind its feet when it sits
 
@@ -127,6 +128,7 @@ func leave(way: Array) -> void:
 	state = "leaving"
 	breath = 1.0
 	lean = Vector3.ZERO
+	if goes_on and not await _wish_away(run): return
 	if eats == "bounce" and why and sitting == 0.0 and not await Moods.hop(self, run): return
 	if is_down() and not await _get_up(run): return
 	if _with_parent("leaving"):
@@ -159,7 +161,7 @@ func leave(way: Array) -> void:
 # ------------------------------------------------------------ at the counter
 
 func _edge(s: int) -> Transform3D:
-	var p := global_transform.affine_inverse() * Vector3(global_position.x, COUNTER, 0.74)
+	var p := global_transform.affine_inverse() * Vector3(global_position.x, COUNTER, Kitchen.TABLE.y)
 	return grip(s, p + Vector3(Puppet.SIGN[s] * 0.125, 0.026, 0.030), Vector3(-Puppet.SIGN[s] * 0.10, -0.12, -1), Vector3(0, -1, 0.1))
 
 
@@ -195,7 +197,7 @@ func _up_to(place: Vector3, run: int) -> bool:
 	if not await rest(0.32, run): return false
 	shift = Vector3.ZERO
 	var far := maxf(0.0, BEFORE - NEARER - place.z - NEAR)
-	climb = OVER if far > 0.0 else UP                                # and up, by its arms
+	climb = LIES if state == "paying" else OVER if far > 0.0 else UP # and up, by its arms
 	if not _holding:
 		hands[1].go(_edge.bind(1), 0.26)
 		if both:

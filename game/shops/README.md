@@ -15,12 +15,13 @@ street. A second argument `true` gives the grey version. Walls, roof and door le
 - `lit(night)`: once, when the shop is hung into the world. Without it the room has no haze and always the same hour.
 - `owned(id, yes)`: yes, the station is gone from its ropes and stands small on the carved camp; no, it hangs there. Call it on every device when the shop opens and
   whenever it changes. `lower(id, k)` lets one down on its ropes, k from 0 to 1.
+- `daylight` in the json (from `b.extra`): lights for real goods only, `[x, y, z, how strong, how far]`, where the painted ones lie in the light of a door and the real one would be darker.
 - `paint` has `lamps`, `embers` and `open` (0: door and hatch shut, no daylight), each 0 to 1.
-- The butcher's bark boats go by the clock, nothing is sent.
+- What hangs on the butcher's hooks is a mesh of its own (`Swung`, places in `hooks` of butcher.json) and swings in `village/butcher/butcher.gd`; check: `village/tests/butcher.tscn`. New empty marks there: `basket` by the door, `bell` beside the bowl.
 
 ## How it is made: `tools/shops/`
 
-`rooms.py` says where everything stands, `camp.py` carves the camp, `hand.py` and `parts.py` are the tools for it, `foods.py` brings the game's own foods with fewer triangles.
+`room_NAME.py` says where everything stands, one file for each house (`room.py` is what they share), `camp.py` carves the camp, `hand.py` and `parts.py` are the tools for it, `foods.py` brings the game's own foods with fewer triangles, `meat.py` makes what hangs at the butcher's: quarters of beef, rib roasts, shins (the sheep's own pieces read as bacon from the counter); `python3 meat.py --into` paints only their picture into tiles.png anew.
 
     python3 tiles.py /mnt/project-files/cc0/scans ../../game/shops/tiles.png     # only after changing a material or a food
     python3 piles.py grocery                                                    # only after changing or moving a heap: lets the food fall
@@ -30,5 +31,6 @@ street. A second argument `true` gives the grey version. Walls, roof and door le
     shops/tests/look.sh OUT 17.6 real grocery butcher:door                      # pictures; `there` in place of `real`: in their houses in the village
 
 - One shop is one mesh and one paint: the light of lamps, day and embers is worked out beforehand and lies in the corners, `room.gdshader` only says how strong each is now.
+- What hangs in a room (`b.hang` in its `room_NAME.py`) is part of the same mesh, but swings: `hang` in the json says where each string is tied, how long it is and what it is called, `Shops.stir()` pushes it when a cook walks past, `brushed` tells who wants to be heard. Length 0: a leaf that falls from there, again and again.
 - The `.import` files need `meshes/force_disable_compression=true`, or the numbers of the tiles come out wrong.
 - No cross anywhere: nothing upright runs on over a rail or a board, odd numbers of spokes, no string tied crosswise.

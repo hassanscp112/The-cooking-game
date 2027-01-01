@@ -8,6 +8,7 @@ extends "res://tests/play.gd"
 ##   thing I          says where the loose one is. empty: lets go                        rename NAME   the newest page
 ##   back KIND        a traveler comes back for the newest dish in the book          need asked   its slip is here, with the drawing
 ##   child KIND WISH  somebody comes whose slip is a child's, see Kids.ALL
+##   liked N         one more has eaten the first dish of the book: 0 loved it, 1 all right, 2 didn't like it (the host says so)
 ##   flag NAME        and on another device: after NAME
 ##   eve WORD         one line about the whole evening, to compare the devices
 
@@ -80,7 +81,7 @@ func _place(w: PackedStringArray) -> Vector3:
 		"flag":
 			return e.gifts.place(e.gifts.slots[i].id).origin if e.gifts.slots[i] else Vector3.ZERO
 		"lamp":
-			return Evening.LAMPS[i]
+			return Clearing.LAMPS[i]
 	return Vector3(i, 0, float(w[3]))
 
 
@@ -119,7 +120,7 @@ func _do(c: String) -> void:
 			e.slips[n].want = {}
 			e.slips[n].erase("no")
 			var b: Item = k.items.filter(func(q: Item) -> bool: return q.kind == "bowl")[n - 1]
-			b.global_transform = Transform3D(Basis(), Vector3(Evening.SPOTS[e.slips[n].spot] + 0.02, Kitchen.TOP + 0.002, 0.40))
+			b.global_transform = Transform3D(Basis(), Vector3(Evening.SPOTS[e.slips[n].spot] + 0.02, Kitchen.TOP + 0.002, Places.front("bowls")))
 			b.reset_physics_interpolation()
 			var l: Liquids = k.get_node("Liquids")
 			l.brews[b.id] = Brew.new({water = 330.0, broth = 60.0, carrot = 60.0, onion = 40.0}, 64.0)
@@ -170,6 +171,8 @@ func _do(c: String) -> void:
 			var e := _evening()
 			if e.pages:
 				e.rename(e.pages[-1].key, " ".join(w.slice(1)))
+		"liked":                                            # somebody more has eaten the first dish of the book
+			_evening()._all(_evening()._counted, [_evening().pages[0].key, int(w[1])])
 		"eve":
 			var e := _evening()
 			var slips := e.slips.keys()
@@ -177,8 +180,8 @@ func _do(c: String) -> void:
 			var owned := e.gifts.owned.duplicate()
 			owned.sort()
 			print("EVE %s " % w[1], JSON.stringify({coins = e.coins, tag = e.purse.shown, today = e.today, heaps = e.purse.heaps.keys(), slips = slips, owned = owned, slots = e.gifts.slots.map(func(s: Dictionary) -> String: return "%s %s %s" % [s.id, s.paid, s.how] if s else "-"),
-				pages = e.pages.map(func(p: Dictionary) -> String: return "%s: %s" % [p.key, p.name]), asked = _asked, drew = _drew, dark = e.dark, day = Day.number, on = e.on, crates = ",".join((k.get_node("Pantry") as Pantry)._here)}, "", true))
+				pages = e.pages.map(func(p: Dictionary) -> String: return "%s: %s" % [p.key, p.name]), ate = e.pages.map(Meal.ate), asked = _asked, drew = _drew, dark = e.dark, day = Day.number, on = e.on, crates = ",".join((k.get_node("Pantry") as Pantry)._here)}, "", true))
 			var home := Saved._from_friends()
-			print("HOME ", JSON.stringify(home.map(func(p: Dictionary) -> String: return p.name)))
+			print("HOME ", JSON.stringify(home.map(func(p: Dictionary) -> String: return "%s %s" % [p.name, Meal.ate(p)])))
 		_:
 			await super(c)
