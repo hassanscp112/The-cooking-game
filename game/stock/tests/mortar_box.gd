@@ -70,8 +70,8 @@ func _less() -> void:
 	check("sixteen bowls and the jug are counted, all full", all.size() == 17 and all.all(func(it: Item) -> bool: return Stock.runs_out(it) and is_equal_approx(share(it), 1.0)), [all.size(), all.map(share)])
 	check("the shop knows that one can use the box", m.has(BOX) and st.has(BOX) == 1.0 and st.room(BOX) == 0.0 and st.belongs_in("bag_" + BOX) == null, [m.has(BOX), st.has(BOX)])
 	st.level[bowl("cumin").id] = 15.0
-	check("it has as much as the emptiest of them", is_equal_approx(st.has(BOX), 15.0 / 40.0) and st.belongs_in("bag_" + BOX) == bowl("cumin"), [st.has(BOX), st.belongs_in("bag_" + BOX)])
-	st.level[bowl("cumin").id] = 30.0
+	check("it has as much as the emptiest of them", is_equal_approx(st.has(BOX), 15.0 / 60.0) and st.belongs_in("bag_" + BOX) == bowl("cumin"), [st.has(BOX), st.belongs_in("bag_" + BOX)])
+	st.level[bowl("cumin").id] = 45.0
 	check("nobody opens it for a bowl that is more than half full", st.belongs_in("bag_" + BOX) == null)
 	check("there are %s" % "ware_mortar_box", Cards.all.has("ware_" + BOX) and Cards.all.has("bag_" + BOX) and Worth.ware(BOX).price == 4)
 	check("hummus: its chickpeas are there", e.can().foods.has("sumac") and e.can().foods.has("garlic"), e.can().foods)

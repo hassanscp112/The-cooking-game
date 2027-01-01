@@ -26,9 +26,9 @@ for word, who in (("one", "b"), ("two", "b"), ("three", "bc")):
         e = line(n, word); off = {k: (h.get(k), e.get(k)) for k in set(h) | set(e) if abs(float(h.get(k, -99)) - float(e.get(k, -99))) > 1.0}
         say(not off, n, word, "has the same", off)
 one, two, three = line("a", "one"), line("a", "two"), line("a", "three")
-say(abs(one.get("spice_bowl 307", 0) - (40 - 60 * .12)) < .3 and abs(one.get("deep_bowl 317", 0) - (320 - 40 * 1.7)) < 1 and one.get("egg") == 9, "what two of them took is gone")
-say(any(k.startswith("charcoal") and abs(v - 18) < .2 for k, v in one.items()), "so is the charcoal")
-say(all(two.get(k, 0) > v * .97 for k, v in {"spice_bowl 307": 40, "deep_bowl 317": 320, "spice_bowl 306": 40}.items()), "the box filled all")
+say(abs(one.get("spice_bowl 307", 0) - (60 - 60 * .12)) < .3 and abs(one.get("deep_bowl 317", 0) - (320 - 40 * 1.7)) < 1 and one.get("egg") == 9, "what two of them took is gone")
+say(any(k.startswith("charcoal") and abs(v - 33) < .2 for k, v in one.items()), "so is the charcoal")
+say(all(two.get(k, 0) > v * .97 for k, v in {"spice_bowl 307": 60, "deep_bowl 317": 320, "spice_bowl 306": 60}.items()), "the box filled all")
 say(abs(three.get("spice_bowl 310", 0) - 3.6) < .1, "and the late one's saffron counts for all")
 print("all well" if not bad else f"{bad} wrong")
 P

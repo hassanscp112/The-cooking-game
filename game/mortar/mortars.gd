@@ -32,7 +32,7 @@ const HOLDS := {6: "pepper", 7: "cumin", 8: "coriander", 9: "sesame", 10: "saffr
 
 
 ## so many grams are in a small and in a deep one on a journey: pepper for many days, and chickpeas for three or four plates of hummus
-const GRAMS := {spice_bowl = 40.0, deep_bowl = 320.0}
+const GRAMS := {spice_bowl = 60.0, deep_bowl = 320.0}
 const LIGHT := {leaf = 60.0, saffron = 4.0}                  # leaves fill a bowl and weigh nothing
 const FEW := 0.10                                            # with less than that in it there is no heap any more, only some grains on the floor of the bowl
 

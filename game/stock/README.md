@@ -14,7 +14,7 @@ With a basket on the arm look at the crates and press R once. With a bag, a flas
 ## What stands at a station
 Eggs and butter at the pan, the mortar's sixteen bowls and the lemon juice, charcoal at the manqal. `station = "Mortars"` in its line in `WARES` says so: the slate counts it only when that station stands at the camp.
 
-- **A bowl that one tips out of**: `stocked = {cumin = 40.0}` on its card, the food and the grams when it is full. Its level is kept like a jar's. Whoever pours says it with `strewed(it, grams)`; with `all` every device works the same out itself and nothing is sent. Its own script draws how full it is, so `Stock` only tells it while something falls in: `gets_some(where, dt)`.
+- **A bowl that one tips out of**: `stocked = {cumin = 60.0}` on its card, the food and the grams when it is full. Its level is kept like a jar's. Whoever pours says it with `strewed(it, grams)`; with `all` every device works the same out itself and nothing is sent. Its own script draws how full it is, so `Stock` only tells it while something falls in: `gets_some(where, dt)`.
 - **A set**: `thing = "mortar_box"` and `brings = ["lemon_juice"]` in `WARES`, and `box = "mortar_box"` on the card of everything it fills. One sweep along the rows fills all of them (`SWEEP` in `stock.gd`, state SWEEP in `a_stock_unload.gd`). Each bowl gets what it lacks, and a bowl that is full takes nothing. It counts as used up when the emptiest of them is.
 - **Single pieces** lie in a crate of their own like any vegetable: eggs in `pan/store.gd`.
 - Coals burn only on a journey (`BURNS` in `kebab/manqal.gd`), and never below their embers (`EMBERS` in `coals.gd`).

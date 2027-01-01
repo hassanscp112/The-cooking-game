@@ -64,7 +64,7 @@ func _burns() -> void:
 func _tips_less() -> void:
 	await _with_it()
 	var it := basket()
-	check("full at first", st.left(it) == 30.0 and st.has("charcoal") == 30.0 and st.belongs_in("bag_charcoal") == null and m.has("charcoal"), st.left(it))
+	check("full at first", st.left(it) == 45.0 and st.has("charcoal") == 45.0 and st.belongs_in("bag_charcoal") == null and m.has("charcoal"), st.left(it))
 	var was := bed()
 	await _takes(it)
 	await _over()
@@ -74,8 +74,8 @@ func _tips_less() -> void:
 	f.grip = false
 	await wait(0.8)
 	var left := st.left(it)
-	check("the basket has less, the bed has more", left < 27.5 and left > 20.0 and bed() > was + 0.02, [left, was, bed()])
-	check("one sees it", it._many == ceili(left / 30.0 * 17), [it._many, left])
+	check("the basket has less, the bed has more", left < 42.5 and left > 35.0 and bed() > was + 0.02, [left, was, bed()])
+	check("one sees it", it._many == ceili(left / 45.0 * 17), [it._many, left])
 	st.level[it.id] = 1.0
 	await _over()
 	f.grip = true
@@ -111,7 +111,7 @@ func _brought() -> void:
 	check("it says what R does", main.hud._backs == "Unload the basket", main.hud._backs)
 	await _presses()
 	await wait(4.5)
-	check("full again", absf(st.left(it) - 33.0) < 0.5 or absf(st.left(it) - 30.0) < 0.5, st.left(it))
+	check("full again", absf(st.left(it) - 48.0) < 0.5 or absf(st.left(it) - 45.0) < 0.5, st.left(it))
 	check("the other basket is gone", in_b().is_empty() and st._open.is_empty() and not k.items.any(func(o: Item) -> bool: return o.kind == "bag_charcoal"))
 
 

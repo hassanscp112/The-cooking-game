@@ -135,7 +135,7 @@ const WARES := {
 	# what has its place at a station, and is no crate of the pantry: pan/store.gd
 	egg = {shop = "grocery", price = 1, lot = 6, station = "Frying", says = "Six eggs"}, dihn = {shop = "grocery", price = 2, lot = 10.0, station = "Frying", thing = "butter_pot", says = "A pot of butter"},
 	mortar_box = {shop = "grocery", price = 4, lot = 1.0, station = "Mortars", thing = "mortar_box", brings = ["lemon_juice"], says = "A box for the mortar"},
-	charcoal = {shop = "grocery", price = 2, lot = 30.0, station = "Manqal", thing = "charcoal", says = "A basket of charcoal"},
+	charcoal = {shop = "grocery", price = 2, lot = 45.0, station = "Manqal", thing = "charcoal", says = "A basket of charcoal"},
 	bone = {shop = "butcher", price = 1, lot = 3, says = "A kilo of soup bones"}, tail_fat = {shop = "butcher", price = 2, lot = 2, says = "Half a kilo of tail fat"},
 	meat = {shop = "butcher", price = 4, lot = 1, says = "A big piece of beef"}, lamb = {shop = "butcher", price = 3, lot = 1, says = "A piece of lamb"},
 	chicken = {shop = "butcher", price = 3, lot = 2, says = "Two pieces of chicken"},
