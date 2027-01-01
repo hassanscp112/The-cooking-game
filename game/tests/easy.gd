@@ -297,6 +297,25 @@ func _press() -> void:
 		InPan.fill(k, InPan.cut(k, InPan.whole(k, "onion")[0], 0.014, 1))
 		await wait(0.8)
 		return await give(pan)
+	var in_slices := func() -> bool:                                            # an onion in slices, spread on the board
+		var board := thing("board")
+		var n := 0
+		for o: Food in InPan.cut(k, InPan.whole(k, "onion")[0], 0.014, 1):
+			k.claim(o)
+			o.global_transform = Transform3D(Basis(), board.global_position + Vector3(0.035 * (n % 4) - 0.05, 0.05, 0.035 * (n / 4) - 0.05))
+			o.reset_physics_interpolation()
+			n += 1
+		await wait(0.9)
+		return true
+	var slices_at := func() -> Vector3:
+		for o: Item in k.items:
+			if o is Food and o.cuts > 0 and o.kind == "onion" and o.holders.is_empty():
+				return middle(o)
+		return middle(thing("board"))
+	var beside_slices := func() -> Vector3: return thing("board").global_position + Vector3(0.10, 0.02, -0.10)
+	var sliced_in_hand := func() -> float:
+		var it := f.hand().held
+		return 0.0 if it == null else float(it.cargo.size() + int(it is Food))
 	var rows := [
 		["jug of water into the pot", over_pot, in_pot, func() -> bool: return await full.call(jug, {water = 700.0}), "pour"],
 		["bowl of water into the pot", over_pot, in_pot, func() -> bool: return await full.call(bowl, {water = 250.0}), "pour"],
@@ -314,6 +333,8 @@ func _press() -> void:
 		["onion into the pot", over_pot, func() -> float: return float(f.hand().held == null) * 100.0, func() -> bool: return await give(thing("onion")), ""],
 		["salt over the pot", over_pot, func() -> float: return l.brews[pot.id].melted.get("~salt", 0.0) * 10.0, func() -> bool: return await give(thing("salt_cellar")), "strew"],
 		["knife on an onion", food_at, pieces, func() -> bool: return await on_board.call("onion"), "cut"],
+		["empty hand on slices", slices_at, sliced_in_hand, func() -> bool: return await in_slices.call(), ""],
+		["knife beside slices", beside_slices, sliced_in_hand, func() -> bool: return await in_slices.call() and await give(thing("knife")), "sweep"],
 		["knife on a carrot", food_at, pieces, func() -> bool: return await on_board.call("carrot"), "cut"],
 	]
 	var part := OS.get_environment("PART").split("/")
