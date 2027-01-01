@@ -28,7 +28,7 @@ var down := 1.0                                              # 1 stands on its l
 var rest := 0.0                                              # 1: its shafts lie on the ground
 var yaw := 0.0
 var boxes: Array[Node3D] = []
-var _crates := MultiMeshInstance3D.new()
+var _crates: MultiMeshInstance3D
 var _heaps: Array[Node3D] = []
 var _holds: Array = []
 var _wheels: Array[Node3D] = []
@@ -49,6 +49,7 @@ func _ready() -> void:
 		w.position = Vector3(s * kind.wheel, kind.axle, 0)
 		_wheels.append(w)
 	_wheels[1].rotation.x = 0.31
+	_crates = MultiMeshInstance3D.new()
 	_crates.multimesh = MultiMesh.new()
 	_crates.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	_crates.multimesh.mesh = Pantry._box()

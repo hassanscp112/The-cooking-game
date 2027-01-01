@@ -29,6 +29,10 @@ func _init(number_ := 0) -> void:
 	horse.name = "FarmersHorse"
 
 
+func _own() -> Array:
+	return [cart, horse, rope, tack]
+
+
 func _enter_tree() -> void:
 	super()
 	Neighbour.carts.append(self)

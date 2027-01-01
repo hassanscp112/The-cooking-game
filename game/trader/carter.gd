@@ -24,6 +24,18 @@ func _line() -> CartLine:
 	return null
 
 
+## what belongs to it and hasn't been brought into the land yet goes with it
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for n: Variant in _own():                            # without a type: it may be gone already
+			if is_instance_valid(n) and n.get_parent() == null:
+				n.free()
+
+
+func _own() -> Array:
+	return [cart]
+
+
 ## takes the rope or the shafts into its hands, if it hasn't yet
 func _gets_ready(_run_: int) -> bool:
 	return true

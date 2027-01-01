@@ -20,6 +20,7 @@ const LAST := 36999
 const OPENS := 6.0                                           # the hours of the shops
 const SHUTS := 21.0
 const MOVES := 0.35                                          # so long the shutters take, in hours
+const FILLED := preload("res://market/filled.gd")
 const BAG := 0.64                                            # a bag of lentils beside the sack they stand in at the cart
 const WOOD := 0.038                                          # the top of a cutting board over its zero, and a hair
 const MODEL := "res://market/art/market.glb"
@@ -75,6 +76,9 @@ static func _cards() -> void:
 			c.called = Names.said(id)
 			if id == "honey":
 				c.own = "res://market/honey.gd"
+			elif FILLED.suits(c, id):                        # one sees what is in it
+				c.own = "res://market/filled.gd"
+				c.sells = id
 			c.trug = true                                    # and all of them fit into the basket
 			Cards.all[kind] = c
 			Cards.all["bag_" + id] = c.duplicate()

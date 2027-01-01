@@ -322,6 +322,8 @@ func _do_opens(_who: int, id: int) -> void:
 	if it == null or not it.kind.begins_with(BAG) or is_open(it):
 		return
 	it.set_meta("open", true)
+	if it.has_method("runs_empty"):
+		it.call("runs_empty")
 	_open[id] = [POURS, it.kind.trim_prefix(BAG), belongs_in(it.kind), 0]
 
 
