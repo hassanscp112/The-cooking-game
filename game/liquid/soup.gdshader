@@ -18,13 +18,21 @@ uniform int eye_count = 0;
 uniform vec4 laid[32];                  // what swims in it: x, y, how wide, and how high the top stands there
 uniform int laid_count = 0;
 uniform vec3 fat_is = vec3(1.0);        // the fat on it is golden; with chili or shrimp in it this makes it red
+uniform float fat_dots = 0.0;           // how many small ones there are between the big ones
 uniform float golden = 0.0;             // there is real oil on it, not only what broth has
 uniform float thick = 0.2;
+uniform int feelers = 10;                // how many places round every dot are asked what looks out there: 5 on a phone
+uniform float pulp = 0.0;                // how much of it is food that has boiled to pieces
 uniform vec3 lamp : source_color = vec3(1.0, 0.72, 0.42);
 uniform float shine = 1.0;               // how much of the lantern or the fire is mirrored in it
 uniform float warmth = 0.0;              // what the camp fire gives it. No lamp does that, see look/evening.gdshaderinc
+uniform float simmer = 0.0;              // how hard it boils: small bubbles come up
+uniform float foam = 0.0;                // and how much of them has gathered, that stays for a while
+uniform vec3 poured = vec3(0.0);         // something was poured in here: x, y, and how many bubbles lie there
+uniform float spun = 0.0;                // how far all that lies on it has gone round by now, radians
 #include "res://liquid/wet.gdshaderinc"
 #include "res://liquid/high.gdshaderinc"
+#include "res://liquid/froth.gdshaderinc"
 varying vec2 p;
 varying vec3 at;
 varying vec3 up;
@@ -101,20 +109,52 @@ void fragment() {
 	float r = length(p);
 	col *= mix(0.80, 1.0, smoothstep(0.0, 0.95, r));
 	vec3 n = up;
+	// What looks out of it: the wall, a slice, the ladle. The soup climbs up there a little, and what floats on it gathers there
+	mat4 on_screen = PROJECTION_MATRIX * VIEW_MATRIX;
+	vec4 mid_ = on_screen * vec4(at, 1.0);
+	float dot_ = mid_.w * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);      // metres
+	float close_ = max(0.0026, dot_ * 1.3);
+	vec2 climbs = vec2(0.0);
+	float touches = 0.0;
+	float beside = 0.0;
+	for (int i = 0; i < feelers; i++) {
+		float far_ = i < 5 ? close_ : close_ * 3.4;
+		vec2 d = FIVE[i % 5] * (i < 5 ? far_ : -far_);
+		vec4 q = mid_ + on_screen[0] * d.x + on_screen[2] * d.y;
+		float gap = q.w - view_depth(textureLod(scene_depth, q.xy / q.w * 0.5 + 0.5, 0.0).r, INV_PROJECTION_MATRIX);
+		float it = smoothstep(0.0006, 0.0030, gap) * (1.0 - smoothstep(0.035, 0.055, gap));
+		if (i < 5) {
+			climbs += it * d / far_;
+			touches = max(touches, it);
+		} else {
+			beside += it * 0.2;
+		}
+	}
+	climbs /= max(length(climbs), 1.0);
+	n.xz -= climbs * 0.85 * touches;
 	vec2 g = vec2(cx.a - c0.a, cy.a - c0.a) + (vec2(dot(cx.rgb, vec3(0.333)), dot(cy.rgb, vec3(0.333))) - dot(c0.rgb, vec3(0.333))) * 1.4;
 	n.xz -= g * moving_colour * 0.60;
 	// fat: flat golden lenses, each with a dark line round it and a bright one inside
 	float gold = 0.0;
 	float line = 0.0;
+	float shiny = 0.0;
 	for (int i = 0; i < eye_count; i++) {
 		vec2 d = p - eyes[i].xy;
 		float s = eyes[i].z;
 		float l = length(d) / s;
-		float in_it = 1.0 - smoothstep(0.70, 1.0, l);
+		float in_it = 1.0 - smoothstep(0.88, 1.0, l);
 		gold = max(gold, in_it);
-		line = max(line, in_it * smoothstep(0.45, 0.85, l));
+		line = max(line, in_it * smoothstep(0.66, 0.86, l));
+		shiny = max(shiny, in_it * (1.0 - smoothstep(0.10, 0.22, abs(l - 0.66))) * smoothstep(0.55, 0.95, dot(d, vec2(-0.6, -0.8)) / max(length(d), 0.0001)));      // a little arc of light inside its edge
 		n.xz += d / s * in_it * 0.18;
 	}
+	vec2 round_ = vec2(p.x * cos(spun) + p.y * sin(spun), p.y * cos(spun) - p.x * sin(spun)) * wide;      // metres, and it turns with the soup
+	float giant = sqrt(clamp(0.15 / wide, 0.15, 1.0));           // in a pot for a whole village they are bigger, or it looked like sand
+	vec4 small_ = pearl(round_ * 95.0 * giant, fat_dots * (0.55 + 0.9 * beside + 0.5 * lump(round_ * 26.0)) - 0.25, 0.0, 0.40);
+	gold = max(gold, small_.x);
+	line = max(line, small_.y);
+	n.xz += small_.zw * small_.x * 0.30;
+	shiny = max(shiny, small_.x * (1.0 - smoothstep(0.18, 0.42, length(small_.zw + vec2(0.36, 0.40)))));
 	float dyed = clamp((fat_is.r - fat_is.g) * 1.6, 0.0, 1.0);
 	col = mix(col, mix(col * vec3(1.65, 1.45, 1.0) + vec3(0.060, 0.032, 0.002), vec3(1.00, 0.62, 0.10) * fat_is, dyed), gold * mix(0.45, 0.62, dyed));
 	col = mix(col, mix(col, vec3(0.80, 0.54, 0.040), 0.75) * 1.05, gold * golden * 0.9);
@@ -139,6 +179,7 @@ void fragment() {
 	float murk = mix(6.5 + 10.0 * min(stain / (1.02 - stain), mix(12.0, 3.0, max(oily, yellow))), 45.0, smoothstep(0.10, 0.40, cloud));      // a golden broth is clear: one sees what lies in it
 	murk = mix(murk, 340.0, smoothstep(0.40, 0.90, cloud));
 	float left = exp(-way * murk);
+	left *= 1.0 - mix(0.16, 0.40, max(stain, 1.0 - clear)) * smoothstep(0.0, 0.0035, way);      // whatever is under the top is darker and takes its colour at once: one sees where a slice goes in
 	if (clear > 0.01) {
 		vec3 deep_ = vec3(0.110, 0.215, 0.270) / whirls;          // water has a little colour of its own, more of it the deeper it is
 		// dark yellow looks green, so a golden one is kept light and a little redder. Tea must not be: it would look like juice
@@ -153,7 +194,15 @@ void fragment() {
 	}
 	float olive = smoothstep(0.50, 0.75, col.g / max(col.r, 0.001)) * (1.0 - smoothstep(0.96, 1.06, col.g / max(col.r, 0.001))) * (1.0 - clear);      // dark yellow looks green. Only what is green is that
 	col.g = mix(col.g, min(col.g, col.r * 0.58 + col.b * 0.38), olive);
-	col = mix(col, col.g * vec3(0.38, 0.70, 0.10), 0.85 * smoothstep(1.3, 2.6, col.g / max(col.r, 0.001)));      // the green of leaves that were cooked, not of a potion
+	col = mix(col, col.g * vec3(0.50, 0.50, 0.12), 0.85 * smoothstep(1.3, 2.6, col.g / max(col.r, 0.001)));      // the green of leaves that were cooked, not of a potion
+	col = cooked(col, clear);
+	if (clear < 0.99) {                                         // what has boiled to pieces in it: soft darker and lighter places, and specks
+		vec2 q = round_ * 70.0 + 20.0;
+		float soft = lumps(q);
+		vec4 bit_ = pearl(round_ * 210.0 + 5.0, pulp * (0.10 + 0.34 * soft), 0.0, 0.36);
+		float dark_ = step(0.5, fract(floor(round_.x * 210.0 + 5.0) * 0.618 + floor(round_.y * 210.0 + 5.0) * 0.377));
+		col *= mix(1.0, (0.88 + 0.16 * soft) * mix(1.0, mix(1.22, 0.74, dark_), bit_.x), pulp * (1.0 - clear) * (1.0 - gold));
+	}
 	vec4 m = mirror(n, v, 1.0 - 0.6 * stiff);
 	m.x = mix(m.x, smoothstep(0.86, 1.0, m.y), 0.85 * (1.0 - clear));      // in what is not clear its light is soft: with a hard edge it looked like a torn piece of paper
 	float sky = 0.0;
@@ -192,7 +241,36 @@ void fragment() {
 		dim *= 1.0 - 0.62 * in_ * in_ * (3.0 - 2.0 * in_);
 	}
 	dim = mix(dim, 1.0, clear);
-	float full = 1.0 - left;
+	dim *= 1.0 - 0.42 * smoothstep(0.0, 0.6, beside) * (1.0 - touches);
+	// bubbles: small ones where it boils, and a pale froth of them at the wall and round what swims
+	float well = 0.0;
+	for (int i = 0; i < 4; i++) {
+		vec2 d = p - wells[i].xy;
+		well += clamp(wells[i].z, 0.0, 1.5) * exp(-dot(d, d) / (wells[i].w * wells[i].w * 1.3 + 0.001));
+	}
+	float patchy = lump(round_ * 34.0 + 9.0);
+	float rim_ = smoothstep(1.0 - (0.05 + 0.16 * foam * patchy) * clamp(0.14 / wide, 0.4, 1.0), 0.985, r);
+	float many = max(simmer * (0.10 + well * 0.85), max(rim_ * foam * 1.25, smoothstep(0.1, 0.5, beside) * foam * 0.9));
+	vec2 in_ = (p - poured.xy) * wide;
+	many = max(many, poured.z * exp(-dot(in_, in_) / (0.00022 + 0.0011 * poured.z * poured.z) * giant));
+	float white_ = 0.0;
+	float ring_ = 0.0;
+	float spark = 0.0;
+	if (many > 0.02) {
+		vec4 b1 = pearl(round_ * 150.0 * giant + 3.7, many, 0.55 + 1.1 * simmer, 0.47);
+		vec4 b2 = pearl(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * round_ * 235.0 * giant, many * 1.1, 0.7 + 1.3 * simmer, 0.48);
+		vec4 b = mix(b2, b1, step(0.01, b1.x));
+		white_ = b.x;
+		ring_ = b.y;
+		spark = b.x * (1.0 - smoothstep(0.25, 0.60, length(b.zw - vec2(-0.30, -0.30))));
+		float froth_ = smoothstep(0.55, 1.1, many) * foam;
+		white_ = max(white_, froth_);
+		vec3 pale = col * 1.55 + vec3(0.13, 0.115, 0.085) * (0.5 + 0.5 * dot(col, vec3(0.5)));
+		col = mix(col, pale, white_ * mix(0.30, 0.75, ring_) * mix(0.55, 1.0, foam));
+		n.xz += b.zw * b.x * 0.35;
+		n = normalize(n);
+	}
+	float full = max(1.0 - left, white_ * mix(0.22, 0.80, max(ring_, foam * smoothstep(0.5, 1.0, many))));
 	float edge_ = smoothstep(0.0, 0.0012, way) * (1.0 - smoothstep(0.0012, 0.0045, way));      // it creeps up on what looks out of it: a thin line of light there
 	edge_ *= 1.0 - smoothstep(1.5, 4.0, way / max(fwidth(way), 1e-5));      // only a line: what is thin all over, as in a bowl that is nearly empty, was as white as milk
 	ALPHA = clamp(full, 0.0, 1.0);
@@ -201,7 +279,7 @@ void fragment() {
 	float sheen = m.y * m.y;                                    // one broad soft light that lies over the whole top, and a little hard one in its middle
 	// a bowl is so small and still that this light fills all of it, and a golden broth would be as pale as milk: there it is as golden as the broth
 	vec3 soft_light = mix(vec3(1.0), col * 0.85, (1.0 - clear) * (1.0 - smoothstep(0.065, 0.12, wide)));
-	EMISSION = (0.25 + 0.75 * dim) * (mix(vec3(1.0, 0.68, 0.44), lamp, clear) * shine * (m.x * (mix(0.08, 0.60, clear) + 0.34 * m.z) + soft_light * (sheen * mix(0.16, 0.03, clear) * (0.30 + 1.3 * m.z) + m.z * 0.10)) + sky * vec3(0.034, 0.082, 0.096) + lamp * (wink * 0.055 + edge_ * 0.08) + vec3(1.0, 0.80, 0.52) * glint * (0.10 + 0.20 * shine) + full * col * vec3(1.0, 0.92, 0.80) * (0.05 + 0.04 * (1.0 - shine) + warmth));
+	EMISSION = (0.25 + 0.75 * dim) * (mix(vec3(1.0, 0.68, 0.44), lamp, clear) * shine * (m.x * (mix(0.08, 0.60, clear) + 0.34 * m.z) + soft_light * (sheen * mix(0.16, 0.03, clear) * (0.30 + 1.3 * m.z) + m.z * 0.10)) + sky * vec3(0.034, 0.082, 0.096) + lamp * (wink * 0.055 + edge_ * 0.05 + touches * (0.020 + 0.11 * shine * smoothstep(-0.2, 0.9, dot(climbs, normalize(at.xz - CAMERA_POSITION_WORLD.xz + vec2(1e-4))))) + spark * 0.16 + shiny * (0.06 + 0.10 * shine)) + vec3(1.0, 0.80, 0.52) * glint * (0.10 + 0.20 * shine) + full * col * vec3(1.0, 0.92, 0.80) * (0.05 + 0.04 * (1.0 - shine) + warmth));
 }
 
 void light() {
