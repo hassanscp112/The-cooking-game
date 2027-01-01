@@ -78,6 +78,8 @@ func begin(owned: Array, journey: bool, new: bool) -> void:
 		for number: int in things(id, journey):
 			if theirs:
 				_laid(number)
+				if new and kitchen.thing(number) == null:    # not among what the kitchen is built with: the saddle's baskets
+					lay(number)
 			else:
 				kitchen._laid = kitchen._laid.filter(func(p: Array) -> bool: return p[1] != number)
 				if new:

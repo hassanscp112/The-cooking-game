@@ -745,9 +745,10 @@ func _baskets(dt: float) -> void:
 			_swing[i].now = Vector2(0.0, s.y)
 			_swing[i].speed = Vector2(absf(_swing[i].speed.x) * 0.3, _swing[i].speed.y)
 			s.x = 0.0
+		var at := g.hung(Gather.FIXED + i)
+		t.home = at
 		if t._t < 9.0:                                         # a hand is just hanging it up
 			continue
-		var at := g.hung(Gather.FIXED + i)
 		var up_ := Vector3(0, Trug.HANDLE, 0)
 		var tilt := b * Basis(Vector3.BACK, side * s.x) * Basis(Vector3.RIGHT, s.y)
 		t.global_transform = Transform3D(tilt, at * up_ - tilt * up_)
