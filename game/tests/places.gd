@@ -82,7 +82,7 @@ func _ready() -> void:
 		var c := Places.stand(t.spot)
 		_says(_gap(c) >= FEET - 0.02 and Clearing.room_for(c).distance_to(c) < 0.03 and Clearing.water_at(c) == -INF, "room for the cook at table %s, %.2f m from anything" % [t.spot, _gap(c)])
 	var end: Table = tables.filter(func(t: Table) -> bool: return t.spot == "back_right")[0]
-	_says(end.mine(Places.GROUND.stove.at).distance_to(Vector2(-1.16, 0.06)) < 0.03, "the stove goes with its table: %s" % end.mine(Places.GROUND.stove.at))
+	_says(end.mine(Places.GROUND.stove.at).distance_to(Vector2(-1.49, -0.03)) < 0.03, "the stove goes with its table: %s" % end.mine(Places.GROUND.stove.at))
 	# flood: where feet get to, 10 cm at a time
 	var seen := {}
 	var open: Array = [Vector2i(0, -12)]

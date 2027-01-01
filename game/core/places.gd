@@ -27,7 +27,7 @@ class_name Places
 ## Each table's own -z is the side you stand at, see stand()
 const TABLES := {
 	end_right = [Vector2(-5.10, -1.70), -90.0 * PI / 180.0],                         # the pantry
-	back_right = [Vector2(-5.10, -4.95), -90.0 * PI / 180.0],                        # rice and dolma, with the clay stove at its outer end
+	back_right = [Vector2(-5.19, -4.66), -90.0 * PI / 180.0, Vector2(1.050, 0.450)], # rice and dolma, with the clay stove at its outer end. 2.10 x 0.90 m (Hassan: "make the dolma place bigger", what one took off it was hard to put back)
 	stoves = [Vector2(-5.00, -8.45), -106.0 * PI / 180.0, Vector2(1.050, 0.360)],    # the second pot, pan and burger iron, each on its coals. 2.10 m long
 	cutting = [Vector2(5.10, -2.40), 90.0 * PI / 180.0, Vector2(0.900, 0.360)],      # more knives, a second board, the trays. 1.80 m long
 	block = [Vector2(5.26, -3.88), 88.0 * PI / 180.0, Vector2(0.320, 0.340), "cutting"],# the butcher's block, at the end of the knives' table
@@ -42,8 +42,8 @@ const GROUND := {
 	trough = {at = Vector2(-1.95, -10.10), turn = 12.0, half = Vector2(0.55, 0.28), low = true, cook = Vector2(-1.80, -9.42)},      # water for the pots, now that the pool is far away
 	carp = {at = Vector2(-0.10, -10.35), turn = -14.0, round = 0.30, low = true, cook = Vector2(-0.05, -9.62)},      # the fishmonger's two baskets, beside the water
 	shrimp = {at = Vector2(0.72, -10.42), turn = 12.0, round = 0.26, low = true, cook = Vector2(0.66, -9.70)},
-	stove = {at = Vector2(-5.160, -6.110), turn = -90.0, round = 0.32, cook = Vector2(-4.38, -6.11)},      # goes with back_right: 1.16 m from its middle
-	tray_step = {at = Vector2(-5.070, -3.930), turn = -90.0, round = 0.25, cook = Vector2(-4.32, -3.93)},                 # the big tray, at the other end of the rice table
+	stove = {at = Vector2(-5.160, -6.150), turn = -90.0, round = 0.32, cook = Vector2(-4.38, -6.15)},      # goes with back_right: 1.49 m from its middle
+	tray_step = {at = Vector2(-5.070, -3.310), turn = -90.0, round = 0.25, cook = Vector2(-4.32, -3.31)},                 # the big tray, at the other end of the rice table
 	tannour = {at = Vector2(4.35, -11.10), turn = -48.0, round = 0.38, cook = Vector2(3.81, -10.60)},
 	lamp = {at = Vector2(5.45, -10.15), turn = 52.0, round = 0.10, cook = Vector2(5.97, -10.40)},      # a lantern on a post for both of them, see stations/stations.gd
 	oven = {at = Vector2(2.95, -13.20), turn = -30.0, half = Vector2(0.73, 1.12), off = Vector2(0.0, -0.43), cook = Vector2(2.33, -12.13)},
@@ -147,10 +147,10 @@ static func side_by_side(a: String, b: String) -> bool:
 	return TABLES.get(a, []).size() > 3 and TABLES[a][3] == b or TABLES.get(b, []).size() > 3 and TABLES[b][3] == a
 
 
-## where one stands to work at a table, on the ground plan
+## where one stands to work at a table, on the ground plan: 0.36 m from its edge, and no nearer at a narrow one
 static func stand(table: String) -> Vector2:
 	var l := line(table)
-	return l[0] + Vector2(0, -0.72).rotated(-l[1])
+	return l[0] + Vector2(0, -maxf(0.72, l[2].y + 0.36 if l.size() > 2 else 0.0)).rotated(-l[1])
 
 
 ## a place on a table, in the table's own directions: `side` along it, `off` away from you, at this height

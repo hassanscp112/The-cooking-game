@@ -29,7 +29,7 @@ const STATIONS := {
 	mortar = {skin = "Table_back_left/Body", how = WOOD, on = Vector3(-0.735, 0.46, 0.0), out = Vector3(-1, 0, 0)},
 	mince = {skin = "Manqal/Butcher/Block", how = FRESH, on = Vector3(0.0, 0.795, 0.33), out = Vector3(0, 0, 1)},
 	dough = {skin = "Table_end_left/Body", how = FLOURED, on = Vector3(0.10, 0.715, -0.27), out = Vector3(0, -0.3, -1)},
-	dolma = {skin = "Table_back_right/Body", how = CLAY, on = Vector3(1.02, 0.44, -0.03), out = Vector3(1, 0, -0.05), round = 0.262},
+	dolma = {skin = "Table_back_right/Body", how = CLAY, on = Vector3(1.35, 0.44, -0.12), out = Vector3(1, 0, -0.05), round = 0.262},
 	pantry = {skin = "Table_end_right/Body", how = BURNT, on = Vector3(0.34, 0.72, -0.36), out = Vector3(0, 0, -1)},
 	chop = {skin = "Table_cutting/Body", how = FRESH, on = Vector3(0.0, 0.850, -0.33), out = Vector3(0, -0.45, -1)},
 	pans = {skin = "Table_stoves/Body", how = CHISEL, on = Vector3(-0.02, 0.775, -0.37), out = Vector3(0, 0, -1)},
