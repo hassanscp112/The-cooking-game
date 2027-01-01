@@ -132,7 +132,7 @@ func _soft_of(done: float, shape: Vector3, melted: float, wet: bool) -> float:
 
 func set_cooked(much: float) -> void:
 	var all := soft()                                        # done all through
-	if all > 0.0 and (kind.begins_with("chicken") or kind.begins_with("duck")):
+	if all > 0.0 and (kind.begins_with("chicken") or kind.begins_with("duck") or kind.begins_with("turkey")):
 		_paint.set_shader_parameter("done_light", DRY.lerp(BROTHY, all))
 	if on_body and all <= 0.0:                               # the crust shows it better
 		had = much

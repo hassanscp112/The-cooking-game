@@ -226,7 +226,7 @@ func _another() -> void:
 func _side_by_side() -> void:
 	k.tidy()
 	await wait(0.3)
-	var birds: Array = n.all.filter(func(a: Animal) -> bool: return a.kind in ["hen", "duck"])
+	var birds: Array = n.all.filter(func(a: Animal) -> bool: return a.kind in ["hen", "duck", "turkey"])
 	check("four birds", birds.size() == 4)
 	for b: Animal in birds:
 		var x := n.room_at(b, 0.1)

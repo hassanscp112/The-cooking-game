@@ -389,7 +389,7 @@ func _physics_process(_dt: float) -> void:
 			var p := inv * o.global_position
 			if pan.holders and o.linear_velocity.y > -0.3:         # what was just tipped out isn't scooped up again on the way back
 				continue
-			if p.y < 0.075 and p.y > -0.01 and Vector2(p.x, p.z).length() < t.brim.x and o.wide() < t.plain + 0.002 and o.linear_velocity.y < 0.6:
+			if p.y < 0.075 and p.y > -0.01 and Vector2(p.x, p.z).length() < t.brim.x and o.wide() < (t.brim.x if o.card.get("long", false) else t.plain + 0.002) and o.linear_velocity.y < 0.6:
 				var v := o.linear_velocity
 				var w := o.angular_velocity
 				_take_in(pan, o, v, w)
