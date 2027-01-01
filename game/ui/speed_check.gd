@@ -1,9 +1,10 @@
 class_name SpeedCheck
 extends Node
-## Cooks by itself for twenty seconds and counts pictures, ten seconds for each of the two pictures in the menu.
+## Cooks by itself for about twenty seconds and counts pictures, the same time for each picture one can choose in the menu.
 
 signal finished(result: String)
-const LONG := 20.0
+const EACH := 7.0
+const LONG := EACH * 3.0                                   # one EACH for each of PixelView.LOOKS
 var kitchen: Kitchen
 var hud: Hud
 var view: PixelView
@@ -43,12 +44,12 @@ func _sum_up() -> void:
 
 func _process(dt: float) -> void:
 	var now := Time.get_ticks_usec()
-	if _t >= LONG * 0.5 and _look == 0:
+	if _t >= EACH * (_look + 1) and _look + 1 < PixelView.LOOKS.size():
 		_sum_up()
-		_look = 1
-		view.choose(1, false)
+		_look += 1
+		view.choose(_look, false)
 		_last = 0
-	if _last and fmod(_t, LONG * 0.5) > 1.0:
+	if _last and _t - EACH * _look > 1.0:
 		_times.append((now - _last) / 1000.0)
 	_last = now
 	_t += dt
@@ -59,7 +60,7 @@ func _process(dt: float) -> void:
 		finished.emit("Stopped.")
 		return
 	# knead for a while, then stir, in turn: the two busiest things there are
-	var part := fmod(_t, 5.0)
+	var part := fmod(_t, EACH) * 5.0 / EACH                  # the same work for each
 	var what := "dough" if part < 2.4 else ("ladle" if f.hand().held == null else "pot")
 	if f.state == FlatHands.FREE or f.state == FlatHands.CARRY:
 		for it in kitchen.items:

@@ -497,7 +497,7 @@ func _new_crate(kind: String, l: Dictionary) -> void:
 		b.add_child(m)
 	if l.has("under"):
 		_ground(b, l.under * EMPTY)
-	b.counted = Stock.counts
+	b.counted = Stock.counts and Worth.comes_again(kind)
 	if b.counted and not l.has("own") and not l.has("bare"):
 		_counts(b, heap.get("like", kind))
 		on_top = [[0, 0, 0, 0, 0, 0]]

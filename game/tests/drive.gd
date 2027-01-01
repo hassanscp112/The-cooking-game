@@ -314,7 +314,7 @@ func about() -> void:
 ## FROM=7 TO=19 the hours, FAST=1 at a gallop, OFF=1 as if nobody waited, SAYS=1 what somebody did who came too near
 func folk() -> void:
 	if OS.has_environment("OFF"):
-		Neighbour.lets_by.clear()
+		Neighbour.lets_by = Callable()
 	var from := int(OS.get_environment("FROM")) if OS.has_environment("FROM") else 7
 	var to := int(OS.get_environment("TO")) if OS.has_environment("TO") else 19
 	var l := lane(float(OS.get_environment("START")) if OS.has_environment("START") else 70.0, 150.0)      # whoever stands just there is in the middle of them at once: then begin elsewhere

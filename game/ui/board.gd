@@ -809,7 +809,7 @@ func _page_settings() -> void:
 	if cooking:
 		rows.append(func(y: float) -> void: _press(y, "clock", "Speed check", func() -> void:
 			put_away()
-			start_check.emit()).hint = "20 seconds")
+			start_check.emit()).hint = "%d seconds" % SpeedCheck.LONG)
 	var high := 52.0 if rows.size() < 10 else 50.0
 	_big.y = PAD.y * 2 + 66 + rows.size() * high
 	var y := _head("Settings")

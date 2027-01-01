@@ -23,7 +23,7 @@ const DROPPED := 15.0                                        # seconds until wha
 const OUT := 1.2                                             # so far outside the shop
 const SEEN := 6.0                                            # so far from the shop nobody sees what goes on in there
 const LOST := 14.0                                           # and not farther than this: a thing hops back
-const TRAY := 0.25                                           # half its width
+const TRAY := 0.25                                           # half its width, where `root` doesn't say another one: WIDE
 const BOWL := 0.085
 const TIPS := deg_to_rad(5.0)
 const FEW := 26                                              # coins to be seen in the bowl
@@ -47,13 +47,17 @@ var shop := ""
 var root: Node3D
 var keeper: Object
 var open := 1.0
+const STIRS := 6.0                                           # seconds after the last one has gone the tray comes to rest
+var _stirs := STIRS
 var centre := Vector2.ZERO
 var wide := 2.0
 var wares := {}                                              # place -> where its heap is, in the world. A place is called like its ware, a second one oil_2: see food()
 var shelves := {}                                            # place -> Shelf
 var on_tray := {}                                            # what lies there and nobody has paid -> how many
 var inside := 0                                              # coins in the bowl
+var by_cart := false                                         # the trader's cart at the camp, see trader/stand.gd. What lies about there is the cooks' own
 var table := Tray.new()
+var half := TRAY
 var _plank: Node3D
 var _tray: Node3D
 var _bowl: Node3D
@@ -87,6 +91,7 @@ var _mid := Vector3.ZERO                                     # the middle betwee
 var _before := Vector2.INF                                   # where one stands to buy
 var _basket := Transform3D(Basis(), Vector3.INF)             # where the basket to borrow stands
 var _no_basket := 0.0
+var _has_lent := 0                                           # the trader's own one
 var _idle := {}                                              # a lent basket nobody wants -> so long already
 var _swept := {}                                             # what is paid and lies on the tray -> so long
 var _out := {}                                               # what the cooks in here carry and haven't paid -> how many
@@ -109,6 +114,8 @@ class Tray:
 
 
 func _ready() -> void:
+	by_cart = root is CartStand
+	half = CartStand.WIDE if by_cart else TRAY
 	_plank = root.find_child("plank", true, false)
 	_tray = root.find_child("tray", true, false)
 	_bowl = root.find_child("bowl", true, false)
@@ -123,13 +130,21 @@ func _ready() -> void:
 			spots.append(Vector2(_best.origin.x, _best.origin.z))
 		elif id != str(n.name) and not shelves.has(id):
 			_opens(id, n, spots)
+		elif str(n.name).begins_with("free_"):               # an empty box, for what comes from far away: see will_have()
+			_empty[str(n.name)] = (n as Node3D).global_transform.orthonormalized()
 		elif str(n.name) in ["door", "keeper", "tray"]:
 			spots.append(Vector2(n.global_position.x, n.global_position.z))
-	for id: String in Worth.for_sale(shop):
+	if by_cart:
+		for at: Transform3D in _empty.values():
+			spots.append(Vector2(at.origin.x, at.origin.z))
+	for id: String in Worth.for_sale(shop) if not by_cart else []:
 		if not wares.has(id):
 			push_warning("the %s has no place for %s" % [shop, id])
 	for p in spots:
 		centre += p / spots.size()
+	for spot: String in _empty:
+		if not root.find_child("price_" + spot, true, false):
+			push_warning("the %s has no slate at %s" % [shop, spot])
 	for p in spots:
 		wide = maxf(wide, p.distance_to(centre) + 0.6)
 	if _plank:
@@ -148,16 +163,18 @@ func _ready() -> void:
 	if _tray:
 		_counter()
 	_todays()
+	if by_cart:
+		will_have(root.far)
 	for id: String in wares:
 		var at := root.find_child("price_" + id, true, false) as Node3D
 		if at:
-			_slates[id] = _slate(at, 0.7)
+			_slates[id] = slate(at, 0.7)
 	var top := root.find_child("price_cut", true, false) as Node3D
 	if top:
-		_slates.cut = _slate(top, 0.8)
+		_slates.cut = slate(top, 0.8)
 	var sum := root.find_child("slate", true, false) as Node3D
 	if sum:
-		_slates[""] = _slate(sum, 1.0)
+		_slates[""] = slate(sum, 1.0)
 	_draw_slates()
 	market.bought.connect(func(_id: String) -> void: _draw_slates())
 	var mm := MultiMesh.new()
@@ -181,6 +198,11 @@ func _ready() -> void:
 		keeper.lowers.connect(func(id: String, _secs: float) -> void: _pulls = id)
 
 
+## does this shop sell it: one of its own wares, or what the farmer has brought from far away?
+func sells(id: String) -> bool:
+	return Worth.ware(id).get("shop", "") == shop or _far.values().has(id)
+
+
 ## a place for one of its wares. What nobody sells here, or has a model yet, is left out
 func _opens(place: String, spot: Node3D, spots: Array[Vector2]) -> void:
 	var id := food(place)
@@ -196,7 +218,7 @@ func _opens(place: String, spot: Node3D, spots: Array[Vector2]) -> void:
 func _counter() -> void:
 	table.spot = "shop_" + shop
 	table.at = Vector2(_tray.global_position.x, _tray.global_position.z)
-	table.half = Vector2(TRAY, TRAY)
+	table.half = Vector2(half, half)
 	table.top = _tray.global_position.y
 	table.turn = _tray.global_basis.get_euler().y
 	add_child(table)
@@ -208,7 +230,7 @@ func _counter() -> void:
 	_body.physics_material_override.friction = 1.0
 	var c := CollisionShape3D.new()
 	var b := BoxShape3D.new()
-	b.size = Vector3(TRAY * 2.0, 0.03, TRAY * 2.0)
+	b.size = Vector3(half * 2.0, 0.03, half * 2.0)
 	c.shape = b
 	c.position.y = -0.015
 	_body.add_child(c)
@@ -232,7 +254,7 @@ func _purse() -> void:
 	var to := _tray.global_position - _bowl.global_position if _tray else _bowl.global_basis.z      # from the keeper to who buys
 	var z := Vector3(to.x, 0, to.z).normalized()
 	var own := root.find_child("purse", true, false) as Node3D
-	var at := own.global_position if own else (_tray if _tray else _bowl).global_position + Vector3.UP.cross(z) * (TRAY + 0.16) + Vector3.DOWN * 0.04
+	var at := own.global_position if own else (_tray if _tray else _bowl).global_position + Vector3.UP.cross(z) * (half + 0.16) + Vector3.DOWN * 0.04
 	_lies = Transform3D(Basis(Vector3.UP.cross(z), Vector3.UP, z) * Basis(Vector3.UP, -0.2), at)
 	_pouch.collision_layer = 0
 	_pouch.collision_mask = 0
@@ -249,7 +271,7 @@ func _purse() -> void:
 	var tag := Node3D.new()
 	tag.transform = Transform3D(Basis(Vector3.RIGHT, -0.30), Vector3(0.012, 0.034, 0.055))
 	_pouch.add_child(tag)
-	_have = _slate(tag, 0.52)
+	_have = slate(tag, 0.52)
 	_pouch.visible = false
 	add_child(_pouch)
 	_pouch.global_transform = _lies
@@ -277,7 +299,7 @@ func over_tray(p: Vector3, more := 0.0) -> bool:
 	if _tray == null:
 		return false
 	var q := _tray.global_transform.affine_inverse() * p
-	return absf(q.x) < TRAY + 0.03 + more and absf(q.z) < TRAY + 0.03 + more and q.y > -0.06 and q.y < 0.5
+	return absf(q.x) < half + 0.03 + more and absf(q.z) < half + 0.03 + more and q.y > -0.06 and q.y < 0.5
 
 
 ## a basket that stands on the tray
@@ -432,7 +454,7 @@ func bowl_at() -> Vector3:
 
 ## what of this shop such a thing is, "" if nothing
 func ware_of(kind: String) -> String:
-	return kind.trim_prefix("ware_") if kind.begins_with("ware_") and Worth.ware(kind.trim_prefix("ware_")).get("shop", "") == shop else ""
+	return kind.trim_prefix("ware_") if kind.begins_with("ware_") and sells(kind.trim_prefix("ware_")) else ""
 
 
 ## how many lie on every place
@@ -452,7 +474,10 @@ func changed() -> void:
 # ------------------------------------------------------------ the host looks after it
 
 func _physics_process(_dt: float) -> void:
-	_turn_plank()
+	var near := kitchen.cooks.values().any(func(c: Cook) -> bool: return c.place.distance_to(centre) < wide + NEAR)
+	_stirs = STIRS if near else _stirs - _dt
+	if _stirs > 0.0:                                         # what lies on the tray is looked at only while somebody could see or touch it
+		_turn_plank()
 	_todays()
 	var beat := Engine.get_physics_frames() + get_index() * 7
 	if beat % 10 == 0:
@@ -466,7 +491,6 @@ func _physics_process(_dt: float) -> void:
 	if not kitchen.host() or (Engine.get_physics_frames() + get_index()) % ASKS != 0:
 		return
 	var dt := ASKS / float(Engine.physics_ticks_per_second)
-	var near := kitchen.cooks.values().any(func(c: Cook) -> bool: return c.place.distance_to(centre) < wide + NEAR)
 	_alone = 0.0 if near else _alone + dt
 	if near:
 		_full = true
@@ -532,7 +556,7 @@ func _tags() -> void:
 			continue
 		var n := 0 if market.has(s.id) or _about(s.kind) else 1
 		if s.left != n:
-			fills[place] = n
+			fills[place] = n - s.left
 	if fills:
 		market.all(market.fills, [shop, fills])
 
@@ -563,7 +587,7 @@ func _weigh() -> void:
 
 ## is this something from a shop that is paid, and not in its crate yet?
 func _is_paid(it: Item) -> bool:
-	return it.kind.begins_with("bag_") or it is Food and it.cuts == 0 and it.root == it.id and Worth.ware(it.kind).get("shop", "") == shop
+	return it.kind.begins_with("bag_") or it is Food and it.cuts == 0 and it.root == it.id and sells(it.kind)
 
 
 ## What is paid and still lies on the tray is brought to the cart after a while: the tray has to be free for the next
@@ -584,9 +608,12 @@ func _lend(dt: float) -> void:
 	if _basket.origin == Vector3.INF or market.gather() == null:
 		return
 	var lent := market.lent()
+	var enough := LEND
+	if by_cart:                                              # it has one
+		enough = lent.size() + 1 if kitchen.thing(_has_lent) == null else 0
 	for t: Trug in lent:
 		var p := Vector2(t.global_position.x, t.global_position.z)
-		var idle := t.worn == 0 and t.holders.is_empty() and t.things.is_empty() and p.distance_to(centre) < wide + LOST and t.global_position.distance_to(_basket.origin) > 0.4
+		var idle := t.worn == 0 and not t.hooked and t.holders.is_empty() and t.things.is_empty() and p.distance_to(centre) < wide + LOST and t.global_position.distance_to(_basket.origin) > 0.4
 		if not idle or kitchen.cooks.values().any(func(c: Cook) -> bool: return c.place.distance_to(p) < 3.0):
 			_idle.erase(t.id)
 			continue
@@ -596,11 +623,12 @@ func _lend(dt: float) -> void:
 			market.takes_back(t)
 	if lent.any(func(t: Trug) -> bool: return t.worn == 0 and t.global_position.distance_to(_basket.origin) < 0.4):
 		_no_basket = 0.0
-	elif lent.size() < LEND:
+	elif lent.size() < enough:
 		_no_basket += dt
-		if _no_basket > SOON:
+		if _no_basket > SOON or by_cart:
 			_no_basket = 0.0
-			market.all(market.lends, [market.number(), _basket])
+			_has_lent = market.number()
+			market.all(market.lends, [_has_lent, _basket])
 
 
 func _count(kind: String, ids: Dictionary) -> void:
@@ -700,19 +728,11 @@ func _clear_away() -> void:
 					market.takes_back(it)
 		elif ware_of(it.kind):
 			_goes_back(it)
-		elif _is_paid(it):
+		elif _is_paid(it) and (not by_cart or over_tray(it.global_position)):
 			market.carried_home(it)
 
 
 # ------------------------------------------------------------ on every device
-
-## so many lie on each of these places
-func on_filled(n: Dictionary) -> void:
-	for place: String in n:
-		if shelves.has(place):
-			shelves[place].by(int(n[place]) - shelves[place].left)
-	_draw_slates()
-
 
 func on_lies(ids: Dictionary) -> void:
 	var more := ids.values().reduce(func(a: int, b: int) -> int: return a + b, 0) > on_tray.values().reduce(func(a: int, b: int) -> int: return a + b, 0) as int
@@ -1003,6 +1023,7 @@ func _hang_bell() -> void:
 	_cord.material_override = Paint.mat("res://assets/scans/wood.png", 0.0, Color(1.25, 1.10, 0.80))
 	_cord.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_cord.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_cord.visible = false                                    # until somebody is in the shop: only then it is told where it hangs
 	add_child(_cord)
 	for n: MeshInstance3D in [stand, m, _cord]:
 		n.visibility_range_end = 12.0
@@ -1034,17 +1055,101 @@ func _swing_bell(dt: float) -> void:
 	var d := a - b
 	var y := d.normalized()
 	var x := y.cross(Vector3(0.3, 0.1, 0.9)).normalized()
+	_cord.visible = true
 	_cord.global_transform = Transform3D(Basis(x, y * d.length(), x.cross(y)), (a + b) * 0.5)
 
 
 var _rung := false
 
 
+# ------------------------------------------------------------ what comes from far away, and the farmer
+
+var _empty := {}                                             # "free_1" -> where that box stands
+var _far := {}                                               # "free_1" -> what is in it now
+
+
+## its shelves for food, not today's cut and not the stations
+func spots_of_all() -> Dictionary:
+	var out := {}
+	for place: String in counts():
+		if not place in _far.keys():
+			out[place] = shelves[place].middle()
+	for spot: String in _empty:
+		out[spot] = (_empty[spot] as Transform3D).origin
+	return out
+
+
+func at_place(place: String) -> Shelf:
+	return shelves.get(place)
+
+
+func free_spots() -> Array:
+	return _empty.keys()
+
+
+## would one look for this here? The butcher has meat, and nobody else has
+func suits(id: String) -> bool:
+	return Worth.meat(id) == (shop == "butcher")
+
+
+## From today on this lies in its empty boxes: {free_1 = "aubergine"}. What was there and isn't named any more is gone
+func will_have(what: Dictionary) -> void:
+	for spot: String in _empty:
+		var id: String = what.get(spot, "")
+		if _far.get(spot, "") == id:
+			continue
+		if shelves.has(spot):
+			shelves[spot].queue_free()
+			shelves.erase(spot)
+			wares.erase(spot)
+		_far.erase(spot)
+		_aim.erase(spot)
+		if id == "" or not Cards.all.has("ware_" + id):
+			continue
+		var s := Shelf.in_box(spot, id, _empty[spot], CartStand.BOX if by_cart else Shelf.BOX)
+		_far[spot] = id
+		shelves[spot] = s
+		add_child(s)
+		wares[spot] = Transform3D(s.pile[-1].basis, s.middle())
+	for spot: String in _empty:
+		if not _slates.has(spot):
+			var at := root.find_child("price_" + spot, true, false) as Node3D
+			if at:
+				_slates[spot] = slate(at, CartStand.SLATE if by_cart else 0.7)
+	_draw_slates()
+
+
+## What lies there changes by so many. `stop`: the farmer puts it there from that place (see trader/farmer_way.gd), and who sees that sees it land
+func on_filled(n: Dictionary, stop := -1) -> void:
+	var r := kitchen.get_node_or_null("Trader") as Rounds
+	var by_hand := stop >= 0 and r != null and r.farmer != null and r.farmer.brings(shop, stop)
+	var list := []
+	for place: String in n:
+		if not shelves.has(place):
+			continue
+		var s: Shelf = shelves[place]
+		if by_hand and int(n[place]) > 0:
+			list.append([s, s.spots(int(n[place]))])
+			s.coming += int(n[place])
+		s.by(int(n[place]))
+	if list:
+		r.farmer.puts_in(list)
+	_draw_slates()
+
+
+## and this is how much lies there, for whoever comes in the middle of it
+func sets(n: Dictionary) -> void:
+	for place: String in n:
+		if shelves.has(place):
+			shelves[place].by(int(n[place]) - shelves[place].left)
+	_draw_slates()
+
+
 ## where the basket to borrow stands: by the door, where nobody has to walk round it
 func _find_basket() -> void:
 	var own := root.find_child("basket", true, false) as Node3D
 	if own:
-		_basket = Transform3D(Basis(Vector3.UP, own.global_basis.get_euler().y), own.global_position)
+		_basket = own.global_transform.orthonormalized() if by_cart else Transform3D(Basis(Vector3.UP, own.global_basis.get_euler().y), own.global_position)
 		return
 	var door := root.find_child("door", true, false) as Node3D
 	if door == null:
@@ -1067,7 +1172,10 @@ func _find_basket() -> void:
 
 # ------------------------------------------------------------ the small slates
 
-func _slate(at: Node3D, big: float) -> Array:
+## [picture, texture, what stands on it]. A place has only one: what hangs there already stays. `say`: a number, see chalk()
+static func slate(at: Node3D, big: float, say: Variant = null) -> Array:
+	if at.has_meta("slate"):
+		return at.get_meta("slate")
 	var m := Paint.part(Market.MODEL, "Slate")
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://look/world.gdshader")
@@ -1079,15 +1187,20 @@ func _slate(at: Node3D, big: float) -> Array:
 	m.visibility_range_end = 9.0
 	m.scale = Vector3.ONE * big
 	at.add_child(m)
-	return [img, tex, null]
+	if say != null:
+		chalk(img, say)
+		tex.update(img)
+	var out := [img, tex, say]
+	at.set_meta("slate", out)
+	return out
 
 
 func _draw_slates() -> void:
 	var all := together(on_tray, _out)
 	for id: String in _slates:
 		var s: Array = _slates[id]
-		var ware: String = _cut if id == "cut" else food(id)
-		var say := str(Worth.ware(ware).get("price", 0)) if id else ""
+		var ware: String = _cut if id == "cut" else _far.get(id, "") if _empty.has(id) else food(id)
+		var say := str(Worth.ware(ware).get("price", 0)) if id and ware else ""
 		if id == "":                                         # on the counter: all that somebody has off the shelves
 			var due := worth(all) - inside
 			say = str(due) if due > 0 else ""
@@ -1160,4 +1273,4 @@ func unpack(w: Array) -> void:
 	for s: Shelf in shelves.values():
 		if not w[0].has(s.place):
 			s.by((s.most if not Worth.ware(s.id).has("cut") or market.cut() == s.id else 0) - s.left)
-	on_filled(w[0])
+	sets(w[0])

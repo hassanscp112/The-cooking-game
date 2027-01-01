@@ -30,7 +30,6 @@ var _next := FIRST
 var _told := {}                                              # what is known of shops this device hasn't opened yet
 var _asked := 0                                              # coins the host hasn't answered yet
 var _cut_sold := 0                                           # the day on which the last one was sold
-var filled := 0                                              # the day on which the shelves were filled the last time
 
 
 func _init() -> void:
@@ -114,7 +113,7 @@ func has(id: String) -> bool:
 		return false
 	if not w.has("gift"):
 		var p := kitchen.get_node_or_null("Pantry") as Pantry
-		return p != null and p.has(id)
+		return p != null and (p.has(id) or w.has("thing") and not Pantry.lines().has(id) and not kitchen.of(w.thing).is_empty())
 	return w.gift in g.owned or g.slot_of(w.gift) >= g.BY_ROAD or g.everything and Gifts.big(Worth.gift(w.gift))
 
 
@@ -299,8 +298,8 @@ static func hours_at(h: float) -> float:
 
 ## All cooks are in the village: then nobody new sets off for the cart, and a trip never costs a customer
 func nobody_at_the_cart() -> bool:
-	return not stalls.is_empty() and not kitchen.cooks.is_empty() and kitchen.cooks.values().all(func(c: Cook) -> bool:
-		return stalls.values().any(func(s: Stall) -> bool: return s.centre.distance_to(c.place) < c.place.length()))
+	return stalls.values().any(func(s: Stall) -> bool: return not s.by_cart) and not kitchen.cooks.is_empty() and kitchen.cooks.values().all(func(c: Cook) -> bool:
+		return stalls.values().any(func(s: Stall) -> bool: return not s.by_cart and s.centre.distance_to(c.place) < c.place.length()))
 
 
 func number() -> int:
@@ -319,11 +318,12 @@ func all(what: Callable, args: Array) -> void:
 
 # ------------------------------------------------------------ what the host says to everybody. A shop somebody hasn't loaded yet hears it later, see pack()
 
-## The shelves are full again: the trader has been here. `n`: so many of each place
+## So many more (or less) lie on each of these places: the farmer has been here with the box for this `stop`, the village has bought something, a tag hangs
+## there again. Steps, and not how many there are: somebody may take one in the same moment
 @rpc("authority", "reliable")
-func fills(shop: String, n: Dictionary) -> void:
+func fills(shop: String, n: Dictionary, stop := -1) -> void:
 	if stalls.has(shop):
-		stalls[shop].on_filled(n)
+		stalls[shop].on_filled(n, stop)
 
 
 @rpc("authority", "reliable")
@@ -498,15 +498,14 @@ func keep() -> Dictionary:
 	var on := {}
 	for shop: String in stalls:
 		on[shop] = stalls[shop].counts()
-	return {sold = _cut_sold, cuts = cuts, goods = goods, shelves = on, filled = filled}
+	return {sold = _cut_sold, cuts = cuts, goods = goods, shelves = on}
 
 
 func kept(w: Dictionary) -> void:
 	_cut_sold = int(w.get("sold", 0))
-	filled = int(w.get("filled", 0))
 	for shop: String in w.get("shelves", {}):
 		if stalls.has(shop):
-			stalls[shop].on_filled(w.shelves[shop])
+			stalls[shop].sets(w.shelves[shop])
 		else:
 			_told[shop] = [w.shelves[shop], {}, 0]
 	var now := keep()
@@ -532,7 +531,7 @@ func _unloads(goods: Dictionary) -> void:
 # ------------------------------------------------------------ friends who come later
 
 func pack() -> Dictionary:
-	var out := {"" = [_cut_sold, filled]}
+	var out := {"" = [_cut_sold]}
 	for shop: String in stalls:
 		out[shop] = stalls[shop].pack()
 	return out
@@ -541,8 +540,7 @@ func pack() -> Dictionary:
 func unpack(w: Dictionary) -> void:
 	_asked = 0
 	_told = {}
-	_cut_sold = w.get("", [0, 0])[0]
-	filled = w.get("", [0, 0])[1]
+	_cut_sold = w.get("", [0])[0]
 	for shop: String in stalls:
 		if not w.has(shop):                                  # a new cart: its shops are full
 			stalls[shop].unpack([{}, {}, 0])

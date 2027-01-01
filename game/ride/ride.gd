@@ -106,9 +106,8 @@ func _look_up() -> bool:
 			var land := kitchen.get_parent().get_children().filter(func(n: Node) -> bool: return n is Clearing)
 			dust = Dust.new(land[0].night if land else null)
 			add_child(dust)
-		if not _lets_by in Neighbour.lets_by:
-			Neighbour.lets_by.append(_lets_by)
-			Neighbour.steps_off.append(_steps_off)
+		if not self in Neighbour.carts:
+			Neighbour.carts.append(self)
 	return horse != null
 
 
@@ -153,8 +152,7 @@ func _has_saddle() -> bool:
 
 
 func _asks_nobody() -> void:
-	Neighbour.lets_by.erase(_lets_by)
-	Neighbour.steps_off.erase(_steps_off)
+	Neighbour.carts.erase(self)
 
 
 func _exit_tree() -> void:
@@ -639,7 +637,7 @@ func _comes_near(who: Neighbour) -> bool:
 
 
 ## who would walk into its way waits at the edge
-func _lets_by(who: Neighbour) -> bool:
+func lets_by_for(who: Neighbour) -> bool:
 	if not _comes_near(who):
 		return false
 	var here := _beside_way(Vector2(who.spot.x, who.spot.z))
@@ -657,7 +655,7 @@ func _lets_by(who: Neighbour) -> bool:
 
 
 ## and who walks along before it steps to the side, metres to its right
-func _steps_off(who: Neighbour) -> float:
+func steps_off_for(who: Neighbour) -> float:
 	if not _comes_near(who):
 		return 0.0
 	var at := minf(who._gone + Neighbour.STEP, who._way.get_baked_length())

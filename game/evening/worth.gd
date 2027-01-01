@@ -138,12 +138,46 @@ const WARES := {
 	bowls = {shop = "gear", price = 8, gift = "bowls", called = "Three bowls"}, bowls_2 = {shop = "gear", price = 20, gift = "bowls_2", called = "Four bowls"},
 	tea = {shop = "gear", price = 20, gift = "tea", called = "Tea kettle"}, mortar = {shop = "gear", price = 40, gift = "mortar", called = "Mortar"}, manqal = {shop = "gear", price = 60, gift = "manqal", called = "Kebab grill"},
 	pan = {shop = "gear", price = 80, gift = "pan", called = "Frying pan"}, flour_table = {shop = "gear", price = 110, gift = "flour", called = "Baking table"},
+	# from far away. Travelers bring it the first time, and after that the trader has it on the cart, and the farmer leaves a box of one or two of these in the
+	# village (trader/rounds.gd). Only what the camp has a place for already. `meat`: that one lies at the butcher's
+	aubergine = {shop = "trader", price = 2, lot = 3, says = "A kilo of aubergines"}, dill = {shop = "trader", price = 1, lot = 3, says = "A bundle of dill"},
+	pomegranate = {shop = "trader", price = 2, lot = 2, says = "Two pomegranates"}, rice = {shop = "trader", price = 2, lot = 500.0, says = "A bag of rice"},
+	cheese_block = {shop = "trader", price = 4, lot = 1, says = "A block of cheese"}, shrimp = {shop = "trader", price = 3, lot = 12, says = "A scoop of shrimp"},
+	tea_tin = {shop = "trader", price = 3, lot = 600.0, thing = "tea_tin", says = "A tin of tea"}, sugar_bowl = {shop = "trader", price = 1, lot = 500.0, thing = "sugar_bowl", says = "A bowl of sugar"},
+	cardamom = {shop = "trader", price = 2, lot = 120.0, thing = "cardamom", says = "A bowl of cardamom"}, cinnamon = {shop = "trader", price = 2, lot = 150.0, thing = "cinnamon", says = "A bowl of cinnamon"},
+	noomi = {shop = "trader", price = 2, lot = 240.0, thing = "noomi", says = "A bowl of dried limes"}, sumac_bowl = {shop = "trader", price = 2, lot = 150.0, thing = "sumac_bowl", says = "A bowl of sumac"},
+	tahini_jug = {shop = "trader", price = 3, lot = 270.0, thing = "tahini_jug", says = "A jug of tahini"}, yogurt_jug = {shop = "trader", price = 2, lot = 270.0, thing = "yogurt_jug", says = "A jug of yogurt"},
+	tomahawk = {shop = "trader", price = 4, lot = 1, meat = true, says = "A tomahawk steak"}, short_ribs = {shop = "trader", price = 5, lot = 1, meat = true, says = "A piece of short ribs"},
+	brisket = {shop = "trader", price = 6, lot = 1, meat = true, says = "A piece of brisket"}, lamb_rack = {shop = "trader", price = 5, lot = 1, meat = true, says = "A rack of lamb"},
+	turkey_drum = {shop = "trader", price = 3, lot = 1, meat = true, says = "A turkey leg"}, quail = {shop = "trader", price = 3, lot = 1, meat = true, says = "A quail"},
+	hen_wing = {shop = "trader", price = 2, lot = 4, meat = true, says = "Four chicken wings"}, venison = {shop = "trader", price = 4, lot = 1, meat = true, says = "A piece of venison"},
+	camel = {shop = "trader", price = 6, lot = 1, meat = true, says = "A piece of camel"}, pastirma = {shop = "trader", price = 5, lot = 1, meat = true, says = "A piece of pastirma"},
+	sujuk = {shop = "trader", price = 3, lot = 2, meat = true, says = "Two sujuk"},
 }
 
 
 ## the bag, the flask or the bowl it is sold in, "" for what one takes as it is
 static func vessel(id: String) -> String:
 	return ware(id).get("thing", Pantry.lines().get(id, {}).get("thing", "")) if not ware(id).has("gift") else ""
+
+
+static func meat(id: String) -> bool:
+	return ware(id).get("shop", "") == "butcher" or ware(id).has("meat")
+
+
+## Can one get more of this somewhere? Only then does it run out on a journey: nobody may stand before a jar that stays empty for ever. `what`: a food,
+## or what is in a sack or a jar. Fish one catches
+static func comes_again(what: String) -> bool:
+	if _again.is_empty():
+		_again = {carp = true}
+		for id: String in WARES:
+			_again[id] = true
+			for k: String in Stock.own_of(Cards.all.get(vessel(id), {})):
+				_again[k] = true
+	return _again.has(what)
+
+
+static var _again := {}
 
 
 ## so many things a press takes off the shelf
@@ -197,7 +231,7 @@ static func ware(id: String) -> Dictionary:
 
 ## what one can buy there. "" for all shops
 static func for_sale(shop := "") -> Array:
-	return WARES.keys().filter(func(id: String) -> bool: return shop in ["", WARES[id].shop] and (WARES[id].has("gift") or Pantry.lines().has(id)))
+	return WARES.keys().filter(func(id: String) -> bool: return shop in ["", WARES[id].shop] and (WARES[id].has("gift") or Pantry.lines().has(id) or Cards.all.has(WARES[id].get("thing", ""))))
 
 
 static func price(what: String) -> int:

@@ -455,7 +455,7 @@ func _place_on_tray(h: Hand, at: Vector2) -> Transform3D:
 	var best := Transform3D(b, want + Vector3.UP * (0.003 - low))
 	for i in 40:
 		var p := at + Vector2.from_angle(i * 2.39996) * 0.045 * sqrt(i)
-		p = p.clamp(Vector2(-0.19, -0.19), Vector2(0.19, 0.19))
+		p = p.clamp(Vector2.ONE * (0.06 - _s.half), Vector2.ONE * (_s.half - 0.06))
 		var from := _s.on_tray_at(p.x, p.y) + Vector3.UP * (0.33 - low)
 		var free := 1.0
 		for s: Array in shapes:

@@ -70,19 +70,23 @@ func _process(dt: float) -> void:
 	var hour := Day.number * 24.0 + Day.hour
 	var jumped := absf(hour - _hour) > JUMP                              # the clock was set: a friend came, or the night is over
 	_hour = hour
-	if jumped or visible and not _seen:                                  # or it was far away and stood still all the time: where is it by now?
+	if jumped or _near and not _seen:                                    # or it was far away and stood still all the time: where is it by now?
 		begin()
-	_seen = visible
-	if not visible and not inside:                                       # nobody is near. But where would it be by now? Somebody could be near there
+	_seen = _near
+	if not _near and not inside:                                         # nobody is near. But where would it be by now? Somebody could be near there
 		_away -= dt
 		if _away <= 0.0:
 			_away = 1.0
 			if _is_day():
 				_is_there_already()
-	if inside:
-		visible = false
-	elif visible:
+	if visible:
+		visible = not inside                                             # begin() may have sent it home just now
+	if visible:
 		_greets(dt)
+
+
+func _hides() -> bool:
+	return inside
 
 
 func _live() -> void:
@@ -163,11 +167,9 @@ func _gives_way(dt: float) -> void:
 		return
 	_bends = 0.2
 	var long := left_to_go()
-	var edge := 0.0
-	for says in steps_off:
-		edge = says.call(self)
-		if edge != 0.0:
-			break
+	var edge: float = steps_off.call(self) if steps_off.is_valid() else 0.0
+	for o: Object in carts:
+		edge = o.steps_off_for(self) if edge == 0.0 else edge
 	if edge != 0.0 and (_bend(STEP, edge, long) or _bend(STEP * 0.7, edge, long)):      # off the road, there it stands until the cart is past
 		_bends = 0.6
 		return
@@ -223,16 +225,18 @@ func _bend(at: float, aside: float, long: float) -> bool:
 	return true
 
 
-## A cart comes along the road (travel/travel.gd says it), or somebody on horseback (ride/ride.gd): it stands still until that is past
-static var lets_by: Array[Callable] = []     # (this one) -> bool
+## A cart comes along the road (travel/travel.gd says it): it stands still until that is past
+static var lets_by := Callable()             # (this one) -> bool
 ## And whoever walks on the road before it steps to the edge: so many metres to its right (or left, below 0), STEP metres further on
-static var steps_off: Array[Callable] = []   # (this one) -> float
+static var steps_off := Callable()           # (this one) -> float
 const STEP := 1.6
+## The same for carts that are no cook's, and for somebody on horseback (ride/ride.gd): each of these has lets_by_for(this one) and steps_off_for(this one), see trader/farmer.gd
+static var carts: Array[Object] = []
 var _stood := 0.0
 
 
 func _at_most(fast: float) -> float:
-	if not lets_by.any(func(says: Callable) -> bool: return says.call(self)):
+	if not (lets_by.is_valid() and lets_by.call(self)) and not carts.any(func(o: Object) -> bool: return o.lets_by_for(self)):
 		_stood = maxf(0.0, _stood - get_process_delta_time())
 		return fast
 	_stood += get_process_delta_time()

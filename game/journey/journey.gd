@@ -943,7 +943,7 @@ func dry() -> Array:
 func next_gift(g: Gifts) -> String:
 	if roof == NONE and JourneyRain.known(Day.number, Day.hour):
 		return "roof" if g.slot_of("roof") < 0 else ""
-	if roof == DONE and kitchen_cart.stage == KitchenComes.NONE and "kitchen" not in g.owned and g.slot_of("kitchen") < 0 and (kitchen.get_node("Stable") as Stable).visit == null:
+	if roof == DONE and kitchen_cart.stage == KitchenComes.NONE and "kitchen" not in g.owned and g.slot_of("kitchen") < 0 and (kitchen.get_node("Stable") as Stable).visit == null and not (kitchen.get_node("Trader") as Rounds).near_camp():
 		return "kitchen"
 	if g.slots.slice(0, Gifts.BY_ROAD).any(func(s: Dictionary) -> bool: return not s.is_empty()):
 		return ""
