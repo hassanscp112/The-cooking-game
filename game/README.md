@@ -408,7 +408,7 @@ What stands still gets the sky, the sun and the fire from `look/evening.gdshader
 
     godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a" plain     # the grey version, with grey figures for size
     godot res://tests/plan.tscn -- OUT.png 18.2 3.2 plain                    # seen from above
-    godot res://tests/walk.tscn                                              # reach, gaps, solid things, triangles; where a cook gets to and home again, and that nothing unseen stops them
+    PHONE=1 godot res://tests/walk.tscn                                              # reach, gaps, solid things, triangles; where a cook gets to and home again, and that nothing unseen stops them
     godot --write-movie OUT.avi --fixed-fps 30 --resolution 1280x720 res://tests/film_wade.tscn -- pool logs pond      # a walk through the pool, over the logs, a friend in the pond
 
 ### The first village

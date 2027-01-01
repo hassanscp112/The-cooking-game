@@ -18,7 +18,7 @@ from tiles import NAMES
 from household import cloth, crocks, furniture, home, lights, wax
 from parts import leaf, seesaw, stones, wall
 
-HOUSES['grocery'] = dict(weak=50000, most=121500, jars=.013, inside=(10.4, 8.0), high=3.0, ridge=7.0, door=(-3.7, -1.7, 0, 2.45), hatch=(1.35, 4.25, .95, 2.2), tree=(1.7, -1.1, .66), keeper=(3.22, 1.75, -90),
+HOUSES['grocery'] = dict(weak=50000, most=122310, jars=.013, inside=(10.4, 8.0), high=3.0, ridge=7.0, door=(-3.7, -1.7, 0, 2.45), hatch=(1.35, 4.25, .95, 2.2), tree=(1.7, -1.1, .66), keeper=(3.22, 1.75, -90),
              back=(-3.0, -1.6, 0, 2.2), left=(-1.35, -.05, 1.78, 2.42), pane=(3.05, 4.15, 1.45, 2.25), hole=1.30)
 Q = math.pi / 2
 SEEDS = [NAMES.index(q) for q in ('lentils', 'peas', 'peppercorn')]
@@ -201,6 +201,23 @@ def walls(b):
     hooks = easy(b, furniture.rail, (-.95, 1.84, d - .035), math.pi, .80, 3, 5)['hooks']
     hooks = sorted(np.asarray(hooks, float).tolist())
     easy(b, cloth.apron, hooks[1], 'brown', math.pi, 2, .80)
+    # and a longer one beside it, for what keeps on a string. All of it is for sale, from the lowest up, and low enough for every hand
+    hooks = sorted(np.asarray(easy(b, furniture.rail, (.42, 1.93, d - .035), math.pi, 1.44, 6, 8)['hooks'], float).tolist())
+    for k, (at, place_, long, n) in enumerate(zip(hooks, ('garlic_2', 'onion_3', 'parsley_2', 'chili_2', 'garlic_3', 'onion_4'), (.44, .47, 0, .46, .44, .47), (10, 9, 6, 24, 10, 9))):
+        strung(b, v3(*at) - UP * .02, place_, long, n, k)
+
+
+def strung(b, at, place_, long, n, seed=0):
+    """a string of garlic, onions or chilies, or a bunch of herbs, of which every piece can be bought. at: the nail. The stand before the door has them too"""
+    what = place_.split('_')[0]
+    near = 1.6 if what == 'parsley' else dict(onion=.9).get(what, .64) if foods.model is crocks.REAL else dict(onion=True).get(what, .44)      # a leaf is whole or it is nothing: more than 1 is foods.sprig() on the phone
+    goods = lambda kind, m: stock.sell(b, place_, kind, m, near)
+    if what == 'parsley':
+        crocks.herbs(b, at, what, seed, 1.08, n, goods=goods)
+    elif what == 'chili':
+        crocks.chilies(b, at, long, seed, goods=goods, many=n)
+    else:
+        crocks.braid(b, at, long, what, seed, goods=goods, many=n)
 
 
 # ------------------------------------------------------------ the tree
@@ -744,24 +761,9 @@ def above(b, r, twigs):
         h.called.append(called)
     L, D, F, K = (b.limbs[k] for k in ('left', 'desk', 'loft', 'back'))
     low = lambda line, i: np.array(line[i]) - UP * .06
-    # over the counter and the way to it: garlic and onions
-    for line, i, long, what, rr, n in ((D, 8, 1.25, 'garlic', .046, 8), (D, 11, 1.10, 'onion', .052, 7), (L, 8, 1.20, 'garlic', .044, 7)):
-        at = low(line, i)
-        def make(q, a, long=long, what=what, rr=rr, n=n, i=i):
-            q.tube([a, a - UP * (long - .73)], .006, 5, 'rope')
-            crocks.braid(q, a - UP * (long - .70), .70, what, i, near=.4)
-        hung(at, long, make)
-    # herbs in rows along the two poles
-    for x, zs in ((-2.55, (-3.0, -1.55, 1.75, 2.6)), (3.42, (-.25, .40))):
-        for k, z in enumerate(zs):
-            a = v3(x, float(roof(b, x)) - .33, z)
-            long = .95 + .22 * (k * 7 % 4) / 3 if x < 0 else .72
-            def make(q, a, long=long, k=k):
-                q.tube([a, a - UP * (long - .43)], .005, 5, 'rope')
-                crocks.herbs(q, a - UP * (long - .41), ('parsley', 'spinach', 'parsley')[k % 3], k, 1.5, near=.5)
-            hung(a, long, make)
-    # baskets on ropes: the hoist over the barrow, and a smaller one
-    for at, y, rr, kind in ((low(L, 11), 2.42, .30, 'straw'), (v3(-2.55, float(roof(b, 2.55)) - .33, .55), 2.45, .22, 'straw')):
+    # no food up here: nobody could reach it (strung() has it at the front wall). Baskets on ropes: the hoist over the barrow, a smaller one, and one over the counter
+    pole = lambda x, z: v3(x, float(roof(b, x)) - .33, z)
+    for at, y, rr, kind in ((low(L, 11), 2.42, .30, 'straw'), (pole(-2.55, .55), 2.45, .22, 'straw'), (low(D, 11), 2.60, .21, 'straw')):
         def make(q, a, y=y, rr=rr, kind=kind):
             c = v3(a[0], y, a[2])
             crocks.PLAINER[0] = True

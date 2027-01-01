@@ -12,6 +12,7 @@ uniform vec3 ember_light = vec3(4.2, 1.75, 0.62);
 uniform float lamps = 1.0;                 // how strongly the lamps burn, 0 to 1
 uniform float embers = 1.0;
 uniform float open = 1.0;                  // 0: door and hatch are shut, no day gets in
+uniform bool outside = false;              // it stands before the house: the day is the sky over it, and the sun only when no roof or tree is in its way
 uniform float ragged = 1.6;
 uniform float gleam = 0.0;                  // how much beaten metal shines, only where a shop asks for it
 uniform float blades = 0.0;                 // where steel hangs flat on a wall and one looks down on it: how much of the lit floor it shows (the butcher)
@@ -25,6 +26,8 @@ varying vec3 at;
 varying flat vec3 wears;
 varying vec3 light;
 varying vec3 bend;                         // the true bend of metal; straight up: not known (tools/shops/gloss.py)
+const float OUT_SKY = 1.15;                // and how much of both a thing out there shows: as much as the wall behind it (village/village.gdshader)
+const float OUT_SUN = 0.60;
 const float COPPER = 17.0;                 // their places in TILES in tools/shops/tiles.py
 const float IRON = 18.0;
 const float TIN = 2.0;
@@ -79,10 +82,15 @@ void vertex() {
 	bend = NORMAL.y > 0.9998 ? vec3(0.0) : normalize(mat3(MODEL_MATRIX) * NORMAL);
 	wears = vec3(mod(w, 64.0), mod(floor(w / 64.0), 64.0), floor(w / 4096.0));
 	vec2 l = COLOR.rg * COLOR.rg * 4.0;
-	vec3 day = day_in(sky_up, sky_down, sun_light);
-	light = lamp_light * (l.x * lamps) + day * (l.y * open) + ember_light * (ember * embers) + vec3(0.15, 0.135, 0.12);
-	light *= covered;
-	light *= rest(light);
+	light = lamp_light * (l.x * lamps) + ember_light * (ember * embers) + vec3(0.15, 0.135, 0.12);
+	if (outside) {
+		light *= covered;
+		light = light * rest(light) * min(lamps, 1.0) + (mix(sky_down, sky_up, 0.62) * OUT_SKY + sun_light * (OUT_SUN * sun_sees(at))) * (mix(0.16, 1.0, l.y / (l.y + 0.12)) * covered);
+	} else {
+		light += day_in(sky_up, sky_down, sun_light) * (l.y * open);
+		light *= covered;
+		light *= rest(light);
+	}
 }
 
 void fragment() {
