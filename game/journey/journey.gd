@@ -12,6 +12,7 @@ const TAIL_AT := Vector2(-OpenCart.HALF.x - 0.38, OpenCart.EDGE - OpenCart.HALF.
 const AWAY := Vector3(200.0, -20.0, 0.0)     # what doesn't come along has to be somewhere
 const LAMPS := [Vector3(-OpenCart.HALF.x - 0.06, 1.93, 0.36), Vector3(OpenCart.HALF.x + 0.06, 1.93, 0.36)]      # on two poles at the front corners
 const GONE := [1, 2, 4, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 6006, 6007, 6011, 6012, 6013, 6014, 39861]      # the second pots and boards, cream, bread, nuts, what doubles in the second rest: they are for later
+const TRAY := Trays.FIRST
 const FIXED := ["rest", "tray"]              # what stands fast on the open cart and goes where it goes: the rest with the knives, the tray with salt and spoon
 const TABLES := ["cutting", "stoves", "end_right"]
 const SLATE := Vector3(-OpenCart.HALF.x + 0.02, OpenCart.TOP + Slate.HANGS, 0.10)      # on a post of its own: between the two poles, so that none stands before it, beside the shelf, and inside of the back board when that is folded up
@@ -351,19 +352,51 @@ func _lay(all: bool) -> void:
 					p[2] = it.home
 	for spot: String in TABLES:
 		kitchen.take_table(spot)
-	for l: Array in [[0, on_tail(0.20, -0.13, PI * 0.5)], [3, Transform3D(Places.on_counter("jug").basis, Vector3(0.31, 1.002, -0.16))], [6, on_bed(1.14, -0.02, 0, 0.002)],
-			[39860, on_bed(0.70, -0.275, 0, 0.002)],      # the jug stands between two who ride on the side, the tray behind them
-			[29, on_bed(1.39, -0.25, 30, 0.002)], [31, on_bed(1.39, -0.25, 10, 0.042)], [30, on_bed(1.39, -0.05, 80, 0.002)], [7, on_bed(1.39, -0.05, 140, 0.042)]]:      # and the bowls in two piles at its end
-		var it := kitchen.thing(l[0])
-		if it == null:
-			continue
-		it.home = l[1]
-		for p: Array in kitchen._laid:
-			if p[1] == l[0]:
-				p[2] = l[1]
-		if all:
-			it.global_transform = l[1]
-			it.reset_physics_interpolation()
+	var lie := _lies()
+	for id: int in lie:
+		_lay_at(id, lie[id], all)
+
+
+func _lay_at(id: int, at: Transform3D, now: bool) -> void:
+	var it := kitchen.thing(id)
+	if it == null:
+		return
+	it.home = at
+	for p: Array in kitchen._laid:
+		if p[1] == id:
+			p[2] = at
+	if now:
+		it.global_transform = at
+		it.reset_physics_interpolation()
+
+
+## Where the first board, the jug, the tray and the bowls lie on the open cart: number -> place. The jug stands between two who ride on the side, the tray
+## behind them, the bowls in two piles at its end
+func _lies() -> Dictionary:
+	var out := {0: on_tail(0.20, -0.13, PI * 0.5), 3: Transform3D(Places.on_counter("jug").basis, Vector3(0.31, 1.002, -0.16)), 6: on_bed(1.14, -0.02, 0, 0.002), TRAY: on_bed(0.70, -0.275, 0, 0.002),
+		7: on_bed(1.39, -0.05, 140, 0.042)}
+	var three := [on_bed(1.39, -0.25, 30, 0.002), on_bed(1.39, -0.05, 80, 0.002), on_bed(1.39, -0.25, 10, 0.042)]
+	for p: Array in kitchen._laid:                           # their numbers come after all that lies on the table, and that is more in a test than in the real game
+		if p[0] == "bowl" and p[1] > 7 and p[1] < 100 and three:
+			out[p[1]] = three.pop_front()
+	return out
+
+
+## and where this one goes that only comes now (evening/kits.gd), wherever the first cart stands today. `other`: where it lies in the endless game.
+## There it goes if it has no place of its own on the first cart, and as soon as the kitchen cart stands there, which is laid like that one
+func place_of(id: int, other: Transform3D) -> Transform3D:
+	var on_kitchen := kitchen_cart.stage == KitchenComes.DONE and absf(other.origin.x) < Kitchen.TABLE.x and absf(other.origin.z) < Kitchen.TABLE.y
+	return other if on_kitchen or not _lies().has(id) else stand * _lies()[id]
+
+
+## the carry tray has come: one of them, on the cart. Once there is a kitchen it waits on that, as in the endless game
+func has_tray() -> void:
+	for p: Array in kitchen._laid.duplicate():
+		if p[1] == TRAY + 1:
+			kitchen._laid.erase(p)
+	kitchen.remove_item(TRAY + 1)
+	if kitchen_cart.stage != KitchenComes.DONE:
+		_lay_at(TRAY, place_of(TRAY, Transform3D()), true)
 
 
 ## a place on the bed of the cart
@@ -912,8 +945,8 @@ func next_gift(g: Gifts) -> String:
 		return "kitchen"
 	if g.slots.slice(0, Gifts.BY_ROAD).any(func(s: Dictionary) -> bool: return not s.is_empty()):
 		return ""
-	for id: String in ["cushions", "sack_8", "mittens"]:
-		if id not in g.owned and g.slot_of(id) < 0:
+	for id: String in ["beef", "blades", "catdish", "jug", "cushions", "tray", "baskets", "sack_8", "rods", "saws", "barrow", "mittens"]:
+		if id not in g.owned and g.slot_of(id) < 0 and not Worth.gift(id).is_empty() and Gifts.there(Worth.gift(id)):
 			return id
 	return ""
 

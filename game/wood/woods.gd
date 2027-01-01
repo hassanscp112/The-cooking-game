@@ -81,15 +81,27 @@ func _ready() -> void:
 	kitchen.make("axe", AXE, _stuck_at(block_top.origin + Vector3(0.05, 0, 0.02), 0.6))
 	(kitchen.thing(AXE) as WoodTool).stick(kitchen.thing(AXE).home)
 	_stock()
-	for e: Array in [["saw", SAW, 0], ["long_saw", LONG_SAW, 1]]:      # they wait at a trunk
-		var t := trunks[e[2]]
-		kitchen.make(e[0], e[1], saw_on(t, e[0]))
-		(kitchen.thing(e[1]) as WoodTool).stick(kitchen.thing(e[1]).home)
+	for number: int in [SAW, LONG_SAW, BARROW]:
+		lay(number)
+	_new_day.call_deferred()
+
+
+## Saws and wheelbarrow at their places, unless they are there already: a new cart gets them later, see evening/kits.gd
+func lay(number: int) -> void:
+	if kitchen.thing(number):
+		return
+	if number == BARROW:
+		kitchen.make("barrow", BARROW, parked()).settle()
+		return
+	var kind := "saw" if number == SAW else "long_saw"       # they wait at a trunk
+	kitchen.make(kind, number, saw_on(trunks[0 if number == SAW else 1], kind))
+	(kitchen.thing(number) as WoodTool).stick(kitchen.thing(number).home)
+
+
+static func parked() -> Transform3D:
 	var bw := Vector2(PARKED[0], PARKED[1])
 	var bb := Basis(Vector3.UP, deg_to_rad(PARKED[2]))
-	var b := kitchen.make("barrow", BARROW, Barrow.resting(Transform3D(bb, Vector3(bw.x, 0, bw.y) + bb * Barrow.HANDS))) as Barrow
-	b.settle()
-	_new_day.call_deferred()
+	return Barrow.resting(Transform3D(bb, Vector3(bw.x, 0, bw.y) + bb * Barrow.HANDS))
 
 
 ## What a hand aims at that wants wood out of a heap: the heap as a thing. It is in no list and never moves by itself

@@ -149,6 +149,14 @@ func on_jetty(p: Vector2) -> bool:
 
 
 ## a place on the ground at the jetty's foot: so far back from it and so far to its right
+## the same on the ground plan, for whoever brings the rods (evening/gifts.gd): then all of this isn't there yet
+static func beside(back: float, right: float) -> Vector2:
+	var j: Dictionary = Clearing.camp().jetty
+	var a := Vector2(j.from[0], j.from[1])
+	var way := (Vector2(j.to[0], j.to[1]) - a).normalized()
+	return a - way * back + Vector2(-way.y, way.x) * right
+
+
 func _beside(back: float, right: float) -> Transform3D:
 	var j := _jetty()
 	var p: Vector2 = j.from - j.way * back + j.side * right
@@ -192,6 +200,8 @@ func _stand() -> void:
 ## Where hazel grows (whatever is in the group "hazel"), the first rod is there from the start and the others are made by hand.
 ## In a forest without it all four stand there
 func _first() -> void:
+	if not is_inside_tree():                                 # a new cart has no rods yet: they went before this picture was over
+		return
 	if get_tree().get_nodes_in_group("hazel").is_empty():
 		return
 	for i in range(1, RODS):
