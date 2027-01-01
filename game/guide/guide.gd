@@ -159,6 +159,9 @@ func _soup() -> Dictionary:
 	var ml := b.amount() if b else 0.0
 	var kinds := Meal.foods(d).size() if d else 0
 	_tasted = _tasted and kinds > 0                          # another soup, another taste
+	var eats := _eats(l, pot, held)                          # a full bowl, and somebody waits: whatever the rest in the pot lacks by now, that comes first
+	if eats.key == "serve":
+		return eats
 	if ml < WATER * (1.0 if kinds == 0 else 0.3):
 		return _water(l, pot, held, ml)
 	if kinds == 0:                                           # with a bucket in one hand there is none left for the next things

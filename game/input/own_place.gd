@@ -13,6 +13,7 @@ const TIE := 0.012               # when in doubt, its own place
 
 var f: FlatHands
 var to: Variant = null           # Transform3D: meant right now
+var asleep := false              # a finger has sent you here for something else: see touch.gd
 var back := Vector3.INF          # the same for a full pot over the ground, for the job that pours it out: a short click puts it there (throw_out.gd)
 var _of := 0
 var _from := {}                  # id of a thing -> {at, round: {what touched it there: its place}}
@@ -49,6 +50,8 @@ func look() -> void:
 	var was: Variant = to if it and _of == it.id else null
 	to = null
 	if it == null or not f.state in [FlatHands.CARRY, FlatHands.OUT] or f.by_finger and not f.grip and f.state != FlatHands.OUT or f._touched or f.laying.is_turned():
+		return
+	if asleep or f.state == FlatHands.OUT and f._fresh:                # it was taken with this very press and is dragged away from there: it goes to where one lets go
 		return
 	if it is Haul or it is FireLoad or it is RoofPart or it is Animal or it.card.has("hangs") or it.on_the_road:
 		return
@@ -148,6 +151,8 @@ func _wins(it: Item, own: Dictionary, d: float, a: Vector3, n: Vector3) -> bool:
 	if f.job in ["", "put", "throw", "offer", "empty"]:
 		return true
 	var on := f.over
+	if f.by_finger and not own.home and f.job in ["drop", "pour", "cover"]:      # no word under the dot says before a tap what it will do: on a pot it means the pot
+		return false
 	if on == it:                                             # a sack that would be emptied there. Dough is pulled and rolled over its own place as anywhere
 		return not (it is Food or it is Dough or it is NoodleBundle)
 	if on == null or f._job and not own.home:                # you have just laid the rolling pin down on the dough: taken up again it is for rolling

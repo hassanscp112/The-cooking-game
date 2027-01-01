@@ -74,6 +74,7 @@ var _stamp := ""
 var _stamp_t := 0.0
 var _toast_t := 0.0
 var _toast_light := false
+var _toast_off := Vector2.ZERO   # how far its two ends are from the edges of the picture
 var _note_t := 0.0
 var _jump_t := 0.0
 var _throw_t := 0.0
@@ -1324,6 +1325,19 @@ func toast(t: String, seconds := 3.5, light := false) -> void:
 	_toast_t = seconds
 
 
+## In the corner hangs the guide's paper: a line too long to stand beside it in the middle makes room, and is broken before the buttons on the other side
+func _toast_aside(dt: float) -> void:
+	var paper := guide.ends()
+	var wide := _toast.get_theme_font("font").get_string_size(_toast.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _toast.get_theme_font_size("font_size")).x
+	var to := Vector2.ZERO
+	if paper > 0.0 and (size.x - wide) * 0.5 < paper + 24.0:
+		to = Vector2(paper + 24.0, -(size.x - (show_at() if can_show() else orders_at()).x + MENU * _size() + 24.0) if touch else -24.0)
+	_toast_off = _toast_off.lerp(to, 1.0 - exp(-dt * 12.0)) if _toast_off.distance_to(to) > 0.5 else to
+	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if _toast_off != Vector2.ZERO else TextServer.AUTOWRAP_OFF
+	_toast.offset_left = _toast_off.x
+	_toast.offset_right = _toast_off.y
+
+
 var _burnt := false              # a sign was there in the last frame
 
 
@@ -1371,6 +1385,7 @@ func _process(dt: float) -> void:
 	if _toast_t > 0.0:
 		_toast_t -= dt
 		_toast.modulate.a = clampf(_toast_t * 2.0, 0, 1) if not (_toast_light and board.open()) else 0.0
+		_toast_aside(dt)
 	if _note_t > 0.0:
 		_note_t -= dt
 		_note.modulate.a = clampf(_note_t, 0, 1)

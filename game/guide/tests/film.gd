@@ -4,6 +4,7 @@ extends "res://tests/menu_play.gd"
 ##   hold_till KEY S        down until the guide says something new, or KEY, at most S seconds
 ##   till KEY S             waits for that sheet                      sheet          what one reads now, what the dot is on and what a press would do
 ##   cut_in KIND WIDTH      one of these, cut, is in the cooks' pot
+##   toast WORDS            a line at the top of the picture, as when friends can't join
 ##   water_in ML            so much water is in the cooks' pot
 ##   clip, endclip          with --write-movie: from here to there every picture is drawn, and it says which ones these are
 
@@ -31,6 +32,8 @@ func _do(c: String) -> void:
 				await get_tree().process_frame
 				t += get_process_delta_time()
 				me.place = a.lerp(b, smoothstep(0.0, 1.0, minf(t / s, 1.0)))
+		"toast":
+			main.hud.toast(" ".join(w.slice(1)))
 		"water_in":
 			(main.kitchen.get_node("Liquids") as Liquids).brews[_guide().pot_now().id] = Brew.new({water = float(w[1])}, 15.0)
 		"cut_in":

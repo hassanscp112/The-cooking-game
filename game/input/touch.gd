@@ -402,6 +402,8 @@ func _process(dt: float) -> void:
 		return
 	errand.flat = flat
 	_now += dt
+	if _press == 0 and _free():
+		flat.empty.asleep = false
 	if not _free() or _press > 0:
 		_works = _now
 	if not Sfx.own.is_valid():
@@ -499,6 +501,7 @@ func _arrived() -> void:
 	if flat.job == "" and flat._touched == null or flat.job in ["shove", "throw"] or _for_feet():
 		flat.by_finger = false
 		return
+	flat.empty.asleep = errand.for_thing()                       # walked up to a pot, one doesn't mean the empty place behind it
 	for n: Finger in _f.values():
 		if n.what == "wait" and n.sent:                              # still down: then it holds on
 			var at := flat.at

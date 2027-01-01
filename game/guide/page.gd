@@ -121,6 +121,11 @@ func _steps() -> bool:
 	return _sheet.get("step", -1) >= 0
 
 
+## how far it reaches into the picture, 0: nothing hangs there
+func ends() -> float:
+	return hud._safe.position.x + CORNER.x + _size().x if is_visible_in_tree() and _sheet and _in > 0.0 else 0.0
+
+
 func _size() -> Vector2:
 	if _words.is_empty():
 		return Vector2.ZERO
