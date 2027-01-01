@@ -229,9 +229,11 @@ func can() -> Dictionary:
 					makes.append(m)
 	var foods := {}
 	var pantry := kitchen.get_node_or_null("Pantry")
+	var stock := kitchen.get_node_or_null("Stock") as Stock
+	var there := func(kind: String) -> bool: return pantry.has(kind) and (stock == null or stock.enough(kind))      # nobody asks for what has run out
 	if pantry:
 		for kind: String in Pantry.lines():
-			if pantry.has(kind):
+			if there.call(kind):
 				foods[Larder.SAME.get(kind, kind)] = true
 	var market := kitchen.get_node_or_null("Market") as Market
 	for it in kitchen.items:
@@ -244,7 +246,7 @@ func can() -> Dictionary:
 		foods[k] = true
 	var book := []                                           # what is in the notebook and can be cooked here today
 	for p: Dictionary in pages:
-		if p.dish.get("what", "soup") in makes and not (pantry and Array(Meal.foods(p.dish)).any(func(f: String) -> bool: return Pantry.lines().has(f) and not pantry.has(f))):
+		if p.dish.get("what", "soup") in makes and not (pantry and Array(Meal.foods(p.dish)).any(func(f: String) -> bool: return Pantry.lines().has(f) and not there.call(f))):
 			book.append(p)
 	var asked := slips.values().any(func(s: Dictionary) -> bool: return s.get("page_asked", "") != "" and s.by != "door")
 	return {makes = makes, foods = foods.keys(), day = Day.number, book = book, last = last, recent = recent, asked = asked, rain = JourneyRain.now > 0.5}

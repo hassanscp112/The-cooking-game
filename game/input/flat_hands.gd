@@ -59,6 +59,8 @@ var done := {}                   # jobs you have really done once: no more pictu
 
 var jobs: Array[HandJob] = []    # every file in input/jobs/
 var _either: Array[HandJob] = []  # and those that either hand can do
+var _backs: Array[HandJob] = []   # and those with an answer of their own to "put it away"
+var puts_back: HandJob            # the one that would give it right now
 var _job: HandJob                # the one that fits here, or runs
 
 var _was := false
@@ -163,6 +165,8 @@ func _init() -> void:
 				_more = j
 			if j.either():
 				_either.append(j)
+			if j.get_script().get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == "fits_back"):
+				_backs.append(j)
 	var end := jobs.filter(func(j: HandJob) -> bool: return j.last())
 	for j in end:
 		jobs.erase(j)
@@ -269,7 +273,12 @@ func frame(dt: float) -> void:
 		_back_t = 0.0
 	elif state in [FREE, CARRY, OUT]:
 		back = false
-		_put_away()
+		if puts_back and state != OUT:
+			_job = puts_back
+			job = _job.title()
+			_start_job()
+		else:
+			_put_away()
 		if state == FREE and other().held:                   # that hand is empty now: the one that still has something leads
 			_lead_with(1 - lead)
 			_go(CARRY)
@@ -633,6 +642,7 @@ func _see() -> void:
 			j.forget()
 	over = null
 	job = ""
+	puts_back = null
 	_spot = Vector3.INF
 	_hit = _find()
 	if _hit and not is_instance_valid(_hit.collider):         # eaten or gone in this very moment
@@ -642,6 +652,10 @@ func _see() -> void:
 		_with = lead
 		_aim_throw(hand().held)
 		return
+	for j in _backs:
+		if j.fits_back(hand().held, _hit):
+			puts_back = j
+			break
 	_with = lead
 	if tray.see():
 		_touch(null)

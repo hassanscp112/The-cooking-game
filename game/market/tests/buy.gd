@@ -13,7 +13,7 @@ var ear := StandInShop.Listens.new()
 func tests() -> Array[Callable]:
 	super()
 	m = k.get_node("Market")
-	return [_every_ware, _full_shelves, _by_hand, _put_back, _both_hands, _basket, _every_cart_has_it, _in_two_places, _one_round, _press_by_press, _not_enough, _with_the_jar, _nobody_steals, _friend_later, _borrowed, _a_station, _sets_it_up, _todays_cut, _cut_in_the_basket, _every_cut_lies_still, _in_a_pot, _nobody_at_the_cart, _saved, _hours, _everybody_gone]
+	return [_every_ware, _full_shelves, _a_kilo, _another_kilo, _put_back, _both_hands, _basket, _full_basket, _in_two_places, _all_gone, _one_round, _press_by_press, _not_enough, _with_the_jar, _nobody_steals, _friend_later, _borrowed, _a_station, _sets_it_up, _todays_cut, _cut_in_the_basket, _every_cut_lies_still, _in_a_pot, _nobody_at_the_cart, _saved, _hours, _everybody_gone, _on_a_journey, _carried_home]
 
 
 func opens(shop: String) -> void:
@@ -43,19 +43,37 @@ func on_a_table(p: Vector3) -> bool:
 	return t != null and t.gap(Vector2(p.x, p.z)) < 0.05
 
 
-func on_shelf(id: String) -> Item:
-	return k.thing(s.stock.get(id, -1))
+## so many lie at this place
+func lie(place: String) -> int:
+	return s.shelves[place].left if s.shelves.has(place) else 0
 
 
-## off the shelf with it
-func grab(id: String) -> Item:
-	var it := on_shelf(id)
-	var p := it.global_position
+## what this cook has of it and hasn't paid
+func has(id: String) -> int:
+	return s.carries(c).get(id, 0)
+
+
+## stands where one sees it and looks at it
+func look_at_it(place: String) -> void:
+	var p: Vector3 = s.wares[place].origin
 	var q := r.to_local(p)
 	await at(p + Vector3.UP * 0.02, q.x * 0.35, clampf(q.z, -0.15, 1.2))
+
+
+## off the shelf with it: one press. Gives back what the hand has then, if there is no basket
+func grab(place: String) -> Item:
+	await look_at_it(place)
 	await click()
-	await wait(0.6)
-	return it
+	await wait(0.75)
+	return f.hand().held
+
+
+## a press of R
+func lays_back(place: String) -> void:
+	await look_at_it(place)
+	await wait(0.1)
+	f.back = true
+	await wait(0.9)
 
 
 ## before the counter, looking at its balance
@@ -97,18 +115,25 @@ func _every_ware() -> void:
 	var sum := 0
 	for id: String in Worth.WARES:
 		var w: Dictionary = Worth.WARES[id]
+		if not w.has("gift") and not Pantry.lines().has(id):      # its food isn't in the game yet
+			print("       not there yet: ", id)
+			continue
 		sum += w.price
-		var kind := Market.kind_of(id)
-		check("%s: a thing one can take" % id, Cards.all.has(kind) and Cards.all[kind].has("grips"), kind)
+		check("%s: a thing one can take" % id, Cards.all.has("ware_" + id) and Cards.all["ware_" + id].has("grips"), id)
+		check("%s: fits into the basket" % id, Cards.all["ware_" + id].get("trug", false) == true, id)
 		if w.has("gift"):
 			check("%s: comes to the cart" % id, Worth.gift(w.gift).get("price", 0) > 0 and Gifts.there(Worth.gift(w.gift)), Worth.gift(w.gift))
 		else:
-			check("%s: a crate at the cart" % id, Pantry.lines().has(id))
-	print("       everything together: %d coins" % sum)
+			check("%s: one knows how much it is, and it costs little" % id, w.get("lot", 0) > 0 and w.has("says") and w.price >= 1 and w.price <= 4, w)
+			var kilo: float = Cards.all[id].mass * w.lot if Worth.vessel(id) == "" else 1.0
+			if kilo < 0.95 or kilo > 1.3:
+				print("       %s: %s, %.2f kg for %d" % [id, w.says, kilo, w.price])
+			check("%s: paid, it is a thing again" % id, Worth.vessel(id) == "" and Market.paid_kind(id) == id or Market.paid_kind(id) == "" and Cards.all.has("bag_" + id), Market.paid_kind(id))
+	print("       one of everything: %d coins" % sum)
 	var odd := []
-	for id: String in Worth.WARES.keys() + Worth.CUTS.map(func(c_: Array) -> String: return c_[0]):
+	for id: String in Worth.for_sale() + Worth.CUTS.map(func(c_: Array) -> String: return c_[0]):
 		var n: String = Names.said(id) if not Worth.ware(id).has("gift") else Worth.ware(id).called
-		var card: Dictionary = Cards.all["ware_" + id if Worth.ware(id).has("cut") else Market.kind_of(id)]
+		var card: Dictionary = Cards.all["ware_" + id]
 		if n.begins_with("Ware") or card.get("called", Names.said(id)) != n:
 			odd.append([id, n, card.get("called")])
 	check("the word under the dot is what it is, not what the game calls it", odd.is_empty(), odd)
@@ -131,41 +156,76 @@ func y() -> Gifts:
 
 func _full_shelves() -> void:
 	await opens("grocery")
-	check("nothing lies there while nobody is near", s.stock.is_empty() and not k.items.any(func(it: Item) -> bool: return it.id >= Market.FIRST and it.id <= Market.LAST))
 	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
-	await wait(1.4)
-	check("one of everything lies on the shelf", s.stock.size() == s.wares.size() and s.foods().size() == Worth.for_sale("grocery").size() + 1, [s.stock.size(), s.wares.size(), s.foods().size()])
-	var off := []
-	for id: String in s.stock:
-		var it := on_shelf(id)
-		if it == null or it.global_position.distance_to(s.wares[id].origin) > 0.01:
-			off.append(id)
-	check("right where it belongs", off.is_empty(), off)
+	await wait(0.6)
+	check("a heap of everything", s.foods().size() == Worth.for_sale("grocery").size() and s.shelves.size() == s.wares.size(), [s.foods().size(), s.wares.size()])
+	var odd := []
+	for place: String in s.shelves:
+		var sh: Shelf = s.shelves[place]
+		if sh.left != sh.most or sh.most % sh.lot or sh.most < sh.lot * 4:
+			odd.append([place, sh.left, sh.most, sh.lot])
+	check("full, and only whole kilos", odd.is_empty(), odd)
+	check("sixteen tomatoes, and one sees sixteen", lie("tomato") == 16 and s.shelves.tomato.seen() == 16 and s.shelves.tomato._see.multimesh.visible_instance_count == 16, [lie("tomato"), s.shelves.tomato.seen()])
 	check("the keeper saw somebody come in", ear.heard.has("came_in"), ear.heard)
 	check("the purse lies on the counter", s._pouch.visible and s._pouch.collision_layer == 1)
-	var free := Worth.WARES.keys().filter(func(id: String) -> bool: return Worth.WARES[id].has("start"))
-	check("what every cart has from the first morning costs nothing", free.size() == 3 and free.all(func(id: String) -> bool: return id in Pantry.MORNING and Worth.WARES[id].price == 0 and m.has(id)), free)
-	check("and its slate says so", s._slates["onion"][2] == "have" and s._slates["garlic"][2] == "2", [s._slates["onion"][2], s._slates["garlic"][2]])
+	check("what the cart has costs nothing where nothing runs out", s._slates["onion"][2] == "have" and s._slates["carrot"][2] == "have" and s._slates["tomato"][2] == "1", [s._slates["onion"][2], s._slates["tomato"][2]])
 
 
-func _by_hand() -> void:
+## one press is a kilo, in the basket
+func _a_kilo() -> void:
 	has_coins(30)
-	var it := await grab("garlic")
-	check("garlic is in the hand", f.hand().held == it, f.hand().held)
-	check("its slate says somebody has it", await until(func() -> bool: return s._slates["garlic"][2] == "2b", 1.0), s._slates["garlic"][2])
-	check("the slate on the counter says what it costs", s._slates[""][2] == "2", s._slates[""][2])
-	await wait(1.2)
-	check("and the next one lies on the shelf", on_shelf("garlic") != null and on_shelf("garlic") != it and on_shelf("garlic").shelved)
-	await _pays(it)                                          # right away: between two tests everything goes home
+	await look_at_it("tomato")
+	await wait(0.5)
+	check("without a basket one can't carry four tomatoes", f.job == "full" and (f._job as EasyJob).ring().word == "Take a basket first" and (f._job as EasyJob).ring().grey, f.job)
+	await wear()
+	await look_at_it("tomato")
+	await wait(0.5)
+	check("under the dot stands how much a press takes", main.hud._word == "A kilo of tomatoes", main.hud._word)
+	await click()
+	check("a kilo is in the basket", await until(func() -> bool: return trug().things.size() == 4, 1.5) and has("tomato") == 4, trug().things)
+	check("and not on the shelf any more", lie("tomato") == 12 and s.shelves.tomato._see.multimesh.visible_instance_count == 12, lie("tomato"))
+	await wait(0.6)
+	check("the hand is free again", f.hand().held == null and not f.working())
+	check("its slate says somebody has it, and what it costs", await until(func() -> bool: return s._slates["tomato"][2] == "1b", 1.0), s._slates["tomato"][2])
+	check("the slate on the counter says what all of it costs", s._slates[""][2] == "1", s._slates[""][2])
 
 
-func _pays(it: Item) -> void:
+## press again, and it is more. And hold, then it goes on
+func _another_kilo() -> void:
+	await wear()
+	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
+	await wait(0.3)
+	s.shelves.tomato.by(99)
+	trug().things.clear()
+	await grab("tomato")
+	check("the first kilo", has("tomato") == 4 and lie("tomato") == 12, [has("tomato"), lie("tomato")])
+	await click()
+	await wait(0.75)
+	check("press again: another kilo, and nothing goes back", has("tomato") == 8 and lie("tomato") == 8, [has("tomato"), lie("tomato")])
+	check("the slate counts both", await until(func() -> bool: return s._slates["tomato"][2] == "2b" and s._slates[""][2] == "2", 1.0), [s._slates["tomato"][2], s._slates[""][2]])
+	f.grip = true
+	await wait(1.25)
+	f.grip = false
+	await wait(0.5)
+	check("hold: one after the other, until none is left", has("tomato") == 16 and lie("tomato") == 0 and s.shelves.tomato._see.multimesh.visible_instance_count == 0, [has("tomato"), lie("tomato")])
+	await click()
+	await wait(0.6)
+	check("an empty shelf gives nothing", has("tomato") == 16 and lie("tomato") == 0 and f.hand().held == null, has("tomato"))
+	var t := await buys()
+	check("four kilos for four coins", e.coins == 26 and m.has("tomato") and trug().things.size() == 16 and trug().things.all(func(o: Dictionary) -> bool: return o.kind == "tomato"), [e.coins, trug().things])
+	print("       it took %.1f s" % t)
+	check("the cooks have tomatoes", "tomato" in e.can().foods, e.can().foods)
+	check("it is known next time too", "food_tomato" in y().owned, y().owned)
+	check("the shelf says it is yours", s._slates["tomato"][2] == "have", s._slates["tomato"][2])
+
+
+func _pays() -> void:
 	await at_counter()
 	await wait(0.1)
 	var j := f._job as EasyJob
-	check("the ring says what a hold does", f.job == "pay" and j != null and j.ring().word == "Buy for 2 coins" and not j.ring().grey and j.ring().part == 0.0, [f.job, j.ring() if j else null])
+	check("the ring says what a hold does", f.job == "pay" and j != null and j.ring().word == "Buy for 3 coins" and not j.ring().grey and j.ring().part == 0.0, [f.job, j.ring() if j else null])
 	f.grip = true
-	check("it lies on the tray", await until(func() -> bool: return s.on_tray == ["garlic"], 1.5), [s.on_tray, f.hand().held])
+	check("it lies on the tray", await until(func() -> bool: return s.on_tray == {oil = 1}, 1.5), [s.on_tray, f.hand().held])
 	check("half of it is done", absf(j.part() - 0.5) < 0.01, j.part())
 	check("the keeper sees it", ear.heard.has("weighs"), ear.heard)
 	var low := {tilt = 0.0}
@@ -176,8 +236,8 @@ func _pays(it: Item) -> void:
 	await wait(0.1)
 	check("the hand has it by the neck", f.hand().shown.origin.distance_to(s.neck()[0]) < 0.12, f.hand().shown.origin.distance_to(s.neck()[0]))
 	var rung := {high = 0.0, over = -1.0}
-	check("it is paid", await until(func() -> bool: return m.has("garlic"), 2.0), [e.coins, s.inside, s.on_tray])
-	check("the ring is full", j.part() == 1.0 and j.ring().word == "Buy for 2 coins", j.ring())
+	check("it is paid", await until(func() -> bool: return m.has("oil"), 2.0), [e.coins, s.inside, s.on_tray])
+	check("the ring is full", j.part() == 1.0 and j.ring().word == "Buy for 3 coins", j.ring())
 	await until(func() -> bool:
 		rung.high = maxf(rung.high, absf(s._sway.x))
 		rung.over = maxf(rung.over, s._tilt)
@@ -185,53 +245,80 @@ func _pays(it: Item) -> void:
 	check("the plank tips over and the bell swings", rung.over > 0.6 and rung.high > 0.15, rung)
 	check("nobody has to let go for that", not f.working())
 	f.grip = false
-	check("coins", e.coins == 28 and s.inside == 0 and s.on_tray.is_empty(), [e.coins, s.inside, s.on_tray])
-	check("the cooks have garlic", "garlic" in e.can().foods, e.can().foods)
-	check("it is known next time too", "food_garlic" in y().owned, y().owned)
+	check("coins", e.coins == 47 and s.inside == 0 and s.on_tray.is_empty(), [e.coins, s.inside, s.on_tray])
 	check("the keeper heard coins and is content", ear.heard.has("coin") and ear.heard.has("paid"), ear.heard)
-	check("the shelf says it is yours", s._slates["garlic"][2] == "have", s._slates["garlic"][2])
 	await wait(0.6)
 	check("the purse is back on the counter", s.payer == 0 and s._pouch.global_position.distance_to(s._lies.origin) < 0.01, s._pouch.global_position - s._lies.origin)
-	check("and says how many are left", s._have[2] == "28", s._have[2])
+	check("and says how many are left", s._have[2] == "47", s._have[2])
 	check("the hands are free for the next thing", f.hand().held == null and f.other().held == null)
-	check("the keeper clears the tray", await until(func() -> bool: return not is_instance_valid(it) or not it.is_inside_tree(), 5.0), it)
 
 
+## R puts a kilo back, and only that
 func _put_back() -> void:
-	var it := await grab("lemon")
-	check("a lemon", f.hand().held == it, f.hand().held)
-	await wait(1.2)
+	await wear()
+	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
+	trug().things.clear()
+	var full := lie("lemon")
+	await look_at_it("lemon")
+	await wait(0.1)
+	check("nothing to put back yet", f.puts_back == null and main.hud._backs == "", main.hud._backs)
 	await grab("lemon")
-	check("press there again and it goes back", f.hand().held == null and not is_instance_valid(it), [f.hand().held, it])
-	check("one lies there", on_shelf("lemon") != null and on_shelf("lemon").shelved)
+	await click()
+	await wait(0.75)
+	check("ten lemons", has("lemon") == 10 and lie("lemon") == full - 10, [has("lemon"), lie("lemon")])
+	check("the button says what it does", main.hud._backs == "Put a kilo back" and main.hud.can_put_away(), main.hud._backs)
+	await lays_back("lemon")
+	check("R: a kilo lies there again", has("lemon") == 5 and lie("lemon") == full - 5 and s.shelves.lemon.seen() == full - 5, [has("lemon"), lie("lemon"), s.shelves.lemon.seen()])
+	await lays_back("lemon")
+	check("and again", has("lemon") == 0 and lie("lemon") == full and trug().things.is_empty(), [has("lemon"), lie("lemon")])
+	check("then there is nothing more to put back", f.puts_back == null and main.hud._backs == "", main.hud._backs)
 	await at_counter()
 	await wait(0.2)
 	check("and nothing is to be paid", f.job != "pay", f.job)
 
 
-## without a basket: two hands, two things, and a sack for both of them
+## without a basket: two hands, two things
 func _both_hands() -> void:
+	puts_basket_away()
 	has_coins(50)
-	await grab("spinach")
-	await grab("chili")
-	var has := [k.my_cook().hands[0].held, k.my_cook().hands[1].held].map(func(i: Item) -> String: return i.kind if i else "")
-	has.sort()
-	check("one in each hand", has == ["chili", "spinach"], has)
-	await grab("turmeric")
+	var it := await grab("oil")
+	check("a flask is in the hand", it != null and it.kind == "ware_oil" and lie("oil") == 3, [it, lie("oil")])
+	await lays_back("oil")
+	check("R: it stands there again", f.hand().held == null and not is_instance_valid(it) and lie("oil") == 4, [f.hand().held, lie("oil")])
+	await grab("oil")
+	await _pays()
+	await grab("honey")
+	await grab("lentils")
+	var has_ := [k.my_cook().hands[0].held, k.my_cook().hands[1].held].map(func(i: Item) -> String: return i.kind if i else "")
+	has_.sort()
+	check("one in each hand, a bag of lentils too", has_ == ["ware_honey", "ware_lentils"], has_)
+	await look_at_it("turmeric")
+	await wait(0.1)
 	check("a grey ring says what to do", f.job == "full" and (f._job as EasyJob).ring().word == "Take a basket first" and (f._job as EasyJob).ring().grey, f.job)
-	check("the third one stays where it is", on_shelf("turmeric") != null and on_shelf("turmeric").shelved and s.carries(c).size() == 2, s.carries(c))
+	await click()
+	await wait(0.5)
+	check("the third one stays where it is", lie("turmeric") == 4 and s.carries(c).size() == 2, s.carries(c))
 	var t := await buys()
-	check("one hold buys both", m.has("spinach") and m.has("chili") and e.coins == 41 and c.hands[0].held == null and c.hands[1].held == null, [e.coins, s.on_tray, c.hands[0].held, c.hands[1].held])
-	print("       it took %.1f s" % t)
-	var it := await grab("lentils")
-	check("a sack in both arms", c.hands[0].held == it and c.hands[1].held == it, [c.hands[0].held, c.hands[1].held])
-	t = await buys()
-	check("is bought like everything else", m.has("lentils") and e.coins == 36 and c.hands[0].held == null and c.hands[1].held == null, [e.coins, s.on_tray, c.hands[0].held])
+	check("one hold buys both", m.has("honey") and m.has("lentils") and e.coins == 41 and c.hands[0].held == null and c.hands[1].held == null, [e.coins, s.on_tray, c.hands[0].held, c.hands[1].held])
 	print("       it took %.1f s" % t)
 
 
 func trug() -> Trug:
 	return k.get_node("Gather").trug_of(k.me())
+
+
+## what is in the basket -> how many
+func in_it() -> Dictionary:
+	var n := {}
+	for o: Dictionary in trug().things if trug() else []:
+		n[o.kind] = n.get(o.kind, 0) + 1
+	return n
+
+
+## somewhere outside
+func puts_basket_away() -> void:
+	if trug():
+		k.get_node("Gather").act("lay", [trug().id, Transform3D(Basis(), Vector3(AT.x + 6.0, Clearing.high(AT + Vector2(6, 8)), AT.y + 8.0)), false])
 
 
 func wear() -> void:
@@ -242,66 +329,55 @@ func wear() -> void:
 
 func _basket() -> void:
 	await wear()
+	trug().things.clear()
 	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
-	await wait(1.4)
-	for id: String in ["tomato", "cucumber", "oil", "black_pepper"]:
+	await wait(0.3)
+	for id: String in ["spinach", "cucumber", "black_pepper", "chili"]:
 		await grab(id)
 	await wait(0.4)
-	var kinds: Array = trug().things.map(func(o: Dictionary) -> String: return o.kind)
-	kinds.sort()
-	check("everything goes into the basket", kinds == ["cucumber", "tomato", "ware_black_pepper", "ware_oil"], kinds)
+	check("everything goes into the basket", s.carries(c) == {spinach = 3, cucumber = 4, black_pepper = 1, chili = 6} and trug().things.size() == 14, s.carries(c))
 	check("the hand is free again", f.hand().held == null, f.hand().held)
-	await grab("oil")
-	check("press on the oil again: it is back on the shelf", not trug().things.any(func(o: Dictionary) -> bool: return o.kind == "ware_oil") and f.hand().held == null, trug().things)
-	await wait(1.2)
-	await grab("oil")
-	check("and in again", trug().things.size() == 4, trug().things)
 	var t := trug()
 	has_coins(40)
 	var secs := await buys()
-	check("one hold pays it all", e.coins == 23 and m.has("tomato") and m.has("oil") and m.has("black_pepper") and m.has("cucumber"), [e.coins, y().owned])
+	check("one hold pays it all", e.coins == 35 and m.has("spinach") and m.has("chili") and m.has("black_pepper") and m.has("cucumber"), [e.coins, y().owned])
 	check("in less than five seconds", secs < 5.0, secs)
 	print("       it took %.1f s" % secs)
 	check("the basket is back on the arm", await until(func() -> bool: return t.worn == k.me(), 1.0), t.worn)
-	check("the keeper keeps the jars, the vegetables stay in there", t.things.map(func(o: Dictionary) -> String: return o.kind) in [["tomato", "cucumber"], ["cucumber", "tomato"]], t.things)
+	check("the keeper keeps the bowl, the vegetables stay in there", t.things.size() == 13 and t.things.all(func(o: Dictionary) -> bool: return o.kind in ["spinach", "cucumber", "chili"]), t.things)
 	await stand(AT.x, AT.y + 8.0, Vector3(AT.x, 1.0, AT.y + 12.0))
-	await wait(0.5)
-	check("nothing of it is taken away outside", t.things.size() == 2, t.things.size())
-	check("nobody asks for what only lies in the shop", "tomato" in e.can().foods and "honey" not in e.can().foods and "pumpkin" not in e.can().foods, e.can().foods)
+	await wait(0.8)
+	check("nothing of it is taken away outside", t.things.size() == 13, t.things.size())
+	check("nobody asks for what only lies in the shop", "cucumber" in e.can().foods and "pumpkin" not in e.can().foods, e.can().foods)
 
 
-## an onion lies there too: one may take it, and nobody wants coins for it
-func _every_cart_has_it() -> void:
+## as much as goes in, and then the ring is grey
+func _full_basket() -> void:
 	await wear()
 	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
-	await wait(1.4)
-	var n := trug().things.size()
-	var onions := func() -> int: return trug().things.filter(func(o: Dictionary) -> bool: return o.kind == "onion").size()
-	await grab("onion")
-	await wait(0.4)
-	check("an onion is in the basket", onions.call() == 1 and trug().things.size() == n + 1, trug().things)
-	await wait(1.2)
-	check("and the next one lies on the shelf", on_shelf("onion") != null and on_shelf("onion").shelved)
-	check("there is nothing to pay", s.carries(c).is_empty() and s._slates[""][2] == "", [s.carries(c), s._slates[""][2]])
-	await at_counter()
-	await wait(0.2)
-	check("and at the counter nobody asks for anything", f.job != "pay", f.job)
-	await stand(AT.x, AT.y + 8.0, Vector3(AT.x, 1.0, AT.y + 12.0))
-	await wait(1.0)
-	check("outside it is still there", onions.call() == 1, trug().things)
+	trug().things.clear()
+	for i in 12:
+		if not trug().holds("ware_pumpkin", 1):
+			break
+		k.get_node("Gather")._throw("ware_pumpkin", trug().global_transform, trug())
+		await wait(0.1)
+	await wait(0.6)
+	await look_at_it("potato")
+	await wait(0.1)
+	check("a full basket says so", f.job == "full" and (f._job as EasyJob).ring().word == "No more room", [f.job, trug().things.size()])
+	trug().things.clear()
+
 
 
 ## honey stands in two places, and beside the second one there is a row that is only painted: one can take it wherever one sees it
 func _in_two_places() -> void:
 	await wear()
+	trug().things.clear()
 	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
-	await wait(1.4)
-	check("one lies in either place", on_shelf("honey") != null and on_shelf("honey_2") != null and s.foods().count("honey") == 1 and "honey_2" not in s.foods(), s.stock)
-	check("either has its slate", s._slates["honey"][2] == "12" and s._slates["honey_2"][2] == "12", [s._slates["honey"][2], s._slates["honey_2"][2]])
-	var first := on_shelf("honey")
-	var it := on_shelf("honey_2")
+	await wait(0.3)
+	check("it stands in either place", lie("honey") == 3 and lie("honey_2") == 4 and s.foods().count("honey") == 1 and "honey_2" not in s.foods(), [lie("honey"), lie("honey_2")])
 	var row: Vector3 = (r.find_child("also_honey_1", true, false) as Node3D).global_position
-	for w: Array in [["the pot", it.global_position + Vector3.UP * 0.05], ["its slate", (r.find_child("price_honey_2", true, false) as Node3D).global_position], ["the painted ones beside it", row + Vector3(0.1, 0.03, 0)]]:
+	for w: Array in [["the pots", s.wares.honey_2.origin], ["their slate", (r.find_child("price_honey_2", true, false) as Node3D).global_position], ["the painted ones beside them", row + Vector3(0.1, 0.03, 0)]]:
 		await at(w[1], 1.0, 1.5)
 		await wait(0.1)
 		check("a look at %s means the honey there" % w[0], f.job == "take" and f._job.get("_id") == "honey" and f._job.get("_at") == "honey_2", [f.job, f._job.get("_id") if f._job else "", f._job.get("_at") if f._job else ""])
@@ -310,41 +386,67 @@ func _in_two_places() -> void:
 	check("beside them it doesn't", f.job != "take", f.job)
 	await at(row, 1.0, 1.5)
 	await click()
-	check("a press takes the one that stands there", await until(func() -> bool: return "honey" in s.carries(c), 2.5) and (not is_instance_valid(it) or not it.shelved) and on_shelf("honey") == first and first.shelved, [s.carries(c), it])
-	await wait(1.4)
-	check("and the next one is there", on_shelf("honey_2") != null and on_shelf("honey_2") != it and on_shelf("honey_2").shelved)
-	check("both slates say that somebody has it", s._slates["honey"][2] == "12b" and s._slates["honey_2"][2] == "12b", [s._slates["honey"][2], s._slates["honey_2"][2]])
-	await grab("honey")
-	check("in the other place it goes back too", await until(func() -> bool: return "honey" not in s.carries(c), 1.5), s.carries(c))
+	await wait(0.9)
+	check("a press takes one that stands there", lie("honey_2") == 3 and lie("honey") == 3 and in_it() == {bag_honey = 1}, [lie("honey"), lie("honey_2"), trug().things])
+	trug().things.clear()
 
 
-## all that is left in this shop, in one round
+## the last kilo is sold: the heap is empty until somebody fills it
+func _all_gone() -> void:
+	await wear()
+	trug().things.clear()
+	has_coins(20)
+	await look_at_it("garlic")
+	f.grip = true
+	await wait(2.3)
+	f.grip = false
+	await wait(0.5)
+	check("all twenty are in the basket", has("garlic") == 20 and lie("garlic") == 0, [has("garlic"), lie("garlic")])
+	await buys()
+	check("paid, and gone from the shelf", e.coins == 16 and lie("garlic") == 0 and trug().things.size() == 20, [e.coins, lie("garlic"), trug().things.size()])
+	await wait(2.0)
+	check("nothing comes back by itself", lie("garlic") == 0 and s.shelves.garlic._see.multimesh.visible_instance_count == 0)
+	m.all(m.fills, ["grocery", {garlic = 20, tomato = 16}])
+	check("until it is filled", lie("garlic") == 20 and lie("tomato") == 16 and s.shelves.garlic._see.multimesh.visible_instance_count == 20, [lie("garlic"), lie("tomato")])
+
+
+## a kilo of all that is left in this shop, in one round
 func _one_round() -> void:
 	has_coins(200)
 	await wear()
+	trug().things.clear()
 	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
-	await wait(1.4)
+	await wait(0.3)
 	var had := e.coins
 	var cost := 0
-	var list := s.foods().filter(func(id: String) -> bool: return not m.has(id) and id not in ["honey", "lemon", "parsley"])
+	var list := s.foods().filter(func(id: String) -> bool: return not m.has(id) and id not in ["lemon", "parsley", "pumpkin"])
 	for id: String in list:
-		cost += Market.price(id)
+		if not trug().holds("ware_" + id, Worth.pieces(id)):
+			print("       no room any more for ", id)
+			continue
+		cost += Worth.cost(id, Worth.pieces(id))
 		await grab(id)
-	check("all of it fits into one basket, the sacks too", s.carries(c).size() == list.size() and f.hand().held == null, [list, s.carries(c), f.hand().held])
+	list = s.carries(c).keys()
+	check("a lot fits into one basket", list.size() >= 5 and f.hand().held == null, [list, s.carries(c), f.hand().held])
 	var secs := await buys(8.0)
-	check("%d things for %d coins in one hold" % [list.size(), cost], e.coins == had - cost and list.all(func(id: String) -> bool: return m.has(id)), [had, e.coins, list.filter(func(id: String) -> bool: return not m.has(id))])
+	check("%d kinds for %d coins in one hold" % [list.size(), cost], e.coins == had - cost and list.all(func(id: String) -> bool: return m.has(id)), [had, e.coins, list.filter(func(id: String) -> bool: return not m.has(id))])
 	check("not longer than five seconds", secs < 5.0, secs)
 	print("       it took %.1f s" % secs)
+	trug().things.clear()
 
 
 ## a short press lays it down, the next one pays. And what lies there can be taken off again
 func _press_by_press() -> void:
 	await wear()
-	k.get_node("Gather").act("lay", [trug().id, Transform3D(Basis(), Vector3(AT.x + 6.0, Clearing.high(AT + Vector2(6, 8)), AT.y + 8.0)), false])
-	has_coins(30)
-	var it := await grab("lemon")
+	puts_basket_away()
+	has_coins(300)
+	await opens("gear")
+	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
+	await wait(0.5)
+	var it := await grab("bowls")
+	check("a tag in the hand", it != null and it.kind == "ware_bowls", it)
 	await lays_down()
-	check("a short press only lays it down", s.on_tray == ["lemon"] and s.inside == 0 and e.coins == 30 and f.hand().held == null, [s.on_tray, s.inside, e.coins])
+	check("a short press only lays it down", s.on_tray == {bowls = 1} and s.inside == 0 and e.coins == 300 and f.hand().held == null, [s.on_tray, s.inside, e.coins])
 	await wait(1.0)
 	check("it stays lying there", s.over_tray(it.global_position) and it.linear_velocity.length() < 0.05, it.linear_velocity)
 	await stand(s.before().x, s.before().y, it.global_position)
@@ -352,48 +454,51 @@ func _press_by_press() -> void:
 	check("the ring is half full", f.job == "pay" and absf((f._job as EasyJob).part() - 0.5) < 0.01, f.job)
 	await click()
 	await wait(0.7)
-	check("a short press on the lemon takes it back", f.hand().held == it and s.on_tray.is_empty(), [f.hand().held, s.on_tray])
+	check("a short press on it takes it back", f.hand().held == it and s.on_tray.is_empty(), [f.hand().held, s.on_tray])
 	await lays_down()
 	await at_counter()
 	await stand(s.before().x, s.before().y, s.bowl_at())
 	await wait(0.1)
 	await click()
-	check("a short press beside it pays", await until(func() -> bool: return m.has("lemon"), 4.0) and e.coins == 26, [e.coins, s.on_tray])
+	check("a short press beside it pays", await until(func() -> bool: return m.has("bowls"), 4.0) and e.coins == 292, [e.coins, s.on_tray])
 	await wait(0.8)
-	var two := await grab("parsley")
+	await grab("bowls_2")
 	await at_counter()
 	f.grip = true
-	await until(func() -> bool: return s.on_tray == ["parsley"], 2.0)
+	await until(func() -> bool: return s.on_tray == {bowls_2 = 1}, 2.0)
 	f.grip = false
 	await wait(1.0)
-	check("let go on the way: it stays as far as it is", s.on_tray == ["parsley"] and not m.has("parsley") and s.payer == 0 and e.coins + s.inside == 26, [s.on_tray, s.payer, e.coins])
+	check("let go on the way: it stays as far as it is", s.on_tray == {bowls_2 = 1} and not m.has("bowls_2") and s.payer == 0 and e.coins + s.inside == 292, [s.on_tray, s.payer, e.coins])
 	await buys()
-	check("hold again, and it goes on", m.has("parsley") and e.coins == 22, e.coins)
+	check("hold again, and it goes on", m.has("bowls_2") and e.coins == 272, e.coins)
+
+
+## the place where it lay is empty, and its tag is gone
+func _tag_gone(id: String) -> bool:
+	return lie(id) == 0 and s._slates[id][2] == "have"
 
 
 func _not_enough() -> void:
 	has_coins(5)
 	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
-	await wait(1.4)
-	var it := await grab("honey")
-	check("a whole pot of honey is in the hands", f.hand().held == it, f.hand().held)
+	await wait(0.5)
+	check("what is bought hangs there no more", _tag_gone("bowls") and _tag_gone("bowls_2"), [lie("bowls"), s._slates.bowls[2]])
+	var it := await grab("tea")
+	check("the tag of the tea kettle is in the hand", f.hand().held == it and it != null, f.hand().held)
 	await at_counter()
 	await wait(0.1)
 	var j := f._job as EasyJob
-	check("the ring is grey and says how many are missing", j != null and j.ring().grey and j.ring().word == "7 coins short", j.ring() if j else null)
+	check("the ring is grey and says how many are missing", j != null and j.ring().grey and j.ring().word == "15 coins short", j.ring() if j else null)
 	await buys()
 	check("the empty purse is shaken over the bowl, and the keeper says so", ear.heard.has("short"), ear.heard)
-	check("nothing is paid, and the honey is still in the hand", s.inside == 0 and e.coins == 5 and f.hand().held == it and not m.has("honey"), [s.inside, e.coins, f.hand().held])
+	check("nothing is paid, and it is still in the hand", s.inside == 0 and e.coins == 5 and f.hand().held == it and not m.has("tea"), [s.inside, e.coins, f.hand().held])
 	check("the purse is back", s.payer == 0)
-	await grab("honey")
-	check("back onto the shelf with it", f.hand().held == null, f.hand().held)
-	await at_counter()
-	it = await grab("honey")
+	await lays_back("tea")
+	check("back onto its place with it", f.hand().held == null and lie("tea") == 1, [f.hand().held, lie("tea")])
+	it = await grab("tea")
 	await lays_down()
 	check("one can't even lay it down", f.hand().held == it, [f.hand().held, s.on_tray])
-	has_coins(12)
-	await buys()
-	check("with twelve it is bought, to the last coin", m.has("honey") and e.coins == 0, e.coins)
+	await lays_back("tea")
 
 
 ## the baskets by the door
@@ -417,65 +522,76 @@ func _borrowed() -> void:
 func _with_the_jar() -> void:
 	k.release(f.hand()) if f.hand().held else null
 	has_coins(20)
-	await opens("butcher")                                   # at the grocer's everything is bought by now
+	await opens("butcher")
+	await wear()
+	trug().things.clear()
 	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
-	await wait(1.4)
+	await wait(0.5)
 	var id := "bone"
-	var it := await grab(id)
+	await grab(id)
+	check("a kilo of bones", has(id) == 3, s.carries(c))
 	var j := e.purse.jar
 	j.global_position = Vector3(AT.x, 1.2, AT.y)
 	k.grab(f.other(), j, j.global_transform.affine_inverse() * f._comes_to(f.other(), j)[0])
 	await buys()
-	check("the clay jar pays too", m.has(id) and e.coins == 20 - Market.price(id), [e.coins, m.has(id), s.on_tray])
+	check("the clay jar pays too", m.has(id) and e.coins == 20 - Worth.cost(id, 3), [e.coins, m.has(id), s.on_tray])
 	check("and the jar is still in the hand", c.hands.any(func(h: Hand) -> bool: return h.held == j))
 	for h in c.hands:
 		if h.held:
 			k.release(h)
 	k.go_home(j)
 	await wait(0.3)
-	if is_instance_valid(it):
-		k.vanish(it)
 
 
 func _nobody_steals() -> void:
 	await wait(1.0)
+	puts_basket_away()
+	await wait(0.4)
+	var full := lie("lamb")
 	var it := await grab("lamb")
-	check("lamb is in the hand", f.hand().held == it)
+	check("lamb is in the hand", f.hand().held == it and it != null and lie("lamb") == full - 1, [it, lie("lamb")])
 	var id := it.id
 	await stand(AT.x, AT.y + 3.0, Vector3(AT.x, 1.0, AT.y + 9.0))
 	await wait(0.4)
 	check("at the door it is still there", f.hand().held == it)
 	await stand(AT.x, AT.y + 7.0, Vector3(AT.x, 1.0, AT.y + 12.0))
-	await wait(0.5)
-	check("outside it is gone, without a word", f.hand().held == null and k.thing(id) == null and ear.heard.has("back"), [f.hand().held, ear.heard])
+	await wait(0.8)
+	check("outside it is gone, without a word, and lies there again", f.hand().held == null and k.thing(id) == null and ear.heard.has("back") and lie("lamb") == full, [f.hand().held, ear.heard, lie("lamb")])
 	await wear()
+	trug().things.clear()
 	k.get_node("Gather")._throw("chanterelle", trug().global_transform, trug())
 	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
-	await wait(1.4)
-	await grab("tail_fat")
-	await wait(0.4)
-	check("tail fat is in the basket", trug().things.any(func(o: Dictionary) -> bool: return o.kind == "tail_fat"), trug().things)
-	await stand(AT.x, AT.y + 7.0, Vector3(AT.x, 1.0, AT.y + 12.0))
 	await wait(0.5)
-	check("out of the basket too, and the rest stays in there", not trug().things.any(func(o: Dictionary) -> bool: return o.kind == "tail_fat") and trug().things.size() == 1, trug().things.map(func(o: Dictionary) -> String: return o.kind))
+	await grab("tail_fat")
+	await grab("chicken")
+	await wait(0.4)
+	check("tail fat and chicken are in the basket", s.carries(c) == {tail_fat = 2, chicken = 2} and lie("tail_fat") == 6, [s.carries(c), lie("tail_fat")])
+	await stand(AT.x, AT.y + 7.0, Vector3(AT.x, 1.0, AT.y + 12.0))
+	await wait(0.8)
+	check("out of the basket too, and the rest stays in there", trug().things.map(func(o: Dictionary) -> String: return o.kind) == ["chanterelle"] and lie("tail_fat") == 8 and lie("chicken") == 8, [trug().things, lie("tail_fat")])
+	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
+	puts_basket_away()
+	await wait(0.4)
+	it = await grab("lamb")
+	k.release(f.hand())
+	check("dropped on the floor it stays for a while, and then lies there again", lie("lamb") == full - 1 and await until(func() -> bool: return not is_instance_valid(it) and lie("lamb") == full, Stall.DROPPED + 3.0), [it, lie("lamb")])
 
 
 func _friend_later() -> void:
 	has_coins(50)
 	await wear()
+	trug().things.clear()
 	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
-	await wait(1.4)
+	await wait(0.5)
 	await grab("tail_fat")
 	await wait(0.4)
 	await lays_down()
-	var was := [s.on_tray.duplicate(), s.stock.duplicate()]
+	var was := [s.on_tray.duplicate(), s.pack()[0].duplicate()]
 	var t := s.basket()
-	check("the basket stands on the tray", t != null and s.on_tray == ["tail_fat"], [t, s.on_tray])
+	check("the basket stands on the tray", t != null and s.on_tray == {tail_fat = 2}, [t, s.on_tray])
 	k.become(bytes_to_var(var_to_bytes(k.whole())))
 	await wait(0.5)
-	check("a friend who comes now sees the same", s.on_tray == was[0] and s.stock == was[1], [s.on_tray, was[0]])
-	var loose := s.stock.values().filter(func(id: int) -> bool: return k.thing(id) == null or not k.thing(id).shelved)
-	check("and full shelves", loose.is_empty(), loose)
+	check("a friend who comes now sees the same", s.on_tray == was[0] and s.pack()[0] == was[1] and lie("tail_fat") == 6, [s.on_tray, was[0], lie("tail_fat")])
 	t = s.basket()
 	check("the basket still stands there", t != null)
 	if t:
@@ -491,7 +607,7 @@ func _a_station() -> void:
 	has_coins(200)
 	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
 	await wait(1.4)
-	check("a tag for each station", s.stock.size() == 7, s.stock.keys())
+	check("a tag for each station", s.shelves.size() == 7 and s.shelves.keys().all(func(id: String) -> bool: return lie(id) == (0 if m.has(id) else 1)), s.pack())
 	if trug():
 		k.get_node("Gather").act("lay", [trug().id, Transform3D(Basis(), Vector3(AT.x + 4.0, Clearing.high(AT + Vector2(4, 8)), AT.y + 8.0)), false])
 	var it := await grab("mortar")
@@ -527,41 +643,44 @@ func _todays_cut() -> void:
 	day.running = false
 	await opens("butcher")
 	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
-	await until(func() -> bool: return on_shelf("cut_hen") != null, 3.0)
-	check("on the first day it is a hen", s._cut == "cut_hen" and m.cut() == "cut_hen" and on_shelf("cut_hen") != null, [s._cut, s.stock])
+	await until(func() -> bool: return lie("cut_hen") == 1, 3.0)
+	check("on the first day it is a hen", s._cut == "cut_hen" and m.cut() == "cut_hen" and lie("cut_hen") == 1, [s._cut, s.shelves.keys()])
 	var seen := []
 	for d in range(1, 9):
 		day.set_to(12.0, d)
-		await until(func() -> bool: return on_shelf(Worth.cut_of(d)) != null, 3.0)
-		var it := on_shelf(Worth.cut_of(d))
-		seen.append(it.kind.trim_prefix("ware_cut_") if it else "")
-		var b := it.global_transform * it.skin.mesh.get_aabb()
+		var id_ := Worth.cut_of(d)
+		await until(func() -> bool: return lie(id_) == 1, 3.0)
+		seen.append(id_.trim_prefix("cut_") if lie(id_) else "")
+		var b: AABB = s.shelves[id_].pile[0] * Gather.model("ware_" + id_).mesh.get_aabb()
 		var lies := s._best.origin
 		check("day %d: %s lies on its place" % [d, seen[-1]], absf(b.position.y - lies.y) < 0.004 and Vector2(b.get_center().x - lies.x, b.get_center().z - lies.z).length() < 0.02, [b, lies])
-		print("       %s: %.2f x %.2f x %.2f m, %.1f kg" % [seen[-1], b.size.x, b.size.y, b.size.z, it.mass])
-		check("  and only that one", k.items.filter(func(o: Item) -> bool: return o.kind.begins_with("ware_cut_")).size() == 1)
+		print("       %s: %.2f x %.2f x %.2f m, %.1f kg for %d" % [seen[-1], b.size.x, b.size.y, b.size.z, Cards.all[id_].mass, Worth.ware(id_).price])
+		check("  and only that one", s.shelves.keys().filter(func(o: String) -> bool: return o.begins_with("cut_")).size() == 1)
 	check("seven days, then again", seen.slice(0, 7).all(func(n: String) -> bool: return seen.count(n) == (2 if n == "hen" else 1)) and seen[7] == seen[0], seen)
 	day.set_to(12.0, 5)
-	await until(func() -> bool: return on_shelf("cut_lamb_leg") != null, 3.0)
+	await until(func() -> bool: return lie("cut_lamb_leg") == 1, 3.0)
 	has_coins(50)
+	puts_basket_away()
+	await wait(0.4)
 	var it := await grab("cut_lamb_leg")
 	check("a leg of lamb in the hand", f.hand().held == it and it.kind == "ware_cut_lamb_leg", f.hand().held)
-	check("the slate says 20, and shows a basket: you have it with you", s._slates.cut[2] == "20b", s._slates.cut[2])
+	var price := int(Worth.ware("cut_lamb_leg").price)
+	check("the slate says what it costs, and shows a basket: you have it with you", s._slates.cut[2] == "%db" % price, s._slates.cut[2])
 	await wait(1.5)
-	check("there is only one of it", k.items.filter(func(o: Item) -> bool: return o.kind == it.kind).size() == 1)
+	check("there is only one of it", k.items.filter(func(o: Item) -> bool: return o.kind == it.kind).size() == 1 and lie("cut_lamb_leg") == 0)
 	await lays_down()
-	check("it is weighed", s.on_tray == ["cut_lamb_leg"] and s.sum() == 20, s.on_tray)
+	check("it is weighed", s.on_tray == {cut_lamb_leg = 1} and s.sum() == price, s.on_tray)
 	var lay := it.global_position
 	await wait(3.0)
-	check("round as it is, it stays there", it.global_position.distance_to(lay) < 0.05 and s.on_tray == ["cut_lamb_leg"], it.global_position - lay)
-	m.pay(s, 20)
+	check("round as it is, it stays there", it.global_position.distance_to(lay) < 0.05 and s.on_tray == {cut_lamb_leg = 1}, it.global_position - lay)
+	m.pay(s, price)
 	await until(func() -> bool: return s.on_tray.is_empty(), 5.0)
 	await wait(0.3)
 	var mine := k.items.filter(func(o: Item) -> bool: return o.kind == "cut_lamb_leg")
-	check("paid: now it is food, on the same place", mine.size() == 1 and mine[0] is Limb and s.over_tray(mine[0].global_position) and e.coins == 30, [mine, e.coins])
+	check("paid: now it is food, on the same place", mine.size() == 1 and mine[0] is Limb and s.over_tray(mine[0].global_position) and e.coins == 50 - price, [mine, e.coins])
 	check("the best place is empty for today, and so is its slate", m.cut() == "" and s._slates.cut[2] == "", s._slates.cut[2])
 	await wait(1.6)
-	check("nobody puts another one there", on_shelf("cut_lamb_leg") == null and s.on_tray.is_empty(), s.stock)
+	check("nobody puts another one there", lie("cut_lamb_leg") == 0 and s.on_tray.is_empty(), s.on_tray)
 	check("the shop doesn't count it any more", not m.strange(mine[0]))
 	await at(mine[0].global_position, 0.1, 0.05)
 	await click()
@@ -616,18 +735,18 @@ func _cut_in_the_basket() -> void:
 	t.things.clear()
 	await wear()
 	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
-	await until(func() -> bool: return on_shelf("cut_hen") != null, 4.0)
+	await until(func() -> bool: return lie("cut_hen") == 1, 4.0)
 	await wait(0.4)
 	await grab("cut_hen")
 	check("a whole hen goes into the basket", t.things.map(func(d: Dictionary) -> String: return d.kind) == ["ware_cut_hen"], [t.things, f.hand().held])
 	await buys()
-	check("paid, it is a hen for the pot", t.things.map(func(d: Dictionary) -> String: return d.kind) == ["cut_hen"] and e.coins == 30, [t.things, e.coins])
+	check("paid, it is a hen for the pot", t.things.map(func(d: Dictionary) -> String: return d.kind) == ["cut_hen"] and e.coins == 40 - int(Worth.ware("cut_hen").price), [t.things, e.coins])
 	await wait(0.4)
 	check("and on your arm", t.worn == k.me())
 	await stand(AT.x, AT.y + 6.0, Vector3(AT.x, 1.0, AT.y + 9.0))
 	await wait(1.0)
 	check("nobody takes it back on the way", t.things.size() == 1, t.things)
-	check("the save knows both pieces", m.keep() == {sold = 8, cuts = ["cut_lamb_leg", "cut_hen"]} or m.keep() == {sold = 8, cuts = ["cut_hen", "cut_lamb_leg"]}, m.keep())
+	check("the save knows both pieces", m.keep().sold == 8 and m.keep().cuts in [["cut_lamb_leg", "cut_hen"], ["cut_hen", "cut_lamb_leg"]], m.keep())
 	var had := m.keep()
 	for i: Item in k.items.duplicate():
 		if i.kind == "cut_lamb_leg":
@@ -679,12 +798,12 @@ func _saved() -> void:
 	await lays_down()
 	m.pay(s, 7)
 	await wait(0.3)
-	check("seven of thirteen are in the bowl", s.inside == 7 and e.coins == 23, [s.inside, e.coins])
+	check("seven of twenty are in the bowl", s.inside == 7 and e.coins == 23, [s.inside, e.coins])
 	check("the save counts them as yours", e.to_keep().coins == 30, e.to_keep().coins)
 	e.save()
 	await start_again()
 	check("and so it goes on", e.coins + m.inside() == 30, [e.coins, m.inside()])
-	check("what was bought is still there", m.has("garlic") and m.has("mortar") and m.has("lemon"), y().owned)
+	check("what was bought is still there", m.has("garlic") and m.has("mortar") and m.has("oil"), y().owned)
 	g.crowd.on = false
 
 
@@ -708,5 +827,54 @@ func _everybody_gone() -> void:
 	await stand(0.0, -1.3, Vector3(0, 1, 0))
 	await wait(Stall.LEAVES + 1.5)
 	var left := k.items.filter(func(it: Item) -> bool: return m.strange(it))
-	check("then the shelves are empty again, they cost nothing", left.is_empty(), left.map(func(it: Item) -> String: return it.kind))
+	check("then nothing lies about", left.is_empty(), left.map(func(it: Item) -> String: return it.kind))
 	check("coins in the bowl are back in the purse", s.inside == 0, s.inside)
+
+
+## Where food runs out, what one carries home is all one has
+func _on_a_journey() -> void:
+	puts_basket_away()
+	main.to_front()
+	await wait(0.2)
+	Saved.start_new(false, true)
+	await start_again()
+	g.crowd.on = false
+	(k.get_node("Day") as Day).set_to(10.0, 1)
+	await opens("grocery")
+	await wear()
+	trug().things.clear()
+	has_coins(40)
+	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
+	await wait(0.5)
+	var st := Stock.at(k)
+	check("nothing is for nothing here", s._slates["onion"][2] == "1" and s._slates["tomato"][2] == "1", [s._slates["onion"][2], s._slates["tomato"][2]])
+	await look_at_it("onion")
+	await wait(0.5)
+	check("one sees what the cart still has", main.hud._word == "A kilo of onions" and main.hud._more == "%d at the cart" % int(st.has("onion")), [main.hud._word, main.hud._more])
+	await look_at_it("tomato")
+	await wait(0.5)
+	check("and what it hasn't", main.hud._more == "None at the cart", main.hud._more)
+	for id: String in ["onion", "tomato", "tomato", "lentils", "oil", "black_pepper"]:
+		await grab(id)
+	await buys()
+	check("a bag of lentils, oil and pepper come along too", in_it() == {onion = 3, tomato = 8, bag_lentils = 1, bag_oil = 1, bag_black_pepper = 1} and e.coins == 30, [trug().things.map(func(o: Dictionary) -> String: return o.kind), e.coins])
+	check("there is a crate for the tomatoes now, and nothing in it", m.has("tomato") and st.has("tomato") == 0.0, st.has("tomato"))
+	check("and nobody asks for tomatoes before they are in it", "tomato" not in e.can().foods, e.can().foods)
+	puts_basket_away()
+	await grab("honey")
+	await buys()
+	check("without a basket the pot is in the hand again", c.hands.any(func(h: Hand) -> bool: return h.held != null and h.held.kind == "bag_honey") and e.coins == 26, [c.hands[0].held, c.hands[1].held, e.coins])
+	check("its slate says the same as before", s._slates["tomato"][2] == "1", s._slates["tomato"][2])
+
+
+## what somebody forgot is brought to the cart
+func _carried_home() -> void:
+	var st := Stock.at(k)
+	for h in c.hands:
+		if h.held:
+			k.release(h)
+	await wear()
+	await stand(0.0, -1.3, Vector3(0, 1, 0))
+	check("the honey is in its pot after a while", await until(func() -> bool: return st.has("honey") > 600.0, Stall.LEAVES + 6.0), st.has("honey"))
+
+

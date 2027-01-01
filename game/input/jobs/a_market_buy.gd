@@ -12,7 +12,8 @@ const LONG := 1.1                # seconds that even much takes
 var _m: Market
 var _s: Stall
 var _g: Gather
-var _mine := []                  # what this cook has and hasn't paid
+var _mine := {}                  # what this cook has and hasn't paid -> how many
+var _due := 0                    # coins for all of it, when it began
 var _step := END
 var _p := 0.0                    # seconds in this step
 var _halt := false               # let go: not further than this
@@ -29,8 +30,7 @@ var _way := {}                   # hand -> [thing, where it goes]
 var _hand_pays := 0
 var _hand_basket := 0
 var _basket: Trug                # stands on the tray and is yours
-var _cut := ""                   # today's cut, laid down by this hand
-var _cut_by := 0
+var _again := {}                 # hand -> what it takes off the tray again when it is paid: nobody leaves their honey there
 var _k := 0.0
 var _least := INF
 var _run := 0.0
@@ -97,8 +97,8 @@ func _aims_at(hit: Dictionary) -> Item:
 
 # ------------------------------------------------------------ what the ring says
 
-func _all() -> Array:
-	return Stall.together(_mine, _s.on_tray)
+func _all() -> Dictionary:
+	return Stall.together(_s.carries(f.cook), _s.on_tray)
 
 
 func _on_now() -> bool:
@@ -106,7 +106,11 @@ func _on_now() -> bool:
 
 
 func word() -> String:
-	return _says if _on_now() else "Take the basket" if is_instance_valid(_fetch) else "Buy for %d coins" % (Stall.worth(_all()) - _s.inside)
+	return _says if _on_now() else "Take the basket" if is_instance_valid(_fetch) else _for(Stall.worth(_all()) - _s.inside)
+
+
+static func _for(n: int) -> String:
+	return "Buy for 1 coin" if n == 1 else "Buy for %d coins" % n
 
 
 func why_not() -> String:
@@ -119,13 +123,13 @@ func why_not() -> String:
 	if _jar() == null and _free_basket() < 0:
 		return "Your hands are full"
 	var more := Stall.worth(_all()) - _s.inside - _m.purse()
-	return "%d coins short" % more if more > 0 else ""
+	return "1 coin short" if more == 1 else "%d coins short" % more if more > 0 else ""
 
 
 func part() -> float:
 	if _sold or _on_now() and _s.sales != _n:
 		return 1.0
-	var all := float(Stall.worth(_all()))
+	var all := float(maxi(_due, _s.sum()) if _on_now() else Stall.worth(_all()))
 	return clampf(0.5 * _s.sum() / all + 0.5 * _s.inside / all, 0.0, 0.999) if all > 0.0 else 0.0
 
 
@@ -163,7 +167,8 @@ func begin(_it: Item, _at: Vector3) -> void:
 	_n = _s.sales
 	_want = null
 	_basket = null
-	_cut = ""
+	_again = {}
+	_due = Stall.worth(_all())
 	_way = {}
 	f._bare = true
 	_point = _aims_at(f._hit)
@@ -244,7 +249,7 @@ func _on_it(dt: float) -> void:
 			if _p > 0.34:
 				_after()
 		TAKE:
-			_take_cut()
+			_take_again()
 
 
 ## what comes next
@@ -268,9 +273,8 @@ func _more() -> void:
 		for n in 2:
 			var h := f.cook.hands[n]
 			if h.held and _s.ware_of(h.held.kind) in _mine and not (n == 1 and h.held == f.cook.hands[0].held):
-				if (Worth.ware(_s.ware_of(h.held.kind)) as Dictionary).has("cut"):
-					_cut = _s.ware_of(h.held.kind)
-					_cut_by = n
+				if Market.paid_kind(_s.ware_of(h.held.kind)):
+					_again[n] = Market.paid_kind(_s.ware_of(h.held.kind))
 				_way[n] = [h.held, _place_on_tray(h, Vector2(beside, (0.10 if n else -0.10) if _both_have() else 0.0))]
 		if _way:
 			_go(LAY)
@@ -365,7 +369,7 @@ func _after() -> void:
 		return
 	if _basket and is_instance_valid(_basket) and _basket.worn == 0 and _g.trug_of(f.cook.peer) == null:
 		_wear(_basket)
-	elif _cut and f.cook.hands[_cut_by].held == null:
+	elif _again:
 		_go(TAKE)
 	else:
 		_go(END)
@@ -378,21 +382,26 @@ func _wear(t: Trug) -> void:
 	_go(WEAR)
 
 
-func _take_cut() -> void:
-	var h := f.cook.hands[_cut_by]
-	if h.reach_to == null or h.reach_to.kind != _cut:
-		for it in f.cook.kitchen.items:                      # the keeper has made food of it
-			if it.kind == _cut and it.holders.is_empty() and _s.over_tray(it.global_position):
-				var g := f._comes_to(h, it, it.global_transform, it.global_position)
-				h.grip = it.global_transform.affine_inverse() * g[0]
-				h.use = g[1]
-				h.reach_to = it
-				_p = 0.0
-	elif h.aim.origin.distance_to((h.reach_to.global_transform * h.grip).origin) < 0.035 or _p > 0.4:
-		f.cook.kitchen.grab(h, h.reach_to, h.grip)
-		f.cook.kitchen.shift(h, h.use, 0.2, true)
-		_go(END)
-	if _p > 0.8:
+## what the hands had laid down is theirs now, and they take it again: one after the other, or both at once
+func _take_again() -> void:
+	for n: int in _again.keys():
+		var h := f.cook.hands[n]
+		if h.held:
+			_again.erase(n)
+		elif h.reach_to == null or not is_instance_valid(h.reach_to) or h.reach_to.kind != _again[n]:
+			for it in f.cook.kitchen.items:                  # the keeper has just handed it over
+				if it.kind == _again[n] and it.holders.is_empty() and _s.over_tray(it.global_position) and f.cook.hands[1 - n].reach_to != it:
+					var g := f._comes_to(h, it, it.global_transform, it.global_position)
+					h.grip = it.global_transform.affine_inverse() * g[0]
+					h.use = g[1]
+					h.reach_to = it
+					_p = minf(_p, 0.3)
+					break
+		elif h.aim.origin.distance_to((h.reach_to.global_transform * h.grip).origin) < 0.035 or _p > 0.7:
+			f.cook.kitchen.grab(h, h.reach_to, h.grip)
+			f.cook.kitchen.shift(h, h.use, 0.2, true)
+			_again.erase(n)
+	if _again.is_empty() or _p > 1.2:
 		_go(END)
 
 
@@ -412,7 +421,7 @@ func _pose(h: Hand, dt: float) -> Transform3D:
 	if h.number == _hand_basket and is_instance_valid(_basket) and _step in [STAND, WEAR, ASIDE]:
 		h.mood = "fist"
 		return _basket.global_transform * _basket.easy_grip(h.side, Vector3(0, Trug.HANDLE, 0), _basket.global_basis.inverse() * f._arm(_basket.global_position, h.side))
-	if _step == TAKE and h.number == _cut_by and h.reach_to:
+	if _step == TAKE and _again.has(h.number) and is_instance_valid(h.reach_to):
 		h.mood = "reach"
 		h.near = smoothstep(0.0, 0.25, _p)
 		return h.reach_to.global_transform * h.grip

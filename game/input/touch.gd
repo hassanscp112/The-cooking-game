@@ -81,7 +81,7 @@ func _down(i: int, p: Vector2) -> void:
 		flat.hurl = true
 		hud.thrown()
 		return
-	if hud.can_throw() and p.distance_to(hud.away_at()) < hud.jump_wide() * 0.95:
+	if hud.can_put_away() and p.distance_to(hud.away_at()) < hud.jump_wide() * 0.95:
 		flat.back = true
 		hud.put_away()
 		return

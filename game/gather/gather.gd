@@ -582,7 +582,7 @@ func hook_at(p: Vector3) -> int:
 func _may_stock(who: int, id: int, kind: String, _n: int, _data: PackedByteArray) -> bool:
 	var t := kitchen.thing(id) as Trug
 	var p := kitchen.get_node_or_null("Pantry") as Pantry
-	return t != null and t.worn == who and p != null and p.has(kind) and Foods.has(kind) and t.things.size() < Trug.MOST
+	return t != null and t.worn == who and p != null and p.left(kind) > 0 and Foods.has(kind) and t.things.size() < Trug.MOST
 
 
 func _do_stock(who: int, id: int, kind: String, n: int, data: PackedByteArray) -> void:
@@ -683,7 +683,8 @@ func on_floor(at: Vector3, round_: float, feet: Vector2) -> bool:
 
 # ---------------------------------------------------------------- flying into the basket, only for the eye
 
-func _throw(kind: String, from: Transform3D, to: Trug, data := PackedByteArray()) -> void:
+## `wait`: it still lies there so long, seconds
+func _throw(kind: String, from: Transform3D, to: Trug, data := PackedByteArray(), wait := 0.0) -> void:
 	var e := to.add(kind, data, true)
 	var n := MeshInstance3D.new()
 	n.mesh = model(kind).mesh
@@ -692,7 +693,7 @@ func _throw(kind: String, from: Transform3D, to: Trug, data := PackedByteArray()
 	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(n)
 	n.global_transform = from
-	_air.append({n = n, from = from.orthonormalized(), to = to, e = e, t = 0.0, long = clampf(0.20 + from.origin.distance_to(to.global_position) * 0.14, 0.22, 0.40)})
+	_air.append({n = n, from = from.orthonormalized(), to = to, e = e, t = -wait, long = clampf(0.20 + from.origin.distance_to(to.global_position) * 0.14, 0.22, 0.40)})
 
 
 func _process(dt: float) -> void:
@@ -714,6 +715,8 @@ func _process(dt: float) -> void:
 			act("lay", [t.id, Transform3D(Basis(), Vector3(p.x, Clearing.high(Vector2(p.x, p.z)), p.z)), false])
 	for a in _air.duplicate():
 		a.t += dt
+		if a.t < 0.0:
+			continue
 		var s: float = minf(1.0, a.t / a.long)
 		var gone: bool = not is_instance_valid(a.to) or not a.to.has_place(a.e)
 		if not gone:

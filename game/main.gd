@@ -484,6 +484,7 @@ func _hints() -> void:
 	if easy:                                                   # the ring says all there is to say
 		hud.aim("easy", false, true)
 		hud.named("")
+		hud.backs(f.puts_back.word() if f.puts_back and not f.working() else "")
 		hud.hands(false, f.done)
 		return
 	var what := ""
@@ -498,7 +499,9 @@ func _hints() -> void:
 	var see := f.over if f.state in [FlatHands.FREE, FlatHands.CARRY] and is_instance_valid(f.over) and f.over != f.hand().held else null
 	if what == "add":                                          # not the pot: what goes in next
 		see = f.tray.next
-	hud.named(Names.of(see) if Settings.now.names else "")
+	var says := f._job.says() if f._job and not f.working() else ""
+	hud.named((says if says else Names.of(see)) if Settings.now.names else "", f._job.more() if says else "")
+	hud.backs(f.puts_back.word() if f.puts_back and not f.working() else "")
 	hud.hands(f.hand().held != null and f.state != FlatHands.TAKING, f.done, not (f.hand().held is Haul or f.hand().held is FireLoad), what == "add" or f.tray.pot != null, what != "take")
 
 

@@ -420,6 +420,37 @@ func can_throw() -> bool:
 	return _full
 
 
+func can_put_away() -> bool:
+	return _full or _backs != ""
+
+
+## What R, or the small button, does right here: "Put a kilo back". "": nothing of its own
+func backs(t: String) -> void:
+	if t != _backs:
+		_backs = t
+		_aim.queue_redraw()
+		_glass.queue_redraw()
+
+
+var _backs := ""
+
+
+func _draw_backs() -> void:
+	if _backs == "" or _aim_busy and _ring_now.is_empty():
+		return
+	var w := FONT.get_string_size(_backs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	if touch:                                                # beside its button
+		var b := away_at()
+		var x := b.x - jump_wide() - 16.0 - w if not Settings.now.left else b.x + jump_wide() + 16.0
+		_aim.draw_string_outline(FONT, Vector2(x, b.y + 9.0), _backs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 9, INK)
+		_aim.draw_string(FONT, Vector2(x, b.y + 9.0), _backs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, CHALK)
+		return
+	var p := Vector2(roundf(size.x * 0.5 - w * 0.5) + 16.0, roundf(size.y * 0.5) + 108.0)
+	_keycap(_aim, Rect2(p.x - 38.0, p.y - 20.0, 28.0, 28.0), "R")
+	_aim.draw_string_outline(FONT, p, _backs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 8, INK)
+	_aim.draw_string(FONT, p, _backs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, CHALK)
+
+
 func thrown() -> void:
 	_throw_t = 0.15
 	_glass.queue_redraw()
@@ -521,6 +552,7 @@ func _draw_glass() -> void:
 			var at := t + Vector2(-0.46 + i * 0.22, 0.26 - sin((i + 0.4) * 0.62) * 0.52) * w
 			_glass.draw_circle(at, (0.055 + 0.018 * i) * w, Color(CHALK, d))
 		_glass.draw_circle(t + Vector2(0.42, -0.20) * w, 0.17 * w, Color(CARROT, d))
+	if can_put_away():
 		var h := away_at()
 		var e := 0.95 if _away_t > 0.0 else 0.45
 		_ring(h, w * 0.78, e)
@@ -555,13 +587,20 @@ func aim(what: String, fresh: bool, busy := false, way := "") -> void:
 
 
 ## what you look at has a name. It comes when the eye rests there for a moment
-func named(t: String) -> void:
+## `more`: a smaller line under that
+func named(t: String, more := "") -> void:
 	if touch:                                                # a finger has no dot
 		t = ""
 	if t != _word:
 		_word = t
 		_word_t = 0.0
 		_aim.queue_redraw()
+	if more != _more:
+		_more = more
+		_aim.queue_redraw()
+
+
+var _more := ""
 
 
 func _draw_word() -> void:
@@ -571,6 +610,9 @@ func _draw_word() -> void:
 	var p := Vector2(0, roundf(size.y * 0.5) + 44.0)
 	_aim.draw_string_outline(FONT, p, _word, HORIZONTAL_ALIGNMENT_CENTER, size.x, 26, 8, Color(INK, a * 0.9))
 	_aim.draw_string(FONT, p, _word, HORIZONTAL_ALIGNMENT_CENTER, size.x, 26, Color(CHALK, a * 0.9))
+	if _more:
+		_aim.draw_string_outline(FONT, p + Vector2(0, 28), _more, HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, 7, Color(INK, a * 0.8))
+		_aim.draw_string(FONT, p + Vector2(0, 28), _more, HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color(CHALK, a * 0.72))
 
 
 const RESTS := 0.35              # seconds
@@ -608,6 +650,7 @@ func _draw_burns() -> void:
 func _draw_aim() -> void:
 	_draw_tell()
 	_draw_word()
+	_draw_backs()
 	_draw_ring()
 	if not touch and (not _aim_busy or _ring_now and not _ring_now.busy):
 		var c := (size * 0.5).round()

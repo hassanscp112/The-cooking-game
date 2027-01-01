@@ -31,7 +31,7 @@ const HOLDS := {6: "pepper", 7: "cumin", 8: "coriander", 9: "sesame", 10: "saffr
 
 
 ## a bowl that never runs out
-class Stock:
+class SpiceBowl:
 	var it: Item
 	var kind := ""
 	var lying: Array[Crumbs.Crumb] = []                      # the first one is the heap, the others lie on it
@@ -48,7 +48,7 @@ var loads: Loads
 var cinders := Cinders.new()                                 # what lies in the raked embers
 var peeling := Peeling.new()                                 # what is just coming out of its burnt skin
 var beds := {}                                               # number of a vessel -> its Mash
-var stocks := {}                                             # number of a bowl -> its Stock
+var stocks := {}                                             # number of a bowl -> its SpiceBowl
 var _rng := RandomNumberGenerator.new()
 var _poured := {}                                            # [bowl, vessel] -> grains since the last message
 var _tell := 0.0
@@ -115,7 +115,7 @@ func _comes(n: Node) -> void:
 		it.add_child(m)
 		beds[it.id] = m
 	elif HOLDS.has(it.id - FIRST) and not stocks.has(it.id):
-		var s := Stock.new()
+		var s := SpiceBowl.new()
 		s.it = it
 		s.kind = HOLDS[it.id - FIRST]
 		stocks[it.id] = s
@@ -153,7 +153,7 @@ func pour_in(v: Item, what: Dictionary, _degrees: float, place: Vector3) -> void
 
 # ---------------------------------------------------------------- bowls of whole spices
 
-func _heap_up(s: Stock) -> void:
+func _heap_up(s: SpiceBowl) -> void:
 	var c: Dictionary = Crush.KINDS[s.kind]
 	var big := s.it.kind == "deep_bowl"
 	var r := 0.064 if big else 0.034
@@ -183,7 +183,7 @@ func _heap_up(s: Stock) -> void:
 
 
 ## it slides to the low side when it is tipped, and sinks as it runs out
-func _place_heap(s: Stock, tip: float, low: Vector3) -> void:
+func _place_heap(s: SpiceBowl, tip: float, low: Vector3) -> void:
 	var at := s.it.drawn()
 	var by := Transform3D(Basis(), Vector3.DOWN * (1.0 - s.full) * (0.016 if s.it.kind == "deep_bowl" else 0.010))
 	if tip > 0.02 and low != Vector3.ZERO:
@@ -194,7 +194,7 @@ func _place_heap(s: Stock, tip: float, low: Vector3) -> void:
 		crumbs.place(g, at * by)
 
 
-func _run(s: Stock, dt: float) -> void:
+func _run(s: SpiceBowl, dt: float) -> void:
 	var it := s.it
 	var up := it.drawn().basis.y.normalized()
 	var tip := up.angle_to(Vector3.UP)
@@ -258,7 +258,7 @@ func _lip(it: Item) -> Array:
 	return [at * (low * float(rim[0]) + Vector3.UP * float(rim[1])), out.normalized() if out.length() > 0.05 else Vector3.RIGHT]
 
 
-func _pour(s: Stock, to: Item, n: int, seed_: int) -> void:
+func _pour(s: SpiceBowl, to: Item, n: int, seed_: int) -> void:
 	_rng.seed = seed_
 	var c: Dictionary = Crush.KINDS[s.kind]
 	var l := _lip(s.it)

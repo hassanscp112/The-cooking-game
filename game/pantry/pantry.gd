@@ -8,6 +8,9 @@ extends Node3D
 ## simply isn't there: bring() puts it in, also in a running game, only() says exactly which ones there are. Both on the host.
 ##
 ## The host decides when a new one comes up and tells everybody its number. A piece of the kitchen like the soup, see PARTS in core/kitchen.gd.
+##
+## ON A JOURNEY FOOD RUNS OUT (Stock.counts, see stock/README.md): then a crate holds exactly what one sees in it. The one on top is the real one.
+## Take it and there is one less; put a whole one back and there is one more; empty stays empty until somebody fills it.
 
 const FIRST := 40000                         # numbers nobody else gives away, see Kitchen.new_id()
 const THINGS := 39700                        # and those of cruets, bowls and jars, one for each
@@ -22,6 +25,7 @@ const STEP := Vector2(0.236, 0.125)          # each step of the rack is so deep 
 const APART := 0.284                         # from one small crate to the next, five on a step
 const TOP_STEP := Vector2(0.290, 0.350)      # the highest step is deeper, and four big crates stand on it: from one to the next
 const TAIL := Vector3(-0.920, 0.501, 0.0)    # the middle of the wagon's low back, how high it is over the ground. 0.36 x 0.66
+const AT_FIRST := {carrot = 8, onion = 6}                         # on a journey: with so many of these it begins, {onion = 5}. All others are full
 const MORNING := ["carrot", "onion", "mushroom", "meat", "salt", "spoon"]      # what a new cart begins with
 
 ## The four big crates: kind, its place on the highest step (column 0 to 3), and where the real ones lie on the heap: x, y, z, turned by x, y, z degrees.
@@ -65,6 +69,7 @@ var stood: Array[String] = []                # which crate stands at which of th
 var kitchen: Kitchen
 var crates: Array[Crate] = []
 var _next := FIRST
+var _empty := false                          # the crates that come now have nothing in them
 var _here := PackedStringArray()             # the ingredients the cooks have, in the order of lines()
 var _rack: Node3D
 var _wood: ShaderMaterial
@@ -83,6 +88,31 @@ class Crate:
 	var by := ""                             # the table it stands at
 	var needs := ""                          # the piece of the kitchen whose shelf it is
 	var without := false                     # and that one isn't here
+	var counted := false                     # it runs out
+	var left := 0                            # then: so many are in it, the real one on top too
+	var heap: CrateHeap                      # where each of them lies. null: each has a place of its own, as in the reed basket of the carp
+	var painted: MultiMesh                   # all but the one on top
+	var ground: CollisionShape3D             # the heap, for what falls on it
+
+	## so many more go in
+	func room() -> int:
+		return (heap.size() if heap else places.size()) - left if counted else 1000
+
+	## the heap is as high as what is in it, and the real one lies on top of it
+	func settle() -> void:
+		if heap == null:
+			return
+		heap.seen(left, painted)
+		var n := clampi(left, 1, heap.size()) - 1
+		places[0] = global_transform * heap.at[n]
+		var high := maxf(heap.high[mini(maxi(left - 1, 0), heap.size())], 0.02)
+		(ground.shape as BoxShape3D).size.y = high
+		ground.position.y = high * 0.5
+		var it := kitchen.thing(ids[0])
+		if it and it.shelved and it.holders.is_empty():
+			it.global_transform = places[0]
+			it.home = places[0]
+			it.reset_physics_interpolation()
 
 	func gives(p: Vector3) -> Item:
 		var best: Item = null
@@ -176,6 +206,8 @@ func _ready() -> void:
 func _stock_all() -> void:
 	for c in crates:
 		for i in c.places.size():
+			if c.counted and (c.left == 0 or c.heap == null and c.ids[i] < 0):
+				continue
 			if kitchen.thing(c.ids[i]) == null or not kitchen.thing(c.ids[i]).shelved:
 				while kitchen.by_id.has(_next):
 					_next += 1
@@ -189,25 +221,87 @@ func has(kind: String) -> bool:
 	return kind in _here
 
 
-## one more ingredient, or several
-func bring(kinds: Variant) -> void:
-	only(Array(_here) + (kinds if kinds is Array else [kinds]))
+## One more ingredient, or several. `empty`: only its crate comes, somebody has to fill it
+func bring(kinds: Variant, empty := false) -> void:
+	only(Array(_here) + (kinds if kinds is Array else [kinds]), empty)
 
 
 ## exactly these. What was cut or cooked of the others stays
-func only(kinds: Array) -> void:
+func only(kinds: Array, empty := false) -> void:
 	if not kitchen.host():
 		return
 	var all := PackedStringArray(kinds)
 	if _friends():
-		_say_here.rpc(all)
+		_say_here.rpc(all, empty)
 	else:
-		_say_here(all)
+		_say_here(all, empty)
 
 
 @rpc("authority", "reliable", "call_local", 4)
-func _say_here(kinds: PackedStringArray) -> void:
+func _say_here(kinds: PackedStringArray, empty: bool) -> void:
+	_empty = empty
 	_set_up(kinds)
+	_empty = false
+
+
+# ------------------------------------------------------------ how much of it. Without Stock.counts there is always enough
+
+## so many are in its crate. Of what never runs out there are a thousand
+func left(kind: String) -> int:
+	var c := crate(kind)
+	return 0 if c == null else c.left if c.counted else 1000
+
+
+## so many more go in
+func room(kind: String) -> int:
+	var c := crate(kind)
+	return c.room() if c else 0
+
+
+## So many more are in it, or fewer. Only the host is asked, and tells everybody
+func gets(kind: String, n: int) -> void:
+	var c := crate(kind)
+	if c == null or not c.counted or not kitchen.host() or n == 0:
+		return
+	if c.heap:
+		_tell(c, n, 0, _real(c) if c.left + n > 0 else -1)
+		return
+	for i in c.places.size():                                # each has its own place
+		if n > 0 and c.ids[i] < 0:
+			_tell(c, 1, i, _number())
+			n -= 1
+		elif n < 0 and c.ids[i] >= 0:
+			_tell(c, -1, i, -1)
+			n += 1
+
+
+## the number of the one on top, or of the next one if that was taken
+func _real(c: Crate) -> int:
+	var it := kitchen.thing(c.ids[0])
+	return it.id if it and it.shelved else _number()
+
+
+func _tell(c: Crate, by: int, i: int, id: int) -> void:
+	if _friends():
+		_say_count.rpc(c.kind, by, i, id)
+	else:
+		_say_count(c.kind, by, i, id)
+
+
+## It goes by steps and never by how many there are now: then it is the same for everybody in the end, whoever takes some meanwhile
+@rpc("authority", "reliable", "call_local", 4)
+func _say_count(kind: String, by: int, i: int, id: int) -> void:
+	var c := crate(kind)
+	if c == null or not c.counted or i < 0 or i >= c.places.size():
+		return
+	c.left += by
+	var it := kitchen.thing(c.ids[i])
+	if it and it.shelved and it.id != id:
+		kitchen.remove_item(it.id)
+	c.ids[i] = id
+	c.settle()
+	if id > 0 and kitchen.thing(id) == null:
+		_put(c, i, id, false)
 
 
 ## the same for every player. New crates are still empty then: the host says what comes up in them
@@ -235,6 +329,8 @@ func _set_up(kinds: PackedStringArray) -> void:
 		elif kind in want and not kind in _here:
 			if all[kind].has("thing"):
 				if kitchen.thing(THINGS + i) == null:
+					if _empty:
+						Stock.empty[THINGS + i] = true           # who fills it up at first asks for this
 					kitchen.make(all[kind].thing, THINGS + i, line_of(kind).stands)
 			else:
 				_new_crate(kind, line_of(kind))
@@ -313,6 +409,8 @@ func set_out(way: Callable) -> void:
 	_set_up(PackedStringArray())
 	stood.clear()
 	on_road = way
+	Stock.counts = way.is_valid()
+	Stock.empty.clear()
 	_set_up(had)
 	if kitchen.host():
 		_stock_all()
@@ -356,6 +454,8 @@ func _on_its_shelf(c: Crate) -> void:
 	c.queue_free()
 	_new_crate(c.kind, line_of(c.kind))
 	var now: Crate = crates[-1]
+	now.left = c.left
+	now.settle()
 	for i in mini(ids.size(), now.ids.size()):
 		now.ids[i] = ids[i]
 		now.gone[i] = gone[i]
@@ -397,14 +497,23 @@ func _new_crate(kind: String, l: Dictionary) -> void:
 		b.add_child(m)
 	if l.has("under"):
 		_ground(b, l.under * EMPTY)
+	b.counted = Stock.counts
+	if b.counted and not l.has("own") and not l.has("bare"):
+		_counts(b, heap.get("like", kind))
+		on_top = [[0, 0, 0, 0, 0, 0]]
 	if not l.has("own"):
 		_solid(b, heap.get("high", 0.072), l.has("bare"))
-	if heap.get("many"):
+	if heap.get("many") and b.heap == null:
 		b.add_child(_heap(kind, heap))
 	for p: Array in on_top:
 		b.places.append(b.transform * Transform3D(Basis.from_euler(Vector3(p[3], p[4], p[5]) * PI / 180.0), Vector3(p[0], p[1], p[2])))
 		b.ids.append(-1)
 		b.gone.append(0.0)
+	if b.counted:
+		b.left = 0 if _empty else mini(AT_FIRST.get(kind, 1000), b.heap.size()) if b.heap else b.places.size()
+		if b.heap == null and not _empty:
+			b.ids.fill(0)                                    # the host lays something there
+		b.settle()
 	crates.append(b)
 
 
@@ -421,6 +530,12 @@ func _physics_process(dt: float) -> void:
 	var ask := step % ASKS == 0
 	for n in crates.size():
 		var c := crates[n]
+		if c.counted:
+			if ask:
+				_look_in(c)
+			if step % maxi(20, crates.size()) == n and c.room() > 0:
+				_take_back(c)
+			continue
 		for i in c.ids.size() if ask else 0:
 			var it := kitchen.thing(c.ids[i])
 			if it and it.shelved:
@@ -435,6 +550,20 @@ func _physics_process(dt: float) -> void:
 					_say_stock(c.kind, i, _number())
 		if step % maxi(20, crates.size()) == n:
 			_take_back(c)
+
+
+## It counts: what isn't there any more was taken. What lies beside it then is the next one
+func _look_in(c: Crate) -> void:
+	for i in c.ids.size():
+		var it := kitchen.thing(c.ids[i])
+		if it and it.shelved or c.ids[i] < 0 and (c.heap == null or c.left == 0):
+			continue
+		if c.ids[i] <= 0:                                    # nobody has laid one there yet
+			_tell(c, 0, i, _number())
+		elif c.heap:
+			_tell(c, -1, i, _number() if c.left > 1 else -1)
+		else:
+			_tell(c, -1, i, -1)
 
 
 func _friends() -> bool:
@@ -500,7 +629,15 @@ func first_in(c: Crate) -> Item:
 ## turns. Gives back where it lay
 func dips(kind: String, n: int) -> Transform3D:
 	for c in crates:
-		if c.kind == kind:
+		if c.kind == kind and c.counted:
+			for k in c.ids.size():
+				var i := (n + k) % c.ids.size()
+				var it := kitchen.thing(c.ids[i])
+				if c.left > 0 and it and it.shelved:
+					var was := c.places[i]
+					_say_count(kind, -1, i, c.ids[i] if c.heap and c.left > 1 else -1)
+					return was
+		elif c.kind == kind:
 			var i := n % c.places.size()
 			var it := kitchen.thing(c.ids[i])
 			if it and it.shelved:
@@ -526,7 +663,7 @@ func home_for(it: Item, hit: Dictionary) -> Variant:
 		for o in crates:
 			if hit.collider.id in o.ids:
 				c = o
-	if c == null or c.kind != it.kind or not it is Food or it.cuts > 0 or it.root != it.id:
+	if c == null or c.kind != it.kind or not it is Food or it.cuts > 0 or it.root != it.id or c.room() <= 0:
 		return null
 	var q := c.global_transform.affine_inverse() * (hit.position as Vector3)
 	var room := (Vector2(c.half.x, c.half.z) * 0.45)
@@ -538,7 +675,8 @@ func _take_back(c: Crate) -> void:
 	for it: Item in kitchen.of(c.kind):
 		if it is Food and not it.shelved and it.holders.is_empty() and it.inside == null and it.carrier == null and not it.afloat \
 				and it.cuts == 0 and it.root == it.id and it.quiet > 0.3 and c.over(it.global_position):
-			kitchen.vanish(it, true)
+			kitchen.vanish(it, not c.counted)
+			gets(c.kind, 1)
 			return
 
 
@@ -564,7 +702,24 @@ func pack() -> Dictionary:
 	var out := {here = _here, stood = stood.duplicate()}
 	for c in crates:
 		out[c.kind] = c.ids.duplicate()
+	if Stock.counts:
+		out.left = keep().left
 	return out
+
+
+## what the cart's save remembers of it, also for another version of the game
+func keep() -> Dictionary:
+	var left_ := {}
+	for c in crates:
+		if c.counted:
+			left_[c.kind] = c.left
+	return {left = left_} if left_ else {}
+
+
+func kept(w: Dictionary) -> void:
+	for kind: String in w.get("left", {}):
+		if crate(kind):
+			gets(kind, clampi(int(w.left[kind]), 0, crate(kind).left + crate(kind).room()) - crate(kind).left)
 
 
 func unpack(w: Dictionary) -> void:
@@ -573,10 +728,16 @@ func unpack(w: Dictionary) -> void:
 		stood.assign(w.get("stood", []))
 	_set_up(w.here)
 	for c in crates:
+		if c.counted:
+			c.left = clampi(int(w.get("left", {}).get(c.kind, c.left)), 0, c.left + c.room())
+			c.ids.fill(0 if c.heap and c.left else -1)
+			c.settle()
 		var ids: Array = w.get(c.kind, [])
 		for i in mini(ids.size(), c.ids.size()):
-			c.ids[i] = int(ids[i])
 			var it := kitchen.thing(int(ids[i]))
+			if c.counted and (it == null or c.left == 0):
+				continue
+			c.ids[i] = int(ids[i])
 			var was := _other_shelf(c) * c.places[i]            # written down while its crate still stood on its other shelf: it comes along
 			if it and not it.shelved and it.global_position.distance_to(was.origin) < 0.02 and it.holders.is_empty():
 				it.global_transform = c.places[i]
@@ -598,7 +759,30 @@ func _other_shelf(c: Crate) -> Transform3D:
 func tidy() -> void:
 	for it in kitchen.items.duplicate():
 		if it.id >= FIRST and not it.shelved and it.holders.is_empty() and it.inside == null:
+			if Stock.counts and whole(it) and room(it.kind) > 0:
+				gets(it.kind, 1)
 			kitchen.vanish(it, true)
+
+
+## nobody has cut it yet
+static func whole(it: Item) -> bool:
+	return it is Food and it.cuts == 0 and it.root == it.id
+
+
+## Somebody forgot one on the ground, and it is gone in a moment: on a journey it lies in its crate again, for it was paid
+func forgets(it: Item) -> bool:
+	if Stock.counts and whole(it) and room(it.kind) > 0:
+		if kitchen.host():
+			gets(it.kind, 1)
+		elif kitchen.linked():
+			_ask_back.rpc_id(1, it.kind)
+	return false
+
+
+@rpc("any_peer", "reliable")
+func _ask_back(kind: String) -> void:
+	if kitchen.host() and kitchen.cooks.has(multiplayer.get_remote_sender_id()) and room(kind) > 0:
+		gets(kind, 1)
 
 
 # ------------------------------------------------------------ how it looks
@@ -645,6 +829,24 @@ func _solid(b: Crate, high: float, bare: bool) -> void:
 		c.shape = s
 		c.position = w[0]
 		b.add_child(c)
+		if w == walls[0] and b.heap:
+			b.ground = c
+
+
+## every single one has its place, and all but the one on top are painted
+func _counts(b: Crate, like: String) -> void:
+	b.heap = CrateHeap.plan(like, b.half)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = Foods.skin(like)
+	mm.instance_count = b.heap.size()
+	mm.visible_instance_count = 0
+	b.painted = mm
+	var m := MultiMeshInstance3D.new()
+	m.multimesh = mm
+	m.material_override = Foods.look(like)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	b.add_child(m)
 
 
 ## A heap that makes itself, from how big one of them is: as many as go side by side, in as many layers as the crate is high,

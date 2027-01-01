@@ -85,6 +85,23 @@ func room(what: String) -> bool:
 	return things.size() < MOST and _drop(Gather.model(what).r).y < HIGHEST
 
 
+## and for so many of them?
+func holds(what: String, n: int) -> bool:
+	if things.size() + n > MOST:
+		return false
+	var was := things.size()
+	var r: float = Gather.model(what).r
+	var yes := true
+	for i in n:
+		var p := _drop(r)
+		yes = yes and p.y < HIGHEST
+		if not yes:
+			break
+		things.append({kind = what, at = p})
+	things.resize(was)
+	return yes
+
+
 ## where the next one comes to rest: the lowest place there is
 func _drop(r: float) -> Vector4:
 	var best := Vector4(0, INF, 0, r)

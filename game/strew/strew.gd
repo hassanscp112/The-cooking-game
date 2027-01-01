@@ -139,7 +139,8 @@ func _process(dt: float) -> void:
 
 func _trickle(it: Item, what: Dictionary, dt: float) -> void:
 	var g := rate(it, what) * dt
-	if g <= 0.0:
+	var stock := Stock.at(kitchen)
+	if g <= 0.0 or stock.left(it) <= 0.0:                    # on a journey a bowl gets empty
 		return
 	var lip := lip_of(it)
 	var out := it.global_basis.y
@@ -154,7 +155,7 @@ func _trickle(it: Item, what: Dictionary, dt: float) -> void:
 	var leafy: bool = what.get("grain", "crystal") in ["leaf", "pod"]
 	Sfx.hold("strew %d" % it.id, "leaf_fall" if leafy else "sugar_fall", lip, clampf(0.25 + g / dt * 0.05, 0.0, 0.7), 1.0)
 	var into := _washed(land.item)
-	g = minf(g, float(what.left)) if "left" in what else g * _handful(into)      # a bunch of mint is soon gone as it is
+	g = minf(g, float(what.left)) if "left" in what else minf(g * _handful(into), stock.left(it))      # a bunch of mint is soon gone as it is
 	var grain: String = what.get("grain", "crystal")
 	var look: Array = LOOKS[grain]
 	var n: float = float(_due.get(it.id, _rng.randf())) + g * look[1]

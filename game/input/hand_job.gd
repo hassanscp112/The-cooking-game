@@ -30,6 +30,21 @@ func fits_place(_held: Item, _hit: Dictionary) -> bool:
 	return false
 
 
+## The same for the button that puts things away (R): has this job an answer of its own to that here, like "back onto its shelf"? It is done by itself then,
+## and says with lost() when it is over. word() is what the hint says
+func fits_back(_held: Item, _hit: Dictionary) -> bool:
+	return false
+
+
+## what stands under the dot while one only looks, if it isn't the name of a thing; and a smaller line under that
+func says() -> String:
+	return ""
+
+
+func more() -> String:
+	return ""
+
+
 var no_place := false                                         # this one only works on things: nobody needs to ask it again about places
 
 

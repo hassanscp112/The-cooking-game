@@ -702,7 +702,7 @@ func give(g: Dictionary, ids: PackedInt32Array) -> void:
 	for p: String in g.get("parts", []):
 		kitchen.bring_part(p)
 	if g.has("foods") and kitchen.host() and kitchen.has_node("Pantry"):
-		(kitchen.get_node("Pantry") as Pantry).bring(g.foods)
+		(kitchen.get_node("Pantry") as Pantry).bring(g.foods, str(g.get("id", "")).begins_with(Worth.BOUGHT))      # what one buys comes home in the basket
 	var things: Array = g.get("things", [])
 	for k in mini(things.size(), ids.size()):
 		if kitchen.thing(ids[k]) == null:
