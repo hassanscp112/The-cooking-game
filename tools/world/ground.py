@@ -22,7 +22,7 @@ class Spot:
     def __init__(s, height, cell=CELL / 4, x0=0., z0=0., **more):
         s.cell = cell; s.h = np.asarray(height, 'f8'); s.ny, s.nx = s.h.shape; s.x0, s.z0 = x0, z0
         s.land = np.ones(s.h.shape, 'u1'); s.area = np.full(s.h.shape, cell * cell); s.down = np.full(s.h.shape, -1); s.rock = np.full(s.h.shape, 2, 'u1'); s.hard = np.full(s.h.shape, .5)
-        s.sea = s.lake = np.zeros(s.h.shape, bool); s.level = np.zeros(s.h.shape); s.run = np.full(s.h.shape, 1.7e-4)       # run: m3/s of the Earth for every m2 of the game, 300 mm a year
+        s.sea = s.lake = np.zeros(s.h.shape, bool); s.level = s.mud = np.zeros(s.h.shape); s.run = np.full(s.h.shape, 1.7e-4)       # run: m3/s of the Earth for every m2 of the game, 300 mm a year
         for k, v in more.items(): setattr(s, k, np.asarray(v))
 
     def still(s, field, noise):
@@ -33,7 +33,7 @@ class Spot:
 
     def stand(s, part=STAND):
         """lowers what no rock could hold; keeps the world's own heights as .told"""
-        s.told = s.h.copy(); s.h = no_steeper(s.h, s.cell, part * ndimage.gaussian_filter(np.array([ROCKS[int(r)]['steep'] for r in s.rock.ravel()]).reshape(s.rock.shape), 2.)); return s
+        s.told = s.h.copy(); wet = s.sea | s.lake; s.h = no_steeper(np.where(wet, s.level, s.h), s.cell, part * ndimage.gaussian_filter(np.array([ROCKS[int(r)]['steep'] for r in s.rock.ravel()]).reshape(s.rock.shape), 2.)); s.h = np.where(wet, np.minimum(s.told, s.level - .5), s.h); return s
 
     def soft(s, a, X, Z, order=3):
         """a table of cells as a smooth field at places X (columns), Z (rows)"""
@@ -66,10 +66,10 @@ def smooth_means(s, rounds=12):
 def grow(s, box, margin=192., finest=2., seed=7, rivers=None, tell=print, knobs=None):
     """The ground between x0, z0 and x1, z1 (metres). Gives a dict of tables with a point every `finest` metres, margin included.
     First on loose points, coarse to fine, so that valleys find their places; then on a square table for the small forms."""
-    kn = dict(th=TH, curve=CURVE, lc=1., steep=1., rough=.5, jit=.8, loose=0., least_rise=0., mesh=((24, 120, 1.), (12, 120, .8), (6, 80, .4)), table=((2, 30, .15), (1, 10, .05))); kn.update(knobs or {})
+    kn = dict(th=TH, curve=CURVE, lc=1., steep=1., rough=.5, jit=.8, loose=2., least_rise=.1, mesh=((24, 120, 1.), (12, 120, .8), (6, 80, .4)), table=((2, 30, .15), (1, 10, .05))); kn.update(knobs or {})
     x0, z0, x1, z1 = box[0] - margin, box[1] - margin, box[2] + margin, box[3] + margin; th, D1 = kn['th'], 1. / kn['curve']; N = s.h.size
     table = lambda k: np.array([(ROCKS[int(r)][k]) for r in s.rock.ravel()], 'f8').reshape(s.rock.shape)
-    lc, steep, hard = table('lc') * kn['lc'], table('steep') * kn['steep'], table('hard'); c = smooth_means(s) if not kn['loose'] else ndimage.gaussian_filter(s.h, kn['loose'] * .7); rise = np.ones(s.h.shape); M = z = None
+    lc, steep, hard = table('lc') * kn['lc'], table('steep') * kn['steep'], table('hard'); c = smooth_means(s) if not kn['loose'] else ndimage.gaussian_filter(np.where(s.sea | s.lake, s.level, s.h), kn['loose'] * .7); rise = np.ones(s.h.shape); M = z = None
     cells = lambda X, Z: np.clip(np.floor((Z - s.z0) / s.cell), 0, s.ny - 1).astype(int) * s.nx + np.clip(np.floor((X - s.x0) / s.cell), 0, s.nx - 1).astype(int)
     yes = np.zeros(s.h.shape, bool); i0, i1, j0, j1 = (int(v) for v in (np.ceil((z0 - s.z0) / s.cell - .3), np.floor((z1 - s.z0) / s.cell + .3), np.ceil((x0 - s.x0) / s.cell - .3), np.floor((x1 - s.x0) / s.cell + .3))); yes[i0:i1, j0:j1] = True; yes &= ~(s.sea | s.lake); sure = yes
     spread = ndimage.distance_transform_edt(~yes, return_distances=False, return_indices=True)
@@ -85,7 +85,9 @@ def grow(s, box, margin=192., finest=2., seed=7, rivers=None, tell=print, knobs=
         rise = np.clip(rise + .08 * err, kn['least_rise'], kn.get('most', 12.))[tuple(spread)]
         return miss
     c4 = 4.; FX, FZ = np.arange(x0 - 80, x1 + 81, c4), np.arange(z0 - 80, z1 + 81, c4); floor = rivers.floor(FX, FZ, c4) if rivers is not None else None
-    for d, steps, dt in kn['mesh']:
+    plan = [(d, steps, dt, False) for d, steps, dt in kn['mesh']]
+    if rivers is not None: plan = [(24, 120, 1., True), (24, 60, 1., True), (24, 60, 1., True)] + plan
+    for d, steps, dt, trial in plan:
         t0 = time.time(); old = M; M = Mesh(x0, z0, x1, z1, d, seed + int(d), rivers); P = M.p; at = lambda a, o=1: ndimage.map_coordinates(np.asarray(a, 'f8'), [(P[:, 1] - s.z0) / s.cell - .5, (P[:, 0] - s.x0) / s.cell - .5], order=o, mode='nearest')
         bump = lambda long, k, o=3: gf.noise_at(P[:, 0], P[:, 1], long, seed + k, o)
         if z is None: z = at(c, 3) + 4. * bump(90., 0)
@@ -96,16 +98,18 @@ def grow(s, box, margin=192., finest=2., seed=7, rivers=None, tell=print, knobs=
         if lie is not None: fixed |= lie; z = np.where(lie, level, z); base = np.where(lie, level, base)
         if floor and d < 20:                                   # the flat ground beside rivers stays as they have made it
             fz, fw, fe = (ndimage.map_coordinates(f, [(P[:, 1] - FZ[0]) / c4, (P[:, 0] - FX[0]) / c4], order=1, mode='nearest') for f in floor); flat = (fe < 1) & ~fixed & ~M.open; z = np.where(flat, fz + .008 * fe * fw, z); fixed |= flat; count(cells(P[:, 0], P[:, 1]), M.own, flat)
-        LC, ST = at(lc), at(steep); K = D1 / LC ** (1 + 2 * th) * np.exp(kn['rough'] * bump(60., 5)) / at(hard); cell = cells(P[:, 0], P[:, 1]); own = M.own; n = max(1, int(np.ceil(D1 * dt / d / d / .12)))
+        LC, ST = at(lc), at(steep) * (1 + .25 * bump(45., 9)); K = D1 / LC ** (1 + 2 * th) * np.exp(kn['rough'] * bump(60., 5)) / at(hard); cell = cells(P[:, 0], P[:, 1]); own = M.own; n = max(1, int(np.ceil(D1 * dt / d / d / .12)))
         for it in range(steps):
             f, order = flood(z, fixed, M.ptr, M.nb); to, far = downhill(f, fixed, M.ptr, M.nb, M.far); A = gf.gather(order, to, own); U = at(rise)
             z = gf.cut(z, order, to, far, A, U * dt, K * dt, th, ST, fixed); z = creep(z, np.full(len(z), D1 * dt), own, ST, fixed, M.ptr, M.nb, M.far, M.w, n); miss = steer(z, cell, own, dt)
+        if trial:
+            wrong = rivers.settle(lambda p: M.at(z, p), still=None if lie is None else lambda p: np.where(M.at(lie * 1., p) > .5, M.at(z, p), np.nan)); tell(f'{wrong} points of rivers did not lie in valleys, {len(rivers.p)} left; off the world by {np.sqrt((miss[yes] ** 2).mean()):.2f} m'); floor = rivers.floor(FX, FZ, c4); continue
         tell(f'{d:4.0f} m: {len(z)} points, {steps} steps, {time.time() - t0:5.1f} s, off the world by {np.sqrt((miss[yes] ** 2).mean()):.2f} m, rise {np.percentile(rise[yes], (10, 50, 90)).round(2)}')
     for dx, steps, dt in [t for t in kn['table'] if t[0] >= finest]:
         t0 = time.time(); X, Z = np.arange(x0, x1 + .01, dx), np.arange(z0, z1 + .01, dx); n, m = len(Z), len(X); z = M.to(z, X, Z) if M else up(z, n, m); M = None
         I, J = int(round(z0 / dx)), int(round(x0 / dx)); ox = (gf.dice(I, J, n, m, 1, seed + 11) - .5) * kn['jit']; oz = (gf.dice(I, J, n, m, 1, seed + 12) - .5) * kn['jit']
         z = z + .05 * dx * gf.noise(x0, z0, n, m, dx, 3 * dx, seed + 3, 1); cell = cells(*np.meshgrid(X, Z)).ravel(); one = np.ones(n * m); own = np.full((n, m), float(dx * dx))
-        LC, ST = s.soft(lc, X, Z, 1), s.soft(steep, X, Z, 1); K = D1 / LC ** (1 + 2 * th) * np.exp(kn['rough'] * gf.noise(x0, z0, n, m, dx, 60., seed + 5, 3)) / s.soft(hard, X, Z, 1)
+        LC, ST = s.soft(lc, X, Z, 1), s.soft(steep, X, Z, 1) * (1 + .25 * gf.noise(x0, z0, n, m, dx, 45., seed + 9, 3)); K = D1 / LC ** (1 + 2 * th) * np.exp(kn['rough'] * gf.noise(x0, z0, n, m, dx, 60., seed + 5, 3)) / s.soft(hard, X, Z, 1)
         fixed = np.zeros((n, m), bool); rivers is not None and rivers.lay(X, Z, dx, z, fixed); lie, level = s.still(lambda a, o: s.soft(a, X, Z, o), lambda long, k: gf.noise(x0, z0, n, m, dx, long, seed + k, 3))
         if lie is not None: fixed |= lie; z = np.where(lie, level, z)
         lines = fixed.copy(); wide = np.zeros((n, m))
@@ -123,14 +127,18 @@ def grow(s, box, margin=192., finest=2., seed=7, rivers=None, tell=print, knobs=
 
 def finish(s, g, rivers, dx=1., seed=7, tell=print, knobs=None):
     """the small forms, on a table with a point every dx metres. Gives a dict of tables: z ground, water its level (nan: dry), flow m3/s of the Earth, soil m, bare rock 0 to 1, floor 0 to 1 (valley floor), rock"""
-    from ground_bed import Bed, feet, layers, uneven, soft_step
+    from ground_bed import Bed, feet, layers, shore, uneven, soft_step
     kn = dict(brook=.45, bands=1., uneven=1.); kn.update(knobs or {}); t0 = time.time(); k = int(round(g['dx'] / dx)); X, Z = np.arange(g['X'][0], g['X'][-1] + .01, dx), np.arange(g['Z'][0], g['Z'][-1] + .01, dx); n, m = len(Z), len(X)
     z = up(g['z'], n, m) if k > 1 else g['z'].copy(); table = lambda key: s.soft(ndimage.gaussian_filter(np.array([ROCKS[int(r)][key] for r in s.rock.ravel()], 'f8').reshape(s.rock.shape), 1.), X, Z, 1); steep = table('steep')
     lie, level = s.still(lambda a, o: s.soft(a, X, Z, o), lambda long, k: gf.noise(X[0], Z[0], n, m, dx, long, seed + k, 3)); lie = np.zeros((n, m), bool) if lie is None else lie
     b = Bed(rivers, s, g, seed, kn['brook']); z, ledge = layers(z, X, Z, dx, table('bands') * kn['bands'], table('thick'), 1., seed); z, floor = feet(z, *rivers.floor(X, Z, dx), steep, lie); slope = np.hypot(*np.gradient(ndimage.gaussian_filter(z, 2 / dx), dx))
-    z = z + kn['uneven'] * uneven(X, Z, n, m, dx, seed, slope, floor) * ~lie; z, water, flow, far = b.beds(z, X[0], Z[0], dx, lie, seed); water = np.where(lie, level, water).astype('f4')
+    beach = cliff = np.zeros((n, m))
+    if lie.any():
+        lev = np.where(lie, level, 0.); waves = s.soft(ndimage.gaussian_filter(s.sea * 1., .8) + .35 * ndimage.gaussian_filter(s.lake * 1., 1.), X, Z, 1); bed = np.maximum(s.soft(np.where(s.sea, -s.h, np.where(s.lake, s.level - s.h, 0)), X, Z, 1), 0) + .6
+        z, beach, cliff = shore(z, lie, lev, np.clip(waves * 2, 0, 1), bed, s.soft(s.hard, X, Z, 1), s.soft(s.mud, X, Z, 1), X, Z, dx, seed); floor = np.where(lie, 0, floor)
+    z = z + kn['uneven'] * uneven(X, Z, n, m, dx, seed, slope, np.maximum(floor, beach)); z, water, flow, far = b.beds(z, X[0], Z[0], dx, lie, seed); water = np.where(lie, np.where(z < level, level, np.nan), water).astype('f4')
     bare = np.clip(soft_step((slope / steep - .85) / .35) + .9 * ledge * soft_step((slope - .45) / .3), 0, 1); soil = np.clip(1.1 * (1 - slope / steep), .05, 1) * (1 - bare) + 1.5 * floor
-    tell(f'small forms at {dx} m: {time.time() - t0:.1f} s, {len(b.p)} points of rivers and brooks'); return dict(z=z, water=water, flow=flow, bare=bare, soil=soil, floor=floor, lie=lie, X=X, Z=Z, dx=dx, bed=b)
+    tell(f'small forms at {dx} m: {time.time() - t0:.1f} s, {len(b.p)} points of rivers and brooks'); return dict(z=z, water=water, flow=flow, bare=bare, soil=soil, floor=floor, lie=lie, beach=beach, cliff=cliff, X=X, Z=Z, dx=dx, bed=b)
 
 
 def up(z, n, m): return ndimage.map_coordinates(z, np.meshgrid(np.linspace(0, z.shape[0] - 1, n), np.linspace(0, z.shape[1] - 1, m), indexing='ij'), order=3, mode='nearest')

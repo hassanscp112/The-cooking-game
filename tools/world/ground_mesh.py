@@ -28,6 +28,10 @@ class Mesh:
         s.open = np.zeros(n, bool); s.open[np.unique(s.tri.convex_hull)] = True; s.open |= (s.p[:, 0] < x0) | (s.p[:, 1] < z0) | (s.p[:, 0] > x1) | (s.p[:, 1] > z1)
         s.own = np.minimum(s.own, 4 * d * d)
 
+    def at(s, v, q):
+        """values of the points at loose places, nan outside"""
+        i = s.tri.find_simplex(q); out = i < 0; i[out] = 0; T = s.tri.transform[i]; b = np.einsum('ijk,ik->ij', T[:, :2], q - T[:, 2]); r = (v[s.tri.simplices[i]] * np.column_stack([b, 1 - b.sum(1)])).sum(1); r[out] = np.nan; return r
+
     def to(s, v, X, Z):
         """values of the points on a table of places, straight between them"""
         q = np.stack(np.meshgrid(X, Z), -1).reshape(-1, 2); i = s.tri.find_simplex(q); i[i < 0] = 0; T = s.tri.transform[i]; b = np.einsum('ijk,ik->ij', T[:, :2], q - T[:, 2]); b = np.column_stack([b, 1 - b.sum(1)])

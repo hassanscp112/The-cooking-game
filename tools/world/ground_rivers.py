@@ -118,7 +118,7 @@ def pieces(s, most=3.):
 class Rivers:
     def __init__(s, spot, seed=7, least=20000., water=None, piece=4.5, drop=1., turns=48):
         """least: m2 of ground a stream needs to be known to the world. spot: ground.Spot with h, area (m2 of the game), down (number of a cell in the spot, -1: leaves it). water: m3/s of the Earth for every cell"""
-        cell = spot.cell; ny, nx = spot.h.shape; H = spot.h; d = spot.down.ravel().astype(int); a = spot.area.ravel(); q = (a / CELL_ ** 2 * 6. if water is None else np.asarray(water, 'f8').ravel())
+        cell = spot.cell; ny, nx = spot.h.shape; H = np.where(spot.sea | spot.lake, spot.level, spot.h); d = spot.down.ravel().astype(int); a = spot.area.ravel(); q = (a / CELL_ ** 2 * 6. if water is None else np.asarray(water, 'f8').ravel())
         i, j = np.mgrid[0:ny, 0:nx]; gi, gj = i + int(round(spot.z0 / cell)), j + int(round(spot.x0 / cell))
         o = [np.array([gf._hash(int(u), int(v), seed + k) for u, v in zip(gi.ravel(), gj.ravel())]) - .5 for k in range(4)]
         at = np.stack([spot.x0 + (j.ravel() + .5 + .55 * o[0]) * cell, spot.z0 + (i.ravel() + .5 + .55 * o[1]) * cell], 1)
@@ -127,7 +127,7 @@ class Rivers:
         is_ = (a >= least) & ~spot.sea.ravel(); s.cells = is_; still = (spot.sea | spot.lake).ravel(); level = spot.level.ravel()
         if hasattr(spot, 'relief'):                             # a world knows how deep its valleys are; in so little room they can't all be
             r = np.asarray(spot.relief, 'f8').ravel(); z = ndimage.gaussian_filter(H, 1.2).ravel() - drop * LOW * r / (1 + r / MOST) * np.clip(np.log2(np.maximum(a, 1) / least) / 2 + .3, 0, 1) - .25
-        z = np.where(still, level, z); is_[d[is_ & (d >= 0)]] = True; order = np.argsort(-a)      # from the mouth up; where a river ends in the sea that cell is its end
+        z = np.where(still, level, z); is_[d[is_ & (d >= 0)]] = True; q = np.maximum(q, .05); e = np.flatnonzero(is_ & (d >= 0)); np.maximum.at(q, d[e], q[e] * still[d[e]]); order = np.argsort(-a)      # from the mouth up; where a river ends in the sea that cell is its end
         for c in order:
             e = d[c]
             if e >= 0 and not still[c]: z[c] = max(z[c], z[e] + .0008 * cell)
@@ -156,9 +156,50 @@ class Rivers:
             if s.to[p] >= 0: s.up[s.to[p]] = p
         m = (s.to >= 0) & (s.up >= 0)
         for _ in range(turns): y = s.p.copy(); y[m] = .5 * s.p[m] + .25 * s.p[s.to[m]] + .25 * s.p[s.up[m]]; s.p = y
-        s._join(18.); s.q[s.up < 0] *= .25; k = (s.to >= 0) & (s.up >= 0); k[k] &= s.up[s.to[k]] == np.flatnonzero(k)     # a side stream learns nothing from the big one
+        x, y = s.p.T.copy(); s.p = s.p + np.stack([gf.noise_at(x, y, 150., seed + 21, 3) * 16, gf.noise_at(x, y, 150., seed + 22, 3) * 16], 1)          # no valley is straight
+        s._join(18.); s.q = np.maximum(s.q * np.where(s.up < 0, .25, 1), .05); k = (s.to >= 0) & (s.up >= 0); k[k] &= s.up[s.to[k]] == np.flatnonzero(k)     # a side stream learns nothing from the big one
         for _ in range(60): y = s.q.copy(); y[k] = .5 * s.q[k] + .25 * s.q[s.to[k]] + .25 * s.q[s.up[k]]; s.q = y           # a river doesn't grow wide in one step
         s.to = s.to.astype(np.int64); s.up = s.up.astype(np.int64); wander(s, np.zeros(len(s.p), bool), seed + 50)
+
+    def settle(s, ground, big=130000., step=12., still=None):
+        """The world's net comes from cells of 36 m, so a stream may lie across a slope or on a ridge. Where the ground beside it is lower, a small stream is given up from there on upwards (the ground finds its own), a big one digs itself in.
+        ground: gives heights at places. still: heights of standing water, nan on land; a river that comes this near to it runs in. Returns how many points were wrong"""
+        if not len(s.p): return 0
+        k = s.to >= 0; u = np.where(s.up >= 0, s.up, np.arange(len(s.p))); t = np.where(k[:, None], s.p[s.to], s.p) - s.p[u]; t /= np.maximum(np.hypot(*t.T), 1e-6)[:, None]; side = np.stack([-t[:, 1], t[:, 0]], 1); low = np.full(len(s.p), np.inf)
+        for d in (-1, 1):
+            top = s.z + .7; go = np.ones(len(s.p), bool)
+            for i in (1, 2, 3): h = np.nan_to_num(ground(s.p + side * d * i * step), nan=1e9); go &= h < top; low = np.where(go, np.minimum(low, h + .6 * s.S * i * step), low)
+        if still is not None:
+            for d in (-1, 1):
+                for i in (3, 2, 1): q = s.p + side * d * i * step; h = still(q); m = np.isfinite(h) & k; s.p[m] = q[m]; s.z[m] = h[m]; s.to[m] = -1; k &= ~m
+            s.up[(s.up >= 0) & (s.to[s.up] < 0)] = -1; s.order = _order(s.to, np.bincount(s.to[s.to >= 0], minlength=len(s.p)))
+        bad = (low < s.z - .8) & k; near = bad.astype(float); m = k & (s.up >= 0)
+        for _ in range(3): y = near.copy(); y[m] = (near[m] + near[s.to[m]] + near[s.up[m]]) / 3; near = y
+        bad = near > .5; n = bad.sum()
+        if not n: return 0
+        for p in s.order[::-1]:                                # down the rivers: the big ones cut deeper, and all below them too
+            if bad[p] and s.a[p] >= big: s.z[p] = min(s.z[p], max(low[p] - .4, s.z[p] - 6))
+            e = s.to[p]
+            if e >= 0 and s.to[e] >= 0: s.z[e] = min(s.z[e], s.z[p] - .002)
+        gone = bad & (s.a < big)
+        for p in s.order:                                      # from the mouths up
+            e = s.to[p]
+            if e >= 0: s.z[p] = max(s.z[p], s.z[e] + .002); gone[p] |= gone[e]
+        L = np.zeros(len(s.p)); best = np.zeros(len(s.p)); own = np.arange(len(s.p))         # a side stream of which only a stump is left goes too
+        for p in s.order:
+            if not gone[p] and s.to[p] >= 0: e = s.to[p]; L[p] = (0 if s.a[e] > 1.0001 * s.a[p] and s.up[e] != p else L[e]) + np.hypot(*(s.p[p] - s.p[e]))
+        for p in s.order[::-1]:
+            if not gone[p]:
+                best[p] = max(best[p], L[p]); e = s.to[p]
+                if e >= 0 and s.up[e] == p: best[e] = max(best[e], best[p])
+        gone |= (best < 45) & (s.to >= 0) & (s.a < big)
+        for p in s.order:
+            if s.to[p] >= 0: gone[p] |= gone[s.to[p]]
+        keep = np.flatnonzero(~gone); new = np.full(len(s.p), -1); new[keep] = np.arange(len(keep)); alone = (s.to >= 0) & (new[s.to] < 0) & ~gone; assert not alone.any()
+        up = np.full(len(s.p), -1); o = np.argsort(s.q, kind='stable'); o = o[(s.to[o] >= 0) & ~gone[o]]; up[s.to[o]] = o; s.up = up
+        for name, v in list(vars(s).items()):
+            if isinstance(v, np.ndarray) and len(v) == len(gone) and name not in ('to', 'up', 'order', 'cells'): setattr(s, name, v[keep])
+        s.to = np.where(s.to[keep] >= 0, new[s.to[keep]], -1); s.up = np.where(s.up[keep] >= 0, new[s.up[keep]], -1); s.order = _order(s.to, np.bincount(s.to[s.to >= 0], minlength=len(keep))); return n
 
     def floor(s, X, Z, dx):
         """the flat ground the rivers have made, on a table: its height, its half width, and how far away it is in half widths"""

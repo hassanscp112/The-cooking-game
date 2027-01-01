@@ -27,8 +27,8 @@ class Bed:
         P, Z, Q, A, to = (R.p, R.z, R.q, R.a, R.to) if len(R.p) else (np.zeros((0, 2)), np.zeros(0), np.zeros(0), np.zeros(0), np.zeros(0, int)); big = len(P)
         q = g['flow'].ravel(); f = g['fixed'].ravel(); m = g['z'].shape[1]; use = (q >= brook) & ~f; use &= ~g['rim'].ravel(); idx = np.flatnonzero(use); new = np.full(len(q), -1); new[idx] = np.arange(len(idx)) + big; t = g['to'][idx]
         pts = np.stack([g['X'][idx % m], g['Z'][idx // m]], 1) + g['jitter'][idx]; T = new[t]; end = (T < 0) & f[t]
-        if end.any() and big: T[end] = cKDTree(P).query(pts[end])[1]
-        s.big = big; s.p = np.concatenate([P, pts]).astype('f8'); s.z = np.concatenate([Z, g['z'].ravel()[idx]]); s.q = np.concatenate([np.maximum(Q, brook), q[idx]]); s.a = np.concatenate([A, g['area'].ravel()[idx]]); s.to = np.concatenate([to, T]).astype(np.int64); n = len(s.p)
+        if end.any() and big: d, i = cKDTree(P).query(pts[end]); T[end] = np.where(d < 14, i, -1)                # the others end in the sea or a lake
+        s.big = big; s.p = np.concatenate([P, pts]).astype('f8'); s.z = np.concatenate([Z, g['z'].ravel()[idx]]); s.q = np.concatenate([np.maximum(Q, .05), q[idx]]); s.a = np.concatenate([A, g['area'].ravel()[idx]]); s.to = np.concatenate([to, T]).astype(np.int64); n = len(s.p)
         if not n: return
         s.up = np.full(n, -1, np.int64); o = np.argsort(s.q + np.where(np.arange(n) < big, 1e6, 0), kind='stable'); o = o[s.to[o] >= 0]; s.up[s.to[o]] = o
         k = (s.to >= 0) & (s.up >= 0); small = k & (np.arange(n) >= big)
@@ -55,15 +55,29 @@ def feet(z, h, w, e, steep, still):
     return np.where(on & (e < 1), f, np.where(on, np.maximum(soft_min(z, top, .5), f), z)), np.where(on, 1 - soft_step((e - .85) / .5), 0)
 
 
+def shore(z, lie, level, sea, bed, hard, mud, X, Z, dx, seed):
+    """Where land meets standing water. Waves (sea, big lakes) eat high hard land into cliffs with a stony foot, and lay sand where the land comes down flat. Gives ground with the bed of the water, and beach 0 to 1.
+    sea: 0 to 1, how strong the waves are; bed: how deep the water is out there (m, more than 0); mud: 0 to 1, still shallow water"""
+    n, m = z.shape; out, near = ndimage.distance_transform_edt(~lie, sampling=dx, return_indices=True); inn = ndimage.distance_transform_edt(lie, sampling=dx); i, j = np.mgrid[0:n, 0:m]; L = np.where(lie, level, level[tuple(near)]) if np.ndim(level) else np.full((n, m), float(level)); sea = ndimage.gaussian_filter(sea * 1., 12 / dx)
+    d = ndimage.gaussian_filter(out - inn, 2 / dx); gz, gx = np.gradient(d, dx); g = np.maximum(np.hypot(gx, gz), .2); gx, gz = gx / g, gz / g
+    back = ndimage.map_coordinates(z, [i + gz * 26 / dx, j + gx * 26 / dx], order=1, mode='nearest') - L; back = ndimage.gaussian_filter(np.where(np.abs(d) < 60, back, 0), 14 / dx)      # how high the land stands a little way in
+    wild = gf.noise(X[0], Z[0], n, m, dx, 130., seed + 81, 2); cliff = soft_step((back * (.5 + hard) - 3.5 + 1.5 * wild) / 3.5) * sea * (1 - mud)
+    far = 17 * cliff * (1 - soft_step(d / 45.)) * (d > -1); y = ndimage.map_coordinates(z, [i + gz * far / dx, j + gx * far / dx], order=1, mode='nearest')        # the waves have taken away the foot of the slope: what stood further in now stands at the edge
+    foot = L + .12 + .16 * np.maximum(d, 0) + 1.5 * np.maximum(d - 2.5 - 2 * wild, 0) ** 1.35; y = np.where((d > 0) & (cliff > .02), np.minimum(y, np.maximum(foot, z * 0 + L + .1)) * cliff + y * (1 - cliff), y)
+    wide = (9 + 7 * wild) * sea * (1 - cliff) * np.clip(1.4 - back / 9, .15, 1) + 2.; u = np.maximum(d, 0); berm = L + .05 + .075 * np.minimum(u, wide) + np.where(u > wide, .25 * (u - wide) + .04 * (u - wide) ** 2, 0) + .25 * np.exp(-((u - wide) / 2.2) ** 2) * sea; y = np.where(d > 0, soft_min(y, berm, .3) * (1 - cliff) + y * cliff, y); y = np.where(d > 0, np.maximum(y, L + .04 + .01 * u), y)
+    v = np.maximum(-d, 0); deep = np.maximum(ndimage.gaussian_filter(bed, 20 / dx), .6); fall = .05 + .16 * cliff - .03 * mud + .05 * (1 - sea); b = deep * (1 - np.exp(-fall * v / deep)) + .12 * np.minimum(v, 1.5) + cliff * .9 * (1 - np.exp(-v / 1.5)); stones = cliff * np.maximum(gf.noise(X[0], Z[0], n, m, dx, 7., seed + 83, 2) - .15, 0) * 2.2 * np.exp(-np.abs(d - 1) / 9.)
+    y = np.where(d > 0, y, L - b) + stones; return y, np.where(d > 0, 1 - soft_step((u - wide) / 4.), np.exp(-v / 30.)) * (1 - cliff) * sea, cliff
+
+
 def soft_min(a, b, k): h = np.clip(.5 + .5 * (b - a) / k, 0, 1); return b * (1 - h) + a * h - k * h * (1 - h)
 
 
 def layers(z, X, Z, dx, bands, thick, tilt, seed):
     """Hard and soft layers in the rock: hard ones stand out as ledges, soft ones lie back as benches. Only where the slope is steep enough to lay them bare"""
-    n, m = z.shape; s = ndimage.gaussian_filter(z, 3 / dx); gz, gx = np.gradient(s, dx); g = np.hypot(gx, gz); k = bands * soft_step((g - .22) / .4)
+    n, m = z.shape; s = ndimage.gaussian_filter(z, 3 / dx); gz, gx = np.gradient(s, dx); g = np.hypot(gx, gz); k = bands * soft_step((g - .25) / .45) * np.clip(.55 + .8 * gf.noise(X[0], Z[0], n, m, dx, 170., seed + 33, 2), 0, 1)
     if k.max() < .02: return z, np.zeros(z.shape)
     a, b = gf.noise(X[0], Z[0], n, m, dx, 900., seed + 31, 2), gf.noise(X[0], Z[0], n, m, dx, 140., seed + 32, 3); h = z + tilt * 45. * a + .25 * thick * b; u = h / thick; u = u + .35 * np.sin(6.2832 * u * .382 + 1.3) / 2.4; i = np.floor(u); r = u - i     # layers of uneven thickness
-    hard = .35 + .3 * ((i * .618034) % 1.); e = np.where(r < 1 - hard, r * .45 / (1 - hard), .45 + .55 * soft_step((r - (1 - hard)) / hard)); ledge = (e - r) * thick * .8
+    hard = .35 + .3 * ((i * .618034) % 1.); e = np.where(r < 1 - hard, r * .45 / (1 - hard), .45 + .55 * soft_step((r - (1 - hard)) / hard)); ledge = (e - r) * thick * .7
     return z + k * ledge, k * (r > 1 - hard)
 
 
