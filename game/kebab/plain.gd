@@ -37,6 +37,12 @@ func _shows(share: float) -> void:
 		_lumps.visible = n > 0
 
 
+## Its place is on the shelf under the trough: whoever fills it stands before that, and tips the other one in from there
+func open_side() -> Vector3:
+	var m := kitchen.get_node_or_null("Manqal") as Manqal
+	return -m.global_basis.z if m and global_position.distance_to(m.global_position) < 1.2 and global_position.y < m.global_position.y else Vector3.ZERO
+
+
 ## charcoal comes in over that edge
 func gets_some(lip: Vector3, dt: float) -> void:
 	var m := kitchen.get_node_or_null("Manqal") as Manqal

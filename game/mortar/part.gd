@@ -38,7 +38,7 @@ var cards := {
 	tahini_jug = _jug("tahini", 270.0, 24.0),
 	yogurt_jug = _jug("yogurt", 270.0, 32.0),
 	# fills all of it again on a journey. Only as it is sold, see market/market.gd and stock/stock.gd
-	mortar_box = {own = "res://mortar/box.gd", model = "Spice_Box", file = "res://mortar/art/box.glb", paint = "res://mortar/art/box.png", mass = 0.9, sound = "wood",
+	mortar_box = {own = "res://mortar/box.gd", model = "Spice_Box", file = "res://mortar/art/box.glb", paint = "res://mortar/art/box.png", mass = 0.9, sound = "wood", stiff = true,
 		solid = [{box = Vector3(0, 0.027, 0), half = Vector3(0.147, 0.027, 0.057)}, {bar = Vector3(-0.145, 0.112, 0), to = Vector3(0.145, 0.112, 0), r = 0.011}],
 		grips = [{bar = Vector3(0.050, 0.112, 0), to = Vector3(-0.050, 0.112, 0), r = 0.0085, back = Vector3(0, 1, 0), diag = 0.0, any = true}]},
 	# what is left of an aubergine when its burnt skin is pulled off, see input/jobs/mortar_peel.gd

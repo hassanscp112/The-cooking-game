@@ -112,10 +112,10 @@ def round_(p, line, at, box, shade, sides, wob=0., seed=0., tile=1., v=(0., 1.))
 
 
 def heap(p, at, r, y, up, box, seed, sides=10):
-    """what lies in a bag: a little hill, seen from above"""
+    """what lies in a bag: a little hill, seen from above. Without `up` it is a liquid: quite flat, or the ink draws crossed lines on it"""
     an = np.arange(sides + 1) * 2 * math.pi / sides
     rs = np.array([1., .72, .38, .0])
-    P = np.stack([rs[:, None] * r * np.cos(an), np.repeat((y + up * (1 - rs ** 2))[:, None], sides + 1, 1) + .0012 * np.sin(an * 3 + seed) * np.sin(rs * 3)[:, None], rs[:, None] * r * np.sin(an)], -1)
+    P = np.stack([rs[:, None] * r * np.cos(an), np.repeat((y + up * (1 - rs ** 2))[:, None], sides + 1, 1) + (.0012 if up else 0.) * np.sin(an * 3 + seed) * np.sin(rs * 3)[:, None], rs[:, None] * r * np.sin(an)], -1)
     P[:, -1] = P[:, 0]
     U = spot(box, .5 + .5 * rs[:, None] * np.cos(an + seed), .5 + .5 * rs[:, None] * np.sin(an + seed))
     C = np.ones(P.shape[:2] + (4,)) * [1, 0, 0, 1]

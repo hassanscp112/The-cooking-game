@@ -210,7 +210,7 @@ func _bring() -> void:
 		kitchen.make("skewer", iron(i), place_of(i))
 		_put_away(i)
 	kitchen.make("fan", FIRST + FAN, transform * Transform3D(Basis(Vector3.RIGHT, 0.05 - PI / 2), HOOK)).shelve(true)      # by the end of its stick, the leaf down
-	kitchen.make("charcoal", FIRST + CHARCOAL, on.call(0.57, SHELF, -0.09, 20))
+	kitchen.make("charcoal", FIRST + CHARCOAL, on.call(0.57, SHELF, -0.125, 20))
 	kitchen.make("brand", FIRST + BRAND, Brand.in_fire()).shelve(true)
 
 

@@ -8,7 +8,7 @@ var mo: Mortars
 
 func tests() -> Array[Callable]:
 	super()
-	var all: Array[Callable] = [_endless_game, _less, _pours_less, _one_sees_it, _box, _in_the_hand, _dry_ones, _kept]
+	var all: Array[Callable] = [_endless_game, _less, _pours_less, _one_sees_it, _box, _in_the_hand, _dry_ones, _in_a_basket, _kept]
 	return all + ([_look_at_them] if OS.get_environment("SHOTS") else [])
 
 
@@ -177,6 +177,22 @@ func _dry_ones() -> void:
 	var done := bowl("chickpea")
 	check("the dry ones belong together", raw in st.vessels("chickpeas") and not done in st.vessels("chickpeas"), st.vessels("chickpeas"))
 	check("salt too", bowl("salt") in st.vessels("salt"), st.vessels("salt"))
+
+
+## what lies in the basket with it lies beside it or on it, never in it
+func _in_a_basket() -> void:
+	await _with_mortar()
+	_fill({tomato = 3, onion = 2, egg = 2, bag_mortar_box = 1, butter_pot = 1})
+	check("one fits in with the rest", b.things.size() == 9 and not b.room("bag_mortar_box") and b.room("tomato"), b.things.size())
+	var box: Dictionary = b.things.filter(func(e: Dictionary) -> bool: return e.kind == "bag_mortar_box")[0]
+	var nearest := INF
+	for e in b.things:
+		if e != box:
+			for p: Vector4 in b._balls(box):
+				nearest = minf(nearest, Vector3(p.x, p.y, p.z).distance_to(Vector3(e.at.x, e.at.y, e.at.z)) / (p.w + e.at.w))
+	check("and nothing reaches into it", nearest > 0.75, nearest)            # the balls are an eighth wider than the box
+	b.things.clear()
+	b._dirty = true
 
 
 func _kept() -> void:

@@ -176,10 +176,22 @@ func _flat(n: Node3D) -> Vector2:
 	return Vector2(n.global_position.x, n.global_position.z)
 
 
+## what stands under something is filled from this side, not from above
+func _front() -> Vector3:
+	return _to.call("open_side") if is_instance_valid(_to) and _to.has_method("open_side") else Vector3.ZERO
+
+
+func _before_it(out: Vector3) -> Vector2:
+	return Clearing.room_for(_flat(_to) + Vector2(out.x, out.z) * 0.82, Clearing.high(f.cook.place), true)
+
+
 func stands() -> Variant:
 	if _what == BRING and _rows:                             # before the middle of them, on your side of the table
 		var q := _stands_before()
 		return null if f.cook.place.distance_to(q) < 0.10 else q
+	if _what in [TAKE, BRING] and _front():
+		var q := _before_it(_front())
+		return null if f.cook.place.distance_to(q) < 0.25 else q
 	if not _what in [TAKE, BRING] or not is_instance_valid(_to) or f.cook.place.distance_to(_flat(_to)) < CLOSE:
 		return null
 	var q := _flat(_to) + (f.cook.place - _flat(_to)).limit_length(CLOSE - 0.15)
@@ -337,6 +349,10 @@ func _tips(h: Hand, much: float, high := 0.0) -> Transform3D:
 	var box := v.skin.get_aabb() if v else AABB(Vector3.ZERO, Vector3.UP * (_to as Pantry.Crate).half.y * 2.0)
 	var top := _to.global_transform * Vector3(box.get_center().x, box.end.y, box.get_center().z)
 	var b := Basis(f.cook.facing().z, TIPPED * much * h.side) * _turn
+	var out := _front()
+	if out:
+		b = Basis(out.cross(Vector3.UP), TIPPED * much) * _turn
+		top += out * lerpf(0.27, 0.055, much) - Vector3.UP * 0.040 * much
 	var mesh: AABB = Gather.model(_kind).mesh.get_aabb()
 	var lip := Vector3(mesh.get_center().x, mesh.end.y, mesh.get_center().z)
 	if is_instance_valid(_bag) and much > 0.5:
@@ -358,7 +374,7 @@ func _with_bag(h: Hand, t: Trug) -> Transform3D:
 	match _what:
 		BRING:
 			var goal := _tips(h, 0.25, 0.05)
-			if f.cook.place.distance_to(_flat(_to)) > CLOSE + 0.05:
+			if f.cook.place.distance_to(_flat(_to)) > CLOSE + 0.05 or _front() and f.cook.place.distance_to(_before_it(_front())) > 0.35:
 				if _p > 1.8:                                 # something is in the way: the hand keeps it
 					_next(OVER)
 				return f._in_hand(0.0, h)
