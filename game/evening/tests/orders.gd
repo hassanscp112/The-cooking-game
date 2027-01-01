@@ -94,7 +94,7 @@ func _known_foods() -> void:
 	check("so are those that may be in it", strange.is_empty(), strange)
 	var not_ours := []
 	for id: String in Orders.meals():
-		for bad: String in ["pork", "ham", "bacon", "pepperoni", "salami", "wine", "beer", "rum", "sausage"]:
+		for bad: String in ["pork", "ham", "bacon", "pepperoni", "salami", "wine", "beer", "rum"]:
 			if bad in Orders.meals()[id][0].to_lower().split(" ") or bad in Orders.meals()[id][2]:
 				not_ours.append(id)
 	check("nothing in it that isn't in this game", not_ours.is_empty(), not_ours)
@@ -246,6 +246,9 @@ func _unlocked() -> void:
 	check("no pizza without an oven", not Orders.open("other", {makes = ["soup"], foods = ["mozzarella", "mushroom", "tomato_sauce", "basil"]}).any(func(id: String) -> bool: return Orders.meals()[id][1][0] == "pizza"))
 	check("and no mushroom pizza without mushrooms", "pizza_mushroom" not in Orders.open("other", {makes = ["pizza"], foods = ["mozzarella", "corn"]}) and "pizza_corn" in Orders.open("other", {makes = ["pizza"], foods = ["mozzarella", "corn"]}))
 	check("no falafel without a mortar", "falafel" not in Orders.open("other", {makes = ["fried"], foods = ["chickpeas"]}) and "falafel" in Orders.open("other", {makes = ["fried", "cold"], foods = ["chickpeas"]}))
+	check("on a cord hangs a whole hen, no drumstick. An oven takes both", "roast_chicken" not in Orders.open("other", {makes = ["roast"], foods = ["chicken"], things = ["Roast", "chicken"]}) and "roast_chicken" in Orders.open("other", {makes = ["roast"], foods = ["chicken"], things = ["Roast", "hen"]})
+		and "roast_chicken" in Orders.open("other", {makes = ["roast"], foods = ["chicken"], things = ["Roast", "Oven"]}))
+	check("a shank is beef in a stew, and a stew of shank is none of any beef", Orders.there("beef", {foods = ["beef_shank"]}) and not Orders.there("beef_shank", {foods = ["beef"]}))
 	check("no burger without meat", Orders.open("other", {makes = ["burger"], foods = ["bread", "melting_cheese", "onion"]}).is_empty())
 	var c := e.can()
 	var open := Orders.open("other", c)

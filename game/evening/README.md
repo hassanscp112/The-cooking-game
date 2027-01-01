@@ -86,6 +86,7 @@ var orders := {ribs_sauced = ["Ribs with sauce", ["roast", "kebab"], ["lamb_ribs
 ```
 
 - It can be ordered as soon as the first `what` is in `makes` and every food is in the crates (`Evening.can()`), or can be made out of what is (`Orders.FROM`: falafel, patties, noodles). Nobody orders anything else.
+- Where that is not enough, a fourth list: `["Oven", "hen"]` means one of these stations or things has to be there too. On the cord hangs a whole hen, but no drumstick out of a crate.
 - Foods are names of the larder, or a group of `Orders.GROUPS` when several are one and the same for it (`cheese`, `mushroom`). `WORDS` and `SHOWN` are for those that are written or drawn under another name. What may always be in it though nobody wrote it down is in `ALWAYS` and `WITH`.
 - `Orders.compare(dish, order)` looks at `dish.seen`: what one sees in it. A patty in there is a patty and no beef, a broth made of a chicken is no chicken (`dish.juice`).
 - All of it: the price and 2 coins more, 3 for four foods or more (`Worth.ORDER`). One thing more in it: the price. One thing missing, or two too many: three quarters (`Worth.NEARLY`). Anything else is judged like every dish: good, but not what it wanted, half. Burnt, raw or dull counts as always.
