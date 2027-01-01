@@ -29,13 +29,14 @@ void vertex() {
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float soft = clamp(1.0 - dot(p, p), 0.0, 1.0);
-	float g = texture(grit, UV * 0.42 + vec2(seed * 3.1, seed * 5.7 + life * 0.35)).b;
-	float h = texture(grit, UV * 0.65 + vec2(seed * 1.7 - life * 0.12, life * 0.55)).b;
-	float a = soft * soft * smoothstep(0.35, 1.0, g * 0.65 + h * 0.55);
-	a *= strong * smoothstep(0.0, 0.18, life) * (1.0 - smoothstep(0.45, 1.0, life)) * 0.55;
+	float h = texture(grit, UV * 0.33 + vec2(seed * 1.7 - life * 0.10, life * 0.30)).b;
+	vec2 curl = vec2(h - 0.5, 0.0) * 0.30 * (0.4 + life);      // it winds on its way up
+	float g = texture(grit, vec2(UV.x * 0.50, UV.y * 0.26) + curl + vec2(seed * 3.1, seed * 5.7 + life * 0.30)).b;
+	float a = soft * soft * (0.35 * smoothstep(0.35, 0.95, g) + 0.85 * smoothstep(0.44, 0.74, g * 0.75 + h * 0.30));
+	a *= strong * smoothstep(0.0, 0.18, life) * (1.0 - smoothstep(0.40, 1.0, life)) * (smoke > 0.5 ? 0.55 : 1.25);
 	// it adds light and hides little: over a bright soup it must not look like smoke
 	ALBEDO = mix(vec3(0.42, 0.44, 0.46), lamp, 0.45) * 0.50 * a;
-	ALPHA = a * 0.45;
+	ALPHA = a * 0.50;
 	if (smoke > 0.5) {                                          // this one hides, and is brown
 		ALBEDO = vec3(0.125, 0.092, 0.066) * a * 1.3;
 		ALPHA = a * 1.3;

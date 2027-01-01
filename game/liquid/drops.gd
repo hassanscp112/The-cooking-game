@@ -23,7 +23,7 @@ func _init() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://liquid/drop.gdshader")
 	m.render_priority = 111
-	_make(_mm, ball, m, MANY)
+	_make(_mm, ball, m, MANY).layers = Item.IN_A_POT         # the coals under a pot shone through it on to them: they looked like popcorn
 	var quad := PlaneMesh.new()
 	quad.size = Vector2(2, 2)
 	var s := ShaderMaterial.new()
@@ -32,7 +32,7 @@ func _init() -> void:
 	_make(_sm, quad, s, SPOTS)
 
 
-func _make(mm: MultiMesh, mesh: Mesh, m: Material, n: int) -> void:
+func _make(mm: MultiMesh, mesh: Mesh, m: Material, n: int) -> MultiMeshInstance3D:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.mesh = mesh
@@ -45,6 +45,7 @@ func _make(mm: MultiMesh, mesh: Mesh, m: Material, n: int) -> void:
 	i.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	i.custom_aabb = AABB(Vector3(-4, -0.1, -4), Vector3(8, 4, 8))
 	add_child(i)
+	return i
 
 
 func drop(at: Vector3, v: Vector3, size: float, c: Color) -> void:
