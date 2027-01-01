@@ -9,6 +9,7 @@ signal go(where: String)
 signal follow(where: String)     # a friend asked for you: away from here, and there
 signal leave
 signal take(file: String)        # an old cart
+signal thrown                    # and one that nobody wants any more
 signal turn_back                 # no longer to that friend
 signal tidy
 signal turned                    # put up, put away, or another page
@@ -430,7 +431,7 @@ func _field(at: Rect2, text: String, empty: String, long: int) -> LineEdit:
 	f.add_theme_font_override("font", Chalk.FONT)
 	f.add_theme_font_size_override("font_size", 32)
 	f.add_theme_color_override("font_color", Marks.CHALK)
-	f.add_theme_color_override("font_placeholder_color", Color(Marks.CHALK, 0.45))
+	f.add_theme_color_override("font_placeholder_color", Color(Marks.CHALK, 0.72))
 	f.add_theme_color_override("caret_color", Marks.CHALK)
 	f.add_theme_color_override("selection_color", Color(Marks.CHALK, 0.25))
 	f.add_theme_constant_override("caret_width", 3)
@@ -480,8 +481,8 @@ func _page_join() -> void:
 	_note = Label.new()
 	_note.material = Chalk.mat()
 	_note.add_theme_font_override("font", Chalk.FONT)
-	_note.add_theme_font_size_override("font_size", 23)
-	_note.add_theme_color_override("font_color", Color(0.92, 0.66, 0.44))
+	_note.add_theme_font_size_override("font_size", 28)
+	_note.add_theme_color_override("font_color", Color(0.98, 0.74, 0.50))
 	_note.position = Vector2(PAD.x + 48, low + 60)
 	_note.size = Vector2(_big.x - PAD.x * 2 - 48, 40)
 	_note.text = _said
@@ -512,11 +513,11 @@ func _rows(y: float) -> void:
 	if _found.is_empty():
 		_dots = _line(y, Chalk.new("words", "", "Looking"))
 		_dots.position.x += 48
-		_dots.modulate.a = 0.75
+		_dots.modulate.a = 0.9
 		var w := _line(y + 44, Chalk.new("words", "", "on Wi-Fi and Steam" if Net.pals.can() else "on this Wi-Fi"))
 		w.position.x += 48
-		w.letters = 24
-		w.modulate.a = 0.55
+		w.letters = 28
+		w.modulate.a = 0.85
 		return
 	var all := _found.keys().filter(func(k: String) -> bool: return int(_found[k].cooks) < Net.MOST)
 	for k: String in all + _found.keys().filter(func(k: String) -> bool: return k not in all):      # first where there is room
@@ -554,21 +555,84 @@ func note(t: String) -> void:
 
 # -------- the carts one had before
 
+const CARTS := 6                 # on one page
+var _carts_from := 0
+var _old := {}                   # the one you have pressed, see Saved.old()
+
+
 func _page_carts() -> void:
-	var all := Saved.old_ones().slice(0, 6)
-	_big = Vector2(460, PAD.y * 2 + 74 + all.size() * 58)
+	var all := Saved.old_ones()
+	var pages := maxi(1, ceili(all.size() / float(CARTS)))
+	_carts_from = mini(_carts_from, (pages - 1) * CARTS)
+	_big = Vector2(560, PAD.y * 2 + 74 + (maxi(1, mini(all.size(), CARTS)) + (1 if pages > 1 else 0)) * 58)
 	var y := _head("Old carts")
-	for c: Dictionary in all:
-		var l := _press(y, "pot", "Day %d" % c.day, func() -> void: take.emit(c.file), 56)
-		var many := Control.new()
-		many.material = Chalk.mat()
-		many.mouse_filter = MOUSE_FILTER_IGNORE
-		many.draw.connect(func() -> void:
-			var t := str(c.coins)
-			many.draw_string(Chalk.FONT, Vector2(l.size.x - 14 - Chalk.FONT.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x, 39), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Marks.CHALK)
-			Marks.draw(many, "coin", Vector2(l.size.x - 104, 28), 2.5, Color(0.93, 0.72, 0.34)))
-		l.add_child(many)
+	if all.is_empty():
+		_line(y, Chalk.new("words", "", "None is left"))
+	for c: Dictionary in all.slice(_carts_from, _carts_from + CARTS):
+		var l := _press(y, "wheel" if c.journey else "pot", _short(c.name, 300.0) if c.name else "Day %d" % c.day, func() -> void:
+			_old = c
+			show_page("cart", _cam, false), 56)
+		_coins(l, c.coins)
 		y += 58
+	if pages > 1:
+		var l := _press(y, "", "More", func() -> void:
+			_carts_from = (_carts_from + CARTS) % (pages * CARTS)
+			_rewrite(), 56)
+		l.name = "More"
+		l.hint = "%d of %d" % [_carts_from / CARTS + 1, pages]
+
+
+func _coins(l: Chalk, n: int) -> void:
+	var many := Control.new()
+	many.material = Chalk.mat()
+	many.mouse_filter = MOUSE_FILTER_IGNORE
+	many.draw.connect(func() -> void:
+		var t := str(n)
+		many.draw_string(Chalk.FONT, Vector2(l.size.x - 14 - Chalk.FONT.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x, 39), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Marks.CHALK)
+		Marks.draw(many, "coin", Vector2(l.size.x - 104, 28), 2.5, Color(0.93, 0.72, 0.34)))
+	l.add_child(many)
+
+
+## one of them: cook on with it, give it a name, or throw it away
+func _page_cart() -> void:
+	_big = Vector2(560, PAD.y * 2 + 74 + 4 * 58)
+	var y := _head(_short(_old.name, 380.0, 42) if _old.name else "Day %d" % _old.day)
+	var what := _line(y, Chalk.new("words", "wheel" if _old.journey else "pot", "%s, day %d" % ["Journey" if _old.journey else "Endless", _old.day]), 56)
+	_coins(what, _old.coins)
+	_mark(y + 116, "pencil")
+	var f := _field(Rect2(PAD.x + 48, y + 116, _big.x - PAD.x * 2 - 60, 50), _old.name, "Give it a name", Saved.LONG_NAME)
+	f.text_changed.connect(func(t: String) -> void: _old.name = t.strip_edges())
+	var writes := func() -> void:
+		if _old.name != _old.get("was", ""):
+			_old.was = _old.name
+			Saved.rename(_old.file, _old.name)
+	_old.was = _old.name
+	var goes := _press(y + 58, "ladle", "Cook on", func() -> void:
+		writes.call()
+		take.emit(_old.file), 56)
+	_lines.erase(goes)                                       # it stands over the name, and is the first that is pointed at
+	_lines.insert(_lines.find(f), goes)
+	f.focus_exited.connect(writes)
+	f.text_submitted.connect(func(_t: String) -> void:
+		writes.call()
+		_rewrite())
+	f.tree_exiting.connect(writes)
+	var away := _press(y + 174, "broom", "Throw away", Callable(), 56)
+	away.pressed.connect(func() -> void:
+		if away.text == "Throw away":                        # never by one press
+			away.text = "Really? For good"
+			away.tint = Color(0.93, 0.55, 0.45)
+			away.queue_redraw()
+			return
+		_old.was = _old.name                                 # nothing is written into it any more
+		Saved.throw_away(_old.file)
+		hear("page", 0.6, 0.7)
+		_turn_back()
+		thrown.emit())
+	away.focus_exited.connect(func() -> void:
+		away.text = "Throw away"
+		away.tint = Color(0, 0, 0, 0)
+		away.queue_redraw())
 
 
 # -------- in the middle of cooking
@@ -576,7 +640,7 @@ func _page_carts() -> void:
 func _page_pause() -> void:
 	_offers = _offered()
 	var more := 54.0 * _offers.count("+")
-	_big = Vector2(520, 522 + more)
+	_big = Vector2(520, 576 + more)
 	var y := PAD.y - 4
 	var who := Control.new()
 	who.material = Chalk.mat()
@@ -600,7 +664,7 @@ func _page_pause() -> void:
 			_say_yes())
 		come.focus_exited.connect(func() -> void: come.text = text)
 		y += 54
-	_press(y, "pot", "Cook on", put_away)
+	_press(y, "pot", "Cook on", put_away).hint = "" if _company() else "Everything waits"
 	if _can_call():
 		y += 54
 		_press(y, "free", "Invite", func() -> void: show_page("invite", _cam, false))
@@ -608,8 +672,9 @@ func _page_pause() -> void:
 		put_away()
 		tidy.emit())
 	_press(y + 108, "pad" if PadInput.on else "mouse" if not Hud.by_touch() else "finger", "Controls", func() -> void: show_page("controls", _cam, false))
-	_press(y + 162, "ladle", "Settings", func() -> void: show_page("settings", _cam, false))
-	var out := _press(y + 216, "leave", "Leave", Callable())
+	_switch(y + 162, "book", "Tutorial", "guide")
+	_press(y + 216, "ladle", "Settings", func() -> void: show_page("settings", _cam, false))
+	var out := _press(y + 270, "leave", "Leave", Callable())
 	out.pressed.connect(func() -> void:
 		if out.text == "Leave" and _all_go(out):
 			return
@@ -639,9 +704,9 @@ func _draw_company(on: Control) -> void:
 		Marks.draw(on, "hood" if here else "free", Vector2(x, 28), 5.0, Cook.COLORS[i].lightened(0.25) if here else Marks.CHALK, 1.0 if here else 0.25)
 		if here:
 			var t: String = there[i]
-			while t.length() > 2 and Chalk.FONT.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x > on.size.x / 4.0 - 8.0:
+			while t.length() > 2 and Chalk.FONT.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x > on.size.x / 4.0 - 6.0:
 				t = t.substr(0, t.length() - 1)
-			on.draw_string(Chalk.FONT, Vector2(x - 60, 74), t, HORIZONTAL_ALIGNMENT_CENTER, 120, 22, Color(Marks.CHALK, 0.9))
+			on.draw_string(Chalk.FONT, Vector2(x - 60, 76), t, HORIZONTAL_ALIGNMENT_CENTER, 120, 26, Marks.CHALK)
 	if there.size() >= 4 or not (Net.hosting or Net.code):                      # friends who are in can read the code out too
 		return
 	var big := 40 if Net.code else 30                                           # through the internet; without it the short one, for the same Wi-Fi
@@ -651,10 +716,10 @@ func _draw_company(on: Control) -> void:
 	if n == "":
 		return
 	var word := "Friends type  "
-	var a := Chalk.FONT.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	var a := Chalk.FONT.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
 	var b := Chalk.FONT.get_string_size(n if n[0] != "." else ". . . .", HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
 	var x := (on.size.x - a - b) * 0.5
-	on.draw_string(Chalk.FONT, Vector2(x, 122), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(Marks.CHALK, 0.7))
+	on.draw_string(Chalk.FONT, Vector2(x, 122), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Marks.CHALK)
 	on.draw_string(Chalk.FONT, Vector2(x + a, 122), n, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color(0.95, 0.78, 0.45))
 
 
@@ -672,7 +737,12 @@ func _can_call() -> bool:
 
 ## changes when the pause slate has another line to offer than a moment ago
 func _offered() -> String:
-	return ("+" + str(called.where) if called else "") + ("+i" if _can_call() else "")
+	return ("+" + str(called.where) if called else "") + ("+i" if _can_call() else "") + (" friends" if _company() else "")
+
+
+## somebody else is in this kitchen: then it goes on while one reads, see Main._rest()
+func _company() -> bool:
+	return kitchen != null and kitchen.cooks.size() > 1
 
 
 func _look_again() -> void:
@@ -721,7 +791,7 @@ func _page_invite() -> void:
 	if _pals.is_empty():
 		var w := _line(y, Chalk.new("words", "", "Nobody is online"))
 		w.position.x += 48
-		w.modulate.a = 0.75
+		w.modulate.a = 0.9
 	for p: Dictionary in _pals.slice(_pals_from, _pals_from + ROWS):
 		var l := _press(y, "hood", _short(p.name, 280.0), Callable(), 56)
 		l.name = "Pal%d" % _pals.find(p)
@@ -862,31 +932,31 @@ func _mark(y: float, what: String) -> void:
 
 func _page_controls() -> void:
 	var touch := Hud.by_touch()
-	_big = Vector2(620, 700)
+	_big = Vector2(900, 584)
 	var y := _head("Controls")
 	if PadInput.on:
 		_pad_controls(y)
 		return
-	var all := [["drag", "Look"], ["tap", "Take, put,\ngo there"], ["stick", "Walk,\nfar: run"], ["palm", "Hand for\nthe dot"], ["hold", "Cut, stir,\npour, move\na station"], ["arrow", "Jump"], ["fling", "Throw"], ["spin", "Turn what\nyou hold"], ["home", "Put away"], ["slips", "All orders"]] if touch \
-			else [["click", "Take,\nput down"], ["right", "Throw"], ["hold", "Cut, stir,\npour, move\na station"], ["wheel", "Turn what\nyou hold,\nalso F"], ["other", "Other\nhand"], ["keys", "Walk"], ["shift", "Run"], ["space", "Jump"], ["home", "Put away"], ["slips", "All orders"]]
+	var all := [["drag", "Look"], ["tap", "Take, put,\ngo there"], ["stick", "Walk,\nfar: run"], ["palm", "Hand for\nthe dot"], ["hold", "Cut, stir,\npour, move\na station"], ["arrow", "Jump"], ["fling", "Throw"], ["spin", "Turn what\nyou hold"], ["home", "Put away"], ["slips", "All orders"], ["show", "Show a\nfriend"]] if touch \
+			else [["click", "Take,\nput down"], ["right", "Throw"], ["hold", "Cut, stir,\npour, move\na station"], ["wheel", "Turn what\nyou hold,\nalso F"], ["other", "Other\nhand"], ["keys", "Walk"], ["shift", "Run"], ["space", "Jump"], ["home", "Put away"], ["slips", "All orders"], ["show", "Show a\nfriend"]]
 	for i in all.size():
 		var c := Control.new()
 		c.material = Chalk.mat()
 		c.mouse_filter = MOUSE_FILTER_IGNORE
-		c.position = Vector2(PAD.x + (i % 2) * 280, y + 6 + (i / 2) * 116)
+		c.position = Vector2(PAD.x + (i % 3) * 280, y + 6 + (i / 3) * 116)
 		c.size = Vector2(270, 110)
 		c.draw.connect(_draw_control.bind(c, all[i][0], all[i][1], touch))
 		_sheet.add_child(c)
 
 
 func _pad_controls(y: float) -> void:
-	var all := [["right", "Right hand:\ntake, put,\ncut, stir"], ["left", "Left hand"], ["look", "Look, and\nmove the\nhand at work"], ["walk", "Walk,\npress: run"],
-		["throw", "Throw"], ["turn", "Turn what\nyou hold"], ["away", "Put away"], ["swap", "Change\nhands"], ["jump", "Jump"], ["orders", "All orders"]]
+	var all := [["right", "Right hand:\ntake, put,\ncut, stir"], ["left", "Left hand"], ["look", "Look, and\nmove your\nhand"], ["walk", "Walk,\npress: run"],
+		["throw", "Throw"], ["turn", "Turn what\nyou hold"], ["away", "Put away"], ["swap", "Change\nhands"], ["jump", "Jump"], ["orders", "All orders"], ["show", "Show a\nfriend"]]
 	for i in all.size():
 		var c := Control.new()
 		c.material = Chalk.mat()
 		c.mouse_filter = MOUSE_FILTER_IGNORE
-		c.position = Vector2(PAD.x + (i % 2) * 280, y + 6 + (i / 2) * 116)
+		c.position = Vector2(PAD.x + (i % 3) * 280, y + 6 + (i / 3) * 116)
 		c.size = Vector2(270, 110)
 		c.draw.connect(func() -> void:
 			var m := Vector2(50, 46)
@@ -923,6 +993,13 @@ func _draw_control(on: Control, what: String, word: String, touch: bool) -> void
 				Marks.draw(on, "away" if what == "home" else "slip", m, 4.0, c)
 			else:
 				_key(on, m, "R" if what == "home" else "Tab", 30 if what == "home" else 58)
+		"show":
+			if touch:
+				on.draw_arc(m, 32, 0, TAU, 28, Color(c, 0.8), 3.0)
+				Marks.draw(on, "eye", m, 4.0, c)
+			else:                                            # the wheel, pressed
+				Marks.draw(on, "bare", m, 5.0, c)
+				on.draw_rect(Rect2(m + Vector2(-7, -20), Vector2(14, 20)), Color(0.90, 0.50, 0.20))
 		"fling":
 			on.draw_arc(m, 32, 0, TAU, 28, Color(c, 0.8), 3.0)
 			for i in 4:
@@ -970,4 +1047,4 @@ func _key(on: Control, at: Vector2, t: String, wide: float) -> void:
 	var r := Rect2(at - Vector2(wide * 0.5, 15), Vector2(wide, 30))
 	for l in [[r.position, Vector2(r.end.x, r.position.y)], [Vector2(r.position.x, r.end.y), r.end], [r.position, Vector2(r.position.x, r.end.y)], [Vector2(r.end.x, r.position.y), r.end]]:
 		Marks.line(on, l[0], l[1], Color(Marks.CHALK, 0.75), 3.0, 5)
-	on.draw_string(Chalk.FONT, at + Vector2(-wide * 0.5, 8), t, HORIZONTAL_ALIGNMENT_CENTER, wide, 22, Marks.CHALK)
+	on.draw_string(Chalk.FONT, at + Vector2(-wide * 0.5, 8), t, HORIZONTAL_ALIGNMENT_CENTER, wide, 24, Marks.CHALK)

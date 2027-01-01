@@ -1,5 +1,5 @@
 extends Item
-## Today's cut as it lies at the butcher's, not paid yet: it looks like itself, but no knife goes into it. Paid, it is the food of the same name
+## A food as it lies in a shop, not paid yet, today's cut too: it looks like itself, but no knife goes into it. Paid, it is the food of the same name
 
 
 func _dress() -> void:
@@ -12,7 +12,8 @@ func _dress() -> void:
 		m.shader = Limb.LOOK
 		m.set_shader_parameter("sheet", Foods.ALL[food].sheet)
 		m.set_shader_parameter("crust", RoastCrust.new().picture())
-	m.set_shader_parameter("warmth", Foods.ALL[food].shade)
+	if Foods.ALL[food].has("shade"):
+		m.set_shader_parameter("warmth", Foods.ALL[food].shade)
 	skin.material_override = m
 	add_child(skin)
 	ShapeMath.add_bodies(card.solid, self)

@@ -9,6 +9,8 @@ class_name Saved
 ##   Saved.old()         the carts that were laid aside, newest first: [{file, day, coins, everything}]
 ##   Saved.for_here(), Saved.old_ones()   the same as there() and old(), without the journeys on a phone, see core/phone.gd
 ##   Saved.take_back(file)   that one goes on, and today's is laid aside
+##   Saved.rename(file, "The first one")   an old cart gets a name of its own, and keeps it when it is cooked on with
+##   Saved.throw_away(file)  an old cart is gone for good. Nothing but the player's own second press ever calls this
 ## Written every morning, now and then, and when one stops, see evening.gd.
 ##
 ## Two halves: `cart` is what has to last (day, coins, what was bought, the notebook) and works with every version of the game.
@@ -41,11 +43,14 @@ static func for_here() -> bool:
 
 static func about() -> Dictionary:
 	var c: Dictionary = read().get("cart", {})
-	return {} if c.is_empty() else {day = c.get("day", 1), coins = c.get("coins", 0)}
+	var out := {} if c.is_empty() else {day = c.get("day", 1), coins = c.get("coins", 0)}
+	if c.get("name", ""):
+		out.name = c.name
+	return out
 
 
 static func _in_short(c: Dictionary) -> Dictionary:
-	return {} if c.is_empty() else {day = c.get("day", 1), coins = c.get("coins", 0), everything = c.get("gifts", {}).get("everything", true), journey = _is_journey(c)}
+	return {} if c.is_empty() else {name = c.get("name", ""), day = c.get("day", 1), coins = c.get("coins", 0), everything = c.get("gifts", {}).get("everything", true), journey = _is_journey(c)}
 
 
 static func go_on() -> void:
@@ -77,10 +82,19 @@ static func _read(f: String) -> Dictionary:
 	return w if w is Dictionary and w.get("cart") is Dictionary else {}
 
 
+static var called := ""                                      # the name of the cart one cooks with now, see rename(). evening.gd says it when it opens one
+
+
 static func write(w: Dictionary) -> bool:
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
+	if called:
+		w.cart.name = called
+	return _put(w, dir + NAME, true)
+
+
+static func _put(w: Dictionary, to: String, keeps_old := false) -> bool:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(to.get_base_dir()))
 	var raw := var_to_bytes(w)
-	var f := FileAccess.open(dir + NAME + ".new", FileAccess.WRITE)
+	var f := FileAccess.open(to + ".new", FileAccess.WRITE)
 	if f == null:
 		return false
 	f.store_buffer("CART".to_ascii_buffer())
@@ -90,9 +104,9 @@ static func write(w: Dictionary) -> bool:
 	f.close()
 	if not ok:
 		return false
-	if FileAccess.file_exists(dir + NAME):                   # whenever the power goes, one of them is whole
-		DirAccess.rename_absolute(dir + NAME, dir + NAME + ".old")
-	return DirAccess.rename_absolute(dir + NAME + ".new", dir + NAME) == OK
+	if keeps_old and FileAccess.file_exists(to):             # whenever the power goes, one of them is whole
+		DirAccess.rename_absolute(to, to + ".old")
+	return DirAccess.rename_absolute(to + ".new", to) == OK
 
 
 static var both_carts := false                                # see start_new(true, true)
@@ -127,7 +141,7 @@ static func old() -> Array:
 	var out := []
 	for f in DirAccess.get_files_at(dir + ASIDE) if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(dir + ASIDE)) else PackedStringArray():
 		if f.ends_with(".save"):
-			var c := _in_short(_read(dir + ASIDE + "/" + f).get("cart", {}))
+			var c := _short_of(dir + ASIDE + "/" + f)
 			if c:
 				c.file = f
 				c.when = f.get_basename().get_slice("_", 2).to_int()
@@ -139,6 +153,37 @@ static func old() -> Array:
 ## the ones a phone can go on with are only the endless ones
 static func old_ones() -> Array:
 	return old().filter(func(c: Dictionary) -> bool: return not (Phone.here() and c.journey))
+
+
+static var _known := {}                                      # file -> [when it was written, what it is in short]: there may be many of them, and each is large
+
+
+static func _short_of(path: String) -> Dictionary:
+	var at := [FileAccess.get_modified_time(path), FileAccess.get_size(path)]
+	if not _known.has(path) or _known[path][0] != at:
+		_known[path] = [at, _in_short(_read(path).get("cart", {}))]
+	return _known[path][1].duplicate()
+
+
+const LONG_NAME := 18
+
+
+static func rename(file: String, to: String) -> bool:
+	var path := dir + ASIDE + "/" + file.get_file()
+	var w := _read(path)
+	if w.is_empty():
+		return false
+	w.cart.name = to.strip_edges().left(LONG_NAME)
+	_known.erase(path)
+	return _put(w, path)
+
+
+static func throw_away(file: String) -> void:
+	var path := dir + ASIDE + "/" + file.get_file()
+	_known.erase(path)
+	for f: String in [path, path + ".old"]:
+		if file.ends_with(".save") and FileAccess.file_exists(f):
+			DirAccess.remove_absolute(f)
 
 
 static func take_back(file: String) -> bool:

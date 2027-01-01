@@ -215,6 +215,7 @@ func _hummus() -> void:
 	check("a smooth paste", m.fineness() > 0.7 and m.wetness() > 0.35 and m.wetness() < 0.75, "fine %.2f wet %.2f" % [m.fineness(), m.wetness()])
 	var d := Dish.of(k, thing(M))
 	check("cold food with chickpeas in it", d.what == "cold" and d.kinds.get("chickpeas", 0.0) > 0.4, d.kinds)
+	check("whoever has ordered hummus gets hummus", Orders.off(Orders.compare(d, Orders.order("hummus"))) == 0, [Orders.compare(d, Orders.order("hummus")), d.seen])
 	check("salt and lemon are in it, and somebody can eat it", d.taste.salt > 0.4 and d.taste.sour > 0.2 and d.bad == "", d.taste)
 	wipe()
 

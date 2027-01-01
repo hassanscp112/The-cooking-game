@@ -118,10 +118,10 @@ func _roasts() -> void:
 	var a := sheep()
 	var leg := a.limbs[6]
 	check("it begins raw", leg.by_crust()[0] < 0.05, leg.by_crust())
-	roast(75.0, 0.6)
+	roast(45.0, 0.6)
 	var half: float = leg.by_crust()[0]
-	roast(125.0, 0.6)
-	print("MARK parts at 75 ", half)
+	roast(155.0, 0.6)
+	print("MARK parts at 45 ", half)
 	check("slowly it gets done", half > 0.15 and half < 0.75 and leg.by_crust()[0] > 0.8, [half, leg.by_crust()[0]])
 	for l in a.limbs:
 		var b := l.by_crust()

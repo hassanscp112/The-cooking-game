@@ -20,6 +20,9 @@ var _whip := 0.0                 # the blade throws the sheet over
 
 
 func _init() -> void:
+	spot = 0.62
+	heelward = 0.115
+	tipward = 0.072
 	beat = 0.40
 	hop = 0.022
 	ready = 0.030

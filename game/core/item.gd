@@ -78,6 +78,11 @@ func _dress() -> void:
 	_wide = maxf(b.size.x, b.size.z) * 0.5
 
 
+## does somebody hold it so that what is in it may run or fall out?
+func being_tipped() -> bool:
+	return not holders.is_empty()
+
+
 ## how far it reaches sideways
 func wide() -> float:
 	return _wide
@@ -321,6 +326,7 @@ func _physics_process(dt: float) -> void:
 		if _lost > stays():
 			_lost = 0.0
 			if one_of_many():
+				kitchen.ask("forgets", self)
 				kitchen.vanish(self)
 			else:
 				kitchen.go_home(self)

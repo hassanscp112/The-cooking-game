@@ -6,6 +6,8 @@ extends RefCounted
 
 const HOP := 0.03                # a goal that jumps further than this in one frame is a new goal
 const TWIST := 0.15              # the same, radians
+const STOPS := 4.0               # metres a second: a knife that comes down on the board stops this suddenly, and is still on its way to the same goal
+const ROLLS := 0.34              # and its blade lies down on it within one frame
 const FLEES := 9.0               # metres a second, the fastest a goal may move
 const SPINS := 30.0              # radians a second
 
@@ -134,8 +136,9 @@ func reach(goal: Transform3D, left: float, dt: float) -> void:
 	_gw = gw
 
 
-## `time`: seconds until it is there, or as good as there when it is `loose`
-func follow(goal: Transform3D, time: float, dt: float, loose := false) -> void:
+## `time`: seconds until it is there, or as good as there when it is `loose`. `brisk`: the goal itself moves as suddenly as a chopping knife, that is no
+## new goal: once it is there it stays exactly on it
+func follow(goal: Transform3D, time: float, dt: float, loose := false, brisk := false) -> void:
 	if dt <= 0.0 or lost(goal, "a hand that follows"):
 		return
 	if loose:
@@ -143,7 +146,7 @@ func follow(goal: Transform3D, time: float, dt: float, loose := false) -> void:
 		return
 	if _step == 0:
 		_left = time
-	elif _step == 2 and (((goal.origin - _g.origin) - _gv * dt).length() > HOP or (_turned(goal.basis.orthonormalized() * _g.basis.inverse()) - _gw * dt).length() > TWIST):
+	elif _step == 2 and (((goal.origin - _g.origin) - _gv * dt).length() > (maxf(HOP, STOPS * dt) if brisk else HOP) or (_turned(goal.basis.orthonormalized() * _g.basis.inverse()) - _gw * dt).length() > (ROLLS if brisk else TWIST)):
 		_step = 0
 		_left = maxf(_left, time * 0.7)
 	reach(goal, _left, dt)

@@ -6,6 +6,7 @@ Travelers come down the road, lay a slip with a wish on the counter, eat what a 
 |---|---|
 | `worth.gd` | **every number**: prices, how many come and when, salt limits, what everything costs that travelers bring |
 | `wishes.gd` | every wish: its words, what it wants, from which day on, who says it |
+| `orders.gd` | meals somebody orders by name, this pizza or that burger: the list, who may order what, how close a dish comes |
 | `judge.gd` | the two questions (is it good? is it what I asked for?) and every answer |
 | `kids.gd` | children: their wishes, their drawings, what they don't like, their answers, what they pay |
 | `meal.gd` | what a dish is called and when two are the same one |
@@ -13,7 +14,7 @@ Travelers come down the road, lay a slip with a wish on the counter, eat what a 
 | `purse.gd` | coins and the jar. Put down where no coin gets to it (at the road), the jar is back on the counter after 4 seconds; beside the cart it stays. `papers.gd`, `paper.gd`: slips and the one before your eyes |
 | `gifts.gd` | bundles: brought, paid, cut loose, carried, set up. `cozy.gd`: cushions, lanterns, cloths, mittens |
 | `kits.gd` | what a new cart hasn't got yet of the first kitchen, and which gift brings it |
-| `saved.gd` | the save on the host's device, old carts, pages one takes home from a friend's cart |
+| `saved.gd` | the save on the host's device, old carts (each can have a name, `rename()`; `throw_away()` is for good), pages one takes home from a friend's cart |
 | `../input/jobs/evening_*.gd` | the hands: sweep coins, tip the jar, cut the rope, set down a bundle, turn a lantern down |
 
 ## A new dish, wish or thing to buy
@@ -39,7 +40,7 @@ var gift := {id = "burger", price = 130, look = "Crate", say = "An iron plate. I
 
 ## A new cart has very little
 Hassan, 2027-01-01: "there are too many stuff unlocked at the beginning. I want it minimal so the player feel every step, even the endless mode." So both modes begin with one empty pot over the fire, a board, a knife, a ladle, three bowls, one basket, axe and rake, and carrots, onions and salt (`Pantry.MORNING`). Nothing else stands or lies about.
-- Everything else of the first kitchen comes in small kits, one after the other: `Kits.ALL` says which things, coals and tables belong to which gift, the line in `GIFTS` what it costs and where its flag stands. On a journey some of them don't exist (they come with the kitchen cart) and the order is the list in `Journey.next_gift()`.
+- Everything else of the first kitchen comes in small kits, one after the other: `Kits.ALL` says which things, coals and tables belong to which gift, the line in `GIFTS` what it costs and where its flag stands. On a journey some of them don't exist (they come with the kitchen cart) and the order is the list in `Journey.next_gift()`. What a station stands on comes with it in both games: `Kits.ON`, and `Kits.on_road` for the tables a journey keeps.
 - **A new thing for everybody must not simply be laid on the table, nor a new food put into `MORNING`.** Give it a gift of its own, a line in `Kits.ALL`, or a price in a shop (`WARES`).
 - Who wants a table, a second pot or the coals on the cart asks whether they are there: `kitchen.tables`, `Liquids.embers.beds[i].visible`, `counter_pieces()`.
 - Players may have moved a table, or put something where a later thing belongs. So `Kits` remembers a place on a table as seen from that table, and after a gift is set up the host looks for room (`Kits.finds_room`, `OnCart.finds_room`): coals, a pan or a rest go to the nearest free place and small things step aside, a jug or a basket is laid beside what stands there. That goes for every gift, also one of another folder. `PART=moved` and `small_four.sh elsewhere` check it.
@@ -53,6 +54,12 @@ Slips stand in a wooden rail along the counter's front edge, up to ten (`SPOTS`:
 - Everybody pays at the foot of its own slip (`coins_place()`): little stacks side by side, no wider than the slip, so one sees from the pot who has paid. More for the same slip lies one row nearer. A new slip goes where no coins lie. The hand that pays goes over the slip, never through it (`_over` in `travelers/traveler.gd`); `film_pays` shows and measures that.
 - With food in the hand that slip comes up a little (`Papers.offered`) and is before your eyes. Pointing at a slip itself, though it is out of reach, puts the food down before it (`goes_to`, asked by `kitchen.goes_to()`).
 - `kitchen.strips`: hands put nothing down in the rail.
+
+## Words on a slip
+Hassan: "the entire theme is pixelated, but it needs to be read it." All of it is in `paper.gd`.
+- Before your eyes: the name of the dish is the largest thing, all foods below it have one size, the answer is never larger than the name. A name too long for its line takes two.
+- In the rail (`small`) a slip is a thumb high, so it has no words: the dish or a child's drawing, whose it is (its hood), and lines. The red one means it has answered.
+- A new handwriting: a plain, open one with a heavy stroke, joined letters can't be read at this size. Lay it into `art/`, name it in `HANDS-LICENSE.txt`, and give it its lines in `TALL`, `DEEP`, `TIGHT`, `BIG` and `FIRM`; `BIG` makes its small letters as high as everybody's. Look at it with `film_orders.tscn`.
 
 ## How they liked it
 Every page of the notebook counts who has eaten that dish: `ate = [loved it, found it all right, didn't like it]`, the same three as full, half and no price. `Meal.hearts(page)` makes 0 to 5 hearts of it, all right counts half.
@@ -75,6 +82,23 @@ A page of the notebook that can be cooked here today may be ordered again: by th
 - `Meal.rough(dish)` is all that is ever shown of it: what went in, one to three pictures for a bit, some or a lot. No steps, no grams, nothing to tick off.
 - `Meal.near(dish, that one)` judges it: cooked the same way, with what it was mostly made of. The little things may be others, and something new in it is fine.
 
+## Somebody orders one meal and no other
+About every fourth or fifth grown-up knows exactly what it wants: a Margherita, a cheeseburger with onion, or a pizza it has put together itself (`orders.gd`). Never two in a row, at most one waiting for each cook, not before the fourth wish of the first day. All others keep their loose words.
+- **A new meal is one line**, in `Orders.ALL` or in the `part.gd` of its own folder:
+
+```gdscript
+var orders := {ribs_sauced = ["Ribs with sauce", ["roast", "kebab"], ["lamb_ribs", "tomato_sauce"]]}
+#              its id         its name on the slip    what: the ways to make it     the foods that have to be in it, four at most
+```
+
+- It can be ordered as soon as the first `what` is in `makes` and every food is in the crates (`Evening.can()`), or can be made out of what is (`Orders.FROM`: falafel, patties, noodles). Nobody orders anything else.
+- Where that is not enough, a fourth list: `["Oven", "hen"]` means one of these stations or things has to be there too. On the cord hangs a whole hen, but no drumstick out of a crate.
+- Foods are names of the larder, or a group of `Orders.GROUPS` when several are one and the same for it (`cheese`, `mushroom`). `WORDS` and `SHOWN` are for those that are written or drawn under another name. What may always be in it though nobody wrote it down is in `ALWAYS` and `WITH`.
+- `Orders.compare(dish, order)` looks at `dish.seen`: what one sees in it. A patty in there is a patty and no beef, a broth made of a chicken is no chicken (`dish.juice`).
+- All of it: the price and 2 coins more, 3 for four foods or more (`Worth.ORDER`). One thing more in it: the price. One thing missing, or two too many: three quarters (`Worth.NEARLY`). Anything else is judged like every dish: good, but not what it wanted, half. Burnt, raw or dull counts as always.
+- The slip shows the dish and its foods, after the answer a tick or a stroke at each of them (`Paper._list`). Never a cross.
+- `orders.tscn` cooks every meal of the list by numbers, leaves out each food once and looks at its picture. `film_orders.tscn` draws the slips: look at a new one there. `film_ordered.tscn` is the same in the running game, with a real burger for the one who wants one.
+
 ## Children
 Somebody big may bring a child or two (`travelers/`; its kind begins with `kid_`). A child has its own slip, food and coins like everybody, but:
 - Its wishes are lines of `Kids.ALL`, nobody else has them, and it never gets a grown-up's line, a dish out of the notebook or two wishes at once. `say` is written with a finger, `draws` is only a drawing (`kid_drawings.png`, made by `tools/art/kid_drawings.py`; a new one goes to the end of `Kids.DRAWS` and of that script's `ALL`).
@@ -96,7 +120,10 @@ Nothing here may look like a cross: ropes side by side, plain discs for wheels, 
 	godot --headless --fixed-fps 60 res://evening/tests/cart.tscn       # visits, coins, the notebook, a day, the lantern
 	godot --headless --fixed-fps 60 res://evening/tests/save.tscn       # stop and go on, broken files, old carts
 	godot --headless --fixed-fps 60 res://evening/tests/gifts.tscn      # bundles from the road to their place
-	PART=endless godot --headless --fixed-fps 60 res://evening/tests/small_start.tscn      # the first morning, and every kit one by one. Also PART=journey, PART=saves
+	PART=endless godot --headless --fixed-fps 60 res://evening/tests/small_start.tscn      # the first morning, and every kit one by one. Also PART=journey, PART=stations, PART=saves, PART=moved
+	godot --headless --fixed-fps 60 res://evening/tests/orders.tscn     # everything one can order: is it recognised, who orders what, how often, what it pays
+	evening/tests/claim_two.sh                                          # one takes an order, the other sees whose it is
+	evening/tests/orders_two.sh                                         # do friends at the same cart read the same order, and the same answer?
 	evening/tests/small_four.sh [journey]                               # four cooks on a cart that begins with very little
 	evening/tests/friends.sh                                            # four cooks at one cart with real hands, compared at the end
 	xvfb-run -a godot --rendering-driver opengl3 --fixed-fps 30 res://evening/tests/film.tscn -- OUT_DIR

@@ -58,7 +58,7 @@ func _film() -> void:
 	await stand(s.centre.x, s.centre.y, s.table.spot_on())
 	await wait(2.5)
 	# first where one stands best, with something else on the tray
-	var other: String = s.wares.keys().filter(func(o: String) -> bool: return o != id and Worth.ware(o).get("price", 99) < 20)[0]
+	var other: String = s.wares.keys().filter(func(o: String) -> bool: return not o.begins_with(id) and Worth.ware(s.shelves[o].id if s.shelves.has(o) else o).get("price", 99) < 20)[0]
 	await grab_here(other)
 	var on_tray_ := s.table.spot_on() + Vector3.UP * 0.01
 	var tray := await _spot_for(on_tray_, func() -> bool: return f._hit and s.over_tray(f._hit.position))
@@ -73,9 +73,8 @@ func _film() -> void:
 	await wait(1.0)
 	k.tidy()
 	await wait(0.5)
-	var it := on_shelf(id)
-	var there := it.skin.global_transform * it.skin.mesh.get_aabb().get_center() if it.skin and it.skin.mesh else it.global_position
-	var shelf := await _spot_for(there, func() -> bool: return f.over == it)
+	var there: Vector3 = (s.wares[id] as Transform3D).origin + Vector3.UP * 0.02
+	var shelf := await _spot_for(there, func() -> bool: return f.job == "take")
 	# and now it is somebody who comes in
 	var keeper: Keeper = s.keeper
 	var face := func() -> Vector3: return keeper.global_position + Vector3(0, 1.30, 0)

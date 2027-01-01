@@ -84,6 +84,9 @@ func full() -> Array:
 	thing("knife").global_transform = rest                      # it fell onto the end of the tray now and then, and the next click took the knife instead
 	thing("knife").linear_velocity = Vector3.ZERO
 	await wait(0.6)
+	for o in k.items:                                           # what is left of the carrot itself may be thin enough to come along
+		if o is Food and not o in s and on_it([o]) == 1:
+			s.append(o)
 	return s
 
 

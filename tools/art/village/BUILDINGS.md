@@ -83,6 +83,25 @@ First make your part of the set, at its best, look at it alone from 40 cm, send 
 
 **Before you hand over**, eight pictures from half a metre at eye height, one for each wall, table and shelf, and look at each in full size: nothing with corners that should be round, nothing open or hovering, no daylight through roof or wall, nothing missing that still stops feet (`solid` in the json), no texture stretched. If you would not want to show one of them to Hassan, it isn't ready.
 
+## Goods that run out (since 2027-01-01, the grocery is the example)
+
+Hassan: "I told you to remove the fake vegetables", "Even the shop needs to have an actual stock". So what lies on a shop's shelf can be taken, piece by piece, and the heap gets lower. A room asks for it, all others stay exactly as they are:
+- `b.stocked = True` in `build()`, before anything is sold. Then every `b.pile()` is stock: a box, a round basket, a flat tray, it is the same. `out=.045`: what comes to lie farther beyond the box than this is taken away.
+- `stock.sell(b, 'oil', 'oil_cruet', place((x, y, z), turn))`: one pot more at the place `oil`. What is laid first is taken last. `tools/shops/stock.py` says the rest. At most 62 pieces a place, 62 places a room.
+- Taken is always a piece nothing else lies on, so nothing ever hovers. What holds the goods is lit empty and full, and the game goes from one to the other.
+- It costs no draw. The pieces cost triangles: the grocery has 454 (39,000 on the PC, 23,000 on the phone). `b.plain = True` is needed for the phone, and both rooms must sell the same pieces (make.py stops if not).
+- Look at it full, half empty and empty: `LEFT=0.5 shops/tests/look.sh ...`, and the same with `PHONE=1`.
+- Heaps hold whole kilos or bunches only: `LOTS` in `stock.py`, the same numbers as in the market. `piles.py` takes off what is over.
+- What stands before the door can be for sale too: `tools/shops/porch_grocery.py` writes `front.json` beside its `.glb`, its places count from 50 on, and `shops.gd` (`BEFORE`, `also()`) puts both together.
+- Round food (`BALLS` in `foods.py`) has its sides spread evenly. From about 24 degrees between two sides on the ink draws a line there, and a tomato looks speckled.
+- Round food with a tip (`TIPPED`: onion, beetroot) is one smooth ball with a single corner, and nine others close round it (`RING`): with five the ink drew three or four lines to the tip, nearly a plus. Where several sides meet in a corner the ink gives a dot, and two dots and a line are a FACE. A beetroot has no stalks here: seen from the end they are a dark plus.
+- Small bowls (`bowl()` in `foods.py`) are turned anew, and the small sacks wear the cloth of the real ones (tile page `bags`, `python goods.py bags`), as large as the one in the hand: `SMALL` in `stock.py` = `BAG` in `market.gd`.
+- After every change of goods look at EVERY heap from up to three places, half a metre away, full and half empty: no face, no plus.
+- What hangs can be for sale too: `crocks.braid`, `chilies` and `herbs` take `goods=`, and `strung()` in `room_grocery.py` hangs them so that every bulb, pepper or sprig is a piece. The cord stays when all is sold. Hang them between 1.3 and 2.0 m: what hangs higher can't be reached, and then it is only decoration.
+- Nothing that looks like food and can't be taken, inside or before the door. Empty baskets and crates, tied sacks and flowers are fine.
+- Parsley on the phone is one whole sprig (`foods.sprig`), thinned leaves look torn. If plain.py says "TOO MANY" the phone gets no room of its own.
+- In the game: `places()`, `on_shelf(place)`, `piece(place, i)`, `left(place, n)` in `game/shops/shops.gd`.
+
 ## Small files
 
 The finished game packs what Godot imports, so a building's size is decided in three places. Together with the harder packing in `project.godot` they made the village 21 MB smaller, and nobody can see it.

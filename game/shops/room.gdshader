@@ -12,6 +12,7 @@ uniform vec3 ember_light = vec3(4.2, 1.75, 0.62);
 uniform float lamps = 1.0;                 // how strongly the lamps burn, 0 to 1
 uniform float embers = 1.0;
 uniform float open = 1.0;                  // 0: door and hatch are shut, no day gets in
+uniform bool outside = false;              // it stands before the house: the day is the sky over it, and the sun only when no roof or tree is in its way
 uniform float ragged = 1.6;
 uniform float gleam = 0.0;                  // how much beaten metal shines, only where a shop asks for it
 uniform float blades = 0.0;                 // where steel hangs flat on a wall and one looks down on it: how much of the lit floor it shows (the butcher)
@@ -19,10 +20,14 @@ uniform float plain = 0.0;                 // 1: the grey version, before anythi
 // what hangs on strings (bunches, braids, baskets) and leaves on their way down are part of the same piece: UV2.x carries on top the number of the string
 uniform vec4 strings[64];                  // where it is tied, and how long it is. 0 long: a leaf that falls from there
 uniform vec2 swings[64];                   // how far its lower end is out of plumb now, in metres (shops.gd)
+// what is for sale: UV2.y says (place + 1) * 64 + the how many-th piece it is there, and behind the point how much light it has left while all others lie on it. 63: what holds them (tools/shops/stock.py)
+uniform vec2 shelves[64];                  // how many are left at this place, and how many it holds when it is full (shops.gd)
 varying vec3 at;
 varying flat vec3 wears;
 varying vec3 light;
 varying vec3 bend;                         // the true bend of metal; straight up: not known (tools/shops/gloss.py)
+const float OUT_SKY = 1.15;                // and how much of both a thing out there shows: as much as the wall behind it (village/village.gdshader)
+const float OUT_SUN = 0.50;
 const float COPPER = 17.0;                 // their places in TILES in tools/shops/tiles.py
 const float IRON = 18.0;
 const float TIN = 2.0;
@@ -60,13 +65,33 @@ void vertex() {
 			VERTEX = tied.xyz + vec3(rock * 0.22 + fell * cos(float(string)) * 0.35, mix(-0.0, 0.02 - tied.y, fell), cos(t * 13.0) * 0.12 * flies + fell * sin(float(string)) * 0.35) + l;
 		}
 	}
+	float ember = UV2.y * UV2.y * 4.0;
+	float covered = 1.0;
+	if (UV2.y > 63.5) {
+		float whose = floor(UV2.y);
+		float piece = mod(whose, 64.0);
+		vec2 shelf = shelves[int(whose / 64.0) - 1];
+		float over = piece > 62.5 ? shelf.y : shelf.y - 1.0 - piece;      // so many lie on it when the place is full
+		covered = mix((UV2.y - whose) / 0.98, 1.0, clamp((shelf.y - shelf.x) / max(over, 1.0), 0.0, 1.0));
+		ember = 0.0;
+		if (piece < 62.5 && piece > shelf.x - 0.5) {
+			VERTEX = vec3(0.0);                // somebody has it
+		}
+	}
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	bend = NORMAL.y > 0.9998 ? vec3(0.0) : normalize(mat3(MODEL_MATRIX) * NORMAL);
 	wears = vec3(mod(w, 64.0), mod(floor(w / 64.0), 64.0), floor(w / 4096.0));
 	vec2 l = COLOR.rg * COLOR.rg * 4.0;
-	vec3 day = day_in(sky_up, sky_down, sun_light);
-	light = lamp_light * (l.x * lamps) + day * (l.y * open) + ember_light * (UV2.y * UV2.y * 4.0 * embers) + vec3(0.15, 0.135, 0.12);
-	light *= rest(light);
+	light = lamp_light * (l.x * lamps) + ember_light * (ember * embers) + vec3(0.15, 0.135, 0.12);
+	if (outside) {
+		light *= covered;
+		light = light * rest(light) * (0.62 * min(lamps, 1.0)) + (mix(sky_down, sky_up, 0.62) * OUT_SKY + sun_light * (OUT_SUN * sun_sees(at))) * (mix(0.16, 1.0, l.y / (l.y + 0.12)) * covered);
+		light *= 1.22 / (1.0 + 0.30 * max(light.r, max(light.g, light.b)));      // late sun on a pale sack stays a sack
+	} else {
+		light += day_in(sky_up, sky_down, sun_light) * (l.y * open);
+		light *= covered;
+		light *= rest(light);
+	}
 }
 
 void fragment() {

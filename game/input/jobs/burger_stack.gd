@@ -36,7 +36,7 @@ func _what(held: Item) -> Array[Item]:
 	var out: Array[Item] = []
 	if _towers().can_lie(held):
 		out.append(held)
-	elif held.kind not in ["turner", "pan_turner", "knife"]:
+	elif held.kind not in ["turner", "knife"] and not held.card.get("flips", false):
 		return out
 	for o in held.cargo:
 		out.append(o)

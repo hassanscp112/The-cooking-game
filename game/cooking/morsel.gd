@@ -17,6 +17,7 @@ var melted := 0.0                # and what part of it has become sauce or soup
 var ran := 0.0                   # what part of its fat has run out. Only the host knows
 var how := ""                    # what cooked it last: pot, coals, pan, fireside, spit, oven, stick
 var tastes := {}                 # what was strewn or rubbed on it, amounts for the whole piece, see Flavour
+var rubbed := {}                 # the spices of `tastes` by name, grams: one sees them on it
 var soaked := {}                 # what it drank: {broth = 3, oil = 1, "~salt" = 0.1 ...} as in a Brew
 var mix := {}                    # minced meat, a filling: what is in it, {beef = 400, onion = 90 ...}. Empty: it is what its kind says
 var warm := AIR                  # degrees when they were last looked at
@@ -26,7 +27,7 @@ var told := Vector4(0, 0, AIR, 0)        # done, brown, warm and millilitres it 
 
 ## nothing has happened to it yet
 func fresh() -> bool:
-	return done <= 0.0 and brown <= 0.0 and fine <= 0.0 and tastes.is_empty() and soaked.is_empty() and mix.is_empty() and gave <= 0.0 and warm <= AIR + 1.0
+	return done <= 0.0 and brown <= 0.0 and fine <= 0.0 and tastes.is_empty() and rubbed.is_empty() and soaked.is_empty() and mix.is_empty() and gave <= 0.0 and warm <= AIR + 1.0
 
 
 func heat(now: float) -> float:
@@ -44,7 +45,7 @@ func cut(share: float) -> Morsel:
 	for p: String in ["done", "brown", "black", "dry", "gave", "fine", "gone", "melted", "ran", "how", "warm", "warm_at"]:
 		m.set(p, get(p))
 	m.mix = mix.duplicate()                                  # only the shares count in there
-	for which: String in ["tastes", "soaked"]:
+	for which: String in ["tastes", "rubbed", "soaked"]:
 		var had: Dictionary = get(which)
 		var goes := {}
 		for k: String in had:
@@ -60,7 +61,7 @@ func known() -> Vector4:
 
 func pack(now: float) -> Array:
 	return [snappedf(done, 0.01), snappedf(brown, 0.01), snappedf(black, 0.01), snappedf(dry, 0.01), snappedf(gave, 0.01), snappedf(fine, 0.01),
-			how, tastes.duplicate(), soaked.duplicate(), mix.duplicate(), snappedf(heat(now), 0.5), snappedf(gone, 0.01), snappedf(melted, 0.01)]
+			how, tastes.duplicate(), soaked.duplicate(), mix.duplicate(), snappedf(heat(now), 0.5), snappedf(gone, 0.01), snappedf(melted, 0.01), rubbed.duplicate()]
 
 
 static func from(a: Array, now: float) -> Morsel:
@@ -81,10 +82,12 @@ static func from(a: Array, now: float) -> Morsel:
 	if a.size() > 12:                                        # older games don't know it
 		m.gone = clampf(a[11], 0.0, 1.0)
 		m.melted = clampf(a[12], 0.0, 1.0)
+	if a.size() > 13 and a[13] is Dictionary:
+		m.rubbed = a[13]
 	return m
 
 
 ## all there is to say about it for whoever eats it, see Dish
 func bite(kind: String, grams: float, size: float, now: float) -> Dictionary:
 	return {kind = kind, grams = grams, size = size, done = done, brown = brown, black = black, dry = dry, gave = gave, fine = fine,
-			how = how, tastes = tastes, soaked = soaked, mix = mix, heat = heat(now)}
+			how = how, tastes = tastes, rubbed = rubbed, soaked = soaked, mix = mix, heat = heat(now)}

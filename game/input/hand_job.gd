@@ -7,6 +7,11 @@ extends RefCounted
 var f: FlatHands                 # the hands: f.cook, f.hand().held, f.cook.kitchen
 
 
+## the one thing among many that a click would be for, such as the steak under the turner: its name and how done it is stand under the dot. Or null
+func meant_one() -> Item:
+	return null
+
+
 ## the word for the little moving picture and for `f.job`
 func title() -> String:
 	return ""
@@ -77,6 +82,26 @@ func fits(_held: Item, _hit: Dictionary) -> Item:
 func fits_place(_held: Item, _hit: Dictionary) -> bool:
 	no_place = true
 	return false
+
+
+## The same for the button that puts things away (R): has this job an answer of its own to that here, like "back onto its shelf"? It is done by itself then,
+## and says with lost() when it is over. word() is what the hint says
+func fits_back(_held: Item, _hit: Dictionary) -> bool:
+	return false
+
+
+## what stands under the dot while one only looks, if it isn't the name of a thing; and a smaller line under that, or under the name
+func says() -> String:
+	return ""
+
+
+func more() -> String:
+	return ""
+
+
+## a ring that fills up while you keep holding, or {}: {what, word, part 0..1, knocks, grey, busy}, see Hud.ring(). For what must not begin by accident
+func ring() -> Dictionary:
+	return {}
 
 
 var no_place := false                                         # this one only works on things: nobody needs to ask it again about places
@@ -249,6 +274,11 @@ func as_taken() -> bool:
 ## that throws the food in a pan
 func pace() -> float:
 	return 0.28
+
+
+## what it does goes up and down as fast as a knife: then the hand keeps exactly to it, once it is there, see Glide.follow
+func brisk() -> bool:
+	return false
 
 
 ## how far you go down on your knees for it, metres: for work close to the ground

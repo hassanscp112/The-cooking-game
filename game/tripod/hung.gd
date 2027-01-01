@@ -4,6 +4,7 @@ extends Item
 ## On a journey it comes off its hook: two hands take it by its handle, carry it, set it down, or hang it on a hook of the cart, see comes_off().
 ## A ladle that moves in it takes it along a little; everybody works that out alone from the ladles they see.
 ## A push by hand is told to the others, because nobody else can feel it.
+## Who holds on to its rim tips it over in the two ears of its handle, and what is in it runs out beside the fire: tipped(), input/jobs/push_pot.gd
 
 const LONG := 1.33               # from the top of the chain to the pot's underside
 const FAR := 0.11                # how far it may swing, radians; soup runs over at about twice that
@@ -12,6 +13,8 @@ const TELL := 0.08
 const LINK := 0.06               # its hook goes into every second link of the chain, this far apart
 const LOW := -0.12               # down in the flames
 const HIGH := 0.12               # well above them
+const EARS := 0.29               # its handle turns in two ears at this height
+const OVER := 1.85               # so far it can be tipped, radians: nothing stays in it
 const SHOTS := {chain = 4, rope = 3, bail = 2}      # cuts in tripod/sound, see SOURCES.md there
 
 var top := Vector3.ZERO          # where the chain hangs from
@@ -41,6 +44,13 @@ var _link := 0
 var _own := false                # that hand is ours
 var _tilt := Vector2.ZERO        # the pot nods on its hook, a little late
 var _tilt_v := Vector2.ZERO
+var tip := 0.0                   # how far it is tipped in its ears, radians. More than 0: its mouth goes down to its own +Z
+var _tip_to := 0.0
+var _tip_v := 0.0
+var _tips := false               # our hand does it
+var _tip_heard := 0.0            # seconds since a friend's hand said so
+var bail: MeshInstance3D         # the handle alone: it hangs upright while the pot tips. Only there once it has been tipped
+var _whole: Mesh
 var _rest := {}                  # ladle -> how it leans in the pot
 var _was := {}                   # held thing -> where it was
 var _lies := {}                  # what lies or swims in it
@@ -87,8 +97,6 @@ func comes_off(at: Callable) -> void:
 		card = card.duplicate(true)
 		card.two = true
 		card.spot = Vector3(0, -0.62, -0.56)             # its handle is before you, and you look down into it
-		axis_lock_angular_x = true                       # set down it stands
-		axis_lock_angular_z = true
 	else:
 		card = Cards.all[kind]
 		turn = 0.0
@@ -108,11 +116,14 @@ func hang(place: String, how := 0.0) -> void:
 	lean = Vector2.ZERO
 	speed = Vector2.ZERO
 	pull = Vector2.INF
+	_upright()
 	_held_at = Vector3.INF
 	if place == "chain":                                 # its ladle came along on any side: now it waits where one gets at it
 		for o in cargo:
 			if o.kind == "ladle":
 				_rest[o.id] = leaning(o, waits())
+	axis_lock_angular_x = hook.is_valid() and place == ""    # set down it stands. On its hook it swings and tips
+	axis_lock_angular_z = axis_lock_angular_x
 	if hook.is_valid():
 		mass = 30.0
 		if place == "chain":
@@ -340,7 +351,8 @@ func _process(dt: float) -> void:
 			turn = to
 			_turns = false
 	_raise(dt)
-	global_transform = hanging(lean, _tilt)
+	_tips_over(dt)
+	global_transform = hanging(lean, _tilt) * in_ears(tip)
 	if _slides > 0.0:
 		global_transform = TravelGear.slid(_came, global_transform, _slides)
 		_slides -= dt
@@ -409,6 +421,150 @@ func _keep_ladles(dt: float) -> void:
 		if _rest.has(it.id):
 			it.seat = it.seat.interpolate_with(_rest[it.id], 1.0 - exp(-14.0 * dt))
 		it.global_transform = global_transform * it.seat
+
+
+## So far the hand on its rim has tipped it, radians: see `tip`. 0 lets it swing back
+func tipped(to: float) -> void:
+	to = clampf(to, -OVER, OVER)
+	if to != 0.0 and not _tips:
+		_say("bail", global_position + Vector3.UP * 0.6, 0.7)
+	var over := _tips and to == 0.0
+	_tips = to != 0.0
+	_tip_to = to
+	if over and kitchen.linked() and multiplayer.get_peers():
+		_hear_upright.rpc()
+
+
+@rpc("any_peer", "unreliable_ordered", "call_remote", 6)
+func _hear_tip(to: float) -> void:
+	if not _tips and is_finite(to) and may_tip():
+		_tip_to = clampf(to, -OVER, OVER)
+		_tip_heard = 0.0
+
+
+@rpc("any_peer", "reliable", "call_remote", 6)
+func _hear_upright() -> void:
+	if not _tips:
+		_tip_to = 0.0
+
+
+## Not the travelers' own: that soup is theirs, and the words of the menu swim in it
+func may_tip() -> bool:
+	return where == "chain" and id != CampTripod.BIG
+
+
+## is there anything in it that could run or fall out?
+func has_something() -> bool:
+	var l := kitchen.get_node_or_null("Liquids") as Liquids
+	return l != null and l.brews.has(id) and (l.pours(self) or l.brews[id].pieces() > 0 or not l.bits.of_things(id).is_empty())
+
+
+func being_tipped() -> bool:
+	return absf(tip) > 0.6 or super()
+
+
+## the pot about its two ears
+static func in_ears(a: float) -> Transform3D:
+	if a == 0.0:
+		return Transform3D()
+	var b := Basis(Vector3.RIGHT, a)
+	return Transform3D(b, Vector3(0, EARS, 0) - b * Vector3(0, EARS, 0))
+
+
+func _upright() -> void:
+	_tips = false
+	_tip_to = 0.0
+	_tip_v = 0.0
+	tip = 0.0
+	_show_bail()
+
+
+func _tips_over(dt: float) -> void:
+	if tip == 0.0 and _tip_to == 0.0:
+		return
+	if _tips:
+		if kitchen.linked() and multiplayer.get_peers() and _tell + dt > TELL:      # the same beat as for how far it is held out
+			_hear_tip.rpc(_tip_to)
+	else:
+		_tip_heard += dt
+		if _tip_heard > 1.5:                             # the friend has gone in the middle of it
+			_tip_to = 0.0
+	var e := Glide.ease_to(tip, _tip_v, _tip_to, 0.16 if _tip_to != 0.0 else 0.26, dt)
+	tip = e.x
+	_tip_v = e.y
+	if _tip_to == 0.0 and absf(tip) < 0.002 and absf(_tip_v) < 0.02:
+		tip = 0.0
+		_tip_v = 0.0
+		_say("bail", global_position + Vector3.UP * 0.6, 0.5)
+		nudge(Vector2(randf_range(-0.03, 0.03), 0.03))
+	_show_bail()
+	if absf(tip) > 0.5 and _tip_to != 0.0:
+		var l := kitchen.get_node_or_null("Liquids") as Liquids
+		if l:
+			l.hurry(self, 0.25)
+
+
+## While it is tipped its handle is a part of its own. Else both are one picture, as they were made
+func _show_bail() -> void:
+	if tip == 0.0:
+		if bail and bail.visible:
+			bail.visible = false
+			skin.mesh = _whole
+		return
+	if bail == null:
+		_whole = skin.mesh
+		bail = MeshInstance3D.new()
+		bail.mesh = halves(_whole)[1]
+		bail.visible = false
+		skin.add_child(bail)
+	if not bail.visible:
+		bail.visible = true
+		bail.layers = skin.layers
+		bail.cast_shadow = skin.cast_shadow
+		bail.material_override = skin.material_override
+		skin.mesh = halves(_whole)[0]
+	bail.transform = skin.transform.affine_inverse() * in_ears(-tip) * skin.transform
+
+
+static var _halves: Array[ArrayMesh] = []
+
+## The pot without its handle, and the handle: that is the piece of it that reaches highest
+static func halves(m: Mesh) -> Array[ArrayMesh]:
+	if _halves:
+		return _halves
+	var a := m.surface_get_arrays(0)
+	var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var tri: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var first := {}                                      # corners that lie in one place belong together
+	var root := PackedInt32Array()
+	root.resize(at.size())
+	var high := 0
+	for i in at.size():
+		var key := (at[i] * 20000.0).round()
+		root[i] = first.get_or_add(key, i)
+		if at[i].y > at[high].y:
+			high = i
+	var top_of := func(i: int) -> int:
+		while root[i] != i:
+			root[i] = root[root[i]]
+			i = root[i]
+		return i
+	for i in range(0, tri.size(), 3):
+		var r: int = top_of.call(tri[i])
+		root[top_of.call(tri[i + 1])] = r
+		root[top_of.call(tri[i + 2])] = r
+	var its: int = top_of.call(high)
+	for handle in [false, true]:
+		var some := PackedInt32Array()
+		for i in range(0, tri.size(), 3):
+			if (top_of.call(tri[i]) == its) == handle:
+				some.append_array(tri.slice(i, i + 3))
+		var b := a.duplicate()
+		b[Mesh.ARRAY_INDEX] = some
+		var n := ArrayMesh.new()
+		n.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b)
+		_halves.append(n)
+	return _halves
 
 
 ## what moves in it, or along it, takes it with it
@@ -520,6 +676,7 @@ func calm() -> void:
 	speed = Vector2.ZERO
 	pull = Vector2.INF
 	_own = false
+	_upright()
 
 
 ## Where it turns round the links shift, and when it went far the rope up there creaks as well

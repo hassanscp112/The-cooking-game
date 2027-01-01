@@ -26,12 +26,12 @@ func _do(c: String) -> void:
 			j.unpack({fire = {stones = 2, kindled = true, glow = 1.0, blown = 1.0, burns = true, poles = 1.0}})
 			j.fire._hearth().start()
 			var t: Travel = k.get_node("Travel")
-			t.act("lay", [t.poles.id, "stand", 0.0])
+			t.act("lay", [t.poles.id, "stand", 0.0, Vector2.INF])
 			t.act("open", [1.0])
 			(k.get_node("Liquids") as Liquids).brews[t.pot.id] = Brew.new({water = 14000.0}, 90.0)
 			await get_tree().create_timer(1.0).timeout
 		"hang":
-			k.get_node("Travel").act("lay", [_pot().id, "chain", deg_to_rad(float(w[1]))])
+			k.get_node("Travel").act("lay", [_pot().id, "chain", deg_to_rad(float(w[1])), Vector2.INF])
 			await get_tree().create_timer(1.6).timeout
 		"side":
 			var a := deg_to_rad(float(w[1]))

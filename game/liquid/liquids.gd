@@ -135,15 +135,24 @@ func _ready() -> void:
 	_fill()
 
 
-## what never runs out here, because it stands in a jug that is full again by itself: cream, oil, sauces ... See can() in evening/evening.gd
+## What never runs out here, because it stands in a jug that is full again by itself: cream, oil, sauces ... See can() in evening/evening.gd.
+## On a journey, where it does run out: what there is still enough of
 func stocked() -> Array:
 	var out := {}
 	for id: int in _own:
-		if kitchen.thing(id):
+		if kitchen.thing(id) and (not Stock.runs_out(kitchen.thing(id)) or Brew.amount_of(own_in(id)) > Brew.amount_of(_own[id]) * Stock.ENOUGH):
 			for k: String in _own[id]:
 				if not k.begins_with("~") and k != "water":
 					out[k] = true
 	return out.keys()
+
+
+## what is left in it of what belongs into it: {oil = 120.0}
+func own_in(id: int) -> Dictionary:
+	var out := {}
+	for k: String in _own.get(id, {}):
+		out[k] = float(brews[id].parts.get(k, 0.0)) if brews.has(id) else 0.0
+	return out
 
 
 ## it waits beside the place where you dip it
@@ -183,7 +192,7 @@ func _look_round() -> void:
 			_whose[it.id] = it.get_instance_id()
 			if not brews.has(it.id):
 				var s := _at_first(it)
-				brews[it.id] = Brew.new(s[0], s[1])
+				brews[it.id] = Brew.new({} if Stock.empty.has(it.id) else s[0], s[1])
 				if it.kind == "jug" or it.card.has("refills"):
 					_own[it.id] = s[0]
 	for id: int in brews.keys():
@@ -1278,7 +1287,7 @@ func _any_piece(b: Brew, real: Array[int]) -> String:
 
 ## next to nothing liquid left in it, but pieces: turned over far enough, they fall out one by one
 func _shake_out(v: Item, b: Brew, dt: float) -> void:
-	if v.holders.is_empty() or not _mine(v) or v.global_basis.y.angle_to(Vector3.UP) < 0.6 or _dipped.has(v.id) or _under.has(v.id):
+	if not v.being_tipped() or not _mine(v) or v.global_basis.y.angle_to(Vector3.UP) < 0.6 or _dipped.has(v.id) or _under.has(v.id):
 		return
 	var real := bits.of_things(v.id)
 	if not (b.bits or real):
@@ -1736,7 +1745,7 @@ func _refill(dt: float) -> void:
 	_tapping = false
 	for id: int in _own:
 		var v := kitchen.thing(id)
-		if v == null:
+		if v == null or Stock.runs_out(v):
 			continue
 		var stands := v.holders.is_empty() and v.inside == null and v.global_basis.y.y > 0.98 and absf(v.global_position.y - kitchen.top_at(Vector2(v.global_position.x, v.global_position.z))) < 0.06
 		_stood[id] = float(_stood.get(id, 0.0)) + dt if stands else 0.0
@@ -1853,7 +1862,7 @@ func _who_swims() -> void:
 				loose[k] = [o]
 	var now := {}
 	for v in _vessels:
-		if not is_instance_valid(v) or v.card.has("dips") or v.holders or not tops.has(v.id):
+		if not is_instance_valid(v) or v.card.has("dips") or v.being_tipped() or not tops.has(v.id):
 			continue
 		var dry := not wet(v)
 		if dry and v.wide() < 0.10:                          # no ladle stands in a bowl

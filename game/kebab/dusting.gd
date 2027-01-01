@@ -1,12 +1,12 @@
 class_name Dusting
 extends Node
 ## What was strewn over food stays to be seen on it: sumac on the onion, pepper on the meat. How it tastes is kept by Morsels and by the
-## meat itself, here is only the look. A child of the Manqal.
+## meat itself, here is only the look. A child of Morsels.
 
+const WIDE := 0.060              # it falls over so many metres
 const FULL := 0.016              # grams on a square centimetre: nothing of the food is seen any more
 
 var kitchen: Kitchen
-var manqal: Manqal
 var on := {}                     # number of a thing -> [colour, how thick it lies 0..1]
 static var _colours := {}
 
@@ -18,8 +18,22 @@ func _ready() -> void:
 ## whoever strews says so, everybody sees it
 func put(it: Item, what: String, grams: float) -> void:
 	_put(it.id, what, grams)
-	if manqal._friends():
+	if kitchen.linked() and not multiplayer.get_peers().is_empty():
 		_say.rpc(it.id, what, grams)
+
+
+## {piece: how much of it}: the one it falls on, and those that lie close by
+func around(thing: Food, place: Vector3) -> Dictionary:
+	var out := {thing: 1.0}
+	if place == Vector3.ZERO:
+		return out
+	for it in kitchen.items:
+		if out.size() < 7 and it is Food and it != thing and it.inside == thing.inside and it.holders.is_empty() and not it.shelved and it.carrier == thing.carrier:
+			var d := it.global_transform * (it as Food).heart() - place
+			var far := maxf(0.0, Vector2(d.x, d.z).length() - it.wide() * 0.5)
+			if far < WIDE and absf(d.y) < 0.05:
+				out[it] = lerpf(0.9, 0.35, far / WIDE)
+	return out
 
 
 @rpc("any_peer", "reliable", "call_remote", 4)
@@ -53,7 +67,7 @@ static func colour_of(what: String) -> Color:
 
 ## about how much of it looks up, square centimetres
 static func _skin(it: Item) -> float:
-	return clampf(2.2 * pow(it.mass * 1000.0, 2.0 / 3.0), 3.0, 120.0)
+	return clampf(2.2 * pow(it.mass * 1000.0, 2.0 / 3.0), 3.0, 520.0)
 
 
 func show(it: Item) -> void:

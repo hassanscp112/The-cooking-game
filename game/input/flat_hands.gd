@@ -69,6 +69,8 @@ var done := {}                   # jobs you have really done once: no more pictu
 
 var jobs: Array[HandJob] = []    # every file in input/jobs/
 var _either: Array[HandJob] = []  # and those that either hand can do
+var _backs: Array[HandJob] = []   # and those with an answer of their own to "put it away"
+var puts_back: HandJob            # the one that would give it right now
 var _job: HandJob                # the one that fits here, or runs
 
 var _was := false
@@ -188,6 +190,8 @@ func _init() -> void:
 				_more = j
 			if j.either():
 				_either.append(j)
+			if j.get_script().get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == "fits_back"):
+				_backs.append(j)
 	var end := jobs.filter(func(j: HandJob) -> bool: return j.last())
 	for j in end:
 		jobs.erase(j)
@@ -303,7 +307,12 @@ func frame(dt: float) -> void:
 		_back_t = 0.0
 	elif state in [FREE, CARRY, OUT]:
 		back = false
-		_put_away()
+		if puts_back and state != OUT:
+			_job = puts_back
+			job = _job.title()
+			_start_job()
+		else:
+			_put_away()
 		if state == FREE and other().held:                   # that hand is empty now: the one that still has something leads
 			_lead_with(1 - lead)
 			_go(CARRY)
@@ -316,6 +325,9 @@ func frame(dt: float) -> void:
 		_wind_up()
 	_see()
 	empty.look()
+	if shows:
+		shows = false
+		_show()
 	laying.frame(dt)
 	_flying()
 	_spin = lerpf(_spin, angle_difference(_yaw, cook.yaw) / maxf(dt, 0.001), 1.0 - exp(-dt * 40.0))
@@ -473,6 +485,10 @@ func _turn(dt: float) -> void:
 		_after_near = _job.near() if state == WORK else 0.5
 		c.lean_near = _after_near
 		_after_low = _job.low() if state == WORK else 0.0
+		if _peek and state == WORK:                            # you were bent over it already when you began: you stay as near as that
+			_after_near = minf(_after_near, _peek.near)
+			c.lean_near = _after_near
+			_after_low = maxf(_after_low, _peek.low)
 		c.lean_low = _after_low
 		var d := goal - c.head
 		var to_yaw := c.yaw + wrapf(atan2(-d.x, -d.z) - c.yaw, -PI, PI)
@@ -507,8 +523,11 @@ func _turn(dt: float) -> void:
 			c.lean_to = _after
 		else:
 			c.lean_low = 0.0
-		_peek = _look_in() if c.lean_to == Vector3.INF and _after == Vector3.INF else {}
-		if _peek:
+		_peek = _look_in() if c.lean_to == _after else {}        # both are INF, or you are still bent over what you worked at
+		if _peek and _after != Vector3.INF:
+			c.lean_near = minf(_after_near, _peek.near)
+			c.lean_low = maxf(_after_low, _peek.low)
+		elif _peek:
 			c.lean_near = _peek.near
 			c.lean_low = _peek.low
 			c.lean_to = _peek.at
@@ -565,7 +584,7 @@ func _leans_in() -> bool:
 ## Something with a mouth or a door that you look into while you stand still, such as the oven: you go down on your knees a little, or you would
 ## only see its floor. A part says so with peeks(cook, hit, already) -> {at, near, low}, or {} if you don't look into it
 func _look_in() -> Dictionary:
-	if not state in [FREE, CARRY] or by_finger and grip or _hit.is_empty() or _peek.is_empty() and walk != Vector2.ZERO:
+	if not state in [FREE, CARRY] or by_finger and grip or _hit.is_empty() or not is_instance_valid(_hit.collider) or _peek.is_empty() and walk != Vector2.ZERO:      # what one saw a moment ago may just have been eaten
 		return {}
 	for part: Node in cook.kitchen.who("peeks"):
 		var w: Dictionary = part.peeks(cook, _hit, not _peek.is_empty())
@@ -802,6 +821,7 @@ func _see_at() -> void:
 			j.forget()
 	over = null
 	job = ""
+	puts_back = null
 	_spot = Vector3.INF
 	_hit = _meant if _meant else _find()
 	if _hit and not is_instance_valid(_hit.collider):         # eaten or gone in this very moment
@@ -811,6 +831,10 @@ func _see_at() -> void:
 		_with = lead
 		_aim_throw(hand().held)
 		return
+	for j in _backs:
+		if j.fits_back(hand().held, _hit):
+			puts_back = j
+			break
 	_with = lead
 	if not _alone and tray.see():
 		_touch(null)
@@ -1245,6 +1269,24 @@ func _flying() -> void:
 
 # ---------------------------------------------------------------- taking
 
+## a friend should look at this: my sign on it, and an empty hand points there
+func _show() -> void:
+	var s := Showing.at(cook.kitchen)
+	if s == null:
+		return
+	s.press()
+	if s.all.has(cook.peer) and s.all[cook.peer].t == 0.0:
+		done.show = true
+		_points = POINTS
+		_points_at = s.place(s.all[cook.peer])
+
+
+const POINTS := 0.55             # seconds
+var shows := false               # the button for that, set by whoever reads the buttons
+var _points := 0.0
+var _points_at := Vector3.ZERO
+
+
 func _idle(dt: float) -> void:
 	var h := hand()
 	h.squeeze = 0.0
@@ -1278,6 +1320,15 @@ func _idle(dt: float) -> void:
 			var out := cook.facing() * Basis(Vector3.RIGHT, cook.pitch * 0.6)
 			goal = f * Transform3D(out * Basis(Vector3.RIGHT, 0.5) * Basis(Vector3.BACK, -0.3), cook.head + out * Vector3(0.10, -0.16, -0.62))
 			time = 0.13
+	elif _points > 0.0:
+		_points -= dt
+		var z := (cook.head - _points_at).normalized()
+		var x := Vector3.UP.cross(z).normalized()
+		if x.is_normalized():
+			h.mood = "press"
+			h.reach_to = null
+			goal = f * Transform3D(Basis(x, z.cross(x), z), cook.head - z * 0.52 + cook.facing() * Vector3(0.13, -0.15, 0))
+			time = 0.14
 	_r.follow(Transform3D(_lure.x.basis * goal.basis, goal.origin + _lure.x.origin), _soon(h, time), dt)
 	h.aim = _swing(cook.global_frame() * _r.x, 1.0)
 	h.aim = _kept_out(dt, h, h.aim)                          # also while it leans towards what you point at: it leans past the post, not through it
@@ -2433,7 +2484,7 @@ func _carry(dt: float, goal: Transform3D, time: float, loose := false) -> void:
 		if _well:
 			time = 0.20
 			loose = false
-	_r.follow(f.affine_inverse() * goal, time, dt, loose)
+	_r.follow(f.affine_inverse() * goal, time, dt, loose, _job != null and _job.brisk() and (state == WORK or _posing))
 	var t := _swing(f * _r.x, h.side)
 	_place_hands(_kept_out(dt, h, t) if state == CARRY and not _posing or state == HURL else _pushed(dt, h, t))
 
@@ -2895,7 +2946,7 @@ func _on_ground(want: Vector3) -> void:
 		if there and there.collider.has_meta("no_put"):
 			round_it = true
 			continue
-		if there.is_empty() or there.collider is Item or there.normal.y < 0.80 or Clearing.water_at(at_) > there.position.y:
+		if there.is_empty() or there.collider is Item and not there.collider.card.has("tray") or there.normal.y < 0.80 or Clearing.water_at(at_) > there.position.y:
 			continue
 		var y: float = there.position.y
 		var p := Vector3(at_.x, y + 0.33, at_.y)

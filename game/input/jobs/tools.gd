@@ -1,6 +1,7 @@
 extends HandJob
 ## One click changes the tool: aim at another one with a tool in your hand, and yours goes back to its place while you take that one.
 ## A click on the rest puts it back. With an empty hand a click anywhere on the rest takes the tool that lies nearest.
+## At the empty place of one that is missing, it takes none: there the word under the dot says where that is, see ease/missing.gd.
 ## Nobody has to aim at the rest to get rid of a knife: a click on a bare table, on the ground or on nothing at all sends it home too, if
 ## the rest is in reach. And a click on a pot or anything else that needs both hands puts the knife away first and then takes that.
 ## Aim at a food that yours is wrong for, a sheep's leg with the kitchen knife: the right one lights up, and a click changes them. So a
@@ -11,11 +12,12 @@ var _to: Item                    # the one to take next, or null
 var _on := false
 var _soon := false
 var _far := false
+var seeks: Item                  # the one whose empty place this is
 var _to_take := true             # there is something to take, not only something to put away
 
 
 func title() -> String:
-	return "take" if _to_take else "put"
+	return "" if seeks else "take" if _to_take else "put"
 
 
 func _rest() -> ToolRest:
@@ -35,8 +37,9 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	var it := hit.collider as Item
 	_far = false
 	_to_take = true
+	seeks = null
 	if held == null:
-		if not rest.is_wood(hit.collider) or rest.edge(hit.position):
+		if not rest.is_wood(hit.collider) or rest.edge(hit.position) or not f.by_finger and Missing.in_rest(rest, hit):      # an empty place: see fits_place
 			return null
 		var near: Item = null
 		for o in f.cook.kitchen.items:
@@ -84,6 +87,10 @@ func _bare(held: Item, hit: Dictionary) -> bool:
 
 ## on nothing, on the ground or beyond reach: it goes home, it never flies
 func fits_place(held: Item, hit: Dictionary) -> bool:
+	seeks = null
+	if held == null and hit and _rest() and _rest().is_wood(hit.collider) and not _rest().edge(hit.position) and not f.by_finger:
+		seeks = Missing.in_rest(_rest(), hit)                # you look for the one that belongs there: a click takes no other, and doesn't lift the whole rest
+		return seeks != null
 	if _rest() == null or not _goes_home(held) or f._friend(FlatHands.ARM):
 		return false
 	if hit and (hit.collider.has_method("gives") or hit.collider.has_method("pressed")):
@@ -98,7 +105,7 @@ func fits_place(held: Item, hit: Dictionary) -> bool:
 func begin(on: Item, _at: Vector3) -> void:
 	var held := f.hand().held
 	_to = null if held and (on == null or held.kind == on.kind) else on        # the rest itself, or another one of the same: yours just goes back
-	_on = not _far
+	_on = not _far and seeks == null
 
 
 func frame(_dt: float, _drag: Vector2) -> Transform3D:
@@ -120,12 +127,14 @@ func _swap() -> void:
 
 
 func work_at() -> Vector3:
+	if is_instance_valid(seeks):
+		return ToolRest.home_of(seeks).origin
 	var held := f.hand().held
 	return (ToolRest.home_of(held).origin if held and ToolRest.belongs(held) else ToolRest.home_of(_to).origin if is_instance_valid(_to) and ToolRest.belongs(_to) else ToolRest.stand.origin) + Vector3.UP * 0.05
 
 
 func near() -> float:
-	return 0.95
+	return f.cook.head.distance_to(work_at()) if seeks else 0.95      # nobody bends down to an empty place
 
 
 ## the hands have taken over: they put it down and take the other one by themselves

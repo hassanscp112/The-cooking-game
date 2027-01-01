@@ -239,7 +239,7 @@ func _mind_gates(dt: float) -> void:
 ## a cook is on the way to the village or comes back from it. They run, and coming back the leaves swing towards them, so it opens sooner than for travelers
 func _cook_near(g: Gate) -> bool:
 	var at := Vector2(_gate_at[g].x, _gate_at[g].z)
-	return kitchen.cooks.values().any(func(c: Cook) -> bool: return c.place.distance_to(at) < (COOK_BACK if VillageLand.ahead(c.place) > 0.0 else BY_GATE))
+	return kitchen.cooks.values().any(func(c: Cook) -> bool: return c.place.distance_to(at) < (COOK_BACK if VillageLand.ahead(c.place) > 0.0 else BY_GATE) + (absf(c.rides.v) * 1.2 if c.rides else 0.0))
 
 
 ## the fire (game/fire/, when it is there) is low, and somebody sits beside it and has nothing to do
@@ -362,7 +362,7 @@ func _on_counter() -> Array[int]:
 
 func _stands_there(it: Item) -> bool:
 	var p := it.position
-	return p.z > Places.front("served") and p.y > 0.9 and absf(p.x) < Kitchen.TABLE.x - 0.37 and it.quiet > 0.35 and it.holders.is_empty() and it.inside == null and it.carrier == null and it.basis.y.y > 0.9 and not _left.has(it.id)
+	return p.z > Places.front("served") and p.y > 0.9 and absf(p.x) < Kitchen.TABLE.x - 0.37 and it.quiet > 0.35 and it.holders.is_empty() and it.inside == null and it.carrier == null and (it.basis.y.y > 0.9 or it is Food) and not _left.has(it.id)
 
 
 ## a loaf in the bread basket isn't served
