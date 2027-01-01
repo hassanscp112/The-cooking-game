@@ -22,6 +22,7 @@ def steps_of(ns, ew):
 
 SPOT = np.zeros(64, np.int64)                                            # which bit of 64 is set: a table for the lowest one (de Bruijn)
 for _i in range(64): SPOT[((0x03f79d71b4cb0a89 << _i) & 0xffffffffffffffff) >> 58] = _i
+LEAST = 2e4                                                              # km2: closed basins smaller than this don't count
 BINS = 64 ** 3; FINE = 25.                                               # the queue of ways() sorts heights in bins of 4 cm, from -1000 m to 9485 m
 
 
@@ -133,9 +134,10 @@ def roots(down, order):
 
 
 @njit(cache=True, nogil=True)
-def hollows(z, level, down, order, far, area, dry, q, cut, deep=1.):
+def hollows(z, level, down, order, far, area, dry, q, cut, wide, least, deep=1.):
     """Looks at every hollow (ground that would stand under water before it can run out) and decides whether water gets out of it.
     dry: m3/s a cell loses when it is open water instead of land. q: water passing. cut: km of dam a river has cut through, for the root of 1 m3/s.
+    wide: km2 that drain through a cell, least: smaller hollows than this (km2) don't count, sand and floods level them or run through them.
     Gives the deepest cell of every hollow that has no way out, and how much water it can take (m3/s) before it runs over."""
     h, n = len(far), len(z); w = n // h; mark = np.full(n, -1, np.int32); pits = [np.int64(0)]; room = [0.]; pits.pop(); room.pop(); stack = np.empty(n, np.int32)
     for i in range(len(order)):
@@ -153,14 +155,14 @@ def hollows(z, level, down, order, far, area, dry, q, cut, deep=1.):
                 p = rr * w + (x + DX[k]) % w
                 if mark[p] < 0 and level[p] == top and level[p] > z[p]: mark[p] = c0; stack[m] = p; m += 1
         # its way out: along `down` from the deepest point to the first ground lower than that
-        c = low; far_out = 0.; run = q[low]
+        c = low; far_out = 0.; run = q[low]; size = wide[low]
         while down[c] >= 0 and (z[c] >= z[low] or c == low):
             p = down[c]; r = c // w; dr, dx = p // w - r, (p % w - c % w + 1) % w - 1
             for k in range(8):
                 if DY[k] == dr and DX[k] == dx: far_out += far[r, k]; break
-            if mark[c] == c0: run = max(run, q[c])
+            if mark[c] == c0: run = max(run, q[c]); size = max(size, wide[c])
             c = p
-        if run - loss <= 0 and far_out / 1000 > cut * np.sqrt(max(run, 0)): pits.append(np.int64(low)); room.append(loss)
+        if size >= least and run - loss <= 0 and far_out / 1000 > cut * np.sqrt(max(run, 0)): pits.append(np.int64(low)); room.append(loss)
     return pits, room
 
 
@@ -185,7 +187,7 @@ def runs_over(pits, q, room, free, root):
     return over
 
 
-def settle(z, sea, own, dry, area, far, cut, rounds=14, known=None, uneven=0., quick=False):
+def settle(z, sea, own, dry, area, far, cut, rounds=14, known=None, uneven=0., quick=False, least=LEAST):
     """ways() again and again, with an end for water in every hollow that the sun can empty faster than rivers fill it.
     A hollow that gets more than it can take after all runs over and is opened again, for good.
     quick: looks once, and only tells in `room` which hollows to close and open the next time."""
@@ -193,40 +195,43 @@ def settle(z, sea, own, dry, area, far, cut, rounds=14, known=None, uneven=0., q
     if known is not None: sink[known > 0] = 1; room[:] = known
     i = 0
     while True:
-        down, level, order = ways(z, sink, far, uneven); q = gather(own, down, order); ends = np.nonzero(sink > sea)[0]
+        down, level, order = ways(z, sink, far, uneven); q = gather(own, down, order); ends = np.nonzero(sink > sea)[0]; wide = gather(area, down, order)
         if quick: over = ends[q[ends] > room[ends]]
         elif len(ends): over = ends[runs_over(ends, q, room, free, roots(down, order))]
         else: over = ends
         if i >= rounds + 3: break                                    # those that still run over stay closed this time
         open_[over] = True; room[over] = 0
         if quick:
-            pits, most = hollows(z, level, down, order, far, area, dry, q, cut)
+            pits, most = hollows(z, level, down, order, far, area, dry, q, cut, wide, least)
             if len(pits): room[np.array(pits, np.int64)] = np.maximum(most, 1e-9)
             break
         sink[over] = 0
         if i >= rounds:                                              # from now on hollows are only opened, so that it ends
             if len(over): i += 1; continue
             break
-        pits, most = hollows(z, level, down, order, far, area, dry, q, cut); pits = np.array(pits, np.int64); most = np.array(most); k = ~open_[pits] if len(pits) else np.zeros(0, bool); new = pits[k]; i += 1
+        pits, most = hollows(z, level, down, order, far, area, dry, q, cut, wide, least); pits = np.array(pits, np.int64); most = np.array(most); k = ~open_[pits] if len(pits) else np.zeros(0, bool); new = pits[k]; i += 1
         if not len(over) and not len(new): break
         sink[new] = 1; room[new] = most[k]
     return down, level, order, q, sink, room
 
 
 @njit(cache=True, nogil=True)
-def closed_lakes(z, pits, q, loss, flat, hh):
-    """Fills every closed basin from its bottom until the sun takes as much as the rivers bring. q: m3/s that arrive at the pit, loss: m3/s a cell of open water loses.
-    Gives the height of the water (-1e9 where there is none) and marks the dry flats around it: ground that is under water in wetter times, `flat` times as much water."""
+def closed_lakes(z, pits, q, loss, flat, hh, area, catch, least=LEAST / 2, wide=.012, high=15.):
+    """Fills every closed basin from its bottom until the sun takes as much as the rivers bring. q: m3/s that arrive at the pit, loss: m3/s a cell of open water loses, area: km2 of a cell,
+    catch: km2 that drain to it; hollows with less than `least` are nothing special. Gives the height of the water (-1e9 where there is none) and marks the dry flats around it: ground no more than
+    `high` m above the bottom that is under water in wetter times, with `flat` times as much water, or that old lakes have left (`wide`: share of the catchment)."""
     n = len(z); w = n // hh; stand = np.full(n, -1e9, np.float32); pan = np.zeros(n, np.uint8); seen = np.zeros(n, np.int32); cells = np.empty(n, np.int32)
     for t in range(len(pits)):
-        p = pits[t]; heap = [(z[p], np.int32(p))]; seen[p] = t + 1; m = 0; a = 0.; lev = z[p]; lake = -1
+        p = pits[t]
+        if catch[p] < least: continue
+        heap = [(z[p], np.int32(p))]; seen[p] = t + 1; m = 0; a = 0.; size = 0.; lev = z[p]; lake = -1
         while heap:
             h, c = heapq.heappop(heap)
             if h < lev - .01: break                                  # over the pass
             lev = max(lev, h)
             if lake < 0 and a + loss[c] > q[p]: lake = m             # the lake of today holds the cells before this one
-            a += loss[c]
-            if a > q[p] * flat + loss[p]: break
+            a += loss[c]; size += area[c]
+            if lake >= 0 and m > 0 and ((a > q[p] * flat and size > wide * catch[p]) or h > z[p] + high): break
             cells[m] = c; m += 1; r, x = c // w, c % w
             for k in range(8):
                 rr = r + DY[k]
@@ -239,6 +244,23 @@ def closed_lakes(z, pits, q, loss, flat, hh):
             c = cells[i]; pan[c] = 1
             if i < lake: stand[c] = top
     return stand, pan
+
+
+@njit(cache=True, nogil=True)
+def open_rings(down, z):
+    """Where two boxes of land were pasted together, a few cells at the seam can drain into each other. Every such ring ends in its lowest cell instead. Writes into down."""
+    n = len(down); state = np.zeros(n, np.int32); rings = 0
+    for s in range(n):
+        if state[s]: continue
+        c = s; t = s + 1
+        while c >= 0 and state[c] == 0: state[c] = t; c = down[c]
+        if c >= 0 and state[c] == t:
+            low = c; x = down[c]
+            while x != c:
+                if z[x] < z[low]: low = x
+                x = down[x]
+            down[low] = -1; rings += 1
+    return rings
 
 
 @njit(cache=True, nogil=True)

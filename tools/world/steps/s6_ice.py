@@ -10,12 +10,14 @@ from world import *
 FALL = 6.0e-3        # C colder for every metre up, the same as in the whole system
 SPREAD = 4.5         # C, how much days of one month differ
 MELT = 7.            # mm of water that one degree melts in a day, snow and ice together
+DRYAIR = 200.        # mm of water a year that wind and sun take straight from snow at 0 C, less in the cold (the air of an ice age is dry: where hardly any snow falls no ice grows)
 FLOW = 1.1e-5        # 1/(m3 a), 2 A (rho g)^3 / 5 for ice of about -8 C
+FASTEST = 4e7        # m2 a year: no ice spreads faster than this (200 m a year, 1 km thick, on a fall of 5 in 1000); keeps the steps of time long enough
 LEVELS = np.arange(-500, 9001, 250.)
 
 
 @njit(parallel=True, cache=True)
-def tables(temp, fall, ground, out, drier, spread, melt):
+def tables(temp, fall, ground, out, drier, spread, melt, dryair):
     """Growth of ice (m of ice a year) for every cell and height of the ice's surface. temp, fall by month at `ground`."""
     for i in prange(out.shape[1]):
         for l in range(out.shape[0]):
@@ -23,7 +25,7 @@ def tables(temp, fall, ground, out, drier, spread, melt):
             for m in range(12):
                 t = temp[m, i] - up; p = fall[m, i] * (exp(-drier * max(up, 0.)) if up > 0 else 1.)
                 white = min(max((2.5 - t) / 5., 0.), 1.); warm = spread * exp(-t * t / (2 * spread * spread)) / sqrt(2 * pi) + t * .5 * erfc(-t / (spread * sqrt(2.)))
-                b += p * white - warm * 30.44 * melt[i]
+                b += p * white - warm * 30.44 * melt[i] - dryair / 12 * exp(.06 * min(t, 0.))
             out[l, i] = b / 917.
 
 
@@ -44,7 +46,7 @@ def spread_out(H, bed, grow, live, area_side, years, flow, sea, calve, wrap, sin
                 t0 = H[r - 1, a] + H[r - 1, b] + H[r, a] + H[r, b]
                 if t0 <= 0: D[r, c] = 0; continue
                 t0 *= .25; gx = (s[r - 1, b] + s[r, b] - s[r - 1, a] - s[r, a]) / (2 * d); gy = (s[r, a] + s[r, b] - s[r - 1, a] - s[r - 1, b]) / (2 * d)
-                v = min(flow * t0 ** 5 * (gx * gx + gy * gy), 4e8); D[r, c] = v; big = max(big, v)
+                v = min(flow * t0 ** 5 * (gx * gx + gy * gy), FASTEST); D[r, c] = v; big = max(big, v)
             tops[r] = big
         dt = min(.22 * d * d / max(tops.max(), 1.), 20., years - t + 1e-6)
         for r in prange(1, h - 1):
@@ -53,9 +55,10 @@ def spread_out(H, bed, grow, live, area_side, years, flow, sea, calve, wrap, sin
                 if wrap: e %= w; g %= w
                 elif g < 0 or e >= w: continue
                 if not live[r, c]: new[r, c] = 0; continue
+                l = min(max((s[r, c] + 500) / 250., 0.), grow.shape[0] - 1.001); i = int(l); b = grow[i, r, c] * (i + 1 - l) + grow[i + 1, r, c] * (l - i)
+                if b <= 0 and H[r, c] <= 0 and H[r, e] <= 0 and H[r, g] <= 0 and H[r - 1, c] <= 0 and H[r + 1, c] <= 0 and H[r - 1, e] <= 0 and H[r - 1, g] <= 0 and H[r + 1, e] <= 0 and H[r + 1, g] <= 0: new[r, c] = 0; continue
                 de = .5 * (D[r, c + 1] + D[r + 1, c + 1]); dg = .5 * (D[r, c] + D[r + 1, c]); dn = .5 * (D[r, c] + D[r, c + 1]); ds = .5 * (D[r + 1, c] + D[r + 1, c + 1])
                 q = (de * (s[r, e] - s[r, c]) - dg * (s[r, c] - s[r, g]) + ds * (s[r + 1, c] - s[r, c]) - dn * (s[r, c] - s[r - 1, c])) / (d * d)
-                l = min(max((s[r, c] + 500) / 250., 0.), grow.shape[0] - 1.001); i = int(l); b = grow[i, r, c] * (i + 1 - l) + grow[i + 1, r, c] * (l - i)
                 x = H[r, c] + dt * (q + b); under = sea - (bed[r, c] - sunk[r, c])
                 if under > 0 and x > 0:
                     if (not live[r, e]) or (not live[r, g]) or (not live[r + 1, c]) or (not live[r - 1, c]) or H[r, e] <= 0 or H[r, g] <= 0 or H[r + 1, c] <= 0 or H[r - 1, c] <= 0: x -= dt * calve * under / d * max(x, 50.)
@@ -74,30 +77,28 @@ def spread_out(H, bed, grow, live, area_side, years, flow, sea, calve, wrap, sin
     return H, sunk, speed, n
 
 
-def colder(lat, sea_km, open_km, summer, land=4., high=13., near_sea=3., within=900., dry=1500., least=.3, start=20., mild=8., warm=20., keep=.25):
+def colder(lat, sea_km, open_km, land=4., high=17., near_sea=3., within=900., dry=1500., least=.3, start=20.):
     """Summers of an ice age, where no ice lies: `land` C colder at the equator, `land + high` from 60 degrees on, `near_sea` more near the sea, because cold seas freeze over
-    or lose their warm currents (Tierney and others 2020). Where summers are warm today (summer: C of the warmest month at the height of the sea), snow is gone early and can't cool them
-    so much: from `mild` to `warm` degrees `high` falls to the share `keep`. So ice begins where summers are cool, and inner Siberia and Alaska stay free. sea_km: way to the sea,
-    open_km: to the deep sea that is free of ice all year today; far from it little snow is left. Gives the change in C and what is left of snow and rain."""
-    far = np.clip((np.abs(lat) - start) / (60 - start), 0, 1); cool = np.clip((warm - summer) / (warm - mild), keep, 1); cold = -(land + far * (high * cool + near_sea * np.exp(-sea_km / within)))
-    return cold.astype('f4'), np.maximum(np.exp(-np.maximum(open_km - 500, 0) / dry), least).astype('f4')
+    or lose their warm currents (Tierney and others 2020). sea_km: way to the sea, open_km: to the deep sea that is free of ice all year today; far from it little snow is left.
+    Gives the change in C and what is left of snow and rain."""
+    far = np.clip((np.abs(lat) - start) / (60 - start), 0, 1); cold = -(land + far * (high + near_sea * np.exp(-sea_km / within))); return cold.astype('f4'), np.maximum(np.exp(-np.maximum(open_km - 500, 0) / dry), least).astype('f4')
 
 
-def ice(bed, temp, fall, ground, side, years, deep=1500., sea=0., start=None, wrap=True, sinks=True, drier=.05, flow=FLOW, calve=2., melt=MELT, ok=None, dark=1.):
+def ice(bed, temp, fall, ground, side, years, deep=1500., sea=0., start=None, wrap=True, sinks=True, drier=.05, flow=FLOW, calve=2., melt=MELT, ok=None, dark=1., dryair=DRYAIR):
     """Ice after `years`. All maps h x w with square cells of `side` m; temp C and fall mm by month, as they are at the height `ground`."""
-    h, w = bed.shape; g = np.empty((len(LEVELS), h * w), 'f4'); tables(temp.reshape(12, -1).astype('f4'), fall.reshape(12, -1).astype('f4'), ground.ravel().astype('f4'), g, drier, SPREAD, (melt * np.broadcast_to(np.asarray(dark, 'f4'), bed.shape)).ravel().astype('f4')); g = g.reshape(-1, h, w)
+    h, w = bed.shape; g = np.empty((len(LEVELS), h * w), 'f4'); tables(temp.reshape(12, -1).astype('f4'), fall.reshape(12, -1).astype('f4'), ground.ravel().astype('f4'), g, drier, SPREAD, (melt * np.broadcast_to(np.asarray(dark, 'f4'), bed.shape)).ravel().astype('f4'), dryair); g = g.reshape(-1, h, w)
     live = (bed > sea - deep) & (True if ok is None else ok); H = np.zeros((h, w), 'f4') if start is None else start.astype('f4').copy()
     return spread_out(H, bed.astype('f4'), g, live, float(side), float(years), flow, float(sea), calve, wrap, 3000. if sinks else 0., 50) + (g,)
 
 
-def ice_age(bed, temp, fall, ground, lat, side, sea=-110., stages=7, years=12000, back=8., reach=500., start=None, wrap=True, ok=None, drier=.06, colds={}, frozen=None, dust=10., dust_km=1000., parched=1., **kw):
+def ice_age(bed, temp, fall, ground, lat, side, sea=-110., stages=6, years=10000, back=8., reach=500., start=None, wrap=True, ok=None, drier=.06, colds={}, frozen=None, dust=10., dust_km=1000., parched=1., **kw):
     """The greatest ice of an ice age. The ice cools its own surroundings (`back` C, `reach` km around), that is how it gets far into lands that would melt it alone.
     Dust from dry ground around makes snow dark, so it melts faster (Krinner and others 2006: why Siberia stayed free of ice).
     Gives thickness, how far the ground sank, the mean speed while the ice grew (m/a), the change in C, what is left of the snow, the share of the time that ice lay there, what it gained or melted a year on the whole (m)."""
     from scipy.ndimage import gaussian_filter as gf, distance_transform_edt as edt
     lie = np.zeros(bed.shape, 'f4') if start is None else start; m = ('nearest', 'wrap') if wrap else 'nearest'; pad = bed.shape[1] // 2 if wrap else 1; km = side / 1000
     way = lambda x: edt(np.pad(~x, ((0, 0), (pad, pad)), mode='wrap' if wrap else 'edge'))[:, pad:-pad] * km
-    deep = bed < sea - 300; cold, left = colder(lat, way(bed < 0), way(deep & (np.abs(lat) < 60 if frozen is None else frozen < .5)), temp.max(0) + np.maximum(ground, 0) * FALL, **colds)
+    deep = bed < sea - 300; cold, left = colder(lat, way(bed < 0), way(deep & (np.abs(lat) < 60 if frozen is None else frozen < .5)), **colds)
     thirst = np.clip(temp + 5, 0, None).sum(0) * 4.2; bare = gf(((fall.sum(0) < parched * thirst) & (bed > 0)).astype('f4'), dust_km * 1000 / side / 2, mode=m)      # Oudin's formula with a middling sun
     fast, stay, more = (np.zeros(bed.shape, 'f4') for _ in range(3))
     for i in range(stages):
@@ -130,7 +131,7 @@ def over_edge(a, lies, n=2):
     return a, k > 0
 
 
-def scour(z, age, soft, rough, ns, ew, sea, power=10., sheet=3., passes=3, till=.12):
+def scour(z, age, soft, rough, ns, ew, sea, power=30., sheet=6., passes=3, till=.12):
     """What all ice ages together took from the ground. z ground (m), age: fine maps of the ice as the coarse map knows it (see age_maps in s6_rivers): top its surface, H thick, speed (m a
     year), warm C at its surface, stay share of the time it lay there, gain m of ice a year. soft 1 is middling rock, rough about -1 to 1 (joints and bands of rock, where ice plucks or not),
     ns, ew (by row) size of a cell in m, sea its height then.

@@ -173,7 +173,9 @@ class Ground:
     def sea(s):
         from scipy.ndimage import label
         s.wet = shores(s.z, s.wet, s.zero, s.h); n, k = label(s.wet.reshape(s.h, s.w), np.ones((3, 3))); n = n.ravel()                     # pieces of the sea that deltas have cut off are lakes from now on
-        if k > 1: size = np.bincount(n, s.area) / 1e6; low = np.full(k + 1, 1e9, 'f4'); np.minimum.at(low, n, s.z); s.wet = s.wet * ((size > 2e4) | (low < s.zero - 400))[n].astype('u1')
+        if k > 1: size = np.bincount(n, s.area) / 1e6; low = np.full(k + 1, 1e9, 'f4'); np.minimum.at(low, n, s.z); e = n.reshape(s.h, s.w); edge = np.zeros(k + 1, bool); edge[np.concatenate([e[0], e[-1], e[:, 0], e[:, -1]])] = True; s.wet = s.wet * ((size > 2e4) | (low < s.zero - 400) | edge)[n].astype('u1')
+        if not s.wet.any() and s.rim is None:                        # a shelf that lies dry from edge to edge: its rivers leave over the edge
+            e = np.zeros((s.h, s.w), 'u1'); e[0] = e[-1] = e[:, 0] = e[:, -1] = 1; return e.ravel()
         return s.wet if s.rim is None else (s.wet | s.rim).astype('u1')
 
     def water(s, rounds=3, quick=False):
