@@ -493,6 +493,17 @@ func _do(c: String) -> void:
 		"signs":                                            # signs LABEL: whose sign is on which slip, by seats
 			var ev: Evening = main.kitchen.get_node("Evening")
 			print("SIGNS %s %s" % [w[1], " ".join(_sorted(ev.slips.keys()).map(func(n: int) -> String: return str(ev.sign_of(n).get("seat", "-"))))])
+		"show":                                             # show: what the dot is on, for everybody. show WHAT NAME: a friend who isn't there shows that thing
+			if w.size() > 2:
+				if not main.kitchen.cooks.has(77):
+					main.kitchen.add_cook(77, 1, w[2].capitalize())
+				Showing.at(main.kitchen)._do_show(77, "thing", thing(w[1]).id, Vector3.ZERO, Names.of(thing(w[1])))
+			else:
+				f.shows = true
+				await get_tree().process_frame
+		"shown":                                            # shown LABEL: who shows what here
+			var sh := Showing.at(main.kitchen)
+			print("SHOWN %s %s" % [w[1], " ".join(_sorted(sh.all.keys()).map(func(c: int) -> String: return "%d:%s:%s" % [main.kitchen.cooks[c].seat, sh.all[c].kind, sh.all[c].word.replace(" ", "_")]))])
 		"orders":                                           # all of them before my eyes, and away again
 			main.hud.orders.turn()
 		"scorch":                                           # scorch NAME TO: it gets darker, up to there, a little every moment

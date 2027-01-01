@@ -867,18 +867,18 @@ func _mark(y: float, what: String) -> void:
 
 func _page_controls() -> void:
 	var touch := Hud.by_touch()
-	_big = Vector2(620, 700)
+	_big = Vector2(900, 584)
 	var y := _head("Controls")
 	if PadInput.on:
 		_pad_controls(y)
 		return
-	var all := [["drag", "Look"], ["tap", "Take, put,\ngo there"], ["stick", "Walk,\nfar: run"], ["palm", "Hand for\nthe dot"], ["hold", "Cut, stir,\npour, move\na station"], ["arrow", "Jump"], ["fling", "Throw"], ["spin", "Turn what\nyou hold"], ["home", "Put away"], ["slips", "All orders"]] if touch \
-			else [["click", "Take,\nput down"], ["right", "Throw"], ["hold", "Cut, stir,\npour, move\na station"], ["wheel", "Turn what\nyou hold,\nalso F"], ["other", "Other\nhand"], ["keys", "Walk"], ["shift", "Run"], ["space", "Jump"], ["home", "Put away"], ["slips", "All orders"]]
+	var all := [["drag", "Look"], ["tap", "Take, put,\ngo there"], ["stick", "Walk,\nfar: run"], ["palm", "Hand for\nthe dot"], ["hold", "Cut, stir,\npour, move\na station"], ["arrow", "Jump"], ["fling", "Throw"], ["spin", "Turn what\nyou hold"], ["home", "Put away"], ["slips", "All orders"], ["show", "Show a\nfriend"]] if touch \
+			else [["click", "Take,\nput down"], ["right", "Throw"], ["hold", "Cut, stir,\npour, move\na station"], ["wheel", "Turn what\nyou hold,\nalso F"], ["other", "Other\nhand"], ["keys", "Walk"], ["shift", "Run"], ["space", "Jump"], ["home", "Put away"], ["slips", "All orders"], ["show", "Show a\nfriend"]]
 	for i in all.size():
 		var c := Control.new()
 		c.material = Chalk.mat()
 		c.mouse_filter = MOUSE_FILTER_IGNORE
-		c.position = Vector2(PAD.x + (i % 2) * 280, y + 6 + (i / 2) * 116)
+		c.position = Vector2(PAD.x + (i % 3) * 280, y + 6 + (i / 3) * 116)
 		c.size = Vector2(270, 110)
 		c.draw.connect(_draw_control.bind(c, all[i][0], all[i][1], touch))
 		_sheet.add_child(c)
@@ -886,12 +886,12 @@ func _page_controls() -> void:
 
 func _pad_controls(y: float) -> void:
 	var all := [["right", "Right hand:\ntake, put,\ncut, stir"], ["left", "Left hand"], ["look", "Look, and\nmove your\nhand"], ["walk", "Walk,\npress: run"],
-		["throw", "Throw"], ["turn", "Turn what\nyou hold"], ["away", "Put away"], ["swap", "Change\nhands"], ["jump", "Jump"], ["orders", "All orders"]]
+		["throw", "Throw"], ["turn", "Turn what\nyou hold"], ["away", "Put away"], ["swap", "Change\nhands"], ["jump", "Jump"], ["orders", "All orders"], ["show", "Show a\nfriend"]]
 	for i in all.size():
 		var c := Control.new()
 		c.material = Chalk.mat()
 		c.mouse_filter = MOUSE_FILTER_IGNORE
-		c.position = Vector2(PAD.x + (i % 2) * 280, y + 6 + (i / 2) * 116)
+		c.position = Vector2(PAD.x + (i % 3) * 280, y + 6 + (i / 3) * 116)
 		c.size = Vector2(270, 110)
 		c.draw.connect(func() -> void:
 			var m := Vector2(50, 46)
@@ -928,6 +928,13 @@ func _draw_control(on: Control, what: String, word: String, touch: bool) -> void
 				Marks.draw(on, "away" if what == "home" else "slip", m, 4.0, c)
 			else:
 				_key(on, m, "R" if what == "home" else "Tab", 30 if what == "home" else 58)
+		"show":
+			if touch:
+				on.draw_arc(m, 32, 0, TAU, 28, Color(c, 0.8), 3.0)
+				Marks.draw(on, "eye", m, 4.0, c)
+			else:                                            # the wheel, pressed
+				Marks.draw(on, "bare", m, 5.0, c)
+				on.draw_rect(Rect2(m + Vector2(-7, -20), Vector2(14, 20)), Color(0.90, 0.50, 0.20))
 		"fling":
 			on.draw_arc(m, 32, 0, TAU, 28, Color(c, 0.8), 3.0)
 			for i in 4:

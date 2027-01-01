@@ -440,6 +440,9 @@ func _button(b: String) -> void:
 			hud.show_pause(true)
 		"orders":
 			hud.orders.turn()
+		"show":                                                # what the dot in the middle is on
+			if kitchen.flat:
+				kitchen.flat.shows = true
 
 
 func _input(e: InputEvent) -> void:

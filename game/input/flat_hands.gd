@@ -322,6 +322,9 @@ func frame(dt: float) -> void:
 		_hurled = false
 		_wind_up()
 	_see()
+	if shows:
+		shows = false
+		_show()
 	laying.frame(dt)
 	_flying()
 	_spin = lerpf(_spin, angle_difference(_yaw, cook.yaw) / maxf(dt, 0.001), 1.0 - exp(-dt * 40.0))
@@ -1254,6 +1257,24 @@ func _flying() -> void:
 
 # ---------------------------------------------------------------- taking
 
+## a friend should look at this: my sign on it, and an empty hand points there
+func _show() -> void:
+	var s := Showing.at(cook.kitchen)
+	if s == null:
+		return
+	s.press()
+	if s.all.has(cook.peer) and s.all[cook.peer].t == 0.0:
+		done.show = true
+		_points = POINTS
+		_points_at = s.place(s.all[cook.peer])
+
+
+const POINTS := 0.55             # seconds
+var shows := false               # the button for that, set by whoever reads the buttons
+var _points := 0.0
+var _points_at := Vector3.ZERO
+
+
 func _idle(dt: float) -> void:
 	var h := hand()
 	h.squeeze = 0.0
@@ -1287,6 +1308,15 @@ func _idle(dt: float) -> void:
 			var out := cook.facing() * Basis(Vector3.RIGHT, cook.pitch * 0.6)
 			goal = f * Transform3D(out * Basis(Vector3.RIGHT, 0.5) * Basis(Vector3.BACK, -0.3), cook.head + out * Vector3(0.10, -0.16, -0.62))
 			time = 0.13
+	elif _points > 0.0:
+		_points -= dt
+		var z := (cook.head - _points_at).normalized()
+		var x := Vector3.UP.cross(z).normalized()
+		if x.is_normalized():
+			h.mood = "press"
+			h.reach_to = null
+			goal = f * Transform3D(Basis(x, z.cross(x), z), cook.head - z * 0.52 + cook.facing() * Vector3(0.13, -0.15, 0))
+			time = 0.14
 	_r.follow(Transform3D(_lure.x.basis * goal.basis, goal.origin + _lure.x.origin), _soon(h, time), dt)
 	h.aim = _swing(cook.global_frame() * _r.x, 1.0)
 	h.aim = _kept_out(dt, h, h.aim)                          # also while it leans towards what you point at: it leans past the post, not through it

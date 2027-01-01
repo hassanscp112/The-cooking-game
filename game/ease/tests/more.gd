@@ -3,7 +3,7 @@ extends "res://tests/beginner.gd"
 
 
 func tests() -> Array[Callable]:
-	return [_waits, _claims]
+	return [_waits, _claims, _shows]
 
 
 ## alone the world waits behind the slate, with a friend it doesn't
@@ -134,3 +134,58 @@ func _claims() -> void:
 		e.papers.take_away(900 + i)
 		e.slips.erase(900 + i)
 	e.on = false
+
+
+## "look, this one": a sign on what you look at, for everybody
+func _shows() -> void:
+	var s := Showing.at(k)
+	var it := thing("carrot")
+	it.shelve(false) if it.shelved else null
+	it.freeze = true
+	it.global_position = Vector3(1.6, 1.0, 5.6)
+	it.reset_physics_interpolation()
+	await stand(0.9, 6.6, it.global_position)
+	await wait(0.3)
+	check("the button is not in the way alone", not main.hud.can_show())
+	k.flat.shows = true
+	await wait(0.15)
+	check("pressed: my sign is on the carrot", s.all.has(k.me()) and s.all[k.me()].kind == "thing" and s.all[k.me()].id == it.id, s.all)
+	check("and it says what that is", s.all.has(k.me()) and s.all[k.me()].word == "Carrot", s.all)
+	await wait(0.3)
+	check("it is drawn over it, in the picture", main.hud.signs.shown.size() == 1 and not main.hud.signs.shown[0][1], main.hud.signs.shown)
+	check("the hand points there", k.flat._points > 0.0 or k.my_cook().hands[0].mood == "press", k.my_cook().hands[0].mood)
+	it.global_position += Vector3(0.5, 0.3, 0)
+	await wait(0.1)
+	check("carried away, the sign goes along", s.place(s.all[k.me()]).distance_to(it.global_position) < 0.35)
+	await stand(0.9, 6.6, Vector3(0.9, 1.0, 12.0))
+	await wait(0.2)
+	check("looking elsewhere: it is at the edge", main.hud.signs.shown.size() == 1 and main.hud.signs.shown[0][1], main.hud.signs.shown)
+	await wait(Showing.STAYS)
+	check("after some seconds it is gone", s.all.is_empty() and main.hud.signs.shown.is_empty())
+	var friend := k.add_cook(77, 1, "Ali")
+	friend.head = Vector3(0.9, 1.5, 9.6)
+	await wait(0.2)
+	check("a friend there: the phone has the button", main.hud.can_show())
+	s._do_show(77, "thing", it.id, Vector3.ZERO, "Carrot")
+	await wait(0.3)
+	check("the friend's sign has the friend's name and colour", main.hud.signs.shown.size() == 1 and main.hud.signs.shown[0][2] == Cook.COLORS[1] and main.hud.signs.shown[0][3] == "Ali", main.hud.signs.shown)
+	main._button("show")
+	await wait(0.2)
+	check("the phone's button does the same, and both are there", s.all.size() == 2, s.all)
+	await stand(0.9, 6.6, Vector3(0.9, 1.5, 9.6))
+	await wait(0.3)
+	k.flat.shows = true
+	await wait(0.2)
+	check("a friend can be shown too", s.all[k.me()].kind == "cook" and s.all[k.me()].id == 77 and s.all[k.me()].word == "Ali", s.all)
+	await stand(0.9, 6.6, Vector3(0.9, 0.0, 7.6))
+	await wait(0.3)
+	k.flat.shows = true
+	await wait(0.2)
+	check("and a bare place", s.all[k.me()].kind == "place" and s.all[k.me()].word == "", s.all)
+	s._do_show(77, "thing", 99999, Vector3.ZERO, "Nothing")
+	check("what is gone has no sign", not s.all.has(77))
+	s._do_show(77, "thing", it.id, Vector3.ZERO, "Carrot")
+	k.drop_cook(77)
+	await wait(0.2)
+	check("who leaves takes the sign along", not s.all.has(77))
+	check("nothing is asked of a wrong kind", not s._may_show(1, "rocket", 0, Vector3.ZERO, ""))
