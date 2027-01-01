@@ -14,6 +14,8 @@ const USUAL := {
 	calm = false,                # 30 pictures a second: the battery lasts longer (phones)
 	buttons = 5.0,               # 1 to 10, how big the buttons on the glass are (phones)
 	left = false,                # the stick on the right (phones)
+	shakes = true,               # the phone trembles a little with what the hands do (phones)
+	seen = "",                   # which of the little moving pictures a finger has followed already (phones), see ui/taught.gd
 	names = true,                # the word under the dot: what you look at (computers)
 	smell = true,                # a sign at the edge of the picture when food burns where you don't look
 	works_on = false,            # the hand works on after you let go of the button, until the next click (computers)
@@ -21,6 +23,8 @@ const USUAL := {
 	flip = false,                # up is down
 	hush = false,                # no sound while another window is in front (computers)
 	name = "",                   # what friends read over your head, "": the device's own name
+	thumb = 5.0,                 # 1 to 10, how fast the head turns with a controller
+	rumble = true,               # a controller trembles in the hands
 }
 static var now := USUAL.duplicate()
 static var file := "user://settings.cfg"
@@ -78,6 +82,11 @@ static func loud(v: float) -> float:
 ## how much faster than usual the head turns
 static func turn() -> float:
 	return pow(2.0, (float(now.look) - 5.0) / 2.5)
+
+
+## and with the stick of a controller
+static func thumb() -> float:
+	return pow(2.0, (float(now.thumb) - 5.0) / 3.5)
 
 
 static func way() -> Vector2:

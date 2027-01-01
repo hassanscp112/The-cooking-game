@@ -623,6 +623,16 @@ func _tools_ride() -> void:
 
 
 ## a click with nothing on it lays it down on this side of the pot, and it never goes through the pot
+## how thick a pot is at this height over its bottom: a round one is narrow down there
+func _belly(v: Item, y: float) -> float:
+	for s: Dictionary in v.card.solid:
+		if s.has("wall"):
+			for i in range(1, s.wall.size()):
+				if y <= s.wall[i][1]:
+					return remap(clampf(y, s.wall[i - 1][1], s.wall[i][1]), s.wall[i - 1][1], s.wall[i][1], s.wall[i - 1][0], s.wall[i][0])
+	return v.round_part()
+
+
 func _empty_over_a_pot() -> void:
 	await lay()
 	await lift()
@@ -641,7 +651,7 @@ func _empty_over_a_pot() -> void:
 			await get_tree().physics_frame
 			var q := tray.global_transform.affine_inverse() * Vector3(c.x, tray.global_position.y, c.z)
 			if tray.global_position.y < k.rim_of(v) - 0.02 and tray.global_position.y > c.y - 0.05:
-				worst = minf(worst, Vector2(maxf(0.0, absf(q.x) - 0.236), maxf(0.0, absf(q.z) - 0.19)).length() - v.round_part())
+				worst = minf(worst, Vector2(maxf(0.0, absf(q.x) - 0.236), maxf(0.0, absf(q.z) - 0.19)).length() - _belly(v, tray.global_position.y - c.y))
 		check("an empty tray over the %s goes down beside it" % v.kind, f.hand().held == null and worst > -0.02, [f.job, worst, tray.global_position, c])
 
 

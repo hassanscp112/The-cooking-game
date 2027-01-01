@@ -669,7 +669,8 @@ func _fresh() -> void:
 	var pot := thing("pot")
 	var b: Brew = l.brews[pot.id]
 	check("the pot on the cart holds only water", b.parts.keys() == ["water"] and b.bits.is_empty() and l.taste(pot).parts.is_empty(), b.everything())
-	check("the big one is full of soup", l.brews[thing("cauldron").id].parts.has("broth"))
+	check("the big one over the cooks' fire is empty", l.brews[Tripod.POT].everything().is_empty(), l.brews[Tripod.POT].everything())
+	check("the one over the travelers' fire is full of soup", l.brews[CampTripod.BIG].parts.has("broth") and l.brews[CampTripod.BIG].heat > 80.0, l.brews[CampTripod.BIG].heat)
 	var was := b.amount()
 	var clear := b.cloud()
 	var carrot := thing("carrot")

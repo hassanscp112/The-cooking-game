@@ -247,7 +247,7 @@ func _over_again() -> void:
 	check("the endless game has its own", not Journey.on and not KitchenComes.led and (k.get_node("Stable") as Stable).second == null and k.tables[0].at == Vector2.ZERO and not kitchen_store())
 	check("its baskets hang where they did", g_.hooks[2].position.y > 0.5 and g_.hooks[0].position.y > 1.0 and g_.hooks[0].position.distance_to(Gather.HOOKS[0][0]) < 0.01, g_.hooks.map(func(b: Node3D) -> Vector3: return b.position))
 	check("everything lies where it belongs", in_the_air().is_empty(), in_the_air())
-	check("the pot, the board and the kitten too", k.of("cauldron").size() == 1 and k.thing(0) != null and not (k.get_node("Cat") as Cat).rides)
+	check("the pots, the board and the kitten too", k.of("cauldron").size() == 2 and k.thing(0) != null and not (k.get_node("Cat") as Cat).rides)
 
 
 func kitchen_store() -> bool:

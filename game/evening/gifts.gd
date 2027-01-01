@@ -808,8 +808,6 @@ func begin(c: Dictionary, laid: bool, journey := false) -> void:
 		var titles := kitchen_titles()
 		kitchen.only_parts(titles)
 		kits.begin(owned, journey, true)
-		if c.is_empty() and not everything and not journey:
-			kits.plain_water()
 		var pantry := kitchen.get_node_or_null("Pantry") as Pantry
 		if pantry and everything:
 			pantry.only(Pantry.lines().keys())

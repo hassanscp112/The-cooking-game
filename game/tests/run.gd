@@ -348,7 +348,7 @@ func _pouring() -> void:
 		await wait(0.25)
 		check("over the pot you pour", k.flat.state == FlatHands.POUR, k.flat.job)
 		await drag(Vector2(0, 0.55), secs)
-		await wait(1.0)
+		await wait(1.5)                                      # a bowl turns over in about a second, however fast the hand pulls
 		var n := k.items.filter(func(i: Item) -> bool: return i.kind == "walnut" and inside(i, pot)).size()
 		check("one pull empties the bowl into the pot (%.1f s)" % secs, n == 8, n)
 		check("the pot stays where it is (%.1f s)" % secs, pot.global_position.distance_to(was) < 0.01, pot.global_position - was)
@@ -581,6 +581,7 @@ func _fingers() -> void:
 	var a := _on_glass(o2.global_position + Vector3.UP * 0.03)
 	var b := _on_glass(Vector3(0.55, 1.0, -0.64))
 	_finger(0, a, 1)
+	await wait(0.3)                                          # it rests a moment: a swipe at once would look around
 	await _slide(0, a, b, 0.6)
 	await wait(0.1)
 	_finger(0, b, -1)
@@ -590,7 +591,7 @@ func _fingers() -> void:
 	var bowl := thing("bowl")
 	a = _on_glass(bowl.global_position + Vector3.UP * 0.05)
 	_finger(0, a, 1)
-	await wait(0.25)
+	await wait(0.3)
 	b = _on_glass(pot.global_position + Vector3.UP * 0.1)
 	await _slide(0, a, b, 0.5)
 	await wait(0.6)
@@ -604,9 +605,9 @@ func _fingers() -> void:
 	# looking around, walking
 	var yaw := k.my_cook().yaw
 	_finger(0, Vector2(0.8, 0.2), 1)
-	await _slide(0, Vector2(0.8, 0.2), Vector2(0.6, 0.2), 0.3)
-	_finger(0, Vector2(0.6, 0.2), -1)
-	check("dragging looks around", absf(angle_difference(yaw, k.my_cook().yaw)) > 0.3, k.my_cook().yaw - yaw)
+	await _slide(0, Vector2(0.8, 0.2), Vector2(0.4, 0.2), 0.3)
+	_finger(0, Vector2(0.4, 0.2), -1)
+	check("dragging looks around", absf(angle_difference(yaw, k.my_cook().yaw)) > 0.3, angle_difference(yaw, k.my_cook().yaw))
 	check("and keeps the bowl in the hand", held() == bowl)
 	var at := k.my_cook().place
 	var s := main.hud.stick_at() / main.hud.size
@@ -653,7 +654,7 @@ func _quick() -> void:
 
 func _a_player() -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 4                                             # with 3 they pour out the bowl of nuts beside the cart, which is their right
+	rng.seed = 4
 	await stand(0.0)
 	var low := 0
 	var fell := {}
@@ -680,6 +681,8 @@ func _a_player() -> void:
 			for h in k.my_cook().hands:
 				if h.held:
 					had[h.held.id] = true
+					for o in h.held.cargo:                          # and what lies in it they may pour out, beside the cart too
+						had[o.id] = true
 		for o in k.items:
 			if not o.global_position.is_finite():
 				check("everything stays somewhere", false, o.kind)

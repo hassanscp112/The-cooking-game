@@ -45,7 +45,7 @@ func _lying() -> Dictionary:
 	for it in k.items:
 		if it.global_position.y < -10.0:                     # baskets that come with the kitchen cart wait out of sight
 			continue
-		if (it.id < 100 or it.id >= 6000 and it.id < 6020) and not it is Food or it.id >= 6900 and it.id < 6910 or it.id in [39500, 39501, 39502, 39503, 39510, 39511, 39512, 39513, 39520, 39600, 39860, 39861, 39803, 39804]:
+		if (it.id < 100 or it.id >= 6000 and it.id < 6020) and not it is Food or it.id >= 6900 and it.id < 6910 or it.id in [39500, 39501, 39502, 39503, 39510, 39511, 39512, 39513, 39520, 39600, 39860, 39861, Tripod.POT, Liquids.BUCKET, CampTripod.BIG, CampTripod.LADLE]:
 			out[it.id] = it.kind
 	return out
 
@@ -68,13 +68,14 @@ func _first_morning() -> void:
 	await wait(0.5)
 	var had := _lying()
 	check("board, knife, ladle and three bowls", had.keys().filter(func(i: int) -> bool: return i < 6910).all(func(i: int) -> bool: return i in ENDLESS) and ENDLESS.all(func(i: int) -> bool: return had.has(i)), had)
-	check("one basket, the axe, the rake, the jar, the pot over the fire and its bucket", had.keys().filter(func(i: int) -> bool: return i > 6910).size() == 6 and had.has(39510), had)
+	check("one basket, the axe, the rake, the jar, the pot over the fire and its bucket, and the travelers' pot with its ladle", had.keys().filter(func(i: int) -> bool: return i > 6910).size() == 8 and had.has(39510), had)
 	check("neither the knives' table nor the stoves, and no stand for a tray", _spots() == ["end_right"], _spots())
 	check("no coals on the cart, and nothing gets warm there", _pieces() == ["rest", "tray"] and not _hot("pot") and not _hot("pot_2"), _pieces())
 	var foods: Array = e.can().foods
 	check("carrots, onions and salt", foods.size() == 4 and foods.all(func(s: String) -> bool: return s in ["carrot", "onion", "salt", "spoon"]), foods)
 	var pot: Item = k.of("cauldron")[0]
-	check("only hot water in the pot", l.brews[pot.id].parts.keys() == ["water"] and l.brews[pot.id].heat > 80.0, [l.brews[pot.id].parts, l.brews[pot.id].heat])
+	check("nothing in the pot yet", l.brews[pot.id].everything().is_empty(), l.brews[pot.id].everything())
+	check("but soup for everybody in the one over the travelers' fire", l.brews[CampTripod.BIG].parts.has("broth") and l.brews[CampTripod.BIG].heat > 80.0, l.brews[CampTripod.BIG].everything())
 	check("no whole chickpeas either", k.of("chickpea_sack").is_empty() and not "chickpeas" in foods)
 	check("and nothing of it falls or floats", ENDLESS.all(func(i: int) -> bool: return i == 5 or k.thing(i).global_position.y > 0.9), had)
 
@@ -227,7 +228,7 @@ func _all_there() -> void:
 	check("and all at its place", small.keys().all(func(i: int) -> bool: return not full.has(i) or homes[i].distance_to(k.thing(i).home.origin) < 0.01), small.keys().filter(func(i: int) -> bool: return full.has(i) and homes[i].distance_to(k.thing(i).home.origin) >= 0.01).map(func(i: int) -> Array: return [i, full[i], homes[i], k.thing(i).home.origin]))
 	check("its tables too", FULL.all(func(s: String) -> bool: return s in spots) and "tray_stand" in spots, spots)
 	check("laid as it was", absi(laid - k._laid.size()) <= 2, [laid, k._laid.size()])
-	check("a full cart has it all from the start, its soup too", _pieces().size() == 5 and l.brews[k.of("cauldron")[0].id].parts.size() > 1, _pieces())
+	check("a full cart has it all from the start, only its pot is empty too", _pieces().size() == 5 and l.brews[Tripod.POT].everything().is_empty() and l.brews[CampTripod.BIG].parts.size() > 1, _pieces())
 
 
 # ------------------------------------------------------------ a journey
@@ -301,7 +302,7 @@ func _journey_goes_on() -> void:
 		check("all of it still on the cart", [3, 7, 39860, 6001, 6002, 6003].all(func(i: int) -> bool: return k.thing(i) and Journey._aboard(k.thing(i).global_position)), [3, 7, 39860, 6001, 6002, 6003].map(func(i: int) -> Variant: return k.thing(i).global_position if k.thing(i) else null))
 	await _begin(false)
 	await wait(0.3)
-	check("and the endless game begins with little again", _lying().size() == ENDLESS.size() + 6 and _spots() == ["end_right"], [_lying(), _spots()])
+	check("and the endless game begins with little again", _lying().size() == ENDLESS.size() + 8 and _spots() == ["end_right"], [_lying(), _spots()])
 
 
 # ------------------------------------------------------------ older saves
@@ -509,7 +510,7 @@ func _in_its_place_again() -> void:
 		_nothing_in_another(id)
 	_lies_well("two want the free place", [0, 1, 2, 8, 9, 10, 7, 6001, 6002, 6003, 11, 39860] + ENDLESS.slice(3))
 	check("the pot stands on its coals", l.embers.under(k.thing(1)) > 0.5, [k.thing(1).global_position, m.cart.line("pot")])
-	var salt := k.thing(39712)
+	var salt := (k.get_node("Pantry") as Pantry).sack("salt")
 	check("the salt still belongs on its tray", salt.home.origin.distance_to(m.cart.line("tray").at.origin) < 0.2, [salt.home.origin, m.cart.line("tray").at.origin])
 	await _same_for_all("two want the free place")
 
