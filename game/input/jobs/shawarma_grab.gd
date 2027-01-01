@@ -15,6 +15,11 @@ func title() -> String:
 	return "take"
 
 
+## with a plate in the other hand it goes straight onto that
+func spare(held: Item) -> bool:
+	return Plates.is_one(held)
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held or hit.is_empty():
 		return null

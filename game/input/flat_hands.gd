@@ -145,6 +145,8 @@ var _place_ok := false
 var _more: HandJob               # tray_more.gd
 var _bed := Transform3D()       # where it comes to lie on the tray in the left hand, seen from the tray
 var _lays := false               # it goes down there
+var _dish: Item                  # the plate in the other hand, when what is taken now goes straight onto it
+var _dished := {}                # and as long as you keep pressing: {of = its kind, fresh, at = where it lay, n}
 var _foot := {}
 var _ready := 0.0
 var _left := 0.0                 # how much the left hand helps
@@ -241,6 +243,8 @@ func _go(to: int) -> void:
 	_t = 0.0
 	if to not in [TAKING, CARRY, OUT]:
 		_well = null
+	if to not in [TAKING, PUTTING]:
+		_dish = null
 	_ending = false
 	_still = 0.0
 	_trembles = 0.0
@@ -357,6 +361,13 @@ func frame(dt: float) -> void:
 					_take_too(tray.next)
 				else:
 					tray.enough()
+			elif _dished:
+				var next := _next_for_plate() if grip else null
+				if next:
+					done.many = true
+					_bring_to_plate(next)
+				else:
+					_dished = {}
 		OUT:
 			_hold_out(dt)
 			if up:
@@ -437,6 +448,8 @@ func frame(dt: float) -> void:
 						_start_put()
 				lay_at = Vector3.INF
 				if want:
+					if Plates.fits_on(other().held, want):           # and from the hand onto the plate in the other one
+						_dish = other().held
 					_start_take(want)
 	_match_grip()
 	_left_hand(dt)
@@ -842,6 +855,10 @@ func _see_at() -> void:
 		_touch(null)
 		return
 	var it: Item = _hit.collider if _hit and _hit.collider is Item else null
+	if it and it.card.has("serves") and Plates.top(it) != it:      # a pile of plates: always the upper one
+		it = Plates.top(it)
+		_hit = _hit.duplicate()
+		_hit.collider = it
 	var held := hand().held
 	_touch(_hit.collider if _hit and not held is Haul and _hit.collider.has_method("pressed") and _near(_hit.position) else null)      # with a station in both hands a press sets it down
 	if _touched:
@@ -873,6 +890,8 @@ func _see_at() -> void:
 				job = j.title()
 				_spot = _hit.position if _hit else cook.head + cook.facing() * Vector3(0, -0.4, -1.0)
 				return
+	if _see_for_plate(it) or _see_dish_up(it):
+		return
 	for n in both:
 		var has := cook.hands[n].held
 		for j in jobs:
@@ -984,6 +1003,104 @@ func _see_at() -> void:
 					_spot = Vector3(by.at.x, by.top, by.at.y)
 
 
+## With a plate in one hand and nothing in the other you mean whatever food you point at: it comes onto the plate. In a soup only while the plate is still
+## empty, else you want to put into the pot what is on it
+func _see_for_plate(it: Item) -> bool:
+	var v := hand().held
+	if not one_free() or not Plates.is_one(v) or not _hit or _hit.collider is Pantry.Crate:
+		return false
+	for j in jobs:                                           # a handful out of a pan, before anything that could be done with the plate itself
+		if j.title() == "take" and j.spare(v):
+			var from := j.fits(null, _hit)
+			if from and _near(from.global_position):
+				_job = j
+				over = from
+				job = "take"
+				_spot = _hit.position
+				return true
+	var o := it if Plates.fits_on(v, it) else _find_small()
+	if o is Food and o.on_body or not _for_plate(v, o):
+		return false
+	var pot := cook.kitchen.vessel_at(o.global_position, o)
+	if pot and v.cargo and _wet(pot):
+		return false
+	over = o
+	_spot = o.global_position
+	job = "plate"
+	return true
+
+
+## With a plate in one hand, and food in the pan, on the turner or in the scoop in the other one: a press puts it onto the plate, wherever you look. Only
+## over another plate or bowl that one is meant, and over its own fire the pan goes back
+func _see_dish_up(it: Item) -> bool:
+	var v := second()
+	if v == null or _hit and it == null and _hit.collider is Pantry.Crate:
+		return false
+	if not Plates.is_one(v) and not Plates.is_one(hand().held):
+		return false
+	var p := _pair()
+	if p.is_empty():
+		return false
+	v = cook.hands[1 - p[1]].held
+	var from: Item = cook.hands[p[1]].held
+	if not Plates.is_one(v) or not (from.card.has("scoops") or from.card.has("flips") or Frying.fries(from)):
+		return false
+	var g := Grains.at(cook.kitchen)
+	if from.card.has("scoops") and g and g.room(v) - g.ml(v) < 20.0:
+		return false
+	if _hit:
+		var on := it if it and it.is_vessel() else cook.kitchen.vessel_at(_hit.position, from)
+		if on and on != v and on != from and (Plates.is_one(on) or on.card.has("eaten")) or Frying.fries(from) and _hit.position.distance_to(from.home.origin) < 0.24:
+			return false
+	over = v
+	_spot = v.global_position
+	job = "dish up"
+	return true
+
+
+func _wet(pot: Item) -> bool:
+	var l := cook.kitchen.get_node_or_null("Liquids") as Liquids
+	return l != null and l.brews.has(pot.id) and (l.brews[pot.id] as Brew).amount() > 200.0
+
+
+func _for_plate(v: Item, o: Item) -> bool:
+	return Plates.fits_on(v, o) and o.inside != v and not _in_crate(o) and _could_take(o) and not o.is_vessel() and not (o.card.has("bulk") and cook.kitchen.vessel_at(o.global_position, o))
+
+
+## You keep pressing: the next one like it that lies near there, as done as the last one. Nothing from another plate. Or null
+func _next_for_plate() -> Item:
+	var v := hand().held
+	if not Plates.is_one(v) or not one_free() or walk != Vector2.ZERO:
+		return null
+	if job == "plate" and over and over.kind == _dished.of and over.global_position.distance_to(_dished.at) < 0.45 and Plates.has_room(v, over):
+		return over
+	var best: Item = null
+	var least := 0.34
+	for o in cook.kitchen.items:
+		var d := o.global_position.distance_to(_dished.at)
+		if d < least and o.kind == _dished.of and _for_plate(v, o) and _fresh_still(o) == _dished.fresh and not Plates.is_one(o.inside if o.inside else cook.kitchen.vessel_at(o.global_position, o)):
+			least = d
+			best = o
+	return best if best and Plates.has_room(v, best) else null
+
+
+func _fresh_still(o: Item) -> bool:
+	return Morsels.at(cook.kitchen).of(o).fresh()
+
+
+## the free hand brings this onto the plate in the other one
+func _bring_to_plate(o: Item) -> void:
+	_dish = hand().held
+	_dished = {of = o.kind, fresh = _fresh_still(o), at = o.global_position, n = int(_dished.get("n", 0)) + 1}
+	_spot = o.global_position
+	_take_too(o)
+
+
+## what is in the hand now goes onto this, which the other hand holds: that plate, or the tray
+func _carries_it() -> Item:
+	return _dish if is_instance_valid(_dish) and other().held == _dish else tray.held()
+
+
 ## it still lies in the pantry, where one takes it from
 func _in_crate(it: Item) -> bool:
 	var store := cook.kitchen.get_node_or_null("Pantry") as Pantry
@@ -1041,11 +1158,13 @@ func _see_vessel(held: Item, it: Item, p: Vector3) -> bool:
 		job = "cover"
 	elif held is Animal:
 		job = "drop" if AnimalPots.fits(held, v) else ""
+	elif Plates.is_one(held) and Frying.fries(v) and held.cargo and not held.cargo.any(_fresh_still):      # what has just come from the fire doesn't go back with a click too many
+		job = ""
 	elif cook.kitchen.ask("pours", held) and not (held.kind == "ladle" and wide > 0.1) or held.cargo.any(func(o: Item) -> bool: return minf(o.wide(), o.round_part()) < wide * 0.9) and not held.card.has("covers") and not (held.card.has("takes") and (held.cargo.any(func(o: Item) -> bool: return o.is_vessel()) or not held.cargo.any(func(o: Item) -> bool: return o is Food))) and (held.card.has("tray") or held.card.solid[0].has("wall")):
 		job = "pour"
 	elif held.kind == "ladle" and wide > 0.1:
 		job = "stir"
-	elif held.card.has("goes_in") and minf(held.wide(), held.round_part()) < wide * 0.85 or v is CatBowl and CatDish.scraps(held):      # a whole fish lies across the cats' dish
+	elif Plates.fits_on(v, held) or held.card.has("goes_in") and minf(held.wide(), held.round_part()) < wide * 0.85 or v is CatBowl and CatDish.scraps(held):      # a whole fish lies across the cats' dish
 		job = "drop"
 	if job == "":
 		return false
@@ -1756,6 +1875,14 @@ func _take(dt: float) -> void:
 		_place = tray.place_in()
 		_start_put()
 		_long *= tray.haste()
+		return
+	if is_instance_valid(_dish) and other().held == _dish:    # and straight onto the plate
+		var out := (_dish.global_position - cook.head) * Vector3(1, 0, 1)
+		_bed = Plates.place_on(_dish, it, _dish.global_basis.inverse() * _turned(_dish.global_position, true), _dish.global_position + out.normalized() * 0.03)
+		_place = _dish.global_transform * _bed
+		_start_put()
+		_lays = true
+		_long *= lerpf(1.0, 0.7, clampf((_dished.get("n", 1) - 1) / 4.0, 0.0, 1.0))
 		return
 	_go(OUT if grip else CARRY)
 
@@ -2590,6 +2717,13 @@ func _use() -> void:
 	match job:
 		"take":
 			_take_too(over)
+		"plate":
+			_dished = {}
+			_bring_to_plate(over)
+		"dish up":
+			var p := _pair()
+			if p:
+				_start_pair(p)
 		"add":
 			tray.start(over)
 			_take_too(tray.next)
@@ -2703,6 +2837,8 @@ func _let_down() -> void:
 			var q := _into(v)
 			_place.origin = v.global_position + Vector3(q.x, 0, q.z).limit_length(maxf(0.0, v.round_part() - minf(hand().held.wide(), 0.12) - 0.03))
 			_place.origin.y = cook.kitchen.rim_of(v) + 0.015
+			if Plates.fits_on(v, hand().held):                     # not dropped: laid where you point, or beside what is there
+				_place = v.global_transform * Plates.place_on(v, hand().held, v.global_basis.inverse() * _place.basis, v.global_position + Vector3(q.x, 0, q.z))
 			if hand().held is Animal:
 				_place = AnimalPots.over(hand().held, v, _place.basis, cook.kitchen.rim_of(v))
 			_start_put()
@@ -2777,8 +2913,8 @@ func _start_put() -> void:
 
 func _put(dt: float) -> void:
 	var s := clampf(_t / _long, 0.0, 1.0)
-	if _lays and tray.held():
-		_place = tray.held().global_transform * _bed
+	if _lays and _carries_it():
+		_place = _carries_it().global_transform * _bed
 	var goal := _place
 	goal.origin.y += _arch * 16.0 * s * s * (1.0 - s) * (1.0 - s)      # over things, and then straight down
 	if hand().held.card.has("left"):                          # the hand has to come out from under it first
@@ -2795,10 +2931,11 @@ func _put(dt: float) -> void:
 		hand().turned()
 		var it := hand().held
 		it.follow(0.0)
-		if _lays and tray.held():
+		if _lays and _carries_it():
 			var with: Array[Item] = it.cargo.filter(func(o: Item) -> bool: return not o.afloat)
 			cook.kitchen.release(hand())
-			(cook.kitchen.get_node("Cuts").heap as Heap).lay(tray.held(), it, _bed, with)
+			(cook.kitchen.get_node("Cuts").heap as Heap).lay(_carries_it(), it, _bed, with)
+			_dish = null
 			hand().squeeze = 0.0
 			done.put = true
 			_go(FREE)
