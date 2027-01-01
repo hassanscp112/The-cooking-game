@@ -10,6 +10,7 @@ extends Node3D
 ## Something big on somebody's back:           bundle(id) -> Node3D   bundle_place(id)   lay_bundle(id), see gifts.gd
 
 signal judged(n: int, dish: Dictionary, verdict: Dictionary)      # only on the host
+signal told(n: int)                                               # it has tasted, and its face shows what it thinks; everywhere
 signal paid(coins: int)                                           # they are in the jar; everywhere
 signal pages_changed                                              # a new page, a new name, or another cart; everywhere
 
@@ -587,6 +588,7 @@ func _says(n: int) -> void:
 		if slips[n].has("page"):
 			_into_book(slips[n].page)
 			slips[n].erase("page")
+		told.emit(n)
 
 
 # ------------------------------------------------------------ the notebook
@@ -924,6 +926,8 @@ func begin() -> void:
 	for p in kitchen.parts:                                  # what a piece of the kitchen wants to remember by itself
 		if p != self and p.has_method("kept") and c.get("parts", {}).has(str(p.name)):
 			p.kept(c.parts[str(p.name)])
+		elif p.has_method("kept_nothing"):
+			p.kept_nothing(c)
 
 
 ## Whoever sat by the fire in the menu stays there when the cooking starts, and is the first to be served. In a saved game somebody may be on the way to that seat:

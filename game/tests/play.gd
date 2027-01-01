@@ -369,6 +369,13 @@ func _do(c: String) -> void:
 				Stations.bring_post(main.kitchen)
 			else:
 				main.kitchen.bring_table(w[1])
+		"fame":                                              # fame N: so much of it. fame +N: a meal has just brought that much
+			var fame: Fame = main.kitchen.get_node("Fame")
+			if w[1].begins_with("+"):
+				fame._earned(-1, fame.points + int(w[1]), int(w[1]))
+				fame._show(-1)
+			else:
+				fame._is(int(w[1]))
 		"meal":                                              # meal KIND KIND...: as if somebody got it, for the slate
 			main.kitchen.get_node("Slate")._add(PackedStringArray(w.slice(1)))
 		"hour":                                             # hour H [DAY]: the clock is put there

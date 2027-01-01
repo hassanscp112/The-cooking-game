@@ -44,6 +44,7 @@ var _glass := Control.new()      # the buttons of a phone
 var _aim := Control.new()
 var _names := Control.new()
 var orders := OrderFan.new()     # every slip at once, see evening/order_fan.gd
+var fame := FameBar.new()        # how well known the cart is, see ui/fame_bar.gd
 var guide := GuidePage.new()     # somebody shows you how to cook, see guide/
 var smell: Smell
 var _burns := Control.new()      # where it burns while you look elsewhere
@@ -124,6 +125,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	orders.kitchen = kitchen
+	fame.kitchen = kitchen
 	signs.kitchen = kitchen
 	signs.view = view
 	signs.hud = self
@@ -132,6 +134,7 @@ func _ready() -> void:
 		c.set_anchors_preset(PRESET_FULL_RECT)
 		c.mouse_filter = MOUSE_FILTER_IGNORE
 		add_child(c)
+	_glass.add_sibling(fame)
 	_aim.draw.connect(_draw_aim)
 	_row.draw.connect(_draw_row)
 	_glass.draw.connect(_draw_glass)
@@ -1302,6 +1305,13 @@ func _ring_time(dt: float) -> void:
 		_row.queue_redraw()
 
 
+## in the corner at the top; with all the slips before one's eyes under those
+func _place_fame() -> void:
+	fame.held = orders.on
+	fame.away = not _aim.visible
+	fame.position = (Vector2(_safe.position.x + 18.0, _safe.position.y + 14.0) if not orders.visible else Vector2((size.x - FameBar.SIZE.x) * 0.5, orders.bottom() + 10.0)).round()
+
+
 # ------------------------------------------------------------ messages
 
 ## `light`: the slate tells it better, so it isn't written across it
@@ -1327,6 +1337,7 @@ func _process(dt: float) -> void:
 		_order_t -= dt
 		_glass.queue_redraw()
 	_ring_time(dt)
+	_place_fame()
 	if _taps:
 		for t: Array in _taps:
 			t[1] += dt
