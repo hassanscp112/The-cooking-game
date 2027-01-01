@@ -161,13 +161,14 @@ def bands(z, cell, seed, wide=12e3, long=160e3, over=90e3):
 
 class Ground:
     """A piece of land under work. z, lift, K, run, thirst: arrays h x w (m, m/a, 1/a, m/a, m/a), ns m, ew m (one number or by row), rim: cells that never change (the rim of a cut-out piece).
-    tough: m a year of runoff under which floods are too rare to cut much (dry lands keep their shape for long)."""
-    def __init__(s, z, lift, K, run, thirst, ns, ew, G=.7, steep=.6, cutk=10., zero=0., rim=None, seed=1, wet=None, keep=.3, uneven=.35, shelf=(-25., 1.5e-3), tough=.05):
+    tough: m a year of runoff under which floods are too rare to cut much (dry lands keep their shape for long).
+    top: how high ground can stand (m). Ridges that the crust lifts over it fall apart as fast as they rise: that is why all summits of a range are about equally high."""
+    def __init__(s, z, lift, K, run, thirst, ns, ew, G=.7, steep=.6, cutk=10., zero=0., rim=None, seed=1, wet=None, keep=.3, uneven=.35, shelf=(-25., 1.5e-3), tough=.05, top=None):
         from s6_flow import steps_of
         s.h, s.w = z.shape; s.z = z.astype('f4').ravel().copy(); s.lift, s.K, s.run, s.thirst = (np.broadcast_to(np.asarray(x, 'f4'), z.shape).ravel() for x in (lift, K, run, thirst))
         s.ns, s.ew = float(ns), np.broadcast_to(np.asarray(ew, 'f8'), (s.h,)).copy(); s.far = steps_of(s.ns, s.ew); s.area = np.repeat(s.ns * s.ew, s.w)
         s.G, s.steep, s.cutk, s.zero, s.keep, s.uneven, s.shelf, s.tough = G, steep, cutk, zero, keep, uneven, shelf, tough; s.rim = None if rim is None else rim.ravel(); r = np.random.default_rng(seed); s.rough = r.random(s.h * s.w).astype('f4') ** 2 * 3 + .5
-        s.wet = (s.z <= zero).astype('u1') if wet is None else wet.ravel().astype('u1')
+        s.top = None if top is None else top.ravel(); s.wet = (s.z <= zero).astype('u1') if wet is None else wet.ravel().astype('u1')
         s.room = np.zeros(len(s.z)); s.laid = np.zeros(len(s.z), 'f4'); s.years = 0.; s.gone = np.zeros(len(s.z), 'f4')
 
     def sea(s):
@@ -193,4 +194,7 @@ class Ground:
         delta(h, load, sea, s.area, s.far, s.rough, s.zero, s.keep, s.shelf[1], 4e5, s.shelf[0]); s.load = load
         change = (h - h0).astype('f4'); s.laid = np.maximum(s.laid + change, 0); s.gone -= change; s.z = h
         if float_up: up = rebound(-change.reshape(s.h, s.w), s.ns, s.ew.mean()).ravel(); s.z = s.z + (up if s.rim is None else np.where(s.rim, 0, up)); s.z = np.where(sea & (s.z > s.zero) & (h <= s.zero), s.zero - .5, s.z).astype('f4')
-        s.years += years
+        s.fall_apart(); s.years += years
+
+    def fall_apart(s, left=.2):
+        if s.top is not None: over = s.z - s.top; k = over > 0; s.z[k] = (s.top + left * over)[k]
