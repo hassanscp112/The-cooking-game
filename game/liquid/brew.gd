@@ -30,7 +30,7 @@ static var KINDS := {
 	tomato = {colour = Color(0.80, 0.13, 0.04), watery = Color(0.84, 0.39, 0.13), tint = 9.0, thick = 0.9, fat = 0.0, cloud = 0.9, rich = 0.5},
 	pumpkin = {colour = Color(0.96, 0.62, 0.15), tint = 11.0, thick = 2.4, fat = 0.0, cloud = 1.0, rich = 0.5},
 	garlic = {colour = Color(0.88, 0.80, 0.58), tint = 6.0, thick = 0.3, fat = 0.0, cloud = 0.8, rich = 1.0},
-	chili = {colour = Color(0.80, 0.16, 0.03), tint = 14.0, thick = 0.1, fat = 2.0, cloud = 0.4, rich = 0.4, eye = Color(0.92, 0.22, 0.03)},
+	chili = {colour = Color(0.86, 0.27, 0.05), tint = 14.0, thick = 0.1, fat = 2.0, cloud = 0.4, rich = 0.4, eye = Color(0.92, 0.22, 0.03)},
 	pepper = {colour = Color(0.82, 0.18, 0.04), tint = 6.0, thick = 0.3, fat = 0.0, cloud = 0.6, rich = 0.5},
 	lemon = {colour = Color(0.96, 0.90, 0.50), tint = 2.0, thick = 0.0, fat = 0.0, cloud = 0.3, rich = 0.0},
 	aubergine = {colour = Color(0.46, 0.33, 0.16), tint = 5.0, thick = 1.0, fat = 0.0, cloud = 0.9, rich = 0.5},
