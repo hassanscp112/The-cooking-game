@@ -106,6 +106,18 @@ def chickpeas():
     return _seeds(np.random.default_rng(37), 420, 15.5, (.70, .545, .33), .09, 1.08, .05)
 
 
+def bags():
+    """the cloth of the bag one carries home (dolma/kit.png), dyed as its card says (pantry/part.gd). Four of them on one page, in the order of GRAIN in stock.py: lentils, peas, flour, chickpeas"""
+    from PIL import Image
+    import foods
+    im = Image.open(os.path.join(foods.GAME, 'dolma/kit.png')).convert('RGB').crop((96, 68, 140, 118)).resize((128, 128), Image.BICUBIC)
+    c, out = np.asarray(im, float) / 255, np.zeros((SIZE, SIZE, 3))
+    for k, dye in enumerate(((1., .86, .74), (.88, .95, .80), (1.08, 1.06, 1.02), (1., .93, .80))):
+        x, y = k % 2 * 128, k // 2 * 128
+        out[y:y + 128, x:x + 128] = np.clip(c * dye, 0, 1)
+    return out
+
+
 if __name__ == '__main__':
     import sys
     sys.path[:0] = [HERE, os.path.join(HERE, '..', 'art'), os.path.join(HERE, '..', 'art', 'place')]
@@ -116,7 +128,7 @@ if __name__ == '__main__':
     pile = np.zeros((len(NAMES) * SIZE, SIZE, 3), 'uint8')      # every page that isn't from here stays as it is
     pile[:min(len(old), len(pile))] = old[:len(pile)]
     import foods
-    mine = dict(zip(GOODS, pages()), knit=knit(), chickpeas=chickpeas(), food5=foods.tiles()[0][5])      # the last page of skins had room for one more
+    mine = dict(zip(GOODS, pages()), knit=knit(), chickpeas=chickpeas(), bags=bags(), food5=foods.tiles()[0][5])      # the last page of skins had room for one more
     mine = {k: q for k, q in mine.items() if k in sys.argv[1:] or len(sys.argv) < 2}
     m = os.path.join(HERE, 'mean.npy')
     was = np.load(m)

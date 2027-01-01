@@ -37,10 +37,18 @@ def sell(b, place, kind, m, near=True):
         from household import crocks
         i, q = len(g.from_), Bag(5 + len(g.from_))
         fold = lambda A, H: 1 + .035 * np.sin(A * 2 + i) + .022 * np.sin(A * 5 + i * 2) * (H > .08)
-        crocks.turned(q, [(.086, 0), (.103, .030), (.105, .085), (.095, .142), (.116, .152), (.114, .178), (.094, .186), (.084, .170)], (0, 0, 0), 'sack', (12 if crocks.N > 12 else 7), 2., shape=fold, wob=0)
+        prof = [(.088, 0), (.103, .024), (.104, .075), (.100, .138), (.107, .154), (.106, .172), (.098, .186), (.084, .172)]      # the same as the real one (Rice_Sack in dolma/kit.glb)
+        crocks.turned(q, prof, (0, 0, 0), 'bags', (12 if crocks.N > 12 else 7), 2., turn=0., shape=fold, wob=0)
+        up = np.cumsum([0] + [np.hypot(x1 - x0, y1 - y0) for (x0, y0), (x1, y1) in zip(prof, prof[1:])])
+        for p, u in zip(q.p, q.u):                             # once round it and back again, so there is no seam, and on its own quarter of the page
+            x = np.abs(np.arctan2(p[..., 2], p[..., 0])) / np.pi
+            k = u[..., 1] - q.u[0][..., 1].max()               # how far it is from the bottom, along the cloth
+            y = np.clip(-k / (up[-1] * 2.), 0, 1)
+            e, quarter = .02, list(GRAIN).index(kind)
+            u[..., 0], u[..., 1] = (quarter % 2 + e + x * (1 - 2 * e)), (quarter // 2 + e + y * (1 - 2 * e))
         a = np.linspace(0, 2 * np.pi, (12 if crocks.N > 12 else 7) + 1)
         ring = np.stack([np.cos(a) * .088, 0 * a + .168, -np.sin(a) * .088], 1)
-        P = np.array([[x, y, (0, .190, 0)] for x, y in zip(ring, ring[1:])])
+        P = np.array([[x, y, (0, .178, 0)] for x, y in zip(ring, ring[1:])])
         q.tris(P, P[:, :, [0, 2]] * crocks.GRAIN.get(GRAIN[kind], 5.) + i * .37, GRAIN[kind], q.group())
         g.take(q, m)
     else:

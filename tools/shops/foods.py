@@ -38,10 +38,11 @@ MORE = {
 }
 FOODS |= MORE
 # triangles for one that lies where a nose comes close: from 16 corners round on the ink sees a round thing and not its faces
-NEAR = {'carrot': 68, 'onion': 76, 'mushroom': 80, 'potato': 66, 'beetroot': 68, 'pepper': 104, 'garlic': 88, 'spinach': 90, 'parsley': 104, 'cucumber': 58, 'tomato': 146, 'lemon': 108, 'chili': 30,
+NEAR = {'carrot': 68, 'onion': 88, 'mushroom': 80, 'potato': 66, 'beetroot': 80, 'pepper': 104, 'garlic': 88, 'spinach': 90, 'parsley': 104, 'cucumber': 58, 'tomato': 146, 'lemon': 108, 'chili': 30,
         'pumpkin': 122, 'cloth': 120, 'oil_cruet': 180, 'honey_pot': 160, 'pepper_bowl': 100, 'turmeric_bowl': 100, 'salt_cellar': 120,
         'lamb': 120, 'chicken': 130, 'meat': 130, 'bone': 96, 'tail_fat': 90, 'sausage': 320, 'liver': 130, 'chicken_fillet': 130, 'beef_shank': 160, 'lamb_shank': 150}
 BALLS = ('tomato', 'lemon', 'potato')
+TIPPED = ('onion', 'beetroot')                                # round too, but one end runs out to a tip
 _kept = {}
 
 
@@ -91,19 +92,40 @@ def real(v, t):
     return t[np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1) > 2e-7]
 
 
-def ball(v, t, many):
+RING, WIDE = 9, .36                                          # so many corners round the tip of an onion, and how far from it, in radians
+
+
+def ball(v, t, many, tip=False):
     """(corners, triangles) of a full round thing without dents: its sides are spread so that it bends by the same little bit at every edge. Simplifying leaves some edges sharp, and the ink draws those"""
     from scipy.spatial import ConvexHull
     from trimesh.triangles import closest_point
     c, half = (v.max(0) + v.min(0)) / 2, np.ptp(v, axis=0) / 2
+    if tip:                                                    # the round part says where the middle is, not the tip
+        a = np.linalg.norm(np.cross(v[t][:, 1] - v[t][:, 0], v[t][:, 2] - v[t][:, 0]), axis=1)
+        c = (v[t].mean(1) * a[:, None]).sum(0) / a.sum()
+        half = np.ones(3) * np.median(np.linalg.norm(v[t].mean(1) - c, axis=1))
     n = many // 2 + 2
     k = np.arange(n)
     y = 1 - 2 * (k + .5) / n
     d = np.stack([np.cos(k * 2.399963) * np.sqrt(1 - y * y), y, np.sin(k * 2.399963) * np.sqrt(1 - y * y)], 1)
-    for _ in range(60):                                        # they push each other apart until all are equally far from their neighbours
+    held = 0
+    if tip:                                                    # one corner sits just where the neck or the tail ends, in a close ring of others: with only five sides round it
+        q = v - c                                              # the ink drew a line down each, and three or four of them are a plus
+        q = q[np.linalg.norm(q, axis=1).argmax()]
+        q /= np.linalg.norm(q)
+        a = np.cross(q, np.eye(3)[np.abs(q).argmin()])
+        a /= np.linalg.norm(a)
+        b, w = np.cross(q, a), np.arange(RING) * 2 * np.pi / RING
+        d = d[np.argsort(-d @ q)]
+        end, held = 0, RING + 1
+        d[0] = q
+        d[1:held] = np.cos(WIDE) * q + np.sin(WIDE) * (np.cos(w)[:, None] * a + np.sin(w)[:, None] * b)
+    for _ in range(200 if tip else 60):                        # they push each other apart until all are equally far from their neighbours
         e = d[:, None] - d[None]
         q = (e ** 2).sum(-1) + np.eye(n)
-        d = d + .3 / n * (e / q[..., None] ** 1.5).sum(1)
+        push = .3 / n * (e / q[..., None] ** 1.5).sum(1)
+        push[:held] = 0
+        d = d + push
         d /= np.linalg.norm(d, axis=1, keepdims=True)
     long = np.eye(3)[half.argmax()]
     if half.max() > 1.3 * np.median(half):                     # a lemon has its two tips
@@ -122,7 +144,18 @@ def ball(v, t, many):
         q = closest_point(p[on], hit)
         ok = (np.linalg.norm(q - hit, axis=1) < 1e-5) & (far > 0)
         out.append(c + x * (far[ok].max() if ok.any() else half.min()))
-    return np.array(out), tri
+    out = np.array(out)
+    if tip:                                                    # the skin has flat sides of its own: evened out, or the ink finds them. The tip stays
+        far, k = np.linalg.norm(out - c, axis=1), np.zeros((n, n), bool)
+        k[tri.reshape(-1), np.roll(tri, 1, 1).reshape(-1)] = k[np.roll(tri, 1, 1).reshape(-1), tri.reshape(-1)] = True
+        far[end] = np.median(far) * .35 + np.linalg.norm(v - c, axis=1).max() * .65
+        ring = k[end].copy()
+        k[:, end] = False
+        for _ in range(2):
+            far = np.where(np.arange(n) == end, far, .5 * far + .5 * (k @ far) / k.sum(1))
+        far[ring] += .22 * (far[end] - far[ring])              # and it grows out of round shoulders
+        out = c + w * far[:, None]
+    return out, tri
 
 
 def rounder(v, u, t, many, paint=True, made=None):
@@ -169,6 +202,30 @@ def rounder(v, u, t, many, paint=True, made=None):
     return P[first], U[first], w.reshape(-1, 3)
 
 
+def bowl(v, u, t, many):
+    """a bowl as it came off the wheel, and what was poured into it as a low round heap. Thinned like the rest the rim gets corners and the heap looks like crumpled paper"""
+    from thin import pieces
+    _, one = np.unique(np.round(v, 5), axis=0, return_inverse=True)
+    of = pieces(v[np.unique(one.reshape(-1), return_index=True)[1]], one.reshape(-1)[t])
+    clay, poured = np.argsort(-np.bincount(of))[:2]
+    p, q = v[np.unique(t[of == clay])], v[np.unique(t[of == poured])]
+    m = (p.max(0) + p.min(0)) / 2
+    far = lambda w: np.hypot(w[:, 0] - m[0], w[:, 2] - m[2])
+    low, top, full = p[:, 1].min(), p[:, 1].max(), np.median(q[far(q) > .93 * far(q).max(), 1])
+    lip = far(p[p[:, 1] > top - .002])
+    fine = many > 80
+    n = 12 if fine else 8
+    a = np.arange(n) * math.tau / n
+    ring = lambda r, y: np.stack([m[0] + np.cos(a) * r, a * 0 + y, m[2] - np.sin(a) * r], 1)
+    skin = p[far(p) > .8 * np.interp(p[:, 1], [low, top], [far(p[p[:, 1] < low + .002]).max(), lip.max()])]
+    belly = skin[np.argmin(np.abs(skin[:, 1] - low - .45 * (top - low))), 1]      # where its outside has corners about half way up
+    R = [ring(far(p[p[:, 1] < low + .002]).max(), low)] + ([ring(far(skin[np.abs(skin[:, 1] - belly) < .002]).max(), belly)] if fine else []) + [ring(lip.max(), top)] + ([ring(max(lip.min(), far(q).max()), top - .0005)] if fine else []) + [ring(far(q).max(), full)]
+    T = [x for j in range(len(R) - 1) for i in range(n) for x in ((j * n + i, j * n + (i + 1) % n, (j + 1) * n + i), (j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i))]
+    heap = np.r_[R[-1], [[m[0], full + far(q).max() * .09, m[2]]]]
+    got = rounder(v, u, t[of == clay], 14, made=(np.concatenate(R), np.array(T))), rounder(v, u, t[of == poured], 14, made=(heap, np.array([(i, (i + 1) % n, n) for i in range(n)])))
+    return np.r_[got[0][0], got[1][0]], np.r_[got[0][1], got[1][1]], np.r_[got[0][2], got[1][2] + len(got[0][0])]
+
+
 def model(name, near=False):
     """corners, places on its own small tile (0 to 1), triangles. near: with as many triangles as NEAR says; .6: with six tenths of them, for one that lies under others or hangs high"""
     if (name, near) in _kept:
@@ -185,7 +242,14 @@ def model(name, near=False):
     size = np.linalg.norm(np.ptp(v, axis=0))
     un = (u - lo) / (hi - lo)
     if name not in ('spinach', 'parsley', 'cloth') + (() if near else ('carrot',)):
-        if name in BALLS and near:
+        if name == 'beetroot':                                 # its two stalks, seen from their end, are a dark plus
+            from thin import pieces
+            _, one = np.unique(np.round(v, 5), axis=0, return_inverse=True)
+            of = pieces(v[np.unique(one.reshape(-1), return_index=True)[1]], one.reshape(-1)[t])
+            t = t[of == np.bincount(of).argmax()]
+        if name in TIPPED and near and many > 60:
+            v, un, t = rounder(v, un, t, 16, made=ball(v, t, many, True))
+        elif name in BALLS and near:
             from thin import pieces
             _, one = np.unique(np.round(v, 5), axis=0, return_inverse=True)
             of = pieces(v[np.unique(one.reshape(-1), return_index=True)[1]], one.reshape(-1)[t])
@@ -194,6 +258,8 @@ def model(name, near=False):
             got = [rounder(v, un, t[of == body], 16, made=ball(v, t[of == body], many - 6 * len(small)))] + [rounder(v, un, t[of == i], 6) for i in small]
             base = np.cumsum([0] + [len(q[0]) for q in got])
             v, un, t = np.concatenate([q[0] for q in got]), np.concatenate([q[1] for q in got]), np.concatenate([q[2] + b for q, b in zip(got, base)])
+        elif name in ('pepper_bowl', 'turmeric_bowl', 'salt_cellar'):
+            v, un, t = bowl(v, un, t, many)
         else:
             v, un, t = rounder(v, un, t, many)
         _kept[name, near] = v, un, t, (lo, hi)
