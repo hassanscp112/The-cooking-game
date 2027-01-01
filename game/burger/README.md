@@ -32,5 +32,9 @@ What raw and cooked mince looks like, for burgers and kebab alike: `../kebab/min
 
 The smashing iron waits over a ball, but not over meat that has just been pressed or is flat already: there it stays low at the right, so that one sees the meat. Pressing again brings it back.
 
+Nothing that is pushed goes over the plate's rim (`keeps = true` on its card, `Tumble._stop()`); the frying pan does the same while a turner is in it. Only who
+tosses or tips a pan throws something out of it. The turner waits before a patty, not over it, so that one sees the meat; a short click flips, holding still
+lifts, moving pushes.
+
 ## Tests
 See the list in `../README.md`. Playing by itself and taking pictures: `tests/burger_play.tscn`, its words stand at the top of `burger_play.gd`.

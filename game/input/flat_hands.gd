@@ -906,7 +906,12 @@ func _see_at() -> void:
 			t = cook.kitchen.table_at(Vector2(p.x, p.z))
 			if past.collider is Item and _see_vessel(held, past.collider, p):
 				return
+			it = past.collider as Item
 	job = "put"
+	if it and not it.card.has("tray") and not (held.card.has("takes") and it.round_part() > 0.12) and cook.kitchen.home_for(held, _hit) == null:
+		p = _past(it, p)
+		_spot = p
+		t = cook.kitchen.table_at(Vector2(p.x, p.z))
 	if p.y < t.top - 0.1 and cook.kitchen.home_for(held, _hit) == null:      # the side of the cart, or close before it: the nearest edge of the table. Else the ground, right there
 		var q := t.nearest(Vector2(p.x, p.z))
 		if q.distance_to(Vector2(p.x, p.z)) < 0.35:
@@ -940,6 +945,31 @@ func _behind(it: Item) -> Dictionary:
 	var a := cook.camera.project_ray_origin(at)
 	var hit := _space().intersect_ray(PhysicsRayQueryParameters3D.create(a, a + cook.camera.project_ray_normal(at) * 3.0, SEE, _own() + [it.get_rid()]))
 	return hit if hit and _near(hit.position) else {}
+
+
+## You look over a jug at the table behind it, and the jug is in the way: the thing in your hand goes to where you look, not to the jug's foot.
+## Whatever else stands on that line doesn't count either. Too far off: as far as you reach on the same table. `p`: where the look met it
+func _past(it: Item, p: Vector3) -> Vector3:
+	var a := cook.camera.project_ray_origin(at)
+	var n := cook.camera.project_ray_normal(at)
+	var t := cook.kitchen.table_at(Vector2(p.x, p.z))
+	var low := p.y < t.top - 0.1 or t.gap(Vector2(p.x, p.z)) > 0.02      # it lies on the ground
+	var away := _own()
+	for i in 8:
+		away.append(it.get_rid())
+		var hit := _space().intersect_ray(PhysicsRayQueryParameters3D.create(a, a + n * 3.0, SEE, away))
+		if hit and hit.collider is Item and not hit.collider.card.has("tray"):
+			it = hit.collider
+			continue
+		if hit and _near(hit.position) and (low or hit.position.y > t.top - 0.1):
+			return hit.position
+		break
+	if low:
+		return p
+	var far := Vector2(p.x, p.z) + Vector2(n.x, n.z).normalized() * (Vector2(n.x, n.z).length() * (p.y - t.top) / -n.y if n.y < -0.05 else REACH)
+	far = t.nearest(far)
+	far = cook.place + (far - cook.place).limit_length(REACH - 0.05)
+	return Vector3(far.x, t.top, far.y)
 
 
 ## does it belong into or onto the vessel that is under the pointer?
@@ -1685,6 +1715,8 @@ func _match_grip() -> void:
 		return
 	var top := it == null or state == PUTTING or state == OUT and job in ["put", "drop", "cover"] and not (_fresh and _moved < 0.07)
 	if top == _on_top:
+		return
+	if top and state == OUT and _t <= 0.25 and job == "put" and second() and _pair():      # it may be poured into the other one in a moment: turned over for the table and back again, a ladle would empty itself on the way
 		return
 	if it and not it.card.has("two") and state == WORK and (_job.pace() <= 0.0 or _job.as_taken()):      # just taken and at once at work, like a pan that is tossed: it has to be exactly where the job says, so it turns in the hand afterwards
 		return
