@@ -597,6 +597,7 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array, smoky: Array) -> void:
 		t.home = pan.drawn().origin
 	t.guided = pan.mine()
 	t.blades = _in_here(pan)
+	t.keeps = pan.card.get("keeps", false) or not t.blades.is_empty() and not tossing.has(pan.id)
 	_run_eggs(pan, iron_, was, dt)
 	falafels.look_after(pan, iron_, dt)
 	_melt(iron_, dt)
@@ -1035,6 +1036,7 @@ func _under_now(pan_id: int, ids: PackedInt32Array) -> void:
 			b.stuck = 0.0
 			b.glued = false
 	t.wake()
+	t.make_room(ids)
 
 
 ## and turns them over

@@ -49,6 +49,7 @@ class Bit:
 	var wet := false                    # a raw egg: it lies where it lies, nothing pushes it and it pushes nothing
 	var loose := 0.0                    # chopped: 1 when every chip lies on its own
 	var slick := 1.0                    # how much of the friction it feels: butter glides on what melts under it
+	var far := 0.0                      # from the middle of the pan, one step ago
 	var over_blade := 0.0               # seconds in which the turner slides under it instead of pushing it
 
 var wall: Array = []             # the inside of the pan: [radius, height] from the bottom to the rim
@@ -59,6 +60,8 @@ var jerk := 0.0                 # how hard the hand stops the pan just now, metr
 var oil := 1.0                   # 1: it slides, 0: it nearly sticks
 var feel := 1.0                  # how much of the pan's own movement the food feels. Less while somebody walks around with it
 var kind := 1.0                  # how much the throw is helped
+var keeps := false               # what is pushed stops at the rim. Only who tosses or tips the pan throws something out of it
+var stop := Vector2.ZERO         # so far from its middle that is, and how fast something comes in that lies half over it, metres in one step
 var guided := true               # my pan: I say how a throw leaves it. False: a friend tells me
 var now := Transform3D()         # where the pan is
 var speed := Vector3.ZERO
@@ -85,6 +88,7 @@ func _init(inside: Array, floor_y: float) -> void:
 	wall = [[0.0, floor_y]] + inside
 	brim = Vector2(inside[-1][0], inside[-1][1])
 	plain = inside[0][0]
+	stop = Vector2(brim.x - 0.004, 0.0012) if brim.y > 0.02 else Vector2(plain + 0.004, 0.006)
 
 
 # ---------------------------------------------------------------- the pan's inside
@@ -301,6 +305,11 @@ func _step(t: Transform3D, pv: Vector3, pw: Vector3, dt: float, crowd: float) ->
 			if b.air < 0.06:
 				var q := b.at.origin - t.origin
 				b.v += (pv + pw.cross(q) - _pv - _pw.cross(q)) * off
+	if keeps:
+		var before := now.affine_inverse()
+		for b in bits:
+			var l := before * b.at.origin
+			b.far = sqrt(l.x * l.x + l.z * l.z)
 	_pv = pv
 	_pw = pw
 	now = t
@@ -370,12 +379,32 @@ func _step(t: Transform3D, pv: Vector3, pw: Vector3, dt: float, crowd: float) ->
 				b.at = t * b.hold
 				b.v = pv + pw.cross(b.at.origin - t.origin)
 				b.w = pw
+	if keeps and t.basis.y.y > 0.93:
+		for b in bits:
+			if not b.glued:
+				_stop(b, inv)
 	for b in bits:
 		if b.air > LEFT and b.air - dt <= LEFT:               # it has just left the iron
 			var fast := (b.v - pv * Vector3(1, 0, 1)).dot(Vector3.UP)
 			if guided and fast > 0.55 and b.v.y > pv.y - 0.05:
 				_aim(b)
 				flown.append(b)
+
+
+## Here it ends: no piece gets further out than the rim, whoever pushes it. What came down half beside it slides in. What flies is left alone
+func _stop(b: Bit, inv: Transform3D) -> void:
+	var l := inv * b.at.origin
+	if l.y > brim.y + b.flat + 0.02 or l.y < -0.03:
+		return
+	var r := sqrt(l.x * l.x + l.z * l.z)
+	var over := r - maxf(maxf(0.0, stop.x - b.flat * 1.06), b.far - stop.y)
+	if over <= 0.0:
+		return
+	var away := now.basis * Vector3(l.x / r, 0, l.z / r)
+	b.at.origin -= away * over
+	var goes := (b.v - _pv).dot(away)
+	if goes > 0.0:
+		b.v -= away * goes
 
 
 ## deep oil carries it, and holds it back
@@ -484,6 +513,27 @@ func turn_over(b: Bit, axis: Vector3, up := 1.15) -> void:
 	b.w = axis.normalized() * PI * G / (2.0 * b.v.y)
 	b.at.origin += now.basis.y * 0.004
 	b.over_blade = 0.5
+
+
+## The turner goes for these: it slides under the others on its way instead of pushing them along, and what lies against them or half on them
+## gives way a little, or there would be no room to turn over in
+func make_room(ids: PackedInt32Array) -> void:
+	for o in bits:
+		if o.id in ids:
+			continue
+		o.over_blade = maxf(o.over_blade, 0.35)
+		if o.glued or o.wet or o.flat < 0.017:
+			continue
+		for id in ids:
+			var b := find(id)
+			if b == null or b.flat < 0.017:
+				continue
+			var d := o.at.origin - b.at.origin
+			d -= now.basis.y * d.dot(now.basis.y)
+			var room := (o.flat + b.flat) * 0.95 - d.length()
+			if room > 0.0 and d.length() > 0.001:
+				o.v += d.normalized() * minf(sqrt(2.0 * SLIP * G * room), 0.55)
+				break
 
 
 ## what lies here, from the middle out
