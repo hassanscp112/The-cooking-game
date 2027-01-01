@@ -197,8 +197,8 @@ func _day(run: int) -> void:
 			await rest(0.5, run)
 	elif i < 0:
 		await rest(0.5, run)
-	elif l.plan[i].what == "goes":
-		await _leads_on(l.plan[i], run)
+	elif l.plan[i].what == "goes" or rounds.today.camp.get("left", -1.0) >= 0.0:      # also while it packs up
+		await _leads_on(l.plan[i] if l.plan[i].what == "goes" else l.plan[i + 1], run)
 	else:
 		await _stands(run)
 

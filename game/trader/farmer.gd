@@ -495,7 +495,7 @@ func _brings_in(w: Dictionary, run: int) -> void:
 		if not await _until(func() -> bool: return CartLine.secs() >= w.fill, run): return
 		if not await _fills(w, run): return
 	if _carried >= 0:
-		if not await _walks(_rest_of(s.way, true), _to_box(w.box), maxf(CartLine.secs(), w.back) + s.far / WALKS, run): return
+		if not await _walks(_rest_of(s.way, true), _to_box(w.box), w.back + s.far / WALKS, run): return
 		if not await _puts_down(run): return
 	if i + 1 < l.plan.size() and l.plan[i + 1].what == "goes":
 		if not await _to_cheek(run): return
@@ -583,7 +583,7 @@ func _fills(w: Dictionary, run: int) -> bool:
 	_putting = true
 	if kitchen.host():
 		rounds.fills(w.shop, w.stop)
-	var end := Engine.get_physics_frames() / 60.0 + FarmerWay.FILLS - 0.5
+	var end := get_tree().create_timer(FarmerWay.FILLS - 0.5)
 	hands[1].go(_under_box, 0.25)
 	if not await rest(0.25 * TEMPO, run): return false
 	var strokes := 0
@@ -611,7 +611,7 @@ func _fills(w: Dictionary, run: int) -> bool:
 	if not await rest(0.25 * TEMPO, run): return false
 	nod()
 	tilt = Vector3.ZERO
-	while Engine.get_physics_frames() / 60.0 < end:
+	while end.time_left > 0.0:
 		await get_tree().process_frame
 		if not is_inside_tree() or run != _run: return false
 	return true

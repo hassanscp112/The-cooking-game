@@ -11,6 +11,7 @@ const GOES := 15.5                                           # from this hour on
 const SURELY := 17.0                                         # and now in any case
 const FIRST := 3                                             # the first time on this day,
 const EVERY := 4                                             # and then not before so many days
+const PACKS := 8.0                                           # seconds from its last customer until the cart rolls: back between the shafts, and up with it
 const ASIDE := 0.75                                          # so far beside the middle of the road
 const STAND := Vector2(10.1, 11.45)                          # where it stands between its shafts when it stops: then its boxes are low towards the camp
 
@@ -46,9 +47,9 @@ static func _road(from: int, to: int, into: Array[Vector2]) -> void:
 static func sells(at: float, left: float) -> void:
 	var l := line()
 	var comes := l.goes(0.0, l.at.stand, at, PULLS)
-	l.plan = [comes, {what = "sells", t0 = comes.t1, t1 = left if left >= 0.0 else INF}]
+	l.plan = [comes, {what = "sells", t0 = comes.t1, t1 = left + PACKS if left >= 0.0 else INF}]
 	if left >= 0.0:
-		l.plan.append(l.goes(l.at.stand, l.long(), left, PULLS))
+		l.plan.append(l.goes(l.at.stand, l.long(), left + PACKS, PULLS))
 
 
 ## the camp's old crates and carts are no wider than that: round the shafts, from between them to where it sells, seen from the cart

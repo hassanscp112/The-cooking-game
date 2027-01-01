@@ -4,6 +4,7 @@ extends "res://market/tests/friends_play.gd"
 ##   runs             the clock runs
 ##   notes            from now on it writes down where trader and farmer are, eight times a second
 ##   need trader WHAT waits until the trader is: coming, open, gone       need filled SHOP N   so many of this shop's boxes were brought today
+##   away X Z         a few steps back, to there: the trader waits for whoever stands at its cart        secs N [DAY]    the clock, in seconds since the morning began
 ##   rounds WORD      one line about both of them and all shelves, to compare the devices
 
 var _notes: FileAccess
@@ -20,7 +21,9 @@ func _process(dt: float) -> void:
 		return
 	_next = Time.get_ticks_msec() * 0.001 + 0.125
 	var r := _rounds()
-	var at := func(n: Node3D) -> String: return "%.3f %.3f %.3f" % [n.global_position.x, n.global_position.y, n.global_position.z]
+	var at := func(n: Node3D) -> String:
+		var p := n.global_position if n.is_inside_tree() else Vector3.ZERO
+		return "%.3f %.3f %.3f" % [p.x, p.y, p.z]
 	_notes.store_line("%d %.3f %d %s %d %s %s" % [Day.number, CartLine.secs(), int(r.trader.cart.visible), at.call(r.trader.cart), int(r.farmer.cart.visible), at.call(r.farmer.cart), at.call(r.farmer)])
 	_notes.flush()
 
@@ -54,9 +57,19 @@ func _do(c: String) -> void:
 			(k.get_node("Day") as Day).running = true
 		"notes":
 			_notes = FileAccess.open(out.path_join("notes.txt"), FileAccess.WRITE)
+		"away":
+			k.my_cook().place = Vector2(float(w[1]), float(w[2]))
+			k.my_cook().stride.feet = Clearing.high(k.my_cook().place)
+		"secs":
+			var h := Day.PARTS.morning[0] as float
+			while CartLine.secs_at(h) < float(w[1]) and h < 20.0:
+				h += 0.005
+			(k.get_node("Day") as Day).set_to(h, int(w[2]) if w.size() > 2 else Day.number)
+			await get_tree().create_timer(0.25).timeout
 		"rounds":
 			var r := _rounds()
 			var t := r.today.duplicate(true)
+			t.camp.erase("lent")                             # only the host needs to know that
 			var shelves := {}
 			for shop: String in _all_stalls():
 				shelves[shop] = (k.get_node("Market") as Market).stalls[shop].counts()

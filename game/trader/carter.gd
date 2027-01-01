@@ -18,10 +18,24 @@ var _blocked := 0.0
 var _shut := false
 var _last := 0.0                                             # where on the line this walk ends
 var _creaks := 0.0
+var _secs := 0.0                                             # the clock one picture ago
+var _lost := 0.0                                             # seconds the clock has run ahead of what moves
 
 
 func _line() -> CartLine:
 	return null
+
+
+## While a device loads the land its clock stands still, and then it runs faster until it agrees with the host's again. Nobody can walk that fast. So it hurries a bit
+## where somebody looks, and where nobody does it is simply where it ought to be
+func _process(dt: float) -> void:
+	var now := CartLine.secs()
+	_lost = clampf(_lost + now - _secs - dt, 0.0, 9.0) if absf(now - _secs) < 9.0 else 0.0
+	_secs = now
+	if _lost > 2.0 and not inside and _nobody_looks():
+		_lost = 0.0
+		begin()
+	super(dt)
 
 
 ## what belongs to it and hasn't been brought into the land yet goes with it
