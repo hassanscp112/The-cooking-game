@@ -12,7 +12,7 @@ func _enter_tree() -> void:
 
 
 func tests() -> Array[Callable]:
-	return [_a_roll, _cutting_it, _short_ones, _shaving, _handful_of_it, _into_a_bread, _toppings, _pressing, _one_dense_piece, _without_moving, _the_fire, _turning, _tower, _making_room, _by_finger, _friends_get_it, _what_it_costs, _come_and_go]
+	return [_a_roll, _cutting_it, _short_ones, _shaving, _handful_of_it, _into_a_bread, _toppings, _pressing, _one_dense_piece, _without_moving, _the_fire, _turning, _tower, _making_room, _by_finger, _friends_get_it, _what_it_costs, _carried_off, _come_and_go]
 
 
 ## the hand turns round a handle by itself: what counts is how it is drawn. While it just takes hold, both turn into each other: then its grip says where it is
@@ -619,6 +619,37 @@ func _the_fire() -> void:
 		burns(n, 0.0)
 		w.fresh_roll(n, n, 40.0)
 		await _by_the_iron(n, name_)
+
+
+## somebody carries the whole station to another place: its iron goes along, and there it is as good as before
+func _carried_off() -> void:
+	var m := Moves.at(k)
+	for st: String in ["spit", "tower"]:
+		var t: Turner = part().seats[["spit", "tower"].find(st)].on
+		var was := m.stands(st)
+		var iron := t.iron
+		var lay := was.affine_inverse() * iron.global_transform
+		var to := Moves.flat(Vector2(was.origin.x, was.origin.z) + Vector2(0.9, 1.3), was.basis.get_euler().y + 1.0)
+		m.lift(st)
+		m.pose(st, to)
+		await wait(0.1)
+		check(st + " is carried, its iron too", (to.affine_inverse() * iron.global_transform).is_equal_approx(lay), to.affine_inverse() * iron.global_position)
+		m.put(st, to)
+		await wait(0.5)
+		check("and it stays at it where it is put down", (to.affine_inverse() * iron.global_transform).is_equal_approx(lay) and iron.home.is_equal_approx(iron.global_transform), to.affine_inverse() * iron.home.origin)
+		k.tidy()
+		await wait(0.3)
+		check("also when somebody tidies up", (m.stands(st).affine_inverse() * iron.global_transform).is_equal_approx(lay), m.stands(st).affine_inverse() * iron.global_position)
+		var cook := m.stands(st) * (was.affine_inverse() * Vector3([SPIT, TOWER][int(st == "tower")].x, 0, [SPIT, TOWER][int(st == "tower")].y))
+		await stand(cook.x, cook.z, iron.global_position)
+		await wait(0.4)
+		var had := t.goal
+		check("an empty hand finds it there", f.job == "fire" and f.over == iron, [f.job, f.over])
+		await click()
+		await wait(1.1)
+		check("and it still works", t.goal > had, [had, t.goal])
+		m.put(st, was)
+		await wait(0.4)
 
 
 func _by_the_iron(n: int, name_: String) -> void:

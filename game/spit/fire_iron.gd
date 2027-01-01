@@ -11,6 +11,7 @@ const SLIDES := {fire_iron = 0.18, fire_iron_short = 0.145}    # so far it goes 
 const SAYS := ["Gentle fire", "Good fire", "Fierce fire"]      # the word under the dot
 
 var on: Turner
+var berth: Transform3D                       # where it lies, seen from its fire
 
 
 static func lies(handle: Vector3, tip_: Vector3) -> Transform3D:
@@ -40,6 +41,14 @@ func hear(_at: Transform3D, _v: Vector3) -> void:
 
 func _physics_process(_dt: float) -> void:
 	quiet = 9.0                                          # nothing to tell about its place
+
+
+## players may carry the whole station somewhere else, and its iron sticks out further than what stands on it: so it sees to that by itself
+func goes_along() -> void:
+	var at := on.global_transform * berth
+	if not at.is_equal_approx(global_transform):
+		global_transform = at
+		home = at
 
 
 ## it lies as the fire is

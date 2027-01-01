@@ -179,6 +179,7 @@ func _say_embers(w: Array) -> void:
 func lay_iron(kind: String, id: int, handle: Vector3, tip: Vector3) -> void:
 	iron = kitchen.make(kind, id, global_transform * FireIron.lies(handle, tip))
 	iron.on = self
+	iron.berth = FireIron.lies(handle, tip)
 	iron.skin.material_override = stuff(["iron", "wood", "burned"])
 	iron.shelve(true)
 	for b in beds:
@@ -223,6 +224,7 @@ func iron_for(hit: Dictionary) -> FireIron:
 func _glows(dt: float) -> void:
 	if iron == null:
 		return
+	iron.goes_along()
 	var was := fire
 	fire = lerpf(fire, goal, 1.0 - exp(-dt * 16.0))
 	if absf(fire - goal) < 0.002:
