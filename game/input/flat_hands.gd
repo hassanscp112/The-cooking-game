@@ -16,6 +16,9 @@ extends RefCounted
 ## Mouse and touch both come through here. It only ever sets where the hands are, so nothing else knows it isn't VR.
 
 const REACH := 1.62              # metres from your eyes: across the cart to where the travelers take their bowls
+const STEP := 0.45               # and one step more to the big pot on its tripod: that step you take by yourself
+const OVER := 0.42               # pointing so high over its rim, or so far beside it, still means it
+const BESIDE := 0.13
 const SEE := 0b1011              # table, loose things, things in hands
 const TOSS := 14.0               # so far you can aim a throw
 const LOW := 0.55                # what lies lower than this over the ground is no table's business
@@ -309,7 +312,7 @@ func frame(dt: float) -> void:
 		TAKING:
 			_take(dt)
 		CARRY:
-			var wait: Variant = _job.hover(dt) if _job and _with == lead else null
+			var wait: Variant = _job.hover(dt) if _job and _with == lead and not (over is Hung and _steps_away(over) > REACH) else null
 			_posing = wait != null and not _job.only_carries()
 			if wait != null and not _posing:                     # then it makes room like anything else you carry
 				wait = _clear_of(dt, h, wait)
@@ -465,6 +468,7 @@ func _turn(dt: float) -> void:
 		_pitch_v = 0.0
 		_keep_looking()
 		c.yaw -= look.x
+		_looked += look.length()
 		c.pitch = clampf(c.pitch - look.y, -1.35, 1.2)
 		var far := state in [TAKING, OUT, PUTTING] and not by_finger and walk == Vector2.ZERO and job != "throw"      # under a finger the picture must not slide away
 		c.lean_near = 0.55 if state == PUTTING and hand().held and hand().held.card.has("two") else 0.95      # both arms round something long: you bend over with it
@@ -494,16 +498,46 @@ func _turn(dt: float) -> void:
 	if hop and not working():
 		c.stride.jump()
 	hop = false
-	if working() and walk.length() > 0.5 and _t > 0.15 and not (state == WORK and _job.in_passing()):        # you walk away: nothing holds you
+	if working() and walk.length() > 0.5 and _t > 0.15 and not _leans_in() and not (state == WORK and _job.in_passing()):        # you walk away: nothing holds you
 		_off = true
 	var step := walk if not working() and c._sits <= 0.0 else Vector2.ZERO
 	var spot: Variant = _job.stands() if state == WORK and _job and not c.sits.is_valid() else null
+	if spot == null and not c.sits.is_valid():
+		spot = _closer()
 	if spot != null:
 		var way: Vector2 = spot - c.place
 		var own := c.facing().inverse() * Vector3(way.x, 0, way.y) * 6.0
 		step = Vector2(own.x, own.z).limit_length(1.0) if way.length() > 0.02 else Vector2.ZERO
 	c.stride.led = spot != null and _job is EasyJob and (spot - c.place).length() > 0.12
 	c.stride.frame(c, step, sprint if spot == null else _job is EasyJob and (spot - c.place).length() > 0.9, dt)
+
+
+## the pot on its tripod that you work at now, or null
+func _at_hung() -> Hung:
+	var on: Variant = _vessel if state in [POUR, STIR] else over if state == WORK else null
+	return on if is_instance_valid(on) and on is Hung and on.where == "chain" and hand().held else null
+
+
+func _steps_away(v: Item) -> float:
+	return Vector2(v.global_position.x - cook.place.x, v.global_position.z - cook.place.y).length()
+
+
+## The big pot hangs over a fire, so one easily stands a step too far from it. While you work at it you go that step; null: you are near enough
+func _closer() -> Variant:
+	var v := _at_hung()
+	if v == null or _steps_away(v) < 1.20:
+		return null
+	var c := Vector2(v.global_position.x, v.global_position.z)
+	return c + (cook.place - c).normalized() * 1.05
+
+
+## and you still walk towards it while you begin: that isn't walking away
+func _leans_in() -> bool:
+	var v := _at_hung()
+	if v == null:
+		return false
+	var way := cook.facing() * Vector3(walk.x, 0, walk.y)
+	return Vector2(way.x, way.z).normalized().dot((Vector2(v.global_position.x, v.global_position.z) - cook.place).normalized()) > 0.6
 
 
 ## Something with a mouth or a door that you look into while you stand still, such as the oven: you go down on your knees a little, or you would
@@ -576,7 +610,7 @@ func _find() -> Dictionary:
 	var a := cook.camera.project_ray_origin(at)
 	var n := cook.camera.project_ray_normal(at)
 	var own := _own()
-	var hit := _space().intersect_ray(PhysicsRayQueryParameters3D.create(a, a + n * 3.0, SEE, own))
+	var hit := _past_poles(a, n, _space().intersect_ray(PhysicsRayQueryParameters3D.create(a, a + n * 3.0, SEE, own)), own)
 	var big: Item = hit.collider if hit and hit.collider is Item else null
 	if hand().held is RoofPart:                             # what is still missing up there is only an outline, and yet you point at it
 		return (cook.kitchen.get_node("Journey") as Journey).pointed(a, n, hit)
@@ -619,7 +653,51 @@ func _find() -> Dictionary:
 
 
 func _near(p: Vector3) -> bool:
-	return Vector2(p.x - cook.place.x, p.z - cook.place.y).length() < REACH
+	return Vector2(p.x - cook.place.x, p.z - cook.place.y).length() < REACH + (STEP if _meant else 0.0)
+
+
+## A pole of the tripod stands before the pot: nobody means a pole with a ladle or an onion in the hand. With empty hands only the ladle
+## behind it counts, else you couldn't take the tripod down any more
+func _past_poles(a: Vector3, n: Vector3, hit: Dictionary, own: Array[RID]) -> Dictionary:
+	if hit.is_empty() or not _is_pole(hit.collider):
+		return hit
+	var but := own.duplicate()
+	var on := hit
+	for i in 3:
+		but.append(on.rid)
+		on = _space().intersect_ray(PhysicsRayQueryParameters3D.create(a, a + n * 3.0, SEE, but))
+		if on.is_empty() or not _is_pole(on.collider):
+			break
+	if on.is_empty() or not on.collider is Item or hand().held == null and on.collider.kind != "ladle":
+		return hit
+	return on
+
+
+static func _is_pole(what: Object) -> bool:
+	return what.has_meta("poles") or what is FoldTripod and what.where == "stand"
+
+
+## With something in the hand that could go into the hanging pot: the line you look along passes over its rim, at its handle or close beside it, and
+## nothing stands before that. Then you mean the pot, as with one that stands on a table. {} if not
+func _hung_near() -> Dictionary:
+	var a := cook.camera.project_ray_origin(at)
+	var n := cook.camera.project_ray_normal(at)
+	var end := INF                                            # so far you see
+	if _hit and not _is_pole(_hit.collider):
+		end = a.distance_to(_hit.position)
+	var best := {}
+	var least := 1.0
+	for v: Item in cook.kitchen.every(Hung):
+		if v.where != "chain" or v.holders or _steps_away(v) > REACH + STEP:
+			continue
+		var c := v.global_position
+		var rim := cook.kitchen.rim_of(v)
+		var l := Geometry3D.get_closest_points_between_segments(a, a + n * 3.0, c, Vector3(c.x, rim + OVER, c.z))
+		var by := (Vector2(l[0].x - l[1].x, l[0].z - l[1].z).length()) / (v.round_part() + BESIDE)
+		if by < least and absf(l[0].y - l[1].y) < 0.10 and a.distance_to(l[0]) < end + v.round_part():
+			least = by
+			best = _mid(v)
+	return best
 
 
 ## Something fixed that answers when it is pressed, with a full hand too, like the notebook on the column. Such a body has
@@ -640,6 +718,41 @@ var _seen_lead := 0
 
 ## what is under the pointer, and what would pressing do
 func _see() -> void:
+	_meant = {}
+	if state == OUT and is_instance_valid(_began_over) and _looked < 0.12 and at.distance_to(_at_press) < 40.0:
+		_meant = _mid(_began_over)                             # you pressed for the pot, and only bending down to it moves what is under the point
+		_see_at()
+		_meant = {}
+		if over == _began_over and job == "drop":
+			return
+	_see_at()
+	if working() or state in [TAKING, PUTTING, HURL] or _touched or hand().held == null or not job in ["", "put", "throw", "eat", "empty", "offer"]:
+		return
+	if job == "offer" and not (_hit and _hit.collider is Hung):      # a friend stands on the far side: looking into the pot you still mean that, else the friend
+		return
+	var pot := _hung_near()
+	if pot.is_empty():
+		return
+	_meant = pot                                               # asked once more, as if you pointed right into it
+	_see_at()
+	var goes: bool = over == pot.collider and not job in ["", "put", "throw", "take", "empty", "offer"]
+	_meant = {}
+	if not goes:
+		_see_at()
+
+
+var _meant := {}                 # the hanging pot, when you point close by it
+var _began_over: Variant         # the hanging pot, if this press was for that
+var _looked := 0.0               # how far you have looked round since then, radians
+var _at_press := Vector2.ZERO
+
+
+static func _mid(v: Item) -> Dictionary:
+	var c := v.global_position
+	return {collider = v, position = Vector3(c.x, v.kitchen.rim_of(v) - 0.06, c.z), normal = Vector3.UP, rid = v.get_rid()}
+
+
+func _see_at() -> void:
 	if working():
 		_seen_with = hand().held                               # a job may change that itself, and go on with it
 		_seen_lead = lead
@@ -654,7 +767,7 @@ func _see() -> void:
 	job = ""
 	puts_back = null
 	_spot = Vector3.INF
-	_hit = _find()
+	_hit = _meant if _meant else _find()
 	if _hit and not is_instance_valid(_hit.collider):         # eaten or gone in this very moment
 		_hit = {}
 	if state == HURL:
@@ -1596,6 +1709,8 @@ func _match_grip() -> void:
 	var top := it == null or state == PUTTING or state == OUT and job in ["put", "drop", "cover"] and not (_fresh and _moved < 0.07)
 	if top == _on_top:
 		return
+	if top and state == OUT and _t <= 0.25 and job == "put" and second() and _pair():      # it may be poured into the other one in a moment: turned over for the table and back again, a ladle would empty itself on the way
+		return
 	if it and not it.card.has("two") and state == WORK and (_job.pace() <= 0.0 or _job.as_taken()):      # just taken and at once at work, like a pan that is tossed: it has to be exactly where the job says, so it turns in the hand afterwards
 		return
 	_on_top = top
@@ -2302,6 +2417,9 @@ func _use() -> void:
 		return
 	_moved = 0.0
 	_fresh = false
+	_began_over = over if job == "drop" and over is Hung else null
+	_looked = 0.0
+	_at_press = at
 	_lead_with(_with)
 	if _job:
 		_start_job()
