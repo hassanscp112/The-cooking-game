@@ -90,9 +90,10 @@ def run(w, log=print):
     log(f'soil: {len(row)} squares of land, {(n[1:30] > 0).sum()} kinds, commonest ' + ', '.join(f'{SOILS[k][1]} {100 * n[k] / n[1:30].sum():.0f} %' for k in np.argsort(-n[:30])[:5] if k) + f', {time.time() - t:.0f} s')
 
 
-def soil_on(w, row, col, ground, patch=None):
+def soil_on(w, row, col, ground, patch=None, floor=None):
     """Which soil lies where on one fine piece of ground (codes, same shape as ground.z): the laws of the whole world again, with the sun, the water and the steepness of every spot.
-    row, col: the square of the world it lies in. ground: s7_slopes.Ground. patch: the soil the world's map has there; it is favoured."""
+    row, col: the square of the world it lies in. ground: s7_slopes.Ground. patch: the soil the world's map has there; it is favoured. floor: 0 to 1, flat ground that a river has laid, where the maker of the ground knows it; else it is guessed.
+    How often a soil is found on the whole Earth says nothing about the foot of one slope, so the soils that belong to a place in a valley come by what defines them (ISRIC, World Reference Base): thin stony soil where rock lies within 25 cm, river earth where floods still reach, wet grey earth or peat where the ground water stands within half a metre. Not measured against real soil maps of single slopes."""
     X, r, c = _known(w); i = int(np.argmin((r - row) ** 2 + (c - col) ** 2)); n = ground.z.size; x = {k: np.full(n, v[i], v.dtype) for k, v in X.items()}; flat = lambda a: np.asarray(a, 'f4').ravel()
     sun = np.mean([ground.share(m) for m in range(12)], 0) if row is not None else 1; damp = flat(np.mean([ground.damp(m) for m in range(12)], 0)); steep = flat(ground.slope); above = flat(ground.above)
     warm = flat(np.mean([ground.warm(m) for m in range(12)], 0)); warm -= np.median(warm); x['mean'] += warm; x['cold'] += warm; x['hot'] += warm; x['frost'] = np.clip(x['frost'] - .02 * warm, 0, 1); x['moist'] = x['moist'] * np.clip(1.5 - .5 * flat(sun), .6, 1.4)
@@ -100,6 +101,10 @@ def soil_on(w, row, col, ground, patch=None):
     wet = np.clip((damp - .8) / .15, 0, 1); x['low'] = np.where(wet > 0, 60 * wet, np.where(above > 8, -40., 0.)); x['form'] = np.where(wet > .9, 7, np.where(np.isin(x['form'], (5, 6, 7)), 1, x['form'])); x['flood'] = np.exp(-above / 1.5) * (flat(ground.flow) > 0) * np.clip(x['ln_flow'] + 1, 0, 1)
     L = wishes(features(x, FORMS), rock=x['rock']); L[:, [CODE['LP'], CODE['RG']]] += np.clip((steep - 30) / 5, 0, 4)[:, None]
     if patch in FOOD: L[:, patch] += 1.
+    best = L.max(1); level = flat(ground.slope) < .08; near = flat(ground.water); runs = near < 300; give = lambda code, much: np.maximum(L[:, code], best + np.clip(much, -3, 3))
+    flood = np.where(level & runs, (1.8 - above) / .5, -3) if floor is None else (flat(floor) - .5) / .15
+    stands = np.where(level, np.minimum((damp - .95) / .015, (1.5 - above) / .4), -3); boggy = L[:, CODE['HS']] > L[:, CODE['GL']]
+    L[:, CODE['LP']] = give(CODE['LP'], np.where(x['rock'] == 8, -3, (.25 - flat(ground.deep)) / .05)); L[:, CODE['FL']] = give(CODE['FL'], flood); wet = np.where(boggy, CODE['HS'], CODE['GL']); L[np.arange(n), wet] = np.maximum(L[np.arange(n), wet], best + np.clip(stands, -3, 3) + .5)
     out = L.argmax(1).astype('u1').reshape(ground.z.shape); out[ground.is_water] = CODE['WR']; return out
 
 

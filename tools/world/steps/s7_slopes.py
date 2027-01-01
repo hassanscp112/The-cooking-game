@@ -16,6 +16,22 @@
     spot(sky, slope=20, side=0)                   the same for one single slope of 20 degrees that looks north: {name: twelve months}
 Months go from 0 (January) to 11. All results are numpy arrays as big as z.
 
+How to use it on a piece of ground that is going to be built:
+1. Take z about 200 m wider than the piece on every side, so that hills outside throw their shadow and send their water, and cut the edge off afterwards. 1 to 2 m a cell is fine for a land of 500 m, 5 to 10 m for a whole valley.
+2. If the piece has its own river or lake, give it as water=mask; then only brooks are added, no ponds. Without it, leave out g.is_water when plants are placed: under a pond z is still the bottom of the hollow.
+3. Compare spots of one piece with each other (the dampest tenth, the sunniest tenth) rather than with fixed numbers: that holds in every climate.
+4. Forest or open: g.lack and g.damp. Moss, fern: damp and little g.share. Flowers, thyme, lizards: much g.share and g.ground_warm. Late frost, mist at dawn: g.cold_air. Bent trees, bare crest: g.windy(). Thin grass, rock showing: g.deep under .2.
+5. Soil and the colour of bare ground: s7_soil.soil_on, which knows all of this.
+
+    import numpy as np
+    from world import World, H, W
+    from steps.s7_slopes import Ground, climate_at; from steps.s7_soil import soil_on; from steps.s7_kinds import SOILS
+    w = World('world4'); row, col = 400, 900                    # the square of the map (land, after steps 1 to 7)
+    g = Ground(z, 2., climate_at(w, row, col))
+    summer = [m for m in range(12) if g.T[m] > 5]; damp = np.mean([g.damp(m) for m in summer], 0); sun = np.mean([g.share(m) for m in summer], 0)
+    fern = (damp > np.quantile(damp, .75)) & (sun < np.quantile(sun, .4)) & ~g.is_water
+    soil = soil_on(w, row, col, g, patch=int(w.get('soil')[row, col])); colour = {k: '#' + SOILS[k][2] for k in np.unique(soil)}
+
 Where the laws come from:
 - Sun: where it stands by latitude, day and hour; shadows from the real skyline in 32 directions; light through clear air after Meinel 1976, with clouds after Angstrom (FAO 56).
 - Warmth: balance of the ground (sun in, heat out to the sky, rest to damp and to air; the wind carries it off), FAO 56 numbers. Day and night differ as Hargreaves 1985 found, read backwards.
@@ -276,14 +292,14 @@ class Ground:
             out = np.zeros_like(s.z)
             for R in (20., 60., 200., 600., 1800.):
                 n = int(R / s.cell) * 2 + 1
-                if 3 <= n <= min(s.z.shape): out = np.maximum(out, minimum_filter(maximum_filter(s.z, n, mode='nearest'), n, mode='nearest') - s.z)
+                if 3 <= n <= min(s.z.shape): out = np.maximum(out, gaussian_filter(minimum_filter(maximum_filter(s.z, n, mode='nearest'), n, mode='nearest'), .12 * R / s.cell) - s.z)      # smoothed: the filters are square, lakes of cold air are not
             return gaussian_filter(out, 1)
         return s._once('hollow', make)
 
     def ground_warm(s, month): return s.warm(month, None, 1.)
 
     def cold_air(s, month):
-        d = s._hollow(); night = sum(sun_at(s.lat, month, h)[0] < 0 for h in np.arange(.5, 24)); floor = s._once('floor', lambda: gaussian_filter(maximum_filter(d, int(min(600 / s.cell, 150)) * 2 + 1), 2)); fill = np.clip((d / np.maximum(floor, 1) - .35) / .5, 0, 1)
+        d = s._hollow(); night = sum(sun_at(s.lat, month, h)[0] < 0 for h in np.arange(.5, 24)); floor = s._once('floor', lambda: gaussian_filter(maximum_filter(d, int(min(600 / s.cell, 150)) * 2 + 1), max(2, min(100 / s.cell, 40)))); fill = np.clip((d / np.maximum(floor, 1) - .35) / .5, 0, 1)
         return (COLD * np.maximum(d, 0) ** .35 * fill * s.clear[month] * (1 - math.exp(-night / 5)) * np.exp(-np.maximum(.75 * s.gusts[month] - 1, 0) / 6) * np.clip(1.3 - s.slope, .3, 1)).astype('f4')
 
     def warm(s, month, hour=None, part=.35):
