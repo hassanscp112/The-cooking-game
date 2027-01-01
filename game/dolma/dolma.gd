@@ -81,21 +81,21 @@ func _lay() -> void:
 		["wash_bowl", on.call(0.195, 0.225)],
 		["filling_bowl", on.call(-0.170, 0.040)],              # behind the board at your right, so the arm that goes for it doesn't stand before the leaf
 		["water_jar", on.call(0.520, 0.280, 60)],
-		["veg_basket", on.call(0.720, 0.010)],
-		["pot_weight", on.call(0.765, -0.295, 30, 0.067)],         # on the wooden plates: it is used before they are
-		["rib_dish", on.call(-0.690, -0.030)],
+		["veg_basket", on.call(0.650, 0.000)],
+		["pot_weight", on.call(0.765, -0.290, 30)],
+		["rib_dish", on.call(-0.635, 0.020)],
 		["roll_board", on.call(0.046, -0.275, 180)],
 		["leaf_dish", on.call(0.430, -0.285)],
 		["sauce_jug", on.call(0.850, 0.290, 50)],
 		["saffron_cup", on.call(0.410, -0.030)],
 		["wide_pot", on.call(-0.355, -0.285, 40)],
-		["cloth_lid", Transform3D(Basis(Vector3.UP, bench.turn), Vector3(BENCH.x, BENCH_TOP + 0.012, BENCH.y))],         # on the tray: so the pot stands open
+		["cloth_lid", on.call(-0.855, -0.265)],                 # beside the stove: there it is needed, and nobody has to walk round the table for it
 		["big_tray", Transform3D(Basis(Vector3.UP, bench.turn), Vector3(BENCH.x, BENCH_TOP + 0.002, BENCH.y))],
-		["turner", on.call(-0.455, 0.030, 0)],               # behind the pot, and free when that has gone to the fire: only then it is used
-		["plate", on.call(0.765, -0.285, 40)],
-		["plate", on.call(0.765, -0.285, 170, PLATE_UP)],
-		["plate", on.call(0.765, -0.285, -80, PLATE_UP * 2.0)],
-		["plate", on.call(0.765, -0.285, 95, PLATE_UP * 3.0)],
+		["turner", on.call(-0.415, 0.030, 0)],               # behind the pot, and free when that has gone to the fire: only then it is used
+		["plate", on.call(0.930, 0.065, 40)],
+		["plate", on.call(0.930, 0.065, 170, PLATE_UP)],
+		["plate", on.call(0.930, 0.065, -80, PLATE_UP * 2.0)],
+		["plate", on.call(0.930, 0.065, 95, PLATE_UP * 3.0)],
 	]
 	for i in plan.size():
 		kitchen.make(plan[i][0], FIRST + i, plan[i][1])
