@@ -228,10 +228,15 @@ func _far() -> void:
 	# into a pot
 	if held and held.holders.is_empty():
 		k.go_home(held)                                     # else it may stand before the pot, and then the tap means it
-	var on := await alone("onion", _bare(0.10), 0.10)
-	await stand(on.global_position.x, -1.10, on.global_position)
-	await tap(at(on.global_position + Vector3.UP * 0.03))
-	await _arrives()
+	var on := thing("onion")
+	for x: float in [_bare(0.10), -0.35, 0.45]:
+		await _hands_empty()
+		on = await alone("onion", x, 0.10)
+		await stand(on.global_position.x, -1.10, on.global_position)
+		await tap(at(on.global_position + Vector3.UP * 0.03))
+		await _arrives()
+		if f.hand().held == on:                               # a long ladle may lie across it
+			break
 	var pot := thing("pot")
 	await stand(pot.global_position.x + 1.5, pot.global_position.z + 4.0, pot.global_position + Vector3.UP * 0.2)
 	await tap(at(pot.global_position + Vector3.UP * 0.20))
