@@ -6,6 +6,7 @@ extends RigidBody3D
 ## What lies in it or on it is its cargo: that stays put until the thing is tipped, then it slides to the low side and over the lip.
 
 const LAYER := 2                 # loose things
+const IN_A_POT := 8              # what swims in a soup is drawn on this layer: every lamp reaches it but the coals, for there is a pot in between
 const CARRIED := 8               # things in somebody's hand: only a look can find them, nothing bumps into them
 
 var id := 0

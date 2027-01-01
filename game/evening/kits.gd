@@ -209,7 +209,7 @@ func _beds() -> Array:
 
 func _shows(beds: Array, second_rest: bool) -> void:
 	var soup := kitchen.get_node_or_null("Liquids") as Liquids
-	for i in beds.size() if soup else 0:
+	for i in mini(beds.size(), soup.embers.beds.size()) if soup else 0:       # the old table of some checks has one
 		if beds[i] and not soup.embers.beds[i].visible:
 			var table := Places.table_of(["pot", "pot_2"][i])
 			var turned := (_stands(table) * Moves.flat(Places.TABLES[table][0], Places.TABLES[table][1]).affine_inverse()).basis if table else Basis()

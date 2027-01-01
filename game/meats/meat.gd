@@ -6,6 +6,8 @@ const LOOK := preload("res://meats/meat.gdshader")
 const DICED := preload("res://meats/meat_diced.gdshader")
 const SHADE := Vector3(0.345, 0.255, 0.165)      # the light on it away from the lanterns: the usual one turns its fat orange
 
+const BONY := ["tomahawk", "short_ribs", "beef_shank", "lamb_rack", "lamb_shank", "turkey_drum", "quail", "hen_wing"]
+
 var had := 0.0                   # so done it was when a knife first went through it
 var even := 0.0                  # and so done this piece was, at least, when it was cut once more
 var _much := 0.0
@@ -100,3 +102,19 @@ func unpack(data: PackedByteArray) -> void:
 		had = data[0] / 255.0
 		even = data[1] / 255.0
 		_tell()
+
+
+## Its bones don't shrink and don't bend: the meat draws back a little and never lies down like a cloth. As a Limb does
+func _shape_of(done: float, gone: float, melted: float, wet: bool) -> Vector3:
+	var s := super(done, gone, melted, wet)
+	return Vector3(lerpf(1.0, s.x, 0.40), lerpf(1.0, s.y, 0.40), 0.0) if kind in BONY else s
+
+
+func _soft_of(done: float, shape: Vector3, melted: float, wet: bool) -> float:
+	return super(done, shape, melted, wet) * (0.25 if kind in BONY else 1.0)
+
+
+func _look_worn() -> void:
+	if kind in BONY:
+		curled = 0.0
+	super()

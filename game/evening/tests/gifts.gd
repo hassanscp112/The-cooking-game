@@ -357,7 +357,7 @@ func _cozy() -> void:
 ## every way of cooking that is in the game: it can come into a running game, go, and come again, and leaves nothing behind
 func _real_ones() -> void:
 	for one: Dictionary in Worth.gifts():
-		if not one.has("parts") or not Gifts.there(one) or one.id == "mortar":
+		if one.get("parts", []).is_empty() or not Gifts.there(one) or one.id == "mortar":
 			continue
 		for p: String in one.parts:
 			k.drop_part(p)
