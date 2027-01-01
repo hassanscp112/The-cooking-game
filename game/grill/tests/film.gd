@@ -40,6 +40,7 @@ func mid() -> Vector3:
 func glance(to: Vector3, secs := 0.5) -> void:
 	var from := f.cook.head - f.cook.camera.global_basis.z * f.cook.head.distance_to(to)
 	var t := 0.0
+	f._after = Vector3.INF                                   # as when a hand moves the mouse
 	while t < secs:
 		await get_tree().process_frame
 		t += get_process_delta_time()
@@ -121,6 +122,7 @@ func _lamb() -> void:
 
 
 func _grill() -> void:
+	k.get_node("Day").set_to(float(OS.get_environment("HOUR")) if OS.has_environment("HOUR") else 18.1, 1)
 	var g := grill()
 	var ribs := k.make("lamb_rack", k.new_id(), Transform3D(Basis(), Vector3(0, 3, 0))) as Food
 	var beef := k.make("short_ribs", k.new_id(), Transform3D(Basis(), Vector3(0, 3, 1))) as Food
@@ -140,15 +142,24 @@ func _grill() -> void:
 	await lay(ribs, mid() - right * 0.06 - far * 0.09 + Vector3.UP * 0.05)
 	var bowl := thing("rub_bowl")
 	await step_to(bowl.global_position, -0.15)
-	f.look_to(bowl.global_position + Vector3.UP * 0.035)
-	await wait(0.3)
-	on()
+	await glance(mid(), 0.1)
 	await wait(0.5)
+	on()
+	await wait(0.4)
+	await glance(bowl.global_position + Vector3.UP * 0.030, 0.6)
+	for i in 12:                                             # the back straightens up again meanwhile
+		f.look_to(bowl.global_position + Vector3.UP * 0.030)
+		await get_tree().process_frame
+	print("  over the bowl '", f.job, "' ", main.hud._word)
 	await click()
 	await wait(0.6)
 	step_to(mid())
 	await glance(beef.global_transform * beef.heart(), 0.7)
-	await held(2.6)
+	await wait(0.5)
+	print("  with the spices '", f.job, "' ", main.hud._word, " in the hand ", f.hand().held)
+	await held(2.8)
+	await glance(steak.global_transform * steak.heart(), 0.4)
+	await held(1.6)
 	off("spices")
 	k.release(f.hand())
 	bowl.global_transform = bowl.home
@@ -162,7 +173,7 @@ func _grill() -> void:
 	for o: Food in [beef, steak, ribs]:
 		await glance(o.global_transform * o.heart(), 0.45)
 		await wait(0.2)
-		print("  turner over ", o.kind, " '", f.job, "' ", main.hud._word)
+		print("  turner over ", o.kind, " '", f.job, "' ", main.hud._word, " the eye ", g.to_local(c.head))
 		await click()
 		await wait(1.1)
 	off("turned")
@@ -177,14 +188,14 @@ func _grill() -> void:
 	await wait(0.6)
 	on()
 	await wait(0.4)
-	await held(4.6)
+	await held(5.2)
 	await glance(ribs.global_transform * ribs.heart(), 0.5)
 	await held(4.2)
 	off("sauce")
 	k.release(f.hand())
 	b.global_transform = b.home
 	f.look_to(mid())
-	await wait(6.0)
+	await wait(20.0)
 	on()
 	for o: Food in [beef, steak, ribs]:
 		await glance(o.global_transform * o.heart(), 0.5)

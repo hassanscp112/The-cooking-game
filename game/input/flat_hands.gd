@@ -470,6 +470,10 @@ func _turn(dt: float) -> void:
 		_after_near = _job.near() if state == WORK else 0.5
 		c.lean_near = _after_near
 		_after_low = _job.low() if state == WORK else 0.0
+		if _peek and state == WORK:                            # you were bent over it already when you began: you stay as near as that
+			_after_near = minf(_after_near, _peek.near)
+			c.lean_near = _after_near
+			_after_low = maxf(_after_low, _peek.low)
 		c.lean_low = _after_low
 		var d := goal - c.head
 		var to_yaw := c.yaw + wrapf(atan2(-d.x, -d.z) - c.yaw, -PI, PI)
@@ -504,8 +508,11 @@ func _turn(dt: float) -> void:
 			c.lean_to = _after
 		else:
 			c.lean_low = 0.0
-		_peek = _look_in() if c.lean_to == Vector3.INF and _after == Vector3.INF else {}
-		if _peek:
+		_peek = _look_in() if c.lean_to == _after else {}        # both are INF, or you are still bent over what you worked at
+		if _peek and _after != Vector3.INF:
+			c.lean_near = minf(_after_near, _peek.near)
+			c.lean_low = maxf(_after_low, _peek.low)
+		elif _peek:
 			c.lean_near = _peek.near
 			c.lean_low = _peek.low
 			c.lean_to = _peek.at

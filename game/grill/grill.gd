@@ -17,12 +17,16 @@ static var PLACES_ON := {
 	grill_turner = Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(-0.430, GrillFire.SHELF_HIGH, -0.200)),
 	serving_board = Transform3D(Basis(Vector3.UP, PI - 0.15), Vector3(-0.735, GrillFire.SHELF_HIGH, 0.085)),
 }
+const LAMP := Vector3(-0.752, 1.118, 0.206)                 # the flame in the lantern over the shelf, the same numbers are in tools/art/grill.py
+const NEAR := Vector2(0.38, 0.32)                            # so near one bends over what lies on the grate, and so much lower, see peeks()
 const ORDER := ["grate", "grill_turner", "bbq_pot", "rub_bowl", "herb_brush", "serving_board", "serving_board"]
 
 var kitchen: Kitchen
 var fire := GrillFire.new()
 var glaze := Glaze.new()
 var grate: Item
+var _flame := MeshInstance3D.new()
+var _lamp := OmniLight3D.new()
 var _smoke := 0.0
 var _hiss := 0.0                 # millilitres that came down since the last hiss
 var _next := 1.0
@@ -60,6 +64,7 @@ func _ready() -> void:
 	glaze.name = "Glaze"
 	glaze.kitchen = kitchen
 	add_child(glaze)
+	_light_lamp()
 	var boards := 0
 	for i in ORDER.size():
 		var k: String = ORDER[i]
@@ -80,6 +85,52 @@ func _ready() -> void:
 			n.night.lit(stuff())
 			for c: Color in _powders:
 				n.night.lit(_powders[c])
+
+
+func _light_lamp() -> void:
+	var body := Paint.part(FILE, "Lamp")
+	body.material_override = stuff()
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(body)
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE
+	_flame.mesh = q
+	var s := ShaderMaterial.new()
+	s.shader = preload("res://look/flame.gdshader")
+	s.set_shader_parameter("grit", preload("res://assets/scans/stone.png"))
+	s.set_shader_parameter("dots", Vector2(9, 13))
+	_flame.material_override = s
+	_flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_flame.transform = Transform3D(Basis.from_scale(Vector3(0.030, 0.052, 0.030)), LAMP)
+	add_child(_flame)
+	_lamp.light_color = Stations.COLOUR
+	_lamp.omni_range = 2.6
+	_lamp.omni_attenuation = 1.0
+	_lamp.position = LAMP + Vector3(0.06, 0.03, -0.08)
+	_burn()
+	add_child(_lamp)
+
+
+## it is lit at dusk, a little before the cart's, as at every station
+func _burn() -> void:
+	var on := Night.lamp(0, Day.hour - (Stations.AFTER if Day.hour < 12.0 else -Stations.BEFORE))
+	_flame.visible = on > 0.02
+	_lamp.visible = _flame.visible
+	var t := Time.get_ticks_msec() * 0.001
+	_lamp.light_energy = 0.95 * on * (0.94 + 0.05 * sin(t * 6.7 + 1.0) + 0.03 * sin(t * 12.1))
+
+
+## Who stands at it and looks at what lies on the bars bends over it: one wants to see the sizzle (see input/flat_hands.gd). Not with something
+## large in the hands, that needs the room
+func peeks(c: Cook, hit: Dictionary, already: bool) -> Dictionary:
+	var p := to_local(hit.position)
+	var me := to_local(Vector3(c.place.x, 0, c.place.y))
+	var more := 0.04 if already else 0.0
+	if Vector2(p.x, p.z).length() > 0.27 + more or absf(p.y - GrillFire.HIGH) > 0.10 + more or Vector2(me.x, me.z).length() > 1.05 + more * 4.0:
+		return {}
+	if c.hands.any(func(h: Hand) -> bool: return h.held != null and (h.held.is_vessel() and not h.held.card.has("dry") or h.held.card.has("tray") and not h.held.card.has("flips"))):
+		return {}
+	return {at = to_global(Vector3(0, GrillFire.HIGH, 0)), near = NEAR.x, low = NEAR.y}
 
 
 ## put down about here, the grate goes back onto its bowl and the tools onto their shelf
@@ -183,6 +234,7 @@ func _process(dt: float) -> void:
 		_drips(g, dt)
 		_tell_crusts(g, dt)
 	fire.frame(dt)
+	_burn()
 
 
 ## what came down between the bars: juice hisses, fat flames up, and what fell burns

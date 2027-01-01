@@ -526,6 +526,8 @@ func _hints() -> void:
 	var see := f.over if f.state in [FlatHands.FREE, FlatHands.CARRY] and is_instance_valid(f.over) and f.over != f.hand().held else null
 	if what == "add":                                          # not the pot: what goes in next
 		see = f.tray.next
+	elif see and f._job and f._job.title() == what and f._job.meant_one():
+		see = f._job.meant_one()
 	hud.named(Deeds.line(what, Names.of(see), Names.inside(see)) if Settings.now.names else "", f.at * hud.size / f.view_size if f.by_finger else Vector2.INF)
 	hud.hands(f.hand().held != null and f.state != FlatHands.TAKING, f.done, not (f.hand().held is Haul or f.hand().held is FireLoad), what == "add" or f.tray.pot != null, f._job == null and what in ["", "put", "throw", "sure", "offer"] or what == "put", f.laying.can_turn())
 

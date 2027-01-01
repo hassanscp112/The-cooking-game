@@ -7,6 +7,11 @@ extends RefCounted
 var f: FlatHands                 # the hands: f.cook, f.hand().held, f.cook.kitchen
 
 
+## the one thing among many that a click would be for, such as the steak under the turner: its name and how done it is stand under the dot. Or null
+func meant_one() -> Item:
+	return null
+
+
 ## the word for the little moving picture and for `f.job`
 func title() -> String:
 	return ""

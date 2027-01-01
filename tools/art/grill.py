@@ -1,7 +1,7 @@
 """The barbecue: a round bowl of iron on three legs with a grate over its coals, a wooden shelf at the cook's right hand, the long turner, and the round
 wooden boards on which it is served.
    python3 tools/art/grill.py game/grill
-Writes grill.glb (Stand, Grate, Turner, Board, Rub_Bowl, Rub_Heap). Metres, Y up, the cook stands at -Z. Stand: zero on the ground under the middle of the bowl.
+Writes grill.glb (Stand, Grate, Turner, Board, Rub_Bowl, Rub_Heap, Lamp). Metres, Y up, the cook stands at -Z. Stand: zero on the ground under the middle of the bowl.
 Grate and Board: zero in the middle of their underside. Turner: zero in the middle of the blade, the handle goes to +Z.
 All bars of the grate run the same way and nothing lies across them: they only lie on the hoop. The numbers in capitals stand in game/grill/grill.gd or part.gd too.
 Vertex colours as in game/look/scan.gdshader: r shade, g the second tile, b the third, a what the camp fire sees."""
@@ -216,6 +216,49 @@ def rub_heap():
     return p
 
 
+LAMP = (-.752, 1.118, .206)                          # its flame, over the far corner of the shelf: as high as it can be without standing before the food
+
+
+def lamp():
+    """a thin iron that grows out of the far corner of the shelf and bends over, and a round lantern of iron on it. Nothing in it crosses anything"""
+    p = Part()
+    x, y, z = LAMP
+    iron = lambda q: np.stack([.78 + .25 * smooth(1.30, .80, q[..., 1]), 0 * q[..., 0], 0 * q[..., 0], np.ones(q.shape[:2])], -1)
+    foot = V(-.884, SHELF[3] - .045, .232)
+    top = V(x, y + .118, z)
+    way = V(top[0] - foot[0], 0, top[2] - foot[2])
+    bend = [foot, foot + V(0, .12, 0), foot + V(-.004, .30, .001), foot + V(-.006, .44, .001)]
+    for a in np.linspace(.25, math.pi * .93, 8):             # over, and its end turns up a little for the ring
+        bend.append(V(foot[0], foot[1] + .47, foot[2]) + way * (1 - math.cos(a)) / 2 * 1.03 + V(0, .062 * math.sin(a), 0))
+    bend += [top + V(-.002, .006, 0), top + V(-.012, -.002, -.001)]
+    P, U = rods(bend, lambda i, a: .0062 - .0022 * min(1., i / 11), 6, TILE * .5, start=V(1, 0, 0), around=.1)
+    p.grid(P, U, iron(P))
+    ring = [top + V(.0, -.014 + .012 * math.cos(a), .012 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 11)]
+    rod(p, ring, .0021, 5, .9, .0, closed=True, caps=False)
+    here = V(x, y, z)
+    # a dish for the oil, and a roof like a hat
+    _round(p, [(.0, -.046), (.030, -.045), (.040, -.038), (.043, -.028), (.039, -.028), (.034, -.034), (.0, -.036)], iron, here)
+    _round(p, [(.050, .040), (.046, .046), (.028, .064), (.011, .078), (.007, .090), (.0, .092)], iron, here, True)
+    _round(p, [(.048, .040), (.026, .058), (.0, .066)], lambda q: iron(q) * np.array([.5, 1, 1, 1]), here)
+    for i in range(3):                                       # three uprights, none of them in front of another
+        a = .5 + i * 2 * math.pi / 3
+        o = V(math.cos(a), 0, math.sin(a))
+        rod(p, [here + o * .040 + V(0, -.032, 0), here + o * .043 + V(0, .004, 0), here + o * .041 + V(0, .046, 0)], .0024, 5, .9, .0)
+    rod(p, [here + V(0, -.037, 0), here + V(0, -.020, 0)], .0042, 5, 1.1, .0)                 # the wick
+    return p
+
+
+def _round(p, line, col, at, flip=False):
+    """a lathe that stands somewhere else"""
+    line = np.asarray(line, float)
+    an = np.arange(15) * 2 * math.pi / 14
+    P = np.stack([line[:, :1] * np.cos(an), np.repeat(line[:, 1:], 15, 1), line[:, :1] * np.sin(an)], -1) + at
+    P[:, -1] = P[:, 0]
+    L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
+    U = np.stack(np.broadcast_arrays(an / 2 / math.pi * max(line[:, 0]) * 6.3 / TILE, L[:, None] / TILE), -1)
+    p.grid(P, U, col(P), flip=flip, soft=True)
+
+
 if __name__ == '__main__':
     glb = Glb(2048)
     m = glb.material('Grill')
@@ -225,4 +268,5 @@ if __name__ == '__main__':
     board().put(glb, 'Board', m)
     rub_bowl().put(glb, 'Rub_Bowl', m)
     rub_heap().put(glb, 'Rub_Heap', m)
+    lamp().put(glb, 'Lamp', m)
     glb.save(os.path.join(sys.argv[1], 'grill.glb'))

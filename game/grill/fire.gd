@@ -23,7 +23,8 @@ func _body() -> void:
 	add_child(s)
 	_light.position = Vector3(0, 0.73, 0)
 	_light.omni_range = 0.75
-	_solid([[Vector3(0, 0.395, 0), 0.298, 0.79], [Vector3(-0.625, 0.776, 0), Vector3(0.280, 0.014, 0.250)], [Vector3(-0.840, 0.38, 0), Vector3(0.030, 0.38, 0.215)]])
+	_solid([[Vector3(0, 0.395, 0), 0.298, 0.79], [Vector3(-0.625, 0.776, 0), Vector3(0.280, 0.014, 0.250)], [Vector3(-0.840, 0.38, 0), Vector3(0.030, 0.38, 0.215)],
+		[Vector3(-0.889, 1.00, 0.232), Vector3(0.009, 0.21, 0.009)], [Vector3(-0.752, 1.125, 0.206), Vector3(0.042, 0.055, 0.042)]])      # the iron that carries the lantern, and that
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE
 	var mm := MultiMesh.new()
