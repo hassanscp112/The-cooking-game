@@ -62,6 +62,10 @@ func begin(on: Item, _spot: Vector3) -> void:
 	_crack = null
 
 
+func alone(t: float) -> Vector2:
+	return _crack.alone(t) if _crack else Vector2.ZERO
+
+
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	if _crack:
 		return _crack.frame(dt, drag)
