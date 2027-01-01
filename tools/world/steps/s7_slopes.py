@@ -292,14 +292,14 @@ class Ground:
             out = np.zeros_like(s.z)
             for R in (20., 60., 200., 600., 1800.):
                 n = int(R / s.cell) * 2 + 1
-                if 3 <= n <= min(s.z.shape): out = np.maximum(out, minimum_filter(maximum_filter(s.z, n, mode='nearest'), n, mode='nearest') - s.z)
+                if 3 <= n <= min(s.z.shape): out = np.maximum(out, gaussian_filter(minimum_filter(maximum_filter(s.z, n, mode='nearest'), n, mode='nearest'), .12 * R / s.cell) - s.z)      # smoothed: the filters are square, lakes of cold air are not
             return gaussian_filter(out, 1)
         return s._once('hollow', make)
 
     def ground_warm(s, month): return s.warm(month, None, 1.)
 
     def cold_air(s, month):
-        d = s._hollow(); night = sum(sun_at(s.lat, month, h)[0] < 0 for h in np.arange(.5, 24)); floor = s._once('floor', lambda: gaussian_filter(maximum_filter(d, int(min(600 / s.cell, 150)) * 2 + 1), 2)); fill = np.clip((d / np.maximum(floor, 1) - .35) / .5, 0, 1)
+        d = s._hollow(); night = sum(sun_at(s.lat, month, h)[0] < 0 for h in np.arange(.5, 24)); floor = s._once('floor', lambda: gaussian_filter(maximum_filter(d, int(min(600 / s.cell, 150)) * 2 + 1), max(2, min(100 / s.cell, 40)))); fill = np.clip((d / np.maximum(floor, 1) - .35) / .5, 0, 1)
         return (COLD * np.maximum(d, 0) ** .35 * fill * s.clear[month] * (1 - math.exp(-night / 5)) * np.exp(-np.maximum(.75 * s.gusts[month] - 1, 0) / 6) * np.clip(1.3 - s.slope, .3, 1)).astype('f4')
 
     def warm(s, month, hour=None, part=.35):
