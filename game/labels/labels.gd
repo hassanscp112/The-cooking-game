@@ -57,7 +57,7 @@ const THINGS := {
 	water_jug = ["water", JUG, 0], water_jar = ["water", JUG, -38], sauce_jug = ["sauce", JUG, -22],
 	lemon_jug = ["lemon", LITTLE, -7], tahini_jug = ["tahini", LITTLE, -7], yogurt_jug = ["yogurt", LITTLE, -7],
 	oil_cruet = ["oil", CRUET, -7], honey_pot = ["honey", POT, 135],
-	rice_sack = ["rice", SACK, 129], small_rice_sack = ["rice", SMALL, 113], lentil_sack = ["lentils", SMALL, -30], pea_sack = ["peas", SMALL, 43], flour_sack = ["flour", SMALL, 62],
+	rice_sack = ["rice", SACK, 129], small_rice_sack = ["rice", SMALL, 113], lentil_sack = ["lentils", SMALL, -30], pea_sack = ["peas", SMALL, 43], chickpea_sack = ["chickpeas", SMALL, 43], flour_sack = ["flour", SMALL, 62],
 }
 ## the two on the cart are of one kind and differ in what is in them. And the oil in the pantry stands another way round than the one at the mortar
 const NUMBERS := {2: ["cream", JUG, 0], 3: ["water", JUG, 0], 39719: ["oil", CRUET, -35]}

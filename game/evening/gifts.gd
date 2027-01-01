@@ -620,7 +620,10 @@ func _bundle(i: int, at: Transform3D) -> Item:
 	if it and it.kind != kind:
 		kitchen.remove_item(it.id)
 		it = null
-	return it if it else kitchen.make(kind, FIRST + i, at)
+	if it == null:
+		it = kitchen.make(kind, FIRST + i, at)
+	it.holds_what = Names.gift(slots[i].id)
+	return it
 
 
 # ------------------------------------------------------------ and where it goes
