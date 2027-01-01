@@ -133,6 +133,7 @@ var _joined := 0                 # frames until the free hand lets go of the han
 var _bare := false               # this job is done with an empty hand
 var tray := SideTray.new()       # the tray in the left hand
 var laying := Laying.new()       # where the thing in the hand will lie, and how
+var empty := OwnPlace.new()      # the empty place it left behind catches it first
 
 
 ## how high a hand carries its thing
@@ -160,6 +161,7 @@ class Rest:
 func _init() -> void:
 	tray.f = self
 	laying.f = self
+	empty.f = self
 	for n in ResourceLoader.list_directory("res://input/jobs"):
 		if n.ends_with(".gd"):
 			var j: HandJob = load("res://input/jobs/" + n).new()
@@ -290,6 +292,7 @@ func frame(dt: float) -> void:
 		_hurled = false
 		_wind_up()
 	_see()
+	empty.look()
 	laying.frame(dt)
 	_flying()
 	_spin = lerpf(_spin, angle_difference(_yaw, cook.yaw) / maxf(dt, 0.001), 1.0 - exp(-dt * 40.0))
@@ -1510,6 +1513,7 @@ func _fills(a: Item, b: Item) -> bool:
 
 
 func _start_take(it: Item) -> void:
+	empty.leaves(it)
 	if it.inside and SideTray.is_one(it.inside):
 		tray.took(it)
 	over = it
@@ -2673,6 +2677,10 @@ func _find_place(anywhere := false) -> void:
 		return
 	_place_for = _spot
 	var it := hand().held
+	if empty.to != null and _spot == empty.to.origin:
+		_place = empty.to
+		_place_ok = true
+		return
 	if it is FireLoad:                                        # upright on the ground, whatever is left of it
 		_place = it.stands(cook, _spot)
 		_place_ok = true
