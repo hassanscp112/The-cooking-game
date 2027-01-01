@@ -45,7 +45,7 @@ func _lying() -> Dictionary:
 	for it in k.items:
 		if it.global_position.y < -10.0:                     # baskets that come with the kitchen cart wait out of sight
 			continue
-		if (it.id < 100 or it.id >= 6000 and it.id < 6020) and not it is Food or it.id >= 6900 and it.id < 6910 or it.id in [39500, 39501, 39502, 39503, 39510, 39511, 39512, 39513, 39520, 39600, 39860, 39861, 39803, 39804]:
+		if (it.id < 100 or it.id >= 6000 and it.id < 6020) and not it is Food or it.id >= 6900 and it.id < 6910 or it.id in [39500, 39501, 39502, 39503, 39510, 39511, 39512, 39513, 39514, 39515, 39520, 39600, 39860, 39861, 39803, 39804]:
 			out[it.id] = it.kind
 	return out
 
