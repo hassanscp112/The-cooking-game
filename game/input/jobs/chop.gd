@@ -67,6 +67,7 @@ var _spot := Vector3.INF                 # the last chop
 var _halved := {}                        # number -> how often a big piece fell in two here
 var _slicer: HandJob                     # cut.gd, if it came from there without letting go
 var _thick: Food                         # what that has to slice first
+var _waiting := []                       # [which, from which side, where]: big pieces under the blade that fall in two in the next pictures. All at once a phone would stop
 var _rng := RandomNumberGenerator.new()
 
 
@@ -669,19 +670,27 @@ func go_on(from: HandJob, food: Food) -> void:
 	f._job = self
 	f.over = food
 	var at: Vector3 = from._at
-	begin(food, at)
+	begin(food, at, true)
 	_slicer = from
 	_at = at
 	_start_at = at
 
 
-func begin(on: Item, at: Vector3) -> void:
+## `coming`: straight from slicing. Then the heap that is the least fine yet has its turn, wherever you came over
+func begin(on: Item, at: Vector3, coming := false) -> void:
 	var food := on as Food
 	_aim = at
 	_pressed = true
 	_choose(food)
 	_pile = _gather(food)
 	_find_place(food)
+	if coming:
+		_mid = food.global_transform * food.heart()
+		var next := _coarser()
+		if next:
+			food = next
+			_food = next
+			_pile = _gather(next, _times(next) + 3)
 	_high = maxf(_high if f.hand().held and _here() else 0.0, _top + hop)
 	_lays.clear()
 	_lay = {}
@@ -767,23 +776,32 @@ func _begin_pass(dir: float) -> void:
 
 ## the end of the heap: the knife comes back across what it has cut. Every second time the hands scrape it together first
 func _next_pass() -> void:
+	_halve(99)
 	_passes += 1
 	_thick = _left_over()
 	if _thick:
+		return
+	if _passes > 2 and _on_to_coarser():
 		return
 	_ahead_now = _way_through()
 	if _passes % 2:
 		_swing()
 		return
 	_take_more()
+	if not _on_to_coarser():
+		_push_together(true)
+
+
+## another heap lies there that is less fine than this one: on with that
+func _on_to_coarser() -> bool:
 	var next := _coarser()
-	if next:
-		_cuts().lie(_pile, _wood(_pile[0]))
-		_pile = _gather(next, _times(next) + 3)
-		_food = next
-		_start_pile()
-		return
-	_push_together(true)
+	if next == null:
+		return false
+	_cuts().lie(_pile, _wood(_pile[0]))
+	_pile = _gather(next, _times(next) + 3)
+	_food = next
+	_start_pile()
+	return true
 
 
 # ---------------------------------------------------------------- the left hand
@@ -942,6 +960,7 @@ func _tempo() -> float:
 ## One beat of the knife: down through all of it, up again. The tip stays low, the handle does the work
 func _rock(dt: float, n: Vector3) -> void:
 	var was_at := _phase
+	_halve(2)
 	var high := _pile_high()
 	if _phase < 0.12 and _rate < 0.02 and _spot != Vector3.INF and _flat(_at - _spot).length() < 0.0012:
 		_reach(_floor + high + hop, dt)                          # nothing new to cut here: it waits
@@ -952,6 +971,7 @@ func _rock(dt: float, n: Vector3) -> void:
 	_high = _floor + 0.0004 + top * (0.5 + 0.5 * cos(TAU * minf(_phase, 1.0)))
 	if _phase >= 0.24 and not _went:
 		_went = true
+		_halve(99)
 		var lean := n.rotated(Vector3.UP, _wobble)
 		_wobble = 0.0 if _passes < 2 else _rng.randfn(0.0, 0.10)
 		_spot = _at
@@ -971,7 +991,27 @@ func _go_through(prey: Array[Food], n: Vector3) -> void:
 		if _mincer().small(food):
 			little.append(food)
 			continue
-		var piece: Food = _cuts().part(food, n, _at)
+		_waiting.append([food, n, _at])
+	_halve(1)
+	if little:
+		_mincer().chop(little, n, _at)
+	if prey:
+		_cutting += 1
+		_cuts().last = Time.get_ticks_msec()
+		_cuts().made += 1
+		_sound(prey[0], prey.size())
+
+
+## so many of them now
+func _halve(most: int) -> void:
+	while _waiting and most > 0:
+		most -= 1
+		var w: Array = _waiting.pop_front()
+		if not is_instance_valid(w[0]) or not w[0] in _pile or not w[0].mine():
+			continue
+		var food: Food = w[0]
+		var n: Vector3 = w[1]
+		var piece: Food = _cuts().part(food, n, w[2])
 		if piece:                                               # two pieces now, and both stay in the pile
 			if _halved.size() > 400:
 				_halved.clear()
@@ -983,13 +1023,6 @@ func _go_through(prey: Array[Food], n: Vector3) -> void:
 			piece.global_position -= n * signf(out.dot(n)) * gap
 			_pile.append(piece)
 			piece.keep_still()
-	if little:
-		_mincer().chop(little, n, _at)
-	if prey:
-		_cutting += 1
-		_cuts().last = Time.get_ticks_msec()
-		_cuts().made += 1
-		_sound(prey[0], prey.size())
 
 
 func _sound(food: Food, many: int) -> void:
@@ -1037,6 +1070,7 @@ func busy() -> bool:
 
 
 func _rest() -> void:
+	_halve(99)
 	_look_after()
 	if _pile:
 		_cuts().lie(_pile, _wood(_pile[0]))

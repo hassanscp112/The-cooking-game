@@ -265,7 +265,7 @@ func _quick() -> void:
 	await look(there(0.10, 0.0))
 	f.grip = true
 	await wait(0.6)
-	for i in 34:
+	for i in 44:
 		await swipe(-0.6 if i % 2 == 0 else 0.6, 0.45)
 	f.grip = false
 	await wait(1.5)
@@ -292,7 +292,7 @@ func _full() -> void:
 	await wait(0.7)
 	await swipe(-1.2, 5.0)
 	check("one way over the board cuts most of them", uncut().size() <= 2, uncut())
-	for i in 12:
+	for i in 16:
 		await swipe(1.0 if i % 2 == 0 else -1.0, 1.6)
 	f.grip = false
 	await wait(1.5)
@@ -327,7 +327,7 @@ func _loose_ends() -> void:
 	await wait(0.6)
 	await swipe(-1.0, 3.5)
 	_watch = true
-	for i in 12:
+	for i in 16:
 		await swipe(0.8 if i % 2 == 0 else -0.8, 1.2)
 	f.grip = false
 	await wait(1.5)
