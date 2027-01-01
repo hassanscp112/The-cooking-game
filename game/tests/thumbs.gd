@@ -212,6 +212,10 @@ func _far() -> void:
 		check("  and it took no longer than the way", secs < 5.0, secs)
 	# and it goes somewhere else the same way
 	var goal := Vector3(0.25, Kitchen.TOP, 0.15)
+	for x: float in [0.25, 0.05, -0.15, -0.35, 0.45]:        # where no part before this one left anything
+		if k.items.all(func(i: Item) -> bool: return Vector2(i.global_position.x - x, i.global_position.z - goal.z).length() > 0.18):
+			goal.x = x
+			break
 	await stand(-2.5, 4.5, goal)
 	var held := f.hand().held
 	await tap(at(goal))

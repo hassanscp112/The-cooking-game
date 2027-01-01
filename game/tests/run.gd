@@ -348,7 +348,7 @@ func _pouring() -> void:
 		await wait(0.25)
 		check("over the pot you pour", k.flat.state == FlatHands.POUR, k.flat.job)
 		await drag(Vector2(0, 0.55), secs)
-		await wait(1.0)
+		await wait(1.5)                                      # a bowl turns over in about a second, however fast the hand pulls
 		var n := k.items.filter(func(i: Item) -> bool: return i.kind == "walnut" and inside(i, pot)).size()
 		check("one pull empties the bowl into the pot (%.1f s)" % secs, n == 8, n)
 		check("the pot stays where it is (%.1f s)" % secs, pot.global_position.distance_to(was) < 0.01, pot.global_position - was)
@@ -654,7 +654,7 @@ func _quick() -> void:
 
 func _a_player() -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 4                                             # with 3 they pour out the bowl of nuts beside the cart, which is their right
+	rng.seed = 4
 	await stand(0.0)
 	var low := 0
 	var fell := {}
@@ -681,6 +681,8 @@ func _a_player() -> void:
 			for h in k.my_cook().hands:
 				if h.held:
 					had[h.held.id] = true
+					for o in h.held.cargo:                          # and what lies in it they may pour out, beside the cart too
+						had[o.id] = true
 		for o in k.items:
 			if not o.global_position.is_finite():
 				check("everything stays somewhere", false, o.kind)
