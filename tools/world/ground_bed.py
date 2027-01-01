@@ -21,8 +21,8 @@ def _bed(a, b, wa, wb, R, x0, y0, dx, n, m):
 
 
 @njit(cache=True)
-def _sides(a, b, wa, wb, la, lb, bank, R, x0, y0, dx, n, m):
-    """how high the ground may stand at the most beside all rivers, so that no bank is a wall: from the water's edge up as steep as soil holds"""
+def _sides(a, b, wa, wb, la, lb, bank, steep, R, x0, y0, dx, n, m):
+    """how high the ground may stand at the most beside all rivers, so that no bank is a wall: from the water's edge up as steep as soil holds, and beside a brook that falls steeply as steep as its slope"""
     low = np.full((n, m), 1e9)
     for k in range(len(a)):
         W = max(wa[k], wb[k]) / 2 + R[k]; dxs, dys = b[k, 0] - a[k, 0], b[k, 1] - a[k, 1]; l2 = max(dxs * dxs + dys * dys, 1e-9); r = 1.2 + .5 * bank[k]
@@ -30,7 +30,7 @@ def _sides(a, b, wa, wb, la, lb, bank, R, x0, y0, dx, n, m):
         for i in range(max(i0, 0), min(i1, n)):
             for j in range(max(j0, 0), min(j1, m)):
                 x, y = x0 + j * dx - a[k, 0], y0 + i * dx - a[k, 1]; t = min(max((x * dxs + y * dys) / l2, 0.), 1.); d = np.hypot(x - t * dxs, y - t * dys) - .5 * (wa[k] + t * (wb[k] - wa[k]))
-                h = la[k] + t * (lb[k] - la[k]) + bank[k] * min(max(d, 0.) / r, 1.) + .9 * max(d - r, 0.) + .05
+                h = la[k] + t * (lb[k] - la[k]) + bank[k] * min(max(d, 0.) / r, 1.) + steep[k] * max(d - r, 0.) + .05
                 if h < low[i, j]: low[i, j] = h
     return low
 
@@ -94,7 +94,7 @@ class Bed:
         if not len(s.p): return z, water, flow, np.full((n, m), 1e9)
         i, j, t, u = pieces(s, 1.5); mix = lambda v, t: v[i] + (v[j] - v[i]) * (t if v.ndim == 1 else t[:, None]); R = np.minimum(2. + 6. * s.bank[i], 14.); we, be = ends(s, s.w), ends(s, s.bank); wa, wb = s.w[i] + (we[i] - s.w[i]) * t, s.w[i] + (we[i] - s.w[i]) * u; at_ = lambda v, p: v[np.clip(((p[:, 1] - y0) / dx + .5).astype(int), 0, n - 1), np.clip(((p[:, 0] - x0) / dx + .5).astype(int), 0, m - 1)]
         for _ in range(2):                                     # a brook that comes to a deeper river comes down to it in time
-            la, lb = mix(s.level, t), mix(s.level, u); over = at_(ndimage.maximum_filter(z, int(9 / dx)), mix(s.p, .5 * (t + u))) - np.minimum(la, lb); low = _sides(mix(s.p, t), mix(s.p, u), wa, wb, la, lb, s.bank[i], np.clip(over / .9 + 2, R, 32.), x0, y0, dx, n, m); s.level = np.minimum(s.level, at_(low, s.p))
+            la, lb = mix(s.level, t), mix(s.level, u); over = at_(ndimage.maximum_filter(z, int(9 / dx)), mix(s.p, .5 * (t + u))) - np.minimum(la, lb); low = _sides(mix(s.p, t), mix(s.p, u), wa, wb, la, lb, s.bank[i], .9 + s.S[i], np.clip(over / (.9 + s.S[i]) + 2, R, 32.), x0, y0, dx, n, m); s.level = np.minimum(s.level, at_(low, s.p))
             for p in np.argsort(-s.level, kind='stable'):
                 if s.to[p] >= 0: s.level[s.to[p]] = min(s.level[s.to[p]], s.level[p])
         who, at, off, far = _bed(mix(s.p, t), mix(s.p, u), wa, wb, R, x0, y0, dx, n, m)

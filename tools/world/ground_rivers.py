@@ -180,13 +180,16 @@ class Rivers:
             top = s.z + .7; go = np.ones(len(s.p), bool)
             for i in (1, 2, 3): h = np.nan_to_num(ground(s.p + side * d * i * step), nan=1e9); high = np.where(i == 2, np.minimum(high, h), high); go &= h < top; low = np.where(go, np.minimum(low, h + .6 * s.S * i * step), low)
         if still is not None:
-            h = still(s.p); there = np.isfinite(h); since = np.where(there, 0., 1e9); lake = np.where(there, h, 0.)
-            for p in s.order[::-1]:                            # a river that has just left a lake doesn't run back into it, and begins as high as the lake
-                e = s.to[p]
-                if e >= 0 and not there[e] and s.up[e] == p and since[p] < 1e8: since[e] = since[p] + np.hypot(*(s.p[p] - s.p[e])); lake[e] = lake[p]
-            out = (since < 90) & ~there; s.born |= there & k & ~there[s.to]; k &= ~s.born; s.z = np.where(s.born, lake, np.where(out, np.minimum(s.z, lake - .002 * since), s.z))
-            for d in (-1, 1):
-                for i in (3, 2, 1): q = s.p + side * d * i * step; h = still(q); m = np.isfinite(h) & k & ~out; s.p[m] = q[m]; s.z[m] = h[m]; s.to[m] = -1; k &= ~m
+            n = len(s.p); near = np.full(n, 9); shore = s.p.copy(); lake = np.zeros(n)
+            for i in (3, 2, 1, 0):
+                for d in (-1, 1): q = s.p + side * d * i * step; h = still(q); m = np.isfinite(h); near[m] = i; shore[m] = q[m]; lake[m] = h[m]
+            runs = {}; of = np.full(n, -1); up = np.full(n, -1); e = np.flatnonzero(k); up[s.to[e][s.up[s.to[e]] == e]] = e[s.up[s.to[e]] == e]
+            for p in s.order[::-1]:                            # a stretch of river that runs along or through standing water
+                if near[p] < 9: q = up[p]; of[p] = of[q] if q >= 0 and near[q] < 9 else p; runs.setdefault(of[p], []).append(p)
+            for L in runs.values():
+                c = near[L]; first = int(np.argmin(c)); last = len(L) - 1 - int(np.argmin(c[::-1])); e = s.to[L[-1]]; goes = e >= 0 and near[e] == 9 and up[e] == L[-1] and lake[L[last]] > .05      # out of a lake it goes on, out of the sea it doesn't
+                end = L[first:last] if goes else L[first:]; s.p[end] = shore[end]; s.z[end] = lake[end]; s.to[end] = -1; k[end] = False
+                if goes: q = L[last]; s.p[q] = shore[q]; s.z[q] = lake[q]; s.born[q] = True; k[q] = False; rest = L[last + 1:]; s.z[rest] = np.minimum(s.z[rest], lake[q] - .002 * np.arange(1, len(rest) + 1))
             s.up[(s.up >= 0) & (s.to[s.up] < 0)] = -1; s.order = _order(s.to, np.bincount(s.to[s.to >= 0], minlength=len(s.p)))
         part = np.clip(np.log2(np.maximum(s.a, 1) / 20000.) / np.log2(big / 20000.), 0, 1); rise = np.where((high < 1e8) & (s.a < 4 * big) & ~s.born, high - 2 * step * np.minimum(.1 + .45 * part, s.lean), -np.inf)        # the source of a stream lies in open ground, not in a ditch
         for p in s.order:
