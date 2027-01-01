@@ -481,6 +481,10 @@ func _hops(it: Item, l: Lot, dt: float) -> void:
 	if l.heap.deep_at(q.x, q.y) < 0.002:
 		return
 	var from := it.drawn() * Vector3(q.x, l.heap.high_at(q.x, q.y) + 0.002, q.y)
+	if balls.has(it.id) and is_instance_valid(balls[it.id]) and balls[it.id].visible:
+		balls[it.id].hop()
+		Sfx.play("grain_tick", from, _rng.randf_range(0.14, 0.32), _rng.randf_range(0.6, 0.9))
+		return
 	var c := (Grain.line(l.kind()).raw as Color).lerp(Color(0.55, 0.30, 0.10), smoothstep(0.1, 0.6, l.toast) * 0.8)
 	rain.fling(from, Vector3(_rng.randf_range(-0.12, 0.12), _rng.randf_range(0.45, 0.95), _rng.randf_range(-0.12, 0.12)), 0.0, c, 0.0, 0.55 * float(Grain.line(l.kind()).size))
 	Sfx.play("grain_tick", from, _rng.randf_range(0.10, 0.28), _rng.randf_range(0.85, 1.3))

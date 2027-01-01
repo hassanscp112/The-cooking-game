@@ -225,10 +225,13 @@ func _at(station: String, kinds: String, how: String, at: String) -> void:
 				await get_tree().physics_frame
 		was = float(t)
 		await super._do("wait 0.4")
+		if station == "pot":                                 # its colour is mixed in pictures that nobody draws meanwhile
+			on.soups.flows[on.pot().id].begin(on.soups.brews[on.pot().id].colour())
+			await super._do("wait 0.1")
 		await super._do("shot %s_%s_%s_%03d" % [station, kinds.replace("+", "_"), how, int(t)])
 		var there := some.filter(func(o: Variant) -> bool: return is_instance_valid(o) and main.kitchen.thing(o.id) != null)
 		print("AT %s %s %s %s: %d left | %s" % [station, kinds, how, t, there.size(), " ".join(there.slice(0, 2).map(func(o: Item) -> String:
 			var m := on.all.of(o)
 			return "%s d%.2f b%.2f gone %.2f melted %.2f worn %s" % [o.kind, m.done, m.brown, m.gone, m.melted, (o as Food).worn if o is Food else Vector3.ZERO]))])
 		if station in ["pot", "dry"]:
-			print("   in it ", on.soups.brews[on.pot().id].parts)
+			print("   in it ", on.soups.brews[on.pot().id].parts, " looks ", on.soups.brews[on.pot().id].colour(), " pure ", on.soups.brews[on.pot().id].pure())
