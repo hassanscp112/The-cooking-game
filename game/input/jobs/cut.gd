@@ -1,8 +1,8 @@
 extends HandJob
 ## Cutting with the knife on a flat screen. Aim at a food: the knife waits over that place, square across it, and a fine line
 ## on the food shows where it will go through.
-## Press, and it chops there. Keep pressing, and it goes on chopping in a steady beat while your movement slides it along:
-## slowly for thin slices, fast for thick ones. Where nothing is left to cut it just waits. The wheel or a second finger turns it.
+## Press, and it chops there. Keep pressing, and it goes on chopping in a steady beat towards where most of the food still lies.
+## Your own movement slides it along: slowly for thin slices, fast for thick ones. Where nothing is left to cut it just waits. The wheel or a second finger turns it.
 ## Still pressing, push away along the blade, or on past the end: the knife turns flat, takes the slices with it and comes along, see sweep.gd.
 ##
 ## This only says where the knife is. That something falls apart is the business of Cuts, which watches the edge.
@@ -34,6 +34,7 @@ var push := 0.85                 # at most this fast through food
 var rise := 1.05
 var wind := 0.0                  # so high over the food it has to be before it comes down: a heavy tool is swung
 var patience := 0.15             # seconds the blade may take to follow, down on the board
+var calm := 0.030                # metres a second it goes along by itself while you only hold
 var pull := 0.024                # a hand can't change its speed faster than this: metres a frame, so that the arm keeps up at any frame rate
 
 var _food: Food                  # what I cut
@@ -89,6 +90,19 @@ func needs_room() -> bool:
 
 func motion() -> String:
 	return "up" if _shows_way() else "side"
+
+
+## on into what is left of it, slice after slice, and no further. Never on an animal: a leg that comes off must be meant
+func alone(_t: float) -> Vector2:
+	if not is_instance_valid(_food) or _food.on_body or not _pressed or _owes:
+		return Vector2.ZERO
+	var n := _blade.cross(Vector3.UP)
+	var span := _food.span(n)
+	var s := _at.dot(n)
+	var on := signf((span.x + span.y) * 0.5 - s)
+	if (span.y - s if on > 0.0 else s - span.x) < maxf(calm * beat * 1.6, SLICE * 2.0):
+		return Vector2.ZERO
+	return toward(n * on) * calm / (FINGER if f.by_finger else MOUSE)
 
 
 ## There are slices enough, and you have never pushed any away: the little moving picture shows it

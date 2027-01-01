@@ -20,6 +20,9 @@ const SEE := 0b1011              # table, loose things, things in hands
 const TOSS := 14.0               # so far you can aim a throw
 const LOW := 0.55                # what lies lower than this over the ground is no table's business
 const ARM := 1.75                # so near a friend can be shoved, or handed something
+const WAITS := 0.28              # seconds you hold still until the hands go on by themselves: longer than any click
+const WAITS_AGAIN := 0.55        # and after a movement of your own
+const SHAKES := 0.05             # heights of the picture a second: slower than this nobody means it
 const CATCH := 0.62              # so near a thing has to fly past an empty hand
 
 enum { FREE, TAKING, CARRY, OUT, PUTTING, POUR, STIR, WORK, HURL }
@@ -91,6 +94,9 @@ var _arch := 0.0                 # and how high it goes over things
 var _yaw_v := 0.0
 var _pitch_v := 0.0
 var lay_at := Vector3.INF        # a job that ends says so: it was only a click, put the thing down there
+var _still := 0.0                # seconds since you last moved while you press
+var _goes := 0.0                 # and since the hands go on by themselves because of that
+var _scoops := false             # this press began with an empty ladle: a click is one scoop
 var _ending := false             # let go, but the job still finishes something by itself
 var _off := false                # you walked away from a job: it ends as if you had let go
 var _felt := 0.0                 # 0..1 how much the hands swing along with your steps: not while they work
@@ -214,6 +220,8 @@ func _go(to: int) -> void:
 	if to not in [TAKING, CARRY, OUT]:
 		_well = null
 	_ending = false
+	_still = 0.0
+	_goes = 0.0
 	if not on:                                              # a job that already holds the thing ready goes straight on: no new way there
 		_r.turn_to()
 
@@ -334,16 +342,16 @@ func frame(dt: float) -> void:
 				_go(CARRY)
 		STIR:
 			_do_stir(dt)
-			var wide := is_instance_valid(_vessel) and _vessel.round_part() > 0.45      # in the big pot nobody would find a small ladle again: there a click is one scoop
-			if up or wide and not now:
-				if _moved > 0.6:
+			var one := _scoops or is_instance_valid(_vessel) and _vessel.round_part() > 0.45      # a click is one scoop, and in the big pot nobody would find a small ladle again
+			if up or one and not now:
+				if _moved > 0.6 or _goes > 1.5:
 					done.stir = true
-				if not wide and _t < 0.22 and _moved < 0.03:              # just a click: leave it standing in there
+				if not one and _t < 0.22 and _moved < 0.03:              # just a click: leave it standing in there
 					_leave_ladle()
-				elif not wide or _t > 0.55:
+				elif not one or _t > 0.55:
 					_go(CARRY)
 		WORK:
-			var goal := _job.frame(dt, drag)
+			var goal := _job.frame(dt, drag + _by_itself(dt))
 			var pace := _job.pace()
 			if h.held and h.turning() and h.aim and goal.is_equal_approx(h.held.global_transform):      # "it stays where it is", while it turns in the hand: then the hand stays
 				goal = h.aim * h.leads().affine_inverse()
@@ -367,7 +375,7 @@ func frame(dt: float) -> void:
 				var name := _job.title()
 				var click := _t < 0.22 and _moved < 0.03 and _job.click_takes() and _meet == null
 				_job.end(_moved, _t)
-				if _moved > 0.1:
+				if _moved > 0.1 or _goes > 0.8:
 					done[name] = true
 				if click and is_instance_valid(over) and _could_take(over):                  # only a click: you want that one in your other hand
 					_meet = null
@@ -2276,6 +2284,7 @@ func _use() -> void:
 			_go(POUR)
 		"stir":
 			_vessel = over
+			_scoops = hand().held.kind == "ladle" and not cook.kitchen.ask("pours", hand().held)
 			_ring = Vector2(0.03, 0.03)
 			_soft = _ring
 			_soft_v = Vector2.ZERO
@@ -2714,12 +2723,23 @@ func _over_lip(v: Item, tip: float) -> Transform3D:
 
 
 func _pour(dt: float) -> void:
-	_tip = clampf(_tip + drag.y * 3.6, 0.0, 1.7)
+	_tip = clampf(_tip + drag.y * 3.6 + (dt * 0.9 if _was and _t > WAITS else 0.0), 0.0, 1.7)
 	var show := maxf(_tip, 0.22 * smoothstep(0.05, 0.25, _t))        # it leans a little by itself: go on
 	var e := Glide.ease_to(_shown_tip, _tip_v, show, 0.13, dt)
 	_shown_tip = e.x
 	_tip_v = e.y
 	_carry(dt, _over_lip(_vessel, _shown_tip), 0.42)
+
+
+## Nobody has to move to get work done: whoever only holds gets the movement of this work (HandJob.alone), calm and even. The first movement of
+## your own takes over at once, and when you hold still again it goes on
+func _by_itself(dt: float) -> Vector2:
+	_still = 0.0 if drag.length() > SHAKES * dt else _still + dt
+	var since := _still - (WAITS if _moved < 0.03 else WAITS_AGAIN)
+	if since < 0.0 or _ending or not _was:
+		return Vector2.ZERO
+	_goes += dt
+	return (_job.alone(since) if state == WORK else HandJob.rounds(since, 0.32, 1.9)) * smoothstep(0.0, 0.25, since) * dt
 
 
 ## the mouse's little steps, rounded off
@@ -2752,7 +2772,7 @@ func _in_pot(v: Item) -> Transform3D:
 
 
 func _do_stir(dt: float) -> void:
-	_ring = (_ring + drag * 0.62).limit_length(maxf(0.02, _vessel.round_part() - hand().held.round_part() - 0.024))
+	_ring = (_ring + (drag + _by_itself(dt)) * 0.62).limit_length(maxf(0.02, _vessel.round_part() - hand().held.round_part() - 0.024))
 	_round_off(_ring, dt)
 	_carry(dt, _in_pot(_vessel), 0.40)
 

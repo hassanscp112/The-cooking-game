@@ -47,6 +47,10 @@ func motion() -> String:
 	return "fro"
 
 
+func alone(t: float) -> Vector2:
+	return away_and_back(t, 0.55)
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held or hit.is_empty() or not hit.collider is Dough or not hit.collider.lies() or hit.collider.taken():
 		return null

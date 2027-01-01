@@ -73,7 +73,7 @@ func _pose(tip: float) -> Transform3D:
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
-	_tip = move_toward(_tip, 0.0, dt * 5.0) if _over else clampf(_tip + drag.y * 3.9, 0.0, 2.0)
+	_tip = move_toward(_tip, 0.0, dt * 5.0) if _over else clampf(_tip + drag.y * 3.9 + (dt * 0.9 if _t > 0.35 else 0.0), 0.0, 2.0)
 	var e := Glide.ease_to(_shown, _fast, maxf(_tip, 0.0 if _over else 0.22 * smoothstep(0.05, 0.25, _t)), 0.13, dt)
 	_shown = e.x
 	_fast = e.y

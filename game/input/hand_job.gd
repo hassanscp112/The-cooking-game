@@ -18,6 +18,32 @@ func motion() -> String:
 	return ""
 
 
+## It goes on by itself while the player only holds and doesn't move: the movement they would make otherwise, in heights of the picture a second.
+## `t`: seconds since they held still. Calm, about half as fast as one does it oneself, so moving is always worth it. ZERO: this work waits for the player.
+## FlatHands adds it to `drag`, so frame() needs to know nothing about it
+func alone(_t: float) -> Vector2:
+	return Vector2.ZERO
+
+
+## ready-made ones for alone(): round and round, away and back, from side to side. `v`: how fast, `secs`: for once round or there and back
+static func rounds(t: float, v: float, secs := 2.0) -> Vector2:
+	return Vector2.from_angle(t * TAU / secs) * v
+
+
+static func away_and_back(t: float, v: float, secs := 1.3) -> Vector2:
+	return Vector2(0, -v * 1.57 * cos(t * TAU / secs))
+
+
+static func side_to_side(t: float, v: float, secs := 1.0) -> Vector2:
+	return Vector2(v * 1.57 * cos(t * TAU / secs), 0)
+
+
+## a way in the world as a movement in the picture
+func toward(way: Vector3) -> Vector2:
+	var v := f.cook.facing().inverse() * way
+	return Vector2(v.x, v.z).normalized()
+
+
 ## what it would work on when the player presses here with `held` in the hand (null: an empty hand), or null if it doesn't fit.
 ## `hit`: what the pointer finds (collider, position, normal), may be empty
 func fits(_held: Item, _hit: Dictionary) -> Item:

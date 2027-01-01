@@ -35,6 +35,11 @@ func motion() -> String:
 	return "down"
 
 
+## gently, and the yolk stays whole
+func alone(_t: float) -> Vector2:
+	return Vector2(0, 0.14)
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if not held is EggShell or hit.is_empty() or _frying() == null:
 		return null

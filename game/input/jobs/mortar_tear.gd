@@ -32,6 +32,10 @@ func motion() -> String:
 	return "out"
 
 
+func alone(_t: float) -> Vector2:
+	return Vector2(0.14, 0)
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held == null or _part() == null:
 		return null
