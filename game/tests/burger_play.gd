@@ -180,7 +180,7 @@ func _do(line: String) -> void:
 					n[it.kind] = n.get(it.kind, 0) + 1
 			n.sort()
 			print("COUNT ", n)
-			print("BOWL %.0f" % (k.items.filter(func(o: Item) -> bool: return o is Basin)[0] as Basin).mix.grams())
+			print("BOWL %.0f" % (k.items.filter(func(o: Item) -> bool: return o is Basin and not o.card.get("ready", false))[0] as Basin).mix.grams(), " ready %.0f" % ((k.get_node("Burger") as Burgers)._mince().mix.grams()))
 		"shake":                                             # shakes the first pile as nobody carries a burger
 			var t: Tower = (k.get_node("Burger") as Burgers).towers.all.values()[0]
 			for i in 12:

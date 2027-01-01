@@ -10,7 +10,7 @@ func _enter_tree() -> void:
 
 
 func tests() -> Array[Callable]:
-	return [_ball, _takes, _whole, _full_hand, _under, _refills, _plated]
+	return [_ball, _takes, _whole, _full_hand, _under, _refills, _plated, _by_finger]
 
 
 func _fresh() -> void:
@@ -317,3 +317,61 @@ func _plated() -> void:
 	Ware.less(v, 1.0)
 	await wait(0.3)
 	check("and then it is gone", not bun.skin.visible and (not b.towers.all.has(bun.id) or t.layers.is_empty()), [bun.skin.visible, t.layers.size()])
+
+
+func _spot_of(p: Vector3) -> Vector2:
+	return k.my_cook().camera.unproject_position(p) / Vector2(main.view.view.size) * main.view.size
+
+
+func _tap(p: Vector3, secs := 0.07, after := 1.2) -> void:
+	var q := _spot_of(p)
+	_finger(q, true)
+	await wait(secs)
+	_finger(q, false)
+	await wait(after)
+
+
+## the same on a phone: taps, and a finger that rests on the ball
+func _by_finger() -> void:
+	hot()
+	main.hud.touch = true
+	main.hud.cooking(true)
+	await look(func() -> Vector3: return room(0.74, 0.0))
+	await _tap(first_of("bun_bottom").global_position + Vector3.UP * 0.045)
+	var bun := hold()
+	check("a tap takes a bun", bun and bun.kind == "bun_bottom", hold())
+	await _tap(room())
+	check("a tap lays it down", hold() == null and bun and bun.global_position.distance_to(room()) < 0.12, [hold(), bun.global_position - room() if bun else null])
+	await _tap(bowl().global_position + Vector3.UP * 0.04)
+	var p := hold() as Patty
+	check("a tap takes a ball of meat", p != null, hold())
+	if p == null or bun == null:
+		return
+	await _tap(b.plate.global_position + Vector3.UP * 0.01)
+	check("a tap lays it on the iron", hold() == null and b.lies(p).size() == 2, hold())
+	var iron := k.thing(Burgers.FIRST + Burgers.SMASHER)
+	await _tap(iron.global_position + Vector3.UP * 0.056)
+	check("a tap takes the press", hold() == iron, hold())
+	await _tap(p.global_position + Vector3.UP * 0.012, 1.5)
+	check("a finger that rests there presses it flat", p.flat() and p.high < 0.013, p.high)
+	await _tap(iron.home.origin + Vector3.UP * 0.01)
+	check("a tap puts the press away", hold() == null, hold())
+	var tool := kind_of("pan_turner")
+	await _tap(tool.global_transform * tool.shapes_middle())
+	check("a tap takes the turner", hold() == tool, hold())
+	var s: Skillet.Sear = b.frying().sears[p.id]
+	s.done = 0.5
+	var up := p.global_basis.y.y > 0.0
+	await _tap(p.global_position + Vector3.UP * 0.005)
+	check("a tap turns it over", up != (p.global_basis.y.y > 0.0), hold())
+	b.frying().sears[p.id].done = 1.0
+	_brown(p)
+	await wait(0.2)
+	await _tap(p.global_position + Vector3.UP * 0.005)
+	check("done, a tap takes it off", p in tool.cargo, [tool.cargo, hold()])
+	await _tap(b.towers.top(bun).origin + Vector3.UP * 0.05, 0.07, 1.6)
+	var t: Tower = b.towers.all.get(bun.id)
+	check("a tap lays it in the bun", t and t.find(p.id) >= 0 and t.layers[-1].id != p.id, t.layers.map(func(l: Tower.Layer) -> String: return k.thing(l.id).kind) if t else null)
+	main.touch.used = false
+	main.hud.touch = false
+	f.by_finger = false
