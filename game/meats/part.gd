@@ -8,6 +8,13 @@ var node := "res://meats/meats.gd"
 
 const DIR := "res://meats/art/"
 
+## how they lie in the crate, where a heap that makes itself looked wrong. places: x, y, z and how it is turned, as in pantry/pantry.gd
+const LIE := {
+	beef_shank = {heap = {many = [], high = 0.06}, places = [[-0.042, 0.070, 0.064, 0.0, 52.0, -58.0], [-0.010, 0.070, 0.017, 0.0, 58.0, -57.0], [0.022, 0.070, -0.031, 0.0, 54.0, -59.0]]},      # leaning on one another like slices of a loaf: two flat ones side by side looked at you
+	camel = {heap = {many = [[2, 1, 0.014, 0.150, 0.20]], turn = 7.0, tip = 2.0, yaw = -84.0, high = 0.09}, places = [[0.004, 0.096, -0.006, 0.0, -66.0, 0.0]]},      # its fat to the back
+	hen_wing = {heap = {many = [[2, 2, 0.014, 0.150, 0.112], [2, 2, 0.038, 0.142, 0.108]], turn = 11.0, tip = 5.0, yaw = 180.0, high = 0.064}, places = [[-0.060, 0.064, 0.022, 0.0, 170.0, 0.0], [0.082, 0.064, 0.004, 0.0, 186.0, 0.0]]},      # the cut end to the cook: seen from behind it was a pale knob
+}
+
 ## grip: where a hand takes it. "top": from above, `r` how wide the hand is. Or the thin end of a bone: [from, to, thick]
 ## stall: its crate on the butcher's stall, column 0 to 4 from the left as one stands before it, step 0 to 2. same: what it is for the larder, if that has no line for it.
 ## bone: a line through its bone; the cleaver goes through that one, and one hears it
@@ -103,6 +110,7 @@ func _add(k: String, m: Dictionary, more: Dictionary) -> void:
 	shapes[k] = {from = m.ends[0], to = m.ends[1], volume = m.volume, spine = m.spine.map(_v), wide = Vector2(m.wide[0], m.wide[1])}
 	var on: Vector2i = more.stall
 	crates[k] = {by = STALL, at = Vector3((2 - on.x) * APART, FRONT + STEP.x * (on.y + 0.5), 0), floor = LOW + STEP.y * on.y}
+	crates[k].merge(LIE.get(k, {}))
 
 
 ## a long one is a few bars along its middle, everything else a slab

@@ -526,18 +526,23 @@ class ChickenWing(Meat):
     lo, hi = (-6.6, -.5, -4.6), (7.4, 4.2, 6.6)
     grain = (.4, 0, 1)
     lean, white, done = ('#ae8a6a', '#d6bd98'), ('#cfae7a', '#ead2a2'), ('#a27c50', '#e6d2a8')
-    gold, hide = ('#6e3a14', '#d69a48'), ('#ab855e', '#dcc096')
-    marbled, tris, skinned, pores, bundle, gloss = 0., 780, 1., 1., .18, .24
+    gold, hide = ('#6e3a14', '#d69a48'), ('#a8906a', '#e0cea6')
+    marbled, tris, skinned, pores, bundle, gloss = 0., 860, 1., 1., .18, .24
     cell, deep_cell, marrow = .125, .14, .7
     A = path([(-3.9, 1.75, 4.6, 1.15), (-3.6, 1.85, 3.1, 1.62), (-2.7, 1.55, .7, 1.25), (-1.5, 1.25, -1.6, .92)], 7)
     B = path([(-1.5, 1.2, -1.9, .92), (.2, 1.25, -.9, 1.12), (2.4, 1.15, 1.2, 1.02), (4.0, 1.0, 3.1, .80)], 7)
-    C = path([(4.0, 1.0, 3.1, .74), (5.3, .85, 2.3, .60), (6.5, .6, .7, .30)], 5)
+    C = path([(4.0, 1.0, 3.1, .80), (4.9, .85, 3.9, .62), (5.9, .55, 4.75, .13)], 5)
 
     def skin(s, p):
         q = p * V(1, 1.18, 1)
         a, b = tube(q, s.A, .4), tube(q, s.B, .4)
         b = b + .16 * np.exp(-((p[..., 0] - 1.6) / 1.4) ** 2) * np.exp(-((p[..., 1] - 2.0) / .6) ** 2)      # a shallow lane between its two thin bones
         d = smin(smin(a, b, .34), tube(q, s.C, .3), .30)
+        x, y, z = p[..., 0], p[..., 1], p[..., 2]
+        edge = 3.9 - .09 * (x + 3.5) - .75 * np.clip(1 - ((x - .2) / 3.8) ** 2, 0, 1)        # the web of skin that spans its bend: without it a wing looked like a bent leg
+        inside = smax(-.929 * (x + 1.5) - .372 * (z + 1.9), .673 * (x + 1.5) - .740 * (z + 1.9), .2)
+        web = smax(smax(np.abs(y - 1.05 - .07 * np.sin(x * 2.2 + z)) - .40 - .12 * np.exp(-((z - edge) / .4) ** 2), z - edge, .30), inside, .25)
+        d = smin(d, web, .50)
         wr = np.sin(np.hypot(p[..., 0] + 1.5, p[..., 2] + 2.4) * 5.2 + .8 * np.sin(p[..., 0] * 2.)) * np.exp(-((p[..., 0] + 1.4) ** 2 + (p[..., 2] + 1.6) ** 2) / 2.4)
         d = d + .07 * wr                                                                    # its elbow is wrinkled
         torn = p[..., 2] - 4.9 - .22 * np.sin(p[..., 0] * 2.6 + 1.)                          # where it was cut off the body
@@ -550,7 +555,7 @@ class ChickenWing(Meat):
         return smax(s.skin(p), .02 - p[..., 1], .35) + wob(p, .8, .14)
 
     def bone(s, p):
-        a = tube(p, [(-3.8, 1.5, 4.5, .50), (-3.5, 1.5, 3.3, .36), (-2.1, 1.2, -.6, .36), (-1.75, 1.15, -1.4, .48)], .3)
+        a = tube(p, [(-3.7, 1.5, 3.9, .34), (-3.5, 1.5, 3.3, .36), (-2.1, 1.2, -.6, .36), (-1.75, 1.15, -1.4, .48)], .3)
         return a                                               # only there: a cut through both arms would show two pale dots side by side
 
     def fat(s, p):
@@ -558,7 +563,8 @@ class ChickenWing(Meat):
 
     def paint(s, c, p, n, o):
         e = step(4.2, 7.2, p[:, 0])                                                         # the tip is thin and darker
-        return c * mix(V(1, 1, 1), V(.84, .74, .62), L3(e * .8))
+        c = c * mix(V(1, 1, 1), V(.84, .74, .62), L3(e * .8))
+        return mix(c, c * V(.76, .62, .52), L3(s.open(p, n) * .9))                          # dull brown where it was cut off. Never red, and no bone to see there: that was a ring at the end of something pale
 
 
 class Venison(Meat):
