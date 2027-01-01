@@ -99,7 +99,8 @@ def whale(land):
         u = p - np.array([-4.6, .02, 0])                         # the fin: bent back, thin
         fin = np.maximum(np.abs(u[..., 2]) - .075 * (1 - .6 * step(0, .55, u[..., 1])), np.maximum(u[..., 0] - .55 + 1.25 * u[..., 1] ** 1. * 1.0, -u[..., 0] - .50 - .75 * u[..., 1]))
         fin = np.maximum(fin, u[..., 1] - .72)
-        o = smin(o, fin * .7, .12)
+        if not whole:                                        # with the tail in sight a fin standing over it would make a cross
+            o = smin(o, fin * .7, .12)
         if whole:                                            # the tail: a wide flat crescent, lying level, its tips bent back
             w = np.abs(p[..., 2])
             lead = -8.3 - .62 * w - .10 * w ** 2

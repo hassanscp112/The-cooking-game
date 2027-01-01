@@ -13,15 +13,17 @@ def heap(seed):
     w, h = CELL
     g = np.random.default_rng(seed)
     balls = []
-    peaks = [(g.uniform(.30, .70), g.uniform(.72, .90))]
-    for _ in range(5):
-        peaks.append((g.uniform(.12, .88), g.uniform(.25, .62)))
+    mid, high = g.uniform(.34, .66), g.uniform(.74, .88)        # a mountain: the next columns lean on the highest, and it falls off to both sides. A lone pillar with a lump on it would look like somebody standing there
+    peaks = [(mid, high)]
+    for _ in range(9):
+        x = g.uniform(.08, .92)
+        peaks.append((x, max(high * (1 - 1.45 * abs(x - mid)) * g.uniform(.72, 1.0), .18)))
     for x, top in peaks:                                       # each column of rising air: wide heads, the widest at two thirds of its height
         n = int(26 * top)
         for i in range(n):
             f = i / n
             r = (.060 + .050 * np.sin(np.pi * min(f * 1.15, 1)) + g.uniform(-.014, .022)) * (.7 + .5 * top)
-            s = (.15 * (1 - f) + .050) * (.6 + top)
+            s = (.13 * (1 - f) + .060) * (.6 + top)
             balls.append((x + g.normal(0, s), f * top * .86 + .05, g.normal(0, .07), r))
     for _ in range(60):
         x = g.uniform(.04, .96)

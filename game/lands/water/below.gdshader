@@ -66,7 +66,7 @@ void fragment() {
 	vec3 light = from_sky(vec3(0.0, 1.0, 0.0)) * (0.35 + 0.65 * max(face.y, 0.0)) + from_sun(vec3(0.0, 1.0, 0.0), 1.0) * (0.25 + 0.75 * max(face.y, 0.0));
 	float net = textureLod(drifting, at.xz * 0.11 + clock * 0.02, 0.0).r + textureLod(drifting, at.xz * 0.13 - clock * 0.017, 0.0).r;
 	light *= 1.0 + 0.9 * smoothstep(0.10, 0.0, abs(net - 1.0)) * max(face.y, 0.0) * exp(-sunk * 0.2);      // the sun's net of light lies on its back
-	vec3 col = texture(stuff, UV).rgb * tint * light * left + from_fire(at, vec3(0.0, 1.0, 0.0)) * tint * left * 0.8;
+	vec3 col = texture(stuff, UV).rgb * tint * light * left + from_fire(at, vec3(0.0, 1.0, 0.0)) * tint * left * 0.42;
 	float a = exp(-hides * through_) * (1.0 - graze);
 	float rim = 1.0 - abs(dot(face, look));
 	vec3 fire = vec3(0.05, 0.50, 0.62) * glimmer * moves;

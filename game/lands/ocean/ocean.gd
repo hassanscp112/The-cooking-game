@@ -409,20 +409,20 @@ func _swims(dt: float) -> void:
 	var p: Vector2 = _dive.at + ahead * t * 2.3
 	var last := n == BREATHS - 1
 	var up := sin(clampf(f / 6.5, 0.0, 1.0) * PI)
-	var tip := cos(clampf(f / 6.5, 0.0, 1.0) * PI) * 0.09       # head up first, then down
+	var tip := cos(clampf(f / 6.5, 0.0, 1.0) * PI) * 0.05       # head up first, then down
 	var y := sea.waves.height(p, 0.0, 14.0) - 2.0 + up * 2.7
 	var tail := 0.0
 	if last:                                                 # it bends its back high, goes down head first, and its tail is the last one sees of it
 		var g := smoothstep(2.6, 6.2, f)
-		tip = lerpf(0.13, -0.62, g)
-		y += 0.6 * up - 2.2 * smoothstep(5.4, 8.8, f)
+		tip = lerpf(0.05, -0.62, g)
+		y += 0.25 * up - 2.2 * smoothstep(5.4, 8.8, f)
 		tail = 3.0 * smoothstep(3.4, 5.6, f)
 		y = maxf(y, -12.0)
 	_bends(tail, 0.25)
 	_whale.transform = Transform3D(Basis(Vector3.UP, -_dive.way) * Basis(Vector3.BACK, tip), Vector3(p.x, y, p.y))
 	_deep.transform = _whale.transform
 	sea.stir.touch(_whale, p + ahead * 1.5, ahead, 4.2, 1.1, 0.5 * up)
-	if f >= 1.5 and _dive.get("breath", -1) != _dive.round * 10 + n:
+	if f >= 2.3 and _dive.get("breath", -1) != _dive.round * 10 + n:
 		_dive.breath = _dive.round * 10 + n
 		var hole := p + ahead * 5.2
 		land.mat("breath").set_shader_parameter("blows_at", Vector3(hole.x, sea.waves.height(hole, 0.0, 14.0) + 0.5, hole.y))
