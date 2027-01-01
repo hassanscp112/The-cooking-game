@@ -35,13 +35,14 @@ MORE = {
     'liver': (M % 'meats.glb', 'Liver', M % 'liver.png', 110, 64), 'chicken_fillet': (M % 'meats.glb', 'ChickenFillet', M % 'chicken_fillet.png', 110, 64),
     'pepper_bowl': (S % 'glb', 'Pepper_Bowl', S % 'png', 140, 256), 'turmeric_bowl': (S % 'glb', 'Turmeric_Bowl', S % 'png', 140, 256),
     'salt_cellar': (S % 'glb', 'Salt_Cellar', S % 'png', 140, 256),
+    'egg': ('pan/pan.glb', 'Egg', 'pan/pan.png', 50, 64), 'dihn': ('pan/pan.glb', 'Butter_Pot', 'pan/pan.png', 150, 64),
 }
 FOODS |= MORE
 # triangles for one that lies where a nose comes close: from 16 corners round on the ink sees a round thing and not its faces
 NEAR = {'carrot': 68, 'onion': 88, 'mushroom': 80, 'potato': 66, 'beetroot': 80, 'pepper': 104, 'garlic': 88, 'spinach': 90, 'parsley': 104, 'cucumber': 58, 'tomato': 146, 'lemon': 108, 'chili': 30,
-        'pumpkin': 122, 'cloth': 120, 'oil_cruet': 180, 'honey_pot': 160, 'pepper_bowl': 100, 'turmeric_bowl': 100, 'salt_cellar': 120,
+        'pumpkin': 122, 'cloth': 120, 'oil_cruet': 180, 'honey_pot': 160, 'pepper_bowl': 100, 'turmeric_bowl': 100, 'salt_cellar': 120, 'egg': 84, 'dihn': 120,
         'lamb': 120, 'chicken': 130, 'meat': 130, 'bone': 96, 'tail_fat': 90, 'sausage': 320, 'liver': 130, 'chicken_fillet': 130, 'beef_shank': 160, 'lamb_shank': 150}
-BALLS = ('tomato', 'lemon', 'potato')
+BALLS = ('tomato', 'lemon', 'potato', 'egg')
 TIPPED = ('onion', 'beetroot')                                # round too, but one end runs out to a tip
 _kept = {}
 
@@ -202,8 +203,8 @@ def rounder(v, u, t, many, paint=True, made=None):
     return P[first], U[first], w.reshape(-1, 3)
 
 
-def bowl(v, u, t, many):
-    """a bowl as it came off the wheel, and what was poured into it as a low round heap. Thinned like the rest the rim gets corners and the heap looks like crumpled paper"""
+def bowl(v, u, t, many, waist=None):
+    """a bowl as it came off the wheel, and what was poured into it as a low round heap. waist: how high it has one more ring, where its glaze ends. Thinned like the rest the rim gets corners and the heap looks like crumpled paper"""
     from thin import pieces
     _, one = np.unique(np.round(v, 5), axis=0, return_inverse=True)
     of = pieces(v[np.unique(one.reshape(-1), return_index=True)[1]], one.reshape(-1)[t])
@@ -219,7 +220,7 @@ def bowl(v, u, t, many):
     ring = lambda r, y: np.stack([m[0] + np.cos(a) * r, a * 0 + y, m[2] - np.sin(a) * r], 1)
     skin = p[far(p) > .8 * np.interp(p[:, 1], [low, top], [far(p[p[:, 1] < low + .002]).max(), lip.max()])]
     belly = skin[np.argmin(np.abs(skin[:, 1] - low - .45 * (top - low))), 1]      # where its outside has corners about half way up
-    R = [ring(far(p[p[:, 1] < low + .002]).max(), low)] + ([ring(far(skin[np.abs(skin[:, 1] - belly) < .002]).max(), belly)] if fine else []) + [ring(lip.max(), top)] + ([ring(max(lip.min(), far(q).max()), top - .0005)] if fine else []) + [ring(far(q).max(), full)]
+    R = [ring(far(p[p[:, 1] < low + .002]).max(), low)] + ([ring(far(skin[np.abs(skin[:, 1] - belly) < .002]).max(), belly)] if fine else []) + ([ring(far(skin[np.abs(skin[:, 1] - waist) < .002]).max(), waist)] if fine and waist else []) + [ring(lip.max(), top)] + ([ring(max(lip.min(), far(q).max()), top - .0005)] if fine else []) + [ring(far(q).max(), full)]
     T = [x for j in range(len(R) - 1) for i in range(n) for x in ((j * n + i, j * n + (i + 1) % n, (j + 1) * n + i), (j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i))]
     heap = np.r_[R[-1], [[m[0], full + far(q).max() * .09, m[2]]]]
     got = rounder(v, u, t[of == clay], 14, made=(np.concatenate(R), np.array(T))), rounder(v, u, t[of == poured], 14, made=(heap, np.array([(i, (i + 1) % n, n) for i in range(n)])))
@@ -258,8 +259,8 @@ def model(name, near=False):
             got = [rounder(v, un, t[of == body], 16, made=ball(v, t[of == body], many - 6 * len(small)))] + [rounder(v, un, t[of == i], 6) for i in small]
             base = np.cumsum([0] + [len(q[0]) for q in got])
             v, un, t = np.concatenate([q[0] for q in got]), np.concatenate([q[1] for q in got]), np.concatenate([q[2] + b for q, b in zip(got, base)])
-        elif name in ('pepper_bowl', 'turmeric_bowl', 'salt_cellar'):
-            v, un, t = bowl(v, un, t, many)
+        elif name in ('pepper_bowl', 'turmeric_bowl', 'salt_cellar', 'dihn'):
+            v, un, t = bowl(v, un, t, many, .040 if name == 'dihn' else None)
         else:
             v, un, t = rounder(v, un, t, many)
         _kept[name, near] = v, un, t, (lo, hi)

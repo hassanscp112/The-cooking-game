@@ -18,7 +18,7 @@ from tiles import NAMES
 from household import cloth, crocks, furniture, home, lights, wax
 from parts import leaf, seesaw, stones, wall
 
-HOUSES['grocery'] = dict(weak=50000, most=122000, fair=(.012, .0130, .0140, .0155, .018), jars=.013, inside=(10.4, 8.0), high=3.0, ridge=7.0, door=(-3.7, -1.7, 0, 2.45), hatch=(1.35, 4.25, .95, 2.2), tree=(1.7, -1.1, .66), keeper=(3.22, 1.75, -90),
+HOUSES['grocery'] = dict(weak=51500, most=122000, fair=(.012, .0130, .0140, .0155, .018), jars=.013, inside=(10.4, 8.0), high=3.0, ridge=7.0, door=(-3.7, -1.7, 0, 2.45), hatch=(1.35, 4.25, .95, 2.2), tree=(1.7, -1.1, .66), keeper=(3.22, 1.75, -90),
              back=(-3.0, -1.6, 0, 2.2), left=(-1.35, -.05, 1.78, 2.42), pane=(3.05, 4.15, 1.45, 2.25), hole=1.30)
 Q = math.pi / 2
 SEEDS = [NAMES.index(q) for q in ('lentils', 'peas', 'peppercorn')]
@@ -432,6 +432,9 @@ def stairs(b, r):
     trough(b, (lowx, y0, -.55), .84, .24, Q)
     bed(lowx, y0 + .050, -.55, .165, .385, .045, 4)
     b.pile('cucumber', (lowx, y0 + .12, -.55), (.29, .09), 28, Q, lies='x')
+    crocks.basket(b, (lowx, y0, .11), .212, .085, flare=1.10, squash=(1.10, 1.), floor=.03)      # eggs on straw, one by one
+    bed(lowx, y0 + .030, .11, .200, .180, .030, 5)
+    b.pile('egg', (lowx, y0 + .065, .11), (.16, .14), 36, round_=True, out=.05)
     crocks.crate(b, (lowx + .01, y0 + .035, .62), (.27, .14, .20), Q, .10, 'grey', seed=2, straw=.060)
     b.pile('onion', (lowx + .01, y0 + .14, .62), (.21, .14), 31, Q, out=.07)
     crocks.basket(b, (lowx, y0, 1.32), .27, .14, flare=1.12, squash=(.95, 1.1), floor=.06)
@@ -468,13 +471,16 @@ def stairs(b, r):
         pot(b, 'black_pepper_2', 'pepper_bowl', (topx + dx, y2, z), k * 1.7)
     for k, (dx, z) in enumerate(((-.062, -.215), (-.055, -.085), (.062, -.225), (.06, -.10))):
         pot(b, 'turmeric_2', 'turmeric_bowl', (topx + dx, y2, z), k * 2.3)
-    crocks.crock(b, (topx, y2, .12), .125, .25, top='cloth', look='pale', seed=7), crocks.crock(b, (topx + .01, y2, .40), .11, .20, top='clay', look='honey', seed=8), crocks.crock(b, (topx, y2, .70), .12, .23, top='cloth', look='green', seed=9)
+    for k, (dx, z) in enumerate(((-.065, .025), (-.060, .150), (.058, .085), (.062, .212))):
+        pot(b, 'dihn', 'dihn', (topx + dx, y2, z), k * 1.9)      # butter in its small pots
+    crocks.crock(b, (topx + .01, y2, .40), .11, .20, top='clay', look='honey', seed=8), crocks.crock(b, (topx, y2, .70), .12, .23, top='cloth', look='green', seed=9)
     crocks.PLAINER[0] = False
     b.mark('also_honey_1', (topx, y2 + .12, .40), 90)
-    for name, z in (('potato', -3.05), ('tomato', -2.32), ('beetroot', -1.50), ('cucumber', -.55), ('onion', .62), ('carrot', 1.32)):
+    for name, z in (('potato', -3.05), ('tomato', -2.32), ('beetroot', -1.50), ('cucumber', -.55), ('egg', .11), ('onion', .62), ('carrot', 1.32)):
         b.mark('price_' + name, (f[0][1] + .012, y0 - .058, z), 90)
     for name, z in (('lemon', -3.10), ('pepper', -2.50), ('garlic', -1.82), ('chili', -1.24), ('mushroom', -.52)):
         b.mark('price_' + name, (f[1][1] + .012, y1 - .058, z), 90)
+    b.mark('price_dihn', (f[2][1] + .012, y2 - .058, .12), 90)
 
 
 # ------------------------------------------------------------ the back wall: open sacks and a bin with grain
