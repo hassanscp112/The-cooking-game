@@ -16,7 +16,7 @@ K = 6
 NEVER = -9999.
 
 # --- laws, each with its unit -----------------------------------------------------------------------------------------------------------------
-PULL = 165.          # km/Myr: speed at which a full slab of 60 Myr old floor would sink if nothing held its plate (limit of the real ones: about 12 cm a year)
+PULL = 185.          # km/Myr: speed at which a full slab of 60 Myr old floor would sink if nothing held its plate (limit of the real ones: about 12 cm a year)
 DRAG = 2.6e-5        # 1/km: hold of the mantle on sea floor, against the bending at a trench (= 1)
 KEEL = 4.            # how much more it holds a continent
 TRENCH = 9e4         # km of trenches and folding edges at which no new ones are needed (the Earth today: 92,000 with all kinds, Bird 2003)
@@ -29,7 +29,8 @@ COLLIDE = 9.         # braking between continents, against bending at a trench
 SLIDE = .25          # the same along faults
 LAZY = 4.            # Myr a plate needs to change its motion
 ARC = 45.            # km3 per km and Myr: molten rock that rises behind a trench (real 12 to 100)
-WEAR = 130.          # Myr in which too thick crust loses 63 % of what is too much
+WEAR = 4000.         # km Myr: crust x km too thick loses x * x / WEAR km in a Myr; high young ranges fast, old roots hardly (65 km thick at first, 52 after 150 Myr, 47 after 300: Urals, Appalachians)
+FULL = 60.           # km: thicker crust flows apart sideways, so a long push makes a wide high plain (Tibet), not a higher one
 OCEAN = 7.           # km, thickness of new sea floor
 SHARE = .8           # Cordillera: thickening of the edge above a trench, km/Myr at 80 km/Myr
 # ----------------------------------------------------------------------------------------------------------------------------------------------
@@ -270,7 +271,7 @@ def _ground(x, near, live, at, owner, kind, F, add, folded, arcfloor, hot, now, 
             if kind[p, i] == 1 and t > 17 and arcfloor[g]: kind[p, i] = 2; F[p, BORN, i] = now; F[p, FIRM, i] = .6; F[p, RIFT, i] = NEVER
             if kind[p, i] == 2:
                 if t > 72: worn += t - 72; t = 72.
-                if t > T0: d = (t - T0) * ero; t -= d; worn += d
+                if t > T0: d = min((t - T0) ** 2 * ero, .5 * (t - T0)); t -= d; worn += d
                 if t < 23: room += 23 - t
             F[p, THICK, i] = t
     return worn, room
@@ -437,7 +438,7 @@ class Plates:
     # ---------------------------------------------------------------------------------------------------------------- the first day
     def begin(s):
         """One great continent of old blocks grown together, a few blocks apart from it, and the floor of one great ocean. Only the start; what we see later is made by what happens."""
-        r, x = s.rng, s.x; share = r.uniform(.35, .385)
+        r, x = s.rng, s.x; share = r.uniform(.34, .375)
         c = [s._points(1, 0)[0]]; rad = [r.uniform(1500, 2300)]; head = r.uniform(0, 2 * np.pi); bend = r.uniform(-.5, .5); want = share * 4 * np.pi * KM ** 2 * r.uniform(.86, .96)
         while sum(np.pi * q * q for q in rad) < want * 1.05 and len(c) < 40:
             head += bend + r.normal(0, .5); i = len(c) - 1 if r.random() < .55 else r.integers(len(c)); q = r.uniform(900, 2300); a = head + r.choice([0, 0, 1.3, -1.3]) + r.normal(0, .4)
@@ -451,10 +452,12 @@ class Plates:
         c, rad = np.array(c), np.array(rad); bent = x + .055 * np.stack([noise(x, s.seed * 10 + k, 2600, 7, .75) for k in range(3)], 1); bent /= np.linalg.norm(bent, axis=1, keepdims=True)
         d = np.arccos(np.clip(bent @ c.T, -1, 1)) * KM - rad * .96; o = np.argsort(d, axis=1)[:, :2]; d1, d2 = np.take_along_axis(d, o, 1).T; block = o[:, 0]
         level = d1 * .75 + 620 * noise(x, s.seed * 10 + 4, 5000, 8, .75); cut = np.quantile(level, share); cont = level < cut; lab, size = _label(np.where(cont, -1, 0).astype('i4'), s.near); cont |= (lab >= 0) & (size[lab] * s.g.area < 4e6); block = np.where(cont, block, -1)
-        age = np.where(r.random((len(c), len(c))) < .45, r.uniform(260, 480, (len(c), len(c))), r.uniform(600, 1900, (len(c), len(c)))); age = np.minimum(age, age.T); seam = d2 - d1 < 330 + 120 * noise(x, s.seed * 10 + 5, 1200, 4, .6)
-        both = (o[:, 1] < main) == (o[:, 0] < main); a = np.where(seam & both & (d2 < 500), age[o[:, 0], o[:, 1]], r.uniform(1000, 3200, len(c))[o[:, 0]])
-        firm = np.where(a < 500, .55, np.where(a < 2000, 1., 1.6)) * (1 + 1.6 * np.clip(-d1 / 900, 0, 1) * (a > 500))
-        p0 = 0; thick = 38.4 + 1.2 * noise(x, s.seed * 10 + 6, 1500, 6, .6) + np.where(a < 500, 3.5 * np.exp(-(a - 260) / 300), 0)
+        # seams where the blocks once met. Half of them are ranges of the last time all land came together (up to 330 Myr before our first day: wide, high, by now half worn), the others old scars
+        sym = lambda m: np.triu(m, 1) + np.triu(m, 1).T; m = (len(c), len(c)); young = sym(r.random(m)) < .55; age = np.where(young, sym(r.uniform(15, 330, m)), sym(r.uniform(600, 1900, m))); half = sym(r.uniform(150, 420, m)); tall = sym(r.uniform(20, 30, m)); pair = o[:, 0], o[:, 1]
+        both = (o[:, 1] < main) == (o[:, 0] < main); w = 2 * half[pair] * (1 + .35 * noise(x, s.seed * 10 + 5, 1500, 4, .6)); seam = both & (d2 < 650) & (d2 - d1 < 1.1 * w); a = np.where(seam, age[pair], r.uniform(1000, 3200, len(c))[o[:, 0]]); belt = seam & young[pair]
+        root = np.where(belt, tall[pair] * np.clip(1 + .3 * noise(x, s.seed * 10 + 6, 1100, 5, .6), .2, 1.5) * np.exp(-((d2 - d1) / w) ** 2) * np.clip((650 - d2) / 250, 0, 1), 0); root /= 1 + root * np.where(belt, age[pair], 0) / WEAR
+        firm = np.where(belt, .8, np.where(seam, .6, np.where(a < 2000, 1., 1.6))) * (1 + 1.6 * np.clip(-d1 / 900, 0, 1) * ~seam)
+        p0 = 0; thick = np.minimum(38.4 + 1.2 * noise(x, s.seed * 10 + 6, 1500, 6, .6) + root, 66)
         wide = 260 * np.exp(.5 * noise(x, s.seed * 10 + 7, 2500, 3, .6)); e = s.g.distance(~cont); thick = np.where(e < wide, 15 + (thick - 15) * np.clip(e / wide, 0, 1) ** .6, thick)
         # plates: the great continent with some sea floor, the blocks apart with theirs, and the floor of the great ocean in pieces
         dm = s.g.distance(cont & (block < main)); near_floor = np.clip(1700 * noise(x, s.seed * 10 + 8, 6500, 3, .8) + 100, 40, 2800); who = np.full(s.N, -1); who[dm < near_floor] = 0; who[cont & (block < main)] = 0; k = 1
@@ -519,12 +522,13 @@ class Plates:
 
     def grow(s, gain):
         """Arcs, folded ground, hot spots, wear."""
-        x, t, dt, g = s.x, s.t, s.dt, s.E[:, 0]; cont = s.ground == 2; times = max(1, int((130 / s.cell) ** 2 / .66)); add = _smear(gain, (cont | (gain > 0)).astype('u1'), s.near, times) if gain.any() else gain
+        x, t, dt, g = s.x, s.t, s.dt, s.E[:, 0]; cont = s.ground == 2; times = max(1, int((150 / s.cell) ** 2 / .66)); add = _smear(gain, (cont | (gain > 0)).astype('u1'), s.near, times) if gain.any() else gain
         folded = add > .22 * dt; rim = (s.role == 2) & (s.V[:, 0] > 12); arcfloor = np.zeros(s.N, 'u1')
         if rim.any():
             d, k = _spread(x, s.near, g[rim], 420., s.owner, True); ok = k >= 0; v = np.where(ok, s.V[rim, 0][k], 0); seed = s.map(SEED); hill = np.exp(-((d - 165) / 45) ** 2) * ok
             add = add + ARC / 80 * np.minimum(v / 60, 1.4) * hill * (.35 + 1.3 * seed) * s.lump[s.own_i] * dt * np.where(cont, .55, 1); arcfloor[hill > .2] = 1; add += SHARE * v / 80 * np.exp(-(d / 230) ** 2) * ok * cont * dt; folded |= ok & cont & (d < 260) & (v > 35)
-        live = np.array(s.live, np.int64); hot = np.zeros(s.N, 'u1'); now = s.map(THICK)
+        live = np.array(s.live, np.int64); hot = np.zeros(s.N, 'u1'); now = s.map(THICK); over = np.maximum(now + add - FULL, 0) * cont
+        if over.any(): add = add + _smear(over, cont.astype('u1'), s.near, max(1, int((40 / s.cell) ** 2 / .66))) - over
         for j, h in enumerate(s.hot):
             i = pixels(h[None], s.n)[0]; near = np.unique(np.concatenate([[i], s.near[i], s.near[s.near[i]].ravel()] + ([s.near[s.near[s.near[i]]].ravel()] if s.cell < 30 else []))); dd = np.linalg.norm(x[near] - h, axis=1) * KM
             pulse = .5 + .9 * (np.sin(t * .9 + j) > 0); z = near[s.ground[near] == 1]; dd = np.linalg.norm(x[z] - h, axis=1) * KM; th = now[z]; add[z] += 5.5 * s.hotpower[j] * pulse * np.exp(-(dd / 45) ** 2) * dt * (th < 30)
@@ -698,7 +702,7 @@ class Plates:
                     if q in s.guided or e.sum() * s.cell * .72 < 1500 or np.abs(V[e, 0]).mean() > 12 or np.isin(role[e], (1, 2)).mean() > .3: continue
                     a = s.t - s.map(BORN); mine = np.median(a[E[e, 0]]); z = s.near[E[e, 0]]; other = np.median(a[z[s.owner[z] == q]]) if (s.owner[z] == q).any() else 0
                     if mine - other > 30 and mine > 55 and r.random() < every / 40 * need: s.over[p, q] = -1; s.over[q, p] = 1; s.torn[p, q] = s.torn[q, p] = NEVER; np.add.at(s.slab_up, s.mid[E[e, 0]], 250 * s.cell * .72); s.note('old floor of', p, 'begins to sink under', q)
-                old = (s.owner == p) & (s.ground == 1) & (s.ground[s.near] == 2).any(1); l = np.exp((np.minimum(s.t - s.map(BORN)[old], 190) - 125) / 22).sum() * s.cell
+                old = (s.owner == p) & (s.ground == 1) & (s.ground[s.near] == 2).any(1); l = np.exp((np.minimum(s.t - s.map(BORN)[old], 190) - 115) / 22).sum() * s.cell
                 if r.random() < every / 90 * l / 6000 * need and s.dive(p): s.forces(); E, V, role = s.E, s.V, s.role
 
     def run(s, until):
