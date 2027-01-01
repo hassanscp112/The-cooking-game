@@ -251,6 +251,21 @@ func pours(held: Item) -> bool:
 	return brews.has(held.id) and brews[held.id].amount() > 3.0
 
 
+## the one liquid that is nearly all there is in it, "" if it is a mix. Empty: what it will be full of again by itself
+func mostly(vessel: Item) -> String:
+	var b: Brew = brews.get(vessel.id)
+	if b == null or b.pieces() > 0:
+		return ""
+	var what: Dictionary = b.parts if b.amount() > WET else _own.get(vessel.id, {})
+	var all := 0.0
+	var most := ""
+	for k: String in what:
+		all += what[k]
+		if most == "" or what[k] > what[most]:
+			most = k
+	return most if most and what[most] > all * 0.9 else ""
+
+
 ## Somebody puts something in there by hand, or lets it draw: millilitres of a liquid ("cream"), grams of what dissolves ("~salt").
 ## Only the one who does it calls this, once for every bit of it, and everybody gets it
 func fill(vessel: Item, what: Dictionary, degrees: float) -> void:
