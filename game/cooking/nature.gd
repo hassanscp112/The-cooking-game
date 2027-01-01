@@ -19,6 +19,8 @@ class_name Nature
 
 const WORDS := {limp = -1.0, melts = 0.0, mashes = -1.0, runs = 0.0, renders = -1.0, skin = "", curls = -1.0, clear = 0.0, rings = false, toasts = 0.0}
 
+const TAN := preload("res://cooking/tan.gdshader")
+
 static var _known := {}
 static var waits: Array[Food] = []       # limp pieces that are getting a finer mesh, see Food.wear
 
@@ -47,12 +49,13 @@ static func _think(kind: String) -> Dictionary:
 	var meat: bool = l.risky
 	var cooks: bool = l.secs > 0.0 and not l.flows
 	n.meat = meat
+	n.sponge = l.soaks >= 100.0 and not l.flows              # bread: it is not done in a soup, it gets soggy
 	n.leaf = not meat and Foods.has(kind) and Foods.ALL[kind].get("leaves", false)
 	n.wet = float(l.wet)
 	n.falls = float(l.falls)
 	n.stews = l.stews
 	if n.limp < 0.0:
-		n.limp = 0.0 if not cooks and n.runs <= 0.0 else 0.10 if meat else 1.0 if n.leaf else lerpf(0.05, 0.28, smoothstep(5.0, 45.0, n.wet)) + 0.50 * smoothstep(50.0, 90.0, n.wet)
+		n.limp = 0.85 if n.sponge else 0.0 if not cooks and n.runs <= 0.0 else 0.10 if meat else 1.0 if n.leaf else lerpf(0.05, 0.28, smoothstep(5.0, 45.0, n.wet)) + 0.50 * smoothstep(50.0, 90.0, n.wet)
 	if n.mashes < 0.0:
 		n.mashes = 0.0 if meat or not cooks else 0.85 if n.falls > 0.0 else 0.0
 	n.mashes = maxf(n.mashes, n.melts)
@@ -113,6 +116,8 @@ static func shape(kind: String, done: float, gone: float, melted: float, wet := 
 		var k := 1.0 - 0.66 * r
 		return Vector3(pow(k, -0.44), k, r * 0.5)
 	var s := soft(kind, done, wet)
+	if n.sponge:                                             # it swells before it gives way
+		return Vector3(1.0 + 0.09 * done + 0.06 * s, 1.0 + 0.10 * done - (0.15 if wet else 0.38) * s, 0.22 * s)
 	var left: float = 1.0 - gone * n.wet / 100.0 * (1.02 if n.leaf else 0.80)       # of its volume
 	left -= float(n.renders) / 100.0 * 0.85 * smoothstep(0.15, 1.35, done)
 	left = maxf(left * (1.0 - 0.72 * melted), 0.05)
@@ -141,11 +146,40 @@ static func look(kind: String, done: float, melted: float) -> Vector4:
 
 ## It looks the way it feels from now on. Ask as often as you like: as long as nothing happened to it this costs nothing
 static func wear(it: Item, m: Morsel = null) -> void:
-	if not it is Food:
+	if not it.has_method("wear"):
 		return
 	if m == null:
 		var all := Morsels.at(it.kitchen) if it.kitchen else null
 		if all == null or not all.all.has(it.id):
 			return
 		m = all.of(it)
-	(it as Food).wear(m.done, m.gone, m.melted, m.how == "pot")
+	it.call("wear", soaked(it.kind, m, it.mass) if of(it.kind).sponge else m.done, m.gone, m.melted, m.how == "pot")
+
+
+## how full of soup it is, 0 to 1. Oil doesn't make bread soggy, it fries it
+static func soaked(kind: String, m: Morsel, kilos: float) -> float:
+	if m.soaked.is_empty():
+		return 0.0
+	var ml := Brew.amount_of(m.soaked) - float(m.soaked.get("oil", 0.0)) - float(m.soaked.get("dihn", 0.0))
+	return clampf(ml / maxf(kilos * 10.0 * float(Larder.line(kind).soaks), 0.1), 0.0, 1.0)
+
+
+## Brown, and dull from boiling, for everything that doesn't know by itself how it looks: nuts, olives, corn, and whatever comes into the game one day
+static func tan(it: Item, brown: float, boiled := 0.0) -> void:
+	if it.skin == null or it.has_method("set_brown") or it.has_method("look") or boiled > 0.0 and it.has_method("set_cooked"):
+		return
+	var over := it.skin.get_node_or_null("Tan") as MeshInstance3D
+	if over == null:
+		if brown < 0.06 and boiled < 0.06:
+			return
+		over = MeshInstance3D.new()                          # not material_overlay: that one shines when a hand points at it
+		over.name = "Tan"
+		over.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		over.material_override = ShaderMaterial.new()
+		(over.material_override as ShaderMaterial).shader = TAN
+		it.skin.add_child(over)
+	over.mesh = it.skin.mesh
+	(over.material_override as ShaderMaterial).set_shader_parameter("brown", brown)
+	(over.material_override as ShaderMaterial).set_shader_parameter("boiled", minf(boiled, 1.0))
+	if float(Larder.line(it.kind).wet) > 66.0 and it.kind in ["basil"]:      # a leaf goes dark
+		(over.material_override as ShaderMaterial).set_shader_parameter("boiled_is", Vector3(0.42, 0.50, 0.26))

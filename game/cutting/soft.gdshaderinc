@@ -98,8 +98,8 @@ void soften(inout vec3 v, inout vec3 n, mat4 model, float ring, float wilt) {
 		w.y = mix(w.y, g + h + slump_size.x, lain);
 		v = (bed[3].xyz + b * w - mid) * turn;
 		vec3 wn = (turn * n) * b;
-		float flat_ = dot(turn * a, b[1]);
-		wn = normalize(mix(wn, normalize((turn * (n - a * dot(n, a))) * b + normalize(slope) * dot(n, a) * sign(flat_)), lain));
+		float lay_ = dot(turn * a, b[1]);
+		wn = normalize(mix(wn, normalize((turn * (n - a * dot(n, a))) * b + normalize(slope) * dot(n, a) * sign(lay_)), lain));
 		n = (b * wn) * turn;
 	}
 }

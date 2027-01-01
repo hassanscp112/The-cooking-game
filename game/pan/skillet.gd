@@ -110,7 +110,7 @@ static func sort(k: String) -> int:
 	if not _pulpy.has(k):
 		var l := Larder.line(k)
 		_pulpy[k] = FATTY if k in FAT else PULPY if k in ["mush", "old_green", "flour", "bread"] else \
-				WATERY if l.flows or not Larder.has(k) or k.begins_with("egg_") else STAIN if l.risky or l.fat > 15.0 or k == "bone" else PULPY
+				WATERY if l.flows or not Larder.has(k) or k.begins_with("egg_") else PULPY if Nature.of(k).runs > 0.0 else STAIN if l.risky or l.fat > 15.0 or k == "bone" else PULPY
 	return _pulpy[k]
 
 
@@ -200,6 +200,7 @@ func warm(to: float, dt: float) -> void:
 		greased = maxf(0.0, greased - dt * 0.012 * heat)
 
 
+var empty: Array[int] = []       # handfuls of cheese that have run apart: nothing is left of them to hold
 var _steamed := 0.0              # water that was poured in and has boiled away: the host tells it now and then
 
 
@@ -293,6 +294,8 @@ func cook(dt: float, sears: Dictionary, kitchen: Kitchen, changed: Callable) -> 
 				s.wet[i] = maxf(s.wet[i], damp)
 			_melt(b, o, s, kind, hot if on or under > 0.0 else 0.0, l, dt)
 			_give_way(b, o, s)
+		elif o is Handful and on and hot > 0.2 and Nature.of(kind).runs > 0.0:
+			_run_away(o, s, hot, l, dt)
 		if float(line.fat) > 5.0 and on and hot > 0.4:
 			greased = minf(1.0, greased + dt * 0.25)
 		var more := Browning.step(s.brown, s.wet, s.heats, dt * float(QUICK_TO_BURN.get(kind, 1.0)) * lerpf(1.0, 1.15, loose))
@@ -353,6 +356,18 @@ func _melt(b: Tumble.Bit, o: Food, s: Sear, kind: String, hot: float, l: Vector3
 		if much > s.coat + 0.01:
 			s.coat = move_toward(s.coat, much, dt * 0.16)
 			(o.skin.material_override as ShaderMaterial).set_shader_parameter("coat", Color(sauce_is, s.coat))
+
+
+## torn cheese by the handful: it runs together and lies there as one soft sheet, like every thick sauce
+func _run_away(o: Handful, s: Sear, hot: float, l: Vector3, dt: float) -> void:
+	s.melted = minf(1.0, s.melted + dt * hot * 1.6 / Nature.runs_in(0.008))
+	o.wear(s.done, s.gone, s.melted)
+	var ml := o.ran
+	o.ran = 0.0
+	due[o.kind] = float(due.get(o.kind, 0.0)) + ml
+	thick.feed(Vector2(l.x, l.z), 0.030 + 0.030 * s.melted, ml)
+	if s.melted >= 1.0:
+		empty.append(o.id)
 
 
 ## so much of it, a part of the whole piece, turns into sauce right here

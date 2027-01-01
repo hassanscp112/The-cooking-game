@@ -27,6 +27,7 @@ var _tell := 0.0
 var _step := 0.0
 var _shown := {}                 # number -> how done it looks
 var _tanned := {}                # and how brown
+var _dulled := {}                # the same for what is no Food and has no look of its own for it
 var _fitted := {}                # and how wide it was when its soup last heard of it
 var _owed := {}                  # number of a pot without soup -> what has run out of the food on its bottom and isn't in it yet
 var _iron := {}                  # number of a pot without soup -> how hot its bottom is, 0 to 1
@@ -218,6 +219,8 @@ func _in_pots(dt: float) -> void:
 		m.how = "pot"
 		m.gave = maxf(m.gave, float(Larder.line(it.kind).gives) * clampf(m.done, 0.0, 1.0))
 		_ages(it, m, hot, dt)
+		if it is Handful:
+			_runs_away(it, body.inside, soups)
 		m.set_heat(lerpf(m.heat(now), b.heat, 1.0 - exp(-dt / 6.0)), now)
 		_look(it, m, SLOW)
 
@@ -256,7 +259,9 @@ func _dry_pots(soups: Liquids, dt: float) -> Dictionary:
 			if it.card.get("food", false) and o.holders.is_empty() and (o.afloat and o.inside == v or not o.afloat and (o.inside == null or o.inside == v) and kitchen._lies_in(v, o)):
 				var l := Larder.line(it.kind)
 				_runs(it, v, _iron[v.id], dt)
-				roast(it, _iron[v.id] * (0.62 + 0.09 * calm + 0.03 * oil), dt, "pan", Nature.damp(it.kind, of(it).gone), 0.25 if l.tastes.get("sweet", 0.0) >= 3.0 else 0.0)
+				if it is Handful:
+					_runs_away(it, v, soups)
+				roast(it, _iron[v.id] * (0.62 + 0.09 * calm + 0.03 * oil), dt, "pan", Nature.damp(it.kind, of(it).gone) if Nature.melts(it.kind) > 0.0 else 0.0, 0.25 if l.tastes.get("sweet", 0.0) >= 3.0 else 0.0)
 		_pay(v, soups)
 	return out
 
@@ -279,6 +284,18 @@ func _runs(it: Item, v: Item, iron: float, dt: float) -> void:
 		_owe(v, "water", g * float(n.wet) / 100.0 * 0.70)
 
 
+## torn cheese by the handful melts into whatever it lies in
+func _runs_away(it: Handful, v: Item, soups: Liquids) -> void:
+	var m := of(it)
+	it.wear(m.done, m.gone, m.melted)
+	if kitchen.host() and it.ran > 0.0:
+		_owe(v, it.kind, it.ran)
+		_pay(v, soups, 2.5 if m.melted < 1.0 else 0.0)
+		if m.melted >= 1.0:
+			kitchen.vanish.call_deferred(it, true)
+	it.ran = 0.0
+
+
 func _owe(v: Item, what: String, ml: float) -> void:
 	if not _owed.has(v.id):
 		_owed[v.id] = {}
@@ -286,9 +303,9 @@ func _owe(v: Item, what: String, ml: float) -> void:
 
 
 ## the friends hear of it a few millilitres at a time
-func _pay(v: Item, soups: Liquids) -> void:
+func _pay(v: Item, soups: Liquids, least := 2.5) -> void:
 	var what: Dictionary = _owed.get(v.id, {})
-	if Brew.amount_of(what) > 2.5:
+	if Brew.amount_of(what) > least:
 		_owed.erase(v.id)
 		soups.fill(v, what, 90.0)
 
@@ -303,9 +320,19 @@ func _show(it: Item) -> void:
 			sides.fill(m.brown)
 			it.call("set_brown", sides)
 	var d := m.done
-	if absf(d + m.melted - float(_shown.get(it.id, 0.0))) < 0.01:
+	var seen := d + m.melted + (Nature.soaked(it.kind, m, it.mass) if m.soaked and Nature.of(it.kind).sponge else 0.0)
+	if not it is Food and it.skin and not (it.afloat and it.inside and it.inside.card.has("pool")) and absf(seen + m.brown - float(_dulled.get(it.id, 0.0))) > 0.01:
+		_dulled[it.id] = seen + m.brown
+		if it.has_method("look") and m.how != "":            # a burger's patty, a crumb of falafel
+			var all_round := PackedFloat32Array()
+			all_round.resize(6)
+			all_round.fill(m.brown)
+			it.call("look", d, all_round)
+		else:
+			Nature.tan(it, m.brown, d if m.how == "pot" else 0.0)
+	if absf(seen - float(_shown.get(it.id, 0.0))) < 0.01:
 		return
-	_shown[it.id] = d + m.melted
+	_shown[it.id] = seen
 	if not (it.afloat and it.inside and it.inside.card.has("pool")):      # a frying pan knows it better, and sooner
 		Nature.wear(it, m)
 		_swims_on(it)
@@ -353,6 +380,7 @@ func _say() -> void:
 			_shown.erase(id)
 			_tanned.erase(id)
 			_fitted.erase(id)
+			_dulled.erase(id)
 	var out := {}
 	for id: int in _new:
 		if all.has(id):
