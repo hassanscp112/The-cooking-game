@@ -15,9 +15,10 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if _g == null or not held.cargo.is_empty():
 		return null
 	var v: Item = hit.collider if hit.collider is Item and hit.collider.is_vessel() else f.cook.kitchen.vessel_at(hit.position, held)
-	if v == null or v == held or v.holders or _g.ml(v) < 40.0 or _g.shut(v):
+	if v == null or v == held or v.holders or _g.ml(v) < 40.0 or _g.shut(v) or _g.ml(held) > Grains.LEAST:
 		return null
-	return v
+	var l := _g.lot(v)
+	return null if l.done > 0.5 and l.loose >= 0.78 * l.loosest() and held.card.has("scoops") and not l.dry() else v      # loose enough: now it is lifted out, see grain_scoop.gd
 
 
 func help() -> Item:
@@ -30,6 +31,9 @@ func _room() -> float:
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
+	if _own > 0.0:                                           # a click: once round by itself
+		_own -= dt
+		drag = alone(_t)
 	_at = (_at + drag * MOUSE * 0.8).limit_length(_room())
 	var a := Glide.ease_to(_shown.x, _v.x, _at.x, 0.17, dt)
 	var b := Glide.ease_to(_shown.y, _v.y, _at.y, 0.17, dt)
@@ -76,5 +80,13 @@ func near() -> float:
 	return 0.52
 
 
-func end(_moved: float, _seconds: float) -> void:
-	pass
+func end(moved: float, seconds: float) -> void:
+	_own = ONCE if moved < 0.03 and seconds < 0.30 else 0.0
+
+
+func busy() -> bool:
+	return _own > 0.0 and is_instance_valid(_on) and f.hand().held != null
+
+
+const ONCE := 1.1                # seconds a click goes on
+var _own := 0.0

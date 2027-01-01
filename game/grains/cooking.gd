@@ -7,7 +7,7 @@ const SECS := 40.0               # until rice in boiling water has drunk what it
 const MOST := 1.38               # so much more than it needs it can drink: mush
 const FULL_LID := 0.26           # steam finishes this much under a lid
 const DRY := 25.0                # millilitres: less than this and the floor of the pot is dry
-const CALM := 0.42               # a heap of rice browns so much slower than a slice in a pan: it is damp, and nobody wants to run for it
+const CALM := 0.30               # a heap of rice browns so much slower than a slice in a pan: it is damp, and nobody wants to run for it
 const KEEPS := 0.34              # with less fire than this it only stays warm: its crust gets golden and no darker
 
 
@@ -136,6 +136,7 @@ static func water_for(l: Lot, water: float) -> float:
 	return (l.drunk + water) / maxf(l.thirst(), 1.0)
 
 
+const DUSTY := 0.40              # so much of its starch still on it: washing it once more is worth it
 const LITTLE := 0.82             # less than that and it stays hard, even under a lid
 const MUCH := 1.50               # more, and it gets too soft, or somebody has to pour some off
 
@@ -145,7 +146,7 @@ static func says_water(l: Lot, water: float) -> String:
 	if l == null or l.grains() < 30.0 or l.grains() < l.grams() * 0.6 or l.done > 0.6:
 		return ""
 	var w := water_for(l, water)
-	return "no water yet" if w < 0.02 else "little water" if w < LITTLE else "enough water" if w < MUCH else "a lot of water"
+	return "no water yet" if w < 0.02 else "little water" if w < LITTLE else "enough water" if w < MUCH else "a lot of water" if w < 4.0 else ""
 
 
 ## and how far it is, for whoever looks into the pot: one or two words

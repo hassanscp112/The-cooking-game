@@ -154,7 +154,8 @@ void fragment() {
 	s = mix(s, 0.86 + 0.07 * sin(at.x * 61.0 + 2.0 * sin(at.y * 43.0)) * sin(at.y * 57.0 + 1.3), fine);
 	s = mix(s, 0.5 * s + 0.36, step(share.r, who) * share.g * 0.6);
 	s = mix(s, 0.66 + 0.30 * s, solid);                    // pressed flat by the pot
-	c *= mix(vec3(0.34), vec3(0.80, 0.74, 0.64), soft) + mix(vec3(0.80), vec3(0.32, 0.37, 0.44), soft) * s;
+	float pale = step(who, share.r);                       // grains are the brightest thing in a pot, what is mixed with them is not
+	c *= mix(mix(vec3(0.34), vec3(0.50), pale), mix(vec3(0.80, 0.74, 0.64), vec3(0.96, 0.95, 0.95), pale), soft) + mix(vec3(0.80 - 0.04 * pale), vec3(0.32, 0.37, 0.44), soft) * s;
 	float brown = cake.z > 0.5 && cut > 0.5 ? 0.0 : tint.a < 0.34 ? 0.0 : tint.a * (0.80 + 0.36 * own);      // a little of it lies on top in pieces, see crust.gdshader
 	brown = max(brown, toast * (0.62 + 0.72 * own));       // no two grains lay on the iron equally long
 	if (solid > 0.5) {                                     // golden here, brown there, and paler down its side
@@ -179,7 +180,7 @@ void fragment() {
 	ALBEDO = c;
 	float soaked = smoothstep(level + 0.0045, level - 0.0005, high) * step(0.0, level);
 	soaked = max(soaked, min(jumps * 1.2, 1.0) * step(0.0, level));      // where it comes up it is wet as well
-	ALBEDO *= mix(1.0, 0.80, soaked);
+	ALBEDO *= mix(1.0, 0.88, soaked);
 	float wet = clamp(max(max(shine, soaked), tint.b * 0.6 + red * 0.25), 0.0, 1.0);
 	SPECULAR = 0.12 + 0.35 * wet;
 	ROUGHNESS = mix(0.85, 0.34, wet);

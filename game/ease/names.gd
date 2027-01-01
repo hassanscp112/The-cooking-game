@@ -49,6 +49,11 @@ static func of(it: Item) -> String:
 ## how far meat and fish are inside, as soon as a fire has seen them: "raw inside", "pink inside", "done" ... Else nobody can know before the first cut.
 ## Of a whole animal that hasn't been taken apart: the part that needs longest
 static func inside(it: Item) -> String:
+	if it and it.kitchen:                                    # rice in its pot, and what one smells through a lid: Grains and DolmaStation know
+		for p in it.kitchen.parts:
+			var t: String = p.tells(it) if p.has_method("tells") else ""
+			if t:
+				return t
 	var m := Morsels.at(it.kitchen) if it and it.kitchen else null
 	if m == null:
 		return ""

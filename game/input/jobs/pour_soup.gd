@@ -5,11 +5,14 @@ extends HandJob
 ## It is held to the right of what you fill, so that nothing hides the stream, and it rises while it runs: the longer the fall, the better.
 
 const CALM := 0.42               # of what can run out of it at most: so much runs while you only hold
+const MORE := 0.66               # and out of a jug into something big, when you keep holding: nobody waits long for a potful of water
 const SPLASH := 0.80             # seconds a click lasts
 const ALL_OUT := 1.70            # and when it is food that slides out: then it is all of it. Out of something deep it takes a little longer
 const LEANS := Vector2(3.4, 0.9)  # radians a second it goes over by itself: with a liquid in it, and with food that has to slide out
 
 const SOME := 40.0                # millilitres: with less than that it is the food in it that has to come out, a fried egg in its butter
+
+const PLENTY := ["jug", "water_jar"]
 
 var _on: Item
 var _tip := 0.0
@@ -29,6 +32,12 @@ func title() -> String:
 
 func on_tray() -> bool:
 	return true
+
+
+## water onto rice: one sees when there is enough
+func tells() -> String:
+	var g := Grains.at(f.cook.kitchen)
+	return g.tells(_on) if g and is_instance_valid(_on) and g.ml(_on) > 0.0 else ""
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
@@ -114,7 +123,7 @@ func _steady(it: Item, ml: float) -> float:
 		return 0.0
 	if ml <= SOME:
 		return empties(it)
-	var stays := ml + l._taken(it, h, ml) - float(Liquids.MOST.get(it.kind, it.card.get("most", 300.0))) * CALM / 4.2
+	var stays := ml + l._taken(it, h, ml) - float(Liquids.MOST.get(it.kind, it.card.get("most", 300.0))) * (lerpf(CALM, MORE, smoothstep(1.0, 2.4, _t)) if it.kind in PLENTY and _on.round_part() > 0.10 else CALM) / 4.2
 	var a := 0.0
 	var b := 1.95
 	for i in 9:

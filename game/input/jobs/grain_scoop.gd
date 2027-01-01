@@ -41,7 +41,20 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	var v: Item = hit.collider if hit.collider is Item and hit.collider.is_vessel() else f.cook.kitchen.vessel_at(hit.position, held)
 	if v == null or v == held or v.holders or v.round_part() < held.round_part() * 1.2 or _g.ml(v) < 25.0:
 		return null
-	return v if _g.ml(held) < _g.room(held) * 0.30 else null
+	if held.card.get("turns", false) and _sets(_g, v):        # rice that has set is loosened first, see grain_turn.gd
+		return null
+	return v if _g.ml(held) < _full(held, v) * 0.30 else null
+
+
+func _full(held: Item, v: Item) -> float:
+	var l := _g.lot(v)
+	return _g.room(held, l.done if l else 0.0)
+
+
+## cooked rice that is still one block in its pot
+static func _sets(g: Grains, v: Item) -> bool:
+	var l := g.lot(v)
+	return l != null and l.done > 0.5 and l.stands < 0.05 and v.card.get("packs", false) and l.loose < 0.78 * l.loosest()
 
 
 func help() -> Item:
@@ -70,7 +83,7 @@ func _room() -> float:
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	var it := f.hand().held
 	_t += dt
-	var full := clampf(_g.ml(it) / (_g.room(it) * 0.80), 0.0, 1.0)
+	var full := clampf(_g.ml(it) / (_full(it, _on) * 0.80), 0.0, 1.0)
 	if _own > 0.0:                                           # a click: once through the heap, away from you
 		_own -= dt
 		_at.y = move_toward(_at.y, -_room() * 0.8, dt * 0.30)
@@ -105,7 +118,7 @@ func _take(it: Item, fast: float, dt: float) -> void:
 	_wait -= dt
 	if _wait <= 0.0 and _due > 4.0:
 		_wait = 0.05
-		var got := _g.scoop(_on, it, there + _in_vessel(_way) * wide * 0.4, wide * 1.15, minf(_due, _g.room(it) * 0.25), Vector2.ZERO)
+		var got := _g.scoop(_on, it, there + _in_vessel(_way) * wide * 0.4, wide * 1.15, minf(_due, _full(it, _on) * 0.25), Vector2.ZERO)
 		_due = 0.0
 		_heard += got
 		if _heard > 45.0:
@@ -154,4 +167,4 @@ func end(moved: float, seconds: float) -> void:
 
 func busy() -> bool:
 	var it := f.hand().held
-	return _own > 0.0 and it != null and _g.ml(it) < _g.room(it) * 0.78
+	return _own > 0.0 and it != null and is_instance_valid(_on) and _g.ml(it) < _full(it, _on) * 0.78

@@ -716,13 +716,13 @@ func _lids(dt: float) -> void:
 		var heat := 0.0
 		if p and not p.empty():
 			heat = p.heat
-			talk.frame(lid, v, _rim(v), p.boil, 0.35 * DolmaCooking.steams(p), smoothstep(0.08, 0.35, p.crust) * smoothstep(0.03, 0.2, on), smoothstep(0.86, 1.15, p.crust) if on > 0.05 else 0.0, dt, g)
+			talk.frame(lid, v, _rim(v), p.boil, 0.8 * DolmaCooking.steams(p), smoothstep(0.08, 0.35, p.crust) * smoothstep(0.03, 0.2, on), smoothstep(0.86, 1.15, p.crust) if on > 0.05 else 0.0, dt, g)
 		elif l and not l.empty():
 			var b: Brew = g._soup.brews.get(v.id) if g._soup else null
 			var water := b.amount() if b else 0.0
 			heat = l.heat
 			var push: float = g._soup.boils(v) if water > GrainCooking.DRY else 0.55 * smoothstep(90.0, 99.0, l.heat) * smoothstep(0.05, 0.3, on) * (1.0 - smoothstep(0.84, 0.97, l.done))
-			talk.frame(lid, v, _rim(v), push, 0.40 * smoothstep(60.0, 96.0, l.heat), smoothstep(0.08, 0.35, l.crust) * smoothstep(0.03, 0.2, on), GrainCooking.smokes(l) if on > 0.05 else 0.0, dt, g)
+			talk.frame(lid, v, _rim(v), push, 0.85 * smoothstep(60.0, 96.0, l.heat), smoothstep(0.08, 0.35, l.crust) * smoothstep(0.03, 0.2, on), GrainCooking.smokes(l) if on > 0.05 else 0.0, dt, g)
 		_under_lid[v.id] = heat
 	talk.rest()
 	for id: int in open:                                     # the lid came off: all the steam that was under it goes up at once
@@ -753,6 +753,31 @@ func pot_under(lid: Item) -> Item:
 		if v.kind == lid.card.covers and lid_on(v) == lid:
 			return v
 	return null
+
+
+## what one can tell about a closed pot: only what comes out at its edge
+func tells(it: Item) -> String:
+	if not it.card.has("covers"):
+		return ""
+	var v := pot_under(it)
+	if v == null:
+		return ""
+	var p: Pack = packs.get(v.id)
+	if p and not p.empty():
+		return "" if p.heat < 60.0 else "smells burnt" if p.crust > 1.0 else "burning" if p.crust > 0.84 else "smells done" if p.done() > 0.93 else "still boiling" if p.boil > 0.2 else ""
+	var g := Grains.at(kitchen)
+	var l := g.lot(v) if g else null
+	if l == null or l.heat < 60.0:
+		return ""
+	var b: Brew = g._soup.brews.get(v.id) if g._soup else null
+	match GrainCooking.says(l, b.amount() if b else 0.0, true):
+		"burnt at the bottom": return "smells burnt"
+		"burning": return "burning"
+		"golden crust": return "smells toasted"
+		"done", "very soft": return "smells done"
+		"needs more water": return "dry and still hard"
+		"still hard", "nearly done": return "still boiling" if b and b.amount() > GrainCooking.DRY else "nearly done"
+	return ""
 
 
 # ----------------------------------------------------------------

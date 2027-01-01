@@ -243,7 +243,7 @@ func dress(l: Lot) -> void:
 	both("fine", fine / all if all > 0.0 else 0.0)
 	both("crust", snappedf(l.crust, 0.02))
 	both("toast", snappedf(l.toast, 0.02))
-	both("mush", snappedf(maxf(smoothstep(1.2, 1.9, l.done), l.broken * 0.7), 0.02))
+	both("mush", snappedf(maxf(maxf(smoothstep(1.2, 1.9, l.done), l.broken * 0.7), 0.55 * cooked * (1.0 - smoothstep(0.30, 0.85, l.loose))), 0.02))
 	both("shine", snappedf(clampf(l.oil / maxf(l.grams() * 0.06, 1.0), 0.0, 0.7) + 0.35 * l.wet(), 0.02))
 	both("size", snappedf(s * grown, 0.01))
 	both("soft", snappedf(cooked, 0.05))

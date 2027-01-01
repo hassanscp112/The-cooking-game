@@ -39,10 +39,12 @@ func frame(lid: Item, v: Item, rim: float, push: float, thread: float, crisp: fl
 		o.puffs[i] = maxf(0.0, o.puffs[i] - dt * 0.9)
 		var b := TAU * i / SIDES
 		var at_ := lid.global_transform * Vector3(cos(b) * rim, 0.0, sin(b) * rim)
-		var much: float = o.puffs[i] + (thread if i == 0 else 0.0)
-		g.steams_there(at_, 0.018, minf(much, 1.3), 2)
+		var much: float = o.puffs[i] * 1.5 + (thread if i == 0 else 0.0)
+		if much > 0.01:
+			g.steams_there(at_, 0.030, minf(much, 2.2), 3)
 	if smoke > 0.04:
-		g.steams_there(lid.global_transform * Vector3(cos(0.8) * rim, 0.0, sin(0.8) * rim), 0.03, smoke, 3, 1.0)
+		for i in 2:
+			g.steams_there(lid.global_transform * Vector3(cos(0.8 + i * 2.6) * rim, 0.0, sin(0.8 + i * 2.6) * rim), 0.05, 0.3 + 1.5 * smoke, 4, 1.0)
 
 
 ## everybody nobody asked for since the last time lies still again

@@ -90,13 +90,28 @@ func ml(it: Item) -> float:
 	return lots[it.id].heap.ml if lots.has(it.id) else 0.0
 
 
+## one or two words about the rice in this vessel, for the line under the dot (Names.inside): how much water, and how far it is
+func tells(it: Item) -> String:
+	var l := lot(it)
+	if l == null or l.empty() or _soup == null:
+		return ""
+	var b: Brew = _soup.brews.get(it.id)
+	var water := b.amount() if b else 0.0
+	if not it.card.get("packs", false) and fire_under(it) < 0.02:      # a bowl to wash it in
+		return "" if water < l.grams() * 0.4 or l.done > 0.3 or l.grains() < l.grams() * 0.8 else "cloudy" if l.starch > GrainCooking.DUSTY else "clean"
+	var s := GrainCooking.says(l, water, shut(it))
+	return s if s else GrainCooking.says_water(l, water)
+
+
 ## Kitchen asks: does pressing over another vessel pour?
 func pours(held: Item) -> bool:
 	return ml(held) > LEAST
 
 
-## how much fits in, heaped
-func room(it: Item) -> float:
+## how much fits in, heaped. Cooked rice stands on a turner or a scoop much higher than raw: its card says how much (`lifts`)
+func room(it: Item, done := 0.0) -> float:
+	if done > 0.5 and it.card.has("lifts"):
+		return it.card.lifts
 	if not _rooms.has(it.kind):
 		var w := inside(it)
 		var v := 0.0
@@ -234,6 +249,7 @@ func _stock(it: Item) -> void:
 func _lot_of(it: Item) -> Lot:
 	if not lots.has(it.id):
 		lots[it.id] = Lot.new(inside(it))
+		lots[it.id].clings = it.card.get("clings", 0.0)
 	return lots[it.id]
 
 
@@ -282,7 +298,7 @@ func scoop(from: Item, to: Item, where: Vector2, wide: float, much: float, to_wh
 		return 0.0
 	if balls.has(from.id):
 		balls[from.id].where = where
-	var h := l.take(minf(much, room(to) - ml(to)), where, wide)
+	var h := l.take(minf(much, room(to, l.done) - ml(to)), where, wide)
 	if h.ml <= 0.0:
 		return 0.0
 	_arrive(to.id, h, to_where, float(inside(to)[-1][0]) * 0.8)
@@ -367,7 +383,7 @@ func _stir(it: Item, where: Vector2, wide: float, much: float, way: Vector2) -> 
 	var len := way.length()
 	if l.done > 0.5 and len > 0.0005:                        # turned with a feeling it comes loose, beaten it breaks
 		var share_ := clampf(wide * wide / maxf(l.heap.rim.x * l.heap.rim.x, 0.0001), 0.02, 1.0)
-		l.loose = minf(1.0 - 0.55 * l.starch * smoothstep(0.3, 1.0, l.starch), l.loose + len * 3.4 * sqrt(share_))
+		l.loose = minf(l.loosest(), l.loose + len * 4.4 * sqrt(share_))
 		l.broken = minf(1.0, l.broken + maxf(0.0, len - 0.034) * 3.0 * clampf(l.done, 0.0, 1.5))
 		l.stands = maxf(0.0, l.stands - len * 4.0)
 		l.whole = 0.0
@@ -400,7 +416,7 @@ func _washes(it: Item, l: Lot, where: Vector2, way: Vector2, len: float) -> void
 	if l.done > 0.4 or l.grains() < 5.0:
 		return
 	var milky := float(b.parts.get("starch", 0.0)) / maxf(b.amount(), 1.0)
-	var off := l.starch * (1.0 - exp(-len * 1.7)) * clampf(1.0 - milky / 0.055, 0.0, 1.0)
+	var off := l.starch * (1.0 - exp(-len * 6.0)) * clampf(1.0 - milky / 0.055, 0.0, 1.0)
 	l.starch = maxf(0.0, l.starch - off)
 	var ml := off * l.grains() * 0.22
 	_soup.turn(it, "water", "starch", ml)
@@ -799,9 +815,10 @@ func _runs_out(it: Item, l: Lot, dt: float) -> void:
 		var w := lots[to.id].heap.high_at(0, 0) as float if lots.has(to.id) else float(inside(to)[0][1])
 		var t := sqrt(maxf(lip.y - to.global_position.y - w, 0.005) / 4.9)
 		var a := Time.get_ticks_msec() * 0.0053
-		var way: Vector3 = (to.global_position + Vector3(cos(a), 0, sin(a * 1.31)) * r * 0.28 - lip) / t
+		var served: bool = h.get("done", 0.0) > 0.5          # cooked food is served as one heap, in the middle
+		var way: Vector3 = (to.global_position + Vector3(cos(a), 0, sin(a * 1.31)) * r * (0.05 if served else 0.28) - lip) / t
 		v = Vector3(way.x, 0, way.z).limit_length(1.1)
-		wide = maxf(wide, r * 0.50)
+		wide = maxf(wide, minf(r * 0.62, 0.075) if served else r * 0.50)
 	drop(it.id, h, lip, v, at_lip, wide)
 
 

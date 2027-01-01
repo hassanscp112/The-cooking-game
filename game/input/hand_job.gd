@@ -99,6 +99,11 @@ func more() -> String:
 	return ""
 
 
+## the same while one is at it, where a word helps to stop in time: how much water is in the rice by now
+func tells() -> String:
+	return ""
+
+
 ## a ring that fills up while you keep holding, or {}: {what, word, part 0..1, knocks, grey, busy}, see Hud.ring(). For what must not begin by accident
 func ring() -> Dictionary:
 	return {}

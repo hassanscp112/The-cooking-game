@@ -50,7 +50,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 ## rice in water, or a filling; dry rice alone needs no hand
 func _worth(v: Item) -> bool:
 	var l := _g.lot(v)
-	if l == null or l.heap.ml < 60.0 or l.heat > 55.0:
+	if l == null or l.heap.ml < 60.0 or l.heat > 55.0 or _g.fire_under(v) > 0.05:      # nobody puts a hand into a pot on the fire
 		return false
 	var soup := f.cook.kitchen.get_node_or_null("Liquids") as Liquids
 	return l.parts.size() > 1 or soup != null and soup.wet(v)

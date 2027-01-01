@@ -20,6 +20,11 @@ func motion() -> String:
 	return "down"
 
 
+func says() -> String:
+	var l := f.cook.kitchen.get_node_or_null("Liquids") as Liquids
+	return "Pour the water off" if l and l.wet(f.hand().held) else ""
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	_g = Grains.at(f.cook.kitchen)
 	_d = DolmaStation.at(f.cook.kitchen)
@@ -30,11 +35,12 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		return null
 	var feet := Vector2(f.cook.place.x, f.cook.place.y)
 	var way := Vector2(hit.position.x, hit.position.z) - feet
-	var p := feet + way.normalized() * clampf(way.length(), 0.62, 0.90)
-	if f.cook.kitchen.table_gap(p) < 0.24:
-		return null
-	_spot = Vector3(p.x, Clearing.high(p), p.y)
-	return held
+	for turn: float in [0.0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.35, -1.35]:      # close in front of a table there is only room beside you
+		var p := feet + way.normalized().rotated(turn) * clampf(way.length(), 0.62, 0.90)
+		if f.cook.kitchen.table_gap(p) >= 0.24:
+			_spot = Vector3(p.x, Clearing.high(p), p.y)
+			return held
+	return null
 
 
 func begin(on: Item, at: Vector3) -> void:

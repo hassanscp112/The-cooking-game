@@ -24,6 +24,13 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	return v
 
 
+## cooked food on its way to somebody's plate
+func says() -> String:
+	var l := _g.lot(f.hand().held) if _g and f.hand().held else null
+	var v: Variant = f.over
+	return "Serve on %s" % Names.of(v).to_lower() if l and l.done > 0.5 and is_instance_valid(v) and v is Item and not v.card.get("packs", false) and v.round_part() < 0.16 else ""
+
+
 ## a scoop over the bowl in your other hand
 func into(held: Item, v: Item, ever: bool) -> bool:
 	_g = Grains.at(f.cook.kitchen)
