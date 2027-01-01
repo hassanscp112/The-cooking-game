@@ -76,7 +76,7 @@ func _sets_out() -> void:
 		if it.id < 39000 and not it.shelved and it.kind != "bucket" and it.kind != "ladle" and it.kind != "cauldron":
 			check("%s %d lies still" % [it.kind, it.id], it.global_position.distance_to(it.home.origin) < 0.03 and it.global_position.y > 0.9, [it.global_position, it.home.origin])
 	var p: Pantry = k.get_node("Pantry")
-	check("the knife, the salt and the bowls all came along, the rest comes one by one", k.of("knife").size() == 1 and k.of("bowl").size() == 3 and [11, 39712, 39713, 29, 30].all(func(id: int) -> bool: return k.thing(id) != null))
+	check("the knife, the salt and the bowls all came along, the rest comes one by one", k.of("knife").size() == 1 and k.of("bowl").size() == 3 and [11, 29, 30].all(func(id: int) -> bool: return k.thing(id) != null) and p.sack("salt") and p.sack("spoon"))
 	var floating: Array = k.items.filter(func(it: Item) -> bool:
 		return it.id < 40000 and it.kind != "cauldron" and it.global_position.y > 0.6 and k.table_at(Vector2(it.global_position.x, it.global_position.z)) == null and not it.kind in ["trug", "lantern", "ladle"])
 	var fell := k.items.filter(func(it: Item) -> bool: return it is Food and it.global_position.y < 0.6 and not it.shelved)
