@@ -195,7 +195,7 @@ void fragment() {
 	float olive = smoothstep(0.50, 0.75, col.g / max(col.r, 0.001)) * (1.0 - smoothstep(0.96, 1.06, col.g / max(col.r, 0.001))) * (1.0 - clear);      // dark yellow looks green. Only what is green is that
 	col.g = mix(col.g, min(col.g, col.r * 0.58 + col.b * 0.38), olive);
 	col = mix(col, col.g * vec3(0.50, 0.50, 0.12), 0.85 * smoothstep(1.3, 2.6, col.g / max(col.r, 0.001)));      // the green of leaves that were cooked, not of a potion
-	col = cooked(col, clear);
+	col = calm_colour(col, clear);
 	if (clear < 0.99) {                                         // what has boiled to pieces in it: soft darker and lighter places, and specks
 		vec2 q = round_ * 70.0 + 20.0;
 		float soft = lumps(q);

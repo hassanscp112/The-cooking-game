@@ -11,7 +11,7 @@ varying float clear;
 void vertex() {
 	clear = 1.0 - smoothstep(0.10, 0.18, max(COLOR.r, max(COLOR.g, COLOR.b)) - min(COLOR.r, min(COLOR.g, COLOR.b)));
 	tint = COLOR.rgb * COLOR.rgb * (0.6 + 0.4 * COLOR.rgb) * vec3(1.0, 0.95, 0.88);      // as in stream.gdshader
-	tint = cooked(tint, clear);
+	tint = calm_colour(tint, clear);
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	n_ = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }

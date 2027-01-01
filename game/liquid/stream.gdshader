@@ -58,7 +58,7 @@ void fragment() {
 	vec3 col = colour * colour * (0.6 + 0.4 * colour) * vec3(1.0, 0.95, 0.88);      // the same as its top in the pot has. Brighter, and a brown broth fell down as orange as a lamp
 	col *= mix(1.30, 1.0, cloud) + (g - 0.5) * 0.45;        // lit through from behind where it is clear
 	// a sheet is thick at both edges and a thin skin between them
-	col = cooked(col, 1.0 - smoothstep(0.12, 0.42, cloud));
+	col = calm_colour(col, 1.0 - smoothstep(0.12, 0.42, cloud));
 	float sheet = smoothstep(1.4, 3.0, half_.x / max(half_.y, 1e-4));
 	float rim = abs(cos(run.x * 6.28318));
 	float chord = 2.0 * mix(half_.y, half_.x, abs(dot(v, broad))) * face * mix(1.0, 0.45 + 1.3 * rim * rim * rim, sheet);
