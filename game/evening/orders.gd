@@ -7,6 +7,7 @@ class_name Orders
 ##
 ## An order: {name, what, of}. what: the ways to make it, as in cooking/dish.gd, the first one is meant. of: the foods, by their names in the
 ## larder or a group below. Nobody orders what isn't there: each of `of` has to be in the crates, or to be made out of what is, see FROM.
+## Where the way alone doesn't say that it can be made, there is a fourth list: one of these stations (by title) or things has to be there as well.
 ## A new one is a line in ALL, or in `var orders := {..}` of a part's own part.gd. tests/orders.tscn says whether it can be drawn, cooked and recognised. Only real meals, and Hassan's rules for
 ## food count for them as well: no pork, no alcohol.
 
@@ -24,6 +25,9 @@ const ALL := {
 	chicken_soup = ["Chicken soup", ["soup"], ["chicken", "carrot", "onion"]],
 	beet_soup = ["Beetroot soup", ["soup"], ["beetroot", "potato", "onion"]],
 	spinach_soup = ["Spinach and chickpeas", ["soup"], ["spinach", "chickpeas", "onion"]],
+	shank_soup = ["Beef shank soup", ["soup"], ["beef_shank", "carrot", "onion"]],
+	venison_stew = ["Venison stew", ["soup"], ["venison", "carrot", "onion"]],
+	camel_stew = ["Camel stew", ["soup"], ["camel", "potato", "onion"]],
 	fish_soup = ["Fish soup", ["soup"], ["carp", "tomato", "onion"]],
 	# ---- a glass of tea
 	tea_sweet = ["Sweet tea", ["tea"], ["tea", "sugar"]],
@@ -40,6 +44,7 @@ const ALL := {
 	# ---- out of the pan
 	eggs = ["Fried eggs", ["fried"], ["egg"]],
 	eggs_sujuk = ["Eggs with sujuk", ["fried"], ["egg", "sujuk"]],
+	eggs_pastirma = ["Eggs with pastirma", ["fried"], ["egg", "pastirma"]],
 	eggs_forest = ["Eggs with mushrooms", ["fried"], ["egg", "mushroom"]],
 	shakshuka = ["Shakshuka", ["fried"], ["egg", "tomato", "onion", "pepper"]],
 	eggs_tomato = ["Eggs in tomato", ["fried"], ["egg", "tomato"]],
@@ -48,12 +53,15 @@ const ALL := {
 	falafel = ["Falafel", ["fried"], ["falafel"]],
 	beef_onion = ["Beef with onions", ["fried"], ["beef", "onion"]],
 	beef_pepper = ["Beef with peppers", ["fried"], ["beef", "pepper"]],
+	liver = ["Liver with onions", ["fried", "kebab"], ["liver", "onion"]],
+	sausages = ["Sausages", ["fried", "kebab", "roast"], ["sausage"]],
 	aubergine = ["Aubergine and tomato", ["fried"], ["aubergine", "tomato"]],
 	shrimp_garlic = ["Garlic shrimp", ["fried"], ["shrimp", "garlic"]],
 	# ---- in a bread
 	falafel_bread = ["Falafel in bread", ["bread", "wrap", "fried"], ["falafel", "flat", "tomato"]],
 	kebab_bread = ["Kebab in bread", ["kebab"], ["lamb", "flat", "onion"]],
 	kebab_tomato = ["Kebab with tomato", ["kebab"], ["lamb", "flat", "tomato"]],
+	liver_bread = ["Liver in bread", ["kebab"], ["liver", "flat", "onion"]],
 	shawarma_meat = ["Meat shawarma", ["shawarma"], ["red_shaved", "flat", "pickles"]],
 	shawarma_chicken = ["Chicken shawarma", ["shawarma"], ["white_shaved", "flat", "pickles"]],
 	shawarma_onion = ["Shawarma with onion", ["shawarma"], ["shaved", "flat", "onion_sumac"]],
@@ -61,10 +69,12 @@ const ALL := {
 	kebab = ["Lamb kebab", ["kebab"], ["lamb"]],
 	greens_iron = ["A skewer without meat", ["kebab"], ["tomato", "onion", "pepper"]],
 	ribs = ["Lamb ribs", ["kebab", "roast", "fried"], ["lamb_ribs"]],
+	quail = ["Grilled quail", ["kebab"], ["quail"]],
 	shrimp_iron = ["Grilled shrimp", ["masgouf", "kebab"], ["shrimp"]],
 	masgouf = ["Masgouf", ["masgouf"], ["carp"]],
 	# ---- by the fire
-	roast_chicken = ["Roast chicken", ["roast"], ["chicken"]],
+	roast_chicken = ["Roast chicken", ["roast"], ["chicken"], ["Oven", "hen", "cut_hen"]],      # a drumstick out of the crate can't hang on the cord
+	roast_turkey = ["Roast turkey", ["roast"], ["turkey"], ["Oven", "turkey"]],
 	roast_lamb = ["Roast lamb", ["roast"], ["lamb"]],
 	# ---- a bowl of noodles
 	noodles_egg = ["Noodles with egg", ["noodles"], ["noodles", "egg"]],
@@ -85,6 +95,7 @@ const ALL := {
 	margherita = ["Margherita", ["pizza"], ["tomato_sauce", "mozzarella", "basil"]],
 	pizza_mushroom = ["Mushroom pizza", ["pizza"], ["cheese", "mushroom"]],
 	pizza_sujuk = ["Sujuk pizza", ["pizza"], ["cheese", "sujuk"]],
+	pizza_pastirma = ["Pastirma pizza", ["pizza"], ["cheese", "pastirma"]],
 	pizza_olives = ["Olive pizza", ["pizza"], ["cheese", "black_olives", "green_olives"]],
 	pizza_garden = ["Garden pizza", ["pizza"], ["cheese", "tomato", "pepper", "onion"]],
 	pizza_shrimp = ["Shrimp pizza", ["pizza"], ["cheese", "shrimp"]],
@@ -103,7 +114,7 @@ const ALL := {
 
 ## Somebody puts its own together: what is always on it, and two or three of these
 const OWN := {
-	pizza = ["A pizza, like this.", ["cheese"], ["mushroom", "black_olives", "green_olives", "corn", "tomato", "pepper", "onion", "sujuk", "basil", "aubergine"]],
+	pizza = ["A pizza, like this.", ["cheese"], ["mushroom", "black_olives", "green_olives", "corn", "tomato", "pepper", "onion", "sujuk", "pastirma", "basil", "aubergine"]],
 	burger = ["A burger, like this.", ["patty"], ["melting_cheese", "onion", "tomato", "cucumber", "mushroom", "pepper", "beetroot"]],
 }
 const OWN_SHARE := 0.45                   # so many of all pizzas and burgers
@@ -122,7 +133,8 @@ const GROUPS := {
 	tomato_sauce = ["tomato_sauce", "tomato", "tomato_paste"],
 	aubergine = ["aubergine", "aubergine_flesh"],
 	mushroom = ["mushroom", "chanterelle", "penny_bun", "oyster_mushroom", "truffle"],
-	lamb = ["lamb", "lamb_ribs"],
+	beef = ["beef", "beef_shank", "brisket", "short_ribs"],
+	lamb = ["lamb", "lamb_ribs", "lamb_shank"],
 	chicken = ["chicken", "marinated_chicken"],
 	patty = ["patty"],
 	tea = ["tea", "stewed"],
@@ -216,7 +228,9 @@ static func order(id: String) -> Dictionary:
 
 ## what `who` may order here and now
 static func open(who: String, can: Dictionary) -> Array:
-	return meals().keys().filter(func(id: String) -> bool: return "order " + id not in can.get("recent", []) and meals()[id][1][0] in can.get("makes", ["soup"]) and meals()[id][2].all(there.bind(can)) and likes(who, meals()[id][2]))
+	return meals().keys().filter(func(id: String) -> bool:
+		var m: Array = meals()[id]
+		return "order " + id not in can.get("recent", []) and m[1][0] in can.get("makes", ["soup"]) and m[2].all(there.bind(can)) and likes(who, m[2]) and (m.size() < 4 or m[3].any(func(t: String) -> bool: return t in can.get("things", []))))
 
 
 ## is this food in the crates, or can it be made here?
@@ -233,7 +247,7 @@ static func likes(who: String, of: Array) -> bool:
 	if who == "nest":
 		return "egg" not in of
 	if who == "sleeper":
-		return not of.any(func(k: String) -> bool: return k in Judge.GROUPS.hot or k in ["sujuk", "falafel"])
+		return not of.any(func(k: String) -> bool: return k in Judge.GROUPS.hot or k in ["sujuk", "sausage", "pastirma", "falafel"])
 	return true
 
 

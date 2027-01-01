@@ -1,6 +1,6 @@
 extends Control
 ## What an order looks like on its slip, before and after the answer, as large as before one's eyes:
-##   xvfb-run -a godot --rendering-driver opengl3 res://evening/tests/film_orders.tscn -- OUT_DIR [how wide one is] [ids ...]
+##   xvfb-run -a godot --rendering-driver opengl3 res://evening/tests/film_orders.tscn -- OUT_DIR [how wide one is] [ids ..., or what somebody puts together: pizza:cheese+corn+onion]
 
 const MANY := ["margherita", "pizza_garden", "double", "burger_garden", "beef_stew", "shakshuka", "hummus", "falafel_bread", "shawarma_chicken", "kebab_bread", "tea_mint", "masgouf", "noodles_egg", "dolma_onions", "rice_chicken", "roast_chicken", "burger_plain", "carrot_soup"]
 
@@ -16,7 +16,8 @@ func _ready() -> void:
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	RenderingServer.set_default_clear_color(Color(0.2, 0.18, 0.16))
 	for i in ids.size():
-		var o := Orders.order(ids[i])
+		var o := Orders.order(ids[i]) if ":" not in ids[i] else {name = "", what = [ids[i].get_slice(":", 0)], of = Array(ids[i].get_slice(":", 1).split("+"))}
+		var says: String = o.name + "." if o.name else Orders.OWN[o.what[0]][0]
 		for after in 2:
 			var p := Paper.new()
 			add_child(p)
@@ -25,7 +26,7 @@ func _ready() -> void:
 			var right: Array = o.of.map(func(k: String) -> bool: return i % 3 == 0 or k != o.of[-1])
 			var d := Orders.drawn(o)
 			Sketch.of(d)
-			p.put((Paper.KINDS + ["other"])[i % 6], o.name + ".", "" if after == 0 else Judge.EXACT[i % 6] if i % 3 == 0 else Judge.NEARLY[i % 3] % Orders.word(o.of[-1], o), 1.0, d, "", [-1, 2, 0][i % 3] if after else -1, o, right if after else [])
+			p.put((Paper.KINDS + ["other"])[i % 6], says, "" if after == 0 else Judge.EXACT[i % 6] if i % 3 == 0 else Judge.NEARLY[i % 3] % Orders.word(o.of[-1], o), 1.0, d, "", [-1, 2, 0][i % 3] if after else -1, o, right if after else [])
 	for i in 4:
 		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(a[0] + "/orders.png")

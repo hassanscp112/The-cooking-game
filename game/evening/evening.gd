@@ -226,6 +226,7 @@ func takes_back(n: int) -> void:
 ## what can be cooked here, and out of what
 func can() -> Dictionary:
 	var makes := ["soup"]
+	var things := {}                                         # which stations stand here, and what lies about, by its own name: a whole hen is more than a drumstick
 	for one: Dictionary in Worth.gifts():
 		if one.has("makes") and one.get("parts", []).all(func(t: String) -> bool: return kitchen.has_node(t)):
 			for m: String in one.makes:
@@ -233,6 +234,7 @@ func can() -> Dictionary:
 					makes.append(m)
 	for p in Plugs.all():
 		if kitchen.get_node_or_null(str(p.get("title"))):
+			things[str(p.title)] = true
 			for m: String in (p.get("makes") if p.get("makes") else []) + (p.dishes.keys() if p.get("dishes") else []):
 				if m not in makes:
 					makes.append(m)
@@ -252,6 +254,7 @@ func can() -> Dictionary:
 			for k: String in of_ if of_ is Dictionary else [str(of_)]:
 				if Larder.has(k) and k != "water":
 					foods[k] = true
+		things[it.kind] = true
 	var soup := kitchen.get_node_or_null("Liquids") as Liquids
 	for k: String in soup.stocked() if soup else []:
 		foods[k] = true
@@ -261,7 +264,7 @@ func can() -> Dictionary:
 			book.append(p)
 	var asked := slips.values().any(func(s: Dictionary) -> bool: return s.get("page_asked", "") != "" and s.by != "door")
 	var ordered := slips.values().filter(func(s: Dictionary) -> bool: return Orders.is_one(s) and not s.has("verdict")).size()
-	return {makes = makes, foods = foods.keys(), day = Day.number, book = book, last = last, recent = recent, asked = asked, rain = JourneyRain.now > 0.5, ordered = ordered, cooks = kitchen.cooks.size()}
+	return {makes = makes, foods = foods.keys(), things = things.keys(), day = Day.number, book = book, last = last, recent = recent, asked = asked, rain = JourneyRain.now > 0.5, ordered = ordered, cooks = kitchen.cooks.size()}
 
 
 ## who this child came with, or 0
