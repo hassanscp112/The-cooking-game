@@ -27,7 +27,7 @@ varying flat vec3 wears;
 varying vec3 light;
 varying vec3 bend;                         // the true bend of metal; straight up: not known (tools/shops/gloss.py)
 const float OUT_SKY = 1.15;                // and how much of both a thing out there shows: as much as the wall behind it (village/village.gdshader)
-const float OUT_SUN = 0.60;
+const float OUT_SUN = 0.50;
 const float COPPER = 17.0;                 // their places in TILES in tools/shops/tiles.py
 const float IRON = 18.0;
 const float TIN = 2.0;
@@ -85,7 +85,8 @@ void vertex() {
 	light = lamp_light * (l.x * lamps) + ember_light * (ember * embers) + vec3(0.15, 0.135, 0.12);
 	if (outside) {
 		light *= covered;
-		light = light * rest(light) * min(lamps, 1.0) + (mix(sky_down, sky_up, 0.62) * OUT_SKY + sun_light * (OUT_SUN * sun_sees(at))) * (mix(0.16, 1.0, l.y / (l.y + 0.12)) * covered);
+		light = light * rest(light) * (0.62 * min(lamps, 1.0)) + (mix(sky_down, sky_up, 0.62) * OUT_SKY + sun_light * (OUT_SUN * sun_sees(at))) * (mix(0.16, 1.0, l.y / (l.y + 0.12)) * covered);
+		light *= 1.22 / (1.0 + 0.30 * max(light.r, max(light.g, light.b)));      // late sun on a pale sack stays a sack
 	} else {
 		light += day_in(sky_up, sky_down, sun_light) * (l.y * open);
 		light *= covered;

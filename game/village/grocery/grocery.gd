@@ -13,8 +13,8 @@ const FLIES := [[-5.2, -6.6, 0.75, Color(0.80, 0.76, 0.62)], [1.0, -6.6, 0.45, C
 ## these give them what the picture gets from sky and sun there. In the house's frame: x, y, z and how far
 const BRIGHT := [[-4.3, 2.3, 6.3, 3.0], [0.1, 2.1, 6.4, 3.4], [3.5, 2.0, 6.5, 3.6]]
 const SKY := 0.38                                            # how strong they are for a sky of 1
-const SUN := 0.55                                            # and for a sun of 1
-const LAMPS := 0.85                                          # and for the lanterns under the roof
+const SUN := 0.44                                            # and for a sun of 1
+const LAMPS := 0.55                                          # and for the lanterns under the roof
 
 var about := {}
 var _night: Night
