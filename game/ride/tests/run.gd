@@ -21,6 +21,90 @@ func call_words(words: Array) -> void:
 
 func _mind() -> void:
 	_watch_ride()
+	if _near_people != null:
+		_people_near()
+
+
+var _near_people: Variant                     # who -> [how near it came to the horse's middle line, where, how fast the horse was]
+
+
+func _people_near() -> void:
+	var d := r._ahead()
+	var here := Vector2(horse.position.x, horse.position.z)
+	for o in Villager.everybody:
+		if o.visible and o.is_inside_tree():
+			var p := Vector2(o.global_position.x, o.global_position.z)
+			var far := p.distance_to(Geometry2D.get_closest_point_to_segment(p, here + d * 0.95, here - d * 0.75))
+			if far < _near_people.get(o.kind, [9.0])[0]:
+				_near_people[o.kind] = [snappedf(far, 0.01), p.snapped(Vector2.ONE * 0.1), snappedf(r.v, 0.1), snappedf(o.speed, 0.1)]
+
+
+## through the village at some hours of the day: HOURS=8,12,16
+func folk() -> void:
+	await up()
+	var inside: Array = VillageLand.info().road
+	for h: String in (OS.get_environment("HOURS") if OS.has_environment("HOURS") else "8,12,16").split(","):
+		hour(float(h))
+		var l := []
+		for p: Array in inside:
+			if p[0] > 64.0 and p[0] < 150.0:
+				l.append(Vector2(p[0], p[1]))
+		horse.stand_at(Vector3(l[0].x, 0, l[0].y), atan2(l[0].x - l[3].x, l[0].y - l[3].y))
+		if OS.has_environment("OFF"):                          # as if nobody saw it coming, to compare
+			r._asks_nobody()
+		await secs(3.0)
+		_near_people = {}
+		var n := 0
+		for i in range(3, l.size(), 3):
+			if await ride_to(l[i], 2.2, OS.has_environment("FAST"), 12.0):
+				n += 1
+			else:
+				print("   stuck near %s, somebody ahead %.1f, free %.1f" % [l[i], r._someone_ahead(), r._free])
+				break
+		print("   people there: %d" % Villager.everybody.filter(func(o: Villager) -> bool: return o.visible and o.is_inside_tree()).size())
+		check("%s:00 through the village" % h, n >= (l.size() - 3) / 3 - 1, "%d of %d, %s" % [n, (l.size() - 3) / 3, horse.position])
+		for w: String in _near_people:
+			check("%s:00 %s" % [h, w], _near_people[w][0] > 0.42, _near_people[w])
+		_near_people = null
+
+
+## somebody walks along the road, and a horse comes from behind, or towards them, with W only (OFF=1: as if nobody saw it coming)
+func behind() -> void:
+	await up()
+	if OS.has_environment("OFF"):
+		r._asks_nobody()
+	hour(10.0)
+	horse.stand_at(Vector3(100.0, 0, 42.0), 0.0)
+	await secs(2.0)
+	var who: Neighbour = Villager.everybody.filter(func(o: Villager) -> bool: return o is Neighbour and o.visible)[0]
+	var l: Array = VillageLand.info().road.map(func(p: Array) -> Vector2: return Vector2(p[0], p[1]))
+	var all := Curve2D.new()
+	for p: Vector2 in l:
+		all.add_point(p)
+	var at := all.get_closest_offset(Vector2(110.0, 45.0))
+	for way: float in [1.0, -1.0]:
+		for aside: float in [0.0, 0.5, -0.5]:
+			who._run += 1
+			var a := all.sample_baked(at)
+			var b := all.sample_baked(at + 14.0)
+			var d := (b - a).normalized()
+			a += Vector2(-d.y, d.x) * aside
+			b += Vector2(-d.y, d.x) * aside
+			who.stand_at(Vector3(a.x, Clearing.high(a), a.y), atan2(-d.x, -d.y))
+			who.walk([Vector3(a.x, 0, a.y), Vector3(b.x, 0, b.y)], atan2(-d.x, -d.y))
+			var from := all.sample_baked(at - 7.0) if way > 0.0 else all.sample_baked(at + 13.0)
+			horse.stand_at(Vector3(from.x, 0, from.y), atan2(-d.x * way, -d.y * way))
+			_near_people = {}
+			f.walk = Vector2(0, -1)
+			for i in int(3.6 * fps()):
+				await frames(1)
+				_mind()
+			f.walk = Vector2.ZERO
+			var near: Array = _near_people[who.kind]
+			var far := from.distance_to(Vector2(horse.position.x, horse.position.z))
+			check("%s, %.1f aside: they step to the edge, it goes by" % ["from behind" if way > 0.0 else "towards them", aside], far > 12.0 and near[0] > 0.9 or OS.has_environment("OFF"), [snappedf(far, 0.1), near])
+			_near_people = null
+			await secs(1.0)
 
 
 var _v_was := 0.0

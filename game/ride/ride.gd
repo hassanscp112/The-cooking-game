@@ -106,6 +106,9 @@ func _look_up() -> bool:
 			var land := kitchen.get_parent().get_children().filter(func(n: Node) -> bool: return n is Clearing)
 			dust = Dust.new(land[0].night if land else null)
 			add_child(dust)
+		if not _lets_by in Neighbour.lets_by:
+			Neighbour.lets_by.append(_lets_by)
+			Neighbour.steps_off.append(_steps_off)
 	return horse != null
 
 
@@ -116,6 +119,7 @@ func _undress() -> void:
 	if is_instance_valid(horse) and horse.stepped.is_connected(_hoof):
 		horse.stepped.disconnect(_hoof)
 	_unblock()
+	_asks_nobody()
 	_wears(false)
 	_reins.visible = false
 	horse = null
@@ -148,7 +152,13 @@ func _has_saddle() -> bool:
 	return e != null and "saddle" in e.gifts.owned
 
 
+func _asks_nobody() -> void:
+	Neighbour.lets_by.erase(_lets_by)
+	Neighbour.steps_off.erase(_steps_off)
+
+
 func _exit_tree() -> void:
+	_asks_nobody()
 	_down_from_it()
 	if is_instance_valid(horse):
 		horse.led = Callable()
@@ -613,6 +623,59 @@ func _someone_ahead() -> float:
 		if far > 0.5 and far < 2.6 + maxf(v, 0.0) * 0.9 and absf((q - p).cross(d)) < 0.72:
 			least = minf(least, far)
 	return least
+
+
+# ------------------------------------------------------------ the people of the village
+
+## how far beside the way right before the horse a place is, a good second of it
+func _beside_way(p: Vector2) -> float:
+	var here := Vector2(horse.position.x, horse.position.z)
+	var d := _ahead()
+	return p.distance_to(Geometry2D.get_closest_point_to_segment(p, here - d * 0.9, here + d * (1.6 + absf(v) * 1.5)))
+
+
+func _comes_near(who: Neighbour) -> bool:
+	return out and rider != 0 and absf(v) > 0.6 and who._way != null and who.spot.distance_squared_to(horse.position) < 300.0
+
+
+## who would walk into its way waits at the edge
+func _lets_by(who: Neighbour) -> bool:
+	if not _comes_near(who):
+		return false
+	var here := _beside_way(Vector2(who.spot.x, who.spot.z))
+	if here < 0.95:                                            # right before it: rather quickly on
+		return false
+	var least := minf(1.15, here - 0.04)
+	var d := who._gone
+	var far := minf(d + 1.0 + who.speed * who.speed * 0.2, who._way.get_baked_length())
+	while d < far:
+		d = minf(d + 0.3, far)
+		var p := who._way.sample_baked(d)
+		if _beside_way(Vector2(p.x, p.z)) < least:
+			return true
+	return false
+
+
+## and who walks along before it steps to the side, metres to its right
+func _steps_off(who: Neighbour) -> float:
+	if not _comes_near(who):
+		return 0.0
+	var at := minf(who._gone + Neighbour.STEP, who._way.get_baked_length())
+	var p := who._way.sample_baked(at)
+	var q := Vector2(p.x, p.z)
+	if _beside_way(q) > 1.1:
+		return 0.0
+	var d := _ahead()
+	var h := who._heading(at)
+	if absf(Vector2(-sin(h), -cos(h)).dot(d)) < 0.6:            # who only crosses walks on, and the horse waits
+		return 0.0
+	var left := Vector2(d.y, -d.x)
+	var beside := (q - Vector2(horse.position.x, horse.position.z)).dot(left)
+	for side: float in [1.0, -1.0] if beside >= 0.0 else [-1.0, 1.0]:
+		var by := side * 1.25 - beside
+		if Clearing.room_at(q + left * by) > 0.15:
+			return by * signf(left.dot(Vector2(cos(h), -sin(h))))
+	return 0.0
 
 
 # ------------------------------------------------------------ what hangs on it

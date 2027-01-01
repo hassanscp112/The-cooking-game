@@ -115,8 +115,9 @@ func _ready() -> void:
 
 func _dress() -> void:
 	journey = kitchen.get_node("Journey")
-	Neighbour.lets_by = _lets_by
-	Neighbour.steps_off = _steps_off
+	if not _lets_by in Neighbour.lets_by:
+		Neighbour.lets_by.append(_lets_by)
+		Neighbour.steps_off.append(_steps_off)
 	var night: Night = null
 	for n in kitchen.get_parent().get_children():
 		if n is Clearing:
@@ -315,8 +316,8 @@ var _ever := false               # the pot has hung over the fire here
 
 
 func _undress() -> void:
-	Neighbour.lets_by = Callable()
-	Neighbour.steps_off = Callable()
+	Neighbour.lets_by.erase(_lets_by)
+	Neighbour.steps_off.erase(_steps_off)
 	_everybody_down()
 	moving = false
 	for b in _blocks:
@@ -1678,8 +1679,8 @@ func _everybody_down() -> void:
 
 
 func _exit_tree() -> void:
-	Neighbour.lets_by = Callable()
-	Neighbour.steps_off = Callable()
+	Neighbour.lets_by.erase(_lets_by)
+	Neighbour.steps_off.erase(_steps_off)
 	moving = false
 	_everybody_down()
 	if is_instance_valid(horse):

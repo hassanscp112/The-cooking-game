@@ -163,7 +163,11 @@ func _gives_way(dt: float) -> void:
 		return
 	_bends = 0.2
 	var long := left_to_go()
-	var edge: float = steps_off.call(self) if steps_off.is_valid() else 0.0
+	var edge := 0.0
+	for says in steps_off:
+		edge = says.call(self)
+		if edge != 0.0:
+			break
 	if edge != 0.0 and (_bend(STEP, edge, long) or _bend(STEP * 0.7, edge, long)):      # off the road, there it stands until the cart is past
 		_bends = 0.6
 		return
@@ -219,16 +223,16 @@ func _bend(at: float, aside: float, long: float) -> bool:
 	return true
 
 
-## A cart comes along the road (travel/travel.gd says it): it stands still until that is past
-static var lets_by := Callable()             # (this one) -> bool
+## A cart comes along the road (travel/travel.gd says it), or somebody on horseback (ride/ride.gd): it stands still until that is past
+static var lets_by: Array[Callable] = []     # (this one) -> bool
 ## And whoever walks on the road before it steps to the edge: so many metres to its right (or left, below 0), STEP metres further on
-static var steps_off := Callable()           # (this one) -> float
+static var steps_off: Array[Callable] = []   # (this one) -> float
 const STEP := 1.6
 var _stood := 0.0
 
 
 func _at_most(fast: float) -> float:
-	if not lets_by.is_valid() or not lets_by.call(self):
+	if not lets_by.any(func(says: Callable) -> bool: return says.call(self)):
 		_stood = maxf(0.0, _stood - get_process_delta_time())
 		return fast
 	_stood += get_process_delta_time()
