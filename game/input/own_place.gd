@@ -116,7 +116,7 @@ func _box(it: Item) -> AABB:
 	if it.id not in _boxes:
 		if _boxes.size() > 60:
 			_boxes.clear()
-		_boxes[it.id] = it.skin.mesh.get_aabb() if it.skin and it.skin.mesh else AABB(Vector3.ONE * -0.05, Vector3.ONE * 0.1)
+		_boxes[it.id] = it.skin.mesh.get_aabb() if it.skin and it.skin.mesh and not it.skin.top_level else AABB(Vector3(-0.08, 0, -0.08), Vector3(0.16, 0.04, 0.16))      # a cloth is drawn in the world's directions
 	return _boxes[it.id]
 
 

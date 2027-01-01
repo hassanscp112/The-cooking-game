@@ -35,6 +35,8 @@ func _all() -> void:
 		var d: Vector3 = it.global_position
 		if Vector2(d.x, d.z).length() > 16.0 or tables and on not in tables or only and it.kind not in only:
 			continue
+		if it.kind == "sauce_crock" and (k.get_node_or_null("Pizzas") as Pizzas).in_crock():      # a click there takes its ladle, that is meant
+			continue
 		if seen.has([it.kind, on]) and on == "ground":
 			continue
 		seen[[it.kind, on]] = true
