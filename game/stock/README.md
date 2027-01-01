@@ -12,7 +12,7 @@ With a basket on the arm look at the crates and press R once. With a bag, a flas
 - A closed bag from a shop has no `grains` and no `heap` of its own on its card (`market.gd`, `_cards`), otherwise it can be poured out like an open sack and holds more than was paid.
 
 ## What stands at a station
-Eggs and butter at the pan, the mortar's sixteen bowls and the lemon juice, charcoal at the manqal. `station = "Mortars"` in its line in `WARES` says so: the slate counts it only when that station stands at the camp.
+Eggs and butter at the pan, the mortar's sixteen bowls and the lemon juice, charcoal at the manqal. `station = "Mortars"` in its line in `WARES` says so: the slate counts it only when that station stands at the camp. The charcoal grill's spice rub and barbecue sauce are jars of their own, sold by the trader once a grill stands there.
 
 - **A bowl that one tips out of**: `stocked = {cumin = 60.0}` on its card, the food and the grams when it is full. Its level is kept like a jar's. Whoever pours says it with `strewed(it, grams)`; with `all` every device works the same out itself and nothing is sent. Its own script draws how full it is, so `Stock` only tells it while something falls in: `gets_some(where, dt)`.
 - **A set**: `thing = "mortar_box"` and `brings = ["lemon_juice"]` in `WARES`, and `box = "mortar_box"` on the card of everything it fills. One sweep along the rows fills all of them (`SWEEP` in `stock.gd`, state SWEEP in `a_stock_unload.gd`). Each bowl gets what it lacks, and a bowl that is full takes nothing. It counts as used up when the emptiest of them is.
