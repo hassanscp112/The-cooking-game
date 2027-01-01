@@ -4,7 +4,7 @@ extends "res://travelers/tests/whole_day.gd"
 ## village with one basket and buys what is missing, out of the shops' real stock, and the farmer fills that again:
 ##   godot --headless --fixed-fps 20 res://stock/tests/days.tscn -- 2 170 6 14 COOKS DAYS      (the same numbers as there: day, seconds for a pot, bowls in it, seconds a bowl)
 ## With each pot it also uses what stands at the stations: EGGS eggs, one lump of butter, a pinch of three spices for each of its eaters. The coals glow all day.
-## EGGS=4    eggs that go with one pot. 0: no stations in the camp
+## EGGS=4    eggs that go with one pot. 0: no stations in the camp        BASKETS=3   one on the arm and two on the saddle
 ## VEG=7 MEAT=1    what goes into a pot of six bowls        WALK=75   seconds to the grocer and back        EACH=2.5   seconds for each kilo one takes
 
 var _log := {}
@@ -50,7 +50,7 @@ func _glows() -> void:
 
 
 func _low(id: String) -> bool:
-	return eggs and st().place(id) != null and st().has(id) < {egg = eggs * 2, dihn = 2, mortar_box = 0.25, charcoal = 8.0}[id]
+	return eggs and st().place(id) != null and st().has(id) < {egg = eggs, dihn = 1, mortar_box = 0.15, charcoal = 5.0}[id]
 
 
 func st() -> Stock:
@@ -122,49 +122,72 @@ func _process(dt: float) -> void:
 		_shops()
 
 
-## with one basket: of all of which there is least, a kilo each, as long as there is room, coins and something on the shelf
+## what they carry it in
+class Baskets:
+	var all: Array[Trug] = []
+
+	func _init(k: Kitchen, many: int) -> void:
+		for i in many:
+			var t := Trug.new()
+			t.kind = "trug"
+			t.kitchen = k
+			all.append(t)
+
+	## into the first one that has room for all of these
+	func takes(kind: String, n: int) -> bool:
+		for t in all:
+			if t.things.size() < Trug.MOST and t.holds(kind, n):
+				for q in n:
+					t.add(kind)
+				return true
+		return false
+
+	func full() -> bool:
+		return all.all(func(t: Trug) -> bool: return t.things.size() >= Trug.MOST)
+
+	func free_all() -> void:
+		for t in all:
+			t.free()
+
+
+## with their baskets: of all of which there is least, a kilo each, as long as there is room, coins and something on the shelf
 func _shops() -> void:
-	var t := Trug.new()
-	t.kind = "trug"
-	t.kitchen = k
+	var t := Baskets.new(k, int(OS.get_environment("BASKETS")) if OS.has_environment("BASKETS") else 1)
 	var took := {}
-	var full := false
 	var cost := 0
-	for id: String in AT_STATIONS.keys().filter(_low):           # these first. What the grocer's room has no place for yet comes off no shelf
+	var lots := 0
+	for id: String in AT_STATIONS:                               # these first, a little before they are empty
 		var lot: float = Worth.ware(id).lot
 		var n := int(lot) if id == "egg" else 1
-		if cost + Worth.cost(id, n) > e.coins or not t.holds("ware_" + id, n) and not id in ["egg", "dihn"]:
-			continue
-		for q in n:
-			if Cards.all.has("ware_" + id):
-				t.add("ware_" + id)
-		var at := _place(id, n)
-		if at:
+		for press in 2 if id == "egg" else 1:
+			if st().place(id) == null or st().has(id) + took.get(id, 0.0) > st().most(id) * (0.5 if id != "charcoal" else 0.4) or cost + Worth.cost(id, n) > e.coins:
+				continue
+			var at := _place(id, n)
+			if at == "" or not t.takes("ware_" + id, n):
+				continue
 			m().stalls[Worth.ware(id).shop].on_filled({at: -n})
-		took[id] = 1.0 if Stock.is_set(id) else lot
-		cost += Worth.cost(id, n)
-		_log.stations = _log.get("stations", 0) + Worth.cost(id, n)
-		_log.lots += 1
+			took[id] = took.get(id, 0.0) + (1.0 if Stock.is_set(id) else lot)
+			cost += Worth.cost(id, n)
+			_log.stations = _log.get("stations", 0) + Worth.cost(id, n)
+			lots += 1
 	for round_ in 6:
 		for id: String in _reversed(_meats()).slice(0, 2) + _reversed(_veg()):
 			var lot := Worth.pieces(id)
 			var place := _place(id, lot)
-			if full or place == "" or cost + Worth.cost(id, lot) > e.coins or st().has(id) + took.get(id, 0) + lot > st().most(id) or not t.holds("ware_" + id, lot):
+			if t.full() or place == "" or cost + Worth.cost(id, lot) > e.coins or st().has(id) + took.get(id, 0) + lot > st().most(id) or not t.takes("ware_" + id, lot):
 				continue
-			for q in lot:
-				t.add("ware_" + id)
 			m().stalls[Worth.ware(id).shop].on_filled({place: -lot})
 			took[id] = took.get(id, 0) + lot
 			cost += Worth.cost(id, lot)
-			_log.lots += 1
-			full = t.things.size() >= Trug.MOST
-	t.free()
+			lots += 1
+	t.free_all()
 	if took.is_empty():
 		return
 	e.coins -= cost
 	_log.spent += cost
+	_log.lots += lots
 	_log.walks += 1
-	_trip = (float(OS.get_environment("WALK")) if OS.has_environment("WALK") else 75.0) + 2.5 * _log.lots + 8.0
+	_trip = (float(OS.get_environment("WALK")) if OS.has_environment("WALK") else 75.0) + 2.5 * lots + 8.0
 	_log.away += _trip
 	for id: String in took:
 		_home.append([id, took[id]])
