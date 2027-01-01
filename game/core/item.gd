@@ -200,6 +200,7 @@ func shelve(on: bool) -> void:
 
 
 var shelved := false
+var homes_by := 0                             # until then (Time.get_ticks_msec) it is on its way home by itself: nobody catches it, see ease/homeward.gd
 var on_the_road := false                      # it lies on a cart that rolls, see journey.gd: that says where it is
 
 

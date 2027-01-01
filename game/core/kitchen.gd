@@ -67,7 +67,7 @@ func linked() -> bool:
 ##   wet(vessel) -> bool     true: what swims in there is moved by the piece, not by the plain stirring here
 ##   pours(held) -> bool     true: pressing over another vessel pours, even with nothing solid in it
 ##   pack() / unpack(what)   for friends who come later; unpacked before the things are laid out, so it can make new things first
-##   tidy()                  everything back to the start; only the host is asked, before the things go home
+##   tidy()                  everything back to the start, for the checks; only the host is asked, before the things go home
 ##   shades()                who in it throws a shade on the ground: Vector4(x, y, z of the feet, how tall), see day/day.gd
 const PARTS := {"Tripod": "res://tripod/tripod.gd", "Liquids": "res://liquid/liquids.gd", "Cuts": "res://cutting/cuts.gd", "Guests": "res://travelers/guests.gd", "Pantry": "res://pantry/pantry.gd", "Slate": "res://pantry/slate.gd"}
 var parts: Array[Node] = []
@@ -1017,11 +1017,31 @@ func _read_items(data: PackedByteArray, who: int) -> void:
 			it.sits(it.carrier)
 
 
-## everything nobody holds goes back to its place, with a fresh lump of dough
+## "Tidy the table" on the slate: what lies about goes back to its place. Nothing else changes, see Homeward.everything()
+func straighten() -> void:
+	if host():
+		Homeward.at(self).everything()
+	elif linked():
+		_ask_tidy.rpc_id(1)
+
+
+## what Homeward sends home: friends see it fly by and leave it alone
+func tell_homing(ids: PackedInt32Array, secs: float) -> void:
+	if linked() and multiplayer.get_peers():
+		_say_homing.rpc(ids, secs)
+
+
+@rpc("authority", "reliable", "call_remote", 4)
+func _say_homing(ids: PackedInt32Array, secs: float) -> void:
+	for id in ids:
+		if thing(id):
+			thing(id).homes_by = Time.get_ticks_msec() + int(clampf(secs, 0.0, 5.0) * 1000.0)
+
+
+## The whole kitchen as on the first morning: full pots, new fires, whole food, the first day. Only for checks and the machine that practises:
+## no player ever gets this, for everything they cooked would be gone. What they press is straighten()
 func tidy() -> void:
 	if not host():
-		if linked():
-			_ask_tidy.rpc_id(1)
 		return
 	for p in parts:
 		if p.has_method("tidy"):
@@ -1061,7 +1081,7 @@ func _belongs_away(kind: String) -> bool:
 @rpc("any_peer", "reliable")
 func _ask_tidy() -> void:
 	if host() and cooks.has(multiplayer.get_remote_sender_id()):
-		tidy()
+		straighten()
 
 
 func go_home(it: Item) -> void:
