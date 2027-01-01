@@ -397,6 +397,7 @@ void fragment() {
 	bool cut_ = UV.x < -0.5;
 #endif
 	float fried = 0.0;
+	float slick = 1.0;                                       // how much of a sheen lies here
 	float juicy = 0.0;                                       // wet with its own juice: it has small lights like a tongue
 	vec3 knobs = vec3(0.0);
 	float line_ = dot(c, vec3(0.3, 0.5, 0.2));               // how it was painted, before the fire: an onion keeps its rings
@@ -575,6 +576,11 @@ void fragment() {
 		float grain = fract(sin(dot(spot, vec3(6235.2, 37550.4, 18105.6))) * 43758.55);
 		grain = grain * 0.45 + dot(c, vec3(0.3, 0.5, 0.2)) * 0.55;
 #endif
+#if defined(MEAT) && !defined(IN_PAN)
+		float seared_ = smoothstep(0.10, 0.48, b);            // one crust over lean and fat: its marbling only shows through, it isn't drawn on top
+		c = mix(c, mix(done_dark, done_light, 0.05 + 0.45 * ridge_), 0.64 * seared_);
+		slick = mix(1.0, 0.25 + 2.3 * smoothstep(0.44, 0.74, 0.55 * soft_noise(place * 125.0 + 9.0) + 0.45 * ridge_), seared_);      // fat and juice stand on it in patches
+#endif
 		c = browned(c, b, grain);
 #ifdef IN_PAN
 		float ash_ = smoothstep(0.60, 0.95, grain) * 0.5;
@@ -694,7 +700,7 @@ void fragment() {
 			float big = mix(0.14, 0.34, h.x * h.y) * (0.6 + 0.4 * gleam);
 			drops = max(drops, smoothstep(big, big * 0.2, length(fract(q) - 0.28 - 0.44 * h)) * step(h.z, 0.02 + 0.55 * gleam * gleam));
 		}
-		EMISSION += (vec3(1.0, 0.70, 0.36) * drops * (0.06 + 0.50 * gleam) + vec3(1.0, 0.58, 0.24) * gleam * gleam * 0.14) * fried * clamp(n.y * 1.5, 0.0, 1.0);
+		EMISSION += (vec3(1.0, 0.70, 0.36) * drops * (0.06 + 0.50 * gleam) + vec3(1.0, 0.58, 0.24) * gleam * gleam * 0.14 * slick) * fried * clamp(n.y * 1.5, 0.0, 1.0);
 	}
 #endif
 	ALBEDO = c * mix(vec3(1.0), mix(vec3(0.82), vec3(0.96, 0.91, 0.82), browns * smoothstep(0.22, 0.52, dot(c, vec3(0.3, 0.5, 0.2)))), wet);      // pale meat in a broth turns golden, not grey
