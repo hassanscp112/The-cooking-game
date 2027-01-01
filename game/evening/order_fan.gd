@@ -19,6 +19,7 @@ func _init() -> void:
 	set_anchors_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	_none.text = "No orders"
+	Hud.edge(_none)
 	_none.mouse_filter = MOUSE_FILTER_IGNORE
 	_none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_none)
@@ -98,7 +99,7 @@ func _lay(who: Array) -> void:
 	var rows := 1 if who.size() <= MOST else 2
 	var each := ceili(who.size() / float(rows))
 	var gap := size.y * 0.014
-	var k := minf(size.y * (0.245 if rows == 1 else 0.205) / Paper.SIZE.y, (size.x * 0.88 / maxi(each, 1) - gap) / Paper.SIZE.x)
+	var k := minf(size.y * (0.28 if rows == 1 else 0.235) / Paper.SIZE.y, (size.x * 0.94 / maxi(each, 1) - gap) / Paper.SIZE.x)
 	var one := Paper.SIZE * k
 	for i in who.size():
 		var row := i / each

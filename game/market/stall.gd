@@ -1053,11 +1053,14 @@ static func chalk(img: Image, say: String) -> void:
 	elif say:
 		var with := say.ends_with("b")
 		say = say.trim_suffix("b")
-		var big := 3 if say.length() < 3 else 2
-		var long := say.length() * 4 * big + 12
+		var big := 4 if say.length() < 3 else 3              # as large as it goes: it is read across the shop
+		var coin := say.length() < 3 or with                 # for three digits and a coin there is no room
+		var long := say.length() * 4 * big + (10 if coin else -big)
 		for i in say.length():
 			_draw(img, ",".join(PackedStringArray(Slate.DIGITS[int(say[i])].split(","))), Vector2i((size.x - long) / 2 + i * 4 * big, (size.y - 5 * big) / 2), big, Color(0.82, 0.80, 0.72))
-		if with:
+		if not coin:
+			pass
+		elif with:
 			_draw(img, BASKET, Vector2i((size.x + long) / 2 - 13, (size.y - 14) / 2), 2, Color(0.62, 0.72, 0.52))
 		else:
 			_draw(img, COIN, Vector2i((size.x + long) / 2 - 10, (size.y - 10) / 2), 2, Color(0.78, 0.50, 0.26))

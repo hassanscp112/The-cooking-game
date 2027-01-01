@@ -55,6 +55,12 @@ Slips stand in a wooden rail along the counter's front edge, up to ten (`SPOTS`:
 - With food in the hand that slip comes up a little (`Papers.offered`) and is before your eyes. Pointing at a slip itself, though it is out of reach, puts the food down before it (`goes_to`, asked by `kitchen.goes_to()`).
 - `kitchen.strips`: hands put nothing down in the rail.
 
+## Words on a slip
+Hassan: "the entire theme is pixelated, but it needs to be read it." All of it is in `paper.gd`.
+- Before your eyes: the name of the dish is the largest thing, all foods below it have one size, the answer is never larger than the name. A name too long for its line takes two.
+- In the rail (`small`) a slip is a thumb high, so it has no words: the dish or a child's drawing, whose it is (its hood), and lines. The red one means it has answered.
+- A new handwriting: a plain, open one with a heavy stroke, joined letters can't be read at this size. Lay it into `art/`, name it in `HANDS-LICENSE.txt`, and give it its lines in `TALL`, `DEEP`, `TIGHT`, `BIG` and `FIRM`; `BIG` makes its small letters as high as everybody's. Look at it with `film_orders.tscn`.
+
 ## How they liked it
 Every page of the notebook counts who has eaten that dish: `ate = [loved it, found it all right, didn't like it]`, the same three as full, half and no price. `Meal.hearts(page)` makes 0 to 5 hearts of it, all right counts half.
 - The same dish is the one with the same `Meal.key`, so it counts when it went wrong, too: burnt or too salty is still that dish. Who came back for a page counts there as long as it is `Meal.near`.

@@ -21,6 +21,7 @@ func _ready() -> void:
 			var p := Paper.new()
 			add_child(p)
 			p.size = Vector2(wide, high)
+			p.small = wide < 120                              # as they stand in the rail
 			p.position = Vector2(5 + (wide + 10) * (i % in_row), 5 + (high + 10) * (i / in_row * 2 + after))
 			var right: Array = o.of.map(func(k: String) -> bool: return i % 3 == 0 or k != o.of[-1])
 			var d := Orders.drawn(o)
