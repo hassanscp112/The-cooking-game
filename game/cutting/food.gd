@@ -49,6 +49,7 @@ var _pinned := false
 var _marked := false
 var dusted := Color(0, 0, 0, 0)     # what was strewn over it, and a sauce that sticks to it. a: how thick
 var sauced := Color(0, 0, 0, 0)
+var glazed := []                  # what a brush left on it: [colour, a: how sweet, how thick on each side of its box, how that box lay in it, how many cuts there were], see set_glaze()
 var barred := []                  # the lines a grate burnt into it, see set_bars()
 var seeds := false                # I am only what was in it: many small bodies side by side, see Knocking
 var _grown := false               # no knife has been through me: only asked for what can be smashed
@@ -523,6 +524,8 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 		_paint.set_shader_parameter("coat", sauced)
 	if barred:
 		_show_bars()
+	if glazed:
+		_show_glaze()
 	skin.material_override = _paint
 	skin.transform = Transform3D(form, Vector3.ZERO)
 	var is_whole := l == Foods.whole(kind) and form == Basis()
@@ -819,6 +822,24 @@ func set_dust(c: Color) -> void:
 func set_coat(c: Color) -> void:
 	sauced = c
 	_paint.set_shader_parameter("coat", c)
+
+
+## A brush went over it: so thick it lies there now, 0 to 1, on each side of its box: +x +y +z -x -y -z. hue.a: how sweet it is
+func set_glaze(thick: PackedFloat32Array, hue: Color) -> void:
+	if glazed.is_empty():
+		glazed = [hue, thick, form.transposed() * _turn, lump.faces]
+	else:
+		glazed = [hue, thick, glazed[2], lump.faces]
+	_show_glaze()
+
+
+func _show_glaze() -> void:
+	var b: PackedFloat32Array = glazed[1]
+	_paint.set_shader_parameter("basted", glazed[0])
+	_paint.set_shader_parameter("basted_turn", glazed[2])
+	_paint.set_shader_parameter("basted_to", Vector3(b[0], b[1], b[2]))
+	_paint.set_shader_parameter("basted_from", Vector3(b[3], b[4], b[5]))
+	_paint.set_shader_parameter("basted_cuts", float(glazed[3]))
 
 
 ## The lines of a grate, on two of its sides at most. Each: [which way that side looks, which way the bars follow each other, where on the grate my zero

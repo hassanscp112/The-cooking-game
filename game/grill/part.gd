@@ -20,7 +20,7 @@ var cards := {
 		grips = [{bar = Vector3(0, 0.0120, 0.222), to = Vector3(0, 0.0120, 0.190), r = 0.014, back = Vector3(0, 1, 0), diag = 80.0}, {rim = 0.165, y = 0.012}], tray = Vector3(0.126, 0.0125, 0.126), eaten = {how = "share"}},
 	rub_bowl = {model = "Rub_Bowl", heap = "Rub_Heap", file = FILE, own = OWN, mass = 0.22, sound = "wood", solid = [{can = 0.0, to_y = 0.044, r = 0.050}],
 		grips = [{rim = 0.052, y = 0.032}], dry = "meat_rub", grain = "powder", pinch = 2.0, dust = Color(0.42, 0.135, 0.050)},
-	bbq_pot = {model = "Sauce_Pot", file = "res://seafood/art/gear.glb", paint = "res://seafood/art/gear.png", mass = 1.1, sound = "clay", filled = [{bbq_sauce = 620.0}, 45.0], refills = true, look = Vector3(0.36, 0.22, 0.14),
+	bbq_pot = {model = "Sauce_Pot", file = "res://seafood/art/gear.glb", paint = "res://seafood/art/gear.png", mass = 1.1, sound = "clay", filled = [{bbq_sauce = 620.0}, 45.0], refills = true, sauces = true, look = Vector3(0.36, 0.22, 0.14),
 		holds = [[0.004, 0.011], [0.060, 0.013], [0.071, 0.018], [0.082, 0.036], [0.0815, 0.066], [0.0725, 0.086]],
 		solid = [{wall = [[0.074, 0.012], [0.082, 0.036], [0.0815, 0.066], [0.0745, 0.094]], thick = 0.010, floor = 0.011}], grips = [{rim = 0.086, y = 0.080}]},
 }

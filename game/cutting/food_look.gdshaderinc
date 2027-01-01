@@ -56,6 +56,11 @@ uniform float wet = 0.0;
 uniform float leafy = 0.0;              // 1: leaves that swim in a soup
 uniform float gloss = 0.0;              // how much its skin shines, dry
 uniform vec4 dust = vec4(0.0);          // sumac, pepper: its colour, a: how thick it lies on whatever looks up
+uniform vec4 basted = vec4(0.0);        // what a brush left on it: its colour, a: how sweet, that is how much it shines. See Food.set_glaze()
+uniform mat3 basted_turn;               // and how thick on which side of its box, as `sides`, brown_from and brown_to
+uniform vec3 basted_from = vec3(0.0);
+uniform vec3 basted_to = vec3(0.0);
+uniform float basted_cuts = 0.0;        // a knife that came later went through it: nothing on that cut
 uniform vec4 bars_side[2];              // the lines of a grate: a side that lay on it looks this way, w: how dark they are. The numbers come from Food.set_bars()
 uniform vec4 bars_way[2];               // and across its bars it goes this way, w: where on it the first one lay
 uniform vec3 warmth = vec3(0.40, 0.205, 0.085);                                // light in the shade. The night's own is blue, and blue fat looks like tin
@@ -437,6 +442,9 @@ void fragment() {
 	float raw = dot(c, vec3(0.3, 0.5, 0.2));                        // how it was painted: fat pale, meat dark, and all its specks
 	vec4 roast = crust_at(place, UV.x > -0.5, glazed);              // a part of an animal is done from its skin inwards
 	much = max(much, smoothstep(-0.012, 0.010, roast.b - roast.a) * smoothstep(0.0, 0.006, roast.b));
+	if (UV.x < -0.5) {                                              // a steak off the leg: the fire sees the cut, and that is grey long before it is brown
+		much = max(much, smoothstep(0.003, 0.060, cuts[int(clamp(UV.y + 0.5, 0.0, 31.0))]));
+	}
 	c = mix(c, c * vec3(1.05, 0.80, 0.72) + vec3(0.035, 0.012, 0.010), (1.0 - much) * smoothstep(-0.032, -0.004, roast.b - roast.a) * smoothstep(0.004, 0.02, roast.b));      // still pink
 #endif
 	c = mix(c, mix(c * done_tint, done * (UV.x < -0.5 ? 1.1 : 1.0), browns), much);
@@ -677,6 +685,27 @@ void fragment() {
 		crisp = max(crisp, thick_ * what.a * (1.0 - smoothstep(0.9, 1.15, roast.r)));
 	}
 #endif
+	if (dot(basted_from + basted_to, vec3(1.0)) > 0.001) {      // brushed on: in strokes, thick here and thin there, and it darkens with what is under it
+#ifdef CRUST
+		bool on_it = UV.x < -0.5 && UV.y < basted_cuts + 0.5;     // its skin has places for that
+		float tanned = UV.x < -0.5 ? cuts[int(clamp(UV.y + 0.5, 0.0, 31.0))] : 0.0;
+#else
+		bool on_it = UV.x > -0.5 || UV.y < basted_cuts + 0.5;
+		vec3 t_ = normalize(way) * sides;
+		float tanned = seared ? dot(t_ * t_, mix(brown_from, brown_to, step(vec3(0.0), t_))) : 0.0;
+#endif
+		vec3 o_ = normalize(way) * basted_turn;
+		float much_ = on_it ? dot(o_ * o_, mix(basted_from, basted_to, step(vec3(0.0), o_))) : 0.0;
+		if (much_ > 0.01) {
+			vec3 p_ = floor(place * 620.0) / 620.0 * basted_turn;
+			float run_ = 0.5 + 0.5 * sin(p_.x * 190.0 + 2.0 * sin(p_.z * 90.0) + 1.3 * sin(p_.y * 130.0)) * sin(p_.z * 170.0 + 1.7 * sin(p_.x * 110.0) + 1.1 * sin(p_.y * 150.0));
+			float hair_ = 0.5 + 0.5 * sin(p_.x * 1500.0 + 3.0 * sin(p_.z * 140.0) + p_.y * 900.0);      // the hairs of the brush
+			float lies_ = smoothstep(0.10, 0.34, much_ + 0.30 * (run_ - 0.5) + 0.10 * (hair_ - 0.5)) * (0.62 + 0.30 * run_ + 0.08 * hair_) * mix(0.72, 1.0, smoothstep(0.3, 0.9, much_));
+			float dark_ = 1.0 - 0.80 * smoothstep(0.55, 1.10, tanned);
+			c = mix(c, basted.rgb * (0.62 + 1.0 * dot(c, vec3(0.3, 0.5, 0.2))) * dark_, lies_ * 0.86);
+			shine = max(shine, lies_ * (0.50 + 0.45 * basted.a) * (1.0 - smoothstep(0.95, 1.2, tanned)));
+		}
+	}
 	c = mix(c, coat.rgb * (0.7 + 0.6 * dot(c, vec3(0.3, 0.5, 0.2))), coat.a);
 	if (dust.a > 0.0) {
 		vec3 crumb = floor(place * 900.0);

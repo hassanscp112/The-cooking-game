@@ -21,6 +21,7 @@ const ORDER := ["grate", "grill_turner", "bbq_pot", "rub_bowl", "herb_brush", "s
 
 var kitchen: Kitchen
 var fire := GrillFire.new()
+var glaze := Glaze.new()
 var grate: Item
 var _smoke := 0.0
 var _hiss := 0.0
@@ -55,6 +56,9 @@ func _ready() -> void:
 	transform = Places.at("grill")
 	fire.name = "Fire"
 	add_child(fire)
+	glaze.name = "Glaze"
+	glaze.kitchen = kitchen
+	add_child(glaze)
 	var boards := 0
 	for i in ORDER.size():
 		var k: String = ORDER[i]
