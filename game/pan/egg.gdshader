@@ -78,7 +78,7 @@ void fragment() {
 	vec4 m = mirror(up, normalize(CAMERA_POSITION_WORLD - at), 1.0);
 	float shine = (1.0 - 0.7 * smoothstep(0.1, 0.5, b)) * (1.0 - 0.5 * beaten);
 	NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
-	c *= 0.72 + 0.30 * smoothstep(0.30, 0.96, up.y);           // the flanks of its lumps and bubbles lie in their own shade
+	c *= mix(vec3(0.72), vec3(0.94, 0.84, 0.76), calm) + mix(vec3(0.30), vec3(0.08, 0.18, 0.26), calm) * smoothstep(0.30, 0.96, up.y);           // the flanks of its lumps and bubbles lie in their own shade
 	ALBEDO = c;
 	EMISSION = vec3(1.0, 0.90, 0.74) * (m.x * 0.12 + pow(m.y, 6.0) * 0.20 + m.y * m.y * 0.03) * shine;
 	SPECULAR = 0.45 * shine + 0.2 * wet;
