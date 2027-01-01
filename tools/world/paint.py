@@ -55,7 +55,7 @@ def paint(w, month=6):
     d = np.clip(-Zs, 0, 7000); s = np.ones(im.shape, 'f4') * np.array((14, 36, 62), 'f4'); s = mix(s, (24, 58, 88), np.exp(-d / 2500)); s = mix(s, (52, 112, 128), np.exp(-d / 90) * .8); s *= (1 + .02 * n1 + np.clip(.10 * np.tanh((gx2 + gy2) / 300.), -.1, .1))[..., None]
     if w.has('ice'): s = mix(s, (226, 234, 240), up(to_f(w.get('ice')[8])) * 1.15 - .1)
     im = np.where(L[..., None], im, s); lake = up(G(land == 2, .6)) > .46; im[lake] = (30, 62, 84)
-    if w.has('lake'): im[(up((w.get('lake') == 3).astype('f4')) > .5)] = (222, 214, 198)
+    if w.has('lake'): im = mix(im, (222, 214, 198), step(up(G(w.get('lake') == 3, .9)), .25, .5))
     im = Image.fromarray(np.clip(im, 0, 255).astype('u1')); rivers(im, w); return im
 
 
