@@ -810,7 +810,7 @@ func _by_finger() -> void:
 	check("down and a flick up casts", r.state == FishingRod.WATER, r.state)
 	yaw = c.yaw
 	_finger(0, mid, 1)
-	await _slide(0, mid, mid + Vector2(s.y * 0.15, 0), 0.3)
+	await _slide(0, mid, mid + Vector2(s.y * 0.25, 0), 0.3)
 	_finger(0, mid, -1)
 	check("one can look around while waiting", absf(wrapf(c.yaw - yaw, -PI, PI)) > 0.2 and r.state == FishingRod.WATER, c.yaw - yaw)
 	await wait(0.2)

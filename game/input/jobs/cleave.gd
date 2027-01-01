@@ -15,6 +15,7 @@ var _deep := 0.0
 
 func _init() -> void:
 	beat = 0.52
+	calm = 0.060
 	hop = 0.105
 	ready = 0.055
 	wind = 0.088
@@ -30,7 +31,7 @@ func title() -> String:
 
 
 func motion() -> String:
-	return "side"
+	return easiest("side")
 
 
 func blade() -> String:

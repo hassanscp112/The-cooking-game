@@ -122,6 +122,11 @@ func _then() -> String:
 	return next
 
 
+## nothing else is done on this board, and four swipes are one dolma: a finger needn't rest first
+func glass() -> String:
+	return "hand"
+
+
 func motion() -> String:
 	match title():
 		"lay":

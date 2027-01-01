@@ -54,7 +54,7 @@ func frame(top: Surface, flow: Flow, hot: float, c: Color, thick: float, dt: flo
 			p = Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(0.80, 0.95)
 		var big := _rng.randf()
 		p = top.beside(p, 0.02)
-		_all.append([p.limit_length(0.95), 0.0, _rng.randf_range(0.25, 0.9) + thick * 0.8, lerpf(0.018, 0.035 + 0.075 * hot * (1.0 + thick), big * big), flow.at(p)])
+		_all.append([p.limit_length(0.95), 0.0, _rng.randf_range(0.18, 0.55) + thick * 1.1, lerpf(0.018, 0.030 + (0.030 + 0.075 * thick) * hot, big * big), flow.at(p)])
 	var left := []
 	_beat += 1
 	for i in _all.size():

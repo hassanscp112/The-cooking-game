@@ -46,6 +46,8 @@ static func _think(kind: String) -> Dictionary:
 	for w: String in WORDS:
 		if l.has(w):
 			n[w] = l[w]
+	if Foods.has(kind):                                      # it tastes like another, but isn't the same: a breast without its skin is chicken, and nothing of it gets crisp
+		n.merge(Foods.ALL[kind].get("nature", {}), true)
 	var meat: bool = l.risky
 	var cooks: bool = l.secs > 0.0 and not l.flows
 	n.meat = meat
@@ -144,6 +146,13 @@ static func look(kind: String, done: float, melted: float) -> Vector4:
 	var n := of(kind)
 	return Vector4(n.clear * smoothstep(0.20, 0.80, done), smoothstep(0.35, 1.25, done) if n.skin == "blisters" else -smoothstep(0.1, 0.8, done) if n.skin == "crisps" else 0.0,
 			maxf(smoothstep(0.35, 1.0, done), melted) if n.skin == "splits" else 0.0, smoothstep(0.05, 0.7, done) if n.leaf else 0.0)
+
+
+## How much of its juice it lets out, 0 to 1. A whole tomato or pepper keeps it in until its skin tears: the water stays clear that long
+static func lets_out(it: Item, done: float) -> float:
+	if not it is Food or (it as Food).cuts > 0 or (it as Food).root != it.id or not of(it.kind).skin in ["splits", "blisters"]:
+		return 1.0
+	return lerpf(0.02, 1.0, smoothstep(0.35, 0.80, done))
 
 
 ## It looks the way it feels from now on. Ask as often as you like: as long as nothing happened to it this costs nothing

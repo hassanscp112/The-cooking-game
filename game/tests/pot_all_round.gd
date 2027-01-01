@@ -3,6 +3,7 @@ extends "res://tests/pot_journey.gd"
 ## from a step too far, still walking.
 ##   godot --headless --fixed-fps 60 res://tests/pot_all_round.tscn
 ##   WHAT="ladle knife hand onion" before it: only some of these, each takes about a minute, so run them side by side
+##   WHAT=guest MODE=endless: only the traveler behind the pot
 ##   MODE=endless or MODE=full before it: there, or with the full cart. Else a journey with the empty one
 ## Hassan's friend, 2027-01-01: "when I cut onion and I try put it in the big cauldron, I can't. They fall and the hand sways". Hassan: "I cannot mix the cauldron"
 
@@ -15,7 +16,9 @@ var n_new := 700000
 
 func tests() -> Array[Callable]:
 	super()
-	return [_there, _not_it, _all_round, _walking]
+	if OS.get_environment("WHAT") == "guest":
+		return [_there, _for_a_guest]
+	return [_there, _not_it, _all_round, _walking] + ([_for_a_guest] if OS.get_environment("MODE") == "endless" else [])
 
 
 func _there() -> void:
@@ -150,7 +153,7 @@ func one(what: String, a: float, d: float, at: String, walks := false) -> String
 
 func _whats() -> Array:
 	var said := OS.get_environment("WHAT").split(" ", false)
-	return Array(said) if said else ["ladle", "knife", "hand", "onion"]
+	return Array(said).filter(func(w: String) -> bool: return w != "guest") if said else ["ladle", "knife", "hand", "onion"]
 
 
 func _all_round() -> void:
@@ -181,3 +184,34 @@ func _not_it() -> void:
 			check("%s, well beside the pot at %s: not the pot" % [what, at], f.over != pot, [f.job, f.over])
 			for h in c.hands:
 				k.release(h)
+
+
+## a traveler waits behind the pot, out of reach: a full bowl meant for them doesn't go back into it
+func _for_a_guest() -> void:
+	var n := g.call_one()
+	var t: Traveler = g.who[n]
+	for i in 900:
+		await wait(0.1)
+		if t.state == "waiting":
+			break
+	var b := k.make("bowl", k.new_id(), Transform3D(Basis(), c.head + Vector3.DOWN * 0.4))
+	await own(b)
+	l.brews[b.id].add({water = 250.0, broth = 100.0, meat = 60.0}, 70.0)
+	var at := t.global_transform * t.puppet.joint("chest")
+	var way := (Vector3(pot.global_position.x - at.x, 0, pot.global_position.z - at.z)).normalized()
+	var was := pot.top
+	pot.top = Vector3(at.x, was.y, at.z) + way * 1.5
+	await wait(0.3)
+	for h in c.hands:
+		k.release(h)
+	c.stride = Stride.new()
+	c.place = Vector2(pot.global_position.x, pot.global_position.z) + Vector2(way.x, way.z) * 1.1
+	await own(b)
+	for i in 40:
+		f.look_to(t.global_transform * t.puppet.joint("chest") + Vector3.UP * 0.05)
+		await get_tree().process_frame
+	check("a full bowl is for the traveler behind the pot", t.state == "waiting" and g.wants(t, b) and f.job != "pour", [t.state, g.wants(t, b), f.job, f.over])
+	check("and the pot is on that line", not f._hung_near().is_empty() or f._for_guest(c.camera.project_ray_origin(f.at), c.camera.project_ray_normal(f.at)))
+	await aim()
+	check("looking into the soup it is poured back", f.job == "pour" and f.over == pot, [f.job, f.over])
+	pot.top = was

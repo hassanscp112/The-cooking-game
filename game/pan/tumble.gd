@@ -509,8 +509,13 @@ func turn_over(b: Bit, axis: Vector3, up := 1.15) -> void:
 	wake()
 	b.stuck = 0.0
 	b.glued = false
-	b.v = speed + Vector3.UP * lerpf(up * 0.92, up * 1.12, smoothstep(0.02, 0.05, b.flat))
-	b.w = axis.normalized() * PI * G / (2.0 * b.v.y)
+	axis = _long_way(b, axis)
+	var fast := lerpf(up * 0.92, up * 1.12, smoothstep(0.02, 0.05, b.flat))
+	if up > 1.0:                                              # a wide one has to go higher, or it stands on its edge halfway and falls back
+		var wide := reach(b.at.basis, b.half, axis.cross(now.basis.y).normalized())
+		fast = clampf(sqrt(2.0 * G * (wide + 0.012)), fast, 1.9)
+	b.v = speed + Vector3.UP * fast
+	b.w = axis * PI * G / (2.0 * b.v.y)
 	b.at.origin += now.basis.y * 0.004
 	b.over_blade = 0.5
 
@@ -534,6 +539,18 @@ func make_room(ids: PackedInt32Array) -> void:
 			if room > 0.0 and d.length() > 0.001:
 				o.v += d.normalized() * minf(sqrt(2.0 * SLIP * G * room), 0.55)
 				break
+
+
+## what is long is turned round its long side, whoever turns it: a fish, a leg, a steak on its bone
+func _long_way(b: Bit, axis: Vector3) -> Vector3:
+	var i := b.side % 3
+	var one := (i + 1) % 3
+	var two := (i + 2) % 3
+	var is_long := one if b.half[one] > b.half[two] else two
+	if b.half[is_long] < b.half[one + two - is_long] * 1.3:
+		return axis.normalized()
+	var a := _axis(b.at.basis, is_long)
+	return a if a.dot(axis) >= 0.0 else -a
 
 
 ## what lies here, from the middle out

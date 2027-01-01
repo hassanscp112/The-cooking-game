@@ -47,6 +47,7 @@ func _init() -> void:
 	mat.set_shader_parameter("grit", preload("res://liquid/art/grit.png"))
 	mat.render_priority = 110
 	material_override = mat
+	layers = Item.IN_A_POT                                   # not lit by the coals under the pot it falls into
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	top_level = true
@@ -123,6 +124,9 @@ func _draw(open: bool) -> void:
 		line.push_front(_under)
 	if open:
 		line.push_back([_lip, line[-1][1], line[-1][2], line[-1][3], 0.0, false, false])
+		var in_ := Vector3(line[-1][1].x, 0.0, line[-1][1].z).limit_length(1.0)      # and on over the lip into the vessel: cut off right there it hung in the air
+		for far: float in [0.3, 0.6, 1.0]:
+			line.push_back([_lip - in_.normalized() * 0.016 * far + Vector3.UP * 0.0008 * far, line[-1][1], line[-1][2], line[-1][3], -0.02 * far, false, false])
 	var a := PackedVector4Array()
 	var b := PackedVector4Array()
 	var m := line.size()
@@ -154,7 +158,7 @@ func _draw(open: bool) -> void:
 		# as much soup passes everywhere: faster means thinner. A wide lip gives a sheet, which pulls itself together to a rope
 		# and swings a little wider and narrower on the way
 		var r := sqrt(rate * 1e-6 / maxf(v, 0.25) / PI) * FAT
-		var half: float = maxf(r, r + (float(k[3]) - r) * exp(-age * 10.0) * lerpf(cos(age * 21.0), 1.0, folds))
+		var half: float = maxf(r, r + (float(k[3]) - r) * exp(-maxf(age, 0.0) * 10.0) * lerpf(cos(age * 21.0), 1.0, folds))
 		if float(k[3]) > r:
 			half = maxf(half, r * 0.72)
 		var depth := clampf(r * r / half, 0.0009, half)
@@ -170,12 +174,13 @@ func _draw(open: bool) -> void:
 				if c > 0.0:
 					end *= 1.0 - 0.55 * c / coils                  # and sinks in
 		a.append(Vector4(p.x, p.y, p.z, maxf(half * end, 0.0001)))
-		b.append(Vector4(maxf(depth * end, 0.0001), fmod(Time.get_ticks_msec() * 0.001, 500.0) - age, rate, 0))
+		b.append(Vector4(maxf(depth * end, 0.0001), fmod(Time.get_ticks_msec() * 0.001, 500.0) - age, rate, age))
 	mat.set_shader_parameter("knots", a)
 	mat.set_shader_parameter("shape", b)
 	custom_aabb = AABB(Vector3(-4, 0, -4), Vector3(8, 4, 8))
 
 
-func dye(c: Color, cloud: float) -> void:
+func dye(c: Color, cloud: float, murk := 340.0) -> void:
+	mat.set_shader_parameter("murk", murk)
 	mat.set_shader_parameter("colour", Vector3(c.r, c.g, c.b))
 	mat.set_shader_parameter("cloud", cloud)

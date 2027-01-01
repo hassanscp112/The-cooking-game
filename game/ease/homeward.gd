@@ -175,13 +175,15 @@ func _beside(it: Item, homes: Dictionary) -> Variant:
 ## something that stays stands there. `all`: what is at home there counts, too
 func _taken(it: Item, to: Transform3D, homes: Dictionary, all := false) -> bool:
 	var q := PhysicsShapeQueryParameters3D.new()
-	q.collision_mask = Item.LAYER
+	q.collision_mask = Item.LAYER | int(all)                 # and not half on the edge of the knives' rest
 	q.exclude = [it.get_rid()]
 	for f: Array in FlatHands._outline(it):
 		q.shape = f[0]
 		q.transform = Transform3D(to.basis, to.origin + Vector3.UP * 0.004) * (f[1] as Transform3D)
 		for hit in it.get_world_3d().direct_space_state.intersect_shape(q, 8):
 			var o := hit.collider as Item
+			if all and o == null:
+				return true
 			if o and not o.holders and not o.shelved and not homes.has(o) and (all or o.global_position.distance_to(o.home.origin) > 0.04):
 				return true
 	return false

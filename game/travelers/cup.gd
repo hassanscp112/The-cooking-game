@@ -11,7 +11,7 @@ const FIST := Vector3(0, 0.118, 0.205)                       # on the handle, se
 const LONG := Vector3(0, 0.42, 0.91)                         # which way the handle goes
 const LIP := Vector2(0.043, 0.049)                           # its rim: so far out, so high
 const FAR := 0.86                                            # so far from the middle of the fire one stands to dip,
-const STEP := 1.40                               # and from here one steps up to it
+const STEP := Paths.FIRE + 0.08                              # and from here one steps up to it
 const OUT := 0.12                                            # one dips on one's own side of the pot
 const SIPS := 4                                              # until it is empty
 
@@ -156,7 +156,7 @@ func _over_fire() -> Transform3D:
 ## where one stands round the fire, in degrees like the poles of the tripod
 static func place(angle: float, far := FAR) -> Vector3:
 	var a := deg_to_rad(angle)
-	return Clearing.FIRE * Vector3(1, 0, 1) + Vector3(sin(a), 0, -cos(a)) * far
+	return Clearing.CAMP * Vector3(1, 0, 1) + Vector3(sin(a), 0, -cos(a)) * far
 
 
 ## Goes to the pot, from the log or from the road, and helps itself. What it thinks of it comes from the host in the meantime, as t.pot_said
@@ -171,7 +171,7 @@ static func go(t: Traveler, pot: Item, angle: float) -> void:
 	t.see(func() -> Variant: return pot.global_position + Vector3(0, 0.3, 0) if is_instance_valid(pot) else null)
 	if t.is_down() and not await t._get_up(run): return
 	var at := place(angle)
-	t.walk(Paths.way(t.spot, place(angle, STEP)) + [at], Body.yaw_to(Clearing.FIRE - at))
+	t.walk(Paths.way(t.spot, place(angle, STEP)) + [at], Body.yaw_to(Clearing.CAMP - at))
 	if not await t._until(func() -> bool: return t.left_to_go() < 1.3, run): return
 	t.hands[0].go(t._in_bag, 0.45)
 	if not await t.rest(0.47, run): return

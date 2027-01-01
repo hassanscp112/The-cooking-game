@@ -47,7 +47,9 @@ func _init(kind_ := "press", picture_ := "", text_ := "") -> void:
 		mouse_filter = MOUSE_FILTER_IGNORE
 	else:
 		focus_mode = FOCUS_ALL
-		mouse_entered.connect(func() -> void: grab_focus())
+		mouse_entered.connect(func() -> void:
+			if not PadInput.on:                              # the pointer only lies there
+				grab_focus())
 	focus_entered.connect(_light.bind(true))
 	focus_exited.connect(_light.bind(false))
 

@@ -7,6 +7,7 @@ class_name Saved
 ##   Saved.start_new(false, true)   a journey: an open cart, and a fire one has to build. Everything else is the endless game
 ##   Saved.start_new(true, true)    a journey with both carts and a camp that stands already, to try the road at once
 ##   Saved.old()         the carts that were laid aside, newest first: [{file, day, coins, everything}]
+##   Saved.for_here(), Saved.old_ones()   the same as there() and old(), without the journeys on a phone, see core/phone.gd
 ##   Saved.take_back(file)   that one goes on, and today's is laid aside
 ## Written every morning, now and then, and when one stops, see evening.gd.
 ##
@@ -29,13 +30,22 @@ static func there() -> bool:
 	return FileAccess.file_exists(dir + NAME) or FileAccess.file_exists(dir + NAME + ".old")
 
 
+static func _is_journey(c: Dictionary) -> bool:
+	return c.get("parts", {}).has("Journey")
+
+
+## and one this device can go on with: a phone leaves a journey where it is, it is not lost
+static func for_here() -> bool:
+	return there() and not (Phone.here() and _is_journey(read().get("cart", {})))
+
+
 static func about() -> Dictionary:
 	var c: Dictionary = read().get("cart", {})
 	return {} if c.is_empty() else {day = c.get("day", 1), coins = c.get("coins", 0)}
 
 
 static func _in_short(c: Dictionary) -> Dictionary:
-	return {} if c.is_empty() else {day = c.get("day", 1), coins = c.get("coins", 0), everything = c.get("gifts", {}).get("everything", true)}
+	return {} if c.is_empty() else {day = c.get("day", 1), coins = c.get("coins", 0), everything = c.get("gifts", {}).get("everything", true), journey = _is_journey(c)}
 
 
 static func go_on() -> void:
@@ -124,6 +134,11 @@ static func old() -> Array:
 				out.append(c)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.when > b.when)
 	return out
+
+
+## the ones a phone can go on with are only the endless ones
+static func old_ones() -> Array:
+	return old().filter(func(c: Dictionary) -> bool: return not (Phone.here() and c.journey))
 
 
 static func take_back(file: String) -> bool:

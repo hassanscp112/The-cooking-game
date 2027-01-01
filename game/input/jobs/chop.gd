@@ -535,6 +535,11 @@ func work_at() -> Vector3:
 	return Vector3(_mid.x, _floor + 0.02, _mid.z)
 
 
+## over the pile and back, finer and finer
+func alone(_t: float) -> Vector2:
+	return toward(_blade.cross(Vector3.UP) * _dir) * 0.11 / (FINGER if f.by_finger else MOUSE) if _pressed and not _pile.is_empty() else Vector2.ZERO
+
+
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	var n := _blade.cross(Vector3.UP)
 	var go := f.cook.facing() * Vector3(drag.x, 0, drag.y) * (FINGER if f.by_finger else MOUSE)
