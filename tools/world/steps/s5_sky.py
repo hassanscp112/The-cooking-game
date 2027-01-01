@@ -4,9 +4,9 @@ A month of 10 C tells nothing about a morning in fog. So every quantity gets a m
     damp     water in the air against what it could hold (relative humidity at 2 m, mean of the month): rain, sea, sun and storms decide
     range    from the night's coldest to the day's warmest (C): dry air and a clear sky let the night cool, sea and wind hold it
     wetdays  share of days with 1 mm of rain or more (New 2000: the same rain falls on more days where it is cool and stormy)
-    speed    mean speed of the wind; its days follow Weibull's law with shape `k`
-    cloud    share of the sky
-    high     heat of the air at 5,500 m: it knows only the wide land around (3,000 km), not the single valley. Ground warmer than that: thunder
+    speed    m/s, mean of the wind's strength at 10 m (the mean wind itself is weaker: days from all sides cancel out)
+    cloud    share of the sky covered
+    swing    how far the single days lie from the mean of their season (C, root mean square): cold and warm air drawn past by storms
 Every number was found on weather stations of the Americas (GSOD, 8 years) and the ERA5 clouds of the Americas; the rest of the Earth is the test."""
 import numpy as np
 from scipy.ndimage import gaussian_filter, gaussian_filter1d, distance_transform_edt, uniform_filter
@@ -36,8 +36,11 @@ def smooth(a, km):
 
 DAMP = dict(one=.944, lnE=.029, lnP=.058, lnPet=-.042, t=-.091, t2=.013, cold=-.016, sea=.081, seas=-.153, storm=-.246, h=-.083)
 DAMP_SEA = .80
-RANGE = dict(one=27.9, damp=-23.0, sun=-.5, sunroot=.8, sea=-2.5, wind=-1.8, h=-.3)
+RANGE = dict(one=28.26, cloud=-3.2, damp=-24.2, sun=-1.94, sunroot=4.78, sea=1.36, speed=-1.15, h=-.44, swing=.84)
 WET = dict(one=-1.84, lnP=.80, t=-.17, storm=.215)
+CLOUD = dict(one=.776, lnP=.080, storm=-.015, stormL=-.042, L=-.617, damp=.719, stable=.185, t=-.098, tL=.054)     # stable: cool sea under warm air wears a lid of low cloud
+SPEED = dict(one=1.50, flow=.463, storm=1.91, sea=.80)
+SWING = dict(one=1.68, pull=2.05, cold=1.23, sea=-1.39)                                                             # pull: root of (how fast it gets colder to the side, C in 200 km) times storms: warm and cold air drawn past by the storms
 
 
 class Sky:
@@ -76,9 +79,17 @@ class Sky:
         a = lin(DAMP, **s.features()); return np.where(s.land, np.clip(a, .12, .97), DAMP_SEA)
     def make_dew(s): return dewpoint(np.maximum(s.damp, .05) * vapour(s.t))
     def make_range(s):
-        a = lin(RANGE, one=1, damp=s.damp, sun=s.sun_ / 300, sunroot=np.sqrt(s.sun_ / 300), sea=s.sea, wind=s.flow, h=s.h[None] / 1000); return np.where(s.land, np.clip(a, 3, 22), 1.5)
+        a = lin(RANGE, one=1, cloud=s.cloud, damp=s.damp, sun=s.sun_ / 300, sunroot=np.sqrt(s.sun_ / 300), sea=s.sea, speed=s.speed, h=s.h[None] / 1000, swing=s.swing); return np.where(s.land, np.clip(a, 3, 22), 1.5)
     def make_wetdays(s):
         return np.where(s.rain > .01, 1 - np.exp(-np.exp(lin(WET, one=1, lnP=s.lnP, t=s.t / 10, storm=s.storm))), 0)
+
+    def make_cloud(s):
+        g = s.w; L = to_c(s.land); wide = smooth(g.get('air'), 3000); sst = g.get('sst'); t = to_c(s.t); st = g.get('storms') / 5; damp = to_c(s.damp); calm = np.clip(wide - sst, -15, 15) / 10 * (1 - L) * (1 - np.clip(g.get('ice'), 0, 1))
+        return to_f(np.clip(lin(CLOUD, one=1, lnP=np.log(to_c(s.rain) + .05), storm=st, stormL=st * L, L=L, damp=damp * L, stable=calm, t=t / 10, tL=t / 10 * L), .03, .98))
+    def make_speed(s): return np.maximum(lin(SPEED, one=1, flow=s.flow, storm=s.storm, sea=np.where(s.land, s.sea, 1)), .8)
+    def make_swing(s):
+        a = smooth(s.w.get('air'), 600); d = ROUND / 2 / CH; x = d * np.maximum(np.cos(np.radians(lats(CH))), .1)[:, None]; g = to_f(np.hypot(np.gradient(a, axis=1) / d, (np.roll(a, -1, 2) - np.roll(a, 1, 2)) / 2 / x) * 200)
+        return np.maximum(lin(SWING, one=1, pull=np.sqrt(g * s.storm), cold=np.maximum(5 - s.t, 0) / 10, sea=np.where(s.land, s.sea, 1)), .5)
 
     def make_low(s):
         """How deep a place lies among its neighbours, -1 a ridge to 1 a valley or basin (within 60 km), and how steep the land is: cold air and fog gather where it is low"""

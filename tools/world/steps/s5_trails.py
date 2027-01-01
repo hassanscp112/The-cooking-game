@@ -5,6 +5,7 @@ In the same walk the air picks up dust from bare dry ground and lets it fall aga
 import numpy as np
 from numba import njit, prange
 from world import *
+from .s5_sky import smooth
 
 
 @njit(inline='always')
@@ -38,14 +39,17 @@ def _walk(cells, u, v, gust, ts, eq, sea, rise, wash, cosl, steps, hours, sides,
     return O
 
 
-TRAIL = dict(hours=3., steps=20, sides=12, tau_warm=12., tau_cold=36., dry=.5, gust0=1.5, gust1=.72, sea_damp=.68, fall=24., wash=.05, full=.80, soft=.012, torn=11.)
+# lid: where the air of the wide land around (3,000 km; `near` of it from 1,000 km) is warmer than the sea, a lid of warm air lies on the cold layer below and no dry air comes down: the layer fills to sea_damp.
+# Where it is colder (winter), the sea stirs it and it stays at sea_dry. In the middle at `lid` C, `soft_lid` C wide.
+TRAIL = dict(hours=3., steps=20, sides=12, tau_warm=12., tau_cold=40.6, dry=.80, gust0=1.5, gust1=.445, sea_dry=.651, sea_damp=.917, lid=2.34, soft_lid=3.84, near=.35, fall=24., wash=.05, full=.842, soft=.02, torn=11.9)
 
 
 def trails(w, damp, rise=None, k=TRAIL, cells=None):
     """damp of the land (12, 256, 512); rise: share of days on which the ground gives dust. Gives (4, 12, 256, 512): sea fog, fullness, warmth over the surface, dust"""
     u, v = (np.ascontiguousarray(w.get('wind')[:, i], 'f4') for i in (0, 1)); sea = (to_c(w.get('land') > 0) < .5).astype('f4'); sst = w.get('sst'); ts = np.where(sea > .5, sst, w.get('air')).astype('f4')
     ice = w.get('ice'); ts = np.where((sea > .5) & (ice > 0), ts * (1 - ice) + ice * np.minimum(w.get('air'), 0), ts).astype('f4')                                    # ice is as cold as the air, melting ice stays at 0
-    e = 6.112 * np.exp(17.62 * ts / (243.12 + ts)); eq = np.where(sea > .5, k['sea_damp'], damp) * e; rain = np.maximum(w.get('rain_rough') if w.has('rain_rough') else to_c(w.get('rain')), 0) / 30
+    e = 6.112 * np.exp(17.62 * ts / (243.12 + ts)); air = w.get('air'); over = (1 - k['near']) * smooth(air, 3000) + k['near'] * smooth(air, 1000) - sst; wet = k['sea_dry'] + (k['sea_damp'] - k['sea_dry']) / (1 + np.exp(-np.clip((over - k['lid']) / k['soft_lid'], -30, 30))); wet = np.where(ice > .5, np.maximum(wet, (k['sea_damp'] + k['sea_dry']) / 2), wet)
+    eq = np.where(sea > .5, wet, damp) * e; rain = np.maximum(w.get('rain_rough') if w.has('rain_rough') else to_c(w.get('rain')), 0) / 30
     z = np.zeros_like(ts) if rise is None else np.asarray(rise, 'f4'); all_ = cells is None; cells = np.arange(CH * CW) if all_ else np.asarray(cells, 'i8')
     o = _walk(cells, u, v, (k['gust0'] + k['gust1'] * w.get('storms')).astype('f4'), ts, eq.astype('f4'), sea, z, np.minimum(k['wash'] * rain, .6).astype('f4'), np.maximum(np.cos(np.radians(lats(CH))), .05),
               int(k['steps']), k['hours'], int(k['sides']), k['tau_warm'], k['tau_cold'], k['dry'], k['fall'], k['full'], k['soft'], k['torn'])

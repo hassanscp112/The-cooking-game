@@ -37,13 +37,14 @@ def births(w, k=BIRTH):
 
 
 @njit(fastmath=True, cache=True)
-def _live(born, month0, sst, shear, sea, su, sv, years, seed, pu, pv, gust, keep, days, share, torn, land, base, reach, great, lat, cell):
-    M, N, K = sst.shape; great_ = np.zeros((M, N, K), np.float32); any_ = np.zeros((M, N, K), np.float32); np.random.seed(seed); stamp = np.full((2, M, N, K), -1, np.int32); cum = np.cumsum(born.ravel()); total = np.random.poisson(cum[-1] * years); deg = np.pi / 180; log = []
+def _live(born, month0, sst, shear, sea, su, sv, years, seed, pu, pv, gust, keep, days, share, torn, land, base, reach, great, lat, cell, trace=False):
+    M, N, K = sst.shape; great_ = np.zeros((M, N, K), np.float32); any_ = np.zeros((M, N, K), np.float32); np.random.seed(seed); stamp = np.full((2, M, N, K), -1, np.int32); cum = np.cumsum(born.ravel()); total = np.random.poisson(cum[-1] * years); deg = np.pi / 180; log = []; way = [(0., 0., 0., 0., 0.)]
     for s in range(total):
         q = np.searchsorted(cum, np.random.random() * cum[-1]); m = q // (N * K); j = q // K % N; i = q % K; y = j + np.random.random() - .5; x = i + np.random.random() - .5; v = 34.; gx = np.random.normal() * gust; gy = np.random.normal() * gust
         t = np.random.random() * 30.4; mine = share * np.exp(.45 * np.random.normal()); best = v
         for step in range(120):
             jj = min(max(int(y + .5), 0), N - 1); ii = int(np.floor(x + .5)) % K; la = lat[jj]; hemi = 1. if la > 0 else -1.; c = max(np.cos(la * deg), .2); mm = (m + int(t // 30.4)) % M
+            if trace: way.append((float(s), ((m * 30.4375 + t) % 365.25), 90 - (y + .5) * 180 / N, (x + .5) * 360 / K - 180, v))
             if v >= 34:
                 r = int(reach / cell / c) + 1; rj = int(reach / cell) + 1
                 for a in range(max(jj - rj, 0), min(jj + rj + 1, N)):
@@ -66,12 +67,22 @@ def _live(born, month0, sst, shear, sea, su, sv, years, seed, pu, pv, gust, keep
             best = max(best, v)
             if v < 28 or abs(lat[jj]) > 62: break
         log.append((float(m), lat[j], float(i), best, step * .25, lat[min(max(int(y), 0), N - 1)]))
-    return great_ / years, any_ / years, log
+    return great_ / years, any_ / years, log, way
 
 
 def storms(w, seed=1, years=YEARS, path=PATH, grow=GROW, birth=BIRTH):
     """Great storms (64 kt, 33 m/s and more) within 150 km, a year, by month (12, 256, 512); the same for all storms from 17 m/s; list of (month, lat, column, strongest wind kt, days, last latitude)"""
     born, F, sea, up, top = births(w, birth); su = np.stack([up[:, 0, 0], up[:, 1, 0], top[:, 0]], 1).astype('f4'); sv = np.stack([up[:, 0, 1], up[:, 1, 1], top[:, 1]], 1).astype('f4')
     if born.sum() < .05: z = np.zeros((12, CH, CW), 'f4'); return z, z, [], born
-    a, b, log = _live(born.astype('f8'), 0, w.get('sst').astype('f4'), F['shear'].astype('f4'), sea.astype('f4'), su, sv, years, seed, np.array(path['u']), np.array(path['v']), path['gust'], path['keep'], grow['days'], grow['share'], grow['torn'], grow['land'], grow['base'], grow['reach'], grow['great'], lats(CH), ROUND / 2 / CH)
+    a, b, log, _ = _live(born.astype('f8'), 0, w.get('sst').astype('f4'), F['shear'].astype('f4'), sea.astype('f4'), su, sv, years, seed, np.array(path['u']), np.array(path['v']), path['gust'], path['keep'], grow['days'], grow['share'], grow['torn'], grow['land'], grow['base'], grow['reach'], grow['great'], lats(CH), ROUND / 2 / CH)
     return a, b, log, born
+
+
+def one_year(w, seed, path=PATH, grow=GROW, birth=BIRTH):
+    """The storms of one year: rows (number of the storm, day of the year, lat, lon, wind in kt), one every 6 hours"""
+    if not hasattr(w, 'storm_ground'): w.storm_ground = births(w, birth)
+    born, F, sea, up, top = w.storm_ground
+    if born.sum() < .05: return np.zeros((0, 5), 'f4')
+    su = np.stack([up[:, 0, 0], up[:, 1, 0], top[:, 0]], 1).astype('f4'); sv = np.stack([up[:, 0, 1], up[:, 1, 1], top[:, 1]], 1).astype('f4')
+    way = _live(born.astype('f8'), 0, w.get('sst').astype('f4'), F['shear'].astype('f4'), sea.astype('f4'), su, sv, 1, seed, np.array(path['u']), np.array(path['v']), path['gust'], path['keep'], grow['days'], grow['share'], grow['torn'], grow['land'], grow['base'], grow['reach'], grow['great'], lats(CH), ROUND / 2 / CH, True)[3]
+    return np.array(way[1:], 'f4').reshape(-1, 5)
