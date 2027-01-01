@@ -65,6 +65,17 @@ const ALL := {
 	kitchen = {say = "It should smell like a kitchen you see from far away.", want = {fragrant = [0.8, 99]}, foods = ["scent"]},
 	coat = {say = "Smoky, like my coat.", want = {smoky = [0.8, 99]}, makes = ["kebab", "masgouf", "roast"]},
 	potato = {say = "A potato that gave up fighting.", want = {has = ["potato"], soft = true}, foods = ["potato"]},
+	# what the butcher's stall is for, see meats/
+	liver = {say = "Liver, with onions. Nobody at home lets me.", want = {has = ["liver", "onion"]}, foods = ["liver"], no = "Liver, I said. And onions. I can count to two."},
+	quail = {say = "A bird that fits into my sleeve. I measured.", want = {has = ["quail"]}, foods = ["quail"], by = ["lantern"]},
+	turkey = {say = "The biggest bird you have. I am not going to share.", want = {has = ["turkey"]}, foods = ["turkey"], by = ["wanderer"]},
+	venison = {say = "Something that took the same way through the forest as me.", want = {has = ["venison"]}, foods = ["venison"], by = ["door"]},
+	camel = {say = "Camel. I followed one for a whole year and it never let me catch up.", want = {has = ["camel"]}, foods = ["camel"], from = 2},
+	sausage = {say = "Something that comes in its own coat.", want = {has = ["sausage"]}, foods = ["sausage"]},
+	wall = {say = "Something salty that hung on a wall for longer than I have been walking.", want = {any = [{has = ["pastirma"]}, {has = ["sujuk"]}]}, foods = ["pastirma"]},
+	hurry = {say = "Meat that was in no hurry. It has to come off the bone by itself.", want = {any = [{has = ["beef_shank"]}, {has = ["lamb_shank"]}, {has = ["short_ribs"]}], soft = true}, foods = ["beef_shank", "lamb_shank", "short_ribs"], from = 2},
+	sticky = {say = "Ribs. I want to be sticky up to the elbows.", want = {any = [{has = ["short_ribs"]}, {has = ["lamb_ribs"]}]}, foods = ["short_ribs", "lamb_ribs"]},
+	brisket = {say = "The piece of beef everybody else is too impatient for.", want = {has = ["brisket"]}, foods = ["brisket"], from = 3},
 	# with new ways to cook
 	tea = {say = "Tea. Dark, and very sweet.", want = {what = ["tea"], sweet = [1.5, 99]}, makes = ["tea"]},
 	tea_light = {say = "Light tea. I still have to walk.", want = {what = ["tea"], bitter = [0, 0.9]}, makes = ["tea"], by = ["lantern"]},
@@ -213,7 +224,14 @@ static func fits(w: Dictionary, who: String, can: Dictionary) -> bool:
 		return false
 	if w.has("makes") and not w.makes.any(func(m: String) -> bool: return m in can.get("makes", ["soup"])):
 		return false
+	if w.get("want", {}).get("least", 0) > 0 and can.has("foods") and _many(can.foods) < w.want.least:      # "a bit of everything", and the cart has carrots and onions
+		return false
 	return not w.has("foods") or w.foods.any(func(g: String) -> bool: return there(g, can.get("foods", [])))
+
+
+## so many different foods could be in one dish, counted as a dish is counted (Meal.foods)
+static func _many(foods: Array) -> int:
+	return foods.filter(func(k: String) -> bool: return Larder.has(k) and k not in Meal.NOT_FOOD).size()
 
 
 static func there(group: String, foods: Array) -> bool:

@@ -46,6 +46,8 @@ static func _think(kind: String) -> Dictionary:
 	for w: String in WORDS:
 		if l.has(w):
 			n[w] = l[w]
+	if Foods.has(kind):                                      # it tastes like another, but isn't the same: a breast without its skin is chicken, and nothing of it gets crisp
+		n.merge(Foods.ALL[kind].get("nature", {}), true)
 	var meat: bool = l.risky
 	var cooks: bool = l.secs > 0.0 and not l.flows
 	n.meat = meat
