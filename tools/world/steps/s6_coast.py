@@ -94,7 +94,7 @@ def shapes(m, cell, ew):
     lower = lambda km: over_land(z, L, km / cell) - z; desert = (arid < .2) & L & (m['temp'] > 2); form[(arid < .1) & L & (m['temp'] > -2) & (rel < 300)] = F['stone desert']
     form[desert & (rel < 170) & (lower(350) > -50) & (lower(70) > -5)] = F['dunes']
     form[(q > 15) & (m['stay'] < .3) & (((arid < .65) & (cutin > 450) & (even < .75 * cutin)) | ((cutin > 1000) & (even < .5 * cutin)))] = F['canyon']      # in dry lands walls stand for long; elsewhere only where the river is much faster than the slopes
-    soft = (rock == 4) & (m['run'] > 120) & (rel > 60); form[soft] = F['cave']; form[soft & (m['temp'] > 16) & (m['rain'] > 1000) & (rel > 150)] = F['tower']
+    soft = (rock == 4) & (m['run'] > 120) & (rel > 60); form[soft] = F['cave']; form[soft & (m['temp'] > 16) & (m['rain'] > 1400) & (rel > 200)] = F['tower']
     iced = m['stay'] > .55; form[iced & (rel < 350) & (m['temp'] < 12)] = F['lake land']; form[(m['stay'] > .02) & (m['stay'] <= .55) & (rel < 250)] = F['moraine']
     form[m['lake'] == 3] = F['salt flat']
     # coasts. `top` is the highest ground of the cell at the sea

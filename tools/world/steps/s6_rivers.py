@@ -157,7 +157,7 @@ def iced(g, b, k, age, seed, **kw):
     if age['H'].max() < 20: return z, np.zeros_like(z)
     rough = noise(sh, b['cell'] / k, seed + 31, (45, 20, 9), .6); soft = np.minimum((g.K.reshape(sh) / K) ** .5, 2)
     new, laid = ice_.scour(z, {n: bigger(a, k) for n, a in age.items()}, soft, rough, g.ns, g.ew, LOW_SEA, **kw)
-    up = carve.rebound(z - new, g.ns, g.ew.mean()); return (new + up).astype('f4'), laid
+    up = carve.rebound(z - new, g.ns, g.ew.mean()); new = new + up; new = np.where((z <= 0) & (new > -2) & (laid < 100), -2, new); return new.astype('f4'), laid             # what was sea stays sea, but for the biggest moraines
 
 
 def steepest(cell): return min(.43 * (2000 / cell) ** .62, .7)        # how steep ground gets on the whole between two cells so far apart (99.9 % of the real mountains of the west)

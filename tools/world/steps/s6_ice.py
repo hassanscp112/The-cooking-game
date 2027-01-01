@@ -131,13 +131,14 @@ def over_edge(a, lies, n=2):
     return a, k > 0
 
 
-def scour(z, age, soft, rough, ns, ew, sea, power=30., sheet=6., passes=3, till=.12):
+def scour(z, age, soft, rough, ns, ew, sea, power=12., sheet=3., passes=3, till=.12, law=.15, usual=100., pick=2.5, plane=.1):
     """What all ice ages together took from the ground. z ground (m), age: fine maps of the ice as the coarse map knows it (see age_maps in s6_rivers): top its surface, H thick, speed (m a
     year), warm C at its surface, stay share of the time it lay there, gain m of ice a year. soft 1 is middling rock, rough about -1 to 1 (joints and bands of rock, where ice plucks or not),
     ns, ew (by row) size of a cell in m, sea its height then.
     Between mountains ice gathers in the valleys like water: what falls above has to pass, so it runs fast there and digs fjords and trough lakes, deepest where most ice passes, with a sill at
     the end. Over low hills it moves as one sheet and planes them off. Thin ice on high plateaus is frozen to the ground and does nothing.
-    power, sheet: m dug for every m a year of speed, in valleys and under sheets. till: share that stays on land near the ice's edge. Gives ground, loose ground laid down."""
+    power, sheet: m dug for every m a year of speed, in valleys and under sheets. law: small tongues dig nearly as much as big ones (power of speed / usual), so all valleys grow deeper.
+    pick: how much more a sheet digs in hollows, where it is thick and warm, than on tops; plane: how much it evens out low hills. All tuned on the relief of North America. till: share that stays on land near the ice's edge. Gives ground, loose ground laid down."""
     from scipy.ndimage import gaussian_filter as gf
     from s6_flow import steps_of, ways, gather_dry
     top, thick, warm, stay = age['top'], age['H'], age['warm'], age['stay']; new = z.copy(); lies = thick > 20; cell = ns; h, w = z.shape
@@ -146,12 +147,12 @@ def scour(z, age, soft, rough, ns, ew, sea, power=30., sheet=6., passes=3, till=
     for i in range(passes):
         flat = gf(new, 20e3 / cell); fine = np.where(lies, np.maximum(top - new, 0), 0); face = np.where(lies, np.maximum(top + .5 * (new - flat), new), new); ends = (~lies | (new < sea - 600)).ravel().astype('u1')
         down, level, order = ways(face.astype('f4').ravel(), ends, far, .3); gain = (age['gain'] * lies).ravel() * area; through = gather_dry(np.maximum(gain, 0), np.maximum(-gain, 0), down, order).reshape(h, w)
-        tongue = np.minimum(through / (cell * np.maximum(fine, 150)), 1500); tongue = .5 * tongue + .5 * gf(tongue, .7)
+        tongue = np.minimum(through / (cell * np.maximum(fine, 150)), 1500); tongue = .5 * tongue + .5 * gf(tongue, .7); tongue = usual * (tongue / usual) ** law
         hill = np.sqrt(gf((new - flat) ** 2, 20e3 / cell)); c = np.clip(hill / (.12 * np.maximum(thick, 400)) - .3, 0, 1)
         bed = np.clip((warm + .02 * fine + 5) / 8, 0, 1)                                                # is the ice at its bed warm enough to slide?
-        dig = bed * stay * soft * (c * power * tongue * np.clip(1 + .5 * rough, .3, 2) + (1 - c) * sheet * np.minimum(age['speed'], 300) * np.clip(.6 + 1.4 * rough, 0, 3)) / passes; floor = sea - .8 * fine      # ice that floats does not dig
+        dig = bed * stay * soft * (c * power * tongue * np.clip(1 + .5 * rough, .3, 2) + (1 - c) * sheet * np.minimum(age['speed'], 300) * np.clip(.6 + 1.4 * rough + pick * np.clip(hill / 80, 0, 1) ** 2 * np.clip((flat - new) / np.maximum(hill, 10), -2, 2), 0, 4)) / passes; floor = sea - .8 * fine      # ice that floats does not dig
         new = np.maximum(new - dig, np.minimum(floor, new)).astype('f4')
-        flat = gf(new, 12e3 / cell); new += (flat - new) * .3 * (1 - c) * bed * stay * np.clip(fine / 1500, 0, 1)
+        flat = gf(new, 12e3 / cell); new += (flat - new) * plane * (1 - c) * bed * stay * np.clip(fine / 1500, 0, 1)
     gone = np.maximum(z - new, 0); w = np.clip(1 - stay * 1.2, 0, 1) * lies * np.clip((warm + 16) / 8, 0, 1)
     if till <= 0: return new, np.zeros_like(z)
     edge = gf(w, 20e3 / cell) * np.clip(1 + 2.4 * gf(rough, 2), .2, 3) * (new > sea); s = 350e3 / cell / 2
