@@ -7,6 +7,7 @@ var bad := 0
 func _ready() -> void:
 	main.lively = true
 	main.hasty = true
+	Settings.keep = false
 	Saved.dir = "user://words_%d/" % OS.get_process_id()
 	add_child(main)
 	await _wait(1.5)
@@ -29,8 +30,14 @@ func _ready() -> void:
 	await _choose("BACK")
 	_check("one step back", t.words.has("JOURNEY"))
 	await _choose("JOURNEY")
-	main.menu.choose("EMPTY CART")
+	await _choose("EMPTY CART")
+	_check("does somebody have to show you how to cook?", t.words == (["TEACH ME", "I CAN COOK", "BACK"] as Array[String]) and main.hud._asks != "")
+	await _choose("BACK")
+	_check("one step back, and the question is gone", t.words.has("EMPTY CART") and main.hud._asks == "")
+	await _choose("EMPTY CART")
+	main.menu.choose("TEACH ME")
 	await _wait(3.0)
+	_check("somebody does, and waits until the camp stands", Settings.now.guide and Steps.busy() and Guide.at(main.kitchen).sheet.is_empty())
 	var j := main.kitchen.get_node("Journey") as Journey
 	_check("a journey", main.cooking and Journey.on and not Journey.warm() and j.kitchen_cart.stage == KitchenComes.NONE)
 	main.to_front()
@@ -45,8 +52,10 @@ func _ready() -> void:
 	await _choose("COOK")
 	await _choose("NEW CART")
 	await _choose("ENDLESS")
-	main.menu.choose("EMPTY CART")
+	await _choose("EMPTY CART")
+	main.menu.choose("I CAN COOK")
 	await _wait(3.0)
+	_check("nobody shows anything", not Settings.now.guide and Guide.at(main.kitchen).sheet.is_empty())
 	_check("the endless one is none", main.cooking and not Journey.on and not (main.kitchen.get_node("Evening") as Evening).gifts.everything)
 	_check("the journey is laid aside", Saved.old().size() == 1)
 	main.to_front()
@@ -54,7 +63,8 @@ func _ready() -> void:
 	await _choose("COOK")
 	await _choose("NEW CART")
 	await _choose("JOURNEY")
-	main.menu.choose("FULL CART")
+	await _choose("FULL CART")
+	main.menu.choose("I CAN COOK")
 	await _wait(3.0)
 	_check("a journey with both carts", main.cooking and Journey.on and Journey.warm() and j.kitchen_cart.stage == KitchenComes.DONE and j.roof == Journey.DONE)
 	var e := main.kitchen.get_node("Evening") as Evening

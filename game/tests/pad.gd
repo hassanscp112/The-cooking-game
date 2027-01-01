@@ -578,7 +578,7 @@ func _slate() -> void:
 	await wait(0.3)
 	check("and back", b.page == "pause", b.page)
 	b.point_first()
-	for i in 3:
+	for i in 4:
 		await tap(JOY_BUTTON_DPAD_DOWN)
 	check("settings", on.call() == "Settings", on.call())
 	await tap(JOY_BUTTON_A)
