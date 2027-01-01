@@ -323,7 +323,7 @@ func _show(it: Item) -> void:
 	var seen := d + m.melted + (Nature.soaked(it.kind, m, it.mass) if m.soaked and Nature.of(it.kind).sponge else 0.0)
 	if not it is Food and it.skin and not (it.afloat and it.inside and it.inside.card.has("pool")) and absf(seen + m.brown - float(_dulled.get(it.id, 0.0))) > 0.01:
 		_dulled[it.id] = seen + m.brown
-		if it.has_method("look") and m.how != "":            # a burger's patty, a crumb of falafel
+		if it.has_method("look") and it.get_method_argument_count("look") == 2 and m.how != "":      # a burger's patty, a crumb of falafel. Dough has a look of its own
 			var all_round := PackedFloat32Array()
 			all_round.resize(6)
 			all_round.fill(m.brown)

@@ -7,7 +7,7 @@ extends Node
 const WIDE := 0.18               # half as wide as this it goes through the mouth
 const HIGH := 0.235
 const LONG := 0.30
-const LEAST := 0.035             # half as long: nobody finds a mushroom again in there
+const LEAST := 0.021             # half as long: a clove or a slice of carrot nobody finds again in there
 const STEP := 0.12
 const TELL := 0.25
 const INWARDS := 1.35            # hot all round, and nothing carries the heat away: it gets done sooner than on the spit
