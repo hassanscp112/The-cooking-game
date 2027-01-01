@@ -40,7 +40,7 @@ var gift := {id = "burger", price = 130, look = "Crate", say = "An iron plate. I
 
 ## A new cart has very little
 Hassan, 2027-01-01: "there are too many stuff unlocked at the beginning. I want it minimal so the player feel every step, even the endless mode." So both modes begin with one empty pot over the fire, a board, a knife, a ladle, three bowls, one basket, axe and rake, and carrots, onions and salt (`Pantry.MORNING`). Nothing else stands or lies about.
-- Everything else of the first kitchen comes in small kits, one after the other: `Kits.ALL` says which things, coals and tables belong to which gift, the line in `GIFTS` what it costs and where its flag stands. On a journey some of them don't exist (they come with the kitchen cart) and the order is the list in `Journey.next_gift()`.
+- Everything else of the first kitchen comes in small kits, one after the other: `Kits.ALL` says which things, coals and tables belong to which gift, the line in `GIFTS` what it costs and where its flag stands. On a journey some of them don't exist (they come with the kitchen cart) and the order is the list in `Journey.next_gift()`. What a station stands on comes with it in both games: `Kits.ON`, and `Kits.on_road` for the tables a journey keeps.
 - **A new thing for everybody must not simply be laid on the table, nor a new food put into `MORNING`.** Give it a gift of its own, a line in `Kits.ALL`, or a price in a shop (`WARES`).
 - Who wants a table, a second pot or the coals on the cart asks whether they are there: `kitchen.tables`, `Liquids.embers.beds[i].visible`, `counter_pieces()`.
 - Players may have moved a table, or put something where a later thing belongs. So `Kits` remembers a place on a table as seen from that table, and after a gift is set up the host looks for room (`Kits.finds_room`, `OnCart.finds_room`): coals, a pan or a rest go to the nearest free place and small things step aside, a jug or a basket is laid beside what stands there. That goes for every gift, also one of another folder. `PART=moved` and `small_four.sh elsewhere` check it.
@@ -120,7 +120,7 @@ Nothing here may look like a cross: ropes side by side, plain discs for wheels, 
 	godot --headless --fixed-fps 60 res://evening/tests/cart.tscn       # visits, coins, the notebook, a day, the lantern
 	godot --headless --fixed-fps 60 res://evening/tests/save.tscn       # stop and go on, broken files, old carts
 	godot --headless --fixed-fps 60 res://evening/tests/gifts.tscn      # bundles from the road to their place
-	PART=endless godot --headless --fixed-fps 60 res://evening/tests/small_start.tscn      # the first morning, and every kit one by one. Also PART=journey, PART=saves
+	PART=endless godot --headless --fixed-fps 60 res://evening/tests/small_start.tscn      # the first morning, and every kit one by one. Also PART=journey, PART=stations, PART=saves, PART=moved
 	godot --headless --fixed-fps 60 res://evening/tests/orders.tscn     # everything one can order: is it recognised, who orders what, how often, what it pays
 	evening/tests/claim_two.sh                                          # one takes an order, the other sees whose it is
 	evening/tests/orders_two.sh                                         # do friends at the same cart read the same order, and the same answer?
