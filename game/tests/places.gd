@@ -82,7 +82,7 @@ func _ready() -> void:
 		var c := Places.stand(t.spot)
 		_says(_gap(c) >= FEET - 0.02 and Clearing.room_for(c).distance_to(c) < 0.03 and Clearing.water_at(c) == -INF, "room for the cook at table %s, %.2f m from anything" % [t.spot, _gap(c)])
 	var end: Table = tables.filter(func(t: Table) -> bool: return t.spot == "back_right")[0]
-	_says(end.mine(Places.GROUND.stove.at).distance_to(Vector2(-1.16, 0.06)) < 0.03, "the stove goes with its table: %s" % end.mine(Places.GROUND.stove.at))
+	_says(end.mine(Places.GROUND.stove.at).distance_to(Vector2(-1.49, -0.03)) < 0.03, "the stove goes with its table: %s" % end.mine(Places.GROUND.stove.at))
 	# flood: where feet get to, 10 cm at a time
 	var seen := {}
 	var open: Array = [Vector2i(0, -12)]
@@ -114,8 +114,8 @@ func _ready() -> void:
 		at[t.spot] = Places.stand(t.spot)
 	for g: String in Places.GROUND:
 		at[g] = Places.GROUND[g].cook
-	for w: Array in [["pot", "fire", 4.0], ["end_right", "cutting", 9.5], ["cutting", "fire", 5.5], ["end_right", "fire", 6.0], ["back_right", "fire", 5.5], ["back_left", "fire", 5.5], ["stoves", "fire", 7.2], ["stoves", "pot", 9.5], ["end_left", "fire", 7.0], ["end_left", "tannour", 3.0], ["end_left", "oven", 4.8],
-			["oven", "split_wood", 3.5], ["fire", "manqal", 9.5], ["fire", "big_pot", 10.5], ["fire", "trough", 7.0], ["block", "manqal", 12.0], ["end_right", "spit", 9.0], ["fire", "spit", 10.0], ["fire", "chopping", 13.0], ["pot", "stream", 20.0]]:
+	for w: Array in [["pot", "fire", 4.0], ["end_right", "cutting", 10.0], ["cutting", "fire", 5.5], ["end_right", "fire", 6.5], ["back_right", "fire", 5.5], ["back_left", "fire", 5.5], ["stoves", "fire", 7.8], ["stoves", "pot", 9.5], ["end_left", "fire", 7.0], ["end_left", "tannour", 3.0], ["end_left", "oven", 4.8],
+			["oven", "split_wood", 3.5], ["fire", "manqal", 9.5], ["fire", "big_pot", 10.5], ["fire", "trough", 7.0], ["block", "manqal", 12.5], ["end_right", "spit", 9.0], ["fire", "spit", 10.0], ["fire", "chopping", 13.0], ["pot", "stream", 20.0]]:
 		var m := _way(at[w[0]], at[w[1]], step)
 		_says(m < w[2], "%s to %s: %.1f m, %.1f s on the screen, %.1f s in VR" % [w[0], w[1], m, m / Stride.RUN, m / 1.7])
 	# "i dont want to leave the cart and go to another station then i have to go around": from every place at the counter a straight line ends where you work

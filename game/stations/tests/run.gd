@@ -3,7 +3,7 @@ extends Node
 ## Do things lie on them where they lay on the plain table, does what one sees fit what is solid, can feet get in, do the lanterns burn at the
 ## right time, and what does it all cost.
 
-const MOST := 9800                                            # triangles for all of them: 7600 agreed with the hands thread, the butcher's stall, and the bakers' bench grew longer
+const MOST := 10500                                           # triangles for all of them: the dolma place and the bakers' bench got twice as big, and the butcher's stall came
 var bad := 0
 
 
@@ -48,7 +48,7 @@ func _top(t: Table, seen: TriangleMesh) -> void:
 		full.append((c as CollisionObject3D).get_rid())
 	for ix in 25:
 		for iz in 13:
-			var q := Vector2(lerpf(-0.71, 0.71, ix / 24.0), lerpf(-0.35, 0.35, iz / 12.0))
+			var q := (t.half - Vector2(0.01, 0.01)) * Vector2(ix / 12.0 - 1.0, iz / 6.0 - 1.0)
 			var want := t.top
 			if t.spot == "meats":                             # the stall's
 				var step := (q.y + t.half.y) / 0.2867

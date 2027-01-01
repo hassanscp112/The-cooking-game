@@ -17,14 +17,14 @@ const TELL := 3.0                                            # and at least this
 ## what stands where on its table: x to the cook's right, z towards the cook, seen from the middle; and turned by.
 ## The cook stands at the table's own -z and sees the fire over the mortar, so all of it is half a turn round: see _spot()
 const PLACES := [
-	["stone_mortar", Vector2(-0.02, 0.13), 0.5], ["stone_pestle", Vector2(0.17, 0.26), 0.0], ["mixing_bowl", Vector2(0.38, 0.15), 0.0], ["mixing_spoon", Vector2(0.27, 0.318), 2.05],
-	["flat_plate", Vector2(-0.48, 0.18), 0.0], ["flat_plate", Vector2(-0.48, 0.18), 0.4],
-	["spice_bowl", Vector2(-0.655, -0.275), 0.0], ["spice_bowl", Vector2(-0.555, -0.285), 1.0], ["spice_bowl", Vector2(-0.455, -0.275), 2.0], ["spice_bowl", Vector2(-0.355, -0.285), 3.0], ["spice_bowl", Vector2(-0.255, -0.275), 4.0],
-	["spice_bowl", Vector2(-0.645, -0.175), 5.0], ["spice_bowl", Vector2(-0.545, -0.185), 6.0], ["spice_bowl", Vector2(-0.445, -0.175), 7.0], ["spice_bowl", Vector2(-0.345, -0.185), 8.0], ["spice_bowl", Vector2(-0.245, -0.175), 9.0],
-	["deep_bowl", Vector2(-0.100, -0.235), 0.0], ["deep_bowl", Vector2(0.075, -0.245), 1.0], ["deep_bowl", Vector2(0.250, -0.235), 2.0], ["deep_bowl", Vector2(0.425, -0.245), 3.0], ["deep_bowl", Vector2(0.600, -0.235), 4.0],
-	["lemon_jug", Vector2(0.625, -0.090), -0.5], ["tahini_jug", Vector2(0.625, 0.030), -0.6], ["yogurt_jug", Vector2(0.625, 0.150), -0.7], ["oil_cruet", Vector2(0.625, 0.275), -0.8],
-	["stone_pestle", Vector2(-0.225, 0.17), 1.05],           # for a second cook: two may crush in one mortar
-	["deep_bowl", Vector2(0.185, -0.075), 5.0],
+	["stone_mortar", Vector2(-0.02, 0.16), 0.5], ["stone_pestle", Vector2(0.19, 0.30), 0.0], ["mixing_bowl", Vector2(0.50, 0.17), 0.0], ["mixing_spoon", Vector2(0.39, 0.345), 2.05],
+	["flat_plate", Vector2(-0.58, 0.19), 0.0], ["flat_plate", Vector2(-0.58, 0.19), 0.4],
+	["spice_bowl", Vector2(-0.945, -0.075), 0.0], ["spice_bowl", Vector2(-0.795, -0.080), 1.0], ["spice_bowl", Vector2(-0.645, -0.075), 2.0], ["spice_bowl", Vector2(-0.495, -0.080), 3.0], ["spice_bowl", Vector2(-0.345, -0.075), 4.0],
+	["spice_bowl", Vector2(-0.870, -0.225), 5.0], ["spice_bowl", Vector2(-0.720, -0.230), 6.0], ["spice_bowl", Vector2(-0.570, -0.225), 7.0], ["spice_bowl", Vector2(-0.420, -0.230), 8.0], ["spice_bowl", Vector2(-0.270, -0.225), 9.0],
+	["deep_bowl", Vector2(-0.080, -0.220), 0.0], ["deep_bowl", Vector2(0.120, -0.225), 1.0], ["deep_bowl", Vector2(0.320, -0.220), 2.0], ["deep_bowl", Vector2(0.520, -0.225), 3.0], ["deep_bowl", Vector2(0.720, -0.220), 4.0],
+	["lemon_jug", Vector2(0.800, -0.035), -0.5], ["tahini_jug", Vector2(0.800, 0.125), -0.6], ["yogurt_jug", Vector2(0.800, 0.285), -0.7], ["oil_cruet", Vector2(0.955, 0.045), -0.8],
+	["stone_pestle", Vector2(-0.265, 0.20), 1.05],           # for a second cook: two may crush in one mortar
+	["deep_bowl", Vector2(0.910, -0.190), 5.0],
 ]
 const HOLDS := {6: "pepper", 7: "cumin", 8: "coriander", 9: "sesame", 10: "saffron", 11: "sumac", 12: "chili", 13: "cardamom", 14: "salt", 15: "lime",
 	16: "garlic", 17: "chickpea", 18: "chickpea_raw", 19: "leaf", 20: "walnut", 26: "bulgur"}

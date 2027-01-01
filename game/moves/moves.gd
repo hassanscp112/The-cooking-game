@@ -21,10 +21,10 @@ const FIRST := 39900                         # the numbers of the hauls, in the 
 ##   fire           so near to the middle of the cooks' fire it may stand, if that is nearer than for the others
 ## What stands on a table as a piece of its own (on_cart.gd: a pot's fire, the knives' rest) goes along with the table.
 const ALL := {
-	mortar = {table = "back_left", holds = 0.78, room = [-0.74, -0.36, 2.15, 0.88]},
+	mortar = {table = "back_left", holds = 0.78, room = [-1.07, -0.45, 2.81, 1.06]},
 	block = {table = "block", holds = 0.72, room = [-0.32, -0.34, 0.64, 0.68]},
 	flour = {table = "end_left", holds = 0.80, room = [-1.09, -0.31, 2.50, 0.94]},
-	rice = {table = "back_right", with = ["stove", "tray_step"], holds = 0.78, room = [-1.58, -0.36, 2.88, 0.86]},
+	rice = {table = "back_right", with = ["stove", "tray_step"], holds = 0.78, room = [-1.91, -0.45, 3.54, 1.04]},
 	pantry = {table = "end_right", holds = 0.80, room = [-1.46, -0.54, 2.94, 1.30]},
 	tannour = {ground = "tannour", node = "Tannour", holds = 0.62, room = [-0.38, -0.38, 0.76, 0.76]},
 	lamp = {ground = "lamp", node = "Bakers_Lamp", holds = 1.0, room = [-0.10, -0.10, 0.20, 0.20]},
@@ -33,7 +33,7 @@ const ALL := {
 	big_pot = {ground = "big_pot", node = "BigPot", holds = 0.45, room = [-0.63, -0.63, 1.26, 1.26]},
 	spit = {ground = "spit", node = "Spit", holds = 0.50, room = [-1.66, -0.85, 2.86, 1.30]},
 	manqal = {ground = "manqal", node = "Manqal", holds = 0.78, room = [-0.99, -0.25, 1.98, 0.50]},
-	low = {ground = "low_table", spot = "low", holds = 0.56, room = [-0.64, -0.25, 1.28, 0.50]},
+	low = {ground = "low_table", spot = "low", holds = 0.56, room = [-0.82, -0.31, 1.64, 0.62]},
 	bench = {ground = "animal_bench", spot = "animal_bench", holds = 0.68, room = [-0.66, -0.26, 1.32, 0.52]},
 	straw = {ground = "animal_cart", spot = "animal_cart", holds = 0.50, room = [-0.82, -0.60, 1.64, 1.20]},
 	cutting = {table = "cutting", holds = 0.90, room = [-0.90, -0.36, 1.80, 0.72]},

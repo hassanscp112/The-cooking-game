@@ -129,7 +129,7 @@ func _rolling() -> void:
 	DolmaByHand.made = 0
 	var b := board()
 	var had := g.ml(thing("filling_bowl"))
-	await by(HERE, -0.72, b)
+	await by(HERE, -0.81, b)
 	check("the empty board says lay", f.job == "lay", f.job)
 	await press()
 	await pull(0.20, 0.0, 0.3)
@@ -163,7 +163,7 @@ func _rolling() -> void:
 
 func _by_clicks() -> void:
 	await again()
-	await by(HERE, -0.72, board())
+	await by(HERE, -0.81, board())
 	for n in 3:
 		await step("lay", 1.2)
 		await step("fill", 1.2)
@@ -181,7 +181,7 @@ func _by_clicks() -> void:
 func _in_one_go() -> void:
 	await again()
 	DolmaByHand.made = 8
-	await by(HERE, -0.72, board())
+	await by(HERE, -0.81, board())
 	await press()
 	for n in 2:
 		await pull(0.20, 0.0, 0.25)
@@ -202,7 +202,7 @@ func _in_one_go() -> void:
 func _another_pinch() -> void:
 	await again()
 	var b := board()
-	await by(HERE, -0.72, b)
+	await by(HERE, -0.81, b)
 	await step("lay", 1.2)
 	await step("fill", 1.2)
 	var ml: float = b.wraps[1].ml()
@@ -217,7 +217,7 @@ func _another_pinch() -> void:
 
 func _onions() -> void:
 	await again()
-	await by(0.40, -0.72, thing("veg_basket"), Vector3(-0.06, 0.08, 0))
+	await by(0.53, -0.81, thing("veg_basket"), Vector3(-0.06, 0.08, 0))
 	check("the basket says lay", f.job == "lay", what())
 	await click()
 	await wait(1.5)
@@ -233,7 +233,7 @@ func _onions() -> void:
 func _vegetables() -> void:
 	await again()
 	var b := board()
-	await by(0.40, -0.72, thing("veg_basket"), Vector3(0.06, 0.08, 0))
+	await by(0.53, -0.81, thing("veg_basket"), Vector3(0.06, 0.08, 0))
 	check("the basket says lay", f.job == "lay", what())
 	await click()
 	await wait(1.5)
@@ -250,7 +250,7 @@ func _vegetables() -> void:
 
 func _chops() -> void:
 	await again()
-	await by(-0.50, -0.72, thing("rib_dish"), Vector3(0, 0.05, 0))
+	await by(-0.60, -0.81, thing("rib_dish"), Vector3(0, 0.05, 0))
 	check("the chops want into the pot", f.job == "pack", what())
 	await click()
 	await wait(1.3)
@@ -267,7 +267,7 @@ func _chops() -> void:
 ## no pot there: they gather in your left hand, and go from there into a pot
 func _into_the_palm() -> void:
 	await again(true)
-	await by(HERE, -0.72, board())
+	await by(HERE, -0.81, board())
 	for n in 3:
 		await step("lay", 1.2)
 		await step("fill", 1.2)
@@ -276,7 +276,7 @@ func _into_the_palm() -> void:
 	var r := c.hands[1].held as Rolls
 	check("three rolls lie in the left hand", r != null and r.wraps.size() == 3 and c.hands[0].held == null, [c.hands[1].held, c.hands[0].held])
 	var pot := thing("wide_pot")
-	await by(-1.16, -0.62, pot, Vector3(0, 0.05, 0))
+	await by(-1.49, -0.71, pot, Vector3(0, 0.05, 0))
 	check("over the pot they want in", f.job == "pack", f.job)
 	await press()
 	await wait(4.5)
@@ -292,7 +292,7 @@ func _walking_off() -> void:
 	var bowl := thing("filling_bowl")
 	var had := g.ml(bowl)
 	for at: Array in [["lay", 0.45], ["fill", 0.55], ["roll", 0.40], ["pack", 0.50]]:
-		await by(HERE, -0.72, b)
+		await by(HERE, -0.81, b)
 		check("next is " + str(at[0]), f.job == at[0], f.job)
 		await click()
 		await wait(at[1])
@@ -305,7 +305,7 @@ func _walking_off() -> void:
 		for w in b.wraps:
 			on += w.ml() if w else 0.0
 		check("and nothing is lost", absf(had - g.ml(bowl) - on) < 4.0 or laid() > 0, [had, g.ml(bowl), on])
-		await by(HERE, -0.72, b)
+		await by(HERE, -0.81, b)
 		if laid() == 0 and f.job == at[0]:                   # once more, to the end
 			await click()
 			await wait(1.6)
@@ -317,7 +317,7 @@ func _pressing() -> void:
 	var pot := thing("wide_pot")
 	var p := packed(15, 0.0, 0.0)
 	var firm := p.firm()
-	await by(-1.16, -0.62, pot, Vector3(0, 0.05, 0))
+	await by(-1.49, -0.71, pot, Vector3(0, 0.05, 0))
 	check("the bare hand wants to press", f.job == "press", f.job)
 	await press()
 	await pull(0.0, 0.2, 0.3)
@@ -330,7 +330,7 @@ func _pressing() -> void:
 func _stove_door() -> void:
 	for pot: bool in [false, true]:
 		await again(pot)
-		var p := d.table.out(Vector2(-1.16, -0.75))
+		var p := d.table.out(Vector2(-1.49, -0.84))
 		await stand(p.x, p.y, d.handle())
 		f.look_to(d.handle())
 		await wait(0.2)
@@ -391,18 +391,18 @@ func _washing() -> void:
 	await again()
 	var sack := thing("rice_sack")
 	var bowl := thing("wash_bowl")
-	await by(-0.565, -0.75, thing("scoop"))
+	await by(-0.80, -0.84, thing("scoop"))
 	await click()
 	await wait(0.8)
 	check("takes the scoop", f.hand().held and f.hand().held.kind == "scoop", f.hand().held)
 	for i in 2:
-		await by(-0.5, -0.72, sack, Vector3(0, 0.24, 0))
+		await by(-0.735, -0.81, sack, Vector3(0, 0.24, 0))
 		check("over the sack it scoops", f.job == "scoop", f.job)
 		await click()
 		await wait(1.1)
 		var had := g.ml(f.hand().held)
 		check("a click fills it", had > 60.0, had)
-		await by(0.0, -0.72, bowl)
+		await by(0.0, -0.81, bowl)
 		await click()
 		await wait(2.6)
 		check("and a click empties it over the bowl", g.ml(f.hand().held) < 5.0, g.ml(f.hand().held))
@@ -412,7 +412,7 @@ func _washing() -> void:
 	await wait(0.4)
 	soup.fill(bowl, {water = 700.0}, 18.0)
 	var dull := l.starch
-	await by(0.09, -0.72, bowl)
+	await by(0.19, -0.81, bowl)
 	check("the bare hand goes in", f.job == "mix", f.job)
 	await press()
 	for i in 6:
@@ -457,11 +457,11 @@ func _cooking_rice() -> void:
 func turn_over() -> void:
 	var pot := thing("wide_pot")
 	var tray := thing("big_tray")
-	await by(0.9, -0.75, tray)
+	await by(1.23, -0.84, tray)
 	await click()
 	await wait(1.0)
 	check("the tray is in both hands", f.hand().held == tray, f.hand().held)
-	await by(-1.16, -0.62, pot, Vector3(0, 0.05, 0))
+	await by(-1.49, -0.71, pot, Vector3(0, 0.05, 0))
 	check("over the pot it wants on top", f.job == "tray", f.job)
 	await click()
 	await wait(1.1)
@@ -594,7 +594,7 @@ func _serving() -> void:
 	await _turning_dolma()
 	var pot := thing("wide_pot")
 	check("the empty pot is still in your hands", f.hand().held == pot, what())
-	await by(0.95, -0.80, pot)
+	await by(1.28, -0.89, pot)
 	f.look_to(Vector3(d.BENCH.x, DolmaStation.BENCH_TOP, d.BENCH.y))
 	await wait(0.2)
 	await click()
@@ -604,14 +604,14 @@ func _serving() -> void:
 	var t: Pack = d.packs[tray.id]
 	thing("pot_weight").global_transform = Transform3D(Basis(), Vector3(0.3, Kitchen.TOP + 0.05, 0.55))      # it lies on the plates until a pot needs it
 	await wait(0.3)
-	await by(0.65, -0.72, thing("plate", 3))
+	await by(0.79, -0.81, thing("plate", 3))
 	await click()
 	await wait(0.8)
 	var plate := f.hand().held
 	check("the upper plate is in the hand", plate and plate.kind == "plate", what())
 	if plate == null:
 		return
-	await by(-1.16, -0.62, tray, Vector3(0, 0.05, 0))
+	await by(-1.49, -0.71, tray, Vector3(0, 0.05, 0))
 	check("over the tray it wants to be filled", f.job == "serve", f.job)
 	await click()
 	await wait(1.8)
@@ -632,10 +632,10 @@ func _saffron() -> void:
 	var bowl := thing("wash_bowl")
 	g._arrive(bowl.id, Lot.handful({rice = 500.0}, {drunk = 760.0, done = 1.0, starch = 0.15, loose = 0.8, heat = 80.0}), Vector2.ZERO, 0.1)
 	await wait(0.5)
-	await by(0.25, -0.72, thing("saffron_cup"))
+	await by(0.41, -0.81, thing("saffron_cup"))
 	await click()
 	await wait(0.8)
-	await by(0.09, -0.72, bowl, Vector3(0, 0.06, 0))
+	await by(0.19, -0.81, bowl, Vector3(0, 0.06, 0))
 	check("over cooked rice it draws", f.job == "draw", f.job)
 	await press()
 	for i in 3:
@@ -655,7 +655,7 @@ func _late_friend() -> void:
 	await again()
 	packed(12)
 	var b := board()
-	await by(HERE, -0.72, b)
+	await by(HERE, -0.81, b)
 	await click()
 	await wait(1.5)
 	g._arrive(thing("wash_bowl").id, Lot.handful({rice = 300.0}, {drunk = 460.0, done = 1.0}), Vector2.ZERO, 0.1)
@@ -684,7 +684,7 @@ func _with_a_finger() -> void:
 	main.hud.touch = true
 	main.hud.cooking(true)
 	var b := board()
-	await by(HERE, -0.72, b)
+	await by(HERE, -0.81, b)
 	for step: Array in [["lay", Vector2(0.25, 0)], ["fill", Vector2(0, 0.25)], ["roll", Vector2(0, -0.40)], ["pack", Vector2(0.25, 0)]]:
 		var at := _on_glass(b.global_position + b.global_basis.x * 0.10)
 		var high := main.view.size.y
