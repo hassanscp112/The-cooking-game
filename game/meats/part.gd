@@ -97,9 +97,9 @@ func _add(k: String, m: Dictionary, more: Dictionary) -> void:
 		grips = [{edge = Vector2(more.edge.x, more.edge.x), y = more.edge.y}]
 	else:
 		var at: Vector3 = more.get("at", Vector3(mid.x, 0, mid.z))
-		grips = [{ball = Vector3(at.x, maxf(hi.y - more.r, more.r * 0.5), at.z), r = more.r}]
+		grips = [{ball = Vector3(at.x, maxf(hi.y - more.r, more.r * 0.5), at.z), r = more.r, lean = 0.10}]
 	cards[k] = {model = k.capitalize().replace(" ", ""), file = DIR + "meats.glb", paint = DIR + k + ".png", own = "res://meats/meat.gd", mass = snappedf(m.volume * 1060.0, 0.01), sound = "soft",
-		solid = _solid(m, lo, hi), grips = grips, food = true, goes_in = true, palm = 14.0, long = true}
+		solid = _solid(m, lo, hi), felt = _solid(m, lo, hi, true), grips = grips, food = true, goes_in = true, palm = 14.0, long = true}
 	foods[k] = {axis = 2, hard = 0.004, skins = 0, snap = 1.0, glide = 0.10, saw = true, opens = 0.14, falls = 0.45, out = Color(0.62, 0.38, 0.26), juice = 0.60, density = 1060.0, spray = 0.0, sound = "meat",
 		browns = 1.0, fibres = 1.0, dark = Color(m.done[0]), light = Color(m.done[1]), paint = DIR + k + ".png", gloss = m.gloss, deep = m}
 	foods[k].merge(more.get("more", {}), true)
@@ -113,20 +113,20 @@ func _add(k: String, m: Dictionary, more: Dictionary) -> void:
 	crates[k].merge(LIE.get(k, {}))
 
 
-## a long one is a few bars along its middle, everything else a slab
-static func _solid(m: Dictionary, lo: Vector3, hi: Vector3) -> Array:
+## a long one is a few bars along its middle, everything else a slab. `felt`: as the fingers feel it, out to its skin
+static func _solid(m: Dictionary, lo: Vector3, hi: Vector3, felt := false) -> Array:
 	var size := hi - lo
 	if size.z < size.x * 2.1:
-		return [{box = (lo + hi) * 0.5, half = size * 0.5 * Vector3(0.90, 0.95, 0.90)}]
+		return [{box = (lo + hi) * 0.5, half = size * 0.5 * (Vector3.ONE if felt else Vector3(0.90, 0.95, 0.90))}]
 	var out := []
 	var at := func(t: float) -> Array:
 		var i := mini(int(t * 15.0), 14)
 		var q := _v(m.spine[i]).lerp(_v(m.spine[i + 1]), t * 15.0 - i)
-		return [Vector3(q.x, q.y, lerpf(m.ends[0], m.ends[1], t)), q.z * minf(m.wide[0], m.wide[1]) * 0.96]
+		return [Vector3(q.x, q.y, lerpf(m.ends[0], m.ends[1], t)), q.z * (1.0 if felt else minf(m.wide[0], m.wide[1]) * 0.96)]
 	for k in 3:
 		var a: Array = at.call([0.14, 0.42, 0.70][k])
 		var b: Array = at.call([0.42, 0.70, 0.94][k])
-		out.append({bar = a[0], to = b[0], r = minf(a[1], b[1])})
+		out.append({bar = a[0], to = b[0], r = (a[1] + b[1]) * 0.5 if felt else minf(a[1], b[1])})
 	return out
 
 

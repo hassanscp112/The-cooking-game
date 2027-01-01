@@ -61,7 +61,7 @@ func _process(dt: float) -> void:
 		running = false
 		set_to(TITLE, 1)
 		return
-	var spin := Input.is_physical_key_pressed(KEY_T) and kitchen.host()
+	var spin := OS.has_feature("editor") and Input.is_physical_key_pressed(KEY_T) and kitchen.host()      # only for whoever builds the game, never for a player
 	if spin != _spins:
 		_spins = spin
 		_rush = SPIN if spin else 0.0

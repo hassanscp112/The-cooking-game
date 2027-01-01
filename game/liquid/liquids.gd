@@ -7,7 +7,8 @@ extends Node3D
 ## The host looks after the heat and what the food gives away, and now and then says how much is really in everything.
 
 const START := {pot = [{water = 6400.0}, 86.0], pot_2 = [{water = 6400.0}, 86.0],      # every meal on the cart starts fresh (Hassan). The coals have been warming both
-	cauldron = [{"broth": 17000.0, "~salt": 136.0, "#carrot": 40, "#potato": 44, "#meat": 38, "#green": 32}, 97.0], jug = [{cream = 3060.0}, 18.0], jug_2 = [{water = 3060.0}, 14.0]}
+	cauldron = [{}, 20.0],       # the cooks' own over their fire is empty: they make in it what they like. In the travelers' one, before the cart, is soup for everybody (Hassan)
+	cauldron_2 = [{"broth": 17000.0, "~salt": 136.0, "#carrot": 40, "#potato": 44, "#meat": 38, "#green": 32}, 97.0], jug = [{cream = 3060.0}, 18.0], jug_2 = [{water = 3060.0}, 14.0]}
 const LOOK := {pot = Vector3(0.23, 0.085, 0.035), cauldron = Vector3(0.055, 0.045, 0.04), bowl = Vector3(0.16, 0.10, 0.06), jug = Vector3(0.045, 0.095, 0.060), ladle = Vector3(0.10, 0.06, 0.03), bucket = Vector3(0.25, 0.115, 0.048)}
 const MOST := {ladle = 230.0, bowl = 300.0, jug = 330.0, pot = 900.0, cauldron = 1200.0, bucket = 1100.0}      # millilitres a second
 const BUCKET := 39804            # the number of the water bucket, the same for everybody; nobody else gives it away
@@ -183,6 +184,9 @@ func _look_round() -> void:
 	for it in kitchen.items:
 		if Hollow.of(it):
 			_vessels.append(it)
+			if it.kind == "pot" and not it.skin.has_meta("tinned"):
+				it.skin.set_meta("tinned", true)
+				it.skin.material_override = _tin()
 			if _whose.get(it.id, it.get_instance_id()) != it.get_instance_id():
 				_other_one(it.id)
 			_whose[it.id] = it.get_instance_id()
@@ -194,6 +198,18 @@ func _look_round() -> void:
 	for id: int in brews.keys():
 		if kitchen.thing(id) == null:
 			_forget(id)
+
+
+static var _tinned: ShaderMaterial
+
+## the inside of a copper pot
+static func _tin() -> ShaderMaterial:
+	if _tinned == null:
+		_tinned = ShaderMaterial.new()
+		_tinned.shader = preload("res://liquid/tinned.gdshader")
+		_tinned.set_shader_parameter("paint", load(Cards.KIT_PAINT))
+		_tinned.set_shader_parameter("grit", preload("res://liquid/art/grit.png"))
+	return _tinned
 
 
 ## Its vessel went and came again with the same number between two pictures, when a kitchen is built anew: what one sees of its soup
@@ -1203,13 +1219,16 @@ func _overflow(v: Item, b: Brew, h: Hollow, dt: float) -> void:
 	var speed: Vector3 = (edge[1] as Vector3) * lerpf(1.0, 2.6, clampf((rate / most - 1.0) / 1.2, 0.0, 1.0))      # thrown out, not poured
 	var across: Vector3 = edge[2]
 	s.folds = b.folds()
-	s.dye(_looks(v) if b.thin().is_equal_approx(b.colour()) else b.thin(), lerpf(b.cloud(), 0.75, s.folds))      # tea lets the light through
+	s.dye(_looks(v) if b.thin().is_equal_approx(b.colour()) else b.thin(), lerpf(b.cloud(), 0.75, s.folds), tops[v.id].murk if tops.has(v.id) else 340.0)      # tea lets the light through
 	var swim := b.swim_ml() / maxf(b.amount(), 1.0)
 	var gr: Color = Swarm.colours(b)[0] if swim > 0.002 else Color.BLACK
 	var balls := _mostly_balls(b)
 	s.mat.set_shader_parameter("grain", Vector4(gr.r, gr.g, gr.b, 0.0 if balls else minf(swim * 1.5, 0.7)))
 	if balls:
 		_balls_fall(v, lip, speed, rate * dt * swim, across * h.brim.x * lerpf(0.22, 0.62, full))
+	if s.folds < 0.3 and not h.by_spout(tip, to_spout) and _rng.randf() < dt * 22.0 * full:      # a few drops fly beside it
+		var off := across * h.brim.x * _rng.randf_range(-0.45, 0.45) * full
+		drops.drop(lip + off, speed * _rng.randf_range(0.7, 1.5) + off * 2.5 + Vector3.DOWN * 0.2, _rng.randf_range(0.0014, 0.0030), _looks(v))
 	var fuller := 0.5
 	var goal := _goes_to(lip, speed, v)
 	if goal >= 0:
@@ -1390,8 +1409,9 @@ func under(p: Vector3, but: Item) -> Dictionary:
 	var pool := water_at(p)
 	if pool > -INF:
 		return {y = pool, pool = true}
-	if Vector2(p.x - Clearing.FIRE.x, p.z - Clearing.FIRE.z).length() < 0.34 and Clearing.fire_power() > 0.1:
-		return {y = Clearing.FIRE.y + 0.10, hot = true}
+	for f: Vector3 in [Clearing.FIRE, Clearing.CAMP]:
+		if Vector2(p.x - f.x, p.z - f.z).length() < 0.34 and (f == Clearing.CAMP or Clearing.fire_power() > 0.1):
+			return {y = f.y + 0.10, hot = true}
 	return {y = Clearing.high(Vector2(p.x, p.z))}
 
 
@@ -1493,6 +1513,7 @@ func _land(from: Item, at: Vector3, speed: Vector3, ml: float) -> void:
 		if weak > 0.0:                                       # water in soup: only a paler, clearer patch
 			dye = c.lerp(b.colour().lightened(0.16), weak)
 		f.drop(q, size * _rng.randf_range(1.2, 2.4) * (0.7 + 0.5 * strong), dye, 0.85)
+		top.froths(p, strong)
 		f.wells[Flow.WELLS - 1] = Vector4(p.x + side.x * 0.02, p.y + side.y * 0.02, 3.0 * strong, 0.14 + size)
 		if _rng.randf() < 0.25:
 			_bubbles_of(u.item).froth(p, 1, 0.10)

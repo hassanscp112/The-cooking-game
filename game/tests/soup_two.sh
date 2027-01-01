@@ -37,7 +37,7 @@ pot = max(a.values(), key=lambda v: float(v.get("beetroot", 0)) if float(v.get("
 print("in the pot:", " ".join("%s %s," % x for x in pot.items()))
 print("at most %.1f apart (millilitres, pieces, or hundredths of done)" % far)
 all_in = all(any(k.startswith(n) for k in pot) for n in ("cream", "beetroot", "%lentils", "%lentils.w", "onion", "meat14", "mushroom7", "~salt", "~sweet"))
-big = max(a.values(), key=lambda v: float(v.get("broth", 0)) if v is not pot else 0)
+big = a["39803"]                  # over the cooks' fire. The travelers' one has a number of its own
 print("in the big pot:", " ".join("%s %s," % x for x in big.items()))
 bowl = [k[3:] for v in a.values() if float(v.get("broth", 0)) < 1000 for k in v if k.startswith("in_")]
 print("ladled into a bowl:", bowl, "and broth:", [v["broth"] for v in a.values() if 5 < float(v.get("broth", 0)) < 1000])

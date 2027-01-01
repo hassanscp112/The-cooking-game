@@ -146,6 +146,11 @@ func lines() -> Array[Control]:
 	return [_name] if here() else []
 
 
+## what one writes on, if there is a page
+func line() -> LineEdit:
+	return _name if here() else null
+
+
 # ------------------------------------------------------------ turning
 
 func turn(way: int) -> void:
@@ -266,7 +271,7 @@ func _pen() -> void:
 			_whole = false
 			_name.select_all.call_deferred())
 	_name.mouse_entered.connect(func() -> void:
-		if not Hud.by_touch():
+		if not Hud.by_touch() and not PadInput.on:
 			_name.grab_focus())
 	_name.mouse_exited.connect(func() -> void:
 		if not _name.is_editing():

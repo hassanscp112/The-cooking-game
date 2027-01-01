@@ -25,7 +25,7 @@ const SHAPES := {
 	carp = Vector4(0.0078, 0.0018, 0.0052, 0.8),
 	tomato = Vector4(0.0070, 0.0010, 0.0050, 1.0),
 	onion = Vector4(0.0090, 0.0010, 0.0026, 0.8),
-	potato = Vector4(0.0058, 0.0044, 0.0050, 1.0),
+	potato = Vector4(0.0046, 0.0032, 0.0040, 1.0),
 	pumpkin = Vector4(0.0056, 0.0040, 0.0048, 1.0),
 }
 ## what they look like in there, where that is not the colour of a dry heap: [raw, done]
@@ -99,6 +99,7 @@ func _init(side: int, dots: int) -> void:
 	mat.set_shader_parameter("grains", float(_room))
 	material_override = mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	layers = Item.IN_A_POT | 4                                # the coals are under the pot, not in it
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	custom_aabb = AABB(Vector3(-1.1, -0.3, -1.1), Vector3(2.2, 0.8, 2.2))
 
@@ -179,6 +180,7 @@ func show_brew(b: Brew, wide: float, f: Flow, boil: float, dt: float) -> void:
 	var shapes := PackedVector4Array()
 	var bends := Vector4.ZERO
 	var beaks := Vector4.ZERO
+	var soaked := Vector4.ZERO
 	var balls := false
 	var n := 0.0
 	var room := PI * wide * wide
@@ -194,6 +196,7 @@ func show_brew(b: Brew, wide: float, f: Flow, boil: float, dt: float) -> void:
 		kinds.append(Vector4(c.r, c.g, c.b, n))
 		bends[shapes.size()] = BENDS.get(food, 0.0)
 		beaks[shapes.size()] = float(food in BEAKS)
+		soaked[shapes.size()] = clampf(b.done_of(food), 0.0, 1.0) if Grain.line(food).what == 3 else 0.0
 		balls = balls or food in BALLS
 		shapes.append(s)
 	multimesh.mesh = _ball if balls else _string if bends != Vector4.ZERO else _bean
@@ -215,6 +218,7 @@ func show_brew(b: Brew, wide: float, f: Flow, boil: float, dt: float) -> void:
 	mat.set_shader_parameter("shapes", shapes)
 	mat.set_shader_parameter("bends", bends)
 	mat.set_shader_parameter("beaks", beaks)
+	mat.set_shader_parameter("soaked", soaked)
 	mat.set_shader_parameter("up", _up)
 	mat.set_shader_parameter("roll", _roll)
 

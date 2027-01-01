@@ -39,7 +39,7 @@ var gift := {id = "burger", price = 130, look = "Crate", say = "An iron plate. I
 - Things have fixed numbers here: 39600 the jar, 39601 to 39639 what comes out of crates, 39640 and 39641 the bundles.
 
 ## A new cart has very little
-Hassan, 2027-01-01: "there are too many stuff unlocked at the beginning. I want it minimal so the player feel every step, even the endless mode." So both modes begin with one pot over the fire with nothing but water in it, a board, a knife, a ladle, three bowls, one basket, axe and rake, and carrots, onions and salt (`Pantry.MORNING`). Nothing else stands or lies about.
+Hassan, 2027-01-01: "there are too many stuff unlocked at the beginning. I want it minimal so the player feel every step, even the endless mode." So both modes begin with one empty pot over the fire, a board, a knife, a ladle, three bowls, one basket, axe and rake, and carrots, onions and salt (`Pantry.MORNING`). Nothing else stands or lies about.
 - Everything else of the first kitchen comes in small kits, one after the other: `Kits.ALL` says which things, coals and tables belong to which gift, the line in `GIFTS` what it costs and where its flag stands. On a journey some of them don't exist (they come with the kitchen cart) and the order is the list in `Journey.next_gift()`.
 - **A new thing for everybody must not simply be laid on the table, nor a new food put into `MORNING`.** Give it a gift of its own, a line in `Kits.ALL`, or a price in a shop (`WARES`).
 - Who wants a table, a second pot or the coals on the cart asks whether they are there: `kitchen.tables`, `Liquids.embers.beds[i].visible`, `counter_pieces()`.
@@ -60,15 +60,15 @@ Every page of the notebook counts who has eaten that dish: `ate = [loved it, fou
 - The same dish is the one with the same `Meal.key`, so it counts when it went wrong, too: burnt or too salty is still that dish. Who came back for a page counts there as long as it is `Meal.near`.
 - The host counts (`counts`), `_counted` tells everybody. A page without `ate` is from an older save: one loved it.
 
-## The pot over the campfire
+## The pot over the travelers' fire
 
-Whatever hangs over the fire is for everybody (`side_pot.gd`). Each traveler takes one cup of it, on the way from the counter or while it waits on its log, and sits down with it. Good: 2 coins on top of its own order (`Worth.SIDE`, a child half). Not good: none, the rest goes into the fire, and the steam over the pot draws what was wrong. **What it thinks of its own order never changes because of it.**
+Whatever is in the pot between the logs is for everybody; the cooks' own behind the counter isn't (`side_pot.gd`). Each traveler takes one cup of it, on the way from the counter or while it waits on its log, and sits down with it. Good: 2 coins on top of its own order (`Worth.SIDE`, a child half). Not good: none, the rest goes into the fire, and the steam over the pot draws what was wrong. **What it thinks of its own order never changes because of it.**
 
 - "Good" is only the second question of `Judge`, is it delicious. Too hot doesn't count, it cools in the cup, and neither does "fallen to pieces".
 - Nobody goes while a cook is at the pot or left it less than 7 seconds ago, when something in it is raw, when it is only water, or to something its slip says it doesn't want. Who didn't like it tries again when a cook has changed the soup. Who liked it has had its cup.
 - Two at most stand there. Children stay on the log and drink from their parent's cup. How all of that moves is `../travelers/cup.gd`; the host tastes and takes out what is in the cup (`SIDE_CUP`).
 - On the slip a little cup steams, or it is poured out (`slips[n].side`).
-- A quarter of an hour over a good fire boils away a third of it, so what was salted strongly in the morning is too salty in the evening. Water helps.
+- That fire is small (`KEEPS` in `../tripod/camp_tripod.gd`): the soup only stirs, hardly any of it boils away and nothing burns. It gets less by what is drunk, about 75 cups; then cooks fill it again.
 
 ## Somebody comes back for a dish
 A page of the notebook that can be cooked here today may be ordered again: by the kind of traveler who loved it, from the next day on, and more seldom by others who heard of it (`_known` in `wishes.gd`; `COMES_BACK`, `HAS_HEARD`, `NOT_AGAIN`). Only one at a time, all others stay loose words.
@@ -86,6 +86,7 @@ var orders := {ribs_sauced = ["Ribs with sauce", ["roast", "kebab"], ["lamb_ribs
 ```
 
 - It can be ordered as soon as the first `what` is in `makes` and every food is in the crates (`Evening.can()`), or can be made out of what is (`Orders.FROM`: falafel, patties, noodles). Nobody orders anything else.
+- Where that is not enough, a fourth list: `["Oven", "hen"]` means one of these stations or things has to be there too. On the cord hangs a whole hen, but no drumstick out of a crate.
 - Foods are names of the larder, or a group of `Orders.GROUPS` when several are one and the same for it (`cheese`, `mushroom`). `WORDS` and `SHOWN` are for those that are written or drawn under another name. What may always be in it though nobody wrote it down is in `ALWAYS` and `WITH`.
 - `Orders.compare(dish, order)` looks at `dish.seen`: what one sees in it. A patty in there is a patty and no beef, a broth made of a chicken is no chicken (`dish.juice`).
 - All of it: the price and 2 coins more, 3 for four foods or more (`Worth.ORDER`). One thing more in it: the price. One thing missing, or two too many: three quarters (`Worth.NEARLY`). Anything else is judged like every dish: good, but not what it wanted, half. Burnt, raw or dull counts as always.

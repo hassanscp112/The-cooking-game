@@ -27,17 +27,17 @@ static var KINDS := {
 	mushroom = {colour = Color(0.54, 0.42, 0.22), tint = 8.0, thick = 0.5, fat = 0.1, cloud = 0.9, rich = 0.8},
 	potato = {colour = Color(0.92, 0.84, 0.64), tint = 7.0, thick = 2.6, fat = 0.0, cloud = 1.0, rich = 0.15},
 	beetroot = {colour = Color(0.74, 0.14, 0.47), tint = 12.0, thick = 0.3, fat = 0.0, cloud = 0.7, rich = 0.3},
-	tomato = {colour = Color(0.80, 0.13, 0.04), tint = 9.0, thick = 0.9, fat = 0.0, cloud = 0.9, rich = 0.5},
-	pumpkin = {colour = Color(0.98, 0.57, 0.09), tint = 11.0, thick = 2.4, fat = 0.0, cloud = 1.0, rich = 0.5},
+	tomato = {colour = Color(0.80, 0.13, 0.04), watery = Color(0.84, 0.39, 0.13), tint = 9.0, thick = 0.9, fat = 0.0, cloud = 0.9, rich = 0.5},
+	pumpkin = {colour = Color(0.96, 0.62, 0.15), tint = 11.0, thick = 2.4, fat = 0.0, cloud = 1.0, rich = 0.5},
 	garlic = {colour = Color(0.88, 0.80, 0.58), tint = 6.0, thick = 0.3, fat = 0.0, cloud = 0.8, rich = 1.0},
-	chili = {colour = Color(0.80, 0.16, 0.03), tint = 14.0, thick = 0.1, fat = 2.0, cloud = 0.4, rich = 0.4, eye = Color(0.92, 0.22, 0.03)},
+	chili = {colour = Color(0.86, 0.27, 0.05), tint = 14.0, thick = 0.1, fat = 2.0, cloud = 0.4, rich = 0.4, eye = Color(0.92, 0.22, 0.03)},
 	pepper = {colour = Color(0.82, 0.18, 0.04), tint = 6.0, thick = 0.3, fat = 0.0, cloud = 0.6, rich = 0.5},
 	lemon = {colour = Color(0.96, 0.90, 0.50), tint = 2.0, thick = 0.0, fat = 0.0, cloud = 0.3, rich = 0.0},
 	aubergine = {colour = Color(0.46, 0.33, 0.16), tint = 5.0, thick = 1.0, fat = 0.0, cloud = 0.9, rich = 0.5},
 	aubergine_flesh = {colour = Color(0.58, 0.46, 0.25), tint = 5.0, thick = 1.4, fat = 0.0, cloud = 1.0, rich = 0.7},
 	zucchini = {colour = Color(0.62, 0.66, 0.24), tint = 4.0, thick = 0.5, fat = 0.0, cloud = 0.6, rich = 0.4},
 	# green ones stay green for a while only: `fades` is what they turn into, `keeps` how many seconds it takes in boiling soup
-	spinach = {colour = Color(0.16, 0.50, 0.06), tint = 16.0, thick = 0.5, fat = 0.0, cloud = 0.9, rich = 0.25, fades = "old_green", keeps = 60.0},
+	spinach = {colour = Color(0.31, 0.45, 0.12), tint = 16.0, thick = 0.5, fat = 0.0, cloud = 0.9, rich = 0.25, fades = "old_green", keeps = 60.0},
 	peas = {colour = Color(0.36, 0.62, 0.08), tint = 10.0, thick = 1.8, fat = 0.0, cloud = 1.0, rich = 0.3, fades = "old_green", keeps = 150.0},
 	parsley = {colour = Color(0.20, 0.47, 0.07), tint = 9.0, thick = 0.2, fat = 0.0, cloud = 0.5, rich = 0.2, fades = "old_green", keeps = 60.0},
 	mint = {colour = Color(0.24, 0.45, 0.09), tint = 7.0, thick = 0.1, fat = 0.0, cloud = 0.4, rich = 0.1, fades = "old_green", keeps = 60.0},
@@ -110,6 +110,7 @@ var _pure := Color.BLACK
 var _thick := 0.0
 var _fat := 0.0
 var _cloud := 0.0
+var _pulp := 0.0
 var _swim := 0.0                 # millilitres of all that swims loose
 
 const CREAM := "~creamy"         # so many millilitres of the broth have gone white. No taste, it only travels like one
@@ -216,6 +217,20 @@ func thick() -> float:
 	return _thick
 
 
+## how much of it is food that has boiled to pieces, 0..1: one sees it in there. Milk, oil and honey are smooth
+func pulp() -> float:
+	_know()
+	return _pulp
+
+
+func _pulpy() -> float:
+	var much := 0.0
+	for k: String in parts:
+		if KINDS.get(k, {}).has("rich") or k in ["mush", "food", "carrot", "onion", "meat", "lamb"]:
+			much += float(parts[k])
+	return smoothstep(0.01, 0.10, much / maxf(amount(), 1.0))
+
+
 func fat() -> float:
 	_know()
 	return _fat
@@ -236,6 +251,7 @@ func _know() -> void:
 	if _sum >= 0.0:
 		return
 	_sum = 0.0
+	_pulp = _pulpy()
 	var w := 0.0
 	var veil := 0.0
 	var c := Vector3.ZERO
@@ -250,6 +266,10 @@ func _know() -> void:
 	var creamy := creaminess()
 	var eyes := 0.0
 	var e := Vector3.ZERO
+	var all := 0.0
+	for k: String in parts:
+		all += float(parts[k])
+	var weak := smoothstep(0.35, 0.75, (float(parts.get("water", 0.0)) + float(parts.get("broth", 0.0))) / maxf(all, 0.001))
 	for k: String in parts:
 		var ml: float = parts[k]
 		var card: Dictionary = KINDS[k]
@@ -272,6 +292,8 @@ func _know() -> void:
 		var t: float = ml * card.tint
 		w += t
 		var col: Color = card.colour
+		if card.has("watery"):                                  # tomatoes in a pan cook down to a deep red sauce, in a pot of water they make an orange soup
+			col = col.lerp(card.watery, weak)
 		# colours mix like paint, not like light: red and cream give a warm pink, never grey
 		c += Vector3(log(col.r + 0.02), log(col.g + 0.02), log(col.b + 0.02)) * t
 		col = card.get("thin", col)
