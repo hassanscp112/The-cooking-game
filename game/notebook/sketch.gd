@@ -838,8 +838,11 @@ static func _board(p: Page, d: Dictionary, c: Color, foods: PackedStringArray) -
 		elif look_of(k)[0] not in FLAT:
 			rest.append(k)
 	var what: String = d.get("what", "grilled")
-	for i in mini(rest.size() * 2, 5):                                                                          # what lies beside it, along the far rim
-		var t := lerpf(PI + 0.45, TAU - 0.45, (i + 0.5) / mini(rest.size() * 2, 5))
+	if meat and what != "barbecue":                                                                             # the meat has its own colour, not that of all of it together
+		c = c.lerp(_pigment(look_of(meat[0])[1]), 0.85 if rest else 0.0)
+	var beside := 3 if rest.size() == 1 else mini(rest.size() * 2, 5)                                           # never two of the same side by side alone: they look at one
+	for i in beside:                                                                                            # what lies beside it, along the far rim
+		var t := lerpf(PI + 0.45, TAU - 0.45, (i + 0.5) / beside)
 		_piece(p, rest[i % rest.size()], m + Vector2(cos(t) * 23.0, sin(t) * 10.5), 4.2, t)
 	var dark := c.darkened(0.45)
 	var on := top
@@ -856,7 +859,28 @@ static func _board(p: Page, d: Dictionary, c: Color, foods: PackedStringArray) -
 			var q := m + Vector2(-14.0 + i * 7.0, 2.4 - i * 1.1)
 			p.ink([q + Vector2(1.8, -7.0), q + Vector2(0.2, -1.0), q + Vector2(-1.6, 4.6)])
 	elif what == "barbecue" or meat.size() > 1:
-		_scatter(p, meat, d, m + Vector2(-1, 0), Vector2(24, 11.5), 6.6, 6)
+		var others := PackedStringArray()
+		for k in meat:
+			if k not in ["lamb_ribs", "short_ribs"]:
+				others.append(k)
+		if others.size() < meat.size():                                                                          # a short rack at the left, the others lie against it
+			on = p.next + 1
+			p.next = on
+			var r := _pigment(look_of("lamb_ribs")[1]).darkened(0.12)
+			for i in 3:
+				var q := m + Vector2(-17.5 + i * 6.6, 3.0 - i * 0.9)
+				p.roll(q + Vector2(3.0, -12.5), q + Vector2(2.4, -9.0), 1.5, Color(0.93, 0.88, 0.76))
+			for i in 3:
+				var q := m + Vector2(-17.5 + i * 6.6, 3.0 - i * 0.9)
+				_part(p, on, q + Vector2(2.0, -8.0), q + Vector2(-2.2, 4.5), 4.6, r)
+			for i in 2:
+				var q := m + Vector2(-14.2 + i * 6.6, 2.5 - i * 0.9)
+				p.ink([q + Vector2(1.8, -7.0), q + Vector2(0.2, -1.0), q + Vector2(-1.6, 4.6)])
+			for i in 3:
+				_piece(p, others[i % others.size()], m + [Vector2(8, 5), Vector2(11, -6), Vector2(20, 1)][i], 7.4, i * 0.8)
+		else:
+			for i in 5:
+				_piece(p, meat[i % meat.size()], m + [Vector2(-3, -8), Vector2(13, -5), Vector2(-17, -2), Vector2(-5, 4), Vector2(14, 5)][i], 8.2, i * 1.3)
 	else:
 		for s: Array in ([[Vector2(-1, -2), Vector2(18, 9.6), -0.18]] if what == "steak" else [[Vector2(-11, -2), Vector2(11, 7.4), 0.25], [Vector2(11, 1), Vector2(11.5, 7.4), -0.35]]):
 			p.round_(m + s[0] + Vector2(0, 2.6), s[1], c.darkened(0.22), s[2])

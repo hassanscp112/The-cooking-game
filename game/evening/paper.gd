@@ -94,7 +94,7 @@ func _letters(words: String, room: Vector2, most: float) -> float:
 	var f := hand_of(by)
 	var k: float = most * BIG[by]
 	while k > 9.0:
-		var t := _lines(f, words, room.x * 4.0, k * 4.0)
+		var t := _lines(f, words, room.x * 3.84, k * 4.0)        # a little less than there is: drawn small, letters are rounded up, and one more line would stand below the paper
 		if _high(t, k * 4.0) <= room.y * 4.0 and _widest(f, words, int(k * 4.0)) <= room.x * 4.0:
 			break
 		k -= 1.0
