@@ -193,6 +193,14 @@ func _to_the_end() -> void:
 	check("whoever goes on up and down past its end pushes nothing away", gone.is_empty() and not away and all.size() > 8, [all.size(), gone, away])
 
 
+## where no part before this one left anything on the table
+func _bare(z: float) -> float:
+	for x: float in [0.25, 0.05, -0.15, -0.35, 0.45]:
+		if k.items.all(func(i: Item) -> bool: return Vector2(i.global_position.x - x, i.global_position.z - z).length() > 0.18):
+			return x
+	return 0.25
+
+
 func _far() -> void:
 	_on()
 	var o := await alone("carrot")
@@ -211,18 +219,16 @@ func _far() -> void:
 		check("  you have it in the hand", f.hand().held == meant and meant, [f.hand().held, meant, f.job, c.place, secs])
 		check("  and it took no longer than the way", secs < 5.0, secs)
 	# and it goes somewhere else the same way
-	var goal := Vector3(0.25, Kitchen.TOP, 0.15)
-	for x: float in [0.25, 0.05, -0.15, -0.35, 0.45]:        # where no part before this one left anything
-		if k.items.all(func(i: Item) -> bool: return Vector2(i.global_position.x - x, i.global_position.z - goal.z).length() > 0.18):
-			goal.x = x
-			break
+	var goal := Vector3(_bare(0.15), Kitchen.TOP, 0.15)
 	await stand(-2.5, 4.5, goal)
 	var held := f.hand().held
 	await tap(at(goal))
 	await _arrives(10.0)
 	check("a tap on a table far away: you put it there", f.hand().held == null and held and held.global_position.distance_to(goal) < 0.45, [f.hand().held, held.global_position if held else null, goal, c.place])
 	# into a pot
-	var on := await alone("onion", 0.25, 0.10)
+	if held and held.holders.is_empty():
+		k.go_home(held)                                     # else it may stand before the pot, and then the tap means it
+	var on := await alone("onion", _bare(0.10), 0.10)
 	await stand(on.global_position.x, -1.10, on.global_position)
 	await tap(at(on.global_position + Vector3.UP * 0.03))
 	await _arrives()
