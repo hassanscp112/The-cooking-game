@@ -118,6 +118,7 @@ func _comes(n: Node) -> void:
 		var s := Stock.new()
 		s.it = it
 		s.kind = HOLDS[it.id - FIRST]
+		it.holds_what = Names.spice(s.kind)
 		stocks[it.id] = s
 		_heap_up(s)
 

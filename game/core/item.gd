@@ -11,6 +11,7 @@ const CARRIED := 8               # things in somebody's hand: only a look can fi
 var id := 0
 var kind := ""
 var card := {}
+var holds_what := ""              # the word under the dot, where the kind alone doesn't say what it is: "Cumin" for a spice bowl, see ease/names.gd
 var skin: MeshInstance3D
 var holders: Array[Hand] = []
 var cargo: Array[Item] = []
