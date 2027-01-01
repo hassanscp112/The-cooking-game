@@ -92,6 +92,9 @@ def real(v, t):
     return t[np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1) > 2e-7]
 
 
+RING, WIDE = 9, .36                                          # so many corners round the tip of an onion, and how far from it, in radians
+
+
 def ball(v, t, many, tip=False):
     """(corners, triangles) of a full round thing without dents: its sides are spread so that it bends by the same little bit at every edge. Simplifying leaves some edges sharp, and the ink draws those"""
     from scipy.spatial import ConvexHull
@@ -105,20 +108,28 @@ def ball(v, t, many, tip=False):
     k = np.arange(n)
     y = 1 - 2 * (k + .5) / n
     d = np.stack([np.cos(k * 2.399963) * np.sqrt(1 - y * y), y, np.sin(k * 2.399963) * np.sqrt(1 - y * y)], 1)
-    for _ in range(60):                                        # they push each other apart until all are equally far from their neighbours
+    held = 0
+    if tip:                                                    # one corner sits just where the neck or the tail ends, in a close ring of others: with only five sides round it
+        q = v - c                                              # the ink drew a line down each, and three or four of them are a plus
+        q = q[np.linalg.norm(q, axis=1).argmax()]
+        q /= np.linalg.norm(q)
+        a = np.cross(q, np.eye(3)[np.abs(q).argmin()])
+        a /= np.linalg.norm(a)
+        b, w = np.cross(q, a), np.arange(RING) * 2 * np.pi / RING
+        d = d[np.argsort(-d @ q)]
+        end, held = 0, RING + 1
+        d[0] = q
+        d[1:held] = np.cos(WIDE) * q + np.sin(WIDE) * (np.cos(w)[:, None] * a + np.sin(w)[:, None] * b)
+    for _ in range(200 if tip else 60):                        # they push each other apart until all are equally far from their neighbours
         e = d[:, None] - d[None]
         q = (e ** 2).sum(-1) + np.eye(n)
-        d = d + .3 / n * (e / q[..., None] ** 1.5).sum(1)
+        push = .3 / n * (e / q[..., None] ** 1.5).sum(1)
+        push[:held] = 0
+        d = d + push
         d /= np.linalg.norm(d, axis=1, keepdims=True)
     long = np.eye(3)[half.argmax()]
     if half.max() > 1.3 * np.median(half):                     # a lemon has its two tips
         d[np.argmax(d @ long)], d[np.argmin(d @ long)] = long, -long
-    if tip:                                                    # one corner sits just where the neck or the tail ends
-        q = v - c
-        end = np.linalg.norm(q, axis=1).argmax()
-        q = q[end] / np.linalg.norm(q[end])
-        end = np.argmax(d @ q)
-        d[end] = q
     tri = ConvexHull(d).simplices
     f = np.cross(d[tri[:, 1]] - d[tri[:, 0]], d[tri[:, 2]] - d[tri[:, 0]])
     tri = np.where((np.einsum('ij,ij->i', f, d[tri].mean(1)) < 0)[:, None], tri[:, ::-1], tri)
