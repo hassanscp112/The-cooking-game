@@ -165,7 +165,7 @@ func _coarser() -> Food:
 	var mine: float = _pile.reduce(func(sum: float, o: Food) -> float: return sum + _times(o), 0.0) / maxi(1, _pile.size())
 	var best: Food = null
 	var least := mine - 3.0
-	var board := _wood(_pile[0])
+	var board := _board()
 	var vessels := _vessels(_mid)
 	for o: Food in f.cook.kitchen.every(Food):
 		if _flat(o.global_position - _mid).length() > 0.42 or absf(o.global_position.y - _floor) > 0.25 or _times(o) > least or o in _pile or not _belongs(o, _mine(o)) \
@@ -183,7 +183,7 @@ func _left_over() -> Food:
 	if _slicer == null:
 		return null
 	var best: Food = null
-	var board := _wood(_pile[0])
+	var board := _board()
 	for o: Food in f.cook.kitchen.every(Food):
 		if _flat(o.global_position - _mid).length() < 0.60 and not o in _pile and o.cuts + int(o.root != o.id) > 0 and _mine(o) and takes(o) and not _belongs(o, true) and o.holders.is_empty() and o.inside == null and o.carrier == null and o.on_body == null \
 				and _level_with(o) and _wood(o) == board and (best == null or o.volume() > best.volume()):
@@ -361,6 +361,16 @@ func _rim() -> PackedVector2Array:
 	return Geometry2D.convex_hull(mine)
 
 
+## The board the heap lies on. One piece may lie high up on the others or hang over the edge: then the next one knows. Or null
+func _board() -> Item:
+	for food in _pile:
+		if is_instance_valid(food):
+			var board := _wood(food)
+			if board:
+				return board
+	return null
+
+
 ## all of it stays on its board, or at least on the table
 func _keep_on(p: Vector3, room: Array) -> Vector3:
 	if room.is_empty():
@@ -534,7 +544,7 @@ func _plan_heap() -> void:
 		_from.append(food.global_transform)
 	_heap_up()
 	var rim := _rim()
-	var base := _wood(_pile[0])
+	var base := _board()
 	var room := _room_on(base, rim)
 	_mid = _keep_on(_beside(_keep_on(_mid, room), rim, base, room), room)
 	_mid.y = _floor
@@ -606,7 +616,7 @@ func _pushing(dt: float) -> void:
 
 ## lies all of it together already, as it would after the hands have pushed it?
 func _together() -> bool:
-	if _pile.size() < 2 and _wood(_pile[0]) == null:
+	if _pile.size() < 2 and _board() == null:
 		return true
 	var all := 0.0
 	var line := PackedVector2Array()
@@ -615,7 +625,7 @@ func _together() -> bool:
 			return false
 		all += food.volume() * food.bulky() * 1.1
 		line.append_array(food.rim())
-	var board := _wood(_pile[0])
+	var board := _board()
 	if board and _over_edge(board, line) > -0.004:
 		return false
 	var r := maxf(pow(all / (PI * STEEP * STEEP), 1.0 / 3.0), sqrt(all / (PI * STEEP * HIGH)))
@@ -797,7 +807,7 @@ func _on_to_coarser() -> bool:
 	var next := _coarser()
 	if next == null:
 		return false
-	_cuts().lie(_pile, _wood(_pile[0]))
+	_cuts().lie(_pile, _board())
 	_pile = _gather(next, _times(next) + 3)
 	_food = next
 	_start_pile()
@@ -887,7 +897,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		_s = clampf(_s, _lo, _hi)
 	_run(dt)
 	if _thick:
-		_cuts().lie(_pile, _wood(_pile[0]))
+		_cuts().lie(_pile, _board())
 		_slicer.slice_on(self, _thick)
 		_thick = null
 		return _slicer.frame(dt, drag)
@@ -1073,7 +1083,7 @@ func _rest() -> void:
 	_halve(99)
 	_look_after()
 	if _pile:
-		_cuts().lie(_pile, _wood(_pile[0]))
+		_cuts().lie(_pile, _board())
 
 
 func end(_moved: float, _seconds: float) -> void:

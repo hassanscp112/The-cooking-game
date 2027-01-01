@@ -158,18 +158,25 @@ func _process(_dt: float) -> void:
 
 const RIM := 2.5                    # so many seconds after the last cut nothing slides or rolls over the edge of its board
 const TUMBLE := 0.4                 # a slice has so long to tip over. After that it doesn't roll about
-var _rims := {}                     # number -> [board, seconds left, seconds since its own last cut]
+const WOOD := 0.006                 # metres: so far inside the edge the middle of a piece stays, or it would tip over the edge
+const OVER_EDGE := 0.05             # and a piece whose middle is this far out was cut on the board all the same
+var _rims := {}                     # number -> [board, seconds left, seconds since its own last cut, where its middle was: x, z of the board]
 
-## What was just cut stays on its board: where its side reaches the edge, it stops, as if the wood were a little rough there.
-## Whoever wants it off the board pushes it off later
-func _stay_on_board(piece: Food) -> void:
+## What was just cut stays on its board: where its side reaches the edge, it stops, as if the wood were a little rough there, and its
+## middle never goes past it. `piece` fell off `food`. Whoever wants it off the board pushes it off later
+func _stay_on_board(food: Food, piece: Food) -> void:
 	for id: int in _rims:
 		_rims[id][1] = RIM
 	for it in kitchen.items:
-		if it.kind == "board" and it.holders.is_empty():
-			var q := it.global_transform.affine_inverse() * (piece.global_transform * piece.heart())
-			if absf(q.x) < it.card.tray.x and absf(q.z) < it.card.tray.z and q.y > 0.0 and q.y < 0.25:
-				_rims[piece.id] = [it, RIM, 0.0]
+		if it.kind == "board" and it.holders.is_empty() and (_lies_on(it, food) or _lies_on(it, piece)):      # a slice from the end that hung over the edge belongs there, too
+			for o: Food in [food, piece]:
+				_rims[o.id] = [it, RIM, 0.0, _rims[o.id][3] if _rims.has(o.id) else Vector2.INF]
+			return
+
+
+func _lies_on(board: Item, o: Food) -> bool:
+	var q := board.global_transform.affine_inverse() * (o.global_transform * o.heart())
+	return absf(q.x) < board.card.tray.x + OVER_EDGE and absf(q.z) < board.card.tray.z + OVER_EDGE and q.y > 0.0 and q.y < 0.25
 
 
 func _physics_process(dt: float) -> void:
@@ -182,16 +189,30 @@ func _physics_process(dt: float) -> void:
 			_rims.erase(id)
 			continue
 		if piece.freeze:
+			r[3] = Vector2.INF
 			continue
 		var board: Item = r[0]
-		for i: int in [0, 2]:
-			var out := board.global_basis[i].normalized()
+		var was: Vector2 = r[3]
+		var heart := piece.global_transform * piece.heart()
+		for k in 2:
+			var out := board.global_basis[k * 2].normalized()
 			var mid := board.global_position.dot(out)
 			var span := piece.span(out)
 			var fast := piece.linear_velocity.dot(out)
-			if span.y - mid > board.card.tray[i] - 0.003 and fast > 0.0 or mid - span.x > board.card.tray[i] - 0.003 and fast < 0.0:
+			var far := heart.dot(out) - mid
+			var end: float = board.card.tray[k * 2] - WOOD
+			if span.y - mid > end + WOOD - 0.003 and fast > 0.0 or mid - span.x > end + WOOD - 0.003 and fast < 0.0:
 				piece.linear_velocity -= out * fast * minf(1.0, 40.0 * dt)
 				piece.angular_velocity *= exp(-6.0 * dt)
+			if absf(far) > end:                                      # others lean on it or it stood there already: back a little, never further
+				var to := move_toward(far, end * signf(far), 0.10 * dt)
+				if was != Vector2.INF and absf(was[k]) < absf(to):
+					to = maxf(absf(was[k]), end) * signf(far)
+				piece.global_position += out * (to - far)
+				piece.linear_velocity -= out * piece.linear_velocity.dot(out)
+				far = to
+			was[k] = far
+		r[3] = was
 		if r[2] > TUMBLE and absf(piece.linear_velocity.y) < 0.03:
 			piece.linear_velocity *= exp(-8.0 * dt)
 			piece.angular_velocity *= exp(-8.0 * dt)
@@ -791,8 +812,7 @@ func _finish(s: Slit) -> void:
 		_fall(food, piece, s.dir if not over else -s.dir)
 	_part_ways(food)
 	_part_ways(piece)
-	_stay_on_board(food)
-	_stay_on_board(piece)
+	_stay_on_board(food, piece)
 	_knock(food, s.place)
 	last = Time.get_ticks_msec()
 	made += 1
