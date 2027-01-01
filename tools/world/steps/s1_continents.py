@@ -135,7 +135,7 @@ def ground(s, to):
         return np.where(h < 60, 60 - (60 - h) * np.interp(T, (22, 30), (1, .42)) ** supply, h) + lift
     act = smooth((vu - 5) / 20) * (ku >= 0); dip = act * (1 - smooth((du + 25 * small) / 125))
     # sea floor: by age, thicker where hot spots and arcs built on it, sediment near land, trenches
-    sea = floor_depth(age) + 190 * (T - 7) + .5 * dyn + 130 * small + (1500 * np.exp(-fc / 110) + 800 * np.exp(-fc / 380)) * (1 - act) * (1 - smooth(1 - dt / 250) * .9)
+    sea = floor_depth(age) + 190 * (np.where(T > 26, 26 + 6 * np.tanh((T - 26) / 10), T) - 7) + .5 * dyn + 130 * small + (1500 * np.exp(-fc / 110) + 800 * np.exp(-fc / 380)) * (1 - act) * (1 - smooth(1 - dt / 250) * .9)
     sea -= smooth((vt - 5) / 25) * (2600 * np.exp(-(dt / 55) ** 2) + 900 * np.exp(-(dt / 130) ** 2)); sea = np.where(sea > -400, -400 + (sea + 400) * .7, sea); lift = 0.
     for _ in range(4):
         full = high(T, lift); full = np.where(land, full * (1 - dip) + dip * np.minimum(full, -3800), sea); z0 = sea_level(full, area); lift = .8 * z0
@@ -227,7 +227,7 @@ def on_map(s, Q, name='', why=None):
     role = np.where(e >= 0, R[e], 0); wet = np.where(e >= 0, (s.kp[e] == 2) | (s.kq[e] == 2), False); edge = np.select([role == 3, ((role == 1) | (role == 2)) & wet, (role == 1) | (role == 2), role == 4, role == 5], [1, 2, 3, 4, 5], 0).reshape(sh); edge = np.where(rim, edge, 0)
     edge = np.where((edge == 4) & ~m['crust'] & (minimum_filter(m['age'], 3, mode='nearest') > 5), 5, edge)                                   # the steps between two pieces of a ridge slide
     push = (np.where(e >= 0, V[near, 0].mean(1), 0) * np.exp(-np.maximum(d - 20, 0) / REACH)).reshape(sh); push = gaussian_filter(push, 1.2, mode=('nearest', 'wrap'))
-    place, info = places(m['full'] > 0, km2, to, s, Q)
+    place, info = places(m['full'] > 0, km2, to, s, Q, .15)
     la, lo = (lambda v: (np.degrees(np.arcsin(v[:, 2])), np.degrees(np.arctan2(v[:, 1], v[:, 0]))))(s.hot @ Q.T)
     tell = dict(world=name, million_years=s.t, how_good=why, sea_level_moved=o['level'], continents=info, hot_spots=[dict(lat=round(float(a), 1), lon=round(float(b), 1), power=round(float(c), 2)) for a, b, c in zip(la, lo, s.hotpower)],
                 plates=[dict(plate=int(p), turn=[round(float(x), 6) for x in Q @ s.w[p]], speed_cm_a_year=round(float(np.linalg.norm(np.cross(Q @ s.w[p], to.d[own.ravel() == p]), axis=1).mean() * KM / 10), 1), share_of_map=round(float((own == p).mean()), 4)) for p in s.live if (own == p).any()],
@@ -266,7 +266,7 @@ def _wrap_join(lab):
     return np.array([root(a) for a in range(len(to))])[lab]
 
 
-def places(land, km2, to, s, Q):
+def places(land, km2, to, s, Q, small=.05):
     """Numbers for the lands: 1 to 5 the continents, 11 and 12 those kept for later, 20 and up the islands, greatest first."""
     g = Globe(128); h = land.shape[0]; L = land[np.clip(((90 - g.lat) / 180 * h).astype(int), 0, h - 1), ((g.lon + 180) / 360 * 2 * h).astype(int) % (2 * h)]; lab, size = continents(g, L); on = lab[pixels(to.d, 128)].reshape(land.shape); on = np.where(land, on, -1)
     i = distance_transform_edt(~((on >= 0) & land), return_distances=False, return_indices=True); parts, k = label(land, np.ones((3, 3))); parts = _wrap_join(parts)
@@ -286,10 +286,10 @@ def places(land, km2, to, s, Q):
     for q in order[:n]:
         z = on == q; a = ball[z]; l = lat[z]; x = to.d.reshape(land.shape + (3,))[z]; c = (x * a[:, None]).sum(0); share = lambda f: round(float(a[f].sum()), 1)
         info.append(dict(q=int(q), size=round(float(area[q]), 1), on_the_map=round(float(z.sum() * km2 / 1e6), 1), lat=round(float(np.degrees(np.arcsin(c[2] / np.linalg.norm(c))))), lon=round(float(np.degrees(np.arctan2(c[1], c[0])))), mild=share((abs(l) > 36) & (abs(l) < 58)), dry=share((abs(l) > 16) & (abs(l) < 31)), hot=share(abs(l) < 10), cold=share(abs(l) > 58)))
-    # kept for later: the two the others need least (small ones, and never the only home of a climate)
+    # kept for later: the two the others need least (small ones, the more so the larger `small`; never the only home of a climate)
     import itertools
     def loss(two):
-        rest = [v for j, v in enumerate(info) if j not in two]; return sum(min(max(v[c] for v in rest) / f, 1) * w for c, f, w in (('mild', 9, 3), ('dry', 7, 2), ('hot', 5, 2), ('cold', 4, 1))) + .25 * sum(min(v['size'] / 15, 1) for v in rest) + .05 * sum(v['size'] for v in rest)
+        rest = [v for j, v in enumerate(info) if j not in two]; return sum(min(max(v[c] for v in rest) / f, 1) * w for c, f, w in (('mild', 9, 3), ('dry', 7, 2), ('hot', 5, 2), ('cold', 4, 1))) + .25 * sum(min(v['size'] / 15, 1) for v in rest) + small * sum(v['size'] for v in rest)
     two = max(itertools.combinations(range(n), min(LATER, max(n - 1, 0))), key=loss) if n > LATER else (); code = np.zeros(len(area), int); a = b = 0
     for j, v in enumerate(info):
         if j in two: b += 1; v['place'] = 10 + b
