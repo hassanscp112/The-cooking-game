@@ -1,6 +1,6 @@
 # Whole animals
 
-Sheep, goat, calf, two chickens and two ducks lie raw on a straw cart (`cart.gd`, place `animal_cart`). One carries one to the spit, where it turns with
+Sheep, goat, calf, two chickens, a duck and a turkey lie raw on a straw cart (`cart.gd`, place `animal_cart`). One carries one to the spit, where it turns with
 the bar and roasts from the skin inwards, or to the bench with the cleaver (`bench.gd`, place `animal_bench`). As many hang side by side as the bar has room
 for, up to four birds. Raw or roasted, the cleaver takes them apart, and every part is a food like any other then. After 25 seconds another one lies on the cart.
 
@@ -40,7 +40,7 @@ parts, drawn in one skin (`_whole` in its files) until the cleaver has been at i
 
 ## In the pot and in the oven
 
-- `in_pot.gd` says which animal fits which pot: chicken and duck in the hanging pot, chicken in the pots of the counter, sheep, goat and calf only in the big one. Let go over the
+- `in_pot.gd` says which animal fits which pot: chicken, duck and turkey in the hanging pot, chicken in the pots of the counter, sheep, goat and calf only in the big one. Let go over the
   opening, it sinks in (`put_down`). It counts as one piece of soup (`swims_as()`, asked by `liquid/bits.gd`), each part cooks and gives its juice by itself, and the soup rises.
   In a dry pot it lies on the bottom and burns there; water poured on lifts it. Overdone and stirred, parts come off and stay in the soup.
 - Boiled is `soft()`, roasted is the crust: a boiled one can be browned afterwards.

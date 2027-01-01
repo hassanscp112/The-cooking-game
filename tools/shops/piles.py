@@ -86,6 +86,16 @@ def fall(p, tri, r):
     X, Z = np.array([math.cos(t), 0, -math.sin(t)]), np.array([math.sin(t), 0, math.cos(t)])
     step = max(size.mean(), .035)
     for k in range(p['many']):
+        if p.get('rows'):                                      # laid out by hand: its thickness apart, so that nothing bursts
+            nx, nz = p['rows']
+            i, lay, mx = k, 0, nx
+            while i >= mx * nz:
+                i, lay, mx = i - mx * nz, lay + 1, max(mx - 1, 1)
+            e = lambda j, n, full, h: 0. if full < 2 else (j - (n - 1) / 2) * 2 * h / (full - 1)
+            pos = X * e(i % mx, mx, nx, half[0]) + Z * e(i // mx, nz, nz, half[1]) + np.array([0, p['up'] + size[1] * (.5 + 1.08 * lay), 0])
+            y = t + r.uniform(-.13, .13) + (math.pi if (i % mx + i // mx + lay) % 2 else 0)
+            things.append((pos, np.array([[math.cos(y), 0, math.sin(y)], [0, 1, 0], [-math.sin(y), 0, math.cos(y)]])))
+            continue
         a = k * 2.399963
         d = math.sqrt(((k * .618) % 1)) * .92
         pos = (X * half[0] * math.cos(a) * d + Z * half[1] * math.sin(a) * d) + np.array([0, p['up'] + step * (.35 + k * .42), 0])
@@ -105,13 +115,15 @@ def fall(p, tri, r):
             if size.min() < size.max() * .5 or p['kind'] == 'pumpkin':                      # flat things start flat
                 y = r.uniform(0, math.tau)
                 m = np.array([[math.cos(y), 0, math.sin(y)], [0, 1, 0], [-math.sin(y), 0, math.cos(y)]])
+        things.append((pos, m))
+    for k, (pos, m) in enumerate(things):
         o = body('t%d' % k, (v - c) * BIG, f, 'ACTIVE', 'CONVEX_HULL')
         o.rotation_mode = 'QUATERNION'
         g = quat(m)
         o.location, o.rotation_quaternion = tuple(pos * BIG), (g[3], g[0], g[1], g[2])
         o.rigid_body.mass = 1.
         o.rigid_body.linear_damping, o.rigid_body.angular_damping = .12, .45
-        things.append(o)
+        things[k] = o
     for n in range(1, 171):
         sc.frame_set(n)
     out = []

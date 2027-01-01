@@ -37,9 +37,9 @@ class Room(Bag):
         """the front wall as one sees it from inside: its left is +x"""
         return [(self.w - q[1], self.w - q[0], q[2], q[3]) for q in (self.h['door'], self.h['hatch'])]
 
-    def pile(self, kind, at, half, many, turn=0., round_=False, layers=None, ware=True, up=.10, lies=None, out=None):
-        """so many of a food let go over a box of `half` (x, z) round `at`: they fall and come to lie, see piles.py. ware: the topmost one can be taken; 'potato_2' if there is another heap of it. out: what comes to lie farther than this beyond the box is taken away (.11)"""
-        self.piles.append(dict(kind=kind, at=[float(v) for v in at], half=[float(v) for v in half], many=many, turn=float(turn), round=round_, ware=ware, up=up, lies=lies, **({} if out is None else dict(out=out))))
+    def pile(self, kind, at, half, many, turn=0., round_=False, layers=None, ware=True, up=.10, lies=None, out=None, rows=None):
+        """so many of a food let go over a box of `half` (x, z) round `at`: they fall and come to lie, see piles.py. ware: the topmost one can be taken; 'potato_2' if there is another heap of it. out: what comes to lie farther than this beyond the box is taken away (.11). rows: (side by side, one behind the other): laid out in rows as a butcher does, what is too many lies on top in the gaps; then `half` is how far the rows go"""
+        self.piles.append(dict(kind=kind, at=[float(v) for v in at], half=[float(v) for v in half], many=many, turn=float(turn), round=round_, ware=ware, up=up, lies=lies, **({} if out is None else dict(out=out)), **({} if rows is None else dict(rows=list(rows)))))
 
     def model(self, file, mesh, at, turn=0., tilt=0., roll=0., size=1., paint=None):
         """something the game has already, hung or laid here only to be looked at"""

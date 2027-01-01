@@ -110,7 +110,8 @@ if __name__ == '__main__':
     old = np.asarray(Image.open(f).convert('RGB'))
     pile = np.zeros((len(NAMES) * SIZE, SIZE, 3), 'uint8')      # every page that isn't from here stays as it is
     pile[:min(len(old), len(pile))] = old[:len(pile)]
-    mine = dict(zip(GOODS, pages()), knit=knit())
+    import foods
+    mine = dict(zip(GOODS, pages()), knit=knit(), food5=foods.tiles()[0][5])      # the last page of skins had room for one more
     m = os.path.join(HERE, 'mean.npy')
     was = np.load(m)
     mean = np.zeros((len(NAMES), 3))

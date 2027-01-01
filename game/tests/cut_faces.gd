@@ -53,6 +53,9 @@ func _sheet(kind: String, out: String, cooked: float) -> void:
 		var fresh := PackedFloat32Array()
 		fresh.resize(Lump.FACES)
 		m.set_shader_parameter("cuts", fresh)
+	elif Foods.ALL[kind].has("deep"):
+		m = m.duplicate()
+		MeatCut.suit(m, kind)
 	elif kind == "boiled_egg":
 		m = m.duplicate()
 		m.shader = BoiledEgg.EGG
@@ -100,6 +103,8 @@ func _show(l: Lump, to: Vector3, cell: int, m: ShaderMaterial, size: float) -> v
 	n.mesh = l.to_mesh(l.middle)
 	var own := m.duplicate() as ShaderMaterial
 	own.set_shader_parameter("middle", l.middle)
+	own.set_shader_parameter("uncut", cell == 0)                # only meats/ has that one: it was done before it was cut
+	own.set_shader_parameter("had", m.get_shader_parameter("cooked"))
 	n.material_override = own
 	things.add_child(n)
 	var up := Vector3.UP if absf(to.y) < 0.9 else Vector3.FORWARD

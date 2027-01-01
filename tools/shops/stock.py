@@ -224,6 +224,24 @@ def join(parts):
     return [np.concatenate([q[i] for q in parts]) for i in range(4)] + [np.concatenate([np.asarray(q[4]).reshape(-1, 3) + o for q, o in zip(parts, base)])]
 
 
+def fewer(all_, fair=.018, bed=.012):
+    """the same pieces with fewer triangles, for the phone: each thinned for itself, so that it can still go alone. For a room that isn't built a second time (plain.py)"""
+    from thin import fairly
+    from make import welded
+    v, uv, c, w, tri = all_
+    whose = np.floor(w[:, 1])
+    out = []
+    for k in np.unique(whose):
+        t = tri[whose[tri[:, 0]] == k]
+        i, t = np.unique(t, return_inverse=True)
+        V, UV, C, W, _, T = welded(v[i], uv[i], c[i], w[i] - [0, k], np.zeros((len(i), 3)), t.reshape(-1, 3))
+        a = np.concatenate([C, W[:, 1:]], 1) * .08
+        T = np.asarray(fairly(V, UV * .1, a, T, .012, bed if k % 64 == BED else fair, thick=False)).reshape(-1, 3)
+        i, t = np.unique(T, return_inverse=True)
+        out.append((V[i], UV[i], C[i], W[i] + [0, k], t.reshape(-1, 3)))
+    return join(out)
+
+
 def still(all_):
     """the full shop for whoever stands in the street: as light as it is when all is there, and nothing can go"""
     v, uv, c, w, tri = all_
