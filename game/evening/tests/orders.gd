@@ -4,7 +4,7 @@ extends "res://evening/tests/cart.gd"
 
 const Table := preload("res://evening/tests/table.gd")
 const Rules := preload("res://evening/tests/rules.gd")
-const GRAMS := {dough = 190.0, bread = 100.0, flatbread = 100.0, noodles = 250.0, rice = 250.0, tomato_sauce = 35.0, tahini = 30.0, lemon_juice = 12.0, yogurt = 120.0, cream = 30.0, basil = 0.8, mint = 3.0, parsley = 8.0, scallion = 4.0, garlic = 6.0,
+const GRAMS := {meat_rub = 3.0, bbq_sauce = 20.0, beef = 110.0, venison = 110.0, camel = 110.0, dough = 190.0, bread = 100.0, flatbread = 100.0, noodles = 250.0, rice = 250.0, tomato_sauce = 35.0, tahini = 30.0, lemon_juice = 12.0, yogurt = 120.0, cream = 30.0, basil = 0.8, mint = 3.0, parsley = 8.0, scallion = 4.0, garlic = 6.0,
 	black_olives = 8.0, green_olives = 8.0, corn = 10.0, mozzarella = 40.0, melting_cheese = 30.0, pickles = 15.0, vine_leaf = 40.0}
 const FOR_IT := {cheese = "mozzarella", flat = "flatbread", shaved = "marinated_chicken", red_shaved = "marinated_beef", white_shaved = "marinated_chicken", egg = "soft_egg", lemon = "lemon_juice"}
 
@@ -40,22 +40,26 @@ func cooked(o: Dictionary, more := {}, but := "", salt := 0.008) -> Dictionary:
 	var bites := []
 	var grams := 0.0
 	for f: String in all:
-		if Larder.line(f).flows:
+		if Larder.line(f).flows or f == "meat_rub":
 			continue
 		grams += all[f]
 		var m := Morsel.new()
 		m.done = 0.0 if what == "cold" or Larder.line(f).secs == 0.0 else 1.1
 		m.brown = 0.0 if what in ["cold", "soup", "rice", "noodles", "dolma"] else 0.4
-		m.how = "" if what == "cold" else {pizza = "oven", burger = "pan", fried = "pan", kebab = "coals", shawarma = "coals", roast = "spit", masgouf = "fireside"}.get(what, "pot")
+		m.how = "" if what == "cold" else {pizza = "oven", burger = "pan", fried = "pan", kebab = "coals", shawarma = "coals", roast = "spit", masgouf = "fireside", grilled = "grill", ribs = "grill", steak = "grill", barbecue = "grill"}.get(what, "pot")
 		m.set_heat(15.0 if what == "cold" else 68.0, 0.0)
 		m.mix = {patty = {beef = 85.0, tail_fat = 10.0, onion = 5.0}, falafel = {chickpeas = 20.0, onion = 3.0, parsley = 1.0}}.get(f, {})
 		bites.append(m.bite(f, all[f], 0.02, 0.0))
 	for f: String in all:
 		if Larder.line(f).flows and bites:
 			bites[0].soaked = bites[0].soaked.merged({f: all[f]})
+	if bites and all.has("meat_rub"):
+		bites[0].rubbed = {meat_rub = all.meat_rub}
 	if bites:
 		bites[0].tastes = {salt = grams * salt - (0.9 * 0.01 * all.get("bread", 0.0))}
 	var said := {what = what, how = bites[0].how if bites else "", cool = what == "cold", bites = bites}
+	if said.how == "grill":                                  # nobody says what that is, cooking/steaks.gd has to find out
+		said.erase("what")
 	if what == "burger":
 		said.patties = patties
 	if what == "soup":                                       # the same foods have given their juice to it, and somebody has cooked a chicken in it before
@@ -118,7 +122,7 @@ func _recognised() -> void:
 	for id: String in Orders.meals():
 		var o := Orders.order(id)
 		for k: String in o.of:
-			if o.of.size() == 1 or k in ["tea", "noodles", "rice"] or o.what[0] == "burger" and k == "bread" or o.what[0] == "rice" and k == "rice" or id in ["hummus", "mutabbal"] and k == o.of[0] or id == "jajik" and k == "cucumber":      # then nothing is left that one could eat
+			if o.of.size() == 1 or k in ["tea", "noodles", "rice"] or o.what[0] == "burger" and k == "bread" or o.what[0] == "rice" and k == "rice" or id in ["hummus", "mutabbal"] and k == o.of[0] or id == "jajik" and k == "cucumber" or o.of.all(func(q: String) -> bool: return q == k or q in ["bbq_sauce", "meat_rub"]) or o.what[0] == "barbecue" and o.of.size() == 2 or o.what[0] == "steak" and k == o.of[0]:      # then nothing is left that one could eat
 				continue
 			var c := Orders.compare(cooked(o, {}, k), o)
 			if Orders.off(c) != 2 or c.missing != [k]:
@@ -223,7 +227,8 @@ func _how_often() -> void:
 			loose = 0
 			said[w.say] = true
 			own += int(w.want.order.name == "")
-			ways[w.want.order.what[0]] = int(ways.get(w.want.order.what[0], 0)) + 1
+			var way: String = Orders.ONE_FIRE.get(w.want.order.what[0], w.want.order.what[0])
+			ways[way] = int(ways.get(way, 0)) + 1
 		else:
 			loose += 1
 			longest = maxi(longest, loose)
@@ -231,7 +236,7 @@ func _how_often() -> void:
 	check("about every fourth or fifth orders, the others say it as always", orders > 1200 * 0.17 and orders < 1200 * 0.30, orders)
 	check("never two one after the other", twice == 0, twice)
 	check("one never waits long for the next", longest <= Orders.AT_LEAST + 3, longest)
-	check("every way to cook gets its turn", c.makes.all(func(m: String) -> bool: return m == "bread" or ways.get(m, 0) >= 6), [ways, c.makes])
+	check("every way to cook gets its turn", c.makes.all(func(m: String) -> bool: return m == "bread" or Orders.ONE_FIRE.has(m) or ways.get(m, 0) >= 6), [ways, c.makes])
 	check("nobody gets tired of it", said.size() > 90, said.size())
 	c.day = 1
 	c.recent = []

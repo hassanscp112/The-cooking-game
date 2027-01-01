@@ -294,6 +294,7 @@ func _fitting(want: Dictionary) -> Dictionary:
 		match k:
 			"any": d.merge(_fitting(v[0]), true)
 			"what": d.what = v[0]
+			"how": d.how = v[0]
 			"has": for g: String in v: d.kinds[Judge.GROUPS.get(g, [g])[0]] = 0.2
 			"none": d.kinds = {broth = 0.8, carrot = 0.2}
 			"most" when not want.has("least"): d.kinds = {broth = 0.8, carrot = 0.2}

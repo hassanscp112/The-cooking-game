@@ -53,8 +53,8 @@ const ALL := {
 	falafel = ["Falafel", ["fried"], ["falafel"]],
 	beef_onion = ["Beef with onions", ["fried"], ["beef", "onion"]],
 	beef_pepper = ["Beef with peppers", ["fried"], ["beef", "pepper"]],
-	liver = ["Liver with onions", ["fried", "kebab"], ["liver", "onion"]],
-	sausages = ["Sausages", ["fried", "kebab", "roast"], ["sausage"]],
+	liver = ["Liver with onions", ["fried", "kebab", "grilled"], ["liver", "onion"]],
+	sausages = ["Sausages", ["fried", "kebab", "grilled", "roast"], ["sausage"]],
 	aubergine = ["Aubergine and tomato", ["fried"], ["aubergine", "tomato"]],
 	shrimp_garlic = ["Garlic shrimp", ["fried"], ["shrimp", "garlic"]],
 	# ---- in a bread
@@ -68,8 +68,8 @@ const ALL := {
 	# ---- over the coals
 	kebab = ["Lamb kebab", ["kebab"], ["lamb"]],
 	greens_iron = ["A skewer without meat", ["kebab"], ["tomato", "onion", "pepper"]],
-	ribs = ["Lamb ribs", ["kebab", "roast", "fried"], ["lamb_ribs"]],
-	quail = ["Grilled quail", ["kebab"], ["quail"]],
+	ribs = ["Lamb ribs", ["kebab", "roast", "fried", "ribs"], ["lamb_ribs"]],
+	quail = ["Grilled quail", ["kebab", "grilled"], ["quail"]],
 	shrimp_iron = ["Grilled shrimp", ["masgouf", "kebab"], ["shrimp"]],
 	masgouf = ["Masgouf", ["masgouf"], ["carp"]],
 	# ---- by the fire
@@ -142,7 +142,7 @@ const GROUPS := {
 ## how a group is drawn and written, when it isn't by its own name
 const SHOWN := {cheese = "melting_cheese", flat = "flatbread", shaved = "beef", red_shaved = "beef", white_shaved = "chicken"}
 const WORDS := {cheese = "cheese", melting_cheese = "cheese", flat = "bread", shaved = "meat", patty = "meat", red_shaved = "meat", white_shaved = "chicken", onion_sumac = "onion", carp = "fish",
-	falafel = "falafel"}
+	falafel = "falafel", bbq_sauce = "barbecue sauce", meat_rub = "spice rub", lamb_ribs = "ribs"}
 
 ## What no crate holds, because a cook makes it: out of these foods, where one can cook like this
 const FROM := {
@@ -153,12 +153,14 @@ const SWEET := [1.2, 99.0]                # sugar in a glass is gone, one only t
 ## What may be in it though nobody has written it down: this is always fine, and this with such a dish
 const ALWAYS := ["water", "broth", "glaze", "mush", "starch", "salt", "sugar", "oil", "dihn", "burnt", "food", "garlic", "flour", "bone", "lemon", "lemon_juice", "old_green", "tahini", "scallion",
 	"parsley", "mint", "dill", "thyme", "basil", "wild_garlic", "sorrel", "sesame", "black_pepper", "turmeric", "sumac", "cumin", "coriander_seed", "cardamom", "cinnamon", "saffron", "saffron_water", "dried_lime", "dried_chili"]
+const ON_A_BOARD := ["tail_fat", "flatbread", "bread", "pickles", "onion_sumac", "onion", "pepper", "tomato", "meat_rub"]
 const WITH := {
 	pizza = ["dough", "tomato_sauce", "tomato_paste"], burger = ["bread", "patty", "pickles", "tomato_sauce"], shawarma = ["flatbread", "tail_fat", "amba", "pickles", "onion_sumac"], kebab = ["tail_fat", "flatbread", "onion_sumac", "onion", "pickles", "amba"],
 	noodles = ["noodles", "dough"], rice = ["rice", "onion", "tomato_paste"], dolma = ["vine_leaf", "rice", "onion", "tomato", "sour_red", "tamarind", "pomegranate_molasses", "tail_fat"], masgouf = ["masgouf_sauce", "tamarind", "onion_sumac", "onion", "tomato", "flatbread"],
-	roast = ["tail_fat", "onion"], bread = ["flatbread", "bread", "pickles", "amba", "onion_sumac"], wrap = ["flatbread", "pickles", "amba", "onion_sumac"], tea = ["tea", "stewed"], fried = ["tail_fat"], cold = ["pomegranate"], soup = [],
+	roast = ["tail_fat", "onion"], bread = ["flatbread", "bread", "pickles", "amba", "onion_sumac"], wrap = ["flatbread", "pickles", "amba", "onion_sumac"], tea = ["tea", "stewed"], fried = ["tail_fat"],
+	grilled = ON_A_BOARD, steak = ON_A_BOARD, ribs = ON_A_BOARD, barbecue = ON_A_BOARD, cold = ["pomegranate"], soup = [],
 }
-const LIGHT := ["basil", "parsley", "mint", "dill", "thyme", "scallion", "turmeric", "cumin", "cardamom", "cinnamon", "sumac", "black_pepper", "saffron_water", "dried_lime"]
+const LIGHT := ["basil", "parsley", "mint", "dill", "thyme", "scallion", "turmeric", "cumin", "cardamom", "cinnamon", "sumac", "black_pepper", "saffron_water", "dried_lime", "meat_rub"]
 const THERE := 0.004                      # so much of a food, by weight, and it is in there. Of a leaf or a spice much less
 const THERE_LIGHT := 0.0004
 const EXTRA := 0.03                       # and so much of something else, and one notices it
@@ -168,6 +170,7 @@ const EVERY := 0.34                       # of everybody who is grown up, once t
 const SELDOM := 0.14                      # as long as only a few things can be ordered
 const FEW := 4
 const AT_LEAST := 6                       # after so many loose wishes the next one is an order
+const ONE_FIRE := {ribs = "grilled", steak = "grilled", barbecue = "grilled"}      # four words for what comes off one grill: they take turns as one
 const NOT_BEFORE := 3                     # wishes on the first morning
 
 
@@ -207,7 +210,7 @@ static func pick(who: String, can: Dictionary, r: RandomNumberGenerator) -> Dict
 		return {}
 	var ways := {}                                           # first how, then what: otherwise everybody would want soup, there are so many of them
 	for id: String in all:
-		ways.get_or_add(meals()[id][1][0], []).append(id)
+		ways.get_or_add(ONE_FIRE.get(meals()[id][1][0], meals()[id][1][0]), []).append(id)
 	var heavy := PackedFloat32Array(ways.keys().map(func(w: String) -> float: return 1.0 if w == "soup" else 1.8))
 	var way: String = ways.keys()[r.rand_weighted(heavy)]
 	if OWN.has(way) and r.randf() < OWN_SHARE:
@@ -269,7 +272,7 @@ static func _own(way: String, who: String, can: Dictionary, r: RandomNumberGener
 
 ## {what: made the right way, right: one true or false for each of its foods, missing: [..], extra: [..] what nobody has asked for}
 static func compare(d: Dictionary, o: Dictionary) -> Dictionary:
-	var out := {what = d.get("what", "soup") in o.what, right = [], missing = [], extra = []}
+	var out := {what = Dish.is_a(d, o.what), right = [], missing = [], extra = []}
 	var seen: Dictionary = d.get("seen", d.get("kinds", {}))
 	var had := {}
 	for k: String in o.of:
@@ -330,7 +333,7 @@ static func misses(d: Dictionary, o: Dictionary) -> String:
 ## a food it asked for is as strong as this: then nobody can complain about it
 static func brings(o: Dictionary, taste: String) -> bool:
 	if taste == "smoky":
-		return o.what.any(func(w: String) -> bool: return w in ["kebab", "masgouf", "roast", "shawarma"])
+		return o.what.any(func(w: String) -> bool: return w in ["kebab", "masgouf", "roast", "shawarma", "grilled", "steak", "ribs", "barbecue"])
 	return o.of.any(func(k: String) -> bool: return GROUPS.get(k, [k]).any(func(f: String) -> bool: return Larder.has(f) and float(Larder.line(f).tastes.get(taste, 0.0)) >= 8.0))
 
 
@@ -363,4 +366,4 @@ static func drawn(o: Dictionary) -> Dictionary:
 		c += Vector3(l.r, l.g, l.b) / o.of.size()
 	if what in ["pizza", "tea"]:
 		c = Vector3(0.80, 0.42, 0.20) if what == "pizza" else Vector3(0.56, 0.26, 0.12)
-	return {what = "wrap" if "flat" in o.of and what in ["kebab", "bread"] else "noodles" if what == "noodles" else what, patties = o.of.count("patty"), how = {fried = "pan", kebab = "coals", roast = "spit", pizza = "oven", masgouf = "fireside"}.get(what, "pot"), colour = Color(c.x, c.y, c.z), kinds = kinds}
+	return {what = "wrap" if "flat" in o.of and what in ["kebab", "bread"] else "noodles" if what == "noodles" else what, patties = o.of.count("patty"), how = {fried = "pan", kebab = "coals", roast = "spit", grilled = "grill", steak = "grill", ribs = "grill", barbecue = "grill", pizza = "oven", masgouf = "fireside"}.get(what, "pot"), colour = Color(c.x, c.y, c.z), kinds = kinds}

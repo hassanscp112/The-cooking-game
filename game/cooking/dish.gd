@@ -2,8 +2,9 @@ class_name Dish
 ## The one summary of anything a guest can eat: a bowl, a plate, a skewer, a piece of bread, a glass. Whoever judges food reads only this.
 ##
 ##   Dish.of(kitchen, thing) -> {} when there is nothing to eat, or
-##     what      soup, tea, bread, noodles, rice, dolma, kebab, fried, cold, masgouf, roast, pizza
-##     how       what cooked most of it: pot, coals, pan, fireside, spit, oven, stick or none
+##     what      soup, tea, bread, noodles, rice, dolma, kebab, fried, cold, masgouf, roast, pizza, grilled, and steak, ribs, barbecue: see steaks.gd
+##     also      other words for it that are true as well: ribs off a spit are a roast, too. Ask is_a()
+##     how       what cooked most of it: pot, coals, grill, pan, fireside, spit, oven, stick or none
 ##     grams     all of it
 ##     heat      degrees. cool: it is meant to be cold
 ##     thick, cloud    0 to 1, and colour
@@ -34,11 +35,16 @@ const DONE := 0.8                # from here on it is as it should be
 const OVER := 1.45               # and up to here, if long cooking harms it at all: see "stews" in the Larder
 const RISK := 4.0                # grams of raw meat nobody would swallow
 const SPOILT := 1.0 / 3.0        # more than this part burnt
-const BY_HOW := {pot = "soup", coals = "kebab", pan = "fried", spit = "roast", oven = "roast", fireside = "masgouf", stick = "bread", none = "cold"}
+const BY_HOW := {pot = "soup", coals = "kebab", grill = "grilled", pan = "fried", spit = "roast", oven = "roast", fireside = "masgouf", stick = "bread", none = "cold"}
 const COLD_FOOD := ["cold"]
 const STOCK := 0.15              # less broth than this in a soup, and nobody would call it one
 const STAYS := 0.07              # so much of a broth is what it was made of
 const WHOLE := ["patty", "falafel", "dumpling", "lamb"]      # mixed by hand, and then it is one thing. Lamb: the meat of a kebab
+
+
+## is it one of these? `whats` as in `what`
+static func is_a(d: Dictionary, whats: Array) -> bool:
+	return d.get("what", "soup") in whats or d.get("also", []).any(func(w: String) -> bool: return w in whats)
 
 
 static func of(kitchen: Kitchen, thing: Item) -> Dictionary:
@@ -167,13 +173,14 @@ static func sum(said: Dictionary) -> Dictionary:
 		var black := clampf(b.black, 0.0, 1.0)
 		var is_done := "right"
 		if l.secs > 0.0 or b.mix:
-			if b.done < DONE and not (l.fresh and brew == null):      # what one can eat raw may be half done, too, but not in a hot soup
+			var pink := Steaks.may_be_pink(b)                    # seared outside and pink inside: that is what a steak is
+			if b.done < DONE and not pink and not (l.fresh and brew == null):      # what one can eat raw may be half done, too, but not in a hot soup
 				is_done = "raw"
 			elif b.done > OVER and _spoils(l, brew != null or b.how == "pot" and not Grain.ALL.has(b.kind)):      # rice that nobody took off the fire is no soup
 				is_done = "over"
 		shares.burnt += g * black
 		shares[is_done] += g * (1.0 - black)
-		if b.done < SAFE and (l.risky or b.mix.keys().any(func(k: String) -> bool: return Larder.line(k).risky)):
+		if b.done < SAFE and not Steaks.may_be_pink(b) and (l.risky or b.mix.keys().any(func(k: String) -> bool: return Larder.line(k).risky)):
 			risky += g
 		dry += g * float(b.dry)
 		big = maxf(big, b.size)
@@ -227,6 +234,8 @@ static func sum(said: Dictionary) -> Dictionary:
 	for k: String in said:
 		if not k in ["bites", "brew"]:
 			out[k] = said[k]
+	if brew == null and not said.has("what"):
+		Steaks.name_it(out, bites)
 	out.cool = said.get("cool", out.what in COLD_FOOD)
 	if out.bad == "":
 		out.bad = "raw" if risky > RISK else "burnt" if out.burnt > SPOILT else "salt" if met.salt > Flavour.SEA else ""
@@ -244,6 +253,10 @@ static func plate(parts: Array) -> Dictionary:
 			most = p.grams
 			for k: String in ["what", "how", "cool"]:
 				out[k] = p[k]
+			for k: String in ["also", "core", "rub", "sauce", "sorts"]:
+				out.erase(k)
+				if p.has(k):
+					out[k] = p[k]
 	for k: String in ["heat", "thick", "cloud", "raw", "right", "over", "burnt", "muddy", "dry", "fills", "cut"]:
 		out[k] = 0.0
 	out.taste = {}
