@@ -7,6 +7,7 @@ extends Node3D
 
 signal rose(by: int)                         # everywhere, when the traveler shows its face
 signal grew(level: int)                      # the same, with a new level
+signal opened(n: int)                        # a gift lies open on the counter; everywhere
 
 const STEPS := [0, 10, 28, 55, 90, 135, 190, 260, 350, 470]      # so much is needed for level 1, 2, 3 ... About a dozen meals make the third, a few days the eighth
 const MORE := 150                            # and for each one after those
@@ -15,12 +16,18 @@ const LIKED := 2                             # either it was what they wanted, o
 const BOTH := 3
 const TO_THE_LETTER := 4                     # one exact meal, and every food in it was right
 const NEW := 3                               # on top: nobody had ever cooked this here
+const FAR := 10                              # and that: it was for somebody who had walked very far for it, and it was the meal they wanted
 const LATE := 12.0                           # seconds: by then the face has been seen, or never will be
 
 var kitchen: Kitchen
 var points := 0                              # what is true
 var shown := 0                               # what the slate and the bar say: the face comes first
 var _due := {}                               # traveler -> [points for it, seconds it has waited]
+var met := {}                                # those from far away: kind -> {times, meal: what it wanted last}
+var since := 99                              # meals since one of them was here
+var last := ""                               # and who that was
+var next_meal := ""                          # for a check: that is what the next one wants
+var gifts := Bundles.new()                   # what they carry, see bundles.gd
 
 
 # ------------------------------------------------------------ the rules
@@ -44,7 +51,7 @@ static func way(n: int) -> float:
 
 
 ## what one meal adds, see Judge.judge
-static func worth(v: Dictionary, new_dish := false) -> int:
+static func worth(v: Dictionary, new_dish := false, far := false) -> int:
 	if v.is_empty() or v.get("eats", "") == "spits" or v.get("line", "") == "" and v.get("coins", 0) == 0:
 		return 0
 	var n := EATEN
@@ -52,7 +59,7 @@ static func worth(v: Dictionary, new_dish := false) -> int:
 		n = TO_THE_LETTER if v.get("exact", false) else BOTH
 	elif v.get("asked", false) or v.get("good", false):
 		n = LIKED
-	return n + (NEW if new_dish else 0)
+	return n + (NEW if new_dish else 0) + (FAR if far and n >= BOTH else 0)
 
 
 ## a cart from before there was fame: what its notebook remembers
@@ -67,6 +74,10 @@ static func from_book(pages: Array) -> int:
 # ------------------------------------------------------------ in the kitchen
 
 func _ready() -> void:
+	gifts.fame = self
+	gifts.kitchen = kitchen
+	gifts.name = "Bundles"
+	add_child(gifts)
 	var e := evening()
 	if e:
 		e.judged.connect(_on_judged)
@@ -97,7 +108,9 @@ func _process(dt: float) -> void:
 
 ## only the host hears this
 func _on_judged(n: int, _dish: Dictionary, v: Dictionary) -> void:
-	var by := worth(v, evening().slips.get(n, {}).has("page"))
+	var s: Dictionary = evening().slips.get(n, {})
+	since += 1
+	var by := worth(v, s.has("page"), s.get("far", "") != "" and v.get("asked", false) and v.get("good", false))
 	if by > 0:
 		_all(_earned, [n, points + by, by])
 
@@ -131,6 +144,8 @@ func _level_up(to: int) -> void:
 	if slate:
 		Sfx.play("page", slate.global_position, 0.8, 0.9)
 	grew.emit(to)
+	if to == Specials.FIRST:
+		kitchen.say("Word of this cart travels far now. Somebody special is on the way.", 7.0)
 
 
 ## in chalk on the slate
@@ -147,24 +162,54 @@ func _is(n: int) -> void:
 	_tell()
 
 
+# ------------------------------------------------------------ those who have walked very far
+
+## Who comes next, "" if it is somebody from around here. The host asks whenever somebody sets off
+func sends() -> String:
+	var e := evening()
+	if level() < Specials.FIRST or e == null or e.today.meals < 1 or is_here():
+		return ""
+	var all := Specials.comes(level(), e.can(), met, last, since)
+	return all[e._luck.randi() % all.size()] if all else ""
+
+
+func is_here() -> bool:
+	var g := evening().guests()
+	return g != null and g.who.values().any(func(t: Traveler) -> bool: return Specials.is_one(t.kind) and not Guests.is_off(t))
+
+
+## what it writes, and from now on everybody knows that it has something in its bag
+func wish(n: int, kind: String, can: Dictionary, r: RandomNumberGenerator) -> Dictionary:
+	var w := Specials.wish(kind, can, met, r, next_meal)
+	met[kind] = {times = int(met.get(kind, {}).get("times", 0)) + 1, meal = w.far}
+	last = kind
+	since = 0
+	gifts.bring.call_deferred(n, kind, w.far)                # its slip first: the gift lies beside it
+	return w
+
+
 # ------------------------------------------------------------ the save, and friends who join
 
 func keep() -> Dictionary:
-	return {points = points}
+	return {points = points, met = met.duplicate(true), since = since, last = last}
 
 
 func kept(w: Dictionary) -> void:
+	met = w.get("met", {}).duplicate(true)
+	since = int(w.get("since", 99))
+	last = w.get("last", "")
 	_is(int(w.get("points", 0)))
 
 
 ## this cart never had any: a new one, or one from an older version of the game
 func kept_nothing(cart: Dictionary) -> void:
-	_is(from_book(cart.get("pages", [])))
+	kept({points = from_book(cart.get("pages", []))})
 
 
 func pack() -> Dictionary:
-	return keep()
+	return keep().merged({gifts = gifts.pack()})
 
 
 func unpack(w: Dictionary) -> void:
 	kept(w)
+	gifts.unpack(w.get("gifts", []))

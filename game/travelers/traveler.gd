@@ -17,6 +17,7 @@ signal unloads                              # what it brought on its back stands
 signal feeds(from: Vector3)                  # throws a stick on the fire, out of its hand there
 signal gathered                            # it is at its place round a big tray
 signal pulls(place: Vector2)               # and takes a handful from there, see feast.gd
+signal unties                                # a gift from far away stands on the counter, and its hands are at the knot, see fame/bundles.gd
 signal helps(what: String, child: int)      # itself from the pot over the fire: "dips", "tastes", "pours", or "child" when that one had a sip, see cup.gd
 signal gone
 
@@ -78,6 +79,10 @@ var _load_way := Way.new()
 var _load_box := AABB()
 var _load_turn := Basis()
 var _ropes: Array[MeshInstance3D] = []
+var offers := {}                           # a gift from far away: {node, at: where it goes, in the world, wide: how far its sides are from its middle; then open, bare: does nothing lie on the cloth any more?, folds, gone}. See fame/bundles.gd
+var _gift: Node3D                          # as long as it has that in its hands
+var _gift_way := Way.new()
+var _gift_big := 1.0
 var _stick: Node3D                         # for the fire, in its right hand
 var cup: Cup                               # its own, with some of the pot over the fire in it, see cup.gd
 var pot_said := {}                         # and what it thinks of that: {face, good, kids}. From the host
@@ -146,7 +151,7 @@ func dress(figure: Skeleton3D, kind_: String) -> void:
 		_lips = face.position - Vector3(0, 0.49 * float(Figure.of(kind, "face_wide")), 0)
 	face.lights.connect(func(c: Color, much: float) -> void: Figure.shine(figure, c, much))
 	before_hands = _move_bowl
-	for w: Way in [hands[0], hands[1], _bowl_way, _plate, _spoon_way, _sheet_way, _load_way]:
+	for w: Way in [hands[0], hands[1], _bowl_way, _plate, _spoon_way, _sheet_way, _load_way, _gift_way]:
 		w.quick = TEMPO
 	_pitch_of_it = clampf(1.0 + (0.80 - puppet.tall_leg) * 0.7, 0.85, 1.35)
 	stepped.connect(func(s: int, hard: float) -> void: _hear("boot", puppet.foot[s].origin, 1.1 * hard))
@@ -335,6 +340,8 @@ func _move_bowl(dt: float) -> void:
 	if load_ and is_instance_valid(load_.node):
 		load_.node.global_transform = global_transform * _load_way.frame(dt)
 		_pull_ropes()
+	if is_instance_valid(_gift):
+		_gift.global_transform = global_transform * _gift_way.frame(dt).scaled_local(Vector3.ONE * _gift_big)
 	if is_instance_valid(_stick):
 		_stick.global_transform = global_transform * _in_fist()
 	if is_instance_valid(cup):
@@ -1216,6 +1223,7 @@ func _order(points: Array, slip: Callable, sheet: Callable, run: int) -> bool:
 	if not await rest(0.28, run): return false
 	reaching = false
 	lean = Vector3.ZERO
+	if offers and not await _offer(run): return false
 	if not await _down_from(run): return false
 	tilt = Vector3(-0.28, 0, 0)
 	hands_free(0.5)
@@ -1252,6 +1260,123 @@ func _at_sheet() -> Transform3D:
 
 func _on_sheet(high: float) -> Transform3D:
 	return global_transform.affine_inverse() * Transform3D(Basis(Vector3.UP, yaw), (_slip.call() as Transform3D).origin) * grip(0, Vector3(0.030, 0.030, 0.100) * puppet.small + Vector3(0, high, 0), Vector3(-0.22, -0.16, -1.0), Vector3(-0.35, -1, 0.1))
+
+
+# ------------------------------------------------------------ what it has carried here from very far away, see fame/bundles.gd
+
+## Out of its bag with both hands, down beside its slip, and the knot open: then it lies there for the cooks
+func _offer(run: int) -> bool:
+	var at: Transform3D = offers.at
+	tilt = Vector3(-0.16, -0.28, 0)                                       # down at its bag
+	see(null)
+	hands[0].go(_in_bag, 0.42)
+	if spot.distance_to(before(at.origin)) > 0.06:
+		walk([before(at.origin)], 0.0)
+	if not await rest(0.48, run): return false
+	_gift = offers.node
+	_gift.visible = true
+	_gift_big = 0.45                                                      # it was pressed flat in there
+	create_tween().tween_property(self, "_gift_big", 1.0, 0.40)
+	_gift_way.jump(_gift_in_bag)
+	_gift.global_transform = global_transform * _gift_in_bag()            # or it would stand on the counter for one picture
+	_gift_way.go(_gift_at_chest, 0.62)
+	hands[0].jump(_on_gift.bind(0))
+	hands[1].go(_on_gift.bind(1), 0.50)
+	close = Vector2(0.35, 0.35)
+	tilt = Vector3.ZERO
+	_hear("rustle", _gift_way.now.origin, 1.0)
+	see(func() -> Variant: return _gift.global_position if is_instance_valid(_gift) else at.origin)
+	if not await _until(func() -> bool: return not _gift_way.busy() and left_to_go() < 0.02, run): return false
+	if not await rest(0.20, run): return false
+	lean = Vector3(FORWARD, 0, 0)
+	reaching = true
+	_gift_way.go(_gift_down, 0.62, Vector3(0, 0.07, 0))
+	if not await rest(0.66, run): return false
+	if is_instance_valid(_gift):
+		_gift.global_transform = at
+	_gift = null
+	_hear("soft", global_transform.affine_inverse() * at.origin, 1.0)
+	for s in 2:
+		hands[s].go(_at_knot.bind(s), 0.24, Vector3(0, 0.03, 0))
+	if not await rest(0.28, run): return false
+	close = Vector2(0.9, 0.9)
+	if not await rest(0.16, run): return false
+	_hear("rustle", global_transform.affine_inverse() * at.origin, 0.9)
+	unties.emit()
+	for s in 2:
+		hands[s].go(_at_corner.bind(s), 0.40, Vector3(0, 0.02, 0))
+	if not await rest(0.44, run): return false
+	close = Vector2(0.15, 0.15)
+	see(cook if cook.is_valid() else null)
+	if not await rest(0.30, run): return false
+	reaching = false
+	lean = Vector3.ZERO
+	return true
+
+
+## the empty cloth goes back into its bag
+func _takes_cloth(run: int) -> bool:
+	var at: Transform3D = offers.at
+	if spot.distance_to(before(at.origin)) > 0.25:
+		walk([before(at.origin)], 0.0)
+		if not await _arrived(run): return false
+	see(func() -> Variant: return at.origin)
+	lean = Vector3(FORWARD, 0, 0)
+	reaching = true
+	for s in 2:
+		hands[s].go(_at_corner.bind(s), 0.40, Vector3(0, 0.05, 0))
+	if not await rest(0.44, run): return false
+	close = Vector2(0.8, 0.8)
+	if not await rest(0.10, run): return false
+	_hear("rustle", global_transform.affine_inverse() * at.origin, 0.8)
+	(offers.folds as Callable).call()
+	_gift = offers.node
+	_gift_big = 1.0
+	create_tween().tween_property(self, "_gift_big", 0.45, 0.42)
+	_gift_way.jump(_gift_down)
+	_gift_way.go(_gift_in_bag, 0.60, Vector3(0, 0.05, 0))
+	hands[0].go(_in_bag, 0.60, Vector3(0, 0.05, 0))
+	hands[1].go(hang.bind(1), 0.60)
+	reaching = false
+	lean = Vector3.ZERO
+	if not await rest(0.64, run): return false
+	_gift = null
+	(offers.gone as Callable).call()
+	offers = {}
+	return true
+
+
+func _gift_in_bag() -> Transform3D:
+	return Transform3D(Basis(), _in_bag().origin + Vector3(-0.02, -0.10, -0.09))
+
+
+func _gift_at_chest() -> Transform3D:
+	var c := puppet.joint("chest")
+	return Transform3D(Basis(), Vector3(c.x, c.y - 0.20 * puppet.small, c.z - 0.30 * puppet.small - belly))
+
+
+func _gift_down() -> Transform3D:
+	return global_transform.affine_inverse() * (offers.at as Transform3D) if offers else _gift_way.now
+
+
+## from both sides, a little below its middle
+func _on_gift(s: int) -> Transform3D:
+	var k: float = Puppet.SIGN[s]
+	var o := puppet.small
+	return _gift_way.now * grip(s, Vector3(k * (float(offers.get("wide", 0.1)) * _gift_big + 0.022 * o), 0.040 * _gift_big, 0.060 * o), Vector3(-k * 0.35, -0.10, -1.0), Vector3(-k, 0.30, 0.0))
+
+
+func _at_knot(s: int) -> Transform3D:
+	var k: float = Puppet.SIGN[s]
+	var o := puppet.small
+	return _gift_down() * grip(s, Vector3(k * 0.045, 0.150, 0.080 * o), Vector3(-k * 0.40, -0.45, -1.0), Vector3(-k * 0.5, -1, 0.0))
+
+
+## the two corners that are nearest to it
+func _at_corner(s: int) -> Transform3D:
+	var k: float = Puppet.SIGN[s]
+	var o := puppet.small
+	return _gift_down() * grip(s, Vector3(k * 0.135, 0.045 * o, 0.115 + 0.070 * o), Vector3(-k * 0.20, -0.35, -1.0), Vector3(-k * 0.25, -1, 0.1))
 
 
 ## in the bag at its belt, under the cloak
@@ -1307,6 +1432,8 @@ func pay(at: Callable) -> void:
 	if not await rest(0.25, run): return
 	reaching = false
 	lean = Vector3.ZERO
+	if offers.get("open", false) and (offers.bare as Callable).call():
+		if not await _takes_cloth(run): return
 	see(cook if cook.is_valid() else null)
 	if not await _down_from(run): return
 	hands_free(0.6)

@@ -132,7 +132,8 @@ const GROUPS := {
 	tomato = ["tomato", "tomato_paste"],
 	tomato_sauce = ["tomato_sauce", "tomato", "tomato_paste"],
 	aubergine = ["aubergine", "aubergine_flesh"],
-	mushroom = ["mushroom", "chanterelle", "penny_bun", "oyster_mushroom", "truffle"],
+	mushroom = ["mushroom", "chanterelle", "penny_bun", "oyster_mushroom", "truffle", "desert_truffle"],
+	shrimp = ["shrimp", "red_prawn"],
 	beef = ["beef", "beef_shank", "brisket", "short_ribs"],
 	lamb = ["lamb", "lamb_ribs", "lamb_shank"],
 	chicken = ["chicken", "marinated_chicken"],
@@ -141,7 +142,7 @@ const GROUPS := {
 }
 ## how a group is drawn and written, when it isn't by its own name
 const SHOWN := {cheese = "melting_cheese", flat = "flatbread", shaved = "beef", red_shaved = "beef", white_shaved = "chicken"}
-const WORDS := {cheese = "cheese", melting_cheese = "cheese", flat = "bread", shaved = "meat", patty = "meat", red_shaved = "meat", white_shaved = "chicken", onion_sumac = "onion", carp = "fish",
+const WORDS := {cheese = "cheese", melting_cheese = "cheese", flat = "bread", shaved = "meat", patty = "meat", red_shaved = "meat", white_shaved = "chicken", onion_sumac = "onion", carp = "fish", cloudberry = "cloudberries",
 	falafel = "falafel", bbq_sauce = "barbecue sauce", meat_rub = "spice rub", lamb_ribs = "ribs"}
 
 ## What no crate holds, because a cook makes it: out of these foods, where one can cook like this
@@ -160,7 +161,7 @@ const WITH := {
 	roast = ["tail_fat", "onion"], bread = ["flatbread", "bread", "pickles", "amba", "onion_sumac"], wrap = ["flatbread", "pickles", "amba", "onion_sumac"], tea = ["tea", "stewed"], fried = ["tail_fat"],
 	grilled = ON_A_BOARD, steak = ON_A_BOARD, ribs = ON_A_BOARD, barbecue = ON_A_BOARD, cold = ["pomegranate"], soup = [],
 }
-const LIGHT := ["basil", "parsley", "mint", "dill", "thyme", "scallion", "turmeric", "cumin", "cardamom", "cinnamon", "sumac", "black_pepper", "saffron_water", "dried_lime", "meat_rub"]
+const LIGHT := ["basil", "parsley", "mint", "dill", "thyme", "scallion", "turmeric", "cumin", "cardamom", "cinnamon", "sumac", "black_pepper", "saffron_water", "dried_lime", "meat_rub", "vanilla"]
 const THERE := 0.004                      # so much of a food, by weight, and it is in there. Of a leaf or a spice much less
 const THERE_LIGHT := 0.0004
 const EXTRA := 0.03                       # and so much of something else, and one notices it

@@ -187,6 +187,16 @@ func _arrivals(g: Guests, dt: float) -> void:
 	var market := kitchen.get_node_or_null("Market") as Market
 	if dark or not Journey.warm() or market and market.nobody_at_the_cart() or _free_spot() < 0 or not g.crowd.comes(dt, today.meals):      # nobody comes to a dark cart, or to one without a cook
 		return
+	var fame := kitchen.get_node_or_null("Fame") as Fame
+	var far := fame.sends() if fame else ""                  # somebody who has walked very far to this cart, see fame/
+	if far:
+		var was := [g.next_kind, g.next_kids]
+		g.next_kind = far
+		g.next_kids = []
+		g.call_one()
+		g.next_kind = was[0]
+		g.next_kids = was[1]
+		return
 	var place := gifts.room()                                # and maybe it brings something. The first one only wants to eat
 	var id := gifts.next_one() if place >= 0 and (today.meals > 0 or Day.number > 1) else ""
 	if id:
@@ -273,7 +283,7 @@ func can() -> Dictionary:
 			kept_here[Larder.SAME.get(kind, kind)] = true
 	var book := []                                           # what is in the notebook and can be cooked here today
 	for p: Dictionary in pages:
-		if p.dish.get("what", "soup") in makes and Array(Meal.foods(p.dish)).all(func(f: String) -> bool: return foods.has(f) or not kept_here.has(f) and not Pantry.lines().has(f)):
+		if p.dish.get("what", "soup") in makes and Array(Meal.foods(p.dish)).all(func(f: String) -> bool: return foods.has(f) or not kept_here.has(f) and not Pantry.lines().has(f) and not Specials.rare(f)):
 			book.append(p)
 	var asked := slips.values().any(func(s: Dictionary) -> bool: return s.get("page_asked", "") != "" and s.by != "door")
 	var ordered := slips.values().filter(func(s: Dictionary) -> bool: return Orders.is_one(s) and not s.has("verdict")).size()
@@ -300,7 +310,8 @@ func _wishes(n: int, kind: String) -> void:
 	c.parent = parent_of(n)
 	c.big = slips.get(c.parent, {})
 	c.learns = Guide.wanted() and not Guide.can_cook()
-	var w := Wishes.pick(kind, c, _luck)
+	var fame := kitchen.get_node_or_null("Fame") as Fame
+	var w := fame.wish(n, kind, c, _luck) if fame and Specials.is_one(kind) else Wishes.pick(kind, c, _luck)
 	recent.append(w.id)
 	if recent.size() > 14:
 		recent.pop_front()
@@ -495,7 +506,8 @@ func _next_wish(n: int, has_paid: bool) -> void:
 		var tea: bool = "tea" in can().makes and not (t and "glass" in t.had)
 		var after: Dictionary = Kids.AFTER if Kids.is_one(s.by) else AFTER
 		s.want = {what = ["tea"]} if tea else {}
-		s.erase("no")
+		for k: String in ["no", "far", "yes"]:
+			s.erase(k)
 		s.order = {}
 		say = after.tea if tea else after.food
 	s.erase("verdict")
@@ -1034,7 +1046,7 @@ func pack() -> Dictionary:
 	for n: int in slips:
 		var s: Dictionary = slips[n]
 		var here: Dictionary = _seen.get(n, {})
-		out.append([n, s.say, s.by, s.spot, s.get("line", ""), s.get("pays", 0), s.get("face", ""), s.get("eats", ""), here.get("slip", false), here.has("said"), here.get("coins", false), s.get("dish", 0), here.get("back", INF), s.get("page_asked", ""), s.get("want", {}), s.get("no", ""), s.get("draws", ""), s.get("side", -1), s.get("order", {}), s.get("right", []), s.get("cook", 0)])
+		out.append([n, s.say, s.by, s.spot, s.get("line", ""), s.get("pays", 0), s.get("face", ""), s.get("eats", ""), here.get("slip", false), here.has("said"), here.get("coins", false), s.get("dish", 0), here.get("back", INF), s.get("page_asked", ""), s.get("want", {}), s.get("no", ""), s.get("draws", ""), s.get("side", -1), s.get("order", {}), s.get("right", []), s.get("cook", 0), s.get("far", "")])
 	return {on = on, dark = dark, slips = out, heaps = purse.heaps.duplicate(true), coins = coins, today = today.duplicate(), taken = _taken.keys(), gifts = gifts.pack(), pages = _all_pages(), side = side.pack()}
 
 
@@ -1070,6 +1082,9 @@ func unpack(w: Dictionary) -> void:
 			slips[s[0]].side = s[17]
 		if s.size() > 20:
 			slips[s[0]].cook = s[20]
+		if s.size() > 21 and s[21] and Specials.is_one(s[2]):      # it has walked very far, and still pays for that
+			slips[s[0]].far = s[21]
+			slips[s[0]].yes = Specials.ALL[s[2]].yes
 		if s[7]:
 			_verdict(s[0], s[4], s[5], s[6], s[7], {}, s[19] if s.size() > 19 else [])
 	today = w.today                                          # the answers above have been counted already

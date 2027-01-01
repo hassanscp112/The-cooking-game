@@ -376,6 +376,20 @@ func _do(c: String) -> void:
 				fame._show(-1)
 			else:
 				fame._is(int(w[1]))
+		"far":                                               # far KIND [MEAL]: somebody who has walked very far comes, with a gift, and wants this; nobody else does
+			var fame: Fame = main.kitchen.get_node("Fame")
+			var folk: Guests = main.kitchen.get_node("Guests")
+			main.kitchen.get_node("Evening").on = true
+			folk.coming = false
+			fame.next_meal = w[2] if w.size() > 2 else ""
+			folk.next_kind = w[1]
+			folk.next_kids = []
+			folk.call_one()
+			folk.next_kind = ""
+		"bundle":                                            # bundle [open]: waits until one of them stands at the counter with what it brought, or until that lies open
+			var gifts: Bundles = (main.kitchen.get_node("Fame") as Fame).gifts
+			while not gifts.all.values().any(func(b: Dictionary) -> bool: return b.open or w.size() < 2 and b.node.visible):
+				await get_tree().process_frame
 		"meal":                                              # meal KIND KIND...: as if somebody got it, for the slate
 			main.kitchen.get_node("Slate")._add(PackedStringArray(w.slice(1)))
 		"hour":                                             # hour H [DAY]: the clock is put there

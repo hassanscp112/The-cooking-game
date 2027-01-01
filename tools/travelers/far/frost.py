@@ -40,6 +40,7 @@ def parka(a):
     c = felt(a)
     end = a['v'].max()
     c = border(c, a['v'] - (end - 14.5), a['u'])
+    c = over(c, hexc('#0a0808'), step(6.5, 4.5, a["v"]))                                 # its collar is inside the hood
     return pick(a['v'] > end - 7.5, fur(a, WHITE), c)
 
 
@@ -52,15 +53,42 @@ WIDE = np.array([[-5.0, -8.0, -3.5, 14, 31.0, 12.4, 1.95], [-12.0, -15.0, -4.5, 
 q = hood(f, felt, WIDE, cols=16, rows=11, hold=.25, slack=1.05)
 rim = q.rim
 q.paint = lambda a: pick(a['v'] < rim + 1, fur(a, WHITE), felt(a))
-a_ = np.arange(72) / 72 * 2 * np.pi
-for i, (r0, r1, z0, z1, k) in enumerate(((13.0, 20.5, -18.0, -15.0, 1.02), (15.5, 24.5, -14.5, -9.5, .93), (17.5, 26.0, -10.5, -3.0, .84))):
-    rows = []
-    for s in np.linspace(0, 1, 16):
-        r = lerp(r0, r1, s)
-        z = lerp(z0, z1, s ** 1.6) - .8 * np.sin(s * np.pi)
-        rows.append(np.stack([r * np.sin(a_) * .96, 14 - r * 1.08 * np.cos(a_), np.full(72, z)], 1))
-    P = pleats(np.array(rows), [(0, 0), (1, .6)], 17, i * 2.) * f.skull + w['head']
-    f.wear(P, True, 24, 3, lambda a, k=k: over(fur(a, WHITE * k, 12, 1.5), hexc('#8d7f6c'), step(.45, 1., a['t'] / 15.) * (.25 + .5 * noise(a['p'], .9))), lambda X: f.weights(len(X), head=1.), hem='bottom', rag=2.6, tight=.1, dots=.8)
+
+
+# the ruff is one thick roll, as high as a hand is wide, and sits on the hood: from above, over the counter, one looks right at it. Rings with ragged edges
+# looked like a saw there
+AROUND, ROLL = 34, 9
+TUFT = np.random.default_rng(4).random((AROUND, ROLL))
+
+
+def roll():
+    V, Q, T = [], [], []
+    for i in range(AROUND):
+        a = i / AROUND * 2 * np.pi
+        for j in range(ROLL):
+            g = (j + .5 * (i % 2)) / ROLL * 2 * np.pi
+            k = 1 + .17 * np.sin(i * 2.4 + j * 1.9) * np.cos(i * 1.1 - j * 2.3) + .10 * (TUFT[i, j] - .5)
+            inner = np.cos(g) < -.2
+            r = 19.2 + 6.5 * np.cos(g) * (1. if inner else k)
+            z = -10.6 - 7.0 * np.sin(g) * (1. if inner else k)
+            V.append(np.array([r * np.sin(a) * .97, 14 - r * 1.07 * np.cos(a), z]) * f.skull + w['head'])
+            Q.append((a, g, 0))
+            m, n = ((i + 1) % AROUND) * ROLL, i * ROLL
+            l = (j + 1) % ROLL
+            T += [(n + j, m + j, m + l), (n + j, m + l, n + l)]
+    return np.array(V), np.array(T), 0, np.array(Q)
+
+
+def hair(a):
+    """long hair that lies away from the face"""
+    p = a['p'] - w['head'] - np.array([0, 14, 0]) * f.skull
+    r, g = np.hypot(p[:, 0], p[:, 1]), np.arctan2(p[:, 0], p[:, 1])
+    c = WHITE * photo('curl', g * 21., (r + .8 * p[:, 2]) * .55, 13.) ** 1.2
+    c = c * (.90 + .20 * noise(a['p'], .35))[:, None]
+    return over(c, hexc('#171311'), step(13.6, 11.6, r / f.skull) * step(-16., -12.5, p[:, 2] / f.skull))          # inside it gets dark
+
+
+f.put(made([roll()], 128, lambda X: f.weights(len(X), head=1.), hair, crease=180))
 
 # red mittens on a string round the neck would be for children; these have a wide cuff of fur
 mitten(f, RED, 'wool', size=1.14, cuff=WHITE)

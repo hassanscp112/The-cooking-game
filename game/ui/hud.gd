@@ -147,6 +147,7 @@ func _ready() -> void:
 		edge(l[0], l[1])
 		add_child(l[0])
 	_toast.set_anchors_and_offsets_preset(PRESET_TOP_WIDE, PRESET_MODE_MINSIZE, 26)
+	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART                                 # a long one goes on in a second line, not over the edge
 	_note.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE, PRESET_MODE_MINSIZE, 20)
 	_note.grow_vertical = GROW_DIRECTION_BEGIN
 	_speed.position = Vector2(20, 14)
@@ -1367,8 +1368,9 @@ func _process(dt: float) -> void:
 		_glass.queue_redraw()
 	_calling(dt)
 	if _toast_t > 0.0:
-		_toast_t -= dt
-		_toast.modulate.a = clampf(_toast_t * 2.0, 0, 1) if not (_toast_light and board.open()) else 0.0
+		if not orders.on:                                                # all orders hang where it is written: it waits
+			_toast_t -= dt
+		_toast.modulate.a = clampf(_toast_t * 2.0, 0, 1) if not (_toast_light and board.open() or orders.on) else 0.0
 	if _note_t > 0.0:
 		_note_t -= dt
 		_note.modulate.a = clampf(_note_t, 0, 1)
