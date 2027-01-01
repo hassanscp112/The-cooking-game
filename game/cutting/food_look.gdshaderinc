@@ -1,5 +1,6 @@
 // How every food looks, whole, cut, or chopped small (with DICED), see food.gdshader
 #include "res://cooking/browning.gdshaderinc"
+#include "res://cooking/crust.gdshaderinc"
 #ifndef CRUST
 #include "res://liquid/wet.gdshaderinc"
 #endif
@@ -60,6 +61,7 @@ uniform vec4 basted = vec4(0.0);        // what a brush left on it: its colour, 
 uniform mat3 basted_turn;               // and how thick on which side of its box, as `sides`, brown_from and brown_to
 uniform vec3 basted_from = vec3(0.0);
 uniform vec3 basted_to = vec3(0.0);
+uniform float breaded_cuts = 0.0;       // a knife that came later went through its crust, see cooking/crust.gdshaderinc
 uniform float basted_cuts = 0.0;        // a knife that came later went through it: nothing on that cut
 uniform vec4 bars_side[2];              // the lines of a grate: a side that lay on it looks this way, w: how dark they are. The numbers come from Food.set_bars()
 uniform vec4 bars_way[2];               // and across its bars it goes this way, w: where on it the first one lay
@@ -685,6 +687,27 @@ void fragment() {
 		crisp = max(crisp, thick_ * what.a * (1.0 - smoothstep(0.9, 1.15, roast.r)));
 	}
 #endif
+	float breaded_here = 0.0;
+	if (breaded.a > 0.0 && (UV.x > -0.5 || UV.y < breaded_cuts + 0.5)) {
+#ifdef CRUST
+		float b_ = UV.x < -0.5 ? cuts[int(clamp(UV.y + 0.5, 0.0, 31.0))] : roast.r;
+#else
+		vec3 to_side = normalize(way) * sides;
+		float b_ = seared ? dot(to_side * to_side, mix(brown_from, brown_to, step(vec3(0.0), to_side))) : 0.0;
+#endif
+		vec3 bump_;
+		float gleams_;
+		vec4 crust_ = crust_look(place, b_, bump_, gleams_);
+		breaded_here = crust_.a;
+		c = mix(c, crust_.rgb, breaded_here);
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(bump_, 0.0)).xyz);
+		shine = mix(shine, gleams_, breaded_here);
+#ifndef CRUST
+		fried *= 1.0 - 0.75 * breaded_here;
+		juicy *= 1.0 - breaded_here;
+		knobs *= 1.0 - breaded_here;
+#endif
+	}
 	float sticky = 0.0;
 	if (dot(basted_from + basted_to, vec3(1.0)) > 0.001) {      // brushed on: in strokes, thick here and thin there, and it darkens with what is under it
 #ifdef CRUST

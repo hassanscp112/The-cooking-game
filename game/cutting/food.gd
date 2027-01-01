@@ -58,6 +58,7 @@ static var _left := 0
 var _marked := false
 var dusted := Color(0, 0, 0, 0)     # what was strewn over it, and a sauce that sticks to it. a: how thick
 var sauced := Color(0, 0, 0, 0)
+var crusted := []                 # what sticks to it all round: what set_crust() was told last
 var glazed := []                  # what a brush left on it: [colour, a: how sweet, how thick on each side of its box, how that box lay in it, how many cuts there were], see set_glaze()
 var barred := []                  # the lines a grate burnt into it, see set_bars()
 var seeds := false                # I am only what was in it: many small bodies side by side, see Knocking
@@ -622,6 +623,8 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 		_show_bars()
 	if glazed:
 		_show_glaze()
+	if crusted:
+		set_crust.callv(crusted)
 	skin.material_override = _paint
 	skin.transform = Transform3D(form, Vector3.ZERO)
 	var is_whole := l == Foods.whole(kind) and form == Basis()
@@ -929,6 +932,15 @@ func set_glaze(thick: PackedFloat32Array, hue: Color) -> void:
 	else:
 		glazed = [hue, thick, glazed[2], lump.faces]
 	_show_glaze()
+
+
+## flour, batter or crumbs stick to all of it. c.a: how much of it that hides. Numbers as in Morsel
+func set_crust(c: Color, rough: float, wet: float, from: float, cuts: int) -> void:
+	crusted = [c, rough, wet, from, cuts] if c.a > 0.0 else []
+	var l := c.srgb_to_linear()
+	_paint.set_shader_parameter("breaded", Vector4(l.r, l.g, l.b, c.a))
+	_paint.set_shader_parameter("breaded_as", Vector3(rough, wet, from))
+	_paint.set_shader_parameter("breaded_cuts", float(cuts))
 
 
 func _show_glaze() -> void:

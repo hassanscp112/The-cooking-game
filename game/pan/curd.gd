@@ -10,6 +10,10 @@ static var _nets: Array[ArrayMesh] = []
 var yellow := 0.7                # how well white and yolk are mixed
 var white := 5.0                 # grams of each in it
 var yolk := 2.5
+var flour := 0.0                 # and of a torn pancake, see Batter
+var more := 0.0
+var hue := Color(0.93, 0.82, 0.60)
+var plain := 0.0
 
 
 func _dress() -> void:
@@ -61,7 +65,7 @@ static func net(which: int) -> ArrayMesh:
 
 
 func size() -> float:
-	return 0.85 + 0.45 * fposmod(id * 0.618, 1.0)
+	return (0.85 + 0.45 * fposmod(id * 0.618, 1.0)) * (clampf(pow(Batter.room(self) / 7.5, 1.0 / 3.0), 0.8, 1.7) if flour > 0.5 else 1.0)
 
 
 func in_pan_box() -> Array:
@@ -74,7 +78,30 @@ func larder() -> String:
 
 
 func mix() -> Dictionary:
-	return {egg_white = white, egg_yolk = yolk}
+	var out := {}
+	for x: Array in [["egg_white", white], ["egg_yolk", yolk], ["flour", flour]]:
+		if x[1] > 0.01:
+			out[x[0]] = x[1]
+	return out
+
+
+## a part of this egg
+func out_of(e: Variant, share: float) -> void:
+	white = e.white * share
+	yolk = e.yolk * share
+	flour = e.flour * share
+	more = e.more * share
+	hue = e.tone
+	plain = e.plain
+	mass = (white + yolk + flour + more) * 0.001
+	_tell_look()
+
+
+func _tell_look() -> void:
+	skin.material_override.set_shader_parameter("yellow", yellow)
+	skin.material_override.set_shader_parameter("tone", hue)
+	skin.material_override.set_shader_parameter("plain", plain)
+	skin.scale = Vector3.ONE * size()
 
 
 ## `done`: 0 half raw and shiny, 1 set, 2 like rubber
@@ -91,13 +118,18 @@ func eaten_to(share: float) -> void:
 
 
 func pack() -> PackedByteArray:
-	return var_to_bytes([yellow, white, yolk])
+	return var_to_bytes([yellow, white, yolk, flour, more, hue, plain])
 
 
 func unpack(data: PackedByteArray) -> void:
 	var w: Variant = bytes_to_var(data)
-	if w is Array and w.size() == 3:
+	if w is Array and w.size() in [3, 7]:
 		yellow = w[0]
 		white = w[1]
 		yolk = w[2]
-		skin.material_override.set_shader_parameter("yellow", yellow)
+		if w.size() == 7:
+			flour = w[3]
+			more = w[4]
+			hue = w[5]
+			plain = w[6]
+		_tell_look()

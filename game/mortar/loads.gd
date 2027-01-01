@@ -294,6 +294,8 @@ static func soup_of(food: Dictionary, wets := {}) -> Dictionary:
 	for k: String in food:
 		if k == "salt":
 			out["~salt"] = float(out.get("~salt", 0.0)) + float(food[k])
+		elif k == "flour":                                   # of this the liquids hold all, not only its juice
+			out[k] = float(out.get(k, 0.0)) + float(food[k]) / Brew.DENSE
 		elif Brew.KINDS.has(k):
 			out[k] = float(out.get(k, 0.0)) + float(food[k]) / maxf(Larder.grams_in(k), 0.01)
 		else:                                                # the liquids don't know it: only its taste
@@ -389,6 +391,8 @@ func rain(mix: Dictionary, colour: Color, mill: float, from: Vector3, at: Vector
 		elif mine and o.card.get("food", false):
 			var m := Morsels.at(kitchen)
 			if m:
+				if kitchen.host():
+					some = m.crusts.strew(o, some)               # flour, sesame, crumbs stay on it
 				m.season(o, tastes_of(some))
 		elif mine and o.is_vessel():
 			into_soup(o, {mix = some, raw = {}, wets = {}})

@@ -79,7 +79,11 @@ static var KINDS := {
 	shrimp = {colour = Color(0.90, 0.50, 0.26), tint = 3.0, thick = 0.2, fat = 0.5, cloud = 0.5, rich = 2.5},
 	lentils = {colour = Color(0.88, 0.70, 0.14), tint = 9.0, thick = 3.0, fat = 0.0, cloud = 1.0, rich = 0.1},
 	rice = {colour = Color(0.96, 0.93, 0.82), tint = 4.0, thick = 2.0, fat = 0.0, cloud = 0.9, rich = 0.1},
-	flour = {colour = Color(0.93, 0.86, 0.70), tint = 5.0, thick = 9.0, fat = 0.0, cloud = 1.0, rich = 0.0},
+	flour = {colour = Color(0.93, 0.86, 0.70), tint = 5.0, thick = 9.0, fat = 0.0, cloud = 1.0, rich = 0.0, fades = "roux", keeps = 14.0},
+	roux = {colour = Color(0.91, 0.80, 0.57), tint = 5.0, thick = 9.0, fat = 0.0, cloud = 1.0, rich = 0.0},      # flour that has cooked: it binds just as well and no longer tastes raw
+	thick_cream = {colour = Color(0.95, 0.84, 0.62), tint = 4.0, thick = 1.1, fat = 0.0, cloud = 1.0},      # what is left of cream when its water has gone
+	sugar_grains = {colour = Color(0.91, 0.87, 0.78), tint = 2.0, thick = 0.7, fat = 0.0, cloud = 1.0},      # more sugar than there is water to hold it
+	caramel = {colour = Color(0.60, 0.31, 0.07), tint = 9.0, thick = 0.8, fat = 0.0, cloud = 1.0, rich = 0.3},      # never clear: that looks like something else
 	mush = {colour = Color(0.88, 0.78, 0.55), tint = 3.0, thick = 5.0, fat = 0.0, cloud = 1.0},     # out of what has cooked to pieces: thickens, tastes of nothing
 	bread = {colour = Color(0.72, 0.52, 0.28), tint = 12.0, thick = 6.0, fat = 0.0, cloud = 1.0, rich = 0.0},
 	walnut = {colour = Color(0.27, 0.15, 0.07), tint = 20.0, thick = 0.4, fat = 1.5, cloud = 0.8, rich = 0.4},

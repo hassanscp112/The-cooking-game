@@ -36,6 +36,7 @@ var drops := Drops.new()
 var steam := Wisps.new()
 var slop := Slop.new()
 var stew := Stew.new(self)
+var fritters := Fritters.new(self)
 var iron := HotIron.new(self)
 var bits := Bits.new()
 var embers: Embers
@@ -382,6 +383,23 @@ func soak(vessel: Item, ml: float) -> Dictionary:
 	var what := b.drain(ml)
 	_send(vessel.id, GONE, what, b.heat)
 	return what
+
+
+## where in the world the last stream hit each vessel, by its number
+func fell_at() -> Dictionary:
+	return _fell_at
+
+
+## something is on its way into this one
+func streams_into(vessel: int) -> bool:
+	return _falling.any(func(f: Array) -> bool: return f[1] == vessel)
+
+
+## so much of this and that is no longer in there, because it has become something else that lies in the same pan. Only the host is asked
+func out_of(vessel: Item, what: Dictionary) -> void:
+	if kitchen.host() and brews.has(vessel.id):
+		brews[vessel.id].add(what, brews[vessel.id].heat, -1.0)
+		_send(vessel.id, GONE, what, brews[vessel.id].heat)
 
 
 ## so much of one liquid in there becomes another: water becomes tea, tea becomes stewed. Only the host is asked, everybody sees it.
@@ -751,8 +769,24 @@ func _arrive(to: int, what: Dictionary, degrees: float) -> void:
 	var b: Brew = brews[to]
 	var first := b.amount() < 6.0
 	b.add(what, degrees)
+	if kitchen.host():
+		fritters.came(to, what)
 	if first and flows.has(to):
 		flows[to].begin(b.colour())
+
+
+## batter that fell into hot oil or boiling water is lumps of its own from now on, see Fritters
+func _lumps_now(vessel: int, ids: PackedInt32Array, places: PackedVector3Array, got: Dictionary) -> void:
+	Fritters.make(kitchen, ids, places, got)
+	if kitchen.thing(vessel):
+		_sizzle(places[0], 0.8)
+
+
+@rpc("authority", "reliable", "call_remote", 5)
+func _hear_lumps(vessel: int, ids: PackedInt32Array, places: PackedVector3Array, got: Dictionary) -> void:
+	if ids.size() == places.size() and ids.size() in range(1, Fritters.MOST + 1) and Array(places).all(func(p: Vector3) -> bool: return p.is_finite()) \
+			and got.get("tone") is Color and got.get("with") is Dictionary and ["white", "yolk", "flour", "more", "plain"].all(func(k: String) -> bool: return got.get(k) is float and is_finite(got[k]) and got[k] >= 0.0 and got[k] < 5000.0):
+		_lumps_now(vessel, ids, places, got)
 
 
 # ---------------------------------------------------------------- every frame
@@ -772,6 +806,8 @@ func _process(dt: float) -> void:
 			_dip(v, dt)
 		if v.holders or _runs_off.has(v.id) or _under.has(v.id):
 			_fetch(v, dt)
+	for it: Item in kitchen.having("stirs"):
+		_goes_round(it, dt)
 	if kitchen.host():
 		_refill(dt)
 	var hot := []
@@ -1037,7 +1073,7 @@ func ladles_in(v: Item) -> Array:
 				var grip: Dictionary = l.card.grips[0]
 				var from := l.global_transform * (grip.get("bar", Vector3.ZERO) as Vector3) - v.global_position
 				var to := l.global_transform * (grip.get("to", Vector3.UP) as Vector3) - v.global_position
-				out.append([l.global_position - v.global_position, from, from.direction_to(to), Hollow.of(l).brim.x * 0.8])
+				out.append([l.global_position - v.global_position, from, from.direction_to(to), (Hollow.of(l).brim.x if Hollow.of(l) else 0.026) * 0.8])
 	return out
 
 
@@ -1612,6 +1648,35 @@ func _dip(l: Item, dt: float) -> void:
 			_pass(from, l.id, what, b.heat)
 
 
+## a spoon that takes nothing out: what it goes through it only stirs. Everybody sees that from where it is
+func _goes_round(l: Item, dt: float) -> void:
+	var was: Array = _spoon.get(l.id, [])
+	if l.holders.is_empty():
+		if was:
+			if was[2] and is_instance_valid(was[2]) and flows.has(was[2].id):
+				flows[was[2].id].leave(l.id)
+			_spoon.erase(l.id)
+		return
+	var p := l.global_position
+	var v: Item = null
+	for o in _vessels:
+		if tops.has(o.id) and tops[o.id].visible and not o.card.has("dips") and absf(o.global_position.x - p.x) < 0.5:
+			if Vector2(p.x - o.global_position.x, p.z - o.global_position.z).length() < Hollow.of(o).brim.x and p.y > o.global_position.y - 0.01 and p.y - 0.006 < tops[o.id].high:
+				v = o
+	var vel := ((p - (was[0] as Vector3)) / maxf(dt, 0.001)).limit_length(3.0) if was else Vector3.ZERO
+	vel = (was[1] as Vector3).lerp(vel, 1.0 - exp(-24.0 * dt)) if was else vel
+	if was and was[2] and was[2] != v and is_instance_valid(was[2]) and flows.has(was[2].id):
+		flows[was[2].id].leave(l.id)
+	_spoon[l.id] = [p, vel, v]
+	if v and flows.has(v.id):
+		flows[v.id].push(tops[v.id].spot(p), Vector2(vel.x, vel.z) / tops[v.id].wide, dt, l.id)
+		var quick := Vector2(vel.x, vel.z).length()
+		if quick > 0.04:
+			var stiff := smoothstep(0.3, 0.7, brews[v.id].thick())
+			sounds.keep("stir", v.id, p, clampf(quick * 0.9, 0.0, 0.7) * (1.0 - stiff), clampf(0.9 + quick * 0.28, 0.85, 1.25))
+			sounds.keep("mush", v.id, p, clampf(quick * 0.9, 0.0, 0.6) * stiff, clampf(0.9 + quick * 0.2, 0.9, 1.2))
+
+
 # ---------------------------------------------------------------- water from the stream
 
 ## How high the water stands at this place, -INF: there is none. The place has the water, as nodes in the group "water":
@@ -2035,6 +2100,7 @@ func _float(o: Item, v: Item, dt: float) -> void:
 ## food in hot soup gives its colour away, bit by bit. Only the host works it out
 func _cook(dt: float) -> void:
 	stew.step(dt)
+	fritters.step(dt)
 
 
 ## the juice alone doesn't say how well done it is: Morsels does, where there is one

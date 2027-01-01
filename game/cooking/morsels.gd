@@ -23,6 +23,8 @@ var kitchen: Kitchen
 var all := {}                    # number -> Morsel
 var now := 0.0                   # seconds since the kitchen opened; not the clock, so that tests can run fast
 var dusting := Dusting.new()     # what was strewn on it, to be seen
+var crusts := Crusts.new()       # and what sticks to it all round: flour, batter, crumbs
+var _crusted := {}               # number -> what of it one has seen last
 var _new := {}                   # what the friends have not heard of
 var _tell := 0.0
 var _step := 0.0
@@ -43,6 +45,10 @@ func _ready() -> void:
 	dusting.name = "Dusting"
 	dusting.kitchen = kitchen
 	add_child(dusting)
+	crusts.name = "Crusts"
+	crusts.kitchen = kitchen
+	crusts.all = self
+	add_child(crusts)
 	kitchen.child_entered_tree.connect(_new_piece)
 	kitchen.stirred.connect(func(v: Item, _by: Item, turn: float) -> void:
 		if absf(turn) > 0.4:
@@ -168,7 +174,7 @@ func strew(on: Food, what: String, much: float, place: Vector3) -> void:
 ## how many millilitres it would drink now, lying in something, in so many seconds
 func thirst(it: Item, dt: float) -> float:
 	var l := Larder.line(it.kind)
-	if l.soaks <= 0.0:
+	if l.soaks <= 0.0 or not of(it).crust.is_empty():        # fat doesn't get through a crust
 		return 0.0
 	var most := grams(it) / 100.0 * float(l.soaks)
 	var left := most - Brew.amount_of(of(it).soaked)
@@ -186,7 +192,7 @@ func soak(it: Item, what: Dictionary) -> void:
 
 ## its own weight, without what it drank
 func grams(it: Item) -> float:
-	return it.mass * 1000.0
+	return it.mass * 1000.0 - (it.more if it is Egg or it is Curd else 0.0)      # the milk in a batter weighs something, too, but it counts as what it drank
 
 
 ## how hot the bottom of a pot without soup is, 0 to 1
@@ -348,6 +354,11 @@ func _pay(v: Item, soups: Liquids, least := 2.5) -> void:
 
 func _show(it: Item) -> void:
 	var m := of(it)
+	if m.crust or _crusted.has(it.id):
+		var now_ := m.crust_look.a * 3.0 + m.crust_set + m.crust_rough + m.crust_wet + (0.0 if it is Food else m.brown * 2.0) + (10.0 if m.crust else 0.0)
+		if absf(now_ - float(_crusted.get(it.id, 0.0))) > 0.02:
+			_crusted[it.id] = now_
+			Crusts.show(it, m)
 	if m.brown > 0.0 and m.how in ["pan", "pot", "oven"] and not (it is Limb and m.how == "oven") and it.has_method("set_brown") and absf(m.brown - float(_tanned.get(it.id, 0.0))) > 0.01:
 		if not kitchen.parts.any(func(k: Node) -> bool: return k.has_method("in_pan") and k.in_pan(it.id) >= 0):      # the pan paints each side by itself
 			_tanned[it.id] = m.brown
@@ -404,6 +415,8 @@ func _new_piece(n: Node) -> void:
 	all[n.id] = (all[from] as Morsel).cut(clampf(n.lump.volume / maxf(food.lump.volume, 1e-9), 0.0, 1.0))
 	_new[n.id] = true
 	_new[from] = true
+	if all[from].crust:
+		crusts._has[n.id] = true
 	_show(n)
 
 
@@ -417,6 +430,7 @@ func _say() -> void:
 			_tanned.erase(id)
 			_fitted.erase(id)
 			_dulled.erase(id)
+			_crusted.erase(id)
 	var out := {}
 	for id: int in _new:
 		if all.has(id):
@@ -455,7 +469,14 @@ func unpack(what: Dictionary) -> void:
 	dusting.unpack(what.get("dust", {}))
 	what.erase("dust")
 	_hear(what)
+	crusts._has.clear()
+	for id: int in all:
+		if all[id].crust:
+			crusts._has[id] = true
 	for it in kitchen.items:
+		if _crusted.has(it.id) and of(it).crust.is_empty():
+			_crusted.erase(it.id)
+			Crusts.show(it, of(it))
 		if it.has_method("set_cooked") and not all.has(it.id):
 			it.call("set_cooked", 0.0)
 			if it is Food:

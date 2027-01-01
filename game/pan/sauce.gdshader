@@ -12,6 +12,7 @@ uniform float boil = 0.0;
 uniform float dark = 0.0;                // it catches on the bottom
 uniform float oil = 0.3;                 // how much fat is in the pan with it
 uniform float seeds = 1.0;
+uniform float smooth_ = 0.0;             // 1: cream, caramel or a flour sauce, without any lumps
 uniform vec4 wells[6];                   // eggs that lie on it: x, z, how wide, how high their underside is
 uniform int hollows = 0;
 uniform vec3 warmth = vec3(0.46, 0.27, 0.13);
@@ -35,7 +36,7 @@ float raw(vec2 p) {
 /// lumps: what is thin has none
 float pulp(vec2 p) {
 	vec2 q = p + 0.004 * vec2(soft_(p * 110.0) - 0.5, soft_(p * 110.0 + 7.0) - 0.5);
-	return soft_(q * 95.0) * 0.55 + soft_(q * 210.0 + 3.0) * 0.30 + soft_(q * 430.0) * 0.15;
+	return mix(soft_(q * 95.0) * 0.55 + soft_(q * 210.0 + 3.0) * 0.30 + soft_(q * 430.0) * 0.15, 0.42 + 0.16 * soft_(p * 38.0), smooth_);
 }
 
 /// x: how high a bubble stands here, y: the ring it left
@@ -87,9 +88,11 @@ void fragment() {
 	}
 	float thin_ = 1.0 - smoothstep(0.0002, 0.0022, body);
 	vec3 c = tint * 0.66 + vec3(0.030, 0.034, 0.008) * max(tint.r - tint.g * 1.4, 0.0) * 1.6;      // cooked it is less red than raw
-	float soup_ = soft_(p * 46.0 + 9.0);                                                 // thick here, runny there: soft, or it looks like lava
+	float soup_ = mix(soft_(p * 46.0 + 9.0), 0.5, smooth_ * 0.7);                                                 // thick here, runny there: soft, or it looks like lava
 	vec3 deep = c * vec3(0.84, 0.66, 0.60);
 	vec3 pale = c * vec3(1.16, 1.36, 1.20) + vec3(0.020, 0.012, 0.004);
+	deep = mix(deep, c * vec3(1.18, 1.14, 1.06), smooth_);
+	pale = mix(pale, c * vec3(1.34, 1.32, 1.26), smooth_);
 	c = mix(deep, pale, smoothstep(0.15, 0.90, l * 0.72 + soup_ * 0.28));
 	c = mix(c, pale * vec3(1.04, 1.06, 0.9), 0.35 * thin_ * runny);
 	// seeds, and bits of skin that have rolled up
@@ -98,7 +101,7 @@ void fragment() {
 	vec2 off = (fract(w) - 0.5 - (vec2(hash(cell + 2.2), hash(cell + 5.9)) - 0.5) * 0.6);
 	float a = hash(cell + 7.7) * 6.2832;
 	off = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * off;
-	float seed = step(length(off * vec2(1.0, 1.9)), 0.17) * step(hash(cell + 9.4), 0.30 * seeds);
+	float seed = step(length(off * vec2(1.0, 1.9)), 0.17) * step(hash(cell + 9.4), 0.30 * seeds * (1.0 - smooth_));
 	c = mix(c, vec3(0.66, 0.46, 0.20), seed * 0.8);
 	w = p / 0.021;
 	cell = floor(w);
@@ -107,15 +110,15 @@ void fragment() {
 	off = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * off;
 	float bend_ = hash(cell + 1.9);
 	off.y += off.x * off.x * mix(-1.2, 1.8, bend_) - 0.03 + 0.03 * sin(off.x * 19.0 + bend_ * 9.0);
-	float peel = step(abs(off.y), 0.060 * sqrt(max(0.0, 1.0 - pow(off.x / mix(0.14, 0.34, hash(cell + 5.1)), 2.0)))) * step(hash(cell + 6.6), 0.30 * seeds);
-	c = mix(c, tint * vec3(0.52, 0.24, 0.30), peel * 0.70);
+	float peel = step(abs(off.y), 0.060 * sqrt(max(0.0, 1.0 - pow(off.x / mix(0.14, 0.34, hash(cell + 5.1)), 2.0)))) * step(hash(cell + 6.6), 0.30 * seeds * (1.0 - smooth_));
+	c = mix(c, tint * vec3(0.52, 0.24, 0.30), peel * 0.70 * (1.0 - smooth_));
 	// it boils down
 	c = mix(c, c * vec3(0.42, 0.30, 0.34) + vec3(0.012, 0.007, 0.004), clamp(dark * 1.3 - 0.35 * l - 0.15 * soup_, 0.0, 0.92));
 	// bubbles, and the ring of each
 	c = mix(c, pale * 1.15, clamp(b.x * 0.35 + b.y * 0.22, 0.0, 1.0));
 	// fat comes out of it along the edge
 	float fat = oil * smoothstep(0.0013, 0.0003, body) * (0.5 + 0.5 * soft_(p * 160.0));
-	c = mix(c, vec3(0.78, 0.30, 0.04), fat * 0.7);
+	c = mix(c, mix(vec3(0.78, 0.30, 0.04), c * 0.8 + vec3(0.16, 0.10, 0.02), smooth_), fat * 0.7);
 	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = c;
 	float wet = 0.35 + 0.65 * max(runny, max(fat, b.x));

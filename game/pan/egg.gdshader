@@ -10,6 +10,8 @@ uniform float hot = 0.0;                 // it fries: its bubbles breathe, and s
 uniform float wet = 0.0;
 uniform float gone = 0.0;                // how much of it has been eaten, from one side
 uniform vec3 below : source_color = vec3(0.20, 0.14, 0.09);        // what one sees through its thin parts: iron, or the sauce it lies in
+uniform vec3 tone : source_color = vec3(0.93, 0.82, 0.60);        // flour and whatever else is in it, see batter.gd
+uniform float plain = 0.0;
 uniform vec3 warmth = vec3(0.56, 0.43, 0.30);
 varying vec2 p;
 varying float set_;
@@ -48,6 +50,7 @@ void fragment() {
 	float h = is_top > 0.5 ? egg_high(p, q, r, 0.0, 1.0) : 0.004;
 	vec4 w = egg_white_at(p, q, h, done, below);
 	vec3 gold = mix(vec3(0.78, 0.55, 0.19), vec3(0.90, 0.71, 0.35), patch_) * (0.90 + 0.14 * egg_noise(p * 300.0));
+	gold = mix(gold, tone * (0.80 + 0.12 * patch_ + 0.05 * fine), plain);
 	vec3 c = mix(w.rgb, gold, egg_mixed(p));
 	float b;
 	if (is_top > 0.5) {
@@ -62,7 +65,7 @@ void fragment() {
 	c = browned(c, max(b, 0.0), 0.35 + 0.30 * fine);
 	// an omelette sets in folds and has small holes where steam came through
 	float fold = egg_noise(p * vec2(120.0, 74.0) + egg_noise(p * 55.0) * 4.0);
-	c *= 1.0 - beaten * is_top * (0.20 * smoothstep(0.55, 0.30, fold) + 0.24 * step(0.88, egg_noise(p * 240.0 + 17.0)));
+	c *= 1.0 - beaten * is_top * (0.20 * (1.0 - plain) * smoothstep(0.55, 0.30, fold) + 0.24 * step(0.88 - 0.05 * plain, egg_noise(p * mix(240.0, 300.0, plain) + 17.0)));
 	// sauce has come over its edge, and lies in the hollows there
 	float over_ = q + (patch_ - 0.5) * 0.50 - (egg_lumps(p) - 0.5) * 0.34 + (net - 0.5) * 0.10;
 	float stain = calm * is_top * smoothstep(0.90, 0.95, over_);

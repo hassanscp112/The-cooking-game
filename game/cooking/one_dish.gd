@@ -65,7 +65,7 @@ static func of(kitchen: Kitchen, thing: Item) -> Dictionary:
 	if not out.has("brew") and soups and not thing.card.has("pool"):      # what stands in a frying pan the pan has told already
 		var b: Brew = soups.brews.get(thing.id)
 		if b and not b.empty():
-			if out.bites and fat_of(b) > b.amount() * IN_OIL:
+			if out.bites and in_oil(b):
 				out.merge({what = "fried", how = "pan"})
 			elif b.amount() <= A_LITTLE and (out.bites or sides):
 				out.brew = lean(b)
@@ -96,6 +96,11 @@ static func _add(to: Array, bites: Array, have: Dictionary, nameless: bool) -> v
 		to.append(b)
 
 
+## so much fat and so little else that things fry in it
+static func in_oil(b: Brew) -> bool:
+	return fat_of(b) > b.amount() * IN_OIL
+
+
 static func fat_of(b: Brew) -> float:
 	var s := 0.0
 	for k: String in Skillet.FAT:
@@ -103,11 +108,17 @@ static func fat_of(b: Brew) -> float:
 	return s + float(b.parts.get("tail_fat", 0.0))
 
 
-## the same without the fat that stays behind
+## the same without the fat that stays behind. What flour has taken up goes along
 static func lean(b: Brew) -> Brew:
 	var what := b.everything()
+	var all := 0.0
 	for k: String in Skillet.FAT:
-		what.erase(k)
+		all += float(what.get(k, 0.0))
+	for k: String in Skillet.FAT:
+		if what.has(k):
+			what[k] = float(what[k]) * Skillet.bound(b) / maxf(all, 0.001)
+			if what[k] < 0.1:
+				what.erase(k)
 	var out := Brew.new({}, b.heat)
 	out.add(what, b.heat)
 	return out
@@ -132,7 +143,7 @@ static func _name(said: Dictionary, was: String) -> void:
 		all += g
 		if o.kind == "noodles":
 			part.noodles += g
-		elif Grain.ALL.has(o.kind) and float(Grain.ALL[o.kind].drinks) > 0.3 and o.kind != "flour":
+		elif Grain.ALL.has(o.kind) and float(Grain.ALL[o.kind].drinks) > 0.3 and o.kind != "flour" and o.how != "" and float(o.fine) < 0.5:      # a salad with bulgur and a paste of chickpeas are neither
 			part.rice += g
 		elif o.how == "pan":
 			part.fried += g

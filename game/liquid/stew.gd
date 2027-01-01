@@ -105,7 +105,7 @@ static func name_of(o: Item) -> String:
 func _give(o: Item, home: int, all: Morsels, dt: float) -> void:
 	var b: Brew = l.brews[home]
 	var strong := Larder.boils(b.heat)
-	if strong <= 0.0 or o is SoftEgg:                          # an egg keeps its own
+	if strong <= 0.0 or o is SoftEgg or o is Curd:                          # an egg keeps its own
 		return
 	var food := name_of(o)
 	var had: float = l._given.get(o.id, 0.0)
@@ -183,8 +183,8 @@ func _heaps() -> void:
 static func swims(lot: Lot, b: Brew) -> bool:
 	var kind := lot.kind()
 	var share := (lot.heap.ml + b.swim_ml()) / maxf(b.liquid(), 1.0)
-	if kind in ["flour", "lump"]:
-		return share < 0.6
+	if kind in ["flour", "lump"]:                            # with more of it that is no batter any more but a dough
+		return share < 1.7
 	if share > (FEW_RICE if kind == "rice" else FEW_CHICKPEAS if kind == "chickpeas" else FEW):
 		return false
 	return not b.loose.is_empty() or b.heat > 60.0 or b.cloud() > 0.3      # in cold water they only soak, or get washed
@@ -386,18 +386,21 @@ func _fade(v: Item, b: Brew, dt: float) -> void:
 ## the water goes, all else stays. What there is of broth goes with it, but leaves its best behind
 func _steam(v: Item, b: Brew, dt: float) -> void:
 	var hard := l.boils(v)
-	var water: float = b.parts.get("water", 0.0)
-	var broth: float = b.parts.get("broth", 0.0)
-	if not steams or hard <= 0.01 or water + broth < 1.0:
+	var wet := 0.0                                           # everything that is mostly water boils down, and leaves behind what was in it
+	var gives := 0.0
+	for k: String in b.parts:
+		if k == "water" or PanStew.LEAVES.has(k):
+			wet += float(b.parts[k])
+			gives += float(b.parts[k]) * (1.0 - float(PanStew.LEAVES[k][1]) if PanStew.LEAVES.has(k) else 1.0)
+	if not steams or hard <= 0.01 or wet < 1.0:
 		return
 	var h := Hollow.of(v)
 	var r := h.at(h.level(b.amount(), 0.0))
 	var ml := PI * r * r * STEAM * hard * clampf(b.amount() / (h.room * DEEP), 0.25, 1.0) * dt
-	ml = minf(ml, minf(h.room * SHARE * hard * dt, (water + broth * (1.0 - LEFT)) * 0.5))
-	var of_broth := ml * broth / (water + broth)
-	l.steam_off(v, "water", ml - of_broth)
-	l.steam_off(v, "broth", of_broth)
-	l.turn(v, "broth", "glaze", of_broth * LEFT / (1.0 - LEFT))
+	ml = minf(ml, minf(h.room * SHARE * hard * dt, gives * 0.5))
+	for k: String in b.parts.keys():
+		if k == "water" or PanStew.LEAVES.has(k):
+			PanStew.leaves(v, k, ml * float(b.parts[k]) / wet, l)
 
 
 ## Thick soup sits still at the bottom and burns there. Stirring in time brings it back, later the ladle scrapes black flakes off

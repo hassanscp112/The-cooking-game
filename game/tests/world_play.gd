@@ -166,6 +166,11 @@ func say(v: Item, name_: String) -> void:
 				e[i + 1] += [b.grams, b.grams * b.done, b.grams * b.brown, b.grams * b.black][i]
 		for b: String in by:
 			print("      %s x%d %d g done %.2f brown %.2f black %.2f %s" % [b, by[b][0], by[b][1], by[b][2] / by[b][1], by[b][3] / by[b][1], by[b][4] / by[b][1], by[b][5]])
+		for b: Tumble.Bit in (_fry().pans[v.id].bits if _fry().pans.has(v.id) else []):
+			var e := main.kitchen.thing(b.id) as Egg
+			if e:
+				print("      egg x1 mid %.2f edge %.2f rim %.2f under %.2f top %.2f firm %.2f high %.1f mm broad %.1f cm plain %.2f tone %s hot %.2f" % [e.mid, e.edge(), e.brown(), e.under, e.top, e.firm, e.tall() * 1000.0, e.broad() * 100.0, e.plain, e.tone.to_html(), iron().heat])
+				print("      rays x1 ", Array(e.rays).map(func(r: Vector4) -> String: return "%.0f/%.2f/%.2f" % [r.x * 1000, r.y, r.w]))
 	var at := v.global_position
 	if _shots:
 		var c := main.kitchen.my_cook()
@@ -247,6 +252,8 @@ func d_pancake() -> void:
 	soups().fill(b, {water = 120.0, cream = 30.0}, 18.0)
 	Grains.at(main.kitchen).give(b, Lot.handful({flour = 90.0}), Vector2.ZERO, 0.04)
 	await wait(1.0)
+	await use(thing("mixing_spoon"), b, 0.0, 4.0)
+	await let()
 	await say(b, "pancake_0")
 	heat(0.6)
 	oil(8)
@@ -255,7 +262,8 @@ func d_pancake() -> void:
 	await say(pan(), "pancake_1")
 	await fry(20, false, 0.55)
 	await say(pan(), "pancake_2")
-	await fry(30, false, 0.55)
+	turn_all()
+	await fry(16, false, 0.55)
 	await say(pan(), "pancake_3")
 
 
@@ -315,14 +323,10 @@ func d_gratin() -> void:
 ## potato sticks in a pot of hot oil
 func d_deep_fry() -> void:
 	var v := on_.pot()
-	soups().brews[v.id] = Brew.new({oil = 1500.0}, 180.0)
+	hot_oil(1500.0)
 	var some := on_.pieces("potato", "sliced", 6)
 	await drop(some, v)
-	for n in 60:
-		soups().brews[v.id].heat = 175.0
-		soups().stew.step(1.0)
-		on_.all.now += 1.0
-		on_.all._in_pots(1.0)
+	await deep(24)
 	await say(v, "deep_fry")
 
 
@@ -352,7 +356,7 @@ func d_white_sauce() -> void:
 	soups().fill(pan(), {dihn = 30.0}, 60.0)
 	Grains.at(main.kitchen).give(pan(), Lot.handful({flour = 30.0}), Vector2.ZERO, 0.05)
 	await wait(0.5)
-	await fry(10, true, 0.45)
+	await fry(14, true, 0.45)
 	await say(pan(), "white_sauce_0")
 	soups().fill(pan(), {cream = 200.0}, 18.0)
 	await fry(25, true, 0.45)
@@ -361,13 +365,15 @@ func d_white_sauce() -> void:
 
 ## sugar melts and goes brown
 func d_caramel() -> void:
-	heat(0.5)
-	soups().season(pan(), {"~sweet": 60.0})
-	await fry(5, false, 0.5)
+	heat(0.6)
+	soups().season(pan(), {"~sweet": 40.0})
+	await fry(3, false, 0.6)
 	await say(pan(), "caramel_0")
-	soups().fill(pan(), {water = 60.0}, 20.0)
-	await fry(40, false, 0.5)
+	await fry(11, false, 0.6)
 	await say(pan(), "caramel_1")
+	soups().fill(pan(), {cream = 60.0}, 20.0)
+	await fry(6, true, 0.5)
+	await say(pan(), "caramel_2")
 
 
 ## potatoes boiled, mashed, with butter and cream
@@ -404,3 +410,279 @@ func t_tip_noodles() -> void:
 		await wait(0.5)
 		print("   t %.1f  bits %d  tilt %.2f  n at %s on %d inside %s" % [i * 0.5, t.bits.size(), pan().global_basis.y.y, n.global_position if is_instance_valid(n) else "gone", n.on if is_instance_valid(n) else -1, n.inside.kind if is_instance_valid(n) and n.inside else "-"])
 	await say(to, "tip_noodles")
+
+
+func t_flows() -> void:
+	for k: String in Brew.KINDS:
+		var l := Larder.line(k)
+		if l.flows or not Larder.has(k):
+			print("   : ", k, " has ", Larder.has(k), " wet ", l.wet, " fat ", l.fat, " sort ", Skillet.sort(k), " thick ", Brew.KINDS[k].thick, " tint ", Brew.KINDS[k].tint)
+
+
+## so much of it in a bowl: flour, or what was crushed in a mortar
+func bowl_of(kind: String, grams: float, x := 0.0) -> Item:
+	var v := clean_one("bowl", x)
+	if Grain.ALL.has(kind):
+		Grains.at(main.kitchen).give(v, Lot.handful({kind: grams}), Vector2.ZERO, 0.05)
+	await wait(0.4)
+	return v
+
+
+var _aside := 0
+
+## it goes into this vessel, lies there, and a hand takes it out again
+func dip(o: Item, v: Item, secs := 1.6) -> void:
+	var k := main.kitchen
+	on_._drop(o, v.global_position + Vector3(0.0, 0.10, 0.0))
+	await wait(secs)
+	var h := k.my_cook().hands[0]
+	k.grab(h, o, Transform3D())
+	await wait(0.35)
+	k.release(h)
+	_aside += 1
+	on_._drop(o, thing("board").global_position + Vector3(0.07 * (_aside % 3 - 1), 0.05, 0.05 * (_aside / 3 % 2)))
+	await wait(0.2)
+
+
+## Vienna, Milan, Tokyo: flour, egg, crumbs (here the grains of bulgur), and into hot fat
+func d_cutlet() -> void:
+	var some := on_.pieces("chicken", "whole", 1)
+	var f := await bowl_of("flour", 80.0)
+	for o in some:
+		await dip(o, f)
+	_crust(some, "flour")
+	var b := clean_one("bowl")
+	await eggs(b, 2)
+	for o in some:
+		await dip(o, b)
+	_crust(some, "egg")
+	f = await bowl_of("bulgur", 80.0)
+	for o in some:
+		await dip(o, f)
+	_crust(some, "crumbs")
+	heat(0.62)
+	oil(40)
+	await drop(some, pan())
+	await close(some[0], "cutlet_0")
+	await fry(14, false, 0.6)
+	await turn_over(some)
+	await say(pan(), "cutlet_1")
+	await fry(14, false, 0.6)
+	await say(pan(), "cutlet_2")
+	await close(some[0], "cutlet_3")
+	_crust(some, "fried")
+
+
+## Japan, and everywhere else: vegetables through a thin batter of flour, egg and cold water into plenty of hot oil
+func d_tempura() -> void:
+	var b := clean_one("bowl")
+	await eggs(b, 1)
+	soups().fill(b, {water = 90.0, flour = 75.0}, 12.0)
+	var some: Array[Item] = on_.pieces("aubergine", "sliced", 3) + on_.pieces("mushroom", "whole", 2)
+	for o in some:
+		await dip(o, b, 1.0)
+	_crust(some.slice(0, 1), "batter")
+	heat(0.66)
+	oil(110)
+	await drop(some, pan())
+	await close(some[0], "tempura_0")
+	await fry(10, false, 0.66)
+	await turn_over(some)
+	await fry(10, false, 0.66)
+	await say(pan(), "tempura_1")
+	await close(some[0], "tempura_2")
+
+
+## a picture of it from near
+func close(o: Item, name_: String) -> void:
+	if _shots and is_instance_valid(o):
+		var at := o.global_position
+		await super._do("cam %f %f %f %f %f %f 30" % [at.x + 0.03, at.y + 0.17, at.z - 0.15, at.x, at.y, at.z])
+		await super._do("shot %s" % name_)
+		await super._do("mycam")
+
+
+func turn_over(some: Array[Item]) -> void:
+	_fry().turn(pan(), PackedInt32Array(some.filter(func(o: Variant) -> bool: return is_instance_valid(o)).map(func(o: Item) -> int: return o.id)), Vector3.RIGHT)
+	await wait(0.6)
+
+
+func _crust(some: Array[Item], when: String) -> void:
+	for o in some:
+		var m := Morsels.at(main.kitchen).of(o)
+		print("      crust x1 after %s: %s set %.2f look %s rough %.2f wet %.2f brown %.2f skin %.0f" % [when, str(m.crust), m.crust_set, str(m.crust_look), m.crust_rough, m.crust_wet, m.brown - m.crust_from, Crusts.skin_of(o)])
+
+
+## a pot of hot oil, and it stays hot
+func hot_oil(ml := 1100.0) -> Item:
+	var v := on_.pot()
+	soups().brews[v.id] = Brew.new({oil = ml}, 150.0)
+	on_.all._iron[v.id] = 0.62
+	return v
+
+
+func deep(secs: int) -> void:
+	for s in secs * 2:
+		on_.all._iron[on_.pot().id] = 0.62
+		on_.all._in_pots(0.5)
+		if s % 2 == 0:
+			await wait(0.15)
+
+
+## India, Iraq, everywhere: batter with onion and herbs, by the spoonful into hot oil
+func d_fritters() -> void:
+	var b := clean_one("bowl")
+	await eggs(b, 1)
+	soups().fill(b, {"water": 60.0, "flour": 75.0, "parsley": 2.0, "~salt": 1.6}, 15.0)
+	var v := hot_oil()
+	await wait(0.3)
+	await use(b, v)
+	await say(v, "fritters_0")
+	await deep(16)
+	await say(v, "fritters_1")
+	for o in main.kitchen.items:
+		if o is Curd:
+			await close(o, "fritters_2")
+			break
+
+
+## Hungary, Germany, the Alps: a stiff batter into boiling water
+func d_spaetzle() -> void:
+	var b := clean_one("bowl")
+	await eggs(b, 2)
+	soups().fill(b, {"water": 30.0, "flour": 110.0, "~salt": 1.5}, 15.0)
+	var v := on_.pot()
+	soups().brews[v.id] = Brew.new({"water": 1400.0, "~salt": 10.0}, 99.0)
+	await wait(0.3)
+	await use(b, v)
+	await say(v, "spaetzle_0")
+	for s in 20:
+		await on_.second("pot", [] as Array[Item])
+	await say(v, "spaetzle_1")
+
+
+# ---------------------------------------------------------------- dough with something in it
+
+## a round sheet of dough on the board's table: so wide, so heavy
+func disc(r := 0.046, grams := 13.0, x := 0.03, z := 0.0) -> Dough:
+	var k := main.kitchen
+	var b := clean_one("board")
+	for o in k.items.duplicate():
+		if o.card.get("food", false) and o.holders.is_empty() and o.inside == null and Vector2(o.global_position.x - b.global_position.x, o.global_position.z - b.global_position.z).length() < 0.24:
+			k.vanish(o, false)
+	var at := b.global_position + Vector3(x, 0, z)
+	var d := k.make("dough", k.new_id(), Transform3D(Basis(), Vector3(at.x, k.rim_of(b) + 0.001, at.z))) as Dough
+	var by := r / d.radius
+	var less := grams / d.grams()
+	for i in d.N:
+		d.x[i] *= by
+		d.z[i] *= by
+		d.v[i] *= less
+	for n: String in d.mix:
+		d.mix[n] = float(d.mix[n]) * less
+	for i in 60:
+		d._level(0.2)
+	d._dirty = true
+	d.kneaded = 1.0
+	d.new = false
+	d._new_body()
+	d.reset_physics_interpolation()
+	await wait(0.3)
+	print("      dough x1 r %.3f tall %.4f grams %.1f" % [d.radius, d.tall, d.grams()])
+	return d
+
+
+## a little of it, cut small
+func bit(kind: String, grams: float) -> Item:
+	var l := Foods.whole(kind)
+	var want := grams * 0.001 / float(Foods.ALL[kind].density)
+	for axis: Vector3 in [Vector3.UP, Vector3.RIGHT, Vector3.BACK]:
+		if l.volume > want * 1.1:
+			var span := l.along(axis)
+			var side := minf((span.y - span.x) * 0.5, maxf(pow(want, 1.0 / 3.0), want / maxf(l.volume, 1e-9) * (span.y - span.x)))
+			var two := l.cut(axis, (span.x + span.y) * 0.5)
+			if two:
+				var three: Dictionary = two.over.cut(axis, (span.x + span.y) * 0.5 + side)
+				l = three.under if three else two.over
+	var o := Food.new()
+	o.lump = l
+	o.root = -5
+	o.setup(kind, main.kitchen.new_id(), Transform3D(Basis(), Vector3(0, 3, 0)), main.kitchen)
+	main.kitchen.add_item(o)
+	return InPan.chopped(main.kitchen, o, 0.007, 0.007)[0]
+
+
+## these lie on it
+func lay_on(d: Dough, some: Array[Item], wide := 0.3) -> void:
+	for i in some.size():
+		on_._drop(some[i], d.global_position + Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * d.radius * wide * sqrt((i + 0.3) / some.size()) + Vector3.UP * (0.02 + 0.008 * i))
+	await wait(0.9)
+
+
+## my empty hand over it: held still, or pushed that way (to the right, away from me)
+func shut(d: Dough, push := Vector2.ZERO, name_ := "") -> Turnover:
+	var k := main.kitchen
+	var f := k.flat
+	await let()
+	k.my_cook().place = Vector2(d.global_position.x + 0.05, -1.05)
+	await _look(func() -> Vector3: return d.global_position + Vector3.UP * 0.01, 0.5)
+	var job := f.job
+	var before := k.of("turnover").map(func(o: Item) -> int: return o.id)
+	f.grip = true
+	var t := 0.0
+	var shot := 0
+	while t < 2.2:
+		await get_tree().process_frame
+		var dt := get_process_delta_time()
+		t += dt
+		if push and t < 0.3:
+			_push(push * dt * 0.5)
+		if name_ and _shots and t > [0.35, 0.62, 0.95, 9.9][shot]:
+			shot += 1
+			await super._do("shot %s_h%d" % [name_, shot])
+	f.grip = false
+	await wait(0.5)
+	var out: Turnover = null
+	for o in k.of("turnover"):
+		if not o.id in before:
+			out = o
+	print("   CLOSE %s: %s" % [job, "nothing" if out == null else "%s %.1f g %s" % [["folded", "gathered", "rolled", "flat"][out.build.as_], out.mass * 1000.0, str(out.made.mix)]])
+	return out
+
+
+func _push(by: Vector2) -> void:
+	main.kitchen.flat.drag += Vector2(by.x, -by.y)
+
+
+## China: minced lamb and onion on a thin round of dough, folded, boiled
+func boil(seconds: int) -> void:
+	await wait(1.2)
+	for s in seconds:
+		await on_.second("pot", [] as Array[Item])
+
+
+func d_jiaozi() -> void:
+	var d := await disc()
+	await lay_on(d, [bit("lamb", 9.0), bit("onion", 5.0)] as Array[Item])
+	for e: Array in (main.kitchen.get_node("Bakery").turnovers as Turnovers).filling(d):
+		print("      on it x1 %s %.1f g at %s %s" % [e[0].kind, e[0].grams, str(e[2]), e[1].to_html()])
+	await close(d, "jiaozi_0")
+	var o := await shut(d, Vector2(0, 1), "jiaozi")
+	if o == null:
+		return
+	await close(o, "jiaozi_1")
+	var v := on_.pot()
+	soups().brews[v.id] = Brew.new({"water": 1400.0, "~salt": 10.0}, 99.0)
+	on_._drop(o, v.global_position + Vector3.UP * 0.25)
+	await boil(40)
+	await say(v, "jiaozi_2")
+
+
+## the same dough gathered up over it
+func d_bao() -> void:
+	var d := await disc(0.060, 42.0)
+	await lay_on(d, [bit("meat", 22.0), bit("onion", 8.0)] as Array[Item])
+	await close(d, "bao_0")
+	var o := await shut(d, Vector2.ZERO, "bao")
+	if o:
+		await close(o, "bao_1")
