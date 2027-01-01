@@ -138,7 +138,9 @@ func _rides_home() -> void:
 		check("and its basket hangs there", ride.basket(i) != null and ride.basket(i).things.size() > 0)
 
 
+## and with one press for each basket everything lies where it belongs
 func _takes_off() -> void:
+	var st := Stock.at(k)
 	for i in 2:
 		var side := 1.0 - 2.0 * i
 		var b := ride.basket(i)
@@ -150,5 +152,41 @@ func _takes_off() -> void:
 		await wait(0.8)
 		check("it comes off at the camp", trug() == b, trug())
 		print("       in it: ", in_it())
-		k.get_node("Gather").act("lay", [b.id, k.get_node("Gather").hung(b.hook if b.hook >= 0 else Gather.FIXED + i), true])
+		await _unloads(st)
+		k.get_node("Gather").act("lay", [b.id, k.get_node("Gather").hung(Gather.FIXED + i), true])
 		await wait(0.5)
+
+
+func _unloads(st: Stock) -> void:
+	var had := in_it()
+	var was := {}
+	var mid := Vector3.ZERO
+	for kind: String in had:
+		var id := kind.trim_prefix("bag_")
+		was[id] = st.has(id)
+		mid += (st.place(id) as Node3D).global_position / had.size()
+		print("       %s: %s has %s, room for %s, at %s" % [kind, st.place(id), st.has(id), st.room(id), (st.place(id) as Node3D).global_position])
+	var n := 0
+	while in_it() and n < 4:                                 # from wherever one stands before them
+		n += 1
+		var t := Time.get_ticks_msec()
+		var to := Vector3.ZERO
+		for kind: String in in_it():
+			to = (st.place(kind.trim_prefix("bag_")) as Node3D).global_position
+		to = to.lerp(mid, 0.6) if n == 1 else to
+		var from := Clearing.room_for(Vector2(to.x, to.z) + (c.place - Vector2(to.x, to.z)).normalized() * 1.25, 0.0, true)
+		await stand(from.x, from.y, to)
+		await wait(0.4)
+		check("it says unload", f.puts_back != null and f.puts_back.word() == "Unload the basket", [f.puts_back, c.place, to])
+		f.back = true
+		var steps := 0
+		while (f.working() or steps < 10) and steps < 1500:
+			steps += 1
+			await get_tree().physics_frame
+		print("       press %d: %.1f s, still in it: %s" % [n, steps / 60.0, in_it()])
+	await wait(1.2)
+	check("the basket is empty", in_it().is_empty(), in_it())
+	for kind: String in had:
+		var id := kind.trim_prefix("bag_")
+		check("%s lie where they belong" % id, absf(st.has(id) - was[id] - had[kind] * Stock.much(kind)) < 1.0, [was[id], had[kind], st.has(id)])
+	check("nothing is left in the hands or on its way", c.hands.all(func(h: Hand) -> bool: return h.held == null) and st._way.is_empty() and st._open.is_empty(), [c.hands[0].held, st._way, st._open])
