@@ -6,7 +6,9 @@ const WAITS := 0.030             # so far over the meat it waits
 const EACH := 4
 const PUSH := 0.46               # seconds one push takes
 const QUICK := 1.0               # so much quicker with a hand that moves, at most
-const COMES := 0.16              # seconds until it sits on the meat
+const COMES := 0.16              # seconds until it sits on the meat, and so many more for every metre it has to go
+const A_METRE := 0.45
+const ABOVE := 0.42              # the top of a tall tower is out of the picture from here on: until you press, it is carried low then, else one saw nothing but arms
 
 var _w: Shawarma
 var _seat: Shawarma.Seat
@@ -18,6 +20,7 @@ var _works := false              # the button is down, or the last push isn't ov
 var _down := false
 var _from := Transform3D()
 var _t := 0.0
+var _comes := COMES
 var _grips := [Transform3D(), Transform3D()]          # how it was carried before, and how the hands press it now
 var _press := [Transform3D(), Transform3D()]
 var _s: Slices
@@ -83,6 +86,10 @@ func _carry() -> void:
 
 func hover(dt: float) -> Variant:
 	_gap = lerpf(_gap, WAITS, 1.0 - exp(-dt * 12.0))
+	var cam := f.cook.camera.global_transform.affine_inverse() * _seat.point(_seat.roll.top() + WAITS, 0.0, 0.0)
+	if cam.y > -cam.z * (ABOVE if _s else ABOVE - 0.08):
+		_carry()
+		return null
 	_hold()
 	return _pose()
 
@@ -96,6 +103,7 @@ func begin(_on: Item, _at: Vector3) -> void:
 	_down = true
 	_t = 0.0
 	_from = f.hand().held.global_transform
+	_comes = COMES + A_METRE * _from.origin.distance_to(_pose().origin)
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
@@ -105,9 +113,9 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		return s.global_transform if s else f.hand().aim
 	_hold()
 	_t += dt
-	_gap = WAITS * (1.0 - smoothstep(0.0, COMES, _t))
+	_gap = WAITS * (1.0 - smoothstep(0.0, _comes, _t))
 	_keen = lerpf(_keen, clampf(drag.length() / maxf(dt, 0.001) * 1.6, 0.0, 1.0), 1.0 - exp(-dt * 7.0))
-	if _t > COMES and _works and (_seat.coming.is_empty() or not _pressed):
+	if _t > _comes and _works and (_seat.coming.is_empty() or not _pressed):
 		_push += dt / PUSH * (1.0 + QUICK * _keen)
 		if _push >= 0.45 and not _pressed:
 			_pressed = true
@@ -123,7 +131,13 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		_works = false
 		_s = null
 		f.cook.kitchen.vanish(s)
-	return _from.interpolate_with(_pose(), smoothstep(0.0, COMES, _t))
+	var far := smoothstep(0.0, _comes, _t)
+	var at := _from.interpolate_with(_pose(), far)
+	if far < 1.0:                                                                  # up in front of the meat and then over it, not through it
+		var up := _pose().origin.y - _from.origin.y
+		at.origin += _seat.side(PI) * minf(0.24, maxf(0.0, up) * 0.55) * sin(PI * far)
+		at.origin.y += maxf(0.0, up) * 0.20 * sin(PI * far)
+	return at
 
 
 func _pose() -> Transform3D:
