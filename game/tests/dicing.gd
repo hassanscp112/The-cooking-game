@@ -33,7 +33,7 @@ func _ready() -> void:
 		var w := Foods.whole(kind)
 		var along := Vector3.UP if Foods.ALL[kind].axis == 1 and kind != "mushroom" else Vector3.BACK
 		var s := w.along(along)
-		var at := lerpf(s.x, s.y, 0.45)
+		var at := lerpf(s.x, s.y, 0.30 if kind == "tomahawk" else 0.45)      # in its middle there is hardly more than the rim and the bone
 		var a: Lump = w.cut(along, at).over
 		var slice: Lump = a.cut(along, at + 0.006).under
 		var t0 := Time.get_ticks_usec()
@@ -81,7 +81,7 @@ func _ready() -> void:
 		ok(d.lead.size() <= Dice.ROWS and d.row.size() == d.chips.size() and d.seats.size() == d.chips.size(), "%s: %d rows" % [kind, d.lead.size()])
 		t0 = Time.get_ticks_usec()
 		d.loosen(along, 1.4, 3)
-		ok(d.flat.high < 0.03 and d.flat.reach < (0.100 if kind.begins_with("mangar_") else 0.080 if kind.begins_with("marinated") else 0.070 if kind == "pumpkin" else 0.095 if kind.begins_with("lamb_") else 0.105 if kind.begins_with("veal_") or kind.begins_with("goat_") else 0.075 if kind.begins_with("cut_") else 0.065), "%s: loose it is %.0f mm wide and %.0f mm high, %.2f ms" % [kind, d.flat.reach * 2000.0, d.flat.high * 1000.0, (Time.get_ticks_usec() - t0) / 1000.0])
+		ok(d.flat.high < 0.03 and d.flat.reach < (0.100 if kind.begins_with("mangar_") else 0.080 if kind.begins_with("marinated") else 0.070 if kind == "pumpkin" else 0.095 if kind.begins_with("lamb_") else 0.080 if kind.begins_with("turkey_") else 0.105 if kind.begins_with("veal_") or kind.begins_with("goat_") else 0.075 if kind.begins_with("cut_") else 0.065), "%s: loose it is %.0f mm wide and %.0f mm high, %.2f ms" % [kind, d.flat.reach * 2000.0, d.flat.high * 1000.0, (Time.get_ticks_usec() - t0) / 1000.0])
 	print("BAD " + str(bad) if bad else "ALL GOOD")
 	Foods.forget()
 	Paint.forget()

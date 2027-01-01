@@ -22,21 +22,22 @@ varying float film;                      // how high it stood a moment ago
 varying vec3 at;
 varying vec2 p;
 
-float speck(vec2 q) {
-	return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453);
-}
+#include "res://pan/iron.gdshaderinc"
 
-/// bubbles in a net of cells: x how much of one is here, y its light
-vec2 bubbles(vec2 q, float cell, float fast) {
+/// bubbles in a net of cells, each swells up and bursts, and then another one comes: x how much of one is here, y its light. much: how many cells have one
+vec2 bubbles(vec2 q, float cell, float fast, float much) {
 	vec2 c = floor(q / cell);
 	vec2 f = q / cell - c - 0.5;
 	float s = speck(c);
-	float life = fract(TIME * fast * (0.7 + 0.6 * s) + s * 9.0);
-	vec2 off = (vec2(speck(c + 3.7), speck(c + 9.1)) - 0.5) * 0.4;
-	float r = 0.46 * smoothstep(0.0, 0.35, life) * step(life, 0.86);
+	float age = TIME * fast * (0.7 + 0.6 * s) + s * 9.0;
+	float one = speck(c + floor(age) * 3.1);
+	float life = fract(age);
+	vec2 off = (vec2(speck(c + 3.7), speck(c + 9.1)) - 0.5) * 0.24;
+	float r = mix(0.20, 0.37, fract(one * 7.7)) * smoothstep(0.0, 0.35, life) * step(life, 0.86) * step(1.0 - much, one);      // never wider than its cell, or it is cut off there
 	float d = length(f - off);
-	float in_it = 1.0 - smoothstep(r - 0.10, r, d);
-	return vec2(in_it, in_it * (smoothstep(r - 0.26, r - 0.06, d) * 0.9 + (1.0 - smoothstep(0.03, 0.13, length(f - off + vec2(0.10, 0.12))))));
+	float in_it = (1.0 - smoothstep(r - 0.10, r + 0.01, d)) * step(0.02, r);
+	vec2 up = (f - off) / max(r, 0.05);                                // a little dome of froth: bright where the lantern is, a soft rim, a dot of light
+	return vec2(in_it, in_it * (0.34 - 0.30 * dot(up, vec2(0.5, 0.8)) + 0.26 * smoothstep(0.5, 0.95, d / max(r, 0.05)) + 0.8 * (1.0 - smoothstep(0.06, 0.34, length(up + vec2(0.24, 0.36))))));
 }
 
 /// how high the hammered iron is there: the same line as in pool.gd, but for every dot, so that the oil's edge is round
@@ -46,33 +47,7 @@ float ground(vec2 q) {
 	for (int i = 1; i < 8; i++) {
 		y = mix(y, mix(wall[i - 1].y, wall[i].y, clamp((r - wall[i - 1].x) / max(wall[i].x - wall[i - 1].x, 0.0001), 0.0, 1.0)), step(wall[i - 1].x, r));
 	}
-	return y + 0.00006 * (sin(q.x * 95.0 + 1.3) * sin(q.y * 88.0) + 0.6 * sin(q.x * 53.0 - q.y * 61.0));
-}
-
-/// the dents of the hammer. xy: which way the iron falls there, z: 0 in the middle of one .. 1 on the ridge to the next, w: its number
-vec4 dents(vec2 q) {
-	q /= 0.0165;
-	vec2 c = floor(q - 0.5);
-	float a = 9.0;
-	float b = 9.0;
-	vec2 to = vec2(0.0);
-	float which = 0.0;
-	for (int i = 0; i < 4; i++) {
-		vec2 o = c + vec2(float(i % 2), float(i / 2));
-		float h = speck(o);
-		vec2 d = o + 0.5 + (vec2(h, fract(h * 57.3)) - 0.5) * 0.6 - q;
-		float l = dot(d, d);
-		if (l < a) {
-			b = a;
-			a = l;
-			to = d;
-			which = h;
-		} else if (l < b) {
-			b = l;
-		}
-	}
-	float ridge = 1.0 - smoothstep(0.0, 0.55, sqrt(b) - sqrt(a));
-	return vec4(to * (1.0 - ridge), ridge, which);
+	return y + uneven(q);
 }
 
 void vertex() {
@@ -92,7 +67,12 @@ void vertex() {
 
 void fragment() {
 	float iron = ground(p);
-	float deep = high - iron;
+	float near_ = 0.0;
+	for (int i = 0; i < fizzes; i++) {          // it gathers at whatever lies in it, and climbs up on it a little
+		float far = max(0.0, length(p - fizz[i].xy) - fizz[i].z) / 0.0075;
+		near_ = max(near_, exp(-far * far) * smoothstep(0.0, 0.25, fizz[i].w));
+	}
+	float deep = high - iron + 0.00055 * near_ * smoothstep(-0.0006, 0.0002, high - iron);
 	if (deep <= 0.0) {
 		float was = film - iron;                // it has run off, and what sticks to the iron still shines
 		if (was <= 0.0) {
@@ -121,29 +101,29 @@ void fragment() {
 		foam = max(foam, strong);
 	}
 	if (foam > 0.02) {
-		vec2 small = bubbles(p + vec2(0.0, 0.0013), mix(0.0042, 0.0062, water), 2.4);
-		vec2 big = bubbles(p * 1.02, mix(0.0085, 0.0125, water), 1.5);
-		float s = step(1.0 - foam * 1.05, speck(floor(p / 0.0042) + floor(TIME * 7.0)));
-		float t = step(1.0 - foam * 0.7, speck(floor(p / 0.0085) + floor(TIME * 4.0)));
-		foam = max(small.x * s * 0.8, big.x * t);
-		shine = max(small.y * s, big.y * t);
+		vec2 small = bubbles(p + vec2(0.0, 0.0013), mix(0.0036, 0.0058, water), 2.6, min(foam * 1.05, 0.9));
+		vec2 big = bubbles(p * 1.02, mix(0.0074, 0.0125, water), 1.7, foam * 0.6);
+		foam = max(small.x * 0.8, big.x);
+		shine = big.x > 0.5 ? big.y : max(small.y, big.y);
 	}
 	vec3 n = normalize(vec3(level.x + wave.x, 1.0, level.z + wave.y));
 	n = normalize((MODEL_MATRIX * vec4(n, 0.0)).xyz);
 	vec3 v = normalize(CAMERA_POSITION_WORLD - at);
 	vec4 m = mirror(n, v, 1.0);
-	float rim = 1.0 - smoothstep(0.00025, 0.0011, deep);                // it stands up a little at its edge
+	float broad = smoothstep(0.11, 0.14, wall[1].x);                    // a flat plate as wide as a tray
+	float rim = (1.0 - smoothstep(0.00025, 0.0011, deep)) * (1.0 - 0.7 * broad);                // it stands up a little at its edge
 	vec3 c = tint * tint * (0.6 + 0.4 * tint);
 	// what lies under it, bent by the waves on top
 	vec4 dent = dents(p + wave * 0.10 * smoothstep(0.0, 0.01, deep) + vec2(level.x, level.z) * deep * 0.4);
-	float side_light = dot(dent.xy, normalize(vec2(0.5, 0.8)));
-	float glint = smoothstep(-0.05, 0.42, side_light + 0.05 * sin(TIME * 1.3 + dent.w * 40.0) * (0.3 + hot)) ;      // the lantern gathers at one side of each dent
+	float side_light = dot(dent.xy, normalize(vec2(0.5, 0.8))) * 0.38;             // only a hint of the hammer's dents: more of it and the oil lies on cobblestones
+	dent.z *= 0.30;
+	float glint = 0.5 * smoothstep(-0.05, 0.42, side_light + 0.05 * sin(TIME * 1.3 + dent.w * 40.0) * (0.3 + hot)) ;      // the lantern gathers at one side of each dent
 	vec3 below = vec3(0.060, 0.030, 0.013) * (1.0 + 1.1 * side_light) * (1.0 - 0.25 * dent.z);
 	// deep gold is a yellow, thin gold on black iron must stay amber, or it turns olive
 	float gold = 1.0 - exp(-deep * 190.0);
 	vec3 amber = c * mix(vec3(1.12, 1.02, 0.7), vec3(1.10, 1.30, 1.6), gold);
 	float much = 1.0 - exp(-deep * mix(48.0, 300.0, max(cloud * water + cloud * 0.4, sauce)));
-	vec3 clear = below * mix(vec3(1.0), vec3(1.5, 1.0, 0.4), gold) + amber * (0.36 + 0.60 * gold) * (1.0 + (0.42 * side_light - 0.16 * dent.z) * (1.0 - 0.6 * gold)) + amber * glint * 0.05 * (1.0 - 0.7 * smoothstep(0.004, 0.015, deep));
+	vec3 clear = below * mix(vec3(1.0), vec3(1.5, 1.0, 0.4), gold) + amber * (0.46 + 0.58 * gold) * (1.0 + (0.42 * side_light - 0.16 * dent.z) * (1.0 - 0.6 * gold)) + amber * glint * 0.05 * (1.0 - 0.7 * smoothstep(0.004, 0.015, deep));
 	float milky = clamp(max(max(water, sauce), cloud * 1.2 - 0.12), 0.0, 1.0);      // water, juice and sauce are not clear
 	vec3 col = mix(clear, c * mix(1.25, 0.85, much), milky);
 	col = mix(col, c * 0.45 + mix(vec3(0.46, 0.35, 0.19), vec3(0.82, 0.70, 0.46), shine), clamp(foam * 0.50 + shine * 0.55, 0.0, 1.0));
@@ -166,24 +146,24 @@ void fragment() {
 	vec2 d1 = p - away * 0.030 + side * 0.034 - wave * 0.15 + lean * 0.12;
 	d1 = vec2(dot(d1, side), dot(d1, away));
 	d1.x += (0.0014 * sin(d1.y * 330.0 + TIME * 1.9) + 0.0008 * sin(d1.y * 710.0 - TIME * 2.7)) * rough;
-	float lamp = 1.0 - smoothstep(0.80, 1.0, length(d1 / vec2(0.0072, 0.0190)));
-	lamp *= smoothstep(-0.75, -0.15, sin(d1.y * 520.0 + TIME * 1.4 + d1.x * 200.0) + 1.1 - 0.6 * min(rough, 1.6));
+	float lamp = 1.0 - smoothstep(0.45, 1.05, length(d1 / vec2(0.0072, 0.0190)));
+	lamp *= mix(0.45, 1.0, smoothstep(-0.75, 0.15, sin(d1.y * 410.0 + TIME * 1.4 + 1.8 * sin(d1.x * 260.0 - TIME * 0.8)) + 1.1 - 0.6 * min(rough, 1.6)));
 	float glow_ = exp(-dot(d1 / vec2(0.020, 0.036), d1 / vec2(0.020, 0.036)));
 	vec2 d2 = p - away * 0.044 - side * 0.050 - wave * 0.20 + lean * 0.12;
 	d2 = vec2(dot(d2, side), dot(d2, away));
-	lamp += 0.50 * (1.0 - smoothstep(0.75, 1.0, length((d2 + vec2(0.0015 * sin(d2.y * 420.0 + TIME * 1.6) * rough, 0.0)) / vec2(0.0045, 0.0120))));
+	lamp += 0.50 * (1.0 - smoothstep(0.40, 1.05, length((d2 + vec2(0.0015 * sin(d2.y * 420.0 + TIME * 1.6) * rough, 0.0)) / vec2(0.0045, 0.0120))));
 	lamp *= 1.0 - 0.7 * clamp(foam, 0.0, 1.0);
 	// what is over the pan lies in it upside down: a bright band across the far half, with a wavy border
 	float a_ = dot(p, away) + (0.0042 * sin(dot(p, side) * 80.0 + TIME * 0.9) + 0.0016 * sin(dot(p, side) * 210.0 - TIME * 1.3)) * rough + (wave.x + wave.y) * 0.08 + dot(lean, away) * 0.10;
-	float wide = smoothstep(0.11, 0.14, wall[1].x);                    // on a flat plate as wide as a tray that border would be a line from side to side: there it comes softly and in patches
+	float wide = broad;                                                // on that plate that border would be a line from side to side: there it comes softly and in patches
 	float patch_ = 0.62 + 0.38 * sin(p.x * 41.0 + sin(p.y * 33.0) * 1.6 + TIME * 0.22) * sin(p.y * 47.0 - sin(p.x * 29.0) * 1.4);
 	streak *= 1.0 - 0.6 * wide;
 	float sky = mix(smoothstep(0.006, 0.019, a_) * (1.0 - smoothstep(0.052, 0.066, a_)), smoothstep(-0.09, 0.11, a_) * patch_ * 0.9, wide) * (1.0 - 0.8 * clamp(foam, 0.0, 1.0)) * (1.0 - 0.6 * milky);
 	float edge_ = rim * (0.35 + 0.65 * smoothstep(-0.2, 0.9, dot(normalize(p + vec2(1e-5)), away)));
-	float light = lamp * 1.05 + glow_ * 0.10 * (1.0 - milky) + sky * (0.13 + 0.10 * gold) + m.y * m.y * 0.03 + m.z * 0.05 + edge_ * 0.34 + streak * 0.20 + shine * 0.10;
+	float light = lamp * 0.62 + glow_ * 0.10 * (1.0 - milky) + sky * (0.045 + 0.07 * gold) * (0.75 + 1.1 * glint * (1.0 - gold)) + m.y * m.y * 0.03 + m.z * 0.05 + edge_ * 0.50 + streak * 0.20 + shine * 0.10;
 	EMISSION = mix(vec3(1.0, 0.70, 0.36), vec3(1.0, 0.86, 0.62), clamp(lamp, 0.0, 1.0)) * light + col * vec3(1.0, 0.90, 0.70) * 0.14;
-	float body = mix(0.50 + 0.30 * gold, 0.16 + 0.55 * much, milky);
-	ALPHA = clamp(smoothstep(0.0, 0.00016, deep) * (body + lamp * 0.62 + glow_ * 0.12 + sky * 0.10 + m.y * m.y * 0.08 + edge_ * 0.25 + streak * 0.22) + foam * 0.35 + shine * 0.3, 0.0, 0.96);
+	float body = mix(0.34 + 0.42 * gold + 0.14 * near_, 0.16 + 0.55 * much, milky);
+	ALPHA = clamp(smoothstep(0.0, mix(0.00016, 0.00110, broad), deep) * (body + lamp * 0.45 + glow_ * 0.12 + sky * 0.05 + m.y * m.y * 0.08 + edge_ * 0.25 + streak * 0.22) + foam * 0.35 + shine * 0.3, 0.0, 0.96);
 	}
 }
 
