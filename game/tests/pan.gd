@@ -26,7 +26,7 @@ func _ready() -> void:
 	await wait(0.8)
 	var only := OS.get_cmdline_user_args()
 	for c: Callable in [_falls_in, _flick, _hard, _one_big, _shake, _click_takes_it, _tips_out, _by_finger, _finger_fries, _costs, _slice_turns, _fries, _too_full, _sticks, _oil_stands, _pours, _told,
-			_turner_turns, _turner_pushes, _turner_lifts,
+			_turner_turns, _turner_turns_big, _turner_pushes, _turner_lifts,
 			_egg_cracks, _egg_in_tomatoes, _egg_sets, _egg_cold, _egg_turned, _egg_slides_out, _eggs_share, _egg_scrambled, _egg_beaten, _egg_dropped, _egg_nest,
 			_falafel_shaped, _falafel_fries, _falafel_falls_apart, _falafel_cut,
 			_chopped_spreads, _chopped_golden, _chopped_mince, _chopped_out,
@@ -638,6 +638,43 @@ func _turner_turns() -> void:
 			print("  side %d to %d, the other %d to %d, high %.3f, %s" % [was[0], b.side, was[1], other.side, high, f.hand().held.kind])
 	check("a click turns one slice over and leaves the other", over >= 5, "%d of 6" % over)
 	check("nothing is lost", t.bits.size() == 2)
+
+
+## and whatever is big or long lands on its other side too, with one click. With `every`: every food there is
+func _turner_turns_big() -> void:
+	await take(thing("pan_turner"))
+	var on := OnStation.new(k)
+	var kinds: Array = ["meat", "tomahawk", "chicken_leg", "chicken_fillet", "brisket", "lamb_ribs", "trout", "sujuk", "aubergine"]
+	if "every" in OS.get_cmdline_user_args():
+		kinds = Cards.all.keys().filter(func(c: String) -> bool: return Cards.all[c].get("food", false))
+	var back: Array[String] = []
+	var n := 0
+	for kind: String in kinds:
+		for how: String in ["whole", "half"]:
+			if not Cards.all.has(kind) or how == "half" and not Foods.has(kind):
+				continue
+			on.clean("pan")
+			await wait(0.1)
+			var some := on.pieces(kind, how, 1)
+			await on.put("pan", some)
+			if t.bits.is_empty() or t.bits[0].flat < 0.02 or t.bits[0].wet:
+				on.clean("pan")
+				for o in some:
+					if is_instance_valid(o) and k.thing(o.id):
+						k.vanish(o, false)
+				continue
+			var b: Tumble.Bit = t.bits[0]
+			var was := b.side
+			await look_at_bit(b)
+			f.grip = true
+			await wait(0.06)
+			f.grip = false
+			await wait(1.3)
+			n += 1
+			if b.side == was or t.find(b.id) == null:
+				back.append("%s %s (%s)" % [kind, how, "gone" if t.find(b.id) == null else str((b.half * 1000).round())])
+	on.clean("pan")
+	check("big and long ones turn over too", back.is_empty() and n > 8, "%d of %d do not: %s" % [back.size(), n, ", ".join(back)])
 
 
 func _turner_pushes() -> void:

@@ -7,7 +7,7 @@ vec3 browned(vec3 done, float now, float grain) {
 	c = mix(c, done * vec3(1.02, 0.70, 0.34), smoothstep(0.05, 0.35, b));
 	c = mix(c, mix(vec3(0.150, 0.068, 0.027), done * vec3(1.0, 0.70, 0.42), 0.42), smoothstep(0.28, 0.60, b));
 	c = mix(c, vec3(0.0168, 0.0052, 0.0023), smoothstep(0.60, 0.90, b));
-	return mix(c, vec3(0.0024, 0.0021, 0.0019), smoothstep(0.85, 1.05, b));
+	return mix(c, vec3(0.0200, 0.0150, 0.0125), smoothstep(0.85, 1.05, b));
 }
 
 // how much fat and juice shines on it: most when it is brown, nothing when it is coal
