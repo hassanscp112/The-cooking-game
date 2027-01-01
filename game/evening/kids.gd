@@ -126,6 +126,9 @@ static func _harmless(want: Dictionary) -> bool:
 			"any":
 				if not want[k].all(func(one: Dictionary) -> bool: return _harmless(one)):
 					return false
+			"order":                                         # an exact meal, as long as nothing in it bites
+				if "tea" in want[k].what or want[k].of.any(func(f: String) -> bool: return f in Judge.GROUPS.hot or f in ["sujuk", "shaved", "red_shaved", "white_shaved"]):
+					return false
 			"like":
 				if want[k].get("word", "") in ["spicy", "bitter", "sour"] or want[k].get("biggest", 0.0) >= Worth.BIG_PIECE[0] or want[k].get("what", "") == "tea":
 					return false

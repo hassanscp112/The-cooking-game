@@ -88,7 +88,7 @@ static func forget() -> void:
 
 
 static func _which(d: Dictionary) -> String:
-	return "%s %s" % [Meal.key(d), (d.get("colour", CLAY) as Color).to_html(false)]
+	return "%s %s %d" % [Meal.key(d), (d.get("colour", CLAY) as Color).to_html(false), d.get("patties", 1)]
 
 
 static func of(d: Dictionary) -> ImageTexture:
@@ -860,6 +860,8 @@ static func _pile(p: Page, d: Dictionary, c: Color, foods: PackedStringArray) ->
 		var x: int = LOW.get(look_of(a)[0], 3)
 		var y: int = LOW.get(look_of(b)[0], 3)
 		return x < y or x == y and a < b)
+	if d.get("patties", 1) > 1 and "patty" in layers:       # one above the other, and what melts between them
+		layers.insert(mini(2, layers.size()), "patty")
 	_dish(p, Vector2(m, 49), Vector2(31, 6.5), WOOD.lightened(0.15))
 	var y := 48.0
 	if buns:
