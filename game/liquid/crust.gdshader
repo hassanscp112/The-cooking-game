@@ -7,6 +7,7 @@ uniform float mark = 0.0;                // and where it stood
 uniform float film = 0.0;
 uniform float stuck = 0.0;
 uniform float low = 0.0;                 // where the bottom is
+uniform float heap = 0.0;                // so deep rice or lentils lie on it: what is under them is not seen
 uniform vec3 tint = vec3(0.6, 0.4, 0.1);
 uniform vec3 lamp : source_color = vec3(1.0, 0.72, 0.42);
 varying vec3 q;
@@ -37,6 +38,9 @@ void fragment() {
 	float burnt = smoothstep(-0.05, 0.10, reach - (1.0 - patch) * 0.75) * smoothstep(0.0, 0.12, stuck);
 	vec3 crust = mix(vec3(0.17, 0.075, 0.022), vec3(0.034, 0.024, 0.019), smoothstep(0.35, 0.85, stuck + patch * 0.35 - 0.1));
 	crust *= 0.55 + 1.5 * smoothstep(0.3, 0.8, texture(grit, w * 21.0 + 0.4).b);
+	float free = heap > 0.0 ? smoothstep(heap, heap + 0.004, up) : 1.0;
+	dried *= free;
+	burnt *= free;
 	float all = max(dried, burnt);
 	ALBEDO = mix(col, crust, burnt / max(all, 0.001) * step(0.001, burnt));
 	EMISSION = mix(col * lamp * 0.25, vec3(0.030, 0.019, 0.012) * smoothstep(0.62, 0.80, texture(grit, w * 17.0 + 0.7).b), burnt);

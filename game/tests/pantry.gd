@@ -314,40 +314,53 @@ func _sacks() -> void:
 	check("the sacks are full again", sacks.all(func(s: Item) -> bool: return grains.ml(s) > 900.0), sacks.map(func(s: Item) -> float: return grains.ml(s)))
 
 
-## chickpeas are single ones: they lie in the scoop, roll over its lip one after the other, and none gets lost
+## what one pours lies there as single ones, goes over the lip one after the other, and none gets lost
 func _balls() -> void:
+	for kind: String in ["chickpeas", "peas", "rice", "lentils"]:
+		await _pour_over(kind)
+
+
+func _pour_over(kind: String) -> void:
 	var g := Grains.at(k)
+	var big := Balls.KINDS[kind].most > 0 as bool
 	var scoop := thing("sack_scoop")
 	var bowl := k.thing(31)                                  # on the cart
 	await stand(0.0, -1.05, bowl.global_position)
-	g.give(scoop, Lot.handful({"chickpeas": 200.0}), Vector2.ZERO, 0.04)
+	g.give(scoop, Lot.handful({kind: 200.0}), Vector2.ZERO, 0.04)
 	scoop.freeze = true
+	bowl.freeze = true
 	var there := bowl.global_position + Vector3(0.055, 0.16, 0.0)      # its lip is over the middle
 	scoop.global_transform = Transform3D(Basis(), there)
 	await wait(0.6)
 	var b: Balls = g.balls.get(scoop.id)
-	check("so many lie in the scoop", b != null and b.n == ceili(g.ml(scoop) / Balls.ML) and g.rolls(scoop), b.n if b else -1)
-	check("none over its edge", b._at.size() == b.n and range(b.n).all(func(i: int) -> bool: return Vector2(b._at[i].x, b._at[i].z).length() < 0.06 and b._at[i].y > 0.0), b._at)
+	check("single %s lie in the scoop" % kind, b != null and b.kind == kind and b.n > 100 and g.rolls(scoop) == big and (not big or b.n == ceili(g.ml(scoop) / b.ml)), b.n if b else -1)
+	if b == null:
+		return
+	check("none over its edge", b._at.size() == b.n and range(b.n).all(func(i: int) -> bool: return Vector2(b._at[i].x, b._at[i].z).length() < 0.06 and (b._at[i].y > 0.0 or not big)), b.n)
 	var fewer := 0
-	var was := b.n
+	var was := g.ml(scoop)
+	var out := 0.0                                           # metres something stands out of the tipped scoop
 	for i in 60:
 		scoop.global_transform = Transform3D(Basis(Vector3.BACK, minf(i / 40.0, 1.0) * 2.3), there)
 		await get_tree().process_frame
 		await get_tree().physics_frame
-		if b.n < was:
+		if i > 34 and not big and g.ml(scoop) > 1.0:
+			out = maxf(out, g.lot(scoop).heap.highest() - g.lot(scoop).heap.rim.y)
+		if g.ml(scoop) < was:
 			fewer += 1
-			was = b.n
+			was = g.ml(scoop)
 	check("they go over the lip bit by bit", fewer > 8, fewer)
+	check("nothing hangs out of it like a sack", out < 0.02, out)
 	await wait(1.5)
-	check("the scoop is empty", g.ml(scoop) < 0.5 and b.n == 0, [g.ml(scoop), b.n])
+	check("the scoop is empty", g.ml(scoop) < 0.5 and (b.n == 0 or not b.visible), [g.ml(scoop), b.n])
 	var l := g.lot(bowl)
 	var got := l.grams() if l else 0.0
 	check("nearly all are in the bowl below", got > 120.0, got)
-	check("as single ones", g.rolls(bowl) and absi((g.balls[bowl.id] as Balls).n - ceili(g.ml(bowl) / Balls.ML)) < 2, [g.ml(bowl), g.balls.get(bowl.id)])
-	scoop.freeze = false
+	var c: Balls = g.balls.get(bowl.id)
+	check("as single ones", c != null and c.kind == kind and c.visible and (not big or g.rolls(bowl) and absi(c.n - ceili(g.ml(bowl) / c.ml)) < 2), [g.ml(bowl), c])
 	g.grab(bowl, 9999.0, Vector2.ZERO, 1.0)
 	await wait(0.3)
-	check("and gone with them", not g.rolls(bowl))
+	check("and gone with them", not g.rolls(bowl) and (c == null or c.n == 0 or not c.visible))
 
 
 ## crates that stand in each other (a cheese or a pumpkin has none, so they may stand closer than two crates)
