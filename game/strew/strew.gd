@@ -261,13 +261,18 @@ func _say() -> void:
 	_bag.clear()
 
 
+const COLOURS := ["turmeric"]                                # what colours a soup too, and isn't only tasted
+
+
 func _lands(on: Item, what: String, grams: float, place: Vector3) -> void:
 	for p in kitchen.parts:
 		if p.has_method("strewn") and p.strewn(on, what, grams, place):
 			return
 	if on.is_vessel() and Hollow.of(on):
 		var soups := kitchen.get_node_or_null("Liquids") as Liquids
-		if soups:
+		if soups and COLOURS.has(what) and soups.brews.has(on.id) and soups.brews[on.id].liquid() > 20.0:
+			soups.season(on, {what: grams})                           # it brings its taste along, see Flavour.of_liquid
+		elif soups:
 			var tastes := Flavour.of(what, grams)
 			var melts := {}
 			for t: String in tastes:

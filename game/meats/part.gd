@@ -65,7 +65,7 @@ var chalk := {
 
 ## Until there are bigger places that sell them, travelers bring them. The first five are also in the small village's shop, see WARES in evening/worth.gd. `after`: cozy things come in between
 var gifts := [
-	{id = "meats_1", after = ["cushions", "sack_8"], price = 26, look = "Crate", foods = ["chicken_fillet", "liver", "beef_shank", "lamb_shank", "sausage"], stands = _before(), say = "What everybody eats. The sausage went round and round."},
+	{id = "meats_1", shop = true, after = ["cushions", "sack_8"], price = 26, look = "Crate", foods = ["chicken_fillet", "liver", "beef_shank", "lamb_shank", "sausage"], stands = _before(), say = "What everybody eats. The sausage went round and round."},
 	{id = "meats_2", after = "lanterns", price = 32, look = "Crate", foods = ["hen_wing", "quail", "turkey_drum"], stands = _before(), say = "Small birds, and one big leg. Not from the same bird."},
 	{id = "meats_3", after = "cloths", price = 48, look = "Crate", foods = ["venison", "camel", "pastirma"], stands = _before(), say = "From far away. I walked behind it the whole time."},
 	{id = "meats_4", after = "mittens", price = 60, look = "Crate", foods = ["tomahawk", "short_ribs", "brisket", "lamb_rack"], stands = _before(), say = "Meat with handles. Somebody was thinking."},

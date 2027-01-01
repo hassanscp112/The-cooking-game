@@ -62,7 +62,7 @@ const GROUPS := {
 		"brisket", "short_ribs", "beef_shank", "lamb_shank", "liver", "turkey", "quail", "venison", "camel", "sausage", "pastirma"],      # a bone alone is no meat, but see "none" in wishes.gd
 	root = ["carrot", "onion", "beetroot", "potato", "garlic"],
 	green = ["spinach", "parsley", "mint", "dill", "sorrel", "wild_garlic", "peas", "vine_leaf", "basil", "scallion"],
-	grain = ["rice", "lentils", "bulgur", "bread", "flatbread", "dough", "noodles", "flour", "corn"],
+	grain = ["rice", "lentils", "chickpeas", "bulgur", "bread", "flatbread", "dough", "noodles", "flour", "corn"],
 	bread = ["bread", "flatbread"],
 	fish = ["carp", "shrimp"],
 	nut = ["walnut", "sesame"],

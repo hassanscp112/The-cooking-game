@@ -12,6 +12,7 @@ const POTS := {
 	chicken = {chicken = [740, 25, 0], carrot = [250, 12, 0], onion = [190, 8, 0]}, chicken_only = {chicken = [740, 25, 0]}, lamb = {lamb = [750, 25, 0], onion = [380, 10, 0], tomato = [290, 15, 0]},
 	fish = {carp = [800, 25, 0], onion = [190, 8, 0], tomato = [290, 15, 0]}, fish_only = {carp = [800, 25, 0]}, shrimp = {shrimp = [170, 15, 0], garlic = [20, 5, 0], tomato = [290, 15, 0]}, shrimp_only = {shrimp = [340, 15, 0]},
 	spinach = {spinach = [480, 3, 0], potato = [270, 15, 0]}, spinach_only = {spinach = [480, 3, 0]}, egg = {soft_egg = [162, 20, 0], spinach = [240, 3, 0]},
+	leblebi = {chickpeas = [700, 12, 0], onion = [190, 8, 0]},
 	zucchini = {zucchini = [500, 15, 0]}, aubergine = {aubergine = [440, 15, 0], tomato = [290, 15, 0]}, pepper = {pepper = [340, 8, 0], tomato = [290, 15, 0]}, sujuk = {sujuk = [210, 10, 0], potato = [540, 20, 0]},
 }
 ## and everything else: [what, how, cool, {kind: [grams, done, brown]}, strewn and poured {kind: grams}]
